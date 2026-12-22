@@ -376,7 +376,10 @@ module.exports = [
       assert.ok(R.ok && S.find(R.M2, R.sel[0]).sid === 's5', 'default target: the tubing');
       // env.sid: that string, also a casing string
       R = plain(C.plan(M, 'landing nipple at 5000 ft', { metric: false, sid: 's3' }));
-      assert.ok(R.ok && S.find(R.M2, R.sel[0]).sid === 's3', 'the active string is the target'); assert.strictEqual(canon(R.M2.strings[4]), canon(M.strings[4]), 'the tubing is untouched');
+      // (review words-02: a tool whose catalogue roles do not fit the active casing goes on the only string they fit; "on STRING" is obeyed)
+      assert.ok(R.ok && S.find(R.M2, R.sel[0]).sid === 's5', 'a tubing tool with a casing string active: the tubing');
+      R = plain(C.plan(M, 'landing nipple at 5000 ft on string 3', { metric: false, sid: 's5' }));
+      assert.ok(R.ok && S.find(R.M2, R.sel[0]).sid === 's3', 'the named string is the target'); assert.strictEqual(canon(R.M2.strings[4]), canon(M.strings[4]), 'the tubing is untouched');
       R = plain(C.plan(M, 'delete row 2', { metric: false, sid: 's3' })); assert.ok(R.ok); assert.deepStrictEqual(R.M2.strings[2].rows.map((r) => r.kind), ['casing'], 'row numbers count in the active string');
       R = plain(C.plan(M, 'landing nipple at 5000 ft', { metric: false, sid: 's99' })); assert.ok(R.ok && S.find(R.M2, R.sel[0]).sid === 's5', 'an unknown active string falls back to the tubing');
       // a string command always works on tubing, never on the active casing string

@@ -711,6 +711,7 @@
         Object.keys(q).forEach(function (k) {
             if (OWN[k]) return;
             if (_fin(q[k]) && _fin(r[k]) && Math.abs(q[k] - r[k]) <= 1e-6 * Math.abs(q[k])) { r[k] = q[k]; return; }        // the text of a number is shorter than the number
+            if (k === 'opts' && r.opts) { r.opts = Object.assign({}, q.opts, r.opts); return; }
             if (r[k] != null && r[k] !== '') return;
             if (COL_OF[k] && have[COL_OF[k]]) return;                                                                 // the column is there and blank: cleared on purpose
             if ((k === 'id_in' || k === 'wt_ppf' || k === 'od_in') && !(sameOd && sameWt)) return;                       // the bore or weight of another pipe

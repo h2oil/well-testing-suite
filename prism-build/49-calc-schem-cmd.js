@@ -109,8 +109,19 @@
             .replace(/[\u00a0\u2009\u202f\t]/g, ' ').replace(/[\u2013\u2014]/g, '-').replace(/\s+/g, ' ').trim();
     }
     // a line as a command reads it: filler at the start and the end, a trailing full stop (a closing quote keeps what is inside it)
+    var FRAC = { '\u00bc': '1/4', '\u00bd': '1/2', '\u00be': '3/4', '\u215b': '1/8', '\u215c': '3/8', '\u215d': '5/8', '\u215e': '7/8' };
+    function _fracs(s) {      // "3\u00bd" is 3 1/2: the fraction characters outside a quoted text
+        if (!/[\u00bc-\u00be\u215b-\u215e]/.test(s)) return s;
+        var out = '', q = false;
+        for (var i = 0; i < s.length; i++) {
+            var c = s.charAt(i);
+            if (c === '"' && (q || _opens(s, i))) q = !q;
+            out += (!q && _own(FRAC, c)) ? (/\d$/.test(out) ? ' ' : '') + FRAC[c] : c;
+        }
+        return out;
+    }
     function _clean(src) {
-        var s = _norm(src);
+        var s = _fracs(_norm(src));
         s = s.replace(/^(?:(?:please|then|and then|now|ok|okay)[,:]?\s+)+/i, '');
         for (var k = 0; k < 3; k++) { if (!/"$/.test(s)) s = s.replace(/\s*[.!?]+$/, ''); s = s.replace(/[,\s]+please$/i, ''); }
         return s.trim();
@@ -175,6 +186,15 @@
         }
         return { n: n, w: w, txt: ntxt };
     }
+    // with the decimal comma on, 2.500 is 2500 to some and 2,5 to others, and "2550,2560" is a list typed without its space: asked, never guessed
+    function _twoWays(txt) {
+        if (!_F().dc()) return null;
+        var t = String(txt), m = /^(\d{1,3})\.(\d{3})$/.exec(t);
+        if (m && +m[1] > 0) return _err('BAD_NUMBER', _q(t) + ' can be read two ways: write ' + m[1] + m[2] + ' or ' + String(Number(t)).replace('.', ',') + (String(Number(t)) === t ? '0' : '') + '.');
+        m = /^(\d{3,5}),(\d{4,5})$/.exec(t);
+        if (m) return _err('BAD_NUMBER', _q(t) + ' can be read two ways: for two depths write a space after the comma, ' + m[1] + ', ' + m[2] + '; for one depth write fewer decimals.');
+        return null;
+    }
     // one depth text → {n, w, ref:'md'|'tvd'|null} or {err}
     function _depthToken(text, env) {
         var t = _norm(text).replace(/\.+$/, ''), ref = null, m = /^(.*?)\s*\b(md|tvd)$/i.exec(t);
@@ -183,6 +203,7 @@
         if (!NUM_HEAD.test(t)) return _err('BAD_NUMBER', _q(t) + ' is not a depth. Write a number, with its unit (' + _lenUnits(env) + ') if you like.');
         var r = _numUnit(t, env, ['length'], 'depth');
         if (r.err) return r;
+        var tw = _twoWays(r.txt); if (tw) return tw;
         return { n: r.n, w: r.w, ref: ref };
     }
     // TVD → MD: the first measured depth, from the top, at which the survey reaches the TVD (plan section 17): a scan in 10 ft steps, then
@@ -251,6 +272,7 @@
         if (t === '') return _err('NO_DEPTH', 'Say the ' + (what || 'length') + ', for example 10 m.');
         var r = _numUnit(t, env, ['length'], what || 'length');
         if (r.err) return r;
+        var tw = _twoWays(r.txt); if (tw) return tw;
         var w = r.w || _F().unitWord(_metric(env) ? 'm' : 'ft'), v = w.toCanon(r.n);
         if (!_fin(v) || v < 0 || v > MAX_DEPTH_FT) return _err('OUT_OF_RANGE', 'A ' + (what || 'length') + ' is between 0 and ' + _view(env).len(MAX_DEPTH_FT) + '.');
         return { v: v, assumed: r.w ? null : w.unit, approx: approx };
@@ -585,6 +607,9 @@
         if ((m = /^string\s+(\d{1,2})$/i.exec(t))) return { t: 'string', n: +m[1] };
         // a row by name or code, with an ordinal: "the second packer", "the lower packer", "packer 2"; "row" words of another string
         var ord = null, str = null;
+        if (/^\d+\s+(?:in\s+)?[a-z]/i.test(t)) {      // "the 7 liner", "the 7 in liner"
+            var zs = _strRef(t, env); if (!zs.err && _fin(zs.size_in) && zs.text && (STR_WORDS.test(zs.text) || /^tubing$/i.test(zs.text))) return zs;
+        }
         if ((m = /^(.+?)\s+(?:of|on|in)\s+(?:the\s+)?(.+?\s(?:string|casing|liner|tubing)|string\s+\d{1,2}|tubing|casing|liner|tie-?back|conductor)$/i.exec(t))) { str = _strRef(m[2], env); if (str.err) return str; t = m[1]; }
         if ((m = /^(first|second|third|fourth|fifth|sixth|1st|2nd|3rd|4th|5th|6th|upper|top|shallowest|last|lower|lowest|bottom|deepest)\s+(.+)$/i.exec(t))) { ord = ORD[m[1].toLowerCase()]; t = m[2]; }
         if ((m = /^(.+?)\s+(\d{1,2})$/.exec(t)) && !/^row$/i.test(m[1])) { if (ord !== null) return _err('BAD_NUMBER', 'Say which one once: ' + _q(text) + '.'); ord = +m[2]; t = m[1]; }
@@ -869,8 +894,13 @@
             if (/^(?:up|down|deeper|shallower)$/i.test(m[2])) { refT = m[1]; dir = m[2]; amt = m[3]; } else { refT = m[1]; amt = m[2]; dir = m[3]; }
             var R = _refs(refT, env); if (R.err) return R;
             var sign = /^(?:up|shallower)$/i.test(dir) ? -1 : 1;
-            if (!amt || /^\d{1,3}$/.test(_norm(amt))) {
-                var n = amt ? +_norm(amt) : 1;
+            var pl = amt ? /^(\d{1,3})(?:\s*(?:rows?|places?|positions?))?$/i.exec(_norm(amt)) : null;
+            if (!amt || pl) {
+                var n = pl ? +pl[1] : 1, bare = !!pl && pl[0] === pl[1];
+                if (bare && !/^(?:deeper|shallower)$/i.test(dir) && !/^rows?\s/i.test(_clean(refT)) && n >= 1) {      // a row moves in rows; a name may mean either
+                    var u = _metric(env) ? 'm' : 'ft', w0 = _clip(_norm(refT)).slice(0, 60);
+                    return _err('BAD_UNIT', 'Is that ' + n + ' ' + u + ' or ' + _plural(n, 'row', 'rows') + '? Write: move ' + w0 + ' ' + dir.toLowerCase() + ' ' + n + ' ' + u + ', or: move ' + w0 + ' ' + dir.toLowerCase() + ' ' + _plural(n, 'row', 'rows') + '.');
+                }
                 if (n < 1) return _err('OUT_OF_RANGE', 'Move by 1 place or more.');
                 if (/^(?:deeper|shallower)$/i.test(dir) && amt) return _err('BAD_UNIT', 'Give the distance with a unit, for example: move the packer 10 m deeper.');
                 return _cmd('moveRef', { refs: R.refs, places: sign * n });
@@ -921,6 +951,7 @@
     }
     function _kOpenHole(s, lc, env) {
         var m = /^open ?hole(?:\s+(?!(?:down\s+)?to\s)(.*?))?(?:\s+(?:down\s+)?to\s+(.+))?$/i.exec(s), z = null, d = null;
+        if (!m && (m = /^(\S.*?)\s+(?:open\s+)?hole\s+(?:down\s+)?to\s+(.+)$/i.exec(s))) { var z0 = _splitSize(m[1].split(' ')); if (z0.size === null && !/^[\d.,]+$/.test(m[1]) || z0.size !== null && z0.rest.length) return null; }
         if (!m || /\sat\s|@/.test(' ' + s + ' ')) return null;
         if (m[1]) { z = _size(m[1].replace(/\s+hole$/i, ''), env, 'hole'); if (z.err) return z; }
         if (m[2]) { d = _depth1(m[2], env); if (d.err) return d; }
@@ -943,8 +974,22 @@
     // strings: "tubing|string [SPEC] [from D] [to D]", "long|short|work string …", "new [KIND] string …"
     function _stringTail(rest, env, role) {      // [SPEC] [from D] [to D] [in SIZE hole] → {spec, top, md, hole, assumed} | {err} | null (not a string phrase)
         var t = rest.trim(), m, top = null, md = null, hole = null, as = null;
-        if ((m = /^(.*?)\s*(?:in|in an?|in the)\s+(.+?)\s+hole$/i.exec(t)) && role === 'casing') { hole = _size(m[2], env, 'hole'); if (hole.err) return hole; t = m[1].trim(); }
-        if ((m = /^(.*?)\s*\bto\s+(.+)$/i.exec(t))) { var d = _depth1(m[2], env); if (d.err) return d; md = d.md; as = d.assumed; t = m[1].trim(); }
+        if (role === 'casing' && ((m = /^(.*?)\s*(?:in|in an?|in the)\s+(.+?)\s+hole$/i.exec(t)) || (m = /^(.*(?:^|\s))in\s+(?:an?\s+|the\s+)?(.+?)\s+hole\s+(.+)$/i.exec(t)))) {
+            hole = _size(m[2], env, 'hole'); if (hole.err) return hole;
+            t = (m[1].trim() + ' ' + (m[3] || '')).trim();
+        }
+        // "set at 2100 m" is "to 2100 m"; "1950-3300 m" and "at 1950 to 3300 m" are "from 1950 to 3300 m"
+        t = t.replace(/(^|\s)(?:down\s+)?(?:set|landed)\s+at\s+/i, '$1to ');
+        if (role === 'casing') t = t.replace(/(^|\s)(?:at\s+|@\s*)(?=[-+\u2212.\d])/i, /\sto\s/i.test(t) ? '$1from ' : '$1to ');
+        if ((m = /^(.*?)(^|\s)(?:from\s+|to\s+)?(\d[\d.,]*\s*(?:m|ft|feet|metres?|meters?|')?)\s*-\s*(\d[\d.,]*\s*(?:m|ft|feet|metres?|meters?|')?)$/i.exec(t))) t = m[1] + ' from ' + m[3] + ' to ' + m[4];
+        t = t.trim();
+        // the two depths are read together: a depth without a unit takes the unit of the other one (as in _depths)
+        if ((m = /^(.*?)\s*\bfrom\s+(.+?)\s+(?:down\s+)?to\s+(.+)$/i.exec(t))) {
+            var two = _depths(m[2] + ' and ' + m[3], env); if (two.err) return two;
+            if (two.mds.length !== 2) return _err('BAD_NUMBER', 'Give one top and one bottom.');
+            top = two.mds[0]; md = two.mds[1]; as = two.assumed; t = m[1].trim();
+        }
+        if ((m = /^(.*?)\s*\b(?:down\s+)?to\s+(.+)$/i.exec(t))) { var d = _depth1(m[2], env); if (d.err) return d; md = d.md; as = d.assumed; t = m[1].trim(); }
         if ((m = /^(.*?)\s*\bfrom\s+(.+)$/i.exec(t))) { var f = _depth1(m[2], env); if (f.err) return f; top = f.md; as = as || f.assumed; t = m[1].trim(); }
         if (/\b(?:at|above|below)\b|@/i.test(t)) return null;
         var sp = _spec(t ? t.split(' ') : [], env, { hint: 'Write the size with a slash, an inch mark or a unit, and the weight with its unit (' + _wtEx(env) + ').' });
@@ -953,19 +998,34 @@
         return { spec: sp, top: top, md: md, hole: hole, assumed: as };
     }
     function _specArgs(sp) { return { size_in: sp.size_in, wt_ppf: sp.wt_ppf, grade: sp.grade, notes: sp.notes.slice() }; }
+    // the short words of a string line written out: csg, tbg
+    function _words(h) { return h.replace(/(^|\s)csg(?=\s|$)/gi, '$1casing').replace(/(^|\s)tbg(?=\s|$)/gi, '$1tubing'); }
+    function _preSpec(pre, sp) {      // the size, weight and grade typed in front of the word join those after it → null | {err}
+        var dup = null;
+        ['size_in', 'wt_ppf', 'grade'].forEach(function (k) { if (pre[k] !== null && pre[k] !== undefined) { if (sp[k] !== null && sp[k] !== undefined) dup = k; sp[k] = pre[k]; } });
+        if (dup) return _err('BAD_NUMBER', 'The ' + (dup === 'size_in' ? 'size' : dup === 'wt_ppf' ? 'weight' : 'grade') + ' was given twice.');
+        sp.notes = pre.notes.concat(sp.notes);
+        return null;
+    }
     function _kTubing(s, lc, env) {
         var O = _opts(s, env); if (O.err) return O;
-        var h = O.head, m, kind = null, isNew = false, body;
+        var h = _words(O.head), m, kind = null, isNew = false, body, pre = null;
         if ((m = /^(?:run\s+)?(?:(?:the|a|an)\s+)?(new\s+|another\s+|second\s+|2nd\s+)?(tubing|long|short|work|production)\s+string(?:\s+(.*))?$/i.exec(h))) {
             isNew = !!m[1]; kind = m[2].toLowerCase() === 'production' ? 'tubing' : m[2].toLowerCase(); body = m[3] || '';
         } else if ((m = /^(?:run\s+)?(?:(?:the|a|an)\s+)?(new\s+)?string(?:\s+(.*))?$/i.exec(h))) {
             isNew = !!m[1]; kind = null; body = m[2] || '';
         } else if ((m = /^(?:run\s+)?(?:(?:the)\s+)?tubing(?:\s+(.*))?$/i.exec(h))) {
             kind = null; body = m[1] || '';
+        } else if ((m = /^(?:(?:add|run|set|install)\s+)?(?:(?:the|a|an)\s+)?(\S.*?)\s+(tubing|(?:long|short|work)\s+string)(?:\s+string)?(?:\s+(.*))?$/i.exec(h))) {
+            // the size, weight and grade in front of the word, as for casing: 3-1/2" 9.3# tubing to 3200 m
+            pre = _spec(m[1].split(' '), env, {});
+            if (pre.err || pre.rest.length || (pre.size_in === null && pre.wt_ppf === null)) return null;
+            kind = /string$/i.test(m[2]) ? m[2].split(' ')[0].toLowerCase() : null; body = m[3] || '';
         } else return null;
         var st = _stringTail(body, env, 'tubing');
         if (!st) return null;
         if (st.err) return st;
+        if (pre) { var dup = _preSpec(pre, st.spec); if (dup) return dup; if (st.md === null && st.top === null) return null; }
         if (st.md === null && st.top === null && st.spec.size_in === null && st.spec.wt_ppf === null && st.spec.grade === null && !O.opts.length && !isNew && !kind) return null;
         var a = { md: st.md, size_in: st.spec.size_in, assumed: st.assumed };
         if (st.spec.wt_ppf !== null) a.wt_ppf = st.spec.wt_ppf;
@@ -986,7 +1046,7 @@
         var O = _opts(s, env); if (O.err) return O;
         var mv = /^(?:(add|run|install|set)\s+)?(?:(?:a|an|the)\s+)?(?:(new|another|second|2nd)\s+)?/i.exec(O.head);
         var isNew = !!(mv[1] && /^(?:add|run|install)$/i.test(mv[1])) || !!mv[2];
-        var h = O.head.slice(mv[0].length), hl = h.toLowerCase(), i, hit = null;
+        var h = _words(O.head).slice(mv[0].length), hl = h.toLowerCase(), i, hit = null;
         for (i = 0; i < CASING_WORDS.length && !hit; i++) {
             var w = CASING_WORDS[i][0], at = hl.search(new RegExp('(^|\\s)' + w.replace(/[-]/g, '\\-') + '(?=\\s|$)'));
             if (at < 0) continue;
@@ -1001,15 +1061,43 @@
         if (!st) return null;
         if (st.err) return st;
         var sp = st.spec;
-        ['size_in', 'wt_ppf', 'grade'].forEach(function (k) { if (preSpec[k] !== null && preSpec[k] !== undefined) { if (sp[k] !== null && sp[k] !== undefined) sp.dup = k; sp[k] = preSpec[k]; } });
-        if (sp.dup) return _err('BAD_NUMBER', 'The ' + (sp.dup === 'size_in' ? 'size' : sp.dup === 'wt_ppf' ? 'weight' : 'grade') + ' was given twice.');
-        sp.notes = preSpec.notes.concat(sp.notes);
+        var dup = _preSpec(preSpec, sp); if (dup) return dup;
         if (st.md === null && st.top === null && sp.size_in === null && !O.opts.length) return null;
         var kind = hit.kind, a = { kind: kind === 'casing' ? 'production' : kind, plain: kind === 'casing', size_in: sp.size_in, wt_ppf: sp.wt_ppf, grade: sp.grade, top_ft: st.top, md: st.md,
                                    hole_in: st.hole ? st.hole.in : null, assumed: st.assumed, notes: sp.notes };
         if (st.hole && (st.hole.how === 'listed' || st.hole.how === 'assumed')) a.holeNote = { how: st.hole.how, typed: st.hole.typed, unit: st.hole.unit };
         if (O.opts.length) a.opts = _optsArgs(O.opts);
         if (isNew) a.isNew = true;
+        return _cmd('casing', a);
+    }
+    // "[SIZE] [KIND] casing at DEPTH": the word at after a casing word is its shoe, not a run of pipe put at that depth
+    function _kCasingAt(s, lc, env) {
+        if (!/(?:\sat\s|@)/i.test(s) || !/(?:^|\s)(?:casing|csg|liner|conductor|tie-?back|tie back)(?:\s+pipe)?\s+(?:set\s+|landed\s+)?(?:at\s|@)/i.test(s) || /^(?:add|insert|place|put)\s/i.test(s)) return null;
+        var O = _opts(s, env); if (O.err || O.opts.some(function (o) { return o.f === 'len' || o.f === 'joints'; })) return null;
+        var r = _kCasing(s, lc, env);
+        return r && r.cmd && (_fin(r.cmd.args.size_in) || r.cmd.args.kind !== 'production' || _fin(r.cmd.args.top_ft)) ? r : null;
+    }
+    // "[SIZE] [casing|liner] shoe at D", "[SIZE] liner top at D": the end of a casing string, not a float shoe or a liner top packer. The
+    // string that is drawn moves its shoe or its top; a shoe with a size that is not drawn yet starts that casing
+    var STR_WORDS = /^(?:(?:(?:conductor|surface|intermediate|production|tie-?back|tie back|slotted)\s+)?(?:casing|liner|conductor|pipe)?|conductor|surface|intermediate|production|tie-?back|slotted)$/i;
+    function _kindOfText(t) {
+        t = t.toLowerCase();
+        return /liner/.test(t) ? (/slotted/.test(t) ? 'slotted' : 'liner') : (/tie/.test(t) ? 'tieback' : ((/^(conductor|surface|intermediate|production)/.exec(t) || [])[1] || 'casing'));
+    }
+    function _kShoe(s, lc, env) {
+        if (/^(?:add|insert|place|put)\s/i.test(s)) return null;
+        var O = _opts(s, env); if (O.err) return null;
+        var m = /^(?:(?:set|move)\s+)?(?:the\s+)?(?:(.*?)\s+)?(shoe|liner top)\s*(?:\s(?:is\s+)?(?:set\s+)?(?:at|to)\s|@)\s*([-+\u2212.]?\d.*)$/i.exec(_words(O.head)), top, sr = null;
+        if (!m || (!m[1] && !/top/i.test(m[2]) && !/^(?:set|move|the)\s/i.test(s))) return null;
+        top = /top/i.test(m[2]);
+        if (m[1]) {
+            sr = _strRef(ISNUM.test(m[1]) ? m[1] + ' casing' : m[1], env);      // "the 7 shoe": a listed size
+            if (sr.err || (sr.text && !STR_WORDS.test(sr.text))) return null;
+        }
+        var d = _depth1(m[3], env); if (d.err) return d;
+        var k = top ? 'liner' : _kindOfText((sr && sr.text) || ''), a = { kind: k === 'casing' ? 'production' : k, plain: k === 'casing', size_in: sr ? sr.size_in : null, wt_ppf: null, grade: null,
+                  top_ft: top ? d.md : null, md: top ? null : d.md, hole_in: null, assumed: d.assumed, notes: [], end: top ? 'top' : 'shoe' };
+        if (O.opts.length) a.opts = _optsArgs(O.opts);
         return _cmd('casing', a);
     }
     // "SPEC to DEPTH": another section of the current string (a second weight, a smaller size)
@@ -1145,11 +1233,17 @@
         if ((m = /^(\d{1,4})\s+(?:jts|joints|jt|joint)(?:\s+of\s+(.+))?$/i.exec(h))) {
             if (!add && !where) return null;
             var n = _int(m[1], 1, 'joints'); if (n.err) return n;
+            // "3 joints of 9.6 m", "3 joints of 9.6 m 2-7/8" tubing": the length of one joint
+            var jm = m[2] ? /^([-+\u2212]?(?:\d|[.,]\d)[\d.,]*\s*(?:m|ft|feet|metres?|meters?|'))(?:\s+(?:of\s+)?(.+))?$/i.exec(m[2]) : null, jl = null;
+            if (jm) { jl = _length(jm[1], env, 'joint length'); if (jl.err) return jl; m[2] = jm[2] || ''; }
             var sp = m[2] ? _spec(m[2].split(' '), env, {}) : { size_in: null, wt_ppf: null, grade: null, rest: [], notes: [] };
             if (sp.err) return sp;
             var kind = null;
             if (sp.rest.length) { var it = _item(sp.rest.join(' '), env, {}); if (it.err) return it; var e = _L().entry(it.key); if (!e || !e.pipe) return _err('UNKNOWN_ITEM', _q(it.typed) + ' is not a pipe: joints are of tubing, casing or another pipe.'); kind = it.key; }
             a = { n: n.n, where: where || 'below', ref: ref, kind: kind, size_in: sp.size_in, wt_ppf: sp.wt_ppf, grade: sp.grade, notes: sp.notes };
+            // on a count of joints ", length 9.6 m" is the length of one joint
+            O.opts.forEach(function (o) { if (o.f === 'len') o.f = 'jt'; });
+            if (jl) O.opts.push({ f: 'jt', v: jl.v, assumed: jl.assumed });
         } else if ((m = /^(?:measured\s+)?(?:joints|jts)\s+(?:of\s+)?(.+?)(?:\s+of\s+(.+))?$/i.exec(h)) && add) {
             var J = readJoints(m[1], { metric: _metric(env), dc: _F().dc() });
             if (!J.ok) return _err((J.issues[0] && J.issues[0].code) || 'BAD_NUMBER', (J.issues[0] && J.issues[0].text) || 'The joint lengths could not be read.');
@@ -1165,6 +1259,7 @@
             var e3 = _L().entry(it3.key);
             if (!e3 || !e3.pipe) return _err('UNKNOWN_ITEM', _q(it3.typed) + ' is not a pipe: add a length of tubing, casing or another pipe; place a tool at a depth.');
             a = { len_ft: len.v, assumed: len.assumed, where: where || 'below', ref: ref, key: it3.key, how: it3.how, typed: it3.typed, size_in: it3.size_in, wt_ppf: it3.wt_ppf, grade: it3.grade, notes: it3.notes };
+            if (it3.literal) a.literal = true;
             if (O.opts.length) a.opts = _optsArgs(O.opts);
             return _cmd('addRun', a);
         } else return null;
@@ -1173,6 +1268,13 @@
     }
     // setters: "set|change FIELD [of REF] to VALUE", "FIELD [of REF] VALUE" (the selection when no REF is named)
     function _kSet(s, lc, env) {
+        var nm = /^(?:re)?name\s+((?:the|row|rows|packer|string)\s.+?|\S.*?)\s+(?:to|as)\s+(.+)$/i.exec(s);      // "rename REF to NAME", "name REF as NAME"
+        if (nm && (/^rename\s/i.test(s) || /^(?:the|row)\s/i.test(nm[1]))) {
+            var nr = _refs(nm[1], env); if (nr.err) return nr;
+            var nv = _value('name', 'text', nm[2], env); if (nv.err) return nv;
+            return _cmd('set', { refs: nr.refs, f: 'name', v: nv.v, word: 'name' });
+        }
+        if (/^rename\s/i.test(s)) return _err('NO_TARGET', 'Say which and the new name with "to": rename the packer to Test packer.');
         var m = /^(?:set|change|make)\s+(?:the\s+)?(.+)$/i.exec(s), body = m ? m[1] : s, verb = !!m;
         var fa = _fieldAt(body);
         if (!fa) return null;
@@ -1187,6 +1289,7 @@
         if (v.err && !verb && !ref && !/^[-+\u2212]?[\d.,]/.test(_unq(val))) return null;
         if (v.err) return v;
         var a = { refs: ref ? ref.refs : null, f: fa.f, v: v.v, word: fa.word };
+        if (!verb && !ref && fa.type === 'text' && /^the\s+\S/i.test(val)) a.the = true;      // "name the nipple Seat nipple": plan() asks when that is a row
         if (v.assumed) a.assumed = v.assumed;
         if (v.approx) a.approx = true;
         if (v.count) a.count = true;
@@ -1282,6 +1385,13 @@
         var say = K.cmd.op === 'form' ? 'formation ' + K.cmd.args.name + ' at …' : 'plug in the well: ' + (PLUG_SAY[K.cmd.args.kind] || 'plug') + ' in the well at …';
         return _err('AMBIGUOUS', _q(s, 60) + ' reads two ways: the catalogue item ' + nm + ', or a ' + (K.cmd.op === 'form' ? 'formation top' : 'plug in the well') + '. Say "add ' + P.cmd.args.typed + ' at …" for the item, or "' + say + '".', [P.cmd.args.key]);
     }
+    // a line with a string word that did not read: the forms that work
+    function _strHint(s, env) {
+        if (!/(?:^|\s)(?:casing|csg|liner|conductor|tie-?back|tubing|tbg|drill ?pipe)(?:\s|$)/i.test(s)) return null;
+        var m = _metric(env);
+        if (/drill ?pipe/i.test(s)) return 'To draw a string of drill pipe say: ' + (m ? 'work string 3-1/2" to 2700 m' : 'work string 3-1/2" to 9000 ft') + '. To add a run of it to a string say: ' + (m ? 'add 100 m of drill pipe' : 'add 300 ft of drill pipe') + '.';
+        return 'I could not read this line about a string. It can be written like: ' + (m ? '9-5/8" casing to 2600 m \u00b7 7" liner from 2500 to 3200 m \u00b7 tubing 3-1/2" to 3000 m' : '9-5/8" casing to 8500 ft \u00b7 7" liner from 8200 to 10500 ft \u00b7 tubing 3-1/2" to 9800 ft') + '.';
+    }
     function _notYet() { return _err('UNKNOWN_VERB', 'I do not know this command. Try: ' + EXAMPLES.slice(0, 3).join(' \u00b7 ') + ' (the ? button lists them all).'); }
     function _fallback(s, lc, env) {
         var verb = PLACE_VERB.exec(s), body = verb ? verb[1] : s, O = _opts(body, env);
@@ -1303,7 +1413,8 @@
     var STRAY_NOUN = /(?:^|\s)(?:rows?|strings?|channels?|no|nr|number|#)$/i;      // "delete row 0": the number belongs to the word before it
     // never drop a number: a line that fails only because of a number at its end says which number (without it the line would read)
     function _one(src, env) {
-        var r = _one0(src, env), s, m;
+        var r = _one0(src, env), s, m, h;
+        if (r && r.err && (r.err.code === 'UNKNOWN_VERB' || r.err.code === 'UNKNOWN_ITEM') && !/^(?:move|delete|remove|select|set|change|open|close|group|ungroup|duplicate|rename|name|note|title)\s/i.test(_clean(src)) && (h = _strHint(_clean(src), env))) return _err(r.err.code, h, r.err.candidates);
         if (r && r.err && r.err.code !== 'OUT_OF_RANGE' && (m = STRAY_END.exec(_clean(src))) && r.err.text.indexOf(m[2]) === -1 && !STRAY_NOUN.test(m[1])) {
             var r2 = _one0(m[1], env);
             if (r2 && r2.cmd) return _err('BAD_NUMBER', 'The number ' + _q(m[2]) + ' at the end was not used: without it the line reads as ' + _q(m[1], 60) + '.');
@@ -1317,6 +1428,8 @@
         // a verb after the rest ("row 4 delete", "packer at 2500 m add") reads as the verb first; not where a text or an option could hold it
         if (!/[,"]/.test(s) && (tv = TRAIL_VERB.exec(s)) && !TRAIL_VERB.test(tv[1]) && !/^(?:delete|remove|duplicate|copy|select|add|insert|place|put|move|set|change)\s/i.test(tv[1])) s = tv[2] + ' ' + tv[1];
         var lc = s.toLowerCase(), r = _fixed(s, lc, env), i;
+        if (r) return r;
+        r = _kShoe(s, lc, env) || _kCasingAt(s, lc, env);
         if (r) return r;
         var P = _placement(s, lc, env);
         if (P && P.cmd && P.exact) {
@@ -1466,6 +1579,25 @@
         X.cur = s.id;
         return s;
     }
+    // the string an ITEM goes on: "on STRING" as typed; the current string where the item's catalogue roles fit it; else the only string that
+    // fits; else a question. A size typed with an item that is only ever part of a casing string (a float shoe) names that casing
+    function _strList(X, a) { return a.slice(0, 6).map(function (s) { return s.name + (_fin(s.pipe && s.pipe.od_in) ? ' (' + X.F.sizeName(s.pipe.od_in) + ')' : '') + ', string ' + (X.W.strings.indexOf(s) + 1); }).join('; '); }
+    function _targetFor(X, on, e, size) {
+        if (on) return _resolveString(X, on);
+        var roles = e && Array.isArray(e.roles) ? e.roles : [], all = X.W.strings || [], cur = X.cur ? _string(X.W, X.cur) : _firstTubing(X.W);
+        if (!all.length || !roles.length) return _target(X, null);
+        var fit = all.filter(function (s) { return roles.indexOf(s.role) !== -1; }), what = roles[0] === 'casing' ? 'casing' : 'tubing', nm = e.name.toLowerCase();
+        if (_fin(size) && roles.length === 1 && what === 'casing') {
+            var same = fit.filter(function (s) { return _fin(s.pipe && s.pipe.od_in) && Math.abs(s.pipe.od_in - size) <= 0.002; });
+            if (!same.length && fit.some(function (s) { return _fin(s.pipe && s.pipe.od_in); })) { X.fail('NO_TARGET', 'There is no ' + X.F.sizeName(size) + ' casing string for the ' + nm + '. Draw it first, for example: ' + X.F.sizeName(size) + ' casing to 650 ' + (_metric(X.env) ? 'm' : 'ft') + '.'); return null; }
+            if (same.length) fit = same;
+        }
+        if (cur && fit.indexOf(cur) !== -1) { X.cur = cur.id; return cur; }
+        if (fit.length === 1) { X.cur = fit[0].id; return fit[0]; }
+        if (!fit.length) X.fail('NO_TARGET', 'There is no ' + what + ' string' + (e.pipe ? '' : ' for the ' + nm) + ' yet. Start one, for example: ' + (what === 'casing' ? '9-5/8" casing to ' : 'tubing 3-1/2" to ') + (_metric(X.env) ? '3000 m' : '9800 ft') + '. To put it in another string, end the line with its name: \u2026 on ' + all[all.length - 1].name + '.');
+        else X.fail('AMBIGUOUS', 'Which string does the ' + nm + ' go on: ' + _strList(X, fit) + '? End the line with the name or the number: \u2026 on string ' + (all.indexOf(fit[fit.length - 1]) + 1) + '.', fit.map(function (s) { return s.id; }));
+        return null;
+    }
     var KIND_WORDS = { conductor: ['conductor'], surface: ['surface', 'surface casing'], intermediate: ['intermediate', 'intermediate casing'], production: ['production', 'production casing', 'casing'],
                        liner: ['liner', 'production liner'], tieback: ['tie-back', 'tieback', 'tie back', 'tie-back casing'], slotted: ['slotted', 'slotted liner'],
                        tubing: ['tubing', 'production tubing'], long: ['long', 'long string'], short: ['short', 'short string'], work: ['work', 'work string'] };
@@ -1562,7 +1694,7 @@
                 if (!cas.length) { X.fail('NO_TARGET', 'There is no ' + ((_fin(ref.size_in) ? F.sizeName(ref.size_in) + ' ' : '') + (ref.text ? ref.text + ' ' : '') + what) + ' in this schematic.'); return null; }
                 if (cas.length > 1) { X.fail('AMBIGUOUS', 'Which ' + what + ': ' + cas.map(function (x) { return (_fin(x.pipe.od_in) ? F.sizeName(x.pipe.od_in) + ' ' : '') + x.name + ' (' + F.depth(ref.t === 'shoe' ? _bottom(x) : x.top_ft) + ')'; }).join('; ') + '? Say it with the size, for example: the ' + (_fin(cas[cas.length - 1].pipe.od_in) ? F.sizeName(cas[cas.length - 1].pipe.od_in) + ' ' : '') + what + '.', cas.map(function (x) { return x.id; })); return null; }
                 var dd = ref.t === 'shoe' ? _bottom(cas[0]) : cas[0].top_ft;
-                return { kind: 'depth', top: dd, bot: dd, label: 'the ' + (_fin(cas[0].pipe.od_in) ? F.sizeName(cas[0].pipe.od_in) + ' ' : '') + what + ' (' + F.depth(dd) + ')' };
+                return { kind: 'depth', top: dd, bot: dd, label: 'the ' + (_fin(cas[0].pipe.od_in) ? F.sizeName(cas[0].pipe.od_in) + ' ' : '') + what + ' (' + F.depth(dd) + ')', casing: cas[0] };
             }
             case 'perf': {
                 var ps = (W.perfs || []).slice().sort(function (p, q) { return p.top_ft - q.top_ft; });
@@ -1659,8 +1791,15 @@
     }
     function _resolveStringQuiet(X, text) {
         var t = String(text || '').toLowerCase(), hits = (X.W.strings || []).filter(function (s) { return String(s.name).toLowerCase() === t || (KIND_WORDS[s.kind] || []).indexOf(t) !== -1; });
+        if (!hits.length) {      // SIZE and kind: the 7" liner
+            var sr = _strRef(text, X.env), k = sr.err ? '' : String(sr.text || '').toLowerCase();
+            if (!sr.err && _fin(sr.size_in) && (k === '' || STR_WORDS.test(k) || k === 'tubing')) hits = (X.W.strings || []).filter(function (s) {
+                return _odsOf(s).some(function (od) { return Math.abs(od - sr.size_in) <= 0.002; }) && (k === '' || (k === 'casing' && s.role === 'casing') || (KIND_WORDS[s.kind] || []).indexOf(k) !== -1);
+            });
+        }
         return hits.length === 1 ? hits[0] : null;
     }
+    function _odsOf(s) { return _fin(s.pipe && s.pipe.od_in) ? [s.pipe.od_in] : []; }
     function _rowsRef(X, s, idx, fuzzy) {
         var D = _rowsOf(X, s), lab = idx.length === 1 ? _rowName(s, idx[0]) : _plural(idx.length, 'row', 'rows') + ' of ' + s.name;
         if (fuzzy) X.ask('Did you mean ' + _rowName(s, idx[0]) + ' for ' + _q(fuzzy) + '? Press Enter again to go ahead.');
@@ -1699,8 +1838,8 @@
             if (o.f === 'grade' && o.v && _gradeTbl() && !_grade(o.v)) X.say('note', _q(o.v) + ' is not in the grade table: it is kept as text, with no rating.');
         });
     }
-    function _roleHint(X, e, s) {
-        if (e && Array.isArray(e.roles) && e.roles.length && e.roles.indexOf(s.role) === -1) X.say('note', e.name + ' is usually on ' + (e.roles[0] === 'casing' ? 'a casing string' : 'a tubing string') + '; it goes on ' + s.name + ' as asked.');
+    function _roleHint(X, e, s, named) {
+        if (e && Array.isArray(e.roles) && e.roles.length && e.roles.indexOf(s.role) === -1) X.say('note', e.name + ' is usually on ' + (e.roles[0] === 'casing' ? 'a casing string' : 'a tubing string') + '; it goes on ' + s.name + (named ? ' as asked.' : ', next to the row you named.'));
     }
     function _entryOf(X, key, literal) {
         var e = X.L.entry(key);
@@ -1736,13 +1875,15 @@
     var EXEC = {};
     EXEC.place = function (X, a) {
         var e = _entryOf(X, a.key, a.literal); if (!e) return false;
-        var s = _target(X, a.on); if (!s) return false;
+        var s = _targetFor(X, a.on, e, a.size_in); if (!s) return false;
         var item = _item0(X, a, e); if (!item) return false;
         _sizeSaid(X, a, e); (a.notes || []).forEach(function (n) { X.say('note', n); }); _optNotes(X, a.opts);
         if (a.how === 'fuzzy') X.ask('Did you mean ' + e.name + ' for ' + _q(a.typed) + '? Press Enter again to add it.');
         var mds = Array.isArray(a.mds) ? a.mds : [];
         if (!mds.length) return X.fail('NO_DEPTH', 'Say where, for example: packer at 2500 m.');
-        _roleHint(X, e, s);
+        if (e.pipe && !_fin(item.len_ft) && !item.lens_ft && !_fin(item.jt_ft) && !_fin(s.pipe.jt_ft))
+            return X.fail('NO_PIPE', 'To run ' + e.name.toLowerCase() + ' down to ' + X.F.depth(mds[0]) + ' say ' + _q((_fin(a.size_in) ? X.F.sizeName(a.size_in) + ' ' : (s.role === 'casing' ? '9-5/8" ' : '')) + e.name.toLowerCase() + ' to ' + X.F.depth(mds[0]).replace(/,(?=\d{3})/g, ''), 60) + '. To put a run of it at that depth give its length: \u2026, length ' + X.F.len(_metric(X.env) ? 30 / 0.3048 : 100) + '.');
+        _roleHint(X, e, s, true);
         X.placing = true;
         for (var k = 0; k < mds.length; k++) {
             X.say('do', 'Add ' + e.name + ' at ' + X.F.depth(mds[k]) + ' on ' + s.name + '.');
@@ -1757,7 +1898,7 @@
         // "below top" / "above bottom" measure from the top / bottom of the string itself, not from its first / last row (review L5V-6)
         var R = _resolve(X, a.ref, { rows: !(a.ref && (a.ref.t === 'top' || a.ref.t === 'bottom')) }); if (!R) return false;
         if (R.kind !== 'rows' && R.kind !== 'depth' && R.kind !== 'perfs' && R.kind !== 'plugs') return X.fail('NO_TARGET', 'Say a row or a depth to place it against, for example: the packer, the top perforation, td.');
-        var s = ((R.kind === 'rows' || (R.kind === 'depth' && R.s)) && !a.on) ? R.s : _target(X, a.on); if (!s) return false;
+        var s = ((R.kind === 'rows' || (R.kind === 'depth' && R.s)) && !a.on) ? R.s : _targetFor(X, a.on, e, a.size_in); if (!s) return false;
         if (R.kind === 'rows' && R.s.id !== s.id) return X.fail('NO_TARGET', R.label + ' is on ' + R.s.name + ', not on ' + s.name + '.');
         var item = _item0(X, a, e); if (!item) return false;
         _sizeSaid(X, a, e); (a.notes || []).forEach(function (n) { X.say('note', n); }); _optNotes(X, a.opts);
@@ -1769,7 +1910,7 @@
         var gap = a.dist_ft > EPS ? X.F.len(a.dist_ft) + ' ' + a.where : (a.where === 'above' ? 'right above' : 'right below');
         X.say('do', _clip('Add ' + e.name + ' ' + gap + ' ' + R.label + ' on ' + s.name + ': its top at ' + X.F.depth(md) + '.'));
         if (md < s.top_ft - EPS) return X.fail('OUT_ABOVE', 'That would put ' + e.name + ' at ' + X.F.depth(md) + ', above the top of ' + s.name + ' (' + X.F.depth(s.top_ft) + ').');
-        _roleHint(X, e, s);
+        _roleHint(X, e, s, !!a.on);
         X.placing = true;
         var ok = X.run(X.S.op.placeAt(X.W, s.id, item, Math.max(md, 0), X.opt));
         X.placing = false;
@@ -1881,11 +2022,14 @@
             var cands = _casingMatch(X.W.strings, a.kind, a.plain, a.size_in);
             if (cands.length > 1) {
                 var all = X.W.strings || [];
+                if (a.end) return X.fail('AMBIGUOUS', 'Which ' + (a.end === 'top' ? 'liner' : 'casing') + ': ' + _strList(X, cands) + '? Say its size, for example: ' + (_fin(cands[cands.length - 1].pipe.od_in) ? X.F.sizeName(cands[cands.length - 1].pipe.od_in) + ' ' : '') + (a.end === 'top' ? 'liner top' : 'casing shoe') + ' at ' + X.F.depth(a.end === 'top' ? a.top_ft : a.md) + '.', cands.map(function (s) { return s.id; }));
                 return X.fail('AMBIGUOUS', 'That could be: ' + cands.slice(0, 6).map(function (s) { return s.name + (_fin(s.pipe.od_in) ? ' (' + X.F.sizeName(s.pipe.od_in) + ')' : '') + ', string ' + (all.indexOf(s) + 1); }).join('; ') +
                     '. Say the size, or "add" for another string: ' + _q('add ' + String((c && c.src) || 'casing to 2600 m').replace(/^(?:add|run|set)\s+/i, ''), 80) + '.', cands.map(function (s) { return s.id; }));
             }
             if (cands.length === 1) return _casingChange(X, a, cands[0], c);
         }
+        if (a.end === 'top') return X.fail('NO_TARGET', 'There is no ' + (_fin(a.size_in) ? X.F.sizeName(a.size_in) + ' ' : '') + 'liner in this schematic. Draw it with its top and its shoe: 7" liner from ' + X.F.depth(a.top_ft) + ' to the shoe depth.');
+        if (a.end === 'shoe' && !_fin(a.size_in)) return X.fail('NO_TARGET', 'There is no such casing string yet. Say its size to draw it, for example: 9-5/8" casing to ' + X.F.depth(a.md) + '.');
         return _casingAdd(X, a);
     };
     // a casing line on a string that is drawn already: its top, its shoe and its options change (a top without a shoe keeps the shoe)
@@ -1997,12 +2141,17 @@
         X.say('do', 'Set the total depth to ' + X.F.depth(a.md) + (oh ? ' (it was at ' + X.F.depth(oh.td_ft) + ')' : '') + '.');
         return X.run(X.S.op.setOpenHole(X.W, { dia_in: oh ? oh.dia_in : null, td_ft: a.md }));
     };
+    function _tocIn(X, s, md) {      // a cement top lies between the top and the shoe of its string
+        var F = X.F;
+        if (!s.rows.length || (md >= s.top_ft - EPS && md <= _bottom(s) + EPS)) return true;
+        return X.fail('OUT_OF_RANGE', 'A cement top at ' + F.depth(md) + (md < s.top_ft ? ' is above the top of ' + s.name + ' (' + F.depth(s.top_ft) + ').' : ' is below the shoe of ' + s.name + ' (' + F.depth(_bottom(s)) + ').'));
+    }
     EXEC.toc = function (X, a) {
         var s = null, W = X.W;
         if (a.str) { s = _resolveString(X, a.str); if (!s) return false; if (s.role !== 'casing') return X.fail('BAD_KIND', s.name + ' is not a casing string: a cement top belongs to casing.'); }
         else {
             var c = X.cur ? _string(W, X.cur) : null;
-            if (c && c.role === 'casing') s = c;
+            if (c && c.role === 'casing' && (!c.rows.length || (a.md >= c.top_ft - EPS && a.md <= _bottom(c) + EPS))) s = c;
             else {
                 var cov = (W.strings || []).filter(function (x) { return x.role === 'casing' && x.rows.length && a.md >= x.top_ft - EPS && a.md <= _bottom(x) + EPS; });
                 cov.sort(function (p, q) { return (_fin(p.pipe.od_in) ? p.pipe.od_in : 99) - (_fin(q.pipe.od_in) ? q.pipe.od_in : 99); });
@@ -2010,6 +2159,7 @@
             }
         }
         if (!s) return X.fail('NO_TARGET', 'No casing string reaches ' + X.F.depth(a.md) + ': say which, for example: cement top 1800 m on production casing.');
+        if (!_tocIn(X, s, a.md)) return false;
         X.say('do', 'Set the cement top of ' + s.name + ' to ' + X.F.depth(a.md) + '.');
         if (!X.run(X.S.op.updateString(X.W, s.id, { toc_ft: a.md }))) return false;
         X.setSel([s.id]);
@@ -2141,13 +2291,30 @@
         X.setSel([]);
         return true;
     };
+    function _moveEnd(X, R, a, t) {      // the shoe or the top of a casing string
+        var md;
+        if (_fin(a.md)) md = a.md;
+        else if (_fin(a.by_ft)) md = R.top + a.by_ft;
+        else if (_fin(a.places)) return X.fail('NO_DEPTH', 'Say the depth, for example: move ' + (t === 'shoe' ? 'the shoe' : 'the liner top') + ' to ' + X.F.depth(R.top) + '.');
+        else { var T = _resolve(X, a.ref, { rows: true }); if (!T) return false; if (!_fin(T.top)) return X.fail('NO_TARGET', 'Say a row or a depth.'); md = a.where === 'above' ? T.top - a.dist_ft : T.bot + a.dist_ft; }
+        if (!(md >= 0)) return X.fail('OUT_ABOVE', 'That would be above the surface.');
+        return _casingChange(X, t === 'shoe' ? { md: md, top_ft: null } : { top_ft: md, md: null }, R.casing, null);
+    }
     EXEC.moveRef = function (X, a) {
         if ((a.refs || []).length !== 1) return X.fail('NO_TARGET', 'Move one thing at a time, or name rows with "rows 3-4".');
-        var R = _resolve(X, a.refs[0], { rows: true, many: _fin(a.places) }); if (!_rowsOnly(X, R, 'move')) return false;
+        var R = _resolve(X, a.refs[0], { rows: true, many: _fin(a.places) });
+        if (R && R.casing) return _moveEnd(X, R, a, a.refs[0].t);
+        if (!_rowsOnly(X, R, 'move')) return false;
         var s = R.s, F = X.F;
         if (_fin(a.places)) {
-            X.say('do', _clip('Move ' + R.label + ' ' + (a.places < 0 ? 'up' : 'down') + ' ' + _plural(Math.abs(a.places), 'place', 'places') + ' in ' + s.name + '.'));
-            return X.run(X.S.op.moveBy(X.W, s.id, R.ids, a.places));
+            var mv = X.S.op.moveBy(X.W, s.id, R.ids, a.places), now = null;
+            if (mv.ok) mv.M.strings.forEach(function (q) { if (q.id === s.id) q.rows.forEach(function (r, j) { if (r.id === R.ids[0]) now = { i: j, top: X.S.depths(mv.M).byString[q.id].rows[j].top }; }); });
+            // the engine stops at the end of the string: that is said, not taken for the number typed
+            var room = a.places < 0 ? R.idx[0] : s.rows.length - 1 - R.idx[R.idx.length - 1];
+            if (now && Math.abs(a.places) > 1 && room < Math.abs(a.places))
+                return X.fail('OUT_OF_RANGE', R.label + ' can move ' + _plural(room, 'row', 'rows') + ' ' + (a.places < 0 ? 'up' : 'down') + ' at most. For a distance write its unit, for example: move row ' + (R.idx[0] + 1) + (a.places < 0 ? ' up ' : ' down ') + Math.abs(a.places) + (_metric(X.env) ? ' m' : ' ft') + '.');
+            X.say('do', _clip('Move ' + R.label + ' ' + (a.places < 0 ? 'up' : 'down') + ' ' + _plural(Math.abs(a.places), 'row', 'rows') + ' in ' + s.name + (now && Math.abs(now.top - R.top) > EPS ? ': its top goes from ' + F.depth(R.top) + ' to ' + F.depth(now.top) : '') + '.'));
+            return X.run(mv);
         }
         if (R.ids.length !== 1) return X.fail('NO_TARGET', 'A depth is for one row: name one row.');
         var r = s.rows[R.idx[0]], md;
@@ -2160,7 +2327,7 @@
             // bottom (a move keeps the depths of the other rows: the row leaves its place, its length goes to a run next to the gap)
             md = a.where === 'above' ? T.top - a.dist_ft - r.len_ft : T.bot + a.dist_ft;
         }
-        X.say('do', _clip('Move ' + R.label + ' of ' + s.name + ' to ' + F.depth(md) + (_fin(a.by_ft) ? ' (' + F.len(Math.abs(a.by_ft)) + ' ' + (a.by_ft < 0 ? 'up' : 'down') + ')' : '') + '.'));
+        X.say('do', _clip('Move ' + R.label + ' of ' + s.name + ' to ' + F.depth(md) + (_fin(a.by_ft) ? ' (' + F.len(Math.abs(a.by_ft)) + ' ' + (a.by_ft < 0 ? 'up' : 'down') + ' from ' + F.depth(R.top) + ')' : ' (it was at ' + F.depth(R.top) + ')') + '.'));
         if (md < s.top_ft - EPS) return X.fail('OUT_ABOVE', 'That would be above the top of ' + s.name + ' (' + F.depth(s.top_ft) + ').');
         return X.run(X.S.op.moveTo(X.W, s.id, r.id, md, X.opt));
     };
@@ -2232,6 +2399,14 @@
     }
     EXEC.set = function (X, a) {
         var targets = [];
+        if (a.the) {
+            var tw = String(a.v).split(' '), c0 = X.cur ? _string(X.W, X.cur) : _firstTubing(X.W), n0, hitS = null;
+            for (n0 = Math.min(tw.length - 1, 5); n0 >= 2 && !hitS; n0--) {
+                var ph = tw.slice(1, n0).join(' ');
+                (c0 ? [c0].concat((X.W.strings || []).filter(function (s) { return s !== c0; })) : X.W.strings || []).forEach(function (s) { var mr = _matchRows(X, s, ph); if (!hitS && mr.rows.length && mr.how === 'exact') hitS = { ph: ph, rest: tw.slice(n0).join(' ') }; });
+            }
+            if (hitS) return X.fail('AMBIGUOUS', _clip('Which is meant? To set the ' + (SET_SAY[a.f] || a.f) + ' of the ' + hitS.ph + ' say: set ' + (SET_SAY[a.f] || a.f) + ' of the ' + hitS.ph + ' to ' + hitS.rest + '. To give the selected row that whole text, put it in quotes.'));
+        }
         if (a.refs) {
             for (var k = 0; k < a.refs.length; k++) { var R = _resolve(X, a.refs[k], { rows: true, many: true, strings: true }); if (!R) return false; targets.push(R); }
         } else {
@@ -2303,7 +2478,7 @@
                 return true;
             }
             else if (f === 'hole') p.hole_in = v;
-            else if (f === 'toc') p.toc_ft = v;
+            else if (f === 'toc') { if (st.role === 'casing' && !_tocIn(X, st, v)) return false; p.toc_ft = v; }
             else if (f === 'od' || f === 'size') p.pipe = { od_in: v };
             else if (f === 'id') p.pipe = { id_in: v };
             else if (f === 'wt') p.pipe = { wt_ppf: v };
@@ -2341,7 +2516,7 @@
             s = R.kind === 'rows' ? R.s : R.s || _target(X, null); if (!s) return false;
             at = R.kind === 'rows' ? R.ids[a.where === 'above' ? 0 : R.ids.length - 1] : null;
             if (R.kind === 'depth') a = Object.assign({}, a, { where: a.ref.t === 'top' ? 'above' : 'below' });
-        } else { s = _target(X, null); if (!s) return false; }
+        } else { s = _targetFor(X, null, a.kind ? X.L.entry(a.kind) : null); if (!s) return false; }
         var spec = {}, kind = a.kind || (s.pipe && s.pipe.kind) || '';
         if (a.kind) spec.kind = a.kind;
         if (_fin(a.size_in)) { var ps = X.L.pipeSpec(a.size_in, _fin(a.wt_ppf) ? a.wt_ppf : null, kind || 'tubing'); spec.od_in = ps ? ps.od_in : a.size_in; if (ps && ps.key) { spec.id_in = ps.id_in; spec.wt_ppf = ps.wt_ppf; } }
@@ -2351,9 +2526,13 @@
         var e = X.L.entry(kind);
         if (!_rowSpec(X, a.opts, spec, e || { pipe: true })) return false;
         (a.notes || []).forEach(function (n) { X.say('note', n); }); _optNotes(X, a.opts);
+        if (!a.lens && !_fin(spec.jt_ft) && !_fin(spec.len_ft) && !_fin(s.pipe && s.pipe.jt_ft)) {
+            var ju = _metric(X.env) ? '9.6 m' : '31.5 ft';
+            return X.fail('NO_PIPE', 'The length of a joint of ' + s.name + ' is not known yet. Say it here: add ' + _plural(a.n, 'joint', 'joints') + ' of ' + ju + ', or once for the string: set joint length of ' + s.name.toLowerCase() + ' to ' + ju + '.');
+        }
         var where = a.where === 'above' ? 'above' : 'below', refLab = at ? _rowName(s, s.rows.map(function (r) { return r.id; }).indexOf(at)) : (where === 'above' ? 'the top of ' + s.name : 'the bottom of ' + s.name);
         var tot = 0; if (a.lens) a.lens.forEach(function (x) { tot += x; });
-        X.say('do', _clip('Add ' + (a.lens ? _plural(a.lens.length, 'measured joint', 'measured joints') + ' (' + F.len(tot) + ')' : _plural(a.n, 'joint', 'joints')) + (_specText(F, spec.od_in, spec.wt_ppf, spec.grade) ? ' of ' + _specText(F, spec.od_in, spec.wt_ppf, spec.grade) : '') + ' ' + where + ' ' + refLab + ' on ' + s.name + '.'));
+        X.say('do', _clip('Add ' + (a.lens ? _plural(a.lens.length, 'measured joint', 'measured joints') + ' (' + F.len(tot) + ')' : _plural(a.n, 'joint', 'joints')) + (_specText(F, spec.od_in, spec.wt_ppf, spec.grade) ? ' of ' + _specText(F, spec.od_in, spec.wt_ppf, spec.grade) : '') + ' ' + (at ? where + ' ' + refLab + ' on ' + s.name : (where === 'above' ? 'at the top' : 'at the bottom') + ' of ' + s.name) + '.'));
         X.placing = true;
         var b0 = _bottom(s), ok = X.run(X.S.op.addJoints(X.W, s.id, at, where, a.lens ? a.lens.length : a.n, spec, X.opt));
         X.placing = false;
@@ -2368,9 +2547,15 @@
     }
     EXEC.addRun = function (X, a) {
         var s, at = null, F = X.F, R = null;
-        if (a.ref) { R = _resolve(X, a.ref, { rows: true }); if (!R) return false; s = R.kind === 'rows' ? R.s : _target(X, null); if (!s) return false; }
-        else { s = _target(X, null); if (!s) return false; }
+        if (a.ref) { R = _resolve(X, a.ref, { rows: true }); if (!R) return false; s = R.kind === 'rows' ? R.s : _targetFor(X, null, X.L.entry(a.key)); if (!s) return false; }
+        else { s = _targetFor(X, null, X.L.entry(a.key)); if (!s) return false; }
         var e = X.L.entry(a.key), item = { kind: a.key, len_ft: a.len_ft };
+        // no size typed: the pipe it continues (the run next to it), not the pipe the string started with
+        if (!_fin(a.size_in) && !_fin(a.wt_ppf) && !a.literal) {
+            var from = R && R.kind === 'rows' ? (a.where === 'above' ? R.idx[0] : R.idx[R.idx.length - 1]) : (R && a.ref.t === 'top' ? 0 : s.rows.length - 1), up = !(R && a.ref.t === 'top'), nb = null;
+            for (var q = from; q >= 0 && q < s.rows.length && !nb; q += up ? -1 : 1) if (_isPipe(s.rows[q].kind)) nb = s.rows[q];
+            if (nb && nb.kind === a.key) ['od_in', 'id_in', 'wt_ppf', 'grade', 'conn', 'jt_ft'].forEach(function (k) { if (_own(nb, k)) item[k] = nb[k]; });
+        }
         if (_fin(a.size_in)) { var ps = X.L.pipeSpec(a.size_in, _fin(a.wt_ppf) ? a.wt_ppf : null, a.key); item.od_in = ps ? ps.od_in : a.size_in; if (ps && ps.key) { item.id_in = ps.id_in; item.wt_ppf = ps.wt_ppf; } }
         if (_fin(a.wt_ppf) && !_fin(item.wt_ppf)) item.wt_ppf = a.wt_ppf;
         if (a.grade) item.grade = a.grade;
@@ -2523,7 +2708,8 @@
         for (var d = 0; d <= 12; d++) { var t = Number(v.toFixed(d)); if (Math.abs(t - v) <= 1e-12 * Math.max(1, Math.abs(v))) return String(t); }
         return String(Number(v.toFixed(12)));
     }
-    function _dTxt(ft, met) {      // a depth or a length: exact back to 1e-7 ft
+    function _dTxt(ft, met) { var t = _dTxt0(ft, met); return _F().dc() && /^\d{1,3}\.\d{3} /.test(t) ? t.replace(' ', '0 ') : t; }      // 9.144 m would be asked back in the comma format
+    function _dTxt0(ft, met) {      // a depth or a length: exact back to 1e-7 ft
         if (met) { for (var d = 0; d <= 10; d++) { var m = Number((ft * 0.3048).toFixed(d)); if (Math.abs(m / 0.3048 - ft) <= 1e-7) return String(m) + ' m'; } return String(Number((ft * 0.3048).toFixed(10))) + ' m'; }
         return _num(ft) + ' ft';
     }
@@ -2607,11 +2793,14 @@
                         !S.endAssembly({ role: s.role, rows: s.rows.slice(0, j) })) { d += r.len_ft; return; }      // the next tool's "at" makes it (rule 2) — not below an end item or a shoe track, where rule 2 would add the pipe above it
                     var ro = _rowOpts(r, e, s, met, true);
                     if (r.lens_ft) lines.push('add joints ' + r.lens_ft.map(function (x) { return met ? String(Number((x * 0.3048).toFixed(10))) : _num(x); }).join(', ') + (met ? ' m' : ' ft') + _runSpec(r, s, met) + (ro.length ? ', ' + ro.join(', ') : ''));
-                    else lines.push('add ' + D(r.len_ft) + ' of ' + _runSpecPre(r, s, met) + _itemName(r, e) + (ro.length ? ', ' + ro.join(', ') : ''));
+                    // a run of the string's own pipe below another pipe names no size: the key in brackets takes the pipe of the string
+                    else { var pp = null, sp0 = _runSpecPre(r, s, met); for (var b = j - 1; b >= 0 && !pp; b--) if (_isPipe(s.rows[b].kind)) pp = s.rows[b];
+                        lines.push('add ' + D(r.len_ft) + ' of ' + sp0 + (!sp0 && pp && pp.kind === r.kind && _specKey(pp) !== _specKey(Object.assign({}, s.pipe, { kind: r.kind })) ? '[' + r.kind + ']' : _itemName(r, e)) + (ro.length ? ', ' + ro.join(', ') : '')); }
                     ro.left.forEach(function (x) { left.push(x); });
                 } else {
                     var to = _rowOpts(r, e, s, met, false);
-                    var tl = _itemName(r, e) + ' at ' + D(d) + (to.length ? ', ' + to.join(', ') : ''), tp = parse(tl, { metric: met });
+                    var off = e && Array.isArray(e.roles) && e.roles.length && e.roles.indexOf(s.role) === -1;      // it would go to another string by itself
+                    var tl = _itemName(r, e) + ' at ' + D(d) + (off ? ' on ' + strRef(s) : '') + (to.length ? ', ' + to.join(', ') : ''), tp = parse(tl, { metric: met });
                     // a name that also reads as another command ("top …", a plug word) is said with "add", which always places the item
                     lines.push(tp.ok && tp.cmds.length === 1 && tp.cmds[0].op === 'place' ? tl : 'add ' + tl);
                     to.left.forEach(function (x) { left.push(x); });
@@ -2930,7 +3119,6 @@
             });
             // a size inside the name ("Tubing 3-1/2" 9.3#") when no OD column gave one; "78 jts" in the name
             var nm = _norm(R.name), words = nm ? nm.split(' ') : [], sz = _splitSize(words);
-            if (sz.size !== null && R.od_in === null) R.od_in = sz.size;
             var cm = /(?:^|\s)(\d{1,4})\s*(?:jts|joints)\b/i.exec(nm);
             if (cm && R.count === null) R.count = +cm[1];
             var findName = (sz.size !== null ? sz.rest.join(' ') : nm).replace(/(?:^|\s)\d{1,4}\s*(?:jts|joints)\b/i, ' ').replace(/(?:^|\s)[\d.,]+\s*(?:#|lbs?\/ft|ppf|kg\/m)(?=\s|$)/i, ' ').replace(/\s+/g, ' ').trim();
@@ -2953,6 +3141,13 @@
                     else { R.candidates = hits.map(function (x) { return x.key; }); bad(hits.length ? 'AMBIGUOUS' : 'UNKNOWN_ITEM', hits.length ? _q(R.name) + ' could be several items: pick the kind.' : 'I do not know ' + _q(R.name) + ': pick its kind.'); if (out.unknown.indexOf(R.name) === -1) out.unknown.push(R.name); }
                 }
             }
+            // the size in the name is the OD of a pipe; on a tool it is the size it is for (a 9-5/8" packer goes in 9-5/8" casing): kept as the
+            // nominal size, the OD stays blank (plan D7), as the command box does
+            var e0 = R.kind ? L.entry(R.kind) : null, nominal = null;
+            if (sz.size !== null && R.od_in === null && e0) {
+                if (e0.pipe) R.od_in = sz.size;
+                else { nominal = sz.size; R.issues.push({ code: 'NOTE', text: 'The size ' + F.sizeName(sz.size) + ' is kept as the nominal size; the OD and ID stay blank until entered.' }); }
+            }
             if (!_fin(R.len_ft)) bad('NO_DEPTH', 'This row has no length.');
             else if (!(R.len_ft > 0)) bad('OUT_OF_RANGE', 'A length must be above 0.');
             if (R.od_in !== null && R.id_in !== null && !(R.od_in > R.id_in)) bad('BAD_ORDER', 'The OD must be larger than the ID.');
@@ -2960,6 +3155,7 @@
                 var e = L.entry(R.kind), row = { kind: R.kind, name: R.name.slice(0, 80), len_ft: R.len_ft };
                 if (R.od_in !== null) row.od_in = R.od_in; if (R.id_in !== null) row.id_in = R.id_in; if (R.wt_ppf !== null) row.wt_ppf = R.wt_ppf;
                 if (R.grade) row.grade = R.grade.slice(0, 24); if (R.conn) row.conn = R.conn.slice(0, 24); if (R.partNo) row.partNo = R.partNo.slice(0, 80); if (R.serial) row.serial = R.serial.slice(0, 80);
+                if (nominal !== null) row.opts = { size_in: nominal };
                 if (R.count !== null && e && e.pipe) row.count = R.count;
                 // a pipe with a size and a weight of the pipe table takes its ID from that table (never from memory)
                 if (e && e.pipe && R.od_in !== null && R.wt_ppf !== null && R.id_in === null && typeof L.pipeSpec === 'function') { var ps = L.pipeSpec(R.od_in, R.wt_ppf, R.kind === 'casing' || R.kind === 'liner' ? 'casing' : 'tubing'); if (ps && _fin(ps.id_in)) { row.od_in = ps.od_in; row.wt_ppf = ps.wt_ppf; row.id_in = ps.id_in; } }
@@ -3140,7 +3336,7 @@
         { title: 'Strings', lines: ['Start or lengthen the tubing: tubing 3-1/2" to 3000 m', 'A second size makes a tapered string: tubing 2-7/8" to 3200 m',
                                     'Keep the packer and lengthen the pipe below it: tail to 3100 m', 'Casing: 9-5/8" L80 casing to 2600 m in 12-1/4" hole',
                                     'A liner: 7" liner from 2500 m to 3200 m', 'Open hole and total depth: open hole 6" to 3300 m, td 3300 m', 'cement top 1800 m on production casing',
-                                    'A dual completion: long string 3-1/2" to 2500 m, short string 2-3/8" to 2300 m', 'Pipe below the bottom: add 3 joints, add 30 m of tubing, add joints 9.45, 9.52 m'] },
+                                    'A dual completion: long string 3-1/2" to 2500 m, short string 2-3/8" to 2300 m', 'Pipe below the bottom: add 3 joints of 9.6 m, add 30 m of tubing, add joints 9.45, 9.52 m'] },
         { title: 'Depths in the well', lines: ['perforate 3050 to 3080 m 6 spf 60 deg', 'formation Example sand at 3040 m sandstone', 'bridge plug at 3100 m, pbtd 3170 m, sand fill from 3150 to 3170 m',
                                                'mark Liner top at 2500 m', 'control line to the subsurface valve, cable to row 8 on the right'] },
         { title: 'Rows', lines: ['delete row 4, delete rows 2-4, delete the packer', 'move row 2 to 100 m, move the packer 10 m down, move row 3 up', 'duplicate the packer, select the nipple, row 5',
