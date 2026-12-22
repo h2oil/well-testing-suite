@@ -85,6 +85,8 @@
     function _picture(api, w) {
         var M = api.M(), D = G.WTS_schem_draw, o = { theme: 'paper', width: w, height: Math.round(w * 1.45), zoom: 1, fmt: api.fmt, uid: 'wsbp-', sel: [] };
         if (!V.names) o.labels = 'off';
+        // a page shape, taller only for a well with more tools than a page can show legibly
+        if (M.view.mode !== 'true') [1.45, 2.2, 3.3, 5, 8].some(function (k) { o.height = Math.round(w * k); return !G.WTS_schem_sheet.tooTight(M, api.ctx(), o); });
         var r = (M.view.mode === 'true' && typeof D.trueView === 'function') ? D.trueView(M, api.ctx(), o) : D.svg(M, api.ctx(), o);
         return { svg: r.svg, w: r.width, h: r.height };
     }
@@ -142,9 +144,11 @@
     }
     // open a schematic file: read, checked, and only then put in place of the schematic (one undo step)
     function _pick(api) {
-        var d = document, i = d.createElement('input');
-        i.type = 'file'; if (G.isIOSApp !== true) i.accept = '.json,application/json';
-        i.onchange = function () { var f = i.files && i.files[0]; if (f) openFile(f, api); };
+        // the input sits in the page while the picker is open (as the project file's does), one at a time
+        var d = document, host = X.sheetfile._root || d.body, i = d.createElement('input'), old = host.querySelector('input[data-wsh-file]');
+        if (old) old.remove();
+        i.type = 'file'; i.setAttribute('data-wsh-file', '1'); i.setAttribute('aria-label', 'Schematic file'); i.style.display = 'none'; host.appendChild(i); if (G.isIOSApp !== true) i.accept = '.json,application/json';
+        i.onchange = function () { var f = i.files && i.files[0]; i.remove(); if (f) openFile(f, api); };
         i.click();
     }
     function openFile(f, api) {
@@ -263,7 +267,7 @@
                 '<label class="wsb-item" style="display:flex;gap:8px;align-items:center;cursor:pointer;font-size:12px;padding:6px 10px"><input type="checkbox" data-k="names" style="width:16px;height:16px;margin:0"' + (V.names ? ' checked' : '') + '>Names on the drawing-only picture</label>' +
                 it('Tally workbook (.xlsx)', 'sh-workbook') + it('Tally as CSV', 'sh-csv') + '</div>';
         },
-        bind: function (root) { if (root && root.addEventListener) root.addEventListener('change', function (ev) { if (ev.target && ev.target.getAttribute('data-k') === 'names') V.names = !!ev.target.checked; }); },
+        bind: function (root) { X.sheetfile._root = root; if (root && root.addEventListener) root.addEventListener('change', function (ev) { if (ev.target && ev.target.getAttribute('data-k') === 'names') V.names = !!ev.target.checked; }); },
         act: function (name, t, api) {
             if (!_own(EXPORTS, name)) return false;
             var d = t.closest ? t.closest('details') : null; if (d) d.removeAttribute('open');

@@ -19,6 +19,7 @@
 //           fmt:<WTS_schem_fmt>, uid:'wsbs-' }
 //   print(R, title) → a whole HTML document of the sheets of a build result (vector, @page of the exact paper size, no script)
 //   raster(sheet | {svg, w, h}, {maxPx, dpi, scale, type, quality}) → Promise<{blob, w, h}>       one picture, at most maxPx pixels (default 12 million)
+//   tooTight(M, ctx, o) → true when WTS_schem_draw.svg with these options leaves a label out or draws the tools too small to read
 //   VIEWS · PAPERS {key: [w_mm, h_mm]} (portrait) · MIN_FONT (px at 96 per inch: no text of a sheet is smaller) · textW(text, px, bold)
 //
 // LAYOUT RULES
@@ -613,7 +614,7 @@
         });
     }
 
-    G.WTS_schem_sheet = Object.assign(G.WTS_schem_sheet || {}, { VERSION: '1.0.0', build: build, print: print, raster: raster, textW: textW, PAPERS: PAPERS, PARTS: PARTS, VIEWS: VIEWS, MIN_FONT: MIN_FONT, _wrap: _wrap, _cut: _cut });
+    G.WTS_schem_sheet = Object.assign(G.WTS_schem_sheet || {}, { VERSION: '1.0.0', build: build, print: print, raster: raster, tooTight: _hidden, textW: textW, PAPERS: PAPERS, PARTS: PARTS, VIEWS: VIEWS, MIN_FONT: MIN_FONT, _wrap: _wrap, _cut: _cut });
 })();
 
 // === SELF-TEST ===
