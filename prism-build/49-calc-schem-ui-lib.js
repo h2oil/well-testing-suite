@@ -670,7 +670,7 @@
         if (!c) { c = L0.drag.chip = d.createElement('div'); c.className = 'wsb-l-chip'; c.setAttribute('aria-hidden', 'true'); d.body.appendChild(c); }
         c.textContent = text; c.style.left = (x + 14 + (G.pageXOffset || 0)) + 'px'; c.style.top = (y + 10 + (G.pageYOffset || 0)) + 'px';
     }
-    function _dragEnd() { var D = L0.drag; L0.drag = null; if (D && D.chip && D.chip.parentNode) D.chip.parentNode.removeChild(D.chip); if (D && D.on) _clearGhost(); }
+    function _dragEnd() { var D = L0.drag; L0.drag = null; if (D && D.chip && D.chip.parentNode) D.chip.parentNode.removeChild(D.chip); if (D && D.on) { _clearGhost(); if (D.a && D.a.drag) D.a.drag.end(); } }
     function _snap(F, md) { return F.fromDisp(Math.round(F.dv(md, 'length') * 10) / 10, 'length'); }      // a step of 0.1 display unit, as a dragged row
     function _down(ev) {
         L0.pt = ev.pointerType || 'mouse'; L0.eat = false;
@@ -685,7 +685,7 @@
         if (ev.buttons === 0) { _dragEnd(); return; }
         if (!D.on) {
             if (Math.abs(ev.clientX - D.x) + Math.abs(ev.clientY - D.y) < SLOP) return;
-            D.on = true; D.s = _source(D.src);
+            D.on = true; D.a = a; D.s = _source(D.src);
             if (!D.s) { _dragEnd(); return; }
             try { root.setPointerCapture(D.pid); D.cap = true; } catch (e) { D.cap = false; }
         }
@@ -693,8 +693,8 @@
         var hit = a.mdAt(ev.clientX, ev.clientY), F = a.fmt, d = _doc(), c = d.getElementById('wsb_canvas'), box = d.getElementById('wsb_draw');
         D.at = hit && hit.sid ? { sid: hit.sid, md: _snap(F, hit.md) } : null;
         if (box && D.at) { var b = box.getBoundingClientRect(); if (ev.clientY > b.bottom - EDGE) box.scrollTop += 12; else if (ev.clientY < b.top + EDGE) box.scrollTop -= 12; }
-        if (D.at) { var s = _str(a.M(), D.at.sid); if (c && !(a.M().view && a.M().view.mode === 'true')) _ghostAt(ev.clientY - c.getBoundingClientRect().top, F.depth(D.at.md)); _chip(ev.clientX, ev.clientY, D.s.name + ' at ' + F.depth(D.at.md) + (s ? ' on ' + s.name : '')); }
-        else { _clearGhost(); _chip(ev.clientX, ev.clientY, D.s.name + ': drop it on the well'); }
+        if (D.at) { var s = _str(a.M(), D.at.sid); if (a.M().view && a.M().view.mode === 'true') { if (a.drag) a.drag.over(ev.clientX, ev.clientY, ''); } else if (c) _ghostAt(ev.clientY - c.getBoundingClientRect().top, F.depth(D.at.md)); _chip(ev.clientX, ev.clientY, D.s.name + ' at ' + F.depth(D.at.md) + (s ? ' on ' + s.name : '')); }
+        else { _clearGhost(); if (a.drag) a.drag.end(); _chip(ev.clientX, ev.clientY, D.s.name + ': drop it on the well'); }
     }
     function _drop(a) {
         var D = L0.drag;
@@ -797,12 +797,13 @@
     mod.key = 'lib';
     mod.openAt = function (a, rowId) {
         if (rowId) a.select([rowId]);
+        if (typeof a.rail === 'function') a.rail(true);
         L0.pane = ''; L0.pick = null; L0.open = true; _paint(a);
         var q = L0.root ? L0.root.querySelector('[data-k="libq"]') : null;
         if (q) { try { q.focus(); } catch (e) { /* a convenience */ } _into(q); }
         return !!q;
     };
-    mod.openPane = function (a, name) { L0.pane = /^(pipe|asm|tpl|line)$/.test(name) ? name : ''; L0.pick = null; L0.ask = null; L0.note = null; _paint(a); _show(); return L0.pane; };
+    mod.openPane = function (a, name) { L0.pane = /^(pipe|asm|tpl|line)$/.test(name) ? name : ''; L0.pick = null; L0.ask = null; L0.note = null; if (typeof a.rail === 'function') a.rail(true); _paint(a); _show(); return L0.pane; };
     mod.util = { item: item, target: target, targetText: targetText, insertRows: insertRows, placeRows: placeRows, strip: strip, extent: extent, keep: keep, sizeOptions: sizeOptions, sizeOf: sizeOf, select: _sel, exportFile: exportFile, LINE_NAME: LINE_NAME, CLAMP_NAME: CLAMP_NAME };
     mod.test = { state: function () { return { pane: L0.pane, cat: L0.cat, q: L0.q, open: _isOpen(), pick: L0.pick ? L0.pick.src : null, recent: L0.recent.slice(), dragging: !!(L0.drag && L0.drag.on) }; } };
     X.lib = mod;

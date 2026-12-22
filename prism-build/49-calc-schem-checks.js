@@ -958,7 +958,13 @@
             return iv;
         }
         function wpKind(x, iv) { return x.s.role === 'tubing' ? 'tubing' : ((iv.kind === 'liner' || x.s.kind === 'liner' || x.s.kind === 'slotted') ? 'liner' : 'casing'); }
-        var order = P.tub.concat(P.cas.slice().reverse());
+        // the well model holds one flow path: of inner strings side by side or one inside the other the deepest is sent, the others are named
+        var tub = P.tub.slice().sort(function (p, q) { return q.bot - p.bot; }), path = [];
+        tub.forEach(function (x) {
+            var over = path.some(function (y) { return x.top < y.bot - EPS && y.top < x.bot - EPS; });
+            if (over && x.rows.length) said.push('The well model holds one flow path: ' + _text(x.s.name, 40) + ' is left out, it runs beside ' + _text(path[0].s.name, 40) + '.'); else if (!over) path.push(x);
+        });
+        var order = P.tub.filter(function (x) { return path.indexOf(x) !== -1; }).concat(P.cas.slice().reverse());
         order.forEach(function (x) {
             intervals(x).forEach(function (iv) {
                 if (!(_fin(iv.od) && _fin(iv.id) && iv.od > iv.id && iv.bot > iv.top + EPS)) { said.push(_text(x.s.name, 40) + ' ' + _dep(F, iv.top) + ' to ' + _dep(F, iv.bot) + ' has no OD and ID entered and is left out.'); return; }

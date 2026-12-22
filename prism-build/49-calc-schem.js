@@ -362,12 +362,12 @@
             (m.undo && ST.undo.length ? ' <button type="button" class="wsb-btn" data-act="undo" aria-label="Undo this change">Undo</button>' : '') +
             '<button type="button" class="wsb-btn wsb-msg-x" data-act="msgclose" aria-label="Hide the message"></button>';
         el.style.display = '';
-        // said while its place is scrolled out of sight (a File menu entry, an export): the strip stays under the toolbar until it is closed or the next message
+        // an answer or a refusal said while its place is scrolled out of sight (a File menu entry, an export; a change is seen where it was made): the strip stays under the toolbar until it is closed or the next message
         var tb = $('wsb_tb'), away = false;
         if (el.classList) {
             el.classList.remove('wsb-msg-s');
             try { away = !!(tb && tb.offsetHeight) && el.getBoundingClientRect().top < tb.getBoundingClientRect().bottom - 4; } catch (e) { away = false; }
-            if (away) el.classList.add('wsb-msg-s');
+            if (away && !m.undo) el.classList.add('wsb-msg-s');
         }
     }
     function _flash(text, kind) {
@@ -558,7 +558,8 @@
     }
     function _setView(name) {
         if (!_views().some(function (v) { return v.name === name; })) return ST.view;
-        var other = ST.view !== name, st = $('wsb_stage'), tb = $('wsb_tb');
+        var other = ST.view !== name, st = $('wsb_stage'), tb = $('wsb_tb'), mg = $('wsb_msg');
+        if (other && mg && mg.classList) mg.classList.remove('wsb-msg-s');
         ST.view = name;
         _paint('view');
         // a view opened while the page is scrolled past its top is brought into sight, under the toolbar
@@ -778,6 +779,7 @@
             '<button type="button" class="wsb-btn" data-act="dlgclose" aria-label="Close ' + esc(title || 'the panel') + '">Close</button></div><div class="wsb-ext-b"></div></section>';
         box.setAttribute('aria-label', title || 'Panel');
         box.style.display = '';
+        if (ST.more) { ST.more = false; _syncToolbar(_M()); }
         x.el = box.querySelector('.wsb-ext-b'); ST.sv = null;
         ST.dlg = { key: key, arg: arg, back: (d && d.activeElement && d.activeElement !== d.body) ? d.activeElement : null };
         _fill(x, x.el, arg); _bind(x, x.el, arg);
@@ -852,6 +854,7 @@
                 checks: function () { return (_checks(_M()) || []).slice(); },   // the checks as listed, the dismissed ones marked ignored
                 reveal: function (id) { return _reveal(id); },                // scroll the drawing box to an item
                 openRow: function (id) { return _openRow(id); },              // select a row and put the focus in the row panel
+                rail: function (on) { return _railOn(on !== false); },        // narrow windows: unfold the library (it is always there on a wide one)
                 fill: function (text) { return _fillCmd(text); },             // put a text in the command box (nothing is run)
                 // a drag that starts outside the drawing (the library): over(clientX, clientY, name) shows the line where it would land and
                 // returns {sid, md} | null; end() takes the line away. Drop with dropAt(item, md)
@@ -2154,7 +2157,7 @@
         else if (name === 'selmode') { ST.selMode = !ST.selMode; if (ST.selMode) ST.probe = false; _paint('select'); if (ST.selMode) _flash('Select is on: each tap on a row adds it to the selection or takes it out.', 'info'); }
         else if (name === 'probe') { ST.probe = !ST.probe; if (ST.probe) ST.selMode = false; _syncToolbar(_M()); if ($('wsb_probe')) $('wsb_probe').textContent = ST.probe ? PROBE_TOUCH : PROBE_HINT; if (!ST.probe && $('wsb_hair')) $('wsb_hair').style.display = 'none'; }
         else if (name === 'more') { ST.more = !ST.more; _syncToolbar(_M()); }
-        else if (name === 'rail') { ST.rail = !ST.rail; _paint('zoom'); }
+        else if (name === 'rail') _railOn(!ST.rail);
         else if (name === 'cmdhelp') { ST.helpOn = !ST.helpOn; _paintHelp(); }
         else if (name === 'fill') _fillCmd(v);
         else if (name === 'msgclose') { ST.msg = null; _showMsg(); }
@@ -2182,7 +2185,7 @@
         else if (name === 'chip') { var inp = $('wsb_cmd'); if (inp) { inp.value = String(v || ''); ST.pend = null; _cmdGo(); try { inp.focus(); } catch (e) { /* ignore */ } } }
         else if (name === 'dlgclose') _close(false);
         else return false;
-        if (menu && /^(sample|new|survey|addstr|rmstr|dlg|start|wpimport)$/.test(name)) menu.removeAttribute('open');
+        if (menu && /^(sample|new|survey|addstr|rmstr|dlg|start|wpimport)$/.test(name)) { menu.removeAttribute('open'); if (ST.more) { ST.more = false; _syncToolbar(_M()); } }      // a phone: the opened tools fold again
         return true;
     }
     function _onClick(ev) {
@@ -2271,6 +2274,7 @@
         bad = _land(_sid(_M()), inp.value);
         if (bad) { inp.setAttribute('aria-invalid', 'true'); _refuse(inp, bad); } else { inp.removeAttribute('aria-invalid'); _noteAt(inp, ''); }
     }
+    function _railOn(on) { if (on && ST.view !== 'drawing' && ST.view !== 'tally') _setView('drawing'); if (ST.rail !== !!on) { ST.rail = !!on; _paint('zoom'); } return ST.rail; }
     function _setFull(on) {
         var S = _S();
         ST.full = !!on && !!(S && S.FEATURES && S.FEATURES.fullscreen === true);
@@ -2459,7 +2463,7 @@
         // full screen: one fixed layer over the page (the safe areas of the iPhone app are in ios-styles.css, section 15)
         '#wsb_root .wsb-ed.wsb-full{position:fixed;inset:0;z-index:1000;overflow:auto;background:var(--bg0);padding:8px 12px;box-sizing:border-box}#wsb_root .wsb-full .wsb-tb{top:0}#wsb_root .wsb-full :is(.wsb-chips,.wsb-kpis,.wsb-fit,.wsb-cmd-on,.wsb-lab){display:none!important}#wsb_root .wsb-full .wsb-cmd{padding:6px 8px}',
         '@media (max-width:1100px){#wsb_root .wsb-railb{display:inline-block}#wsb_root .wsb-ed:not(.wsb-rail-on) .wsb-rail{display:none!important}#wsb_root .wsb-main.wsb-has-side{grid-template-columns:minmax(0,1fr) 260px}#wsb_root .wsb-main.wsb-has-rail,#wsb_root .wsb-main.wsb-has-rail.wsb-has-side{grid-template-columns:minmax(0,1fr) 260px}#wsb_root .wsb-rail{grid-column:1 / -1}}',
-        '@media (max-width:768px){#wsb_root .wsb-tb{top:-12px}}',
+        '@media (max-width:768px){#wsb_root .wsb-tb{top:-12px}#wsb_root .wsb-msg.wsb-msg-s{top:calc(var(--wsb-tbh,90px) - 8px)}}',
         // phone: one column; the sticky toolbar stays short — symbols for undo / redo / whole well, the string tabs on one line that scrolls sideways
         '@media (max-width:760px){#wsb_root .wsb-main,#wsb_root .wsb-main.wsb-has-side,#wsb_root .wsb-main.wsb-has-rail,#wsb_root .wsb-main.wsb-has-rail.wsb-has-side{grid-template-columns:minmax(0,1fr)}' +
             '#wsb_root .wsb-tb{gap:6px;padding:6px}#wsb_root .wsb-tx{display:none}' +

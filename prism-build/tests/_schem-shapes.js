@@ -138,7 +138,7 @@ module.exports = Object.freeze({
   // store (plan D3 / D4; D-i above): one well-scoped key, one writer, one event on document
   STORE: { KEY: 'wts_schematic', CAP_BYTES: 400000, EVENT: 'wts:schematic-changed', errors: ['TOO_BIG', 'LOCKED', 'STORAGE'] },
   CONST: { VERSION: '1.0.0', CAP_BYTES: 400000, EPS: 1e-6 },
-  FEATURES: ['sheet', 'shop', 'pictures', 'qr', 'wpSend', 'fullscreen', 'velocityTemplate'],   // WTS_schem.FEATURES keys, all booleans; the module files switch on what is built (wave 2: sheet, shop, pictures, qr, fullscreen)
+  FEATURES: ['sheet', 'shop', 'pictures', 'qr', 'wpSend', 'fullscreen', 'velocityTemplate'],   // WTS_schem.FEATURES keys, all booleans; the module files switch on what is built (wave 2: all but velocityTemplate)
 
   // ── the frozen symbol list (order matters) ──
   SYMBOL_KEYS: ['pipe', 'pup', 'coupling', 'xover', 'blast', 'flowcpl', 'perfpup', 'slotted', 'guide', 'bullplug', 'shoe', 'collar', 'generic', 'packer',

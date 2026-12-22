@@ -619,7 +619,7 @@
         ['grade', ['grade'], 'text'], ['conn', ['connection', 'conn', 'thread'], 'text'],
         ['topEnd', ['top end', 'top connection', 'top thread', 'box end'], 'text'], ['botEnd', ['bottom end', 'bottom connection', 'bottom thread', 'pin end'], 'text'],
         ['material', ['material'], 'text'], ['equip', ['equipment type', 'equipment'], 'text'],
-        ['partNo', ['part number', 'part no', 'part nr', 'p/n'], 'text'], ['serial', ['serial number', 'serial no', 'serial nr', 'serial', 's/n'], 'text'],
+        ['partNo', ['part number', 'part no', 'part nr', 'p/n'], 'text'], ['maker', ['maker', 'manufacturer'], 'text'], ['serial', ['serial number', 'serial no', 'serial nr', 'serial', 's/n'], 'text'],
         ['pen', ['feed-throughs', 'feedthroughs', 'feed throughs', 'penetrations'], 'text'], ['state', ['state', 'position'], 'state'],
         ['label', ['label'], 'text'], ['note', ['note', 'comment', 'remark'], 'text'], ['grp', ['group'], 'text'], ['barrier', ['barrier'], 'barrier'],
         ['name', ['name'], 'text'], ['jt', ['joint length', 'jt length', 'length of joints'], 'len'],
@@ -1676,7 +1676,7 @@
 
     // ── row fields: the values of an item spec and of a setter ─────────────────────────────────────────────
     var ROW_KEY = { len: 'len_ft', od: 'od_in', id: 'id_in', sealBore: 'sealBore_in', wt: 'wt_ppf', rating: 'rating_psi', grade: 'grade', conn: 'conn', topEnd: 'topEnd', botEnd: 'botEnd',
-                    material: 'material', equip: 'equip', partNo: 'partNo', serial: 'serial', pen: 'pen', state: 'state', label: 'label', note: 'note', grp: 'grp', barrier: 'barrier',
+                    material: 'material', equip: 'equip', partNo: 'partNo', maker: 'maker', serial: 'serial', pen: 'pen', state: 'state', label: 'label', note: 'note', grp: 'grp', barrier: 'barrier',
                     name: 'name', jt: 'jt_ft' };
     // the options of a row being made → item fields; anything a row cannot hold is refused (no value is dropped)
     function _rowSpec(X, opts, item, e) {
@@ -2722,13 +2722,13 @@
         }
         if (_fin(r.rating_psi)) o.push('rating ' + _pTxt(r.rating_psi, met));
         if (_fin(r.sealBore_in)) o.push('seal bore ' + _zTxt(r.sealBore_in, met));
-        [['topEnd', 'top end'], ['botEnd', 'bottom end'], ['material', 'material'], ['equip', 'equipment'], ['partNo', 'part number'], ['serial', 'serial'], ['pen', 'feed-throughs'],
+        [['topEnd', 'top end'], ['botEnd', 'bottom end'], ['material', 'material'], ['equip', 'equipment'], ['partNo', 'part number'], ['maker', 'maker'], ['serial', 'serial'], ['pen', 'feed-throughs'],
          ['label', 'label'], ['note', 'note'], ['grp', 'group']].forEach(function (p) { if (r[p[0]]) o.push(p[1] + ' ' + _tTxt(r[p[0]])); });
         if (r.state) { if (_own(STATES, String(r.state).toLowerCase())) o.push('state ' + r.state); else left.push(_cap(r.name) + ': the state "' + r.state + '".'); }
         if (r.barrier) o.push('barrier ' + (r.barrier === 'P' ? 'primary' : 'secondary'));
         if (r.opts) Object.keys(r.opts).forEach(function (k) { if (k === 'size_in' && _fin(r.opts.size_in)) o.push('size ' + _zTxt(r.opts.size_in, met)); else if (!(e && e.opts && e.opts[k] === r.opts[k])) left.push(_cap(r.name) + ': the option "' + k + '".'); });
         var known = ['id', 'kind', 'name', 'len_ft', 'od_in', 'id_in', 'jt_ft', 'count', 'lens_ft', 'wt_ppf', 'grade', 'conn', 'topEnd', 'botEnd', 'rating_psi', 'sealBore_in', 'material', 'equip',
-                     'partNo', 'serial', 'pen', 'opts', 'state', 'label', 'note', 'grp', 'barrier', 'lenNom'];
+                     'partNo', 'maker', 'serial', 'pen', 'opts', 'state', 'label', 'note', 'grp', 'barrier', 'lenNom'];
         Object.keys(r).forEach(function (k) { if (known.indexOf(k) === -1) left.push(_cap(r.name) + ': the field "' + k + '".'); });
         return o;
     }

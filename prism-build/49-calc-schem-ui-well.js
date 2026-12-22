@@ -48,8 +48,8 @@
     function esc(s) { return K().esc(s); }
 
     // W: session state of the dialogs; nothing here is stored
-    var W = { sec: 'casing', a: null, root: null, neu: {}, other: {}, add: null, addErr: {}, rm: null, ftext: '', fopen: false, sv: null, svPrev: [], sp: null, sys: null, wpSend: false, id: null };
-    function _clear() { W.neu = {}; W.other = {}; W.add = null; W.addErr = {}; W.rm = null; W.ftext = ''; W.fopen = false; W.sv = null; W.svPrev = []; W.sp = null; W.wpSend = false; FL().reset(); }
+    var W = { sec: 'casing', a: null, root: null, neu: {}, other: {}, add: null, addErr: {}, rm: null, ftext: '', fopen: false, sv: null, svPrev: [], sp: null, sys: null, wpSend: null, id: null };
+    function _clear() { W.neu = {}; W.other = {}; W.add = null; W.addErr = {}; W.rm = null; W.ftext = ''; W.fopen = false; W.sv = null; W.svPrev = []; W.sp = null; W.wpSend = null; FL().reset(); }
 
     // ── fields ─────────────────────────────────────────────────────────────────────────────────────────────
     // a typed value → {v} (null = blank) or {bad: reason}. Types: text, depth, len, size, num, spf, deg, psi, int
@@ -787,7 +787,7 @@
         h += ui.table(['Pipe', 'OD (' + F.lab('lengthSmall', 'in') + ')', 'ID (' + F.lab('lengthSmall', 'in') + ')', 'Top (' + F.lab('length', 'ft') + ')', 'Bottom (' + F.lab('length', 'ft') + ')'], x.patch.strings.map(function (r) { var n = function (v, c, dd) { return { text: F.fmt(F.dv(v, c), dd, dd), num: true }; }; return [String(r.kind).charAt(0).toUpperCase() + String(r.kind).slice(1), n(r.od, 'lengthSmall', F.metric() ? 1 : 3), n(r.id, 'lengthSmall', F.metric() ? 1 : 3), n(r.topMd, 'length', 2), n(r.botMd, 'length', 2)]; }));
         x.said.forEach(function (t) { h += K().verdict('note', t); });
         if (rows.length) h += K().verdict('warn', 'Sending replaces the strings of the Well Performance model. Undo on this page does not bring those back.');
-        return h + '<div class="wsb-bar" style="margin-top:8px">' + ui.btn(W.wpSend ? 'Press again to send them' : 'Send the strings', 'wpout', { pri: W.wpSend }) + '</div>';
+        return h + '<div class="wsb-bar" style="margin-top:8px">' + ui.btn(W.wpSend === M ? 'Press again to send them' : 'Send the strings', 'wpout', { pri: W.wpSend === M }) + '</div>';
     }
     function _wpIn(a) {
         var S = _S(), F = a.fmt, r = S.wp.importFrom(a.M() || S.blank(), _wpModel(), { fmt: F });
@@ -797,8 +797,8 @@
     function _wpOut(a) {
         var x = _S().wp.exportTo(a.M(), { fmt: a.fmt, wp: _wpModel() }), w;
         if (!x.ok) { a.flash(x.error.text, 'error'); return; }
-        if (!W.wpSend) { W.wpSend = true; _paint(a); return; }
-        W.wpSend = false;
+        if (W.wpSend !== a.M()) { W.wpSend = a.M(); _paint(a); return; }      // the question holds for the schematic it was asked for
+        W.wpSend = null;
         w = G.WTS_wp_model.write(x.patch);
         if (w && w.ok) a.flash(K().plural(a.fmt, x.patch.strings.length, 'pipe interval was', 'pipe intervals were') + ' sent to the Well Performance model.', 'ok');
         else a.flash('The Well Performance model did not take the strings' + (w && w.code ? ' (' + w.code + ')' : '') + '. It is unchanged.', 'error');
@@ -958,7 +958,7 @@
     }
     function _goSec(a, sec) {
         if (!SECS.some(function (x) { return x[0] === sec; })) return;
-        if (sec !== W.sec) { W.rm = null; W.wpSend = false; W.id = null; }
+        if (sec !== W.sec) { W.rm = null; W.wpSend = null; W.id = null; }
         W.sec = sec; _paint(a);
         var t = W.root ? W.root.querySelector('.wsb-secs [aria-selected="true"]') : null, box = W.root ? W.root.querySelector('.wsb-secs') : null;
         if (t && box && box.scrollWidth > box.clientWidth) box.scrollLeft = Math.max(0, t.offsetLeft - box.offsetLeft - 40);
@@ -966,7 +966,7 @@
     function _act(name, el, a) {
         var S = _S(), F = a.fmt, v = _attr(el, 'data-v'), M = a.M() || S.blank(), D, p, r, x;
         if (name !== 'csrm' && name !== 'csdel') W.rm = null;
-        if (name !== 'wpout') W.wpSend = false;
+        if (name !== 'wpout') W.wpSend = null;
         switch (name) {
             case 'sec': _goSec(a, v); return true;
             case 'ckfix': x = S.checks(M, a.ctx(), { fmt: F }).filter(function (c) { return c.key === v; })[0]; if (x) a.commit(S.applyFix(M, x, { fmt: F }), x.fix.label); return true;
@@ -1268,6 +1268,8 @@
     function _shut(el) { var d = (el && typeof el.closest === 'function') ? el.closest('details') : null; if (d) d.removeAttribute('open'); }
     function _item(act, v, label) { return '<button type="button" class="wsb-item" data-act="' + act + '" data-v="' + v + '">' + esc(label) + '</button>'; }
     var X = G.WTS_schem_ext = G.WTS_schem_ext || {};
+    // Send the strings to Well Performance is on (plan D12): checked in the browser at the wave-2 merge, the refusal with integrity ratings too
+    if (G.WTS_schem && G.WTS_schem.FEATURES) G.WTS_schem.FEATURES.wpSend = true;
     X.wellmenu = {
         key: 'wellmenu', order: 10, slot: 'menu:well', title: 'Well',
         html: function () { return SECS.map(function (x) { return _item('wellsec', x[0], x[1]); }).join(''); },

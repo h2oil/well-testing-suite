@@ -172,10 +172,10 @@
         return _more('make', e && e.pipe ? 'Pipe, make-up and state' : 'Make-up, ratings and state', h + '<div class="wsb-r-2">' + cells.join('') + '</div>' + dl, n ? F.fmt(n, 0, 0) + ' entered' : '');
     }
     function _labelHtml(a, I) {
-        var o = I.f.obj, n = (o.label ? 1 : 0) + (o.note ? 1 : 0) + (o.partNo ? 1 : 0) + (o.serial ? 1 : 0) + (o.grp ? 1 : 0);
+        var o = I.f.obj, n = (o.label ? 1 : 0) + (o.note ? 1 : 0) + (o.partNo ? 1 : 0) + (o.serial ? 1 : 0) + (o.maker ? 1 : 0) + (o.grp ? 1 : 0);
         return _more('use', 'Label, note and part numbers', _cell('Text on the drawing', 'f:label', o.label || '', { ph: o.name, note: 'Blank: the name is shown.' }) +
             '<label class="wsb-f"><span class="wsb-f-l">Note</span><textarea class="wsb-in" rows="2" data-k="note" data-no-decimal-comma maxlength="500" aria-label="Note">' + esc(o.note || '') + '</textarea></label>' +
-            '<div class="wsb-r-2">' + _cell('Part number', 'f:partNo', o.partNo || '', { note: false }) + _cell('Serial number', 'f:serial', o.serial || '') + '</div>' +
+            '<div class="wsb-r-2">' + _cell('Part number', 'f:partNo', o.partNo || '', { note: false }) + _cell('Serial number', 'f:serial', o.serial || '') + '</div>' + _cell('Maker', 'f:maker', o.maker || '', { note: false }) +
             _cell('Group', 'f:grp', o.grp || '', { max: 40, note: 'Rows of one group share a bracket on the drawing.' }), n ? a.fmt.fmt(n, 0, 0) + ' entered' : '');
     }
     function _lineCard(a, I, l) {
@@ -394,7 +394,7 @@
         }
         if (k === 'state' || k === 'barrier') { if (txt === (o[k] || '')) return; patch[k] = txt || null; return _apply(a, t, I, patch, k === 'state' ? 'the state' : 'the barrier mark'); }
         if (k === 'note') { if (txt === (o.note || '')) return; return _apply(a, t, I, { note: txt || null }, 'the note'); }
-        var fk = k.slice(2), f = /^f:/.test(k) ? (a.lib.FIELDS[fk] || { label: { label: 'Label', partNo: 'Part number', serial: 'Serial number', grp: 'Group', state: 'State' }[fk], type: 'text', where: 'row' }) : null, cur, v;
+        var fk = k.slice(2), f = /^f:/.test(k) ? (a.lib.FIELDS[fk] || { label: { label: 'Label', partNo: 'Part number', serial: 'Serial number', maker: 'Maker', grp: 'Group', state: 'State' }[fk], type: 'text', where: 'row' }) : null, cur, v;
         if (!f || !f.label) return;
         cur = f.where === 'opts' ? (o.opts || {})[fk] : o[fk];
         if (txt === '') { if (cur == null || cur === '') return; v = null; }

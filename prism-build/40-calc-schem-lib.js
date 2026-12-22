@@ -1294,7 +1294,7 @@
     var LIB_KEY = 'wtspref_schem_lib', LIB_V = 1, LIB_MAX = 60, ITEM_MAX = 20000, ALIAS_MAX = 200, FORMAT = 'wts-schem-lib';
     var KIND_RE = /^[A-Za-z][A-Za-z0-9_-]{0,31}$/, OPT_RE = /^[A-Za-z][A-Za-z0-9_]{0,23}$/;
     var ROW_NUM = ['len_ft', 'od_in', 'id_in', 'jt_ft', 'wt_ppf', 'rating_psi', 'sealBore_in'];
-    var ROW_TEXT = ['name', 'grade', 'conn', 'topEnd', 'botEnd', 'material', 'equip', 'partNo', 'pen', 'state', 'label'];
+    var ROW_TEXT = ['name', 'grade', 'conn', 'topEnd', 'botEnd', 'material', 'equip', 'maker', 'partNo', 'pen', 'state', 'label'];
     function _text(v, max) { return (typeof v === 'string' || typeof v === 'number') ? String(v).replace(/[\u0000-\u001f\u007f]/g, ' ').trim().slice(0, max || 80) : ''; }
     function _cleanLibRow(r) {
         if (!_isObj(r) || typeof r.kind !== 'string' || !KIND_RE.test(r.kind)) return null;

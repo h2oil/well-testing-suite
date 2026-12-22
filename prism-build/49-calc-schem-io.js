@@ -105,13 +105,13 @@
                 S.tally(M, s.id, { joints: false }).forEach(function (r) {
                     var x = byId[r.id] || {}, pipe = !!(_try(function () { return S.kindInfo(r.kind, role); }, {}) || {}).pipe;
                     out.push([s.name, r.n, pipe ? '' : (codes[r.id] || ''), r.name, q(r.od, 'lengthSmall'), q(r.id_in, 'lengthSmall'), q(x.wt_ppf, 'linearMass'), x.grade || '', x.conn || '', L(r.len), r.lenNom ? 'placeholder' : '', L(r.top), L(r.bot), T(r.top), r.jointsText || '',
-                        L(r.cum), q(x.rating_psi, 'pressure'), r.grp || '', x.equip || '', x.partNo || '', x.serial || '', x.note || '']);
+                        L(r.cum), q(x.rating_psi, 'pressure'), r.grp || '', x.maker || '', x.equip || '', x.partNo || '', x.serial || '', x.note || '']);
                 });
             });
             return out;
         }
         var cols = [{ t: 'String' }, { t: 'No.', dp: 0 }, { t: 'Code' }, { t: 'Item' }, SZ('OD'), SZ('ID'), { t: 'Weight', u: wu, dp: 2 }, { t: 'Grade' }, { t: 'Connection' }, MD('Length'), { t: 'Length is' }, MD('Top MD'), MD('Bottom MD'), MD('Top TVD'),
-            { t: 'Joints' }, MD('Cumulative length'), { t: 'Rating', u: pu, dp: 0 }, { t: 'Group' }, { t: 'Maker' }, { t: 'Part number' }, { t: 'Serial number' }, { t: 'Note' }];
+            { t: 'Joints' }, MD('Cumulative length'), { t: 'Rating', u: pu, dp: 0 }, { t: 'Group' }, { t: 'Maker' }, { t: 'Type or model' }, { t: 'Part number' }, { t: 'Serial number' }, { t: 'Note' }];
         var casing = M.strings.filter(function (s) { return s.role === 'casing'; }).map(function (s) { var p = s.pipe || {}, d = D.byString[s.id];
             return [s.name, _fin(p.od_in) ? F.sizeName(p.od_in) : '', q(p.od_in, 'lengthSmall'), q(p.id_in, 'lengthSmall'), q(p.wt_ppf, 'linearMass'), p.grade || '', p.conn || '', _fin(s.hole_in) ? F.sizeName(s.hole_in) : '', L(d.top), s.rows.length ? L(d.bot) : null, s.rows.length ? T(d.bot) : null, L(s.toc_ft)]; });
         if (M.openHole) casing.push(['Open hole', '', null, null, null, '', '', F.sizeName(M.openHole.dia_in), null, L(M.openHole.td_ft), T(M.openHole.td_ft), null]);

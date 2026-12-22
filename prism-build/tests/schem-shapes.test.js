@@ -34,7 +34,7 @@ const FILE = '_schem-shapes.js';
 // the statistics and checks of the fixed wells by hand), header D-w, D-v wording (a float shoe, not a float collar)
 // wave-1 merge (integration, plan section 18): schem-4 → schem-5 — M.survey, view.mode / planInset, op.setSurvey, surveyRows, ctxOf, the ctx.path shape,
 // trueView, templateKeys, FEATURES.velocityTemplate; header D-y, D-z
-const PIN = { version: 'schem-6', sha256: 'dc0855e576a5546da542dd51a32744a4791dce7dc84b3513e23b125d725cf3f5' };
+const PIN = { version: 'schem-6', sha256: '2302f5c11eb10786130a0cea3ad38d6fb7625deeb470c247ff9f932b8a3b875a' };
 const FX = require(path.join(DIR, FILE));
 const env = require('./_schem-env.js');
 const { engines, errors, plain } = env;
