@@ -1,6 +1,6 @@
 // ════════════════════════════════════════════════════════════════════
-// WTS — Round-9 plug-in page — Well Schematic Builder (route schematic, ids wsb_*), release 6.0 Wave 0: the page shell
-// docs/WELL-SCHEMATIC-PLAN.md sections 2 (D1 to D15) and 9. Frozen contract: tests/_schem-shapes.js (API.WTS_schem_page, EXT_*).
+// WTS — Round-9 plug-in page — Well Schematic Builder (route schematic, ids wsb_*), release 6.0: the page shell and the canvas
+// docs/WELL-SCHEMATIC-PLAN.md sections 2 (D1 to D15), 9, 15 P1 and 17.3. Frozen contract: tests/_schem-shapes.js (API.WTS_schem_page, EXT_*).
 //
 // PURPOSE
 //   The page of the Well Schematic Builder: toolbar, typed-command box, KPI strip, interactive drawing, the host of the
@@ -39,15 +39,28 @@
 //     'push' (a plain tally) while it is off. The toolbar toggle flips view.keep through op.setView as one undo step; with nothing
 //     drawn it is disabled (no record is made for a setting). The message after a change and the command preview carry every
 //     engine note, so every row that moved is named, with the asked and the achieved depth where they differ.
+//   - Two drawings of one model (plan section 17.3): Simple | True in the toolbar (view.mode). Selection, typed commands, the preview line,
+//     the drag to a depth, the handle and the probe work in both: a depth is drawn at map.yOf (Simple) or map.xyOf (True), and a pointer
+//     becomes a depth through map.mdOf or mdAt; in the True view a point more than TV_NEAR px (TV_DRAG during a drag) from the path has none.
+//     Without a survey the True view offers to add or import one. The report figure follows the view. The diameter factor lasts while the
+//     page is open unless the model keeps view.exag.
+//   - The overlay of the drawing (#wsb_marks preview lines, #wsb_ghost drag line, #wsb_hair probe line, #wsb_handle grip and menu of the
+//     selected row) is separate from the SVG: a pointer move changes only these and the probe text, never a panel.
+//   - A drag says where the tool really lands (a dry run of op.moveTo) and stops exactly on the edge between two rows within SNAP_PX (Alt:
+//     no stop). A mouse drags a selected tool or the grip; a finger the grip, or any tool of an inner string after a held press. A held
+//     press without a move, a right click and the handle open the row menu (modules of the slot menu:row, else the shell's own items).
+//   - Remove the bottom rows (17.2 (4)): a string bottom refused with WOULD_CUT (the fit bar, a check's fix, "tubing to …") asks in #wsb_ask
+//     with the rows by name; the answer removes exactly those rows and lands the string, one undo step.
+//   - select, zoom and view commands change nothing, so they act at the first Enter. Ctrl + Enter applies at once and keeps the text; the up
+//     and down arrows bring back the last HIST_MAX entries (this session only).
 //   - The drawing: a click or press in the open part of a symbol (the bore of a tool or a tubing run) finds the row by the drawing's
 //     own layout boxes (inner strings only: a press in an annulus selects nothing); a part is revealed by scrolling the drawing box
 //     only (the page scroll would slide it under the sticky toolbar).
-//     Touch: a swipe scrolls, a press held 400 ms (event time stamps) drags a selected tool; every drag has a button twin.
+//     Touch: a swipe scrolls, a press held 400 ms (event time stamps) drags, two fingers zoom; every drag has a button twin.
 //
 // MARKUP   #wsb_root[data-no-persist] > .wsb-ed.rp-skip[data-rp-nosnap] (toolbar with the File menu, #wsb_cmd, #wsb_cmd_pv, #wsb_chips,
 //          KPI strip, #wsb_draw [role=application], the module slots) + #wsb_res (.rbox report blocks: figure, Summary — its first row
-//          "Schematic" is the Quick Report key line —, Casing programme, "String tally — <name>" per inner string, Checks, Notes). Until
-//          the checks of a later wave exist, Checks holds a titled note ("Note …"), never a ✓. The editor is never in a report; the
+//          "Schematic" is the Quick Report key line —, Casing programme, "String tally — <name>" per inner string, Checks, Notes). The editor is never in a report; the
 //          report never depends on the tab, zoom or selection.
 //
 // PUBLIC API
@@ -71,8 +84,12 @@
 //          ui:{esc, btn, field, table}, mdAt(clientX, clientY) → {sid, md} | null, dropAt(item | {id}, md, {sid, mode})}
 //          mdAt / dropAt (wave-0 review, fixture D-n): the depth under a pointer on the drawing as painted and the one drop entry, so a
 //          library rail can drag an item onto the drawing
-//   The row panel (key row, side slot) and the Tally view (key tally, view:tally) of this wave are modules of this file,
-//   registered only when no other file has taken the key.
+//          added by lane P1: mode() 'fit' | 'push', checks(), reveal(id), openRow(id), fill(text) (command box), drag {over(clientX, clientY,
+//          name) → {sid, md} | null (shows the line), end()} for a drag that starts in the library
+//   Slot menu:row = the row menu (html / bind get arg {id, sid, ids}); menu:view, menu:add and menu:file add to the page's own menus. A dialog
+//   module may bring a card of the start panel: start {title, text, order, arg} (a card with the title of a built-in one replaces it).
+//   Modules of this file, registered only when no other file has taken the key: row (side), tally (view:tally), checks and steps (side),
+//   and the dialogs addstring (arg tubing | long | work | casing | liner | tieback | openhole), startcasing, describe, survey.
 // ════════════════════════════════════════════════════════════════════
 (function () {
     'use strict';
@@ -224,13 +241,15 @@
     function _adopt(M2, o) {
         o = o || {};
         _M();                               // settle on what the store holds now
+        // a change that names no rows and leaves the strings as they are (the view, a dismissed check, the survey) keeps the selection
+        var keep = !(o.sel && o.sel.length) && ST.M && M2 && ST.sel.length && JSON.stringify(M2.strings) === JSON.stringify(ST.M.strings) ? ST.sel.slice() : null;
         var before = _snap(o.label), w = _write(M2, o.reason || 'edit');
         if (!w.ok) { _flash(w.error.text, 'error'); return false; }
         ST.undo.push(before);
         if (ST.undo.length > UNDO_MAX) ST.undo.shift();
         ST.redo = [];
         if (o.resetSid) ST.sid = null;
-        ST.sel = _cleanSel(ST.M, o.sel || []);
+        ST.sel = _cleanSel(ST.M, keep || o.sel || []);
         _follow(ST.M);
         ST.msg = o.msg ? _msgOf(o.msg, o.kind || 'ok', o.more) : null;
         if (ST.msg) ST.msg.undo = true;
@@ -379,7 +398,11 @@
         var S = _S(), F = _F(), out = [], M2 = P.M2;
         if (!M2 || P.page || M2 === M) return out;
         var a = M ? S.depths(M, _ctx()).byString : {}, b = S.depths(M2, _ctx()).byString;
-        (P.sel || []).forEach(function (id) {
+        // what the last command selected, and everything the entry adds (an entry of several commands selects only its last item)
+        var ids = (P.sel || []).slice(), add = function (o) { if (ids.indexOf(o.id) === -1 && !(M && S.find(M, o.id))) ids.push(o.id); };
+        M2.strings.forEach(function (s) { s.rows.forEach(function (r) { if (!_isPipe(r.kind)) add(r); }); });
+        [M2.perfs, M2.plugs, M2.forms, M2.marks].forEach(function (l) { l.forEach(add); });
+        ids.forEach(function (id) {
             var f = S.find(M2, id), g = M ? S.find(M, id) : null, o = f ? f.obj : null, d;
             if (!f) return;
             if (f.type === 'row') {
@@ -395,7 +418,7 @@
                 if (_fin(o.bot_ft) && o.bot_ft > o.top_ft) out.push({ md: o.bot_ft, text: nm + ' to ' + F.depth(o.bot_ft) });
             }
         });
-        return out.slice(0, 40);
+        return out.length > 30 ? [] : out.sort(function (x, y) { return x.md - y.md; });      // a whole new well: the list says it, lines would only cover the drawing
     }
     // ── remove the bottom rows (plan section 17.2 (4)): a bottom that would cut through rows is refused by the engine with the rows in the
     // way; the page names them, asks once, removes exactly those rows and lands the string, as one undo step ──
@@ -2282,15 +2305,15 @@
         '#wsb_root .wsb-vm{display:flex;flex-direction:column;gap:4px;min-width:250px}#wsb_root .wsb-vh{font-size:10.5px;font-weight:700;color:var(--text3);text-transform:uppercase;letter-spacing:.4px;margin:6px 4px 0}',
         '#wsb_root .wsb-vr{display:flex;align-items:center;justify-content:space-between;gap:10px;font-size:12.5px;color:var(--text);padding:2px 4px}#wsb_root .wsb-vc{justify-content:flex-start;cursor:pointer}#wsb_root .wsb-vr select{font:inherit;font-size:12px;color:var(--text);background:var(--bg1);border:1px solid var(--border);border-radius:6px;padding:4px 6px;max-width:170px}#wsb_root .wsb-vr :disabled{opacity:.5}',
         '#wsb_root .wsb-zm{min-width:58px;text-align:center;font-variant-numeric:tabular-nums}#wsb_root .wsb-strs{flex:1 1 100%}#wsb_root .wsb-strs.wsb-none{flex:0 0 auto}#wsb_root .wsb-more{display:contents}#wsb_root .wsb-moreb{display:none}#wsb_root .wsb-strs{align-items:center}',
-        '#wsb_root .wsb-help{margin-top:10px;border-top:1px solid var(--border);padding-top:8px;max-height:46vh;overflow:auto;font-size:12.5px;color:var(--text2);columns:2 300px;column-gap:24px}#wsb_root .wsb-hb{break-inside:avoid;margin-bottom:8px}#wsb_root .wsb-hb b{color:var(--text)}#wsb_root .wsb-hb ul{margin:2px 0 0;padding-left:18px}',
+        '#wsb_root .wsb-help{margin-top:10px;border-top:1px solid var(--border);padding-top:8px;font-size:12.5px;color:var(--text2);columns:2 300px;column-gap:24px}#wsb_root .wsb-hb{break-inside:avoid;margin-bottom:8px}#wsb_root .wsb-hb b{color:var(--text)}#wsb_root .wsb-hb ul{margin:2px 0 0;padding-left:18px}',
         '#wsb_root .wsb-sug{border-style:dashed;color:var(--text)}',
         '#wsb_root .wsb-ask{background:var(--bg2);border:1px solid var(--yellow);border-radius:10px;padding:10px 12px;margin-bottom:var(--wsb-gap);font-size:13px}#wsb_root .wsb-ask-t{font-weight:700;color:var(--text)}#wsb_root .wsb-ask-l{color:var(--text2);margin-top:3px}#wsb_root .wsb-ask .wsb-btns{margin-bottom:0}',
         '#wsb_root .wsb-msg{display:flex;gap:12px;align-items:flex-start}#wsb_root .wsb-msg-b{flex:0 1 auto;min-width:0}#wsb_root .wsb-msg details{color:var(--text2);margin-top:2px}#wsb_root summary{cursor:pointer}',
         '#wsb_root button.wsb-kpi{font:inherit;text-align:left;cursor:pointer;display:block;width:100%}#wsb_root button.wsb-kpi:hover{border-color:var(--border-light)}#wsb_root button.wsb-kpi span{display:block}#wsb_root .wsb-warn .kpi-v{color:var(--yellow)}#wsb_root button.wsb-kpi:focus-visible{outline:2px solid var(--focus);outline-offset:1px}',
-        '#wsb_root .wsb-fit{display:flex;flex-wrap:wrap;gap:8px 20px;align-items:flex-start;background:var(--bg2);border:1px solid var(--border);border-radius:10px;padding:8px 12px;margin-bottom:var(--wsb-gap)}#wsb_root .wsb-land{display:flex;gap:6px;align-items:flex-start;flex:0 1 300px}#wsb_root .wsb-land .wsb-f{flex:1 1 auto;margin:0}#wsb_root .wsb-land .wsb-btn{margin-top:18px;white-space:nowrap}#wsb_root .wsb-land .wsb-f-n:empty{display:none}',
+        '#wsb_root .wsb-fit{display:flex;flex-wrap:wrap;gap:8px 20px;align-items:flex-start;background:var(--bg2);border:1px solid var(--border);border-radius:10px;padding:8px 12px;margin-bottom:var(--wsb-gap)}#wsb_root .wsb-land{display:flex;gap:6px;align-items:flex-start;flex:0 1 300px}#wsb_root .wsb-land .wsb-f{flex:1 1 auto;margin:0}#wsb_root .wsb-land .wsb-btn{margin-top:18px;white-space:nowrap}#wsb_root .wsb-land .wsb-f-n{min-height:0;margin:0}',
         '#wsb_root .wsb-fits{flex:1 1 320px;list-style:none;margin:0;padding:18px 0 0;font-size:12.5px;color:var(--text2)}#wsb_root .wsb-fits li{margin:0 0 3px}#wsb_root .wsb-lk{font:inherit;color:var(--blue);background:none;border:0;padding:0;text-align:left;cursor:pointer}#wsb_root .wsb-lk:hover{text-decoration:underline}#wsb_root .wsb-lk:focus-visible{outline:2px solid var(--focus);outline-offset:1px}',
         '#wsb_root p.wsb-ok{font-size:12.5px;margin:4px 0}#wsb_root #wsb_res .rrow{gap:12px}#wsb_root .wsb-msg .wsb-btn{padding:3px 10px}#wsb_root .wsb-draw{scroll-margin-top:110px}#wsb_root .wsb-ext,#wsb_root .wsb-dlg{scroll-margin-top:110px}#wsb_root .wsb-ok{color:var(--green)}#wsb_root .wsb-bad{color:var(--red)}#wsb_root .wsb-ckh.wsb-mid{color:var(--yellow)}#wsb_root .wsb-ckh{font-size:12.5px;font-weight:700;margin:8px 0 4px}',
-        '#wsb_root .wsb-cks,#wsb_root .wsb-steps{list-style:none;margin:0;padding:0;font-size:12.5px}#wsb_root .wsb-ck{border-top:1px solid var(--border);padding:6px 0;color:var(--text2)}#wsb_root .wsb-ck .wsb-lk{color:var(--text)}#wsb_root .wsb-ck .wsb-dis{color:var(--text3);font-size:11.5px;margin-top:3px}#wsb_root .wsb-ign{opacity:.7}#wsb_root .wsb-ckf{display:flex;flex-wrap:wrap;gap:6px;align-items:flex-end;margin:6px 0 2px}#wsb_root .wsb-ckf .wsb-f{margin:0;flex:1 1 100%}#wsb_root .wsb-sm{font-size:11.5px;padding:5px 8px;text-align:left}',
+        '#wsb_root .wsb-cks,#wsb_root .wsb-steps{list-style:none;margin:0;padding:0;font-size:12.5px}#wsb_root .wsb-ck{border-top:1px solid var(--border);padding:6px 0;color:var(--text2)}#wsb_root .wsb-ck .wsb-lk{color:var(--text)}#wsb_root .wsb-ck .wsb-dis{display:block;color:var(--text3);font-size:11.5px;margin-top:3px}#wsb_root .wsb-ign{opacity:.7}#wsb_root .wsb-ckf{display:flex;flex-wrap:wrap;gap:6px;align-items:flex-end;margin:6px 0 2px}#wsb_root .wsb-ckf .wsb-f{margin:0;flex:1 1 100%}#wsb_root .wsb-sm{font-size:11.5px;padding:5px 8px;text-align:left}',
         '#wsb_root .wsb-det{margin:6px 0;font-size:12.5px;color:var(--text2)}#wsb_root .wsb-steps li{padding:3px 0;color:var(--text2)}#wsb_root .wsb-steps .wsb-ok{color:var(--green)}#wsb_root .wsb-steps .wsb-ok span{color:var(--text3)}#wsb_root .wsb-steps .wsb-next{color:var(--text);font-weight:600}',
         '#wsb_root .wsb-nosv{background:var(--bg2);border:1px solid var(--yellow);border-radius:10px;padding:8px 12px;margin-bottom:8px;font-size:12.5px;color:var(--text)}#wsb_root .wsb-nosv .wsb-btn{margin:2px 0 2px 6px}',
         '#wsb_root .wsb-probe{font-size:12px;line-height:1.4;min-height:2.8em;color:var(--text2);padding:6px 4px 0;font-variant-numeric:tabular-nums}',
