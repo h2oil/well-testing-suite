@@ -1367,3 +1367,41 @@ Until (12) nothing is offered. If (5) or (11) fails, the flag stays off and the 
 | "Seals the annulus" as a field | two catalogue items instead of a field |
 | Host removed | asked on the page; engine keeps, says so, and a check stays |
 | Change released engines | yes, small and in an own commit that can be dropped |
+
+### 19.16 Record of the engine half (steps 1 to 4, and the engine part of step 7; 2026-12-22; fixture `schem-7`)
+
+Files: `40-calc-schem-lib.js`, `49-calc-schem-model.js`, `49-calc-schem-checks.js`. Tests: `schem-inner-identity` (INN9), `schem-inner-model` (INM1 to INM8), `schem-inner-checks` (INC1 to INC8),
+`schem-inner-wp` (INW1, INW2a, INW3 to INW5). Base models and hand numbers: `tests/_schem-inner.js`; recorded hashes: `tests/_schem-inner-base.js` / `.json` (68 wells, both views, dark and paper). The names and
+shapes of 19.3 are built as written; the phrases of 19.11 are in the fixture key `INNER.PHRASES` for the command lane. `FEATURES.velocityTemplate` is off.
+
+**Where the plan met the reviewed engine or said two things**
+
+| Point | Built |
+|---|---|
+| R-CODE | Nothing to change: since 17.7 the codes count on through all inner strings, and a string with `in` stands last. A-1 has five pipe runs, so the first run of the string inside is T6 |
+| The feature flag and `op.addInner` | The flag is about what a page offers (`templateKeys`, `applyTemplate`, the typed template). `addInner` uses the template's rows also while the flag is off, so the other lanes can be tested; until the flag is on **no page control or command may call it** |
+| `addInner`, not said in 19.3 | `hang` not given: the wellhead at the top of the host, else sealed (permanent) or none (job). `equip` not given: true for a permanent string, false for a job. Bare pipe with `sealed` / `open` starts with the hang-off item; with `wellhead` / `none` it has no item. A name already used gets 2, 3. A job string with the template stays a job string |
+| Refusals of `updateString` | A hosted string is judged again only when the change touches `in`, its top, its end or its kind, so a string that already breaks a rule (an old record, a host cut short) can be renamed or taken out |
+| R-NEST | As written, and: a string that holds one by `in` is itself not put inside another one by its size (one level). One fixture scenario (SC11B, a 2-3/8" work string with a tool wider than the tubing bore) nests by the new rule and not by the old one: it gains the note `INNER_ASK`, and the drawing lane will meet it. The other 67 wells are identical |
+| Verdict `outsideRange` | Kept for a packer with an entered setting range, against the bore it sets in. Order of the worst row: tooWide, outsideRange, close, partial, noSize, passes |
+| `partial` | Also when a pipe run of the host, or the casing below the host, has no bore entered |
+| `fitAt` of a row of S | `host` = the string the row stands in; `null` for a row below the host, in the casing. `casing` and `pass` name the host by its id where the row is in it |
+| `innerOf().valves` / `.blocks` | A valve whose state is entered as closed is in `blocks` only. A state that is not entered is not taken as closed |
+| `innerOf().packers` | Packers that seal and stand in the host (the hang-off packer too). One below the end of the host stands in the casing: it stays in `stats.fit` and, being the deepest, ends the annulus as in every well (model IN6: 460.41 bbl becomes 468.02 bbl, the 9-5/8" by 3-1/2" to 7,600 ft and by 1.9" to 7,630 ft) |
+| `INNER_HANG` | Two more cases: the string starts above the host, or below its end (possible after an edit of the host) |
+| `toTopPerf_ft` | Open intervals only; squeezed and planned ones do not count |
+| Volumes | A tool counts as the pipe above it (at the top: the first pipe below). `vol` and `area` are `null` when a size is missing and also when the string is as wide as the bore. In a tapered tubing the areas are those of the longest interval |
+| `leftOut()` | The rows of S without a bore are not counted: they are no part of `capTbg_bbl` |
+| `exportTo` | A missing size of S is refused also for a sealed hang-off, with `error.choices` = the host. `o.flow` = S makes the host of S the path string (a string inside the short string of a dual well). S whose host is not sent is named. No existing test sends a tubing with a deeper work string |
+| `importFrom` | Has the rule of `innerTubing` itself, so it does not depend on the commit of step 10. A second inner row at one depth stands on its own instead of failing the import |
+| `fits()` | A string named that hangs in nothing is the host of the new string (that is what the library card asks); several hosts and none named is refused |
+| Catalogue | One synonym more on `hangpack`, so that the text `describe` writes ("add hang-off packer (seals in the tubing)") reads back |
+
+**Measured (INW2a)**: with the released engines unchanged, annulus A and every point of every load case of the tubing's own rows are identical with and without the string inside.
+
+**For the other lanes**
+
+- `setBottom` changes the last free run (rule 4.3). The template ends with nipple, one joint, mule shoe, so an end more than that joint shallower answers `WOULD_CUT`, and a deeper end lengthens the tail joint while the nipple stays. The
+  command and the *Change* dialog should build the string again (template) or say so.
+- The new verdict `partial` needs its colour and word on the page (`VERDICT_WORDS.partial`).
+- Not built here: drawings, commands, page, sheet and exports, example i9, the commit of step 10 with INW2b and INW6, the flag.
