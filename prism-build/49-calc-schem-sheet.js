@@ -44,7 +44,7 @@
     var PAPERS = { A4: [210, 297], A3: [297, 420], Letter: [215.9, 279.4], Tabloid: [279.4, 431.8] };
     var PARTS = ['rows', 'casing', 'lines', 'rock', 'notes', 'checks'], VIEWS = ['simple', 'true', 'both'];
     var MIN_FONT = 8, FS = 9, LH = 11.5, SFS = 8, SLH = 10, INK = '#111111', DIM = '#555555', RULE = '#c4cad1', HEAD = '#e9edf1', FRAME = '#222222', WARN = '#a33a00';
-    var MARGIN = 26, ZONE = 15, PAD = 10, GAP = 12, MIN_FIG = 520, WIDE = 940, MAX_PARTS = 12, MAX_CHECKS = 40;
+    var MARGIN = 26, ZONE = 15, PAD = 10, COL_GAP = 12, MIN_FIG = 520, WIDE = 940, MAX_PARTS = 12, MAX_CHECKS = 40;
 
     function _fin(v) { return typeof v === 'number' && isFinite(v); }
     function _isObj(o) { return !!o && typeof o === 'object' && !Array.isArray(o); }
@@ -153,7 +153,7 @@
         return {
             id: id, title: title, n: rows.length, snake: o.snake || 1,
             layout: function (w) {
-                var keep = cols.map(function (c, i) { return i; }), widths, k = this.snake, cw = k > 1 ? (w - (k - 1) * GAP) / k : w;
+                var keep = cols.map(function (c, i) { return i; }), widths, k = this.snake, cw = k > 1 ? (w - (k - 1) * COL_GAP) / k : w;
                 // a column that is empty in every row is not shown
                 keep = keep.filter(function (i) { return cols[i].flex || cols[i].keep || rows.some(function (r) { return r.c[i] !== '' && r.c[i] != null; }); });
                 var need = {}; cols.forEach(function (c, i) {
@@ -352,14 +352,14 @@
     }
     function _duo(a, b) {
         return { id: a.id + '-' + b.id, title: '', n: 1, snake: 1, layout: function (w) {
-            var side = w >= 600, cw = side ? (w - 2 * GAP) / 2 : w;
+            var side = w >= 600, cw = side ? (w - 2 * COL_GAP) / 2 : w;
             function one(t) { var L = t.layout(cw), h = 16 + L.headH; L.units.forEach(function (u) { h += u.h; }); return { h: h, draw: function (x, y) {
                 var out = '<g data-part="block" data-block="' + _esc(t.id) + '">' + _t(x, y + 10, t.title, { fs: 10, b: true, w: cw }) + L.head(x, y + 16), yy = y + 16 + L.headH;
                 L.units.forEach(function (u) { out += u.draw(x, yy); yy += u.h; });
                 return out + '</g>';
             } }; }
             var A = one(a), B = one(b);
-            return { headH: 0, colW: w, head: function () { return ''; }, units: [{ h: side ? Math.max(A.h, B.h) : A.h + GAP + B.h, draw: function (x, y) { return A.draw(x, y) + (side ? B.draw(x + cw + 2 * GAP, y) : B.draw(x, y + A.h + GAP)); } }] };
+            return { headH: 0, colW: w, head: function () { return ''; }, units: [{ h: side ? Math.max(A.h, B.h) : A.h + COL_GAP + B.h, draw: function (x, y) { return A.draw(x, y) + (side ? B.draw(x + cw + 2 * COL_GAP, y) : B.draw(x, y + A.h + COL_GAP)); } }] };
         } };
     }
 
@@ -517,9 +517,9 @@
         var CAP_H = 15, blocks = _blocks(K, o), base = { theme: 'paper', fmt: F, sel: [], zoom: 1, rock: parts.rock ? undefined : false };
         if (base.rock === undefined) delete base.rock;
         function nid() { seq++; return o.uid + 'f' + seq + '-'; }
-        function blockH(b, w) { var L = b.layout(w), h = (b.title ? 16 : 0) + L.headH, u = L.units, s = b.snake; if (s > 1) { h += Math.ceil(u.length / s) * (u[0] ? u[0].h : 0); } else u.forEach(function (x) { h += x.h; }); return h + GAP; }
+        function blockH(b, w) { var L = b.layout(w), h = (b.title ? 16 : 0) + L.headH, u = L.units, s = b.snake; if (s > 1) { h += Math.ceil(u.length / s) * (u[0] ? u[0].h : 0); } else u.forEach(function (x) { h += x.h; }); return h + COL_GAP; }
         function figs(w, h) {      // the figures side by side or alone in a row w × h: how they come out
-            var out = [], two = views === 'both' && wide, fw = two ? Math.round((w - GAP) * 0.44) : w, tw = two ? w - GAP - fw : w;
+            var out = [], two = views === 'both' && wide, fw = two ? Math.round((w - COL_GAP) * 0.44) : w, tw = two ? w - COL_GAP - fw : w;
             if (views !== 'true') out.push({ k: 'simple', w: fw, f: _simple(M, ctx, fw, h - CAP_H, Object.assign({ uid: o.uid + 'probe-' }, base)) });
             if (views !== 'simple') out.push({ k: 'true', w: tw });
             return out;
@@ -549,13 +549,13 @@
         var need = blocks.reduce(function (a, b) { return a + blockH(b, bw); }, 0), P1 = null, i, y2;
         if (wide && views !== 'both') {
             // one view left, tables right
-            var fw = Math.round(Math.max(470, Math.min(720, bw * (views === 'true' ? 0.53 : 0.47)))), sx = bx + fw + GAP + 4, sw = bw - fw - GAP - 4, fg = figs(fw, bh)[0];
+            var fw = Math.round(Math.max(470, Math.min(720, bw * (views === 'true' ? 0.53 : 0.47)))), sx = bx + fw + COL_GAP + 4, sw = bw - fw - COL_GAP - 4, fg = figs(fw, bh)[0];
             page('drawing');
             if (!blocks.length) { fw = bw; fg = figs(fw, bh)[0]; }
             if (fg.k === 'true') put(drawTrue(bx, by, fw, bh).s); else put(drawSimple(fg.f, 0, bx, by, fw));
-            if (blocks.length) { put(_ln(sx - GAP / 2 - 2, by, sx - GAP / 2 - 2, by + bh, RULE, 0.6)); cur.cols = [[sx, sw]]; cur.x = sx; cur.w = sw; }
+            if (blocks.length) { put(_ln(sx - COL_GAP / 2 - 2, by, sx - COL_GAP / 2 - 2, by + bh, RULE, 0.6)); cur.cols = [[sx, sw]]; cur.x = sx; cur.w = sw; }
             P1 = cur;
-            if (fg.k === 'simple') for (i = 1; i < fg.f.pieces.length; i++) { page('drawing'); put(drawSimple(fg.f, i, bx, by, fw)); put(_ln(sx - GAP / 2 - 2, by, sx - GAP / 2 - 2, by + bh, RULE, 0.6)); cur.cols = [[sx, sw]]; cur.x = sx; cur.w = sw; }
+            if (fg.k === 'simple') for (i = 1; i < fg.f.pieces.length; i++) { page('drawing'); put(drawSimple(fg.f, i, bx, by, fw)); put(_ln(sx - COL_GAP / 2 - 2, by, sx - COL_GAP / 2 - 2, by + bh, RULE, 0.6)); cur.cols = [[sx, sw]]; cur.x = sx; cur.w = sw; }
         } else {
             // drawings on top; the tables below them when the whole drawing set fits on one sheet, else below the last drawing or on the next sheet
             var stacked = views === 'both' && !wide, h1 = bh, ok1 = false, set;
@@ -565,18 +565,18 @@
             if (stacked) {
                 for (i = 0; i < set[0].f.pieces.length; i++) { if (i) page('drawing'); put(drawSimple(set[0].f, i, bx, by, bw)); }
                 cur.y = by + bh; page('drawing');
-                y2 = drawTrue(bx, by, bw, bh); put(y2.s); cur.y = by + y2.h + GAP;
+                y2 = drawTrue(bx, by, bw, bh); put(y2.s); cur.y = by + y2.h + COL_GAP;
             } else {
                 var x = bx, low = 0, under = null;
                 set.forEach(function (g) {
                     if (g.k === 'simple') { put(drawSimple(g.f, 0, x, by, g.w)); low = Math.max(low, CAP_H + g.f.pieces[0].h * g.f.scale); }
-                    else { var q = drawTrue(x, by, g.w, h1); put(q.s); low = Math.max(low, q.h); under = [x, by + q.h + GAP, g.w]; }
-                    x += g.w + GAP;
+                    else { var q = drawTrue(x, by, g.w, h1); put(q.s); low = Math.max(low, q.h); under = [x, by + q.h + COL_GAP, g.w]; }
+                    x += g.w + COL_GAP;
                 });
-                cur.y = by + low + GAP;
+                cur.y = by + low + COL_GAP;
                 // beside a tall schematic the tables begin under the shorter view along the path
                 if (set.length === 2 && !ok1 && under && by + bh - under[1] > 220 && by + bh - cur.y < 120 && set[0].f.pieces.length === 1) { cur.cols = [[under[0], under[2]]]; cur.x = under[0]; cur.y = under[1]; cur.w = under[2]; }
-                if (set[0].k === 'simple') for (i = 1; i < set[0].f.pieces.length; i++) { page('drawing'); put(drawSimple(set[0].f, i, bx, by, set[0].w)); cur.y = by + CAP_H + set[0].f.pieces[i].h + GAP; }
+                if (set[0].k === 'simple') for (i = 1; i < set[0].f.pieces.length; i++) { page('drawing'); put(drawSimple(set[0].f, i, bx, by, set[0].w)); cur.y = by + CAP_H + set[0].f.pieces[i].h + COL_GAP; }
             }
             P1 = null;
         }
@@ -586,7 +586,7 @@
             if (cur.c + 1 < cur.cols.length) { cur.c++; cur.x = cur.cols[cur.c][0]; cur.w = cur.cols[cur.c][1]; cur.y = by; return; }
             if (idx + 1 < sheets.length) { idx++; cur = sheets[idx]; return; }
             page('tables'); idx = sheets.length - 1;
-            if (bw >= 1300) { var half = (bw - 2 * GAP) / 2; cur.cols = [[bx, half], [bx + half + 2 * GAP, half]]; cur.w = half; put(_ln(bx + half + GAP, by, bx + half + GAP, by + bh, RULE, 0.6)); }
+            if (bw >= 1300) { var half = (bw - 2 * COL_GAP) / 2; cur.cols = [[bx, half], [bx + half + 2 * COL_GAP, half]]; cur.w = half; put(_ln(bx + half + COL_GAP, by, bx + half + COL_GAP, by + bh, RULE, 0.6)); }
         }
         blocks.forEach(function (b) {
             var at = 0, guard = 0;
@@ -604,10 +604,10 @@
                 var yy = cur.y + head0, out = '';
                 if (s > 1) {
                     var rows = Math.ceil(k / s);
-                    for (j = 0; j < s && j * rows < k; j++) { var xx = cur.x + j * (L.colW + GAP), q; out += L.head(xx, yy); for (q = 0; q < rows && j * rows + q < k; q++) out += u[at + j * rows + q].draw(xx, yy + L.headH + q * u[0].h); }
+                    for (j = 0; j < s && j * rows < k; j++) { var xx = cur.x + j * (L.colW + COL_GAP), q; out += L.head(xx, yy); for (q = 0; q < rows && j * rows + q < k; q++) out += u[at + j * rows + q].draw(xx, yy + L.headH + q * u[0].h); }
                 } else { out += L.head(cur.x, yy); var y3 = yy + L.headH; for (j = 0; j < k; j++) { out += u[at + j].draw(cur.x, y3); y3 += u[at + j].h; } }
                 put(out + '</g>');
-                cur.y = yy + L.headH + hh + GAP; at += k;
+                cur.y = yy + L.headH + hh + COL_GAP; at += k;
                 if (at < b.n) next();
             }
         });
