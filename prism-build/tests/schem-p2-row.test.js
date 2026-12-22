@@ -194,7 +194,18 @@ module.exports = [
       assert.ok(/3 measured joints/.test(side(app, '[data-s="joints"]').textContent));
       e = set(app, 'len_ft', '500'); assert.ok(/measured joints/.test(note(e))); app.key(e, 'Escape');
       e = set(app, 'count', '4'); assert.ok(/measured joints/.test(note(e))); app.key(e, 'Escape');
+      // decimal comma: a cell reads and shows it, a list too
+      app.win.WTS_a11y.decimalComma(true); app.flush(50);
+      try {
+        const pk = pick(app, 'packer'); set(app, 'od_in', '8,25'); assert.ok(row(app, pk).od_in === 8.25 && side(app, '[data-k="od_in"]').value === '8,25', 'comma mode');
+        set(app, 'len_ft', '7,5'); assert.strictEqual(row(app, pk).len_ft, 7.5); P(app).select([id]); app.flush(10);
+        const e2 = side(app, '[data-k="joints"]'); app.input(e2, '9,45\n9,5', { change: false }); click(app, '[data-act="rowjoints"]'); assert.ok(near(row(app, id).len_ft, 18.95), String(row(app, id).len_ft));
+      } finally { app.win.WTS_a11y.decimalComma(false); app.flush(50); }
+      put('9.45 9.52 9.48 m');
+      // a list left in the box belongs to this schematic only
+      app.input(side(app, '[data-k="joints"]'), '9 9 9', { change: false });
       click(app, '[data-act="rowjclear"]'); assert.ok(row(app, id).lens_ft === undefined && near(row(app, id).len_ft, 28.45 / FT), 'the length stays');
+      P(app).load(app.win.WTS_schem_lib.SAMPLES.a1.build(), 'test'); app.flush(10); P(app).select([id]); app.flush(10); assert.strictEqual(side(app, '[data-k="joints"]').value, '', 'gone with the other schematic');
       noErrors(app, assert);
     },
   },
@@ -217,7 +228,7 @@ module.exports = [
       const c2 = casing(P(app).model()); assert.ok(c2.rows.length === n + 3 && c2.rows[1].kind === 'packer' && !c2.rows[1].serial && !c2.rows.some((r) => r.grp), kinds(c2));
       P(app).undo(); app.flush(10); P(app).select(ids); app.flush(10);
       const save = (nm) => { app.input(app.find('#wsb_dlg [data-k="asmname"]'), nm, { change: false }); app.click(app.find('#wsb_dlg [data-act="asmkeep"]')); app.flush(10); };
-      click(app, '[data-act="rowasm"]'); assert.strictEqual(P(app).state().dialog, 'asmsave');
+      click(app, '[data-act="rowasm"]'); assert.ok(P(app).state().dialog === 'asmsave' && W.document.activeElement.getAttribute('data-k') === 'asmname', 'open, the cursor in the name');
       save(''); assert.strictEqual(U.list().length, 0); save('Tail set'); assert.ok(U.list('asm').length === 1 && P(app).state().dialog === null && U.list('asm')[0].rows.length === 3 && !U.list('asm')[0].rows[0].serial);
       click(app, '[data-act="rowasm"]'); save('Tail set'); assert.ok(U.list().length === 1 && P(app).state().dialog === 'asmsave' && /press again to replace/.test(app.el('wsb_dlg').textContent));
       save('Tail set'); assert.ok(U.list().length === 1 && P(app).state().dialog === null);

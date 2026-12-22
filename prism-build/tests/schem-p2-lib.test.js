@@ -63,6 +63,11 @@ module.exports = [
           if (p === 'pipe') assert.ok(/kg\/m/.test(rail(app, '[data-k="p_size"]').textContent), 'weights in kg/m');
         });
         assert.deepStrictEqual(bad, []); assert.deepStrictEqual(named, []);
+        // refused entries carry no imperial unit either
+        const clean = (w) => { const t = app.el('wsb_rail').textContent + ' ' + msg(app); UA10.lastIndex = 0; const m = UA10.exec(t); assert.ok(!m, w + ': ' + (m && t.slice(Math.max(0, m.index - 60), m.index + 20))); };
+        click(app, '.wsb-l-t[data-act="libcat"][data-v="testing"]'); click(app, '[data-act="libpick"][data-v="e:jar"]'); put(app, 'at', 'deep'); click(app, '[data-act="libat"]'); clean('at a depth');
+        click(app, '.wsb-l-t[data-v="tpl"]'); put(app, 't_bot', 'x'); app.key(rail(app, '[data-k="t_bot"]'), 'Enter'); app.flush(10); clean('template bottom');
+        click(app, '.wsb-l-t[data-v="pipe"]'); ['x', '10 jts', '900000'].forEach((v) => { put(app, 'p_jt', ''); put(app, 'p_len', v); click(app, '[data-act="libpipego"]'); clean('pipe ' + v); });
         app.findAll('#wsb_rail button').forEach((b) => assert.ok(!/^(calculate|calc|compute|run|solve)/i.test(b.textContent.trim()), b.textContent));
       } finally { W.WTS_units.setSystem('imperial'); }
       noErrors(app, assert);
@@ -273,6 +278,8 @@ module.exports = [
       put(app, 'libtext', 'nonsense'); click(app, '[data-act="libimport"]'); assert.ok(/not a library file/.test(rail(app, '[data-b="pane"]').textContent));
       put(app, 'libtext', file); click(app, '[data-act="libimport"]'); assert.strictEqual(U.list().length, 1);
       put(app, 'libtext', file); click(app, '[data-act="libimport"]'); assert.ok(U.list().length === 1 && /already holds Tail pipe/.test(rail(app, '[data-b="pane"]').textContent));
+      // the library file goes out through the host's save dialog (an anchor download here)
+      click(app, '.wsb-l-d [data-act="libexport"]'); assert.ok(!/cannot be saved/.test(msg(app)), msg(app));
       click(app, '[data-act="libimpans"][data-v="both"]'); assert.deepStrictEqual(Array.from(U.list()).map((x) => x.name), ['Tail pipe', 'Tail pipe (2)']);
       noErrors(app, assert);
     },

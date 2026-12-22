@@ -459,7 +459,7 @@
             var r = null, M2 = M; _tags(I.s, ids).forEach(function (t) { var u = S.op.ungroup(M2, sid, t); if (u.ok) { r = u; M2 = u.M; } });
             if (r) a.commit({ ok: true, M: M2, sel: ids, notes: r.notes }, 'Ungroup'); else a.flash('These rows are in no group.', 'info');
         }
-        else if (name === 'rowasm') { P0.ask = null; P0.nm = _tags(I.s, ids)[0] || ''; a.open('asmsave', ids.slice()); }
+        else if (name === 'rowasm') { P0.ask = null; P0.nm = _tags(I.s, ids)[0] || ''; a.open('asmsave', ids.slice()); var ni = _doc() ? _doc().querySelector('#wsb_dlg [data-k="asmname"]') : null; if (ni) { try { ni.focus(); } catch (e3) { /* a convenience */ } } }
         else if (name === 'rowbarP' || name === 'rowbarS' || name === 'rowbar0') _barrier(a, I, name === 'rowbarP' ? 'P' : (name === 'rowbarS' ? 'S' : ''));
         else if (name === 'rowtodepth') { var f = P0.root ? P0.root.querySelector('[data-k="moveto"]') : null; if (f) { try { f.scrollIntoView({ block: 'center' }); } catch (e2) { /* a convenience */ } f.focus(); } else a.flash('Select one tool: a run of pipe is not moved to a depth.', 'info'); }
         else if (name === 'rowpipe') {
@@ -486,7 +486,7 @@
     function act(name, el, a) { return /^row/.test(name) ? _act(a, name, el) !== false : false; }
 
     function bind(root, a) {
-        P0.root = root; P0.html = ''; P0.press = false; P0.held = null;
+        P0.root = root; P0.joints = {}; P0.html = ''; P0.press = false; P0.held = null;
         _css();
         if (!root || typeof root.addEventListener !== 'function') return;
         root.addEventListener('change', function (ev) { var t = ev.target; if (t && t.getAttribute && t.getAttribute('data-k')) _commit(a, t); });
@@ -566,7 +566,7 @@
         '#wsb_root .wsb-r-n{font-size:11.5px;line-height:1.4;color:var(--text2);margin:5px 0}#wsb_root .wsb-r-l{border:1px solid var(--border);border-radius:7px;padding:7px 8px;margin:0 0 7px;font-size:12px;color:var(--text)}#wsb_root .wsb-r-l .wsb-btns{margin:4px 0 0}',
         '#wsb_root .wsb-r-d{border-top:1px solid var(--border);margin:0}#wsb_root .wsb-r-d>summary{cursor:pointer;font-size:12px;font-weight:700;color:var(--text);padding:8px 0;list-style-position:inside}#wsb_root .wsb-r-d>summary small{font-weight:400;color:var(--text2);margin-left:7px}#wsb_root .wsb-r-db{padding:2px 0 8px}',
         '#wsb_root .wsb-rowp textarea.wsb-in{resize:vertical;min-height:44px}#wsb_root .wsb-rowp :is(summary,select,input,textarea):focus-visible{outline:2px solid var(--focus);outline-offset:1px}',
-        '#wsb_root .wsb-r-sep{border-top:1px solid var(--border);border-radius:0 0 6px 6px;margin-top:3px}#wsb_root .wsb-item[aria-disabled="true"]{opacity:.45;cursor:default}',
+        '#wsb_root [data-wsb-ext="asmsave"] .wsb-moveto{align-items:flex-start;max-width:560px}#wsb_root [data-wsb-ext="asmsave"] .wsb-moveto .wsb-btn{margin-top:18px;padding-top:9px;padding-bottom:9px}#wsb_root .wsb-r-sep{border-top:1px solid var(--border);border-radius:0 0 6px 6px;margin-top:3px}#wsb_root .wsb-item[aria-disabled="true"]{opacity:.45;cursor:default}',
         '@media (pointer:coarse){#wsb_root .wsb-rowp .wsb-btn{min-height:40px}#wsb_root .wsb-r-nav .wsb-btn{min-width:44px}#wsb_root .wsb-r-d>summary{padding:12px 0}#wsb_root [data-wsb-ext="rowmenu"] .wsb-item{min-height:40px}}',
         '#wsb_root [data-wsb-ext="rowmenu"] .wsb-ext-b{display:flex;flex-direction:column;max-height:70vh;overflow-y:auto}@media (max-width:760px){#wsb_root .wsb-rowp .wsb-in{font-size:16px}}'
     ].join('\n');
@@ -580,6 +580,7 @@
     var X = G.WTS_schem_ext = G.WTS_schem_ext || {};
     var row = { order: 10, slot: 'side', title: 'Selected row', html: html, bind: bind, render: render, act: act };
     row.key = 'row'; row.actions = function (a, name) { return _act(a, name, null) !== false; }; row.clipboard = function () { return P0.clip ? JSON.parse(JSON.stringify(P0.clip)) : null; };
+    row.onModel = function (a, reason) { if (reason !== 'edit') P0.joints = {}; };          // another schematic: a list pasted for a row of the other one goes
     X.row = row;
     var menu = { order: 20, slot: 'menu:row', title: 'Row', html: _menuHtml, act: _menuAct, items: items };
     menu.key = 'rowmenu';
@@ -588,7 +589,6 @@
         render: function () { /* painted once: a repaint must not take the name being typed */ },
         bind: function (root, a) {
             _css();
-            var i = root ? root.querySelector('input') : null; if (i && typeof i.focus === 'function') { try { i.focus(); } catch (e) { /* a convenience */ } }
             if (root && typeof root.addEventListener === 'function') root.addEventListener('keydown', function (ev) { if (ev.key === 'Enter' && ev.target && ev.target.tagName === 'INPUT') { ev.preventDefault(); _saveAct('asmkeep', root.querySelector('[data-act="asmkeep"]'), a, P0.ids); } else if (ev.key === 'Escape') { ev.preventDefault(); a.close(); } });
         } };
     save.key = 'asmsave';

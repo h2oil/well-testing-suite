@@ -529,7 +529,8 @@
     }
     function _show(q) { _into(L0.root ? (q && L0.root.querySelector(q)) || L0.root.querySelector('[data-b="pane"]') : null, q ? 'start' : 'nearest'); }
     function _depthOf(a, text) { var q = a.fmt.qty(String(text || '').trim(), 'length'); return q && q.cat === 'length' && _fin(q.v) && q.v >= 0 ? q.v : null; }
-    var BAD_DEPTH = 'Give the depth as a number, with its unit if you like (m or ft).', MAX_FT = 60000;
+    var MAX_FT = 60000;
+    function _badDepth(a) { return 'Give the depth as a number, with its unit if you like (' + (a.fmt.metric() ? 'm' : 'ft or m') + ').'; }
     function _pipeGo(a) {
         var S = _S(), L = _L(), F = a.fmt, M = a.M(), s = _active(a), k = _pipeKind(s), e = L.entry(k), P = (s.pipe && s.pipe.kind === k) ? s.pipe : null, it = { kind: k };
         var zv = _f('p_size', P ? 'same' : ''), z = zv === 'same' ? null : sizeOf(zv, e.table), q = F.qty(String(_f('p_len', '')).trim(), 'length'), jtx = String(_f('p_jt', P && _fin(P.jt_ft) ? F.cellText(P.jt_ft, 'length') : '')).trim(), jt = jtx === '' ? null : _depthOf(a, jtx);
@@ -557,7 +558,7 @@
     function _start(a) {
         var S = _S(), F = a.fmt, M = a.M(), k = _f('s_kind', 'tubing'), table = k === 'work' ? 'drillpipe' : 'tubing', z = sizeOf(_f('s_size', ''), table), bot = _depthOf(a, _f('s_bot', '')), jx = String(_f('s_jt', '')).trim(), jt = jx === '' ? null : _depthOf(a, jx);
         if (!z) return _say(a, 'start', 'Pick the size of the string.');
-        if (!(bot > 0) || bot > MAX_FT) return _say(a, 'start', BAD_DEPTH);
+        if (!(bot > 0) || bot > MAX_FT) return _say(a, 'start', _badDepth(a));
         if (jx !== '' && !(jt > 0 && jt <= 200)) return _say(a, 'start', 'That is not a joint length.');
         var r = S.op.addString(M || S.blank(), { role: 'tubing', kind: k, pipe: { kind: k === 'work' ? 'dp' : 'tubing', od_in: z.od_in, id_in: z.id_in, wt_ppf: z.wt_ppf, jt_ft: jt }, bot_ft: bot }, { fmt: F });
         if (!r.ok) return _say(a, 'start', r.error.text);
@@ -577,7 +578,7 @@
         var s = _active(a), bot = s ? _tplBottom(a, s) : null;
         if (!s) return;
         L0.note = null;
-        if (bot === null || bot !== bot) return _say(a, 'tpl', BAD_DEPTH);
+        if (bot === null || bot !== bot) return _say(a, 'tpl', _badDepth(a));
         var r = _tplDry(a, id, bot);
         if (!r.ok) { L0.ask = null; return _say(a, 'tpl', r.error.text); }
         if (s.rows.length && !sure) { L0.ask = { t: 'tpl', id: id }; _paint(a, ['pane']); _show('.wsb-l-ask'); return; }
@@ -655,7 +656,7 @@
     function _at(a) {
         var src = L0.pick ? _source(L0.pick.src) : null, md = _depthOf(a, _f('at', '')), r;
         if (!src) return;
-        if (md === null || md > MAX_FT) return _say(a, 'at', BAD_DEPTH);
+        if (md === null || md > MAX_FT) return _say(a, 'at', _badDepth(a));
         var p = L0.pick; L0.pick = null; L0.note = null;
         r = _placeAt(a, src, md, null);
         if (!r || r.ok === false) { L0.pick = p; _say(a, 'at', r && r.error ? r.error.text : 'Nothing was changed.'); }
@@ -692,7 +693,7 @@
         var hit = a.mdAt(ev.clientX, ev.clientY), F = a.fmt, d = _doc(), c = d.getElementById('wsb_canvas'), box = d.getElementById('wsb_draw');
         D.at = hit && hit.sid ? { sid: hit.sid, md: _snap(F, hit.md) } : null;
         if (box && D.at) { var b = box.getBoundingClientRect(); if (ev.clientY > b.bottom - EDGE) box.scrollTop += 12; else if (ev.clientY < b.top + EDGE) box.scrollTop -= 12; }
-        if (D.at) { var s = _str(a.M(), D.at.sid); if (!(a.M().view && a.M().view.mode === 'true')) _ghostAt(ev.clientY - c.getBoundingClientRect().top, F.depth(D.at.md)); _chip(ev.clientX, ev.clientY, D.s.name + ' at ' + F.depth(D.at.md) + (s ? ' on ' + s.name : '')); }
+        if (D.at) { var s = _str(a.M(), D.at.sid); if (c && !(a.M().view && a.M().view.mode === 'true')) _ghostAt(ev.clientY - c.getBoundingClientRect().top, F.depth(D.at.md)); _chip(ev.clientX, ev.clientY, D.s.name + ' at ' + F.depth(D.at.md) + (s ? ' on ' + s.name : '')); }
         else { _clearGhost(); _chip(ev.clientX, ev.clientY, D.s.name + ': drop it on the well'); }
     }
     function _drop(a) {
