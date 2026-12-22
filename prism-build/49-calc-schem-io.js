@@ -18,6 +18,8 @@
 //     Formations, Checks, Information, then Survey (when there is one) and Drawing (when a picture is given); numbers in the display units
 //   workbook(M, ctx, o) → {ok, bytes, sheets, warnings} | {ok:false, text}
 //   csv(M, ctx, {fmt}) → text       every string's tally; numbers in the display units; with the decimal comma on: comma decimals and ";" between cells
+//   innerRows(M, sid, ctx, {fmt}) → {title, rows:[{k, t, v, dp, u}], notes} | null       the numbers of a string inside another one (WTS_schem.innerOf), for the
+//     report, the sheet and the workbook; innerFit(M, sid, ctx, {fmt}) → the fitAt answer that speaks for that string | null
 //   fileName(kind, ext, {well, rev, n}) → 'Example-well-A-1_Rev-B_sheets.pdf'       letters, digits, "-", "_" and "." only
 //   save(blob, name, accept) → Promise<bool>       the app's own save dialog, else a download link; in the iPhone app the share sheet
 //   copyPicture(makeBlob) → Promise<{ok, text}>    makeBlob() → Promise<Blob> of a PNG; called inside the press, as the clipboard asks
@@ -89,6 +91,55 @@
             info: { title: (N.doc && N.doc.title) || '', strings: N.strings.length, rows: rows, revs: _arr(N.revs).length, asm: _arr(N.asm).length } };
     }
 
+    // ── a string inside another one (plan sections 19.4 and 19.10) ──────────────────────────────────────────
+    // its fit in the words of WTS_schem.fitAt: the worst row, or its pipe when that row only has no size entered
+    function _pipeRow(s) { var S = _S(); return s.rows.filter(function (r) { return !!(S.kindInfo(r.kind, s.role) || {}).pipe; })[0] || null; }
+    function _string(M, sid) { return M.strings.filter(function (s) { return s.id === sid; })[0] || null; }
+    function innerFit(M, sid, ctx, o) {
+        var S = _S(), s = _string(M, sid), x = s ? S.innerOf(M, sid, ctx) : null, pipe = x ? _pipeRow(s) : null, id = x ? x.fit.rowId : null;
+        if (x && x.fit.verdict === 'noSize' && pipe) id = pipe.id;
+        return id ? S.fitAt(M, id, ctx, { fmt: (o && o.fmt) || G.WTS_schem_fmt }) : null;
+    }
+    // the first size that is missing, when there are no volumes
+    function _volWhy(M, s, H) {
+        var S = _S();
+        function miss(x, keys) {
+            var P = S.mainPipe(x), out = '';
+            x.rows.forEach(function (r, i) { if (!out && (S.kindInfo(r.kind, x.role) || {}).pipe) keys.forEach(function (k) { if (!out && !_fin(r[k]) && !_fin(P[k])) out = x.name + ' has no ' + (k === 'od_in' ? 'outside' : 'inside') + ' diameter (row ' + (i + 1) + ').'; }); });
+            return out;
+        }
+        return 'No volumes or flow areas: ' + (miss(s, ['od_in', 'id_in']) || miss(H, ['id_in']) || s.name + ' is as wide as the bore of ' + H.name + '.');
+    }
+    // the numbers of WTS_schem.innerOf as rows, one list for the report, the sheet and the workbook: {title, rows:[{k: name, t: text, v, dp, u: number, decimals and
+    // unit where the row is one number}], notes:[text]}
+    var HOW = { wellhead: 'from the wellhead', sealed: 'in a hang-off that seals the space around it', open: 'in a hang-off that does not seal', none: 'what holds it is not entered' };
+    function innerRows(M, sid, ctx, o) {
+        var S = _S(), F = (o && o.fmt) || G.WTS_schem_fmt, s = _string(M, sid), H = s && s.in ? _string(M, s.in) : null, x = H && s.rows.length ? S.innerOf(M, sid, ctx) : null, rows = [], notes = [], P, V, A, fit, sq, D;
+        if (!x) return null;
+        P = S.mainPipe(s); V = x.vol; A = x.area; fit = innerFit(M, sid, ctx, { fmt: F }); D = S.depths(M, null).byString[sid]; sq = F.metric() ? 0 : 3;
+        function txt(k, t) { rows.push({ k: k, t: t }); }
+        function num(k, v, dp, u, more) { rows.push({ k: k, t: F.fmt(v, dp, dp) + ' ' + u + (more || ''), v: v, dp: dp, u: u }); }
+        function vol(k, v) { num(k, F.dv(v, 'volume'), 2, F.lab('volume', 'bbl')); }
+        function area(k, v) { num(k, F.dv(F.dv(v, 'lengthSmall'), 'lengthSmall'), sq, F.lab('lengthSmall', 'in') + '\u00b2'); }       // a length times a length
+        function name(id) { var f = S.find(M, id); return f ? f.obj.name + ' (row ' + (f.i + 1) + ')' : ''; }
+        if (V) { vol('Liquid in the tubing with the string in', V.liquid_bbl); vol('Pipe metal displaced', V.metal_bbl); } else notes.push(_volWhy(M, s, H));
+        txt('Size', _fin(P.od_in) ? F.sizeName(P.od_in) + (_fin(P.id_in) ? ', ID ' + F.dia(P.id_in) : ', ID not entered') : 'not entered');
+        txt('Hangs', (x.hang.how === 'wellhead' ? '' : 'at ' + F.depth(x.hang.md_ft) + ', ') + HOW[x.hang.how]);
+        txt('Ends', F.depth(D.bot) + (x.belowHost_ft > 1e-6 ? ', ' + F.len(x.belowHost_ft) + ' below ' + H.name : '') + (_fin(x.toTopPerf_ft) ? ', ' + F.len(Math.abs(x.toTopPerf_ft)) + (x.toTopPerf_ft < 0 ? ' below' : ' above') + ' the top perforation' : ''));
+        if (fit) txt((_pipeRow(s) || {}).id === fit.rowId ? 'Fit of the pipe' : 'Fit of ' + name(fit.rowId), fit.words + (x.fit.rowId === fit.rowId && _fin(x.fit.clear_in) ? ', ' + F.dia(x.fit.clear_in) + ' to the tightest known bore' : ''));
+        if (x.fit.noOd.length) txt('Fit not checked, no OD entered', x.fit.noOd.slice(0, 6).map(name).join(', ') + (x.fit.noOd.length > 6 ? ' and ' + F.fmt(x.fit.noOd.length - 6, 0, 0) + ' more' : ''));
+        if (V) {
+            vol('Inside the string', V.in_bbl); vol('Between the string and ' + H.name, V.ann_bbl); vol(H.name + ' above the string', V.above_bbl); vol(H.name + ' below the string', V.below_bbl);
+            if (V.tail_bbl > 0) vol('Inside the part below ' + H.name + ' (not in the liquid above)', V.tail_bbl);
+            vol('Bore of ' + H.name + ' without the string', V.host_bbl); vol('Closed-end displacement', V.closed_bbl);
+        }
+        if (A) { area('Flow area in the string', A.in_in2); area('Flow area between the strings', A.ann_in2); area('Flow area of ' + H.name + ' without the string', A.host_in2); }
+        if (x.wtAir_lb > 0) num('Weight in air', F.dv(x.wtAir_lb, 'mass'), 0, F.lab('mass', 'lb'), x.on === 'wellhead' ? ', carried by its own hanger' : ', carried by ' + H.name + ' at ' + F.depth(x.hang.md_ft));
+        if (fit) notes.push(fit.text);
+        notes.push('Pipe body only; tools are counted as pipe (screening). The strength of the strings is not checked.');
+        return { title: s.name + ' \u2014 inside ' + H.name, rows: rows, notes: notes };
+    }
+
     // ── tables of plain values, shared by the workbook and the CSV ──────────────────────────────────────────
     // a table = {name, title, cols:[{t, u, dp}], rows:[[text | number | null]]}; dp = decimals of a number column
     function _tables(M, ctx, F) {
@@ -98,6 +149,7 @@
         function T(v) { var t = (tv && _fin(v)) ? _try(function () { return tv(v); }, NaN) : NaN; return L(t); }
         function q(v, c) { return _fin(v) ? F.dv(v, c) : null; }
         var MD = function (t) { return { t: t, u: lu, dp: 2 }; }, SZ = function (t) { return { t: t, u: su, dp: mt ? 1 : 3 }; };
+        var nested = M.strings.some(function (s) { return !!s.in; });      // the column Inside is there only then: every other file stays as it was
         M.strings.forEach(function (s) { sName[s.id] = s.name; s.rows.forEach(function (r) { byId[r.id] = r; }); });
         function str(role) {
             var out = [];
@@ -105,13 +157,13 @@
                 S.tally(M, s.id, { joints: false }).forEach(function (r) {
                     var x = byId[r.id] || {}, pipe = !!(_try(function () { return S.kindInfo(r.kind, role); }, {}) || {}).pipe;
                     out.push([s.name, r.n, pipe ? '' : (codes[r.id] || ''), r.name, q(r.od, 'lengthSmall'), q(r.id_in, 'lengthSmall'), q(x.wt_ppf, 'linearMass'), x.grade || '', x.conn || '', L(r.len), r.lenNom ? 'placeholder' : '', L(r.top), L(r.bot), T(r.top), r.jointsText && _fin(x.count) ? x.count : null, /^\u2248/.test(r.jointsText || '') ? 'estimated' : (/measured/.test(r.jointsText || '') ? 'measured' : ''),
-                        L(r.cum), q(x.rating_psi, 'pressure'), r.grp || '', x.maker || '', x.equip || '', x.partNo || '', x.serial || '', x.note || '']);
+                        L(r.cum), q(x.rating_psi, 'pressure'), r.grp || '', x.maker || '', x.equip || '', x.partNo || '', x.serial || '', x.note || ''].concat(nested ? [s.in ? sName[s.in] || '' : ''] : []));
                 });
             });
             return out;
         }
         var cols = [{ t: 'String' }, { t: 'No.', dp: 0 }, { t: 'Code' }, { t: 'Item' }, SZ('OD'), SZ('ID'), { t: 'Weight', u: wu, dp: 2 }, { t: 'Grade' }, { t: 'Connection' }, MD('Length'), { t: 'Length is' }, MD('Top MD'), MD('Bottom MD'), MD('Top TVD'),
-            { t: 'Joints', dp: 0 }, { t: 'Joints are' }, MD('Cumulative length'), { t: 'Rating', u: pu, dp: 0 }, { t: 'Group' }, { t: 'Maker' }, { t: 'Type or model' }, { t: 'Part number' }, { t: 'Serial number' }, { t: 'Note' }];
+            { t: 'Joints', dp: 0 }, { t: 'Joints are' }, MD('Cumulative length'), { t: 'Rating', u: pu, dp: 0 }, { t: 'Group' }, { t: 'Maker' }, { t: 'Type or model' }, { t: 'Part number' }, { t: 'Serial number' }, { t: 'Note' }].concat(nested ? [{ t: 'Inside' }] : []);
         var casing = M.strings.filter(function (s) { return s.role === 'casing'; }).map(function (s) { var p = S.mainPipe(s), d = D.byString[s.id];
             return [s.name, _fin(p.od_in) ? F.sizeName(p.od_in) : '', q(p.od_in, 'lengthSmall'), q(p.id_in, 'lengthSmall'), q(p.wt_ppf, 'linearMass'), p.grade || '', p.conn || '', _fin(s.hole_in) ? F.sizeName(s.hole_in) : '', L(d.top), s.rows.length ? L(d.bot) : null, s.rows.length ? T(d.bot) : null, L(s.toc_ft)]; });
         if (M.openHole) casing.push(['Open hole', '', null, null, null, '', '', F.sizeName(M.openHole.dia_in), L(_try(function () { return S.openHoleTop(M); }, null)), L(M.openHole.td_ft), T(M.openHole.td_ft), null]);
@@ -136,7 +188,7 @@
     // ── workbook ────────────────────────────────────────────────────────────────────────────────────────────
     function book(M, ctx, o) {
         o = o || {};
-        var S = _S(), F = o.fmt || G.WTS_schem_fmt, t = _tables(M, ctx, F), title = (M.doc && M.doc.title) || (o.client && o.client.well) || 'Well schematic';
+        var S = _S(), F = o.fmt || G.WTS_schem_fmt, t = _tables(M, ctx, F), title = (M.doc && M.doc.title) || (o.client && o.client.well) || 'Well schematic', nested = M.strings.some(function (s) { return !!s.in; }), D0 = nested ? S.depths(M, null) : null;
         function sheet(x, empty) {
             var rows = [x.cols.map(function (c) { return { v: _head(c), s: 'header' }; })];
             x.rows.forEach(function (r) { rows.push(r.map(function (v, j) { return v === '' ? null : (_fin(v) ? { v: v, s: 'dp' + (x.cols[j].dp || 0) } : v); })); });
@@ -155,12 +207,20 @@
         if (last) { var df = _try(function () { return (G.WTS_schem_sheet || S.rev)[G.WTS_schem_sheet ? 'changes' : 'diff'](M, c); }, { n: 0 }); if (df.n) kv('Changes since that revision', df.n, 0); }
         kv('Exported', o.date); kv('Unit system', F.metric() ? 'Metric' : 'Imperial');
         kv('Depth reference', M.ref.datum + (M.ref.name ? ' ' + M.ref.name : '')); len('Reference elevation', M.ref.elev_ft); len(M.ref.offshore ? 'Seabed level' : 'Ground level', M.ref.gl_ft); len('Water depth', M.ref.water_ft);
-        len('Total depth MD', st.td); len('Deepest casing shoe MD', st.deepestShoe); len('Inner string bottom MD', st.stringBot);
+        len('Total depth MD', st.td); len('Deepest casing shoe MD', st.deepestShoe); if (!nested) len('Inner string bottom MD', st.stringBot);
+        else M.strings.forEach(function (s) { if (s.role === 'tubing' && s.rows.length) len('Bottom of ' + s.name + (s.in ? ', inside ' + (_string(M, s.in) || {}).name : '') + ', MD', D0.byString[s.id].bot); });
         _arr(M.plugs).forEach(function (p) { len('Plug: ' + (p.name || p.kind) + ', top MD', p.top_ft); });
         _arr(M.marks).forEach(function (p) { len('Reference depth: ' + (p.name || 'mark') + ' MD', p.md_ft); });
         if (_fin(st.wtAir_lb) && st.wtAir_lb > 0) { kv('Weight of the inner strings in air (screening)', F.dv(st.wtAir_lb, 'mass'), 0, F.lab('mass', 'lb')); if (lo.wt) kv('Rows left out of that weight (no weight entered)', lo.wt, 0); }
-        if (_fin(st.capTbg_bbl)) { kv('Volume of the inner strings (screening)', F.dv(st.capTbg_bbl, 'volume'), 2, F.lab('volume', 'bbl')); if (lo.id) kv('Rows left out of that volume (no inside diameter entered)', lo.id, 0); }
+        if (_fin(st.capTbg_bbl)) { kv((nested ? 'Volume of the tubing bore' : 'Volume of the inner strings') + ' (screening)', F.dv(st.capTbg_bbl, 'volume'), 2, F.lab('volume', 'bbl')); if (lo.id) kv('Rows left out of that volume (no inside diameter entered)', lo.id, 0); }
         if (_fin(st.capAnn_bbl)) kv('Annulus volume ' + (st.fit && st.fit.rowId ? 'above the packer' : 'down to the string bottom') + ' (screening)', F.dv(st.capAnn_bbl, 'volume'), 2, F.lab('volume', 'bbl'));
+        if (nested) M.strings.forEach(function (s) {
+            var t = s.in ? innerRows(M, s.id, ctx, { fmt: F }) : null;
+            if (!t) return;
+            info.push([]); info.push([{ v: t.title, s: 'header' }]);
+            t.rows.forEach(function (r) { if (_fin(r.v)) kv(r.k, r.v, r.dp, r.u); else kv(r.k, r.t); });
+            t.notes.forEach(function (x) { info.push([x]); });
+        });
         _arr(d.notes).forEach(function (x, i) { kv('Drawing note ' + (i + 1), x); });
         if (revs.length) { info.push([]); info.push(['Revision', 'Date', 'Status', 'Description', 'By'].map(function (x) { return { v: x, s: 'header' }; })); revs.forEach(function (r) { info.push([r.rev, r.date || null, r.status || null, r.desc || null, r.by || null]); }); }
         info.push([]); info.push(['Lengths marked "placeholder" stand in until the real length is entered. Weights, volumes, fits and protector counts are screening values, not a design check.']);
@@ -209,7 +269,7 @@
         try { return (item ? nav.clipboard.write([item]) : makeBlob().then(function (b) { return nav.clipboard.write([new CI({ 'image/png': b })]); })).then(function () { return ok; }, no); } catch (e2) { return Promise.resolve(no()); }
     }
 
-    G.WTS_schem_io = Object.assign(G.WTS_schem_io || {}, { FORMAT: FORMAT, FILE_VERSION: FILE_VERSION, EXT: EXT, pdf: pdf, toFile: toFile, fromFile: fromFile, book: book, workbook: workbook, csv: csv, fileName: fileName, save: save, copyPicture: copyPicture });
+    G.WTS_schem_io = Object.assign(G.WTS_schem_io || {}, { FORMAT: FORMAT, FILE_VERSION: FILE_VERSION, EXT: EXT, pdf: pdf, toFile: toFile, fromFile: fromFile, book: book, workbook: workbook, csv: csv, fileName: fileName, save: save, copyPicture: copyPicture, innerRows: innerRows, innerFit: innerFit });
 })();
 
 // === SELF-TEST ===
