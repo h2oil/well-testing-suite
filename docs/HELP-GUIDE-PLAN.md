@@ -1344,3 +1344,17 @@ Surge tank template (5.6.1 integration, same owner authority): Modbus part Templ
 wellos/spread-d, 7,834 B, help-shots action wellosSpread, deterministic over two takes), the task "Set up a surge tank, gauge tank and low gas skid"
 (task limit 10–22 → 10–23). Caps by the measured need: livedata 20.46 kB, start 26.53 kB, manifest module 8.77 kB, SUM 410.84 kB, gzip 142.87 kB;
 images 8,219,958 B (help / releasenotes re-taken), cap 8.27 MB unchanged.
+
+Well Schematic Builder (6.0, docs/WELL-SCHEMATIC-PLAN.md section 16): the `schematic` guide (a PART route, 10 parts), three tasks (`drawwell`, `pastetally`,
+`asmrecord`; limit 10–23 → 10–26), three glossary terms (tally, RKB, make-up torque) and six shots (view, true, tally, sheet, rec on the desktop, phone on a
+phone; 297,288 B) through the new help-shots action `schemWell`. A compute example may give `args` (a list of arguments) in place of `input`. Caps by the
+measured need, old → new (measured):
+
+| Cap | Old | New | Measured |
+|---|---|---|---|
+| production | 71.46 kB | 85.92 kB | 85,914 B |
+| start | 26.56 kB | 28.51 kB | 28,504 B |
+| manifest module (source / file) | 8.77 / 9.1 kB | 8.94 / 9.21 kB | 8,933 / 9,196 B |
+| help text, raw | 411.93 kB | 428.51 kB | 428,499 B |
+| help text, gzip | 143.32 kB | 149.2 kB | 149,167 B |
+| images | 8.27 MB | 8.53 MB | 8,501,124 B |

@@ -29,10 +29,10 @@ const CONTENT_FILES = ['start', 'overview', 'metering', 'welltest', 'simcourse',
   .map((g) => '48-calc-help-' + g + '.js');
 const KB = 1000;
 const CAPS = {
-  '49-calc-help.js': 47.7, '49-calc-help-print.js': 14.92, '48-calc-help-start.js': 26.56, '48-calc-help-overview.js': 10.57,
-  '48-calc-help-metering.js': 27.91, '48-calc-help-welltest.js': 42.87, '48-calc-help-production.js': 71.46, '48-calc-help-livedata.js': 21.51,
+  '49-calc-help.js': 47.7, '49-calc-help-print.js': 14.92, '48-calc-help-start.js': 28.51, '48-calc-help-overview.js': 10.57,
+  '48-calc-help-metering.js': 27.91, '48-calc-help-welltest.js': 42.87, '48-calc-help-production.js': 85.92, '48-calc-help-livedata.js': 21.51,
   '48-calc-help-safety.js': 35.97, '48-calc-help-process.js': 19.97, '48-calc-help-flare.js': 12.32, '48-calc-help-utilities.js': 19.96,
-  '48-calc-help-simcourse.js': 41.72, '48-calc-help-wpcourse.js': 9.83, '48-calc-help-manifest.js': 8.77,
+  '48-calc-help-simcourse.js': 41.72, '48-calc-help-wpcourse.js': 9.83, '48-calc-help-manifest.js': 8.94,
 };
 // Owner decision (Q13, option 1, 2026-11-06): the v3.3.2 Help allocation is 345 kB raw and 120 kB gzip (was 330 / 90). Every
 // per-file cap rises by about 5 %; welltest (+4 kB) and simcourse (+1 kB) also carry the v3.3.1 DS-101 / T-202 content. The caps
@@ -163,20 +163,22 @@ const CAPS = {
 // and the plain Surge tank template's 2D spread (Generic) — livedata 21.35 → 21.51 kB (measured 21,502), the wellos serialised guide cap
 // 6 → 6.14 kB (measured 6,285 B); SUM_CAP 411.77 → 411.93 kB (measured 411,921), GZIP_CAP 143.25 → 143.32 kB (measured 143,313). No new shot; wellos spread-d and releasenotes
 // shots re-taken, images 8,210,640 B — inside the 8.27 MB cap (unchanged).
-const SUM_CAP = 411.93 * KB, GZIP_CAP = 143.32 * KB;
+// 6.0 (docs/WELL-SCHEMATIC-PLAN.md section 16 — raise by the measured need): the Well Schematic Builder guide (a PART route, 14 kB serialised cap;
+// production 71.46 → 85.92 kB), three tasks (limit 10–23 → 10–26) and three glossary terms (start 26.56 → 28.51), six shot rows (manifest module
+// 8.77 → 8.94, measured 8,933); SUM_CAP 411.93 → 428.51 kB, GZIP_CAP 143.32 → 149.2 kB (measured values: docs/HELP-GUIDE-PLAN.md Appendix D). Images
+// 8,203,836 before, 8,501,124 B after the six shots: cap 8.27 → 8.53 MB (help-shots.js).
+const SUM_CAP = 428.51 * KB, GZIP_CAP = 149.2 * KB;
 const NOT_ROUTES = ['gaevents', 'dca', 'pta'];
 // 5.0 Wave 0 (docs/V5-PLAN.md §3.9 item 6, §7): routes that may go without a guide until the integrator writes it at Wave 3 (§7 step 2,
 // funded by trimming; L1 owns no help file). The release gate (§5.5) needs this list EMPTY — remove the route when its guide ships.
 // 5.2 Wave 0 (docs/V5X-PLAN.md §5.2.9 item 6, §5.2.14 W0-8): the integrity route ships its guide at the 5.2 integration (owner decision O52-1:
 // caps raised by the measured need then); a stub guide does not fit the caps at Wave 0, so the route waits here. Empty again at the 5.2 gate.
-// 6.0 Wave 0 (2026-12-21): the Well Schematic Builder page (route schematic) is live without a guide; wave 3 of
-// docs/WELL-SCHEMATIC-PLAN.md writes the guide and removes 'schematic' from this list (the release gate needs it empty)
-const GUIDE_PENDING = ['schematic'];   // 5.2: the integrity guide shipped   // 5.0: the testlog guide shipped
+const GUIDE_PENDING = [];   // 6.0: the schematic guide shipped   // 5.2: the integrity guide shipped   // 5.0: the testlog guide shipped
 const guidePending = (app, r) => GUIDE_PENDING.includes(r);
 const OVERVIEW = ['home', 'help', 'clientinfo', 'wells', 'privacy', 'releasenotes'];
 // §4.1: manual examples only for the simulator, PRiSM fits, Live Data and Overview (buildup and cheminj have pure engines)
 const MANUAL_OK = ['wts', 'prism', 'wellos', 'modbus', 'historian'].concat(OVERVIEW);
-const PARTS = ['prism', 'wts', 'buildup', 'cheminj', 'modbus', 'wellperf', 'welldyn'];
+const PARTS = ['prism', 'wts', 'buildup', 'cheminj', 'modbus', 'wellperf', 'welldyn', 'schematic'];
 // serialised guide cap in kB (1024 bytes): 14 for a parts route, 6 otherwise; wellperf 23.5 since Q21 (owner, 2026-11-13)
 const GUIDE_CAP_KB = { wellperf: 25.5, wellkill: 6.54, historian: 6.1, wellos: 6.14 };   // 5.6.7: wellos measured 6,285 B   // 5.6.1: historian measured 6,238 B
 // 5.4 (P-O1): wellperf measured 26,107 B; 5.3 (O53-1): measured 24,459 / 6,693 B
@@ -391,6 +393,8 @@ SRC_OVERRIDE.cheminj = ['49-calc-cheminj.js'];
 SRC_OVERRIDE.hydrate = ['25-hydrate.js'];
 // welldyn registers with `key: KEY` (a variable): the page file is named here (v4.6)
 SRC_OVERRIDE.welldyn = ['49-calc-welldyn.js'];
+// 6.0: the Well Schematic Builder: the page shell and its view modules (library, row, tally, well data, sheet, assembly records)
+SRC_OVERRIDE.schematic = ['49-calc-schem.js'].concat(fs.readdirSync(BUILD).filter((f) => /^49-calc-schem-ui-.*\.js$/.test(f)).sort());
 // PRiSM: the files that render or wire the steps the guide documents; buildup (key: PG_KEY): the page and its engines
 SRC_OVERRIDE.prism = ['01-foundation.js', '04-ui-wiring.js', '07-data-enhancements.js', '12-data-crop.js', '16-pvt.js', '33-pta-core.js',
   '34-semilog-skin.js', '36-report.js', '37-prism-workflow.js', '39-prism-fieldtools.js', '54-prism-skin.js', '59-prism-dfit-ui.js'];
@@ -483,7 +487,8 @@ function checkExample(app, r, g, route0) {
     const fp = String(ck.fn).split('.'), name = fp.pop(), owner = fp.reduce((a, k) => (a == null ? a : a[k]), W);
     if (!owner || typeof owner[name] !== 'function') return [r + ': example.check fn ' + ck.fn + ' is not a function'];
     let res;
-    try { res = owner[name](app.toWin(ck.input || {})); } catch (e) { return [r + ': example.check ' + ck.fn + ' threw ' + e.message]; }
+    // 6.0: args = a list of arguments instead of the one input object (WTS_schem_cmd.plan(model, text))
+    try { res = Array.isArray(ck.args) ? owner[name].apply(owner, ck.args.map((x) => (x && typeof x === 'object' ? app.toWin(x) : x))) : owner[name](app.toWin(ck.input || {})); } catch (e) { return [r + ': example.check ' + ck.fn + ' threw ' + e.message]; }
     Object.keys(ck.expect || {}).forEach((k) => { const v = getPath(res, k); if (!near(v, ck.expect[k], tol)) out.push(r + ': example ' + k + ' = ' + v + ', guide says ' + ck.expect[k]); });
     return out;
   }
@@ -634,7 +639,7 @@ function otherIssues(C, ctx) {
     if (size(t) > 1024) out.push(w + ': over 1 kB');
     (t.steps || []).forEach((s, j) => { if (s.route && !ctx.routes.has(s.route)) out.push(w + '.steps[' + j + ']: route ' + s.route + ' is not live'); });
   });
-  if ((C.factories || []).some((f) => f && f.group === 'start') && ((C.tasks || []).length < 10 || C.tasks.length > 23)) out.push('tasks: 10–23 "How do I…" tasks expected');   // 5.6.1: the surge tank task (22 → 23, measured need)
+  if ((C.factories || []).some((f) => f && f.group === 'start') && ((C.tasks || []).length < 10 || C.tasks.length > 26)) out.push('tasks: 10–26 "How do I…" tasks expected');   // 6.0: three Well Schematic Builder tasks (23 → 26)   // 5.6.1: the surge tank task (22 → 23, measured need)
   const CK = new Set((C.COURSES || [['sim'], ['wellperf']]).map((c) => c[0]));
   (C.course || []).forEach((x, i) => {
     if (size(x) > 4096) out.push('course[' + i + ']: over 4 kB');

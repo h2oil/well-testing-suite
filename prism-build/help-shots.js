@@ -60,7 +60,7 @@ const DEFAULT_MASK = ['#appVersionLabel', '.wtsl-clock', '[data-h="clock"]', '[d
 // ── Size caps (§3.6) ─────────────────────────────────────────────────────
 const CAPS = {
   'desktop:viewport': 150 * 1000, 'desktop:crop': 90 * 1000, 'phone:viewport': 110 * 1000, 'phone:crop': 70 * 1000,
-  totalBytes: 8.27 * 1000 * 1000, files: 300, moduleBytes: 9.1 * 1000,   // 8.7 kB: owner decision Q13 option 1 (plan §3.6); +0.2 for the SIM-FOLLOWUP shots (lead, WP-HC); +0.05 DFIT (WP7); +0.05 wellperf (WP10, from the help pool); Q21 (owner, 2026-11-13): images 8 → 8.15 MB (measured 8,110,924 with the six Well Performance B shots), module 8.8 → 9 kB (measured 8,914); Well Dynamics v4.6 (integrator, 2026-11-14, Q21 rule: the measured need of both lines merged): images 8.15 → 8.27 MB (measured 8,254,838 with the three Well Dynamics shots), module 9 → 9.1 kB (measured 9,001)
+  totalBytes: 8.53 * 1000 * 1000, files: 300, moduleBytes: 9.21 * 1000,   // 8.7 kB: owner decision Q13 option 1 (plan §3.6); +0.2 for the SIM-FOLLOWUP shots (lead, WP-HC); +0.05 DFIT (WP7); +0.05 wellperf (WP10, from the help pool); Q21 (owner, 2026-11-13): images 8 → 8.15 MB (measured 8,110,924 with the six Well Performance B shots), module 8.8 → 9 kB (measured 8,914); Well Dynamics v4.6 (integrator, 2026-11-14, Q21 rule: the measured need of both lines merged): images 8.15 → 8.27 MB (measured 8,254,838 with the three Well Dynamics shots), module 9 → 9.1 kB (measured 9,001); 6.0 (docs/WELL-SCHEMATIC-PLAN.md section 16, raise by the measured need): images 8.27 → 8.53 MB (measured 8,501,124 with the six Well Schematic Builder shots), module 9.1 → 9.21 kB (measured 9,196)
 };
 const capFor = (view, target) => CAPS[view + ':' + (isViewport(target) ? 'viewport' : 'crop')];
 const isViewport = (target) => target == null || target === 'viewport';
@@ -315,6 +315,34 @@ const ACTIONS = {
     const ok = await s.page.evaluate((nm) => { const W = window.WTS_wells; if (!W || typeof W.create !== 'function') return false; const r = W.create(nm, { duplicate: true }); return !!(r && r.ok); }, (a && a.name) || 'Well 2');
     if (!ok) throw new Error('wellAdd: could not create the well');
     await s.advance(800);
+  } },
+  // Well Schematic Builder (6.0): {sample, type, view, trueView, record} — load an example well through the page (WTS_schem_page), switch to a view
+  // ('tally' | 'sheet') or to the True view, apply one typed command, or make an assembly record of the packer and the rows below it, with
+  // serial numbers and measured lengths typed in here (invented values).
+  schemWell: { clock: 'fixed', run: async (s, a) => {
+    const x = a || {};
+    await s.page.evaluate((o) => {
+      const P = window.WTS_schem_page, L = window.WTS_schem_lib, N = window.WTS_schem_shop, sm = L && L.SAMPLES && L.SAMPLES[o.sample || 'a1'];
+      if (!P || !sm) throw new Error('the Well Schematic Builder is not ready: ' + (o.sample || 'a1'));
+      P.load(sm.build(), 'open');
+      if (o.record) {
+        const st = P.model().strings.filter((q) => q.role === 'tubing')[0], from = st.rows.findIndex((r) => r.kind === 'packer');
+        const go = (r, label) => { if (!r || !r.ok) throw new Error('assembly record: ' + label); P.commit(r, label); return r; };
+        const id = go(N.fromRows(P.model(), st.id, st.rows.slice(from).map((r) => r.id), {}), 'New assembly record').id, F = window.WTS_schem_fmt;
+        const rec = () => N.get(P.model(), id);
+        go(N.update(P.model(), id, { name: 'Packer and tail' }), 'name');
+        rec().rows.forEach((r, i) => go(N.setRow(P.model(), id, r.id, { len_ft: r.len_ft, meas_ft: r.len_ft + [0.04, -0.12, 0.02, 0.05, -0.01][i % 5], serial: 'SN-' + (101 + i), partNo: 'PN-' + (20 + i), dft: 'pass' }, { fmt: F }), 'row'));
+        P.view('assemblies');
+      }
+      if (o.type) { const c = window.WTS_schem_cmd.plan(P.model(), o.type, {}); if (!c.ok) throw new Error('not read: ' + o.type); P.commit(c, c.label); }
+      if (o.view) P.view(o.view);
+    }, x);
+    await s.advance(300);
+    if (x.trueView) await mustClick(s, '#pgBody [data-act="mode"][data-v="true"]', 'True view');
+    if (x.record) await mustClick(s, '[data-wsb-ext="shop"] [data-act="sh-open"]', 'the record');
+    if (x.view === 'tally' || x.view === 'sheet' || x.record || x.trueView) await s.advance(500);
+    await settle(s, 30000);
+    if (s.render) await s.render();
   } },
   metric: { clock: 'fixed', run: async (s, on) => {
     await s.page.evaluate((m) => { if (!window.WTS_units || typeof window.WTS_units.setSystem !== 'function') throw new Error('units layer missing'); window.WTS_units.setSystem(m ? 'metric' : 'imperial'); }, on !== false);

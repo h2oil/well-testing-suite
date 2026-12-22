@@ -176,7 +176,19 @@ S('wellkill', 'Open Dynamic Kill, Take the Well Performance worst case, Calculat
 { id: 'wplan', title: 'Plan a deviated well', purpose: 'Design the path to a target and use it as the survey.', steps: [
 S('wellperf', 'In ③ open Well path plan, Build-hold: kick-off, build rate, target; check the doglegs.', 'planned path'),
 S('wellperf', 'Use the plan as the survey; the solve and Well Dynamics follow.', 'survey'),
-S('integrity', 'Read the load cases: the doglegs add bending.', 'bending stress')] }];
+S('integrity', 'Read the load cases: the doglegs add bending.', 'bending stress')] },
+{ id: 'drawwell', title: 'Draw a well and issue the drawing', purpose: 'A schematic to depth from a few typed lines.', steps: [
+S('clientinfo', 'Well, field, client and rig for the title block.'),
+S('schematic', 'Type the casing, tubing and tools with their depths, for example “packer at 2500 m”. Enter twice: preview, then change ([[schematic#typing|typing]]).', 'depths, sizes'),
+S('schematic', 'Enter the real lengths, clear the checks, then Sheet: title block, Issue revision, Save PDF ([[schematic#sheet|Sheet]]).', 'drawing, revision')] },
+{ id: 'pastetally', title: 'Turn a tally into a well drawing', purpose: 'From spreadsheet rows to a string.', steps: [
+S('schematic', 'Draw or import the casing first.', 'casing'),
+S('schematic', 'Tally, Paste a tally…: check how the columns and names were read, then make the string ([[schematic#tally|steps]]).', 'string tally'),
+S('schematic', 'Well menu, Well Performance model: Send the strings.', 'tubing and casing'),
+S('wellperf', 'Step ③ now has the strings; enter the survey and the perforations there.')] },
+{ id: 'asmrecord', title: 'Record an assembly with a QR code', purpose: 'Serial numbers, lengths, torque, drift and tests on one sheet.', steps: [
+S('schematic', 'Select the rows of the assembly, then Assemblies, From selected rows ([[schematic#assemblies|records]]).', 'record number'),
+S('schematic', 'Fill in Items, Make-up, Drift and Tests; Release as Rev A; Print sheet.', 'fingerprint, QR code')] }];
 
 var glossary = {
 bean: { term: 'bean', variants: ['beans'], def: 'A fixed choke. Its size is the bore in 64ths of an inch: a 32 bean is 32/64 in.' },
@@ -215,7 +227,10 @@ sealtravel: { term: 'seal travel', variants: ['space-out'], def: 'The seals\' up
 ecd: { term: 'ECD', variants: ['equivalent circulating density'], def: 'Bottom-hole pressure while circulating, as a mud weight: static column plus annulus friction.' },
 yp: { term: 'yield point', variants: ['YP'], def: 'Bingham-plastic stress at zero shear rate, from the dial readings.' },
 wcd: { term: 'worst-case discharge', variants: ['WCD'], def: 'The rate an uncontrolled well makes through an open path.' },
-dynkill: { term: 'dynamic kill', def: 'Stopping an open flow by pumping: column weight plus friction.' } };
+dynkill: { term: 'dynamic kill', def: 'Stopping an open flow by pumping: column weight plus friction.' },
+tally: { term: 'tally', variants: ['string tally', 'pipe tally'], def: 'The list of everything in a string from the top down, with lengths and the depth of each piece.' },
+rkb: { term: 'RKB', variants: ['rotary kelly bushing'], def: 'Rotary kelly bushing: the usual zero of the measured depths. Its elevation is needed to compare wells.' },
+makeup: { term: 'make-up torque', def: 'The torque used to screw a connection together, within the range of its data sheet.' } };
 
 var faq = [
 { id: 'pressure', q: 'Which pressure goes where in the Well Test Simulator?', a: [L([
