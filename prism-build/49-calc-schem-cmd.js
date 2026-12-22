@@ -374,7 +374,23 @@
     }
 
     // ── names ──────────────────────────────────────────────────────────────────────────────────────────────
-    function _find(name) { var L = _L(); var h = L ? L.find(name) : []; return Array.isArray(h) ? h : []; }
+    function _find(name) {
+        var L = _L(), h = L ? L.find(name) : [];
+        h = Array.isArray(h) ? h : [];
+        if (h.length || !L) return h;
+        // two letters swapped in a word of five letters or more ("nippel"): a "Did you mean" question, as for one letter off
+        var ws = String(name).toLowerCase().split(' '), seen = {}, out = [];
+        ws.forEach(function (w, k) {
+            if (w.length < 5) return;
+            for (var j = 0; j + 1 < w.length; j++) {
+                if (w.charAt(j) === w.charAt(j + 1)) continue;
+                var v = ws.slice(); v[k] = w.slice(0, j) + w.charAt(j + 1) + w.charAt(j) + w.slice(j + 2);
+                var r = L.find(v.join(' '));
+                (Array.isArray(r) ? r : []).forEach(function (x) { if (x.how === 'exact' && !seen[x.key]) { seen[x.key] = 1; out.push({ key: x.key, score: x.score, how: 'fuzzy' }); } });
+            }
+        });
+        return out;
+    }
     function _best(hits) {      // the best tier only (exact before prefix before fuzzy), whatever the catalogue returns
         var rank = { exact: 3, prefix: 2, fuzzy: 1 }, top = 0;
         hits.forEach(function (h) { top = Math.max(top, rank[h.how] || 0); });
@@ -459,6 +475,7 @@
         while (i < la && j < lb) {
             if (a.charAt(i) === b.charAt(j)) { i++; j++; continue; }
             if (++edits > 1) return false;
+            if (la === lb && a.charAt(i) === b.charAt(j + 1) && a.charAt(i + 1) === b.charAt(j)) { i += 2; j += 2; continue; }      // two letters swapped
             if (la > lb) i++; else if (lb > la) j++; else { i++; j++; }
         }
         return edits + (la - i) + (lb - j) <= 1;
@@ -1344,7 +1361,7 @@
             if (!r || !r.ok) return X.fail((r && r.error && r.error.code) || 'BAD_KIND', (r && r.error && r.error.text) || 'The change could not be made.');
             X.W = r.M; sel = r.sel || [];
             if (X.placing) X.placed = X.placed.concat(sel);
-            (r.notes || []).forEach(function (n) { if (n && n.text) say('note', n.text); });
+            if (!X.quiet) (r.notes || []).forEach(function (n) { if (n && n.text) say('note', n.text); });
             return true;
         };
         X.sel = function () { return sel; };
@@ -2199,8 +2216,17 @@
                 var b0 = _bottom(st), keep = st.role === 'casing' && st.rows.length;
                 X.say('do', _clip('Set the top of ' + st.name + ' to ' + F.depth(v) + ' (it was at ' + F.depth(st.top_ft) + ')' + (keep ? '; the shoe stays at ' + F.depth(b0) : '; the whole string moves with it, its bottom to ' + F.depth(b0 + v - st.top_ft)) + '.'));
                 if (keep && !(b0 > v + EPS)) return X.fail('BAD_ORDER', 'The top of ' + st.name + ' must be above its shoe (' + F.depth(b0) + ').');
-                if (!X.run(S.op.updateString(X.W, st.id, { top_ft: v }))) return false;
-                if (keep && !X.run(S.op.setBottom(X.W, st.id, b0, X.opt))) return false;
+                // two steps (the top, then the shoe back): their notes would describe the step between, so the rows that really moved are said here
+                var D0 = _rowsOf(X, st), was = {}; st.rows.forEach(function (r, k) { was[r.id] = D0[k].top; });
+                X.quiet = keep;
+                var okT = X.run(S.op.updateString(X.W, st.id, { top_ft: v })) && (!keep || X.run(S.op.setBottom(X.W, st.id, b0, X.opt)));
+                X.quiet = false;
+                if (!okT) return false;
+                if (keep) {
+                    var st2 = _string(X.W, st.id), D1 = _rowsOf(X, st2), moved = [];
+                    st2.rows.forEach(function (r, k) { if (!_isPipe(r.kind) && _fin(was[r.id]) && Math.abs(D1[k].top - was[r.id]) > EPS) moved.push(_rowName(st2, k) + ' now at ' + F.depth(D1[k].top)); });
+                    if (moved.length) X.say('note', _clip('Moved with the top: ' + moved.join(', ') + '.'));
+                }
                 X.setSel([st.id]);
                 return true;
             }

@@ -420,6 +420,10 @@ const CASES = [
   { id: 'L5-E29', t: 'packer at 2000 m on the moon', on: 'B', err: ['NO_TARGET'] },
   { id: 'L5-E30', t: 'title', on: 'B', err: ['UNKNOWN_VERB'] },
   { id: 'L5-E31', t: 'landing nipple at 2455 m\npacker at nowhere\nzz at 1 m', on: 'B', err: ['BAD_NUMBER', 'UNKNOWN_ITEM'], x: (R, H) => { H.eq(R.M2, null, 'nothing applied'); H.eq(R.lines.filter((l) => l.kind === 'error').length, 2, 'each bad line shown'); } },
+  { id: 'L5-E32', t: 'nippel at 2100 m', on: 'B', a: { key: 'nipple', how: 'fuzzy' }, ask: true, top: [2100], say: 'Did you mean Landing nipple' },      // two letters swapped
+  { id: 'L5-E33', t: 'nipple 10 m above the pakcer', on: 'B', ask: true, top: [2440 - 10 - NIP], say: 'Did you mean Production packer' },
+  { id: 'L5-E34', t: 'set top of the liner to 2450 m', on: 'B', str: 's4', bot: 3200,                                         // the shoe and its float shoe stay
+    x: (R, H) => { H.near(H.str(R, 's4').top_ft, 2450 / FT, 'liner top', 1e-9); H.near(H.topOf(R, 's4', 'shoe'), 3198, 'float shoe', 1e-9); H.no(R, /moved down/); } },
   // ── the decimal comma ─────────────────────────────────────────────────────────────────────────────────────────────────────────────
   { id: 'L5-D01', t: 'packer at 2450,5 m, length 1,83 m', on: 'B', dc: true, top: [2450.5], x: (R, H) => H.near(H.selRow(R).len_ft, 1.83 / FT, 'length', 1e-9) },
   { id: 'L5-D02', t: 'sliding sleeve at 2300,5; landing nipple at 2455,5 m', on: 'B', dc: true, top: [2300.5, 2455.5], say: 'read in metres' },

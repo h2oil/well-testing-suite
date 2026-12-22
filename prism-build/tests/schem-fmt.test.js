@@ -14,6 +14,8 @@
 //   FM8  (app) the real units layer and number format: fallback factors = the live categories; 350 bar shows 35,000.00 kPa; the fixture
 //        QTY and SIZES rows; depth text in Imperial, Metric and with the 1,5 option; F.num = WTS_numFormat.parse on a table of texts
 //   FM9  esc: the five characters, null, numbers
+//   FM10 (lane L5) the words and number forms the typed commands lean on: unit spellings in any case, the feet mark, glued and spaced
+//        numbers, groups in both number formats, a unit the category does not take (null), sizes with a space before the inch mark
 'use strict';
 
 const WP = 'WSB-W0';
@@ -242,6 +244,30 @@ module.exports = [
       W.WTS_a11y.decimalComma(false); U.setSystem('imperial');
       assert.strictEqual(F.depth(2500 / 0.3048), '8,202.10 ft');
       assert.strictEqual(app.consoleErrors().length, 0, 'no console error');
+    },
+  },
+  {
+    name: 'FM10 (lane L5) unit spellings, the feet mark, glued and spaced numbers and groups as the typed commands read them',
+    wp: WP, opts: false,
+    run(app, assert) {
+      [['metres', 'length'], ['METERS', 'length'], ['Feet', 'length'], ['foot', 'length'], ["'", 'length'], ['M', 'length'], ['FT', 'length'], ['mm', 'lengthSmall'],
+        ['inches', 'lengthSmall'], ['"', 'lengthSmall'], ['bar', 'pressure'], ['MPa', 'pressure'], ['KPA', 'pressure'], ['psi', 'pressure'], ['lb/ft', 'linearMass'],
+        ['#', 'linearMass'], ['kg/m', 'linearMass']].forEach(([w, cat]) => {
+        const F = engines({ files: ONLY, metric: true, dc: false }).F, u = F.unitWord(w);
+        assert.ok(u && u.cat === cat, 'unitWord(' + JSON.stringify(w) + ') → ' + cat + ' (' + JSON.stringify(u && u.cat) + ')');
+      });
+      ['furlongs', 'm/s', 'kg', ''].forEach((w) => { const F = engines({ files: ONLY, metric: true, dc: false }).F; const u = F.unitWord(w); assert.ok(!u || u.cat !== 'length', JSON.stringify(w) + ' is no length unit'); });
+      const P = engines({ files: ONLY, metric: true, dc: false }).F, C = engines({ files: ONLY, metric: true, dc: true }).F;
+      [['2500m', 2500 / 0.3048], ['2 500 m', 2500 / 0.3048], ['2,500 m', 2500 / 0.3048], ["8200'", 8200], ['8,200 ft', 8200], ['2500.5 M', 2500.5 / 0.3048]].forEach(([t, v]) => {
+        const q = P.qty(t, 'length'); assert.ok(q && Math.abs(q.v - v) <= 1e-9 * v && q.assumed === false, 'point mode ' + JSON.stringify(t) + ' → ' + (q && q.v));
+      });
+      [['2500,5 m', 2500.5 / 0.3048], ['2 500,5 m', 2500.5 / 0.3048], ['2,5 m', 2.5 / 0.3048], ['2.500,5 m', 2500.5 / 0.3048]].forEach(([t, v]) => {
+        const q = C.qty(t, 'length'); assert.ok(q && Math.abs(q.v - v) <= 1e-9 * v, '1,5 mode ' + JSON.stringify(t) + ' → ' + (q && q.v));
+      });
+      assert.strictEqual(P.qty('2500,5 m', 'length'), null, 'point mode: 2500,5 is not a number');
+      assert.strictEqual(P.qty('350 bar', 'length') && P.qty('350 bar', 'length').cat, 'pressure', 'the unit decides the category');
+      const a = P.qty('3000', 'length'); assert.ok(a.assumed === true && a.unit === 'm', 'no unit: the display unit, said');
+      [['9 5/8"', 9.625], ['9-5/8 "', 9.625], ['3 1/2', 3.5], ['88.9 mm', 3.5]].forEach(([t, v]) => { const z = P.parseSize(t); assert.ok(z && Math.abs(z.in - v) < 1e-9, 'size ' + JSON.stringify(t) + ' → ' + JSON.stringify(z)); });
     },
   },
   {
