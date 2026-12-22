@@ -1,6 +1,6 @@
 // schem-p4-io.test.js — Well Schematic Builder lane P4: files out and in (WTS_schem_io), docs/WELL-SCHEMATIC-PLAN.md section 10.
 //   PI1 the PDF writer: every offset of the cross-reference table points at its object, lengths, page sizes, the title, the picture bytes
-//   PI2 the schematic file: a round trip of every sample; every refusal; a file that would need a repair is refused
+//   PI2 the schematic file: a round trip of every sample; every refusal; an invalid model is refused; what was put right in a valid one is in warnings
 //   PI3 the workbook: written, read back, numbers equal to the engine in feet and in metres; the picture sheet holds the PNG bytes
 //   PI4 CSV: quotes, formula rule, decimal comma, metric headings     PI5 file names     PI6 copying without a clipboard; the clipboard path
 'use strict';
@@ -29,6 +29,7 @@ module.exports = [
     assert.strictEqual(code(file({ version: 2 })), 'NEWER'); assert.strictEqual(code(file({ version: 'a' })), 'NOT_SCHEMATIC'); assert.strictEqual(code(file({ model: Object.assign({}, M, { v: 2 }) })), 'NEWER');
     const bad = JSON.parse(JSON.stringify(M)); bad.strings[0].rows[0].len_ft = -4; assert.strictEqual(code(file({ model: bad })), 'INVALID'); assert.ok(!/is used/.test(X.fromFile(file({ model: bad })).text));
     const fat = JSON.parse(JSON.stringify(M)); fat.doc.notes = [new Array(400100).join('x')]; assert.strictEqual(code(file({ model: fat })), 'TOO_BIG');
+    M = model(E, 'd4'); assert.deepStrictEqual(Array.from(X.fromFile(X.toFile(M)).warnings), []); const odd = JSON.parse(JSON.stringify(M)), p = odd.perfs[0], t = p.top_ft; p.top_ft = p.bot_ft; p.bot_ft = t; odd.survey.rows.reverse(); odd.formsX = 1; assert.strictEqual(X.fromFile(file({ model: odd })).warnings.length, 3);
   } },
   { name: 'PI3 the workbook, read back', wp: 'WSB', opts: false, async run(app, assert) {
     for (const metric of [false, true]) {

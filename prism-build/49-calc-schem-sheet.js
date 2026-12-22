@@ -18,6 +18,10 @@
 //           date:'2026-12-22'           printed as given when no revision carries a date
 //           fmt:<WTS_schem_fmt>, uid:'wsbs-' }
 //   print(R, title) → a whole HTML document of the sheets of a build result (vector, @page of the exact paper size, no script)
+//   changes(M) → {since, n, items:[{change, type, id, name, top_ft}]}      everything on the drawing that differs from the last issued revision:
+//     WTS_schem.rev.diff, and one item for each of the depth reference, open hole, reference depths, surface equipment, title block with the
+//     notes, and dismissed checks. The sheet, the file names and the revision panel all ask this one function
+//   rulerBreaks(svgResult, M, ctx, o) → svg text        the Simple view with a break mark on the depth ruler for each shortened run too low for the drawing's own
 //   raster(sheet | {svg, w, h}, {maxPx, dpi, scale, type, quality}) → Promise<{blob, w, h}>       one picture, at most maxPx pixels (default 12 million)
 //   tooTight(M, ctx, o) → true when WTS_schem_draw.svg with these options leaves a label out or draws the tools too small to read
 //   VIEWS · PAPERS {key: [w_mm, h_mm]} (portrait) · MIN_FONT (px at 96 per inch: no text of a sheet is smaller) · textW(text, px, bold)
@@ -359,6 +363,24 @@
         } };
     }
 
+    // ── what changed since the last issued revision ─────────────────────────────────────────────────────────
+    function _canon(v) { return JSON.stringify(v == null ? null : v, function (k, x) { if (!_isObj(x)) return x; var o = {}; Object.keys(x).sort().forEach(function (q) { o[q] = x[q]; }); return o; }); }
+    var GROUPS = [['ref', 'ref', 'Depth reference'], ['openHole', 'hole', 'Open hole'], ['marks', 'mark', 'Reference depths'], ['surface', 'surface', 'Surface equipment'], ['doc', 'doc', 'Title block and notes'], ['ignore', 'ignore', 'Dismissed checks']];
+    function changes(M) {
+        var S = _S(), D = _try(function () { return S.rev.diff(M); }, null), out = { since: null, n: 0, items: [] };
+        if (!D || !D.since) return out;                       // no revision, or none that keeps a snapshot
+        out.since = D.since; out.items = _arr(D.items).slice();
+        var snap = _arr(M.revs).filter(function (r) { return r.rev === D.since; }).pop(), O = _try(function () { return S.normalize(snap.snap).M; }, null), N = _try(function () { return S.normalize(M).M; }, null);
+        if (O && N) GROUPS.forEach(function (g) {
+            if (out.items.some(function (i) { return i.type === g[1]; })) return;
+            var a = O[g[0]], b = N[g[0]], none = function (x) { return x == null || (Array.isArray(x) && !x.length); };
+            if (g[0] === 'ignore') { a = _arr(a).slice().sort(); b = _arr(b).slice().sort(); }
+            if (_canon(a) !== _canon(b)) out.items.push({ change: none(a) ? 'added' : (none(b) ? 'removed' : 'changed'), type: g[1], id: g[1], name: g[2], top_ft: null, bot_ft: null });
+        });
+        out.n = out.items.length;
+        return out;
+    }
+
     // ── the drawings ────────────────────────────────────────────────────────────────────────────────────────
     // too tight to read: a label had to be left out, or half of the tools are drawn less than MIN_TOOL px high
     var MIN_TOOL = 9;
@@ -367,6 +389,21 @@
         if (!L) return false;
         h = _arr(L.items).filter(function (i) { return i.type === 'row' && i.kind !== 'tubing' && i.kind !== 'casing' && i.kind !== 'liner'; }).map(function (i) { return i.y1 - i.y0; }).sort(function (a, b) { return a - b; });
         return _arr(L.labels).some(function (l) { return l.type === 'more'; }) || (h.length > 0 && h[h.length >> 1] < MIN_TOOL);
+    }
+    // The drawing puts its break marks on a shortened run at least 14 px high. On a busy well most runs are lower: those get a small mark on the
+    // depth ruler, where the depths jump, so the picture says where it is shortened.
+    var BREAK_MIN = 14, BREAK_GAP = 9;
+    function rulerBreaks(r, M, ctx, o) {
+        var x = _try(function () { return _D().layout(M, ctx, o).cols.ruler.x1 - 6; }, null), last = -1e9, s = '';
+        if (!r || !r.map || !_fin(x)) return r ? r.svg : '';
+        // on the inner side of the ruler, clear of its numbers
+        _arr(r.map.breaks).forEach(function (b) {
+            var y = (b.y0 + b.y1) / 2;
+            if (!b.short || b.y1 - b.y0 >= BREAK_MIN || y - last < BREAK_GAP) return;
+            last = y;
+            s += '<path d="M' + n(x - 1) + ' ' + n(y + 1.7) + 'L' + n(x + 6) + ' ' + n(y - 1.8) + '" stroke="#ffffff" stroke-width="3.4" fill="none"/><path d="M' + n(x - 2) + ' ' + n(y + 3.7) + 'L' + n(x + 6) + ' ' + n(y - 0.3) + 'M' + n(x - 2) + ' ' + n(y + 0.3) + 'L' + n(x + 6) + ' ' + n(y - 3.7) + '" stroke="' + DIM + '" stroke-width="0.9" fill="none"/>';
+        });
+        return s ? r.svg.replace(/<\/svg>\s*$/, '<g data-break="ruler">' + s + '</g></svg>') : r.svg;
     }
     // the Simple view for a box of w × h: one picture, or several cut at row boundaries when labels would be left out
     function _simple(M, ctx, w, h, base) {
@@ -416,7 +453,7 @@
         return _box(x, y, w, h, o.bg || 'none', FRAME, 0.6) + _t(x + 4, y + 8.6, cap, { fs: SFS, fill: DIM, w: w - 8 }) + _t(x + 4, y + h - 4.5, (val === '' || val == null) ? DASH : val, { fs: o.fs || 10, b: o.b !== false, w: w - 8, fill: o.fill });
     }
     function _info(K, o) {
-        var M = K.M, c = _isObj(o.client) ? o.client : {}, revs = _arr(M.revs), last = revs[revs.length - 1] || null, diff = _try(function () { return K.S.rev.diff(M); }, { n: 0 });
+        var M = K.M, c = _isObj(o.client) ? o.client : {}, revs = _arr(M.revs), last = revs[revs.length - 1] || null, diff = changes(M);
         // a revision older than the snapshots kept has nothing to compare with
         var pend = last ? diff.n : 0, ref = M.ref.datum + (M.ref.name ? ' (' + M.ref.name + ')' : '');
         return { well: _clean(c.well) || _clean(M.doc.title) || 'Well', c: c, title: _clean(M.doc.title), last: last, revs: revs, pend: pend, next: pend ? _try(function () { return K.S.rev.next(M); }, '') : '',
@@ -488,10 +525,10 @@
             return out;
         }
         function drawSimple(f, pi, x, y, w) {
-            var r = D.svg(M, ctx, Object.assign({}, f.o, { uid: nid(), aria: 'Well schematic of ' + I.well + (f.pieces.length > 1 ? ', part ' + (pi + 1) + ' of ' + f.pieces.length : '') })), p = f.pieces[pi], many = f.pieces.length > 1;
+            var so = Object.assign({}, f.o, { uid: nid(), aria: 'Well schematic of ' + I.well + (f.pieces.length > 1 ? ', part ' + (pi + 1) + ' of ' + f.pieces.length : '') }), r = D.svg(M, ctx, so), p = f.pieces[pi], many = f.pieces.length > 1;
             var t = 'Schematic' + (many ? ', part ' + K.cnt(pi + 1) + ' of ' + K.cnt(f.pieces.length) : '') + (many && p.cut ? ', to ' + F.depth(p.md) + ' (continued on the next sheet)' : '');
             var s = f.scale, ww = r.width * s;
-            return cap(x, y + 10, w, t) + _embed(r.svg, x + Math.max(0, (w - ww) / 2), y + CAP_H, ww, p.h * s, r.width, r.height, { y0: p.y0, h: p.h });
+            return cap(x, y + 10, w, t) + _embed(rulerBreaks(r, M, ctx, so), x + Math.max(0, (w - ww) / 2), y + CAP_H, ww, p.h * s, r.width, r.height, { y0: p.y0, h: p.h });
         }
         function drawTrue(x, y, w, h) {
             // the room the labels need decides how large the well comes out, and not evenly: a few boxes are tried (up to 12 % wider, set smaller
@@ -579,7 +616,7 @@
             var head = _t(bx, MARGIN + ZONE + 17, I.well + (I.title && I.title !== I.well ? ' \u2014 ' + I.title : '') + (p.kind === 'tables' ? ' \u2014 tables' : ''), { fs: 14, b: true, w: bw }) + _t(bx, MARGIN + ZONE + 30, I.conv, { fs: 9, fill: DIM, w: bw });
             var svg = '<svg xmlns="' + SVG_NS + '" width="' + W + '" height="' + H + '" viewBox="0 0 ' + W + ' ' + H + '" role="img" aria-label="' + _esc('Drawing sheet ' + (i2 + 1) + ' of ' + N + ', ' + I.well) + '" font-family="' + FONT + '">' +
                 _frame(W, H) + head + p.body + _t(bx, tbY - 5, foot, { fs: SFS, fill: DIM, w: bw }) + _titleBlock(K, I, tbX, tbY, tbW, tbH, i2 + 1, N, o.uid) + '</svg>';
-            return { n: i2 + 1, svg: svg, w: W, h: H, w_mm: wmm, h_mm: hmm, kind: p.kind };
+            return { n: i2 + 1, svg: _xml(svg), w: W, h: H, w_mm: wmm, h_mm: hmm, kind: p.kind };
         });
         return { ok: true, sheets: done, N: N, paper: { key: key, land: land, w_mm: wmm, h_mm: hmm }, views: views, date: I.date, rev: I.rev };
     }
@@ -593,6 +630,9 @@
             '.s>svg{display:block;width:' + w + 'mm;height:' + (h - 0.4) + 'mm}@media screen{body{background:#777}.s{margin:6mm auto;background:#fff}}</style></head><body>' +
             R.sheets.map(function (s) { return '<div class="s">' + s.svg + '</div>'; }).join('') + '</body></html>';
     }
+    // what XML does not allow (control characters, U+FFFE, U+FFFF, half of a character pair, e.g. where a long name was cut) is left out: one such
+    // character in one name would stop the whole picture
+    function _xml(s) { return String(s).replace(/[\ud800-\udbff][\udc00-\udfff]|[\ud800-\udfff]|[\u0000-\u0008\u000b\u000c\u000e-\u001f\ufffe\uffff]/g, function (c) { return c.length === 2 ? c : ''; }); }
     function raster(p, o) {
         o = o || {};
         return new Promise(function (resolve, reject) {
@@ -600,7 +640,7 @@
             if (!d || !Img || !p || !(p.w > 0) || !(p.h > 0)) { reject(new Error('Pictures cannot be made here.')); return; }
             var s = Math.min(o.scale || (o.dpi || 300) / 96, Math.sqrt((o.maxPx || 12e6) / (p.w * p.h))), w = Math.max(1, Math.floor(p.w * s)), h = Math.max(1, Math.floor(p.h * s));
             // the picture is asked for at its final size, so it is drawn sharp whatever the browser does with a scaled image
-            var svg = p.svg.replace(/^<svg\b([^>]*)>/, function (all, at) { return '<svg' + at.replace(/\s(?:width|height)="[^"]*"/g, '') + ' width="' + w + '" height="' + h + '">'; });
+            var svg = _xml(p.svg).replace(/^<svg\b([^>]*)>/, function (all, at) { return '<svg' + at.replace(/\s(?:width|height)="[^"]*"/g, '') + ' width="' + w + '" height="' + h + '">'; });
             var im = new Img();
             im.onload = function () {
                 try {
@@ -614,7 +654,7 @@
         });
     }
 
-    G.WTS_schem_sheet = Object.assign(G.WTS_schem_sheet || {}, { VERSION: '1.0.0', build: build, print: print, raster: raster, tooTight: _hidden, textW: textW, PAPERS: PAPERS, PARTS: PARTS, VIEWS: VIEWS, MIN_FONT: MIN_FONT, _wrap: _wrap, _cut: _cut });
+    G.WTS_schem_sheet = Object.assign(G.WTS_schem_sheet || {}, { VERSION: '1.0.0', build: build, print: print, raster: raster, tooTight: _hidden, changes: changes, rulerBreaks: rulerBreaks, textW: textW, PAPERS: PAPERS, PARTS: PARTS, VIEWS: VIEWS, MIN_FONT: MIN_FONT, _wrap: _wrap, _cut: _cut });
 })();
 
 // === SELF-TEST ===

@@ -8,6 +8,9 @@
 //   PS7 title block, revision block with the pending mark, hostile text escaped, only a picture address as the logo
 //   PS8 notes and open checks: none open, dismissed ones counted, the placeholder caution, the survey note
 //   PS9 refusals, the print document
+//   PS10 what changed since a revision: none right after an issue and after bringing it back; every group that is on the drawing; not paper or view
+//   PS11 a name with half a character pair, U+FFFE or a control character: every sheet stays valid XML; an ordinary emoji is kept
+//   PS12 a break mark on the ruler for every shortened run too low for the drawing's own mark, the number of sheets unchanged
 'use strict';
 const { engines, freeze } = require('./_schem-env');
 const FILES = ['40-calc-schem-fmt.js', '40-calc-schem-lib.js', '40-calc-tubulars.js', '40-calc-zip.js', '48-calc-wellbore.js', '49-calc-schem-checks.js', '49-calc-schem-cmd.js', '49-calc-schem-draw.js',
@@ -92,5 +95,27 @@ module.exports = [
   { name: 'PS9 refusals; the print document', wp: 'WSB', opts: false, run(app, assert) {
     const E = mk(), X = E.win.WTS_schem_sheet; assert.strictEqual(run(E, E.S.blank()).ok, false); assert.strictEqual(X.build(null).ok, false); assert.strictEqual(X.print({ ok: false }), '');
     const h = X.print(run(E, model(E, 'a1'), { paper: 'Tabloid', land: true }), 'A <b>'); assert.ok(h.includes('@page{size:431.8mm 279.4mm;margin:0}') && h.includes('<title>A &lt;b&gt;</title>') && !/<script/i.test(h));
+  } },
+  { name: 'PS10 what changed since the last revision', wp: 'WSB', opts: false, run(app, assert) {
+    const E = mk(), S = E.S, X = E.win.WTS_schem_sheet, op = S.op;
+    assert.strictEqual(X.changes(model(E, 'd4')).since, null);
+    Object.keys(E.L.SAMPLES).forEach((k) => {
+      const M = freeze(S.rev.issue(model(E, k), { date: '2026-11-01' }).M); assert.strictEqual(X.changes(M).n, 0, k + ' right after the issue'); assert.strictEqual(X.changes(JSON.parse(JSON.stringify(M))).n, 0, k + ' read back');
+      const T = { ref: op.setRef(M, { elev_ft: 81 }), ref2: op.setRef(M, { datum: M.ref.datum === 'MSL' ? 'RKB' : 'MSL' }), hole: op.setOpenHole(M, { dia_in: 8.5, td_ft: 19000 }), mark: op.addMark(M, { name: 'X', md_ft: 4999 }), surface: op.setSurface(M, { kind: 'bop', size: '13-5/8' }),
+        doc: op.setDoc(M, { notes: ['new'] }), doc2: op.setDoc(M, { status: 'Approved' }), doc3: op.setDoc(M, { chk: 'QQ' }), ignore: S.ignoreCheck(M, 'ZZ|r1', true) };
+      Object.keys(T).forEach((t) => { if (t === 'ignore' && JSON.stringify(T[t].M.ignore) === JSON.stringify(M.ignore)) return; assert.ok(T[t].ok !== false, k + ' ' + t); const c = X.changes(T[t].M); assert.ok(c.items.some((i) => i.type === t.replace(/\d/, '')), k + ' ' + t); assert.strictEqual(new Set(c.items.map((i) => i.type + i.id)).size, c.n); });
+      assert.strictEqual(X.changes(S.rev.restore(T.ref.M, 'A').M).n, 0, k + ' brought back');
+      assert.strictEqual(X.changes(op.setSheet(op.setView(M, { mode: 'true' }).M, { paper: 'A3' }).M).n, 0, k + ' paper and view');
+    });
+    const M = S.rev.issue(model(E, 'd4'), { date: '2026-11-01' }).M, r = run(E, op.setRef(M, { elev_ft: 81 }).M); assert.ok(r.rev === 'A + changes' && r.date === '2026-12-22' && /Pending: 1 change since revision A/.test(words(r))); assert.strictEqual(run(E, M).rev, 'A');
+  } },
+  { name: 'PS11 characters XML does not allow', wp: 'WSB', opts: false, run(app, assert) {
+    const E = mk(), S = E.S, bad = (t) => /[\ud800-\udbff](?![\udc00-\udfff])|[\u0000-\u0008\u000b\u000c\u000e-\u001f\ufffe\uffff]/.test(t) || /(?:^|[^\ud800-\udbff])[\udc00-\udfff]/.test(t); let M = model(E, 'd4'); const s = M.strings.filter((x) => x.role === 'tubing')[0];
+    ['Nipple ' + '\ud83d\ude00'.repeat(60), 'Nip \ufffe x', 'Half \ude00 x'].forEach((nm) => { const N = S.op.setDoc(S.op.updateRow(M, s.id, s.rows[0].id, { name: nm }).M, { title: 'Rig \ud83d\ude00' }).M, r = run(E, N, { views: 'both' }); assert.ok(!bad(all(r)), nm.slice(0, 6)); assert.doesNotThrow(() => encodeURIComponent(all(r))); assert.ok(all(r).includes('Rig \ud83d\ude00')); assert.ok(!bad(E.win.WTS_schem_sheet.print(r, 'x'))); });
+  } },
+  { name: 'PS12 break marks on a busy well', wp: 'WSB', opts: false, run(app, assert) {
+    const E = mk(); Object.keys(E.L.SAMPLES).forEach((k) => ['A4', 'A3'].forEach((paper) => { const M = model(E, k), t = all(run(E, M, { paper, land: paper === 'A3', views: 'simple' })); if (/runs shortened|\(breaks\)/.test(t)) assert.ok(/data-break="(?:1|ruler)"/.test(t), k + ' ' + paper); }));
+    const M = model(E, 'd4'), D = E.win.WTS_schem_draw, o = { theme: 'paper', width: 700, height: 830, zoom: 1, sel: [] }, r = D.svg(M, E.S.ctxOf(M, {}), o), s = E.win.WTS_schem_sheet.rulerBreaks(r, M, E.S.ctxOf(M, {}), o), low = r.map.breaks.filter((b) => b.short && b.y1 - b.y0 < 14);
+    const n = (s.match(/stroke="#ffffff" stroke-width="3.4"/g) || []).length; assert.ok(low.length && n > 3 && n <= low.length); assert.ok(s.endsWith('</g></svg>'));
   } },
 ];

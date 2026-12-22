@@ -12,7 +12,8 @@
 //   pdf([{jpeg:Uint8Array, w, h (picture px), wPt, hPt (page size in points)}], {title}) → Uint8Array
 //   toFile(M, {saved:'2026-12-22'}) → text                         {format:'wts-schematic', version:1, app, saved, model}
 //   fromFile(text) → {ok:true, M, saved, warnings:[text], info:{title, strings, rows, revs, asm}} | {ok:false, code, text, errors:[text]}
-//     codes EMPTY | TOO_BIG | NOT_JSON | NOT_SCHEMATIC | NEWER | INVALID — a file the model engine would have to repair is refused, never repaired without a word
+//     codes EMPTY | TOO_BIG | NOT_JSON | NOT_SCHEMATIC | NEWER | INVALID — an invalid model is refused; what the model engine
+//     put right in a valid one (rows sorted, a long name cut, an unknown field left out) is named in warnings, and the page shows every one
 //   book(M, ctx, {fmt, client:{…}, date, picture:{png, w, h}}) → the book object of WTS_xlsx.build: Tally, Casing, Lines, Perforations,
 //     Formations, Checks, Information, then Survey (when there is one) and Drawing (when a picture is given); numbers in the display units
 //   workbook(M, ctx, o) → {ok, bytes, sheets, warnings} | {ok:false, text}
