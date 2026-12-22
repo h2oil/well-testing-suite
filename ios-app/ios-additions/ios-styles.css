@@ -422,5 +422,7 @@
         html.ios-app #wsb_root .wsb-ctx .wsb-item,
         html.ios-app #wsb_root .wsb-pop .wsb-item { min-height: 44px; }
         html.ios-app #wsb_root .wsb-vc { min-height: 40px; }
+        /* the tally and the other wide grids scroll in their own box (.wsb-tw): a second scroll box inside it (section 3) hid the last columns */
+        html.ios-app #pgBody #wsb_root .wsb-tw > table { display: table; max-width: none; overflow: visible; }
         html.ios-app #wsb_root .wsb-vr select { font-size: 16px; }
         /* end of section 15 */

@@ -295,6 +295,27 @@ module.exports = [
     },
   },
   {
+    name: 'RW18 (L-8, desktop-03 / -04, phone-01 … -04) the rules of the layout: a short top on a wide window, a low window without a stuck toolbar, menus that keep to the window, the tally first with its depths, one scroll box in the app',
+    wp: WP,
+    run(app, assert) {
+      const W = app.win, P = W.WTS_schem_page, fs = require('fs'), path = require('path'); app.click(app.find('#sidebar .nav-btn[data-p="schematic"]')); app.flush(30); P.load(W.WTS_schem_lib.SAMPLES.a1.build(), 'test'); app.flush(30);
+      const css = app.el('wsb_css').textContent, rule = (q) => { const i = css.indexOf(q); assert.ok(i >= 0, q); return css.slice(i, i + 4200); };
+      // (the measured positions are in the plan, section 17.6; here the rules and the controls they need)
+      assert.ok(/#wsb_root \.wsb-cmd:focus-within \.wsb-cmdx\{display:block\}/.test(rule('@media (min-width:761px) and (min-height:521px)')), 'the examples show while the box is used');
+      const low = rule('@media (max-height:520px){'); assert.ok(/\.wsb-tb,[^{]*\{position:static\}/.test(low), 'a low window: the toolbar scrolls with the page');
+      assert.ok(/\[data-view="tally"\]:not\(\.wsb-rail-on\) \.wsb-rail\{display:none!important\}/.test(css), 'the library folds in the tally');
+      assert.ok(app.find('.wsb-cmdx #wsb_chips') && app.find('.wsb-cmdx #wsb_cmd_on') && app.find('.wsb-bar2 #wsb_kpis') && app.find('.wsb-bar2 #wsb_fit')); const full = app.find('[data-act="full"]'); assert.ok(full && !full.closest('.wsb-more'), 'full screen is always in the bar');
+      const ios = fs.readFileSync(path.join(__dirname, '..', '..', 'ios-app', 'ios-additions', 'ios-styles.css'), 'utf8'); assert.match(ios, /html\.ios-app #pgBody #wsb_root \.wsb-tw > table \{ display: table; max-width: none; overflow: visible; \}/);
+      P.view('tally'); app.flush(20); const heads = app.findAll('table.wsb-grid thead th').map((t) => t.textContent.replace(/ \(.*/, '')); assert.strictEqual(heads.slice(0, 7).join(), '#,Code,Item,Length,Top,Bottom,Joints');
+      const tw = app.find('table.wsb-grid').closest('.wsb-tw'); Object.defineProperty(tw, 'scrollWidth', { value: 937, configurable: true }); Object.defineProperty(tw, 'clientWidth', { value: 600, configurable: true }); tw.dispatchEvent(new W.Event('scroll')); assert.ok(tw.classList.contains('wsb-cut'), 'more columns to the right are shown to be there');
+      // Equipment pressed with the page scrolled down brings the library into sight
+      P.view('drawing'); app.flush(20); const rail = app.el('wsb_rail'); let asked = 0; rail.scrollIntoView = () => { asked++; }; rail.getBoundingClientRect = () => ({ top: -400, bottom: -138, left: 0, right: 300, width: 300, height: 262 });
+      if (P.state().rail) app.click(app.el('wsb_railb')); app.click(app.el('wsb_railb')); app.flush(20); if (!asked) app.click(app.el('wsb_railb')); assert.strictEqual(asked, 1, 'brought into sight');
+      // the example phrases fit the active string and run, on tubing and on casing
+      P.model().strings.forEach((s) => { P.api().setSid(s.id); app.flush(10); app.findAll('#wsb_chips [data-v]').map((c) => c.getAttribute('data-v')).filter((t) => t !== 'undo').forEach((t) => { const r = P.run(t); assert.ok(r.ok, s.name + ': ' + t + ' — ' + r.lines.map((l) => l.text).join(' | ')); }); P.run(''); });
+    },
+  },
+  {
     name: 'RW14 (L-4) a Save made while the picture store loads waits for it; without pictures nothing waits',
     wp: WP,
     async run(app, assert) {

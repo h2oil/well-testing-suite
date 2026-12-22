@@ -63,6 +63,10 @@
 //   a depth wins over every other command word. A casing line changes the casing string of that kind and size that is drawn already
 //   (its top, its shoe), and adds a new one when there is none or when it starts with add / run / new.
 //
+// (review, plan section 17.6)  "[SIZE] shoe at D" and "liner top at D" are the ends of a casing string. An item goes on a string its catalogue
+//   roles fit: the current one, else the only one, else it is a question; "on STRING" is obeyed. The two depths of a string share their unit.
+//   "up 20" after a name asks metres or rows. With the decimal comma, 2.500 and 2550,2560 are questions.
+//
 // ERROR CODES   EMPTY UNKNOWN_VERB UNKNOWN_ITEM AMBIGUOUS NO_DEPTH BAD_NUMBER BAD_UNIT NO_TARGET TVD_NO_SURVEY OUT_OF_RANGE, and the
 //   engine's own codes when an operation refuses (OUT_ABOVE, NO_PIPE, WOULD_CUT, BAD_KIND …).
 // ════════════════════════════════════════════════════════════════════
@@ -3341,11 +3345,11 @@
                                           'Right next to it: landing nipple below the packer', 'Fields after a comma: packer at 2500 m, rating 34500 kPa, length 2 m'] },
         { title: 'Strings', lines: ['Start or lengthen the tubing: tubing 3-1/2" to 3000 m', 'A second size makes a tapered string: tubing 2-7/8" to 3200 m',
                                     'Keep the packer and lengthen the pipe below it: tail to 3100 m', 'Casing: 9-5/8" L80 casing to 2600 m in 12-1/4" hole',
-                                    'A liner: 7" liner from 2500 m to 3200 m', 'Open hole and total depth: open hole 6" to 3300 m, td 3300 m', 'cement top 1800 m on production casing',
+                                    'A liner: 7" liner from 2500 m to 3200 m', 'Move a shoe or a liner top: 9-5/8" casing shoe at 2650 m, liner top at 2450 m', 'Open hole and total depth: open hole 6" to 3300 m, td 3300 m', 'cement top 1800 m on production casing',
                                     'A dual completion: long string 3-1/2" to 2500 m, short string 2-3/8" to 2300 m', 'Pipe below the bottom: add 3 joints of 9.6 m, add 30 m of tubing, add joints 9.45, 9.52 m'] },
         { title: 'Depths in the well', lines: ['perforate 3050 to 3080 m 6 spf 60 deg', 'formation Example sand at 3040 m sandstone', 'bridge plug at 3100 m, pbtd 3170 m, sand fill from 3150 to 3170 m',
                                                'mark Liner top at 2500 m', 'control line to the subsurface valve, cable to row 8 on the right'] },
-        { title: 'Rows', lines: ['delete row 4, delete rows 2-4, delete the packer', 'move row 2 to 100 m, move the packer 10 m down, move row 3 up', 'duplicate the packer, select the nipple, row 5',
+        { title: 'Rows', lines: ['delete row 4, delete rows 2-4, delete the packer', 'move row 2 to 100 m, move the packer 10 m down, move row 3 up', 'duplicate the packer, select the nipple, row 5, rename the packer to Upper packer',
                                  'set length of row 2 to 9.6 m, or select a row and type: length 9.6 m', 'Other fields: od, id, weight, grade, connection, rating, seal bore, serial, note, name, state, barrier',
                                  'open the sliding sleeve, close row 4, group rows 6-8 as tail', 'The row numbers are those of the Tally; "the second packer" or "packer 2" picks one of several'] },
         { title: 'References', lines: ['row 3, row 2 of string 2, the packer, the lower packer, PKR1', 'the packers, all nipples, every mandrel: every match (a single name that matches several asks which)', 'top, bottom, td, pbtd, the 7" shoe, the liner top', 'the top perforation, the bottom perforation, top of Example sand, mark Liner top'] },

@@ -854,11 +854,11 @@ module.exports = [
     run(app, assert) {
       open(app); sample(app, 'a1');
       const css = app.el('wsb_css').textContent;
-      assert.ok(/@media \(max-width:760px\)\{[^@]*\.wsb-main[^{]*\{grid-template-columns:minmax\(0,1fr\)\}/.test(css), 'one column below 760 px');
+      assert.ok(/@media \(max-width:760px\),\(max-height:520px\)\{[^@]*\.wsb-main[^{]*\{grid-template-columns:minmax\(0,1fr\)\}/.test(css), 'one column below 760 px');
       assert.ok(/\.wsb-tb\{position:sticky;/.test(css), 'sticky toolbar');
       // 2026-12-22 lane P1: full screen is the one fixed layer; its safe-area rule is checked in schem-p1-canvas
       assert.strictEqual((css.match(/position:fixed/g) || []).length, 1, 'one fixed layer'); assert.ok(/\.wsb-ed\.wsb-full\{position:fixed;/.test(css), 'full screen');
-      assert.ok(/@media \(max-width:760px\)\{[^@]*\.wsb-tx\{display:none\}/.test(css), 'short toolbar labels on a phone');
+      assert.ok(/@media \(max-width:760px\),\(max-height:520px\)\{[^@]*\.wsb-tx\{display:none\}/.test(css), 'short toolbar labels on a phone');
       const wraps = app.findAll('#wsb_root table').map((t) => t.closest('.wsb-tw'));
       assert.ok(wraps.length >= 2 && wraps.every((w) => w && w.hasAttribute('data-no-stack')), 'every table sits in a data-no-stack wrapper');
       assert.ok(/\.wsb-tw\{max-width:100%;overflow-x:auto/.test(css), 'that scrolls sideways');

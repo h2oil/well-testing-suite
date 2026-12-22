@@ -1037,7 +1037,7 @@
         for (i = 0; i < LAD.length; i++) if (LAD[i] >= (B - T) / 80) { st = LAD[i]; break; }      // depths 0.05 of the string apart stay apart
         var dep = function (v) { return String(Math.round(Math.max(T + st, Math.min(B - st, v)) / st) * st) + u; };
         var at = function (fr) { return dep(T + fr * (B - T)); };
-        var out = ['packer at ' + at(0.75), 'add landing nipple at ' + at(0.8), 'sliding sleeve at ' + at(0.6) + ' and ' + at(0.65)];
+        var out = s.role === 'casing' ? ['float collar at ' + at(0.95), 'cement top ' + at(0.3)] : ['packer at ' + at(0.75), 'add landing nipple at ' + at(0.8), 'sliding sleeve at ' + at(0.6) + ' and ' + at(0.65)];
         s.rows.forEach(function (r, j) { if (k < 0 && !_isPipe(r.kind)) k = j; });
         if (k >= 0 && d.rows[k]) out.push('move row ' + (k + 1) + ' to ' + dep(F.dv(d.rows[k].top, 'length') + 2 * st), 'delete row ' + (k + 1));
         out.push('undo');
@@ -1082,9 +1082,11 @@
     function _availW() { var b = $('wsb_stage'), w = b ? (b.clientWidth || 0) : 0; return w > 0 ? Math.max(280, Math.min(_isTrue(_M()) ? 1200 : 760, Math.floor(w) - 4)) : 0; }      // a deviated well needs the width
     // the height the drawing box may take: what the scrolling page body shows under the sticky toolbar (measured; 0 = not laid out).
     // The box is never taller, so the whole well ("Whole well") and the box's own scroll bars are in sight once it is scrolled to
+    function _sticky(tb) { try { return !tb || typeof G.getComputedStyle !== 'function' || G.getComputedStyle(tb).position !== 'static'; } catch (e) { return true; } }
     function _room() {
         var pg = $('pgBody'), tb = $('wsb_tb'), h = pg ? (pg.clientHeight || 0) : 0, t = tb ? (tb.offsetHeight || 0) : 0, st = $('wsb_draw');
         var rt = $('wsb_root');
+        if (t && !_sticky(tb)) t = 1;      // a toolbar that scrolls away covers nothing
         if (t && rt && rt.style && typeof rt.style.setProperty === 'function') rt.style.setProperty('--wsb-tbh', _px(t));      // what the sticky toolbar covers
         if (ST.full) {                                                       // full screen: from the top of the drawing to the bottom edge
             var ed = $('wsb_root') ? $('wsb_root').querySelector('.wsb-full') : null, eh = ed ? (ed.clientHeight || 0) : 0, c = $('wsb_stage');
@@ -2179,7 +2181,7 @@
         else if (name === 'selmode') { ST.selMode = !ST.selMode; if (ST.selMode) ST.probe = false; _paint('select'); if (ST.selMode) _flash('Select is on: each tap on a row adds it to the selection or takes it out.', 'info'); }
         else if (name === 'probe') { ST.probe = !ST.probe; if (ST.probe) ST.selMode = false; _syncToolbar(_M()); if ($('wsb_probe')) $('wsb_probe').textContent = ST.probe ? PROBE_TOUCH : PROBE_HINT; if (!ST.probe && $('wsb_hair')) $('wsb_hair').style.display = 'none'; }
         else if (name === 'more') { ST.more = !ST.more; _syncToolbar(_M()); }
-        else if (name === 'rail') _railOn(!ST.rail);
+        else if (name === 'rail') { _railOn(!ST.rail); if (ST.rail) _railShow(); }
         else if (name === 'cmdhelp') { ST.helpOn = !ST.helpOn; _paintHelp(); }
         else if (name === 'fill') _fillCmd(v);
         else if (name === 'msgclose') { ST.msg = null; _showMsg(); }
@@ -2210,6 +2212,7 @@
         if (menu && /^(sample|new|survey|addstr|rmstr|dlg|start|wpimport)$/.test(name)) { menu.removeAttribute('open'); if (ST.more) { ST.more = false; _syncToolbar(_M()); } }      // a phone: the opened tools fold again
         return true;
     }
+    function _onMouseDown(ev) { var t = ev && ev.target; if (t && typeof t.closest === 'function' && t.closest('.wsb-cmdx') && typeof ev.preventDefault === 'function') ev.preventDefault(); }      // some browsers move the focus off the box otherwise
     function _onClick(ev) {
         var root = $('wsb_root'), t = ev && ev.target;
         if (!root || !t || typeof t.closest !== 'function') { _release(); return; }
@@ -2297,6 +2300,15 @@
         if (bad) { inp.setAttribute('aria-invalid', 'true'); _refuse(inp, bad); } else { inp.removeAttribute('aria-invalid'); _noteAt(inp, ''); }
     }
     function _railOn(on) { if (on && ST.view !== 'drawing' && ST.view !== 'tally') _setView('drawing'); if (ST.rail !== !!on) { ST.rail = !!on; _paint('zoom'); } return ST.rail; }
+    // the library opens above what is on the screen when the page is scrolled down: brought into sight under the toolbar (review phone-04)
+    function _railShow() {
+        var e = $('wsb_rail'), tb = $('wsb_tb'), pg = $('pgBody');
+        try {
+            if (!e || typeof e.scrollIntoView !== 'function') return;
+            var r = e.getBoundingClientRect(), top = Math.max(pg ? pg.getBoundingClientRect().top : 0, tb && _sticky(tb) ? tb.getBoundingClientRect().bottom : 0), bot = pg ? pg.getBoundingClientRect().bottom : G.innerHeight;
+            if (r.height > 0 && (r.top < top - 2 || r.top > bot - 80)) e.scrollIntoView({ block: 'start' });
+        } catch (x) { /* a convenience */ }
+    }
     function _setFull(on) {
         var S = _S();
         ST.full = !!on && !!(S && S.FEATURES && S.FEATURES.fullscreen === true);
@@ -2398,7 +2410,12 @@
         p.style.left = ''; p.style.right = '';
         try { r = p.getBoundingClientRect(); q = root.getBoundingClientRect(); } catch (e) { return; }
         if (r.width > 0 && r.left < q.left) { p.style.left = '0'; p.style.right = 'auto'; }
-        if (_fin(G.innerHeight) && r.height > 0) p.style.maxHeight = _px(Math.max(180, G.innerHeight - r.top - 16));
+        if (!_fin(G.innerHeight) || !(r.height > 0)) return;
+        // it scrolls inside the window. Under a toolbar that stays put it is never taller than the room below it; with one that scrolls with the
+        // page, or no room at all, it keeps a usable height and the page brings it into sight (review phone-02)
+        var room = G.innerHeight - r.top - 16, pg = $('pgBody'), ph = pg ? (pg.clientHeight || 0) : 0;
+        p.style.maxHeight = _px(Math.max(_sticky($('wsb_tb')) ? 120 : (ph > 0 ? Math.max(64, Math.min(180, ph - 12)) : 180), room));
+        if (room < 180) { try { p.scrollIntoView({ block: 'nearest' }); } catch (e2) { /* a convenience */ } }
     }
 
     // ── the page ───────────────────────────────────────────────────────────────────────────────────────────
@@ -2469,7 +2486,7 @@
         '#wsb_root button.wsb-kpi{font:inherit;text-align:left;cursor:pointer;display:block;width:100%}#wsb_root button.wsb-kpi:hover{border-color:var(--border-light)}#wsb_root button.wsb-kpi span{display:block}#wsb_root .wsb-warn .kpi-v{color:var(--yellow)}#wsb_root button.wsb-kpi:focus-visible{outline:2px solid var(--focus);outline-offset:1px}',
         '#wsb_root .wsb-fit{display:flex;flex-wrap:wrap;gap:8px 20px;align-items:flex-start;background:var(--bg2);border:1px solid var(--border);border-radius:10px;padding:8px 12px;margin-bottom:var(--wsb-gap)}#wsb_root .wsb-land{display:flex;gap:6px;align-items:flex-start;flex:0 1 300px}#wsb_root .wsb-land .wsb-f{flex:1 1 auto;margin:0}#wsb_root .wsb-land .wsb-btn{margin-top:18px;white-space:nowrap}#wsb_root .wsb-land .wsb-f-n{min-height:0;margin:0}',
         '#wsb_root .wsb-fits{flex:1 1 320px;list-style:none;margin:0;padding:18px 0 0;font-size:12.5px;color:var(--text2)}#wsb_root .wsb-fits li{margin:0 0 3px}#wsb_root .wsb-lk{font:inherit;color:var(--blue);background:none;border:0;padding:0;text-align:left;cursor:pointer}#wsb_root .wsb-lk:hover{text-decoration:underline}#wsb_root .wsb-lk:focus-visible{outline:2px solid var(--focus);outline-offset:1px}',
-        '#wsb_root p.wsb-ok{font-size:12.5px;margin:4px 0}#wsb_root #wsb_res .rrow{gap:12px}#wsb_root .wsb-msg .wsb-btn{padding:3px 10px}#wsb_root :is(.wsb-draw,.wsb-ext,.wsb-dlg,.wsb-ask,.wsb-stage){scroll-margin-top:calc(var(--wsb-tbh,90px) + 8px)}#wsb_root .wsb-ok{color:var(--green)}#wsb_root .wsb-bad{color:var(--red)}#wsb_root .wsb-ckh.wsb-mid{color:var(--yellow)}#wsb_root .wsb-ckh{font-size:12.5px;font-weight:700;margin:8px 0 4px}',
+        '#wsb_root p.wsb-ok{font-size:12.5px;margin:4px 0}#wsb_root #wsb_res .rrow{gap:12px}#wsb_root .wsb-msg .wsb-btn{padding:3px 10px}#wsb_root :is(.wsb-draw,.wsb-ext,.wsb-dlg,.wsb-ask,.wsb-stage,.wsb-rail){scroll-margin-top:calc(var(--wsb-tbh,90px) + 8px)}#wsb_root .wsb-ok{color:var(--green)}#wsb_root .wsb-bad{color:var(--red)}#wsb_root .wsb-ckh.wsb-mid{color:var(--yellow)}#wsb_root .wsb-ckh{font-size:12.5px;font-weight:700;margin:8px 0 4px}',
         '#wsb_root .wsb-cks,#wsb_root .wsb-steps{list-style:none;margin:0;padding:0;font-size:12.5px}#wsb_root .wsb-ck{border-top:1px solid var(--border);padding:6px 0;color:var(--text2)}#wsb_root .wsb-ck .wsb-lk{color:var(--text)}#wsb_root .wsb-ck .wsb-dis{display:block;color:var(--text3);font-size:11.5px;margin-top:3px}#wsb_root .wsb-ign{opacity:.7}#wsb_root .wsb-ckf{display:flex;flex-wrap:wrap;gap:6px;align-items:flex-end;margin:6px 0 2px}#wsb_root .wsb-ckf .wsb-f{margin:0;flex:1 1 100%}#wsb_root .wsb-sm{font-size:11.5px;padding:5px 8px;text-align:left}',
         '#wsb_root .wsb-det{margin:6px 0;font-size:12.5px;color:var(--text2)}#wsb_root .wsb-steps li{padding:3px 0;color:var(--text2)}#wsb_root .wsb-steps .wsb-ok{color:var(--green)}#wsb_root .wsb-steps .wsb-ok span{color:var(--text3)}#wsb_root .wsb-steps .wsb-next{color:var(--text);font-weight:600}',
         '#wsb_root .wsb-nosv{background:var(--bg2);border:1px solid var(--yellow);border-radius:10px;padding:8px 12px;margin-bottom:8px;font-size:12.5px;color:var(--text)}#wsb_root .wsb-nosv .wsb-btn{margin:2px 0 2px 6px}',
@@ -2485,14 +2502,28 @@
         // full screen: one fixed layer over the page (the safe areas of the iPhone app are in ios-styles.css, section 15)
         '#wsb_root .wsb-ed.wsb-full{position:fixed;inset:0;z-index:1000;overflow:auto;background:var(--bg0);padding:8px 12px;box-sizing:border-box}#wsb_root .wsb-full .wsb-tb{top:0}#wsb_root .wsb-full :is(.wsb-chips,.wsb-kpis,.wsb-fit,.wsb-cmd-on,.wsb-lab){display:none!important}#wsb_root .wsb-full .wsb-cmd{padding:6px 8px}',
         '@media (max-width:1100px){#wsb_root .wsb-railb{display:inline-block}#wsb_root .wsb-ed:not(.wsb-rail-on) .wsb-rail{display:none!important}#wsb_root .wsb-main.wsb-has-side{grid-template-columns:minmax(0,1fr) 260px}#wsb_root .wsb-main.wsb-has-rail,#wsb_root .wsb-main.wsb-has-rail.wsb-has-side{grid-template-columns:minmax(0,1fr) 260px}#wsb_root .wsb-rail{grid-column:1 / -1}}',
+        // a wide window that is not low: the top is kept short so the drawing starts high (plan 17.6, L-8). Tools with symbols, the example phrases as a
+        // layer under the box while it is used, the figures and the string bottom on one strip
+        '@media (min-width:761px) and (min-height:521px){#wsb_root{--wsb-gap:7px}#wsb_root .wsb-ed:not(.wsb-full){margin-top:-12px}#wsb_root .wsb-tb{gap:5px 7px;padding:5px 7px}#wsb_root .wsb-tb .wsb-seg{padding:1px}#wsb_root .wsb-tb :is(.wsb-tab,.wsb-btn){padding:5px 8px}#wsb_root .wsb-tb .wsb-tx{display:none}#wsb_root .wsb-tb :is(.wsb-railb,[data-act="keep"]) .wsb-tx{display:inline}#wsb_root .wsb-zm{min-width:50px}' +
+            '#wsb_root .wsb-ed:not(.wsb-full) .wsb-cmd{position:relative;padding:5px 7px}#wsb_root .wsb-ed:not(.wsb-full) .wsb-cmd .wsb-lab{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}#wsb_root .wsb-cmdin .wsb-in{padding:6px 10px}' +
+            '#wsb_root .wsb-cmdx{display:none;position:absolute;left:-1px;right:-1px;top:100%;z-index:5;background:var(--bg2);border:1px solid var(--border-light);border-top:0;border-radius:0 0 10px 10px;padding:0 9px 8px;box-shadow:0 10px 22px rgba(0,0,0,.35)}#wsb_root .wsb-cmd:focus-within .wsb-cmdx{display:block}#wsb_root .wsb-chips{margin-top:6px}' +
+            '#wsb_root .wsb-bar2{display:flex;flex-wrap:wrap;gap:4px 14px;align-items:center;background:var(--bg2);border:1px solid var(--border);border-radius:10px;padding:4px 10px;margin-bottom:var(--wsb-gap)}#wsb_root .wsb-ed[data-view="sheet"] .wsb-bar2,#wsb_root .wsb-solo .wsb-bar2,#wsb_root .wsb-full .wsb-bar2{display:none}' +
+            '#wsb_root .wsb-kpis{display:flex;flex-wrap:wrap;gap:3px 16px;margin:0}#wsb_root .wsb-kpi,#wsb_root button.wsb-kpi{display:flex;align-items:baseline;gap:6px;width:auto;background:none;border:0;border-radius:4px;padding:3px 0}#wsb_root .wsb-kpi .kpi-l{font-size:10px;letter-spacing:.2px;white-space:nowrap}#wsb_root .wsb-kpi .kpi-v{font-size:13px;margin:0;white-space:nowrap}#wsb_root button.wsb-kpi:hover .kpi-v{text-decoration:underline}' +
+            '#wsb_root .wsb-fit{display:contents;}#wsb_root .wsb-land{flex:0 0 auto;align-items:center}#wsb_root .wsb-land .wsb-f{display:grid;grid-template-columns:auto 96px;align-items:center;gap:0 7px}#wsb_root .wsb-land .wsb-f-l{margin:0;white-space:nowrap}#wsb_root .wsb-land .wsb-f-n{grid-column:1 / -1}#wsb_root .wsb-land .wsb-in{padding:4px 8px}#wsb_root .wsb-land .wsb-btn{margin:0;padding:5px 9px}#wsb_root .wsb-fits{padding:0 0 1px;flex:1 1 100%;display:flex;flex-wrap:wrap;gap:0 18px;font-size:12px}#wsb_root .wsb-fits li{margin:0}#wsb_root .wsb-msg .wsb-btn{padding:1px 9px}}',
+        '@media (min-width:761px) and (max-width:1400px) and (min-height:521px){#wsb_root .wsb-tb :is(.wsb-tab,.wsb-btn){padding:5px 6px;font-size:11.5px}#wsb_root .wsb-tb{gap:5px}}',
+        // the tally needs the width: the library folds to its button there at every size (review desktop-03)
+        '@media (min-width:1101px){#wsb_root .wsb-ed[data-view="tally"] .wsb-railb{display:inline-block!important}#wsb_root .wsb-ed[data-view="tally"]:not(.wsb-rail-on) .wsb-rail{display:none!important}#wsb_root .wsb-ed[data-view="tally"]:not(.wsb-rail-on) .wsb-main.wsb-has-rail{grid-template-columns:minmax(0,1fr)}#wsb_root .wsb-ed[data-view="tally"]:not(.wsb-rail-on) .wsb-main.wsb-has-rail.wsb-has-side{grid-template-columns:minmax(0,1fr) 300px}}',
         '@media (max-width:768px){#wsb_root .wsb-tb{top:-12px}#wsb_root .wsb-msg.wsb-msg-s{top:calc(var(--wsb-tbh,90px) - 8px)}}',
         // phone: one column; the sticky toolbar stays short — symbols for undo / redo / whole well, the string tabs on one line that scrolls sideways
-        '@media (max-width:760px){#wsb_root .wsb-main,#wsb_root .wsb-main.wsb-has-side,#wsb_root .wsb-main.wsb-has-rail,#wsb_root .wsb-main.wsb-has-rail.wsb-has-side{grid-template-columns:minmax(0,1fr)}' +
+        // (a low window — a phone held sideways — takes the same short layout; review phone-01)
+        '@media (max-width:760px),(max-height:520px){#wsb_root .wsb-bar2{display:contents}#wsb_root .wsb-main,#wsb_root .wsb-main.wsb-has-side,#wsb_root .wsb-main.wsb-has-rail,#wsb_root .wsb-main.wsb-has-rail.wsb-has-side{grid-template-columns:minmax(0,1fr)}' +
             '#wsb_root .wsb-tb{gap:6px;padding:6px}#wsb_root .wsb-tx{display:none}' +
             '#wsb_root .wsb-strs{flex:1 1 100%;flex-wrap:nowrap;min-width:0}#wsb_root .wsb-zm{display:none}#wsb_root .wsb-moreb{display:inline-block}#wsb_root .wsb-more{display:none}#wsb_root .wsb-more.wsb-open{display:flex;flex-wrap:wrap;gap:6px;flex:1 1 100%;min-width:0}#wsb_root .wsb-ed{display:flex;flex-direction:column;align-items:stretch}#wsb_root .wsb-ed>*{flex:0 0 auto}#wsb_root .wsb-fit,#wsb_root .wsb-kpis{order:1}#wsb_root .wsb-ed.wsb-full{display:block}#wsb_root .wsb-tab,#wsb_root .wsb-tb .wsb-btn{padding:7px 8px}#wsb_root #wsb_tb_strs{flex:1 1 auto;min-width:0;flex-wrap:nowrap;overflow-x:auto;-webkit-overflow-scrolling:touch;overscroll-behavior-x:contain}#wsb_root #wsb_tb_strs .wsb-tab{flex:0 0 auto;white-space:nowrap}' +
             // a menu opens across the toolbar (its containing block) rather than from its button, so it never runs off the screen
             '#wsb_root .wsb-menu{position:static}#wsb_root .wsb-pop{left:6px;right:6px;min-width:0;max-width:none}' +
-            '#wsb_root .wsb-kpis{grid-template-columns:repeat(3,minmax(0,1fr));gap:6px}#wsb_root .wsb-kpi{padding:6px 8px}#wsb_root .wsb-kpi .kpi-l{font-size:9.5px}#wsb_root .wsb-kpi .kpi-v{font-size:13px}#wsb_root .wsb-chips{flex-wrap:nowrap;overflow-x:auto;-webkit-overflow-scrolling:touch}#wsb_root .wsb-chip{flex:0 0 auto}#wsb_root .wsb-fits{padding-top:0}#wsb_root .wsb-draw{max-height:70vh}#wsb_root .wsb-cmdin .wsb-in{font-size:16px}}'
+            '#wsb_root .wsb-kpis{grid-template-columns:repeat(3,minmax(0,1fr));gap:6px}#wsb_root .wsb-kpi{padding:6px 8px}#wsb_root .wsb-kpi .kpi-l{font-size:9.5px}#wsb_root .wsb-kpi .kpi-v{font-size:13px}#wsb_root .wsb-chips{flex-wrap:nowrap;overflow-x:auto;-webkit-overflow-scrolling:touch}#wsb_root .wsb-chip{flex:0 0 auto}#wsb_root .wsb-fits{padding-top:0}#wsb_root .wsb-draw{max-height:70vh}#wsb_root .wsb-cmdin .wsb-in{font-size:16px}}',
+        // in a low window the toolbar scrolls away with the page: stuck to the top it would cover the page area
+        '@media (max-height:520px){#wsb_root .wsb-tb,#wsb_root .wsb-ed.wsb-full .wsb-tb,#wsb_root .wsb-msg.wsb-msg-s{position:static}#wsb_root .wsb-side,#wsb_root .wsb-rail{position:static;max-height:none}#wsb_root .wsb-railb{display:inline-block!important}#wsb_root .wsb-ed:not(.wsb-rail-on) .wsb-rail{display:none!important}}'
     ].join('\n');
     function _css() {
         var d = _doc();
@@ -2517,12 +2548,12 @@
                     '<button type="button" class="wsb-btn" data-act="zoomin" aria-label="Zoom in" title="Zoom in">+</button>' +
                     '<button type="button" class="wsb-btn" data-act="fit" aria-label="Whole well" aria-pressed="false" title="Fit the whole well in the window">&#8597;<span class="wsb-tx"> Whole well</span></button></div>' +
                 // a phone keeps the bar short: the rest opens with this button (elsewhere it is always there)
+                '<div class="wsb-grp"><button type="button" class="wsb-btn" data-act="full" aria-label="Full screen" aria-pressed="false" style="display:none">&#9974;</button></div>' +
                 '<button type="button" class="wsb-btn wsb-moreb" data-act="more" aria-label="More tools" aria-expanded="false" title="More tools">&#8943;</button><div class="wsb-more" id="wsb_more">' +
                 '<div class="wsb-grp"><button type="button" class="wsb-btn" data-act="keep" aria-label="Keep depths" aria-pressed="true" aria-disabled="true" title="Nothing is drawn yet">Keep<span class="wsb-tx"> depths</span></button>' +
                     '<button type="button" class="wsb-btn" data-act="selmode" aria-pressed="false" title="Each press on a row adds it to the selection or takes it out">Select</button>' +
                     '<button type="button" class="wsb-btn wsb-dt" data-act="probe" aria-pressed="false" title="Read the depth and what is there; nothing is selected">Probe</button></div>' +
                 '<div class="wsb-grp" id="wsb_tb_menus"></div>' +
-                '<div class="wsb-grp"><button type="button" class="wsb-btn" data-act="full" aria-label="Full screen" aria-pressed="false" style="display:none">&#9974;</button></div>' +
                 '<div class="wsb-grp wsb-strs"><div class="wsb-seg" id="wsb_tb_strs" role="tablist" aria-label="Active string" style="display:none"></div><span id="wsb_tb_add"></span>' +
                     '</div></div>' +
             '</div>' +
@@ -2531,12 +2562,12 @@
                     'aria-label="Type what to add or change, then press Enter" aria-describedby="wsb_cmd_pv" placeholder="packer at 2500 m">' +
                     '<button type="button" class="wsb-btn wsb-pri" data-act="cmdgo" title="Shows a preview first; press it again to make the change">Apply</button>' +
                     '<button type="button" class="wsb-btn" data-act="cmdhelp" aria-pressed="false" aria-controls="wsb_help" aria-label="What can be typed" title="What can be typed">?</button></div>' +
-                '<div class="wsb-cmd-on" id="wsb_cmd_on"></div>' +
-                '<div class="wsb-chips" id="wsb_chips" role="group" aria-label="Examples to try"></div>' +
+                '<div class="wsb-cmdx"><div class="wsb-cmd-on" id="wsb_cmd_on"></div>' +
+                '<div class="wsb-chips" id="wsb_chips" role="group" aria-label="Examples to try"></div></div>' +
                 '<div id="wsb_cmd_pv" class="wsb-pv" role="status" aria-live="polite" style="display:none"></div><div id="wsb_help" class="wsb-help" role="region" aria-label="What can be typed" style="display:none"></div></div>' +
             '<div id="wsb_ask" class="wsb-ask" role="alert" style="display:none"></div>' +
             '<div id="wsb_msg" class="wsb-msg" role="status" aria-live="polite" style="display:none"></div>' +
-            '<div class="wsb-kpis" id="wsb_kpis"></div><div class="wsb-fit" id="wsb_fit" style="display:none"></div>' +
+            '<div class="wsb-bar2"><div class="wsb-kpis" id="wsb_kpis"></div><div class="wsb-fit" id="wsb_fit" style="display:none"></div></div>' +
             '<div id="wsb_dlg" class="wsb-dlg" role="dialog" aria-modal="false" tabindex="-1" style="display:none"></div>' +
             '<div class="wsb-main" id="wsb_main"><div id="wsb_rail" class="wsb-rail" style="display:none"></div>' +
                 '<div id="wsb_stage" class="wsb-stage"><div id="wsb_view_drawing" class="wsb-view"><div id="wsb_nosv" class="wsb-nosv" style="display:none"></div>' +
@@ -2558,6 +2589,7 @@
         var root = $('wsb_root'), box = $('wsb_draw');
         if (root && typeof root.addEventListener === 'function') {
             root.addEventListener('click', _onClick);
+            root.addEventListener('mousedown', _onMouseDown);
             root.addEventListener('keydown', _onKey);
             root.addEventListener('input', _onInput);
             root.addEventListener('change', _onChange);

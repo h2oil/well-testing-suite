@@ -238,6 +238,7 @@
         '#wsb_root .wsb-grid th,#wsb_root .wsb-grid td{padding:4px 8px;border-bottom:1px solid var(--border);font-size:12.5px;line-height:1.35;height:26px;box-sizing:content-box;text-align:left;white-space:nowrap}',
         '#wsb_root .wsb-grid th{font-size:11px;font-weight:700;color:var(--text2);background:var(--bg3);text-transform:none;letter-spacing:0}#wsb_root .wsb-grid .wsb-n{text-align:right;font-variant-numeric:tabular-nums}',
         '#wsb_root .wsb-grid td{background:var(--bg2)}#wsb_root .wsb-grid tr.wsb-tr:hover td{background:var(--bg3)}#wsb_root .wsb-grid tr.wsb-on td{background:var(--bg4);background:color-mix(in srgb,var(--accent) 16%,var(--bg2))}',
+        '#wsb_root .wsb-tw.wsb-cut{-webkit-mask-image:linear-gradient(to right,#000 calc(100% - 34px),rgba(0,0,0,.22));mask-image:linear-gradient(to right,#000 calc(100% - 34px),rgba(0,0,0,.22))}',
         '#wsb_root .wsb-grid td.wsb-ed1{padding:2px 3px}#wsb_root .wsb-grid td.wsb-ed1 .wsb-ci{width:100%;min-width:84px}#wsb_root .wsb-grid td.wsb-ed1.wsb-tn .wsb-ci{min-width:150px}',
         '#wsb_root .wsb-grid .wsb-stick{position:sticky;left:0;z-index:2;box-shadow:1px 0 0 var(--border)}#wsb_root .wsb-grid .wsb-tn{max-width:260px;overflow:hidden;text-overflow:ellipsis}',
         '#wsb_root .wsb-grid .wsb-cod{font-size:11px;color:var(--text2);font-weight:700}#wsb_root .wsb-grid tr.wsb-jt td{color:var(--text2);font-size:12px;height:auto;padding-top:3px;padding-bottom:3px}',
@@ -260,8 +261,9 @@
 
     // ── the tally view ─────────────────────────────────────────────────────────────────────────────────────
     var T = { exp: {}, many: false, parts: false, fluid: null, fluidText: '', root: null, out: null, drag: null, anchor: null, eat: false };
-    var COLS = [['name', 'Item'], ['od', 'OD', 'lengthSmall'], ['idc', 'ID', 'lengthSmall'], ['len', 'Length', 'length'], ['top', 'Top', 'length'], ['bot', 'Bottom', 'length'], ['tvd', 'TVD', 'length'],
-                ['jts', 'Joints'], ['cum', 'Cumulative', 'length'], ['grp', 'Group'], ['maker', 'Maker'], ['partNo', 'Part no.'], ['serial', 'Serial no.']];
+    // the depths right after the item: on a narrow screen the columns that scroll out of sight are the others (review desktop-03)
+    var COLS = [['name', 'Item'], ['len', 'Length', 'length'], ['top', 'Top', 'length'], ['bot', 'Bottom', 'length'], ['jts', 'Joints'], ['od', 'OD', 'lengthSmall'], ['idc', 'ID', 'lengthSmall'], ['tvd', 'TVD', 'length'],
+                ['cum', 'Cumulative', 'length'], ['grp', 'Group'], ['maker', 'Maker'], ['partNo', 'Part no.'], ['serial', 'Serial no.']];
     var IMP = { length: 'ft', lengthSmall: 'in' };
 
     function _cols(a) {
@@ -487,9 +489,15 @@
         if (!was || !T.rows || !tb || T.sid !== sid || tb.children.length !== was.length) { if (T.rows) h = h.replace(ROWS_AT, function () { return T.rows.join(''); }); T.sid = sid; _whole(h); return; }
         morph(T.root, h.replace(ROWS_AT, ''));
         _syncRows(T.root.querySelector('tbody[data-wsb-skip]'), was, T.rows);
+        _edges();
     }
     // the whole view anew (another string, the first rows): the fields of the old one go with it
-    function _whole(h) { DIRTY = null; T.root.innerHTML = h; }
+    function _whole(h) { DIRTY = null; T.root.innerHTML = h; _edges(); }
+    // a table that goes on to the right fades there, so it is seen that it scrolls
+    function _edges() {
+        var L = T.root && typeof T.root.querySelectorAll === 'function' ? T.root.querySelectorAll('.wsb-tw') : [], i, e;
+        for (i = 0; i < L.length; i++) { e = L[i]; if (e.classList) e.classList[(e.scrollWidth || 0) - (e.clientWidth || 0) - (e.scrollLeft || 0) > 3 ? 'add' : 'remove']('wsb-cut'); }
+    }
     function _range(s, from, to) {
         var i = -1, j = -1;
         s.rows.forEach(function (r, k) { if (r.id === from) i = k; if (r.id === to) j = k; });
@@ -946,7 +954,7 @@
     X0.tally = {
         key: 'tally', order: 10, slot: 'view:tally', title: 'Tally',
         html: _tallyHtml,
-        bind: function (root, a) { css(); T.root = root; T.exp = {}; T.out = null; T.anchor = null; P.text = ''; P.skip = _bag(); P.alias = _bag(); FL.reset(); FL.bind(root, a); _gripBind(root, a); },
+        bind: function (root, a) { css(); T.root = root; T.exp = {}; T.out = null; T.anchor = null; if (root && typeof root.addEventListener === 'function') root.addEventListener('scroll', _edges, true); P.text = ''; P.skip = _bag(); P.alias = _bag(); FL.reset(); FL.bind(root, a); _gripBind(root, a); },
         render: function (a, why) { if (why !== 'mount') { if (why === 'units') FL.reset(); if (why === 'model' || why === 'units') T.out = null; _paint(a); } },
         act: _tallyAct,
         kit: { esc: esc, morph: morph, cell: cell, pick: pick, tick: tick, lab: lab, area: area, size: size, qty: qty, short: short, Fields: Fields, copy: copy, readClip: readClip, focus: _focus, top: top, css: css, verdict: verdict, plural: _plural, tile: _tile },
