@@ -85,6 +85,7 @@
     var STRING_NAME = { conductor: 'Conductor', surface: 'Surface casing', intermediate: 'Intermediate casing', production: 'Production casing', liner: 'Liner',
                         tieback: 'Tie-back', slotted: 'Slotted liner', tubing: 'Tubing', long: 'Long string', short: 'Short string', work: 'Work string' };
     var PERF_STATUS = ['open', 'squeezed', 'planned'], PLUG_KINDS = ['bridge', 'cement', 'retainer', 'sand', 'pbtd', 'fish'];
+    var OP_ERRORS = ['OUT_ABOVE', 'NO_PIPE', 'NO_STRING', 'NO_ROW', 'WOULD_CUT', 'BAD_DEPTH', 'BAD_LEN', 'BAD_KIND', 'BAD_ORDER', 'OVERLAP', 'TOO_BIG', 'LOCKED', 'STORAGE'];
     var LINE_KINDS = ['hyd', 'elec', 'fibre', 'chem'], LINE_SIDE = ['L', 'R'], LINE_CLAMP = ['cross', 'mid', 'both', 'none'];
     var PAPERS = ['A4', 'A3', 'Letter', 'Tabloid'], LABELS = ['tools', 'all', 'off'], LINE2 = ['md', 'size', 'tvd', 'len', 'rating', 'none'];
     var SCALES = ['fit', 'true'], THEMES = ['auto', 'dark', 'paper'], SHEET_PARTS = ['rows', 'casing', 'lines', 'rock', 'notes', 'checks'];
@@ -710,8 +711,10 @@
         var r = _cleanRow(src, function () {});
         r.id = _newId(W, 'r');
         if (pipe) {
-            // a pipe item takes S.pipe for what it does not say itself — but never the bore or weight of another size
+            // a pipe item takes S.pipe for what it does not say itself — but never the bore or weight of another size, and nothing of the
+            // string's pipe when it is a pipe of another kind (drill collars in a drill-pipe string keep their own blank sizes, rule 7)
             var P = s.pipe || {}, other = _own(r, 'od_in') && _fin(P.od_in) && Math.abs(r.od_in - P.od_in) > 0.002;
+            if (P.kind && r.kind !== P.kind) P = {};
             PIPE_NUM.concat(PIPE_TEXT).forEach(function (k) {
                 if (_own(r, k) || P[k] === null || P[k] === '' || P[k] === undefined) return;
                 if (other && (k === 'id_in' || k === 'wt_ppf')) return;
@@ -1553,6 +1556,13 @@
         if (_isObj(x)) for (var i = 0; i < names.length; i++) if (typeof x[names[i]] === 'function') return x[names[i]];
         return null;
     }
+    // a refusal answered by the catalogue ({ok:false, error:{code, text}}): its text, under a code of the op list (another code → BAD_LEN for
+    // a string too short for its tools, else BAD_KIND)
+    function _catFail(v, dflt) {
+        var e = _isObj(v.error) ? v.error : {}, code = typeof e.code === 'string' ? e.code : '';
+        if (!_in(OP_ERRORS, code)) code = code === 'TOO_SHORT' ? 'BAD_LEN' : 'BAD_KIND';
+        return _fail(code, _text(e.text, 280) || dflt);
+    }
     function _call(fn, self, args) { try { return { v: fn.apply(self, args) }; } catch (e) { return { err: _fail('BAD_KIND', 'The catalogue could not build this: ' + _text(e && e.message, 120)) }; } }
     // applyLayout(M, key, o): the casing strings of a layout replace the casing strings of the model. o is handed to a layout function (its
     // depths; o.metric for round metres). A layout string: {kind, name, top_ft, shoe_ft | bot_ft, hole_in, toc_ft, grade, jt_ft} with
@@ -1564,7 +1574,7 @@
         var lay = (L && L.LAYOUTS && typeof key === 'string' && _own(L.LAYOUTS, key)) ? L.LAYOUTS[key] : null;
         if (!lay) return _fail('BAD_KIND', 'There is no casing layout "' + _text(key, 30) + '".');
         var fn = _fnOf(lay, ['build', 'make', 'strings']), data = lay;
-        if (fn) { var c0 = _call(fn, lay, [o]); if (c0.err) return c0.err; data = c0.v; }
+        if (fn) { var c0 = _call(fn, lay, [o]); if (c0.err) return c0.err; data = c0.v; if (_isObj(data) && data.ok === false) return _catFail(data, 'This casing layout cannot be built with these depths.'); }
         var list = Array.isArray(data) ? data : (_isObj(data) && Array.isArray(data.strings) ? data.strings : null);
         if (!list || !list.length) return _fail('BAD_KIND', 'The casing layout "' + _text(key, 30) + '" has no strings.');
         if (!_tableOn()) return _fail('NO_PIPE', 'The pipe table is not available, so the layout cannot be sized.');
@@ -1574,8 +1584,10 @@
         list.forEach(function (c) {
             if (err) return;
             if (!_isObj(c)) { err = _fail('BAD_KIND', 'A string of the layout is not readable.'); return; }
-            var P = _isObj(c.pipe) ? c.pipe : {}, type = P.kind || c.type || 'casing', od = _pos(P.od_in != null ? P.od_in : c.od_in), wt = _pos(P.wt_ppf != null ? P.wt_ppf : c.wt_ppf);
-            var t = od !== null ? L.pipeSpec(od, wt, _tubType(type)) : null, top = _nonNeg(c.top_ft) || 0, bot = _fin(c.shoe_ft) ? c.shoe_ft : c.bot_ft;
+            // pipe: a description, or the catalogue key of the pipe the string is made of (a slotted liner); type = the pipe-table type
+            var P = _isObj(c.pipe) ? c.pipe : {}, pk = (typeof c.pipe === 'string' && _isPipeKind(c.pipe)) ? c.pipe : null;
+            var type = P.kind || pk || c.type || 'casing', od = _pos(P.od_in != null ? P.od_in : c.od_in), wt = _pos(P.wt_ppf != null ? P.wt_ppf : c.wt_ppf);
+            var t = od !== null ? L.pipeSpec(od, wt, (typeof c.type === 'string' && /^(casing|liner|tubing)$/.test(c.type)) ? c.type : _tubType(type)) : null, top = _nonNeg(c.top_ft) || 0, bot = _fin(c.shoe_ft) ? c.shoe_ft : c.bot_ft;
             if (od === null) { err = _fail('NO_PIPE', 'A string of the layout has no size.'); return; }
             if (!(_fin(bot) && bot > top + EPS)) { err = _fail('BAD_ORDER', 'A string of the layout has its shoe above its top.'); return; }
             var s = { id: _newId(W, 's'), role: 'casing', kind: _in(KINDS.casing, c.kind) ? c.kind : 'production', name: _text(c.name, 80), top_ft: top,
@@ -1603,21 +1615,35 @@
         if (!_usablePipe(s)) return _fail('NO_PIPE', s.name + ' has no pipe set. Set the string\u2019s pipe first.');
         var bot = _fin(o.bottom_ft) ? o.bottom_ft : _bottom(s);
         if (!(bot > s.top_ft + EPS)) return _fail('BAD_DEPTH', 'Give the depth of the string bottom, below its top.');
-        var sel = [], err = null, fn = _fnOf(tpl, ['rows', 'build', 'make']);
+        var sel = [], err = null, fn = _fnOf(tpl, ['plan', 'rows', 'build', 'make']);
         if (fn) {
             var c = _call(fn, tpl, [M, sid, Object.assign({}, o, { bottom_ft: bot })]); if (c.err) return c.err;
             var v = c.v, rows = Array.isArray(v) ? v : (_isObj(v) && Array.isArray(v.rows) ? v.rows : null);
-            if (_isObj(v) && v.ok === false) return _fail((v.error && v.error.code) || 'BAD_KIND', (v.error && v.error.text) || 'This template does not suit this string.');
+            if (_isObj(v) && v.ok === false) return _catFail(v, 'This template does not suit this string.');
             if (!rows || !rows.length) return _fail('BAD_KIND', 'The template "' + _text(key, 30) + '" gave no rows.');
+            // the lines the template runs to its tools ({kind, name, row: index in rows, side, ch}); a line whose row is not a row of the
+            // template is left out
+            var tLines = (_isObj(v) && Array.isArray(v.lines)) ? v.lines.filter(function (l) { return _isObj(l) && _in(LINE_KINDS, l.kind) && _fin(l.row) && l.row >= 0 && l.row < rows.length; }) : [];
             if (rows.length > MAX.rows) return _fail('TOO_BIG', 'A string holds up to ' + MAX.rows + ' rows.');
             var loc = [], made = [], k;
             for (k = 0; k < rows.length; k++) { var mk = _makeRow(w.W, s, rows[k], loc, o); if (mk.err) return mk.err; made.push(mk.row); }
             s.rows = made;
             var T0 = _T(w.W, s, 'fit', o); T0.loc = loc; made.forEach(function (r) { T0.asked[r.id] = 1; });
             var res0 = _finish(T0, made.map(function (r) { return r.id; }));
-            if (!res0.ok || Math.abs(_bottom(_S(res0.M, sid)) - bot) <= EPS) return res0;
-            var r2 = setBottom(res0.M, sid, bot, o);                       // the rows did not reach the bottom exactly: the last free run takes it up
-            return r2.ok ? { ok: true, M: r2.M, sel: res0.sel, notes: res0.notes.concat(r2.notes) } : r2;
+            if (res0.ok && Math.abs(_bottom(_S(res0.M, sid)) - bot) > EPS) {
+                var r2 = setBottom(res0.M, sid, bot, o);                   // the rows did not reach the bottom exactly: the last free run takes it up
+                res0 = r2.ok ? { ok: true, M: r2.M, sel: res0.sel, notes: res0.notes.concat(r2.notes) } : r2;
+            }
+            if (!res0.ok || !tLines.length) return res0;
+            var W2 = res0.M, ln = [];
+            for (k = 0; k < tLines.length; k++) {
+                var tl = tLines[k], to = made[tl.row];
+                if (!to || _rowIndex(_S(W2, sid), to.id) === -1) continue;                 // a pipe row that merged: no line ends on it
+                var lr = addLine(W2, { kind: tl.kind, name: _text(tl.name, 80), sid: sid, toRow: to.id, side: _in(LINE_SIDE, tl.side) ? tl.side : 'L', clamp: _in(LINE_CLAMP, tl.clamp) ? tl.clamp : 'cross', ch: (_fin(tl.ch) && tl.ch >= 1) ? Math.floor(tl.ch) : 1 });
+                if (!lr.ok) return lr;
+                W2 = lr.M; ln.push(lr.sel[0]);
+            }
+            return { ok: true, M: W2, sel: res0.sel.concat(ln), notes: res0.notes };
         }
         if (!Array.isArray(tpl.items)) return _fail('BAD_KIND', 'The template "' + _text(key, 30) + '" has no rows.');
         s.rows = [_pipeRun(w.W, s, bot - s.top_ft)];

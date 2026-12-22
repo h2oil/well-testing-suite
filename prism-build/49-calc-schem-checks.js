@@ -34,7 +34,9 @@
 //   string with another inner string that is not a work string (two plain tubing strings, or a work string, may run one inside the other).
 //   REF_MISSING: the elevation of the datum (and the water depth offshore) is not entered. INFO_MISSING: title, drawing number, drawn by.
 //   Feed-throughs: a row "seals" the annulus when its symbol is in the packer family, a tubing hanger or an annular valve, or its entry
-//   lists the field pen; pen holds the count as its leading number (blank = 0; text without a number = not known, no check).
+//   lists the field pen; pen holds the count as its leading number (blank = 0; text without a number = not known, no check). The items
+//   that start a string (a hanger at its top) are where a line leaves the well: passed, never a feed-through to count. HANGER_NOT_TOP is not
+//   raised on a work string (a hanger part-way down a landing string). DUAL_STAGGER compares tools only (not pipe, pups, hangers, the dual packer).
 //   totals(M, sid, ctx) → {sid, rows, joints, pups, tools, len_ft, wtAir_lb, wtBuoy_lb, noWeight, measured, fluid_ppg, steel_ppg}
 //   fitAt(M, rowId, ctx, o) → {rowId, sid, od_in, casing, pass, setId_in, clearDrift_in, clearId_in, verdict, words, text, aboveShoe_ft,
 //                              aboveTopPerf_ft, range} | null       verdicts: VERDICTS (passes, close, tooWide, outsideRange, noSize)
@@ -270,8 +272,9 @@
                 if (!_fin(_rowOd(y))) add('ROW_NO_SIZE', { sid: s.id, rowId: r.id, keys: [r.id], text: _rowName(P, y) + ' has no OD entered.' });
                 if (!(r.len_ft > EPS)) add('ROW_NO_LEN', { sid: s.id, rowId: r.id, keys: [r.id], text: _rowName(P, y) + ' has no length.' });
                 if (r.lenNom === true) add('LEN_NOMINAL', { sid: s.id, rowId: r.id, keys: [r.id], text: _rowName(P, y) + ' has a placeholder length (\u2248 ' + _len(F, r.len_ft) + '): enter the real length.' });
-                // HANGER_NOT_TOP: an item that belongs at the top of its string (symbol end 'top') is not there
-                if (I.topItem && k > 0 && !x.rows.slice(0, k).every(function (z) { return z.info.topItem; }))
+                // HANGER_NOT_TOP: an item that belongs at the top of its string (symbol end 'top') is not there. Not on a work string: a test
+                // or landing string carries a hanger part-way down (a fluted hanger at the mudline)
+                if (I.topItem && k > 0 && s.kind !== 'work' && !x.rows.slice(0, k).every(function (z) { return z.info.topItem; }))
                     add('HANGER_NOT_TOP', { sid: s.id, rowId: r.id, keys: [r.id], text: _rowName(P, y) + ' belongs at the top of ' + _text(s.name, 40) + '.',
                         fixes: [{ label: 'Move ' + _rowName(P, y) + ' to the top', op: 'moveBy', args: [s.id, [r.id], -k] }] });
                 // END_NOT_LAST: an end item has a row below it that is not an end item
@@ -435,11 +438,13 @@
         var F = P.F, top = Math.max(A.top, B.top), bot = Math.min(A.bot, B.bot);
         if (!(bot > top + EPS)) return;
         var shortS = B.bot < A.bot - EPS ? B : (A.bot < B.bot - EPS ? A : B), longS = shortS === A ? B : A;
-        // DUAL_STAGGER: two tools at the same depth (the dual packer holds the other string by design)
+        // DUAL_STAGGER: two tools at the same depth (the dual packer holds the other string by design; pipe, pup joints and the hangers that
+        // start the strings are not tools to stagger: one dual hanger holds both)
+        function tool(y) { return !(y.info.pipe || y.info.pup || y.info.dualPacker || y.info.topItem); }
         shortS.rows.forEach(function (ys) {
-            if (ys.info.pipe || ys.info.dualPacker) return;
+            if (!tool(ys)) return;
             longS.rows.forEach(function (yl) {
-                if (yl.info.pipe || yl.info.dualPacker || !(ys.top < yl.bot - EPS && yl.top < ys.bot - EPS)) return;
+                if (!tool(yl) || !(ys.top < yl.bot - EPS && yl.top < ys.bot - EPS)) return;
                 var jt = _fin(shortS.s.pipe.jt_ft) ? shortS.s.pipe.jt_ft : (_fin(longS.s.pipe.jt_ft) ? longS.s.pipe.jt_ft : null);
                 add('DUAL_STAGGER', { sid: shortS.s.id, rowId: ys.r.id, rows: [ys.r.id, yl.r.id], keys: [ys.r.id, yl.r.id],
                     text: _rowName(P, ys) + ' of ' + _text(shortS.s.name, 30) + ' sits beside ' + _rowName(P, yl) + ' of ' + _text(longS.s.name, 30) + ' at ' + _dep(F, ys.top) + ': stagger them.',
@@ -628,9 +633,12 @@
         var end = null, k;
         for (k = 0; k < x.rows.length; k++) if (x.rows[k].r.id === l.toRow) { end = x.rows[k]; break; }
         if (!end) return null;
-        var rows = x.rows.slice(0, end.i), feed = [], cpl = 0, jts = 0;
+        // the items that start the string (a tubing hanger at its top) are where the line leaves the well through the wellhead: passed, but
+        // not counted as a feed-through of the string
+        var rows = x.rows.slice(0, end.i), feed = [], cpl = 0, jts = 0, head = true;
         rows.forEach(function (y) {
-            if (y.info.seals) feed.push(y.r.id);
+            head = head && !!y.info.topItem;
+            if (y.info.seals && !head) feed.push(y.r.id);
             if (y.info.pipe) { var n = _fin(y.r.count) ? y.r.count : 1; cpl += n; jts += n; } else if (y.info.pup) cpl += 1;
         });
         var cross = (l.clamp === 'cross' || l.clamp === 'both') ? cpl : 0, mid = (l.clamp === 'mid' || l.clamp === 'both') ? jts : 0;

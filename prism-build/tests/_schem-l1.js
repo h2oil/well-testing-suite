@@ -138,7 +138,24 @@ const SCEN = [
       rows: [['r4', 'pipe', 3000], ['r5', 'packer', 6, { serial: 'AB-1' }], ['r6', 'pipe', 100], ['r7', 'nipple', 2, { serial: 'ab-1' }], ['r8', 'sleeve', 0], ['r9', 'casing', 10]] }],
     more: { ref: { elev_ft: null }, doc: { no: '' } },
     open: ['SERIAL_DUP:r5:r7', 'REF_MISSING', 'ROW_NO_LEN:r8'], notes: ['ROLE_MISMATCH:r9', 'INFO_MISSING', 'ROW_NO_SIZE:r5', 'ROW_NO_SIZE:r7'],
-    rows: { 'SERIAL_DUP:r5:r7': ['r5', 'r7'], REF_MISSING: [], 'ROW_NO_LEN:r8': ['r8'] } }
+    rows: { 'SERIAL_DUP:r5:r7': ['r5', 'r7'], REF_MISSING: [], 'ROW_NO_LEN:r8': ['r8'] } },
+  // (added after the cross-check with the wave-1 catalogue's templates and samples: every completion starts with a tubing hanger)
+  { id: 'SC13', what: 'a control line leaves the well through the tubing hanger at the top of the string: no feed-through to count there',
+    strings: [CAS95, { id: 's3', role: 'tubing', kind: 'tubing', name: 'Tubing', top: 0, pipe: 't35', rows: [['r4', 'hanger_tbg', 1], ['r5', 'pipe', 300], ['r6', 'sssv', 6], ['r7', 'pipe', 2000]] }],
+    more: { lines: [{ id: 'l8', kind: 'hyd', name: 'Control line', sid: 's3', toRow: 'r6', side: 'L', clamp: 'cross', ch: 1 }] },
+    open: [], none: ['LINE_NO_FEED', 'FEED_NOT_SET', 'HANGER_NOT_TOP'],
+    // r5: round(300 / 31) = 10 joints; the line ends at the top of r6: 1 + 300 = 301 ft; it passes the hanger, which is not a feed-through
+    linePath: { l8: { id: 'l8', sid: 's3', kind: 'hyd', side: 'L', clamp: 'cross', ch: 1, toRow: 'r6', top_ft: 0, end_ft: 301, len_ft: 301, rows: ['r4', 'r5'],
+      feed: [], couplings: 10, joints: 10, cross: 10, mid: 0 } } },
+  { id: 'SC14', what: 'dual strings, each starting with a hanger and a pup joint side by side, the short string landed in the dual packer: nothing to stagger',
+    strings: [CAS95, { id: 's3', role: 'tubing', kind: 'long', name: 'Long string', top: 0, pipe: 't35',
+      rows: [['r4', 'hanger_tbg', 1], ['r5', 'pup', 10], ['r6', 'pipe', 3000], ['r7', 'packer_dual', 8, { od_in: 8.2 }], ['r8', 'pipe', 300]] },
+      { id: 's9', role: 'tubing', kind: 'short', name: 'Short string', top: 0, pipe: 't238', rows: [['r10', 'hanger_tbg', 1], ['r11', 'pup', 10], ['r12', 'pipe', 3000]] }],
+    // the short string ends at 1 + 10 + 3000 = 3011 ft = the top of the dual packer: landed
+    open: [], none: ['DUAL_STAGGER', 'DUAL_LAND', 'DUAL_FIT', 'HANGER_NOT_TOP'] },
+  { id: 'SC15', what: 'a work string carries a hanger part-way down (a landing string): not a hanger out of place',
+    strings: [CAS95, { id: 's3', role: 'tubing', kind: 'work', name: 'Work string', top: 0, pipe: 't278', rows: [['r4', 'pipe', 1000], ['r5', 'hanger_tbg', 1], ['r6', 'pipe', 2000]] }],
+    open: [], none: ['HANGER_NOT_TOP'] }
 ];
 
 // fit verdicts (plan section 14, D8) of SC2's packer at other ODs in 9-5/8 in 47 lb/ft casing (ID 8.681 in, drift 8.525 in); opts = the
