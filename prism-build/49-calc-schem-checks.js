@@ -213,7 +213,7 @@
         if (v === 'passes') out.text = _rowName(P, y) + ' passes ' + where + ': OD ' + _dia(F, od) + ', drift ' + _dia(F, lim.drift) + ' (screening; body OD only).';
         else if (v === 'close') out.text = _rowName(P, y) + ' is a close fit in ' + where + ': OD ' + _dia(F, od) + ' against ' + (_fin(lim.drift) ? 'the drift ' + _dia(F, lim.drift) : (lim.open ? 'the hole ' + _dia(F, lim.id) : 'the ID ' + _dia(F, lim.id) + ' (no drift for this size in the pipe table)')) + ' (screening).';
         else if (v === 'tooWide') out.text = _rowName(P, y) + ' is too wide for ' + where + ': OD ' + _dia(F, od) + ' against ' + (_fin(lim.drift) ? 'the drift ' + _dia(F, lim.drift) : 'the bore ' + _dia(F, lim.id)) + '. Coupling ODs are not checked (screening).';
-        else if (v === 'outsideRange') out.text = _rowName(P, y) + ' sets in an ID of ' + _dia(F, setId) + ', outside its entered setting range (' + _dia(F, rg.min) + ' to ' + _dia(F, rg.max) + ').';
+        else if (v === 'outsideRange') out.text = _rowName(P, y) + ' sets in an ID of ' + _dia(F, setId) + ', outside its entered setting range (' + _dia(F, rg.min) + ' to ' + _dia(F, rg.max) + '; screening).';
         else if (v === 'noSize') out.text = _rowName(P, y) + ' has no OD entered, so its fit in ' + where + ' is not checked.';
         else out.text = _rowName(P, y) + ' has no casing or hole size around it to check against.';
         out.text = _clip(out.text);
