@@ -52,7 +52,8 @@
 //   tally | drawing | sheet | assemblies   new schematic   sample NAME   layout NAME   template NAME [to DEPTH]   undo   redo
 //   REF = row N [of STRING] | rows A-B | a catalogue or row name ("the packer", "the second packer", "packer 2") | a row code (PKR1) |
 //         top | bottom | the [SIZE] shoe | the liner top | the top / bottom perforation | td | pbtd | top|base of FORMATION | mark NAME |
-//         it | the selection
+//         it | the selection. A singular name with several matches is a question; a plural or all / every / each ("the packers", "all
+//         nipples") names every match; "the perforation" with several intervals asks, "the perforations" are all of them
 //   Several commands per entry: a new line, ";" or " then " (not inside a quoted text "…", where "" is one quote mark). A line that
 //   starts with # is a comment. DEPTH = a number in the app format with an optional length unit; without a unit the display unit is
 //   taken and the preview says so; "… tvd" goes through the survey. SIZE = 9-5/8, 9 5/8", 9.625 in, 244.5 mm, or a bare number that is
@@ -376,6 +377,9 @@
         for (i = 0; i < words.length; i++) {
             var wd = words[i], g = o.noGrade ? null : _grade(wd);
             if (g && out.grade === null && !ISNUM.test(wd)) { out.grade = g; continue; }
+            // a grade-like word that is not in the grade table: named, never read as a name (review L5V-4)
+            if (!o.noGrade && _gradeTbl() && /^(?:[A-Z]-?\d{2,3}|\d{1,2}CR-?\d{0,3})$/i.test(wd) && !ISNUM.test(wd))
+                return _err('BAD_NUMBER', _q(wd) + ' is not a grade of the grade table (' + Object.keys(_gradeTbl()).join(', ') + ') nor a word of a name. To keep it as a grade with no rating, add ", grade ' + wd + '" after the command.');
             rest.push(wd);
         }
         // bare numbers: a listed OD is the size, then a listed weight of that size is the weight; any other number is not used (an error)
@@ -548,7 +552,7 @@
         if (/^(?:td|total depth)$/.test(lc)) return { t: 'td' };
         if (/^(?:pbtd|plug ?back(?:ed)? (?:total )?depth)$/.test(lc)) return { t: 'pbtd' };
         if ((m = new RegExp('^(top|upper|first|shallowest|bottom|lower|last|deepest|lowest)\\s+' + PERF_WORDS + '$').exec(lc))) return { t: 'perf', which: ORD[m[1]] };
-        if (new RegExp('^' + PERF_WORDS + '$').test(lc)) return { t: 'perf', which: 0 };
+        if (new RegExp('^' + PERF_WORDS + '$').test(lc)) return { t: 'perf', which: 0, one: !all && !/s$/.test(lc) };      // "the perforation": one
         if ((m = /^(?:perforation|perf|zone)\s+(.+)$/i.exec(t))) return /^\d{1,3}$/.test(m[1]) ? { t: 'perf', which: +m[1] } : { t: 'perf', name: _unq(m[1]) };
         if ((m = /^(top|base|bottom)\s+of\s+(?:the\s+)?(.+?)(?:\s+formation)?$/i.exec(t))) return { t: 'form', edge: m[1].toLowerCase() === 'top' ? 'top' : 'base', name: _unq(m[2]) };
         if ((m = /^mark\s+(.+)$/i.exec(t)) || (m = /^(.+?)\s+mark$/i.exec(t))) return { t: 'mark', name: _unq(m[1]) };
@@ -1540,7 +1544,11 @@
                 var ps = (W.perfs || []).slice().sort(function (p, q) { return p.top_ft - q.top_ft; });
                 if (!ps.length) { X.fail('NO_TARGET', 'There are no perforations in this schematic yet.'); return null; }
                 if (ref.name) { var pn = ps.filter(function (p) { return String(p.name || '').toLowerCase() === ref.name.toLowerCase(); }); if (pn.length !== 1) { X.fail(pn.length ? 'AMBIGUOUS' : 'NO_TARGET', pn.length ? 'Several perforation intervals are called ' + _q(ref.name) + '.' : 'No perforation interval is called ' + _q(ref.name) + '.'); return null; } ps = pn; }
-                else if (ref.which === 0) return { kind: 'perfs', ids: ps.map(function (p) { return p.id; }), top: ps[0].top_ft, bot: ps[ps.length - 1].bot_ft, label: 'the perforations (' + F.depth(ps[0].top_ft) + ' to ' + F.depth(ps[ps.length - 1].bot_ft) + ')' };
+                else if (ref.which === 0 && ref.one && ps.length > 1) {
+                    X.fail('AMBIGUOUS', 'Which perforation interval: ' + ps.slice(0, 8).map(function (p, k) { return (k + 1) + ' (' + F.depth(p.top_ft) + ' to ' + F.depth(p.bot_ft) + ')'; }).join('; ') + '? Say "perforation 2", "the top perforation", or "the perforations" for all of them.', ps.map(function (p) { return p.id; }));
+                    return null;
+                }
+                else if (ref.which === 0) return { kind: 'perfs', ids: ps.map(function (p) { return p.id; }), top: ps[0].top_ft, bot: ps[ps.length - 1].bot_ft, label: (ps.length === 1 ? 'the perforation (' : 'the perforations (') + F.depth(ps[0].top_ft) + ' to ' + F.depth(ps[ps.length - 1].bot_ft) + ')' };
                 else if (ref.which === -1) ps = [ps[ps.length - 1]];
                 else { if (!ps[ref.which - 1]) { X.fail('OUT_OF_RANGE', 'There is no perforation interval ' + ref.which + ': there are ' + ps.length + '.'); return null; } ps = [ps[ref.which - 1]]; }
                 var p0 = ps[0], word = ref.name ? 'perforation ' + (p0.name || '') : (ref.which === -1 ? 'the bottom perforation' : (ref.which === 1 ? 'the top perforation' : 'perforation ' + ref.which));
@@ -1664,6 +1672,7 @@
             if (o.assumed) X.say('note', 'No unit was given: the ' + (o.f === 'len' ? 'length' : o.f) + ' is read in ' + (UNIT_SAY[o.assumed] || o.assumed) + '.');
             if (o.zhow === 'listed') X.say('note', 'The number ' + o.ztyped + ' was read as ' + X.F.sizeName(o.v) + ', a pipe size of the pipe table.');
             if (o.zhow === 'assumed') X.say('note', 'No unit was given: the ' + o.f + ' ' + o.ztyped + ' is read in ' + (o.zunit === 'mm' ? 'millimetres' : 'inches') + '.');
+            if (o.f === 'grade' && o.v && _gradeTbl() && !_grade(o.v)) X.say('note', _q(o.v) + ' is not in the grade table: it is kept as text, with no rating.');
         });
     }
     function _roleHint(X, e, s) {
@@ -3100,7 +3109,7 @@
         { title: 'Rows', lines: ['delete row 4, delete rows 2-4, delete the packer', 'move row 2 to 100 m, move the packer 10 m down, move row 3 up', 'duplicate the packer, select the nipple, row 5',
                                  'set length of row 2 to 9.6 m, or select a row and type: length 9.6 m', 'Other fields: od, id, weight, grade, connection, rating, seal bore, serial, note, name, state, barrier',
                                  'open the sliding sleeve, close row 4, group rows 6-8 as tail', 'The row numbers are those of the Tally; "the second packer" or "packer 2" picks one of several'] },
-        { title: 'References', lines: ['row 3, row 2 of string 2, the packer, the lower packer, PKR1', 'top, bottom, td, pbtd, the 7" shoe, the liner top', 'the top perforation, the bottom perforation, top of Example sand, mark Liner top'] },
+        { title: 'References', lines: ['row 3, row 2 of string 2, the packer, the lower packer, PKR1', 'the packers, all nipples, every mandrel: every match (a single name that matches several asks which)', 'top, bottom, td, pbtd, the 7" shoe, the liner top', 'the top perforation, the bottom perforation, top of Example sand, mark Liner top'] },
         { title: 'Well data and view', lines: ['datum rkb 25 m, ground level 12 m, water depth 350 m', 'title, drawing no, drawn by, checked by, approved by, status', 'labels off, second line size, shoes off, scale true, theme paper, keep depths off',
                                                'paper a3 landscape, sample a1, layout land4, template natflow to 3000 m, new schematic'] },
         { title: 'Several commands', lines: ['One per line, or separated by a semicolon or the word then', 'Nothing is applied unless every line can be read', 'A line that starts with # is a note to yourself', 'Text with a comma or a semicolon goes in quotes: note "check, then run"'] },

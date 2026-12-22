@@ -537,4 +537,4 @@ const READ = {
   ],
 };
 
-module.exports = { VERSION: 'schem-l5-2', FT, NIP, PKR, MODELS, CASES, WELLS, READ };
+module.exports = { VERSION: 'schem-l5-3', FT, NIP, PKR, MODELS, CASES, WELLS, READ };
