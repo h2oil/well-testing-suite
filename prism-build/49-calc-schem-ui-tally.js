@@ -346,8 +346,9 @@
             if (_same(v, d.top)) return null;
             // the item a string inside the tubing hangs by: the top of the string moves with it, its end stays (plan section 19.8)
             var own = _str(M, R.sid), hg = own && own.in && R.i === 0 && typeof S.innerOf === 'function' ? S.innerOf(M, R.sid, null) : null;
-            var mv = hg && (hg.hang.how === 'sealed' || hg.hang.how === 'open') ? S.op.updateString(M, R.sid, { top_ft: v }, { fmt: F, mode: 'fit' }) : S.op.moveTo(M, R.sid, R.r.id, v, { fmt: F, mode: 'fit' });
+            var top = hg && hg.hang.rowId === R.r.id && hg.hang.how !== 'wellhead', mv = top ? S.op.updateString(M, R.sid, { top_ft: v }, { fmt: F, mode: 'fit' }) : S.op.moveTo(M, R.sid, R.r.id, v, { fmt: F, mode: 'fit' });
             if (!mv.ok) return mv.error.text;
+            if (top) mv.sel = [R.r.id];
             a.commit(mv, 'Move ' + R.r.name + ' to ' + F.depth(v));
             return 'done';
         } else if (R.col === 'grp') {

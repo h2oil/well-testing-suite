@@ -331,11 +331,13 @@
     // the host valves that would have to close on the string (not the annular valve), what closes the bore of the host, and what stands behind the string
     var CLOSE_SYMS = { sssv: 1, sssv_wr: 1, injv: 1, tester: 1, lubricator: 1, sstt: 1 }, PLUG_SYMS = { plug: 1, standing: 1, checkv: 1 }, BEHIND_SYMS = { sleeve: 1, icv: 1, spm: 1, glm: 1, cim: 1 };
     function _blocks(z) { var k = _symOf(z); return _own(PLUG_SYMS, k) || ((_own(CLOSE_SYMS, k) || k === 'shearout') && z.r.state === 'closed'); }
+    function _isUnset(y) { return y.r.state === 'unset'; }
     var FIT_RANK = { tooWide: 0, outsideRange: 1, close: 2, partial: 3, noSize: 4, passes: 5 };
     function _inner(P, x) {
         var h = x.host, T = _tub(), first = x.rows[0] || null, a = Math.max(x.top, h.top), b = Math.min(x.bot, h.bot), over = b > a + EPS ? { top_ft: a, bot_ft: b } : null, how = 'none', c;
-        if (first && (first.r.kind === 'hangpack' || _lands(first) || (first.info.packer && first.info.seals))) how = 'sealed';
-        else if (first && first.r.kind === 'hangslip') how = 'open';
+        // what holds it: the item at its top. One that is unset holds nothing, and a latch or a seal holds only where the host has something to land in
+        var item = first && (first.r.kind === 'hangpack' || first.r.kind === 'hangslip' || _lands(first) || (first.info.packer && first.info.seals)) ? first : null, holds = !!item && !_isUnset(item) && (!_lands(item) || !!_seatAt(h, (item.top + item.bot) / 2));
+        if (holds) how = item.r.kind === 'hangslip' ? 'open' : 'sealed';
         else if (Math.abs(x.top - h.top) <= EPS) how = 'wellhead';
         var perf = null;
         (Array.isArray(P.M.perfs) ? P.M.perfs : []).forEach(function (p) { if (p && p.status === 'open' && (perf === null || p.top_ft < perf)) perf = p.top_ft; });
@@ -351,7 +353,7 @@
         });
         function behind(z) { return z.top < x.bot - EPS && z.bot > x.top + EPS; }
         var by = h.rows.filter(behind), id = function (z) { return z.r.id; };
-        var out = { sid: x.s.id, host: h.s.id, hang: { how: how, rowId: first && (how === 'sealed' || how === 'open' || (how === 'wellhead' && first.info.topItem)) ? first.r.id : null, md_ft: x.top },
+        var out = { sid: x.s.id, host: h.s.id, hang: { how: how, rowId: item ? item.r.id : (first && how === 'wellhead' && first.info.topItem ? first.r.id : null), md_ft: x.top },
             over: over, belowHost_ft: Math.max(0, x.bot - h.bot), toTopPerf_ft: perf !== null ? perf - x.bot : null,
             fit: { verdict: worst ? worst.q.verdict : null, od_in: worst ? worst.q.od : null, lim_in: worst ? worst.q.lim : null, clear_in: worst ? worst.q.clear : null,
                    hostRowId: worst && worst.q.by ? worst.q.by.r.id : null, rowId: worst ? worst.y.r.id : null, unknown: unk.map(id), noOd: noOd },
@@ -610,6 +612,12 @@
         if (dm.length) add('INFO_MISSING', { keys: [], rows: [], text: 'Drawing information not entered: ' + dm.join(', ') + '.' });
         return out;
     }
+    // a text that would be cut leaves out the advice first, then the reason: what is said of the barrier and of the insert is always whole
+    function _innerValveText(job, v, n, wr, barrier) {
+        if (job) return 'Hold ' + v + ' open while ' + n + ' is through it: it is no barrier until the string is above it.' + (barrier ? ' It is marked as a barrier and is not drawn as one.' : '');
+        var a = v + ' cannot close with ' + n + ' through it', b = ': it does not shut the well in downhole.', c = ' Hang the string below it, or show the valve that takes over.', d = wr ? ' Its insert has to come out before the string is run.' : '', e = barrier ? ' It is marked as a barrier and is not drawn as one.' : '';
+        return [a + b + c + d + e, a + b + d + e, a + '.' + d + e].filter(function (t) { return t.length <= MAX_TEXT; })[0] || a + '.' + d + e;
+    }
     // the checks of a string inside another one (plan section 19.5)
     function _innerChecks(P, x, add) {
         var F = P.F, h = x.host, s = x.s, n = _text(s.name, 40), hn = _text(h.s.name, 40), I = _inner(P, x), job = s.kind === 'work', first = x.rows[0] || null;
@@ -620,9 +628,7 @@
         });
         I.valves.forEach(function (id) {
             var z = P.byId[id], v = _rowName(P, z);
-            add('INNER_VALVE', { sev: job ? 'note' : 'warn', sid: h.s.id, rowId: id, keys: [s.id, id], text: (job ? 'Hold ' + v + ' open while ' + n + ' is through it: it is no barrier until the string is above it.'
-                : v + ' cannot close with ' + n + ' through it: it does not shut the well in downhole. Hang the string below it, or show the valve that takes over.' + (_symOf(z) === 'sssv_wr' ? ' Its insert has to come out before the string is run.' : '')) +
-                (z.r.barrier ? ' It is marked as a barrier and is not drawn as one.' : '') });
+            add('INNER_VALVE', { sev: job ? 'note' : 'warn', sid: h.s.id, rowId: id, keys: [s.id, id], text: _innerValveText(job, v, n, _symOf(z) === 'sssv_wr', !!z.r.barrier) });
         });
         I.blocks.forEach(function (id) { var z = P.byId[id]; add('INNER_BLOCKED', { sid: h.s.id, rowId: id, keys: [s.id, id], text: _rowName(P, z) + ' closes the bore of ' + hn + ' at ' + _dep(F, z.top) + ': ' + n + ' cannot be run through it.' }); });
         if (first) {
@@ -630,8 +636,12 @@
             if (x.top < h.top - EPS) hang = n + ' starts at ' + _dep(F, x.top) + ', above the top of ' + hn + ' at ' + _dep(F, h.top) + ': say what holds it.';
             else if (!(x.top < h.bot - EPS)) hang = n + ' starts at ' + _dep(F, x.top) + ', below the end of ' + hn + ' at ' + _dep(F, h.bot) + ': it does not hang in it.';
             else if (_lands(first) && !_seatAt(h, (first.top + first.bot) / 2)) hang = _rowName(P, first) + ' has no nipple or seal bore of ' + hn + ' at ' + _dep(F, first.top) + ' to land in.';
+            else if (I.hang.rowId === first.r.id && _isUnset(first) && I.hang.how === 'none') hang = _rowName(P, first) + ' is unset: it holds nothing and seals nothing. Set it, or say what holds ' + n + '.';
             else if (below && I.hang.how === 'none') hang = n + ' starts at ' + _dep(F, x.top) + ' without a hang-off: say what holds it.';
             if (hang) add('INNER_HANG', { sid: s.id, rowId: first.r.id, keys: [s.id], text: hang });
+            // the hang-off stands in the body of a valve (an old record, or the valve moved): no change of the top leads there (op.updateString)
+            var vz = I.hang.rowId === first.r.id && I.hang.how !== 'wellhead' ? h.rows.filter(function (z) { return _own(CLOSE_SYMS, _symOf(z)) && x.top > z.top - 1e-3 && x.top < z.bot - 1e-3; })[0] : null;
+            if (vz) add('INNER_HANG', { sid: s.id, rowId: first.r.id, keys: [s.id, vz.r.id], text: _rowName(P, first) + ' stands inside ' + _rowName(P, vz) + ' of ' + hn + ': the first depth below it is ' + _dep(F, vz.bot) + '.' });
         }
         if (first && !job && (I.toTopPerf_ft !== null || I.belowHost_ft > EPS)) {
             var perf = I.toTopPerf_ft === null ? '' : (I.toTopPerf_ft >= 0 ? _len(F, I.toTopPerf_ft) + ' above' : _len(F, -I.toTopPerf_ft) + ' below') + ' the top perforation', cs = I.belowHost_ft > EPS ? _boreAt(P, Math.min(x.bot, (h.bot + x.bot) / 2)) : null;
@@ -644,7 +654,7 @@
             add('INNER_BEHIND', { sev: live ? 'warn' : 'note', sid: h.s.id, rowId: I.behind[0], rows: I.behind.slice(), keys: [s.id].concat(I.behind), text: 'Behind ' + n + ': ' + zs.slice(0, 2).map(function (z) { return _text(z.r.name, 36) + ' (row ' + (z.i + 1) + ')'; }).join(', ') +
                 (zs.length > 2 ? ' and ' + (zs.length - 2) + ' more' : '') + '. A sleeve cannot be shifted and a side-pocket valve cannot be pulled with the string in; what enters there goes into the space between the strings.' });
         }
-        I.packers.forEach(function (id) { if (id !== I.hang.rowId) add('INNER_BEHIND', { sev: 'warn', sid: s.id, rowId: id, keys: [s.id, id], text: _rowName(P, P.byId[id]) + ' closes the space between ' + n + ' and ' + hn + '.' }); });
+        I.packers.forEach(function (id) { if (id !== I.hang.rowId && !_isUnset(P.byId[id])) add('INNER_BEHIND', { sev: 'warn', sid: s.id, rowId: id, keys: [s.id, id], text: _rowName(P, P.byId[id]) + ' closes the space between ' + n + ' and ' + hn + '.' }); });
     }
     // INNER_ASK: a string the drawing puts inside another one by its size alone; and a hang-off item on a string that hangs in nothing (INNER_HANG)
     function _innerAsk(P, add) {

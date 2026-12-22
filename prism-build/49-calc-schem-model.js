@@ -1349,6 +1349,7 @@
         for (i = e - 1; i >= 0; i--) { if (p < 0 && _stretch(rows[i])) p = i; if (q < 0 && _isPipeRow(rows[i])) q = i; }
         T.expBot = md;
         if (Math.abs(delta) <= EPS) return _ok(w.W, p >= 0 ? [rows[p].id] : [], []);
+        if (delta > 0) { var meet = _longer(w.W, s, delta, o); if (meet) return meet; }
         if (p >= 0) {
             var nl = rows[p].len_ft + delta;
             if (!(nl > EPS)) return _wouldCut(s, md, p, o);
@@ -1371,6 +1372,7 @@
         d = md - s.top_ft - s.rows.reduce(function (a, x) { return a + x.len_ft; }, 0);
         if (k < 0 || Math.abs(d) <= EPS) return setBottom(M, sid, md, o);
         r = s.rows[k];
+        if (d > 0) { var meet = _longer(M, s, d, o); if (meet) return meet; }
         if (!(r.len_ft + d > EPS)) return _fail('WOULD_CUT', 'An end at ' + _d(o, md) + ' would cut through ' + r.name + ' (row ' + (k + 1) + ') of ' + s.name + '. Pull the string and run it again to that depth, or move its rows first.', { rows: s.rows.slice(0, k + 1).map(function (x) { return x.id; }) });
         return updateRow(M, sid, r.id, { len_ft: r.len_ft + d }, { mode: 'push', fmt: o.fmt });
     }
@@ -1566,6 +1568,18 @@
         })[0];
         return hit ? _fail('OVERLAP', hit.name + ' is already inside ' + h.name + ' from ' + _d(o, hit.top_ft) + ' to ' + _d(o, _bottom(hit)) + '.') : null;
     }
+    // a string inside another one that is made d longer at its end: the refusal when it would then meet another string in there (OVERLAP), else null
+    function _longer(W, s, d, o) { return s.in && _S(W, s.in) ? _inBad(W, { id: s.id, name: s.name, role: s.role, kind: s.kind, top_ft: s.top_ft, rows: s.rows.concat([{ len_ft: d }]) }, s.in, o, { bot: true }) : null; }
+    // the item a string inside another one hangs by never goes into the body of a valve of the host (one rule for the drag, the drop, the dialog, the tally and
+    // the typed line): a refusal with the first depth below it, in the display unit and rounded down the hole, or null. The symbols are those of the
+    // check INNER_VALVE (49-calc-schem-checks.js, CLOSE_SYMS)
+    var CLOSE_SYMS = { sssv: 1, sssv_wr: 1, injv: 1, tester: 1, lubricator: 1, sstt: 1 };
+    function _inValve(h, md, o) {
+        var d = h.top_ft, hit = null, f = _F(o), k = f && typeof f.metric === 'function' && f.metric() ? 0.3048 : 1;
+        h.rows.forEach(function (r, i) { var I = kindInfo(r.kind, h.role), b = d + r.len_ft; if (_own(CLOSE_SYMS, I.sym || r.kind) && md > d - 1e-3 && md < b - 1e-3) hit = { r: r, i: i, top: d, bot: b }; d = b; });
+        return hit ? _fail('BAD_DEPTH', _d(o, md) + ' is inside ' + hit.r.name + ' (row ' + (hit.i + 1) + ') of ' + h.name + ' (' + _d(o, hit.top) + ' to ' + _d(o, hit.bot) + '): the first depth below it is ' + _d(o, Math.ceil(hit.bot * k * 100 - 1e-6) / 100 / k) + '.') : null;
+    }
+    function _hangItem(s) { var r = s.rows[0], I = r ? kindInfo(r.kind, s.role) : null; return !!r && !I.pipe && (r.kind === 'hangpack' || r.kind === 'hangslip' || (I.packer && I.seals) || I.sym === 'latch' || I.sym === 'seal'); }
     // addInner(M, spec, o): a string inside a tubing or work string in one operation. spec = {in, name, kind:'tubing' | 'work', pipe, top_ft, bot_ft, hang, equip}.
     //   kind      a permanent string (default) or a job string; the pipe kind when none is given: tubing, or ct for a job string
     //   hang      'wellhead' (the top of the host) | 'sealed' | 'open' | 'none'; not given: the wellhead at the top of the host, else sealed for a permanent
@@ -1593,6 +1607,7 @@
         var name = _text(spec.name, 80), base = kind === 'work' ? 'Coiled tubing' : 'Velocity string', n = 1;
         function taken(t) { return W0.strings.some(function (x) { return x.name.toLowerCase() === t.toLowerCase(); }); }
         if (!name) for (name = base; taken(name);) name = base + ' ' + (++n);
+        if (item) { var inV = _inValve(h, top, o); if (inV) return inV; }
         var add = { role: 'tubing', kind: kind, name: name, top_ft: top, pipe: pipe, in: h.id }, r, sid;
         if (!_blank(spec.bot_ft) && !equip) add.bot_ft = spec.bot_ft;
         r = addString(W0, add, o); if (!r.ok) return r;
@@ -1615,7 +1630,8 @@
         if (says) { own = Object.assign({}, patch); delete own.in; }
         // a new top outside the host is said as that, before the rows are asked whether they can follow
         var cur = _isObj(M) ? _S(M, sid) : null, h0 = says ? patch.in : (cur && cur.in);
-        if (cur && cur.role === 'tubing' && !_blank(h0) && _isObj(patch) && _own(patch, 'top_ft') && _depthOk(patch.top_ft) && h0 !== sid && _S(M, h0)) { var bad0 = _inBad(M, Object.assign({}, cur, { top_ft: patch.top_ft, rows: [] }), h0, o || {}, { top: true }); if (bad0) return bad0; }
+        if (cur && cur.role === 'tubing' && !_blank(h0) && _isObj(patch) && _own(patch, 'top_ft') && _depthOk(patch.top_ft) && h0 !== sid && _S(M, h0)) { var bad0 = _inBad(M, Object.assign({}, cur, { top_ft: patch.top_ft, rows: [] }), h0, o || {}, { top: true }); if (bad0) return bad0;
+            if (Math.abs(patch.top_ft - cur.top_ft) > EPS && _hangItem(cur)) { bad0 = _inValve(_S(M, h0), patch.top_ft, o || {}); if (bad0) return bad0; } }
         var r = _updateOwn(M, sid, own, o); if (!r.ok) return r;
         var s = _S(r.M, sid), hid = says ? (_blank(patch.in) ? null : patch.in) : s.in, look = null, bad;
         if (!says) { if (!hid) return r; look = { top: _own(patch, 'top_ft'), bot: _own(patch, 'bot_ft'), kind: _own(patch, 'kind') }; }

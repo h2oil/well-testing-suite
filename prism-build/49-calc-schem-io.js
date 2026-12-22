@@ -114,7 +114,7 @@
     }
     // the numbers of WTS_schem.innerOf as rows, one list for the report, the sheet and the workbook: {title, rows:[{k: name, t: text, v, dp, u: number, decimals and
     // unit where the row is one number}], notes:[text]}
-    var HOW = { wellhead: 'from the wellhead', sealed: 'in a hang-off that seals the space around it', open: 'in a hang-off that does not seal', none: 'what holds it is not entered' };
+    var HOW = { wellhead: 'from the wellhead', sealed: 'sealed hang-off', open: 'hang-off without a seal', none: 'what holds it is not entered' };
     function innerRows(M, sid, ctx, o) {
         var S = _S(), F = (o && o.fmt) || G.WTS_schem_fmt, s = _string(M, sid), H = s && s.in ? _string(M, s.in) : null, x = H && s.rows.length ? S.innerOf(M, sid, ctx) : null, rows = [], notes = [], P, V, A, fit, sq, D;
         if (!x) return null;
@@ -126,10 +126,10 @@
         function name(id) { var f = S.find(M, id); return f ? f.obj.name + ' (row ' + (f.i + 1) + ')' : ''; }
         if (V) { vol('Liquid in the tubing with the string in', V.liquid_bbl); vol('Pipe metal displaced', V.metal_bbl); } else notes.push(_volWhy(M, s, H));
         txt('Size', _fin(P.od_in) ? odName(P.od_in, F) + (_fin(P.id_in) ? ', ID ' + F.dia(P.id_in) : ', ID not entered') : 'not entered');
-        txt('Hangs', (x.hang.how === 'wellhead' ? '' : 'at ' + F.depth(x.hang.md_ft) + ', ') + HOW[x.hang.how]);
+        txt('Hangs', (x.hang.how === 'wellhead' ? '' : 'at ' + F.depth(x.hang.md_ft) + ', ') + (x.hang.how === 'none' && x.hang.rowId ? ((S.find(M, x.hang.rowId) || { obj: {} }).obj.state === 'unset' ? 'its hang-off is unset' : 'nothing to land in there') : HOW[x.hang.how]));
         txt('Ends', F.depth(D.bot) + (x.belowHost_ft > 1e-6 ? ', ' + F.len(x.belowHost_ft) + ' below ' + H.name : '') + (_fin(x.toTopPerf_ft) ? ', ' + F.len(Math.abs(x.toTopPerf_ft)) + (x.toTopPerf_ft < 0 ? ' below' : ' above') + ' the top perforation' : ''));
         if (fit) txt((_pipeRow(s) || {}).id === fit.rowId ? 'Fit of the pipe' : 'Fit of ' + name(fit.rowId), fit.words + (x.fit.rowId === fit.rowId && _fin(x.fit.clear_in) ? ', ' + F.dia(x.fit.clear_in) + ' to the tightest known bore' : ''));
-        if (x.fit.noOd.length) txt('Fit not checked, no OD entered', x.fit.noOd.slice(0, 6).map(name).join(', ') + (x.fit.noOd.length > 6 ? ' and ' + F.fmt(x.fit.noOd.length - 6, 0, 0) + ' more' : ''));
+        if (x.fit.noOd.length) txt('Fit not checked, no OD entered', (function (n) { return (n.length === 1 ? 'row ' : n.length + ' tools: rows ') + n.slice(0, 6).join(', ') + (n.length > 6 ? ' and ' + (n.length - 6) + ' more' : ''); })(x.fit.noOd.map(function (id) { return S.find(M, id).i + 1; })));      // numbers of the rows of this string: short enough for two columns of a picture
         if (V) {
             vol('Inside the string', V.in_bbl); vol('Between the string and ' + H.name, V.ann_bbl); vol(H.name + ' above the string', V.above_bbl); vol(H.name + ' below the string', V.below_bbl);
             if (V.tail_bbl > 0) vol('Inside the part below ' + H.name + ' (not in the liquid above)', V.tail_bbl);

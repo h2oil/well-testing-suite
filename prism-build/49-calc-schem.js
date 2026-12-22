@@ -219,8 +219,12 @@
         return hit || sid;
     }
     // the row a string inside the tubing hangs by: moving it moves the top of the string, and its end stays
-    function _hangRow(M, f) { var s = f && f.type === 'row' ? _str(M, f.sid) : null, h = s && s.in && f.i === 0 && !_isPipe(f.obj.kind) ? _S().innerOf(M, s.id, null) : null; return !!h && (h.hang.how === 'sealed' || h.hang.how === 'open'); }
-    function _moveRow(M, f, md, o) { return _hangRow(M, f) ? _S().op.updateString(M, f.sid, { top_ft: md }, { fmt: o.fmt, mode: 'fit' }) : _S().op.moveTo(M, f.sid, f.obj.id, md, o); }
+    function _hangRow(M, f) { var s = f && f.type === 'row' ? _str(M, f.sid) : null, h = s && s.in && f.i === 0 && !_isPipe(f.obj.kind) ? _S().innerOf(M, s.id, null) : null; return !!h && h.hang.rowId === f.obj.id && h.hang.how !== 'wellhead'; }
+    function _moveRow(M, f, md, o) {
+        if (!_hangRow(M, f)) return _S().op.moveTo(M, f.sid, f.obj.id, md, o);
+        var r = _S().op.updateString(M, f.sid, { top_ft: md }, { fmt: o.fmt, mode: 'fit' });
+        return r.ok ? { ok: true, M: r.M, sel: [f.obj.id], notes: r.notes } : r;      // the row stays selected, as for every other row that is moved
+    }
     // a string inside the tubing ends in a short joint and its shoe: its long run gives or takes the length, so what ends the string stays together
     function _endAt(M, sid, md) {
         return _S().op.setEnd(M, sid, md, { fmt: _F() });
@@ -1773,7 +1777,7 @@
     function _chHtml(a, w) {
         var F = a.fmt, ui = a.ui, M = a.M(), s = M ? _str(M, w.edit) : null, lu = F.lab('length', 'ft'), su = F.lab('lengthSmall', 'in'), v, H, x, hung;
         if (!s || s.role !== 'tubing') return '<p class="wsb-hint">That string is no longer there.</p>';
-        v = _chShown(F, s); x = s.in ? _S().innerOf(M, s.id, null) : null; hung = x && (x.hang.how === 'sealed' || x.hang.how === 'open');
+        v = _chShown(F, s); x = s.in ? _S().innerOf(M, s.id, null) : null; hung = x && x.hang.how !== 'wellhead' && !!x.hang.rowId;
         H = _hosts(M).filter(function (h) { return h.id !== s.id; });
         var f = function (label, k, ty) { return ui.field(label, _dv(k, v[k]), { k: k, type: ty, maxlength: ty ? 24 : 80, note: '' }); };
         return '<div class="wsb-form" data-wsb-form data-what="edit" data-wsb-key="edit:' + esc(s.id) + '">' + f('Name', 'name') +
@@ -1804,6 +1808,7 @@
             if (r2.ok && s.in) { var again = S.op.updateString(r2.M, s.id, { in: _str(r.M, s.id).in || null }, { fmt: F }); if (!again.ok && again.error.code === 'OVERLAP') r2 = again; }      // a new end can meet another string in there
             r = r2.ok ? { ok: true, M: r2.M, sel: [s.id], notes: r.notes.concat(r2.notes) } : r2;
         }
+        if (!r.ok && ch('top') && r.error.code === 'BAD_DEPTH') { no('top', r.error.text); return; }
         if (a.commit(r, 'Change ' + s.name)) a.close();
     }
     function _addHtml(a, what) {
@@ -2107,7 +2112,7 @@
         if (!_nested(M) || !IO || typeof IO.innerRows !== 'function') return '';
         return M.strings.filter(function (s) { return !!s.in && s.rows.length; }).map(function (s) {
             var t = IO.innerRows(M, s.id, _ctx(), { fmt: F });
-            return t ? '<div class="rbox"><div class="rbox-title">' + esc(t.title) + '</div>' + t.rows.map(function (r) { return _rrow(r.k, r.t); }).join('') + t.notes.map(function (x) { return '<div class="wsb-cap">' + esc(x) + '</div>'; }).join('') + '</div>' : '';
+            return t ? '<div class="rbox"><div class="rbox-title">' + esc(t.title) + '</div>' + t.rows.map(function (r) { return _rrow(r.k, r.t); }).join('') + (t.notes.length ? '<div class="wsb-cap"><b>Notes</b> ' + esc(t.notes.join(' ')) + '</div>' : '') + '</div>' : '';      // a Notes box: the reports take it, a caption they do not
         }).join('');
     }
     // a short code of everything stored of the well, so that a change that is in no table of the report (a grade, a serial number, a note) still changes the report, its
