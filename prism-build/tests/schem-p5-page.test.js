@@ -1,6 +1,8 @@
 // Release 6.0 lane P5 — the Assemblies view (prism-build/49-calc-schem-ui-shop.js) in the app, and the pictures of the records.
 //   SU1  registered before the shell and kept by it; an empty list; a record made, typed (preview, then apply) and undone; nothing stored by looking
 //   SU2  fields: Metric and decimal comma read exactly, a unit typed with the number, a refused value stays with its reason; a select follows an undo
+//   SU2c a refused value stays with its reason until it is corrected; what the delete question says about serial numbers
+//   SU3b a release taken back by Undo is journalled; a released record shows its release; a rise is no pass
 //   SU3  release: the form, the lock (no field left), one journal entry, viewing a release; delete asks
 //   SU4  hostile text escaped in the view; Metric shows no imperial token; every field and button has a name; no pinned wording
 //   SU5  pictures: only a valid JPEG of the right name is stored; the model holds the name; project round trip into an empty device; New removes them; a
@@ -51,6 +53,23 @@ module.exports = [
     assert.deepStrictEqual(t('pup joint 3,5 metres, 2 landing nipple, pup joint, length 2,25 m'), [['pup', 3.5], ['nipple', null], ['nipple', null], ['pup', 2.25]]);
     const id = rec(app).rows[0].id; assert.strictEqual(fld(app, 'row|' + id + '|len_ft|length').value, '3,5'); set(app, 'row|' + id + '|meas_ft|length', '3,05'); assert.strictEqual(rec(app).rows[0].meas_ft, 3.05 / FT); assert.ok(/0,45/.test(view(app).textContent)); set(app, 'row|' + id + '|meas_ft|length', '3.05'); assert.strictEqual(rec(app).rows[0].meas_ft, 3.05 / FT, 'refused or read the same, never 305');
     act(app, 'pane', 'tested'); act(app, 'tadd'); set(app, 'rec||lim_pct|num', '1,5'); assert.strictEqual(rec(app).lim_pct, 1.5); assert.strictEqual(fld(app, 'rec||lim_pct|num').value, '1,5'); errs(app, assert);
+  } },
+  { name: 'SU2c a refused value stays until it is corrected; ID and OD; the delete question', wp: 'WSB-P5', run(app, assert) {
+    open(app); make(app); const [a, b] = rec(app).rows.map((r) => r.id), at = 'row|' + a + '|meas_ft|length', err = () => fld(app, at).parentNode.querySelector('.wsa-e').textContent;
+    set(app, at, '1o.5'); assert.ok(/not a number/.test(err())); set(app, 'row|' + b + '|serial|text', 'S9'); assert.strictEqual(rec(app).rows[1].serial, 'S9');
+    assert.deepStrictEqual([fld(app, at).value, fld(app, at).getAttribute('aria-invalid')], ['1o.5', 'true']); assert.ok(/not a number/.test(err())); act(app, 'pane', 'made'); act(app, 'pane', 'released'); assert.ok(/1 typed value was not accepted/.test(view(app).textContent) && /Measured length of item 1/.test(view(app).textContent));
+    act(app, 'pane', 'items'); assert.strictEqual(fld(app, at).value, '1o.5'); set(app, at, ''); assert.deepStrictEqual([fld(app, at).value, fld(app, at).getAttribute('aria-invalid'), err()], ['', null, ''], 'corrected to what is stored'); set(app, at, '-3'); set(app, at, '10.5'); assert.strictEqual(rec(app).rows[0].meas_ft, 10.5); assert.strictEqual(err(), '');
+    set(app, at, '99999999'); assert.ok(/between 0 and/.test(err())); act(app, 'back'); act(app, 'open', rec(app).id); assert.strictEqual(fld(app, at).value, '10.5', 'closing the record drops it');
+    act(app, 'row', a); set(app, 'row|' + a + '|od_in|size', '3.5'); set(app, 'row|' + a + '|id_in|size', '4'); assert.ok(/not smaller than the OD/.test(view(app).querySelector('.wsa-det').textContent)); set(app, 'row|' + a + '|serial|text', 's9'); assert.ok(/2 items have a serial number that is used twice/.test(view(app).querySelector('.wsa-open').textContent));
+    const S = app.win.WTS_schem; let r = S.op.addString(M(app), { role: 'tubing', name: 'Work string' }); assert.ok(r.ok, JSON.stringify(r.error)); P(app).commit(r, 'string'); const sid = M(app).strings[0].id; P(app).commit(N(app).insert(M(app), rec(app).id, sid, null, {}), 'in'); app.flush(20);
+    act(app, 'back'); act(app, 'del', rec(app).id); assert.ok(/Its rows stay in Work string and get 2 serial numbers back/.test(view(app).textContent), view(app).textContent); act(app, 'del2'); assert.deepStrictEqual(plain(M(app).strings[0].rows.map((x) => [x.serial || '', x.grp || ''])), [['s9', ''], ['S9', ''], ['', '']]); errs(app, assert);
+  } },
+  { name: 'SU3b a release taken back by Undo, a released record changed outside, a rise', wp: 'WSB-P5', run(app, assert) {
+    open(app); make(app); act(app, 'pane', 'tested'); act(app, 'tadd'); set(app, 'rec||lim_pct|num', '1'); set(app, 'test|t1|p_psi|pressure', '500'); set(app, 'test|t1|end_psi|pressure', '5000'); assert.ok(/rise over 1 %/.test(view(app).textContent) && !/within 1 %/.test(view(app).textContent));
+    const J = () => app.win.WTS_audit.list({ kind: 'well' }).map((e) => e.text), rel = () => { act(app, 'pane', 'released'); app.input(fld(app, 'form||by|text'), 'K. Brown'); app.input(fld(app, 'form||role|text'), 'Supervisor'); act(app, 'rel'); return rec(app).rels[0].fp; };
+    const f1 = rel(), n = J().length; P(app).undo(); app.flush(20); assert.strictEqual(rec(app).state, 'draft'); assert.strictEqual(J().length, n + 1); assert.ok(/Rev A.*taken back/.test(J()[n]) && J()[n].includes(f1) && !/Brown/.test(J()[n])); assert.ok(/taken back/.test(view(app).textContent));
+    P(app).redo(); app.flush(20); assert.strictEqual(rec(app).state, 'released'); assert.strictEqual(J().length, n + 2); P(app).undo(); app.flush(20); assert.strictEqual(J().length, n + 3); act(app, 'pane', 'items'); set(app, 'row|r1|serial|text', 'Q'); const f2 = rel(); assert.notStrictEqual(f1, f2); assert.strictEqual(J().length, n + 4);
+    const X = plain(JSON.parse(raw(app))); X.asm[0].rows[0].serial = 'TAMPERED'; app.win.WTS_lsSet(KEY, JSON.stringify(X)); P(app).view('drawing'); P(app).view('assemblies'); app.flush(20); app.win.WTS_schem_ext.shop.test.open(X.asm[0].id, 'items'); app.flush(20); assert.ok(!/TAMPERED/.test(view(app).textContent)); assert.ok(/changed outside this page/.test(view(app).textContent)); errs(app, assert);
   } },
   { name: 'SU3 release, lock, journal, viewing a release, delete asks', wp: 'WSB-P5', run(app, assert) {
     open(app); make(app); const n0 = app.win.WTS_audit.list({ kind: 'well' }).length; act(app, 'pane', 'released'); act(app, 'rel'); assert.ok(/who releases/.test(view(app).textContent)); assert.strictEqual(rec(app).state, 'draft');

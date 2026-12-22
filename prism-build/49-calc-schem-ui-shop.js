@@ -27,11 +27,14 @@
     var S0 = G.WTS_schem;
     if (!S0 || !S0.FEATURES || S0.FEATURES.shop !== true) return;
 
-    var ST = { id: null, pane: 'items', row: null, rel: null, ask: null, more: false, text: '', pend: null, pv: null, filter: '', form: null, put: null, busy: false, msg: null };
+    var ST = { id: null, pane: 'items', row: null, rel: null, ask: null, more: false, text: '', pend: null, pv: null, filter: '', form: null, put: null, busy: false, msg: null,
+               bad: {},          // refused entries by field address: {t: as typed, e: the reason, l: the field}; kept until corrected or the record is closed
+               mine: [] };       // releases made in this session: an Undo that takes one back is journalled
     var PANES = [['items', 'Items'], ['made', 'Make-up'], ['drifted', 'Drift'], ['tested', 'Tests'], ['more', 'Pictures, notes'], ['well', 'In the well'], ['released', 'Release']];
 
     function _N() { return G.WTS_schem_shop; }
     function _fin(v) { return typeof v === 'number' && isFinite(v); }
+    function _own(o, k) { return Object.prototype.hasOwnProperty.call(o, k); }
     function esc(s) { return String(s == null ? '' : s).replace(/[&<>"']/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]; }); }
     function _plural(n, one, many) { return n + ' ' + (n === 1 ? one : many); }
     function _doc() { return (typeof document !== 'undefined' && document) ? document : null; }
@@ -70,9 +73,10 @@
         o = o || {};
         var cat = at.split('|')[3], txt = (cat === 'text' || cat === 'date') ? (v || '') : _cell(F, v, cat);
         if (o.ro) return '<span class="wsa-ro">' + esc(o.show != null ? o.show : (txt === '' ? DASH : txt)) + '</span>';
+        var q = _own(ST.bad, at) ? ST.bad[at] : null; if (q) txt = q.t;
         if (cat === 'date') return '<input type="date" class="wsb-in" data-at="' + esc(at) + '" aria-label="' + esc(o.aria) + '" value="' + esc(txt) + '" max="2999-12-31">';
         return '<input type="text" class="wsb-in' + (cat !== 'text' ? ' wsa-num' : '') + '" data-at="' + esc(at) + '" data-no-decimal-comma autocomplete="off" autocapitalize="' + (o.caps || 'off') + '" spellcheck="false"' + (cat !== 'text' ? ' inputmode="decimal"' : '') +
-            ' maxlength="' + (o.max || (cat === 'text' ? 80 : 24)) + '" aria-label="' + esc(o.aria) + '"' + (o.ph ? ' placeholder="' + esc(o.ph) + '"' : '') + ' value="' + esc(txt) + '"><span class="wsa-e">' + esc(o.warn || '') + '</span>';
+            ' maxlength="' + (o.max || (cat === 'text' ? 80 : 24)) + '" aria-label="' + esc(o.aria) + '"' + (o.ph ? ' placeholder="' + esc(o.ph) + '"' : '') + (q ? ' aria-invalid="true"' : '') + ' value="' + esc(txt) + '"><span class="wsa-e' + (q ? ' wsa-bad' : '') + '">' + esc(q ? q.e : (o.warn || '')) + '</span>';
     }
     function _sel(at, v, opts, o) {
         if (o.ro) { var s = opts.filter(function (x) { return x[0] === v; })[0]; return '<span class="wsa-ro">' + esc(s && v ? s[1] : DASH) + '</span>'; }
@@ -88,6 +92,19 @@
     function _mark(kind, t) { return '<span class="wsa-m wsa-' + kind + '">' + ({ ok: '\u2713 ', bad: '\u2717 ', warn: '\u26a0 ' }[kind] || '') + esc(t) + '</span>'; }
     function _badge(x) { return x.state === 'released' ? '<span class="wsa-b wsa-b-r">Released, Rev ' + esc(x.rev) + '</span>' : '<span class="wsa-b">' + (x.rev ? 'Draft for Rev ' + esc(_N().nextRev(x)) : 'Draft') + '</span>'; }
 
+    // what the delete of a record does to its rows in a string: asked of the delete itself
+    function _leaves(M, x) {
+        var r = _N().remove(M, x.id); if (!r.ok || !r.at.length) return '';
+        return ' Its rows stay in ' + esc(r.at[0]) + (r.back ? ' and get ' + esc(_plural(r.back, 'serial number', 'serial numbers')) + ' back' : '') + '.' + (r.lost.length ? ' <b>No row there for the serial numbers ' + esc(r.lost.join(', ')) + ': they are deleted with the record.</b>' : '');
+    }
+    // the refused entries that are still to be corrected on this record
+    function _refused(cur) {
+        return Object.keys(ST.bad).filter(function (k) {
+            var p = k.split('|'); if (p[0] === 'put') return false;
+            return !p[1] || p[0] === 'sign' || cur.rows.concat(cur.tests, cur.funcs, cur.pics).some(function (y) { return y.id === p[1]; });
+        }).map(function (k) { return ST.bad[k].l; });
+    }
+
     // ── the list ───────────────────────────────────────────────────────────────────────────────────────────
     function _listHtml(a) {
         var N = _N(), F = a.fmt, M = a.M(), L = M ? N.list(M) : [], sel = a.sel(), s = a.sid(), f = M && sel.length ? sel.filter(function (id) { var q = G.WTS_schem.find(M, id); return q && q.type === 'row' && q.sid === s; }).length : 0;
@@ -99,9 +116,10 @@
         if (L.length > 6 || ST.filter) h += '<div class="wsa-filter">' + '<input type="text" class="wsb-in" data-at="filter|||" data-no-decimal-comma autocomplete="off" maxlength="60" aria-label="Find a record by number, name or serial number" placeholder="Find by number, name or serial number" value="' + esc(ST.filter) + '"></div>';
         var q = ST.filter.toLowerCase().trim(), V = L.filter(function (x) { return !q || (N.code(x) + ' ' + x.name + ' ' + x.rows.map(function (r) { return (r.serial || '') + ' ' + (r.partNo || ''); }).join(' ')).toLowerCase().indexOf(q) !== -1; });
         if (!V.length) return h + '<p class="wsb-hint">No record matches \u201c' + esc(ST.filter) + '\u201d.</p>';
+        var dup = N.serials(M);
         return h + _grid('wsa-recs', ['No.', 'Name', 'Pipe', 'State', 'Items', 'Length (' + F.lab('length', 'ft') + ')', 'In the well', ''], V.map(function (x) {
-            var Z = N.sums(x), w = N.where(M, x.id)[0], st = N.stage(x);
-            if (ST.ask === x.id) return '<div class="wsa-r wsa-ask" data-wsb-key="ask:' + x.id + '"><div class="wsa-wide">Delete ' + esc(N.code(x)) + ' \u201c' + esc(x.name) + '\u201d' + (x.rels.length ? ' with its ' + _plural(x.rels.length, 'release', 'releases') : '') + '? Its number is not used again.</div><div class="wsa-acts">' + _btn('Delete', 'sh-del2', { v: x.id, cls: 'wsa-danger' }) + _btn('Keep it', 'sh-del0', { v: x.id }) + '</div></div>';
+            var Z = N.sums(x), w = N.where(M, x.id)[0], st = N.stage(x, { dup: dup[x.id] });
+            if (ST.ask === x.id) return '<div class="wsa-r wsa-ask" data-wsb-key="ask:' + x.id + '"><div class="wsa-wide">Delete ' + esc(N.code(x)) + ' \u201c' + esc(x.name) + '\u201d' + (x.rels.length ? ' with its ' + _plural(x.rels.length, 'release', 'releases') : '') + '? Its number is not used again.' + _leaves(M, x) + '</div><div class="wsa-acts">' + _btn('Delete', 'sh-del2', { v: x.id, cls: 'wsa-danger' }) + _btn('Keep it', 'sh-del0', { v: x.id }) + '</div></div>';
             return '<div class="wsa-r" data-wsb-key="rec:' + x.id + '">' + _c('No.', '<button type="button" class="wsb-lnk" data-act="sh-open" data-v="' + x.id + '" aria-label="Open ' + esc(N.code(x)) + '">' + esc(N.code(x)) + '</button>') + _c('Name', '<b>' + esc(x.name) + '</b>') + _c('Pipe', esc(N.pipeText(x.pipe))) +
                 _c('State', _badge(x) + (x.state === 'draft' && st ? '<span class="wsa-sub">' + esc(N.STEPS[st]) + '</span>' : '')) + _c('Items', esc(String(Z.items)), 'n') + _c('Length (' + F.lab('length', 'ft') + ')', esc((Z.nom ? '\u2248 ' : '') + F.fmt(F.dv(Z.len_ft, 'length'), 2, 2)), 'n') +
                 _c('In the well', w ? esc(w.name + ', ' + F.depth(w.top_ft)) + (N.differs(M, x.id, w.sid).length ? ' ' + _mark('warn', 'differs') : '') : DASH) +
@@ -157,7 +175,7 @@
         var fl = function (l, k, c, o) { return _f(l, _in(F, at(k, c), r[k], Object.assign({ aria: l + of }, o || {}))); };
         return '<div class="wsa-det" data-wsb-key="det:' + r.id + '"><div class="wsa-acts">' + _btn('\u2191 Up', 'sh-up', { v: r.id, disabled: i === 0, aria: 'Move item ' + (i + 1) + ' up' }) + _btn('\u2193 Down', 'sh-down', { v: r.id, disabled: i === x.rows.length - 1, aria: 'Move item ' + (i + 1) + ' down' }) +
             _btn('Duplicate', 'sh-dup', { v: r.id, aria: 'Duplicate item ' + (i + 1) }) + _btn('Delete item', 'sh-rdel', { v: r.id, cls: 'wsa-danger', aria: 'Delete item ' + (i + 1) }) + _btn('Close', 'sh-row', { v: r.id, aria: 'Close the details' }) + '</div><div class="wsa-fs">' +
-            fl('Name', 'name', 'text', { caps: 'sentences' }) + fl('OD (' + su + ')', 'od_in', 'size') + fl('ID (' + su + ')', 'id_in', 'size') + fl('Weight (' + F.lab('linearMass', 'lb/ft') + ')', 'wt_ppf', 'linearMass') + fl('Grade', 'grade', 'text', { caps: 'characters' }) +
+            fl('Name', 'name', 'text', { caps: 'sentences' }) + fl('OD (' + su + ')', 'od_in', 'size') + fl('ID (' + su + ')', 'id_in', 'size', { warn: _fin(r.od_in) && _fin(r.id_in) && r.id_in >= r.od_in ? 'not smaller than the OD' : '' }) + fl('Weight (' + F.lab('linearMass', 'lb/ft') + ')', 'wt_ppf', 'linearMass') + fl('Grade', 'grade', 'text', { caps: 'characters' }) +
             fl('Top end', 'topEnd', 'text') + fl('Bottom end', 'botEnd', 'text') + fl('Material', 'material', 'text', { caps: 'characters' }) + fl('Certificate no.', 'cert', 'text', { caps: 'characters' }) + fl('Own drift (' + su + ')', 'dfto_in', 'size') + fl('Note', 'note', 'text', { caps: 'sentences', max: 300 }) + '</div></div>';
     }
     function _made(a, x, ro) {
@@ -194,7 +212,7 @@
             var d = q.drop_psi === null ? DASH : (q.drop_psi < 0 ? 'rise ' : '') + P(Math.abs(q.drop_psi)) + ' ' + pu + ' (' + F.fmt(Math.abs(q.drop_pct), 2, 2) + ' %)';
             return '<div class="wsa-r" data-wsb-key="t:' + t.id + '">' + _c('Test', _in(F, at('name', 'text'), t.name, { ro: ro, aria: 'Name' + of, caps: 'sentences' })) + _c('Side', _sel(at('side', 'text'), t.side, N.SIDES, { ro: ro, aria: 'Side' + of })) + _c('Pressure (' + pu + ')', _in(F, at('p_psi', 'pressure'), t.p_psi, { ro: ro, show: P(t.p_psi), aria: 'Test pressure' + of })) +
                 _c('Hold (min)', _in(F, at('hold_min', 'num'), t.hold_min, { ro: ro, aria: 'Hold time in minutes' + of })) + _c('End pressure (' + pu + ')', _in(F, at('end_psi', 'pressure'), t.end_psi, { ro: ro, show: P(t.end_psi), aria: 'End pressure' + of })) + _c('Drop', '<span class="wsa-ro">' + esc(d) + '</span>') + _c('Date', _in(F, at('date', 'date'), t.date, { ro: ro, aria: 'Date' + of })) +
-                _c('Result', q.verdict === 'pass' ? _mark('ok', 'within ' + F.fmt(x.lim_pct, 0, 2) + ' %') : (q.verdict === 'fail' ? _mark('bad', 'over ' + F.fmt(x.lim_pct, 0, 2) + ' %') : (q.drop_psi === null ? DASH : '<span class="wsa-sub">no limit set</span>'))) + '<div class="wsa-acts">' + (ro ? '' : _btn('Delete', 'sh-tdel', { v: t.id, aria: 'Delete pressure test ' + (i + 1) })) + '</div></div>';
+                _c('Result', q.verdict === 'pass' ? _mark('ok', 'within ' + F.fmt(x.lim_pct, 0, 2) + ' %') : (q.verdict === 'fail' ? _mark('bad', 'over ' + F.fmt(x.lim_pct, 0, 2) + ' %') : (q.verdict === 'rise' ? _mark('warn', 'rise over ' + F.fmt(x.lim_pct, 0, 2) + ' %: check the entry') : (q.drop_psi === null ? DASH : '<span class="wsa-sub">no limit set</span>')))) + '<div class="wsa-acts">' + (ro ? '' : _btn('Delete', 'sh-tdel', { v: t.id, aria: 'Delete pressure test ' + (i + 1) })) + '</div></div>';
         }));
         h += '<div class="wsa-sech"><h4 class="wsa-h4">Function tests</h4>' + (ro ? '' : _btn('Add a function test', 'sh-fadd')) + '</div>';
         h += !x.funcs.length ? '<p class="wsb-hint">None entered.</p>' : _grid('wsa-funcs', ['Test', 'Result', 'Remark', ''], x.funcs.map(function (t, i) {
@@ -236,14 +254,16 @@
         }).join('') + '<p class="wsb-hint">Serial numbers stay on the record; the rows in the string carry the number ' + esc(N.code(x)) + ' as their group.</p>';
         var T = (M.strings || []); if (!T.length) return '<p class="wsb-hint">There is no string in the schematic yet. Start one in the drawing, then put the assembly into it here.</p>';
         var p = ST.put || (ST.put = { sid: a.sid(), md: '' }); if (!T.some(function (s) { return s.id === p.sid; })) p.sid = a.sid() || T[0].id;
+        var pb = _own(ST.bad, 'put|md||') ? ST.bad['put|md||'] : null;
         return '<p>Put the ' + esc(_plural(x.rows.length, 'item', 'items')) + ' of ' + esc(N.code(x)) + ' into a string as one group.</p>' + (x.state === 'draft' ? '<div class="wsa-v">' + _mark('warn', 'The record is a draft. A later change to it is reported here, and the string can be made as the record again.') + '</div>' : '') + '<div class="wsa-fs">' +
-            _f('String', _sel('put|sid||', p.sid, T.map(function (s) { return [s.id, s.name]; }), { aria: 'String the assembly goes into' })) + _f('Top of the assembly at (' + lu + ')', '<input type="text" class="wsb-in wsa-num" data-at="put|md||" data-no-decimal-comma autocomplete="off" inputmode="decimal" maxlength="24" aria-label="Measured depth of the top of the assembly" value="' + esc(p.md) + '"><span class="wsa-e"></span>') + '</div><div class="wsa-acts">' +
+            _f('String', _sel('put|sid||', p.sid, T.map(function (s) { return [s.id, s.name]; }), { aria: 'String the assembly goes into' })) + _f('Top of the assembly at (' + lu + ')', '<input type="text" class="wsb-in wsa-num" data-at="put|md||" data-no-decimal-comma autocomplete="off" inputmode="decimal" maxlength="24" aria-label="Measured depth of the top of the assembly" value="' + esc(p.md) + '"' + (pb ? ' aria-invalid="true"' : '') + '><span class="wsa-e' + (pb ? ' wsa-bad' : '') + '">' + esc(pb ? pb.e : '') + '</span>') + '</div><div class="wsa-acts">' +
             _btn('Put it at this depth', 'sh-put', { v: 'md', pri: true, disabled: !x.rows.length }) + _btn('Put it below the last row', 'sh-put', { v: 'end', disabled: !x.rows.length }) + '</div>';
     }
     function _release(a, x, cur) {
         var N = _N(), h = '', fm = ST.form || (ST.form = { by: '', role: '', date: _today() }), open = [];
         if (cur.state === 'draft') {
-            N.steps(cur).slice(0, 4).forEach(function (s) { s.open.forEach(function (t) { open.push(s.name + ': ' + t); }); });
+            var ref = _refused(cur); if (ref.length) h += '<div class="wsa-v">' + _mark('warn', _plural(ref.length, 'typed value was', 'typed values were') + ' not accepted and ' + (ref.length === 1 ? 'is' : 'are') + ' not on the record: ' + ref.join('; ') + '.') + '</div>';
+            N.steps(cur, { dup: N.serials(a.M(), cur.id) }).slice(0, 4).forEach(function (s) { s.open.forEach(function (t) { open.push(s.name + ': ' + t); }); });
             h += '<p>A release locks the record as <b>Rev ' + esc(N.nextRev(cur)) + '</b> and gives it a fingerprint. To change it later, start the next revision.</p>' + (open.length ? '<div class="wsa-v">' + _mark('warn', _plural(open.length, 'point is', 'points are') + ' still open. They are kept with the release:') + '<ul>' + open.map(function (t) { return '<li>' + esc(t) + '</li>'; }).join('') + '</ul></div>' : '<div class="wsa-v">' + _mark('ok', 'Every step is complete.') + '</div>') +
                 '<div class="wsa-fs">' + _f('Released by', _in(a.fmt, 'form||by|text', fm.by, { aria: 'Released by', caps: 'words', max: 60 })) + _f('Role', _in(a.fmt, 'form||role|text', fm.role, { aria: 'Role of the person who releases', caps: 'sentences', max: 60, ph: 'workshop supervisor' })) + _f('Date', _in(a.fmt, 'form||date|date', fm.date, { aria: 'Release date' })) + '</div><div class="wsa-acts">' + _btn('Release as Rev ' + N.nextRev(cur), 'sh-rel', { pri: true, disabled: !cur.rows.length }) + '</div>';
         } else h += '<p>The record is released and locked. Start the next revision to change it; the release is kept.</p><div class="wsa-acts">' + _btn('Start Rev ' + N.nextRev(cur), 'sh-rev', { pri: true }) + '</div>';
@@ -256,11 +276,12 @@
     }
     function _qr(x, i) { var Q = G.WTS_qr, m = _feature('qr') && Q ? Q.encode(_N().qrText(x, i), { ec: 'M' }) : null; return m ? '<div class="wsa-qr">' + Q.svg(m, 74, { title: _N().qrText(x, i) }) + '</div>' : ''; }
     function _recHtml(a, cur) {
-        var N = _N(), old = ST.rel !== null ? N.released(cur, ST.rel) : null, x = old || cur, ro = !!old || cur.state === 'released', T = N.steps(cur), done = {}, left = {};
+        var N = _N(), old = ST.rel !== null ? N.released(cur, ST.rel) : null, x = old || cur, ro = !!old || cur.state === 'released', T = N.steps(cur, { dup: N.serials(a.M(), cur.id) }), wrong = N.altered(a.M(), cur.id), done = {}, left = {};
         T.forEach(function (s) { done[s.key] = s.done; left[s.key] = s.open.length; });
         var h = '<div class="wsa-top"><div class="wsa-id">' + _qr(cur, old ? ST.rel : undefined) + '<div><button type="button" class="wsb-btn" data-act="sh-back">\u2039 All records</button><h3 class="wsa-h">' + esc(N.code(cur)) + ' <span class="wsa-nm">' + esc(x.name) + '</span></h3>' + _badge(cur) + '</div></div><div class="wsa-acts">' +
             _btn('Print sheet', 'sh-print', { v: old ? ST.rel : '' }) + _btn('Workbook (.xlsx)', 'sh-book', { v: old ? ST.rel : '' }) + _btn('Copy', 'sh-copy', { v: cur.id, aria: 'Copy this record' }) + _btn('Keep in the library', 'sh-keep', { title: 'Keep the items as a pattern on this device', disabled: !x.rows.length }) + '</div></div>';
         if (_feature('pictures') && x.pics.length && N.pics.ready() && x.pics.some(function (p) { return !N.pics.get(p.id); })) h += '<div class="wsa-v">' + _mark('warn', 'Some pictures of this record are not on this device: a project saved here does not carry them.') + '</div>';
+        if (wrong) h += '<div class="wsa-v">' + _mark('bad', wrong) + '</div>';
         if (ST.msg) h += '<div class="wsa-v" role="status">' + _mark(ST.msg.kind, ST.msg.text) + (ST.msg.act ? ' ' + _btn(ST.msg.act[1], ST.msg.act[0]) : '') + '</div>';
         if (old) h += '<div class="wsa-ban">This is Rev ' + esc(x.rev) + ' as released on ' + esc(cur.rels[ST.rel].date) + '. ' + _btn('Back to the record', 'sh-cur') + '</div>';
         else if (ro) h += '<div class="wsa-ban">Released as Rev ' + esc(cur.rev) + ' and locked. ' + _btn('Start Rev ' + N.nextRev(cur), 'sh-rev') + '</div>';
@@ -327,6 +348,7 @@
     function _err(el, text) {
         var c = el.closest('.wsa-c, .wsa-f'), n = c ? c.querySelector('.wsa-e') : null;
         el.setAttribute('aria-invalid', 'true');
+        ST.bad[el.getAttribute('data-at')] = { t: String(el.value), e: text, l: el.getAttribute('aria-label') || '' };
         if (n) { n.textContent = text; n.classList.add('wsa-bad'); }
     }
     function _commit(a, r, label, el) {
@@ -339,7 +361,7 @@
     function _change(a, el) {
         var N = _N(), F = a.fmt, p = el.getAttribute('data-at').split('|'), w = p[0], id = p[1], k = p[2], cat = p[3], M = a.M(), v = el.value, r = null, lab = '', cur = ST.id ? N.get(M, ST.id) : null, o = {};
         if (w === 'filter') { ST.filter = String(v).slice(0, 60); _paint(a, el); return; }
-        if (w === 'put') { ST.put = ST.put || {}; ST.put[id] = String(v); return; }
+        if (w === 'put') { ST.put = ST.put || {}; ST.put[id] = String(v); delete ST.bad['put|md||']; return; }
         if (w === 'form') { ST.form = ST.form || {}; ST.form[k] = String(v); return; }
         if (w === 'file') { _files(a, el); return; }
         if (w === 'kept') { if (v) _fromLib(a, v); el.value = ''; return; }
@@ -354,14 +376,15 @@
         if (cat === 'long') { if (v === cur.note) return; _commit(a, N.update(M, cur.id, { note: v }), 'Notes of ' + c, el); return; }
         var R = _read(F, v, cat);
         if (R.err) { _err(el, R.err); return; }
+        delete ST.bad[el.getAttribute('data-at')];
         el.removeAttribute('aria-invalid'); var e = (el.closest('.wsa-c, .wsa-f') || el).querySelector('.wsa-e'); if (e) { e.textContent = ''; e.classList.remove('wsa-bad'); }
         o[k] = R.v;
         if (w === 'row') {
             var row = cur.rows.filter(function (y) { return y.id === id; })[0]; if (!row) return;
             if (k === 'len_ft') {
                 if (R.v === null) { _err(el, 'An item needs a length.'); return; }
-                if (!row.lenNom && Math.abs(R.v - row.len_ft) <= 1e-9 * Math.max(1, row.len_ft)) return;
-            } else if ((R.v === null || R.v === '') ? !row[k] : (_fin(R.v) && _fin(row[k]) ? Math.abs(R.v - row[k]) <= 1e-9 * Math.max(1, row[k]) : R.v === row[k])) return;
+                if (!row.lenNom && Math.abs(R.v - row.len_ft) <= 1e-9 * Math.max(1, row.len_ft)) { _paint(a); return; }
+            } else if ((R.v === null || R.v === '') ? !row[k] : (_fin(R.v) && _fin(row[k]) ? Math.abs(R.v - row[k]) <= 1e-9 * Math.max(1, row[k]) : R.v === row[k])) { _paint(a); return; }
             r = N.setRow(M, cur.id, id, o, { fmt: F }); lab = c + ': ' + (WHAT[k] || k) + ' of ' + row.name;
         } else if (w === 'conn') { r = N.setConn(M, cur.id, id, o); lab = c + ': make-up torque'; }
         else if (w === 'mk') { r = N.update(M, cur.id, { mk: o }); lab = c + ': make-up'; }
@@ -388,9 +411,9 @@
         } else { ST.pend = P.ok ? t : null; ST.pv = P.lines; }
         _paint(a);
     }
-    function _forget() { ST.id = null; ST.pane = 'items'; ST.row = null; ST.rel = null; ST.ask = null; ST.text = ''; ST.pend = null; ST.pv = null; ST.form = null; ST.put = null; ST.msg = null; ST.filter = ''; }
+    function _forget() { ST.id = null; ST.pane = 'items'; ST.row = null; ST.rel = null; ST.ask = null; ST.text = ''; ST.pend = null; ST.pv = null; ST.form = null; ST.put = null; ST.msg = null; ST.filter = ''; ST.bad = {}; ST.mine = []; }
     if (_doc() && typeof document.addEventListener === 'function') ['wts:project-new', 'wts:project-loaded'].forEach(function (t) { document.addEventListener(t, _forget); });
-    function _open(a, id, pane) { ST.id = id; ST.pane = pane || 'items'; ST.row = null; ST.rel = null; ST.ask = null; ST.text = ''; ST.pend = null; ST.pv = null; ST.form = null; ST.put = null; ST.msg = null; _paint(a); }
+    function _open(a, id, pane) { ST.id = id; ST.pane = pane || 'items'; ST.row = null; ST.rel = null; ST.ask = null; ST.text = ''; ST.pend = null; ST.pv = null; ST.form = null; ST.put = null; ST.msg = null; ST.bad = {}; _paint(a); }
     function _made2(a, r, label) { if (!_commit(a, r, label)) return; _open(a, r.id); }
     function _pipeNow(a) { var M = a.M(), s = null; (M && M.strings || []).forEach(function (q) { if (q.id === a.sid() && q.role === 'tubing') s = q; }); return s ? s.pipe : null; }
     function _fromLib(a, id) { var it = null; try { it = G.WTS_schem_lib.userLib.get(id); } catch (e) { it = null; } if (!it) return; _made2(a, _N().create(a.M(), { name: it.name, rows: it.rows, pipe: _pipeNow(a) }), 'New assembly record from the library'); }
@@ -433,9 +456,23 @@
         return true;
     }
     function _put(a, cur, v, btn) {
+        delete ST.bad['put|md||'];
         var N = _N(), F = a.fmt, M = a.M(), p = ST.put || {}, md = null, R, el = btn.closest('.wsa-pane').querySelector('[data-at="put|md||"]');
         if (v === 'md') { R = _read(F, el ? el.value : '', 'length'); if (R.err || R.v === null) { _err(el, R.err || 'Enter the depth of the top of the assembly.'); return; } md = R.v; }
         if (_commit(a, N.insert(M, cur.id, p.sid || a.sid(), md, { mode: M.view && M.view.keep === false ? 'push' : 'fit', fmt: F }), 'Put ' + N.code(cur) + ' into the string', el)) ST.put = null;
+    }
+    function _journal(text) { try { if (G.WTS_audit && typeof G.WTS_audit.append === 'function') G.WTS_audit.append({ kind: 'well', route: 'schematic', text: text }); } catch (e) { /* the journal is not loaded */ } }
+    // after a change of the model: a release made here that the page's Undo took back (or Redo brought back) is said in the journal too, because
+    // its sheet may be printed already and the next release takes the same letter
+    function _taken(a) {
+        var N = _N(), M = a.M(); if (!ST.mine.length || !N) return;
+        ST.mine.forEach(function (m) {
+            var x = M ? N.get(M, m.id) : null; if (!x) return;                 // the whole record is gone: that is no release taken back
+            var on = x.rels.some(function (r) { return r.fp === m.fp; }); if (on === !m.gone) return;
+            m.gone = !on;
+            _journal('Rev ' + m.rev + ' of assembly record ' + m.code + (on ? ' is released again (Redo)' : ' was taken back (Undo)') + ', fingerprint ' + m.fp);
+            if (ST.id === m.id) ST.msg = on ? { kind: 'ok', text: 'Rev ' + m.rev + ' is released again, fingerprint ' + m.fp + '.' } : { kind: 'warn', text: 'The release of Rev ' + m.rev + ' was taken back. A sheet printed from it, fingerprint ' + m.fp + ', is not valid: the next release is Rev ' + N.nextRev(x) + ' again, with another fingerprint.' };
+        });
     }
     function _doRelease(a, cur) {
         var N = _N(), f = ST.form || {}, r = N.release(a.M(), cur.id, f), x, l;
@@ -444,7 +481,8 @@
         x = N.get(a.M(), cur.id); l = x.rels[x.rels.length - 1]; ST.form = null;
         ST.msg = { kind: 'ok', text: N.code(x) + ' is released as Rev ' + x.rev + ', fingerprint ' + l.fp + '.' };
         // one entry in the project journal (plan D15); names are not written there
-        try { if (G.WTS_audit && typeof G.WTS_audit.append === 'function') G.WTS_audit.append({ kind: 'well', route: 'schematic', text: 'Assembly record ' + N.code(x) + ' released as Rev ' + x.rev + ', fingerprint ' + l.fp + (l.open.length ? ', ' + _plural(l.open.length, 'open point', 'open points') : '') }); } catch (e) { /* the journal is not loaded */ }
+        _journal('Assembly record ' + N.code(x) + ' released as Rev ' + x.rev + ', fingerprint ' + l.fp + (l.open.length ? ', ' + _plural(l.open.length, 'open point', 'open points') : ''));
+        ST.bad = {}; ST.mine.push({ id: x.id, code: N.code(x), rev: x.rev, fp: l.fp, gone: false });
         _paint(a);
     }
 
@@ -580,7 +618,7 @@
         },
         render: function (a, why) { if (why === 'mount') return; if (ST.pv && why === 'model') { ST.pend = null; ST.pv = null; } _paint(a); },
         act: _act,
-        onModel: function () { ST.ask = null; },
+        onModel: function (a) { ST.ask = null; _taken(a); },
         test: { state: function () { return ST; }, open: function (id, pane) { _open(G.WTS_schem_page.api(), id, pane); }, sheet: function (id, i) { return _N().sheet(G.WTS_schem_page.model(), id, { i: i, well: '' }); }, css: CSS, shrink: _shrink }
     };
 })();
