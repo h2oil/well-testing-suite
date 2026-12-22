@@ -60,8 +60,8 @@ module.exports = [
     r = N.say(M, id, 'delete row 2', {}); assert.strictEqual(kinds(E, r.M, id), 'pup pup pup sleeve'); r = N.say(M, id, 'move row 5 up', {}); assert.strictEqual(kinds(E, r.M, id), 'pup nipple pup sleeve pup');
     r = N.say(M, id, 'set length of row 1 to 9.8 ft', {}); assert.strictEqual(N.get(r.M, id).rows[0].len_ft, 9.8);
     const nm = (t) => { const x = N.say(M, id, t, {}); assert.ok(x.ok, t + ': ' + x.lines[0].text); assert.ok(x.label && x.lines[0].kind === 'do'); return kinds(E, x.M, id); };
-    assert.strictEqual(nm('move row 5 above row 1'), 'sleeve pup nipple pup pup'); assert.strictEqual(nm('move row 1 below row 2'), 'nipple pup pup pup sleeve'); assert.strictEqual(nm('move item 2 to the bottom'), 'pup pup pup sleeve nipple'); assert.strictEqual(nm('swap rows 2 and 5'), 'pup sleeve pup pup nipple');
-    assert.strictEqual(N.get(N.say(M, id, 'rename row 2 to Top nipple', {}).M, id).rows[1].name, 'Top nipple');
+    assert.strictEqual(nm('move row 5 above row 1'), 'sleeve pup nipple pup pup'); assert.strictEqual(nm('move row 1 below row 2'), 'nipple pup pup pup sleeve'); assert.strictEqual(nm('move item 2 to above item 1'), 'nipple pup pup pup sleeve'); assert.strictEqual(nm('set length of item 1 to 3 ft'), 'pup nipple pup pup sleeve'); assert.strictEqual(nm('move item 2 to the bottom'), 'pup pup pup sleeve nipple'); assert.strictEqual(nm('swap rows 2 and 5'), 'pup sleeve pup pup nipple');
+    assert.strictEqual(N.get(N.say(M, id, 'rename row 2 to Top nipple', {}).M, id).rows[1].name, 'Top nipple'); assert.strictEqual(N.get(N.say(M, id, 'rename item 2 to Item 7', {}).M, id).rows[1].name, 'Item 7');
     ['delete tubing casing', 'set datum to GL', 'change title to x'].forEach((t) => { const x = N.say(M, id, t, {}); if (x.ok) { const a = plain(x.M), b = plain(M); a.asm = b.asm = 0; assert.deepStrictEqual(a, b, t); } });
     const m = env({ metric: true }), q = m.N.create(m.S.blank(), {}); assert.ok(Math.abs(m.N.get(m.N.say(q.M, q.id, 'pup joint 3 m', {}).M, q.id).rows[0].len_ft - 3 / FT) < 1e-12); assert.strictEqual(m.N.say(q.M, q.id, 'pup joint 3', {}).ok, false, 'a number without a unit is not guessed');
   }),
@@ -128,6 +128,7 @@ module.exports = [
     // inside a pipe run: the run is joined and parted again under a new id; the same length again tells of nothing
     const T2 = start([run('r1', 3000), { id: 'r5', kind: 'nipple', len_ft: 1 }], 1000); q = go(T2, 5.5, 'fit'); assert.strictEqual(q.t.length, 2, q.t.join('|')); assert.ok(/Tubing \(row 3\) is now 1,994\.50 ft long; it was 1,995\.00 ft/.test(q.t[1]));
     q = go(T2, 5, 'fit'); assert.strictEqual(q.t.length, 1); q = go(T2, 5, 'push'); assert.strictEqual(q.t.length, 1);
+    const m = env({ metric: true }); let z = m.N.resync(N.setRow(T1.M, T1.id, N.get(T1.M, T1.id).rows[0].id, { len_ft: 12 }).M, T1.id, 's1', { mode: 'push' }); z = z.notes.concat(m.N.remove(z.M, T1.id).notes, [m.N.setRow(T1.M, T1.id, 'r1', { meas_ft: 1e6 }).error]).map((n) => n.text).join(' '); assert.ok(/2\.13 m/.test(z), z); assert.ok(!UA10.test(z), z);
     // forty rows below: each one is named and no note is cut
     const many = [run('r1', 100)].concat(Array.from({ length: 40 }, (_, i) => ({ id: 'r' + (i + 2), kind: 'nipple', name: 'Nipple ' + (i + 1), len_ft: 1 }))); q = go(start(many, 50), 8, 'push'); for (let i = 1; i <= 40; i++) assert.ok(q.t.some((x) => x.includes('Nipple ' + i + ' (row ')), 'row ' + i); assert.ok(q.t.every((x) => x.length < 299 && !x.includes('\u2026')));
   }),
@@ -139,7 +140,8 @@ module.exports = [
     r = N.create(M0, { pipe: P35, rows: [Object.assign({ len_ft: 30 }, P35), Object.assign({ len_ft: 30 }, P35), { kind: 'sleeve', len_ft: 3 }] }); const id = r.id; N.get(r.M, id).rows.forEach((x, i) => { r = N.setRow(r.M, id, x.id, { serial: 'J' + i }); });
     r = N.insert(r.M, id, s.id, 5000, { mode: 'fit' }); assert.ok(r.ok); d = N.remove(r.M, id); assert.deepStrictEqual(plain(d.lost), ['J0', 'J1']); assert.strictEqual(d.back, 1); assert.ok(d.notes.some((n) => /J0, J1/.test(n.text)));
     // a number typed on the row since then stays
-    const w = N.where(r.M, id)[0], u = S.op.updateRow(r.M, s.id, w.ids[w.ids.length - 1], { serial: 'OWN' }).M; d = N.remove(u, id); assert.ok(d.lost.includes('J2')); assert.strictEqual(S.find(d.M, w.ids[w.ids.length - 1]).obj.serial, 'OWN');
+    const w = N.where(r.M, id)[0], u = S.op.updateRow(r.M, s.id, w.ids[w.ids.length - 1], { serial: 'OWN' }).M; d = N.remove(u, id); assert.deepStrictEqual(plain(d.lost), ['J0', 'J1', 'J2']); assert.strictEqual(d.back, 0); assert.strictEqual(S.find(d.M, w.ids[w.ids.length - 1]).obj.serial, 'OWN');
+    const o = S.op.updateRow(r.M, s.id, S.find(r.M, s.id).obj.rows.filter((x) => !w.ids.includes(x.id) && x.kind === 'packer')[0].id, { serial: 'J0' }).M; d = N.remove(o, id); assert.deepStrictEqual([d.back, plain(d.lost)], [1, ['J0', 'J1']], 'the same number on a row beside the assembly is not one given back');
     d = N.remove(N.create(M0, { rows: [{ kind: 'pup', len_ft: 3, serial: 'Z' }] }).M, N.create(M0, {}).id); assert.ok(d.ok); assert.strictEqual(d.notes.length, 0, 'a record that is in no string');
   }),
   T('SR7 sheet, workbook, drawing', (assert) => {

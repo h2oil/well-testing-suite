@@ -250,18 +250,18 @@
     // that finds no row of its own is named. The result also says {back: how many, lost: [serial], at: [string name]}, so the question asked
     // before the delete is this same operation
     function remove(M, id) {
-        var S = _S(), W = _model(M), a = get(W, id), at = a ? where(W, id) : [], c = a ? code(a) : '', all, back = 0, lost = [], notes = [];
+        var S = _S(), W = _model(M), a = get(W, id), at = a ? where(W, id) : [], c = a ? code(a) : '', back = 0, lost = [], given = {}, notes = [];
         if (!a) return _fail('NO_ROW', NO_REC);
         W.asm.splice(_at(W, id), 1);
-        all = a.rows.filter(function (r) { return r.serial; }).map(function (r) { return r.serial; });
         at.forEach(function (w, n) {
             var rows = S.find(W, w.sid).obj.rows.filter(function (r) { return w.ids.indexOf(r.id) !== -1; });
-            if (n === 0) _pairs(a.rows, rows).forEach(function (p) { if (p[0].serial && !p[1].serial) p[1].serial = p[0].serial; });
+            if (n === 0) _pairs(a.rows, rows).forEach(function (p) { if (p[0].serial && !p[1].serial) { p[1].serial = p[0].serial; given[p[0].id] = p[1].id; } });
             var g = S.op.ungroup(W, w.sid, c); if (g.ok) W = g.M;
         });
         if (at.length) {
-            var there = {}; S.find(W, at[0].sid).obj.rows.forEach(function (r) { if (r.serial) there[r.serial] = 1; });
-            all.forEach(function (t) { if (there[t]) back++; else lost.push(t); });
+            // without its group a pipe run can join the run beside it: a number that went with it is not there any more
+            var there = {}; S.find(W, at[0].sid).obj.rows.forEach(function (r) { there[r.id] = r.serial; });
+            a.rows.forEach(function (r) { if (!r.serial) return; if (given[r.id] && there[given[r.id]] === r.serial) back++; else lost.push(r.serial); });
             notes.push(_note('LINE_REMOVED', 'The rows of ' + c + ' stay in ' + at[0].name + ', without a record and no longer as a group' + (back ? '; ' + _plural(back, 'serial number is', 'serial numbers are') + ' back on them.' : '.')));
             _pack(lost).forEach(function (t) { notes.push(_note('LINE_REMOVED', 'No row for the serial numbers: ' + t + '.')); });
         }
@@ -701,7 +701,8 @@
         if (!t) return no('Type the items from the top down, for example: ' + (F.metric() ? 'pup joint 3 m; landing nipple' : 'pup joint 10 ft; landing nipple') + '.');
         var r = _edit(M, id, function (b) {
             if (VERB.test(t)) {
-                t = t.replace(/\bitem(s?)(?=\s+\d)/gi, 'row$1');
+                // 'item 3' is 'row 3', but not in a value ("rename row 1 to Item 2")
+                var cut = /\s(?:to|as)\s(?!above|below|before|after)/i.exec(t), hd = cut ? t.slice(0, cut.index) : t; t = hd.replace(/\bitem(s?)(?=\s+\d)/gi, 'row$1') + t.slice(hd.length);
                 var self = _own2(b, t.replace(/[\s.]+$/, '')); if (self && self.err) return no(self.err);
                 if (self) { lines.push({ kind: 'do', text: _clip(self.text) }); label = code(b) + ': ' + self.text.replace(/\.$/, ''); return { notes: self.notes }; }
                 var C = G.WTS_schem_cmd, P = null, B = bench(b);

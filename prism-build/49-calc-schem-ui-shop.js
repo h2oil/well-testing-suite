@@ -99,10 +99,14 @@
     }
     // the refused entries that are still to be corrected on this record
     function _refused(cur) {
-        return Object.keys(ST.bad).filter(function (k) {
-            var p = k.split('|'); if (p[0] === 'put') return false;
-            return !p[1] || p[0] === 'sign' || cur.rows.concat(cur.tests, cur.funcs, cur.pics).some(function (y) { return y.id === p[1]; });
-        }).map(function (k) { return ST.bad[k].l; });
+        return Object.keys(ST.bad).filter(function (k) { return k.slice(0, 4) !== 'put|' && _lives(cur, k); }).map(function (k) { return ST.bad[k].l; });
+    }
+    function _lives(cur, k) { var p = k.split('|'); return !p[1] || p[0] === 'sign' || cur.rows.concat(cur.tests, cur.funcs, cur.pics).some(function (y) { return y.id === p[1]; }); }
+    // a refused entry goes with the thing it was typed for (the number of a deleted test is used again), and with an Undo or Redo
+    function _stale(a, reason) {
+        var N = _N(), M = a.M(), cur = N && M && ST.id ? N.get(M, ST.id) : null;
+        if (!cur || reason === 'undo' || reason === 'redo') { ST.bad = {}; return; }
+        Object.keys(ST.bad).forEach(function (k) { if (!_lives(cur, k)) delete ST.bad[k]; });
     }
 
     // ── the list ───────────────────────────────────────────────────────────────────────────────────────────
@@ -618,7 +622,7 @@
         },
         render: function (a, why) { if (why === 'mount') return; if (ST.pv && why === 'model') { ST.pend = null; ST.pv = null; } _paint(a); },
         act: _act,
-        onModel: function (a) { ST.ask = null; _taken(a); },
+        onModel: function (a, reason) { ST.ask = null; _stale(a, reason); _taken(a); },
         test: { state: function () { return ST; }, open: function (id, pane) { _open(G.WTS_schem_page.api(), id, pane); }, sheet: function (id, i) { return _N().sheet(G.WTS_schem_page.model(), id, { i: i, well: '' }); }, css: CSS, shrink: _shrink }
     };
 })();
