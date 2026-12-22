@@ -22,6 +22,8 @@
 	<string>$(MARKETING_VERSION)</string>
 	<key>CFBundleVersion</key>
 	<string>$(CURRENT_PROJECT_VERSION)</string>
+	<key>NSCameraUsageDescription</key>
+	<string>Take a photo of a tool, a certificate or a logo and add it to the project. The photo stays on this device and in the project file.</string>
 	<key>NSLocalNetworkUsageDescription</key>
 	<string>Mini WellOS connects to Modbus TCP equipment (PLCs, RTUs, gateways) on your local network to show live well-test data.</string>
 	<key>LSRequiresIPhoneOS</key>

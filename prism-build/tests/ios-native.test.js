@@ -26,6 +26,8 @@ module.exports = [
       assert.ok(!/UIMainStoryboardFile/.test(plist), 'the scene loads Main.storyboard; UIMainStoryboardFile would be ignored');
       assert.ok(!/<string>armv7<\/string>/.test(plist), 'device capability is arm64');
       assert.match(plist, /<key>NSLocalNetworkUsageDescription<\/key>/);
+      // 6.0: pictures of an assembly record come through the system file chooser, which offers the camera (WTS_schem_shop.iosPics)
+      assert.match(plist, /<key>NSCameraUsageDescription<\/key>\s*<string>[^<]{40,200}<\/string>/);
       // balanced plist (a broken Info.plist fails the archive)
       const open = (plist.match(/<dict>/g) || []).length, close = (plist.match(/<\/dict>/g) || []).length;
       assert.strictEqual(open, close, '<dict> balanced');
