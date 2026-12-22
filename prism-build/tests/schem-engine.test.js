@@ -30,6 +30,8 @@
 //   EN13 plan v2 (schem-3, 2026-12-21): surface / asmNext / view.keep · numbers · tvd (defaults, an older record reads without a repair,
 //        wrong values reported), the mode from view.keep, deleteRows keepDepths, every moved row named in notes under 300 characters,
 //        codes(M) (abbreviation or initials, an ordinal per code within the string)
+//   EN14 wave 1 (lane L1, plan 17.2 (9)): the rule-2 PLACE cases with the symbol files loaded (the end items read from the drawing
+//        module's symbolInfo, not the fixed list) give the same rows, bottom and note codes
 //   EN11 (app) the engine in the app build: the store through the real WTS_lsSet and document event, the key is well-scoped and in
 //        project files, both samples build, nothing pending, no console error
 //   (schem-3: EN4 runs every operation of the give-and-take rule and pins the rows each TOOK / SLID / PUSHED note names; pins of the
@@ -738,6 +740,26 @@ module.exports = [
       assert.deepStrictEqual(['r12', 'r17'].map((id) => bare.S.codes(A)[id]), ['T1', 'P1'], 'without the catalogue: the initials of the kind');
       [null, undefined, 5, {}, { strings: 'x' }, { strings: [{ rows: [null, 7, { id: 5 }] }] }].forEach((m) => assert.deepStrictEqual(plain(S.codes(m)), {}, 'codes of ' + JSON.stringify(m)));
       assert.deepStrictEqual(errors(E), [], 'no console error');
+    },
+  },
+  {
+    name: 'EN14 wave 1 (plan 17.2 (9)): the rule-2 cases with the drawing lane\'s symbol info loaded (end items from symbolInfo end:\'bot\') give the same rows, bottom and notes',
+    wp: WP, opts: false,
+    run(app, assert) {
+      const files = env.FILES.concat(['49-calc-schem-sym.js', '49-calc-schem-sym2.js']), E = engines({ files }), S = E.S;
+      assert.deepStrictEqual(errors(E), []);
+      const I = E.win.WTS_schem_draw && E.win.WTS_schem_draw.symbolInfo;
+      if (!I || !I.guide) { assert.ok(true, 'no symbol info in this build: the fixed list applies (EN4)'); return; }
+      assert.strictEqual(I.guide.end, 'bot'); assert.strictEqual(I.shoe.end, 'bot');
+      const C = FX.PLACE.CASES.filter((c) => c.rule === 2 || /^PL-10[1-8]$/.test(c.id));
+      assert.ok(C.length >= 12, 'rule-2 cases: ' + C.length);
+      C.forEach((c) => {
+        const { r } = runCase(E, c), w = c.id + ' (symbol info)';
+        if (c.error) { assert.strictEqual(r.error.code, c.error, w); return; }
+        assert.ok(r.ok, w + ': ' + JSON.stringify(r.error));
+        assert.deepStrictEqual(rowsOf(r.M).map((x) => x.kind), c.rows.map((x) => x[0]), w + ' rows');
+        near(assert, S.depths(r.M).byString.s1.bot, c.bot, 1e-9, w + ' bottom'); assert.deepStrictEqual(codes(r.notes), c.notes.slice().sort(), w + ' notes');
+      });
     },
   },
   {
