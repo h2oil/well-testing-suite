@@ -15,6 +15,7 @@
 //   TV10  ribbons: stroke width = OD × scale × the printed factor; o.exag; offset lines never run back on the inside of a bend tighter than the offset
 //   TV11  labels off / tools / all, the second line, selection, difference, barriers, plan view
 //   TV12  300 rows in less than 60 ms; an empty or broken model still draws
+//   TV14  every shape: the path = the shared survey code projected; every tool's place on it, dual strings beside it; assumed sizes said
 //   TV13  (app) with the real units and number format, both systems, no console error
 'use strict';
 
@@ -215,6 +216,28 @@ module.exports = [
     assert.ok(best < 60, 'best ' + best.toFixed(1) + ' ms'); assert.strictEqual(count(r.svg, 'data-wsb="row"'), 304); assert.ok(r.svg.indexOf('more labels') > 0, 'the labels left out are counted');
     [null, {}, { strings: 5 }, { strings: [] }, { strings: [{ id: 's1', role: 'tubing', rows: [] }] }, { strings: [{ id: 's1', role: 'casing', pipe: {}, rows: [{ id: 'r1', kind: 'casing', len_ft: 100 }, { id: 'r2', kind: 'zzz' }, { id: 'r3', kind: 'packer', len_ft: 0 }] }], survey: { rows: [{ md_ft: 'x' }] } }].forEach((m, i) => [200, 390, 1000].forEach((w) => clean(assert, D.trueView(m, null, { width: w }), 'model ' + i + ' at ' + w)));
     clean(assert, D.trueView(TV.MODELS.slant.M, null, { width: 5, height: 5, zoom: -1, exag: -3 }), 'nonsense options'); clean(assert, D.trueView(TV.MODELS.horizontal.M, null, { width: 320, height: 200 }), 'very small'); assert.strictEqual(D.trueView(null).source, 'vertical');
+  }
+},
+{
+  name: 'TV14 every shape: the path against the shared survey code, every tool on it, dual offsets, assumed sizes and a one-row survey said', wp: WP, opts: false,
+  run(app, assert) {
+    const W = E().win.WTS_wellbore, D = E().D, L = E().L; let tools = 0, offset = 0;
+    Object.keys(TV.MODELS).forEach((k) => {
+      const m = TV.MODELS[k], r = D.trueView(m.M, null, { width: 1440, height: 900 }), z = r.map.xyOf(0), mc = m.survey ? W.surveyMC(m.survey) : null, az = (r.vsAzi || 0) * Math.PI / 180, bot = r.map.mdOf(1e9);
+      for (let i = 0; i <= 30; i++) { const md = bot * i / 30, p = mc ? mc.at(md) : { n: 0, e: 0, tvd: md }, q = r.map.xyOf(md); near(assert, q.x - z.x, (p.n * Math.cos(az) + p.e * Math.sin(az)) * r.scale, 0.01, k + ' x at ' + md); near(assert, q.y - z.y, p.tvd * r.scale, 0.01, k + ' y at ' + md); }
+      // offsets of side-by-side strings: packed by OD with 0.35 in between, centred
+      const dx = {}; if (k === 'dual') { const a = 2.875, b = 2.375, w = a + 0.35 + b; dx[m.M.strings[2].id] = -w / 2 + a / 2; dx[m.M.strings[3].id] = w / 2 - b / 2; }
+      m.M.strings.forEach((S) => { let d = S.top_ft; S.rows.forEach((x) => {
+        const mid = d + x.len_ft / 2; d += x.len_ft; if (L.entry(x.kind) && L.entry(x.kind).pipe) return;
+        const g = r.svg.slice(r.svg.indexOf('data-id="' + x.id + '" data-sid')).split('</title>')[1], own = g.slice(0, g.indexOf('data-wsb') < 0 ? undefined : g.indexOf('data-wsb')), t = /translate\((-?[\d.]+) (-?[\d.]+)\) rotate/.exec(own); if (!t || x.kind === 'shoe') return;
+        const c = r.map.xyOf(mid), e = 0.5, c1 = r.map.xyOf(Math.max(0, mid - e)), c2 = r.map.xyOf(mid + e), l = Math.hypot(c2.x - c1.x, c2.y - c1.y), off = (dx[S.id] || 0) / 12 * r.exag * r.scale, X = c.x + (c2.y - c1.y) / l * off, Y = c.y - (c2.x - c1.x) / l * off;
+        const at0 = x.kind === 'packer_dual' ? c : { x: X, y: Y }; near(assert, +t[1], at0.x, 0.05, k + ' ' + x.name + ' x'); near(assert, +t[2], at0.y, 0.05, k + ' ' + x.name + ' y'); tools++; if (off) offset++;
+      }); });
+    });
+    assert.ok(tools > 60 && offset >= 5, tools + ' tools, ' + offset + ' off centre');
+    const b = plain(TV.MODELS.slant.M); b.strings[4].pipe.od_in = null; b.strings[4].rows.forEach((x) => { delete x.od_in; }); const s = 'Sizes not entered are drawn at assumed proportions';
+    assert.ok(D.trueView(b, null, {}).svg.indexOf(s) > 0 && D.trueView(TV.MODELS.slant.M, null, {}).svg.indexOf(s) < 0, 'assumed sizes are said');
+    const one = D.trueView(TV.withSurvey(TV.MODELS.slant.M, [[0, 0, 0]]), null, {}); assert.deepStrictEqual(plain(one.notes), ['No survey: drawn vertical (TVD = MD)'], 'a survey with only its first row is no survey');
   }
 },
 {
