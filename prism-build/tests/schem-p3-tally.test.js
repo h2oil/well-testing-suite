@@ -175,4 +175,25 @@ module.exports = [
     put(app, dlg(app), 'p.kind.' + HOSTILE.replace('1', '#'), 'packer'); act(app, dlg(app), 'ptgo'); assert.ok(V(app).textContent.includes(HOSTILE)); assert.strictEqual(V(app).querySelectorAll('img').length, 0, 'escaped in the grid');
     near(assert, tub(M(app)).rows[1].len_ft, 1200 / FT, 'metres', 1e-6);
   } },
+  { name: 'TA7 the grid patched row by row is the grid drawn anew, after 60 mixed changes', wp: WP, run(app, assert) {
+    open(app, 'a1');
+    const W = app.win, S = W.WTS_schem, api = P(app).api(), X = W.WTS_schem_ext.tally, d = W.document; let x = 7; const rnd = (n) => { x = (x * 1103515245 + 12345) % 2147483648; return Math.floor(x / 65536) % n; };
+    const snap = (tb) => Array.from(tb.children).map((tr) => tr.outerHTML + Array.from(tr.querySelectorAll('input')).map((q) => q.value + '/' + q.checked).join());
+    for (let i = 0; i < 60; i++) {
+      const m = P(app).model(), s = tub(m); if (!s) break; const id = s.rows[rnd(s.rows.length)].id, o = { fmt: api.fmt, mode: rnd(2) ? 'fit' : 'push' }; let r = null;
+      switch (rnd(8)) {
+        case 0: P(app).select([id]); break;
+        case 1: r = S.op.moveBy(m, s.id, [id], rnd(5) - 2, o); break;
+        case 2: if (s.rows.length > 6) r = S.op.deleteRows(m, s.id, [id], o); break;
+        case 3: r = S.op.duplicate(m, s.id, [id], o); break;
+        case 4: r = S.op.placeAt(m, s.id, { kind: ['nipple', 'packer', 'pup', 'sleeve'][rnd(4)] }, 200 + rnd(7000), o); break;
+        case 5: { const b = app.find('[data-act="exp"]'); if (b && !(s.rows.some((q) => q.count > 60))) app.click(b); break; }
+        case 6: P(app).undo(); break;
+        default: P(app).api().setSid(m.strings[rnd(m.strings.length)].id);
+      }
+      if (r && r.ok) P(app).commit(r, 'x'); app.flush(2);
+      const tb = V(app).querySelector('tbody'); if (!tb) continue; const live = snap(tb), t = d.createElement('div'); t.innerHTML = X.html(api); assert.deepStrictEqual(live, snap(t.querySelector('tbody')), 'step ' + i);
+      if (P(app).api().sid() !== s.id) { P(app).api().setSid(s.id); app.flush(2); }
+    }
+  } },
 ];

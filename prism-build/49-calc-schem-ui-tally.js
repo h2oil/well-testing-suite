@@ -59,6 +59,7 @@
             if (!_alike(p, q)) { a.replaceChild(q, p); continue; }
             if (p.nodeType !== 1) { if (p.nodeValue !== q.nodeValue) p.nodeValue = q.nodeValue; continue; }
             _attrs(p, q);
+            if (_attr(q, 'data-wsb-skip') !== null) continue;                 // its content is kept up to date by its owner
             var tag = String(p.tagName).toUpperCase();
             if (tag === 'TEXTAREA') { if (p !== DIRTY && p.value !== q.textContent) p.value = q.textContent; continue; }
             _patch(p, q);
@@ -69,6 +70,30 @@
             } else if (tag === 'SELECT' && _attr(q, 'data-val') !== null && p.value !== _attr(q, 'data-val')) p.value = _attr(q, 'data-val');
         }
         for (i = x.length - 1; i >= y.length; i--) a.removeChild(x[i]);
+    }
+    // the rows of a long table: only the rows whose markup changed are touched (and those with fields, whose shown text may differ from it)
+    function _syncRows(tb, was, now) {
+        var d = _doc(), a = 0, z = 0, i, tmp, kids, set;
+        while (a < was.length && a < now.length && was[a] === now[a] && now[a].indexOf('<input') === -1) a++;
+        while (z < was.length - a && z < now.length - a && was[was.length - 1 - z] === now[now.length - 1 - z] && now[now.length - 1 - z].indexOf('<input') === -1) z++;
+        kids = Array.prototype.slice.call(tb.children);
+        set = now.slice(a, now.length - z);
+        if (!set.length && was.length === now.length) return;
+        var same = was.length === now.length, pick2 = [];
+        set.forEach(function (h, j) { if (!same || h !== was[a + j] || h.indexOf('<input') !== -1) pick2.push(j); });
+        tmp = d.createElement('div');
+        tmp.innerHTML = '<table><tbody>' + pick2.map(function (j) { return set[j]; }).join('') + '</tbody></table>';
+        var fresh = Array.prototype.slice.call(tmp.querySelector('tbody').children);
+        if (same) { pick2.forEach(function (j, q) { var o = kids[a + j]; if (_alike(o, fresh[q])) { _attrs(o, fresh[q]); _patch(o, fresh[q]); } else tb.replaceChild(fresh[q], o); }); return; }
+        for (i = a; i < kids.length - z; i++) {                                      // another number of rows: what can stay stays, by its key
+            var k = _attr(kids[i], 'data-wsb-key'), hit = -1;
+            for (var j2 = 0; j2 < fresh.length && hit < 0; j2++) if (fresh[j2] && _attr(fresh[j2], 'data-wsb-key') === k && k !== null && k.indexOf('j:') !== 0) hit = j2;
+            if (hit >= 0) { _attrs(kids[i], fresh[hit]); _patch(kids[i], fresh[hit]); fresh[hit] = kids[i]; }
+        }
+        var before = z ? kids[kids.length - z] : null;
+        for (i = a; i < kids.length - z; i++) if (fresh.indexOf(kids[i]) === -1) tb.removeChild(kids[i]);
+        var cur = a < kids.length ? tb.children[a] || null : null;
+        fresh.forEach(function (n) { if (n === cur) { cur = cur.nextElementSibling; return; } tb.insertBefore(n, cur || before); });
     }
     function _attrs(p, q) {
         var want = {};
@@ -358,13 +383,13 @@
     var FL = Fields({ commit: _commitCell, key: _cellKey, same: function (k, el, a) { var R = _rowOf(a.M(), k); return !!(R && R.col === 'len' && R.r.lenNom && FL.viaKey && FL.entered); }, repaint: function (a) { _paint(a); } });
 
     function _joints(a, F, s, r, cols) {
-        if (!T.exp[r.id]) return '';
+        if (!T.exp[r.id]) return [];
         return _S().tally(a.M(), s.id, { joints: true }).filter(function (x) { return x.id === r.id && x.j; }).map(function (x) {
             return '<tr class="wsb-jt" data-wsb-key="j:' + esc(r.id) + '"><td></td><td></td>' + cols.map(function (c) {
                 var v = c[0] === 'name' ? 'Joint ' + x.j + (x.rem ? ' (what is left of the run)' : '') : (c[0] === 'len' ? _dep(F, x.len) : (c[0] === 'top' ? _dep(F, x.top) : (c[0] === 'bot' ? _dep(F, x.bot) : (c[0] === 'cum' ? _dep(F, x.cum) : (c[0] === 'tvd' ? _dep(F, a.ctx().tvdAt(x.bot)) : '')))));
                 return '<td class="' + (c[0] === 'name' ? 'wsb-tn wsb-stick' : (c[2] ? 'wsb-n' : '')) + '">' + esc(v) + '</td>';
             }).join('') + '</tr>';
-        }).join('');
+        });
     }
     function _tile(label, value) { return '<div class="wsb-tile"><span>' + esc(label) + '</span><b>' + esc(value) + '</b></div>'; }
     function _totals(a, F, M, s) {
@@ -383,7 +408,9 @@
         say.push('Weights and counts are screening values. The fluid density is not stored with the schematic.');
         return h + '<div class="wsb-cap">' + esc(say.join(' ')) + '</div>';
     }
-    function _tallyHtml(a) {
+    var ROWS_AT = '\u0001';         // where the rows go in the markup of the view
+    function _tallyHtml(a) { T.rows = null; T.sid = a.sid(); var h = _tallyView(a); return T.rows ? h.replace(ROWS_AT, function () { return T.rows.join(''); }) : h; }
+    function _tallyView(a) {
         var S = _S(), F = a.fmt, ui = a.ui, M = a.M(), sid = a.sid(), s = sid ? _str(M, sid) : null, sel = a.sel(), h;
         if (!s) {
             var any = M && M.strings.length;
@@ -401,10 +428,11 @@
             '<span class="wsb-sub">' + esc(off ? 'Pick a row to edit it.' : (picked.length === 1 ? '1 row picked' : _plural(F, picked.length, 'row', 'rows') + ' picked')) + '</span><span class="wsb-sp"></span>' +
             tick('many', T.many, 'Select several') + tick('parts', T.parts, 'Maker, part and serial numbers') + '</div>';
         h += '<div class="wsb-tw" data-no-stack><table class="dtable wsb-tally wsb-grid"><thead><tr><th>' + (T.many ? 'Pick' : '#') + '</th><th>Code</th>' +
-            cols.map(function (c) { return '<th class="' + (c[0] === 'name' ? 'wsb-stick' : (c[2] ? 'wsb-n' : '')) + '">' + esc(_head(F, c)) + '</th>'; }).join('') + '</tr></thead><tbody>';
+            cols.map(function (c) { return '<th class="' + (c[0] === 'name' ? 'wsb-stick' : (c[2] ? 'wsb-n' : '')) + '">' + esc(_head(F, c)) + '</th>'; }).join('') + '</tr></thead><tbody data-wsb-skip="1">' + ROWS_AT + '</tbody></table></div>';
+        var out = [];
         rows.forEach(function (x, i) {
             var r = s.rows[i], on = sel.indexOf(r.id) !== -1, ed = one === r.id, d = { top: x.top }, why = [];
-            h += '<tr class="wsb-tr' + (on ? ' wsb-on' : '') + '" data-act="pick" data-id="' + esc(r.id) + '" data-wsb-key="r:' + esc(r.id) + (ed ? ':e' : '') + '"><td>' +
+            var g = '<tr class="wsb-tr' + (on ? ' wsb-on' : '') + '" data-act="pick" data-id="' + esc(r.id) + '" data-wsb-key="r:' + esc(r.id) + (ed ? ':e' : '') + '"><td>' +
                 (T.many ? '<input type="checkbox" data-k="sel.' + esc(r.id) + '"' + (on ? ' checked' : '') + ' aria-label="Pick row ' + x.n + ': ' + esc(r.name) + '">'
                     : '<span class="wsb-grip" data-grip="' + esc(r.id) + '" aria-hidden="true" title="Drag to another place in the string">\u22ee\u22ee</span><button type="button" class="wsb-lnk" data-act="pick" data-id="' + esc(r.id) + '" aria-pressed="' + on + '" aria-label="Select row ' + x.n + ': ' + esc(r.name) + '">' + x.n + '</button>') +
                 '</td><td class="wsb-cod">' + esc(codes[r.id] || '') + '</td>';
@@ -412,7 +440,7 @@
                 var col = c[0], k = 'r.' + r.id + '.' + col, cls = (col === 'name' ? 'wsb-tn wsb-stick' : (c[2] ? 'wsb-n' : '')), v;
                 if (ed && _canEdit(r, col)) {
                     if (FL.err[k]) why.push(ARIA[col] + ': ' + FL.err[k].msg);
-                    h += '<td class="wsb-ed1 ' + cls + '">' + cell(k, _raw(F, r, d, col), { num: !!c[2] || col === 'jts', aria: ARIA[col] + ' of row ' + x.n, err: FL.err[k], ph: col === 'od' || col === 'idc' ? 'blank' : '', max: 80 }) + '</td>';
+                    g += '<td class="wsb-ed1 ' + cls + '">' + cell(k, _raw(F, r, d, col), { num: !!c[2] || col === 'jts', aria: ARIA[col] + ' of row ' + x.n, err: FL.err[k], ph: col === 'od' || col === 'idc' ? 'blank' : '', max: 80 }) + '</td>';
                     return;
                 }
                 if (col === 'name') v = r.name;
@@ -422,14 +450,14 @@
                 else if (col === 'tvd') v = _dep(F, ctx.tvdAt(x.bot));
                 else if (col === 'jts') v = x.jointsText || '';
                 else v = r[col] || '';
-                h += '<td class="' + cls + '" data-c="' + col + '"' + (col === 'name' ? ' title="' + esc(r.name) + '"' : '') + '>' + esc(v) +
+                g += '<td class="' + cls + '" data-c="' + col + '"' + (col === 'name' ? ' title="' + esc(r.name) + '"' : '') + '>' + esc(v) +
                     (col === 'jts' && _isPipe(r.kind) && r.count > 1 ? '<button type="button" class="wsb-exp" data-act="exp" data-id="' + esc(r.id) + '" aria-expanded="' + !!T.exp[r.id] + '" aria-label="' + (T.exp[r.id] ? 'Hide' : 'Show') + ' the joints of row ' + x.n + '">' + (T.exp[r.id] ? 'Hide' : 'List') + '</button>' : '') + '</td>';
             });
-            h += '</tr>';
-            if (why.length) h += '<tr class="wsb-why" data-wsb-key="w:' + esc(r.id) + '"><td colspan="' + (cols.length + 2) + '" role="alert">' + esc(why.join(' ')) + '</td></tr>';
-            h += _joints(a, F, s, r, cols);
+            out.push(g + '</tr>');
+            if (why.length) out.push('<tr class="wsb-why" data-wsb-key="w:' + esc(r.id) + '"><td colspan="' + (cols.length + 2) + '" role="alert">' + esc(why.join(' ')) + '</td></tr>');
+            Array.prototype.push.apply(out, _joints(a, F, s, r, cols));
         });
-        h += '</tbody></table></div>';
+        T.rows = out;
         if (s.rows.some(function (r) { return r.lenNom; })) h += '<div class="wsb-cap">' + NEAR + ' marks a placeholder length: enter the real one, or press Enter in the field when it is right.</div>';
         if (!ctx.tvdAt) h += '<div class="wsb-cap">No survey: true vertical depth equals measured depth. Add one under Well, Survey.</div>';
         h += _totals(a, F, M, s);
@@ -450,7 +478,17 @@
         });
         return out.map(function (r) { return r.join('\t'); }).join('\n');
     }
-    function _paint(a) { if (T.root) morph(T.root, _tallyHtml(a)); }
+    function _paint(a) {
+        if (!T.root) return;
+        var was = T.rows, tb = T.root.querySelector('tbody[data-wsb-skip]'), h, sid = a.sid();
+        T.rows = null;
+        h = _tallyView(a);
+        if (!was || !T.rows || !tb || T.sid !== sid || tb.children.length !== was.length) { if (T.rows) h = h.replace(ROWS_AT, function () { return T.rows.join(''); }); T.sid = sid; _whole(h); return; }
+        morph(T.root, h.replace(ROWS_AT, ''));
+        _syncRows(T.root.querySelector('tbody[data-wsb-skip]'), was, T.rows);
+    }
+    // the whole view anew (another string, the first rows): the fields of the old one go with it
+    function _whole(h) { DIRTY = null; T.root.innerHTML = h; }
     function _range(s, from, to) {
         var i = -1, j = -1;
         s.rows.forEach(function (r, k) { if (r.id === from) i = k; if (r.id === to) j = k; });
