@@ -1405,3 +1405,24 @@ shapes of 19.3 are built as written; the phrases of 19.11 are in the fixture key
   command and the *Change* dialog should build the string again (template) or say so.
 - The new verdict `partial` needs its colour and word on the page (`VERDICT_WORDS.partial`).
 - Not built here: drawings, commands, page, sheet and exports, example i9, the commit of step 10 with INW2b and INW6, the flag.
+
+### 19.17 Record of the drawings (step 5; 2026-12-22)
+
+Files: `49-calc-schem-draw.js`, `49-calc-schem-true.js`. Tests: `schem-inner-draw` (IND1 to IND8); `schem-inner-identity` (INN9) now lists the picture of SC11B too. The symbol files did not change.
+
+| Point | Built |
+|---|---|
+| Nesting | Both views read `S.nest`; their own rules are gone. Without the engine nothing is nested. A host without rows is not drawn, so a string in it stands on its own |
+| SC11B | Drawn inside the tubing instead of beside it (`svg`, `paper`, `true`, `layout`, `probe`). The other 67 wells are byte-identical |
+| "Every theme (dark, paper, print)" | The drawing has two themes; print uses paper. Both have the three keys, in the drawing's own table; `innerEdge` is 3.7 : 1 or more to the sheet and 3.3 : 1 or more to `steelEdge` |
+| Colour of its tools | Tool, rubber and accent colours stay. The parts of a tool drawn in the colour of the pipe (mule shoe, mandrel, slips) take the colour of the string, so it reads as one string. In the True view the pipe is drawn in `innerEdge`: its walls are one pixel |
+| Pipe that does not pass | Judged against the pipe bore of the host, not a tool bore: with the valve bore of 1.8 in (IN3) the string keeps its size and the check says what does not pass. That bore gets no step of its own in the width scale |
+| Tools | A seal or latch that stands in a nipple, polished bore or packer of the host is drawn as wide as the bore (seated) |
+| No size | The second line says "330 to 7,000 ft, size not entered"; where it does not fit, "size not entered" alone |
+| Phone, True view | The label is the name alone; the size stands before the depths ("1.9", 0 to 7,000 ft"). In a crowded picture the second lines go, as for every label |
+| Valve held open | Only for a string with `in` (`innerOf().valves`): state open, a warning triangle beside it, no barrier outline, and the row's title says what holds it. A string nested by size changes no valve |
+| Row-number heading | The label of the datum gives way to it |
+| Press in the True view (19.8) | Done in the drawing: with the tubing or the string in it as `o.sid`, its rows lie once more on top as transparent bands as wide as the tubing (`data-active="1"`, same `data-id` and `data-sid`). The page needs nothing for a press on the drawing |
+| New optional keys | `legend().inside: true`, `probe().strings[].inside`; label type `inner` |
+
+For the page and sheet lanes: `_probeText` says "inside <host>" from `probe().strings[].inside`; `49-calc-schem-sheet.js` shows the legend only when it has rocks, lines, perforations or barriers, and needs `|| has.inside`.

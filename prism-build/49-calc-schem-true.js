@@ -35,6 +35,9 @@
 //   Lengths are true, along the path; no break marks. Diameters carry ONE factor, printed on the drawing (walls are drawn at least about a
 //   pixel thick, inward from the outside diameter; the drawing says so where that applies). Pipes are strokes of the path itself, so nested walls stay parallel and nothing
 //   crosses on the inside of a bend; single edge lines are offsets with every point nearer to the path than the offset removed.
+//   A string inside another one (WTS_schem.nest, plan 19.7) runs in the centre of it in its own colour, 1.5 px or more from its walls, or as one
+//   2 px line where the drawn half-bore is under 5 px; it is named once at its top and its labels carry a mark. A press inside the tubing picks a
+//   row of the active string (o.sid) where that string has the depth: transparent bands (data-active) on top.
 //   A tool whose true length is tall enough is its registry symbol, turned to the path; every other tool is a compact marker of its
 //   family at its true depth (not to scale). Labels: tools right of or above the path, casing shoes and path notes left of or below it; a label
 //   without a clear place near its depth is left out and counted (+n more labels).
@@ -61,11 +64,13 @@
                 perf: '#f85149', perfSq: '#8b949e', plug: '#d29922', sel: '#58a6ff', mark: '#bc8cff', added: '#3fb950', changed: '#d29922', removed: '#f85149',
                 barP: '#58a6ff', barS: '#f85149', rock: '#8b949e', rockBg: '#161b22', water: '#0c2a44', waterInk: '#388bfd', ground: '#8b949e', warn: '#ff7b72', path: '#e3b341',
                 casing: ['#8b949e', '#6cb6ff', '#7ee787', '#d2a8ff', '#ffa657', '#56d4dd'],
+                inner: '#e59fd3', innerEdge: '#b83aa0', innerBore: '#24111f',
                 line: { hyd: '#58a6ff', elec: '#f0883e', fibre: '#bc8cff', chem: '#3fb950' } },
         paper: { name: 'paper', bg: '#ffffff', ink: '#111111', dim: '#555555', faint: '#cccccc', cement: '#cfcfcf', cementInk: '#8c8c8c', hole: '#888888',
                  perf: '#c62828', perfSq: '#777777', plug: '#8a6d00', sel: '#1565c0', mark: '#6a3fa0', added: '#1e7a34', changed: '#8a6d00', removed: '#c62828',
                  barP: '#1565c0', barS: '#c62828', rock: '#666666', rockBg: '#f4f4f4', water: '#e4eff9', waterInk: '#1f6fb2', ground: '#6b5a3c', warn: '#c62828', path: '#8a5a00',
                  casing: ['#444444', '#1f5fa8', '#1e7a34', '#6b3fa0', '#a65a00', '#0b6e8a'],
+                 inner: '#ebaed9', innerEdge: '#cc4fb2', innerBore: '#fdf3fb',
                  line: { hyd: '#1565c0', elec: '#b35900', fibre: '#6a3fa0', chem: '#1e7a34' } }
     };
     var SPAL = {
@@ -114,6 +119,8 @@
     function _sinfo(sym) { var D = G.WTS_schem_draw, t = (D && _isObj(D.symbolInfo)) ? D.symbolInfo : null, i = (t && _own(t, sym)) ? t[sym] : null; return (_isObj(i) && _fin(i.minH) && i.minH > 0) ? i : null; }
     function _symbol(key, g) { var D = G.WTS_schem_draw; if (!(D && typeof D.symbol === 'function')) return ''; try { var s = D.symbol(key, g); return typeof s === 'string' ? s : ''; } catch (e) { return ''; } }
     function _codes(M) { var S = G.WTS_schem; if (!S || typeof S.codes !== 'function') return {}; try { var c = S.codes(M); return _isObj(c) ? c : {}; } catch (e) { return {}; } }
+    // who is drawn inside whom: the engine's one rule (WTS_schem.nest, plan 19.4 R-NEST), as in the Simple view
+    function _nest(M) { var S = G.WTS_schem; if (!S || typeof S.nest !== 'function') return {}; try { var c = S.nest(M); return _isObj(c) ? c : {}; } catch (e) { return {}; } }
     // the rock patterns come from the drawing core's own legend (its <defs>), so there is one set of them; without it the bands are plain
     function _rocks(M, theme, uid) {
         var D = G.WTS_schem_draw, out = { defs: '', pat: {}, name: {} };
@@ -127,7 +134,7 @@
 
     // ── the model with depths and effective sizes (a blank size gets schematic proportions, plan D7: nothing is stored or claimed) ──
     function _info(M) {
-        var I = { strings: [], casing: [], tubing: [], perfs: [], plugs: [], forms: [], marks: [], lines: [], openHole: null, bot: 0 };
+        var I = { strings: [], casing: [], tubing: [], perfs: [], plugs: [], forms: [], marks: [], lines: [], openHole: null, bot: 0, nested: [] };
         if (!_isObj(M)) return I;
         var src = _arr(M.strings).filter(function (s) { return _isObj(s) && Array.isArray(s.rows); });
         var nCas = src.filter(function (s) { return s.role === 'casing'; }).length, kCas = 0, bot = 0;
@@ -135,7 +142,7 @@
             var cas = s.role === 'casing', P = _isObj(s.pipe) ? s.pipe : {}, top = (_fin(s.top_ft) && s.top_ft > 0) ? s.top_ft : 0, sized = _fin(P.od_in) && P.od_in > 0;
             var od = sized ? P.od_in : (cas ? 6 + 4 * (nCas - 1 - kCas) : 3), id = (_fin(P.id_in) && P.id_in > 0 && P.id_in < od) ? P.id_in : od * 0.86;
             var S = { id: String(s.id), role: cas ? 'casing' : 'tubing', kind: String(s.kind == null ? '' : s.kind), name: String(s.name == null ? '' : s.name), top: top, bot: top, od: od, id_in: id, sized: sized,
-                      rank: cas ? kCas++ : 0, hole: (cas && _fin(s.hole_in) && s.hole_in > od) ? s.hole_in : null, toc: (cas && _fin(s.toc_ft)) ? s.toc_ft : null, rows: [], order: si, dx: 0, host: null };
+                      rank: cas ? kCas++ : 0, hole: (cas && _fin(s.hole_in) && s.hole_in > od) ? s.hole_in : null, toc: (cas && _fin(s.toc_ft)) ? s.toc_ft : null, rows: [], order: si, dx: 0, host: null, src: s };
             var d = top, lastOd = od, lastId = id, lastSized = sized;
             s.rows.forEach(function (r) {
                 if (!_isObj(r)) return;
@@ -144,7 +151,7 @@
                     var own = _fin(r.od_in) && r.od_in > 0;
                     lastOd = own ? r.od_in : od; lastId = (_fin(r.id_in) && r.id_in > 0 && r.id_in < lastOd) ? r.id_in : (lastOd === od ? id : lastOd * 0.86); lastSized = own || sized;
                 }
-                S.rows.push({ id: String(r.id), kind: kind, name: r.name == null ? '' : String(r.name), label: r.label, top: d, bot: d + len, len: len, pipe: pipe, sym: pipe ? 'pipe' : _sym(kind), od: lastOd, id_in: lastId,
+                S.rows.push({ id: String(r.id), kind: kind, name: r.name == null ? '' : String(r.name), label: r.label, top: d, bot: d + len, len: len, pipe: pipe, sym: pipe ? 'pipe' : _sym(kind), od: lastOd, id_in: lastId, ownId: (!pipe && _fin(r.id_in) && r.id_in > 0) ? r.id_in : null,
                               sized: lastSized, state: typeof r.state === 'string' ? r.state : '', opts: _isObj(r.opts) ? r.opts : {}, barrier: r.barrier, lenNom: r.lenNom === true, rating: _fin(r.rating_psi) ? r.rating_psi : null });
                 d += len;
             });
@@ -166,31 +173,48 @@
         I.marks.forEach(function (m) { bot = Math.max(bot, m.md_ft); });
         I.forms.forEach(function (f) { bot = Math.max(bot, f.top_ft); });
         I.bot = bot;
+        _hosts(I, _nest(M));
         _lanes(I);
         return I;
     }
     function _span(A, B) { return Math.min(A.bot, B.bot) - Math.max(A.top, B.top); }
-    // strings side by side: true offsets from the centre of the hole (inches), packed with a small gap; a string that fits another one's
-    // bore over their common depths runs inside it
-    function _lanes(I) {
-        var T = I.tubing.filter(function (S) { return S.bot > S.top + EPS; }), free = [];
-        T.slice().sort(function (a, b) { return (b.od - a.od) || (a.order - b.order); }).forEach(function (B) {
-            if (B.sized && B.kind !== 'long' && B.kind !== 'short') free.forEach(function (A) { if (!B.host && A.sized && A.kind !== 'short' && _span(A, B) > EPS && B.top >= A.top - EPS && B.od < A.id_in - 0.02) B.host = A; });
-            if (!B.host) free.push(B);
+    // strings inside another one (plan 19.7), the sizes as the Simple view draws them: a run without an OD at 0.55 of the host's pipe bore, one
+    // that does not pass at 0.80 of it; r.trueOd keeps the entered size for the texts. S.host stays the string it is in
+    function _hosts(I, N) {
+        var by = {};
+        I.tubing.forEach(function (S) { if (!_own(by, S.id)) by[S.id] = S; });
+        I.tubing.forEach(function (S) { var q = _own(N, S.id) ? N[S.id] : null, H = q && _own(by, q.host) ? by[q.host] : null; if (H && H !== S && !H.host && by[S.id] === S) { S.host = H; I.nested.push(S); } });
+        I.nested.forEach(function (S) {
+            var H = S.host, lo = Math.max(S.top, H.top), hi = Math.min(S.bot, H.bot), pipes = H.rows.filter(function (r) { return r.pipe; }), in_ = pipes.filter(function (r) { return r.top < hi - EPS && r.bot > lo + EPS; }), bore = Infinity, p0;
+            (in_.length ? in_ : pipes).forEach(function (r) { bore = Math.min(bore, r.id_in); }); if (bore === Infinity) bore = H.id_in;
+            S.bore = bore;
+            S.rows.forEach(function (r) { var od = r.od; r.trueOd = od; if (!r.sized) { r.od = 0.55 * bore; r.id_in = r.od * 0.86; } else if (od > bore - 0.02) { r.od = 0.8 * bore; r.id_in = r.od * r.id_in / od; } });
+            p0 = S.rows.filter(function (r) { return r.pipe; })[0] || S.rows[0]; S.trueOd = p0.sized ? p0.trueOd : null; S.od = p0.od; S.id_in = p0.id_in;
         });
+    }
+    // strings side by side: true offsets from the centre of the hole (inches), packed with a small gap; a string inside another one runs in the
+    // centre of that one and takes no place of its own
+    function _lanes(I) {
+        var T = I.tubing.filter(function (S) { return S.bot > S.top + EPS; }), free = T.filter(function (S) { return !S.host; }).sort(function (a, b) { return (b.od - a.od) || (a.order - b.order); });
         var side = free.filter(function (A) { return free.some(function (B) { return A !== B && _span(A, B) > EPS; }); }).sort(function (a, b) { return a.order - b.order; });
         if (side.length > 1) {
             var gap = 0.35, w = -gap, x;
             side.forEach(function (S) { w += S.od + gap; }); x = -w / 2;
             side.forEach(function (S) { S.dx = x + S.od / 2; x += S.od + gap; });
         }
-        T.forEach(function (S) { var h = S.host; while (h) { S.dx = h.dx; h = h.host; } });
+        I.nested.forEach(function (S) { S.dx = S.host.dx; });
     }
     function _sizeAt(S, md) { var a = 0, b = S.rows.length - 1; while (a < b) { var c = (a + b) >> 1; if (md <= S.rows[c].bot + EPS) b = c; else a = c + 1; } return S.rows[a]; }
     function _around(I, md) {
         var best = null;
         I.casing.forEach(function (S) { if (md < S.top - EPS || md > S.bot + EPS) return; var r = _sizeAt(S, md); if (!best || r.id_in <= best.id) best = { id: r.id_in, od: r.od, S: S }; });
         return best || (I.openHole && md <= I.openHole.td + EPS ? { id: _ohDia(I), od: null, S: null } : null);
+    }
+    // what a string stands in at a depth: the row of its host while the host is there (the smaller of pipe and entered tool bore), else the casing or hole
+    function _boreAround(I, S, md) {
+        var H = S.host, r;
+        if (H && md >= H.top - EPS && md <= H.bot + EPS) { r = _sizeAt(H, md); return { id: Math.min(r.id_in, r.ownId || Infinity), od: null, S: H }; }
+        return _around(I, md);
     }
     // the deepest shoe that cases the hole (a slotted liner hangs in the open hole; plan 17.4)
     function _deepest(I) { var b = null; I.casing.forEach(function (S) { if (S.kind !== 'slotted' && (!b || S.bot > b.bot)) b = S; }); return b; }
@@ -493,6 +517,7 @@
                 }
                 if (Math.abs(tab.ux[i]) > 0.34) flatB = Math.max(flatB, q.Y[i] + R);
             }
+            var MK = 6;                                                        // the mark of a string inside another one, beside its texts
             function dTxt(md) { if (line2 === 'tvd') { var p = tab.pt(md); return F.depth(p.y) + ' TVD'; } return F.depth(md); }
             function dRange(a, b) { var tv = line2 === 'tvd', A = tv ? tab.pt(a).y : a, B = tv ? tab.pt(b).y : b;      // on a phone the unit is written once
                 function z(v) { return F.fmt(F.dv(v, 'length'), 0, 2); }
@@ -504,8 +529,8 @@
             function measure(x) {
                 // names are cut no shorter than the widest second line (that would win nothing); the notes on the path keep their full room
                 if (w2 === null) { w2 = 0; lab.forEach(function (y) { if (y.side === 'tool') w2 = Math.max(w2, (y.text2 || '').length * cw * 0.94); }); }
-                var mc = Math.max(8, Math.floor(((x.type === 'annot' ? maxA : Math.min(maxA, Math.max(maxW, w2))) - (x.code ? (x.code.length + 1) * cw * 1.1 : 0)) / cw));
-                x.text = _fitText(x.full, mc); x.w = Math.max(x.text.length * cw + (x.code ? (x.code.length + 1) * cw * 1.12 : 0) + (x.tri ? fs + 2 : 0), (x.text2 || '').length * cw * 0.94) + 2; x.h = x.text2 ? 2 * fs + 5 : h1;
+                var mc = Math.max(8, Math.floor(((x.type === 'annot' ? maxA : Math.min(maxA, Math.max(maxW, w2))) - (x.code ? (x.code.length + 1) * cw * 1.1 : 0) - (x.mk || 0)) / cw));
+                x.text = _fitText(x.full, mc); x.w = Math.max(x.text.length * cw + (x.code ? (x.code.length + 1) * cw * 1.12 : 0) + (x.tri ? fs + 2 : 0), (x.text2 || '').length * cw * 0.94) + 2 + (x.mk || 0); x.h = x.text2 ? 2 * fs + 5 : h1;
             }
             var diff = _isObj(o.diff) ? o.diff : {}, chg = {}; _arr(diff.added).concat(_arr(diff.changed)).forEach(function (id) { chg[String(id)] = 1; });
             if (mode !== 'off') {
@@ -513,10 +538,18 @@
                     S.rows.forEach(function (r) {
                         if (r.pipe && mode !== 'all') return;
                         if (S.role === 'casing' && r.sym === 'shoe' && showShoes && mode === 'tools') return;
-                        var t2 = !two ? '' : line2 === 'size' ? (r.sized ? F.sizeName(r.od) : '') : line2 === 'len' ? (r.lenNom ? '\u2248 ' : '') + F.len(r.len) : line2 === 'rating' ? (r.rating !== null ? F.fmt(F.dv(r.rating, 'pressure'), 0, 0) + ' ' + F.lab('pressure', 'psi') : '') : dTxt(r.top);
+                        var t2 = !two ? '' : line2 === 'size' ? (r.sized ? F.sizeName(r.trueOd || r.od) : '') : line2 === 'len' ? (r.lenNom ? '\u2248 ' : '') + F.len(r.len) : line2 === 'rating' ? (r.rating !== null ? F.fmt(F.dv(r.rating, 'pressure'), 0, 0) + ' ' + F.lab('pressure', 'psi') : '') : dTxt(r.top);
                         add({ id: r.id, sid: S.id, type: 'row', md: (r.top + r.bot) / 2, text: String(r.label || r.name || r.kind), text2: t2, pr: r.pipe ? 0 : 3, side: 'tool', code: _own(codes, r.id) && typeof codes[r.id] === 'string' ? codes[r.id] : '',
-                              r: null, tri: chg[r.id] ? 1 : 0, a: r.top, b: r.bot });
+                              r: null, tri: chg[r.id] ? 1 : 0, a: r.top, b: r.bot, mk: S.host ? MK : 0, nest: S.host ? S : null });
                     });
+                    if (S.host) {
+                        // named once, at its top: what it is, its size, what it is in, from where to where it runs
+                        var rng = two ? dRange(S.top, S.bot) : '', g = /^(.+?) (\S+) to (.+?) (\S+)((?: TVD)?)$/.exec(rng), no = 'size not entered', host = S.host.name || 'the tubing';
+                        if (g && g[2] === g[4]) rng = g[1] + ' to ' + g[3] + ' ' + g[2] + g[5];
+                        var sz = S.trueOd !== null ? F.sizeName(S.trueOd) : '', low = narrow && sz && rng;            // a phone: the name alone fits, the size stands before the depths
+                        add({ id: S.id, sid: S.id, type: 'inner', md: S.top, text: (S.name || 'String') + (sz ? (low ? '' : ' ' + sz) : (rng ? '' : ' (' + no + ')')) + (narrow && rng ? '' : ' in ' + host), text2: !sz && rng ? (narrow ? no : rng + ', ' + no) : (low ? sz + ', ' + rng : rng),
+                              pr: 4, side: 'tool', mk: MK, nest: S });
+                    }
                 });
                 I.perfs.forEach(function (p) { add({ id: String(p.id), type: 'perf', md: (p.top_ft + p.bot_ft) / 2, text: String(p.name || 'Perforations') + (p.status && p.status !== 'open' ? ' (' + p.status + ')' : ''), text2: two ? dRange(p.top_ft, p.bot_ft) : '', pr: 3, side: 'tool', x: 8 }); });
                 I.plugs.forEach(function (p) { add({ id: String(p.id), type: 'plug', md: p.top_ft, text: String(p.name || PLUG_NAMES[p.kind] || p.kind), text2: two ? dTxt(p.top_ft) : '', pr: 3, side: 'tool' }); });
@@ -808,34 +841,39 @@
             var oa = dp ? dp.bot : 0, or = _ohDia(I) * s;
             out.push('<g data-part="open-hole">' + hole(oa, I.openHole.td, _ohDia(I)) + local(I.openHole.td, 0, '<path d="M' + n2(-or) + ' 0H' + n2(or) + '" fill="none" stroke="' + T.hole + '" stroke-width="1.4"/>') + '</g>');
         }
+        // the valves of a host that a string inside it holds open (WTS_schem.innerOf): drawn open, with a warning triangle, without a barrier outline
+        var open_ = {}, Sn = G.WTS_schem;
+        if (Sn && typeof Sn.innerOf === 'function') I.nested.forEach(function (S) { if (S.src.in) try { var q = Sn.innerOf(MM, S.id, ctx); _arr(q && q.valves).forEach(function (id) { open_[id] = S.name || 'the string inside'; }); } catch (e) { /* drawn as stored */ } });
+        function heldMark(r, dx, x) { return local((r.top + r.bot) / 2, dx, '<g data-part="held-open">' + _poly([[x, -4.5], [x + 5, 4], [x - 5, 4]], T.bg, ' stroke="' + T.warn + '" stroke-width="1.3" stroke-linejoin="round"') + _r2(x - 0.6, -1.8, 1.2, 2.8, T.warn) + _r2(x - 0.6, 1.8, 1.2, 1.2, T.warn) + '</g>'); }
         function overlay(r, S, ro) {
             var e = '', a = r.top, b = r.bot, dx = 2 * S.dx * s, h = 4 / Q.k; if (b - a < 2 * h) { var m = (a + b) / 2; a = Math.max(0, m - h); b = Math.min(bot, m + h); }
-            if (barriers && (r.barrier === 'P' || r.barrier === 'S')) e += outline(a, b, dx, ro + 1.6, r.barrier === 'P' ? T.barP : T.barS, 2);
+            if (barriers && !_own(open_, r.id) && (r.barrier === 'P' || r.barrier === 'S')) e += outline(a, b, dx, ro + 1.6, r.barrier === 'P' ? T.barP : T.barS, 2);
             if (added[r.id] || changed[r.id]) e += outline(a, b, dx, ro + 3.4, added[r.id] ? T.added : T.changed, 1.3, '2 2');
             if (sel[r.id]) e += outline(Math.max(0, a - 2 / Q.k), Math.min(bot, b + 2 / Q.k), dx, ro + 5, T.sel, 1.6, '4 2', ' data-sel="1"');
             return e;
         }
         // the room along the path that a marker may take: 0.86 of the distance to the nearest tool of its string
-        function drawTool(S, r, idx, rc) {
-            var ro = rad(r.od, s), ri = wall(ro, r.id_in * s), dx = 2 * S.dx * s, mid = (r.top + r.bot) / 2, Lp = r.len * Q.k, inf = _sinfo(r.sym), p0 = Q.pt(r.top), p1 = Q.pt(r.bot), bend = Math.abs(p0.ux * p1.uy - p0.uy * p1.ux), out = '';
+        // SP: the tool colours; in a string inside another one the pipe parts take the colour of that string
+        function drawTool(S, r, idx, rc, nz) {
+            var state = _own(open_, r.id) ? 'open' : r.state, P1 = nz ? SPI : SP, ro = nz ? radOf(S, r, nz) : rad(r.od, s), ri = wall(ro, r.id_in * s), dx = 2 * S.dx * s, mid = (r.top + r.bot) / 2, Lp = r.len * Q.k, inf = _sinfo(r.sym), p0 = Q.pt(r.top), p1 = Q.pt(r.bot), bend = Math.abs(p0.ux * p1.uy - p0.uy * p1.ux), out = '';
             rc = Math.max(rc, ro + 2.5);
             var tall = inf && !inf.wide && Lp >= Math.max(12, 0.62 * inf.minH * Math.max(1, Math.min(ro, 15) / 6)) && ro >= 2.4;
             if (bend < 0.05 && tall) {
-                var gz = { cx: 0, y0: -Lp / 2, y1: Lp / 2, ro: ro, ri: ri, rc: rc, theme: theme, pal: SP, sw: 1, state: r.state, opts: r.opts, uid: uid + 't' }, body = _symbol(r.sym, gz);
+                var gz = { cx: 0, y0: -Lp / 2, y1: Lp / 2, ro: ro, ri: ri, rc: rc, theme: theme, pal: P1, sw: 1, state: state, opts: r.opts, uid: uid + 't' }, body = _symbol(r.sym, gz);
                 if (r.sym === 'packer_dual') { var nb = I.tubing.filter(function (T2) { return T2 !== S && T2.dx !== S.dx && T2.top < r.bot && T2.bot > r.top - 60; })[0]; if (nb) { gz.opts = Object.assign({}, r.opts, { x2: (nb.dx - S.dx) * 2 * s, r2: rad(nb.od, s) }); body = _symbol(r.sym, gz); } }
-                if (body) return { s: band(r.top, r.bot, dx, ro, SP.bore) + local(mid, dx, body), r: rc };
+                if (body) return { s: band(r.top, r.bot, dx, ro, P1.bore) + local(mid, dx, body), r: rc };
             }
             var fam = _own(FAMILY, r.sym) ? FAMILY[r.sym] : 'tool', nat = NAT[fam];
             if (Lp > nat * 1.6) {                                              // long on the drawing but bent, or without a symbol: a banded length of the path
                 var rx = ro + (fam === 'pup' ? 0 : 1), rcL = fam === 'seal' && r.state !== 'unset' ? rc : rx, st = 5;
-                out = (fam === 'seal' ? band(r.top, r.bot, dx, rcL, SP.toolEdge) + band(r.top, r.bot, dx, Math.max(rx, rcL - 1), SP.rubber) : '') + band(r.top, r.bot, dx, rx, SP.toolEdge) + band(r.top, r.bot, dx, Math.max(0.6, rx - 0.9), fam === 'pup' ? SP.steel : SP.tool) + (fam === 'pump' || fam === 'gun' || fam === 'block' ? '' : band(r.top, r.bot, dx, ri, SP.bore));
-                if (fam === 'screen' || fam === 'gun') out += band(r.top, r.bot, dx, rx, fam === 'gun' ? SP.warn : SP.steelEdge, ' stroke-dasharray="1.2 ' + (st - 1.2) + '" stroke-opacity="0.8"');
+                out = (fam === 'seal' ? band(r.top, r.bot, dx, rcL, P1.toolEdge) + band(r.top, r.bot, dx, Math.max(rx, rcL - 1), P1.rubber) : '') + band(r.top, r.bot, dx, rx, P1.toolEdge) + band(r.top, r.bot, dx, Math.max(0.6, rx - 0.9), fam === 'pup' ? P1.steel : P1.tool) + (fam === 'pump' || fam === 'gun' || fam === 'block' ? '' : band(r.top, r.bot, dx, ri, P1.bore));
+                if (fam === 'screen' || fam === 'gun') out += band(r.top, r.bot, dx, rx, fam === 'gun' ? P1.warn : P1.steelEdge, ' stroke-dasharray="1.2 ' + (st - 1.2) + '" stroke-opacity="0.8"');
                 return { s: out, r: rcL };
             }
             var gap = 1e9, k; for (k = idx - 1; k >= 0; k--) if (!S.rows[k].pipe) { gap = Math.min(gap, mid - (S.rows[k].top + S.rows[k].bot) / 2); break; }
             for (k = idx + 1; k < S.rows.length; k++) if (!S.rows[k].pipe) { gap = Math.min(gap, (S.rows[k].top + S.rows[k].bot) / 2 - mid); break; }
             var h = _clamp(gap * Q.k * 0.86, 1.6, Math.max(nat, Lp));
-            return { s: local(mid, dx, _marker(r.sym, { SP: SP, h: h, ro: ro, ri: ri, rc: rc, state: r.state, inTube: S.role === 'tubing' })), r: fam === 'seal' || fam === 'block' ? rc : ro + 3, h: h };
+            return { s: local(mid, dx, _marker(r.sym, { SP: P1, h: h, ro: ro, ri: ri, rc: rc, state: state, inTube: S.role === 'tubing' })), r: fam === 'seal' || fam === 'block' ? rc : ro + 3, h: h };
         }
         I.casing.forEach(function (S) {
             var col = T.casing[S.rank % T.casing.length], b = [], a0 = Math.max(S.top, Math.min(prev, S.bot)), cuts, c;
@@ -873,19 +911,38 @@
             else b = local(p.top_ft, 0, _r2(-r, -2.5, 2 * r, 5, p.kind === 'bridge' || p.kind === 'retainer' ? SP.toolEdge : T.plug) + (p.kind === 'retainer' ? _r2(-1, -2.5, 2, 5, SP.bore) : ''));
             out.push('<g data-wsb="plug" data-id="' + _esc(p.id) + '"><title>' + _esc(p.name || PLUG_NAMES[p.kind] || p.kind) + '</title>' + hit(p.top_ft, hasB ? p.bot_ft : p.top_ft, 0, r, allMid) + b + (sel[p.id] ? outline(Math.max(0, p.top_ft - 4 / Q.k), Math.min(bot, (hasB ? p.bot_ft : p.top_ft) + 4 / Q.k), 0, r + 4, T.sel, 1.6, '4 2', ' data-sel="1"') : '') + '</g>');
         });
-        // inner strings: pipe first, then the tools of the string on it
-        I.tubing.slice().sort(function (a, b) { return ((dim[b.id] ? 1 : 0) - (dim[a.id] ? 1 : 0)) || (a.host === b ? 1 : b.host === a ? -1 : a.order - b.order); }).forEach(function (S) {
-            var op = dim[S.id] ? ' opacity="0.42"' : '', dx = 2 * S.dx * s, tools = [], nb = mids(S);
+        // a string inside another one: 1.5 px to each wall of its host at least; in a host whose half-bore is under 5 px it is one 2 px line
+        function nestOf(S) {
+            if (!S.host) return null;
+            var H = S.host, hb = Infinity; H.rows.forEach(function (r) { if (r.pipe && r.top < Math.max(S.bot, S.top + EPS) && r.bot > S.top) hb = Math.min(hb, wall(rad(r.od, s), r.id_in * s)); });
+            if (hb === Infinity) hb = wall(rad(H.od, s), H.id_in * s);
+            return { hb: hb, thin: hb < 5 };
+        }
+        function radOf(S, r, nz) { var ro = rad(r.od, s); return !nz ? ro : (nz.thin ? 1 : Math.min(ro, nz.hb - 1.5)); }
+        var SPI = Object.assign({}, SP, { steel: T.innerEdge, steelEdge: T.innerEdge, bore: T.innerBore });
+        // inner strings: pipe first, then the tools of the string on it; dimmed ones first, then those that stand on their own, then those inside them
+        I.tubing.slice().sort(function (a, b) { return ((dim[b.id] ? 1 : 0) - (dim[a.id] ? 1 : 0)) || ((a.host ? 1 : 0) - (b.host ? 1 : 0)) || (a.order - b.order); }).forEach(function (S) {
+            var op = dim[S.id] ? ' opacity="0.42"' : '', dx = 2 * S.dx * s, tools = [], nb = mids(S), nz = nestOf(S);
             S.rows.forEach(function (r, idx) {
-                var ro = rad(r.od, s), ri = wall(ro, r.id_in * s), open = '<g data-wsb="row" data-id="' + _esc(r.id) + '" data-sid="' + _esc(S.id) + '"' + op + '><title>' + _esc(r.name || r.kind) + '</title>', base = r.len > 0 ? band(r.top, r.bot, dx, ro, SP.steel) + band(r.top, r.bot, dx, ri, SP.bore) : '';
+                var ro = radOf(S, r, nz), ri = wall(ro, r.id_in * s), open = '<g data-wsb="row" data-id="' + _esc(r.id) + '" data-sid="' + _esc(S.id) + '"' + op + '><title>' + _esc(r.name || r.kind) + (_own(open_, r.id) ? ' (held open by ' + _esc(open_[r.id]) + ')' : '') + '</title>', base = !(r.len > 0) ? '' :
+                    !nz ? band(r.top, r.bot, dx, ro, SP.steel) + band(r.top, r.bot, dx, ri, SP.bore) : nz.thin ? band(r.top, r.bot, dx, 1, T.innerEdge, r.sized ? '' : ' stroke-dasharray="5 3"') :
+                    band(r.top, r.bot, dx, ro, T.innerEdge, r.sized ? '' : ' stroke-dasharray="5 3"') + band(r.top, r.bot, dx, ri, T.innerBore);
                 if (r.pipe) { out.push(open + hit(r.top, r.bot, dx, ro) + base + overlay(r, S, ro) + '</g>'); return; }
-                var a = _around(I, (r.top + r.bot) / 2), rc = S.host ? S.host.id_in * s : (a ? a.id * s - Math.abs(dx) : ro + 7), q;
-                if (_own(SURFACE, r.sym)) q = { s: '', r: ro }; else q = drawTool(S, r, idx, rc);
+                var a = _boreAround(I, S, (r.top + r.bot) / 2), rc = S.host && a && a.S === S.host ? Math.max(nz.hb, 0) : (a ? a.id * s - Math.abs(dx) : ro + 7), q;
+                if (_own(SURFACE, r.sym)) q = { s: '', r: ro }; else q = drawTool(S, r, idx, rc, nz);
+                if (_own(open_, r.id)) q.s += heldMark(r, dx, Math.min(Math.max(q.r, ro + 3) + 6, Math.max(rc - 5, ro + 8)));
                 if (!S.host && dx !== 0 && _own(FAMILY, r.sym) && FAMILY[r.sym] === 'seal' && a && r.sym === 'packer_dual') { var hh = (q.h || Math.max(5, r.len * Q.k)); q.s = local((r.top + r.bot) / 2, 0, _r2(-a.id * s, -hh / 2, 2 * a.id * s, hh, SP.rubber, ' stroke="' + SP.toolEdge + '" stroke-width="0.8"')) + q.s; q.r = a.id * s - Math.abs(dx); }
                 tools.push(open + hit(r.top, r.bot, dx, q.r, nb) + base + q.s + overlay(r, S, q.r) + '</g>');
             });
             out.push(tools.join(''));
         });
+        // a press inside a tubing with a string in it picks a row of the active string where that one has the depth (plan 19.8): its rows once more on
+        // top, as transparent bands as wide as the tubing. No active string of the two: what is under the pointer
+        if (aS && I.nested.some(function (S) { return S === aS || S.host === aS; })) {
+            var fam = aS.host || aS, w0 = 0, nb2 = mids(aS), over = [[], []]; fam.rows.forEach(function (r) { w0 = Math.max(w0, rad(r.od, s)); });
+            aS.rows.forEach(function (r) { var h = hit(r.top, r.bot, 2 * aS.dx * s, w0, r.pipe ? null : nb2); if (h) over[r.pipe ? 0 : 1].push('<g data-wsb="row" data-id="' + _esc(r.id) + '" data-sid="' + _esc(aS.id) + '" data-active="1"><title>' + _esc(r.name || r.kind) + '</title>' + h + '</g>'); });
+            out.push(over[0].concat(over[1]).join(''));
+        }
         // lines beside their string to the row they serve
         var cnt = {};
         I.lines.forEach(function (l) {
@@ -946,16 +1003,25 @@
         }
         out.push('<g data-part="names" pointer-events="none">' + nm.join('') + '</g>');
 
+        // the leader of a label of a string inside another one goes on from the edge of the well to that string
+        function inward(x) {
+            var S = x.nest, nz = nestOf(S), L0 = x.lead[0], best = null, bd = 1e9;
+            [x.md].concat(x.anch).forEach(function (m) { var p = Q.pt(m), px = p.x + p.uy * 2 * S.dx * s, py = p.y - p.ux * 2 * S.dx * s, d = Math.sqrt(Math.pow(L0[0] - px, 2) + Math.pow(L0[1] - py, 2)); if (d < bd) { bd = d; best = [px, py]; } });
+            var r = radOf(S, _sizeAt(S, x.md), nz);
+            return bd > r + 0.5 ? [[best[0] + (L0[0] - best[0]) * r / bd, best[1] + (L0[1] - best[1]) * r / bd]].concat(x.lead) : x.lead;
+        }
         // labels and leaders
         var rev = typeof diffO.rev === 'string' ? diffO.rev.slice(0, 3) : '';
         out.push('<g data-part="label-back" pointer-events="none">' + L.list.map(function (x) { return _rect(x.box.x0 + (x.sd < 0 ? x.w * 0.12 : 0) - 1, x.y0 + 1, x.w * 0.88 + 2, x.h - 1, T.bg, ' fill-opacity="0.72"'); }).join('') + '</g>');
         var brk = { '1': 0, '-1': 0 };                                         // brackets of groups on one side stand one outside the other
         out.push('<g data-part="labels">');
         L.list.sort(function (a, b) { return (a.md - b.md) || (a.id < b.id ? -1 : 1); }).forEach(function (x) {
-            var isSel = sel[x.id] || (x.ids && x.ids.some(function (id) { return sel[id]; })), col = x.removed ? T.removed : isSel ? T.sel : x.type === 'annot' ? T.path : (x.sid && dim[x.sid]) ? T.dim : T.ink, end = x.sd < 0, y = x.y0 + fs * 0.95, tri = '', x1 = x.lx + (x.tri && !end ? fs + 2 : 0), wM = x.text.length * fs * 0.56 + (x.code ? (x.code.length + 1) * fs * 0.62 : 0);
+            var isSel = sel[x.id] || (x.ids && x.ids.some(function (id) { return sel[id]; })), col = x.removed ? T.removed : isSel ? T.sel : x.type === 'annot' ? T.path : (x.sid && dim[x.sid]) ? T.dim : T.ink, end = x.sd < 0, y = x.y0 + fs * 0.95, tri = '', mk = x.mk || 0, x1 = x.lx + (x.tri && !end ? fs + 2 : 0) + (end ? -mk : mk), wM = x.text.length * fs * 0.56 + (x.code ? (x.code.length + 1) * fs * 0.62 : 0);
+            if (x.nest) x.lead = inward(x);
             var a = x.type === 'annot' ? 'data-annot="' + _esc(x.id) + '"' : x.removed ? 'data-label-removed="' + _esc(x.id) + '"' : 'data-label-for="' + _esc(x.id) + '"', lead = '<path d="' + dOf(x.lead) + '" fill="none" stroke="' + (x.removed ? T.removed : isSel ? T.sel : T.dim) + '" stroke-width="0.7" stroke-opacity="0.75"' + (x.removed ? ' stroke-dasharray="2 2"' : '') + '/><circle cx="' + n(x.lead[0][0]) + '" cy="' + n(x.lead[0][1]) + '" r="1.3" fill="' + (x.type === 'annot' ? T.path : T.dim) + '"/>';
             if (x.anch.length > 1) { var sdB = x.s0, rB = x.r + 4 + 3 * brk[sdB]++; lead += '<path d="' + dOf(pts(x.anch[0], x.anch[x.anch.length - 1], sdB * rB)) + '" fill="none" stroke="' + T.dim + '" stroke-width="0.8"/>' + x.anch.map(function (m) { return local(m, 0, '<path d="M' + n2(sdB * rB) + ' 0H' + n2(sdB * (rB - 3)) + '" fill="none" stroke="' + T.dim + '" stroke-width="0.9"/>'); }).join(''); }
-            if (x.tri) { var tcx = end ? x.lx - wM - fs * 0.7 : x.lx + fs * 0.5, tcy = y - fs * 0.32, ts = fs * 0.5, tc = x.removed ? T.removed : added[x.id] ? T.added : T.changed; tri = _poly([[tcx, tcy - ts], [tcx + ts, tcy + ts * 0.8], [tcx - ts, tcy + ts * 0.8]], T.bg, ' stroke="' + tc + '" stroke-width="1.1" data-rev="1"') + (rev ? _text(tcx, tcy + ts * 0.62, rev, tc, ' text-anchor="middle" font-size="7"') : ''); }
+            if (x.tri) { var tcx = end ? x.lx - mk - wM - fs * 0.7 : x.lx + mk + fs * 0.5, tcy = y - fs * 0.32, ts = fs * 0.5, tc = x.removed ? T.removed : added[x.id] ? T.added : T.changed; tri = _poly([[tcx, tcy - ts], [tcx + ts, tcy + ts * 0.8], [tcx - ts, tcy + ts * 0.8]], T.bg, ' stroke="' + tc + '" stroke-width="1.1" data-rev="1"') + (rev ? _text(tcx, tcy + ts * 0.62, rev, tc, ' text-anchor="middle" font-size="7"') : ''); }
+            if (mk) tri += _rect(end ? x.lx - 3 : x.lx, x.y0 + 2, 3, x.h - 5, T.innerEdge, ' data-inner="1"');
             // the whole box of a label takes the press: between its letters lies a formation band, which would be picked instead
             var press = x.type === 'annot' || x.removed || !x.box ? '' : _rect(x.box.x0, x.box.y0, x.box.x1 - x.box.x0, x.box.y1 - x.box.y0, T.bg, ' fill-opacity="0" pointer-events="all" data-press="1"');
             out.push('<g ' + a + '>' + (x.full !== x.text ? '<title>' + _esc(x.full) + '</title>' : '') + lead + press + tri + '<text x="' + n(x1) + '" y="' + n(y) + '" fill="' + col + '"' + (end ? ' text-anchor="end"' : '') + (x.type === 'annot' ? ' font-weight="600"' : '') + halo + '>' + (x.code ? '<tspan font-weight="700" fill="' + T.dim + '">' + _esc(x.code) + '</tspan><tspan dx="5">' + _esc(x.text) + '</tspan>' : _esc(x.text)) + '</text>' +
@@ -968,7 +1034,7 @@
         if (lost && axX0 + axW > moreX(moreT)) { axX0 = Q.x0; if (axX0 + axW > moreX(moreT)) moreT = more; }
         out.push('<g data-part="axis-title">' + _text(axX0, axY, axT, T.dim) + '</g>');
         if (lost) out.push('<g data-label-more="1">' + _text(Q.x1, Q.H - 4, moreT, T.dim, ' font-style="italic" text-anchor="end" font-size="' + small + '"') + '</g>');
-        if (barriers && I.strings.some(function (S) { return S.rows.some(function (r) { return r.barrier === 'P' || r.barrier === 'S'; }); }))
+        if (barriers && I.strings.some(function (S) { return S.rows.some(function (r) { return (r.barrier === 'P' || r.barrier === 'S') && !_own(open_, r.id); }); }))
             out.push('<g data-part="barriers">' + _rect(6, Q.H - 11, 11, 7, 'none', ' stroke="' + T.barP + '" stroke-width="2"') + _text(21, Q.H - 4, 'Primary barrier', T.dim, ' font-size="' + small + '"') + _rect(106, Q.H - 11, 11, 7, 'none', ' stroke="' + T.barS + '" stroke-width="2"') + _text(121, Q.H - 4, 'Secondary barrier', T.dim, ' font-size="' + small + '"') + '</g>');
         if (!any) out.push(_text(Q.W / 2, Q.top + 40, 'No strings yet', T.dim, ' text-anchor="middle"'));
         out.push('<g data-head="1">' + Q.head.map(function (h, i) { return _text(8, 8 + fs + i * (fs + 4) - 1, h.t, h.warn ? T.path : T.dim, i ? '' : ' font-weight="600"'); }).join('') + '</g>');

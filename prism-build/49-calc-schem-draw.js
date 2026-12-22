@@ -22,13 +22,13 @@
 //     view.tvd is on and ctx.tvdAt exists, the TVD ruler to its left. The well column holds the row-number strip (the active string,
 //     view.numbers), the well, and the group brackets on its right edge.
 //     items = [{type, id, sid, kind, x0, x1, y0, y1}] in drawing order (the last one is on top); types: form, casing, row, perf, plug,
-//     line, mark. labels = [{id, sid, type:'row'|'perf'|'plug'|'mark'|'form'|'shoe'|'more', x, y, anchorX, anchorY, text, text2, n}]:
+//     line, mark. labels = [{id, sid, type:'row'|'inner'|'perf'|'plug'|'mark'|'form'|'shoe'|'more', x, y, anchorX, anchorY, text, text2, n}]:
 //     one column sorted by depth (fixture D-o). The row code (WTS_schem.codes) is drawn in front of the name, never part of text.
 //   svg(M, ctx, o) → {svg, width, height, map}
-//   legend(M, o) → {rocks:[{key, name, pat}], lines:[{kind, name, colour, dash, n}], perfs:[status], barriers:bool, svg, width, height}
+//   legend(M, o) → {rocks:[{key, name, pat}], lines:[{kind, name, colour, dash, n}], perfs:[status], barriers:bool, svg, width, height, inside?:true}
 //     the rock types and line kinds in use (and the perforation statuses, the barrier colours when shown) as a small standalone SVG
 //     of swatches for the drawing sheet; o = {theme, width, uid, fmt}
-//   probe(M, ctx, md) → {md, tvd, inc, survey, strings:[{sid, name, role, kind, row:{id, n, kind, name, code, top, bot, pipe}|null}],
+//   probe(M, ctx, md) → {md, tvd, inc, survey, strings:[{sid, name, role, kind, row:{id, n, kind, name, code, top, bot, pipe}|null, inside?:<sid of the host>}],
 //     casing:[{sid, name, od_in, id_in, cement}] (outer → inner), open:{dia_in}|null, form:{id, name, rock}|null,
 //     perf:{id, name, status}|null, plug:{id, kind, name}|null, below}
 //     what is at a measured depth, for the page's depth probe. tvd / inc come from ctx.tvdAt / ctx.incAt; without a survey tvd = md,
@@ -52,7 +52,9 @@
 //   values. Surface equipment (tree, wellhead, flowhead, preventer stack) stands on the datum line at its natural height, the
 //   wellhead with one casing head per casing string hung there; a subsea tree stands on the seabed. Side-by-side strings: the long
 //   (or deepest) one in the centre, the others beside it; a dual packer seals the casing with the second bore at the other string.
-//   A string inside another one's bore is drawn inside it. Lines run beside their string to the end row, one colour per kind, with
+//   A string inside another one (WTS_schem.nest, plan 19.7) is drawn inside it in its own colours, at least 3 px from its walls, with one label
+//   of type 'inner' at its top and a mark on its row labels; without a size its walls are dashed. A valve it holds open is drawn open with a
+//   warning triangle and without its barrier outline. Lines run beside their string to the end row, one colour per kind, with
 //   protector ticks and a mark where they pass a sealing row (filled when a feed-through is entered, a warning ring when not); a hanger
 //   at the top of the string is where the lines leave the well, not a row they pass.
 //
@@ -88,17 +90,20 @@
     var LINE_NAMES = { hyd: 'Hydraulic control line', elec: 'Electric cable', fibre: 'Fibre-optic line', chem: 'Chemical injection line' };
     var PLUG_NAMES = { bridge: 'Bridge plug', cement: 'Cement plug', retainer: 'Cement retainer', sand: 'Sand fill', pbtd: 'PBTD', fish: 'Fish' };
 
-    // explicit colours (no CSS variables): 'paper' = white background, dark ink. casing = one colour per nesting rank.
+    // explicit colours (no CSS variables): 'paper' = white background, dark ink. casing = one colour per nesting rank; inner, innerEdge, innerBore =
+    // the walls, wall lines and bore of a string inside another one (innerEdge at least 3 : 1 against bg and against the symbols' steelEdge).
     var PAL = {
         dark: { name: 'dark', bg: '#0d1117', ink: '#e6edf3', dim: '#8b949e', faint: '#30363d', fill: '#21262d', cement: '#4b535d', cementInk: '#6e7681', hole: '#6e7681',
                 perf: '#f85149', perfSq: '#8b949e', plug: '#d29922', sel: '#58a6ff', mark: '#bc8cff', added: '#3fb950', changed: '#d29922', removed: '#f85149',
                 barP: '#58a6ff', barS: '#f85149', rock: '#8b949e', rockBg: '#161b22', water: '#0c2a44', waterInk: '#388bfd', ground: '#8b949e', warn: '#ff7b72',
                 casing: ['#8b949e', '#6cb6ff', '#7ee787', '#d2a8ff', '#ffa657', '#56d4dd'],
+                inner: '#e59fd3', innerEdge: '#b83aa0', innerBore: '#24111f',
                 line: { hyd: '#58a6ff', elec: '#f0883e', fibre: '#bc8cff', chem: '#3fb950' } },
         paper: { name: 'paper', bg: '#ffffff', ink: '#111111', dim: '#555555', faint: '#cccccc', fill: '#eeeeee', cement: '#cfcfcf', cementInk: '#8c8c8c', hole: '#888888',
                  perf: '#c62828', perfSq: '#777777', plug: '#8a6d00', sel: '#1565c0', mark: '#6a3fa0', added: '#1e7a34', changed: '#8a6d00', removed: '#c62828',
                  barP: '#1565c0', barS: '#c62828', rock: '#666666', rockBg: '#f4f4f4', water: '#e4eff9', waterInk: '#1f6fb2', ground: '#6b5a3c', warn: '#c62828',
                  casing: ['#444444', '#1f5fa8', '#1e7a34', '#6b3fa0', '#a65a00', '#0b6e8a'],
+                 inner: '#ebaed9', innerEdge: '#cc4fb2', innerBore: '#fdf3fb',
                  line: { hyd: '#1565c0', elec: '#b35900', fibre: '#6a3fa0', chem: '#1e7a34' } }
     };
     function _pal(t) { if (t && typeof t === 'object' && t.bg) return t; return t === 'paper' ? PAL.paper : PAL.dark; }
@@ -110,6 +115,8 @@
         paper: { name: 'paper', bg: '#ffffff', steel: '#aeb6c0', steelEdge: '#2b3139', tool: '#7fd0c8', toolEdge: '#0b5d57', rubber: '#68707b', ring: '#f5f7f9', slip: '#939da9',
                  bore: '#f1f4f7', ink: '#1b1f24', accent: '#b8770a', line: '#4a525c', hatch: '#7b8590', warn: '#c62828' }
     };
+    // the colours of a string inside another one (a caller's own table may lack them), and the symbol table with them in place of the steel's
+    function _ipal(T) { var B = T.name === 'paper' ? PAL.paper : PAL.dark; return { inner: _okCol(T.inner) ? T.inner : B.inner, innerEdge: _okCol(T.innerEdge) ? T.innerEdge : B.innerEdge, innerBore: _okCol(T.innerBore) ? T.innerBore : B.innerBore }; }
     function _okCol(s) { return typeof s === 'string' && /^#[0-9a-f]{6}$/.test(s); }
     // the table handed to a symbol: the theme's 13 keys and bg, a caller's table key by key when its steel is a colour
     function _spal(pal, theme) {
@@ -164,10 +171,17 @@
         try { var c = S.codes(M); return _isObj(c) ? c : {}; } catch (e) { return {}; }
     }
 
+    // who is drawn inside whom: the engine's one rule (WTS_schem.nest, plan 19.4 R-NEST); without the engine nothing is nested
+    function _nest(M) {
+        var S = G.WTS_schem;
+        if (!S || typeof S.nest !== 'function') return {};
+        try { var c = S.nest(M); return _isObj(c) ? c : {}; } catch (e) { return {}; }
+    }
+
     // ── what is in the model, with depths and effective sizes ──────────────────────────────────────────────
     // A blank size is drawn with schematic proportions (plan D7): nothing is stored, nothing is claimed.
     function _info(M) {
-        var I = { strings: [], casing: [], tubing: [], lanes: [], perfs: [], plugs: [], forms: [], marks: [], lines: [], bot: 0, openHole: null, any: false, refs: [], seabed: null, M: M };
+        var I = { strings: [], casing: [], tubing: [], lanes: [], perfs: [], plugs: [], forms: [], marks: [], lines: [], bot: 0, openHole: null, any: false, refs: [], seabed: null, nested: [], M: M };
         if (!_isObj(M)) return I;
         var src = _arr(M.strings).filter(function (s) { return _isObj(s) && Array.isArray(s.rows); });
         var nCas = src.filter(function (s) { return s.role === 'casing'; }).length, kCas = 0, bot = 0;
@@ -201,11 +215,7 @@
             for (k = 0; k < S.rows.length && p0 < 0; k++) if (S.rows[k].pipe) p0 = k;
             for (k = 0; k < p0; k++) { S.rows[k].od = S.rows[p0].od; S.rows[k].id_in = S.rows[p0].id_in; S.rows[k].sized = S.rows[p0].sized; S.rows[k].idKnown = S.rows[p0].idKnown; }
             // the sections of one size (a tapered string has several)
-            S.rows.forEach(function (r) {
-                var g = S.seg.length ? S.seg[S.seg.length - 1] : null;
-                if (g && Math.abs(g.od - r.od) < 1e-9 && Math.abs(g.id - r.id_in) < 1e-9) g.bot = r.bot;
-                else S.seg.push({ top: r.top, bot: r.bot, od: r.od, id: r.id_in, sized: r.sized, idKnown: r.idKnown });
-            });
+            _segs(S);
             S.bot = d; if (d > bot) bot = d;
             I.strings.push(S); (cas ? I.casing : I.tubing).push(S);
         });
@@ -232,27 +242,64 @@
         I.refs = I.refs.filter(function (x) { return bot > 0 && x.md <= bot + EPS; });
         I.refs.forEach(function (x) { if (x.kind === 'seabed') I.seabed = x.md; });
         I.bot = bot; I.any = bot > 0;
+        _hosts(I);
         _lanes(I);
         return I;
+    }
+    function _segs(S) {
+        S.seg = [];
+        S.rows.forEach(function (r) {
+            var g = S.seg.length ? S.seg[S.seg.length - 1] : null;
+            if (g && Math.abs(g.od - r.od) < 1e-9 && Math.abs(g.id - r.id_in) < 1e-9) g.bot = r.bot;
+            else S.seg.push({ top: r.top, bot: r.bot, od: r.od, id: r.id_in, sized: r.sized, idKnown: r.idKnown });
+        });
+    }
+    // strings inside another one (plan 19.7): S.host, and the sizes they are drawn with. A run without an OD is drawn at NO_OD of the host's pipe
+    // bore, one that does not pass at TIGHT_OD of it, a tool wider than the bore as wide as the bore; r.trueOd keeps the entered size for every
+    // text. A host without rows is not drawn: a string in it then stands on its own.
+    var NO_OD = 0.55, TIGHT_OD = 0.8, NEST_GAP = 0.02, HOST_GAP = 3, SEAT_IN = { seal: 1, latch: 1 }, SEAT_AT = /^(nipple|nipple_nogo|pbr|packer.*)$/;
+    function _hosts(I) {
+        var N = _nest(I.M), by = {};
+        I.tubing.forEach(function (S) { if (!_own(by, S.id)) by[S.id] = S; });
+        I.tubing.forEach(function (S) {
+            var q = _own(N, S.id) ? N[S.id] : null, H = q && _own(by, q.host) ? by[q.host] : null;
+            if (!H || H === S || H.host || !S.rows.length || !H.rows.length || by[S.id] !== S) return;
+            S.host = H; I.nested.push(S);
+        });
+        I.nested.forEach(function (S) {
+            var H = S.host, lo = Math.max(S.top, H.top), hi = Math.min(S.bot, H.bot), bore = Infinity, p0;
+            H.rows.forEach(function (r) { if (r.pipe && r.top < hi - EPS && r.bot > lo + EPS) bore = Math.min(bore, r.id_in); });
+            if (bore === Infinity) H.rows.forEach(function (r) { if (r.pipe) bore = Math.min(bore, r.id_in); });
+            if (bore === Infinity) bore = H.id_in;
+            S.rows.forEach(function (r) {
+                var od = r.od, id = r.id_in, mid = (r.top + r.bot) / 2, hr = mid >= H.top - EPS && mid <= H.bot + EPS ? _rowAt(H, mid) : null, a = hr ? { id: hr.id_in } : _around(I, mid);
+                r.trueOd = od; r.trueId = id;
+                if (!r.sized) { r.od = NO_OD * bore; r.id_in = r.od * 0.86; }
+                else if (od > bore - NEST_GAP) { r.od = TIGHT_OD * bore; r.id_in = r.od * id / od; }
+                if (r.od !== od && r.ownId && r.ownId > r.od) r.ownId = null;
+                if (r.ownOd && a && r.ownOd > a.id) r.ownOd = a.id;
+                if (hr && _own(SEAT_IN, r.sym) && SEAT_AT.test(hr.sym)) r.ownOd = hr.id_in;      // landed in a nipple or seal bore: drawn seated
+            });
+            p0 = S.rows.filter(function (r) { return r.pipe; })[0] || S.rows[0];
+            S.trueOd = p0.sized ? p0.trueOd : null; S.od = p0.od; S.id_in = p0.id_in;
+            _segs(S);
+        });
+    }
+    // what a string stands in at a depth, inches: the row of its host while the host is there, else the casing or hole ({id, od, S} as _around)
+    function _boreAround(I, S, md) {
+        var H = S.host;
+        if (H && md >= H.top - EPS && md <= H.bot + EPS) { var r = _rowAt(H, md); if (r) return { id: Math.min(r.id_in, r.ownId || Infinity), od: null, S: H }; }
+        return _around(I, md);
     }
     // the widest pipe / tool OD and the narrowest bore of a string over [lo, hi]
     function _over(S, lo, hi) { return S.rows.filter(function (r) { return Math.min(r.bot, hi) - Math.max(r.top, lo) > -EPS; }); }
     function _maxOd(S, lo, hi) { var w = 0; _over(S, lo, hi).forEach(function (r) { w = Math.max(w, r.od, r.ownOd || 0); }); return w || S.od; }
-    function _minId(S, lo, hi) { var w = Infinity; _over(S, lo, hi).forEach(function (r) { w = Math.min(w, r.id_in, r.ownId || Infinity); }); return w === Infinity ? S.id_in : w; }
     function _rowAt(S, md) { var a = null; S.rows.forEach(function (r) { if (!a && md >= r.top - EPS && md <= r.bot + EPS) a = r; }); return a; }
-    // inner strings: a string inside another one's bore over their common depths (a velocity string, coiled tubing) is nested in it;
-    // the others are side by side in lanes: the long string (else the deepest) in the centre, the next ones to the right, then left
+    // the strings that hang in the casing or stand on their own (S.host is set by _hosts) are side by side in lanes: the long string (else the
+    // deepest) in the centre, the next ones to the right, then left; a string inside another one is in the lane of its host and never makes one
     function _lanes(I) {
         var inner = I.tubing.filter(function (S) { return S.rows.length && S.bot > S.top + EPS; });
         var span = function (A, B) { return Math.min(A.bot, B.bot) - Math.max(A.top, B.top); };
-        inner.slice().sort(function (a, b) { return (_maxOd(b, b.top, b.bot) - _maxOd(a, a.top, a.bot)) || (a.order - b.order); }).forEach(function (B, i, list) {
-            if (!B.sized || B.kind === 'long' || B.kind === 'short') return;
-            for (var j = 0; j < i; j++) {
-                var A = list[j], lo = Math.max(A.top, B.top), hi = Math.min(A.bot, B.bot);
-                if (A.host || !A.sized || A.kind === 'short' || !(span(A, B) > EPS) || B.top < A.top - EPS) continue;
-                if (_maxOd(B, lo, hi) < _minId(A, lo, hi) - 0.02) { B.host = A; return; }
-            }
-        });
         var free = inner.filter(function (S) { return !S.host; });
         if (!free.length) return;
         var prim = free.filter(function (S) { return S.kind === 'long'; })[0] || free.slice().sort(function (a, b) { return (b.bot - a.bot) || (a.order - b.order); })[0];
@@ -269,7 +316,7 @@
             }
             spot.list.push(S); S.lane = spot.p;
         });
-        inner.forEach(function (S) { if (S.host) { var h = S.host; while (h.host) h = h.host; S.lane = h.lane; } });
+        I.nested.forEach(function (S) { S.lane = S.host.lane; });
         I.lanes = lanes.sort(function (a, b) { return a.p - b.p; });
     }
     // the lane offsets in px from a radius function per string: lane 0 in the centre, the others packed outward with a gap
@@ -333,9 +380,14 @@
         var want = (_fin(o.width) && o.width > 60) ? o.width : 210, tubMax = 0, laneMax = 0, multi = I.lanes.length > 1;
         function key(d) { return Math.round(d * 1e4); }
         function famOf(S) { return S.role === 'casing' ? 0 : S.lane; }
+        // the pipe of a string inside another one keeps HOST_GAP px to the next size around it; the room for it comes from the inner bore
+        var inOd = {}, NEXT_ANN = Math.max(MIN_ANN, HOST_GAP);
+        I.nested.forEach(function (S) { S.rows.forEach(function (r) { inOd[S.lane + ':' + key(r.od)] = 1; }); });
         // a tool as wide as a casing wall gets no step of its own between that casing's ID and OD: it would draw the wall thick over the whole well
         var wallsC = [];
         I.casing.forEach(function (S) { if (S.rows.length) S.seg.forEach(function (g) { if (_fin(g.id) && _fin(g.od)) wallsC.push([g.id, g.od]); }); });
+        // nor does a tool bore of the host that falls inside the wall of the string in it (a valve bore too small for the string)
+        I.nested.forEach(function (S) { S.seg.forEach(function (g) { wallsC.push([g.id, g.od]); }); });
         function inWall(d) { return wallsC.some(function (w) { return d > w[0] + 1e-9 && d < w[1] - 1e-9; }); }
         function family(p) {
             var ds = [], walls = {}, u = [];
@@ -348,7 +400,7 @@
             if (p === 0 && I.openHole && I.openHole.dia) add(I.openHole.dia);
             ds.sort(function (a, b) { return a - b; }).forEach(function (d) { if (!u.length || key(d) !== key(u[u.length - 1])) u.push(d); });
             if (!u.length) u = [p === 0 ? 4 : 3];
-            return { u: u, walls: walls };
+            return { u: u, walls: walls, p: p };
         }
         I.tubing.forEach(function (S) { S.rows.forEach(function (r) { if (r.od > tubMax) tubMax = r.od; if (S.lane === 0 && r.od > laneMax) laneMax = r.od; }); if (S.od > tubMax) tubMax = S.od; });
         var F0 = family(0), FL = I.lanes.filter(function (L) { return L.p !== 0; }).map(function (L) { return { p: L.p, f: family(L.p) }; });
@@ -358,11 +410,11 @@
             return r[r.length - 1];
         }
         function radiiOf(f, kpx, at) {
-            var r = [], u = f.u, done = !at;
+            var r = [], u = f.u, done = !at, bore = I.nested.some(function (S) { return S.lane === f.p; }) ? Math.max(2, MIN_BORE - (NEXT_ANN - MIN_ANN)) : MIN_BORE;
             u.forEach(function (d, i) {
                 var prop = kpx * d / 2;
-                if (i === 0) { r.push(Math.max(MIN_BORE, prop)); return; }
-                var v = Math.max(r[i - 1] + (f.walls[key(u[i - 1]) + ':' + key(d)] ? MIN_WALL : MIN_ANN), prop);
+                if (i === 0) { r.push(Math.max(bore, prop)); return; }
+                var v = Math.max(r[i - 1] + (f.walls[key(u[i - 1]) + ':' + key(d)] ? MIN_WALL : (inOd[f.p + ':' + key(u[i - 1])] ? NEXT_ANN : MIN_ANN)), prop);
                 if (!done && d > laneMax + 1e-9) { done = true; v = Math.max(v, at(r) + MIN_ANN); }
                 r.push(v);
             });
@@ -534,7 +586,7 @@
         S0.at = sub ? 'seabed' : 'datum'; S0.md = base;
         var lim = Math.max(10, halfW - 2), cas = I.casing.filter(function (S) { return S.rows.length && near(S); });
         var heads = cas.filter(function (S) { return S.kind !== 'conductor'; }).length || cas.length;
-        var inner = I.tubing.filter(function (S) { return S.rows.length && near(S); })[0] || null, tr = inner ? inner.rows.filter(function (r) { return r.pipe; })[0] : null;
+        var inner = I.tubing.filter(function (S) { return S.rows.length && !S.host && near(S); })[0] || null, tr = inner ? inner.rows.filter(function (r) { return r.pipe; })[0] : null;
         var fI = rad.rOfS(inner), tRo = fI(tr ? tr.od : (inner ? inner.od : 3)), tRi = fI(tr ? tr.id_in : (inner ? inner.id_in : 2.6));
         var hanger = !!(inner && inner.rows.some(function (r) { return r.sym === 'hanger_tbg'; }));
         // each part's horizontal unit hs keeps its widest reach (wings, outlets, wheels) inside the half width; the symbol gets ro = hs and
@@ -580,6 +632,16 @@
         });
         return out;
     }
+    // the valves of a host that a string inside it holds open (WTS_schem.innerOf, only for a string that says so): {<row id>: name of the string}
+    function _heldOpen(M, ctx, I) {
+        var S = G.WTS_schem, out = {};
+        if (!I.nested.length || !S || typeof S.innerOf !== 'function') return out;
+        I.nested.forEach(function (x) {
+            if (!x.src.in) return;
+            try { var q = S.innerOf(M, x.id, ctx); _arr(q && q.valves).forEach(function (id) { out[id] = x.name || 'the string inside'; }); } catch (e) { /* drawn as stored */ }
+        });
+        return out;
+    }
     function _geom(M, ctx, o) {
         o = o || {};
         var I = _info(M), F = _fmt(o), narrow = _fin(o.width) && o.width > 0 && o.width < NARROW_W, compact = o.compact === true || narrow, fs = narrow ? 10 : (compact ? FS_COMPACT : 11);
@@ -614,12 +676,12 @@
         I.tubing.forEach(function (S) { S.dx = _own(lo.off, S.lane) ? lo.off[S.lane] : 0; });
         var Q = { I: I, F: F, fs: fs, narrow: narrow, compact: compact, fit: _view(M, o, 'scale', 'fit') !== 'true', tv: tv, rad: rad, cols: cols, width: x, cx: cx, numW: numW, grpW: grpW,
                   showRock: showRock, showShoes: showShoes && !narrow && shoesCol, shoesAny: showShoes, showTvd: showTvd, tvdW: tvdW, showNums: showNums, numSid: numSid, groups: groups, barriers: barriers,
-                  labelsMode: labelsMode, labelsW: labelsW, laneGap: rad.gap };
+                  labelsMode: labelsMode, labelsW: labelsW, laneGap: rad.gap, held: _heldOpen(M, ctx, I) };
         Q.rowMin = function (S, r) { return _minBand(r.sym, rad.rOfS(S)(r.od)); };
         Q.rowFloor = function (S, r) { return _floorBand(r.sym); };
         Q.plugMin = function (p) { var a = _around(I, p.top_ft), r = a ? rad.rOf(a.id) : 12, s = { bridge: 'bridgeplug', retainer: 'retainer', fish: 'fish' }[p.kind]; return s ? _minBand(s, r * 0.5) : (p.kind === 'pbtd' ? 10 : 12); };
         Q.stack = _stack(I, M, rad, rad.width / 2, o);
-        var barLegend = barriers && I.strings.some(function (S) { return S.rows.some(function (r) { return r.barrier === 'P' || r.barrier === 'S'; }); });
+        var barLegend = barriers && I.strings.some(function (S) { return S.rows.some(function (r) { return (r.barrier === 'P' || r.barrier === 'S') && !_own(Q.held, r.id); }); });
         Q.barLegend = barLegend;
         Q.padT = PAD_T + (Q.stack.at === 'datum' ? Math.ceil(Q.stack.h) : 0);
         Q.padB = PAD_B + (barLegend ? 18 : 0);
@@ -809,6 +871,13 @@
         var xb = Math.min(rc - rl - Math.min(0.6, W * 0.1), ro + rl + _clamp(W * 0.08, Math.min(1, W * 0.1), 4));
         return { xb: xb, rl: rl, il: Math.max(rl * 0.3, rl - wl) };
     }
+    // [name, second line, a shorter second line] of the label of a string inside another one; range = '330 ft to 7,000 ft' or '' (one line only)
+    var MARK_W = 6;
+    function _innerName(S, F, range) {
+        var g = /^(.+?) (\S+) to (.+?) (\S+)((?: TVD)?)$/.exec(range), no = 'size not entered', host = S.host.name || 'the tubing';
+        if (g && g[2] === g[4]) range = g[1] + ' to ' + g[3] + ' ' + g[2] + g[5];
+        return [(S.name || 'String') + (S.trueOd !== null ? ' ' + F.sizeName(S.trueOd) : (range ? '' : ' (' + no + ')')) + ' in ' + host, range && S.trueOd === null ? range + ', ' + no : range, S.trueOd === null ? no : ''];
+    }
     function _layout(M, ctx, o) {
         o = o || {};
         var Q = _geom(M, ctx, o), I = Q.I, F = Q.F, fs = Q.fs, rad = Q.rad, mp = Q.map, cols = Q.cols, cx0 = Q.cx, codes = _codes(M);
@@ -825,17 +894,18 @@
         function rcOf(S, r, ro) {
             var mid = (r.top + r.bot) / 2, v;
             if (S.role === 'casing') { var ob = _outerAt(I, S, mid); return Math.max(ob !== null ? rad.rOf(ob) : ro + 6, ro + 1); }
-            if (S.host) { var hr = _rowAt(S.host, mid); return Math.max(hr ? rad.rOfS(S.host)(Math.min(hr.id_in, hr.ownId || Infinity)) - 0.5 : ro + 2, ro + 1); }
-            var a = _around(I, mid), enc = a ? rad.rOf(a.id) : ro + 8;
+            var a = _boreAround(I, S, mid);
+            if (a && a.S && a.S === S.host) return Math.max(rad.rOfS(S.host)(a.id) - 0.5, ro + 1);
+            var enc = a ? rad.rOf(a.id) : ro + 8;
             v = enc - Math.abs(S.dx);
-            if (r.sym !== 'packer_dual') lanesAt(r.top, r.bot).forEach(function (T) { if (T !== S) v = Math.min(v, Math.abs(T.dx - S.dx) - rad.rOfS(T)(_maxOd(T, r.top, r.bot)) - Q.laneGap / 2); });
+            if (r.sym !== 'packer_dual') lanesAt(r.top, r.bot).forEach(function (T) { if (T !== S && T !== S.host) v = Math.min(v, Math.abs(T.dx - S.dx) - rad.rOfS(T)(_maxOd(T, r.top, r.bot)) - Q.laneGap / 2); });
             return Math.max(v, ro + 1);
         }
         // the room beside row r of string S on side sd (−1 left, +1 right), from its pipe wall to the wall or the next string on that side
         function sideRoom(S, r, sd, ro) {
-            var mid = (r.top + r.bot) / 2, a = _around(I, mid), v = (a ? rad.rOf(a.id) : ro + 8) - sd * S.dx;
-            if (S.host) { var hr = _rowAt(S.host, mid); v = hr ? rad.rOfS(S.host)(Math.min(hr.id_in, hr.ownId || Infinity)) : ro + 2; }
-            else lanesAt(r.top, r.bot).forEach(function (T) { if (T !== S && (T.dx - S.dx) * sd > 0) v = Math.min(v, Math.abs(T.dx - S.dx) - rad.rOfS(T)(_maxOd(T, r.top, r.bot)) - Q.laneGap / 2); });
+            var mid = (r.top + r.bot) / 2, a = _boreAround(I, S, mid), v = (a ? rad.rOf(a.id) : ro + 8) - sd * S.dx;
+            if (a && a.S && a.S === S.host) v = rad.rOfS(S.host)(a.id);
+            else lanesAt(r.top, r.bot).forEach(function (T) { if (T !== S && T !== S.host && (T.dx - S.dx) * sd > 0) v = Math.min(v, Math.abs(T.dx - S.dx) - rad.rOfS(T)(_maxOd(T, r.top, r.bot)) - Q.laneGap / 2); });
             return v - ro;
         }
         function rowItem(S, r) {
@@ -878,8 +948,8 @@
             }
             items.push({ type: 'plug', id: String(p.id), sid: null, kind: p.kind, name: p.name, x0: cx0 - r, x1: cx0 + r, y0: y0, y1: Math.max(y1, y0 + 5), r: r, p: p, hasBot: hasBot, a: a });
         });
-        // inner strings: dimmed ones first (the active one on top), then lane order
-        var inner = I.tubing.slice().sort(function (a, b) { return ((dim[b.id] ? 1 : 0) - (dim[a.id] ? 1 : 0)) || (a.order - b.order); });
+        // inner strings: dimmed ones first (the active one on top), then the strings that stand on their own, then those inside them, then list order
+        var inner = I.tubing.slice().sort(function (a, b) { return ((dim[b.id] ? 1 : 0) - (dim[a.id] ? 1 : 0)) || ((a.host ? 1 : 0) - (b.host ? 1 : 0)) || (a.order - b.order); });
         var byId = {}, legs = [];
         inner.forEach(function (S) {
             var its = S.rows.map(function (r) { return rowItem(S, r); });
@@ -921,7 +991,7 @@
         function second(it) {
             var r = it.r;
             if (line2 === 'none') return '';
-            if (line2 === 'size') return F.sizeName(r.od);                    // the nominal size: the pipe the row sits in
+            if (line2 === 'size') return F.sizeName(r.trueOd || r.od);                    // the nominal size: the pipe the row sits in
             if (line2 === 'len') return (r.lenNom ? '\u2248 ' : '') + F.len(r.len);
             if (line2 === 'rating') return r.rating !== null ? F.fmt(F.dv(r.rating, 'pressure'), 0, 0) + ' ' + F.lab('pressure', 'psi') : '';
             return _dTxt(F, tv, line2, r.top);
@@ -944,12 +1014,17 @@
             items.forEach(function (it) {
                 if (it.type === 'row' && (labelsMode === 'all' || !it.pipe) && !shoeTwice(it)) {
                     var t2 = (line2 === 'size' && !it.r.sized) ? '' : second(it);
-                    labels.push({ id: it.id, sid: it.sid, type: 'row', y: (it.y0 + it.y1) / 2, x: it.x1, text: String(it.r.label || it.r.name || it.kind), text2: t2, pr: it.pipe ? 0 : 3,
-                                  code: _own(codes, it.id) && typeof codes[it.id] === 'string' ? codes[it.id] : '', dim: it.dim });
+                    labels.push({ id: it.id, sid: it.sid, type: 'row', y: (it.y0 + it.y1) / 2, x: it.S.host ? it.cx + it.ro - 2 : it.x1, text: String(it.r.label || it.r.name || it.kind), text2: t2, pr: it.pipe ? 0 : 3,
+                                  code: _own(codes, it.id) && typeof codes[it.id] === 'string' ? codes[it.id] : '', dim: it.dim, mk: it.S.host ? MARK_W : 0 });
                 } else if (it.type === 'perf') labels.push({ id: it.id, sid: null, type: 'perf', y: (it.y0 + it.y1) / 2, x: it.x1, text: String(it.name || 'Perforations') + (it.kind !== 'open' ? ' (' + it.kind + ')' : ''), text2: two ? _dRange(F, tv, line2, it.p.top_ft, it.p.bot_ft) : '', pr: 3, code: '' });
                 else if (it.type === 'plug') labels.push({ id: it.id, sid: null, type: 'plug', y: it.y0, x: it.x1, text: String(it.name || PLUG_NAMES[it.kind] || it.kind), text2: two ? _dTxt(F, tv, line2, it.p.top_ft) : '', pr: 3, code: '' });
                 else if (it.type === 'mark') labels.push({ id: it.id, sid: null, type: 'mark', y: it.y, x: it.x1, text: String(it.name || 'Mark'), text2: two ? _dTxt(F, tv, line2, it.md) : '', pr: 2, code: '' });
                 else if (it.type === 'form') labels.push({ id: it.id, sid: null, type: 'form', y: it.y0, x: cols.well.x1 - 2, text: String(it.name || 'Formation'), text2: two ? _dTxt(F, tv, line2, it.top) : '', pr: 1, code: '' });   // formation tops are named
+            });
+            // a string inside another one is named once, at its top: what it is, its size, what it is in, and from where to where it runs
+            I.nested.forEach(function (S) {
+                var it = byId[S.id + '/' + S.rows[0].id], a = _innerName(S, F, two ? _dRange(F, tv, line2, S.top, S.bot) : '');
+                labels.push({ id: S.id, sid: S.id, type: 'inner', y: it.y0, x: it.cx + it.ro - 2, text: a[0], text2: a[1], alt2: a[2], pr: 4, code: '', dim: it.dim, mk: MARK_W });
             });
             removed.forEach(function (x) { var y = mp.yOf(x.md); labels.push({ id: x.id, sid: x.sid, type: 'row', y: y, x: cx0 + rad.rOf(I.tubing.length ? I.tubing[0].od : 3), text: x.name, text2: two ? _dTxt(F, tv, line2, x.md) : '', pr: 3, code: '', removed: true }); });
             if (Q.shoesAny && !Q.showShoes) {            // no shoe column (narrow, or a compact figure without room): the shoes are named here
@@ -966,13 +1041,13 @@
             var labT = PAD_T + Math.ceil(fs * 0.45);
             var ext = function () { return two ? fs + 1 : 0; }, limit = function () { return bandH - Q.padB - ext(); }, slots = function () { return Math.floor((limit() - labT) / lineH + 1e-9) + 1; };
             if (bounded && labels.length > slots()) {
-                if (two) { two = false; lineH = fs + 3; labels.forEach(function (l) { l.text2 = ''; }); }
+                if (two) { two = false; lineH = fs + 3; labels.forEach(function (l) { l.text2 = ''; if (l.alt2) l.text += ' (' + l.alt2 + ')'; }); }
                 if (labels.length > slots()) labels = _collapse(labels, 2 * lineH, F);
                 if (labels.length > slots()) { var th = _thin(labels, Math.max(0, slots() - 1)); labels = th.keep; more = th.dropped; }
             }
             // a name that does not fit in one line goes on in a second one while there is height for it (review desktop-14)
             var triOf = function (l) { return (l.removed || (_isObj(o.diff) && (_arr(o.diff.added).indexOf(l.id) !== -1 || _arr(o.diff.changed).indexOf(l.id) !== -1))) && l.type === 'row' ? fs + 2 : 0; };
-            var codeOf = function (l) { return l.code ? Math.ceil(l.code.length * fs * 0.62) + 5 : 0; }, chars = function (l, code) { return Math.max(6, Math.floor((Q.labelsW - 16 - (code ? codeOf(l) : 0) - triOf(l)) / (fs * 0.56))); };
+            var codeOf = function (l) { return l.code ? Math.ceil(l.code.length * fs * 0.62) + 5 : 0; }, chars = function (l, code) { return Math.max(6, Math.floor((Q.labelsW - 16 - (code ? codeOf(l) : 0) - triOf(l) - (l.mk || 0)) / (fs * 0.56))); };
             var lim = limit() - (more ? lineH : 0), prev, spare = bounded ? lim + lineH - labT - labels.length * lineH : Infinity;
             labels.forEach(function (l) {
                 l.h = lineH;
@@ -991,8 +1066,9 @@
             if (labelBottom > height) height = labelBottom;
             labels.forEach(function (l) {
                 var tri = triOf(l), codeW = codeOf(l), maxChars = chars(l, true);
-                l.lx = cols.labels.x0 + 12 + tri; l.codeW = codeW; l.tri = tri; if (!l.wrap) { l.full = l.text; l.text = _fitText(l.text, maxChars); }
-                var max2 = Math.max(6, Math.floor((Q.labelsW - 13 - tri) / ((fs - 1) * 0.55)));     // the second line, one size smaller: cut only when it would pass the column edge
+                l.lx = cols.labels.x0 + 12 + tri + (l.mk || 0); l.codeW = codeW; l.tri = tri; if (!l.wrap) { l.full = l.text; l.text = _fitText(l.text, maxChars); }
+                var max2 = Math.max(6, Math.floor((Q.labelsW - 13 - tri - (l.mk || 0)) / ((fs - 1) * 0.55)));     // the second line, one size smaller: cut only when it would pass the column edge
+                if (l.text2.length > max2 && l.alt2) l.text2 = l.alt2;
                 if (l.text2.length > max2) {
                     // a depth range too long for the column: the unit once, after both depths ('7,330.98–7,430.98 ft'), before any cut
                     var rg = /^(.+?) (\S+) to (.+?) (\S+)((?: TVD)?)$/.exec(l.text2);
@@ -1045,7 +1121,7 @@
     }
     function svg(M, ctx, o) {
         o = o || {};
-        var L = _layout(M, ctx, o), Q = L.Q, I = L.I, F = L.F, T = _pal(o.theme), SP = _spal(null, T.name), mp = L.map, rad = L.radial, cols = L.cols, W = L.width, H = L.height, cx = L.cx, fs = L.fs, uid = _uid(o.uid);
+        var L = _layout(M, ctx, o), Q = L.Q, I = L.I, F = L.F, T = _pal(o.theme), SP = _spal(null, T.name), IC = _ipal(T), SPI = Object.assign({}, SP, { steel: IC.inner, steelEdge: IC.innerEdge, bore: IC.innerBore }), mp = L.map, rad = L.radial, cols = L.cols, W = L.width, H = L.height, cx = L.cx, fs = L.fs, uid = _uid(o.uid);
         var out = [], sel = {}, added = {}, changed = {}, barriers = Q.barriers, used = {}, k, byRow = {};
         L.items.forEach(function (it) { if (it.type === 'row') byRow[it.id] = it; });
         var Y = function (md) { return _snap(mp.yOf(md)); };
@@ -1188,14 +1264,14 @@
         // parts, in drawing order
         function overlays(it, y0, y1) {
             var extra = '';
-            if (barriers && (it.r.barrier === 'P' || it.r.barrier === 'S')) extra += _rect(it.x0 - 1.5, y0, it.x1 - it.x0 + 3, y1 - y0, 'none', ' stroke="' + (it.r.barrier === 'P' ? T.barP : T.barS) + '" stroke-width="2.2"');
+            if (barriers && !_own(Q.held, it.id) && (it.r.barrier === 'P' || it.r.barrier === 'S')) extra += _rect(it.x0 - 1.5, y0, it.x1 - it.x0 + 3, y1 - y0, 'none', ' stroke="' + (it.r.barrier === 'P' ? T.barP : T.barS) + '" stroke-width="2.2"');
             if (added[it.id] || changed[it.id]) extra += _rect(it.x0 - 3, y0 - 1, it.x1 - it.x0 + 6, y1 - y0 + 2, 'none', ' stroke="' + (added[it.id] ? T.added : T.changed) + '" stroke-width="1.2" stroke-dasharray="1 2"');
             if (sel[it.id]) extra += _rect(it.x0 - 4, y0 - 2, it.x1 - it.x0 + 8, y1 - y0 + 4, 'none', ' stroke="' + T.sel + '" stroke-width="1.4" stroke-dasharray="4 2" data-sel="1"');
             return extra;
         }
         function rowG(it) {
             var y0 = _snap(it.y0), y1 = Math.max(_snap(it.y1), y0 + 1), r = it.r, body;
-            var g = { cx: it.cx, y0: y0, y1: y1, ri: it.ri, ro: it.ro, rc: it.rc, rt: it.rt, rb: it.rb, theme: T.name, pal: SP, sw: 1, state: r.state, opts: it.opts, uid: uid };
+            var g = { cx: it.cx, y0: y0, y1: y1, ri: it.ri, ro: it.ro, rc: it.rc, rt: it.rt, rb: it.rb, theme: T.name, pal: it.S.host ? SPI : SP, sw: 1, state: _own(Q.held, it.id) ? 'open' : r.state, opts: it.opts, uid: uid };
             if (it.sym === 'xover') {
                 var rows = it.S.rows, i = rows.indexOf(r), nx = null;
                 for (var j = i + 1; j < rows.length && !nx; j++) if (rows[j].pipe) nx = rows[j];
@@ -1206,12 +1282,24 @@
                 body = symbol(e.sym, { cx: cx, y0: e.y0, y1: e.y1, ro: e.ro, ri: e.ri, rc: e.rc, theme: T.name, pal: SP, sw: 1, state: r.state, opts: e.opts, uid: uid }) + (y1 - y0 > 1 ? symbol('pipe', g) : '');
                 if (sel[it.id]) body += _rect(cx - e.reachL - 2, e.y0 - 2, e.reachL + e.reachR + 4, e.y1 - e.y0 + 4, 'none', ' stroke="' + T.sel + '" stroke-width="1.4" stroke-dasharray="4 2"');
             } else if ((it.pipe && it.sym === 'pipe' && it.S.role === 'casing') || it.drilled) body = _walls(g, it.ro, it.ri, T.casing[it.S.rank % T.casing.length]);
+            else if (it.pipe && it.S.host && !r.sized) body = dashedPipe(it, y0, y1);
             else if (it.pipe && it.sym === 'pipe') {
                 var jt = r.measured ? r.len / r.lens.length : (r.jt || 0);
                 if (jt > 0 && r.len > 0 && !it.shortBand) { var pj = (y1 - y0) * jt / r.len; if (pj >= 6) g.opts = Object.assign({}, g.opts, { joint: pj }); }
                 body = symbol('pipe', g);
             } else body = symbol(it.sym, g);
-            return '<g data-wsb="row" data-id="' + _esc(it.id) + '" data-sid="' + _esc(it.sid) + '"' + (it.dim ? ' opacity="0.42"' : '') + '><title>' + _esc(it.name) + '</title>' + body + overlays(it, y0, y1) + '</g>';
+            return '<g data-wsb="row" data-id="' + _esc(it.id) + '" data-sid="' + _esc(it.sid) + '"' + (it.dim ? ' opacity="0.42"' : '') + '><title>' + _esc(it.name) + (_own(Q.held, it.id) ? ' (held open by ' + _esc(Q.held[it.id]) + ')' : '') + '</title>' + body + (_own(Q.held, it.id) ? heldMark(it, y0, y1) : '') + overlays(it, y0, y1) + '</g>';
+        }
+        // a run of a string inside another one without a size: its walls are dashed
+        function dashedPipe(it, y0, y1) {
+            var w = it.ro - it.ri, m = (it.ro + it.ri) / 2, d = ' stroke-dasharray="6 3"';
+            return _rect(it.cx - it.ro, y0, 2 * it.ro, y1 - y0, IC.innerBore) + _line(it.cx - m, y0, it.cx - m, y1, IC.inner, w, d) + _line(it.cx + m, y0, it.cx + m, y1, IC.inner, w, d) +
+                   _line(it.cx - it.ro, y0, it.cx - it.ro, y1, IC.innerEdge, 1, d) + _line(it.cx + it.ro, y0, it.cx + it.ro, y1, IC.innerEdge, 1, d);
+        }
+        // a valve that cannot close with a string through it: a small warning triangle beside it
+        function heldMark(it, y0, y1) {
+            var x = it.cx + Math.max(it.ro + 5, Math.min(Math.max(it.rt || 0, it.ro * 1.35) + 6, it.rc - 5)), y = (y0 + y1) / 2;
+            return '<g data-part="held-open">' + _poly([[x, y - 4.5], [x + 5, y + 4], [x - 5, y + 4]], T.bg, ' stroke="' + T.warn + '" stroke-width="1.3" stroke-linejoin="round"') + _line(x, y - 1.5, x, y + 1, T.warn, 1.2) + _rect(x - 0.6, y + 1.9, 1.2, 1.2, T.warn) + '</g>';
         }
         function shoe(S) {
             var g = _segAt(S, S.bot), ro = rad.rOf(g.od), yb = Y(S.bot), col = T.casing[S.rank % T.casing.length];
@@ -1307,6 +1395,12 @@
         var hit = function (b) { for (var q = 0; q < taken.length; q++) { var c = taken[q]; if (b.x0 < c.x1 && b.x1 > c.x0 && b.y0 < c.y1 && b.y1 > c.y0) return true; } return false; };
         var stackReach = function (y0, y1) { var w = 0; Q.stack.list.forEach(function (e) { if (e.y0 < y1 && e.y1 > y0) w = Math.max(w, e.reachL); }); return w; };
         var R0 = _isObj(M) && _isObj(M.ref) ? M.ref : {}, datum = (typeof R0.datum === 'string' && R0.datum) ? R0.datum : '', refTxt = [];
+        // with a string inside another one the strip of row numbers says whose rows it counts; the reference labels keep clear of it
+        var numS = Q.showNums && I.nested.length && W >= NARROW_W ? I.strings.filter(function (S) { return S.id === Q.numSid; })[0] : null, numHead = '';
+        if (numS) {
+            numHead = _fitText('No. - ' + (numS.name || 'String'), Math.max(6, Math.floor((cols.well.x1 - cols.well.x0 - (cols.labels.x1 - cols.labels.x0 > 40 ? 4 : 88)) / (fsr * 0.58))));
+            taken.push(box(cols.well.x0 + tw(numHead, fsr), PAD_T - 10, numHead, fsr));
+        }
         I.refs.forEach(function (x) { if (x.kind !== 'msl') taken.push({ x0: gndL, x1: cx - outerAt(x.md) - 2, y0: Y(x.md) - 0.5, y1: Y(x.md) + 6 }); });   // the ground / seabed hatching
         refs.slice().sort(function (a, b) { return a.md - b.md; }).forEach(function (x) {
             var y = Y(x.md), full = '', short = '', pick = null;
@@ -1382,6 +1476,7 @@
                 if (y1 - y0 < fs - 3 || ym - pn < fs || hit(box(nx, ym + (fs - 2) * 0.35, F.fmt(r.n, 0, 0), fs - 2))) return;
                 pn = ym; nb.push(_text(nx, ym + (fs - 2) * 0.35, F.fmt(r.n, 0, 0), sel[r.id] ? T.sel : T.dim, ' text-anchor="end" font-size="' + (fs - 2) + '"'));
             });
+            if (nb.length && numHead) nb.push(_text(cols.well.x0, PAD_T - 10, numHead, T.dim, ' font-size="' + (fs - 1) + '" data-numhead="1"'));
             if (nb.length) out.push('<g data-part="numbers">' + nb.join('') + '</g>');
         }
         // reference labels in place, left of the well: datum, ground level, sea level, seabed (placed above)
@@ -1415,14 +1510,15 @@
                 if (l.type === 'more') { out.push('<g data-label-more="1">' + (l.full && l.full !== l.text ? '<title>' + _esc(l.full) + '</title>' : '') + _text(l.lx, l.ly, l.text, T.dim, ' font-style="italic"') + '</g>'); return; }
                 var col = l.removed ? T.removed : (sel[l.id] ? T.sel : (l.dim ? T.dim : T.ink));
                 var lead = (l.anchors || [{ x: l.x, y: l.y }]).map(function (a) {
-                    return '<path d="M' + n(a.x + 2) + ' ' + n(a.y) + 'H' + n(cols.labels.x0 + 2) + 'L' + n(l.lx - 3 - (l.tri || 0)) + ' ' + n(l.ly - fs * 0.3) + '" stroke="' + (l.removed ? T.removed : T.faint) + '" stroke-width="0.7" fill="none"' + (l.removed ? ' stroke-dasharray="2 2"' : '') + '/>';
+                    return '<path d="M' + n(a.x + 2) + ' ' + n(a.y) + 'H' + n(cols.labels.x0 + 2) + 'L' + n(l.lx - 3 - (l.tri || 0) - (l.mk || 0)) + ' ' + n(l.ly - fs * 0.3) + '" stroke="' + (l.removed ? T.removed : T.faint) + '" stroke-width="0.7" fill="none"' + (l.removed ? ' stroke-dasharray="2 2"' : '') + '/>';
                 }).join('');
                 var tri = '';
                 if (l.tri) {
-                    var tx0 = l.lx - l.tri + 1, ty = l.ly - fs * 0.32, tcol = l.removed ? T.removed : (added[l.id] ? T.added : T.changed), ts = fs * 0.5;
+                    var tx0 = l.lx - l.tri - (l.mk || 0) + 1, ty = l.ly - fs * 0.32, tcol = l.removed ? T.removed : (added[l.id] ? T.added : T.changed), ts = fs * 0.5;
                     tri = _poly([[tx0 + ts, ty - ts], [tx0 + 2 * ts, ty + ts * 0.8], [tx0, ty + ts * 0.8]], T.bg, ' stroke="' + tcol + '" stroke-width="1.1" data-rev="1"') +
                           (rev ? _text(tx0 + ts, ty + ts * 0.62, rev, tcol, ' text-anchor="middle" font-size="' + Math.max(6, Math.round(fs * 0.62)) + '"') : '');
                 }
+                if (l.mk) tri += _rect(l.lx - MARK_W, l.ly - fs * 0.8, 3, fs + ((l.wrap ? 1 : 0) + (l.text2 ? 1 : 0)) * (fs + 1), IC.innerEdge, ' data-inner="1"');
                 var code = l.code ? '<tspan font-weight="700" fill="' + (l.dim ? T.dim : T.dim) + '">' + _esc(l.code) + '</tspan><tspan dx="5">' + _esc(l.text) + '</tspan>' : _esc(l.text);
                 var main = '<text x="' + n(l.lx) + '" y="' + n(l.ly) + '" fill="' + col + '">' + code + '</text>';
                 var strike = l.removed ? _line(l.lx, l.ly - fs * 0.3, l.lx + Math.min(l.text.length * fs * 0.5, Q.labelsW - 14), l.ly - fs * 0.3, T.removed, 1) : '';
@@ -1461,6 +1557,7 @@
         _arr(_isObj(M) ? M.perfs : null).forEach(function (p) { if (_isObj(p) && ['open', 'squeezed', 'planned'].indexOf(p.status) !== -1 && perfs.indexOf(p.status) === -1) perfs.push(p.status); });
         perfs.sort(function (a, b) { return ['open', 'squeezed', 'planned'].indexOf(a) - ['open', 'squeezed', 'planned'].indexOf(b); });
         var barriers = _view(M, o, 'barriers', false) === true && _arr(_isObj(M) ? M.strings : null).some(function (s) { return _isObj(s) && _arr(s.rows).some(function (r) { return _isObj(r) && (r.barrier === 'P' || r.barrier === 'S'); }); });
+        var inside = Object.keys(_nest(_isObj(M) ? M : null)).length > 0, IC = _ipal(T);
         var W = (_fin(o.width) && o.width >= 120) ? o.width : 260, rowH = 20, items = [];
         // each item: a swatch drawn at (x, y) and its name
         rocks.forEach(function (r) { items.push({ sw: function (x, y) { return _rect(x, y + 3, 26, 14, 'url(#' + uid + 'p-' + r.pat + ')', ' stroke="' + T.faint + '" stroke-width="0.8"'); }, t: r.name }); });
@@ -1471,6 +1568,7 @@
                          t: { open: 'Perforations, open', squeezed: 'Perforations, squeezed', planned: 'Perforations, planned' }[st] });
         });
         if (barriers) [['barP', 'Primary barrier'], ['barS', 'Secondary barrier']].forEach(function (b) { items.push({ sw: function (x, y) { return _rect(x + 1, y + 4, 24, 12, 'none', ' stroke="' + T[b[0]] + '" stroke-width="2.2"'); }, t: b[1] }); });
+        if (inside) items.push({ sw: function (x, y) { return _rect(x, y + 3, 26, 14, IC.innerBore) + _rect(x, y + 3, 26, 3.5, IC.inner) + _rect(x, y + 13.5, 26, 3.5, IC.inner) + _line(x, y + 3, x + 26, y + 3, IC.innerEdge, 1.2) + _line(x, y + 17, x + 26, y + 17, IC.innerEdge, 1.2); }, t: 'String inside the tubing' });
         var cols2 = W >= 420 ? 2 : 1, cw = W / cols2, H = Math.max(rowH, Math.ceil(items.length / cols2) * rowH) + 8, body = [];
         items.forEach(function (it, i) {
             var x = 6 + (i % cols2) * cw, y = 4 + Math.floor(i / cols2) * rowH;
@@ -1479,7 +1577,9 @@
         if (!items.length) body.push(_text(6, 18, 'Nothing to explain', T.dim));
         var head = '<svg xmlns="' + SVG_NS + '" width="' + n(W) + '" height="' + n(H) + '" viewBox="0 0 ' + n(W) + ' ' + n(H) + '" role="img" aria-label="Legend" font-family="' + FONT + '" font-size="' + fs + '">' +
                    '<rect x="0" y="0" width="' + n(W) + '" height="' + n(H) + '" fill="' + T.bg + '"/>';
-        return { rocks: rocks, lines: lines, perfs: perfs, barriers: barriers, svg: head + _patterns(uid, T, used) + body.join('') + '</svg>', width: W, height: H };
+        var res = { rocks: rocks, lines: lines, perfs: perfs, barriers: barriers, svg: head + _patterns(uid, T, used) + body.join('') + '</svg>', width: W, height: H };
+        if (inside) res.inside = true;                                        // key present only with a string inside another one
+        return res;
     }
 
     // ── probe: what is at a measured depth ──────────────────────────────────────────────────────────────────
@@ -1495,8 +1595,10 @@
             if (!S.rows.length || md < S.top - EPS || md > S.bot + EPS) return;
             var r = null; S.rows.forEach(function (x) { if (md >= x.top - EPS && md < x.bot - EPS) r = r || x; });
             if (!r && Math.abs(md - S.bot) <= EPS) r = S.rows[S.rows.length - 1];
-            out.strings.push({ sid: S.id, name: S.name, role: S.role, kind: S.kind,
-                               row: r ? { id: r.id, n: r.n, kind: r.kind, name: r.name, code: _own(codes, r.id) ? codes[r.id] : '', top: r.top, bot: r.bot, pipe: r.pipe } : null });
+            var e = { sid: S.id, name: S.name, role: S.role, kind: S.kind,
+                               row: r ? { id: r.id, n: r.n, kind: r.kind, name: r.name, code: _own(codes, r.id) ? codes[r.id] : '', top: r.top, bot: r.bot, pipe: r.pipe } : null };
+            if (S.host && md >= S.host.top - EPS && md <= S.host.bot + EPS) e.inside = S.host.id;      // key present only where it stands in its host
+            out.strings.push(e);
         });
         I.casing.filter(function (S) { return S.rows.length && md >= S.top - EPS && md <= S.bot + EPS; }).sort(function (a, b) { return _segAt(b, md).od - _segAt(a, md).od; }).forEach(function (S) {
             var g = _segAt(S, md);
