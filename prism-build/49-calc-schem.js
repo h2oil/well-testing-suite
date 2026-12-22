@@ -23,7 +23,7 @@
 //     edit commits on blur, so the field Tab moves to and the button pressed right after the edit must keep their nodes. An
 //     element holding text only is patched as a whole. RULE for module authors: mark what a block edits with data-wsb-key="…"
 //     (the row panel: data-wsb-key="row:<id>" and data-row="<id>"); a block whose key changed is replaced, so a focused field never
-//     outlives the item it edits, and a field commits to the item it was drawn for, never to "whatever is selected now".
+//     outlives the item it edits (fields of a form that stores nothing before its button go under data-wsb-form: they keep what was typed), and a field commits to the item it was drawn for, never to "whatever is selected now".
 //   - A commit made by the blur of a press (a field left by pressing a button or the drawing) is stored at once; it is repainted,
 //     and a message (a refused value) shown, when the press ends: at its click (the click target is read first), at a release
 //     outside the page, at a key, a context menu or a cancel. A finger tap lasts until its click (its blur comes after pointerup); a finger drag ends at pointerup. Nothing on the
@@ -115,8 +115,9 @@
     var ST = { known: false, raw: null, M: null, sid: null, sel: [], view: 'drawing', zoom: 1, fit: false, undo: [], redo: [], pend: null, pv: false,
                msg: null, drag: null, eat: false, dlg: null, writing: 0, busyN: 0, lay: null, ctx: null, ctxM: null, w: 0, mounted: [], renders: 0, calcs: 0,
                down: false, later: false, msgLater: false,     // down: a pointer press inside the page; later / msgLater: a repaint / a message held until it ends
-               noteLater: null, armNew: false, tabSid: null, h: 0,    // a field note held during a press; New asked once; the tab last scrolled to; the room measured
+               noteLater: null, armNew: null, tabSid: null, h: 0,    // a field note held during a press; the File entry (New, an example) that waits for its second press; the tab last scrolled to; the room measured
                exag: null, selMode: false, probe: false, full: false, rail: false, more: false, anchor: null,      // diameter factor of the True view (null = automatic); touch select and probe modes; full screen; the library shown on a narrow page; where a range starts
+               why: '', fresh: null, sv: null, add: {},      // the paint running; the text of an example as loaded; what the survey box and the add form hold, in ft
                hist: [], histAt: -1, marks: [], cut: null, ctx2: null, hold: null, pinch: null, chk: null, chkM: null, chkU: '', full1: null, showIgn: false, helpOn: false, figW: 0 };
     // hist: typed entries, oldest first; marks: the depths a preview would change; cut: the question "remove the bottom rows"; ctx2: the open row menu
 
@@ -437,8 +438,15 @@
     function _askCut(M, sid, md) {
         var S = _S(), r = S.op.setBottom(M, sid, md, { fmt: _F() }), ids = (!r.ok && r.error.code === 'WOULD_CUT' && Array.isArray(r.error.rows)) ? r.error.rows : null;
         ST.cut = (ids && ids.length) ? { sid: sid, md: md, ids: ids, raw: ST.raw } : null;
+        if (ST.cut && !_cutDry(M, ST.cut).ok) ST.cut = null;      // what is left would still not fit: there is nothing to ask, the refusal stands
+        if (ST.cut) { ST.msg = null; _showMsg(); }                // the message of an earlier value is not about this question
         _paintAsk();
         return !!ST.cut;
+    }
+    // the freed length goes to the pipe above, so what ends the string stays where it is until the bottom moves: each note says a real move
+    function _cutDry(M, c) {
+        var S = _S(), F = _F(), a = S.op.deleteRows(M, c.sid, c.ids, { fmt: F, mode: 'fit' }), b = a.ok ? S.op.setBottom(a.M, c.sid, c.md, { fmt: F }) : a;
+        return b.ok ? { ok: true, M: b.M, sel: b.sel, notes: a.notes.concat(b.notes) } : b;
     }
     function _paintAsk() {
         var el = $('wsb_ask'), c = ST.cut, M = _M(), F = _F(), s = c ? _str(M, c.sid) : null;
@@ -451,18 +459,18 @@
         el.style.display = '';
     }
     function _cutGo() {
-        var c = ST.cut, S = _S(), F = _F(), M = _M(), s = c ? _str(M, c.sid) : null;
+        var c = ST.cut, F = _F(), M = _M(), s = c ? _str(M, c.sid) : null;
         ST.cut = null;
         if (!s || c.raw !== ST.raw) { _paintAsk(); return false; }
-        // the freed length goes to the pipe above, so what ends the string stays where it is until the bottom moves: each note says a real move
-        var a = S.op.deleteRows(M, c.sid, c.ids, { fmt: F, mode: 'fit' }), b = a.ok ? S.op.setBottom(a.M, c.sid, c.md, { fmt: F }) : a;
+        var b = _cutDry(M, c);
         if (!b.ok) { _paintAsk(); _flash(b.error.text, 'error'); return false; }
         var inp = $('wsb_cmd'); if (inp) inp.value = '';
         var lab = 'Remove ' + _plural(c.ids.length, 'row', 'rows') + ' and land ' + s.name + ' at ' + F.depth(c.md);
-        return commit({ ok: true, M: b.M, sel: b.sel, notes: a.notes.concat(b.notes) }, lab);
+        return commit(b, lab);
     }
     function _land(sid, text) {      // the string-bottom field: the bottom of a string at a depth
         var S = _S(), F = _F(), M = _M(), s = _str(M, sid), t = String(text == null ? '' : text).trim(), q = t === '' ? null : F.qty(t, 'length');
+        if (ST.cut) { ST.cut = null; _paintAsk(); }      // a question still open was about the value before
         if (!s) return 'Pick a string first.';
         if (!q || q.cat !== 'length' || !_fin(q.v) || q.v < 0) return 'Give the depth as a number, with its unit if you like (' + (F.metric() ? 'm' : 'ft or m') + ').';
         var r = S.op.setBottom(M, sid, q.v, { fmt: F });
@@ -588,11 +596,15 @@
         var on = !_keep(M);
         _commit(S.op.setView(M, { keep: on }), on ? 'Keep depths on' : 'Keep depths off', on ? KEEP_SAID.on : KEEP_SAID.off);
     }
+    // what a schematic holds apart from how it is shown
+    function _work(M) { var c = Object.assign({}, M); delete c.view; delete c.rev; delete c.ts; return JSON.stringify(c); }
     function _loadSample(key) {
         var L = _L(), s = (L && L.SAMPLES && typeof key === 'string' && Object.prototype.hasOwnProperty.call(L.SAMPLES, key)) ? L.SAMPLES[key] : null, M2 = null;
         try { M2 = s ? s.build() : null; } catch (e) { _log('sample', e); M2 = null; }
         if (!M2) { _flash('The example could not be built (the pipe table is not loaded).', 'error'); return false; }
-        return load(M2, 'sample');
+        if (!load(M2, 'sample')) return false;
+        ST.fresh = _work(ST.M);
+        return true;
     }
 
     // ── the extension host ─────────────────────────────────────────────────────────────────────────────────
@@ -623,6 +635,8 @@
     // An element that holds text only is a leaf: it has the same shape whatever its text (an empty note and a filled one), and its
     // text is patched as a whole. data-wsb-key names what a block stands for (the row a panel edits): a block whose key changed is
     // replaced, never patched, so a field with the focus can never outlive the thing it edits.
+    // Under [data-wsb-form] (a form that stores nothing before its button) a field keeps what was typed in it through every repaint; on a
+    // unit or number-format change the module writes the typed value again in the new unit (_addRender, _svRender).
     function _leaf(n) { var c = n.childNodes || []; for (var i = 0; i < c.length; i++) if (c[i].nodeType === 1) return false; return true; }
     function _sameShape(a, b) {
         var x = a.childNodes || [], y = b.childNodes || [];
@@ -641,13 +655,14 @@
         for (var i = 0; i < x.length; i++) {
             var p = x[i], q = y[i];
             if (p.nodeType !== 1) { if (p.nodeValue !== q.nodeValue) p.nodeValue = q.nodeValue; continue; }
-            var want = {};
+            var want = {}, was = p.tagName === 'INPUT' ? p.getAttribute('value') : null;
+            var draft = p.tagName === 'INPUT' && p.value !== (was == null ? '' : was) && typeof p.closest === 'function' && !!p.closest('[data-wsb-form]');      // typed in a form and not used yet
             Array.prototype.slice.call(q.attributes || []).forEach(function (at) { want[at.name] = 1; if (p.getAttribute(at.name) !== at.value) p.setAttribute(at.name, at.value); });
             Array.prototype.slice.call(p.attributes || []).forEach(function (at) { if (!want[at.name]) p.removeAttribute(at.name); });
             if (p.tagName === 'INPUT' && p !== act) {
                 var ty = String(p.getAttribute('type') || 'text').toLowerCase();
                 if (ty === 'checkbox' || ty === 'radio') p.checked = q.hasAttribute('checked');
-                else { var v = q.getAttribute('value'); v = v == null ? '' : v; if (p.value !== v) p.value = v; }
+                else { var v = q.getAttribute('value'); v = v == null ? '' : v; if (p.value !== v && !draft) p.value = v; }
             }
             if (_leaf(p) && _leaf(q)) { if (p.textContent !== q.textContent) p.textContent = q.textContent; }
             else _patch(p, q, act);
@@ -657,7 +672,7 @@
         var d = _doc(), tmp = null;
         if (!el) return;
         if (d && typeof d.createElement === 'function' && el.firstChild) { tmp = d.createElement('div'); tmp.innerHTML = h; }
-        if (tmp && _sameShape(el, tmp)) _patch(el, tmp, d.activeElement);
+        if (tmp && _sameShape(el, tmp)) _patch(el, tmp, ST.why === 'units' ? null : d.activeElement);      // units: the label changes, so the field with the focus is written again too
         else el.innerHTML = h;
     }
     function _fill(x, el, arg, keep) {
@@ -687,12 +702,19 @@
         });
         return h + '<button type="button" class="wsb-item" data-act="new">' + NEW_TEXT + '</button>';
     }
-    var NEW_TEXT = 'New \u2014 clear this schematic', NEW_ASK = 'Press again to clear the schematic (Undo brings it back)';
+    var NEW_TEXT = 'New \u2014 clear this schematic', NEW_ASK = 'Press again to clear the schematic (Undo brings it back)', SAMPLE_ASK = 'Press again to replace this schematic (Undo brings it back)';
+    // an entry of the File menu that takes the schematic away asks for a second press; true = asked just now, nothing is done yet
+    function _arm(b, text) {
+        if (ST.armNew && ST.armNew.b === b) { _disarmNew(); return false; }
+        _disarmNew();
+        ST.armNew = { b: b, was: b.textContent }; b.textContent = text;
+        return true;
+    }
     // close: the question was taken back by a click elsewhere, so the menu that asked it closes too
     function _disarmNew(close) {
-        ST.armNew = false;
-        var b = $('wsb_tb_menus') ? $('wsb_tb_menus').querySelector('[data-act="new"]') : null, d = (b && typeof b.closest === 'function') ? b.closest('details') : null;
-        if (b && b.textContent !== NEW_TEXT) b.textContent = NEW_TEXT;
+        var A = ST.armNew || null, b = A ? A.b : null, d = (b && typeof b.closest === 'function') ? b.closest('details') : null;
+        ST.armNew = null;
+        if (b) b.textContent = A.was;
         if (close && d) d.removeAttribute('open');
     }
     function _mount(root) {
@@ -742,7 +764,7 @@
             '<button type="button" class="wsb-btn" data-act="dlgclose" aria-label="Close ' + esc(title || 'the panel') + '">Close</button></div><div class="wsb-ext-b"></div></section>';
         box.setAttribute('aria-label', title || 'Panel');
         box.style.display = '';
-        x.el = box.querySelector('.wsb-ext-b');
+        x.el = box.querySelector('.wsb-ext-b'); ST.sv = null;
         ST.dlg = { key: key, arg: arg, back: (d && d.activeElement && d.activeElement !== d.body) ? d.activeElement : null };
         _fill(x, x.el, arg); _bind(x, x.el, arg);
         ST.mounted.push(x);
@@ -1107,7 +1129,7 @@
     // ── the overlay of the drawing: preview lines, the drag line, the probe line and the handle of the selected row. In the Simple view a
     // line lies across the drawing at its depth; in the True view it crosses the path there ──
     function _ov(g, md, text) {
-        var L = ST.lay, sp = g ? g.querySelector('span') : null, i = g ? g.querySelector('i') : null;
+        var L = ST.lay, sp = g ? g.querySelector('span') : null, i = g ? g.querySelector('i') : null, x0 = 0, y0 = 0;
         if (!g || !L || !_fin(md)) return false;
         if (sp) sp.textContent = text || '';
         if (L.tv) {
@@ -1115,14 +1137,30 @@
             if (!q || !a || !b) return false;
             g.style.left = _px(q.x); g.style.top = _px(q.y); g.style.right = 'auto';
             if (g.classList) { g.classList.add('wsb-tvl'); g.classList[q.x > L.width * 0.55 ? 'add' : 'remove']('wsb-tl'); }
+            x0 = q.x; y0 = q.y;
             if (i) i.style.transform = 'rotate(' + (Math.round((Math.atan2(b.y - a.y, b.x - a.x) * 180 / Math.PI + 90) * 10) / 10) + 'deg)';
         } else {
             var y = L.map.yOf(md);
             g.style.left = ''; g.style.right = ''; g.style.top = _px(y);
             if (g.classList) g.classList[y < 26 ? 'add' : 'remove']('wsb-tb0');
+            y0 = y;
         }
         g.style.display = '';
+        if (sp && text) _ovTag(sp, x0, y0, L.tv);
         return true;
+    }
+    // the tag of a line stands wholly in the part of the drawing that is in sight: beside the line (True view: right of the path, else left),
+    // above it or, under the upper edge, below it; a long text wraps. x0, y0: where the line has its origin. Without a layout the classes place it
+    function _ovTag(sp, x0, y0, tv) {
+        var box = $('wsb_draw'), cw = box ? (box.clientWidth || 0) : 0, l = cw ? (box.scrollLeft || 0) + 4 : 0, t = cw ? (box.scrollTop || 0) : 0, gap = tv ? 11 : 5, w, h, x, up;
+        if (!(cw > 0)) return;
+        sp.style.whiteSpace = 'normal'; sp.style.width = 'max-content'; sp.style.maxWidth = _px(cw - 8);
+        w = sp.offsetWidth || 0; h = sp.offsetHeight || 0;
+        x = !tv ? l + 4 : (x0 + 14 + w <= l + cw - 8 ? x0 + 14 : x0 - 14 - w);
+        x = Math.max(l, Math.min(l + cw - 8 - w, x));
+        up = y0 - gap - h >= (y0 >= t ? t : 0);
+        sp.style.left = _px(x - x0); sp.style.right = 'auto';
+        sp.style.top = up ? _px(-gap - h) : _px(gap + 2);
     }
     function _tvScale() { var L = ST.lay, a = L.map.xyOf(0), b = L.map.xyOf(1000); return (a && b) ? Math.sqrt((a.x - b.x) * (a.x - b.x) + (a.y - b.y) * (a.y - b.y)) / 1000 : 1; }
     function _ghostOff() { var g = $('wsb_ghost'); if (g) g.style.display = 'none'; }
@@ -1131,16 +1169,17 @@
         if (!el) return;
         el.innerHTML = '';
         if (!L || !ST.marks.length || !d) return;
-        var end = L.map.mdOf(1e9), first = null;
+        var end = L.map.mdOf(1e9), first = null, put = [];
         ST.marks.forEach(function (m) {
             var g = d.createElement('div'), below = _fin(end) && m.md > end + 0.01;
             g.className = 'wsb-ghost wsb-mk'; g.innerHTML = '<i></i><span></span>';
             el.appendChild(g);
-            _ov(g, m.md, m.text + (below ? ' \u2014 below what is drawn now' : ''));
+            put.push([g, m.md, m.text + (below ? ' \u2014 below what is drawn now' : '')]);
             var q = L.tv ? L.map.xyOf(m.md) : { x: 0, y: L.map.yOf(m.md) };
             if (q && (first === null || q.y < first.y)) first = q;
         });
         if (show && first) _scrollTo(L.tv ? first.x : null, first.y);
+        put.forEach(function (a) { _ov(a[0], a[1], a[2]); });      // after the scroll: the tags stand in what is in sight
     }
     function _scrollTo(x, y) {       // inside the drawing box only
         var box = $('wsb_draw'), h = box ? (box.clientHeight || 0) : 0, w = box ? (box.clientWidth || 0) : 0;
@@ -1180,7 +1219,7 @@
         h.style.left = _px(Math.max(2, Math.min(L.width - hw + 2, x))); h.style.top = _px(Math.max(hh, Math.min(L.height - hh, y)));
     }
     // ── the depth probe: what is at the depth under the pointer (a hover, or a tap in probe mode) ──
-    var PROBE_HINT = (function () { var t = false; try { t = typeof G.matchMedia === 'function' && G.matchMedia('(hover: none)').matches; } catch (e) { t = false; } return t ? 'Press Probe, then tap the drawing to read the depth and what is there.' : 'Move over the drawing to read the depth and what is there.'; })(), PROBE_TOUCH = 'Probe is on: tap the drawing to read the depth and what is there.';
+    var PROBE_HINT = (function () { var t = false; try { t = typeof G.matchMedia === 'function' && G.matchMedia('(hover: none)').matches; } catch (e) { t = false; } return t ? 'Press Probe, then tap the drawing to read the depth and what is there.' : 'Move over the drawing to read the depth and what is there.'; })(), PROBE_TOUCH = 'Probe is on: tap the drawing to read the depth and what is there.', PROBE_NONE = 'No depth here: tap nearer to the well.';
     function _probeText(md) {
         var D = _D(), F = _F(), p = (D && typeof D.probe === 'function') ? D.probe(_M(), _ctx(), md) : null, out = [], inner, cas;
         if (!p) return '';
@@ -1198,7 +1237,7 @@
         var el = $('wsb_probe'), box = $('wsb_draw'), hair = $('wsb_hair'), t = ev ? ev.target : null, q = null;
         if (!el || !ST.lay) return false;
         if (box && t && typeof box.contains === 'function' && box.contains(t)) q = _mdAt(ev.clientX, ev.clientY);
-        if (!q) { if (hair) hair.style.display = 'none'; if (ev && ev.pointerType !== 'touch') el.textContent = ST.probe ? PROBE_TOUCH : PROBE_HINT; return false; }
+        if (!q) { if (hair) hair.style.display = 'none'; if (ev && (ev.type === 'click' || ev.pointerType !== 'touch')) el.textContent = ev.type === 'click' ? PROBE_NONE : (ST.probe ? PROBE_TOUCH : PROBE_HINT); return false; }
         el.textContent = _probeText(q.md);
         _ov(hair, q.md, '');
         return true;
@@ -1244,6 +1283,7 @@
         var root = $('wsb_root');
         if (!root || !_ready() || !$('wsb_tb')) return;
         var sig = _focusSig(root), M = _M();
+        ST.why = why;
         try {
             _syncToolbar(M); _syncCmd(M);
             if (why !== 'zoom') { if (why !== 'select' && why !== 'view') _paintKpis(M); else _paintFit(M); }
@@ -1253,6 +1293,7 @@
             if (ST.fit && $('wsb_zoom')) $('wsb_zoom').textContent = _cnt(Math.round(_effZoom(M) * 100)) + ' %';
         } catch (e) { _log('paint', e); ST.msg = { text: 'The schematic could not be drawn. Nothing was lost: the stored schematic is unchanged.', kind: 'error' }; }
         _extRender(why);
+        ST.why = '';
         _showMsg();
         _refocus(root, sig);
     }
@@ -1282,7 +1323,7 @@
         var fl = (el && el.isConnected !== false && typeof el.closest === 'function') ? el.closest('.wsb-f') : null, n = fl ? fl.querySelector('.wsb-f-n') : null;
         if (!n) return;
         n.textContent = text.length > 300 ? text.slice(0, 297) + '\u2026' : text;
-        if (n.classList) n.classList.add('wsb-f-err');
+        if (n.classList) n.classList[text ? 'add' : 'remove']('wsb-f-err');
     }
     // the row a control in the panel belongs to (data-row on the panel block), or null when the panel shows no single row
     function _rowOf(el) { var b = (el && typeof el.closest === 'function') ? el.closest('[data-row]') : null; return b ? b.getAttribute('data-row') : null; }
@@ -1505,12 +1546,12 @@
         var F = a.fmt, ui = a.ui, L = _L(), lu = F.lab('length', 'ft'), W = ADD[what] ? what : (what === 'openhole' ? 'openhole' : 'tubing'), A = ADD[W], h;
         if (W === 'openhole') {
             var oh = (a.M() && a.M().openHole) || {};
-            return '<div class="wsb-form" data-what="openhole">' + ui.field('Hole size (' + F.lab('lengthSmall', 'in') + ')', _fin(oh.dia_in) ? F.cellText(oh.dia_in, 'lengthSmall') : '', { k: 'dia', type: 'size', maxlength: 24, note: '' }) +
+            return '<div class="wsb-form" data-wsb-form data-what="openhole">' + ui.field('Hole size (' + F.lab('lengthSmall', 'in') + ')', _fin(oh.dia_in) ? F.cellText(oh.dia_in, 'lengthSmall') : '', { k: 'dia', type: 'size', maxlength: 24, note: '' }) +
                 ui.field('Total depth (' + lu + ')', _fin(oh.td_ft) ? F.cellText(oh.td_ft, 'length') : '', { k: 'bot', type: 'depth', maxlength: 24, note: '' }) + '</div><div class="wsb-btns">' + ui.btn('Add the open hole', 'addgo', { pri: true }) + '</div>';
         }
         var cas = A[0] === 'casing', tp = '';
         if (!cas) (L.templateKeys ? L.templateKeys() : []).forEach(function (k) { var t = L.TEMPLATES[k], kd = t.kind || 'tubing'; if (W === 'long' ? kd === 'short' : (W === 'work' ? kd === 'work' : (kd !== 'work' && kd !== 'short'))) tp += _opt(k, t.name); });
-        h = '<div class="wsb-form" data-what="' + W + '"><div class="wsb-rowh">' + esc(A[2]) + '</div>' +
+        h = '<div class="wsb-form" data-wsb-form data-what="' + W + '"><div class="wsb-rowh">' + esc(A[2]) + '</div>' +
             (W === 'casing' ? _selF('Kind', 'kind', CAS_KINDS.map(function (k) { return _opt(k[0], k[1], k[0] === 'production'); }).join('')) : '') +
             _selF('Size and weight', 'pipe', _pipeOpts(cas ? ['casing'] : (W === 'work' ? ['drillpipe', 'tubing'] : ['tubing']), cas ? (W === 'liner' ? 7 : 9.625) : (W === 'long' ? 2.375 : 3.5), cas ? (W === 'liner' ? 29 : 47) : (W === 'work' ? 13.3 : (W === 'long' ? 4.7 : 9.3)))) +
             ui.field('Top (' + lu + ')', W === 'liner' ? '' : F.cellText(0, 'length'), { k: 'top', type: 'depth', maxlength: 24, note: '' }) +
@@ -1520,8 +1561,33 @@
             '<div class="wsb-btns">' + ui.btn('Add it', 'addgo', { pri: true }) + '</div><p class="wsb-hint">Sizes and weights are the listed ones. Undo takes the string away again.</p>';
         return h;
     }
+    // what a field of the form means, kept as it is typed: after a unit or number-format change the text can no longer be read as it was meant
+    function _addRead(k, t) {
+        var F = _F(), d = ST.add[k], q;
+        if (d && d.text === t) return d.v;
+        if (t === '') return null;
+        if (k === 'dia') return _sizeIn(t, F);
+        q = F.qty(t, 'length');
+        return q && q.cat === 'length' && _fin(q.v) ? q.v : null;
+    }
+    function _addRender(a, why, arg) {
+        var sec = $('wsb_dlg') ? $('wsb_dlg').querySelector('[data-wsb-ext="addstring"] .wsb-ext-b') : null;
+        if (!sec || why === 'open') return;
+        _fill({ key: 'addstring', m: _X().addstring }, sec, arg, true);
+        if (why === 'units') Object.keys(ST.add).forEach(function (k) {
+            var e = sec.querySelector('[data-k="' + k + '"]'), d = ST.add[k];
+            if (e && String(e.value).trim() === d.text && _fin(d.v)) { e.value = d.text = a.fmt.cellText(d.v, k === 'dia' ? 'lengthSmall' : 'length'); }
+        });
+    }
     function _addBind(root, a) {
+        ST.add = {};
         if (!root || typeof root.addEventListener !== 'function') return;
+        root.addEventListener('input', function (ev) {
+            var t = ev.target, k = t && typeof t.getAttribute === 'function' ? t.getAttribute('data-k') : null, v;
+            if (!/^(top|bot|jt|dia)$/.test(k || '')) return;
+            v = String(t.value).trim(); delete ST.add[k];
+            ST.add[k] = { text: v, v: _addRead(k, v) };
+        });
         root.addEventListener('keydown', function (ev) { if (ev.key === 'Enter' && ev.target && /^(INPUT)$/.test(ev.target.tagName)) { ev.preventDefault(); _addAct('addgo', ev.target, a); } });
     }
     function _addAct(name, el, a) {
@@ -1530,14 +1596,14 @@
         if (!fm) return true;
         var get = function (k) { return fm.querySelector('[data-k="' + k + '"]'); }, val = function (k) { var e = get(k); return e ? String(e.value == null ? '' : e.value).trim() : ''; };
         var dep = function (k, need, msg) {
-            var e = get(k), t = val(k), q = t === '' ? null : F.qty(t, 'length');
+            var e = get(k), t = val(k), q = _addRead(k, t);
             if (e) e.removeAttribute('aria-invalid');
             if (t === '' && !need) return null;
-            if (!q || q.cat !== 'length' || !_fin(q.v) || q.v < 0) { if (!bad) { bad = msg; e.setAttribute('aria-invalid', 'true'); _refuse(e, msg); } return null; }
-            return q.v;
+            if (!_fin(q) || q < 0) { if (!bad) { bad = msg; e.setAttribute('aria-invalid', 'true'); _refuse(e, msg); } return null; }
+            return q;
         };
         if (W === 'openhole') {
-            var td = dep('bot', true, 'Give the depth the hole is drilled to.'), dia = _sizeIn(val('dia'), F);
+            var td = dep('bot', true, 'Give the depth the hole is drilled to.'), dia = _addRead('dia', val('dia'));
             if (!bad && dia === null) { bad = 1; get('dia').setAttribute('aria-invalid', 'true'); _refuse(get('dia'), 'Give the hole size, for example ' + (F.metric() ? '215.9 mm or 8-1/2".' : '8-1/2 or 8.5 in.')); }
             if (!bad && a.commit(S.op.setOpenHole(M, { dia_in: dia, td_ft: td }, { fmt: F }), 'Open hole to ' + F.depth(td))) a.close();
             return true;
@@ -1581,30 +1647,61 @@
         if (P.ok) a.close();
         return true;
     }
+    // The survey box is text, and a bare depth in it means the unit it was written in. ST.sv keeps the station of every line as it is written or
+    // typed (known: line text -> station; items: the lines of the box): a unit or number-format change writes the box again from these, and a
+    // line nobody touched gives back its exact station, whatever the text rounds to.
+    function _svLine(r) { var F = _F(), t = [F.cellText(r.md_ft, 'length'), F.fmt(r.inc_deg, 0, 6), _fin(r.azi_deg) ? F.fmt(r.azi_deg, 0, 6) : ''].join('\t'); ST.sv.known[t] = r; return t; }
+    function _svRead(text) {
+        var F = _F(), any = false;
+        return String(text == null ? '' : text).split(/\r\n|\r|\n/).map(function (line) {
+            if (!line.trim()) return { line: line };
+            if (Object.prototype.hasOwnProperty.call(ST.sv.known, line)) { any = true; return { line: line, r: ST.sv.known[line] }; }
+            var p = /[\t;]/.test(line) ? line.split(/[\t;]/) : line.trim().split(/\s+/);
+            if (p.length === 1 && !F.dc()) p = line.split(',');
+            var v = p.slice(0, 3).map(function (x) { x = x.trim(); return x === '' ? null : F.num(x); });
+            if (!any && !_fin(v[0]) && /[a-z]/i.test(line)) return { line: line };      // a heading above the first station
+            if (!_fin(v[0]) || !_fin(v[1]) || (v.length > 2 && v[2] !== null && !_fin(v[2]))) return { line: line, bad: true };
+            any = true;
+            return { line: line, r: { md_ft: F.fromDisp(v[0], 'length'), inc_deg: v[1], azi_deg: v.length > 2 ? v[2] : null } };
+        });
+    }
+    function _svBox() { return $('wsb_dlg') ? $('wsb_dlg').querySelector('[data-wsb-ext="survey"] textarea') : null; }
     function _svHtml(a) {
         var F = a.fmt, M = a.M(), sv = M && M.survey, lu = F.lab('length', 'ft'), rows = sv ? sv.rows : [];
+        if (!ST.sv) ST.sv = { known: {}, items: [] };
         return '<p class="wsb-hint">' + esc('Paste or type one station per line: measured depth (' + lu + '), inclination and azimuth (degrees). A blank azimuth takes the nearest one known.') + '</p>' +
             '<textarea class="wsb-in wsb-ta" data-k="survey" rows="10" spellcheck="false" data-no-decimal-comma aria-label="Survey stations: measured depth, inclination, azimuth">' +
-            esc(rows.map(function (r) { return [F.cellText(r.md_ft, 'length'), F.fmt(r.inc_deg, 0, 6), _fin(r.azi_deg) ? F.fmt(r.azi_deg, 0, 6) : ''].join('\t'); }).join('\n')) + '</textarea>' +
+            esc(rows.map(_svLine).join('\n')) + '</textarea>' +
             '<div class="wsb-btns">' + a.ui.btn('Use this survey', 'svgo', { pri: true }) + (_wpSurvey() ? a.ui.btn('Import it from Well Performance', 'svimport') : '') + (sv ? a.ui.btn('Remove the survey', 'svdel') : '') + '</div>';
     }
+    function _svBind(root) {
+        if (root && typeof root.addEventListener === 'function') root.addEventListener('input', function (ev) { if (ev.target && ev.target === _svBox()) ST.sv.items = _svRead(ev.target.value); });
+    }
+    function _svRender(a, why) {
+        var t = _svBox(), same = t && t.value === t.defaultValue, items = ST.sv ? ST.sv.items : [];
+        if (!t || why === 'open') return;
+        if (why === 'units') ST.sv = { known: {}, items: [] };      // a line written in the other unit means nothing now
+        _fill({ key: 'survey', m: _X().survey }, t.closest('.wsb-ext-b'), undefined, true);
+        t = _svBox();
+        if (same) t.value = t.defaultValue;
+        else if (why === 'units') {
+            // a heading is left out: it may name the unit the depths are no longer in
+            items = items.filter(function (x) { return x.r || x.bad; }).map(function (x) { return x.r ? { line: _svLine(x.r), r: x.r } : x; });
+            t.value = items.map(function (x) { return x.line; }).join('\n'); ST.sv.items = items;
+        }
+    }
     function _svAct(name, el, a) {
-        var S = _S(), F = a.fmt, M = a.M();
+        var S = _S(), M = a.M(), key = function (r) { return JSON.stringify([r.md_ft, r.inc_deg, _fin(r.azi_deg) ? r.azi_deg : null]); };
         if (name === 'svdel') { if (a.commit(S.op.setSurvey(M, null), 'Remove the survey')) a.close(); return true; }
         if (name !== 'svgo') return false;
         var t = el.closest('[data-wsb-ext]').querySelector('textarea'), rows = [], bad = null;
-        String(t ? t.value : '').split(/\r\n|\r|\n/).forEach(function (line, i) {
-            if (bad || !line.trim()) return;
-            var p = /[\t;]/.test(line) ? line.split(/[\t;]/) : line.trim().split(/\s+/);
-            if (p.length === 1 && !F.dc()) p = line.split(',');
-            p = p.map(function (x) { return x.trim(); });
-            var v = p.slice(0, 3).map(function (x) { return x === '' ? null : F.num(x); });
-            if (!rows.length && !_fin(v[0])) { if (/[a-z]/i.test(line)) return; }      // a heading above the first station
-            if (!_fin(v[0]) || !_fin(v[1]) || (v.length > 2 && v[2] !== null && !_fin(v[2]))) { bad = 'Line ' + (i + 1) + ' is not a station: ' + line.trim().slice(0, 60); return; }
-            rows.push({ md_ft: F.fromDisp(v[0], 'length'), inc_deg: v[1], azi_deg: v.length > 2 ? v[2] : null });
+        _svRead(t ? t.value : '').forEach(function (x, i) {
+            if (x.bad && !bad) bad = 'Line ' + (i + 1) + ' is not a station: ' + x.line.trim().slice(0, 60);
+            if (x.r) rows.push({ md_ft: x.r.md_ft, inc_deg: x.r.inc_deg, azi_deg: x.r.azi_deg });
         });
         if (!bad && !rows.length) bad = 'Give at least one station.';
         if (bad) { a.flash(bad, 'error'); return true; }
+        if (M && M.survey && rows.map(key).join() === M.survey.rows.map(key).join()) { a.flash('The survey is unchanged.', 'info'); a.close(); return true; }
         if (a.commit(S.op.setSurvey(M, { rows: rows, source: 'pasted' }), 'Survey of ' + _plural(rows.length, 'station', 'stations'))) a.close();
         return true;
     }
@@ -1648,10 +1745,10 @@
     _default('tally', { order: 10, slot: 'view:tally', title: 'Tally', html: _tallyHtml, act: _tallyAct });
     _default('checks', { order: 20, slot: 'side', title: 'Checks', html: _checksHtml, act: _checksAct });
     _default('steps', { order: 30, slot: 'side', title: 'Build checklist', html: _stepsHtml, act: _stepsAct });
-    _default('addstring', { order: 10, slot: 'dialog', title: 'Add a string', html: _addHtml, bind: _addBind, act: _addAct });
+    _default('addstring', { order: 10, slot: 'dialog', title: 'Add a string', html: _addHtml, bind: _addBind, render: _addRender, act: _addAct });
     _default('startcasing', { order: 11, slot: 'dialog', title: 'Start from the casing', html: _layHtml, act: _layAct });
     _default('describe', { order: 12, slot: 'dialog', title: 'Describe the well', html: _descHtml, act: _descAct });
-    _default('survey', { order: 13, slot: 'dialog', title: 'Survey', html: _svHtml, act: _svAct });
+    _default('survey', { order: 13, slot: 'dialog', title: 'Survey', html: _svHtml, bind: _svBind, render: _svRender, act: _svAct });
 
     // ── the report blocks (#wsb_res) and WTS_state.schematic ───────────────────────────────────────────────
     function _rrow(label, value) { return '<div class="rrow"><span class="rl">' + esc(label) + '</span><span class="rv">' + esc(value) + '</span></div>'; }
@@ -1909,8 +2006,8 @@
         var d = S.depths(M, _ctx()).byString[f.sid], row = d ? d.rows[f.i] : null, m0 = row ? _dragMd(p, 1e9) : null;
         if (!row) return;
         ST.drag = { id: id, sid: f.sid, name: f.obj.name, top: d.top, md0: row.top, md: row.top, pid: ev.pointerId, grip: !!grip, free: !!grip || ST.sel.indexOf(id) !== -1, said: null, snap: '', out: false,
-                    // the grab point: in the Simple view the distance on the drawing, in the True view the distance along the path (by the grip: none, the line is under the finger)
-                    dy: (ST.lay.tv || grip) ? 0 : p.y - ST.lay.map.yOf(row.top), dm: (ST.lay.tv && !grip && _fin(m0)) ? row.top - m0 : 0,
+                    // the grab point: in the Simple view the distance on the drawing, in the True view the distance along the path (by the grip: none, the line is under the finger); in the Simple view the grip keeps its distance too, so a small slip never moves the tool the other way
+                    dy: ST.lay.tv ? 0 : p.y - ST.lay.map.yOf(row.top), dm: (ST.lay.tv && !grip && _fin(m0)) ? row.top - m0 : 0,
                     edges: d.rows.filter(function (r) { return r.id !== id; }).map(function (r) { return r.top; }).concat([d.bot]),
                     rows: d.rows, x0: ev.clientX, y0: ev.clientY, t0: ev.timeStamp || 0, touch: touch, on: false, cap: false };
     }
@@ -2015,6 +2112,7 @@
         if (!P || (ev.touches && ev.touches.length > 1)) return;
         ST.pinch = null; ST.eat = true;
         if (c) { c.style.transform = ''; c.style.transformOrigin = ''; }
+        _release();                                    // no click follows a pinch: the press ends here
         if (Math.abs(P.k - 1) > 0.02) _zoomTo(P.z0 * P.k, P.cx, P.cy);
     }
     function _onWheel(ev) {    // Ctrl + wheel (and the pinch of a touchpad): zoom at the pointer
@@ -2064,8 +2162,8 @@
         else if (name === 'theme') _setTheme(v);
         else if (name === 'mode') _setMode(v);
         else if (name === 'keep') _setKeep();
-        else if (name === 'sample') _loadSample(v);
-        else if (name === 'new') { if (!ST.armNew && _hasContent(_M())) { ST.armNew = true; b.textContent = NEW_ASK; return true; } _disarmNew(); load(null, 'new'); }
+        else if (name === 'sample') { if (_hasContent(_M()) && _work(_M()) !== ST.fresh && _arm(b, SAMPLE_ASK)) return true; _loadSample(v); }      // an example as it was loaded, in any view, holds no work: the next one replaces it at once
+        else if (name === 'new') { if (_hasContent(_M()) && _arm(b, NEW_ASK)) return true; load(null, 'new'); }
         else if (name === 'cmdgo') _cmdGo();
         else if (name === 'chip') { var inp = $('wsb_cmd'); if (inp) { inp.value = String(v || ''); ST.pend = null; _cmdGo(); try { inp.focus(); } catch (e) { /* ignore */ } } }
         else if (name === 'dlgclose') _close(false);
@@ -2081,7 +2179,7 @@
         // what was clicked is read first: the repaint held during the press (_changed) runs next and may replace the clicked node
         var b = t.closest('[data-act]');
         // any other click takes the question back; a click on a menu button (summary) is left to the browser, which opens or closes that menu
-        if (ST.armNew && !(b && b.getAttribute('data-act') === 'new')) _disarmNew(!t.closest('summary'));
+        if (ST.armNew && b !== ST.armNew.b) _disarmNew(!t.closest('summary') && !(b && /^(new|sample)$/.test(b.getAttribute('data-act'))));
         // a click elsewhere closes an open menu of the toolbar and the row menu
         Array.prototype.slice.call(root.querySelectorAll('.wsb-tb details[open]') || []).forEach(function (d) { if (!d.contains(t)) d.removeAttribute('open'); });
         if (ST.ctx2 && !t.closest('#wsb_ctx') && !(b && b.getAttribute('data-act') === 'rowmenu')) _ctxClose();
@@ -2154,8 +2252,10 @@
     function _landGo(b) {
         var w = b.closest('.wsb-land'), inp = w ? w.querySelector('[data-k="bottom"]') : null, bad;
         if (!inp) return;
+        // the text the page wrote itself: the string ends there already, and reading the rounded text back would move it by its rounding
+        if (inp.value !== '' && inp.value === inp.getAttribute('value')) { if (ST.cut) { ST.cut = null; _paintAsk(); } inp.removeAttribute('aria-invalid'); _noteAt(inp, ''); _flash('The string ends at this depth already.', 'info'); return; }
         bad = _land(_sid(_M()), inp.value);
-        if (bad) { inp.setAttribute('aria-invalid', 'true'); _refuse(inp, bad); } else inp.removeAttribute('aria-invalid');
+        if (bad) { inp.setAttribute('aria-invalid', 'true'); _refuse(inp, bad); } else { inp.removeAttribute('aria-invalid'); _noteAt(inp, ''); }
     }
     function _setFull(on) {
         var S = _S();
@@ -2196,7 +2296,7 @@
         if (ev.altKey) { if ((k === 'ArrowUp' || k === 'ArrowDown') && _rowsOp('move', k === 'ArrowUp' ? -1 : 1)) ev.preventDefault(); return; }
         if (k === 'Escape') {
             if (ST.armNew) _disarmNew(true);
-            if (ST.drag) { _dragEnd(); ev.preventDefault(); }
+            if (ST.drag) { _dragEnd(); ST.hold = null; ST.eat = true; ev.preventDefault(); }      // eat: the click of the release that follows selects nothing
             else if (ST.dlg) { _close(false); ev.preventDefault(); }
             else if (ST.sel.length) { _select([]); ev.preventDefault(); }
             else if (ST.full) { _setFull(false); ev.preventDefault(); }
@@ -2407,7 +2507,7 @@
     function render(body) {
         ST.renders++;
         ST.drag = null; ST.pend = null; ST.pv = false; ST.dlg = null; ST.mounted = []; ST.eat = false; ST.lay = null; ST.down = false; ST.later = false; ST.msgLater = false;
-        ST.noteLater = null; ST.armNew = false; ST.tabSid = null; ST.full = false; ST.ctx2 = null; ST.cut = null; ST.marks = []; ST.hold = null; ST.pinch = null; ST.histAt = -1; ST.helpOn = false;
+        ST.noteLater = null; ST.armNew = null; ST.tabSid = null; ST.full = false; ST.ctx2 = null; ST.cut = null; ST.marks = []; ST.hold = null; ST.pinch = null; ST.histAt = -1; ST.helpOn = false;
         _css();
         if (!_ready()) {
             body.innerHTML = '<div id="wsb_root" data-no-persist><div class="val-error">The Well Schematic Builder is not loaded.</div><div id="wsb_res">' + _notesHtml() + '</div></div>';

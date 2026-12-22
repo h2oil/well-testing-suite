@@ -12,6 +12,7 @@
 //   PC8  full screen: feature on, class, Escape, reset by a new render; the safe-area rule of the iPhone app
 //   PC9  probe text, zoom steps, Ctrl + wheel; no imperial word in Metric with every panel open
 //   PC10 True view edits need no survey record: reading and switching tabs write nothing; the figure fits (≤ 1.3 high) in both views
+//   PC11 to PC13 fixes of 2026-12-22: grip offset, probe away from the well, pinch; the bottom field and its question; examples ask first
 'use strict';
 const fs = require('fs');
 const path = require('path');
@@ -53,6 +54,8 @@ function ptAt(app, md) {
   scan(4, b.w, 4, b.h, 16); const c = best; scan(c.x - 16, c.x + 16, c.y - 16, c.y + 16, 2);
   return best;
 }
+// Simple view: the point at exactly a depth
+function yAt(app, md) { const b = lay(app), api = P(app).api(); let a = 0, z = b.h; for (let i = 0; i < 40; i++) { const y = (a + z) / 2; if (api.mdAt(300, y).md < md) a = y; else z = y; } return { x: 300, y: z }; }
 const quiet = (app, assert) => assert.deepStrictEqual(app.errors ? app.errors.filter((e) => /schematic/.test(String(e))) : [], []);
 
 module.exports = [
@@ -120,13 +123,14 @@ module.exports = [
         if (P(app).state().mode !== m) act(app, 'mode', m);
         P(app).select([pk]); app.flush(5);
         const box = lay(app), W = app.win, t0 = topOf(app, pk), raw = stored(app);
-        const q = ptAt(app, 5000), grip = app.find('#wsb_handle [data-grip]');
-        const go = () => { ptr(app, grip, 'pointerdown', 300, 300); ptr(app, app.el('wsb_draw'), 'pointermove', 310, 310); ptr(app, app.el('wsb_draw'), 'pointermove', q.x, q.y); };
+        const q = ptAt(app, 5000), q0 = m === 'simple' ? yAt(app, t0) : { x: 300, y: 300 }, grip = app.find('#wsb_handle [data-grip]');      // Simple: the grip keeps its distance from the top of the tool, so the press starts there
+        const go = () => { ptr(app, grip, 'pointerdown', q0.x, q0.y); ptr(app, app.el('wsb_draw'), 'pointermove', q0.x + 10, q0.y + 10); ptr(app, app.el('wsb_draw'), 'pointermove', q.x, q.y); };
         go();
         assert.ok(P(app).state().dragging && /^Production packer to /.test(app.el('wsb_ghost').textContent), m + ': the line says where: ' + app.el('wsb_ghost').textContent);
         key(app, app.el('wsb_draw'), 'Escape');
         assert.ok(!P(app).state().dragging && stored(app) === raw, 'Escape cancels');
-        ptr(app, app.el('wsb_draw'), 'pointerup', q.x, q.y);
+        ptr(app, app.el('wsb_draw'), 'pointerup', q.x, q.y); app.click(app.el('wsb_draw'));
+        assert.strictEqual(P(app).state().sel.join(), pk, 'the click of that release clears nothing'); lay(app);
         if (m === 'true') {
           go(); ptr(app, app.el('wsb_draw'), 'pointermove', box.w - 1, 1);
           assert.strictEqual(app.el('wsb_ghost').style.display, 'none', 'far from the path: no line');
@@ -277,6 +281,48 @@ module.exports = [
         const s = app.find('#wsb_res .wsb-fig svg'), w = +s.getAttribute('width'), h = +s.getAttribute('height');
         assert.ok(h <= 1.3 * w + 1 && h <= 681, k + ' ' + m + ' ' + w + ' x ' + h);
       }));
+      quiet(app, assert);
+    } },
+  { name: 'PC11 a small slip of the grip in the Simple view never moves the tool the other way; a tap away from the well says so; a pinch ends the press', wp: WP,
+    run(app, assert) {
+      open(app, 'a1');
+      const pk = row(app, 'packer').id, t0 = topOf(app, pk), top = ptAt(app, t0), at = ptAt(app, t0 + 6);
+      [-8, 8].forEach((dy) => {
+        P(app).select([pk]); app.flush(5); lay(app);
+        const y = at.y + 5; ptr(app, app.find('#wsb_handle [data-grip]'), 'pointerdown', top.x, y); ptr(app, app.el('wsb_draw'), 'pointermove', top.x, y + dy); ptr(app, app.el('wsb_draw'), 'pointerup', top.x, y + dy); app.flush(5);
+        const t1 = topOf(app, pk); assert.ok(dy < 0 ? t1 < t0 : t1 >= t0 && t1 < t0 + 3, dy + ' px: ' + t0 + ' to ' + t1);
+        if (t1 !== t0) { P(app).undo(); app.flush(5); }
+      });
+      open(app, 'd4'); act(app, 'mode', 'true'); act(app, 'probe'); const b = lay(app), q = ptAt(app, 3000);
+      const tap = (x, y) => { app.find('#wsb_draw svg').dispatchEvent(new app.win.MouseEvent('click', { bubbles: true, clientX: x, clientY: y })); app.flush(5); };
+      tap(q.x, q.y); assert.ok(/ ft MD, /.test(app.el('wsb_probe').textContent), app.el('wsb_probe').textContent);
+      tap(b.w - 1, 1); assert.ok(/^No depth here/.test(app.el('wsb_probe').textContent) && app.el('wsb_hair').style.display === 'none', app.el('wsb_probe').textContent); act(app, 'probe'); act(app, 'mode', 'simple');
+      const box = app.el('wsb_draw'), te = (t, pts) => { const e = new app.win.Event(t, { bubbles: true, cancelable: true }); e.touches = pts.map((x) => ({ clientX: x, clientY: 200 })); box.dispatchEvent(e); };
+      lay(app); ptr(app, app.find('#wsb_draw svg'), 'pointerdown', 100, 200, { pointerType: 'touch' }); te('touchmove', [100, 160]); te('touchmove', [60, 200]); te('touchend', []); app.flush(5);
+      assert.ok(P(app).state().zoom > 1, 'zoomed'); P(app).commit(app.win.WTS_schem.op.setView(M(app), { mode: 'true' }), 'True view'); app.flush(5);
+      assert.ok(/Diameters/.test(app.find('#wsb_draw svg').textContent), 'a change after the pinch is drawn at once');
+      quiet(app, assert);
+    } },
+  { name: 'PC12 the bottom field: an unedited text changes nothing; the question belongs to the value in the field; no question for a bottom that cannot be reached', wp: WP,
+    run(app, assert) {
+      open(app, 'd4');
+      const raw = stored(app), u = P(app).state().undo, fld = () => app.find('#wsb_fit [data-k="bottom"]'), land = (v) => { app.input(fld(), v, { change: false }); act(app, 'land'); }, cut = () => P(app).state().cut;
+      act(app, 'land'); assert.ok(stored(app) === raw && P(app).state().undo === u && /ends at this depth already/.test(app.el('wsb_msg').textContent), 'no change, no undo step');
+      land('9000'); assert.strictEqual(cut().md, 9000);
+      land('12 psi'); assert.ok(cut() === null && app.el('wsb_ask').style.display === 'none' && fld().getAttribute('aria-invalid') === 'true', 'the question went with its value');
+      land('3000 m'); assert.ok(Math.abs(cut().md - 3000 / 0.3048) < 1e-6 && P(app).state().message === null && !fld().getAttribute('aria-invalid') && app.find('#wsb_fit .wsb-f-n').textContent === '', 'and the error with its own');
+      land('0'); assert.ok(cut() === null && /would cut through/.test(app.el('wsb_msg').textContent) && stored(app) === raw, 'refused straight away');
+      quiet(app, assert);
+    } },
+  { name: 'PC13 an example in the File menu asks before it replaces own work, not when an untouched example is on the page', wp: WP,
+    run(app, assert) {
+      open(app); const it = (k) => app.find('#wsb_tb_menus [data-act="sample"][data-v="' + k + '"]'), neu = () => app.find('#wsb_tb_menus [data-act="new"]'), go = (b) => { app.click(b); app.flush(10); };
+      go(it('a1')); act(app, 'mode', 'true'); go(it('b2')); assert.ok(/B-2/.test(M(app).doc.title), 'examples follow one another');
+      P(app).commit(app.win.WTS_schem.op.setDoc(M(app), { title: 'Mine' }), 'Title'); app.flush(5); const raw = stored(app), was = it('d4').textContent;
+      go(it('d4')); assert.ok(stored(app) === raw && /^Press again to replace/.test(it('d4').textContent), 'asked');
+      go(it('a1')); assert.ok(stored(app) === raw && it('d4').textContent === was && /^Press again/.test(it('a1').textContent), 'the question moves on');
+      go(neu()); assert.ok(stored(app) === raw && /^Press again to clear/.test(neu().textContent) && !/^Press/.test(it('a1').textContent));
+      go(it('d4')); go(it('d4')); assert.ok(/D-4/.test(M(app).doc.title) && !/^Press/.test(it('d4').textContent + neu().textContent), 'the second press loads it'); P(app).undo(); assert.strictEqual(stored(app), raw, 'Undo');
       quiet(app, assert);
     } },
 ];

@@ -8,6 +8,7 @@
 //   PS5  Well Performance: strings on the start panel, the survey as stations, a list of MD / TVD refused, the model of that page untouched
 //   PS6  the names added to the module api: mode, checks, reveal, openRow, fill, drag
 //   PS7  the defaults give way to a module that took the key; every string from the model is escaped in the new panels
+//   PS8  text typed in a dialog: kept through every repaint, and rewritten with its meaning on a unit or number-format change
 'use strict';
 const WP = 'WSB-P1';
 // the modules of the other page lanes take the place of the shell's own small panels and dialogs: the tests of those load without them
@@ -145,5 +146,26 @@ module.exports = [
       P(app).select([pk]); app.flush(5); act(app, 'rowmenu'); app.find('#wsb_fit [data-k="bottom"]').value = '3000'; act(app, 'land');
       assert.ok(P(app).state().cut && app.el('wsb_ask').textContent.includes(H)); app.input(app.el('wsb_cmd'), 'nipple at 100 ft', { change: false }); app.el('wsb_cmd').dispatchEvent(new app.win.KeyboardEvent('keydown', { key: 'Enter', bubbles: true, cancelable: true })); app.flush(5);
       act(app, 'addstr', 'tubing'); assert.strictEqual(app.findAll('#wsb_root img').length, 0, 'no element out of a name');
+    } },
+  { name: 'PS8 a typed survey and a half-filled form keep their meaning through repaints, a unit switch and the decimal comma; an untouched survey is no change', wp: WP, opts: ALONE,
+    run(app, assert) {
+      open(app, 'a1'); const W = app.win, F = W.WTS_schem_fmt, ta = () => app.find(D + 'textarea'), sys = (s) => { W.WTS_units.setSystem(s); app.flush(50); }, put = (k, v) => app.input(app.find(D + '[data-k="' + k + '"]'), v, { change: false }), val = (k) => app.find(D + '[data-k="' + k + '"]').value;
+      try {
+        act(app, 'mode', 'true'); act(app, 'survey'); app.input(ta(), 'MD Inc Azi\n0 0 0\n5000.5 0 0\n7500 45.5 90\noops 1', { change: false });
+        act(app, 'zoomin'); assert.ok(/^5000\.5 0 0$/m.test(ta().value), 'a repaint leaves it');
+        sys('metric'); assert.strictEqual(ta().value, '0\t0\t0\n1524.1524\t0\t0\n2286\t45.5\t90\noops 1', 'written again in metres without the heading, what cannot be read stays');
+        W.WTS_a11y.decimalComma(true); app.flush(50); assert.ok(/^1524,1524\t0\t0$/m.test(ta().value) && /^2286\t45,5\t90$/m.test(ta().value), ta().value);
+        act(app, 'svgo'); assert.ok(M(app).survey === null && /Line 4 is not a station/.test(app.el('wsb_msg').textContent));
+        app.input(ta(), ta().value.replace('oops 1', '2400\t50\t90'), { change: false }); act(app, 'svgo');
+        same(assert, M(app).survey.rows.map((r) => [r.md_ft, r.inc_deg, r.azi_deg]), [[0, 0, 0], [5000.5, 0, 0], [7500, 45.5, 90], [F.fromDisp(2400, 'length'), 50, 90]], 'exact stations');
+        const raw = stored(app), u = P(app).state().undo; P(app).api().open('survey'); W.WTS_a11y.decimalComma(false); app.flush(50); sys('imperial'); assert.ok(/^7500\t45\.5\t90$/m.test(ta().value), 'an untouched box follows the units'); act(app, 'svgo');
+        assert.ok(stored(app) === raw && P(app).state().undo === u && P(app).state().dialog === null && /unchanged/.test(app.el('wsb_msg').textContent), 'no change, no undo step');
+        act(app, 'mode', 'simple'); act(app, 'addstr', 'casing'); put('bot', '1234'); put('jt', '40'); put('top', 'x');
+        act(app, 'zoomout'); P(app).select([tub(app).rows[0].id]); act(app, 'mode', 'true'); act(app, 'view', 'tally'); act(app, 'view', 'drawing');
+        same(assert, [val('top'), val('bot'), val('jt')], ['x', '1234', '40'], 'kept through every repaint');
+        sys('metric'); same(assert, [val('top'), val('bot'), val('jt')], ['x', '376.1232', '12.192']); sys('imperial'); sys('metric'); assert.strictEqual(val('bot'), '376.1232');
+        put('top', '0'); act(app, 'addgo'); assert.ok(bots(app).some((b) => b[0] === 'casing' && b[2] === 1234), JSON.stringify(bots(app)));
+        act(app, 'addstr', 'openhole'); assert.ok(val('bot') !== ''); put('dia', '8-1/2'); sys('imperial'); assert.ok(val('dia') === '8.5', val('dia'));
+      } finally { W.WTS_a11y.decimalComma(false); sys('imperial'); }
     } },
 ];

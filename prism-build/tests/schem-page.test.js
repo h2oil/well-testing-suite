@@ -64,6 +64,7 @@ function sample(app, k) {
   const b = app.find('#wsb_tb_menus [data-act="sample"][data-v="' + k + '"]');
   if (!b) throw new Error('no sample item ' + k);
   app.click(b); app.flush(50);
+  if (/^Press again to replace/.test(b.textContent)) { app.click(b); app.flush(50); }      // over a schematic with own work it asks once
 }
 function type(app, text) { const el = app.el('wsb_cmd'); app.input(el, text, { change: false }); app.key(el, 'Enter'); app.flush(10); }
 function enter(app) { app.key(app.el('wsb_cmd'), 'Enter'); app.flush(10); }
