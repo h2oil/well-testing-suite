@@ -92,6 +92,7 @@
     var STRING_NAME = { conductor: 'Conductor', surface: 'Surface casing', intermediate: 'Intermediate casing', production: 'Production casing', liner: 'Liner',
                         tieback: 'Tie-back', slotted: 'Slotted liner', tubing: 'Tubing', long: 'Long string', short: 'Short string', work: 'Work string' };
     var PERF_STATUS = ['open', 'squeezed', 'planned'], PLUG_KINDS = ['bridge', 'cement', 'retainer', 'sand', 'pbtd', 'fish'];
+    var MAX_ROW_FT = 60000;      // the longest row, as in the typed commands and the assembly records
     var OP_ERRORS = ['OUT_ABOVE', 'NO_PIPE', 'NO_STRING', 'NO_ROW', 'WOULD_CUT', 'BAD_DEPTH', 'BAD_LEN', 'BAD_KIND', 'BAD_ORDER', 'OVERLAP', 'TOO_BIG', 'LOCKED', 'STORAGE'];
     var LINE_KINDS = ['hyd', 'elec', 'fibre', 'chem'], LINE_SIDE = ['L', 'R'], LINE_CLAMP = ['cross', 'mid', 'both', 'none'];
     var SHEET_VIEWS = ['simple', 'true', 'both'], PAPERS = ['A4', 'A3', 'Letter', 'Tabloid'], LABELS = ['tools', 'all', 'off'], LINE2 = ['md', 'size', 'tvd', 'len', 'rating', 'none'];
@@ -313,6 +314,7 @@
         var r = { id: raw.id, kind: raw.kind, name: nm || kname(), len_ft: 0 }, own = 'of "' + (nm || kname()) + '"';
         if (_fin(raw.len_ft) && raw.len_ft >= 0) r.len_ft = raw.len_ft;
         else fix('BAD_LEN', 'The length of "' + r.name + '" was not a number of 0 or more: 0 is used.');
+        if (r.len_ft > MAX_ROW_FT + EPS && !raw.lens_ft) { r.len_ft = MAX_ROW_FT; fix('BAD_LEN', 'The length of "' + r.name + '" was more than a row can have and was cut to the limit.'); }
         ROW_NUM.forEach(function (k) { var v = _pos(raw[k]); if (v !== null) r[k] = v; else if (raw[k] != null && raw[k] !== '') fix('BAD_LEN', 'Field ' + k + ' of "' + r.name + '" was not a positive number and was cleared.'); });
         ROW_TEXT.forEach(function (k) { var t = _tx(raw[k], 80, 'Field ' + k + ' ' + own, fix); if (t) r[k] = t; });
         var note = _tx(raw.note, 500, 'The note ' + own, fix); if (note) r.note = note;
@@ -511,7 +513,8 @@
         var cas = W.strings.filter(function (s) { return s.role === 'casing'; }), tub = W.strings.filter(function (s) { return s.role !== 'casing'; });
         var lead = [], groups = [];
         cas.forEach(function (s) {
-            if (_fin(s.pipe.od_in)) groups.push({ s: s, od: s.pipe.od_in, i: groups.length, tail: [] });
+            var od = mainPipe(s).od_in;
+            if (_fin(od)) groups.push({ s: s, od: od, i: groups.length, tail: [] });
             else if (groups.length) groups[groups.length - 1].tail.push(s);
             else lead.push(s);
         });
@@ -620,7 +623,8 @@
                 labels[rv.rev.toUpperCase()] = 1;
                 if (_in(REV_STATUS, x.status)) rv.status = x.status; else if (!_blank(x.status)) fix('BAD_KIND', what + ' had an unknown status: Draft is used.');
                 if (_isObj(x.snap) && Array.isArray(x.snap.strings)) rv.snap = clone(x.snap); else if (x.snap != null) fix('BAD_KIND', 'The snapshot of ' + what.toLowerCase() + ' was not readable and was dropped.');
-                Object.keys(x).forEach(function (k) { if (!_own(rv, k)) fix('BAD_KIND', what + ': the field "' + (FIELD_RE.test(k) ? k : '?') + '" is not known and was dropped.', true); });
+                if (_isObj(x.client)) { var cl = cleanClient(x.client); if (cl) rv.client = cl; }      // the client and well details it was issued with
+                Object.keys(x).forEach(function (k) { if (k !== 'client' && !_own(rv, k)) fix('BAD_KIND', what + ': the field "' + (FIELD_RE.test(k) ? k : '?') + '" is not known and was dropped.', true); });
                 W.revs.push(rv);
             });
         } else if (M.revs != null) fix('BAD_KIND', 'The list "revs" was not a list and was cleared.');
@@ -802,6 +806,39 @@
     }
     // the spec of a pipe run or of S.pipe as one comparable text: kind, OD, ID, weight, grade, connection, joint length (blank = blank)
     function _specOf(x) { return JSON.stringify(SPEC_KEYS.map(function (k) { var v = x ? x[k] : null; return (v === undefined || v === null || v === '') ? null : v; })); }
+    // the pipe of a string as its rows have it: the size, weight, grade and connection of the runs, the spec with the most length (review
+    // engine-2). S.pipe is what new pipe is made of; the casing programme, the checks and the order of the strings read the rows
+    var SIZE_KEYS = ['od_in', 'id_in', 'wt_ppf', 'grade', 'conn'];
+    function _sizeKey(x) { return JSON.stringify(SIZE_KEYS.map(function (k) { var v = x ? x[k] : null; return (v === undefined || v === '') ? null : v; })); }
+    function _mainRun(s) {
+        var by = {}, best = null;
+        s.rows.forEach(function (r) { if (!_isPipeRow(r) || !_fin(r.od_in)) return; var k = _sizeKey(r), e = by[k] = by[k] || { r: r, len: 0 }; e.len += r.len_ft; });
+        Object.keys(by).forEach(function (k) { if (!best || by[k].len > best.len + EPS) best = by[k]; });
+        return best ? best.r : null;
+    }
+    function mainPipe(s) {
+        var P = (_isObj(s) && _isObj(s.pipe)) ? s.pipe : {}, r = (_isObj(s) && Array.isArray(s.rows)) ? _mainRun(s) : null, out = Object.assign({}, P);
+        if (r) SIZE_KEYS.forEach(function (k) { out[k] = _own(r, k) && r[k] !== undefined ? r[k] : (k === 'grade' || k === 'conn' ? '' : null); });
+        return out;
+    }
+    // the client and well details kept with a revision: plain texts, and a short fingerprint of the logo instead of the picture
+    var CLIENT_KEYS = ['well', 'field', 'client', 'operator', 'rig', 'country', 'company'];
+    function cleanClient(c) {
+        if (!_isObj(c)) return null;
+        var out = {}, t, h, i;
+        CLIENT_KEYS.forEach(function (k) { t = _text(c[k], 120); if (t) out[k] = t; });
+        if (typeof c.logo === 'string' && c.logo) {
+            if (/^#[0-9a-z]{1,16}$/.test(c.logo)) out.logo = c.logo;
+            else { for (h = 5381, i = 0; i < c.logo.length; i++) h = ((h * 33) ^ c.logo.charCodeAt(i)) >>> 0; out.logo = '#' + h.toString(36) + c.logo.length.toString(36); }
+        }
+        return out;
+    }
+    // a string whose pipe is in none of its runs any more takes the pipe of its main run
+    function _follow(s) {
+        if (!_isObj(s.pipe) || s.rows.some(function (r) { return _isPipeRow(r) && _sizeKey(r) === _sizeKey(s.pipe); })) return;
+        var r = _mainRun(s); if (!r) return;
+        s.pipe = _cleanPipe(Object.assign({}, mainPipe(s), _fin(r.jt_ft) ? { jt_ft: r.jt_ft } : {}));
+    }
     // a row from an item spec ({kind, …} or a kind). Rule 7: nothing is invented; a pipe item takes S.pipe for what it does not say.
     // A placeholder length is said in a NOMINAL_LEN note that names the row (into `loc`, the tracker's list; D-p).
     function _makeRow(W, s, item, loc, o) {
@@ -810,6 +847,7 @@
         var bad = null;
         if (_tooManyJoints(item.lens_ft)) return { err: _fail('TOO_BIG', 'A pipe run holds up to ' + MAX.joints + ' measured joints.') };
         if (item.len_ft != null && !(_fin(item.len_ft) && item.len_ft >= 0)) bad = 'The length must be a number of 0 or more.';
+        else if (item.len_ft > MAX_ROW_FT + EPS) bad = 'A row is at most ' + _l(o, MAX_ROW_FT) + ' long.';
         if (item.lens_ft != null && !_cleanLens(item.lens_ft)) bad = 'Every measured joint needs a length above 0.';
         ROW_NUM.forEach(function (k) { if (item[k] != null && item[k] !== '' && _pos(item[k]) === null) bad = 'Field ' + k + ' must be a number above 0.'; });
         if (bad) return { err: _fail('BAD_LEN', bad) };
@@ -903,6 +941,9 @@
     // length as it was before rule 8 merged runs (a run that moved and then took in the run below it is named with its own move: review F1)
     function _finish(T, sel) {
         var s = T.s, o = T.o, rows = s.rows, notes = [], k, len8 = {};
+        var over = rows.filter(function (r) { return r.len_ft > MAX_ROW_FT + EPS && !(T.pos[r.id] && T.pos[r.id][1] >= r.len_ft - EPS); })[0];
+        if (over) return _fail('BAD_LEN', _clip(over.name + ' would be ' + _l(o, over.len_ft) + ' long; a row is at most ' + _l(o, MAX_ROW_FT) + '.'));
+        if ((s.role === 'casing' && !T.ownPipe) || T.follow) _follow(s);
         rows.forEach(function (r) { len8[r.id] = r.len_ft; });
         _tidyT(T, sel);
         function F(id) { var n = 0; while (_own(T.into, id) && n++ < 100000) id = T.into[id]; return id; }
@@ -1185,6 +1226,7 @@
         }
         if (bad) return _fail('BAD_LEN', bad);
         var T = _T(w.W, w.s, _mode(M, o), o);
+        T.follow = _isPipeRow(r) && _sizeKey(r) === _sizeKey(w.s.pipe);
         Object.keys(patch).forEach(function (k) {
             if (k === 'id') return;
             var v = patch[k];
@@ -1431,7 +1473,8 @@
                 if (_kindName(old.kind) === r.name) r.name = _kindName(r.kind);
             });
         }
-        var T = _T(w.W, s, _mode(M, o), o), top1 = (_own(patch, 'top_ft') && patch.top_ft != null) ? patch.top_ft : s.top_ft, dT = top1 - s.top_ft;
+        var T = _T(w.W, s, _mode(M, o), o); T.ownPipe = true;      // the pipe typed for the string stays as typed
+        var top1 = (_own(patch, 'top_ft') && patch.top_ft != null) ? patch.top_ft : s.top_ft, dT = top1 - s.top_ft;
         if (Math.abs(dT) > EPS) {
             var j = -1, i;
             if (T.mode === 'fit') for (i = 0; i < s.rows.length && j < 0; i++) if (_stretch(s.rows[i])) j = i;
@@ -1557,7 +1600,8 @@
         }
         return null;
     }
-    function addForm(M, spec) {
+    function addForm(M, spec, o) {
+        var below = null, notes = [];
         var W = _model(M); if (!W) return _noModel();
         if (!_isObj(spec)) return _fail('BAD_KIND', 'Nothing to add.');
         if (W.forms.length >= MAX.items) return _fail('TOO_BIG', 'The list is full.');
@@ -1570,11 +1614,16 @@
             if (x.bot_ft === null) x.bot_ft = host.bot_ft;
             if (!_text(spec.name, 80)) x.name = host.name;
             if (!_text(spec.rock, 24)) x.rock = host.rock;
+            // a formation inside another one: the outer one goes on below it (review engine-3)
+            if (x.bot_ft < host.bot_ft - EPS && !W.forms.some(function (q) { return q !== host && q.top_ft > host.top_ft + EPS && q.top_ft < host.bot_ft - EPS; }) && W.forms.length < MAX.items - 1) {
+                below = clone(host); below.id = _newId(W, 'f'); below.top_ft = x.bot_ft;
+                notes.push({ code: 'SPLIT', text: _clip((host.name || 'The formation') + ' goes on below it, from ' + _d(o, x.bot_ft) + ' to ' + _d(o, host.bot_ft) + '.'), ids: [below.id] });
+            }
             host.bot_ft = x.top_ft; sel.push(host.id);
         }
-        W.forms.push(x);
+        W.forms.push(x); if (below) { W.forms.push(below); sel.push(below.id); }
         err = _fCheckAll(W); if (err) return err;
-        return _ok(W, [x.id].concat(sel), []);
+        return _ok(W, [x.id].concat(sel), notes);
     }
     function updateForm(M, id, patch) {
         var W = _model(M); if (!W) return _noModel();
@@ -1869,7 +1918,7 @@
     S.FEATURES = S.FEATURES || {};
     ['sheet', 'shop', 'pictures', 'qr', 'wpSend', 'fullscreen', 'velocityTemplate'].forEach(function (k) { if (typeof S.FEATURES[k] !== 'boolean') S.FEATURES[k] = false; });
     S.blank = blank; S.normalize = normalize; S.validate = validate; S.clone = clone; S.find = find;
-    S.depths = depths; S.at = at; S.casingAt = casingAt; S.tally = tally; S.codes = codes; S.perfNames = perfNames; S.kindInfo = kindInfo; S.surveyRows = surveyRows;
+    S.depths = depths; S.at = at; S.casingAt = casingAt; S.tally = tally; S.codes = codes; S.perfNames = perfNames; S.kindInfo = kindInfo; S.mainPipe = mainPipe; S.cleanClient = cleanClient; S.CLIENT_KEYS = CLIENT_KEYS.slice(); S.surveyRows = surveyRows;
     S.endAssembly = function (s) { return (_isObj(s) && Array.isArray(s.rows)) ? s.rows.length - _endStart(s) : 0; };
     if (typeof S.stats !== 'function') S.stats = stats;                      // wave 1 replaces it with the full statistics
     var op = S.op = S.op || {};

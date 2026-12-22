@@ -1830,7 +1830,7 @@
         if (!cas.length) h += '<div class="wsb-cap">No casing strings yet.</div>';
         else {
             h += ui.table(['String', 'Size', 'Weight (' + F.lab('linearMass', 'lb/ft') + ')', 'Grade', 'Top (' + lu + ')', 'Shoe (' + lu + ')', 'Hole', 'Cement top (' + lu + ')'], cas.map(function (c) {
-                var P = c.pipe || {}, d = D.byString[c.id];
+                var P = S.mainPipe(c), d = D.byString[c.id];
                 return [{ text: c.name }, { text: _fin(P.od_in) ? F.sizeName(P.od_in) : DASH }, { text: _num(F, P.wt_ppf, 'linearMass', 2, 2), num: true }, { text: P.grade || DASH },
                         { text: _num(F, c.top_ft, 'length', 2, 2), num: true }, { text: (d && c.rows.length) ? _num(F, d.bot, 'length', 2, 2) : DASH, num: true },
                         { text: _fin(c.hole_in) ? F.sizeName(c.hole_in) : DASH }, { text: _num(F, c.toc_ft, 'length', 2, 2), num: true }];

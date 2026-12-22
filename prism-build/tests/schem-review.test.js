@@ -15,6 +15,7 @@ const WP = 'WSB-W3';
 const FX = require('./_schem-shapes.js');
 const { engines, plain, freeze, canon } = require('./_schem-env.js');
 const FT = 0.3048;
+const ALL = ['40-calc-schem-fmt.js', '40-calc-schem-lib.js', '40-calc-tubulars.js', '49-calc-schem-checks.js', '49-calc-schem-cmd.js', '49-calc-schem-draw.js', '49-calc-schem-io.js', '49-calc-schem-model.js', '49-calc-schem-sheet.js', '49-calc-schem-shop.js'];
 
 // a typed session on the engines: say(t) applies and returns the plan; no(t, code) must be refused
 function session(E, metric, M0) {
@@ -166,6 +167,102 @@ module.exports = [
       const R = plain(E.C.readTable(txt, { metric: false, aliases: { 'mystery 4-1/2"': 'sleeve' } })), rows = R.rows.map((r) => r.row);
       assert.deepStrictEqual(rows.map((r) => [r.kind === 'tubing', r.od_in || null, r.opts ? r.opts.size_in : null]), [[true, 3.5, null], [false, null, 9.625], [true, 3.5, null], [false, null, 2.81], [false, null, 4.5]]);
       const Q = plain(E.C.readTable('Item\tOD in\tLength ft\n9-5/8" packer\t8.25\t6', { metric: false })).rows[0].row; assert.strictEqual(Q.od_in, 8.25, 'an OD column is the OD');
+    },
+  },
+  {
+    name: 'RW9 a pipe run replaced by another size is a change since the revision; a tool put in or a run split is not one for the pipe',
+    wp: WP, opts: false,
+    run(app, assert) {
+      const E = engines({ files: ALL }), S = E.S, op = S.op, ok = (r) => { assert.ok(r.ok, JSON.stringify(r.error)); return r.M; };
+      let M = E.L.SAMPLES.g7.build(); M = ok(S.rev.issue(M, { desc: 'first' })); M = ok(op.setView(M, { keep: false }));
+      const t = () => M.strings.filter((x) => x.role === 'tubing')[0], i = t().rows.findIndex((r) => r.kind === 'tubing' && r.len_ft > 500), row = t().rows[i], A = M;
+      M = ok(op.deleteRows(M, t().id, [row.id])); const cut = M;
+      M = ok(op.insertRow(M, t().id, i, { kind: 'tubing', len_ft: row.len_ft, od_in: 2.875, id_in: 2.441, wt_ppf: 6.5, grade: 'L80' }));
+      const d = plain(S.rev.diff(M)), ch = plain(E.win.WTS_schem_sheet.changes(M)); assert.deepStrictEqual([d.added.length, d.removed.length], [1, 1], JSON.stringify(d.items)); assert.ok(ch.n >= 2);
+      // the same pipe back: no change of a row; a nipple in a run is one change
+      M = ok(op.insertRow(cut, t().id, i, JSON.parse(JSON.stringify(row)))); assert.deepStrictEqual(plain(S.rev.diff(M)).items.filter((x) => x.type === 'row'), []);
+      M = ok(op.placeAt(A, t().id, 'nipple', row.len_ft / 2 + 510, { mode: 'fit' })); assert.strictEqual(plain(S.rev.diff(M)).items.filter((x) => x.type === 'row').length, 1);
+    },
+  },
+  {
+    name: 'RW10 a casing row given another size: the string, the programme on the sheet, the workbook, the checks and the typed size all follow',
+    wp: WP, opts: false,
+    run(app, assert) {
+      const E = engines({ files: ALL }), S = E.S, op = S.op, cas = (M, k) => M.strings.filter((x) => x.role === 'casing')[k], ok = (r) => { assert.ok(r.ok, JSON.stringify(r.error)); return r.M; };
+      const M0 = E.L.SAMPLES.g7.build(), n = M0.strings.filter((x) => x.role === 'casing').length, c = cas(M0, n - 1), pipe = c.rows.filter((r) => r.kind === 'casing' || r.kind === 'liner');
+      const prog = (M) => plain(E.win.WTS_schem_sheet.build(M, S.ctxOf(M), { fmt: E.F })).sheets.map((s) => s.svg).join('').replace(/<[^>]+>/g, '|').replace(/&quot;/g, '"');
+      const book = (M) => plain(E.win.WTS_schem_io.book(M, S.ctxOf(M), { fmt: E.F })).sheets.filter((s) => s.name === 'Casing')[0].rows.map((r) => JSON.stringify(r)).filter((r) => r.indexOf(c.name) >= 0)[0];
+      let M = ok(op.updateRow(M0, c.id, pipe[0].id, { od_in: 7, id_in: 6.538, wt_ppf: 17 })); const s = M.strings.filter((x) => x.id === c.id)[0];
+      assert.deepStrictEqual([s.pipe.od_in, s.pipe.id_in, s.pipe.wt_ppf], [7, 6.538, 17]); assert.ok(JSON.parse(book(M))[1] === '7"', book(M));
+      const p = prog(M), k = p.indexOf('Casing programme'); assert.ok(k > 0 && p.slice(k).split(c.name)[1].indexOf('7"') >= 0 && p.slice(k).split(c.name)[1].slice(0, 60).indexOf('9-5/8') < 0);
+      const typed = plain(E.C.plan(M, '7" casing to 9400 ft', { metric: false })); assert.ok(typed.ok && typed.M2.strings.length === M.strings.length && Math.abs(S.depths(typed.M2).byString[c.id].bot - 9400) < 1e-6, 'the typed size finds the string');
+      // 13-3/8" inside the 13-3/8" surface casing is said
+      M = ok(op.updateRow(M0, c.id, pipe[0].id, { od_in: 13.375, id_in: 12.415, wt_ppf: 68 })); assert.ok(plain(S.checks(M, null, {})).some((x) => x.code === 'CASING_ORDER' || x.code === 'CASING_TOO_BIG'), 'a check says it');
+      // two sizes: the main one leads, the wider one is what must fit the hole
+      M = ok(op.addString(E.S.blank(), { role: 'casing', kind: 'production', pipe: { kind: 'casing', od_in: 9.625, id_in: 8.681, wt_ppf: 47, grade: 'L80' }, bot_ft: 8000, hole_in: 12.25 })); const id = M.strings[0].id;
+      M = ok(op.appendRow(M, id, { kind: 'casing', len_ft: 100, od_in: 13.375, id_in: 12.415, wt_ppf: 68 })); assert.strictEqual(S.mainPipe(M.strings[0]).od_in, 9.625); assert.ok(plain(S.checks(M, null, {})).some((x) => x.code === 'HOLE_TOO_SMALL'));
+      // the last run of the old size taken out: the string is the other size; a size typed for the string stays as typed
+      M = ok(op.deleteRows(M, id, [M.strings[0].rows[0].id], { mode: 'push' })); assert.strictEqual(M.strings[0].pipe.od_in, 13.375);
+      M = ok(op.updateString(M, id, { pipe: { grade: 'P110' } })); assert.strictEqual(M.strings[0].pipe.grade, 'P110');
+      // tubing: the only run given another size, then lengthened, is one pipe
+      M = ok(op.addString(E.S.blank(), { role: 'tubing', kind: 'tubing', pipe: { kind: 'tubing', od_in: 3.5, id_in: 2.992, wt_ppf: 9.3 }, bot_ft: 3000 })); const t = M.strings[0];
+      M = ok(op.updateRow(M, t.id, t.rows[0].id, { od_in: 4.5, id_in: 3.958, wt_ppf: 12.6 })); M = ok(op.placeAt(M, t.id, 'nipple', 3500, {})); assert.strictEqual(M.strings[0].rows.filter((r) => r.kind === 'tubing').map((r) => r.od_in).join(), '4.5');
+    },
+  },
+  {
+    name: 'RW11 a formation inside another one: the outer one goes on below it and the preview says so; a row over 60,000 ft is refused by the model',
+    wp: WP, opts: false,
+    run(app, assert) {
+      const E = engines({ metric: false }), S = E.S, s = session(E, false); s.say('formation Shale A at 1000 to 4000 ft, rock shale');
+      const r = s.say('formation Sand B from 2000 ft to 2500 ft'); assert.ok(/Shale A goes on below it, from 2,500\.00 ft to 4,000\.00 ft/.test(r.text), r.text);
+      assert.deepStrictEqual(s.M.forms.map((f) => [f.name, f.top_ft, f.bot_ft]).sort((a, b) => a[1] - b[1]), [['Shale A', 1000, 2000], ['Sand B', 2000, 2500], ['Shale A', 2500, 4000]]);
+      assert.strictEqual(new Set(s.M.forms.map((f) => f.id)).size, 3);
+      const M = S.op.addString(S.blank(), { role: 'tubing', kind: 'tubing', pipe: { kind: 'tubing', od_in: 3.5 }, bot_ft: 3000 }).M, t = M.strings[0], no = (x, w) => { assert.ok(!x.ok && x.error.code === 'BAD_LEN', w + ': ' + JSON.stringify(x.error || 'ok')); };
+      no(S.op.updateRow(M, t.id, t.rows[0].id, { len_ft: 3e8 }), 'updateRow'); no(S.op.insertRow(M, t.id, 0, { kind: 'packer', len_ft: 60001 }), 'insertRow'); no(S.op.setBottom(M, t.id, 70000), 'setBottom'); no(S.op.placeAt(M, t.id, 'packer', 1e6, {}), 'placeAt');
+      assert.ok(S.op.setBottom(M, t.id, 60000).ok); const N = S.normalize(Object.assign({}, plain(M), { strings: [Object.assign({}, plain(t), { rows: [Object.assign({}, plain(t.rows[0]), { len_ft: 3e8 })] })] })); assert.strictEqual(N.M.strings[0].rows[0].len_ft, 60000); assert.ok(N.fixes.length);
+    },
+  },
+  {
+    name: 'RW12 (L-1) a revision keeps the client and well details it was issued with; a later change of them is a change since that revision',
+    wp: WP, opts: false,
+    run(app, assert) {
+      const E = engines({ files: ALL }), S = E.S, SH = E.win.WTS_schem_sheet, M0 = E.L.SAMPLES.a1.build(), C = { well: 'Example A-1', client: 'Operator Energy Ltd', logo: 'data:image/png;base64,AAAA' };
+      const M = S.normalize(S.rev.issue(M0, { desc: 'x', client: C }).M), R = M.M; assert.deepStrictEqual(plain(M.fixes), []); assert.strictEqual(R.revs[0].client.well, 'Example A-1'); assert.ok(R.revs[0].client.logo.length < 20, 'the logo is a fingerprint, not a picture');
+      assert.strictEqual(SH.changes(R, C).n, 0); assert.strictEqual(SH.changes(R).n, 0, 'asked without the details: the schematic only');
+      const d = plain(SH.changes(R, Object.assign({}, C, { rig: 'Rig 7', logo: 'data:image/png;base64,BBBB' }))); assert.strictEqual(d.n, 1); assert.strictEqual(d.items[0].name, 'rig, logo');
+      const svg = plain(SH.build(R, S.ctxOf(R), { fmt: E.F, client: Object.assign({}, C, { well: 'Example A-2' }) })).sheets[0].svg; assert.ok(/1 change since/.test(svg.replace(/<[^>]+>/g, '')), 'on the sheet');
+      const old = S.rev.issue(M0, { desc: 'x' }).M; assert.strictEqual(SH.changes(old, C).n, 0, 'a revision without the details says nothing about them');
+    },
+  },
+  {
+    name: 'RW13 (L-5) an item changed after a drift or a pressure test marks the result; entering it again or confirming it clears the mark; completing the record does not mark',
+    wp: WP, opts: false,
+    run(app, assert) {
+      const E = engines({ files: ALL }), N = E.win.WTS_schem_shop, ok = (r) => { assert.ok(r.ok, JSON.stringify(r.error)); return r; };
+      let M = E.L.SAMPLES.a1.build(), r = ok(N.create(M, { name: 'Tail', pipe: { kind: 'tubing', od_in: 3.5, id_in: 2.992, wt_ppf: 9.3 }, rows: [{ kind: 'packer', len_ft: 6, id_in: 2.9 }, { kind: 'nipple', len_ft: 2, id_in: 2.75 }] })); M = r.M; const id = r.id, get = () => plain(N.get(M, id)), rid = get().rows[0].id;
+      M = ok(N.update(M, id, { drift: { result: 'pass', date: '2026-12-01' } })).M; M = ok(N.addTest(M, id, { p_psi: 5000, hold_min: 15, end_psi: 4950 })).M; const tid = get().tests[0].id;
+      M = ok(N.setRow(M, id, rid, { serial: 'S-1', note: 'x', meas_ft: 6.1, dft: 'pass' }, {})).M; M = ok(N.useMeasured(M, id)).M; assert.ok(!get().drift.stale && !get().tests[0].stale, 'completing the record');
+      r = ok(N.setRow(M, id, rid, { serial: 'S-2' }, {})); M = r.M; assert.ok(get().drift.stale && get().tests[0].stale, 'another part'); assert.ok(r.notes.some((n) => /Entered before this change/.test(n.text)));
+      const st = plain(N.steps(get(), {})); assert.ok(st.some((x) => x.key === 'drifted' && /before the last change/.test(x.open.join(' '))) && st.some((x) => x.key === 'tested' && /before the last change/.test(x.open.join(' '))));
+      assert.ok(/entered before the last change/.test(N.sheet(M, id, {}).html || JSON.stringify(N.sheet(M, id, {}))));
+      M = ok(N.update(M, id, { drift: { date: '2026-12-02' } })).M; M = ok(N.confirm(M, id, tid)).M; assert.ok(!('stale' in get().drift) && !('stale' in get().tests[0]));
+      M = ok(N.setRow(M, id, rid, { id_in: 2.5 }, {})).M; assert.ok(get().drift.stale, 'another bore'); M = ok(N.confirm(M, id, 'drift')).M; assert.ok(!get().drift.stale);
+      M = ok(N.rowOp(M, id, 'moveBy', [[rid], 1], {})).M; assert.ok(get().drift.stale, 'another order');
+    },
+  },
+  {
+    name: 'RW14 (L-4) a Save made while the picture store loads waits for it; without pictures nothing waits',
+    wp: WP,
+    async run(app, assert) {
+      const W = app.win, P = W.WTS_project, SH = W.WTS_schem_shop, st = W.WTS_store, was = [st.ready, st.init], D = 'data:image/jpeg;base64,/9j/' + 'A'.repeat(200), pid = SH.pics.id(D); let busy = true, calls = 0;
+      await st.init(); assert.ok((await SH.pics.put(D)).ok);
+      try {
+        st.ready = () => !busy; st.init = () => { calls++; return Promise.resolve().then(() => { busy = false; return {}; }); };
+        await P.save('x'); assert.strictEqual(calls, 0, 'no picture on any record: nothing to wait for');
+        const M = W.WTS_schem_lib.SAMPLES.a1.build(), r = SH.create(M, { name: 'Tail' }), q = SH.addPic(r.M, r.id, { id: pid, name: 'Photo', kind: 'photo', w: 4, h: 3 }); assert.ok(q.ok, JSON.stringify(q.error)); assert.ok(W.WTS_schem.store.write(q.M, {}).ok);
+        busy = true; assert.throws(() => P.payload(), (e) => e.code === 'STORE_LOADING');
+        const f = await P.save('x'); assert.strictEqual(calls, 1); const m = f.payload.modules.schem_pics; assert.ok(m && m.pics[pid] === D && m.missing.length === 0, 'the picture is in the file');
+      } finally { st.ready = was[0]; st.init = was[1]; }
     },
   },
 ];

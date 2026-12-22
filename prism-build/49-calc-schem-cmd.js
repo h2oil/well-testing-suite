@@ -1581,14 +1581,14 @@
     }
     // the string an ITEM goes on: "on STRING" as typed; the current string where the item's catalogue roles fit it; else the only string that
     // fits; else a question. A size typed with an item that is only ever part of a casing string (a float shoe) names that casing
-    function _strList(X, a) { return a.slice(0, 6).map(function (s) { return s.name + (_fin(s.pipe && s.pipe.od_in) ? ' (' + X.F.sizeName(s.pipe.od_in) + ')' : '') + ', string ' + (X.W.strings.indexOf(s) + 1); }).join('; '); }
+    function _strList(X, a) { return a.slice(0, 6).map(function (s) { return s.name + (_fin(_odOf(s)) ? ' (' + X.F.sizeName(_odOf(s)) + ')' : '') + ', string ' + (X.W.strings.indexOf(s) + 1); }).join('; '); }
     function _targetFor(X, on, e, size) {
         if (on) return _resolveString(X, on);
         var roles = e && Array.isArray(e.roles) ? e.roles : [], all = X.W.strings || [], cur = X.cur ? _string(X.W, X.cur) : _firstTubing(X.W);
         if (!all.length || !roles.length) return _target(X, null);
         var fit = all.filter(function (s) { return roles.indexOf(s.role) !== -1; }), what = roles[0] === 'casing' ? 'casing' : 'tubing', nm = e.name.toLowerCase();
         if (_fin(size) && roles.length === 1 && what === 'casing') {
-            var same = fit.filter(function (s) { return _fin(s.pipe && s.pipe.od_in) && Math.abs(s.pipe.od_in - size) <= 0.002; });
+            var same = fit.filter(function (s) { return _isOd(s, size); });
             if (!same.length && fit.some(function (s) { return _fin(s.pipe && s.pipe.od_in); })) { X.fail('NO_TARGET', 'There is no ' + X.F.sizeName(size) + ' casing string for the ' + nm + '. Draw it first, for example: ' + X.F.sizeName(size) + ' casing to 650 ' + (_metric(X.env) ? 'm' : 'ft') + '.'); return null; }
             if (same.length) fit = same;
         }
@@ -1605,7 +1605,7 @@
         var W = X.W, a = W.strings || [], hits = [], t = String(ref.text || '').toLowerCase().replace(/^the\s+/, '').trim();
         if (ref.n) { if (a[ref.n - 1]) return a[ref.n - 1]; X.fail('NO_TARGET', 'There is no string ' + ref.n + ': the schematic has ' + _plural(a.length, 'string', 'strings') + '.'); return null; }
         a.forEach(function (s) {
-            if (_fin(ref.size_in) && !(_fin(s.pipe.od_in) && Math.abs(s.pipe.od_in - ref.size_in) <= 0.002)) return;
+            if (_fin(ref.size_in) && !_isOd(s, ref.size_in)) return;
             if (!t) { hits.push(s); return; }
             var nm = String(s.name || '').toLowerCase(), kw = KIND_WORDS[s.kind] || [];
             if (nm === t || kw.indexOf(t) !== -1 || (t === 'casing' && s.role === 'casing') || (t === 'string' && s.role === 'tubing') || (t === 'tubing' && s.role === 'tubing' && s.kind === 'tubing')) hits.push(s);
@@ -1688,11 +1688,11 @@
             }
             case 'shoe': case 'linerTop': {
                 var cas = (W.strings || []).filter(function (x) { return x.role === 'casing' && x.rows.length && (ref.t === 'shoe' || x.top_ft > EPS || x.kind === 'liner'); });
-                if (_fin(ref.size_in)) cas = cas.filter(function (x) { return _fin(x.pipe.od_in) && Math.abs(x.pipe.od_in - ref.size_in) <= 0.002; });
+                if (_fin(ref.size_in)) cas = cas.filter(function (x) { return _isOd(x, ref.size_in); });
                 if (ref.text) { var t = ref.text.toLowerCase(); cas = cas.filter(function (x) { return String(x.name).toLowerCase() === t || (KIND_WORDS[x.kind] || []).indexOf(t) !== -1 || (t === 'casing'); }); }
                 var what = ref.t === 'shoe' ? 'shoe' : 'liner top';
                 if (!cas.length) { X.fail('NO_TARGET', 'There is no ' + ((_fin(ref.size_in) ? F.sizeName(ref.size_in) + ' ' : '') + (ref.text ? ref.text + ' ' : '') + what) + ' in this schematic.'); return null; }
-                if (cas.length > 1) { X.fail('AMBIGUOUS', 'Which ' + what + ': ' + cas.map(function (x) { return (_fin(x.pipe.od_in) ? F.sizeName(x.pipe.od_in) + ' ' : '') + x.name + ' (' + F.depth(ref.t === 'shoe' ? _bottom(x) : x.top_ft) + ')'; }).join('; ') + '? Say it with the size, for example: the ' + (_fin(cas[cas.length - 1].pipe.od_in) ? F.sizeName(cas[cas.length - 1].pipe.od_in) + ' ' : '') + what + '.', cas.map(function (x) { return x.id; })); return null; }
+                if (cas.length > 1) { X.fail('AMBIGUOUS', 'Which ' + what + ': ' + cas.map(function (x) { return (_fin(_odOf(x)) ? F.sizeName(_odOf(x)) + ' ' : '') + x.name + ' (' + F.depth(ref.t === 'shoe' ? _bottom(x) : x.top_ft) + ')'; }).join('; ') + '? Say it with the size, for example: the ' + (_fin(cas[cas.length - 1].pipe.od_in) ? F.sizeName(cas[cas.length - 1].pipe.od_in) + ' ' : '') + what + '.', cas.map(function (x) { return x.id; })); return null; }
                 var dd = ref.t === 'shoe' ? _bottom(cas[0]) : cas[0].top_ft;
                 return { kind: 'depth', top: dd, bot: dd, label: 'the ' + (_fin(cas[0].pipe.od_in) ? F.sizeName(cas[0].pipe.od_in) + ' ' : '') + what + ' (' + F.depth(dd) + ')', casing: cas[0] };
             }
@@ -1794,12 +1794,18 @@
         if (!hits.length) {      // SIZE and kind: the 7" liner
             var sr = _strRef(text, X.env), k = sr.err ? '' : String(sr.text || '').toLowerCase();
             if (!sr.err && _fin(sr.size_in) && (k === '' || STR_WORDS.test(k) || k === 'tubing')) hits = (X.W.strings || []).filter(function (s) {
-                return _odsOf(s).some(function (od) { return Math.abs(od - sr.size_in) <= 0.002; }) && (k === '' || (k === 'casing' && s.role === 'casing') || (KIND_WORDS[s.kind] || []).indexOf(k) !== -1);
+                return _isOd(s, sr.size_in) && (k === '' || (k === 'casing' && s.role === 'casing') || (KIND_WORDS[s.kind] || []).indexOf(k) !== -1);
             });
         }
         return hits.length === 1 ? hits[0] : null;
     }
-    function _odsOf(s) { return _fin(s.pipe && s.pipe.od_in) ? [s.pipe.od_in] : []; }
+    // the sizes of a string: those of its pipe runs, else the pipe set for it
+    function _odsOf(s) {
+        var a = (s.rows || []).filter(function (r) { return _fin(r.od_in) && _isPipe(r.kind); }).map(function (r) { return r.od_in; });
+        return a.length ? a : (_fin(s.pipe && s.pipe.od_in) ? [s.pipe.od_in] : []);
+    }
+    function _isOd(s, od) { return _odsOf(s).some(function (x) { return Math.abs(x - od) <= 0.002; }); }
+    function _odOf(s) { var S = _S(), p = S && typeof S.mainPipe === 'function' ? S.mainPipe(s) : s.pipe; return p ? p.od_in : null; }
     function _rowsRef(X, s, idx, fuzzy) {
         var D = _rowsOf(X, s), lab = idx.length === 1 ? _rowName(s, idx[0]) : _plural(idx.length, 'row', 'rows') + ' of ' + s.name;
         if (fuzzy) X.ask('Did you mean ' + _rowName(s, idx[0]) + ' for ' + _q(fuzzy) + '? Press Enter again to go ahead.');
@@ -2014,7 +2020,7 @@
     function _casingMatch(strings, kind, plain, od) {
         return (strings || []).filter(function (s) {
             if (s.role !== 'casing' || (!plain && s.kind !== kind)) return false;
-            return _fin(od) ? (_fin(s.pipe && s.pipe.od_in) && Math.abs(s.pipe.od_in - od) <= 0.002) : true;
+            return _fin(od) ? _isOd(s, od) : true;
         });
     }
     EXEC.casing = function (X, a, c) {
@@ -2023,7 +2029,7 @@
             if (cands.length > 1) {
                 var all = X.W.strings || [];
                 if (a.end) return X.fail('AMBIGUOUS', 'Which ' + (a.end === 'top' ? 'liner' : 'casing') + ': ' + _strList(X, cands) + '? Say its size, for example: ' + (_fin(cands[cands.length - 1].pipe.od_in) ? X.F.sizeName(cands[cands.length - 1].pipe.od_in) + ' ' : '') + (a.end === 'top' ? 'liner top' : 'casing shoe') + ' at ' + X.F.depth(a.end === 'top' ? a.top_ft : a.md) + '.', cands.map(function (s) { return s.id; }));
-                return X.fail('AMBIGUOUS', 'That could be: ' + cands.slice(0, 6).map(function (s) { return s.name + (_fin(s.pipe.od_in) ? ' (' + X.F.sizeName(s.pipe.od_in) + ')' : '') + ', string ' + (all.indexOf(s) + 1); }).join('; ') +
+                return X.fail('AMBIGUOUS', 'That could be: ' + cands.slice(0, 6).map(function (s) { return s.name + (_fin(_odOf(s)) ? ' (' + X.F.sizeName(_odOf(s)) + ')' : '') + ', string ' + (all.indexOf(s) + 1); }).join('; ') +
                     '. Say the size, or "add" for another string: ' + _q('add ' + String((c && c.src) || 'casing to 2600 m').replace(/^(?:add|run|set)\s+/i, ''), 80) + '.', cands.map(function (s) { return s.id; }));
             }
             if (cands.length === 1) return _casingChange(X, a, cands[0], c);
@@ -2195,7 +2201,7 @@
         }
         X.say('do', _clip('Add the formation ' + spec.name + ' from ' + X.F.depth(spec.top_ft) + (_fin(spec.bot_ft) ? ' to ' + X.F.depth(spec.bot_ft) : '') + (spec.rock ? ' (' + _rockName(spec.rock) + ')' : '') + '.'));
         if (spec.rock && !_rock(spec.rock)) X.say('note', _q(spec.rock) + ' is not one of the rock types of the drawing: it is kept as text.');
-        return X.run(X.S.op.addForm(X.W, spec));
+        return X.run(X.S.op.addForm(X.W, spec, X.opt));
     };
     function _rockName(k) { var L = _L(), r = (L && Array.isArray(L.ROCKS)) ? L.ROCKS.filter(function (x) { return x.key === k; })[0] : null; return r ? r.name : k; }
     EXEC.plug = function (X, a) {

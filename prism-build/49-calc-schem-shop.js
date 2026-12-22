@@ -48,8 +48,8 @@
 //   record stays in the store until the next New or Open of a project, when every picture no well refers to is removed. The project module
 //   'schem_pics' carries the pictures the project refers to (null when there are none) and names those this device does not hold.
 //
-// FEATURES (plan D12): shop, qr and pictures are switched on here. iosPics: adding a picture is not offered in the iPhone / iPad app until the
-//   app declares its camera use (the system file chooser offers the camera, and an app without that text is closed by the system).
+// FEATURES (plan D12): shop, qr and pictures are switched on here. iosPics: adding a picture in the iPhone / iPad app; on since the
+//   app declares its camera use (Info.plist, NSCameraUsageDescription; tests/ios-native.test.js): the system file chooser offers the camera.
 // ════════════════════════════════════════════════════════════════════
 (function () {
     'use strict';
@@ -135,9 +135,12 @@
         var mk = _isObj(x.mk) ? x.mk : {}, d = _isObj(x.drift) ? x.drift : {};
         a.mk = { by: _text(mk.by, 60), date: _date(mk.date), compound: _text(mk.compound), tool: _text(mk.tool) };
         a.drift = { special_in: _pos(d.special_in), by: _text(d.by, 60), date: _date(d.date), result: (d.result === 'pass' || d.result === 'fail') ? d.result : '', note: _text(d.note, 200) };
+        if (d.stale === true && a.drift.result) a.drift.stale = true;      // entered before the last change to an item (plan 17.6, L-5)
         a.tests = _list(x.tests, MAX.tests, function (t, i) {
-            return { id: /^t[0-9]{1,6}$/.test(t.id) ? t.id : 't' + (i + 1), name: _text(t.name), side: SIDES.some(function (s) { return s[0] === t.side; }) ? t.side : 'bore', p_psi: _pos(t.p_psi), hold_min: _pos(t.hold_min),
+            var q = { id: /^t[0-9]{1,6}$/.test(t.id) ? t.id : 't' + (i + 1), name: _text(t.name), side: SIDES.some(function (s) { return s[0] === t.side; }) ? t.side : 'bore', p_psi: _pos(t.p_psi), hold_min: _pos(t.hold_min),
                      end_psi: (_fin(t.end_psi) && t.end_psi >= 0) ? t.end_psi : null, date: _date(t.date), by: _text(t.by, 60) };
+            if (t.stale === true && q.end_psi !== null) q.stale = true;
+            return q;
         });
         a.lim_pct = (_fin(x.lim_pct) && x.lim_pct >= 0 && x.lim_pct <= 100) ? x.lim_pct : null;
         a.funcs = _list(x.funcs, MAX.funcs, function (t, i) { return { id: /^t[0-9]{1,6}$/.test(t.id) ? t.id : 't' + (500 + i), name: _text(t.name), result: (t.result === 'pass' || t.result === 'fail') ? t.result : '', note: _text(t.note, 200) }; });
@@ -178,15 +181,34 @@
     function _note(code, text) { return { code: code, text: _clip(text), ids: [] }; }
     var NO_REC = 'That assembly record is not in this schematic any more.';
     // change one record: fn(a) changes the clean copy and may return an error result, or {notes}
+    // an item that is not the one that was drifted or tested any more: another order, another part, or another size. The bores count whenever they
+    // change; a blank field that is filled in completes the record; a measured length in place of the entered one is the same part
+    var SAME_ANY = ['kind', 'od_in', 'id_in', 'dfto_in', 'sealBore_in'], SAME_SET = ['len_ft', 'wt_ppf', 'grade', 'serial', 'topEnd', 'botEnd', 'material', 'rating_psi'];
+    function _otherItems(was, now) {
+        if (was.length !== now.length) return true;
+        return was.some(function (p, i) {
+            var q = now[i], eq = function (x, y) { return (x === undefined || x === null || x === '') ? (y === undefined || y === null || y === '') : (_fin(x) && _fin(y) ? Math.abs(x - y) <= 1e-9 * Math.max(1, Math.abs(x)) : x === y); };
+            if (p.id !== q.id || SAME_ANY.some(function (k) { return !eq(p[k], q[k]); })) return true;
+            return SAME_SET.some(function (k) {
+                if (p[k] === undefined || p[k] === null || p[k] === '' || eq(p[k], q[k])) return false;
+                return k !== 'len_ft' || !(p.lenNom || eq(q.len_ft, q.meas_ft));
+            });
+        });
+    }
     function _edit(M, id, fn, o) {
         var W = _model(M), i = _at(W, id);
         if (i < 0) return _fail('NO_ROW', NO_REC);
         var a = clean(W.asm[i]);
         if (a.state === 'released' && !(o && o.open)) return _fail('LOCKED', code(a) + ' is released as Rev ' + a.rev + ' and cannot be changed. Revise it first.');
-        var r = fn(a, W);
+        var was = _copy(a.rows), r = fn(a, W), notes = (r && r.notes) || [], old = [];
         if (r && r.ok === false) return r;
+        if (_otherItems(was, a.rows)) {
+            if (a.drift.result && !a.drift.stale) { a.drift.stale = true; old.push('the drift'); }
+            a.tests.forEach(function (t) { if (t.end_psi !== null && !t.stale) { t.stale = true; old.push(t.name || 'a pressure test'); } });
+            if (old.length) notes = notes.concat([_note('RESULT_OLD', 'Entered before this change to the items, and marked so: ' + old.join(', ') + '. Enter the result again, or confirm that it still holds.')]);
+        }
         W.asm[i] = a;
-        return _done(W, id, r && r.notes);
+        return _done(W, id, notes);
     }
     // the connections follow the items: the torque of two items that no longer join is removed, and the note says so
     function _joints(a, notes) {
@@ -285,6 +307,7 @@
     // update(M, id, {name, pipe, mk, drift, lim_pct, note}): blocks are merged
     function update(M, id, p) {
         return _edit(M, id, function (a) {
+            if (p && _isObj(p.drift) && ['result', 'date', 'by'].some(function (k) { return _own(p.drift, k); })) delete a.drift.stale;      // the result was entered again
             Object.keys(p || {}).forEach(function (k) { if (['mk', 'drift', 'pipe'].indexOf(k) !== -1) Object.assign(a[k], p[k]); else if (['name', 'lim_pct', 'note'].indexOf(k) !== -1) a[k] = p[k]; });
             if (p && p.lim_pct != null && !(p.lim_pct >= 0 && p.lim_pct <= 100)) return _fail('BAD_LEN', 'The accepted pressure drop is a percentage from 0 to 100.');
             Object.assign(a, clean(a));
@@ -372,10 +395,13 @@
                 var t = a[key].filter(function (x) { return x.id === tid; })[0], bad = t && check ? check(p) : null;
                 if (!t) return _fail('NO_ROW', 'That entry is not in the record any more.');
                 if (bad) return _fail('BAD_LEN', bad);
+                if (['p_psi', 'hold_min', 'end_psi', 'date', 'by'].some(function (k) { return _own(p, k); })) delete t.stale;      // the test was entered again
                 Object.assign(t, p, { id: tid }); Object.assign(a, clean(a));
             });
         };
     }
+    // confirm(M, id, 'drift' | <test id>): the result still holds after the change to the items
+    function confirm(M, id, what) { return what === 'drift' ? update(M, id, { drift: { stale: false } }) : setTest(M, id, what, { stale: false }); }
     function _dropIn(key) { return function (M, id, tid) { return _edit(M, id, function (a) { a[key] = a[key].filter(function (x) { return x.id !== tid; }); }); }; }
     var addTest = _addTo('tests', MAX.tests, 'pressure tests', function (a) { return { name: a.tests.length ? 'Test ' + (a.tests.length + 1) : 'Body test', side: 'bore' }; });
     var setTest = _setIn('tests', function (p) {
@@ -460,12 +486,14 @@
         if (!D.size_in) o.push('No drift size: enter a special drift, or set the pipe of the assembly.');
         else if (D.fits === false) o.push('The drift does not pass the smallest bore: enter a special drift.');
         if (a.drift.result === 'fail') o.push('The drift did not pass.'); else if (!a.drift.result) o.push('The drift result is not entered.');
+        if (a.drift.stale) o.push('The drift was entered before the last change to the items.');
         step('drifted', o);
         o = [];
         if (!a.tests.length) o.push('No pressure test is entered.');
         k = a.tests.filter(function (t) { return !t.p_psi || !t.hold_min || !_fin(t.end_psi); }).length; if (k) o.push(_plural(k, 'pressure test is', 'pressure tests are') + ' not complete.');
         k = a.tests.filter(function (t) { return test(t, a.lim_pct).verdict === 'fail'; }).length; if (k) o.push(_plural(k, 'pressure test drops', 'pressure tests drop') + ' more than the accepted limit.');
         k = a.tests.filter(function (t) { return test(t, a.lim_pct).verdict === 'rise'; }).length; if (k) o.push(_plural(k, 'pressure test ends', 'pressure tests end') + ' above the test pressure by more than the accepted limit.');
+        k = a.tests.filter(function (t) { return t.stale; }).length; if (k) o.push(_plural(k, 'pressure test was', 'pressure tests were') + ' entered before the last change to the items.');
         k = a.funcs.filter(function (t) { return !t.result; }).length; if (k) o.push(_plural(k, 'function test has', 'function tests have') + ' no result.');
         k = a.funcs.filter(function (t) { return t.result === 'fail'; }).length; if (k) o.push(_plural(k, 'function test', 'function tests') + ' failed.');
         step('tested', o);
@@ -762,6 +790,8 @@
     // ── the A4 sheet and the workbook ──────────────────────────────────────────────────────────────────────
     function _v(F, v, cat, lo, hi) { return _fin(v) ? F.fmt(F.dv(v, cat), lo, hi) : DASH; }
     function _diaT(F, v) { return _fin(v) ? (F.metric() ? F.fmt(F.dv(v, 'lengthSmall'), 1, 1) : F.fmt(v, 0, 3)) : DASH; }
+    var OLD = 'entered before the last change to the items';
+    function _res(r, stale, none) { return (r || none) + (stale ? ' (' + OLD + ')' : ''); }
     var DFT = { pass: 'Pass', fail: 'Fail', na: 'n/a' }, RES = { pass: 'Pass', fail: 'Fail', rise: 'Check: rise' }, NOT = 'not entered';
     function _side(k) { for (var i = 0; i < SIDES.length; i++) if (SIDES[i][0] === k) return SIDES[i][1]; return DASH; }
     function _pipeText(p) { var F = _F(); return p.od_in ? F.sizeName(p.od_in) + (p.wt_ppf ? ' ' + F.fmt(F.dv(p.wt_ppf, 'linearMass'), 1, 2) + ' ' + F.lab('linearMass', 'lb/ft') : '') + (p.grade ? ' ' + p.grade : '') : DASH; }
@@ -803,10 +833,10 @@
         h += sec('Make-up', kv([['Made up by', b.mk.by || NOT], ['Date', b.mk.date || NOT], ['Thread compound', b.mk.compound], ['Torque unit / tong', b.mk.tool]]) + (C.length ? tbl(['Connection', 'Between', '>Minimum (' + tu + ')', '>Optimum', '>Maximum', '>Applied', 'Result'], C.map(function (c) {
             return [td((c.i + 1) + ' \u2013 ' + (c.i + 2)), td(c.up.name + ' / ' + c.lo.name + ((c.up.botEnd || c.lo.topEnd) ? ' (' + [c.up.botEnd, c.lo.topEnd].filter(Boolean).join(' \u00d7 ') + ')' : ''))].concat([c.min, c.opt, c.max, c.app].map(function (v) { return td(_v(F, v, 'torque', 0, 0), 1); }), [td(MK[c.mark], 0, c.mark && c.mark !== 'ok')]);
         })) : ''));
-        h += sec('Drift after make-up', kv([['Drift size', D.size_in ? F.dia(D.size_in) + (D.special ? ' (special)' : ' (pipe table)') : DASH], ['Smallest bore', D.min_in ? F.dia(D.min_in) + ' (' + D.min_row.name + ')' : DASH], ['Result', RES[b.drift.result] || NOT], ['By', b.drift.by], ['Date', b.drift.date], ['Remark', b.drift.note]]));
+        h += sec('Drift after make-up', kv([['Drift size', D.size_in ? F.dia(D.size_in) + (D.special ? ' (special)' : ' (pipe table)') : DASH], ['Smallest bore', D.min_in ? F.dia(D.min_in) + ' (' + D.min_row.name + ')' : DASH], ['Result', _res(RES[b.drift.result], b.drift.stale, NOT)], ['By', b.drift.by], ['Date', b.drift.date], ['Remark', b.drift.note]]));
         h += sec('Pressure tests' + (b.lim_pct !== null ? ' (accepted drop ' + F.fmt(b.lim_pct, 0, 2) + ' %)' : ''), b.tests.length ? tbl(['Test', 'Side', '>Pressure (' + pu + ')', '>Hold (min)', '>End (' + pu + ')', '>Drop (' + pu + ')', '>Drop (%)', 'Date', 'Result'], b.tests.map(function (t) {
             var q = test(t, b.lim_pct);
-            return [td(t.name), td(_side(t.side)), td(_v(F, t.p_psi, 'pressure', 0, 0), 1), td(_fin(t.hold_min) ? F.fmt(t.hold_min, 0, 1) : DASH, 1), td(_v(F, t.end_psi, 'pressure', 0, 0), 1), td(_v(F, q.drop_psi, 'pressure', 0, 0), 1), td(_fin(q.drop_pct) ? F.fmt(q.drop_pct, 2, 2) : DASH, 1), td(t.date), td(q.verdict ? RES[q.verdict] : 'no limit set', 0, q.verdict === 'fail' || q.verdict === 'rise')];
+            return [td(t.name), td(_side(t.side)), td(_v(F, t.p_psi, 'pressure', 0, 0), 1), td(_fin(t.hold_min) ? F.fmt(t.hold_min, 0, 1) : DASH, 1), td(_v(F, t.end_psi, 'pressure', 0, 0), 1), td(_v(F, q.drop_psi, 'pressure', 0, 0), 1), td(_fin(q.drop_pct) ? F.fmt(q.drop_pct, 2, 2) : DASH, 1), td(t.date), td(_res(RES[q.verdict], t.stale, 'no limit set'), 0, q.verdict === 'fail' || q.verdict === 'rise' || t.stale)];
         })) : '<div>None entered.</div>');
         if (b.funcs.length) h += sec('Function tests', tbl(['Test', 'Result', 'Remark'], b.funcs.map(function (t) { return [td(t.name), td(RES[t.result] || NOT, 0, t.result === 'fail'), td(t.note)]; })));
         var tools = b.rows.map(function (r, i) { return { r: r, i: i }; }).filter(function (x) { return !_isPipe(x.r.kind) && (x.r.material || x.r.cert || x.r.rating_psi || x.r.dfto_in); });
@@ -830,9 +860,9 @@
         if (X.r) R.push(['Released by', X.r.by], ['Role', X.r.role], ['Released on', X.r.date], ['Fingerprint', X.r.fp]);
         R.push([], tt('Make-up'), ['Made up by', b.mk.by], ['Date', b.mk.date], ['Thread compound', b.mk.compound], ['Torque unit / tong', b.mk.tool], hd(['Connection', 'Upper item', 'Lower item', 'Minimum (' + u.t + ')', 'Optimum (' + u.t + ')', 'Maximum (' + u.t + ')', 'Applied (' + u.t + ')', 'Result']));
         conns(b).forEach(function (c) { R.push([(c.i + 1) + ' - ' + (c.i + 2), c.up.name, c.lo.name, n(c.min, 'torque', 0), n(c.opt, 'torque', 0), n(c.max, 'torque', 0), n(c.app, 'torque', 0), { ok: 'In range', low: 'Below minimum', high: 'Above maximum' }[c.mark] || '']); });
-        R.push([], tt('Drift after make-up'), ['Drift size (' + u.s + ')', n(D.size_in, 'lengthSmall', 3), D.size_in ? (D.special ? 'special' : 'pipe table') : ''], ['Result', RES[b.drift.result] || ''], ['By', b.drift.by], ['Date', b.drift.date], ['Remark', b.drift.note]);
+        R.push([], tt('Drift after make-up'), ['Drift size (' + u.s + ')', n(D.size_in, 'lengthSmall', 3), D.size_in ? (D.special ? 'special' : 'pipe table') : ''], ['Result', _res(RES[b.drift.result], b.drift.stale, '')], ['By', b.drift.by], ['Date', b.drift.date], ['Remark', b.drift.note]);
         R.push([], tt('Pressure tests'), ['Accepted drop (%)', n(b.lim_pct, null, 2)], hd(['Test', 'Side', 'Pressure (' + u.p + ')', 'Hold (min)', 'End (' + u.p + ')', 'Drop (' + u.p + ')', 'Drop (%)', 'Date', 'Result']));
-        b.tests.forEach(function (t) { var q = test(t, b.lim_pct); R.push([t.name, _side(t.side), n(t.p_psi, 'pressure', 0), n(t.hold_min, null, 1), n(t.end_psi, 'pressure', 0), n(q.drop_psi, 'pressure', 0), n(q.drop_pct, null, 2), t.date, RES[q.verdict] || '']); });
+        b.tests.forEach(function (t) { var q = test(t, b.lim_pct); R.push([t.name, _side(t.side), n(t.p_psi, 'pressure', 0), n(t.hold_min, null, 1), n(t.end_psi, 'pressure', 0), n(q.drop_psi, 'pressure', 0), n(q.drop_pct, null, 2), t.date, _res(RES[q.verdict], t.stale, '').trim()]); });
         R.push([], tt('Function tests'), hd(['Test', 'Result', 'Remark'])); b.funcs.forEach(function (t) { R.push([t.name, RES[t.result] || '', t.note]); });
         R.push([], tt('Sign-off'), hd(['Role', 'Name', 'Date'])); b.sign.forEach(function (s) { R.push([s.role, s.name, s.date]); });
         if (b.note) R.push([], tt('Notes'), [b.note]);
@@ -892,6 +922,12 @@
         load: function () { var s = _st(); return (s && typeof s.init === 'function') ? _P().resolve(s.init()) : _P().resolve(null); },
         durable: function () { var s = _st(); return !!(s && typeof s.engine === 'function' && s.engine() === 'idb'); }
     };
+    // while the store loads, a Save would name the pictures as missing: the project file waits for them (29-project-save asks this)
+    function _projBusy() {
+        if (!_st() || pics.ready()) return false;
+        var R = picRefs();
+        return R === null || Object.keys(R).length > 0;
+    }
     function _projRead() {
         var R = picRefs() || {}, ids = Object.keys(R).sort(), out = { v: 1, pics: {}, missing: [] };
         if (!ids.length) return null;
@@ -916,9 +952,9 @@
     }
 
     var N = G.WTS_schem_shop = G.WTS_schem_shop || {};
-    Object.assign(N, { VERSION: '1.0.0', MAX: MAX, STEPS: STEP_NAMES, SIDES: SIDES, ROLES: ROLES, NOTE: NOTE, iosPics: false,
+    Object.assign(N, { VERSION: '1.0.0', MAX: MAX, STEPS: STEP_NAMES, SIDES: SIDES, ROLES: ROLES, NOTE: NOTE, iosPics: true,
         code: code, clean: clean, list: list, get: get, bench: bench, create: create, copy: copy, remove: remove, update: update, setRow: setRow, setConn: setConn, copyRange: copyRange, addItem: addItem, rowOp: rowOp, useMeasured: useMeasured,
-        addTest: addTest, setTest: setTest, removeTest: _dropIn('tests'), addFunc: addFunc, setFunc: setFunc, removeFunc: _dropIn('funcs'), setSign: setSign, addPic: addPic, removePic: _dropIn('pics'),
+        addTest: addTest, setTest: setTest, removeTest: _dropIn('tests'), addFunc: addFunc, setFunc: setFunc, confirm: confirm, removeFunc: _dropIn('funcs'), setSign: setSign, addPic: addPic, removePic: _dropIn('pics'),
         conns: conns, drift: drift, test: test, sums: sums, steps: steps, stage: stage, serials: serials, nextRev: nextRev, canon: canon, fingerprint: fingerprint, release: release, revise: revise, released: released, verify: verify, altered: altered, qrText: qrText,
         where: where, insert: insert, differs: differs, resync: resync, fromRows: fromRows, saveTemplate: saveTemplate, say: say, drawing: drawing, sheet: sheet, book: book, pipeText: _pipeText, pics: pics });
     N.setPic = function (M, id, pid, p) { return _edit(M, id, function (a) { var x = a.pics.filter(function (q) { return q.id === pid; })[0]; if (!x) return _fail('NO_ROW', 'That picture is not on the record any more.'); Object.assign(x, p, { id: pid }); Object.assign(a, clean(a)); }); };
@@ -928,7 +964,7 @@
     S0.FEATURES.shop = true; S0.FEATURES.qr = true; S0.FEATURES.pictures = true;
 
     (function wire() {
-        try { if (G.WTS_project && typeof G.WTS_project.registerModule === 'function') G.WTS_project.registerModule(MODULE, { read: _projRead, write: _projWrite }); } catch (e) { /* no project layer */ }
+        try { if (G.WTS_project && typeof G.WTS_project.registerModule === 'function') G.WTS_project.registerModule(MODULE, { read: _projRead, write: _projWrite, busy: _projBusy }); } catch (e) { /* no project layer */ }
         if (typeof document === 'undefined' || !document || typeof document.addEventListener !== 'function') return;
         document.addEventListener('wts:project-new', function () { picSweep(); });
         document.addEventListener('wts:project-loaded', function (ev) {

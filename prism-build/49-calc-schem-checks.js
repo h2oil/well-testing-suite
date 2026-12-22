@@ -47,7 +47,7 @@
 //     | null} — the ctx.path the True view reads. rows = M.survey, its rows, or arrays [md, inc, azi]; a blank azimuth by S.surveyRows. kind 'mc'
 //     adds stations (their depths), dropped, tieIn, noAzi, anyAzi: what the drawing states about the survey
 //   ctxOf(M, {fluid_ppg}) → {tvdAt, incAt, path, fluid_ppg}   the ctx of every engine from M.survey (nulls without one)
-//   rev.next(M) · rev.issue(M, {rev, status, desc, by, date}, o) · rev.diff(M) → {since, added, changed, removed, n, items}
+//   rev.next(M) · rev.issue(M, {rev, status, desc, by, date, client}, o) · rev.diff(M) → {since, added, changed, removed, n, items}
 //   rev.restore(M, rev) · rev.journal(M, rev) → {kind:'well', route:'schematic', text}      REV_STATUS, SNAP_KEEP (3)
 //   wp.importFrom(M, wpModel, o) → op result (every string replaced, tools included; note IMPORTED). A casing row that starts at a tubing
 //     shoe (the well model lists the flow path) with no casing of its size above it is read as casing from the surface   wp.exportTo(M, o) → {ok, patch:{strings}, said:[texts]}
@@ -181,6 +181,7 @@
         if (b > d + EPS) out.push([d, b]);
         return out;
     }
+    function _odOf(x) { var p = typeof S.mainPipe === 'function' ? S.mainPipe(x.s) : x.s.pipe; return p && _fin(p.od_in) ? p.od_in : null; }      // of a string, by its runs
     function _rowOd(y) { return _fin(y.r.od_in) ? y.r.od_in : (y.info.pipe && y.x.s.pipe && _fin(y.x.s.pipe.od_in) ? y.x.s.pipe.od_in : null); }
     function _rowId(y) { return _fin(y.r.id_in) ? y.r.id_in : (y.info.pipe && y.x.s.pipe && _fin(y.x.s.pipe.id_in) ? y.x.s.pipe.id_in : null); }
     function _perfsOpen(M) { return (Array.isArray(M.perfs) ? M.perfs : []).filter(function (p) { return p && p.status !== 'squeezed'; }); }
@@ -373,30 +374,34 @@
         });
         // casing programme
         P.cas.forEach(function (x) {
-            var s = x.s, p = s.pipe || {}, od = _fin(p.od_in) ? p.od_in : null;
+            var s = x.s, od = _odOf(x);
             if (!x.rows.length) return;
             // CASING_ORDER: a casing string set shallower than the casing outside it (a tie-back ends at its liner top by design)
             var outer = null;
-            P.cas.forEach(function (z) { if (z !== x && od !== null && _fin(z.s.pipe.od_in) && z.s.pipe.od_in > od + 0.002 && z.rows.length && z.top <= x.top + EPS && (!outer || z.s.pipe.od_in < outer.s.pipe.od_in)) outer = z; });
+            P.cas.forEach(function (z) { if (z !== x && od !== null && _odOf(z) !== null && _odOf(z) > od + 0.002 && z.rows.length && z.top <= x.top + EPS && (!outer || _odOf(z) < _odOf(outer))) outer = z; });
             if (outer && s.kind !== 'tieback' && x.bot < outer.bot - EPS) add('CASING_ORDER', { sid: s.id, keys: [s.id], rows: [], text: _text(s.name, 40) + ' ends at ' + _dep(F, x.bot) + ', above the shoe of ' + _text(outer.s.name, 40) + ' outside it (' + _dep(F, outer.bot) + ').' });
             P.cas.forEach(function (z) {
-                if (z === x || P.cas.indexOf(z) < P.cas.indexOf(x) || !z.rows.length || od === null || !_fin(z.s.pipe.od_in) || Math.abs(z.s.pipe.od_in - od) > 0.002) return;
+                if (z === x || P.cas.indexOf(z) < P.cas.indexOf(x) || !z.rows.length || od === null || _odOf(z) === null || Math.abs(_odOf(z) - od) > 0.002) return;
                 if (x.top < z.bot - EPS && z.top < x.bot - EPS) add('CASING_ORDER', { sid: z.s.id, keys: [s.id, z.s.id], rows: [], text: _text(s.name, 40) + ' and ' + _text(z.s.name, 40) + ' are the same size and overlap in depth.' });
             });
             // HOLE_TOO_SMALL
-            if (_fin(s.hole_in) && od !== null && s.hole_in <= od + EPS) add('HOLE_TOO_SMALL', { sid: s.id, keys: [s.id], rows: [], text: 'The hole for ' + _text(s.name, 40) + ' (' + _size(F, s.hole_in) + ') is not larger than its pipe (' + _size(F, od) + ').' });
+            var wide = null, ods = {};      // every size of the string with the depth it reaches (a string with two sizes has two)
+            x.rows.forEach(function (y) { if (y.info.pipe) { var v = _rowOd(y); if (v !== null) { ods[v] = y.bot; if (wide === null || v > wide) wide = v; } } });
+            if (wide === null && od !== null) { wide = od; ods[od] = x.bot; }
+            if (_fin(s.hole_in) && wide !== null && s.hole_in <= wide + EPS) add('HOLE_TOO_SMALL', { sid: s.id, keys: [s.id], rows: [], text: 'The hole for ' + _text(s.name, 40) + ' (' + _size(F, s.hole_in) + ') is not larger than its pipe (' + _size(F, wide) + ').' });
             // CASING_TOO_BIG: the pipe body would not pass the casing it is run through (coupling ODs are not checked)
-            if (od !== null) {
-                var t = _tightest(P, 0, x.bot, od, s.id);
-                if (t && od >= (_fin(t.drift) ? t.drift : t.id) - EPS) add('CASING_TOO_BIG', { sid: s.id, keys: [s.id], rows: [], text: _text(s.name, 40) + ' (' + _size(F, od) + ') would not pass ' + _text(t.name, 40) + ': ' +
+            Object.keys(ods).map(Number).sort(function (a, b) { return b - a; }).some(function (od) {
+                var t = _tightest(P, 0, ods[od], od, s.id), no = !!t && od >= (_fin(t.drift) ? t.drift : t.id) - EPS;
+                if (no) add('CASING_TOO_BIG', { sid: s.id, keys: [s.id], rows: [], text: _text(s.name, 40) + ' (' + _size(F, od) + ') would not pass ' + _text(t.name, 40) + ': ' +
                     (_fin(t.drift) ? 'drift ' + _dia(F, t.drift) : 'ID ' + _dia(F, t.id)) + '. Pipe body only: coupling ODs are not in the pipe table (screening).' });
-            }
+                return no;
+            });
             // TOC_BAD
             if (_fin(s.toc_ft) && (s.toc_ft < x.top - EPS || s.toc_ft > x.bot + EPS)) add('TOC_BAD', { sid: s.id, keys: [s.id], rows: [], text: 'The cement top of ' + _text(s.name, 40) + ' (' + _dep(F, s.toc_ft) + ') is outside the string (' + _dep(F, x.top) + ' to ' + _dep(F, x.bot) + ').' });
             // LINER_LAP: a string hung below the surface laps the casing outside it (a gap is an error; the lap is given as a number)
             if (x.top > EPS) {
                 var host = null;
-                P.cas.forEach(function (z) { if (z !== x && z.rows.length && od !== null && _fin(z.s.pipe.od_in) && z.s.pipe.od_in > od + 0.002 && z.top <= x.top + EPS && (!host || z.s.pipe.od_in < host.s.pipe.od_in)) host = z; });
+                P.cas.forEach(function (z) { if (z !== x && z.rows.length && od !== null && _odOf(z) !== null && _odOf(z) > od + 0.002 && z.top <= x.top + EPS && (!host || _odOf(z) < _odOf(host))) host = z; });
                 if (!host) add('LINER_LAP', { sid: s.id, keys: [s.id], rows: [], text: _text(s.name, 40) + ' hangs at ' + _dep(F, x.top) + ' with no larger casing around its top.' });
                 else if (host.bot < x.top - EPS) add('LINER_LAP', { sid: s.id, keys: [s.id], rows: [], text: 'There is a gap of ' + _len(F, x.top - host.bot) + ' between the shoe of ' + _text(host.s.name, 40) + ' (' + _dep(F, host.bot) + ') and the top of ' + _text(s.name, 40) + ' (' + _dep(F, x.top) + ').' });
                 else add('LINER_LAP', { sev: 'note', sid: s.id, keys: [s.id], rows: [], text: _text(s.name, 40) + ' laps ' + _len(F, host.bot - x.top) + ' inside ' + _text(host.s.name, 40) + '.' });
@@ -763,6 +768,7 @@
         if (REV_STATUS.indexOf(st) === -1) return _fail('BAD_KIND', 'A revision is ' + REV_STATUS.join(', ') + '.');
         if (_used(M)[label.toUpperCase()]) return _fail('OVERLAP', 'Revision ' + label + ' was issued before: a revision label is used once.');
         var W = _clone(M), rv = { rev: label, status: st, desc: _text(spec.desc, 300), by: _text(spec.by, 40), date: _text(spec.date, 24), snap: _snap(S.normalize(M).M) };
+        if (_isObj(spec.client)) rv.client = S.cleanClient(spec.client);      // what the sheet printed with it (plan 17.6, L-1)
         W.revs = _revs(W).concat([rv]);
         W.revs.forEach(function (r, i) { if (i < W.revs.length - SNAP_KEEP) r.snap = null; });
         var res = _done(W, [], []);
@@ -805,15 +811,16 @@
         function covered(list, t, b) { var d = t; (list || []).slice().sort(function (p, q) { return p[0] - q[0]; }).forEach(function (iv) { if (iv[0] <= d + EPS && iv[1] > d) d = iv[1]; }); return d >= b - EPS; }
         // rows: a free pipe run is compared by the depths its pipe covers, so a split or a merge of the same pipe is no change, nor is the
         // length a run gave to an item put in (or took from an item taken out) at those depths; a run whose pipe no longer covers its old
-        // depths otherwise (a shorter run) changed; a tool changed when it moved or a field changed
+        // depths otherwise (a shorter run) changed; a tool changed when it moved or a field changed. Only tools put in or taken out stand in for
+        // pipe at their depths: a run replaced by another size is one run removed and one added (review engine-1)
         Object.keys(nS).forEach(function (sid) {
             var s = nS[sid], o2 = oS[sid], dn = DN.byString[sid], seen = {};
             function rowItem(change, r, t, b) { if (seen[r.id]) return; seen[r.id] = 1; item(change, 'row', r, { sid: sid, name: r.name, top_ft: t, bot_ft: b }); }
             if (!o2) { s.rows.forEach(function (r, k) { rowItem('added', r, dn.rows[k].top, dn.rows[k].bot); }); return; }
             var dO = DO.byString[sid], oRows = {}, nRows = {}, rn = runs(s, DN), ro = runs(o2, DO), addIv = [], delIv = [];
             o2.rows.forEach(function (r, k) { oRows[r.id] = { r: r, top: dO.rows[k].top, bot: dO.rows[k].bot }; });
-            s.rows.forEach(function (r, k) { nRows[r.id] = { r: r, top: dn.rows[k].top, bot: dn.rows[k].bot }; if (!oRows[r.id]) addIv.push([dn.rows[k].top, dn.rows[k].bot]); });
-            o2.rows.forEach(function (r, k) { if (!nRows[r.id]) delIv.push([dO.rows[k].top, dO.rows[k].bot]); });
+            s.rows.forEach(function (r, k) { nRows[r.id] = { r: r, top: dn.rows[k].top, bot: dn.rows[k].bot }; if (!oRows[r.id] && !S.kindInfo(r.kind, s.role).pipe) addIv.push([dn.rows[k].top, dn.rows[k].bot]); });
+            o2.rows.forEach(function (r, k) { if (!nRows[r.id] && !S.kindInfo(r.kind, o2.role).pipe) delIv.push([dO.rows[k].top, dO.rows[k].bot]); });
             function key(r) { return JSON.stringify(_strip(r, ['id', 'len_ft', 'count'])); }
             s.rows.forEach(function (r) {
                 var now = nRows[r.id], pipe = S.kindInfo(r.kind, s.role).pipe && !r.lens_ft;

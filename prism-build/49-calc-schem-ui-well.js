@@ -432,7 +432,7 @@
         if (replace) { M = S.clone(M); M.forms = []; }
         for (var i = 0; i < R.tops.length; i++) {
             var t = R.tops[i];
-            r = S.op.addForm(M, { name: t.name, top_ft: t.top_ft, bot_ft: t.bot_ft, rock: t.rock });
+            r = S.op.addForm(M, { name: t.name, top_ft: t.top_ft, bot_ft: t.bot_ft, rock: t.rock }, { fmt: F });
             if (!r.ok) { a.flash(t.name + ': ' + r.error.text + ' Nothing was added.', 'error'); return; }
             M = r.M; sel.push(r.sel[0]);
         }

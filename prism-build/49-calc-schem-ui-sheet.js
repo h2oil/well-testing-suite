@@ -56,7 +56,7 @@
         V.R = R; V.M = M; V.sig = sig;
         return R;
     }
-    function _name(api, kind, ext, n) { var M = api.M(), r = M.revs[M.revs.length - 1]; return G.WTS_schem_io.fileName(kind, ext, { well: _client().well || M.doc.title, rev: r ? r.rev + (G.WTS_schem_sheet.changes(M).n ? '-changed' : '') : '', n: n }); }
+    function _name(api, kind, ext, n) { var M = api.M(), r = M.revs[M.revs.length - 1]; return G.WTS_schem_io.fileName(kind, ext, { well: _client().well || M.doc.title, rev: r ? r.rev + (G.WTS_schem_sheet.changes(M, _client()).n ? '-changed' : '') : '', n: n }); }
 
     // ── exports ─────────────────────────────────────────────────────────────────────────────────────────────
     var ACC = { pdf: [{ description: 'PDF document', accept: { 'application/pdf': ['.pdf'] } }], png: [{ description: 'PNG picture', accept: { 'image/png': ['.png'] } }], zip: [{ description: 'ZIP file', accept: { 'application/zip': ['.zip'] } }],
@@ -208,9 +208,9 @@
     function _hint(c) {
         return (c.well || c.client || c.field ? 'Well, field, client, operator, rig, country and the logo come from Client &amp; Well Info.' : 'Well, field, client, operator, rig and country are empty: fill them in on the Client &amp; Well Info page.');
     }
-    var TYPES = { string: 'string', row: 'row', perf: 'perforation', plug: 'plug', line: 'line', form: 'formation', survey: 'survey', ref: 'depth reference', hole: 'open hole', mark: 'reference depths', surface: 'surface equipment', doc: 'title block or notes', ignore: 'dismissed checks' }, BARE = { survey: 1, ref: 1, hole: 1, mark: 1, surface: 1, doc: 1, ignore: 1 };
+    var TYPES = { string: 'string', row: 'row', perf: 'perforation', plug: 'plug', line: 'line', form: 'formation', survey: 'survey', ref: 'depth reference', hole: 'open hole', mark: 'reference depths', surface: 'surface equipment', doc: 'title block or notes', ignore: 'dismissed checks', client: 'client and well details:' }, BARE = { survey: 1, ref: 1, hole: 1, mark: 1, surface: 1, doc: 1, ignore: 1 };
     function _histHtml(api) {
-        var M = api.M(), ui = api.ui, S = _S(), F = api.fmt, D = G.WTS_schem_sheet.changes(M), h = '', last = M.revs[M.revs.length - 1];
+        var M = api.M(), ui = api.ui, S = _S(), F = api.fmt, D = G.WTS_schem_sheet.changes(M, _client()), h = '', last = M.revs[M.revs.length - 1];
         if (M.revs.length) h += ui.table(['Rev', 'Date', 'Status', 'Description', 'By', ''], M.revs.slice().reverse().map(function (r) { return [r.rev, r.date || '\u2014', r.status || '', r.desc || '', r.by || '', { html: r.snap ? ui.btn('Bring back', 'sh-restore', { v: r.rev, aria: 'Bring back the schematic of revision ' + r.rev }) : '' }]; }));
         if (last && !last.snap) h += '<div class="wsb-hint">Only the last ' + S.rev.SNAP_KEEP + ' revisions can be brought back.</div>';
         if (last) h += '<div class="wsb-cap">' + (D.n ? ui.esc(F.fmt(D.n, 0, 0) + (D.n === 1 ? ' change' : ' changes') + ' since revision ' + D.since + ':') : 'No change since revision ' + ui.esc(last.rev) + '.') + '</div>';
@@ -278,7 +278,7 @@
         if (/^doc-/.test(t.getAttribute('data-k'))) { var now = _docVals(api.M())[t.getAttribute('data-k')]; if (t.value !== now) t.value = now; t.__wsh = now; }
     }
     function _issue(root, api) {
-        var S = _S(), v = function (k) { var e = root.querySelector('[data-k="' + k + '"]'); return e ? e.value : ''; }, spec = { rev: v('rev-label'), status: v('rev-status'), desc: v('rev-desc'), by: v('rev-by'), date: _today() };
+        var S = _S(), v = function (k) { var e = root.querySelector('[data-k="' + k + '"]'); return e ? e.value : ''; }, spec = { rev: v('rev-label'), status: v('rev-status'), desc: v('rev-desc'), by: v('rev-by'), date: _today(), client: _client() };
         var label = String(spec.rev || '').trim() || S.rev.next(api.M());
         var res = S.rev.issue(api.M(), spec, { fmt: api.fmt }), kept = V.draft;
         _settle(root, '.wsh-new [data-k]'); V.draft = {};                                         // the commit paints the form again: empty for the next revision, or as it was when refused

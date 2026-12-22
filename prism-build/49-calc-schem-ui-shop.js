@@ -196,6 +196,8 @@
                 '<div class="wsa-acts">' + (ro || C.length < 2 ? '' : _btn('Copy the range', 'sh-range', { v: c.up.id, disabled: !(c.min || c.opt || c.max), title: 'Copy this range to the connections that have none', aria: 'Copy the range of connection ' + nm + ' to the connections that have none' })) + '</div></div>';
         }));
     }
+    // a result entered before the last change to the items: said beside it, with the way to keep it
+    function _old(t, v, ro, aria) { return !t.stale ? '' : '<div class="wsa-old">' + _mark('warn', 'Entered before the last change to the items.') + (ro ? '' : _btn('It still holds', 'sh-hold', { v: v, aria: aria })) + '</div>'; }
     function _drift(a, x, ro) {
         var N = _N(), F = a.fmt, D = N.drift(x), su = F.lab('lengthSmall', 'in'), v = '';
         if (D.size_in && D.fits === true) v = _mark('ok', 'The drift is smaller than the smallest bore.');
@@ -203,6 +205,7 @@
         else if (!D.size_in) v = _mark('warn', 'No drift size yet: enter a special drift, or set the pipe of the assembly.');
         else v = _mark('warn', 'No item has a bore entered, so the drift cannot be compared.');
         if (D.noId && D.min_in) v += '<div class="wsb-hint">' + esc(_plural(D.noId, 'item has', 'items have') + ' no bore entered and ' + (D.noId === 1 ? 'is' : 'are') + ' not in this comparison.') + '</div>';
+        v += _old(x.drift, 'drift', ro, 'The drift result still holds');
         return '<div class="wsa-kpis"><div><span class="wsa-l">Standard drift</span><b>' + esc(D.std_in ? F.dia(D.std_in) : DASH) + '</b><span class="wsa-sub">' + esc(D.std_in ? 'pipe table, ' + D.std_from : 'no pipe size with a table drift') + '</span></div><div><span class="wsa-l">Drift used</span><b>' + esc(D.size_in ? F.dia(D.size_in) : DASH) + '</b><span class="wsa-sub">' + (D.special ? 'special' : (D.size_in ? 'standard' : '')) + '</span></div><div><span class="wsa-l">Smallest bore</span><b>' +
             esc(D.min_in ? F.dia(D.min_in) : DASH) + '</b><span class="wsa-sub">' + esc(D.min_row ? D.min_row.name : '') + '</span></div></div><div class="wsa-v">' + v + '</div><div class="wsa-fs">' +
             _f('Special drift (' + su + ')', _in(F, 'drift||special_in|size', x.drift.special_in, { ro: ro, aria: 'Special drift diameter', ph: 'blank = standard' })) + _f('Result after make-up', _sel('drift||result|text', x.drift.result, RES, { ro: ro, aria: 'Drift result after make-up' })) + _f('Drifted by', _in(F, 'drift||by|text', x.drift.by, { ro: ro, aria: 'Drifted by', caps: 'words', max: 60 })) +
@@ -216,7 +219,7 @@
             var d = q.drop_psi === null ? DASH : (q.drop_psi < 0 ? 'rise ' : '') + P(Math.abs(q.drop_psi)) + ' ' + pu + ' (' + F.fmt(Math.abs(q.drop_pct), 2, 2) + ' %)';
             return '<div class="wsa-r" data-wsb-key="t:' + t.id + '">' + _c('Test', _in(F, at('name', 'text'), t.name, { ro: ro, aria: 'Name' + of, caps: 'sentences' })) + _c('Side', _sel(at('side', 'text'), t.side, N.SIDES, { ro: ro, aria: 'Side' + of })) + _c('Pressure (' + pu + ')', _in(F, at('p_psi', 'pressure'), t.p_psi, { ro: ro, show: P(t.p_psi), aria: 'Test pressure' + of })) +
                 _c('Hold (min)', _in(F, at('hold_min', 'num'), t.hold_min, { ro: ro, aria: 'Hold time in minutes' + of })) + _c('End pressure (' + pu + ')', _in(F, at('end_psi', 'pressure'), t.end_psi, { ro: ro, show: P(t.end_psi), aria: 'End pressure' + of })) + _c('Drop', '<span class="wsa-ro">' + esc(d) + '</span>') + _c('Date', _in(F, at('date', 'date'), t.date, { ro: ro, aria: 'Date' + of })) +
-                _c('Result', q.verdict === 'pass' ? _mark('ok', 'within ' + F.fmt(x.lim_pct, 0, 2) + ' %') : (q.verdict === 'fail' ? _mark('bad', 'over ' + F.fmt(x.lim_pct, 0, 2) + ' %') : (q.verdict === 'rise' ? _mark('warn', 'rise over ' + F.fmt(x.lim_pct, 0, 2) + ' %: check the entry') : (q.drop_psi === null ? DASH : '<span class="wsa-sub">no limit set</span>')))) + '<div class="wsa-acts">' + (ro ? '' : _btn('Delete', 'sh-tdel', { v: t.id, aria: 'Delete pressure test ' + (i + 1) })) + '</div></div>';
+                _c('Result', q.verdict === 'pass' ? _mark('ok', 'within ' + F.fmt(x.lim_pct, 0, 2) + ' %') : (q.verdict === 'fail' ? _mark('bad', 'over ' + F.fmt(x.lim_pct, 0, 2) + ' %') : (q.verdict === 'rise' ? _mark('warn', 'rise over ' + F.fmt(x.lim_pct, 0, 2) + ' %: check the entry') : (q.drop_psi === null ? DASH : '<span class="wsa-sub">no limit set</span>'))) + _old(t, t.id, ro, 'Pressure test ' + (i + 1) + ' still holds')) + '<div class="wsa-acts">' + (ro ? '' : _btn('Delete', 'sh-tdel', { v: t.id, aria: 'Delete pressure test ' + (i + 1) })) + '</div></div>';
         }));
         h += '<div class="wsa-sech"><h4 class="wsa-h4">Function tests</h4>' + (ro ? '' : _btn('Add a function test', 'sh-fadd')) + '</div>';
         h += !x.funcs.length ? '<p class="wsb-hint">None entered.</p>' : _grid('wsa-funcs', ['Test', 'Result', 'Remark', ''], x.funcs.map(function (t, i) {
@@ -441,6 +444,7 @@
         else if (name === 'sh-meas') _commit(a, N.useMeasured(M, cur.id), c + ': use the measured lengths');
         else if (name === 'sh-range') _commit(a, N.copyRange(M, cur.id, v), c + ': copy a torque range');
         else if (name === 'sh-tadd') _commit(a, N.addTest(M, cur.id, { date: _today() }), c + ': add a pressure test');
+        else if (name === 'sh-hold') _commit(a, N.confirm(M, cur.id, v), c + ': the result still holds');
         else if (name === 'sh-tdel') _commit(a, N.removeTest(M, cur.id, v), c + ': delete a pressure test');
         else if (name === 'sh-fadd') _commit(a, N.addFunc(M, cur.id, {}), c + ': add a function test');
         else if (name === 'sh-fdel') _commit(a, N.removeFunc(M, cur.id, v), c + ': delete a function test');
@@ -584,6 +588,7 @@
         // the grids: --wsa-t = the columns on a wide page
         '#wsb_root :is(.wsa-recs,.wsa-conns,.wsa-tests,.wsa-funcs,.wsa-rels) .wsa-r>.wsa-acts{justify-content:flex-end;flex-wrap:nowrap}#wsb_root .wsa-gh,#wsb_root .wsa-r{display:grid;grid-template-columns:var(--wsa-t);gap:0 8px;align-items:start}#wsb_root .wsa-gh{font-size:11px;font-weight:700;color:var(--text2);border-bottom:1px solid var(--border-light);padding:0 0 5px;align-items:end}#wsb_root .wsa-r{padding:5px 0;border-bottom:1px solid var(--border);align-items:center}#wsb_root .wsa-r .wsa-l{display:none}#wsb_root .wsa-c{min-width:0;overflow-wrap:anywhere}#wsb_root .wsa-on{background:rgba(88,166,255,.09)}',
         '#wsb_root .wsa-recs{--wsa-t:74px minmax(150px,2fr) minmax(110px,1fr) minmax(130px,1fr) 46px 84px minmax(140px,1.4fr) 128px}#wsb_root .wsa-items{--wsa-t:38px minmax(100px,1.5fr) minmax(54px,.7fr) minmax(84px,.8fr) minmax(72px,.8fr) minmax(72px,.8fr) 58px minmax(92px,1.2fr) minmax(84px,1.1fr) 70px}',
+        '#wsb_root .wsa-old{display:flex;flex-wrap:wrap;gap:4px 8px;align-items:center;margin-top:4px}',
         '#wsb_root .wsa-conns{--wsa-t:44px minmax(140px,2fr) repeat(4,minmax(78px,1fr)) minmax(116px,1fr) 124px}#wsb_root .wsa-tests{--wsa-t:minmax(100px,1.3fr) minmax(88px,.8fr) minmax(78px,1fr) 62px minmax(78px,1fr) minmax(104px,1.1fr) 128px minmax(92px,.8fr) 68px}#wsb_root .wsa-funcs{--wsa-t:2fr 90px 2fr 68px}#wsb_root .wsa-mat{--wsa-t:38px 1.4fr 1fr 1fr 110px}#wsb_root .wsa-signs{--wsa-t:120px minmax(120px,1.6fr) 150px;max-width:620px}#wsb_root .wsa-rels{--wsa-t:44px minmax(120px,1.6fr) 90px minmax(150px,1.6fr) 80px 118px}',
         '#wsb_root .wsa-c.n{text-align:right;font-variant-numeric:tabular-nums}#wsb_root .wsa-cbad .wsb-in{border-color:var(--red);color:var(--red)}#wsb_root .wsa-ask{grid-template-columns:minmax(0,1fr) auto;background:rgba(248,81,73,.08)}#wsb_root .wsa-det{background:var(--bg1);border:1px solid var(--border);border-radius:0 0 8px 8px;padding:10px 12px 2px;margin-bottom:8px}#wsb_root .wsa-det .wsa-acts{margin-bottom:10px}',
         '#wsb_root .wsa-tot{display:flex;flex-wrap:wrap;gap:8px 14px;align-items:center;margin-top:10px;font-weight:600}#wsb_root .wsa-m{font-weight:600}#wsb_root .wsa-m.wsa-ok{color:var(--green)}#wsb_root .wsa-m.wsa-bad{color:var(--red)}#wsb_root .wsa-m.wsa-warn{color:var(--yellow)}#wsb_root .wsa-v{margin:8px 0 12px}#wsb_root .wsa-v ul,#wsb_root .wsa-open ul{margin:4px 0 0;padding-left:20px;color:var(--text2)}',

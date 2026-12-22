@@ -112,7 +112,7 @@
         }
         var cols = [{ t: 'String' }, { t: 'No.', dp: 0 }, { t: 'Code' }, { t: 'Item' }, SZ('OD'), SZ('ID'), { t: 'Weight', u: wu, dp: 2 }, { t: 'Grade' }, { t: 'Connection' }, MD('Length'), { t: 'Length is' }, MD('Top MD'), MD('Bottom MD'), MD('Top TVD'),
             { t: 'Joints' }, MD('Cumulative length'), { t: 'Rating', u: pu, dp: 0 }, { t: 'Group' }, { t: 'Maker' }, { t: 'Type or model' }, { t: 'Part number' }, { t: 'Serial number' }, { t: 'Note' }];
-        var casing = M.strings.filter(function (s) { return s.role === 'casing'; }).map(function (s) { var p = s.pipe || {}, d = D.byString[s.id];
+        var casing = M.strings.filter(function (s) { return s.role === 'casing'; }).map(function (s) { var p = S.mainPipe(s), d = D.byString[s.id];
             return [s.name, _fin(p.od_in) ? F.sizeName(p.od_in) : '', q(p.od_in, 'lengthSmall'), q(p.id_in, 'lengthSmall'), q(p.wt_ppf, 'linearMass'), p.grade || '', p.conn || '', _fin(s.hole_in) ? F.sizeName(s.hole_in) : '', L(d.top), s.rows.length ? L(d.bot) : null, s.rows.length ? T(d.bot) : null, L(s.toc_ft)]; });
         if (M.openHole) casing.push(['Open hole', '', null, null, null, '', '', F.sizeName(M.openHole.dia_in), null, L(M.openHole.td_ft), T(M.openHole.td_ft), null]);
         var pr = _try(function () { return S.protectors(M); }, {}), pn = _try(function () { return S.perfNames(M); }, {}), KIND = { hyd: 'Hydraulic', elec: 'Electric', fibre: 'Fibre-optic', chem: 'Chemical' };
@@ -152,7 +152,7 @@
         kv('Well', c.well); kv('Field', c.field); kv('Client', c.client); kv('Operator', c.operator); kv('Rig', c.rig); kv('Country', c.country);
         kv('Title', d.title); kv('Drawing number', d.no); kv('Drawn by', d.by); kv('Checked by', d.chk); kv('Approved by', d.app); kv('Status', d.status);
         kv('Revision', last ? last.rev + (last.status ? ' (' + last.status + ')' : '') : 'not issued');
-        if (last) { var df = _try(function () { return (G.WTS_schem_sheet || S.rev)[G.WTS_schem_sheet ? 'changes' : 'diff'](M); }, { n: 0 }); if (df.n) kv('Changes since that revision', df.n, 0); }
+        if (last) { var df = _try(function () { return (G.WTS_schem_sheet || S.rev)[G.WTS_schem_sheet ? 'changes' : 'diff'](M, c); }, { n: 0 }); if (df.n) kv('Changes since that revision', df.n, 0); }
         kv('Exported', o.date); kv('Unit system', F.metric() ? 'Metric' : 'Imperial');
         kv('Depth reference', M.ref.datum + (M.ref.name ? ' ' + M.ref.name : '')); len('Reference elevation', M.ref.elev_ft); len(M.ref.offshore ? 'Seabed level' : 'Ground level', M.ref.gl_ft); len('Water depth', M.ref.water_ft);
         len('Total depth MD', st.td); len('Deepest casing shoe MD', st.deepestShoe); len('Inner string bottom MD', st.stringBot);

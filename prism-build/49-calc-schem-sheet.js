@@ -18,7 +18,7 @@
 //           date:'2026-12-22'           printed as given when no revision carries a date
 //           fmt:<WTS_schem_fmt>, uid:'wsbs-' }
 //   print(R, title) → a whole HTML document of the sheets of a build result (vector, @page of the exact paper size, no script)
-//   changes(M) → {since, n, items:[{change, type, id, name, top_ft}]}      everything on the drawing that differs from the last issued revision:
+//   changes(M, client) → {since, n, items:[{change, type, id, name, top_ft}]}      everything on the drawing that differs from the last issued revision:
 //     WTS_schem.rev.diff, and one item for each of the depth reference, open hole, reference depths, surface equipment, title block with the
 //     notes, and dismissed checks. The sheet, the file names and the revision panel all ask this one function
 //   rulerBreaks(svgResult, M, ctx, o) → svg text        the Simple view with a break mark on the depth ruler for each shortened run too low for the drawing's own
@@ -269,7 +269,7 @@
         });
         if (P.casing && (casing.length || M.openHole)) {
             var cr = casing.map(function (s) {
-                var d = K.D.byString[s.id], p = s.pipe || {}, tools = s.rows.map(function (r, i) { return K.pipe(r, s) ? '' : r.name + ' at ' + F.depth(d.rows[i].top); }).filter(Boolean);
+                var d = K.D.byString[s.id], p = S.mainPipe(s), tools = s.rows.map(function (r, i) { return K.pipe(r, s) ? '' : r.name + ' at ' + F.depth(d.rows[i].top); }).filter(Boolean);
                 var sub = [_sections(K, s), tools.length ? tools.slice(0, 6).join(', ') + (tools.length > 6 ? ' and ' + K.cnt(tools.length - 6) + ' more' : '') : ''].filter(Boolean).join('. ');
                 return { c: [s.name, _fin(p.od_in) ? F.sizeName(p.od_in) : '', _fin(p.wt_ppf) ? F.fmt(F.dv(p.wt_ppf, 'linearMass'), 0, 2) : '', p.grade || '', p.conn || '', K.dia(p.id_in), _fin(s.hole_in) ? F.sizeName(s.hole_in) : '', K.d(d.top), K.d(d.bot), K.tvd(d.bot), K.d(s.toc_ft)], sub: sub };
             });
@@ -366,7 +366,14 @@
     // ── what changed since the last issued revision ─────────────────────────────────────────────────────────
     function _canon(v) { return JSON.stringify(v == null ? null : v, function (k, x) { if (!_isObj(x)) return x; var o = {}; Object.keys(x).sort().forEach(function (q) { o[q] = x[q]; }); return o; }); }
     var GROUPS = [['ref', 'ref', 'Depth reference'], ['openHole', 'hole', 'Open hole'], ['marks', 'mark', 'Reference depths'], ['surface', 'surface', 'Surface equipment'], ['doc', 'doc', 'Title block and notes'], ['ignore', 'ignore', 'Dismissed checks']];
-    function changes(M) {
+    // the client and well details that differ from those the revision was issued with, as words ([] when it kept none)
+    var CLIENT_SAY = { well: 'well', field: 'field', client: 'client', operator: 'operator', rig: 'rig', country: 'country', company: 'company', logo: 'logo' };
+    function _clientDiff(was, now) {
+        var S = _S(); if (!_isObj(was) || !S || typeof S.cleanClient !== 'function') return [];
+        var b = S.cleanClient(_isObj(now) ? now : {});
+        return Object.keys(CLIENT_SAY).filter(function (k) { return (was[k] || '') !== (b[k] || ''); }).map(function (k) { return CLIENT_SAY[k]; });
+    }
+    function changes(M, client) {
         var S = _S(), D = _try(function () { return S.rev.diff(M); }, null), out = { since: null, n: 0, items: [] };
         if (!D || !D.since) return out;                       // no revision, or none that keeps a snapshot
         out.since = D.since; out.items = _arr(D.items).slice();
@@ -377,6 +384,8 @@
             if (g[0] === 'ignore') { a = _arr(a).slice().sort(); b = _arr(b).slice().sort(); }
             if (_canon(a) !== _canon(b)) out.items.push({ change: none(a) ? 'added' : (none(b) ? 'removed' : 'changed'), type: g[1], id: g[1], name: g[2], top_ft: null, bot_ft: null });
         });
+        var cd = client === undefined || !snap ? [] : _clientDiff(snap.client, client);
+        if (cd.length) out.items.push({ change: 'changed', type: 'client', id: 'client', name: cd.join(', '), top_ft: null, bot_ft: null });
         out.n = out.items.length;
         return out;
     }
@@ -453,7 +462,7 @@
         return _box(x, y, w, h, o.bg || 'none', FRAME, 0.6) + _t(x + 4, y + 8.6, cap, { fs: SFS, fill: DIM, w: w - 8 }) + _t(x + 4, y + h - 4.5, (val === '' || val == null) ? DASH : val, { fs: o.fs || 10, b: o.b !== false, w: w - 8, fill: o.fill });
     }
     function _info(K, o) {
-        var M = K.M, c = _isObj(o.client) ? o.client : {}, revs = _arr(M.revs), last = revs[revs.length - 1] || null, diff = changes(M);
+        var M = K.M, c = _isObj(o.client) ? o.client : {}, revs = _arr(M.revs), last = revs[revs.length - 1] || null, diff = changes(M, c);
         // a revision older than the snapshots kept has nothing to compare with
         var pend = last ? diff.n : 0, ref = M.ref.datum + (M.ref.name ? ' (' + M.ref.name + ')' : '');
         return { well: _clean(c.well) || _clean(M.doc.title) || 'Well', c: c, title: _clean(M.doc.title), last: last, revs: revs, pend: pend, next: pend ? _try(function () { return K.S.rev.next(M); }, '') : '',
