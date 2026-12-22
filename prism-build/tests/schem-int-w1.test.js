@@ -131,12 +131,13 @@ module.exports = [
     },
   },
   {
-    name: 'IW4 the eight samples: normal models, nothing open but notes, both drawings well formed, D-4 along its survey; the typed description rebuilds them',
+    name: 'IW4 the nine samples: normal models, nothing open but notes, both drawings well formed, D-4 along its survey; the typed description rebuilds them',
     wp: WP, opts: false,
     run(app, assert) {
       [false, true].forEach((metric) => {
         const E = all({ metric }), S = E.S, L = E.L, ks = Object.keys(L.SAMPLES);
-        assert.deepStrictEqual(ks, ['a1', 'b2', 'c3', 'd4', 'e5', 'f6', 'g7', 'h8']);
+        assert.deepStrictEqual(ks, ['a1', 'b2', 'c3', 'd4', 'e5', 'f6', 'g7', 'h8', 'i9']);
+        S.FEATURES.velocityTemplate = true;                                    // I-9 has a string inside the tubing: its description is typed again with the flag on
         ks.forEach((k) => {
           const M = freeze(plain(L.SAMPLES[k].build())), what = k + (metric ? ' metric' : ''), c = S.ctxOf(M);
           assert.deepStrictEqual(plain(S.normalize(M).fixes), [], what + ': normal'); assert.deepStrictEqual(open(S, M), [], what + ': nothing open');

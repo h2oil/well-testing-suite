@@ -50,7 +50,9 @@ module.exports = Object.freeze({
     e5: { title: 'Example well E-5', units: 'ft', kinds: ['long', 'short'], dualPacker: 8900, shortBot: 8902 },
     f6: { title: 'Example well F-6', units: 'm', tools: { espump: M(1500), checkv: M(1480) } },
     g7: { title: 'Example well G-7', units: 'ft', mandrels: [2200, 3700, 5000, 6100, 7000, 7800, 8500], packer: 8800 },
-    h8: { title: 'Example well H-8', units: 'ft', kinds: ['work'], packer: 11200, guns: [11300, 11360], offshore: true, conductorOd: 30 }
+    h8: { title: 'Example well H-8', units: 'ft', kinds: ['work'], packer: 11200, guns: [11300, 11360], offshore: true, conductorOd: 30 },
+    // the velocity string of plan section 19.12: tool tops of the Tubing and of the string inside it; the bores entered as example values
+    i9: { title: 'Example well I-9', units: 'ft', kinds: ['tubing', 'tubing'], inside: { host: 'Tubing', top: 400, bot: 9080, od: 1.9, id: 1.61, wt: 2.9 }, tubingBot: 9120, tools: { sssv: 300, packer: 9000, nipple: 9060 }, bore: 2.75, boreRows: ['thanger', 'sssv', 'packer', 'nipple'], pupId: 2.992, perfs: [[9200, 9260]], pbtd: 9500 }
   },
   METRIC_SAMPLES: ['b2', 'c3', 'd4', 'f6']
 });

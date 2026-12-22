@@ -1108,12 +1108,12 @@
     }
     var IN_HOST = '(?:inside|within|into|in|through)\\s+(?:of\\s+)?(?:the\\s+)?', HOST_TXT = '((?:[^\\s,]+\\s+){0,3}?(?:tubing|tbg|string\\s+\\d{1,2}|string))(?=\\s|$)';
     // "1.9 in 2.9 lb/ft inside the tubing": inside before in, and in only before the plain name of a string ("in the tubing", "in 3-1/2 tubing")
-    var IN_SAY = '(?:inside|within)\\s+(?:of\\s+)?(?:the\\s+)?', IN_TXT = '((?:\\d[\\d.,\\/-]*"?\\s+)?(?:(?:production|long|short|work|main)\\s+)?(?:tubing|tbg|string\\s+\\d{1,2}|string))(?=\\s|$)';
+    var ON_SAY = '(?:on|in)\\s+(?:the\\s+)?', IN_SAY = '(?:inside|within)\\s+(?:of\\s+)?(?:the\\s+)?', IN_TXT = '((?:\\d[\\d.,\\/-]*"?\\s+)?(?:(?:production|long|short|work|main)\\s+)?(?:tubing|tbg|string\\s+\\d{1,2}|string))(?=\\s|$)';
     // "inside STRING" anywhere in a text → {rest, host: the words} | null
     function _hostClause(t, env) {
         var names = _modelStrings(env).map(function (s) { return String(s.name || '').trim(); }).filter(function (n) { return n.length > 1; }).sort(function (a, b) { return b.length - a.length; }).map(_rx), m;
         if ((names.length && (m = new RegExp('(^|\\s)' + IN_HOST + '(' + names.join('|') + ')(?=\\s|$)', 'i').exec(t))) || (m = new RegExp('(^|\\s)' + IN_SAY + HOST_TXT, 'i').exec(t)) ||
-            (m = new RegExp('(^|\\s)(?:inside|within)\\s+(?:the\\s+)?(\\S.*?)(?=\\s+(?:from|to|at|down|hung|hang|until)\\s|$)', 'i').exec(t)) || (m = new RegExp('(^|\\s)' + IN_HOST + IN_TXT, 'i').exec(t)) || (m = new RegExp('(^|\\s)' + IN_HOST + '((?:[^\\s,]+\\s+){0,3}?(?:casing|csg|liner))(?=\\s|$)', 'i').exec(t)))
+            (m = new RegExp('(^|\\s)(?:inside|within)\\s+(?:the\\s+)?(\\S.*?)(?=\\s+(?:from|to|at|down|hung|hang|until)\\s|$)', 'i').exec(t)) || (m = new RegExp('(^|\\s)' + IN_HOST + IN_TXT, 'i').exec(t)) || (m = new RegExp('(^|\\s)' + ON_SAY + IN_TXT, 'i').exec(t)) || (m = new RegExp('(^|\\s)' + IN_HOST + '((?:[^\\s,]+\\s+){0,3}?(?:casing|csg|liner))(?=\\s|$)', 'i').exec(t)))
             if (!/^\s*(?:inside|within)\s/i.test(m[0]) && _innerWord(m[2]) === 'coiled') return null; else return { rest: (t.slice(0, m.index) + ' ' + t.slice(m.index + m[0].length)).replace(/\s+/g, ' ').trim(), host: m[2], from: t.slice(0, m.index).trim() };
         return null;
     }
@@ -1146,8 +1146,8 @@
         if ((m = /^(?:string\s+)?template\s+(?:velocity|siphon)(?:\s+string)?(?=[\s,]|$)\s*(.*)$/i.exec(s))) { tpl = true; s = ('velocity string ' + m[1]).trim(); }
         if ((m = new RegExp('^' + IN_HOST + HOST_TXT + '\\s*,?\\s+((?:run|hang|add|install|put|insert)\\s.+)$', 'i').exec(s))) s = m[2] + ' inside ' + m[1];      // "inside the tubing run a velocity string ..."
         var parts = _parts(s), head = parts.length ? _words(parts[0]) : '';
-        m = /^(?:(run|hang|add|set|install|insert|place|put|start|draw|rih(?:\s+with)?|run\s+in(?:\s+hole)?(?:\s+with)?)\s+)?(?:(?:a|an|the|my|our)\s+)?(?:(new|another|second|2nd|extra)\s+)?/i.exec(head);
-        var verb = (m[1] || '').toLowerCase(), isNew = !!m[2] || verb === 'add', body = head.slice(m[0].length);
+        m = /^(?:(run|hang(?:\s+off)?|add|set|install|insert|place|put|start|draw|rih(?:\s+with)?|run\s+in(?:\s+hole)?(?:\s+with)?)\s+)?(?:(?:a|an|the|my|our)\s+)?(?:(new|another|second|2nd|extra)\s+)?/i.exec(head);
+        var verb = (m[1] || '').toLowerCase().replace(/^hang.*$/, 'hang'), isNew = !!m[2] || verb === 'add', body = head.slice(m[0].length);
         var names = _innerNames(env), nm = new RegExp('(^|\\s)(' + (names.length ? names.join('|') + '|' : '') + INNER_WORDS + ')(?=\\s|$)', 'i').exec(body), pre = null, post = null, what = null, typed = '', how = 'exact';
         if (!nm) {      // one letter off: a question
             var ws = body.split(' ');
@@ -1266,12 +1266,13 @@
         [['topRef', D[1]], ['mdRef', D[2]]].forEach(function (p) { if (p[1] && p[1].ref) { a[p[0]] = { ref: p[1].ref, where: p[1].where, dist_ft: p[1].dist }; if (p[1].assumed) a.assumed = p[1].assumed; } });
         if (_fin(a.top_ft) && _fin(a.md) && !(a.md > a.top_ft + EPS)) return _innerErr('BAD_ORDER', 'The end (' + _view(env).depth(a.md) + ') has to be below the top (' + _view(env).depth(a.top_ft) + ').');
         // the pipe: size, weight, grade; ID and OD said in words
-        spec = ((pre || '') + ' ' + spec).trim();
+        spec = ((pre || '') + ' ' + spec).trim().replace(/\s(?:x|\u00d7)\s+(?=\d[\d.,]*\s*(?:#|lbs?\/ft|ppf|kg\/m))/i, ' ');      // 1.9 x 2.9#: a size and a weight
         if (/\d\s*(?:mm|in|")?\s*(?:x|\u00d7)\s*\d/i.test(spec)) return _innerErr('AMBIGUOUS', 'Two sizes with an x can be the inside diameter or the wall. Write the inside diameter in words, for example: ' + (_metric(env) ? 'coiled tubing 50 mm, id 40 mm' : 'coiled tubing 2 in, id 1.7 in') + '.');
         if (/(?:^|\s)wall(?:\s|$)/i.test(spec)) return _innerErr('BAD_NUMBER', 'The wall is not a field: give the inside diameter, for example: id ' + (_metric(env) ? '40 mm' : '1.7 in') + '.');
         var SZ = '(\\d[\\d.,]*(?:[- ]\\d+\\/\\d+)?\\s*' + U_SMALL + '?)', bad = null;
         [['id', '(?:id|i\\.d\\.|inside diameter|inner diameter|bore)'], ['od', '(?:od|o\\.d\\.|outside diameter|outer diameter)']].forEach(function (q) {
-            var x = new RegExp('(^|\\s)' + q[1] + '\\s+(?:of\\s+)?' + SZ + '(?=\\s|$)', 'i').exec(spec) || new RegExp('(^|\\s)(\\d[\\d.,]*(?:[- ]\\d+\\/\\d+)?\\s*' + U_SMALL + ')\\s+' + q[1] + '(?=\\s|$)', 'i').exec(spec);
+            // "id 40 mm" before "40 mm id": the inside diameter is taken out first, so "50 mm od 40 mm id" reads too; a weight is never a size
+            var r1 = new RegExp('(^|\\s)' + q[1] + '\\s+(?:of\\s+)?' + SZ + '(?=\\s|$)(?!\\s*(?:#|lb|ppf|kg))', 'i'), r2 = new RegExp('(^|\\s)' + SZ + '\\s+' + q[1] + '(?=\\s|$)', 'i'), x = r1.exec(spec) || r2.exec(spec);
             if (!x || bad) return;
             var z = _value(q[0], 'size', x[2], env); if (z.err) { bad = z; return; }
             var ex = _exactSize(x[2]); if (ex !== null) z.v = ex;
@@ -2028,10 +2029,10 @@
         return r.length ? r : fn(h);
     }
     // what a typed name of a string inside the tubing says: 'velocity' | 'siphon' | 'coiled' | 'inner' | null
-    var INNER_WORDS = '(?:(?:velocity|siphon|syphon)(?:\\s+(?:string|tubing))?|(?:inner|insert|concentric|macaroni)(?:\\s+(?:string|tubing|pipe))?|coil(?:ed)?(?:-|\\s+)?tubing(?:\\s+string)?|coil(?:\\s+string)?|ct(?:\\s+string)?)';
-    function _innerWord(t) {
+    var INNER_WORDS = '(?:(?:velocity|siphon|syphon)\\s+(?:string|tubing|tube|pipe)|siphon|syphon|(?:inner|insert|concentric|macaroni)\\s+(?:string|tubing|pipe)|coil(?:ed)?(?:-|\\s+)?tubing(?:\\s+string)?|coil(?:\\s+string)?|ct(?:\\s+string)?)';
+    function _innerWord(t) {      // a reference has lost its last word "string"
         t = String(t || '').toLowerCase().trim();
-        if (!new RegExp('^' + INNER_WORDS + '$').test(t)) return null;
+        if (!new RegExp('^' + INNER_WORDS + '$').test(t) && !/^(?:velocity|inner|insert|concentric|macaroni)$/.test(t)) return null;
         return /^velocity/.test(t) ? 'velocity' : (/^s[iy]phon/.test(t) ? 'siphon' : (/^c(?:oil|t)/.test(t) ? 'coiled' : 'inner'));
     }
     // the strings inside another one that a text means: by their name, else by the kind the words say. "velocity string" is a name and a kind: with the
@@ -2394,7 +2395,9 @@
         var W = X.W, F = X.F, L = X.L, s = null, kind = a.kind || null, i;
         if (!a.isNew) {
             if (kind && kind !== 'tubing') { (W.strings || []).forEach(function (x) { if (!s && x.role === 'tubing' && x.kind === kind && !x.in) s = x; }); }
-            else { s = X.cur ? _string(W, X.cur) : _firstTubing(W); if (s && s.role !== 'tubing') s = _firstTubing(W); if (s && s.in && !a.own) s = _string(W, s.in) || s; if (kind === 'tubing' && s && s.kind !== 'tubing') { s = null; (W.strings || []).forEach(function (x) { if (!s && x.role === 'tubing' && x.kind === 'tubing' && !x.in) s = x; }); } }
+            else { s = X.cur ? _string(W, X.cur) : _firstTubing(W); if (s && s.role !== 'tubing') s = _firstTubing(W); if (s && s.in && !a.own) s = _string(W, s.in) || s;
+                   // a velocity string left on its own is never "the tubing"
+                   if (s && !a.own && _innerWord(s.name)) s = (W.strings || []).filter(function (x) { return x.role === 'tubing' && !x.in && !_innerWord(x.name); })[0] || null; if (kind === 'tubing' && s && s.kind !== 'tubing') { s = null; (W.strings || []).forEach(function (x) { if (!s && x.role === 'tubing' && x.kind === 'tubing' && !x.in) s = x; }); } }
         }
         var spec = _fin(a.size_in) ? L.pipeSpec(a.size_in, _fin(a.wt_ppf) ? a.wt_ppf : null, 'tubing') : null, od = _fin(a.size_in) ? (spec ? spec.od_in : a.size_in) : null;
         (a.notes || []).forEach(function (n) { X.say('note', n); }); _optNotes(X, a.opts);

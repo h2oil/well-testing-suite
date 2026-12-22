@@ -234,7 +234,8 @@ module.exports = [
         const gone = B.strings[4].rows.filter((r) => r.kind !== 'tubing' && !R.M2.strings[4].rows.some((q) => q.id === r.id));      // pipe runs that merged are not counted
         assert.ok(gone.length === 1 && E.C.parse('add ' + x.label + ' at 100 m', { metric: true }).cmds[0].args.key === gone[0].kind, x.text + ': the row it came from');
       });
-      a = check('sample ', { metric: true }, 'sample'); Object.keys(E.L.SAMPLES).forEach((k) => assert.ok(txt(a).indexOf('sample ' + k) !== -1, 'sample ' + k));
+      a = check('sample ', { metric: true }, 'sample'); assert.strictEqual(a.length, 8, 'the first eight samples');
+      Object.keys(E.L.SAMPLES).forEach((k) => { a = check('sample ' + k, { metric: true }, 'sample ' + k); assert.ok(txt(a).indexOf('sample ' + k) !== -1, 'sample ' + k); });
       a = check('template ', { metric: true }, 'template'); assert.strictEqual(a.length, 8, 'the first eight templates');
       E.L.templateKeys().forEach((k) => { a = check('template ' + k, { metric: true }, 'template ' + k); assert.ok(txt(a).indexOf('template ' + k) !== -1, 'template ' + k); });
       assert.deepStrictEqual(txt(check('template velo', { metric: true }, 'velocity')), [], 'a template behind a flag that is off is not suggested');

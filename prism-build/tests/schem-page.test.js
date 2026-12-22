@@ -173,7 +173,7 @@ module.exports = [
       assert.deepStrictEqual(app.findAll('#wsb_tb_views [role="tab"]').map((x) => x.getAttribute('data-v')), ['drawing', 'tally'], 'Drawing | Tally');
       ['undo', 'redo', 'zoomout', 'zoomin', 'fit'].forEach((a) => assert.ok(app.find('#wsb_tb [data-act="' + a + '"]'), a));
       assert.deepStrictEqual(app.findAll('#wsb_tb [data-act="theme"]').map((x) => x.getAttribute('data-v')), ['dark', 'paper'], 'theme dark | paper');
-      assert.deepStrictEqual(app.findAll('#wsb_tb_menus [data-act="sample"]').map((x) => x.getAttribute('data-v')), ['a1', 'b2', 'c3', 'd4', 'e5', 'f6', 'g7', 'h8'], 'the samples');
+      assert.deepStrictEqual(app.findAll('#wsb_tb_menus [data-act="sample"]').map((x) => x.getAttribute('data-v')), ['a1', 'b2', 'c3', 'd4', 'e5', 'f6', 'g7', 'h8', 'i9'], 'the samples');
       assert.ok(app.find('#wsb_tb_menus [data-act="new"]'), 'New');
       assert.strictEqual(app.findAll('#wsb_kpis .kpi').length, 6, 'six KPIs');
       // empty state and Notes (v3-ux: a div whose first element child is <b>Notes</b>)

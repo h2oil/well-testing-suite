@@ -80,7 +80,7 @@ module.exports = [
       [['sand', 'dots'], ['shale', 'dashes'], ['lime', 'bricks'], ['dolo', 'rhombs'], ['salt', 'crosses'], ['coal', 'solid']].forEach(([k, p]) => assert.strictEqual(L.ROCKS.filter((r) => r.key === k)[0].pat, p, 'wave-0 rock ' + k));
       L.PATTERNS.forEach((p) => assert.ok(/^[a-z_]+$/.test(p.key) && typeof p.desc === 'string' && p.desc.length > 8, 'pattern ' + p.key));
       assert.ok(Object.keys(L.LAYOUTS).length >= 6, 'at least 6 layouts'); assert.ok(Object.keys(L.TEMPLATES).length >= 13, 'at least 13 templates');
-      assert.deepStrictEqual(Object.keys(L.SAMPLES), ['a1', 'b2', 'c3', 'd4', 'e5', 'f6', 'g7', 'h8'], 'eight samples, the wave-0 keys first');
+      assert.deepStrictEqual(Object.keys(L.SAMPLES), ['a1', 'b2', 'c3', 'd4', 'e5', 'f6', 'g7', 'h8', 'i9'], 'nine samples, the wave-0 keys first');
       assert.deepStrictEqual(['a1', 'b2'].map((k) => L.SAMPLES[k].name), FX.LIB_W0.samples, 'the wave-0 titles');
       // with nothing else loaded the samples and the pipe table answer null / empty, never a throw
       Object.keys(L.SAMPLES).forEach((k) => assert.strictEqual(L.SAMPLES[k].build(), null, k + ' without the engine'));
