@@ -140,6 +140,14 @@ module.exports = [
       r = plain(U.importText(JSON.stringify(edited), { answer: 'replace' })); assert.deepStrictEqual([r.ok, r.replaced], [true, 3]); assert.deepStrictEqual([plain(U.get('u1')).note, plain(U.get('u1')).id], ['from the file', 'u1']);
       r = plain(U.importText(JSON.stringify(edited), { answer: 'both' })); assert.deepStrictEqual([r.ok, r.added], [true, 3]);
       assert.deepStrictEqual(plain(U.list('asm')).map((x) => x.name), ['Packer tail', 'Gauge tail', 'Packer tail (2)', 'Gauge tail (2)']);
+      // two file items of one name, both matching one library item, answered replace: the first replaces it, the second is added as "Name (2)"
+      // (verify V-L2-3: never an item written to index -1 and counted as replaced)
+      {
+        const { U: R } = lib(); R.save(ASM('Alpha', { note: 'lib' }), { now: 1 });
+        const f2 = JSON.stringify({ format: 'wts-schem-lib', v: 1, items: [ASM('Alpha', { note: 'one' }), ASM('alpha', { note: 'two' })] });
+        r = plain(R.importText(f2, { answer: 'replace' })); assert.deepStrictEqual([r.ok, r.replaced, r.added], [true, 1, 1]);
+        assert.deepStrictEqual(plain(R.list()).map((x) => [x.id, x.name, x.note]), [['u1', 'Alpha', 'one'], ['u2', 'alpha (2)', 'two']]);
+      }
       // twins inside one file, and items that are not items
       const { U: W } = lib(); r = plain(W.importText(JSON.stringify({ format: 'wts-schem-lib', v: 1, items: [ASM('Twin'), ASM('Twin'), { type: 'asm', name: 'Broken', rows: [{ kind: 'pup' }] }, 'junk'] })));
       assert.deepStrictEqual([r.ok, r.added, r.skipped.length], [true, 2, 2]); assert.deepStrictEqual(plain(W.list()).map((x) => x.name), ['Twin', 'Twin (2)']);

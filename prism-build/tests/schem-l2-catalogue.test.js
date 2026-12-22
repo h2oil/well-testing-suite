@@ -65,6 +65,9 @@ module.exports = [
       const ab = all.map((k) => L.ENTRIES[k].abbr);
       assert.strictEqual(new Set(ab).size, ab.length, 'unique abbreviations: ' + ab.filter((a, i) => ab.indexOf(a) !== i).join(','));
       Object.keys(L2.ABBR_W0).forEach((k) => assert.strictEqual(L.ENTRIES[k].abbr, L2.ABBR_W0[k], k + ' keeps the code it was shown with'));
+      // an abbreviation reads back as the entry it labels: never another entry's name or synonym (verify V-L2-6: GLM)
+      const crossAb = []; all.forEach((k) => { const a = norm(L.ENTRIES[k].abbr); if (owner[a] && owner[a] !== k) crossAb.push(L.ENTRIES[k].abbr + ' of ' + k + ' is a form of ' + owner[a]); });
+      assert.deepStrictEqual(crossAb, [], 'no abbreviation names another entry'); assert.strictEqual(L.ENTRIES.convglm.abbr, 'CGLM');
       // names: own wording, short enough for a row panel and the legend, no product marks
       all.forEach((k) => { const e = L.ENTRIES[k]; assert.ok(/^[A-Z]/.test(e.name) && e.name.length <= 40 && !/[\u00ae\u2122\u00a9]/.test(e.name + e.syn.join(' ')), k + ': ' + e.name); });
       const names = all.map((k) => norm(L.ENTRIES[k].name)); assert.strictEqual(new Set(names).size, names.length, 'no two entries share a name');
@@ -177,6 +180,9 @@ module.exports = [
     run(app, assert) {
       const L = engines({ files: ['40-calc-schem-fmt.js', '40-calc-schem-lib.js', '40-calc-tubulars.js'] }).L;
       const one = (t, k, how) => assert.deepStrictEqual(plain(L.find(t)).map((x) => [x.key, x.how]), [[k, how]], t);
+      // a bare number after a name is a count or an unmarked size, not a typo: no fuzzy match (verify V-L2-5); a marked size is a hint
+      ['packer 2', 'tubing 2', 'sssv 3', 'casing 7', 'xo 2', 'packer 9.625'].forEach((t) => assert.deepStrictEqual(plain(L.find(t)), [], t));
+      one('packr', 'packer', 'fuzzy'); one('GLM', 'spm', 'exact');
       [['jars', 'jar'], ['packers', 'packer'], ['drill collar', 'dc'], ['blast joints', 'blast'], ['tubing joints', 'tubing'], ['firing heads', 'firinghead'],
         ['production packers', 'packer'], ['valves', 'sssv'], ['shoes', 'shoe'], ['latches', 'latch'], ['guns', 'tcp'], ['side pocket mandrels', 'spm']].forEach(([t, k]) => one(t, k, 'exact'));
       // the size hint: a marked size is taken out of the name; a bare number is not a size to find (the command box asks for its mark)

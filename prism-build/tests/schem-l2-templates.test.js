@@ -40,6 +40,15 @@ module.exports = [
     name: 'TL1 the template list: the thirteen of the plan and the rest, each well-formed; the dual pair',
     wp: WP, opts: false,
     run(app, assert) {
+      {
+        // templateKeys(): a template behind a feature flag (the velocity string, plan D12) only while the flag is true, read at call time
+        const E0 = engines(), L0 = E0.L, all0 = Object.keys(L0.TEMPLATES);
+        assert.strictEqual(L0.TEMPLATES.velocity.feature, 'velocityTemplate');
+        E0.win.WTS_schem = E0.win.WTS_schem || {}; const S0 = E0.win.WTS_schem, F0 = S0.FEATURES; S0.FEATURES = {};
+        assert.deepStrictEqual(plain(L0.templateKeys()), all0.filter((k) => k !== 'velocity'), 'the velocity string hidden without its flag');
+        S0.FEATURES = { velocityTemplate: true }; assert.deepStrictEqual(plain(L0.templateKeys()), all0, 'shown with the flag');
+        S0.FEATURES = F0;
+      }
       const L = engines({ files: ['40-calc-schem-lib.js'] }).L, T = L.TEMPLATES, ks = Object.keys(T);
       L2.TEMPLATES13.forEach((k) => assert.ok(T[k], 'template ' + k));
       assert.ok(ks.length >= 13 && ks.length <= 24, ks.length + ' templates');
@@ -200,8 +209,14 @@ module.exports = [
       assert.strictEqual(f('velocity', A, { od_in: 3 }).code, 'TOO_WIDE', '3 in does not pass a 3-1/2 tubing');
       // guns in a cased hole only
       assert.strictEqual(f('tcp', A, { bottom_ft: 10300 }).code, 'NOT_CASED'); assert.strictEqual(f('tcp', A, { bottom_ft: 9950 }).ok, true);
-      // notes: no water depth for a subsea string, the pump OD, no casing yet
-      assert.ok(f('subsea', A).notes.some((n) => /No water depth/.test(n)));
+      // a subsea test string: refused on a land well (verify V-L2-7), a note when offshore without a water depth, fine with a mudline
+      r = f('subsea', A); assert.deepStrictEqual([r.ok, r.code], [false, 'NOT_OFFSHORE']);
+      assert.strictEqual(f('subsea', A, { mudline_ft: 400 }).ok, true, 'a mudline given');
+      const Ao = plain(A); Ao.ref.offshore = true; Ao.ref.water_ft = null; r = f('subsea', Ao); assert.strictEqual(r.ok, true); assert.ok(r.notes.some((n) => /No water depth/.test(n)));
+      // a string bottom below the well (the deepest shoe or the open hole): TOO_DEEP (verify V-L2-7)
+      r = f('natflow', A, { bottom_ft: 20000 }); assert.deepStrictEqual([r.ok, r.code], [false, 'TOO_DEEP']); assert.ok(/below the well/.test(r.text), r.text);
+      assert.strictEqual(f('ohtest', A, { bottom_ft: 10401 }).code, 'TOO_DEEP', 'below the open hole TD');
+      // notes: the pump OD, no casing yet
       assert.ok(f('esp', A).notes.some((n) => /pump OD is not entered/.test(n)));
       r = f('natflow', plain(S.blank())); assert.strictEqual(r.ok, true); assert.ok(r.notes.some((n) => /No casing yet/.test(n)));
       // the depth: the template must fit the string
@@ -269,6 +284,10 @@ module.exports = [
       });
       // a units layer in Metric: the defaults follow the display
       const Em = engines({ metric: true }); near(assert, plain(Em.L.LAYOUTS.land4.build({})).strings[2].shoe_ft * FT, 2450, 1e-9, 'Metric display: round metres');
+      // the default strings read the pipe table when read, not at load: the library loads before the pipe table in Round 9 (verify V-L2-4)
+      const Eo = engines({ files: ['40-calc-schem-fmt.js', '40-calc-schem-lib.js', '40-calc-tubulars.js'] }), s13 = plain(Eo.L.LAYOUTS.land4.strings)[1];
+      assert.ok(s13.id_in > 0 && s13.drift_in > 0, 'the default strings carry the bore and drift: ' + JSON.stringify(s13));
+      assert.deepStrictEqual(plain(Eo.L.LAYOUTS.land4.strings), plain(Eo.L.LAYOUTS.land4.build({ metric: false }).strings));
     },
   },
 ];

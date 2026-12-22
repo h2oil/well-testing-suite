@@ -68,6 +68,7 @@
 //                       string's pipe (else the template's pipe kind with blank sizes); tools are placeholders. o = {bottom_ft,
 //                       metric, mandrels, zone_ft, mudline_ft, gunTop_ft, gunBot_ft}. items = the wave-0 placement list (tools only,
 //                       ft from the top or the bottom at a 10,000 ft reference) kept for the wave-0 op.applyTemplate
+//   templateKeys()      the template keys a page offers: a template with .feature only while WTS_schem.FEATURES[feature] === true
 //   fits(template, M, o)  {ok, code, text, notes:[]} — why a template does not suit a well: string size against the innermost casing
 //                       drift (pipe body OD, screening), open hole, a tubing string to hang in, cased hole for guns, the depth;
 //                       o = {sid, od_in, od2_in, bottom_ft}
@@ -245,7 +246,7 @@
     // gas lift
     _e('spm', 'gaslift', 'Side-pocket mandrel', 'SPM', 'spm', 8, ['spm', 'glm', 'side pocket mandrel', 'sidepocket mandrel', 'gl mandrel', 'gas lift mandrel', 'mandrel'],
         { fields: F_MAND, states: ['live', 'dummy'] });
-    _e('convglm', 'gaslift', 'Conventional gas-lift mandrel', 'GLM', 'glm', 6, ['conventional gas-lift mandrel', 'conventional mandrel', 'tubing-retrievable gas-lift mandrel', 'outside-mounted gas-lift valve'],
+    _e('convglm', 'gaslift', 'Conventional gas-lift mandrel', 'CGLM', 'glm', 6, ['conventional gas-lift mandrel', 'conventional mandrel', 'tubing-retrievable gas-lift mandrel', 'outside-mounted gas-lift valve'],
         { fields: F_MAND });
 
     // artificial lift
@@ -504,7 +505,8 @@
             });
             if (Object.keys(best).length) how = 'prefix';
         }
-        if (!how && qs.length >= 5) {
+        // a bare number (a count or an unmarked size) is not a typo: such text has no fuzzy match (the number is the command's to read)
+        if (!how && qs.length >= 5 && !/(?:^| )[\d.,]+(?: |$)/.test(q)) {
             idx.forEach(function (e) { if (_near1(q, e.n) || _near1(qs, e.s)) put(e.key, 0.5); });
             if (Object.keys(best).length) how = 'fuzzy';
         }
@@ -709,9 +711,11 @@
             if (r.strings.some(function (s) { return s.od_in > 20; })) notes.push('A conductor larger than 20" is not in the pipe table: it carries its size, with a blank bore and weight.');
             return { ok: true, strings: r.strings, openHole: r.openHole, notes: notes };
         }
-        var dflt = build({ metric: false });
-        return _kn(key, def[1], { desc: def[2], inputs: inputs.map(function (p) { return { k: p.k + '_ft', label: p.label, ft: p.ft, m: p.m }; }), build: build,
-                                  strings: dflt.strings, openHole: dflt.openHole });
+        // strings / openHole: the imperial default, built when read (the pipe table is read at call time, never at load)
+        var lay = _kn(key, def[1], { desc: def[2], inputs: inputs.map(function (p) { return { k: p.k + '_ft', label: p.label, ft: p.ft, m: p.m }; }), build: build });
+        Object.defineProperty(lay, 'strings', { enumerable: true, get: function () { return build({ metric: false }).strings; } });
+        Object.defineProperty(lay, 'openHole', { enumerable: true, get: function () { return build({ metric: false }).openHole; } });
+        return lay;
     }
     function _labelOf(inputs, k) { for (var i = 0; i < inputs.length; i++) if (inputs[i].k === k) return inputs[i].label; return k; }
     var LAYOUTS = {};
@@ -876,7 +880,7 @@
         _tpl('injector', 'Water injector', 'Injection valve, expansion joint above the packer and a nipple tail', 'completion', 'tubing', 'tubing',
             function () { return [_T('thanger'), _T('pup'), _P({ to: [300, 90] }), _T('injv'), _P({ rest: 1 }), _T('expjoint'), _P({ jts: 1 }), _T('packer'), _P({ jts: 1 }), _T('nogo'), _T('guide')]; }),
         _tpl('velocity', 'Velocity string', 'A small string hung inside the production tubing to lift liquid from a gas well', 'lift', 'tubing', 'ct',
-            function () { return [_T('thanger'), _P({ rest: 1 }), _T('nipple'), _P({ jts: 1 }), _T('muleshoe')]; }, { needs: { inTubing: true } }),
+            function () { return [_T('thanger'), _P({ rest: 1 }), _T('nipple'), _P({ jts: 1 }), _T('muleshoe')]; }, { needs: { inTubing: true }, feature: 'velocityTemplate' }),
         _tpl('tcp', 'Cased-hole test string, tubing-conveyed guns', 'Test tools above a retrievable test packer and the guns below it', 'test', 'work', 'dp',
             function (c) { return [_P({ rest: 1 }), _T('revval'), _P({ jts: 2 }), _T('circval'), _P({ kind: 'dc', jts: 6 }), _T('rasub'), _T('tester'), _T('carrier'), _T('jar'), _T('safetyjt'),
                                    _T('testpkr'), _T('portedsub'), _P({ jts: 2 })].concat(_gunsParts(c)); },
@@ -956,8 +960,13 @@
         }
         if (N.offshore) {
             var r = M && M.ref;
+            if (!(r && r.offshore === true) && !_fin(o.mudline_ft)) return no('NOT_OFFSHORE', 'A subsea test string is for an offshore well: set the well as offshore (with its water depth) or give the mudline depth.');
             if (!(_fin(o.mudline_ft) || (r && _fin(r.water_ft) && r.water_ft > 0))) notes.push('No water depth is set: the subsea test tree goes at an example mudline depth.');
         }
+        // the depth: a string bottom below the deepest shoe and the open hole is below the well
+        var tdLim = shoe, oh2 = M && M.openHole;
+        if (oh2 && _fin(oh2.td_ft) && (tdLim === null || oh2.td_ft > tdLim)) tdLim = oh2.td_ft;
+        if (bot !== null && tdLim !== null && bot > tdLim + EPS) return no('TOO_DEEP', 'The string bottom (' + _dep(bot) + ') is below the well, which ends at ' + _dep(tdLim) + '.');
         // the casing to check against: the innermost one at the string bottom, else (no bottom yet) the innermost string from the surface
         var cs = null;
         if (bot !== null) cs = _casingAt(M, Math.max(0, bot - EPS));
@@ -1411,7 +1420,11 @@
             add.forEach(function (a) {
                 var it = a.it; it.t = t;
                 if (a.twin && o.answer === 'keep') { kept++; return; }
-                if (a.twin && o.answer === 'replace') { it.id = a.twin.id; rec.items[rec.items.indexOf(a.twin)] = it; replaced++; return; }
+                if (a.twin && o.answer === 'replace') {
+                    // the twin by its id at apply time: an earlier item of this file may have replaced it already; then this one is added as "Name (k)"
+                    var at = -1; for (var j = 0; j < rec.items.length; j++) if (rec.items[j] === a.twin) at = j;
+                    if (at >= 0) { it.id = a.twin.id; rec.items[at] = it; replaced++; return; }
+                }
                 // a name already taken (the library's item kept with 'both', or an item met earlier in this file): the next free "Name (k)"
                 if (rec.items.some(function (q) { return q.type === it.type && _sameName(q.name, it.name); })) {
                     var k = 2, base = it.name.slice(0, 74);
@@ -1464,6 +1477,12 @@
     };
 
     var NS = G.WTS_schem_lib = G.WTS_schem_lib || {};
+    // the templates a page offers: a template with a feature flag only while WTS_schem.FEATURES[flag] is true (plan D12; the velocity
+    // string waits for a drawing of a string inside a string), read at call time
+    NS.templateKeys = function () {
+        var F = (G.WTS_schem && G.WTS_schem.FEATURES) || {};
+        return Object.keys(TEMPLATES).filter(function (k) { var f = TEMPLATES[k].feature; return !f || F[f] === true; });
+    };
     NS.CATS = CATS; NS.ENTRIES = ENTRIES; NS.FIELDS = FIELDS; NS.LAYOUTS = LAYOUTS; NS.TEMPLATES = TEMPLATES; NS.SAMPLES = SAMPLES;
     NS.ROCKS = ROCKS; NS.ROCK_GROUPS = ROCK_GROUPS; NS.PATTERNS = PATTERNS;
     NS.find = find; NS.entry = entry; NS.byCat = byCat; NS.search = search; NS.pipeSpec = pipeSpec; NS.sizes = sizes; NS.fits = fits;
