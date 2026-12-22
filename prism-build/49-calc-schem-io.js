@@ -152,7 +152,7 @@
         kv('Well', c.well); kv('Field', c.field); kv('Client', c.client); kv('Operator', c.operator); kv('Rig', c.rig); kv('Country', c.country);
         kv('Title', d.title); kv('Drawing number', d.no); kv('Drawn by', d.by); kv('Checked by', d.chk); kv('Approved by', d.app); kv('Status', d.status);
         kv('Revision', last ? last.rev + (last.status ? ' (' + last.status + ')' : '') : 'not issued');
-        if (last) { var df = _try(function () { return S.rev.diff(M); }, { n: 0 }); if (df.n) kv('Changes since that revision', df.n, 0); }
+        if (last) { var df = _try(function () { return (G.WTS_schem_sheet || S.rev)[G.WTS_schem_sheet ? 'changes' : 'diff'](M); }, { n: 0 }); if (df.n) kv('Changes since that revision', df.n, 0); }
         kv('Exported', o.date); kv('Unit system', F.metric() ? 'Metric' : 'Imperial');
         kv('Depth reference', M.ref.datum + (M.ref.name ? ' ' + M.ref.name : '')); len('Reference elevation', M.ref.elev_ft); len(M.ref.offshore ? 'Seabed level' : 'Ground level', M.ref.gl_ft); len('Water depth', M.ref.water_ft);
         len('Total depth MD', st.td); len('Deepest casing shoe MD', st.deepestShoe); len('Inner string bottom MD', st.stringBot);

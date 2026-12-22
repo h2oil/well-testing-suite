@@ -40,6 +40,7 @@ module.exports = [
       t.forEach((x, i) => { const c = sh.Tally[i + 1]; assert.strictEqual(c[3], x.name); assert.ok(Math.abs(c[top] - x.top * k) < 1e-6 && Math.abs(c[len] - x.len * k) < 1e-6); });
       assert.strictEqual(sh.Casing.length, 1 + M.strings.filter((s) => s.role === 'casing').length + (M.openHole ? 1 : 0)); assert.strictEqual(sh.Survey.length, 1 + M.survey.rows.length); assert.strictEqual(sh.Lines.length, 1 + M.lines.length); assert.ok(JSON.stringify(sh.Information).includes('W-1'));
       if (metric) assert.ok(!/\((ft|in|psi|lb\/ft)\)/.test(JSON.stringify(sh)));
+      const iss = E.S.rev.issue(M, {}).M, moved = E.S.op.setRef(iss, { elev_ft: 81 }).M, info = (m) => X.book(m, E.S.ctxOf(m, {}), {}).sheets.filter((s) => s.name === 'Information').map((s) => JSON.stringify(s)).join(''); assert.ok(!/Changes since/.test(info(iss)) && /Changes since/.test(info(moved)), 'the workbook counts the same changes');
       const z = await E.win.WTS_zip.read(r.bytes), pic = z.entries.filter((e) => /media\/.*\.png$/.test(e.name))[0]; assert.ok(pic && Buffer.from(pic.data).equals(Buffer.from(PNG.split(',')[1], 'base64')));
       assert.strictEqual(Buffer.compare(Buffer.from(r.bytes), Buffer.from(X.workbook(M, E.S.ctxOf(M, {}), { date: '2026-12-22', client: { well: 'W-1' }, picture: { png: PNG, w: 1200, h: 1000 } }).bytes)), 0);
     }
