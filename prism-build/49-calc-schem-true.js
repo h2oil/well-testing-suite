@@ -27,17 +27,20 @@
 // THE PATH
 //   ctx.path.at(md) → {tvd, n, e, inc, azi}; else M.survey.rows through WTS_wellbore.surveyMC (the shared minimum curvature); else
 //   ctx.tvdAt; else vertical. The section coordinate is n·cos(az) + e·sin(az). A survey that ends above the bottom of the well is held at its
-//   last inclination and azimuth (dashed axis below, a statement on the drawing).
+//   last inclination and azimuth (dashed axis below, a statement on the drawing). Survey rows the shared code drops, a survey that starts below
+//   surface and azimuths that are missing are stated too (notes).
 //
 // DRAWING RULES
 //   Lengths are true, along the path; no break marks. Diameters carry ONE factor, printed on the drawing (walls are drawn at least about a
-//   pixel thick, inward from the outside diameter). Pipes are strokes of the path itself, so nested walls stay parallel and nothing
+//   pixel thick, inward from the outside diameter; the drawing says so where that applies). Pipes are strokes of the path itself, so nested walls stay parallel and nothing
 //   crosses on the inside of a bend; single edge lines are offsets with every point nearer to the path than the offset removed.
 //   A tool whose true length is tall enough is its registry symbol, turned to the path; every other tool is a compact marker of its
-//   family at its true depth (not to scale). Labels: tools right of or below the path, casing shoes and path notes left of or above it.
+//   family at its true depth (not to scale). Labels: tools right of or above the path, casing shoes and path notes left of or below it; a label
+//   without a clear place near its depth is left out and counted (+n more labels).
 //
 // MARKUP  as svg(): data-wsb = row | casing | perf | plug | form | mark | line, data-id, rows data-sid; data-sel, data-label-for,
-//   data-label-removed, data-rev, data-head; own parts data-part. No onclick. Every model text escaped. Pattern ids start with o.uid.
+//   data-label-removed, data-rev, data-head; own parts data-part. Transparent hit bands (data-hit) make small parts easy to click; each ends half way
+//   to the next tool. Tools less than about 2 px apart cannot be told apart in the picture: use their labels, mdAt or zoom. No onclick. Every model text escaped. Pattern ids start with o.uid.
 // ════════════════════════════════════════════════════════════════════
 (function () {
     'use strict';
@@ -197,6 +200,19 @@
         return best !== null ? best : (S.hole || (I.openHole && I.openHole.dia && I.openHole.dia > od ? I.openHole.dia : null));
     }
 
+    // survey rows for the shared routine. A blank depth or inclination stays unusable (the routine reads a blank as 0): it drops the row. A blank
+    // azimuth never becomes north: an inclined station keeps the azimuth of the inclined station before it, else the first one below it
+    function _rows(sv) {
+        var a = sv.filter(_isObj), known = a.map(function (r) { return _fin(r.azi_deg) && _fin(r.inc_deg) && r.inc_deg > 0 ? r.azi_deg : null; }), first = known.filter(function (z) { return z !== null; })[0], last = null, out = { rows: [], noAzi: 0, anyAzi: first !== undefined };
+        a.forEach(function (r, i) {
+            if (known[i] !== null) last = known[i];
+            var z = _fin(r.azi_deg) ? r.azi_deg : (last !== null ? last : (first !== undefined ? first : 0));
+            if (!_fin(r.azi_deg) && _fin(r.md_ft) && _fin(r.inc_deg) && r.inc_deg > 0) out.noAzi++;
+            out.rows.push([_fin(r.md_ft) ? r.md_ft : NaN, _fin(r.inc_deg) ? r.inc_deg : NaN, z]);
+        });
+        return out;
+    }
+
     // ── the path ───────────────────────────────────────────────────────────────────────────────────────────
     function _path(M, ctx, bot) {
         var P = _isObj(ctx) && _isObj(ctx.path) ? ctx.path : null, sv = _isObj(M) && _isObj(M.survey) ? _arr(M.survey.rows) : [], end = null, knots = [];
@@ -209,8 +225,12 @@
         }
         var W = G.WTS_wellbore;
         if (sv.length && W && typeof W.surveyMC === 'function') {
-            var mc = W.surveyMC(sv.filter(_isObj).map(function (r) { return [r.md_ft, r.inc_deg, _fin(r.azi_deg) ? r.azi_deg : 0]; }));
-            if (mc && mc.ok && mc.tdMd > 0) return { at: wrap(mc.at), src: 'survey', end: mc.tdMd, knots: mc.stations.map(function (s) { return s.md; }) };
+            var f = _rows(sv), mc = W.surveyMC(f.rows);
+            if (mc && mc.ok && mc.tdMd > 0) {
+                var w = _arr(mc.warnings), code = function (c) { return w.filter(function (x) { return x && x.code === c; }).length; };
+                return { at: wrap(mc.at), src: 'survey', end: mc.tdMd, knots: mc.stations.map(function (s) { return s.md; }),
+                         dropped: code('SURVEY_ROW_DROPPED'), tieIn: code('SURVEY_TIE_IN') && mc.stations.length > 1 ? mc.stations[1].md : null, noAzi: f.noAzi, anyAzi: f.anyAzi };
+            }
         }
         var tv = _isObj(ctx) && typeof ctx.tvdAt === 'function' ? ctx.tvdAt : null;
         if (tv && !(P && P.kind === 'vertical')) {                          // TVD only: the displacement follows from it, its direction does not
@@ -263,15 +283,16 @@
         return T;
     }
 
-    // ── kick-off, build, hold, drop, turn: the inclination (and azimuth × sin inclination) against MD, simplified to straight legs ─────
+    // ── kick-off, build, hold, drop, turn: the inclination (and azimuth × sin inclination) against MD, simplified to straight legs. The printed
+    // turn rate is the plain change of azimuth (z) over the length where the well has one (zl: inclined 2° or more) ─────
     function _legs(P, T, bot) {
         if (P.src === 'vertical') return { near: true, max: 0, legs: [] };
-        var ks = P.knots.filter(function (m) { return m > 0 && m < bot; }), k, a = [], az = 0, i;
+        var ks = P.knots.filter(function (m) { return m > 0 && m < bot; }), k, a = [], az = 0, zz = 0, zl = 0, i;
         if (ks.length < 2) { ks = []; for (k = 1; k < 240; k++) ks.push(bot * k / 240); }
         [0].concat(ks, [bot]).forEach(function (m) {
             var p = P.at(m), inc = _fin(p.inc) ? p.inc : T.pt(m).inc, z = _fin(p.azi) ? p.azi : 0, q = a.length ? a[a.length - 1] : null;
-            if (q && inc >= 2 && q.inc >= 2) { var d = ((z - q.az0 + 540) % 360) - 180; az += d * Math.sin((inc + q.inc) / 2 * RAD); }
-            a.push({ md: m, inc: inc, az0: z, t: az });
+            if (q && inc >= 2 && q.inc >= 2) { var d = ((z - q.az0 + 540) % 360) - 180; az += d * Math.sin((inc + q.inc) / 2 * RAD); zz += d; zl += m - q.md; }
+            a.push({ md: m, inc: inc, az0: z, t: az, z: zz, zl: zl });
         });
         var mx = 0, mm = 0; a.forEach(function (p) { if (p.inc > mx) { mx = p.inc; mm = p.md; } });
         if (mx < 3) return { near: true, max: mx, at: mm, legs: [] };
@@ -287,8 +308,8 @@
             if (Math.abs(di) >= 2.5 && Math.abs(di) / L * 100 >= 0.3) c = di > 0 ? 'build' : 'drop';
             else if (Math.abs(dt) >= 4 && Math.abs(dt) / L * 100 >= 0.4) c = 'turn';
             else c = 'hold';
-            var z = legs[legs.length - 1], leg = { kind: c, a: p.md, b: q.md, i0: p.inc, i1: q.inc, t0: p.t, t1: q.t };
-            if (z && (z.kind === c || (L < Math.max(60, bot * 0.01) && c === 'hold'))) { z.b = q.md; z.i1 = q.inc; z.t1 = q.t; } else legs.push(leg);
+            var z = legs[legs.length - 1], leg = { kind: c, a: p.md, b: q.md, i0: p.inc, i1: q.inc, t0: p.t, t1: q.t, z0: p.z, z1: q.z, l0: p.zl, l1: q.zl };
+            if (z && (z.kind === c || (L < Math.max(60, bot * 0.01) && c === 'hold'))) { z.b = q.md; z.i1 = q.inc; z.t1 = q.t; z.z1 = q.z; z.l1 = q.zl; } else legs.push(leg);
         }
         // the end of a hold is where the inclination first leaves it (the knots of a path without its survey rows are a coarse grid)
         if (P.knots.length < 3) for (i = 1; i < legs.length; i++) {
@@ -387,6 +408,9 @@
         if (P.src === 'vertical') notes.push(P.noEngine ? 'The survey cannot be used here: drawn vertical (TVD = MD)' : 'No survey: drawn vertical (TVD = MD)');
         if (P.src === 'tvd') notes.push('TVD table only: displacement without a direction');
         if (held) notes.push('Survey ends at ' + F.depth(P.end) + ' MD: held at ' + F.fmt(zEnd.inc, 1, 1) + DEG + ' below');
+        if (P.dropped) notes.push(F.fmt(P.dropped, 0, 0) + ' survey ' + (P.dropped === 1 ? 'row' : 'rows') + ' not used (MD must rise, inclination 0 to 180' + DEG + ')');
+        if (P.tieIn) notes.push('Survey starts at ' + F.depth(P.tieIn) + ' MD: an even build from vertical at surface is assumed');
+        if (P.noAzi) notes.push(P.anyAzi ? 'Azimuth missing in ' + F.fmt(P.noAzi, 0, 0) + ' survey ' + (P.noAzi === 1 ? 'row' : 'rows') + ': the nearest known azimuth is used' : 'No azimuth in the survey: direction not known, north assumed');
         if (I.strings.some(function (S) { return S.rows.some(function (r) { return !r.sized; }); })) notes.push('Sizes not entered are drawn at assumed proportions');
         var secTxt = sec.how === 'closure' ? 'Vertical section at azimuth ' + _azTxt(F, sec.azi) + ' (closure)' : sec.how === 'greatest' ? 'Vertical section at azimuth ' + _azTxt(F, sec.azi) + ' (greatest displacement)' :
             sec.how === 'given' ? 'Vertical section at azimuth ' + _azTxt(F, sec.azi) : 'Vertical section';
@@ -410,6 +434,14 @@
             if (!more) break;
         }
 
+        // the least widths a pipe is drawn at, and whether one applies: 0 no, 1 to walls, 2 to outside diameters as well
+        function rad(d, k) { return Math.max(d * k, 1.2); }
+        function wall(ro, idr) { return Math.max(0.3, Math.min(idr, ro - (ro > 8 ? 1.4 : 1.1))); }
+        function _thick(k) {
+            var t = 0; I.strings.forEach(function (S) { S.rows.forEach(function (r) { if (!(r.len > 0)) return; var ro = rad(r.od, k); if (ro > r.od * k + 0.05) t = 2; else if (wall(ro, r.id_in * k) < r.id_in * k - 0.05) t = Math.max(t, 1); }); });
+            return t;
+        }
+
         function _frame() {
             var head = [narrow ? secTxt.replace(' (greatest displacement)', '') + ', one scale' : secTxt + '. TVD and displacement at one scale', ''], q = {};
             var availW = Math.max(60, W0 - plotX - GL - GR - 6), hTxt, axisB = 34;
@@ -420,17 +452,20 @@
             }
             size(narrow ? 5 : 2);
             // the automatic factor: the largest pipe about R px from its axis, the tubing at least a few px, a round number
-            if (_fin(o.exag) && o.exag > 0) q.ex = o.exag;
+            if (_fin(o.exag) && o.exag > 0) q.ex = Math.max(0.1, o.exag < 9.95 ? Math.round(o.exag * 10) / 10 : Math.round(o.exag));     // as printed
             else {
                 var pf = q.k / 24, R = (narrow ? 15 : 21) * Math.max(1, Math.min(2.2, Math.sqrt(zoom))), want = Math.min(Math.max(R / (dMax * pf), (narrow ? 2.6 : 3.4) / (dTub * pf)), R * 1.6 / (dMax * pf));
                 var p10 = Math.pow(10, Math.floor(Math.log(want) / Math.LN10)), m = want / p10, st = [1, 1.2, 1.5, 2, 2.5, 3, 4, 5, 6, 8], b = 1; st.forEach(function (v) { if (v <= m + 1e-9) b = v; });
                 q.ex = Math.max(1, b * p10);
             }
             q.ex = Math.round(q.ex * 1000) / 1000;
-            head[1] = 'Diameters \u00d7' + F.fmt(q.ex, 0, q.ex < 10 ? 1 : 0) + ' \u00b7 tool markers not to scale';
-            hTxt = []; head.forEach(function (t) { _wrap(t, chars).forEach(function (x) { hTxt.push({ t: x }); }); });
-            notes.forEach(function (t) { _wrap(t, chars).forEach(function (x) { hTxt.push({ t: x, warn: true }); }); });
-            size(hTxt.length);
+            for (var t2 = 0; t2 < 2; t2++) {                                   // the second time with the final scale
+                var thick = _thick(q.k * q.ex / 24);
+                head[1] = 'Diameters \u00d7' + F.fmt(q.ex, 0, q.ex < 10 ? 1 : 0) + (thick === 2 ? ', small pipes and walls drawn thicker' : thick ? ', walls drawn thicker' : '') + ' \u00b7 tool markers not to scale';
+                hTxt = []; head.forEach(function (t) { _wrap(t, chars).forEach(function (x) { hTxt.push({ t: x }); }); });
+                notes.forEach(function (t) { _wrap(t, chars).forEach(function (x) { hTxt.push({ t: x, warn: true }); }); });
+                size(hTxt.length);
+            }
             q.head = hTxt; q.s = q.k * q.ex / 24;                              // px per inch of diameter (half-width)
             var used = plotX + GL + xs * q.k + GR + 6, slack = Math.max(0, W0 - used);
             q.W = Math.max(W0, Math.ceil(used)); q.ox = plotX + GL + slack * (deviated ? 0.5 : 0.36) - xMin * q.k; q.oy = q.top;
@@ -451,7 +486,7 @@
         // ── labels ──
         function _labels(q) {
             var out = { list: [], more: 0, over: { l: 0, r: 0, b: 0 }, texts: [] }, two = line2 !== 'none', h1 = fs + 4, lab = [], cw = fs * 0.56, C = 4;
-            var gw = Math.ceil(q.W / C) + 2, gh = Math.ceil((q.H + 600) / C) + 2, grid = new Uint8Array(gw * gh), maxW = narrow ? Math.max(96, W0 * 0.36) : 230;
+            var gw = Math.ceil(q.W / C) + 2, gh = Math.ceil((q.H + 600) / C) + 2, grid = new Uint8Array(gw * gh), core = new Uint8Array(gw * gh), maxW = narrow ? Math.max(96, W0 * 0.36) : 230;
             var nr = gh, eR = new Float64Array(nr).fill(-1e9), eL = new Float64Array(nr).fill(1e9), nc = gw, eT = new Float64Array(nc).fill(1e9), eB = new Float64Array(nc).fill(-1e9);
             function cell(x0, y0, x1, y1, fn) { var a = Math.max(0, Math.floor(x0 / C)), b = Math.min(gw - 1, Math.floor(x1 / C)), c = Math.max(0, Math.floor(y0 / C)), d = Math.min(gh - 1, Math.floor(y1 / C)); for (var r = c; r <= d; r++) for (var s = a; s <= b; s++) if (fn(r * gw + s)) return true; return false; }
             function mark(x0, y0, x1, y1) { cell(x0, y0, x1, y1, function (c) { grid[c] = 1; return false; }); }
@@ -462,6 +497,7 @@
                 for (j = 0; j < m; j++) {
                     var f = j / m, x = q.X[i] + (i + 1 < nT ? (q.X[i + 1] - q.X[i]) * f : 0), y = q.Y[i] + (i + 1 < nT ? (q.Y[i + 1] - q.Y[i]) * f : 0), rx = Math.abs(tab.uy[i]) * R, ry = Math.abs(tab.ux[i]) * R;
                     mark(x - Math.max(rx, 2), y - Math.max(ry, 2), x + Math.max(rx, 2), y + Math.max(ry, 2));
+                    cell(x - rx * 0.5, y - ry * 0.5, x + rx * 0.5, y + ry * 0.5, function (z) { core[z] = 1; return false; });
                     for (var r = Math.max(0, Math.floor((y - ry) / C)); r <= Math.min(nr - 1, Math.floor((y + ry) / C)); r++) { if (x + rx > eR[r]) eR[r] = x + rx; if (x - rx < eL[r]) eL[r] = x - rx; }
                     for (var c = Math.max(0, Math.floor((x - rx) / C)); c <= Math.min(nc - 1, Math.floor((x + rx) / C)); c++) { if (y - ry < eT[c]) eT[c] = y - ry; if (y + ry > eB[c]) eB[c] = y + ry; }
                 }
@@ -501,11 +537,11 @@
             var first = true, zz;
             if (any && legs.near) { if (legs.max >= 0.3) add({ id: 'max', type: 'annot', md: legs.at, text: 'Near vertical', text2: 'maximum ' + F.fmt(legs.max, 1, 1) + DEG, pr: 5, side: 'path' }); }
             else if (any) legs.legs.forEach(function (g) {
-                var L100 = (g.b - g.a) / 100, mid = (g.a + g.b) / 2, rate = function (d) { return F.fmt(Math.abs(d) / L100 * rateK, 1, 2) + rateU; };
+                var L100 = (g.b - g.a) / 100, mid = (g.a + g.b) / 2, rate = function (d) { return P.src === 'tvd' ? '' : F.fmt(Math.abs(d) / L100 * rateK, 1, 2) + rateU; }, turn = function () { return 'turn rate ' + F.fmt(Math.abs(g.z1 - g.z0) / Math.max(g.l1 - g.l0, EPS) * 100 * rateK, 1, 2) + rateU; };
                 if (first && g.kind === 'build') { first = false; if (g.a > 1) add({ id: 'kop', type: 'annot', md: g.a, text: 'Kick-off point', text2: F.depth(g.a) + ' MD', pr: 6, side: 'path' }); }
-                if (g.kind === 'build') add({ id: 'build', type: 'annot', md: mid, text: 'Build to ' + F.fmt(g.i1, 1, 1) + DEG, text2: rate(g.i1 - g.i0) + (Math.abs(g.t1 - g.t0) > 4 ? ', turn ' + rate(g.t1 - g.t0) : ''), pr: 5, side: 'path' });
+                if (g.kind === 'build') add({ id: 'build', type: 'annot', md: mid, text: 'Build to ' + F.fmt(g.i1, 1, 1) + DEG, text2: rate(g.i1 - g.i0) + (Math.abs(g.t1 - g.t0) > 4 ? ', ' + turn() : ''), pr: 5, side: 'path' });
                 else if (g.kind === 'drop') add({ id: 'drop', type: 'annot', md: mid, text: 'Drop to ' + F.fmt(g.i1, 1, 1) + DEG, text2: rate(g.i1 - g.i0), pr: 5, side: 'path' });
-                else if (g.kind === 'turn') add({ id: 'turn', type: 'annot', md: mid, text: 'Turn to azimuth ' + _azTxt(F, P.at(g.b).azi), text2: rate(g.t1 - g.t0), pr: 5, side: 'path' });
+                else if (g.kind === 'turn') add({ id: 'turn', type: 'annot', md: mid, text: 'Turn to azimuth ' + _azTxt(F, P.at(g.b).azi), text2: turn(), pr: 5, side: 'path' });
                 else if ((g.i0 + g.i1) / 2 >= 2) { zz = P.at(mid); add({ id: 'hold', type: 'annot', md: mid, text: 'Hold ' + F.fmt((g.i0 + g.i1) / 2, 1, 1) + DEG, text2: P.src === 'tvd' ? F.len(g.b - g.a) : 'azimuth ' + _azTxt(F, zz.azi), pr: 5, side: 'path' }); }
             });
             if (any) add({ id: 'td', type: 'annot', md: bot, text: (I.openHole && Math.abs(I.openHole.td - bot) < EPS ? 'TD ' : 'Bottom ') + F.depth(bot) + ' MD', text2: F.depth(tab.y[nT - 1]) + ' TVD', pr: 6, side: 'path' });
@@ -596,8 +632,11 @@
             for (i = 0; i < nT; i++) { var st = Math.abs(tab.ux[i]) <= 0.34, lr = runs[runs.length - 1]; if (st && (!lr || lr.closed)) runs.push(lr = { a: tab.md[i], y0: q.Y[i] }); if (st) { lr.b = tab.md[i]; lr.y1 = q.Y[i]; } else if (lr) lr.closed = true; }
             var room = function (top, lim) { return function (l) { var s = 0, c = 0; l.forEach(function (x) { s += x.h + 1; if (top + s <= lim) c++; }); return s <= lim - top ? l.length : c; }; };
             var keepR = [], keepL = [];
+            // every steep label belongs to the nearest run (its depth may fall between two table points, where the path turns flat)
+            function _mine(j) { var a = j ? (runs[j - 1].b + runs[j].a) / 2 : -1e9, b = j + 1 < runs.length ? (runs[j].b + runs[j + 1].a) / 2 : 1e9; return function (x) { return x.md >= a && (x.md < b || j + 1 === runs.length); }; }
+            if (!runs.length) B.R.concat(B.L).forEach(function (x) { out.more += x.anch.length; });
             for (ri = 0; ri < runs.length; ri++) {
-                var run = runs[ri], mine = function (x) { return x.md >= run.a - 1e-6 && x.md <= run.b + 1e-6; }, cr = B.R.filter(mine), cl = B.L.filter(mine), end = !run.closed, up = Math.min(run.y0, run.y1), low = Math.max(run.y0, run.y1);
+                var run = runs[ri], mine = _mine(ri), cr = B.R.filter(mine), cl = B.L.filter(mine), end = !run.closed, up = Math.min(run.y0, run.y1), low = Math.max(run.y0, run.y1);
                 var tR = ri ? Math.max(yTop, up - 150) : yTop, tL = ri ? Math.max(yTop, up - 20) : yTop, bR = end ? limB : Math.min(limB, Math.max(tR + 50, low - 4)), bL = end ? limB : Math.min(limB, Math.max(tL + 50, low + 26)), rr = room(tR, bR), rl = room(tL, bL);
                 if (cr.length > rr(cr) && !noLeft) {                             // both sides of the path: the excess goes to the left where there is room
                     cr.sort(function (a, b) { return a.md - b.md; });
@@ -608,33 +647,61 @@
             }
             B.R = keepR; B.L = keepL;
 
-            // accept: a label that would lie on the path or on another one looks for the nearest free place on either side, else it is counted
-            var boxes = [];
-            function boxOf(x) { return x.sd > 0 ? { x0: x.lx, x1: x.lx + x.w } : { x0: x.lx - x.w, x1: x.lx }; }
-            function clash(x, b) { if (narrow && deviated && (b.x0 < q.x0 || b.x1 > q.x1)) return true; if (busy(b.x0, x.y0 + 1, b.x1, x.y0 + x.h - 2)) return true; for (var i = 0; i < boxes.length; i++) { var c = boxes[i]; if (b.x0 < c.x1 + 3 && b.x1 > c.x0 - 3 && x.y0 < c.y1 && x.y0 + x.h > c.y0) return true; } return false; }
-            function take(x) { var b = boxOf(x); b.y0 = x.y0; b.y1 = x.y0 + x.h; boxes.push(b); x.box = b; out.list.push(x); }
+            // accept, the important ones first: a label keeps its place when its text is clear of the path, of the texts and of the leaders so far, and
+            // its leader clear of the texts and of the well. Else the place near its depth with the shortest clear leader; none → it is counted
+            var boxes = [], leads = [], misses = 0, far = narrow ? 150 : 240;
+            function boxOf(x) { return x.sd > 0 ? { x0: x.lx, x1: x.lx + x.w, y0: x.y0, y1: x.y0 + x.h } : { x0: x.lx - x.w, x1: x.lx, y0: x.y0, y1: x.y0 + x.h }; }
+            function clash(b) {
+                if (narrow && deviated && (b.x0 < q.x0 || b.x1 > q.x1)) return true;
+                for (var i = 0; i < boxes.length; i++) { var c = boxes[i]; if (b.x0 < c.x1 + 3 && b.x1 > c.x0 - 3 && b.y0 < c.y1 && b.y1 > c.y0) return true; }
+                return busy(b.x0, b.y0 + 1, b.x1, b.y1 - 2) || leads.some(function (l) { return cuts(l, b); });
+            }
+            // does a leader run through a text? (Liang-Barsky on every part, the box two px smaller)
+            function cuts(l, b) {
+                for (var i = 1; i < l.length; i++) {
+                    var t0 = 0, t1 = 1, x = l[i - 1][0], y = l[i - 1][1], dx = l[i][0] - x, dy = l[i][1] - y, P4 = [-dx, dx, -dy, dy], Q4 = [x - b.x0 - 2, b.x1 - 2 - x, y - b.y0 - 2, b.y1 - 3 - y], k, ok = true;
+                    for (k = 0; k < 4 && ok; k++) { if (Math.abs(P4[k]) < 1e-9) ok = Q4[k] >= 0; else { var t = Q4[k] / P4[k]; if (P4[k] < 0) t0 = Math.max(t0, t); else t1 = Math.min(t1, t); ok = t0 <= t1; } }
+                    if (ok) return true;
+                }
+                return false;
+            }
+            function wells(l) {                                                // px of a leader over the well itself
+                var c = 0; for (var i = 1; i < l.length; i++) { var A = l[i - 1], Z = l[i], L = Math.max(Math.abs(Z[0] - A[0]), Math.abs(Z[1] - A[1])), m = Math.max(1, Math.ceil(L / 3)); for (var j = 0; j <= m; j++) { var gx = Math.floor((A[0] + (Z[0] - A[0]) * j / m) / C), gy = Math.floor((A[1] + (Z[1] - A[1]) * j / m) / C); if (gx >= 0 && gy >= 0 && gx < gw && gy < gh && core[gy * gw + gx]) c += L / m; } }
+                return c;
+            }
+            function lenOf(l) { var c = 0; for (var i = 1; i < l.length; i++) c += Math.sqrt(Math.pow(l[i][0] - l[i - 1][0], 2) + Math.pow(l[i][1] - l[i - 1][1], 2)); return c; }
+            // the leader starts on the side of the well its text is on (x.s0: +1 = right of the path); way: 0 along x first, 1 along y first, 2 straight
+            function route(x, way) {
+                var nx = x.uy, ny = -x.ux, rr = x.r + (x.x || 2), ty = x.y0 + fs * 0.62, tx = x.lx - x.sd * 3, S = ((tx - x.px) * nx + (ty - x.py) * ny) < 0 ? -1 : 1, ax = x.px + nx * S * rr, ay = x.py + ny * S * rr;
+                if (x.kind === 'flag' && way === 1) return { s0: (x.up ? -1 : 1) * (ny < 0 ? -1 : 1), l: [[x.hx, x.hy], [x.hx, ty], [x.lx - x.sd, ty]] };
+                if (way === 1) return { s0: S, l: [[ax, ay], [ax, ty], [tx, ty]] };
+                var mx = x.lx - x.sd * (narrow ? 6 : 11); return { s0: S, l: way === 2 || (mx - ax) * x.sd < 0 ? [[ax, ay], [tx, ty]] : [[ax, ay], [mx, Math.abs(ty - ay) < 5 ? ty : ay], [tx, ty]] };
+            }
+            function clear(x, b, g) { return !cuts(g.l, b) && !boxes.some(function (c) { return cuts(g.l, c); }); }
+            function take(x, b, g) { x.box = b; x.lead = g.l; x.s0 = g.s0; boxes.push(b); leads.push(g.l); out.list.push(x); }
             B.D.concat(B.U, B.R, B.L).sort(function (a, b) { return (b.pr - a.pr) || (a.md - b.md); }).forEach(function (x) {
                 var b = boxOf(x), pad = Math.max(0, q.x0 + 2 - b.x0);
                 if (x.sd < 0 && pad > 0 && pad < 14) { x.lx += pad; b = boxOf(x); }
-                if (!clash(x, b)) { take(x); return; }
-                var y0 = x.y0, best = null;
-                for (var d = 1; d <= (narrow ? 14 : 34) && !best; d++) [1, -1].forEach(function (s) { if (best) return; [x.sd || 1, -(x.sd || 1)].forEach(function (sd) {
-                    if (best || (sd < 0 && noLeft && x.px < q.x0 + 120)) return;
-                    var y = y0 + s * d * 6, t = { w: x.w, h: x.h, y0: y, sd: sd }; if (y < yTop || y + x.h > q.H + 200) return;
-                    var e = edge(sd, y - 4, y + x.h + 4); if (Math.abs(e) > 1e8) e = x.px;
-                    if (x.flat) e = x.px;
-                    t.lx = e + sd * (x.flat ? 10 : 18); var bb = boxOf(t); if (bb.x0 < q.x0 || bb.x1 > q.x1 || clash(t, bb)) return; best = t;
-                }); });
-                if (best) { x.y0 = best.y0; x.lx = best.lx; x.sd = best.sd; x.kind = 'side'; take(x); } else out.more += x.anch.length;
+                var g = route(x, x.kind === 'flag' ? 1 : 0);
+                if (Math.abs(x.lx - x.px) <= far && !clash(b) && clear(x, b, g) && !wells(g.l)) { take(x, b, g); return; }
+                if (misses > 16 && x.pr < 4) { out.more += x.anch.length; return; }                     // a full picture: no more searching for the lesser ones
+                var best = null, cost = 1e9, dN = narrow ? 24 : 34, w0 = x.flat ? [1, 2] : [0, 2, 1], nA = x.anch.length;
+                // the leader of a group may start at any of its tools: three more places are tried
+                [x].concat(nA > 1 ? [0.5, 0.25, 0.75].map(function (f) { var z = q.pt(x.anch[Math.floor(f * nA)]); return { px: z.x, py: z.y, ux: z.ux, uy: z.uy, r: x.r }; }) : []).forEach(function (A) { var base = A.py - x.h / 2; for (var d = 0; d <= dN && d * 6 - 30 < cost; d++) [1, -1].forEach(function (s) { if (!d && s < 0) return; [x.sd || 1, -(x.sd || 1)].forEach(function (sd) {
+                    var y = base + s * d * 6; if (y < yTop || y + x.h > q.H + 200) return;
+                    var e = edge(sd, y - 4, y + x.h + 4); if (Math.abs(e) > 1e8) e = A.px;
+                    var near = A.px + sd * (x.flat ? 6 : A.r + 14); [e + sd * 18, near, near + sd * 34, near + sd * 80].forEach(function (lx) {
+                        if (Math.abs(lx - A.px) > far || Math.abs(lx - A.px) + Math.abs(y + fs * 0.62 - A.py) > 1.42 * (cost + A.r + (x.x || 2) + 3)) return;     // too far, or no shorter than the best so far
+                        var t = { w: x.w, h: x.h, y0: y, sd: sd, lx: lx, kind: 'side', px: A.px, py: A.py, ux: A.ux, uy: A.uy, r: A.r, x: x.x }, bb = boxOf(t); if (bb.x0 < q.x0 || bb.x1 > q.x1 || clash(bb)) return;
+                        w0.forEach(function (way, i) { var g2 = route(t, way), c = lenOf(g2.l) + i * 6; if (c >= cost || !clear(t, bb, g2)) return; var over = wells(g2.l); if (over && x.pr < 4) return; c += over ? 150 + over : 0; if (c < cost) { cost = c; best = { t: t, b: bb, g: g2 }; } });
+                    });
+                }); }); });
+                if (best) { x.y0 = best.t.y0; x.lx = best.t.lx; x.sd = best.t.sd; x.kind = 'side'; take(x, best.b, best.g); } else { misses++; out.more += x.anch.length; }
             });
             out.list.forEach(function (x) {
                 out.over.r = Math.max(out.over.r, x.box.x1 - q.x1); out.over.l = Math.max(out.over.l, q.x0 - x.box.x0);
                 out.over.b = Math.max(out.over.b, x.box.y1 - q.plotB + 3);
                 mark(x.box.x0, x.y0, x.box.x1, x.y0 + x.h - 1);
-                // the leader: from the edge of the well at its depth to the text
-                var nx = x.uy, ny = -x.ux, s0 = x.kind === 'flag' ? ((x.up ? -1 : 1) * (ny < 0 ? -1 : 1)) : (x.sd * (nx < 0 ? -1 : 1)), rr0 = x.r + (x.x || 2), ax = x.px + nx * s0 * rr0, ay = x.py + ny * s0 * rr0, ty = x.y0 + fs * 0.62;
-                x.lead = x.kind === 'flag' ? [[x.hx, x.hy], [x.hx, ty], [x.lx - x.sd, ty]] : [[ax, ay], [x.lx - x.sd * (narrow ? 6 : 11), Math.abs(ty - ay) < 5 ? ty : ay], [x.lx - x.sd * 3, ty]];
-                if (x.kind === 'side' && (x.lead[1][0] - ax) * x.sd < 0) x.lead.splice(1, 1);
                 for (var i = 1; i < x.lead.length; i++) { var A = x.lead[i - 1], Z = x.lead[i], m2 = Math.max(1, Math.ceil(Math.max(Math.abs(Z[0] - A[0]), Math.abs(Z[1] - A[1])) / 4)); for (var j = 0; j <= m2; j++) { var xx = A[0] + (Z[0] - A[0]) * j / m2, yy = A[1] + (Z[1] - A[1]) * j / m2; mark(xx, yy, xx, yy); } }
             });
             // free text: a list of candidate boxes, the first free one is taken
@@ -732,9 +799,16 @@
 
         // open hole, casing strings outside in, with their hole and cement behind them
         var dp = _deepest(I), prev = 0;
-        function rad(d) { return Math.max(d * s, 0.6); }
-        function wall(ro, id) { return Math.max(0.3, Math.min(id * s, ro - (ro > 8 ? 1.4 : 1.1))); }
-        function hit(a, b, dx, r) { var lo = Math.min(a, b), hi = Math.max(a, b), half = 7 / Q.k; if (hi - lo < 2 * half) { var m = (lo + hi) / 2; lo = Math.max(0, m - half); hi = Math.min(bot, m + half); } return band(lo, hi, dx, Math.max(r, 7), T.bg, ' stroke-opacity="0" pointer-events="stroke" data-hit="1"'); }
+        // the transparent area that takes a click: at least 14 px long, but never past the middle between a part and its neighbours (their centres,
+        // ascending), so no part covers another one's centre
+        function hit(a, b, dx, r, nb) {
+            var lo = Math.min(a, b), hi = Math.max(a, b), m = (lo + hi) / 2, half = 7 / Q.k, l0 = 0, h0 = bot;
+            if (nb) nb.forEach(function (c) { if (c < m - EPS) l0 = Math.max(l0, (c + m) / 2); else if (c > m + EPS) h0 = Math.min(h0, (c + m) / 2); });
+            lo = Math.min(lo, Math.max(l0, m - half)); hi = Math.max(hi, Math.min(h0, m + half));
+            return hi - lo < EPS ? '' : band(lo, hi, dx, Math.max(r, 7), T.bg, ' stroke-opacity="0" pointer-events="stroke" data-hit="1"');
+        }
+        function mids(S) { return S.rows.filter(function (r) { return !r.pipe; }).map(function (r) { return (r.top + r.bot) / 2; }); }
+        var allMid = [].concat.apply([], I.strings.map(mids));
         function hole(a, b, d) { var r = d * s; return b > a ? band(a, b, 0, r, T.bg) + '<path d="' + dOf(pts(a, b, r)) + '" fill="none" stroke="' + T.hole + '" stroke-width="1.1" stroke-dasharray="3 2"/><path d="' + dOf(pts(a, b, -r)) + '" fill="none" stroke="' + T.hole + '" stroke-width="1.1" stroke-dasharray="3 2"/>' : ''; }
         if (I.openHole && I.openHole.td > (dp ? dp.bot : 0)) {
             var oa = dp ? dp.bot : 0, or = _ohDia(I) * s;
@@ -749,12 +823,12 @@
         }
         // the room along the path that a marker may take: 0.86 of the distance to the nearest tool of its string
         function drawTool(S, r, idx, rc) {
-            var ro = Math.max(rad(r.od), 1.2), ri = wall(ro, r.id_in), dx = 2 * S.dx * s, mid = (r.top + r.bot) / 2, Lp = r.len * Q.k, inf = _sinfo(r.sym), p0 = Q.pt(r.top), p1 = Q.pt(r.bot), bend = Math.abs(p0.ux * p1.uy - p0.uy * p1.ux), out = '';
+            var ro = rad(r.od, s), ri = wall(ro, r.id_in * s), dx = 2 * S.dx * s, mid = (r.top + r.bot) / 2, Lp = r.len * Q.k, inf = _sinfo(r.sym), p0 = Q.pt(r.top), p1 = Q.pt(r.bot), bend = Math.abs(p0.ux * p1.uy - p0.uy * p1.ux), out = '';
             rc = Math.max(rc, ro + 2.5);
             var tall = inf && !inf.wide && Lp >= Math.max(12, 0.62 * inf.minH * Math.max(1, Math.min(ro, 15) / 6)) && ro >= 2.4;
             if (bend < 0.05 && tall) {
                 var gz = { cx: 0, y0: -Lp / 2, y1: Lp / 2, ro: ro, ri: ri, rc: rc, theme: theme, pal: SP, sw: 1, state: r.state, opts: r.opts, uid: uid + 't' }, body = _symbol(r.sym, gz);
-                if (r.sym === 'packer_dual') { var nb = I.tubing.filter(function (T2) { return T2 !== S && T2.dx !== S.dx && T2.top < r.bot && T2.bot > r.top - 60; })[0]; if (nb) { gz.opts = Object.assign({}, r.opts, { x2: (nb.dx - S.dx) * 2 * s, r2: rad(nb.od) }); body = _symbol(r.sym, gz); } }
+                if (r.sym === 'packer_dual') { var nb = I.tubing.filter(function (T2) { return T2 !== S && T2.dx !== S.dx && T2.top < r.bot && T2.bot > r.top - 60; })[0]; if (nb) { gz.opts = Object.assign({}, r.opts, { x2: (nb.dx - S.dx) * 2 * s, r2: rad(nb.od, s) }); body = _symbol(r.sym, gz); } }
                 if (body) return { s: band(r.top, r.bot, dx, ro, SP.bore) + local(mid, dx, body), r: rc };
             }
             var fam = _own(FAMILY, r.sym) ? FAMILY[r.sym] : 'tool', nat = NAT[fam];
@@ -783,7 +857,7 @@
                 }
             }
             S.rows.forEach(function (r, idx) {
-                var ro = Math.max(rad(r.od), 1.2), ri = wall(ro, r.id_in), tool = !r.pipe && !(_own(FLOAT, r.sym) && I.strings.some(function (X) { return X !== S && X.bot > r.bot + 1 && X.top < r.bot; })) && !((_own(FLOAT, r.sym) && S.kind !== 'liner' && I.openHole && I.openHole.td > r.bot + 1)), ob = _outerAt(I, S, (r.top + r.bot) / 2), q = tool ? drawTool(S, r, idx, ob ? ob * s : ro + 3) : null;
+                var ro = rad(r.od, s), ri = wall(ro, r.id_in * s), tool = !r.pipe && !(_own(FLOAT, r.sym) && I.strings.some(function (X) { return X !== S && X.bot > r.bot + 1 && X.top < r.bot; })) && !((_own(FLOAT, r.sym) && S.kind !== 'liner' && I.openHole && I.openHole.td > r.bot + 1)), ob = _outerAt(I, S, (r.top + r.bot) / 2), q = tool ? drawTool(S, r, idx, ob ? ob * s : ro + 3) : null;
                 b.push('<g data-wsb="row" data-id="' + _esc(r.id) + '" data-sid="' + _esc(S.id) + '"><title>' + _esc(r.name || r.kind) + '</title>' + (r.len > 0 ? band(r.top, r.bot, 0, ro, col) + band(r.top, r.bot, 0, ri, T.bg) : '') + (q ? q.s : '') + overlay(r, S, ro) + '</g>');
             });
             var rs = _sizeAt(S, S.bot).od * s, w = 5.5;
@@ -796,25 +870,25 @@
         I.perfs.forEach(function (p) {
             var a = _around(I, (p.top_ft + p.bot_ft) / 2), ri = (a ? a.id : 6) * s, ro = (a && a.od ? a.od : (a ? a.id : 7)) * s, st = p.status === 'squeezed' || p.status === 'planned' ? p.status : 'open', col = st === 'squeezed' ? T.perfSq : T.perf, len = (p.bot_ft - p.top_ft) * Q.k, m = _clamp(Math.floor(len / 5) + 1, 2, 120), b = [];
             for (var i = 0; i < m; i++) { var md = p.top_ft + (p.bot_ft - p.top_ft) * (i + 0.5) / m; b.push(local(md, 0, [-1, 1].map(function (sd) { var z = [[sd * Math.max(ri - 1, 1), 0], [sd * (ro + 8), -1.6], [sd * (ro + 8), 1.6]]; return _poly(z, st === 'planned' ? 'none' : col, ' stroke="' + col + '" stroke-width="0.7"' + (st === 'planned' ? ' stroke-dasharray="1.5 1"' : '')); }).join(''))); }
-            out.push('<g data-wsb="perf" data-id="' + _esc(p.id) + '"><title>' + _esc((p.name || 'Perforations') + ' (' + st + ')') + '</title>' + hit(p.top_ft, p.bot_ft, 0, ro + 8) + b.join('') + (sel[p.id] ? outline(p.top_ft, p.bot_ft, 0, ro + 11, T.sel, 1.6, '4 2', ' data-sel="1"') : '') + '</g>');
+            out.push('<g data-wsb="perf" data-id="' + _esc(p.id) + '"><title>' + _esc((p.name || 'Perforations') + ' (' + st + ')') + '</title>' + hit(p.top_ft, p.bot_ft, 0, ro + 8, allMid) + b.join('') + (sel[p.id] ? outline(p.top_ft, p.bot_ft, 0, ro + 11, T.sel, 1.6, '4 2', ' data-sel="1"') : '') + '</g>');
         });
         I.plugs.forEach(function (p) {
             var a = _around(I, p.top_ft), r = Math.max(3, (a ? a.id : 7) * s - 0.6), hasB = _fin(p.bot_ft) && p.bot_ft > p.top_ft, b;
             if (hasB && (p.kind === 'cement' || p.kind === 'sand' || p.kind === 'fish')) { var be = Math.max(p.bot_ft, Math.min(bot, p.top_ft + 4 / Q.k)); b = band(p.top_ft, be, 0, r, p.kind === 'cement' ? 'url(#' + cemId + ')' : 'url(#' + plugId + ')') + outline(p.top_ft, be, 0, r, T.plug, 1); }
             else if (p.kind === 'pbtd') b = local(p.top_ft, 0, _r2(-r, -1, 2 * r, 2, T.plug) + _r2(-r, 1, 2 * r, 4, 'url(#' + plugId + ')'));
             else b = local(p.top_ft, 0, _r2(-r, -2.5, 2 * r, 5, p.kind === 'bridge' || p.kind === 'retainer' ? SP.toolEdge : T.plug) + (p.kind === 'retainer' ? _r2(-1, -2.5, 2, 5, SP.bore) : ''));
-            out.push('<g data-wsb="plug" data-id="' + _esc(p.id) + '"><title>' + _esc(p.name || PLUG_NAMES[p.kind] || p.kind) + '</title>' + hit(p.top_ft, hasB ? p.bot_ft : p.top_ft, 0, r) + b + (sel[p.id] ? outline(Math.max(0, p.top_ft - 4 / Q.k), Math.min(bot, (hasB ? p.bot_ft : p.top_ft) + 4 / Q.k), 0, r + 4, T.sel, 1.6, '4 2', ' data-sel="1"') : '') + '</g>');
+            out.push('<g data-wsb="plug" data-id="' + _esc(p.id) + '"><title>' + _esc(p.name || PLUG_NAMES[p.kind] || p.kind) + '</title>' + hit(p.top_ft, hasB ? p.bot_ft : p.top_ft, 0, r, allMid) + b + (sel[p.id] ? outline(Math.max(0, p.top_ft - 4 / Q.k), Math.min(bot, (hasB ? p.bot_ft : p.top_ft) + 4 / Q.k), 0, r + 4, T.sel, 1.6, '4 2', ' data-sel="1"') : '') + '</g>');
         });
         // inner strings: pipe first, then the tools of the string on it
         I.tubing.slice().sort(function (a, b) { return ((dim[b.id] ? 1 : 0) - (dim[a.id] ? 1 : 0)) || (a.host === b ? 1 : b.host === a ? -1 : a.order - b.order); }).forEach(function (S) {
-            var op = dim[S.id] ? ' opacity="0.42"' : '', dx = 2 * S.dx * s, tools = [];
+            var op = dim[S.id] ? ' opacity="0.42"' : '', dx = 2 * S.dx * s, tools = [], nb = mids(S);
             S.rows.forEach(function (r, idx) {
-                var ro = Math.max(rad(r.od), 1.2), ri = wall(ro, r.id_in), open = '<g data-wsb="row" data-id="' + _esc(r.id) + '" data-sid="' + _esc(S.id) + '"' + op + '><title>' + _esc(r.name || r.kind) + '</title>', base = r.len > 0 ? band(r.top, r.bot, dx, ro, SP.steel) + band(r.top, r.bot, dx, ri, SP.bore) : '';
+                var ro = rad(r.od, s), ri = wall(ro, r.id_in * s), open = '<g data-wsb="row" data-id="' + _esc(r.id) + '" data-sid="' + _esc(S.id) + '"' + op + '><title>' + _esc(r.name || r.kind) + '</title>', base = r.len > 0 ? band(r.top, r.bot, dx, ro, SP.steel) + band(r.top, r.bot, dx, ri, SP.bore) : '';
                 if (r.pipe) { out.push(open + hit(r.top, r.bot, dx, ro) + base + overlay(r, S, ro) + '</g>'); return; }
                 var a = _around(I, (r.top + r.bot) / 2), rc = S.host ? S.host.id_in * s : (a ? a.id * s - Math.abs(dx) : ro + 7), q;
                 if (_own(SURFACE, r.sym)) q = { s: '', r: ro }; else q = drawTool(S, r, idx, rc);
                 if (!S.host && dx !== 0 && _own(FAMILY, r.sym) && FAMILY[r.sym] === 'seal' && a && r.sym === 'packer_dual') { var hh = (q.h || Math.max(5, r.len * Q.k)); q.s = local((r.top + r.bot) / 2, 0, _r2(-a.id * s, -hh / 2, 2 * a.id * s, hh, SP.rubber, ' stroke="' + SP.toolEdge + '" stroke-width="0.8"')) + q.s; q.r = a.id * s - Math.abs(dx); }
-                tools.push(open + hit(r.top, r.bot, dx, q.r) + base + q.s + overlay(r, S, q.r) + '</g>');
+                tools.push(open + hit(r.top, r.bot, dx, q.r, nb) + base + q.s + overlay(r, S, q.r) + '</g>');
             });
             out.push(tools.join(''));
         });
@@ -827,17 +901,17 @@
             out.push('<g data-wsb="line" data-id="' + _esc(l.id) + '"' + (dim[S.id] ? ' opacity="0.42"' : '') + '><title>' + _esc(l.name || LINE_NAMES[l.kind] || l.kind) + '</title><path d="' + dOf(p) + '" fill="none" stroke="' + col + '" stroke-width="' + (sel[l.id] ? 2.4 : 1.2) + '"' + (l.kind === 'elec' ? ' stroke-dasharray="5 2"' : l.kind === 'fibre' ? ' stroke-dasharray="1 2"' : '') + '/></g>');
         });
         if (showMarks) I.marks.forEach(function (m) {
-            var r = Q.R(m.md_ft) + 6; out.push('<g data-wsb="mark" data-id="' + _esc(m.id) + '"><title>' + _esc(m.name || 'Mark') + '</title>' + hit(m.md_ft, m.md_ft, 0, r) + local(m.md_ft, 0, '<path d="M' + n2(-r) + ' 0H' + n2(r) + '" fill="none" stroke="' + (sel[m.id] ? T.sel : T.mark) + '" stroke-width="' + (sel[m.id] ? 2.4 : 1.4) + '" stroke-dasharray="4 2"/>') + '</g>');
+            var r = Q.R(m.md_ft) + 6; out.push('<g data-wsb="mark" data-id="' + _esc(m.id) + '"><title>' + _esc(m.name || 'Mark') + '</title>' + hit(m.md_ft, m.md_ft, 0, r, allMid) + local(m.md_ft, 0, '<path d="M' + n2(-r) + ' 0H' + n2(r) + '" fill="none" stroke="' + (sel[m.id] ? T.sel : T.mark) + '" stroke-width="' + (sel[m.id] ? 2.4 : 1.4) + '" stroke-dasharray="4 2"/>') + '</g>');
         });
         if (!I.strings.length && any || held) out.push('<path data-part="axis" d="' + dOf(pts(held ? P.end : 0, bot, 0)) + '" fill="none" stroke="' + T.path + '" stroke-width="1" stroke-dasharray="6 3"/>');
 
         // surface equipment on the datum line, in the registry's own symbol
         var y0 = Q.oy, zero = Q.pt(0), surfKey = surf ? ({ tree: 'tree', flowhead: 'flowhead', bop: 'bop', subsea: 'tree' }[surf.kind] || 'tree') : null, sub = surf && surf.kind === 'subsea' && lev.length === 2;
-        if (surfKey) { var hs = narrow ? 3 : 4.2, ybS = sub ? yOfT(lev[1].t) : y0, sg = _symbol(surfKey, { cx: zero.x, y0: ybS - (surf.kind === 'subsea' ? 42 : surfH - 6), y1: ybS, ro: hs, ri: hs * 0.6, rc: (5.2 * hs + 0.6) / 3.2 + 0.01, theme: theme, pal: SP, sw: 0.8, state: '', opts: {}, uid: uid + 't' }); if (sg) out.push('<g data-part="surface">' + sg + '</g>'); }
+        if (surfKey) { var hs = narrow ? 3 : 4.2, ybS = sub ? yOfT(lev[1].t) : y0, sg = _symbol(surfKey, { cx: zero.x, y0: ybS - (surf.kind === 'subsea' ? 42 : surfH - 6), y1: ybS, ro: hs, ri: hs * 0.6, rc: (5.2 * hs + 0.6) / 3.2 + 0.01, theme: theme, pal: SP, sw: 0.8, state: '', opts: {}, uid: uid + 't' }); if (sg) out.push('<g data-part="surface" pointer-events="none">' + sg + '</g>'); }
         var datum = typeof R0.datum === 'string' && R0.datum ? R0.datum : 'Datum';
         var dFull = datum + (R0.name ? ' ' + _fitText(String(R0.name), 24) : '') + (el !== null ? ', elevation ' + F.len(el) : ''), wD = function (t) { return t.length * (fs - 1) * 0.56 + 6; }, rD = Math.max(Q.R(0), surfKey ? 24 : 0) + 6, xD = Q.x0 + 2;
         if (xD + wD(dFull) > zero.x - rD) { if (zero.x + rD + wD(dFull) < Q.x1) xD = zero.x + rD; else { dFull = _fitText(datum, 12); if (xD + wD(dFull) > zero.x - rD) xD = zero.x + rD; } }
-        out.push('<g data-part="ref-datum">' + _line(Q.x0, y0, Q.x1, y0, T.dim, 1, ' stroke-dasharray="6 3"') + _text(xD, y0 - 4, dFull, T.dim, ' font-size="' + (fs - 1) + '"') + '</g>');
+        out.push('<g data-part="ref-datum" pointer-events="none">' + _line(Q.x0, y0, Q.x1, y0, T.dim, 1, ' stroke-dasharray="6 3"') + _text(xD, y0 - 4, dFull, T.dim, ' font-size="' + (fs - 1) + '"') + '</g>');
 
         // plan view inset: north up, its own scale, the section direction dashed
         if (inset && P.src !== 'vertical' && P.src !== 'tvd' && sec.max > 1) {
@@ -876,20 +950,22 @@
             }
             nm.push('<g data-part="md-ticks">' + tk.join('') + '</g>');
         }
-        out.push('<g data-part="names">' + nm.join('') + '</g>');
+        out.push('<g data-part="names" pointer-events="none">' + nm.join('') + '</g>');
 
         // labels and leaders
         var rev = typeof diffO.rev === 'string' ? diffO.rev.slice(0, 3) : '';
-        out.push('<g data-part="label-back">' + L.list.map(function (x) { return _rect(x.box.x0 + (x.sd < 0 ? x.w * 0.12 : 0) - 1, x.y0 + 1, x.w * 0.88 + 2, x.h - 1, T.bg, ' fill-opacity="0.72"'); }).join('') + '</g>');
+        out.push('<g data-part="label-back" pointer-events="none">' + L.list.map(function (x) { return _rect(x.box.x0 + (x.sd < 0 ? x.w * 0.12 : 0) - 1, x.y0 + 1, x.w * 0.88 + 2, x.h - 1, T.bg, ' fill-opacity="0.72"'); }).join('') + '</g>');
+        var brk = { '1': 0, '-1': 0 };                                         // brackets of groups on one side stand one outside the other
         out.push('<g data-part="labels">');
         L.list.sort(function (a, b) { return (a.md - b.md) || (a.id < b.id ? -1 : 1); }).forEach(function (x) {
             var isSel = sel[x.id] || (x.ids && x.ids.some(function (id) { return sel[id]; })), col = x.removed ? T.removed : isSel ? T.sel : x.type === 'annot' ? T.path : (x.sid && dim[x.sid]) ? T.dim : T.ink, end = x.sd < 0, y = x.y0 + fs * 0.95, tri = '', x1 = x.lx + (x.tri && !end ? fs + 2 : 0), wM = x.text.length * fs * 0.56 + (x.code ? (x.code.length + 1) * fs * 0.62 : 0);
             var a = x.type === 'annot' ? 'data-annot="' + _esc(x.id) + '"' : x.removed ? 'data-label-removed="' + _esc(x.id) + '"' : 'data-label-for="' + _esc(x.id) + '"', lead = '<path d="' + dOf(x.lead) + '" fill="none" stroke="' + (x.removed ? T.removed : isSel ? T.sel : T.dim) + '" stroke-width="0.7" stroke-opacity="0.75"' + (x.removed ? ' stroke-dasharray="2 2"' : '') + '/><circle cx="' + n(x.lead[0][0]) + '" cy="' + n(x.lead[0][1]) + '" r="1.3" fill="' + (x.type === 'annot' ? T.path : T.dim) + '"/>';
-            if (x.anch.length > 1) { var sdB = x.kind === 'flag' ? ((x.up ? -1 : 1) * (-x.ux < 0 ? -1 : 1)) : x.sd * (x.uy < 0 ? -1 : 1), rB = x.r + 4; lead += '<path d="' + dOf(pts(x.anch[0], x.anch[x.anch.length - 1], sdB * rB)) + '" fill="none" stroke="' + T.dim + '" stroke-width="0.8"/>' + x.anch.map(function (m) { return local(m, 0, '<path d="M' + n2(sdB * rB) + ' 0H' + n2(sdB * (rB - 3)) + '" fill="none" stroke="' + T.dim + '" stroke-width="0.9"/>'); }).join(''); }
+            if (x.anch.length > 1) { var sdB = x.s0, rB = x.r + 4 + 3 * brk[sdB]++; lead += '<path d="' + dOf(pts(x.anch[0], x.anch[x.anch.length - 1], sdB * rB)) + '" fill="none" stroke="' + T.dim + '" stroke-width="0.8"/>' + x.anch.map(function (m) { return local(m, 0, '<path d="M' + n2(sdB * rB) + ' 0H' + n2(sdB * (rB - 3)) + '" fill="none" stroke="' + T.dim + '" stroke-width="0.9"/>'); }).join(''); }
             if (x.tri) { var tcx = end ? x.lx - wM - fs * 0.7 : x.lx + fs * 0.5, tcy = y - fs * 0.32, ts = fs * 0.5, tc = x.removed ? T.removed : added[x.id] ? T.added : T.changed; tri = _poly([[tcx, tcy - ts], [tcx + ts, tcy + ts * 0.8], [tcx - ts, tcy + ts * 0.8]], T.bg, ' stroke="' + tc + '" stroke-width="1.1" data-rev="1"') + (rev ? _text(tcx, tcy + ts * 0.62, rev, tc, ' text-anchor="middle" font-size="7"') : ''); }
             out.push('<g ' + a + '>' + (x.full !== x.text ? '<title>' + _esc(x.full) + '</title>' : '') + lead + tri + '<text x="' + n(x1) + '" y="' + n(y) + '" fill="' + col + '"' + (end ? ' text-anchor="end"' : '') + (x.type === 'annot' ? ' font-weight="600"' : '') + halo + '>' + (x.code ? '<tspan font-weight="700" fill="' + T.dim + '">' + _esc(x.code) + '</tspan><tspan dx="5">' + _esc(x.text) + '</tspan>' : _esc(x.text)) + '</text>' +
                      (x.removed ? _line(end ? x.lx - wM : x1, y - fs * 0.3, end ? x.lx : x1 + wM, y - fs * 0.3, T.removed, 1) : '') + (x.text2 ? _text(x1, y + fs + 0.5, x.text2, x.removed ? T.removed : T.dim, (end ? ' text-anchor="end"' : '') + ' font-size="' + small + '"' + halo) : '') + '</g>');
         });
+        out.push('</g>');
         var lost = L.more + noName;
         if (lost) out.push('<g data-label-more="1">' + _text(Q.x1, Q.H - 4, '+' + F.fmt(lost, 0, 0) + ' more ' + (lost === 1 ? 'label' : 'labels') + (narrow ? '' : ' (zoom in, or see the tally)'), T.dim, ' font-style="italic" text-anchor="end" font-size="' + small + '"') + '</g>');
         if (barriers && I.strings.some(function (S) { return S.rows.some(function (r) { return r.barrier === 'P' || r.barrier === 'S'; }); }))

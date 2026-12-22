@@ -16,6 +16,11 @@
 //   TV11  labels off / tools / all, the second line, selection, difference, barriers, plan view
 //   TV12  300 rows in less than 60 ms; an empty or broken model still draws
 //   TV14  every shape: the path = the shared survey code projected; every tool's place on it, dual strings beside it; assumed sizes said
+//   TV15  hit bands: no tool's click area reaches the centre of another tool of its string, or of any tool for perforations, plugs and marks
+//   TV16  every SVG is well-formed XML; no leader through a label text, none across the well at tools, texts near their depth; the pick order of parts
+//   TV17  the turn rate is azimuth per 100 ft / 30 m; no path note is lost where the path turns flat; a TVD table prints no rate
+//   TV18  survey rows not used, a survey that starts below surface and missing azimuths or inclinations are stated, in both systems
+//   TV19  the printed factor is the factor used; widths drawn thicker than scale are stated
 //   TV13  (app) with the real units and number format, both systems, no console error
 'use strict';
 
@@ -30,7 +35,19 @@ const clean = (assert, r, m) => assert.ok(!/NaN|undefined|Infinity|\bnull\b|\[ob
 const TOKENS = ['psig', 'psia', 'psi', '\u00b0F', 'ft', 'bbl', 'lb', 'in\u00b2'];
 const TOKEN_RE = new RegExp('(^|[^A-Za-z0-9_])(' + TOKENS.join('|') + ')(?![A-Za-z0-9_])');
 const texts = (svg) => (svg.match(/>[^<>]+</g) || []).map((t) => t.slice(1, -1));
+// well-formed: every tag closed in order, every attribute quoted, no bare &
+function xml(assert, svg, m) {
+  const st = []; let last = 0; const re = /<(\/?)([A-Za-z][\w:-]*)((?:\s+[\w:-]+="[^"<]*")*)\s*(\/?)>/g; let t;
+  while ((t = re.exec(svg))) {
+    const between = svg.slice(last, t.index); assert.ok(between.indexOf('<') < 0, m + ': bad tag near ' + between.slice(0, 80)); last = re.lastIndex;
+    if (t[1]) assert.strictEqual(st.pop(), t[2], m + ': closing ' + t[2]); else if (!t[4]) st.push(t[2]);
+    if (!t[1]) { const names = (t[3].match(/[\w:-]+(?==")/g) || []); assert.strictEqual(new Set(names).size, names.length, m + ': attribute twice ' + t[0]); }
+  }
+  assert.ok(!st.length && last === svg.length, m + ': left open ' + st); assert.ok(!/&(?!amp;|lt;|gt;|quot;|#\d+;)/.test(svg), m + ': bare &');
+}
+const annots = (svg) => (svg.match(/<g data-annot="[\s\S]*?<\/g>/g) || []).map((g) => /data-annot="(\w+)"/.exec(g)[1] + ': ' + texts(g).join(' / '));
 const count = (s, t) => s.split(t).length - 1;
+const DEG100 = '\u00b0/100 ft';
 let E0 = null; const E = () => E0 || (E0 = TV.env({ metric: false }));
 
 // a string with tools at known depths; every tool is short, so it is a marker with its own translate()
@@ -120,7 +137,7 @@ module.exports = [
     Object.keys(TV.MODELS).forEach((k) => [[1440, 900], [390, 844], [700, null]].forEach(([w, h]) => ['dark', 'paper'].forEach((theme) => {
       const M = TV.MODELS[k].M, o = { width: w, theme, planInset: true }; if (h) o.height = h;
       const r = E().D.trueView(M, null, o), s = r.svg, at = k + ' ' + w + ' ' + theme;
-      clean(assert, r, at); assert.ok(r.width === w && (!h || r.height <= h), at + ' size ' + r.width + ' x ' + r.height);
+      clean(assert, r, at); xml(assert, s, at); assert.ok(r.width === w && (!h || r.height <= h), at + ' size ' + r.width + ' x ' + r.height);
       assert.ok(s.indexOf('width="' + w + '"') > 0 && s.indexOf('role="img"') > 0 && s.indexOf(theme === 'paper' ? '#ffffff' : '#0d1117') > 0 && s.indexOf('var(') < 0, at + ' root');
       const rows = [].concat(...M.strings.map((x) => x.rows.map((q) => [q.id, x.id])));
       rows.forEach(([id, sid]) => assert.strictEqual(count(s, 'data-wsb="row" data-id="' + id + '" data-sid="' + sid + '"'), 1, at + ' row ' + id));
@@ -238,6 +255,79 @@ module.exports = [
     const b = plain(TV.MODELS.slant.M); b.strings[4].pipe.od_in = null; b.strings[4].rows.forEach((x) => { delete x.od_in; }); const s = 'Sizes not entered are drawn at assumed proportions';
     assert.ok(D.trueView(b, null, {}).svg.indexOf(s) > 0 && D.trueView(TV.MODELS.slant.M, null, {}).svg.indexOf(s) < 0, 'assumed sizes are said');
     const one = D.trueView(TV.withSurvey(TV.MODELS.slant.M, [[0, 0, 0]]), null, {}); assert.deepStrictEqual(plain(one.notes), ['No survey: drawn vertical (TVD = MD)'], 'a survey with only its first row is no survey');
+  }
+},
+{
+  name: 'TV15 hit bands stop half way to the next tool', wp: WP, opts: false,
+  run(app, assert) {
+    let n = 0;
+    Object.keys(TV.MODELS).forEach((k) => [[1440, 900], [390, 844]].forEach(([w, h]) => {
+      const M = TV.MODELS[k].M, r = E().D.trueView(M, null, { width: w, height: h }), all = [], L = E().L;
+      M.strings.forEach((S) => { let d = S.top_ft; S.rows.forEach((x) => { const e = L.entry(x.kind); if (!(e && e.pipe)) all.push({ id: x.id, sid: S.id, a: d, b: d + x.len_ft, mid: d + x.len_ft / 2 }); d += x.len_ft; }); });
+      const span = (type, id) => { const g = r.svg.slice(r.svg.indexOf('data-wsb="' + type + '" data-id="' + id + '"')), p = /^[^<]*<title>[^<]*<\/title><path d="M([^"]*)"[^>]*data-hit="1"/.exec(g.slice(g.indexOf('>') + 1)); if (!p) return null; const q = p[1].split('L').map((z) => z.split(' ').map(Number)), e = [q[0], q[q.length - 1]]; return e; };
+      const test = (type, x, list) => { const e = span(type, x.id); if (!e) return; const tol = 0.12;
+        list.forEach((o) => { if (o.id === x.id || (o.mid >= x.a && o.mid <= x.b)) return; const far = o.mid > x.mid ? e[1] : e[0], half = r.map.xyOf((o.mid + x.mid) / 2), c = r.map.xyOf(o.mid), dEnd = Math.hypot(far[0] - c.x, far[1] - c.y), dHalf = Math.hypot(half.x - c.x, half.y - c.y); if (Math.abs(r.map.xyOf(x.mid).y - c.y) + Math.abs(r.map.xyOf(x.mid).x - c.x) > 40) return; const own = Math.min(Math.hypot(r.map.xyOf(x.a).x - c.x, r.map.xyOf(x.a).y - c.y), Math.hypot(r.map.xyOf(x.b).x - c.x, r.map.xyOf(x.b).y - c.y)); assert.ok(dEnd >= Math.min(dHalf, own) - tol, k + ' ' + w + ' ' + type + ' ' + x.id + ' over ' + o.id + ': ' + dEnd.toFixed(2) + ' < ' + dHalf.toFixed(2)); n++; }); };
+      const tubing = M.strings.filter((S) => S.role === 'tubing'), one = tubing.length === 1;
+      if (one) all.filter((x) => x.sid === tubing[0].id).forEach((x) => test('row', x, all.filter((o) => o.sid === x.sid)));
+      if (r.source === 'vertical') { M.marks.forEach((m) => test('mark', { id: m.id, a: m.md_ft, b: m.md_ft, mid: m.md_ft }, all)); M.perfs.forEach((p) => test('perf', { id: p.id, a: p.top_ft, b: p.bot_ft, mid: (p.top_ft + p.bot_ft) / 2 }, all)); }
+    }));
+    assert.ok(n > 60, n + ' pairs');
+  }
+},
+{
+  name: 'TV16 leaders: none through a text, a tool leader never across the well, texts near their depth', wp: WP, opts: false,
+  run(app, assert) {
+    let n = 0;
+    Object.keys(TV.MODELS).forEach((k) => [[1440, 900], [1000, 780], [390, 844]].forEach(([w, h]) => {
+      const M = TV.MODELS[k].M, r = E().D.trueView(M, null, { width: w, height: h, planInset: true }), s = r.svg, back = s.slice(s.indexOf('data-part="label-back"')), at = k + ' ' + w;
+      const box = (back.slice(0, back.indexOf('</g>')).match(/<rect[^>]*>/g) || []).map((q) => { const v = (a) => +new RegExp(' ' + a + '="(-?[\\d.]+)"').exec(q)[1]; return [v('x'), v('y'), v('x') + v('width'), v('y') + v('height')]; });
+      const groups = s.slice(s.indexOf('data-part="labels"')).match(/<g data-(?:label-for|annot|label-removed)="[^"]*">(?:<title>[^<]*<\/title>)?<path d="[^"]*"/g) || [];
+      assert.strictEqual(groups.length, box.length, at); const bot = r.map.mdOf(1e9), C = []; for (let i = 0; i <= 800; i++) C.push(r.map.xyOf(bot * i / 800));
+      groups.forEach((g) => {
+        const p = (/ d="([^"]*)"/.exec(g)[1].match(/[ML][^ML]+/g) || []).map((q) => q.slice(1).split(' ').map(Number)), far = w === 390 ? 150 : 240;
+        assert.ok(Math.abs(p[p.length - 1][0] - p[0][0]) <= far + 40, at + ' text far from its tool: ' + g.slice(0, 40)); n++;
+        for (let i = 1; i < p.length; i++) { const m = Math.max(1, Math.ceil(Math.hypot(p[i][0] - p[i - 1][0], p[i][1] - p[i - 1][1]))); for (let j = 0; j <= m; j++) {
+          const x = p[i - 1][0] + (p[i][0] - p[i - 1][0]) * j / m, y = p[i - 1][1] + (p[i][1] - p[i - 1][1]) * j / m;
+          box.forEach((b) => assert.ok(!(x > b[0] + 5 && x < b[2] - 5 && y > b[1] + 4 && y < b[3] - 4), at + ' leader of ' + g.slice(3, 40) + ' through the text at ' + b));
+          if (g.indexOf('data-label-for') > 0 && !M.strings.some((S) => g.indexOf('"' + S.id + '"') > 0)) C.forEach((c) => assert.ok(Math.hypot(c.x - x, c.y - y) > 1.5, at + ' leader of ' + g.slice(3, 40) + ' over the well'));
+        } }
+      });
+    }));
+    assert.ok(n > 200, n + ' leaders');
+  }
+},
+{
+  name: 'TV17 turn rates, no path note lost at a flat turn, no rate from a TVD table', wp: WP, opts: false,
+  run(app, assert) {
+    const D = E().D, well = (l, rows) => TV.withSurvey(TV.build('Turn', 1, [['casing', 'production', 'Casing', TV.P.c958, 0, 12.25, 1000, [['casing', l - 2], ['shoe', 2]]]]), rows), dense = (l, f) => Array.from({ length: l / 100 + 1 }, (_, i) => [i * 100].concat(f(i * 100)));
+    const flat = well(9000, dense(9000, (d) => [d < 1000 ? 0 : Math.min(45, (d - 1000) * 0.03), d < 5000 ? 90 : Math.min(180, 90 + (d - 5000) * 0.03)]));
+    [600, 860, 861, 1000, 1440].forEach((width) => { const a = annots(D.trueView(flat, null, { width }).svg);
+      assert.ok(a.indexOf('build: Build to 45.0\u00b0 / 3.0\u00b0/100 ft') >= 0, width + ' the build note is there: ' + a); assert.ok(a.indexOf('turn: Turn to azimuth 180.0\u00b0 / turn rate 3.0\u00b0/100 ft') >= 0, width + ' 90 degrees in 3,000 ft: ' + a); });
+    assert.ok(annots(D.trueView(well(8000, dense(8000, (d) => [d < 1000 ? 0 : Math.min(60, (d - 1000) * 0.02), d < 1000 ? 0 : Math.min(90, (d - 1000) * 0.03)])), null, { width: 1440 }).svg).indexOf('build: Build to 60.0\u00b0 / 2.0\u00b0/100 ft, turn rate 3.0\u00b0/100 ft') >= 0, 'build and turn');
+    assert.ok(annots(D.trueView(well(10000, [[0, 0, 0], [1000, 0, 0], [2500, 45, 90], [4500, 45, 90], [6500, 45, 180], [8500, 45, 270], [10000, 45, 270]]), null, { width: 1440 }).svg).indexOf('turn: Turn to azimuth 270.0\u00b0 / turn rate 4.5\u00b0/100 ft') >= 0, 'sparse stations: 180 degrees in 4,000 ft');
+    const m = TV.env({ metric: true }).D.trueView(flat, null, { width: 1440 }).svg; assert.ok(m.indexOf('turn rate 2.95\u00b0/30 m') > 0, 'per 30 m');
+    const t = D.trueView(well(8000, null), { tvdAt: (md) => (md < 3000 ? md : 3000 + (md - 3000) * 0.5) }, { width: 1440 }); assert.ok(annots(t.svg).some((x) => /^build: Build to 60\.0/.test(x)) && t.svg.indexOf(DEG100) < 0, 'a kink in a TVD table has no build rate: ' + annots(t.svg));
+  }
+},
+{
+  name: 'TV18 what was done with the survey is said', wp: WP, opts: false,
+  run(app, assert) {
+    const X = TV.env({ metric: true }), M = TV.build('S', 1, [['casing', 'production', 'Casing', TV.P.c958, 0, 12.25, 1000, [['casing', 7998], ['shoe', 2]]]]), D = E().D;
+    const say = (rows) => { const Q = TV.withSurvey(M, rows), r = D.trueView(Q, null, { width: 1440 }), m = X.D.trueView(Q, null, { width: 1440 }); [r, m].forEach((z) => { clean(assert, z, 'survey'); xml(assert, z.svg, 'survey'); z.notes.forEach((t) => assert.ok(z.svg.indexOf(t) > 0, 'printed: ' + t)); }); m.notes.forEach((t) => assert.ok(!TOKEN_RE.test(t), t)); return r; };
+    const drop = say([[0, 0, 0], [3000, 0, 0], [5000, 40, 90], [4000, 20, 90], [8000, 40, 90]]); assert.deepStrictEqual(plain(drop.notes), ['1 survey row not used (MD must rise, inclination 0 to 180\u00b0)']);
+    assert.deepStrictEqual(plain(say([[3000, 30, 200], [8000, 30, 200]]).notes), ['Survey starts at 3,000.00 ft MD: an even build from vertical at surface is assumed']); assert.deepStrictEqual(plain(say([[3000, 0, 0], [8000, 30, 200]]).notes), [], 'a vertical first row assumes nothing');
+    const az = say([[0, 0, null], [3000, 0, null], [5000, 40, 90], [8000, 40, null]]); near(assert, az.vsAzi, 90, 1e-6, 'no turn is made up'); assert.ok(!annots(az.svg).some((t) => /^turn/.test(t))); assert.deepStrictEqual(plain(az.notes), ['Azimuth missing in 1 survey row: the nearest known azimuth is used']);
+    near(assert, say([[0, 0, 0], [3000, 0, 0], [5000, 40, null], [8000, 40, 215]]).vsAzi, 215, 1e-6, 'the next known one, not the north of a vertical row');
+    assert.deepStrictEqual(plain(say([[0, 0, null], [3000, 0, null], [8000, 40, null]]).notes), ['No azimuth in the survey: direction not known, north assumed']);
+    const inc = say([[0, 0, 0], [3000, 30, 90], [5000, null, 90], [8000, 30, 90]]); near(assert, (inc.map.xyOf(8000).x - inc.map.xyOf(3000).x) / inc.scale, 2500, 0.05, 'a blank inclination is not vertical'); assert.ok(/^1 survey row not used/.test(inc.notes[0]));
+  }
+},
+{
+  name: 'TV19 the printed diameter factor and widths that are not to scale', wp: WP, opts: false,
+  run(app, assert) {
+    const D = E().D, M = TV.MODELS.vertical.M, f = (exag) => { const r = D.trueView(M, null, { width: 1000, height: 780, exag }); return [r.exag, /Diameters \u00d7[^\u00b7<]*/.exec(r.svg)[0].trim()]; };
+    [[1, 1, '1'], [1.04, 1, '1'], [1.26, 1.3, '1.3'], [33.4, 33, '33'], [0.01, 0.1, '0.1']].forEach(([x, y, t]) => assert.deepStrictEqual(f(x), [y, 'Diameters \u00d7' + t + ', small pipes and walls drawn thicker'], 'factor ' + x));
+    assert.ok(/, walls drawn thicker$/.test(f(undefined)[1]), 'automatic: outside diameters true, walls not: ' + f(undefined)[1]); assert.strictEqual(f(3000)[1], 'Diameters \u00d73,000', 'large enough: nothing to say');
   }
 },
 {
