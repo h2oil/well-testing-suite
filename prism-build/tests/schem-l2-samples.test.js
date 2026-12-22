@@ -1,7 +1,7 @@
-// Release 6.0 wave 1, lane L2 — the eight sample wells of WTS_schem_lib (docs/WELL-SCHEMATIC-PLAN.md sections 5 and 14 L2; lane fixture
+// Release 6.0 wave 1, lane L2 — the nine sample wells of WTS_schem_lib (docs/WELL-SCHEMATIC-PLAN.md sections 5 and 14 L2; lane fixture
 // _schem-l2.js SAMPLES: keys, titles, units and hand-picked depths).
 //
-//   SW1  eight samples (the wave-0 keys first): each builds a normal, valid model with the plan's mix — four on round metres, one deviated
+//   SW1  nine samples (the wave-0 keys first): each builds a normal, valid model with the plan's mix — four on round metres, one deviated
 //        with its survey, one dual, one well-test string
 //   SW2  D7 in every sample: pipe rows are rows of WTS_tubulars (an OD-only conductor above 20"), tools are placeholders unless a length
 //        was entered, no tool carries a size or a rating; grades from the grade table; rocks from ROCKS
@@ -10,6 +10,8 @@
 //   SW4  lines end at a tool of their kind; the dual, the gas-lift, the pump and the test string read as a completion engineer expects
 //   SW5  the deviated sample: the survey is carried in feet, ctx() reads TVD and inclination by minimum curvature (checked here by a
 //        second, independent calculation at every station), null without the survey engine
+//   SW7  I-9, a velocity string inside the tubing (plan section 19.12): rows and depths by hand, what the engine says of it with volumes worked out here, notes only,
+//        sent to Well Performance without a question; the template and fits() on that well
 //   SW6  every sample draws in both themes without a NaN, an undefined or an Infinity
 'use strict';
 
@@ -42,11 +44,11 @@ function mcTvd(rows) {
 
 module.exports = [
   {
-    name: 'SW1 eight samples, the wave-0 keys first: normal valid models; four on round metres, one deviated, one dual, one well-test string',
+    name: 'SW1 nine samples, the wave-0 keys first: normal valid models; four on round metres, one deviated, one dual, one well-test string',
     wp: WP, opts: false,
     run(app, assert) {
       const E = engines({ files: ALL }), L = E.L, S = E.S, ks = Object.keys(L.SAMPLES);
-      assert.deepStrictEqual(ks, Object.keys(L2.SAMPLES), 'the eight sample keys, in order');
+      assert.deepStrictEqual(ks, Object.keys(L2.SAMPLES), 'the nine sample keys, in order');
       ks.forEach((k) => {
         const smp = L.SAMPLES[k], fx = L2.SAMPLES[k];
         assert.strictEqual(smp.key, k); assert.strictEqual(smp.name, fx.title); assert.strictEqual(smp.units, fx.units); assert.ok(smp.desc && smp.desc.length <= 120, k + ' desc');
@@ -90,7 +92,10 @@ module.exports = [
             }
             assert.ok(r.lenNom === true || ['tcp'].includes(r.kind), tag + ': ' + r.kind + ' is a placeholder unless its length was entered');
             if (r.lenNom) assert.strictEqual(r.len_ft, e.len_ft, tag + ': ' + r.kind + ' placeholder length');
-            ['od_in', 'id_in', 'wt_ppf', 'rating_psi', 'sealBore_in'].forEach((f) => assert.ok(!(f in r), tag + ': ' + r.kind + ' has no ' + f));
+            // I-9 only: the bores of the tools of its Tubing, each said to be an example value in the note of the row (the pup joint has the bore of the tubing)
+            const ex = k === 'i9' && s.name === 'Tubing' && r.kind !== 'guide';
+            if (ex) { assert.strictEqual(r.id_in, r.kind === 'pup' ? L2.SAMPLES.i9.pupId : L2.SAMPLES.i9.bore, tag + ': ' + r.kind + ' bore'); assert.strictEqual(r.note, r.kind === 'pup' ? undefined : 'Example value', tag + ': ' + r.kind + ' note'); }
+            ['od_in', 'id_in', 'wt_ppf', 'rating_psi', 'sealBore_in'].forEach((f) => assert.ok((ex && f === 'id_in') || !(f in r), tag + ': ' + r.kind + ' has no ' + f));
             if (r.state) assert.ok((e.states || []).includes(r.state), tag + ': state ' + r.state);
           });
         });
@@ -195,7 +200,7 @@ module.exports = [
       const td = Math.max(...M.strings.map((s) => plain(E.S.depths(M)).byString[s.id].bot)); assert.ok(cx.tvdAt(td) < td - 1500, 'a deviated well: TVD well short of MD at TD');
       // the engine is read at call time: without it there is no TVD (the drawing then reads MD)
       assert.strictEqual(engines({ files: FILES }).L.SAMPLES.d4.ctx(), null);
-      ['a1', 'b2', 'c3', 'e5', 'f6', 'g7', 'h8'].forEach((k) => assert.ok(!L.SAMPLES[k].survey && !L.SAMPLES[k].ctx, k + ' is vertical'));
+      ['a1', 'b2', 'c3', 'e5', 'f6', 'g7', 'h8', 'i9'].forEach((k) => assert.ok(!L.SAMPLES[k].survey && !L.SAMPLES[k].ctx, k + ' is vertical'));
     },
   },
   {
@@ -213,6 +218,35 @@ module.exports = [
           });
         });
       });
+    },
+  },
+  {
+    name: 'SW7 I-9, a velocity string inside the tubing: rows and depths, the fit, the liquid volumes and the clearances by hand, notes only, sent without a question; fits() on that well',
+    wp: WP, opts: false,
+    run(app, assert) {
+      const E = engines({ files: ALL.concat(['49-calc-schem-checks.js', '49-calc-wp-model.js']) }), L = E.L, S = E.S, fx = L2.SAMPLES.i9, M = plain(L.SAMPLES.i9.build());
+      const [tb, vs] = M.strings.filter((s) => s.role === 'tubing'), { D, out } = rowTops(S, M), at = {};
+      assert.deepStrictEqual([tb.name, vs.in, vs.name, tb.in], [fx.inside.host, tb.id, 'Velocity string', undefined]);
+      out[tb.id].forEach(({ r, top }) => { at[r.kind] = at[r.kind] === undefined ? top : at[r.kind]; });
+      Object.keys(fx.tools).forEach((k) => assert.strictEqual(at[k], fx.tools[k], k + ' top')); assert.strictEqual(D.byString[tb.id].bot, fx.tubingBot);
+      assert.deepStrictEqual(fx.boreRows.map((k) => tb.rows.filter((r) => r.kind === k)[0].id_in), [2.75, 2.75, 2.75, 2.75]);
+      // hang-off 6 ft at 400; from the end 9,080: mule shoe 2, one joint 31, nipple 2
+      assert.deepStrictEqual(out[vs.id].map(({ r, top }) => [r.kind, top]), [['hangpack', 400], ['tubing', 406], ['nipple', 9045], ['tubing', 9047], ['muleshoe', 9078]]); assert.strictEqual(D.byString[vs.id].bot, fx.inside.bot);
+      assert.deepStrictEqual([M.perfs.map((p) => [p.top_ft, p.bot_ft]), M.plugs[0].top_ft], [fx.perfs, fx.pbtd]);
+      const q = plain(S.innerOf(M, vs.id)), cap = (d) => 0.000971426 * d * d, L0 = 9080 - 400, V = q.vol;
+      assert.deepStrictEqual([q.hang.how, q.toTopPerf_ft, q.belowHost_ft, q.valves, q.fit.verdict, q.fit.unknown, q.fit.noOd.length], ['sealed', 9200 - 9080, 0, [], 'noSize', [], 3]);
+      [[V.in_bbl, cap(1.61) * L0, 21.857], [V.ann_bbl, (cap(2.992) - cap(1.9)) * L0, 45.044], [V.above_bbl, cap(2.992) * 400, 3.479], [V.below_bbl, cap(2.992) * 40, 0.348], [V.metal_bbl, (cap(1.9) - cap(1.61)) * L0, 8.583], [V.host_bbl, cap(2.992) * 9120, 79.310]]
+        .forEach(([got, want, printed], i) => { near(assert, got, want, 2e-4, 'volume ' + i); near(assert, got, printed, 6e-4, 'as in the plan ' + i); });
+      near(assert, V.liquid_bbl, V.host_bbl - V.metal_bbl, 1e-9, 'liquid'); near(assert, V.liquid_bbl, 70.727, 6e-4, 'liquid as in the plan');
+      const f = plain(S.fitAt(M, vs.rows[1].id)); assert.strictEqual(f.verdict, 'passes'); near(assert, f.clearId_in, 2.75 - 1.9, 1e-9, 'pipe clearance');
+      const ck = plain(S.checks(M, S.ctxOf(M))); assert.deepStrictEqual(ck.filter((c) => c.sev !== 'note'), [], 'notes only'); assert.deepStrictEqual(ck.filter((c) => /^INNER/.test(c.code)).map((c) => c.code), ['INNER_END']);
+      const w = plain(S.wp.exportTo(M)); assert.ok(w.ok, JSON.stringify(w.error)); assert.ok(w.said.some((t) => /^The flow is up Velocity string/.test(t)), w.said.join(' '));
+      // fits(): the string that is there, a new one named by its host, one that is too wide, and a well with two hosts
+      const fit = (o) => plain(L.fits('velocity', M, o));
+      assert.ok(fit({ sid: vs.id }).ok); assert.strictEqual(fit({ sid: tb.id, od_in: 1.9, bottom_ft: 9080, top_ft: 400 }).code, 'OVERLAP', 'a second one at the same depths');
+      const M0 = plain(S.op.removeString(M, vs.id).M); assert.ok(plain(L.fits('velocity', M0, { sid: tb.id, od_in: 1.9, bottom_ft: 9080, top_ft: 400 })).ok, 'a new one in the tubing named');
+      assert.ok(fit({ sid: vs.id }).notes.some((t) => /0\.85/.test(t) && !/not checked through/.test(t)), 'the clearance, every bore known: ' + fit({ sid: vs.id }).notes);
+      assert.strictEqual(plain(L.fits('velocity', M0, { host: tb.id, od_in: 2.875, bottom_ft: 9080 })).code, 'TOO_WIDE'); assert.strictEqual(plain(L.fits('velocity', plain(L.SAMPLES.e5.build()), { od_in: 1.9 })).code, 'NO_TUBING', 'the dual well: say which string');
     },
   },
 ];

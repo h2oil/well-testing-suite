@@ -1094,7 +1094,8 @@
     // pipe fills the gaps. Strings: casing [{kind, name, type, od, wt, grade, jt, top, shoe, hole, toc, float, pipe}] (a conductor larger
     // than 20" has its OD only); inner [{kind, name, type, od, wt, grade, jt, bottom | 'last', items}] where an item is [entry key | a pipe
     // run {pipe:<entry key>, len}, top depth | '+' (right below the item before) | '^' (right above the item after) | 'end', {more}].
-    // more: len (an entered length), state, note, pen, opts, line {kind, name, side, ch}.
+    // more: len (an entered length), state, note, pen, id (an entered bore, an example value with its note), opts, line {kind, name, side, ch}. inner[].in =
+    // the index of the inner entry it hangs inside (an earlier one), with top = the depth it hangs at (plan section 19.12).
     function _make(spec) {
         var S = G.WTS_schem, T = G.WTS_tubulars;
         if (!S || typeof S.normalize !== 'function' || typeof S.blank !== 'function' || !T) return null;
@@ -1126,10 +1127,13 @@
             if (fs) s.rows.push({ id: id('r'), kind: 'shoe', name: ENTRIES.shoe.name, len_ft: fs, lenNom: true });
             M.strings.push(s);
         });
+        var inner = [];
         (spec.inner || []).forEach(function (t) {
             if (!ok) return;
             var p = pipeOf(t, t.pipe || t.type); if (!p) return;
-            var s = { id: id('s'), role: 'tubing', kind: t.kind || 'tubing', name: t.name || 'Tubing', top_ft: 0, pipe: p, hole_in: null, toc_ft: null, rows: [] };
+            var s = { id: id('s'), role: 'tubing', kind: t.kind || 'tubing', name: t.name || 'Tubing', top_ft: u(t.top || 0), pipe: p, hole_in: null, toc_ft: null, rows: [] };
+            if (typeof t.in === 'number') { if (!inner[t.in]) { ok = false; return; } s.in = inner[t.in].id; }
+            inner.push(s);
             var its = t.items.map(function (it) {
                 var x = it[2] || {}, isPipe = _isObj(it[0]), e = isPipe ? null : entry(it[0]), L = isPipe ? u(it[0].len) : (x.len != null ? u(x.len) : (e ? e.len_ft : 1));
                 return { it: it, x: x, isPipe: isPipe, e: e, len: L, top: typeof it[1] === 'number' ? u(it[1]) : null, at: it[1] };
@@ -1156,6 +1160,7 @@
                     r = { id: id('r'), kind: q.it[0], name: q.e.name, len_ft: q.len };
                     if (q.x.len == null) r.lenNom = true;
                     ['state', 'note', 'pen'].forEach(function (f) { if (q.x[f] != null) r[f] = q.x[f]; });
+                    if (_fin(q.x.id)) r.id_in = q.x.id; else if (q.x.id === 'pipe') r.id_in = p.id_in;
                     var opts = {};
                     if (_isObj(q.e.opts)) Object.keys(q.e.opts).forEach(function (f) { opts[f] = q.e.opts[f]; });
                     if (_isObj(q.x.opts)) Object.keys(q.x.opts).forEach(function (f) { opts[f] = q.x.opts[f]; });
@@ -1258,6 +1263,22 @@
                     ['testpkr', 11200], ['portedsub', '+'], ['gunrel', '^'], ['shock', '^'], ['firinghead', '^'], ['tcp', 11300, { len: 60, note: 'Gun length from the planned interval.' }], ['bullplug', '+']] }],
         perfs: [[11300, 11360, 'Test interval', 'planned']], plugs: [['pbtd', 11750, 'PBTD']],
         forms: [['Seal shale', 11150, 'shale'], ['Test sand', 11280, 'sand'], ['Base shale', 11420, 'shale']], marks: [['Liner top', 10200]] };
+    // I-9: a string inside the tubing. The bores of the tools are example values, said in the note of each row; the pup joint has the bore of the tubing
+    var BORE_EX = function (more) { return Object.assign({ id: 2.75, note: 'Example value' }, more || {}); };
+    var SPEC_I = { name: 'Example well I-9', units: 'ft', elev: 420, gl: 402, surface: 'tree', notes: [NOTE_EX, 'Velocity string inside the tubing; the tool bores of the tubing are example values.'],
+        casing: [
+            { kind: 'conductor', name: 'Conductor', type: 'casing', od: 20, wt: 94, grade: 'K55', jt: 40, shoe: 150, hole: 26, toc: 0 },
+            { kind: 'surface', name: 'Surface casing', type: 'casing', od: 13.375, wt: 68, grade: 'K55', jt: 40, shoe: 1800, hole: 17.5, toc: 0 },
+            { kind: 'production', name: 'Production casing', type: 'casing', od: 7, wt: 29, grade: 'L80', jt: 40, shoe: 9600, hole: 8.5, toc: 6000, float: true }
+        ],
+        inner: [
+            { kind: 'tubing', name: 'Tubing', type: 'tubing', od: 3.5, wt: 9.3, grade: 'L80', jt: 31, bottom: 9120,
+                items: [['thanger', 0, BORE_EX()], ['pup', '+', { id: 'pipe' }], ['sssv', 300, BORE_EX(CTL())], ['packer', 9000, BORE_EX()], ['nipple', 9060, BORE_EX()], ['guide', 'end']] },
+            { kind: 'tubing', name: 'Velocity string', type: 'tubing', in: 0, top: 400, od: 1.9, wt: 2.9, grade: 'L80', jt: 31, bottom: 9080,
+                items: [['hangpack', 400], ['nipple', '^'], [{ pipe: 'tubing', len: 31 }, '^'], ['muleshoe', 'end']] }
+        ],
+        perfs: [[9200, 9260, 'Zone 1']], plugs: [['pbtd', 9500, 'PBTD']],
+        forms: [['Cap shale', 9100, 'shale'], ['Gas sand', 9180, 'sand']] };
     function _surveyCtx(rows) {
         var W = G.WTS_wellbore;
         if (!W || typeof W.surveyMC !== 'function') return null;
@@ -1284,7 +1305,8 @@
         e5: _sample('e5', SPEC_E, 'ft', 'Dual completion: a long and a short string producing two zones', _make),
         f6: _sample('f6', SPEC_F, 'm', 'Producer on an electric submersible pump', _make),
         g7: _sample('g7', SPEC_G, 'ft', 'Gas lift with side-pocket mandrels', _make),
-        h8: _sample('h8', SPEC_H, 'ft', 'Offshore drill-stem test with tubing-conveyed guns on drill pipe', _make)
+        h8: _sample('h8', SPEC_H, 'ft', 'Offshore drill-stem test with tubing-conveyed guns on drill pipe', _make),
+        i9: _sample('i9', SPEC_I, 'ft', 'Gas producer with a velocity string inside the tubing, hung below the safety valve', _make)
     };
 
     // ── rock types ─────────────────────────────────────────────────────────────────────────────────────────

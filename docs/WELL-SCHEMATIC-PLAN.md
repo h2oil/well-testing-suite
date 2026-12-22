@@ -1406,7 +1406,7 @@ shapes of 19.3 are built as written; the phrases of 19.11 are in the fixture key
 - The new verdict `partial` needs its colour and word on the page (`VERDICT_WORDS.partial`).
 - Not built here: drawings, commands, page, sheet and exports, example i9, the commit of step 10 with INW2b and INW6, the flag.
 
-### 19.17 Record of the drawings (step 5; 2026-12-22)
+#### 19.16 D — drawings (step 5; 2026-12-22)
 
 Files: `49-calc-schem-draw.js`, `49-calc-schem-true.js`. Tests: `schem-inner-draw` (IND1 to IND8); `schem-inner-identity` (INN9) now lists the picture of SC11B too. The symbol files did not change.
 
@@ -1426,3 +1426,30 @@ Files: `49-calc-schem-draw.js`, `49-calc-schem-true.js`. Tests: `schem-inner-dra
 | New optional keys | `legend().inside: true`, `probe().strings[].inside`; label type `inner` |
 
 For the page and sheet lanes: `_probeText` says "inside <host>" from `probe().strings[].inside`; `49-calc-schem-sheet.js` shows the legend only when it has rocks, lines, perforations or barriers, and needs `|| has.inside`.
+
+#### 19.16 W — typed commands and example I-9 (steps 6 and 9; 2026-12-22)
+
+Files: `49-calc-schem-cmd.js`, `40-calc-schem-lib.js` (example I-9, `_make`). Tests: `schem-inner-cmd` (INX1 to INX8, lane phrases in `tests/_schem-inner-cmd.js`), `schem-l2-samples` SW7; sample lists in `schem-lib` LB1,
+`schem-l2-samples`, `schem-int-w1` IW4, `schem-l5-text` L5X3 and `schem-page` SP2. The template, its hang-off part and `fits()` were already right (engine half); SW7 checks them on I-9.
+
+| Point | Built |
+|---|---|
+| Feature flag | With `velocityTemplate` off no line makes a string inside the tubing, nothing of it is suggested and `HELP` does not name it (`HELP` is read through a getter). A string that is stored already can be changed, named and pulled. The description of such a well needs the flag to be typed again. Example I-9 is in the list whatever the flag says |
+| Phrase 13 "tubing to 7500" | On A-1 the end of the Tubing cannot go to 7,500 ft: its packer stands at 7,510 ft (`WOULD_CUT`, rule 4.3, as without the string inside). The refusal names the rows of the Tubing, never the velocity string; "tubing to 7700" is the phrase that works (INX5). The fixture keeps its text |
+| End of the string (12, open item of the engine half) | The deepest run longer than 2.5 joints gives or takes the length, so the nipple and the shoe at the end go with the end, and an end much shallower works. Without such a run: `setBottom`. An end that would cut through that run is `WOULD_CUT` |
+| Top of the string | The end stays in both modes. A tubing hanger is exchanged for a hang-off packer when the top goes down from the wellhead, and the other way round; `hang open / sealed / none` exchanges the item. Said in the preview |
+| "add" | Makes a new string, as for casing ("add", "new", "another", "second"); "run", "hang" and no verb change the one that is there |
+| Two strings of that kind (dual well) | The name wins; when the current tab is on, or around, another one of that kind, it is `AMBIGUOUS`. "inside STRING" says which |
+| Coiled tubing | Never takes a bore or a weight from the pipe table, also for a listed size (1.9 in jointed pipe has another bore). A size in mm is kept as typed, not rounded to a 64th of an inch |
+| Coiled tubing "from D" without "hang" | `AMBIGUOUS`: a job runs from the wellhead, a string hung at a depth stays in the well; both phrases are given |
+| "at D" alone, two sizes with an x, a wall | Questions. "at D" is the top when the line says hang or gives the end |
+| A size that does not fit after a change | Refused too (`BAD_LEN`); a string that was too wide before can still be changed |
+| A closed valve or a plug on the way | Added, and the text of `INNER_BLOCKED` is a note of the preview (the plan refuses only a size) |
+| Depths | Also "below the valve", "100 ft above the top perforation", "to the bottom of the tubing" |
+| "the tubing" after its removal | A string that still starts with its hang-off is never taken for the tubing: a new one starts. In wells without `in` "tubing to" and "string to" keep the target they had, whatever the name of the string (INX4b) |
+| An item at a depth of the tubing only, with the string inside as the current tab | A question ("on string 5" or "on string 6"): below its end the item would have lengthened the string inside (19.8 has the rule for a drop) |
+| Refusals | Final: no other form of the grammar makes something else of the line (before, "1.9 tubing inside the tubing at 330 ft" put a joint of 1.9 in pipe on the production tubing) |
+| Raise, lower, move the velocity string | A question: it has two depths |
+| Capillary | "capillary line to ROW" was not read; it is now a chemical injection line |
+| `describe` | As 19.11, always with `hang none`; "new inner string" for a second one; the bare run of a job string is a line of its own, so a string that is too wide comes back |
+| Suggestions | At most eight, so "sample " shows the first eight of nine examples |
