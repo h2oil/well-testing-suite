@@ -520,7 +520,14 @@
         if (touch) { L0.pick = { src: e ? 'e:' + key : v }; _paint(a); _show(); return; }
         _insert(a, src, false);
     }
-    function _show() { var b = L0.root ? L0.root.querySelector('[data-b="pane"]') : null; if (b && typeof b.scrollIntoView === 'function') { try { b.scrollIntoView({ block: 'nearest' }); } catch (e) { /* a convenience */ } } }
+    // into view, below the sticky toolbar as high as it is now
+    function _into(el, block) {
+        var d = _doc(), tb = d ? d.getElementById('wsb_tb') : null;
+        if (!el || typeof el.scrollIntoView !== 'function') return;
+        if (el.style) el.style.scrollMarginTop = ((tb && tb.offsetHeight) || 0) + 12 + 'px';
+        try { el.scrollIntoView({ block: block || 'nearest' }); } catch (e) { /* a convenience */ }
+    }
+    function _show(q) { _into(L0.root ? (q && L0.root.querySelector(q)) || L0.root.querySelector('[data-b="pane"]') : null, q ? 'start' : 'nearest'); }
     function _depthOf(a, text) { var q = a.fmt.qty(String(text || '').trim(), 'length'); return q && q.cat === 'length' && _fin(q.v) && q.v >= 0 ? q.v : null; }
     var BAD_DEPTH = 'Give the depth as a number, with its unit if you like (m or ft).', MAX_FT = 60000;
     function _pipeGo(a) {
@@ -573,7 +580,7 @@
         if (bot === null || bot !== bot) return _say(a, 'tpl', BAD_DEPTH);
         var r = _tplDry(a, id, bot);
         if (!r.ok) { L0.ask = null; return _say(a, 'tpl', r.error.text); }
-        if (s.rows.length && !sure) { L0.ask = { t: 'tpl', id: id }; _paint(a, ['pane']); _show(); return; }
+        if (s.rows.length && !sure) { L0.ask = { t: 'tpl', id: id }; _paint(a, ['pane']); _show('.wsb-l-ask'); return; }
         L0.ask = null; L0.pane = '';
         a.commit(r, 'Template ' + _tplName(id) + ' on ' + s.name);
     }
@@ -643,7 +650,7 @@
         if (el && el.getAttribute('data-list')) return;
         var b = L0.root ? L0.root.querySelector('.wsb-l-cat[data-v="' + v + '"]') : null, ls = b ? b.closest('.wsb-l-list') : null;
         if (b && ls && _fin(b.offsetTop)) ls.scrollTop = Math.max(0, b.offsetTop - 4);
-        if (_narrow() && b && typeof b.scrollIntoView === 'function') { try { b.scrollIntoView({ block: 'nearest' }); } catch (e) { /* a convenience */ } }
+        if (_narrow()) _into(b, 'start');
     }
     function _at(a) {
         var src = L0.pick ? _source(L0.pick.src) : null, md = _depthOf(a, _f('at', '')), r;
@@ -757,7 +764,7 @@
         '#wsb_root .wsb-l-t[data-drag],#wsb_root .wsb-l-e[data-drag]{cursor:grab}#wsb_root .wsb-l-t:hover,#wsb_root .wsb-l-e:hover{border-color:var(--border-light);background:var(--bg3)}#wsb_root .wsb-l-t[aria-expanded="true"]{border-color:var(--accent)}',
         '#wsb_root .wsb-l-t i{font-style:normal}#wsb_root .wsb-lib svg{display:block;flex:0 0 auto;pointer-events:none}',
         '#wsb_root .wsb-l-w{font-size:11.5px;line-height:1.35;color:var(--text2);margin:7px 0}',
-        '#wsb_root .wsb-l-p{border:1px solid var(--border-light);border-radius:8px;background:var(--bg1);padding:8px 9px;margin:0 0 8px;scroll-margin-top:130px}#wsb_root .wsb-l-tpl{max-height:min(62vh,600px);overflow-y:auto;overscroll-behavior:contain;-webkit-overflow-scrolling:touch}#wsb_root .wsb-l-none{display:none}',
+        '#wsb_root .wsb-l-p{border:1px solid var(--border-light);border-radius:8px;background:var(--bg1);padding:8px 9px;margin:0 0 8px}#wsb_root .wsb-l-tpl{max-height:min(62vh,600px);overflow-y:auto;overscroll-behavior:contain;-webkit-overflow-scrolling:touch}#wsb_root .wsb-l-none{display:none}',
         '#wsb_root .wsb-l-h{display:flex;justify-content:space-between;align-items:center;gap:6px;font-size:12.5px;color:var(--text);margin-bottom:7px}',
         '#wsb_root .wsb-l-x,#wsb_root .wsb-l-m{font:inherit;font-size:15px;line-height:1;color:var(--text2);background:transparent;border:1px solid transparent;border-radius:6px;min-width:28px;min-height:28px;cursor:pointer}#wsb_root .wsb-l-x:hover,#wsb_root .wsb-l-m:hover{border-color:var(--border-light);color:var(--text)}',
         '#wsb_root .wsb-l-2{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:7px;align-items:start}#wsb_root .wsb-l-c{flex-direction:column;align-items:stretch;margin:0 0 6px}#wsb_root .wsb-l-c .wsb-btn{text-align:left}',
@@ -791,7 +798,7 @@
         if (rowId) a.select([rowId]);
         L0.pane = ''; L0.pick = null; L0.open = true; _paint(a);
         var q = L0.root ? L0.root.querySelector('[data-k="libq"]') : null;
-        if (q) { try { q.focus(); if (typeof q.scrollIntoView === 'function') q.scrollIntoView({ block: 'nearest' }); } catch (e) { /* a convenience */ } }
+        if (q) { try { q.focus(); } catch (e) { /* a convenience */ } _into(q); }
         return !!q;
     };
     mod.openPane = function (a, name) { L0.pane = /^(pipe|asm|tpl|line)$/.test(name) ? name : ''; L0.pick = null; L0.ask = null; L0.note = null; _paint(a); _show(); return L0.pane; };
