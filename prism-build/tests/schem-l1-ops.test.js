@@ -256,7 +256,7 @@ module.exports = [
       // vertical to 1,000 ft, then 0° → 90° over 1,000 ft: radius 1000 / (π / 2) = 636.6198 ft; TVD at 2,000 ft = 1000 + R; at 1,500 ft the
       // hole is at 45°: TVD = 1000 + R sin 45°
       const R = 1000 / (Math.PI / 2), c = S.ctxFromSurvey([[0, 0, 0], [1000, 0, 0], [2000, 90, 0]]);
-      assert.deepStrictEqual(Object.keys(c), X.ctx); assert.strictEqual(c.kind, 'mc'); assert.ok(X.ctxKinds.includes(c.kind));
+      assert.deepStrictEqual(Object.keys(c), X.ctx.concat(X.ctxMc)); assert.strictEqual(c.kind, 'mc'); assert.ok(X.ctxKinds.includes(c.kind));
       near(assert, c.tvdAt(500), 500, 'vertical part', 1e-9); near(assert, c.tvdAt(2000), 1000 + R, 'end of the build', 1e-6);
       near(assert, c.tvdAt(1500), 1000 + R * Math.sin(Math.PI / 4), 'half way', 1e-6); near(assert, c.incAt(1500), 45, 'inclination half way', 1e-6);
       assert.strictEqual(c.tdMd, 2000);
@@ -304,6 +304,8 @@ module.exports = [
       };
       // 1 the wave-0 catalogue: no collar entry, the float collar is known by its kind word (fallback)
       let E = L1.load(), S = E.S;
+      // (wave-1 merge: the full catalogue has the float collar; it is taken out here to test the kind-word fallback)
+      assert.strictEqual(E.L.entry('collar').floatEq, true, 'the real entry carries the flag'); delete E.L.ENTRIES.collar;
       assert.strictEqual(E.L.entry('collar'), null, 'no collar entry in this catalogue');
       assert.strictEqual(S.kindInfo('collar', 'casing').endItem, false, 'a float collar is no END_NOT_LAST end item');
       assert.ok(ST.CASES.length >= 6);
@@ -313,9 +315,8 @@ module.exports = [
         const bad = plain(S.checks(r.M)).filter((k) => k.code === 'END_NOT_LAST' || (k.code === 'FLOAT_POS' && c.base !== 'T3')).map((k) => k.key);
         assert.deepStrictEqual(bad, [], c.id + ': no end-item check on the result');
       });
-      // 2 with catalogue entries in the wave-1 shape (floatEq:true, the collar symbol): the same rows
+      // 2 with the catalogue as it is (floatEq:true, the collar symbol): the same rows
       E = L1.load(); S = E.S;
-      E.L.ENTRIES.collar = { key: 'collar', cat: 'casingacc', name: 'Float collar', abbr: 'FCL', syn: ['float collar'], sym: 'collar', len_ft: 2, roles: ['casing'], fields: [], floatEq: true };
       ST.CASES.forEach((c) => check(S, c, c.id + ' (floatEq)'));
       // 3 an entry that says it is no float equipment: D-b as before (the last free run above the shoe is the shoe-track joint)
       E = L1.load(); S = E.S;

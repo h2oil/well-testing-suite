@@ -11,7 +11,7 @@
 //   message text) are read at call time; the engine also runs without them.
 //
 // PUBLIC API (window.WTS_schem — merged onto the namespace, never replaced: 49-calc-schem-checks.js extends the same object)
-//   VERSION '1.0.0'   CAP_BYTES 400000   EPS 1e-6   FEATURES {sheet, shop, pictures, qr, wpSend, fullscreen} (plan D12)
+//   VERSION '1.0.0'   CAP_BYTES 400000   EPS 1e-6   FEATURES {sheet, shop, pictures, qr, wpSend, fullscreen, velocityTemplate} (plan D12)
 //   blank(o) → M                     o = {ref, doc, view, sheet} patches
 //   normalize(M) → {M, fixes:[{code, text}]}    a NEW cleaned model; idempotent; never throws
 //   validate(M) → {ok, errors:[{code, text}], warnings:[{code, text}]}   = what normalize would have to repair
@@ -27,6 +27,7 @@
 //   codes(M) → {<rowId>: 'PKR1'}   the entry's abbr (else the initials of its name) + an ordinal per code within the string (D-u)
 //   kindInfo(kind, role) → {kind, name, sym, cat, pipe, end, endItem, topItem, packer, dualPacker, seals, nipple, xover, pup, collar, shoe,
 //     endOfLine, roles, len_ft, known}   what a row kind is (catalogue entry + the drawing's symbol info), for rule 2, the checks, the page
+//   endAssembly(s) → how many rows at the end of a string stay last when rule 2 or setBottom adds pipe (its end items; a casing shoe track)
 //   perfNames(M) → {<perfId>: 'P1'}  perforation names by depth (P1 the shallowest)
 //   op.<name>(M, …, opts) → {ok:true, M:<new>, sel:[ids], notes:[{code, text, ids, by_ft}]} | {ok:false, error:{code, text}}
 //     never mutates its input; the returned model is normalized; text is plain, under 300 characters, numbers through opts.fmt.
@@ -47,7 +48,12 @@
 //     addForm / updateForm / removeForm (a top inside an entered interval splits it; touching neighbours stay touching; a removed formation
 //     gives its interval to the touching one above, else below), addMark / …, addLine / …
 //     setRef(M, patch)   setDoc   setView   setSheet
-//     applyLayout(M, key, o)   applyTemplate(M, sid, key, {bottom_ft})   (catalogue data, or a function of it; a tubing string takes the template's work / production kind, KIND_SET)   insertAssembly(M, sid, i, rows, tag, {mode})
+//     setSurvey(M, {rows, source} | rows | null)   the well path (plan section 18): rows {md_ft, inc_deg, azi_deg | null} or [md, inc, azi],
+//       MD rising, up to 2,000; a row that cannot be used is refused with its number (nothing is dropped or sorted without a word); a blank
+//       azimuth stays blank (null): surveyRows says what is used for it. null, or no rows, removes the survey
+//   surveyRows(rows) → {rows:[[md, inc, azi]], noAzi, anyAzi}   the one rule for a blank azimuth (ctxFromSurvey and the True view read it): an
+//     inclined station takes the azimuth of the inclined station before it, else of the first one below it, else north; noAzi counts them
+//     applyLayout(M, key, o)   applyTemplate(M, sid, key, {bottom_ft})   (a template behind a feature flag that is off is refused, BAD_KIND; catalogue data, or a function of it; a tubing string takes the template's work / production kind, KIND_SET)   insertAssembly(M, sid, i, rows, tag, {mode})
 //     49-calc-schem-checks.js adds op.spaceOut and op.setSurface
 //   store.KEY 'wts_schematic'   store.read() → M | null (never writes)   store.write(M, {reason}) → {ok, bytes} | {ok:false, error}
 //     write(null) removes the record; write(null, {raw}) puts back exactly a text the key held before (Undo of a replaced record the app
@@ -60,7 +66,7 @@
 //   string bottom stay. No such run: the rows below move down (PUSHED). Rows removed or shortened by L give it to the free run
 //   directly below the gap, else directly above it, else the nearest free run below (the rows between slide up, SLID), else the rows
 //   below move up (PUSHED); never a run further above. Mode push: nothing is given or taken, the rows below move by L (PUSHED).
-//   1 above the string top → OUT_ABOVE          2 below the bottom → the end items that end the string (symbol info end:'bot', else
+//   1 above the string top → OUT_ABOVE          2 below the bottom → the end items that end the string (catalogue end:'bot', else
 //   guide / shoe / bull plug / mule shoe / a float shoe on casing; plan section 17.2 (9)) stay last — on a casing string the whole shoe
 //   track, from the uppermost float or landing collar (catalogue floatEq) when only float equipment, end items and pipe runs lie below it: above them the last row is
 //   lengthened when it is a free run of S.pipe's spec, else a run of S.pipe is added; the item goes in after it and the end items move
@@ -90,7 +96,7 @@
     var LINE_KINDS = ['hyd', 'elec', 'fibre', 'chem'], LINE_SIDE = ['L', 'R'], LINE_CLAMP = ['cross', 'mid', 'both', 'none'];
     var PAPERS = ['A4', 'A3', 'Letter', 'Tabloid'], LABELS = ['tools', 'all', 'off'], LINE2 = ['md', 'size', 'tvd', 'len', 'rating', 'none'];
     var SCALES = ['fit', 'true'], THEMES = ['auto', 'dark', 'paper'], SHEET_PARTS = ['rows', 'casing', 'lines', 'rock', 'notes', 'checks'];
-    var VIEW_BOOL = ['shoes', 'marks', 'rock', 'barriers', 'keep', 'numbers', 'tvd'], SURFACE_KINDS = ['tree', 'flowhead', 'bop', 'subsea'];
+    var VIEW_BOOL = ['shoes', 'marks', 'rock', 'barriers', 'keep', 'numbers', 'tvd', 'planInset'], MODES = ['simple', 'true'], SURVEY_SRC = ['typed', 'pasted', 'wellperf'], SURFACE_KINDS = ['tree', 'flowhead', 'bop', 'subsea'];
     var REV_STATUS = ['Draft', 'For review', 'Approved', 'As built'];       // plan section 14 (L1): the statuses of an issued revision
     var SPEC_KEYS = ['kind', 'od_in', 'id_in', 'wt_ppf', 'grade', 'conn', 'jt_ft'];      // a pipe run's spec (plan v2 rule 8 and rule 2)
     var KIND_RE = /^[A-Za-z][A-Za-z0-9_-]{0,31}$/, ID_RE = /^[a-z][0-9]{1,9}$/, FIELD_RE = /^[A-Za-z][A-Za-z0-9_]{0,23}$/;
@@ -101,7 +107,7 @@
     ['id', 'kind', 'name', 'len_ft', 'note', 'barrier', 'lenNom', 'opts', 'lens_ft', 'count'].concat(ROW_NUM, ROW_TEXT).forEach(function (k) { ROW_KNOWN[k] = 1; });
     var PIPE_NUM = ['od_in', 'id_in', 'wt_ppf', 'jt_ft'], PIPE_TEXT = ['grade', 'conn'];
     var PIPE0 = { tubing: 1, casing: 1, liner: 1 };                       // pipe-run kinds when the catalogue is not loaded
-    var MAX = { rows: 2000, strings: 40, items: 500, joints: 2000, notes: 60 };
+    var MAX = { rows: 2000, strings: 40, items: 500, joints: 2000, notes: 60, survey: 2000 };
 
     function _fin(v) { return typeof v === 'number' && isFinite(v); }
     function _own(o, k) { return Object.prototype.hasOwnProperty.call(o, k); }
@@ -130,9 +136,9 @@
     function _defRef() { return { datum: 'RKB', name: '', elev_ft: null, gl_ft: null, water_ft: null, offshore: false }; }
     function _defDoc() { return { title: '', no: '', by: '', chk: '', app: '', status: '', notes: [] }; }
     function _defSheet() { return { paper: 'A4', land: false, parts: { rows: true, casing: true, lines: true, rock: true, notes: true, checks: true } }; }
-    function _defView() { return { labels: 'tools', line2: 'md', shoes: true, marks: true, rock: true, scale: 'fit', barriers: false, theme: 'auto', keep: true, numbers: true, tvd: false }; }
+    function _defView() { return { labels: 'tools', line2: 'md', shoes: true, marks: true, rock: true, scale: 'fit', barriers: false, theme: 'auto', keep: true, numbers: true, tvd: false, mode: 'simple', planInset: true }; }
     function _empty() {
-        return { v: 1, next: 1, ref: _defRef(), strings: [], openHole: null, surface: null, perfs: [], plugs: [], forms: [], marks: [], lines: [],
+        return { v: 1, next: 1, ref: _defRef(), strings: [], openHole: null, surface: null, survey: null, perfs: [], plugs: [], forms: [], marks: [], lines: [],
                  doc: _defDoc(), sheet: _defSheet(), view: _defView(), revs: [], asm: [], asmNext: 1, ignore: [] };
     }
     function blank(o) {
@@ -205,7 +211,7 @@
     function _cleanView(x, fix) {
         var d = _defView();
         if (!_block(x, 'The view settings', fix, Object.keys(d))) return d;
-        [['labels', LABELS], ['line2', LINE2], ['scale', SCALES], ['theme', THEMES]].forEach(function (p) {
+        [['labels', LABELS], ['line2', LINE2], ['scale', SCALES], ['theme', THEMES], ['mode', MODES]].forEach(function (p) {
             if (_in(p[1], x[p[0]])) d[p[0]] = x[p[0]]; else if (x[p[0]] != null) fix('BAD_KIND', 'Unknown view setting "' + p[0] + '": the default is used.');
         });
         // a missing switch takes its default without a word (a record written before plan v2 has no keep / numbers / tvd; D-t)
@@ -221,6 +227,55 @@
         if (_in(SURFACE_KINDS, x.kind)) d.kind = x.kind; else fix('BAD_KIND', 'Unknown surface equipment: a tree is used.');
         if (x.rating_psi != null && x.rating_psi !== '' && d.rating_psi === null) fix('BAD_LEN', 'The surface equipment rating was not a positive number and was cleared.');
         return d;
+    }
+    // the well path (plan section 18): null, or {rows:[{md_ft, inc_deg, azi_deg | null}], source}. MD rises; a row without a depth or an
+    // inclination cannot be used and is dropped, two rows at one depth keep the first; every repair is reported. A blank azimuth is kept
+    // blank (null) and is no repair: surveyRows() says what is used for it.
+    function _surveyRow(r) {
+        if (Array.isArray(r)) return { md_ft: r[0], inc_deg: r[1], azi_deg: r.length > 2 ? r[2] : null };
+        return _isObj(r) ? r : null;
+    }
+    function _aziOf(a) { return (a >= 0 && a <= 360) ? a : ((a % 360) + 360) % 360; }
+    function _cleanSurvey(x, fix) {
+        if (x == null) return null;
+        if (!_isObj(x) || !Array.isArray(x.rows)) { fix('BAD_KIND', 'The survey was not readable and was cleared.'); return null; }
+        _block(x, 'The survey fields', fix, ['rows', 'source']);
+        if (x.rows.length > MAX.survey) fix('TOO_BIG', 'A survey holds up to ' + MAX.survey + ' rows, and ' + x.rows.length + ' were given.');
+        var a = [], bad = 0, extra = false, turned = 0, noAz = 0;
+        x.rows.slice(0, MAX.survey).forEach(function (raw) {
+            var r = _surveyRow(raw), z = null;
+            if (!r || !(_fin(r.md_ft) && r.md_ft >= 0 && _fin(r.inc_deg) && r.inc_deg >= 0 && r.inc_deg <= 180)) { bad++; return; }
+            if (_fin(r.azi_deg)) { z = _aziOf(r.azi_deg); if (z !== r.azi_deg) turned++; } else if (!_blank(r.azi_deg)) noAz++;
+            if (Array.isArray(raw) || Object.keys(raw).some(function (k) { return k !== 'md_ft' && k !== 'inc_deg' && k !== 'azi_deg'; })) extra = true;
+            a.push({ md_ft: r.md_ft, inc_deg: r.inc_deg, azi_deg: z });
+        });
+        if (bad) fix('BAD_DEPTH', _plural(bad, 'survey row', 'survey rows') + ' without a depth of 0 or more and an inclination of 0 to 180\u00b0 ' + (bad === 1 ? 'was' : 'were') + ' dropped.');
+        if (noAz) fix('BAD_KIND', _plural(noAz, 'survey azimuth was', 'survey azimuths were') + ' not a number and ' + (noAz === 1 ? 'was' : 'were') + ' cleared.');
+        if (turned) fix('BAD_KIND', _plural(turned, 'survey azimuth was', 'survey azimuths were') + ' brought into 0 to 360\u00b0.', true);
+        if (extra) fix('BAD_KIND', 'Survey rows were tidied (depth, inclination and azimuth only).', true);
+        if (a.some(function (r, i) { return i > 0 && r.md_ft < a[i - 1].md_ft; })) {
+            a = a.map(function (r, i) { return [r, i]; }).sort(function (p, q) { return (p[0].md_ft - q[0].md_ft) || (p[1] - q[1]); }).map(function (p) { return p[0]; });
+            fix('BAD_ORDER', 'The survey rows were sorted by depth.');
+        }
+        var b = a.filter(function (r, i) { return i === 0 || r.md_ft > a[i - 1].md_ft; });
+        if (b.length !== a.length) fix('OVERLAP', _plural(a.length - b.length, 'survey row', 'survey rows') + ' at the depth of another row ' + (a.length - b.length === 1 ? 'was' : 'were') + ' dropped.');
+        if (!b.length) { if (!bad) fix('BAD_KIND', 'The survey had no rows and was cleared.', true); return null; }
+        var src = 'typed';
+        if (_in(SURVEY_SRC, x.source)) src = x.source; else if (!_blank(x.source)) fix('BAD_KIND', 'The source of the survey was not known: "typed" is used.', true);
+        return { rows: b, source: src };
+    }
+    function surveyRows(rows) {
+        var a = (Array.isArray(rows) ? rows : []).map(_surveyRow).filter(Boolean), out = { rows: [], noAzi: 0, anyAzi: false }, last = null, first = null;
+        function known(r) { return _fin(r.azi_deg) && _fin(r.inc_deg) && r.inc_deg > 0; }
+        a.forEach(function (r) { if (first === null && known(r)) first = r.azi_deg; });
+        out.anyAzi = first !== null;
+        a.forEach(function (r) {
+            if (known(r)) last = r.azi_deg;
+            if (!_fin(r.azi_deg) && _fin(r.md_ft) && _fin(r.inc_deg) && r.inc_deg > 0) out.noAzi++;
+            // a blank depth or inclination stays unusable (NaN): the shared survey code reads a blank as 0, which would invent a station
+            out.rows.push([_fin(r.md_ft) ? r.md_ft : NaN, _fin(r.inc_deg) ? r.inc_deg : NaN, _fin(r.azi_deg) ? r.azi_deg : (last !== null ? last : (first !== null ? first : 0))]);
+        });
+        return out;
     }
     function _cleanPipe(p, fix, what) {
         var d = { kind: '', od_in: null, id_in: null, wt_ppf: null, grade: '', conn: '', jt_ft: null };
@@ -292,8 +347,8 @@
     }
     function _isPipeRow(r) { return _isPipeKind(r.kind); }
     function _stretch(r) { return _isPipeKind(r.kind) && !r.lens_ft; }
-    // End items (plan section 17.2 (9)): the rows that end a string — the drawing module's symbol info says end:'bot' for the entry's
-    // symbol. A symbol the drawing module has no info for (or no drawing module, or no catalogue) falls back to a fixed list: the guide,
+    // End items (plan section 17.2 (9)): the rows that end a string — the catalogue entry says end:'bot'; for a kind without an entry the
+    // drawing module's symbol info does. A symbol the drawing module has no info for (or no drawing module, or no catalogue) falls back to a fixed list: the guide,
     // shoe and bull plug symbols, a mule shoe, and a float shoe on a casing string (a float or landing collar sits above the shoe track: not
     // an end item: it starts the shoe track, _endStart). A pipe run is never an end item.
     var END_SYMS = { guide: 1, shoe: 1, bullplug: 1 };
@@ -302,8 +357,12 @@
         var D = G.WTS_schem_draw, sym = _symOf(kind) || kind, I = D && D.symbolInfo;
         return (_isObj(I) && typeof sym === 'string' && _own(I, sym) && _isObj(I[sym])) ? I[sym] : null;
     }
+    // what a catalogue entry says about its place in a string: 'top', 'bot' or '' (nothing) — it wins over its symbol, because one symbol serves
+    // entries of both sorts (the tubing hanger and the fluted hanger in a riser). null = no such entry: ask the symbol info
+    function _entryEnd(kind) { var e = _entry(kind); return e ? (typeof e.end === 'string' ? e.end : '') : null; }
     function _isEndItem(r, s) {
         if (!_isObj(r) || _isPipeRow(r)) return false;
+        var ee = _entryEnd(r.kind); if (ee !== null) return ee === 'bot';
         var inf = _symInfo(r.kind);
         if (inf) return inf.end === 'bot';
         var sym = _symOf(r.kind) || r.kind, words = (String(r.kind) + ' ' + _kindName(r.kind)).toLowerCase();
@@ -339,8 +398,9 @@
     function kindInfo(kind, role) {
         var e = _entry(kind), sym = (e && typeof e.sym === 'string') ? e.sym : null, inf = _symInfo(kind), k = String(kind || '').toLowerCase();
         var w = sym || k, end = inf ? (typeof inf.end === 'string' ? inf.end : null) : null;
-        var endItem = _isEndItem({ kind: kind, name: '', len_ft: 0 }, { role: role });
-        if (!inf) end = endItem ? 'bot' : ((w === 'hanger_tbg' || w === 'hanger_liner') ? 'top' : null);
+        var endItem = _isEndItem({ kind: kind, name: '', len_ft: 0 }, { role: role }), ee = _entryEnd(kind);
+        if (ee !== null) end = ee || null;
+        else if (!inf) end = endItem ? 'bot' : ((w === 'hanger_tbg' || w === 'hanger_liner') ? 'top' : null);
         var fields = (e && Array.isArray(e.fields)) ? e.fields : [];
         return { kind: kind, name: _kindName(kind), sym: sym, cat: (e && e.cat) || '', pipe: _isPipeKind(kind), end: end, endItem: endItem, topItem: end === 'top',
                  packer: _own(PACKER_SYMS, w) || (!sym && /packer/.test(k)), dualPacker: w === 'packer_dual',
@@ -465,6 +525,7 @@
             } else fix('BAD_DEPTH', 'The open hole had no depth and was cleared.');
         } else if (M.openHole != null) fix('BAD_KIND', 'The open hole was not readable and was cleared.');
         W.surface = _cleanSurface(M.surface, fix);
+        W.survey = _cleanSurvey(M.survey, fix);
 
         function list(key, prefix, clean, sortKey) {
             var a = Array.isArray(M[key]) ? M[key] : [];
@@ -1609,6 +1670,25 @@
     // depths; o.metric for round metres). A layout string: {kind, name, top_ft, shoe_ft | bot_ft, hole_in, toc_ft, grade, jt_ft} with
     // pipe {kind, od_in, id_in, wt_ppf, …} or type / od_in / wt_ppf looked up in the pipe table; a size the table does not hold keeps its OD and
     // a blank bore (a conductor above 20 in, plan section 14 L2); without the pipe table the layout is refused (NO_PIPE).
+    // a survey as given is taken whole or refused with the number of the row that is wrong (unlike normalize, which repairs a stored record)
+    function setSurvey(M, sv) {
+        var W = _model(M); if (!W) return _noModel();
+        var rows = Array.isArray(sv) ? sv : (_isObj(sv) ? sv.rows : null), src = (_isObj(sv) && !Array.isArray(sv)) ? sv.source : 'typed', out = [], i, r, n;
+        if (sv == null || (Array.isArray(rows) && !rows.length)) { W.survey = null; return _ok(W, [], []); }
+        if (!Array.isArray(rows)) return _fail('BAD_KIND', 'A survey is a list of rows: measured depth, inclination, azimuth.');
+        if (rows.length > MAX.survey) return _fail('TOO_BIG', 'A survey holds up to ' + MAX.survey + ' rows, and ' + rows.length + ' were given.');
+        if (!_blank(src) && !_in(SURVEY_SRC, src)) return _fail('BAD_KIND', 'The source of a survey is typed, pasted or wellperf.');
+        for (i = 0; i < rows.length; i++) {
+            r = _surveyRow(rows[i]); n = 'Survey row ' + (i + 1);
+            if (!r || !(_fin(r.md_ft) && r.md_ft >= 0)) return _fail('BAD_DEPTH', n + ' has no measured depth of 0 or more.', { row: i });
+            if (!(_fin(r.inc_deg) && r.inc_deg >= 0 && r.inc_deg <= 180)) return _fail('BAD_LEN', n + ' has no inclination between 0 and 180\u00b0.', { row: i });
+            if (!_blank(r.azi_deg) && !_fin(r.azi_deg)) return _fail('BAD_LEN', n + ' has an azimuth that is not a number (leave it blank when it is not known).', { row: i });
+            if (i && !(r.md_ft > out[i - 1].md_ft)) return _fail('BAD_ORDER', n + ' is not deeper than the row above it: measured depth must rise.', { row: i });
+            out.push({ md_ft: r.md_ft, inc_deg: r.inc_deg, azi_deg: _fin(r.azi_deg) ? _aziOf(r.azi_deg) : null });
+        }
+        W.survey = { rows: out, source: _blank(src) ? 'typed' : src };
+        return _ok(W, [], []);
+    }
     function applyLayout(M, key, o) {
         o = o || {};
         var W = _model(M), L = _lib(); if (!W) return _noModel();
@@ -1667,6 +1747,8 @@
         var w = _open(M, sid); if (w.err) return w.err;
         var L = _lib(), tpl = (L && L.TEMPLATES && typeof key === 'string' && _own(L.TEMPLATES, key)) ? L.TEMPLATES[key] : null, s = w.s;
         if (!tpl) return _fail('BAD_KIND', 'There is no string template "' + _text(key, 30) + '".');
+        // plan D12: a template behind a feature flag that is off is not offered (WTS_schem_lib.templateKeys) and not applied either
+        if (typeof tpl.feature === 'string' && tpl.feature && !(_isObj(G.WTS_schem) && _isObj(G.WTS_schem.FEATURES) && G.WTS_schem.FEATURES[tpl.feature] === true)) return _fail('BAD_KIND', 'The template "' + _text(tpl.name || key, 60) + '" is not available in this version.');
         if (tpl.role && tpl.role !== s.role) return _fail('BAD_KIND', 'This template is for a ' + tpl.role + ' string.');
         if (!_usablePipe(s)) return _fail('NO_PIPE', s.name + ' has no pipe set. Set the string\u2019s pipe first.');
         var bot = _fin(o.bottom_ft) ? o.bottom_ft : _bottom(s);
@@ -1780,9 +1862,10 @@
     var S = G.WTS_schem = G.WTS_schem || {};
     S.VERSION = VERSION; S.CAP_BYTES = CAP_BYTES; S.EPS = EPS;
     S.FEATURES = S.FEATURES || {};
-    ['sheet', 'shop', 'pictures', 'qr', 'wpSend', 'fullscreen'].forEach(function (k) { if (typeof S.FEATURES[k] !== 'boolean') S.FEATURES[k] = false; });
+    ['sheet', 'shop', 'pictures', 'qr', 'wpSend', 'fullscreen', 'velocityTemplate'].forEach(function (k) { if (typeof S.FEATURES[k] !== 'boolean') S.FEATURES[k] = false; });
     S.blank = blank; S.normalize = normalize; S.validate = validate; S.clone = clone; S.find = find;
-    S.depths = depths; S.at = at; S.casingAt = casingAt; S.tally = tally; S.codes = codes; S.perfNames = perfNames; S.kindInfo = kindInfo;
+    S.depths = depths; S.at = at; S.casingAt = casingAt; S.tally = tally; S.codes = codes; S.perfNames = perfNames; S.kindInfo = kindInfo; S.surveyRows = surveyRows;
+    S.endAssembly = function (s) { return (_isObj(s) && Array.isArray(s.rows)) ? s.rows.length - _endStart(s) : 0; };
     if (typeof S.stats !== 'function') S.stats = stats;                      // wave 1 replaces it with the full statistics
     var op = S.op = S.op || {};
     op.placeAt = placeAt; op.insertRow = insertRow; op.appendRow = appendRow; op.moveTo = moveTo; op.moveBy = moveBy; op.deleteRows = deleteRows;
@@ -1793,7 +1876,7 @@
     op.addForm = addForm; op.updateForm = updateForm; op.removeForm = removeForm;
     op.addMark = _listAdd('marks'); op.updateMark = _listUpdate('marks'); op.removeMark = _listRemove('marks');
     op.addLine = addLine; op.updateLine = updateLine; op.removeLine = removeLine;
-    op.setRef = _setBlock('ref', _cleanRef); op.setDoc = _setBlock('doc', _cleanDoc); op.setView = _setBlock('view', _cleanView); op.setSheet = _setBlock('sheet', _cleanSheet);
+    op.setRef = _setBlock('ref', _cleanRef); op.setDoc = _setBlock('doc', _cleanDoc); op.setView = _setBlock('view', _cleanView); op.setSheet = _setBlock('sheet', _cleanSheet); op.setSurvey = setSurvey;
     op.applyLayout = applyLayout; op.applyTemplate = applyTemplate; op.insertAssembly = insertAssembly;
     var store = S.store = S.store || {};
     store.KEY = KEY; store.read = read; store.write = write;

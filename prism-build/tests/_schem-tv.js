@@ -13,7 +13,7 @@ const path = require('path');
 const { engines, plain } = require('./_schem-env.js');
 const FX = require('./_schem-shapes.js');
 
-const BASE = ['40-calc-schem-fmt.js', '40-calc-schem-lib.js', '40-calc-tubulars.js', '48-calc-wellbore.js', '49-calc-schem-draw.js', '49-calc-schem-model.js', '49-calc-schem-sym.js', '49-calc-schem-sym2.js', '49-calc-schem-true.js'];
+const BASE = ['40-calc-schem-fmt.js', '40-calc-schem-lib.js', '40-calc-tubulars.js', '48-calc-wellbore.js', '49-calc-schem-checks.js', '49-calc-schem-draw.js', '49-calc-schem-model.js', '49-calc-schem-sym.js', '49-calc-schem-sym2.js', '49-calc-schem-true.js'];
 const env = (o) => engines(Object.assign({ files: BASE }, o || {}));
 
 const P = {

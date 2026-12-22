@@ -169,7 +169,7 @@ module.exports = [
       assert.deepStrictEqual(app.findAll('#wsb_tb_views [role="tab"]').map((x) => x.getAttribute('data-v')), ['drawing', 'tally'], 'Drawing | Tally');
       ['undo', 'redo', 'zoomout', 'zoomin', 'fit'].forEach((a) => assert.ok(app.find('#wsb_tb [data-act="' + a + '"]'), a));
       assert.deepStrictEqual(app.findAll('#wsb_tb [data-act="theme"]').map((x) => x.getAttribute('data-v')), ['dark', 'paper'], 'theme dark | paper');
-      assert.deepStrictEqual(app.findAll('#wsb_tb_menus [data-act="sample"]').map((x) => x.getAttribute('data-v')), ['a1', 'b2'], 'the two samples');
+      assert.deepStrictEqual(app.findAll('#wsb_tb_menus [data-act="sample"]').map((x) => x.getAttribute('data-v')), ['a1', 'b2', 'c3', 'd4', 'e5', 'f6', 'g7', 'h8'], 'the samples');
       assert.ok(app.find('#wsb_tb_menus [data-act="new"]'), 'New');
       assert.strictEqual(app.findAll('#wsb_kpis .kpi').length, 6, 'six KPIs');
       // empty state and Notes (v3-ux: a div whose first element child is <b>Notes</b>)
@@ -217,12 +217,13 @@ module.exports = [
       assert.ok(/10,400\.00 ft/.test(app.el('wsb_kpis').textContent) && /7,600\.00 ft/.test(app.el('wsb_kpis').textContent), 'KPIs: total depth, string bottom');
       const s = W.WTS_calcRegistry.schematic.status();
       assert.ok(s.state === 'result' && /5 strings, 16 rows/.test(s.text) && s.text.length <= 80 && !isNaN(Date.parse(s.at)), JSON.stringify(s));
-      // (2026-12-21 wave-0 review WSB-M10 / WSB-M7: the tally block of each inner string carries its name; this wave has no engineering
-      // checks, so Checks holds a titled note and never a ✓ that would read as a pass)
+      // (2026-12-21 wave-0 review WSB-M10: the tally block of each inner string carries its name)
+      // (wave-1 merge, 2026-12-22: the engineering checks are in the build; nothing is open on A-1, and the KPI counts what stats() counts)
       assert.deepStrictEqual(app.findAll('#wsb_res .rbox-title').map((x) => x.textContent), ['Well schematic', 'Summary', 'Casing programme', 'String tally \u2014 Tubing', 'Checks'], 'report blocks (D11)');
       const ok = app.findAll('#wsb_res .rbox div').filter((d) => /^[✓✗⚠]/.test(d.textContent));
-      assert.strictEqual(ok.length, 0, 'no verdict line without the checks');
-      assert.ok(app.findAll('#wsb_res .rbox div').some((d) => /^Note No engineering checks in this build/.test(d.textContent)), 'a plain note says so');
+      assert.deepStrictEqual(ok.map((d) => d.textContent), ['\u2713 No open checks.'], 'one verdict line');
+      assert.strictEqual(app.findAll('#wsb_kpis .kpi').filter((k) => k.querySelector('.kpi-l').textContent === 'Open checks')[0].querySelector('.kpi-v').textContent, String(W.WTS_schem.stats(P(app).model()).checksOpen), 'the KPI is the engine count');
+      assert.strictEqual(W.WTS_schem.stats(P(app).model()).checksOpen, 0);
       const rr = {}; app.findAll('#wsb_res .rrow').forEach((r) => { rr[r.querySelector('.rl').textContent] = r.querySelector('.rv').textContent; });
       assert.strictEqual(rr['Total depth'], '10,400.00 ft', 'number space unit');
       assert.strictEqual(rr['Reference elevation'], '85.00 ft');
@@ -559,7 +560,7 @@ module.exports = [
       // (2026-12-21 wave-0 review: "String tally — <name>" per inner string; Checks is a titled note, not a verdict)
       const tal = sec['String tally \u2014 Tubing'].items.filter((i) => i.type === 'table')[0];
       assert.ok(tal && tal.rows.length >= 10 && tal.rows.length <= 60, 'string tally rows: ' + (tal && tal.rows.length));
-      assert.ok(sec.Checks.items.some((i) => i.type === 'note' && !i.verdict && i.title === 'Note' && /No engineering checks/.test(i.text)), 'the Checks note');
+      assert.ok(sec.Checks.items.some((i) => i.type === 'note' && i.verdict && /No open checks\./.test(i.text)), 'the Checks verdict: ' + JSON.stringify(sec.Checks.items));
       assert.ok(m.results.some((s) => s.items.some((i) => i.type === 'note' && i.title === 'Notes')), 'Notes');
       const flat = JSON.stringify(m);
       assert.ok(!/Open checks|Type what to add|Load the example/.test(flat), 'nothing of the editor in the report');
@@ -928,7 +929,8 @@ module.exports = [
       const m = W.collectPageReport(app.el('pgBody')), sec = {}; m.results.forEach((x) => { sec[x.title] = x; });
       const kv = sec.Summary.items.filter((i) => i.type === 'kv');
       assert.deepStrictEqual([kv[0].label, kv[0].value], ['Schematic', '5 strings, 16 rows, 7 tools, total depth 10,400.00 ft'], 'the summary line first');
-      assert.ok(!m.results.some((x) => x.items.some((i) => i.type === 'note' && i.verdict)), 'no verdict: the key line is the summary line');
+      // (wave-1 merge: the checks are in the build, so the one verdict is theirs)
+      assert.strictEqual([].concat(...m.results.map((x) => x.items.filter((i) => i.type === 'note' && i.verdict))).length, 1, 'one verdict: no open checks');
       assert.ok(kv.some((i) => i.label === 'Formation top: Cap shale' && i.value === '9,400.00 ft') && kv.some((i) => i.label === 'Formation top: Example sand' && i.value === '9,820.00 ft'), 'formation tops');
       const cas = sec['Casing programme'].items.filter((i) => i.type === 'table')[0], wi = cas.head.findIndex((h) => /^Weight/.test(h));
       assert.ok(cas.rows.every((r) => /^(\d[\d,]*\.\d\d|\u2014)$/.test(r[wi].t)), 'weights with two decimals: ' + cas.rows.map((r) => r[wi].t).join(' | '));

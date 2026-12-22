@@ -82,6 +82,16 @@ const FILES = [
   'prism-build/tests/schem-lib.test.js', 'prism-build/tests/schem-engine.test.js', 'prism-build/tests/schem-draw.test.js', 'prism-build/tests/schem-cmd.test.js',
   // 6.0 Wave 0 page shell (route schematic)
   'prism-build/49-calc-schem.js', 'prism-build/tests/schem-page.test.js',
+  // 6.0 wave 1: the checks, the symbols, the True view, the lane fixtures and tests, the merge tests
+  'prism-build/49-calc-schem-checks.js', 'prism-build/49-calc-schem-sym.js', 'prism-build/49-calc-schem-sym2.js',
+  'prism-build/49-calc-schem-true.js', 'prism-build/tests/_schem-l1.js', 'prism-build/tests/_schem-l2.js',
+  'prism-build/tests/_schem-l3a.js', 'prism-build/tests/_schem-l5.js', 'prism-build/tests/_schem-tv.js',
+  'prism-build/tests/schem-int-w1.test.js', 'prism-build/tests/schem-l1-app.test.js', 'prism-build/tests/schem-l1-checks.test.js',
+  'prism-build/tests/schem-l1-lists.test.js', 'prism-build/tests/schem-l1-ops.test.js', 'prism-build/tests/schem-l1-rev.test.js',
+  'prism-build/tests/schem-l1-stats.test.js', 'prism-build/tests/schem-l2-catalogue.test.js', 'prism-build/tests/schem-l2-samples.test.js',
+  'prism-build/tests/schem-l2-templates.test.js', 'prism-build/tests/schem-l2-userlib.test.js', 'prism-build/tests/schem-l3a-draw.test.js',
+  'prism-build/tests/schem-l3a-parts.test.js', 'prism-build/tests/schem-l5-phrases.test.js', 'prism-build/tests/schem-l5-review.test.js',
+  'prism-build/tests/schem-l5-text.test.js', 'prism-build/tests/schem-sym.test.js', 'prism-build/tests/schem-tv-view.test.js',
 ];
 // The banned lists, read from the Well Performance naming test (single source).
 function lists() {

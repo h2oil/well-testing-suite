@@ -505,7 +505,9 @@ module.exports = [
       // below the total depth (A: 10,400 ft) and pipe added below the end tool: both said in the preview
       R = plain(C.plan(A, 'production packer at 11000 ft', e));
       assert.ok(R.ok && R.lines.some((l) => l.kind === 'note' && /below the total depth/.test(l.text) && /10,400\.00 ft/.test(l.text)), 'below TD: ' + R.lines.map((l) => l.text).join(' | '));
-      assert.ok(R.lines.some((l) => /below Wireline entry guide/.test(l.text)), 'the pipe goes below the guide');
+      // (wave-1 merge, 2026-12-22: plan 17.2 (9) — the pipe and the packer go in above the entry guide, which stays the last row and is named)
+      assert.ok(R.lines.some((l) => l.kind === 'note' && /Wireline entry guide \(row \d+\)/.test(l.text) && /down/.test(l.text)) && !R.lines.some((l) => /below Wireline entry guide/.test(l.text)), 'the guide is named as moved: ' + R.lines.map((l) => l.text).join(' | '));
+      { const t = R.M2.strings.filter((s) => s.role === 'tubing')[0].rows; assert.deepStrictEqual(t.slice(-3).map((r) => r.kind), ['tubing', 'packer', 'guide'], 'the pipe and the packer above the guide'); }
       R = plain(C.plan(A, 'production packer at 7000 ft', e)); assert.ok(!R.lines.some((l) => /total depth/.test(l.text)), 'inside the well: nothing about the total depth');
       // the engine's notes reach the preview: a removed line and the rows that moved
       // (schem-3, 2026-12-21: plan v2 — in Keep depths the run below takes up the valve's 6 ft, so nothing moves; in tally mode the rows

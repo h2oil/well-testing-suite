@@ -78,7 +78,7 @@
     'use strict';
 
     var G = (typeof window !== 'undefined') ? window : globalThis;
-    var UNDO_MAX = 50, DRAG_SLOP = 6, LONG_MS = 400, TALLY_MAX = 60, ZOOM_MIN = 0.25, ZOOM_MAX = 8, ZOOM_STEP = 1.25;
+    var UNDO_MAX = 50, DRAG_SLOP = 6, LONG_MS = 400, TALLY_MAX = 60, ZOOM_MIN = 0.25, ZOOM_MAX = 8, ZOOM_STEP = 1.25, TV_NEAR = 24;      // TV_NEAR: px from the path within which a press in the True view has a depth
     // PV_MAX: the preview names every moved row, so its cap is far above any real entry (200 commands; schem-3, 2026-12-21: was 40)
     var FIG_W = 640, FIG_H = 680, FIG_RATIO = 1.3, PV_MAX = 4000, DASH = '\u2014';
     var KEY_RE = /^[a-z][a-z0-9_]{0,31}$/, SLOT_RE = /^(rail|side|dialog)$|^(view|menu):([a-z][a-z0-9_-]{0,23})$/;
@@ -90,7 +90,7 @@
 
     // session state: nothing here is stored. raw / M = the stored text last seen and its model (frozen).
     var ST = { known: false, raw: null, M: null, sid: null, sel: [], view: 'drawing', zoom: 1, fit: false, undo: [], redo: [], pend: null, pv: false,
-               msg: null, drag: null, eat: false, dlg: null, writing: 0, busyN: 0, lay: null, w: 0, mounted: [], renders: 0, calcs: 0,
+               msg: null, drag: null, eat: false, dlg: null, writing: 0, busyN: 0, lay: null, ctx: null, ctxM: null, w: 0, mounted: [], renders: 0, calcs: 0,
                down: false, later: false, msgLater: false,     // down: a pointer press inside the page; later / msgLater: a repaint / a message held until it ends
                noteLater: null, armNew: false, tabSid: null, h: 0 };   // a field note held during a press; New asked once; the tab last scrolled to; the room measured
 
@@ -136,7 +136,16 @@
     function _hasContent(M) {
         return !!(M && ((M.strings && M.strings.length) || M.openHole || (M.perfs && M.perfs.length) || (M.plugs && M.plugs.length) || (M.forms && M.forms.length) || (M.marks && M.marks.length)));
     }
-    function _ctx() { return { tvdAt: null, fluid_ppg: null }; }          // no survey yet (plan D9): depths are measured depths, the well is drawn vertical
+    // the ctx of every engine, from the survey of the model (WTS_schem.ctxOf): made once per stored model. Without a survey the depths are
+    // measured depths and the well is drawn vertical
+    function _ctx() {
+        var S = _S(), M = _M();
+        if (!M || !S || typeof S.ctxOf !== 'function') return { tvdAt: null, incAt: null, path: null, fluid_ppg: null };
+        if (ST.ctxM !== M) { ST.ctx = S.ctxOf(M); ST.ctxM = M; }
+        return ST.ctx;
+    }
+    // the drawing in use (plan section 17.3): true = the well along its path (WTS_schem_draw.trueView)
+    function _isTrue(M) { var D = _D(); return !!(M && M.view && M.view.mode === 'true' && D && typeof D.trueView === 'function'); }
     function _str(M, sid) { var a = (M && M.strings) || []; for (var i = 0; i < a.length; i++) if (a[i].id === sid) return a[i]; return null; }
     // the active string: the one picked (a tab, a click in the drawing), else the first inner string. Never the first casing string by
     // default: a typed "packer at 2500 m" must not land on the conductor.
@@ -395,6 +404,12 @@
         var S = _S(), M = _M();
         if (!S || (t !== 'dark' && t !== 'paper') || _theme(M) === t || !_hasContent(M)) return;
         commit(S.op.setView(M, { theme: t }), t === 'paper' ? 'Paper drawing theme' : 'Dark drawing theme');
+    }
+    // Simple | True: a setting of the stored model (view.mode), one undo step as the theme
+    function _setMode(v) {
+        var S = _S(), M = _M();
+        if (!S || (v !== 'simple' && v !== 'true') || !_hasContent(M) || M.view.mode === v) return;
+        commit(S.op.setView(M, { mode: v }), v === 'true' ? 'True view' : 'Simple view');
     }
     // Keep depths: a setting of the stored model (view.keep), flipped through the engine as one undo step; nothing to set it on while
     // nothing is drawn (no record is made for it, as for the theme)
@@ -699,6 +714,12 @@
             b.setAttribute('aria-disabled', has ? 'false' : 'true');
             b.setAttribute('title', has ? (b.getAttribute('data-v') === 'paper' ? 'Draw on white, as printed' : 'Draw on the dark page background') : 'Nothing is drawn yet');
         });
+        var tv = _isTrue(M);
+        _press('[data-act="mode"][data-v="simple"]', !tv); _press('[data-act="mode"][data-v="true"]', tv);
+        Array.prototype.slice.call(root.querySelectorAll('[data-act="mode"]') || []).forEach(function (b) {
+            b.setAttribute('aria-disabled', has ? 'false' : 'true');
+            b.setAttribute('title', !has ? 'Nothing is drawn yet' : (b.getAttribute('data-v') === 'true' ? 'The well along its real path, lengths to scale' : 'The schematic: long pipe intervals are shortened'));
+        });
         // Keep depths: pressed while view.keep is on (the default); a setting of the stored model, so disabled while nothing is drawn
         var kb = root.querySelector('[data-act="keep"]'), keep = _keep(M);
         if (kb) {
@@ -752,7 +773,7 @@
         el.innerHTML = _kpi('Total depth', F.depth(s.td)) + _kpi('String bottom', F.depth(s.stringBot)) + _kpi('Deepest shoe', F.depth(s.deepestShoe)) +
             _kpi('Tools', s.has ? _cnt(s.tools) : DASH) + _kpi('Rows', s.has ? _cnt(s.rows) : DASH) + _kpi('Open checks', s.checksOpen === null ? DASH : _cnt(s.checksOpen));
     }
-    function _availW() { var b = $('wsb_stage'), w = b ? (b.clientWidth || 0) : 0; return w > 0 ? Math.max(280, Math.min(760, Math.floor(w) - 4)) : 0; }
+    function _availW() { var b = $('wsb_stage'), w = b ? (b.clientWidth || 0) : 0; return w > 0 ? Math.max(280, Math.min(_isTrue(_M()) ? 1200 : 760, Math.floor(w) - 4)) : 0; }      // a deviated well needs the width
     // the height the drawing box may take: what the scrolling page body shows under the sticky toolbar (measured; 0 = not laid out).
     // The box is never taller, so the whole well ("Whole well") and the box's own scroll bars are in sight once it is scrolled to
     function _room() {
@@ -788,17 +809,17 @@
             empty.innerHTML = _emptyHtml(); empty.style.display = '';
             return;
         }
-        var o = _drawOpts(M), r = D.svg(M, _ctx(), o), name = _title(M);
-        ST.lay = { map: r.map, width: r.width, height: r.height, o: o, items: null };      // items: the layout boxes, made on the first hit test
+        var o = _drawOpts(M), tv = _isTrue(M), r = tv ? D.trueView(M, _ctx(), o) : D.svg(M, _ctx(), o), name = _title(M);
+        ST.lay = { map: r.map, width: r.width, height: r.height, o: o, items: null, tv: tv, mdAt: tv ? r.mdAt : null };      // items: the layout boxes, made on the first hit test
         empty.innerHTML = ''; empty.style.display = 'none';
         box.style.display = ''; box.style.background = o.theme === 'paper' ? '#ffffff' : '#0d1117';
         box.style.maxHeight = ST.h ? _px(ST.h) : '';                         // the measured room, else the stylesheet's share of the window
-        box.setAttribute('aria-label', 'Well schematic' + (name ? ' of ' + name : '') + '. Click or tap a part to select it; the arrow keys move the selection along the active string and Delete removes the selected row.');
+        box.setAttribute('aria-label', (tv ? 'Well along its path' : 'Well schematic') + (name ? ' of ' + name : '') + '. Click or tap a part to select it; the arrow keys move the selection along the active string and Delete removes the selected row.');
         box.innerHTML = '<div class="wsb-canvas" id="wsb_canvas" style="position:relative;width:' + _px(r.width) + ';height:' + _px(r.height) + '">' + r.svg +
             '<div id="wsb_ghost" class="wsb-ghost" aria-hidden="true" style="display:none"><span></span></div></div>';
         // a selected tool can be dragged along its string: only that part takes the touch away from scrolling
         var S = _S();
-        ST.sel.forEach(function (id) {
+        if (!tv) ST.sel.forEach(function (id) {
             var f = S.find(M, id);
             if (!f || f.type !== 'row' || _isPipe(f.obj.kind)) return;
             var g = box.querySelector('[data-wsb="row"][data-id="' + id + '"]');
@@ -981,9 +1002,10 @@
         var S = _S(), out = [], col = { ok: '--green', warn: '--yellow', bad: '--red' };
         var line = function (k, t) { t = String(t); out.push('<div style="color:var(' + col[k] + ')">' + esc((k === 'ok' ? '\u2713 ' : (k === 'bad' ? '\u2717 ' : '\u26a0 ')) + (t.length > 290 ? t.slice(0, 287) + '\u2026' : t)) + '</div>'); };
         if (typeof S.checks === 'function') {
-            var list = [], ig = Array.isArray(M.ignore) ? M.ignore : [];
-            try { list = (S.checks(M, _ctx()) || []).filter(function (c) { return c && c.sev !== 'note' && ig.indexOf(c.key) === -1; }); } catch (e) { _log('checks', e); list = []; }
-            if (!list.length) line('ok', 'No open checks.');
+            var list = [], ig = Array.isArray(M.ignore) ? M.ignore : [], ran = true;
+            try { list = (S.checks(M, _ctx()) || []).filter(function (c) { return c && c.sev !== 'note' && ig.indexOf(c.key) === -1; }); } catch (e) { _log('checks', e); list = []; ran = false; }
+            if (!ran) line('warn', 'The checks could not be made.');
+            else if (!list.length) line('ok', 'No open checks.');
             list.slice(0, 12).forEach(function (c) { line(c.sev === 'error' ? 'bad' : 'warn', c.text); });
             if (list.length > 12) line('warn', _plural(list.length - 12, 'more check is', 'more checks are') + ' open.');
             return out.join('');
@@ -1077,15 +1099,21 @@
     function _mdAt(cx, cy) {
         var p = _ptXY(cx, cy, true), M = _M();
         if (!p || !M || !ST.lay) return null;
+        if (ST.lay.tv) { var q = _tvMd(p); return q === null ? null : { sid: _sid(M), md: q }; }
         var md = ST.lay.map.mdOf(p.y), it = _items() || [], inner = {}, sid = null;
         (M.strings || []).forEach(function (s) { if (s.role === 'tubing') inner[s.id] = 1; });
         it.forEach(function (b) { if (b && b.type === 'row' && inner[b.sid] === 1 && p.x >= b.x0 && p.x <= b.x1 && p.y >= b.y0 - 2 && p.y <= b.y1 + 2) sid = b.sid; });
         return { sid: sid || _sid(M), md: _fin(md) ? Math.max(0, md) : 0 };
     }
+    // True view: the depth of the nearest point of the path, only near the well (a far press has no depth): the drawing's height is no depth here
+    function _tvMd(p) {
+        var L = ST.lay, md = L && typeof L.mdAt === 'function' ? L.mdAt(p.x, p.y) : null, q = _fin(md) ? L.map.xyOf(md) : null;
+        return q && Math.sqrt((q.x - p.x) * (q.x - p.x) + (q.y - p.y) * (q.y - p.y)) <= TV_NEAR ? Math.max(0, md) : null;
+    }
     // the boxes of the drawing as painted (same model and options → the same layout as the SVG), in drawing order
     function _items() {
         var L = ST.lay, D = _D(), M = _M();
-        if (!L) return null;
+        if (!L || L.tv) return null;                                          // the boxes belong to the simple drawing
         if (!L.items) { try { L.items = (D && M) ? (D.layout(M, _ctx(), L.o).items || []) : []; } catch (e) { _log('layout', e); L.items = []; } }
         return L.items;
     }
@@ -1093,6 +1121,7 @@
     // top. Only rows of the inner strings: a press in an annulus selects nothing (it never makes a casing the active string unasked).
     function _hitRow(ev) {
         var p = _pt(ev), it = p ? _items() : null, M = _M(), inner = {}, id = null;
+        if (p && M && ST.lay && ST.lay.tv) { var md = _tvMd(p), at = md === null ? null : _S().at(M, _sid(M), md); return at ? at.id : null; }
         if (!it || !M) return null;
         (M.strings || []).forEach(function (s) { if (s.role === 'tubing') inner[s.id] = 1; });
         for (var i = 0; i < it.length; i++) {
@@ -1104,6 +1133,13 @@
     // bring a part into view inside the drawing box only (scrolling the page would slide it under the sticky toolbar)
     function _reveal(id) {
         var box = $('wsb_draw'), it = _items(), x = null, i;
+        if (box && ST.lay && ST.lay.tv) {
+            var f = _S().find(_M(), id), d = f && f.type === 'row' ? _S().depths(_M(), null).byString[f.sid].rows[f.i] : null, q = d ? ST.lay.map.xyOf((d.top + d.bot) / 2) : null, bh = box.clientHeight || 0, bw = box.clientWidth || 0;
+            if (!q || !(bh > 0)) return;
+            if (q.y - 40 < (box.scrollTop || 0) || q.y + 40 > (box.scrollTop || 0) + bh) box.scrollTop = Math.max(0, q.y - bh / 2);
+            if (q.x - 40 < (box.scrollLeft || 0) || q.x + 40 > (box.scrollLeft || 0) + bw) box.scrollLeft = Math.max(0, q.x - bw / 2);
+            return;
+        }
         if (!box || !it) return;
         for (i = 0; i < it.length; i++) if (it[i] && it[i].id === id) x = it[i];
         var h = box.clientHeight || 0, top = box.scrollTop || 0, pad = 24;
@@ -1127,7 +1163,7 @@
         var g = t.closest('[data-wsb="row"]'), id = g ? g.getAttribute('data-id') : (t.closest('[data-wsb]') ? null : _hitRow(ev)), S = _S(), M = _M();
         if (!id || ST.sel.indexOf(id) === -1 || !S || !M) return;       // only a selected row is dragged: the first tap selects
         var f = S.find(M, id), p = _pt(ev);
-        if (!f || f.type !== 'row' || _isPipe(f.obj.kind) || !p || !ST.lay) return;
+        if (!f || f.type !== 'row' || _isPipe(f.obj.kind) || !p || !ST.lay || ST.lay.tv) return;      // no drag in the True view: "move to depth" and the tally do it
         var d = S.depths(M, _ctx()).byString[f.sid], row = d ? d.rows[f.i] : null;
         if (!row) return;
         ST.drag = { id: id, sid: f.sid, name: f.obj.name, top: d.top, md0: row.top, md: row.top, dy: p.y - ST.lay.map.yOf(row.top), pid: ev.pointerId,
@@ -1195,6 +1231,7 @@
         else if (name === 'zoomout') _zoom(1 / ZOOM_STEP);
         else if (name === 'fit') { ST.fit = !ST.fit; ST.zoom = 1; _paint('zoom'); }
         else if (name === 'theme') _setTheme(v);
+        else if (name === 'mode') _setMode(v);
         else if (name === 'keep') _setKeep();
         else if (name === 'sample') _loadSample(v);
         else if (name === 'new') { if (!ST.armNew && _hasContent(_M())) { ST.armNew = true; b.textContent = NEW_ASK; return true; } _disarmNew(); load(null, 'new'); }
@@ -1387,6 +1424,8 @@
                     '<button type="button" class="wsb-btn" data-act="zoomin" aria-label="Zoom in" title="Zoom in">+</button>' +
                     '<button type="button" class="wsb-btn" data-act="fit" aria-label="Whole well" aria-pressed="false" title="Fit the whole well in the window">&#8597;<span class="wsb-tx"> Whole well</span></button></div>' +
                 '<div class="wsb-grp"><button type="button" class="wsb-btn" data-act="keep" aria-label="Keep depths" aria-pressed="true" aria-disabled="true" title="Nothing is drawn yet">Keep<span class="wsb-tx"> depths</span></button></div>' +
+                '<div class="wsb-seg" role="group" aria-label="Drawing"><button type="button" class="wsb-btn" data-act="mode" data-v="simple" aria-label="Simple view" aria-pressed="true">Simple</button>' +
+                    '<button type="button" class="wsb-btn" data-act="mode" data-v="true" aria-label="True view" aria-pressed="false">True</button></div>' +
                 '<div class="wsb-seg" role="group" aria-label="Drawing theme"><button type="button" class="wsb-btn" data-act="theme" data-v="dark" aria-pressed="true">Dark</button>' +
                     '<button type="button" class="wsb-btn" data-act="theme" data-v="paper" aria-pressed="false">Paper</button></div>' +
                 '<div class="wsb-grp" id="wsb_tb_menus"></div>' +
@@ -1477,7 +1516,7 @@
         test: {
             counts: function () { return { renders: ST.renders, calcs: ST.calcs }; },
             // the layout of the drawing as it is painted now (boxes in drawing px = client px of #wsb_canvas when it is not scaled)
-            layout: function () { var D = _D(), M = _M(); return (D && _hasContent(M)) ? D.layout(M, _ctx(), _drawOpts(M)) : null; },
+            layout: function () { var D = _D(), M = _M(); return (D && _hasContent(M) && !_isTrue(M)) ? D.layout(M, _ctx(), _drawOpts(M)) : null; },
             notes: NOTES, limits: { undo: UNDO_MAX, tally: TALLY_MAX, slop: DRAG_SLOP, longPress: LONG_MS, figRatio: FIG_RATIO }
         }
     };

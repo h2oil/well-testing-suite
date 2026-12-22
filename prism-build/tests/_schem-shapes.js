@@ -104,9 +104,20 @@
 //        EXPECT.stats keeps the wave-0 six with checksOpen null: the model file alone, without the checks file.
 //   D-x  (schem-4, wave-1 review L1-V4) A third L1 note code KIND_SET: applyTemplate makes a tubing string the template's kind when the
 //        template is for a work string and the string is production tubing (or the other way round; long / short stay), ids = [the string].
+// Added at the wave-1 merge (integration, 2026-12-22; schem-5, plan section 18):
+//   D-y  M.survey: null, or {rows:[{md_ft, inc_deg, azi_deg | null}], source}. A blank azimuth is stored blank and is no repair; one rule
+//        (WTS_schem.surveyRows) says what is used for it: the azimuth of the inclined station before it, else of the first one below it, else north.
+//        normalize repairs a stored survey and says so (rows without a depth or an inclination dropped, sorted by depth, a second row at one
+//        depth dropped); op.setSurvey takes a survey whole or refuses it with error.row, and changes nothing. A survey is one item of rev.diff,
+//        type and id 'survey'. view.mode 'simple' | 'true' (default simple) and view.planInset (default true). A record without these keys reads
+//        with the defaults and no repair is reported (D-t).
+//   D-z  ctxFromSurvey answers the ctx.path of the True view: the keys of L1.ctx, for kind 'mc' also L1.ctxMc; at(md) → L1.ctxAt; at is null for kinds 'tvd'
+//        and 'vertical' (no direction). ctxOf(M) → L1.ctxOf, the ctx every engine takes. A catalogue entry's own end ('top' | 'bot' | absent) wins
+//        over the symbol info for end items (kindInfo.end / endItem). FEATURES.velocityTemplate false: applyTemplate refuses a template whose
+//        feature flag is not true (BAD_KIND) and WTS_schem_lib.templateKeys() leaves it out.
 'use strict';
 module.exports = Object.freeze({
-  VERSION: 'schem-4',
+  VERSION: 'schem-5',
 
   // ── codes (plan sections 4.2, 8, 14 and 17) ──
   CODES: {
@@ -122,7 +133,7 @@ module.exports = Object.freeze({
   // store (plan D3 / D4; D-i above): one well-scoped key, one writer, one event on document
   STORE: { KEY: 'wts_schematic', CAP_BYTES: 400000, EVENT: 'wts:schematic-changed', errors: ['TOO_BIG', 'LOCKED', 'STORAGE'] },
   CONST: { VERSION: '1.0.0', CAP_BYTES: 400000, EPS: 1e-6 },
-  FEATURES: ['sheet', 'shop', 'pictures', 'qr', 'wpSend', 'fullscreen'],   // WTS_schem.FEATURES keys, all booleans, all false at wave 0
+  FEATURES: ['sheet', 'shop', 'pictures', 'qr', 'wpSend', 'fullscreen', 'velocityTemplate'],   // WTS_schem.FEATURES keys, all booleans, all false at wave 0
 
   // ── the frozen symbol list (order matters) ──
   SYMBOL_KEYS: ['pipe', 'pup', 'coupling', 'xover', 'blast', 'flowcpl', 'perfpup', 'slotted', 'guide', 'bullplug', 'shoe', 'collar', 'generic', 'packer',
@@ -142,13 +153,13 @@ module.exports = Object.freeze({
   API: {
     WTS_schem: { file: '49-calc-schem-model.js',
       fn: { w0: ['blank', 'normalize', 'validate', 'clone', 'find', 'depths', 'at', 'casingAt', 'tally', 'stats'],
-        w1: ['codes', 'checks', 'applyFix', 'ctxFromSurvey', 'linePath', 'protectors'] },
+        w1: ['codes', 'checks', 'applyFix', 'ctxFromSurvey', 'ctxOf', 'surveyRows', 'linePath', 'protectors'] },
       val: { w0: { VERSION: 'string', CAP_BYTES: 'number', EPS: 'number', FEATURES: 'object', op: 'object', store: 'object' }, w1: { rev: 'object', wp: 'object' } } },
     'WTS_schem.op': { file: '49-calc-schem-model.js',
       fn: { w0: ['placeAt', 'insertRow', 'appendRow', 'moveTo', 'moveBy', 'deleteRows', 'duplicate', 'updateRow', 'setBottom', 'addJoints', 'group', 'ungroup',
         'addString', 'updateString', 'removeString', 'setOpenHole', 'addPerf', 'updatePerf', 'removePerf', 'addPlug', 'updatePlug', 'removePlug',
         'addForm', 'updateForm', 'removeForm', 'addMark', 'updateMark', 'removeMark', 'addLine', 'updateLine', 'removeLine',
-        'setRef', 'setDoc', 'setView', 'setSheet', 'applyLayout', 'applyTemplate', 'insertAssembly'], w1: ['spaceOut'] },
+        'setRef', 'setDoc', 'setView', 'setSheet', 'applyLayout', 'applyTemplate', 'insertAssembly'], w1: ['spaceOut', 'setSurface', 'setSurvey'] },
       val: { w0: {}, w1: {} } },
     'WTS_schem.store': { file: '49-calc-schem-model.js', fn: { w0: ['read', 'write'], w1: [] }, val: { w0: { KEY: 'string' }, w1: {} } },
     'WTS_schem.rev': { file: '49-calc-schem-checks.js', fn: { w0: [], w1: ['issue', 'diff', 'next', 'restore'] }, val: { w0: {}, w1: {} } },
@@ -157,10 +168,10 @@ module.exports = Object.freeze({
       fn: { w0: ['metric', 'dc', 'esc', 'lab', 'dv', 'fromDisp', 'fmt', 'num', 'cellText', 'depth', 'len', 'dia', 'sizeName', 'parseSize', 'unitWord', 'qty'], w1: [] },
       val: { w0: { CATS: 'array' }, w1: {} } },
     WTS_schem_lib: { file: '40-calc-schem-lib.js',
-      fn: { w0: ['find', 'entry', 'byCat', 'search', 'pipeSpec', 'sizes'], w1: ['fits'] },
+      fn: { w0: ['find', 'entry', 'byCat', 'search', 'pipeSpec', 'sizes'], w1: ['fits', 'templateKeys'] },
       val: { w0: { CATS: 'array', ENTRIES: 'object', LAYOUTS: 'object', TEMPLATES: 'object', SAMPLES: 'object', ROCKS: 'array' }, w1: { userLib: 'object' } } },
     WTS_schem_draw: { file: '49-calc-schem-draw.js',
-      fn: { w0: ['map', 'radial', 'layout', 'svg', 'symbol'], w1: ['probe', 'legend', 'gallery'] },
+      fn: { w0: ['map', 'radial', 'layout', 'svg', 'symbol'], w1: ['probe', 'legend', 'gallery', 'trueView'] },
       val: { w0: { SYMBOL_KEYS: 'array', symbols: 'object' }, w1: { symbolInfo: 'object', prim: 'object' } } },
     WTS_schem_cmd: { file: '49-calc-schem-cmd.js',
       fn: { w0: ['parse', 'plan'], w1: ['describe', 'complete', 'readTable', 'readTops', 'readJoints'] },
@@ -188,7 +199,7 @@ module.exports = Object.freeze({
 
   // ── shapes (plan section 4.1) ──
   SHAPE: {
-    model: ['v', 'next', 'ref', 'strings', 'openHole', 'surface', 'perfs', 'plugs', 'forms', 'marks', 'lines', 'doc', 'sheet', 'view', 'revs', 'asm', 'asmNext', 'ignore'],
+    model: ['v', 'next', 'ref', 'strings', 'openHole', 'surface', 'survey', 'perfs', 'plugs', 'forms', 'marks', 'lines', 'doc', 'sheet', 'view', 'revs', 'asm', 'asmNext', 'ignore'],
     ref: ['datum', 'name', 'elev_ft', 'gl_ft', 'water_ft', 'offshore'],
     string: ['id', 'role', 'kind', 'name', 'top_ft', 'pipe', 'hole_in', 'toc_ft', 'rows'],          // every key always present; hole_in / toc_ft null on role 'tubing'
     pipe: ['kind', 'od_in', 'id_in', 'wt_ppf', 'grade', 'conn', 'jt_ft'],                            // every key always present; numbers null and texts '' when blank
@@ -197,6 +208,7 @@ module.exports = Object.freeze({
       'partNo', 'serial', 'pen', 'opts', 'state', 'label', 'note', 'grp', 'barrier', 'lenNom'],      // each omitted when empty
     openHole: ['dia_in', 'td_ft'],
     surface: ['kind', 'size', 'rating_psi', 'note'],                                                 // M.surface is null or this object (plan v2, D-t)
+    survey: ['rows', 'source'], surveyRow: ['md_ft', 'inc_deg', 'azi_deg'],                                     // M.survey is null or this object (D-y); azi_deg null when blank
     perf: ['id', 'top_ft', 'bot_ft', 'spf', 'phase', 'status', 'name'],
     plug: ['id', 'kind', 'top_ft', 'bot_ft', 'name', 'note'],
     form: ['id', 'name', 'top_ft', 'bot_ft', 'rock'],
@@ -205,7 +217,7 @@ module.exports = Object.freeze({
     doc: ['title', 'no', 'by', 'chk', 'app', 'status', 'notes'],
     sheet: ['paper', 'land', 'parts'],
     sheetParts: ['rows', 'casing', 'lines', 'rock', 'notes', 'checks'],
-    view: ['labels', 'line2', 'shoes', 'marks', 'rock', 'scale', 'barriers', 'theme', 'keep', 'numbers', 'tvd'],
+    view: ['labels', 'line2', 'shoes', 'marks', 'rock', 'scale', 'barriers', 'theme', 'keep', 'numbers', 'tvd', 'mode', 'planInset'],
     idPrefix: { string: 's', row: 'r', perf: 'p', plug: 'k', form: 'f', mark: 'm', line: 'l', group: 'g', asm: 'a' },
     enums: {
       datum: ['RKB', 'KB', 'DF', 'GL', 'MSL'], role: ['casing', 'tubing'],
@@ -213,17 +225,18 @@ module.exports = Object.freeze({
       perfStatus: ['open', 'squeezed', 'planned'], plugKinds: ['bridge', 'cement', 'retainer', 'sand', 'pbtd', 'fish'],
       lineKinds: ['hyd', 'elec', 'fibre', 'chem'], lineSide: ['L', 'R'], lineClamp: ['cross', 'mid', 'both', 'none'],
       paper: ['A4', 'A3', 'Letter', 'Tabloid'], labels: ['tools', 'all', 'off'], line2: ['md', 'size', 'tvd', 'len', 'rating', 'none'],
-      scale: ['fit', 'true'], theme: ['auto', 'dark', 'paper'], barrier: ['', 'P', 'S'], placeMode: ['fit', 'push'], surfaceKind: ['tree', 'flowhead', 'bop', 'subsea']
+      scale: ['fit', 'true'], theme: ['auto', 'dark', 'paper'], barrier: ['', 'P', 'S'], placeMode: ['fit', 'push'], surfaceKind: ['tree', 'flowhead', 'bop', 'subsea'],
+      viewMode: ['simple', 'true'], surveySource: ['typed', 'pasted', 'wellperf']
     },
     defaults: {
       ref: { datum: 'RKB', name: '', elev_ft: null, gl_ft: null, water_ft: null, offshore: false },
       doc: { title: '', no: '', by: '', chk: '', app: '', status: '', notes: [] },
       sheet: { paper: 'A4', land: false, parts: { rows: true, casing: true, lines: true, rock: true, notes: true, checks: true } },
-      view: { labels: 'tools', line2: 'md', shoes: true, marks: true, rock: true, scale: 'fit', barriers: false, theme: 'auto', keep: true, numbers: true, tvd: false },
-      surface: null, asmNext: 1
+      view: { labels: 'tools', line2: 'md', shoes: true, marks: true, rock: true, scale: 'fit', barriers: false, theme: 'auto', keep: true, numbers: true, tvd: false, mode: 'simple', planInset: true },
+      surface: null, survey: null, asmNext: 1
     },
     // catalogue entry (plan section 5): every entry carries entry, an entry may carry entryOptional (wave 1: lane L2 adds abbr to all)
-    entry: ['key', 'cat', 'name', 'abbr', 'syn', 'sym', 'roles', 'fields'], entryOptional: ['pipe', 'role', 'len_ft', 'opts', 'endOfLine'],
+    entry: ['key', 'cat', 'name', 'abbr', 'syn', 'sym', 'roles', 'fields'], entryOptional: ['pipe', 'role', 'len_ft', 'opts', 'endOfLine', 'end', 'floatEq'],
     // results
     opOk: ['ok', 'M', 'sel', 'notes'], opFail: ['ok', 'error'], error: ['code', 'text'],
     note: ['code', 'text', 'ids', 'by_ft'],                                                          // plan v2 section 4.2: code and text always, ids / by_ft where they apply
@@ -242,7 +255,7 @@ module.exports = Object.freeze({
     storeOk: ['ok', 'bytes'],
     map: ['yOf', 'mdOf', 'height', 'breaks'], mapBreak: ['md0', 'md1', 'y0', 'y1', 'short'], radial: ['rOf', 'width'],
     layout: ['map', 'radial', 'cols', 'width', 'height', 'items', 'labels'], layoutCols: ['ruler', 'rock', 'shoes', 'well', 'labels'],
-    svg: ['svg', 'width', 'height', 'map'],
+    svg: ['svg', 'width', 'height', 'map'], trueView: ['svg', 'width', 'height', 'map', 'mdAt', 'exag', 'scale', 'vsAzi', 'source', 'notes'],
     parse: ['ok', 'cmds', 'errors'], cmd: ['op', 'args', 'src'], cmdError: ['code', 'text', 'at', 'candidates'],
     plan: ['ok', 'M2', 'lines', 'sel', 'label', 'errors'], planLine: ['kind', 'text'], planLineKinds: ['do', 'note', 'ask', 'error'],
     planMore: ['cmds', 'ask', 'page'],                                                               // additive: the commands that were read, "needs a confirmation", 'undo' | 'redo' for the page
@@ -288,7 +301,7 @@ module.exports = Object.freeze({
             { id: 'r21', kind: 'guide', name: 'Wireline entry guide', len_ft: 2, lenNom: true }] }
       ],
       openHole: { dia_in: 6, td_ft: 10400 },
-      surface: null,
+      surface: null, survey: null,
       perfs: [{ id: 'p22', top_ft: 9850, bot_ft: 9910, spf: 6, phase: 60, status: 'open', name: 'Zone 1' }],
       plugs: [{ id: 'k23', kind: 'pbtd', top_ft: 10150, bot_ft: null, name: 'PBTD', note: '' }],
       forms: [{ id: 'f24', name: 'Cap shale', top_ft: 9400, bot_ft: null, rock: 'shale' }, { id: 'f25', name: 'Example sand', top_ft: 9820, bot_ft: null, rock: 'sand' }],
@@ -296,7 +309,7 @@ module.exports = Object.freeze({
       lines: [{ id: 'l27', kind: 'hyd', name: 'Control line', sid: 's5', toRow: 'r13', side: 'L', clamp: 'cross', ch: 1 }],
       doc: { title: 'Example well A-1', no: '', by: '', chk: '', app: '', status: '', notes: [] },
       sheet: { paper: 'A4', land: false, parts: { rows: true, casing: true, lines: true, rock: true, notes: true, checks: true } },
-      view: { labels: 'tools', line2: 'md', shoes: true, marks: true, rock: true, scale: 'fit', barriers: false, theme: 'auto', keep: true, numbers: true, tvd: false },
+      view: { labels: 'tools', line2: 'md', shoes: true, marks: true, rock: true, scale: 'fit', barriers: false, theme: 'auto', keep: true, numbers: true, tvd: false, mode: 'simple', planInset: true },
       revs: [], asm: [], asmNext: 1, ignore: []
     },
     wellB: {   // authored on round metres: every depth and length is <metres> / 0.3048
@@ -330,7 +343,7 @@ module.exports = Object.freeze({
             { id: 'r20', kind: 'guide', name: 'Wireline entry guide', len_ft: 0.5 / 0.3048, lenNom: true }] }
       ],
       openHole: null,
-      surface: null,
+      surface: null, survey: null,
       perfs: [{ id: 'p21', top_ft: 3050 / 0.3048, bot_ft: 3080 / 0.3048, spf: null, phase: null, status: 'open', name: 'Zone 1' }],
       plugs: [{ id: 'k22', kind: 'pbtd', top_ft: 3170 / 0.3048, bot_ft: null, name: 'PBTD', note: '' }],
       forms: [{ id: 'f23', name: 'Cap shale', top_ft: 2950 / 0.3048, bot_ft: null, rock: 'shale' }, { id: 'f24', name: 'Example sand', top_ft: 3040 / 0.3048, bot_ft: null, rock: 'sand' }],
@@ -338,7 +351,7 @@ module.exports = Object.freeze({
       lines: [{ id: 'l26', kind: 'hyd', name: 'Control line', sid: 's5', toRow: 'r12', side: 'L', clamp: 'cross', ch: 1 }],
       doc: { title: 'Example well B-2', no: '', by: '', chk: '', app: '', status: '', notes: [] },
       sheet: { paper: 'A4', land: false, parts: { rows: true, casing: true, lines: true, rock: true, notes: true, checks: true } },
-      view: { labels: 'tools', line2: 'md', shoes: true, marks: true, rock: true, scale: 'fit', barriers: false, theme: 'auto', keep: true, numbers: true, tvd: false },
+      view: { labels: 'tools', line2: 'md', shoes: true, marks: true, rock: true, scale: 'fit', barriers: false, theme: 'auto', keep: true, numbers: true, tvd: false, mode: 'simple', planInset: true },
       revs: [], asm: [], asmNext: 1, ignore: []
     }
   },
@@ -858,11 +871,12 @@ module.exports = Object.freeze({
     totals: ['sid', 'rows', 'joints', 'pups', 'tools', 'len_ft', 'wtAir_lb', 'wtBuoy_lb', 'noWeight', 'measured', 'fluid_ppg', 'steel_ppg'],
     linePath: ['id', 'sid', 'kind', 'side', 'clamp', 'ch', 'toRow', 'top_ft', 'end_ft', 'len_ft', 'rows', 'feed', 'couplings', 'joints', 'cross', 'mid'],
     protectors: ['lines', 'bySide', 'byCh', 'cross', 'mid', 'total'], protSide: ['cross', 'mid', 'byCh'],
-    ctx: ['ok', 'kind', 'tvdAt', 'incAt', 'tdMd', 'warnings'], ctxKinds: ['mc', 'tvd', 'vertical'],
+    ctx: ['ok', 'kind', 'tvdAt', 'incAt', 'tdMd', 'warnings', 'at'], ctxMc: ['stations', 'dropped', 'tieIn', 'noAzi', 'anyAzi'], ctxAt: ['tvd', 'n', 'e', 'inc', 'azi', 'dep'],
+    ctxOf: ['tvdAt', 'incAt', 'path', 'fluid_ppg'], ctxKinds: ['mc', 'tvd', 'vertical'],
     rev: ['rev', 'status', 'desc', 'by', 'date', 'snap'], revStatus: ['Draft', 'For review', 'Approved', 'As built'],
     // rev.next: [labels issued, oldest first] → the next label
     revNext: [[[], 'A'], [['A'], 'B'], [['A', 'B'], 'C'], [['Z'], 'AA'], [['AZ'], 'BA'], [['C02'], 'C03'], [['7'], '8'], [['P9'], 'P10']],
-    diff: ['since', 'added', 'changed', 'removed', 'n', 'items'], diffItem: ['change', 'type', 'id'], diffTypes: ['string', 'row', 'perf', 'plug', 'line', 'form'],
+    diff: ['since', 'added', 'changed', 'removed', 'n', 'items'], diffItem: ['change', 'type', 'id'], diffTypes: ['string', 'row', 'perf', 'plug', 'line', 'form', 'survey'],
     journal: ['kind', 'route', 'text'],
     wpRow: ['kind', 'tubKey', 'id', 'od', 'wall', 'rough', 'topMd', 'botMd'], wpExport: ['ok', 'patch', 'said'], wpMax: 10,
     methods: ['schem.buoyed_weight', 'schem.fit_verdict', 'schem.protector_rule'],

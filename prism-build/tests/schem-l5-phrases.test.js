@@ -5,8 +5,8 @@
 //         bottom, its row kinds, its own check); the model given is never changed; a failed plan returns no model; plain text; Metric
 //         text without an imperial unit token in our own words
 //   L5P2  never drop a number: a stray number after any line that reads gives an error that names it, or other commands (never the same)
-//   L5P3  a larger catalogue (twenty entries of the kind lane L2 adds, plain family words kept on the most common entry): every case keeps
-//         its outcome, and a command word that is also an exact catalogue name asks, "add" placing the item
+//   L5P3  the full catalogue against the twelve wave-0 entries: every case has the same outcome; the plain family words name the most common
+//         entry; a command word that is also an exact catalogue name asks, "add" placing the item
 //   L5P4  whole wells typed from a blank schematic: one entry builds them, the rows, depths and lists by hand; a bad line applies nothing
 //   L5P5  (app) a sample of the cases with the real units layer and number format in both systems and with the 1,5 option
 'use strict';
@@ -126,36 +126,10 @@ function outcome(E, c) {
   const tops = R.ok && R.M2 ? R.sel.map((id) => { const f = E.S.find(R.M2, id); return f && f.type === 'row' ? +E.S.depths(R.M2).byString[f.sid].rows[f.i].top.toFixed(6) : id; }) : null;
   return JSON.stringify({ ok: P.ok, ops: P.cmds.map((x) => x.op), perr: codesOf(P.errors), plan: R.ok, err: codesOf(R.errors), ask: R.ask, tops });
 }
-// entries of the kind lane L2 adds; plain family words (packer, nipple, sleeve, mandrel, screen, pump, gauge, plug, shoe …) stay on the
-// most common entry, so none of these takes one
-const EXTRA = {
-  packer_hyd: ['packers', 'Hydraulic-set packer', ['hydraulic-set packer', 'hydraulic set packer', 'hydraulic packer'], 'packer', 6],
-  packer_ret: ['packers', 'Retrievable packer', ['retrievable packer'], 'packer_ret', 6],
-  testpacker: ['welltest', 'Test packer', ['test packer', 'cased hole test packer'], 'packer_ret', 6],
-  anchor: ['packers', 'Tubing anchor', ['tubing anchor', 'anchor catcher', 'anchor'], 'anchor', 3],
-  nipple_nogo: ['nipples', 'No-go nipple', ['no-go nipple', 'nogo nipple'], 'nipple', 2],
-  nipple_sel: ['nipples', 'Selective nipple', ['selective nipple'], 'nipple', 2],
-  bridgeplug: ['plugs', 'Bridge plug', ['bridge plug', 'retrievable bridge plug', 'rbp'], 'bridgeplug', 4],
-  screen: ['sand', 'Sand screen', ['screen', 'sand screen', 'wire-wrapped screen'], 'generic', 20],
-  esp: ['lift', 'Electric submersible pump', ['pump', 'esp', 'electric submersible pump'], 'generic', 60],
-  gauge: ['monitor', 'Downhole gauge', ['gauge', 'downhole gauge', 'permanent gauge'], 'generic', 4],
-  pbr: ['seals', 'Polished bore receptacle', ['pbr', 'polished bore receptacle'], 'generic', 20],
-  seal: ['seals', 'Seal assembly', ['seal assembly', 'seal stack'], 'seal', 10],
-  blast: ['tubulars', 'Blast joint', ['blast joint'], 'generic', 20],
-  flowcpl: ['tubulars', 'Flow coupling', ['flow coupling'], 'generic', 6],
-  tester: ['welltest', 'Tester valve', ['tester valve', 'tester'], 'generic', 10],
-  circ: ['welltest', 'Circulating valve', ['circulating valve', 'reversing valve'], 'generic', 3],
-  jar: ['welltest', 'Hydraulic jar', ['hydraulic jar', 'jar'], 'generic', 8],
-  guns: ['perforating', 'Perforating guns', ['perforating guns', 'tcp guns', 'guns'], 'generic', 30],
-  hanger: ['liner', 'Liner hanger', ['liner hanger'], 'hanger_liner', 10],
-  floatcollar: ['casingacc', 'Float collar', ['float collar'], 'generic', 2],
-};
-function enlarge(E) {
-  Object.keys(EXTRA).forEach((k) => {
-    const [cat, name, syn, sym, len] = EXTRA[k];
-    E.L.ENTRIES[k] = { key: k, cat, name, syn, sym, len_ft: len, roles: k === 'hanger' || k === 'floatcollar' ? ['casing'] : ['tubing'], fields: [] };
-  });
-}
+// (wave-1 merge, 2026-12-22) the full catalogue is in the build. L5P3 compares it with the twelve wave-0 entries, and adds one entry that is
+// also a command word (the catalogue keeps "bridge plug" for the plug in the well: its own entries are the permanent and the retrievable one)
+function cutDown(E) { Object.keys(E.L.ENTRIES).forEach((k) => { if (!FX.LIB_W0.keys.includes(k)) delete E.L.ENTRIES[k]; }); }
+function enlarge(E) { E.L.ENTRIES.bridgeplug = { key: 'bridgeplug', cat: 'plugs', name: 'Bridge plug', syn: ['bridge plug'], sym: 'bridgeplug', len_ft: 4, roles: ['tubing'], fields: [] }; }
 
 module.exports = [
   {
@@ -201,14 +175,14 @@ module.exports = [
     },
   },
   {
-    name: 'L5P3 a larger catalogue: every lane case keeps its outcome; a command word that is an exact catalogue name asks, "add" places the item, "in the well" the plug',
+    name: 'L5P3 the full catalogue: every lane case has the outcome it has with the twelve wave-0 entries; a command word that is an exact catalogue name asks, "add" places the item, "in the well" the plug',
     wp: WP, opts: false,
     run(app, assert) {
-      const base = contexts(), big = contexts(enlarge);
-      const COLLIDE = { 'L5-F16': 1 };      // "bridge plug at 3100 m": a plug in the well or the catalogue's bridge plug
+      const base = contexts(cutDown), full = contexts(), big = contexts(enlarge);
+      const COLLIDE = { 'L5-I38': 1 };      // a template puts in entries the wave-0 catalogue does not have (the tubing hanger)
       L5.CASES.forEach((c) => {
         if (COLLIDE[c.id]) return;
-        const m = metricOf(c), a = outcome(base(m, !!c.dc), c), b = outcome(big(m, !!c.dc), c);
+        const m = metricOf(c), a = outcome(base(m, !!c.dc), c), b = outcome(full(m, !!c.dc), c);
         assert.strictEqual(b, a, c.id + ' ' + JSON.stringify(c.t) + ': the same outcome with the larger catalogue');
       });
       const E = big(true, false), M = modelOn(E, 'B'), e = { metric: true };
@@ -220,13 +194,13 @@ module.exports = [
       P = plain(E.C.parse('bridge plug at 3100 m on tubing', e)); assert.ok(P.ok && P.cmds[0].op === 'place', '"on tubing": a row of the tubing');
       P = plain(E.C.parse('bridge plug in the well at 3100 m', e)); assert.ok(P.ok && P.cmds[0].op === 'plug', '"in the well": the plug');
       // the plain family words keep naming the most common entry
-      [['packer', 'packer'], ['nipple', 'nipple'], ['sleeve', 'sleeve'], ['mandrel', 'spm'], ['screen', 'screen'], ['pump', 'esp'], ['gauge', 'gauge']].forEach(([w, k]) => {
+      [['packer', 'packer'], ['nipple', 'nipple'], ['sleeve', 'sleeve'], ['mandrel', 'spm'], ['screen', 'screen'], ['pump', 'espump'], ['gauge', 'gauge']].forEach(([w, k]) => {
         const Q = plain(E.C.parse(w + ' at 2000 m', e)); assert.ok(Q.ok && Q.cmds[0].args.key === k, w + ' → ' + k + ' (' + JSON.stringify(Q.errors) + ')');
       });
       // a reference by a family word finds the row whatever the entry ("the packer" on a hydraulic-set packer row)
-      let R = plain(E.C.plan(M, 'hydraulic packer at 2300 m\nnipple 10 m above the hydraulic packer', e));
+      let R = plain(E.C.plan(M, 'permanent packer at 2300 m\nnipple 10 m above the permanent packer', e));
       assert.ok(R.ok, R.lines.map((l) => l.text).join(' | '));
-      R = plain(E.C.plan(M, 'hydraulic packer at 2300 m\nnipple 10 m above the packer', e));
+      R = plain(E.C.plan(M, 'permanent packer at 2300 m\nnipple 10 m above the packer', e));
       assert.deepStrictEqual(codesOf(R.errors), ['AMBIGUOUS'], 'two packers: asked');
       R = plain(E.C.plan(M, 'nipple 10 m above the HSP', e)); assert.deepStrictEqual(codesOf(R.errors), ['NO_TARGET'], 'no such row yet');
       assert.deepStrictEqual(errors(E), []);

@@ -99,7 +99,7 @@ module.exports = [
         Object.keys(FX.API[ns].val.w0).forEach((n) => { const t = FX.API[ns].val.w0[n]; assert.ok(t === 'array' ? Array.isArray(obj[n]) : typeof obj[n] === t, ns + '.' + n + ' is ' + t); });
       };
       chk('WTS_schem', S); chk('WTS_schem.op', S.op); chk('WTS_schem.store', S.store);
-      assert.strictEqual(Object.keys(S.op).length, FX.API['WTS_schem.op'].fn.w0.length, 'no op beyond the table (spaceOut is wave 1)');
+      assert.strictEqual(Object.keys(S.op).length, FX.API['WTS_schem.op'].fn.w0.length + 1, 'no op beyond the table and setSurvey (spaceOut and setSurface come with the checks file)'); assert.strictEqual(typeof S.op.setSurvey, 'function');
       assert.strictEqual(S.VERSION, FX.CONST.VERSION); assert.strictEqual(S.CAP_BYTES, FX.CONST.CAP_BYTES); assert.strictEqual(S.EPS, FX.CONST.EPS); assert.strictEqual(S.store.KEY, FX.STORE.KEY);
       assert.deepStrictEqual(Object.keys(S.FEATURES).sort(), FX.FEATURES.slice().sort()); FX.FEATURES.forEach((k) => assert.strictEqual(S.FEATURES[k], false, 'feature ' + k + ' ships off'));
       const B = plain(S.blank());
@@ -484,7 +484,7 @@ module.exports = [
       assert.deepStrictEqual(plain(op.setDoc(M, { title: 'Example well A-1', by: 'AB', notes: ['one', '', 'two'] }).M).doc, { title: 'Example well A-1', no: '', by: 'AB', chk: '', app: '', status: '', notes: ['one', 'two'] });
       assert.strictEqual(op.setDoc(M, { notes: 'text' }).error.code, 'BAD_KIND');
       // (schem-3, 2026-12-21: plan v2 view keys keep / numbers / tvd)
-      assert.deepStrictEqual(plain(op.setView(M, { labels: 'all', line2: 'size', shoes: false, theme: 'paper' }).M).view, { labels: 'all', line2: 'size', shoes: false, marks: true, rock: true, scale: 'fit', barriers: false, theme: 'paper', keep: true, numbers: true, tvd: false });
+      assert.deepStrictEqual(plain(op.setView(M, { labels: 'all', line2: 'size', shoes: false, theme: 'paper' }).M).view, { labels: 'all', line2: 'size', shoes: false, marks: true, rock: true, scale: 'fit', barriers: false, theme: 'paper', keep: true, numbers: true, tvd: false, mode: 'simple', planInset: true });
       assert.strictEqual(op.setView(M, { scale: 'huge' }).error.code, 'BAD_KIND'); assert.strictEqual(op.setView(M, { keep: 'no' }).error.code, 'BAD_KIND', 'a switch is on or off');
       assert.strictEqual(plain(op.setView(M, { keep: false }).M).view.keep, false, 'Keep depths off (tally mode)');
       assert.deepStrictEqual(plain(op.setSheet(M, { paper: 'A3', land: true, parts: { rock: false } }).M).sheet, { paper: 'A3', land: true, parts: { rows: true, casing: true, lines: true, rock: false, notes: true, checks: true } });

@@ -20,12 +20,13 @@
 //   o = the options of svg() that apply — zoom, width, height, theme, labels, line2, rock, shoes, marks, barriers, sel, diff, sid, fmt,
 //     uid, aria (left out → M.view) — plus
 //       exag       diameter factor (automatic when left out: a round number that keeps the largest pipe legible)
-//       planInset  a small plan view, north up (left out → M.view.planInset, default off)
+//       planInset  a small plan view, north up (left out → M.view.planInset; a normal model has it on)
 //       azi        azimuth of the vertical section, degrees (left out → the closure azimuth at total depth)
 //     width: the drawing is at most this wide at zoom 1 (zoom scales the path, the text stays). height: at most this high.
 //
 // THE PATH
-//   ctx.path.at(md) → {tvd, n, e, inc, azi}; else M.survey.rows through WTS_wellbore.surveyMC (the shared minimum curvature); else
+//   ctx.path.at(md) → {tvd, n, e, inc, azi} (WTS_schem.ctxOf(M).path); else M.survey through the same reader, WTS_schem.ctxFromSurvey (minimum
+//   curvature by WTS_wellbore.surveyMC; the one rule for a blank azimuth is WTS_schem.surveyRows); else
 //   ctx.tvdAt; else vertical. The section coordinate is n·cos(az) + e·sin(az). A survey that ends above the bottom of the well is held at its
 //   last inclination and azimuth (dashed axis below, a statement on the drawing). Survey rows the shared code drops, a survey that starts below
 //   surface and azimuths that are missing are stated too (notes).
@@ -191,7 +192,8 @@
         I.casing.forEach(function (S) { if (md < S.top - EPS || md > S.bot + EPS) return; var r = _sizeAt(S, md); if (!best || r.id_in <= best.id) best = { id: r.id_in, od: r.od, S: S }; });
         return best || (I.openHole && md <= I.openHole.td + EPS ? { id: _ohDia(I), od: null, S: null } : null);
     }
-    function _deepest(I) { var b = null; I.casing.forEach(function (S) { if (!b || S.bot > b.bot) b = S; }); return b; }
+    // the deepest shoe that cases the hole (a slotted liner hangs in the open hole; plan 17.4)
+    function _deepest(I) { var b = null; I.casing.forEach(function (S) { if (S.kind !== 'slotted' && (!b || S.bot > b.bot)) b = S; }); return b; }
     function _ohDia(I) { if (I.openHole && I.openHole.dia) return I.openHole.dia; var d = _deepest(I); return d ? _sizeAt(d, d.bot).id_in * 0.92 : 8; }
     // the boundary outside a casing string: the casing around it there, else the hole it was run in
     function _outerAt(I, S, md) {
@@ -200,38 +202,24 @@
         return best !== null ? best : (S.hole || (I.openHole && I.openHole.dia && I.openHole.dia > od ? I.openHole.dia : null));
     }
 
-    // survey rows for the shared routine. A blank depth or inclination stays unusable (the routine reads a blank as 0): it drops the row. A blank
-    // azimuth never becomes north: an inclined station keeps the azimuth of the inclined station before it, else the first one below it
-    function _rows(sv) {
-        var a = sv.filter(_isObj), known = a.map(function (r) { return _fin(r.azi_deg) && _fin(r.inc_deg) && r.inc_deg > 0 ? r.azi_deg : null; }), first = known.filter(function (z) { return z !== null; })[0], last = null, out = { rows: [], noAzi: 0, anyAzi: first !== undefined };
-        a.forEach(function (r, i) {
-            if (known[i] !== null) last = known[i];
-            var z = _fin(r.azi_deg) ? r.azi_deg : (last !== null ? last : (first !== undefined ? first : 0));
-            if (!_fin(r.azi_deg) && _fin(r.md_ft) && _fin(r.inc_deg) && r.inc_deg > 0) out.noAzi++;
-            out.rows.push([_fin(r.md_ft) ? r.md_ft : NaN, _fin(r.inc_deg) ? r.inc_deg : NaN, z]);
-        });
-        return out;
-    }
-
     // ── the path ───────────────────────────────────────────────────────────────────────────────────────────
     function _path(M, ctx, bot) {
         var P = _isObj(ctx) && _isObj(ctx.path) ? ctx.path : null, sv = _isObj(M) && _isObj(M.survey) ? _arr(M.survey.rows) : [], end = null, knots = [];
         sv.forEach(function (r) { if (_isObj(r) && _fin(r.md_ft)) { knots.push(r.md_ft); if (end === null || r.md_ft > end) end = r.md_ft; } });
         function good(p) { return !!p && _fin(p.tvd) && _fin(p.n) && _fin(p.e); }
         function wrap(at) { return function (md) { var p = null; try { p = at(md); } catch (e) { p = null; } return good(p) ? p : null; }; }
-        if (P && typeof P.at === 'function' && P.kind !== 'vertical') {
-            var a = wrap(function (md) { return P.at(md); });
-            if (a(0) && a(bot) && a(bot / 2)) return { at: a, src: 'path', end: _fin(P.tdMd) ? P.tdMd : end, knots: knots };
+        // one reader for both sources: the caller's ctx.path (WTS_schem.ctxOf / ctxFromSurvey) or the model's own survey through the same
+        // function. What the survey reader had to assume (rows it dropped, the tie-in, blank azimuths) travels with the path and is stated
+        function use(Z, src) {
+            if (!Z || typeof Z.at !== 'function' || Z.kind === 'vertical') return null;
+            var f = wrap(function (md) { return Z.at(md); });
+            if (!(f(0) && f(bot) && f(bot / 2))) return null;
+            return { at: f, src: src, end: _fin(Z.tdMd) ? Z.tdMd : end, knots: Array.isArray(Z.stations) ? Z.stations.slice() : knots,
+                     dropped: Z.dropped || 0, tieIn: _fin(Z.tieIn) ? Z.tieIn : null, noAzi: Z.noAzi || 0, anyAzi: !!Z.anyAzi };
         }
-        var W = G.WTS_wellbore;
-        if (sv.length && W && typeof W.surveyMC === 'function') {
-            var f = _rows(sv), mc = W.surveyMC(f.rows);
-            if (mc && mc.ok && mc.tdMd > 0) {
-                var w = _arr(mc.warnings), code = function (c) { return w.filter(function (x) { return x && x.code === c; }).length; };
-                return { at: wrap(mc.at), src: 'survey', end: mc.tdMd, knots: mc.stations.map(function (s) { return s.md; }),
-                         dropped: code('SURVEY_ROW_DROPPED'), tieIn: code('SURVEY_TIE_IN') && mc.stations.length > 1 ? mc.stations[1].md : null, noAzi: f.noAzi, anyAzi: f.anyAzi };
-            }
-        }
+        var got = use(P, 'path'), Sm = G.WTS_schem;
+        if (!got && sv.length && Sm && typeof Sm.ctxFromSurvey === 'function') got = use(Sm.ctxFromSurvey(sv), 'survey');
+        if (got) return got;
         var tv = _isObj(ctx) && typeof ctx.tvdAt === 'function' ? ctx.tvdAt : null;
         if (tv && !(P && P.kind === 'vertical')) {                          // TVD only: the displacement follows from it, its direction does not
             var N = 600, tab = [], i, ok = true;

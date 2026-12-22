@@ -746,12 +746,47 @@ Two drawing views, switched in the toolbar (`M.view.mode: 'simple' | 'true'`, de
   Performance) is part of Well data (wave 2, P3); the True-view renderer is a wave-2 lane (49-calc-schem-true.js,
   `WTS_schem_draw.trueView(M, ctx, o)`).
 
+### 17.4 Record of the wave-1 merge (integration, 2026-12-22; fixture `schem-5`)
+
+Lanes L1, L2, L3a, L5 and TV run together on `wsb/int`. Decisions recorded here:
+
+- **Float equipment on casing (17.2 (9))** is read as the whole **shoe track**: on a casing string the end assembly runs from the uppermost
+  float or landing collar (catalogue `floatEq`) when only float equipment, end items and pipe runs lie below it. Rule 2 and `setBottom` keep it
+  last and change the last free run above it. Limit: any other tool inside the track (a centralizer row between collar and shoe) stops the walk.
+- **`KIND_SET`**: `applyTemplate` makes a tubing string the template's kind when the template is for a work string and the string is production
+  tubing, or the other way round (long / short stay); the note names the string.
+- **Slotted liner and open hole**: a slotted liner does not case the hole. Checks and drawing let the open hole start at the deepest shoe that is
+  not a slotted liner.
+- **Under-gauge plug-back is not built** (section 14, L3a "The well"): the model has no field for a second, smaller diameter below a plug-back.
+  Wave 2 must not assume it. It needs an open-hole diameter on the plug or a second open-hole section first.
+- **End items**: the catalogue entry's own `end` wins over its symbol info (one symbol serves the tubing hanger, the fluted hanger and the mudline
+  hanger). A kind without an entry still asks the symbol info.
+- **Velocity string**: `FEATURES.velocityTemplate` is false. `WTS_schem_lib.templateKeys()` leaves the template out, the command box does not name, read or
+  suggest it, and `applyTemplate` refuses it (`BAD_KIND`). Reason: a string inside another string has no drawing yet. Pages list templates only
+  through `templateKeys()`. To be named in the release record (D12).
+- **Survey**: one reader. `WTS_schem.surveyRows` holds the one rule for a blank azimuth (the inclined station before, else the first one below, else
+  north) and `ctxFromSurvey` is the only caller of the minimum-curvature code; the True view reads `ctx.path` or calls the same function, and what the
+  survey reader assumed (rows not used, tie-in, blank azimuths) travels on the path, so the drawing states it either way. `op.setSurvey` refuses a
+  bad row with its index (`error.row`); only `normalize` of a stored record repairs. `ctxOf(M)` is the ctx for every engine; the page makes it once
+  per stored model.
+- **rev.diff** lists the survey as one item, type and id `survey`, without depths. A full survey (2,000 rows) in the model and in three snapshots can reach the
+  400,000-character limit: `rev.issue` then refuses with `TOO_BIG` and says so.
+- **Commands**: "at X tvd" goes through the survey of the model when the caller gives no `ctx.tvdAt`; "true view", "simple view", "plan view on | off".
+  A survey is not typed: `describe` names it in `left`. Surface equipment and lines (catalogue `roles: []`) are no rows: a typed one is refused with
+  the way that works. A name that ends in s by itself ("the drill collars") with several matches is a question, not a plural. `describe` writes the pipe
+  below an end item or a shoe track as its own line, because rule 2 would add it above.
+- **Page**: the toolbar has a Simple | True switch (`view.mode`, one undo step). In the True view a row is not dragged and a press more than 24 px from the
+  well has no depth. The report figure stays the simple drawing until the sheet option of P4.
+- **Lane L2's question on e5**: a short string whose latch reaches into the top of the dual packer is landed (`DUAL_LAND` is not raised).
+
 ## 18. Release 6.0 plan (2026-12-22)
 
 Contract additions for the two views: `M.survey: null | { rows:[{ md_ft, inc_deg, azi_deg }], source:'typed'|'pasted'|'wellperf' }`
 (≤ 2,000 rows, MD increasing, normalize reports repairs) and `M.view.mode: 'simple'|'true'`, `M.view.planInset: bool`,
-added to the model at the wave-1 merge. `ctx` gains `path` = `ctxFromSurvey(...)` output: `{ tvdAt(md), incAt(md), at(md) → { tvd, n, e,
-inc, azi, dep } }`. `trueView(M, ctx, o)` returns the same shape as `svg()` plus `mdAt(x, y)` for picking.
+added to the model at the wave-1 merge (done; defaults: `survey` null, `mode` 'simple', `planInset` true; `azi_deg` null = blank). `ctx` gains
+`path` = `ctxFromSurvey(M.survey)`: `{ ok, kind:'mc'|'tvd'|'vertical', tvdAt(md), incAt(md), tdMd, warnings, at(md) → { tvd, n, e, inc, azi, dep } | null,
+stations, dropped, tieIn, noAzi, anyAzi }` (the last five for kind `mc`); `WTS_schem.ctxOf(M, { fluid_ppg })` → `{ tvdAt, incAt, path, fluid_ppg }`.
+`trueView(M, ctx, o)` returns the same shape as `svg()` plus `mdAt(x, y)` for picking.
 
 1. **Wave 1 merge** — L2, L1, L3a, L5 into `wsb/int`; model additions above; cross-lane fixes; XS5 passes.
 2. **Wave 2 page lanes** — P1 shell and canvas (incl. the Simple | True switch), P2 library and row panel, P3 tally and well

@@ -1,6 +1,6 @@
 // Release 6.0 Wave 0 — the frozen contract fixture tests/_schem-shapes.js of the Well Schematic Builder (docs/WELL-SCHEMATIC-PLAN.md).
 //
-//   XS1  the fixture is pinned (SHA-256 of the LF text + VERSION 'schem-4'): a contract change goes through the lead (plan record,
+//   XS1  the fixture is pinned (SHA-256 of the LF text + VERSION 'schem-5'): a contract change goes through the lead (plan record,
 //        VERSION bump, new pin); plain data only (no function, no NaN / Infinity / undefined), frozen at the top
 //   XS2  the fixture agrees with itself and with the plan: code lists, the 102 symbol keys, the API table, the two fixed wells against
 //        SHAPE (keys, enums, id prefixes, id counter) and EXPECT recomputed here from the model rule "depth = string top + the lengths
@@ -32,7 +32,9 @@ const FILE = '_schem-shapes.js';
 // wave 1, lane L1 (plan section 17.2 (9)): rule 2 keeps the end assembly last — PL-05 changed, PL-101 … PL-108 and bases P15 … P18, header D-v
 // wave 1, lane L1 (plan sections 4.2 and 14): schem-3 → schem-4 — key L1 (the checks file's contract, two note codes PERF_LEFT / IMPORTED,
 // the statistics and checks of the fixed wells by hand), header D-w, D-v wording (a float shoe, not a float collar)
-const PIN = { version: 'schem-4', sha256: 'f2428a2472aa679cf46717fba9e43f4db257c753be23194f519cb2cc43a363f2' };
+// wave-1 merge (integration, plan section 18): schem-4 → schem-5 — M.survey, view.mode / planInset, op.setSurvey, surveyRows, ctxOf, the ctx.path shape,
+// trueView, templateKeys, FEATURES.velocityTemplate; header D-y, D-z
+const PIN = { version: 'schem-5', sha256: 'dabba2c7d1506fc7dd293dedb9568fe69b2c72a8f45f844b79ee1ef9e7a3160e' };
 const FX = require(path.join(DIR, FILE));
 const env = require('./_schem-env.js');
 const { engines, errors, plain } = env;
@@ -63,7 +65,7 @@ function checkApi(assert, win, what, loaded) {
 
 module.exports = [
   {
-    name: 'XS1 the fixture (schem-4) is pinned by SHA-256 and VERSION; plain data, frozen',
+    name: 'XS1 the fixture (schem-5) is pinned by SHA-256 and VERSION; plain data, frozen',
     wp: WP, opts: false,
     run(app, assert) {
       assert.strictEqual(sha(FILE), PIN.sha256, FILE + ' changed: a contract change needs a plan record, a VERSION bump and a new pin (ask the lead)');
@@ -116,13 +118,13 @@ module.exports = [
         assert.ok(/^4\d-calc-schem[a-z-]*\.js$/.test(r.file), ns + ' file'); assert.ok(Array.isArray(r.fn.w0) && Array.isArray(r.fn.w1) && r.val.w0 && r.val.w1, ns + ' has wave marks');
         assert.ok(uniq(r.fn.w0.concat(r.fn.w1, Object.keys(r.val.w0), Object.keys(r.val.w1))), ns + ': a name is listed once');
       });
-      assert.strictEqual(FX.API['WTS_schem.op'].fn.w0.length, 38); assert.deepStrictEqual(FX.API['WTS_schem.op'].fn.w1, ['spaceOut']);
+      assert.strictEqual(FX.API['WTS_schem.op'].fn.w0.length, 38); assert.deepStrictEqual(FX.API['WTS_schem.op'].fn.w1, ['spaceOut', 'setSurface', 'setSurvey']);
       // (schem-3, 2026-12-21: the wave-1 lists of plan v2 section 4; codes is written in this slice, the rest by the Wave 1 lanes)
       const A = FX.API;
-      assert.deepStrictEqual([A.WTS_schem.fn.w1, A.WTS_schem.val.w1], [['codes', 'checks', 'applyFix', 'ctxFromSurvey', 'linePath', 'protectors'], { rev: 'object', wp: 'object' }]);
+      assert.deepStrictEqual([A.WTS_schem.fn.w1, A.WTS_schem.val.w1], [['codes', 'checks', 'applyFix', 'ctxFromSurvey', 'ctxOf', 'surveyRows', 'linePath', 'protectors'], { rev: 'object', wp: 'object' }]);
       assert.deepStrictEqual([A['WTS_schem.rev'].fn.w1, A['WTS_schem.wp'].fn.w1, A['WTS_schem.rev'].file, A['WTS_schem.wp'].file], [['issue', 'diff', 'next', 'restore'], ['importFrom', 'exportTo'], '49-calc-schem-checks.js', '49-calc-schem-checks.js']);
-      assert.deepStrictEqual([A.WTS_schem_lib.fn.w1, A.WTS_schem_lib.val.w1], [['fits'], { userLib: 'object' }]);
-      assert.deepStrictEqual([A.WTS_schem_draw.fn.w1, A.WTS_schem_draw.val.w1], [['probe', 'legend', 'gallery'], { symbolInfo: 'object', prim: 'object' }]);
+      assert.deepStrictEqual([A.WTS_schem_lib.fn.w1, A.WTS_schem_lib.val.w1], [['fits', 'templateKeys'], { userLib: 'object' }]);
+      assert.deepStrictEqual([A.WTS_schem_draw.fn.w1, A.WTS_schem_draw.val.w1], [['probe', 'legend', 'gallery', 'trueView'], { symbolInfo: 'object', prim: 'object' }]);
       assert.ok(A.WTS_schem_draw.fn.w0.includes('symbol') && 'symbols' in A.WTS_schem_draw.val.w0, 'symbol / symbols stay wave 0');
       assert.deepStrictEqual([A.WTS_schem_cmd.fn.w1, A.WTS_schem_cmd.val.w0.HELP], [['describe', 'complete', 'readTable', 'readTops', 'readJoints'], 'array']);
       assert.deepStrictEqual(A.WTS_schem_page.fn.w1, ['dropAt']);
@@ -130,14 +132,17 @@ module.exports = [
       assert.strictEqual(FX.EXT_API.w0.length + FX.EXT_API.w1.length, 21); assert.ok(uniq(FX.EXT_API.w0.concat(FX.EXT_API.w1)));
       ['mdAt', 'dropAt'].forEach((k) => assert.ok(FX.EXT_API.w0.includes(k), 'EXT_API has ' + k));
       assert.deepStrictEqual(FX.FMT_CATS, ['length', 'lengthSmall', 'pressure', 'torque', 'capacity', 'volume', 'mass', 'densityLiquid', 'temperature', 'linearMass']);
-      assert.strictEqual(FX.FEATURES.length, 6);
+      assert.strictEqual(FX.FEATURES.length, 7);
       // the two fixed wells against SHAPE
       const S = FX.SHAPE, E = S.enums, rowKeys = S.rowAlways.concat(S.rowOptional);
       // (schem-3, 2026-12-21: plan v2 model additions — surface (null until set), asmNext, view keep / numbers / tvd; the note shape and
       // the keys each note code carries; the catalogue entry's abbr)
       assert.deepStrictEqual(S.model.slice(4, 6), ['openHole', 'surface']); assert.ok(S.model.indexOf('asmNext') === S.model.indexOf('asm') + 1, 'asmNext after asm');
-      assert.deepStrictEqual(S.view.slice(-3), ['keep', 'numbers', 'tvd']); assert.deepStrictEqual(Object.keys(S.defaults.view), S.view, 'a default for every view key');
+      assert.deepStrictEqual(S.view.slice(-5), ['keep', 'numbers', 'tvd', 'mode', 'planInset']); assert.deepStrictEqual(Object.keys(S.defaults.view), S.view, 'a default for every view key');
       assert.deepStrictEqual([S.defaults.view.keep, S.defaults.view.numbers, S.defaults.view.tvd, S.defaults.surface, S.defaults.asmNext], [true, true, false, null, 1]);
+      // (schem-5, 2026-12-22: the well path and the two drawing views, plan section 18)
+      assert.strictEqual(S.model[6], 'survey'); assert.deepStrictEqual([S.defaults.survey, S.defaults.view.mode, S.defaults.view.planInset], [null, 'simple', true]);
+      assert.deepStrictEqual([S.survey, S.surveyRow, E.viewMode, E.surveySource], [['rows', 'source'], ['md_ft', 'inc_deg', 'azi_deg'], ['simple', 'true'], ['typed', 'pasted', 'wellperf']]);
       assert.deepStrictEqual(S.surface, ['kind', 'size', 'rating_psi', 'note']); assert.ok(Array.isArray(E.surfaceKind) && E.surfaceKind.length >= 2 && uniq(E.surfaceKind), 'surface kinds');
       assert.deepStrictEqual(S.note, ['code', 'text', 'ids', 'by_ft']); assert.deepStrictEqual(Object.keys(S.noteKeys), FX.CODES.opNotes, 'the keys of every note code');
       FX.CODES.opNotes.forEach((c) => assert.ok(S.noteKeys[c].every((k) => k === 'ids' || k === 'by_ft'), c + ': ids / by_ft only'));
@@ -149,7 +154,7 @@ module.exports = [
         assert.deepStrictEqual(Object.keys(M), S.model, name + ': model keys in the plan order'); assert.strictEqual(M.v, 1);
         assert.deepStrictEqual(Object.keys(M.ref), S.ref); assert.ok(E.datum.includes(M.ref.datum));
         assert.deepStrictEqual(Object.keys(M.doc), S.doc); assert.deepStrictEqual(Object.keys(M.sheet), S.sheet); assert.deepStrictEqual(Object.keys(M.sheet.parts), S.sheetParts); assert.deepStrictEqual(Object.keys(M.view), S.view);
-        assert.ok(M.surface === null || (Object.keys(M.surface).join() === S.surface.join() && E.surfaceKind.includes(M.surface.kind)), name + ': surface');
+        assert.ok(M.surface === null || (Object.keys(M.surface).join() === S.surface.join() && E.surfaceKind.includes(M.surface.kind)), name + ': surface'); assert.strictEqual(M.survey, null, name + ': no survey');
         assert.ok(Number.isInteger(M.asmNext) && M.asmNext >= 1, name + ': asmNext'); ['keep', 'numbers', 'tvd'].forEach((k) => assert.strictEqual(typeof M.view[k], 'boolean', name + ': view.' + k));
         let casingDone = false;
         M.strings.forEach((s) => {
@@ -262,6 +267,14 @@ module.exports = [
     wp: WP, opts: false,
     run(app, assert) {
       const mine = env.SOURCES.filter(onDisk);
+      // every other engine file of the module on its own too: the checks, the symbols and the True view (wave-1 merge)
+      const more = fs.readdirSync(env.BUILD).filter((f) => /^4\d-calc-schem[a-z0-9-]*\.js$/.test(f) && !/^49-calc-schem(?:-ui-[a-z]+)?\.js$/.test(f) && mine.indexOf(f) === -1);
+      ['49-calc-schem-checks.js', '49-calc-schem-sym.js', '49-calc-schem-sym2.js', '49-calc-schem-true.js'].forEach((f) => assert.ok(more.includes(f), f + ' is checked'));
+      more.forEach((f) => {
+        const E = engines({ files: [f], smoke: true });
+        assert.deepStrictEqual(errors(E), [], f + ' alone: no console.error (self-test)');
+        assert.deepStrictEqual(Object.keys(E.win).filter((k) => !/^WTS_schem(_[a-z]+)?$|^WTS_(qr|methods)$/.test(k)), [], f + ' alone: nothing else on window');
+      });
       assert.deepStrictEqual(mine, ['40-calc-schem-fmt.js', '40-calc-schem-lib.js', '49-calc-schem-cmd.js', '49-calc-schem-draw.js', '49-calc-schem-model.js'], 'the five engine files of wave 0');
       assert.deepStrictEqual(env.FILES.slice().sort(), env.FILES, 'the load order is the file-name order (Round 9)');
       // each file alone: no document, no units layer, no other module, window a separate object

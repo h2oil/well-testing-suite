@@ -149,7 +149,7 @@ const CASES = [
   { id: 'L5-R37', t: 'nipple 20 ft above the 9-5/8 shoe', on: 'A', top: [7978] },
   { id: 'L5-R38', t: 'nipple 2 ft below the float shoe', on: 'A', err: ['AMBIGUOUS'] },                                    // on two strings
   { id: 'L5-R39', t: 'nipple 2 ft below the float shoe of the liner', on: 'A', str: 's4', top: [10182] },
-  { id: 'L5-R40', t: 'nipple 2 ft below the mule shoe', on: 'A', top: [7596] },                                           // a synonym of the guide
+  { id: 'L5-R40', t: 'nipple 2 ft below the re-entry guide', on: 'A', top: [7596] },                                      // a synonym of the guide (the mule shoe is an entry of its own in the full catalogue)
   { id: 'L5-R41', t: 'nipple 2 ft above the casing shoe', on: 'A', err: ['AMBIGUOUS'] },
   { id: 'L5-R42', t: 'nipple 3000 m above the packer', on: 'B', err: ['OUT_ABOVE'] },
   { id: 'L5-R43', t: 'nipple 100 ft above the upper packer', on: 'TWO', m: false, top: [4898] },                         // 5000 - 100 - 2

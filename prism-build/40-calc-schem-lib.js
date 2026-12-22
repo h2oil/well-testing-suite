@@ -1231,7 +1231,14 @@
         return { tvdAt: function (md) { var v = at(md).tvd; return _fin(v) ? v : null; }, incAt: function (md) { var v = at(md).inc; return _fin(v) ? v : null; } };
     }
     var SURVEY_D_FT = SURVEY_D.map(function (r) { return [r[0] / FT, r[1], r[2]]; });
-    function _sample(k, spec, units, desc, fn, more) { return _kn(k, spec.name, Object.assign({ desc: desc, units: units, build: function () { return fn(spec); } }, more || {})); }
+    function _sample(k, spec, units, desc, fn, more) {
+        var sv = more && more.survey;                                          // the sample's survey is the well path of the model it builds (plan section 18)
+        return _kn(k, spec.name, Object.assign({ desc: desc, units: units, build: function () {
+            var M = fn(spec);
+            if (M && sv) M.survey = { rows: sv.map(function (r) { return { md_ft: r[0], inc_deg: r[1], azi_deg: r[2] }; }), source: 'typed' };
+            return M;
+        } }, more || {}));
+    }
     var SAMPLES = {
         a1: _sample('a1', SPEC_A, 'ft', 'Oil producer, natural flow, with a liner below the production casing', _build),
         b2: _sample('b2', SPEC_B, 'm', 'Oil producer, natural flow, with a liner; laid out on round metres', _build),

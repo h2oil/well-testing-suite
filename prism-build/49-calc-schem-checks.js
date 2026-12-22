@@ -43,7 +43,10 @@
 //   linePath(M, lineId) → {id, sid, kind, side, clamp, ch, toRow, top_ft, end_ft, len_ft, rows:[ids passed], feed:[ids needing a
 //                          feed-through], couplings, joints, cross, mid} | null
 //   protectors(M) → {lines:[{id, cross, mid}], bySide:{L:{cross, mid, byCh}, R:{…}}, byCh:{<channels>: n}, cross, mid, total}
-//   ctxFromSurvey(rows) → {ok, kind:'mc'|'tvd'|'vertical', tvdAt(md) | null, incAt(md) | null, tdMd, warnings}
+//   ctxFromSurvey(rows) → {ok, kind:'mc'|'tvd'|'vertical', tvdAt(md) | null, incAt(md) | null, tdMd, warnings, at(md) → {tvd, n, e, inc, azi, dep}
+//     | null} — the ctx.path the True view reads. rows = M.survey, its rows, or arrays [md, inc, azi]; a blank azimuth by S.surveyRows. kind 'mc'
+//     adds stations (their depths), dropped, tieIn, noAzi, anyAzi: what the drawing states about the survey
+//   ctxOf(M, {fluid_ppg}) → {tvdAt, incAt, path, fluid_ppg}   the ctx of every engine from M.survey (nulls without one)
 //   rev.next(M) · rev.issue(M, {rev, status, desc, by, date}, o) · rev.diff(M) → {since, added, changed, removed, n, items}
 //   rev.restore(M, rev) · rev.journal(M, rev) → {kind:'well', route:'schematic', text}      REV_STATUS, SNAP_KEEP (3)
 //   wp.importFrom(M, wpModel, o) → op result (every string replaced, tools included; note IMPORTED). A casing row that starts at a tubing
@@ -692,18 +695,24 @@
     // [md, inc, azi] rows → WTS_wellbore.surveyMC (minimum curvature; beyond the last station along its tangent); [md, tvd] rows → straight
     // lines between stations (the well model's own rule), [0, 0] first; no rows → vertical, said in a warning (tvdAt / incAt null)
     function ctxFromSurvey(rows) {
-        var warn = [], a = Array.isArray(rows) ? rows.filter(Array.isArray) : [];
-        function vertical(code, text) { warn.push({ code: code, text: text }); return { ok: true, kind: 'vertical', tvdAt: null, incAt: null, tdMd: null, warnings: warn }; }
+        var warn = [], a = _isObj(rows) ? rows.rows : rows;
+        a = (Array.isArray(a) ? a : []).filter(function (r) { return Array.isArray(r) || _isObj(r); });
+        function vertical(code, text) { warn.push({ code: code, text: text }); return { ok: true, kind: 'vertical', tvdAt: null, incAt: null, tdMd: null, warnings: warn, at: null }; }
         if (!a.length) return vertical('NO_SURVEY', 'No survey: the well is drawn vertical (TVD = MD).');
-        var three = a.every(function (r) { return r.length >= 3 && _fin(+r[2]); });
+        // MD / TVD pairs are arrays of two; every other row is a survey station (MD, inclination, azimuth), its azimuth blank or not
+        var three = a.some(function (r) { return _isObj(r) || r.length >= 3; });
         if (three) {
             var W = G.WTS_wellbore;
-            if (!(W && typeof W.surveyMC === 'function')) return vertical('NO_ENGINE', 'The survey cannot be read here (the wellbore engine is not loaded): the well is drawn vertical.');
-            var mc = W.surveyMC(a);
-            if (!mc || !mc.ok) return vertical('NO_SURVEY', 'The survey has no usable row: the well is drawn vertical.');
+            if (!(W && typeof W.surveyMC === 'function') || typeof S.surveyRows !== 'function') return vertical('NO_ENGINE', 'The survey cannot be read here (the wellbore engine is not loaded): the well is drawn vertical.');
+            var f = S.surveyRows(a), mc = W.surveyMC(f.rows);
+            if (!mc || !mc.ok || !(mc.tdMd > 0)) return vertical('NO_SURVEY', 'The survey has no usable row below the surface: the well is drawn vertical.');
+            var count = function (code) { return (mc.warnings || []).filter(function (w) { return w.code === code; }).length; };
             (mc.warnings || []).forEach(function (w) { warn.push({ code: w.code, text: _clip(w.msg || w.text || w.code) }); });
-            return { ok: true, kind: 'mc', tvdAt: function (md) { var p = mc.at(md); return p && _fin(p.tvd) ? p.tvd : null; },
-                     incAt: function (md) { var p = mc.at(md); return p && _fin(p.inc) ? p.inc : null; }, tdMd: mc.tdMd, warnings: warn };
+            if (f.noAzi) warn.push({ code: 'SURVEY_NO_AZIMUTH', text: f.anyAzi ? _plural(f.noAzi, 'survey row has', 'survey rows have') + ' no azimuth: the nearest known azimuth is used.' : 'The survey has no azimuth: the direction is not known, and north is used.' });
+            var at = function (md) { if (!_fin(md) || md < 0) return null; var p = mc.at(md); return (p && _fin(p.tvd) && _fin(p.n) && _fin(p.e)) ? { tvd: p.tvd, n: p.n, e: p.e, inc: p.inc, azi: p.azi, dep: p.dep } : null; };
+            return { ok: true, kind: 'mc', tvdAt: function (md) { var p = at(md); return p ? p.tvd : null; }, incAt: function (md) { var p = at(md); return p && _fin(p.inc) ? p.inc : null; },
+                     tdMd: mc.tdMd, warnings: warn, at: at,
+                     stations: mc.stations.map(function (s) { return s.md; }), dropped: count('SURVEY_ROW_DROPPED'), tieIn: count('SURVEY_TIE_IN') && mc.stations.length > 1 ? mc.stations[1].md : null, noAzi: f.noAzi, anyAzi: f.anyAzi };
         }
         var st = [[0, 0]];
         a.forEach(function (r) {
@@ -715,12 +724,22 @@
         });
         if (st.length < 2) return vertical('NO_SURVEY', 'The survey has no usable row: the well is drawn vertical.');
         function seg(md) { var k = 1; while (k < st.length - 1 && md > st[k][0]) k++; return k; }
-        return { ok: true, kind: 'tvd', tdMd: st[st.length - 1][0], warnings: warn,
+        return { ok: true, kind: 'tvd', tdMd: st[st.length - 1][0], warnings: warn, at: null,       // no direction: no north / east
                  tvdAt: function (md) { if (!_fin(md) || md < 0) return null; var k = seg(md), p = st[k - 1], q = st[k]; return p[1] + (q[1] - p[1]) * (md - p[0]) / (q[0] - p[0]); },
                  incAt: function (md) { if (!_fin(md) || md < 0) return null; var k = seg(md), p = st[k - 1], q = st[k], c = (q[1] - p[1]) / (q[0] - p[0]); return Math.acos(Math.max(-1, Math.min(1, c))) * 180 / Math.PI; } };
     }
 
     // ── revisions (plan section 14, L1): next label, issue with a snapshot (the last SNAP_KEEP issues keep one), difference, restore ──
+    // ctxOf(M, o) → the ctx every engine takes, from the model itself: {tvdAt, incAt, path, fluid_ppg}. Without a survey tvdAt / incAt / path are
+    // null (the well is vertical, depths are measured depths). o.fluid_ppg is passed on.
+    function ctxOf(M, o) {
+        var c = { tvdAt: null, incAt: null, path: null, fluid_ppg: (_isObj(o) && _fin(o.fluid_ppg)) ? o.fluid_ppg : null };
+        if (!_isObj(M) || !_isObj(M.survey)) return c;
+        var p = ctxFromSurvey(M.survey);
+        if (p.kind === 'vertical') return c;
+        c.tvdAt = p.tvdAt; c.incAt = p.incAt; c.path = p;
+        return c;
+    }
     function _lettersOf(n) { var s = ''; while (n > 0) { var m = (n - 1) % 26; s = String.fromCharCode(65 + m) + s; n = Math.floor((n - 1) / 26); } return s; }
     function _indexOf(t) { if (!/^[A-Z]+$/.test(t)) return null; var n = 0; for (var i = 0; i < t.length; i++) n = n * 26 + (t.charCodeAt(i) - 64); return n; }
     function _revs(M) { return (_isObj(M) && Array.isArray(M.revs)) ? M.revs.filter(_isObj) : []; }
@@ -808,6 +827,8 @@
             });
         });
         Object.keys(oS).forEach(function (sid) { if (!nS[sid]) oS[sid].rows.forEach(function (r, k) { item('removed', 'row', r, { sid: sid, name: r.name, top_ft: DO.byString[sid].rows[k].top, bot_ft: DO.byString[sid].rows[k].bot }); }); });
+        // the well path: one item, id 'survey' (every TVD follows from it)
+        if (!_same(O.survey, N.survey || null)) item(!O.survey ? 'added' : (N.survey ? 'changed' : 'removed'), 'survey', { id: 'survey' }, { name: 'Survey', top_ft: null, bot_ft: null });
         [['perfs', 'perf'], ['plugs', 'plug'], ['lines', 'line'], ['forms', 'form']].forEach(function (p) {
             var oL = {}, nL = {};
             (O[p[0]] || []).forEach(function (x) { oL[x.id] = x; }); (N[p[0]] || []).forEach(function (x) { nL[x.id] = x; });
@@ -1046,7 +1067,7 @@
     // ── namespace (merged) ─────────────────────────────────────────────────────────────────────────────────────────────────────────
     S.FIT_TIGHT_IN = FIT_TIGHT_IN; S.STEEL_PPG = STEEL_PPG; S.CHECK_CODES = CHECK_CODES.slice(); S.CHECK_SEV = CHECK_SEV; S.VERDICTS = VERDICTS.slice(); S.VERDICT_WORDS = VERDICT_WORDS;
     S.checks = checks; S.applyFix = applyFix; S.ignoreCheck = ignoreCheck; S.stats = stats; S.totals = totals; S.fitAt = fitAt;
-    S.linePath = linePath; S.protectors = protectors; S.ctxFromSurvey = ctxFromSurvey;
+    S.linePath = linePath; S.protectors = protectors; S.ctxFromSurvey = ctxFromSurvey; S.ctxOf = ctxOf;
     var rev = S.rev = S.rev || {};
     rev.next = next; rev.issue = issue; rev.diff = diff; rev.restore = restore; rev.journal = journal; rev.STATUS = REV_STATUS.slice(); rev.SNAP_KEEP = SNAP_KEEP;
     var wpx = S.wp = S.wp || {};

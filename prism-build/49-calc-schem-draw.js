@@ -298,7 +298,8 @@
         return null;
     }
     function _ohDefault(I) { var d = _deepest(I); return d ? _segAt(d, d.bot).id * 0.92 : 8; }
-    function _deepest(I) { var b = null; I.casing.forEach(function (S) { if (S.rows.length && (!b || S.bot > b.bot)) b = S; }); return b; }
+    // the deepest shoe that cases the hole: a slotted liner hangs in the open hole and does not (as the checks read it; plan 17.4)
+    function _deepest(I) { var b = null; I.casing.forEach(function (S) { if (S.kind !== 'slotted' && S.rows.length && (!b || S.bot > b.bot)) b = S; }); return b; }
     // the boundary outside casing string S at a depth: the casing that encloses it there (its bore), else the hole S was run in
     function _outerAt(I, S, md) {
         var me = _segAt(S, md), best = null;
@@ -328,7 +329,7 @@
     // Diameters are placed in families of concentric parts: the casing strings with the centre lane (and the strings inside it) are
     // one family; each other lane of side-by-side strings is a family of its own, so its sizes do not push the centre string's walls apart.
     function _radial1(I, o, sq) {
-        var MIN_BORE = 7 * sq, MIN_WALL = 2.5 * sq, MIN_ANN = 5 * sq, WELL_PAD = sq < 1 ? 6 : 12, GAP = LANE_GAP * sq;
+        var MIN_BORE = 7 * sq, MIN_WALL = 2.5 * sq, MIN_ANN = 5 * sq, WELL_PAD = sq < 1 ? 6 : 12, GAP_PX = LANE_GAP * sq;
         var want = (_fin(o.width) && o.width > 60) ? o.width : 210, tubMax = 0, laneMax = 0, multi = I.lanes.length > 1;
         function key(d) { return Math.round(d * 1e4); }
         function famOf(S) { return S.role === 'casing' ? 0 : S.lane; }
@@ -368,7 +369,7 @@
             var lanes = {};
             FL.forEach(function (x) { lanes[x.p] = { u: x.f.u, r: radiiOf(x.f, kpx, null) }; });
             var r = radiiOf(F0, kpx, multi ? function (rp) {
-                return _laneOff(I, function (S) { var q = famOf(S) === 0 ? { u: F0.u, r: rp } : lanes[S.lane]; return function (d) { return q ? interp(q.u, q.r, d) : 0; }; }, GAP).span;
+                return _laneOff(I, function (S) { var q = famOf(S) === 0 ? { u: F0.u, r: rp } : lanes[S.lane]; return function (d) { return q ? interp(q.u, q.r, d) : 0; }; }, GAP_PX).span;
             } : null);
             return { r: r, lanes: lanes };
         }
@@ -390,7 +391,7 @@
         var rOf = mk(u, Z.r), byLane = {};
         Object.keys(Z.lanes).forEach(function (p) { byLane[p] = mk(Z.lanes[p].u, Z.lanes[p].r); });
         function rOfS(S) { return (S && S.role !== 'casing' && S.lane !== 0 && _own(byLane, S.lane)) ? byLane[S.lane] : rOf; }
-        return { rOf: rOf, rOfS: rOfS, width: Math.max(want, 2 * (Z.r[Z.r.length - 1] + WELL_PAD)), gap: GAP, pad: WELL_PAD };
+        return { rOf: rOf, rOfS: rOfS, width: Math.max(want, 2 * (Z.r[Z.r.length - 1] + WELL_PAD)), gap: GAP_PX, pad: WELL_PAD };
     }
     function radial(M, o) { var R = _radial(_info(M), o); return { rOf: R.rOf, width: R.width }; }
 
@@ -1144,10 +1145,10 @@
                 }
             }
             if (S.bot > prevShoe) prevShoe = S.bot;
-            if (S.bot > deepest) deepest = S.bot;
+            if (S.kind !== 'slotted' && S.bot > deepest) deepest = S.bot;
         });
         if (I.openHole && I.openHole.td > deepest) {
-            var a0h = _around(I, I.openHole.td), ro0 = a0h ? rad.rOf(a0h.id) : 20, y0h = Y(deepest), y1h = Y(I.openHole.td);
+            var ro0 = rad.rOf(I.openHole.dia || _ohDefault(I)), y0h = Y(deepest), y1h = Y(I.openHole.td);
             out.push('<path d="M' + n(cx - ro0) + ' ' + n(y0h) + 'V' + n(y1h) + 'H' + n(cx + ro0) + 'V' + n(y0h) + '" stroke="' + T.hole + '" stroke-width="1.2" stroke-dasharray="4 2" fill="none"/>');
         }
         // parts, in drawing order

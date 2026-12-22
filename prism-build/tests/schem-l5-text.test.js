@@ -89,21 +89,6 @@ function rich(S, L) {
 }
 
 // entries of the kind lane L2 adds (names with family words, a plug entry, a parenthesis, a hyphen)
-const EXTRA = {
-  packer_hyd: ['packers', 'Hydraulic-set packer', ['hydraulic-set packer', 'hydraulic packer'], 6, ['tubing']],
-  testpacker: ['welltest', 'Test packer', ['test packer'], 6, ['tubing']],
-  anchor: ['packers', 'Tubing anchor', ['tubing anchor', 'anchor'], 3, ['tubing']],
-  thanger: ['wellhead', 'Tubing hanger', ['tubing hanger'], 1, ['tubing']],
-  bridgeplug: ['plugs', 'Bridge plug', ['bridge plug', 'rbp'], 4, ['tubing']],
-  screen: ['sand', 'Sand screen', ['screen', 'sand screen'], 20, ['tubing']],
-  gauge: ['monitor', 'Downhole gauge (memory)', ['gauge', 'downhole gauge'], 4, ['tubing']],
-  tester: ['welltest', 'Tester valve', ['tester valve', 'tester'], 10, ['tubing']],
-  guns: ['perforating', 'Perforating guns', ['perforating guns', 'tcp guns', 'guns'], 30, ['tubing']],
-  lhanger: ['liner', 'Liner hanger', ['liner hanger'], 10, ['casing']],
-  floatcollar: ['casingacc', 'Float collar', ['float collar'], 2, ['casing']],
-};
-function enlarge(E) { Object.keys(EXTRA).forEach((k) => { const [cat, name, syn, len, roles] = EXTRA[k]; E.L.ENTRIES[k] = { key: k, cat, name, syn, sym: 'generic', len_ft: len, roles, fields: [] }; }); }
-
 // a seeded generator (mulberry32)
 function rng(seed) {
   let a = seed >>> 0;
@@ -250,7 +235,9 @@ module.exports = [
         assert.ok(gone.length === 1 && E.C.parse('add ' + x.label + ' at 100 m', { metric: true }).cmds[0].args.key === gone[0].kind, x.text + ': the row it came from');
       });
       a = check('sample ', { metric: true }, 'sample'); Object.keys(E.L.SAMPLES).forEach((k) => assert.ok(txt(a).indexOf('sample ' + k) !== -1, 'sample ' + k));
-      a = check('template ', { metric: true }, 'template'); Object.keys(E.L.TEMPLATES).forEach((k) => assert.ok(txt(a).indexOf('template ' + k) !== -1, 'template ' + k));
+      a = check('template ', { metric: true }, 'template'); assert.strictEqual(a.length, 8, 'the first eight templates');
+      E.L.templateKeys().forEach((k) => { a = check('template ' + k, { metric: true }, 'template ' + k); assert.ok(txt(a).indexOf('template ' + k) !== -1, 'template ' + k); });
+      assert.deepStrictEqual(txt(check('template velo', { metric: true }, 'velocity')), [], 'a template behind a flag that is off is not suggested');
       a = check('packer at 2500 m\npac', { metric: true }, 'second line'); assert.ok(txt(a).indexOf('packer at 2500 m\npacker at ') !== -1, 'the lines before stay');
       a = check('packer at 2500 m; ni', { metric: false }, 'after ;'); assert.ok(txt(a).some((t) => t.indexOf('packer at 2500 m; ') === 0 && /nipple/.test(t)), 'after a semicolon');
       check('zzzzzz qqq', { metric: true }, 'nothing'); check(null, {}, 'null'); check('x'.repeat(5000), { metric: true }, 'long');
@@ -379,18 +366,18 @@ module.exports = [
     },
   },
   {
-    name: 'L5X8 describe on a larger catalogue: every entry comes back with its own kind; view and well-data fields round trip; what commands cannot say is in left',
+    name: 'L5X8 describe on the full catalogue: every entry comes back with its own kind; view and well-data fields round trip; what commands cannot say is in left',
     wp: WP, opts: false,
     run(app, assert) {
       [false, true].forEach((m) => [false, true].forEach((dc) => {
-        const E = engines({ metric: m, dc }); enlarge(E);
+        const E = engines({ metric: m, dc });      // (wave-1 merge: the full catalogue itself, no stand-in entries)
         const S = E.S, what = (m ? 'metric' : 'imperial') + (dc ? ' 1,5' : '');
         let M = S.blank();
         const run = (x, w) => { assert.ok(x.ok, what + ' ' + w + ': ' + JSON.stringify(x.error)); M = x.M; return x; };
         run(S.op.addString(M, { role: 'casing', kind: 'production', pipe: { kind: 'casing', od_in: 9.625, wt_ppf: 47, id_in: 8.681, jt_ft: 40 }, bot_ft: 12000 }), 'casing');
         const t = run(S.op.addString(M, { role: 'tubing', kind: 'tubing', pipe: { kind: 'tubing', od_in: 3.5, wt_ppf: 9.3, id_in: 2.992, jt_ft: 31 }, bot_ft: 11000 }), 'tubing').sel[0];
         const keys = Object.keys(E.L.ENTRIES).filter((k) => !E.L.ENTRIES[k].pipe);
-        keys.forEach((k, i) => run(S.op.placeAt(M, t, { kind: k }, 500 + i * 400, { mode: 'fit' }), k));
+        keys.forEach((k, i) => run(S.op.placeAt(M, t, { kind: k }, 500 + i * 350, { mode: 'fit' }), k));
         run(S.op.setRef(M, { water_ft: 400, offshore: true }), 'ref');
         run(S.op.setView(M, { marks: false, rock: false, numbers: false, barriers: true }), 'view');
         const s0 = M.strings[1], pk = s0.rows.filter((r) => r.kind === 'packer')[0];

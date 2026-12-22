@@ -423,7 +423,8 @@ checks.push(['5.4 WTS_wp_plan3d.mount present (built, or a Wave-0 stub answering
 })()]);
 // 6.0 Wave 0 (docs/WELL-SCHEMATIC-PLAN.md sections 3, 9, 12): the Well Schematic Builder — the five engine files and the page shell are built at
 // Wave 0 (no stubs). One check per namespace of the frozen API table (tests/_schem-shapes.js, its wave-0 names and value types), the route, the
-// extension host with the two wave-0 modules, one command read, nothing stored at load, and no timer after opening the page (smoke 369 → 382).
+// extension host with the two wave-0 modules, one command read, nothing stored at load, and no timer after opening the page (smoke 369 → 382);
+// the wave-1 merge adds the wave-1 half of the table, the lane functions of the checks file and the True view with the eight samples (382 → 385).
 (function schematicW0() {
   let FXS = null;
   try { FXS = require('./tests/_schem-shapes.js'); } catch (e) { console.error('[schematic] fixture tests/_schem-shapes.js not readable: ' + e.message); }
@@ -446,6 +447,24 @@ checks.push(['5.4 WTS_wp_plan3d.mount present (built, or a Wave-0 stub answering
   checks.push(['6.0 WTS_schem_ext host with the wave-0 row panel (side) and Tally view (view:tally)', (() => {
     const X = win.WTS_schem_ext;
     return !!X && !!X.row && X.row.slot === 'side' && typeof X.row.html === 'function' && !!X.tally && X.tally.slot === 'view:tally' && typeof X.tally.html === 'function';
+  })()]);
+  checks.push(['6.0 the wave-1 API of the table (checks, revisions, hand-off, catalogue, drawing, commands) and the checks file (fixture key L1)', (() => {
+    try {
+      const miss = [];
+      Object.keys(FXS.API).forEach((n) => { const row = FXS.API[n], v = nsOf(n); row.fn.w1.forEach((f) => { if (!v || typeof v[f] !== 'function') miss.push(n + '.' + f); }); Object.keys(row.val.w1).forEach((k) => { if (!v || !isType(v[k], row.val.w1[k])) miss.push(n + '.' + k); }); });
+      const S = win.WTS_schem; [[S, FXS.L1.fn], [S.op, FXS.L1.ops], [S.rev, FXS.L1.revFn], [S.wp, FXS.L1.wpFn]].forEach(([o, l]) => l.forEach((f) => { if (!o || typeof o[f] !== 'function') miss.push(f); }));
+      if (miss.length) console.error('6.0 wave 1 missing: ' + miss.join(', '));
+      return miss.length === 0;
+    } catch (e) { console.error('6.0 wave-1 API check threw: ' + e.message); return false; }
+  })()]);
+  checks.push(['6.0 the eight samples build, with no error or warning open, and draw in the simple view and in the True view', (() => {
+    try {
+      const L = win.WTS_schem_lib, S = win.WTS_schem, D = win.WTS_schem_draw, ks = Object.keys(L.SAMPLES);
+      return ks.length === 8 && ks.every((k) => { const M = L.SAMPLES[k].build(), c = S.ctxOf(M); return S.stats(M, c).checksOpen === 0 && [D.svg(M, c, {}), D.trueView(M, c, {})].every((r) => /^<svg/.test(r.svg) && /<\/svg>$/.test(r.svg) && !/NaN|undefined/.test(r.svg)); });
+    } catch (e) { console.error('6.0 samples check threw: ' + e.message); return false; }
+  })()]);
+  checks.push(['6.0 the velocity string template stays hidden (plan D12): FEATURES.velocityTemplate false, not in templateKeys()', (() => {
+    try { return win.WTS_schem.FEATURES.velocityTemplate === false && !!win.WTS_schem_lib.TEMPLATES.velocity && win.WTS_schem_lib.templateKeys().indexOf('velocity') === -1; } catch (e) { return false; }
   })()]);
   checks.push(['6.0 WTS_schem_cmd reads "packer at 2500 m" as 2500 / 0.3048 ft', (() => {
     try { const p = win.WTS_schem_cmd.parse('packer at 2500 m', { metric: true }); return p.ok === true && p.cmds[0].op === 'place' && p.cmds[0].args.key === 'packer' && p.cmds[0].args.mds[0] === 2500 / 0.3048; } catch (e) { return false; }

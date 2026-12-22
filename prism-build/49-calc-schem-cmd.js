@@ -206,6 +206,14 @@
     // the true vertical depths read while one line is parsed (parse() attaches them to its command so the preview names asked and
     // reached depth; review L5V-2)
     var _tvdSeen = [];
+    // the survey a true vertical depth goes through: the caller's ctx, else the survey of the model it gave (env.model; plan() gives its own)
+    function _tvdOf(env) {
+        if (env && env.ctx && typeof env.ctx.tvdAt === 'function') return env.ctx.tvdAt;
+        var S = _S(), M = env && env.model;
+        if (!S || typeof S.ctxOf !== 'function' || !_isObj(M) || !_isObj(M.survey)) return null;
+        var c = S.ctxOf(M);
+        return typeof c.tvdAt === 'function' ? c.tvdAt : null;
+    }
     // "2500 and 2600 m": a depth without a unit takes the unit of the next one that has it, else of the one before, else the display unit
     function _depths(text, env) {
         var F = _F(), parts = _norm(text).split(/\s*&\s*|\s+and\s+|,\s+(?:and\s+)?/i), toks = [], i, j, assumed = null, out = [];
@@ -217,7 +225,7 @@
             if (!w) { w = F.unitWord(_metric(env) ? 'm' : 'ft'); assumed = w.unit; }
             var md = w.toCanon(toks[i].n);
             if (toks[i].ref === 'tvd') {
-                var tv = env && env.ctx && typeof env.ctx.tvdAt === 'function' ? env.ctx.tvdAt : null;
+                var tv = _tvdOf(env);
                 if (!tv) return _err('TVD_NO_SURVEY', 'This well has no survey, so a true vertical depth cannot be placed. Give the measured depth.');
                 var tvdFt = md;
                 md = _mdOfTvd(tv, md);
@@ -584,8 +592,13 @@
         if (words.some(function (w) { return ISNUM.test(w); })) return _err('BAD_NUMBER', 'The number in ' + _q(text) + ' was not used: say "row 3", or the name of the row.');
         if (!words.length) return _err('NO_TARGET', 'Say which row, for example: the packer, or row 3.');
         // a plural name ("the packers") acts on every match; a singular one with several matches is a question (review L5V-1)
-        var lw = words[words.length - 1].toLowerCase(), pl = all || (ord === null && lw.length >= 4 && /[^su]s$/.test(lw));
+        var lw = words[words.length - 1].toLowerCase(), pl = all || (ord === null && lw.length >= 4 && /[^su]s$/.test(lw) && !_ownPlural(words.join(' ')));
         return { t: 'name', text: words.join(' '), ord: ord, str: str, all: pl };
+    }
+    // a name that ends in s by itself ("drill collars", "the guns") is not a plural of the rows: with several matches it is a question
+    function _ownPlural(t) {
+        var L = _L(), E = L && L.ENTRIES; t = t.toLowerCase();
+        return !!E && Object.keys(E).some(function (k) { var e = E[k]; return String(e.name).toLowerCase() === t || (Array.isArray(e.syn) && e.syn.indexOf(t) !== -1); });
     }
     var LINE_KIND = { control: 'hyd', hydraulic: 'hyd', electric: 'elec', electrical: 'elec', power: 'elec', chemical: 'chem', 'chemical injection': 'chem', injection: 'chem',
                       fibre: 'fibre', fiber: 'fibre', 'fibre-optic': 'fibre', 'fiber-optic': 'fibre', optical: 'fibre' };
@@ -716,10 +729,12 @@
     // view and sheet settings of the model (one undo step, through op.setView / op.setSheet)
     var ONOFF = { on: true, off: false, show: true, hide: false, yes: true, no: false };
     var VIEW_BOOL = { shoes: 'shoes', 'shoe labels': 'shoes', marks: 'marks', 'reference marks': 'marks', rock: 'rock', 'rock column': 'rock', 'rock types': 'rock', numbers: 'numbers',
-                      'row numbers': 'numbers', tvd: 'tvd', 'tvd ruler': 'tvd', barriers: 'barriers', 'barrier colours': 'barriers', 'barrier colors': 'barriers', 'keep depths': 'keep' };
+                      'row numbers': 'numbers', tvd: 'tvd', 'tvd ruler': 'tvd', barriers: 'barriers', 'barrier colours': 'barriers', 'barrier colors': 'barriers', 'keep depths': 'keep', 'plan view': 'planInset', 'plan inset': 'planInset' };
     var LINE2 = { md: 'md', depth: 'md', depths: 'md', size: 'size', sizes: 'size', tvd: 'tvd', length: 'len', len: 'len', lengths: 'len', rating: 'rating', ratings: 'rating', none: 'none', off: 'none' };
     function _kView(s, lc) {
         var m;
+        // the two drawings of one well (plan section 17.3): "true scale" stays the depth scale of the simple view
+        if ((m = /^(?:view |show (?:the )?|drawing view )?(simple|true) view$/.exec(lc)) || (m = /^(?:view|view mode|drawing view) (simple|true)$/.exec(lc))) return _cmd('setView', { patch: { mode: m[1] } });
         if ((m = /^labels? (on|off|all|tools)$/.exec(lc))) return _cmd('setView', { patch: { labels: m[1] === 'on' ? 'tools' : m[1] } });
         if ((m = /^(show|hide) (?:the )?labels$/.exec(lc))) return _cmd('setView', { patch: { labels: m[1] === 'show' ? 'tools' : 'off' } });
         if (/^(?:all labels|label everything)$/.test(lc)) return _cmd('setView', { patch: { labels: 'all' } });
@@ -784,13 +799,19 @@
             return _cmd('layout', { key: ly.keys[0], how: ly.how, typed: _unq(m[1]) });
         }
         if ((m = /^(?:template|string template)\s+(.+?)(?:\s+to\s+(.+))?$/i.exec(s))) {
-            var tp = _pickNamed(L && L.TEMPLATES, m[1]), md = null, as = null;
-            if (!tp.keys.length) return _err('UNKNOWN_ITEM', 'There is no string template called ' + _q(m[1]) + '. The templates: ' + _names(L && L.TEMPLATES) + '.');
+            var tp = _pickNamed(_templates(L), m[1]), md = null, as = null;
+            if (!tp.keys.length) return _err('UNKNOWN_ITEM', 'There is no string template called ' + _q(m[1]) + '. The templates: ' + _names(_templates(L)) + '.');
             if (tp.keys.length > 1) return _err('AMBIGUOUS', _q(m[1]) + ' could be: ' + tp.keys.map(function (k) { return L.TEMPLATES[k].name || k; }).join('; ') + '.', tp.keys);
             if (m[2]) { r = _depth1(m[2], env); if (r.err) return r; md = r.md; as = r.assumed; }
             return _cmd('template', { key: tp.keys[0], how: tp.how, typed: _unq(m[1]), md: md, assumed: as });
         }
         return null;
+    }
+    // the templates that may be offered: a template behind a feature flag that is off is not named, read or suggested (plan D12)
+    function _templates(L) {
+        if (!L || !L.TEMPLATES) return null;
+        if (typeof L.templateKeys !== 'function') return L.TEMPLATES;
+        var o = {}; L.templateKeys().forEach(function (k) { o[k] = L.TEMPLATES[k]; }); return o;
     }
     function _names(obj) { return obj ? Object.keys(obj).map(function (k) { return (obj[k] && obj[k].name) ? obj[k].name + ' (' + k + ')' : k; }).join('; ') : 'none'; }
     function _kTail(s, lc, env) {
@@ -1373,7 +1394,7 @@
         }
         function say(kind, text) { text = _clip(text); if (!lines.some(function (l) { return l.kind === kind && l.text === text; })) lines.push({ kind: kind, text: text }); }
         if (typeof input === 'string' || input == null) {
-            var P = parse(input, env); cmds = P.cmds;
+            var P = parse(input, (!env.model && _isObj(M)) ? Object.assign({}, env, { model: M }) : env); cmds = P.cmds;
             if (!P.ok) { P.errors.forEach(function (e) { errors.push({ code: e.code, text: e.text, at: e.at, candidates: e.candidates }); lines.push({ kind: 'error', text: _clip((P.cmds.length + P.errors.length > 1 && e.src ? _q(e.src) + ': ' : '') + e.text) }); }); return done(false); }
         } else cmds = Array.isArray(input) ? input.filter(_isObj) : [];
         if (!cmds.length) { fail('EMPTY', 'Type a command, for example: packer at 2500 m.', 0); return done(false); }
@@ -1681,6 +1702,11 @@
     function _entryOf(X, key, literal) {
         var e = X.L.entry(key);
         if (!e && !literal) { X.fail('UNKNOWN_ITEM', 'I do not know that item.'); return null; }
+        // surface equipment and lines are no rows of a string (catalogue roles []): said, with the way that works. A key in brackets is taken as it is
+        if (e && !literal && Array.isArray(e.roles) && !e.roles.length) {
+            X.fail('UNKNOWN_ITEM', e.cat === 'lines' || /line|cable/i.test(e.name) ? e.name + ' runs along a string and is no row of it. Type where it ends, for example: control line to row 2.' : e.name + ' stands at the surface: it is not placed at a depth in a string.');
+            return null;
+        }
         return e || { key: key, name: key, roles: [] };
     }
     function _item0(X, a, e) {      // the row to make from a place / placeRef command
@@ -2397,7 +2423,7 @@
         return ok;
     };
     EXEC.setView = function (X, a) {
-        var p = a.patch || {}, words = Object.keys(p).map(function (k) { var v = p[k]; return k === 'labels' ? 'labels ' + v : k === 'line2' ? 'second line ' + v : k === 'keep' ? 'Keep depths ' + (v ? 'on' : 'off') : k + ' ' + (typeof v === 'boolean' ? (v ? 'on' : 'off') : v); });
+        var p = a.patch || {}, words = Object.keys(p).map(function (k) { var v = p[k]; return k === 'labels' ? 'labels ' + v : k === 'line2' ? 'second line ' + v : k === 'keep' ? 'Keep depths ' + (v ? 'on' : 'off') : k === 'mode' ? (v === 'true' ? 'True view (the well along its path)' : 'Simple view') : k === 'planInset' ? 'plan view ' + (v ? 'on' : 'off') : k + ' ' + (typeof v === 'boolean' ? (v ? 'on' : 'off') : v); });
         X.say('do', 'View: ' + words.join(', ') + '.');
         if (_own(p, 'keep')) X.say('note', p.keep ? 'Keep depths: the nearest free pipe run gives or takes the length, so the rows below keep their depths.' : 'Keep depths off: an added or removed length moves the rows below (a plain tally).');
         return X.run(X.S.op.setView(X.W, p));
@@ -2573,7 +2599,8 @@
             s.rows.forEach(function (r, j) {
                 var e = L.entry(r.kind), prev = j > 0 ? s.rows[j - 1] : null, next = s.rows[j + 1] || null;
                 if (_isPipe(r.kind)) {
-                    if (!r.lens_ft && _plainRun(s, r) && !(prev && _free(prev) && _specKey(prev) === _specKey(r)) && next && !_isPipe(next.kind)) { d += r.len_ft; return; }      // the next tool's "at" makes it (rule 2)
+                    if (!r.lens_ft && _plainRun(s, r) && !(prev && _free(prev) && _specKey(prev) === _specKey(r)) && next && !_isPipe(next.kind) &&
+                        !S.endAssembly({ role: s.role, rows: s.rows.slice(0, j) })) { d += r.len_ft; return; }      // the next tool's "at" makes it (rule 2) — not below an end item or a shoe track, where rule 2 would add the pipe above it
                     var ro = _rowOpts(r, e, s, met, true);
                     if (r.lens_ft) lines.push('add joints ' + r.lens_ft.map(function (x) { return met ? String(Number((x * 0.3048).toFixed(10))) : _num(x); }).join(', ') + (met ? ' m' : ' ft') + _runSpec(r, s, met) + (ro.length ? ', ' + ro.join(', ') : ''));
                     else lines.push('add ' + D(r.len_ft) + ' of ' + _runSpecPre(r, s, met) + _itemName(r, e) + (ro.length ? ', ' + ro.join(', ') : ''));
@@ -2618,10 +2645,13 @@
         if (v.line2 !== VD.line2) lines.push('second line ' + ({ len: 'length' }[v.line2] || v.line2));
         ['shoes', 'marks', 'rock', 'numbers', 'tvd', 'barriers'].forEach(function (b) { if (v[b] !== VD[b]) lines.push(b + ' ' + (v[b] ? 'on' : 'off')); });
         if (v.scale !== VD.scale) lines.push('scale ' + v.scale);
+        if (v.mode !== VD.mode) lines.push(v.mode + ' view');
+        if (v.planInset !== VD.planInset) lines.push('plan view ' + (v.planInset ? 'on' : 'off'));
         if (v.theme !== VD.theme) lines.push('theme ' + v.theme);
         if (sh.paper !== 'A4' || sh.land) lines.push('paper ' + String(sh.paper).toLowerCase() + (sh.land ? ' landscape' : ''));
         if (v.keep !== VD.keep) lines.push('keep depths ' + (v.keep ? 'on' : 'off'));
         if (sh.parts && Object.keys(sh.parts).some(function (p) { return sh.parts[p] !== true; })) left.push('the parts shown on the drawing sheet');
+        if (W.survey) left.push('the survey (' + _plural(W.survey.rows.length, 'row', 'rows') + ')');
         if (W.surface) left.push('the surface equipment');
         if ((W.revs || []).length) left.push(_plural(W.revs.length, 'issued revision', 'issued revisions'));
         if ((W.asm || []).length) left.push(_plural(W.asm.length, 'assembly record', 'assembly records'));
@@ -2645,7 +2675,7 @@
     }
     function _runSpec(r, s, met) { var t = _runSpecPre(r, s, met).trim(); return t ? ' of ' + t : ''; }
     function _itemName(r, e) {      // a name that reads back as the row's kind and nothing else
-        if (!e) return '[' + r.kind + ']';
+        if (!e || (Array.isArray(e.roles) && !e.roles.length)) return '[' + r.kind + ']';      // no row of a string by name: written with its key
         var cands = [e.name].concat(e.syn || []);
         for (var i = 0; i < cands.length; i++) {
             var c = String(cands[i] || '');
@@ -2662,7 +2692,8 @@
         if (!pipe) {
             var ph = e && _fin(e.len_ft) ? e.len_ft : null;
             if (r.lenNom) { if (ph === null || Math.abs(ph - r.len_ft) > 1e-9) o.push('length about ' + _dTxt(r.len_ft, met)); }
-            else o.push('length ' + _dTxt(r.len_ft, met));
+            else if (r.len_ft > 0) o.push('length ' + _dTxt(r.len_ft, met));
+            else if (ph !== null) left.push(_cap(r.name) + ': a length of 0 comes back as the placeholder length.');      // without a placeholder no length = 0
         }
         if (r.name !== ((e && e.name) || r.kind)) o.push('name ' + _tTxt(r.name));
         if (pipe) {
@@ -2707,7 +2738,7 @@
         if (!L || !_F()) return out;
         var u = _metric(env) ? ' m' : ' ft';
         if ((m = /^(sample|example|template|layout)\s+(.*)$/i.exec(s))) {
-            var obj = m[1].toLowerCase() === 'template' ? L.TEMPLATES : (m[1].toLowerCase() === 'layout' ? L.LAYOUTS : L.SAMPLES), q = m[2].toLowerCase();
+            var obj = m[1].toLowerCase() === 'template' ? _templates(L) : (m[1].toLowerCase() === 'layout' ? L.LAYOUTS : L.SAMPLES), q = m[2].toLowerCase();
             Object.keys(obj || {}).forEach(function (k) { var nm = (obj[k] && obj[k].name) || k; if (!q || k.toLowerCase().indexOf(q) === 0 || nm.toLowerCase().indexOf(q) === 0) add(m[1] + ' ' + k, m[1] + ' ' + k + ' \u2014 ' + nm, 'name'); });
             return out;
         }
@@ -3110,7 +3141,7 @@
                                  'set length of row 2 to 9.6 m, or select a row and type: length 9.6 m', 'Other fields: od, id, weight, grade, connection, rating, seal bore, serial, note, name, state, barrier',
                                  'open the sliding sleeve, close row 4, group rows 6-8 as tail', 'The row numbers are those of the Tally; "the second packer" or "packer 2" picks one of several'] },
         { title: 'References', lines: ['row 3, row 2 of string 2, the packer, the lower packer, PKR1', 'the packers, all nipples, every mandrel: every match (a single name that matches several asks which)', 'top, bottom, td, pbtd, the 7" shoe, the liner top', 'the top perforation, the bottom perforation, top of Example sand, mark Liner top'] },
-        { title: 'Well data and view', lines: ['datum rkb 25 m, ground level 12 m, water depth 350 m', 'title, drawing no, drawn by, checked by, approved by, status', 'labels off, second line size, shoes off, scale true, theme paper, keep depths off',
+        { title: 'Well data and view', lines: ['datum rkb 25 m, ground level 12 m, water depth 350 m', 'title, drawing no, drawn by, checked by, approved by, status', 'labels off, second line size, shoes off, scale true, theme paper, keep depths off', 'true view, simple view, plan view off',
                                                'paper a3 landscape, sample a1, layout land4, template natflow to 3000 m, new schematic'] },
         { title: 'Several commands', lines: ['One per line, or separated by a semicolon or the word then', 'Nothing is applied unless every line can be read', 'A line that starts with # is a note to yourself', 'Text with a comma or a semicolon goes in quotes: note "check, then run"'] },
         { title: 'Numbers and units', lines: ['A depth without a unit is read in the unit of the page, and the preview says so', 'Units may be glued to the number: 2500m', 'True vertical depth through the survey: packer at 2100 m tvd',
