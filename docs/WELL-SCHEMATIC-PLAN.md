@@ -1425,7 +1425,8 @@ Files: `49-calc-schem-cmd.js`, `40-calc-schem-lib.js` (example I-9, `_make`). Te
 | A size that does not fit after a change | Refused too (`BAD_LEN`); a string that was too wide before can still be changed |
 | A closed valve or a plug on the way | Added, and the text of `INNER_BLOCKED` is a note of the preview (the plan refuses only a size) |
 | Depths | Also "below the valve", "100 ft above the top perforation", "to the bottom of the tubing" |
-| "the tubing" after its removal | A velocity string left on its own is never taken for the tubing: a new one starts |
+| "the tubing" after its removal | A string that still starts with its hang-off is never taken for the tubing: a new one starts. In wells without `in` "tubing to" and "string to" keep the target they had, whatever the name of the string (INX4b) |
+| An item at a depth of the tubing only, with the string inside as the current tab | A question ("on string 5" or "on string 6"): below its end the item would have lengthened the string inside (19.8 has the rule for a drop) |
 | Refusals | Final: no other form of the grammar makes something else of the line (before, "1.9 tubing inside the tubing at 330 ft" put a joint of 1.9 in pipe on the production tubing) |
 | Raise, lower, move the velocity string | A question: it has two depths |
 | Capillary | "capillary line to ROW" was not read; it is now a chemical injection line |

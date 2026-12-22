@@ -108,6 +108,9 @@ const CASES = [
   { after: [ONE], on: 'Velocity string', t: 'delete the tubing and the velocity string', n: 0, tbg: null },
   { after: [ONE], on: 'Velocity string', t: 'delete the tubing', n: 0, tbg: null, say: ['delete the tubing and the velocity string', 'now stands on its own'] },
   { after: [ONE, 'delete the tubing', 'tubing 3-1/2" 9.3 lb/ft to 7600 ft'], t: 'velocity string inside the tubing', s: VS },
+  { after: [ONE], on: 'Velocity string', t: 'nipple at 7590 ft on the tubing', s: VS, tbg: 7600 },
+  { after: [ONE], on: 'Velocity string', t: 'nipple at 7590 ft', err: 'AMBIGUOUS', say: ['a depth of Tubing only'] },      // it would lengthen the velocity string by 590 ft
+  { after: [ONE], on: 'Velocity string', t: 'nipple at 200 ft', err: 'AMBIGUOUS' },
   // ── the dual well: two strings can hold one ──
   { w: 'e5', on: 'Short string', t: 'velocity string 1.9 from 460 ft to 8000 ft', s: vs({ host: 'Short string', top: 460, bot: 8000 }) },
   { w: 'e5', t: 'velocity string 1.9 inside the long string from 460 ft to 8000 ft', s: vs({ host: 'Long string', top: 460, bot: 8000 }) },

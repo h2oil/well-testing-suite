@@ -1334,7 +1334,7 @@
         if ((m = /^(?:run\s+)?(?:(?:the|a|an)\s+)?(new\s+|another\s+|second\s+|2nd\s+)?(tubing|long|short|work|production)\s+string(?:\s+(.*))?$/i.exec(h))) {
             isNew = !!m[1]; kind = m[2].toLowerCase() === 'production' ? 'tubing' : m[2].toLowerCase(); body = m[3] || '';
         } else if ((m = /^(?:run\s+)?(?:(?:the|a|an)\s+)?(new\s+)?string(?:\s+(.*))?$/i.exec(h))) {
-            isNew = !!m[1]; kind = null; body = m[2] || ''; own = !isNew && _modelStrings(env).some(function (x) { return !!x.in; });
+            isNew = !!m[1]; kind = null; body = m[2] || ''; own = !isNew && _modelStrings(env).some(function (x) { return !!x.in || _left(x); });
         } else if ((m = /^(?:run\s+)?(?:(?:the)\s+)?tubing(?:\s+(.*))?$/i.exec(h))) {
             kind = null; body = m[1] || '';
         } else if ((m = /^(?:(?:add|run|set|install)\s+)?(?:(?:the|a|an)\s+)?(\S.*?)\s+(tubing|(?:long|short|work)\s+string)(?:\s+string)?(?:\s+(.*))?$/i.exec(h))) {
@@ -2021,6 +2021,7 @@
     // the strings of a well that hang inside another one (plan section 19). "the tubing", "the string" and the kinds mean the strings around them;
     // only when none of those fits is a string inside one of them meant
     function _hosted(W) { return (W.strings || []).filter(function (s) { return !!s.in; }); }
+    function _left(s) { var r = Array.isArray(s.rows) ? s.rows[0] : null; return !s.in && !!r && (r.kind === 'hangpack' || r.kind === 'hangslip'); }      // hung in a tubing once, in nothing now
     function _outer(list, fn) {
         list = list || [];
         var h = _hosted({ strings: list }), r;
@@ -2357,6 +2358,11 @@
         if (!mds.length) return X.fail('NO_DEPTH', 'Say where, for example: packer at 2500 m.');
         if (e.pipe && !_fin(item.len_ft) && !item.lens_ft && !_fin(item.jt_ft) && !_fin(s.pipe.jt_ft))
             return X.fail('NO_PIPE', 'To run ' + e.name.toLowerCase() + ' down to ' + X.F.depth(mds[0]) + ' say ' + _q((_fin(a.size_in) ? X.F.sizeName(a.size_in) + ' ' : (s.role === 'casing' ? '9-5/8" ' : '')) + e.name.toLowerCase() + ' to ' + X.F.depth(mds[0]).replace(/,(?=\d{3})/g, ''), 60) + '. To put a run of it at that depth give its length: \u2026, length ' + X.F.len(_metric(X.env) ? 30 / 0.3048 : 100) + '.');
+        // a depth the string inside does not have, but the tubing around it: which one is meant is asked (an item below its end would lengthen it)
+        if (s.in && !a.on && s.rows.length && X.building !== s.id) {
+            var hs = _string(X.W, s.in), off = mds.filter(function (d) { return (d > _bottom(s) + EPS || d < s.top_ft - EPS) && d >= hs.top_ft - EPS && d <= _bottom(hs) + EPS; })[0];
+            if (_fin(off)) return X.fail('AMBIGUOUS', s.name + ' runs from ' + X.F.depth(s.top_ft) + ' to ' + X.F.depth(_bottom(s)) + ', so ' + X.F.depth(off) + ' is a depth of ' + hs.name + ' only. End the line with the string: \u2026 on ' + _strWord(X, hs) + ' for ' + hs.name + ', or \u2026 on ' + _strWord(X, s) + ' for ' + s.name + '.', [hs.id, s.id]);
+        }
         _roleHint(X, e, s, true);
         X.placing = true;
         for (var k = 0; k < mds.length; k++) {
@@ -2396,8 +2402,8 @@
         if (!a.isNew) {
             if (kind && kind !== 'tubing') { (W.strings || []).forEach(function (x) { if (!s && x.role === 'tubing' && x.kind === kind && !x.in) s = x; }); }
             else { s = X.cur ? _string(W, X.cur) : _firstTubing(W); if (s && s.role !== 'tubing') s = _firstTubing(W); if (s && s.in && !a.own) s = _string(W, s.in) || s;
-                   // a velocity string left on its own is never "the tubing"
-                   if (s && !a.own && _innerWord(s.name)) s = (W.strings || []).filter(function (x) { return x.role === 'tubing' && !x.in && !_innerWord(x.name); })[0] || null; if (kind === 'tubing' && s && s.kind !== 'tubing') { s = null; (W.strings || []).forEach(function (x) { if (!s && x.role === 'tubing' && x.kind === 'tubing' && !x.in) s = x; }); } }
+                   // a string that hung inside a tubing that is gone (it still starts with its hang-off) is never "the tubing"
+                   if (s && !a.own && _left(s)) s = (W.strings || []).filter(function (x) { return x.role === 'tubing' && !x.in && !_left(x); })[0] || null; if (kind === 'tubing' && s && s.kind !== 'tubing') { s = null; (W.strings || []).forEach(function (x) { if (!s && x.role === 'tubing' && x.kind === 'tubing' && !x.in) s = x; }); } }
         }
         var spec = _fin(a.size_in) ? L.pipeSpec(a.size_in, _fin(a.wt_ppf) ? a.wt_ppf : null, 'tubing') : null, od = _fin(a.size_in) ? (spec ? spec.od_in : a.size_in) : null;
         (a.notes || []).forEach(function (n) { X.say('note', n); }); _optNotes(X, a.opts);
@@ -2639,6 +2645,7 @@
             (e ? ', held by ' + _an(e.name.replace(/ \(.*/, '').toLowerCase()) + (hang === 'sealed' ? ' that seals in the tubing' : hang === 'open' ? ' without a seal' : '') : '') + (kind === 'work' ? ', a job string' : (equip ? ', with a landing nipple and a mule shoe at its end' : '')) + '.'));
         if (!X.run(r)) return false;
         X.cur = sid; X.setSel([sid]);
+        if (!_fin(md)) X.building = sid;                                       // no end given: the lines after it add its rows from the top down (describe)
         if (_fin(md)) _innerFitNote(X, sid);
         if (hang !== 'none' || _fin(md)) _innerNews(X, sid, null);
         return true;

@@ -5,6 +5,7 @@
 //   INX2  describe -> plan on a blank well gives the same model: IN1 to IN10, SZ1 and example I-9, in feet and metres, with and without the decimal comma
 //   INX3  suggestions of the box, HELP, and nothing of it while WTS_schem.FEATURES.velocityTemplate is off
 //   INX4  no other pinned phrase changes: parse and plan of the frozen and of the lane phrases are the same with the flag on and off
+//   INX4b wells without `in`: "tubing to" and "string to" keep their target, also when the string is called Velocity string or Coiled tubing
 //   INX5  the lane phrases (more than 60 natural forms and the refusals), each in feet, in metres and with the decimal comma; an error draws nothing
 //   INX6  two strings: names, codes and rows from either tab; two strings inside in a dual well are a question; deleting the tubing
 //   INX7  random lines: no throw, plain text, the strings that were there are never touched by a line about the string inside, no number is dropped
@@ -156,6 +157,18 @@ module.exports = [
       FX.PHRASES.forEach((c) => ['A', 'B', 'blank'].forEach((on) => same(c.t, on, !!c.m, !!c.dc, { metric: !!c.m })));
       L5.CASES.forEach((c) => { const m = c.m !== undefined ? c.m : (c.on === 'B' || c.on === 'blank'), e = { metric: m }; ['sid', 'sel', 'mode', 'pageCmds'].forEach((k) => { if (c[k]) e[k] = c[k]; }); same(c.t, c.on, m, !!c.dc, e); });
       assert.ok(n > 600, 'phrases compared: ' + n);
+    },
+  },
+  {
+    name: 'INX4b wells without a string inside: "tubing to" and "string to" mean the string they meant before section 19, whatever its name is',
+    wp: WP, opts: false,
+    run(app, assert) {
+      [true, false].forEach((off) => {
+        const E = engines(false, false, off), SZ = plain(E.S.normalize(I.models(E).SZ1).M);      // Tubing to 7600 and, standing on its own, Velocity string to 7000
+        ['string to 7100 ft', 'tubing to 7100 ft'].forEach((t) => { const R = go(E, SZ, t, false, 'Velocity string'); assert.ok(R.ok, said(R)); near(assert, bot(byName(R.M2, 'Velocity string')), 7100, t + ': the current string'); near(assert, bot(byName(R.M2, 'Tubing')), 7600, t + ': the other one stays'); });
+        const W0 = plain(E.S.op.addString(E.S.blank(), { role: 'tubing', kind: 'work', name: 'Coiled tubing', pipe: { kind: 'ct', od_in: 2 }, bot_ft: 5000 }).M);
+        ['string to 6000 ft', 'tubing to 6000 ft'].forEach((t) => { const R = go(E, W0, t, false); assert.ok(R.ok && R.M2.strings.length === 1, t + ': ' + said(R)); near(assert, bot(R.M2.strings[0]), 6000, t); });
+      });
     },
   },
   {
