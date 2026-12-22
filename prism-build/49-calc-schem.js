@@ -911,12 +911,11 @@
         var fb = root.querySelector('[data-act="full"]'), S = _S();
         if (fb) { fb.style.display = (S.FEATURES && S.FEATURES.fullscreen === true) ? '' : 'none'; fb.setAttribute('title', ST.full ? 'Leave full screen (Esc)' : 'Full screen'); fb.setAttribute('aria-label', ST.full ? 'Leave full screen' : 'Full screen'); }
         var ed = root.querySelector('.wsb-ed');
-        if (ed && ed.classList) { ed.classList[ST.full ? 'add' : 'remove']('wsb-full'); ed.classList[ST.rail ? 'add' : 'remove']('wsb-rail-on'); ed.classList[_mods().some(function (x) { return x.slot === 'view' && x.name === ST.view && x.m.solo === true; }) ? 'add' : 'remove']('wsb-solo'); }
+        if (ed && ed.classList) { ed.classList[ST.full ? 'add' : 'remove']('wsb-full'); ed.classList[ST.rail ? 'add' : 'remove']('wsb-rail-on'); ed.setAttribute('data-view', ST.view); ed.classList[_mods().some(function (x) { return x.slot === 'view' && x.name === ST.view && x.m.solo === true; }) ? 'add' : 'remove']('wsb-solo'); }
         _press('[data-act="rail"]', ST.rail);
         var mb = root.querySelector('[data-act="more"]'), mo = $('wsb_more');
         if (mb) mb.setAttribute('aria-expanded', ST.more ? 'true' : 'false');
         if (mo && mo.classList) mo.classList[ST.more ? 'add' : 'remove']('wsb-open');
-        if (ss && ss.parentNode && ss.parentNode.classList) ss.parentNode.classList[strs.length ? 'remove' : 'add']('wsb-none');
         var rm = $('wsb_rmstr'), as = sid ? _str(M, sid) : null;
         if (rm) { rm.style.display = as ? '' : 'none'; rm.textContent = as ? 'Remove ' + as.name : 'Remove the string'; rm.setAttribute('aria-label', rm.textContent); }
         _paintViewMenu(M, has, tv);
@@ -1046,6 +1045,8 @@
     // The box is never taller, so the whole well ("Whole well") and the box's own scroll bars are in sight once it is scrolled to
     function _room() {
         var pg = $('pgBody'), tb = $('wsb_tb'), h = pg ? (pg.clientHeight || 0) : 0, t = tb ? (tb.offsetHeight || 0) : 0, st = $('wsb_draw');
+        var rt = $('wsb_root');
+        if (t && rt && rt.style && typeof rt.style.setProperty === 'function') rt.style.setProperty('--wsb-tbh', _px(t));      // what the sticky toolbar covers
         if (ST.full) {                                                       // full screen: from the top of the drawing to the bottom edge
             var ed = $('wsb_root') ? $('wsb_root').querySelector('.wsb-full') : null, eh = ed ? (ed.clientHeight || 0) : 0, c = $('wsb_stage');
             if (eh > 0 && c && st) return Math.max(220, Math.round(eh - (c.getBoundingClientRect().top - ed.getBoundingClientRect().top + (ed.scrollTop || 0)) - ($('wsb_probe') ? $('wsb_probe').offsetHeight || 0 : 0) - 24));
@@ -1167,6 +1168,7 @@
     function _placeHandle(M) {
         var h = $('wsb_handle'), L = ST.lay, id = ST.sel[ST.sel.length - 1], S = _S(), f = h ? S.find(M, id) : null, d = f ? S.depths(M, _ctx()).byString[f.sid].rows[f.i] : null, x = null, y = null;
         if (!h || !L || !d) return;
+        var hw = (h.offsetWidth || 72) + 4, hh = (h.offsetHeight || 34) / 2;      // finger-sized in the iPhone app
         if (L.tv) {
             // beside the label of the row (the picture is dense along the path), else beside the path
             var q = L.map.xyOf((d.top + d.bot) / 2), lb = $('wsb_canvas') ? $('wsb_canvas').querySelector('svg [data-label-for="' + id + '"]') : null, bb = null;
@@ -1179,12 +1181,12 @@
                     bb.x = Math.min(bb.x, z.x); bb.y = Math.min(bb.y, z.y); bb.width = x1 - bb.x; bb.height = y1 - bb.y;
                 });
             } catch (e) { bb = null; }
-            if (q && bb && bb.width > 0) { y = bb.y + bb.height / 2; x = bb.x + bb.width / 2 < q.x ? bb.x - 76 : bb.x + bb.width + 4; if (x < 2 || x > L.width - 74) { x = bb.x; y = bb.y + bb.height + 18; } }
-            else if (q) { x = q.x - 96; y = q.y; if (x < 4) x = q.x + 34; }
+            if (q && bb && bb.width > 0) { y = bb.y + bb.height / 2; x = bb.x + bb.width / 2 < q.x ? bb.x - hw : bb.x + bb.width + 4; if (x < 2 || x > L.width - hw) { x = bb.x; y = bb.y + bb.height + hh + 2; } }
+            else if (q) { x = q.x - hw - 24; y = q.y; if (x < 4) x = q.x + 34; }
         }
-        else (_items() || []).forEach(function (b) { if (b && b.id === id) { x = b.x0 - 74; y = (b.y0 + b.y1) / 2; } });
+        else (_items() || []).forEach(function (b) { if (b && b.id === id) { x = b.x0 - hw; y = (b.y0 + b.y1) / 2; } });
         if (x === null) { h.style.display = 'none'; return; }
-        h.style.left = _px(Math.max(2, Math.min(L.width - 72, x))); h.style.top = _px(Math.max(17, Math.min(L.height - 17, y)));
+        h.style.left = _px(Math.max(2, Math.min(L.width - hw + 2, x))); h.style.top = _px(Math.max(hh, Math.min(L.height - hh, y)));
     }
     // ── the depth probe: what is at the depth under the pointer (a hover, or a tap in probe mode) ──
     var PROBE_HINT = (function () { var t = false; try { t = typeof G.matchMedia === 'function' && G.matchMedia('(hover: none)').matches; } catch (e) { t = false; } return t ? 'Press Probe, then tap the drawing to read the depth and what is there.' : 'Move over the drawing to read the depth and what is there.'; })(), PROBE_TOUCH = 'Probe is on: tap the drawing to read the depth and what is there.';
@@ -2317,7 +2319,7 @@
         '#wsb_root .wsb-ctx{position:absolute;z-index:20;min-width:190px;max-width:calc(100% - 12px);max-height:70vh;overflow:auto;display:flex;flex-direction:column;gap:2px;background:var(--bg2);border:1px solid var(--border-light);border-radius:8px;padding:5px;box-shadow:0 8px 24px rgba(0,0,0,.5)}',
         '#wsb_root .wsb-vm{display:flex;flex-direction:column;gap:4px;min-width:250px}#wsb_root .wsb-vh{font-size:10.5px;font-weight:700;color:var(--text3);text-transform:uppercase;letter-spacing:.4px;margin:6px 4px 0}',
         '#wsb_root .wsb-vr{display:flex;align-items:center;justify-content:space-between;gap:10px;font-size:12.5px;color:var(--text);padding:2px 4px}#wsb_root .wsb-vc{justify-content:flex-start;cursor:pointer}#wsb_root .wsb-vr select{font:inherit;font-size:12px;color:var(--text);background:var(--bg1);border:1px solid var(--border);border-radius:6px;padding:4px 6px;max-width:170px}#wsb_root .wsb-vr :disabled{opacity:.5}',
-        '#wsb_root .wsb-zm{min-width:58px;text-align:center;font-variant-numeric:tabular-nums}#wsb_root .wsb-strs{flex:1 1 100%}#wsb_root .wsb-strs.wsb-none{flex:0 0 auto}#wsb_root .wsb-more{display:contents}#wsb_root .wsb-moreb{display:none}#wsb_root .wsb-strs{align-items:center}',
+        '#wsb_root .wsb-zm{min-width:58px;text-align:center;font-variant-numeric:tabular-nums}#wsb_root .wsb-strs{flex:0 1 auto;max-width:100%}#wsb_root .wsb-more{display:contents}#wsb_root .wsb-moreb{display:none}#wsb_root .wsb-strs{align-items:center}',
         '#wsb_root .wsb-help{margin-top:10px;border-top:1px solid var(--border);padding-top:8px;font-size:12.5px;color:var(--text2);columns:2 300px;column-gap:24px}#wsb_root .wsb-hb{break-inside:avoid;margin-bottom:8px}#wsb_root .wsb-hb b{color:var(--text)}#wsb_root .wsb-hb ul{margin:2px 0 0;padding-left:18px}',
         '#wsb_root .wsb-sug{border-style:dashed;color:var(--text)}',
         '#wsb_root .wsb-ask{background:var(--bg2);border:1px solid var(--yellow);border-radius:10px;padding:10px 12px;margin-bottom:var(--wsb-gap);font-size:13px}#wsb_root .wsb-ask-t{font-weight:700;color:var(--text)}#wsb_root .wsb-ask-l{color:var(--text2);margin-top:3px}#wsb_root .wsb-ask .wsb-btns{margin-bottom:0}',
@@ -2325,7 +2327,7 @@
         '#wsb_root button.wsb-kpi{font:inherit;text-align:left;cursor:pointer;display:block;width:100%}#wsb_root button.wsb-kpi:hover{border-color:var(--border-light)}#wsb_root button.wsb-kpi span{display:block}#wsb_root .wsb-warn .kpi-v{color:var(--yellow)}#wsb_root button.wsb-kpi:focus-visible{outline:2px solid var(--focus);outline-offset:1px}',
         '#wsb_root .wsb-fit{display:flex;flex-wrap:wrap;gap:8px 20px;align-items:flex-start;background:var(--bg2);border:1px solid var(--border);border-radius:10px;padding:8px 12px;margin-bottom:var(--wsb-gap)}#wsb_root .wsb-land{display:flex;gap:6px;align-items:flex-start;flex:0 1 300px}#wsb_root .wsb-land .wsb-f{flex:1 1 auto;margin:0}#wsb_root .wsb-land .wsb-btn{margin-top:18px;white-space:nowrap}#wsb_root .wsb-land .wsb-f-n{min-height:0;margin:0}',
         '#wsb_root .wsb-fits{flex:1 1 320px;list-style:none;margin:0;padding:18px 0 0;font-size:12.5px;color:var(--text2)}#wsb_root .wsb-fits li{margin:0 0 3px}#wsb_root .wsb-lk{font:inherit;color:var(--blue);background:none;border:0;padding:0;text-align:left;cursor:pointer}#wsb_root .wsb-lk:hover{text-decoration:underline}#wsb_root .wsb-lk:focus-visible{outline:2px solid var(--focus);outline-offset:1px}',
-        '#wsb_root p.wsb-ok{font-size:12.5px;margin:4px 0}#wsb_root #wsb_res .rrow{gap:12px}#wsb_root .wsb-msg .wsb-btn{padding:3px 10px}#wsb_root .wsb-draw{scroll-margin-top:110px}#wsb_root .wsb-ext,#wsb_root .wsb-dlg{scroll-margin-top:110px}#wsb_root .wsb-ok{color:var(--green)}#wsb_root .wsb-bad{color:var(--red)}#wsb_root .wsb-ckh.wsb-mid{color:var(--yellow)}#wsb_root .wsb-ckh{font-size:12.5px;font-weight:700;margin:8px 0 4px}',
+        '#wsb_root p.wsb-ok{font-size:12.5px;margin:4px 0}#wsb_root #wsb_res .rrow{gap:12px}#wsb_root .wsb-msg .wsb-btn{padding:3px 10px}#wsb_root :is(.wsb-draw,.wsb-ext,.wsb-dlg,.wsb-ask){scroll-margin-top:calc(var(--wsb-tbh,90px) + 8px)}#wsb_root .wsb-ok{color:var(--green)}#wsb_root .wsb-bad{color:var(--red)}#wsb_root .wsb-ckh.wsb-mid{color:var(--yellow)}#wsb_root .wsb-ckh{font-size:12.5px;font-weight:700;margin:8px 0 4px}',
         '#wsb_root .wsb-cks,#wsb_root .wsb-steps{list-style:none;margin:0;padding:0;font-size:12.5px}#wsb_root .wsb-ck{border-top:1px solid var(--border);padding:6px 0;color:var(--text2)}#wsb_root .wsb-ck .wsb-lk{color:var(--text)}#wsb_root .wsb-ck .wsb-dis{display:block;color:var(--text3);font-size:11.5px;margin-top:3px}#wsb_root .wsb-ign{opacity:.7}#wsb_root .wsb-ckf{display:flex;flex-wrap:wrap;gap:6px;align-items:flex-end;margin:6px 0 2px}#wsb_root .wsb-ckf .wsb-f{margin:0;flex:1 1 100%}#wsb_root .wsb-sm{font-size:11.5px;padding:5px 8px;text-align:left}',
         '#wsb_root .wsb-det{margin:6px 0;font-size:12.5px;color:var(--text2)}#wsb_root .wsb-steps li{padding:3px 0;color:var(--text2)}#wsb_root .wsb-steps .wsb-ok{color:var(--green)}#wsb_root .wsb-steps .wsb-ok span{color:var(--text3)}#wsb_root .wsb-steps .wsb-next{color:var(--text);font-weight:600}',
         '#wsb_root .wsb-nosv{background:var(--bg2);border:1px solid var(--yellow);border-radius:10px;padding:8px 12px;margin-bottom:8px;font-size:12.5px;color:var(--text)}#wsb_root .wsb-nosv .wsb-btn{margin:2px 0 2px 6px}',
@@ -2333,9 +2335,11 @@
         '#wsb_root .wsb-cards{display:grid;grid-template-columns:repeat(auto-fill,minmax(210px,1fr));gap:8px;margin:12px 0;text-align:left}#wsb_root .wsb-card{font:inherit;text-align:left;color:var(--text2);background:var(--bg3);border:1px solid var(--border);border-radius:8px;padding:10px 12px;cursor:pointer;font-size:12px}#wsb_root .wsb-card b{display:block;font-size:13px;color:var(--text);margin-bottom:2px}#wsb_root .wsb-card:hover{border-color:var(--accent)}#wsb_root .wsb-card:focus-visible{outline:2px solid var(--focus);outline-offset:1px}#wsb_root .wsb-mid2{justify-content:center}',
         '#wsb_root .wsb-form{display:grid;grid-template-columns:repeat(auto-fit,minmax(180px,1fr));gap:4px 12px}#wsb_root .wsb-form .wsb-rowh{grid-column:1 / -1}#wsb_root .wsb-ta{font-family:"Courier New",monospace;resize:vertical;white-space:pre;overflow-x:auto}',
         // the side stays beside the drawing while the page scrolls (wide windows)
-        '@media (min-width:1101px){#wsb_root .wsb-side,#wsb_root .wsb-rail{position:sticky;top:78px;max-height:calc(100vh - 290px);overflow:auto}#wsb_root .wsb-full .wsb-side,#wsb_root .wsb-full .wsb-rail{max-height:calc(100vh - 220px)}}',
+        '@media (min-width:1101px){#wsb_root .wsb-railb{display:none!important}#wsb_root .wsb-side,#wsb_root .wsb-rail{position:sticky;top:calc(var(--wsb-tbh,90px) - 14px);max-height:calc(100vh - 200px - var(--wsb-tbh,90px));overflow:auto}#wsb_root .wsb-full .wsb-side,#wsb_root .wsb-full .wsb-rail{max-height:calc(100vh - 220px)}}',
         // a view that stands alone (module flag solo): the tools of the drawing step aside
-        '#wsb_root .wsb-solo :is(.wsb-cmd,.wsb-kpis,.wsb-fit,.wsb-rail,.wsb-side){display:none!important}#wsb_root .wsb-solo .wsb-main{grid-template-columns:minmax(0,1fr)!important}',
+        '#wsb_root .wsb-solo :is(.wsb-cmd,.wsb-kpis,.wsb-fit,.wsb-rail,.wsb-side,.wsb-strs,.wsb-railb){display:none!important}#wsb_root .wsb-solo .wsb-main{grid-template-columns:minmax(0,1fr)!important}',
+        // the sheet takes the whole width; the tools of the drawing show with the drawing only
+        '#wsb_root .wsb-ed[data-view="sheet"] :is(.wsb-kpis,.wsb-fit,.wsb-rail,.wsb-side,.wsb-strs,.wsb-railb){display:none!important}#wsb_root .wsb-ed[data-view="sheet"] .wsb-main{grid-template-columns:minmax(0,1fr)!important}#wsb_root .wsb-ed:not([data-view="drawing"]) .wsb-dt{display:none!important}',
         // full screen: one fixed layer over the page (the safe areas of the iPhone app are in ios-styles.css, section 15)
         '#wsb_root .wsb-ed.wsb-full{position:fixed;inset:0;z-index:1000;overflow:auto;background:var(--bg0);padding:8px 12px;box-sizing:border-box}#wsb_root .wsb-full .wsb-tb{top:0}#wsb_root .wsb-full :is(.wsb-chips,.wsb-kpis,.wsb-fit,.wsb-cmd-on,.wsb-lab){display:none!important}#wsb_root .wsb-full .wsb-cmd{padding:6px 8px}',
         '@media (max-width:1100px){#wsb_root .wsb-railb{display:inline-block}#wsb_root .wsb-ed:not(.wsb-rail-on) .wsb-rail{display:none!important}#wsb_root .wsb-main.wsb-has-side{grid-template-columns:minmax(0,1fr) 260px}#wsb_root .wsb-main.wsb-has-rail,#wsb_root .wsb-main.wsb-has-rail.wsb-has-side{grid-template-columns:minmax(0,1fr) 260px}#wsb_root .wsb-rail{grid-column:1 / -1}}',
@@ -2343,7 +2347,7 @@
         // phone: one column; the sticky toolbar stays short — symbols for undo / redo / whole well, the string tabs on one line that scrolls sideways
         '@media (max-width:760px){#wsb_root .wsb-main,#wsb_root .wsb-main.wsb-has-side,#wsb_root .wsb-main.wsb-has-rail,#wsb_root .wsb-main.wsb-has-rail.wsb-has-side{grid-template-columns:minmax(0,1fr)}' +
             '#wsb_root .wsb-tb{gap:6px;padding:6px}#wsb_root .wsb-tx{display:none}' +
-            '#wsb_root .wsb-strs{flex-wrap:nowrap;min-width:0}#wsb_root .wsb-zm{display:none}#wsb_root .wsb-moreb{display:inline-block}#wsb_root .wsb-more{display:none}#wsb_root .wsb-more.wsb-open{display:flex;flex-wrap:wrap;gap:6px;flex:1 1 100%;min-width:0}#wsb_root .wsb-ed{display:flex;flex-direction:column;align-items:stretch}#wsb_root .wsb-ed>*{flex:0 0 auto}#wsb_root .wsb-fit,#wsb_root .wsb-kpis{order:1}#wsb_root .wsb-ed.wsb-full{display:block}#wsb_root .wsb-tab,#wsb_root .wsb-tb .wsb-btn{padding:7px 8px}#wsb_root #wsb_tb_strs{flex:1 1 auto;min-width:0;flex-wrap:nowrap;overflow-x:auto;-webkit-overflow-scrolling:touch;overscroll-behavior-x:contain}#wsb_root #wsb_tb_strs .wsb-tab{flex:0 0 auto;white-space:nowrap}' +
+            '#wsb_root .wsb-strs{flex:1 1 100%;flex-wrap:nowrap;min-width:0}#wsb_root .wsb-zm{display:none}#wsb_root .wsb-moreb{display:inline-block}#wsb_root .wsb-more{display:none}#wsb_root .wsb-more.wsb-open{display:flex;flex-wrap:wrap;gap:6px;flex:1 1 100%;min-width:0}#wsb_root .wsb-ed{display:flex;flex-direction:column;align-items:stretch}#wsb_root .wsb-ed>*{flex:0 0 auto}#wsb_root .wsb-fit,#wsb_root .wsb-kpis{order:1}#wsb_root .wsb-ed.wsb-full{display:block}#wsb_root .wsb-tab,#wsb_root .wsb-tb .wsb-btn{padding:7px 8px}#wsb_root #wsb_tb_strs{flex:1 1 auto;min-width:0;flex-wrap:nowrap;overflow-x:auto;-webkit-overflow-scrolling:touch;overscroll-behavior-x:contain}#wsb_root #wsb_tb_strs .wsb-tab{flex:0 0 auto;white-space:nowrap}' +
             // a menu opens across the toolbar (its containing block) rather than from its button, so it never runs off the screen
             '#wsb_root .wsb-menu{position:static}#wsb_root .wsb-pop{left:6px;right:6px;min-width:0;max-width:none}' +
             '#wsb_root .wsb-kpis{grid-template-columns:repeat(3,minmax(0,1fr));gap:6px}#wsb_root .wsb-kpi{padding:6px 8px}#wsb_root .wsb-kpi .kpi-l{font-size:9.5px}#wsb_root .wsb-kpi .kpi-v{font-size:13px}#wsb_root .wsb-chips{flex-wrap:nowrap;overflow-x:auto;-webkit-overflow-scrolling:touch}#wsb_root .wsb-chip{flex:0 0 auto}#wsb_root .wsb-fits{padding-top:0}#wsb_root .wsb-draw{max-height:70vh}#wsb_root .wsb-cmdin .wsb-in{font-size:16px}}'
@@ -2359,14 +2363,14 @@
         return '<div id="wsb_root" data-no-persist><div class="wsb-ed rp-skip" data-rp-nosnap>' +
             '<div class="wsb-tb" id="wsb_tb" role="group" aria-label="Schematic tools">' +
                 '<div class="wsb-seg" id="wsb_tb_views" role="tablist" aria-label="View"></div>' +
-                '<button type="button" class="wsb-btn wsb-railb" data-act="rail" id="wsb_railb" aria-pressed="false" style="display:none">Equipment</button>' +
+                '<button type="button" class="wsb-btn wsb-railb" data-act="rail" id="wsb_railb" aria-label="Equipment to add" aria-pressed="false" style="display:none">&#8853;<span class="wsb-tx"> Equipment</span></button>' +
                 // the two drawings of one model: the schematic, and the well along its path (plan section 17.3)
-                '<div class="wsb-seg" role="group" aria-label="Drawing"><button type="button" class="wsb-btn" data-act="mode" data-v="simple" aria-label="Simple view" aria-pressed="true">Simple<span class="wsb-tx"> view</span></button>' +
+                '<div class="wsb-seg wsb-dt" role="group" aria-label="Drawing"><button type="button" class="wsb-btn" data-act="mode" data-v="simple" aria-label="Simple view" aria-pressed="true">Simple<span class="wsb-tx"> view</span></button>' +
                     '<button type="button" class="wsb-btn" data-act="mode" data-v="true" aria-label="True view" aria-pressed="false">True<span class="wsb-tx"> view</span></button></div>' +
                 // on a phone the words in .wsb-tx are hidden and the symbols stay (each button keeps its name in aria-label)
                 '<div class="wsb-grp"><button type="button" class="wsb-btn" data-act="undo" aria-label="Undo" aria-disabled="true" title="Nothing to undo">&#8630;<span class="wsb-tx"> Undo</span></button>' +
                     '<button type="button" class="wsb-btn" data-act="redo" aria-label="Redo" aria-disabled="true" title="Nothing to do again">&#8631;<span class="wsb-tx"> Redo</span></button></div>' +
-                '<div class="wsb-grp"><button type="button" class="wsb-btn" data-act="zoomout" aria-label="Zoom out" title="Zoom out">&#8722;</button>' +
+                '<div class="wsb-grp wsb-dt"><button type="button" class="wsb-btn" data-act="zoomout" aria-label="Zoom out" title="Zoom out">&#8722;</button>' +
                     '<button type="button" class="wsb-btn wsb-zm" id="wsb_zoom" data-act="zoom100" title="Zoom to 100 %">100 %</button>' +
                     '<button type="button" class="wsb-btn" data-act="zoomin" aria-label="Zoom in" title="Zoom in">+</button>' +
                     '<button type="button" class="wsb-btn" data-act="fit" aria-label="Whole well" aria-pressed="false" title="Fit the whole well in the window">&#8597;<span class="wsb-tx"> Whole well</span></button></div>' +
@@ -2374,7 +2378,7 @@
                 '<button type="button" class="wsb-btn wsb-moreb" data-act="more" aria-label="More tools" aria-expanded="false" title="More tools">&#8943;</button><div class="wsb-more" id="wsb_more">' +
                 '<div class="wsb-grp"><button type="button" class="wsb-btn" data-act="keep" aria-label="Keep depths" aria-pressed="true" aria-disabled="true" title="Nothing is drawn yet">Keep<span class="wsb-tx"> depths</span></button>' +
                     '<button type="button" class="wsb-btn" data-act="selmode" aria-pressed="false" title="Each press on a row adds it to the selection or takes it out">Select</button>' +
-                    '<button type="button" class="wsb-btn" data-act="probe" aria-pressed="false" title="Read the depth and what is there; nothing is selected">Probe</button></div>' +
+                    '<button type="button" class="wsb-btn wsb-dt" data-act="probe" aria-pressed="false" title="Read the depth and what is there; nothing is selected">Probe</button></div>' +
                 '<div class="wsb-grp" id="wsb_tb_menus"></div>' +
                 '<div class="wsb-grp"><button type="button" class="wsb-btn" data-act="full" aria-label="Full screen" aria-pressed="false" style="display:none">&#9974;</button></div>' +
                 '<div class="wsb-grp wsb-strs"><div class="wsb-seg" id="wsb_tb_strs" role="tablist" aria-label="Active string" style="display:none"></div><span id="wsb_tb_add"></span>' +
