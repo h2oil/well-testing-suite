@@ -95,6 +95,9 @@
     var KIND_RE = /^[A-Za-z][A-Za-z0-9_-]{0,31}$/, ID_RE = /^[a-z][0-9]{1,9}$/, FIELD_RE = /^[A-Za-z][A-Za-z0-9_]{0,23}$/;
     var ROW_NUM = ['od_in', 'id_in', 'jt_ft', 'wt_ppf', 'rating_psi', 'sealBore_in'];
     var ROW_TEXT = ['grade', 'conn', 'topEnd', 'botEnd', 'material', 'equip', 'partNo', 'serial', 'pen', 'state', 'label', 'grp'];
+    // the row fields this version knows (a set for the unknown-field pass of _cleanRow) and text that needs no tidying (speed only)
+    var ROW_KNOWN = Object.create(null), SAFE_TEXT = /^[^\u0000-\u001f\u007f]*$/;
+    ['id', 'kind', 'name', 'len_ft', 'note', 'barrier', 'lenNom', 'opts', 'lens_ft', 'count'].concat(ROW_NUM, ROW_TEXT).forEach(function (k) { ROW_KNOWN[k] = 1; });
     var PIPE_NUM = ['od_in', 'id_in', 'wt_ppf', 'jt_ft'], PIPE_TEXT = ['grade', 'conn'];
     var PIPE0 = { tubing: 1, casing: 1, liner: 1 };                       // pipe-run kinds when the catalogue is not loaded
     var MAX = { rows: 2000, strings: 40, items: 500, joints: 2000, notes: 60 };
@@ -242,9 +245,11 @@
     // row: id / kind / name / len_ft always; every other field only when it has a value
     function _cleanRow(raw, fix) {
         if (!_isObj(raw) || typeof raw.kind !== 'string' || !KIND_RE.test(raw.kind)) { fix('BAD_KIND', 'A row without a valid kind was dropped.'); return null; }
-        var nm = _tx(raw.name, 80, 'The name of a ' + _kindName(raw.kind) + ' row', fix);
-        if (!nm && !_blank(raw.name) && (typeof raw.name === 'string' || typeof raw.name === 'number')) fix('BAD_KIND', 'A ' + _kindName(raw.kind) + ' row had a blank name: the catalogue name is used.', true);
-        var r = { id: raw.id, kind: raw.kind, name: nm || _kindName(raw.kind), len_ft: 0 }, own = 'of "' + (nm || _kindName(raw.kind)) + '"';
+        var kn = null;
+        function kname() { return kn === null ? (kn = _kindName(raw.kind)) : kn; }
+        var nm = typeof raw.name === 'string' && raw.name && SAFE_TEXT.test(raw.name) && raw.name.length <= 80 && raw.name === raw.name.trim() ? raw.name : _tx(raw.name, 80, 'The name of a ' + kname() + ' row', fix);
+        if (!nm && !_blank(raw.name) && (typeof raw.name === 'string' || typeof raw.name === 'number')) fix('BAD_KIND', 'A ' + kname() + ' row had a blank name: the catalogue name is used.', true);
+        var r = { id: raw.id, kind: raw.kind, name: nm || kname(), len_ft: 0 }, own = 'of "' + (nm || kname()) + '"';
         if (_fin(raw.len_ft) && raw.len_ft >= 0) r.len_ft = raw.len_ft;
         else fix('BAD_LEN', 'The length of "' + r.name + '" was not a number of 0 or more: 0 is used.');
         ROW_NUM.forEach(function (k) { var v = _pos(raw[k]); if (v !== null) r[k] = v; else if (raw[k] != null && raw[k] !== '') fix('BAD_LEN', 'Field ' + k + ' of "' + r.name + '" was not a positive number and was cleared.'); });
@@ -277,8 +282,7 @@
             if (_isPipeKind(r.kind) && _fin(r.jt_ft) && r.jt_ft > 0 && r.count !== Math.max(1, Math.round(r.len_ft / r.jt_ft))) fix('BAD_LEN', 'The joint count of "' + r.name + '" did not match its length and joint length and was counted again.', true);
         } else if (!_blank(raw.count)) fix('BAD_LEN', 'The joint count of "' + r.name + '" was not a whole number of 1 or more and was cleared.');
         Object.keys(raw).forEach(function (k) {                              // fields this version does not know are kept when plain
-            if (_own(r, k) || k === 'id' || k === 'kind' || k === 'name' || k === 'len_ft' || k === 'note' || k === 'barrier' || k === 'lenNom' || k === 'opts' ||
-                k === 'lens_ft' || k === 'count' || _in(ROW_NUM, k) || _in(ROW_TEXT, k)) return;
+            if (ROW_KNOWN[k] === 1 || _own(r, k)) return;
             var v = FIELD_RE.test(k) ? _plainValue(raw[k]) : undefined;
             if (v !== undefined) { r[k] = v; if (typeof raw[k] === 'string' && v !== raw[k]) fix('BAD_KIND', 'Field ' + k + ' ' + own + ' was tidied.', true); }
             else if (!_blank(raw[k]) && raw[k] !== false) fix('BAD_KIND', 'Field ' + (FIELD_RE.test(k) ? k : '(an odd name)') + ' ' + own + ' was not plain and was dropped.', true);
@@ -324,21 +328,31 @@
                  len_ft: (e && _fin(e.len_ft)) ? e.len_ft : null, known: !!e };
     }
     function _usablePipe(s) { return !!(s && s.pipe && s.pipe.kind && _isPipeKind(s.pipe.kind)); }
-    function _sameRun(a, b) {      // equal in every field but id, len_ft and count (D-e)
-        var ka = Object.keys(a).filter(function (k) { return k !== 'id' && k !== 'len_ft' && k !== 'count'; }).sort();
-        var kb = Object.keys(b).filter(function (k) { return k !== 'id' && k !== 'len_ft' && k !== 'count'; }).sort();
-        if (ka.length !== kb.length) return false;
-        for (var i = 0; i < ka.length; i++) if (ka[i] !== kb[i] || JSON.stringify(a[ka[i]]) !== JSON.stringify(b[kb[i]])) return false;
-        return true;
+    // equal in every field but id, len_ft and count (D-e); objects (opts, lens_ft) compared as their JSON. Rows are plain JSON data (own
+    // enumerable keys only, never an undefined value), so for-in and an undefined test stand for the own-key checks (speed: plan section 14)
+    function _sameRun(a, b) {
+        var k, n = 0, x, y;
+        for (k in a) {
+            if (k === 'id' || k === 'len_ft' || k === 'count') continue;
+            x = a[k]; y = b[k];
+            if (y === undefined) return false;
+            n++;
+            if (x !== y && (typeof x !== 'object' || typeof y !== 'object' || x === null || y === null || JSON.stringify(x) !== JSON.stringify(y))) return false;
+        }
+        for (k in b) if (k !== 'id' && k !== 'len_ft' && k !== 'count') n--;
+        return n === 0;
     }
     // rule 8 + derived joint counts. notes / sel are optional (normalize passes fix instead). onMerge(a, b) is told every merge of
     // row b into row a, so a line that ended on b ends on a (a merge never loses a line; review B2).
     function _tidy(s, notes, sel, o, onMerge) {
-        var rows = s.rows, i, merged = 0, surv = [];
-        for (i = rows.length - 1; i >= 0; i--) if (_isPipeRow(rows[i]) && !(rows[i].len_ft > EPS)) rows.splice(i, 1);
+        var rows = s.rows, i, merged = 0, surv = [], pk = Object.create(null);
+        // "is this kind a pipe run" once per kind within one tidy (the catalogue does not change during an operation)
+        function isPipe(r) { var k = r.kind, v = pk[k]; return v !== undefined ? v : (pk[k] = _isPipeKind(k)); }
+        function stretch(r) { return !r.lens_ft && isPipe(r); }
+        for (i = rows.length - 1; i >= 0; i--) if (isPipe(rows[i]) && !(rows[i].len_ft > EPS)) rows.splice(i, 1);
         for (i = rows.length - 2; i >= 0; i--) {
             var a = rows[i], b = rows[i + 1];
-            if (_stretch(a) && _stretch(b) && _sameRun(a, b)) {
+            if (stretch(a) && stretch(b) && _sameRun(a, b)) {
                 a.len_ft += b.len_ft; rows.splice(i + 1, 1); merged++;
                 if (sel) { var k = sel.indexOf(b.id); if (k !== -1) { if (sel.indexOf(a.id) === -1) sel[k] = a.id; else sel.splice(k, 1); } }
                 if (onMerge) onMerge(a, b);
@@ -347,7 +361,7 @@
         }
         rows.forEach(function (r) {
             if (r.lens_ft) { var sum = 0; r.lens_ft.forEach(function (x) { sum += x; }); r.len_ft = sum; r.count = r.lens_ft.length; }
-            else if (_isPipeRow(r)) { if (_fin(r.jt_ft) && r.jt_ft > 0) r.count = Math.max(1, Math.round(r.len_ft / r.jt_ft)); }
+            else if (isPipe(r)) { if (_fin(r.jt_ft) && r.jt_ft > 0) r.count = Math.max(1, Math.round(r.len_ft / r.jt_ft)); }
         });
         if (merged && notes) notes.push({ code: 'MERGED', text: _plural(merged + 1, 'pipe run', 'pipe runs') + ' of the same pipe became one.', ids: surv });
         return merged;

@@ -598,14 +598,17 @@
         P.tub.forEach(function (x) { cuts.push(x.top, x.bot); x.rows.forEach(function (y) { cuts.push(y.top, y.bot); }); });
         P.seg.forEach(function (g) { cuts.push(g.top, g.bot); });
         cuts = cuts.filter(function (c) { return _fin(c) && c >= -EPS && c <= end + EPS; }).sort(function (a, b) { return a - b; });
-        var sum = 0, any = false, k;
+        var sum = 0, any = false, k, at = P.tub.map(function () { return 0; });       // one forward pointer per string (the cuts ascend)
         for (k = 0; k < cuts.length - 1; k++) {
             var a = cuts[k], b = cuts[k + 1];
             if (!(b > a + EPS)) continue;
             var mid = (a + b) / 2, bore = _boreAt(P, mid), here = [], ods;
             if (!bore || bore.open || !_fin(bore.id)) continue;
-            P.tub.forEach(function (x) {
-                var y = _rowAtDepth(x, mid);
+            P.tub.forEach(function (x, xi) {
+                var j = at[xi];
+                while (j < x.rows.length && !(mid < x.rows[j].bot - EPS)) j++;
+                at[xi] = j;
+                var y = (j < x.rows.length && mid >= x.rows[j].top - EPS) ? x.rows[j] : null;
                 if (!y) return;
                 var od = _rowOd(y);
                 if (!_fin(od) && x.s.pipe && _fin(x.s.pipe.od_in)) od = x.s.pipe.od_in;
