@@ -920,6 +920,8 @@ the next one: in `modulesOf` add `else if (k === 'wts_schematic') into.schematic
 "Packer in the casing" is not put on the casing string: the answer says the packer is a part of the tubing.
 
 **Limits that stay**: a long well can still end with a sheet of notes only (H-8 on A4 portrait, C-3 landscape). While the command box has the focus its examples cover the figures strip.
+The 40 px controls for fingers cost some height above the drawing. Top of the drawing now, web / iOS styling: 390 x 844 532 / 641 px, 844 x 390 570 / 669 px, 820 x 1180 iOS 896 px
+(17.6 had 491, 517 and 871). Accepted: full screen gives the drawing the whole window. No WebKit and no real iPhone or iPad was used.
 
 ## 18. Release 6.0 plan (2026-12-22)
 

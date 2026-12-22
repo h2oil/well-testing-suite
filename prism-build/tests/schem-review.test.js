@@ -411,6 +411,8 @@ module.exports = [
       assert.ok(lo.wt > 0 && lo.wt === sum && lo.id > 0); const info = (k) => plain(X.book(mod(k), null, { fmt: E.F })).sheets.filter((q) => q.name === 'Information')[0].rows.map((r) => (r[0] && r[0].v) || r[0]).join('|');
       assert.ok(/Rows left out of that weight/.test(info('h8')) && /Rows left out of that volume/.test(info('h8')));
       assert.ok(/Annulus volume down to the string bottom/.test(info('f6')) && !/above the packer/.test(info('f6'))); assert.ok(/Annulus volume above the packer/.test(info('a1')));
+      const c3 = mod('c3'), first = E.win.WTS_schem_sheet.build(c3, null, { fmt: E.F, paper: 'A4', land: true, views: 'simple', client: {} }).sheets[0].svg;
+      assert.ok(/\(12 rows left out\)/.test(first) && !/>[^<]*\u2026</.test(first), 'the values of the well data fit in the narrow column');
       const a1 = mod('a1'), B = plain(X.book(a1, null, { fmt: E.F })), T = B.sheets[0].rows, c = T[0].findIndex((q) => q.v === 'Joints');
       T.slice(1).forEach((r) => assert.ok(r[c] == null || typeof r[c].v === 'number', JSON.stringify(r[c]))); assert.ok(T.some((r) => r[c + 1] === 'estimated'));
       const oh = B.sheets[1].rows.filter((r) => r[0] === 'Open hole')[0]; near(assert, oh[8].v, S.openHoleTop(a1), 'top of the open hole');
