@@ -101,7 +101,8 @@ module.exports = [
     // measured in Chromium (record in plan 19.16); here the least widths of the columns are added up against the room the page has at each break
     const src = fs.readFileSync(path.join(__dirname, '..', '49-calc-schem-ui-shop.js'), 'utf8'), min = (name) => { const m = new RegExp('wsa-' + name + '\\{--wsa-t:([^}]*)\\}').exec(src)[1].replace(/repeat\((\d+),(minmax\([^)]*\))\)/g, (a, n, x) => Array(+n).fill(x).join(' ')), c = m.match(/minmax\([^)]*\)|\d+px/g); return c.reduce((a, x) => a + parseFloat(/(\d+)px/.exec(x)[1]), 0) + 8 * (c.length - 1); };
     const brk = (re) => +new RegExp('@media \\(max-width:(\\d+)px\\)\\{#wsb_root ' + re).exec(src)[1], fig = brk('\\.wsa-fig'), items = brk(':is\\(\\.wsa-items'), recs = brk('\\.wsa-recs');
+    const card = 13;                                    // items and make-up stand in a card of the record (review: 13 px past the pane at 1,131 px, nothing from 1,144 px)
     const room = (w) => w - 327;                        // page width less the sidebar, the page padding and the frame of the records (1,280 px gives 953 px)
-    assert.ok(room(recs + 1) >= min('recs') + 1, 'records: ' + min('recs')); assert.ok(room(items + 1) >= Math.max(min('items'), min('conns')), 'items: ' + min('items') + ', make-up: ' + min('conns')); assert.ok(room(fig + 1) - 179 >= min('items') + 4, 'the figure beside the items');
+    assert.ok(room(recs + 1) >= min('recs') + 1, 'records: ' + min('recs')); assert.ok(room(items + 1) - card >= Math.max(min('items'), min('conns')), 'items: ' + min('items') + ', make-up: ' + min('conns')); assert.ok(room(fig + 1) - 179 >= min('items') + 4, 'the figure beside the items');
   } },
 ];

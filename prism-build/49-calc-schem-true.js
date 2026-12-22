@@ -548,7 +548,7 @@
                         if (g && g[2] === g[4]) rng = g[1] + ' to ' + g[3] + ' ' + g[2] + g[5];
                         var sz = S.trueOd !== null ? F.sizeName(S.trueOd) : '', low = narrow && sz && rng;            // a phone: the name alone fits, the size stands before the depths
                         add({ id: S.id, sid: S.id, type: 'inner', md: S.top, text: (S.name || 'String') + (sz ? (low ? '' : ' ' + sz) : (rng ? '' : ' (' + no + ')')) + (narrow && rng ? '' : ' in ' + host), text2: !sz && rng ? (narrow ? no : rng + ', ' + no) : (low ? sz + ', ' + rng : rng),
-                              pr: 4, side: 'tool', mk: MK, nest: S });
+                              pr: 5.5, side: 'tool', mk: MK, nest: S });      // above the notes on the path and the shoes: which string is inside is never left out for them (plan 19.10)
                     }
                 });
                 I.perfs.forEach(function (p) { add({ id: String(p.id), type: 'perf', md: (p.top_ft + p.bot_ft) / 2, text: String(p.name || 'Perforations') + (p.status && p.status !== 'open' ? ' (' + p.status + ')' : ''), text2: two ? dRange(p.top_ft, p.bot_ft) : '', pr: 3, side: 'tool', x: 8 }); });

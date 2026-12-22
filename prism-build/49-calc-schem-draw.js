@@ -906,7 +906,8 @@
     function _innerName(S, F, range) {
         var g = /^(.+?) (\S+) to (.+?) (\S+)((?: TVD)?)$/.exec(range), no = 'size not entered', host = S.host.name || 'the tubing';
         if (g && g[2] === g[4]) range = g[1] + ' to ' + g[3] + ' ' + g[2] + g[5];
-        return [(S.name || 'String') + (S.trueOd !== null ? ' ' + F.sizeName(S.trueOd) : (range ? '' : ' (' + no + ')')) + ' in ' + host, range && S.trueOd === null ? range + ', ' + no : range, S.trueOd === null ? no : ''];
+        var z = function (v) { return F.fmt(F.dv(v, 'length'), 0, 2); }, short = g && !g[5] && S.trueOd !== null ? z(S.top) + ' to ' + z(S.bot) + ' ' + g[4] : '';      // the narrow wording: no zero decimals, the unit kept
+        return [(S.name || 'String') + (S.trueOd !== null ? ' ' + F.sizeName(S.trueOd) : (range ? '' : ' (' + no + ')')) + ' in ' + host, range && S.trueOd === null ? range + ', ' + no : range, S.trueOd === null ? no : '', short];
     }
     function _layout(M, ctx, o) {
         o = o || {};
@@ -1054,7 +1055,7 @@
             // a string inside another one is named once, at its top: what it is, its size, what it is in, and from where to where it runs
             I.nested.forEach(function (S) {
                 var it = byId[S.id + '/' + S.rows[0].id], a = _innerName(S, F, two ? _dRange(F, tv, line2, S.top, S.bot) : '');
-                labels.push({ id: S.id, sid: S.id, type: 'inner', y: it.y0, x: it.cx + it.ro - 2, text: a[0], text2: a[1], alt2: a[2], pr: 4, code: '', dim: it.dim, mk: MARK_W });
+                labels.push({ id: S.id, sid: S.id, type: 'inner', y: it.y0, x: it.cx + it.ro - 2, text: a[0], text2: a[1], alt2: a[2], alt3: a[3], pr: 4, code: '', dim: it.dim, mk: MARK_W });
             });
             removed.forEach(function (x) { var y = mp.yOf(x.md); labels.push({ id: x.id, sid: x.sid, type: 'row', y: y, x: cx0 + rad.rOf(I.tubing.length ? I.tubing[0].od : 3), text: x.name, text2: two ? _dTxt(F, tv, line2, x.md) : '', pr: 3, code: '', removed: true }); });
             if (Q.shoesAny && !Q.showShoes) {            // no shoe column (narrow, or a compact figure without room): the shoes are named here
@@ -1100,7 +1101,7 @@
                 l.lx = cols.labels.x0 + 12 + tri + (l.mk || 0); l.codeW = codeW; l.tri = tri; if (!l.wrap && !(o.whole === true && l.type !== 'more')) { l.full = l.text; l.text = _fitText(l.text, maxChars); }
                 var max2 = Math.max(6, Math.floor((Q.labelsW - 13 - tri - (l.mk || 0)) / ((fs - 1) * 0.55)));     // the second line, one size smaller: cut only when it would pass the column edge
                 if (o.whole === true && l.text2) { var wd = _wholeDepth(l.text2, l.alt2, Q.labelsW - 12 - tri - (l.mk || 0), fs - 1); l.text2 = wd[0]; if (wd[1] !== fs - 1) l.fs2 = wd[1]; return; }
-                if (l.text2.length > max2 && l.alt2) l.text2 = l.alt2;
+                if (l.text2.length > max2 && (l.alt2 || l.alt3)) l.text2 = l.alt2 || [l.alt3, l.alt3.replace(' to ', '\u2013'), 'from ' + l.alt3.replace(/ to \S+/, ''), l.alt3.replace(/ to \S+/, '')].filter(function (t) { return t.length <= max2; })[0] || l.alt3;      // at last the depth it starts at, with its unit
                 if (l.text2.length > max2) {
                     // a depth range too long for the column: the unit once, after both depths ('7,330.98–7,430.98 ft'), before any cut
                     var rg = /^(.+?) (\S+) to (.+?) (\S+)((?: TVD)?)$/.exec(l.text2);

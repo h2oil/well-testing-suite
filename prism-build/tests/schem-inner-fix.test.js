@@ -8,6 +8,11 @@
 //   INV3  a longer string never runs into another string in the same tubing (setEnd, setBottom); shorter and up to the other one is allowed
 //   INV4  INNER_VALVE is never cut, for every valve, with and without a barrier
 //   INV6  the report has the reasons and the screening sentence of the block of a string inside (IN1, IN4, I-9), and no value too long for two columns
+//   INV7  drawing sheet: with a string inside, no label passes its drawing, none is cut, no text is under 8 px, on every paper, IN7 included; other wells' sheets
+//         are laid out as before
+//   INV8  True view on a phone with a survey: the string inside keeps its name, whichever string is active (plan 19.10)
+//   INV9  Simple view on a narrow page drawing: the depth range of the string inside keeps both depths and its unit
+//   INV10 the pipe table of the hand-off is marked for the phone rule
 //   INV5  the moved hang-off row stays selected, with its grip and its panel
 'use strict';
 const I = require('./_schem-inner.js');
@@ -92,5 +97,30 @@ module.exports = [
     t = rep(W.WTS_schem_lib.SAMPLES.i9.build()); assert.ok(t.includes(SCR)); assert.ok(t.includes('at 400.00 ft, sealed hang-off') && t.includes('3 tools: rows 1, 3, 5'), 'short values');
     const box = app.findAll('#wsb_res .rbox').filter((b) => /inside Tubing/.test(b.querySelector('.rbox-title').textContent))[0]; box.querySelectorAll('.rrow').forEach((r) => assert.ok(/^(Ends|Fit|Weight)/.test(r.querySelector('.rl').textContent) || r.querySelector('.rv').textContent.length <= 32, r.textContent));
     assert.ok(!rep(W.WTS_schem_lib.SAMPLES.a1.build()).includes(SCR), 'nothing of it without a string inside');
+  } },
+  { name: 'INV7 on the sheet no label of a well with a string inside passes its drawing, is cut or is too small', wp: WP, opts: false, run(app, assert) {
+    const E = eng(), MS = I.models(E), SH = E.win.WTS_schem_sheet; MS.i9 = plain(E.L.SAMPLES.i9.build()); let n = 0;
+    // the width of a text in the drawing font by group of characters, in em (as in 49-calc-schem-draw.js, without its 2 % margin)
+    const W = (t, fs) => Array.from(t).reduce((w, c) => w + (/[ .,;:\/iljt|!'\u00b7]/.test(c) ? 0.28 : /[()\-rf"\u00b0]/.test(c) ? 0.345 : /[mwMW%]/.test(c) ? 0.86 : /[A-Z&+\u2026]/.test(c) ? 0.73 : 0.56), 0) * fs;
+    ['IN1', 'IN5', 'IN6', 'IN7', 'IN8', 'IN10', 'i9'].forEach((k) => ['A4', 'Letter', 'A3'].forEach((paper) => [true, false].forEach((land) => ['simple', 'both'].forEach((views) => {
+      const R = SH.build(MS[k], E.S.ctxOf(MS[k], {}), { date: '2026-12-22', paper, land, views }), what = [k, paper, land, views].join(' '); assert.ok(R.ok, what);
+      R.sheets.forEach((s) => { for (const m of s.svg.matchAll(/<svg([^>]*aria-label="Well schematic of[^>]*)>([\s\S]*?)<\/svg>/g)) { n++; const w = +/ width="([\d.]+)"/.exec(m[1])[1], vb = / viewBox="[\d.-]+ [\d.-]+ ([\d.]+)/.exec(m[1])[1], z = w / +vb, fs0 = +(/font-size="([\d.]+)"/.exec(m[1]) || [0, 11])[1];
+        for (const t of m[2].matchAll(/<text x="([\d.-]+)"([^>]*)>([\s\S]*?)<\/text>/g)) { const f = +(/font-size="([\d.]+)"/.exec(t[2]) || [0, fs0])[1], x = t[3].replace(/<[^>]*>/g, '').replace(/&quot;/g, '"').replace(/&amp;/g, '&'); assert.ok(f * z >= 7.95, what + ': ' + f * z + ' px: ' + x); assert.ok(!/\u2026/.test(x), what + ': cut: ' + x); if (!/text-anchor/.test(t[2])) assert.ok(+t[1] + W(x, f) <= +vb + 0.5, what + ': past the drawing: ' + x); } } });
+    })))); assert.ok(n >= 80, n + ' drawings');
+    // the name of the host is whole on the dual well
+    const t = SH.build(MS.IN7, E.S.ctxOf(MS.IN7, {}), { date: '2026-12-22', paper: 'A4', land: true, views: 'simple' }).sheets[0].svg.replace(/<[^>]*>/g, ' ').replace(/&quot;/g, '"').replace(/\s+/g, ' '); assert.ok(/Velocity string 1\.9" in Short string/.test(t));
+  } },
+  { name: 'INV8 the True view on a phone keeps the name of the string inside', wp: WP, opts: false, run(app, assert) {
+    const E = eng(), M = plain(E.L.SAMPLES.i9.build()), sv = [[0, 0, 0], [1000, 0, 0], [3000, 35, 45], [5000, 55, 45], [9500, 70, 45]], r = E.S.op.setSurvey(M, { rows: sv, source: 'typed' }), N = r.ok ? plain(r.M) : null; assert.ok(N, JSON.stringify(plain(r.error || {})));
+    N.strings.filter((s) => s.role === 'tubing').forEach((s) => [360, 390].forEach((w) => { const v = E.D.trueView(N, E.S.ctxOf(N, {}), { width: w, height: 560, sid: s.id }); assert.ok(v.svg.replace(/<title>[\s\S]*?<\/title>/g, '').includes('>Velocity string'), w + ' with ' + s.name); }));
+  } },
+  { name: 'INV9 the depth range of the string inside is never cut on the page drawing', wp: WP, opts: false, run(app, assert) {
+    [false, true].forEach((metric) => { const E = eng({ metric }), M = I.models(E).IN1; let short = 0;
+      [330, 390, 480, 500, 520, 560, 600, 700, 900].forEach((width) => { const l = plain(E.D.layout(M, E.S.ctxOf(M, {}), { width, height: 700 })).labels.filter((x) => x.type === 'inner')[0]; if (!l.text2) return; assert.ok(metric ? /^(?:from )?100\.58 m$|^100\.58(?: m)?(?: to |\u2013)2,?133\.60? m$/.test(l.text2) : /^330(?:\.00)?(?: to |\u2013)7,?000(?:\.00)? ft$/.test(l.text2), width + ': ' + l.text2); if (l.text2 === '330 to 7,000 ft') short++; });
+      if (!metric) assert.ok(short >= 1, 'the short form is used where the long one does not fit'); });
+  } },
+  { name: 'INV10 the pipe table of the hand-off is made for a phone too', wp: WP, run(app, assert) {
+    go(app, 'schematic'); const W = app.win, p = P(app), src = require('fs').readFileSync(require('path').join(__dirname, '..', '49-calc-schem-ui-well.js'), 'utf8'); assert.ok(/@media \(max-width:480px\)\{#wsb_root \.wsb-wpt :is\(td,th\)\{padding-left:5px;padding-right:5px\}/.test(src));
+    p.load(plain(I.models({ S: W.WTS_schem, L: W.WTS_schem_lib }).IN1), 't'); assert.strictEqual((src.match(/cls: 'wsb-wpt'/g) || []).length, 2, 'both tables');
   } },
 ];

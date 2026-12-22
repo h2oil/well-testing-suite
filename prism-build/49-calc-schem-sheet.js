@@ -429,8 +429,26 @@
         });
         return s ? r.svg.replace(/<\/svg>\s*$/, '<g data-break="ruler">' + s + '</g></svg>') : r.svg;
     }
-    // the Simple view for a box of w × h: one picture, or several cut at row boundaries when labels would be left out
+    // with a string inside another one the well takes more width and the labels say more ("Velocity string 1.9\" in Short string"): the picture is laid out wider, until
+    // the label column has LAB_MIN px, and set smaller by the same share, so no label ever passes the box. Other wells: as they were (plan 19.16 V)
+    var LAB_MIN = 150, LAB_ZOOM = MIN_FONT / 9;            // the smallest text of the drawing is 9 px
     function _simple(M, ctx, w, h, base) {
+        if (!_arr(M.strings).some(function (s) { return !!s['in']; })) return _simple1(M, ctx, w, h, base);
+        var w1 = w, i, L, f, z;
+        for (i = 0; i < 4; i++) {
+            L = _try(function () { return _D().layout(M, ctx, Object.assign({}, base, { width: w1, height: h * w1 / w })); }, null);
+            if (!L) break;
+            z = Math.max(LAB_MIN - (L.cols.labels.x1 - L.cols.labels.x0), L.width - w1);
+            if (!(z > 0.5) || w / w1 <= LAB_ZOOM) break;
+            w1 = Math.min(Math.ceil(w1 + z), w / LAB_ZOOM);
+        }
+        if (L && L.width > w1) w1 = L.width;
+        z = w / w1; f = _simple1(M, ctx, w1, h / z, base);
+        f.scale *= z; f.z = z; f.w *= z; f.h *= z; f.full *= z;
+        return f;
+    }
+    // the Simple view for a box of w × h: one picture, or several cut at row boundaries when labels would be left out
+    function _simple1(M, ctx, w, h, base) {
         var D = _D(), parts = 1, r, o, mk = function (H) { return Object.assign({}, base, { width: w, height: H }); };
         for (parts = 1; parts <= MAX_PARTS; parts++) { o = mk(Math.floor(h * (parts === 1 ? 1 : parts * 0.9))); r = D.svg(M, ctx, o); if (r.height <= (parts === 1 ? h + 1 : parts * h) && !_hidden(M, ctx, o)) break; }
         if (parts > MAX_PARTS) { parts = Math.max(1, Math.ceil(r.height / (h * 0.9))); }
@@ -584,7 +602,7 @@
         } else {
             // drawings on top; the tables below them when the whole drawing set fits on one sheet, else below the last drawing or on the next sheet
             var stacked = views === 'both' && !wide, h1 = bh, ok1 = false, set;
-            if (!stacked && need > 0 && bh - need >= MIN_FIG * (wide ? 0.85 : 1)) { set = figs(bw, bh - need); ok1 = set.every(function (g) { return g.k === 'true' || (g.f.pieces.length === 1 && g.f.scale === 1); }); if (ok1) h1 = bh - need; }
+            if (!stacked && need > 0 && bh - need >= MIN_FIG * (wide ? 0.85 : 1)) { set = figs(bw, bh - need); ok1 = set.every(function (g) { return g.k === 'true' || (g.f.pieces.length === 1 && g.f.scale === (g.f.z || 1)); }); if (ok1) h1 = bh - need; }
             if (!ok1) set = figs(bw, bh);
             page('drawing');
             if (stacked) {
@@ -601,7 +619,7 @@
                 cur.y = by + low + COL_GAP;
                 // beside a tall schematic the tables begin under the shorter view along the path
                 if (set.length === 2 && !ok1 && under && by + bh - under[1] > 220 && by + bh - cur.y < 120 && set[0].f.pieces.length === 1) { cur.cols = [[under[0], under[2]]]; cur.x = under[0]; cur.y = under[1]; cur.w = under[2]; }
-                if (set[0].k === 'simple') for (i = 1; i < set[0].f.pieces.length; i++) { page('drawing'); put(drawSimple(set[0].f, i, bx, by, set[0].w)); cur.y = by + CAP_H + set[0].f.pieces[i].h + COL_GAP; }
+                if (set[0].k === 'simple') for (i = 1; i < set[0].f.pieces.length; i++) { page('drawing'); put(drawSimple(set[0].f, i, bx, by, set[0].w)); cur.y = by + CAP_H + set[0].f.pieces[i].h * set[0].f.scale + COL_GAP; }
             }
             P1 = null;
         }
