@@ -1405,3 +1405,30 @@ shapes of 19.3 are built as written; the phrases of 19.11 are in the fixture key
   command and the *Change* dialog should build the string again (template) or say so.
 - The new verdict `partial` needs its colour and word on the page (`VERDICT_WORDS.partial`).
 - Not built here: drawings, commands, page, sheet and exports, example i9, the commit of step 10 with INW2b and INW6, the flag.
+
+### 19.17 Record of the page half (steps 7, 8 and 10; 2026-12-22)
+
+Files: `49-calc-schem.js`, `-ui-lib.js`, `-ui-row.js`, `-ui-tally.js`, `-ui-well.js`, `-sheet.js`, `-io.js`; as its own commit `49-calc-wp-well.js`, `-wp-integ-loads.js`, `-wp-integ-tsf.js`, `-wp-system.js`.
+Tests: `schem-inner-page` (ING1 to ING9) and `schem-inner-wp2` (INW2b, INW6; it goes with the commit of step 10).
+
+**Where the plan met the page or said two things**
+
+| Point | Built |
+|---|---|
+| The feature flag | What makes a string inside another one (the entry *String inside the tubing*, the library card, "Inside" in the *Change* dialog of a string that has none, the chips with velocity string phrases) is there only with `FEATURES.velocityTemplate`. What shows a stored `in` (tiles, report block, tally title, files, fit title, the question before removing, the hand-off question) does not depend on it |
+| Words of old wells | 19.10 renames the tile "String bottom" and the summary row "Bottom of the inner string" for every well; the gate INN9 asks for unchanged results. The new words are used only when a string has `in`. With several strings inside, the bottom of the tubing is that of the deepest string without `in` |
+| End depth | `setBottom` changes the short joint above the mule shoe. On a string with `in`, *Change*, *Land here* and the fixes that land a string lengthen or shorten its longest free run instead (`updateRow` in push mode), so nipple, joint and shoe stay together. No such run, or too short: `setBottom` and its refusal, as before. The typed command should do the same |
+| Presets of a job string | Coiled tubing (a job) starts with "From the wellhead", bare pipe and "Other size"; the preset below the valve is for a permanent string |
+| Hang-off inside a valve | The form refuses it with the first depth below, as the typed command does |
+| Typed sizes | OD and ID of a string of coiled tubing are taken exactly (50 mm stays 50 mm); the size fields of other rows go on snapping to the nearest inch size (17.7) |
+| *Change* | Another OD takes the ID and the weight of the pipe table, or blanks them, unless they were typed. A new hang-off depth keeps the end. *Change* is offered for every tubing or work string, also with the flag off |
+| Library | On a string inside the tubing only the velocity template and coiled tubing templates are listed, and the quick buttons are those of what hangs in the tubing. On a tubing the velocity card opens the form |
+| Drop | `api.drag.on(sid, md)` is the one rule of 19.8 (the active string of the pair where it reaches that depth, else the other one); `dropAt` uses it too, so a caller of the library and a test get the same answer |
+| Hang-off row | Also "Move to a depth" in the row panel and the Top cell of the tally move the top of the string. A tubing hanger at the wellhead is moved as any row |
+| Numbers of the string | One list, `WTS_schem_io.innerRows`, for the report block, a table of its own on the sheet and the sheet Information of the workbook. Flow areas use the length unit twice (in², mm²) |
+| Hand-off | The radio buttons are the `choices` of the engine; with a missing size only "Up the tubing" is offered. The choice is kept with the schematic it was given for and is gone after any change |
+| `innerTubing` | A side-by-side pair typed on the Well Performance page whose smaller OD is below the bore of the larger one is read as inner too: the rows carry no more than sizes and depths |
+| Integrity without a packer depth | The end of the tubing is taken from the rows that are not inner, so a string that ends below the tubing does not move the packer |
+
+**Measured (INW2b)**: loads, string forces and annulus temperatures with the string inside equal those of the tubing alone on IN1, IN6 and IN10, with and without a packer depth (only the row numbers of the casing move). **INW6**: the
+results of the eight examples and of a tapered tubing are byte for byte those recorded on the engines before the change.
