@@ -307,7 +307,7 @@
         P0.bad = P0.bad.filter(function (b) { return b.el !== el; });
         // a depth to move to and a pasted list are requests, refused at their own button: only a field that holds a value is named later
         if (P0.root && P0.root.contains(el) && !/^(moveto|joints)$/.test(el.getAttribute('data-k') || '')) P0.bad.push({ el: el, text: text, what: what + (f && f.obj.name && !/^ln_/.test(el.getAttribute('data-k') || '') ? ' of ' + f.obj.name : '') });
-        if (P0.press) P0.held = { el: el, text: text }; else { P0.fresh = el; _noteAt(el, text); }
+        if (P0.press) P0.held = { el: el, text: text }; else { P0.fresh = /^(moveto|joints)$/.test(el.getAttribute('data-k') || '') ? null : el; _noteAt(el, text); }
         return false;
     }
     function _endPress() { P0.press = false; var h = P0.held; P0.held = null; P0.fresh = h ? h.el : null; if (h) _noteAt(h.el, h.text); }
