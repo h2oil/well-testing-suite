@@ -189,6 +189,16 @@
         if (T && typeof T.roughness === 'function') { var r = T.roughness('well'); if (_fin(r) && r > 0) return r; }
         return DEF_ROUGH;
     }
+    // innerTubing(strings) → indexes of the tubing rows that stand inside another tubing row: they share more than 0.5 ft with it and their OD is below its ID
+    // (a velocity string or coiled tubing sent by the Well Schematic Builder; its plan section 19.9). [] for every well without one
+    function innerTubing(strings) {
+        var out = [], t = (Array.isArray(strings) ? strings : []).map(function (s, i) { return s && typeof s === 'object' && (s.kind || 'tubing') === 'tubing' ? { i: i, od: _num(s.od), id: _num(s.id), a: _num(s.topMd), b: _num(s.botMd) } : null; });
+        t.forEach(function (x) {
+            if (!x || !_fin(x.od) || !_fin(x.a) || !_fin(x.b)) return;
+            if (t.some(function (y) { return y && y !== x && _fin(y.id) && _fin(y.a) && _fin(y.b) && Math.min(x.b, y.b) - Math.max(x.a, y.a) > 0.5 && x.od < y.id; })) out.push(x.i);
+        });
+        return out;
+    }
     function _strings(list, warnings) {
         var T = G.WTS_tubulars, rd = _roughDefault(), out = [];
         (Array.isArray(list) ? list : []).forEach(function (s, i) {
@@ -212,7 +222,10 @@
         // overlapping tubing strings (a tapered string is end to end)
         var tub = out.filter(function (s) { return s.kind === 'tubing'; }).sort(function (a, b) { return a.topMd - b.topMd; });
         for (var k = 1; k < tub.length; k++) if (tub[k].topMd < tub[k - 1].botMd - 0.5)
-            warnings.push(_w('STRING_OVERLAP', 'Tubing rows overlap between ' + _f(tub[k].topMd, 0) + ' and ' + _f(Math.min(tub[k].botMd, tub[k - 1].botMd), 0) + ' ft MD; the smaller bore is used there.'));
+            if (innerTubing([tub[k], tub[k - 1]]).length) {
+                var sm = tub[k].od < tub[k - 1].od ? tub[k] : tub[k - 1], lg = sm === tub[k] ? tub[k - 1] : tub[k];
+                warnings.push(_w('STRING_OVERLAP', 'The ' + _f(sm.od, 3) + ' in string runs inside the ' + _f(lg.od, 3) + ' in tubing between ' + _f(tub[k].topMd, 0) + ' and ' + _f(Math.min(tub[k].botMd, tub[k - 1].botMd), 0) + ' ft MD: the flow is up the inner string there.'));
+            } else warnings.push(_w('STRING_OVERLAP', 'Tubing rows overlap between ' + _f(tub[k].topMd, 0) + ' and ' + _f(Math.min(tub[k].botMd, tub[k - 1].botMd), 0) + ' ft MD; the smaller bore is used there.'));
         // tubing that does not fit inside the casing around it
         tub.forEach(function (t) {
             out.forEach(function (c) {
@@ -288,6 +301,7 @@
         if (!strings.length) errors.push('At least one string (tubing or casing) is needed for the flow path.');
         var path = well.path === 'annulus' ? 'annulus' : 'tubing';
         if (errors.length) return { ok: false, code: !strings.length ? 'NO_STRINGS' : 'NO_MIDPERF', errors: errors, warnings: warnings, segments: [], path: path };
+        if (path === 'annulus' && innerTubing(strings).length) warnings.push(_w('ANNULUS_INNER', 'Annulus flow is worked out between the casing and the inner string: the tubing around it is left out.'));
         if (_fin(pTop) && _fin(pBot) && (mid < pTop - 1e-6 || mid > pBot + 1e-6)) warnings.push(_w('MIDPERF_OUTSIDE', 'The mid-perforation depth ' + fmt.len(mid) + ' MD lies outside the perforated interval.'));
         if (traj.kind !== 'vertical' && mid > traj.tdMd + 1) warnings.push(_w('SURVEY_EXTRAPOLATED', 'The survey ends at ' + fmt.len(traj.tdMd) + ' MD, above the mid-perforations; the hole is continued along the last station\'s direction.'));
         if (traj.kind === 'vertical') warnings.push(_w('NO_SURVEY', 'No survey: the well is treated as vertical (TVD = MD).', 'info'));
@@ -986,6 +1000,7 @@
     var NS = G.WTS_wp_well = G.WTS_wp_well || {};
     NS.build = _safe('build', build);
     NS.segmentsFor = _safe('segmentsFor', segmentsFor);
+    NS.innerTubing = innerTubing;
     NS.restrictions = _safe('restrictions', restrictions);
     NS.temperature = _safe('temperature', temperature);
     NS.schematic = _safe('schematic', schematic);

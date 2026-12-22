@@ -1580,7 +1580,8 @@
     function _tubingDesign(M, qT) {
         var base = M ? _clone(M) : null, cands = base ? _tubingCands(base) : [];
         var tub = base ? (base.well.strings || []).filter(function (x) { return x && (x.kind || 'tubing') === 'tubing'; }) : [];
-        if (!base || !tub.length || !cands.length) return job({ next: function () { return true; }, finish: function () { return { ok: false, code: 'NO_TUBING', errors: [!tub.length ? 'The well has no tubing string to size.' : 'No catalogue tubing fits inside the casing.'], warnings: [], rows: [] }; } });
+        var inn = !!base && !!G.WTS_wp_well && typeof G.WTS_wp_well.innerTubing === 'function' && G.WTS_wp_well.innerTubing(base.well.strings || []).length > 0;       // one size for both rows would put the inner string beside itself
+        if (!base || !tub.length || !cands.length || inn) return job({ next: function () { return true; }, finish: function () { return { ok: false, code: 'NO_TUBING', errors: [!tub.length ? 'The well has no tubing string to size.' : inn ? 'The tubing-size study does not size a string inside the tubing.' : 'No catalogue tubing fits inside the casing.'], warnings: [], rows: [] }; } });
         if (base.system.mode === 'design' || base.system.mode === 'max') base.system.mode = 'rate';
         var rows = [], prev = null, ev = 0;
         return job({

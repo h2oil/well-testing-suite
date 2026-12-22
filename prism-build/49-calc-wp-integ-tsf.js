@@ -320,15 +320,17 @@
     // the tubing sections (surface → packer) and the casing ID at each depth
     function _strings(M, pkMd) {
         var ss = (M && M.well && Array.isArray(M.well.strings)) ? M.well.strings : [];
-        var tub = [], cas = [];
+        // a string inside the tubing is no section of the production tubing (WTS_wp_well.innerTubing; [] for every other well)
+        var tub = [], cas = [], inn = G.WTS_wp_well && typeof G.WTS_wp_well.innerTubing === 'function' ? G.WTS_wp_well.innerTubing(ss) : [];
         ss.forEach(function (s, i) {
+            if (inn.indexOf(i) !== -1) return;
             if (!s || !(_num(s.od) > 0 && _num(s.id) > 0 && _num(s.od) > _num(s.id))) return;
             var r = { idx: i, kind: s.kind, od: +s.od, id: +s.id, topMd: _num(s.topMd) || 0, botMd: _num(s.botMd), tubKey: s.tubKey || null };
             if (!(r.botMd > r.topMd)) return;
             if (s.kind === 'tubing') tub.push(r); else cas.push(r);
         });
         tub.sort(function (a, b) { return a.topMd - b.topMd; });
-        return { tub: tub, cas: cas };
+        return { tub: tub, cas: cas, inner: inn.length };
     }
     function _casingAt(cas, md, od) {   // the innermost casing / liner around a pipe of OD od at md
         var best = null;
@@ -428,6 +430,7 @@
         var pk = _packer(M, opts);
         var str = _strings(M, pk.md);
         if (!str.tub.length) return _fail('NO_TUBING', 'The well model has no tubing string.');
+        if (str.inner) warnings.push(_w('INNER_STRING', 'The inner string is not load-checked.'));
         if (!(pk.md > 0)) { pk.md = str.tub[str.tub.length - 1].botMd; warnings.push(_w('PACKER_AT_TUBING_SHOE', 'No packer depth: the tubing shoe ' + pk.md + ' ft is used.')); }
         var tubBot = str.tub.reduce(function (m, s) { return Math.max(m, s.botMd); }, 0);
         if (tubBot < pk.md - 1e-6) return _fail('TUBING_SHORT', 'The tubing ends at ' + tubBot + ' ft, above the packer at ' + pk.md + ' ft.');

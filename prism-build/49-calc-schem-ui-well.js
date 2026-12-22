@@ -48,8 +48,8 @@
     function esc(s) { return K().esc(s); }
 
     // W: session state of the dialogs; nothing here is stored
-    var W = { sec: 'casing', a: null, root: null, neu: {}, other: {}, add: null, addErr: {}, rm: null, ftext: '', fopen: false, sv: null, svPrev: [], sp: null, sys: null, wpSend: null, id: null };
-    function _clear() { W.neu = {}; W.other = {}; W.add = null; W.addErr = {}; W.rm = null; W.ftext = ''; W.fopen = false; W.sv = null; W.svPrev = []; W.sp = null; W.wpSend = null; FL().reset(); }
+    var W = { sec: 'casing', a: null, root: null, neu: {}, other: {}, add: null, addErr: {}, rm: null, ftext: '', fopen: false, sv: null, svPrev: [], sp: null, sys: null, wpSend: null, wpFlow: null, id: null };
+    function _clear() { W.neu = {}; W.other = {}; W.add = null; W.addErr = {}; W.rm = null; W.ftext = ''; W.fopen = false; W.sv = null; W.svPrev = []; W.sp = null; W.wpSend = null; W.wpFlow = null; FL().reset(); }
 
     // ── fields ─────────────────────────────────────────────────────────────────────────────────────────────
     // a typed value → {v} (null = blank) or {bad: reason}. Types: text, depth, len, size, num, spf, deg, psi, int
@@ -771,6 +771,18 @@
     }
 
     // ── the Well Performance buttons (plan D9) ─────────────────────────────────────────────────────────────
+    // what would be sent (plan section 19.9): {x, choices, flow}. A string inside the tubing without a sealed hang-off leaves a question, which way the well
+    // flows; the answer holds for the schematic it was given for and is not stored
+    function _wpExport(a) {
+        var S = _S(), M = a.M(), o = { fmt: a.fmt, wp: _wpModel() }, x = S.wp.exportTo(M, o), ch = !x.ok && x.error && Array.isArray(x.error.choices) ? x.error.choices : null, flow = ch && W.wpFlow && W.wpFlow.M === M ? W.wpFlow.flow : null;
+        if (flow !== null && ch.some(function (c) { return c.flow === flow; })) { o.flow = flow; x = S.wp.exportTo(M, o); } else flow = null;
+        return { x: x, choices: ch, flow: flow, ask: ch && flow === null ? x.error.text : '' };
+    }
+    function _wpAskHtml(q, first) {
+        return '<div role="radiogroup" aria-label="Which way the well flows">' + (first ? '<div class="wsb-hint" style="margin:0 0 6px">' + esc(first) + '</div>' : '') + q.choices.map(function (c) {
+            return '<div><label class="wsb-tick"><input type="radio" name="wsb-wpflow" data-act="wpflow" data-v="' + esc(c.flow) + '"' + (q.flow === c.flow ? ' checked' : '') + '><span>' + esc(c.text) + '</span></label></div>';
+        }).join('') + '</div>';
+    }
     function _wpHtml(a) {
         var S = _S(), F = a.fmt, ui = a.ui, m = _wpModel(), M = a.M(), h, rows = m && m.well && Array.isArray(m.well.strings) ? m.well.strings : [], sv = _wpSurvey(), send = !!(S.FEATURES && S.FEATURES.wpSend);
         h = '<p class="wsb-hint" style="margin-top:0">The schematic and the Well Performance model are two records. Nothing passes between them by itself: these buttons copy once, when you press them.</p><div class="wsb-h">From the Well Performance model</div>';
@@ -782,8 +794,10 @@
         if (sv.why) h += K().verdict('note', sv.why);
         if (!send) return h;
         h += '<div class="wsb-h" style="margin-top:14px">To the Well Performance model</div>';
-        var x = M && M.strings.length ? S.wp.exportTo(M, { fmt: F, wp: m }) : { ok: false, error: { text: 'There is nothing to send yet.' } };
-        if (!x.ok) return h + K().verdict(x.error.code === 'LOCKED' ? 'bad' : 'note', x.error.text) + '<div class="wsb-bar" style="margin-top:8px">' + ui.btn('Send the strings', 'wpout', { disabled: true }) + '</div>';
+        var q = M && M.strings.length ? _wpExport(a) : null, x = q ? q.x : { ok: false, error: { text: 'There is nothing to send yet.' } };
+        if (q && q.choices) h += _wpAskHtml(q, q.ask || 'Which way does the well flow?');
+        if (q && q.ask) return h + '<div class="wsb-bar" style="margin-top:8px">' + ui.btn('Send the strings', 'wpout', { disabled: true }) + '</div>';
+        if (!x.ok) return h + K().verdict(x.error.code === 'LOCKED' || x.error.code === 'ANNULUS_PATH' ? 'bad' : 'note', x.error.text) + '<div class="wsb-bar" style="margin-top:8px">' + ui.btn('Send the strings', 'wpout', { disabled: true }) + '</div>';
         h += ui.table(['Pipe', 'OD (' + F.lab('lengthSmall', 'in') + ')', 'ID (' + F.lab('lengthSmall', 'in') + ')', 'Top (' + F.lab('length', 'ft') + ')', 'Bottom (' + F.lab('length', 'ft') + ')'], x.patch.strings.map(function (r) { var n = function (v, c, dd) { return { text: F.fmt(F.dv(v, c), dd, dd), num: true }; }; return [String(r.kind).charAt(0).toUpperCase() + String(r.kind).slice(1), n(r.od, 'lengthSmall', F.metric() ? 1 : 3), n(r.id, 'lengthSmall', F.metric() ? 1 : 3), n(r.topMd, 'length', 2), n(r.botMd, 'length', 2)]; }));
         x.said.forEach(function (t) { h += K().verdict('note', t); });
         if (rows.length) h += K().verdict('warn', 'Sending replaces the strings of the Well Performance model. Undo on this page does not bring those back.');
@@ -795,7 +809,7 @@
         return a.commit(r, 'Import the strings of the Well Performance model');
     }
     function _wpOut(a) {
-        var x = _S().wp.exportTo(a.M(), { fmt: a.fmt, wp: _wpModel() }), w;
+        var x = _wpExport(a).x, w;
         if (!x.ok) { a.flash(x.error.text, 'error'); return; }
         if (W.wpSend !== a.M()) { W.wpSend = a.M(); _paint(a); return; }      // the question holds for the schematic it was asked for
         W.wpSend = null;
@@ -996,6 +1010,7 @@
             case 'lndel': a.commit(S.op.removeLine(M, v), 'Delete a line'); return true;
             case 'wpin': _wpIn(a); return true;
             case 'wpout': _wpOut(a); return true;
+            case 'wpflow': W.wpFlow = { M: a.M(), flow: v }; _paint(a); return true;
             case 'svwp':
                 x = _wpSurvey(); W.sec = 'survey';
                 if (x.why) { _paint(a); a.flash(x.why, 'info'); return true; }
@@ -1131,7 +1146,7 @@
         return { ok: true, M: M, sel: [sid], notes: notes.filter(function (n) { return n.code !== 'NOMINAL_LEN'; }) };
     }
     function _tplCards(a, M, cur, work, act) {
-        var F = a.fmt, L = _L(), keys = L.templateKeys().filter(function (k) { return (L.TEMPLATES[k].kind === 'work') === !!work && k !== 'dualshort'; }), b = _parse(F, 'depth', A.bot === '' ? _defBot(a, M) : A.bot, '-');
+        var F = a.fmt, L = _L(), keys = L.templateKeys().filter(function (k) { var nd = L.TEMPLATES[k].needs || {}; return (L.TEMPLATES[k].kind === 'work') === !!work && k !== 'dualshort' && nd.inTubing !== true; }), b = _parse(F, 'depth', A.bot === '' ? _defBot(a, M) : A.bot, '-');
         return '<div class="wsb-cards">' + [['', 'Bare pipe', 'One run of pipe to the depth; add the tools yourself.']].concat(keys.map(function (k) { return [k, L.TEMPLATES[k].name, L.TEMPLATES[k].desc]; })).map(function (x) {
             var f = x[0] ? L.fits(x[0], M || _S().blank(), { od_in: A.size, bottom_ft: _fin(b.v) ? b.v : undefined, metric: F.metric() }) : { ok: true };
             return '<button type="button" class="wsb-card2" data-act="' + act + '" data-v="' + x[0] + '" aria-pressed="' + (cur === x[0]) + '"' + (f.ok ? '' : ' aria-disabled="true"') + '><b>' + esc(x[1]) + '</b><span>' + esc(x[2]) + '</span>' + (f.ok ? '' : '<span class="wsb-v-warn">' + esc(f.text) + '</span>') + '</button>';
@@ -1141,7 +1156,7 @@
         var F = a.fmt, type = work ? 'drillpipe' : 'tubing';
         return '<div class="wsb-fg">' + _sizeCtl(F, 's.size', type, A.size, 'the string') + _wtCtl(F, 's.wt', type, A.size, A.wt, 'the string') + _ctl(F, 's.bot', { label: 'String bottom', ty: 'depth', raw: true }, A.bot === '' ? _defBot(a, M) : A.bot, '') + '</div>';
     }
-    function _inner(M) { return ((M && M.strings) || []).filter(function (s) { return s.role === 'tubing'; }); }
+    function _inner(M) { return ((M && M.strings) || []).filter(function (s) { return s.role === 'tubing' && !s.in; }); }
     function _startRes(a) {
         var S = _S(), M = a.M() || S.blank(), r, w;
         if (A.path === 'casing') {
@@ -1243,6 +1258,7 @@
         }
         if (name === 'wpin') { if (_wpIn(a)) { _done(a); } return true; }
         if (name === 'wpout') { _wpOut(a); _startPaint(a); return true; }
+        if (name === 'wpflow') { W.wpSend = null; W.wpFlow = { M: a.M(), flow: v }; _startPaint(a); return true; }
         if (name === 'svwp') { a.open('well', { sec: 'survey' }); return _act('svwp', el, a); }
         if (name !== 'stgo') return false;
         if (A.path === 'describe') {

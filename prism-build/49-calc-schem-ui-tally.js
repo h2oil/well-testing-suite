@@ -344,7 +344,9 @@
             var d = S.depths(M, null).byString[R.sid].rows[R.i];
             if (v === null || v < 0) return 'Give the depth of the top as a number, with its unit if you like.';
             if (_same(v, d.top)) return null;
-            var mv = S.op.moveTo(M, R.sid, R.r.id, v, { fmt: F, mode: 'fit' });
+            // the item a string inside the tubing hangs by: the top of the string moves with it, its end stays (plan section 19.8)
+            var own = _str(M, R.sid), hg = own && own.in && R.i === 0 && typeof S.innerOf === 'function' ? S.innerOf(M, R.sid, null) : null;
+            var mv = hg && (hg.hang.how === 'sealed' || hg.hang.how === 'open') ? S.op.updateString(M, R.sid, { top_ft: v }, { fmt: F, mode: 'fit' }) : S.op.moveTo(M, R.sid, R.r.id, v, { fmt: F, mode: 'fit' });
             if (!mv.ok) return mv.error.text;
             a.commit(mv, 'Move ' + R.r.name + ' to ' + F.depth(v));
             return 'done';
@@ -422,8 +424,8 @@
         }
         var rows = S.tally(M, sid, { joints: false }), codes = S.codes(M), cols = _cols(a), ctx = a.ctx() || {}, one = null, picked = s.rows.filter(function (r) { return sel.indexOf(r.id) !== -1; });
         if (picked.length === 1 && sel.length === 1 && !T.many) one = picked[0].id;
-        var last = rows.length ? rows[rows.length - 1].bot : s.top_ft;
-        h = '<div class="wsb-p3"><div class="wsb-bar"><div><div class="wsb-h">' + esc(s.name) + '</div><div class="wsb-sub">' + esc(_plural(F, rows.length, 'row', 'rows') + ', ' + F.depth(s.top_ft) + ' to ' + F.depth(last)) + '</div></div><span class="wsb-sp"></span>' +
+        var last = rows.length ? rows[rows.length - 1].bot : s.top_ft, host = s.in ? _str(M, s.in) : null;
+        h = '<div class="wsb-p3"><div class="wsb-bar"><div><div class="wsb-h">' + esc(s.name + (host ? ', inside ' + host.name : '')) + '</div><div class="wsb-sub">' + esc(_plural(F, rows.length, 'row', 'rows') + ', ' + F.depth(s.top_ft) + ' to ' + F.depth(last)) + '</div></div><span class="wsb-sp"></span>' +
             ui.btn('Paste a tally\u2026', 'paste') + ui.btn('Copy the table', 'copy', { disabled: !rows.length }) + '</div>';
         if (!rows.length) return h + '<p class="wsb-hint">This string has no rows yet. Paste a tally, or type what to add in the box above.</p></div>';
         var off = !picked.length;

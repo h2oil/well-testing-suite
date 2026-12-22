@@ -91,7 +91,10 @@
 //   A view module with solo: true is shown without the command box, the figures, the rail and the side. The start panel, the build checklist
 //   and the survey offer open the dialogs start ({path: casing | string | test | describe}) and well ({sec: 'survey'}) when they exist.
 //   Modules of this file, registered only when no other file has taken the key: row (side), tally (view:tally), checks and steps (side),
-//   and the dialogs addstring (arg tubing | long | work | casing | liner | tieback | openhole), startcasing, describe, survey.
+//   and the dialogs addstring (arg tubing | long | work | casing | liner | tieback | openhole | inner, or {inner: host id, bot}: a string inside the tubing, or
+//   {edit: string id}: change a tubing or work string), startcasing, describe, survey. A dialog may give its title by its arg: titleOf(api, arg).
+//   A string inside the tubing (S.in, plan section 19): the controls that make one are there only with FEATURES.velocityTemplate; drag.on(sid, md) says which
+//   string of the pair a drop at a depth is for (the active one where it reaches that depth).
 // ════════════════════════════════════════════════════════════════════
 (function () {
     'use strict';
@@ -200,6 +203,34 @@
         return null;
     }
     function _isPipe(kind) { var L = _L(), e = L ? L.entry(kind) : null; return !!(e && e.pipe); }
+    // ── a string inside the tubing (plan section 19): S.in names the string around it. Shown wherever it is stored; made here only while the feature is on
+    function _canInner() { var S = _S(); return !!(S && S.FEATURES && S.FEATURES.velocityTemplate === true); }
+    function _nested(M) { return ((M && M.strings) || []).some(function (s) { return !!s.in; }); }
+    function _hosts(M) { return ((M && M.strings) || []).filter(function (s) { return s.role === 'tubing' && !s.in && s.rows.length > 0; }); }
+    // the other strings of the pair: the one around it, or the ones inside it
+    function _mates(M, sid) { var s = _str(M, sid); return !s ? [] : (s.in ? [s.in] : ((M && M.strings) || []).filter(function (x) { return x.in === sid; }).map(function (x) { return x.id; })); }
+    // which string of the pair a press or a drop at a depth is for: the active one where it has that depth, else the other one (sid = the string under the pointer)
+    function _pairSid(M, sid, md) {
+        var S = _S(), a = _sid(M), m = _mates(M, a), has = function (x) { return !!S.at(M, x, md); }, hit;
+        if (!m.length || (sid !== a && m.indexOf(sid) === -1)) return sid;
+        if (has(a)) return a;
+        if (sid !== a && has(sid)) return sid;
+        hit = m.filter(has)[0];
+        return hit || sid;
+    }
+    // the row a string inside the tubing hangs by: moving it moves the top of the string, and its end stays
+    function _hangRow(M, f) { var s = f && f.type === 'row' ? _str(M, f.sid) : null, h = s && s.in && f.i === 0 && !_isPipe(f.obj.kind) ? _S().innerOf(M, s.id, null) : null; return !!h && (h.hang.how === 'sealed' || h.hang.how === 'open'); }
+    function _moveRow(M, f, md, o) { return _hangRow(M, f) ? _S().op.updateString(M, f.sid, { top_ft: md }, { fmt: o.fmt, mode: 'fit' }) : _S().op.moveTo(M, f.sid, f.obj.id, md, o); }
+    // a string inside the tubing ends in a short joint and its shoe: its long run gives or takes the length, so what ends the string stays together
+    function _endAt(M, sid, md) {
+        var S = _S(), F = _F(), s = _str(M, sid), k = -1, d;
+        if (s && s.in) {
+            s.rows.forEach(function (r, i) { if (_isPipe(r.kind) && !r.lens_ft && (k < 0 || r.len_ft > s.rows[k].len_ft)) k = i; });
+            d = md - S.depths(M, null).byString[sid].bot;
+            if (k >= 0 && s.rows[k].len_ft + d > 1e-6) return S.op.updateRow(M, sid, s.rows[k].id, { len_ft: s.rows[k].len_ft + d }, { fmt: F, mode: 'push' });
+        }
+        return S.op.setBottom(M, sid, md, { fmt: F });
+    }
     function _title(M) { return (M && M.doc && M.doc.title) ? String(M.doc.title) : ''; }
     function _theme(M) { return (M && M.view && M.view.theme === 'paper') ? 'paper' : 'dark'; }
     function _cleanSel(M, ids) {
@@ -341,10 +372,10 @@
         var id = typeof item === 'string' ? item : (item && typeof item.id === 'string' ? item.id : null), f = (id && M) ? S.find(M, id) : null, r, label;
         var mode = (o.mode === 'push' || o.mode === 'fit') ? o.mode : _mode(M);
         if (f && f.type === 'row') {
-            r = S.op.moveTo(M, f.sid, id, md, { fmt: F, mode: mode });
+            r = _moveRow(M, f, md, { fmt: F, mode: mode });
             label = 'Move ' + f.obj.name + ' to ' + F.depth(md);
         } else {
-            var sid = (typeof o.sid === 'string' && _str(M, o.sid)) ? o.sid : _sid(M), spec = (item && typeof item === 'object') ? item : { kind: String(item) };
+            var sid = (typeof o.sid === 'string' && _str(M, o.sid)) ? _pairSid(M, o.sid, md) : _pairSid(M, _sid(M), md), spec = (item && typeof item === 'object') ? item : { kind: String(item) };
             if (!sid) r = { ok: false, error: { code: 'NO_STRING', text: 'There is no string to put it on yet. Start one first, for example: ' + _exStart() + '.' } };
             else {
                 var s = _str(M, sid), L = _L(), e = (L && spec.kind) ? L.entry(spec.kind) : null;
@@ -472,16 +503,37 @@
         var el = $('wsb_ask'), c = ST.cut, M = _M(), F = _F(), s = c ? _str(M, c.sid) : null;
         if (!el) return;
         if (!s || c.raw !== ST.raw) { ST.cut = null; el.innerHTML = ''; el.style.display = 'none'; return; }
+        if (c.inner) {
+            var kid = _list(c.inner.map(function (id) { return _str(M, id).name; })), one = c.inner.length === 1;
+            el.innerHTML = '<div class="wsb-ask-t">' + esc(kid + (one ? ' hangs' : ' hang') + ' inside ' + s.name + '. Remove ' + (one ? 'it' : 'them') + ' too?') + '</div><div class="wsb-ask-l">' + esc('Kept, ' + (one ? 'it stands' : 'they stand') + ' on ' + (one ? 'its' : 'their') + ' own until you say what ' + (one ? 'it hangs' : 'they hang') + ' in.') + '</div>' +
+                '<div class="wsb-btns">' + UI.btn(one ? 'Remove both' : 'Remove them all', 'rmboth') + UI.btn('Keep ' + kid, 'rmkeep') + UI.btn('Cancel', 'cutno') + '</div>';
+            el.style.display = '';
+            return;
+        }
         var names = [];
         s.rows.forEach(function (r, i) { if (c.ids.indexOf(r.id) !== -1) names.push(r.name + ' (row ' + (i + 1) + ')'); });
         el.innerHTML = '<div class="wsb-ask-t">' + esc('To land ' + s.name + ' at ' + F.depth(c.md) + ', ' + (names.length === 1 ? 'this row has' : 'these ' + _cnt(names.length) + ' rows have') + ' to go:') + '</div><div class="wsb-ask-l">' + esc(names.join(', ')) + '</div>' +
             '<div class="wsb-btns"><button type="button" class="wsb-btn wsb-pri" data-act="cutgo">' + esc('Remove ' + (names.length === 1 ? 'it' : 'the ' + _cnt(names.length) + ' rows') + ' and land the string') + '</button><button type="button" class="wsb-btn" data-act="cutno">Keep them</button></div>';
         el.style.display = '';
     }
+    function _list(a) { return a.length < 2 ? a.join('') : a.slice(0, -1).join(', ') + ' and ' + a[a.length - 1]; }
+    // remove a string; a string inside it is asked about first (plan section 19.6)
+    function _rmString(sid) {
+        var S = _S(), M = _M(), s = _str(M, sid), kids = s && !s.in ? _mates(M, sid) : [];
+        if (!s) return;
+        if (kids.length) { ST.cut = { sid: sid, inner: kids, raw: ST.raw }; ST.msg = null; _showMsg(); _paintAsk(); _scrollAsk(); try { $('wsb_ask').querySelector('button').focus({ preventScroll: true }); } catch (e) { /* a convenience */ } return; }
+        commit(S.op.removeString(M, sid, { fmt: _F() }), 'Remove ' + s.name);
+    }
+    function _rmGo(inner) {
+        var c = ST.cut, M = _M(), s = c && c.inner ? _str(M, c.sid) : null;
+        ST.cut = null;
+        if (!s || c.raw !== ST.raw) { _paintAsk(); return; }
+        commit(_S().op.removeString(M, s.id, { inner: inner, fmt: _F() }), 'Remove ' + s.name + (inner === 'remove' ? ' and what hangs in it' : ''));
+    }
     function _cutGo() {
         var c = ST.cut, F = _F(), M = _M(), s = c ? _str(M, c.sid) : null;
         ST.cut = null;
-        if (!s || c.raw !== ST.raw) { _paintAsk(); return false; }
+        if (!s || c.inner || c.raw !== ST.raw) { _paintAsk(); return false; }
         var b = _cutDry(M, c);
         if (!b.ok) { _paintAsk(); _flash(b.error.text, 'error'); return false; }
         var inp = $('wsb_cmd'); if (inp) inp.value = '';
@@ -493,7 +545,7 @@
         if (ST.cut) { ST.cut = null; _paintAsk(); }      // a question still open was about the value before
         if (!s) return 'Pick a string first.';
         if (!q || q.cat !== 'length' || !_fin(q.v) || q.v < 0) return 'Give the depth as a number, with its unit if you like (' + (F.metric() ? 'm' : 'ft or m') + ').';
-        var r = S.op.setBottom(M, sid, q.v, { fmt: F });
+        var r = _endAt(M, sid, q.v);
         if (!r.ok && r.error.code === 'WOULD_CUT' && _askCut(M, sid, q.v, r)) return '';
         return commit(r, 'Land ' + s.name + ' at ' + F.depth(q.v)) ? '' : ((ST.msg && ST.msg.text) || 'Nothing was changed.');
     }
@@ -579,7 +631,7 @@
     function _setSid(id) {
         var M = _M(), s = _str(M, id);
         if (!s) return _sid(M);
-        ST.sid = id;
+        ST.sid = id; ST.strList = false;
         ST.sel = ST.sel.filter(function (x) { return x === id || s.rows.some(function (r) { return r.id === x; }); });
         ST.pend = null; _clearPreview();
         _paint('select');
@@ -714,7 +766,7 @@
     }
     // a module in the slot menu:row is a toolbar menu as any other, and it also fills the menu of a row (right click, long press, the row's handle)
     function _isCtx(x) { return x.slot === 'menu' && x.name === 'row'; }
-    var ADD_ITEMS = [['tubing', 'Tubing string'], ['long', 'Second tubing string, side by side'], ['work', 'Work or test string'], ['casing', 'Casing string'], ['liner', 'Liner'], ['tieback', 'Tie-back'], ['openhole', 'Open hole']];
+    var ADD_ITEMS = [['tubing', 'Tubing string'], ['inner', 'String inside the tubing'], ['long', 'Second tubing string, side by side'], ['work', 'Work or test string'], ['casing', 'Casing string'], ['liner', 'Liner'], ['tieback', 'Tie-back'], ['openhole', 'Open hole']];
     function _menuHtml(name, title, inner, aria) {
         return '<details class="wsb-menu" data-wsb-menu="' + name + '"><summary class="wsb-btn"' + (aria ? ' aria-label="' + esc(aria) + '" title="' + esc(aria) + '"' : '') + '>' + esc(title) + '</summary><div class="wsb-pop">' + inner + '</div></details>';
     }
@@ -761,7 +813,8 @@
             eMenus.innerHTML = _menuHtml('view', 'View', '<div id="wsb_vm" class="wsb-vm"></div>' + (menu.view || '')) + _menuHtml('file', 'File', '<button type="button" class="wsb-item" data-act="new">' + NEW_TEXT + '</button>' + (menu.file || '') + _fileItems()) +
                 Object.keys(menu).filter(function (n) { return n !== 'file' && n !== 'view' && n !== 'add'; }).map(function (n) { return _menuHtml(n, menuTitle[n], menu[n]); }).join('');
         }
-        if ($('wsb_tb_add')) $('wsb_tb_add').innerHTML = _menuHtml('add', '+', ADD_ITEMS.map(function (a) { return '<button type="button" class="wsb-item" data-act="addstr" data-v="' + a[0] + '">' + esc(a[1]) + '</button>'; }).join('') +
+        if ($('wsb_tb_add')) $('wsb_tb_add').innerHTML = _menuHtml('add', '+', ADD_ITEMS.map(function (a) { return '<button type="button" class="wsb-item" data-act="addstr" data-v="' + a[0] + '"' + (a[0] === 'inner' ? ' id="wsb_addin"' : '') + '>' + esc(a[1]) + '</button>'; }).join('') +
+            '<button type="button" class="wsb-item" data-act="chstr" id="wsb_chstr" aria-label="Change the string" style="display:none">Change the string\u2026</button>' +
             '<button type="button" class="wsb-item" data-act="rmstr" id="wsb_rmstr" aria-label="Remove the string" style="display:none">Remove the string</button>' + (menu.add || ''), 'Add a string');
         mods.forEach(function (x) {
             if (x.slot === 'dialog') return;
@@ -784,13 +837,13 @@
         var m = (typeof key === 'string' && KEY_RE.test(key)) ? _X()[key] : null, box = $('wsb_dlg'), d = _doc();
         if (!m || m.slot !== 'dialog' || !box) return false;
         _close(true);
-        var x = { key: key, m: m, slot: 'dialog', name: null, arg: arg }, title = String(m.title || '');
+        var x = { key: key, m: m, slot: 'dialog', name: null, arg: arg }, title = String((typeof m.titleOf === 'function' && m.titleOf(api(), arg)) || m.title || '');
         box.innerHTML = '<section class="wsb-ext" data-wsb-ext="' + key + '"><div class="wsb-dlg-h"><div class="wsb-ext-t">' + esc(title) + '</div>' +
             '<button type="button" class="wsb-btn" data-act="dlgclose" aria-label="Close ' + esc(title || 'the panel') + '">Close</button></div><div class="wsb-ext-b"></div></section>';
         box.setAttribute('aria-label', title || 'Panel');
         box.style.display = '';
         if (ST.more) { ST.more = false; _syncToolbar(_M()); }
-        x.el = box.querySelector('.wsb-ext-b'); ST.sv = null;
+        x.el = box.querySelector('.wsb-ext-b'); ST.sv = null; ST.add = {};
         ST.dlg = { key: key, arg: arg, back: (d && d.activeElement && d.activeElement !== d.body) ? d.activeElement : null };
         _fill(x, x.el, arg); _bind(x, x.el, arg);
         ST.mounted.push(x);
@@ -875,7 +928,8 @@
                 fill: function (text) { return _fillCmd(text); },             // put a text in the command box (nothing is run)
                 // a drag that starts outside the drawing (the library): over(clientX, clientY, name) shows the line where it would land and
                 // returns {sid, md} | null; end() takes the line away. Drop with dropAt(item, md). done(): a finger drag of a module ended — no click follows it, so the held repaint runs now
-                drag: { over: function (x, y, name) { return _dragOver(x, y, name); }, end: function () { _ghostOff(); }, done: function () { _release(); } },
+                drag: { over: function (x, y, name) { return _dragOver(x, y, name); }, end: function () { _ghostOff(); }, done: function () { _release(); },
+                    on: function (sid, md) { return _pairSid(_M(), sid, md); } },      // the string a drop at this depth lands on (the tubing or the string inside it: the active one first)
                 busy: function (fn) {
                     var done = function () { ST.busyN = Math.max(0, ST.busyN - 1); var r = $('wsb_root'); if (r && !ST.busyN) r.removeAttribute('aria-busy'); };
                     var root = $('wsb_root'), out;
@@ -965,6 +1019,9 @@
         if (mo && mo.classList) mo.classList[ST.more ? 'add' : 'remove']('wsb-open');
         var rm = $('wsb_rmstr'), as = sid ? _str(M, sid) : null;
         if (rm) { rm.style.display = as ? '' : 'none'; rm.textContent = as ? 'Remove ' + as.name : 'Remove the string'; rm.setAttribute('aria-label', rm.textContent); }
+        var cg = $('wsb_chstr'), ai = $('wsb_addin'), noHost = !_hosts(M).length;
+        if (cg) { cg.style.display = as && as.role === 'tubing' ? '' : 'none'; cg.textContent = as ? 'Change ' + as.name + '\u2026' : 'Change the string\u2026'; cg.setAttribute('aria-label', cg.textContent); }
+        if (ai) { ai.style.display = _canInner() ? '' : 'none'; ai.setAttribute('aria-disabled', noHost ? 'true' : 'false'); ai.textContent = 'String inside the tubing' + (noHost ? ' (add the tubing first)' : ''); }
         _paintViewMenu(M, has, tv);
         // Keep depths: pressed while view.keep is on (the default); a setting of the stored model, so disabled while nothing is drawn
         var kb = root.querySelector('[data-act="keep"]'), keep = _keep(M);
@@ -1000,9 +1057,12 @@
     }
     function _syncCmd(M) {
         var on = $('wsb_cmd_on'), ch = $('wsb_chips'), inp = $('wsb_cmd'), sid = _sid(M), s = sid ? _str(M, sid) : null, F = _F();
-        if (on) on.textContent = s ? 'Commands work on: ' + s.name : 'No string is active: start one, for example with \u201c' + _exStart() + '\u201d.';
+        if (on && s && ((M && M.strings) || []).length > 1) {        // the name lists the strings: on a phone the tabs may be folded or scrolled away
+            on.innerHTML = 'Commands work on: <button type="button" class="wsb-lk" data-act="strlist" aria-expanded="' + !!ST.strList + '" title="Pick another string">' + esc(s.name) + '</button>' +
+                (ST.strList ? '<div class="wsb-strl" role="group" aria-label="Strings">' + M.strings.map(function (x) { return '<button type="button" class="wsb-chip" data-act="sid" data-v="' + esc(x.id) + '" aria-pressed="' + (x.id === sid) + '">' + esc(x.name) + '</button>'; }).join('') + '</div>' : '');
+        } else if (on) on.textContent = s ? 'Commands work on: ' + s.name : 'No string is active: start one, for example with \u201c' + _exStart() + '\u201d.';
         if (ch) _paintChips(M);
-        if (inp && typeof inp.setAttribute === 'function') inp.setAttribute('placeholder', (F && F.metric()) ? 'packer at 2500 m' : 'packer at 8200 ft');
+        if (inp && typeof inp.setAttribute === 'function') inp.setAttribute('placeholder', (s && s.in ? 'landing nipple' : 'packer') + ((F && F.metric()) ? ' at 2500 m' : ' at 8200 ft'));
     }
     // under the box: what the typed text may become (at most eight, a press puts it in the box), else the examples
     function _paintChips(M) {
@@ -1045,11 +1105,16 @@
         for (i = 0; i < LAD.length; i++) if (LAD[i] >= (B - T) / 80) { st = LAD[i]; break; }      // depths 0.05 of the string apart stay apart
         var dep = function (v) { return String(Math.round(Math.max(T + st, Math.min(B - st, v)) / st) * st) + u; };
         var at = function (fr) { return dep(T + fr * (B - T)); };
-        var out = s.role === 'casing' ? ['float collar at ' + at(0.95), 'cement top ' + at(0.3)] : ['packer at ' + at(0.75), 'add landing nipple at ' + at(0.8), 'sliding sleeve at ' + at(0.6) + ' and ' + at(0.65)];
-        s.rows.forEach(function (r, j) { if (k < 0 && !_isPipe(r.kind)) k = j; });
+        var out = s.role === 'casing' ? ['float collar at ' + at(0.95), 'cement top ' + at(0.3)] : s.in ? _innerChips(s, at) : ['packer at ' + at(0.75), 'add landing nipple at ' + at(0.8), 'sliding sleeve at ' + at(0.6) + ' and ' + at(0.65)];
+        s.rows.forEach(function (r, j) { if (k < 0 && !_isPipe(r.kind) && !(s.in && j === 0)) k = j; });
         if (k >= 0 && d.rows[k]) out.push('move row ' + (k + 1) + ' to ' + dep(F.dv(d.rows[k].top, 'length') + 2 * st), 'delete row ' + (k + 1));
         out.push('undo');
         return out;
+    }
+    // for a string inside the tubing: its end, a nipple, and taking it out again; never a production packer or a sleeve
+    function _innerChips(s, at) {
+        var n = s.name.charAt(0).toLowerCase() + s.name.slice(1), say = _canInner();
+        return (say ? [n + ' to ' + at(0.95)] : []).concat(s.kind === 'work' ? [] : ['add landing nipple at ' + at(0.8)], say ? ['pull the ' + n] : []);
     }
     function _kpi(label, value) { return '<div class="kpi wsb-kpi"><div class="kpi-l">' + esc(label) + '</div><div class="kpi-v">' + esc(value) + '</div></div>'; }
     function _sum(M) {
@@ -1060,11 +1125,18 @@
                  td: _fin(st.td) ? st.td : null, stringBot: _fin(st.stringBot) ? st.stringBot : null, deepestShoe: _fin(st.deepestShoe) ? st.deepestShoe : null,
                  rev: (last && typeof last.rev === 'string' && last.rev) ? last.rev : null };
     }
+    // with a string inside the tubing the tile is the bottom of the active string, by its name (the deepest one of several would not say which)
+    function _botKpi(M, F, s) {
+        var a = _nested(M) ? _str(M, _sid(M)) : null;
+        return a ? _kpi('Bottom of ' + a.name, a.rows.length ? F.depth(_S().depths(M, null).byString[a.id].bot) : DASH) : _kpi('String bottom', F.depth(s.stringBot));
+    }
+    // the deepest bottom of the strings that hang in no other one
+    function _tubBot(M) { var D = _S().depths(M, null), b = null; M.strings.forEach(function (x) { if (x.role === 'tubing' && !x.in && x.rows.length && (b === null || D.byString[x.id].bot > b)) b = D.byString[x.id].bot; }); return b; }
     function _paintKpis(M) {
         var el = $('wsb_kpis'), F = _F();
         if (!el) return;
         var s = _sum(M);
-        el.innerHTML = _kpi('Total depth', F.depth(s.td)) + _kpi('String bottom', F.depth(s.stringBot)) + _kpi('Deepest shoe', F.depth(s.deepestShoe)) +
+        el.innerHTML = _kpi('Total depth', F.depth(s.td)) + _botKpi(M, F, s) + _kpi('Deepest shoe', F.depth(s.deepestShoe)) +
             _kpi('Tools', s.has ? _cnt(s.tools) : DASH) + _kpi('Lines', s.has ? _cnt(s.lines) : DASH) +
             '<button type="button" class="kpi wsb-kpi' + (s.checksOpen > 0 ? ' wsb-warn' : '') + '" data-act="gochecks" title="Show the list of checks"><span class="kpi-l">Open checks</span><span class="kpi-v">' + esc(s.checksOpen === null ? DASH : _cnt(s.checksOpen)) + '</span></button>';
         _paintFit(M);
@@ -1080,13 +1152,14 @@
         // the tally needs the height: the packer lines fold behind one line there, open when one of them does not fit (review chk-5)
         var badFit = list.some(function (x) { return x.f.verdict === 'tooWide' || x.f.verdict === 'outsideRange'; }), fold = ST.view === 'tally' && list.length > 0, isOpen = badFit || !!(ST.det && ST.det.fits);
         if (fold) h += '<details class="wsb-fold" data-wsb-det="fits"' + (isOpen ? ' open' : '') + '><summary>' + esc(_plural(list.length, 'packer', 'packers') + ': how ' + (list.length === 1 ? 'it sits' : 'they sit')) + '</summary>';
-        h += '<ul class="wsb-fits">' + (list.length ? list.map(function (x) {
+        var IO = G.WTS_schem_io, inF = st.in && st.rows.length && IO && typeof IO.innerFit === 'function' ? IO.innerFit(M, sid, _ctx(), { fmt: F }) : null;
+        h += '<ul class="wsb-fits">' + (inF ? '<li class="' + (inF.verdict === 'tooWide' || inF.verdict === 'outsideRange' ? 'wsb-bad' : (inF.verdict === 'passes' ? 'wsb-ok' : 'wsb-mid')) + '">' + esc(inF.text) + '</li>' : '') + (list.length ? list.map(function (x) {
             var f = x.f, c = f.casing, bad = f.verdict === 'tooWide' || f.verdict === 'outsideRange', t = c ? (c.open ? 'in open hole' : 'in ' + F.sizeName(c.od_in) + ' casing') : 'not inside casing';
             t += ', ' + f.words + (_fin(f.clearDrift_in) ? ', ' + F.dia(f.clearDrift_in) + ' to the drift' : '');
             if (_fin(f.aboveShoe_ft)) t += '; ' + F.len(Math.abs(f.aboveShoe_ft)) + (f.aboveShoe_ft < 0 ? ' below the shoe' : ' above the shoe');
             if (_fin(f.aboveTopPerf_ft)) t += '; ' + F.len(Math.abs(f.aboveTopPerf_ft)) + (f.aboveTopPerf_ft < 0 ? ' below the top perforation' : ' above the top perforation');
             return '<li class="' + (bad ? 'wsb-bad' : (f.verdict === 'passes' ? 'wsb-ok' : 'wsb-mid')) + '"><button type="button" class="wsb-lk" data-act="goto" data-id="' + esc(x.o.id) + '">' + esc(x.o.name) + '</button> ' + esc(t) + '</li>';
-        }).join('') : '<li>No packer in the inner strings yet.</li>') + '</ul>' + (fold ? '</details>' : '');
+        }).join('') : (inF ? '' : '<li>No packer in the inner strings yet.</li>')) + '</ul>' + (fold ? '</details>' : '');
         el.style.display = '';
         _morph(el, h);
     }
@@ -1292,7 +1365,7 @@
         var D = _D(), F = _F(), p = (D && typeof D.probe === 'function') ? D.probe(_M(), _ctx(), md) : null, out = [], inner, cas;
         if (!p) return '';
         out.push(F.depth(p.md) + (p.survey ? ' MD, ' + F.depth(p.tvd) + ' TVD, ' + (_fin(p.inc) ? F.fmt(p.inc, 1, 1) + '\u00b0' : '') : ''));
-        inner = (p.strings || []).filter(function (x) { return x.role === 'tubing' && x.row; }).map(function (x) { return x.name + ': ' + x.row.name + ' (row ' + x.row.n + ')'; });
+        inner = (p.strings || []).filter(function (x) { return x.role === 'tubing' && x.row; }).map(function (x) { var h = x.inside ? _str(_M(), x.inside) : null; return x.name + (h ? ', inside ' + h.name : '') + ': ' + x.row.name + ' (row ' + x.row.n + ')'; });
         if (inner.length) out.push(inner.join(', '));
         cas = (p.casing || []).slice().reverse().map(function (c) { return (_fin(c.od_in) ? F.sizeName(c.od_in) : c.name) + (c.cement ? ' cemented' : ''); });
         if (cas.length) out.push('inside ' + cas.join(', ')); else if (p.open) out.push('open hole' + (_fin(p.open.dia_in) ? ' ' + F.sizeName(p.open.dia_in) : ''));
@@ -1354,7 +1427,7 @@
         ST.why = why;
         try {
             _syncToolbar(M); _syncCmd(M);
-            if (why !== 'zoom') { if (why !== 'select' && why !== 'view') _paintKpis(M); else _paintFit(M); }
+            if (why !== 'zoom') { if ((why !== 'select' && why !== 'view') || (why === 'select' && _nested(M))) _paintKpis(M); else _paintFit(M); }
             _paintAsk(); _paintHelp();
             _showViews();
             _paintDraw(M);
@@ -1508,7 +1581,7 @@
     }
     // ── the checks list (side): by severity, with the fixes of the engine, dismiss and "show dismissed" ──
     var SEV = [['error', 'Errors', 'wsb-bad', '\u2717'], ['warn', 'Warnings', 'wsb-mid', '\u26a0'], ['note', 'Notes', '', '\u2022']];
-    function _fixes(c) { return Array.isArray(c.fixes) && c.fixes.length ? c.fixes : (c.fix ? [c.fix] : []); }
+    function _fixes(c) { if (c.code === 'INNER_ASK' && !_canInner()) return []; return Array.isArray(c.fixes) && c.fixes.length ? c.fixes : (c.fix ? [c.fix] : []); }
     function _checkItem(a, c) {
         var F = a.fmt, ui = a.ui, k = esc(c.key), h = '<li class="wsb-ck' + (c.ignored ? ' wsb-ign' : '') + '" data-wsb-key="ck:' + k + '">';
         h += (c.rows && c.rows.length) || (c.at && c.at.id) ? '<button type="button" class="wsb-lk" data-act="chkgo" data-id="' + k + '">' + esc(c.text) + '</button>' : '<span>' + esc(c.text) + '</span>';
@@ -1548,7 +1621,7 @@
             if (f && f.ask && inp) {
                 var q = a.fmt.qty(String(inp.value).trim(), 'length');
                 if (!q || q.cat !== 'length' || !(q.v >= 0)) { inp.setAttribute('aria-invalid', 'true'); _refuse(inp, 'Give the distance as a number of 0 or more.'); return true; }
-                if (f.op === 'setBottom') { _landR(S.op.setBottom(M, f.args[0], f.ask.ref_ft - q.v, { fmt: a.fmt }), f.args[0], f.ask.ref_ft - q.v); return true; }
+                if (f.op === 'setBottom') { _landR(_endAt(M, f.args[0], f.ask.ref_ft - q.v), f.args[0], f.ask.ref_ft - q.v); return true; }
             }
             a.commit(_applyFix(M, c, i, a.fmt), f ? String(f.label).replace(/ \(a default.*\)$/, '') : 'Fix');
         }
@@ -1603,7 +1676,144 @@
         });
         return out;
     }
+    // what the dialog is for: a kind of string (text), {inner: the string around the new one, bot} or {edit: string id}
+    function _addWhat(what) { return what === 'inner' ? { inner: true } : (what && typeof what === 'object' ? what : null); }
+    function _addTitle(a, what) { var w = _addWhat(what), s = w && w.edit ? _str(a.M(), w.edit) : null; return w ? (w.edit ? 'Change ' + (s ? s.name : 'the string') : 'String inside the tubing') : ''; }
+    // ── a string inside the tubing: the form (plan section 19.10). ST.add holds what was typed or picked ({text, v}); a field nobody touched has its preset.
+    // Limits, valves, fit and refusals are the engine's own answers to a dry run (op.addInner, innerOf, fitAt)
+    function _dv(k, dflt) { var d = ST.add[k]; return d ? d.text : dflt; }
+    function _innHost(M, w) { var H = _hosts(M), id = _dv('host', typeof w.inner === 'string' ? w.inner : (_sid(M) || '')), s = _str(M, id); if (s && s.in) id = s.in; return H.filter(function (x) { return x.id === id; })[0] || H[0] || null; }
+    // the space inside the host over its whole length: {lim: the tightest known bore, valves: the ones that cannot close, low: the bottom of the lowest one}
+    function _innRoom(M, H) {
+        var S = _S(), D = S.depths(M, null).byString[H.id], base = M, r, x, f, out = { lim: null, valves: [], low: null };
+        M.strings.forEach(function (s) { if (s.in === H.id) { var q = S.op.removeString(base, s.id); if (q.ok) base = q.M; } });
+        r = S.op.addInner(base, { in: H.id, kind: 'work', pipe: { kind: 'ct', od_in: 0.01 }, top_ft: D.top, bot_ft: D.bot, hang: 'none', equip: false });
+        if (!r.ok) return out;
+        x = S.innerOf(r.M, r.sel[0], null); f = S.fitAt(r.M, _str(r.M, r.sel[0]).rows[0].id);
+        if (f && f.pass) out.lim = _fin(f.pass.drift_in) ? f.pass.drift_in : f.pass.id_in;
+        out.valves = x.valves; D.rows.forEach(function (d) { if (x.valves.indexOf(d.id) !== -1) out.low = d.bot; });
+        return out;
+    }
+    // everything the form says now: {H, room, what, size, od, id, wt, hang, top, bot, eq}
+    function _innNow(M, w) {
+        var H = _innHost(M, w); if (!H) return null;
+        var o = { H: H, room: _innRoom(M, H) }, z, v = function (k) { return ST.add[k] ? ST.add[k].v : null; };
+        o.what = _dv('what', 'vel'); o.job = o.what === 'ct';
+        o.size = _dv('size', o.job ? 'other' : ''); z = o.size.split('|');
+        o.pipe = /\|/.test(o.size) ? Object.assign({ kind: 'tubing' }, (function (p) { return p ? { od_in: p.od_in, id_in: p.id_in, wt_ppf: p.wt_ppf } : {}; })(_L().pipeSpec(Number(z[0]), Number(z[1]), 'tubing')))
+            : (o.size === 'other' ? { kind: 'ct', od_in: v('dia'), id_in: v('idi'), wt_ppf: v('wt') } : {});
+        o.hang = _dv('hang', !o.job && o.room.low !== null ? 'sealed' : 'wellhead');
+        o.top = o.hang === 'wellhead' ? H.top_ft : (ST.add.top ? ST.add.top.v : (o.room.low !== null && !o.job ? o.room.low : null));
+        o.bot = v('bot'); o.eq = _dv('eq', o.job ? 'bare' : 'tpl');
+        return o;
+    }
+    function _innHtml(a, w) {
+        var F = a.fmt, ui = a.ui, L = _L(), M = a.M(), lu = F.lab('length', 'ft'), su = F.lab('lengthSmall', 'in'), o = M ? _innNow(M, w) : null, z, lim;
+        if (!o) return '<p class="wsb-hint">Add the tubing first: a velocity string or coiled tubing hangs inside it.</p>';
+        lim = o.room.lim; if (!ST.add.bot && _fin(w.bot)) { ST.add.bot = { text: F.cellDepth(w.bot), v: w.bot }; o.bot = w.bot; }
+        z = (L.sizes('tubing') || []).filter(function (x) { return lim === null || x.od_in < lim - 1e-6; }).map(function (x) { return x.weights.map(function (q) { var k = x.od_in + '|' + q; return _opt(k, x.name + ', ' + _num(F, q, 'linearMass', 1, 2) + ' ' + F.lab('linearMass', 'lb/ft'), k === o.size); }).join(''); }).join('');
+        return '<div class="wsb-form" data-wsb-form data-what="inner" data-wsb-key="inner:' + esc(o.what + o.size.replace(/^.*\|.*$/, 'list') + o.hang) + '">' +
+            _selF('What', 'what', _opt('vel', 'Velocity string (permanent)', !o.job) + _opt('ct', 'Coiled tubing (a job)', o.job)) +
+            _selF('Inside', 'host', _hosts(M).map(function (h) { return _opt(h.id, h.name, h.id === o.H.id); }).join('')) +
+            _selF('Size', 'size', _opt('', 'Pick a size\u2026', o.size === '') + z + _opt('other', 'Other size: type OD and ID', o.size === 'other') + _opt('none', 'Not known yet', o.size === 'none')) +
+            (o.size === 'other' ? ui.field('OD (' + su + ')', _dv('dia', ''), { k: 'dia', type: 'size', maxlength: 24, note: '' }) + ui.field('ID (' + su + ', optional)', _dv('idi', ''), { k: 'idi', type: 'size', maxlength: 24, note: '' }) +
+                ui.field('Weight (' + F.lab('linearMass', 'lb/ft') + ', optional)', _dv('wt', ''), { k: 'wt', type: 'num', maxlength: 24, note: '' }) : '') +
+            _selF('Hangs', 'hang', [['wellhead', 'From the wellhead'], ['sealed', 'Hang-off packer, seals'], ['open', 'Hang-off tool, no seal'], ['none', 'Nothing entered']].map(function (x) { return _opt(x[0], x[1], x[0] === o.hang); }).join('')) +
+            (o.hang === 'wellhead' ? '' : ui.field((o.hang === 'none' ? 'Top (' : 'Hang-off depth (') + lu + ')', _dv('top', _fin(o.top) ? F.cellDepth(o.top) : ''), { k: 'top', type: 'depth', maxlength: 24, note: '' })) +
+            ui.field('End depth (' + lu + ')', _dv('bot', ''), { k: 'bot', type: 'depth', maxlength: 24, note: '' }) +
+            _selF('Equipment', 'eq', _opt('tpl', 'Velocity string template', o.eq === 'tpl') + _opt('bare', 'Bare pipe', o.eq === 'bare')) + '</div>' +
+            '<div data-wsb-live role="status">' + _innLive(a, w, o) + '</div><div class="wsb-btns">' + ui.btn('Add it', 'addgo', { pri: true }) + '</div><p class="wsb-hint">Sizes in the list are the listed tubing sizes that pass the tightest known bore. Coiled tubing sizes are not listed: type OD and ID. Undo takes the string away again.</p>';
+    }
+    function _innTooWide(F, M, o, f) {
+        var p = f.pass || {}, by = _str(M, p.sid), lim = _fin(p.drift_in) ? p.drift_in : p.id_in;
+        return (G.WTS_schem_io && G.WTS_schem_io.odName ? G.WTS_schem_io.odName(o.pipe.od_in, F) : F.sizeName(o.pipe.od_in)) + ' does not go inside ' + (by ? by.name : o.H.name) + ' (tightest bore ' + F.dia(lim) + '). Pick a smaller size.';
+    }
+    // the string as bare pipe between the depths given so far, for its fit and the valves it passes: {f, x, M} | {error}
+    function _innDry(M, o) {
+        var S = _S(), D = S.depths(M, null).byString[o.H.id], top = _fin(o.top) ? o.top : D.top, r;
+        r = S.op.addInner(M, { in: o.H.id, kind: o.job ? 'work' : 'tubing', pipe: Object.assign({}, o.pipe, { kind: 'ct' }), top_ft: top, bot_ft: _fin(o.bot) && o.bot > top + 1 ? o.bot : Math.max(D.bot, top + 1), hang: 'none', equip: false }, { fmt: _F() });
+        if (!r.ok) return { error: r.error };
+        _str(r.M, r.sel[0]).rows[0].name = 'Pipe';       // the dry run's own copy: "Pipe (Velocity string, row 1)"
+        return { M: r.M, x: S.innerOf(r.M, r.sel[0], null), f: S.fitAt(r.M, _str(r.M, r.sel[0]).rows[0].id, _ctx(), { fmt: _F() }) };
+    }
+    function _innLive(a, w, o) {
+        var F = a.fmt, M = a.M(), q, h = '', say = function (kind, t) { h += '<div class="wsb-live" style="color:var(' + { bad: '--red', warn: '--yellow', ok: '--green', note: '--text2' }[kind] + ')">' + esc((kind === 'bad' ? '\u2717 ' : (kind === 'warn' ? '\u26a0 ' : (kind === 'ok' ? '\u2713 ' : ''))) + t) + '</div>'; };
+        o = o || _innNow(M, w); if (!o) return '';
+        q = _innDry(M, o);
+        if (q.error) { if (_fin(o.top) && _fin(o.bot)) say('bad', q.error.text); else say('note', 'Fit not checked until the depths are given.'); return h; }
+        if (!_fin(o.pipe.od_in)) say('note', 'Fit not checked: no size yet.');
+        else if (q.f.verdict === 'tooWide') say('bad', _innTooWide(F, M, o, q.f));
+        else say(q.f.verdict === 'passes' ? 'ok' : 'warn', q.f.text);
+        if (o.size === 'other' && _fin(o.pipe.od_in) && !_fin(o.pipe.id_in)) say('note', 'No inside diameter: volumes and the flow path cannot be worked out.');
+        q.x.valves.forEach(function (id) { var r = _S().find(M, id); if (r) say(o.job ? 'note' : 'warn', r.obj.name + ' (row ' + (r.i + 1) + ') cannot close on it' + (o.job ? ' while it is in.' : '.')); });
+        q.x.blocks.forEach(function (id) { var r = _S().find(M, id); if (r) say('bad', r.obj.name + ' (row ' + (r.i + 1) + ') closes the bore of ' + o.H.name + ': the string cannot be run through it.'); });
+        return h;
+    }
+    function _innGo(a, w, fm) {
+        var S = _S(), F = a.fmt, M = a.M(), o = M ? _innNow(M, w) : null, bad = false, q, r, get = function (k) { return fm.querySelector('[data-k="' + k + '"]'); };
+        var no = function (k, msg) { var e = get(k); if (bad) return; bad = true; if (e) e.setAttribute('aria-invalid', 'true'); _refuse(e, msg); };
+        if (!o) return;
+        ['size', 'dia', 'idi', 'wt', 'top', 'bot'].forEach(function (k) { var e = get(k); if (e) { e.removeAttribute('aria-invalid'); _noteAt(e, ''); } });
+        if (o.size === '') no('size', 'Pick a size, or \u201cNot known yet\u201d.');
+        if (o.size === 'other') {
+            if (!_fin(o.pipe.od_in)) no('dia', 'Give the OD, for example ' + (F.metric() ? '50 mm.' : '1.9 in or 50 mm.'));
+            if (_dv('idi', '') !== '' && !_fin(o.pipe.id_in)) no('idi', 'That is not a diameter.');
+            if (_fin(o.pipe.id_in) && !(o.pipe.id_in < o.pipe.od_in)) no('idi', 'The ID must be smaller than the OD.');
+            if (_dv('wt', '') !== '' && !_fin(o.pipe.wt_ppf)) no('wt', 'That is not a weight.');
+        }
+        if (!_fin(o.top)) no('top', 'Give the depth it hangs at.');
+        else o.room.valves.forEach(function (id) { var f = S.find(M, id), d = S.depths(M, null).byString[o.H.id].rows[f.i]; if (o.top > d.top + 1e-6 && o.top < d.bot - 1e-6) no('top', 'That depth is inside ' + f.obj.name + ': the first depth below it is ' + F.depth(d.bot) + '.'); });
+        if (!_fin(o.bot)) no('bot', 'Give the depth of its end.');
+        else if (_fin(o.top) && !(o.bot > o.top)) no('bot', 'The end has to be deeper than the top.');
+        if (bad) return;
+        q = _innDry(M, o);
+        if (!q.error && _fin(o.pipe.od_in) && q.f.verdict === 'tooWide') { no(o.size === 'other' ? 'dia' : 'size', _innTooWide(F, M, o, q.f)); return; }
+        r = S.op.addInner(M, { in: o.H.id, kind: o.job ? 'work' : 'tubing', pipe: o.pipe, top_ft: o.top, bot_ft: o.bot, hang: o.hang, equip: o.eq === 'tpl' }, { fmt: F });
+        if (a.commit(r, 'Add ' + (o.job ? 'coiled tubing' : 'velocity string') + ' inside ' + o.H.name + ' to ' + F.depth(o.bot))) a.close();
+    }
+    // ── change a tubing or work string: its name, what it hangs in, its ends and its pipe, in one step ──
+    function _chShown(F, s) {
+        var D = _S().depths(_M(), null).byString[s.id], P = s.pipe || {};
+        return { name: s.name, in: s.in || '', top: F.cellDepth(s.top_ft), bot: s.rows.length ? F.cellDepth(D.bot) : '', dia: _fin(P.od_in) ? F.cellNum(P.od_in, 'lengthSmall') : '', idi: _fin(P.id_in) ? F.cellNum(P.id_in, 'lengthSmall') : '', wt: _fin(P.wt_ppf) ? F.cellNum(P.wt_ppf, 'linearMass') : '', grade: P.grade || '' };
+    }
+    function _chHtml(a, w) {
+        var F = a.fmt, ui = a.ui, M = a.M(), s = M ? _str(M, w.edit) : null, lu = F.lab('length', 'ft'), su = F.lab('lengthSmall', 'in'), v, H, x, hung;
+        if (!s || s.role !== 'tubing') return '<p class="wsb-hint">That string is no longer there.</p>';
+        v = _chShown(F, s); x = s.in ? _S().innerOf(M, s.id, null) : null; hung = x && (x.hang.how === 'sealed' || x.hang.how === 'open');
+        H = _hosts(M).filter(function (h) { return h.id !== s.id; });
+        var f = function (label, k, ty) { return ui.field(label, _dv(k, v[k]), { k: k, type: ty, maxlength: ty ? 24 : 80, note: '' }); };
+        return '<div class="wsb-form" data-wsb-form data-what="edit" data-wsb-key="edit:' + esc(s.id) + '">' + f('Name', 'name') +
+            (s.in || (_canInner() && s.kind !== 'long' && s.kind !== 'short' && H.length && !_mates(M, s.id).length) ? _selF('Inside', 'in', _opt('', 'Not inside another string', _dv('in', v.in) === '') + H.map(function (h) { return _opt(h.id, h.name, _dv('in', v.in) === h.id); }).join('')) : '') +
+            f((hung ? 'Hang-off depth (' : 'Top (') + lu + ')', 'top', 'depth') + f((s.in ? 'End depth (' : 'Bottom (') + lu + ')', 'bot', 'depth') + f('OD (' + su + ')', 'dia', 'size') + f('ID (' + su + ')', 'idi', 'size') + f('Weight (' + F.lab('linearMass', 'lb/ft') + ')', 'wt', 'num') + f('Grade', 'grade') + '</div>' +
+            '<div class="wsb-btns">' + ui.btn('Change it', 'addgo', { pri: true }) + ui.btn('Remove ' + s.name, 'rmstr2', { v: s.id }) + '</div><p class="wsb-hint">' + esc('A new ' + (hung ? 'hang-off depth' : 'top') + ' keeps the end where it is' + (s.in ? ', and a new end keeps the shoe and the nipple together: the long run of pipe takes up the length' : '') + '. A new size goes to the runs of pipe that have the size of the string now. Undo takes it back.') + '</p>';
+    }
+    function _chGo(a, w, fm) {
+        var S = _S(), F = a.fmt, M = a.M(), s = _str(M, w.edit), bad = false, patch = {}, v, P, pp, r, r2, bot = null, any = false, get = function (k) { return fm.querySelector('[data-k="' + k + '"]'); };
+        if (!s) return;
+        v = _chShown(F, s); P = s.pipe || {}; pp = Object.assign({}, P);
+        var no = function (k, msg) { var e = get(k); if (bad) return; bad = true; if (e) e.setAttribute('aria-invalid', 'true'); _refuse(e, msg); };
+        var ch = function (k) { var d = ST.add[k]; return !!d && d.text !== v[k]; };
+        ['name', 'top', 'bot', 'dia', 'idi', 'wt'].forEach(function (k) { var e = get(k); if (e) { e.removeAttribute('aria-invalid'); _noteAt(e, ''); } });
+        if (ch('name')) { if (!ST.add.name.text) no('name', 'A string needs a name.'); patch.name = ST.add.name.text; }
+        if (ch('in')) patch.in = ST.add.in.text || null;
+        if (ch('top')) { if (!_fin(ST.add.top.v)) no('top', 'Give the depth of the top.'); patch.top_ft = ST.add.top.v; }
+        if (ch('bot')) { if (!_fin(ST.add.bot.v)) no('bot', 'Give the depth of the end.'); bot = ST.add.bot.v; }
+        [['dia', 'od_in'], ['idi', 'id_in'], ['wt', 'wt_ppf']].forEach(function (x) { if (!ch(x[0])) return; if (ST.add[x[0]].text !== '' && !_fin(ST.add[x[0]].v)) no(x[0], x[0] === 'wt' ? 'That is not a weight.' : 'That is not a diameter.'); pp[x[1]] = ST.add[x[0]].v; patch.pipe = pp; });
+        if (ch('grade')) { pp.grade = ST.add.grade.text; patch.pipe = pp; }
+        if (_fin(pp.od_in) && _fin(pp.id_in) && !(pp.id_in < pp.od_in)) no('idi', 'The ID must be smaller than the OD.');
+        any = Object.keys(patch).length > 0;
+        if (bad) return;
+        if (!any && bot === null) { a.flash('Nothing was changed.', 'info'); return; }
+        r = any ? S.op.updateString(M, s.id, patch, { fmt: F, mode: 'fit' }) : { ok: true, M: M, sel: [s.id], notes: [] };
+        if (r.ok && bot !== null) {
+            r2 = _endAt(r.M, s.id, bot);
+            if (r2.ok && s.in) { var again = S.op.updateString(r2.M, s.id, { in: _str(r.M, s.id).in || null }, { fmt: F }); if (!again.ok && again.error.code === 'OVERLAP') r2 = again; }      // a new end can meet another string in there
+            r = r2.ok ? { ok: true, M: r2.M, sel: [s.id], notes: r.notes.concat(r2.notes) } : r2;
+        }
+        if (a.commit(r, 'Change ' + s.name)) a.close();
+    }
     function _addHtml(a, what) {
+        var w0 = _addWhat(what); if (w0) return w0.edit ? _chHtml(a, w0) : _innHtml(a, w0);
         var F = a.fmt, ui = a.ui, L = _L(), lu = F.lab('length', 'ft'), W = ADD[what] ? what : (what === 'openhole' ? 'openhole' : 'tubing'), A = ADD[W], h;
         if (W === 'openhole') {
             var oh = (a.M() && a.M().openHole) || {};
@@ -1613,7 +1823,7 @@
                 ui.field('Total depth (' + lu + ')', _fin(oh.td_ft) ? F.cellDepth(oh.td_ft) : '', { k: 'bot', type: 'depth', maxlength: 24, note: '' }) + '</div><div class="wsb-btns">' + ui.btn('Add the open hole', 'addgo', { pri: true }) + '</div>';
         }
         var cas = A[0] === 'casing', tp = '';
-        if (!cas) (L.templateKeys ? L.templateKeys() : []).forEach(function (k) { var t = L.TEMPLATES[k], kd = t.kind || 'tubing'; if (W === 'long' ? kd === 'short' : (W === 'work' ? kd === 'work' : (kd !== 'work' && kd !== 'short'))) tp += _opt(k, t.name); });
+        if (!cas) (L.templateKeys ? L.templateKeys() : []).forEach(function (k) { var t = L.TEMPLATES[k], kd = t.kind || 'tubing'; if (W === 'long' ? kd === 'short' : (W === 'work' ? kd === 'work' : (kd !== 'work' && kd !== 'short' && !(t.needs && t.needs.inTubing)))) tp += _opt(k, t.name); });
         h = '<div class="wsb-form" data-wsb-form data-what="' + W + '"><div class="wsb-rowh">' + esc(A[2]) + '</div>' +
             (W === 'casing' ? _selF('Kind', 'kind', CAS_KINDS.map(function (k) { return _opt(k[0], k[1], k[0] === 'production'); }).join('')) : '') +
             _selF('Size and weight', 'pipe', _pipeOpts(cas ? ['casing'] : (W === 'work' ? ['drillpipe', 'tubing'] : ['tubing']), cas ? (W === 'liner' ? 7 : 9.625) : (W === 'long' ? 2.375 : 3.5), cas ? (W === 'liner' ? 29 : 47) : (W === 'work' ? 13.3 : (W === 'long' ? 4.7 : 9.3)))) +
@@ -1629,7 +1839,14 @@
         var F = _F(), d = ST.add[k], q;
         if (d && d.text === t) return d.v;
         if (t === '') return null;
-        if (k === 'dia') return _sizeIn(t, F);
+        if (k === 'dia' || k === 'idi') {
+            // coiled tubing is named by its exact size: 50 mm stays 50 mm, it is not taken for the nearest inch size
+            var w = _addWhat(ST.dlg && ST.dlg.arg), es = w && w.edit ? _str(_M(), w.edit) : null;
+            if (w && (!w.edit || (es && es.pipe && es.pipe.kind === 'ct'))) { q = F.qty(t, 'lengthSmall'); if (q) return q.cat === 'lengthSmall' && _fin(q.v) && q.v > 0 && q.v <= 60 ? q.v : null; }
+            return _sizeIn(t, F);
+        }
+        if (k === 'wt') { q = F.qty(t, 'linearMass'); return q && q.cat === 'linearMass' && _fin(q.v) && q.v > 0 ? q.v : null; }
+        if (!/^(top|bot|jt)$/.test(k)) return t;
         q = F.qty(t, 'length');
         return q && q.cat === 'length' && _fin(q.v) ? q.v : null;
     }
@@ -1639,24 +1856,47 @@
         _fill({ key: 'addstring', m: _X().addstring }, sec, arg, true);
         if (why === 'units') Object.keys(ST.add).forEach(function (k) {
             var e = sec.querySelector('[data-k="' + k + '"]'), d = ST.add[k];
-            if (e && String(e.value).trim() === d.text && _fin(d.v)) { e.value = d.text = k === 'dia' ? a.fmt.cellNum(d.v, 'lengthSmall') : a.fmt.cellDepth(d.v); }
+            if (e && String(e.value).trim() === d.text && _fin(d.v)) { e.value = d.text = k === 'dia' || k === 'idi' ? a.fmt.cellNum(d.v, 'lengthSmall') : (k === 'wt' ? a.fmt.cellNum(d.v, 'linearMass') : a.fmt.cellDepth(d.v)); }
         });
     }
-    function _addBind(root, a) {
-        ST.add = {};
+    function _addBind(root, a, what) {
+        var w = _addWhat(what), live = function () { var e = w && !w.edit ? root.querySelector('[data-wsb-live]') : null; if (e) e.innerHTML = _innLive(a, w); };
         if (!root || typeof root.addEventListener !== 'function') return;
         root.addEventListener('input', function (ev) {
             var t = ev.target, k = t && typeof t.getAttribute === 'function' ? t.getAttribute('data-k') : null, v;
-            if (!/^(top|bot|jt|dia)$/.test(k || '')) return;
+            if (!(w ? /^(top|bot|dia|idi|wt|name|grade)$/ : /^(top|bot|jt|dia)$/).test(k || '')) return;
             v = String(t.value).trim(); delete ST.add[k];
             ST.add[k] = { text: v, v: _addRead(k, v) };
+            if (w && w.edit && k === 'dia') _chSize(root, a, w);
+            live();
+        });
+        if (w) root.addEventListener('change', function (ev) {      // a pick can show or hide fields, so the form is painted again with what was typed
+            var t = ev.target, k = t && typeof t.getAttribute === 'function' ? t.getAttribute('data-k') : null;
+            if (!t || t.tagName !== 'SELECT' || !k) return;
+            ST.add[k] = { text: String(t.value), v: null };
+            if (w.edit) return;
+            _fill({ key: 'addstring', m: _X().addstring }, root, what, false);
+            var e = root.querySelector('[data-k="' + k + '"]'); try { if (e) e.focus({ preventScroll: true }); } catch (x) { /* a convenience */ }
         });
         root.addEventListener('keydown', function (ev) { if (ev.key === 'Enter' && ev.target && /^(INPUT)$/.test(ev.target.tagName)) { ev.preventDefault(); _addAct('addgo', ev.target, a); } });
     }
+    // another OD: the inside diameter and the weight nobody typed follow the pipe table, or are blank
+    function _chSize(root, a, w) {
+        var s = _str(a.M(), w.edit), F = a.fmt, od = ST.add.dia.v, t = _fin(od) ? _L().pipeSpec(od, null, s && s.pipe && s.pipe.kind === 'dp' ? 'drillpipe' : 'tubing') : null;
+        [['idi', 'id_in', 'lengthSmall'], ['wt', 'wt_ppf', 'linearMass']].forEach(function (x) {
+            var e = root.querySelector('[data-k="' + x[0] + '"]'), d = ST.add[x[0]], v = t && _fin(t[x[1]]) ? t[x[1]] : null;
+            if (!e || (d && !d.auto)) return;
+            e.value = v === null ? '' : F.cellNum(v, x[2]);
+            ST.add[x[0]] = { text: e.value, v: v, auto: true };
+        });
+    }
     function _addAct(name, el, a) {
+        if (name === 'rmstr2') { var sid2 = el.getAttribute('data-v'); a.close(); _rmString(sid2); return true; }
         if (name !== 'addgo') return false;
         var S = _S(), F = a.fmt, sec = el.closest('[data-wsb-ext]'), fm = sec ? sec.querySelector('.wsb-form') : null, W = fm ? fm.getAttribute('data-what') : '', bad = null, M = a.M() || S.blank();
         if (!fm) return true;
+        if (W === 'inner') { _innGo(a, _addWhat(ST.dlg && ST.dlg.arg) || {}, fm); return true; }
+        if (W === 'edit') { _chGo(a, ST.dlg.arg, fm); return true; }
         var get = function (k) { return fm.querySelector('[data-k="' + k + '"]'); }, val = function (k) { var e = get(k); return e ? String(e.value == null ? '' : e.value).trim() : ''; };
         var dep = function (k, need, msg) {
             var e = get(k), t = val(k), q = _addRead(k, t);
@@ -1676,7 +1916,7 @@
         if (!(bot > top)) { get('bot').setAttribute('aria-invalid', 'true'); _refuse(get('bot'), 'The bottom has to be deeper than the top.'); return true; }
         // the second string stands beside the first: the pair is a long and a short string
         var W2 = M, notes = [];
-        if (W === 'long') { var one = M.strings.filter(function (s) { return s.role === 'tubing' && s.kind === 'tubing'; })[0]; if (one) { var u = S.op.updateString(M, one.id, { kind: 'long' }, { fmt: F }); if (u.ok) { W2 = u.M; notes = u.notes; } } }
+        if (W === 'long') { var one = M.strings.filter(function (s) { return s.role === 'tubing' && s.kind === 'tubing' && !s.in; })[0]; if (one) { var u = S.op.updateString(M, one.id, { kind: 'long' }, { fmt: F }); if (u.ok) { W2 = u.M; notes = u.notes; } } }
         var spec = { role: A[0], kind: kind, top_ft: top, bot_ft: bot, pipe: { kind: p[0] === 'drillpipe' ? 'dp' : (W === 'liner' ? 'liner' : p[0]), od_in: ps.od_in, id_in: ps.id_in, wt_ppf: ps.wt_ppf, jt_ft: jt } };
         var r = S.op.addString(W2, spec, { fmt: F });
         if (r.ok && tpl) { var f0 = S.find(r.M, r.sel[0]), t = S.op.applyTemplate(r.M, f0.sid, tpl, { bottom_ft: bot, fmt: F, mode: _mode(M) }); if (t.ok) { t.notes = r.notes.concat(t.notes); if (!t.sel.length) t.sel = [f0.sid]; } r = t; }
@@ -1808,7 +2048,7 @@
     _default('tally', { order: 10, slot: 'view:tally', title: 'Tally', html: _tallyHtml, act: _tallyAct });
     _default('checks', { order: 20, slot: 'side', title: 'Checks', html: _checksHtml, act: _checksAct });
     _default('steps', { order: 30, slot: 'side', title: 'Build checklist', html: _stepsHtml, act: _stepsAct });
-    _default('addstring', { order: 10, slot: 'dialog', title: 'Add a string', html: _addHtml, bind: _addBind, render: _addRender, act: _addAct });
+    _default('addstring', { order: 10, slot: 'dialog', title: 'Add a string', titleOf: _addTitle, html: _addHtml, bind: _addBind, render: _addRender, act: _addAct });
     _default('startcasing', { order: 11, slot: 'dialog', title: 'Start from the casing', html: _layHtml, act: _layAct });
     _default('describe', { order: 12, slot: 'dialog', title: 'Describe the well', html: _descHtml, act: _descAct });
     _default('survey', { order: 13, slot: 'dialog', title: 'Survey', html: _svHtml, bind: _svBind, render: _svRender, act: _svAct });
@@ -1862,10 +2102,19 @@
             _rrow('Largest inclination', deg(top.inc_deg) + ' at ' + F.depth(top.md_ft)) + (noAzi ? _rrow('Stations with no azimuth', _cnt(noAzi)) : '');
         if (P && typeof P.tvdAt === 'function') {
             var tv = function (label, md) { var v = _fin(md) ? P.tvdAt(md) : null; return _fin(v) ? _rrow(label, F.depth(v)) : ''; }, end = typeof P.at === 'function' ? P.at(bot) : null;
-            h += tv('True vertical depth at total depth', s.td) + tv('True vertical depth at the deepest shoe', s.deepestShoe) + tv('True vertical depth at the bottom of the inner string', s.stringBot) + tv('True vertical depth at the last station', sv[sv.length - 1].md_ft);
+            h += tv('True vertical depth at total depth', s.td) + tv('True vertical depth at the deepest shoe', s.deepestShoe) + (_nested(M) ? tv('True vertical depth at the bottom of the tubing', _tubBot(M)) : tv('True vertical depth at the bottom of the inner string', s.stringBot)) + tv('True vertical depth at the last station', sv[sv.length - 1].md_ft);
             if (end) { var c = Math.sqrt(end.n * end.n + end.e * end.e), az = Math.atan2(end.e, end.n) * 180 / Math.PI; h += _rrow('Horizontal distance from the wellhead at ' + F.depth(bot), F.len(c) + (c >= 0.5 && P.anyAzi ? ', direction ' + deg((az + 360) % 360) : '')) ; }
         } else h += '<div class="wsb-cap">The survey could not be used: depths are measured depths.</div>';
         return h + '</div>';
+    }
+    // one block per string inside another one (plan section 19.10): the rows are those of the sheet and the workbook (WTS_schem_io.innerRows)
+    function _innerHtml(M, F) {
+        var IO = G.WTS_schem_io;
+        if (!_nested(M) || !IO || typeof IO.innerRows !== 'function') return '';
+        return M.strings.filter(function (s) { return !!s.in && s.rows.length; }).map(function (s) {
+            var t = IO.innerRows(M, s.id, _ctx(), { fmt: F });
+            return t ? '<div class="rbox"><div class="rbox-title">' + esc(t.title) + '</div>' + t.rows.map(function (r) { return _rrow(r.k, r.t); }).join('') + t.notes.map(function (x) { return '<div class="wsb-cap">' + esc(x) + '</div>'; }).join('') + '</div>' : '';
+        }).join('');
     }
     function _resHtml(M) {
         var S = _S(), F = _F(), ui = UI, h = '';
@@ -1878,7 +2127,7 @@
             (name ? _rrow('Title', name) : '') + _rrow('Depth reference', M.ref.datum + (M.ref.name ? ' \u2014 ' + M.ref.name : '')) +
             (_fin(M.ref.elev_ft) ? _rrow('Reference elevation', F.len(M.ref.elev_ft)) : '') +
             (s.td !== null ? _rrow('Total depth', F.depth(s.td)) : '') + (s.deepestShoe !== null ? _rrow('Deepest casing shoe', F.depth(s.deepestShoe)) : '') +
-            (s.stringBot !== null ? _rrow('Bottom of the inner string', F.depth(s.stringBot)) : '') +
+            (_nested(M) ? (_tubBot(M) !== null ? _rrow('Bottom of the tubing', F.depth(_tubBot(M))) : '') : (s.stringBot !== null ? _rrow('Bottom of the inner string', F.depth(s.stringBot)) : '')) +
             _rrow('Strings', _cnt(s.strings)) + _rrow('Rows', _cnt(s.rows)) + _rrow('Tools', _cnt(s.tools)) + _rrow('Lines and cables', _cnt(s.lines)) +
             (M.perfs.length ? _rrow('Perforation intervals', _cnt(M.perfs.length)) : '') +
             M.forms.slice(0, 12).map(function (fo) { return _rrow('Formation top: ' + (fo.name || 'Formation'), F.depth(fo.top_ft)); }).join('') +
@@ -1913,7 +2162,7 @@
         if (WD.length) h += '<div class="rbox"><div class="rbox-title">Depths in the well</div>' + ui.table(['Item', 'Name', 'Top (' + lu + ')', 'Bottom (' + lu + ')', 'State or note'], WD.slice(0, 200).map(function (x) {
             return [{ text: x[1] }, { text: x[2] || DASH }, { text: _num(F, x[0], 'length', 2, 2), num: true }, { text: _num(F, x[3], 'length', 2, 2), num: true }, { text: String(x[4] || DASH).slice(0, 120) }];
         }), { id: 'wsb_depths' }) + (WD.length > 200 ? '<div class="wsb-cap"><b>Note</b> ' + esc(_plural(WD.length - 200, 'more item is', 'more items are') + ' on the drawing.') + '</div>' : '') + '</div>';
-        h += _pathHtml(M, F, s);
+        h += _pathHtml(M, F, s) + _innerHtml(M, F);
         // tally of the inner strings: at most TALLY_MAX rows in all, pipe runs not expanded
         // one block per inner string, named in its title (no spanning header row inside the table: an export gets plain rows of numbers
         // and each table keeps the name of its string; review WSB-M10)
@@ -1929,7 +2178,7 @@
         var seen = {};      // two strings of one name: the second block is "<name> (2)", so every block and export section is told apart
         boxes.forEach(function (b, i) {
             var nm = b.st.name, k = (seen[nm.toLowerCase()] = (seen[nm.toLowerCase()] || 0) + 1);
-            h += '<div class="rbox"><div class="rbox-title">String tally \u2014 ' + esc(nm + (k > 1 ? ' (' + k + ')' : '')) + '</div>' +
+            h += '<div class="rbox"><div class="rbox-title">String tally \u2014 ' + esc(nm + (k > 1 ? ' (' + k + ')' : '') + (b.st.in && _str(M, b.st.in) ? ', inside ' + _str(M, b.st.in).name : '')) + '</div>' +
                 '<div class="wsb-cap">' + esc(_plural(b.t.length, 'row', 'rows') + ', bottom at ' + F.depth(b.t[b.t.length - 1].bot)) + '</div>' + (b.html || '') +
                 (i === boxes.length - 1 && cut ? '<div class="wsb-cap"><b>Note</b> ' + esc(_plural(cut, 'more row is', 'more rows are') + ' in the Tally view (this report lists ' + _cnt(TALLY_MAX) + ').') + '</div>' : '') + '</div>';
         });
@@ -1988,7 +2237,7 @@
     function _hitRow(ev) {
         if (!_S()) return null;
         var p = _pt(ev), it = p ? _items() : null, M = _M(), inner = {}, id = null;
-        if (p && M && ST.lay && ST.lay.tv) { var md = _tvMd(p), at = md === null ? null : _S().at(M, _sid(M), md); return at ? at.id : null; }
+        if (p && M && ST.lay && ST.lay.tv) { var md = _tvMd(p), at = md === null ? null : _S().at(M, _pairSid(M, _sid(M), md), md); return at ? at.id : null; }
         if (!it || !M) return null;
         (M.strings || []).forEach(function (s) { if (s.role === 'tubing') inner[s.id] = 1; });
         for (var i = 0; i < it.length; i++) {
@@ -1996,6 +2245,14 @@
             if (x && x.id && x.type === 'row' && inner[x.sid] === 1 && p.x >= x.x0 && p.x <= x.x1 && p.y >= x.y0 && p.y <= x.y1) id = x.id;
         }
         return id;
+    }
+    // True view: the string inside the tubing is a thin line under a wide press band, so a press on either of the two is for the active one where it has that depth
+    function _tvPick(ev, id) {
+        var S = _S(), M = _M(), f = id && ST.lay && ST.lay.tv && M ? S.find(M, id) : null, md, sid, at;
+        if (!f || f.type !== 'row' || !_mates(M, f.sid).length) return id;
+        md = _tvMd(_pt(ev) || { x: NaN, y: NaN }); if (md === null) return id;
+        sid = _pairSid(M, f.sid, md); at = sid === f.sid ? null : S.at(M, sid, md);
+        return at ? at.id : id;
     }
     // bring a part into view inside the drawing box only (scrolling the page would slide it under the sticky toolbar)
     function _reveal(id) {
@@ -2099,7 +2356,7 @@
     function _yAt(md) { var L = ST.lay, q; if (!L.tv) return { x: 0, y: L.map.yOf(md) }; q = L.map.xyOf(md); return q || { x: 1e9, y: 1e9 }; }
     // where the tool would really land (the operation's own answer) and the boundary the line sits on
     function _dragSay(D) {
-        var S = _S(), F = _F(), M = _M(), r = S.op.moveTo(M, D.sid, D.id, D.md, { fmt: F, mode: _mode(M) }), f, got = null, t = D.name + ' to ' + F.depth(D.md);
+        var S = _S(), F = _F(), M = _M(), r = _moveRow(M, S.find(M, D.id), D.md, { fmt: F, mode: _mode(M) }), f, got = null, t = D.name + ' to ' + F.depth(D.md);
         if (!r.ok) return { text: t + ': ' + r.error.text, bad: true };
         f = S.find(r.M, D.id);
         if (f) got = S.depths(r.M, null).byString[f.sid].rows[f.i].top;
@@ -2115,7 +2372,7 @@
         var grip = t.closest('[data-grip]'), touch = ev.pointerType === 'touch';
         if (!grip && t.closest('#wsb_handle')) return;
         if (ST.probe) return;
-        var g = t.closest('[data-wsb="row"]'), id = grip ? grip.getAttribute('data-grip') : (g ? g.getAttribute('data-id') : (t.closest('[data-wsb]') ? null : _hitRow(ev))), S = _S(), M = _M();
+        var g = t.closest('[data-wsb="row"]'), id = grip ? grip.getAttribute('data-grip') : (g ? _tvPick(ev, g.getAttribute('data-id')) : (t.closest('[data-wsb]') ? null : _hitRow(ev))), S = _S(), M = _M();
         if (!id || !S || !M) return;
         var f = S.find(M, id), p = _pt(ev);
         if (!f || f.type !== 'row' || !p || !ST.lay) return;
@@ -2124,7 +2381,7 @@
         if (_isPipe(f.obj.kind) || (ST.sel.indexOf(id) === -1 && _str(M, f.sid).role !== 'tubing')) return;
         var d = S.depths(M, _ctx()).byString[f.sid], row = d ? d.rows[f.i] : null, m0 = row ? _dragMd(p, 1e9) : null;
         if (!row) return;
-        ST.drag = { id: id, sid: f.sid, name: f.obj.name, top: d.top, md0: row.top, md: row.top, pid: ev.pointerId, grip: !!grip, free: !!grip || ST.sel.indexOf(id) !== -1, said: null, snap: '', out: false,
+        ST.drag = { id: id, sid: f.sid, name: f.obj.name, top: _hangRow(M, f) ? (_str(M, _str(M, f.sid).in) || d).top_ft || 0 : d.top, md0: row.top, md: row.top, pid: ev.pointerId, grip: !!grip, free: !!grip || ST.sel.indexOf(id) !== -1, said: null, snap: '', out: false,
                     // the grab point: in the Simple view the distance on the drawing, in the True view the distance along the path (by the grip: none, the line is under the finger); in the Simple view the grip keeps its distance too, so a small slip never moves the tool the other way
                     dy: ST.lay.tv ? 0 : p.y - ST.lay.map.yOf(row.top), dm: (ST.lay.tv && !grip && _fin(m0)) ? row.top - m0 : 0,
                     edges: d.rows.filter(function (r) { return r.id !== id; }).map(function (r) { return r.top; }).concat([d.bot]),
@@ -2259,7 +2516,7 @@
         else if (name === 'full') _setFull(!ST.full);
         else if (name === 'selmode') { ST.selMode = !ST.selMode; if (ST.selMode) ST.probe = false; _paint('select'); if (ST.selMode) _flash('Select is on: each tap on a row adds it to the selection or takes it out.', 'info'); }
         else if (name === 'probe') { ST.probe = !ST.probe; if (ST.probe) ST.selMode = false; _syncToolbar(_M()); if ($('wsb_probe')) $('wsb_probe').textContent = ST.probe ? PROBE_TOUCH : _probeHint(); if (!ST.probe && $('wsb_hair')) $('wsb_hair').style.display = 'none'; }
-        else if (name === 'more') { ST.more = !ST.more; _syncToolbar(_M()); _fitRoom(); }
+        else if (name === 'more') { ST.more = !ST.more; _syncToolbar(_M()); _fitRoom(); if (ST.more && $('wsb_tb_strs')) _tabInView($('wsb_tb_strs')); }
         else if (name === 'rail') { _railOn(!ST.rail); if (ST.rail) _railShow(); }
         else if (name === 'cmdhelp') { ST.helpOn = !ST.helpOn; _paintHelp(); }
         else if (name === 'fill') _fillCmd(v);
@@ -2280,7 +2537,11 @@
         else if (name === 'dlg') _open(v, b.getAttribute('data-id') || undefined);
         else if (name === 'wpimport') _wpImport();
         else if (name === 'addstr') _open('addstring', v);
-        else if (name === 'rmstr') { var S = _S(), M = _M(), s = _str(M, _sid(M)); if (s) commit(S.op.removeString(M, s.id, { fmt: _F() }), 'Remove ' + s.name); }
+        else if (name === 'rmstr') _rmString(_sid(_M()));
+        else if (name === 'chstr') { var cs = _str(_M(), _sid(_M())); if (cs && cs.role === 'tubing') _open('addstring', { edit: cs.id }); }
+        else if (name === 'rmboth') _rmGo('remove');
+        else if (name === 'rmkeep') _rmGo('keep');
+        else if (name === 'strlist') { ST.strList = !ST.strList; _syncCmd(_M()); }
         else if (name === 'rowmenu') { var bx = null; try { bx = b.getBoundingClientRect(); } catch (e2) { bx = null; } _ctxOpen(b.getAttribute('data-id'), bx ? bx.left : 0, bx ? bx.top + bx.height + 4 : 0); }
         else if (name === 'fit') { ST.fit = !ST.fit; ST.zoom = 1; _paint('zoom'); }
 
@@ -2293,7 +2554,7 @@
         else if (name === 'chip') { var inp = $('wsb_cmd'); if (inp) { inp.value = String(v || ''); ST.pend = null; _cmdGo(); try { inp.focus(); } catch (e) { /* ignore */ } } }
         else if (name === 'dlgclose') _close(false);
         else return false;
-        if (menu && /^(sample|new|survey|addstr|rmstr|dlg|start|wpimport)$/.test(name)) { menu.removeAttribute('open'); if (ST.more) { ST.more = false; _syncToolbar(_M()); } }      // a phone: the opened tools fold again
+        if (menu && /^(sample|new|survey|addstr|chstr|rmstr|dlg|start|wpimport)$/.test(name)) { menu.removeAttribute('open'); if (ST.more) { ST.more = false; _syncToolbar(_M()); } }      // a phone: the opened tools fold again
         return true;
     }
     function _onMouseDown(ev) { var t = ev && ev.target; if (t && typeof t.closest === 'function' && t.closest('.wsb-cmdx') && typeof ev.preventDefault === 'function') ev.preventDefault(); }      // some browsers move the focus off the box otherwise
@@ -2326,7 +2587,7 @@
         var inDraw = !!t.closest('#wsb_draw'), eat = ST.eat, g = null, lab = null, id = null;
         if (inDraw && !eat) {
             g = t.closest('[data-wsb]'); lab = g ? null : t.closest('[data-label-for]');
-            id = g ? g.getAttribute('data-id') : (lab ? lab.getAttribute('data-label-for') : _hitRow(ev));
+            id = g ? _tvPick(ev, g.getAttribute('data-id')) : (lab ? lab.getAttribute('data-label-for') : _hitRow(ev));
         }
         _release();
         if (!inDraw) return;
@@ -2541,7 +2802,7 @@
         '#wsb_root .wsb-cmdin{display:flex;gap:8px;align-items:stretch}#wsb_root .wsb-cmdin .wsb-in{flex:1 1 auto;min-width:0;font-size:14px;padding:9px 11px}',
         '#wsb_root .wsb-in{font:inherit;font-size:13px;color:var(--text);background:var(--bg1);border:1px solid var(--border);border-radius:6px;padding:7px 9px;width:100%;min-width:0;box-sizing:border-box}',
         '#wsb_root .wsb-in[aria-invalid="true"]{border-color:var(--red)}',
-        '#wsb_root .wsb-cmd-on{font-size:11.5px;color:var(--text3);margin-top:6px}',
+        '#wsb_root .wsb-cmd-on{font-size:11.5px;color:var(--text3);margin-top:6px}#wsb_root .wsb-strl{display:flex;flex-wrap:wrap;gap:6px;margin:6px 0 2px}#wsb_root .wsb-live{font-size:12.5px;line-height:1.45;margin:0 0 4px}',
         '#wsb_root .wsb-chips{display:flex;flex-wrap:wrap;gap:6px;margin-top:8px}#wsb_root .wsb-chip{font-weight:500;font-size:11.5px;color:var(--text2);background:var(--bg1);border-radius:14px;padding:4px 10px}',
         '#wsb_root .wsb-pv{margin-top:8px;border-top:1px solid var(--border);padding-top:8px;font-size:12.5px}#wsb_root .wsb-pv-h{font-weight:700;color:var(--text2);margin-bottom:4px}',
         '#wsb_root .wsb-pv-l{margin:0;padding-left:18px;color:var(--text)}#wsb_root .wsb-pv-l li{margin:2px 0}#wsb_root .wsb-pv-note{color:var(--text2)}#wsb_root .wsb-pv-ask{color:var(--yellow);font-weight:600}#wsb_root .wsb-pv-error{color:var(--red)}',
@@ -2633,7 +2894,7 @@
         // a phone in the views without a drawing: one row, the rest behind the button with the dots (review phone-12)
         '@media (max-width:760px){#wsb_root .wsb-ed:not([data-view="drawing"]):not(.wsb-more-on):not(.wsb-full) .wsb-tb .wsb-g1{display:none!important}#wsb_root .wsb-ed:not([data-view="drawing"]) .wsb-tab{padding-left:6px;padding-right:6px}}',
         // fingers: controls of 40 px (review phone-10). The zoom steps go behind the dots on a phone (two fingers zoom the drawing)
-        '@media (pointer:coarse){#wsb_root .wsb-tb :is(.wsb-btn,.wsb-tab),#wsb_root .wsb-btn,#wsb_root .wsb-chip,#wsb_root .wsb-lnk,#wsb_root .wsb-exp{min-height:40px;box-sizing:border-box}#wsb_root .wsb-tb .wsb-btn,#wsb_root .wsb-lnk,#wsb_root .wsb-hbtn,#wsb_root .wsb-cmdin .wsb-btn{min-width:40px}#wsb_root .wsb-cmdin .wsb-btn{flex:none}#wsb_root .wsb-hbtn{min-height:40px}#wsb_root .wsb-tb summary.wsb-btn{display:inline-flex;align-items:center;justify-content:center;box-sizing:border-box}#wsb_root .wsb-chip{border-radius:20px}#wsb_root .wsb-det>summary{padding:13px 0}#wsb_root .wsb-fits .wsb-lk,#wsb_root .wsb-ck .wsb-lk{padding:13px 0;min-width:40px}#wsb_root .wsb-ck .wsb-lk+.wsb-dis,#wsb_root .wsb-ck .wsb-dis{margin:0}}',
+        '@media (pointer:coarse){#wsb_root .wsb-tb :is(.wsb-btn,.wsb-tab),#wsb_root .wsb-btn,#wsb_root .wsb-chip,#wsb_root .wsb-lnk,#wsb_root .wsb-exp,#wsb_root .wsb-cmd-on .wsb-lk{min-height:40px;box-sizing:border-box}#wsb_root .wsb-tb .wsb-btn,#wsb_root .wsb-lnk,#wsb_root .wsb-hbtn,#wsb_root .wsb-cmdin .wsb-btn{min-width:40px}#wsb_root .wsb-cmdin .wsb-btn{flex:none}#wsb_root .wsb-hbtn{min-height:40px}#wsb_root .wsb-tb summary.wsb-btn{display:inline-flex;align-items:center;justify-content:center;box-sizing:border-box}#wsb_root .wsb-chip{border-radius:20px}#wsb_root .wsb-det>summary{padding:13px 0}#wsb_root .wsb-fits .wsb-lk,#wsb_root .wsb-ck .wsb-lk{padding:13px 0;min-width:40px}#wsb_root .wsb-ck .wsb-lk+.wsb-dis,#wsb_root .wsb-ck .wsb-dis{margin:0}}',
         '@media (pointer:coarse) and (max-width:760px){#wsb_root .wsb-tb .wsb-seg{padding:1px}#wsb_root .wsb-ed:not(.wsb-more-on) .wsb-tb :is([data-act="zoomin"],[data-act="zoomout"]){display:none}}',
         // in a low window the toolbar scrolls away with the page: stuck to the top it would cover the page area
         '@media (max-height:520px){#wsb_root .wsb-tb,#wsb_root .wsb-ed.wsb-full .wsb-tb,#wsb_root .wsb-msg.wsb-msg-s{position:static}#wsb_root .wsb-side,#wsb_root .wsb-rail{position:static;max-height:none}#wsb_root .wsb-railb{display:inline-block!important}#wsb_root .wsb-ed:not(.wsb-rail-on) .wsb-rail{display:none!important}}'
@@ -2692,7 +2953,7 @@
     function render(body) {
         ST.renders++;
         ST.drag = null; ST.pend = null; ST.pv = false; ST.dlg = null; ST.mounted = []; ST.eat = false; ST.lay = null; ST.down = false; ST.later = false; ST.msgLater = false;
-        ST.noteLater = null; ST.armNew = null; ST.tabSid = null; ST.full = false; ST.ctx2 = null; ST.cut = null; ST.marks = []; ST.hold = null; ST.pinch = null; ST.histAt = -1; ST.helpOn = false;
+        ST.noteLater = null; ST.armNew = null; ST.tabSid = null; ST.full = false; ST.ctx2 = null; ST.cut = null; ST.marks = []; ST.hold = null; ST.pinch = null; ST.histAt = -1; ST.helpOn = false; ST.strList = false;
         _css();
         if (!_ready()) {
             body.innerHTML = '<div id="wsb_root" data-no-persist><div class="val-error">The Well Schematic Builder is not loaded.</div><div id="wsb_res">' + _notesHtml() + '</div></div>';
@@ -2757,7 +3018,7 @@
             var M = _M();
             return { mounted: !!$('wsb_root'), sid: _sid(M), sel: ST.sel.slice(), view: ST.view, zoom: ST.zoom, fit: ST.fit, theme: _theme(M), undo: ST.undo.length, redo: ST.redo.length,
                      pending: !!ST.pend, dialog: ST.dlg ? ST.dlg.key : null, dragging: !!(ST.drag && ST.drag.on), message: ST.msg ? { text: ST.msg.text, kind: ST.msg.kind } : null,
-                     mode: _isTrue(M) ? 'true' : 'simple', exag: _exag(M), full: ST.full, selMode: ST.selMode, probe: ST.probe, marks: ST.marks.map(function (m) { return { md: m.md, text: m.text }; }), cut: ST.cut ? { sid: ST.cut.sid, md: ST.cut.md, ids: ST.cut.ids.slice() } : null, menu: ST.ctx2 ? ST.ctx2.id : null,
+                     mode: _isTrue(M) ? 'true' : 'simple', exag: _exag(M), full: ST.full, selMode: ST.selMode, probe: ST.probe, marks: ST.marks.map(function (m) { return { md: m.md, text: m.text }; }), cut: ST.cut && !ST.cut.inner ? { sid: ST.cut.sid, md: ST.cut.md, ids: ST.cut.ids.slice() } : null, menu: ST.ctx2 ? ST.ctx2.id : null,
                      views: _views().map(function (v) { return v.name; }), modules: ST.mounted.map(function (x) { return x.key; }) };
         },
         model: function () { return _M(); },
