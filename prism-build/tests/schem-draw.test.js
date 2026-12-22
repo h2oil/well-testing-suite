@@ -224,7 +224,8 @@ module.exports = [
       assert.ok((pk.x0 + pk.x1) / 2 > L.cols.well.x0 && (pk.x0 + pk.x1) / 2 < L.cols.well.x1, 'inside the well column');
       // labels: tools, the formation tops, the perforation, the plug and the mark; sorted by depth; no overlap; inside the label column
       // (2026-12-21 wave-0 review: the formation tops f24 / f25 are named too, WSB-M8)
-      assert.deepStrictEqual(plain(L.labels).map((l) => l.id), ['r13', 'r15', 'r17', 'r19', 'r20', 'r21', 'm26', 'r9', 'f24', 'f25', 'p22', 'k23', 'r11']);
+      // (wave 1, L3a) the two casing float shoes are named once, in the shoe column, in mode 'tools'
+      assert.deepStrictEqual(plain(L.labels).map((l) => l.id), ['r13', 'r15', 'r17', 'r19', 'r20', 'r21', 'm26', 'f24', 'f25', 'p22', 'k23']);
       L.labels.forEach((l, i) => { assert.ok(l.x >= L.cols.labels.x0 && l.x < L.cols.labels.x1, 'label ' + l.id + ' in its column'); if (i) assert.ok(l.y - L.labels[i - 1].y >= 26 - 1e-9, 'labels ' + L.labels[i - 1].id + ' / ' + l.id + ' do not overlap'); });
       assert.strictEqual(L.labels[2].text, 'Production packer'); assert.strictEqual(L.labels[2].text2, '7,512.00 ft', 'the depth through the number format');
       const ids = (o) => plain(D.layout(A, null, o).labels).map((l) => l.id);
@@ -239,7 +240,7 @@ module.exports = [
       // column switches and the view fallbacks
       assert.strictEqual(D.layout(A, null, { rock: false }).cols.rock.x1 - D.layout(A, null, { rock: false }).cols.rock.x0, 0); assert.strictEqual(D.layout(A, null, { shoes: false }).cols.shoes.x1 - D.layout(A, null, { shoes: false }).cols.shoes.x0, 0);
       const V = JSON.parse(JSON.stringify(FX.FIX.wellA)); V.view.labels = 'off'; V.view.rock = false; const LV = D.layout(V, null, {});
-      assert.deepStrictEqual(plain(LV.labels), []); assert.strictEqual(LV.cols.rock.x1 - LV.cols.rock.x0, 0); assert.strictEqual(D.layout(V, null, { labels: 'tools' }).labels.length, 11, 'an option overrides the view');
+      assert.deepStrictEqual(plain(LV.labels), []); assert.strictEqual(LV.cols.rock.x1 - LV.cols.rock.x0, 0); assert.strictEqual(D.layout(V, null, { labels: 'tools' }).labels.length, 9, 'an option overrides the view');
       assert.ok(D.layout(A, null, { width: 900 }).width >= 900 - 1e-9); assert.ok(D.layout(A, null, { compact: true }).width < L.width, 'compact is narrower');
       // more labels than room. Without a height the picture grows (40 labels, in order, no overlap). With a height in 'fit' (2026-12-21
       // wave-0 review M2 / WSB-B3) every label stays inside the picture: the second lines go first, then labels, and a last line counts them
@@ -367,9 +368,9 @@ module.exports = [
         LN.items.forEach((it) => assert.ok(it.x0 >= -1e-9 && it.x1 <= LN.width + 1e-9, what + ': ' + it.type + ' ' + it.id + ' inside'));
         LN.labels.forEach((l) => assert.ok(l.x >= LN.cols.labels.x0 && l.x < LN.cols.labels.x1, what + ': label ' + l.id + ' in its column'));
         assert.strictEqual(LN.cols.shoes.x1 - LN.cols.shoes.x0, 0, what + ': no shoe column'); assert.strictEqual(LN.labels.filter((l) => l.type === 'shoe').length, 4, what + ': the four shoes are named');
-        // a thin ruler that still holds its deepest value ("10,400" at 10 px: 6 characters), room for labels
+        // a thin ruler that still holds its deepest value ("10,400" at 10 px: 6 characters, 2 px clear of the edge), room for labels
         const rw = LN.cols.ruler.x1 - LN.cols.ruler.x0, deep = texts(SN.svg).filter((t) => /^[\d,]+$/.test(t)).reduce((m, t) => Math.max(m, t.length), 0);
-        assert.ok(rw <= 48 && rw >= deep * 10 * 0.58 + 12 && LN.cols.labels.x1 - LN.cols.labels.x0 >= 90, what + ': thin ruler (' + rw + ' px for ' + deep + ' characters), room for labels'); clean(assert, SN.svg, what);
+        assert.ok(rw <= 50 && rw >= deep * 10 * 0.58 + 12 && LN.cols.labels.x1 - LN.cols.labels.x0 >= 90, what + ': thin ruler (' + rw + ' px for ' + deep + ' characters), room for labels'); clean(assert, SN.svg, what);
       }));
       assert.ok(D.layout(A, null, { width: 480 }).cols.shoes.x1 > D.layout(A, null, { width: 480 }).cols.shoes.x0, '480 px and wider: the shoe column is back');
       // a tubing string with no casing around it is drawn as a pipe (at most 1 / 2.4 of the well column), not as two bars at the edges
