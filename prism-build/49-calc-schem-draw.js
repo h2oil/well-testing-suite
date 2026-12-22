@@ -957,8 +957,13 @@
                 var tri = (l.removed || (_isObj(o.diff) && (_arr(o.diff.added).indexOf(l.id) !== -1 || _arr(o.diff.changed).indexOf(l.id) !== -1))) && l.type === 'row' ? fs + 2 : 0;
                 var codeW = l.code ? Math.ceil(l.code.length * fs * 0.62) + 5 : 0, maxChars = Math.max(6, Math.floor((Q.labelsW - 16 - codeW - tri) / (fs * 0.56)));
                 l.lx = cols.labels.x0 + 12 + tri; l.codeW = codeW; l.tri = tri; l.full = l.text; l.text = _fitText(l.text, maxChars);
-                var max2 = Math.max(6, Math.floor((Q.labelsW - 16 - tri) / ((fs - 1) * 0.6)));     // the second line, one size smaller, digits wide
-                if (l.text2.length > max2) l.text2 = l.text2.slice(0, max2 - 1) + '\u2026';
+                var max2 = Math.max(6, Math.floor((Q.labelsW - 13 - tri) / ((fs - 1) * 0.55)));     // the second line, one size smaller: cut only when it would pass the column edge
+                if (l.text2.length > max2) {
+                    // a depth range too long for the column: the unit once, after both depths ('7,330.98–7,430.98 ft'), before any cut
+                    var rg = /^(.+?) (\S+) to (.+?) (\S+)((?: TVD)?)$/.exec(l.text2);
+                    if (rg && rg[2] === rg[4]) l.text2 = rg[1] + '\u2013' + rg[3] + ' ' + rg[2] + rg[5];
+                    if (l.text2.length > max2) l.text2 = l.text2.slice(0, max2 - 1) + '\u2026';
+                }
             });
         }
         var H = Math.max(height, PAD_T + 60);

@@ -316,7 +316,7 @@ module.exports = [
       const head = LX.texts(r.svg, 11).filter((t) => /data-head/.test(r.svg) && t.t === 'Depth to scale')[0];
       const first = Math.min(...[...LX.groups(r.svg, /data-part="labels"/)[0].body.matchAll(/<text x="[^"]*" y="([^"]*)"/g)].map((m) => +m[1]));
       assert.ok(head, 'the true-scale heading is drawn');
-      assert.ok(first - 11 * 0.75 >= head.y + 2, 'the first label (baseline ' + first + ') clears the heading (baseline ' + head.y + ')');
+      assert.ok(first - 11 * 0.75 >= head.y + 4, 'the first label (baseline ' + first + ') clears the heading (baseline ' + head.y + ')');
     }
   }
 ];
