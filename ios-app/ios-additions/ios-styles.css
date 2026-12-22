@@ -412,4 +412,15 @@
         /* 15. 6.0 Well Schematic Builder (49-calc-schem.js, #wsb_root). The toolbar menus are <details> with a <summary> button (not a
               <button>, so the generic 44 pt rule above does not reach them): 44 pt targets for the File menu and any module menu. */
         html.ios-app #wsb_root .wsb-menu > summary { min-height: 44px; display: inline-flex; align-items: center; box-sizing: border-box; }
+        /* full screen of the drawing: a fixed layer, so it keeps clear of the notch, the rounded corners and the home indicator */
+        html.ios-app #wsb_root .wsb-ed.wsb-full {
+            padding: max(8px, calc(4px + env(safe-area-inset-top))) max(12px, calc(4px + env(safe-area-inset-right)))
+                     max(8px, calc(4px + env(safe-area-inset-bottom))) max(12px, calc(4px + env(safe-area-inset-left)));
+        }
+        /* the handle of the selected row and the row menu: finger-sized */
+        html.ios-app #wsb_root .wsb-hbtn { min-width: 44px; min-height: 44px; font-size: 18px; }
+        html.ios-app #wsb_root .wsb-ctx .wsb-item,
+        html.ios-app #wsb_root .wsb-pop .wsb-item { min-height: 44px; }
+        html.ios-app #wsb_root .wsb-vc { min-height: 40px; }
+        html.ios-app #wsb_root .wsb-vr select { font-size: 16px; }
         /* end of section 15 */

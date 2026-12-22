@@ -42,6 +42,8 @@ const path = require('path');
 const FX = require('./_schem-shapes.js');
 
 const WP = 'WSB-W0';
+// the modules of the other page lanes take the place of the shell's own small panels and dialogs: the tests of those load without them
+const ALONE = { sourceOverrides: ['ui-lib', 'ui-row', 'ui-tally', 'ui-well', 'ui-sheet', 'ui-shop'].reduce((o, k) => { o['49-calc-schem-' + k + '.js'] = null; return o; }, {}) };
 const KEY = FX.STORE.KEY;
 const FT = 0.3048;
 const HOSTILE = '<img src=x onerror=alert(1)>';
@@ -62,6 +64,7 @@ function sample(app, k) {
   const b = app.find('#wsb_tb_menus [data-act="sample"][data-v="' + k + '"]');
   if (!b) throw new Error('no sample item ' + k);
   app.click(b); app.flush(50);
+  if (/^Press again to replace/.test(b.textContent)) { app.click(b); app.flush(50); }      // over a schematic with own work it asks once
 }
 function type(app, text) { const el = app.el('wsb_cmd'); app.input(el, text, { change: false }); app.key(el, 'Enter'); app.flush(10); }
 function enter(app) { app.key(app.el('wsb_cmd'), 'Enter'); app.flush(10); }
@@ -139,6 +142,7 @@ module.exports = [
   {
     name: 'SP2 first open, empty storage: one render + one calc, WTS_state.schematic, nothing stored; editor / command box / drawing markup; Notes; editor clicks write no record; no timer',
     wp: WP,
+    opts: ALONE,
     run(app, assert) {
       const W = app.win;
       open(app);
@@ -470,6 +474,7 @@ module.exports = [
   {
     name: 'SP11 WTS_schem_ext host: side / view / dialog / menu slots, unknown slot ignored; html / bind / render / act / onModel; api keys = fixture EXT_API / EXT_UI',
     wp: WP,
+    opts: ALONE,
     run(app, assert) {
       const W = app.win, X = W.WTS_schem_ext;
       const calls = { html: 0, bind: [], render: [], act: [], onModel: [], api: null };
@@ -496,7 +501,9 @@ module.exports = [
       assert.strictEqual(app.el('zbad_p'), null, 'an unknown slot is ignored');
       const api = calls.api;
       // 2026-12-21 wave-0 review: EXT_API.w0 gained mdAt and dropAt (fixture D-n)
-      assert.deepStrictEqual(Object.keys(api).sort(), FX.EXT_API.w0.slice().sort(), 'api keys = EXT_API.w0');
+      // 2026-12-22 lane P1: the shell adds names (plan section 15 allows it) and keeps every frozen one
+      assert.deepStrictEqual(FX.EXT_API.w0.filter((k) => !(k in api)), [], 'every key of EXT_API.w0');
+      assert.deepStrictEqual(Object.keys(api).filter((k) => !FX.EXT_API.w0.includes(k)).sort(), ['checks', 'drag', 'fill', 'mode', 'openRow', 'reveal'], 'and the names P1 added');
       assert.deepStrictEqual(Object.keys(api.ui).sort(), FX.EXT_UI.slice().sort(), 'api.ui keys = EXT_UI');
       assert.strictEqual(api.fmt, W.WTS_schem_fmt); assert.strictEqual(api.lib, W.WTS_schem_lib);
       app.click(sec.querySelector('[data-act="ping"]')); app.flush(10);
@@ -667,6 +674,7 @@ module.exports = [
   {
     name: 'SP14 row panel: untagged text cells converted only when edited (Metric length and OD exact), a bad length refused; Move up / down, Duplicate, Delete, Move to depth',
     wp: WP,
+    opts: ALONE,
     run(app, assert) {
       const W = app.win, S = W.WTS_schem;
       W.WTS_units.setSystem('metric');
@@ -848,7 +856,8 @@ module.exports = [
       const css = app.el('wsb_css').textContent;
       assert.ok(/@media \(max-width:760px\)\{[^@]*\.wsb-main[^{]*\{grid-template-columns:minmax\(0,1fr\)\}/.test(css), 'one column below 760 px');
       assert.ok(/\.wsb-tb\{position:sticky;/.test(css), 'sticky toolbar');
-      assert.ok(!/position:fixed/.test(css), 'no fixed overlay (no iOS safe-area rule needed)');
+      // 2026-12-22 lane P1: full screen is the one fixed layer; its safe-area rule is checked in schem-p1-canvas
+      assert.strictEqual((css.match(/position:fixed/g) || []).length, 1, 'one fixed layer'); assert.ok(/\.wsb-ed\.wsb-full\{position:fixed;/.test(css), 'full screen');
       assert.ok(/@media \(max-width:760px\)\{[^@]*\.wsb-tx\{display:none\}/.test(css), 'short toolbar labels on a phone');
       const wraps = app.findAll('#wsb_root table').map((t) => t.closest('.wsb-tw'));
       assert.ok(wraps.length >= 2 && wraps.every((w) => w && w.hasAttribute('data-no-stack')), 'every table sits in a data-no-stack wrapper');
@@ -861,6 +870,7 @@ module.exports = [
   {
     name: 'SP16 the wave-0 review: chips from the active string, command line class, File menu and New twice, refusals under the field, report fixes',
     wp: WP,
+    opts: ALONE,
     opts: { globals: XMLS },
     run(app, assert) {
       const W = app.win, S = W.WTS_schem, REPO = path.resolve(__dirname, '..', '..');
@@ -947,7 +957,8 @@ module.exports = [
       assert.deepStrictEqual(app.findAll('#wsb_res .rbox-title').map((x) => x.textContent).filter((t) => /^String tally/.test(t)), ['String tally \u2014 Tubing', 'String tally \u2014 Tubing (2)'], 'two strings of one name are told apart');
       // the figure: at its own size, at most 680 px high (one PDF page with the report header)
       ['a1', 'b2'].forEach((k) => { sample(app, k); const svg = app.find('#wsb_res .wsb-fig svg'); assert.ok(+svg.getAttribute('height') <= 680 && +svg.getAttribute('width') <= 640, k + ': ' + svg.getAttribute('width') + ' x ' + svg.getAttribute('height')); });
-      assert.ok(/\.wsb-fig svg\{display:block;margin:0 auto/.test(css) && !/\.wsb-fig svg\{[^}]*max-width/.test(css), 'the figure is not shrunk to the column');
+      // 2026-12-22 lane P1: the figure fits the screen (max-width 100 %); on a phone it is laid out 480 px wide, so its text stays readable
+      assert.ok(/\.wsb-fig svg\{display:block;margin:0 auto;[^}]*max-width:100%;height:auto\}/.test(css), 'the figure fits the column');
       // the iOS rule for the menu buttons (a summary is not a button)
       const ios = fs.readFileSync(path.join(REPO, 'ios-app', 'ios-additions', 'ios-styles.css'), 'utf8');
       assert.ok(/html\.ios-app #wsb_root \.wsb-menu > summary \{ min-height: 44px;/.test(ios), 'the iOS 44 pt menu rule');
