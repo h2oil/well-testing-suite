@@ -570,11 +570,12 @@
         var wantLabels = labelsMode !== 'off' ? (narrow ? 120 : (compact ? 140 : 180)) : 0, minLabels = wantLabels ? (narrow ? 90 : 100) : 0;
         var W = _fin(o.width) && o.width > 0 ? o.width : null;
         // a compact figure keeps the well and its labels: the rail columns that do not fit go (TVD ruler, row numbers, shoe column)
+        var shoesCol = true;
         if (compact && W !== null && !narrow) {
             var room = function () { return W - mdW - tvdW - rockW - shoesW - numW - grpW - wantLabels; };
             if (room() < 150 && tvdW) { tvdW = 0; showTvd = false; }
             if (room() < 150 && numW) { numW = 0; showNums = false; }
-            if (room() < 150 && shoesW) { shoesW = 0; }
+            if (room() < 150 && shoesW) { shoesW = 0; shoesCol = false; }
         }
         var fixedW = mdW + tvdW + rockW + shoesW + numW + grpW;
         var wellWant = W !== null ? Math.max(narrow ? 60 : 100, Math.min(280, W - fixedW - wantLabels)) : (compact ? 170 : 210);
@@ -585,7 +586,7 @@
         var cx = cols.well.x0 + numW + rad.width / 2, lo = _laneOff(I, rad.rOfS, rad.gap);
         I.tubing.forEach(function (S) { S.dx = _own(lo.off, S.lane) ? lo.off[S.lane] : 0; });
         var Q = { I: I, F: F, fs: fs, narrow: narrow, compact: compact, fit: _view(M, o, 'scale', 'fit') !== 'true', tv: tv, rad: rad, cols: cols, width: x, cx: cx, numW: numW, grpW: grpW,
-                  showRock: showRock, showShoes: showShoes && !narrow, shoesAny: showShoes, showTvd: showTvd, tvdW: tvdW, showNums: showNums, numSid: numSid, groups: groups, barriers: barriers,
+                  showRock: showRock, showShoes: showShoes && !narrow && shoesCol, shoesAny: showShoes, showTvd: showTvd, tvdW: tvdW, showNums: showNums, numSid: numSid, groups: groups, barriers: barriers,
                   labelsMode: labelsMode, labelsW: labelsW, laneGap: rad.gap };
         Q.rowMin = function (S, r) { return _minBand(r.sym, rad.rOfS(S)(r.od)); };
         Q.rowFloor = function (S, r) { return _floorBand(r.sym); };
@@ -900,9 +901,13 @@
         });
         if (labelsMode !== 'off' && Q.labelsW > 0) {
             var two = line2 !== 'none', casSid = {};
-            // in mode 'tools' a casing shoe is named once, in the shoe column, when that column is drawn
+            // in mode 'tools' a casing shoe is named once, by the shoe column (or by a shoe label here when there is no column), unless the
+            // shoe row is selected or marked by a revision (its label then carries the outline colour or the triangle)
             I.casing.forEach(function (S) { casSid[S.id] = 1; });
-            var shoeTwice = function (it) { return labelsMode === 'tools' && Q.showShoes && _own(casSid, it.sid) && it.r.sym === 'shoe'; };
+            var marked = {};
+            _arr(o.sel).forEach(function (id) { marked[String(id)] = 1; });
+            if (_isObj(o.diff)) _arr(o.diff.added).concat(_arr(o.diff.changed)).forEach(function (id) { marked[String(id)] = 1; });
+            var shoeTwice = function (it) { return labelsMode === 'tools' && Q.shoesAny && _own(casSid, it.sid) && it.r.sym === 'shoe' && !marked[it.id]; };
             items.forEach(function (it) {
                 if (it.type === 'row' && (labelsMode === 'all' || !it.pipe) && !shoeTwice(it)) {
                     var t2 = (line2 === 'size' && !it.r.sized) ? '' : second(it);
@@ -914,7 +919,7 @@
                 else if (it.type === 'form') labels.push({ id: it.id, sid: null, type: 'form', y: it.y0, x: cols.well.x1 - 2, text: String(it.name || 'Formation'), text2: two ? _dTxt(F, tv, line2, it.top) : '', pr: 1, code: '' });   // formation tops are named
             });
             removed.forEach(function (x) { var y = mp.yOf(x.md); labels.push({ id: x.id, sid: x.sid, type: 'row', y: y, x: cx0 + rad.rOf(I.tubing.length ? I.tubing[0].od : 3), text: x.name, text2: two ? _dTxt(F, tv, line2, x.md) : '', pr: 3, code: '', removed: true }); });
-            if (Q.shoesAny && Q.narrow) {                // the narrow layout has no shoe column: the shoes are named here, from the right wall
+            if (Q.shoesAny && !Q.showShoes) {            // no shoe column (narrow, or a compact figure without room): the shoes are named here
                 I.casing.forEach(function (S) {
                     if (!S.rows.length) return;
                     var g = _segAt(S, S.bot), sz = S.rows[S.rows.length - 1].sized || S.sized;
@@ -1221,7 +1226,8 @@
         // the texts in place left of the well never overlap: the reference labels are placed first (above their line, else below it), then
         // the captions of the surface parts (anywhere within their part's height), then the row numbers and the shoe labels (left out / moved down)
         var taken = [], fsr = fs - 1, leftX = cols.ruler.x1 + 2;
-        var tw = function (t, f) { return String(t).length * f * 0.56; }, box = function (xr, base, t, f) { return { x0: xr - tw(t, f), x1: xr, y0: base - f * 0.82, y1: base + 2 }; };
+        // the boxes hold the real glyphs (a browser measures sans-serif text at up to ≈ 0.6 em per character, ascent ≈ 0.95 em, descent ≈ 0.28 em)
+        var tw = function (t, f) { return String(t).length * f * 0.6; }, box = function (xr, base, t, f) { return { x0: xr - tw(t, f), x1: xr, y0: base - f * 0.95, y1: base + f * 0.28 }; };
         var hit = function (b) { for (var q = 0; q < taken.length; q++) { var c = taken[q]; if (b.x0 < c.x1 && b.x1 > c.x0 && b.y0 < c.y1 && b.y1 > c.y0) return true; } return false; };
         var stackReach = function (y0, y1) { var w = 0; Q.stack.list.forEach(function (e) { if (e.y0 < y1 && e.y1 > y0) w = Math.max(w, e.reachL); }); return w; };
         var R0 = _isObj(M) && _isObj(M.ref) ? M.ref : {}, datum = (typeof R0.datum === 'string' && R0.datum) ? R0.datum : '', refTxt = [];
@@ -1317,7 +1323,7 @@
             out.push('<g data-part="shoes">');
             sl.forEach(function (s) {
                 var y = Math.max(s.y, prevY + 2 * fs + 4), g = _segAt(s.S, s.S.bot), sz = s.S.rows[s.S.rows.length - 1].sized || s.S.sized, nm = (sz ? F.sizeName(g.od) + ' ' : '') + 'shoe';
-                var dt = _dTxt(F, Q.tv, L.line2, s.S.bot), sb = function (yy) { return { x0: sx - Math.max(tw(nm, fs), tw(dt, fsr)), x1: sx, y0: yy - 2 - fs * 0.82, y1: yy + fs + 1 }; };
+                var dt = _dTxt(F, Q.tv, L.line2, s.S.bot), sb = function (yy) { return { x0: sx - Math.max(tw(nm, fs), tw(dt, fsr)), x1: sx, y0: yy - 2 - fs * 0.95, y1: yy + fs + 2 }; };
                 for (var k2 = 0; k2 < 30 && hit(sb(y)); k2++) y += 2;
                 prevY = y;
                 out.push(_line(sx + 2, y, cx - rad.rOf(g.od) - 7, s.y, T.faint, 0.7, ' stroke-dasharray="1.5 2"') + _text(sx, y - 2, nm, T.ink, ' text-anchor="end"') + _text(sx, y + fs - 1, dt, T.dim, ' text-anchor="end" font-size="' + (fs - 1) + '"'));

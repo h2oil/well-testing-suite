@@ -229,6 +229,12 @@ module.exports = [
         assert.ok(!new RegExp('data-label-for="' + r.id + '"').test(labels), S.name + ': the shoe is not repeated in the label column');
       }));
       assert.ok(/data-part="shoes"/.test(s), 'the shoe column names them');
+      const shoe = cas[0].rows.filter((r) => r.kind === 'shoe')[0];
+      const sel = draw('gaslift', { sel: [shoe.id], diff: { changed: [cas[1].rows.filter((r) => r.kind === 'shoe')[0].id], rev: 'C' } }, E).svg;
+      assert.ok(new RegExp('data-label-for="' + shoe.id + '"').test(sel), 'a selected shoe row keeps its label (the selection colour)');
+      assert.ok(/data-rev="1"/.test(sel), 'a changed shoe row keeps its label with the revision triangle');
+      const fig = E.D.layout(M, null, { compact: true, width: 420, height: 600, fmt: E.F });
+      if (fig.cols.shoes.x1 - fig.cols.shoes.x0 === 0) assert.strictEqual(fig.labels.filter((l) => l.type === 'shoe').length, cas.length, 'a compact figure without a shoe column names the shoes in the label column');
       const all = draw('gaslift', { labels: 'all' }, E).svg;
       cas.forEach((S) => S.rows.filter((r) => r.kind === 'shoe').forEach((r) => assert.ok(new RegExp('data-label-for="' + r.id + '"').test(all), S.name + ": mode 'all' labels the shoe row")));
     }
