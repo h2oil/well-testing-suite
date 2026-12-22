@@ -362,7 +362,8 @@ entered, never looked up), drift (rule from the pipe table or a special drift, a
 pressure-test steps, function tests, material, sign-off; states draft → released (locked, Rev A) → revised.
 Print sheet A4 with a QR of record number + revision + fingerprint (`WTS_report.sha256`, first 16 hex). Insert
 into a string as a group. Pictures: ≤ 6 per record, each re-encoded to ≤ 200 kB JPEG, kept in `WTS_store` area
-`schem` with an own project module (`null` when empty, cleared on project New / Open, copied on duplicate).
+`schem` with an own project module (`null` when empty, cleared on project New / Open).
+A copy of a record starts without pictures (they show one physical assembly); a copy of a well keeps them.
 
 ## 12. Gates every lane meets
 
