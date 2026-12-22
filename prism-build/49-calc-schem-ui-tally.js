@@ -765,9 +765,18 @@
         return p;
     }
     // what an insert cannot give a row: its group, and the lines that ended on it
-    function _backOn(M, X, made, ids, o, said, notes) {
+    function _backOn(M, X, made, o, said, notes) {
         var S = _S(), sid = X.t.s.id, now = {}, grp = _bag(), off = [], at = {}, r;
-        made.forEach(function (c, i) { if (c.old && ids[i] && S.find(M, ids[i])) { now[c.old.id] = ids[i]; if (c.old.grp) (grp[c.old.grp] = grp[c.old.grp] || []).push(ids[i]); } });
+        // runs of the same pipe that meet have become one, so a row is found by its depth, not by its number
+        var rows = _str(M, sid).rows, D = S.depths(M, null).byString[sid].rows, d = D.length ? D[0].top : 0, j = 0;
+        made.forEach(function (c) {
+            var L = c.row.lens_ft ? c.row.lens_ft.reduce(function (x, y) { return x + y; }, 0) : c.row.len_ft, mid = d + L / 2;
+            d += L;
+            while (j < D.length - 1 && D[j].bot < mid) j++;
+            if (!c.old || !rows[j] || rows[j].kind !== c.row.kind) return;
+            now[c.old.id] = rows[j].id;
+            if (c.old.grp && Math.abs(rows[j].len_ft - L) <= 1e-6) (grp[c.old.grp] = grp[c.old.grp] || []).push(rows[j].id);
+        });
         Object.keys(grp).forEach(function (g) { r = S.op.group(M, sid, grp[g], g); if (r.ok) M = r.M; });
         X.t.M.lines.forEach(function (l, i) {
             at[l.id] = i;
@@ -826,7 +835,7 @@
         notes = notes.concat(r.notes.filter(function (q) { return X.mode === 'below' || q.code !== 'PUSHED'; })); M = r.M;
         var tag = _str(M, sid).rows.filter(function (q) { return r.sel.indexOf(q.id) !== -1; }).map(function (q) { return q.grp; }).filter(Boolean)[0], sel = r.sel;
         if (tag) { var u = S.op.ungroup(M, sid, tag); if (u.ok) M = u.M; }
-        if (X.mode === 'replace' && s.rows.length) { M = _backOn(M, X, made, r.sel, o, said, notes); said = _lost(gone, F).concat(said); }
+        if (X.mode === 'replace' && s.rows.length) { M = _backOn(M, X, made, o, said, notes); said = _lost(gone, F).concat(said); }
         return { ok: true, M: M, sel: X.mode === 'below' ? sel : [sid], notes: notes, sid: sid, n: rows.length, said: said,
                  label: X.mode === 'below' ? 'Paste ' + _plural(F, rows.length, 'row', 'rows') + ' into ' + _str(M, sid).name : (X.mode === 'new' ? 'New string from a pasted tally (' : 'Replace the rows of ' + _str(M, sid).name + ' by a pasted tally (') + _plural(F, rows.length, 'row', 'rows') + ')' };
     }

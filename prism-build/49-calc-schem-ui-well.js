@@ -705,7 +705,7 @@
         if (!heads && (d === 'comma' || d === 'space') && Object.keys(sizes).filter(function (n) { return +n >= 3; }).length > 1 && !odd.length) odd = data.map(function (r) { return r.n; });
         if (odd.length) out.issues.push((heads ? 'The headings give ' + heads + ' columns, and line ' + odd[0] + ' has ' + full(data.filter(function (r) { return r.n === odd[0]; })[0]) + ' values' : 'The lines do not have the same number of values') +
             (odd.length > 1 && heads ? ' (' + odd.length + ' lines like it)' : '') + ': the columns cannot be told apart.' + (d === 'comma' ? ' A comma inside a number splits it: put such numbers in quotes, or separate the columns with tabs.' : ' Separate the columns with tabs, or leave the heading line out and paste measured depth, inclination and azimuth only.'));
-        else if (heads && data.length && Math.max(col.md, col.inc, col.azi) >= wide && d !== 'space') out.issues.push('The headings give ' + heads + ' columns and the lines have ' + wide + ' values: the columns cannot be told apart.');
+        else if (heads && data.length && Math.max(col.md, col.inc) >= wide && d !== 'space') out.issues.push('The headings give ' + heads + ' columns and the lines have ' + wide + ' values: the columns cannot be told apart.');
         if (out.issues.length) return out;                 // no rows: numbers under the wrong heading must not reach the table
         var cellU = null, tv = [];
         cells.forEach(function (r) {

@@ -138,6 +138,7 @@ module.exports = [
      ['Station Measured Depth (m) Hole Angle Grid Azimuth True Vertical Depth (m) Dogleg Severity\n1 0 0 0 0 0\n2 1000 10 45 995 0.3', 'm'], ['"MD (m)","Inc","Azi"\n"0","0","0"\n"1,000.0","10","45"', 'm'], ['MD (m) Inc Azi\n0 0 N 0 E\n1000 10 N 45 E', 'm']
     ].forEach(([t, u]) => assert.deepStrictEqual(abs(t), want(u), t.split('\n')[0]));
     ['MD (m) Inc Rubbish words Azi\n0 0 0\n1000 10 45', 'MD Inc Azi\n0 0 0\n1000 45', 'MD,Inc,Azi\n0,0,0\n1,050.0,5,45', '0,0,0\n1,050.0,5,45', '1,050.0,5,45\n1,080.0,6,45', '0 0 0\n1 050 5 45'].forEach((t) => { const q = R(t); assert.ok(!q.ok && !q.rows.length && /columns cannot be told apart/.test(q.issues.join()), t + ' ' + JSON.stringify(q)); });
+    ['MD\tInc\tAzi\n0\t0\t\n1000\t0\t', 'MD,Inc,Azi\n0,0,\n1000,0,'].forEach((t) => { const q = R(t); assert.ok(q.ok && q.rows.length === 2 && q.rows.every((x) => x.azi === null), 'an azimuth column with nothing in it: ' + JSON.stringify(q)); });
     r = R('MD (ft)\tInc\tAzi\n0\t0\t0\n9O0\t1\t12O.5'); assert.deepStrictEqual(r.rows[1], { md: null, inc: 1, azi: null, bad: { md: '9O0', azi: '12O.5' } }, 'the text that is no number is kept');
     r = R('MD\tInc\tAzi\n0\t0\t0\n1000\t10\t45', { metric: false, unit: 'm' }); assert.deepStrictEqual(md(r), [0, 1000], 'the unit picked by hand wins');
   } },
