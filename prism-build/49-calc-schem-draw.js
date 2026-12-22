@@ -53,7 +53,8 @@
 //   wellhead with one casing head per casing string hung there; a subsea tree stands on the seabed. Side-by-side strings: the long
 //   (or deepest) one in the centre, the others beside it; a dual packer seals the casing with the second bore at the other string.
 //   A string inside another one's bore is drawn inside it. Lines run beside their string to the end row, one colour per kind, with
-//   protector ticks and a mark where they pass a sealing row (filled when a feed-through is entered, a warning ring when not).
+//   protector ticks and a mark where they pass a sealing row (filled when a feed-through is entered, a warning ring when not); a hanger
+//   at the top of the string is where the lines leave the well, not a row they pass.
 //
 // MARKUP
 //   Every drawn part carries data-wsb="row|casing|perf|plug|form|mark|line" and data-id (rows also data-sid). No onclick. The root
@@ -873,7 +874,7 @@
                 passed.concat([it.r]).forEach(function (r) { var b = byId[S.id + '/' + r.id]; if (!b) return; roMax = Math.max(roMax, b.ro); if (!_seals(r.sym)) ann = Math.min(ann, sideRoom(S, r, sd, b.ro)); });
                 if (!(ann < Infinity)) ann = sideRoom(S, it.r, sd, it.ro);
                 var off = _clamp(Math.max(ann * (0.34 + 0.2 * idx), 3 + 5 * idx), 1, Math.max(ann - 1.5, 1)), xl = it.cx + sd * (roMax + off);
-                passed.forEach(function (r) { if (_seals(r.sym)) { var b = byId[S.id + '/' + r.id]; if (b) feed.push({ y: (b.y0 + b.y1) / 2, ok: r.pen !== '' && r.pen !== '0', id: r.id }); } });
+                passed.forEach(function (r, k) { if (_seals(r.sym) && !(k === 0 && /^hanger/.test(r.sym))) { var b = byId[S.id + '/' + r.id]; if (b) feed.push({ y: (b.y0 + b.y1) / 2, ok: r.pen !== '' && r.pen !== '0', id: r.id }); } });
                 var ch = (_fin(l.ch) && l.ch >= 1) ? Math.min(Math.round(l.ch), 3) : 1, y0 = mp.yOf(S.top);
                 items.push({ type: 'line', id: String(l.id), sid: l.sid, kind: l.kind, name: l.name, x0: xl - 2 - ch, x1: xl + 2 + ch, y0: y0, y1: (it.y0 + it.y1) / 2,
                              xl: xl, sd: sd, toX: it.cx + sd * it.ro, ch: ch, feed: feed, clamp: l.clamp, passed: passed, S: S, dim: !!dim[S.id] });
@@ -898,9 +899,12 @@
             removed.push({ id: String(x.id == null ? '' : x.id), sid: x.sid == null ? null : String(x.sid), name: String(x.name || x.kind || 'Removed row'), md: Math.min(md, I.bot) });
         });
         if (labelsMode !== 'off' && Q.labelsW > 0) {
-            var two = line2 !== 'none';
+            var two = line2 !== 'none', casSid = {};
+            // in mode 'tools' a casing shoe is named once, in the shoe column, when that column is drawn
+            I.casing.forEach(function (S) { casSid[S.id] = 1; });
+            var shoeTwice = function (it) { return labelsMode === 'tools' && Q.showShoes && _own(casSid, it.sid) && it.r.sym === 'shoe'; };
             items.forEach(function (it) {
-                if (it.type === 'row' && (labelsMode === 'all' || !it.pipe)) {
+                if (it.type === 'row' && (labelsMode === 'all' || !it.pipe) && !shoeTwice(it)) {
                     var t2 = (line2 === 'size' && !it.r.sized) ? '' : second(it);
                     labels.push({ id: it.id, sid: it.sid, type: 'row', y: (it.y0 + it.y1) / 2, x: it.x1, text: String(it.r.label || it.r.name || it.kind), text2: t2, pr: it.pipe ? 0 : 3,
                                   code: _own(codes, it.id) && typeof codes[it.id] === 'string' ? codes[it.id] : '', dim: it.dim });
@@ -1047,8 +1051,9 @@
             out.push('</g>');
         }
         // the heading: the depth convention drawn
-        var anyShort = mp.breaks.some(function (b) { return b.short; }), head = Q.fit ? (anyShort ? 'Not to scale \u00b7 long runs shortened' : 'Not to scale') : 'Depth to scale';
-        if (cols.labels.x1 - cols.labels.x0 > 40) out.push(_text(cols.labels.x0 + 12, PAD_T - 10, _fitText(head, Math.max(6, Math.floor((cols.labels.x1 - cols.labels.x0 - 16) / ((fs - 1) * 0.56)))), T.dim, ' font-size="' + (fs - 1) + '" data-head="1"'));
+        var anyShort = mp.breaks.some(function (b) { return b.short; }), heads = Q.fit ? (anyShort ? ['Not to scale \u00b7 long runs shortened', 'Not to scale \u00b7 runs shortened', 'Not to scale (breaks)', 'Not to scale'] : ['Not to scale']) : ['Depth to scale'];
+        var headMax = Math.max(6, Math.floor((cols.labels.x1 - cols.labels.x0 - 16) / ((fs - 1) * 0.56))), head = heads.filter(function (h) { return h.length <= headMax; })[0] || heads[heads.length - 1];
+        if (cols.labels.x1 - cols.labels.x0 > 40) out.push(_text(cols.labels.x0 + 12, PAD_T - 10, _fitText(head, headMax), T.dim, ' font-size="' + (fs - 1) + '" data-head="1"'));
         else out.push(_text(cols.well.x1 - 4, PAD_T - 10, Q.fit ? 'Not to scale' : 'To scale', T.dim, ' text-anchor="end" font-size="' + (fs - 1) + '" data-head="1"'));
         // formations: the rock column and a faint line across the well at each top
         L.items.forEach(function (it) {
