@@ -396,7 +396,7 @@
     function radial(M, o) { var R = _radial(_info(M), o); return { rOf: R.rOf, width: R.width }; }
 
     // ── depth map ──────────────────────────────────────────────────────────────────────────────────────────
-    var PAD_T = 26, PAD_B = 16, TOOL_MIN = 26, PIPE_MIN = 6, PIPE_CAP = 60, TOOL_CAP = 90, PX_PER_FT = 1.6, TRUE_H = 900, RO_CAP = 15;
+    var PAD_T = 26, PAD_B = 16, TOOL_MIN = 26, PIPE_MIN = 6, PIPE_CAP = 60, TOOL_CAP = 90, PX_PER_FT = 1.6, TRUE_H = 900, RO_CAP = 15, STEP_GAP = 16, TOOL_LOW = 0.6;
     // the minimum band of a row that is not pipe: its symbol's smallest legible height on a pipe of half-width ro (the factor capped at
     // RO_CAP / 6, so a casing accessory does not take a hundred pixels); surface keys stand above the datum and keep the plain minimum
     function _minBand(sym, ro) {
@@ -458,8 +458,21 @@
             }
             h = nat;
             if (avail !== null && total > avail) {
-                // shrink the plain intervals first (down to 2 px), then the rows that are not pipe from their preferred band down to their
-                // symbol's own minimum; only when that is still too high does everything shrink
+                // the steps of the casing programme stay apart: between two neighbouring shoes, liner tops, cement tops and surface levels at least
+                // STEP_GAP px, shared by depth over the plain intervals between them (review desktop-02)
+                var keys = [0]; I.casing.forEach(function (S) { if (!S.rows.length) return; keys.push(S.bot); if (S.top > EPS) keys.push(S.top); if (S.toc !== null) keys.push(S.toc); });
+                I.refs.forEach(function (x) { keys.push(x.md); }); if (I.openHole) keys.push(I.openHole.td);
+                keys = keys.filter(function (x) { return _fin(x) && x >= 0 && x <= I.bot + EPS; }).sort(function (a, b) { return a - b; });
+                for (var q = 1; q < keys.length; q++) {
+                    if (keys[q] - keys[q - 1] <= EPS) continue;
+                    var have = 0, plainD = 0;
+                    for (k = 0; k < m; k++) if (bk[k] >= keys[q - 1] - EPS && bk[k + 1] <= keys[q] + EPS) { have += flo[k] * (tool[k] ? TOOL_LOW : 1); if (!tool[k]) plainD += bk[k + 1] - bk[k]; }
+                    if (have < STEP_GAP && plainD > 0) for (k = 0; k < m; k++) if (!tool[k] && bk[k] >= keys[q - 1] - EPS && bk[k + 1] <= keys[q] + EPS) {
+                        flo[k] += (STEP_GAP - have) * (bk[k + 1] - bk[k]) / plainD; if (nat[k] < flo[k]) nat[k] = flo[k];
+                    }
+                }
+                // shrink the plain intervals first (down to 2 px or their share of a step), then the rows that are not pipe from their preferred
+                // band down to their symbol's own minimum, then to TOOL_LOW of it; only when that is still too high does everything shrink
                 var fixed = 0, floor = 0, fixF = 0;
                 for (k = 0; k < m; k++) { if (tool[k]) { fixed += nat[k]; fixF += flo[k]; } else floor += flo[k]; }
                 if (fixed + floor > avail && fixF + floor <= avail) {
@@ -469,13 +482,13 @@
                     var lo = 0, hi = 1, f, sum;
                     for (var it = 0; it < 40; it++) {
                         f = (lo + hi) / 2; sum = fixed;
-                        for (k = 0; k < m; k++) if (!tool[k]) sum += Math.max(Math.min(2, nat[k]), nat[k] * f);
+                        for (k = 0; k < m; k++) if (!tool[k]) sum += Math.max(flo[k], nat[k] * f);
                         if (sum > avail) hi = f; else lo = f;
                     }
-                    h = nat.map(function (x, j) { return tool[j] ? x : Math.max(Math.min(2, x), x * lo); });
+                    h = nat.map(function (x, j) { return tool[j] ? x : Math.max(flo[j], x * lo); });
                 } else {
-                    var g = avail / (fixF + floor);
-                    h = nat.map(function (x, j) { return flo[j] * g; });
+                    var tl = fixF > 0 ? Math.max(TOOL_LOW, Math.min(1, (avail - floor) / fixF)) : 1, g = Math.min(1, avail / (fixF * tl + floor));
+                    h = nat.map(function (x, j) { return flo[j] * (tool[j] ? tl : 1) * g; });
                 }
             }
         }

@@ -251,6 +251,23 @@ module.exports = [
     },
   },
   {
+    name: 'RW15 (desktop-02) on a drawing of limited height the steps of the casing programme stay apart: every sample at the sheet and report sizes',
+    wp: WP, opts: false,
+    run(app, assert) {
+      const E = engines({ files: ALL.concat(['49-calc-schem-sym.js', '49-calc-schem-sym2.js']) }), S = E.S;
+      Object.keys(E.L.SAMPLES).forEach((k) => {
+        const M = E.L.SAMPLES[k].build(), ctx = S.ctxOf(M), D = S.depths(M), at = {};
+        M.strings.filter((s) => s.role === 'casing').forEach((s) => { at[D.byString[s.id].bot] = 1; }); if (M.ref.offshore ? false : M.ref.elev_ft != null && M.ref.gl_ft != null && M.ref.elev_ft > M.ref.gl_ft) at[M.ref.elev_ft - M.ref.gl_ft] = 1;
+        const md = Object.keys(at).map(Number).sort((a, b) => a - b);
+        [[520, 760], [640, 680], [480, 624]].forEach(([width, height]) => {
+          const r = E.D.svg(M, ctx, { width, height, theme: 'paper', scale: 'fit', compact: true, fmt: E.F }), y = md.map((d) => r.map.yOf(d));
+          assert.ok(r.height <= height + 1, k + ': keeps to the height, ' + r.height);
+          for (let i = 1; i < y.length; i++) assert.ok(y[i] - y[i - 1] >= 14, k + ' at ' + width + ' x ' + height + ': ' + md[i - 1] + ' and ' + md[i] + ' ft are ' + (y[i] - y[i - 1]).toFixed(1) + ' px apart');
+        });
+      });
+    },
+  },
+  {
     name: 'RW14 (L-4) a Save made while the picture store loads waits for it; without pictures nothing waits',
     wp: WP,
     async run(app, assert) {
