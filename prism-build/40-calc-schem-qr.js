@@ -16,8 +16,9 @@
 //   path(matrix, quiet) → the SVG path data of the dark modules, one unit per module (a caller that draws its own frame)
 //
 // VERIFICATION
-//   In development every version and level was decoded by an independent reader, at the shortest and the longest payload of each version
-//   and at every payload length up to 300 bytes. The committed test (tests/schem-p5-qr.test.js) reads the symbols back on its own:
+//   In development every version and level was decoded by a separate reader, at the shortest and the longest payload of each version and at
+//   every payload length up to 300 bytes. (Version 23, level L only after one alignment centre in that reader's own table was put right: 78, the
+//   equal spacing the standard uses, not 74.) The committed test (tests/schem-p5-qr.test.js) reads the symbols back on its own:
 //   format and version words, the codeword path, the Reed-Solomon syndromes of every block, and the bytes.
 // ════════════════════════════════════════════════════════════════════
 (function () {

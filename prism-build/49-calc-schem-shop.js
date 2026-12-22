@@ -595,7 +595,8 @@
                 label = P.label || lines[0].text;
                 return _takeRows(b, X, notes);
             }
-            var parts = t.split(/[;\n]|,(?=\s*(?!length|len\b|long)[A-Za-z]|\s*\d{1,2}\s*(?:x\s*)?\s[A-Za-z]{3,})/i).map(function (x) { return x.trim(); }).filter(Boolean);
+            // a comma parts two items when a name follows, or a space and a count; the comma of 3,5 does neither
+            var parts = t.split(/[;\n]|,(?=\s*(?!length|len\b|long)[A-Za-z]|\s+\d{1,2}\s*(?:x\s*)?\s[A-Za-z]{3,})/i).map(function (x) { return x.trim(); }).filter(Boolean);
             for (var i = 0; i < parts.length; i++) {
                 var it = _item(parts[i]); if (it.err) return no(it.err);
                 for (var k = 0; k < it.n; k++) { var q = _add(b, it.row, null); if (q.ok === false) return q; }

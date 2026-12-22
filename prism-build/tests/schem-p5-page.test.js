@@ -33,7 +33,7 @@ module.exports = [
     say(app, 'blorp'); assert.ok(/no item called/.test(app.el('wsb_sh_pv').textContent)); P(app).undo(); app.flush(20); assert.strictEqual(rec(app).rows.length, 0); P(app).undo(); app.flush(20); assert.strictEqual(raw(app), null); assert.ok(/No assembly records yet/.test(view(app).textContent), 'the editor of a record that is gone closes');
     assert.deepStrictEqual(Array.from(Object.keys(app.win.localStorage)).filter((k) => /schem|shop/.test(k)), []); errs(app, assert);
   } },
-  { name: 'SU2 fields in Metric and with the decimal comma, refusals, selects after an undo', wp: 'WSB-P5', run(app, assert) {
+  { name: 'SU2 fields in Metric, refusals, selects after an undo', wp: 'WSB-P5', run(app, assert) {
     open(app); make(app); const id = rec(app).rows[0].id, row = () => rec(app).rows[0];
     set(app, 'row|' + id + '|meas_ft|length', '3 m'); assert.ok(Math.abs(row().meas_ft - 3 / FT) < 1e-12);
     app.win.WTS_units.setSystem('metric'); app.flush(50); set(app, 'row|' + id + '|len_ft|length', '3.05'); assert.strictEqual(row().len_ft, 3.05 / FT);
@@ -42,6 +42,15 @@ module.exports = [
     act(app, 'pane', 'drifted'); set(app, 'drift||special_in|size', '70'); assert.ok(Math.abs(rec(app).drift.special_in - 70 / 25.4) < 1e-9);
     app.input(fld(app, 'drift||result|text'), 'pass'); app.flush(20); assert.strictEqual(rec(app).drift.result, 'pass'); P(app).undo(); app.flush(20); assert.strictEqual(rec(app).drift.result, ''); assert.strictEqual(fld(app, 'drift||result|text').value, '');
     act(app, 'pane', 'items'); set(app, 'row|' + id + '|meas_ft|length', ''); assert.strictEqual(row().meas_ft, undefined); set(app, 'row|' + id + '|len_ft|length', ''); assert.strictEqual(row().len_ft, 3.05 / FT); errs(app, assert);
+  } },
+  { name: 'SU2b the decimal comma: fields and typed items', wp: 'WSB-P5', run(app, assert) {
+    const W = app.win; open(app); W.WTS_units.setSystem('metric'); W.WTS_a11y.decimalComma(true); app.flush(50); assert.strictEqual(W.WTS_schem_fmt.dc(), true); act(app, 'new');
+    const m = (r) => +(r.len_ft * FT).toFixed(9), t = (x) => { say(app, x); app.key(app.el('wsb_sh_cmd'), 'Enter'); app.flush(20); return plain(rec(app).rows.map((r) => [r.kind, r.lenNom ? null : m(r)])); };
+    assert.deepStrictEqual(t('pup joint 3,5 m; landing nipple'), [['pup', 3.5], ['nipple', null]]); P(app).undo(); app.flush(20);
+    assert.deepStrictEqual(t('2 pup joint 1,5 m, sliding sleeve'), [['pup', 1.5], ['pup', 1.5], ['sleeve', null]]); P(app).undo(); app.flush(20);
+    assert.deepStrictEqual(t('pup joint 3,5 metres, 2 landing nipple, pup joint, length 2,25 m'), [['pup', 3.5], ['nipple', null], ['nipple', null], ['pup', 2.25]]);
+    const id = rec(app).rows[0].id; assert.strictEqual(fld(app, 'row|' + id + '|len_ft|length').value, '3,5'); set(app, 'row|' + id + '|meas_ft|length', '3,05'); assert.strictEqual(rec(app).rows[0].meas_ft, 3.05 / FT); assert.ok(/0,45/.test(view(app).textContent)); set(app, 'row|' + id + '|meas_ft|length', '3.05'); assert.strictEqual(rec(app).rows[0].meas_ft, 3.05 / FT, 'refused or read the same, never 305');
+    act(app, 'pane', 'tested'); act(app, 'tadd'); set(app, 'rec||lim_pct|num', '1,5'); assert.strictEqual(rec(app).lim_pct, 1.5); assert.strictEqual(fld(app, 'rec||lim_pct|num').value, '1,5'); errs(app, assert);
   } },
   { name: 'SU3 release, lock, journal, viewing a release, delete asks', wp: 'WSB-P5', run(app, assert) {
     open(app); make(app); const n0 = app.win.WTS_audit.list({ kind: 'well' }).length; act(app, 'pane', 'released'); act(app, 'rel'); assert.ok(/who releases/.test(view(app).textContent)); assert.strictEqual(rec(app).state, 'draft');

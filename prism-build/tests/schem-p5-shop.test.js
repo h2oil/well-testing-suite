@@ -33,7 +33,7 @@ module.exports = [
     const f = E.S.normalize(plain(r.M)); assert.deepStrictEqual(plain(f.fixes), []); assert.deepStrictEqual(plain(N.list(f.M)), plain(N.list(r.M)), 'the store keeps a record as it is');
     assert.strictEqual(N.create(E.S.blank(), { rows: Array(61).fill({ kind: 'pup', len_ft: 1 }) }).error.code, 'TOO_BIG');
     assert.strictEqual(N.update(M, 'a99', { name: 'x' }).error.code, 'NO_ROW');
-    const H = plain(E.S.blank()); H.asm = [null, 3, { id: 'a1', no: 'x', name: { a: 1 }, rows: [{ id: '__proto__', kind: 'pup', len_ft: 'NaN', tqApp: 'z', serial: {} }, 7, { kind: '<b>' }], tests: 'no', rels: [{ rev: '<i>', fp: 'zz' }], pics: [{ id: 'http://x' }], state: 'released', pipe: 5, sign: [1], drift: [], next: -4 }, { id: '"><x', rows: [] }];
+    const H = plain(E.S.blank()); H.asm = [null, 3, { id: 'a1', no: 'x', name: { a: 1 }, rows: [{ id: '__proto__', kind: 'pup', len_ft: 'NaN', tqApp: 'z', serial: {} }, 7, { kind: '<b>' }], tests: 'no', rels: [{ rev: '<i>', fp: 'zz' }], pics: [{ id: 'x/../y' }], state: 'released', pipe: 5, sign: [1], drift: [], next: -4 }, { id: '"><x', rows: [] }];
     const L = N.list(H); assert.strictEqual(L.length, 1); assert.deepStrictEqual([L[0].no, L[0].rows.length, L[0].pics.length, L[0].rels[0].fp], [0, 1, 0, '']); N.steps(L[0]); assert.ok(N.sheet(H, 'a1', {}).html);
     assert.deepStrictEqual(plain(N.clean(L[0])), plain(L[0]), 'reading twice gives the same');
   }),
