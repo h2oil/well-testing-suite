@@ -83,7 +83,7 @@
     function _saved(p, name) { return p.then(function (ok) { return ok ? 'Saved as ' + name + '.' : ''; }); }
     // the drawing alone, white, as the model shows it on screen (Simple or True), with or without the names
     function _picture(api, w) {
-        var M = api.M(), D = G.WTS_schem_draw, o = { theme: 'paper', width: w, zoom: 1, fmt: api.fmt, uid: 'wsbp-', sel: [] };
+        var M = api.M(), D = G.WTS_schem_draw, o = { theme: 'paper', width: w, height: Math.round(w * 1.45), zoom: 1, fmt: api.fmt, uid: 'wsbp-', sel: [] };
         if (!V.names) o.labels = 'off';
         var r = (M.view.mode === 'true' && typeof D.trueView === 'function') ? D.trueView(M, api.ctx(), o) : D.svg(M, api.ctx(), o);
         return { svg: r.svg, w: r.width, h: r.height };
@@ -169,7 +169,7 @@
         '#wsb_root .wsh-g{display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:4px 12px}#wsb_root .wsh-d textarea{min-height:74px;resize:vertical}#wsb_root .wsh-c{margin:6px 0 10px;padding-left:18px;font-size:12px;color:var(--text2)}' +
         '#wsb_root .wsh-ph{display:flex;align-items:center;justify-content:space-between;gap:8px;margin:14px 0 6px;font-size:12px;font-weight:600;color:var(--text2)}#wsb_root .wsh-p{overflow:auto;-webkit-overflow-scrolling:touch;overscroll-behavior-x:contain;border:1px solid var(--border);border-radius:6px;background:#8b949e}' +
         '#wsb_root .wsh-p>svg{display:block;margin:0 auto;height:auto}#wsb_root .wsh-fit .wsh-p>svg{width:100%;max-width:1180px}#wsb_root .wsh-full .wsh-p{max-height:78vh}' +
-        '@media (max-width:760px){#wsb_root .wsh-bar .wsb-btn,#wsb_root .wsh-ph .wsb-btn{min-height:38px}#wsb_root .wsh-f select,#wsb_root .wsh-d .wsb-in{font-size:16px}#wsb_root .wsh-x label{min-height:36px}#wsb_root .wsh-x legend{float:none;padding:0}}';
+        '@media (max-width:760px){#wsb_root [data-wsb-menu="file"] .wsb-pop{max-height:44vh}#wsb_root .wsh-bar .wsb-btn,#wsb_root .wsh-ph .wsb-btn{min-height:38px}#wsb_root .wsh-f select,#wsb_root .wsh-d .wsb-in{font-size:16px}#wsb_root .wsh-x label{min-height:36px}#wsb_root .wsh-x legend{float:none;padding:0}}';
     function _css() { var d = document; if (!d || typeof d.createElement !== 'function' || d.getElementById('wsb_css_sheet')) return; var s = d.createElement('style'); s.id = 'wsb_css_sheet'; s.textContent = CSS; (d.head || d.documentElement || d.body).appendChild(s); }
 
     function _select(ui, label, k, list, cur) { return '<label class="wsh-f">' + ui.esc(label) + '<select class="wsb-in" data-k="' + k + '" aria-label="' + ui.esc(label) + '">' + list.map(function (x) { return '<option value="' + x[0] + '"' + (x[0] === cur ? ' selected' : '') + '>' + ui.esc(x[1]) + '</option>'; }).join('') + '</select></label>'; }
