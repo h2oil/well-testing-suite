@@ -10,7 +10,8 @@
 //   test      cased-hole test string under a flowhead (metric): jar, safety joint, reversing sub, tester valve, gauge carrier, test
 //             packer, shock absorber, ported sub, firing head, guns across a planned interval; two groups
 //   gaslift   gas-lift well with control lines: four mandrels, a chemical mandrel, a gauge below the packer (its cable passes the
-//             packer, which has no feed-through set), a tapered 9-5/8" x 7" production casing
+//             packer, which has no feed-through set), a tapered 9-5/8" x 7" production casing; barrier tags (primary: valve, packer and
+//             the tubing between them; secondary: the hanger and the production casing)
 //   sand      sand-control completion in open hole (metric): a screen liner with swell packers hung in the 9-5/8", open hole to TD
 //   deviated  build-and-hold well with a survey (ctx from WTS_wellbore.surveyMC, an analytic double without it); view.tvd on
 //   zones     eleven formations (every rock of the wave-0 list, an unknown one, one without a rock), every perforation status, every
@@ -128,13 +129,13 @@ const gaslift = build({
   strings: [
     { ref: 'surf', role: 'casing', kind: 'surface', name: 'Surface casing', pipe: P.c1338, hole: 17.5, toc: 0, rows: [['casing', 2498], ['shoe', 2]] },
     { ref: 'prod', role: 'casing', kind: 'production', name: 'Production casing (tapered)', pipe: P.c958, hole: 8.5, toc: 7000, rows: [
-      ['casing', 2400], ['xover', 2, { topEnd: '9-5/8"', botEnd: '7"' }], ['casing', 8098, { pipe: { od_in: 7, id_in: 6.184, wt_ppf: 29 } }],
+      ['casing', 2400, { barrier: 'S' }], ['xover', 2, { topEnd: '9-5/8"', botEnd: '7"' }], ['casing', 8098, { pipe: { od_in: 7, id_in: 6.184, wt_ppf: 29 }, barrier: 'S' }],
       ['collar', 2], ['casing', 80, { pipe: { od_in: 7, id_in: 6.184, wt_ppf: 29 } }], ['shoe', 2]] },
     { ref: 'tbg', role: 'tubing', kind: 'tubing', name: 'Tubing', pipe: P.t312, jt: 31, rows: [
-      ['hanger_tbg', 1], ['tubing', 499], ['sssv', 6, { ref: 'sv', lenNom: true }], ['tubing', 1994],
+      ['hanger_tbg', 1, { barrier: 'S' }], ['tubing', 499], ['sssv', 6, { ref: 'sv', lenNom: true, barrier: 'P' }], ['tubing', 1994, { barrier: 'P' }],
       ['spm', 8, { name: 'Gas-lift mandrel 1', state: 'dummy' }], ['tubing', 1992], ['spm', 8, { name: 'Gas-lift mandrel 2', state: 'dummy' }], ['tubing', 1492],
       ['spm', 8, { name: 'Gas-lift mandrel 3', state: 'live' }], ['tubing', 992], ['spm', 8, { name: 'Gas-lift mandrel 4 (orifice)', state: 'live' }], ['tubing', 92],
-      ['cim', 6, { ref: 'cim', name: 'Chemical injection mandrel' }], ['tubing', 194], ['packer', 8, { rating_psi: 7500 }], ['tubing', 62],
+      ['cim', 6, { ref: 'cim', name: 'Chemical injection mandrel' }], ['tubing', 194], ['packer', 8, { rating_psi: 7500, barrier: 'P' }], ['tubing', 62],
       ['gauge', 6, { ref: 'gauge', name: 'Gauge mandrel' }], ['tubing', 31], ['nipple', 2], ['tubing', 31], ['guide', 2]] }
   ],
   perfs: [[9800, 9900, 'open', 6, 60, 'Main zone']],
@@ -262,4 +263,85 @@ Object.keys(MODELS).forEach((k) => freezeDeep(MODELS[k].M));
 // model(key) → a fresh, unfrozen copy of a model
 function model(key) { return JSON.parse(JSON.stringify(MODELS[key].M)); }
 
-module.exports = { MODELS, model, SURVEY, analytic, surveyCtx, P };
+
+// ── SVG reading helpers for the lane tests: groups by their start tag, the box of a fragment (rects, lines, circles, polygons, absolute
+// path commands, curve control points included), the texts with their boxes (the drawing's own width rule, 0.56 × font size per
+// character; the browser check measures the real boxes), and the 300-row speed case ──
+// every file the drawing uses in the page (the symbol files and the survey engine included)
+const FILES = ['40-calc-schem-fmt.js', '40-calc-schem-lib.js', '40-calc-tubulars.js', '48-calc-wellbore.js', '49-calc-schem-cmd.js', '49-calc-schem-draw.js',
+  '49-calc-schem-model.js', '49-calc-schem-sym.js', '49-calc-schem-sym2.js'];
+
+function attrs(s) {
+  const a = {};
+  for (const m of String(s).matchAll(/([a-zA-Z_:-]+)="([^"]*)"/g)) a[m[1]] = (m[2] !== '' && isFinite(+m[2])) ? +m[2] : m[2];
+  return a;
+}
+// every <g …> whose start tag matches re, with its content up to the matching </g>
+function groups(svg, re) {
+  const out = [], rx = /<g\b[^>]*>/g;
+  let m;
+  while ((m = rx.exec(svg))) {
+    if (!re.test(m[0])) continue;
+    const tag = /<g\b[^>]*>|<\/g>/g;
+    tag.lastIndex = rx.lastIndex;
+    let depth = 1, t = null;
+    while (depth && (t = tag.exec(svg))) depth += t[0] === '</g>' ? -1 : 1;
+    out.push({ start: m[0], a: attrs(m[0]), body: svg.slice(m.index, t ? tag.lastIndex : svg.length) });
+  }
+  return out;
+}
+function pathPts(d, px, py) {
+  const tok = String(d).match(/[A-Za-z]|-?\d*\.?\d+(?:e[-+]?\d+)?/g) || [];
+  let cmd = '', i = 0;
+  const num = () => +tok[i++];
+  while (i < tok.length) {
+    if (/[A-Za-z]/.test(tok[i])) { cmd = tok[i++]; if (cmd === 'Z' || cmd === 'z') continue; }
+    if ('MLCQST'.includes(cmd)) { px(num()); py(num()); }
+    else if (cmd === 'H') px(num());
+    else if (cmd === 'V') py(num());
+    else if (cmd === 'A') { const rx = num(), ry = num(); num(); num(); num(); const x = num(), y = num(); px(x - rx); px(x + rx); py(y - ry); py(y + ry); }
+    else throw new Error('a relative or unknown path command: ' + cmd);
+  }
+}
+// the box of a fragment (control points of curves included: a box that holds the curve)
+function bbox(frag) {
+  let x0 = Infinity, x1 = -Infinity, y0 = Infinity, y1 = -Infinity;
+  const px = (x) => { if (x < x0) x0 = x; if (x > x1) x1 = x; }, py = (y) => { if (y < y0) y0 = y; if (y > y1) y1 = y; };
+  for (const m of frag.matchAll(/<rect\b([^>]*)>/g)) { const a = attrs(m[1]); px(a.x); px(a.x + a.width); py(a.y); py(a.y + a.height); }
+  for (const m of frag.matchAll(/<line\b([^>]*)>/g)) { const a = attrs(m[1]); px(a.x1); px(a.x2); py(a.y1); py(a.y2); }
+  for (const m of frag.matchAll(/<circle\b([^>]*)>/g)) { const a = attrs(m[1]); px(a.cx - a.r); px(a.cx + a.r); py(a.cy - a.r); py(a.cy + a.r); }
+  for (const m of frag.matchAll(/<ellipse\b([^>]*)>/g)) { const a = attrs(m[1]); px(a.cx - a.rx); px(a.cx + a.rx); py(a.cy - a.ry); py(a.cy + a.ry); }
+  for (const m of frag.matchAll(/<(?:polygon|polyline)\b[^>]*\bpoints="([^"]*)"/g)) {
+    const v = m[1].trim().split(/[\s,]+/).map(Number);
+    for (let i = 0; i + 1 < v.length; i += 2) { px(v[i]); py(v[i + 1]); }
+  }
+  for (const m of frag.matchAll(/<path\b[^>]*\sd="([^"]*)"/g)) pathPts(m[1], px, py);
+  return { x0, x1, y0, y1 };
+}
+const unesc = (t) => t.replace(/&quot;/g, '"').replace(/&#39;/g, "'").replace(/&lt;/g, '<').replace(/&gt;/g, '>').replace(/&amp;/g, '&');
+// the texts of a fragment with their boxes (font size from the text, else fs0; anchor start | middle | end)
+function texts(frag, fs0) {
+  return [...frag.matchAll(/<text\b([^>]*)>([^<]*)<\/text>/g)].map((m) => {
+    const a = attrs(m[1]), t = unesc(m[2]), f = typeof a['font-size'] === 'number' ? a['font-size'] : fs0, w = t.length * f * 0.56;
+    const x0 = a['text-anchor'] === 'end' ? a.x - w : (a['text-anchor'] === 'middle' ? a.x - w / 2 : a.x);
+    return { t, x: a.x, y: a.y, f, box: { x0, x1: x0 + w, y0: a.y - f * 0.82, y1: a.y + 2 } };
+  });
+}
+const overlap = (a, b, pad) => a.x0 < b.x1 - (pad || 0) && a.x1 > b.x0 + (pad || 0) && a.y0 < b.y1 - (pad || 0) && a.y1 > b.y0 + (pad || 0);
+const rootSize = (svg) => { const a = attrs(svg.slice(0, svg.indexOf('>'))); return { w: a.width, h: a.height, fs: a['font-size'] }; };
+
+// a 300-row string (150 tools): the speed case of the plan (300 rows in under 60 ms)
+function bigString(nTools) {
+  const rows = []; let id = 2;
+  for (let i = 0; i < nTools; i++) {
+    rows.push({ id: 'r' + (id++), kind: 'tubing', name: 'Tubing', len_ft: 94, od_in: 3.5, id_in: 2.992, wt_ppf: 9.3, jt_ft: 31, count: 3 });
+    rows.push({ id: 'r' + (id++), kind: ['packer', 'nipple', 'sleeve', 'sssv', 'pup', 'xover', 'spm', 'guide'][i % 8], name: 'Tool ' + (i + 1), len_ft: 6 });
+  }
+  return { v: 1, next: id, strings: [
+    { id: 's1', role: 'casing', kind: 'production', name: 'Production casing', top_ft: 0, pipe: { kind: 'casing', od_in: 9.625, id_in: 8.681, wt_ppf: 47, grade: '', conn: '', jt_ft: 40 }, hole_in: 12.25, toc_ft: 3000,
+      rows: [{ id: 'r1', kind: 'casing', name: 'Casing', len_ft: nTools * 100 + 500, od_in: 9.625, id_in: 8.681, wt_ppf: 47, jt_ft: 40 }] },
+    { id: 's9', role: 'tubing', kind: 'tubing', name: 'Tubing', top_ft: 0, pipe: { kind: 'tubing', od_in: 3.5, id_in: 2.992, wt_ppf: 9.3, grade: '', conn: '', jt_ft: 31 }, hole_in: null, toc_ft: null, rows }],
+  openHole: null, perfs: [], plugs: [], forms: [], marks: [], lines: [], view: { labels: 'tools', line2: 'md', shoes: true, marks: true, rock: true, scale: 'fit', barriers: false, theme: 'auto' } };
+}
+
+module.exports = { MODELS, model, SURVEY, analytic, surveyCtx, P, FILES, attrs, groups, bbox, pathPts, texts, overlap, rootSize, unesc, bigString };
