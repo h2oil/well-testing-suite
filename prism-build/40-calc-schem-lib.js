@@ -61,7 +61,7 @@
 //                       not given takes the layout default: round feet, or round metres with o.metric / the Metric display).
 //                       spec = {kind, name, type, pipe, od_in, wt_ppf, id_in, drift_in, grade, jt_ft, top_ft, shoe_ft, hole_in, toc_ft,
 //                       float}. strings / openHole = the imperial default (the form the wave-0 engine reads)
-//   TEMPLATES           {<key>: {key, name, desc, fam, role, kind, pipe, note, lines, needs, pair?, items, plan(M, sid, o), rows(M, sid, o)}}
+//   TEMPLATES           {<key>: {key, name, desc, fam, role, kind, pipe, note, lines, needs, pair?, feature?, items, plan(M, sid, o), rows(M, sid, o)}}
 //                       plan → {ok, rows, lines:[{kind, name, row, side, ch}], notes, top_ft, bottom_ft} | {ok:false, error, needed_ft}:
 //                       the rows of the whole string fitted to o.bottom_ft (else the string's bottom): tool lengths never change,
 //                       the pipe runs take up the difference. rows → plan().rows or null. Rows carry no ids; pipe runs take the
@@ -71,7 +71,9 @@
 //   templateKeys()      the template keys a page offers: a template with .feature only while WTS_schem.FEATURES[feature] === true
 //   fits(template, M, o)  {ok, code, text, notes:[]} — why a template does not suit a well: string size against the innermost casing
 //                       drift (pipe body OD, screening), open hole, a tubing string to hang in, cased hole for guns, the depth;
-//                       o = {sid, od_in, od2_in, bottom_ft}
+//                       o = {sid, od_in, od2_in, bottom_ft, mudline_ft}; codes BAD_KIND, TOO_WIDE, NO_OPEN_HOLE, NOT_OPEN, NO_TUBING,
+//                       NOT_OFFSHORE (a subsea string on a well not set offshore, no mudline given), TOO_DEEP (bottom below the deepest
+//                       shoe / open-hole TD), NOT_CASED, and the plan's own codes (TOO_SHORT, BAD_DEPTH, NO_STRING)
 //   SAMPLES             {<key>: {key, name, desc, units:'ft'|'m', build() → M | null, survey?, ctx?() → {tvdAt, incAt} | null}} —
 //                       eight wells; build() is null without WTS_schem / WTS_tubulars
 //   ROCKS               [{key, name, group, pat, desc}] — rock types, the pattern key the drawing uses and a plain description
