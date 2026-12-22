@@ -1,0 +1,227 @@
+// ════════════════════════════════════════════════════════════════════
+// WTS — Round-9 shared data module — Well Schematic Builder: files in and out (schem-io)
+// docs/WELL-SCHEMATIC-PLAN.md sections 10 and 15 (P4) (release 6.0).
+//
+// PURPOSE
+//   The files of a schematic: the picture PDF (an own minimal writer, one JPEG per page), the schematic file (.wsb.json) out and in, the
+//   tally workbook through WTS_xlsx, the tally as CSV, file names, and the two hand-overs to the device (save, clipboard). The
+//   writers are pure: the same input gives the same bytes; the date comes in. A data module: no page in window.WTS_calcRegistry, no
+//   storage, no timers. A pasted tally is read by WTS_schem_cmd.readTable, not here.
+//
+// PUBLIC API (window.WTS_schem_io)
+//   pdf([{jpeg:Uint8Array, w, h (picture px), wPt, hPt (page size in points)}], {title}) → Uint8Array
+//   toFile(M, {saved:'2026-12-22'}) → text                         {format:'wts-schematic', version:1, app, saved, model}
+//   fromFile(text) → {ok:true, M, saved, warnings:[text], info:{title, strings, rows, revs, asm}} | {ok:false, code, text, errors:[text]}
+//     codes EMPTY | TOO_BIG | NOT_JSON | NOT_SCHEMATIC | NEWER | INVALID — a file the model engine would have to repair is refused, never repaired without a word
+//   book(M, ctx, {fmt, client:{…}, date, picture:{png, w, h}}) → the book object of WTS_xlsx.build: Tally, Casing, Lines, Perforations,
+//     Formations, Checks, Information, then Survey (when there is one) and Drawing (when a picture is given); numbers in the display units
+//   workbook(M, ctx, o) → {ok, bytes, sheets, warnings} | {ok:false, text}
+//   csv(M, ctx, {fmt}) → text       every string's tally; numbers in the display units; with the decimal comma on: comma decimals and ";" between cells
+//   fileName(kind, ext, {well, rev, n}) → 'Example-well-A-1_Rev-B_sheets.pdf'       letters, digits, "-", "_" and "." only
+//   save(blob, name, accept) → Promise<bool>       the app's own save dialog, else a download link; in the iPhone app the share sheet
+//   copyPicture(makeBlob) → Promise<{ok, text}>    makeBlob() → Promise<Blob> of a PNG; called inside the press, as the clipboard asks
+//   FORMAT 'wts-schematic'   FILE_VERSION 1   EXT '.wsb.json'
+// ════════════════════════════════════════════════════════════════════
+(function () {
+    'use strict';
+
+    var G = (typeof window !== 'undefined') ? window : globalThis;
+    var FORMAT = 'wts-schematic', FILE_VERSION = 1, EXT = '.wsb.json', MAX_FILE = 4000000;
+
+    function _fin(v) { return typeof v === 'number' && isFinite(v); }
+    function _isObj(o) { return !!o && typeof o === 'object' && !Array.isArray(o); }
+    function _arr(a) { return Array.isArray(a) ? a : []; }
+    function _S() { var s = G.WTS_schem; return (s && typeof s.depths === 'function') ? s : null; }
+    function _try(fn, dflt) { try { var v = fn(); return v == null ? dflt : v; } catch (e) { return dflt; } }
+
+    // ── PDF: one JPEG a page (DCTDecode), sizes in points ───────────────────────────────────────────────────
+    function _ascii(s) { var a = new Uint8Array(s.length); for (var i = 0; i < s.length; i++) a[i] = s.charCodeAt(i) & 255; return a; }
+    function _hex(s) { var h = 'FEFF', t = String(s == null ? '' : s).slice(0, 200); for (var i = 0; i < t.length; i++) h += ('000' + t.charCodeAt(i).toString(16)).slice(-4).toUpperCase(); return '<' + h + '>'; }
+    function _n(v) { return String(Math.round(v * 1000) / 1000); }
+    function pdf(pages, o) {
+        o = o || {};
+        pages = _arr(pages);
+        if (!pages.length) throw new Error('A PDF needs at least one page.');
+        var parts = [], len = 0, off = [];
+        function put(b) { if (typeof b === 'string') b = _ascii(b); parts.push(b); len += b.length; }
+        function obj(i, s) { off[i] = len; put(i + ' 0 obj\n' + s + '\nendobj\n'); }
+        function stream(i, dict, bytes) { off[i] = len; put(i + ' 0 obj\n<<' + dict + '/Length ' + bytes.length + '>>\nstream\n'); put(bytes); put('\nendstream\nendobj\n'); }
+        put('%PDF-1.4\n%\u00e2\u00e3\u00cf\u00d3\n');
+        obj(1, '<</Type/Catalog/Pages 2 0 R>>');
+        obj(2, '<</Type/Pages/Count ' + pages.length + '/Kids[' + pages.map(function (p, i) { return (4 + 3 * i) + ' 0 R'; }).join(' ') + ']>>');
+        obj(3, '<</Title ' + _hex(o.title || 'Well schematic') + '>>');
+        pages.forEach(function (p, i) {
+            var k = 4 + 3 * i, W = _n(p.wPt), H = _n(p.hPt);
+            obj(k, '<</Type/Page/Parent 2 0 R/MediaBox[0 0 ' + W + ' ' + H + ']/Resources<</ProcSet[/PDF/ImageC]/XObject<</P ' + (k + 2) + ' 0 R>>>>/Contents ' + (k + 1) + ' 0 R>>');
+            stream(k + 1, '', _ascii('q ' + W + ' 0 0 ' + H + ' 0 0 cm /P Do Q'));
+            stream(k + 2, '/Type/XObject/Subtype/Image/Width ' + p.w + '/Height ' + p.h + '/ColorSpace/DeviceRGB/BitsPerComponent 8/Filter/DCTDecode', p.jpeg);
+        });
+        var at = len, count = 4 + 3 * pages.length;
+        put('xref\n0 ' + count + '\n0000000000 65535 f \n' + off.slice(1).map(function (v) { return ('000000000' + v).slice(-10) + ' 00000 n \n'; }).join(''));
+        put('trailer\n<</Size ' + count + '/Root 1 0 R/Info 3 0 R>>\nstartxref\n' + at + '\n%%EOF\n');
+        var out = new Uint8Array(len), q = 0;
+        parts.forEach(function (b) { out.set(b, q); q += b.length; });
+        return out;
+    }
+
+    // ── the schematic file ──────────────────────────────────────────────────────────────────────────────────
+    function toFile(M, o) { return JSON.stringify({ format: FORMAT, version: FILE_VERSION, app: 'Well Testing Suite', saved: (o && o.saved) || '', model: M }); }
+    function fromFile(text) {
+        var S = _S(), x, m, v;
+        function no(code, t, errors) { return { ok: false, code: code, text: t, errors: errors || [] }; }
+        text = String(text == null ? '' : text).replace(/^\ufeff/, '');
+        if (!text.trim()) return no('EMPTY', 'The file is empty.');
+        if (text.length > MAX_FILE) return no('TOO_BIG', 'The file is too large to be a schematic file.');
+        try { x = JSON.parse(text); } catch (e) { return no('NOT_JSON', 'This is not a schematic file (it could not be read).'); }
+        if (!_isObj(x) || x.format !== FORMAT || !_isObj(x.model)) return no('NOT_SCHEMATIC', 'This is not a schematic file of this app.');
+        if (!_fin(x.version) || x.version < 1 || Math.floor(x.version) !== x.version) return no('NOT_SCHEMATIC', 'The version of this schematic file could not be read.');
+        m = x.model;
+        if (x.version > FILE_VERSION || (_fin(m.v) && m.v > 1)) return no('NEWER', 'This file was saved by a newer version of the app. Update the app to open it.');
+        if (!S || typeof S.validate !== 'function') return no('INVALID', 'The schematic engine is not loaded.');
+        if (JSON.stringify(m).length > (S.CAP_BYTES || 400000)) return no('TOO_BIG', 'The schematic in this file is larger than one well can hold.');
+        v = _try(function () { return S.validate(m); }, null);
+        if (!v || !v.ok) { var er = _arr(v && v.errors).map(function (e) { return String((e && e.text) || ''); }).filter(Boolean); return no('INVALID', 'The schematic in this file is not valid, so nothing was opened.' + (er[0] ? ' First problem: ' + er[0].replace(/: [^:]* (?:is|are) used\.$/, '.') : ''), er); }
+        var N = _try(function () { return S.normalize(m).M; }, null);
+        if (!N) return no('INVALID', 'The schematic in this file could not be read.');
+        var rows = 0; N.strings.forEach(function (s) { rows += s.rows.length; });
+        return { ok: true, M: N, saved: typeof x.saved === 'string' ? x.saved.replace(/[^0-9T:. Z-]/g, '').slice(0, 24) : '', warnings: _arr(v.warnings).map(function (w) { return String((w && w.text) || ''); }).filter(Boolean),
+            info: { title: (N.doc && N.doc.title) || '', strings: N.strings.length, rows: rows, revs: _arr(N.revs).length, asm: _arr(N.asm).length } };
+    }
+
+    // ── tables of plain values, shared by the workbook and the CSV ──────────────────────────────────────────
+    // a table = {name, title, cols:[{t, u, dp}], rows:[[text | number | null]]}; dp = decimals of a number column
+    function _tables(M, ctx, F) {
+        var S = _S(), lu = F.lab('length', 'ft'), su = F.lab('lengthSmall', 'in'), wu = F.lab('linearMass', 'lb/ft'), pu = F.lab('pressure', 'psi'), mt = F.metric();
+        var tv = (ctx && typeof ctx.tvdAt === 'function') ? ctx.tvdAt : null, D = S.depths(M, ctx), codes = _try(function () { return S.codes(M); }, {}), byId = {}, sName = {};
+        function L(v) { return _fin(v) ? F.dv(v, 'length') : null; }
+        function T(v) { var t = (tv && _fin(v)) ? _try(function () { return tv(v); }, NaN) : NaN; return L(t); }
+        function q(v, c) { return _fin(v) ? F.dv(v, c) : null; }
+        var MD = function (t) { return { t: t, u: lu, dp: 2 }; }, SZ = function (t) { return { t: t, u: su, dp: mt ? 1 : 3 }; };
+        M.strings.forEach(function (s) { sName[s.id] = s.name; s.rows.forEach(function (r) { byId[r.id] = r; }); });
+        function str(role) {
+            var out = [];
+            M.strings.filter(function (s) { return s.role === role; }).forEach(function (s) {
+                S.tally(M, s.id, { joints: false }).forEach(function (r) {
+                    var x = byId[r.id] || {}, pipe = !!(_try(function () { return S.kindInfo(r.kind, role); }, {}) || {}).pipe;
+                    out.push([s.name, r.n, pipe ? '' : (codes[r.id] || ''), r.name, q(r.od, 'lengthSmall'), q(r.id_in, 'lengthSmall'), q(x.wt_ppf, 'linearMass'), x.grade || '', x.conn || '', L(r.len), r.lenNom ? 'placeholder' : '', L(r.top), L(r.bot), T(r.top), r.jointsText || '',
+                        L(r.cum), q(x.rating_psi, 'pressure'), r.grp || '', x.equip || '', x.partNo || '', x.serial || '', x.note || '']);
+                });
+            });
+            return out;
+        }
+        var cols = [{ t: 'String' }, { t: 'No.', dp: 0 }, { t: 'Code' }, { t: 'Item' }, SZ('OD'), SZ('ID'), { t: 'Weight', u: wu, dp: 2 }, { t: 'Grade' }, { t: 'Connection' }, MD('Length'), { t: 'Length is' }, MD('Top MD'), MD('Bottom MD'), MD('Top TVD'),
+            { t: 'Joints' }, MD('Cumulative length'), { t: 'Rating', u: pu, dp: 0 }, { t: 'Group' }, { t: 'Maker' }, { t: 'Part number' }, { t: 'Serial number' }, { t: 'Note' }];
+        var casing = M.strings.filter(function (s) { return s.role === 'casing'; }).map(function (s) { var p = s.pipe || {}, d = D.byString[s.id];
+            return [s.name, _fin(p.od_in) ? F.sizeName(p.od_in) : '', q(p.od_in, 'lengthSmall'), q(p.id_in, 'lengthSmall'), q(p.wt_ppf, 'linearMass'), p.grade || '', p.conn || '', _fin(s.hole_in) ? F.sizeName(s.hole_in) : '', L(d.top), s.rows.length ? L(d.bot) : null, s.rows.length ? T(d.bot) : null, L(s.toc_ft)]; });
+        if (M.openHole) casing.push(['Open hole', '', null, null, null, '', '', F.sizeName(M.openHole.dia_in), null, L(M.openHole.td_ft), T(M.openHole.td_ft), null]);
+        var pr = _try(function () { return S.protectors(M); }, {}), pn = _try(function () { return S.perfNames(M); }, {}), KIND = { hyd: 'Hydraulic', elec: 'Electric', fibre: 'Fibre-optic', chem: 'Chemical' };
+        var lines = _arr(M.lines).map(function (l) {
+            var p = _try(function () { return S.linePath(M, l.id); }, {}), m = _arr(pr.lines).filter(function (x) { return x.id === l.id; })[0] || {}, r = byId[l.toRow];
+            return [l.name || KIND[l.kind] || 'Line', KIND[l.kind] || '', sName[l.sid] || '', l.side === 'R' ? 'Right' : 'Left', _fin(l.ch) ? l.ch : 1, r ? ((codes[l.toRow] ? codes[l.toRow] + ' ' : '') + r.name) : '', L(p.end_ft), L(p.len_ft), _arr(p.rows).length,
+                _arr(p.feed).map(function (id) { return codes[id] || (byId[id] || {}).name || ''; }).filter(Boolean).join(', '), _fin(m.cross) ? m.cross : null, _fin(m.mid) ? m.mid : null];
+        });
+        var perfs = _arr(M.perfs).slice().sort(function (a, b) { return a.top_ft - b.top_ft; }).map(function (p) { return [pn[p.id] || '', p.name || '', L(p.top_ft), L(p.bot_ft), L(p.bot_ft - p.top_ft), T(p.top_ft), T(p.bot_ft), _fin(p.spf) ? (mt ? p.spf / 0.3048 : p.spf) : null, _fin(p.phase) ? p.phase : null, { open: 'Open', squeezed: 'Squeezed', planned: 'Planned' }[p.status] || '']; });
+        var R = (G.WTS_schem_lib && G.WTS_schem_lib.ROCKS) || {}, rock = function (k) { var e = Array.isArray(R) ? R.filter(function (x) { return x && x.key === k; })[0] : (Object.prototype.hasOwnProperty.call(R, k) ? R[k] : null); return (e && e.name) || k || ''; };
+        return { tally: { name: 'Tally', cols: cols, rows: str('tubing').concat(str('casing')) },
+            casing: { name: 'Casing', cols: [{ t: 'String' }, { t: 'Size' }, SZ('OD'), SZ('ID'), { t: 'Weight', u: wu, dp: 2 }, { t: 'Grade' }, { t: 'Connection' }, { t: 'Hole' }, MD('Top MD'), MD('Shoe MD'), MD('Shoe TVD'), MD('Cement top MD')], rows: casing },
+            lines: { name: 'Lines', cols: [{ t: 'Line' }, { t: 'Type' }, { t: 'On string' }, { t: 'Side' }, { t: 'Channels', dp: 0 }, { t: 'Ends at' }, MD('End MD'), MD('Length'), { t: 'Rows passed', dp: 0 }, { t: 'Feed-through not entered at' }, { t: 'Protectors across couplings', dp: 0 }, { t: 'Mid-joint protectors', dp: 0 }], rows: lines },
+            perfs: { name: 'Perforations', cols: [{ t: 'Interval' }, { t: 'Name' }, MD('Top MD'), MD('Bottom MD'), MD('Length'), MD('Top TVD'), MD('Bottom TVD'), { t: mt ? 'Shots per m' : 'Shots per ft', dp: 1 }, { t: 'Phasing', u: '\u00b0', dp: 0 }, { t: 'Status' }], rows: perfs },
+            forms: { name: 'Formations', cols: [{ t: 'Formation' }, { t: 'Rock' }, MD('Top MD'), MD('Base MD'), MD('Top TVD')], rows: _arr(M.forms).map(function (f) { return [f.name || '', rock(f.rock), L(f.top_ft), L(f.bot_ft), T(f.top_ft)]; }) },
+            survey: { name: 'Survey', cols: [MD('MD'), { t: 'Inclination', u: '\u00b0', dp: 2 }, { t: 'Azimuth', u: '\u00b0', dp: 2 }, MD('TVD'), MD('North'), MD('East')], rows: _arr(M.survey && M.survey.rows).map(function (r) {
+                var a = (ctx && ctx.path && typeof ctx.path.at === 'function') ? _try(function () { return ctx.path.at(r.md_ft); }, {}) : {}; return [L(r.md_ft), r.inc_deg, _fin(r.azi_deg) ? r.azi_deg : null, L(a.tvd), L(a.n), L(a.e)]; }) } };
+    }
+    function _head(c) { return c.t + (c.u ? ' (' + c.u + ')' : ''); }
+
+    // ── workbook ────────────────────────────────────────────────────────────────────────────────────────────
+    function book(M, ctx, o) {
+        o = o || {};
+        var S = _S(), F = o.fmt || G.WTS_schem_fmt, t = _tables(M, ctx, F), title = (M.doc && M.doc.title) || (o.client && o.client.well) || 'Well schematic';
+        function sheet(x, empty) {
+            var rows = [x.cols.map(function (c) { return { v: _head(c), s: 'header' }; })];
+            x.rows.forEach(function (r) { rows.push(r.map(function (v, j) { return v === '' ? null : (_fin(v) ? { v: v, s: 'dp' + (x.cols[j].dp || 0) } : v); })); });
+            if (!x.rows.length) rows.push([empty]);
+            return { name: x.name, rows: rows, freeze: { rows: 1 }, print: { landscape: 'auto', titleRows: 1 } };
+        }
+        var ch = _try(function () { return S.checks(M, ctx, { fmt: F, ignored: true }); }, null), SEV = { error: 'Error', warn: 'Warning', note: 'Note' }, crow = [[{ v: 'Severity', s: 'header' }, { v: 'Check', s: 'header' }, { v: 'State', s: 'header' }]];
+        if (ch === null) crow.push(['', 'The checks could not be made.', '']); else ch.forEach(function (c) { crow.push([SEV[c.sev] || '', String(c.text), c.ignored ? 'Dismissed by the user' : (c.sev === 'note' ? 'For information' : 'Open')]); });
+        if (ch && !ch.length) crow.push(['', 'No checks to list.', '']);
+        var st = _try(function () { return S.stats(M, ctx); }, {}), c = o.client || {}, d = M.doc || {}, revs = _arr(M.revs), last = revs[revs.length - 1], info = [[{ v: title, s: 'title' }], []];
+        function kv(k, v, dp, u) { if (v === '' || v == null) return; info.push([k, _fin(v) ? { v: v, s: 'dp' + (dp || 0) } : String(v), u || '']); }
+        var lu = F.lab('length', 'ft'), len = function (k, v) { if (_fin(v)) kv(k, F.dv(v, 'length'), 2, lu); };
+        kv('Well', c.well); kv('Field', c.field); kv('Client', c.client); kv('Operator', c.operator); kv('Rig', c.rig); kv('Country', c.country);
+        kv('Title', d.title); kv('Drawing number', d.no); kv('Drawn by', d.by); kv('Checked by', d.chk); kv('Approved by', d.app); kv('Status', d.status);
+        kv('Revision', last ? last.rev + (last.status ? ' (' + last.status + ')' : '') : 'not issued');
+        if (last) { var df = _try(function () { return S.rev.diff(M); }, { n: 0 }); if (df.n) kv('Changes since that revision', df.n, 0); }
+        kv('Exported', o.date); kv('Unit system', F.metric() ? 'Metric' : 'Imperial');
+        kv('Depth reference', M.ref.datum + (M.ref.name ? ' ' + M.ref.name : '')); len('Reference elevation', M.ref.elev_ft); len(M.ref.offshore ? 'Seabed level' : 'Ground level', M.ref.gl_ft); len('Water depth', M.ref.water_ft);
+        len('Total depth MD', st.td); len('Deepest casing shoe MD', st.deepestShoe); len('Inner string bottom MD', st.stringBot);
+        _arr(M.plugs).forEach(function (p) { len('Plug: ' + (p.name || p.kind) + ', top MD', p.top_ft); });
+        _arr(M.marks).forEach(function (p) { len('Reference depth: ' + (p.name || 'mark') + ' MD', p.md_ft); });
+        if (_fin(st.wtAir_lb) && st.wtAir_lb > 0) kv('Weight of the inner strings in air (screening)', F.dv(st.wtAir_lb, 'mass'), 0, F.lab('mass', 'lb'));
+        if (_fin(st.capTbg_bbl)) kv('Volume of the inner strings (screening)', F.dv(st.capTbg_bbl, 'volume'), 2, F.lab('volume', 'bbl'));
+        if (_fin(st.capAnn_bbl)) kv('Annulus volume above the packer (screening)', F.dv(st.capAnn_bbl, 'volume'), 2, F.lab('volume', 'bbl'));
+        _arr(d.notes).forEach(function (x, i) { kv('Drawing note ' + (i + 1), x); });
+        if (revs.length) { info.push([]); info.push(['Revision', 'Date', 'Status', 'Description', 'By'].map(function (x) { return { v: x, s: 'header' }; })); revs.forEach(function (r) { info.push([r.rev, r.date || null, r.status || null, r.desc || null, r.by || null]); }); }
+        info.push([]); info.push(['Lengths marked "placeholder" stand in until the real length is entered. Weights, volumes, fits and protector counts are screening values, not a design check.']);
+        var sheets = [sheet(t.tally, 'No rows yet.'), sheet(t.casing, 'No casing strings yet.'), sheet(t.lines, 'No lines or cables.'), sheet(t.perfs, 'No perforations.'), sheet(t.forms, 'No formations.'),
+            { name: 'Checks', rows: crow, cols: [12, 100, 22], freeze: { rows: 1 }, print: { landscape: true, titleRows: 1 } }, { name: 'Information', rows: info, cols: [44, 34, 14, 40, 16] }];
+        if (t.survey.rows.length) sheets.push(sheet(t.survey, ''));
+        if (o.picture && o.picture.png) sheets.push({ name: 'Drawing', rows: [[{ v: title, s: 'title' }]], pictures: [{ png: o.picture.png, w: o.picture.w, h: o.picture.h, at: { col: 0, row: 2 } }] });
+        return { title: title, props: { title: title }, sheets: sheets };
+    }
+    function workbook(M, ctx, o) {
+        var X = G.WTS_xlsx;
+        if (!X || typeof X.build !== 'function') return { ok: false, text: 'The workbook writer is not loaded.' };
+        var r; try { r = X.build(book(M, ctx, o), { now: (o && o.now) || '2026-01-01T00:00:00Z', pageSize: (M.sheet && /^(Letter|Tabloid)$/.test(M.sheet.paper)) ? 'Letter' : 'A4' }); } catch (e) { r = null; }
+        return (r && r.ok) ? { ok: true, bytes: r.bytes, sheets: r.sheets, warnings: r.warnings || [] } : { ok: false, text: 'The workbook could not be built.' };
+    }
+
+    // ── CSV: the cell rule of the app's own CSV exports (quotes, no cell a spreadsheet would take for a formula) ──
+    function csv(M, ctx, o) {
+        var F = (o && o.fmt) || G.WTS_schem_fmt, t = _tables(M, ctx, F).tally, dc = !!_try(function () { return F.dc(); }, false), sep = dc ? ';' : ',';
+        function cell(v, c) {
+            if (_fin(v)) { var s = String(+v.toFixed(c.dp || 0)); return dc ? s.replace('.', ',') : s; }
+            s = v == null ? '' : String(v);
+            if (/^[=+\-@\t\r]/.test(s)) s = "'" + s;
+            return /[",;\r\n]/.test(s) ? '"' + s.replace(/"/g, '""') + '"' : s;
+        }
+        return [t.cols.map(function (c) { return cell(_head(c), c); }).join(sep)].concat(t.rows.map(function (r) { return r.map(function (v, j) { return cell(v, t.cols[j]); }).join(sep); })).join('\r\n') + '\r\n';
+    }
+
+    // ── names, saving, clipboard ────────────────────────────────────────────────────────────────────────────
+    function _slug(s, max) { s = String(s == null ? '' : s); if (typeof s.normalize === 'function') s = s.normalize('NFD').replace(/[\u0300-\u036f]/g, ''); return s.replace(/[^A-Za-z0-9]+/g, '-').replace(/^-+|-+$/g, '').slice(0, max).replace(/-+$/, ''); }
+    function fileName(kind, ext, o) { o = o || {}; return [_slug(o.well, 48) || 'Well', _slug(o.rev, 12) ? 'Rev-' + _slug(o.rev, 12) : '', (_slug(kind, 30) || 'schematic') + (o.n ? '-' + o.n : '')].filter(Boolean).join('_') + ext; }
+    function save(blob, name, accept) {
+        try {
+            if (typeof saveBlobWithDialog === 'function') return Promise.resolve(saveBlobWithDialog(blob, name, accept)).then(function (v) { return v !== false; });   // eslint-disable-line no-undef
+            var a = document.createElement('a'); a.href = G.URL.createObjectURL(blob); a.download = name; a.click();       // the address lives as long as the page
+            return Promise.resolve(true);
+        } catch (e) { return Promise.reject(new Error('The file could not be saved in this browser.')); }
+    }
+    var NO_COPY = 'Copying a picture is not possible here. Save the drawing as a PNG instead.';
+    function copyPicture(makeBlob) {
+        var nav = G.navigator, CI = G.ClipboardItem, ok = { ok: true, text: 'The drawing was copied.' }, no = function () { return { ok: false, text: NO_COPY }; };
+        if (!nav || !nav.clipboard || typeof nav.clipboard.write !== 'function' || typeof CI !== 'function') return Promise.resolve({ ok: false, text: NO_COPY });
+        var item = null;
+        // the item is made now, inside the press, with the picture still to come (some browsers refuse a later one)
+        try { item = new CI({ 'image/png': makeBlob() }); } catch (e) { item = null; }
+        try { return (item ? nav.clipboard.write([item]) : makeBlob().then(function (b) { return nav.clipboard.write([new CI({ 'image/png': b })]); })).then(function () { return ok; }, no); } catch (e2) { return Promise.resolve(no()); }
+    }
+
+    G.WTS_schem_io = Object.assign(G.WTS_schem_io || {}, { FORMAT: FORMAT, FILE_VERSION: FILE_VERSION, EXT: EXT, pdf: pdf, toFile: toFile, fromFile: fromFile, book: book, workbook: workbook, csv: csv, fileName: fileName, save: save, copyPicture: copyPicture });
+})();
+
+// === SELF-TEST ===
+(function () {
+    var G = (typeof window !== 'undefined') ? window : globalThis, X = G.WTS_schem_io, fails = [];
+    if (!X) fails.push('namespace');
+    else {
+        var b = X.pdf([{ jpeg: new Uint8Array([255, 216, 255, 217]), w: 1, h: 1, wPt: 595.276, hPt: 841.89 }], { title: 'A' }), t = '';
+        for (var i = 0; i < b.length; i++) t += String.fromCharCode(b[i]);
+        var at = +(/startxref\n(\d+)/.exec(t) || [])[1];
+        if (t.slice(at, at + 4) !== 'xref' || t.indexOf('/Length 4>>') < 0) fails.push('pdf');
+        if (X.fileName('sheets', '.pdf', { well: 'Example well A-1', rev: 'B' }) !== 'Example-well-A-1_Rev-B_sheets.pdf') fails.push('file name');
+        if (X.fromFile('{').code !== 'NOT_JSON' || X.fromFile('{}').code !== 'NOT_SCHEMATIC') fails.push('file check');
+    }
+    if (fails.length && typeof console !== 'undefined') console.error('[schem-io self-test] FAILED: ' + fails.join(', '));
+})();
