@@ -37,7 +37,7 @@
     var HAVE = { name: 1, len_ft: 1, od_in: 1, id_in: 1, count: 1, state: 1 };      // fields with a place of their own in the panel
     var MORE = ['rating_psi', 'sealBore_in', 'topEnd', 'botEnd', 'grade', 'wt_ppf', 'pen', 'material', 'equip'];
     var IMP = { linearMass: 'lb/ft', length: 'ft', pressure: 'psi', lengthSmall: 'in' };
-    var P0 = { open: { make: false, use: false, joints: false, lines: false }, clip: null, clipText: '', press: false, held: null, sync: null, root: null, html: '', joints: {}, ask: null, nm: '' };
+    var P0 = { open: { make: false, use: false, joints: false, lines: false }, clip: null, clipText: '', press: false, held: null, fresh: null, bad: [], sync: null, root: null, html: '', joints: {}, ask: null, nm: '' };
 
     function _fin(v) { return typeof v === 'number' && isFinite(v); }
     function _own(o, k) { return Object.prototype.hasOwnProperty.call(o, k); }
@@ -194,7 +194,7 @@
     function _jointsHtml(a, I) {
         var F = a.fmt, o = I.f.obj, t = P0.joints[o.id] || '';
         if (!_isPipe(a, o.kind)) return '';
-        return _more('joints', 'Measured joints', (o.lens_ft ? '<p class="wsb-r-n">' + esc(_pl(F, o.lens_ft.length, 'measured joint', 'measured joints') + ', ' + F.len(o.len_ft) + ' in all. A measured run gives and takes no length.') + '</p><div class="wsb-btns">' + _btn('Forget the measurements', 'rowjclear') + '</div>' : '<p class="wsb-r-n">Paste the length of each joint, from the top: one per line or separated by spaces. The run takes their sum as its length.</p>') +
+        return _more('joints', 'Measured joints', (o.lens_ft ? '<p class="wsb-r-n">' + esc(_pl(F, o.lens_ft.length, 'measured joint', 'measured joints') + ', ' + F.len(o.len_ft) + ' in all. A measured run gives and takes no length.') + '</p><div class="wsb-btns">' + _btn('Forget the measurements', 'rowjclear') + '</div>' : '<p class="wsb-r-n">Paste the length of each joint, from the top: one per line, or all on one line separated by spaces. The run takes their sum as its length.</p>') +
             '<label class="wsb-f"><span class="wsb-f-l">Joint lengths' + _unit(a, 'length') + '</span><textarea class="wsb-in" rows="4" data-k="joints" data-no-decimal-comma spellcheck="false" aria-label="Measured joint lengths' + _unit(a, 'length') + '">' + esc(t) + '</textarea><span class="wsb-f-n"></span></label><div class="wsb-btns">' + _btn('Use these joints', 'rowjoints') + '</div>', o.lens_ft ? F.fmt(o.lens_ft.length, 0, 0) : '');
     }
 
@@ -231,20 +231,36 @@
         for (i = 0; i < c.length; i++) out += c[i].nodeType === 1 ? c[i].tagName + ':' + (c[i].getAttribute('data-k') || c[i].getAttribute('data-act') || '') + '(' + (c[i].tagName === 'SELECT' ? c[i].innerHTML.replace(/ selected(="")?/g, '') : _shape(c[i])) + ')' : (c[i].nodeType === 3 ? 't' : '');
         return out;
     }
+    // the field refused by the very press that now changes the row (its reason was not on the page yet), while the value it stands for did
+    // not change: text, mark and reason stay over the repaint. A refusal the user has seen goes with the next change (SP16).
+    function _refused(p, q) {
+        if (!P0.fresh || !p.classList || !p.classList.contains('wsb-f')) return false;
+        var x = p.querySelector('[aria-invalid="true"]'), y = q.querySelector('.wsb-in'), l = p.querySelector('.wsb-f-l'), m = q.querySelector('.wsb-f-l');
+        return !!(x && y && x === P0.fresh && x !== P0.sync && x.getAttribute('data-k') === y.getAttribute('data-k') && x.getAttribute('value') === y.getAttribute('value') && (x.tagName !== 'TEXTAREA' || x.defaultValue === y.defaultValue) && l && m && l.textContent === m.textContent);
+    }
     function _patch(p, q, act) {
         var want = {}, i;
+        if (_refused(p, q)) return;
         Array.prototype.slice.call(q.attributes || []).forEach(function (at) { want[at.name] = 1; if (p.getAttribute(at.name) !== at.value) p.setAttribute(at.name, at.value); });
         Array.prototype.slice.call(p.attributes || []).forEach(function (at) { if (!want[at.name]) p.removeAttribute(at.name); });
         if (p.tagName === 'INPUT') { if (p !== act || p === P0.sync) { var v = q.getAttribute('value') || ''; if (p.value !== v) p.value = v; } return; }
-        if (p.tagName === 'TEXTAREA') { if (p !== act || p === P0.sync) { if (p.value !== q.value) p.value = q.value; } return; }
+        if (p.tagName === 'TEXTAREA') { if (p.getAttribute('data-k') === 'note' && p.defaultValue !== q.defaultValue) p.defaultValue = q.defaultValue; if (p !== act || p === P0.sync) { if (p.value !== q.value) p.value = q.value; } return; }
         if (p.tagName === 'SELECT') { if (p.value !== q.value) p.value = q.value; return; }
         var x = p.childNodes, y = q.childNodes, leaf = true;
         for (i = 0; i < x.length; i++) if (x[i].nodeType === 1) leaf = false;
         if (leaf) { if (p.textContent !== q.textContent) p.textContent = q.textContent; return; }
         for (i = 0; i < x.length; i++) { if (x[i].nodeType === 1) _patch(x[i], y[i], act); else if (x[i].nodeValue !== y[i].nodeValue) x[i].nodeValue = y[i].nodeValue; }
     }
+    // the panel moves to another row: the page message and a line in the panel's head (on a phone the page message is out of view) say which
+    // refused text was left behind. The line goes with the next repaint of the head.
+    function _leftBehind(a) {
+        var t = P0.bad.filter(function (b) { return b.el.isConnected && b.el.getAttribute('aria-invalid') === 'true'; }).map(function (b) { return b.what + ' was not changed: ' + b.text; });
+        P0.bad = [];
+        if (t.length) a.flash(t.join(' '), 'error');
+        return t.join(' ');
+    }
     function render(a, why) {
-        var root = P0.root, d = _doc(), h;
+        var root = P0.root, d = _doc(), h, left = '', hd, x;
         if (!root || !d) return;
         if (why === 'zoom') return;
         h = html(a);
@@ -252,12 +268,18 @@
         P0.html = h;
         var tmp = d.createElement('div'); tmp.innerHTML = h;
         var p = root.firstElementChild, q = tmp.firstElementChild, act = d.activeElement;
-        if (!p || !q || p.getAttribute('data-wsb-key') !== q.getAttribute('data-wsb-key') || p.children.length !== q.children.length) root.innerHTML = h;
+        if (!p || !q || p.getAttribute('data-wsb-key') !== q.getAttribute('data-wsb-key') || p.children.length !== q.children.length) {
+            if (why === 'select') left = _leftBehind(a);
+            root.innerHTML = h;
+            hd = left ? root.querySelector('[data-s="head"]') : null;
+            if (hd) { x = d.createElement('div'); x.className = 'wsb-f-n wsb-f-err'; x.textContent = left; hd.appendChild(x); }
+        }
         else for (var i = 0; i < q.children.length; i++) {
-            var x = p.children[i], y = q.children[i];
+            x = p.children[i]; var y = q.children[i];
             if (_shape(x) === _shape(y)) _patch(x, y, act); else x.innerHTML = y.innerHTML;
         }
         P0.sync = null; P0.held = null;
+        P0.bad = P0.bad.filter(function (b) { return b.el.isConnected; });
     }
 
     // ── a refused value: marked at once, its reason under the field when the press ends ─────────────────────
@@ -270,10 +292,14 @@
     function _bad(a, el, text) {
         el.setAttribute('aria-invalid', 'true');
         a.flash(text, 'error');
+        var blk = el.closest('[data-row]'), f = blk ? _S().find(a.M(), blk.getAttribute('data-row')) : null, what = (el.getAttribute('aria-label') || 'The value').replace(/ \([^()]*\)$/, '');
+        P0.bad = P0.bad.filter(function (b) { return b.el !== el; });
+        // a depth to move to and a pasted list are requests, refused at their own button: only a field that holds a value is named later
+        if (P0.root && P0.root.contains(el) && !/^(moveto|joints)$/.test(el.getAttribute('data-k') || '')) P0.bad.push({ el: el, text: text, what: what + (f && f.obj.name && !/^ln_/.test(el.getAttribute('data-k') || '') ? ' of ' + f.obj.name : '') });
         if (P0.press) P0.held = { el: el, text: text }; else _noteAt(el, text);
         return false;
     }
-    function _endPress() { P0.press = false; var h = P0.held; P0.held = null; if (h) _noteAt(h.el, h.text); }
+    function _endPress() { P0.press = false; var h = P0.held; P0.held = null; P0.fresh = h ? h.el : null; if (h) _noteAt(h.el, h.text); }
     function _clear(el) { el.removeAttribute('aria-invalid'); }
     function _calm(el) { var f = el.closest('.wsb-f'), n = f ? f.querySelector('.wsb-f-n') : null; if (n && n.classList.contains('wsb-f-err')) { n.classList.remove('wsb-f-err'); n.textContent = ''; } }
 
@@ -459,7 +485,8 @@
             var r = null, M2 = M; _tags(I.s, ids).forEach(function (t) { var u = S.op.ungroup(M2, sid, t); if (u.ok) { r = u; M2 = u.M; } });
             if (r) a.commit({ ok: true, M: M2, sel: ids, notes: r.notes }, 'Ungroup'); else a.flash('These rows are in no group.', 'info');
         }
-        else if (name === 'rowasm') { P0.ask = null; P0.nm = _tags(I.s, ids)[0] || ''; a.open('asmsave', ids.slice()); var ni = _doc() ? _doc().querySelector('#wsb_dlg [data-k="asmname"]') : null; if (ni) { try { ni.focus(); } catch (e3) { /* a convenience */ } } }
+        // the name offered: the group name the user gave, never the automatic tag of the Group button (g41)
+        else if (name === 'rowasm') { P0.ask = null; P0.nm = _tags(I.s, ids).filter(function (t) { return !/^g\d+$/.test(t); })[0] || ''; a.open('asmsave', ids.slice()); var ni = _doc() ? _doc().querySelector('#wsb_dlg [data-k="asmname"]') : null; if (ni) { try { ni.focus(); ni.select(); } catch (e3) { /* a convenience */ } } }
         else if (name === 'rowbarP' || name === 'rowbarS' || name === 'rowbar0') _barrier(a, I, name === 'rowbarP' ? 'P' : (name === 'rowbarS' ? 'S' : ''));
         else if (name === 'rowtodepth') { var f = P0.root ? P0.root.querySelector('[data-k="moveto"]') : null; if (f) { try { f.scrollIntoView({ block: 'center' }); } catch (e2) { /* a convenience */ } f.focus(); } else a.flash('Select one tool: a run of pipe is not moved to a depth.', 'info'); }
         else if (name === 'rowpipe') {
@@ -480,13 +507,12 @@
         var r = _S().op.updateRow(I.M, I.f.sid, I.f.obj.id, { lens_ft: J.lens_ft }, { fmt: F });
         if (!r.ok) return _bad(a, t, r.error.text);
         delete P0.joints[I.f.obj.id]; _clear(t); P0.sync = t;
-        var said = J.assumed ? [{ code: 'UNIT', text: 'No unit was given: the lengths were read in ' + F.lab('length', 'ft') + '.' }] : [];
-        a.commit({ ok: true, M: r.M, sel: r.sel, notes: said.concat((J.notes || []).map(function (n) { return { code: 'READ', text: typeof n === 'string' ? n : n.text }; }), r.notes) }, _pl(F, J.lens_ft.length, 'measured joint', 'measured joints') + ', ' + F.len(J.total_ft));
+        a.commit({ ok: true, M: r.M, sel: r.sel, notes: (J.notes || []).map(function (n) { return { code: 'READ', text: typeof n === 'string' ? n : n.text }; }).concat(r.notes) }, _pl(F, J.lens_ft.length, 'measured joint', 'measured joints') + ', ' + F.len(J.total_ft));
     }
     function act(name, el, a) { return /^row/.test(name) ? _act(a, name, el) !== false : false; }
 
     function bind(root, a) {
-        P0.root = root; P0.joints = {}; P0.html = ''; P0.press = false; P0.held = null;
+        P0.root = root; P0.joints = {}; P0.html = ''; P0.press = false; P0.held = null; P0.fresh = null; P0.bad = [];
         _css();
         if (!root || typeof root.addEventListener !== 'function') return;
         root.addEventListener('change', function (ev) { var t = ev.target; if (t && t.getAttribute && t.getAttribute('data-k')) _commit(a, t); });
@@ -494,6 +520,7 @@
         root.addEventListener('keydown', function (ev) {
             var t = ev.target, k = t && t.getAttribute ? t.getAttribute('data-k') : null;
             if (P0.press) _endPress();
+            P0.fresh = null;
             if (!k) return;
             if (ev.key === 'Enter' && t.tagName === 'INPUT') { ev.preventDefault(); if (k === 'moveto') _moveTo(a, t); else _commit(a, t); }
             else if (ev.key === 'Escape' && t.tagName !== 'SELECT') {
@@ -504,7 +531,7 @@
             }
         });
         root.addEventListener('toggle', function (ev) { var d = ev.target, k = d && d.getAttribute ? d.getAttribute('data-d') : null; if (k && d.isConnected) P0.open[k] = !!d.open; }, true);
-        root.addEventListener('pointerdown', function () { P0.press = true; });
+        root.addEventListener('pointerdown', function () { P0.press = true; P0.fresh = null; });
         root.addEventListener('click', function () { if (P0.press) _endPress(); });
         root.addEventListener('pointercancel', _endPress);
         root.addEventListener('pointermove', function (ev) { if (P0.press && ev.pointerType !== 'touch' && ev.buttons === 0) _endPress(); });

@@ -10,6 +10,8 @@
 //   PR8 several rows: group, barrier, order; copy, paste below on another string (no serial numbers), save as assembly with a conflict
 //   PR9 the row menu: items(api) states, every action through act, the menu closes
 //   PR10 open sections stay open over a repaint; a message under a field waits for the end of a press; focus kept when the fit card changes shape
+//   PR11 Esc in the note puts back the stored note; a refused text is named when another row is selected and kept when the
+//        same press changes its row; one unit note for pasted joints; no automatic group tag as the name of an assembly
 
 'use strict';
 
@@ -268,6 +270,51 @@ module.exports = [
       el.focus(); app.input(el, 'abc', { change: false }); ptr(app, dn, 'pointerdown'); app.change(el); app.flush(5);
       assert.ok(el.getAttribute('aria-invalid') === 'true' && !/not a length/.test(note(el)), 'marked at once, nothing moves under the pointer');
       ptr(app, dn, 'pointerup'); app.click(dn); app.flush(5); assert.ok(/not a length/.test(note(el)), 'then said under the field');
+      noErrors(app, assert);
+    },
+  },
+  {
+    name: 'PR11 Esc in the note puts back the stored note (also after a second edit); a refused text is named when the selection moves on, kept when the same press changes its row; one unit note for pasted joints; an automatic group tag is not offered as a name',
+    wp: WP,
+    run(app, assert) {
+      open(app, 'a1');
+      const id = pick(app, 'packer'), box = () => side(app, '[data-k="note"]');
+      ['Torque checked on 3 May', 'Second'].forEach((n) => {
+        const el = box(); el.focus(); set(app, 'note', n); assert.strictEqual(row(app, id).note, n);
+        const t = stored(app), u = P(app).state().undo;
+        app.input(box(), n + 'x', { change: false }); app.key(box(), 'Escape'); assert.strictEqual(box().value, n, 'the stored note is back');
+        app.change(box()); app.flush(10); assert.ok(stored(app) === t && P(app).state().undo === u, 'leaving the field changes nothing');
+      });
+      P(app).undo(); app.flush(10); app.key(box(), 'Escape'); assert.strictEqual(box().value, 'Torque checked on 3 May', 'after undo too');
+      // refused, then the next row in the same press; then a row picked in the drawing
+      const leave = (k, v, go) => {
+        P(app).select([id]); app.flush(10); const t = stored(app), el = side(app, '[data-k="' + k + '"]');
+        el.focus(); app.input(el, v, { change: false }); go(() => app.change(el)); app.flush(10);
+        assert.ok(P(app).state().sel[0] !== id && stored(app) === t); return msg(app);
+      };
+      assert.strictEqual(leave('len_ft', '6..5', (blur) => { const b = side(app, '[data-act="rownext"]'); ptr(app, b, 'pointerdown'); blur(); ptr(app, b, 'pointerup'); app.click(b); }), 'Length of Production packer was not changed: That is not a length in the number format of the app.');
+      const other = tubing(P(app).model()).rows[0].id;
+      assert.ok(/^Outside diameter of Production packer was not changed: That is not a size/.test(leave('od_in', '8.x', (blur) => { blur(); P(app).select([other]); })));
+      assert.ok(/Outside diameter of Production packer was not changed/.test(side(app, '[data-s="head"] .wsb-f-err').textContent), 'in the panel too');
+      P(app).select([id]); app.flush(10); assert.ok(msg(app) === '' && !side(app, '[data-s="head"] .wsb-f-err'), 'said once');
+      let el = set(app, 'od_in', '8.x'); app.key(el, 'Escape'); P(app).select([other]); app.flush(10); assert.strictEqual(msg(app), '', 'nothing after Esc');
+      P(app).select([id]); app.flush(10); set(app, 'od_in', '8.x'); set(app, 'od_in', '8.25'); P(app).select([other]); app.flush(10); assert.strictEqual(msg(app), '', 'nothing after a good value');
+      P(app).select([id]); app.flush(10); app.input(side(app, '[data-k="moveto"]'), 'deep', { change: false }); click(app, '[data-act="rowmove"]'); assert.ok(/Give the depth/.test(msg(app)));
+      P(app).select([other]); app.flush(10); assert.strictEqual(msg(app), '', 'a refused request is not a lost value');
+      // the press that leaves the field changes the same row
+      P(app).select([id]); app.flush(10); el = side(app, '[data-k="id_in"]'); el.focus(); app.input(el, '4.x', { change: false });
+      const at = () => tubing(P(app).model()).rows.findIndex((r) => r.id === id), was = at(), up = side(app, '[data-act="rowup"]');
+      ptr(app, up, 'pointerdown'); app.change(el); ptr(app, up, 'pointerup'); app.click(up); app.flush(10); el = side(app, '[data-k="id_in"]');
+      assert.ok(at() < was && el.value === '4.x' && el.getAttribute('aria-invalid') === 'true' && /not a size/.test(note(el)), 'the refused text and its reason stay');
+      set(app, 'id_in', '4'); el = side(app, '[data-k="id_in"]'); assert.ok(row(app, id).id_in === 4 && !el.hasAttribute('aria-invalid') && note(el) === '');
+      // joints
+      const pipe = tubing(P(app).model()).rows[2].id; P(app).select([pipe]); app.flush(10);
+      app.input(side(app, '[data-k="joints"]'), '31.1 31.2 31.3', { change: false }); click(app, '[data-act="rowjoints"]');
+      assert.strictEqual((msg(app).match(/No unit was given/g) || []).length, 1, msg(app));
+      // assembly name
+      const ids = Array.from(tubing(P(app).model()).rows).slice(0, 2).map((r) => r.id), nm = () => { click(app, '[data-act="rowasm"]'); return app.find('#wsb_dlg [data-k="asmname"]'); };
+      P(app).select(ids); app.flush(10); click(app, '[data-act="rowgroup"]'); assert.ok(/^g\d+$/.test(row(app, ids[0]).grp)); assert.strictEqual(nm().value, '');
+      set(app, 'grpname', 'Tail'); assert.strictEqual(nm().value, 'Tail', 'a name the user gave is offered');
       noErrors(app, assert);
     },
   },
