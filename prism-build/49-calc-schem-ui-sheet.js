@@ -246,6 +246,8 @@
             f.__wsh = v;
         });
     }
+    // what stands in these fields is dealt with: the next paint may write over it even where the focus is (a tap on a button may leave it there)
+    function _settle(root, sel) { if (root && root.querySelectorAll) Array.prototype.forEach.call(root.querySelectorAll(sel), function (f) { f.__wsh = f.value; }); }
     function _barVals(M) { var v = { paper: M.sheet.paper, land: M.sheet.land ? '1' : '0', views: _views(M), survey: _survey(M) }; PART_NAMES.forEach(function (p) { v['part-' + p[0]] = M.sheet.parts[p[0]] !== false; }); return v; }
     function _docVals(M) { var v = { 'doc-notes': (M.doc.notes || []).join('\n') }; DOC.forEach(function (f) { v['doc-' + f[0]] = M.doc[f[0]]; }); return v; }
     function _revVals(M) { var D = V.draft, g = function (k, x) { return _own(D, k) ? D[k] : x; }; return { 'rev-label': g('rev-label', _S().rev.next(M)), 'rev-status': g('rev-status', _S().rev.STATUS[0]), 'rev-desc': g('rev-desc', ''), 'rev-by': g('rev-by', M.doc.by) }; }
@@ -287,7 +289,7 @@
         var S = _S(), v = function (k) { var e = root.querySelector('[data-k="' + k + '"]'); return e ? e.value : ''; }, spec = { rev: v('rev-label'), status: v('rev-status'), desc: v('rev-desc'), by: v('rev-by'), date: _today() };
         var label = String(spec.rev || '').trim() || S.rev.next(api.M());
         var res = S.rev.issue(api.M(), spec, { fmt: api.fmt }), kept = V.draft;
-        V.draft = {};                                         // the commit paints the form again: empty for the next revision, or as it was when refused
+        _settle(root, '.wsh-new [data-k]'); V.draft = {};                                         // the commit paints the form again: empty for the next revision, or as it was when refused
         if (!api.commit(res, 'Revision ' + label + ' issued')) { V.draft = kept; _say(api, 'rev', (res && res.error && res.error.text) || 'The revision was not issued.', 'error'); return; }
         var M = api.M(), j = S.rev.journal(M, M.revs[M.revs.length - 1].rev), A = G.WTS_audit;
         if (j && A && typeof A.append === 'function') { try { A.append(j); } catch (e) { /* the revision itself is stored */ } }
@@ -308,7 +310,7 @@
             root.addEventListener('change', function (ev) { _change(ev, root, api); });
             root.addEventListener('input', function (ev) { var k = ev.target && ev.target.getAttribute ? ev.target.getAttribute('data-k') : ''; if (/^rev-/.test(k || '')) V.draft[k] = ev.target.value; });
         },
-        onModel: function (api, reason) { V.seen = api.M(); V.note = null; if (!/^(edit|undo|redo)$/.test(reason)) V.draft = {}; },
+        onModel: function (api, reason) { V.seen = api.M(); V.note = null; if (!/^(edit|undo|redo)$/.test(reason)) { V.draft = {}; _settle(X.sheet._root, '[data-k]'); } },
         render: function (api, why) { if (X.sheet._root && why !== 'select' && why !== 'zoom' && api.view() === 'sheet') _paint(X.sheet._root, api); },
         act: function (name, t, api) {
             if (name === 'sh-zoom') { V.zoom = V.zoom === 'fit' ? 'full' : 'fit'; _paint(X.sheet._root, api); return true; }
