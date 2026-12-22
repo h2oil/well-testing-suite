@@ -100,6 +100,8 @@
         if (x && x.fit.verdict === 'noSize' && pipe) id = pipe.id;
         return id ? S.fitAt(M, id, ctx, { fmt: (o && o.fmt) || G.WTS_schem_fmt }) : null;
     }
+    // an OD that is no named size (coiled tubing of 50 mm) is written as a diameter
+    function odName(od, F) { var n = F.sizeName(od); return /[.,]\d{2,}"$/.test(n) ? F.dia(od) : n; }
     // the first size that is missing, when there are no volumes
     function _volWhy(M, s, H) {
         var S = _S();
@@ -123,7 +125,7 @@
         function area(k, v) { num(k, F.dv(F.dv(v, 'lengthSmall'), 'lengthSmall'), sq, F.lab('lengthSmall', 'in') + '\u00b2'); }       // a length times a length
         function name(id) { var f = S.find(M, id); return f ? f.obj.name + ' (row ' + (f.i + 1) + ')' : ''; }
         if (V) { vol('Liquid in the tubing with the string in', V.liquid_bbl); vol('Pipe metal displaced', V.metal_bbl); } else notes.push(_volWhy(M, s, H));
-        txt('Size', _fin(P.od_in) ? F.sizeName(P.od_in) + (_fin(P.id_in) ? ', ID ' + F.dia(P.id_in) : ', ID not entered') : 'not entered');
+        txt('Size', _fin(P.od_in) ? odName(P.od_in, F) + (_fin(P.id_in) ? ', ID ' + F.dia(P.id_in) : ', ID not entered') : 'not entered');
         txt('Hangs', (x.hang.how === 'wellhead' ? '' : 'at ' + F.depth(x.hang.md_ft) + ', ') + HOW[x.hang.how]);
         txt('Ends', F.depth(D.bot) + (x.belowHost_ft > 1e-6 ? ', ' + F.len(x.belowHost_ft) + ' below ' + H.name : '') + (_fin(x.toTopPerf_ft) ? ', ' + F.len(Math.abs(x.toTopPerf_ft)) + (x.toTopPerf_ft < 0 ? ' below' : ' above') + ' the top perforation' : ''));
         if (fit) txt((_pipeRow(s) || {}).id === fit.rowId ? 'Fit of the pipe' : 'Fit of ' + name(fit.rowId), fit.words + (x.fit.rowId === fit.rowId && _fin(x.fit.clear_in) ? ', ' + F.dia(x.fit.clear_in) + ' to the tightest known bore' : ''));
@@ -269,7 +271,7 @@
         try { return (item ? nav.clipboard.write([item]) : makeBlob().then(function (b) { return nav.clipboard.write([new CI({ 'image/png': b })]); })).then(function () { return ok; }, no); } catch (e2) { return Promise.resolve(no()); }
     }
 
-    G.WTS_schem_io = Object.assign(G.WTS_schem_io || {}, { FORMAT: FORMAT, FILE_VERSION: FILE_VERSION, EXT: EXT, pdf: pdf, toFile: toFile, fromFile: fromFile, book: book, workbook: workbook, csv: csv, fileName: fileName, save: save, copyPicture: copyPicture, innerRows: innerRows, innerFit: innerFit });
+    G.WTS_schem_io = Object.assign(G.WTS_schem_io || {}, { FORMAT: FORMAT, FILE_VERSION: FILE_VERSION, EXT: EXT, pdf: pdf, toFile: toFile, fromFile: fromFile, book: book, workbook: workbook, csv: csv, fileName: fileName, save: save, copyPicture: copyPicture, innerRows: innerRows, innerFit: innerFit, odName: odName });
 })();
 
 // === SELF-TEST ===

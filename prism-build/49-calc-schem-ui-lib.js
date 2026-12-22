@@ -320,7 +320,11 @@
     }
     function _tplDry(a, id, bot) {        // the replacement as a dry run: an operation result
         var S = _S(), L = _L(), M = a.M(), s = _active(a), F = a.fmt;
-        if (/^t:/.test(id)) return S.op.applyTemplate(M, s.id, id.slice(2), _fin(bot) ? { bottom_ft: bot, fmt: F } : { fmt: F });
+        if (/^t:/.test(id)) {
+            var o = _fin(bot) ? { bottom_ft: bot, fmt: F } : { fmt: F }, x = s.in && s.rows.length ? S.innerOf(M, s.id, null) : null;
+            if (x) o.hang = x.hang.how;       // a string inside the tubing goes on hanging as it does now: a template never turns an open hang-off into one that seals
+            return S.op.applyTemplate(M, s.id, id.slice(2), o);
+        }
         var rows = L.userLib.templateRows(id, M, s.id, _fin(bot) ? { bottom_ft: bot } : {});
         if (!rows) return _err('BAD_LEN', 'This template does not fit that bottom depth: its tools are longer than the string, or it has no free run of pipe to adjust.');
         var r = { ok: true, M: M, notes: [] }, notes = [];

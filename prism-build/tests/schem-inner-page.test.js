@@ -89,6 +89,12 @@ module.exports = [
     P(app).api().setSid(T); act(app, 'libpane', 'tpl', R); const c = q(app, R + '[data-act="libinner"]'); assert.ok(c && /Adds a new string inside Tubing/.test(c.textContent)); assert.ok(!q(app, R + '[data-v="t:velocity"]'), 'never a replacement of the tubing');
     click(app, c); assert.strictEqual(q(app, D + '.wsb-ext-t').textContent, 'String inside the tubing'); assert.strictEqual(val(app, 'host'), T); pick(app, 'size', '1.9|2.9'); type(app, 'bot', '7000'); act(app, 'addgo', null, D); assert.ok(str(app, 'Velocity string')); assert.strictEqual(JSON.stringify(str(app, 'Tubing')), tb, 'the tubing is untouched');
     assert.deepStrictEqual(qa(app, R + '[data-act="libtpl"]').map((x) => x.getAttribute('data-v')).filter((v) => v !== 't:velocity' && v !== 't:ctclean'), []); assert.ok(q(app, R + '[data-v="t:velocity"]'));
+    // the template on a string that is inside already keeps the way it hangs
+    [['hangslip', 'hangslip'], ['hangpack', 'hangpack'], ['pup', 'pipe']].forEach(([k, want]) => {
+      const M = plain(I.models(env(app)).IN1); I.rowOf(M, 'r101').kind = k; P(app).load(M, 't'); P(app).api().setSid(V); app.flush(5); if (!q(app, R + '[data-act="libtpl"]')) act(app, 'libpane', 'tpl', R); act(app, 'libtpl', 't:velocity', R); act(app, 'libtplgo', null, R);
+      const s = str(app, 'Velocity string'); assert.strictEqual(s.rows[0].kind, want === 'pipe' ? 'tubing' : want, k); assert.strictEqual(s.in, T); near(assert, dep(app, V).top, 330, 1e-6, k + ' top'); near(assert, dep(app, V).bot, 7000, 1e-6, k + ' end');
+    });
+    P(app).load(plain(I.models(env(app)).IN1), 't'); P(app).api().setSid(V);
     const quick = qa(app, R + '.wsb-l-t').map((x) => x.getAttribute('data-v')); assert.ok(quick.includes('hangpack') && quick.includes('nipple') && !quick.includes('packer') && !quick.includes('sleeve'), quick.join());
     const chips = qa(app, '#wsb_chips [data-v]').map((x) => x.getAttribute('data-v')); assert.ok(chips.some((x) => /^velocity string to \d+ ft$/.test(x)) && chips.includes('pull the velocity string') && !chips.some((x) => /packer|sleeve/.test(x)), chips.join(' | '));
     // the other forms leave the template out, which makes a string inside another one
@@ -137,10 +143,17 @@ module.exports = [
     P(app).load(plain(a1(app)), 't'); assert.ok(/String bottom7,600\.00 ft/.test(kpi())); assert.strictEqual(row(app, '#wsb_res', 'Bottom of the inner string'), '7,600.00 ft'); assert.ok(!qa(app, '#wsb_res .rbox-title').some((x) => /inside/.test(x.textContent))); assert.ok(!/Inside/.test(X.csv(p.model(), p.api().ctx(), {}).split('\r\n')[0]));
   } },
   { name: 'ING6 Metric: no imperial unit in the form, the block, the sheet and the workbook', wp: WP, run(app, assert) {
-    app.win.WTS_units.setSystem('metric'); open(app, I.models(env(app)).IN1); const p = P(app), bad = /\b(ft|in|lb|bbl|psi)\b(?!side|to|g)|in\u00b2/;
-    const clean = (t) => t.replace(/\bin (place|a|an|the|with|it|Tubing|there|space|hang)\b/g, '').replace(/\b(string|stays|strings|is|hangs|gauge) in\b/gi, '').replace(/screening/g, '');
-    const t1 = clean(boxOf(app, TITLE).textContent); assert.ok(!/\d\s*(ft|in|lb|bbl)\b|in\u00b2/.test(t1), t1); assert.ok(/mm\u00b2/.test(t1) && /m\u00b3/.test(t1) && / kg/.test(t1));
-    p.api().setSid(V); act(app, 'chstr'); const f = q(app, D + '.wsb-form').textContent; assert.ok(!/\((ft|in|lb\/ft)[,)]/.test(f) && /\(m\)/.test(f), f); assert.ok(bad); assert.strictEqual(val(app, 'top'), (330 * 0.3048).toFixed(2)); type(app, 'top', '110'); act(app, 'addgo', null, D); near(assert, dep(app, V).top, 110 / 0.3048, 1e-6, 'typed in metres');
+    app.win.WTS_units.setSystem('metric'); open(app, I.models(env(app)).IN1); const p = P(app), X = app.win.WTS_schem_io, F = app.win.WTS_schem_fmt;
+    const IMP = /\d\s*(ft|in|lb|bbl|psi|lb\/ft)(?![A-Za-z])|\((ft|in|lb|bbl|psi|lb\/ft)[,)]|in\u00b2/, clean = (t, m) => { const h = IMP.exec(t); assert.ok(!h, m + ': ' + (h && t.slice(Math.max(0, h.index - 60), h.index + 40))); };
+    [['IN1', TITLE], ['IN3', TITLE], ['IN5', 'Coiled tubing \u2014 inside Tubing'], ['IN6', TITLE]].forEach(([k, title]) => {
+      p.load(plain(I.models(env(app))[k]), 't'); app.flush(5); const t = boxOf(app, title).textContent; clean(t, k + ' block'); assert.ok(/mm\u00b2/.test(t) && /m\u00b3/.test(t), k);
+      const sh = app.win.WTS_schem_sheet.build(p.model(), p.api().ctx(), { fmt: F, date: '2026-12-22', client: {} }), tx = sh.sheets.map((s) => s.svg).join('').replace(/<[^>]+>/g, '|'); assert.ok(tx.includes(title), k + ' sheet'); clean(tx, k + ' sheet');
+      const wb = plain(X.book(p.model(), p.api().ctx(), { fmt: F, client: {} })); clean(wb.sheets.map((s) => s.rows.map((r) => (r || []).map((c) => (c && typeof c === 'object' ? c.v : c)).join('|')).join('|')).join('|'), k + ' workbook');
+      const info = wb.sheets.filter((s) => s.name === 'Information')[0].rows, r = info.filter((x) => x[0] === 'Liquid in the tubing with the string in')[0]; assert.strictEqual(r[2], 'm\u00b3', k);
+    });
+    p.load(plain(I.models(env(app)).IN5), 't'); assert.strictEqual(row(app, '#wsb_res', 'Size'), '50.0 mm, ID 40.0 mm', 'a coil that is no named size');
+    p.load(plain(I.models(env(app)).IN1), 't');
+    p.api().setSid(V); act(app, 'chstr'); const f = q(app, D + '.wsb-form').textContent; assert.ok(!/\((ft|in|lb\/ft)[,)]/.test(f) && /\(m\)/.test(f), f); assert.strictEqual(val(app, 'top'), (330 * 0.3048).toFixed(2)); type(app, 'top', '110'); act(app, 'addgo', null, D); near(assert, dep(app, V).top, 110 / 0.3048, 1e-6, 'typed in metres');
     p.undo(); act(app, 'rmstr'); act(app, 'addstr', 'inner'); pick(app, 'size', 'other'); type(app, 'dia', '50'); assert.ok(!/\d\s*in\b/.test(live(app)), live(app)); assert.ok(/mm/.test(live(app)));
     type(app, 'bot', '2100'); app.win.WTS_units.setSystem('imperial'); app.flush(20); near(assert, parseFloat(val(app, 'bot').replace(',', '')), 2100 / 0.3048, 0.01, 'a unit switch keeps the depth'); act(app, 'addgo', null, D); near(assert, dep(app, str(app, 'Velocity string').id).bot, 2100 / 0.3048, 1e-6, 'and its exact value');
   } },
@@ -161,6 +174,7 @@ module.exports = [
     open(app, a1(app), true); assert.strictEqual(q(app, '#wsb_addin').style.display, 'none'); act(app, 'chstr'); assert.ok(!q(app, D + '[data-k="in"]')); act(app, 'dlgclose');
     act(app, 'libpane', 'tpl', '[data-wsb-ext="lib"] '); assert.ok(!q(app, '[data-act="libinner"]'));
     P(app).load(plain(I.models(env(app)).IN1), 't'); P(app).api().setSid(V); assert.ok(!qa(app, '#wsb_chips [data-v]').some((x) => /velocity/.test(x.getAttribute('data-v')))); act(app, 'chstr'); assert.strictEqual(val(app, 'in'), T);
+    P(app).load(plain(I.models(env(app)).SZ1), 't'); const fix = () => qa(app, '[data-wsb-ext="checks"] [data-act="chkfix"]').filter((x) => /^Set inside/.test(x.textContent)); assert.strictEqual(fix().length, 0, 'the fix that nests it is not offered'); open(app, I.models(env(app)).SZ1); assert.strictEqual(fix().length, 1); click(app, fix()[0]); assert.strictEqual(str(app, 'Velocity string').in, T);
   } },
   { name: 'ING9 the name in "Commands work on" lists the strings', wp: WP, run(app, assert) {
     open(app, I.models(env(app)).IN1); P(app).api().setSid(T); const on = () => q(app, '#wsb_cmd_on'); assert.strictEqual(on().textContent, 'Commands work on: Tubing'); act(app, 'strlist'); const b = qa(app, '#wsb_cmd_on [data-act="sid"]'); assert.strictEqual(b.length, strs(app).length);

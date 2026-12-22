@@ -1581,7 +1581,7 @@
     }
     // ── the checks list (side): by severity, with the fixes of the engine, dismiss and "show dismissed" ──
     var SEV = [['error', 'Errors', 'wsb-bad', '\u2717'], ['warn', 'Warnings', 'wsb-mid', '\u26a0'], ['note', 'Notes', '', '\u2022']];
-    function _fixes(c) { return Array.isArray(c.fixes) && c.fixes.length ? c.fixes : (c.fix ? [c.fix] : []); }
+    function _fixes(c) { if (c.code === 'INNER_ASK' && !_canInner()) return []; return Array.isArray(c.fixes) && c.fixes.length ? c.fixes : (c.fix ? [c.fix] : []); }
     function _checkItem(a, c) {
         var F = a.fmt, ui = a.ui, k = esc(c.key), h = '<li class="wsb-ck' + (c.ignored ? ' wsb-ign' : '') + '" data-wsb-key="ck:' + k + '">';
         h += (c.rows && c.rows.length) || (c.at && c.at.id) ? '<button type="button" class="wsb-lk" data-act="chkgo" data-id="' + k + '">' + esc(c.text) + '</button>' : '<span>' + esc(c.text) + '</span>';
@@ -1726,7 +1726,7 @@
     }
     function _innTooWide(F, M, o, f) {
         var p = f.pass || {}, by = _str(M, p.sid), lim = _fin(p.drift_in) ? p.drift_in : p.id_in;
-        return F.sizeName(o.pipe.od_in) + ' does not go inside ' + (by ? by.name : o.H.name) + ' (tightest bore ' + F.dia(lim) + '). Pick a smaller size.';
+        return (G.WTS_schem_io && G.WTS_schem_io.odName ? G.WTS_schem_io.odName(o.pipe.od_in, F) : F.sizeName(o.pipe.od_in)) + ' does not go inside ' + (by ? by.name : o.H.name) + ' (tightest bore ' + F.dia(lim) + '). Pick a smaller size.';
     }
     // the string as bare pipe between the depths given so far, for its fit and the valves it passes: {f, x, M} | {error}
     function _innDry(M, o) {
@@ -2894,7 +2894,7 @@
         // a phone in the views without a drawing: one row, the rest behind the button with the dots (review phone-12)
         '@media (max-width:760px){#wsb_root .wsb-ed:not([data-view="drawing"]):not(.wsb-more-on):not(.wsb-full) .wsb-tb .wsb-g1{display:none!important}#wsb_root .wsb-ed:not([data-view="drawing"]) .wsb-tab{padding-left:6px;padding-right:6px}}',
         // fingers: controls of 40 px (review phone-10). The zoom steps go behind the dots on a phone (two fingers zoom the drawing)
-        '@media (pointer:coarse){#wsb_root .wsb-tb :is(.wsb-btn,.wsb-tab),#wsb_root .wsb-btn,#wsb_root .wsb-chip,#wsb_root .wsb-lnk,#wsb_root .wsb-exp{min-height:40px;box-sizing:border-box}#wsb_root .wsb-tb .wsb-btn,#wsb_root .wsb-lnk,#wsb_root .wsb-hbtn,#wsb_root .wsb-cmdin .wsb-btn{min-width:40px}#wsb_root .wsb-cmdin .wsb-btn{flex:none}#wsb_root .wsb-hbtn{min-height:40px}#wsb_root .wsb-tb summary.wsb-btn{display:inline-flex;align-items:center;justify-content:center;box-sizing:border-box}#wsb_root .wsb-chip{border-radius:20px}#wsb_root .wsb-det>summary{padding:13px 0}#wsb_root .wsb-fits .wsb-lk,#wsb_root .wsb-ck .wsb-lk{padding:13px 0;min-width:40px}#wsb_root .wsb-ck .wsb-lk+.wsb-dis,#wsb_root .wsb-ck .wsb-dis{margin:0}}',
+        '@media (pointer:coarse){#wsb_root .wsb-tb :is(.wsb-btn,.wsb-tab),#wsb_root .wsb-btn,#wsb_root .wsb-chip,#wsb_root .wsb-lnk,#wsb_root .wsb-exp,#wsb_root .wsb-cmd-on .wsb-lk{min-height:40px;box-sizing:border-box}#wsb_root .wsb-tb .wsb-btn,#wsb_root .wsb-lnk,#wsb_root .wsb-hbtn,#wsb_root .wsb-cmdin .wsb-btn{min-width:40px}#wsb_root .wsb-cmdin .wsb-btn{flex:none}#wsb_root .wsb-hbtn{min-height:40px}#wsb_root .wsb-tb summary.wsb-btn{display:inline-flex;align-items:center;justify-content:center;box-sizing:border-box}#wsb_root .wsb-chip{border-radius:20px}#wsb_root .wsb-det>summary{padding:13px 0}#wsb_root .wsb-fits .wsb-lk,#wsb_root .wsb-ck .wsb-lk{padding:13px 0;min-width:40px}#wsb_root .wsb-ck .wsb-lk+.wsb-dis,#wsb_root .wsb-ck .wsb-dis{margin:0}}',
         '@media (pointer:coarse) and (max-width:760px){#wsb_root .wsb-tb .wsb-seg{padding:1px}#wsb_root .wsb-ed:not(.wsb-more-on) .wsb-tb :is([data-act="zoomin"],[data-act="zoomout"]){display:none}}',
         // in a low window the toolbar scrolls away with the page: stuck to the top it would cover the page area
         '@media (max-height:520px){#wsb_root .wsb-tb,#wsb_root .wsb-ed.wsb-full .wsb-tb,#wsb_root .wsb-msg.wsb-msg-s{position:static}#wsb_root .wsb-side,#wsb_root .wsb-rail{position:static;max-height:none}#wsb_root .wsb-railb{display:inline-block!important}#wsb_root .wsb-ed:not(.wsb-rail-on) .wsb-rail{display:none!important}}'
