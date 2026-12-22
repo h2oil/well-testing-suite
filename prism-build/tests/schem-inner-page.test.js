@@ -105,6 +105,12 @@ module.exports = [
     // the fit box of a row names the string it stands in; below the tubing it is the casing
     const ttl = () => (q(app, '[data-wsb-ext="row"] .wsb-r-fh') || {}).textContent; p.select(['r102']); app.flush(10); assert.ok(/^Fit in Tubing/.test(ttl()), ttl()); assert.ok(/not fully checked/.test(ttl())); p.select(['r15']); app.flush(10); assert.ok(/^Fit in the casing/.test(ttl()), ttl());
     P(app).load(plain(I.models(env(app)).IN6), 't'); app.flush(10); p.select(['r103']); app.flush(10); assert.ok(/^Fit in the casing/.test(ttl()), 'the packer below the tubing: ' + ttl());
+    // True view: a press at a depth is for the active string where it has that depth, else for the other one, whichever of the two is under the pointer
+    P(app).load(plain(I.models(env(app)).IN1), 't'); p.commit(S(app).op.setView(p.model(), { mode: 'true' }), 'x'); app.flush(20);
+    const cv = app.el('wsb_canvas'), svg = q(app, '#wsb_canvas svg'), w = +svg.getAttribute('width'), h = +svg.getAttribute('height'); cv.getBoundingClientRect = () => ({ left: 0, top: 0, right: w, bottom: h, width: w, height: h, x: 0, y: 0 });
+    const at = (md) => { let b = null; for (let y = 4; y < h; y += 3) for (let x = 4; x < w; x += 6) { const z = p.api().mdAt(x, y), d = z ? Math.abs(z.md - md) : 1e9; if (!b || d < b.d) b = { x, y, d }; } return b; };
+    const press = (md, on, under) => { p.api().setSid(on); p.select([]); app.flush(5); const b = at(md), g = under ? q(app, '#wsb_canvas [data-wsb="row"][data-id="' + under + '"]') : q(app, '#wsb_canvas svg'); g.dispatchEvent(new app.win.MouseEvent('click', { bubbles: true, cancelable: true, clientX: b.x, clientY: b.y })); app.flush(5); const id = p.api().sel()[0]; return id ? S(app).find(p.model(), id).sid : null; };
+    assert.deepStrictEqual([press(5000, T, 'r102'), press(5000, V, 'r102'), press(5000, V, 'r16'), press(5000, T, 'r16')], [T, V, V, T]); assert.deepStrictEqual([press(150, V, 'r14'), press(7300, V, 'r16'), press(5000, V, null)], [T, T, V]);
   } },
   { name: 'ING5 the numbers and names in the tiles, the report, the tally and the files; without such a string everything reads as before', wp: WP, run(app, assert) {
     open(app, I.models(env(app)).IN1, true); const p = P(app), kpi = () => qa(app, '#wsb_kpis .kpi').map((k) => k.textContent).join('|');
