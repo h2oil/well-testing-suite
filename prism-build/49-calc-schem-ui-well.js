@@ -19,8 +19,8 @@
 //   A draft table (measured depth, inclination, azimuth). The draft is checked as a whole and every problem is listed; TVD, north, east and dogleg
 //   severity come from WTS_schem.ctxFromSurvey, the one caller of the minimum-curvature code, and WTS_wellbore.mc for the angle between two
 //   stations. "Use this survey" stores the draft through op.setSurvey as one undo step; "Clear" is one undo step too. A draft that was not stored
-//   lasts while the page is open. readSurvey(text, o) reads pasted text: heading row and units row, tabs / semicolons / commas / spaces, decimal
-//   comma, quadrant bearings (N 45 E), and compares a pasted TVD column with the computed one.
+//   lasts while the page is open; one that an import, a paste, Clear or Discard replaces comes back with "Bring back the rows typed before". readSurvey(text, o) reads pasted text: heading row and units row, tabs / semicolons / commas / spaces, decimal
+//   comma, quadrant bearings (N 45 E); it refuses a table whose headings and values do not line up, and compares a pasted TVD column with the computed one.
 //
 // CASING
 //   Each string is one line of fields that commit one at a time. Size and weight are lists from the pipe table with "Other size…" for the rest.
@@ -48,8 +48,8 @@
     function esc(s) { return K().esc(s); }
 
     // W: session state of the dialogs; nothing here is stored
-    var W = { sec: 'casing', a: null, root: null, neu: {}, other: {}, add: null, addErr: {}, rm: null, ftext: '', fopen: false, sv: null, sp: null, wpSend: false, id: null };
-    function _clear() { W.neu = {}; W.other = {}; W.add = null; W.addErr = {}; W.rm = null; W.ftext = ''; W.fopen = false; W.sv = null; W.sp = null; W.wpSend = false; FL().reset(); }
+    var W = { sec: 'casing', a: null, root: null, neu: {}, other: {}, add: null, addErr: {}, rm: null, ftext: '', fopen: false, sv: null, svPrev: [], sp: null, sys: null, wpSend: false, id: null };
+    function _clear() { W.neu = {}; W.other = {}; W.add = null; W.addErr = {}; W.rm = null; W.ftext = ''; W.fopen = false; W.sv = null; W.svPrev = []; W.sp = null; W.wpSend = false; FL().reset(); }
 
     // ── fields ─────────────────────────────────────────────────────────────────────────────────────────────
     // a typed value → {v} (null = blank) or {bad: reason}. Types: text, depth, len, size, num, spf, deg, psi, int
@@ -78,6 +78,34 @@
         if (ty === 'spf') return K().short(F, F.metric() ? v / 0.3048 : v, 'none');
         if (_fin(v)) return F.cellText(v, 'none');
         return String(v);
+    }
+    // The add forms and the start wizard hold typed text. When the unit system or the decimal mark changes, that text is written anew so it still says
+    // the same: a number without a unit gets the new unit's value, anything with its own unit or a fraction stays. W.sys = what the text was typed in
+    var UOLD = { depth: ['length', 'ft', 'm'], elev: ['length', 'ft', 'm'], size: ['lengthSmall', 'in', 'mm'], wt: ['linearMass', 'lb/ft', 'kg/m'], psi: ['pressure', 'psi', 'kPa'] };
+    function _retype(F, ty, txt, was) {
+        var t = String(txt == null ? '' : txt).trim(), now = F.metric() + '|' + ty + '|', k = was.met + '|' + ty + '|' + t, v = null, p, out;
+        if (!t || !/\d/.test(t) || /^(text|sel)$/.test(ty)) return txt;
+        if (was.dc !== F.dc()) {
+            if (was.dc) { if (/,/.test(t)) t = t.replace(/\.(?=\d{3}(?!\d))/g, '').replace(/,/g, '.'); } else t = t.replace(/,(?=\d{3}(?!\d))/g, '');
+            if (F.dc()) t = t.replace(/(\d)\.(?=\d)/g, '$1,');
+        }
+        if (was.met === F.metric() || !(UOLD[ty] || ty === 'spf') || !/^[-+\u2212]?[\d.,\s]+$/.test(t)) return t;
+        if (W.mem && W.mem[k] && W.mem[k].met === F.metric() && was.dc === F.dc()) return W.mem[k].txt;          // back to the system it was typed in: the text as typed
+        if (ty === 'spf') { v = F.num(t); v = _fin(v) ? (was.met ? v * 0.3048 : v) : null; }
+        else { p = F.qty(t + ' ' + UOLD[ty][was.met ? 2 : 1], UOLD[ty][0]); v = p && _fin(p.v) ? p.v : null; if (ty === 'size' && v !== null) { p = F.parseSize(t + (was.met ? ' mm' : ' in')); v = p ? p.in : v; } }
+        if (v === null) return t;
+        out = _show(F, ty, v);
+        W.mem = W.mem || Object.create(null); W.mem[now + out] = { met: was.met, txt: t };
+        return out;
+    }
+    function _sys(a) {
+        var F = a.fmt, now = { met: F.metric(), dc: F.dc() }, was = W.sys;
+        W.sys = now;
+        if (!was || (was.met === now.met && was.dc === now.dc)) return;
+        Object.keys(LISTS).forEach(function (key) { var n = W.neu[key]; if (n) { n.err = null; LISTS[key].fields(F).forEach(function (q) { if (n[q.f] != null) n[q.f] = _retype(F, q.ty, n[q.f], was); }); } });
+        if (W.add) { W.addErr = {}; _addSpecs(a, W.add, a.M() || _S().blank()).forEach(function (q) { if (q[0] !== 'size' && q[0] !== 'wt' && W.add.t[q[0]] != null) W.add.t[q[0]] = _retype(F, q[2], W.add.t[q[0]], was); }); }
+        Object.keys(A.d).forEach(function (k) { Object.keys(A.d[k]).forEach(function (f) { A.d[k][f] = _retype(F, 'depth', A.d[k][f], was); }); });
+        if (A.bot) A.bot = _retype(F, 'depth', A.bot, was);
     }
     // the control of one field spec {f, label, ty, opts, need, w2, ph}
     function _ctl(F, k, sp, v, ctx, err) {
@@ -493,6 +521,22 @@
         }
         return W.sv;
     }
+    // a draft that is about to be replaced or cleared before it was used is kept, so one press brings it back. What came from the Well Performance
+    // model as it stands there is not: it can be taken again
+    function _svHold() {
+        var D = W.sv, n = D ? D.rows.filter(function (r) { return !_svBlank(r) && !(r.md === 0 && !r.inc && !r.azi && !Object.keys(r.bad).length); }).length : 0;
+        if (!D || !D.dirty || !n || D.src === 'wellperf') return false;
+        W.svPrev = W.svPrev.concat([D]).slice(-5);
+        return true;
+    }
+    function _svBack() {                   // the last one kept; the draft it replaces is kept in its turn, behind the others
+        var D = W.svPrev[W.svPrev.length - 1], had;
+        if (!D) return;
+        W.svPrev = W.svPrev.slice(0, -1);
+        had = W.svPrev; W.svPrev = [];
+        W.svPrev = _svHold() ? W.svPrev.concat(had) : had;
+        W.sv = D;
+    }
     function _svBlank(r) { return r.md === null && r.inc === null && r.azi === null && !Object.keys(r.bad).length; }
     // checkSurvey(rows, F) → {rows:[{md_ft, inc_deg, azi_deg}] (null when an error is open), errors, warns}: every problem of the table at once
     function checkSurvey(rows, F) {
@@ -541,10 +585,12 @@
         D.page = Math.min(D.page, pages - 1);
         C.errors.forEach(function (e) { bad[e.row] = 1; });
         h = '<p class="wsb-hint" style="margin-top:0">Type the stations, paste them from the survey report, or take the survey of the Well Performance model. The schematic uses it once you press \u201cUse this survey\u201d.</p>' +
-            '<div class="wsb-bar">' + ui.btn(W.sp ? 'Close the paste box' : 'Paste a survey\u2026', 'svpaste') + ui.btn('Import from Well Performance', 'svwp') + ui.btn('Add a row', 'svadd') + ui.btn('Clear', 'svclear', { disabled: !(M && M.survey) && !D.dirty }) + '</div>';
+            '<div class="wsb-bar">' + ui.btn(W.sp ? 'Close the paste box' : 'Paste a survey\u2026', 'svpaste') + ui.btn('Import from Well Performance', 'svwp') + ui.btn('Add a row', 'svadd') + ui.btn('Clear', 'svclear', { disabled: !(M && M.survey) && !D.dirty }) + (W.svPrev.length ? ui.btn('Bring back the rows typed before', 'svback') : '') + '</div>';
         if (W.sp) h += _svPasteHtml(a);
-        if (Q.sum) h += '<div class="wsb-tiles" style="margin:0 0 10px">' + K().tile('Last station', F.depth(Q.sum.md)) + K().tile('True vertical depth there', F.depth(Q.sum.tvd)) + K().tile('Largest inclination', F.fmt(Q.sum.inc.inc, 0, 2) + '\u00b0 at ' + F.depth(Q.sum.inc.md)) +
-            (Q.sum.dls.v >= 0 ? K().tile('Largest dogleg severity', _dls(F, Q.sum.dls.v) + _dlsUnit(F) + ' at ' + F.depth(Q.sum.dls.md)) : '') + K().tile('Closure', F.len(Q.sum.dep) + (Q.sum.dep > 0.05 ? ' towards ' + F.fmt(Q.sum.dir, 1, 1) + '\u00b0' : '')) + '</div>';
+        // the tiles are there from the start, with a dash: they come before the table, and a field being typed in must keep its place
+        var u = Q.sum, t0 = '\u2014';
+        h += '<div class="wsb-tiles" data-wsb-key="svsum" style="margin:0 0 10px">' + K().tile('Last station', u ? F.depth(u.md) : t0) + K().tile('True vertical depth there', u ? F.depth(u.tvd) : t0) + K().tile('Largest inclination', u ? F.fmt(u.inc.inc, 0, 2) + '\u00b0 at ' + F.depth(u.inc.md) : t0) +
+            K().tile('Largest dogleg severity', u && u.dls.v >= 0 ? _dls(F, u.dls.v) + _dlsUnit(F) + ' at ' + F.depth(u.dls.md) : t0) + K().tile('Closure', u ? F.len(u.dep) + (u.dep > 0.05 ? ' towards ' + F.fmt(u.dir, 1, 1) + '\u00b0' : '') : t0) + '</div>';
         h += '<div class="wsb-tw" data-no-stack><table class="dtable wsb-grid wsb-svt"><thead><tr><th>Row</th><th class="wsb-n">MD (' + esc(lu) + ')</th><th class="wsb-n">Inclination (\u00b0)</th><th class="wsb-n">Azimuth (\u00b0)</th><th class="wsb-n">TVD (' + esc(lu) + ')</th><th class="wsb-n">North (' + esc(lu) + ')</th><th class="wsb-n">East (' + esc(lu) + ')</th><th class="wsb-n">Dogleg (' + esc(_dlsUnit(F)) + ')</th><th></th></tr></thead><tbody>';
         D.rows.slice(D.page * PAGE, (D.page + 1) * PAGE).forEach(function (r, j) {
             var i = D.page * PAGE + j, q = Q.by[i] || {}, c = function (col, cat, name) {
@@ -570,9 +616,10 @@
         h += '<div class="wsb-foot">' + ui.btn('Use this survey', 'svgo', { pri: true, disabled: !D.dirty || !C.rows || !C.rows.length }) + ui.btn('Discard the changes', 'svundo', { disabled: !D.dirty }) + '<span class="wsb-sub">' + esc(C.errors.length ? K().plural(F, C.errors.length, 'problem', 'problems') + ' to correct first.' : (D.dirty ? 'Not in the schematic yet.' : (M && M.survey ? 'This survey is in the schematic.' : 'No survey: the well is drawn vertical.'))) + '</span></div>';
         return h + '<div class="wsb-cap">TVD, north, east and dogleg by minimum curvature.</div>';
     }
-    // readSurvey(text, {metric, dc, fmt}) → {ok, rows:[{md, inc, azi}] (ft, degrees, null = blank), tvd:[{i, md, tvd}] | null, columns, header, unit, assumed, decimalComma, notes, issues}
+    // readSurvey(text, {metric, dc, fmt}) → {ok, rows:[{md, inc, azi, bad?}] (ft, degrees, null = blank; bad = the cells that are not numbers, as text), tvd:[{i, md, tvd}] | null, columns, header, unit, assumed, decimalComma, notes, issues}
     var HD = { md: /^(md|m d|measured depth|meas depth|mdepth|depth|dept|depth md|md depth|along hole depth|ahd|station|survey depth)$/, inc: /^(inc|incl|inclination|inclin|deviation|dev|devi|angle|hole angle|inc angle|drift|drift angle|i)$/,
                azi: /^(az|azi|azim|azimuth|direction|dir|hole direction|bearing|grid azimuth|true azimuth|azimuth grid|azimuth true|azi grid|azi true|a)$/, tvd: /^(tvd|true vertical depth|vertical depth|tvd rkb|tvd kb)$/ };
+    var OTHER = /^(?:\+?n \+?s|\+?e \+?w|north south|east west|vert(?:ical)? sect(?:ion)?|v sect?|dog ?leg(?: severity| rate)?|dog leg severity|build rate|turn rate|tool ?face(?: angle)?|closure (?:distance|direction|angle|azimuth)|survey (?:type|tool|no|number)|station (?:no|number)|tvd ?ss|sub ?sea(?: tvd)?)$/;
     function readSurvey(text, o) {
         o = o || {};
         var F = o.fmt || G.WTS_schem_fmt, out = { ok: false, rows: [], tvd: null, columns: [], header: false, unit: null, assumed: false, decimalComma: false, notes: [], issues: [] };
@@ -581,12 +628,25 @@
         var body = lines.map(function (l) { return l.t; }), tab = body.filter(function (l) { return /\t/.test(l); }).length, semi = body.filter(function (l) { return /;/.test(l); }).length, comma = body.filter(function (l) { return /,/.test(l); }).length, d;
         var many = body.filter(function (l) { return (l.match(/,/g) || []).length >= 2 && !/\d,\d+[\s;\t]+-?\d+,\d/.test(l); }).length;
         d = tab >= body.length / 2 ? 'tab' : (semi >= body.length / 2 ? 'semicolon' : (comma >= body.length / 2 && many >= body.length / 2 ? 'comma' : 'space'));
-        var split = function (l) { return (d === 'tab' ? l.split('\t') : (d === 'semicolon' ? l.split(';') : (d === 'comma' ? l.split(',') : l.trim().split(/\s{2,}|\s+(?=[-+\d.(\[])/)))).map(function (x) { return x.trim().replace(/^"|"$/g, ''); }); };
-        var cells = lines.map(function (l) { return { n: l.n, c: split(l.t) }; });
+        var SEP = { tab: '\t', semicolon: ';', comma: ',' }[d], quoted = false;
+        // cells: a quoted cell may hold the separator ("1,050.0"); with spaces a cell starts at a number, and a bearing (N 45 E) is one cell
+        function split(l) {
+            if (!SEP) return l.trim().replace(/(^|\s)([NS])\s*([\d.,]+)\s*\u00b0?\s*([EW])(?=\s|$)/gi, '$1$2$3$4').split(/\s{2,}|\s+(?=[-+\d.(\[]|[NS][\d.,]+[EW](?:\s|$))/i);
+            var c = [], rest = l, m, q;
+            for (;;) {
+                m = /^\s*"((?:[^"]|"")*)"\s*/.exec(rest);
+                if (m && (m[0].length === rest.length || rest.charAt(m[0].length) === SEP)) { quoted = true; c.push(m[1].replace(/""/g, '"').trim()); rest = rest.slice(m[0].length); if (!rest) return c; rest = rest.slice(1); continue; }
+                q = rest.indexOf(SEP);
+                c.push((q < 0 ? rest : rest.slice(0, q)).trim());
+                if (q < 0) return c;
+                rest = rest.slice(q + 1);
+            }
+        }
+        var cells = lines.map(function (l) { return { n: l.n, c: split(l.t) }; }); cells.forEach(function (r, i) { r.at = i; });
         // decimal mark: a comma between digits, no point anywhere → comma. One comma group of three digits only ("1,250") → the app setting
         var all = []; cells.forEach(function (r) { r.c.forEach(function (x) { if (/^[-+]?[\d.,\s]*\d/.test(x)) all.push(x); }); });
         var pt = all.some(function (x) { return /\.\d/.test(x); }), cm = all.some(function (x) { return /\d,\d/.test(x); }), sure = all.some(function (x) { return /\d,(\d{1,2}|\d{4,})(?!\d)/.test(x); });
-        var dc = typeof o.dc === 'boolean' ? o.dc : (d === 'comma' ? false : (cm && !pt ? (sure ? true : F.dc()) : (cm && pt ? all.some(function (x) { return /\.\d{3},\d/.test(x); }) : false)));
+        var dc = typeof o.dc === 'boolean' ? o.dc : (d === 'comma' && !quoted ? false : (cm && !pt ? (sure ? true : F.dc()) : (cm && pt ? all.some(function (x) { return /\.\d{3},\d/.test(x); }) : false)));
         out.decimalComma = dc;
         function num(x) {
             var s = String(x).replace(/[\u2212\u2013]/g, '-').replace(/\u00b0|deg(rees)?$/ig, '').trim(), m;
@@ -596,18 +656,31 @@
             return m ? parseFloat(s) : NaN;
         }
         function bearing(x) { var m = /^([NS])\s*([\d.,]+)\s*\u00b0?\s*([EW])$/i.exec(String(x).trim()), v; if (!m) return NaN; v = num(m[2]); if (!_fin(v) || v > 90) return NaN; return m[1].toUpperCase() === 'N' ? (m[3].toUpperCase() === 'E' ? v : (360 - v) % 360) : (m[3].toUpperCase() === 'E' ? 180 - v : 180 + v); }
-        function name(x) { return String(x).toLowerCase().replace(/[(\[].*?[)\]]/g, ' ').replace(/[_.\/\-]+/g, ' ').replace(/\b(m|ft|feet|metres?|meters?|deg|degrees)\b|\u00b0/g, ' ').replace(/\s+/g, ' ').trim(); }
+        function name(x) { return String(x).toLowerCase().replace(/[(\[].*?[)\]]/g, ' ').replace(/[_.,:\/\-]+/g, ' ').replace(/\b(m|ft|feet|metres?|meters?|deg|degrees)\b|\u00b0/g, ' ').replace(/\s+/g, ' ').trim(); }
         function unitOf(x) { var m = /[(\[]\s*([^)\]]+)\s*[)\]]/.exec(x) || /(?:^|[\s_,.])(m|ft|feet|metres?|meters?)$/i.exec(String(x).trim()), u = m ? F.unitWord(m[1].replace(/\s*(rkb|kb|md)$/i, '')) : null; return u && u.cat === 'length' ? u : null; }
         // the heading: the first line that names a depth and an inclination; what stands above it (well name, dates) is left out
         var col = { md: -1, inc: -1, azi: -1, tvd: -1 }, hd = -1, uMd = null, uTvd = null, i, j, k;
+        function full(r) { var n = r.c.length; while (n && r.c[n - 1] === '') n--; return n; }
+        // spaces between the columns: a heading of two words and a unit in brackets are not columns of their own. Two readings (cells two spaces
+        // apart, or the longest heading known word by word); the one with as many columns as the rows have numbers counts
+        function headings(l) {
+            var t = l.trim().replace(/[(\[][^)\]]*[)\]]/g, function (x) { return x.replace(/\s+/g, '\u0001'); }).replace(/\s+(?=[(\[])/g, '\u0001'), w = t.split(/\s+/), a = [], n, p, back = function (x) { return x.replace(/\u0001/g, ' '); };
+            for (var i2 = 0; i2 < w.length; i2 += n) {
+                for (n = Math.min(4, w.length - i2); n > 1; n--) { p = name(back(w.slice(i2, i2 + n).join(' '))); if (name(back(w[i2])) !== '' && name(back(w[i2 + n - 1])) !== '' && (OTHER.test(p) || Object.keys(HD).some(function (key) { return HD[key].test(p); }))) break; }
+                p = w.slice(i2, i2 + n).join(' ');
+                if (a.length && name(back(p)) === '') a[a.length - 1] += ' ' + p; else a.push(p);
+            }
+            return [t.split(/\s{2,}/).map(back), a.map(back)];
+        }
         for (i = 0; i < Math.min(cells.length, 40) && hd < 0; i++) {
-            var got = {}; cells[i].c.forEach(function (x, q) { var nm = name(x); Object.keys(HD).forEach(function (key) { if (got[key] == null && HD[key].test(nm)) got[key] = q; }); });
-            if (got.md != null && got.inc != null) { hd = i; Object.keys(got).forEach(function (key) { col[key] = got[key]; }); }
+            var rows2 = cells.slice(i + 1).filter(function (r) { return /\d/.test(r.c.join('')); }), nc = rows2.length ? full(rows2[0]) : 0, best = null;
+            (SEP ? [cells[i].c] : headings(lines[i].t)).forEach(function (c) {
+                var got = {}; c.forEach(function (x, q) { var nm = name(x); Object.keys(HD).forEach(function (key) { if (HD[key].test(nm) && (got[key] == null || (key === 'md' && name(c[got.md]) === 'station'))) got[key] = q; }); });      // a "Station" column is the depth only when no other is
+                if (got.md != null && got.inc != null && (!best || (best.c.length !== nc && c.length === nc))) best = { c: c, got: got };
+            });
+            if (best) { hd = i; cells[i].c = best.c; Object.keys(best.got).forEach(function (key) { col[key] = best.got[key]; }); }
         }
-        if (hd < 0 && d === 'space') for (i = 0; i < Math.min(cells.length, 40) && hd < 0; i++) {        // a heading with single spaces: "MD Inc Azi"
-            var w = lines[i].t.trim().split(/\s+/), g2 = {}; w.forEach(function (x, q) { var nm2 = name(x); Object.keys(HD).forEach(function (key) { if (g2[key] == null && HD[key].test(nm2)) g2[key] = q; }); });
-            if (g2.md != null && g2.inc != null) { hd = i; cells[i].c = w; Object.keys(g2).forEach(function (key) { col[key] = g2[key]; }); }
-        }
+        var heads = hd >= 0 ? cells[hd].c.length : 0;
         if (hd >= 0) {
             out.header = true; uMd = unitOf(cells[hd].c[col.md]); uTvd = col.tvd >= 0 ? unitOf(cells[hd].c[col.tvd]) : null;
             if (hd > 0) out.notes.push(hd === 1 ? 'One line above the headings was left out.' : hd + ' lines above the headings were left out.');
@@ -622,6 +695,18 @@
             col.md = lead; col.inc = lead + 1; col.azi = lead + 2;
             out.notes.push('No headings were found: the columns are read as measured depth, inclination and azimuth' + (lead ? ', after a station number' : '') + '.');
         }
+        // the columns must be told apart: with spaces every row has a value under every heading; with commas no row has more values than headings (a
+        // thousands comma makes one more); a column that no row reaches is a misread heading
+        var data = cells.filter(function (r) { return /\d/.test(r.c.join('')); }), odd = [], wide = 0, sizes = {};
+        data.forEach(function (r) {
+            var n = full(r); wide = Math.max(wide, n); sizes[n] = 1;
+            if (heads ? (d === 'space' ? n !== heads : (d === 'comma' && n > heads)) : (d === 'comma' && /^\s*\d{1,3},\d{3}\.\d/.test(lines[r.at].t))) odd.push(r.n);
+        });
+        if (!heads && (d === 'comma' || d === 'space') && Object.keys(sizes).filter(function (n) { return +n >= 3; }).length > 1 && !odd.length) odd = data.map(function (r) { return r.n; });
+        if (odd.length) out.issues.push((heads ? 'The headings give ' + heads + ' columns, and line ' + odd[0] + ' has ' + full(data.filter(function (r) { return r.n === odd[0]; })[0]) + ' values' : 'The lines do not have the same number of values') +
+            (odd.length > 1 && heads ? ' (' + odd.length + ' lines like it)' : '') + ': the columns cannot be told apart.' + (d === 'comma' ? ' A comma inside a number splits it: put such numbers in quotes, or separate the columns with tabs.' : ' Separate the columns with tabs, or leave the heading line out and paste measured depth, inclination and azimuth only.'));
+        else if (heads && data.length && Math.max(col.md, col.inc, col.azi) >= wide && d !== 'space') out.issues.push('The headings give ' + heads + ' columns and the lines have ' + wide + ' values: the columns cannot be told apart.');
+        if (out.issues.length) return out;                 // no rows: numbers under the wrong heading must not reach the table
         var cellU = null, tv = [];
         cells.forEach(function (r) {
             if (r.c.every(function (x) { return x === ''; })) return;
@@ -635,7 +720,10 @@
             if (Number.isNaN(inc) || inc === null) out.issues.push('Line ' + r.n + ': the inclination \u201c' + String(r.c[col.inc] || '').slice(0, 20) + '\u201d is not a number.');
             if (Number.isNaN(az)) out.issues.push('Line ' + r.n + ': the azimuth \u201c' + String(r.c[col.azi] || '').slice(0, 20) + '\u201d is not a number.');
             tx = col.tvd >= 0 ? num(String(r.c[col.tvd] == null ? '' : r.c[col.tvd]).replace(/\s*(m|ft)$/i, '')) : null;
-            out.rows.push({ md: _fin(md) ? md : null, inc: _fin(inc) ? inc : null, azi: _fin(az) ? az : null });
+            var y = { md: _fin(md) ? md : null, inc: _fin(inc) ? inc : null, azi: _fin(az) ? az : null }, bad = {};
+            [['md', md], ['inc', inc], ['azi', az]].forEach(function (q) { if (Number.isNaN(q[1])) bad[q[0]] = String(r.c[col[q[0]]]).slice(0, 24); });
+            if (Object.keys(bad).length) y.bad = bad;
+            out.rows.push(y);
             if (_fin(tx) && _fin(md)) tv.push({ i: out.rows.length - 1, tvd: tx });
         });
         var u = o.unit ? F.unitWord(o.unit) : (uMd || cellU);
@@ -667,8 +755,8 @@
     function _svPut(a, append) {
         var R = _svRead(a), D = _svDraft(a), rows;
         if (!R.rows.length) return;
-        rows = R.rows.map(function (r) { return _svRow(r.md, r.inc, r.azi); });
-        if (append) { var keep = D.rows.filter(function (r) { return !_svBlank(r); }); D.tvd = null; D.rows = keep.concat(rows); } else { D.rows = rows; D.tvd = R.tvd; D.page = 0; }
+        rows = R.rows.map(function (r) { var x = _svRow(r.md, r.inc, r.azi); if (r.bad) x.bad = r.bad; return x; });     // what could not be read stays in its cell, marked
+        if (append) { var keep = D.rows.filter(function (r) { return !_svBlank(r); }); D.tvd = null; D.rows = keep.concat(rows); } else { _svHold(); W.sv = null; D = _svDraft(a); D.rows = rows; D.tvd = R.tvd; D.page = 0; }
         D.dirty = true; D.src = 'pasted'; W.sp = null;
         _paint(a);
     }
@@ -854,7 +942,7 @@
 
     // ── the dialog "Well data" ─────────────────────────────────────────────────────────────────────────────
     function _wellHtml(a) {
-        W.a = a;
+        W.a = a; _sys(a);
         var M = a.M(), n = { perfs: 1, plugs: 1, forms: 1, marks: 1, lines: 1 }, h, sec = W.sec;
         h = '<div class="wsb-p3 wsb-wd"><div class="wsb-seg wsb-secs" role="tablist" aria-label="Well data">' + SECS.map(function (x) {
             var c = n[x[0]] && M && M[x[0]] ? M[x[0]].length : 0;
@@ -909,8 +997,8 @@
             case 'svwp':
                 x = _wpSurvey(); W.sec = 'survey';
                 if (x.why) { _paint(a); a.flash(x.why, 'info'); return true; }
-                D = _svDraft(a); D.rows = x.rows; D.dirty = true; D.src = 'wellperf'; D.page = 0; D.tvd = null; W.sp = null; _paint(a);
-                a.flash(K().plural(F, x.rows.length, 'station', 'stations') + ' taken from the Well Performance model' + (x.vert ? ' (a vertical well)' : '') + '. Press \u201cUse this survey\u201d to put them in the schematic.', 'ok');
+                p = _svHold(); W.sv = null; D = _svDraft(a); D.rows = x.rows; D.dirty = true; D.src = 'wellperf'; D.page = 0; D.tvd = null; W.sp = null; _paint(a);
+                a.flash(K().plural(F, x.rows.length, 'station', 'stations') + ' taken from the Well Performance model' + (x.vert ? ' (a vertical well)' : '') + '. Press \u201cUse this survey\u201d to put them in the schematic.' + (p ? ' The rows typed before are kept: \u201cBring back the rows typed before\u201d.' : ''), 'ok');
                 return true;
             case 'svpaste': W.sp = W.sp ? null : { text: '', unit: 'auto', dc: 'auto' }; _paint(a); if (W.sp) K().focus(W.root, 'svp.text'); return true;
             case 'svclip': K().readClip(function (t) { if (W.sp) { W.sp.text = t; _paint(a); } }, function () { a.flash('The browser does not let this page read the clipboard. Tap the box and paste there.', 'info'); K().focus(W.root, 'svp.text'); }); return true;
@@ -920,17 +1008,19 @@
             case 'svins': D = _svDraft(a); D.rows.splice(+v, 0, _svRow(null, null, null)); D.dirty = true; D.tvd = null; _paint(a); K().focus(W.root, 'sv.' + v + '.md'); return true;
             case 'svdel': D = _svDraft(a); D.rows.splice(+v, 1); if (!D.rows.length) D.rows.push(_svRow(null, null, null)); D.dirty = true; D.tvd = null; _paint(a); return true;
             case 'svpg': _svDraft(a).page = Math.max(0, +v); _paint(a); return true;
-            case 'svundo': W.sv = null; _paint(a); return true;
+            case 'svundo': _svHold(); W.sv = null; _paint(a); return true;
+            case 'svback': _svBack(); W.sp = null; _paint(a); a.flash('The rows typed before are back in the table.', 'ok'); return true;
             case 'svclear':
-                if (M.survey) { W.sv = null; a.commit(S.op.setSurvey(M, null), 'Clear the survey'); } else { W.sv = null; _paint(a); }
+                p = _svHold(); W.sv = null;
+                if (M.survey) a.commit(S.op.setSurvey(M, null), 'Clear the survey'); else { _paint(a); a.flash(p ? 'The table is empty. \u201cBring back the rows typed before\u201d undoes that.' : 'The table is empty.', 'info'); }
                 return true;
             case 'svgo':
                 D = _svDraft(a); x = checkSurvey(D.rows, F);
                 if (!x.rows || !x.rows.length) return true;
                 r = S.op.setSurvey(M, { rows: x.rows.map(function (q) { return { md_ft: q.md_ft, inc_deg: q.inc_deg, azi_deg: q.azi_deg }; }), source: D.src });
                 if (!r.ok) { a.flash(r.error.text, 'error'); return true; }
-                p = D.tvd; W.sv = null;
-                if (!a.commit(r, 'Survey of ' + K().plural(F, x.rows.length, 'station', 'stations'))) { W.sv = D; _paint(a); }
+                W.sv = null; p = W.svPrev; W.svPrev = [];          // what is used is in the schematic: Undo is the way back from here
+                if (!a.commit(r, 'Survey of ' + K().plural(F, x.rows.length, 'station', 'stations'))) { W.sv = D; W.svPrev = p; _paint(a); }
                 return true;
         }
         return false;
@@ -1061,11 +1151,11 @@
         return _withString(a, M, A.tpl, A.path === 'test');
     }
     function _startHtml(a) {
-        W.a = a;
+        W.a = a; _sys(a);
         var S = _S(), F = a.fmt, ui = a.ui, M = a.M(), h = '<div class="wsb-p3">', r, L = _L();
         if (!A.path) return h + '<div class="wsb-cards">' + PATHS.map(function (p) { return '<button type="button" class="wsb-card2" data-act="path" data-v="' + p[0] + '"><b>' + esc(p[1]) + '</b><span>' + esc(p[2]) + '</span></button>'; }).join('') + '</div></div>';
         h += '<div class="wsb-bar">' + ui.btn('\u2190 Other ways to start', 'path', { v: '' }) + '<div class="wsb-h">' + esc(PATHS.filter(function (p) { return p[0] === A.path; })[0][1]) + '</div></div>';
-        if (A.path === 'examples') return h + '<div class="wsb-cards">' + Object.keys(L.SAMPLES).map(function (k) { var s = L.SAMPLES[k], id = 'x' + k; if (!A.sk[id]) { var m = s.build(); A.sk[id] = m ? _thumb(id, m, 190, 210) : ''; } return '<button type="button" class="wsb-card2" data-act="exload" data-v="' + k + '">' + A.sk[id] + '<b>' + esc(s.name) + '</b><span>' + esc(s.desc) + '</span></button>'; }).join('') + '</div>' + (_has(M) ? K().verdict('note', 'An example replaces what is drawn now. Undo brings it back.') : '') + '</div>';
+        if (A.path === 'examples') return h + '<div class="wsb-cards">' + Object.keys(L.SAMPLES).map(function (k) { var s = L.SAMPLES[k], id = 'x' + k; if (!A.sk[id]) { var m = s.build(); A.sk[id] = m ? _thumb(id, m, 190, 210) : ''; } return '<button type="button" class="wsb-card2" data-act="exload" data-v="' + k + '">' + A.sk[id] + '<b>' + esc(s.name) + '</b><span>' + esc(s.desc) + '</span></button>'; }).join('') + '</div>' + (_has(M) ? K().verdict('note', 'An example replaces what is drawn now; issued revisions and assembly records stay. Undo brings it back.') : '') + '</div>';
         if (A.path === 'wp') return h + _wpHtml(a) + '</div>';
         if (A.path === 'describe') {
             h += '<p class="wsb-hint" style="margin-top:0">One item per line. Depths take a unit, or the unit of the page.</p><div class="wsb-two"><div>' + K().area('s.text', A.text, { rows: 11, aria: 'Description of the well', ph: F.metric() ? '9-5/8" casing to 2400 m\n7" liner from 2300 m to 3100 m\ntubing 3-1/2" to 2900 m\npacker at 2850 m\nnipple 20 m below the packer\nperforate 2960 m to 2975 m' : '9-5/8" casing to 8000 ft\n7" liner from 7700 ft to 10200 ft\ntubing 3-1/2" to 9500 ft\npacker at 9300 ft\nnipple 60 ft below the packer\nperforate 9700 ft to 9750 ft' });
@@ -1075,7 +1165,7 @@
             h += '</div><div>' + (P && P.ok && P.M2 ? _thumb('desc', P.M2, 250, 380) : '<div class="wsb-hint">The drawing appears here once every line can be read.</div>') + '</div></div>';
             return h + '<div class="wsb-foot">' + ui.btn('Draw this well', 'stgo', { pri: true, disabled: !(P && P.ok && P.M2) }) + (P && P.ask ? '<span class="wsb-sub">Check the names marked above first.</span>' : '') + '</div></div>';
         }
-        var steps = '', work = A.path === 'test', base = M, one, all;
+        var steps = '', repl = '', work = A.path === 'test', base = M, one, all;
         if (A.path === 'casing') {
             steps += '<div class="wsb-step">1. Casing layout</div><div class="wsb-cards">' + Object.keys(L.LAYOUTS).map(function (k) {
                 var q = L.LAYOUTS[k], id = k + (F.metric() ? 'm' : 'f'), m;
@@ -1087,8 +1177,9 @@
             steps += '</div>';
             r = _baseCasing(a);
             if (r.ok) base = r.M;
-            if (_inner(M).length) steps += K().verdict('note', 'The strings inside the casing stay as they are. Undo brings the old casing back.');
-            else {
+            var old = _casingStrings(M).length;
+            if (old) repl = K().verdict('warn', 'This replaces the ' + (old === 1 ? 'casing string' : F.fmt(old, 0, 0) + ' casing strings') + ' there ' + (old === 1 ? 'is' : 'are') + ' now' + (_inner(M).length ? '; the strings inside stay as they are' : '') + '. Undo brings the old casing back.');
+            if (!_inner(M).length) {
                 _strDefaults(a, r.ok ? base : null, false);
                 steps += '<div class="wsb-step">3. The string inside</div><div class="wsb-bar">' + [['none', 'None yet'], ['str', 'Add a string']].map(function (x) { return '<button type="button" class="wsb-btn" data-act="tubon" data-v="' + x[0] + '" aria-pressed="' + ((A.tub === 'none') === (x[0] === 'none')) + '">' + x[1] + '</button>'; }).join('') + '</div>';
                 if (A.tub !== 'none') steps += _sizeRow(a, base, false) + '<div style="height:8px"></div>' + _tplCards(a, base, A.tub === 'bare' ? '' : A.tub, false, 'tub');
@@ -1103,6 +1194,7 @@
         h += '<div class="wsb-two"><div>' + steps + '</div><div class="wsb-prev">' + (one.ok ? _thumb('prev', one.M, 250, 420) : '') + '</div></div>';
         if (!one.ok) h += K().verdict('bad', one.error.text);
         all.slice(0, 6).forEach(function (c) { h += K().verdict('warn', c.text); });
+        h += repl;                                       // beside the button, where it is read
         return h + '<div class="wsb-foot">' + ui.btn(A.path === 'casing' ? 'Draw this well' : 'Add this string', 'stgo', { pri: true, disabled: !one.ok }) + '<span class="wsb-sub">Depths, weights and tool lengths are example values: change them to your well. One undo step.</span></div></div>';
     }
     function _describe(a) {
@@ -1144,7 +1236,7 @@
         if (name === 'tpl') { A.tpl = v || ''; _startPaint(a); return true; }
         if (name === 'exload') {
             var s = _L().SAMPLES[v], m = s ? s.build() : null;
-            if (m) { a.commit({ ok: true, M: m, sel: [], notes: [] }, 'Load ' + s.name); _done(a); }
+            if (m) { a.commit({ ok: true, M: _keepRecords(m, a.M() || S.blank()), sel: [], notes: [] }, 'Load ' + s.name); _done(a); }
             return true;
         }
         if (name === 'wpin') { if (_wpIn(a)) { _done(a); } return true; }
@@ -1194,7 +1286,7 @@
             return _wellHtml(a);
         },
         bind: _bindWell,
-        render: function (a, why) { if (why === 'units') { FL().reset(); W.neu = {}; W.add = null; W.other = {}; } if (!/^(open|select|zoom|view)$/.test(why)) _paint(a); },
+        render: function (a, why) { if (why === 'units') FL().reset(); if (!/^(open|select|zoom|view)$/.test(why)) _paint(a); },
         act: _act,
         test: { state: W, readSurvey: readSurvey, checkSurvey: checkSurvey, nextSize: _nextSize, calc: _svCalc }
     };
@@ -1202,7 +1294,7 @@
         key: 'start', order: 10, slot: 'dialog', title: 'Start a schematic',
         html: function (a, arg) { if (arg && arg !== A.arg) { A.arg = arg; var p = typeof arg === 'string' ? arg : arg.path; A.path = PATHS.some(function (x) { return x[0] === p; }) ? p : ''; A.size = null; A.bot = ''; } return _startHtml(a); },
         bind: function (root, a) { K().css(); _css(); A.root = root; FS().reset(); FS().bind(root, a); },
-        render: function (a, why) { if (why === 'units') { A.d = {}; A.bot = ''; FS().reset(); } if (!/^(open|select|zoom|view)$/.test(why)) _startPaint(a); },
+        render: function (a, why) { if (why === 'units') FS().reset(); if (!/^(open|select|zoom|view)$/.test(why)) _startPaint(a); },
         act: _startAct,
         test: { state: A }
     };

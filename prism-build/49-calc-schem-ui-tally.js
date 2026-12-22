@@ -233,7 +233,8 @@
         '#wsb_root .wsb-lf{min-width:0}#wsb_root .wsb-lf .wsb-f-l{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}#wsb_root .wsb-f-err{color:var(--red)!important}',
         '#wsb_root .wsb-fg{display:grid;grid-template-columns:repeat(auto-fill,minmax(128px,1fr));gap:8px 10px;align-items:start}#wsb_root .wsb-fg .wsb-w2{grid-column:span 2}',
         // the grid
-        '#wsb_root .wsb-grid{border-collapse:separate;border-spacing:0;width:100%;min-width:760px}',
+        // display and overflow: the phone rule of the page for .dtable makes a table its own scroll box, and then no cell stays in place
+        '#wsb_root .wsb-grid{display:table;overflow:visible;border-collapse:separate;border-spacing:0;width:100%;min-width:760px}',
         '#wsb_root .wsb-grid th,#wsb_root .wsb-grid td{padding:4px 8px;border-bottom:1px solid var(--border);font-size:12.5px;line-height:1.35;height:26px;box-sizing:content-box;text-align:left;white-space:nowrap}',
         '#wsb_root .wsb-grid th{font-size:11px;font-weight:700;color:var(--text2);background:var(--bg3);text-transform:none;letter-spacing:0}#wsb_root .wsb-grid .wsb-n{text-align:right;font-variant-numeric:tabular-nums}',
         '#wsb_root .wsb-grid td{background:var(--bg2)}#wsb_root .wsb-grid tr.wsb-tr:hover td{background:var(--bg3)}#wsb_root .wsb-grid tr.wsb-on td{background:var(--bg4);background:color-mix(in srgb,var(--accent) 16%,var(--bg2))}',
@@ -258,7 +259,7 @@
     }
 
     // ── the tally view ─────────────────────────────────────────────────────────────────────────────────────
-    var T = { exp: {}, many: false, parts: false, fluid: null, fluidText: '', root: null, out: null, drag: null, anchor: null };
+    var T = { exp: {}, many: false, parts: false, fluid: null, fluidText: '', root: null, out: null, drag: null, anchor: null, eat: false };
     var COLS = [['name', 'Item'], ['od', 'OD', 'lengthSmall'], ['idc', 'ID', 'lengthSmall'], ['len', 'Length', 'length'], ['top', 'Top', 'length'], ['bot', 'Bottom', 'length'], ['tvd', 'TVD', 'length'],
                 ['jts', 'Joints'], ['cum', 'Cumulative', 'length'], ['grp', 'Group'], ['maker', 'Maker'], ['partNo', 'Part no.'], ['serial', 'Serial no.']];
     var IMP = { length: 'ft', lengthSmall: 'in' };
@@ -500,6 +501,7 @@
         if (!s) return false;
         var ids = s.rows.filter(function (r) { return sel.indexOf(r.id) !== -1; }).map(function (r) { return r.id; }), o = { fmt: a.fmt, mode: _mode(M) };
         if (name === 'pick') {
+            if (T.eat) { T.eat = false; return true; }                                      // the click that ends a grip drag picks nothing
             var t = FL.mods.target, tag = t ? String(t.tagName || '').toUpperCase() : '';
             if (/^(INPUT|SELECT|TEXTAREA)$/.test(tag)) return true;                         // a click into a field of the picked row
             if (FL.mods.shift && T.anchor) a.select(_range(s, T.anchor, id));
@@ -546,7 +548,7 @@
         }
         root.addEventListener('pointerdown', function (ev) {
             var t = ev && ev.target, g = (t && typeof t.closest === 'function') ? t.closest('[data-grip]') : null;
-            T.drag = null;
+            T.drag = null; T.eat = false;
             if (!g || (ev.button != null && ev.button !== 0)) return;
             T.drag = { id: _attr(g, 'data-grip'), y: ev.clientY, on: false, hit: null, pid: ev.pointerId, el: g };
         });
@@ -563,11 +565,25 @@
             D.hit = over(ev);
             mark(D.hit ? D.hit.id : null, D.hit && D.hit.below);
         });
+        root.addEventListener('keydown', function () { T.eat = false; });
+        // a finger drag has no click after it, and the page repaints a held press only at its click: a cancelled press ends it now
+        function letGo(ev) {
+            var e = null;
+            if (ev.pointerType !== 'touch' || ev.type !== 'pointerup') return;
+            try { e = new G.PointerEvent('pointercancel', { bubbles: true, pointerId: ev.pointerId, pointerType: 'touch' }); } catch (x) { e = null; }
+            if (e) root.dispatchEvent(e);
+        }
         function end(ev) {
-            var D = T.drag, M, s, f, to, n;
+            var D = T.drag;
             if (!D || (D.pid != null && ev.pointerId !== D.pid)) return;
             T.drag = null;
             if (!D.on) return;
+            T.eat = ev.pointerType !== 'touch' && ev.type === 'pointerup';
+            drop(D, ev);
+            letGo(ev);
+        }
+        function drop(D, ev) {
+            var M, s, f, to, n;
             mark(null);
             if (ev.type !== 'pointerup' || !D.hit || D.hit.id === D.id) return;
             M = a.M(); f = _S().find(M, D.id);
@@ -582,14 +598,15 @@
     }
 
     // ── paste a tally ──────────────────────────────────────────────────────────────────────────────────────
-    var P = { text: '', mode: '', dc: 'auto', unit: '', alias: {}, open: '', skip: {}, join: true, keep: true, root: null, sid: null, after: null };
+    function _bag() { return Object.create(null); }          // keyed by pasted text: a name such as "constructor" must not hit a built-in property
+    var P = { text: '', mode: '', dc: 'auto', unit: '', alias: _bag(), open: '', skip: _bag(), join: true, keep: true, root: null, sid: null, after: null };
     var SAMPLE_FT = 'Item\tOD\tID\tLength (ft)\nTubing 3-1/2" 9.3#\t3.5\t2.992\t6200\nLanding nipple\t4.5\t2.81\t1.4';
     var SAMPLE_M = 'Item\tOD (mm)\tID (mm)\tLength (m)\nTubing 3-1/2" 9.3#\t88.9\t76\t1890\nLanding nipple\t114.3\t71.4\t0.42';
     function _stem(n) { return String(n).toLowerCase().replace(/\d+([.,]\d+)?/g, '#').replace(/\s+/g, ' ').trim(); }
     function _aliases(text) {          // the names of this paste → kinds: the choices made here, then what the device library remembers
-        var L = _L(), out = {}, A = L && L.userLib && L.userLib.alias;
+        var L = _L(), out = _bag(), A = L && L.userLib && L.userLib.alias;
         try { (A && typeof A.list === 'function' ? A.list() : []).forEach(function (x) { out[String(x.name).toLowerCase()] = x.kind; }); } catch (e) { /* no device library */ }
-        var R = text ? _C().readTable(text, _env({ aliases: {} })) : null;
+        var R = text ? _C().readTable(text, _env({ aliases: _bag() })) : null;
         ((R && R.rows) || []).forEach(function (r) { var k = P.alias[_stem(r.name)]; if (k && r.name) out[r.name.toLowerCase()] = k; });
         return out;
     }
@@ -608,7 +625,7 @@
     function _prep(text) {
         var C = _C(), F = P.api.fmt, a = String(text).replace(/^\ufeff/, '').split(/\r?\n/).filter(function (l) { return l.trim(); }), off = 0, R, k, head, un, sep;
         for (k = 0; k < Math.min(12, a.length - 1); k++) {
-            R = C.readTable(a.slice(k, k + 40).join('\n'), _env({ aliases: {} }));
+            R = C.readTable(a.slice(k, k + 40).join('\n'), _env({ aliases: _bag() }));
             if (R.header && R.columns.some(function (c) { return c.key === 'name'; }) && R.columns.filter(function (c) { return c.key && c.key !== 'no'; }).length >= 2) { off = k; break; }
             if (k === 0 && R.rows.length && !R.header) break;                      // plain rows from the first line on
         }
@@ -639,7 +656,7 @@
         X.R = R; X.nolen = nolen; X.notes = R.notes.slice(); X.off = pre.off;
         if (pre.off) X.notes.unshift(_plural(F, pre.off, 'line', 'lines') + ' above the headings ' + (pre.off === 1 ? 'was' : 'were') + ' left out.');
         if (!R.rows.length) { X.err = R.issues.length ? R.issues[0].text : 'No row was found.'; X.open = 1; return X; }
-        var seen = {};
+        var seen = _bag();
         R.rows.forEach(function (r) {
             var y = { r: r, skip: !!P.skip[r.n], why: [], kindWhy: false, to: null };
             if (!y.skip) r.issues.forEach(function (q) {
@@ -677,22 +694,60 @@
         });
         X.ask = [];
     }
+    // Replace: what the paste does not carry stays with the row it belongs to. A pasted row is the old row of the same name, kind and length, else of
+    // the same name and kind, else of the same kind and length — never of the same kind alone: a note or a rating of another tool would be false
+    var OWN = { id: 1, kind: 1, name: 1, len_ft: 1, lenNom: 1, count: 1, jt_ft: 1, lens_ft: 1, grp: 1 }, COL_OF = { od_in: 'od', id_in: 'id', wt_ppf: 'wt', grade: 'grade', conn: 'conn', maker: 'maker', partNo: 'partNo', serial: 'serial' };
+    var SAYS = [['note', 'note'], ['barrier', 'barrier mark'], ['rating_psi', 'rating'], ['label', 'label'], ['topEnd', 'top end'], ['botEnd', 'bottom end'], ['serial', 'serial number']];
+    function _low(x) { return String(x || '').toLowerCase().replace(/\s+/g, ' ').trim(); }
+    function _matchOld(X, a) {
+        var used = {}, near = 0.0051 * (a.fmt.metric() ? 1 / 0.3048 : 1), full = function (y, r) { return Math.abs(y.r.row.len_ft - r.len_ft) <= near; }, name = function (y, r) { return _low(y.r.name) === _low(r.name); };
+        [function (y, r) { return name(y, r) && full(y, r); }, name, full].forEach(function (same) {
+            X.rows.forEach(function (y) {
+                if (y.skip || !y.r.row || y.old) return;
+                X.t.s.rows.some(function (r) {
+                    if (used[r.id] || r.kind !== y.r.row.kind || !same(y, r)) return false;
+                    used[r.id] = 1; y.old = r; y.len0 = full(y, r);
+                    return true;
+                });
+            });
+        });
+        return X.t.s.rows.filter(function (r) { return !used[r.id]; });
+    }
+    function _carry(r, y, have) {      // r: the pasted row (changed in place) · y.old: the row it stands for
+        var q = y.old, sameOd = !_fin(r.od_in) || !_fin(q.od_in) || Math.abs(r.od_in - q.od_in) <= 1e-6 * q.od_in, sameWt = !_fin(r.wt_ppf) || !_fin(q.wt_ppf) || Math.abs(r.wt_ppf - q.wt_ppf) <= 1e-6 * q.wt_ppf;
+        Object.keys(q).forEach(function (k) {
+            if (OWN[k]) return;
+            if (_fin(q[k]) && _fin(r[k]) && Math.abs(q[k] - r[k]) <= 1e-6 * Math.abs(q[k])) { r[k] = q[k]; return; }        // the text of a number is shorter than the number
+            if (r[k] != null && r[k] !== '') return;
+            if (COL_OF[k] && have[COL_OF[k]]) return;                                                                 // the column is there and blank: cleared on purpose
+            if ((k === 'id_in' || k === 'wt_ppf' || k === 'od_in') && !(sameOd && sameWt)) return;                       // the bore or weight of another pipe
+            r[k] = JSON.parse(JSON.stringify(q[k]));
+        });
+        if (y.len0 && Math.abs(r.len_ft - q.len_ft) <= 1e-4) r.len_ft = q.len_ft;
+        if (y.len0 && q.lenNom) r.lenNom = true;                                                                     // still an example length
+        if (y.len0 && (r.count || null) === (q.count || (q.lens_ft ? q.lens_ft.length : null))) {
+            if (q.lens_ft) { r.lens_ft = q.lens_ft.slice(); delete r.len_ft; delete r.count; }
+            if (_fin(q.jt_ft)) r.jt_ft = q.jt_ft; else delete r.jt_ft;
+        } else if (!have.count && _fin(q.jt_ft)) r.jt_ft = q.jt_ft;
+    }
     // the rows to insert: single joints of one pipe that follow each other become one run with measured joints
     function _toRows(X) {
-        var out = [], cur = null;
+        var out = [], cur = null, have = {};
+        X.R.columns.forEach(function (c) { if (c.key) have[c.key] = 1; });
         X.rows.forEach(function (y) {
             if (y.skip || !y.r.row) return;
             var r = JSON.parse(JSON.stringify(y.r.row)), e = _entry(r.kind), pipe = !!(e && e.pipe);
             if (y.r.maker) r.maker = y.r.maker.slice(0, 80);
             if (pipe && _fin(r.count) && r.count > 1) r.jt_ft = r.len_ft / r.count;          // the pasted joint count stays the count
-            var single = P.join && pipe && !(r.count > 1) && r.len_ft <= 55 && !r.serial && !r.partNo;
+            if (y.old) _carry(r, y, have);
+            var single = !(y.old && y.len0) && !r.note && !r.barrier && !r.label && P.join && pipe && !(r.count > 1) && r.len_ft <= 55 && !r.serial && !r.partNo;
             var key = single ? JSON.stringify([r.kind, r.od_in, r.id_in, r.wt_ppf, r.grade, r.conn, r.maker]) : null;
             if (cur && key && cur.key === key) { cur.lens.push(r.len_ft); return; }
-            cur = { key: key, lens: [r.len_ft], row: r }; out.push(cur);
+            cur = { key: key, lens: [r.len_ft], row: r, old: y.old || null }; out.push(cur);
         });
         return out.map(function (c) {
-            if (c.lens.length > 1) { delete c.row.count; delete c.row.len_ft; c.row.lens_ft = c.lens; c.row.name = (_entry(c.row.kind) || {}).name || c.row.name; }
-            return c.row;
+            if (c.lens.length > 1) { c.old = null; delete c.row.count; delete c.row.len_ft; c.row.lens_ft = c.lens; c.row.name = (_entry(c.row.kind) || {}).name || c.row.name; }
+            return c;
         });
     }
     function _pipeOf(rows) {           // the pipe of a new or replaced string: the spec with the most length
@@ -708,6 +763,28 @@
         var p = { kind: best.r.kind, od_in: best.r.od_in || null, id_in: best.r.id_in || null, wt_ppf: best.r.wt_ppf || null, grade: best.r.grade || '', conn: best.r.conn || '' };
         if (best.r.jt_ft && !best.r.lens_ft) p.jt_ft = best.r.jt_ft; else if (best.r.lens_ft) p.jt_ft = best.L / best.r.lens_ft.length;
         return p;
+    }
+    // what an insert cannot give a row: its group, and the lines that ended on it
+    function _backOn(M, X, made, ids, o, said, notes) {
+        var S = _S(), sid = X.t.s.id, now = {}, grp = _bag(), off = [], at = {}, r;
+        made.forEach(function (c, i) { if (c.old && ids[i] && S.find(M, ids[i])) { now[c.old.id] = ids[i]; if (c.old.grp) (grp[c.old.grp] = grp[c.old.grp] || []).push(ids[i]); } });
+        Object.keys(grp).forEach(function (g) { r = S.op.group(M, sid, grp[g], g); if (r.ok) M = r.M; });
+        X.t.M.lines.forEach(function (l, i) {
+            at[l.id] = i;
+            if (l.sid !== sid) return;
+            r = now[l.toRow] ? S.op.addLine(M, Object.assign({}, l, { toRow: now[l.toRow] })) : { ok: false };
+            if (r.ok) { M = r.M; at[r.sel[0]] = i; } else off.push(l.name || 'a line');
+        });
+        M.lines.sort(function (p, q) { return at[p.id] - at[q.id]; });                                // M is ours here: the lines keep their order
+        if (off.length) {
+            var t = (off.length === 1 ? 'A line goes with the row it ended on: ' : _plural(o.fmt, off.length, 'line', 'lines') + ' go with the rows they ended on: ') + off.slice(0, 6).join(', ') + (off.length > 6 ? ' and others' : '') + '.';
+            said.push(t); notes.push({ code: 'LINE_REMOVED', text: t });
+        }
+        return M;
+    }
+    function _lost(gone, F) {          // rows that are not in the paste and hold something a tally does not show
+        var list = gone.map(function (r) { var w = SAYS.filter(function (q) { return r[q[0]] != null && r[q[0]] !== ''; }).map(function (q) { return q[1]; }); return w.length ? r.name + ' (' + w.join(', ') + ')' : ''; }).filter(Boolean);
+        return list.length ? ['Not in the pasted rows, so this goes: ' + list.slice(0, 8).join('; ') + (list.length > 8 ? '; and ' + F.fmt(list.length - 8, 0, 0) + ' more' : '') + '.'] : [];
     }
     function _build(X, a) {
         var S = _S(), F = a.fmt, o = { fmt: F }, M = X.t.M || S.blank(), s = X.t.s, r, sid, rows, notes = [];
@@ -725,7 +802,8 @@
             if (!n) return { ok: false, error: { code: 'NO_ROW', text: 'Nothing new to fill in: the rows have these numbers already.' } };
             return { ok: true, M: M, sel: [], notes: [], label: 'Fill in numbers on ' + _plural(F, n, 'row', 'rows') + ' of ' + s.name };
         }
-        rows = _toRows(X);
+        var gone = X.mode === 'replace' && s.rows.length ? _matchOld(X, a) : [], made = _toRows(X), said = [];
+        rows = made.map(function (c) { return c.row; });
         if (!rows.length) return { ok: false, error: { code: 'NO_ROW', text: 'Every line is left out: there is nothing to add.' } };
         var pipe = _pipeOf(rows), at = 0, mode = 'push';
         if (X.mode === 'new') {
@@ -737,7 +815,7 @@
             if (X.mode === 'replace' && s.rows.length) {
                 r = S.op.deleteRows(M, sid, s.rows.map(function (q) { return q.id; }), { fmt: F, mode: 'push' });
                 if (!r.ok) return r;
-                M = r.M; notes = r.notes.filter(function (q) { return q.code === 'LINE_REMOVED'; });
+                M = r.M;
             }
             if (X.mode === 'replace' && pipe) { r = S.op.updateString(M, sid, { pipe: pipe }, o); if (!r.ok) return r; M = r.M; }
             if (X.mode === 'below') { at = X.t.i + 1; mode = _mode(M); }
@@ -748,7 +826,8 @@
         notes = notes.concat(r.notes.filter(function (q) { return X.mode === 'below' || q.code !== 'PUSHED'; })); M = r.M;
         var tag = _str(M, sid).rows.filter(function (q) { return r.sel.indexOf(q.id) !== -1; }).map(function (q) { return q.grp; }).filter(Boolean)[0], sel = r.sel;
         if (tag) { var u = S.op.ungroup(M, sid, tag); if (u.ok) M = u.M; }
-        return { ok: true, M: M, sel: X.mode === 'below' ? sel : [sid], notes: notes, sid: sid, n: rows.length,
+        if (X.mode === 'replace' && s.rows.length) { M = _backOn(M, X, made, r.sel, o, said, notes); said = _lost(gone, F).concat(said); }
+        return { ok: true, M: M, sel: X.mode === 'below' ? sel : [sid], notes: notes, sid: sid, n: rows.length, said: said,
                  label: X.mode === 'below' ? 'Paste ' + _plural(F, rows.length, 'row', 'rows') + ' into ' + _str(M, sid).name : (X.mode === 'new' ? 'New string from a pasted tally (' : 'Replace the rows of ' + _str(M, sid).name + ' by a pasted tally (') + _plural(F, rows.length, 'row', 'rows') + ')' };
     }
     function kinds(cand) {
@@ -807,12 +886,14 @@
         else if (!fill) {
             var D = _S().depths(X.res.M, null).byString[X.res.sid], b0 = s && X.mode !== 'new' ? _S().depths(X.t.M, null).byString[s.id].bot : null;
             h += verdict('ok', _plural(F, X.res.n, 'row', 'rows') + ' ready. The string will end at ' + F.depth(D.bot) + (_fin(b0) && s.rows.length ? ' (now ' + F.depth(b0) + ')' : '') + '.');
+            (X.res.said || []).forEach(function (t) { h += verdict('warn', t); });
+            if (X.mode === 'replace' && X.rows.some(function (y) { return y.old; })) h += verdict('note', 'Rows that match a row there is now keep its notes, ratings, barrier marks, end connections, group and lines.');
         }
         return h + '<div class="wsb-foot">' + ui.btn(X.mode === 'new' ? 'Make the string' : (X.mode === 'replace' ? (s.rows.length ? 'Replace the rows' : 'Add the rows') : (X.mode === 'below' ? 'Insert the rows' : 'Fill in the numbers')), 'ptgo', { pri: true, disabled: !!(X.open || X.err) }) +
             '<span class="wsb-sub">One undo step.</span></div></div>';
     }
     var FP = Fields({
-        typing: function (k, v, el, a) { if (k === 'p.text') { P.text = v; P.skip = {}; _pastePaint(a); } },
+        typing: function (k, v, el, a) { if (k === 'p.text') { P.text = v; P.skip = _bag(); _pastePaint(a); } },
         commit: function (k, v, el) {
             if (k === 'p.text') P.text = v;
             else if (k === 'p.mode') P.mode = v; else if (k === 'p.dc') P.dc = v; else if (k === 'p.unit') P.unit = v;
@@ -836,10 +917,10 @@
         return bad;
     }
     function _pasteAct(name, el, a) {
-        if (name === 'ptclear') { P.text = ''; P.skip = {}; P.alias = {}; P.open = ''; DIRTY = null; _pastePaint(a); return true; }
+        if (name === 'ptclear') { P.text = ''; P.skip = _bag(); P.alias = _bag(); P.open = ''; DIRTY = null; _pastePaint(a); return true; }
         if (name === 'ptkind') { P.open = _attr(el, 'data-v'); _pastePaint(a); _focus(P.root, 'p.kind.' + P.open); return true; }
         if (name === 'clip') {
-            readClip(function (t) { P.text = t; P.skip = {}; DIRTY = null; _pastePaint(a); }, function () { a.flash('The browser does not let this page read the clipboard. Tap the box and paste there.', 'info'); _focus(P.root, 'p.text'); });
+            readClip(function (t) { P.text = t; P.skip = _bag(); DIRTY = null; _pastePaint(a); }, function () { a.flash('The browser does not let this page read the clipboard. Tap the box and paste there.', 'info'); _focus(P.root, 'p.text'); });
             return true;
         }
         if (name === 'ptgo') {
@@ -847,7 +928,7 @@
             if (X.open || X.err || !X.res || !X.res.ok) { _pastePaint(a); return true; }
             var bad = _remember(X);
             if (a.commit(X.res, X.res.label)) {
-                P.text = ''; P.skip = {}; P.alias = {}; P.open = '';
+                P.text = ''; P.skip = _bag(); P.alias = _bag(); P.open = '';
                 a.close();
                 a.setView('tally'); top();
                 if (bad) a.flash('The rows were added. The names could not be remembered on this device.', 'info');
@@ -862,7 +943,7 @@
     X0.tally = {
         key: 'tally', order: 10, slot: 'view:tally', title: 'Tally',
         html: _tallyHtml,
-        bind: function (root, a) { css(); T.root = root; T.exp = {}; T.out = null; T.anchor = null; P.text = ''; P.skip = {}; P.alias = {}; FL.reset(); FL.bind(root, a); _gripBind(root, a); },
+        bind: function (root, a) { css(); T.root = root; T.exp = {}; T.out = null; T.anchor = null; P.text = ''; P.skip = _bag(); P.alias = _bag(); FL.reset(); FL.bind(root, a); _gripBind(root, a); },
         render: function (a, why) { if (why !== 'mount') { if (why === 'units') FL.reset(); if (why === 'model' || why === 'units') T.out = null; _paint(a); } },
         act: _tallyAct,
         kit: { esc: esc, morph: morph, cell: cell, pick: pick, tick: tick, lab: lab, area: area, size: size, qty: qty, short: short, Fields: Fields, copy: copy, readClip: readClip, focus: _focus, top: top, css: css, verdict: verdict, plural: _plural, tile: _tile },
@@ -870,7 +951,7 @@
     };
     X0.tallypaste = {
         key: 'tallypaste', order: 20, slot: 'dialog', title: 'Paste a tally',
-        html: function (a, arg) { P.api = a; if (arg && arg.mode) P.mode = arg.mode; if (arg && typeof arg.text === 'string') { P.text = arg.text; P.skip = {}; } if (arg && arg !== P.arg) { P.arg = arg; if (!arg.mode) P.mode = ''; } return _pasteHtml(a); },
+        html: function (a, arg) { P.api = a; if (arg && arg.mode) P.mode = arg.mode; if (arg && typeof arg.text === 'string') { P.text = arg.text; P.skip = _bag(); } if (arg && arg !== P.arg) { P.arg = arg; if (!arg.mode) P.mode = ''; } return _pasteHtml(a); },
         bind: function (root, a) { css(); P.root = root; FP.reset(); FP.bind(root, a); },
         render: function (a, why) { if (why !== 'open') _pastePaint(a); },
         act: _pasteAct

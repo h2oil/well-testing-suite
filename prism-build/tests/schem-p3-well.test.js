@@ -7,6 +7,8 @@
 //   WA5  lines only to tools that take them, with the reason when there is none; reference and surface equipment
 //   SV1  readSurvey: headings, title lines, units row, separators, decimal comma, bearings, station numbers, TVD column, bad cells
 //   SV2  the editor: every problem listed, nothing stored while one is open, read-outs equal the engine, one undo step for use and for clear
+//   SV4  typing from an empty table keeps the fields; an unread cell stays marked; rows typed before come back after import, paste, clear, discard
+//   WA6  a unit or decimal-mark change rewrites typed form text to the same value
 //   SV3  import from Well Performance (stations, vertical pairs, depth pairs refused)
 //   ST1  start wizards: every layout, every template that fits, test string, described well, examples; one undo step; records kept
 //   WP1  import and send of the strings; the send is refused while integrity ratings exist and hidden while its feature is off
@@ -129,12 +131,20 @@ module.exports = [
     r = R('MD (ft)\tInc\n0\t0\n900\tabc\n1200\t4'); assert.ok(!r.ok && /Line 3.*abc/.test(r.issues.join()), JSON.stringify(r)); assert.strictEqual(r.rows.length, 3); assert.ok(/no azimuth column/.test(r.notes.join()));
     r = R('MD\tInc\tAzi\n0 m\t0\t0\n100 m\t1\t5'); assert.deepStrictEqual(md(r), [0, 100], 'a unit in the cells');
     ['', '   \n', 'hello\nworld'].forEach((t) => { const q = R(t); assert.ok(!q.ok && q.issues.length, JSON.stringify(t)); });
+    // spaces between the columns with units or two words in the headings; quoted numbers with a thousands comma: read right, or refused
+    const abs = (t, o) => { const q = R(t, o); return [q.ok, q.unit, md(q), q.rows.map((x) => x.inc), q.rows.map((x) => x.azi)]; }, want = (u) => [true, u, u === 'm' ? [0, 1000] : [0, 304.8], [0, 10], [0, 45]];
+    [['MD (m) Inc (deg) Azi (deg)\n0 0 0\n1000 10 45', 'm'], ['MD (m) Inc Azi\n0 0 0\n1000 10 45', 'm'], ['MD(m) Inc(deg) Azi(deg)\n0 0 0\n1000 10 45', 'm'], ['Measured Depth Inclination Azimuth\n0 0 0\n1000 10 45', 'ft'],
+     ['MD (ft)  Inc (deg)  Azi (deg)\n0 0 0\n1000 10 45', 'ft'], ['MD ( m )  Inc  Azi\n0  0  0\n1000  10  45', 'm'], ['MD [m] Inc [\u00b0] Azi [\u00b0] TVD [m]\n0 0 0 0\n1000 10 45 995', 'm'], ['MD m Inc deg Azi deg\n0 0 0\n1000 10 45', 'm'],
+     ['Station Measured Depth (m) Hole Angle Grid Azimuth True Vertical Depth (m) Dogleg Severity\n1 0 0 0 0 0\n2 1000 10 45 995 0.3', 'm'], ['"MD (m)","Inc","Azi"\n"0","0","0"\n"1,000.0","10","45"', 'm'], ['MD (m) Inc Azi\n0 0 N 0 E\n1000 10 N 45 E', 'm']
+    ].forEach(([t, u]) => assert.deepStrictEqual(abs(t), want(u), t.split('\n')[0]));
+    ['MD (m) Inc Rubbish words Azi\n0 0 0\n1000 10 45', 'MD Inc Azi\n0 0 0\n1000 45', 'MD,Inc,Azi\n0,0,0\n1,050.0,5,45', '0,0,0\n1,050.0,5,45', '1,050.0,5,45\n1,080.0,6,45', '0 0 0\n1 050 5 45'].forEach((t) => { const q = R(t); assert.ok(!q.ok && !q.rows.length && /columns cannot be told apart/.test(q.issues.join()), t + ' ' + JSON.stringify(q)); });
+    r = R('MD (ft)\tInc\tAzi\n0\t0\t0\n9O0\t1\t12O.5'); assert.deepStrictEqual(r.rows[1], { md: null, inc: 1, azi: null, bad: { md: '9O0', azi: '12O.5' } }, 'the text that is no number is kept');
     r = R('MD\tInc\tAzi\n0\t0\t0\n1000\t10\t45', { metric: false, unit: 'm' }); assert.deepStrictEqual(md(r), [0, 1000], 'the unit picked by hand wins');
   } },
   { name: 'SV2 the survey editor: every problem listed, read-outs equal the engine, one undo step each for use and clear', wp: WP, run(app, assert) {
     open(app, 'a1'); sec(app, 'survey'); assert.ok(off(app, 'svgo'));
     act(app, 'svpaste'); put(app, 'svp.text', 'MD (m)\tInc\tAzi\tTVD\n0\t0\t0\t0\n600\t0\t0\t600\n900\t18\t60\t895.1\n800\t20\t61\t1000\n1500\tx\t400\t1200\n3200\t30\t62\t3000'); act(app, 'svput');
-    let t = vt(app); assert.ok(/Row 4: the measured depth .* not deeper than row 3/.test(t) && /Row 5: the inclination is missing/.test(t) && /Row 5: the azimuth must be between/.test(t), 'all problems at once: ' + t); assert.ok(off(app, 'svgo')); assert.strictEqual(M(app).survey, null);
+    let t = vt(app); assert.ok(/Row 4: the measured depth .* not deeper than row 3/.test(t) && /Row 5: the inclination .x. is not a number/.test(t) && /Row 5: the azimuth must be between/.test(t), 'all problems at once: ' + t); assert.ok(off(app, 'svgo')); assert.strictEqual(M(app).survey, null);
     put(app, 'sv.3.md', '1200 m'); put(app, 'sv.4.inc', '25'); put(app, 'sv.4.azi', 'east'); assert.ok(/\u201ceast\u201d is not a number/.test(vt(app))); put(app, 'sv.4.azi', '61.5'); assert.ok(!off(app, 'svgo'), vt(app));
     const u = undoN(app); act(app, 'svgo'); let s = M(app).survey; assert.strictEqual(s.rows.length, 6); assert.strictEqual(s.source, 'typed', 'edited after the paste'); near(assert, s.rows[3].md_ft, 1200 / FT, 'md'); assert.strictEqual(undoN(app), u + 1);
     // the numbers beside each row
@@ -149,6 +159,27 @@ module.exports = [
     act(app, 'svclear'); assert.strictEqual(M(app).survey, null); P(app).undo(); assert.strictEqual(M(app).survey.rows.length, 4);
     // 300 stations: paged, stored whole, a paste into a cell goes to the reader
     const big = ['MD\tInc\tAzi']; for (let i = 0; i < 300; i++) big.push(i * 30 + '\t' + (i < 50 ? 0 : 20) + '\t45'); if (!has(app, 'svp.text')) act(app, 'svpaste'); put(app, 'svp.text', big.join('\n')); act(app, 'svput'); assert.strictEqual(all(dlg(app), '.wsb-svt tbody tr').length, 100); act(app, 'svpg', '1'); assert.ok(has(app, 'sv.150.md')); act(app, 'svgo'); assert.strictEqual(M(app).survey.rows.length, 300); assert.strictEqual(M(app).survey.source, 'pasted');
+  } },
+  { name: 'SV4 typed by hand from an empty table: the next field stays the same field; an unread azimuth stays marked; replaced rows come back', wp: WP, run(app, assert) {
+    open(app, 'a1'); sec(app, 'survey'); const draft = () => plain(app.win.WTS_schem_ext.well.test.state.sv.rows.map((r) => [r.md, r.inc, r.azi])), azi = F(app, 'sv.1.azi'), n = all(dlg(app), '.wsb-tile').length; assert.strictEqual(n, 5);
+    put(app, 'sv.1.md', '1000'); put(app, 'sv.1.inc', '10'); assert.strictEqual(F(app, 'sv.1.azi'), azi, 'the azimuth field was not rebuilt'); assert.strictEqual(all(dlg(app), '.wsb-tile').length, n); put(app, 'sv.1.azi', '45');
+    const typed = [[0, 0, null], [1000, 10, 45]]; assert.deepStrictEqual(draft(), typed); assert.ok(!dlg(app).querySelector('[data-act="svback"]'));
+    app.win.WTS_wp_model.write({ survey: [[0, 0, 0], [2000, 20, 80]] }); act(app, 'svwp'); assert.strictEqual(draft()[1][0], 2000); act(app, 'svback'); assert.deepStrictEqual(draft(), typed, 'after the import'); assert.ok(!dlg(app).querySelector('[data-act="svback"]'));
+    act(app, 'svwp'); act(app, 'svundo'); act(app, 'svback'); assert.deepStrictEqual(draft(), typed, 'after the import and a discard');
+    act(app, 'svclear'); assert.ok(/table is empty/.test(P(app).state().message.text)); assert.deepStrictEqual(draft(), [[0, 0, null], [null, null, null]]); act(app, 'svback'); assert.deepStrictEqual(draft(), typed, 'after Clear');
+    act(app, 'svpaste'); put(app, 'svp.text', 'MD,Inc,Azi\n0,0,0\n1,050.0,5,45'); assert.ok(off(app, 'svput') && off(app, 'svapp'), 'columns that cannot be told apart never reach the table'); put(app, 'svp.text', 'MD (ft)\tInc\tAzi\n0\t0\t0\n500\t5\t12O.5\n900\t8\t70'); act(app, 'svput'); assert.strictEqual(F(app, 'sv.1.azi').value, '12O.5'); assert.strictEqual(F(app, 'sv.1.azi').getAttribute('aria-invalid'), 'true'); assert.ok(/12O\.5.*is not a number/.test(vt(app)) && off(app, 'svgo'), vt(app));
+    put(app, 'sv.1.azi', '120.5'); assert.ok(!off(app, 'svgo')); act(app, 'svback'); assert.deepStrictEqual(draft(), typed, 'after a paste'); act(app, 'svback'); assert.strictEqual(draft()[1][2], 120.5, 'and the pasted ones again'); act(app, 'svback');
+    act(app, 'svgo'); assert.ok(!dlg(app).querySelector('[data-act="svback"]')); act(app, 'svclear'); assert.ok(!dlg(app).querySelector('[data-act="svback"]'), 'a used survey comes back with Undo'); P(app).undo(); assert.strictEqual(M(app).survey.rows[1].azi_deg, 45);
+  } },
+  { name: 'WA6 a unit or decimal-mark change keeps what was typed in the add forms and the start wizard, at the same value', wp: WP, run(app, assert) {
+    open(app, 'a1'); sec(app, 'perfs'); const dc = (on) => { app.win.WTS_a11y.decimalComma(on); app.flush(20); };
+    put(app, 'n.perfs.top_ft', '9000'); put(app, 'n.perfs.bot_ft', '2760 m'); put(app, 'n.perfs.spf', '6'); put(app, 'n.perfs.name', 'Zone 9000');
+    sys(app, true); assert.deepStrictEqual(['top_ft', 'bot_ft', 'spf', 'name'].map((k) => F(app, 'n.perfs.' + k).value), ['2743.2', '2760 m', '19.685', 'Zone 9000']);
+    dc(true); assert.strictEqual(F(app, 'n.perfs.top_ft').value, '2743,2'); sys(app, false); assert.strictEqual(F(app, 'n.perfs.top_ft').value, '9000'); put(app, 'n.perfs.top_ft', '9000,5'); dc(false); assert.strictEqual(F(app, 'n.perfs.top_ft').value, '9000.5'); put(app, 'n.perfs.top_ft', '9,001.25'); dc(true); assert.strictEqual(F(app, 'n.perfs.top_ft').value, '9001,25'); dc(false);
+    act(app, 'lsadd', 'perfs'); assert.ok(M(app).perfs.some((p) => p.top_ft === 9001.25 && Math.abs(p.bot_ft - 2760 / FT) < 1e-9 && Math.abs(p.spf - 6) < 1e-3), JSON.stringify(M(app).perfs));
+    sec(app, 'casing'); act(app, 'addkind', 'liner'); put(app, 'a.size', '4.5'); put(app, 'a.shoe', '10001'); put(app, 'a.hole', '6-1/8'); P(app).api().close(); sys(app, true); sec(app, 'casing');       // changed while the dialog was closed
+    assert.deepStrictEqual([F(app, 'a.size').value, F(app, 'a.shoe').value, F(app, 'a.hole').value], ['4.5', '3048.305', '6-1/8']); put(app, 'a.hole', '155.575'); sys(app, false); assert.deepStrictEqual([F(app, 'a.shoe').value, F(app, 'a.hole').value], ['10001', '6-1/8'], 'back to the text as typed');
+    P(app).api().open('start', { path: 'casing' }); app.flush(5); const k = 's.d.' + app.win.WTS_schem_lib.LAYOUTS.land3.inputs[1].k, k0 = 's.d.' + app.win.WTS_schem_lib.LAYOUTS.land3.inputs[0].k, d0 = F(app, k0).value; put(app, k, '3000'); sys(app, true); assert.strictEqual(F(app, k).value, '914.4'); assert.notStrictEqual(F(app, k0).value, d0, 'a depth not typed takes the default of the system'); sys(app, false); assert.strictEqual(F(app, k).value, '3000');
   } },
   { name: 'SV3 the survey of the Well Performance model: stations, a vertical well, depth pairs refused with the reason', wp: WP, run(app, assert) {
     open(app, 'a1'); const W = app.win.WTS_wp_model; sec(app, 'survey'); act(app, 'svwp'); assert.ok(/no survey/.test(P(app).state().message.text), P(app).state().message.text);
@@ -174,10 +205,12 @@ module.exports = [
     // a depth that cannot be, and the reason
     P(app).load(null); go('casing'); act(app, 'lay', 'land4'); put(app, 's.d.lshoe_ft', '100'); assert.ok(off(app, 'stgo') && vt(app), vt(app)); put(app, 's.d.lshoe_ft', '10200'); act(app, 'stgo');
     // described: an unread line blocks; revisions stay when the sheet starts anew
-    const r = S.rev.issue(P(app).model(), { rev: 'A', status: 'Issued', desc: 'first', by: 'me', date: '2026-01-01' }); assert.ok(r.ok || r.error, 'rev'); if (r.ok) P(app).load(r.M, 't');
+    const r = S.rev.issue(P(app).model(), { rev: 'A', status: 'Approved', desc: 'first', by: 'me', date: '2026-01-01' }); assert.ok(r.ok, JSON.stringify(r.error)); const w0 = plain(r.M); w0.asm = [{ id: 'q1', note: 'kept' }]; w0.asmNext = 4; P(app).load(w0, 't'); const rec = (q) => JSON.stringify([q.revs, q.asm, q.asmNext]), had = rec(M(app)); assert.ok(/kept/.test(had) && M(app).revs.length === 1, had);
     go('describe'); put(app, 's.text', '9-5/8" casing to 2400 m\nfoo bar'); assert.ok(off(app, 'stgo')); put(app, 's.text', '9-5/8" casing to 2400 m\ntubing 3-1/2" to 2300 m\npacker at 2250 m'); assert.ok(!off(app, 'stgo'), dlg(app).textContent.slice(0, 900)); act(app, 'stgo');
-    const m = M(app); assert.strictEqual(m.strings.length, 2); if (r.ok) assert.strictEqual(m.revs.length, 1, 'the issued revision is kept'); P(app).undo(); assert.ok(M(app).strings.length > 2);
-    go('examples'); act(app, 'exload', 'c3'); assert.strictEqual(M(app).doc.title, L.SAMPLES.c3.name);
+    const m = M(app); assert.strictEqual(m.strings.length, 2); assert.strictEqual(rec(m), had, 'revisions and assembly records are kept'); P(app).undo(); assert.ok(M(app).strings.length > 2);
+    go('examples'); act(app, 'exload', 'c3'); assert.strictEqual(M(app).doc.title, L.SAMPLES.c3.name); assert.strictEqual(rec(M(app)), had, 'kept with an example too');
+    // a casing layout over a casing programme says what it replaces, with and without a string inside
+    go('casing'); assert.ok(/replaces the \d+ casing strings there are now; the strings inside stay/.test(vt(app)), vt(app)); P(app).load(null); go('casing'); assert.ok(!/replaces/.test(vt(app))); act(app, 'tubon', 'none'); act(app, 'stgo'); go('casing'); assert.ok(/replaces the \d+ casing strings there are now\. Undo/.test(vt(app)), vt(app));
     // menus of the toolbar
     ['casing', 'describe'].forEach((q) => { app.click(app.find('#wsb_tb_menus [data-act="startpath"][data-v="' + q + '"]')); app.flush(5); assert.strictEqual(P(app).state().dialog, 'start'); }); app.click(app.find('#wsb_tb_menus [data-act="wellsec"][data-v="lines"]')); app.flush(5); assert.strictEqual(P(app).state().dialog, 'well');
   } },

@@ -7,6 +7,7 @@
 //   TA4  a run listed joint by joint; the table as text reads back to the same string (in both unit systems and with a decimal comma)
 //   TA5  paste: replace, below, fill; headings under a title, a units row, unknown names answered once for all the same, single joints → one
 //        measured run, depth shift said, nothing applied while a line needs attention, a new string in an empty schematic, names remembered
+//   TA8  replace carries over what a tally does not hold; a copied table pasted back is no change; losses are said first; names such as constructor
 //   TA6  Metric: no imperial token in the grid and the paste dialog; hostile text is escaped; reading writes nothing; no timer
 'use strict';
 
@@ -111,8 +112,14 @@ module.exports = [
     // grip: boxes are laid out by hand here
     Array.from(V(app).querySelectorAll('tr.wsb-tr')).forEach((x, i) => { x.getBoundingClientRect = () => ({ top: i * 30, bottom: i * 30 + 30, left: 0, right: 500, width: 500, height: 30 }); });
     const g = app.find('[data-grip="' + ids[7] + '"]'), pe = (t, y, el) => el.dispatchEvent(new app.win.PointerEvent(t, { bubbles: true, cancelable: true, pointerId: 3, pointerType: 'mouse', button: 0, buttons: t === 'pointerup' ? 0 : 1, clientX: 5, clientY: y }));
-    pe('pointerdown', 7 * 30 + 10, g); pe('pointermove', 5 * 30 + 3, g); assert.ok(app.find('tr.wsb-drop'), 'where it lands is marked'); pe('pointerup', 5 * 30 + 3, g); app.flush(5);
-    assert.strictEqual(at(ids[7]), 5, 'the grip drag moved the row');
+    pe('pointerdown', 7 * 30 + 10, g); pe('pointermove', 5 * 30 + 3, g); assert.ok(app.find('tr.wsb-drop'), 'where it lands is marked'); pe('pointerup', 5 * 30 + 3, g); clk(g); app.flush(5);
+    assert.strictEqual(at(ids[7]), 5, 'the grip drag moved the row'); assert.ok(/^Move /.test((P(app).state().message || {}).text || ''), 'the click that ends the drag leaves the message'); clk(tr(1)); assert.deepStrictEqual(sel(), [ids[1]], 'the next click picks again');
+    // by touch there is no click after the drag: the grid shows the new order at once, and the next tap is not swallowed
+    P(app).load(app.win.WTS_schem_lib.SAMPLES.a1.build(), 't'); app.flush(5);
+    Array.from(V(app).querySelectorAll('tr.wsb-tr')).forEach((x, i) => { x.getBoundingClientRect = () => ({ top: i * 30, bottom: i * 30 + 30, left: 0, right: 500, width: 500, height: 30 }); });
+    const g2 = app.find('[data-grip="' + ids[7] + '"]'), te = (t, y) => g2.dispatchEvent(new app.win.PointerEvent(t, { bubbles: true, cancelable: true, pointerId: 5, pointerType: 'touch', button: 0, buttons: t === 'pointerup' ? 0 : 1, clientX: 5, clientY: y }));
+    te('pointerdown', 7 * 30 + 10); te('pointermove', 5 * 30 + 3); te('pointerup', 5 * 30 + 3);
+    assert.strictEqual(at(ids[7]), 5); assert.deepStrictEqual(Array.from(V(app).querySelectorAll('tr.wsb-tr')).map((x) => x.getAttribute('data-id')), tub(M(app)).rows.map((x) => x.id), 'the grid follows without a tap'); assert.ok(/^Move /.test(app.el('wsb_msg').textContent)); clk(tr(1)); assert.deepStrictEqual(sel(), [ids[1]]);
   } },
   { name: 'TA4 joints listed; the copied table reads back to the same string (feet, metres, decimal comma)', wp: WP, run(app, assert) {
     open(app, 'b2');
@@ -164,6 +171,26 @@ module.exports = [
     // an empty schematic: a new string
     P(app).load(null); app.flush(5); P(app).view('tally'); act(app, V(app), 'paste'); put(app, dlg(app), 'p.text', 'Item\tOD\tWeight (lb/ft)\tJoints\tLength (ft)\nTubing\t3.5\t9.3\t100\t3100\nPacker\t\t\t\t6'); act(app, dlg(app), 'ptgo');
     s = tub(M(app)); assert.strictEqual(s.rows.length, 2); assert.strictEqual(s.rows[0].count, 100); assert.strictEqual(s.pipe.id_in, 2.992, 'the ID from the pipe table'); assert.strictEqual(s.pipe.od_in, 3.5);
+  } },
+  { name: 'TA8 replace keeps what a tally does not carry: a copied table pasted back changes nothing; what goes is said before the button; built-in names are asked about', wp: WP, run(app, assert) {
+    open(app); const W = app.win, S = W.WTS_schem, bare = (m) => { const no = {}; m.strings.forEach((s) => s.rows.forEach((r, i) => { no[r.id] = s.id + '/' + i; })); return { strings: m.strings.map((s) => Object.assign({}, s, { rows: s.rows.map((r) => Object.assign({}, r, { id: 0 })) })), lines: m.lines.map((l) => Object.assign({}, l, { id: 0, toRow: no[l.toRow] })) }; };
+    Object.keys(W.WTS_schem_lib.SAMPLES).forEach((k) => [[false, false], [true, true]].forEach(([met, dc]) => {
+      sys(app, met); W.WTS_a11y.decimalComma(dc); app.flush(5); let m = W.WTS_schem_lib.SAMPLES[k].build(), s = tub(m), i = s.rows.findIndex((r) => r.kind !== 'tubing' && r.kind !== 'dp');
+      m = S.op.updateRow(m, s.id, s.rows[i].id, { note: 'Set 12 Jan', barrier: 'P', rating_psi: 5000, topEnd: 'box', label: 'Main', grp: 'Lower' }, {}).M; P(app).load(m, 't'); app.flush(5); P(app).api().setSid(s.id); app.flush(5);
+      const was = M(app); paste(app, W.WTS_schem_ext.tally.test.tsv(P(app).api(), s.id), { mode: 'replace' }); const d = dlg(app); assert.ok(!/goes/.test(vtext(d)), k + ' ' + vtext(d)); act(app, d, 'ptgo'); assert.strictEqual(P(app).state().dialog, null, k);
+      assert.deepStrictEqual(bare(M(app)), bare(was), k + (met ? ' metric' : ''));
+    }));
+    W.WTS_a11y.decimalComma(false); sys(app, false);
+    // a row that is not in the paste, and a line on it
+    P(app).load(W.WTS_schem_lib.SAMPLES.a1.build(), 't'); app.flush(5); let m = P(app).model(), s = tub(m), pk = s.rows.filter((r) => r.kind === 'packer')[0], ln = m.lines[0], end = S.find(m, ln.toRow).obj; m = S.op.updateRow(m, s.id, pk.id, { note: 'n', rating_psi: 5000 }, {}).M; P(app).load(m, 't'); app.flush(5);
+    paste(app, 'Item\tLength (ft)\nLanding nipple\t2\nOther packer\t9', { mode: 'replace' }); let d = dlg(app); Array.from(d.querySelectorAll('.wsb-ask select')).forEach((x) => put(app, d, x.getAttribute('data-k'), 'packer'));
+    let t = vtext(d); assert.ok(t.includes(pk.name + ' (note, rating)') && t.includes('A line goes with the row it ended on: ' + ln.name), t); act(app, d, 'ptgo'); s = tub(M(app)); assert.ok(s.rows.every((r) => !r.note && !r.rating_psi), 'nothing of one packer goes to another'); assert.strictEqual(M(app).lines.length, 0); P(app).undo(); app.flush(5); assert.ok(end);
+    // an edited length: the row is the same tool, its length is real now
+    paste(app, W.WTS_schem_ext.tally.test.tsv(P(app).api(), tub(M(app)).id).split('\n').map((l) => l.split('\t').filter((c, i) => i < 9).map((c, i, a) => i === 8 && a[1] === pk.name ? '7.5' : c).join('\t')).join('\n'), { mode: 'replace' }); act(app, dlg(app), 'ptgo');
+    const p2 = tub(M(app)).rows.filter((r) => r.kind === 'packer')[0]; assert.deepStrictEqual([p2.note, p2.rating_psi, p2.len_ft, p2.lenNom], ['n', 5000, 7.5, undefined]); assert.strictEqual(M(app).lines.length, 1);
+    // names that are built-in properties
+    paste(app, 'Item\tLength (ft)\nconstructor\t3\nwidget\t4\n__proto__\t5', { mode: 'replace' }); d = dlg(app); assert.deepStrictEqual(Array.from(d.querySelectorAll('.wsb-ask select')).map((x) => x.getAttribute('data-k')), ['p.kind.constructor', 'p.kind.widget', 'p.kind.__proto__']);
+    ['constructor', 'widget', '__proto__'].forEach((q) => put(app, d, 'p.kind.' + q, 'nipple')); assert.ok(/3 rows ready/.test(vtext(d)), vtext(d)); act(app, d, 'ptgo'); assert.deepStrictEqual(tub(M(app)).rows.map((r) => r.name), ['constructor', 'widget', '__proto__']);
   } },
   { name: 'TA6 Metric without imperial tokens, hostile text escaped, reading writes nothing, no timer', wp: WP, run(app, assert) {
     open(app, 'd4');
