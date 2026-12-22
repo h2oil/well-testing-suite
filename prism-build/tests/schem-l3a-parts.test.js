@@ -1,7 +1,8 @@
 // Release 6.0 wave 1, lane L3a — Well Schematic Builder drawing core, the parts and helpers (docs/WELL-SCHEMATIC-PLAN.md section 6 and
 // section 14 'L3a'; lane models tests/_schem-l3a.js).
 //
-//   L3B1 speed: a 300-row string draws in under 60 ms (the fastest of nine runs in node; the median is printed); the output of every lane model stays under 160 kB
+//   L3B1 speed: a 300-row string draws in under 60 ms (the median of nine warm runs in node, Metric, default labels; about 470 kB of SVG);
+//        the output of every lane model stays under 160 kB
 //   L3B2 legend(M, o): the rock types, line kinds and perforation statuses in use (barrier colours only when shown and tagged), each
 //        swatch pattern defined, both themes, deterministic, an empty model says so
 //   L3B3 probe(M, ctx, md): the strings and their rows at a depth, the casing strings outer → inner with cement yes / no, formation,
@@ -15,6 +16,9 @@
 //   L3B9 the symbol contract: each symbol gets g = {cx, y0, y1, ro, ri, rc, rt, rb, pal, theme, sw, state, opts, uid} with the 13
 //        palette keys of the symbol set in explicit colours for both themes, the row's state, rt / rb only from an entered tool OD / ID,
 //        the caller's uid; a pipe run gets opts.joint (the joint pitch in px, collar ticks) only when a joint is at least 6 px tall
+//   L3B10 edges (verification V1 / V2 / V4): a subsea stack stays inside the picture in fit and true scale at zoom 1, 0.5 and 0.25; a
+//        height too small to bound the map returns the height drawn; in true scale with no surface equipment the first label clears the
+//        column heading
 //   L3B8 scales: 'true' is linear in depth; zoom 2 is about twice as tall as zoom 1; o.height bounds a fitted drawing; casing shoe
 //        labels are not repeated in the label column in mode 'tools'
 'use strict';
@@ -31,10 +35,10 @@ const textsOf = (svg) => [...svg.matchAll(/<(text|tspan)\b[^>]*>([^<]*)</g)].map
 
 module.exports = [
   {
-    name: 'L3B1 speed: 300 rows draw in under 60 ms (fastest of nine), every lane model under 160 kB of SVG',
+    name: 'L3B1 speed: 300 rows draw in under 60 ms (median of nine, Metric), every lane model under 160 kB of SVG',
     wp: WP, opts: false,
     run(app, assert) {
-      const E = load(false), M = LX.bigString(150);
+      const E = load(true), M = LX.bigString(150);
       let rows = 0; M.strings.forEach((S) => { rows += S.rows.length; });
       assert.ok(rows >= 300, 'the speed case has 300 rows (' + rows + ')');
       for (let i = 0; i < 3; i++) E.D.svg(LX.model ? JSON.parse(JSON.stringify(M)) : M, null, { theme: 'paper', width: 760, fmt: E.F });
@@ -45,7 +49,7 @@ module.exports = [
         ts.push(Number(process.hrtime.bigint() - t) / 1e6);
       }
       ts.sort((a, b) => a - b);
-      assert.ok(ts[0] < 60, '300 rows in under 60 ms (fastest of nine ' + ts[0].toFixed(1) + ' ms, median ' + ts[4].toFixed(1) + ' ms)');
+      assert.ok(ts[4] < 60, '300 rows in under 60 ms (median of nine ' + ts[4].toFixed(1) + ' ms, fastest ' + ts[0].toFixed(1) + ' ms)');
       Object.keys(LX.MODELS).forEach((k) => {
         const r = draw(k);
         assert.ok(r.svg.length < 160000, k + ': ' + r.svg.length + ' characters');
@@ -287,6 +291,32 @@ module.exports = [
       if (fig.cols.shoes.x1 - fig.cols.shoes.x0 === 0) assert.strictEqual(fig.labels.filter((l) => l.type === 'shoe').length, cas.length, 'a compact figure without a shoe column names the shoes in the label column');
       const all = draw('gaslift', { labels: 'all' }, E).svg;
       cas.forEach((S) => S.rows.filter((r) => r.kind === 'shoe').forEach((r) => assert.ok(new RegExp('data-label-for="' + r.id + '"').test(all), S.name + ": mode 'all' labels the shoe row")));
+    }
+  },
+  {
+    name: 'L3B10 edges: subsea stack inside the picture at every zoom, too small a height keeps the drawn height, first label clear of the heading',
+    wp: WP, opts: false,
+    run(app, assert) {
+      // (coordinates are written to 0.1 px, so an edge may read 0.05 px past the unrounded height)
+      const E = load(true), defs = (s) => s.replace(/<defs>[\s\S]*?<\/defs>/g, '');
+      ['fit', 'true'].forEach((scale) => [1, 0.5, 0.25].forEach((zoom) => {
+        const r = draw('subsea', { scale, zoom }, E), b = LX.bbox(defs(r.svg));
+        assert.ok(b.y0 >= -0.01, 'subsea ' + scale + ' zoom ' + zoom + ': nothing above the top (' + b.y0.toFixed(1) + ')');
+        assert.ok(b.y1 <= r.height + 0.06, 'subsea ' + scale + ' zoom ' + zoom + ': nothing below the bottom');
+      }));
+      Object.keys(LX.MODELS).forEach((k) => {
+        const EK = load(!!LX.MODELS[k].metric);
+        [40, 60].forEach((h) => {
+          const r = draw(k, { height: h }, EK), b = LX.bbox(defs(r.svg));
+          assert.ok(b.y1 <= r.height + 0.06, k + ' height ' + h + ': the returned height holds the drawing (' + b.y1.toFixed(1) + ' / ' + r.height.toFixed(1) + ')');
+        });
+      });
+      const EI = load(false), M = LX.model('zones'); delete M.surface;
+      const r = EI.D.svg(M, null, { theme: 'paper', width: 760, scale: 'true', fmt: EI.F, uid: 't-' });
+      const head = LX.texts(r.svg, 11).filter((t) => /data-head/.test(r.svg) && t.t === 'Depth to scale')[0];
+      const first = Math.min(...[...LX.groups(r.svg, /data-part="labels"/)[0].body.matchAll(/<text x="[^"]*" y="([^"]*)"/g)].map((m) => +m[1]));
+      assert.ok(head, 'the true-scale heading is drawn');
+      assert.ok(first - 11 * 0.75 >= head.y + 2, 'the first label (baseline ' + first + ') clears the heading (baseline ' + head.y + ')');
     }
   }
 ];

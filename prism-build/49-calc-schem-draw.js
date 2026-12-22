@@ -446,7 +446,8 @@
                 if (_fin(p.bot_ft) && p.bot_ft > p.top_ft + EPS) cover(p.top_ft, p.bot_ft, function (j, f) { if (mn * f > mins[j]) mins[j] = mn * f; });
                 else for (var j = 0; j < m; j++) if (Math.abs(bk[j] - p.top_ft) <= EPS) { tool[j] = true; if (mn > need[j]) need[j] = mn; if (mn > needF[j]) needF[j] = mn; }    // a plug at a point: the band below its depth
             });
-            if (Q.stack.at === 'seabed' && Q.stack.h > 0) for (k = 0; k < m; k++) if (Math.abs(bk[k + 1] - I.seabed) <= EPS) { tool[k] = true; if (Q.stack.h > need[k]) need[k] = Q.stack.h; if (Q.stack.h > needF[k]) needF[k] = Q.stack.h; }
+            // the subsea stack stands in the interval that ends at the seabed: its full height at any zoom (the zoom multiplies need below)
+            if (Q.stack.at === 'seabed' && Q.stack.h > 0) for (k = 0; k < m; k++) if (Math.abs(bk[k + 1] - I.seabed) <= EPS) { var sh = Q.stack.h / Math.min(zoom, 1); tool[k] = true; if (sh > need[k]) need[k] = sh; if (Q.stack.h > needF[k]) needF[k] = Q.stack.h; }
             var nat = [], flo = [];
             for (k = 0; k < m; k++) {
                 var want = (bk[k + 1] - bk[k]) * PX_PER_FT;
@@ -563,8 +564,10 @@
         var showTvd = !narrow && !!tv && I.any && _view(M, o, 'tvd', false) === true, numSid = _numSid(I, o), showNums = !narrow && !!numSid && _view(M, o, 'numbers', true) !== false;
         var groups = _groups(I), barriers = _view(M, o, 'barriers', false) === true;
         // the ruler holds its longest value (the deepest one, in the display unit and number format) beside the tick marks
-        var tickW = Math.ceil(String(F.fmt(F.dv(I.bot, 'length'), 0, 0)).length * fs * 0.6) + 12;
-        var mdW = Math.max(narrow ? 36 : (compact ? 46 : 56), tickW), tvdW = showTvd ? Math.max(compact ? 44 : 52, tickW) : 0;
+        // and its header ('MD (m)', 'TVD (ft)') at 0.62 em a character, 2 px clear of the column's left edge
+        var hdW = function (h) { return Math.ceil((h + ' (' + F.lab('length', 'ft') + ')').length * (fs - 1) * 0.62) + 8; };
+        var tickW = Math.max(Math.ceil(String(F.fmt(F.dv(I.bot, 'length'), 0, 0)).length * fs * 0.6) + 14, hdW('MD'));
+        var mdW = Math.max(narrow ? 36 : (compact ? 46 : 56), tickW), tvdW = showTvd ? Math.max(compact ? 44 : 52, tickW, hdW('TVD')) : 0;
         var rockW = showRock ? (narrow ? 12 : (compact ? 30 : 40)) : 0, shoesW = (showShoes && !narrow) ? (compact ? 78 : 96) : 0;
         var numW = showNums ? (compact ? 18 : 22) : 0, grpW = groups.length ? (narrow ? 12 : 18) : 0;
         var wantLabels = labelsMode !== 'off' ? (narrow ? 120 : (compact ? 140 : 180)) : 0, minLabels = wantLabels ? (narrow ? 90 : 100) : 0;
@@ -596,7 +599,13 @@
         Q.barLegend = barLegend;
         Q.padT = PAD_T + (Q.stack.at === 'datum' ? Math.ceil(Q.stack.h) : 0);
         Q.padB = PAD_B + (barLegend ? 18 : 0);
-        Q.map = _map(Q, { scale: Q.fit ? 'fit' : 'true', zoom: o.zoom, height: o.height });
+        var mo = { scale: Q.fit ? 'fit' : 'true', zoom: o.zoom, height: o.height };
+        Q.map = _map(Q, mo);
+        // a subsea stack standing on the seabed stays inside the picture at every scale and zoom: the room it lacks above goes on the top pad
+        if (Q.stack.at === 'seabed' && Q.stack.h > 0) {
+            var over = PAD_T - (Q.map.yOf(I.seabed) - Q.stack.h);
+            if (over > 0.01) { Q.padT += Math.ceil(over); Q.map = _map(Q, mo); }
+        }
         return Q;
     }
     function map(M, ctx, o) { return _geom(M, ctx, o).map; }
@@ -929,7 +938,9 @@
             labels = labels.map(function (l, i) { return [l, i]; }).sort(function (a, b) { return (a[0].y - b[0].y) || (a[1] - b[1]); }).map(function (p) { return p[0]; });
             var bounded = Q.fit && _fin(o.height) && o.height > 0, bandH = bounded ? Math.max(height, o.height) : height, more = 0, i;
             // a label's last baseline sits ext() below its first; the picture keeps PAD_B below that
-            var ext = function () { return two ? fs + 1 : 0; }, limit = function () { return bandH - Q.padB - ext(); }, slots = function () { return Math.floor((limit() - PAD_T) / lineH + 1e-9) + 1; };
+            // the first baseline sits clear of the column heading (baseline PAD_T - 10, one size smaller): its cap height below the heading's descent
+            var labT = PAD_T + Math.ceil(fs * 0.45);
+            var ext = function () { return two ? fs + 1 : 0; }, limit = function () { return bandH - Q.padB - ext(); }, slots = function () { return Math.floor((limit() - labT) / lineH + 1e-9) + 1; };
             if (bounded && labels.length > slots()) {
                 if (two) { two = false; lineH = fs + 3; labels.forEach(function (l) { l.text2 = ''; }); }
                 if (labels.length > slots()) labels = _collapse(labels, 2 * lineH, F);
@@ -938,19 +949,21 @@
             var lim = limit() - (more ? lineH : 0), prev = -Infinity;
             labels.forEach(function (l) { l.ly = Math.max(l.y, prev + lineH); prev = l.ly; });
             for (i = labels.length - 1, prev = lim + lineH; i >= 0; i--) { if (labels[i].ly > prev - lineH) labels[i].ly = prev - lineH; prev = labels[i].ly; }
-            for (i = 0, prev = PAD_T - lineH; i < labels.length; i++) { if (labels[i].ly < prev + lineH) labels[i].ly = prev + lineH; prev = labels[i].ly; }   // unbounded: more labels than room run on below
-            if (more) labels.push({ id: '', sid: null, type: 'more', y: limit(), x: null, ly: labels.length ? Math.max(labels[labels.length - 1].ly + lineH, PAD_T) : PAD_T, text: '+' + F.fmt(more, 0, 0) + ' more ' + (more === 1 ? 'label' : 'labels') + ' (see the tally)', text2: '', pr: 9, code: '' });
+            for (i = 0, prev = labT - lineH; i < labels.length; i++) { if (labels[i].ly < prev + lineH) labels[i].ly = prev + lineH; prev = labels[i].ly; }   // unbounded: more labels than room run on below
+            if (more) labels.push({ id: '', sid: null, type: 'more', y: limit(), x: null, ly: labels.length ? Math.max(labels[labels.length - 1].ly + lineH, labT) : labT, text: '+' + F.fmt(more, 0, 0) + ' more ' + (more === 1 ? 'label' : 'labels') + ' (see the tally)', text2: '', pr: 9, code: '' });
             if (labels.length) labelBottom = labels[labels.length - 1].ly + ext() + Q.padB;
             if (labelBottom > height) height = labelBottom;
             labels.forEach(function (l) {
                 var tri = (l.removed || (_isObj(o.diff) && (_arr(o.diff.added).indexOf(l.id) !== -1 || _arr(o.diff.changed).indexOf(l.id) !== -1))) && l.type === 'row' ? fs + 2 : 0;
                 var codeW = l.code ? Math.ceil(l.code.length * fs * 0.62) + 5 : 0, maxChars = Math.max(6, Math.floor((Q.labelsW - 16 - codeW - tri) / (fs * 0.56)));
                 l.lx = cols.labels.x0 + 12 + tri; l.codeW = codeW; l.tri = tri; l.full = l.text; l.text = _fitText(l.text, maxChars);
-                if (l.text2.length > maxChars + 4) l.text2 = l.text2.slice(0, maxChars + 3) + '\u2026';
+                var max2 = Math.max(6, Math.floor((Q.labelsW - 16 - tri) / ((fs - 1) * 0.6)));     // the second line, one size smaller, digits wide
+                if (l.text2.length > max2) l.text2 = l.text2.slice(0, max2 - 1) + '\u2026';
             });
         }
         var H = Math.max(height, PAD_T + 60);
-        if (_fin(o.height) && o.height > 0 && Q.fit && H > o.height) H = Math.max(o.height, PAD_T + 60, labelBottom || 0);
+        // a bounded figure keeps the height asked for; a height too small to bound the map at all keeps what the map draws
+        if (_fin(o.height) && o.height > 0 && Q.fit && H > o.height) H = Math.max(o.height, PAD_T + 60, labelBottom || 0, mp.height > o.height + 0.5 ? mp.height : 0);
         return { Q: Q, I: I, F: F, fs: fs, map: mp, radial: rad, cols: cols, width: width, height: H, items: items, labels: labels, cx: cx0, legs: legs, dim: dim,
                  showShoes: Q.showShoes, showRock: Q.showRock, labelBottom: labelBottom, line2: line2 };
     }
@@ -1346,8 +1359,10 @@
             out.push('<g data-part="shoes">');
             sl.forEach(function (s) {
                 var y = Math.max(s.y, prevY + 2 * fs + 4), g = _segAt(s.S, s.S.bot), sz = s.S.rows[s.S.rows.length - 1].sized || s.S.sized, nm = (sz ? F.sizeName(g.od) + ' ' : '') + 'shoe';
-                var dt = _dTxt(F, Q.tv, L.line2, s.S.bot), sb = function (yy) { return { x0: sx - Math.max(tw(nm, fs), tw(dt, fsr)), x1: sx, y0: yy - 2 - fs * 0.95, y1: yy + fs + 2 }; };
+                // the box keeps a word space clear of a text to its right (the seabed or ground label beside the column)
+                var dt = _dTxt(F, Q.tv, L.line2, s.S.bot), sb = function (yy) { return { x0: sx - Math.max(tw(nm, fs), tw(dt, fsr)), x1: sx + 6, y0: yy - 2 - fs * 0.95, y1: yy + fs + 2 }; };
                 for (var k2 = 0; k2 < 30 && hit(sb(y)); k2++) y += 2;
+                y = Math.min(y, L.height - (Q.padB - PAD_B) - fs - 3);          // the second line ends inside the picture (above the legend strip)
                 prevY = y;
                 out.push(_line(sx + 2, y, cx - rad.rOf(g.od) - 7, s.y, T.faint, 0.7, ' stroke-dasharray="1.5 2"') + _text(sx, y - 2, nm, T.ink, ' text-anchor="end"') + _text(sx, y + fs - 1, dt, T.dim, ' text-anchor="end" font-size="' + (fs - 1) + '"'));
             });
