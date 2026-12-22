@@ -1,6 +1,6 @@
 // Release 6.0 Wave 0 — the frozen contract fixture tests/_schem-shapes.js of the Well Schematic Builder (docs/WELL-SCHEMATIC-PLAN.md).
 //
-//   XS1  the fixture is pinned (SHA-256 of the LF text + VERSION 'schem-3'): a contract change goes through the lead (plan record,
+//   XS1  the fixture is pinned (SHA-256 of the LF text + VERSION 'schem-4'): a contract change goes through the lead (plan record,
 //        VERSION bump, new pin); plain data only (no function, no NaN / Infinity / undefined), frozen at the top
 //   XS2  the fixture agrees with itself and with the plan: code lists, the 102 symbol keys, the API table, the two fixed wells against
 //        SHAPE (keys, enums, id prefixes, id counter) and EXPECT recomputed here from the model rule "depth = string top + the lengths
@@ -29,7 +29,10 @@ const FILE = '_schem-shapes.js';
 // PLACE cases for every operation in both modes; fixture header D-a, D-b, D-f, D-g, D-i, D-l, D-p … D-u)
 // 2026-12-21 review of the amendment (findings F1 / F3; VERSION stays schem-3, no contract change): D-a says a run that moved and then took
 // in the run below it is named, and that mode push calls a row between two deleted blocks PUSHED; base P14; cases PL-96 … PL-100
-const PIN = { version: 'schem-3', sha256: '79ebb0ac510b0857e28519d0e52aa169a01e0654e099a2d38f33b8b2704d17b5' };
+// wave 1, lane L1 (plan section 17.2 (9)): rule 2 keeps the end assembly last — PL-05 changed, PL-101 … PL-108 and bases P15 … P18, header D-v
+// wave 1, lane L1 (plan sections 4.2 and 14): schem-3 → schem-4 — key L1 (the checks file's contract, two note codes PERF_LEFT / IMPORTED,
+// the statistics and checks of the fixed wells by hand), header D-w, D-v wording (a float shoe, not a float collar)
+const PIN = { version: 'schem-4', sha256: 'f2428a2472aa679cf46717fba9e43f4db257c753be23194f519cb2cc43a363f2' };
 const FX = require(path.join(DIR, FILE));
 const env = require('./_schem-env.js');
 const { engines, errors, plain } = env;
@@ -60,7 +63,7 @@ function checkApi(assert, win, what, loaded) {
 
 module.exports = [
   {
-    name: 'XS1 the fixture (schem-3) is pinned by SHA-256 and VERSION; plain data, frozen',
+    name: 'XS1 the fixture (schem-4) is pinned by SHA-256 and VERSION; plain data, frozen',
     wp: WP, opts: false,
     run(app, assert) {
       assert.strictEqual(sha(FILE), PIN.sha256, FILE + ' changed: a contract change needs a plan record, a VERSION bump and a new pin (ask the lead)');

@@ -30,6 +30,8 @@
 //   EN13 plan v2 (schem-3, 2026-12-21): surface / asmNext / view.keep · numbers · tvd (defaults, an older record reads without a repair,
 //        wrong values reported), the mode from view.keep, deleteRows keepDepths, every moved row named in notes under 300 characters,
 //        codes(M) (abbreviation or initials, an ordinal per code within the string)
+//   EN14 wave 1 (lane L1, plan 17.2 (9)): the rule-2 PLACE cases with the symbol files loaded (the end items read from the drawing
+//        module's symbolInfo, not the fixed list) give the same rows, bottom and note codes
 //   EN11 (app) the engine in the app build: the store through the real WTS_lsSet and document event, the key is well-scoped and in
 //        project files, both samples build, nothing pending, no console error
 //   (schem-3: EN4 runs every operation of the give-and-take rule and pins the rows each TOOK / SLID / PUSHED note names; pins of the
@@ -562,14 +564,16 @@ module.exports = [
       ['', '{', 'null', '[]', '5', '"x"', '{"v":1}', '{"v":2,"strings":[]}', '{"strings":[]}'].forEach((t) => { st.ls[KEY] = t; assert.strictEqual(S.store.read(), null, 'read of ' + t); });
       // refusals: nothing is written, no event
       st.ls[KEY] = txt; st.events.length = 0; st.writes.length = 0;
+      // (wave 1, lane L1: revision entries are cleaned now — a description holds up to 300 characters — so the padding sits in assembly
+      // records, which stay plain data until wave 2; was big.revs with 9,900-character descriptions)
       const big = JSON.parse(JSON.stringify(FX.FIX.wellA)); big.doc.notes = []; for (let i = 0; i < 60; i++) big.doc.notes.push('n' + i + ' ' + 'x'.repeat(290));
-      big.revs = []; for (let i = 0; i < 40; i++) big.revs.push({ rev: 'R' + i, desc: 'y'.repeat(9900) });
+      big.asm = []; for (let i = 0; i < 40; i++) big.asm.push({ n: i + 1, note: 'y'.repeat(9900) });
       r = plain(S.store.write(big)); assert.strictEqual(r.ok, false); assert.strictEqual(r.error.code, 'TOO_BIG'); plainText(assert, r.error.text, 'TOO_BIG'); assert.ok(JSON.stringify(big).length > FX.STORE.CAP_BYTES);
       st.failWrites = true; r = plain(S.store.write(A)); assert.strictEqual(r.error.code, 'STORAGE', 'the device refused'); st.failWrites = false;
       [{}, { v: 2, strings: [] }, 'x', 7, undefined].forEach((m) => assert.strictEqual(S.store.write(m).error.code, 'BAD_KIND', 'not a model: ' + JSON.stringify(m)));
       assert.strictEqual(st.ls[KEY], txt); assert.deepStrictEqual(st.writes, []); assert.deepStrictEqual(st.events, [], 'a refused write fires nothing');
       // exactly at the cap is accepted; one character more is not
-      const pad = (n) => { const m = JSON.parse(JSON.stringify(FX.FIX.wellA)); m.revs = [{ rev: 'A', desc: '' }]; const base = JSON.stringify(plain(S.normalize(m).M)).length; m.revs[0].desc = 'z'.repeat(n - base); return m; };
+      const pad = (n) => { const m = JSON.parse(JSON.stringify(FX.FIX.wellA)); m.asm = [{ n: 1, note: '' }]; const base = JSON.stringify(plain(S.normalize(m).M)).length; m.asm[0].note = 'z'.repeat(n - base); return m; };
       assert.strictEqual(plain(S.store.write(pad(FX.STORE.CAP_BYTES))).bytes, FX.STORE.CAP_BYTES); assert.strictEqual(S.store.write(pad(FX.STORE.CAP_BYTES + 1)).error.code, 'TOO_BIG');
       // a record of a newer model version is never overwritten
       st.ls[KEY] = '{"v":2,"strings":[],"future":true}'; st.writes.length = 0;
@@ -659,10 +663,14 @@ module.exports = [
       [['r2', 200], ['r4', 200]].forEach(([id, md]) => { const x = plain(op.moveTo(freeze(baseModel(E, 'P1')), 's1', id, md)); assert.strictEqual(x.error.code, 'BAD_KIND', 'moveTo of the run ' + id); plainText(assert, x.error.text, id); });
       assert.ok(op.moveTo(freeze(baseModel(E, 'P1')), 's1', 'r3', 200).ok, 'a tool still moves');
       // ── WSB-B2 / WSB-M3 / WSB-M4: rows moved without being asked are named; pipe added below the end tool is said
+      // (wave 1, lane L1 — plan section 17.2 (9): the guide stays last; the pipe goes in below the pup joint and above the guide, which moves
+      // down with the new bottom; was EXTENDED "below Wireline entry guide")
       r = plain(op.placeAt(A, 's5', { kind: 'packer', len_ft: 6 }, 8000));
-      assert.deepStrictEqual(codes(r.notes), ['EXTENDED']); assert.ok(/below Wireline entry guide/.test(r.notes[0].text), 'pipe added below the guide: ' + r.notes[0].text);
+      assert.deepStrictEqual(codes(r.notes), ['EXTENDED', 'PUSHED']); assert.ok(/below Pup joint above Wireline entry guide/.test(r.notes.filter((n) => n.code === 'EXTENDED')[0].text), 'pipe added above the guide: ' + r.notes[0].text);
+      assert.deepStrictEqual(kinds(r.M, 's5').slice(-4), ['pup', 'tubing', 'packer', 'guide'], 'the end assembly stays last');
+      assert.deepStrictEqual(r.notes.filter((n) => n.code === 'PUSHED')[0].ids, ['r21'], 'the guide is named');
       const pk = r.sel[0]; r = plain(op.setBottom(freeze(r.M), 's5', 9000));
-      near(assert, S.depths(r.M).byString.s5.rows.filter((x) => x.id === pk)[0].top, 9000 - 6, 1e-9, 'the packer below the last run moves with the bottom (D-g)');
+      near(assert, S.depths(r.M).byString.s5.rows.filter((x) => x.id === pk)[0].top, 9000 - 6 - 2, 1e-9, 'the packer and the guide below the last run move with the bottom (D-g)');
       // (schem-3, 2026-12-21: every moved row is named with its row number, D-p)
       assert.deepStrictEqual(codes(r.notes), ['PUSHED']); assert.ok(/Production packer \(row \d+\) now at/.test(r.notes[0].text), 'and is named: ' + r.notes[0].text);
       // (schem-3, 2026-12-21: plan v2 — Keep depths: the run below the packer gives the 1.5 ft (TOOK); in tally mode the rows below move)
@@ -732,6 +740,26 @@ module.exports = [
       assert.deepStrictEqual(['r12', 'r17'].map((id) => bare.S.codes(A)[id]), ['T1', 'P1'], 'without the catalogue: the initials of the kind');
       [null, undefined, 5, {}, { strings: 'x' }, { strings: [{ rows: [null, 7, { id: 5 }] }] }].forEach((m) => assert.deepStrictEqual(plain(S.codes(m)), {}, 'codes of ' + JSON.stringify(m)));
       assert.deepStrictEqual(errors(E), [], 'no console error');
+    },
+  },
+  {
+    name: 'EN14 wave 1 (plan 17.2 (9)): the rule-2 cases with the drawing lane\'s symbol info loaded (end items from symbolInfo end:\'bot\') give the same rows, bottom and notes',
+    wp: WP, opts: false,
+    run(app, assert) {
+      const files = env.FILES.concat(['49-calc-schem-sym.js', '49-calc-schem-sym2.js']), E = engines({ files }), S = E.S;
+      assert.deepStrictEqual(errors(E), []);
+      const I = E.win.WTS_schem_draw && E.win.WTS_schem_draw.symbolInfo;
+      if (!I || !I.guide) { assert.ok(true, 'no symbol info in this build: the fixed list applies (EN4)'); return; }
+      assert.strictEqual(I.guide.end, 'bot'); assert.strictEqual(I.shoe.end, 'bot');
+      const C = FX.PLACE.CASES.filter((c) => c.rule === 2 || /^PL-10[1-8]$/.test(c.id));
+      assert.ok(C.length >= 12, 'rule-2 cases: ' + C.length);
+      C.forEach((c) => {
+        const { r } = runCase(E, c), w = c.id + ' (symbol info)';
+        if (c.error) { assert.strictEqual(r.error.code, c.error, w); return; }
+        assert.ok(r.ok, w + ': ' + JSON.stringify(r.error));
+        assert.deepStrictEqual(rowsOf(r.M).map((x) => x.kind), c.rows.map((x) => x[0]), w + ' rows');
+        near(assert, S.depths(r.M).byString.s1.bot, c.bot, 1e-9, w + ' bottom'); assert.deepStrictEqual(codes(r.notes), c.notes.slice().sort(), w + ' notes');
+      });
     },
   },
   {
