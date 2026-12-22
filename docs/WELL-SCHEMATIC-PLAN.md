@@ -306,8 +306,8 @@ EXAMPLES: [ phrases ]      HELP: [ { title, lines } ]
   to <depth>` · `open hole <size> to <depth>` · `td <depth>` · `cement top <depth> [on <string>]` ·
   `perforate|perfs <depth> to|- <depth> [<n> spf]` · `formation|top <name> at <depth> [to <depth>]` ·
   `bridge plug|cement plug|pbtd … at|from … to …` · `mark <name> at <depth>` · `line|cable|control line to <ref>` ·
-  `move <ref> to <depth>` · `move <ref> up|down <length> <unit> | <n> rows` · `[<size>] casing|liner shoe at <depth>` / `liner top at <depth>` (17.6) · `delete|remove <ref>|rows a-b` · `duplicate <ref>` ·
-  `replace <ref> with <item>` · `raise|lower <ref> <length>` · `change <interval|plug|formation> to <depth>-<depth>` · `<ref> at <depth>` as a selector (17.7) ·
+  `move <ref> to <depth>` · `move <ref> up|down <length> <unit> | <n> rows` · `[<size>] casing|liner shoe [at] <depth>` / `liner top [at] <depth>` (17.6) · `delete|remove <ref>|rows a-b` · `duplicate <ref>` ·
+  `replace <ref> with <item>` · `raise|lower <ref> <length>` · `change <interval|plug|formation> to <depth>-<depth>` · `<ref> at <depth>` as a selector (17.7) · `move the top|base of <formation> …` (that edge) / `move the formation <name> …` (all of it) (17.6) ·
   `row <n>` / `select <ref>` · `set|change <field> [of <ref>] to <value>` (also `pressure 5000 psi`, `length 9.6 m`,
   `od 5.5 in`, `grade L80`, `name …`, `note …`) · `datum rkb 25 ft` · `space out to <depth>` · view words (`zoom in`,
   `whole well`, `labels off`, `tally`, `drawing`, `paper a3 landscape`) · `sample <name>` · `layout <name>` ·
@@ -858,7 +858,7 @@ Every finding below was reproduced first, then fixed at its cause. Tests: `schem
 | words-05, -09, -11 | Common string phrases were not read or used mixed units | From and to share one unit; size first or last, csg / tbg, "set at", "D1-D2", "8-1/2 hole to D"; strings found by size and kind; a hint for drill pipe | RW4, RW6 |
 | words-06 | With the decimal comma, "2.500" was read as a length | "2.500" and "2550,2560" are questions; the described text can be read back | RW5 |
 | words-07 | "name the packer X" was not read | "rename REF to NAME", "name REF to NAME"; without "to" the message gives the phrase that works | RW6 |
-| words-10, -12 | "3 joints of 9.6 m" and joints without a size | "of 9.6 m" and "length 9.6 m" are joint lengths; joints without a size take the pipe beside them and say its size | RW7 |
+| words-10, -12 | "3 joints of 9.6 m" and joints without a size | "of 9.6 m" and "length 9.6 m" are joint lengths; joints without a size take the pipe beside them and say its size (first done for `add 100 ft of tubing` only; for joints since chk-2 below) | RW7, RW30 |
 | desktop-01 | The size in a pasted tool name became the OD | It is the nominal size; the OD stays blank and the row says so | RW8 |
 | engine-1 | A replaced run of pipe was missing from the changes | Only added or removed tools explain a changed pipe depth | RW9 |
 | engine-2 | Sheet, checks and tables used two different casing sizes | One reader, `WTS_schem.mainPipe(s)`; `s.pipe` follows the rows | RW10 |
@@ -888,6 +888,23 @@ Every finding below was reproduced first, then fixed at its cause. Tests: `schem
 
 **Limits that stay**: `velocityTemplate` hidden (17.4). A formation with no bottom is not taken up again below one inside it. An iPhone on its side leaves about 76 px of page below the
 header of the app itself; the full-screen button is always in the toolbar for that. The help guide of this page was not changed. Not run: WebKit, a real iPhone or iPad.
+
+**Check of 17.6 and 17.7 (2026-12-22), findings chk-1 to chk-6**
+
+| Finding | What it does now | Test |
+|---|---|---|
+| chk-1 | "the base of X" moves only the base, "the top of X" only the top; "the formation X" moves both and keeps its height. An edge never crosses the other one (`BAD_ORDER`). A neighbour that touches the edge goes on touching it and the preview names it. A base that is the next top is shared: both move | RW29 |
+| chk-2 | One rule for added runs and added joints (`_asNext` in the command file): size, inside diameter, weight, grade, connection and joint length of the pipe beside the place. A weight typed alone is a weight of that size. The preview of joints always names size and weight | RW30 |
+| chk-3 | New result box "Well path" (only with a survey): stations, last station, largest inclination, true vertical depth at total depth, at the deepest shoe, at the string bottom and at the last station, horizontal distance and direction. "Depths in the well" also lists each formation with top, base and rock, shots and phasing of the perforations, channels and protectors of the lines, and inner tools with a state or a label | RW32 |
+| chk-4 | "casing shoe 7000 ft" and "9-5/8 casing shoe 9150 ft" read as with "at" when a size, casing or liner stands before the shoe. The answer for a shoe that is there already offers no "add" phrase | RW31 |
+| chk-5 | Tally at 761 to 1100 px: the row panel stands below the tally. In the Tally view at every size the packer lines fold behind "2 packers: how they sit", open when one does not fit | RW33, browser |
+| chk-6 | "Add an intermediate casing" | RW31 |
+
+Measured in Chromium, example D-4, Tally, box of the table: 820 x 1180 in the app styling 289 px wide from y 1166 before, 556 px from y 917 now, with Length and Top in sight and five rows on the
+first screen; 1000 x 768 469 px from y 625 before, 736 px from y 590 now, with Length, Top and Bottom. The Drawing view did not move. No pin was changed.
+
+Not in the results, so a change of one of them alone keeps the fingerprint: rating, serial and part number, maker, material, grade, end connections and note of a tool, connection and joint
+length of a casing. None of them is on the report of the page; they are in the sheet, the workbook and the change list of the revisions.
 
 ### 17.7 Second review record: the minor and cosmetic findings (2026-12-22)
 

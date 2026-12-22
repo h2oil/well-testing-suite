@@ -1077,13 +1077,16 @@
         var d = S.depths(M, _ctx()).byString[sid], lu = F.lab('length', 'ft'), list = [], h;
         h = '<div class="wsb-land" data-wsb-key="land:' + esc(sid) + '">' + UI.field('Bottom of ' + st.name + ' (' + lu + ')', st.rows.length && d ? F.cellDepth(d.bot) : '', { k: 'bottom', type: 'depth', maxlength: 24, note: '' }) + UI.btn('Land here', 'land', { title: 'Lengthen or shorten the last run of pipe so the string ends at this depth' }) + '</div>';
         if (typeof S.fitAt === 'function') (S.stats(M, _ctx()).fit || { list: [] }).list.slice(0, 8).forEach(function (x) { var f = S.fitAt(M, x.rowId, _ctx(), { fmt: F }), o = S.find(M, x.rowId); if (f && o) list.push({ f: f, o: o.obj }); });
+        // the tally needs the height: the packer lines fold behind one line there, open when one of them does not fit (review chk-5)
+        var badFit = list.some(function (x) { return x.f.verdict === 'tooWide' || x.f.verdict === 'outsideRange'; }), fold = ST.view === 'tally' && list.length > 0, isOpen = ST.det && typeof ST.det.fits === 'boolean' ? ST.det.fits : badFit;
+        if (fold) h += '<details class="wsb-fold" data-wsb-det="fits"' + (isOpen ? ' open' : '') + '><summary>' + esc(_plural(list.length, 'packer', 'packers') + ': how ' + (list.length === 1 ? 'it sits' : 'they sit')) + '</summary>';
         h += '<ul class="wsb-fits">' + (list.length ? list.map(function (x) {
             var f = x.f, c = f.casing, bad = f.verdict === 'tooWide' || f.verdict === 'outsideRange', t = c ? (c.open ? 'in open hole' : 'in ' + F.sizeName(c.od_in) + ' casing') : 'not inside casing';
             t += ', ' + f.words + (_fin(f.clearDrift_in) ? ', ' + F.dia(f.clearDrift_in) + ' to the drift' : '');
             if (_fin(f.aboveShoe_ft)) t += '; ' + F.len(Math.abs(f.aboveShoe_ft)) + (f.aboveShoe_ft < 0 ? ' below the shoe' : ' above the shoe');
             if (_fin(f.aboveTopPerf_ft)) t += '; ' + F.len(Math.abs(f.aboveTopPerf_ft)) + (f.aboveTopPerf_ft < 0 ? ' below the top perforation' : ' above the top perforation');
             return '<li class="' + (bad ? 'wsb-bad' : (f.verdict === 'passes' ? 'wsb-ok' : 'wsb-mid')) + '"><button type="button" class="wsb-lk" data-act="goto" data-id="' + esc(x.o.id) + '">' + esc(x.o.name) + '</button> ' + esc(t) + '</li>';
-        }).join('') : '<li>No packer in the inner strings yet.</li>') + '</ul>';
+        }).join('') : '<li>No packer in the inner strings yet.</li>') + '</ul>' + (fold ? '</details>' : '');
         el.style.display = '';
         _morph(el, h);
     }
@@ -1850,6 +1853,20 @@
         else line('warn', (v ? _plural(v.errors.length, 'item was', 'items were') + ' repaired when the stored schematic was read' + (v.errors[0] ? ': ' + v.errors[0].text : '.') : 'The stored schematic could not be checked.') + rest);
         return out.join('');
     }
+    // the well path in numbers: a changed survey is a changed result, whichever view is printed (review chk-3)
+    function _pathHtml(M, F, s) {
+        var sv = M.survey && Array.isArray(M.survey.rows) ? M.survey.rows : [], P = _ctx().path, h = '', deg = function (v) { return F.fmt(v, 0, 2) + '\u00b0'; };
+        if (!sv.length) return '';
+        var top = sv.reduce(function (a, r) { return r.inc_deg > a.inc_deg ? r : a; }, sv[0]), noAzi = sv.filter(function (r) { return !_fin(r.azi_deg); }).length, bot = Math.max(s.td || 0, s.stringBot || 0, s.deepestShoe || 0) || sv[sv.length - 1].md_ft;
+        h = '<div class="rbox"><div class="rbox-title">Well path</div>' + _rrow('Survey stations', _cnt(sv.length)) + _rrow('Last station', F.depth(sv[sv.length - 1].md_ft)) +
+            _rrow('Largest inclination', deg(top.inc_deg) + ' at ' + F.depth(top.md_ft)) + (noAzi ? _rrow('Stations with no azimuth', _cnt(noAzi)) : '');
+        if (P && typeof P.tvdAt === 'function') {
+            var tv = function (label, md) { var v = _fin(md) ? P.tvdAt(md) : null; return _fin(v) ? _rrow(label, F.depth(v)) : ''; }, end = typeof P.at === 'function' ? P.at(bot) : null;
+            h += tv('True vertical depth at total depth', s.td) + tv('True vertical depth at the deepest shoe', s.deepestShoe) + tv('True vertical depth at the bottom of the inner string', s.stringBot) + tv('True vertical depth at the last station', sv[sv.length - 1].md_ft);
+            if (end) { var c = Math.sqrt(end.n * end.n + end.e * end.e), az = Math.atan2(end.e, end.n) * 180 / Math.PI; h += _rrow('Horizontal distance from the wellhead at ' + F.depth(bot), F.len(c) + (c >= 0.5 && P.anyAzi ? ', direction ' + deg((az + 360) % 360) : '')) ; }
+        } else h += '<div class="wsb-cap">The survey could not be used: depths are measured depths.</div>';
+        return h + '</div>';
+    }
     function _resHtml(M) {
         var S = _S(), F = _F(), ui = UI, h = '';
         if (!_hasContent(M)) {
@@ -1881,16 +1898,22 @@
         h += '</div>';
         // everything drawn by its depth that is in no table of rows: a change of one of them is a change of the results (review system-1)
         var WD = [], pn = S.perfNames(M), PLUG = { bridge: 'Bridge plug', cement: 'Cement plug', retainer: 'Cement retainer', sand: 'Sand fill', pbtd: 'PBTD', fish: 'Fish' }, PST = { open: 'open', squeezed: 'squeezed', planned: 'planned' }, LK = { hyd: 'Hydraulic line', elec: 'Electric cable', fibre: 'Fibre-optic line', chem: 'Chemical line' };
-        M.perfs.forEach(function (p) { WD.push([p.top_ft, 'Perforations', p.name || pn[p.id] || '', p.bot_ft, PST[p.status] || '']); });
+        var shots = function (p) { return [PST[p.status] || '', _fin(p.spf) ? F.fmt(F.metric() ? p.spf / 0.3048 : p.spf, 0, 2) + (F.metric() ? ' shots per m' : ' shots per ft') : '', _fin(p.phase) ? F.fmt(p.phase, 0, 1) + '\u00b0 phasing' : ''].filter(Boolean).join(', '); };
+        var RK = (_L() && _L().ROCKS) || [], rock = function (k) { var e = Array.isArray(RK) ? RK.filter(function (x) { return x && x.key === k; })[0] : null; return (e && e.name) || k || ''; };
+        M.forms.forEach(function (f) { WD.push([f.top_ft, 'Formation', f.name || '', f.bot_ft, rock(f.rock)]); });
+        M.perfs.forEach(function (p) { WD.push([p.top_ft, 'Perforations', p.name || pn[p.id] || '', p.bot_ft, shots(p)]); });
         M.plugs.forEach(function (p) { WD.push([p.top_ft, PLUG[p.kind] || 'Plug', p.name || '', p.bot_ft, p.note || '']); });
         M.marks.forEach(function (p) { WD.push([p.md_ft, 'Reference depth', p.name || '', null, '']); });
         if (M.openHole) WD.push([Math.min(s.deepestShoe || 0, M.openHole.td_ft), 'Open hole', _fin(M.openHole.dia_in) ? F.sizeName(M.openHole.dia_in) : '', M.openHole.td_ft, '']);
         cas.forEach(function (c) { var d = D.byString[c.id]; c.rows.forEach(function (r, i) { if (!_isPipe(r.kind)) WD.push([d.rows[i].top, r.name, 'on ' + c.name, d.rows[i].bot, r.state || '']); }); });
-        M.lines.forEach(function (l) { var p = typeof S.linePath === 'function' ? S.linePath(M, l.id) : null; WD.push([0, LK[l.kind] || 'Line', l.name || '', p && _fin(p.end_ft) ? p.end_ft : null, l.side === 'R' ? 'right side' : 'left side']); });
+        M.lines.forEach(function (l) { var p = typeof S.linePath === 'function' ? S.linePath(M, l.id) : null; WD.push([0, LK[l.kind] || 'Line', l.name || '', p && _fin(p.end_ft) ? p.end_ft : null, (l.side === 'R' ? 'right side' : 'left side') + ', ' + (l.clamp === 'none' ? 'no protectors' : l.clamp === 'both' ? 'protectors across couplings and at mid-joint' : l.clamp === 'mid' ? 'protectors at mid-joint' : 'protectors across couplings') + (l.ch > 1 ? ', ' + _cnt(l.ch) + ' channels' : '')]); });
+        // an inner tool drawn open or closed, or with a label of its own, says so here (its sizes and depths are in the tally)
+        M.strings.forEach(function (x) { if (x.role !== 'casing') x.rows.forEach(function (r, i) { if (!_isPipe(r.kind) && (r.state || r.label)) WD.push([D.byString[x.id].rows[i].top, r.name, 'on ' + x.name, D.byString[x.id].rows[i].bot, [r.state, r.label].filter(Boolean).join(', ')]); }); });
         WD.sort(function (a, b) { return a[0] - b[0]; });
         if (WD.length) h += '<div class="rbox"><div class="rbox-title">Depths in the well</div>' + ui.table(['Item', 'Name', 'Top (' + lu + ')', 'Bottom (' + lu + ')', 'State or note'], WD.slice(0, 200).map(function (x) {
             return [{ text: x[1] }, { text: x[2] || DASH }, { text: _num(F, x[0], 'length', 2, 2), num: true }, { text: _num(F, x[3], 'length', 2, 2), num: true }, { text: String(x[4] || DASH).slice(0, 120) }];
         }), { id: 'wsb_depths' }) + (WD.length > 200 ? '<div class="wsb-cap"><b>Note</b> ' + esc(_plural(WD.length - 200, 'more item is', 'more items are') + ' on the drawing.') + '</div>' : '') + '</div>';
+        h += _pathHtml(M, F, s);
         // tally of the inner strings: at most TALLY_MAX rows in all, pipe runs not expanded
         // one block per inner string, named in its title (no spanning header row inside the table: an export gets plain rows of numbers
         // and each table keeps the name of its string; review WSB-M10)
@@ -2485,6 +2508,7 @@
     }
     function _onToggle(ev) {         // a toolbar menu opens to the side that has room, and scrolls inside the window
         var d = ev && ev.target, p = (d && d.open && typeof d.querySelector === 'function' && d.classList && d.classList.contains('wsb-menu')) ? d.querySelector('.wsb-pop') : null, root = $('wsb_root'), r, q;
+        if (d && typeof d.getAttribute === 'function' && d.getAttribute('data-wsb-det')) { var dn = {}; dn[d.getAttribute('data-wsb-det')] = !!d.open; ST.det = Object.assign({}, ST.det, dn); }      // a folded part stays as it was left when the page is painted again
         if (!p || !root) return;
         p.style.left = ''; p.style.right = '';
         try { r = p.getBoundingClientRect(); q = root.getBoundingClientRect(); } catch (e) { return; }
@@ -2593,6 +2617,9 @@
         '@media (min-width:761px) and (max-width:1400px) and (min-height:521px){#wsb_root .wsb-tb :is(.wsb-tab,.wsb-btn){padding:5px 6px;font-size:11.5px}#wsb_root .wsb-tb{gap:5px}}',
         // the tally and the well along its path need the width: the library folds to its button there at every size (review desktop-03, -05)
         '@media (min-width:1101px){#wsb_root .wsb-ed:is([data-view="tally"],.wsb-tv) .wsb-railb{display:inline-block!important}#wsb_root .wsb-ed:is([data-view="tally"],.wsb-tv):not(.wsb-rail-on) .wsb-rail{display:none!important}#wsb_root .wsb-ed:is([data-view="tally"],.wsb-tv):not(.wsb-rail-on) .wsb-main.wsb-has-rail{grid-template-columns:minmax(0,1fr)}#wsb_root .wsb-ed:is([data-view="tally"],.wsb-tv):not(.wsb-rail-on) .wsb-main.wsb-has-rail.wsb-has-side{grid-template-columns:minmax(0,1fr) 300px}}',
+        // between a phone and a wide window the row panel stands below the tally, which takes the whole width (review chk-5)
+        '#wsb_root .wsb-fold{flex:1 1 200px;font-size:12px;color:var(--text2)}#wsb_root .wsb-fold .wsb-fits{padding-top:3px}',
+        '@media (min-width:761px) and (max-width:1100px){#wsb_root .wsb-ed[data-view="tally"] .wsb-main{grid-template-columns:minmax(0,1fr)!important}}',
         '@media (max-width:768px){#wsb_root .wsb-tb{top:-12px}#wsb_root .wsb-msg.wsb-msg-s{top:calc(var(--wsb-tbh,90px) - 8px)}}',
         // phone: one column; the sticky toolbar stays short — symbols for undo / redo / whole well, the string tabs on one line that scrolls sideways
         // (a low window — a phone held sideways — takes the same short layout; review phone-01)

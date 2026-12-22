@@ -9,6 +9,7 @@
 //   RW6  words-07, -11   name / rename a row; a string by size and kind
 //   RW7  words-10, -12   joints with their length; a run without a size continues the pipe next to it; every help line runs on a typed well
 //   RW8  desktop-01      a pasted tally: the size in a tool's name is its nominal size, never its OD
+//   RW29 to RW33  chk-1 to chk-6: the check of the first two rounds (plan section 17.6, last table)
 'use strict';
 
 const WP = 'WSB-W3';
@@ -482,6 +483,91 @@ module.exports = [
       const M = mod('d4'), t = M.strings.filter((x) => x.role === 'tubing')[0], pk = t.rows.filter((r) => /packer/i.test(r.name))[0], wall = (m) => { const r = E.D.radial(m, { width: 230 }); return r.rOf(9.625) - r.rOf(8.681); };
       const w0 = wall(M), r = S.op.updateRow(M, t.id, pk.id, { od_in: 9 }, {}); assert.ok(r.ok); assert.ok(wall(r.M) <= w0 + 1.5, 'wall ' + wall(r.M) + ' was ' + w0);
       const a1 = mod('a1'), R = E.win.WTS_schem_sheet.build(a1, S.ctxOf(a1), { fmt: E.F, paper: 'A4', land: false, client: {} }); assert.strictEqual(R.N, 2); assert.ok(/Open checks: none\./.test(R.sheets[1].svg));
+    }
+  },
+  {
+    name: 'RW29 (chk-1) the base and the top of a formation move alone, a touching neighbour follows and is named; "the formation X" moves as a whole; an edge never crosses the other one',
+    wp: WP, opts: false,
+    run(app, assert) {
+      const E = engines({ metric: false, dc: false }), mk = (...l) => { const s = session(E, false); l.forEach((t) => s.say(t)); s.f = () => s.M.forms.slice().sort((a, b) => a.top_ft - b.top_ft).map((x) => x.name.slice(-1) + ' ' + x.top_ft + '-' + x.bot_ft).join(', '); return s; };
+      let s = mk('formation Shale A from 5000 to 9000 ft', 'formation Sand B from 6000 to 6500 ft'), r = s.say('move the base of Sand B to 6600 ft');
+      assert.strictEqual(s.f(), 'A 5000-6000, B 6000-6600, A 6600-9000'); assert.ok(/the base of Sand B \(6,500\.00 ft\) to 6,600\.00 ft\. Its top stays at 6,000\.00 ft/.test(r.text) && /Shale A below it now starts at 6,600/.test(r.text), r.text);
+      r = s.say('move the top of Sand B to 5900 ft'); assert.strictEqual(s.f(), 'A 5000-5900, B 5900-6600, A 6600-9000'); assert.ok(/Its base stays at 6,600/.test(r.text) && /Shale A above it now ends at 5,900/.test(r.text), r.text);
+      s = mk('formation Sand A from 9000 to 9200 ft'); s.say('move the base of Sand A down 50 ft'); assert.strictEqual(s.f(), 'A 9000-9250'); s.say('raise the base of Sand A by 20 ft'); assert.strictEqual(s.f(), 'A 9000-9230'); s.say('move the top of Sand A to 9050 ft'); assert.strictEqual(s.f(), 'A 9050-9230');
+      s.no(assert, 'move the base of Sand A to 9000 ft', 'BAD_ORDER', /below its top/); s.no(assert, 'move the top of Sand A to 9300 ft', 'BAD_ORDER', /move the formation Sand A to 9300/);
+      r = s.say('move the formation Sand A to 9300 ft'); assert.strictEqual(s.f(), 'A 9300-9480'); assert.ok(/Move the formation Sand A \(9,050\.00 ft to 9,230\.00 ft\) to 9,300\.00 ft to 9,480\.00 ft/.test(r.text), r.text);
+      s.say('move the Sand A formation up 100 ft'); assert.strictEqual(s.f(), 'A 9200-9380'); s.no(assert, 'move the formation Sand Z to 9000 ft', 'NO_TARGET');
+      s.say('set depth of the base of Sand A to 9400 ft'); assert.strictEqual(s.f(), 'A 9200-9400');
+      // a base that is the next top: both keep sharing it
+      s = mk('formation Cap A at 5000 ft', 'formation Sand B at 6000 ft'); r = s.say('move the base of Cap A to 6100 ft'); assert.strictEqual(s.f(), 'A 5000-6100, B 6100-null'); assert.ok(/Sand B below it now starts at 6,100/.test(r.text), r.text);
+      s.no(assert, 'move the base of Sand B to 7000 ft', 'NO_TARGET', /not known/);
+      // the catalogue item of that name is still the row
+      s = mk('tubing 3 1/2 9.3# to 9000 ft', 'formation isolation valve at 8000 ft'); s.say('move the formation isolation valve to 8100 ft'); near(assert, s.at('tubing', 1), 8100, 'the valve');
+    }
+  },
+  {
+    name: 'RW30 (chk-2) added joints, counted or measured, continue the pipe beside them, and the preview names size and weight',
+    wp: WP, opts: false,
+    run(app, assert) {
+      const E = engines({ metric: false, dc: false }), mk = (...l) => { const s = session(E, false); ['tubing 3 1/2 9.3# to 9000 ft', 'tubing 2 7/8 6.5# to 9500 ft'].concat(l).forEach((t) => s.say(t)); return s; }, ends = (s) => { const r = s.str('tubing').rows; return [r[0].od_in, r[r.length - 1].od_in, r[r.length - 1].wt_ppf, r[r.length - 1].id_in]; };
+      const id = E.L.pipeSpec(2.875, 6.5, 'tubing').id_in;
+      // above the last run with Keep depths on: that run gives the length and the string ends where it did
+      [['add 3 joints of 31.5 ft', 94.5], ['add 5 joints above the bottom', 0, 'j'], ['add 3 joints', 94.5, 'j'], ['add joints 31.2, 31.4 ft', 62.6]].forEach((x) => {
+        const s = x[2] ? mk('set joint length of tubing to 31.5 ft') : mk(), r = s.say(x[0]);
+        assert.deepStrictEqual(ends(s), [3.5, 2.875, 6.5, id], x[0]); near(assert, s.at('tubing', 'bot'), 9500 + x[1], x[0]); assert.ok(/of 2-7\/8" 6\.5 lb\/ft/.test(r.text), r.text);
+      });
+      let s = mk(), r = s.say('add 2 joints of 30 ft at the top'); assert.strictEqual(ends(s)[0], 3.5); assert.ok(/3-1\/2" 9\.3 lb\/ft/.test(r.text), r.text);
+      s = mk(); r = s.say('add 2 joints of 30 ft above row 2'); assert.ok(/of 2-7\/8"/.test(r.text), r.text); near(assert, s.str('tubing').rows.filter((x) => x.od_in === 2.875).reduce((t, x) => t + x.len_ft, 0), 500, 'that run gives the length (Keep depths on)');
+      s = mk(); r = s.say('add 3 joints of 3 1/2 9.3#, joint length 31.5 ft'); assert.strictEqual(ends(s)[1], 3.5, 'a typed size wins'); assert.ok(/of 3-1\/2" 9\.3/.test(r.text), r.text);
+      s = mk(); s.say('add 100 ft of 8.7# tubing'); assert.deepStrictEqual(ends(s), [3.5, 2.875, 8.7, E.L.pipeSpec(2.875, 8.7, 'tubing').id_in || undefined], 'a weight alone is a weight of that size');
+      // a tool between: the pipe above it; a string with no rows yet: the pipe of the string is named
+      s = mk('nipple at 9400 ft'); s.say('add 3 joints of 31.5 ft below the nipple'); assert.ok(s.str('tubing').rows.slice(1).every((x) => x.kind !== 'tubing' || x.od_in === 2.875));
+      s = session(E, false); s.say('tubing 3 1/2 9.3#'); r = s.say('add 3 joints of 31.5 ft'); assert.ok(/3 joints of 3-1\/2" 9\.3 lb\/ft/.test(r.text), r.text);
+    }
+  },
+  {
+    name: 'RW31 (chk-4, -6) "casing shoe 7000 ft" is the shoe as with "at"; an unchanged shoe offers no float shoe; an intermediate casing',
+    wp: WP, opts: false,
+    run(app, assert) {
+      const E = engines({ metric: false, dc: false }), s = session(E, false); s.say('9-5/8 47# L80 casing to 9000 ft');
+      s.say('casing shoe 7000 ft'); near(assert, s.at(9.625, 'bot'), 7000, 'casing shoe'); s.say('9-5/8 casing shoe 9150 ft'); near(assert, s.at(9.625, 'bot'), 9150, 'with its size'); s.say('9-5/8 shoe 9160'); near(assert, s.at(9.625, 'bot'), 9160, 'size only');
+      assert.strictEqual(s.kinds(9.625), 'casing'); s.say('7" liner from 8800 to 10600 ft'); s.say('liner shoe 10700 ft'); near(assert, s.at('liner', 'bot'), 10700, 'liner shoe'); s.say('liner top 8700 ft'); near(assert, s.at('liner', 'top'), 8700, 'liner top'); assert.ok(!/shoe|liner_?top/i.test(s.kinds('liner')));
+      const r = s.say('the 7" shoe at 10700 ft'); assert.ok(/nothing to change/.test(r.text) && !/add /i.test(r.text), r.text);
+      s.no(assert, 'casing shoe 7000 ft', 'AMBIGUOUS', /Say its size/); assert.ok(!s.dry('shoe 7000 ft').ok || !/Set the shoe/.test(s.dry('shoe 7000 ft').lines.map((l) => l.text).join()), 'a bare word is not a casing');
+      s.say('float shoe at 9100 ft on the 9-5/8" casing'); assert.ok(/shoe/i.test(s.kinds(9.625)), 'the item by its own name');
+      const m = session(engines({ metric: true, dc: false }), true), q = m.say('intermediate casing at 1500 m'); assert.ok(/Add an intermediate casing from/.test(q.text), q.text); assert.ok(/Add a surface casing/.test(m.say('surface casing at 500 m').text));
+    }
+  },
+  {
+    name: 'RW32 (chk-3) the survey, the base of a formation and the shots per foot are results: each change gives another fingerprint and run hash, in both views',
+    wp: WP,
+    run(app, assert) {
+      const W = app.win, P = W.WTS_schem_page, S = W.WTS_schem; app.click(app.find('#sidebar .nav-btn[data-p="schematic"]')); app.flush(30); P.load(W.WTS_schem_lib.SAMPLES.d4.build(), 'test'); app.flush(30);
+      const text = () => app.el('wsb_res').textContent, get = () => { app.flush(30); const m = W.WTS_reportModel.page('schematic'); return [W.WTS_report.fingerprintSync(m).hex16, W.WTS_runSnap.build(m, { route: 'schematic', canonModel: m }).hashes.run]; };
+      const go = (r, w) => { const a = get(); assert.ok(P.commit(r, w), w); const b = get(); assert.ok(a[0] !== b[0] && a[1] !== b[1], w + ' changes both'); };
+      const sv = (inc, azi) => S.op.setSurvey(P.model(), { rows: [{ md_ft: 0, inc_deg: 0, azi_deg: 0 }, { md_ft: 4000, inc_deg: inc, azi_deg: azi }, { md_ft: 12000, inc_deg: inc, azi_deg: azi }] });
+      P.commit(S.op.setSurvey(P.model(), null), 'none'); app.flush(30); assert.ok(!/Well path/.test(app.findAll('#wsb_res .rbox-title').map((x) => x.textContent).join()));
+      ['simple', 'true'].forEach((mode) => {
+        P.commit(S.op.setView(P.model(), { mode }), 'view'); go(sv(20, 90), mode + ' survey'); assert.ok(/True vertical depth at total depth11,259\.2/.test(text()) && /Largest inclination20° at 4,000/.test(text()) && /direction 90°/.test(text()), text().slice(0, 1500));
+        go(sv(60, 90), mode + ' inclination'); assert.ok(/7,213\.5|7,213\.49/.test(text())); go(sv(60, 120), mode + ' azimuth only'); assert.ok(/direction 120°/.test(text())); go(sv(60, null), mode + ' no azimuth'); assert.ok(/no azimuth/.test(text()));
+      });
+      P.load(W.WTS_schem_lib.SAMPLES.a1.build(), 'test'); app.flush(30); P.commit(S.op.addForm(P.model(), { name: 'Inner', top_ft: 9500, bot_ft: 9600, rock: 'shale' }), 'form');
+      const id = P.model().forms.find((x) => x.name === 'Inner').id; go(S.op.updateForm(P.model(), id, { bot_ft: 9550 }), 'base'); assert.ok(/Inner9,500\.009,550\.00Shale/.test(app.el('wsb_depths').textContent), app.el('wsb_depths').textContent); go(S.op.updateForm(P.model(), id, { rock: 'lime' }), 'rock');
+      const pid = P.model().perfs[0].id; go(S.op.updatePerf(P.model(), pid, { spf: 12 }), 'spf'); assert.ok(/12 shots per ft/.test(app.el('wsb_depths').textContent)); go(S.op.updatePerf(P.model(), pid, { phase: 45 }), 'phasing');
+      P.load(W.WTS_schem_lib.SAMPLES.d4.build(), 'test'); app.flush(30); go(S.op.updateLine(P.model(), P.model().lines[0].id, { clamp: 'none' }), 'protectors');
+      const t = P.model().strings.find((x) => x.role === 'tubing'), sv0 = t.rows.find((r) => /valve/i.test(r.name)); go(S.op.updateRow(P.model(), t.id, sv0.id, { state: sv0.state === 'closed' ? 'open' : 'closed' }, {}), 'a valve drawn closed');
+    }
+  },
+  {
+    name: 'RW33 (chk-5) in the Tally view the packer lines are folded and stay as they are left; the row panel stands below the tally between 761 and 1100 px',
+    wp: WP,
+    run(app, assert) {
+      const W = app.win, P = W.WTS_schem_page; app.click(app.find('#sidebar .nav-btn[data-p="schematic"]')); app.flush(30); P.load(W.WTS_schem_lib.SAMPLES.d4.build(), 'test'); app.flush(30);
+      assert.ok(app.find('#wsb_fit > ul.wsb-fits') && !app.find('#wsb_fit details')); P.view('tally'); app.flush(20);
+      const d = () => app.find('#wsb_fit details.wsb-fold'); assert.ok(d() && !d().hasAttribute('open') && /2 packers: how they sit/.test(d().querySelector('summary').textContent) && d().querySelectorAll('li [data-act="goto"]').length === 2);
+      d().open = true; d().setAttribute('open', ''); d().dispatchEvent(new W.Event('toggle')); P.select([P.model().strings.filter((x) => x.role === 'tubing')[0].rows[0].id]); app.flush(20); assert.ok(d().hasAttribute('open'), 'it stays open');
+      P.view('drawing'); app.flush(20); assert.ok(app.find('#wsb_fit > ul.wsb-fits'));
+      assert.ok(app.el('wsb_css').textContent.indexOf('@media (min-width:761px) and (max-width:1100px){#wsb_root .wsb-ed[data-view="tally"] .wsb-main{grid-template-columns:minmax(0,1fr)!important}}') !== -1);
     }
   },
 ];
