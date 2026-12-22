@@ -275,7 +275,8 @@
     }
     function _isStep(k) { return !!_N().STEPS[k]; }
     function _html(a) {
-        var N = _N(); if (!N) return '';
+        var N = _N(), wk = _wellKey(); if (!N) return '';
+        if (ST.wk !== wk) { ST.wk = wk; _forget(); }        // another well: its records have the same ids
         var M = a.M(), cur = (ST.id && M) ? N.get(M, ST.id) : null;
         if (ST.id && !cur) { ST.id = null; ST.rel = null; ST.msg = null; }
         if (cur && ST.rel !== null && !cur.rels[ST.rel]) ST.rel = null;
@@ -386,6 +387,8 @@
         } else { ST.pend = P.ok ? t : null; ST.pv = P.lines; }
         _paint(a);
     }
+    function _forget() { ST.id = null; ST.pane = 'items'; ST.row = null; ST.rel = null; ST.ask = null; ST.text = ''; ST.pend = null; ST.pv = null; ST.form = null; ST.put = null; ST.msg = null; ST.filter = ''; }
+    if (_doc() && typeof document.addEventListener === 'function') ['wts:project-new', 'wts:project-loaded'].forEach(function (t) { document.addEventListener(t, _forget); });
     function _open(a, id, pane) { ST.id = id; ST.pane = pane || 'items'; ST.row = null; ST.rel = null; ST.ask = null; ST.text = ''; ST.pend = null; ST.pv = null; ST.form = null; ST.put = null; ST.msg = null; _paint(a); }
     function _made2(a, r, label) { if (!_commit(a, r, label)) return; _open(a, r.id); }
     function _pipeNow(a) { var M = a.M(), s = null; (M && M.strings || []).forEach(function (q) { if (q.id === a.sid() && q.role === 'tubing') s = q; }); return s ? s.pipe : null; }

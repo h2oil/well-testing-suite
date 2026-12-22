@@ -209,7 +209,8 @@
         a = clean(a); if (!Array.isArray(W.asm)) W.asm = []; W.asm.push(a);
         return _done(W, a.id, []);
     }
-    function _freshRows(rows) { return (rows || []).map(function (r, i) { r = _copy(r); ['grp', 'label', 'pen', 'state'].forEach(function (k) { delete r[k]; }); r.id = 'r' + (i + 1); return r; }); }
+    function _freshRows(rows) { return (rows || []).map(function (r, i) { r = _copy(r); ['grp', 'label', 'pen', 'state'].forEach(function (k) { delete r[k]; }); r.id = 'r' + (i + 1); return _nominal(r); }); }
+    function _nominal(r) { var e = _entry(r.kind); r = _spec(r); if (!_fin(r.len_ft) && !Array.isArray(r.lens_ft) && e && _pos(e.len_ft)) { r.len_ft = e.len_ft; r.lenNom = true; } return r; }
     // create(M, {name, pipe, rows})
     function create(M, o) {
         o = o || {};
