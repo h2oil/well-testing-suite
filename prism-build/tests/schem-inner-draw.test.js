@@ -116,6 +116,7 @@ module.exports = [
     [dc, tv].forEach((draw, j) => {
       const a = text(label(draw(Ms.IN1), IN)); assert.strictEqual(a[0], 'Velocity string 1.9" in Tubing', 'view ' + j); assert.ok(/^330(\.00)? to 7,000(\.00)? ft$/.test(a[1]), 'view ' + j + ': ' + a[1]);
       assert.ok(/size not entered/.test(text(label(draw(Ms.IN4), IN)).join(' ')), 'no size'); assert.ok(/size not entered/.test(text(label(draw(Ms.IN4, { line2: 'none' }), IN)).join(' ')), 'also without second lines');
+      if (!j) assert.ok(/size not entered/.test(text(label(draw(Ms.IN4, { height: 330 }), IN)).join(' ')), 'also where the second lines had to go');
       ['r101', 'r103', 'r105', IN].forEach((id) => assert.strictEqual((label(draw(Ms.IN1), id).match(/data-inner="1"/g) || []).length, 1, 'view ' + j + ': the mark of ' + id));
       ['r15', 'r19'].forEach((id) => assert.ok(!/data-inner/.test(label(draw(Ms.IN1), id)), 'no mark on the tubing'));
       assert.strictEqual(label(draw(Ms.IN1, { labels: 'off' }), IN), '', 'no name with the labels off');

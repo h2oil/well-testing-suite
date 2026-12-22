@@ -1041,7 +1041,7 @@
             var labT = PAD_T + Math.ceil(fs * 0.45);
             var ext = function () { return two ? fs + 1 : 0; }, limit = function () { return bandH - Q.padB - ext(); }, slots = function () { return Math.floor((limit() - labT) / lineH + 1e-9) + 1; };
             if (bounded && labels.length > slots()) {
-                if (two) { two = false; lineH = fs + 3; labels.forEach(function (l) { l.text2 = ''; }); }
+                if (two) { two = false; lineH = fs + 3; labels.forEach(function (l) { l.text2 = ''; if (l.alt2) l.text += ' (' + l.alt2 + ')'; }); }
                 if (labels.length > slots()) labels = _collapse(labels, 2 * lineH, F);
                 if (labels.length > slots()) { var th = _thin(labels, Math.max(0, slots() - 1)); labels = th.keep; more = th.dropped; }
             }
