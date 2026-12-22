@@ -238,7 +238,7 @@ module.exports = [
       Object.keys(E.L.SAMPLES).forEach((k) => { a = check('sample ' + k, { metric: true }, 'sample ' + k); assert.ok(txt(a).indexOf('sample ' + k) !== -1, 'sample ' + k); });
       a = check('template ', { metric: true }, 'template'); assert.strictEqual(a.length, 8, 'the first eight templates');
       E.L.templateKeys().forEach((k) => { a = check('template ' + k, { metric: true }, 'template ' + k); assert.ok(txt(a).indexOf('template ' + k) !== -1, 'template ' + k); });
-      assert.deepStrictEqual(txt(check('template velo', { metric: true }, 'velocity')), [], 'a template behind a flag that is off is not suggested');
+      E.S.FEATURES.velocityTemplate = false; assert.deepStrictEqual(txt(check('template velo', { metric: true }, 'velocity')), [], 'a template behind a flag that is off is not suggested'); E.S.FEATURES.velocityTemplate = true;
       a = check('packer at 2500 m\npac', { metric: true }, 'second line'); assert.ok(txt(a).indexOf('packer at 2500 m\npacker at ') !== -1, 'the lines before stay');
       a = check('packer at 2500 m; ni', { metric: false }, 'after ;'); assert.ok(txt(a).some((t) => t.indexOf('packer at 2500 m; ') === 0 && /nipple/.test(t)), 'after a semicolon');
       check('zzzzzz qqq', { metric: true }, 'nothing'); check(null, {}, 'null'); check('x'.repeat(5000), { metric: true }, 'long');

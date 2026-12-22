@@ -478,7 +478,7 @@ var buildup = {
 function rt(n, s) { return { sel: s, n: n, at: 'right' }; }
 function sw(id, view, target, alt, caption, args, more, co, mask) { var o = { id: id, view: view, target: target, alt: alt, caption: caption, setup: [{ action: 'schemWell', args: args }].concat(more || []) }; if (co) o.callouts = co; if (mask) o.mask = mask; return o; }
 var schematic = {
-  route: 'schematic', reviewed: 'v6.0', reviewedSrc: '2e57d1b6', units: 'dual',
+  route: 'schematic', reviewed: 'v6.0', reviewedSrc: 'f00d9b96', units: 'dual',
   keywords: ['well schematic', 'wellbore diagram', 'completion', 'casing', 'tubing', 'tally', 'packer', 'nipple', 'test string', 'assembly', 'serial number', 'QR code'],
   purpose: 'Draws a well to depth from its casing, strings and tools, with a [[glossary#tally|tally]], checks, a drawing sheet and assembly records.',
   what: ['One record of the well feeds four views: **Drawing**, **Tally**, **Sheet** and **Assemblies**. A change in one view shows in all.',
@@ -498,10 +498,10 @@ var schematic = {
   inp('Bottom of the string', null, null, 'Type a depth, then Land here: the last run of pipe is made longer or shorter to end there.'),
   inp('Length, OD, ID, Move to depth', null, null, 'Selected row. A unit may follow the number. Tool sizes and ratings are blank until you enter them from the data sheet.'),
   inp('Fluid in the well', null, null, 'Tally: gives the buoyed weight. It is not stored.')],
-  notDocumented: [{ pattern: '^wsb_(vt_\\w+|railb|zoom|rmstr)$', why: 'view tabs and toolbar buttons (the steps and parts)' }],
+  notDocumented: [{ pattern: '^wsb_(vt_\\w+|railb|zoom|rmstr)$', why: 'view tabs and toolbar buttons (the steps and parts)' }, { pattern: '^wsb_(addin|chstr)$', why: 'the add and Change buttons of a string (part inside)' }],
   outputs: [o('Figures strip', 'Total depth, string bottom, deepest shoe, tools, lines, open checks; each packer with its casing and its distance to the shoe and the perforations.'),
   o('Tally', 'Code, item, length, top, bottom, joints, OD, ID, cumulative length; top TVD with a survey; weight in air and buoyed.'),
-  o('Results', 'Summary, casing programme, depths in the well, string tally and checks, for the PDF, PNG, CSV and workbook of the page.')],
+  o('Results', 'Summary, casing programme, depths in the well, string tally and checks, for the PDF, PNG, CSV and workbook of the page. The content code in the summary changes with any stored detail of the well.')],
   verdicts: [vd('✓', 'No open checks', 'Notes may remain: they list placeholders and blank sizes.'),
   vd('✗', 'too wide', 'The tool does not pass the casing. Check both sizes.'),
   vd('✗', 'below the total depth', 'Correct the depth of the row or the total depth.'),
@@ -544,6 +544,11 @@ var schematic = {
       '**In the well** puts the assembly into the string or shows where it is.', 'In **Release** enter who releases it and select **Release as Rev A**. The record is locked; **Start Rev B** opens the next one.',
       '**Print sheet** gives an A4 sheet with a QR code: record number, revision and fingerprint.'],
     tips: ['The fingerprint shows whether a release was changed afterwards. It is not a signature.', 'Serial numbers stay on the record, not in the tally of the string.'] },
+  { id: 'inside', title: 'A string inside the tubing', what: ['A velocity string, or coiled tubing for a job, inside the tubing. It has its own colour, row numbers and tally. Example well I-9 has one.',
+    'Type “velocity string 1.9 from 400 to 9000 ft”, or select **String inside the tubing** in the + menu.'],
+    steps: ['Pick what it is, its size and what it hangs by: the wellhead, a hang-off packer (seals) or a hang-off tool (no seal).', 'Type the hang-off depth and the end depth. The form says if it passes the tubing, and which valve cannot close with it in place.', 'In the + menu, Change the string sets a new name, depth or size.'],
+    tips: ['Sending to [[wellperf]] may ask which way the well flows: up this string or up the tubing.'],
+    pitfalls: ['The fit uses pipe bodies and the bores you entered: enter the bore of each valve and nipple.'] },
   { id: 'wp', title: 'Send to Well Performance', what: ['The schematic and the [[wellperf]] model are two records: nothing passes until you select a button.'],
     steps: ['Open the **Well** menu and select **Well Performance model**.', 'Check the pipe table under **To the Well Performance model**; tools are not sent.', 'Select **Send the strings**, then select it again to confirm. Undo here does not bring back the old strings of that model.', '**Import the strings** copies the other way and replaces the strings drawn here.'],
     pitfalls: ['Sending is refused while that model holds integrity ratings. Clear them in [[integrity]] first.', 'Of two strings side by side, only the deeper one is sent.'] }],
@@ -558,7 +563,7 @@ var schematic = {
   sw('true', 'desktop', '#wsb_draw', 'True view of example well D-4: the curved well with vertical depth, displacement, build and hold, and tool labels', 'True view: example well D-4 along its survey', { sample: 'd4', trueView: true }),
   sw('tally', 'desktop', '[data-wsb-ext="tally"]', 'Tally of example well A-1 with codes, lengths, tops, bottoms, joints and sizes', 'The tally of the same well', { sample: 'a1', view: 'tally' }),
   sw('sheet', 'desktop', '.wsh-p', 'Drawing sheet with frame, schematic, revision block and title block', 'The first drawing sheet', { sample: 'a1', type: 'paper a4 landscape', view: 'sheet' }, [{ click: '[data-act="full"]' }, { scroll: '.wsh-p' }], null, ['#wsb_tb']),
-  sw('rec', 'desktop', '[data-wsb-ext="shop"]', 'Assembly record with a small drawing, serial numbers and measured lengths', 'An assembly record: the items', { sample: 'a1', record: true })]
+  sw('rec', 'desktop', '[data-wsb-ext="shop"]', 'Assembly record with serial numbers and measured lengths', 'An assembly record: the items', { sample: 'a1', record: true })]
 };
 
 return { guides: { prism: prism, oilgas: oilgas, solgor: solgor, wellperf: wellperf, welldyn: welldyn, gasdeliv: gasdeliv, oilipr: oilipr, gaslift: gaslift, buildup: buildup, schematic: schematic } };

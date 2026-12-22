@@ -101,7 +101,7 @@ module.exports = [
       chk('WTS_schem', S); chk('WTS_schem.op', S.op); chk('WTS_schem.store', S.store);
       assert.strictEqual(Object.keys(S.op).length, FX.API['WTS_schem.op'].fn.w0.length + 3, 'no op beyond the table, setSurvey, addInner and setEnd (plan section 19; spaceOut and setSurface come with the checks file)'); assert.strictEqual(typeof S.op.setSurvey, 'function');
       assert.strictEqual(S.VERSION, FX.CONST.VERSION); assert.strictEqual(S.CAP_BYTES, FX.CONST.CAP_BYTES); assert.strictEqual(S.EPS, FX.CONST.EPS); assert.strictEqual(S.store.KEY, FX.STORE.KEY);
-      assert.deepStrictEqual(Object.keys(S.FEATURES).sort(), FX.FEATURES.slice().sort()); FX.FEATURES.forEach((k) => assert.strictEqual(S.FEATURES[k], false, 'feature ' + k + ' ships off'));
+      assert.deepStrictEqual(Object.keys(S.FEATURES).sort(), FX.FEATURES.slice().sort()); FX.FEATURES.forEach((k) => assert.strictEqual(S.FEATURES[k], k === 'velocityTemplate', 'feature ' + k));      // the page files switch the others on; a string inside the tubing is on (plan 19.13)
       const B = plain(S.blank());
       assert.deepStrictEqual(Object.keys(B), FX.SHAPE.model, 'model keys in the plan order');
       assert.strictEqual(B.v, 1); assert.strictEqual(B.next, 1); assert.strictEqual(B.openHole, null);

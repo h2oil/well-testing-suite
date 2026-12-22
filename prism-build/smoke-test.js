@@ -470,8 +470,8 @@ checks.push(['5.4 WTS_wp_plan3d.mount present (built, or a Wave-0 stub answering
       return ks.length === 9 && ks.every((k) => { const M = L.SAMPLES[k].build(), c = S.ctxOf(M); return S.stats(M, c).checksOpen === 0 && [D.svg(M, c, {}), D.trueView(M, c, {})].every((r) => /^<svg/.test(r.svg) && /<\/svg>$/.test(r.svg) && !/NaN|undefined/.test(r.svg)); });
     } catch (e) { console.error('6.0 samples check threw: ' + e.message); return false; }
   })()]);
-  checks.push(['6.0 the velocity string template stays hidden (plan D12): FEATURES.velocityTemplate false, not in templateKeys()', (() => {
-    try { return win.WTS_schem.FEATURES.velocityTemplate === false && !!win.WTS_schem_lib.TEMPLATES.velocity && win.WTS_schem_lib.templateKeys().indexOf('velocity') === -1; } catch (e) { return false; }
+  checks.push(['6.0 the velocity string is offered and goes inside a tubing only (plan section 19)', (() => {
+    try { return (() => { const S = win.WTS_schem, L = win.WTS_schem_lib, M = L.SAMPLES.a1.build(), t = M.strings.filter((s) => s.role === 'tubing')[0], r = S.op.applyTemplate(M, t.id, 'velocity', {}), a = S.op.addInner(M, { in: t.id, top_ft: 330, bot_ft: 7000 }); return S.FEATURES.velocityTemplate === true && L.templateKeys().indexOf('velocity') !== -1 && !r.ok && r.error.code === 'BAD_KIND' && a.ok && S.nest(a.M)[a.M.strings[a.M.strings.length - 1].id].host === t.id; })(); } catch (e) { return false; }
   })()]);
   checks.push(['6.0 WTS_schem_cmd reads "packer at 2500 m" as 2500 / 0.3048 ft', (() => {
     try { const p = win.WTS_schem_cmd.parse('packer at 2500 m', { metric: true }); return p.ok === true && p.cmds[0].op === 'place' && p.cmds[0].args.key === 'packer' && p.cmds[0].args.mds[0] === 2500 / 0.3048; } catch (e) { return false; }

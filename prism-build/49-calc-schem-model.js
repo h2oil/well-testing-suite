@@ -2102,7 +2102,7 @@
     var S = G.WTS_schem = G.WTS_schem || {};
     S.VERSION = VERSION; S.CAP_BYTES = CAP_BYTES; S.EPS = EPS;
     S.FEATURES = S.FEATURES || {};
-    ['sheet', 'shop', 'pictures', 'qr', 'wpSend', 'fullscreen', 'velocityTemplate'].forEach(function (k) { if (typeof S.FEATURES[k] !== 'boolean') S.FEATURES[k] = false; });
+    ['sheet', 'shop', 'pictures', 'qr', 'wpSend', 'fullscreen', 'velocityTemplate'].forEach(function (k) { if (typeof S.FEATURES[k] !== 'boolean') S.FEATURES[k] = k === 'velocityTemplate'; });      // on since plan 19.13 (12)
     S.blank = blank; S.normalize = normalize; S.validate = validate; S.clone = clone; S.find = find;
     S.depths = depths; S.at = at; S.casingAt = casingAt; S.tally = tally; S.codes = codes; S.perfNames = perfNames; S.kindInfo = kindInfo; S.mainPipe = mainPipe; S.cleanClient = cleanClient; S.CLIENT_KEYS = CLIENT_KEYS.slice(); S.surveyRows = surveyRows; S.nest = nest;
     S.endAssembly = function (s) { return (_isObj(s) && Array.isArray(s.rows)) ? s.rows.length - _endStart(s) : 0; };

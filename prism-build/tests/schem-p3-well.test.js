@@ -198,7 +198,7 @@ module.exports = [
     sys(app, false);
     // each completion offered as fitting is drawn
     L.templateKeys().forEach((k) => {
-      if (k === 'dualshort') return; const work = L.TEMPLATES[k].kind === 'work'; P(app).load(null); go('casing'); act(app, 'lay', 'land4'); act(app, 'tubon', 'none'); act(app, 'stgo'); go(work ? 'test' : 'string');
+      if (k === 'dualshort') return; if (L.TEMPLATES[k].needs.inTubing) { P(app).load(null); go('string'); assert.ok(!all(dlg(app), '[data-act="tpl"]').some((b) => b.getAttribute('data-v') === k), k + ' needs a tubing first'); return; } const work = L.TEMPLATES[k].kind === 'work'; P(app).load(null); go('casing'); act(app, 'lay', 'land4'); act(app, 'tubon', 'none'); act(app, 'stgo'); go(work ? 'test' : 'string');
       if (k === 'dual') put(app, 's.size', '2.375'); const c = all(dlg(app), '[data-act="tpl"]').filter((b) => b.getAttribute('data-v') === k)[0];
       if (c.getAttribute('aria-disabled') === 'true') { assert.ok(/open hole|offshore|does not pass/i.test(c.textContent), k + ' says why: ' + c.textContent); return; }
       act(app, 'tpl', k); assert.ok(!off(app, 'stgo'), k + ' ' + vt(app)); act(app, 'stgo'); const m = P(app).model(), er = S.checks(m, null).filter((q) => q.sev === 'error' || /^DUAL/.test(q.code)); assert.deepStrictEqual(plain(er.map((q) => q.code + ' ' + q.text)), [], k); assert.strictEqual(m.strings.filter((s) => s.role === 'tubing').length, k === 'dual' ? 2 : 1, k);

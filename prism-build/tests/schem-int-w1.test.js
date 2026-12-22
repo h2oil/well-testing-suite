@@ -165,13 +165,16 @@ module.exports = [
     },
   },
   {
-    name: 'IW5 every offered template on a sample it suits: nothing open but notes; the velocity string is not offered and is refused while its flag is off',
+    name: 'IW5 every offered template on a sample it suits: nothing open but notes; the velocity string is offered, goes inside a tubing only, and is refused while its flag is off',
     wp: WP, opts: false,
     run(app, assert) {
       const E = all(), S = E.S, L = E.L, ks = plain(L.templateKeys());
-      assert.strictEqual(S.FEATURES.velocityTemplate, false); assert.ok(!ks.includes('velocity') && ks.length === Object.keys(L.TEMPLATES).length - 1);
+      assert.strictEqual(S.FEATURES.velocityTemplate, true); assert.ok(ks.includes('velocity') && ks.length === Object.keys(L.TEMPLATES).length);
       const A = plain(L.SAMPLES.a1.build()); A.openHole = { dia_in: 6, td_ft: S.depths(A).deepestShoe + 400 }; A.plugs = [];
-      ks.forEach((k) => {
+      // the velocity string is a string of its own inside the tubing of A-1, below its valve
+      const V = S.op.addInner(freeze(plain(L.SAMPLES.a1.build())), { in: plain(L.SAMPLES.a1.build()).strings.filter((x) => x.role === 'tubing')[0].id, pipe: { od_in: 1.9, id_in: 1.61, wt_ppf: 2.9, jt_ft: 31 }, top_ft: 330, bot_ft: 7000 });
+      assert.ok(V.ok); assert.strictEqual(open(S, V.M).length, 0, 'velocity: nothing open but notes'); assert.deepStrictEqual(plain(S.normalize(V.M).fixes), []);
+      ks.filter((k) => k !== 'velocity').forEach((k) => {
         let done = false;
         [A].concat(Object.keys(L.SAMPLES).map((q) => plain(L.SAMPLES[q].build()))).forEach((M) => {
           const s = M.strings.filter((x) => x.role === (L.TEMPLATES[k].role || 'tubing'))[0];
@@ -182,7 +185,9 @@ module.exports = [
         });
         assert.ok(done || k === 'ohtest', k + ': a sample it suits with nothing open');      // the open-hole test string needs an open hole below the last shoe
       });
-      const sid = A.strings.filter((x) => x.role === 'tubing')[0].id, r = S.op.applyTemplate(A, sid, 'velocity', {});
+      const sid = A.strings.filter((x) => x.role === 'tubing')[0].id, r0 = S.op.applyTemplate(A, sid, 'velocity', {});
+      assert.ok(!r0.ok && /inside Tubing: add it as a new string/.test(r0.error.text));
+      S.FEATURES.velocityTemplate = false; const r = S.op.applyTemplate(A, sid, 'velocity', {});
       assert.ok(!r.ok); assert.strictEqual(r.error.code, 'BAD_KIND'); assert.ok(/not available/.test(r.error.text));
       const P = plain(E.C.parse('template velocity', {})); assert.strictEqual(P.errors[0].code, 'UNKNOWN_ITEM'); assert.ok(!/velocity\)/.test(P.errors[0].text), 'not named among the templates');
       S.FEATURES.velocityTemplate = true; assert.ok(plain(E.C.parse('template velocity', {})).ok); assert.ok(L.templateKeys().includes('velocity'));

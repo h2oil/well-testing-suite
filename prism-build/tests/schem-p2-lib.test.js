@@ -293,7 +293,8 @@ module.exports = [
       const sid = tubing(P(app).model()).id, t0 = stored(app);
       click(app, '.wsb-l-t[data-v="tpl"]');
       const shown = app.findAll('#wsb_rail [data-act="libtpl"]').map((x) => x.getAttribute('data-v').slice(2)).sort();
-      assert.deepStrictEqual(shown, Array.from(L.templateKeys()).sort(), 'exactly the offered ones'); assert.ok(shown.indexOf('velocity') === -1, 'the velocity string is not offered (D12)');
+      assert.deepStrictEqual(shown, Array.from(L.templateKeys()).filter((k) => k !== 'velocity').sort(), 'exactly the offered ones');
+      assert.strictEqual(app.findAll('#wsb_rail [data-act="libinner"]').length, 1, 'the velocity string opens the form: it never replaces the rows of the tubing (plan 19.10)');
       const oh = rail(app, '[data-v="t:ohtest"]'); assert.ok(oh.getAttribute('aria-disabled') === 'true' && oh.textContent.includes(L.fits('ohtest', P(app).model(), { sid }).text), 'with its reason');
       app.click(oh); app.flush(10); assert.strictEqual(stored(app), t0);
       put(app, 't_bot', '7000'); app.key(rail(app, '[data-k="t_bot"]'), 'Enter'); app.flush(10);

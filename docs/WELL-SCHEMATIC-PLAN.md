@@ -904,7 +904,7 @@ Measured in Chromium, example D-4, Tally, box of the table: 820 x 1180 in the ap
 first screen; 1000 x 768 469 px from y 625 before, 736 px from y 590 now, with Length, Top and Bottom. The Drawing view did not move (1280 x 800 450 px, 390 x 844 532 px). No pin was changed.
 
 Not in the results, so a change of one of them alone keeps the fingerprint: rating, serial and part number, maker, material, grade, end connections and note of a tool, connection and joint
-length of a casing. None of them is on the report of the page; they are in the sheet, the workbook and the change list of the revisions.
+length of a casing. None of them is on the report of the page; they are in the sheet, the workbook and the change list of the revisions. (Since 19.16: the content code of the report changes with each of them.)
 
 ### 17.7 Second review record: the minor and cosmetic findings (2026-12-22)
 
@@ -1405,6 +1405,34 @@ shapes of 19.3 are built as written; the phrases of 19.11 are in the fixture key
   command and the *Change* dialog should build the string again (template) or say so.
 - The new verdict `partial` needs its colour and word on the page (`VERDICT_WORDS.partial`).
 - Not built here: drawings, commands, page, sheet and exports, example i9, the commit of step 10 with INW2b and INW6, the flag.
+
+#### 19.16 I — integration (steps 11 and 12, needs of the lanes, leftovers of the review; 2026-12-22; fixture `schem-8`)
+
+The three lanes are merged and `FEATURES.velocityTemplate` is **on** (default of `49-calc-schem-model.js`). Tests: `schem-inner-int` (INZ1 to INZ7). Of the notes below, this block wins.
+
+| Point | Built |
+|---|---|
+| End of a string inside the tubing | The page took the longest run, the typed line the deepest run longer than 2.5 joints. One operation now, `op.setEnd`: the deepest one, so a tool in the middle of the string keeps its depth. Page, typed line, *Land here* and the fixes call it; a string on its own is `setBottom` |
+| Fixture | `schem-8`, header note D-ad: `op.setEnd`, phrase IX-13 is "tubing to 7700" ("tubing to 7500" cuts the packer of A-1 at 7,510 ft and is tested as a refusal), the optional keys of a string inside, `innerRows` / `innerFit` / `odName` |
+| Gate INN9 | One listed exception, confirmed: SC11B, a 2-3/8" work string without `in` that fits by its pipe, is drawn inside the tubing as R-NEST asks and gets the note `INNER_ASK`. The other 67 wells are byte-identical |
+| Suggestions | The page hands the well to `complete()` (`env.model`), so "velocity string to …" and "pull the …" are offered (0.04 ms a call) |
+| Press in the True view | Two layers do the same thing: the bands of the drawing and `_tvPick` of the page. Both follow the active string; kept, because the page rule also serves presses beside the bands. Real presses at 150, 3,500 and 7,300 ft with either string active and on labels, 1440 and 390 px, are right |
+| Sheet | The legend also shows when the string inside is the only thing it explains |
+| Help | One part of the page guide; the caps rise by the measured need (`help-content.test.js`). The task "How do I add a velocity string?" of 19.13 is **not** written |
+
+**Leftovers of the review**
+
+| Point | Built |
+|---|---|
+| (a) A change of only a grade, connection, joint length, rating, serial or part number, maker, material or note kept the report fingerprint | Result row "Content code (changes with any detail of the well)" in the Summary: twelve letters from the SHA-256 of the stored schematic. Left out: view, sheet settings, kept revisions (their snapshots), dismissed checks, id counters; ids count by their order. Numbers are taken to 12 digits. Letters without vowels, so no unit system, decimal mark or number reader touches it. It shows that something changed, not what; the change list of the revisions does. It takes the place of the last paragraph of the check in 17.6 ("not in the results") |
+| (b) Labels cut on the sheet | Option `whole` of the drawing, set by the sheet only, so the drawing on the page is unchanged. Real text widths instead of a count of characters; a name goes on in a second line, else is shortened at a word (or a hyphen); a depth range is written shorter, then smaller (8 px at least), at last the first depth with its unit. Also: names in the well data and `_cut` stop at a word. No cut number on A4, A3 and Letter, both ways, for all nine examples in ft and m (INZ4) |
+| (c) Pre-drift lists past the edge | The cause was the least width of the columns: 22 px over at 1280, 121 px at 1181, up to 108 px at 985 and, in the list of records, 230 px. The figure steps aside below 1310 px, records become cards below 1270 px and items and make-up below 1130 px. Nothing stands out from 985 to 1440 px |
+| (d) A last sheet of notes only | When the last sheet has nothing but notes and legend, the sheets are laid out again closer (2 px between table rows instead of 4) and kept when one is saved. Of 162 combinations 27 ended so before, 9 now. Still so: C-3 on A4 portrait, on A4 landscape in the True view and on A3 landscape; H-8 on Letter portrait |
+
+**Browser gate of 19.13** (Chromium; 1440 and 390 px, dark and paper; both views; clicks and typing, the well itself loaded from the File menu): form and typing, no size, narrow valve bore, end below the tubing, hang-off at a depth and at the
+wellhead, coiled tubing, move, rename, new size, dragging the hang-off (the end stays), removing the tubing with both answers and one undo, sending with each answer, tally, sheet, report. No page error, no page wider than the window. Pictures were looked at.
+
+**Left**: no WebKit and no real device. On the Well Performance page two side-by-side tubing rows whose smaller OD is below the larger bore are read as one inside the other (19.9; the rows hold no more).
 
 #### 19.16 D — drawings (step 5; 2026-12-22)
 

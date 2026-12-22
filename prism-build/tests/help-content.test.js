@@ -30,7 +30,7 @@ const CONTENT_FILES = ['start', 'overview', 'metering', 'welltest', 'simcourse',
 const KB = 1000;
 const CAPS = {
   '49-calc-help.js': 47.7, '49-calc-help-print.js': 14.92, '48-calc-help-start.js': 28.51, '48-calc-help-overview.js': 10.57,
-  '48-calc-help-metering.js': 27.91, '48-calc-help-welltest.js': 42.87, '48-calc-help-production.js': 85.92, '48-calc-help-livedata.js': 21.51,
+  '48-calc-help-metering.js': 27.91, '48-calc-help-welltest.js': 42.87, '48-calc-help-production.js': 86.95, '48-calc-help-livedata.js': 21.51,
   '48-calc-help-safety.js': 35.97, '48-calc-help-process.js': 19.97, '48-calc-help-flare.js': 12.32, '48-calc-help-utilities.js': 19.96,
   '48-calc-help-simcourse.js': 41.72, '48-calc-help-wpcourse.js': 9.83, '48-calc-help-manifest.js': 8.94,
 };
@@ -167,7 +167,10 @@ const CAPS = {
 // production 71.46 → 85.92 kB), three tasks (limit 10–23 → 10–26) and three glossary terms (start 26.56 → 28.51), six shot rows (manifest module
 // 8.77 → 8.94, measured 8,933); SUM_CAP 411.93 → 428.51 kB, GZIP_CAP 143.32 → 149.2 kB (measured values: docs/HELP-GUIDE-PLAN.md Appendix D). Images
 // 8,203,836 before, 8,501,124 B after the six shots: cap 8.27 → 8.53 MB (help-shots.js).
-const SUM_CAP = 428.51 * KB, GZIP_CAP = 149.2 * KB;
+// 6.0, a string inside the tubing (docs/WELL-SCHEMATIC-PLAN.md section 19.16, the same rule): one part of the schematic guide and the content code — the
+// guide 14 → 15 kB (measured 15,332 B), production 85.92 → 86.95 kB (measured 86,941); SUM_CAP 428.51 → 429.53 kB (measured 429,526), GZIP_CAP
+// 149.2 → 149.55 kB (measured 149,534). No new shot: sheet-d and rec-d re-taken, images 8,499,052 B — inside the 8.53 MB cap (unchanged).
+const SUM_CAP = 429.53 * KB, GZIP_CAP = 149.55 * KB;
 const NOT_ROUTES = ['gaevents', 'dca', 'pta'];
 // 5.0 Wave 0 (docs/V5-PLAN.md §3.9 item 6, §7): routes that may go without a guide until the integrator writes it at Wave 3 (§7 step 2,
 // funded by trimming; L1 owns no help file). The release gate (§5.5) needs this list EMPTY — remove the route when its guide ships.
@@ -180,7 +183,7 @@ const OVERVIEW = ['home', 'help', 'clientinfo', 'wells', 'privacy', 'releasenote
 const MANUAL_OK = ['wts', 'prism', 'wellos', 'modbus', 'historian'].concat(OVERVIEW);
 const PARTS = ['prism', 'wts', 'buildup', 'cheminj', 'modbus', 'wellperf', 'welldyn', 'schematic'];
 // serialised guide cap in kB (1024 bytes): 14 for a parts route, 6 otherwise; wellperf 23.5 since Q21 (owner, 2026-11-13)
-const GUIDE_CAP_KB = { wellperf: 25.5, wellkill: 6.54, historian: 6.1, wellos: 6.14 };   // 5.6.7: wellos measured 6,285 B   // 5.6.1: historian measured 6,238 B
+const GUIDE_CAP_KB = { wellperf: 25.5, wellkill: 6.54, historian: 6.1, wellos: 6.14, schematic: 15 };   // 5.6.7: wellos measured 6,285 B   // 5.6.1: historian measured 6,238 B
 // 5.4 (P-O1): wellperf measured 26,107 B; 5.3 (O53-1): measured 24,459 / 6,693 B
 const guideCap = (r) => GUIDE_CAP_KB[r] || (PARTS.indexOf(r) !== -1 ? 14 : 6);
 const SRC_OVERRIDE = { wts: ['31-wts-sim.js', '32-wts-3d.js', '38-wts-live.js'] };

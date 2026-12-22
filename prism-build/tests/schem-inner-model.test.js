@@ -134,7 +134,7 @@ module.exports = [
     wp: WP, opts: false,
     run(app, assert) {
       const E = B.load(), S = E.S, O = S.op, A = freeze(plain(E.L.SAMPLES.a1.build())), T = I.TBG, P = { od_in: 1.9, id_in: 1.61, wt_ppf: 2.9, jt_ft: 31 };
-      assert.strictEqual(S.FEATURES.velocityTemplate, false, 'the flag is off');
+      assert.strictEqual(S.FEATURES.velocityTemplate, true, 'the flag is on'); S.FEATURES.velocityTemplate = false;
       const TAIL = 'tubing nipple tubing muleshoe';
       [['wellhead', undefined, 0, 'thanger'], ['sealed', 330, 330, 'hangpack'], ['open', 330, 330, 'hangslip'], ['none', 330, 330, null], [undefined, undefined, 0, 'thanger'], [undefined, 330, 330, 'hangpack']].forEach(([hang, top, want, item]) => {
         const m = 'hang ' + hang + ' at ' + top, r = must(assert, O.addInner(A, { in: T, pipe: P, top_ft: top, bot_ft: 7000, hang, equip: true }), m), s = inner(r.M)[0];
@@ -205,6 +205,7 @@ module.exports = [
     wp: WP, opts: false,
     run(app, assert) {
       const E = B.load(), S = E.S, L = E.L, M = freeze(I.models(E).IN1);
+      assert.ok(L.templateKeys().includes('velocity')); S.FEATURES.velocityTemplate = false;
       assert.ok(!L.templateKeys().includes('velocity')); assert.ok(/not available/.test(S.op.applyTemplate(M, 's100', 'velocity', {}).error.text), 'flag off');
       S.FEATURES.velocityTemplate = true;
       const r = S.op.applyTemplate(M, I.TBG, 'velocity', { bottom_ft: 7000 }); assert.deepStrictEqual([r.ok, r.error.code, r.error.text], [false, 'BAD_KIND', 'The template Velocity string makes a string inside Tubing: add it as a new string.']);

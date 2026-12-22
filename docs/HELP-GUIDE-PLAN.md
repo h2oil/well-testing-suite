@@ -1358,3 +1358,5 @@ measured need, old → new (measured):
 | help text, raw | 411.93 kB | 428.51 kB | 428,499 B |
 | help text, gzip | 143.32 kB | 149.2 kB | 149,167 B |
 | images | 8.27 MB | 8.53 MB | 8,501,124 B |
+
+A string inside the tubing (plan section 19.16, integration): production 85.92 → 86.95 kB (86,941 B), the schematic guide 14 → 15 kB (15,332 B), help text raw 428.51 → 429.53 kB (429,526 B), gzip 149.2 → 149.55 kB (149,534 B); images 8,499,052 B, cap unchanged.
