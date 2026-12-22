@@ -154,7 +154,7 @@ const CASES = [
   { after: [ONE], t: 'set depth of velocity string to 400 ft', err: 'AMBIGUOUS' },
   { after: [ONE], t: 'coiled tubing inside the velocity string to 5000 ft', err: 'BAD_KIND' },
   { t: 'coiled tubing connector at 2000 ft', err: 'UNKNOWN_ITEM' },
-  { t: 'velocity string 1.9 from 330 ft to 7000 ft and nipple at 6000 ft', err: 'BAD_NUMBER' },
+  { t: 'velocity string 1.9 from 330 ft to 7000 ft and nipple at 6000 ft', err: 'UNKNOWN_VERB', say: ['One item per line', 'velocity string 1.9 from 330 ft to 7000 ft; nipple at 6000 ft'] },
   { t: 'velocity string 1.9 from -5 ft to 7000 ft', err: 'OUT_OF_RANGE|BAD_NUMBER' },
   { t: 'pull the velocity string', err: 'NO_TARGET' },
   { t: 'capillary tube in the tubing to 7000 ft', err: 'UNKNOWN_ITEM', say: ['capillary line to'] }

@@ -219,7 +219,8 @@
         return hit || sid;
     }
     // the row a string inside the tubing hangs by: moving it moves the top of the string, and its end stays
-    function _hangRow(M, f) { var s = f && f.type === 'row' ? _str(M, f.sid) : null, h = s && s.in && f.i === 0 && !_isPipe(f.obj.kind) ? _S().innerOf(M, s.id, null) : null; return !!h && h.hang.rowId === f.obj.id && h.hang.how !== 'wellhead'; }
+    function _hangRow(M, f) { var s = f && f.type === 'row' ? _str(M, f.sid) : null; if (s && !s.in && f.i === 0 && s.role === 'tubing' && (f.obj.kind === 'hangpack' || f.obj.kind === 'hangslip')) return true;      // its tubing was removed: it still hangs by it
+        var h = s && s.in && f.i === 0 && !_isPipe(f.obj.kind) ? _S().innerOf(M, s.id, null) : null; return !!h && h.hang.rowId === f.obj.id && h.hang.how !== 'wellhead'; }
     function _moveRow(M, f, md, o) {
         if (!_hangRow(M, f)) return _S().op.moveTo(M, f.sid, f.obj.id, md, o);
         var r = _S().op.updateString(M, f.sid, { top_ft: md }, { fmt: o.fmt, mode: 'fit' });
@@ -2399,7 +2400,7 @@
         if (_isPipe(f.obj.kind) || (ST.sel.indexOf(id) === -1 && _str(M, f.sid).role !== 'tubing')) return;
         var d = S.depths(M, _ctx()).byString[f.sid], row = d ? d.rows[f.i] : null, m0 = row ? _dragMd(p, 1e9) : null;
         if (!row) return;
-        ST.drag = { id: id, sid: f.sid, name: f.obj.name, top: _hangRow(M, f) ? (_str(M, _str(M, f.sid).in) || d).top_ft || 0 : d.top, md0: row.top, md: row.top, pid: ev.pointerId, grip: !!grip, free: !!grip || ST.sel.indexOf(id) !== -1, said: null, snap: '', out: false,
+        ST.drag = { id: id, sid: f.sid, name: f.obj.name, top: _hangRow(M, f) ? (_str(M, _str(M, f.sid).in) || {}).top_ft || 0 : d.top, md0: row.top, md: row.top, pid: ev.pointerId, grip: !!grip, free: !!grip || ST.sel.indexOf(id) !== -1, said: null, snap: '', out: false,
                     // the grab point: in the Simple view the distance on the drawing, in the True view the distance along the path (by the grip: none, the line is under the finger); in the Simple view the grip keeps its distance too, so a small slip never moves the tool the other way
                     dy: ST.lay.tv ? 0 : p.y - ST.lay.map.yOf(row.top), dm: (ST.lay.tv && !grip && _fin(m0)) ? row.top - m0 : 0,
                     edges: d.rows.filter(function (r) { return r.id !== id; }).map(function (r) { return r.top; }).concat([d.bot]),
