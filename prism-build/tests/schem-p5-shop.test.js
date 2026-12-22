@@ -7,6 +7,8 @@
 //   SR5  release: who / role / date, letter, lock, fingerprint; revise; the kept release and its verification after an edit; A to Z and on
 //   SR6  into a string: at a depth and below the last row, one place only, differs / resync with depths kept and a control line kept,
 //        no SERIAL_DUP; a record from string rows
+//   SR8  a re-sync names every moved row by its net move, in both modes, and says nothing when nothing moved
+//   SR9  deleting a record gives the serial numbers back to the rows; the ones without a row are named
 //   SR7  sheet and workbook: every value in the display unit, hostile text escaped, Metric without imperial tokens, the drawing's balloons
 'use strict';
 const { engines, plain, freeze } = require('./_schem-env');
@@ -54,9 +56,12 @@ module.exports = [
     assert.strictEqual(kinds(E, M, id), 'pup nipple pup pup sleeve'); const R = N.get(M, id).rows; assert.deepStrictEqual([R[0].len_ft, R[1].lenNom, R[3].len_ft], [10, true, 4]); assert.ok(Math.abs(R[4].len_ft - 1.2 / FT) < 1e-12);
     assert.strictEqual(r.lines.filter((l) => l.kind === 'do').length, 4);
     assert.strictEqual(N.say(M, id, 'niple', {}).lines[0].kind, 'ask');
-    [['packer at 20 ft', /without depths/], ['frobnicator', /no item called/], ['', /Type the items/], ['pup joint 0 ft', /not a length/], ['delete row 99', /./], ['rename row 1 to x', /Try for example/], ['move everything', /./]].forEach(([t, re]) => { const x = N.say(M, id, t, {}); assert.strictEqual(x.ok, false, t); assert.ok(re.test(x.lines[0].text), t + ': ' + x.lines[0].text); assert.strictEqual(x.M, null); });
+    [['packer at 20 ft', /without depths/], ['frobnicator', /no item called/], ['', /Type the items/], ['pup joint 0 ft', /not a length/], ['delete row 99', /./], ['move it', /Try for example/], ['swap row 1 and row 1', /two different/], ['move row 1 above row 2', /already item 1/], ['move row 9 above row 1', /no item 9/], ['move row 1 to 30 ft', /without depths/], ['pup joint 99999999 m', /between 0 and 60,000/], ['set length of row 1 to 99999999 m', /between 0 and 60,000/], ['move everything', /./]].forEach(([t, re]) => { const x = N.say(M, id, t, {}); assert.strictEqual(x.ok, false, t); assert.ok(re.test(x.lines[0].text), t + ': ' + x.lines[0].text); assert.strictEqual(x.M, null); });
     r = N.say(M, id, 'delete row 2', {}); assert.strictEqual(kinds(E, r.M, id), 'pup pup pup sleeve'); r = N.say(M, id, 'move row 5 up', {}); assert.strictEqual(kinds(E, r.M, id), 'pup nipple pup sleeve pup');
     r = N.say(M, id, 'set length of row 1 to 9.8 ft', {}); assert.strictEqual(N.get(r.M, id).rows[0].len_ft, 9.8);
+    const nm = (t) => { const x = N.say(M, id, t, {}); assert.ok(x.ok, t + ': ' + x.lines[0].text); assert.ok(x.label && x.lines[0].kind === 'do'); return kinds(E, x.M, id); };
+    assert.strictEqual(nm('move row 5 above row 1'), 'sleeve pup nipple pup pup'); assert.strictEqual(nm('move row 1 below row 2'), 'nipple pup pup pup sleeve'); assert.strictEqual(nm('move item 2 to the bottom'), 'pup pup pup sleeve nipple'); assert.strictEqual(nm('swap rows 2 and 5'), 'pup sleeve pup pup nipple');
+    assert.strictEqual(N.get(N.say(M, id, 'rename row 2 to Top nipple', {}).M, id).rows[1].name, 'Top nipple');
     ['delete tubing casing', 'set datum to GL', 'change title to x'].forEach((t) => { const x = N.say(M, id, t, {}); if (x.ok) { const a = plain(x.M), b = plain(M); a.asm = b.asm = 0; assert.deepStrictEqual(a, b, t); } });
     const m = env({ metric: true }), q = m.N.create(m.S.blank(), {}); assert.ok(Math.abs(m.N.get(m.N.say(q.M, q.id, 'pup joint 3 m', {}).M, q.id).rows[0].len_ft - 3 / FT) < 1e-12); assert.strictEqual(m.N.say(q.M, q.id, 'pup joint 3', {}).ok, false, 'a number without a unit is not guessed');
   }),
@@ -68,12 +73,15 @@ module.exports = [
     let D = N.drift(N.get(M, id)); const tab = E.L.pipeSpec(3.5, 9.3, 'tubing').drift_in; assert.strictEqual(D.std_in, tab); assert.deepStrictEqual([D.min_in, D.fits], [2.75, false]);
     r = N.update(r.M, id, { drift: { special_in: 2.7, result: 'pass' } }); D = N.drift(N.get(r.M, id)); assert.deepStrictEqual([D.size_in, D.special, D.fits], [2.7, true, true]);
     assert.strictEqual(N.drift(N.clean({ rows: [{ kind: 'nipple', len_ft: 1 }] })).size_in, null);
-    assert.deepStrictEqual(plain(N.test({ p_psi: 5000, end_psi: 4900 }, 2)), { drop_psi: 100, drop_pct: 2, verdict: 'pass' }); assert.strictEqual(N.test({ p_psi: 5000, end_psi: 4899 }, 2).verdict, 'fail'); assert.strictEqual(N.test({ p_psi: 5000, end_psi: 4899 }, null).verdict, null); assert.strictEqual(N.test({ p_psi: 5000, end_psi: null }, 2).verdict, null);
+    assert.deepStrictEqual(plain(N.test({ p_psi: 5000, end_psi: 4900 }, 2)), { drop_psi: 100, drop_pct: 2, verdict: 'pass' }); assert.strictEqual(N.test({ p_psi: 5000, end_psi: 4899 }, 2).verdict, 'fail'); assert.strictEqual(N.test({ p_psi: 500, end_psi: 5000 }, 1).verdict, 'rise'); assert.strictEqual(N.test({ p_psi: 5000, end_psi: 5050 }, 1).verdict, 'pass'); assert.strictEqual(N.test({ p_psi: 5000, end_psi: 5051 }, 1).verdict, 'rise'); assert.strictEqual(N.test({ p_psi: 5000, end_psi: 4899 }, null).verdict, null); assert.strictEqual(N.test({ p_psi: 5000, end_psi: null }, 2).verdict, null);
     assert.strictEqual(N.update(M, id, { lim_pct: 101 }).ok, false);
     ['r1', 'r2', 'r3'].forEach((k, i) => { r = N.setRow(r.M, id, k, { serial: 'S' + i, meas_ft: 5, dft: 'pass' }); }); r = N.setConn(r.M, id, 'r1', { app: 150 }); r = N.setConn(r.M, id, 'r2', { app: 150 }); r = N.update(r.M, id, { mk: { by: 'X', date: '2026-01-02' } });
     let st = N.steps(N.get(r.M, id)); assert.deepStrictEqual(plain(st).map((s) => s.done), [true, true, true, false, false], JSON.stringify(st)); assert.strictEqual(N.stage(N.get(r.M, id)), 'drifted');
     r = N.addTest(r.M, id, { p_psi: 5000, hold_min: 10, end_psi: 4990 }); assert.strictEqual(N.stage(N.get(r.M, id)), 'tested'); r = N.addFunc(r.M, id, { name: 'F', result: 'fail' }); assert.strictEqual(N.stage(N.get(r.M, id)), 'drifted');
     const s = N.setRow(r.M, id, 'r2', { serial: 's0' }); assert.deepStrictEqual(plain(N.serials(s.M, id)), { r1: 'Also on item 2', r2: 'Also on item 1' });
+    const dup = { dup: N.serials(s.M, id) }, sa = N.get(s.M, id); assert.deepStrictEqual(plain(N.steps(sa, dup)[0].open), ['2 items have a serial number that is used twice.']); assert.strictEqual(N.stage(sa, dup), ''); assert.ok(N.get(N.release(s.M, id, { by: 'a', role: 'b', date: '2026-01-02' }).M, id).rels[0].open.includes('Items: 2 items have a serial number that is used twice.'));
+    const y = N.setTest(N.update(r.M, id, { lim_pct: 1 }).M, id, N.get(r.M, id).tests[0].id, { end_psi: 50000 }); assert.ok(N.steps(N.get(y.M, id))[3].open.includes('1 pressure test ends above the test pressure by more than the accepted limit.')); assert.ok(/Check: rise/.test(N.sheet(y.M, id, {}).html)); assert.ok(/Check: rise/.test(JSON.stringify(N.book(y.M, id, {}))));
+    assert.ok(N.steps(N.get(N.setRow(M, id, 'r1', { od_in: 2.9 }).M, id))[0].open.includes('1 item has an inside diameter that is not smaller than the outside diameter.')); assert.strictEqual(N.setRow(M, id, 'r1', { meas_ft: 60001 }).ok, false); assert.strictEqual(N.setRow(M, id, 'r1', { len_ft: 60001 }).ok, false);
   }),
   T('SR5 release, lock, fingerprint, revise', (assert) => {
     const E = env(), N = E.N, { M, id } = rec(E), W = { by: 'K. Brown', role: 'Supervisor', date: '2026-12-22' };
@@ -82,8 +90,10 @@ module.exports = [
     assert.strictEqual(N.verify(a, 0), true); assert.strictEqual(N.qrText(a), 'ASSEMBLY A-001 REV A FP ' + a.rels[0].fp.toUpperCase());
     [N.update(r.M, id, { name: 'x' }), N.setRow(r.M, id, 'r1', { serial: 'x' }), N.rowOp(r.M, id, 'deleteRows', [['r1']]), N.addTest(r.M, id, {}), N.release(r.M, id, W), N.setSign(r.M, id, 'Made up by', { name: 'x' })].forEach((x) => assert.strictEqual(x.error.code, 'LOCKED'));
     assert.strictEqual(N.say(r.M, id, 'nipple', {}).ok, false); assert.strictEqual(N.revise(M, id).ok, false);
-    const kept = E.S.normalize(JSON.parse(JSON.stringify(r.M))).M; assert.strictEqual(N.verify(N.get(kept, id), 0), true, 'through the store');
-    const ed = plain(r.M); ed.asm[0].rels[0].snap.rows[0].serial = 'FORGED'; assert.strictEqual(N.verify(N.get(ed, id), 0), false); const e2 = plain(r.M); e2.asm[0].rels[0].by = 'Y'; assert.strictEqual(N.verify(N.get(e2, id), 0), false);
+    const kept = E.S.normalize(JSON.parse(JSON.stringify(r.M))).M; assert.strictEqual(N.verify(N.get(kept, id), 0), true, 'through the store'); assert.deepStrictEqual([N.altered(r.M, id), N.altered(kept, id), N.altered(M, id)], ['', '', ''], 'no false alarm');
+    const live = plain(r.M); live.asm[0].rows[0].serial = 'TAMPERED'; assert.strictEqual(N.get(live, id).rows[0].serial, undefined, 'a released record is read from its release'); assert.strictEqual(N.list(live)[0].rows[0].serial, undefined); assert.ok(/outside this page/.test(N.altered(live, id)));
+    const rv = N.revise(live, id); assert.strictEqual(N.get(rv.M, id).state, 'draft'); assert.ok(!JSON.stringify(plain(rv.M)).includes('TAMPERED'), 'the next revision starts from the release'); assert.strictEqual(N.verify(N.get(rv.M, id), 0), true);
+    const ed = plain(r.M); ed.asm[0].rels[0].snap.rows[0].serial = 'FORGED'; assert.ok(/does not match its fingerprint/.test(N.altered(ed, id))); assert.ok(/does not match the fingerprint/.test(N.sheet(ed, id, {}).html)); assert.ok(!/does not match the fingerprint/.test(N.sheet(r.M, id, {}).html)); assert.strictEqual(N.verify(N.get(ed, id), 0), false); const e2 = plain(r.M); e2.asm[0].rels[0].by = 'Y'; assert.strictEqual(N.verify(N.get(e2, id), 0), false);
     r = N.revise(r.M, id); r = N.setRow(r.M, id, 'r1', { len_ft: 12 }); a = N.get(r.M, id); assert.strictEqual(N.nextRev(a), 'B'); assert.strictEqual(N.released(a, 0).rows[0].len_ft, 10, 'the release keeps its own content'); assert.strictEqual(N.verify(a, 0), true); assert.strictEqual(N.qrText(a), 'ASSEMBLY A-001 DRAFT');
     r = N.release(r.M, id, W); a = N.get(r.M, id); assert.strictEqual(a.rev, 'B'); assert.notStrictEqual(a.rels[0].fp, a.rels[1].fp);
     assert.deepStrictEqual(['', 'A', 'Y', 'Z', 'AZ'].map((v) => N.nextRev({ rev: v })), ['A', 'B', 'Z', 'AA', 'BA']);
@@ -105,6 +115,32 @@ module.exports = [
     r = N.fromRows(M3, s2.id, pick, {}); assert.ok(r.ok, JSON.stringify(r.error)); assert.strictEqual(N.get(r.M, r.id).rows[0].serial, 'PK'); assert.strictEqual(N.get(r.M, r.id).pipe.od_in, 3.5); assert.deepStrictEqual(plain(N.differs(r.M, r.id, s2.id)), []); assert.ok(!S.checks(r.M).some((c) => c.code === 'SERIAL_DUP'));
     assert.strictEqual(N.fromRows(r.M, s2.id, pick, {}).ok, false, 'already a group'); assert.strictEqual(N.fromRows(M3, s2.id, [s2.rows[0].id, s2.rows[k].id], {}).error.code, 'BAD_ORDER'); assert.strictEqual(N.fromRows(M3, s2.id, [], {}).ok, false);
     const t = N.saveTemplate(N.get(r.M, r.id), 'Tail'); assert.ok(t.ok); assert.ok(!JSON.stringify(t.item).includes('PK')); assert.strictEqual(N.saveTemplate(N.get(r.M, r.id), 'Tail').error.code, 'CONFLICT');
+  }),
+  T('SR8 re-sync names every row that moved, by its net move', (assert) => {
+    const E = env(), N = E.N, S = E.S, run = (id, len) => Object.assign({ id, len_ft: len }, P35);
+    const start = (rows, md) => { const M = plain(S.blank()); M.strings = [{ id: 's1', role: 'tubing', kind: 'production', name: 'Tubing', top_ft: 0, pipe: P35, rows }]; M.next = 50; let r = N.create(S.normalize(M).M, { pipe: P35, rows: [{ kind: 'packer', len_ft: 5 }] }); const id = r.id; r = N.insert(r.M, id, 's1', md, { mode: 'fit' }); assert.ok(r.ok); return { M: r.M, id }; };
+    const go = (b, len, mode) => { const X = N.setRow(b.M, b.id, N.get(b.M, b.id).rows[0].id, { len_ft: len }).M, r = N.resync(X, b.id, 's1', { mode }), top = (Z) => { const o = {}, s = Z.strings[0]; S.depths(Z).byString.s1.rows.forEach((d, i) => { o[s.rows[i].id] = d.top; }); return o; }; assert.ok(r.ok); return { t: r.notes.map((n) => n.text), a: top(X), b: top(r.M) }; };
+    const T1 = start([run('r1', 3000), { id: 'r2', kind: 'nipple', len_ft: 2 }, { id: 'r3', kind: 'sleeve', len_ft: 3 }, run('r4', 3000), { id: 'r5', kind: 'nipple', len_ft: 1 }], 3002);
+    let q = go(T1, 12, 'fit'); assert.deepStrictEqual([q.a.r3, q.b.r3, q.a.r5, q.b.r5], [3007, 3014, 6005, 6005]); assert.ok(q.t.includes('1 row moved down by 7.00 ft: Sliding sleeve (row 4) now at 3,014.00 ft.'), q.t.join('|')); assert.ok(q.t.includes('Tubing (row 5) is now 2,988.00 ft long; it was 2,995.00 ft.')); assert.strictEqual(q.t.length, 3);
+    q = go(T1, 2, 'fit'); assert.ok(q.t.includes('1 row moved up by 3.00 ft: Sliding sleeve (row 4) now at 3,004.00 ft.'));
+    q = go(T1, 0.5, 'push'); assert.ok(q.t.some((x) => /^3 rows moved up by 4\.50 ft: Sliding sleeve \(row 4\) now at 3,002\.50 ft/.test(x)), q.t.join('|')); assert.ok(q.t.includes('The string bottom moved up by 4.50 ft to 6,001.50 ft.')); assert.ok(!q.t.some((x) => /down/.test(x)));
+    q = go(T1, 20, 'push'); assert.ok(q.t.some((x) => /^3 rows moved down by 15\.00 ft/.test(x)));
+    // inside a pipe run: the run is joined and parted again under a new id; the same length again tells of nothing
+    const T2 = start([run('r1', 3000), { id: 'r5', kind: 'nipple', len_ft: 1 }], 1000); q = go(T2, 5.5, 'fit'); assert.strictEqual(q.t.length, 2, q.t.join('|')); assert.ok(/Tubing \(row 3\) is now 1,994\.50 ft long; it was 1,995\.00 ft/.test(q.t[1]));
+    q = go(T2, 5, 'fit'); assert.strictEqual(q.t.length, 1); q = go(T2, 5, 'push'); assert.strictEqual(q.t.length, 1);
+    // forty rows below: each one is named and no note is cut
+    const many = [run('r1', 100)].concat(Array.from({ length: 40 }, (_, i) => ({ id: 'r' + (i + 2), kind: 'nipple', name: 'Nipple ' + (i + 1), len_ft: 1 }))); q = go(start(many, 50), 8, 'push'); for (let i = 1; i <= 40; i++) assert.ok(q.t.some((x) => x.includes('Nipple ' + i + ' (row ')), 'row ' + i); assert.ok(q.t.every((x) => x.length < 299 && !x.includes('\u2026')));
+  }),
+  T('SR9 deleting a record gives the serial numbers back', (assert) => {
+    const E = env(), N = E.N, S = E.S, M0 = E.L.SAMPLES.a1.build(), s = M0.strings.filter((x) => x.role === 'tubing')[0], k = s.rows.findIndex((x) => x.kind === 'packer'), M = S.op.updateRow(M0, s.id, s.rows[k].id, { serial: 'PK-9' }).M, pick = [s.rows[k].id, s.rows[k + 1].id];
+    let r = N.fromRows(M, s.id, pick, {}); assert.strictEqual(S.find(r.M, pick[0]).obj.serial, undefined); let d = N.remove(freeze(plain(r.M)), r.id); assert.ok(d.ok); assert.deepStrictEqual([d.back, plain(d.lost), plain(d.at)], [1, [], [s.name]]);
+    const row = S.find(d.M, pick[0]).obj; assert.deepStrictEqual([row.serial, row.grp], ['PK-9', undefined]); assert.ok(/1 serial number is back/.test(d.notes[0].text)); assert.ok(N.fromRows(d.M, s.id, pick, {}).ok, 'a new record can be made of them'); assert.ok(!S.checks(d.M).some((c) => c.code === 'SERIAL_DUP'));
+    // two joints of the record are one run in the string: their numbers have no row of their own, and that is said
+    r = N.create(M0, { pipe: P35, rows: [Object.assign({ len_ft: 30 }, P35), Object.assign({ len_ft: 30 }, P35), { kind: 'sleeve', len_ft: 3 }] }); const id = r.id; N.get(r.M, id).rows.forEach((x, i) => { r = N.setRow(r.M, id, x.id, { serial: 'J' + i }); });
+    r = N.insert(r.M, id, s.id, 5000, { mode: 'fit' }); assert.ok(r.ok); d = N.remove(r.M, id); assert.deepStrictEqual(plain(d.lost), ['J0', 'J1']); assert.strictEqual(d.back, 1); assert.ok(d.notes.some((n) => /J0, J1/.test(n.text)));
+    // a number typed on the row since then stays
+    const w = N.where(r.M, id)[0], u = S.op.updateRow(r.M, s.id, w.ids[w.ids.length - 1], { serial: 'OWN' }).M; d = N.remove(u, id); assert.ok(d.lost.includes('J2')); assert.strictEqual(S.find(d.M, w.ids[w.ids.length - 1]).obj.serial, 'OWN');
+    d = N.remove(N.create(M0, { rows: [{ kind: 'pup', len_ft: 3, serial: 'Z' }] }).M, N.create(M0, {}).id); assert.ok(d.ok); assert.strictEqual(d.notes.length, 0, 'a record that is in no string');
   }),
   T('SR7 sheet, workbook, drawing', (assert) => {
     [false, true].forEach((metric) => {

@@ -26,10 +26,11 @@
 //   addTest setTest removeTest addFunc setFunc removeFunc setSign addPic setPic removePic release revise insert resync fromRows saveTemplate)
 //   code(a) → 'A-003'             list(M) → [clean record …]           get(M, id) → clean record | null
 //   clean(raw) → record           bench(a) → a model with the record's rows as its one string 's1' (the row operations run on it)
-//   steps(a, o) → [{key:'items'|'made'|'drifted'|'tested'|'released', name, done, open:[text]}]     stage(a) → the last step reached
+//   altered(M, id) → '' | what is wrong with the content of a released record (get and list read a released record from its release)
+//   steps(a, {dup: serials(M, a.id)}) → [{key:'items'|'made'|'drifted'|'tested'|'released', name, done, open:[text]}]     stage(a) → the last step reached
 //   conns(a) → [{i, up, lo, min, opt, max, app, mark:'ok'|'low'|'high'|null, bad}]
 //   drift(a) → {std_in, std_from, size_in, special, min_in, min_row, noId, fits:true|false|null}
-//   test(t, lim_pct) → {drop_psi, drop_pct, verdict:'pass'|'fail'|null}
+//   test(t, lim_pct) → {drop_psi, drop_pct, verdict:'pass'|'fail'|'rise'|null}
 //   sums(a) → {items, len_ft, meas_ft|null, nom, maxOd, minId}          serials(M, id) → {<rowId>: text of the clash}
 //   where(M, id) → [{sid, name, ids, top_ft, bot_ft, whole}]            differs(M, id, sid) → [text]   (empty = as its record)
 //   nextRev(a)    fingerprint(content) → 16 hex | ''    verify(a, i) → true | false | null    released(a, i) → the record as released
@@ -55,7 +56,7 @@
 
     var G = (typeof window !== 'undefined') ? window : globalThis;
     var DASH = '\u2014', EPS = 1e-6, FT = 0.3048;
-    var MAX = { recs: 200, rows: 60, tests: 30, funcs: 30, rels: 26, pics: 6, picsWell: 60, picBytes: 200000, note: 2000 };
+    var MAX = { recs: 200, rows: 60, tests: 30, funcs: 30, rels: 26, pics: 6, picsWell: 60, picBytes: 200000, note: 2000, len_ft: 60000 };      // len_ft: the greatest length the typed commands take
     var SERIALS_IN_STRING = false;       // true once the check SERIAL_DUP counts a part and its record as one part (see insert)
     var STEP_NAMES = { items: 'Items', made: 'Made up', drifted: 'Drifted', tested: 'Tested', released: 'Released' };
     var SIDES = [['bore', 'Bore'], ['outside', 'Outside'], ['line', 'Control line'], ['other', 'Other']];
@@ -152,8 +153,23 @@
     }
     function _raw(M) { return (_isObj(M) && Array.isArray(M.asm)) ? M.asm : []; }
     function _at(M, id) { var L = _raw(M); for (var i = 0; i < L.length; i++) if (_isObj(L[i]) && L[i].id === id && /^a[0-9]{1,9}$/.test(id)) return i; return -1; }
-    function get(M, id) { var i = _at(M, id); return i < 0 ? null : clean(_raw(M)[i]); }
-    function list(M) { return _raw(M).filter(function (a) { return _isObj(a) && /^a[0-9]{1,9}$/.test(a.id); }).map(clean); }
+    // a released record is read from the content kept at its release, which its fingerprint covers and its sheet prints, not from the rows beside it
+    function _seen(a) {
+        var n = a.rels.length - 1, b = (a.state === 'released' && n >= 0) ? released(a, n) : null;
+        if (b) { b.rels = a.rels; b.next = Math.max(a.next, b.next); }
+        return b || a;
+    }
+    function get(M, id) { var i = _at(M, id); return i < 0 ? null : _seen(clean(_raw(M)[i])); }
+    function list(M) { return _raw(M).filter(function (a) { return _isObj(a) && /^a[0-9]{1,9}$/.test(a.id); }).map(function (a) { return _seen(clean(a)); }); }
+    // what is wrong with the content of a released record ('' = nothing): the kept content against its fingerprint, the rows beside it against it
+    function altered(M, id) {
+        var i = _at(M, id), a = i < 0 ? null : clean(_raw(M)[i]), n = a ? a.rels.length - 1 : -1, b;
+        if (!a || a.state !== 'released') return '';
+        b = released(a, n);
+        if (!b) return 'The content kept with Rev ' + a.rev + ' is missing from this project. What is shown cannot be checked against its fingerprint.';
+        if (verify(a, n) === false) return 'The content of Rev ' + a.rev + ' does not match its fingerprint: it was changed after the release.';
+        return canon(_content(a)) === canon(_content(b)) ? '' : 'The rows of this record were changed outside this page after its release. Shown and printed is Rev ' + a.rev + ' as released; the next revision starts from it.';
+    }
     function bench(a) { return _benchOf(a.name, a.pipe, a.rows, a.next); }
 
     // ── writing ────────────────────────────────────────────────────────────────────────────────────────────
@@ -181,9 +197,12 @@
         });
         if (n) notes.push(_note('LINE_REMOVED', 'The make-up torque of ' + _plural(n, 'connection was', 'connections were') + ' removed, because those items no longer join each other.'));
     }
+    function _tooLong() { return 'A length is between 0 and ' + _F().len(MAX.len_ft) + '.'; }
     function _blankPart(r) { ['serial', 'cert', 'tag', 'meas_ft', 'dft'].concat(TQ).forEach(function (k) { delete r[k]; }); return r; }
     function _takeRows(a, B, notes) {
         if (B.strings[0].rows.length > MAX.rows) return _fail('TOO_BIG', 'An assembly record holds up to ' + MAX.rows + ' items.');
+        var had = {}; a.rows.forEach(function (r) { had[r.id] = r.len_ft; });
+        if (B.strings[0].rows.some(function (r) { return r.len_ft > MAX.len_ft && had[r.id] !== r.len_ft; })) return _fail('BAD_LEN', _tooLong());
         a.rows = _rowsOf(B); a.next = B.next; _joints(a, notes);
         return { notes: notes };
     }
@@ -227,11 +246,42 @@
                   tests: a.tests.map(function (t) { return { id: t.id, name: t.name, side: t.side, p_psi: t.p_psi, hold_min: t.hold_min }; }), funcs: a.funcs.map(function (t) { return { id: t.id, name: t.name }; }) };
         return _new(_model(M), b);
     }
+    // remove: the rows it has in a string stay there and get their serial numbers back (fromRows and insert keep them on the record only); a number
+    // that finds no row of its own is named. The result also says {back: how many, lost: [serial], at: [string name]}, so the question asked
+    // before the delete is this same operation
     function remove(M, id) {
-        var W = _model(M), i = _at(W, id); if (i < 0) return _fail('NO_ROW', NO_REC);
-        var a = clean(W.asm[i]), n = where(W, id).length; W.asm.splice(i, 1);
-        return _done(W, null, n ? [_note('LINE_REMOVED', 'The rows of ' + code(a) + ' stay in the string; they have no record any more.')] : []);
+        var S = _S(), W = _model(M), a = get(W, id), at = a ? where(W, id) : [], c = a ? code(a) : '', all, back = 0, lost = [], notes = [];
+        if (!a) return _fail('NO_ROW', NO_REC);
+        W.asm.splice(_at(W, id), 1);
+        all = a.rows.filter(function (r) { return r.serial; }).map(function (r) { return r.serial; });
+        at.forEach(function (w, n) {
+            var rows = S.find(W, w.sid).obj.rows.filter(function (r) { return w.ids.indexOf(r.id) !== -1; });
+            if (n === 0) _pairs(a.rows, rows).forEach(function (p) { if (p[0].serial && !p[1].serial) p[1].serial = p[0].serial; });
+            var g = S.op.ungroup(W, w.sid, c); if (g.ok) W = g.M;
+        });
+        if (at.length) {
+            var there = {}; S.find(W, at[0].sid).obj.rows.forEach(function (r) { if (r.serial) there[r.serial] = 1; });
+            all.forEach(function (t) { if (there[t]) back++; else lost.push(t); });
+            notes.push(_note('LINE_REMOVED', 'The rows of ' + c + ' stay in ' + at[0].name + ', without a record and no longer as a group' + (back ? '; ' + _plural(back, 'serial number is', 'serial numbers are') + ' back on them.' : '.')));
+            _pack(lost).forEach(function (t) { notes.push(_note('LINE_REMOVED', 'No row for the serial numbers: ' + t + '.')); });
+        }
+        var out = _done(W, null, notes); out.back = back; out.lost = lost; out.at = at.map(function (w) { return w.name; });
+        return out;
     }
+    // the items of a record and its rows in a string that are the same part: by place when the kinds agree all through, else the items of a kind that
+    // both have the same number of, in order
+    function _pairs(A, B) {
+        if (A.length === B.length && A.every(function (r, i) { return r.kind === B[i].kind; })) return A.map(function (r, i) { return [r, B[i]]; });
+        var out = [], seen = {};
+        A.forEach(function (r) {
+            if (seen[r.kind]) return; seen[r.kind] = 1;
+            var x = A.filter(function (q) { return q.kind === r.kind; }), y = B.filter(function (q) { return q.kind === r.kind; });
+            if (x.length === y.length) x.forEach(function (q, i) { out.push([q, y[i]]); });
+        });
+        return out;
+    }
+    // texts joined with commas, in lines short enough for one note, so that none is cut away
+    function _pack(L, max) { var out = []; L.forEach(function (t) { var n = out.length - 1; if (n >= 0 && out[n].length + t.length + 2 <= (max || 200)) out[n] += ', ' + t; else out.push(t); }); return out; }
     // update(M, id, {name, pipe, mk, drift, lim_pct, note}): blocks are merged
     function update(M, id, p) {
         return _edit(M, id, function (a) {
@@ -248,6 +298,7 @@
             if (i < 0) return _fail('NO_ROW', 'That item is not in the record any more.');
             Object.keys(patch || {}).forEach(function (k) { (OWN_NUM.concat(OWN_TXT).indexOf(k) !== -1 ? own : base)[k] = patch[k]; });
             OWN_NUM.forEach(function (k) { if (own[k] != null && own[k] !== '' && _pos(own[k]) === null) bad = 'Enter a number above 0, or leave the field blank.'; });
+            if (own.meas_ft > MAX.len_ft) bad = _tooLong();
             if (bad) return _fail('BAD_LEN', bad);
             if (Object.keys(base).length) { r = _op(a, 'updateRow', [rid, base], o); if (r.ok === false) return r; i = _row(a, rid); }
             Object.keys(own).forEach(function (k) { var v = own[k]; if (v == null || v === '') delete a.rows[i][k]; else a.rows[i][k] = typeof v === 'string' ? _text(v) : v; });
@@ -362,9 +413,10 @@
         var size = a.drift.special_in || std;
         return { std_in: std, std_from: from, size_in: size, special: !!a.drift.special_in, min_in: min, min_row: row, noId: no, fits: (size && min) ? size < min - EPS : null };
     }
+    // 'rise' = the end pressure is above the test pressure by more than the limit: no pass (a warmer fluid, or a typing error)
     function test(t, lim) {
         var ok = _pos(t.p_psi) && _fin(t.end_psi), d = ok ? t.p_psi - t.end_psi : null, p = ok ? d / t.p_psi * 100 : null;
-        return { drop_psi: d, drop_pct: p, verdict: (ok && _fin(lim)) ? (p <= lim + 1e-9 ? 'pass' : 'fail') : null };
+        return { drop_psi: d, drop_pct: p, verdict: (ok && _fin(lim)) ? (p > lim + 1e-9 ? 'fail' : (p < -lim - 1e-9 ? 'rise' : 'pass')) : null };
     }
     function sums(a) {
         var o = { items: a.rows.length, len_ft: 0, meas_ft: 0, nom: 0, noMeas: 0, maxOd: null, minId: null };
@@ -377,7 +429,10 @@
         if (o.noMeas) o.meas_ft = null;
         return o;
     }
-    function steps(a) {
+    function _boreBad(r) { return !!(_pos(r.od_in) && _pos(r.id_in) && r.id_in > r.od_in - EPS); }
+    // o.dup = serials(M, a.id): the serial numbers of the record that are used twice (only the model tells)
+    function steps(a, o0) {
+        var dup = (o0 && o0.dup) || {};
         var out = [], S = sums(a), n = a.rows.length, cnt = function (fn) { return a.rows.filter(fn).length; };
         function step(key, open) { out.push({ key: key, name: STEP_NAMES[key], done: !open.length, open: open }); }
         var o = [], k;
@@ -386,6 +441,8 @@
             if (S.nom) o.push(_plural(S.nom, 'item still has', 'items still have') + ' a placeholder length.');
             if (S.noMeas) o.push(_plural(S.noMeas, 'item has', 'items have') + ' no measured length.');
             k = cnt(function (r) { return !r.serial; }); if (k) o.push(_plural(k, 'item has', 'items have') + ' no serial number.');
+            k = cnt(function (r) { return _own(dup, r.id); }); if (k) o.push(_plural(k, 'item has', 'items have') + ' a serial number that is used twice.');
+            k = cnt(function (r) { return _boreBad(r); }); if (k) o.push(_plural(k, 'item has', 'items have') + ' an inside diameter that is not smaller than the outside diameter.');
             k = cnt(function (r) { return !r.dft; }); if (k) o.push('Pre-drift is not recorded for ' + _plural(k, 'item', 'items') + '.');
             k = cnt(function (r) { return r.dft === 'fail'; }); if (k) o.push('Pre-drift failed on ' + _plural(k, 'item', 'items') + '.');
         }
@@ -408,20 +465,23 @@
         if (!a.tests.length) o.push('No pressure test is entered.');
         k = a.tests.filter(function (t) { return !t.p_psi || !t.hold_min || !_fin(t.end_psi); }).length; if (k) o.push(_plural(k, 'pressure test is', 'pressure tests are') + ' not complete.');
         k = a.tests.filter(function (t) { return test(t, a.lim_pct).verdict === 'fail'; }).length; if (k) o.push(_plural(k, 'pressure test drops', 'pressure tests drop') + ' more than the accepted limit.');
+        k = a.tests.filter(function (t) { return test(t, a.lim_pct).verdict === 'rise'; }).length; if (k) o.push(_plural(k, 'pressure test ends', 'pressure tests end') + ' above the test pressure by more than the accepted limit.');
         k = a.funcs.filter(function (t) { return !t.result; }).length; if (k) o.push(_plural(k, 'function test has', 'function tests have') + ' no result.');
         k = a.funcs.filter(function (t) { return t.result === 'fail'; }).length; if (k) o.push(_plural(k, 'function test', 'function tests') + ' failed.');
         step('tested', o);
         step('released', a.state === 'released' ? [] : ['Not released yet.']);
         return out;
     }
-    function stage(a) { if (a.state === 'released') return 'released'; var s = steps(a), k = ''; for (var i = 0; i < 4 && s[i].done; i++) k = s[i].key; return k; }
+    function stage(a, o) { if (a.state === 'released') return 'released'; var s = steps(a, o), k = ''; for (var i = 0; i < 4 && s[i].done; i++) k = s[i].key; return k; }
+    // serials(M, id) → {row id: where else}; serials(M) → {record id: that}, for all records at once
     function serials(M, id) {
         var by = {}, out = {};
         list(M).forEach(function (a) { a.rows.forEach(function (r, i) { var t = _text(r.serial).toLowerCase(); if (t) (by[t] = by[t] || []).push({ a: a, r: r, i: i }); }); });
         Object.keys(by).forEach(function (t) {
-            by[t].forEach(function (x) { if (x.a.id !== id) return; var o = by[t].filter(function (y) { return y !== x; })[0]; if (o) out[x.r.id] = 'Also on item ' + (o.i + 1) + (o.a.id === id ? '' : ' of ' + code(o.a)); });
+            if (by[t].length < 2) return;
+            by[t].forEach(function (x) { var o = by[t][by[t][0] === x ? 1 : 0]; (out[x.a.id] = out[x.a.id] || {})[x.r.id] = 'Also on item ' + (o.i + 1) + (o.a.id === x.a.id ? '' : ' of ' + code(o.a)); });
         });
-        return out;
+        return id === undefined ? out : out[id] || {};
     }
 
     // ── releases ───────────────────────────────────────────────────────────────────────────────────────────
@@ -439,13 +499,13 @@
     // release(M, id, {by, role, date}) → locked, with a revision letter and a fingerprint. Open steps do not stop a release; they are kept with it
     function release(M, id, o) {
         o = o || {};
-        return _edit(M, id, function (a) {
+        return _edit(M, id, function (a, W) {
             var by = _text(o.by, 60), role = _text(o.role, 60), date = _date(o.date);
             if (!a.rows.length) return _fail('NO_ROW', 'A record without items cannot be released.');
             if (!by || !role) return _fail('BAD_KIND', 'Enter who releases the record and in what role.');
             if (!date) return _fail('BAD_KIND', 'Enter the release date.');
             if (a.rels.length >= MAX.rels) return _fail('TOO_BIG', 'A record keeps up to ' + MAX.rels + ' releases: make a copy to go on.');
-            var open = []; steps(a).slice(0, 4).forEach(function (s) { s.open.forEach(function (t) { open.push(s.name + ': ' + t); }); });
+            var open = []; steps(a, { dup: serials(W, id) }).slice(0, 4).forEach(function (s) { s.open.forEach(function (t) { open.push(s.name + ': ' + t); }); });
             var r = { rev: nextRev(a), by: by, role: role, date: date, open: open.slice(0, 20), fp: '', snap: _content(a) };
             r.fp = _relFp(a, r);
             if (!r.fp) return _fail('STORAGE', 'The fingerprint of the record could not be made: the report module of the app is not loaded.');
@@ -453,7 +513,7 @@
         });
     }
     function revise(M, id) {
-        return _edit(M, id, function (a) { if (a.state !== 'released') return _fail('BAD_KIND', 'Only a released record is revised.'); a.state = 'draft'; a.sign = []; Object.assign(a, clean(a)); }, { open: true });
+        return _edit(M, id, function (a) { if (a.state !== 'released') return _fail('BAD_KIND', 'Only a released record is revised.'); Object.assign(a, _seen(a)); a.state = 'draft'; a.sign = []; Object.assign(a, clean(a)); }, { open: true });
     }
     function released(a, i) {
         var r = a.rels[i]; if (!r || !r.snap) return null;
@@ -518,6 +578,34 @@
         });
         return out;
     }
+    // what a change of a group did to the rows beside it, before against after: the inner steps (out, then in) each tell half of it. The notes name every
+    // row that moved, every pipe run that gave or took length, and the string bottom
+    function _net(M, W, sid, tag, top, F) {
+        function read(X) {
+            var D = _S().depths(X).byString[sid], q = { bot: D.bot, rows: [], top: null };
+            _S().find(X, sid).obj.rows.forEach(function (r, i) { if (r.grp !== tag) q.rows.push({ r: r, n: i + 1, top: D.rows[i].top }); else if (q.top === null) q.top = D.rows[i].top; });
+            return q;
+        }
+        var A = read(M), B = read(W), out = [], mv = [], byId = {}, used = {}, far = function (v) { return Math.abs(v) > EPS; }, nm = function (x) { return _text(x.r.name, 60) + ' (row ' + x.n + ')'; };
+        // a pipe run beside the group can be joined with the next one and parted again: it is the same run at the same place, under a new id
+        var even = A.rows.length === B.rows.length && A.rows.every(function (x, i) { return x.r.kind === B.rows[i].r.kind && x.r.name === B.rows[i].r.name; });
+        A.rows.forEach(function (x) { byId[x.r.id] = x; });
+        if (B.top !== null && far(B.top - top)) out.push(_note('OCCUPIED', tag + ' now starts at ' + F.depth(B.top) + ', not at ' + F.depth(top) + '.'));
+        B.rows.forEach(function (y, i) {
+            var x = even ? A.rows[i] : byId[y.r.id], d;
+            if (!x) { out.push(_note('TOOK', nm(y) + ', ' + F.len(y.r.len_ft) + ' long, was added beside the assembly.')); return; }
+            used[x.r.id] = 1; d = y.top - x.top;
+            if (far(y.r.len_ft - x.r.len_ft)) out.push(_note('TOOK', nm(y) + ' is now ' + F.len(y.r.len_ft) + ' long; it was ' + F.len(x.r.len_ft) + '.'));
+            else if (far(d)) { var g = mv.filter(function (q) { return !far(q.d - d); })[0]; if (!g) mv.push(g = { d: d, L: [] }); g.L.push(nm(y) + ' now at ' + F.depth(y.top)); }
+        });
+        A.rows.forEach(function (x) { if (!used[x.r.id]) out.push(_note('TOOK', _text(x.r.name, 60) + ' at ' + F.depth(x.top) + ', ' + F.len(x.r.len_ft) + ' long, gave all of its length or became part of the next run.')); });
+        mv.forEach(function (g) {
+            var how = ' moved ' + (g.d > 0 ? 'down' : 'up') + ' by ' + F.len(Math.abs(g.d)) + ': ';
+            _pack(g.L).forEach(function (t, k) { out.push(_note('PUSHED', (k ? 'Also' : _plural(g.L.length, 'row', 'rows')) + how + t + '.')); });
+        });
+        if (far(B.bot - A.bot)) out.push(_note('PUSHED', 'The string bottom moved ' + (B.bot > A.bot ? 'down' : 'up') + ' by ' + F.len(Math.abs(B.bot - A.bot)) + ' to ' + F.depth(B.bot) + '.'));
+        return out;
+    }
     // resync: the rows in the string are taken out and the record's rows go in at the same depth; a control line that ended in the assembly ends
     // on the item at the same place again when it is the same kind of item
     function resync(M, id, sid, o) {
@@ -530,7 +618,7 @@
         var r = _put(d.M, sid, _outRows(a, code(a)), w.top_ft, code(a), o); if (!r.ok) return r;
         var W = r.M, lost = 0, rows = S.find(W, sid).obj.rows.filter(function (x) { return x.grp === code(a); });
         lines.forEach(function (x) { var t = rows[x.i], q = (t && t.kind === x.kind) ? S.op.addLine(W, Object.assign({}, x.l, { toRow: t.id })) : null; if (q && q.ok) W = q.M; else lost++; });
-        var notes = [_note('TOOK', code(a) + ' in ' + w.name + ' is now as its record.')].concat(r.notes.filter(function (n) { return n.code === 'PUSHED' || n.code === 'OCCUPIED' || n.code === 'NOMINAL_LEN'; }));
+        var notes = [_note('TOOK', code(a) + ' in ' + w.name + ' is now as its record.')].concat(r.notes.filter(function (n) { return n.code === 'OCCUPIED' || n.code === 'SNAPPED' || n.code === 'NOMINAL_LEN'; }), _net(M, W, sid, code(a), w.top_ft, o.fmt));
         if (lost) notes.push(_note('LINE_REMOVED', _plural(lost, 'line ended', 'lines ended') + ' on an item that is no longer there and was removed.'));
         return { ok: true, M: W, sel: r.sel, notes: notes, id: id };
     }
@@ -567,7 +655,7 @@
         if ((m = LEN.exec(' ' + t))) {
             var q = F.qty(m[1].trim() + ' ' + m[2], 'length');
             if (!q || !(q.v > 0) || (q.cat !== 'length' && q.cat !== 'lengthSmall')) return { err: '\u201c' + (m[1] + m[2]).trim() + '\u201d is not a length.' };
-            len = q.cat === 'lengthSmall' ? q.v / 12 : q.v; t = (' ' + t).slice(0, m.index).trim();
+            len = q.cat === 'lengthSmall' ? q.v / 12 : q.v; if (len > MAX.len_ft) return { err: _tooLong() }; t = (' ' + t).slice(0, m.index).trim();
         }
         if (!t || n < 1) return { err: 'Name an item to add.' };
         var hit = L.find(t).filter(function (h) { var e = L.entry(h.key); return e && Array.isArray(e.roles) && e.roles.length; });
@@ -575,6 +663,35 @@
         if (hit[0].how !== 'exact' && hit.length > 1 && hit[1].score > hit[0].score - 0.05) return { err: '\u201c' + _text(t, 60) + '\u201d can be ' + hit.slice(0, 4).map(function (h) { return L.entry(h.key).name; }).join(', ') + '. Which one?' };
         var row = { kind: hit[0].key }; if (len) row.len_ft = len; if (hit[0].size_in) row.od_in = hit[0].size_in;
         return { row: row, n: n, name: L.entry(hit[0].key).name, ask: hit[0].how === 'fuzzy' ? t : null };
+    }
+    // the row commands that the record does itself: a move beside another item, a swap, a new name. null = not one of them
+    function _own2(b, t) {
+        var m, n = b.rows.length, at = function (k) { return k >= 1 && k <= n ? k - 1 : -1; }, miss = function (k) { return { err: 'There is no item ' + k + ': the record has ' + _plural(n, 'item', 'items') + '.' }; };
+        function mv(i, d) { return _op(b, 'moveBy', [[b.rows[i].id], d]); }
+        if ((m = /^move\s+row\s+(\d{1,3})\s+(?:to\s+)?(?:(above|before|over|below|after|under)\s+row\s+(\d{1,3})|(?:the\s+)?(top|bottom|end))$/i.exec(t))) {
+            var i = at(+m[1]), up = m[2] ? /^(above|before|over)$/i.test(m[2]) : /^top$/i.test(m[4]), j = m[2] ? at(+m[3]) : (up ? 0 : n - 1), d, nm, r;
+            if (i < 0) return miss(+m[1]); if (j < 0) return miss(+m[3]);
+            d = m[2] && i === j ? 0 : (up ? (i < j ? j - 1 - i : j - i) : (i < j ? j - i : j + 1 - i)); if (!m[2] && i === j) d = 0;
+            nm = b.rows[i].name;
+            if (!d) return { err: nm + ' is already item ' + (i + 1) + ': nothing to move.' };
+            r = mv(i, d); return r.ok === false ? { err: r.error.text } : { text: 'Move ' + nm + ' from item ' + (i + 1) + ' to item ' + (i + 1 + d) + '.', notes: r.notes };
+        }
+        if ((m = /^swap\s+rows?\s+(\d{1,3})\s+(?:and|with)\s+(?:row\s+)?(\d{1,3})$/i.exec(t))) {
+            var p = Math.min(+m[1], +m[2]), q = Math.max(+m[1], +m[2]), a = at(p), c = at(q), x, y;
+            if (a < 0) return miss(p); if (c < 0) return miss(q); if (a === c) return { err: 'Name two different items to swap.' };
+            var na = b.rows[a].name, nc = b.rows[c].name;
+            x = mv(a, c - a); if (x.ok === false) return { err: x.error.text };
+            y = c - a > 1 ? mv(c - 1, a - c + 1) : { notes: [] }; if (y.ok === false) return { err: y.error.text };
+            return { text: 'Swap item ' + p + ' (' + na + ') and item ' + q + ' (' + nc + ').', notes: x.notes.concat(y.notes) };
+        }
+        if ((m = /^rename\s+row\s+(\d{1,3})\s+(?:to|as)\s+(.+)$/i.exec(t))) {
+            var k = at(+m[1]), s = _text(m[2].replace(/^["\u201c'](.*)["\u201d']$/, '$1')), o;
+            if (k < 0) return miss(+m[1]); if (!s) return { err: 'Write the new name after \u201cto\u201d.' };
+            var was = b.rows[k].name, z = _op(b, 'updateRow', [b.rows[k].id, { name: s }]); if (z.ok === false) return { err: z.error.text };
+            o = { text: 'Name of item ' + (k + 1) + ': ' + s + ' (was ' + was + ').', notes: z.notes }; return o;
+        }
+        if (/^move\s+row\s+\d+\s+(?:to|at)\s+\d/i.test(t)) return { err: 'A record is a list of items in order, without depths. Move an item with \u201cmove row 3 above row 1\u201d or \u201cmove row 3 up\u201d.' };
+        return null;
     }
     function say(M, id, text, env) {
         var a = get(M, id), F = _F(), lines = [], label = '', t = String(text == null ? '' : text).trim();
@@ -584,9 +701,12 @@
         if (!t) return no('Type the items from the top down, for example: ' + (F.metric() ? 'pup joint 3 m; landing nipple' : 'pup joint 10 ft; landing nipple') + '.');
         var r = _edit(M, id, function (b) {
             if (VERB.test(t)) {
+                t = t.replace(/\bitem(s?)(?=\s+\d)/gi, 'row$1');
+                var self = _own2(b, t.replace(/[\s.]+$/, '')); if (self && self.err) return no(self.err);
+                if (self) { lines.push({ kind: 'do', text: _clip(self.text) }); label = code(b) + ': ' + self.text.replace(/\.$/, ''); return { notes: self.notes }; }
                 var C = G.WTS_schem_cmd, P = null, B = bench(b);
                 try { P = C.plan(B, t, { metric: F.metric(), sid: 's1', sel: (env && env.sel) || [], ctx: null, fmt: F, mode: 'push' }); } catch (e) { P = null; }
-                if (!P || !P.ok) return no((P && P.errors && P.errors[0] && P.errors[0].code !== 'UNKNOWN_VERB' && P.lines[0] && P.lines[0].text) || 'That could not be read. Try for example: delete row 2; move row 3 up; duplicate row 1; set length of row 1 to ' + (F.metric() ? '3 m' : '10 ft') + '.');
+                if (!P || !P.ok) return no((P && P.errors && P.errors[0] && P.errors[0].code !== 'UNKNOWN_VERB' && P.lines[0] && !/There is no .row/.test(P.lines[0].text) && P.lines[0].text) || 'That could not be read. Try for example: delete row 2; move row 3 above row 1; duplicate row 1; set length of row 1 to ' + (F.metric() ? '3 m' : '10 ft') + '.');
                 var X = P.M2, same = X && canon(Object.assign({}, X, { strings: 0, next: 0 })) === canon(Object.assign({}, B, { strings: 0, next: 0 }));
                 if (P.page || !same || X.strings.length !== 1 || (P.lines || []).some(function (l) { return / was extended with /.test(l.text); })) return no('Only the items of this record can be changed here.');
                 var old = {}, notes = []; b.rows.forEach(function (x) { old[x.id] = 1; });
@@ -641,7 +761,7 @@
     // ── the A4 sheet and the workbook ──────────────────────────────────────────────────────────────────────
     function _v(F, v, cat, lo, hi) { return _fin(v) ? F.fmt(F.dv(v, cat), lo, hi) : DASH; }
     function _diaT(F, v) { return _fin(v) ? (F.metric() ? F.fmt(F.dv(v, 'lengthSmall'), 1, 1) : F.fmt(v, 0, 3)) : DASH; }
-    var DFT = { pass: 'Pass', fail: 'Fail', na: 'n/a' }, RES = { pass: 'Pass', fail: 'Fail' }, NOT = 'not entered';
+    var DFT = { pass: 'Pass', fail: 'Fail', na: 'n/a' }, RES = { pass: 'Pass', fail: 'Fail', rise: 'Check: rise' }, NOT = 'not entered';
     function _side(k) { for (var i = 0; i < SIDES.length; i++) if (SIDES[i][0] === k) return SIDES[i][1]; return DASH; }
     function _pipeText(p) { var F = _F(); return p.od_in ? F.sizeName(p.od_in) + (p.wt_ppf ? ' ' + F.fmt(F.dv(p.wt_ppf, 'linearMass'), 1, 2) + ' ' + F.lab('linearMass', 'lb/ft') : '') + (p.grade ? ' ' + p.grade : '') : DASH; }
     var NOTE = 'A record of what was entered: torque ranges, test pressures and special drifts are entered values, not taken from a standard. The standard drift is that of the pipe table of the app. ' +
@@ -673,6 +793,7 @@
             kv([['Well', o.well], ['Pipe', _pipeText(b.pipe)], ['Items', String(S.items)], ['Length', F.len(S.len_ft) + (S.nom ? ' \u2248' : '')], ['Measured length', S.meas_ft === null ? NOT : F.len(S.meas_ft)], ['Largest OD', S.maxOd ? F.dia(S.maxOd) : DASH], ['Smallest bore', S.minId ? F.dia(S.minId) : DASH],
                 ['Drift', D.size_in ? F.dia(D.size_in) : DASH], [X.r ? 'Released' : 'State', X.r ? X.r.date + ', ' + X.r.by + ' (' + X.r.role + ')' : 'Draft, not released']]) + '</div>' +
             (m ? '<div class="wsa-q">' + (o.qrPng ? '<img src="' + esc(o.qrPng) + '" alt="QR code">' : Q.svg(m, 112, { title: txt })) + esc(txt) + '</div>' : '') + '</div>';
+        if (X.r && verify(X.a, X.i) === false) h += '<div class="wsa-pre wsa-bad">This content does not match the fingerprint of the release: it was changed after the release.</div>';
         var dr = drawing(b, { height: Math.min(520, Math.max(220, b.rows.length * 34)), uid: 'wsash' });
         h += sec('Items, from the top down', '<div class="wsa-two">' + (dr ? '<figure>' + dr.svg + '</figure>' : '') + '<div>' + tbl(['#', 'Item', 'Tag', 'OD \u00d7 ID (' + su + ')', '>Length (' + lu + ')', '>Measured (' + lu + ')', 'Serial no.', 'Part no.', 'Pre-drift'], b.rows.map(function (r, i) {
             return [td(i + 1), td(r.name), td(r.tag), td(_diaT(F, r.od_in) + ' \u00d7 ' + _diaT(F, r.id_in)), td((r.lenNom ? '\u2248 ' : '') + _v(F, r.len_ft, 'length', 3, 3), 1), td(_v(F, r.meas_ft, 'length', 3, 3), 1), td(r.serial), td(r.partNo), td(DFT[r.dft], 0, r.dft === 'fail')];
@@ -684,7 +805,7 @@
         h += sec('Drift after make-up', kv([['Drift size', D.size_in ? F.dia(D.size_in) + (D.special ? ' (special)' : ' (pipe table)') : DASH], ['Smallest bore', D.min_in ? F.dia(D.min_in) + ' (' + D.min_row.name + ')' : DASH], ['Result', RES[b.drift.result] || NOT], ['By', b.drift.by], ['Date', b.drift.date], ['Remark', b.drift.note]]));
         h += sec('Pressure tests' + (b.lim_pct !== null ? ' (accepted drop ' + F.fmt(b.lim_pct, 0, 2) + ' %)' : ''), b.tests.length ? tbl(['Test', 'Side', '>Pressure (' + pu + ')', '>Hold (min)', '>End (' + pu + ')', '>Drop (' + pu + ')', '>Drop (%)', 'Date', 'Result'], b.tests.map(function (t) {
             var q = test(t, b.lim_pct);
-            return [td(t.name), td(_side(t.side)), td(_v(F, t.p_psi, 'pressure', 0, 0), 1), td(_fin(t.hold_min) ? F.fmt(t.hold_min, 0, 1) : DASH, 1), td(_v(F, t.end_psi, 'pressure', 0, 0), 1), td(_v(F, q.drop_psi, 'pressure', 0, 0), 1), td(_fin(q.drop_pct) ? F.fmt(q.drop_pct, 2, 2) : DASH, 1), td(t.date), td(q.verdict ? RES[q.verdict] : 'no limit set', 0, q.verdict === 'fail')];
+            return [td(t.name), td(_side(t.side)), td(_v(F, t.p_psi, 'pressure', 0, 0), 1), td(_fin(t.hold_min) ? F.fmt(t.hold_min, 0, 1) : DASH, 1), td(_v(F, t.end_psi, 'pressure', 0, 0), 1), td(_v(F, q.drop_psi, 'pressure', 0, 0), 1), td(_fin(q.drop_pct) ? F.fmt(q.drop_pct, 2, 2) : DASH, 1), td(t.date), td(q.verdict ? RES[q.verdict] : 'no limit set', 0, q.verdict === 'fail' || q.verdict === 'rise')];
         })) : '<div>None entered.</div>');
         if (b.funcs.length) h += sec('Function tests', tbl(['Test', 'Result', 'Remark'], b.funcs.map(function (t) { return [td(t.name), td(RES[t.result] || NOT, 0, t.result === 'fail'), td(t.note)]; })));
         var tools = b.rows.map(function (r, i) { return { r: r, i: i }; }).filter(function (x) { return !_isPipe(x.r.kind) && (x.r.material || x.r.cert || x.r.rating_psi || x.r.dfto_in); });
@@ -797,7 +918,7 @@
     Object.assign(N, { VERSION: '1.0.0', MAX: MAX, STEPS: STEP_NAMES, SIDES: SIDES, ROLES: ROLES, NOTE: NOTE, iosPics: false,
         code: code, clean: clean, list: list, get: get, bench: bench, create: create, copy: copy, remove: remove, update: update, setRow: setRow, setConn: setConn, copyRange: copyRange, addItem: addItem, rowOp: rowOp, useMeasured: useMeasured,
         addTest: addTest, setTest: setTest, removeTest: _dropIn('tests'), addFunc: addFunc, setFunc: setFunc, removeFunc: _dropIn('funcs'), setSign: setSign, addPic: addPic, removePic: _dropIn('pics'),
-        conns: conns, drift: drift, test: test, sums: sums, steps: steps, stage: stage, serials: serials, nextRev: nextRev, canon: canon, fingerprint: fingerprint, release: release, revise: revise, released: released, verify: verify, qrText: qrText,
+        conns: conns, drift: drift, test: test, sums: sums, steps: steps, stage: stage, serials: serials, nextRev: nextRev, canon: canon, fingerprint: fingerprint, release: release, revise: revise, released: released, verify: verify, altered: altered, qrText: qrText,
         where: where, insert: insert, differs: differs, resync: resync, fromRows: fromRows, saveTemplate: saveTemplate, say: say, drawing: drawing, sheet: sheet, book: book, pipeText: _pipeText, pics: pics });
     N.setPic = function (M, id, pid, p) { return _edit(M, id, function (a) { var x = a.pics.filter(function (q) { return q.id === pid; })[0]; if (!x) return _fail('NO_ROW', 'That picture is not on the record any more.'); Object.assign(x, p, { id: pid }); Object.assign(a, clean(a)); }); };
 
