@@ -435,10 +435,11 @@
         if (c && c.op === 'stringTo' && c.args && _fin(c.args.md) && c.args.size_in == null && sid && P.errors[0] && P.errors[0].code === 'WOULD_CUT') _askCut(M, sid, c.args.md);
         else _paintAsk();
     }
-    function _askCut(M, sid, md) {
-        var S = _S(), r = S.op.setBottom(M, sid, md, { fmt: _F() }), ids = (!r.ok && r.error.code === 'WOULD_CUT' && Array.isArray(r.error.rows)) ? r.error.rows : null;
+    function _askCut(M, sid, md, res) {      // res: the refused result the caller will show when there is nothing to ask
+        var S = _S(), r = res || S.op.setBottom(M, sid, md, { fmt: _F() }), ids = (!r.ok && r.error.code === 'WOULD_CUT' && Array.isArray(r.error.rows)) ? r.error.rows : null;
         ST.cut = (ids && ids.length) ? { sid: sid, md: md, ids: ids, raw: ST.raw } : null;
-        if (ST.cut && !_cutDry(M, ST.cut).ok) ST.cut = null;      // what is left would still not fit: there is nothing to ask, the refusal stands
+        var dry = ST.cut ? _cutDry(M, ST.cut) : null;
+        if (dry && !dry.ok) { ST.cut = null; if (r.error) r.error.text = dry.error.text; }      // what is left would still not fit: nothing to ask, and this is the reason
         if (ST.cut) { ST.msg = null; _showMsg(); }                // the message of an earlier value is not about this question
         _paintAsk();
         return !!ST.cut;
@@ -474,7 +475,7 @@
         if (!s) return 'Pick a string first.';
         if (!q || q.cat !== 'length' || !_fin(q.v) || q.v < 0) return 'Give the depth as a number, with its unit if you like (' + (F.metric() ? 'm' : 'ft or m') + ').';
         var r = S.op.setBottom(M, sid, q.v, { fmt: F });
-        if (!r.ok && r.error.code === 'WOULD_CUT' && _askCut(M, sid, q.v)) return '';
+        if (!r.ok && r.error.code === 'WOULD_CUT' && _askCut(M, sid, q.v, r)) return '';
         return commit(r, 'Land ' + s.name + ' at ' + F.depth(q.v)) ? '' : ((ST.msg && ST.msg.text) || 'Nothing was changed.');
     }
     // the commands the page runs itself: select, a view, the zoom. They change nothing in the model, so they act at the first Enter
@@ -1496,7 +1497,7 @@
     }
     function _landR(r, sid, md) {
         var M = _M(), s = _str(M, sid);
-        if (!r.ok && r.error.code === 'WOULD_CUT' && _askCut(M, sid, md)) { _scrollAsk(); return; }
+        if (!r.ok && r.error.code === 'WOULD_CUT' && _askCut(M, sid, md, r)) { _scrollAsk(); return; }
         commit(r, 'Land ' + (s ? s.name : 'the string') + ' at ' + _F().depth(md));
     }
     function _scrollAsk() { var e = $('wsb_ask'); try { if (e && typeof e.scrollIntoView === 'function') e.scrollIntoView({ block: 'center' }); } catch (x) { /* a convenience */ } }
