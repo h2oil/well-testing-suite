@@ -311,11 +311,11 @@
         return !!(s && s.role === 'casing' && /float/.test(words) && !/collar/.test(words));
     }
     // Float equipment of a casing shoe track (plan section 17.2 (9), D-v as corrected at the wave-1 review): the catalogue entry's floatEq
-    // flag; without the flag, the collar symbol or the float / landing collar words. A pipe run never is.
+    // flag; a kind without a catalogue entry by the collar symbol or the float / landing collar words. A pipe run never is.
     function _isFloatEq(r) {
         if (!_isObj(r) || _isPipeRow(r)) return false;
         var e = _entry(r.kind);
-        if (e && typeof e.floatEq === 'boolean') return e.floatEq;
+        if (e) return e.floatEq === true;                                     // a known entry says so itself (a stop or stage collar does not)
         var sym = _symOf(r.kind) || r.kind, words = (String(r.kind) + ' ' + _kindName(r.kind)).toLowerCase();
         return sym === 'collar' || /float.?(collar|shoe)|landing.?collar/.test(words);
     }

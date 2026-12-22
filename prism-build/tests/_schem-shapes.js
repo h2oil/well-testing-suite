@@ -807,7 +807,7 @@ module.exports = Object.freeze({
   L1: {
     opNotes: ['PERF_LEFT', 'IMPORTED', 'KIND_SET'],
     noteKeys: { PERF_LEFT: ['ids'], IMPORTED: ['ids'], KIND_SET: ['ids'] },
-    // rule 2 and setBottom on a casing shoe track (header D-v as corrected; written by hand before the code). A case runs on a one-string
+    // rule 2 and setBottom on a casing shoe track (header D-v as corrected; the expected rows worked by hand from the rule). A case runs on a one-string
     // casing model (role casing, id 's1', rows 'r2', 'r3', … in order, pipe PIPE); rows [kind, len_ft]; 'collar' = a float collar. Expected
     // rows are the whole string; pushed = 0-based indexes into the expected rows: the union of the PUSHED notes' ids.
     SHOETRACK: {
