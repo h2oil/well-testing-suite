@@ -384,7 +384,9 @@
         el.style.display = '';
         ST.pv = true;
     }
-    function _env(M) { var F = _F(); return { metric: !!(F && F.metric()), sid: _sid(M), sel: ST.sel.slice(), ctx: _ctx(), fmt: F, mode: _mode(M), pageCmds: ['select', 'view', 'zoom'] }; }
+    function _env(M) { var F = _F(); return { metric: !!(F && F.metric()), sid: _sid(M), sel: ST.sel.slice(), ctx: _ctx(), fmt: F, mode: _mode(M), pageCmds: ['select', 'view', 'zoom'].concat(_sheetExt() ? ['export'] : []) }; }
+    // the export commands are offered while the sheet module is there and switched on (plan D12)
+    function _sheetExt() { var m = _X().sheet; return (m && m.slot && typeof m.exportAs === 'function') ? m : null; }
     // run(text): a dry run on the current model, shown in the preview list and held for the second Enter. Nothing is applied.
     function run(text) {
         var C = _C(), M = _M(), t = String(text == null ? '' : text);
@@ -483,6 +485,7 @@
     function _pageCmd(P) {
         var a = P.pageArg || {};
         if (P.page === 'select') { _setView('drawing'); _select(a.ids || []); if (ST.sel.length) _reveal(ST.sel[0]); return true; }
+        if (P.page === 'export') { var sh = _sheetExt(); return !!sh && sh.exportAs(a.kind, api()) !== false; }
         if (P.page === 'zoom') {
             _setView('drawing');
             if (a.zoom === 'in') _zoomStep(1); else if (a.zoom === 'out') _zoomStep(-1); else if (a.zoom === 'fit') { ST.fit = true; _paint('zoom'); } else if (_fin(a.pct)) _zoomTo(a.pct / 100);
@@ -525,7 +528,7 @@
         if (text.trim() === '') { _clearPreview(); ST.pend = null; _flash('Type what to add or change, for example: packer at 2500 m.', 'info'); return false; }
         if (ST.pend && ST.pend.text === text) return _apply(text);
         var P = run(text);
-        if (P.ok && (now ? !P.ask : (P.page === 'select' || P.page === 'view' || P.page === 'zoom'))) return _apply(text, now === true);
+        if (P.ok && (now ? !P.ask : (P.page === 'select' || P.page === 'view' || P.page === 'zoom' || P.page === 'export'))) return _apply(text, now === true);
         return false;
     }
     function _cmdClear() { ST.cut = null; ST.histAt = -1; _paintAsk(); var inp = $('wsb_cmd'); if (inp) inp.value = ''; ST.pend = null; _clearPreview(); ST.msg = null; _showMsg(); }

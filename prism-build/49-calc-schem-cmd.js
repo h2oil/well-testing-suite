@@ -717,6 +717,9 @@
         var m;
         if (lc === 'undo' || lc === 'redo') return _cmd(lc, {});
         if ((m = /^(?:show |open |go to |switch to )?(?:the )?(drawing|tally|sheet|assemblies|assembly records)(?: view| page| tab)?$/.exec(lc))) return _pageCmd('view', { view: m[1] === 'assembly records' ? 'assemblies' : m[1] });
+        // files and printing: the kinds are those of WTS_schem_ext.sheet.exportAs
+        if (/^print(?: the)?(?: drawing)?(?: sheets?)?$/.test(lc)) return _pageCmd('export', { kind: 'print' });
+        if ((m = /^(?:export|save)(?: as)?(?: an?)? (pdf|png|workbook|xlsx|csv)(?: file)?$/.exec(lc))) return _pageCmd('export', { kind: m[1] === 'xlsx' ? 'workbook' : m[1] });
         if ((m = /^zoom (in|out)$/.exec(lc))) return _pageCmd('zoom', { zoom: m[1] });
         if ((m = /^zoom (?:to )?(\d{1,3}) ?%$/.exec(lc))) {
             var p = +m[1];
@@ -2504,10 +2507,10 @@
     };
     EXEC.page = function (X, a, c) {
         var pc = Array.isArray(X.env.pageCmds) ? X.env.pageCmds : [];
-        var how = { view: 'with the view buttons above the drawing', zoom: 'with the zoom buttons of the toolbar' }[a.what] || 'on the page';
+        var how = { view: 'with the view buttons above the drawing', zoom: 'with the zoom buttons of the toolbar', export: 'in the File menu' }[a.what] || 'on the page';
         if (pc.indexOf(a.what) === -1) return X.fail('UNKNOWN_VERB', 'The command box cannot do that here: do it ' + how + '.');
         X.page = a.what; X.pageArg = a.arg || {};
-        X.say('do', a.what === 'view' ? 'Show the ' + a.arg.view + '.' : (a.arg.zoom === 'fit' ? 'Show the whole well.' : a.arg.zoom === 'pct' ? 'Zoom to ' + a.arg.pct + ' %.' : 'Zoom ' + a.arg.zoom + '.'));
+        X.say('do', a.what === 'export' ? { pdf: 'Save the drawing sheet as a PDF.', png: 'Save the drawing sheet as a PNG picture.', workbook: 'Save the tally workbook.', csv: 'Save the tally as a CSV file.', print: 'Print the drawing sheet.' }[a.arg.kind] : a.what === 'view' ? 'Show the ' + a.arg.view + '.' : (a.arg.zoom === 'fit' ? 'Show the whole well.' : a.arg.zoom === 'pct' ? 'Zoom to ' + a.arg.pct + ' %.' : 'Zoom ' + a.arg.zoom + '.'));
         return true;
     };
 
