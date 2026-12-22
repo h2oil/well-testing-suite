@@ -745,3 +745,19 @@ Two drawing views, switched in the toolbar (`M.view.mode: 'simple' | 'true'`, de
   can include either or both (sheet option). The survey editor (paste MD / inclination / azimuth, import from Well
   Performance) is part of Well data (wave 2, P3); the True-view renderer is a wave-2 lane (49-calc-schem-true.js,
   `WTS_schem_draw.trueView(M, ctx, o)`).
+
+## 18. Release 6.0 plan (2026-12-22)
+
+Contract additions for the two views: `M.survey: null | { rows:[{ md_ft, inc_deg, azi_deg }], source:'typed'|'pasted'|'wellperf' }`
+(≤ 2,000 rows, MD increasing, normalize reports repairs) and `M.view.mode: 'simple'|'true'`, `M.view.planInset: bool`,
+added to the model at the wave-1 merge. `ctx` gains `path` = `ctxFromSurvey(...)` output: `{ tvdAt(md), incAt(md), at(md) → { tvd, n, e,
+inc, azi, dep } }`. `trueView(M, ctx, o)` returns the same shape as `svg()` plus `mdAt(x, y)` for picking.
+
+1. **Wave 1 merge** — L2, L1, L3a, L5 into `wsb/int`; model additions above; cross-lane fixes; XS5 passes.
+2. **Wave 2 page lanes** — P1 shell and canvas (incl. the Simple | True switch), P2 library and row panel, P3 tally and well
+   data (incl. the survey editor), P4 sheet and exports (sheet option: Simple, True or both), P5 assembly records,
+   TV True view (`49-calc-schem-true.js`; starts ahead of the others, it is a new file).
+3. **Integration review** — code, real browser (1440 px, 390 px, iOS styling), GUI sweep; fixes; D12 for anything that fails.
+4. **Help** — guide, tasks, screenshots; caps by measured need, recorded.
+5. **Release** — notes v6.0, MARKETING_VERSION / VERSION_BASE 6.0, PROJECT-NOTES, CLAUDE.md, perf baseline (own commit), full gates,
+   merge to master / Dev / dev-87qwkg, deploy, live check, CI and iOS archive check.
