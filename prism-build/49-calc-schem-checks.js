@@ -46,7 +46,8 @@
 //   ctxFromSurvey(rows) → {ok, kind:'mc'|'tvd'|'vertical', tvdAt(md) | null, incAt(md) | null, tdMd, warnings}
 //   rev.next(M) · rev.issue(M, {rev, status, desc, by, date}, o) · rev.diff(M) → {since, added, changed, removed, n, items}
 //   rev.restore(M, rev) · rev.journal(M, rev) → {kind:'well', route:'schematic', text}      REV_STATUS, SNAP_KEEP (3)
-//   wp.importFrom(M, wpModel, o) → op result (strings replaced; note IMPORTED)   wp.exportTo(M, o) → {ok, patch:{strings}, said:[texts]}
+//   wp.importFrom(M, wpModel, o) → op result (every string replaced, tools included; note IMPORTED). A casing row that starts at a tubing
+//     shoe (the well model lists the flow path) with no casing of its size above it is read as casing from the surface   wp.exportTo(M, o) → {ok, patch:{strings}, said:[texts]}
 //   op.spaceOut(M, sid, md, pups, o)  ·  op.setSurface(M, surface | null)
 //   FIT_TIGHT_IN 0.125   STEEL_PPG 65.5   CHECK_CODES   CHECK_SEV   VERDICTS   VERDICT_WORDS
 //   Three WTS_methods rows, status 'assumption' (plan D8): buoyed weight, fit verdict thresholds, protector count rule.
@@ -858,18 +859,28 @@
         var casRows = rows.filter(function (r) { return r.kind === 'casing' || r.kind === 'liner'; }).sort(function (a, b) { return a.topMd - b.topMd; });
         var groups = [];
         tubRows.forEach(function (r) { var g = groups[groups.length - 1]; if (g && Math.abs(g[g.length - 1].botMd - r.topMd) <= 0.5) g.push(r); else groups.push([r]); });
-        var surf = casRows.filter(function (r) { return r.topMd <= 0.5 && r.kind === 'casing'; }).sort(function (a, b) { return b.od - a.od; });
+        // the well model lists the flow path: tubing from the surface, then the casing only below the tubing shoe. A casing row (not a liner)
+        // that starts where a tubing string ends, with no casing of its size above it, is the production casing from the surface
+        var tubBots = groups.map(function (g) { return g[g.length - 1].botMd; });
+        var top = casRows.map(function (r) {
+            if (r.kind !== 'casing' || r.topMd <= 0.5 || !tubBots.some(function (b) { return Math.abs(b - r.topMd) <= 0.5; })) return r.topMd;
+            var above = casRows.some(function (q) { return q !== r && Math.abs(q.od - r.od) <= 0.002 && q.topMd < r.topMd - 0.5; });
+            return above ? r.topMd : 0;
+        });
+        function topOf(r) { return top[casRows.indexOf(r)]; }
+        var surf = casRows.filter(function (r) { return topOf(r) <= 0.5 && r.kind === 'casing'; }).sort(function (a, b) { return b.od - a.od; });
         function kindOf(r) {
-            if (r.kind === 'liner' || r.topMd > 0.5) return 'liner';
+            if (r.kind === 'liner' || topOf(r) > 0.5) return 'liner';
             var i = surf.indexOf(r), n = surf.length;
             if (n <= 3) return CASING_ORDER_KINDS[n - 1][i];
             return i === 0 ? 'conductor' : (i === n - 1 ? 'production' : (i === 1 ? 'surface' : 'intermediate'));
         }
         function addOne(spec0, rspec) { if (err) return; var r = S.op.addString(W, rspec); if (!r.ok) { err = r; return; } W = r.M; made.push(r.sel[0]); }
         casRows.forEach(function (r) {
-            var k = kindOf(r), sp = spec(r);
-            addOne(sp, { role: 'casing', kind: k, top_ft: r.topMd, pipe: sp, bot_ft: r.botMd });
-            said.push(_size(F, r.od) + ' ' + (k === 'liner' ? 'liner' : 'casing') + ' ' + _dep(F, r.topMd) + ' to ' + _dep(F, r.botMd) + (r.kind === 'casing' && r.topMd > 0.5 ? ' (a casing interval below the surface, read as a liner)' : ''));
+            var k = kindOf(r), sp = spec(r), t = topOf(r);
+            addOne(sp, { role: 'casing', kind: k, top_ft: t, pipe: sp, bot_ft: r.botMd });
+            said.push(_size(F, r.od) + ' ' + (k === 'liner' ? 'liner' : 'casing') + ' ' + _dep(F, t) + ' to ' + _dep(F, r.botMd) +
+                (t !== r.topMd ? ' (listed from the tubing shoe at ' + _dep(F, r.topMd) + ': read as casing from the surface)' : (r.kind === 'casing' && r.topMd > 0.5 ? ' (a casing interval below the surface, read as a liner)' : '')));
         });
         groups.forEach(function (g) {
             var sp = spec(g[0]);
