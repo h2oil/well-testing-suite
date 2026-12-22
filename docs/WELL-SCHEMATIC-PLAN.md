@@ -727,3 +727,21 @@ The engine, the command box and the page now follow §4.3 v2. The fixture header
 - `normalize` reports every repair as a fix (plug or formation bottoms not below their tops, invalid perforation status, negative shot
   density or phasing, invalid line side, clamp or channel); nothing is changed without a fix entry (lane L1).
 - The integration-only test XS5 fails until every wave-1 lane has landed: `wsb/int` reaches Dev / master only after the wave-1 merge.
+
+### 17.3 Owner request (2026-12-22): Simple view and True view
+
+Two drawing views, switched in the toolbar (`M.view.mode: 'simple' | 'true'`, default `'simple'`):
+
+- **Simple** — the schematic as built so far: a vertical section, shortened pipe intervals with break marks, symbols at
+  legible sizes, MD (and optionally TVD) rulers.
+- **True** — the well drawn along its real path: the vertical section (horizontal displacement against TVD, equal scales) from
+  the survey through `WTS_wellbore.surveyMC` / minimum curvature (survey from the schematic's own `M.survey`, else imported from
+  the Well Performance model), each casing, open hole, cement, tubing and tool placed at its MD along the curve, drawn to scale
+  lengthwise (no break marks), with an exaggeration factor for diameters (shown on the drawing), kick-off / build / hold / drop
+  annotations, inclination labels, TVD and departure axes, an optional plan-view inset (north / east), formation tops as
+  horizontal TVD bands, and tool symbols as compact markers along the path with the same labels and selection as Simple.
+  A vertical well in True view is a straight, to-scale stick. No survey → True view says so and draws vertical.
+- Both views come from the same model and selection; typed commands and edits work in both; reports and the drawing sheet
+  can include either or both (sheet option). The survey editor (paste MD / inclination / azimuth, import from Well
+  Performance) is part of Well data (wave 2, P3); the True-view renderer is a wave-2 lane (49-calc-schem-true.js,
+  `WTS_schem_draw.trueView(M, ctx, o)`).
