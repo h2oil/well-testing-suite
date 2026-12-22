@@ -288,14 +288,16 @@
         Object.keys(FLUIDS_DEF).forEach(function (k) { if (k !== 'backup' && flIn[k] != null && flIn[k] !== '' && _num(flIn[k]) !== fl[k]) warnings.push(_w('FLUID_DEFAULTED', 'Fluid input ' + k + ' (' + String(flIn[k]).slice(0, 12) + ') is out of range: the default ' + FLUIDS_DEF[k] + ' is used.')); });
         var use = Array.isArray(opts.use) ? opts.use : (Array.isArray(L.use) ? L.use : CASE_IDS);
         use = CASE_IDS.filter(function (k) { return use.indexOf(k) !== -1; });
-        var S = _strings(M), pipes = [];
-        S.forEach(function (s, i) { var P = pipeFor(M, i); if (P && P.rating && P.rating.ok && _fin(P.botMd) && P.botMd > P.topMd) pipes.push(P); else warnings.push(_w('STRING_SKIPPED', 'String ' + (i + 1) + ' (' + (s.kind || 'string') + ') has no usable OD / ID / depths and is not checked.')); });
+        // a string inside the tubing is no part of the production tubing: it is left out here and said (WTS_wp_well.innerTubing; [] for every other well)
+        var S = _strings(M), pipes = [], inn = G.WTS_wp_well && typeof G.WTS_wp_well.innerTubing === 'function' ? G.WTS_wp_well.innerTubing(S) : [];
+        if (inn.length) warnings.push(_w('INNER_STRING', 'The inner string is not load-checked.'));
+        S.forEach(function (s, i) { if (inn.indexOf(i) !== -1) return; var P = pipeFor(M, i); if (P && P.rating && P.rating.ok && _fin(P.botMd) && P.botMd > P.topMd) pipes.push(P); else warnings.push(_w('STRING_SKIPPED', 'String ' + (i + 1) + ' (' + (s.kind || 'string') + ') has no usable OD / ID / depths and is not checked.')); });
         pipes.forEach(function (P) { if (P.weightSource === 'area') warnings.push(_w('WEIGHT_FROM_AREA', 'String ' + (P.idx + 1) + ': no catalogue row with this OD and ID — the weight is the plain-end steel weight ' + (Math.round(P.lbft * 100) / 100) + ' lb/ft.')); });
         var tubs = pipes.filter(function (P) { return P.kind === 'tubing'; });
         // packer: integrity.packer.md, else the gas-lift packer of the model, else the tubing shoe
         var pk = _isObj(I.packer) ? _num(I.packer.md) : null, pkSrc = 'integrity';
         if (!(pk > 0)) { var gl = M.lift && M.lift.gl; pk = gl ? _num(gl.packerMd) : null; pkSrc = 'lift.gl.packerMd'; }
-        if (!(pk > 0)) { pk = W.nodes && W.nodes.tubingShoeMd; pkSrc = 'tubingShoe'; if (pk > 0) warnings.push(_w('PACKER_AT_SHOE', 'No packer depth: the tubing shoe (' + Math.round(pk) + ' ft MD) is taken as the packer.')); }
+        if (!(pk > 0)) { pk = inn.length ? tubs.reduce(function (m, P) { return Math.max(m, P.botMd); }, 0) : W.nodes && W.nodes.tubingShoeMd; pkSrc = 'tubingShoe'; if (pk > 0) warnings.push(_w('PACKER_AT_SHOE', 'No packer depth: the tubing shoe (' + Math.round(pk) + ' ft MD) is taken as the packer.')); }
         var toc = _num(L.tocMd), evacTo = _num(L.evacTo_ft);
         var gpk = 0.052 * fl.packer_ppg, gm = 0.052 * fl.mudBehind_ppg, gGas = fl.gas_psift, gOil = fl.oil_psift;
         var prPsig = M.res && _fin(_num(M.res.pr)) ? _num(M.res.pr) - PATM : null, midTvd = W.nodes ? W.nodes.midPerfTvd : null;
