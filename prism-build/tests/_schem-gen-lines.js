@@ -457,7 +457,7 @@ function compare(A, B, c, h) {
         if (e.rel) { const R = e.rel, k = R.up ? [R.top - R.d - (t.bot - t.top), R.top - R.d] : [R.bot + R.d, R.top + R.d]; return Math.min(...k.map((v) => Math.abs(v - t.top))); }
         return Math.abs((e.edge === 'bot' ? t.bot : (e.edge === 'mid' ? (t.top + t.bot) / 2 : t.top)) - e.md);
       };
-      let q = best(newT, (t) => (e.k.indexOf(t.kind) >= 0 ? at(t) : Infinity));
+      const is = (t) => (e.k.indexOf(t.kind) >= 0 ? at(t) : Infinity); let q = best(newT, (t) => (is(t) <= 0.05 ? is(t) : Infinity)) || best(newT, is, 1) || best(newT, is);
       if (!q) { const mv = Object.values(B.tools).filter((t) => A.tools[t.id] && !near(A.tools[t.id].top, t.top) && e.k.indexOf(t.kind) >= 0 && !used[t.id])[0]; if (mv) { q = { x: mv, s: at(mv) }; ok(mv.id, 'top'); } }
       if (!q) q = best(newT, (t) => 1e6 + at(t), 1);
       if (!q) { const i = best(newI, (x) => Math.abs(x.top - (e.md || 0)), 1); if (i) { used[i.x.id] = 1; ok(i.x.id, 'new'); add('kind', 'a ' + e.k[0] + ' is stored as a ' + i.x.t, e.k[0], i.x.t + ' ' + i.x.name + ' at ' + i.x.top); return; } add('dropped', 'no ' + e.k[0] + ' was added', e.md, null); return; }
@@ -554,12 +554,15 @@ function compare(A, B, c, h) {
 // ── what the page said: a question, or a note that names the doubtful reading ──
 // notes that say what always happens to the rows, not that a reading is doubtful
 const ROUTINE = /is a placeholder|pipe run was split|pipe runs? of the same pipe became one|gave [\d,.]+ (?:ft|m) so the rows below keep|took up [\d,.]+|so the rows below keep their depths/;
+// notes that name what moved as a result: they excuse a row that moved, not a wrong reading of what was typed
+const RESULT = /moved (?:down|up) by|was extended with|slid (?:down|up) by|now ends at/;
 const numsIn = (t) => (String(t).match(/\d[\d,]*(?:\.\d+)?/g) || []).map((x) => +x.replace(/,/g, ''));
 function covered(m, lines, c) {
   const u = c.metric ? FT : 1, says = lines.filter((l) => l.kind === 'ask' || (l.kind === 'note' && !ROUTINE.test(l.text)));
   if (!says.length) return null;
   const vals = [m.want, m.got].filter((v) => typeof v === 'number'), words = norm([typeof m.got === 'string' ? m.got : '', typeof m.want === 'string' ? m.want : ''].join(' ')).split(' ').filter((w) => w.length > 3);
   return says.filter((l) => {
+    if (RESULT.test(l.text) && (m.cls !== 'extra' || /nobody asked for$/.test(m.what))) return false;
     if (/is read in (?:milli|inch)/.test(l.text) && typeof m.got === 'number' && m.want && (Math.abs(m.got * 25.4 / m.want - 1) < 0.01 || Math.abs(m.got / m.want / 25.4 - 1) < 0.01)) return true;
     if (/No unit was given/.test(l.text)) return m.ratio && (Math.abs(m.ratio - 1 / FT) < 0.01 || Math.abs(m.ratio - FT) < 0.003);
     const N = numsIn(l.text); if (vals.some((v) => v && N.some((n) => Math.abs(n - v * (m.cls === 'value' ? 1 : u)) < 0.011 || Math.abs(n - v) < 0.011))) return true;
