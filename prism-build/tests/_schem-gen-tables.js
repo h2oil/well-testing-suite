@@ -12,7 +12,8 @@
 //                          refused  nothing can be stored: the button is off, or a red line stands there
 //                          warned   something stored differs, and a warning line or a second press names that value
 //                          noted    something stored differs, and only a grey note names it (no press that confirms the reading)
-//                          silent   something stored differs, and nothing says so
+//                          dropped  a value of the text is not stored (blank), and nothing says so
+//                          silent   something stored is wrong, and nothing says so
 //
 // The truth is what the PRINTED numbers say (rounded first, summed after), never the well they came from. Every case can be decided by a person from its text
 // alone; the one exception is f.foreign (no unit anywhere and a sheet in the other system), which is reported under a name of its own.
@@ -217,7 +218,8 @@ function table(seed, f, cols, rows, o) {
     if (f.unitAt === 'title') t.push(R.of(['All depths in ', 'Depths and lengths in ']) + (f.sys === 'm' ? 'metres' : 'feet') + (o.dia ? ', diameters in ' + (f.dia === 'mm' ? 'mm' : 'inches') + ', weights in ' + f.wtu : ''));
     text = t.join('\n') + '\n' + text;
   }
-  return { text: text, cols: C.map((c) => c.d || c.key) };
+  const heads = {}; if (!f.nohead) C.forEach((c) => { heads[c.d ? 'd:' + c.d : c.key] = c.head; });      // the heading of each column as it stands in the table, without its unit
+  return { text: text, cols: C.map((c) => c.d || c.key), heads: heads };
 }
 const canon = (f) => (f.sys === 'm' ? 1 / FT : 1);      // a depth of the sheet in feet
 
@@ -268,13 +270,13 @@ function mkTally(seed, f) {
   P.forEach((r, i) => { r.i = i + 1; cum = rd(cum + r.len, 2); r.cum = cum; });
   const T = table(seed, f, C, P, { total: { len: cum, n: P.reduce((a, r) => a + r.n, 0) }, what: f.str === 'casing' ? 'casing tally' : f.str === 'liner' ? 'liner tally' : f.str === 'dst' ? 'test string' : 'tubing tally', dia: true });
   const S = strTruth(f, W); if (f.str === 'liner' && !S.topStated) S.askTop = W.top * canon(f);
-  return { text: T.text, cols: T.cols, truth: { strings: [S] } };
+  return { text: T.text, cols: T.cols, heads: T.heads, truth: { strings: [S] } };
 }
 function mkStack(seed, f) {      // two strings one under the other, each under a line with its name
   const g = Object.assign({}, f, { str: 'casing', dist: [] , start: 0, depths: f.depths }), h = Object.assign({}, g, { str: 'tubing' }), A = rowsOf(seed, g), B = rowsOf(seed + 1, h), C = tallyCols(seed, g), rows = [{ t: 'Casing string' }].concat(A.rows, [{ t: 'Tubing string' }], B.rows);
   rows.forEach((r, i) => { r.i = i + 1; r.cum = r.bot; });
   const T = table(seed, Object.assign({}, g), C.map((c) => Object.assign({}, c, { get: (r) => (r.t ? (c.key === 'name' ? r.t : '') : c.get(r)) })), rows, { what: 'tally', dia: true });
-  return { text: T.text, cols: T.cols, truth: { strings: [strTruth(g, A), strTruth(h, B)] } };
+  return { text: T.text, cols: T.cols, heads: T.heads, truth: { strings: [strTruth(g, A), strTruth(h, B)] } };
 }
 function mkProg(seed, f) {      // a casing programme: one row per string
   const R = rng(seed + ':prog'), k = canon(f), m = f.sys === 'm', D = (a, b) => rd(R.num(a, b) * (m ? FT : 1), 0), rows = [
@@ -289,7 +291,7 @@ function mkProg(seed, f) {      // a casing programme: one row per string
   f.dist.forEach((q) => { const c = { d: q, get: X[q] }; if (q === 'no') C.unshift(Object.assign(c, { lead: true })); else C.push(c); });
   if (R.p(0.3)) rows.reverse();
   const T = table(seed, f, C, rows, { what: 'casing programme', dia: true });
-  return { text: T.text, cols: T.cols, truth: { strings: rows.map((r) => ({ role: 'casing', topStated: true, top: r.top * k, toc: withToc ? r.toc * k : null, hole: withHole ? r.hole : null, items: [{ k: 'casing', name: r.name, pipe: true, len: (r.bot - r.top) * k, od: r.od, od0: r.od, id: null, id0: null, wt: r.wt, wt0: r.wt, n: null }] })) } };
+  return { text: T.text, cols: T.cols, heads: T.heads, truth: { strings: rows.map((r) => ({ role: 'casing', topStated: true, top: r.top * k, toc: withToc ? r.toc * k : null, hole: withHole ? r.hole : null, items: [{ k: 'casing', name: r.name, pipe: true, len: (r.bot - r.top) * k, od: r.od, od0: r.od, id: null, id0: null, wt: r.wt, wt0: r.wt, n: null }] })) } };
 }
 function mkSurvey(seed, f) {
   const R = rng(seed + ':sv' + f.sys), k = canon(f), m = f.sys === 'm', st = [], n = R.int(8, 34), step = m ? 30 : 100, kop = rd(R.num(1000, 4000) * (m ? FT : 1) / step, 0) * step, az0 = R.num(5, 355), hold = R.num(12, 88); let md = kop, inc = 0, azi = az0;
@@ -302,7 +304,7 @@ function mkSurvey(seed, f) {
   f.dist.forEach((q) => { const c = { d: q, get: X[q] }; if (q === 'no' || q === 'date') C.unshift(Object.assign(c, { lead: true })); else C.push(c); });
   // the angle unit is written as deg where units are written at all
   const T = table(seed, f, C, st, { what: 'directional survey' });
-  return { text: T.text.replace(/\(°\)/g, '(deg)'), cols: T.cols, truth: { survey: st.map((s) => ({ md: s.md * k, inc: s.inc, azi: f.quad ? s.azi : s.azi })) } };
+  return { text: T.text.replace(/\(°\)/g, '(deg)'), cols: T.cols, heads: T.heads, truth: { survey: st.map((s) => ({ md: s.md * k, inc: s.inc, azi: f.quad ? s.azi : s.azi })) } };
 }
 const LAYERS = ['Upper shale', 'Red marl', 'Base chalk', 'Main sand', 'Lower sand', 'Grey limestone', 'Top salt', 'Anhydrite', 'Brown shale', 'Deep sand', 'Basement', 'Middle sandstone', 'Coal seam', 'Dolomite'];
 const NUMBERED = ['Sand 3', 'Zone A2', 'H40', 'Unit 200', 'Sand 12', 'Layer 4B', 'J2 sand', 'Zone 1', 'S-7', 'Reservoir 2 upper'];
@@ -316,7 +318,7 @@ function mkTops(seed, f) {
   if (tvdOnly) HEAD.tvd1 = ['Top TVD', 'TVD', 'TVD top'];
   f.dist.forEach((q) => { const c = { d: q, get: X[q] }; if (q === 'no') C.unshift(Object.assign(c, { lead: true })); else C.splice(rng(seed + ':at' + q).p(0.5) ? C.length : Math.max(1, C.length - 1), 0, c); });
   const T = table(seed, f, C, f.up ? out.slice().reverse() : out, { what: 'formation tops' });
-  return { text: T.text, cols: T.cols, truth: { tops: out.map((t) => ({ name: t.name, top: tvdOnly ? null : t.top * k, tvd: tvdOnly ? t.top * k : null, bot: f.base ? t.bot * k : null })) } };
+  return { text: T.text, cols: T.cols, heads: T.heads, truth: { tops: out.map((t) => ({ name: t.name, top: tvdOnly ? null : t.top * k, tvd: tvdOnly ? t.top * k : null, bot: f.base ? t.bot * k : null })) } };
 }
 function mkJoints(seed, f) {
   const R = rng(seed + ':jt'), k = canon(f), jl = f.sys === 'm' ? 9.45 : 31, n = R.int(4, 45), J = []; let cum = 0;
@@ -324,7 +326,7 @@ function mkJoints(seed, f) {
   const C = [{ key: 'jno', lead: true, get: (r) => r.i }, { key: 'jlen', unit: 'dep', get: (r) => prn(r.len, 2, f) }], X = { cum: (r) => prn(r.cum, 2, f), rem: (r) => (r.i === 3 ? 'pup 2' : ''), date: () => '14/03/2026', drift: () => (f.dia === 'mm' ? prn(72.8, 1, f) : prn(2.867, 3, f)) };
   f.dist.forEach((q) => C.push({ d: q, get: X[q] })); if (f.nohead && R.p(0.6)) C.shift();
   const T = table(seed, f, C, J, { total: { len: cum }, nameKey: 'jno', what: 'joint list' });
-  return { text: T.text, cols: T.cols, truth: { joints: J.map((r) => r.len * k) } };
+  return { text: T.text, cols: T.cols, heads: T.heads, truth: { joints: J.map((r) => r.len * k) } };
 }
 
 // ── the page ────────────────────────────────────────────────────────────────────────────────────────────────
@@ -478,14 +480,23 @@ const SPEAKS = { depth: /depth|length|feet|metres|\bunit\b|shallower|deeper|star
 // does this line of the page name this difference? A statement about a unit covers a value that is wrong by that unit; a column that was left out covers a value
 // that is missing; a line about one row, or about the pipe that a replaced string had, says nothing of another row
 const RATIOS = { depth: [FT], base: [FT], od: [IN], id: [IN], hole: [IN], wt: [KGM], toc: [FT] };
-function excuses(text, d) {
-  const topic = d.topic.replace(/-(lost|made)$/, ''), lost = /-lost$/.test(d.topic), re = SPEAKS[topic], a = parseFloat(d.stored), b = parseFloat(d.truth), t = text.replace(/^\W+/, '');
-  if (/^The pasted pipe is/.test(t)) return topic === 'strings';
-  if (/read with a decimal (?:point|comma)/.test(t)) return !lost && [1000, 0.001].some((q) => Math.abs(a / b / q - 1) < 0.02);
-  if (/^(?:No (?:depth )?unit|The (?:lengths|sizes|depths|weights) are read in)/.test(t)) return !lost && re.test(t.replace(/^The depths|^No depth/, 'depth')) && (RATIOS[topic] || []).some((k) => [k, 1 / k].some((q) => Math.abs(a / b / q - 1) < 0.02));
-  const col = /^The columns? ["\u201c]([^"\u201d]*)["\u201d] w(?:as|ere) left out/.exec(t); if (col) return (lost && re.test(col[1])) || (d.what === 'top of the string' && /top|depth|from|interval|bottom|btm|base|\bto\b/i.test(col[1]) && !/TVD/i.test(col[1]));
-  if (lost && !/left out|blank|missing|not read|not known|no (?:size|weight|OD|ID)/i.test(t)) return false;
-  const row = / for "([^"]+)"/.exec(t.replace(/(\d)"/g, '$1')), me = /\(([^()]+)\)/.exec(d.what); if (row && me && !low(row[1]).includes(low(me[1]))) return false;
+const COLS = { od: ['od'], id: ['id'], wt: ['wt'], count: ['n'], depth: ['len', 'top', 'bot', 'range', 'ftop', 'tvd1', 'md', 'jlen'], base: ['fbot'], toc: ['toc'], hole: ['hole'], inc: ['inc'], azi: ['azi'] };
+function excuses(text, d, c) {
+  const topic = d.topic.replace(/-(lost|made)$/, ''), lost = /-lost$/.test(d.topic), re = SPEAKS[topic], a = parseFloat(d.stored), b = parseFloat(d.truth), t = text.replace(/^\W+/, ''), ratio = (l, tol) => l.some((k) => [k, 1 / k].some((q) => Math.abs(a / b / q - 1) < (tol || 0.02)));
+  if (/^(?:The pasted pipe is|Press again)/.test(t)) return topic === 'strings';
+  if (/read with a decimal (?:point|comma)/.test(t)) return !lost && ratio([1000]);
+  if (/^(?:No (?:depth )?unit|The (?:lengths|sizes|depths|weights) are read in)/.test(t)) return !lost && re.test(t.replace(/^The depths|^No depth/, 'depth')) && ratio(RATIOS[topic] || []);
+  // what was left out is named by its heading: it covers the values of that very column and no others
+  const col = /^The columns? ["\u201c](.*?)["\u201d]? was left out/.exec(t) || /\(?left out: ([^)]*)\)?/i.exec(t); if (col) { const mine = (COLS[topic] || []).map((k) => c.heads && c.heads[k]).filter(Boolean).filter((h) => (col[1] + ',').toLowerCase().split(/,\s*/).concat([col[1].toLowerCase()]).some((q) => q === h.toLowerCase() || new RegExp('^' + h.toLowerCase().replace(/[.*+?^${}()|[\]\\\/]/g, '\\$&') + '[ ,]*[\\[(]?').test(q))); return mine.length > 0 && (lost || topic === 'depth'); }
+  if (/gives .* for /.test(t) && /the size in its name/.test(t)) { const row = / for "([^"]+)"/.exec(t.replace(/(\d)"/g, '$1')), me = /\(([^()]+)\)/.exec(d.what); return topic === 'od' && !!row && !!me && low(row[1]).includes(low(me[1])); }
+  // where the string starts, and that everything is shifted by one amount
+  if (/^(?:Every pasted depth is|The first depth of the tally)/.test(t)) return d.what === 'top of the string';
+  // the order of the rows says nothing of a length
+  if (/turned round/.test(t)) return topic === 'depth' && /^place of/.test(d.what);
+  if (topic === 'depth' && c.truth.strings) return /do(?:es)? not fit|differs? from the sum/.test(t);
+  if (/^There is no azimuth|have no azimuth/.test(t)) return topic === 'azi';
+  if (/true vertical depths/.test(t)) return false;
+  if (lost) return /blank|missing|not read|not known|has no /i.test(t) && re.test(t);
   return re.test(t);
 }
 function judge(app, c, o) {
@@ -496,9 +507,9 @@ function judge(app, c, o) {
   const again = D.asked.filter((x) => /^Press again/.test(x)).map((x) => ({ kind: 'press', text: x }));
   const all = D.lines.concat(again).filter((l) => l.kind !== 'cap' && l.kind !== 'ok' && !/^pv-do/.test(l.kind));
   out.diffs = compare(app, c, D).map((d) => {
-    const L = all.filter((l) => excuses(l.text, d)); d.tier = L.some((l) => /warn|bad|press/.test(l.kind)) ? 'warned' : L.length ? 'noted' : 'silent'; if (L.length) d.by = (L.filter((l) => /warn|bad|press/.test(l.kind))[0] || L[0]).text; return d;
+    const L = all.filter((l) => excuses(l.text, d, c)); d.tier = L.some((l) => /warn|bad|press/.test(l.kind)) ? 'warned' : L.length ? 'noted' : 'silent'; if (L.length) d.by = (L.filter((l) => /warn|bad|press/.test(l.kind))[0] || L[0]).text; return d;
   });
-  const has = (t) => out.diffs.some((d) => d.tier === t); out.outcome = has('silent') ? 'silent' : has('noted') ? 'noted' : has('warned') ? 'warned' : 'right';
+  const has = (t) => out.diffs.some((d) => d.tier === t); const S = out.diffs.filter((d) => d.tier === 'silent'); out.outcome = S.length ? (S.every((d) => /-lost$/.test(d.topic)) ? 'dropped' : 'silent') : has('noted') ? 'noted' : has('warned') ? 'warned' : 'right';
   return out;
 }
 
