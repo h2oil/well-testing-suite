@@ -1044,6 +1044,38 @@ The checks of a well with 2 x 400 rows were about ten times slower than needed: 
 **Limits that stay.** Ditto marks, joints under a blank name, "Joint 1, 2, 3" as names and a tally that has only one depth per item still have to be edited by hand (type2-13): the page says which line, and stores nothing. A list of tops with spaces as thousands marks is asked about line by line. Two casings typed without a kind stay
 "production casing" until a kind is given. A dismissed check comes back when the item is renamed, because its text changes.
 
+**Fourth pass (2026-12-23): type3-1 to -12, flow3-1 to -9, model3-1 to -6.** Tests: `schem-release4.test.js` RX1 to RX10, and the changed cases in `schem-inner-words` (INY4, the
+new text of a weight that is not listed) and `schem-inner-identity` (INN9: the hand-off of three record wells, see model3-3 and -6).
+
+| Finding | What it does now | Test |
+|---|---|---|
+| type3-1 | **"ITEM at D above REF" is a question** when D can be the depth as well as the distance: both lines are given, each one reads, nothing is done. The same for move, raise and lower, for "to D above REF" of the tubing and for the top or the end of a string inside the tubing (its distance is offered as a depth). The rule: D is on the stated side of REF, and for "above" more than a fifth of the depth of REF; "at 50 ft above the packer" and "200 m above the shoe" stay distances. Without at, to or @ in front D is a distance | RX1 |
+| type3-2 | Pasted tally: a column of the pipe body (body, pipe, tube, nominal) comes before "Max OD", which then counts for the tools only. Pipe takes the size in its name when the only column is "Max OD", or when the weight says so, with a note; a name and a column that differ without such a reason are refused; pipe without a size in its name under "Max OD" alone is refused | RX5 |
+| type3-3 | Another size after a casing line ("13-3/8 to 3000 ft") is a casing string of its own from the surface, with a note that gives the line for pipe below the casing. After a liner both ways are asked. Another weight of the same size still goes on below | RX2 |
+| type3-4 | Another tubing pipe with a top of its own is a question (in the place of the tubing, or a string beside it); a top at the end of the string goes on there | RX2 |
+| type3-5 | A table whose pipe rows of another size start more than 20 ft above the end of the pipe before them holds several strings: refused, with the lines for the command box | RX5, RX7 |
+| type3-6 | A retrievable or permanent bridge plug, a retainer or a whipstock below the end of the tubing is a question; the tubing is not lengthened to it. A whipstock that stays in the well is offered as a mark, because the well data have no whipstock | RX1 |
+| type3-7 | "thick 80 ft", "for 80 ft", "thickness 80 ft" give the base of a formation; these words are never offered as names | RX6 |
+| type3-8, flow3-3, model3-2, flow3-9 (d) | A listed size with a weight that is not listed says so, with the listed weights, wherever a pipe is typed or pasted; the inside diameter stays blank and that is said | RX3 |
+| type3-9 | "packer A", "packer #2", "upper packer": the letter, number or place becomes a part of the name, which the preview says. A line that starts with the whole name of an item is never offered another item for it | RX6 |
+| type3-10, flow3-8, model3-5 | Read: "and at", @ for cement tops and perforations, "cement SIZE back to D", "29 lb", "driven to", a colon behind the first word, "(12 spf)", a bare weight on either side of casing, id before "to", "top NAME D", "bottom of tubing D", "move Chalk to D" and "set top of Chalk". Several items with " / " or a full stop between them, and "above and below", get the lines to write | RX2, RX6 |
+| type3-11 | Joint lists: total lines, "Jt 1" and "2)" are left out. Tallies: Footage (in feet), "1 ea", "x 10 ft" and "jt 1" behind a name, a row of units with ftMD | RX5, RX7 |
+| type3-12 | Semicolons between the cells make the comma the decimal mark; no joint is taken as 9,450 long; a tally that would end below 60,000 ft is refused | RX5, RX7 |
+| flow3-1 | **"in" before a unit is no inch** in a heading ("in m", "depths in ft MD"), for tops, tallies, joints and the survey. Inches are refused for a depth | RX4, RX7 |
+| flow3-2 | The unit in a line above the headings counts when the headings have none, and the note says so. A line that names metres and feet is refused; a unit behind a number ("RKB 25 m") is not taken | RX4, RX7 |
+| flow3-4 | Pipe without an inside diameter limits what goes in by its own outside diameter: the size list, the form, typed lines and the checks; the same for a string in casing without an inside diameter | RX7 |
+| flow3-5 | While there are changes since the last revision the status on the sheet is "Not issued", unless another status than that of the revision was typed | RX9 |
+| flow3-6 | An open hole that ends at the deepest shoe and has no size is not listed (results, sheet, CSV, workbook) | RX9 |
+| flow3-7 | Tops: a row of units with a unit or a dash in the name column; "Dammam - 1200" | RX4 |
+| flow3-9 | (a) offered lines keep the weight and the grade; (b) "Cannot space out" when no pup fits; (c) the message says that a length cannot be below 0: 0 is allowed on purpose, for a tool whose length is not counted | RX2 |
+| model3-1 | **The tubing of the flow path and every casing that is no liner start at the depth 0 of the well model** when their top is within 200 ft; each string is looked at by itself, and a line says it. A string inside the tubing follows when it hangs from the top of its host. The paste dialog has a note when the tubing and the casing start at two depths | RX7, RX8, RX8b |
+| model3-3 | A tubing without an inside diameter is refused by Send: the well model would lose its tubing | RX8 |
+| model3-4 | Well Performance, strings table: an edited row keeps the mark of an inner string only while half of its length lies inside the other tubing | RX10 |
+| model3-6 | The hand-off names what is missing: the OD, the ID or both | RX8 |
+
+**Left.** The strings table of Well Performance does not show the mark of an inner string (model3-4 offered this as the other way). A pasted tally names the listed weights but does not put one in. Subsea wells: strings that hang deeper than
+200 ft are sent from their own depth, as before.
+
 ## 18. Release 6.0 plan (2026-12-22)
 
 Contract additions for the two views: `M.survey: null | { rows:[{ md_ft, inc_deg, azi_deg }], source:'typed'|'pasted'|'wellperf' }`

@@ -1741,6 +1741,8 @@
         // "formation top Dover", "Dover top", "tops: Dover", "Tuff:": the word top goes with the depth; a name in quote marks, or with a capital Top in front, keeps it
         if (!viaTop && !/^"/.test(mm[1].trim())) name = name.replace(/^tops?\s*:\s*/i, '').replace(/^tops?\s+(?:of\s+(?:the\s+)?)?(?=\S)/, '').replace(/\s+tops?$/i, '').replace(/[\s=:~-]+$/, '');
         if (!name || (!/^"/.test(mm[1].trim()) && /^(?:tops?|base|bottom)$/i.test(name))) return _err('UNKNOWN_ITEM', 'Name the formation, for example: formation Cap shale at ' + (_metric(env) ? '2950 m.' : '9400 ft.'));
+        // "top packer at D": the uppermost packer, or a formation of that name
+        if (viaTop && !/^"/.test(mm[1].trim()) && _exactItem(name, env)) return _err('AMBIGUOUS', 'Is this the uppermost ' + name.slice(0, 40) + ', or the top of a formation? For the item write: upper ' + name.slice(0, 40) + ' at ' + rest + '. For a formation write: formation ' + name.slice(0, 40) + ' at ' + rest + '.');
         // "formation Base Cap shale at D": the base of a layer that is drawn, not a new one that starts there (flow2-1)
         var bs = viaTop || /^"/.test(mm[1].trim()) ? null : /^(?:base|bottom)\s+(of\s+)?(?:the\s+)?(.+)$/i.exec(name), bf = bs && env && env.model && Array.isArray(env.model.forms) ? env.model.forms.filter(function (f) { return String(f.name).toLowerCase() === bs[2].toLowerCase(); })[0] : null;
         if (bs && (bs[1] || bf || /^b/.test(name))) {

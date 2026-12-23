@@ -85,7 +85,7 @@ module.exports = [
       el = set(app, 'od_in', '3'); assert.ok(/larger than the inside diameter/.test(note(el)));
       app.key(el, 'Escape');
       t = stored(app);
-      [['len_ft', '900000', /beyond 60,000 ft/], ['len_ft', '-3', /above 0/], ['len_ft', '3 psi', /not a length/], ['od_in', '400', /not a size/], ['f:rating_psi', '9999999', /beyond 100,000 psi/], ['f:setMin_in', 'x', /not a size/], ['f:pen', 'two', /Start with the number/]].forEach((c) => {
+      [['len_ft', '900000', /beyond 60,000 ft/], ['len_ft', '-3', /cannot be below 0/], ['len_ft', '3 psi', /not a length/], ['od_in', '400', /not a size/], ['f:rating_psi', '9999999', /beyond 100,000 psi/], ['f:setMin_in', 'x', /not a size/], ['f:pen', 'two', /Start with the number/]].forEach((c) => {
         const e = set(app, c[0], c[1]); assert.ok(c[2].test(note(e)) && stored(app) === t, c[0] + ' ' + c[1] + ': ' + note(e)); app.key(e, 'Escape');
       });
       set(app, 'f:rating_psi', '350 bar'); assert.ok(near(row(app, id).rating_psi, 35000 / 6.89476), '350 bar');
