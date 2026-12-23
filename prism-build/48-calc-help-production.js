@@ -552,7 +552,7 @@ var schematic = {
       'Select its name in the toolbar: added tools, **Land here** and the tally then belong to this string.',
       'To change it, use **Change Velocity string…** in the + menu. Or type “velocity string to 9000 ft”, or “set velocity string top to 500 ft”: the other end stays.'],
     tips: ['Sending to [[wellperf]]: with a hang-off that seals, the flow goes up this string. Else the page asks: up this string or up the tubing. Coiled tubing for a job is not sent.', 'Coiled tubing sizes are not in the list: type OD and ID.', 'When you remove the tubing, the page asks whether the string inside goes too.'],
-    pitfalls: ['The fit uses pipe bodies and the bores you entered: enter the bore of each valve and nipple.', 'The strength is not checked. [[wellperf]] has no gas lift with it.'] },
+    pitfalls: ['The fit uses pipe bodies and the bores you entered: enter the bore of each valve and nipple.', 'The strength is not checked. [[wellperf]] works out no gas lift with it.'] },
   { id: 'wp', title: 'Send to Well Performance', what: ['The schematic and the [[wellperf]] model are two records: nothing passes until you select a button.'],
     steps: ['Open the **Well** menu and select **Well Performance model**.', 'Check the pipe table under **To the Well Performance model**; tools are not sent.', 'Select **Send the strings**, then select it again to confirm. Undo here does not bring back the old strings of that model.', '**Import the strings** copies the other way; it asks before it replaces.'],
     pitfalls: ['Sending is refused while that model holds integrity ratings. Clear them in [[integrity]] first.', 'Of two strings side by side, only the deeper one is sent.'] }],

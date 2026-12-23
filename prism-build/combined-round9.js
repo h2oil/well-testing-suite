@@ -11423,7 +11423,7 @@ callouts: [{ sel: '#hist_demo_btn', n: 1 }, { sel: '#hist_root [data-seg="Time r
     "releasenotes": "view-d 1280 800 b077ad71,view-p 780 1688 f1c4c5ec",
     "scale": "card-d 431 267 52db40a0,card-p 756 508 32793a29,view-d 1280 800 45f67592,view-p 780 1688 9e133296",
     "scenarios": "fs-1-cushion-d 980 481 7a212886,fs-1-rigup-d 982 525 625e975c,fs-3-rigup-d 982 479 d5f30ae0",
-    "schematic": "phone-p 780 1688 e58baf0f,rec-d 982 584 c57183cf,sheet-d 1272 800 eaad26c2,tally-d 675 548 e3a2b678,true-d 675 524 292f7627,view-d 1280 800 48cd9354",
+    "schematic": "phone-p 780 1688 e58baf0f,rec-d 982 584 03c1d847,sheet-d 1272 800 5ec1ec08,tally-d 675 548 e3a2b678,true-d 675 532 5b6de0bc,view-d 1280 800 a58c94c3",
     "sep": "view-d 1280 800 69685597,view-p 780 1688 b418d7a1",
     "sephand": "res-d 491 165 10c3539c,view-d 1280 800 7bc93501,view-p 780 1688 fc67fe49",
     "sepqc": "res-d 491 239 58385532,view-d 1280 800 c876eb6e,view-p 780 1688 38ebee13",
@@ -11444,7 +11444,7 @@ callouts: [{ sel: '#hist_demo_btn', n: 1 }, { sel: '#hist_root [data-seg="Time r
   };
   var M = G.WTS_helpManifest = G.WTS_helpManifest || {};
   M.count = 234;
-  M.bytes = 8511144;   // total size of the image files (the offline download label)
+  M.bytes = 8512198;   // total size of the image files (the offline download label)
   M.data = D;
   M.base = 'help/img/';
   // get(folder, shot, view) → {file, src, w, h, v} or null; view "desktop" | "phone"; base overrides M.base
@@ -12591,7 +12591,7 @@ var schematic = {
       'Select its name in the toolbar: added tools, **Land here** and the tally then belong to this string.',
       'To change it, use **Change Velocity string…** in the + menu. Or type “velocity string to 9000 ft”, or “set velocity string top to 500 ft”: the other end stays.'],
     tips: ['Sending to [[wellperf]]: with a hang-off that seals, the flow goes up this string. Else the page asks: up this string or up the tubing. Coiled tubing for a job is not sent.', 'Coiled tubing sizes are not in the list: type OD and ID.', 'When you remove the tubing, the page asks whether the string inside goes too.'],
-    pitfalls: ['The fit uses pipe bodies and the bores you entered: enter the bore of each valve and nipple.', 'The strength is not checked. [[wellperf]] has no gas lift with it.'] },
+    pitfalls: ['The fit uses pipe bodies and the bores you entered: enter the bore of each valve and nipple.', 'The strength is not checked. [[wellperf]] works out no gas lift with it.'] },
   { id: 'wp', title: 'Send to Well Performance', what: ['The schematic and the [[wellperf]] model are two records: nothing passes until you select a button.'],
     steps: ['Open the **Well** menu and select **Well Performance model**.', 'Check the pipe table under **To the Well Performance model**; tools are not sent.', 'Select **Send the strings**, then select it again to confirm. Undo here does not bring back the old strings of that model.', '**Import the strings** copies the other way; it asks before it replaces.'],
     pitfalls: ['Sending is refused while that model holds integrity ratings. Clear them in [[integrity]] first.', 'Of two strings side by side, only the deeper one is sent.'] }],
