@@ -120,15 +120,18 @@
         if (!x) return null;
         P = S.mainPipe(s); V = x.vol; A = x.area; fit = innerFit(M, sid, ctx, { fmt: F }); D = S.depths(M, null).byString[sid]; sq = F.metric() ? 0 : 3;
         function txt(k, t) { rows.push({ k: k, t: t }); }
-        function num(k, v, dp, u, more) { rows.push({ k: k, t: F.fmt(v, dp, dp) + ' ' + u + (more || ''), v: v, dp: dp, u: u }); }
+        function num(k, v, dp, u) { rows.push({ k: k, t: F.fmt(v, dp, dp) + ' ' + u, v: v, dp: dp, u: u }); }
         function vol(k, v) { num(k, F.dv(v, 'volume'), 2, F.lab('volume', 'bbl')); }
         function area(k, v) { num(k, F.dv(F.dv(v, 'lengthSmall'), 'lengthSmall'), sq, F.lab('lengthSmall', 'in') + '\u00b2'); }       // a length times a length
         function name(id) { var f = S.find(M, id); return f ? f.obj.name + ' (row ' + (f.i + 1) + ')' : ''; }
         if (V) { vol('Liquid in the tubing with the string in', V.liquid_bbl); vol('Pipe metal displaced', V.metal_bbl); } else notes.push(_volWhy(M, s, H));
         txt('Size', _fin(P.od_in) ? odName(P.od_in, F) + (_fin(P.id_in) ? ', ID ' + F.dia(P.id_in) : ', ID not entered') : 'not entered');
         txt('Hangs', (x.hang.how === 'wellhead' ? '' : 'at ' + F.depth(x.hang.md_ft) + ', ') + (x.hang.how === 'none' && x.hang.rowId ? ((S.find(M, x.hang.rowId) || { obj: {} }).obj.state === 'unset' ? 'its hang-off is unset' : 'nothing to land in there') : HOW[x.hang.how]));
-        txt('Ends', F.depth(D.bot) + (x.belowHost_ft > 1e-6 ? ', ' + F.len(x.belowHost_ft) + ' below ' + H.name : '') + (_fin(x.toTopPerf_ft) ? ', ' + F.len(Math.abs(x.toTopPerf_ft)) + (x.toTopPerf_ft < 0 ? ' below' : ' above') + ' the top perforation' : ''));
-        if (fit) txt((_pipeRow(s) || {}).id === fit.rowId ? 'Fit of the pipe' : 'Fit of ' + name(fit.rowId), fit.words + (x.fit.rowId === fit.rowId && _fin(x.fit.clear_in) ? ', ' + F.dia(x.fit.clear_in) + ' to the tightest known bore' : ''));
+        // one thing a row: two columns of a picture have room for about 32 characters
+        txt('Ends', 'at ' + F.depth(D.bot)); if (x.belowHost_ft > 1e-6) txt('End below ' + H.name, F.len(x.belowHost_ft));
+        if (_fin(x.toTopPerf_ft)) txt('End ' + (x.toTopPerf_ft < 0 ? 'below' : 'above') + ' the top perforation', F.len(Math.abs(x.toTopPerf_ft)));
+        if (fit) txt((_pipeRow(s) || {}).id === fit.rowId ? 'Fit of the pipe' : 'Fit of ' + name(fit.rowId), fit.words);
+        if (fit && x.fit.rowId === fit.rowId && _fin(x.fit.clear_in)) txt('Clearance to the tightest known bore', F.dia(x.fit.clear_in));
         if (x.fit.noOd.length) txt('Fit not checked, no OD entered', (function (n) { return (n.length === 1 ? 'row ' : n.length + ' tools: rows ') + n.slice(0, 6).join(', ') + (n.length > 6 ? ' and ' + (n.length - 6) + ' more' : ''); })(x.fit.noOd.map(function (id) { return S.find(M, id).i + 1; })));      // numbers of the rows of this string: short enough for two columns of a picture
         if (V) {
             vol('Inside the string', V.in_bbl); vol('Between the string and ' + H.name, V.ann_bbl); vol(H.name + ' above the string', V.above_bbl); vol(H.name + ' below the string', V.below_bbl);
@@ -136,7 +139,7 @@
             vol('Bore of ' + H.name + ' without the string', V.host_bbl); vol('Closed-end displacement', V.closed_bbl);
         }
         if (A) { area('Flow area in the string', A.in_in2); area('Flow area between the strings', A.ann_in2); area('Flow area of ' + H.name + ' without the string', A.host_in2); }
-        if (x.wtAir_lb > 0) num('Weight in air', F.dv(x.wtAir_lb, 'mass'), 0, F.lab('mass', 'lb'), x.on === 'wellhead' ? ', carried by its own hanger' : ', carried by ' + H.name + ' at ' + F.depth(x.hang.md_ft));
+        if (x.wtAir_lb > 0) num('Weight in air', F.dv(x.wtAir_lb, 'mass'), 0, F.lab('mass', 'lb')), txt('Weight carried by', x.on === 'wellhead' ? 'its own hanger' : H.name + ' at ' + F.depth(x.hang.md_ft));
         if (fit) notes.push(fit.text);
         notes.push('Pipe body only; tools are counted as pipe (screening). The strength of the strings is not checked.');
         return { title: s.name + ' \u2014 inside ' + H.name, rows: rows, notes: notes };

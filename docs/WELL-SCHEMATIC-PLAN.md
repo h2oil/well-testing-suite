@@ -1434,38 +1434,6 @@ wellhead, coiled tubing, move, rename, new size, dragging the hang-off (the end 
 
 **Left**: no WebKit and no real device. On the Well Performance page two side-by-side tubing rows whose smaller OD is below the larger bore are read as one inside the other (19.9; the rows hold no more).
 
-#### 19.16 V — third review of the string inside the tubing (2026-12-22)
-
-Every finding was reproduced first, then fixed at its cause. Of the notes above, this block wins. No check code, no name of the frozen interface and no field was added; wells without `in` draw and calculate as before (INN9).
-Tests: `schem-inner-fix` (INV1 to INV10), `schem-inner-words` (INY1 to INY10), `schem-inner-wp2` INW7 and INW8 (they go with the commit of step 10 and its follow-up), `schem-inner-int` INZ7.
-
-| Finding | What it does now |
-|---|---|
-| eng-1 Circulation hydraulics | "Take the strings" leaves the string inside out (`WTS_wp_well.innerTubing`) and says that the numbers are for the tubing alone, that the pump pressure is higher and the string volume smaller with it. The real path is **not** offered: the card has three sections, a tapered tubing needs four, and the well model does not say whether the space between the strings is shut |
-| eng-5 Annulus pressure build-up | The rows of the string inside bound no annulus and do not set its end. A string that ends below the tubing no longer lengthens annulus A |
-| eng-2 "sealed" | Only when the item is not unset and, for a latch, locator or seal, when the host has a seat there. Else `hang.how` is `none`, the hand-off asks, and `INNER_HANG` says what is wrong. `hang.rowId` still names the item, so the row goes on being the one the string hangs by |
-| eng-3, page-4 hang-off in a valve | One refusal in the engine (`updateString` for a new top, `addInner`): drop, drag, *Change*, tally, *Move to a depth* and the typed line give the same text with the first depth below the valve, rounded down the hole. A string that already stands there (old record, valve moved) gets `INNER_HANG` with that depth, and may be renamed and moved out |
-| eng-4 end into another string | `setEnd` and `setBottom` refuse (`OVERLAP`) a string that gets **longer** and would meet another one in the same host. Pulling the end up is always allowed. Rows added in Push mode are not refused: the check `INNER_FIT` says it |
-| eng-6 text of `INNER_VALVE` | Built whole: what is said of the insert and of the barrier stays, the advice goes first when the text is too long |
-| page-6 | The moved hang-off row stays selected |
-| words-3, words-4 | Top, hang-off, end: every way of saying it goes to the rules of the string (`_innerSet`), so no bare pipe above the hang-off and the end items stay together. Also for an unset hang-off and for a string whose tubing was removed. "down 1 row" for the hang-off is refused |
-| words-1, words-10 | A second string, or an item, after *and*, *with*, *plus* or a comma is given back in two parts; only parts that read are offered. After *inside*, *in*, *into*, *within*, *through* **and *on*** "the tubing" is the string around it: "velocity string 1.9 from 330 to 7000 ft on the tubing" was in the pinned phrases, and the preview says "inside Tubing". One lane phrase ("… and nipple at 6000 ft") is still refused, with the useful text and another code |
-| words-2 | With the string inside as the current one, "the packer" is a question when the tubing has a packer too; never a guess, because *delete* and *replace* take the same words. A move to a depth that only the other string has is a question when both have an item of that name; "move the mule shoe to 7200 ft" is not |
-| words-6, words-7, words-16 | One rule for every verb: "the tubing" is never the string inside it, nor one that hung there and still starts with its hang-off, also when that one is called Tubing. A second string with the name of another one is refused when typed |
-| words-5, words-8, words-17 | One rule for the pipe of every string, casing too: another size, weight or kind takes the inside diameter of the pipe table or leaves it blank with a note; a typed inside diameter stays with another weight; an inside diameter as wide as the pipe is refused. This changes what "set tubing size to …" stores in wells without `in`; stored wells do not change |
-| words-9 | Every line a refusal offers is planned in a test (INY6) |
-| words-11 | Strings named in the line go first; the other names are looked for on the strings that stay |
-| words-12 | One letter off in either word, in every verb, as a question. The new name of a rename line is never touched |
-| words-13 | *change / make / extend / shorten / pull … out of*, *top* and *end* after the name, "hang it at". "Replace the velocity string with …" is refused with the two lines that do it: replacing a string is not one operation |
-| words-14, words-15 | A row is named with its string as soon as one string is inside another. A hang-off item on the tubing: refused when a string hangs in it, else a question; a described well reads back as it was |
-| page-1 | In a well with `in` the Simple view of the sheet is laid out up to 12.5 % wider and set smaller by the same share (no text under 8 px), so that the labels have 150 px where that is possible and never pass the drawing |
-| page-2, page-3 | The reasons and the screening sentence stand in a Notes box, which the reports take. "sealed hang-off", "3 tools: rows 1, 3, 5" |
-| page-5, page-8 | The name of the string inside goes before shoes and path notes. Its depth range has shorter wordings (330 to 7,000 ft, 330–7,000 ft, at last the first depth) and is never cut |
-| page-7, page-9 | Break of items and make-up at 1,145 px (measured: 0 px over at 1,131, 1,143 and 1,146 px). Closer cells of the pipe table at 480 px and below (measured at 390 px: 336 of 336 px) |
-
-The rule for the pipe also holds for a run typed as "set … of row N". A stored record with an inside diameter as wide as the pipe has no volumes, and the report says why.
-**Not built**: a check of its own for such a record (it needs a new check code, and the 40 codes are part of the frozen interface).
-
 #### 19.16 D — drawings (step 5; 2026-12-22)
 
 Files: `49-calc-schem-draw.js`, `49-calc-schem-true.js`. Tests: `schem-inner-draw` (IND1 to IND8); `schem-inner-identity` (INN9) now lists the picture of SC11B too. The symbol files did not change.
@@ -1541,3 +1509,37 @@ Tests: `schem-inner-page` (ING1 to ING9) and `schem-inner-wp2` (INW2b, INW6; it 
 
 **Measured (INW2b)**: loads, string forces and annulus temperatures with the string inside equal those of the tubing alone on IN1, IN6 and IN10, with and without a packer depth (only the row numbers of the casing move). **INW6**: the
 results of the eight examples and of a tapered tubing are byte for byte those recorded on the engines before the change.
+
+#### 19.16 V — third review of the string inside the tubing (2026-12-22)
+
+Every finding was reproduced first, then fixed at its cause. Of the notes above, this block wins. No check code, no name of the frozen interface and no field was added; wells without `in` draw and calculate as before (INN9).
+Tests: `schem-inner-fix` (INV1 to INV10), `schem-inner-words` (INY1 to INY10), `schem-inner-wp2` INW7 and INW8 (they go with the commit of step 10 and its follow-up), `schem-inner-int` INZ7.
+
+| Finding | What it does now |
+|---|---|
+| eng-1 Circulation hydraulics | "Take the strings" leaves the string inside out (`WTS_wp_well.innerTubing`) and says that the numbers are for the tubing alone, that the pump pressure is higher and the string volume smaller with it. The real path is **not** offered: the card has three sections, a tapered tubing needs four, and the well model does not say whether the space between the strings is shut |
+| eng-5 Annulus pressure build-up | The rows of the string inside bound no annulus and do not set its end. A string that ends below the tubing no longer lengthens annulus A |
+| eng-2 "sealed" | Only when the item is not unset and, for a latch, locator or seal, when the host has a seat there. Else `hang.how` is `none`, the hand-off asks, and `INNER_HANG` says what is wrong. `hang.rowId` still names the item, so the row goes on being the one the string hangs by |
+| eng-3, page-4 hang-off in a valve | One refusal in the engine (`updateString` for a new top, `addInner`): drop, drag, *Change*, tally, *Move to a depth* and the typed line give the same text with the first depth below the valve, rounded down the hole. A string that already stands there (old record, valve moved) gets `INNER_HANG` with that depth, and may be renamed and moved out |
+| eng-4 end into another string | `setEnd` and `setBottom` refuse (`OVERLAP`) a string that gets **longer** and would meet another one in the same host. Pulling the end up is always allowed. Rows added in Push mode are not refused: the check `INNER_FIT` says it |
+| eng-6 text of `INNER_VALVE` | Built whole: what is said of the insert and of the barrier stays, the advice goes first when the text is too long |
+| page-6 | The moved hang-off row stays selected |
+| words-3, words-4 | Top, hang-off, end: every way of saying it goes to the rules of the string (`_innerSet`), so no bare pipe above the hang-off and the end items stay together. Also for an unset hang-off and for a string whose tubing was removed. "down 1 row" for the hang-off is refused |
+| words-1, words-10 | A second string, or an item, after *and*, *with*, *plus* or a comma is given back in two parts; only parts that read are offered. After *inside*, *in*, *into*, *within*, *through* **and *on*** "the tubing" is the string around it: "velocity string 1.9 from 330 to 7000 ft on the tubing" was in the pinned phrases, and the preview says "inside Tubing". One lane phrase ("… and nipple at 6000 ft") is still refused, with the useful text and another code |
+| words-2 | With the string inside as the current one, "the packer" is a question when the tubing has a packer too; never a guess, because *delete* and *replace* take the same words. A move to a depth that only the other string has is a question when both have an item of that name; "move the mule shoe to 7200 ft" is not |
+| words-6, words-7, words-16 | One rule for every verb: "the tubing" is never the string inside it, nor one that hung there and still starts with its hang-off, also when that one is called Tubing. A second string with the name of another one is refused when typed |
+| words-5, words-8, words-17 | One rule for the pipe of every string, casing too: another size, weight or kind takes the inside diameter of the pipe table or leaves it blank with a note; a typed inside diameter stays with another weight; an inside diameter as wide as the pipe is refused. This changes what "set tubing size to …" stores in wells without `in`; stored wells do not change |
+| words-9 | Every line a refusal offers is planned in a test (INY6) |
+| words-11 | Strings named in the line go first; the other names are looked for on the strings that stay |
+| words-12 | One letter off in either word, in every verb, as a question. The new name of a rename line is never touched |
+| words-13 | *change / make / extend / shorten / pull … out of*, *top* and *end* after the name, "hang it at". "Replace the velocity string with …" is refused with the two lines that do it: replacing a string is not one operation |
+| words-14, words-15 | A row is named with its string as soon as one string is inside another. A hang-off item on the tubing: refused when a string hangs in it, else a question; a described well reads back as it was |
+| page-1 | In a well with `in` the Simple view of the sheet is laid out up to 12.5 % wider and set smaller by the same share (no text under 8 px), so that the labels have 150 px where that is possible and never pass the drawing |
+| page-2, page-3 | The reasons and the screening sentence stand in a Notes box, which the reports take. One thing a row and no value over 32 characters ("sealed hang-off", "3 tools: rows 1, 3, 5"; the end, its distances, the clearance and what carries the weight are rows of their own), looked at in the real page picture in Metric |
+| page-5, page-8 | The name of the string inside goes before shoes and path notes. Its depth range has shorter wordings (330 to 7,000 ft, 330–7,000 ft, at last the first depth) and is never cut |
+| page-7, page-9 | Break of items and make-up at 1,145 px (measured: 0 px over at 1,131, 1,143 and 1,146 px). Closer cells of the pipe table at 480 px and below (measured at 390 px: 336 of 336 px) |
+
+The rule for the pipe also holds for a run typed as "set … of row N". A stored record with an inside diameter as wide as the pipe has no volumes, and the report says why.
+**Also changed**: "the packer" is asked in "below the packer" and in a line about its state too. A hang-off item typed alone on a tubing that holds nothing is a question in wells without `in` as well.
+Read in the code, not changed: Dynamic Kill (`48-calc-wk-dynamic.js`) takes the flow bores of the well model by depth, so a string inside is in its path.
+**Not built**: a check of its own for such a record (it needs a new check code, and the 40 codes are part of the frozen interface).

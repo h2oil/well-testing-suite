@@ -127,7 +127,7 @@ module.exports = [
     assert.deepStrictEqual(R.slice(0, 2), [['Liquid in the tubing with the string in', f2(inn + ann + up + low)], ['Pipe metal displaced', f2((cap(1.9) - cap(1.61)) * L)]]);
     assert.deepStrictEqual([v('Inside the string'), v('Between the string and Tubing'), v('Tubing above the string'), v('Tubing below the string'), v('Bore of Tubing without the string')], [f2(inn), f2(ann), f2(up), f2(low), f2(cap(2.992) * 7600)]);
     const A = (d) => Math.PI / 4 * d * d; assert.deepStrictEqual([v('Flow area in the string'), v('Flow area between the strings')], [A(1.61).toFixed(3) + ' in\u00b2', (A(2.992) - A(1.9)).toFixed(3) + ' in\u00b2']);
-    assert.ok(v('Hangs') === 'at 330.00 ft, sealed hang-off'); assert.strictEqual(v('Ends'), '7,000.00 ft, 2,850.00 ft above the top perforation'); assert.ok(/carried by Tubing at 330\.00 ft/.test(v('Weight in air'))); assert.ok(/screening/.test(b.textContent));
+    assert.ok(v('Hangs') === 'at 330.00 ft, sealed hang-off'); assert.deepStrictEqual([v('Ends'), v('End above the top perforation')], ['at 7,000.00 ft', '2,850.00 ft']); assert.strictEqual(v('Weight carried by'), 'Tubing at 330.00 ft'); assert.ok(/screening/.test(b.textContent));
     assert.ok(boxOf(app, 'String tally \u2014 Velocity string, inside Tubing') && boxOf(app, 'String tally \u2014 Tubing'));
     p.api().setSid(V); p.view('tally'); assert.ok(/Velocity string, inside Tubing/.test(q(app, '[data-wsb-ext="tally"]').textContent));
     const X = app.win.WTS_schem_io, F = app.win.WTS_schem_fmt, ctx = p.api().ctx(), csv = X.csv(p.model(), ctx, {}).trim().split('\r\n').map((l) => l.split(',')), wb = plain(X.book(p.model(), ctx, { fmt: F, client: {} }));

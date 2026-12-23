@@ -2708,8 +2708,9 @@
         }
         return { pipe: out, note: note };
     }
-    function _idTooWide(X, id, od, typed) {      // an inside diameter as wide as the pipe is refused; a bare number is read in inches, so the way to say millimetres is said
+    function _idTooWide(X, id, od) {      // an inside diameter as wide as the pipe is refused; a bare number is read in inches, so where the same number of millimetres would fit, that is said
         if (!(_fin(id) && _fin(od) && !(id < od - 1e-9))) return null;
+        var mm = id / 25.4 < od && id / 25.4 > 0.3 * od, t = String(Math.round(id * 1000) / 1000), typed = mm ? (_F().dc() ? t.replace('.', ',') : t) : null;
         return 'The inside diameter (' + X.F.dia(id) + ') has to be smaller than the outside diameter (' + X.F.dia(od) + ').' + (typed ? ' For millimetres write: id ' + typed + ' mm.' : '');
     }
     // the pipe of a size: a pipe of the table with its bore and weight for tubing; coiled tubing and any other size keep only what was typed
@@ -2732,11 +2733,10 @@
         if (cur && !_fin(a.size_in)) { k = _follow(X, cur, p, 'tubing'); p = k.pipe; if (k.note) X.say('note', k.note); }
         return p;
     }
-    function _bareNum(a, f) { var q = (a.opts || []).filter(function (x) { return x.f === f; })[0]; return q && q.zhow === 'assumed' && q.zunit !== 'mm' ? q.ztyped : null; }      // the number of a size typed without a unit and read in inches
     EXEC.innerTo = function (X, a) {
         var o = {}, H = null, ex = null, W = X.W, meant, k, t = String(a.typed || a.what || '').toLowerCase();
         for (k = 0; k < (a.opts || []).length; k++) o[a.opts[k].f] = a.opts[k].v;
-        k = _idTooWide(X, o.id, a.size_in, _bareNum(a, 'id')); if (k) return X.fail('BAD_LEN', k);
+        k = _idTooWide(X, o.id, a.size_in); if (k) return X.fail('BAD_LEN', k);
         (a.notes || []).forEach(function (n) { if (n) X.say('note', n); });
         _optNotes(X, (a.opts || []).filter(function (q) { return ['hang', 'pipe', 'kind', 'bare'].indexOf(q.f) === -1; }));
         if (a.how === 'fuzzy') X.ask('Did you mean ' + a.what + ' for ' + _q(a.typed) + '? Press Enter again to go ahead.');
@@ -2865,7 +2865,7 @@
         }
         // its pipe, kind and name
         p = _innerPipe(X, a, o, s.pipe);
-        var idw = _own(p, 'id_in') || _fin(p.od_in) ? _idTooWide(X, _own(p, 'id_in') ? p.id_in : s.pipe.id_in, _fin(p.od_in) ? p.od_in : s.pipe.od_in, _own(o, 'id') && _bareNum(a, 'id')) : null;
+        var idw = _own(p, 'id_in') || _fin(p.od_in) ? _idTooWide(X, _own(p, 'id_in') ? p.id_in : s.pipe.id_in, _fin(p.od_in) ? p.od_in : s.pipe.od_in) : null;
         if (idw) return X.fail('BAD_LEN', idw);
         if (_fin(a.size_in) && !_own(o, 'id') && _fin(s.pipe.od_in) && Math.abs(s.pipe.od_in - p.od_in) <= 0.002) { ['id_in', 'wt_ppf'].forEach(function (k) { if (p[k] === null) delete p[k]; }); if (!o.pipe) delete p.kind; }      // the same size typed again
         Object.keys(p).forEach(function (k) { var x = s.pipe[k], y = p[k]; if (x === y || (y === null && !_fin(x)) || (_fin(x) && _fin(y) && Math.abs(x - y) <= 1e-9)) return; patch.pipe = patch.pipe || {}; patch.pipe[k] = y; });
@@ -2944,7 +2944,7 @@
             if (o.f === 'jt' || o.f === 'len') { pipe.jt_ft = o.v; continue; }
             return X.fail('BAD_KIND', 'A string has no field "' + o.f + '": say it on a row instead.');
         }
-        var iw = _idTooWide(X, pipe.id_in, pipe.od_in, _bareNum({ opts: opts }, 'id')); if (iw) return X.fail('BAD_LEN', iw);
+        var iw = _idTooWide(X, pipe.id_in, pipe.od_in); if (iw) return X.fail('BAD_LEN', iw);
         return true;
     }
     // the casing strings a casing line names: of its kind (any casing string for the plain word "casing"), of its size when one is given
@@ -3463,7 +3463,7 @@
     function _innerSet(X, st, a) {
         var f = a.f, v = a.v, b = { what: _innerWord(st.name) === 'coiled' ? 'coiled tubing' : 'velocity string', typed: st.name, host: null, size_in: null, wt_ppf: null, grade: null, top_ft: null, md: null, opts: [], assumed: null }, o = {};
         if (f === 'depth') return X.fail('AMBIGUOUS', st.name + ' has a top (' + X.F.depth(st.top_ft) + ') and an end (' + X.F.depth(_bottom(st)) + '): say set top of ' + st.name.toLowerCase() + ' to \u2026, or set bottom of ' + st.name.toLowerCase() + ' to \u2026.');
-        if (f === 'top') b.top_ft = v; else if (f === 'bottom') b.md = v; else if (f === 'od' || f === 'size') b.size_in = v; else if (f === 'id') { var w = _idTooWide(X, v, st.pipe.od_in, a.z && a.z.how === 'assumed' && a.z.unit !== 'mm' ? a.z.typed : null); if (w) return X.fail('BAD_LEN', w); o.id = v; } else if (f === 'wt') b.wt_ppf = v; else return null;
+        if (f === 'top') b.top_ft = v; else if (f === 'bottom') b.md = v; else if (f === 'od' || f === 'size') b.size_in = v; else if (f === 'id') { var w = _idTooWide(X, v, st.pipe.od_in); if (w) return X.fail('BAD_LEN', w); o.id = v; } else if (f === 'wt') b.wt_ppf = v; else return null;
         if ((f === 'od' || f === 'size') && st.pipe.kind === 'ct') o.pipe = 'ct';
         if (o.id) b.opts = [{ f: 'id', v: v }];
         return _innerChange(X, b, o, st, null);
@@ -3492,7 +3492,7 @@
                 else if (f === 'barrier') patch.barrier = v || null;
                 else patch[ROW_KEY[f]] = v;
                 if (_isPipe(r.kind) && (f === 'od' || f === 'size' || f === 'wt')) { var fr = _follow(X, r, patch, s.role); patch = fr.pipe; if (fr.note) X.say('note', fr.note); }      // a run of pipe: the rule of the string
-                var ir = _isPipe(r.kind) && f === 'id' ? _idTooWide(X, v, r.od_in, a.z && a.z.how === 'assumed' && a.z.unit !== 'mm' ? a.z.typed : null) : null; if (ir) return X.fail('BAD_LEN', ir);
+                var ir = _isPipe(r.kind) && f === 'id' ? _idTooWide(X, v, r.od_in) : null; if (ir) return X.fail('BAD_LEN', ir);
                 X.say('do', _clip('Set the ' + word + ' of ' + label + _ofS(X, s) + ' to ' + _valText(X, f, v) + (f === 'len' && a.approx ? ' (a placeholder)' : '') + '.'));
                 if (!X.run(S.op.updateRow(X.W, s.id, r.id, patch, X.opt))) return false;
                 s = _string(X.W, s.id);
@@ -3528,7 +3528,7 @@
             else if (f === 'hole') p.hole_in = v;
             else if (f === 'toc') { if (st.role === 'casing' && !_tocIn(X, st, v)) return false; p.toc_ft = v; }
             else if (f === 'od' || f === 'size' || f === 'wt') { var fw = _follow(X, st.pipe || {}, f === 'wt' ? { wt_ppf: v } : { od_in: v }, st.role); p.pipe = fw.pipe; if (fw.note) X.say('note', fw.note); }
-            else if (f === 'id') { var iw = _idTooWide(X, v, st.pipe && st.pipe.od_in, a.z && a.z.how === 'assumed' && a.z.unit !== 'mm' ? a.z.typed : null); if (iw) return X.fail('BAD_LEN', iw); p.pipe = { id_in: v }; }
+            else if (f === 'id') { var iw = _idTooWide(X, v, st.pipe && st.pipe.od_in); if (iw) return X.fail('BAD_LEN', iw); p.pipe = { id_in: v }; }
             else if (f === 'grade') p.pipe = { grade: String(v).slice(0, 24) };
             else if (f === 'conn') p.pipe = { conn: String(v).slice(0, 24) };
             else if (f === 'jt') p.pipe = { jt_ft: v };

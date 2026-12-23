@@ -63,6 +63,14 @@ module.exports = [
     p.load(plain(A.IN1), 't'); p.api().setSid(V); const d = plain(p.dropAt({ id: 'r101' }, 312)); assert.deepStrictEqual([d.ok, d.error.text], [false, WHY]); same('drop');
     act(app, 'chstr'); type(app, '#wsb_dlg [data-k="top"]', '312'); act(app, 'addgo', '#wsb_dlg '); same('dialog'); assert.ok(Q(app, '#wsb_dlg').textContent.includes(WHY), Q(app, '#wsb_dlg').textContent);
     type(app, '#wsb_dlg [data-k="top"]', '400'); act(app, 'addgo', '#wsb_dlg '); assert.strictEqual(topOf(plain(p.model())), 400);
+    // the Top cell of the tally: the same text; a depth that works moves the string and keeps the row selected; an unset hang-off too
+    [null, 'unset'].forEach((state) => {
+      const X = plain(A.IN1); if (state) I.rowOf(X, 'r101').state = state; p.load(X, 't'); p.api().setSid(V); p.api().select(['r101']); p.view('tally'); app.flush(30);
+      const cell = () => app.findAll('[data-wsb-ext="tally"] [data-k]').filter((e) => /r101\.top$/.test(e.getAttribute('data-k')))[0]; assert.ok(cell(), 'the cell'); app.input(cell(), '312'); app.flush(20); same('tally'); assert.ok(app.find('[data-wsb-ext="tally"]').textContent.includes(WHY), 'the text beside the cell');
+      app.input(cell(), '500'); app.flush(20); const s = I.string(plain(p.model()), V); assert.deepStrictEqual([s.top_ft, s.rows[0].kind], [500, 'hangpack']); assert.ok(Math.abs(bot(s) - 7000) < 1e-6); assert.deepStrictEqual(plain(p.state().sel), ['r101']);
+    });
+    // "Move to a depth" of the row panel is dropAt
+    assert.ok(/a\.dropAt\(\{ id: I\.f\.obj\.id \}, q\.v\)/.test(require('fs').readFileSync(require('path').join(__dirname, '..', '49-calc-schem-ui-row.js'), 'utf8')));
   } },
   { name: 'INV3 a string that is made longer never runs into another one in the same tubing', wp: WP, run(app, assert) {
     const E = eng(), S = E.S; let M = plain(E.L.SAMPLES.a1.build());
@@ -95,7 +103,8 @@ module.exports = [
     let t = rep(A.IN4); assert.ok(t.includes('No volumes or flow areas: Velocity string has no outside diameter (row 2).'), 'why no volumes'); assert.ok(t.includes(SCR));
     t = rep(A.IN1); assert.ok(/not checked through 1 tool without a bore: Subsurface valve/.test(t), 'the tool without a bore'); assert.ok(t.includes(SCR));
     t = rep(W.WTS_schem_lib.SAMPLES.i9.build()); assert.ok(t.includes(SCR)); assert.ok(t.includes('at 400.00 ft, sealed hang-off') && t.includes('3 tools: rows 1, 3, 5'), 'short values');
-    const box = app.findAll('#wsb_res .rbox').filter((b) => /inside Tubing/.test(b.querySelector('.rbox-title').textContent))[0]; box.querySelectorAll('.rrow').forEach((r) => assert.ok(/^(Ends|Fit|Weight)/.test(r.querySelector('.rl').textContent) || r.querySelector('.rv').textContent.length <= 32, r.textContent));
+    const box = app.findAll('#wsb_res .rbox').filter((b) => /inside Tubing/.test(b.querySelector('.rbox-title').textContent))[0]; box.querySelectorAll('.rrow').forEach((r) => assert.ok(r.querySelector('.rv').textContent.length <= 32, r.textContent));
+    rep(A.IN6); app.findAll('#wsb_res .rbox').filter((b) => /inside Tubing/.test(b.querySelector('.rbox-title').textContent))[0].querySelectorAll('.rrow').forEach((r) => assert.ok(r.querySelector('.rv').textContent.length <= 32, r.textContent));
     // an old record with an inside diameter that cannot be: no volume, and why
     const bad = plain(A.IN1); I.string(bad, V).pipe.id_in = 40; I.string(bad, V).rows.forEach((r) => { if (r.id_in) r.id_in = 40; }); assert.strictEqual(W.WTS_schem.innerOf(bad, V).vol, null); assert.ok(rep(bad).includes('the inside diameter of Velocity string is not smaller than its outside diameter'));
     assert.ok(!rep(W.WTS_schem_lib.SAMPLES.a1.build()).includes(SCR), 'nothing of it without a string inside');
