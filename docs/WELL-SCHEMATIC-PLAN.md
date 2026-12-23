@@ -1243,6 +1243,8 @@ Eight findings of the check after 17.12; two of them were faults of the fixes th
 Lane case `L5-I04` ("ground level 12 m" on a well whose RKB is 9 m above sea level) has `ask` now. Tests: `schem-closed2.test.js` HO10 to HO14.
 Measured before and after with the repo generators: 8,000 lines (seeds from 1 and from 90000001) the same counts, 0 silent; 500 tables (seeds from 700001): 383 right, 80 refused, 37 warned before, 388, 74 and 38 now, 0 silent in both (the six tables read now have a title line above upright lines). The new forms were typed by the agent that made the change, not by an independent reviewer.
 
+"X nipple" and "R nipple" (17.10, open points) are asked now; "XN nipple" and "RN nipple" are still not known. The replay of the old findings is in the repository now: `schem-replay.test.js` RP1 to RP7 types or pastes every blocker and major finding of the review rounds as it was written.
+
 ## 18. Release 6.0 plan (2026-12-22)
 
 Contract additions for the two views: `M.survey: null | { rows:[{ md_ft, inc_deg, azi_deg }], source:'typed'|'pasted'|'wellperf' }`

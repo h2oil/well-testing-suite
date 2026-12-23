@@ -30,6 +30,13 @@ change, no DB migration.
   a second press before anything drawn is replaced; onshore examples hang at ground level and no cement is drawn in the air or in the sea; a dismissed
   check holds only for the values it was given for. The well engines: one rule for an inner string (`WTS_wp_well.innerTubing`), so a tapered tubing with a
   joint overlap is no string inside, and a restriction is checked against the bore that carries the flow. Tests schem-release to schem-release4.
+- Rule R-CLOSED (plan 17.9 to 17.13): the well is stored as the typed line or the pasted table says, or the page asks or refuses. The paste dialogs show how each column was
+  read, and what was assumed stands on the button; a ledger in WTS_schem_cmd compares every typed line with the change it would make. Generators with known answers
+  (tests/_schem-gen-lines*.js, _schem-gen-tables*.js; run with --n and --seed) store 0 cases wrong without a word on the seeds of plan 17.12 and 17.13. Independent generators
+  (not in the repository) found gaps in every round, all closed; what their judges still marked in the last runs was read by the agent that made the changes, not by an
+  independent reviewer. A case that is confirmed although the assumption is false is stored as confirmed. Tests schem-closed, schem-closed2; schem-replay types and pastes every
+  blocker and major finding of the reviews again as it was written.
+- Well Performance step ③: a survey station that is being typed stays in the table with a line that says what is missing (it was lost before, also in the public release).
 - Left open:
   - The cloud project summary does not name the module (two lines in 67-cloud-sync, with the next server release; plan 17.7).
   - Not in 6.0 (plan 19.14): capillary strings, wash pipe, two strings inside the tubing or one in another, flow up the annulus, a table of coiled tubing
@@ -40,18 +47,25 @@ change, no DB migration.
     With annulus flow the strings are sent, and a line says that the string inside is not in the flow path. Tuning fits the flow path as it is now: tests
     from before the string was run must be left out by the user.
   - Pasted lists: ditto marks, joints under a blank name and a tally with one depth per item need editing by hand; the page names the line and stores nothing.
-    A layer whose name ends in a number needs quote marks. A casing typed without a kind is listed as production casing, with a note.
+    A casing programme or two strings in one table are refused (use Describe it, one line per string). Depths in feet and inches are refused with the number to write.
+    A layer whose name ends in a number needs quote marks. A casing typed without a kind is listed as production casing; the note comes from the second one on.
+  - Typed lines: "XN nipple" and "RN nipple" are not known ("X nipple" and "R nipple" are asked), a size behind an x ("crossover 3-1/2 x 2-7/8") and "Well NAME, RKB 25 m" in Describe it are
+    refused, and so is "tail to D below the packer", with the two ways to write it. "Below the top perforation" is measured from the bottom of that interval; the preview shows it. A name is not checked
+    for sense: "Top Salt fm" is stored as "Salt fm". New forms that no run has met may still be stored wrong; the preview is the last check.
+  - The draft station of Well Performance step ③ is lost when the page is left.
     A pasted tally names the listed weights of a size but does not put one in.
   - A dismissed check comes back when the item is renamed. Two shoes in one string use the check code FLOAT_POS (the list of codes is frozen for 6.0).
     The serial numbers of an assembly record are not copied to the string (SERIALS_IN_STRING off, plan L-9).
   - An offshore well without a water depth has no seabed. A long well can still end with a sheet of notes only. The PDF holds pictures (no text search).
     An iPhone held sideways leaves about 76 px of page: use Full screen.
   - Not run on WebKit or on a device. Owner sign-off pending: the raised help caps.
-- Gates (last run on the release tree, all pass): rebuild-check, build-user-guide / publish-site / help-shots --check (234 pictures, 8,512,198 bytes),
-  perf-budget, wts-calc-golden --check, smoke 386, help-content / -page / -guide-sync / -course, ios-native, ios-app-3d-layout, v5-names, and every
-  other test file on the built page, one process per file (help-shots.test.js: 8 of its 9 tests by name, and the check it starts was run alone). Only times were missed, never a
-  number: the fail lines of TV12, DR9, the speed case of schem-l3a-parts and HF10 (hydr-flow; 5.6.8 misses it on the same machine) are now twice the
-  budget of their plan. The other counts: CLAUDE.md, Cumulative stats. perf-budget baseline recorded again in its own commit (the module adds ≈ 2.4 MB to the page).
+- Gates on the release tree (after rule R-CLOSED and the replay), all pass: rebuild-check, build-user-guide / publish-site / help-shots --check (234 pictures,
+  8,513,400 bytes), perf-budget, wts-calc-golden --check, smoke 386, help-content / -page / -guide-sync / -course, ios-native, ios-app-3d-layout, v5-names, units-f47, and
+  all schem-* and wellperf-* test files on the built page, one process per file. The other test files ran on the built page before rule R-CLOSED and were not run again in this last
+  step (then help-shots.test.js: 8 of its 9 tests by name, and the check it starts alone); since then the code changed only in the schematic files and in 49-calc-wellperf.js. In that run only
+  times were missed, never a number: the fail lines of TV12, DR9, the speed case of schem-l3a-parts and HF10 (hydr-flow; 5.6.8 misses it on the same machine) are twice the
+  budget of their plan. Counts: 3880 tests in 398 files (accept-test.js --list --integration); the rest: CLAUDE.md, Cumulative stats. perf-budget baseline recorded
+  again in its own commit (the module adds ≈ 2.4 MB to the page).
 
 ## 2026-12-14 — v5.6.8 "Gas rate in scf/d" (both platforms)
 
