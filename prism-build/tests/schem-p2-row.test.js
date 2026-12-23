@@ -201,7 +201,7 @@ module.exports = [
       try {
         const pk = pick(app, 'packer'); set(app, 'od_in', '8,25'); assert.ok(row(app, pk).od_in === 8.25 && side(app, '[data-k="od_in"]').value === '8,25', 'comma mode');
         set(app, 'len_ft', '7,5'); assert.strictEqual(row(app, pk).len_ft, 7.5); P(app).select([id]); app.flush(10);
-        const e2 = side(app, '[data-k="joints"]'); app.input(e2, '9,45\n9,5', { change: false }); click(app, '[data-act="rowjoints"]'); assert.ok(!near(row(app, id).len_ft, 18.95) && /read in feet/.test(note(side(app, '[data-k="joints"]'))), 'no unit: asked first (plan 17.9)'); click(app, '[data-act="rowjoints"]'); assert.ok(near(row(app, id).len_ft, 18.95), String(row(app, id).len_ft));
+        const e2 = side(app, '[data-k="joints"]'); app.input(e2, '9,45\n9,5', { change: false }); click(app, '[data-act="rowjoints"]'); assert.ok(!near(row(app, id).len_ft, 18.95) && /read in feet/.test(note(side(app, '[data-k="joints"]'))), 'no unit: asked first (plan 17.9)'); assert.strictEqual(side(app, '[data-act="rowjoints"]').textContent, 'Lengths are in feet: correct'); app.input(e2, '9,45\n9,51', { change: false }); assert.strictEqual(side(app, '[data-act="rowjoints"]').textContent, 'Use these joints', 'another text takes it back'); app.input(e2, '9,45\n9,5', { change: false }); click(app, '[data-act="rowjoints"]'); click(app, '[data-act="rowjoints"]'); assert.ok(near(row(app, id).len_ft, 18.95), String(row(app, id).len_ft));
       } finally { app.win.WTS_a11y.decimalComma(false); app.flush(50); }
       put('9.45 9.52 9.48 m');
       // a list left in the box belongs to this schematic only

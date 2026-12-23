@@ -1090,7 +1090,7 @@ Five review rounds each found input that was read wrong under a green line. The 
 | Part | What it does |
 |---|---|
 | `reading` | One entry per column: heading, meaning, unit, where the unit came from (heading, row of units, lines above, unit column, cells, chosen here, assumed), first and last value. The dialogs show it as a table with a list for the meaning and one for the unit. A choice there counts as given |
-| `doubts` | What was taken for granted, each with a sentence and a short form. While one is open there is no green line, and the button carries the short forms: "Lengths are in feet; sizes are in inches: correct". The first press confirms, the next one makes the change. Another text, or another reading, takes the confirmation back. The joint list of the selected row asks in the same way with its own button |
+| `doubts` | What was taken for granted, each with a sentence and a short form. While one is open there is no green line, and the button carries the short forms: "Lengths are in feet; sizes are in inches: correct". The first press confirms, the next one makes the change. Another text, or another reading, takes the confirmation back. The joint list of the selected row asks in the same way: its own button takes the words |
 | What makes a doubt | A unit that is given nowhere (length, size or weight; the listed weights of a size only propose one). A decimal mark that can be read two ways. A column without a heading, or under a heading that is not known. Numbers under a heading that is not known and are left out. A number in the name of a pipe that is no size, weight, joint count or joint number. Two azimuth columns, or none |
 | Checks | Depths against lengths; a total line against the sum; weight against size (listed weights, a solid bar, the wall from OD and ID); 5 to 55 ft per joint; the checks `TOO_WIDE` and `BELOW_TD` of the finished string that were not there before; the top against the casing in the wellhead; tops below the total depth; a survey more than a quarter deeper than the well; a TVD above its MD |
 | Aligned columns | In a table aligned with spaces a cell belongs to the heading it stands under when the lines have different numbers of cells. A cell under two headings, or under none, is refused |
@@ -1098,7 +1098,7 @@ Five review rounds each found input that was read wrong under a green line. The 
 
 **Typed lines** (`_verify`, the ledger). The grammar is as before. After each command of `plan()` the ledger reads the typed line once more with a small reader of its own and compares it with the difference between the well before and after:
 
-1. Each number has a part in the line (depth, distance, length, size, weight, value, count), from its unit and the words beside it, and has to be found again in that part and in its own unit. A number without a unit takes the unit of the other depths of the line, else that of the page. In an entry of several lines, depths without a unit beside depths in the other unit are refused.
+1. Each number has a part in the line (depth, distance, length, size, weight, value, count), from its unit and the words beside it, and has to be found again in that part and in its own unit. A number without a unit takes the unit of the other depths of the line, else that of the page. A depth or a length without a unit beside one in the other unit is refused, in one line ("set at 2570, cemented back to 1650 m") and in an entry of several lines. A bore or a diameter without a unit that would be less than 25 mm is a question. An item that an entry adds cannot get a second depth later in the same entry, except with a word such as move or set ("packer at 657 m", then "top of packer at 510 m").
 2. Each word is a word of the command, of the item, of a string or an object in the well, or of the stored name. Any other word is named and the line is refused.
 3. A stored name stands in the line as it is stored. A name that ends in equipment ("ret packer", "cemment"), holds two sentences, two numbers, a word such as is, called, never, or a misspelt place word is a question. So is a second formation or mark with a name that is there already. Quote marks take a name as it is.
 4. Only the named string changes. A tool with two depths that would become longer than 45 ft, or stands where one of its kind stands, is refused. So are "bottom of" and "middle of" a tool, a question mark, and a grade of two words.
@@ -1109,14 +1109,16 @@ Lines that the page offers go through the same rules for names. After a refusal 
 
 | | Before | Now |
 |---|---|---|
-| Tables stored wrong or short without a word | 199 of 3,600 | 0 of 6,000 |
-| Tables stored wrong with a grey note only | 262 of 3,600 | 0 of 6,000 |
-| Tables with units, right without any question (casing programmes and two strings in one table not counted) | 43 % | 64 % |
+| Tables stored wrong or short without a word | 199 of 3,600 | 0 of 11,000 |
+| Tables stored wrong with a grey note only | 262 of 3,600 | 0 of 11,000 |
+| Tables with units, right without any question (casing programmes and two strings in one table not counted) | 43 % | 66 % |
 | Lines stored wrong without a word | 282 of 24,000 | 0 of 60,000 |
 | Clear lines, right in one go | 87 % | 92 % |
 
+The 0 does not count what was confirmed. The generators press the button once when the page asks, also where the assumption is false: then 660 of the 11,000 tables and 44 of the 60,000 lines are stored other than meant. They were checked against the wrong value (tables with a script, lines by reading them): the words on the button, or the note of the preview with the unit of the page, name what was false (most: the unit of the lengths, or the depth where the rows start). One table had a total under another heading in a joint list; a last number that is the sum of the others is left out now.
+
 All phrases of the fixtures, the help, the release notes and the descriptions of the examples read as before, with one exception: "sliding sleeve at 2300,5; landing nipple at 2455,5 m" on a page in feet is refused, because the first depth has no unit. "top sub at 2400 ft" was a formation called sub and is a question now.
-The copied tally and the CSV of every example are read without a question. Tests: `schem-closed.test.js` CL1 to CL8 (a fixed slice of both generators in about 35 s). Two faults of the line judge were corrected: a cement top that stands at the typed depth already was called dropped, and with two sleeves in one entry the moved one was compared with the wrong line.
+The copied tally and the CSV of every example are read without a question. Tests: `schem-closed.test.js` CL1 to CL8 (a fixed slice of both generators in 35 to 45 s). Two faults of the line judge were corrected: a cement top that stands at the typed depth already was called dropped, and with two sleeves in one entry the moved one was compared with the wrong line.
 
 **Changed on purpose in other tests.** A table without units, a table whose depths do not fit its lengths, and two depths in two cells without headings take the confirming press first (`schem-p2-row`, `schem-p3-tally`, `schem-p3-well`, `schem-release2`, `-3`, `-4`).
 

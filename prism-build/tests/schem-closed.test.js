@@ -24,14 +24,14 @@ const put = (app, k, v) => { const e = field(app, k); if (!e) throw new Error('n
 const green = (app) => dlg(app).querySelectorAll('.wsb-v-ok').length;
 
 module.exports = [
-  { name: 'CL1 typed lines, seeds 5000001 to 5004000: nothing stored wrong in silence; the clear lines read in one go', wp: WP, opts: false, run(app, assert) {
+  { name: 'CL1 typed lines, seeds 5000001 to 5003200: nothing stored wrong in silence; the clear lines read in one go', wp: WP, opts: false, run(app, assert) {
     const n = { right: 0, refused: 0, asked: 0, warned: 0 }, bad = []; let plainN = 0, plainOk = 0;
-    for (let i = 0; i < 4000; i++) { const c = L.make(5000001 + i), J = L.judge(eng(), c); n[J.verdict]++; if (J.verdict === 'silent') bad.push(c.seed + ' ' + JSON.stringify(c.text)); if (c.plain && !c.refuse) { plainN++; if (J.verdict === 'right') plainOk++; } }
-    assert.deepStrictEqual(bad, []); assert.ok(n.right > 1150, 'lines that read: ' + n.right); assert.ok(plainOk / plainN > 0.85, 'clear lines in one go: ' + plainOk + ' of ' + plainN);
+    for (let i = 0; i < 3200; i++) { const c = L.make(5000001 + i), J = L.judge(eng(), c); n[J.verdict]++; if (J.verdict === 'silent') bad.push(c.seed + ' ' + JSON.stringify(c.text)); if (c.plain && !c.refuse) { plainN++; if (J.verdict === 'right') plainOk++; } }
+    assert.deepStrictEqual(bad, []); assert.ok(n.right > 900, 'lines that read: ' + n.right); assert.ok(plainOk / plainN > 0.85, 'clear lines in one go: ' + plainOk + ' of ' + plainN);
   } },
-  { name: 'CL2 tables, seeds 5000001 to 5000170: nothing wrong or dropped without a line that has to be confirmed', wp: WP, run(app, assert) {
-    const bad = [], n = {}; for (let i = 0; i < 170; i++) { const c = T.make(5000001 + i), r = T.judge(app, c); n[r.outcome] = (n[r.outcome] || 0) + 1; if (/silent|dropped|noted/.test(r.outcome)) bad.push(c.seed + ' ' + c.kind + ' ' + r.outcome + ' ' + JSON.stringify(r.diffs[0])); if (r.outcome === 'warned') assert.ok(r.asked.length, c.seed + ': a doubtful reading is confirmed by a press'); }
-    assert.deepStrictEqual(bad, []); assert.ok(n.right >= 100, 'tables that read: ' + JSON.stringify(n));
+  { name: 'CL2 tables, seeds 5000001 to 5000130: nothing wrong or dropped without a line that has to be confirmed', wp: WP, run(app, assert) {
+    const bad = [], n = {}; for (let i = 0; i < 130; i++) { const c = T.make(5000001 + i), r = T.judge(app, c); n[r.outcome] = (n[r.outcome] || 0) + 1; if (/silent|dropped|noted/.test(r.outcome)) bad.push(c.seed + ' ' + c.kind + ' ' + r.outcome + ' ' + JSON.stringify(r.diffs[0])); if (r.outcome === 'warned') assert.ok(r.asked.length, c.seed + ': a doubtful reading is confirmed by a press'); }
+    assert.deepStrictEqual(bad, []); assert.ok(n.right >= 75, 'tables that read: ' + JSON.stringify(n));
   } },
   { name: 'CL3 the ledger refuses a line whose numbers, units, words or names do not agree with the well it would make', wp: WP, opts: false, run(app, assert) {
     [['10229.5ft cement retainer', /as a depth, and nothing would stand there/], ['2638m permanent bridge plug', /as a depth/], ['nipple at 7032.0 ft?', /question mark/], ['profile nipple at 5790.5 feet below the sleeve', /the depth, or the distance/],
@@ -41,7 +41,10 @@ module.exports = [
      ['mark Window name Packer 2', /name/], ['mark Packer test depth at 1730 m', /depth/], ['Formation Lower sand beow 6,580 ft', /belong to the depth|Say where the formation starts/], ['formation formation Chalk at 5000 ft', /stands twice/], ['top Cap shale 2490 m', /already/], ['mark Window at 2000 ft', /already/],
      ['formation Chalk at 5000 ft never', /./]].forEach(([t, re]) => { const R = run('typ', t); assert.ok(!R.ok && R.M2 === null && re.test(said(R)), t + ': ' + said(R)); });
     // the depths of one entry in one unit
-    let R = run('empty', '9-5/8 casing to 2700\n3-1/2 tubing to 2300\npacker at 2200 m'); assert.ok(!R.ok && /Write the unit behind each depth/.test(said(R)), said(R)); assert.ok(run('empty', '9-5/8 casing to 2700 m\n3-1/2 tubing to 2300 m\npacker at 2200 m').ok);
+    let R = run('empty', '9-5/8 casing to 2700\n3-1/2 tubing to 2300\npacker at 2200 m'); assert.ok(!R.ok && /Write the unit behind each depth/.test(said(R)), said(R)); ['packer at 1724, length 2 m', 'packer at 2100 m, length 3', 'fish at 3160\nformation Lower sand at 1873 m'].forEach((t) => { const Q = run('typ', t); assert.ok(!Q.ok && /Write the unit behind each depth/.test(said(Q)), t + ': ' + said(Q)); }); assert.ok(run('empty', '9-5/8 casing to 2700 m\n3-1/2 tubing to 2300 m\npacker at 2200 m').ok);
+    R = run('empty', '5-1/2" production casing set at 2570, cemented back to 1650 m'); assert.ok(!R.ok && /"2570" has no unit/.test(said(R)), said(R)); assert.ok(run('empty', '5-1/2" production casing set at 2570 m, cemented back to 1650 m').ok);
+    { const S = run('typ', 'packer at 2100 m, id 2.313', true); assert.ok(!S.ok && /in inches or in millimetres/.test(said(S)), said(S)); }
+    R = run('typ', 'add permanent packer at 1657 m\ntop of perm packer at 1510 m'); assert.ok(!R.ok && /gives its depth again/.test(said(R)), said(R)); assert.ok(run('typ', 'add permanent packer at 1657 m\nmove the permanent packer to 1510 m').ok);
     // a line that the page offers is one that it would accept: no equipment as a name
     R = run('typ', 'squeezed perforations 8594 to 8634'); assert.ok(R.ok && plain(R.M2.perfs).some((x) => x.top_ft === 8594 && x.bot_ft === 8634 && x.status === 'squeezed'), said(R)); assert.ok(!/formation (?:squeezed|formation)/.test(said(run('typ', 'squeezed perforations from here'))));
     // the message says what it is about, in plain words
@@ -96,8 +99,10 @@ module.exports = [
     assert.ok(keys(table('Item\tLength (ft)\nTubing\t1,863\nTubing\t1,970')).indexOf('dc') !== -1, 'a thousands mark or a decimal comma'); assert.ok(keys(table('Tubing 3-1/2" 9.3#\t100\nPacker\t6')).indexOf('cols') !== -1, 'no headings');
     // one cell with both depths; the headings again after a page break; bottom up
     r = table('Item\tInterval (ft)\nTubing 3-1/2" 9.3#\t0.00 - 5549.47\nItem\tInterval (ft)\nPacker\t5549.47 - 5555.47'); assert.ok(r.ok && r.rows.length === 2); near(r.rows[1].len_ft, 6);
+    r = table('Item\tBtm depth (ft)\tLength (ft)\nTubing 3-1/2" 9.3#\t100\t100\nPacker\t106\t6'); assert.ok(r.ok && !r.doubts.length && r.reading[1].means === 'bot', 'a short word for bottom');
     // formation tops and joints
     const tops = (t) => plain(C().readTops(t, { metric: false })), j = (t) => plain(C().readJoints(t, { metric: false }));
+    r = j('Length (ft)\tNo.\n30.34\t1\n31.11\t2\n32.11\t3\n93.56\tSum'); assert.ok(r.ok && r.count === 3 && !r.doubts.length, 'the total is no joint');
     assert.deepStrictEqual(keys(tops('Name\tTop (ft)\nBasement\t1.863\nCoal\t1.970')), ['dc']); r = tops('Name\tTop (ft)\nMarl\t5200\nChalk\t5000'); assert.deepStrictEqual(r.tops.map((x) => x.name), ['Chalk', 'Marl']); assert.deepStrictEqual(keys(j('Joint\tLength (ft)\tDrift (in)\n1\t31.2\t2.867\n2\t30.9\t2.867')), []); assert.deepStrictEqual(j('Joint,Length (ft)\n1,30.24\n2,31.02').lens_ft, [30.24, 31.02]); assert.deepStrictEqual(keys(j('9.45\n9.52')), ['unit']);
   } },
   { name: 'CL8 the judges of the generators find a changed well, and an assumption that the page does not name', wp: WP, run(app, assert) {

@@ -196,7 +196,7 @@
         var F = a.fmt, o = I.f.obj, t = P0.joints[o.id] || '';
         if (!_isPipe(a, o.kind)) return '';
         return _more('joints', 'Measured joints', (o.lens_ft ? '<p class="wsb-r-n">' + esc(_pl(F, o.lens_ft.length, 'measured joint', 'measured joints') + ', ' + F.len(o.len_ft) + ' in all. A measured run gives and takes no length.') + '</p><div class="wsb-btns">' + _btn('Forget the measurements', 'rowjclear') + '</div>' : '<p class="wsb-r-n">Paste the length of each joint, from the top: one per line, or all on one line separated by spaces. The run takes their sum as its length.</p>') +
-            '<label class="wsb-f"><span class="wsb-f-l">Joint lengths' + _unit(a, 'length') + '</span><textarea class="wsb-in" rows="4" data-k="joints" data-no-decimal-comma spellcheck="false" aria-label="Measured joint lengths' + _unit(a, 'length') + '">' + esc(t) + '</textarea><span class="wsb-f-n"></span></label><div class="wsb-btns">' + _btn('Use these joints', 'rowjoints') + '</div>', o.lens_ft ? F.fmt(o.lens_ft.length, 0, 0) : '');
+            '<label class="wsb-f"><span class="wsb-f-l">Joint lengths' + _unit(a, 'length') + '</span><textarea class="wsb-in" rows="4" data-k="joints" data-no-decimal-comma spellcheck="false" aria-label="Measured joint lengths' + _unit(a, 'length') + '">' + esc(t) + '</textarea><span class="wsb-f-n"></span></label><div class="wsb-btns">' + _btn(JOINTS_BTN, 'rowjoints') + '</div>', o.lens_ft ? F.fmt(o.lens_ft.length, 0, 0) : '');
     }
 
     function _rowHtml(a, I) {
@@ -515,6 +515,9 @@
         else return false;
         return true;
     }
+    // the button names what it confirms: "Lengths are in feet: correct"
+    var JOINTS_BTN = 'Use these joints';
+    function _jsay(ds) { var t = ds.map(function (d) { return d.say; }).join('; '); return t.charAt(0).toUpperCase() + t.slice(1) + ': correct'; }
     function _joints(a, el, I) {
         var C = G.WTS_schem_cmd, F = a.fmt, t = el.closest('[data-row]').querySelector('[data-k="joints"]'), txt = String(t.value || ''), J = C && typeof C.readJoints === 'function' ? C.readJoints(txt, { metric: F.metric() }) : null;
         if (!J) return _bad(a, t, 'The joint reader is not loaded.');
@@ -522,8 +525,8 @@
         if (J.lens_ft.some(function (x) { return x > LIMIT.jt_ft; })) return _bad(a, t, 'A joint is longer than ' + F.len(LIMIT.jt_ft) + ': check the unit.');
         // what was taken for granted is asked once, in words: the same button confirms it (rule R-CLOSED, plan section 17.9)
         var ds = J.doubts || [], jk = I.f.obj.id + '|' + ds.map(function (d) { return d.text; }).join('|') + '|' + txt;
-        if (ds.length && P0.jsure !== jk) { P0.jsure = jk; return _bad(a, t, J.lens_ft.length + ' joints, ' + F.len(J.total_ft) + ' in all. ' + ds.map(function (d) { return d.text; }).join(' ') + ' If this is right, press "Use these joints" again.'); }
-        P0.jsure = '';
+        if (ds.length && P0.jsure !== jk) { P0.jsure = jk; el.textContent = _jsay(ds); return _bad(a, t, J.lens_ft.length + ' joints, ' + F.len(J.total_ft) + ' in all. ' + ds.map(function (d) { return d.text; }).join(' ') + ' If this is right, press the button again: "' + _jsay(ds) + '".'); }
+        P0.jsure = ''; el.textContent = JOINTS_BTN;
         var r = _S().op.updateRow(I.M, I.f.sid, I.f.obj.id, { lens_ft: J.lens_ft }, { fmt: F });
         if (!r.ok) return _bad(a, t, r.error.text);
         delete P0.joints[I.f.obj.id]; _clear(t); P0.sync = t;
@@ -539,7 +542,7 @@
         var wr = typeof root.closest === 'function' ? root.closest('#wsb_root') : null, seen = function () { P0.fresh = null; P0.bad.forEach(function (b) { b.seen = true; }); };
         if (wr && wr !== P0.wr) { P0.wr = wr; wr.addEventListener('pointerdown', seen, true); wr.addEventListener('keydown', seen, true); }
         root.addEventListener('change', function (ev) { var t = ev.target; if (t && t.getAttribute && t.getAttribute('data-k')) _commit(a, t); });
-        root.addEventListener('input', function (ev) { var t = ev.target, b = t && t.closest ? t.closest('[data-row]') : null; if (b && t.getAttribute('data-k') === 'joints') P0.joints[b.getAttribute('data-row')] = String(t.value || ''); });
+        root.addEventListener('input', function (ev) { var t = ev.target, b = t && t.closest ? t.closest('[data-row]') : null; if (b && t.getAttribute('data-k') === 'joints') { P0.joints[b.getAttribute('data-row')] = String(t.value || ''); var jb = b.querySelector('[data-act="rowjoints"]'); if (jb && P0.jsure) { P0.jsure = ''; jb.textContent = JOINTS_BTN; } } });
         root.addEventListener('keydown', function (ev) {
             var t = ev.target, k = t && t.getAttribute ? t.getAttribute('data-k') : null;
             if (P0.press) _endPress();

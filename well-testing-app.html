@@ -131263,7 +131263,7 @@ var buildup = {
 function rt(n, s) { return { sel: s, n: n, at: 'right' }; }
 function sw(id, view, target, alt, caption, args, more, co, mask) { var o = { id: id, view: view, target: target, alt: alt, caption: caption, setup: [{ action: 'schemWell', args: args }].concat(more || []) }; if (co) o.callouts = co; if (mask) o.mask = mask; return o; }
 var schematic = {
-  route: 'schematic', reviewed: 'v6.0', reviewedSrc: 'd7f6f042', units: 'dual',
+  route: 'schematic', reviewed: 'v6.0', reviewedSrc: '6a52e248', units: 'dual',
   keywords: ['well schematic', 'wellbore diagram', 'completion', 'casing', 'tubing', 'tally', 'packer', 'nipple', 'test string', 'assembly', 'serial number', 'QR code',
   'velocity string', 'siphon string', 'coiled tubing', 'inner string', 'hang-off'],
   purpose: 'Draws a well to depth from its casing, strings and tools, with a [[glossary#tally|tally]], checks, a drawing sheet and assembly records.',
@@ -175016,8 +175016,10 @@ Object.assign(H,{onShow:fill,renderBook,print,printRun:run,printItems:items,book
                 if (!ok && Array.isArray(a.mds) && near(a.mds, ft) && X.lines.some(function (l) { return l.kind === 'note' && l.text.indexOf(V.depth(ft)) !== -1; })) ok = true;
                 if (!ok && op === 'set') ok = near(lNew, ft) || args.some(function (x) { return Math.abs(x - v) < 1e-6 || Math.abs(x - ft) <= 0.0101; });
                 if (!ok && /^(?:joints|addRun|section|spaceOut)$/.test(op)) ok = near(lNew, ft) || near(args, ft);
+                // 2570 beside 1650 m: read in the unit of the page, not in that of the depth beside it
+                if (!ok && !n.u && one !== page && near(dNew, pg)) return no('The depth ' + _q(n.raw) + ' has no unit, and another depth of this line is in ' + _unitName(one.unit) + '. Write the unit behind each depth.');
                 if (!ok && !n.u) { if (/^(?:string|row|casing|liner)?\s*$/.test(n.before.slice(-7)) || _lgFree(v, args, B, ids, moved, n, near, all, env)) ok = true; }
-                if (!ok) return no(!n.u && one !== page && near(dNew, pg) ? 'The depth ' + _q(n.raw) + ' has no unit, and another depth of this line is in ' + _unitName(one.unit) + '. Write the unit behind each depth.' : 'The line gives ' + _q(n.raw) + ' as a depth, and nothing would stand there. Write the item, then at, then its depth, for example: ' + (_metric(env) ? 'packer at 2500 m.' : 'packer at 8200 ft.'));
+                if (!ok) return no('The line gives ' + _q(n.raw) + ' as a depth, and nothing would stand there. Write the item, then at, then its depth, for example: ' + (_metric(env) ? 'packer at 2500 m.' : 'packer at 8200 ft.'));
             } else if (n.role === 'dist') {
                 if (!n.u) ft = pg;
                 ok = near(args.concat(args.map(Math.abs)), ft) || near(lNew, ft);
@@ -175049,8 +175051,15 @@ Object.assign(H,{onShow:fill,renderBook,print,printRun:run,printItems:items,book
         if ((op === 'place' || op === 'placeRef') && a.how !== 'exact' && /^(?:-\s+)?(?:add\s+)?(?:formations?|fm|layer|zone|mark|marker)\s/i.test(src)) return no('Is this a ' + (/mark/i.test(src.slice(0, 12)) ? 'mark' : 'formation') + '? I read the item ' + _q((X.L.entry(a.key) || { name: '?' }).name) + '. Put the name in quote marks.');
         if (op === 'place' || op === 'placeRef') { var pw = a.how === 'fuzzy' ? String(a.typed || '').toLowerCase().split(' ').filter(function (w) { return PLACEW.some(function (e) { return _oneOff(w, e, 4); }); })[0] : null; if (pw) return no('What does ' + _q(pw) + ' say here? Write the item, then at, then the depth of its top.'); }
         if (op === 'set' && a.f === 'grade' && /\s/.test(String(a.v || '').trim()) || (Array.isArray(a.opts) && a.opts.some(function (o) { return o.f === 'grade' && /\s/.test(String(o.v || '').trim()); }))) return no('A grade is one word, such as L80 or P110. Leave the rest of ' + _q(op === 'set' ? a.v : 'the grade') + ' out.');
-        // for the entry as a whole: depths without a unit beside depths in the other unit
-        if (X.lgU) { sel.forEach(function (n) { if (n.role !== 'depth') return; if (n.u) X.lgU.u[n.u.unit] = 1; }); if (sel.some(function (n) { return n.role === 'depth' && !n.u; }) && !Object.keys(explicit).length && !tvd.length) X.lgU.none = X.lgU.none || src; }
+        // a bore of 2.313 on a page in metres is no bore of 2.3 millimetres
+        for (i = 0; i < X.lines.length; i++) { var mm = /^No unit was given: the (.*?) ?([\d.,]+) is read in millimetres/.exec(X.lines[i].text); if (mm && parseFloat(mm[2].replace(',', '.')) < 25) return no('Is the ' + mm[1].replace(/^(?:id|od)$/i, function (x) { return x.toUpperCase(); }) + ' ' + mm[2] + ' in inches or in millimetres? Write the unit behind it, for example ' + mm[2] + ' in.'); }
+        // "packer at 657 m" and then "top of the packer at 510 m": one packer that moved, or two of them
+        if (X.lgU) {
+            if (/^(?:moveRef|set)$/.test(op) && !/\b(?:move|shift|raise|lower|pull|set|put|bring|slide|change)\b/i.test(src)) for (i = 0; i < moved.length; i++) if (X.lgU.made[moved[i]] && B[moved[i]].t === 'row' && args.some(function (x) { return near(B[moved[i]].dep, x); })) return no('This entry adds the ' + _q(X.S.find(X.W, moved[i]).obj.name) + ' at ' + V.depth(A[moved[i]].dep[0]) + ', and this line gives its depth again. Leave one of the two out, or write add in front for another one.');
+            made.forEach(function (id) { X.lgU.made[id] = 1; });
+        }
+        // for the entry as a whole: depths and lengths without a unit beside some in the other unit
+        if (X.lgU) { N.forEach(function (n) { if (/^(?:depth|len|dist)$/.test(n.role) && n.u && n.u.cat === 'length') X.lgU.u[n.u.unit] = 1; }); if (sel.some(function (n) { return n.role === 'depth' && !n.u; }) && !Object.keys(explicit).length && !tvd.length) X.lgU.none = X.lgU.none || src; }
         // a misspelt casing or tubing: the line is about the string, not about one more joint of it
         if (op === 'place' && a.how === 'fuzzy' && _isPipe(a.key)) return no('Did you mean ' + X.L.entry(a.key).name.toLowerCase() + ' for ' + _q(a.typed) + '? Write the line again with that word.');
         // a second layer or mark with the name of one that is there
@@ -175124,7 +175133,7 @@ Object.assign(H,{onShow:fill,renderBook,print,printRun:run,printItems:items,book
         // the mode of the whole entry: the caller's (the page passes Keep depths), else the model's own view.keep (plan v2; fixture D-r)
         var mode = (env.mode === 'fit' || env.mode === 'push') ? env.mode : ((W.view && W.view.keep === false) ? 'push' : 'fit');
         var X = { W: W, cur: (typeof env.sid === 'string' && _string(W, env.sid)) ? env.sid : null, mode: mode, opt: { mode: mode, fmt: env.fmt }, F: F, S: S, L: L, env: env,
-                  placed: [], placing: false, page: null, pageArg: null, lgU: { u: {}, none: '' }, i: 0, n: cmds.length };
+                  placed: [], placing: false, page: null, pageArg: null, lgU: { u: {}, none: '', made: {} }, i: 0, n: cmds.length };
         X.lines = lines;
         X.fail = function (code, text, cands) { return fail(code, text, X.i, cands); };
         X.say = say;
@@ -175156,7 +175165,7 @@ Object.assign(H,{onShow:fill,renderBook,print,printRun:run,printItems:items,book
             _reachNotes(X, r0);
             if (!first) { for (var k = before; k < lines.length; k++) if (lines[k].kind === 'do') { first = lines[k].text; break; } }
         }
-        if (!errors.length && X.lgU.none && cmds.length > 1) { var ou = Object.keys(X.lgU.u); if (ou.length === 1 && ou[0] !== (_metric(env) ? 'm' : 'ft')) fail('BAD_UNIT', 'Some depths of this entry are in ' + _unitName(ou[0]) + ' and others have no unit, for example ' + _q(X.lgU.none, 60) + '. Write the unit behind each depth.', 0); }
+        if (!errors.length) { var ou = Object.keys(X.lgU.u), un = (cmds.length > 1 ? X.lgU.none : '') || (X.lines.some(function (l) { return /^No unit was given: the .* is read in (?:feet|metres)\.$/.test(l.text); }) ? X.lgU.none || String(cmds[0].src || '') : ''); if (un && ou.length === 1 && ou[0] !== (_metric(env) ? 'm' : 'ft')) fail('BAD_UNIT', 'Some depths or lengths of this entry are in ' + _unitName(ou[0]) + ' and others have no unit' + (cmds.length > 1 ? ', for example in ' + _q(un, 60) : '') + '. Write the unit behind each depth and length.', 0); }
         if (errors.length) return done(false);
         W = X.W;
         if (X.page) {
@@ -177525,7 +177534,7 @@ Object.assign(H,{onShow:fill,renderBook,print,printRun:run,printItems:items,book
         COLS.forEach(function (c) { if (!out.key && c[1].indexOf(out.words) !== -1) out.key = c[0]; });
         if (!out.key) {
             // "No. of jts", "Qty jnts"; "Avg joint length", "Length each"; "Top RKB", "Item top", "Depth from RKB" (type2-5, flow2-8, model2-7)
-            var bare = out.words.replace(/\b(?:rkb|kb|rt|brt|df|from|at|of|the|item|items|tool|to|start|begin|end|is|below)\b/g, function (x) { return x === 'start' || x === 'begin' ? 'top' : (x === 'end' ? 'bottom' : ''); }).replace(/\s+/g, ' ').trim();
+            var bare = out.words.replace(/\bbtm\b/g, 'bottom').replace(/\b(?:rkb|kb|rt|brt|df|from|at|of|the|item|items|tool|to|start|begin|end|is|below)\b/g, function (x) { return x === 'start' || x === 'begin' ? 'top' : (x === 'end' ? 'bottom' : ''); }).replace(/\s+/g, ' ').trim();
             if (/^(?:(?:no|nr|num|number|qty|quantity|count|total)(?: of)? )?(?:jts|jnts|joints)(?: (?:run|count|qty|total))?$|^(?:nr|qty|quantity|count|num) (?:of )?(?:jt|jnt|joint)$/.test(out.words)) out.key = 'count';
             else if (/^(?:(?:avg|average|mean) )?(?:joint|jt|jnt|single) (?:length|len)$|^(?:length|len) (?:each|per (?:joint|jt)|of (?:one|a) joint|(?:joint|jt))$|^each(?: (?:length|joint))?$|^(?:avg|average|mean) (?:length|len)$/.test(out.words)) { out.key = 'len'; out.joint = true; }
             else if (/^(?:total|overall|sum) (?:length|len)$|^(?:length|len) (?:total|overall)$/.test(out.words)) out.key = 'len';
@@ -178512,6 +178521,8 @@ Object.assign(H,{onShow:fill,renderBook,print,printRun:run,printItems:items,book
             flat = rows.map(function (r) { return r[keep[0]]; });
             if (w > 1) { out.notes.push('A numbered list or a cumulative column was left out.'); _doubt(out, 'cols', 'There are no headings: the lengths are taken from column ' + (keep[0] + 1) + ', the other numbers are a line number or a running total.', 'column ' + (keep[0] + 1) + ' gives the lengths'); }
         } else rows.forEach(function (r) { r.forEach(function (x) { flat.push(x); }); });
+        // a last number that is the sum of all the others is their total, whatever stands beside it
+        if (flat.length > 3) { var rest = 0; for (i = 0; i < flat.length - 1; i++) rest += flat[i].v; if (Math.abs(rest - flat[flat.length - 1].v) < 0.0051 * flat.length) { flat.pop(); out.notes.push('The last number is the sum of the others: it was left out.'); } }
         var unitFor = null;
         flat.forEach(function (x) { if (x.w && !unitFor) unitFor = x.w; });
         unitFor = unitFor || tailUnit || hdrUnit || (ttl ? ttl.unit : null);
@@ -189187,7 +189198,7 @@ Object.assign(H,{onShow:fill,renderBook,print,printRun:run,printItems:items,book
         var F = a.fmt, o = I.f.obj, t = P0.joints[o.id] || '';
         if (!_isPipe(a, o.kind)) return '';
         return _more('joints', 'Measured joints', (o.lens_ft ? '<p class="wsb-r-n">' + esc(_pl(F, o.lens_ft.length, 'measured joint', 'measured joints') + ', ' + F.len(o.len_ft) + ' in all. A measured run gives and takes no length.') + '</p><div class="wsb-btns">' + _btn('Forget the measurements', 'rowjclear') + '</div>' : '<p class="wsb-r-n">Paste the length of each joint, from the top: one per line, or all on one line separated by spaces. The run takes their sum as its length.</p>') +
-            '<label class="wsb-f"><span class="wsb-f-l">Joint lengths' + _unit(a, 'length') + '</span><textarea class="wsb-in" rows="4" data-k="joints" data-no-decimal-comma spellcheck="false" aria-label="Measured joint lengths' + _unit(a, 'length') + '">' + esc(t) + '</textarea><span class="wsb-f-n"></span></label><div class="wsb-btns">' + _btn('Use these joints', 'rowjoints') + '</div>', o.lens_ft ? F.fmt(o.lens_ft.length, 0, 0) : '');
+            '<label class="wsb-f"><span class="wsb-f-l">Joint lengths' + _unit(a, 'length') + '</span><textarea class="wsb-in" rows="4" data-k="joints" data-no-decimal-comma spellcheck="false" aria-label="Measured joint lengths' + _unit(a, 'length') + '">' + esc(t) + '</textarea><span class="wsb-f-n"></span></label><div class="wsb-btns">' + _btn(JOINTS_BTN, 'rowjoints') + '</div>', o.lens_ft ? F.fmt(o.lens_ft.length, 0, 0) : '');
     }
 
     function _rowHtml(a, I) {
@@ -189506,6 +189517,9 @@ Object.assign(H,{onShow:fill,renderBook,print,printRun:run,printItems:items,book
         else return false;
         return true;
     }
+    // the button names what it confirms: "Lengths are in feet: correct"
+    var JOINTS_BTN = 'Use these joints';
+    function _jsay(ds) { var t = ds.map(function (d) { return d.say; }).join('; '); return t.charAt(0).toUpperCase() + t.slice(1) + ': correct'; }
     function _joints(a, el, I) {
         var C = G.WTS_schem_cmd, F = a.fmt, t = el.closest('[data-row]').querySelector('[data-k="joints"]'), txt = String(t.value || ''), J = C && typeof C.readJoints === 'function' ? C.readJoints(txt, { metric: F.metric() }) : null;
         if (!J) return _bad(a, t, 'The joint reader is not loaded.');
@@ -189513,8 +189527,8 @@ Object.assign(H,{onShow:fill,renderBook,print,printRun:run,printItems:items,book
         if (J.lens_ft.some(function (x) { return x > LIMIT.jt_ft; })) return _bad(a, t, 'A joint is longer than ' + F.len(LIMIT.jt_ft) + ': check the unit.');
         // what was taken for granted is asked once, in words: the same button confirms it (rule R-CLOSED, plan section 17.9)
         var ds = J.doubts || [], jk = I.f.obj.id + '|' + ds.map(function (d) { return d.text; }).join('|') + '|' + txt;
-        if (ds.length && P0.jsure !== jk) { P0.jsure = jk; return _bad(a, t, J.lens_ft.length + ' joints, ' + F.len(J.total_ft) + ' in all. ' + ds.map(function (d) { return d.text; }).join(' ') + ' If this is right, press "Use these joints" again.'); }
-        P0.jsure = '';
+        if (ds.length && P0.jsure !== jk) { P0.jsure = jk; el.textContent = _jsay(ds); return _bad(a, t, J.lens_ft.length + ' joints, ' + F.len(J.total_ft) + ' in all. ' + ds.map(function (d) { return d.text; }).join(' ') + ' If this is right, press the button again: "' + _jsay(ds) + '".'); }
+        P0.jsure = ''; el.textContent = JOINTS_BTN;
         var r = _S().op.updateRow(I.M, I.f.sid, I.f.obj.id, { lens_ft: J.lens_ft }, { fmt: F });
         if (!r.ok) return _bad(a, t, r.error.text);
         delete P0.joints[I.f.obj.id]; _clear(t); P0.sync = t;
@@ -189530,7 +189544,7 @@ Object.assign(H,{onShow:fill,renderBook,print,printRun:run,printItems:items,book
         var wr = typeof root.closest === 'function' ? root.closest('#wsb_root') : null, seen = function () { P0.fresh = null; P0.bad.forEach(function (b) { b.seen = true; }); };
         if (wr && wr !== P0.wr) { P0.wr = wr; wr.addEventListener('pointerdown', seen, true); wr.addEventListener('keydown', seen, true); }
         root.addEventListener('change', function (ev) { var t = ev.target; if (t && t.getAttribute && t.getAttribute('data-k')) _commit(a, t); });
-        root.addEventListener('input', function (ev) { var t = ev.target, b = t && t.closest ? t.closest('[data-row]') : null; if (b && t.getAttribute('data-k') === 'joints') P0.joints[b.getAttribute('data-row')] = String(t.value || ''); });
+        root.addEventListener('input', function (ev) { var t = ev.target, b = t && t.closest ? t.closest('[data-row]') : null; if (b && t.getAttribute('data-k') === 'joints') { P0.joints[b.getAttribute('data-row')] = String(t.value || ''); var jb = b.querySelector('[data-act="rowjoints"]'); if (jb && P0.jsure) { P0.jsure = ''; jb.textContent = JOINTS_BTN; } } });
         root.addEventListener('keydown', function (ev) {
             var t = ev.target, k = t && t.getAttribute ? t.getAttribute('data-k') : null;
             if (P0.press) _endPress();

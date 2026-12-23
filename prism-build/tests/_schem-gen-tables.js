@@ -393,8 +393,8 @@ function drive(app, c, o) {
     const said0 = b.label; X.well.act('svput', el({}), a); if (W.sp) { out.asked.push(said0); X.well.act('svput', el({}), a); } h = X.well.html(a, { sec: 'survey' }); b = button(h, 'svgo'); out.lines = out.lines.concat(linesOf(h)); out.button = b.label; out.off = b.off; if (!b.off) X.well.act('svgo', el({}), a); W.sp = null; W.sv = null; if (b.off) return out;
   } else if (c.kind === 'joints') {
     const M = a.M(), s = M.strings.filter((q) => q.id === sid0)[0], r = s.rows.filter((q) => q.kind === 'tubing' && !q.lens_ft).sort((p, q) => q.len_ft - p.len_ft)[0], t = { value: c.text, getAttribute: () => 'joints', setAttribute() {}, removeAttribute() {}, classList: { add() {}, remove() {} }, closest: () => null, parentNode: null };
-    a.sel_ = [r.id]; out.row = r.id; const press = () => X.row.act('rowjoints', { getAttribute: () => null, closest: () => ({ querySelector: (q) => (/joints/.test(q) ? t : null), getAttribute: () => r.id }) }, a); press();
-    if (!a.done && a.said.some((l) => /press .Use these joints. again/.test(l.text))) { out.asked.push('Use these joints'); press(); } out.button = 'Use these joints'; out.lines = a.said.slice(); out.off = !a.done; if (out.off) return out;
+    a.sel_ = [r.id]; out.row = r.id; const B = { textContent: 'Use these joints' }, press = () => X.row.act('rowjoints', { set textContent(v) { B.textContent = v; }, get textContent() { return B.textContent; }, getAttribute: () => null, closest: () => ({ querySelector: (q) => (/joints/.test(q) ? t : null), getAttribute: () => r.id }) }, a); press();
+    if (!a.done && a.said.some((l) => /press the button again/.test(l.text))) { out.asked.push(B.textContent); press(); } out.button = 'Use these joints'; out.lines = a.said.slice(); out.off = !a.done; if (out.off) return out;
   }
   out.lines = out.lines.concat(a.said.filter((l) => !out.lines.some((q) => q.text === l.text))); out.off = !a.done; out.model = plain(a.M()); return out;
 }
