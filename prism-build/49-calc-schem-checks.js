@@ -56,7 +56,7 @@
 //   wp.importFrom(M, wpModel, o) → op result (every string replaced, tools included; note IMPORTED). A casing row that starts at a tubing
 //     shoe (the well model lists the flow path) with no casing of its size above it is read as casing from the surface   wp.exportTo(M, o) → {ok, patch:{strings}, said:[texts]}
 //     o.flow = the id of a string inside another one, or 'host': the way the well flows (plan section 19.9). Refusals beside NO_STRING / LOCKED / TOO_BIG:
-//     ASK_FLOW (error.choices = [{flow, text}]), ANNULUS_PATH (o.wp = the well model as read). importFrom reads a tubing row inside another one as `in`
+//     ASK_FLOW (error.choices = [{flow, text}]). o.wp = the well model as read (its flow path, its roughness). importFrom reads a tubing row inside another one as `in`
 //   op.spaceOut(M, sid, md, pups, o)  ·  op.setSurface(M, surface | null)
 //   FIT_TIGHT_IN 0.125   STEEL_PPG 65.5   CHECK_CODES   CHECK_SEV   VERDICTS   VERDICT_WORDS
 //   Four WTS_methods rows, status 'assumption' (plan D8): buoyed weight, fit verdict thresholds, protector count rule, volumes with a string inside.
@@ -1319,7 +1319,6 @@
             if (!fx && x.s.kind === 'work') { said.push(n + ' is a job string and is left out: the flow is up ' + hn + '. With it in place the flow area is smaller.'); return; }
             var choice = [{ flow: x.s.id, text: 'Up ' + n }, { flow: 'host', text: 'Up ' + hn + ', as if ' + n + ' were not there' }];
             if (!fx && how !== 'sealed') { ask = _fail('ASK_FLOW', 'Which way does the well flow: up ' + n + ', or up ' + hn + ' as if ' + n + ' were not there? Flow up the space between them cannot be sent.', { choices: choice }); return; }
-            if (_isObj(_wpWell(o.wp)) && _wpWell(o.wp).path === 'annulus') { ask = _fail('ANNULUS_PATH', 'The well model is set to annulus flow. It would use the space between the casing and ' + n + ' and leave out ' + hn + '. Set its flow path to tubing first.'); return; }
             if (_sizes(x).some(function (g) { return g.od === null || g.id === null; })) { ask = _fail('NO_STRING', n + ' ' + _dep(F, x.top) + ' to ' + _dep(F, x.bot) + ' has no OD and ID entered: enter them, or send the flow up ' + hn + '.', { choices: [choice[1]] }); return; }
             sent.push(x);
             said.push('The flow is up ' + n + ': ' + (x.bot < h.bot - EPS ? hn + ' to ' + _dep(F, x.bot) + ', ' : '') + n + ' from ' + _dep(F, x.bot) + ' to ' + _dep(F, x.top) + (hung ? ', ' + hn + ' above it' : '') + '.' +

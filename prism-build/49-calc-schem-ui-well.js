@@ -843,7 +843,7 @@
         var q = M && M.strings.length ? _wpExport(a) : null, x = q ? q.x : { ok: false, error: { text: 'There is nothing to send yet.' } };
         if (q && q.choices) h += _wpAskHtml(q, q.ask || 'Which way does the well flow?');
         if (q && q.ask) return h + '<div class="wsb-bar" style="margin-top:8px">' + ui.btn('Send the strings', 'wpout', { disabled: true }) + '</div>';
-        if (!x.ok) return h + K().verdict(x.error.code === 'LOCKED' || x.error.code === 'ANNULUS_PATH' ? 'bad' : 'note', x.error.text) + '<div class="wsb-bar" style="margin-top:8px">' + ui.btn('Send the strings', 'wpout', { disabled: true }) + '</div>';
+        if (!x.ok) return h + K().verdict(x.error.code === 'LOCKED' ? 'bad' : 'note', x.error.text) + '<div class="wsb-bar" style="margin-top:8px">' + ui.btn('Send the strings', 'wpout', { disabled: true }) + '</div>';
         h += ui.table(['Pipe', 'OD (' + F.lab('lengthSmall', 'in') + ')', 'ID (' + F.lab('lengthSmall', 'in') + ')', 'Top (' + F.lab('length', 'ft') + ')', 'Bottom (' + F.lab('length', 'ft') + ')'], x.patch.strings.map(function (r) { var n = function (v, c, dd) { return { text: F.fmt(F.dv(v, c), dd, dd), num: true }; }; return [String(r.kind).charAt(0).toUpperCase() + String(r.kind).slice(1), n(r.od, 'lengthSmall', F.metric() ? 1 : 3), n(r.id, 'lengthSmall', F.metric() ? 1 : 3), n(r.topMd, 'length', 2), n(r.botMd, 'length', 2)]; }), { cls: 'wsb-wpt' });
         x.said.forEach(function (t) { h += K().verdict('note', t); });
         if (rows.length) h += K().verdict('warn', 'Sending replaces the strings of the Well Performance model. Undo on this page does not bring those back.');

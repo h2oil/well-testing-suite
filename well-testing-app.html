@@ -131263,7 +131263,7 @@ var buildup = {
 function rt(n, s) { return { sel: s, n: n, at: 'right' }; }
 function sw(id, view, target, alt, caption, args, more, co, mask) { var o = { id: id, view: view, target: target, alt: alt, caption: caption, setup: [{ action: 'schemWell', args: args }].concat(more || []) }; if (co) o.callouts = co; if (mask) o.mask = mask; return o; }
 var schematic = {
-  route: 'schematic', reviewed: 'v6.0', reviewedSrc: '892a35a5', units: 'dual',
+  route: 'schematic', reviewed: 'v6.0', reviewedSrc: '1111d188', units: 'dual',
   keywords: ['well schematic', 'wellbore diagram', 'completion', 'casing', 'tubing', 'tally', 'packer', 'nipple', 'test string', 'assembly', 'serial number', 'QR code',
   'velocity string', 'siphon string', 'coiled tubing', 'inner string', 'hang-off'],
   purpose: 'Draws a well to depth from its casing, strings and tools, with a [[glossary#tally|tally]], checks, a drawing sheet and assembly records.',
@@ -171129,7 +171129,7 @@ Object.assign(H,{onShow:fill,renderBook,print,printRun:run,printItems:items,book
 //   wp.importFrom(M, wpModel, o) → op result (every string replaced, tools included; note IMPORTED). A casing row that starts at a tubing
 //     shoe (the well model lists the flow path) with no casing of its size above it is read as casing from the surface   wp.exportTo(M, o) → {ok, patch:{strings}, said:[texts]}
 //     o.flow = the id of a string inside another one, or 'host': the way the well flows (plan section 19.9). Refusals beside NO_STRING / LOCKED / TOO_BIG:
-//     ASK_FLOW (error.choices = [{flow, text}]), ANNULUS_PATH (o.wp = the well model as read). importFrom reads a tubing row inside another one as `in`
+//     ASK_FLOW (error.choices = [{flow, text}]). o.wp = the well model as read (its flow path, its roughness). importFrom reads a tubing row inside another one as `in`
 //   op.spaceOut(M, sid, md, pups, o)  ·  op.setSurface(M, surface | null)
 //   FIT_TIGHT_IN 0.125   STEEL_PPG 65.5   CHECK_CODES   CHECK_SEV   VERDICTS   VERDICT_WORDS
 //   Four WTS_methods rows, status 'assumption' (plan D8): buoyed weight, fit verdict thresholds, protector count rule, volumes with a string inside.
@@ -172392,7 +172392,6 @@ Object.assign(H,{onShow:fill,renderBook,print,printRun:run,printItems:items,book
             if (!fx && x.s.kind === 'work') { said.push(n + ' is a job string and is left out: the flow is up ' + hn + '. With it in place the flow area is smaller.'); return; }
             var choice = [{ flow: x.s.id, text: 'Up ' + n }, { flow: 'host', text: 'Up ' + hn + ', as if ' + n + ' were not there' }];
             if (!fx && how !== 'sealed') { ask = _fail('ASK_FLOW', 'Which way does the well flow: up ' + n + ', or up ' + hn + ' as if ' + n + ' were not there? Flow up the space between them cannot be sent.', { choices: choice }); return; }
-            if (_isObj(_wpWell(o.wp)) && _wpWell(o.wp).path === 'annulus') { ask = _fail('ANNULUS_PATH', 'The well model is set to annulus flow. It would use the space between the casing and ' + n + ' and leave out ' + hn + '. Set its flow path to tubing first.'); return; }
             if (_sizes(x).some(function (g) { return g.od === null || g.id === null; })) { ask = _fail('NO_STRING', n + ' ' + _dep(F, x.top) + ' to ' + _dep(F, x.bot) + ' has no OD and ID entered: enter them, or send the flow up ' + hn + '.', { choices: [choice[1]] }); return; }
             sent.push(x);
             said.push('The flow is up ' + n + ': ' + (x.bot < h.bot - EPS ? hn + ' to ' + _dep(F, x.bot) + ', ' : '') + n + ' from ' + _dep(F, x.bot) + ' to ' + _dep(F, x.top) + (hung ? ', ' + hn + ' above it' : '') + '.' +
@@ -172759,7 +172758,7 @@ Object.assign(H,{onShow:fill,renderBook,print,printRun:run,printItems:items,book
     }
     // "formation Dover 9000, Calais 9500", "formation Dover 9000-9400, Calais 9400-9800", "Dover 9000 Calais 9500": the lines to type instead; '' when the line does not
     // read whole as names with their depths
-    var ONE_LAYER = /^(?:tops?\s*:?\s+)?("(?:[^"]|"")+"|[a-z][^,;\/&]*?)\s*[,:=(]?\s*(?:(?:at|from|@)\s+)?(\d[\d.,]*?)\s*(m|ft|metres?|meters?|feet)?\s*(?:(?:-|~|\bto\b)\s*(\d[\d.,]*?)\s*(m|ft|metres?|meters?|feet)?)?\s*[)]?(?:\s*[,;\/&]\s*(?:and\s+)?|\s+and\s+|\s*$|\s+(?=[a-z"(]))/i;
+    var ONE_LAYER = /^(?:tops?\s*:?\s+)?("(?:[^"]|"")+"|[a-z][^,;\/&]*?)\s*[,:=(@]?\s*(?:(?:at|from|@)\s+)?(\d[\d.,]*?)\s*(m|ft|metres?|meters?|feet)?\s*(?:(?:-|~|\bto\b)\s*(\d[\d.,]*?)\s*(m|ft|metres?|meters?|feet)?)?\s*[)]?(?:\s*[,;\/&]\s*(?:and\s+)?|\s+and\s+|\s*$|\s+(?=[a-z"(]))/i;
     function _layerList(text) {
         var out = [], rest = text.trim(), m, i, u;
         while (rest !== '') {
@@ -172767,7 +172766,7 @@ Object.assign(H,{onShow:fill,renderBook,print,printRun:run,printItems:items,book
             if (!m || !m[0].length || out.length > 20 || /^(?:to|and|base|top|bottom|through|down|at|from|between|depth|m|ft|feet|metres?|meters?|md|tvd|')(?=\s|$)/i.test(m[1])) return [];
             out.push({ n: m[1].trim(), a: m[2], ua: m[3] || '', b: m[4] || '', ub: m[5] || '' });
             rest = rest.slice(m[0].length).trim();
-            u = /^([a-z][a-z ]*?)\s*(?:[,;\/&]\s*(?:and\s+)?|\s+and\s+|$)/i.exec(rest);      // its rock behind the depth
+            u = /[,;\/&]\s*(?:and\s+)?$/.test(m[0]) ? null : /^([a-z][a-z ]*?)\s*(?:[,;\/&]\s*(?:and\s+)?|\s+and\s+|$)/i.exec(rest);      // its rock behind the depth
             if (u && _rock(u[1])) { out[out.length - 1].rock = u[1]; rest = rest.slice(u[0].length).trim(); }
         }
         for (i = out.length - 1, u = ''; i >= 0; i--) { u = out[i].ub || out[i].ua || u; out[i].u = u; }
@@ -174272,7 +174271,7 @@ Object.assign(H,{onShow:fill,renderBook,print,printRun:run,printItems:items,book
         var name = _unq(mm[1].trim()), rest = mm[2].trim(), rock = null, bot = null, as = null;
         // "formation top Dover", "Dover top", "tops: Dover", "Tuff:": the word top goes with the depth; a name in quote marks, or with a capital Top in front, keeps it
         if (!viaTop && !/^"/.test(mm[1].trim())) name = name.replace(/^tops?\s*:\s*/i, '').replace(/^tops?\s+(?:of\s+(?:the\s+)?)?(?=\S)/, '').replace(/\s+tops?$/i, '').replace(/[\s=:~-]+$/, '');
-        if (!name) return _err('UNKNOWN_ITEM', 'Name the formation, for example: top Cap shale at 2950 m.');
+        if (!name || (!/^"/.test(mm[1].trim()) && /^(?:tops?|base|bottom)$/i.test(name))) return _err('UNKNOWN_ITEM', 'Name the formation, for example: formation Cap shale at ' + (_metric(env) ? '2950 m.' : '9400 ft.'));
         // "formation Base Cap shale at D": the base of a layer that is drawn, not a new one that starts there (flow2-1)
         var bs = viaTop || /^"/.test(mm[1].trim()) ? null : /^(?:base|bottom)\s+(of\s+)?(?:the\s+)?(.+)$/i.exec(name), bf = bs && env && env.model && Array.isArray(env.model.forms) ? env.model.forms.filter(function (f) { return String(f.name).toLowerCase() === bs[2].toLowerCase(); })[0] : null;
         if (bs && (bs[1] || bf || /^b/.test(name))) {
@@ -176683,7 +176682,7 @@ Object.assign(H,{onShow:fill,renderBook,print,printRun:run,printItems:items,book
     // a text value: quoted when it holds anything a line would read as more than text
     function _tTxt(t, layer) {
         t = String(t == null ? '' : t);
-        if (t === '' || _nameAsk(t, layer ? 'layer' : 'name') || (layer && /^tops?[\s:]|:$/i.test(t)) || /^["\s]|[;,]|\sthen\s|\s$|[.!?]$|^#|\s(?:at|to|from|on|of|above|below)\s|"|^[\d.,-]/i.test(t)) return '"' + t.replace(/"/g, '""') + '"';
+        if (t === '' || _nameAsk(t, layer ? 'layer' : 'name') || (layer && /^(?:tops?|base|bottom)(?:[\s:]|$)|[:=~-]$/i.test(t)) || /^["\s]|[;,]|\sthen\s|\s$|[.!?]$|^#|\s(?:at|to|from|on|of|above|below)\s|"|^[\d.,-]/i.test(t)) return '"' + t.replace(/"/g, '""') + '"';
         return t;
     }
     var KIND_PHRASE = { conductor: 'conductor', surface: 'surface casing', intermediate: 'intermediate casing', production: 'production casing', liner: 'liner', tieback: 'tie-back', slotted: 'slotted liner' };
@@ -177137,7 +177136,7 @@ Object.assign(H,{onShow:fill,renderBook,print,printRun:run,printItems:items,book
     var GRADE_WORD = /^(?:[hjkmnlpqrtcvx]|13cr|cr)-?\d{2,3}[a-z]{0,2}$/i;      // L80, N80, P110, K55, J-55, 13Cr80 (a pattern, not a list of grades)
     function _looksNum(c) { return /^[-+\u2212]?[\d.,\s]+(?:\s*[a-z#'"\/]+)?$/i.test(String(c).trim()) && /\d/.test(c); }
     function _seen(heads) { var a = heads.map(function (h) { return h.src; }).filter(Boolean); return a.length ? ' (the headings are: ' + _q(a.join(', '), 120) + ')' : ''; }
-    var SUM_ROW = /^(?:(?:sub|grand|string|tally)[\s-]*)?totals?\b|^overall\b|^sum$/i;
+    var SUM_ROW = /^(?:(?:(?:sub|grand|string|tally|overall)[\s-]*)?totals?|overall|sum)(?:\s+(?:of|the|length|depth|string|tally|joints|jts|weight|all))*\s*[:=]?\s*[\d.,\s]*(?:m|ft)?$/i;
     function readTable(text, env) {
         env = _isObj(env) ? env : {};
         var F = _F(), L = _L(), out = { ok: false, rows: [], columns: [], header: false, delim: null, decimalComma: false, dcHow: 'setting', assumed: [], unknown: [], issues: [], check: [], total_ft: 0, notes: [] };
@@ -177530,6 +177529,9 @@ Object.assign(H,{onShow:fill,renderBook,print,printRun:run,printItems:items,book
         } else if (at > 0) out.notes.push(at === 1 ? 'One line above the headings was left out.' : at + ' lines above the headings were left out.');
         var body = rows.slice(at + 1), unit0 = out.hdrUnit || null; delete out.hdrUnit;
         if (H) _topsByHead(H, rows[at], body, out, no, mark, env); else _topsPlain(body, delim, unit0, out, no, mark, env);
+        // the total depth at the end of a list is no formation
+        var td = out.tops.filter(function (t) { return /^(?:td|pbtd|total depth|well td|final depth)$/i.test(t.name) && lines[t.n - 1].indexOf('"') === -1; });
+        if (td.length && td.length < out.tops.length) { out.tops = out.tops.filter(function (t) { return td.indexOf(t) === -1; }); out.notes.push('The line ' + _q(td[0].name) + ' was left out: it is a depth of the well, no formation.'); }
         _topBase(out, lines, no);
         for (k = 1; k < out.tops.length; k++) {
             var a = out.tops[k - 1], b = out.tops[k];
@@ -177686,7 +177688,8 @@ Object.assign(H,{onShow:fill,renderBook,print,printRun:run,printItems:items,book
             if (!r.cs && bl) l = l.slice(bl[0].length);
             if (r.cs) r.cs.forEach(function (c, j) {
                 c = String(c).trim(); if (c === '') return;
-                var q = _topNum(c, mark.dc), u;
+                var q = _topNum(c, mark.dc), u, rg = /^(\d[\d.,]*(?:\s*[a-z']+)?)\s*(?:-|\u2013|~|\bto\b)\s*(\d[\d.,]*(?:\s*[a-z']+)?)$/i.exec(c), ra = rg ? _topNum(rg[1], mark.dc) : null, rb = rg ? _topNum(rg[2], mark.dc) : null;
+                if (ra && rb && !ra.bad && !rb.bad) { ra.w = ra.w || rb.w; x.t.push({ q: ra, txt: rg[1], before: x.name === '', cell: j }, { q: rb, txt: rg[2], before: x.name === '', cell: j, to: true }); return; }      // "9000-9400" in one cell
                 if (q && (!q.bad || q.bad === 'unit' && !/[a-z]{3}/i.test(q.txt) || q.bad === 'number')) { x.t.push({ q: q, txt: c, before: x.name === '', cell: j }); return; }
                 if ((u = _unitOf(c)) && _asLen(u).cat === 'length' && x.t.length) { x.t[x.t.length - 1].q.w = x.t[x.t.length - 1].q.w || _asLen(u); return; }
                 // a rock is the name when no other name is on the line: "3000 Salt", "1 Chalk 3000" (model2-6)
@@ -191847,7 +191850,7 @@ Object.assign(H,{onShow:fill,renderBook,print,printRun:run,printItems:items,book
         var q = M && M.strings.length ? _wpExport(a) : null, x = q ? q.x : { ok: false, error: { text: 'There is nothing to send yet.' } };
         if (q && q.choices) h += _wpAskHtml(q, q.ask || 'Which way does the well flow?');
         if (q && q.ask) return h + '<div class="wsb-bar" style="margin-top:8px">' + ui.btn('Send the strings', 'wpout', { disabled: true }) + '</div>';
-        if (!x.ok) return h + K().verdict(x.error.code === 'LOCKED' || x.error.code === 'ANNULUS_PATH' ? 'bad' : 'note', x.error.text) + '<div class="wsb-bar" style="margin-top:8px">' + ui.btn('Send the strings', 'wpout', { disabled: true }) + '</div>';
+        if (!x.ok) return h + K().verdict(x.error.code === 'LOCKED' ? 'bad' : 'note', x.error.text) + '<div class="wsb-bar" style="margin-top:8px">' + ui.btn('Send the strings', 'wpout', { disabled: true }) + '</div>';
         h += ui.table(['Pipe', 'OD (' + F.lab('lengthSmall', 'in') + ')', 'ID (' + F.lab('lengthSmall', 'in') + ')', 'Top (' + F.lab('length', 'ft') + ')', 'Bottom (' + F.lab('length', 'ft') + ')'], x.patch.strings.map(function (r) { var n = function (v, c, dd) { return { text: F.fmt(F.dv(v, c), dd, dd), num: true }; }; return [String(r.kind).charAt(0).toUpperCase() + String(r.kind).slice(1), n(r.od, 'lengthSmall', F.metric() ? 1 : 3), n(r.id, 'lengthSmall', F.metric() ? 1 : 3), n(r.topMd, 'length', 2), n(r.botMd, 'length', 2)]; }), { cls: 'wsb-wpt' });
         x.said.forEach(function (t) { h += K().verdict('note', t); });
         if (rows.length) h += K().verdict('warn', 'Sending replaces the strings of the Well Performance model. Undo on this page does not bring those back.');

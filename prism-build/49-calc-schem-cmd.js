@@ -212,7 +212,7 @@
     }
     // "formation Dover 9000, Calais 9500", "formation Dover 9000-9400, Calais 9400-9800", "Dover 9000 Calais 9500": the lines to type instead; '' when the line does not
     // read whole as names with their depths
-    var ONE_LAYER = /^(?:tops?\s*:?\s+)?("(?:[^"]|"")+"|[a-z][^,;\/&]*?)\s*[,:=(]?\s*(?:(?:at|from|@)\s+)?(\d[\d.,]*?)\s*(m|ft|metres?|meters?|feet)?\s*(?:(?:-|~|\bto\b)\s*(\d[\d.,]*?)\s*(m|ft|metres?|meters?|feet)?)?\s*[)]?(?:\s*[,;\/&]\s*(?:and\s+)?|\s+and\s+|\s*$|\s+(?=[a-z"(]))/i;
+    var ONE_LAYER = /^(?:tops?\s*:?\s+)?("(?:[^"]|"")+"|[a-z][^,;\/&]*?)\s*[,:=(@]?\s*(?:(?:at|from|@)\s+)?(\d[\d.,]*?)\s*(m|ft|metres?|meters?|feet)?\s*(?:(?:-|~|\bto\b)\s*(\d[\d.,]*?)\s*(m|ft|metres?|meters?|feet)?)?\s*[)]?(?:\s*[,;\/&]\s*(?:and\s+)?|\s+and\s+|\s*$|\s+(?=[a-z"(]))/i;
     function _layerList(text) {
         var out = [], rest = text.trim(), m, i, u;
         while (rest !== '') {
@@ -220,7 +220,7 @@
             if (!m || !m[0].length || out.length > 20 || /^(?:to|and|base|top|bottom|through|down|at|from|between|depth|m|ft|feet|metres?|meters?|md|tvd|')(?=\s|$)/i.test(m[1])) return [];
             out.push({ n: m[1].trim(), a: m[2], ua: m[3] || '', b: m[4] || '', ub: m[5] || '' });
             rest = rest.slice(m[0].length).trim();
-            u = /^([a-z][a-z ]*?)\s*(?:[,;\/&]\s*(?:and\s+)?|\s+and\s+|$)/i.exec(rest);      // its rock behind the depth
+            u = /[,;\/&]\s*(?:and\s+)?$/.test(m[0]) ? null : /^([a-z][a-z ]*?)\s*(?:[,;\/&]\s*(?:and\s+)?|\s+and\s+|$)/i.exec(rest);      // its rock behind the depth
             if (u && _rock(u[1])) { out[out.length - 1].rock = u[1]; rest = rest.slice(u[0].length).trim(); }
         }
         for (i = out.length - 1, u = ''; i >= 0; i--) { u = out[i].ub || out[i].ua || u; out[i].u = u; }
@@ -1725,7 +1725,7 @@
         var name = _unq(mm[1].trim()), rest = mm[2].trim(), rock = null, bot = null, as = null;
         // "formation top Dover", "Dover top", "tops: Dover", "Tuff:": the word top goes with the depth; a name in quote marks, or with a capital Top in front, keeps it
         if (!viaTop && !/^"/.test(mm[1].trim())) name = name.replace(/^tops?\s*:\s*/i, '').replace(/^tops?\s+(?:of\s+(?:the\s+)?)?(?=\S)/, '').replace(/\s+tops?$/i, '').replace(/[\s=:~-]+$/, '');
-        if (!name) return _err('UNKNOWN_ITEM', 'Name the formation, for example: top Cap shale at 2950 m.');
+        if (!name || (!/^"/.test(mm[1].trim()) && /^(?:tops?|base|bottom)$/i.test(name))) return _err('UNKNOWN_ITEM', 'Name the formation, for example: formation Cap shale at ' + (_metric(env) ? '2950 m.' : '9400 ft.'));
         // "formation Base Cap shale at D": the base of a layer that is drawn, not a new one that starts there (flow2-1)
         var bs = viaTop || /^"/.test(mm[1].trim()) ? null : /^(?:base|bottom)\s+(of\s+)?(?:the\s+)?(.+)$/i.exec(name), bf = bs && env && env.model && Array.isArray(env.model.forms) ? env.model.forms.filter(function (f) { return String(f.name).toLowerCase() === bs[2].toLowerCase(); })[0] : null;
         if (bs && (bs[1] || bf || /^b/.test(name))) {
@@ -4136,7 +4136,7 @@
     // a text value: quoted when it holds anything a line would read as more than text
     function _tTxt(t, layer) {
         t = String(t == null ? '' : t);
-        if (t === '' || _nameAsk(t, layer ? 'layer' : 'name') || (layer && /^tops?[\s:]|:$/i.test(t)) || /^["\s]|[;,]|\sthen\s|\s$|[.!?]$|^#|\s(?:at|to|from|on|of|above|below)\s|"|^[\d.,-]/i.test(t)) return '"' + t.replace(/"/g, '""') + '"';
+        if (t === '' || _nameAsk(t, layer ? 'layer' : 'name') || (layer && /^(?:tops?|base|bottom)(?:[\s:]|$)|[:=~-]$/i.test(t)) || /^["\s]|[;,]|\sthen\s|\s$|[.!?]$|^#|\s(?:at|to|from|on|of|above|below)\s|"|^[\d.,-]/i.test(t)) return '"' + t.replace(/"/g, '""') + '"';
         return t;
     }
     var KIND_PHRASE = { conductor: 'conductor', surface: 'surface casing', intermediate: 'intermediate casing', production: 'production casing', liner: 'liner', tieback: 'tie-back', slotted: 'slotted liner' };
@@ -4590,7 +4590,7 @@
     var GRADE_WORD = /^(?:[hjkmnlpqrtcvx]|13cr|cr)-?\d{2,3}[a-z]{0,2}$/i;      // L80, N80, P110, K55, J-55, 13Cr80 (a pattern, not a list of grades)
     function _looksNum(c) { return /^[-+\u2212]?[\d.,\s]+(?:\s*[a-z#'"\/]+)?$/i.test(String(c).trim()) && /\d/.test(c); }
     function _seen(heads) { var a = heads.map(function (h) { return h.src; }).filter(Boolean); return a.length ? ' (the headings are: ' + _q(a.join(', '), 120) + ')' : ''; }
-    var SUM_ROW = /^(?:(?:sub|grand|string|tally)[\s-]*)?totals?\b|^overall\b|^sum$/i;
+    var SUM_ROW = /^(?:(?:(?:sub|grand|string|tally|overall)[\s-]*)?totals?|overall|sum)(?:\s+(?:of|the|length|depth|string|tally|joints|jts|weight|all))*\s*[:=]?\s*[\d.,\s]*(?:m|ft)?$/i;
     function readTable(text, env) {
         env = _isObj(env) ? env : {};
         var F = _F(), L = _L(), out = { ok: false, rows: [], columns: [], header: false, delim: null, decimalComma: false, dcHow: 'setting', assumed: [], unknown: [], issues: [], check: [], total_ft: 0, notes: [] };
@@ -4983,6 +4983,9 @@
         } else if (at > 0) out.notes.push(at === 1 ? 'One line above the headings was left out.' : at + ' lines above the headings were left out.');
         var body = rows.slice(at + 1), unit0 = out.hdrUnit || null; delete out.hdrUnit;
         if (H) _topsByHead(H, rows[at], body, out, no, mark, env); else _topsPlain(body, delim, unit0, out, no, mark, env);
+        // the total depth at the end of a list is no formation
+        var td = out.tops.filter(function (t) { return /^(?:td|pbtd|total depth|well td|final depth)$/i.test(t.name) && lines[t.n - 1].indexOf('"') === -1; });
+        if (td.length && td.length < out.tops.length) { out.tops = out.tops.filter(function (t) { return td.indexOf(t) === -1; }); out.notes.push('The line ' + _q(td[0].name) + ' was left out: it is a depth of the well, no formation.'); }
         _topBase(out, lines, no);
         for (k = 1; k < out.tops.length; k++) {
             var a = out.tops[k - 1], b = out.tops[k];
@@ -5139,7 +5142,8 @@
             if (!r.cs && bl) l = l.slice(bl[0].length);
             if (r.cs) r.cs.forEach(function (c, j) {
                 c = String(c).trim(); if (c === '') return;
-                var q = _topNum(c, mark.dc), u;
+                var q = _topNum(c, mark.dc), u, rg = /^(\d[\d.,]*(?:\s*[a-z']+)?)\s*(?:-|\u2013|~|\bto\b)\s*(\d[\d.,]*(?:\s*[a-z']+)?)$/i.exec(c), ra = rg ? _topNum(rg[1], mark.dc) : null, rb = rg ? _topNum(rg[2], mark.dc) : null;
+                if (ra && rb && !ra.bad && !rb.bad) { ra.w = ra.w || rb.w; x.t.push({ q: ra, txt: rg[1], before: x.name === '', cell: j }, { q: rb, txt: rg[2], before: x.name === '', cell: j, to: true }); return; }      // "9000-9400" in one cell
                 if (q && (!q.bad || q.bad === 'unit' && !/[a-z]{3}/i.test(q.txt) || q.bad === 'number')) { x.t.push({ q: q, txt: c, before: x.name === '', cell: j }); return; }
                 if ((u = _unitOf(c)) && _asLen(u).cat === 'length' && x.t.length) { x.t[x.t.length - 1].q.w = x.t[x.t.length - 1].q.w || _asLen(u); return; }
                 // a rock is the name when no other name is on the line: "3000 Salt", "1 Chalk 3000" (model2-6)

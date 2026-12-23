@@ -165,9 +165,9 @@ module.exports = [
     click(app, rad()[0]); assert.ok(/shut in at surface/.test(q(app, Wd).textContent)); click(app, wpo()); assert.ok(/Press again/.test(wpo().textContent)); click(app, wpo()); assert.deepStrictEqual(sent(), [3.5, 1.9]);
     // another schematic: the answer is gone
     p.commit(S(app).op.updateString(p.model(), V, { name: 'VS 2' }), 'x'); app.flush(5); assert.ok(rad().length === 2 && rad().every((r) => !r.checked)); 
-    // sealed: no question; annulus flow is refused in the place of the button
+    // sealed: no question; annulus flow is sent too, and the dialog says that this string is not in its path (model2-3)
     p.load(plain(I.models(env(app)).IN1), 't'); p.api().open('well', { sec: 'wp' }); assert.strictEqual(rad().length, 0); assert.notStrictEqual(wpo().getAttribute('aria-disabled'), 'true');
-    app.storage.setItem('wts_page_wellperf', JSON.stringify({ f: { wp_path: 'annulus' } })); p.api().open('well', { sec: 'wp' }); assert.ok(/set to annulus flow/.test(q(app, Wd).textContent)); assert.strictEqual(wpo().getAttribute('aria-disabled'), 'true');
+    app.storage.setItem('wts_page_wellperf', JSON.stringify({ f: { wp_path: 'annulus' } })); p.api().open('well', { sec: 'wp' }); assert.ok(/set to annulus flow/.test(q(app, Wd).textContent)); assert.notStrictEqual(wpo().getAttribute('aria-disabled'), 'true');
     app.storage.removeItem('wts_page_wellperf'); p.load(plain(I.models(env(app)).IN4), 't'); p.api().open('well', { sec: 'wp' }); assert.deepStrictEqual(rad().map((r) => r.getAttribute('data-v')), ['host']); assert.ok(/no OD and ID/.test(q(app, Wd).textContent));
   } },
   { name: 'ING8 with the feature off nothing offers a string inside another one; a stored one is still shown and can be changed', wp: WP, run(app, assert) {
