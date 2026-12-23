@@ -58953,7 +58953,9 @@ Object.assign(H,{onShow:fill,renderBook,print,printRun:run,printItems:items,book
     }
     function _splitLines(text) { return String(text == null ? '' : text).replace(/^\ufeff/, '').split(/\r?\n/).map(function (l) { return l.replace(ZW, ''); }).filter(function (l) { return l.trim() !== ''; }); }
     // may a line above the headings be left out as a title? Never one that looks like a row: three cells or more, or two numbers of their own (the lines of the table)
-    function _above(l) { return !(/\d/.test(l) && !/[a-z]/i.test(l) && String(l).trim().split(/[\s;|\t]+|,(?=\s|$)|,(?=[-+]?\d+\.)/).filter(function (x) { return /^[-+\u2212]?\d+(?:[.,]\d+)?$/.test(x); }).length > 1) && !/(?:[^\t]*\t){2}|(?:[^;]*;){2}|(?:[^|]*\|){2}|(?:"[^"]*"|[^,"]*),(?:"[^"]*"|[^,"]*),(?:"[^"]*"|[^,"]*),/.test(String(l).trim()) && (String(l).match(/(?:^|\s)-?\d+[.,]\d+(?=\s|$)/g) || []).length < 2; }
+    // a row of an aligned table is one too: "Bit    9,222.89 ft    9,224.08 ft    10 in"
+    var NUM_CELL = /^[-+\u2212]?\d[\d.,]*(?:[-\s]\d+\/\d+)?\s*(?:ft|feet|m|metres?|meters?|in|ins|inch(?:es)?|mm|cm|"|″|'|ppf|lbs?\/ft|kg\/m)?$/i;
+    function _above(l) { return !(String(l).trim().split(/\s{2,}|\t/).filter(function (x) { return NUM_CELL.test(x); }).length > 1 && String(l).trim().split(/\s{2,}|\t/).length > 2) && !(/\d/.test(l) && !/[a-z]/i.test(l) && String(l).trim().split(/[\s;|\t]+|,(?=\s|$)|,(?=[-+]?\d+\.)/).filter(function (x) { return /^[-+\u2212]?\d+(?:[.,]\d+)?$/.test(x); }).length > 1) && !/(?:[^\t]*\t){2}|(?:[^;]*;){2}|(?:[^|]*\|){2}|(?:"[^"]*"|[^,"]*),(?:"[^"]*"|[^,"]*),(?:"[^"]*"|[^,"]*),/.test(String(l).trim()) && (String(l).match(/(?:^|\s)-?\d+[.,]\d+(?=\s|$)/g) || []).length < 2; }
     // a table with upright lines between its cells ("| Dover | 9450 |") is one with tabs; the line of dashes under its headings goes
     // The first and the last upright line are the edges of the table only when every line has them. Else one at the start of a row stands behind an empty first cell. A row with another number of cells than the headings is named (r.bad), never shifted
     function _bars(lines) {
@@ -59033,6 +59035,7 @@ Object.assign(H,{onShow:fill,renderBook,print,printRun:run,printItems:items,book
     // words in brackets that say how a depth is measured, or which one it is, and are no unit
     var SOFT = /^(?:from|below|under|along|hole|depth|depths|drill|drilling|floor|rotary|table|kelly|bushing|top|bottom|base|measured|total|actual|planned|approx|est|estimated|average|avg|one|per|joint|joints|jt|jts|max|min|nominal|the|of|in|or|and|grid|true|north|survey|corrected|n|no|ref|reference|datum)$/i;
     function _refOf(w) { return /ss|sub|msl/i.test(w) ? 'tvdss' : (/tvd/i.test(w) ? 'tvd' : 'md'); }
+    var LOW_END = /^(?:(?:distance|dist|height|length|len|cum|cumulative|cum length)\s+)?(?:(?:from|above|off|to)\s+(?:the\s+)?(?:bit|bottom|btm)|(?:from|above|off)\s+(?:the\s+)?(?:shoe|end|lower end))(?: of (?:the )?(?:string|tools?|bit))?$/;
     function _hdr(text) {      // a heading → {key, unit:<unit>|null, bad:<a unit that is not known>|null, ref:'md'|'tvd'|'tvdss'|null, words, src}
         var src = String(text || '').trim(), out = { key: null, unit: null, bad: null, ref: null, words: '', src: src }, t = _perLen(_norm(src)), add = [];
         function ref(r) { if (!out.ref || out.ref === 'md' || r === 'tvdss') out.ref = r; }
@@ -59103,7 +59106,9 @@ Object.assign(H,{onShow:fill,renderBook,print,printRun:run,printItems:items,book
         function add(u) { if (u && u.cat === 'length' && u.unit !== 'km') got[u.unit] = u; }
         (Array.isArray(lines) ? lines : [lines]).forEach(function (l) {
             var U = '(metres?|meters?|mtrs?|m|feet|foot|ft)', t = _norm(l).replace(/[(\[]([^)\]]*)[)\]]/g, function (x, c) { if (!/\d/.test(c)) add(_hdr('x (' + c + ')').unit); return ' '; }), m, re;
-            [new RegExp('\\b(?:in|units?)\\s*:?\\s+' + U + '(?=$|[\\s,.;:])', 'ig'), new RegExp('(\\d\\s*)?(?:^|[\\s,;:-])' + U + '[\\s-]?(?:md|ah|tvd|rkb|brt|rt|kb|mdrkb|mdbrt)(?=$|[\\s,.;:])', 'ig'), new RegExp('[a-z]\\s*[,:;-]\\s*' + U + '\\s*\\.?$', 'ig')].forEach(function (r, i) {
+            [new RegExp('\\b(?:in|units?)\\s*:?\\s+' + U + '(?=$|[\\s,.;:])', 'ig'), new RegExp('(\\d\\s*)?(?:^|[\\s,;:-])' + U + '[\\s-]?(?:md|ah|tvd|rkb|brt|rt|kb|mdrkb|mdbrt)(?=$|[\\s,.;:])', 'ig'), new RegExp('[a-z]\\s*[,:;-]\\s*' + U + '\\s*\\.?$', 'ig'),
+                // "All lengths feet", "Lengths ft, sizes inches", "metres" alone
+                new RegExp('\\b(?:lengths?|depths?|tops?|values|figures|numbers)\\s*:?\\s+' + U + '(?=$|[\\s,.;:])', 'ig'), /(?:^|[a-z]\s)\s*(metres|meters|mtrs|feet|ft)\s*\.?$/ig].forEach(function (r, i) {
                 re = r; while ((m = re.exec(t))) { if (i !== 1 || !m[1]) add(_unitOf(m[i === 1 ? 2 : 1])); if (re.lastIndex === m.index) re.lastIndex++; }
             });
         });
@@ -59246,6 +59251,9 @@ Object.assign(H,{onShow:fill,renderBook,print,printRun:run,printItems:items,book
         for (c = 0; c < width; c++) {
             var h = hasHeader ? _hdr(first[c]) : { key: null, unit: null, src: '', words: '' };
             var mine = own[c + 1];
+            // "From bottom", "Distance from bit": counted from the lower end of the string, so no depth. It says which end is the first line. "From" and "To bottom"
+            // side by side are the two depths of a row
+            if (LOW_END.test(h.words) && !(/^to\b/.test(h.words) && first.some(function (x, j) { return j !== c && _hdr(x).key === 'top'; }))) { h.key = 'skip'; h.known = h.low = true; }
             if (mine && typeof mine.key === 'string') { h.key = mine.key || 'skip'; h.mine = true; h.mineKey = mine.key === 'lenj' ? 'len' : h.key; h.said = true; h.joint = mine.key === 'lenj'; if (h.joint) h.key = 'len'; h.any = false; }
             else if (!h.key && KNOWN_REST.test(h.words)) { h.key = 'skip'; h.known = true; }
             if (unitRow && unitRow[c] && unitRow[c].unit && !h.unit && !h.bad) { h.unit = unitRow[c].unit; h.from0 = 'units row'; }
@@ -59420,7 +59428,10 @@ Object.assign(H,{onShow:fill,renderBook,print,printRun:run,printItems:items,book
         // (type1-10). env.order 'asis' | 'turn' takes the choice away from this rule
         var tvj = heads.map(function (h, j) { return h.key === 'skip' && /\b(?:tvd|tvdss|vertical)\b/.test(h.words + ' ' + (h.ref || '')) ? j : -1; }).filter(function (j) { return j !== -1; })[0];
         read.forEach(function (R) { if (tvj !== undefined) R.tv0 = _cellNum(String((R.cells0 || [])[tvj] || '').replace(/\s*[a-z']+$/i, ''), mark.dc); });
-        var turn = _bottomUp(read, env, F);
+        var lowH = heads.filter(function (h) { return h.low && !h.mine; })[0], lowj = heads.indexOf(lowH);
+        if (lowH) read.forEach(function (R) { R.low0 = _cellNum(String((R.cells0 || [])[lowj] || '').replace(/\s*[a-z']+$/i, ''), mark.dc); });
+        var turn = _bottomUp(read, env, F, lowH);
+        if (lowH) out.notes.push(_clip('The column ' + _q(lowH.src, 40) + ' counts from the lower end of the string. It is used for the order of the lines only.'));
         if (turn.turn) { read.reverse(); out.turned = true; }
         if (turn.text) out.notes.push(turn.text);
         if (turn.sure === false) _doubt(out, 'turn', turn.text, turn.turn ? 'the last line is the top' : 'the first line is the top');
@@ -59682,7 +59693,7 @@ Object.assign(H,{onShow:fill,renderBook,print,printRun:run,printItems:items,book
     }
     // Which end of the string is the first line? The depths, the running total, a true vertical depth, the items that can only stand at one end and the place of
     // the long pipe are read together. One clear sign and none against it is enough; anything weaker is a question → {turn, text, sure:false, fromLow}
-    function _bottomUp(rows, env, F) {
+    function _bottomUp(rows, env, F, lowH) {
         var TX = ' The last line is the top of the string.', n = rows.length - 1, sayT = _norm(String(env.title || '').replace(/\r?\n/g, ' ; '));
         if (env.order === 'asis' || rows.length < 2) return { fromLow: rows.length > 1 && _cumLow(rows) };
         if (env.order === 'turn') return { turn: true, text: 'The rows were turned round: the last line is the top of the string.' };
@@ -59693,6 +59704,11 @@ Object.assign(H,{onShow:fill,renderBook,print,printRun:run,printItems:items,book
         }), end = ent.map(function (e) { return e && e.end ? e.end : ''; });
         var up = (end[n] === 'top' && end[0] !== 'top' && end.indexOf('top') === n) || (end[0] === 'bot' && end[n] !== 'bot' && end.lastIndexOf('bot') === 0), down = !up && (end[0] === 'top' || end[n] === 'bot') && end[n] !== 'top' && end[0] !== 'bot';
         var dep = dirOf('top_ft') || dirOf('bot_ft'), tv = dirOf('tv0'), cum = dirOf('cum_ft'), low = _cumLow(rows);
+        var lo = rows.every(function (r, i) { return _fin(r.low0) && (!i || r.low0 > rows[i - 1].low0); }) ? 1 : (rows.every(function (r, i) { return _fin(r.low0) && (!i || r.low0 < rows[i - 1].low0); }) ? -1 : 0);
+        if (lo) {
+            var loT = 'The numbers under ' + _q(lowH.src, 40) + ' say that the ' + (lo > 0 ? 'last' : 'first') + ' line is the top of the string', no = lo > 0 ? down || dep > 0 : up || dep < 0;
+            return { turn: lo > 0, fromLow: lo < 0 && cum < 0 && low, sure: no ? false : undefined, text: lo > 0 || no ? loT + (no ? ', and the items or the depths say the other end.' : '.') + (lo > 0 ? ' The rows were turned round.' : '') : '' };
+        }
         if (dep < 0) return { turn: true, text: 'The depths go up from line to line, so the tally is written from the bottom up: the rows were turned round.' + TX };
         if (dep > 0) return {};
         // the lines above the headings say it: "Listed from the bottom up", "Bottom first"
@@ -60135,6 +60151,8 @@ Object.assign(H,{onShow:fill,renderBook,print,printRun:run,printItems:items,book
             var b0 = _bars(lines); if (b0.bad) { out.issues.push({ at: b0.bad.at + 1, code: 'AMBIGUOUS', text: _clip(_barBad(b0.bad)) }); return out; }
             var dl = b0 !== lines ? 'tab' : _delim(lines, typeof env.dc === 'boolean' ? env.dc : F.dc()), cl = b0.map(function (l) { return _cells(l, dl); });
             if (dl === 'space' && cl.some(function (r) { return r.length !== cl[0].length; })) { var al = _aligned(lines); cl = al.rows || [[lines[0]]]; }
+            // "Tally length, ft" over one column with a decimal comma: the comma of the heading parts no cells
+            if (cl[0].length === 2 && /,/.test(lines[0]) && !/[\t;|]/.test(lines[0]) && (_unitCell(cl[0][1]) || {}).unit) cl = [[lines[0]]];
             if (cl[0].length > 1) {
                 tbl = cl.slice(1); var jh = cl[0].map(function (x, j) { var h = _hdr(x); if (!h.key && KNOWN_REST.test(h.words)) h.key = 'skip'; if (/^(?:joint|jt|jnt|no|nr|number|#)?(?: ?(?:no|nr|number|#))?$/.test(h.words) && h.key !== 'len') h.key = 'no'; if (h.key === 'len' && /total/.test(h.words) && !/total/.test(cl[0].join(' ').replace(x, ''))) h.weak = true; return h; }), lh = jh.filter(function (h) { return h.key === 'len'; });
                 out.reading = _readingOf(jh, tbl, function (h) { return h === lh[0] || h.key === 'no'; });
@@ -60178,7 +60196,8 @@ Object.assign(H,{onShow:fill,renderBook,print,printRun:run,printItems:items,book
         var tail = /\s(m|ft|feet|metres?|meters?|mtrs?)\s*$/i.exec(' ' + t), tailUnit = tail ? F.unitWord(tail[1]) : null;
         // each line → its numbers
         var rows = lines.map(function (l) {
-            var s = l.replace(/\s(m|ft|feet|metres?|meters?|mtrs?)\s*$/i, ' ').trim(), parts = s.split(mark.dc ? /[\t;]+|\s+/ : /[\t;]+|,\s+|\s+/).filter(Boolean), nums = [];
+            // a unit behind a number stays with it: "9.610 m" is one length, and the next line may say feet
+            var s = l.replace(/(\d)\s+(m|ft|feet|metres?|meters?|mtrs?)(?=$|[\s,;])/ig, '$1$2').replace(/\s(m|ft|feet|metres?|meters?|mtrs?)\s*$/i, ' ').trim(), parts = s.split(mark.dc ? /[\t;]+|\s+/ : /[\t;]+|,\s+|\s+/).filter(Boolean), nums = [];
             parts.forEach(function (p) {
                 var mm = /^([-+\u2212]?(?:\d|[.,]\d)[\d.,]*)\s*([a-z']+)?$/i.exec(p.replace(/,$/, ''));
                 if (!mm) { nums.push({ bad: p }); return; }
@@ -60219,6 +60238,8 @@ Object.assign(H,{onShow:fill,renderBook,print,printRun:run,printItems:items,book
         if (flat.length > 3) { var rest = 0; for (i = 0; i < flat.length - 1; i++) rest += flat[i].v; if (Math.abs(rest - flat[flat.length - 1].v) < 0.0051 * flat.length) { flat.pop(); out.notes.push('The last number is the sum of the others: it was left out.'); } }
         var unitFor = null;
         flat.forEach(function (x) { if (x.w && !unitFor) unitFor = x.w; });
+        var two9 = flat.filter(function (x) { return x.w; }).map(function (x) { return x.w.unit; });
+        if (two9.length && two9.length < flat.length && two9.some(function (u) { return u !== two9[0]; })) { out.issues.push({ at: 1, code: 'BAD_UNIT', text: 'Some lengths are in metres, some in feet, and some have no unit. Write the unit behind each length.' }); return out; }
         unitFor = unitFor || tailUnit || hdrUnit || (ttl ? ttl.unit : null);
         if (!unitFor) { unitFor = F.unitWord(_metric(env) ? 'm' : 'ft'); if (!env.unitSet) out.assumed = unitFor.unit; }
         flat.forEach(function (x, k) {

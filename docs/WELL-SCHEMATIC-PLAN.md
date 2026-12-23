@@ -1149,7 +1149,7 @@ Read now without a question: weights in lbs/ft, lbf/ft, "lb per ft", "kg / m"; i
 
 **Asked or refused now, and read before.** A pipe size without a unit in front of a tool ("packer 7 at 2300 m"); a cement top without a string when more than one casing could be meant; "the X at D" beside an X that is there (without "the" the line still adds one, as described in the help).
 
-**Measured** with seeds not used before. After the first two runs of this table and the tables one question was added (a string end beside a perforation); the 15,000 from 45000000, the 9,000 from 53000000 and the replay are on the last code. The differences that the judges marked were read by the agent that made the change, not by an independent reviewer; another holdout run by somebody else is still useful.
+**Measured on the final code**, with seeds not used before. The differences that the judges marked were read by the agent that made the change, not by an independent reviewer; another holdout run by somebody else is still useful.
 
 | Generator | Cases | What the judge still marks as wrong without a question |
 |---|---|---|
@@ -1201,6 +1201,7 @@ Each cause is closed in the general guard, and the forms are read where there is
 | holdout-tables-5, -6, -8 | Survey: two blocks side by side and a factor in a heading are refused; two inclination columns are asked; a station marked bad, rejected, void, failed or not accepted is asked |
 | holdout-tables-7 | spare, standby, backup, void, not needed, surplus, extra, optional, scrap … are asked like "not run" |
 | holdout-tables-9 | A unit in the lines above the headings that differs from the heading is asked in all four readers |
+| found in the last table runs | "From bottom" and "To bottom" were read as depths, so a string listed with its distance from the bit was turned upside down with only a note: such a column gives the order of the lines now, and is asked about when the items say the other end. In the joint list, "All lengths feet" above the headings, "Tally length, ft" over a column with decimal commas, and a unit behind each length ("9.61 m") in aligned text are read. Rows above a second heading line (a page break) are no longer left out as titles |
 | replay-1 | The same depth in metres and in feet: the column in the unit of the page is used; asked when the two do not agree |
 | differential-1 | Two rows of the well model that become one pipe: nothing is said when the roughness is the same, else the value kept, the value dropped and its depths |
 | walk-1 (also in the public release) | Well Performance step ③: a station that is not complete, or that the model does not take, stays in the table as a draft with a line that says what is missing. Only whole stations go to the model; another survey, another well or an example takes the place of a draft. Checked with key presses in Chromium |
@@ -1210,17 +1211,17 @@ Each cause is closed in the general guard, and the forms are read where there is
 **Asked or refused now, and read before.** "tubing at D" and "tubing D above X" without a length; a size alone that no tubing has; "move row N up M" with M above 1; a word in the joint number column; casing and tubing by length in one table (`schem-review` RW22 changed for it).
 `L5-M08` of the lane fixture has `ask` now.
 
-**Measured on the final code**, with seeds not used before. The differences that the judges mark were read by the agent that made the change, not by an independent reviewer.
+**Measured** with seeds not used before. The differences that the judges mark were read by the agent that made the change, not by an independent reviewer. The rows marked * are on the last code; after the other runs only the table readers and one question were changed.
 
 | Run | Result |
 |---|---|
 | Repo generator, 30,000 lines from 51000000 | 0 silent, 213 asked, 19 warned; 40 of 40 the same on the page |
-| The same 9,000 lines from 53000000 on the code before this round and on the last code | silent 108 → 0, right 2,837 → 3,025, warned 58 → 7, asked 73 → 74, refused 5,924 → 5,894 (many of its lines mix units or leave them out) |
-| Repo generator, 1,000 tables from 52000000 | 773 right, 154 refused, 73 warned, 0 silent |
-| Independent lines, 15,000 from 43000000 and 15,000 from 45000000 (the last code) | the judge marks 75 and 46 as different and 8 and 12 as no change. Read (every kind in the second run, up to three lines of each): a value that was there already, quote marks, capital letters, a name with two readings, generator slips. No wrong store seen |
-| Independent tables, 260 from 8200000 | 0 silent |
-| Independent tables, second runner, 150 from 8200000 and 300 from 8300000 | 4 and 11 marked. Read: the page asked or refused, or the sheet gives one depth in two units that differ by the rounding; one real (a tool with its OD in the name, now asked, `HO5`) |
-| Replay of the old findings | 8 of 8 |
+| The same 9,000 lines from 53000000 before this round and after it | silent 108 → 0, right 2,837 → 3,025, warned 58 → 7, refused 5,924 → 5,894 (many of its lines mix units or leave them out) |
+| Independent lines, 15,000 from 45000000 | the judge marks 46 as different and 12 as no change; each one read, or its kind: 16 datum above the ground with a known ground level (it is added now, the judge expects nothing stored), 4 "move row N down by 1", the rest a value that was there already, quote marks, capital letters and slips of the judge. No wrong store seen |
+| Independent tables, 1,500 from 9200000 * | 15 marked; in each the page asked and named the column or the unit |
+| Independent tables, second runner, 223 from 9200000 * | 8 marked: 6 asked, 2 one depth in two units that differ by the rounding |
+| Repo generators, 12,000 lines and 800 tables from 57000000 * | lines: 4,166 right, 7,757 refused, 70 asked, 7 warned, 0 silent, 60 of 60 the same on the page; tables: 639 right, 114 refused, 47 warned, 0 silent |
+| Replay of the old findings * | 8 of 8 |
 
 The two repo generators have the new forms now (ends beside something, the datum above the ground, a size alone; upright lines without outer edges). Tests: `schem-closed2.test.js` HO1 to HO9.
 
