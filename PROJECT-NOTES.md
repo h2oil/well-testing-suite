@@ -34,15 +34,22 @@ change, no DB migration.
   - The cloud project summary does not name the module (two lines in 67-cloud-sync, with the next server release; plan 17.7).
   - Not in 6.0 (plan 19.14): capillary strings, wash pipe, two strings inside the tubing or one in another, flow up the annulus, a table of coiled tubing
     sizes, coiled tubing loads. Circulation hydraulics leaves the string inside out and says so.
+    Outside diameters of couplings and upsets are not known: the texts say "body OD only". No switch hides the string inside; the string tabs do it.
   - A schematic sent to Well Performance and taken back starts at depth 0, not at ground level; a subsea well whose strings hang deeper than 200 ft is sent
     from its own depth. The strings table of Well Performance does not show which row is the string inside.
+    With annulus flow the strings are sent, and a line says that the string inside is not in the flow path. Tuning fits the flow path as it is now: tests
+    from before the string was run must be left out by the user.
   - Pasted lists: ditto marks, joints under a blank name and a tally with one depth per item need editing by hand; the page names the line and stores nothing.
     A layer whose name ends in a number needs quote marks. A casing typed without a kind is listed as production casing, with a note.
+    A pasted tally names the listed weights of a size but does not put one in.
+  - A dismissed check comes back when the item is renamed. Two shoes in one string use the check code FLOAT_POS (the list of codes is frozen for 6.0).
+    The serial numbers of an assembly record are not copied to the string (SERIALS_IN_STRING off, plan L-9).
   - An offshore well without a water depth has no seabed. A long well can still end with a sheet of notes only. The PDF holds pictures (no text search).
+    An iPhone held sideways leaves about 76 px of page: use Full screen.
   - Not run on WebKit or on a device. Owner sign-off pending: the raised help caps.
 - Gates (last run on the release tree, all pass): rebuild-check, build-user-guide / publish-site / help-shots --check (234 pictures, 8,512,198 bytes),
   perf-budget, wts-calc-golden --check, smoke 386, help-content / -page / -guide-sync / -course, ios-native, ios-app-3d-layout, v5-names, and every
-  other test file on the built page, one process per file (help-shots.test.js itself not run: its check was run alone). Only times were missed, never a
+  other test file on the built page, one process per file (help-shots.test.js: 8 of its 9 tests by name, and the check it starts was run alone). Only times were missed, never a
   number: the fail lines of TV12, DR9, the speed case of schem-l3a-parts and HF10 (hydr-flow; 5.6.8 misses it on the same machine) are now twice the
   budget of their plan. The other counts: CLAUDE.md, Cumulative stats. perf-budget baseline recorded again in its own commit (the module adds ≈ 2.4 MB to the page).
 
