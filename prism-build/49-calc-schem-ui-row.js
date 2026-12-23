@@ -516,10 +516,14 @@
         return true;
     }
     function _joints(a, el, I) {
-        var C = G.WTS_schem_cmd, F = a.fmt, t = el.closest('[data-row]').querySelector('[data-k="joints"]'), txt = String(t.value || ''), J = C && typeof C.readJoints === 'function' ? C.readJoints(txt, { metric: F.metric(), dc: F.dc() }) : null;
+        var C = G.WTS_schem_cmd, F = a.fmt, t = el.closest('[data-row]').querySelector('[data-k="joints"]'), txt = String(t.value || ''), J = C && typeof C.readJoints === 'function' ? C.readJoints(txt, { metric: F.metric() }) : null;
         if (!J) return _bad(a, t, 'The joint reader is not loaded.');
         if (!J.ok || !J.lens_ft.length) return _bad(a, t, (J.issues[0] && J.issues[0].text) || 'Give the joint lengths, for example 9.45 9.52 9.48.');
         if (J.lens_ft.some(function (x) { return x > LIMIT.jt_ft; })) return _bad(a, t, 'A joint is longer than ' + F.len(LIMIT.jt_ft) + ': check the unit.');
+        // what was taken for granted is asked once, in words: the same button confirms it (rule R-CLOSED, plan section 17.9)
+        var ds = J.doubts || [], jk = I.f.obj.id + '|' + ds.map(function (d) { return d.text; }).join('|') + '|' + txt;
+        if (ds.length && P0.jsure !== jk) { P0.jsure = jk; return _bad(a, t, J.lens_ft.length + ' joints, ' + F.len(J.total_ft) + ' in all. ' + ds.map(function (d) { return d.text; }).join(' ') + ' If this is right, press "Use these joints" again.'); }
+        P0.jsure = '';
         var r = _S().op.updateRow(I.M, I.f.sid, I.f.obj.id, { lens_ft: J.lens_ft }, { fmt: F });
         if (!r.ok) return _bad(a, t, r.error.text);
         delete P0.joints[I.f.obj.id]; _clear(t); P0.sync = t;

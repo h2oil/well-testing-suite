@@ -26,6 +26,8 @@ function open(app, k) {
   if (k) { P(app).load(app.win.WTS_schem_lib.SAMPLES[k].build(), 'test'); P(app).view('tally'); app.flush(10); }
 }
 const V = (app) => app.find('[data-wsb-ext="tally"]');
+// what was taken for granted is confirmed by one press whose text says it, then the rows go in (rule R-CLOSED, plan section 17.9)
+const ok = (app, d, re) => { const b = d.querySelector('[data-act="ptgo"]'), t = b.textContent; if (!/: correct$/.test(t) || !re.test(t)) throw new Error('the button says: ' + t); act(app, d, 'ptgo'); };
 const act = (app, root, name, v) => { const b = root.querySelector('[data-act="' + name + '"]' + (v != null ? '[data-v="' + v + '"]' : '')); if (!b) throw new Error('no button ' + name + ' ' + v); app.click(b); app.flush(10); };
 const F = (root, k) => { const a = Array.from(root.querySelectorAll('[data-k]')).filter((x) => x.getAttribute('data-k') === k)[0]; if (!a) throw new Error('no field ' + k); return a; };
 const put = (app, root, k, v) => { const el = F(root, k); if (String(el.tagName).toUpperCase() === 'SELECT') app.select(el, v); else app.input(el, v); app.flush(10); };
@@ -149,8 +151,8 @@ module.exports = [
     assert.ok(off(go()), 'blocked'); act(app, d, 'ptgo'); assert.strictEqual(undoN(app), u, 'nothing is applied while a line needs attention');
     const asks = Array.from(d.querySelectorAll('.wsb-ask select')).map((x) => x.getAttribute('data-k')); assert.deepStrictEqual(asks, ['p.kind.joint #', 'p.kind.odd thing', 'p.kind.rig thing'], 'one question for all the joints, none for the total (type2-13)');
     put(app, d, 'p.kind.joint #', 'tubing'); put(app, d, 'p.kind.odd thing', 'sleeve'); assert.ok(off(go()));
-    const skip = Array.from(d.querySelectorAll('[data-k^="p.skip."]')).pop(); app.check(skip, true); app.flush(5); assert.ok(!off(go()), vtext(d));
-    act(app, d, 'ptgo');
+    const skip = Array.from(d.querySelectorAll('[data-k^="p.skip."]')).pop(); app.check(skip, true); app.flush(5); assert.ok(!off(go()), vtext(d)); assert.strictEqual(undoN(app), u);
+    ok(app, d, /rows are right, not the total/); act(app, d, 'ptgo');
     let s = tub(M(app)); assert.strictEqual(undoN(app), u + 1, 'one undo step'); assert.strictEqual(P(app).state().dialog, null);
     assert.deepStrictEqual(s.rows.map((r) => r.kind), ['thanger', 'tubing', 'sleeve', 'nipple']); assert.strictEqual(s.rows[1].lens_ft.length, 12); near(assert, s.rows[1].lens_ft[2], 9.43 / FT, 'measured joint', 1e-6);
     assert.ok(s.rows.every((r) => !r.grp), 'no group is made'); assert.strictEqual(s.rows[2].name, 'Odd thing'); assert.strictEqual(s.rows[0].serial, 'H-1'); assert.strictEqual(s.id, s0.id);
@@ -169,7 +171,7 @@ module.exports = [
     paste(app, 'Item\tTop (ft)\tBottom (ft)\nTubing hanger\t30\t31\nPup joint\t31\t41', { mode: 'replace' }); assert.ok(/Every pasted depth is 30\.00 ft deeper/.test(vtext(dlg(app))), vtext(dlg(app)));
     P(app).api().close();
     // an empty schematic: a new string
-    P(app).load(null); app.flush(5); P(app).view('tally'); act(app, V(app), 'paste'); put(app, dlg(app), 'p.text', 'Item\tOD\tWeight (lb/ft)\tJoints\tLength (ft)\nTubing\t3.5\t9.3\t100\t3100\nPacker\t\t\t\t6'); act(app, dlg(app), 'ptgo');
+    P(app).load(null); app.flush(5); P(app).view('tally'); act(app, V(app), 'paste'); put(app, dlg(app), 'p.text', 'Item\tOD\tWeight (lb/ft)\tJoints\tLength (ft)\nTubing\t3.5\t9.3\t100\t3100\nPacker\t\t\t\t6'); ok(app, dlg(app), /^Sizes are in inches: correct$/); act(app, dlg(app), 'ptgo');
     s = tub(M(app)); assert.strictEqual(s.rows.length, 2); assert.strictEqual(s.rows[0].count, 100); assert.strictEqual(s.pipe.id_in, 2.992, 'the ID from the pipe table'); assert.strictEqual(s.pipe.od_in, 3.5);
   } },
   { name: 'TA8 replace keeps what a tally does not carry: a copied table pasted back changes nothing; what goes is said before the button; built-in names are asked about', wp: WP, run(app, assert) {
@@ -190,7 +192,7 @@ module.exports = [
       let q = W.WTS_schem_lib.SAMPLES[k].build(), z = tub(q); const pipe = (x) => W.WTS_schem_lib.entry(x.kind).pipe, on = q.lines.filter((l) => l.sid === z.id).map((l) => z.rows.findIndex((x) => x.id === l.toRow)), spec = (x) => [x.kind, x.od_in, x.wt_ppf].join(), low = Math.max.apply(null, on);
       const cut = z.rows.findIndex((x, i) => i && i < low && !pipe(x) && on.indexOf(i) === -1 && z.rows[i + 1] && pipe(z.rows[i - 1]) && pipe(z.rows[i + 1]) && spec(z.rows[i - 1]) === spec(z.rows[i + 1])); if (cut < 0) return; ran++;
       const g = z.rows.map((x, i) => i).filter((i) => i > cut + 1 && !pipe(z.rows[i])).slice(-2).map((i) => z.rows[i]), g0 = z.rows.filter((x) => x.grp && g.indexOf(x) === -1).length; if (!g0) q = S.op.group(q, z.id, g.map((x) => x.id), 'Tail').M; P(app).load(q, 't'); app.flush(5); P(app).api().setSid(z.id); app.flush(5); z = tub(M(app)); const ends = M(app).lines.filter((l) => l.sid === z.id).map((l) => { const x = z.rows.filter((y) => y.id === l.toRow)[0]; return l.name + '>' + x.kind + '/' + x.name; }), grps = z.rows.filter((x, i) => x.grp && !pipe(x) && i !== cut).map((x) => x.name + '>' + x.grp);
-      paste(app, W.WTS_schem_ext.tally.test.tsv(P(app).api(), z.id).split('\n').filter((l, i) => i !== cut + 1).join('\n'), { mode: 'replace' }); act(app, dlg(app), 'ptgo'); const z2 = tub(M(app)); assert.ok(z2.rows.length < z.rows.length - 1, k + ': two runs became one');
+      paste(app, W.WTS_schem_ext.tally.test.tsv(P(app).api(), z.id).split('\n').filter((l, i) => i !== cut + 1).join('\n'), { mode: 'replace' }); ok(app, dlg(app), /lengths are right, not the depths/); act(app, dlg(app), 'ptgo'); const z2 = tub(M(app)); assert.ok(z2.rows.length < z.rows.length - 1, k + ': two runs became one');
       assert.deepStrictEqual(M(app).lines.filter((l) => l.sid === z.id).map((l) => { const x = z2.rows.filter((y) => y.id === l.toRow)[0]; return l.name + '>' + x.kind + '/' + x.name; }), ends, k + ' lines'); assert.deepStrictEqual(z2.rows.filter((x) => x.grp && !pipe(x)).map((x) => x.name + '>' + x.grp), grps, k + ' groups');
     }); assert.ok(ran, 'a sample with a tool to leave out');
     P(app).load(m, 't'); app.flush(5);

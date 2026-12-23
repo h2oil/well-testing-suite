@@ -495,7 +495,7 @@ module.exports = [
       // a command word that is also the start of an exact catalogue name asks which is meant; "add" always means the item
       // (wave 1, L5, 2026-12-21: "top NAME at" is the formation-top command and "pressure …" a setter now, so the wave-0 catalogue reads
       // the first as a formation and the second as an item it does not know)
-      assert.strictEqual(plain(C.parse('top sub at 2400 ft', e)).cmds[0].op, 'form', 'a formation called sub');
+      assert.ok(/equipment/.test(plain(C.parse('top sub at 2400 ft', e)).errors[0].text), 'a formation called sub, or the tool: a question since rule R-CLOSED (plan section 17.9)'); assert.strictEqual(plain(C.parse('top "sub" at 2400 ft', e)).cmds[0].op, 'form');
       assert.deepStrictEqual(codesOf(plain(C.parse('pressure gauge at 2400 ft', e)).errors), ['UNKNOWN_ITEM'], 'not in the wave-0 catalogue');
       const E2 = engines({ metric: false, dc: false });
       E2.L.ENTRIES.topsub = { key: 'topsub', cat: 'tubulars', name: 'Top sub', syn: ['top sub'], sym: 'generic', len_ft: 2, roles: ['tubing'], fields: [] };

@@ -380,20 +380,21 @@ function drive(app, c, o) {
     if (Q.ask && Q.ask.length && c.kind === 'tally') { Q.ask.forEach((q) => { const k = answer(c, q.name); out.asked.push('what is ' + q.name); if (k) P.alias[q.stem] = k; }); h = T.html(a, {}); Q = X.tally.test.pasteNow(); }
     if (Q.askTop && c.truth.strings[0].askTop != null) { out.asked.push('top of the liner'); P.top = c.truth.strings[0].askTop; h = T.html(a, {}); Q = X.tally.test.pasteNow(); }
     out.lines = linesOf(h); b = button(h, 'ptgo'); out.mode = Q.mode; out.button = b ? b.label : ''; out.off = !b || b.off; if (out.off) return out;
-    T.act('ptgo', el({}), a); if (!a.done) { h = T.html(a, {}); b = button(h, 'ptgo'); out.button = b.label; out.asked.push(b.label); T.act('ptgo', el({}), a); }
+    const first = b ? b.label : ''; T.act('ptgo', el({}), a); if (!a.done) { if (/: correct$/.test(first)) out.asked.push(first); h = T.html(a, {}); b = button(h, 'ptgo'); out.button = b.label; if (!/^(?:Make the string|Replace the rows|Add the rows)$/.test(b.label)) out.asked.push(b.label); T.act('ptgo', el({}), a); }
   } else if (c.kind === 'prog') {
     const A = X.start.test.state; A.root = root; A.path = 'describe'; A.text = c.text; A.fresh = false; const h = X.start.html(a, null), b = button(h, 'stgo'); out.lines = linesOf(h); out.button = b ? b.label : ''; out.off = !b || b.off; if (out.off) { A.text = ''; return out; }
     X.start.act('stgo', el({}), a); A.text = '';
   } else if (c.kind === 'tops') {
     const W = X.well.test.state; W.sure = null; W.fopen = true; W.ftext = c.text; const h = X.well.html(a, { sec: 'forms' }), b = button(h, 'ftadd'); out.lines = linesOf(h); out.button = b ? b.label : ''; out.off = !b || b.off; if (out.off) { W.ftext = ''; return out; }
-    X.well.act('ftadd', el({}), a); W.ftext = ''; W.fopen = false;
+    const said0 = out.button; X.well.act('ftadd', el({}), a); if (!a.done) { out.asked.push(said0); out.button = (button(X.well.html(a, { sec: 'forms' }), 'ftadd') || {}).label; X.well.act('ftadd', el({}), a); } W.ftext = ''; W.fopen = false;
   } else if (c.kind === 'survey') {
-    const W = X.well.test.state; W.sv = null; W.svPrev = []; W.sp = { text: c.text, unit: 'auto', dc: 'auto' }; let h = X.well.html(a, { sec: 'survey' }), b = button(h, 'svput'); const s = h.slice(h.indexOf('data-wsb-key="svp"'), h.indexOf('data-wsb-key="svsum"')); out.lines = linesOf(s); out.button = b ? b.label : ''; out.off = !b || b.off || out.lines.some((l) => l.kind === 'bad');
+    const W = X.well.test.state; W.sv = null; W.svPrev = []; W.sp = { text: c.text, unit: 'auto', dc: 'auto', cols: {} }; let h = X.well.html(a, { sec: 'survey' }), b = button(h, 'svput'); const s = h.slice(h.indexOf('data-wsb-key="svp"'), h.indexOf('data-wsb-key="svsum"')); out.lines = linesOf(s); out.button = b ? b.label : ''; out.off = !b || b.off || out.lines.some((l) => l.kind === 'bad');
     if (out.off) { W.sp = null; W.sv = null; return out; }
-    X.well.act('svput', el({}), a); h = X.well.html(a, { sec: 'survey' }); b = button(h, 'svgo'); out.lines = out.lines.concat(linesOf(h)); out.button = b.label; out.off = b.off; if (!b.off) X.well.act('svgo', el({}), a); W.sp = null; W.sv = null; if (b.off) return out;
+    const said0 = b.label; X.well.act('svput', el({}), a); if (W.sp) { out.asked.push(said0); X.well.act('svput', el({}), a); } h = X.well.html(a, { sec: 'survey' }); b = button(h, 'svgo'); out.lines = out.lines.concat(linesOf(h)); out.button = b.label; out.off = b.off; if (!b.off) X.well.act('svgo', el({}), a); W.sp = null; W.sv = null; if (b.off) return out;
   } else if (c.kind === 'joints') {
     const M = a.M(), s = M.strings.filter((q) => q.id === sid0)[0], r = s.rows.filter((q) => q.kind === 'tubing' && !q.lens_ft).sort((p, q) => q.len_ft - p.len_ft)[0], t = { value: c.text, getAttribute: () => 'joints', setAttribute() {}, removeAttribute() {}, classList: { add() {}, remove() {} }, closest: () => null, parentNode: null };
-    a.sel_ = [r.id]; out.row = r.id; X.row.act('rowjoints', { getAttribute: () => null, closest: () => ({ querySelector: (q) => (/joints/.test(q) ? t : null), getAttribute: () => r.id }) }, a); out.button = 'Use these joints'; out.lines = a.said.slice(); out.off = !a.done; if (out.off) return out;
+    a.sel_ = [r.id]; out.row = r.id; const press = () => X.row.act('rowjoints', { getAttribute: () => null, closest: () => ({ querySelector: (q) => (/joints/.test(q) ? t : null), getAttribute: () => r.id }) }, a); press();
+    if (!a.done && a.said.some((l) => /press .Use these joints. again/.test(l.text))) { out.asked.push('Use these joints'); press(); } out.button = 'Use these joints'; out.lines = a.said.slice(); out.off = !a.done; if (out.off) return out;
   }
   out.lines = out.lines.concat(a.said.filter((l) => !out.lines.some((q) => q.text === l.text))); out.off = !a.done; out.model = plain(a.M()); return out;
 }
@@ -409,12 +410,12 @@ function drivePage(app, c) {
     if (Q.ask && Q.ask.length && c.kind === 'tally') { x.paste.keep = false; Q.ask.slice().forEach((q) => { const k = answer(c, q.name); out.asked.push('what is ' + q.name); if (k) put('p.kind.' + q.stem, k); }); Q = x.pasteNow(); }
     if (Q.askTop && c.truth.strings[0].askTop != null) { out.asked.push('top of the liner'); const e = field('p.top'), v = c.truth.strings[0].askTop * (c.page.metric ? FT : 1); app.input(e, String(v).replace('.', c.page.comma ? ',' : '.')); app.change ? app.change(e) : 0; app.flush(5); }
     out.lines = verd(); const b = btn('ptgo'); out.button = b ? b.label : ''; out.off = !b || b.off; if (out.off) { pg.api().close(); return out; }
-    press('ptgo'); if (JSON.stringify(pg.model()) === u0 && btn('ptgo') && /Press again/.test(btn('ptgo').label)) { out.asked.push(btn('ptgo').label); press('ptgo'); }
+    const first = b.label; press('ptgo'); if (JSON.stringify(pg.model()) === u0 && btn('ptgo') && !btn('ptgo').off) { if (/: correct$/.test(first)) out.asked.push(first); out.button = btn('ptgo').label; if (!/^(?:Make the string|Replace the rows|Add the rows)$/.test(out.button)) out.asked.push(out.button); press('ptgo'); }
   } else if (c.kind === 'tops') {
-    pg.api().open('well', { sec: 'forms' }); app.flush(5); if (!field('fp.text')) press('ftoggle'); put('fp.text', c.text); out.lines = verd(); const b = btn('ftadd'); out.button = b ? b.label : ''; out.off = !b || b.off; if (!out.off) press('ftadd'); else { put('fp.text', ''); return out; }
+    pg.api().open('well', { sec: 'forms' }); app.flush(5); if (!field('fp.text')) press('ftoggle'); put('fp.text', c.text); out.lines = verd(); const b = btn('ftadd'); out.button = b ? b.label : ''; out.off = !b || b.off; if (!out.off) { press('ftadd'); if (JSON.stringify(pg.model()) === u0 && btn('ftadd')) { out.asked.push(out.button); out.button = btn('ftadd').label; press('ftadd'); } } else { put('fp.text', ''); return out; }
   } else if (c.kind === 'survey') {
     app.win.WTS_schem_ext.well.test.state.sv = null; pg.api().open('well', { sec: 'survey' }); app.flush(5); if (!field('svp.text')) press('svpaste'); put('svp.text', c.text); const l = verd().filter((x) => x.kind !== 'cap'); const b = btn('svput'); out.lines = l; out.off = !b || b.off || l.some((x) => x.kind === 'bad'); if (out.off) { press('svpaste'); return out; }
-    press('svput'); out.lines = out.lines.concat(verd()); const g = btn('svgo'); out.button = g.label; out.off = g.off; if (g.off) { app.win.WTS_schem_ext.well.test.state.sv = null; return out; } press('svgo');
+    const said0 = b.label; press('svput'); if (btn('svput')) { out.asked.push(said0); press('svput'); } out.lines = out.lines.concat(verd()); const g = btn('svgo'); out.button = g.label; out.off = g.off; if (g.off) { app.win.WTS_schem_ext.well.test.state.sv = null; return out; } press('svgo');
   } else return null;
   out.off = JSON.stringify(pg.model()) === u0; out.model = plain(pg.model()); return out;
 }
