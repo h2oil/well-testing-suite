@@ -2439,7 +2439,7 @@
         }
         // a field without an item goes to what is selected: not when its text starts with the name of another item
         for (i = 0; op !== 'set' && op !== 'rename' && i < ks.length; i++) {
-            var tn = _norm(T1[ks[i]]), pw = tn.split(' '), o3 = X.S.find(X.W, ks[i].split('.')[0]); if (!/\.(?:name|label)$/.test(ks[i]) || pw.length < 3 || !o3 || low.indexOf('"' + tn.toLowerCase()) !== -1 || !new RegExp('\\b(?:name|label|called|named)\\s+' + _rx(tn), 'i').test(low)) continue;
+            var tn = _norm(T1[ks[i]]), pw = tn.replace(/^(?:the|our|my|this)\s+/i, '').split(' '), o3 = X.S.find(X.W, ks[i].split('.')[0]); if (!/\.(?:name|label)$/.test(ks[i]) || pw.length < (/^(?:the|our|my|this)\s/i.test(tn) ? 2 : 3) || !o3 || low.indexOf('"' + tn.toLowerCase()) !== -1 || !new RegExp('\\b(?:name|label|called|named)\\s+' + _rx(tn), 'i').test(low)) continue;
             for (var i1 = Math.min(3, pw.length - 1); i1 >= 1; i1--) { var h3 = _best(_find(pw.slice(0, i1).join(' '))).filter(function (h) { return h.how === 'exact'; }); if (h3.length === 1 && h3[0].key !== o3.obj.kind && _lgWell(X, W0) && (W0.strings || []).some(function (z) { return z.rows.some(function (q) { return q.kind === h3[0].key; }); })) return no('Is ' + _q(tn, 50) + ' the name of this item, or is the ' + pw.slice(0, i1).join(' ') + ' to be named ' + pw.slice(i1).join(' ') + '? For the first put it in quote marks. For the second write it on its own: set name of the ' + pw.slice(0, i1).join(' ') + ' to ' + pw.slice(i1).join(' ') + '.'); }
         }
         if (op === 'set' && !a.refs && typeof a.v === 'string' && /^(?:name|label|note|serial|maker|material|conn|equip|partNo|grade|topEnd|botEnd|grp)$/.test(a.f) && low.indexOf('"' + a.v.toLowerCase()) === -1) {
@@ -2452,15 +2452,18 @@
                 if (other) return no('Does ' + _q(pre) + ' say which item is meant? ' + (chg[0] ? _q((X.S.find(W0, chg[0].obj.id) || chg[0]).obj.name || chg[0].type, 40) + ' is selected. ' : '') + 'Write: set ' + (a.word || a.f) + ' of the ' + pre + ' to ' + w.slice(i).join(' ') + '. If it is a part of the text, put the text in quote marks.');
             }
         }
+        // the depth of the line lies inside another tool, so the item stands elsewhere than typed: confirmed, not only noted
+        var off = /^place/.test(op) && X.lines.slice(X.n0 || 0).filter(function (l) { return l.kind === 'note' && /^That depth .* is inside .*: placed /.test(l.text); })[0];
+        if (off) X.ask(off.text + ' Press Enter again if that is right.');
         // an end that this entry gave a string, and an item below it: the two lines do not agree
         if (X.lgU) {
             var D1 = X.S.depths(X.W).byString, ends = X.lgU.ends = X.lgU.ends || {};
             var hasU = function (x) { return /\d\s*(?:m|ft|'|feet|met|mtr)/i.test(x); };      // one with and one without a unit is refused as such at the end
             for (k in ends) if (op === 'place' && hasU(ends[k].src) === hasU(src) && Array.isArray(a.mds) && D1[k] && D1[k].bot > ends[k].md + 0.05 && a.mds.some(function (d) { return d > ends[k].md + 0.05; })) return no(_q(ends[k].src, 50) + ' ends the string at ' + V.depth(ends[k].md) + ', and ' + _q(src.trim(), 50) + ' is below that. Correct one of the two depths, or write them in two entries.');
-            if (/^(?:innerTo|stringTo)$/.test(op) && _fin(a.md)) Object.keys(D1).forEach(function (q) { if (Math.abs(D1[q].bot - a.md) < 0.011) ends[q] = { md: a.md, src: src.trim() }; });
+            var D0 = X.S.depths(W0).byString; if (!/^(?:place|placeRef|addRun|joints|run)$/.test(op) && !/\bof\s+(?:tubing|casing|pipe|liner)\b/i.test(src)) Object.keys(D1).forEach(function (q) { if (D0[q] && Math.abs(D1[q].bot - D0[q].bot) > 0.011 && Object.keys(a).some(function (y) { return _fin(a[y]) && Math.abs(a[y] - D1[q].bot) < 0.02; })) ends[q] = { md: D1[q].bot, src: src.trim() }; });
         }
         // a line that names no string works on the string of the line before it: said, when that is not the string that was chosen
-        if (X.i > 0 && !a.on && !a.str && !a.refs && !a.ref && X.cur && X.cur !== X.cur0 && X.str0[X.cur] && /^(?:joints|addRun|pipe|run|tail|spaceOut|extend|setBottom)$/.test(op)) X.ask('No string is named: ' + _q(src.trim(), 50) + ' is taken for ' + _string(X.W, X.cur).name + ', the string of the line before. For another one name it in the line. Press Enter again to go ahead.');
+        if (X.i > 0 && !a.on && !a.str && !a.refs && !a.ref && X.cur && X.cur !== X.cur0 && X.str0[X.cur] && /^(?:joints|addRun|pipe|run|tail|spaceOut|extend|setBottom|place|placeRef)$/.test(op) && !/\b(?:shoe|casing|liner|tubing|string|collar|centrali[sz]er)\b/i.test(src)) X.ask('No string is named: ' + _q(src.trim(), 50) + ' is taken for ' + _string(X.W, X.cur).name + ', the string of the line before. For another one name it in the line. Press Enter again to go ahead.');
         // what a line adds beside something of its kind that is there
         var A = _lgWell(X, W0), B = _lgWell(X, X.W), made = Object.keys(B).filter(function (x) { return !A[x]; }), old = Object.keys(A).filter(function (x) { return !!B[x]; }), the = /^(?:(?:put|set|place|install|run|position|hang|land|locate)\s+)?(?:the|our|my|this|that|existing)\s+/i.test(s), depOf = function (x) { return A[x].dep.filter(_fin)[0]; };
         if (/^(?:place|placeRef|form|mark|plug|perf)$/.test(op)) for (i = 0; i < made.length; i++) {
@@ -2689,7 +2692,7 @@
         var first = '', i;
         for (i = 0; i < cmds.length; i++) {
             var c = cmds[i], a = _isObj(c.args) ? c.args : {}, before = lines.length, b0 = _bottoms(X), r0 = _reach(X), w0 = X.W;
-            X.i = i; X.src = typeof c.src === 'string' ? c.src : '';
+            X.n0 = lines.length; X.i = i; X.src = typeof c.src === 'string' ? c.src : '';
             if (a.assumed) say('note', a.assumed === 'm' || a.assumed === 'ft' ? 'No unit was given: the depth is read in ' + _unitName(a.assumed) + '.' : 'No unit was given: the value is read in ' + (UNIT_SAY[a.assumed] || a.assumed) + '.');
             if (_isObj(c.near)) X.ask('Did you mean ' + c.near.meant + ' for ' + _q(c.near.typed) + '? Press Enter again to go ahead.');
             if (Array.isArray(c.tvd)) c.tvd.forEach(function (t) { if (_isObj(t) && _fin(t.tvd_ft) && _fin(t.md_ft)) say('note', F.depth(t.tvd_ft) + ' TVD is ' + F.depth(t.md_ft) + ' MD through the survey (the first measured depth that reaches it).'); });

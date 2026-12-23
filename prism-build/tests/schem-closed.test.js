@@ -126,6 +126,8 @@ module.exports = [
     no('typ', 'move the nipple up 10 ft; name packer P1', /say which item is meant/); no('typ', 'move the nipple up 10 ft\nlabel the existing packer P1', /say which item is meant/); assert.ok(run('typ', 'packer at 7000 ft; serial 1234; maker Example Tools').ok);
     // numbers: a plus, a length behind the depth, a small number behind a pup joint, an item of an odd length
     no('typ', 'packer +10 ft', /a distance or a depth/); no('typ', 'packer at 7000 ft, 6 ft', /another depth, or the length/); no('typ', 'pup joint 10 ft', /the depth of the pup joint, or its length/); no('typ', '5427 ft circ sub below the packer', /long/); assert.ok(run('typ', 'sleeve at 6000 ft and 6100 ft').ok);
+    // two lines of one entry that do not agree, a name behind a depth that names another item, a depth inside another tool
+    no('typ', 'move 13-3/8" casing shoe to 1600 ft\ncrossover at 4500 ft, length 2 ft', /ends the string at/); { const X = plain(eng().of(false).wells.typ), D = eng().of(false).S.depths(X).byString, tb = X.strings.filter((x) => x.role === 'tubing')[0], i = tb.rows.findIndex((x) => x.kind === 'packer' || x.kind === 'sleeve'), d = D[tb.id].rows[i]; ask('typ', 'nipple at ' + ((d.top + d.bot) / 2).toFixed(2) + ' ft', /is inside .*: placed/); no('typ', 'PBTD 9491 ft, name the packer HP one', /the name of this item/); }
     // a list mark changes nothing
     [['- 13-3/8" shoe 1950 ft'], ['* 13-3/8" shoe 1950 ft'], ['- - 13-3/8" shoe 1950 ft'], ['1. 13-3/8" shoe 1950 ft']].forEach(([t]) => { const a = run('typ', '13-3/8" shoe 1950 ft'), b = run('typ', t); assert.deepStrictEqual([b.ok, b.M2 && b.M2.strings], [a.ok, a.M2 && a.M2.strings], t); });
     // one that is there already
