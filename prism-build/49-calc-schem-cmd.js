@@ -2446,7 +2446,7 @@
         LG_LINE = /^(?:(?:an?|one|the)\s+)?(?:(?:hydraulic|electric(?:al)?|power|chemical|control|injection|fibre|fiber|fib(?:re|er)-optic|optical|capillary)\s+)+(?:lines?|cables?)\b|^cables?\s+(?:to|from)\b/i;
     var LG_MAIN = 'delete remove rename close squeeze insert install checked approved drawn status labels perforate formation title label lower raise shift serial'.split(' ');
     function _lgTail(t, env, f) {      // the part of a text that reads as a command → its words | ''
-        var re = /\s*(?:,|;|:(?=\s)|\.(?=\s)|&|\+|\/(?!\s*\d))\s*|\s+[-\u2013\u2014]\s+|\s+(?:and|plus|also|then|but|with)\s+/gi, m, tail, r, st = LG_STRONG.exec(t);
+        var re = /\s*(?:,|;|:(?=\s)|\.(?=\s)|&|\+|\/(?!\s*\d))\s*|\s+[-\/\u2013\u2014]\s+|\s+(?:and|plus|also|then|but|with)\s+/gi, m, tail, r, st = LG_STRONG.exec(t);
         while ((m = re.exec(t))) {
             tail = t.slice(m.index + m[0].length).replace(/^(?:(?:and|also|then|plus|please|now|the|&)\s+)+/i, '').trim(); re.lastIndex = Math.max(m.index + 1, re.lastIndex - (/\s$/.test(m[0]) ? 1 : 0));
             if (!tail || m.index === 0) continue;
@@ -2461,6 +2461,8 @@
             if (f !== 'note' && tail.split(/\s+/).length >= 3) return tail;      // a joining word and a phrase: more than a name
         }
         if (!st && f === 'doc') st = /\s(\S+\s+by\s+\S.*)$/i.exec(t) || /\s(\S+ed\s+by\s+\S.*)$/i.exec(t) || (t.length < 60 && /\d\S*\s+((?:status|title|date)\s+\S.*)$/i.exec(t));
+        // a state or a serial number at the end of a name, without a comma: "name S2 closed", "name HB tool sn A-77"
+        if (!st && /^(?:name|label|serial)$/.test(f)) st = /\s\(?((?:open|opened|closed|shut|unset|(?:sn|s\/n|serial(?:\s+(?:no|number))?)\.?\s*[:#]?\s*\S+))\)?$/i.exec(t);
         if (!st) st = /\s((?:take|pull|leave|get)\s+\S.*\s(?:out|off|away))$/i.exec(t);
         return st ? st[1].trim() : '';
     }
@@ -2674,7 +2676,7 @@
         // for the entry as a whole: depths and lengths without a unit beside some in the other unit
         if (X.lgU) { N.forEach(function (n) { if (/^(?:depth|len|dist)$/.test(n.role) && n.u && n.u.cat === 'length') X.lgU.u[n.u.unit] = 1; }); if (sel.some(function (n) { return n.role === 'depth' && !n.u; }) && !Object.keys(explicit).length && !tvd.length) X.lgU.none = X.lgU.none || src; }
         // a misspelt casing or tubing: the line is about the string, not about one more joint of it
-        if (op === 'place' && a.how === 'fuzzy' && _isPipe(a.key)) return no('Did you mean ' + X.L.entry(a.key).name.toLowerCase() + ' for ' + _q(a.typed) + '? Write the line again with that word.');
+        if ((op === 'place' || op === 'placeRef') && a.how === 'fuzzy' && _isPipe(a.key)) return no('Did you mean ' + X.L.entry(a.key).name.toLowerCase() + ' for ' + _q(a.typed) + '? Write the line again with that word.');
         // a second layer or mark with the name of one that is there
         if (op === 'form' || op === 'mark') for (i = 0; i < made.length; i++) {
             var z = B[made[i]]; k = String(z.name || '').trim().toLowerCase(); if (k !== String(a.name || '').trim().toLowerCase()) continue; if (src.toLowerCase().indexOf('"' + k) !== -1) continue;
@@ -2786,6 +2788,8 @@
             if (_isObj(a.rel)) {
                 var rk = a.rel.key, rp = null; if (/^(?:md|top_ft|v)$/.test(rk)) { try { rp = _innerRef(X, a.rel, null); } catch (e) { rp = null; } }
                 if (!rp) { if (!errors.length) fail('NO_TARGET', 'Say a row or a depth, for example: the top perforation, or row 3.', i); break; }
+                // an interval has two edges: which one the distance is from is said, and confirmed
+                if (rp.perf && a.rel.where === 'below' && rp.bot - rp.top > EPS) X.ask('The distance is taken from the bottom of the interval (' + F.depth(rp.bot) + '). From its top (' + F.depth(rp.top) + ') it would be ' + F.depth(rp.top + a.rel.dist_ft) + '. Press Enter again if ' + F.depth(rp.md) + ' is right.');
                 a = Object.assign({}, a); a[rk] = rp.md; c = Object.assign({}, c, { args: a });
             }
             var h = _own(EXEC, c.op) ? EXEC[c.op] : null;
@@ -3535,7 +3539,7 @@
         if (dw) { _askDepth(X, dw, dw.head + dw.prep + _plainDepth(X, Math.max(0, md)) + dw.tail); return null; }
         if (md < 0) { X.fail('OUT_ABOVE', 'That would be above the surface.'); return null; }
         if (p.where || R.kind === 'rows') X.say('note', (p.where ? (p.dist_ft > EPS ? X.F.len(p.dist_ft) + ' ' : 'Right ') + p.where + ' ' : '') + R.label + ' is ' + (p.where ? '' : 'at ') + X.F.depth(md) + '.');
-        return { md: md };
+        return { md: md, top: R.top, bot: R.bot, perf: R.kind === 'perfs' };
     }
     // the valves of a string that have to close, with their depths: what the engine finds on the way of a string run to md from the top
     function _closers(X, M, sid, hostId) {
@@ -5641,6 +5645,8 @@
                 if (tube) { R.od_in = sz.size; if (e0.pipe && !/^(?:dc|hwdp)$/.test(R.kind) && _near(_listed().od, sz.size) === null) oddOd = oddOd || [R.name, sz.size]; }
                 else { nominal = sz.size; R.issues.push({ code: 'NOTE', text: 'The size ' + F.sizeName(sz.size) + ' is kept as the nominal size; the OD and ID stay blank until entered.' }); }
             }
+            // a size that stands in the name of a tool behind OD or ID, and in no column of its own
+            var szW = e0 && !tube ? /(?:^|[\s,(])(od|id|o\.d\.|i\.d\.)\s*[:=]?\s*\d[\d.,\/-]*\d?/i.exec(R.name) : null; if (szW && (/^o/i.test(szW[1]) ? R.od_in : R.id_in) === null) left.push([R.name, szW[0].replace(/^[\s,(]+/, '')]);
             // a weight in kg/m is the listed one it stands for; the numbers of a pipe name that say none of size, weight, joints or length are named
             if (tube && R.wtKg && _fin(R.od_in) && _fin(R.wt_ppf)) { var wNear = _listed().wt.filter(function (q) { return Math.abs(q[0] - R.od_in) <= 0.002 && Math.abs(q[1] - R.wt_ppf) <= 0.006 * q[1]; }).sort(function (p, q) { return Math.abs(p[1] - R.wt_ppf) - Math.abs(q[1] - R.wt_ppf); })[0]; if (wNear) R.wt_ppf = wNear[1]; }
             if (tube) {

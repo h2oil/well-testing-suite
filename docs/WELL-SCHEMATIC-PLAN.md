@@ -1149,7 +1149,7 @@ Read now without a question: weights in lbs/ft, lbf/ft, "lb per ft", "kg / m"; i
 
 **Asked or refused now, and read before.** A pipe size without a unit in front of a tool ("packer 7 at 2300 m"); a cement top without a string when more than one casing could be meant; "the X at D" beside an X that is there (without "the" the line still adds one, as described in the help).
 
-**Measured on the final code**, with seeds not used before. The differences that the judges marked were read by the agent that made the change, not by an independent reviewer; another holdout run by somebody else is still useful.
+**Measured** with seeds not used before. After the first two runs of this table and the tables one question was added (a string end beside a perforation); the 15,000 from 45000000, the 9,000 from 53000000 and the replay are on the last code. The differences that the judges marked were read by the agent that made the change, not by an independent reviewer; another holdout run by somebody else is still useful.
 
 | Generator | Cases | What the judge still marks as wrong without a question |
 |---|---|---|
@@ -1163,6 +1163,9 @@ A case that is confirmed although the assumption is false is stored wrong and is
 
 Limits: a name is not checked for sense ("Top Salt fm" is stored as "Salt fm"). The size in the name of a jar, a motor or a bit is kept as its nominal size, with a note. A misspelt name in quote marks, or a new name with a slip of the pen, is stored as typed.
 
+**Open after round 8** (minor, not closed in 6.0): "XN nipple", "X nipple", "R nipple" and "RN nipple" are not read as a landing nipple, and "Well NAME, RKB 25 m" is refused in Describe it (walk-4; both say so and store nothing). "below the top perforation" is measured from the bottom of that interval, as for a tool; the string end asks and names the other depth, a tool shows the interval and the depth in the preview.
+A draft station of step ③ is lost when the page is left. "tail to D below the packer" is still a question.
+
 ### 17.11 The open points of 17.10, decided and closed (2026-12-23)
 
 | Point | Now |
@@ -1175,6 +1178,51 @@ Limits: a name is not checked for sense ("Top Salt fm" is stored as "Salt fm"). 
 Measured on seeds not used before: `_schem-gen-lines-run.js --n 12000 --seed 21000000`: 0 stored wrong in silence, 60 of 60 cases the same on the page;
 `_schem-gen-tables-run.js --n 1200 --seed 31000000`: 1 marked (seed 31000259). Read by the agent that made the change: the stored rows are right (29 lb/ft where the table
 says 43.16 kg/m); two of three single joints became one run, and the judge then compares the next run with the wrong row. Tests: `schem-closed.test.js` CL12.
+
+### 17.12 What the independent runs of round 8 found, and what closes it (2026-12-23)
+
+Two new independent generators, a walk through the page, a replay of old findings and a comparison with the last release gave 27 findings; six of them were blockers, two on lines and four on tables.
+Each cause is closed in the general guard, and the forms are read where there is one sure reading.
+
+| Finding | Now |
+|---|---|
+| holdout-lines-1: "tubing to 90 ft below the packer" added a joint there, or nothing | The end (or the top) of a string beside something is read by `_kEndRel`: the line is read once with a depth in that place, and `plan()` puts the depth beside the reference in. So it does what "tubing to DEPTH" does, for tubing, casing, liner, shoe and liner top. The ledger refuses a string whose end is not where the line says, and a run of pipe that changes nothing. "tubing at 7650 ft" and "tubing 90 ft below the packer" are asked: the end, or a run with a length |
+| holdout-lines-2: "datum rkb 80 ft above ground level" stored as 80 ft above sea level | The ground level is added, also when it stands earlier in the entry; the note says the sum. Refused when the ground level is not known, and for the datum GL. Also "agl", "amsl" and "rkb elevation …". The preview says "above sea level" |
+| holdout-lines-3: a casing size alone went below the tubing | Refused with both lines when the size is that of a casing or liner that is drawn, is wider than the casing, or is no tubing size |
+| holdout-lines-4: "name it Alpha", "note that it leaks" | "it", "is", "as", "it is", "it to" (a note: "that", "is") belong to the command; in quote marks they are kept |
+| holdout-lines-5: a text took the state, the serial number or the next command | A state, a short field word (sn, L, drift, qty …) and a line or cable behind a comma or a joining word are asked, in the rock and the connection too, and at the end of a name without a comma. A text longer than its field is refused, never cut. "existing", "our" and the like do not hide the item behind "note" |
+| holdout-lines-6, -7 | "move row 6 up 5" and a move that lands beside another tool are asked; the main line gives the final depth |
+| holdout-lines-8 | "rock coal, thickness 40" is asked, and so is a rock with a number in it or one letter away from a known one. Quote marks round a name with an inch mark are taken off |
+| found while rerunning | "set note of the packer to none" and "note at 5000 ft: scale" are refused with the line to write; "packer at 4.201 ft" is asked when 4201 ft fits the well |
+| holdout-tables-1: a line that starts with an empty cell moved its values one column | One function (`kit.bars`) for the four readers. The outer upright lines are edges only when every line has them; a line with another number of cells than the headings is refused. Sizes in metres and lengths in inches are asked |
+| holdout-tables-2: "Average", "Max", "spare", "Packer" counted as joints | Averages and the like are left out with a note; any other word where the joint number stands is asked |
+| holdout-tables-3: "No" with 225 and 1 taken for line numbers | A column that does not go up or down in small steps is asked about, in the tally and in the joint list |
+| holdout-tables-4: two strings listed by length joined | Casing with tubing, or a casing that would run inside the one before it, is refused; with a liner, a hanger or a crossover between them it is asked |
+| holdout-tables-5, -6, -8 | Survey: two blocks side by side and a factor in a heading are refused; two inclination columns are asked; a station marked bad, rejected, void, failed or not accepted is asked |
+| holdout-tables-7 | spare, standby, backup, void, not needed, surplus, extra, optional, scrap … are asked like "not run" |
+| holdout-tables-9 | A unit in the lines above the headings that differs from the heading is asked in all four readers |
+| replay-1 | The same depth in metres and in feet: the column in the unit of the page is used; asked when the two do not agree |
+| differential-1 | Two rows of the well model that become one pipe: nothing is said when the roughness is the same, else the value kept, the value dropped and its depths |
+| walk-1 (also in the public release) | Well Performance step ③: a station that is not complete, or that the model does not take, stays in the table as a draft with a line that says what is missing. Only whole stations go to the model; another survey, another well or an example takes the place of a draft. Checked with key presses in Chromium |
+| walk-2 | The drawing in the page PDF and PNG has the small marks on the depth axis that the drawing sheet has |
+| walk-3, walk-5 | "Please check, then press Enter again …"; the help says "without a gap" and "the role" |
+
+**Asked or refused now, and read before.** "tubing at D" and "tubing D above X" without a length; a size alone that no tubing has; "move row N up M" with M above 1; a word in the joint number column; casing and tubing by length in one table (`schem-review` RW22 changed for it).
+`L5-M08` of the lane fixture has `ask` now.
+
+**Measured on the final code**, with seeds not used before. The differences that the judges mark were read by the agent that made the change, not by an independent reviewer.
+
+| Run | Result |
+|---|---|
+| Repo generator, 30,000 lines from 51000000 | 0 silent, 213 asked, 19 warned; 40 of 40 the same on the page |
+| The same 9,000 lines from 53000000 on the code before this round and on the last code | silent 108 → 0, right 2,837 → 3,025, warned 58 → 7, asked 73 → 74, refused 5,924 → 5,894 (many of its lines mix units or leave them out) |
+| Repo generator, 1,000 tables from 52000000 | 773 right, 154 refused, 73 warned, 0 silent |
+| Independent lines, 15,000 from 43000000 and 15,000 from 45000000 (the last code) | the judge marks 75 and 46 as different and 8 and 12 as no change. Read (every kind in the second run, up to three lines of each): a value that was there already, quote marks, capital letters, a name with two readings, generator slips. No wrong store seen |
+| Independent tables, 260 from 8200000 | 0 silent |
+| Independent tables, second runner, 150 from 8200000 and 300 from 8300000 | 4 and 11 marked. Read: the page asked or refused, or the sheet gives one depth in two units that differ by the rounding; one real (a tool with its OD in the name, now asked, `HO5`) |
+| Replay of the old findings | 8 of 8 |
+
+The two repo generators have the new forms now (ends beside something, the datum above the ground, a size alone; upright lines without outer edges). Tests: `schem-closed2.test.js` HO1 to HO9.
 
 ## 18. Release 6.0 plan (2026-12-22)
 
