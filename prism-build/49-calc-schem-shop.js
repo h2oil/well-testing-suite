@@ -642,6 +642,7 @@
     }
     // resync: the rows in the string are taken out and the record's rows go in at the same depth; a control line that ended in the assembly ends
     // on the item at the same place again when it is the same kind of item
+    var STAYS = { id: 0, grp: 0, kind: 0, name: 0, len_ft: 0, lens_ft: 0, count: 0, jt_ft: 0, lenNom: 0, state: 1, label: 1, barrier: 1, note: 1 };      // 0 = from the record, 1 = from the drawn row
     function resync(M, id, sid, o) {
         o = Object.assign({ fmt: _F() }, o || {});
         var a = get(M, id), w = a ? where(M, id).filter(function (x) { return x.sid === sid; })[0] : null, S = _S();
@@ -649,10 +650,24 @@
         if (!a.rows.length) return _fail('NO_ROW', 'The record has no items: take the assembly out of the string instead.');
         var old = S.find(M, sid).obj.rows, lines = (M.lines || []).filter(function (l) { return w.ids.indexOf(l.toRow) !== -1; }).map(function (l) { var i = w.ids.indexOf(l.toRow); return { l: l, i: i, kind: old.filter(function (r) { return r.id === l.toRow; })[0].kind }; });
         var d = S.op.deleteRows(M, sid, w.ids, o); if (!d.ok) return d;
-        var r = _put(d.M, sid, _outRows(a, code(a)), w.top_ft, code(a), o); if (!r.ok) return r;
+        // what the record does not say stays with the drawn row: its state, label, barrier mark and note always, and every field that the record leaves blank (flow2-7)
+        var out = _outRows(a, code(a)), was = old.filter(function (q) { return w.ids.indexOf(q.id) !== -1; }), kept = {};
+        _pairs(out, was).forEach(function (p) {
+            kept[p[1].id] = 1;
+            var same = p[0].od_in == null || p[1].od_in == null || Math.abs(p[0].od_in - p[1].od_in) <= 0.002;
+            Object.keys(p[1]).forEach(function (k) {
+                if (STAYS[k] === 0 || p[1][k] == null || p[1][k] === '') return;
+                if (STAYS[k] !== 1 && p[0][k] != null && p[0][k] !== '') return;
+                if ((k === 'id_in' || k === 'wt_ppf') && !same) return;      // the bore and the weight of another size
+                p[0][k] = _copy(p[1][k]);
+            });
+        });
+        var goes = was.filter(function (q) { return !kept[q.id] && !_isPipe(q.kind); }).map(function (q) { return _text(q.name, 40); });
+        var r = _put(d.M, sid, out, w.top_ft, code(a), o); if (!r.ok) return r;
         var W = r.M, lost = 0, rows = S.find(W, sid).obj.rows.filter(function (x) { return x.grp === code(a); });
         lines.forEach(function (x) { var t = rows[x.i], q = (t && t.kind === x.kind) ? S.op.addLine(W, Object.assign({}, x.l, { toRow: t.id })) : null; if (q && q.ok) W = q.M; else lost++; });
         var notes = [_note('TOOK', code(a) + ' in ' + w.name + ' is now as its record.')].concat(r.notes.filter(function (n) { return n.code === 'OCCUPIED' || n.code === 'SNAPPED' || n.code === 'NOMINAL_LEN'; }), _net(M, W, sid, code(a), w.top_ft, o.fmt));
+        _pack(goes).forEach(function (t) { notes.push(_note('TOOK', 'Not matched with an item of the record, so what was entered on it is gone: ' + t + '.')); });
         if (lost) notes.push(_note('LINE_REMOVED', _plural(lost, 'line ended', 'lines ended') + ' on an item that is no longer there and was removed.'));
         return { ok: true, M: W, sel: r.sel, notes: notes, id: id };
     }

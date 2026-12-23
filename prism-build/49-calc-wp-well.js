@@ -192,7 +192,7 @@
     // innerTubing(strings) → indexes of the tubing rows that stand inside other tubing: a velocity string or coiled tubing (well schematic plan 19.9, 19.16 R).
     // [] for every well without one. A tapered tubing whose rows overlap at a joint is NOT one: a row is an inner string only when it fits into (OD below the ID
     // of) wider tubing rows and shares with them, taken together, at least INNER_MIN_FT and at least half of its own length. Also inner: a row marked
-    // inner:true (the mark of the hand-off, for a short string) that shares anything with a row it fits into; a shorter row end to end with an inner one and half inside.
+    // inner:true (the mark of the hand-off, for a short string) that shares anything with a row it fits into; a shorter row end to end with an inner one and half inside, or marked itself (the lower size of a tapered inner string).
     var INNER_MIN_FT = 100, INNER_SHARE = 0.5, JOINT_FT = 0.5;
     function innerTubing(strings) {
         var out = [], t = (Array.isArray(strings) ? strings : []).map(function (s, i) { return s && typeof s === 'object' && (s.kind || 'tubing') === 'tubing' ? { i: i, od: _num(s.od), id: _num(s.id), a: _num(s.topMd), b: _num(s.botMd), mark: s.inner === true } : null; })
@@ -207,7 +207,7 @@
         for (var more = true; more;) {
             more = false;
             t.forEach(function (x) {
-                if (x.inn || !(x.shared > 0 && x.half)) return;
+                if (x.inn || !(x.mark || (x.shared > 0 && x.half))) return;
                 if (t.some(function (y) { return y.inn && (Math.abs(x.a - y.b) <= JOINT_FT || Math.abs(x.b - y.a) <= JOINT_FT); })) { x.inn = true; more = true; }
             });
         }

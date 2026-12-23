@@ -222,7 +222,7 @@
     function _hangRow(M, f) { var s = f && f.type === 'row' ? _str(M, f.sid) : null; if (s && !s.in && f.i === 0 && s.role === 'tubing' && (f.obj.kind === 'hangpack' || f.obj.kind === 'hangslip')) return true;      // its tubing was removed: it still hangs by it
         var h = s && s.in && f.i === 0 && !_isPipe(f.obj.kind) ? _S().innerOf(M, s.id, null) : null; return !!h && h.hang.rowId === f.obj.id && h.hang.how !== 'wellhead'; }
     function _moveRow(M, f, md, o) {
-        if (!_hangRow(M, f)) return _S().op.moveTo(M, f.sid, f.obj.id, md, o);
+        if (!_hangRow(M, f)) return _S().moveItem(M, f.sid, f.obj.id, md, o);
         var r = _S().op.updateString(M, f.sid, { top_ft: md }, { fmt: o.fmt, mode: 'fit' });
         return r.ok ? { ok: true, M: r.M, sel: [f.obj.id], notes: r.notes } : r;      // the row stays selected, as for every other row that is moved
     }
@@ -1605,7 +1605,8 @@
         if (!_hasContent(M)) return '<p class="wsb-hint">The checks appear here once there is a string.</p>';
         if (!all) return '<p class="wsb-hint">The checks are not available.</p>';
         var live = all.filter(function (c) { return !c.ignored; }), ig = all.filter(function (c) { return c.ignored; });
-        if (!live.some(function (c) { return c.sev !== 'note'; })) h += '<p class="wsb-ok">\u2713 No open checks.</p>';
+        var igT = _ignText(M);
+        if (!live.some(function (c) { return c.sev !== 'note'; })) h += igT ? '<p class="wsb-hint">' + esc('No other check is open. ' + igT) + '</p>' : '<p class="wsb-ok">\u2713 No open checks.</p>';
         SEV.forEach(function (s) {
             var L = live.filter(function (c) { return c.sev === s[0]; });
             if (!L.length) return;
@@ -1622,7 +1623,7 @@
         if (name === 'chkshow') { ST.showIgn = !ST.showIgn; _paint('view'); return true; }
         if (!c) return true;
         if (name === 'chkgo') { var ids = (c.rows && c.rows.length) ? c.rows : [c.at.id]; a.setView('drawing'); a.select(ids); _show(ids[0]); }
-        else if (name === 'chkoff') a.commit(S.ignoreCheck(M, key, true), 'Dismiss a check');
+        else if (name === 'chkoff') a.commit(S.ignoreCheck(M, key, true, { ctx: _ctx() }), 'Dismiss a check');
         else if (name === 'chkback') a.commit(S.ignoreCheck(M, key, false), 'Bring back a check');
         else if (name === 'chkfix') {
             var i = Number(el.getAttribute('data-v')) || 0, f = _fixes(c)[i], inp = el.closest('.wsb-ckf') ? el.closest('.wsb-ckf').querySelector('[data-k="dist"]') : null;
@@ -1659,7 +1660,7 @@
             { ok: strs.length > 0 && !blank.length, t: 'Diameters' + (blank.length ? ': ' + _plural(blank.length, 'row has', 'rows have') + ' none' : ''), b: 'Show the first', act: 'goto', id: blank.length ? blank[0].at.rowId : '' },
             { ok: !!(M && _fin(M.ref.elev_ft)), t: 'Elevation of the depth reference', b: 'Type it', act: 'fill', v: 'datum rkb ' },
             { ok: !!(M && M.doc.title && M.doc.no && M.doc.by), t: 'Title, drawing number and who drew it', b: 'Type them', act: 'fill', v: (M && !M.doc.title) ? 'title ' : ((M && !M.doc.no) ? 'drawing no ' : 'drawn by ') },
-            { ok: strs.length > 0 && !open.length, t: 'No open checks', b: 'Show the checks', act: 'gochecks' }];
+            { ok: strs.length > 0 && !open.length && !_ignText(M), t: _ignText(M) ? 'No other open check. ' + _ignText(M) : 'No open checks', b: 'Show the checks', act: 'gochecks' }];
     }
     function _stepsHtml(a) {
         var M = a.M();
@@ -2083,16 +2084,22 @@
         if (r.height > FIG_RATIO * r.width) { o.height = Math.floor(FIG_RATIO * r.width); r = draw(); }
         return r;
     }
+    // "1 check was dismissed by the user and is not listed.", in the words of the drawing sheet; '' when no error or warning is dismissed
+    function _ignText(M) {
+        var H = G.WTS_schem_sheet, L = _checks(M), n = (L || []).filter(function (c) { return c.ignored && c.sev !== 'note'; }).length;
+        return n ? (H && typeof H.ignText === 'function' ? H.ignText(n, _cnt) : _plural(n, 'check was', 'checks were') + ' dismissed by the user.') : '';
+    }
     function _checkLines(M) {
         var S = _S(), out = [], col = { ok: '--green', warn: '--yellow', bad: '--red' };
         var line = function (k, t) { t = String(t); out.push('<div style="color:var(' + col[k] + ')">' + esc((k === 'ok' ? '\u2713 ' : (k === 'bad' ? '\u2717 ' : '\u26a0 ')) + (t.length > 290 ? t.slice(0, 287) + '\u2026' : t)) + '</div>'); };
         if (typeof S.checks === 'function') {
-            var list = [], ig = Array.isArray(M.ignore) ? M.ignore : [], ran = true;
-            try { list = _checks(M).filter(function (c) { return c && c.sev !== 'note' && !c.ignored && ig.indexOf(c.key) === -1; }); } catch (e) { _log('checks', e); list = []; ran = false; }
+            var list = [], ran = true, igT = _ignText(M);
+            try { list = _checks(M).filter(function (c) { return c && c.sev !== 'note' && !c.ignored; }); } catch (e) { _log('checks', e); list = []; ran = false; }
             if (!ran) line('warn', 'The checks could not be made.');
-            else if (!list.length) line('ok', 'No open checks.');
+            else if (!list.length && !igT) line('ok', 'No open checks.');      // never a plain tick while an error or a warning is dismissed (flow2-3)
             list.slice(0, 12).forEach(function (c) { line(c.sev === 'error' ? 'bad' : 'warn', c.text); });
             if (list.length > 12) line('warn', _plural(list.length - 12, 'more check is', 'more checks are') + ' open.');
+            if (ran && igT) line('warn', (list.length ? '' : 'No other check is open. ') + igT);
             return out.join('');
         }
         // this build has no engineering checks yet: say what was checked (the stored text reads without a repair) and what was not
@@ -2190,7 +2197,7 @@
         M.marks.forEach(function (p) { WD.push([p.md_ft, 'Reference depth', p.name || '', null, '']); });
         if (M.openHole) WD.push([Math.min(s.deepestShoe || 0, M.openHole.td_ft), 'Open hole', _fin(M.openHole.dia_in) ? F.sizeName(M.openHole.dia_in) : '', M.openHole.td_ft, '']);
         cas.forEach(function (c) { var d = D.byString[c.id]; c.rows.forEach(function (r, i) { if (!_isPipe(r.kind)) WD.push([d.rows[i].top, r.name, 'on ' + c.name, d.rows[i].bot, r.state || '']); }); });
-        M.lines.forEach(function (l) { var p = typeof S.linePath === 'function' ? S.linePath(M, l.id) : null; WD.push([0, LK[l.kind] || 'Line', l.name || '', p && _fin(p.end_ft) ? p.end_ft : null, (l.side === 'R' ? 'right side' : 'left side') + ', ' + (l.clamp === 'none' ? 'no protectors' : l.clamp === 'both' ? 'protectors across couplings and at mid-joint' : l.clamp === 'mid' ? 'protectors at mid-joint' : 'protectors across couplings') + (l.ch > 1 ? ', ' + _cnt(l.ch) + ' channels' : '')]); });
+        M.lines.forEach(function (l) { var p = typeof S.linePath === 'function' ? S.linePath(M, l.id) : null; WD.push([p && _fin(p.top_ft) ? p.top_ft : 0, LK[l.kind] || 'Line', l.name || '', p && _fin(p.end_ft) ? p.end_ft : null, (l.side === 'R' ? 'right side' : 'left side') + ', ' + (l.clamp === 'none' ? 'no protectors' : l.clamp === 'both' ? 'protectors across couplings and at mid-joint' : l.clamp === 'mid' ? 'protectors at mid-joint' : 'protectors across couplings') + (l.ch > 1 ? ', ' + _cnt(l.ch) + ' channels' : '')]); });
         // an inner tool drawn open or closed, or with a label of its own, says so here (its sizes and depths are in the tally)
         M.strings.forEach(function (x) { if (x.role !== 'casing') x.rows.forEach(function (r, i) { if (!_isPipe(r.kind) && (r.state || r.label)) WD.push([D.byString[x.id].rows[i].top, r.name, 'on ' + x.name, D.byString[x.id].rows[i].bot, [r.state, r.label].filter(Boolean).join(', ')]); }); });
         WD.sort(function (a, b) { return a[0] - b[0]; });

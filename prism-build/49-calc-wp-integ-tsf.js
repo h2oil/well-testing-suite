@@ -431,6 +431,7 @@
         var str = _strings(M, pk.md);
         if (!str.tub.length) return _fail('NO_TUBING', 'The well model has no tubing string.');
         if (str.inner) warnings.push(_w('INNER_STRING', 'The inner string is not load-checked.'));
+        if (str.inner && (Array.isArray(steps) ? steps : []).some(function (q) { return _isObj(q) && q.kind === 'flow' && !_fin(_num(q.tubGrad)); })) warnings.push(_w('INNER_PRESSURE', 'The tubing pressure of a flow step is taken from the flow in the inner string. The space around that string can hold a different pressure, so the movement can differ.'));
         if (!(pk.md > 0)) { pk.md = str.tub[str.tub.length - 1].botMd; warnings.push(_w('PACKER_AT_TUBING_SHOE', 'No packer depth: the tubing shoe ' + pk.md + ' ft is used.')); }
         var tubBot = str.tub.reduce(function (m, s) { return Math.max(m, s.botMd); }, 0);
         if (tubBot < pk.md - 1e-6) return _fail('TUBING_SHORT', 'The tubing ends at ' + tubBot + ' ft, above the packer at ' + pk.md + ' ft.');

@@ -253,7 +253,8 @@
     function _inHost(y) { var h = y.x.host, m = (y.top + y.bot) / 2; return !!h && h.rows.length > 0 && m >= h.top - EPS && m <= h.bot + EPS; }
     function _symOf(y) { return y.info.sym || y.r.kind; }
     // the bore of a row of the host: a pipe run by the drift of the pipe table (else its ID), a tool by its entered ID or seal bore, the smaller
-    function _hostBore(z) {
+    function _hostBore(z) { return z.hostBore || (z.hostBore = _hostBore0(z)); }      // once per row of a pass (z belongs to one _prep): every row inside asks for every row above it
+    function _hostBore0(z) {
         if (z.info.pipe) { var b = _bore(z.x.s.pipe || {}, z.r); return { lim: _fin(b.drift) ? b.drift : b.id, id: b.id, drift: b.drift, od: b.od, noDrift: b.drift === null && b.id !== null }; }
         var v = [z.r.id_in, z.r.sealBore_in].filter(_fin), m = v.length ? Math.min.apply(null, v) : null;
         return { lim: m, id: m, drift: null, od: _fin(z.r.od_in) ? z.r.od_in : null, noDrift: false };
@@ -746,11 +747,35 @@
         if (_isObj(E)) { if (_isObj(E.xover)) return 'xover'; var k = Object.keys(E).filter(function (x) { return E[x] && E[x].sym === 'xover'; })[0]; if (k) return k; }
         return 'xover';
     }
+    // A dismissal is for the values it was given for (flow2-3): M.ignore holds "<key>~<mark>", the mark being a short code of the check's own text in one fixed unit system
+    // without the row number, so another unit or a row added above changes nothing, and another size or depth brings the check back. A key without a mark (written
+    // before 6.0 was published, or by ignoreCheck without a context) counts whatever the values are
+    var MARK_SEP = '~', PLAIN_F = { depth: function (v) { return _r(v, 2) + 'f'; }, len: function (v) { return _r(v, 2) + 'f'; }, dia: function (v) { return _r(v, 3) + 'i'; }, sizeName: function (v) { return _r(v, 3) + 'i'; },
+        dv: function (v) { return v; }, lab: function (c, imp) { return imp || ''; }, fmt: function (v, a, b) { return _r(v, b == null ? 3 : b); }, metric: function () { return false; } };
+    function _mark(c) {
+        var t = c.sev + '|' + String(c.text).replace(/\brow \d+\b/g, 'row'), h = 2166136261, i;
+        for (i = 0; i < t.length; i++) { h ^= t.charCodeAt(i); h = Math.imul(h, 16777619); }
+        return ('0000000' + (h >>> 0).toString(16)).slice(-8);
+    }
+    function _marks(M, ctx) { var out = {}; _runChecks(_prep(M, ctx, { fmt: PLAIN_F })).forEach(function (c) { out[c.key] = _mark(c); }); return out; }
+    function _ignKey(x) { var m = /^(.*)~[0-9a-f]{8}$/.exec(x); return m ? m[1] : x; }
+    function _ignored(M, ctx, list) {      // {<key>: true} of the checks that are dismissed as they stand
+        var ig = Array.isArray(M.ignore) ? M.ignore : [], out = {}, mk = null;
+        if (!ig.length) return out;
+        ig.forEach(function (x) {
+            var k = _ignKey(x);
+            if (k === x) { out[k] = true; return; }
+            if (!list.some(function (c) { return c.key === k; })) return;
+            mk = mk || _marks(M, ctx);
+            if (mk[k] === x.slice(k.length + 1)) out[k] = true;
+        });
+        return out;
+    }
     function checks(M, ctx, o) {
         o = o || {};
         if (!_ready() || !_isObj(M) || !_strings(M).length) return [];
-        var P = _prep(M, ctx, o), list = _runChecks(P), ig = Array.isArray(M.ignore) ? M.ignore : [], out = [];
-        list.forEach(function (c, i) { c._i = i; if (ig.indexOf(c.key) !== -1) { if (o.ignored) { c.ignored = true; out.push(c); } } else out.push(c); });
+        var P = _prep(M, ctx, o), list = _runChecks(P), ig = _ignored(M, ctx, list), out = [];
+        list.forEach(function (c, i) { c._i = i; if (ig[c.key]) { if (o.ignored) { c.ignored = true; out.push(c); } } else out.push(c); });
         out.sort(function (a, b) { return (SEV_RANK[a.sev] - SEV_RANK[b.sev]) || (a._i - b._i); });
         out.forEach(function (c) { delete c._i; });
         return out;
@@ -781,12 +806,17 @@
         if (JSON.stringify(n.M).length > CAP) return _fail('TOO_BIG', 'The schematic would be larger than the limit of ' + (CAP / 1000) + ' kB: nothing was changed.');
         return { ok: true, M: n.M, sel: sel || [], notes: notes || [] };
     }
-    function ignoreCheck(M, key, dismissed) {
+    // o.ctx (any value, null too): the dismissal is for the values the check has now
+    function ignoreCheck(M, key, dismissed, o) {
         if (!_ready()) return _noEngine();
         if (!_isObj(M) || !Array.isArray(M.strings)) return _fail('BAD_KIND', 'There is no schematic to change.');
         if (typeof key !== 'string' || !key || key.length > 120) return _fail('BAD_KIND', 'That is not a check key.');
-        var W = _clone(M), ig = Array.isArray(W.ignore) ? W.ignore.filter(function (k) { return k !== key; }) : [];
-        if (dismissed !== false) { if (ig.length >= 500) return _fail('TOO_BIG', 'Up to 500 checks can be dismissed.'); ig.push(key); }
+        var W = _clone(M), ig = Array.isArray(W.ignore) ? W.ignore.filter(function (k) { return _ignKey(k) !== key; }) : [], mk = null;
+        if (dismissed !== false) {
+            if (ig.length >= 500) return _fail('TOO_BIG', 'Up to 500 checks can be dismissed.');
+            if (_isObj(o) && o.ctx !== undefined && key.length <= 111) mk = _marks(M, o.ctx)[key];
+            ig.push(mk ? key + MARK_SEP + mk : key);
+        }
         W.ignore = ig;
         return _done(W, [], []);
     }
@@ -845,7 +875,7 @@
         if (!_strings(M).length) return out;
         var P = _prep(M, ctx, null), T = _tub(), len = 0, air = 0, anyW = false, capT = 0, anyC = false;
         P.strings.forEach(function (x) { x.rows.forEach(function (y) { if (!y.info.pipe) out.tools++; }); });
-        try { var ig = Array.isArray(M.ignore) ? M.ignore : []; out.checksOpen = _runChecks(P).filter(function (c) { return c.sev !== 'note' && ig.indexOf(c.key) === -1; }).length; } catch (e) { out.checksOpen = null; }
+        try { var list = _runChecks(P), ig = _ignored(M, ctx, list); out.checksOpen = list.filter(function (c) { return c.sev !== 'note' && !ig[c.key]; }).length; } catch (e) { out.checksOpen = null; }
         P.tub.forEach(function (x) {
             len += x.bot - x.top;
             x.rows.forEach(function (y) {
@@ -1278,6 +1308,13 @@
             if (!x.host || !x.rows.length || ask) return;
             var n = _text(x.s.name, 40), h = x.host, hn = _text(h.s.name, 40), how = _inner(P, x).hang.how, hung = x.top > h.top + EPS;
             if (path.indexOf(h) === -1) { said.push(n + ' is left out: it is inside ' + hn + ', which is not sent.'); return; }
+            // annulus flow: the well model takes the space outside the tubing, so a string inside it changes nothing there; it is sent beside its host, marked (model2-3)
+            if (_isObj(_wpWell(o.wp)) && _wpWell(o.wp).path === 'annulus') {
+                var no = x.s.kind === 'work' ? ' is a job string and is left out' : (_sizes(x).some(function (g) { return g.od === null || g.id === null; }) ? ' has no OD and ID entered for all of it and is left out' : '');
+                if (!no) sent.push(x);
+                said.push('The well model is set to annulus flow, between the casing and ' + hn + ': ' + n + (no || ' is not in its flow path') + '.');
+                return;
+            }
             if (flow === 'host' || (fx && fx !== x)) { said.push(n + ' is left out: the flow is up ' + (fx && fx.host === h ? _text(fx.s.name, 40) : hn) + '.'); return; }
             if (!fx && x.s.kind === 'work') { said.push(n + ' is a job string and is left out: the flow is up ' + hn + '. With it in place the flow area is smaller.'); return; }
             var choice = [{ flow: x.s.id, text: 'Up ' + n }, { flow: 'host', text: 'Up ' + hn + ', as if ' + n + ' were not there' }];
@@ -1295,6 +1332,8 @@
                 if (!(_fin(iv.od) && _fin(iv.id) && iv.od > iv.id && iv.bot > iv.top + EPS)) { said.push(_text(x.s.name, 40) + ' ' + _dep(F, iv.top) + ' to ' + _dep(F, iv.bot) + ' has no OD and ID entered and is left out.'); return; }
                 var t = (L && typeof L.pipeSpec === 'function') ? L.pipeSpec(iv.od, iv.wt, _tubType(wpKind(x, iv))) : null;
                 out.push({ kind: wpKind(x, iv), tubKey: (t && t.key && _fin(t.id_in) && Math.abs(t.id_in - iv.id) <= 0.002) ? t.key : null, id: iv.id, od: iv.od, wall: (iv.od - iv.id) / 2, rough: null, topMd: iv.top, botMd: iv.bot, _sid: x.s.id });
+                // the mark of a string inside the tubing (WTS_wp_well.innerTubing): it runs on below its host, or is short, and is an inner string all the same (model2-2)
+                if (sent.indexOf(x) !== -1) out[out.length - 1].inner = true;
             });
         });
         var inner = out.filter(function (r) { return r.kind === 'tubing'; }).length;
@@ -1308,6 +1347,13 @@
             out = out.slice(0, 10);
         }
         out.forEach(function (r) { delete r._sid; });
+        // the roughness entered in the well model belongs to its pipe: the row there of the same kind and size keeps it, and what cannot be carried over is said (model2-1)
+        var wOld = _isObj(_wpWell(o.wp)) && Array.isArray(_wpWell(o.wp).strings) ? _wpWell(o.wp).strings.filter(function (q) { return _isObj(q) && _fin(q.rough) && q.rough > 0; }) : [], took = [];
+        out.forEach(function (r) {
+            var c = wOld.filter(function (q) { return (q.kind === 'tubing') === (r.kind === 'tubing') && Math.abs(q.od - r.od) <= 0.002 && Math.abs(q.id - r.id) <= 0.002; }).sort(function (p, q) { return (p.kind !== r.kind) - (q.kind !== r.kind) || Math.abs(p.topMd - r.topMd) + Math.abs(p.botMd - r.botMd) - Math.abs(q.topMd - r.topMd) - Math.abs(q.botMd - r.botMd); })[0];
+            if (c) { r.rough = c.rough; if (took.indexOf(c) === -1) took.push(c); }
+        });
+        wOld.filter(function (q) { return took.indexOf(q) === -1; }).slice(0, 4).forEach(function (q) { said.push('The roughness entered in the Well Performance model for ' + _size(F, q.od) + ' ' + _text(q.kind, 10) + ' (' + _qty(F, q.rough, 'lengthSmall', 'in', 4) + ') is not kept, because no pipe of that size is sent: enter it again there.'); });
         var Mm = G.WTS_wp_model;
         if (Mm && typeof Mm.validate === 'function') {
             var v = Mm.validate({ strings: out });

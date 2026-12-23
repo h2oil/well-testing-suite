@@ -30,7 +30,7 @@ module.exports = [
     run(app, assert) {
       const E = env(app), S = E.S, MS = I.models(E), W = app.win;
       const r = ok(assert, S.wp.exportTo(freeze(MS.IN1)));
-      assert.deepStrictEqual(rows(r), [['tubing', 3.5, 2.992, 0, 7600], ['tubing', 1.9, 1.61, 330, 7000]].concat(CAS)); assert.ok(r.patch.strings.every((x) => Object.keys(x).join() === FX.L1.wpRow.join()));
+      assert.deepStrictEqual(rows(r), [['tubing', 3.5, 2.992, 0, 7600], ['tubing', 1.9, 1.61, 330, 7000]].concat(CAS)); assert.ok(r.patch.strings.every((x) => Object.keys(x).filter((k) => k !== 'inner').join() === FX.L1.wpRow.join() && (x.inner === undefined || (x.inner === true && x.kind === 'tubing'))));
       assert.strictEqual(r.said[0], 'The flow is up Velocity string: Tubing to 7,000.00 ft, Velocity string from 7,000.00 ft to 330.00 ft, Tubing above it.');
       const t = ok(assert, S.wp.exportTo(MS.IN10)); assert.deepStrictEqual(rows(t).slice(0, 3), [['tubing', 4.5, 3.958, 0, 4000], ['tubing', 3.5, 2.992, 4000, 7600], ['tubing', 1.9, 1.61, 330, 7000]], 'the tapered tubing is not cut by it');
       assert.deepStrictEqual(rows(ok(assert, S.wp.exportTo(MS.IN8))).slice(0, 2), [['tubing', 3.5, 2.992, 0, 7600], ['tubing', 1.9, 1.61, 7570, 7598]]);
@@ -81,11 +81,11 @@ module.exports = [
       // a job string: out, and said; in when it is chosen
       r = x(MS.IN5); assert.deepStrictEqual(rows(r), only); assert.strictEqual(r.said[0], 'Coiled tubing is a job string and is left out: the flow is up Tubing. With it in place the flow area is smaller.');
       r = x(MS.IN5, { flow: V }); assert.strictEqual(r.patch.strings.length, 6); assert.strictEqual(r.patch.strings[1].tubKey, null, 'no pipe of the table is guessed for it');
-      // the well model set to annulus flow: refused only when the string would be sent
-      const wp = { well: { path: 'annulus' } }; r = x(MS.IN1, { wp }); assert.strictEqual(r.error.code, 'ANNULUS_PATH'); assert.strictEqual(r.error.text, 'The well model is set to annulus flow. It would use the space between the casing and Velocity string and leave out Tubing. Set its flow path to tubing first.');
+      // the well model set to annulus flow: sent, and said that the string inside is not in the flow path
+      const wp = { well: { path: 'annulus' } }; r = x(MS.IN1, { wp }); assert.ok(r.ok, 'model2-3: the well model works it out, so it is sent'); assert.strictEqual(r.said[0], 'The well model is set to annulus flow, between the casing and Tubing: Velocity string is not in its flow path.'); assert.strictEqual(r.patch.strings.filter((q) => q.inner).length, 1);
       assert.ok(x(MS.IN1, { wp, flow: 'host' }).ok); assert.ok(x(MS.IN5, { wp }).ok); assert.ok(x(E.L.SAMPLES.a1.build(), { wp }).ok); assert.ok(x(MS.IN1, { wp: { well: { path: 'tubing' } } }).ok);
       // the same through the stored well model
-      app.storage.setItem('wts_page_wellperf', JSON.stringify({ f: { wp_path: 'annulus' } })); assert.strictEqual(x(MS.IN1, { wp: app.win.WTS_wp_model.read() }).error.code, 'ANNULUS_PATH', 'the path as the well model has it');
+      app.storage.setItem('wts_page_wellperf', JSON.stringify({ f: { wp_path: 'annulus' } })); assert.ok(/set to annulus flow/.test(x(MS.IN1, { wp: app.win.WTS_wp_model.read() }).said[0]), 'the path as the well model has it');
       // no size: never sent as the bare tubing without a word
       r = x(MS.IN4); assert.deepStrictEqual([r.error.code, r.error.choices.map((c) => c.flow)], ['NO_STRING', ['host']]); assert.ok(/^Velocity string 330\.00 ft to 7,000\.00 ft has no OD and ID entered/.test(r.error.text), r.error.text); assert.deepStrictEqual(rows(x(MS.IN4, { flow: 'host' })), only);
       const noId = plain(MS.IN5); I.string(noId, V).rows.forEach((q) => { delete q.id_in; }); I.string(noId, V).pipe.id_in = null; assert.strictEqual(x(noId, { flow: V }).error.code, 'NO_STRING');

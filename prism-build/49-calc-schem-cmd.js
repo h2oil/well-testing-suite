@@ -3342,6 +3342,8 @@
         var sizeTxt = _specText(F, pipe.od_in, pipe.wt_ppf, pipe.grade);
         X.say('do', _clip('Add ' + (spec2.name ? spec2.name : _an(word)) + (sizeTxt && !(spec2.name && spec2.name.indexOf(F.sizeName(pipe.od_in)) === 0 && !pipe.wt_ppf && !pipe.grade) ? ' (' + sizeTxt + ')' : '') + ' from ' + F.depth(top) +
             (_fin(a.md) ? ' to ' + F.depth(a.md) : ' (no rows yet)') + (_fin(hole) ? ' in ' + F.sizeName(hole) + ' hole' : '') + (_fin(sp.toc_ft) ? ', cement top ' + F.depth(sp.toc_ft) : '') + '.'));
+        // the second casing without a kind: two production casings in the casing table and on the sheet are said (model2-5)
+        if (a.plain && spec2.name && (X.W.strings || []).some(function (q) { return q.role === 'casing' && q.kind === 'production' && q.rows.length; })) X.say('note', _clip('The kind was not given: ' + spec2.name + ' is listed as production casing. Write surface, intermediate or conductor in front of casing, or choose the kind under Well data, Casing and open hole.'));
         if ((a.kind === 'liner' || a.kind === 'slotted') && !(top > EPS)) X.say('note', 'A liner usually starts below the surface: give its top with "from", for example: 7" liner from 2500 m to 3200 m.');
         if (!X.run(X.S.op.addString(X.W, spec2))) return false;
         X.cur = X.sel()[0];
@@ -3701,12 +3703,9 @@
     };
     // an item that ends the string and goes up takes the end of the string with it: moved alone it would leave bare pipe below it (flow2-6)
     function _moveTo(X, s, i, md, top) {
-        var r = s.rows[i], e = X.L.entry(r.kind);
-        if (e && e.end === 'bot' && i > 0 && i === s.rows.length - 1 && md < top - EPS && md + r.len_ft > s.top_ft + EPS) {
-            X.say('note', 'It ends ' + s.name + ', so the bottom of the string goes up with it, to ' + X.F.depth(md + r.len_ft) + '.');
-            return X.run(X.S.op.setBottom(X.W, s.id, md + r.len_ft, X.opt));
-        }
-        return X.run(X.S.op.moveTo(X.W, s.id, r.id, md, X.opt));
+        var r = s.rows[i], res = X.S.moveItem(X.W, s.id, r.id, md, X.opt), t = res.ok ? _string(res.M, s.id) : null;
+        if (t && md < top - EPS && i === s.rows.length - 1 && _bottom(t) < _bottom(s) - EPS) X.say('note', 'It ends ' + s.name + ', so the bottom of the string goes up with it, to ' + X.F.depth(_bottom(t)) + '.');
+        return X.run(res);
     }
     EXEC.dup = function (X, a) {
         var all = [];
@@ -5003,9 +5002,12 @@
             var m = /^(top|base|bottom|btm)\s+(of\s+)?(?:the\s+)?(\S.*)$/i.exec(t.name) || /^(.+?)[\s,-]+(top)$/i.exec(t.name);
             if (m && /^top$/i.test(m[2] || '') && !m[3]) m = [m[0], 'top', '', m[1]];
             return m ? { top: /^top$/i.test(m[1]), of: !!m[2], name: m[3].trim() } : null;
-        }), low = function (s) { return String(s).toLowerCase().replace(/\s+/g, ' '); }, tops = ed.some(function (e) { return e && e.top; }), cut = 0, joined = 0, gone = [];
+        }), low = function (s) { return String(s).toLowerCase().replace(/\s+/g, ' '); }, tops = ed.some(function (e) { return e && e.top; }), all = ed.every(Boolean), cut = 0, joined = 0, gone = [];
         if (!ed.some(Boolean)) return;
-        out.tops.forEach(function (t, i) { if (ed[i] && ed[i].top) { t.name = ed[i].name; cut++; } });
+        out.tops.forEach(function (t, i) { var e = ed[i]; if (!e || !e.top) return;
+            // "Top shale" among plain names is a name; "Top of X", a list where every line says top or base, and a base of the same layer say an edge
+            if (e.of || all || ed.some(function (q) { return q && !q.top && low(q.name) === low(e.name); })) { t.name = e.name; cut++; } else ed[i] = null; });
+        tops = ed.some(function (e) { return e && e.top; });
         out.tops.forEach(function (t, i) {
             var e = ed[i]; if (!e || e.top) return;
             var own = out.tops.filter(function (q, j) { return j !== i && !(ed[j] && !ed[j].top) && low(q.name) === low(e.name); })[0];

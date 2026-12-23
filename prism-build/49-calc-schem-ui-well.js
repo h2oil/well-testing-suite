@@ -680,7 +680,7 @@
         function headings(l) {
             var t = l.trim().replace(/[(\[][^)\]]*[)\]]/g, function (x) { return x.replace(/\s+/g, '\u0001'); }).replace(/\s+(?=[(\[])/g, '\u0001'), w = t.split(/\s+/), a = [], n, p, back = function (x) { return x.replace(/\u0001/g, ' '); };
             for (var i2 = 0; i2 < w.length; i2 += n) {
-                for (n = Math.min(4, w.length - i2); n > 1; n--) { p = name(back(w.slice(i2, i2 + n).join(' '))); if (name(back(w[i2])) !== '' && name(back(w[i2 + n - 1])) !== '' && (OTHER.test(p) || Object.keys(HD).some(function (key) { return _isHd(key, p); }))) break; }
+                for (n = Math.min(4, w.length - i2); n > 1; n--) { p = name(back(w.slice(i2, i2 + n).join(' '))); if (name(back(w[i2])) !== '' && name(back(w[i2 + n - 1])) !== '' && !(/ true$/.test(p) && /^(?:vert|tvd)/i.test(w[i2 + n] || '')) && (OTHER.test(p) || (n === 2 && _isAzi(p)) || Object.keys(HD).some(function (key) { return HD[key].test(p); }))) break; }
                 p = w.slice(i2, i2 + n).join(' ');
                 if (a.length && name(back(p)) === '') a[a.length - 1] += ' ' + p; else a.push(p);
             }

@@ -143,11 +143,11 @@ module.exports = [
     open(app, 'a1');
     const W = app.win, s0 = tub(M(app)), lines = ['Rig tally of the day', 'Item\tOD\tID\tLength\tSerial no', '\tin\tin\tm\t', 'Tubing hanger\t\t\t0.30\tH-1'];
     for (let i = 1; i <= 12; i++) lines.push('Joint ' + i + '\t3.5\t2.992\t' + (9.4 + i / 100).toFixed(2) + '\t');
-    lines.push('Odd thing\t4.5\t2.8\t1.10\tM-7', 'Landing nipple\t4.5\t2.81\t0.42\tN-9', 'Total\t\t\t115.00\t');
+    lines.push('Odd thing\t4.5\t2.8\t1.10\tM-7', 'Landing nipple\t4.5\t2.81\t0.42\tN-9', 'Rig thing\t\t\t115.00\t', 'Total\t\t\t230.00\t');
     const u = undoN(app); paste(app, lines.join('\n'));
     let d = dlg(app), go = () => d.querySelector('[data-act="ptgo"]');
     assert.ok(off(go()), 'blocked'); act(app, d, 'ptgo'); assert.strictEqual(undoN(app), u, 'nothing is applied while a line needs attention');
-    const asks = Array.from(d.querySelectorAll('.wsb-ask select')).map((x) => x.getAttribute('data-k')); assert.deepStrictEqual(asks, ['p.kind.joint #', 'p.kind.odd thing', 'p.kind.total'], 'one question for all the joints');
+    const asks = Array.from(d.querySelectorAll('.wsb-ask select')).map((x) => x.getAttribute('data-k')); assert.deepStrictEqual(asks, ['p.kind.joint #', 'p.kind.odd thing', 'p.kind.rig thing'], 'one question for all the joints, none for the total (type2-13)');
     put(app, d, 'p.kind.joint #', 'tubing'); put(app, d, 'p.kind.odd thing', 'sleeve'); assert.ok(off(go()));
     const skip = Array.from(d.querySelectorAll('[data-k^="p.skip."]')).pop(); app.check(skip, true); app.flush(5); assert.ok(!off(go()), vtext(d));
     act(app, d, 'ptgo');

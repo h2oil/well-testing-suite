@@ -1229,6 +1229,16 @@
         var r = _place(T, row, md); if (r.err) return r.err;
         return _finish(T, sel);
     }
+    // moveItem: a move as the page and the command box make it. An item that can only end a string (an entry guide, a shoe) and does end it, moved up, takes the end
+    // of the string with it: on its own it would leave bare pipe below it (flow2-6). Where the pipe above it is too short for that, and for every other row: moveTo
+    function moveItem(M, sid, rowId, md, o) {
+        var s = _isObj(M) && Array.isArray(M.strings) ? _S(M, sid) : null, i = s ? _rowIndex(s, rowId) : -1, e = i > 0 && i === s.rows.length - 1 ? _entry(s.rows[i].kind) : null, r;
+        if (e && e.end === 'bot' && _depthOk(md) && md < _bottom(s) - s.rows[i].len_ft - EPS && md > s.top_ft + EPS) {
+            r = setBottom(M, sid, md + s.rows[i].len_ft, o);
+            if (r.ok) { r.sel = [rowId]; return r; }
+        }
+        return moveTo(M, sid, rowId, md, o);
+    }
     function _ids(ids) { return (Array.isArray(ids) ? ids : [ids]).filter(function (x, i, a) { return typeof x === 'string' && a.indexOf(x) === i; }); }
     // moveBy only re-orders: the string length does not change; the rows it passes slide (D-a)
     function moveBy(M, sid, ids, n, o) {
@@ -2123,7 +2133,7 @@
     S.FEATURES = S.FEATURES || {};
     ['sheet', 'shop', 'pictures', 'qr', 'wpSend', 'fullscreen', 'velocityTemplate'].forEach(function (k) { if (typeof S.FEATURES[k] !== 'boolean') S.FEATURES[k] = k === 'velocityTemplate'; });      // on since plan 19.13 (12)
     S.blank = blank; S.normalize = normalize; S.validate = validate; S.clone = clone; S.find = find;
-    S.depths = depths; S.at = at; S.casingAt = casingAt; S.tally = tally; S.codes = codes; S.perfNames = perfNames; S.kindInfo = kindInfo; S.mainPipe = mainPipe; S.cleanClient = cleanClient; S.CLIENT_KEYS = CLIENT_KEYS.slice(); S.surveyRows = surveyRows; S.nest = nest;
+    S.depths = depths; S.at = at; S.casingAt = casingAt; S.tally = tally; S.codes = codes; S.perfNames = perfNames; S.kindInfo = kindInfo; S.mainPipe = mainPipe; S.cleanClient = cleanClient; S.moveItem = moveItem; S.CLIENT_KEYS = CLIENT_KEYS.slice(); S.surveyRows = surveyRows; S.nest = nest;
     S.endAssembly = function (s) { return (_isObj(s) && Array.isArray(s.rows)) ? s.rows.length - _endStart(s) : 0; };
     if (typeof S.stats !== 'function') S.stats = stats;                      // wave 1 replaces it with the full statistics
     var op = S.op = S.op || {};

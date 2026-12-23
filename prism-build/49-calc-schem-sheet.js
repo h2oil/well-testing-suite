@@ -319,9 +319,9 @@
         }
         if (_arr(M.revs).length > 3) out.push(_table('revs', 'Revisions', [{ t: 'Rev' }, { t: 'Date' }, { t: 'Status' }, { t: 'Description', flex: true, min: 100 }, { t: 'By' }], M.revs.slice().reverse().map(function (r) { return { c: [r.rev, r.date || '', r.status || '', r.desc || '', r.by || ''] }; })));
         // notes and open checks
-        var ch = _try(function () { return S.checks(M, K.ctx, { fmt: F }); }, null), nominal = 0, openCh = [];
-        _arr(ch).forEach(function (c) { if (c.code === 'LEN_NOMINAL') nominal++; if (c.sev !== 'note' && _arr(M.ignore).indexOf(c.key) === -1) openCh.push(c); });
-        var ig = _arr(M.ignore).length, ignT = ig ? ' ' + K.cnt(ig) + (ig === 1 ? ' check was' : ' checks were') + ' dismissed by the user and ' + (ig === 1 ? 'is' : 'are') + ' not listed.' : '';
+        var ch = _try(function () { return S.checks(M, K.ctx, { fmt: F, ignored: true }); }, null), nominal = 0, openCh = [], ig = 0;
+        _arr(ch).forEach(function (c) { if (c.ignored) { if (c.sev !== 'note') ig++; return; } if (c.code === 'LEN_NOMINAL') nominal++; if (c.sev !== 'note') openCh.push(c); });
+        var ignT = ig ? ' ' + ignText(ig, K.cnt) : '';
         if (P.notes) {
             var nl = _arr(M.doc.notes).map(function (t, i) { return { t: t, n: String(i + 1) + '.' }; });
             if (nominal) nl.push({ t: nominal === 1 ? 'One tool length is a placeholder until the real length is entered; the depths below it follow it.' : K.cnt(nominal) + ' tool lengths are placeholders (marked \u2248) until the real lengths are entered; the depths below them follow them.' });
@@ -455,6 +455,8 @@
     var CHANGE_TYPE = { string: 'string', row: 'row', perf: 'perforation', plug: 'plug', line: 'line', form: 'formation', survey: 'survey', ref: 'depth reference', hole: 'open hole', mark: 'reference depths', surface: 'surface equipment', doc: 'title block or notes', ignore: 'dismissed checks', client: 'client and well details:' };
     var CHANGE_BARE = { survey: 1, ref: 1, hole: 1, mark: 1, surface: 1, doc: 1, ignore: 1 };
     // the revision of the drawing in words, the one wording of the sheet, the results, the reports and the workbook → {rev, n, short, text}
+    // the one wording for errors and warnings that were dismissed: the sheet, the page results and so every export
+    function ignText(n, cnt) { return (cnt ? cnt(n) : String(n)) + (n === 1 ? ' check was' : ' checks were') + ' dismissed by the user and ' + (n === 1 ? 'is' : 'are') + ' not listed.'; }
     function revText(M, client) {
         var r = _arr(M && M.revs), last = r[r.length - 1] || null, n = last ? changes(M, client).n : 0;
         return { rev: last ? last.rev : null, n: n, short: last ? last.rev + (n ? ' + changes' : '') : 'Not issued', text: last ? last.rev + (n ? ' + changes, not issued' : '') : 'Not issued' };
@@ -759,7 +761,7 @@
         });
     }
 
-    G.WTS_schem_sheet = Object.assign(G.WTS_schem_sheet || {}, { VERSION: '1.0.0', build: build, print: print, raster: raster, tooTight: _hidden, changes: changes, changeText: changeText, revText: revText, rulerBreaks: rulerBreaks, textW: textW, PAPERS: PAPERS, PARTS: PARTS, VIEWS: VIEWS, MIN_FONT: MIN_FONT, _wrap: _wrap, _cut: _cut });
+    G.WTS_schem_sheet = Object.assign(G.WTS_schem_sheet || {}, { VERSION: '1.0.0', build: build, ignText: ignText, print: print, raster: raster, tooTight: _hidden, changes: changes, changeText: changeText, revText: revText, rulerBreaks: rulerBreaks, textW: textW, PAPERS: PAPERS, PARTS: PARTS, VIEWS: VIEWS, MIN_FONT: MIN_FONT, _wrap: _wrap, _cut: _cut });
 })();
 
 // === SELF-TEST ===

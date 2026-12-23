@@ -346,7 +346,7 @@
             if (_same(v, d.top)) return null;
             // the item a string inside the tubing hangs by: the top of the string moves with it, its end stays (plan section 19.8)
             var own = _str(M, R.sid), hg = own && own.in && R.i === 0 && typeof S.innerOf === 'function' ? S.innerOf(M, R.sid, null) : null;
-            var top = (hg && hg.hang.rowId === R.r.id && hg.hang.how !== 'wellhead') || (own && !own.in && own.role === 'tubing' && R.i === 0 && (R.r.kind === 'hangpack' || R.r.kind === 'hangslip')), mv = top ? S.op.updateString(M, R.sid, { top_ft: v }, { fmt: F, mode: 'fit' }) : S.op.moveTo(M, R.sid, R.r.id, v, { fmt: F, mode: 'fit' });
+            var top = (hg && hg.hang.rowId === R.r.id && hg.hang.how !== 'wellhead') || (own && !own.in && own.role === 'tubing' && R.i === 0 && (R.r.kind === 'hangpack' || R.r.kind === 'hangslip')), mv = top ? S.op.updateString(M, R.sid, { top_ft: v }, { fmt: F, mode: 'fit' }) : S.moveItem(M, R.sid, R.r.id, v, { fmt: F, mode: 'fit' });
             if (!mv.ok) return mv.error.text;
             if (top) mv.sel = [R.r.id];
             a.commit(mv, 'Move ' + R.r.name + ' to ' + F.depth(v));
@@ -606,7 +606,7 @@
 
     // ── paste a tally ──────────────────────────────────────────────────────────────────────────────────────
     function _bag() { return Object.create(null); }          // keyed by pasted text: a name such as "constructor" must not hit a built-in property
-    var P = { text: '', mode: '', dc: 'auto', unit: '', alias: _bag(), open: '', skip: _bag(), order: '', join: true, keep: true, root: null, sid: null, after: null };
+    var P = { text: '', mode: '', top: null, dc: 'auto', unit: '', alias: _bag(), open: '', skip: _bag(), order: '', join: true, keep: true, root: null, sid: null, after: null };
     var SAMPLE_FT = 'Item\tOD\tID\tLength (ft)\nTubing 3-1/2" 9.3#\t3.5\t2.992\t6200\nLanding nipple\t4.5\t2.81\t1.4';
     var SAMPLE_M = 'Item\tOD (mm)\tID (mm)\tLength (m)\nTubing 3-1/2" 9.3#\t88.9\t76\t1890\nLanding nipple\t114.3\t71.4\t0.42';
     var SINGLE_MAX = 55;      // ft: the longest row that is taken as one joint; a longer row is a run and says nothing about the joint length
@@ -664,6 +664,13 @@
     // the size of most of the pasted pipe, and of a string that is drawn
     function _mainOd(rows) { var p = _pipeOf(rows.map(function (r) { return r.row; }).filter(Boolean)); return p ? p.od_in : null; }
     function _strOd(s) { var p = _S().mainPipe ? _S().mainPipe(s) : s.pipe; return p ? p.od_in : null; }
+    var HEAD_MAX = 200;       // ft: a string that hangs this near to the surface hangs in the wellhead and is no liner (plan section 17.8)
+    // what the casing rows are: a casing hanger holds a casing; liner pipe, a liner hanger or its top packer, or a deeper top make a liner (type2-4, type2-6)
+    function _isLiner(R, start) {
+        var ks = R.rows.map(function (r) { return r.kind; });
+        if (ks.some(function (k) { return k === 'changer' || k === 'mudline'; })) return false;
+        return ks.some(function (k) { return k === 'liner' || k === 'linerhanger' || k === 'ltp'; }) || start > HEAD_MAX;
+    }
     function _paste() {
         var a = P.api, t = _target(a), C = _C(), S = _S(), F = a.fmt, mix = null, mode, od = null, was = null, R0 = null;
         // which string: tubing items never replace a casing by default, and without a tubing string they start one; casing items start a casing string
@@ -676,16 +683,24 @@
         P.now = mode;
         if (mode === 'below' && t.i < 0) t.i = t.s.rows.length - 1;
         var start = mode === 'new' || mode === 'newcas' ? 0 : t.s.top_ft;
-        // a liner starts at the depth its tally gives
-        if (mode === 'newcas' && R0) { var r0 = R0.rows[0]; if (r0 && _fin(r0.top_ft) && r0.top_ft > 0) start = r0.top_ft; }
+        // a new string starts at the first depth its tally gives (type2-5, flow2-2). A liner whose tally holds lengths only is asked for its top (type2-6)
+        var from = null, r0 = (mode === 'new' || mode === 'newcas') && R0 ? R0.rows[0] : null, lin = false, ask = false;
+        if (r0) {
+            from = _fin(r0.top_ft) ? r0.top_ft : (_fin(r0.bot_ft) && _fin(r0.len_ft) ? r0.bot_ft - r0.len_ft : null);
+            if (from !== null) start = from > 0.005 ? from : 0;
+            lin = mode === 'newcas' && _isLiner(R0, start);
+            ask = lin && from === null;
+            if (ask && _fin(P.top)) start = P.top;
+        }
         if (mode === 'below' && t.i >= 0) start = S.depths(t.M, null).byString[t.s.id].rows[t.i].bot;
         // a string that hangs in the well is not taken away, or mixed with another kind, without a second press that says so
         var wrong = t.s && (mode === 'replace' || mode === 'below') && mix && (mix === 'tubing' ? t.s.role === 'casing' : t.s.role === 'tubing') && (mode === 'below' || t.s.rows.length > 0) ? (mix === 'tubing' ? 'tubing items' : 'casing items') : '';
-        var X = { mode: mode, t: t, mix: mix, wrong: wrong, start: start, od: od, was: was, size: !wrong && mode === 'replace' && other && t.s.rows.length > 0, far: false, R: null, rows: [], ask: [], open: 0, notes: [], err: null, res: null };
+        var X = { mode: mode, t: t, mix: mix, wrong: wrong, start: start, od: od, was: was, size: !wrong && mode === 'replace' && other && t.s.rows.length > 0, lin: lin, askTop: ask, far: false, R: null, rows: [], ask: [], open: 0, notes: [], err: null, res: null };
         if (!String(P.text).trim()) return X;
         var pre = _prep(P.text), txt = pre.text, al = _aliases(txt), R = C.readTable(txt, _env({ aliases: al, start_ft: mode === 'fill' ? null : start })), nolen = false;
         if (mode === 'fill' && !R.rows.length && R.issues.length && R.issues[0].code === 'NO_DEPTH') { nolen = true; R = C.readTable(_withLen(txt, R), _env({ aliases: al })); }
         X.R = R; X.nolen = nolen; X.notes = R.notes.slice(); X.off = pre.off;
+        if (from !== null && start > 0) X.notes.push('The first depth of the tally is ' + F.depth(start) + ': the string starts there.');
         if (pre.off) X.notes.unshift(_plural(F, pre.off, 'line', 'lines') + ' above the headings ' + (pre.off === 1 ? 'was' : 'were') + ' left out.');
         if (!R.rows.length) { X.err = R.issues.length ? R.issues[0].text : 'No row was found.'; X.open = 1; return X; }
         var seen = _bag();
@@ -712,6 +727,7 @@
         }
         X.res = X.open ? null : _build(X, a);
         if (X.res && !X.res.ok) X.err = X.res.error.text;
+        if (ask && !X.open && !_fin(P.top)) { X.res = null; X.err = 'This is a liner, and the tally gives lengths only. Enter the depth of the liner top.'; }
         return X;
     }
     // each pasted row goes to the next row of the string with the same name, else of the same kind; a line fills one row only
@@ -860,7 +876,7 @@
             if (!r.ok) return r;
             M = r.M; sid = r.sel[0];
         } else if (X.mode === 'newcas') {
-            var lin = (pipe && pipe.kind === 'liner') || X.start > 0, sp = { role: 'casing', kind: lin ? 'liner' : 'production', pipe: pipe || undefined, top_ft: X.start };
+            var lin = X.lin, sp = { role: 'casing', kind: lin ? 'liner' : 'production', pipe: pipe || undefined, top_ft: X.start };
             if (pipe && _fin(pipe.od_in)) sp.name = F.sizeName(pipe.od_in) + (lin ? ' liner' : ' casing');
             r = S.op.addString(M, sp, o);
             if (!r.ok) return r;
@@ -908,7 +924,8 @@
             '<div class="wsb-fg">' + lab('What to do with it', pick('p.mode', X.mode, modes, { aria: 'What to do with the pasted rows' }), { cls: 'wsb-w2' }) +
             lab('Decimal mark', pick('p.dc', P.dc, [['auto', 'Automatic'], ['point', 'Point: 9.45'], ['comma', 'Comma: 9,45']], { aria: 'Decimal mark of the pasted numbers' })) +
             lab('Numbers without a unit', pick('p.unit', P.unit || (F.metric() ? 'm' : 'ft'), [['m', 'Metres, millimetres'], ['ft', 'Feet, inches']], { aria: 'Unit of numbers without one' })) +
-            lab('First line', pick('p.order', P.order, [['', 'Automatic'], ['asis', 'Is the top of the string'], ['turn', 'Is the bottom of the string']], { aria: 'Which end of the string the first line is' })) + '</div>';
+            lab('First line', pick('p.order', P.order, [['', 'Automatic'], ['asis', 'Is the top of the string'], ['turn', 'Is the bottom of the string']], { aria: 'Which end of the string the first line is' })) +
+            (X.askTop ? lab('Top of the liner (' + F.lab('length', 'ft') + ')', cell('p.top', _fin(P.top) ? short(F, P.top, 'length') : '', { num: true, aria: 'Depth of the liner top', ph: unitHint(F, 'length'), err: FP.err['p.top'] })) : '') + '</div>';
         if (X.mode !== 'fill') h += '<div class="wsb-bar" style="margin-top:6px">' + tick('p.join', P.join, 'Single joints of the same pipe become one run with measured joints') + '</div>';
         if (!X.R) return h + '</div>';
         if (!X.R.rows.length) return h + verdict('bad', X.err) + '</div>';
@@ -960,6 +977,7 @@
         commit: function (k, v, el) {
             P.sure = '';
             if (k === 'p.text') P.text = v;
+            else if (k === 'p.top') { var tv = String(v).trim() === '' ? null : qty(P.api.fmt, v, 'length'); if (String(v).trim() !== '' && !(tv >= 0)) return 'Enter the depth of the liner top, for example ' + unitHint(P.api.fmt, 'length') + '.'; P.top = tv; }
             else if (k === 'p.mode') P.mode = v; else if (k === 'p.dc') P.dc = v; else if (k === 'p.unit') P.unit = v; else if (k === 'p.order') P.order = v;
             else if (k === 'p.join') P.join = !!el.checked; else if (k === 'p.keep') P.keep = !!el.checked;
             else if (k.indexOf('p.skip.') === 0) P.skip[k.slice(7)] = !!el.checked;
@@ -981,7 +999,7 @@
         return bad;
     }
     function _pasteAct(name, el, a) {
-        if (name === 'ptclear') { P.text = ''; P.order = ''; P.skip = _bag(); P.alias = _bag(); P.open = ''; DIRTY = null; _pastePaint(a); return true; }
+        if (name === 'ptclear') { P.text = ''; P.top = null; P.order = ''; P.skip = _bag(); P.alias = _bag(); P.open = ''; DIRTY = null; _pastePaint(a); return true; }
         if (name === 'ptkind') { P.open = _attr(el, 'data-v'); _pastePaint(a); _focus(P.root, 'p.kind.' + P.open); return true; }
         if (name === 'clip') {
             readClip(function (t) { P.text = t; P.skip = _bag(); DIRTY = null; _pastePaint(a); }, function () { a.flash('The browser does not let this page read the clipboard. Tap the box and paste there.', 'info'); _focus(P.root, 'p.text'); });
@@ -994,7 +1012,7 @@
             P.sure = '';
             var bad = _remember(X);
             if (a.commit(X.res, X.res.label)) {
-                P.text = ''; P.order = ''; P.skip = _bag(); P.alias = _bag(); P.open = '';
+                P.text = ''; P.top = null; P.order = ''; P.skip = _bag(); P.alias = _bag(); P.open = '';
                 a.close();
                 a.setView('tally'); top();
                 if (bad) a.flash('The rows were added. The names could not be remembered on this device.', 'info');

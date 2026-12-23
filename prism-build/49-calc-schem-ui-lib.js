@@ -329,8 +329,22 @@
         if (!rows) return _err('BAD_LEN', 'This template does not fit that bottom depth: its tools are longer than the string, or it has no free run of pipe to adjust.');
         var r = { ok: true, M: M, notes: [] }, notes = [];
         if (s.rows.length) { r = S.op.deleteRows(M, s.id, s.rows.map(function (x) { return x.id; }), { mode: 'push', fmt: F }); if (!r.ok) return r; notes = r.notes.filter(function (n) { return n.code === 'LINE_REMOVED'; }); }
+        // an own template brings its pipe: the pipe of the string follows it, so the record and the rows say the same (flow2-4)
+        var np = _tplPipe(id), up = np ? S.op.updateString(r.M, s.id, { pipe: np }, { fmt: F }) : null;
+        if (up) { if (!up.ok) return up; r = up; }
         var ins = insertRows(r.M, s.id, 0, rows, null, { mode: 'push', fmt: F });
         return ins.ok ? { ok: true, M: ins.M, sel: ins.sel, notes: notes.concat(ins.notes.filter(function (n) { return n.code === 'NOMINAL_LEN'; })) } : ins;
+    }
+    // the pipe of an own template: the run with the most length that has a size; null when none has one (its runs then take the pipe of the string)
+    function _tplPipe(id) {
+        var L = _L(), t = /^t:/.test(id) ? null : L.userLib.get(id), b = null;
+        ((t && t.rows) || []).forEach(function (r) { var e = L.entry(r.kind); if (e && e.pipe && _fin(r.od_in) && (!b || r.len_ft > b.len_ft)) b = r; });
+        return b ? { kind: b.kind, od_in: b.od_in, id_in: _fin(b.id_in) ? b.id_in : null, wt_ppf: _fin(b.wt_ppf) ? b.wt_ppf : null, grade: b.grade || '', conn: b.conn || '' } : null;
+    }
+    // what the question says of the size: null when the template leaves it as it is
+    function _tplSize(a, id, s) {
+        var F = a.fmt, S = _S(), n = _tplPipe(id), w = S.mainPipe ? S.mainPipe(s) : s.pipe, txt = function (p) { return p && _fin(p.od_in) ? F.sizeName(p.od_in) + (_fin(p.wt_ppf) ? ' ' + F.fmt(F.dv(p.wt_ppf, 'linearMass'), 0, 2) + ' ' + F.lab('linearMass', 'lb/ft') : '') : 'pipe without a size'; };
+        return !n || txt(n) === txt(w) ? null : 'The pipe becomes ' + txt(n) + ', as it was kept in the template; it is ' + txt(w) + ' now.';
     }
     function _tplName(id) { var L = _L(), t = /^t:/.test(id) ? L.TEMPLATES[id.slice(2)] : L.userLib.get(id); return t ? t.name : ''; }
     function _tplHtml(a) {
@@ -339,10 +353,10 @@
         var bot = _tplBottom(a, s), S = _S(), ask = L0.ask && L0.ask.t === 'tpl' ? L0.ask : null;
         h += ui.field('Bottom of ' + s.name + ' (' + F.lab('length', 'ft') + ')', _f('t_bot', s.rows.length ? F.cellDepth(S.depths(M, null).byString[s.id].bot) : ''), { k: 't_bot', maxlength: 24, note: bot === null ? 'Give the depth the string reaches.' : (bot !== bot ? 'That is not a depth.' : 'The pipe between the tools is fitted to this depth.') });
         if (ask) {
-            var gone = s.rows.filter(function (r) { return !(L.entry(r.kind) && L.entry(r.kind).pipe); }), lines = (M.lines || []).filter(function (l) { return l.sid === s.id; });
+            var sz = _tplSize(a, ask.id, s), gone = s.rows.filter(function (r) { return !(L.entry(r.kind) && L.entry(r.kind).pipe); }), lines = (M.lines || []).filter(function (l) { return l.sid === s.id; });
             h += '<div class="wsb-l-ask" role="group" aria-label="Replace the rows"><b>' + esc('Replace the rows of ' + s.name + ' with \u201c' + _tplName(ask.id) + '\u201d?') + '</b><p class="wsb-l-n"><b>Goes:</b> ' + esc(_pl(F, s.rows.length, 'row', 'rows') +
                 (gone.length ? ', with ' + gone.slice(0, 8).map(function (r) { return r.name; }).join(', ') + (gone.length > 8 ? ' and ' + (gone.length - 8) + ' more' : '') : '') +
-                (lines.length ? '; ' + _pl(F, lines.length, 'line or cable', 'lines and cables') + ' on this string' : '')) + '.</p><p class="wsb-l-n"><b>Stays:</b> ' + esc('the size of ' + s.name + ', every other string, open hole, perforations, plugs and formations') + '.</p><div class="wsb-btns">' +
+                (lines.length ? '; ' + _pl(F, lines.length, 'line or cable', 'lines and cables') + ' on this string' : '')) + '.</p>' + (sz ? '<p class="wsb-l-n"><b>Changes:</b> ' + esc(sz) + '</p>' : '') + '<p class="wsb-l-n"><b>Stays:</b> ' + esc((sz ? '' : 'the size of ' + s.name + ', ') + 'every other string, open hole, perforations, plugs and formations') + '.</p><div class="wsb-btns">' +
                 ui.btn('Replace', 'libtplgo', { pri: true, v: ask.id }) + ui.btn('Keep what is there', 'libtplno') + '</div></div>';
         }
         h += _noteHtml('tpl');
