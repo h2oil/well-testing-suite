@@ -33,6 +33,7 @@ module.exports = [
       [W, 'velocity string and tubing to 2400 m', X1 + 'velocity string to 2400 m; tubing to 2400 m.'], [A, 'velocity string 1.9 from 330 ft, tubing to 8000 ft', X1 + 'velocity string 1.9 from 330 ft; tubing to 8000 ft.'],
       [A, 'coiled tubing 1.5 in from the wellhead, tubing to 8000 ft', X1 + 'coiled tubing 1.5 in from the wellhead; tubing to 8000 ft.'], [W, 'tubing to 9000 ft and velocity string to 8800 ft', X1 + 'tubing to 9000 ft; velocity string to 8800 ft.'],
       [W, 'velocity string to 8800 ft and tubing to 9000 ft', X1 + 'velocity string to 8800 ft; tubing to 9000 ft.'], [A, 'velocity string 1.9 from 330 ft to 7000 ft with a nipple at 6000 ft', X2 + 'velocity string 1.9 from 330 ft to 7000 ft; nipple at 6000 ft.'],
+      [A, 'nipple at 6000 ft and velocity string 1.9 from 330 ft to 7000 ft', X2 + 'nipple at 6000 ft; velocity string 1.9 from 330 ft to 7000 ft.'],
       [A, 'velocity string 1.9 from 330 ft to 7000 ft, landing nipple at 6000 ft', X2 + 'velocity string 1.9 from 330 ft to 7000 ft; landing nipple at 6000 ft.']];
     C.forEach(([M, t, want]) => [null, V].forEach((on) => { if (on && !str(M, on)) return; [[0, 0], [1, 0], [0, 1], [1, 1]].forEach(([m, dc]) => { const R = run(M, t, on, m, dc); assert.ok(!R.ok, t); assert.strictEqual(said(R), dc ? comma(want) : want, t); }); }));
     // what is not a second thing goes on reading: the pipe of the string, how it hangs, the string around it
@@ -74,6 +75,9 @@ module.exports = [
       [well([]), 'set tubing size to 2-7/8', T, ['tubing', 2.875, null, null], /taken out/], [W, 'set tubing size to 2-7/8', T, ['tubing', 2.875, null, null], /taken out/], [W, 'set tubing weight to 10.3', T, ['tubing', 3.5, 2.922, 10.3], /2\.922 in/], [W, 'set tubing weight to 11', T, ['tubing', 3.5, null, 11], /not in the pipe table/],
       [W, 'set tubing size to 1.9', T, null, null]]
       .forEach(([M, t, n, want, note]) => { if (!want) return; const Q = run(M, t); assert.ok(Q.ok, t + ': ' + said(Q)); assert.deepStrictEqual(P(Q, n), want, t); assert.ok(note.test(said(Q)), t + ': ' + said(Q)); assert.ok(rows(Q, n).length); rows(Q, n).forEach((r) => assert.strictEqual(r.id_in === undefined ? null : r.id_in, want[2], t + ': its runs too')); });
+    // one run of pipe follows the same rule
+    const run3 = (t) => { const Q = run(W, t); assert.ok(Q.ok, t + ': ' + said(Q)); const r = str(Q.M2, T).rows[2]; return [r.od_in, r.id_in === undefined ? null : r.id_in, r.wt_ppf === undefined ? null : r.wt_ppf]; };
+    assert.deepStrictEqual([run3('set size of row 3 to 2-7/8'), run3('set weight of row 3 to 10.3'), run3('set id of row 3 to 2.9 in')], [[2.875, null, null], [3.5, 2.922, 10.3], [3.5, 2.9, 9.3]]); assert.strictEqual(run(W, 'set id of row 3 to 40').code, 'BAD_LEN');
     // a typed inside diameter stays with another weight, and goes with another size
     R = run(run(W, 'velocity string id 1.5 in').M2, 'velocity string 3.64 lb/ft'); assert.deepStrictEqual(P(R, V), ['tubing', 1.9, 1.5, 3.64]); R = run(R.M2, 'velocity string 2-3/8'); assert.deepStrictEqual(P(R, V), ['tubing', 2.375, null, null]);
   } },

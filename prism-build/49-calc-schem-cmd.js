@@ -1159,6 +1159,7 @@
                 var head = bm.replace(/^(?:a|an|the)\s+/i, '').replace(/\s(?:at|to|from|above|below|@)\s.*$|\s[-+\u2212]?\d.*$|,.*$/i, '').trim(), it = head && _hangOf(head) === null && _pickRe(INNER_KINDS, head) === null && !/hang|slip|seal|^(?:bare|pipe|grade|name|size)\b/i.test(head) ? _item(head, env, {}) : { err: 1 }, e = it.err ? null : _L().entry(it.key);
                 if (e && it.how === 'exact' && !it.literal && !e.pipe && !/^hanger/.test(e.sym)) { two = true; what = 'item'; }
             }
+            if (!two && bi && HAS.test(' ' + bm)) { var ra = _one0(a, env); if (ra && ra.cmd && ra.cmd.op === 'place') { two = true; what = 'item'; } }      // the item stands first
             if (!two) continue;
             a = plain(a); b = plain(b.replace(/[.,\s]+$/, ''));
             // one depth for both, as it was typed: "velocity string and tubing to 8000 ft"
@@ -3490,6 +3491,8 @@
                 else if (f === 'len') { patch.len_ft = v; if (a.approx) patch.lenNom = true; }
                 else if (f === 'barrier') patch.barrier = v || null;
                 else patch[ROW_KEY[f]] = v;
+                if (_isPipe(r.kind) && (f === 'od' || f === 'size' || f === 'wt')) { var fr = _follow(X, r, patch, s.role); patch = fr.pipe; if (fr.note) X.say('note', fr.note); }      // a run of pipe: the rule of the string
+                var ir = _isPipe(r.kind) && f === 'id' ? _idTooWide(X, v, r.od_in, a.z && a.z.how === 'assumed' && a.z.unit !== 'mm' ? a.z.typed : null) : null; if (ir) return X.fail('BAD_LEN', ir);
                 X.say('do', _clip('Set the ' + word + ' of ' + label + _ofS(X, s) + ' to ' + _valText(X, f, v) + (f === 'len' && a.approx ? ' (a placeholder)' : '') + '.'));
                 if (!X.run(S.op.updateRow(X.W, s.id, r.id, patch, X.opt))) return false;
                 s = _string(X.W, s.id);

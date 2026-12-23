@@ -110,7 +110,7 @@
             x.rows.forEach(function (r, i) { if (!out && (S.kindInfo(r.kind, x.role) || {}).pipe) keys.forEach(function (k) { if (!out && !_fin(r[k]) && !_fin(P[k])) out = x.name + ' has no ' + (k === 'od_in' ? 'outside' : 'inside') + ' diameter (row ' + (i + 1) + ').'; }); });
             return out;
         }
-        return 'No volumes or flow areas: ' + (miss(s, ['od_in', 'id_in']) || miss(H, ['id_in']) || s.name + ' is as wide as the bore of ' + H.name + '.');
+        return 'No volumes or flow areas: ' + (miss(s, ['od_in', 'id_in']) || miss(H, ['id_in']) || (s.rows.some(function (r) { return (S.kindInfo(r.kind, s.role) || {}).pipe && _fin(r.od_in) && _fin(r.id_in) && !(r.id_in < r.od_in); }) ? 'the inside diameter of ' + s.name + ' is not smaller than its outside diameter.' : '') || s.name + ' is as wide as the bore of ' + H.name + '.');
     }
     // the numbers of WTS_schem.innerOf as rows, one list for the report, the sheet and the workbook: {title, rows:[{k: name, t: text, v, dp, u: number, decimals and
     // unit where the row is one number}], notes:[text]}

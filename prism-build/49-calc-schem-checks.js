@@ -369,7 +369,7 @@
             xs.forEach(function (k) {
                 var L = Math.min(g.bot, k.bot) - Math.max(g.top, k.top);
                 if (!(L > EPS)) return;
-                if (!(k.od < g.id)) ok = false;
+                if (!(k.od < g.id) || !(k.id < k.od)) ok = false;             // wider than the bore, or an inside diameter that cannot be
                 v.in_bbl += T.capacity(k.id) * L; v.ann_bbl += (c - T.capacity(k.od)) * L; v.metal_bbl += (T.capacity(k.od) - T.capacity(k.id)) * L;
                 var key = g.id + '|' + k.od + '|' + k.id; len[key] = (len[key] || 0) + L;
                 if (!main || len[key] > main.L + EPS) main = { L: len[key], key: key, g: g, k: k };
