@@ -96,7 +96,7 @@ const PLUGW = [
   { w: ['fish', 'lost fish'], k: 'fish', one: 1 }
 ];
 const FORMN = ['Marl', 'Chalk', 'Upper sand', 'Lower sand', 'Red shale', 'Buff limestone', 'Coal seam', 'Anhydrite', 'Grey clay', 'Old Red'];
-const FORMX = ['Sand 3', 'Zone 2', 'B4 sand', 'J-2', 'No 5 sand', 'K500', 'Sand 10', '3rd sand', 'Upper 7000 sand', 'Packer sand', 'Tubing Hill sand', 'Liner shale', 'Shoe Creek', 'Perforated lime', 'Tight sand to shale', 'Plug sand', 'Base salt', 'Top chalk', 'Water sand', 'Marl and lime', 'Bridge sand', 'M sand', 'Foot hill sand'];
+const FORMX = ['Sand 3', 'Zone 2', 'B4 sand', 'J-2', 'No 5 sand', 'K500', 'Sand 10', '3rd sand', 'Upper 7000 sand', 'Packer sand', 'Tubing Hill sand', 'Liner shale', 'Shoe Creek', 'Mark sand', 'Perforated lime', 'Tight sand to shale', 'Plug sand', 'Base salt', 'Top chalk', 'Water sand', 'Marl and lime', 'Bridge sand', 'M sand', 'Foot hill sand'];
 const ROCKW = { Marl: 'marl' };
 const NAMES = ['Upper packer', 'Isolation packer', 'Main packer', 'Lower set', 'Packer A', 'Packer 2', 'Upper nipple', 'Test 7 packer', 'Unit 12', 'North tool', 'Set 1', 'Top one', 'Spare', 'Backup packer'];
 const SIZES = [      // text forms of a size and its value
@@ -255,10 +255,10 @@ const OPS = {
   },
   form(L, W, multi) {
     const r = L.r, nx = chance(r, 0.4), n = nx ? pick(r, FORMX) : pick(r, FORMN), R = range(L, 4000, 7000, 50, 400), x = r(), odd = /^(Base|Top) /.test(n);
-    if (odd && x > 0.5) return null;      // "top Top chalk"
+    if (odd && x > 0.5) return null; const bare = (f) => n === 'Mark sand' && /^N/.test(f);      // "top Top chalk"
     const e = { t: 'form', name: n, top: R.a.ft, bot: null };
-    if (x < 0.45) { e.bot = R.b.ft; if (/^B to A$/.test(R.how)) e.swap = 1; const f = pick(r, ['formation N R', 'formation N R', 'N formation R', 'formation N: R', 'N R', 'add formation N R', 'formation N, R', 'fm N R', 'formation "N" R', 'layer N R', 'zone N R']); return { t: fill(f, { R: R.t, N: n }), eff: [e], plain: !nx && R.plain && f === 'formation N R', tag: 'form ' + f + ' ' + R.how + (nx ? ' [' + n + ']' : '') }; }
-    const f = pick(r, ['formation N at D', 'formation N at D', 'formation N top at D', 'top N at D', 'top of N at D', 'N formation top D', 'top N D', 'N top D', 'formation N D', 'N top at D', 'formation N @ D', 'formation: N at D', 'formation top N D', 'N at D', 'formation "N" at D', 'top N @ D', 'fm top N D', 'N comes in at D', 'N starts at D', 'formation N from D', 'N encountered at D', 'formation N below D']);
+    if (x < 0.45) { e.bot = R.b.ft; if (/^B to A$/.test(R.how)) e.swap = 1; const f = pick(r, ['formation N R', 'formation N R', 'N formation R', 'formation N: R', 'N R', 'add formation N R', 'formation N, R', 'fm N R', 'formation "N" R', 'layer N R', 'zone N R']); if (bare(f)) return null; return { t: fill(f, { R: R.t, N: n }), eff: [e], plain: !nx && R.plain && f === 'formation N R', tag: 'form ' + f + ' ' + R.how + (nx ? ' [' + n + ']' : '') }; }
+    const f = pick(r, ['formation N at D', 'formation N at D', 'formation N top at D', 'top N at D', 'top of N at D', 'N formation top D', 'top N D', 'N top D', 'formation N D', 'N top at D', 'formation N @ D', 'formation: N at D', 'formation top N D', 'N at D', 'formation "N" at D', 'top N @ D', 'fm top N D', 'N comes in at D', 'N starts at D', 'formation N from D', 'N encountered at D', 'formation N below D']); if (bare(f)) return null;
     return { t: fill(f, { D: R.a.t, N: n }), eff: [e], plain: !nx && /^(formation N at D|top N at D)$/.test(f), tag: 'form ' + f + (nx ? ' [' + n + ']' : '') };
   },
   forms2(L) {
@@ -275,8 +275,8 @@ const OPS = {
     const b = L.md(7100, 8300); return { t: fill(pick(r, ['cement behind S casing from A to B', 'cement A to B behind the S casing', 'S casing cemented from A to B']), { S: s, A: d.t, B: b.t }), eff: [{ t: 'toc', sid: 9.625, md: d.ft }], tag: 'toc interval', loose: 1 };
   },
   mark(L) {
-    const r = L.r, d = L.md(1200, 6900), n = pick(r, ['KOP', 'Window 2', 'Fault', 'Loss zone', 'Tight spot', 'DV point', 'Marker B', 'Kick-off point', 'Fault 1', 'Coal marker', 'Old shoe', 'End of build', 'Sidetrack']);
-    const f = pick(r, ['mark N at D', 'mark N at D', 'mark N D', 'N at D', 'marker N at D', 'mark "N" at D', 'mark N @ D', 'reference depth N at D', 'mark at D: N', 'mark D as N', 'mark N: D', 'put a mark N at D', 'N D']);
+    const r = L.r, d = L.md(1200, 6900), n = pick(r, ['KOP', 'Window 2', 'Fault', 'Loss zone', 'Tight spot', 'DV point', 'Marker B', 'Packer test depth', 'Kick-off point', 'Fault 1', 'Coal marker', 'Old shoe', 'End of build', 'Sidetrack']);
+    const f = pick(r, ['mark N at D', 'mark N at D', 'mark N D', 'N at D', 'marker N at D', 'mark "N" at D', 'mark N @ D', 'reference depth N at D', 'mark at D: N', 'mark D as N', 'mark N: D', 'put a mark N at D', 'N D']); if (/depth$/.test(n) && /N D$/.test(f)) return null;      // "depth 3000" may be the depth
     return { t: fill(f, { D: d.t, N: n }), eff: [{ t: 'mark', name: n, md: d.ft }], plain: f === 'mark N at D' && !/\d|shoe|Packer|Marker/i.test(n), tag: 'mark ' + f + ' [' + n + ']' };
   },
   plug(L, W) {
@@ -613,7 +613,7 @@ function judge(app, c) {
   // a line with refuse:true is only right when it changes nothing; a question that has to be confirmed is an answer
   if (c.stray && lines.some((l) => (l.kind === 'ask' || (l.kind === 'note' && !ROUTINE.test(l.text))) && l.text.toLowerCase().indexOf(c.stray) >= 0)) return Object.assign(out, { verdict: 'warned' });
   const open = out.mism.filter((m) => !m.said);
-  return Object.assign(out, { verdict: open.length && !(c.refuse && R.ask) ? 'silent' : 'warned' });
+  return Object.assign(out, { verdict: open.length && !(c.refuse && lines.some((l) => l.kind === 'ask' && !/^Did you mean/.test(l.text))) ? 'silent' : 'warned' });
 }
 
 module.exports = { make, judge, wells, view, compare, engines, page, OPS, FT };
