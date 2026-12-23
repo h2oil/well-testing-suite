@@ -1079,6 +1079,49 @@ new text of a weight that is not listed) and `schem-inner-identity` (INN9: the h
 **Last step before release (2026-12-23).** All release gates pass (PROJECT-NOTES 6.0). Speed with 300 rows, idle machine, fastest run: True view 43 to 50 ms, Simple view 44 to 47 ms, the same as before the user review. The fail lines of TV12, DR9
 and the speed case of `schem-l3a-parts` are now twice the budget of the plan, as in `schem-l1-ops`: with other work on the machine these three failed on time alone.
 
+### 17.9 The readers fail closed (rule R-CLOSED, 2026-12-23)
+
+Five review rounds each found input that was read wrong under a green line. The method was changed: no more single cases, one mechanism per reader.
+
+**R-CLOSED.** For any typed line and any pasted table, the stored well is what the text says, or the page asks, refuses, or marks the doubtful reading for a confirming press. Silent and wrong is the only result that is not allowed.
+
+**Tables** (`readTable`, `readTops`, `readJoints` in `49-calc-schem-cmd.js`, `readSurvey` in `49-calc-schem-ui-well.js`).
+
+| Part | What it does |
+|---|---|
+| `reading` | One entry per column: heading, meaning, unit, where the unit came from (heading, row of units, lines above, unit column, cells, chosen here, assumed), first and last value. The dialogs show it as a table with a list for the meaning and one for the unit. A choice there counts as given |
+| `doubts` | What was taken for granted, each with a sentence and a short form. While one is open there is no green line, and the button carries the short forms: "Lengths are in feet; sizes are in inches: correct". The first press confirms, the next one makes the change. Another text, or another reading, takes the confirmation back. The joint list of the selected row asks in the same way with its own button |
+| What makes a doubt | A unit that is given nowhere (length, size or weight; the listed weights of a size only propose one). A decimal mark that can be read two ways. A column without a heading, or under a heading that is not known. Numbers under a heading that is not known and are left out. A number in the name of a pipe that is no size, weight, joint count or joint number. Two azimuth columns, or none |
+| Checks | Depths against lengths; a total line against the sum; weight against size (listed weights, a solid bar, the wall from OD and ID); 5 to 55 ft per joint; the checks `TOO_WIDE` and `BELOW_TD` of the finished string that were not there before; the top against the casing in the wellhead; tops below the total depth; a survey more than a quarter deeper than the well; a TVD above its MD |
+| Aligned columns | In a table aligned with spaces a cell belongs to the heading it stands under when the lines have different numbers of cells. A cell under two headings, or under none, is refused |
+| Read now | Pup joints take the size in their name; sizes in millimetres, with a fraction sign or with the other decimal mark; "Interval" with both depths in a cell; headings again after a page break; units in lb/ft or inches in the lines above; tops from the bottom up when there are headings; joint lists with headings, commas or upright lines |
+
+**Typed lines** (`_verify`, the ledger). The grammar is as before. After each command of `plan()` the ledger reads the typed line once more with a small reader of its own and compares it with the difference between the well before and after:
+
+1. Each number has a part in the line (depth, distance, length, size, weight, value, count), from its unit and the words beside it, and has to be found again in that part and in its own unit. A number without a unit takes the unit of the other depths of the line, else that of the page. In an entry of several lines, depths without a unit beside depths in the other unit are refused.
+2. Each word is a word of the command, of the item, of a string or an object in the well, or of the stored name. Any other word is named and the line is refused.
+3. A stored name stands in the line as it is stored. A name that ends in equipment ("ret packer", "cemment"), holds two sentences, two numbers, a word such as is, called, never, or a misspelt place word is a question. So is a second formation or mark with a name that is there already. Quote marks take a name as it is.
+4. Only the named string changes. A tool with two depths that would become longer than 45 ft, or stands where one of its kind stands, is refused. So are "bottom of" and "middle of" a tool, a question mark, and a grade of two words.
+
+Lines that the page offers go through the same rules for names. After a refusal some short words are tried once more as whole ones ("ret packer", "ldg nipple", "DHSV", "TOC = 5220", "750 mMD", "squeezed perforations A to B"); the ledger checks the result as for any line. Error codes are unchanged.
+
+**Measured** with the generators `_schem-gen-tables.js` and `_schem-gen-lines.js`, on seeds not used while the readers were changed.
+
+| | Before | Now |
+|---|---|---|
+| Tables stored wrong or short without a word | 199 of 3,600 | 0 of @TN@ |
+| Tables stored wrong with a grey note only | 262 of 3,600 | 0 of @TN@ |
+| Tables with units, right without any question (casing programmes and two strings in one table not counted) | 43 % | @TP@ % |
+| Lines stored wrong without a word | 282 of 24,000 | 0 of @LN@ |
+| Clear lines, right in one go | 87 % | @LP@ % |
+
+All phrases of the fixtures, the help, the release notes and the descriptions of the examples read as before, with one exception: "sliding sleeve at 2300,5; landing nipple at 2455,5 m" on a page in feet is refused, because the first depth has no unit. "top sub at 2400 ft" was a formation called sub and is a question now.
+The copied tally and the CSV of every example are read without a question. Tests: `schem-closed.test.js` CL1 to CL8 (a fixed slice of both generators in about 35 s). Two faults of the line judge were corrected: a cement top that stands at the typed depth already was called dropped, and with two sleeves in one entry the moved one was compared with the wrong line.
+
+**Changed on purpose in other tests.** A table without units, a table whose depths do not fit its lengths, and two depths in two cells without headings take the confirming press first (`schem-p2-row`, `schem-p3-tally`, `schem-p3-well`, `schem-release2`, `-3`, `-4`).
+
+**Limits that stay.** No switch in `FEATURES` was needed. A casing programme (one line per string) and two strings in one table are refused; the page says to use Describe it. The meaning of a formation name is not known to the page: a name of ordinary words that is not meant as a name is stored, and the preview shows it. A confirmed assumption is stored as confirmed. A size behind an x ("crossover 3-1/2 x 2-7/8") is refused, before it was dropped after a question.
+
 ## 18. Release 6.0 plan (2026-12-22)
 
 Contract additions for the two views: `M.survey: null | { rows:[{ md_ft, inc_deg, azi_deg }], source:'typed'|'pasted'|'wellperf' }`

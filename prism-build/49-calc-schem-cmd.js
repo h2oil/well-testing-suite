@@ -29,6 +29,10 @@
 //   readTable(text, env) → {ok, rows, columns, header, delim, decimalComma, dcHow, assumed, unknown, issues, check, total_ft, notes}
 //   readTops(text, env) → {ok, tops:[{n, name, top_ft, bot_ft, rock}], issues, assumed, decimalComma, notes}
 //   readJoints(text, env) → {ok, lens_ft, count, total_ft, issues, assumed, decimalComma, notes}
+//   The three readers also return reading = how each column was read: [{n, src, means, how:'heading'|'cells'|'yours', unit, from:'heading'|'units row'|'title'|
+//     'unit column'|'cells'|'yours'|'assumed', first, last, numeric}], and doubts = what was taken for granted: [{key, text, say}]. ok says that there is no
+//     issue; a caller stores the result only when doubts is empty or each say was confirmed (rule R-CLOSED, plan section 17.9). env.cols = {<n>: {key, unit}}:
+//     the choices made by hand; env.unitSet = env.metric was chosen for the numbers without a unit
 //   env = {metric:bool, sid:<active string>, sel:[ids], ctx:{tvdAt}, fmt:<a WTS_schem_fmt view>, mode:'fit'|'push', pageCmds:[…],
 //          dc:bool (readers: the decimal mark to use), aliases:{name: kind} (readTable), start_ft (readTable: depth of the first row),
 //          string (readTable: which string of a table that holds several)}
@@ -80,6 +84,9 @@
 //   "at the bottom", "at surface", D1-D2 for plugs and formations, "set the REF FIELD to V" ...): a line that reads never changes its meaning, and the
 //   preview says in full what is done. "REF at D" picks one of several; replace REF with ITEM; a plug, an interval, a mark and a formation move too.
 //   Several items parted by commas are refused with the way to part them.
+//
+// (rule R-CLOSED, plan section 17.9)  After each command of plan() the ledger (_verify) reads the typed line once more on its own and compares it with what
+//   changed in the well: every number in its place and unit, every word, every stored name, only the named string. What does not agree is refused.
 //
 // ERROR CODES   EMPTY UNKNOWN_VERB UNKNOWN_ITEM AMBIGUOUS NO_DEPTH BAD_NUMBER BAD_UNIT NO_TARGET TVD_NO_SURVEY OUT_OF_RANGE, and the
 //   engine's own codes when an operation refuses (OUT_ABOVE, NO_PIPE, WOULD_CUT, BAD_KIND …).
@@ -2430,7 +2437,7 @@
             var n = N[i], v = n.v[0], ok = false, u = n.u || one, ft = _fin(v) && u.toCanon ? u.toCanon(v) : NaN, pg = page.toCanon(v);
             if (n.role === 'depth') {
                 // the first number of "10 ft pup joint at 7000 ft" is a length, the only one of a line is its depth
-                if (/^\s*(?:(?:add|insert|place|put|set|run|install|a|an|the)\s+)*$/.test(n.before) && n.cat === 'length' && sel.length > 1) { n.role = 'len'; if (!(ok = near(lNew, ft))) return no('The length ' + _q(n.raw) + ' is not the length of anything this line would add.'); continue; }
+                if (/^\s*(?:(?:add|insert|place|put|set|run|install|a|an|the)\s+)*$/.test(n.before) && n.cat === 'length' && (sel.length > 1 || /\b(?:above|below|under|over|beneath|(?:at|on) the (?:top|bottom|end))\b/.test(n.after))) { n.role = 'len'; if (!(ok = near(lNew, ft))) return no('The length ' + _q(n.raw) + ' is not the length of anything this line would add.'); continue; }
                 ok = near(dNew, ft) || near(tvd, ft) || (refs && n !== lastDep && near(dOld, ft)) || (/^(?:delRef|set|setIval|replace|dup|line)$/.test(op) && near(dOld, ft)) || (/^(?:delRef|set|setIval|replace|dup|moveRef)$/.test(op) && (op !== 'moveRef' || n !== lastDep) && Object.keys(A).some(function (id) { var q = A[id].dep; return /^(?:row|perfs|plugs|forms)$/.test(A[id].t) && _fin(q[0]) && _fin(q[1]) && ft >= q[0] - 0.01 && ft <= q[1] + 0.01; })) || (/\b(?:from|was|not|instead of)\s*$/.test(n.before) && refs && near(dOld, ft, 2)) || (_fin(a.by_ft) && near([Math.abs(a.by_ft)], ft));
                 // the depth is taken there already: the item stands beside it, and a note says so
                 if (!ok && Array.isArray(a.mds) && near(a.mds, ft) && X.lines.some(function (l) { return l.kind === 'note' && l.text.indexOf(V.depth(ft)) !== -1; })) ok = true;
@@ -2460,6 +2467,7 @@
                 if (!ok) return no('The value ' + _q(n.raw + ' ' + (n.other.unit || '')) + ' is not used in what this line would do.');
             }
         }
+        if (op === 'moveRef' && _fin(a.by_ft) && Math.abs(a.by_ft) > 500) { var tdB = X.S.depths(W0).td; if (_fin(tdB) && dNew.some(function (x) { return x > tdB + 1 && !near(dOld, x, 1); })) return no('That is a long way: ' + V.len(Math.abs(a.by_ft)) + ' down ends below the total depth of the well. If it is the depth, write: to ' + _dTxt(Math.abs(a.by_ft), _metric(env)) + '.'); }
         // the other way round: what a new thing is given for its place comes from the line
         if (op === 'place' && !/\blong\b|\blength\b|\blen\b/i.test(s)) for (i = 0; i < made.length; i++) { var y = B[made[i]]; if (y.t === 'row' && !y.pipe && y.len[0] > 45) return no('This would add an item ' + V.len(y.len[0]) + ' long. Two depths behind an item are its top and its bottom. To move the one that is there write: move the ' + String(a.typed || 'item') + ' to ' + _dTxt(y.dep[1], _metric(env)) + '. To add one give its depth and its length.'); }
         if (op === 'place' && /\bfrom\b/i.test(s)) for (i = 0; i < made.length; i++) { var kd = X.S.find(X.W, made[i]).obj.kind, here = Object.keys(A).filter(function (id) { return A[id].t === 'row' && !A[id].pipe && Math.abs(A[id].dep[0] - a.mds[0]) < 2 && X.S.find(W0, id).obj.kind === kd; })[0]; if (here) return no('There is one at ' + V.depth(A[here].dep[0]) + ' already. To move it write: move the ' + String(a.typed || 'item') + ' to ' + _dTxt(B[made[i]].dep[1], _metric(env)) + '. To add another one give its depth and its length.'); }
