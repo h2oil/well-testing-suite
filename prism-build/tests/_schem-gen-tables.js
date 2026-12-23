@@ -481,6 +481,7 @@ const RATIOS = { depth: [FT], base: [FT], od: [IN], id: [IN], hole: [IN], wt: [K
 function excuses(text, d) {
   const topic = d.topic.replace(/-(lost|made)$/, ''), lost = /-lost$/.test(d.topic), re = SPEAKS[topic], a = parseFloat(d.stored), b = parseFloat(d.truth), t = text.replace(/^\W+/, '');
   if (/^The pasted pipe is/.test(t)) return topic === 'strings';
+  if (/read with a decimal (?:point|comma)/.test(t)) return !lost && [1000, 0.001].some((q) => Math.abs(a / b / q - 1) < 0.02);
   if (/^(?:No (?:depth )?unit|The (?:lengths|sizes|depths|weights) are read in)/.test(t)) return !lost && re.test(t.replace(/^The depths|^No depth/, 'depth')) && (RATIOS[topic] || []).some((k) => [k, 1 / k].some((q) => Math.abs(a / b / q - 1) < 0.02));
   const col = /^The columns? ["\u201c]([^"\u201d]*)["\u201d] w(?:as|ere) left out/.exec(t); if (col) return (lost && re.test(col[1])) || (d.what === 'top of the string' && /top|depth|from|interval|bottom|btm|base|\bto\b/i.test(col[1]) && !/TVD/i.test(col[1]));
   if (lost && !/left out|blank|missing|not read|not known|no (?:size|weight|OD|ID)/i.test(t)) return false;
