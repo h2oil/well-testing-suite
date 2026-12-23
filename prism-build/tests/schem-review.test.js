@@ -117,9 +117,9 @@ module.exports = [
       let s = session(E, true); s.say('9 5/8 casing to 2000 m'); s.say('9 5/8 casing at 2100 m'); near(assert, s.at(9.625, 'bot'), 2100, 'drawn already'); assert.strictEqual(s.M.strings.length, 1);
       s = session(E, true); s.say('13 3/8" casing in 17-1/2" hole to 1250 m'); assert.strictEqual(s.M.strings[0].hole_in, 17.5); near(assert, s.at(13.375, 'bot'), 1250, 'hole in the middle');
       s.say('8 1/2 hole to 3500 m'); assert.deepStrictEqual([s.M.openHole.dia_in, Math.round(s.M.openHole.td_ft * FT)], [8.5, 3500]); s.say('8 1/2" open hole to 3600 m'); near(assert, s.M.openHole.td_ft * FT, 3600, 'open hole');
-      // a string word that is known: the answer shows forms that work, and they do
-      const t = s.no(assert, 'drill pipe 3 1/2 to 9000 m', 'UNKNOWN_VERB', /work string/); s.dry(/say: (work string[^.]*)\./.exec(t)[1]).ok || assert.fail(t);
-      s.no(assert, 'casing foo to 200 m', 'UNKNOWN_VERB', /can be written like/);
+      // drill pipe is a work string of drill pipe (plan section 17.8, flow1-3); a string word that is known: the answer names what it did not understand, or shows forms that work
+      assert.ok(s.dry('drill pipe 3 1/2 to 3000 m').ok); const t = s.no(assert, 'drill pipe of some kind', 'UNKNOWN_VERB', /say: drill pipe/); s.dry(/say: (drill pipe[^.]*)\./.exec(t)[1]).ok || assert.fail(t);
+      s.no(assert, 'casing foo to 200 m', 'UNKNOWN_VERB', /did not understand "foo"/);
     },
   },
   {

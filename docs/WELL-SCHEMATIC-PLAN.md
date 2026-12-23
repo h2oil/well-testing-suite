@@ -977,6 +977,37 @@ or in the sea. The volumes of example I-9 in 19.12 are 0.157 bbl smaller (tubing
 **Limits that stay.** A schematic sent to Well Performance and taken back starts at depth 0, not at ground level. An offshore well without a water depth has no seabed, so "cement to surface" is 0 there. A layer whose name ends in a number needs quote
 marks. The cement top of a casing typed as "TOC 0" on a well with a ground level is listed at 0.00 ft and drawn from ground level.
 
+**Second pass (2026-12-23): type1-1 to -16, flow1-1 to -9, model1-1 and -2.** Tests: `schem-release2.test.js` RX1 to RX10 (RX1 and RX3 run every heading word with every unit in every column order), the changed cases in `schem-p3-tally` (TA6: a tubing of another
+size takes a second press) and `schem-inner-identity`. The fixtures are unchanged.
+
+| Finding | What it does now | Test |
+|---|---|---|
+| type1-1, -3, -12 | **A pasted list is read by its headings.** `_hdr` gives the words, the unit and the way of measuring (MD, TVD, TVDSS) of a heading, for tops, tallies and joint lists. Tops: row numbers, TVD beside MD, planned beside actual, a second unit and a thickness are left out and named; a base is a base; a Unit column counts for its row; TVD alone goes through the survey of the well, or is refused. A base without a top, depths below sea level, two equal columns, and a heading that names no top are refused. The dialog says what each column was read as | RX1, RX8 |
+| type1-2 | Tops without headings: numbers that count 1, 2, 3 in front number the lines; a small number before the depth, a single small number without a unit, and two numbers without "to" between them are questions, with the line to type. A name in quote marks is taken as it is | RX2 |
+| type1-4 | A weight column in lb, kg, klb or t is a total and is left out. Without a unit it is held against the weight in the name and the listed weights of the size; what is not clearly a weight per length is left out, and the page says so | RX3 |
+| type1-5 | Tally paste has **New casing string**: the default for casing items when no casing of that size is open. A liner starts at the first depth of its tally. Replacing a string by pipe of another size says so and takes a second press | RX8 |
+| type1-6 | "7 casing ..." is not the 7 in liner: from the surface, or with a shoe at or above the liner top, it is a string of its own; in the other cases the page asks and gives both lines | RX6 |
+| type1-7 | "pup of 6 ft above the packer" is a 6 ft pup right above it; without a unit it is a question | RX6 |
+| type1-8 | Lengths in in, mm, cm and km are converted; any other unit in the heading is refused by name | RX3 |
+| type1-9 | Survey: headings without a measured depth are refused and say what is missing; radians become degrees; other units are refused | RX5 |
+| type1-10 | A tally from the bottom up (falling depths, or a hanger last, or an end item first) is turned round and says so. **First line** in the dialog takes the choice by hand. Depths that do not fit the lengths by more than 10 ft: a warning, no green line | RX4, RX8 |
+| type1-11 | One unit for the bare numbers of the OD and ID columns, shown by the listed sizes of the pipe rows. Both units in one column, or an OD that no pipe has, are refused | RX4 |
+| type1-13, flow1-1, -9 | A number of three digits anywhere in the name of a formation or mark is a question, with the two lines to type. "base", "about", "extends" and the like before the depth too. "top" and a colon beside the name are dropped | RX7 |
+| type1-14 | Read: thousands commas, sizes with a space, "RKB" behind a depth, a list mark in front, a colon behind the string, a tool "from A to B", "cemented to surface" on a casing that is drawn. A word that was not understood is named | RX7 |
+| type1-15, -16 | "move packer and nipple ..." is answered with the user's own words; 178 mm is 7 in and 43 kg/m the listed weight, with a note | RX7 |
+| flow1-2 | "casing shoe 9-5/8 at 8100 ft" moves the shoe. A second shoe is refused with the two lines that work; two shoes in one string are a check (code `FLOAT_POS`) | RX6 |
+| flow1-3 | "drill pipe SIZE WEIGHT to D" and "work string ... drill pipe to D" draw drill pipe; a work string of a weight that only drill pipe has, too; the hint says a line that does it | RX7 |
+| flow1-4 | True view: the names of the formations stand in the order of their depths | RX10, INN9 |
+| flow1-5 | A pasted row has the drawing options of its catalogue entry | RX4 |
+| flow1-6 | **Save as assembly** follows the selection and refuses rows with a gap | RX8 |
+| flow1-7 | The change list opens to its end and is in the workbook. Depth reference and total depth stand first, with both values; a new string is one line | RX8 |
+| flow1-8 | An item that can only end a string goes to its end; a tubing hanger is answered with "at 0"; examples are in the unit of the page | RX7 |
+| model1-1 | Import from Well Performance asks `WTS_wp_well.innerTubing`, the one rule of the well engines. Tubing sections that overlap by a joint are one tapered string; the overlap is taken out and said | RX9 |
+| model1-2 | Casing & Integrity shows the line about the outer casing beside the one about the inner string | RX10 |
+
+**Limits that stay.** Two depths in two cells without headings are read as top and base when the base is not below the next top; a table with TVD and MD in a single row and no headings cannot be told apart, and the dialog says how it was read. A tally of lengths only,
+without a hanger or an end item, says nothing about its order: it is read from the top down. The two-shoe check uses the code `FLOAT_POS`, because the list of codes is frozen for 6.0. The example phrases of the help list stay in metres with their unit written.
+
 ## 18. Release 6.0 plan (2026-12-22)
 
 Contract additions for the two views: `M.survey: null | { rows:[{ md_ft, inc_deg, azi_deg }], source:'typed'|'pasted'|'wellperf' }`

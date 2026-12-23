@@ -39,7 +39,7 @@
 //   [add|insert|place|put|set|run] ITEM [SIZE] at|@ DEPTH [and DEPTH …] [on STRING] [, FIELD VALUE …]     ITEM DEPTH-WITH-UNIT (no "at")
 //   ITEM [DISTANCE] above|below REF [, FIELD VALUE …]        the gap between the item and REF (0 = right next to it)
 //   N jts|joints [of SPEC] above|below REF   add N joints [of SPEC]   add joints L1, L2 … [UNIT]   add LENGTH of [SPEC] PIPE [above|below REF]
-//   tubing|string [SPEC] [from DEPTH] to DEPTH   tubing SPEC   long|short|work string …   new [KIND] string …   SPEC to DEPTH (the current string)
+//   tubing|string [SPEC] [from DEPTH] to DEPTH   tubing SPEC   long|short|work string …   drill pipe SPEC to DEPTH   new [KIND] string …   SPEC to DEPTH (the current string)
 //   tail to DEPTH (keep the deepest packer, add or shorten the pipe below it)   space out to DEPTH [with L1, L2 … pups]
 //   SPEC casing|liner|conductor|surface casing|… [from DEPTH] [to DEPTH] [in SIZE hole]   open hole [SIZE] to DEPTH   td DEPTH
 //   cement top DEPTH [on STRING]   perforate D1 to D2 [and D3 to D4] [N spf] [N deg] [open|squeezed|planned]
@@ -1914,7 +1914,7 @@
             var words = O.head.split(' '), k = words.length;
             while (k > 0 && ISNUM.test(words[k - 1])) k--;
             if (k < words.length && k > 0 && _find(words.slice(0, k).join(' ')).length) return _err('BAD_NUMBER', 'The number ' + _q(words.slice(k).join(' ')) + ' was not used: to place it at a depth, write ' + _q(words.slice(0, k).join(' ') + ' at ' + words.slice(k).join(' ') + (_metric(env) ? ' m' : ' ft'), 60) + '.');
-            if (_find(O.head).length) return _err('NO_DEPTH', 'Say where, for example ' + _q(s + _exAt(env), 90) + '.');
+            if (_find(O.head).length) return _err('NO_DEPTH', 'Say where, for example ' + _q(s + (sfe && sfe.pipe ? _exAt(env).replace(' at ', ' to ') : _exAt(env)), 90) + '.');
         }
         return _notYet();
     }
@@ -4077,10 +4077,11 @@
                 opts.push('hang none');
                 head = (W.strings.slice(0, W.strings.indexOf(s)).some(function (x) { return !!x.in; }) ? 'new ' : '') + 'inner string' + (sw ? ' ' + sw : '') + ' inside string ' + (W.strings.indexOf(_string(W, s.in)) + 1) + ' from ' + D(s.top_ft);
             } else {
-                if (p.kind && p.kind !== 'tubing') left.push(s.name + ': the pipe kind "' + p.kind + '" is described as tubing.');
+                var dpw = s.kind === 'work' && p.kind === 'dp';
+                if (p.kind && p.kind !== 'tubing' && !dpw) left.push(s.name + ': the pipe kind "' + p.kind + '" is described as tubing.');
                 var kw = s.kind === 'tubing' ? (tubingSeen ? 'new tubing string' : 'tubing') : 'new ' + s.kind + ' string';
                 if (s.kind === 'tubing') tubingSeen = true;
-                head = kw + (sw ? ' ' + sw : '') + (s.top_ft > EPS ? ' from ' + D(s.top_ft) : '') + (plainRun ? ' to ' + D(_bottom(s)) : '');
+                head = kw + (sw ? ' ' + sw : '') + (dpw ? ' drill pipe' : '') + (s.top_ft > EPS ? ' from ' + D(s.top_ft) : '') + (plainRun ? ' to ' + D(_bottom(s)) : '');
                 if (!sw && !plainRun && s.top_ft <= EPS && !opts.length && kw === 'tubing') head = 'new tubing string';
             }
             lines.push(head + (opts.length ? ', ' + opts.join(', ') : ''));

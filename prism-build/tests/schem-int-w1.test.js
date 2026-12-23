@@ -154,9 +154,8 @@ module.exports = [
           assert.strictEqual(t.source, k === 'd4' ? 'path' : 'vertical', what); if (k !== 'd4') assert.ok(t.notes.some((x) => /No survey: drawn vertical/.test(x)), what + ': said');
           const d = plain(E.C.describe(M, { metric })), Q = plain(E.C.plan(freeze(plain(S.blank())), d.text, { metric }));
           assert.ok(Q.ok && !Q.ask, what + ': the description reads: ' + Q.lines.filter((l) => l.kind === 'error').map((l) => l.text).join(' | '));
-          d.left.forEach((x) => assert.ok(/^the (survey|surface equipment)|"dp" is described as tubing/.test(x), what + ' left: ' + x));
-          const dp = (s) => s.replace(/\bdp:/g, 'tubing:');
-          assert.deepStrictEqual(rowsOf(Q.M2), rowsOf(M).map(dp), what + ': the same rows'); ['perfs', 'plugs', 'forms', 'marks', 'lines'].forEach((l) => assert.strictEqual(Q.M2[l].length, M[l].length, what + ': ' + l));
+          d.left.forEach((x) => assert.ok(/^the (survey|surface equipment)/.test(x), what + ' left: ' + x));
+          assert.deepStrictEqual(rowsOf(Q.M2), rowsOf(M), what + ': the same rows, drill pipe too'); ['perfs', 'plugs', 'forms', 'marks', 'lines'].forEach((l) => assert.strictEqual(Q.M2[l].length, M[l].length, what + ': ' + l));
         });
         const D4 = plain(L.SAMPLES.d4.build()); assert.strictEqual(D4.survey.rows.length, L.SAMPLES.d4.survey.length);
         near(assert, S.ctxOf(D4).tvdAt(9000), L.SAMPLES.d4.ctx().tvdAt(9000), 1e-9, 'the sample ctx and the model ctx agree');
