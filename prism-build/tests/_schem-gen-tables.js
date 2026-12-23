@@ -462,7 +462,7 @@ function compare(app, c, D) {
     if (F.length !== T.tops.length) add('rows', 'number of tops', String(F.length), String(T.tops.length));
     T.tops.forEach((t) => {
       const x = F.filter((q) => !used[q.id] && low(q.name) === low(t.name))[0]; if (!x) { const g = F.filter((q) => fin(t.top) && Math.abs(q.top_ft - t.top) <= T_DEP)[0]; add('name', 'name of a top', g ? g.name : F.map((q) => q.name).join(' / ').slice(0, 80), t.name); return; } used[x.id] = 1;
-      if (t.top != null) { if (Math.abs(x.top_ft - t.top) > T_DEP) add('depth', 'top of ' + t.name, n2(x.top_ft), n2(t.top)); } else { const v = cx && cx.tvdAt ? cx.tvdAt(x.top_ft) : x.top_ft; if (!M.survey || Math.abs(v - t.tvd) > 0.2) add('depth', 'top of ' + t.name + ' (given as true vertical depth)', n2(x.top_ft), 'TVD ' + n2(t.tvd)); }
+      if (t.top != null) { if (Math.abs(x.top_ft - t.top) > T_DEP) add('depth', 'top of ' + t.name, n2(x.top_ft), n2(t.top)); } else { const v = cx && cx.tvdAt ? cx.tvdAt(x.top_ft) : x.top_ft; if (!M.survey || Math.abs(v - t.tvd) > 0.2) add('depth', 'top of ' + t.name + ' (true vertical depth)', n2(v), n2(t.tvd)); }
       if (t.bot != null ? !(fin(x.bot_ft) && Math.abs(x.bot_ft - t.bot) <= T_DEP) : fin(x.bot_ft)) add(t.bot != null && !fin(x.bot_ft) ? 'base-lost' : 'base', 'base of ' + t.name, n2(x.bot_ft), n2(t.bot));
     });
   }
