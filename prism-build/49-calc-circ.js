@@ -17,6 +17,8 @@
 // Storage: ids circ_* go through the generic page autosave into wts_page_bottomsup (no data-no-persist; W53-C6). The card starts closed
 // and is .rp-skip until opened (circ_on), so the default report and Quick Report snapshot of Bottoms Up are unchanged. The id prefix is
 // circ_ (ci_ belongs to Client & Well Info). Listeners on #circ_root only. State: WTS_state.hydraulics.{circulate, surge}.
+// circ_inner (not shown) keeps the string inside the tubing that "Take the strings" left out, with the string sections it was said of: while the
+// sections are still those, the results say that they are for the tubing alone (well schematic plan 19.9).
 // PUBLIC: window.WTS_circUi = { VERSION, mount(body), calc(), take() }, window.calcCirc()
 // No timers, polling or function wrapping.
 // =============================================================================
@@ -160,6 +162,7 @@
                 '<div style="overflow-x:auto;max-width:100%">' + s + h + '</div>' +
                 '<div class="btn-row"><button type="button" class="btn btn-secondary" id="circ_take">Take the strings and survey from the Well Performance well model</button></div>' +
                 '<div id="circ_msg" class="rp-skip"></div>' +
+                '<div class="rp-skip" style="display:none"><input type="text" id="circ_inner" value="" aria-hidden="true" tabindex="-1"></div>' +
               '</div>' +
               '<div id="circ_t1">' +
                 '<div class="fg">' +
@@ -236,6 +239,20 @@
         };
     }
 
+    // ── a string inside the tubing that was left out ───────────────────────────────────────────────────────────────
+    function _secKey() { return [1, 2, 3].map(function (i) { return ['md', 'id', 'od'].map(function (f) { var v = _num('circ_s' + i + '_' + f); return _fin(v) ? Math.round(v * 1000) / 1000 : null; }); }); }
+    // the sentence about it while the string sections are still those that were taken, else ''. Compared, not cleared on a change event: a reload fires those too
+    function _innerSaid() {
+        var t = _str('circ_inner'), k = null, now = _secKey(), same;
+        if (!t) return '';
+        try { k = JSON.parse(t); } catch (e) { return ''; }
+        if (!k || !Array.isArray(k.inner) || !k.inner.length || !Array.isArray(k.sec)) return '';
+        same = now.every(function (r, i) { return r.every(function (v, j) { var w = k.sec[i] ? k.sec[i][j] : null; return _fin(v) && _fin(w) ? Math.abs(v - w) <= (j ? 0.002 : 0.02) : !_fin(v) && !_fin(w); }); });
+        if (!same) return '';
+        return 'The string inside the tubing (' + k.inner.slice(0, 3).map(function (p) { return _u(Number(p[0]), 'lengthSmall', 3, 'in', 1) + ' to ' + _u(Number(p[1]), 'length', 0, 'ft', 1) + ' MD'; }).join('; ') +
+            ') is not taken: these numbers are for the tubing alone. With that string in place the pump pressure is higher and the string volume is smaller.';
+    }
+
     // ── ① circulate ────────────────────────────────────────────────────────────────────────────────────────────────
     function _drawProfile(r) {
         var cv = _byId('circ_chart');
@@ -257,7 +274,8 @@
         sp.rheo = R;
         var r = H.circulate(sp);
         if (!r.ok) { _errs('circ_res', r.errors); return r; }
-        var v = '';
+        var v = '', inn = _innerSaid();
+        if (inn) v += _warn(inn);
         if (rs.warn) v += _warn(rs.warn);
         if (sp.surveyMissing) v += _warn('The Well Performance well model has no usable survey: MD to TVD is linear to the TVD above.');
         if (r.fracOk === true) v += _ok('EMW at bottom incl. back pressure ' + _den(r.emwBottom_ppg) + ' is at or below the fracture EMW ' + _den(r.frac_ppg) + '.');
@@ -369,9 +387,7 @@
         var inn = typeof WW.innerTubing === 'function' ? WW.innerTubing(strings) : [];
         var tub = strings.filter(function (s, i) { return s && s.kind === 'tubing' && inn.indexOf(i) === -1 && _fin(s.botMd) && _fin(s.id) && _fin(s.od); }).sort(function (a, b) { return (a.topMd || 0) - (b.topMd || 0); });
         if (!tub.length) { _msg(_warn('The Well Performance well model has no tubing string: nothing was taken.')); return { ok: false, code: 'NO_TUBING' }; }
-        var notes = [];
-        if (inn.length) notes.push('The string inside the tubing (' + inn.map(function (i) { return _u(strings[i].od, 'lengthSmall', 3, 'in', 1) + ' to ' + _u(strings[i].botMd, 'length', 0, 'ft', 1) + ' MD'; }).join('; ') +
-            ') is not taken: these numbers are for the tubing alone. With that string in place the pump pressure is higher and the string volume is smaller.');
+        var notes = [], flag = _byId('circ_inner');
         if (tub.length > NROW) { notes.push('The well model has ' + tub.length + ' tubing sections; the first ' + NROW + ' were taken.'); tub = tub.slice(0, NROW); }
         var bot = tub[tub.length - 1].botMd;
         // casing / liner (innermost) around the string from the surface to its bottom
@@ -391,6 +407,8 @@
             _setVal('circ_s' + i + '_md', t ? t.botMd : ''); _setVal('circ_s' + i + '_id', t ? t.id : ''); _setVal('circ_s' + i + '_od', t ? t.od : '');
             _setVal('circ_s' + i + '_rough', t && _fin(t.rough) ? t.rough : '');
         }
+        // said with the results, so that it comes back with the saved card and stands in the report
+        if (flag) flag.value = inn.length ? JSON.stringify({ inner: inn.map(function (i) { return [strings[i].od, strings[i].botMd]; }), sec: _secKey() }) : '';
         var holeTaken = false;
         if (gap) notes.push('The well model has no casing around the tubing between ' + _u(gap[0], 'length', 0, 'ft', 1) + ' and ' + _u(gap[1], 'length', 0, 'ft', 1) + ' MD: enter the hole / casing sections yourself (they were left as they were).');
         else if (hole.length > NROW) notes.push('The well model has ' + hole.length + ' casing sections around the tubing; only ' + NROW + ' fit on the card, so the hole / casing sections were left as they were.');
@@ -407,6 +425,7 @@
         _msg('<div style="font-size:12px;color:var(--text2)">Taken from the Well Performance well model: ' + tub.length + ' string section(s) to ' + _u(bot, 'length', 0, 'ft', 1) + ' MD' +
             (holeTaken ? ', ' + hole.length + ' hole / casing section(s)' : '') + '; MD to TVD by its survey.</div>' + notes.map(_warn).join(''));
         G.calcCirc();
+        if (_innerSaid()) notes.unshift(_innerSaid());
         return { ok: true, strings: tub.length, hole: holeTaken ? hole.length : 0, tvd: tvd, notes: notes };
     }
 

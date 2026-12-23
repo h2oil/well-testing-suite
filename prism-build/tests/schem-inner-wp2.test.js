@@ -7,6 +7,8 @@
 //         inner row; the tubing-size study says why it does not run
 //   INW7  annulus pressure build-up: annulus A is that of the tubing alone, also without a packer depth and with an end below the tubing
 //   INW8  Circulation hydraulics: "take the strings" takes the tubing without the string inside it and says so (IN1, IN6, IN10)
+//   INW9  the sentence stands with the results: it comes back with the saved card, is in the report, follows the units, and goes when the sections are typed over or
+//         taken from a well without a string inside (re-3)
 'use strict';
 
 const crypto = require('crypto');
@@ -97,13 +99,30 @@ const J = W.WTS_wp_system.designFor(m, { tubingId: 1000 }); for (let i = 0; i < 
           const M = sid ? MS[k] : E.S.op.removeString(MS[k], 's100').M, r = E.S.wp.exportTo(M); assert.ok(r.ok, k); W.WTS_wp_model.write(app.toWin(plain(r.patch)));
           app.hook.nav('home'); app.flush(10); app.hook.nav('bottomsup'); app.flush(60); app.check('circ_on', true); app.flush(10);
           const q = plain(W.WTS_circUi.take()); app.flush(10); assert.ok(q.ok, k + JSON.stringify(q)); const c = plain(W.WTS_state.hydraulics.circulate); assert.ok(c.ok, k);
-          return { sec: sec(), pump: c.pump_psi, str: c.bottomsUp.string_bbl, ann: c.bottomsUp.annulus_bbl, said: app.el('circ_msg').textContent };
+          return { sec: sec(), pump: c.pump_psi, str: c.bottomsUp.string_bbl, ann: c.bottomsUp.annulus_bbl, said: app.el('circ_res').textContent };
         });
         assert.deepStrictEqual(got[1].sec, want[k], k + ': the sections of the tubing, end to end'); ['pump', 'str', 'ann'].forEach((f) => assert.ok(Math.abs(got[1][f] - got[0][f]) < 1e-9, k + ' ' + f));
         const hand = want[k].reduce((a, s, i) => a + s[1] ** 2 * K * (s[0] - (i ? want[k][i - 1][0] : 0)), 0); assert.ok(Math.abs(got[1].str - hand) < 0.05, k + ': string volume ' + got[1].str + ' by hand ' + hand);
         assert.ok(/The string inside the tubing \(1\.9 in to 7,(?:000|650) ft MD\) is not taken: these numbers are for the tubing alone\. With that string in place the pump pressure is higher and the string volume is smaller\./.test(got[1].said), k + ': ' + got[1].said);
         assert.ok(!/inside the tubing/.test(got[0].said), k + ': nothing is said without one');
       });
+    },
+  },
+  {
+    name: 'INW9 the sentence about the tubing alone stays with the numbers: reload, report, units, typed over, taken again',
+    wp: WP, opts: { hostPatches: ['v53'] },
+    run(app, assert) {
+      const E = env(app), W = app.win, MS = I.models(E), SAY = /The string inside the tubing \((.*?) MD\) is not taken: these numbers are for the tubing alone\. With that string in place the pump pressure is higher and the string volume is smaller\./;
+      const send = (M) => { const r = E.S.wp.exportTo(M); assert.ok(r.ok); W.WTS_wp_model.write(app.toWin(plain(r.patch))); }, res = () => app.el('circ_res').textContent, open = () => { app.hook.nav('home'); app.flush(50); app.hook.nav('bottomsup'); app.flush(100); };
+      const n = (s) => s.split('is not taken').length - 1, report = () => JSON.stringify(plain(W.WTS_reportModel.page('bottomsup').inputs));
+      open(); app.check('circ_on', true); app.flush(10); assert.ok(!SAY.test(res()), 'nothing taken yet'); assert.ok(!SAY.test(report()));
+      send(MS.IN10); app.click('circ_take'); app.flush(700); assert.strictEqual(n(res()), 1, res().slice(0, 300)); assert.ok(SAY.exec(res())[0].length < 300); assert.strictEqual(n(report()), 1, 'in the report, once'); assert.ok(!/circ_inner|"sec"|inner&quot;/.test(report()), 'what is kept is not shown');
+      // another page and back: the numbers and the sentence come back together
+      const pump = W.WTS_state.hydraulics.circulate.pump_psi; open(); assert.ok(Math.abs(W.WTS_state.hydraulics.circulate.pump_psi - pump) < 1e-9); assert.strictEqual(n(res()), 1, 'after the page was left'); assert.strictEqual(n(report()), 1);
+      W.WTS_units.setSystem('metric'); app.flush(100); assert.ok(/^48\.3 mm to /.test(SAY.exec(res())[1]) && / m$/.test(SAY.exec(res())[1]), res().slice(0, 200)); open(); assert.strictEqual(n(res()), 1, 'metric, after the page was left'); W.WTS_units.setSystem('imperial'); app.flush(100); assert.strictEqual(n(res()), 1);
+      // another rate, density or hole leaves it; another string section takes it out, also after a reload
+      app.change('circ_q', '60'); app.flush(700); assert.strictEqual(n(res()), 1); app.change('circ_s1_id', '1.61'); app.flush(700); assert.strictEqual(n(res()), 0, 'typed over'); open(); assert.strictEqual(n(res()), 0); assert.strictEqual(n(report()), 0);
+      app.click('circ_take'); app.flush(700); assert.strictEqual(n(res()), 1, 'taken again'); send(E.S.op.removeString(MS.IN10, 's100').M); app.click('circ_take'); app.flush(700); assert.strictEqual(n(res()), 0, 'a well without one'); open(); assert.strictEqual(n(res()), 0); assert.strictEqual(app.el('circ_inner').value, '');
     },
   },
 ];
