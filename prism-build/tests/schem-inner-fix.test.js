@@ -13,6 +13,7 @@
 //   INV8  True view on a phone with a survey: the string inside keeps its name, whichever string is active (plan 19.10)
 //   INV9  Simple view on a narrow page drawing: the depth range of the string inside keeps both depths and its unit
 //   INV10 the pipe table of the hand-off is marked for the phone rule
+//   INV11 a hang-off above or below the tubing seals nothing: the hand-off asks which way the well flows (re-4)
 //   INV5  the moved hang-off row stays selected, with its grip and its panel
 'use strict';
 const I = require('./_schem-inner.js');
@@ -133,5 +134,17 @@ module.exports = [
   { name: 'INV10 the pipe table of the hand-off is made for a phone too', wp: WP, run(app, assert) {
     go(app, 'schematic'); const W = app.win, p = P(app), src = require('fs').readFileSync(require('path').join(__dirname, '..', '49-calc-schem-ui-well.js'), 'utf8'); assert.ok(/@media \(max-width:480px\)\{#wsb_root \.wsb-wpt :is\(td,th\)\{padding-left:5px;padding-right:5px\}/.test(src));
     p.load(plain(I.models({ S: W.WTS_schem, L: W.WTS_schem_lib }).IN1), 't'); assert.strictEqual((src.match(/cls: 'wsb-wpt'/g) || []).length, 2, 'both tables');
+  } },
+  { name: 'INV11 a hang-off that stands below the end of the tubing holds and seals nothing, and the hand-off asks', wp: WP, opts: false, run(app, assert) {
+    const E = eng(); E.S.FEATURES.velocityTemplate = true; let M = plain(E.L.SAMPLES.a1.build());
+    const line = (t) => { const r = plain(E.C.plan(M, t, { metric: false, sid: M.strings.filter((s) => s.role === 'tubing' && !s.in).map((s) => s.id)[0] })); assert.ok(r.ok, t + ': ' + JSON.stringify(r.errors)); M = r.M2; }, inn = () => M.strings.filter((s) => s.in)[0];
+    ['delete the tubing', 'tubing 3-1/2 9.3 lb/ft to 7600 ft', 'velocity string 1.9 from 1500 ft to 6000 ft'].forEach(line);
+    let x = plain(E.S.innerOf(M, inn().id, null)); assert.strictEqual(x.hang.how, 'sealed'); const row = x.hang.rowId; assert.ok(E.S.wp.exportTo(M).ok, 'inside the tubing: sent without a question');
+    line('tubing to 1000 ft'); x = plain(E.S.innerOf(M, inn().id, null)); assert.deepStrictEqual([x.hang.how, x.hang.rowId, x.hang.md_ft], ['none', row, 1500]);
+    let r = plain(E.S.wp.exportTo(M)); assert.deepStrictEqual([r.ok, r.error.code], [false, 'ASK_FLOW']); assert.ok(/below the end of Tubing at 1,000\.00 ft: it does not hang in it/.test(find(E, M, 'INNER_HANG').map((c) => c.text).join()));
+    // exactly at the end of the tubing is not inside it; just above it is
+    line('tubing to 1500 ft'); assert.strictEqual(plain(E.S.innerOf(M, inn().id, null)).hang.how, 'none'); line('tubing to 1510 ft'); assert.strictEqual(plain(E.S.innerOf(M, inn().id, null)).hang.how, 'sealed');
+    // above the top of the tubing (an old record)
+    const H = plain(I.models(E).IN1); I.string(H, T).top_ft = 400; assert.strictEqual(plain(E.S.innerOf(H, V, null)).hang.how, 'none');
   } },
 ];

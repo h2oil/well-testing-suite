@@ -1142,10 +1142,12 @@
     }
     // two strings, or a string and an item, in one line that names a string inside another one ("velocity string, tubing to 8000 ft", "… with a nipple at 6000 ft"):
     // nothing is guessed and nothing is dropped, the line is given back in two parts. After inside, in, into, within, through and on "the tubing" is the string around
-    // it; coiled tubing after a velocity string is its pipe, unless it has depths of its own. Lines that take a list of names (delete, select …) are not asked
-    var TWO_SKIP = /^(?:delete|remove|erase|pull|retrieve|recover|pooh|trip|take|select|pick|highlight|group|ungroup|duplicate|copy|set|change|make|rename|name|move|raise|lower|replace|swap|exchange|note|title|open|close|extend|lengthen|shorten)\b/i;
+    // it; coiled tubing after a velocity string is its pipe, unless it has depths of its own. Lines that take a list of names (delete, select …) are not asked.
+    // A set line is: "set velocity string and tubing bottom to 7200 ft" gives each string what the line says of both; "set tubing, velocity string bottom to …" is read as a list
+    var TWO_SKIP = /^(?:delete|remove|erase|pull|retrieve|recover|pooh|trip|take|select|pick|highlight|group|ungroup|duplicate|copy|change|make|rename|name|move|raise|lower|replace|swap|exchange|note|title|open|close|extend|lengthen|shorten)\b/i;
     function _twoThings(s, env) {
         if (!_innerOn(env) || TWO_SKIP.test(s)) return null;
+        var set = /^set\s+/i.exec(s); if (set) s = s.slice(set[0].length);
         var masked = s.replace(/"(?:[^"]|"")*"/g, function (x) { return x.replace(/[^\s]/g, '_'); }), names = _innerNames(env), inn = '(?:' + (names.length ? names.join('|') + '|' : '') + INNER_WORDS + ')';
         var outs = _modelStrings(env).filter(function (x) { return !x.in && x.role === 'tubing'; }).map(function (x) { return String(x.name || '').trim(); }).filter(function (n) { return n.length > 1 && !/[",;]/.test(n); }).sort(function (a, b) { return b.length - a.length; }).map(_rx);
         var LEAD = '^(?:(?:run|hang|add|install|insert|put)\\s+)?(?:(?:the|a|an|my|our|new|another)\\s+)*(?:\\d[\\d.,\\/-]*\\s*(?:mm|cm|inch(?:es)?|in|"|#|lbs?\\/ft|ppf|kg\\/m)?\\s+)*', isInn = new RegExp(LEAD + inn + '(?=\\s|,|$)', 'i'), isOut = new RegExp(LEAD + '(?:' + (outs.length ? outs.join('|') + '|' : '') + '(?:(?:production|long|short|work|main)\\s+)?(?:tubing|tbg|string)(?:\\s+string|\\s+\\d{1,2}(?=\\s|$))?|(?:\\S+\\s+){0,2}(?:casing|csg|liner))(?=\\s|,|$)', 'i');
@@ -1154,6 +1156,9 @@
         while ((m = re.exec(masked))) {
             a = s.slice(0, m.index).trim(); b = s.slice(m.index + m[0].length).trim(); re.lastIndex = m.index + m[0].length - 1;
             var bm = masked.slice(m.index + m[0].length), ai = isInn.test(masked.slice(0, m.index)), ao = !ai && isOut.test(masked.slice(0, m.index)), bi = isInn.test(bm), bo = !bi && isOut.test(bm);
+            if (set && !/,/.test(m[0]) && /(?:^|\s)(?:name|note)\s[^,]*$/i.test(masked.slice(0, m.index))) continue;      // "set velocity string name to Siphon and tubing": the words of a text
+            var at = (ai ? isInn : isOut).exec(masked.slice(0, m.index)), bt = (bi ? isInn : isOut).exec(bm), aTail = at ? a.slice(at[0].length).trim() : '', bTail = bt ? b.slice(bt[0].length).trim() : '';
+            if (set && ao && bi && !aTail && _fieldAt(bTail)) return null;      // a list of strings and one field: read as it is
             two = (ai && (bo || (bi && (HAS.test(' ' + bm) || !/^(?:(?:\S+\s+)*?)?(?:coil|ct\b)/i.test(bm))))) || (ao && bi); what = 'string';
             if (!two && ai && /^(?:(?:a|an|the)\s+)?[a-z]/i.test(bm) && !DEPTH_RE0.test(bm)) {      // an item of the catalogue by its whole name
                 var head = bm.replace(/^(?:a|an|the)\s+/i, '').replace(/\s(?:at|to|from|above|below|@)\s.*$|\s[-+\u2212]?\d.*$|,.*$/i, '').trim(), it = head && _hangOf(head) === null && _pickRe(INNER_KINDS, head) === null && !/hang|slip|seal|^(?:bare|pipe|grade|name|size)\b/i.test(head) ? _item(head, env, {}) : { err: 1 }, e = it.err ? null : _L().entry(it.key);
@@ -1163,19 +1168,22 @@
             if (!two) continue;
             a = plain(a); b = plain(b.replace(/[.,\s]+$/, ''));
             // one depth for both, as it was typed: "velocity string and tubing to 8000 ft"
-            if (what === 'string') { d = /\s((?:down\s+)?to\s+\S.*)$/i; if (!HAS.test(' ' + a) && d.test(b)) a += ' ' + d.exec(b)[1]; else if (!HAS.test(' ' + b) && d.test(a)) b += ' ' + d.exec(a)[1]; }
-            var reads = [a, b].every(function (t) { var r0 = _one0(t, env); return !!(r0 && r0.cmd); }); _tvdSeen = [];      // only lines that read are offered
+            if (set && what === 'string' && !aTail && bTail) a += ' ' + bTail.replace(/[.,\s]+$/, ''); else if (set && what === 'string' && aTail && !bTail) b += ' ' + aTail;
+            else if (what === 'string') { d = /\s((?:down\s+)?to\s+\S.*)$/i; if (!HAS.test(' ' + a) && d.test(b)) a += ' ' + d.exec(b)[1]; else if (!HAS.test(' ' + b) && d.test(a)) b += ' ' + d.exec(a)[1]; }
+            if (set) { a = 'set ' + a; if (what === 'string') b = 'set ' + b; }
+            var reads = [a, b].every(function (t) { var r0 = _one0(t, env); if (set && !(r0 && r0.cmd)) r0 = _another(t, env); return !!(r0 && r0.cmd); }); _tvdSeen = [];      // only lines that read are offered
             return _innerErr('UNKNOWN_VERB', (what === 'string' ? 'One string' : 'One item') + ' per line, or a semicolon between them' + (reads ? ': ' + a + '; ' + b : ', each with its own depths') + '.');
         }
         return null;
     }
     // everyday ways to change a string inside another one, said in the form of the grammar; only for a string that is there → the line to read | {err} | null
     function _sayInner(s, env) {
-        var names = _innerNames(env), ss = _modelStrings(env), hs = ss.filter(function (x) { return !!x.in; }), cur = hs.filter(function (x) { return x.id === env.sid; })[0], m, N, LEN = '(\\d[\\d.,]*\\s*' + U_LEN + '?)';
+        var names = _innerNames(env), ss = _modelStrings(env), free = ss.filter(function (x) { return _left(x) && x.role === 'tubing' && /^[^",;]{2,}$/.test(x.name) && !/^(?:tubing|string)$/i.test(x.name); }), hs = ss.filter(function (x) { return !!x.in; }).concat(free), cur = hs.filter(function (x) { return x.id === env.sid; })[0], m, N, LEN = '(\\d[\\d.,]*\\s*' + U_LEN + '?)';
         if (!hs.length || /"/.test(s)) return null;
         if (cur && (m = /^hang\s+(?:it|this|the string)(?:\s+off)?\s+(?:at|from)\s+(.+)$/i.exec(s))) return 'set top of string ' + (ss.indexOf(cur) + 1) + ' to ' + m[1];
+        names = names.concat(free.map(function (x) { return _rx(String(x.name).trim()); }));      // a string whose tubing was removed is changed in the same words
         N = '(?:the\\s+)?(' + (names.length ? names.join('|') + '|' : '') + INNER_WORDS + ')';
-        function rx(t) { m = new RegExp('^' + t.replace('%N', N) + '$', 'i').exec(s); return m && _innerMeant({ strings: ss }, m[1].toLowerCase().replace(/\s+string$/, ''), null, env.sid).length + _innerMeant({ strings: ss }, m[1].toLowerCase(), null, env.sid).length > 0 ? m : null; }
+        function rx(t) { m = new RegExp('^' + t.replace('%N', N) + '$', 'i').exec(s); return m && _innerMeant({ strings: ss }, m[1].toLowerCase().replace(/\s+string$/, ''), null, env.sid).length + _innerMeant({ strings: ss }, m[1].toLowerCase(), null, env.sid).length + free.filter(function (x) { return x.name.toLowerCase() === m[1].toLowerCase(); }).length > 0 ? m : null; }
         if (rx('(?:change|make)\\s+%N\\s+(?:to\\s+(?:be\\s+)?)?(\\d.*)')) return m[1] + (new RegExp('^' + LEN.replace('?)', ')') + '(?:\\s+(?:md|tvd))?$', 'i').test(m[2]) ? ' to ' : ' ') + m[2];
         if (rx('(?:set|change|move|put|make)\\s+(?:the\\s+)?end\\s+of\\s+%N\\s+(?:to|at)\\s+(.+)')) return 'set bottom of ' + m[1] + ' to ' + m[2];
         if ((m = new RegExp('^(?:move|raise|lower|pull|put)\\s+' + N + '\\s+(top|end|bottom)\\s+(.+)$', 'i').exec(s))) return 'move the ' + (/^top$/i.test(m[2]) ? 'top' : 'bottom') + ' of ' + m[1] + ' ' + m[3];
@@ -1301,6 +1309,9 @@
             D[cuts[k].cls] = dv;
         }
         spec = spec.replace(/\s+/g, ' ').trim();
+        // the word tubing that says neither the pipe ("1.9 tubing") nor the string around it (inside, in, on the tubing) is another string: never dropped
+        if (nm && (m = /(?:^|(\S+)\s+)(tubing|tbg)(?=\s|$)/i.exec(spec)) && !(m[1] && /\d|^(?:["#x]|in|inch|inches|mm|cm|ppf|lbs?\/ft|kg\/m|coil(?:ed)?|jointed|pipe|of|as|size)$/i.test(m[1])))
+            return _innerErr('UNKNOWN_VERB', _q(m[2]) + ' was not read in this line about the ' + what + '. One string per line, or a semicolon between them, for example: ' + what + ' to ' + (_metric(env) ? '2100 m; tubing to 2300 m' : '7000 ft; tubing to 7600 ft') + '.');
         // in front of the depth words: "1.9 330-7000 ft", "1.9 330 ft to 7000 ft"
         if ((m = new RegExp('(^|\\s)(' + NUM_ONE + '\\s*' + U_LEN + '?)\\s*-\\s*(' + NUM_ONE + '\\s*' + U_LEN + '?)$', 'i').exec(spec)) && !/\/\d*\s*$/.test(m[3]) && (/[a-z']\s*$/i.test(m[3]) || F.num(m[2]) >= 20) && !D[1] && !D[2]) {
             D[1] = { num: m[2].trim() }; D[2] = { num: m[3].trim() }; spec = spec.slice(0, m.index).trim();
@@ -2538,6 +2549,7 @@
         else if (_fin(a.wt_ppf)) pipe.wt_ppf = a.wt_ppf;
         if (a.grade) pipe.grade = a.grade;
         var sopt = _strOpts(X, a.opts, pipe, sp); if (!sopt) return false;
+        if (sp.name && (!s || sp.name !== s.name) && _hosted(W).length && _nameUsed(X, sp.name, s)) return false;
         function sizeNotes() {
             if (od === null) return;
             if (!spec) X.say('note', 'The size ' + F.sizeName(od) + ' is not in the tubing table: only the outside diameter is set.');
@@ -2588,7 +2600,7 @@
             s = _string(X.W, s.id);
         }
         if (!_fin(a.md)) { if (!differs && !Object.keys(patch).length) X.say('do', s.name + ' already has that pipe.'); X.setSel([s.id]); return true; }
-        if (s.in) { X.setSel([s.id]); return _innerEnd(X, s.id, a.md) && (X.setSel([s.id]), true); }
+        if (s.in || _left(s)) { X.setSel([s.id]); return _innerEnd(X, s.id, a.md) && (X.setSel([s.id]), true); }
         var seal0 = _seals(X, s);
         X.say('do', 'Set the bottom of ' + s.name + ' to ' + F.depth(a.md) + ' (it was at ' + F.depth(bot) + ').');
         if (!X.run(X.S.op.setBottom(X.W, s.id, a.md, X.opt))) return false;
@@ -2758,6 +2770,7 @@
     function _innerAdd(X, a, o, H) {
         var F = X.F, L = X.L, cur = X.cur ? _string(X.W, X.cur) : null, can = _canHold(X).filter(function (x) { return !_left(x); }), kind, hang, top, md = a.md, vs, p, r, sid, equip, name = o.name ? String(o.name).slice(0, 80) : (_innerWord(a.what) ? (a.what === 'coiled tubing' ? 'Coiled tubing' : 'Velocity string') : String(a.typed)), ref, ex = a.what + (a.sizeTxt ? ' ' + a.sizeTxt : '');
         if (!_innerFlag()) return X.fail('UNKNOWN_VERB', 'A new string inside the tubing cannot be added in this version.');
+        if (o.name && _nameUsed(X, name, null)) return false;
         // rule 2: the string it hangs in
         if (!H) H = cur && cur.role === 'tubing' && !_left(cur) ? (cur.in ? _string(X.W, cur.in) : cur) : (can.length === 1 ? can[0] : null);
         if (!H) {
@@ -2870,6 +2883,7 @@
         if (_fin(a.size_in) && !_own(o, 'id') && _fin(s.pipe.od_in) && Math.abs(s.pipe.od_in - p.od_in) <= 0.002) { ['id_in', 'wt_ppf'].forEach(function (k) { if (p[k] === null) delete p[k]; }); if (!o.pipe) delete p.kind; }      // the same size typed again
         Object.keys(p).forEach(function (k) { var x = s.pipe[k], y = p[k]; if (x === y || (y === null && !_fin(x)) || (_fin(x) && _fin(y) && Math.abs(x - y) <= 1e-9)) return; patch.pipe = patch.pipe || {}; patch.pipe[k] = y; });
         if (patch.pipe) { var np = Object.assign({}, s.pipe, patch.pipe), pe = X.L.entry(np.kind); words.push('pipe ' + (_innerSpec(X, np) || 'without a size') + (_fin(np.id_in) ? ', ID ' + F.dia(np.id_in) : '') + (pe && np.kind !== s.pipe.kind ? ' (' + pe.name.toLowerCase() + ')' : '')); }
+        if (o.name && o.name !== s.name && _nameUsed(X, o.name, s)) return false;
         if (o.name && o.name !== s.name) { patch.name = String(o.name).slice(0, 80); words.push('name ' + _q(patch.name)); }
         if (o.kind && o.kind !== s.kind && (o.kind === 'work' || s.kind === 'work')) { patch.kind = o.kind; words.push(o.kind === 'work' ? 'a job string' : 'a string that stays in the well'); }
         if (words.length) { X.say('do', _clip('Change ' + s.name + (s.in ? ' inside ' + _string(X.W, s.in).name : '') + ': ' + words.join('; ') + '.')); if (!X.run(X.S.op.updateString(X.W, sid, patch, X.opt))) return false; did = true; }
@@ -2893,6 +2907,13 @@
         if (!_string(X.W, sid).in && _canHold(X, _string(X.W, sid)).length) X.say('note', s.name + ' stands on its own. To say what it hangs in: ' + s.name.toLowerCase() + ' inside ' + _strWord(X, _canHold(X, _string(X.W, sid))[0]) + '.');
         _innerNews(X, sid, before);
         return true;
+    }
+    // a name is given once: the one check of every line that gives a string of a well with a string inside the tubing its name (st = that string, null = a new one).
+    // Refused → true. Only another spelling of its own name is no other name
+    function _nameUsed(X, name, st) {
+        var n = String(name || '').trim().toLowerCase(), twin = n ? (X.W.strings || []).filter(function (x) { return (!st || x.id !== st.id) && String(x.name || '').trim().toLowerCase() === n; })[0] : null;
+        if (twin) X.fail('BAD_KIND', _clip(_cap(_strWord(X, twin)) + ' is called ' + _q(twin.name) + ' already. Give ' + (st ? st.name : 'the new string') + ' a name of its own.'));
+        return !!twin;
     }
     function _strWord(X, s) { return 'string ' + (X.W.strings.indexOf(s) + 1); }
     // the valves of a host down to md, asked of the engine on a copy without the string that is there
@@ -3207,19 +3228,41 @@
         return X.run(X.S.op.moveTo(X.W, s.id, r.id, a.md, X.opt));
     };
     EXEC.delRef = function (X, a) {
-        var groups = [], other = [], refs = (a.refs || []).slice(), gone = {}, k, R;
-        // a string named in the line goes first; the other names are looked for on the strings that stay
+        var groups = [], other = [], refs = (a.refs || []).slice(), gone = {}, went = [], k, R;
+        // a string named in the line goes first, with its rows; the other names are looked for on the strings that stay
         if (refs.length > 1 && _hosted(X.W).length) {
             refs.forEach(function (q) { var st = q.t === 'name' && !q.str && (q.ord === null || q.ord === undefined) && !_fin(q.at_ft) ? _resolveStringQuiet(X, q.text) : (q.t === 'string' && q.n ? (X.W.strings || [])[q.n - 1] : null); if (st) gone[st.id] = 1; });
         }
+        function hangs(r) { return r.kind === 'hangpack' || r.kind === 'hangslip'; }
+        // the rows a name means on the strings that go (or on those that stay): the best match, {s, rows, rank, weak}. weak = only the hang-off of a string inside,
+        // for a name that does not say so: "the packer" is that one only when there is no other packer
+        function side(q, go) {
+            var best = null;
+            (X.W.strings || []).forEach(function (s) {
+                if (!!gone[s.id] !== go) return;
+                var m = _matchRows(X, s, q.text), D = _rowsOf(X, s), rows = m.rows.filter(function (i) { return !_fin(q.at_ft) || (D[i].top <= q.at_ft + AT_TOL && D[i].bot >= q.at_ft - AT_TOL); });
+                if (!rows.length) return;
+                var h = { s: s, rows: rows, rank: { exact: 3, prefix: 2, fuzzy: 1 }[m.how], weak: !/hang/i.test(q.text) && rows.every(function (i) { return hangs(s.rows[i]); }) };
+                if (!best || (best.weak && !h.weak) || (best.weak === h.weak && h.rank > best.rank)) best = h;
+            });
+            return best;
+        }
+        function goes(s, rows) { went.push(_clip((rows.length === 1 ? _rowName(s, rows[0]) + ' goes with ' : _plural(rows.length, 'row', 'rows') + ' go with ') + s.name + '.')); }
         for (k = 0; k < refs.length; k++) {
-            var c0 = X.cur, W0 = X.W, q0 = refs[k];
-            if (q0.t === 'name' && !q0.str && Object.keys(gone).length && !_resolveStringQuiet(X, q0.text)) {
+            var c0 = X.cur, W0 = X.W, q0 = refs[k], code = q0.t === 'name' && !q0.str && Object.keys(gone).length ? _byCode(X, q0.text + (q0.ord > 0 ? q0.ord : '')) : null;
+            if (code) R = _rowsRef(X, code.s, [code.i], null);              // LN2 is one row of the well as it is now, whatever goes
+            else if (q0.t === 'name' && !q0.str && Object.keys(gone).length && !_resolveStringQuiet(X, q0.text)) {
+                // a name that a string of this line has too: its row goes with it; the same item on a string that stays is a question
+                var hg = side(q0, true), hs = side(q0, false);
+                if (hg && (!hs || (hs.weak && !hg.weak) || (hs.weak === hg.weak && hg.rank > hs.rank))) { goes(hg.s, hg.rows); continue; }
+                if (hg && hs.weak === hg.weak && hg.rank === hs.rank && q0.all) goes(hg.s, hg.rows);      // "all nipples": those that go, and those of the other string
+                else if (hg && hs.weak === hg.weak && hg.rank === hs.rank)
+                    return X.fail('AMBIGUOUS', _clip('Which ' + q0.text + ': the one of ' + hg.s.name + ' goes with it, and ' + hs.s.name + ' has one too (' + _rowName(hs.s, hs.rows[0]) + '). For that one write: the ' + q0.text + ' on ' + _strWord(X, hs.s) + '. Else leave ' + _q(q0.text) + ' out.'), hg.rows.map(function (i) { return hg.s.rows[i].id; }).concat(hs.rows.map(function (i) { return hs.s.rows[i].id; })));
                 X.W = Object.assign({}, W0, { strings: W0.strings.filter(function (x) { return !gone[x.id]; }) }); if (gone[c0]) X.cur = null;
                 R = _resolve(X, q0, { rows: true, many: true, strings: true }); X.W = W0; X.cur = c0;
             } else R = _resolve(X, q0, { rows: true, many: true, strings: true });
             if (!R) return false;
-            if (R.kind === 'rows' && gone[R.s.id]) continue;                 // a row of a string that goes with it
+            if (R.kind === 'rows' && gone[R.s.id]) { goes(R.s, R.idx); continue; }                // a row of a string that goes with it
             if (R.kind === 'rows') { var g = groups.filter(function (x) { return x.s.id === R.s.id; })[0]; if (!g) { g = { s: R.s, ids: [], names: [] }; groups.push(g); } R.ids.forEach(function (id, j) { if (g.ids.indexOf(id) === -1) { g.ids.push(id); g.names.push(_rowName(R.s, R.idx[j])); } }); }
             else other.push(R);
         }
@@ -3232,6 +3275,7 @@
             if (!op) return X.fail('NO_TARGET', 'That cannot be deleted: say a row, a perforation, a plug, a formation, a mark, a line, a string or the open hole.');
             for (var j = 0; j < o.ids.length; j++) { X.say('do', _clip('Delete ' + o.label + '.')); if (!X.run(X.S.op[op](X.W, o.ids[j]))) return false; }
         }
+        went.forEach(function (t) { X.say('note', t); });
         for (k = 0; k < groups.length; k++) {
             var gg = groups[k], s = _string(X.W, gg.s.id);
             X.say('do', _clip(gg.ids.length === 1 ? 'Delete ' + gg.names[0] + ' of ' + s.name + '.' : 'Delete ' + gg.ids.length + ' rows of ' + s.name + ' (' + gg.names.slice(0, 4).join(', ') + (gg.names.length > 4 ? ' \u2026' : '') + ').'));
@@ -3325,7 +3369,7 @@
         if (R && R.casing) return _moveEnd(X, R, a, a.refs[0].t);
         if (R && (R.kind === 'perfs' || R.kind === 'plugs' || (R.kind === 'depth' && R.obj))) return _moveObj(X, R, a);
         if (!_rowsOnly(X, R, 'move')) return false;
-        var s = R.s, F = X.F, q0 = a.refs[0], whole = s.in && (q0.t === 'top' || q0.t === 'bottom') ? q0.t : (R.idx.indexOf(0) !== -1 && _isHang(X, s, 0) ? 'top' : null);
+        var s = R.s, F = X.F, q0 = a.refs[0], whole = (s.in || _left(s)) && (q0.t === 'top' || q0.t === 'bottom') ? q0.t : (R.idx.indexOf(0) !== -1 && _isHang(X, s, 0) ? 'top' : null);
         if (whole && _fin(a.places)) return X.fail('BAD_KIND', whole === 'top' && q0.t !== 'top' ? R.label + ' holds ' + s.name + ', so it is its first row. To hang the string at another depth write: set top of ' + _strWord(X, s) + ' to a depth.' : 'Give a depth or a distance with its unit, for example: move the ' + whole + ' of ' + _strWord(X, s) + (a.places < 0 ? ' up ' : ' down ') + X.F.len(_metric(X.env) ? 10 / 0.3048 : 30) + '.');
         if (_fin(a.places)) {
             var mv = X.S.op.moveBy(X.W, s.id, R.ids, a.places), now = null;
@@ -3501,11 +3545,10 @@
         }
         if (T.kind === 'string') {
             var st = T.s, p = {};
-            if (st.in) { var ri = _innerSet(X, st, a); if (ri !== null) return ri; }
+            if (st.in || _left(st)) { var ri = _innerSet(X, st, a); if (ri !== null) return ri; }
             if (f === 'name') {
                 p.name = String(v).slice(0, 80);
-                var twin = _hosted(W).length ? (W.strings || []).filter(function (x) { return x !== st && String(x.name || '').toLowerCase() === p.name.toLowerCase(); })[0] : null;
-                if (twin) return X.fail('BAD_KIND', _clip(_cap(_strWord(X, twin)) + ' is called ' + _q(twin.name) + ' already. Give ' + st.name + ' a name of its own.'));
+                if (_hosted(W).length && _nameUsed(X, p.name, st)) return false;
             }
             else if (f === 'top' || f === 'depth') {
                 var b0 = _bottom(st), keep = st.role === 'casing' && st.rows.length;
@@ -3822,7 +3865,13 @@
         function specWords(p, met2) { var w = []; if (_fin(p.od_in)) w.push(_zTxt(p.od_in, met2)); if (_fin(p.wt_ppf)) w.push(_wTxt(p.wt_ppf, met2)); return w.join(' '); }
         W.strings.forEach(function (s) {
             var p = s.pipe, plainRun = !s.in && s.rows.length === 1 && _plainRun(s, s.rows[0]), opts = [];      // the run of a string inside the tubing is a line of its own: a size that does not fit must read back
-            if (s.in || s.name !== STR_DEFAULT[s.kind] && !(s.role === 'casing' && s.kind === 'production' && _fin(p.od_in) && s.name === _F().sizeName(p.od_in) + ' casing')) opts.push('name ' + _tTxt(s.name));
+            // two strings of one name (an old record): a name is typed once, so the later one gets a number
+            var nm = s.name, nk = 1, before = W.strings.slice(0, W.strings.indexOf(s));
+            if (s.role === 'tubing' && W.strings.some(function (x) { return !!x.in; }) && before.some(function (x) { return x.name.toLowerCase() === nm.toLowerCase(); })) {
+                do nm = s.name + ' ' + (++nk); while (W.strings.some(function (x) { return x.name.toLowerCase() === nm.toLowerCase(); }));
+                left.push(s.name + ': another string has that name, so this one is described as ' + nm + '.');
+            }
+            if (s.in || nm !== s.name || s.name !== STR_DEFAULT[s.kind] && !(s.role === 'casing' && s.kind === 'production' && _fin(p.od_in) && s.name === _F().sizeName(p.od_in) + ' casing')) opts.push('name ' + _tTxt(nm));
             var tableId = (_fin(p.od_in) && _fin(p.wt_ppf)) ? L.pipeSpec(p.od_in, p.wt_ppf, p.kind === 'liner' ? 'liner' : (s.role === 'casing' ? 'casing' : 'tubing')) : null;
             if (_fin(p.id_in) && !(tableId && tableId.key && !(s.in && p.kind !== 'tubing') && Math.abs(tableId.id_in - p.id_in) <= 1e-9)) opts.push('id ' + _zTxt(p.id_in, met));
             if (p.grade) opts.push('grade ' + _tTxt(p.grade));

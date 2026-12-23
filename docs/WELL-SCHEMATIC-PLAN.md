@@ -1543,3 +1543,17 @@ The rule for the pipe also holds for a run typed as "set … of row N". A stored
 **Also changed**: "the packer" is asked in "below the packer" and in a line about its state too. A hang-off item typed alone on a tubing that holds nothing is a question in wells without `in` as well.
 Read in the code, not changed: Dynamic Kill (`48-calc-wk-dynamic.js`) takes the flow bores of the well model by depth, so a string inside is in its path.
 **Not built**: a check of its own for such a record (it needs a new check code, and the 40 codes are part of the frozen interface).
+
+#### 19.16 L — last findings of the re-check (2026-12-23)
+
+Of the notes above, this block wins. No check code, op name or field was added; wells without `in` draw and calculate as before (INN9). Tests: `schem-inner-words` INY5, INY7, INY11, INY12, `schem-inner-fix` INV11,
+`schem-inner-wp2` INW8, INW9 (the last two go with step 10).
+
+| Finding | What it does now |
+|---|---|
+| re-1 (rest of words-1) | A line that starts with *set* and names two strings is asked too. "set velocity string and tubing bottom to 7200 ft" is given back as "set velocity string bottom to 7200 ft; set tubing bottom to 7200 ft"; "set tubing, velocity string bottom to 8000 ft" (a list and one field) goes on changing both. The word *tubing* in a line about the string inside is its pipe only after a size, a weight or *pipe*, *coiled*, *jointed*; else the line is refused |
+| re-2 (changes words-11) | A name that a string deleted in the same line has goes with that string, and the preview says so. The same item on a string that stays as well ("delete tubing and nipple", "delete velocity string and the nipple") is a **question**, never a guess; the second one took the nipple of the tubing before. "all nipples" takes both. Explicit rule: the hang-off is not "the packer" as long as there is another packer, so "delete velocity string and packer" still takes the production packer and "delete tubing and packer" leaves the hang-off. A code (LN2) is read on the well as it is before the line |
+| re-3 | The card keeps what was left out and the sections it was said of in `circ_inner` (not shown, saved with the page). The sentence stands in the result box while the string sections are still those, so it comes back after a reload and is in the report. Sections are compared, not cleared on a change event: a reload fires those too. Cards saved before this have no such record until the strings are taken again |
+| re-4 | The hang-off holds only when its top is between the top and the end of the host; else `hang.how` is `none` and the hand-off asks. `hang.rowId` still names it |
+| re-5 | One check for a name in use: *set name*, *rename*, a changed or new string inside, and the tubing around it. A record that already holds two strings of one name is described with a number ("Tubing 2"), which is said in `left` |
+| re-6 | `setEnd` treats a string whose tubing was removed as one with `in`; also for *set*, *move*, *extend*, *shorten* and "string to …" |

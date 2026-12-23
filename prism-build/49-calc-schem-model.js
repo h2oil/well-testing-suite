@@ -1363,11 +1363,12 @@
         return _finish(T, [run.id]);
     }
     // the end of a string inside the tubing: what ends it (nipple, short joint, shoe) stays together, so the deepest free run longer than 2.5 joints gives or takes the
-    // length and everything below that run moves with the end; tools above it stay. No such run, or a string on its own: setBottom (plan section 19.16)
+    // length and everything below that run moves with the end; tools above it stay. The same for a string whose tubing was removed (it still starts with its hang-off).
+    // No such run, or any other string on its own: setBottom (plan section 19.16)
     function setEnd(M, sid, md, o) {
         o = o || {};
         var s = _S(M, sid), k = -1, i, r, d;
-        if (!s || !s.in || !_depthOk(md) || !(md > s.top_ft + EPS)) return setBottom(M, sid, md, o);
+        if (!s || !(s.in || (s.role === 'tubing' && s.rows[0] && (s.rows[0].kind === 'hangpack' || s.rows[0].kind === 'hangslip'))) || !_depthOk(md) || !(md > s.top_ft + EPS)) return setBottom(M, sid, md, o);
         for (i = s.rows.length - 1; i >= 0 && k < 0; i--) { r = s.rows[i]; if (_stretch(r) && r.len_ft > 2.5 * (_fin(r.jt_ft) ? r.jt_ft : 31)) k = i; }
         d = md - s.top_ft - s.rows.reduce(function (a, x) { return a + x.len_ft; }, 0);
         if (k < 0 || Math.abs(d) <= EPS) return setBottom(M, sid, md, o);

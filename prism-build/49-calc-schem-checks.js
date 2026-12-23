@@ -335,8 +335,9 @@
     var FIT_RANK = { tooWide: 0, outsideRange: 1, close: 2, partial: 3, noSize: 4, passes: 5 };
     function _inner(P, x) {
         var h = x.host, T = _tub(), first = x.rows[0] || null, a = Math.max(x.top, h.top), b = Math.min(x.bot, h.bot), over = b > a + EPS ? { top_ft: a, bot_ft: b } : null, how = 'none', c;
-        // what holds it: the item at its top. One that is unset holds nothing, and a latch or a seal holds only where the host has something to land in
-        var item = first && (first.r.kind === 'hangpack' || first.r.kind === 'hangslip' || _lands(first) || (first.info.packer && first.info.seals)) ? first : null, holds = !!item && !_isUnset(item) && (!_lands(item) || !!_seatAt(h, (item.top + item.bot) / 2));
+        // what holds it: the item at its top. One that is unset holds nothing, nor does one that stands above the host or below its end, and a latch or a seal
+        // holds only where the host has something to land in
+        var item = first && (first.r.kind === 'hangpack' || first.r.kind === 'hangslip' || _lands(first) || (first.info.packer && first.info.seals)) ? first : null, holds = !!item && !_isUnset(item) && item.top > h.top - EPS && item.top < h.bot - EPS && (!_lands(item) || !!_seatAt(h, (item.top + item.bot) / 2));
         if (holds) how = item.r.kind === 'hangslip' ? 'open' : 'sealed';
         else if (Math.abs(x.top - h.top) <= EPS) how = 'wellhead';
         var perf = null;

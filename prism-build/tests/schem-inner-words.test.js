@@ -7,10 +7,12 @@
 //   INY4  pipe: an inside diameter as wide as the pipe is refused; another weight, size or kind of pipe never keeps the old inside diameter (words-5, -8, -17)
 //   INY5  "the tubing" is never the string inside it, whatever that one is called and also when the tubing is gone; a name is given once (words-6, -7, -16)
 //   INY6  every line a refusal offers is a line that works (words-9)
-//   INY7  one delete line with a string and a row, from either tab (words-11)
+//   INY7  one delete line with a string and a row, from either tab: the row of a string that goes goes with it, a name on both sides is a question (words-11, re-2)
 //   INY8  misspelled names in every verb are a question; the new name of a rename line is kept (words-12)
 //   INY9  the everyday ways to change the string; a string that is there is never "not in this schematic" (words-13)
 //   INY10 set, duplicate and select name the string of the row; a hang-off item on the tubing (words-14, -15)
+//   INY11 a set line that names two strings: both parts are given back, or both are changed; the word tubing is never dropped (re-1)
+//   INY12 the string whose tubing was removed: its end items stay together in every way of saying it (re-6)
 'use strict';
 const B = require('./_schem-inner-base.js');
 const { plain, canon, freeze } = require('./_schem-env.js');
@@ -90,6 +92,12 @@ module.exports = [
     const W = well([ONE]), same = plain(W); str(same, V).name = T; const id = W.strings.filter((s) => s.in)[0].id;
     ['Tubing', null].forEach(() => { R = plain(eng().C.plan(freeze(same), 'delete the tubing', { metric: false, sid: id })); assert.ok(R.ok, said(R)); assert.deepStrictEqual(R.M2.strings.filter((s) => s.role === 'tubing').map((s) => s.id), [id], 'the tubing around it went'); });
     R = plain(eng().C.plan(freeze(same), 'set tubing grade to N80', { metric: false, sid: id })); assert.strictEqual(R.M2.strings.filter((s) => s.id === id)[0].pipe.grade, ''); R = run(W, 'rename velocity string to Tubing'); assert.strictEqual(R.code, 'BAD_KIND'); assert.ok(/String 5 is called "Tubing" already/.test(said(R)));
+    // one check wherever a name is typed: a change, a new string, the tubing itself (re-5); its own name in another spelling is no other name
+    [[W, 'velocity string to 7200 ft, name Tubing', 'String 5 is called "Tubing" already. Give Velocity string a name of its own.'], [W, 'new velocity string 1.9 from 7100 ft to 7500 ft, name tubing', 'String 5 is called "Tubing" already. Give the new string a name of its own.'],
+      [well(), 'velocity string 1.9 from 330 ft to 7000 ft, name Tubing', 'String 5 is called "Tubing" already. Give the new string a name of its own.'], [W, 'tubing to 7600 ft, name Velocity string', 'String 6 is called "Velocity string" already. Give Tubing a name of its own.']]
+      .forEach(([M, t, x]) => [null, V].forEach((on) => { if (on && !str(M, on)) return; const Q = run(M, t, on); assert.strictEqual(Q.code, 'BAD_KIND', t); assert.strictEqual(said(Q), x, t); }));
+    assert.ok(run(W, 'velocity string to 7200 ft, name VELOCITY string').ok && run(W, 'velocity string to 7200 ft, name Siphon').ok);
+    { const D = plain(eng().C.describe(same, {})), lines = JSON.stringify(D); assert.ok(/name Tubing 2/.test(lines) && /described as Tubing 2/.test(lines), 'a record with two of one name still reads back'); }
     R = run(well(['velocity string 1.9 inside string 5 from 460 ft to 8000 ft'], 'e5'), 'delete the tubing'); assert.strictEqual(R.code, 'NO_TARGET'); assert.ok(/Say which one: Long string.*Short string/.test(said(R)), said(R));
   } },
   { name: 'INY6 every line a refusal offers is a line that works', wp: WP, opts: false, run(app, assert) {
@@ -100,7 +108,15 @@ module.exports = [
   } },
   { name: 'INY7 a string and a row in one delete line', wp: WP, opts: false, run(app, assert) {
     const W = well([ONE]), left = (R) => str(R.M2, T).rows.map((r) => r.kind);
-    [V, T].forEach((on) => ['delete velocity string and packer', 'delete the packer and the velocity string', 'delete velocity string and the nipple'].forEach((t) => { const R = run(W, t, on); assert.ok(R.ok, t + ': ' + said(R)); assert.ok(!str(R.M2, V), t); assert.ok(!left(R).includes(/nipple/.test(t) ? 'nipple' : 'packer'), t + ': the one of the tubing'); assert.ok(left(R).includes(/nipple/.test(t) ? 'packer' : 'nipple')); }));
+    [V, T].forEach((on) => ['delete velocity string and packer', 'delete the packer and the velocity string'].forEach((t) => { const R = run(W, t, on); assert.ok(R.ok, t + ': ' + said(R)); assert.ok(!str(R.M2, V), t); assert.ok(!left(R).includes(/nipple/.test(t) ? 'nipple' : 'packer'), t + ': the one of the tubing'); assert.ok(left(R).includes('nipple')); }));
+    // a row of the tubing that goes: it goes with it, and the velocity string keeps its hang-off; said in the preview
+    [V, T].forEach((on) => [['delete tubing and packer', 'Production packer (row 6)'], ['delete the packer and the tubing', 'Production packer (row 6)'], ['delete tubing and LN1', 'Landing nipple (row 8)'], ['delete tubing and the valve', 'Subsurface valve (tubing-retrievable) (row 2)']].forEach(([t, x]) => {
+      const R = run(W, t, on); assert.ok(R.ok, t + ': ' + said(R)); assert.ok(!str(R.M2, T), t); assert.strictEqual(canon(str(R.M2, V).rows), canon(str(W, V).rows), t + ': the velocity string keeps its rows'); assert.ok(said(R).includes(x + ' goes with Tubing.'), said(R)); assert.ok(!/Delete (?:Hang|Landing)/.test(said(R)), said(R)); }));
+    // on both: a question, and what it offers works; a code is one row of the well, whatever goes
+    [V, T].forEach((on) => [['delete tubing and nipple', T, V, 6], ['delete nipple and tubing', T, V, 6], ['delete velocity string and the nipple', V, T, 5]].forEach(([t, go, stay, n]) => {
+      let R = run(W, t, on); assert.strictEqual(R.code, 'AMBIGUOUS', t); assert.ok(said(R).includes('the one of ' + go + ' goes with it, and ' + stay + ' has one too'), said(R)); assert.ok(said(R).includes('write: the nipple on string ' + n + '.'), said(R));
+      R = run(W, t.replace(/(?:the )?nipple/, 'the nipple on string ' + n), on); assert.ok(R.ok, said(R)); assert.ok(!str(R.M2, go) && !/nipple/.test(kinds(str(R.M2, stay))), t); }));
+    [V, T].forEach((on) => { let R = run(W, 'delete tubing and LN2', on); assert.ok(R.ok && !str(R.M2, T) && !/nipple/.test(kinds(str(R.M2, V))), said(R)); R = run(W, 'delete velocity string and all nipples', on); assert.ok(R.ok && !str(R.M2, V) && !/nipple/.test(kinds(str(R.M2, T))), said(R)); });
     let R = run(W, 'delete velocity string and row 3', V); assert.ok(R.ok && !str(R.M2, V)); assert.strictEqual(canon(str(R.M2, T)), canon(str(W, T)), 'row 3 went with its string'); R = run(W, 'delete velocity string and banana', V); assert.strictEqual(R.code, 'NO_TARGET'); assert.ok(/banana/.test(said(R)));
   } },
   { name: 'INY8 misspelled names are a question in every verb', wp: WP, opts: false, run(app, assert) {
@@ -123,5 +139,26 @@ module.exports = [
     assert.ok(!/ of Tubing/.test(run(A, 'set the nipple bore to 1.5 in').lines.filter((l) => l.kind === 'do')[0].text), 'a well without one reads as before');
     let R = run(W, 'hang-off packer at 400 ft', T); assert.strictEqual(R.code, 'BAD_KIND'); assert.ok(/To move the one of Velocity string write: velocity string from 400 ft\./.test(said(R)), said(R)); R = run(W, 'velocity string from 400 ft', T); near(assert, str(R.M2, V).top_ft, 400, 'the line offered'); assert.ok(run(W, 'hang-off packer on the tubing at 400 ft', T).ok, 'said in full');
     R = run(A, 'hang-off tool at 400 ft'); assert.ok(R.ok && R.ask && /holds a string inside the tubing/.test(said(R)), said(R));
+  } },
+  { name: 'INY11 a set line that names two strings changes both or is given back in two parts; tubing is never dropped', wp: WP, opts: false, run(app, assert) {
+    const W = well([ONE]), X1 = 'One string per line, or a semicolon between them: ', both = (R, a, b) => { near(assert, bot(str(R.M2, V)), a, 'velocity string'); near(assert, bot(str(R.M2, T)), b, 'tubing'); };
+    [['set velocity string and tubing to 8000 ft', 'set velocity string to 8000 ft; set tubing to 8000 ft', 8000, 8000], ['set velocity string, tubing bottom to 8000 ft', 'set velocity string bottom to 8000 ft; set tubing bottom to 8000 ft', 8000, 8000], ['set velocity string and tubing bottom to 7700 ft', 'set velocity string bottom to 7700 ft; set tubing bottom to 7700 ft', 7700, 7700],
+      ['set velocity string top to 400 ft, tubing to 8000 ft', 'set velocity string top to 400 ft; set tubing to 8000 ft', 7000, 8000], ['set the velocity string to 8000 ft and the tubing', 'set velocity string to 8000 ft; set tubing to 8000 ft', 8000, 8000], ['set tubing bottom to 8000 ft and velocity string bottom to 7200 ft', 'set tubing bottom to 8000 ft; set velocity string bottom to 7200 ft', 7200, 8000],
+      ['set velocity string and tubing grade to N80', 'set velocity string grade to N80; set tubing grade to N80', 7000, 7600], ['set velocity string and tubing top to 400 ft', 'set velocity string top to 400 ft; set tubing top to 400 ft']]
+      .forEach(([t, two, a, b]) => [V, T].forEach((on) => [[0, 0], [1, 0], [0, 1], [1, 1]].forEach(([m, dc]) => { let R = run(W, t, on, m, dc); assert.ok(!R.ok && !R.lines.some((l) => l.kind === 'do'), t + ': ' + said(R)); assert.strictEqual(said(R), dc ? comma(X1 + two + '.') : X1 + two + '.', t);
+        if (a) { R = run(W, two, on, m, dc); assert.ok(R.ok, two + ': ' + said(R)); both(R, a, b); } })));
+    [V, T].forEach((on) => { let R = run(W, 'set tubing, velocity string bottom to 8000 ft', on); assert.ok(R.ok, said(R)); both(R, 8000, 8000); R = run(W, 'set velocity string to 7200 ft, nipple at 6000 ft', on); assert.strictEqual(said(R), 'One item per line, or a semicolon between them: set velocity string to 7200 ft; nipple at 6000 ft.');
+      ['velocity string tubing to 8000 ft', 'set velocity string tubing to 8000 ft'].forEach((t) => { R = run(W, t, on); assert.strictEqual(R.code, 'UNKNOWN_VERB', t); assert.ok(/^"tubing" was not read in this line about the velocity string\./.test(said(R)), said(R)); });
+      // the pipe, the string around it and a name with "and" are no second string
+      ['set velocity string 1.9 tubing to 7200 ft', 'set velocity string in the tubing to 7200 ft', 'set velocity string to 7200 ft on the tubing', 'velocity string pipe tubing to 7200 ft', 'set velocity string to 7200 ft'].forEach((t) => { R = run(W, t, on); assert.ok(R.ok, t + ': ' + said(R)); both(R, 7200, 7600); });
+      R = run(W, 'set velocity string name to Siphon and Tubing', on); assert.ok(R.ok && str(R.M2, 'Siphon and Tubing'), said(R)); });
+  } },
+  { name: 'INY12 a string whose tubing was removed keeps its nipple, its short joint and its shoe together at its end', wp: WP, opts: false, run(app, assert) {
+    const W = well([ONE]), L = well([ONE, 'delete the tubing']), tail = (s) => s.rows.slice(-3).map((r) => r.len_ft);
+    [['velocity string to 7200 ft', 7200], ['set velocity string to 7200 ft', 7200], ['set velocity string bottom to 7200 ft', 7200], ['set bottom of the velocity string to 7200 ft', 7200], ['set end of the velocity string to 7200 ft', 7200], ['move the bottom of the velocity string to 7200 ft', 7200], ['string to 7200 ft', 7200], ['extend the velocity string 200 ft', 7200], ['shorten the velocity string by 200 ft', 6800], ['raise the bottom of the velocity string 200 ft', 6800]]
+      .forEach(([t, want]) => [[0, 0], [1, 1]].forEach(([m, dc]) => { const R = run(L, t, V, m, dc); assert.ok(R.ok, t + ': ' + said(R)); const s = str(R.M2, V); near(assert, s.top_ft, 330, t); near(assert, bot(s), want, t); assert.strictEqual(kinds(s), TPL, t); assert.deepStrictEqual(tail(s), tail(str(W, V)), t + ': what ends it stays together'); assert.strictEqual(R.M2.strings.filter((x) => x.role === 'tubing').length, 1, t); }));
+    const R = run(L, 'velocity string to 7200 ft', V), D = eng().S.depths(freeze(R.M2)).byString[str(R.M2, V).id].rows; near(assert, D[2].top, 7165, 'the nipple as with the tubing there'); near(assert, D[4].top, 7198, 'the shoe');
+    // the same step of the page; a tubing of its own goes on with setBottom
+    const S = eng().S, r = plain(S.op.setEnd(freeze(L), str(L, V).id, 7200, {})); assert.ok(r.ok); assert.deepStrictEqual(tail(str(r.M, V)), tail(str(W, V))); const A = well(), id = str(A, T).id; assert.strictEqual(canon(plain(S.op.setEnd(freeze(A), id, 8000, {})).M), canon(plain(S.op.setBottom(freeze(A), id, 8000, {})).M));
   } },
 ];
