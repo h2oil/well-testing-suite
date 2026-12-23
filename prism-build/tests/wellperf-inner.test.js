@@ -6,6 +6,8 @@
 //   IR4  the annulus path (Well Performance, worst-case discharge, dynamic kill) runs around the tubing, not around the string inside it
 //   IR5  gas lift is refused everywhere; an ESP is refused only where the string reaches the pump
 //   IR6  readers of "the tubing": annulus limits, bending in the path plan, the column volume, the bore of the correlation range, heat, the drawing
+//   IR8  every other reader takes the flow path by depth: a string hung in the tubing gives the numbers of the same bores written end to end (solve, loading and
+//        erosion, shut-in, tuning, lift table, envelope, forecast, all wells, Well Dynamics); a restriction is checked against the bore with the flow
 //   IR7  the mark is kept in the well model and in the strings table until the row becomes another pipe
 'use strict';
 
@@ -154,6 +156,37 @@ module.exports = [
       app.hook.nav('home'); app.flush(20); app.hook.nav('wellperf'); app.flush(50); const cell = (i, c) => app.win.document.getElementById('wp_tbl_strings').querySelectorAll('tbody tr')[i].querySelector('[data-c="' + c + '"]');
       const set = (i, c, v) => { const e = cell(i, c); e.value = String(v); app.fire(e, 'input'); app.fire(e, 'change'); app.flush(400); };
       set(n, 'topMd', bot - 40); assert.strictEqual(plain(Mm.read().well.strings)[n].topMd, bot - 40); assert.strictEqual(now()[n], true, 'another depth'); set(n, 'od', 1.315); assert.strictEqual(now()[n], false, 'another pipe');
+    },
+  },
+  {
+    name: 'IR8 loading, erosion, shut-in, tuning, lift table, envelope, forecast, all wells and Well Dynamics give the numbers of the same bores end to end',
+    wp: WP, timeoutMs: 120000,
+    run(app, assert) {
+      const W = app.win, SY = W.WTS_wp_system, near = (a, b, at) => {       // the same tree, numbers to 1e-9; labels and row numbers of the strings may differ
+        if (typeof a === 'number' && typeof b === 'number') { assert.ok(Math.abs(a - b) <= 1e-9 * Math.max(1, Math.abs(a), Math.abs(b)), at + ': ' + a + ' / ' + b); return; }
+        if (a && b && typeof a === 'object' && typeof b === 'object') { assert.deepStrictEqual(Object.keys(a), Object.keys(b), at); Object.keys(a).forEach((k) => { if (!/^(idx|label|strings|warnings|evals)$/.test(k)) near(a[k], b[k], at + '.' + k); }); return; }
+        assert.strictEqual(a, b, at);
+      };
+      [['oilWell', 300, 7700], ['gasWell', 400, 9000]].forEach(([w, top, bot]) => {
+        const oil = w === 'oilWell', P = pair(F.FIX[w]), hung = clone(P.a), flat = clone(P.a), tub = P.a.well.strings.filter((s) => s.kind === 'tubing').sort((x, y) => x.topMd - y.topMd), cas = P.a.well.strings.filter((s) => s.kind !== 'tubing');
+        hung.well.strings.push(t(1.9, 1.61, top, bot));
+        flat.well.strings = [].concat(...tub.map((s) => [[s.topMd, Math.min(s.botMd, top)], [Math.max(s.topMd, bot), s.botMd]].filter(([a, b]) => b > a).map(([a, b]) => Object.assign(clone(s), { topMd: a, botMd: b }))), tub.map((s) => [Math.max(s.topMd, top), Math.min(s.botMd, bot)]).filter(([a, b]) => b > a).map(([a, b]) => t(1.9, 1.61, a, b)), cas);       // cut at the joints of the tubing: the same steps
+        const A = app.toWin(hung), B = app.toWin(flat), INN = (M) => Array.from(W.WTS_wp_well.innerTubing(M.well.strings)).length; assert.deepStrictEqual([INN(A), INN(B)], [1, 0], w);
+        const both = (n, f, pick) => { const a = plain(f(A)), b = plain(f(B)); assert.ok(a.ok !== false, w + ' ' + n + ' ' + JSON.stringify(a.errors || a.code)); near(pick ? pick(a) : a, pick ? pick(b) : b, w + ' ' + n); return a; };
+        const r = both('solve', (M) => SY.solve(M), (x) => [x.op, x.rates, x.qs, x.traverse.profile.map((y) => [y.md, y.p, y.vm, y.hl]), x.loading && [x.loading.margin, x.loading.qc, x.loading.md], x.erosion]);
+        assert.ok(r.op.q < plain(SY.solve(app.toWin(P.a))).op.q * 0.999, w + ': the string changes the rate, so the comparison sees it');
+        both('shut-in', (M) => SY.shutIn(M));
+        const test = Object.assign(clone(F.FIX.test1), oil ? { q_o: r.rates.qo * 0.8, q_w: r.rates.qw * 0.8, q_g: r.rates.qg * 0.8 } : { q_o: 100, q_w: 100, q_g: r.op.q * 0.8, thp_psig: 800 });
+        both('tuning', (M) => W.WTS_wp_match.tune(M, app.toWin([test]), 'bb', { scan: false, profiles: false }), (x) => [x.mult, x.rows]);
+        both('lift table', (M) => W.WTS_wp_export.liftTable(M, app.toWin(oil ? { flo: { type: 'OIL', values: [200, 500] }, thp: [150, 300], wfr: { type: 'WCT', values: [0.3] }, gfr: { type: 'GOR', values: [0.6] }, alq: { type: '', values: [0] } }
+          : { flo: { type: 'GAS', values: [2000, 4000] }, thp: [500, 800], wfr: { type: 'WGR', values: [0.005] }, gfr: { type: 'OGR', values: [0] }, alq: { type: '', values: [0] } })), (x) => [x.status, x.bhp]);
+        both('envelope', (M) => run(W.WTS_wp_envelope.job(M)), (x) => [x.window, x.curve.map((y) => [y.q, y.thp, y.pwf])]);
+        both('forecast', (M) => run(W.WTS_wp_forecast.job(M, app.toWin({ mode: 'steps', steps: [hung.res.pr, hung.res.pr * 0.97] }))), (x) => x.rows.map((y) => [y.q, y.pwf]));
+        both('all wells', (M) => run(W.WTS_wp_batch.job(app.toWin({ wells: [{ id: 'w', name: 'W', keys: W.WTS_wp_batch.storedFrom(M) }] }))), (x) => x.rows.map((y) => [y.status, y.q, y.pwf, y.loadingMargin]));
+        both('Well Dynamics', (M) => { const s = W.WTS_wd_engine.create(M, { cells: 40 }); if (!s.ok) return s; for (let i = 0; i < 3; i++) s.step(10); return { bores: s.grid.cells.map((c) => [c.md0, c.md1, c.id]), top: s.state.surface, bottom: s.state.bottom }; });
+        const chk = (M, id) => { const m = clone(M); m.well.restrictions = [{ kind: 'nipple', md: 5000, id, k: null, label: 'N' }]; return plain(W.WTS_wp_check(app.toWin(m))).items.filter((x) => x.code === 'RESTR_ID').length; };
+        assert.deepStrictEqual([chk(hung, 1.5), chk(hung, 2.0), chk(P.a, 2.0)], [0, 1, 0], w + ': a nipple wider than the inner string is said');
+      });
     },
   },
 ];

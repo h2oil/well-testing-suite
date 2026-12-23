@@ -1336,7 +1336,7 @@
             cas.forEach(function (c) { if (+t.od > +c.id + 1e-6 && +t.topMd < +c.botMd && +t.botMd > +c.topMd) add('STRING_FIT', 'warn', 'wp_strings', 'Tubing OD ' + _f(+t.od, 3) + ' in does not fit inside the casing ID ' + _f(+c.id, 3) + ' in where they overlap.'); });
         });
         (Array.isArray(well.restrictions) ? well.restrictions : []).forEach(function (rr) {
-            var md = +rr.md, host = strs.filter(function (s) { return md >= +s.topMd && md <= +s.botMd; })[0];
+            var md = +rr.md, at = strs.filter(function (s) { return md >= +s.topMd && md <= +s.botMd; }), host = _hasInner(M) ? at.sort(function (x, y) { return x.id - y.id; })[0] : at[0];       // with a string inside the tubing the flow is in the smaller bore
             if (!host) add('RESTR_OUT', 'warn', 'wp_restr', 'A restriction at MD ' + _f(md, 0) + ' ft is outside every string.');
             else if (+rr.id >= +host.id) add('RESTR_ID', 'warn', 'wp_restr', 'A restriction at MD ' + _f(md, 0) + ' ft is not smaller than its string ID.');
         });
