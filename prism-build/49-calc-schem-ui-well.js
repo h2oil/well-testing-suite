@@ -690,7 +690,7 @@
         if (hd >= 0) {
             out.header = true; uMd = unitOf(cells[hd].c[col.md]); uTvd = col.tvd >= 0 ? unitOf(cells[hd].c[col.tvd]) : null;
             if (hd > 0) out.notes.push(hd === 1 ? 'One line above the headings was left out.' : hd + ' lines above the headings were left out.');
-            [col.md].concat(col.tvd >= 0 ? [col.tvd] : []).forEach(function (q) { if (oddUnit(cells[hd].c[q])) out.issues.push('The unit in the heading \u201c' + String(cells[hd].c[q]).slice(0, 40) + '\u201d is not metres or feet: give the depths in m or ft.'); });
+            [col.md].concat(col.tvd >= 0 ? [col.tvd] : []).forEach(function (q) { if (oddUnit(cells[hd].c[q])) out.issues.push('The unit in the heading \u201c' + String(cells[hd].c[q]).slice(0, 40) + '\u201d is not one of a depth: give the depths in ' + (o.metric ? 'metres' : 'feet or metres') + '.'); });
             kInc = angle(cells[hd].c[col.inc]); kAzi = col.azi >= 0 ? angle(cells[hd].c[col.azi]) : 1;
             if (kInc === null || kAzi === null) out.issues.push('The unit in the heading \u201c' + String(cells[hd].c[kInc === null ? col.inc : col.azi]).slice(0, 40) + '\u201d is not degrees: give the angles in degrees.');
             if (out.issues.length) return out;
@@ -700,7 +700,7 @@
             cells = cells.slice(1);
             // a units line under the headings
             if (cells.length && cells[0].c.every(function (x) { return !/\d/.test(x); })) { var ur = d === 'space' ? cells[0].c.join(' ').split(/\s+/) : cells[0].c, u2 = F.unitWord(String(ur[col.md] || '').replace(/[()\[\]]/g, '')); if (u2 && u2.cat === 'length') { uMd = uMd || u2; uTvd = uTvd || u2; }
-                else if (!uMd && oddUnit('(' + String(ur[col.md] || '').replace(/[()\[\]]/g, '') + ')')) out.issues.push('The unit \u201c' + String(ur[col.md]).slice(0, 20) + '\u201d under the heading is not metres or feet: give the depths in m or ft.');
+                else if (!uMd && oddUnit('(' + String(ur[col.md] || '').replace(/[()\[\]]/g, '') + ')')) out.issues.push('The unit \u201c' + String(ur[col.md]).slice(0, 20) + '\u201d under the heading is not one of a depth: give the depths in ' + (o.metric ? 'metres' : 'feet or metres') + '.');
                 var a1 = angle(ur[col.inc] || ''), a2 = col.azi >= 0 ? angle(ur[col.azi] || '') : 1;
                 if (a1 === null || a2 === null) out.issues.push('The unit under the heading of an angle is not degrees: give the angles in degrees.');
                 else { if ((a1 !== 1 && kInc === 1) || (a2 !== 1 && kAzi === 1)) out.notes.push('Angles in radians were turned into degrees.'); if (a1 !== 1) kInc = a1; if (a2 !== 1) kAzi = a2; }
@@ -713,7 +713,7 @@
             if (up && (up.c.filter(function (x) { return x !== ''; }).length > 1 || /\b(?:tvd|vertical|course|length|depth|md|inc|incl|inclination|azi|azimuth|north|east|dog ?leg|rad)\b/i.test(upT))) {
                 var hc = (SEP ? [up.c] : headings(upT)).map(function (c) { return c.map(name); }), has = function (key) { return hc.some(function (c) { return c.some(function (x) { return HD[key].test(x); }); }); };
                 var miss = [has('md') ? '' : 'measured depth', has('inc') ? '' : 'inclination'].filter(Boolean);
-                out.issues.push('The headings \u201c' + upT.replace(/\s+/g, ' ').slice(0, 80) + '\u201d name no column for the ' + (miss.join(' and the ') || 'measured depth') + '. A survey needs measured depth, inclination and azimuth' + (has('tvd') || /length/i.test(upT) ? ': true vertical depths and course lengths cannot stand in for the measured depth' : '') + '. Head the columns MD (m), Inc, Azi.');
+                out.issues.push('The headings \u201c' + upT.replace(/\s+/g, ' ').slice(0, 80) + '\u201d name no column for the ' + (miss.join(' and the ') || 'measured depth') + '. A survey needs measured depth, inclination and azimuth' + (has('tvd') || /length/i.test(upT) ? ': true vertical depths and course lengths cannot stand in for the measured depth' : '') + '. Head the columns MD (' + (o.metric ? 'm' : 'ft') + '), Inc, Azi.');
                 return out;
             }
             while (cells.length && !/\d/.test(cells[0].c.join(''))) cells.shift();

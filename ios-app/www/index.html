@@ -131196,7 +131196,7 @@ var buildup = {
 function rt(n, s) { return { sel: s, n: n, at: 'right' }; }
 function sw(id, view, target, alt, caption, args, more, co, mask) { var o = { id: id, view: view, target: target, alt: alt, caption: caption, setup: [{ action: 'schemWell', args: args }].concat(more || []) }; if (co) o.callouts = co; if (mask) o.mask = mask; return o; }
 var schematic = {
-  route: 'schematic', reviewed: 'v6.0', reviewedSrc: 'e39d7ed0', units: 'dual',
+  route: 'schematic', reviewed: 'v6.0', reviewedSrc: '4d4c0ee9', units: 'dual',
   keywords: ['well schematic', 'wellbore diagram', 'completion', 'casing', 'tubing', 'tally', 'packer', 'nipple', 'test string', 'assembly', 'serial number', 'QR code',
   'velocity string', 'siphon string', 'coiled tubing', 'inner string', 'hang-off'],
   purpose: 'Draws a well to depth from its casing, strings and tools, with a [[glossary#tally|tally]], checks, a drawing sheet and assembly records.',
@@ -172604,8 +172604,9 @@ Object.assign(H,{onShow:fill,renderBook,print,printRun:run,printItems:items,book
     function _nameErr(t, src, what) {
         var s = _clean(src), at = s.toLowerCase().lastIndexOf(t.toLowerCase()), q = '"' + t.replace(/"/g, '""') + '"', line = at < 0 ? '' : s.slice(0, at) + q + s.slice(at + t.length), out;
         var fm = what === 'formation' ? /^formation(?: top)?\s+(\D.*?)\s+(\d{3,}[\d.,]*(?:\s*(?:m|ft|metres?|meters?|feet))?)\s+(?:to\s+)?(?:(?:at|from|@)\s+)?(\d.*)$/i.exec(s) : null;
+        var two = _twoLayers(t, s, at, what);
         out = _err('AMBIGUOUS', 'Is ' + _q(t) + ' the whole name of the ' + what + '? It holds a depth, or a word that goes with one (at, to, from ...).' + (fm && parseFloat(fm[2]) < parseFloat(fm[3]) && !/\s(?:at|to|from)$/i.test(fm[1]) ? ' For a top and a base write: formation ' + fm[1] + ' from ' + fm[2].trim() + ' to ' + fm[3] + '.' : '') +
-                   _twoLayers(t, s, at, what) + (line && line.length < 120 && !/[<>]/.test(line) ? ' If it is the name, put it in quote marks: ' + line + '.' : ' If it is the name, put it in quote marks.'));
+                   two + (two && line.length + two.length > 130 ? '' : line && line.length < 120 && !/[<>]/.test(line) ? ' If it is the name, put it in quote marks: ' + line + '.' : ' If it is the name, put it in quote marks.'));
         out.err.name = true;
         return out;
     }
@@ -176445,7 +176446,7 @@ Object.assign(H,{onShow:fill,renderBook,print,printRun:run,printItems:items,book
     // a text value: quoted when it holds anything a line would read as more than text
     function _tTxt(t, layer) {
         t = String(t == null ? '' : t);
-        if (t === '' || _nameAsk(t, layer ? 'layer' : 'name') || /^["\s]|[;,]|\sthen\s|\s$|[.!?]$|^#|\s(?:at|to|from|on|of|above|below)\s|"|^[\d.,-]/i.test(t)) return '"' + t.replace(/"/g, '""') + '"';
+        if (t === '' || _nameAsk(t, layer ? 'layer' : 'name') || (layer && /^tops?[\s:]|:$/i.test(t)) || /^["\s]|[;,]|\sthen\s|\s$|[.!?]$|^#|\s(?:at|to|from|on|of|above|below)\s|"|^[\d.,-]/i.test(t)) return '"' + t.replace(/"/g, '""') + '"';
         return t;
     }
     var KIND_PHRASE = { conductor: 'conductor', surface: 'surface casing', intermediate: 'intermediate casing', production: 'production casing', liner: 'liner', tieback: 'tie-back', slotted: 'slotted liner' };
@@ -176936,7 +176937,7 @@ Object.assign(H,{onShow:fill,renderBook,print,printRun:run,printItems:items,book
                 });
                 if (!why && !sure) why = 'it has no unit';
             }
-            if (why) { h.key = 'skip'; h.said = true; out.notes.push(_clip('The column ' + _q(h.src || 'weight') + ' was left out: ' + why + '. A row takes a weight per foot or metre: head the column Weight (lb/ft) or Weight (kg/m).')); }
+            if (why) { h.key = 'skip'; h.said = true; out.notes.push(_clip('The column ' + _q(h.src || 'weight') + ' was left out: ' + why + (_metric(env) ? '. A row takes a weight per metre: head the column Weight (kg/m).' : '. A row takes a weight per foot: head the column Weight (lb/ft).'))); }
         });
         _oneOfEach(heads, out);
         if (out.issues.length) return out;
@@ -176963,7 +176964,7 @@ Object.assign(H,{onShow:fill,renderBook,print,printRun:run,printItems:items,book
             else { h.key = 'skip'; h.said = true; out.notes.push('The column ' + _q(h.src) + ' was left out: its unit is not one of a ' + (k === 'od' || k === 'id' ? 'size' : 'depth') + '.'); }
         });
         used = heads.map(function (h) { return h.key; });
-        if (badU) { out.issues.push({ row: 0, code: 'BAD_UNIT', text: 'The unit in the heading ' + _q(badU.src) + ' is not one of a length. Give the lengths in m, ft, mm, cm or in, and write the unit in the heading.' }); return out; }
+        if (badU) { out.issues.push({ row: 0, code: 'BAD_UNIT', text: 'The unit in the heading ' + _q(badU.src) + ' is not one of a length. Give the lengths in ' + _mft(env) + ', and write the unit in the heading.' }); return out; }
         if (used.indexOf('len') === -1 && used.indexOf('cum') === -1 && !(used.indexOf('top') !== -1 && used.indexOf('bot') !== -1)) { out.issues.push({ row: 0, code: 'NO_DEPTH', text: 'No column gives the lengths: add a heading row such as Item, OD, Length (m).' }); return out; }
         // the top or bottom column and the length column both rounded: seen when all three are there
         var cents = used.indexOf('len') !== -1 && used.indexOf('top') !== -1 && used.indexOf('bot') !== -1, topU = heads[used.indexOf('top')], unitFt = topU && topU.unit ? _asLen(topU.unit).toCanon(1) : (_metric(env) ? 1 / 0.3048 : 1);
@@ -176998,7 +176999,7 @@ Object.assign(H,{onShow:fill,renderBook,print,printRun:run,printItems:items,book
                     if (mm[2]) { bad('BAD_UNIT', _q(mm[2]) + ' is not a size unit.'); return; }
                     var inIn = sizeUnit.unit === 'mm' ? num / 25.4 : num, near = _near(h.key === 'od' ? _listed().od : _listed().id.concat(_listed().od), inIn);
                     if (sizeUnit.unit === 'mm' && h.key === 'od' && near === null) { var nl = _nearMm(num); if (nl !== null) near = nl; }
-                    if (h.key === 'od' && near === null && !(inIn >= _minOd() && inIn <= 60)) { bad('BAD_UNIT', _q(v) + ' in the OD column cannot be an OD in ' + (sizeUnit.unit === 'mm' ? 'millimetres' : 'inches') + ': write the unit in the heading, OD (in) or OD (mm).'); return; }
+                    if (h.key === 'od' && near === null && !(inIn >= _minOd() && inIn <= 60)) { bad('BAD_UNIT', _q(v) + ' in the OD column cannot be an OD in ' + (sizeUnit.unit === 'mm' ? 'millimetres' : 'inches') + ': write the unit in the heading, for example OD (' + (sizeUnit.unit === 'mm' ? 'in' : 'mm') + ').'); return; }
                     R[h.key + '_in'] = near !== null ? near : (sizeUnit.unit === 'mm' ? _snap64(inIn) : num); assumedSize = sizeUnit.unit; sizeSure = sizeUnit.sure;
                     return;
                 }
@@ -177127,7 +177128,7 @@ Object.assign(H,{onShow:fill,renderBook,print,printRun:run,printItems:items,book
             else if (_near(_listed().od, n) !== null) un['in']++;
             else if (_nearMm(n) !== null) un.mm++;
         });
-        if (un['in'] && un.mm) return { err: 'The OD column holds pipe sizes in inches and in millimetres, and no units: write the unit in the heading, OD (in) or OD (mm), or behind each number.' };
+        if (un['in'] && un.mm) return { err: 'The OD column holds pipe sizes in inches and in millimetres, and no units: write the unit behind each number.' };
         if (un['in'] || un.mm) return { unit: un.mm ? 'mm' : 'in', sure: true };
         return { unit: dflt, sure: false };
     }
@@ -177199,7 +177200,8 @@ Object.assign(H,{onShow:fill,renderBook,print,printRun:run,printItems:items,book
         h.kind = side || 'top'; h.plan = plan; h.act = act;
         return h;
     }
-    var TOP_HOW = 'Head the columns, for example: Formation, Top (ft), Base (ft).';
+    function _topHow(env) { return 'Head the columns, for example: Formation, Top (' + (_metric(env) ? 'm), Base (m).' : 'ft), Base (ft).'); }
+    function _mft(env) { return _metric(env) ? 'metres' : 'feet or metres'; }
     function _topNum(text, dc) {      // a depth cell → {v, w, ref} | {bad:'number'|'unit'} | null (no number at its start)
         var m = /^([-+\u2212]?(?:\d|[.,]\d)[\d.,]*)\s*(.*)$/.exec(String(text).trim()), v, u, h;
         if (!m) return null;
@@ -177244,7 +177246,7 @@ Object.assign(H,{onShow:fill,renderBook,print,printRun:run,printItems:items,book
             // words on the first line, but no depth heading: a title, or headings this reader does not know
             var c0 = (rows[0].cs || [rows[0].l]), known = c0.map(_topHead), wide = rows[0].cs && rows[1].cs && c0.filter(function (x) { return String(x).trim(); }).length > 1 && rows.slice(1).some(function (r) { return r.cs.some(isNum); });
             var bad0 = known.filter(function (h) { return h.bad || (h.unit && _asLen(h.unit).cat !== 'length') || h.ref === 'tvd' || h.ref === 'tvdss' || /\b(?:tvd|vertical|thickness|base|bottom|planned)\b/.test(h.words); })[0];
-            if (wide || bad0) { no(1, 'NO_DEPTH', 'No heading names the top depth (' + _q(c0.map(function (x) { return String(x).trim(); }).filter(Boolean).join(', '), 60) + '). ' + TOP_HOW); return out; }
+            if (wide || bad0) { no(1, 'NO_DEPTH', 'No heading names the top depth (' + _q(c0.map(function (x) { return String(x).trim(); }).filter(Boolean).join(', '), 60) + '). ' + _topHow(env)); return out; }
             var hu = known.filter(function (h) { return h.unit; })[0]; if (hu) out.hdrUnit = _asLen(hu.unit);
             else out.notes.push('The first line was left out: ' + _q(rows[0].l.trim(), 60) + '.');
             at = 0;
@@ -177255,7 +177257,7 @@ Object.assign(H,{onShow:fill,renderBook,print,printRun:run,printItems:items,book
             var a = out.tops[k - 1], b = out.tops[k];
             if (Math.abs(a.top_ft - b.top_ft) <= EPS) no(b.n, 'OVERLAP', _q(a.name) + ' and ' + _q(b.name) + ' have the same top.');
             else if (b.top_ft < a.top_ft) no(b.n, 'BAD_ORDER', 'The top of ' + _q(b.name) + ' is above the top of ' + _q(a.name) + ' on the line before it: list the tops from the top down.');
-            else if (!H && a.two && a.bot_ft > b.top_ft + EPS) no(a.n, 'OVERLAP', 'The second depth of ' + _q(a.name) + ' lies below the top of ' + _q(b.name) + ', so it may not be a bottom. ' + TOP_HOW);
+            else if (!H && a.two && a.bot_ft > b.top_ft + EPS) no(a.n, 'OVERLAP', 'The second depth of ' + _q(a.name) + ' lies below the top of ' + _q(b.name) + ', so it may not be a bottom. ' + _topHow(env));
         }
         if (!H && out.tops.some(function (t) { return t.two; })) out.notes.push('Two depths on a line are read as the top and the bottom.');
         out.tops.forEach(function (t) { delete t.two; });
@@ -177287,7 +177289,7 @@ Object.assign(H,{onShow:fill,renderBook,print,printRun:run,printItems:items,book
         });
         var name = by('name')[0], unitC = by('unit')[0], rockC = by('rock')[0], noC = by('no');
         if (!name && hr.cs) { var free = H.filter(function (h) { return !h.kind && !isN(body[0] || {}, h.j); })[0]; if (free) { free.kind = 'name'; name = free; } }
-        if (!name) { no(n0, 'NO_TARGET', 'No heading names the formations. ' + TOP_HOW); return; }
+        if (!name) { no(n0, 'NO_TARGET', 'No heading names the formations. ' + _topHow(env)); return; }
         // the best column of a side: a measured depth before one that does not say, an actual before a planned one, a vertical one only when there is no other
         function pick(k) {
             var a = by(k), r = function (h) { return (h.ref === 'tvdss' ? 40 : (h.ref === 'tvd' ? 20 : (h.ref === 'md' ? 0 : 1))) + (h.plan && !h.act ? 8 : 0) + (h.act ? 0 : 1); };
@@ -177297,9 +177299,9 @@ Object.assign(H,{onShow:fill,renderBook,print,printRun:run,printItems:items,book
             return a[0] || null;
         }
         var top = pick('top'), bot = pick('bot'); if (out.issues.length) return;
-        if (!top) { var o = bot || by('thick')[0]; no(n0, 'NO_DEPTH', bot ? 'The column ' + _q(bot.src) + ' gives the bottoms, and no column gives the tops. ' + TOP_HOW : 'No heading names the top depth' + (o ? ' (' + _q(o.src) + ' is not one)' : '') + '. ' + TOP_HOW); return; }
+        if (!top) { var o = bot || by('thick')[0]; no(n0, 'NO_DEPTH', bot ? 'The column ' + _q(bot.src) + ' gives the bottoms, and no column gives the tops. ' + _topHow(env) : 'No heading names the top depth' + (o ? ' (' + _q(o.src) + ' is not one)' : '') + '. ' + _topHow(env)); return; }
         var badU = [top, bot].filter(function (h) { return h && (h.bad || (h.unit && _asLen(h.unit).cat !== 'length')); })[0];
-        if (badU) { no(n0, 'BAD_UNIT', 'The unit in the heading ' + _q(badU.src) + ' is not one of a depth: give the depths in m, ft or km.'); return; }
+        if (badU) { no(n0, 'BAD_UNIT', 'The unit in the heading ' + _q(badU.src) + ' is not one of a depth: give the depths in ' + _mft(env) + '.'); return; }
         var tv = _tvdOf(env);
         if (top.ref === 'tvdss') { no(n0, 'TVD_NO_SURVEY', 'The column ' + _q(top.src) + ' gives depths below sea level. A top is kept as a measured depth: add a column with measured depths.'); return; }
         if (top.ref === 'tvd' && !tv) { no(n0, 'TVD_NO_SURVEY', 'The column ' + _q(top.src) + ' gives true vertical depths, and this well has no survey to turn them into measured depths. Enter the survey first, or add a column with measured depths.'); return; }
@@ -177397,7 +177399,7 @@ Object.assign(H,{onShow:fill,renderBook,print,printRun:run,printItems:items,book
             if (bad) { no(x.n, bad.q.bad === 'unit' ? 'BAD_UNIT' : 'BAD_NUMBER', _q(bad.txt) + ' is not a depth.'); return; }
             if (!nm && !x.t.length) return;
             if (!nm) { no(x.n, 'NO_TARGET', 'Line ' + x.n + ' has no formation name.'); return; }
-            if (x.odd) { no(x.n, 'BAD_UNIT', 'What is ' + _q(x.odd) + ' behind the depth of ' + _q(nm) + '? Give the depth in m or ft, and leave other words out.'); return; }
+            if (x.odd) { no(x.n, 'BAD_UNIT', 'What is ' + _q(x.odd) + ' behind the depth of ' + _q(nm) + '? Give the depth in ' + _mft(env) + ', and leave other words out.'); return; }
             if (!x.t.length) { no(x.n, 'NO_DEPTH', _q(nm) + ' has no top depth.'); return; }
             x.t.forEach(function (y) { if (!y.q.w && unit0) y.q.w = unit0; });
             if (x.t.length > 2) { no(x.n, 'BAD_NUMBER', _q(nm) + ' has ' + x.t.length + ' numbers: give the top and, if you like, the bottom.'); return; }
@@ -177406,13 +177408,13 @@ Object.assign(H,{onShow:fill,renderBook,print,printRun:run,printItems:items,book
             if (isTv && !tv) { no(x.n, 'TVD_NO_SURVEY', 'This well has no survey, so the true vertical depth of ' + _q(nm) + ' cannot be placed. Give the measured depth.'); return; }
             if (isTv && isTv !== x.t.length) { no(x.n, 'AMBIGUOUS', _q(nm) + ' has a measured and a true vertical depth: give the measured depth only.'); return; }
             if (b) {
-                if (a.before && !b.before) { no(x.n, 'AMBIGUOUS', 'What is ' + a.txt + ' in front of ' + _q(nm) + '? Leave it out when it numbers the line. ' + TOP_HOW); return; }
+                if (a.before && !b.before) { no(x.n, 'AMBIGUOUS', 'What is ' + a.txt + ' in front of ' + _q(nm) + '? Leave it out when it numbers the line. ' + _topHow(env)); return; }
                 // a small number before the depth belongs to the name ("Main sand 2 9450"); two depths need a word between them, or a cell each
                 if (!a.q.w && a.q.v < 100 && b.q.v >= 10 * Math.max(1, a.q.v) && a.q.v > 0) { q = nm + ' ' + a.txt; no(x.n, 'AMBIGUOUS', 'Is ' + _q(q) + ' the name? Then put it in quote marks: "' + q.replace(/"/g, '""').slice(0, 60) + '" ' + b.txt + '. For a top and a base write: ' + _q(nm, 30) + ' ' + a.txt + ' to ' + b.txt + '.'); return; }
                 if (!delim && !b.to && (b.q.w || unit0 || a.q.w || b.q.v > a.q.v) && b.q.v > a.q.v) { no(x.n, 'AMBIGUOUS', 'What are the two numbers of ' + _q(nm) + '? For a top and a base write: ' + nm.slice(0, 40).replace(/"/g, '') + ' ' + a.txt + ' to ' + b.txt + '.'); return; }
             } else if (!delim && !x.quoted && !a.before && !a.at && !a.q.w && a.q.v > 0 && a.q.v < 100 && a.q.v === Math.floor(a.q.v)) { no(x.n, 'AMBIGUOUS', 'Is ' + a.txt + ' the depth of ' + _q(nm) + ', or a part of its name? Write the depth with its unit, for example ' + a.txt + (_metric(env) ? ' m' : ' ft') + '.'); return; }
             if (!x.quoted && !delim && _nameAsk(nm, 'layer')) { no(x.n, 'AMBIGUOUS', 'Is ' + _q(nm) + ' the whole name? If it is, put it in quote marks.'); return; }
-            if (delim && _nameAsk(nm, 'name')) { no(x.n, 'AMBIGUOUS', 'Is ' + _q(nm) + ' the whole name? It holds a depth. ' + TOP_HOW); return; }
+            if (delim && _nameAsk(nm, 'name')) { no(x.n, 'AMBIGUOUS', 'Is ' + _q(nm) + ' the whole name? It holds a depth. ' + _topHow(env)); return; }
             _topAdd(out, no, x.n, nm, a.q, b ? b.q : null, x.rock, tv, env, !!b && !b.to);
         });
     }
@@ -177457,7 +177459,7 @@ Object.assign(H,{onShow:fill,renderBook,print,printRun:run,printItems:items,book
         if (lines.length > 1 && !/\d/.test(lines[0])) {
             var hs = lines[0].split(/[\t;]+/).map(_hdr), hb = hs.filter(function (h) { return h.bad || (h.unit && _asLen(h.unit).cat !== 'length'); })[0], hu = hs.filter(function (h) { return h.unit && _asLen(h.unit).cat === 'length'; })[0];
             if (hu) hdrUnit = _asLen(hu.unit);
-            else if (hb) { out.issues.push({ at: 0, code: 'BAD_UNIT', text: _q(hb.src) + ': this unit is not one of a length. Give the joint lengths in m or ft.' }); return out; }
+            else if (hb) { out.issues.push({ at: 0, code: 'BAD_UNIT', text: _q(hb.src) + ': this unit is not one of a length. Give the joint lengths in ' + _mft(env) + '.' }); return out; }
             lines = lines.slice(1);
         }
         var rawNums = (lines.join(' ').match(/\d[\d.,]*/g) || []);
@@ -191317,7 +191319,7 @@ Object.assign(H,{onShow:fill,renderBook,print,printRun:run,printItems:items,book
         if (hd >= 0) {
             out.header = true; uMd = unitOf(cells[hd].c[col.md]); uTvd = col.tvd >= 0 ? unitOf(cells[hd].c[col.tvd]) : null;
             if (hd > 0) out.notes.push(hd === 1 ? 'One line above the headings was left out.' : hd + ' lines above the headings were left out.');
-            [col.md].concat(col.tvd >= 0 ? [col.tvd] : []).forEach(function (q) { if (oddUnit(cells[hd].c[q])) out.issues.push('The unit in the heading \u201c' + String(cells[hd].c[q]).slice(0, 40) + '\u201d is not metres or feet: give the depths in m or ft.'); });
+            [col.md].concat(col.tvd >= 0 ? [col.tvd] : []).forEach(function (q) { if (oddUnit(cells[hd].c[q])) out.issues.push('The unit in the heading \u201c' + String(cells[hd].c[q]).slice(0, 40) + '\u201d is not one of a depth: give the depths in ' + (o.metric ? 'metres' : 'feet or metres') + '.'); });
             kInc = angle(cells[hd].c[col.inc]); kAzi = col.azi >= 0 ? angle(cells[hd].c[col.azi]) : 1;
             if (kInc === null || kAzi === null) out.issues.push('The unit in the heading \u201c' + String(cells[hd].c[kInc === null ? col.inc : col.azi]).slice(0, 40) + '\u201d is not degrees: give the angles in degrees.');
             if (out.issues.length) return out;
@@ -191327,7 +191329,7 @@ Object.assign(H,{onShow:fill,renderBook,print,printRun:run,printItems:items,book
             cells = cells.slice(1);
             // a units line under the headings
             if (cells.length && cells[0].c.every(function (x) { return !/\d/.test(x); })) { var ur = d === 'space' ? cells[0].c.join(' ').split(/\s+/) : cells[0].c, u2 = F.unitWord(String(ur[col.md] || '').replace(/[()\[\]]/g, '')); if (u2 && u2.cat === 'length') { uMd = uMd || u2; uTvd = uTvd || u2; }
-                else if (!uMd && oddUnit('(' + String(ur[col.md] || '').replace(/[()\[\]]/g, '') + ')')) out.issues.push('The unit \u201c' + String(ur[col.md]).slice(0, 20) + '\u201d under the heading is not metres or feet: give the depths in m or ft.');
+                else if (!uMd && oddUnit('(' + String(ur[col.md] || '').replace(/[()\[\]]/g, '') + ')')) out.issues.push('The unit \u201c' + String(ur[col.md]).slice(0, 20) + '\u201d under the heading is not one of a depth: give the depths in ' + (o.metric ? 'metres' : 'feet or metres') + '.');
                 var a1 = angle(ur[col.inc] || ''), a2 = col.azi >= 0 ? angle(ur[col.azi] || '') : 1;
                 if (a1 === null || a2 === null) out.issues.push('The unit under the heading of an angle is not degrees: give the angles in degrees.');
                 else { if ((a1 !== 1 && kInc === 1) || (a2 !== 1 && kAzi === 1)) out.notes.push('Angles in radians were turned into degrees.'); if (a1 !== 1) kInc = a1; if (a2 !== 1) kAzi = a2; }
@@ -191340,7 +191342,7 @@ Object.assign(H,{onShow:fill,renderBook,print,printRun:run,printItems:items,book
             if (up && (up.c.filter(function (x) { return x !== ''; }).length > 1 || /\b(?:tvd|vertical|course|length|depth|md|inc|incl|inclination|azi|azimuth|north|east|dog ?leg|rad)\b/i.test(upT))) {
                 var hc = (SEP ? [up.c] : headings(upT)).map(function (c) { return c.map(name); }), has = function (key) { return hc.some(function (c) { return c.some(function (x) { return HD[key].test(x); }); }); };
                 var miss = [has('md') ? '' : 'measured depth', has('inc') ? '' : 'inclination'].filter(Boolean);
-                out.issues.push('The headings \u201c' + upT.replace(/\s+/g, ' ').slice(0, 80) + '\u201d name no column for the ' + (miss.join(' and the ') || 'measured depth') + '. A survey needs measured depth, inclination and azimuth' + (has('tvd') || /length/i.test(upT) ? ': true vertical depths and course lengths cannot stand in for the measured depth' : '') + '. Head the columns MD (m), Inc, Azi.');
+                out.issues.push('The headings \u201c' + upT.replace(/\s+/g, ' ').slice(0, 80) + '\u201d name no column for the ' + (miss.join(' and the ') || 'measured depth') + '. A survey needs measured depth, inclination and azimuth' + (has('tvd') || /length/i.test(upT) ? ': true vertical depths and course lengths cannot stand in for the measured depth' : '') + '. Head the columns MD (' + (o.metric ? 'm' : 'ft') + '), Inc, Azi.');
                 return out;
             }
             while (cells.length && !/\d/.test(cells[0].c.join(''))) cells.shift();

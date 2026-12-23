@@ -977,8 +977,8 @@ or in the sea. The volumes of example I-9 in 19.12 are 0.157 bbl smaller (tubing
 **Limits that stay.** A schematic sent to Well Performance and taken back starts at depth 0, not at ground level. An offshore well without a water depth has no seabed, so "cement to surface" is 0 there. A layer whose name ends in a number needs quote
 marks. The cement top of a casing typed as "TOC 0" on a well with a ground level is listed at 0.00 ft and drawn from ground level.
 
-**Second pass (2026-12-23): type1-1 to -16, flow1-1 to -9, model1-1 and -2.** Tests: `schem-release2.test.js` RX1 to RX10 (RX1 and RX3 run every heading word with every unit in every column order), the changed cases in `schem-p3-tally` (TA6: a tubing of another
-size takes a second press) and `schem-inner-identity`. The fixtures are unchanged.
+**Second pass (2026-12-23): type1-1 to -16, flow1-1 to -9, model1-1 and -2.** Tests: `schem-release2.test.js` RX1 to RX11 (RX1 and RX3 run every heading word with every unit in every column order), the changed cases in `schem-p3-tally` (TA6: a tubing of another
+size takes a second press), `schem-review` (RW4: drill pipe reads), `schem-int-w1` (IW4: a description keeps drill pipe) and `schem-inner-identity`. The fixtures are unchanged.
 
 | Finding | What it does now | Test |
 |---|---|---|
@@ -997,7 +997,7 @@ size takes a second press) and `schem-inner-identity`. The fixtures are unchange
 | type1-15, -16 | "move packer and nipple ..." is answered with the user's own words; 178 mm is 7 in and 43 kg/m the listed weight, with a note | RX7 |
 | flow1-2 | "casing shoe 9-5/8 at 8100 ft" moves the shoe. A second shoe is refused with the two lines that work; two shoes in one string are a check (code `FLOAT_POS`) | RX6 |
 | flow1-3 | "drill pipe SIZE WEIGHT to D" and "work string ... drill pipe to D" draw drill pipe; a work string of a weight that only drill pipe has, too; the hint says a line that does it | RX7 |
-| flow1-4 | True view: the names of the formations stand in the order of their depths | RX10, INN9 |
+| flow1-4 | True view: the names of the formations stand in the order of their depths. On a small drawing one name more may be left out (it is counted). The recorded hashes stay: the identity test takes this one rule out of a copy, as for user-16 and -18 | RX10, INN9 |
 | flow1-5 | A pasted row has the drawing options of its catalogue entry | RX4 |
 | flow1-6 | **Save as assembly** follows the selection and refuses rows with a gap | RX8 |
 | flow1-7 | The change list opens to its end and is in the workbook. Depth reference and total depth stand first, with both values; a new string is one line | RX8 |
