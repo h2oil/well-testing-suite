@@ -478,7 +478,7 @@ var buildup = {
 function rt(n, s) { return { sel: s, n: n, at: 'right' }; }
 function sw(id, view, target, alt, caption, args, more, co, mask) { var o = { id: id, view: view, target: target, alt: alt, caption: caption, setup: [{ action: 'schemWell', args: args }].concat(more || []) }; if (co) o.callouts = co; if (mask) o.mask = mask; return o; }
 var schematic = {
-  route: 'schematic', reviewed: 'v6.0', reviewedSrc: '6a52e248', units: 'dual',
+  route: 'schematic', reviewed: 'v6.0', reviewedSrc: '2c84a4dc', units: 'dual',
   keywords: ['well schematic', 'wellbore diagram', 'completion', 'casing', 'tubing', 'tally', 'packer', 'nipple', 'test string', 'assembly', 'serial number', 'QR code',
   'velocity string', 'siphon string', 'coiled tubing', 'inner string', 'hang-off'],
   purpose: 'Draws a well to depth from its casing, strings and tools, with a [[glossary#tally|tally]], checks, a drawing sheet and assembly records.',
@@ -515,10 +515,10 @@ var schematic = {
     expect: { ok: true, 'M2.strings.length': 3, 'M2.strings.2.rows.0.len_ft': 8148, 'M2.strings.2.rows.1.kind': 'nipple', 'M2.strings.2.rows.3.len_ft': 6, 'M2.strings.2.rows.4.len_ft': 1594 } } },
   parts: [
   { id: 'typing', title: 'Build by typing', what: ['Feet: “packer at 8200 ft”, “tubing 3-1/2 to 9800 ft”, “perforate 9900 to 9960 ft”. Metres: “packer at 2500 m”, “7 liner from 2500 m to 3200 m”, “nipple 20 m above the packer”.',
-    'Change what is there: “move the packer to 8150 ft”, “delete row 4”, “replace the packer with a retrievable packer”, “td 3300 m”. With a row selected, “length 9.6 m” or “od 5.5 in” sets a field.',
-    'A depth without a unit takes the unit of the page, and the preview says so. A line with a number or word that has no place is refused. A name goes in quote marks. The ? lists the phrases.'],
+    'Change what is there: “move the packer to 8150 ft”, “delete row 4”, “replace the packer with a retrievable packer”, “td 3300 m”. “Put packer at 8150 ft” beside a packer asks: one more, or move it. With a row selected, “length 9.6 m” sets a field.',
+    'A depth without a unit takes the unit of the page; the preview says so. Quote marks hold a name. The ? lists the phrases.'],
     steps: ['Type an entry and press Enter: the preview says what will change.', 'Press Enter again, or **Apply**.', 'For a whole well, use **Describe it**: one item per line. Nothing is drawn until every line reads.'],
-    tips: ['Several entries on one line: part them with a semicolon.', 'One entry is one Undo. Undo lasts while the page stays open.'] },
+    tips: ['Part entries on one line with a semicolon.', 'One entry is one Undo, as long as the page stays open.'] },
   { id: 'library', title: 'Build from the library', what: ['**Add to the string** has buttons for the common tools and a full list below. The line under the buttons says where it goes. On a phone, select ⊕ to open the library.',
     'Drag a tool onto the drawing to choose its depth, or select a row first: the tool goes below it. In the drawing, drag a tool to move it (by finger: select it first). **Template…** places a whole string; **Assembly…** holds the rows you kept.'] },
   { id: 'tally', title: 'Paste a tally', what: ['Copy the rows with their heading row, units in the headings. Each row needs a name and a length, or a top and a bottom. Single joints of one pipe become one run.'],

@@ -1153,7 +1153,7 @@ Read now without a question: weights in lbs/ft, lbf/ft, "lb per ft", "kg / m"; i
 
 | Generator | Cases | What the judge still marks as wrong without a question |
 |---|---|---|
-| Independent lines (from 12,000,000) | 60,000 | 40. 22 are "put X at D" beside an X that is there: the line adds another one, as the help says, and nothing is asked. **Open: a decision is needed if "put" shall ask.** One is "jar 4.0 at 1555", where 4.0 is read as the size, with a note only (open). The other 17 are: no change because the well holds the value already, a name with a letter that the generator changed, or "Top Salt fm" stored as "Salt fm" |
+| Independent lines (from 12,000,000) | 60,000 | 40. 22 are "put X at D" beside an X that is there: the line adds another one, as the help says, and nothing is asked (decided and closed, see 17.11). One is "jar 4.0 at 1555", where 4.0 is read as the size, with a note only (closed, see 17.11). The other 17 are: no change because the well holds the value already, a name with a letter that the generator changed, or "Top Salt fm" stored as "Salt fm" |
 | Independent tables (from 90,000, built page) | 1,000 | 3. In all three the page did ask (the button says "The first line is the top"); the judge does not know that sentence |
 | `_schem-gen-lines.js` (from 12,000,000) | 24,000 | 0 |
 
@@ -1162,6 +1162,19 @@ Read now without a question: weights in lbs/ft, lbf/ft, "lb per ft", "kg / m"; i
 A case that is confirmed although the assumption is false is stored wrong and is not in this table: 139 of the 1,000 independent tables and 485 of the 60,000 independent lines, with a press that names a doubt. The two independent generators are not in the repository. Tests: `schem-closed.test.js` CL9 to CL11.
 
 Limits: a name is not checked for sense ("Top Salt fm" is stored as "Salt fm"). The size in the name of a jar, a motor or a bit is kept as its nominal size, with a note. A misspelt name in quote marks, or a new name with a slip of the pen, is stored as typed.
+
+### 17.11 The open points of 17.10, decided and closed (2026-12-23)
+
+| Point | Now |
+|---|---|
+| "put ITEM at D", also with set, place and install, without "the" (lead decision) | Asks when an item of that kind is in the same string already: add a second one, or move the one at X; the line that moves the nearest one is written out. No question for add, insert, a line without a verb, "new", "second", an item of the same entry, or a place given beside another item ("put nipple above the packer"). The list of phrases and the guide say so |
+| "jar 4.0 at 1555" (lead decision) | A number with a decimal behind the item name and without a unit is asked, like a whole number. In front of the name ("4.0 jar") it is a size with a note, as before |
+| Headings | "OD body", "ID body", "OD pipe", "Outer diam", "Internal diameter" and the like are read, also with O.D. and I.D. "Body OD", "Inner dia" and "Inside dia" read already, but not over a row of units with an inch mark under both sizes: the two marks were taken for one quoted cell and the columns moved. A mark that is alone in its cell is the inch mark |
+| A depth in feet and inches in one cell (30' 6", 30 ft 6 in, 30'-6") | Refused in the tally, tops, joints and survey readers with one text that gives the number to write (30.5 ft). "5-6" under a heading of a length is read as a top and a bottom, and asked |
+
+Measured on seeds not used before: `_schem-gen-lines-run.js --n 12000 --seed 21000000`: 0 stored wrong in silence, 60 of 60 cases the same on the page;
+`_schem-gen-tables-run.js --n 1200 --seed 31000000`: 1 marked (seed 31000259). Read by the agent that made the change: the stored rows are right (29 lb/ft where the table
+says 43.16 kg/m); two of three single joints became one run, and the judge then compares the next run with the wrong row. Tests: `schem-closed.test.js` CL12.
 
 ## 18. Release 6.0 plan (2026-12-22)
 

@@ -668,6 +668,8 @@
             d = 'tab'; SEP = '\t';
         }
         var cells = lines.map(function (l) { return { n: l.n, c: split(l.t) }; }); cells.forEach(function (r, i) { r.at = i; });
+        // feet and inches in one cell are refused in the words of the other readers
+        for (var fq = 0; fq < cells.length; fq++) { var fiT = SEP ? cells[fq].c.map(function (x) { return KT.feetIn(x); }).filter(Boolean)[0] : KT.feetIn(lines[fq].t, 'inch'); if (fiT) { out.issues.push('Line ' + cells[fq].n + ': ' + fiT); return out; } }
         // decimal mark: a comma between digits, no point anywhere → comma. One comma group of three digits only ("1,250") → the app setting
         var all = []; cells.forEach(function (r) { r.c.forEach(function (x) { if (/^[-+]?[\d.,\s]*\d/.test(x)) all.push(x); }); });
         var pt = all.some(function (x) { return /\.\d/.test(x); }), cm = all.some(function (x) { return /\d,\d/.test(x); }), sure = all.some(function (x) { return /\d,(\d{1,2}|\d{4,})(?!\d)/.test(x); });
