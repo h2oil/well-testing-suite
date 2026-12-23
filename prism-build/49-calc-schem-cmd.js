@@ -2452,6 +2452,13 @@
                 if (other) return no('Does ' + _q(pre) + ' say which item is meant? ' + (chg[0] ? _q((X.S.find(W0, chg[0].obj.id) || chg[0]).obj.name || chg[0].type, 40) + ' is selected. ' : '') + 'Write: set ' + (a.word || a.f) + ' of the ' + pre + ' to ' + w.slice(i).join(' ') + '. If it is a part of the text, put the text in quote marks.');
             }
         }
+        // an end that this entry gave a string, and an item below it: the two lines do not agree
+        if (X.lgU) {
+            var D1 = X.S.depths(X.W).byString, ends = X.lgU.ends = X.lgU.ends || {};
+            var hasU = function (x) { return /\d\s*(?:m|ft|'|feet|met|mtr)/i.test(x); };      // one with and one without a unit is refused as such at the end
+            for (k in ends) if (op === 'place' && hasU(ends[k].src) === hasU(src) && Array.isArray(a.mds) && D1[k] && D1[k].bot > ends[k].md + 0.05 && a.mds.some(function (d) { return d > ends[k].md + 0.05; })) return no(_q(ends[k].src, 50) + ' ends the string at ' + V.depth(ends[k].md) + ', and ' + _q(src.trim(), 50) + ' is below that. Correct one of the two depths, or write them in two entries.');
+            if (/^(?:innerTo|stringTo)$/.test(op) && _fin(a.md)) Object.keys(D1).forEach(function (q) { if (Math.abs(D1[q].bot - a.md) < 0.011) ends[q] = { md: a.md, src: src.trim() }; });
+        }
         // a line that names no string works on the string of the line before it: said, when that is not the string that was chosen
         if (X.i > 0 && !a.on && !a.str && !a.refs && !a.ref && X.cur && X.cur !== X.cur0 && X.str0[X.cur] && /^(?:joints|addRun|pipe|run|tail|spaceOut|extend|setBottom)$/.test(op)) X.ask('No string is named: ' + _q(src.trim(), 50) + ' is taken for ' + _string(X.W, X.cur).name + ', the string of the line before. For another one name it in the line. Press Enter again to go ahead.');
         // what a line adds beside something of its kind that is there
@@ -5132,7 +5139,7 @@
             // the column that is not used holds other values: which one counts is a choice, and is said (a joint length beside the length of the run is not)
             if (!twin) a.forEach(function (h) {
                 if (h === best || h.joint || (k === 'od' && MAX_OD.test(h.words))) return;
-                var hj = heads.indexOf(h), bj = heads.indexOf(best), dif = body.filter(function (q) { var x = val(h, hj, q), y = val(best, bj, q); return x !== null && (y === null || Math.abs(x - y) > 0.004 * Math.max(Math.abs(y), 0.5)); })[0];
+                var hj = heads.indexOf(h), bj = heads.indexOf(best), tol = k === 'od' || k === 'id' ? 0.02 : (h.unit && best.unit && h.unit.unit !== best.unit.unit ? 0.05 : 0.006), dif = body.filter(function (q) { var x = val(h, hj, q), y = val(best, bj, q); return x !== null && (y === null || Math.abs(x - y) > tol); })[0];
                 if (dif) out.twins.push({ j: hj, text: 'Two columns give the ' + ({ len: 'length', od: 'OD', id: 'ID', top: 'top depth', bot: 'bottom depth', cum: 'running total', wt: 'weight', count: 'joints' })[k] + ', with other values: ' + _q(best.src || 'column ' + (bj + 1), 40) + ' is used, and ' + _q(h.src || 'column ' + (hj + 1), 40) + ' is left out.', say: _q(best.src, 30) + ' gives the ' + ({ len: 'lengths', od: 'OD', id: 'ID', top: 'top', bot: 'bottom', cum: 'running total', wt: 'weight', count: 'joints' })[k] });
             });
             // the largest OD beside the OD of the pipe body: it is the OD of a tool, never that of a pipe, where it is the coupling (type3-2)
@@ -5247,6 +5254,8 @@
             if (!h.key && !h.src) { h.key = _guessCol(body, c, heads, mark.dc); h.guess = !!h.key; }
             heads.push(h);
         }
+        // the file of the app names the string that another one hangs in: a word of its own, that says nothing in other tables
+        if (heads.some(function (h) { return h.key === 'nom' || h.key === 'how'; })) heads.forEach(function (h) { if (!h.key && h.words === 'inside') { h.key = 'skip'; h.known = true; } });
         // a heading that is not known is read from its cells only when no other column gives the names, or the lengths: "String" is not the item
         var keyOf = function () { return heads.map(function (h) { return h.key; }); };
         heads.forEach(function (h, j) {
@@ -5271,7 +5280,7 @@
         heads.forEach(function (h, j) {
             if (h.key !== 'wt') return;
             var cellsW = body.map(function (r) { return String(r[j] == null ? '' : r[j]).trim(); }), why = '';
-            if (h.bad || (h.unit && h.unit.cat !== 'linearMass')) why = 'its unit is not a weight per length';
+            if (h.bad || (h.left && !h.unit) || (h.unit && h.unit.cat !== 'linearMass')) why = 'its unit is not a weight per length';
             else if (cellsW.some(function (v) { var m = /\d\s*([a-z]+)$/i.exec(v), u = m ? _unitOf(m[1]) : null; return m && ((u && u.cat === 'mass') || ODD_UNIT.test(m[1])); })) why = 'its values are total weights';
             else if (!h.unit && cellsW.some(Boolean) && cellsW.every(function (v) { var m = /\d\s*(\S+)$/.exec(v), u = m ? _unitOf(m[1]) : null; return !/\d/.test(v) || (!!u && u.cat === 'linearMass'); })) h.wtFrom = 'cells';      // every weight has its own unit
             else if (!h.unit) {
