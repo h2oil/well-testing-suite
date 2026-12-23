@@ -55,7 +55,7 @@ module.exports = [
       P(app).undo(); app.flush(5);
       const pb = open1.find((c) => c.code === 'BELOW_PBTD');
       app.click(app.find('[data-act="chkoff"][data-id="' + pb.key + '"]')); app.flush(5);
-      assert.ok(M(app).ignore.includes(pb.key) && kpi() === '1' && !app.el('wsb_res').textContent.includes(pb.text), 'dismissed everywhere');
+      assert.ok(M(app).ignore.some((k) => k.replace(/~[0-9a-f]{8}$/, '') === pb.key) && kpi() === '1' && !app.el('wsb_res').textContent.includes(pb.text), 'dismissed everywhere');
       act(app, 'chkshow'); assert.ok(app.find('[data-act="chkback"][data-id="' + pb.key + '"]'), 'shown among the dismissed');
       app.click(app.find('[data-act="chkback"][data-id="' + pb.key + '"]')); app.flush(5); assert.ok(kpi() === '2' && !M(app).ignore.length, 'brought back');
       // the fix that lands higher than rows allow asks before anything goes

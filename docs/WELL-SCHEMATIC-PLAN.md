@@ -1008,7 +1008,7 @@ size takes a second press), `schem-review` (RW4: drill pipe reads), `schem-int-w
 **Limits that stay.** Two depths in two cells without headings are read as top and base when the base is not below the next top; a table with TVD and MD in a single row and no headings cannot be told apart, and the dialog says how it was read. A tally of lengths only,
 without a hanger or an end item, says nothing about its order: it is read from the top down. The two-shoe check uses the code `FLOAT_POS`, because the list of codes is frozen for 6.0. The example phrases of the help list stay in metres with their unit written.
 
-**Third pass (2026-12-23): type2-1 to -14, flow2-1 to -10, model2-1 to -7.** Tests: `schem-release3.test.js` RY1 to RY10, and the changed cases in `_schem-l5` (L5-R50, L5-O05), `schem-release2` (RX6), `schem-p3-tally` (TA5) and `schem-inner-wp` (INW1, INW3).
+**Third pass (2026-12-23): type2-1 to -14, flow2-1 to -10, model2-1 to -7.** Tests: `schem-release3.test.js` RY1 to RY10, and the changed cases in `_schem-l5` (L5-R50, L5-O05), `schem-release2` (RX6), `schem-p3-tally` (TA5), `schem-inner-wp` (INW1, INW3), `schem-inner-page` (ING7), `schem-p1-side` (PS1) and `schem-review` (RW29: the base of the lowest formation can be set with "move the base of X to D").
 No fixture that is pinned by a hash changed.
 
 | Finding | What it does now | Test |

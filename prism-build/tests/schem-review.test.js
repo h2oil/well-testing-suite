@@ -500,7 +500,8 @@ module.exports = [
       s.say('set depth of the base of Sand A to 9400 ft'); assert.strictEqual(s.f(), 'A 9200-9400');
       // a base that is the next top: both keep sharing it
       s = mk('formation Cap A at 5000 ft', 'formation Sand B at 6000 ft'); r = s.say('move the base of Cap A to 6100 ft'); assert.strictEqual(s.f(), 'A 5000-6100, B 6100-null'); assert.ok(/Sand B below it now starts at 6,100/.test(r.text), r.text);
-      s.no(assert, 'move the base of Sand B to 7000 ft', 'NO_TARGET', /not known/);
+      r = s.say('move the base of Sand B to 7000 ft'); assert.strictEqual(s.M.forms.filter((f) => f.name === 'Sand B')[0].bot_ft, 7000, 'a base that was not known is set (flow2-1)');
+      s.no(assert, 'move the base of Sand B to 6000 ft', 'BAD_ORDER', /below its top/);
       // the catalogue item of that name is still the row
       s = mk('tubing 3 1/2 9.3# to 9000 ft', 'formation isolation valve at 8000 ft'); s.say('move the formation isolation valve to 8100 ft'); near(assert, s.at('tubing', 1), 8100, 'the valve');
       s.say('formation isolation valve at 8500 ft'); s.say('move formation isolation valve 2 to 8600 ft'); const v = () => { const x = s.str('tubing'), d = E.S.depths(s.M).byString[x.id]; return x.rows.map((r, i) => (r.kind === 'tubing' ? null : Math.round(d.rows[i].top))).filter((y) => y !== null).join(); }; assert.strictEqual(v(), '8100,8600');
