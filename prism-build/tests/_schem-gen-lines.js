@@ -457,7 +457,8 @@ function compare(A, B, c, h) {
         if (e.rel) { const R = e.rel, k = R.up ? [R.top - R.d - (t.bot - t.top), R.top - R.d] : [R.bot + R.d, R.top + R.d]; return Math.min(...k.map((v) => Math.abs(v - t.top))); }
         return Math.abs((e.edge === 'bot' ? t.bot : (e.edge === 'mid' ? (t.top + t.bot) / 2 : t.top)) - e.md);
       };
-      const is = (t) => (e.k.indexOf(t.kind) >= 0 ? at(t) : Infinity); let q = best(newT, (t) => (is(t) <= 0.05 ? is(t) : Infinity)) || best(newT, is, 1) || best(newT, is);
+      const is = (t) => (e.k.indexOf(t.kind) >= 0 ? at(t) : Infinity); let q = best(newT, (t) => (is(t) <= 0.05 ? is(t) : Infinity)); if (!q && !e.rel) { const mv = Object.values(B.tools).filter((t) => A.tools[t.id] && !near(A.tools[t.id].top, t.top) && is(t) <= 0.05 && !used[t.id])[0]; if (mv) { q = { x: mv, s: is(mv) }; ok(mv.id, 'top'); } }      // "top of sleeve at 925 m" moves the one that is there, also when another line adds one
+      if (!q) q = best(newT, is, 1) || best(newT, is);
       if (!q) { const mv = Object.values(B.tools).filter((t) => A.tools[t.id] && !near(A.tools[t.id].top, t.top) && e.k.indexOf(t.kind) >= 0 && !used[t.id])[0]; if (mv) { q = { x: mv, s: at(mv) }; ok(mv.id, 'top'); } }
       if (!q) q = best(newT, (t) => 1e6 + at(t), 1);
       if (!q) { const i = best(newI, (x) => Math.abs(x.top - (e.md || 0)), 1); if (i) { used[i.x.id] = 1; ok(i.x.id, 'new'); add('kind', 'a ' + e.k[0] + ' is stored as a ' + i.x.t, e.k[0], i.x.t + ' ' + i.x.name + ' at ' + i.x.top); return; } add('dropped', 'no ' + e.k[0] + ' was added', e.md, null); return; }
@@ -506,7 +507,7 @@ function compare(A, B, c, h) {
     }
     if (e.t === 'td') { const o = B.openHole; ok('hole', 'x'); if (!o) { add('dropped', 'open hole', e.md, null); return; } D('depth', 'total depth', e.md, o.td_ft); if (e.dia && !near(o.dia_in, e.dia, 0.001)) add('value', 'hole size', e.dia, o.dia_in); return; }
     if (e.t === 'toc') {
-      const ch = Object.values(B.strings).filter((s) => A.strings[s.id] && s.toc !== A.strings[s.id].toc), s0 = e.sid ? strOf(A, e.sid) : null, s = s0 ? B.strings[s0.id] : ch[0];
+      const ch = Object.values(B.strings).filter((s) => A.strings[s.id] && s.toc !== A.strings[s.id].toc), s0 = e.sid ? strOf(A, e.sid) : null, s = s0 ? B.strings[s0.id] : ch[0] || Object.values(B.strings).filter((q) => q.role === 'casing' && near(q.toc, e.md))[0];      // a top that stands there already is stored right
       if (s) ok(s.id, 'toc'); if (!s || (near(s.toc, A.strings[s.id].toc) && !near(s.toc, e.md))) { add('dropped', 'cement top', e.md, s ? s.toc : null); return; } if (!near(s.toc, e.md)) D('depth', 'cement top', e.md, s.toc); return;
     }
     if (e.t === 'ref') { ok('ref', 'x'); if (!near(B.ref[e.f], e.v)) add(B.ref[e.f] == null || B.ref[e.f] === A.ref[e.f] ? 'dropped' : 'depth', e.f, e.v, B.ref[e.f]); if (e.f !== 'elev_ft' && B.ref.elev_ft !== A.ref.elev_ft) add('extra', 'elev_ft', A.ref.elev_ft, B.ref.elev_ft); if (e.f !== 'gl_ft' && B.ref.gl_ft !== A.ref.gl_ft) add('extra', 'gl_ft', A.ref.gl_ft, B.ref.gl_ft); return; }
