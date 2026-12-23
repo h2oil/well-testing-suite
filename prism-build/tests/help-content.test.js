@@ -29,8 +29,8 @@ const CONTENT_FILES = ['start', 'overview', 'metering', 'welltest', 'simcourse',
   .map((g) => '48-calc-help-' + g + '.js');
 const KB = 1000;
 const CAPS = {
-  '49-calc-help.js': 47.7, '49-calc-help-print.js': 14.92, '48-calc-help-start.js': 29.38, '48-calc-help-overview.js': 10.57,
-  '48-calc-help-metering.js': 27.91, '48-calc-help-welltest.js': 42.87, '48-calc-help-production.js': 87.77, '48-calc-help-livedata.js': 21.51,
+  '49-calc-help.js': 47.7, '49-calc-help-print.js': 14.92, '48-calc-help-start.js': 29.42, '48-calc-help-overview.js': 10.57,
+  '48-calc-help-metering.js': 27.91, '48-calc-help-welltest.js': 42.87, '48-calc-help-production.js': 87.85, '48-calc-help-livedata.js': 21.51,
   '48-calc-help-safety.js': 35.97, '48-calc-help-process.js': 19.97, '48-calc-help-flare.js': 12.32, '48-calc-help-utilities.js': 19.96,
   '48-calc-help-simcourse.js': 41.72, '48-calc-help-wpcourse.js': 9.83, '48-calc-help-manifest.js': 8.94,
 };
@@ -171,9 +171,9 @@ const CAPS = {
 // guide 14 → 15 kB (measured 15,332 B), production 85.92 → 86.95 kB (measured 86,941); SUM_CAP 428.51 → 429.53 kB (measured 429,526), GZIP_CAP
 // 149.2 → 149.55 kB (measured 149,534). No new shot: sheet-d and rec-d re-taken, images 8,499,052 B — inside the 8.53 MB cap (unchanged).
 // 6.0, help of section 19.13 (the same rule): the part "A string inside the tubing" completed after the reviews, five search words and the task "Add a
-// velocity string" (limit 10–26 → 10–27) — the guide 15 → 15.75 kB (measured 16,128 B), production 86.95 → 87.77 kB (measured 87,768), start 28.51 → 29.38
-// (measured 29,379); SUM_CAP 429.53 → 431.23 kB (measured 431,228), GZIP_CAP 149.55 → 150.06 kB (measured 150,051). No new shot: images 8,499,138 B.
-const SUM_CAP = 431.23 * KB, GZIP_CAP = 150.06 * KB;
+// velocity string" (limit 10–26 → 10–27) — the guide 15 → 15.83 kB (measured 16,207 B), production 86.95 → 87.85 kB (measured 87,847), start 28.51 → 29.42
+// (measured 29,419); SUM_CAP 429.53 → 431.35 kB (measured 431,347), GZIP_CAP 149.55 → 150.09 kB (measured 150,083). No new shot: images 8,499,138 B.
+const SUM_CAP = 431.35 * KB, GZIP_CAP = 150.09 * KB;
 const NOT_ROUTES = ['gaevents', 'dca', 'pta'];
 // 5.0 Wave 0 (docs/V5-PLAN.md §3.9 item 6, §7): routes that may go without a guide until the integrator writes it at Wave 3 (§7 step 2,
 // funded by trimming; L1 owns no help file). The release gate (§5.5) needs this list EMPTY — remove the route when its guide ships.
@@ -186,7 +186,7 @@ const OVERVIEW = ['home', 'help', 'clientinfo', 'wells', 'privacy', 'releasenote
 const MANUAL_OK = ['wts', 'prism', 'wellos', 'modbus', 'historian'].concat(OVERVIEW);
 const PARTS = ['prism', 'wts', 'buildup', 'cheminj', 'modbus', 'wellperf', 'welldyn', 'schematic'];
 // serialised guide cap in kB (1024 bytes): 14 for a parts route, 6 otherwise; wellperf 23.5 since Q21 (owner, 2026-11-13)
-const GUIDE_CAP_KB = { wellperf: 25.5, wellkill: 6.54, historian: 6.1, wellos: 6.14, schematic: 15.75 };   // 5.6.7: wellos measured 6,285 B   // 5.6.1: historian measured 6,238 B
+const GUIDE_CAP_KB = { wellperf: 25.5, wellkill: 6.54, historian: 6.1, wellos: 6.14, schematic: 15.83 };   // 5.6.7: wellos measured 6,285 B   // 5.6.1: historian measured 6,238 B
 // 5.4 (P-O1): wellperf measured 26,107 B; 5.3 (O53-1): measured 24,459 / 6,693 B
 const guideCap = (r) => GUIDE_CAP_KB[r] || (PARTS.indexOf(r) !== -1 ? 14 : 6);
 const SRC_OVERRIDE = { wts: ['31-wts-sim.js', '32-wts-3d.js', '38-wts-live.js'] };

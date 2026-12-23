@@ -186,7 +186,7 @@ S('schematic', 'File menu, Example wells: load I-9; it has a velocity string. To
 S('schematic', 'Type “velocity string 1.9 from 400 to 9080 ft”: the preview says what holds it and where. Enter again ([[schematic#inside|the form]]).', 'size, hang-off, end'),
 S('schematic', 'Read the fit, the volumes and the notes under Checks. In your own well enter the bores of the valve and the nipples first.', 'fit, volumes'),
 S('schematic', 'Well menu, Well Performance model: Send the strings.', 'both strings'),
-S('wellperf', 'Enter the reservoir, survey and perforations, solve, then open Liquid loading. The tubing above the string counts too.', 'rate, loading margin')] },
+S('wellperf', 'Enter the reservoir, survey and perforations, solve, then open Liquid loading. Read the depth of the limit: it may be in the tubing above or below the string.', 'rate, loading margin')] },
 { id: 'pastetally', title: 'Turn a tally into a well drawing', purpose: 'From spreadsheet rows to a string.', steps: [
 S('schematic', 'Draw or import the casing first.', 'casing'),
 S('schematic', 'Tally, Paste a tally…: check how the columns and names were read, then make the string ([[schematic#tally|steps]]).', 'string tally'),

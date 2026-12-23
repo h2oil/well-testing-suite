@@ -1565,6 +1565,6 @@ the solve in Well Performance. It replaces the note in block I that the task is 
 
 | Point | Seen |
 |---|---|
-| Loading margin after sending | With the string from 400 to 9,080 ft the margin of Well Performance is still that of the whole path: the tubing above the string counts too, so the task says so |
+| Loading margin after sending | I-9 on the gas example of Well Performance: in the string the critical rate (Turner) falls to about 1.0 MMscf/d, but the verdict stays 3.68 MMscf/d, limiting at 9,084 ft, in the 40 ft of 3-1/2 in tubing between the end of the string and the end of the tubing. That is right for the path, so the task says to read the depth of the limit |
+| Which way the well flows | Asked for a permanent string from the wellhead, with an open hang-off or with none; not asked for a sealed one; a job string is left out and the page says so |
 | Old restrictions | Sending replaces the strings only. A safety valve or crossover entered in the Well Performance model before stays there |
-| *Change* dialog | Esc does not close it; *Close* does. It stays open, with "That string is no longer there.", when the string is removed from the + menu |

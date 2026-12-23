@@ -1363,6 +1363,6 @@ A string inside the tubing (plan section 19.16, integration): production 85.92 �
 
 Help of section 19.13 (2026-12-23, after the reviews of the string inside the tubing): the part "A string inside the tubing" says how to add, select, change and remove the string, when the page
 asks which way the well flows, and what is not checked; five search words (velocity string, siphon string, coiled tubing, inner string, hang-off); the task `velstring` "Add a velocity string"
-on example well I-9 (limit 10–26 → 10–27). Every step was done in the browser. Caps by the measured need, old → new (measured): the schematic guide 15 → 15.75 kB (16,128 B), production
-86.95 → 87.77 kB (87,768 B), start 28.51 → 29.38 kB (29,379 B), help text raw 429.53 → 431.23 kB (431,228 B), gzip 149.55 → 150.06 kB (150,051 B). No new picture: the six schematic shots
+on example well I-9 (limit 10–26 → 10–27). Every step was done in the browser. Caps by the measured need, old → new (measured): the schematic guide 15 → 15.83 kB (16,207 B), production
+86.95 → 87.85 kB (87,847 B), start 28.51 → 29.42 kB (29,419 B), help text raw 429.53 → 431.35 kB (431,347 B), gzip 149.55 → 150.09 kB (150,083 B). No new picture: the six schematic shots
 were taken again and are unchanged; help, dashboard and start shots were stale (calculator count, sidebar) and re-taken; images 8,499,138 B, cap 8.53 MB unchanged.
