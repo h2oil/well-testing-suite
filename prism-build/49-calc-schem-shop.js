@@ -438,7 +438,7 @@
         });
         if (std === null) { std = _tableDrift(a.pipe); if (std) from = 'the pipe of the assembly'; }
         var size = a.drift.special_in || std;
-        return { std_in: std, std_from: from, size_in: size, special: !!a.drift.special_in, min_in: min, min_row: row, noId: no, fits: (size && min) ? size < min - EPS : null };
+        return { std_in: std, std_from: from, size_in: size, special: !!a.drift.special_in, min_in: min, min_row: row, noId: no, fits: (size && min) ? (size < min - EPS ? (no ? null : true) : false) : null };      // passes only when every bore is known
     }
     // 'rise' = the end pressure is above the test pressure by more than the limit: no pass (a warmer fluid, or a typing error)
     function test(t, lim) {
@@ -446,16 +446,19 @@
         return { drop_psi: d, drop_pct: p, verdict: (ok && _fin(lim)) ? (p > lim + 1e-9 ? 'fail' : (p < -lim - 1e-9 ? 'rise' : 'pass')) : null };
     }
     function sums(a) {
-        var o = { items: a.rows.length, len_ft: 0, meas_ft: 0, nom: 0, noMeas: 0, maxOd: null, minId: null };
+        var o = { items: a.rows.length, len_ft: 0, meas_ft: 0, nom: 0, noMeas: 0, maxOd: null, minId: null, noOd: 0, noId: 0 };
         a.rows.forEach(function (r) {
             o.len_ft += r.len_ft; if (r.lenNom) o.nom++;
             if (_pos(r.meas_ft)) o.meas_ft += r.meas_ft; else o.noMeas++;
+            if (!_pos(r.od_in)) o.noOd++; if (!_pos(r.id_in)) o.noId++;
             if (_pos(r.od_in) && (o.maxOd === null || r.od_in > o.maxOd)) o.maxOd = r.od_in;
             if (_pos(r.id_in) && (o.minId === null || r.id_in < o.minId)) o.minId = r.id_in;
         });
         if (o.noMeas) o.meas_ft = null;
         return o;
     }
+    // a largest or a smallest size says when an item has none: "Not known: 2 items have no OD (3.5 in of the sizes entered)"
+    function sizeText(v, no, what, F) { return !no ? (v ? F.dia(v) : DASH) : (v ? 'Not known: ' : '') + _plural(no, 'item has', 'items have') + ' no ' + what + (v ? ' (' + F.dia(v) + ' of the sizes entered)' : ''); }
     function _boreBad(r) { return !!(_pos(r.od_in) && _pos(r.id_in) && r.id_in > r.od_in - EPS); }
     // o.dup = serials(M, a.id): the serial numbers of the record that are used twice (only the model tells)
     function steps(a, o0) {
@@ -469,6 +472,7 @@
             if (S.noMeas) o.push(_plural(S.noMeas, 'item has', 'items have') + ' no measured length.');
             k = cnt(function (r) { return !r.serial; }); if (k) o.push(_plural(k, 'item has', 'items have') + ' no serial number.');
             k = cnt(function (r) { return _own(dup, r.id); }); if (k) o.push(_plural(k, 'item has', 'items have') + ' a serial number that is used twice.');
+            k = cnt(function (r) { return !_pos(r.od_in) || !_pos(r.id_in); }); if (k) o.push(_plural(k, 'item has', 'items have') + ' no OD or no ID, so the largest OD and the smallest bore are not known.');
             k = cnt(function (r) { return _boreBad(r); }); if (k) o.push(_plural(k, 'item has', 'items have') + ' an inside diameter that is not smaller than the outside diameter.');
             k = cnt(function (r) { return !r.dft; }); if (k) o.push('Pre-drift is not recorded for ' + _plural(k, 'item', 'items') + '.');
             k = cnt(function (r) { return r.dft === 'fail'; }); if (k) o.push('Pre-drift failed on ' + _plural(k, 'item', 'items') + '.');
@@ -486,6 +490,7 @@
         var D = drift(a);
         if (!D.size_in) o.push('No drift size: enter a special drift, or set the pipe of the assembly.');
         else if (D.fits === false) o.push('The drift does not pass the smallest bore: enter a special drift.');
+        else if (D.noId) o.push('The drift is not compared with ' + _plural(D.noId, 'item', 'items') + ' without a bore.');
         if (a.drift.result === 'fail') o.push('The drift did not pass.'); else if (!a.drift.result) o.push('The drift result is not entered.');
         if (a.drift.stale) o.push('The drift was entered before the last change to the items.');
         step('drifted', o);
@@ -822,7 +827,7 @@
         var sec = function (t, body) { return '<h2>' + esc(t) + '</h2>' + body; };
         var tag = code(b) + (X.r ? ' Rev ' + X.r.rev : ' draft') + ', ' + b.name, txt = qrText(X.a, X.i == null ? undefined : X.i), m = Q ? Q.encode(txt, { ec: 'M' }) : null;
         h += '<div class="wsa-hd rp-sec"><div><span class="wsa-no">' + esc(code(b)) + '</span><span class="wsa-st">' + esc(X.r ? 'Rev ' + X.r.rev : 'DRAFT') + '</span><div class="wsa-nm">' + esc(b.name) + '</div>' +
-            kv([['Well', o.well], ['Pipe', _pipeText(b.pipe)], ['Items', String(S.items)], ['Length', F.len(S.len_ft) + (S.nom ? ' \u2248' : '')], ['Measured length', S.meas_ft === null ? NOT : F.len(S.meas_ft)], ['Largest OD', S.maxOd ? F.dia(S.maxOd) : DASH], ['Smallest bore', S.minId ? F.dia(S.minId) : DASH],
+            kv([['Well', o.well], ['Pipe', _pipeText(b.pipe)], ['Items', String(S.items)], ['Length', F.len(S.len_ft) + (S.nom ? ' \u2248' : '')], ['Measured length', S.meas_ft === null ? NOT : F.len(S.meas_ft)], ['Largest OD', sizeText(S.maxOd, S.noOd, 'OD', F)], ['Smallest bore', sizeText(S.minId, S.noId, 'ID', F)],
                 ['Drift', D.size_in ? F.dia(D.size_in) : DASH], [X.r ? 'Released' : 'State', X.r ? X.r.date + ', ' + X.r.by + ' (' + X.r.role + ')' : 'Draft, not released']]) + '</div>' +
             (m ? '<div class="wsa-q">' + (o.qrPng ? '<img src="' + esc(o.qrPng) + '" alt="QR code">' : Q.svg(m, 112, { title: txt })) + esc(txt) + '</div>' : '') + '</div>';
         if (X.r && verify(X.a, X.i) === false) h += '<div class="wsa-pre wsa-bad">This content does not match the fingerprint of the release: it was changed after the release.</div>';
@@ -834,7 +839,7 @@
         h += sec('Make-up', kv([['Made up by', b.mk.by || NOT], ['Date', b.mk.date || NOT], ['Thread compound', b.mk.compound], ['Torque unit / tong', b.mk.tool]]) + (C.length ? tbl(['Connection', 'Between', '>Minimum (' + tu + ')', '>Optimum', '>Maximum', '>Applied', 'Result'], C.map(function (c) {
             return [td((c.i + 1) + ' \u2013 ' + (c.i + 2)), td(c.up.name + ' / ' + c.lo.name + ((c.up.botEnd || c.lo.topEnd) ? ' (' + [c.up.botEnd, c.lo.topEnd].filter(Boolean).join(' \u00d7 ') + ')' : ''))].concat([c.min, c.opt, c.max, c.app].map(function (v) { return td(_v(F, v, 'torque', 0, 0), 1); }), [td(MK[c.mark], 0, c.mark && c.mark !== 'ok')]);
         })) : ''));
-        h += sec('Drift after make-up', kv([['Drift size', D.size_in ? F.dia(D.size_in) + (D.special ? ' (special)' : ' (pipe table)') : DASH], ['Smallest bore', D.min_in ? F.dia(D.min_in) + ' (' + D.min_row.name + ')' : DASH], ['Result', _res(RES[b.drift.result], b.drift.stale, NOT)], ['By', b.drift.by], ['Date', b.drift.date], ['Remark', b.drift.note]]));
+        h += sec('Drift after make-up', kv([['Drift size', D.size_in ? F.dia(D.size_in) + (D.special ? ' (special)' : ' (pipe table)') : DASH], ['Smallest bore', D.noId ? sizeText(D.min_in, D.noId, 'ID', F) : (D.min_in ? F.dia(D.min_in) + ' (' + D.min_row.name + ')' : DASH)], ['Result', _res(RES[b.drift.result], b.drift.stale, NOT)], ['By', b.drift.by], ['Date', b.drift.date], ['Remark', b.drift.note]]));
         h += sec('Pressure tests' + (b.lim_pct !== null ? ' (accepted drop ' + F.fmt(b.lim_pct, 0, 2) + ' %)' : ''), b.tests.length ? tbl(['Test', 'Side', '>Pressure (' + pu + ')', '>Hold (min)', '>End (' + pu + ')', '>Drop (' + pu + ')', '>Drop (%)', 'Date', 'Result'], b.tests.map(function (t) {
             var q = test(t, b.lim_pct);
             return [td(t.name), td(_side(t.side)), td(_v(F, t.p_psi, 'pressure', 0, 0), 1), td(_fin(t.hold_min) ? F.fmt(t.hold_min, 0, 1) : DASH, 1), td(_v(F, t.end_psi, 'pressure', 0, 0), 1), td(_v(F, q.drop_psi, 'pressure', 0, 0), 1), td(_fin(q.drop_pct) ? F.fmt(q.drop_pct, 2, 2) : DASH, 1), td(t.date), td(_res(RES[q.verdict], t.stale, 'no limit set'), 0, q.verdict === 'fail' || q.verdict === 'rise' || t.stale)];
@@ -857,7 +862,7 @@
         var F = _F(), b = X.b, S = sums(b), D = drift(b), u = { l: F.lab('length', 'ft'), s: F.lab('lengthSmall', 'in'), t: F.lab('torque', 'lbf\u00b7ft'), p: F.lab('pressure', 'psi'), w: F.lab('linearMass', 'lb/ft') };
         var n = function (v, cat, dp) { return _fin(v) ? { v: Number((cat ? F.dv(v, cat) : v).toPrecision(12)), s: 'dp' + dp } : null; }, hd = function (l) { return l.map(function (t) { return { v: t, s: 'header' }; }); }, tt = function (t) { return [{ v: t, s: 'title' }]; };
         var R = [tt('Assembly record ' + code(b)), ['Name', b.name], ['State', X.r ? 'Released, Rev ' + X.r.rev : 'Draft'], ['Well', o.well || ''], ['Pipe', _pipeText(b.pipe)], ['Items', n(S.items, null, 0)],
-            ['Length (' + u.l + ')', n(S.len_ft, 'length', 3)], ['Measured length (' + u.l + ')', n(S.meas_ft, 'length', 3)], ['Largest OD (' + u.s + ')', n(S.maxOd, 'lengthSmall', 3)], ['Smallest bore (' + u.s + ')', n(S.minId, 'lengthSmall', 3)]];
+            ['Length (' + u.l + ')', n(S.len_ft, 'length', 3)], ['Measured length (' + u.l + ')', n(S.meas_ft, 'length', 3)], ['Largest OD (' + u.s + ')', n(S.maxOd, 'lengthSmall', 3)].concat(S.noOd ? ['of the sizes entered: ' + _plural(S.noOd, 'item has', 'items have') + ' no OD'] : []), ['Smallest bore (' + u.s + ')', n(S.minId, 'lengthSmall', 3)].concat(S.noId ? ['of the sizes entered: ' + _plural(S.noId, 'item has', 'items have') + ' no ID'] : [])];
         if (X.r) R.push(['Released by', X.r.by], ['Role', X.r.role], ['Released on', X.r.date], ['Fingerprint', X.r.fp]);
         R.push([], tt('Make-up'), ['Made up by', b.mk.by], ['Date', b.mk.date], ['Thread compound', b.mk.compound], ['Torque unit / tong', b.mk.tool], hd(['Connection', 'Upper item', 'Lower item', 'Minimum (' + u.t + ')', 'Optimum (' + u.t + ')', 'Maximum (' + u.t + ')', 'Applied (' + u.t + ')', 'Result']));
         conns(b).forEach(function (c) { R.push([(c.i + 1) + ' - ' + (c.i + 2), c.up.name, c.lo.name, n(c.min, 'torque', 0), n(c.opt, 'torque', 0), n(c.max, 'torque', 0), n(c.app, 'torque', 0), { ok: 'In range', low: 'Below minimum', high: 'Above maximum' }[c.mark] || '']); });

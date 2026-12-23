@@ -150,6 +150,49 @@
         return m ? m[1].replace(/""/g, '"') : t;
     }
 
+    // ── a name that holds a depth ──────────────────────────────────────────────────────────────────────────
+    // A name typed without quote marks that holds a depth ("3190 m", "3190 to", a number at its end) or one of the words at, to, from is
+    // where a line was cut in the wrong place: it is always a question, never stored. A name in quote marks is taken as it stands.
+    //   kind 'layer'  a formation, a mark: any number at the end, any number with a length unit, at / to / from anywhere
+    //        'name'   strings, rows, groups, labels, lines, intervals, plugs: the same, but a number at the end only from three digits (a size stays: 9-5/8)
+    //        'text'   the title block and the other text fields (grade, serial number ...): a depth with its unit, at / to / from before a number or at an end
+    var NAME_DEPTH = /(?:^|[\s(\-])[-+\u2212]?\d[\d.,]*\s*(?:metres?|meters?|mtrs?|mmd|mtvd|ftmd|fttvd|m|feet|foot|ft|md|tvd|')(?=$|[\s,;:)\-])/i;
+    function _nameAsk(t, kind) {
+        t = _norm(t);
+        if (NAME_DEPTH.test(t) || /(?:^|\s)(?:at|to|from|@)$|^(?:at|to|from|@)(?:\s|$)|(?:^|\s)(?:at|to|from)\s+[-+\u2212]?\d|@\s*\d/i.test(t)) return true;
+        if (kind === 'text') return false;
+        return /\s(?:at|to|from)\s/i.test(t) || (kind === 'layer' ? /(?:^|\s)[-+\u2212]?\d[\d.,]*$/ : /(?:^|\s)[-+\u2212]?\d{3,}(?:[.,]\d+)*$/).test(t);
+    }
+    function _nameErr(t, src, what) {
+        var s = _clean(src), at = s.toLowerCase().lastIndexOf(t.toLowerCase()), q = '"' + t.replace(/"/g, '""') + '"', line = at < 0 ? '' : s.slice(0, at) + q + s.slice(at + t.length), out;
+        var fm = what === 'formation' ? /^formation(?: top)?\s+(\D.*?)\s+(\d{3,}[\d.,]*(?:\s*(?:m|ft|metres?|meters?|feet))?)\s+(?:to\s+)?(?:(?:at|from|@)\s+)?(\d.*)$/i.exec(s) : null;
+        out = _err('AMBIGUOUS', 'Is ' + _q(t) + ' the whole name of the ' + what + '? It holds a depth or one of the words at, to, from.' + (fm && parseFloat(fm[2]) < parseFloat(fm[3]) && !/\s(?:at|to|from)$/i.test(fm[1]) ? ' For a top and a base write: formation ' + fm[1] + ' from ' + fm[2].trim() + ' to ' + fm[3] + '.' : '') +
+                   (line && line.length < 120 ? ' If it is the name, put it in quote marks: ' + line + '.' : ' If it is the name, put it in quote marks.'));
+        out.err.name = true;
+        return out;
+    }
+    var NAME_FIELDS = { name: 'name', label: 'name', grp: 'name', rock: 'text', grade: 'text', conn: 'text', topEnd: 'text', botEnd: 'text', material: 'text', equip: 'text', partNo: 'text', maker: 'text', serial: 'text' };
+    var NAME_WHAT = { form: 'formation', mark: 'mark', line: 'line', group: 'assembly', perf: 'interval', plug: 'plug', casing: 'string', stringTo: 'string', innerTo: 'string', setRef: 'depth datum' };
+    // every text a command would store → the first one that needs the question
+    function _nameGuard(c, src) {
+        var a = c.args || {}, list = [], s = _clean(src);
+        function add(t, kind, what) { if (typeof t === 'string' && t !== '') list.push([t, kind, what]); }
+        var layer = c.op === 'form' || c.op === 'mark', w0 = NAME_WHAT[c.op] || 'item';
+        if (layer || c.op === 'line' || c.op === 'innerTo') add(a.name, layer ? 'layer' : 'name', w0);
+        if (c.op === 'form' && a.rock && !_rock(a.rock)) add(a.rock, 'text', 'rock type');
+        if (c.op === 'group') add(a.tag, 'name', w0);
+        if (c.op === 'set' && _own(NAME_FIELDS, a.f)) add(a.v, NAME_FIELDS[a.f], a.f === 'name' ? 'item' : a.word || a.f);
+        if (c.op === 'setRef' && a.patch) add(a.patch.name, 'text', w0);
+        if (c.op === 'setDoc' && a.patch) Object.keys(a.patch).forEach(function (k) { add(a.patch[k], 'text', 'title block entry'); });
+        (Array.isArray(a.opts) ? a.opts : []).forEach(function (o) { if (_own(NAME_FIELDS, o.f) && !(o.f === 'rock' && _rock(o.v))) add(o.v, layer && o.f === 'name' ? 'layer' : NAME_FIELDS[o.f], o.f === 'name' ? w0 : o.word || o.f); });
+        for (var i = 0; i < list.length; i++) {
+            var t = list[i][0];
+            if (s.indexOf('"' + t.replace(/"/g, '""')) !== -1) continue;      // in quote marks
+            if (_nameAsk(t, list[i][1])) return _nameErr(t, src, list[i][2]);
+        }
+        return null;
+    }
+
     // ── the parts of an entry ──────────────────────────────────────────────────────────────────────────────
     // new lines, ";" and the word "then" separate commands, except inside a quoted text. A double quote opens a text only where it cannot be
     // an inch mark (at the start or after a space, "(", "," or ":"); inside, "" stands for one quote mark; a text never runs past its line.
@@ -688,7 +731,7 @@
         ['name', ['name'], 'text'], ['jt', ['joint length', 'jt length', 'length of joints'], 'len'],
         ['joints', ['measured joints', 'joint tally', 'number of joints', 'joint count', 'joints', 'jts'], 'joints'],
         ['depth', ['setting depth', 'set depth', 'top depth', 'depth'], 'depth'], ['top', ['top'], 'depth'],
-        ['bottom', ['bottom depth', 'shoe depth', 'bottom', 'base'], 'depth'], ['toc', ['cement top', 'top of cement', 'toc'], 'depth'],
+        ['bottom', ['bottom depth', 'shoe depth', 'bottom', 'base'], 'depth'], ['toc', ['cement top at', 'cement top', 'top of cement', 'toc at', 'toc', 'cemented back to', 'cemented up to', 'cemented to', 'cement back to', 'cement up to', 'cement to'], 'toc'],
         ['spf', ['shot density', 'shots per foot', 'spf'], 'num'], ['phase', ['phasing', 'phase'], 'num'], ['status', ['status'], 'pstatus'],
         ['rock', ['lithology', 'rock'], 'text'], ['side', ['side'], 'side'], ['clamp', ['clamps', 'clamp'], 'clamp'], ['ch', ['channels', 'channel'], 'count']
     ];
@@ -708,6 +751,7 @@
     var PSTATUS = { open: 'open', squeezed: 'squeezed', squeeze: 'squeezed', planned: 'planned', plan: 'planned' };
     var SIDES = { left: 'L', l: 'L', right: 'R', r: 'R' };
     var CLAMPS = { cross: 'cross', 'cross-coupling': 'cross', 'cross coupling': 'cross', coupling: 'cross', mid: 'mid', 'mid-joint': 'mid', 'mid joint': 'mid', both: 'both', none: 'none', no: 'none' };
+    var SURF_WORD = /^(?:(?:at|to|is)\s+)?(?:the\s+)?(?:surface|ground(?:\s+level)?|seabed|mud\s?line)$/i;
     // a field value, read by the field's type at parse time → {v, assumed, approx, note} | {err}
     function _value(f, type, raw, env, word) {
         var t = _unq(raw), lc = t.toLowerCase(), r;
@@ -718,6 +762,8 @@
             case 'wt': r = _qtyOf(t, env, 'linearMass', 'weight'); if (r.err) return r; return { v: r.v, assumed: r.assumed };
             case 'press': r = _qtyOf(t, env, 'pressure', 'pressure'); if (r.err) return r; return { v: r.v, assumed: r.assumed };
             case 'depth': r = _depth1(t, env); if (r.err) return r; return { v: r.md, assumed: r.assumed };
+            // "cemented to surface": the ground level or the seabed of the well, read from its depth reference when the line is applied
+            case 'toc': if (SURF_WORD.test(t)) return { v: 0, surf: true }; r = _depth1(t.replace(/^(?:at|to|is)\s+/i, ''), env); if (r.err) return r; return { v: r.md, assumed: r.assumed };
             case 'text': return { v: t.slice(0, f === 'note' ? 500 : 120) };
             case 'state': if (!_own(STATES, lc)) return _err('BAD_NUMBER', _q(t) + ' is not a state: open, closed, set, unset, live or dummy.'); return { v: STATES[lc] };
             case 'barrier': if (!_own(BARRIER, lc)) return _err('BAD_NUMBER', _q(t) + ' is not a barrier: primary, secondary or none.'); return { v: BARRIER[lc] };
@@ -768,7 +814,7 @@
         }
         return { head: head, opts: opts };
     }
-    function _optsArgs(opts) { return opts.map(function (o) { var x = { f: o.f, v: o.v }; if (o.assumed) x.assumed = o.assumed; if (o.approx) x.approx = true; if (o.count) x.count = true; if (o.z && o.z.how !== 'mark' && o.z.how !== 'dec' && o.z.how !== 'frac' && o.z.how !== 'mm') x.zhow = o.z.how, x.ztyped = o.z.typed, x.zunit = o.z.unit; return x; }); }
+    function _optsArgs(opts) { return opts.map(function (o) { var x = { f: o.f, v: o.v }; if (o.surf) x.surf = true; if (o.assumed) x.assumed = o.assumed; if (o.approx) x.approx = true; if (o.count) x.count = true; if (o.z && o.z.how !== 'mark' && o.z.how !== 'dec' && o.z.how !== 'frac' && o.z.how !== 'mm') x.zhow = o.z.how, x.ztyped = o.z.typed, x.zunit = o.z.unit; return x; }); }
 
     // ── the forms of one line ──────────────────────────────────────────────────────────────────────────────
     var PLACE_VERB = /^(?:add|insert|place|put|set|run|install)\s+(.*)$/i;
@@ -1022,11 +1068,12 @@
         return _cmd('td', { md: d.md, assumed: d.assumed });
     }
     function _kToc(s, lc, env) {
-        var m = /^(?:cement top|top of cement|toc)(?:\s+(?:is|at))?\s+(.+?)(?:\s+(?:on|of|behind|for)\s+(.+))?$/i.exec(s);
+        var m = /^(?:cement top|top of cement|toc|cement(?:ed)?(?:\s+(?:back|up))?(?=\s+to\s))(?:\s+(?:is|at|to))?\s+(.+?)(?:\s+(?:on|of|behind|for)\s+(.+))?$/i.exec(s);
         if (!m) return null;
-        var d = _depth1(m[1], env); if (d.err) return d;
+        var surf = SURF_WORD.test(m[1]), d = surf ? { md: 0, assumed: null } : _depth1(m[1], env); if (d.err) return d;
         var sr = m[2] ? _strRef(m[2], env) : null; if (sr && sr.err) return sr;
-        return _cmd('toc', { md: d.md, assumed: d.assumed, str: sr });
+        var ta = { md: d.md, assumed: d.assumed, str: sr }; if (surf) ta.surf = true;
+        return _cmd('toc', ta);
     }
     // strings: "tubing|string [SPEC] [from D] [to D]", "long|short|work string …", "new [KIND] string …"
     function _stringTail(rest, env, role) {      // [SPEC] [from D] [to D] [in SIZE hole] → {spec, top, md, hole, assumed} | {err} | null (not a string phrase)
@@ -1561,7 +1608,7 @@
     // formations: "formation NAME at|from DEPTH [to DEPTH] [ROCK | rock ROCK]"; also "top NAME at …" (asks when NAME at … is an item)
     function _kForm(s, lc, env) {
         var O = _opts(s, env); if (O.err) return O;
-        var m = /^(formation|top|formation top)\s+(.+)$/i.exec(O.head), viaTop;
+        var m = /^(formation|top)\s+(.+)$/i.exec(O.head), viaTop;
         if (!m) return null;
         viaTop = m[1].toLowerCase() === 'top';
         if (viaTop && /^of\s/i.test(m[2])) return null;
@@ -1696,6 +1743,7 @@
         if (v.assumed) a.assumed = v.assumed;
         if (v.approx) a.approx = true;
         if (v.count) a.count = true;
+        if (v.surf) a.surf = true;
         if (v.z && (v.z.how === 'listed' || v.z.how === 'assumed')) a.z = { how: v.z.how, typed: v.z.typed, unit: v.z.unit };
         return _cmd('set', a);
     }
@@ -1796,9 +1844,14 @@
         return 'I could not read this line about a string. It can be written like: ' + (m ? '9-5/8" casing to 2600 m \u00b7 7" liner from 2500 to 3200 m \u00b7 tubing 3-1/2" to 3000 m' : '9-5/8" casing to 8500 ft \u00b7 7" liner from 8200 to 10500 ft \u00b7 tubing 3-1/2" to 9800 ft') + '.';
     }
     function _notYet() { return _err('UNKNOWN_VERB', 'I do not know this command. Try: ' + EXAMPLES.slice(0, 3).join(' \u00b7 ') + ' (the ? button lists them all).'); }
+    // a tree, a wellhead, a preventer: no row of a string, so no depth is asked for
+    function _surfErr(e) { return _err('UNKNOWN_ITEM', e.name + ' stands at the surface: it is not placed at a depth in a string. Choose it under Well, Surface equipment.'); }
+    function _isSurf(e) { return !!e && Array.isArray(e.roles) && !e.roles.length && e.cat !== 'lines' && !/line|cable/i.test(e.name); }
     function _fallback(s, lc, env) {
         var verb = PLACE_VERB.exec(s), body = verb ? verb[1] : s, O = _opts(body, env);
         if (O.err) return O;
+        var sfi = _item(O.head, env, {}), sfe = sfi.err ? null : _L().entry(sfi.key);
+        if (sfi.how !== 'fuzzy' && _isSurf(sfe)) return _surfErr(sfe);
         if (verb && !(verb[0].toLowerCase().indexOf('set') === 0 && /\sto\s/i.test(' ' + body + ' '))) {
             var it0 = _item(O.head, env, {});
             if (it0.err && it0.err.code === 'BAD_NUMBER') return it0;
@@ -1833,7 +1886,9 @@
         [_re('(.+?)\\s+(?:at|on)\\s+(' + ENDREF + ')'), function (m) { return m[1] + ' below ' + m[2]; }, false],
         [_re('(?:set|change|make)\\s+(.+?)\\s+to\\s+(.+)'), function (m) { for (var w = m[1].split(' '), k = 1; k < w.length; k++) { var fa = _fieldAt(w.slice(k).join(' ')); if (fa && fa.rest === '') return 'set ' + fa.word + ' of ' + w.slice(0, k).join(' ') + ' to ' + m[2]; } return null; }, true],
         [_re('make\\s+(.+?)\\s+' + DTXT + '\\s+long'), function (m) { return 'set length of ' + m[1] + ' to ' + m[2]; }, true],
-        [_re('((?:formation|cement plug|bridge plug|cement retainer|retainer|sand fill|sand plug|fish)(?:\\s+(?!at\\b|from\\b).*?)??)\\s+(?:at\\s+|from\\s+)?' + DTXT + '(?:\\s*-\\s*' + DTXT + ')?((?:\\s+[a-z][a-z ]*)?)'), function (m) { return m[1] + ' at ' + m[2] + (m[3] ? ' to ' + m[3] : '') + m[4]; }, false],
+        [_re('((?:formation|cement plug|bridge plug|cement retainer|retainer|sand fill|sand plug|fish|(?:add\\s+)?mark)(?:\\s+(?!at\\b|from\\b).*?)??)\\s+(?:at\\s+|from\\s+)?' + DTXT + '(?:\\s*-\\s*' + DTXT + '|\\s+to\\s+' + DTXT + ')?((?:\\s+(?!(?:to|at|from)\\b)[a-z][a-z ]*)?)'), function (m) { return m[1] + ' at ' + m[2] + (m[3] || m[4] ? ' to ' + (m[3] || m[4]) : '') + m[5]; }, false],
+        [_re('(.*?\\b(?:casing|csg|liner|conductor)\\b.*?\\d.*?)\\s+((?:cement(?:ed)?(?:\\s+(?:back|up))?\\s+to|cement top|toc)\\s+.+)'), function (m) { return /,$/.test(m[1]) ? null : m[1] + ', ' + m[2]; }, true],
+        [_re('(.*?\\d.*?),?\\s+(?:called|named)\\s+(.+)'), function (m) { return m[1] + ', name ' + m[2]; }, true],
         [_re('(.*?\\b(?:casing|csg|liner|conductor|tubing|tbg|string))(\\s.*?' + DTXT + '),?\\s+(' + SPECW + '(?:\\s+[a-z0-9-]+)?|[a-z]-?\\d{2,3})'), function (m) { return m[1] + ' ' + m[4] + m[2]; }, false],
         [_re('(?:(add|insert|place|put|set|run|install)\\s+)?(.+?)\\s+(?:in|inside|on)\\s+(?:the\\s+)?(.*?(?:casing|liner|tubing|string|csg|tbg)|string \\d+)\\s+(at\\s+.+)'), function (m, env) {
             var it = _item(m[2], env, {}), e = it.err ? null : _L().entry(it.key), line = (m[1] ? m[1] + ' ' : '') + m[2] + ' ' + m[4];
@@ -1857,7 +1912,7 @@
                 seen[t] = 1; _tvdSeen = [];
                 var r = _one0(t, env);
                 if (r && r.cmd) return r;
-                if (ALTS[i][2] && r && r.err && !better && r.err.code !== 'UNKNOWN_VERB') better = r;
+                if ((ALTS[i][2] || (r && r.err && r.err.name)) && r && r.err && !better && r.err.code !== 'UNKNOWN_VERB') better = r;
                 if (c.n < 2) todo.push({ s: t, n: c.n + 1 });
             }
         }
@@ -1884,6 +1939,7 @@
     }
     function _one1(src, env) {
         var r = _one0(src, env), s, m, h;
+        if (r && r.final && r.err && (m = /^(.*\d.*?),?\s+(?:called|named)\s+(.+)$/i.exec(_clean(src)))) { h = _one0(m[1] + ', name ' + m[2], env); if (h && (h.cmd || (h.err && h.err.name))) return h; }
         if (r && r.final) return r;
         if (r && r.err && r.err.code !== 'AMBIGUOUS') {
             if ((m = /^(?:the\s+)?(.+?)\s+is\s+(?:now\s+)?(?:set\s+)?(?:at|to)\s+(.+)$/i.exec(_clean(src))) && _one0(m[1] + ' at ' + m[2], env).cmd)
@@ -1898,7 +1954,8 @@
         }
         return r;
     }
-    function _one0(src, env) {
+    function _one0(src, env) { var r = _one00(src, env), g = r && r.cmd ? _nameGuard(r.cmd, src) : null; return g || r; }
+    function _one00(src, env) {
         var s = _clean(src), tv;
         if (s === '') return { skip: true };
         if (s.length > MAX_LINE) return _err('UNKNOWN_VERB', 'This line is too long to be a command (' + s.length + ' characters; a command is at most ' + MAX_LINE + ').');
@@ -2444,7 +2501,7 @@
         if (!e && !literal) { X.fail('UNKNOWN_ITEM', 'I do not know that item.'); return null; }
         // surface equipment and lines are no rows of a string (catalogue roles []): said, with the way that works. A key in brackets is taken as it is
         if (e && !literal && Array.isArray(e.roles) && !e.roles.length) {
-            X.fail('UNKNOWN_ITEM', e.cat === 'lines' || /line|cable/i.test(e.name) ? e.name + ' runs along a string and is no row of it. Type where it ends, for example: control line to row 2.' : e.name + ' stands at the surface: it is not placed at a depth in a string.');
+            X.fail('UNKNOWN_ITEM', e.cat === 'lines' || /line|cable/i.test(e.name) ? e.name + ' runs along a string and is no row of it. Type where it ends, for example: control line to row 2.' : _surfErr(e).err.text);
             return null;
         }
         if (!e) X.say('note', '[' + key + '] is not in the catalogue: the row keeps that word as its kind and is drawn as a plain tool.');
@@ -2950,12 +3007,23 @@
         if (!moved.length) return;
         X.say('note', moved.join(', ') + (moved.length === 1 ? ' moves' : ' move') + ' with the bottom. To keep ' + (moved.length === 1 ? 'it' : 'them') + ' where ' + (moved.length === 1 ? 'it is' : 'they are') + ' and add tail pipe below the deepest packer instead, type: tail to ' + X.F.depth(md));
     }
+    // how deep the ground level or the seabed lies below the depth reference (0 when the well data do not say)
+    function _surfDepth(W) {
+        var r = _isObj(W.ref) ? W.ref : {}, d = !_fin(r.elev_ft) ? 0 : (r.offshore === true || (_fin(r.water_ft) && r.water_ft > 0)) ? (_fin(r.water_ft) ? r.elev_ft + r.water_ft : 0) : (_fin(r.gl_ft) ? r.elev_ft - r.gl_ft : 0);
+        return Math.max(0, d);
+    }
+    // cement to surface on this string: never above the surface, and never above the string itself
+    function _surfToc(X, top, name) {
+        var g = _surfDepth(X.W), v = Math.max(g, _fin(top) ? top : 0);
+        if (v > EPS) X.say('note', 'Cement to surface ends at ' + (v > g + EPS ? 'the top of ' + name : (X.W.ref && (X.W.ref.offshore || X.W.ref.water_ft > 0) ? 'the seabed' : 'ground level')) + ', ' + X.F.depth(v) + '.');
+        return v;
+    }
     function _strOpts(X, opts, pipe, sp) {      // the options of a string command → pipe fields and string fields
         for (var i = 0; i < (opts || []).length; i++) {
             var o = opts[i];
             if (o.f === 'name') { sp.name = String(o.v).slice(0, 80); continue; }
             if (o.f === 'hole') { sp.hole_in = o.v; continue; }
-            if (o.f === 'toc') { sp.toc_ft = o.v; continue; }
+            if (o.f === 'toc') { sp.toc_ft = o.surf ? _surfDepth(X.W) : o.v; sp.surf = !!o.surf; continue; }
             if (o.f === 'top') { sp.top_ft = o.v; continue; }
             if (o.f === 'od' || o.f === 'size') { pipe.od_in = o.v; continue; }
             if (o.f === 'id') { pipe.id_in = o.v; continue; }
@@ -3007,6 +3075,7 @@
         if (_fin(top) && Math.abs(top - s.top_ft) > EPS) { patch.top_ft = top; words.push('top ' + F.depth(top) + ' (it was at ' + F.depth(s.top_ft) + ')'); }
         var hole = _fin(sp.hole_in) ? sp.hole_in : a.hole_in;
         if (_fin(hole) && hole !== s.hole_in) { patch.hole_in = hole; words.push('hole ' + F.sizeName(hole)); }
+        if (sp.surf) sp.toc_ft = _surfToc(X, _fin(top) ? top : s.top_ft, s.name);
         if (_fin(sp.toc_ft) && sp.toc_ft !== s.toc_ft) { patch.toc_ft = sp.toc_ft; words.push('cement top ' + F.depth(sp.toc_ft)); }
         if (sp.name && sp.name !== s.name) { patch.name = sp.name; words.push('name ' + _q(sp.name)); }
         var pk = Object.keys(pipe).filter(function (k) { return pipe[k] !== p[k]; });
@@ -3048,6 +3117,7 @@
         if (sp.name) spec2.name = sp.name;
         var hole = _fin(sp.hole_in) ? sp.hole_in : a.hole_in;
         if (_fin(hole)) spec2.hole_in = hole;
+        if (sp.surf) sp.toc_ft = _surfToc(X, top, 'the string');
         if (_fin(sp.toc_ft)) spec2.toc_ft = sp.toc_ft;
         if (_fin(a.md) && !(a.md > top + EPS)) return X.fail('BAD_ORDER', 'The shoe (' + F.depth(a.md) + ') must be below the top of the string (' + F.depth(top) + ').');
         if (_fin(a.md)) spec2.bot_ft = a.md;
@@ -3104,8 +3174,8 @@
         if (!s.rows.length || (md >= s.top_ft - EPS && md <= _bottom(s) + EPS)) return true;
         return X.fail('OUT_OF_RANGE', 'A cement top at ' + F.depth(md) + (md < s.top_ft ? ' is above the top of ' + s.name + ' (' + F.depth(s.top_ft) + ').' : ' is below the shoe of ' + s.name + ' (' + F.depth(_bottom(s)) + ').'));
     }
-    EXEC.toc = function (X, a) {
-        var s = null, W = X.W;
+    EXEC.toc = function (X, a0) {
+        var s = null, W = X.W, a = a0.surf ? Object.assign({}, a0, { md: _surfDepth(W) }) : a0;
         if (a.str) { s = _resolveString(X, a.str); if (!s) return false; if (s.role !== 'casing') return X.fail('BAD_KIND', s.name + ' is not a casing string: a cement top belongs to casing.'); }
         else {
             var c = X.cur ? _string(W, X.cur) : null;
@@ -3116,6 +3186,8 @@
                 s = cov[0] || null;
             }
         }
+        if (!s && a.surf) { var c0 = (W.strings || []).filter(function (x) { return x.role === 'casing' && x.rows.length; }); s = c0[c0.length - 1] || null; }
+        if (s && a.surf) a.md = _surfToc(X, s.top_ft, s.name);
         if (!s) return X.fail('NO_TARGET', 'No casing string reaches ' + X.F.depth(a.md) + ': say which, for example: cement top 1800 m on production casing.');
         if (!_tocIn(X, s, a.md)) return false;
         X.say('do', 'Set the cement top of ' + s.name + ' to ' + X.F.depth(a.md) + '.');
@@ -3569,7 +3641,7 @@
                 return true;
             }
             else if (f === 'hole') p.hole_in = v;
-            else if (f === 'toc') { if (st.role === 'casing' && !_tocIn(X, st, v)) return false; p.toc_ft = v; }
+            else if (f === 'toc') { if (a.surf) v = _surfToc(X, st.top_ft, st.name); if (st.role === 'casing' && !_tocIn(X, st, v)) return false; p.toc_ft = v; }
             else if (f === 'od' || f === 'size' || f === 'wt') { var fw = _follow(X, st.pipe || {}, f === 'wt' ? { wt_ppf: v } : { od_in: v }, st.role); p.pipe = fw.pipe; if (fw.note) X.say('note', fw.note); }
             else if (f === 'id') { var iw = _idTooWide(X, v, st.pipe && st.pipe.od_in); if (iw) return X.fail('BAD_LEN', iw); p.pipe = { id_in: v }; }
             else if (f === 'grade') p.pipe = { grade: String(v).slice(0, 24) };
@@ -3828,9 +3900,9 @@
     function _wTxt(ppf, met) { if (met) { var f = 0.45359237 / 0.3048; for (var d = 0; d <= 12; d++) { var m = Number((ppf * f).toFixed(d)); if (Math.abs(m / f - ppf) <= 1e-9) return String(m) + ' kg/m'; } } return _num(ppf) + ' lb/ft'; }
     function _pTxt(psi, met) { if (met) { for (var d = 0; d <= 12; d++) { var m = Number((psi * 6.89476).toFixed(d)); if (Math.abs(m / 6.89476 - psi) <= 1e-9 * Math.max(1, psi)) return String(m) + ' kPa'; } } return _num(psi) + ' psi'; }
     // a text value: quoted when it holds anything a line would read as more than text
-    function _tTxt(t) {
+    function _tTxt(t, layer) {
         t = String(t == null ? '' : t);
-        if (t === '' || /^["\s]|[;,]|\sthen\s|\s$|[.!?]$|^#|\s(?:at|to|from|on|of|above|below)\s|"|^[\d.,-]/i.test(t)) return '"' + t.replace(/"/g, '""') + '"';
+        if (t === '' || _nameAsk(t, layer ? 'layer' : 'name') || /^["\s]|[;,]|\sthen\s|\s$|[.!?]$|^#|\s(?:at|to|from|on|of|above|below)\s|"|^[\d.,-]/i.test(t)) return '"' + t.replace(/"/g, '""') + '"';
         return t;
     }
     var KIND_PHRASE = { conductor: 'conductor', surface: 'surface casing', intermediate: 'intermediate casing', production: 'production casing', liner: 'liner', tieback: 'tie-back', slotted: 'slotted liner' };
@@ -3941,11 +4013,11 @@
             lines.push(PLUG_SAY[p.kind] + ' in the well at ' + D(p.top_ft) + (_fin(p.bot_ft) ? ' to ' + D(p.bot_ft) : '') + (o.length ? ', ' + o.join(', ') : ''));
         });
         (W.forms || []).forEach(function (f) {
-            lines.push('formation ' + _tTxt(f.name) + ' at ' + D(f.top_ft) + (_fin(f.bot_ft) ? ' to ' + D(f.bot_ft) : '') + (f.rock ? ', rock ' + _tTxt(f.rock) : ''));
+            lines.push('formation ' + _tTxt(f.name, true) + ' at ' + D(f.top_ft) + (_fin(f.bot_ft) ? ' to ' + D(f.bot_ft) : '') + (f.rock ? ', rock ' + _tTxt(f.rock) : ''));
             var rk = f.rock ? _rock(f.rock) : null;
             if (rk && rk !== f.rock) left.push('Formation ' + f.name + ': the rock "' + f.rock + '" comes back as the rock type ' + rk + '.');
         });
-        (W.marks || []).forEach(function (m) { lines.push('mark ' + _tTxt(m.name) + ' at ' + D(m.md_ft)); });
+        (W.marks || []).forEach(function (m) { lines.push('mark ' + _tTxt(m.name, true) + ' at ' + D(m.md_ft)); });
         (W.lines || []).forEach(function (l) {
             var s = _string(W, l.sid), ri = -1; if (s) s.rows.forEach(function (r, j) { if (r.id === l.toRow) ri = j; });
             if (!s || ri < 0) return;
@@ -4307,14 +4379,18 @@
             });
             // a size inside the name ("Tubing 3-1/2" 9.3#") when no OD column gave one; "78 jts" in the name
             var nm = _norm(R.name), words = nm ? nm.split(' ') : [], sz = _splitSize(words);
-            var cm = /(?:^|\s)(\d{1,4})\s*(?:jts|joints)\b/i.exec(nm);
+            // "(245 jts)", "245 jts", "1 jt": the joint count, in brackets or not
+            var JTS = /(?:^|\s)\(?\s*(\d{1,4})\s*(?:jts?|joints?)\b\.?\s*\)?/i, cm = JTS.exec(nm);
+            if (cm) { words = nm.replace(JTS, ' ').replace(/\s+/g, ' ').trim().split(' ').filter(Boolean); sz = _splitSize(words); }
             if (cm && R.count === null) R.count = +cm[1];
-            var findName = (sz.size !== null ? sz.rest.join(' ') : nm).replace(/(?:^|\s)\d{1,4}\s*(?:jts|joints)\b/i, ' ').replace(/(?:^|\s)[\d.,]+\s*(?:#|lbs?\/ft|ppf|kg\/m)(?=\s|$)/i, ' ').replace(/\s+/g, ' ').trim();
+            var findName = (sz.size !== null ? sz.rest.join(' ') : words.join(' ')).replace(/(?:^|\s)[\d.,]+\s*(?:#|lbs?\/ft|ppf|kg\/m)(?=\s|$)/i, ' ').replace(/\s+/g, ' ').trim();
             var wm = /(?:^|\s)([\d.,]+)\s*(#|lbs?\/ft|ppf|kg\/m)(?=\s|$)/i.exec(nm);
             if (wm && R.wt_ppf === null) { var wv = _cellNum(wm[1], mark.dc); if (_fin(wv) && wv > 0) R.wt_ppf = /kg/i.test(wm[2]) ? wv / (0.45359237 / 0.3048) : wv; }
             // a grade in the name ("Tubing 3-1/2" 9.3# L80"): kept as the grade when it is one of the grade table (review L5V-4; a profile
             // code such as X25 is not), left out of the name search either way
             findName = findName.split(' ').filter(function (w) { if (GRADE_WORD.test(w)) { if (!R.grade && _grade(w)) R.grade = _grade(w); return false; } return true; }).join(' ');
+            // a second size ("hanger 11\" x 3-1/2\"") says nothing about what the item is
+            if (sz.size !== null) findName = findName.split(' ').filter(function (w) { return !/^x$/i.test(w) && !(/\d/.test(w) && F.parseSize(w)); }).join(' ');
             if (R.len_ft === null && _fin(R.top_ft) && _fin(R.bot_ft)) { R.len_ft = R.bot_ft - R.top_ft; R.issues.push({ code: 'NOTE', text: 'The length was taken from the top and bottom depths.' }); }
             if (R.len_ft === null && _fin(R.cum_ft)) { R.len_ft = R.cum_ft - prevCum; R.issues.push({ code: 'NOTE', text: 'The length was taken from the cumulative column.' }); }
             if (_fin(R.cum_ft)) prevCum = R.cum_ft;
@@ -4326,7 +4402,7 @@
                     var hits = _best(findName ? _find(findName) : []);
                     if (hits.length === 1 && hits[0].how !== 'fuzzy') { R.kind = hits[0].key; R.how = hits[0].how; }
                     else if (hits.length === 1) { R.how = 'fuzzy'; R.candidates = [hits[0].key]; bad('AMBIGUOUS', 'Did you mean ' + L.entry(hits[0].key).name + ' for ' + _q(R.name) + '? Pick the kind.'); }
-                    else { R.candidates = hits.map(function (x) { return x.key; }); bad(hits.length ? 'AMBIGUOUS' : 'UNKNOWN_ITEM', hits.length ? _q(R.name) + ' could be several items: pick the kind.' : 'I do not know ' + _q(R.name) + ': pick its kind.'); if (out.unknown.indexOf(R.name) === -1) out.unknown.push(R.name); }
+                    else { R.candidates = (hits.length ? hits.map(function (x) { return x.key; }) : _suggest(findName)); bad(hits.length ? 'AMBIGUOUS' : 'UNKNOWN_ITEM', hits.length ? _q(R.name) + ' could be several items: pick the kind.' : R.candidates.length ? _q(R.name) + ' is not in the library under that name. Closest: ' + R.candidates.slice(0, 3).map(function (k) { return L.entry(k).name; }).join(', ') + '. Pick its kind.' : 'I do not know ' + _q(R.name) + ': pick its kind.'); if (out.unknown.indexOf(R.name) === -1) out.unknown.push(R.name); }
                 }
             }
             // the size in the name is the OD of a pipe; on a tool it is the size it is for (a 9-5/8" packer goes in 9-5/8" casing): kept as the
@@ -4373,6 +4449,17 @@
         out.ok = out.issues.length === 0;
         return out;
     }
+    // the closest items of a name that is not in the catalogue, only ever offered: the entries with the same noun ("Hydraulic set packer": the packers), the
+    // one with the most words in common first
+    function _suggest(name) {
+        var L = _L(), w = String(name || '').toLowerCase().split(/[^a-z]+/).filter(function (x) { return x.length >= 4; }), out = [], i;
+        function has(e, x) { return (' ' + String(e.name).toLowerCase().replace(/[^a-z]+/g, ' ') + ' ').indexOf(' ' + x + ' ') !== -1; }
+        for (i = w.length - 1; i >= 0 && !out.length; i--) {
+            var first = _best(_find(w[i])).filter(function (x) { return x.how === 'exact'; }).map(function (x) { return x.key; });
+            Object.keys(L.ENTRIES).forEach(function (k, n) { var e = L.ENTRIES[k]; if ((e.roles || []).length && has(e, w[i])) out.push({ k: k, n: n, s: w.filter(function (x) { return has(e, x); }).length + (first.indexOf(k) !== -1 ? 0.5 : 0) }); });
+        }
+        return out.sort(function (p, q) { return q.s - p.s || p.n - q.n; }).slice(0, 8).map(function (x) { return x.k; });
+    }
     function _guessCol(body, c, heads, dc) {      // a column without a heading, from its cells
         var vals = body.map(function (r) { return String(r[c] == null ? '' : r[c]).trim(); }).filter(Boolean), F = _F();
         if (!vals.length) return null;
@@ -4413,7 +4500,9 @@
                 name.push(p);
             }
             if (!nums) continue;
-            var nm = name.join(' ').trim();
+            // "Buckeye 3190 to 3250 m": the words between the depths are no part of the name
+            var nm = name.join(' ').trim(), nm0 = nm;
+            if (!rows[i].cs) nm = nm.replace(/(?:\s+|^)(?:at|to|from|@|-|\u2013)(?=\s|$)/gi, ' ').replace(/\s+/g, ' ').trim() || nm0;
             if (!nm) { out.issues.push({ n: n, code: 'NO_TARGET', text: 'Line ' + n + ' has no formation name.' }); continue; }
             if (!nums.length) { out.issues.push({ n: n, code: 'NO_DEPTH', text: _q(nm) + ' has no top depth.' }); continue; }
             if (nums.length > 2) { out.issues.push({ n: n, code: 'BAD_NUMBER', text: _q(nm) + ' has ' + nums.length + ' numbers: give the top and, if you like, the bottom.' }); continue; }

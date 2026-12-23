@@ -217,13 +217,12 @@
     function _hint(c) {
         return (c.well || c.client || c.field ? 'Well, field, client, operator, rig, country and the logo come from Client &amp; Well Info.' : 'Well, field, client, operator, rig and country are empty: fill them in on the Client &amp; Well Info page.');
     }
-    var TYPES = { string: 'string', row: 'row', perf: 'perforation', plug: 'plug', line: 'line', form: 'formation', survey: 'survey', ref: 'depth reference', hole: 'open hole', mark: 'reference depths', surface: 'surface equipment', doc: 'title block or notes', ignore: 'dismissed checks', client: 'client and well details:' }, BARE = { survey: 1, ref: 1, hole: 1, mark: 1, surface: 1, doc: 1, ignore: 1 };
     function _histHtml(api) {
         var M = api.M(), ui = api.ui, S = _S(), F = api.fmt, D = G.WTS_schem_sheet.changes(M, _client()), h = '', last = M.revs[M.revs.length - 1];
-        if (M.revs.length) h += ui.table(['Rev', 'Date', 'Status', 'Description', 'By', ''], M.revs.slice().reverse().map(function (r) { return [r.rev, r.date || '\u2014', r.status || '', r.desc || '', r.by || '', { html: r.snap ? ui.btn('Bring back', 'sh-restore', { v: r.rev, aria: 'Bring back the schematic of revision ' + r.rev }) : '' }]; }));
+        if (M.revs.length) h += ui.table(['Rev', 'Date', 'Status', 'Description', 'By', ''], M.revs.slice().reverse().map(function (r) { return [r.rev, r.date || '\u2014', r.status || '', r.desc || '', r.by || '', { html: r.snap ? ui.btn(V.back && V.back.M === M && V.back.rev === r.rev ? 'Press again to replace the drawing' : 'Bring back', 'sh-restore', { v: r.rev, aria: 'Bring back the schematic of revision ' + r.rev }) : '' }]; }));
         if (last && !last.snap) h += '<div class="wsb-hint">Only the last ' + S.rev.SNAP_KEEP + ' revisions can be brought back.</div>';
         if (last) h += '<div class="wsb-cap">' + (D.n ? ui.esc(F.fmt(D.n, 0, 0) + (D.n === 1 ? ' change' : ' changes') + ' since revision ' + D.since + ':') : 'No change since revision ' + ui.esc(last.rev) + '.') + '</div>';
-        if (D.n) h += '<ul class="wsh-c">' + D.items.slice(0, 12).map(function (i) { return '<li>' + ui.esc(i.change.charAt(0).toUpperCase() + i.change.slice(1) + ' ' + (TYPES[i.type] || i.type) + (i.name && !_own(BARE, i.type) ? ' ' + i.name : '') + (typeof i.top_ft === 'number' ? ' at ' + F.depth(i.top_ft) : '')) + '</li>'; }).join('') + (D.items.length > 12 ? '<li>and ' + F.fmt(D.items.length - 12, 0, 0) + ' more</li>' : '') + '</ul>';
+        if (D.n) h += '<ul class="wsh-c">' + D.items.slice(0, 12).map(function (i) { return '<li>' + ui.esc(G.WTS_schem_sheet.changeText(i, F)) + '</li>'; }).join('') + (D.items.length > 12 ? '<li>and ' + F.fmt(D.items.length - 12, 0, 0) + ' more</li>' : '') + '</ul>';
         return h;
     }
     function _formHtml(api) {
@@ -317,11 +316,15 @@
             if (name === 'sh-zoom') { V.zoom = V.zoom === 'fit' ? 'full' : 'fit'; _paint(X.sheet._root, api); return true; }
             if (name === 'sh-png1') { V.at = +t.getAttribute('data-v'); exportAs('png', api, V.at); return true; }
             if (name === 'sh-issue') { _issue(X.sheet._root, api); return true; }
-            if (name === 'sh-restore') { var r = t.getAttribute('data-v'); api.commit(_S().rev.restore(api.M(), r), 'Schematic of revision ' + r + ' brought back'); return true; }
+            if (name !== 'sh-restore') V.back = null;
+            if (name === 'sh-restore') {      // what is drawn now goes: the second press does it
+                var r = t.getAttribute('data-v');
+                if (!(V.back && V.back.M === api.M() && V.back.rev === r)) { V.back = { M: api.M(), rev: r }; _paint(X.sheet._root, api); return true; }
+                V.back = null; api.commit(_S().rev.restore(api.M(), r), 'Schematic of revision ' + r + ' brought back'); return true; }
             if (_own(EXPORTS, name)) { V.at = 'bar'; exportAs(EXPORTS[name], api); return true; }
             return false;
         },
-        exportAs: exportAs, options: options, openText: openText
+        exportAs: exportAs, options: options, openText: openText, client: _client
     };
     X.sheetfile = {
         key: 'sheetfile', order: 4, title: 'File', get slot() { return _on() ? 'menu:file' : ''; },

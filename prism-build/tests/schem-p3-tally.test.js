@@ -58,7 +58,7 @@ module.exports = [
     });
     put(app, V(app), 'fluid', '9');
     const m = P(app).model(), T = S.totals(m, P(app).state().sid, { fluid_ppg: 9 });
-    assert.ok(V(app).textContent.includes('Buoyed weight' + Fm.fmt(T.wtBuoy_lb, 0, 0) + ' lb'), 'buoyed weight with a fluid');
+    assert.ok(V(app).textContent.includes('Buoyed weight, ' + T.noWeight + ' rows left out' + Fm.fmt(T.wtBuoy_lb, 0, 0) + ' lb'), 'buoyed weight with a fluid');
   } },
   { name: 'TA2 edit in place: exact metres, sizes, move to depth, joints, refusals and Esc; a look at a field changes nothing', wp: WP, run(app, assert) {
     open(app, 'b2');                                    // laid out in metres: stored feet with many digits

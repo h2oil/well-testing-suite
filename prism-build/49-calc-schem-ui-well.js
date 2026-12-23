@@ -48,8 +48,8 @@
     function esc(s) { return K().esc(s); }
 
     // W: session state of the dialogs; nothing here is stored
-    var W = { sec: 'casing', a: null, root: null, neu: {}, other: {}, add: null, addErr: {}, rm: null, ftext: '', fopen: false, sv: null, svPrev: [], sp: null, sys: null, wpSend: null, wpFlow: null, id: null };
-    function _clear() { W.neu = {}; W.other = {}; W.add = null; W.addErr = {}; W.rm = null; W.ftext = ''; W.fopen = false; W.sv = null; W.svPrev = []; W.sp = null; W.wpSend = null; W.wpFlow = null; FL().reset(); }
+    var W = { sec: 'casing', a: null, root: null, neu: {}, other: {}, add: null, addErr: {}, rm: null, ftext: '', fopen: false, sv: null, svPrev: [], sp: null, sys: null, wpSend: null, wpFlow: null, sure: null, id: null };
+    function _clear() { W.sure = null; W.neu = {}; W.other = {}; W.add = null; W.addErr = {}; W.rm = null; W.ftext = ''; W.fopen = false; W.sv = null; W.svPrev = []; W.sp = null; W.wpSend = null; W.wpFlow = null; FL().reset(); }
 
     // ── fields ─────────────────────────────────────────────────────────────────────────────────────────────
     // a typed value → {v} (null = blank) or {bad: reason}. Types: text, depth, len, size, num, spf, deg, psi, int
@@ -422,7 +422,7 @@
             R.issues.forEach(function (x) { h += K().verdict('bad', (x.row ? 'Line ' + x.row + ': ' : '') + x.text); });
             R.notes.forEach(function (n) { h += K().verdict('note', n); });
             if (R.tops.length) h += a.ui.table(['Name', { toString: function () { return 'Top (' + F.lab('length', 'ft') + ')'; } }, 'Bottom (' + F.lab('length', 'ft') + ')', 'Rock'], R.tops.map(function (t) { return [t.name, { text: F.fmt(F.dv(t.top_ft, 'length'), 2, 2), num: true }, { text: _fin(t.bot_ft) ? F.fmt(F.dv(t.bot_ft, 'length'), 2, 2) : 'next top', num: true }, (_L().ROCKS.filter(function (q) { return q.key === t.rock; })[0] || { name: '' }).name]; }));
-            h += '<div class="wsb-foot">' + ui.btn('Add these tops', 'ftadd', { pri: true, disabled: !R.ok || !R.tops.length }) + ((M.forms || []).length ? ui.btn('Replace the ' + F.fmt(M.forms.length, 0, 0) + ' tops there are', 'ftrep', { disabled: !R.ok || !R.tops.length }) : '') + '</div>';
+            h += '<div class="wsb-foot">' + ui.btn('Add these tops', 'ftadd', { pri: true, disabled: !R.ok || !R.tops.length }) + ((M.forms || []).length ? ui.btn((_asked(a, 'ftrep') ? 'Press again to replace the ' : 'Replace the ') + F.fmt(M.forms.length, 0, 0) + ' tops there are', 'ftrep', { disabled: !R.ok || !R.tops.length }) : '') + '</div>';
         }
         return h + '</div>';
     }
@@ -760,6 +760,9 @@
         D.dirty = true; D.src = 'pasted'; W.sp = null;
         _paint(a);
     }
+    // what is drawn now goes only at the second press, on the schematic it was asked for; any other press or edit takes the question back
+    function _sure(a, key, paint) { if (_asked(a, key)) { W.sure = null; return true; } W.sure = { key: key, M: a.M() }; paint(a); return false; }
+    function _asked(a, key) { return !!W.sure && W.sure.key === key && W.sure.M === a.M(); }
     function _wpModel() { var m = G.WTS_wp_model; try { return m && typeof m.read === 'function' ? m.read() : null; } catch (e) { return null; } }
     // the survey of the well model → draft rows, or the reason it cannot be used
     function _wpSurvey() {
@@ -790,7 +793,7 @@
         if (rows.length) h += ui.table(['Pipe', 'OD (' + F.lab('lengthSmall', 'in') + ')', 'ID (' + F.lab('lengthSmall', 'in') + ')', 'Top (' + F.lab('length', 'ft') + ')', 'Bottom (' + F.lab('length', 'ft') + ')'], rows.map(function (r) { var n = function (v, c, dd) { return { text: _fin(v) ? F.fmt(F.dv(v, c), dd, dd) : '\u2014', num: true }; }; return [String(r.kind).charAt(0).toUpperCase() + String(r.kind).slice(1), n(r.od, 'lengthSmall', F.metric() ? 1 : 3), n(r.id, 'lengthSmall', F.metric() ? 1 : 3), n(r.topMd, 'length', 2), n(r.botMd, 'length', 2)]; }), { cls: 'wsb-wpt' });
         else h += K().verdict('note', 'It has no strings yet.');
         if (rows.length && M && M.strings.length) h += K().verdict('warn', 'Importing replaces ' + (M.strings.length === 1 ? 'the string' : 'all ' + F.fmt(M.strings.length, 0, 0) + ' strings') + ' drawn here, tools and lines included. Undo brings them back.');
-        h += '<div class="wsb-bar" style="margin-top:8px">' + ui.btn('Import the strings', 'wpin', { pri: true, disabled: !rows.length }) + ui.btn('Look at its survey', 'svwp', { disabled: !sv.rows }) + '</div>';
+        h += '<div class="wsb-bar" style="margin-top:8px">' + ui.btn(_asked(a, 'wpin') ? 'Press again to replace what is drawn' : 'Import the strings', 'wpin', { pri: true, disabled: !rows.length }) + ui.btn('Look at its survey', 'svwp', { disabled: !sv.rows }) + '</div>';
         if (sv.why) h += K().verdict('note', sv.why);
         if (!send) return h;
         h += '<div class="wsb-h" style="margin-top:14px">To the Well Performance model</div>';
@@ -803,6 +806,7 @@
         if (rows.length) h += K().verdict('warn', 'Sending replaces the strings of the Well Performance model. Undo on this page does not bring those back.');
         return h + '<div class="wsb-bar" style="margin-top:8px">' + ui.btn(W.wpSend === M ? 'Press again to send them' : 'Send the strings', 'wpout', { pri: W.wpSend === M }) + '</div>';
     }
+    function _draws(M) { return !!(M && (M.strings || []).length); }
     function _wpIn(a) {
         var S = _S(), F = a.fmt, r = S.wp.importFrom(a.M() || S.blank(), _wpModel(), { fmt: F });
         if (!r.ok) { a.flash(r.error.text, 'error'); return false; }
@@ -983,6 +987,7 @@
         var S = _S(), F = a.fmt, v = _attr(el, 'data-v'), M = a.M() || S.blank(), D, p, r, x;
         if (name !== 'csrm' && name !== 'csdel') W.rm = null;
         if (name !== 'wpout') W.wpSend = null;
+        if (name !== 'wpin' && name !== 'ftrep') W.sure = null;
         switch (name) {
             case 'sec': _goSec(a, v); return true;
             case 'ckfix': x = S.checks(M, a.ctx(), { fmt: F }).filter(function (c) { return c.key === v; })[0]; if (x) a.commit(S.applyFix(M, x, { fmt: F }), x.fix.label); return true;
@@ -1005,10 +1010,10 @@
                 return true;
             case 'ftoggle': W.fopen = !W.fopen; _paint(a); if (W.fopen) K().focus(W.root, 'fp.text'); return true;
             case 'ftadd': _topsGo(a, false); return true;
-            case 'ftrep': _topsGo(a, true); return true;
+            case 'ftrep': if (_sure(a, 'ftrep', _paint)) _topsGo(a, true); return true;
             case 'lnadd': _lineAdd(a); return true;
             case 'lndel': a.commit(S.op.removeLine(M, v), 'Delete a line'); return true;
-            case 'wpin': _wpIn(a); return true;
+            case 'wpin': if (!_draws(a.M()) || _sure(a, 'wpin', _paint)) _wpIn(a); return true;
             case 'wpout': _wpOut(a); return true;
             case 'wpflow': W.wpFlow = { M: a.M(), flow: v }; _paint(a); return true;
             case 'svwp':
@@ -1173,7 +1178,7 @@
         var S = _S(), F = a.fmt, ui = a.ui, M = a.M(), h = '<div class="wsb-p3">', r, L = _L();
         if (!A.path) return h + '<div class="wsb-cards">' + PATHS.map(function (p) { return '<button type="button" class="wsb-card2" data-act="path" data-v="' + p[0] + '"><b>' + esc(p[1]) + '</b><span>' + esc(p[2]) + '</span></button>'; }).join('') + '</div></div>';
         h += '<div class="wsb-bar">' + ui.btn('\u2190 Other ways to start', 'path', { v: '' }) + '<div class="wsb-h">' + esc(PATHS.filter(function (p) { return p[0] === A.path; })[0][1]) + '</div></div>';
-        if (A.path === 'examples') return h + '<div class="wsb-cards">' + Object.keys(L.SAMPLES).map(function (k) { var s = L.SAMPLES[k], id = 'x' + k; if (!A.sk[id]) { var m = s.build(); A.sk[id] = m ? _thumb(id, m, 190, 210) : ''; } return '<button type="button" class="wsb-card2" data-act="exload" data-v="' + k + '">' + A.sk[id] + '<b>' + esc(s.name) + '</b><span>' + esc(s.desc) + '</span></button>'; }).join('') + '</div>' + (_has(M) ? K().verdict('note', 'An example replaces what is drawn now; issued revisions and assembly records stay. Undo brings it back.') : '') + '</div>';
+        if (A.path === 'examples') return h + '<div class="wsb-cards">' + Object.keys(L.SAMPLES).map(function (k) { var s = L.SAMPLES[k], id = 'x' + k; if (!A.sk[id]) { var m = s.build(); A.sk[id] = m ? _thumb(id, m, 190, 210) : ''; } return '<button type="button" class="wsb-card2" data-act="exload" data-v="' + k + '">' + A.sk[id] + '<b>' + esc(s.name) + '</b><span>' + esc(_asked(a, 'exload.' + k) ? 'Press again to replace what is drawn now' : s.desc) + '</span></button>'; }).join('') + '</div>' + (_has(M) ? K().verdict('note', 'An example replaces what is drawn now; issued revisions and assembly records stay. Undo brings it back.') : '') + '</div>';
         if (A.path === 'wp') return h + _wpHtml(a) + '</div>';
         if (A.path === 'describe') {
             h += '<p class="wsb-hint" style="margin-top:0">One item per line. Depths take a unit, or the unit of the page.</p><div class="wsb-two"><div>' + K().area('s.text', A.text, { rows: 11, aria: 'Description of the well', ph: F.metric() ? '9-5/8" casing to 2400 m\n7" liner from 2300 m to 3100 m\ntubing 3-1/2" to 2900 m\npacker at 2850 m\nnipple 20 m below the packer\nperforate 2960 m to 2975 m' : '9-5/8" casing to 8000 ft\n7" liner from 7700 ft to 10200 ft\ntubing 3-1/2" to 9500 ft\npacker at 9300 ft\nnipple 60 ft below the packer\nperforate 9700 ft to 9750 ft' });
@@ -1181,7 +1186,7 @@
             if (_has(M)) h += '<div class="wsb-bar" style="margin-top:6px">' + K().tick('s.fresh', A.fresh, 'Start from an empty sheet (Undo brings back what is drawn now)') + '</div>';
             if (P) h += '<ul class="wsb-pv-l" style="margin-top:8px">' + P.lines.slice(0, 200).map(function (l) { return '<li class="wsb-pv-' + (/^(do|note|ask|error)$/.test(l.kind) ? l.kind : 'note') + '">' + esc(l.text) + '</li>'; }).join('') + '</ul>';
             h += '</div><div>' + (P && P.ok && P.M2 ? _thumb('desc', P.M2, 250, 380) : '<div class="wsb-hint">The drawing appears here once every line can be read.</div>') + '</div></div>';
-            return h + '<div class="wsb-foot">' + ui.btn('Draw this well', 'stgo', { pri: true, disabled: !(P && P.ok && P.M2) }) + (P && P.ask ? '<span class="wsb-sub">Check the names marked above first.</span>' : '') + '</div></div>';
+            return h + '<div class="wsb-foot">' + ui.btn(_asked(a, 'stgo') ? 'Press again to replace what is drawn' : 'Draw this well', 'stgo', { pri: true, disabled: !(P && P.ok && P.M2) }) + (P && P.ask ? '<span class="wsb-sub">Check the names marked above first.</span>' : '') + '</div></div>';
         }
         var steps = '', repl = '', work = A.path === 'test', base = M, one, all;
         if (A.path === 'casing') {
@@ -1204,6 +1209,7 @@
             }
         } else {
             _strDefaults(a, M, work);
+            if (work && !_casingStrings(M).length) steps += K().verdict('note', 'No casing is drawn yet. The test strings for a cased hole need it first.') + '<div class="wsb-bar" style="margin:0 0 10px">' + ui.btn('From the casing', 'path', { v: 'casing' }) + '</div>';
             steps += '<div class="wsb-step">1. Pipe and depth</div>' + _sizeRow(a, M, work) + '<div class="wsb-step">2. ' + (work ? 'Test string' : 'Completion') + '</div>' + _tplCards(a, M, A.tpl, work, 'tpl');
             if (_inner(M).length) steps += K().verdict('note', 'This adds a string beside ' + _inner(M).map(function (s) { return s.name; }).join(', ') + '.');
         }
@@ -1213,7 +1219,7 @@
         if (!one.ok) h += K().verdict('bad', one.error.text);
         all.slice(0, 6).forEach(function (c) { h += K().verdict('warn', c.text); });
         h += repl;                                       // beside the button, where it is read
-        return h + '<div class="wsb-foot">' + ui.btn(A.path === 'casing' ? 'Draw this well' : 'Add this string', 'stgo', { pri: true, disabled: !one.ok }) + '<span class="wsb-sub">Depths, weights and tool lengths are example values: change them to your well. One undo step.</span></div></div>';
+        return h + '<div class="wsb-foot">' + ui.btn(_asked(a, 'stgo') ? 'Press again to replace the casing' : A.path === 'casing' ? 'Draw this well' : 'Add this string', 'stgo', { pri: true, disabled: !one.ok }) + '<span class="wsb-sub">Depths, weights and tool lengths are example values: change them to your well. One undo step.</span></div></div>';
     }
     function _describe(a) {
         var C = G.WTS_schem_cmd, M = a.M(), t = String(A.text).trim(), F = a.fmt;
@@ -1225,9 +1231,10 @@
     var FS0 = null;
     function FS() {
         if (!FS0) FS0 = K().Fields({
-            typing: function (k, v, el, a) { if (k === 's.text') { A.text = v; _startPaint(a); } },
+            typing: function (k, v, el, a) { W.sure = null; if (k === 's.text') { A.text = v; _startPaint(a); } },
             commit: function (k, txt, el, a) {
                 var F = a.fmt, p, f = k.slice(2);
+                W.sure = null;
                 if (k === 's.text') A.text = txt;
                 else if (k === 's.fresh') A.fresh = !!el.checked;
                 else if (k.indexOf('s.d.') === 0) { A.d[A.lay] = A.d[A.lay] || {}; A.d[A.lay][k.slice(4)] = txt; }
@@ -1247,6 +1254,7 @@
     }
     function _startAct(name, el, a) {
         var v = _attr(el, 'data-v'), r, S = _S(), lab, P;
+        if (!/^(?:wpin|exload|stgo)$/.test(name)) W.sure = null;
         if (name === 'path') { A.path = v || ''; A.size = null; A.wt = null; A.bot = ''; W.other = {}; _startPaint(a); return true; }
         if (name === 'lay') { A.lay = v; A.size = null; A.bot = ''; _startPaint(a); return true; }
         if (name === 'tub') { A.tub = v || 'bare'; _startPaint(a); return true; }
@@ -1254,10 +1262,11 @@
         if (name === 'tpl') { A.tpl = v || ''; _startPaint(a); return true; }
         if (name === 'exload') {
             var s = _L().SAMPLES[v], m = s ? s.build() : null;
+            if (m && _has(a.M()) && !_sure(a, 'exload.' + v, _startPaint)) return true;
             if (m) { a.commit({ ok: true, M: _keepRecords(m, a.M() || S.blank()), sel: [], notes: [] }, 'Load ' + s.name); _done(a); }
             return true;
         }
-        if (name === 'wpin') { if (_wpIn(a)) { _done(a); } return true; }
+        if (name === 'wpin') { if ((!_draws(a.M()) || _sure(a, 'wpin', _startPaint)) && _wpIn(a)) { _done(a); } return true; }
         if (name === 'wpout') { _wpOut(a); _startPaint(a); return true; }
         if (name === 'wpflow') { W.wpSend = null; W.wpFlow = { M: a.M(), flow: v }; _startPaint(a); return true; }
         if (name === 'svwp') { a.open('well', { sec: 'survey' }); return _act('svwp', el, a); }
@@ -1265,12 +1274,14 @@
         if (A.path === 'describe') {
             P = _describe(a);
             if (!P || !P.ok || !P.M2) return true;
+            if (_has(a.M()) && A.fresh && !_sure(a, 'stgo', _startPaint)) return true;
             if (_has(a.M()) && A.fresh) P = { ok: true, M: _keepRecords(P.M2, a.M()), sel: P.sel, notes: [] };
             if (!a.commit(P, 'Draw the described well')) return true;
             A.text = '';
         } else {
             r = _startRes(a);
             if (!r.ok) { a.flash(r.error.text, 'error'); return true; }
+            if (A.path === 'casing' && _casingStrings(a.M()).length && !_sure(a, 'stgo', _startPaint)) return true;
             lab = A.path === 'casing' ? 'Start from the layout ' + _L().LAYOUTS[A.lay].name : (A.tpl ? _L().TEMPLATES[A.tpl].name : 'Bare pipe') + ' on a new string';
             if (!a.commit(r, lab)) return true;
         }

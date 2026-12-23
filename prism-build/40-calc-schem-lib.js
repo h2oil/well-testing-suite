@@ -1009,6 +1009,7 @@
         var cs = null;
         if (bot !== null) cs = _casingAt(M, Math.max(0, bot - EPS));
         else _casingStrings(M).forEach(function (x) { if (x.top_ft <= EPS) { var c1 = _casingAt(M, Math.min(_bottom(x), x.top_ft + 1)); if (c1 && c1.s === x && (!cs || c1.size <= cs.size)) cs = c1; } });
+        if (N.cased && !_casingStrings(M).length) return no('NO_CASING', 'Draw the casing first: this test string is for a cased hole.');
         if (N.cased && bot !== null && !cs) return no('NOT_CASED', 'The guns would hang below the casing (' + _dep(bot) + '): this test string is for a cased hole.');
         if (!cs && N.inTubing !== true) notes.push(_casingStrings(M).length ? 'The string bottom is below the casing: its size is not checked against a casing.' : 'No casing yet: the size is not checked.');
         else if (cs && N.inTubing !== true) {

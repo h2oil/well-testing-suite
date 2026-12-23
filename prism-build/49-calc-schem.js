@@ -892,7 +892,8 @@
                 return '<td>' + esc(c) + '</td>';
             };
             return '<div class="wsb-tw" data-no-stack><table class="dtable' + (o.cls ? ' ' + esc(o.cls) : '') + '"' + (o.id ? ' id="' + esc(o.id) + '"' : '') + '><thead><tr>' +
-                (head || []).map(function (h) { return '<th>' + esc(h) + '</th>'; }).join('') + '</tr></thead><tbody>' +
+                // a heading stands over its column: to the right where the cells are numbers
+                (head || []).map(function (h, i) { var c = (rows || []).map(function (r) { return (Array.isArray(r) ? r : (r && r.cells) || [])[i]; }).filter(function (x) { return x && typeof x === 'object'; }); return '<th' + (c.length && c.every(function (x) { return x.num; }) ? ' class="wsb-n"' : '') + '>' + esc(h) + '</th>'; }).join('') + '</tr></thead><tbody>' +
                 (rows || []).map(function (r) {
                     var cells = Array.isArray(r) ? r : ((r && r.cells) || []), at = '';
                     if (r && !Array.isArray(r) && r.attr) Object.keys(r.attr).forEach(function (k) { if (/^[a-z][a-z0-9-]*$/.test(k)) at += ' ' + k + '="' + esc(r.attr[k]) + '"'; });
@@ -1156,7 +1157,7 @@
             var f = x.f, c = f.casing, bad = f.verdict === 'tooWide' || f.verdict === 'outsideRange', t = c ? (c.open ? 'in open hole' : 'in ' + F.sizeName(c.od_in) + ' casing') : 'not inside casing';
             t += ', ' + f.words + (_fin(f.clearDrift_in) ? ', ' + F.dia(f.clearDrift_in) + ' to the drift' : '');
             if (_fin(f.aboveShoe_ft)) t += '; ' + F.len(Math.abs(f.aboveShoe_ft)) + (f.aboveShoe_ft < 0 ? ' below the shoe' : ' above the shoe');
-            if (_fin(f.aboveTopPerf_ft)) t += '; ' + F.len(Math.abs(f.aboveTopPerf_ft)) + (f.aboveTopPerf_ft < 0 ? ' below the top perforation' : ' above the top perforation');
+            if (_fin(f.aboveTopPerf_ft)) t += '; ' + F.len(Math.abs(f.aboveTopPerf_ft)) + (f.aboveTopPerf_ft < 0 ? ' below the next perforations' : ' above the next perforations');
             return '<li class="' + (bad ? 'wsb-bad' : (f.verdict === 'passes' ? 'wsb-ok' : 'wsb-mid')) + '"><button type="button" class="wsb-lk" data-act="goto" data-id="' + esc(x.o.id) + '">' + esc(x.o.name) + '</button> ' + esc(t) + '</li>';
         }).join('') : (inF ? '' : '<li>No packer in the inner strings yet.</li>')) + '</ul>' + (fold ? '</details>' : '');
         el.style.display = '';
@@ -2137,6 +2138,11 @@
         hex = N.fingerprint(copy(M, true));
         return /^[0-9a-f]{12}/.test(hex) ? hex.slice(0, 12).replace(/./g, function (c) { return CODE_ABC.charAt(parseInt(c, 16)); }).replace(/(....)(?=.)/g, '$1-') : '';
     }
+    // the revision in the words of the drawing sheet: "A", or "A + changes, not issued"
+    function _revText(M, rev) {
+        var H = G.WTS_schem_sheet, X = (G.WTS_schem_ext || {}).sheet;
+        try { return H.revText(M, X && typeof X.client === 'function' ? X.client() : {}).text; } catch (e) { return rev; }
+    }
     function _resHtml(M) {
         var S = _S(), F = _F(), ui = UI, h = '';
         if (!_hasContent(M)) {
@@ -2152,7 +2158,7 @@
             _rrow('Strings', _cnt(s.strings)) + _rrow('Rows', _cnt(s.rows)) + _rrow('Tools', _cnt(s.tools)) + _rrow('Lines and cables', _cnt(s.lines)) +
             (M.perfs.length ? _rrow('Perforation intervals', _cnt(M.perfs.length)) : '') +
             M.forms.slice(0, 12).map(function (fo) { return _rrow('Formation top: ' + (fo.name || 'Formation'), F.depth(fo.top_ft)); }).join('') +
-            (M.forms.length > 12 ? _rrow('More formation tops', _cnt(M.forms.length - 12)) : '') + (s.rev ? _rrow('Revision', s.rev) : '') + (code ? _rrow('Content code, changes with any detail of the well', code) : '') + '</div>';
+            (M.forms.length > 12 ? _rrow('More formation tops', _cnt(M.forms.length - 12)) : '') + (s.rev ? _rrow('Revision', _revText(M, s.rev)) : '') + (code ? _rrow('Content code, changes with any detail of the well', code) : '') + '</div>';
         // casing programme
         var cas = M.strings.filter(function (x) { return x.role === 'casing'; }), D = S.depths(M, _ctx());
         h += '<div class="rbox"><div class="rbox-title">Casing programme</div>';
@@ -2853,7 +2859,7 @@
         '#wsb_root .wsb-rowh{font-size:13px;font-weight:700;color:var(--text);margin-bottom:2px}#wsb_root .wsb-rowd{font-size:12px;color:var(--text2);margin-bottom:8px;font-variant-numeric:tabular-nums}',
         '#wsb_root .wsb-f{display:block;margin:0 0 8px}#wsb_root .wsb-f-l{display:block;font-size:11px;font-weight:600;color:var(--text2);margin-bottom:3px}#wsb_root .wsb-f-n{display:block;font-size:11px;line-height:1.35;min-height:1.35em;color:var(--text3);margin-top:2px}#wsb_root .wsb-f-n.wsb-f-err{color:var(--red)}',     // the note line keeps its place when it empties (no shift under a pointer)
         '#wsb_root .wsb-btns{display:flex;flex-wrap:wrap;gap:6px;margin:10px 0}#wsb_root .wsb-moveto{display:flex;gap:6px;align-items:flex-end}#wsb_root .wsb-moveto .wsb-f{flex:1 1 auto;margin:0}',
-        '#wsb_root .wsb-tw{max-width:100%;overflow-x:auto;-webkit-overflow-scrolling:touch;overscroll-behavior-x:contain}#wsb_root .wsb-tw table{white-space:nowrap}#wsb_root td.wsb-n{text-align:right;font-variant-numeric:tabular-nums}',
+        '#wsb_root .wsb-tw{max-width:100%;overflow-x:auto;-webkit-overflow-scrolling:touch;overscroll-behavior-x:contain}#wsb_root .wsb-tw table{white-space:nowrap}#wsb_root th.wsb-n,#wsb_root td.wsb-n{text-align:right;font-variant-numeric:tabular-nums}',
         '#wsb_root .wsb-tr{cursor:pointer}#wsb_root .wsb-tr.wsb-on td{background:rgba(88,166,255,.12)}#wsb_root .wsb-lnk{padding:2px 9px;min-width:34px}#wsb_root .wsb-lnk[aria-pressed="true"]{background:var(--blue);border-color:var(--blue);color:var(--on-accent)}',
         '#wsb_root .wsb-fig{max-width:100%;overflow-x:auto;-webkit-overflow-scrolling:touch;overscroll-behavior-x:contain;border-radius:8px}#wsb_root .wsb-fig svg{display:block;margin:0 auto;border-radius:8px;max-width:100%;height:auto}',
         // preview lines (orange) and the probe line; in the True view a line crosses the path at its depth

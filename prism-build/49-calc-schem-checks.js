@@ -230,6 +230,12 @@
             verdict: v, words: v ? VERDICT_WORDS[v] : 'no casing around it', text: '', aboveShoe_ft: shoe !== null ? shoe - y.bot : null,
             aboveTopPerf_ft: perf !== null ? perf - y.bot : null, range: rg };
         var where = lim ? (lim.open ? 'the open hole' : _text(lim.name, 40)) : 'no casing';
+        // a hanger at the top of a string sits in the wellhead, not in the bore of the casing: its OD is not compared with the casing
+        if (_fin(od) && y.info.topItem && y.x.rows.slice(0, y.x.rows.indexOf(y)).every(function (z) { return z.info.topItem; })) {
+            out.verdict = v = null; out.clearDrift_in = out.clearId_in = null; out.words = 'in the wellhead';
+            out.text = _clip(_rowName(P, y) + ' sits in the wellhead: its OD of ' + _dia(F, od) + ' is not compared with the casing bore.');
+            return out;
+        }
         if (v === 'passes') out.text = _rowName(P, y) + ' passes ' + where + ': OD ' + _dia(F, od) + ', drift ' + _dia(F, lim.drift) + ' (screening; body OD only).';
         else if (v === 'close') out.text = _rowName(P, y) + ' is a close fit in ' + where + ': OD ' + _dia(F, od) + ' against ' + (_fin(lim.drift) ? 'the drift ' + _dia(F, lim.drift) : (lim.open ? 'the hole ' + _dia(F, lim.id) : 'the ID ' + _dia(F, lim.id) + ' (no drift for this size in the pipe table)')) + ' (screening).';
         else if (v === 'tooWide') out.text = _rowName(P, y) + ' is too wide for ' + where + ': OD ' + _dia(F, od) + ' against ' + (_fin(lim.drift) ? 'the drift ' + _dia(F, lim.drift) : 'the bore ' + _dia(F, lim.id)) + '. Coupling ODs are not checked (screening).';
@@ -575,8 +581,8 @@
                 else add('LINER_LAP', { sev: 'note', sid: s.id, keys: [s.id], rows: [], text: _text(s.name, 40) + ' laps ' + _len(F, host.bot - x.top) + ' inside ' + _text(host.s.name, 40) + '.' });
             }
         });
-        // OPENHOLE_IN_CASING: the open hole ends at or above the deepest shoe
-        if (_isObj(M.openHole) && _fin(M.openHole.td_ft) && _fin(P.solidShoe) && M.openHole.td_ft <= P.solidShoe + EPS)
+        // OPENHOLE_IN_CASING: the open hole ends above the deepest shoe (a total depth typed at the shoe itself is no open hole)
+        if (_isObj(M.openHole) && _fin(M.openHole.td_ft) && _fin(P.solidShoe) && M.openHole.td_ft < P.solidShoe - 0.005)
             add('OPENHOLE_IN_CASING', { keys: [], rows: [], text: 'The open hole ends at ' + _dep(F, M.openHole.td_ft) + ', not below the deepest casing shoe (' + _dep(F, P.solidShoe) + ').' });
         // perforations
         (Array.isArray(M.perfs) ? M.perfs : []).forEach(function (p) {
@@ -809,8 +815,10 @@
     }
     // the rows of the inner strings that a weight or a volume leaves out: no weight per length, no inside diameter entered (the volume is the bore of the
     // tubing: a string inside it is not in it, so its rows are not counted)
-    function leftOut(M) {
-        var o = { wt: 0, id: 0, len_wt: 0, len_id: 0 };
+    // noId / noOd / nom count every row of the inner strings (or of the one named by sid): no bore, no OD, a placeholder length; noJt = runs of pipe without a joint count
+    function leftOut(M, sid) {
+        var o = { wt: 0, id: 0, len_wt: 0, len_id: 0, noId: 0, noOd: 0, nom: 0, noJt: 0 };
+        _strings(M).forEach(function (s) { if (sid ? s.id === sid : s.role === 'tubing') s.rows.forEach(function (r) { if (!_fin(r.id_in) && !_fin(r.sealBore_in)) o.noId++; if (!_fin(r.od_in)) o.noOd++; if (r.lenNom) o.nom++; if (S.kindInfo(r.kind, s.role).pipe && !r.lens_ft && !_fin(r.count)) o.noJt++; }); });
         _strings(M).forEach(function (s) { if (s.role === 'tubing') s.rows.forEach(function (r) { if (!_fin(r.wt_ppf)) { o.wt++; o.len_wt += r.len_ft; } if (!s.in && !_fin(r.id_in)) { o.id++; o.len_id += r.len_ft; } }); });
         return o;
     }

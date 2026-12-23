@@ -203,11 +203,12 @@
         if (D.size_in && D.fits === true) v = _mark('ok', 'The drift is smaller than the smallest bore.');
         else if (D.fits === false) v = _mark('bad', 'The drift of ' + F.dia(D.size_in) + ' does not pass the smallest bore, ' + F.dia(D.min_in) + ' (' + D.min_row.name + '): use a special drift.');
         else if (!D.size_in) v = _mark('warn', 'No drift size yet: enter a special drift, or set the pipe of the assembly.');
+        else if (D.min_in) v = _mark('warn', 'The drift passes every bore that is entered, but ' + _plural(D.noId, 'item has', 'items have') + ' no bore: the smallest bore is not known.');
         else v = _mark('warn', 'No item has a bore entered, so the drift cannot be compared.');
-        if (D.noId && D.min_in) v += '<div class="wsb-hint">' + esc(_plural(D.noId, 'item has', 'items have') + ' no bore entered and ' + (D.noId === 1 ? 'is' : 'are') + ' not in this comparison.') + '</div>';
+        if (D.noId && D.min_in && D.fits === false) v += '<div class="wsb-hint">' + esc(_plural(D.noId, 'item has', 'items have') + ' no bore entered and ' + (D.noId === 1 ? 'is' : 'are') + ' not in this comparison.') + '</div>';
         v += _old(x.drift, 'drift', ro, 'The drift result still holds');
         return '<div class="wsa-kpis"><div><span class="wsa-l">Standard drift</span><b>' + esc(D.std_in ? F.dia(D.std_in) : DASH) + '</b><span class="wsa-sub">' + esc(D.std_in ? 'pipe table, ' + D.std_from : 'no pipe size with a table drift') + '</span></div><div><span class="wsa-l">Drift used</span><b>' + esc(D.size_in ? F.dia(D.size_in) : DASH) + '</b><span class="wsa-sub">' + (D.special ? 'special' : (D.size_in ? 'standard' : '')) + '</span></div><div><span class="wsa-l">Smallest bore</span><b>' +
-            esc(D.min_in ? F.dia(D.min_in) : DASH) + '</b><span class="wsa-sub">' + esc(D.min_row ? D.min_row.name : '') + '</span></div></div><div class="wsa-v">' + v + '</div><div class="wsa-fs">' +
+            esc(D.min_in ? F.dia(D.min_in) : DASH) + '</b><span class="wsa-sub">' + esc(D.min_row ? D.min_row.name + (D.noId ? ', of the bores entered' : '') : '') + '</span></div></div><div class="wsa-v">' + v + '</div><div class="wsa-fs">' +
             _f('Special drift (' + su + ')', _in(F, 'drift||special_in|size', x.drift.special_in, { ro: ro, aria: 'Special drift diameter', ph: 'blank = standard' })) + _f('Result after make-up', _sel('drift||result|text', x.drift.result, RES, { ro: ro, aria: 'Drift result after make-up' })) + _f('Drifted by', _in(F, 'drift||by|text', x.drift.by, { ro: ro, aria: 'Drifted by', caps: 'words', max: 60 })) +
             _f('Date', _in(F, 'drift||date|date', x.drift.date, { ro: ro, aria: 'Drift date' })) + _f('Remark', _in(F, 'drift||note|text', x.drift.note, { ro: ro, aria: 'Drift remark', caps: 'sentences', max: 200 })) + '</div>';
     }

@@ -139,7 +139,7 @@
             vol('Bore of ' + H.name + ' without the string', V.host_bbl); vol('Closed-end displacement', V.closed_bbl);
         }
         if (A) { area('Flow area in the string', A.in_in2); area('Flow area between the strings', A.ann_in2); area('Flow area of ' + H.name + ' without the string', A.host_in2); }
-        if (x.wtAir_lb > 0) num('Weight in air', F.dv(x.wtAir_lb, 'mass'), 0, F.lab('mass', 'lb')), txt('Weight carried by', x.on === 'wellhead' ? 'its own hanger' : H.name + ' at ' + F.depth(x.hang.md_ft));
+        if (x.wtAir_lb > 0) num('Weight in air', F.dv(x.wtAir_lb, 'mass'), 0, F.lab('mass', 'lb')), (function (n) { if (n) txt('Rows with no weight, left out', String(n)); })(s.rows.filter(function (r) { return !_fin(r.wt_ppf); }).length), txt('Weight carried by', x.on === 'wellhead' ? 'its own hanger' : H.name + ' at ' + F.depth(x.hang.md_ft));
         if (fit) notes.push(fit.text);
         notes.push('Pipe body only; tools are counted as pipe (screening). The strength of the strings is not checked.');
         return { title: s.name + ' \u2014 inside ' + H.name, rows: rows, notes: notes };
@@ -208,8 +208,9 @@
         var lu = F.lab('length', 'ft'), len = function (k, v) { if (_fin(v)) kv(k, F.dv(v, 'length'), 2, lu); };
         kv('Well', c.well); kv('Field', c.field); kv('Client', c.client); kv('Operator', c.operator); kv('Rig', c.rig); kv('Country', c.country);
         kv('Title', d.title); kv('Drawing number', d.no); kv('Drawn by', d.by); kv('Checked by', d.chk); kv('Approved by', d.app); kv('Status', d.status);
-        kv('Revision', last ? last.rev + (last.status ? ' (' + last.status + ')' : '') : 'not issued');
-        if (last) { var df = _try(function () { return (G.WTS_schem_sheet || S.rev)[G.WTS_schem_sheet ? 'changes' : 'diff'](M, c); }, { n: 0 }); if (df.n) kv('Changes since that revision', df.n, 0); }
+        var rt = _try(function () { return G.WTS_schem_sheet.revText(M, c); }, null) || { n: 0, text: last ? last.rev : 'Not issued' };
+        kv('Revision', rt.text + (last && last.status && !rt.n ? ' (' + last.status + ')' : ''));
+        if (rt.n) kv('Changes since that revision', rt.n, 0);
         kv('Exported', o.date); kv('Unit system', F.metric() ? 'Metric' : 'Imperial');
         kv('Depth reference', M.ref.datum + (M.ref.name ? ' ' + M.ref.name : '')); len('Reference elevation', M.ref.elev_ft); len(M.ref.offshore ? 'Seabed level' : 'Ground level', M.ref.gl_ft); len('Water depth', M.ref.water_ft);
         len('Total depth MD', st.td); len('Deepest casing shoe MD', st.deepestShoe); if (!nested) len('Inner string bottom MD', st.stringBot);
@@ -218,7 +219,8 @@
         _arr(M.marks).forEach(function (p) { len('Reference depth: ' + (p.name || 'mark') + ' MD', p.md_ft); });
         if (_fin(st.wtAir_lb) && st.wtAir_lb > 0) { kv('Weight of the inner strings in air (screening)', F.dv(st.wtAir_lb, 'mass'), 0, F.lab('mass', 'lb')); if (lo.wt) kv('Rows left out of that weight (no weight entered)', lo.wt, 0); }
         if (_fin(st.capTbg_bbl)) { kv((nested ? 'Volume of the tubing bore' : 'Volume of the inner strings') + ' (screening)', F.dv(st.capTbg_bbl, 'volume'), 2, F.lab('volume', 'bbl')); if (lo.id) kv('Rows left out of that volume (no inside diameter entered)', lo.id, 0); }
-        if (_fin(st.capAnn_bbl)) kv('Annulus volume ' + (st.fit && st.fit.rowId ? 'above the packer' : 'down to the string bottom') + ' (screening)', F.dv(st.capAnn_bbl, 'volume'), 2, F.lab('volume', 'bbl'));
+        if (_fin(st.capAnn_bbl)) { kv('Annulus volume ' + (st.fit && st.fit.rowId ? 'above the packer' : 'down to the string bottom') + ' (screening)', F.dv(st.capAnn_bbl, 'volume'), 2, F.lab('volume', 'bbl')); if (lo.noOd) kv('Rows without an OD, counted as pipe there', lo.noOd, 0); }
+        if (st.minId && _fin(st.minId.in)) { kv('Smallest entered ID', F.dv(st.minId.in, 'lengthSmall'), F.metric() ? 1 : 3, F.lab('lengthSmall', 'in')); if (lo.noId) kv('Rows without an ID, not in that comparison', lo.noId, 0); }
         if (nested) M.strings.forEach(function (s) {
             var t = s.in ? innerRows(M, s.id, ctx, { fmt: F }) : null;
             if (!t) return;

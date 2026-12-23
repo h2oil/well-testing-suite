@@ -41,6 +41,7 @@ module.exports = [
     change(app, q(app, V + '[data-k="doc-no"]'), 'WS-<1>'); change(app, q(app, V + '[data-k="doc-notes"]'), 'one\n\n two '); assert.strictEqual(p.model().doc.no, 'WS-<1>'); assert.deepStrictEqual(JSON.parse(JSON.stringify(p.model().doc.notes)), ['one', 'two']); assert.ok(q(app, V + '.wsh-pages').innerHTML.includes('WS-&lt;1&gt;'));
     const J = () => app.win.WTS_audit.list({ kind: 'well' }).length, j0 = J(); q(app, V + '[data-k="rev-desc"]').value = 'First'; click(app, q(app, V + '[data-act="sh-issue"]')); assert.strictEqual(p.model().revs.length, 1); assert.strictEqual(p.model().revs[0].desc, 'First'); assert.strictEqual(J(), j0 + 1);
     const before = JSON.stringify(p.model().strings), s = p.model().strings.filter((x) => x.role === 'tubing')[0]; p.commit(app.win.WTS_schem.op.placeAt(p.model(), s.id, { kind: 'nipple', len_ft: 2 }, 3000), 'n'); assert.ok(/1 change since revision A/.test(q(app, V + '.wsh-rev').textContent)); assert.ok(/Pending: 1 change/.test(q(app, V + '.wsh-pages').textContent));
+    const drawn = JSON.stringify(p.model().strings); click(app, q(app, V + '[data-act="sh-restore"]')); assert.strictEqual(JSON.stringify(p.model().strings), drawn, 'the first press asks'); assert.ok(/Press again/.test(q(app, V + '[data-act="sh-restore"]').textContent));
     click(app, q(app, V + '[data-act="sh-restore"]')); assert.strictEqual(JSON.stringify(p.model().strings), before); assert.strictEqual(p.model().revs.length, 1);
   } },
   { name: 'PP5 files, print, words, autosave', wp: 'WSB', async run(app, assert) {

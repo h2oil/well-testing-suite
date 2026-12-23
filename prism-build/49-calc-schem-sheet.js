@@ -262,8 +262,8 @@
             [M.ref.offshore ? 'Seabed level' : 'Ground level', _fin(M.ref.gl_ft) ? F.len(M.ref.gl_ft) : ''], ['Water depth', _fin(M.ref.water_ft) ? F.len(M.ref.water_ft) : ''],
             ['Total depth', dv(st.td)], ['Total depth, TVD', dt(st.td)], ['Plug-back depth', pb ? dv(pb.top_ft) : ''], ['Deepest casing shoe', dv(st.deepestShoe)], ['Deepest shoe, TVD', dt(st.deepestShoe)], [nested ? 'Tubing bottom' : 'Inner string bottom', dv(tubB)], [nested ? 'Tubing bottom, TVD' : 'Inner string bottom, TVD', dt(tubB)],
             ['Top perforation', open.length ? dv(Math.min.apply(null, open.map(function (p) { return p.top_ft; }))) : ''], ['Bottom perforation', open.length ? dv(Math.max.apply(null, open.map(function (p) { return p.bot_ft; }))) : ''],
-            ['Smallest entered ID', (st.minId && _fin(st.minId.in)) ? F.dia(st.minId.in) + minS : ''], ['Largest inclination', _fin(inc) ? F.fmt(inc, 1, 1) + '\u00b0' : ''],
-            [nested ? 'Tubing bore volume \u2248' : 'String volume \u2248', part(K.q(st.capTbg_bbl, 'volume', 'bbl'), lo.id)], ['Annulus volume \u2248', K.q(st.capAnn_bbl, 'volume', 'bbl')], [nested ? 'All strings in air \u2248' : 'String weight in air \u2248', st.wtAir_lb > 0 ? part(K.q(st.wtAir_lb, 'mass', 'lb', 0), lo.wt) : '']
+            ['Smallest entered ID' + (lo.noId ? ' (' + K.cnt(lo.noId) + ' blank)' : ''), (st.minId && _fin(st.minId.in)) ? F.dia(st.minId.in) + minS : ''], ['Largest inclination', _fin(inc) ? F.fmt(inc, 1, 1) + '\u00b0' : ''],
+            [nested ? 'Tubing bore volume \u2248' : 'String volume \u2248', part(K.q(st.capTbg_bbl, 'volume', 'bbl'), lo.id)], ['Annulus volume \u2248' + (lo.noOd ? ' (' + K.cnt(lo.noOd) + ' OD blank)' : ''), K.q(st.capAnn_bbl, 'volume', 'bbl')], [nested ? 'All strings in air \u2248' : 'String weight in air \u2248', st.wtAir_lb > 0 ? part(K.q(st.wtAir_lb, 'mass', 'lb', 0), lo.wt) : '']
         ]));
         var tubing = M.strings.filter(function (s) { return s.role === 'tubing' && s.rows.length; }), casing = M.strings.filter(function (s) { return s.role === 'casing' && s.rows.length; });
         if (nested && G.WTS_schem_io && typeof G.WTS_schem_io.innerRows === 'function') tubing.forEach(function (s) {
@@ -401,8 +401,53 @@
         });
         var cd = client === undefined || !snap ? [] : _clientDiff(snap.client, client);
         if (cd.length) out.items.push({ change: 'changed', type: 'client', id: 'client', name: cd.join(', '), top_ft: null, bot_ft: null });
+        if (O && N) out.items = _readable(S, O, N, out.items);
         out.n = out.items.length;
         return out;
+    }
+    // the list as it is read: a moved item carries the depth it had (was_ft; more = something else of it changed too), and a run of pipe that only made room for
+    // the tools beside it is no line of its own (a run of another size, weight or grade is one)
+    function _readable(S, O, N, items) {
+        var DO = S.depths(O, null), DN = S.depths(N, null), PIPE_LEN = { id: 1, len_ft: 1, count: 1, lens_ft: 1 }, LIST = { perf: 'perfs', plug: 'plugs', form: 'forms' };
+        function rows(M, D) { var m = {}; M.strings.forEach(function (s) { s.rows.forEach(function (r, k) { m['$' + r.id] = { r: r, s: s, d: D.byString[s.id].rows[k] }; }); }); return m; }
+        function bare(x, skip) { var o = {}; Object.keys(x || {}).forEach(function (k) { if (!skip[k]) o[k] = x[k]; }); return _canon(o); }
+        function specs(M, sid) { var m = {}; M.strings.forEach(function (s) { if (s.id === sid) s.rows.forEach(function (r) { if (S.kindInfo(r.kind, s.role).pipe) m[bare(r, PIPE_LEN)] = 1; }); }); return m; }
+        var ro = rows(O, DO), rn = rows(N, DN), tools = {}, out = [];
+        items.forEach(function (i) { var x = i.type === 'row' ? (rn['$' + i.id] || ro['$' + i.id]) : null; if (x && !S.kindInfo(x.r.kind, x.s.role).pipe) tools[x.s.id] = 1; if (i.type === 'string') tools[i.id] = 1; });
+        items.forEach(function (i) {
+            var a, b, x;
+            if (i.type === 'row') {
+                a = ro['$' + i.id]; b = rn['$' + i.id]; x = b || a;
+                if (x && tools[x.s.id] && S.kindInfo(x.r.kind, x.s.role).pipe) { var k = bare(x.r, PIPE_LEN); if (specs(O, x.s.id)[k] && specs(N, x.s.id)[k]) return; }
+                if (a && b && i.change === 'changed') { i = Object.assign({}, i); if (Math.abs(a.d.top - b.d.top) > 0.005) i.was_ft = a.d.top; i.more = bare(a.r, { id: 1 }) !== bare(b.r, { id: 1 }); }
+            } else if (i.change === 'changed' && LIST[i.type]) {
+                a = _arr(O[LIST[i.type]]).filter(function (y) { return y.id === i.id; })[0]; b = _arr(N[LIST[i.type]]).filter(function (y) { return y.id === i.id; })[0];
+                if (a && b) { i = Object.assign({}, i); if (_fin(a.top_ft) && _fin(b.top_ft) && Math.abs(a.top_ft - b.top_ft) > 0.005) i.was_ft = a.top_ft; i.more = bare(a, { id: 1, top_ft: 1 }) !== bare(b, { id: 1, top_ft: 1 }); }
+            } else if (i.change === 'changed' && i.type === 'string' && DO.byString[i.id] && DN.byString[i.id]) {
+                a = DO.byString[i.id]; b = DN.byString[i.id]; i = Object.assign({}, i);
+                if (Math.abs(a.top - b.top) > 0.005) i.was_ft = a.top; if (Math.abs(a.bot - b.bot) > 0.005) i.wasBot_ft = a.bot;
+                var so = O.strings.filter(function (y) { return y.id === i.id; })[0], sn = N.strings.filter(function (y) { return y.id === i.id; })[0]; i.more = bare(so, { rows: 1, top_ft: 1 }) !== bare(sn, { rows: 1, top_ft: 1 });
+            }
+            out.push(i);
+        });
+        return out;
+    }
+    // one item of the list in words: "Production packer moved from 7,510.00 ft to 7,505.00 ft"
+    function changeText(i, F) {
+        var dp = function (v) { return F.depth(v); }, nm = i.name && !CHANGE_BARE[i.type] ? i.name : '', T = CHANGE_TYPE[i.type] || i.type, cap = function (t) { return t.charAt(0).toUpperCase() + t.slice(1); }, w = [];
+        if (i.change === 'changed') {
+            if (_fin(i.was_ft)) w.push((i.type === 'string' ? 'top ' : '') + 'moved from ' + dp(i.was_ft) + ' to ' + dp(i.top_ft));
+            if (_fin(i.wasBot_ft)) w.push('bottom moved from ' + dp(i.wasBot_ft) + ' to ' + dp(i.bot_ft));
+            if (w.length) return cap(nm || T) + ' ' + w.join(', ') + (i.more ? ', and other details changed' : '');
+        }
+        return cap(i.change) + ' ' + T + (nm ? ' ' + nm : '') + (_fin(i.top_ft) ? ' at ' + dp(i.top_ft) : '');
+    }
+    var CHANGE_TYPE = { string: 'string', row: 'row', perf: 'perforation', plug: 'plug', line: 'line', form: 'formation', survey: 'survey', ref: 'depth reference', hole: 'open hole', mark: 'reference depths', surface: 'surface equipment', doc: 'title block or notes', ignore: 'dismissed checks', client: 'client and well details:' };
+    var CHANGE_BARE = { survey: 1, ref: 1, hole: 1, mark: 1, surface: 1, doc: 1, ignore: 1 };
+    // the revision of the drawing in words, the one wording of the sheet, the results, the reports and the workbook → {rev, n, short, text}
+    function revText(M, client) {
+        var r = _arr(M && M.revs), last = r[r.length - 1] || null, n = last ? changes(M, client).n : 0;
+        return { rev: last ? last.rev : null, n: n, short: last ? last.rev + (n ? ' + changes' : '') : 'Not issued', text: last ? last.rev + (n ? ' + changes, not issued' : '') : 'Not issued' };
     }
 
     // ── the drawings ────────────────────────────────────────────────────────────────────────────────────────
@@ -499,7 +544,7 @@
         // a revision older than the snapshots kept has nothing to compare with
         var pend = last ? diff.n : 0, ref = M.ref.datum + (M.ref.name ? ' (' + M.ref.name + ')' : '');
         return { well: _clean(c.well) || _clean(M.doc.title) || 'Well', c: c, title: _clean(M.doc.title), last: last, revs: revs, pend: pend, next: pend ? _try(function () { return K.S.rev.next(M); }, '') : '',
-            rev: last ? last.rev + (pend ? ' + changes' : '') : 'Not issued', status: _clean(M.doc.status) || (last ? last.status : 'Draft'), date: (last && last.date && !pend) ? last.date : _clean(o.date),
+            rev: revText(M, c).short, status: _clean(M.doc.status) || (last ? last.status : 'Draft'), date: (last && last.date && !pend) ? last.date : _clean(o.date),
             conv: 'Depths are measured depths in ' + K.lu + ' from ' + ref + (_fin(M.ref.elev_ft) ? ', elevation ' + K.F.len(M.ref.elev_ft) : ', elevation not entered') + (K.hasTvd ? '. TVD = true vertical depth from the survey.' : '. No survey: drawn vertical.'), ref: ref };
     }
     function _titleBlock(K, I, x, y, w, h, no, N, uid) {
@@ -704,7 +749,7 @@
         });
     }
 
-    G.WTS_schem_sheet = Object.assign(G.WTS_schem_sheet || {}, { VERSION: '1.0.0', build: build, print: print, raster: raster, tooTight: _hidden, changes: changes, rulerBreaks: rulerBreaks, textW: textW, PAPERS: PAPERS, PARTS: PARTS, VIEWS: VIEWS, MIN_FONT: MIN_FONT, _wrap: _wrap, _cut: _cut });
+    G.WTS_schem_sheet = Object.assign(G.WTS_schem_sheet || {}, { VERSION: '1.0.0', build: build, print: print, raster: raster, tooTight: _hidden, changes: changes, changeText: changeText, revText: revText, rulerBreaks: rulerBreaks, textW: textW, PAPERS: PAPERS, PARTS: PARTS, VIEWS: VIEWS, MIN_FONT: MIN_FONT, _wrap: _wrap, _cut: _cut });
 })();
 
 // === SELF-TEST ===

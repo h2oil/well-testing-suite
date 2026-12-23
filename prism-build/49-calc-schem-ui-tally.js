@@ -403,13 +403,16 @@
         var pr = S.protectors(Object.assign({}, M, { lines: (M.lines || []).filter(function (l) { return l.sid === s.id; }) })), h = '';
         if (!t) return '';
         var w = function (v) { return _fin(v) ? F.fmt(F.dv(v, 'mass'), 0, 0) + ' ' + F.lab('mass', 'lb') : DASH; };
-        h += _tile('Rows', F.fmt(t.rows, 0, 0)) + _tile('Joints', F.fmt(t.joints, 0, 0)) + _tile('Pup joints', F.fmt(t.pups, 0, 0)) + _tile('Length', F.len(t.len_ft)) + _tile('Weight in air', w(t.wtAir_lb));
-        h += _tile('Buoyed weight', _fin(t.wtBuoy_lb) ? w(t.wtBuoy_lb) : 'needs a fluid');
+        var lo = S.leftOut(M, s.id), part = t.noWeight && _fin(t.wtAir_lb) ? ', ' + _plural(F, t.noWeight, 'row', 'rows') + ' left out' : '';
+        h += _tile('Rows', F.fmt(t.rows, 0, 0)) + _tile('Joints', F.fmt(t.joints, 0, 0)) + _tile('Pup joints', F.fmt(t.pups, 0, 0)) + _tile('Length', F.len(t.len_ft)) + _tile('Weight in air' + part, w(t.wtAir_lb));
+        h += _tile('Buoyed weight' + (_fin(t.wtBuoy_lb) ? part : ''), _fin(t.wtBuoy_lb) ? w(t.wtBuoy_lb) : 'needs a fluid');
         if (pr.lines.length) h += _tile('Protectors to order', F.fmt(pr.total, 0, 0));
         h = '<div class="wsb-tiles">' + h + '</div><div class="wsb-bar" style="margin-top:8px">' +
             lab('Fluid in the well (' + F.lab('densityLiquid', 'ppg') + ')', cell('fluid', T.fluid === null ? '' : F.cellText(T.fluid, 'densityLiquid'), { num: true, aria: 'Density of the fluid in the well', err: FL.err.fluid, max: 24, ph: 'for the buoyed weight' })) + '</div>';
         var say = [];
         if (t.noWeight) say.push(_plural(F, t.noWeight, 'row has', 'rows have') + ' no weight entered and ' + (t.noWeight === 1 ? 'is' : 'are') + ' left out of the weights.');
+        if (lo.nom) say.push(_plural(F, lo.nom, 'length is', 'lengths are') + ' a placeholder, so the length of the string rests on ' + (lo.nom === 1 ? 'it' : 'them') + ' too.');
+        if (lo.noJt) say.push(_plural(F, lo.noJt, 'run of pipe has', 'runs of pipe have') + ' no joint count and ' + (lo.noJt === 1 ? 'is' : 'are') + ' left out of the joints.');
         if (pr.lines.length) say.push('Protectors: ' + F.fmt(pr.cross, 0, 0) + ' at couplings, ' + F.fmt(pr.mid, 0, 0) + ' mid-joint, for the lines on this string.');
         say.push('Weights and counts are screening values. The fluid density is not stored with the schematic.');
         return h + '<div class="wsb-cap">' + esc(say.join(' ')) + '</div>';
@@ -606,6 +609,7 @@
     var P = { text: '', mode: '', dc: 'auto', unit: '', alias: _bag(), open: '', skip: _bag(), join: true, keep: true, root: null, sid: null, after: null };
     var SAMPLE_FT = 'Item\tOD\tID\tLength (ft)\nTubing 3-1/2" 9.3#\t3.5\t2.992\t6200\nLanding nipple\t4.5\t2.81\t1.4';
     var SAMPLE_M = 'Item\tOD (mm)\tID (mm)\tLength (m)\nTubing 3-1/2" 9.3#\t88.9\t76\t1890\nLanding nipple\t114.3\t71.4\t0.42';
+    var SINGLE_MAX = 55;      // ft: the longest row that is taken as one joint; a longer row is a run and says nothing about the joint length
     function _stem(n) { return String(n).toLowerCase().replace(/\d+([.,]\d+)?/g, '#').replace(/\s+/g, ' ').trim(); }
     function _aliases(text) {          // the names of this paste → kinds: the choices made here, then what the device library remembers
         var L = _L(), out = _bag(), A = L && L.userLib && L.userLib.alias;
@@ -618,7 +622,7 @@
         var F = P.api.fmt, e = { metric: P.unit ? P.unit === 'm' : F.metric(), fmt: F, aliases: x.aliases };
         if (P.dc !== 'auto') e.dc = P.dc === 'comma';
         if (_fin(x.start_ft)) e.start_ft = x.start_ft;
-        var ts = P.mode === 'new' ? null : _target(P.api).s;
+        var ts = P.now === 'new' ? null : _target(P.api).s;
         if (ts) e.string = ts.name;
         return e;
     }
@@ -650,12 +654,25 @@
         if (s) s.rows.forEach(function (r, k) { if (sel.indexOf(r.id) !== -1) i = k; });
         return { M: M, s: s, i: i };
     }
+    // what the rows are: 'tubing' | 'casing' (more rows that belong only to the one than only to the other) | null
+    function _mix(R) {
+        var n = { tubing: 0, casing: 0 };
+        ((R && R.rows) || []).forEach(function (r) { var e = _entry(r.kind || (r.candidates || [])[0]), q = e && Array.isArray(e.roles) ? e.roles : []; if (q.length === 1 && n[q[0]] !== undefined) n[q[0]]++; else if (!e && /\b(?:tubing|tbg)\b/i.test(r.name)) n.tubing++; });
+        return n.tubing > n.casing ? 'tubing' : (n.casing > n.tubing ? 'casing' : null);
+    }
     function _paste() {
-        var a = P.api, t = _target(a), mode = t.s ? (P.mode || (t.s.rows.length ? 'replace' : 'replace')) : 'new', C = _C(), S = _S(), F = a.fmt;
+        var a = P.api, t = _target(a), C = _C(), S = _S(), F = a.fmt, mix = null, mode;
+        // which string: tubing items never replace a casing by default, and without a tubing string they start one
+        P.now = '';
+        if (t.s && String(P.text).trim()) mix = _mix(C.readTable(_prep(P.text).text, _env({ aliases: _aliases(P.text) })));
+        mode = !t.s ? 'new' : (P.mode || (mix === 'tubing' && (t.s.role === 'casing' || !t.M.strings.some(function (s) { return s.role === 'tubing'; })) ? 'new' : 'replace'));
+        P.now = mode;
         if (mode === 'below' && t.i < 0) t.i = t.s.rows.length - 1;
         var start = mode === 'new' ? 0 : t.s.top_ft;
         if (mode === 'below' && t.i >= 0) start = S.depths(t.M, null).byString[t.s.id].rows[t.i].bot;
-        var X = { mode: mode, t: t, start: start, R: null, rows: [], ask: [], open: 0, notes: [], err: null, res: null };
+        // a string that hangs in the well is not taken away, or mixed with another kind, without a second press that says so
+        var wrong = t.s && (mode === 'replace' || mode === 'below') && mix && (mix === 'tubing' ? t.s.role === 'casing' : t.s.role === 'tubing') && (mode === 'below' || t.s.rows.length > 0) ? (mix === 'tubing' ? 'tubing items' : 'casing items') : '';
+        var X = { mode: mode, t: t, mix: mix, wrong: wrong, start: start, R: null, rows: [], ask: [], open: 0, notes: [], err: null, res: null };
         if (!String(P.text).trim()) return X;
         var pre = _prep(P.text), txt = pre.text, al = _aliases(txt), R = C.readTable(txt, _env({ aliases: al, start_ft: mode === 'fill' ? null : start })), nolen = false;
         if (mode === 'fill' && !R.rows.length && R.issues.length && R.issues[0].code === 'NO_DEPTH') { nolen = true; R = C.readTable(_withLen(txt, R), _env({ aliases: al })); }
@@ -745,9 +762,9 @@
             if (y.skip || !y.r.row) return;
             var r = JSON.parse(JSON.stringify(y.r.row)), e = _entry(r.kind), pipe = !!(e && e.pipe);
             if (y.r.maker) r.maker = y.r.maker.slice(0, 80);
-            if (pipe && _fin(r.count) && r.count > 1) r.jt_ft = r.len_ft / r.count;          // the pasted joint count stays the count
+            if (pipe && _fin(r.count) && r.count > 1 && r.len_ft / r.count <= SINGLE_MAX) r.jt_ft = r.len_ft / r.count;          // the pasted joint count stays the count
             if (y.old) _carry(r, y, have);
-            var single = !(y.old && y.len0) && !r.note && !r.barrier && !r.label && P.join && pipe && !(r.count > 1) && r.len_ft <= 55 && !r.serial && !r.partNo;
+            var single = !(y.old && y.len0) && !r.note && !r.barrier && !r.label && P.join && pipe && !(r.count > 1) && r.len_ft <= SINGLE_MAX && !r.serial && !r.partNo;
             var key = single ? JSON.stringify([r.kind, r.od_in, r.id_in, r.wt_ppf, r.grade, r.conn, r.maker]) : null;
             if (cur && key && cur.key === key) { cur.lens.push(r.len_ft); return; }
             cur = { key: key, lens: [r.len_ft], row: r, old: y.old || null }; out.push(cur);
@@ -758,7 +775,7 @@
         });
     }
     function _pipeOf(rows) {           // the pipe of a new or replaced string: the spec with the most length
-        var best = null, sum = {};
+        var best = null, sum = {}, jl = 0, jn = 0;
         rows.forEach(function (r) {
             if (!_isPipe(r.kind)) return;
             var L = r.lens_ft ? r.lens_ft.reduce(function (x, y) { return x + y; }, 0) : r.len_ft, k = [r.kind, r.od_in, r.wt_ppf, r.grade].join('|');
@@ -768,7 +785,12 @@
         });
         if (!best) return null;
         var p = { kind: best.r.kind, od_in: best.r.od_in || null, id_in: best.r.id_in || null, wt_ppf: best.r.wt_ppf || null, grade: best.r.grade || '', conn: best.r.conn || '' };
-        if (best.r.jt_ft && !best.r.lens_ft) p.jt_ft = best.r.jt_ft; else if (best.r.lens_ft) p.jt_ft = best.L / best.r.lens_ft.length;
+        // the joint length: the average of the measured single joints of that pipe, else of its runs with a joint count; never of a run alone
+        [function (r) { return r.lens_ft; }, function (r) { return !r.lens_ft && !r.count && r.len_ft <= SINGLE_MAX ? [r.len_ft] : null; }, function (r) { return r === best.r && _fin(r.jt_ft) && r.jt_ft <= SINGLE_MAX ? { L: r.jt_ft, n: 1 } : null; }, function (r) { return r.count > 1 && r.len_ft / r.count <= SINGLE_MAX ? { L: r.len_ft, n: r.count } : null; }].forEach(function (of) {
+            if (jn) return;
+            rows.forEach(function (r) { var q; if (!_isPipe(r.kind) || [r.kind, r.od_in, r.wt_ppf, r.grade].join('|') !== [best.r.kind, best.r.od_in, best.r.wt_ppf, best.r.grade].join('|') || !(q = of(r))) return; if (Array.isArray(q)) q.forEach(function (x) { if (x <= SINGLE_MAX) { jl += x; jn++; } }); else { jl += q.L; jn += q.n; } });
+        });
+        if (jn) p.jt_ft = jl / jn;
         return p;
     }
     // what an insert cannot give a row: its group, and the lines that ended on it
@@ -856,11 +878,13 @@
         return out;
     }
     function verdict(kind, text) { return '<div class="wsb-v wsb-v-' + kind + '">' + esc((kind === 'bad' ? '\u2717 ' : (kind === 'warn' ? '\u26a0 ' : (kind === 'ok' ? '\u2713 ' : ''))) + text) + '</div>'; }
+    function _sureKey(X) { return [X.mode, X.t.s ? X.t.s.id : '', P.text].join('|'); }
     function _pasteHtml(a) {
         P.api = a;
         var F = a.fmt, ui = a.ui, X = _paste(), s = X.t.s, h, modes;
         modes = s ? [['replace', s.rows.length ? 'Replace the rows of ' + s.name : 'Fill ' + s.name], ['below', X.t.i >= 0 && s.rows[X.t.i] ? 'Insert below row ' + (X.t.i + 1) + ' (' + s.rows[X.t.i].name + ')' : 'Insert at the end of ' + s.name], ['fill', 'Fill in maker, part and serial numbers']] : [['new', 'Start a new tubing string']];
         if (s && !s.rows.length) modes = modes.slice(0, 1);
+        if (s) modes.unshift(['new', 'New tubing string']);
         h = '<div class="wsb-p3"><p class="wsb-hint" style="margin-top:0">Copy the rows from a spreadsheet or a document, with their heading row, and paste them here. Each row needs a name and a length (or a top and a bottom). Nothing changes until you press the button at the end.</p>' +
             area('p.text', P.text, { rows: 7, aria: 'The tally as text', ph: F.metric() ? SAMPLE_M : SAMPLE_FT }) +
             '<div class="wsb-bar" style="margin-top:8px">' + ui.btn('Paste from the clipboard', 'clip') + ui.btn('Clear', 'ptclear', { disabled: !P.text }) + '</div>' +
@@ -903,14 +927,17 @@
             var D = _S().depths(X.res.M, null).byString[X.res.sid], b0 = s && X.mode !== 'new' ? _S().depths(X.t.M, null).byString[s.id].bot : null;
             h += verdict('ok', _plural(F, X.res.n, 'row', 'rows') + ' ready. The string will end at ' + F.depth(D.bot) + (_fin(b0) && s.rows.length ? ' (now ' + F.depth(b0) + ')' : '') + '.');
             (X.res.said || []).forEach(function (t) { h += verdict('warn', t); });
+            if (X.wrong) h += verdict('warn', 'These rows are ' + X.wrong + ' and ' + s.name + ' is a ' + (s.role === 'casing' ? 'casing' : 'tubing') + ' string. ' + (X.mode === 'replace' ? 'Replacing takes ' + s.name + ' out of the well.' : 'They become a part of ' + s.name + '.') + (X.mix === 'tubing' ? ' Choose "New tubing string" to hang them inside it.' : ''));
+            else if (X.mode === 'new' && s) h += verdict('note', 'A new string is made; ' + s.name + ' stays as it is.');
             if (X.mode === 'replace' && X.rows.some(function (y) { return y.old; })) h += verdict('note', 'Rows that match a row there is now keep its notes, ratings, barrier marks, end connections, group and lines.');
         }
-        return h + '<div class="wsb-foot">' + ui.btn(X.mode === 'new' ? 'Make the string' : (X.mode === 'replace' ? (s.rows.length ? 'Replace the rows' : 'Add the rows') : (X.mode === 'below' ? 'Insert the rows' : 'Fill in the numbers')), 'ptgo', { pri: true, disabled: !!(X.open || X.err) }) +
+        return h + '<div class="wsb-foot">' + ui.btn(X.wrong && P.sure && P.sure === _sureKey(X) ? (X.mode === 'replace' ? 'Press again to replace ' + s.name : 'Press again to insert them into ' + s.name) : X.mode === 'new' ? 'Make the string' : (X.mode === 'replace' ? (s.rows.length ? 'Replace the rows' : 'Add the rows') : (X.mode === 'below' ? 'Insert the rows' : 'Fill in the numbers')), 'ptgo', { pri: true, disabled: !!(X.open || X.err) }) +
             '<span class="wsb-sub">One undo step.</span></div></div>';
     }
     var FP = Fields({
         typing: function (k, v, el, a) { if (k === 'p.text') { P.text = v; P.skip = _bag(); _pastePaint(a); } },
         commit: function (k, v, el) {
+            P.sure = '';
             if (k === 'p.text') P.text = v;
             else if (k === 'p.mode') P.mode = v; else if (k === 'p.dc') P.dc = v; else if (k === 'p.unit') P.unit = v;
             else if (k === 'p.join') P.join = !!el.checked; else if (k === 'p.keep') P.keep = !!el.checked;
@@ -942,6 +969,8 @@
         if (name === 'ptgo') {
             var X = _paste();
             if (X.open || X.err || !X.res || !X.res.ok) { _pastePaint(a); return true; }
+            if (X.wrong && P.sure !== _sureKey(X)) { P.sure = _sureKey(X); _pastePaint(a); return true; }
+            P.sure = '';
             var bad = _remember(X);
             if (a.commit(X.res, X.res.label)) {
                 P.text = ''; P.skip = _bag(); P.alias = _bag(); P.open = '';
