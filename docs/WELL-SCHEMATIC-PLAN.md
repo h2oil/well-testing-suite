@@ -1568,3 +1568,38 @@ the solve in Well Performance. It replaces the note in block I that the task is 
 | Loading margin after sending | I-9 on the gas example of Well Performance: in the string the critical rate (Turner) falls to about 1.0 MMscf/d, but the verdict stays 3.68 MMscf/d, limiting at 9,084 ft, in the 40 ft of 3-1/2 in tubing between the end of the string and the end of the tubing. That is right for the path, so the task says to read the depth of the limit |
 | Which way the well flows | Asked for a permanent string from the wellhead, with an open hang-off or with none; not asked for a sealed one; a job string is left out and the page says so |
 | Old restrictions | Sending replaces the strings only. A safety valve or crossover entered in the Well Performance model before stays there |
+
+#### 19.16 R — tapered tubings and "the tubing" in the well engines (findings regress-1 and regress-2; 2026-12-23)
+
+Of the notes above (19.9, blocks V and L) this block wins. Tests: `wellperf-inner` IR1 to IR7; `schem-inner-wp2` INW6 (one text). No schematic file is changed.
+
+**What is a string inside the tubing** (`WTS_wp_well.innerTubing`). A tubing row that fits into wider tubing rows (OD below their ID) and shares with them, taken together, at least 100 ft **and** at least half of its own length.
+The union counts, not each pair: a string in a tubing of three sections is found. Also: a row with the mark `inner: true` that shares more than 0.5 ft with a row it fits into; and a shorter row that stands end to end with an inner
+string and is itself at least half inside (the last piece of a tapered inner string). Every other overlap is a joint of a tapered tubing.
+
+| Checked against commit 978955a (release 5.6.8, own work tree, same script) | Result |
+|---|---|
+| 3-1/2" x 2-7/8" with 0, 0.4, 1, 10, 60 and 99 ft of overlap on three base wells; tailpipe end to end, with 20 and 50 ft of lap; the released fixtures; the page examples Oil, Gas, Horizontal, Multilayer, Injector, ESP | 861 results (well path, solve, checks, loads, string forces, temperatures, build-up, limits, sensitivity, tornado, size study, worst case, dynamic kill, bending, gas lift, circulation) equal, texts too |
+| The same comparison with commit 5c76c68 (before the fix) | 120 of them differ, so the comparison sees the fault |
+| The repro of regress-1 in the browser (Gas example, 5,001 ft) | the page texts are those of 5.6.8 |
+
+**Mark.** `WTS_wp_model` keeps `inner: true` on a tubing row (only when set; no new field in other wells). The strings table keeps it while the size and one depth of the row stay. **Not set yet by `wp.exportTo`**: until it is,
+an inner string shorter than 100 ft, or with less than half of its length in the tubing, is read as an overlap, as in 5.6.8.
+
+| Reader of "the tubing" | With a string inside the tubing |
+|---|---|
+| Sensitivity (1, 2, 3 or 4 variables), tornado | Tubing ID is not varied: "Tubing ID: not varied for a well with a string inside the tubing". The tornado leaves the bar out and says it under the table |
+| Tubing-size study; *Use* in its table | refused as before; *Use* on a table made before the string was sent is refused too |
+| Annulus path; worst case and dynamic kill up the annulus | **changed**: between the casing and the tubing (it was the casing and the inner string, 6.781 in instead of 5.181 in with 1.9" in 3-1/2"). `ANNULUS_INNER` says that the string inside is not in the flow path. Below the end of the tubing the string itself is the inner wall |
+| Worst case and dynamic kill up the tubing | up the inner string, and a note says that the rate, or the kill rate needed, is higher when that string is lost or the space around it is open. Kill down the tubing: the higher pump pressure is said |
+| Gas lift: solve, performance curve, valve design and diagnosis, lift screening, Well Dynamics | refused (`GL_INNER`): a valve would let the gas into the space around the string |
+| ESP | default depth = the end of the tubing, not of the string inside. Refused (`ESP_INNER`) when the string reaches the pump; above the pump the discharge runs up the string |
+| Annulus limits (5.0) | an inner string from the surface was taken as the inside of annulus A: left out |
+| Bending OD of the path plan; "from Casing & Tubing" on Casing & Integrity; tubing shoe on step 3 | the tubing, not the string inside it |
+| Temperature with U | the inside radius follows the flow path; `INNER_HEAT` says that U must include the space around the string |
+| Column volume; diameter range of the correlations; drawing of the flow path | the bores that carry the flow |
+| Traverse, loading, erosion, inflow from tests, tuning, forecast, envelope, table export, all wells, Well Dynamics grid | read before and right: they take the flow path by depth. Tuning fits the path as it is now, so tests from before the string was run must be left out by the user |
+| Well Kill (static part), Gas Lift Quick Design page | do not read the well model |
+
+**Needed in the schematic files** (left to their owner): `exportTo` should set `inner: true` on the rows of S; the text of `ANNULUS_PATH` still says that the annulus path "would use the space between the casing and S and leave out" the
+host, which is no longer so.
