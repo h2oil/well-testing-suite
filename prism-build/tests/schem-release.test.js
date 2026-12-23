@@ -46,8 +46,8 @@ module.exports = [
     assert.strictEqual(run(well(), 'formation Sand 3 at 3250 m').errors[0].code, 'AMBIGUOUS', 'a number at the end of a layer name');
     assert.strictEqual(run(well(), 'formation Brent at 3190 m rock sandstone to 3250 m').ok, false, 'the rock too');
     // a well that holds such names is described so that it reads back
-    const M = well(); M.forms[0].name = 'Sand 3 to 4'; M.marks[0].name = 'Tag at 500 m'; M.doc.title = 'DST 3210 to 3240 m'; M.strings[0].name = 'Pipe to 320 ft';
-    const D = plain(eng().C.describe(M, {})), R = run(null, D.text); assert.ok(R.ok, said(R)); ['Sand 3 to 4', 'Tag at 500 m', 'DST 3210 to 3240 m', 'Pipe to 320 ft'].forEach((n) => assert.ok(names(R.M2).includes(n), n));
+    const M = well(); M.forms[0].name = 'Sand 3 to 4'; M.marks[0].name = 'Tag at 500 m'; M.doc.title = 'DST 3210 to 3240 m'; M.strings[0].name = 'Pipe to 320 ft'; M.forms[1].name = 'Shale below'; M.perfs[0].name = 'Unit 200 base';
+    const D = plain(eng().C.describe(M, {})), R = run(null, D.text); assert.ok(R.ok, said(R)); ['Sand 3 to 4', 'Tag at 500 m', 'DST 3210 to 3240 m', 'Pipe to 320 ft', 'Shale below', 'Unit 200 base'].forEach((n) => assert.ok(names(R.M2).includes(n), n));
     // pasted tops: the words between the depths are no part of the name
     const T = plain(eng(1).C.readTops('Buckeye 3190 to 3250 m\nHaz at 3300 m\nLower Brent from 3400 m', { metric: true })); assert.ok(T.ok, JSON.stringify(T.issues)); assert.deepStrictEqual(T.tops.map((x) => x.name), ['Buckeye', 'Haz', 'Lower Brent']);
   } },
@@ -100,6 +100,9 @@ module.exports = [
     W.write({ strings: [{ kind: 'tubing', id: 2.992, od: 3.5, wall: 0.254, rough: 0.0006, topMd: 0, botMd: 9000 }, { kind: 'casing', id: 6.276, od: 7, wall: 0.362, rough: 0.0006, topMd: 0, botMd: 9500 }] });
     const twice = (o, name, v) => { const a = was(); pg.api().open(o[0], o[1]); app.flush(10); press(app, dlg(app), name, v); assert.strictEqual(was(), a, name + ': the first press asks'); assert.ok(/Press again/.test(dlg(app).textContent), name); press(app, dlg(app), name, v); assert.notStrictEqual(was(), a, name + ': the second does it'); pg.undo(); app.flush(10); assert.strictEqual(was(), a, name + ': undo'); };
     twice(['well', { sec: 'wp' }], 'wpin'); twice(['start', { path: 'wp' }], 'wpin'); twice(['start', { path: 'examples' }], 'exload', 'c3'); twice(['start', { path: 'casing' }], 'stgo');
+    // a schematic file: the picker opens at the second press, at once when nothing or only an untouched example is drawn
+    const bt = () => app.find('[data-wsb-ext="sheetfile"] [data-act="sh-open"]'), pick = () => app.document.querySelectorAll('input[data-wsh-file]').length;
+    pg.commit(app.win.WTS_schem.op.setDoc(pg.model(), { title: 'Mine' }), 'Title'); app.flush(10); const label = bt().textContent; app.click(bt()); app.flush(5); assert.ok(/^Press again to replace/.test(bt().textContent) && pick() === 0, 'asked: ' + bt().textContent); app.click(bt()); app.flush(5); assert.strictEqual(pick(), 1); assert.strictEqual(bt().textContent, label);
     // another press in between takes the question back
     const a = was(); pg.api().open('start', { path: 'examples' }); app.flush(5); press(app, dlg(app), 'exload', 'c3'); press(app, dlg(app), 'exload', 'd4'); assert.strictEqual(was(), a);
   } },
@@ -129,6 +132,8 @@ module.exports = [
     const h = well('h8'), sb = h.ref.elev_ft + h.ref.water_ft; h.strings.filter((s) => s.kind === 'conductor' || s.kind === 'surface').forEach((s) => assert.strictEqual(s.toc_ft, sb, s.name));
     // whatever depth is typed or stored (0 ft, or the ground level entered after the cement), the drawing and the probe have no cement in the air or in the sea
     const cem = (M, g, off) => { const o = { width: 900, height: 700 }, c = X.S.ctxOf(M), y = X.D.layout(M, c, o).map.yOf(g), sv = X.D.svg(M, c, o).svg, ys = [...sv.matchAll(/<rect x="[^"]*" y="([-\d.]+)"[^>]*url\(#[^)]*p-cement\)/g)].map((q) => +q[1]); assert.ok(ys.length > 3); if (!off) assert.ok(Math.min(...ys) >= y - 1.01, 'cement at ' + Math.min(...ys) + ' above ' + y);
+      const tv = X.D.trueView(M, c, o), bands = [...tv.svg.matchAll(/<path d="M[-\d.]+ ([-\d.]+)[^>]*stroke-width="([\d.]+)"[^>]*data-part="cement"/g)].map((q) => [+q[1], +q[2]]), wide = Math.max(...bands.map((q) => q[1])); assert.ok(bands.length > 2, 'True view: ' + bands.length);
+      bands.filter((q) => !off || q[1] === wide).forEach((q) => assert.ok(q[0] >= tv.map.yOf(g) - 0.2, 'True view: cement at ' + q[0] + ' above ' + tv.map.yOf(g)));
       const pc = (md) => plain(X.D.probe(M, c, md)).casing.filter((q) => q.cement).map((q) => q.name); assert.ok(pc(g + 5).length); return pc(g - 5); };
     const T0 = run(null, '20 conductor 94 lb/ft to 150 ft, TOC 0\n13-3/8 surface casing 68 lb/ft to 2000 ft, TOC 0\ndatum rkb 100 ft\nground level 82 ft'); assert.ok(T0.ok, said(T0)); assert.deepStrictEqual(T0.M2.strings.map((s) => s.toc_ft), [0, 0], 'the depth stays as typed'); assert.deepStrictEqual(cem(T0.M2, 18), []);
     const old = JSON.parse(fs.readFileSync(path.join(__dirname, '_schem-samples-60a.json'), 'utf8')); ['c3', 'g7'].forEach((k) => assert.deepStrictEqual(cem(old[k], old[k].ref.elev_ft - old[k].ref.gl_ft), [], k));

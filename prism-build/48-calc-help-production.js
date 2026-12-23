@@ -478,7 +478,7 @@ var buildup = {
 function rt(n, s) { return { sel: s, n: n, at: 'right' }; }
 function sw(id, view, target, alt, caption, args, more, co, mask) { var o = { id: id, view: view, target: target, alt: alt, caption: caption, setup: [{ action: 'schemWell', args: args }].concat(more || []) }; if (co) o.callouts = co; if (mask) o.mask = mask; return o; }
 var schematic = {
-  route: 'schematic', reviewed: 'v6.0', reviewedSrc: 'a942ed11', units: 'dual',
+  route: 'schematic', reviewed: 'v6.0', reviewedSrc: '17efe825', units: 'dual',
   keywords: ['well schematic', 'wellbore diagram', 'completion', 'casing', 'tubing', 'tally', 'packer', 'nipple', 'test string', 'assembly', 'serial number', 'QR code',
   'velocity string', 'siphon string', 'coiled tubing', 'inner string', 'hang-off'],
   purpose: 'Draws a well to depth from its casing, strings and tools, with a [[glossary#tally|tally]], checks, a drawing sheet and assembly records.',
@@ -524,7 +524,7 @@ var schematic = {
   { id: 'tally', title: 'Paste a tally', what: ['Copy the rows from a spreadsheet with their heading row. Each row needs a name and a length, or a top and a bottom. Single joints of the same pipe become one run with measured joints.'],
     steps: ['Open **Tally** and select **Paste a tally…**.', 'Paste the rows. Check the columns, the decimal mark and what each name was read as; leave out rows.',
       'Choose: a new tubing string (proposed when a casing is open), replace, insert, or only fill in maker, part and serial numbers.', 'Then select **Make the string** or **Replace the rows**. One Undo takes it back.'],
-    tips: ['**Copy the table** puts the tally on the clipboard. The file menu saves it as CSV or a workbook (.xlsx).'] },
+    tips: ['**Copy the table** puts the tally on the clipboard.'] },
   { id: 'keep', title: 'The Keep depths rule', what: ['**Keep depths on** (the default): when a tool goes in, the nearest run of pipe below it that has no measured joints gives the length. The rows below that pipe keep their depths. When a tool goes out, such a run takes the length back.',
     '**Keep depths off**: a plain tally. A sleeve of {{4|length}} put in at {{5000|length}} moves every row below it down by {{4|length}}.',
     'The message after each change names the pipe that gave the length and the rows that moved. With no such pipe below, the rows below move also with Keep depths on. Pipe with measured joints is only parted between two joints, so a tool may land a little off; the message gives both depths.'] },

@@ -503,7 +503,7 @@ module.exports = [
       // 2026-12-21 wave-0 review: EXT_API.w0 gained mdAt and dropAt (fixture D-n)
       // 2026-12-22 lane P1: the shell adds names (plan section 15 allows it) and keeps every frozen one
       assert.deepStrictEqual(FX.EXT_API.w0.filter((k) => !(k in api)), [], 'every key of EXT_API.w0');
-      assert.deepStrictEqual(Object.keys(api).filter((k) => !FX.EXT_API.w0.includes(k)).sort(), ['checks', 'drag', 'fill', 'mode', 'openRow', 'rail', 'reveal'], 'and the names P1 added');
+      assert.deepStrictEqual(Object.keys(api).filter((k) => !FX.EXT_API.w0.includes(k)).sort(), ['askOver', 'checks', 'drag', 'fill', 'mode', 'openRow', 'rail', 'reveal'], 'and the names P1 added');
       assert.deepStrictEqual(Object.keys(api.ui).sort(), FX.EXT_UI.slice().sort(), 'api.ui keys = EXT_UI');
       assert.strictEqual(api.fmt, W.WTS_schem_fmt); assert.strictEqual(api.lib, W.WTS_schem_lib);
       app.click(sec.querySelector('[data-act="ping"]')); app.flush(10);
@@ -674,6 +674,13 @@ module.exports = [
       ptr(app, draw, 'pointermove', { clientX: x, clientY: L.map.yOf(to) + 3, pointerType: 'mouse', buttons: 1 });
       ptr(app, draw, 'pointerup', { clientX: x, clientY: L.map.yOf(to) + 3, pointerType: 'mouse', buttons: 0 }); app.flush(10);
       assert.ok(Math.abs(topOf(W, P(app).model(), nip) - to) < 25, 'the mouse moved it to ' + topOf(W, P(app).model(), nip) + ', not ' + to); assert.deepStrictEqual(plain(P(app).state().sel), [nip], 'and it is selected');
+      // a tool of a casing string is not moved by accident: the drag says what to do first
+      P(app).load(W.WTS_schem_lib.SAMPLES.a1.build(), 't'); app.flush(10); P(app).select([]); app.flush(10); L = P(app).test.layout();
+      const shoe = P(app).model().strings.filter((s) => s.role === 'casing').map((s) => s.rows.filter((r) => r.kind === 'shoe')[0]).filter(Boolean)[0], sy = L.map.yOf(topOf(W, P(app).model(), shoe.id)) + 1, t3 = stored(app);
+      ptr(app, app.find('#wsb_draw [data-wsb="row"][data-id="' + shoe.id + '"]'), 'pointerdown', { clientX: x, clientY: sy, pointerType: 'mouse', buttons: 1 });
+      ptr(app, draw, 'pointermove', { clientX: x, clientY: sy - 60, pointerType: 'mouse', buttons: 1 });
+      ptr(app, draw, 'pointerup', { clientX: x, clientY: sy - 60, pointerType: 'mouse', buttons: 0 }); app.click(app.find('#wsb_draw [data-wsb="casing"]') || app.find('#wsb_draw svg')); app.flush(10);
+      assert.deepStrictEqual(plain(P(app).state().sel), [], 'the click that ends it selects nothing'); assert.ok(/first, then drag it/.test(app.el('wsb_msg').textContent) && stored(app) === t3, app.el('wsb_msg').textContent);
       app.hook.nav('home'); app.flush(5000);
       assert.strictEqual(app.pendingTimers(), 0, 'no timer left after leaving');
       noErrors(app, assert);

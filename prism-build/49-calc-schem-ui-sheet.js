@@ -338,6 +338,7 @@
         bind: function (root) { X.sheetfile._root = root; if (root && root.addEventListener) root.addEventListener('change', function (ev) { if (ev.target && ev.target.getAttribute('data-k') === 'names') V.names = !!ev.target.checked; }); },
         act: function (name, t, api) {
             if (!_own(EXPORTS, name)) return false;
+            if (name === 'sh-open' && typeof api.askOver === 'function' && api.askOver(t)) return true;      // the file takes the place of what is drawn: the second press opens the picker
             var d = t.closest ? t.closest('details') : null; if (d) d.removeAttribute('open');
             exportAs(EXPORTS[name], api);
             return true;

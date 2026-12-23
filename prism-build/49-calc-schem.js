@@ -927,6 +927,8 @@
                 mode: function () { return _mode(_M()); },                    // 'fit' | 'push': the mode for an operation of a module
                 checks: function () { return (_checks(_M()) || []).slice(); },   // the checks as listed, the dismissed ones marked ignored
                 reveal: function (id) { return _reveal(id); },                // scroll the drawing box to an item
+                // an entry of the File menu that replaces what is drawn: true = the question was asked just now (the button shows it), nothing is done yet; an untouched example asks nothing
+                askOver: function (b) { return !!b && _hasContent(_M()) && _work(_M()) !== ST.fresh && _arm(b, SAMPLE_ASK); },
                 openRow: function (id) { return _openRow(id); },              // select a row and put the focus in the row panel
                 rail: function (on) { return _railOn(on !== false); },        // narrow windows: unfold the library (it is always there on a wide one)
                 fill: function (text) { return _fillCmd(text); },             // put a text in the command box (nothing is run)
@@ -2425,7 +2427,7 @@
     function _pMove(ev) {
         if (ST.down && ev && ev.pointerType !== 'touch' && ev.buttons === 0) _release();   // a press whose release never reached the page
         var D = ST.drag, F = _F(), H = ST.hold, Q = ST.tell;
-        if (Q && ev && ev.buttons !== 0 && Math.abs((ev.clientX || 0) - Q.x) + Math.abs((ev.clientY || 0) - Q.y) >= DRAG_SLOP) { ST.tell = null; _flash('Select ' + Q.name + ' first, then drag it: a tool of a casing string is not moved by accident.', 'info'); }
+        if (Q && ev && ev.buttons !== 0 && Math.abs((ev.clientX || 0) - Q.x) + Math.abs((ev.clientY || 0) - Q.y) >= DRAG_SLOP) { ST.tell = null; ST.eat = true; _flash('Select ' + Q.name + ' first, then drag it: a tool of a casing string is not moved by accident.', 'info'); }
         if (H && ev && (H.pid == null || ev.pointerId == null || ev.pointerId === H.pid) && Math.abs((ev.clientX || 0) - H.x) + Math.abs((ev.clientY || 0) - H.y) >= DRAG_SLOP) ST.hold = null;
         if (!D && ev && ev.pointerType !== 'touch' && !ST.down) { _probeAt(ev); return; }      // a hover: the line of the probe, nothing else is painted
         if (!D || !ST.lay || (D.pid != null && ev.pointerId != null && ev.pointerId !== D.pid)) return;
@@ -2602,7 +2604,7 @@
         // what was clicked is read first: the repaint held during the press (_changed) runs next and may replace the clicked node
         var b = t.closest('[data-act]');
         // any other click takes the question back; a click on a menu button (summary) is left to the browser, which opens or closes that menu
-        if (ST.armNew && b !== ST.armNew.b) _disarmNew(!t.closest('summary') && !(b && /^(new|sample)$/.test(b.getAttribute('data-act'))));
+        if (ST.armNew && b !== ST.armNew.b) _disarmNew(!t.closest('summary') && !(b && /^(new|sample|sh-open)$/.test(b.getAttribute('data-act'))));
         // a click elsewhere closes an open menu of the toolbar and the row menu
         Array.prototype.slice.call(root.querySelectorAll('.wsb-tb details[open]') || []).forEach(function (d) { if (!d.contains(t)) d.removeAttribute('open'); });
         if (ST.ctx2 && !t.closest('#wsb_ctx') && !(b && b.getAttribute('data-act') === 'rowmenu')) _ctxClose();
