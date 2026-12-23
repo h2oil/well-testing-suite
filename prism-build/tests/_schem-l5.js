@@ -268,7 +268,7 @@ const CASES = [
   { id: 'L5-M05', t: 'move the packer by 10 m deeper', on: 'B', top: [2450] },
   { id: 'L5-M06', t: 'move the packer 10 m shallower', on: 'B', top: [2430] },
   { id: 'L5-M07', t: 'move the packer up', on: 'B', a: { places: -1 }, rows: 'tubing sssv tubing sleeve packer tubing nipple tubing guide' },
-  { id: 'L5-M08', t: 'move row 4 down 2', on: 'B', a: { places: 2 }, rows: 'tubing sssv tubing packer sleeve tubing nipple tubing guide' },
+  { id: 'L5-M08', t: 'move row 4 down 2', on: 'B', ask: true, a: { places: 2 }, rows: 'tubing sssv tubing packer sleeve tubing nipple tubing guide' },
   { id: 'L5-M09', t: 'move the packer 10 m above the sleeve', on: 'B', top: [2388] },                                     // 2400 - 10 - 2
   { id: 'L5-M10', t: 'move the packer below the nipple', on: 'B', top: [2470.5] },
   { id: 'L5-M11', t: 'move row 3 to 100 m', on: 'B', err: ['BAD_KIND'] },                                                    // a pipe run

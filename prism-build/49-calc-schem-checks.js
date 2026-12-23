@@ -1379,7 +1379,12 @@
             var c = wOld.filter(function (q) { return (q.kind === 'tubing') === (r.kind === 'tubing') && Math.abs(q.od - r.od) <= 0.002 && Math.abs(q.id - r.id) <= 0.002; }).sort(function (p, q) { return (p.kind !== r.kind) - (q.kind !== r.kind) || Math.abs(p.topMd - r.topMd) + Math.abs(p.botMd - r.botMd) - Math.abs(q.topMd - r.topMd) - Math.abs(q.botMd - r.botMd); })[0];
             if (c) { r.rough = c.rough; if (took.indexOf(c) === -1) took.push(c); }
         });
-        wOld.filter(function (q) { return took.indexOf(q) === -1; }).slice(0, 4).forEach(function (q) { said.push('The roughness entered in the Well Performance model for ' + _size(F, q.od) + ' ' + _text(q.kind, 10) + ' (' + _qty(F, q.rough, 'lengthSmall', 'in', 4) + ') is not kept, because no pipe of that size is sent: enter it again there.'); });
+        wOld.filter(function (q) { return took.indexOf(q) === -1; }).slice(0, 4).forEach(function (q) {
+            // two rows of one size that are sent as one pipe: nothing is lost when both have the same roughness, else the part that loses its value is named (differential-1)
+            var one = out.filter(function (r) { return (q.kind === 'tubing') === (r.kind === 'tubing') && Math.abs(q.od - r.od) <= 0.002 && Math.abs(q.id - r.id) <= 0.002; }).sort(function (a, b) { return Math.abs(a.topMd - q.topMd) - Math.abs(b.topMd - q.topMd); })[0];
+            if (one && Math.abs(one.rough - q.rough) <= 1e-9) return;
+            if (one) { said.push('The ' + _size(F, q.od) + ' ' + _text(q.kind, 10) + ' is sent as one pipe, with one roughness: ' + _qty(F, one.rough, 'lengthSmall', 'in', 4) + ' is kept, and the ' + _qty(F, q.rough, 'lengthSmall', 'in', 4) + ' entered there for ' + _dep(F, q.topMd) + ' to ' + _dep(F, q.botMd) + ' is not.'); return; }
+            said.push('The roughness entered in the Well Performance model for ' + _size(F, q.od) + ' ' + _text(q.kind, 10) + ' (' + _qty(F, q.rough, 'lengthSmall', 'in', 4) + ') is not kept, because no pipe of that size is sent: enter it again there.'); });
         var Mm = G.WTS_wp_model;
         if (Mm && typeof Mm.validate === 'function') {
             var v = Mm.validate({ strings: out });

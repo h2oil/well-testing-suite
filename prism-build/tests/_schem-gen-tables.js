@@ -121,7 +121,7 @@ const wtText = (w, f, bare) => (f.wtu === 'kg/m' ? prn(w * KGM, 2, f) + (bare ? 
 function join(grid, f) {
   const n = Math.max(...grid.map((r) => r.length)), pad = (r) => { const o = r.slice(); while (o.length < n) o.push(''); return o; };
   if (f.delim === 'spaces') { const g = grid.map(pad), w = []; for (let i = 0; i < n; i++) w[i] = Math.max(...g.map((r) => String(r[i]).length)); return g.map((r) => r.map((c, i) => String(c).padEnd(w[i] + 3)).join('').replace(/\s+$/, '')).join('\n'); }
-  if (f.delim === 'pipes') return grid.map((r) => '| ' + pad(r).join(' | ') + ' |').join('\n');
+  if (f.delim === 'pipes') return grid.map((r) => (f.bare ? pad(r).join(' | ') : '| ' + pad(r).join(' | ') + ' |')).join('\n');
   const d = { tab: '\t', comma: ',', semi: ';' }[f.delim], q = (c) => { c = String(c); return f.delim !== 'tab' && (c.includes(d) || c.includes('"')) ? '"' + c.replace(/"/g, '""') + '"' : c; };
   return grid.map((r) => pad(r).map(q).join(d)).join('\n');
 }
@@ -164,6 +164,7 @@ function features(seed) {
   f.dist = R.p(0.3) ? [] : R.some(all, R.of([1, 1, 2, 3]));
   f.quad = R.p(0.06); f.dp = R.w({ 2: 65, 1: 20, 0: 15 }) * 1; f.zero = R.p(0.75); f.base = R.p(0.35); f.numName = R.p(0.25); f.only = R.w({ md: 94, tvd: 6 });
   f.well = R.w({ empty: 50, cased: 22, full: 18, deviated: 10 }); f.route = R.p(0.5) ? 'tally' : 'describe';
+  f.bare = f.delim === 'pipes' && hash(seed + ':bare') % 2 === 0;      // upright lines between the cells only, none at the edges: a blank first cell starts the line with one
   f.metric = R.p(0.72) ? f.sys === 'm' : f.sys !== 'm'; f.foreign = false; f.pageComma = f.dc && R.p(0.35);
   return f;
 }
@@ -183,7 +184,7 @@ function settle(f) {      // features that need each other: only tables that a p
   return f;
 }
 // the ordinary value of every feature, in the order in which a failing case is made smaller
-const PLAIN = { well: 'empty', dist: [], syn: false, shuf: false, case_: 'as', delim: 'tab', dc: false, pageComma: false, thou: '', total: false, blank: false, title: false, singles: false, jtName: false, count: 'none', repeat: false, head2: false, nohead: false, up: false, start: 0,
+const PLAIN = { well: 'empty', dist: [], syn: false, shuf: false, case_: 'as', bare: false, delim: 'tab', dc: false, pageComma: false, thou: '', total: false, blank: false, title: false, singles: false, jtName: false, count: 'none', repeat: false, head2: false, nohead: false, up: false, start: 0,
   unitAt: 'brackets', depths: 'len', size: 'both', sizeFmt: 'dash', inMark: '"', wtMark: '#', dp: 2, zero: true, base: false, numName: false, quad: false, only: 'md', dia: 'in', wtu: 'lb/ft', sys: 'ft', metric: false };
 
 // a table: columns [{key, d (distractor), unit:'dep'|'dia'|'wt'|…, get(row)}] + rows → {text}

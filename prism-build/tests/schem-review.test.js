@@ -389,8 +389,9 @@ module.exports = [
       for (const metric of [true, false]) for (const dc of [false, true]) {
         const E = engines({ metric, dc, files: ALL });
         if (metric && !dc) {
-          const R = plain(E.C.readTable('Item\tOD (mm)\tID (mm)\tLength (m)\nTubing\t73.0\t62.0\t2000\nPacker\t150\t-\t2\nCasing\t244.5\t\t10\nCasing\t339.7\t\t10\nTubing\t60.3\t\t10', { metric }));
-          assert.ok(R.ok, JSON.stringify(R.issues)); assert.deepStrictEqual(R.rows.map((r) => r.od_in).filter((x, i) => i !== 1), [2.875, 9.625, 13.375, 2.375]);
+          // casing and tubing by length in one table are strings of their own and are refused (plan section 17.12), so each size stands in a table that can be one string
+          const ods = (rows) => { const R = plain(E.C.readTable('Item\tOD (mm)\tID (mm)\tLength (m)\n' + rows, { metric })); assert.ok(R.ok, JSON.stringify(R.issues)); return R.rows.map((r) => r.od_in); };
+          assert.deepStrictEqual(ods('Tubing\t73.0\t62.0\t2000\nPacker\t150\t-\t2\nTubing\t60.3\t\t10').filter((x, i) => i !== 1), [2.875, 2.375]); assert.deepStrictEqual(ods('Casing\t244.5\t\t10'), [9.625]); assert.deepStrictEqual(ods('Casing\t339.7\t\t10'), [13.375]);
         }
         Object.keys(E.L.SAMPLES).forEach((k) => {
           const M = E.S.normalize(plain(E.L.SAMPLES[k].build())).M, csv = E.win.WTS_schem_io.csv(M, E.S.ctxOf(M), { fmt: E.F });

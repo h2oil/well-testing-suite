@@ -286,7 +286,22 @@ const OPS = {
     const d = L.md(lo, hi), f = pick(r, ['W at D', 'W at D', 'set W at D', 'W @ D', 'W set at D', 'W D', 'W in casing at D', 'top of W at D', 'D W']);
     return { t: fill(f, { D: d.t, W: w }), eff: [{ t: 'plug', k: P.k, top: d.ft, bot: null }], plain: /^W at D$/.test(f) && w === P.w[0], tag: 'plug ' + w + ' ' + f };
   },
+  // the end of a string said beside something: "tubing to 90 ft below the packer" (the finding holdout-lines-1 of round 8)
+  beside(L, W) {
+    if (!TUB[W] || W === 'inner') return null;
+    const r = L.r, lin = W === 'lin', shale = lin ? 9800 : 8000, shoe = lin ? 8500 : 9000, cas = chance(r, 0.25);
+    const q = pick(r, cas ? (lin ? [['the liner top', 8200, 8200, 1]] : [['the top of Cap shale', 8000, 8000, 1]]) : [['the packer', 7500, 7506, 1], ['the 9-5/8" shoe', shoe, shoe, -1], lin ? ['the liner top', 8200, 8200, -1] : ['the top of Cap shale', shale, shale, 1]]);
+    const x = L.len(q[2] === 7506 ? pick(r, [280, 310, 400, 450]) : pick(r, [40, 55, 120, 210])), z = q[3] > 0 ? q[2] + x.ft : q[1] - x.ft, f = pick(r, cas ? ['9-5/8" casing to X AB R', 'production casing to X AB R', '9-5/8" casing shoe at X AB R', 'set the 9-5/8" casing to X AB R'] : ['tubing to X AB R', 'tubing to X AB R', 'run the tubing to X AB R', 'set the tubing at X AB R', 'tubing at X AB R', 'extend the tubing to X AB R', 'end of the tubing at X AB R', 'tubing down to X AB R', 'move the end of the tubing to X AB R', '3-1/2" tubing to X AB R']);
+    return { t: fill(f, { X: x.t, AB: q[3] > 0 ? 'below' : 'above', R: q[0] }), eff: [{ t: 'bot', sid: cas ? 9.625 : 'tubing', md: z }], plain: /^tubing to/.test(f), tag: 'beside ' + f };
+  },
+  // a size alone, of a casing that is drawn or wider than it: no string is named, so nothing goes on the tubing without a question
+  sizeOnly(L, W) {
+    if (!TUB[W]) return null;
+    const r = L.r, od = pick(r, W === 'lin' ? [7, 9.625, 13.375] : [9.625, 13.375, 10.75]), d = L.md(8100, 9000);
+    return { t: fill(pick(r, ['S to D', 'S W to D', 'add S to D']), { S: sizeT(r, od), W: pick(r, WT[od] || [40]) + '#', D: d.t }), eff: [], refuse: 1, tag: 'size only' };
+  },
   ref(L) {
+    if (chance(L.r, 0.25)) { const r = L.r, v = L.len(pick(r, [25, 40, 85]), 1), g = L.len(pick(r, [120, 300, 510]), 1), f = pick(r, ['datum RKB D above ground level', 'datum KB D above GL', 'datum rkb D above ground', 'RKB elevation D above ground level']), two = chance(r, 0.6); return { t: (two ? 'ground level ' + g.t + '; ' : '') + fill(f, { D: v.t }), eff: two ? [{ t: 'refdiff', v: v.ft }] : [], refuse: two ? undefined : 1, tag: 'datum above ground' }; }
     const r = L.r, n = r(), v = L.len(pick(r, [25, 40, 85, 120, 300]), 1);
     if (n < 0.35) return { t: fill(pick(r, ['RKB elevation D', 'datum RKB D', 'RKB D', 'RKB = D', 'RKB elev D above MSL', 'KB D', 'rotary table elevation D', 'RKB at D AMSL']), { D: v.t }), eff: [{ t: 'ref', f: 'elev_ft', v: v.ft }], tag: 'elevation' };
     if (n < 0.6) return { t: fill(pick(r, ['ground level D', 'GL D', 'ground level elevation D', 'GL = D', 'ground elevation D']), { D: v.t }), eff: [{ t: 'ref', f: 'gl_ft', v: v.ft }], tag: 'ground level' };
@@ -389,7 +404,7 @@ const OPS = {
   }
 };
 // how often each operation comes
-const WEIGHT = { tool: 14, toolX: 12, tools2: 5, toolRel: 7, string: 9, casing: 8, liner: 5, shoe: 6, hole: 3, perf: 8, form: 10, forms2: 4, cement: 6, mark: 5, plug: 6, ref: 4, move: 10, del: 6, rename: 5, resize: 7, fix: 6, inner: 5, doc: 2, refuse: 4, tvd: 2, programme: 3, whole: 6, stray: 16 };
+const WEIGHT = { tool: 14, toolX: 12, tools2: 5, toolRel: 7, string: 9, casing: 8, liner: 5, shoe: 6, hole: 3, perf: 8, form: 10, forms2: 4, cement: 6, mark: 5, plug: 6, ref: 4, move: 10, del: 6, rename: 5, resize: 7, fix: 6, inner: 5, beside: 6, sizeOnly: 2, doc: 2, refuse: 4, tvd: 2, programme: 3, whole: 6, stray: 16 };
 const BAG = [].concat(...Object.keys(WEIGHT).map((k) => Array(WEIGHT[k]).fill(k)));
 const MULTI = ['tool', 'perf', 'form', 'plug', 'mark', 'tool', 'move', 'cement'];
 const JOIN = ['; ', '\n', '\n', ' then ', ' and ', ', ', '; ', ' then ', ', and ', ' plus ', ' & ', '\n', ' with ', '. ', ' + ', ' / '];

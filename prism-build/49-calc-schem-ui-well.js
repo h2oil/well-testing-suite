@@ -664,7 +664,9 @@
             }
         }
         if (body.length > 1 && body.every(function (l) { return l.indexOf('|') !== -1; })) {      // cells between upright lines
-            lines = lines.filter(function (l) { return !/^[\s|:+-]+$/.test(l.t); }).map(function (l) { return { n: l.n, t: l.t.replace(/^\s*\|/, '').replace(/\|\s*$/, '').split('|').map(function (x) { return x.trim(); }).join('\t') }; });
+            var bl = KT.bars(body), nb = lines;
+            if (bl.bad) { out.issues.push(KT.barBad({ at: lines[bl.bad.at].n - 1, l: bl.bad.l, n: bl.bad.n, want: bl.bad.want })); return out; }
+            lines = bl.map(function (t, i) { return { n: bl.at ? nb[bl.at[i]].n : nb[i].n, t: t }; });
             d = 'tab'; SEP = '\t';
         }
         var cells = lines.map(function (l) { return { n: l.n, c: split(l.t) }; }); cells.forEach(function (r, i) { r.at = i; });
@@ -693,7 +695,7 @@
         function angle(x) { var t = String(x).toLowerCase(); return /\bm?rad(?:ians?|s)?\b/.test(t) ? (/\bmrad/.test(t) ? null : 180 / Math.PI) : (/\bgrads?\b|\bgon\b|\bgradians?\b|%|percent/.test(t) ? null : 1); }
         var kInc = 1, kAzi = 1;
         // the heading: the first line that names a depth and an inclination; what stands above it (well name, dates) is left out
-        var col = { md: -1, inc: -1, azi: -1, tvd: -1 }, hd = -1, uMd = null, uTvd = null, uT0 = null, i, j, k;
+        var more = [], col = { md: -1, inc: -1, azi: -1, tvd: -1 }, hd = -1, uMd = null, uTvd = null, uT0 = null, i, j, k;
         function full(r) { var n = r.c.length; while (n && r.c[n - 1] === '') n--; return n; }
         // spaces between the columns: a heading of two words and a unit in brackets are not columns of their own. Two readings (cells two spaces
         // apart, or the longest heading known word by word); the one with as many columns as the rows have numbers counts
@@ -714,10 +716,11 @@
                 var az = c.map(function (x, q) { return { q: q, n: name(x), raw: String(x).toLowerCase().replace(/[^a-z]+/g, ' ').trim() }; }).filter(function (x) { return x.q !== got.md && x.q !== got.inc && x.q !== got.tvd && (_isHd('azi', x.n) || (SEP && _isAzi(x.n, true))); });
                 az.sort(function (p, q) { return _aziRank(p.raw) - _aziRank(q.raw) || p.q - q.q; });
                 if (az.length) { got.azi = az[0].q; got.az2 = az.slice(1).map(function (x) { return c[x.q]; }); }
-                if (pinned) { mk.forEach(function (q) { Object.keys(got).forEach(function (key) { if (key !== 'az2' && got[key] === q - 1) delete got[key]; }); if (own[q].key) got[own[q].key] = q - 1; }); if (got.az2) delete got.az2; }
+                if (pinned) { mk.forEach(function (q) { Object.keys(got).forEach(function (key) { if (key !== 'az2' && key !== 'more' && got[key] === q - 1) delete got[key]; }); if (own[q].key) got[own[q].key] = q - 1; }); if (got.az2) delete got.az2; }
+                if (!pinned) got.more = c.map(function (x, q) { var nm = name(x); return q !== got.md && q !== got.inc && q !== got.azi && q !== got.tvd ? (HD.md.test(nm) && nm !== 'station' ? { q: q, k: 'md' } : (HD.inc.test(nm) && !/^drift|^i$|^angle$/.test(nm) ? { q: q, k: 'inc' } : null)) : null; }).filter(Boolean);
                 if (got.md != null && got.inc != null && (!best || (best.c.length !== nc && c.length === nc))) best = { c: c, got: got };
             });
-            if (best) { hd = i; cells[i].c = best.c; Object.keys(best.got).forEach(function (key) { if (key !== 'az2') col[key] = best.got[key]; });
+            if (best) { hd = i; cells[i].c = best.c; Object.keys(best.got).forEach(function (key) { if (key !== 'az2' && key !== 'more') col[key] = best.got[key]; }); more = best.got.more || [];
                 if (best.got.az2 && best.got.az2.length) sureOf('azi2', (best.got.az2.length > 1 ? 'There are ' + (best.got.az2.length + 1) : 'There are two') + ' azimuth columns: \u201c' + String(best.c[best.got.azi]).slice(0, 30) + '\u201d is used, \u201c' + best.got.az2.map(function (x) { return String(x).slice(0, 30); }).join('\u201d, \u201c') + '\u201d ' + (best.got.az2.length > 1 ? 'are' : 'is') + ' left out.', '\u201c' + String(best.c[best.got.azi]).slice(0, 30) + '\u201d gives the azimuth');
                 out.rest = best.c.filter(function (x, q) { var nm = name(x); return String(x).trim() && q !== best.got.md && q !== best.got.inc && q !== best.got.azi && q !== best.got.tvd && nm !== '' && !OTHER.test(nm) && (best.got.az2 || []).indexOf(x) === -1 && !Object.keys(HD).some(function (key) { return HD[key].test(nm); }); }); }
         }
@@ -731,6 +734,25 @@
             kInc = angle(cells[hd].c[col.inc]); kAzi = col.azi >= 0 ? angle(cells[hd].c[col.azi]) : 1;
             if (kInc === null || kAzi === null) out.issues.push('The unit in the heading \u201c' + String(cells[hd].c[kInc === null ? col.inc : col.azi]).slice(0, 40) + '\u201d is not degrees: give the angles in degrees.');
             if (out.issues.length) return out;
+            // "MD (x100 ft)": the numbers are not depths as they stand
+            var fac = [col.md, col.inc, col.azi, col.tvd].filter(function (q) { return q >= 0 && KT.factor.test(cells[hd].c[q]); })[0];
+            if (fac !== undefined) { out.issues.push('The heading \u201c' + String(cells[hd].c[fac]).slice(0, 40) + '\u201d holds a factor. Paste the depths as whole numbers in ' + (o.metric ? 'metres' : 'feet or metres') + '.'); return out; }
+            // a second measured depth or inclination: the same one in another unit, or a second block of stations beside the first
+            var twoMd = more.filter(function (x) { return x.k === 'md'; }), oneU = F.unitWord(o.metric ? 'm' : 'ft');
+            if (twoMd.length) {
+                var uA = uMd || oneU, same9 = null, dif9 = twoMd.filter(function (x) {
+                    var uB = unitOf(cells[hd].c[x.q]) || uA, ne = cells.slice(hd + 1).some(function (r) { var p9 = num(r.c[col.md] == null ? '' : r.c[col.md]), q9 = num(r.c[x.q] == null ? '' : r.c[x.q]); return _fin(q9) && !(_fin(p9) && Math.abs(uA.toCanon(p9) - uB.toCanon(q9)) <= 0.5 + 0.0005 * Math.abs(uA.toCanon(p9))); });
+                    if (!ne && uB.unit === oneU.unit && uA.unit !== uB.unit) same9 = { q: x.q, u: uB };
+                    return ne;
+                })[0];
+                if (dif9 && more.some(function (x) { return x.k === 'inc'; })) { out.issues.push('Two blocks of stations stand side by side. Paste the second block below the first one.'); return out; }
+                if (dif9) { out.issues.push('There are two columns with a measured depth, \u201c' + String(cells[hd].c[col.md]).slice(0, 30) + '\u201d and \u201c' + String(cells[hd].c[dif9.q]).slice(0, 30) + '\u201d, with other values. Keep one of them, or paste a second block below the first one.'); return out; }
+                if (same9) { col.md = same9.q; uMd = same9.u; }      // the same depth in two units: the unit of the page
+                out.notes.push('The measured depth stands there twice: \u201c' + String(cells[hd].c[col.md]).slice(0, 30) + '\u201d is used.');
+            }
+            var inc2 = more.filter(function (x) { return x.k === 'inc'; })[0];
+            if (inc2 && cells.slice(hd + 1).some(function (r) { var p9 = num(r.c[col.inc] == null ? '' : r.c[col.inc]), q9 = num(r.c[inc2.q] == null ? '' : r.c[inc2.q]); return _fin(q9) && q9 !== p9; })) sureOf('inc2', 'There are two inclination columns: \u201c' + String(cells[hd].c[col.inc]).slice(0, 30) + '\u201d is used, \u201c' + String(cells[hd].c[inc2.q]).slice(0, 30) + '\u201d is left out.', '\u201c' + String(cells[hd].c[col.inc]).slice(0, 30) + '\u201d gives the inclination');
+            if (uMd && hd > 0) { var tV = G.WTS_schem_cmd.titleUnit(lines.slice(0, hd).map(function (l) { return l.t; })); if (tV && tV.unit && tV.unit.unit !== uMd.unit && !o.unit) sureOf('ttlU', 'The lines above the headings say ' + (tV.unit.unit === 'm' ? 'metres' : 'feet') + ', and the heading \u201c' + String(cells[hd].c[col.md]).slice(0, 30) + '\u201d says ' + (uMd.unit === 'm' ? 'metres' : 'feet') + ': ' + (uMd.unit === 'm' ? 'metres' : 'feet') + ' are used.', 'depths are in ' + (uMd.unit === 'm' ? 'metres' : 'feet')); }
             if (kInc !== 1 || kAzi !== 1) out.notes.push('Angles in radians were turned into degrees.');
             cells = cells.slice(hd);
             out.columns = Object.keys(col).filter(function (key) { return col[key] >= 0; }).map(function (key) { return { key: key, src: cells[0].c[col[key]] }; });
@@ -775,8 +797,10 @@
             (odd.length > 1 && heads ? ' (' + odd.length + ' lines like it)' : '') + ': the columns cannot be told apart.' + (d === 'comma' ? ' A comma inside a number splits it: put such numbers in quotes, or separate the columns with tabs.' : ' Separate the columns with tabs, or leave the heading line out and paste measured depth, inclination and azimuth only.'));
         else if (heads && data.length && Math.max(col.md, col.inc) >= wide && d !== 'space') out.issues.push('The headings give ' + heads + ' columns and the lines have ' + wide + ' values: the columns cannot be told apart.');
         if (out.issues.length) return out;                 // no rows: numbers under the wrong heading must not reach the table
-        var cellU = null, tv = [];
+        var cellU = null, tv = [], marked = [];
         cells.forEach(function (r) {
+            // a station that its own line calls bad, rejected or not used
+            if (heads) r.c.forEach(function (x, q) { var bw = q === col.md || q === col.inc || q === col.azi || q === col.tvd ? null : (KT.notRun.exec(x) || /\b(?:fail|failed|poor|suspect|doubtful|not ok|nok|no good|ignored?|unreliable|out of spec|interference)\b/i.exec(x)); if (bw && _fin(num(String(r.c[col.md] || '').replace(/\s*(?:m|ft)$/i, '')))) marked.push([String(r.c[col.md]).trim(), String(x).trim()]); });
             if (r.c.every(function (x) { return x === ''; })) return;
             var mdT = String(r.c[col.md] == null ? '' : r.c[col.md]), mu = /^(.*\d)\s*(m|ft)$/i.exec(mdT), md, inc = num(r.c[col.inc] == null ? '' : r.c[col.inc]), az = col.azi >= 0 && r.c[col.azi] != null ? num(r.c[col.azi]) : null, tx;
             if (mu) { cellU = cellU || F.unitWord(mu[2]); mdT = mu[1]; }
@@ -802,6 +826,7 @@
         if (!u) { u = F.unitWord(o.metric ? 'm' : 'ft'); out.assumed = true; sureOf('unit', 'No depth unit was given: the depths are read in ' + (o.metric ? 'metres' : 'feet') + '.', 'depths are in ' + (o.metric ? 'metres' : 'feet')); }
         out.unit = u.unit;
         out.rows.forEach(function (r) { if (_fin(r.md)) r.md = u.toCanon(r.md); });
+        if (marked.length) sureOf('marked', (marked.length === 1 ? 'The station at ' : marked.length + ' stations are marked, the first at ') + marked[0][0] + ' ' + u.unit + (marked.length === 1 ? ' says \u201c' : ': \u201c') + marked[0][1].slice(0, 30) + '\u201d. ' + (marked.length === 1 ? 'It is' : 'They are') + ' taken like the others. Take out the lines of stations that do not count.', 'every station counts');
         if (tv.length) out.tvd = tv.map(function (t) { return { i: t.i, md: out.rows[t.i].md, tvd: (uTvd && !o.unit ? uTvd : u).toCanon(t.tvd) }; });
         if (!out.rows.length) out.issues.push('No station was found: each line needs a measured depth and an inclination.');
         else if (col.azi < 0) sureOf('azi', 'There is no azimuth column' + (out.rest && out.rest.length ? ' that this reader knows (left out: ' + out.rest.slice(0, 5).map(function (x) { return String(x).slice(0, 24); }).join(', ') + ')' : '') + ': north is used until one is entered.', 'there is no azimuth');

@@ -628,7 +628,7 @@
     };
     function _tableRows(M, t) {
         if (!M) return [];
-        if (t === 'survey') return (M.well.survey || []).map(function (r) { return r.slice(); });
+        if (t === 'survey') { var dr = _svDraft(M); return (dr || M.well.survey || []).map(function (r) { return r.slice(); }); }
         if (t === 'strings') return _withInvalid(M, t, (M.well.strings || []).map(function (r) { return Object.assign({}, r); }));
         if (t === 'restrictions') return (M.well.restrictions || []).map(function (r) { return Object.assign({}, r); });
         if (t === 'geo') return ((M.well.geo && M.well.geo.points) || []).map(function (r) { return r.slice(); });
@@ -651,9 +651,37 @@
         bad.forEach(function (x) { var r = Object.assign({}, x.row || {}); r.__bad = x.why || 'invalid'; rows.splice(Math.min(rows.length, Math.max(0, x.at)), 0, r); });
         return rows;
     }
+    // 6.0 (walk-1): a station that is still being typed (or that the model does not take) stays in the table as a draft; only whole stations go to the model. The
+    // draft belongs to the survey it was typed beside: another survey (an import, another well, an example) takes its place
+    function _svDraft(M) {
+        var d = ST.svDraft; if (!d) return null;
+        if (d.live || (M && M.well && JSON.stringify(M.well.survey || []) === d.key)) return d.rows;
+        ST.svDraft = null; return null;
+    }
+    function _svWhole(M) { var n = _surveyMode(M) === 'mdtvd' ? 2 : 3; return function (r) { for (var i = 0; i < n; i++) if (!_fin(r[i])) return false; return true; }; }
+    function _surveyEdit() {
+        var M = ST.M || _read(), rows = _collectTable('survey'), whole = rows.filter(_svWhole(M)), same = JSON.stringify(whole) === JSON.stringify((M && M.well.survey) || []), r = null;
+        ST.svDraft = { rows: rows, live: true };
+        if (!same) r = _writeTable('survey', whole, true); else { ST.tblWarn = ST.tblWarn || {}; ST.tblWarn.survey = []; }
+        M = ST.M || M;
+        var kept = (M && M.well.survey) || [];
+        ST.svDraft = kept.length === rows.length ? null : { rows: rows, key: JSON.stringify(kept) };
+        if (ST.svDraft && ST.tblWarn && ST.tblWarn.survey) ST.tblWarn.survey = ST.tblWarn.survey.filter(function (w) { return w && w.code !== 'ROWS_DROPPED'; });      // each row says it itself
+        _refreshTableWarn('survey');
+        return r;
+    }
+    function _svDraftWarn(M) {
+        var rows = _svDraft(M); if (!rows) return [];
+        var ok = _svWhole(M), kept = (M && M.well.survey) || [], two = _surveyMode(M) === 'mdtvd', names = two ? ['the measured depth', 'the TVD'] : ['the measured depth', 'the inclination', 'the azimuth'], L = [];
+        rows.forEach(function (r, i) {
+            if (!ok(r)) { var miss = names.filter(function (x, k) { return !_fin(r[k]); }); L.push('⚠ Row ' + (i + 1) + ': ' + (miss.length > 1 ? miss.slice(0, -1).join(', ') + ' and ' + miss[miss.length - 1] + ' are' : miss[0] + ' is') + ' missing — not used until it is complete.'); }
+            else if (!kept.some(function (k) { return Math.abs(k[0] - r[0]) < 1e-9 && k[1] === r[1]; })) L.push('⚠ Row ' + (i + 1) + ': the measured depth must be deeper than the row above' + (two ? ', and the TVD not deeper than the measured depth' : ', the inclination 0 to 180° and the azimuth 0 to 360°') + ' — not used until it is corrected.');
+        });
+        return L;
+    }
     // the ⚠ lines under a table: its invalid rows and the warnings of its last write (ROWS_DROPPED, survey order …)
     function _tableWarnHtml(t, rows) {
-        var L = [];
+        var L = t === 'survey' && ST.svDraft && !ST.svDraft.live ? _svDraftWarn(ST.M || _read()) : [];
         (rows || []).forEach(function (r, i) { if (r && r.__bad) L.push('⚠ Row ' + (i + 1) + ': ' + r.__bad + ' — not used until it is corrected.'); });
         ((ST.tblWarn && ST.tblWarn[t]) || []).forEach(function (w) { var m = w && (w.msg || w); if (m && !/ is not used until it is corrected$/.test(m)) L.push('⚠ ' + m); });
         return L.slice(0, 8).map(function (x) { return '<div class="wp-v warn" style="color:var(--yellow)">' + _esc(x.slice(0, 290)) + '</div>'; }).join('');
@@ -763,7 +791,8 @@
         });
         return out;
     }
-    function _writeTable(t, rows) {
+    function _writeTable(t, rows, typed) {
+        if (t === 'survey' && !typed) ST.svDraft = null;
         var Mm = G.WTS_wp_model; if (!Mm || typeof Mm.write !== 'function') return null;
         var patch = {};
         if (t === 'lab' || t === 'rv' || t === 'emul') { var lp = {}; lp[t === 'lab' ? 'rows' : t] = rows; if (t === 'lab') lp.example = false; return _labWrite(lp); }
@@ -4172,6 +4201,7 @@
     }
 
     function render(body) {
+        ST.svDraft = null;
         body.innerHTML = CSS + '<div id="wp_root">' + _stepsHtml() + _resHtml() + _sectionsHtml() + '</div>';
         // checkbox defaults (the model defaults; restore applies the saved values)
         _tag(UNITS);
@@ -4197,7 +4227,7 @@
             if (t.getAttribute && t.getAttribute('data-t')) {
                 var name = t.getAttribute('data-t');
                 if (/^wp_pastet_/.test(t.id || '')) return;
-                _writeTable(name, _collectTable(name));
+                if (name === 'survey') _surveyEdit(); else _writeTable(name, _collectTable(name));
                 return;
             }
             if (t.getAttribute && t.getAttribute('data-rt')) { _ratingWrite(t); return; }
@@ -4222,7 +4252,7 @@
             if (b.getAttribute('data-comp')) { _editComp(b.getAttribute('data-comp')); return; }
             if (b.getAttribute('data-del')) {
                 var tn = b.getAttribute('data-del'), tr = b.closest('tr'); if (tr && tr.parentNode) tr.parentNode.removeChild(tr);
-                _writeTable(tn, _collectTable(tn)); _renderTable(tn); return;
+                if (tn === 'survey') _surveyEdit(); else _writeTable(tn, _collectTable(tn)); _renderTable(tn); return;
             }
             if (b.getAttribute('data-tab')) { _plotsSet({ trTab: b.getAttribute('data-tab') }); _renderTraverseCard(); return; }
             if (b.getAttribute('data-mapk')) { _plotsSet({ mapKind: b.getAttribute('data-mapk') }); _renderTraverseCard(); return; }
@@ -4308,6 +4338,7 @@
         // now would read the previous well's controls (a wrong, wasted solve). Any other dispatch re-reads the model and solves when it
         // differs from the last solve.
         var again = function (e) {
+            ST.svDraft = null;
             if (!_byId('wp_root')) return;
             _ext('reset');
             ST.sens = null; ST.beans = null; ST.match = null; ST.prov = {}; ST.tune = null; ST.tunePrev = null; ST.untuned = null; var mr = _byId('wp_matchres'); if (mr) mr.innerHTML = ''; var tr0 = _byId('wp_tuneres'); if (tr0) tr0.innerHTML = '';

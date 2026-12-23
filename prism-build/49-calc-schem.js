@@ -416,7 +416,7 @@
     }
     function _clearPreview() { ST.pv = false; if (ST.marks.length) { ST.marks = []; _paintMarks(); } var el = $('wsb_cmd_pv'); if (el) { el.innerHTML = ''; el.style.display = 'none'; } }
     var PV_HEAD = { ok: 'Preview \u2014 press Enter again, or Apply, to make this change:', many: 'Preview \u2014 press Enter again, or Apply, to make these changes:',
-                    ask: 'Check the name, then press Enter again, or Apply, to confirm:', error: 'Nothing was changed:', info: '' };
+                    ask: 'Please check, then press Enter again, or Apply, to confirm:', error: 'Nothing was changed:', info: '' };
     function _preview(lines, mode) {
         var el = $('wsb_cmd_pv');
         var list = (Array.isArray(lines) ? lines : []).map(function (l) { return typeof l === 'string' ? { kind: 'note', text: l } : l; })
@@ -2084,6 +2084,9 @@
         if (tv && _fin(_exag(M))) o.exag = _exag(M);
         var draw = function () { return tv ? D.trueView(M, _ctx(), o) : D.svg(M, _ctx(), o); }, r = draw();
         if (r.height > FIG_RATIO * r.width) { o.height = Math.floor(FIG_RATIO * r.width); r = draw(); }
+        // the shortened runs that are too low for a break mark of the drawing get the small one on the depth axis, as on the drawing sheet
+        var H = G.WTS_schem_sheet;
+        if (!tv && H && typeof H.rulerBreaks === 'function') { try { r = Object.assign({}, r, { svg: H.rulerBreaks(r, M, _ctx(), o) }); } catch (e) { _log('break marks', e); } }
         return r;
     }
     // "1 check was dismissed by the user and is not listed.", in the words of the drawing sheet; '' when no error or warning is dismissed
