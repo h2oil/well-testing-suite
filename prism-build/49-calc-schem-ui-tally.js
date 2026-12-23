@@ -912,7 +912,7 @@
         if (X.mode !== 'fill') h += '<div class="wsb-bar" style="margin-top:6px">' + tick('p.join', P.join, 'Single joints of the same pipe become one run with measured joints') + '</div>';
         if (!X.R) return h + '</div>';
         if (!X.R.rows.length) return h + verdict('bad', X.err) + '</div>';
-        var R = X.R, cols = R.columns.filter(function (c) { return c.key; });
+        var R = X.R, cols = R.columns.filter(function (c) { return c.key && c.key !== 'skip'; });
         h += '<div class="wsb-cap">' + esc('Columns read: ' + cols.filter(function (c) { return !(X.nolen && c.key === 'len'); }).map(function (c) { return (c.src || { name: 'Item', len: 'Length', od: 'OD', id: 'ID', no: 'No', count: 'Joints' }[c.key] || c.key); }).join(', ') + '. ' +
             (R.dcHow === 'setting' ? '' : 'Numbers read with a decimal ' + (R.decimalComma ? 'comma' : 'point') + '. ')) + '</div>';
         X.notes.forEach(function (n) { h += verdict('note', n); });

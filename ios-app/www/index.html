@@ -131196,7 +131196,7 @@ var buildup = {
 function rt(n, s) { return { sel: s, n: n, at: 'right' }; }
 function sw(id, view, target, alt, caption, args, more, co, mask) { var o = { id: id, view: view, target: target, alt: alt, caption: caption, setup: [{ action: 'schemWell', args: args }].concat(more || []) }; if (co) o.callouts = co; if (mask) o.mask = mask; return o; }
 var schematic = {
-  route: 'schematic', reviewed: 'v6.0', reviewedSrc: 'e68b89a3', units: 'dual',
+  route: 'schematic', reviewed: 'v6.0', reviewedSrc: 'e39d7ed0', units: 'dual',
   keywords: ['well schematic', 'wellbore diagram', 'completion', 'casing', 'tubing', 'tally', 'packer', 'nipple', 'test string', 'assembly', 'serial number', 'QR code',
   'velocity string', 'siphon string', 'coiled tubing', 'inner string', 'hang-off'],
   purpose: 'Draws a well to depth from its casing, strings and tools, with a [[glossary#tally|tally]], checks, a drawing sheet and assembly records.',
@@ -190507,7 +190507,7 @@ Object.assign(H,{onShow:fill,renderBook,print,printRun:run,printItems:items,book
         if (X.mode !== 'fill') h += '<div class="wsb-bar" style="margin-top:6px">' + tick('p.join', P.join, 'Single joints of the same pipe become one run with measured joints') + '</div>';
         if (!X.R) return h + '</div>';
         if (!X.R.rows.length) return h + verdict('bad', X.err) + '</div>';
-        var R = X.R, cols = R.columns.filter(function (c) { return c.key; });
+        var R = X.R, cols = R.columns.filter(function (c) { return c.key && c.key !== 'skip'; });
         h += '<div class="wsb-cap">' + esc('Columns read: ' + cols.filter(function (c) { return !(X.nolen && c.key === 'len'); }).map(function (c) { return (c.src || { name: 'Item', len: 'Length', od: 'OD', id: 'ID', no: 'No', count: 'Joints' }[c.key] || c.key); }).join(', ') + '. ' +
             (R.dcHow === 'setting' ? '' : 'Numbers read with a decimal ' + (R.decimalComma ? 'comma' : 'point') + '. ')) + '</div>';
         X.notes.forEach(function (n) { h += verdict('note', n); });
