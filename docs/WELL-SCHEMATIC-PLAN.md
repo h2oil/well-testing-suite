@@ -1557,3 +1557,14 @@ Of the notes above, this block wins. No check code, op name or field was added; 
 | re-4 | The hang-off holds only when its top is between the top and the end of the host; else `hang.how` is `none` and the hand-off asks. `hang.rowId` still names it |
 | re-5 | One check for a name in use: *set name*, *rename*, a changed or new string inside, and the tubing around it. A record that already holds two strings of one name is described with a number ("Tubing 2"), which is said in `left` |
 | re-6 | `setEnd` treats a string whose tubing was removed as one with `in`; also for *set*, *move*, *extend*, *shorten* and "string to …" |
+
+#### 19.16 H — help (2026-12-23)
+
+The help of 19.13 is written: the part *A string inside the tubing* of the page guide and the task "Add a velocity string" (id `velstring`), both tried step by step in the browser on example well I-9, from the typed line to
+the solve in Well Performance. It replaces the note in block I that the task is not written. The guide was read again against the page and its `reviewedSrc` restamped. Caps: docs/HELP-GUIDE-PLAN.md, Appendix D.
+
+| Point | Seen |
+|---|---|
+| Loading margin after sending | With the string from 400 to 9,080 ft the margin of Well Performance is still that of the whole path: the tubing above the string counts too, so the task says so |
+| Old restrictions | Sending replaces the strings only. A safety valve or crossover entered in the Well Performance model before stays there |
+| *Change* dialog | Esc does not close it; *Close* does. It stays open, with "That string is no longer there.", when the string is removed from the + menu |

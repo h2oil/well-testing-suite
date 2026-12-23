@@ -181,6 +181,12 @@ S('integrity', 'Read the load cases: the doglegs add bending.', 'bending stress'
 S('clientinfo', 'Well, field, client and rig for the title block.'),
 S('schematic', 'Type the casing, tubing and tools with their depths, for example “packer at 2500 m”. Enter twice: preview, then change ([[schematic#typing|typing]]).', 'depths, sizes'),
 S('schematic', 'Enter the real lengths, clear the checks, then Sheet: title block, Issue revision, Save PDF ([[schematic#sheet|Sheet]]).', 'drawing, revision')] },
+{ id: 'velstring', title: 'Add a velocity string', purpose: 'A small string inside the tubing, on example well I-9.', steps: [
+S('schematic', 'File menu, Example wells: load I-9; it has a velocity string. To add your own, type “pull the velocity string” and press Enter twice.'),
+S('schematic', 'Type “velocity string 1.9 from 400 to 9080 ft”: the preview says what holds it and where. Enter again ([[schematic#inside|the form]]).', 'size, hang-off, end'),
+S('schematic', 'Read the fit, the volumes and the notes under Checks. In your own well enter the bores of the valve and the nipples first.', 'fit, volumes'),
+S('schematic', 'Well menu, Well Performance model: Send the strings.', 'both strings'),
+S('wellperf', 'Enter the reservoir, survey and perforations, solve, then open Liquid loading. The tubing above the string counts too.', 'rate, loading margin')] },
 { id: 'pastetally', title: 'Turn a tally into a well drawing', purpose: 'From spreadsheet rows to a string.', steps: [
 S('schematic', 'Draw or import the casing first.', 'casing'),
 S('schematic', 'Tally, Paste a tally…: check how the columns and names were read, then make the string ([[schematic#tally|steps]]).', 'string tally'),

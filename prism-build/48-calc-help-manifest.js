@@ -39,9 +39,9 @@
     "gensz": "view-d 1280 800 e72fd96a,view-p 780 1688 54e25dbc",
     "h2sroe": "res-d 454 445 d21c980b,view-d 1280 800 3cb58b2e,view-p 780 1688 78d1b709",
     "heater": "view-d 1280 800 42b3abc2,view-p 780 1688 312d542a",
-    "help": "view-d 1280 800 8ad7222b,view-p 780 1688 60f4ca75",
+    "help": "view-d 1280 800 39f6bd91,view-p 780 1688 60f4ca75",
     "historian": "export-d 982 375 5ad49f30,view-d 1280 800 7793c784,view-p 780 1688 c4ca7b95",
-    "home": "view-d 1280 800 edec9e6f,view-p 780 1688 10642f08",
+    "home": "view-d 1280 800 928e0b60,view-p 780 1688 00aab4a7",
     "hydrate": "sum-d 945 178 4740b8db,view-d 1280 800 bc80c9bc,view-p 780 1688 7d5fe367",
     "lineheat": "res-d 987 416 7e6d3aaa,view-d 1280 800 afd8cd76,view-p 780 1688 8fe28506",
     "liquidline": "res-d 454 206 3bc50baa,view-d 1280 800 a6457a7e,view-p 780 1688 5ab76d07",
@@ -66,7 +66,7 @@
     "sepqc": "res-d 491 239 58385532,view-d 1280 800 c876eb6e,view-p 780 1688 38ebee13",
     "seprate": "view-d 1280 800 14e7fd8d,view-p 780 1688 dfe54e71",
     "solgor": "calc-d 491 551 eac40ac6,res-d 449 224 c8e07ca1,view-d 1280 800 94b6bdd0,view-p 780 1688 91715e90",
-    "start": "first-d 491 395 eaced952,header-d 982 93 3e069999,screen-d 1280 800 54de2251",
+    "start": "first-d 491 395 faad07d2,header-d 982 93 192a7159,screen-d 1280 800 b97a55be",
     "tank": "view-d 1280 800 700a3803,view-p 780 1688 0f3dc86a",
     "turbmeter": "res-d 449 391 0568342c,view-d 1280 800 01bca84f,view-p 780 1688 c5a06db9",
     "units": "view-d 1280 800 aec84353,view-p 780 1688 d25ea5b6",
@@ -81,7 +81,7 @@
   };
   var M = G.WTS_helpManifest = G.WTS_helpManifest || {};
   M.count = 234;
-  M.bytes = 8499052;   // total size of the image files (the offline download label)
+  M.bytes = 8499138;   // total size of the image files (the offline download label)
   M.data = D;
   M.base = 'help/img/';
   // get(folder, shot, view) → {file, src, w, h, v} or null; view "desktop" | "phone"; base overrides M.base
