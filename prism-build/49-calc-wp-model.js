@@ -280,6 +280,7 @@
             var c = { kind: STRING_KINDS.indexOf(s.kind) !== -1 ? s.kind : 'tubing', tubKey: (typeof s.tubKey === 'string' && s.tubKey) ? s.tubKey : null,
                       id: _num(s.id), od: _num(s.od), wall: _num(s.wall), rough: _num(s.rough), topMd: _num(s.topMd), botMd: _num(s.botMd) };
             if (c.wall === null && _fin(c.id) && _fin(c.od)) c.wall = (c.od - c.id) / 2;
+            if (s.inner === true && c.kind === 'tubing') c.inner = true;       // the mark of a string inside the tubing (WTS_wp_well.innerTubing); kept only when set
             return c;
         }).filter(function (c, i) {
             var ok = _fin(c.id) && c.id > 0 && _fin(c.od) && c.od > c.id && _fin(c.topMd) && _fin(c.botMd) && c.botMd > c.topMd;

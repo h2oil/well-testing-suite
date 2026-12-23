@@ -240,6 +240,17 @@
         (strings || []).forEach(function (s) { if (s && (s.kind === 'casing' || s.kind === 'liner') && +s.topMd <= md + 1e-6 && +s.botMd >= md - 1e-6 && +s.id > 0 && (best == null || +s.id < best)) best = +s.id; });
         return best;
     }
+    // a string inside the tubing and the pump: the pump hangs on the tubing (default depth = the end of the tubing itself) and nothing can run through it.
+    // innerAt(M, md?) → the sentence that refuses, or null
+    var ESP_INNER = 'ESP: the string inside the tubing reaches the pump depth, and it cannot pass the pump. End that string above the pump, or set the pump deeper.';
+    function _innerOf(M) { var ss = (M && M.well && M.well.strings) || [], WW = G.WTS_wp_well; return WW && typeof WW.innerTubing === 'function' ? WW.innerTubing(ss).map(function (i) { return ss[i]; }) : []; }
+    function innerAt(M, md) {
+        var inn = _innerOf(M), d = _n(md); if (!inn.length) return null;
+        if (!(d > 0)) d = _n(M && M.lift && M.lift.esp && M.lift.esp.pumpMd);
+        if (!(d > 0)) d = G.WTS_wp_well.tubingEnd(M.well.strings);
+        var top = Math.min.apply(null, inn.map(function (s) { return +s.topMd; })), bot = Math.max.apply(null, inn.map(function (s) { return +s.botMd; }));
+        return top < d && bot > d ? ESP_INNER : null;
+    }
     function prepare(M, W) {
         var e = (M && M.lift && M.lift.esp) || {}, out = { ok: false, errors: [], warnings: [] };
         if (!W || !W.ok || !W.nodes) { out.code = 'NEEDS_WELL'; out.errors.push('ESP: the well path is needed (step ③).'); return out; }
@@ -247,10 +258,12 @@
         out.warnings = out.warnings.concat(np.warnings || []);
         if (!np.ok) { out.code = np.code || 'NEEDS_PUMP'; out.errors = np.errors; return out; }
         var mid = +W.nodes.midPerfMd, shoe = _fin(W.nodes.tubingShoeMd) ? +W.nodes.tubingShoeMd : null;
+        if (_innerOf(M).length) shoe = G.WTS_wp_well.tubingEnd(M.well.strings);
         var md = _n(e.pumpMd), dflt = (shoe != null && shoe < mid - 1) ? shoe : Math.max(0, mid - 100);
         if (!(md > 0)) { md = dflt; out.mdDefault = true; }
         if (md > mid - 1) { out.warnings.push(_w('ESP_BELOW_PERFS', 'ESP: the pump is set at or below the mid-perforations; the intake is taken at ' + _f(Math.max(0, mid - 1)) + ' ft MD (a pump below the perforations needs a shroud for motor cooling).', 'warn', 'wp_esp_md')); md = Math.max(0, mid - 1); out.belowPerfs = true; }
         if (shoe != null && md > shoe + 1) { out.warnings.push(_w('ESP_BELOW_SHOE', 'ESP: the pump is set ' + _f(md - shoe) + ' ft below the end of the tubing; the tubing is taken down to the pump.', 'info', 'wp_esp_md')); }
+        var ie = innerAt(M, md); if (ie) { out.code = 'ESP_INNER'; out.errors.push(ie); return out; }
         var f = _n(e.freq); if (f == null) f = 60;
         if (!(f >= 30 && f <= 90)) { out.code = 'ESP_FREQ'; out.errors.push('ESP: the frequency must be between 30 and 90 Hz.'); return out; }
         var N = _n(e.stages);
@@ -416,7 +429,7 @@
     var NS = G.WTS_wp_esp = G.WTS_wp_esp || {};
     NS.VERSION = VERSION; NS.PROVISIONAL = PROVISIONAL; NS.METHODS = METHODS; NS.CU_R20 = CU_R20; NS.MAX_GROUPS = MAX_GROUPS;
     NS.example = example; NS.normPump = normPump; NS.curve = curve; NS.fan = fan; NS.turzo = turzo; NS.natSep = natSep; NS.turpin = turpin;
-    NS.prepare = prepare; NS.pump = pump; NS.motor = motor; NS.flags = flags; NS.sizeStages = sizeStages; NS.sweep = sweep;
+    NS.prepare = prepare; NS.innerAt = innerAt; NS.pump = pump; NS.motor = motor; NS.flags = flags; NS.sizeStages = sizeStages; NS.sweep = sweep;
     })(Math, isFinite);
 })();
 

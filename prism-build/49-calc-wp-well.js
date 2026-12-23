@@ -189,15 +189,36 @@
         if (T && typeof T.roughness === 'function') { var r = T.roughness('well'); if (_fin(r) && r > 0) return r; }
         return DEF_ROUGH;
     }
-    // innerTubing(strings) → indexes of the tubing rows that stand inside another tubing row: they share more than 0.5 ft with it and their OD is below its ID
-    // (a velocity string or coiled tubing sent by the Well Schematic Builder; its plan section 19.9). [] for every well without one
+    // innerTubing(strings) → indexes of the tubing rows that stand inside other tubing: a velocity string or coiled tubing (well schematic plan 19.9, 19.16 R).
+    // [] for every well without one. A tapered tubing whose rows overlap at a joint is NOT one: a row is an inner string only when it fits into (OD below the ID
+    // of) wider tubing rows and shares with them, taken together, at least INNER_MIN_FT and at least half of its own length. Also inner: a row marked
+    // inner:true (the mark of the hand-off, for a short string) that shares anything with a row it fits into; a shorter row end to end with an inner one and half inside.
+    var INNER_MIN_FT = 100, INNER_SHARE = 0.5, JOINT_FT = 0.5;
     function innerTubing(strings) {
-        var out = [], t = (Array.isArray(strings) ? strings : []).map(function (s, i) { return s && typeof s === 'object' && (s.kind || 'tubing') === 'tubing' ? { i: i, od: _num(s.od), id: _num(s.id), a: _num(s.topMd), b: _num(s.botMd) } : null; });
+        var out = [], t = (Array.isArray(strings) ? strings : []).map(function (s, i) { return s && typeof s === 'object' && (s.kind || 'tubing') === 'tubing' ? { i: i, od: _num(s.od), id: _num(s.id), a: _num(s.topMd), b: _num(s.botMd), mark: s.inner === true } : null; })
+            .filter(function (x) { return x && _fin(x.od) && _fin(x.a) && _fin(x.b) && x.b > x.a; });
         t.forEach(function (x) {
-            if (!x || !_fin(x.od) || !_fin(x.a) || !_fin(x.b)) return;
-            if (t.some(function (y) { return y && y !== x && _fin(y.id) && _fin(y.a) && _fin(y.b) && Math.min(x.b, y.b) - Math.max(x.a, y.a) > 0.5 && x.od < y.id; })) out.push(x.i);
+            var iv = t.filter(function (y) { return y !== x && _fin(y.id) && x.od < y.id; }).map(function (y) { return [Math.max(x.a, y.a), Math.min(x.b, y.b)]; })
+                .filter(function (v) { return v[1] - v[0] > JOINT_FT; }).sort(function (p, q) { return p[0] - q[0]; }), end = -Infinity;
+            x.shared = iv.reduce(function (sum, v) { var d = Math.max(0, v[1] - Math.max(v[0], end)); end = Math.max(end, v[1]); return sum + d; }, 0);   // the union: a tapered host has several rows
+            x.half = x.shared >= INNER_SHARE * (x.b - x.a) - 1e-6;
+            x.inn = x.shared > 0 && (x.mark || (x.half && x.shared >= INNER_MIN_FT - 1e-6));
         });
+        for (var more = true; more;) {
+            more = false;
+            t.forEach(function (x) {
+                if (x.inn || !(x.shared > 0 && x.half)) return;
+                if (t.some(function (y) { return y.inn && (Math.abs(x.a - y.b) <= JOINT_FT || Math.abs(x.b - y.a) <= JOINT_FT); })) { x.inn = true; more = true; }
+            });
+        }
+        t.forEach(function (x) { if (x.inn) out.push(x.i); });
         return out;
+    }
+    // the end (MD) of the tubing itself, without a string inside it; null without tubing
+    function tubingEnd(strings) {
+        var inn = innerTubing(strings), end = null;
+        (Array.isArray(strings) ? strings : []).forEach(function (s, i) { if (s && typeof s === 'object' && (s.kind || 'tubing') === 'tubing' && inn.indexOf(i) === -1 && _fin(_num(s.botMd)) && (end === null || _num(s.botMd) > end)) end = _num(s.botMd); });
+        return end;
     }
     function _strings(list, warnings) {
         var T = G.WTS_tubulars, rd = _roughDefault(), out = [];
@@ -219,13 +240,16 @@
             out.push({ idx: i, kind: kind, tubKey: e ? s.tubKey : null, id: id, od: od, wall: wall, rough: rough, roughSrc: roughSrc, topMd: top, botMd: bot,
                        label: (kind === 'tubing' ? 'Tubing' : kind === 'liner' ? 'Liner' : 'Casing') + ' ' + _f(od, 3) + ' in (ID ' + _f(id, 3) + ' in)' });
         });
+        // a string inside the tubing: its rows carry inner:true (no field on any row of a well without one)
+        innerTubing(out.map(function (s) { return { kind: s.kind, od: s.od, id: s.id, topMd: s.topMd, botMd: s.botMd, inner: list[s.idx].inner === true }; })).forEach(function (i) { out[i].inner = true; });
         // overlapping tubing strings (a tapered string is end to end)
         var tub = out.filter(function (s) { return s.kind === 'tubing'; }).sort(function (a, b) { return a.topMd - b.topMd; });
-        for (var k = 1; k < tub.length; k++) if (tub[k].topMd < tub[k - 1].botMd - 0.5)
-            if (innerTubing([tub[k], tub[k - 1]]).length) {
-                var sm = tub[k].od < tub[k - 1].od ? tub[k] : tub[k - 1], lg = sm === tub[k] ? tub[k - 1] : tub[k];
+        for (var k = 1; k < tub.length; k++) if (tub[k].topMd < tub[k - 1].botMd - 0.5) {
+            var sm = tub[k].od < tub[k - 1].od ? tub[k] : tub[k - 1], lg = sm === tub[k] ? tub[k - 1] : tub[k];
+            if (sm.inner && sm.od < lg.id) {
                 warnings.push(_w('STRING_OVERLAP', 'The ' + _f(sm.od, 3) + ' in string runs inside the ' + _f(lg.od, 3) + ' in tubing between ' + _f(tub[k].topMd, 0) + ' and ' + _f(Math.min(tub[k].botMd, tub[k - 1].botMd), 0) + ' ft MD: the flow is up the inner string there.'));
             } else warnings.push(_w('STRING_OVERLAP', 'Tubing rows overlap between ' + _f(tub[k].topMd, 0) + ' and ' + _f(Math.min(tub[k].botMd, tub[k - 1].botMd), 0) + ' ft MD; the smaller bore is used there.'));
+        }
         // tubing that does not fit inside the casing around it
         tub.forEach(function (t) {
             out.forEach(function (c) {
@@ -245,7 +269,8 @@
         var all = _covering(strings, md, null);
         if (!all.length) return null;
         if (path === 'annulus') {
-            var tub = _minBy(_covering(strings, md, ['tubing']), 'id');
+            // the annulus is outside the tubing: a string inside it counts only below the end of the tubing, where nothing is around it
+            var tr = _covering(strings, md, ['tubing']), tro = tr.filter(function (s) { return !s.inner; }), tub = _minBy(tro.length ? tro : tr, 'id');
             if (tub) {
                 var cas = _minBy(all.filter(function (s) { return s.kind !== 'tubing' && s.id > tub.od; }), 'id');
                 if (!cas) return { annulusMissing: true };
@@ -301,7 +326,8 @@
         if (!strings.length) errors.push('At least one string (tubing or casing) is needed for the flow path.');
         var path = well.path === 'annulus' ? 'annulus' : 'tubing';
         if (errors.length) return { ok: false, code: !strings.length ? 'NO_STRINGS' : 'NO_MIDPERF', errors: errors, warnings: warnings, segments: [], path: path };
-        if (path === 'annulus' && innerTubing(strings).length) warnings.push(_w('ANNULUS_INNER', 'Annulus flow is worked out between the casing and the inner string: the tubing around it is left out.'));
+        var hasInner = strings.some(function (s) { return s.inner; });
+        if (path === 'annulus' && hasInner) warnings.push(_w('ANNULUS_INNER', 'Annulus flow is worked out between the casing and the tubing: the string inside the tubing is not in the flow path.'));
         if (_fin(pTop) && _fin(pBot) && (mid < pTop - 1e-6 || mid > pBot + 1e-6)) warnings.push(_w('MIDPERF_OUTSIDE', 'The mid-perforation depth ' + fmt.len(mid) + ' MD lies outside the perforated interval.'));
         if (traj.kind !== 'vertical' && mid > traj.tdMd + 1) warnings.push(_w('SURVEY_EXTRAPOLATED', 'The survey ends at ' + fmt.len(traj.tdMd) + ' MD, above the mid-perforations; the hole is continued along the last station\'s direction.'));
         if (traj.kind === 'vertical') warnings.push(_w('NO_SURVEY', 'No survey: the well is treated as vertical (TVD = MD).', 'info'));
@@ -325,6 +351,7 @@
         if (traj.aziKnown && pm.dep > 1) { var az = Math.atan2(pm.e, pm.n) / DEG; W.survey.vsAzi = az < 0 ? az + 360 : az; }
         var shoe = null;
         strings.forEach(function (s) { if (s.kind === 'tubing' && (shoe === null || s.botMd > shoe)) shoe = s.botMd; });
+        if (path === 'annulus' && hasInner) shoe = tubingEnd(strings);
         // gauges
         var gauges = [];
         function addGauge(md, src) {
@@ -341,6 +368,7 @@
                     perfTopMd: _fin(pTop) ? pTop : null, perfBotMd: _fin(pBot) ? pBot : null,
                     perfTopTvd: _fin(pTop) ? tvdAt(pTop) : null, perfBotTvd: _fin(pBot) ? tvdAt(pBot) : null,
                     tubingShoeMd: shoe, tubingShoeTvd: shoe === null ? null : tvdAt(shoe), gauges: gauges };
+        if (hasInner) W.nodes.tubingEndMd = tubingEnd(strings);       // the tubing itself (tubingShoeMd = the end of the flow string, also when a string inside goes deeper)
         if (path === 'tubing' && shoe !== null && shoe > mid + 1) warnings.push(_w('TUBING_BELOW_MIDPERF', 'The tubing reaches below the mid-perforations; the flow enters it at ' + fmt.len(mid) + ' MD.', 'info'));
         // restrictions (normalised; applied by segmentsFor)
         (Array.isArray(well.restrictions) ? well.restrictions : []).forEach(function (r, i) {
@@ -384,7 +412,9 @@
         W.column = null;
         if (G.WTS_wellbore && typeof G.WTS_wellbore.column === 'function' && midTvd > 0) {
             var col = G.WTS_wellbore.column({ datumTvd: midTvd, datumMd: mid, survey: Array.isArray(well.survey) ? well.survey : [],
-                strings: strings.map(function (s) { return { tubKey: s.tubKey, id: s.id, od: s.od, wall: s.wall, rough: s.rough, topMd: s.topMd, botMd: s.botMd }; }) });
+                // with a string inside the tubing: the bores of the flow path end to end (overlapping rows would count the outer bore)
+                strings: hasInner && path === 'tubing' ? segs.slice().reverse().map(function (s) { return { tubKey: null, id: s.id, od: s.id + 0.5, wall: 0.25, rough: s.rough, topMd: Math.min(s.md0, s.md1), botMd: Math.max(s.md0, s.md1) }; })
+                    : strings.filter(function (s) { return !s.inner; }).map(function (s) { return { tubKey: s.tubKey, id: s.id, od: s.od, wall: s.wall, rough: s.rough, topMd: s.topMd, botMd: s.botMd }; }) });
             if (col && col.ok) W.column = col;
         }
         return W;
@@ -675,6 +705,8 @@
         return { ok: true, w: w, cp: cp, cpSource: _fin(cpUser) && cpUser > 0 ? 'input' : 'mass fractions', mass: { oil: mo, water: mw, gas: mg },
                  frac: { oil: mo / w, water: mw / w, gas: mg / w }, cpParts: { oil: cpO, water: cpW, gas: cpG, gasSource: src }, T: T, p: p, warnings: [] };
     }
+    var INNER_HEAT = 'The heat-transfer coefficient U is taken at the string that carries the flow. The space around the string inside the tubing is not worked out: enter a U that includes it.';
+    function _hasInner(W) { return !!W && (W.strings || []).some(function (s) { return s.inner === true; }); }
     function _rto(W) {
         // length-weighted outside radius of the flow conduit along the flow path (the outer string for an annulus path)
         var L = 0, S = 0, tubOd = null;
@@ -690,6 +722,8 @@
         });
         var odm = L > 0 ? S / L : (tubOd || 2.875);
         var idT = null; (W.strings || []).forEach(function (s) { if (s.kind === 'tubing' && idT === null) idT = s.id; });
+        // a string inside the tubing carries the flow over its length: the inside radius is weighted like the outside one
+        if (_hasInner(W) && W.path !== 'annulus') { var Li = 0, Si = 0; (W.segments || []).forEach(function (sg) { if (sg.kind === 'tubing') { Li += sg.len; Si += sg.len * sg.id; } }); if (Li > 0) idT = Si / Li; }
         return { r_to: odm / 24, r_ti: (idT || odm * 0.85) / 24, od: odm };
     }
     function _geoPts(geo, bhtRes, midTvd) {
@@ -729,6 +763,7 @@
         if (o.fit) return { ok: true, col: col, opts: opts, hf: hf, rr: rr, basis: basis };
         var r = WB.flowingTemp(col, opts);
         if (!r || !r.ok) return { ok: false, code: (r && r.code) || 'RELAX_FAILED', errors: (r && r.errors) || ['the relaxation model failed'], warnings: [] };
+        if (_hasInner(W) && W.path !== 'annulus') r.warnings = (r.warnings || []).concat(_w('INNER_HEAT', INNER_HEAT, 'info'));
         return { ok: true, mode: 'relax', layers: r.layers || null, Amin: r.Amin, Amax: r.Amax, tAt: r.tAt, teAt: r.teAt, tht: r.tOut, bht: tbh, teTop: r.teOut, offsetTop: r.offsetOut,
                  A: r.A, fTD: r.fTD, tD: r.tD, U_to: r.U_to, U_in: U, Ubasis: basis, r_to: r.r_to, r_ti: rr.r_ti, rwb: r.rwb, rwbSource: r.rwbSource,
                  ke: r.ke, alpha: r.alpha, t_hr: r.t_hr, tProd_d: r.t_hr / 24, w: hf.w, cp: hf.cp, cpSource: hf.cpSource, frac: hf.frac, cpParts: hf.cpParts,
@@ -914,9 +949,11 @@
             return { idx: s.idx, kind: s.kind, label: s.label, id: s.id, od: s.od, rough: s.rough, topMd: s.topMd, botMd: s.botMd,
                      topTvd: W.tvdAt(s.topMd), botTvd: W.tvdAt(s.botMd), inFlow: false };
         }).sort(function (a, b) { return b.od - a.od || a.topMd - b.topMd; });
+        var hasInn = _hasInner(W);
+        W.strings.forEach(function (s) { if (s.inner) strings.forEach(function (x) { if (x.idx === s.idx) x.inner = true; }); });
         (W.segments || []).forEach(function (sg) {
             var a = Math.min(sg.md0, sg.md1), b = Math.max(sg.md0, sg.md1);
-            strings.forEach(function (s) { if (s.topMd < b && s.botMd > a && (sg.kind === s.kind || sg.kind === 'annulus')) s.inFlow = true; });
+            strings.forEach(function (s) { if (s.topMd < b && s.botMd > a && (sg.kind === s.kind || sg.kind === 'annulus') && (!hasInn || s.kind !== 'tubing' || (sg.kind === 'annulus' ? !s.inner : Math.abs(s.id - sg.id) < 1e-6))) s.inFlow = true; });
         });
         var restr = (W.restrictions || restrictions(W)).map(function (r) { var p = pt(r.md); return Object.assign({}, r, { vs: p.vs, dep: p.dep, n: p.n, e: p.e }); });
         var n = W.nodes, perfs = { topMd: n.perfTopMd, botMd: n.perfBotMd, midMd: n.midPerfMd, topTvd: n.perfTopTvd, botTvd: n.perfBotTvd, midTvd: n.midPerfTvd,
@@ -1001,6 +1038,8 @@
     NS.build = _safe('build', build);
     NS.segmentsFor = _safe('segmentsFor', segmentsFor);
     NS.innerTubing = innerTubing;
+    NS.tubingEnd = tubingEnd;
+    NS.INNER_HEAT = INNER_HEAT;
     NS.restrictions = _safe('restrictions', restrictions);
     NS.temperature = _safe('temperature', temperature);
     NS.schematic = _safe('schematic', schematic);

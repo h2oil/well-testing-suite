@@ -706,8 +706,8 @@
         return { ok: true, dls: dls, inc: inc, azi: azi, source: src, errors: [], warnings: [] };
     }
     function _deepestTubingOd(M) {
-        var best = null;
-        (M.well.strings || []).forEach(function (s) { if (s && s.kind === 'tubing' && _fin(s.od) && _fin(s.botMd) && (!best || s.botMd > best.botMd)) best = s; });
+        var best = null, ss = M.well.strings || [], inn = G.WTS_wp_well && typeof G.WTS_wp_well.innerTubing === 'function' ? G.WTS_wp_well.innerTubing(ss) : [];       // a string inside the tubing does not lie on the hole wall
+        ss.forEach(function (s, i) { if (inn.indexOf(i) === -1 && s && s.kind === 'tubing' && _fin(s.od) && _fin(s.botMd) && (!best || s.botMd > best.botMd)) best = s; });
         return best ? best.od : null;
     }
     function bendingAt(M, md, od_in) {

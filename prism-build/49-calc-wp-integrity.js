@@ -113,7 +113,8 @@
     // casing outside / production casing inside … (strings at the surface ordered by ID). Without integrity.ratings the specs pass unchanged.
     function _annStrings(model) {
         var S = model && model.well && Array.isArray(model.well.strings) ? model.well.strings : [], idx = [];
-        S.forEach(function (s, i) { if (_isObj(s) && _num(s.id) > 0 && (_num(s.topMd) || 0) <= 1e-6) idx.push(i); });
+        var inn = G.WTS_wp_well && typeof G.WTS_wp_well.innerTubing === 'function' ? G.WTS_wp_well.innerTubing(S) : [];       // a string inside the tubing bounds no annulus here
+        S.forEach(function (s, i) { if (inn.indexOf(i) === -1 && _isObj(s) && _num(s.id) > 0 && (_num(s.topMd) || 0) <= 1e-6) idx.push(i); });
         idx.sort(function (a, b) { return S[a].id - S[b].id; });
         return idx;
     }

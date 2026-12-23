@@ -98,6 +98,7 @@
         if (!M || !M.fluid || !M.res || !M.well || !M.surface || !M.system) return _failJob('NO_MODEL', ['the model is incomplete']);
         var t = M.fluid.type || 'oil';
         if (t === 'gas' || t === 'condensate' || t === 'gasinj' || t === 'waterinj') return _failJob('GL_NOT_APPLICABLE', ['The gas-lift quick look is for oil (and water) producers; this is a ' + t + ' well.']);
+        if (G.WTS_wp_well && typeof G.WTS_wp_well.innerTubing === 'function' && G.WTS_wp_well.innerTubing(M.well.strings || []).length) return _failJob('GL_INNER', [G.WTS_wp_system.GL_INNER]);
         var gl = (M.lift && M.lift.gl) || {};
         if (!(_n(gl.pinj_psig) > 0)) return _failJob('NEEDS_PINJ', ['Enter the surface injection (casing) pressure (step ④).']);
         var raw = Array.isArray(o.qinjList) && o.qinjList.length ? o.qinjList : (Array.isArray(gl.qinjList_Mscfd) && gl.qinjList_Mscfd.length ? gl.qinjList_Mscfd : DEFAULT_LIST);

@@ -310,6 +310,7 @@
         // (WTS_gaslift_casingP from the surface injection pressure) less the valve ΔP equals the tubing pressure; above it the lift gas
         // is free gas only (fluid.pvt.injGas, WP0b), below it the formation fluid.
         var lf = M.lift || {}, glS = lf.gl || {}, qinj = _n(glS.qinj_Mscfd);
+        if (lf.type === 'gaslift' && !o.noLift && !_isGas(type) && _hasInner(M)) return { fail: _fail('GL_INNER', [GL_INNER], { F: F, I: I, W: W }) };
         if (lf.type === 'gaslift' && qinj > 0 && !o.noLift) {
             if (_isGas(type)) return { fail: _fail('GL_NOT_APPLICABLE', ['Gas lift is a quick look for oil wells; this well is a ' + type + ' well.'], { F: F, I: I, W: W }) };
             var pinj = _n(glS.pinj_psig);
@@ -1022,6 +1023,7 @@
         if (C.enthLost && rxe) R.heat.predLost = C.enthLost;
         C.warnings.forEach(function (w) { if (w.code === 'ENTH_FALLBACK' && !R.warnings.some(function (x) { return x.code === 'ENTH_FALLBACK'; })) R.warnings.push(w); });
         if (C.relaxFail) C.warnings.forEach(function (w) { if (w.code === 'RELAX_FALLBACK' && !R.warnings.some(function (x) { return x.code === 'RELAX_FALLBACK'; })) R.warnings.push(w); });
+        if (C.relax && C.W.path !== 'annulus' && (C.W.strings || []).some(function (s) { return s.inner === true; })) R.warnings.push(_w('INNER_HEAT', G.WTS_wp_well.INNER_HEAT, 'info', 'wp_heat'));
         var tht = Wt && Wt.ok ? Wt.tht : C.tht, thtHyd = Wt && Wt.ok && _fin(Wt.thtHyd) ? Wt.thtHyd : tht;
         var gasy = _hasGas(C), p2 = e.top && e.top.p2;
         var tDnR = (gasy && _fin(p2) && _fin(thpA) && typeof G.WTS_flowline_isenthalp === 'function' && C.choke.present) ? G.WTS_flowline_isenthalp(_sgHyd(C), thpA, tht, p2) : null;
@@ -1398,6 +1400,10 @@
         }
         if (E) {
             var dMax = 0; strs.forEach(function (s) { if (s.kind === 'tubing' && +s.id > dMax) dMax = +s.id; });
+            if (_hasInner(M)) {       // the bores that carry the flow: tubing around the inner string over its whole length does not count
+                var Wd = G.WTS_wp_well.build(well, { res: res }), ds = Wd && Wd.ok ? Wd.segments.filter(function (s) { return s.kind === 'tubing'; }).map(function (s) { return +s.id; }) : [];
+                if (ds.length) dMax = Math.max.apply(null, ds);
+            }
             var Rg = E.range || {}, outs = [];
             if (Rg.dMaxIn && dMax > Rg.dMaxIn) outs.push('tubing ID ' + _f(dMax, 3) + ' in above ' + Rg.dMaxIn + ' in');
             if (Rg.cgrMax != null && +fl.cgr > Rg.cgrMax) outs.push('condensate ratio above ' + Rg.cgrMax + ' bbl/MMscf');
@@ -1429,6 +1435,7 @@
         var lfc = M.lift || {}, glc = lfc.gl || {};
         if (lfc.type === 'gaslift') {
             if (gas) add('GL_NOT_APPLICABLE', 'error', 'wp_lift', 'Gas lift is a quick look for oil wells; choose natural flow for a ' + fl.type + ' well.');
+            else if (_hasInner(M)) add('GL_INNER', 'error', 'wp_lift', GL_INNER);
             else if (_n(glc.qinj_Mscfd) > 0 && !(_n(glc.pinj_psig) > 0)) add('GL_PINJ', 'error', 'wp_gl_pinj', 'Gas lift: enter the surface injection (casing) pressure.');
             if (_n(glc.packerMd) > 0 && _n(well.midPerfMd) > 0 && _n(glc.packerMd) > _n(well.midPerfMd)) add('GL_PACKER', 'warn', 'wp_gl_packer', 'Gas lift: the packer is below the mid-perforations; the injection point is limited to the end of the tubing.');
         }
@@ -1436,6 +1443,7 @@
         if (lfc.type === 'esp') {
             var ec = lfc.esp || {}, EPc = G.WTS_wp_esp;
             if (gas) add('ESP_NOT_APPLICABLE', 'error', 'wp_lift', 'The ESP is modelled for oil and water producers; choose natural flow for a ' + fl.type + ' well.');
+            else if (EPc && typeof EPc.innerAt === 'function' && _hasInner(M)) { var ie = EPc.innerAt(M); if (ie) add('ESP_INNER', 'error', 'wp_esp_md', ie); }
             var np = EPc && typeof EPc.normPump === 'function' ? EPc.normPump(ec.pump) : null;
             if (np && !np.ok) add(np.code || 'NEEDS_PUMP', 'error', 'wp_esp_pump', np.errors[0]);
             if (!(_n(ec.stages) >= 1)) add('NEEDS_STAGES', 'error', 'wp_esp_stages', 'ESP: enter the number of stages (or size them for a target rate).');
@@ -1565,6 +1573,9 @@
     // previous size's root (a full solve when the bracket fails). The answer is the SMALLEST size whose stable rate reaches the target
     // (tubing is sized for the rate it must carry, the smallest string keeps the highest velocity against loading); every size is
     // listed with its rate, stability, loading margin (gas) and erosion ratio. Not reachable: the size with the highest rate, and why.
+    // a string inside the tubing (WTS_wp_well.innerTubing; false for every other well)
+    function _hasInner(M) { var W = G.WTS_wp_well; return !!M && !!W && typeof W.innerTubing === 'function' && W.innerTubing(_get(M, ['well', 'strings'], []) || []).length > 0; }
+    var GL_INNER = 'Gas lift is not worked out with a string inside the tubing: the lift gas would enter the space around that string. Take the string out of the strings table or choose natural flow.';
     function _tubingCands(M) {
         var T = G.WTS_tubulars; if (!T || typeof T.list !== 'function') return [];
         var strs = (_get(M, ['well', 'strings'], []) || []), tub = strs.filter(function (x) { return x && (x.kind || 'tubing') === 'tubing'; });
@@ -1580,7 +1591,7 @@
     function _tubingDesign(M, qT) {
         var base = M ? _clone(M) : null, cands = base ? _tubingCands(base) : [];
         var tub = base ? (base.well.strings || []).filter(function (x) { return x && (x.kind || 'tubing') === 'tubing'; }) : [];
-        var inn = !!base && !!G.WTS_wp_well && typeof G.WTS_wp_well.innerTubing === 'function' && G.WTS_wp_well.innerTubing(base.well.strings || []).length > 0;       // one size for both rows would put the inner string beside itself
+        var inn = _hasInner(base);       // one size for both rows would put the inner string beside itself
         if (!base || !tub.length || !cands.length || inn) return job({ next: function () { return true; }, finish: function () { return { ok: false, code: 'NO_TUBING', errors: [!tub.length ? 'The well has no tubing string to size.' : inn ? 'The tubing-size study does not size a string inside the tubing.' : 'No catalogue tubing fits inside the casing.'], warnings: [], rows: [] }; } });
         if (base.system.mode === 'design' || base.system.mode === 'max') base.system.mode = 'rate';
         var rows = [], prev = null, ev = 0;
@@ -1845,6 +1856,7 @@
     }
 
     var NS = G.WTS_wp_system = G.WTS_wp_system || {};
+    NS.GL_INNER = GL_INNER;
     NS.solve = solve; NS.designFor = designFor; NS.maxRate = maxRate; NS.shutIn = shutIn; NS.beanSchedule = beanSchedule; NS.job = job;
     NS.boundary = boundary; NS.evalAt = evalAt; NS.context = function (M, o) { var cx = _ctx(M, o || {}); return cx.fail ? cx.fail : { ok: true, C: cx.C }; }; NS.chokeCurve = chokeCurve; NS.chokeFactor = chokeFactor;
     NS._pchip = _pchip; NS._brent = _brent;

@@ -65,7 +65,7 @@ module.exports = [
       assert.deepStrictEqual([inn([t(3.5, 2.992, 0, 7600), t(1.9, 1.61, 330, 7000)]), inn([t(4.5, 3.958, 0, 4000), t(3.5, 2.992, 4000, 7600), t(1.9, 1.61, 330, 7000)])], [[1], [2]]);
       const m = model(app, assert, MS.IN1, 7510), b = (p) => plain(W.WTS_wp_well.build(Object.assign({}, m.well, { path: p }), {})).warnings, one = (w, c) => w.filter((x) => x.code === c).map((x) => x.msg);
       const f0 = (v) => W.WTS_schem_fmt.fmt(v, 0, 0); assert.deepStrictEqual(one(b('tubing'), 'STRING_OVERLAP').map((x) => x.replace('7000', '7,000')), ['The 1.900 in string runs inside the 3.500 in tubing between 330 and ' + f0(7000) + ' ft MD: the flow is up the inner string there.']);
-      assert.deepStrictEqual(one(b('tubing'), 'ANNULUS_INNER'), []); assert.deepStrictEqual(one(b('annulus'), 'ANNULUS_INNER'), ['Annulus flow is worked out between the casing and the inner string: the tubing around it is left out.']);
+      assert.deepStrictEqual(one(b('tubing'), 'ANNULUS_INNER'), []); assert.deepStrictEqual(one(b('annulus'), 'ANNULUS_INNER'), ['Annulus flow is worked out between the casing and the tubing: the string inside the tubing is not in the flow path.']);
       const same = plain(W.WTS_wp_well.build({ strings: [t(3.5, 2.992, 0, 7600), t(3.5, 2.992, 100, 7000)], midPerfMd: 9000 }, {})).warnings; assert.ok(/^Tubing rows overlap between 100 and/.test(one(same, 'STRING_OVERLAP')[0]), 'two rows of one size keep the old text');
 const J = W.WTS_wp_system.designFor(m, { tubingId: 1000 }); for (let i = 0; i < 50 && !J.done(); i++) J.step(); const r = plain(J.result()); assert.deepStrictEqual([r.ok, r.code, r.errors[0]], [false, 'NO_TUBING', 'The tubing-size study does not size a string inside the tubing.']);
     },

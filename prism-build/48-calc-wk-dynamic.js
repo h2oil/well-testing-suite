@@ -258,6 +258,10 @@
                 if (Array.isArray(isegs) && isegs.length) out.input.inj = { kind: 'pipe', md_ft: bot, tvd_ft: W.tvdAt(bot), segments: isegs.map(function (s) { return { md0: s.md0, md1: s.md1, tvd0: s.tvd0, tvd1: s.tvd1, kind: 'pipe', id: s.id, rough_in: s.rough }; }) };
             }
         }
+        // a string inside the tubing (WTS_wp_well.innerTubing; nothing for every other well): what the path and the pump pressure stand for
+        if (key !== 'openhole' && typeof WW.innerTubing === 'function' && WW.innerTubing(Mx.well.strings || []).length) out.warnings.push(_w('INNER_STRING', key === 'annulus'
+            ? 'The kill fluid is taken down the string inside the tubing where that string stands: the pump pressure is higher than down the tubing alone.'
+            : 'The path is up the string inside the tubing where that string stands. If the string is lost, or the space around it is open, the well needs a higher kill rate.'));
         if (wcdResult && Array.isArray(wcdResult.paths)) {
             var pp = wcdResult.paths.filter(function (p) { return p.key === key; })[0];
             if (pp && pp.base && _fin(pp.base.q)) out.wcdRate = { q: pp.base.q, unit: wcdResult.rateUnit || null };

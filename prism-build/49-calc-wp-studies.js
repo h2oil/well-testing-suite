@@ -447,6 +447,7 @@
                     '<td class="num">' + _esc(vfmt(b, b.hi)) + ' <span style="color:var(--text3)">' + _esc(unit(b)) + '</span><br><span style="color:var(--accent)">' + (b.okHi ? p.fmt(p.dv(b.qHi, rc[0]), 0) : '✕ ' + _esc(String(b.noteHi).slice(0, 18))) + '</span></td>' +
                     '<td class="num"><b>' + p.fmt(p.dv(b.swing, rc[0]), 0) + '</b></td></tr>';
             }).join('') + '</tbody></table></div>';
+        (r.warnings || []).forEach(function (w) { if (w && w.code === 'TUBING_INNER') h += p.vHtml({ st: 'info', t: 'ℹ ' + w.msg }); });
         var sb = S.tornSel ? r.bars.filter(function (b) { return b.key === S.tornSel; })[0] : null;
         if (sb) {
             var id = SENS_ID[sb.key];

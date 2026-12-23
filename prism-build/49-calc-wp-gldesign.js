@@ -122,6 +122,7 @@
         if (!M || !M.fluid || !M.res || !M.well) return _fail('NO_MODEL', ['the model is incomplete']);
         var type = M.fluid.type || 'oil';
         if (type !== 'oil' && type !== 'water') return _fail('GL_NOT_APPLICABLE', ['Gas-lift design is for oil (and water) producers; this is a ' + type + ' well.']);
+        if (typeof G.WTS_wp_well.innerTubing === 'function' && G.WTS_wp_well.innerTubing(M.well.strings || []).length) return _fail('GL_INNER', [(G.WTS_wp_system && G.WTS_wp_system.GL_INNER) || 'Gas lift is not worked out with a string inside the tubing.']);
         var F = G.WTS_wp_fluid.build(M.fluid, { T_F: M.res.T_F, table: false });
         if (!F || !F.ok) return _fail('NEEDS_FLUID', (F && F.errors && F.errors.length) ? F.errors : ['the fluid is incomplete']);
         var W = G.WTS_wp_well.build(M.well, { res: M.res, fluidType: type, tests: M.tests, surface: M.surface });

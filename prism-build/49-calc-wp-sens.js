@@ -105,6 +105,7 @@
             base: function (M) { var t = _tubings(M); if (!t.length) return null; var id = _n(t[0].id); if (!_fin(id) && t[0].tubKey && G.WTS_tubulars) { var e = G.WTS_tubulars.find(t[0].tubKey); id = e ? e.id : null; } return id; },
             apply: function (M, v, raw) {
                 var t = _tubings(M); if (!t.length) return 'The well has no tubing string to resize.';
+                if (_inner(M)) return 'Tubing ID: ' + INNER_WHY + '.';
                 var e = (typeof raw === 'string' && G.WTS_tubulars && G.WTS_tubulars.find) ? G.WTS_tubulars.find(raw) : null;
                 t.forEach(function (s) {
                     if (e) { s.tubKey = raw; s.id = e.id; s.od = e.od; s.wall = e.wall; return; }
@@ -130,6 +131,9 @@
     Object.keys(VARS).forEach(function (k) { VARS[k].key = k; });
     var ORDER = ['pr', 'wc', 'gor', 'glr', 'wgr', 'cgr', 'thp', 'psep', 'tubingId', 'bean', 'J', 'skin', 'kh'];
 
+    // one size for every tubing row would lay a string inside the tubing beside itself: the variable does not apply (well schematic plan 19.16 R)
+    var INNER_WHY = 'not varied for a well with a string inside the tubing';
+    function _inner(M) { var W = G.WTS_wp_well; return !!M && !!W && typeof W.innerTubing === 'function' && W.innerTubing(_get(M, ['well', 'strings'], []) || []).length > 0; }
     function _applicable(M, key) {
         var d = VARS[key];
         if (!d) return 'unknown sensitivity variable ' + String(key).slice(0, 40);
@@ -137,6 +141,7 @@
         if (M && (key === 'skin' || key === 'kh') && !_darcy(M)) return 'needs a Darcy inflow model in step ②';
         if (M && key === 'J' && ['pi', 'composite'].indexOf(_get(M, ['res', 'model'], '')) === -1) return 'needs the straight-line (pi) or composite inflow model';
         if (M && key === 'tubingId' && !_tubings(M).length) return 'the well has no tubing string';
+        if (M && key === 'tubingId' && _inner(M)) return INNER_WHY;
         return null;
     }
     function vars(M) {
@@ -544,7 +549,7 @@
         var asked = Array.isArray(o.vars) && o.vars.length ? o.vars : TORNADO_ORDER.map(function (k) { return { key: k }; });
         asked.forEach(function (v) {
             var k = v && v.key, d = VARS[k]; if (!d) { warnings.push(_w('UNKNOWN_VAR', 'unknown variable ' + String(k).slice(0, 30))); return; }
-            if (_applicable(M, k)) return;
+            if (_applicable(M, k)) { if (k === 'tubingId' && _inner(M)) warnings.push(_w('TUBING_INNER', 'Tubing ID: ' + INNER_WHY + '.')); return; }
             var b = d.base(M); if (!_fin(b)) return;
             var lh = (_fin(+v.lo) && _fin(+v.hi)) ? [+v.lo, +v.hi] : (TORNADO[k] ? TORNADO[k](b, frac) : [b * (1 - frac), b * (1 + frac)]);
             var lo = Math.max(d.lo, Math.min(lh[0], lh[1])), hi = Math.min(d.hi, Math.max(lh[0], lh[1]));

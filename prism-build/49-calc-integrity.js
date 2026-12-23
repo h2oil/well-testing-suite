@@ -572,7 +572,8 @@
             if (tk && tl > 0) { var t = { kind: 'tubing', topMd: 0, botMd: tl, rough: 0.0006 }; put(t, tk); S.unshift(t); }
         } else {
             var ti = -1, ci = -1;
-            S.forEach(function (s, i) { if (s.kind === 'tubing' && ti < 0) ti = i; });
+            var inn = G.WTS_wp_well && typeof G.WTS_wp_well.innerTubing === 'function' ? G.WTS_wp_well.innerTubing(S) : [];       // the size goes to the tubing, not to a string inside it
+            S.forEach(function (s, i) { if (s.kind === 'tubing' && ti < 0 && inn.indexOf(i) === -1) ti = i; });
             S.forEach(function (s, i) { if (s.kind !== 'tubing' && (ci < 0 || +s.id < +S[ci].id)) ci = i; });
             if (ci >= 0) put(S[ci], ck);
             if (ti >= 0 && tk) put(S[ti], tk);

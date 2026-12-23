@@ -773,6 +773,12 @@
         else if (t === 'hlayers') patch.geo = { points: curGeo.map(function (r) { return r.slice(); }), layers: rows.map(function (r) { return [r[0], r[1], r[2], r[3] == null ? null : r[3]]; }) };
         else if (t === 'layers') patch.layers = _layerTvds(rows);
         else patch[t] = rows;
+        // the table has no cell for the mark of a string inside the tubing: it stays on a row whose size and one of its depths are unchanged
+        if (t === 'strings') ((cur && cur.well && cur.well.strings) || []).forEach(function (o) {
+            if (!o || o.inner !== true) return;
+            var hit = rows.filter(function (x) { return x && (x.kind || 'tubing') === 'tubing' && Math.abs(x.od - o.od) < 1e-3 && Math.abs(x.id - o.id) < 1e-3 && (Math.abs(x.topMd - o.topMd) < 0.01 || Math.abs(x.botMd - o.botMd) < 0.01); })[0];
+            if (hit) hit.inner = true;
+        });
         var r = Mm.write(patch);
         if (r && !r.ok) _banner('fail', 'The table was not saved: ' + ((r.errors || []).join(' ') || r.code));
         ST.M = _read() || ST.M;                  // the tables render from ST.M: keep it current even when the write did not solve (batched)
@@ -2694,7 +2700,7 @@
             pt.innerHTML = nd ? '<div class="rrow"><span class="rl">Top perforation</span><span class="rv">' + _esc(f(nd.perfTopMd, nd.perfTopTvd)) + '</span></div>' +
                 '<div class="rrow"><span class="rl">Mid-perforation (bottom node)</span><span class="rv">' + _esc(f(nd.midPerfMd, nd.midPerfTvd)) + '</span></div>' +
                 '<div class="rrow"><span class="rl">Bottom perforation</span><span class="rv">' + _esc(f(nd.perfBotMd, nd.perfBotTvd)) + '</span></div>' +
-                (_fin(nd.tubingShoeMd) ? '<div class="rrow"><span class="rl">Tubing shoe</span><span class="rv">' + _esc(f(nd.tubingShoeMd, nd.tubingShoeTvd)) + '</span></div>' : '') : '';
+                (_fin(nd.tubingShoeMd) ? '<div class="rrow"><span class="rl">Tubing shoe</span><span class="rv">' + _esc(_fin(nd.tubingEndMd) ? f(nd.tubingEndMd, _tvdAt(nd.tubingEndMd)) : f(nd.tubingShoeMd, nd.tubingShoeTvd)) + '</span></div>' : '') : '';
         }
         var hs = _byId('wp_segs');
         if (hs) {
@@ -3030,6 +3036,10 @@
             var tkey = btn.getAttribute('data-key'), e2 = G.WTS_tubulars && G.WTS_tubulars.find ? G.WTS_tubulars.find(tkey) : null, Mm = G.WTS_wp_model;
             if (!e2 || !Mm) return;
             var strs = JSON.parse(JSON.stringify(M.well.strings || []));
+            if (G.WTS_wp_well && typeof G.WTS_wp_well.innerTubing === 'function' && G.WTS_wp_well.innerTubing(strs).length) {       // the table is from the strings before; one size for both rows is wrong
+                var dn = _byId('wp_design'); if (dn) dn.insertAdjacentHTML('afterbegin', _vHtml({ st: 'warn', t: '⚠ The well now has a string inside the tubing: change its size and the size of the tubing in the strings table (step ③).' }));
+                return;
+            }
             strs.forEach(function (x) { if (x && (x.kind || 'tubing') === 'tubing') { x.tubKey = tkey; x.id = e2.id; x.od = e2.od; x.wall = e2.wall; } });
             Mm.write({ strings: strs });
             _renderTable('strings');

@@ -161,7 +161,7 @@
     }
     function _mdInfo(p) {
         var h = _byId('wpe_mdinfo'); if (!h) return;
-        var L = _L(p), W = p.ST.W, e = _esp(p), md = L ? L.pumpMd : (_fin(+e.pumpMd) ? +e.pumpMd : (W && W.ok && W.nodes && _fin(W.nodes.tubingShoeMd) ? W.nodes.tubingShoeMd : null));
+        var L = _L(p), W = p.ST.W, e = _esp(p), md = L ? L.pumpMd : (_fin(+e.pumpMd) ? +e.pumpMd : (W && W.ok && W.nodes && _fin(W.nodes.tubingShoeMd) ? (_fin(W.nodes.tubingEndMd) ? W.nodes.tubingEndMd : W.nodes.tubingShoeMd) : null));
         if (!_fin(md)) { h.innerHTML = ''; return; }
         var inc = L ? L.inc : null, dls = L ? L.dls : null;
         if (W && W.ok && typeof W.at === 'function' && !L) { var a = W.at(md); inc = a && _fin(a.inc) ? a.inc : null; }

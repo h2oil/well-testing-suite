@@ -154,6 +154,7 @@
     }
 
     // ── R-W1…W6 model transform ──────────────────────────────────────────────────────────────────────────────────────────────────────
+    var INNER_NOTE = 'The flow is taken up the string inside the tubing. If that string is lost, or the space around it is open at surface, the rate is higher.';
     function _td(M) {
         var w = M.well || {}, d = 0;
         [w.midPerfMd, w.perfBotMd].forEach(function (x) { if (_num(x) > d) d = _num(x); });
@@ -176,8 +177,9 @@
         if (!sp.keepRestrictions) { if ((Mc.well.restrictions || []).length) notes.push(_w('WCD_RESTR_DROPPED', 'Downhole restrictions are dropped (option "keep restrictions" is off).')); Mc.well.restrictions = []; }   // W5
         if (sp.zeroSkin) { var m = V.skin.apply(Mc, 0); if (m) notes.push(_w('WCD_VAR_UNSUPPORTED', 'Zero skin is off: ' + m)); }   // W6
         if (pathKey === 'tubing') Mc.well.path = 'tubing';                                     // W2
-        else if (pathKey === 'annulus') Mc.well.path = 'annulus';                              // W3
-        else {                                                                                  // W4
+        if (pathKey === 'tubing' && G.WTS_wp_well && typeof G.WTS_wp_well.innerTubing === 'function' && G.WTS_wp_well.innerTubing(Mc.well.strings || []).length) notes.push(_w('WCD_INNER', INNER_NOTE));
+        if (pathKey === 'annulus') Mc.well.path = 'annulus';                              // W3
+        else if (pathKey === 'openhole') {                                                      // W4
             Mc.well.path = 'tubing';
             Mc.well.strings = (Mc.well.strings || []).filter(function (x) { return !(x && (x.kind || 'tubing') === 'tubing'); });
             var oh = sp.paths.openhole, hid = _num(oh.holeId_in), shoe = _num(oh.shoeMd), td = _td(M);
