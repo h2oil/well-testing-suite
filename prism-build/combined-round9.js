@@ -58817,11 +58817,12 @@ Object.assign(H,{onShow:fill,renderBook,print,printRun:run,printItems:items,book
     }
     function _cells(line, delim) {
         if (delim === 'space') return line.trim().split(/\s{2,}|\t/).map(function (c) { return c.trim(); });
-        var out = [], cur = '', q = false;
+        // a quote mark opens a quoted cell only when one that closes it stands at the end of a cell: else it is the inch mark ("OD body" with the unit " under it)
+        var out = [], cur = '', q = false, sep = delim === 'tab' ? '\t' : delim, closes = function (k) { for (k++; k < line.length; k++) if (line.charAt(k) === '"') { if (line.charAt(k + 1) === '"') { k++; continue; } var r = line.slice(k + 1).replace(/^ +/, ''); return r === '' || r.charAt(0) === sep; } return false; };
         for (var i = 0; i < line.length; i++) {
             var c = line.charAt(i);
             if (q) { if (c === '"') { if (line.charAt(i + 1) === '"') { cur += '"'; i++; } else q = false; } else cur += c; continue; }
-            if (c === '"' && cur.trim() === '') { q = true; cur = ''; continue; }
+            if (c === '"' && cur.trim() === '' && closes(i)) { q = true; cur = ''; continue; }
             if (c === (delim === 'tab' ? '\t' : delim)) { out.push(cur.trim()); cur = ''; continue; }
             cur += c;
         }
@@ -59130,8 +59131,9 @@ Object.assign(H,{onShow:fill,renderBook,print,printRun:run,printItems:items,book
         out.twins = []; _oneOfEach(heads, out, body, mark); var twins = out.twins; delete out.twins;
         if (out.issues.length) return out;
         // a meaning that was chosen here is used, or it is said why it cannot be: never dropped (rule R-CLOSED)
-        var lostM = heads.filter(function (h) { return h.mineKey && h.mineKey !== 'skip' && h.key === 'skip'; })[0];
-        if (lostM) { out.issues.push({ row: 0, code: 'BAD_UNIT', text: _clip('The column ' + _q(lostM.src || 'without a heading', 40) + ' cannot be used as you chose' + (lostM.mineKey === 'wt' ? ': ' + (lostM.why || 'its unit is not a weight per length') + '. Choose its unit beside it, or choose Not used.' : ', because another column has that meaning. Choose Not used for one of the two.')) }); out.reading = _readingOf(heads, body, function (h) { return !!h.key && h.key !== 'skip'; }); lostM.key = lostM.mineKey; out.reading = _readingOf(heads, body, function (h) { return !!h.key && h.key !== 'skip'; }); return out; }
+        if (_lostPick()) return out;
+        function _lostPick() { var lostM = heads.filter(function (h) { return h.mineKey && h.mineKey !== 'skip' && h.key === 'skip'; })[0];
+        if (lostM) { out.issues.push({ row: 0, code: 'BAD_UNIT', text: _clip('The column ' + _q(lostM.src || 'without a heading', 40) + ' cannot be used as you chose' + (lostM.mineKey === 'wt' ? ': ' + (lostM.why || 'its unit is not a weight per length') + '. Choose its unit beside it, or choose Not used.' : lostM.why ? ': ' + lostM.why + '. Choose its unit beside it, or choose Not used.' : ', because another column has that meaning. Choose Not used for one of the two.')) }); out.reading = _readingOf(heads, body, function (h) { return !!h.key && h.key !== 'skip' || h === lostM; }); out.reading[heads.indexOf(lostM)].means = lostM.mineKey; return true; } return false; }
         _depthSide(heads, body, mark, out);
         // bare numbers of the OD and ID columns share one unit: the pipe rows say which one, by the listed pipe sizes (type1-11)
         var sizeUnit = _sizeUnitOf(body, heads, mark, env);
@@ -59153,8 +59155,9 @@ Object.assign(H,{onShow:fill,renderBook,print,printRun:run,printItems:items,book
         ['od', 'odmax', 'id', 'len', 'cum', 'top', 'bot', 'range'].forEach(function (k) {
             var h = cols[k], u = h && _asLen(h.unit), inch = (k === 'top' || k === 'bot' || k === 'cum' || k === 'range') && u && u.unit === 'in'; if (!h || !(h.bad || inch || (u && u.cat !== 'length'))) return;
             if (k === 'len' || (used.indexOf('len') === -1 && !/^(?:od|odmax|id)$/.test(k))) badU = badU || h;
-            else { h.key = 'skip'; h.said = true; out.notes.push('The column ' + _q(h.src) + ' was left out: its unit is not one of a ' + (/^(?:od|odmax|id)$/.test(k) ? 'size' : 'depth') + '.'); }
+            else { h.key = 'skip'; h.said = true; h.why = 'its unit is not one of a ' + (/^(?:od|odmax|id)$/.test(k) ? 'size' : 'depth'); out.notes.push('The column ' + _q(h.src) + ' was left out: its unit is not one of a ' + (/^(?:od|odmax|id)$/.test(k) ? 'size' : 'depth') + '.'); }
         });
+        if (_lostPick()) return out;
         used = heads.map(function (h) { return h.key; });
         if (badU) { out.issues.push({ row: 0, code: 'BAD_UNIT', text: 'The unit in the heading ' + _q(badU.src) + ' is not one of a length. Give the lengths in ' + _mft(env) + ', and write the unit in the heading.' }); return out; }
         if (used.indexOf('len') === -1 && used.indexOf('cum') === -1 && used.indexOf('range') === -1 && !(used.indexOf('top') !== -1 && used.indexOf('bot') !== -1) && heads.some(function (h) { return /^(?:shoe|shoe depth|shoe md|setting depth|set at|toc|cement top|top of cement|hole|hole size|bit size)$/.test(h.words); })) { out.issues.push({ row: 0, code: 'NO_DEPTH', text: _clip('This looks like a casing programme, with one line per string, and a tally is the rows of one string. Select Describe it and write one string per line, for example: ' + (_metric(env) ? '9-5/8" 69.94 kg/m casing to 2600 m, cemented to 1500 m.' : '9-5/8" 47 lb/ft casing to 8500 ft, cemented to 5000 ft.')) }); return out; }

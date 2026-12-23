@@ -165,6 +165,9 @@ module.exports = [
     // the unit of the weight is not known: the choice alone is refused, with its unit it is used
     let r = table('Item\tOD (in)\tWeight (qq)\tLength (ft)\nTubing\t3.5\t9.3\t7000', { cols: { 3: { key: 'wt' } } }); assert.ok(!r.ok && /cannot be used as you chose/.test(r.issues[0].text), JSON.stringify(r.issues)); assert.strictEqual(r.reading[2].means, 'wt', 'the choice stays in the list');
     r = table('Item\tOD (in)\tWeight (qq)\tLength (ft)\nTubing\t3.5\t9.3\t7000', { cols: { 3: { key: 'wt', unit: 'lb/ft' } } }); assert.ok(r.ok && r.rows[0].row.wt_ppf === 9.3);
+    r = table('Item\tQuux\tLength (ft)\n\tkg\t\nTubing\t3.5\t7000', { cols: { 2: { key: 'od' } } }); assert.ok(!r.ok && /cannot be used as you chose/.test(r.issues[0].text), 'a size in kilograms: ' + JSON.stringify(r.issues));
+    // an inch mark alone in a cell is no quote mark
+    r = table('Item\tOD\tWeight\tLength\n\t"\tlbf/ft\tft\nTubing\t3.5\t9.3\t7000'); assert.ok(r.ok && !r.doubts.length && r.rows[0].row.od_in === 3.5 && r.rows[0].row.wt_ppf === 9.3, JSON.stringify([r.issues, r.doubts])); r = table('Item,Length (ft)\n"Tubing 3-1/2"" 9.3#, new",7000'); assert.strictEqual(r.rows[0] && r.rows[0].name, 'Tubing 3-1/2" 9.3#, new', JSON.stringify(r.issues));
     // the page: a title line, and a kind that is picked
     open(app); const pg = P(app), T1 = app.win.WTS_schem_ext.tally.test; ['', 'Well H-7 as run\n'].forEach((title) => {
       pg.load(null, 't'); app.flush(10); pg.api().open('tallypaste', {}); app.flush(5); put(app, 'p.text', title + 'Assembly item\tOD (in)\tLength (ft)\nLiner hanger\t8.2\t8\nQuux pipe\t7\t1108\nFloat shoe\t8\t2');
