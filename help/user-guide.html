@@ -1740,10 +1740,10 @@
 <section class="help-sec" id="help-schematic-typing-what"><h5>What it does</h5>
 <p>Feet: “packer at 8200 ft”, “tubing 3-1/2 to 9800 ft”, “perforate 9900 to 9960 ft”. Metres: “packer at 2500 m”, “7 liner from 2500 m to 3200 m”, “nipple 20 m above the packer”.</p>
 <p>Change what is there: “move the packer to 8150 ft”, “delete row 4”, “replace the packer with a retrievable packer”, “td 3300 m”. With a row selected, “length 9.6 m” or “od 5.5 in” sets a field.</p>
-<p>A depth without a unit takes the unit of the page, and the preview says so. A name with a depth, or at, to, from in it, goes in quote marks. The ? beside the box lists every phrase.</p>
+<p>A depth without a unit takes the unit of the page, and the preview says so. A line with a number or word that has no place is refused. A name goes in quote marks. The ? lists the phrases.</p>
 </section>
 <section class="help-sec" id="help-schematic-typing-steps"><h5>Step by step</h5>
-<ol class="help-steps"><li>Type an entry and press Enter: the preview says what will change and which rows move.</li><li>Press Enter again, or <b>Apply</b>, to make the change.</li><li>For a whole well, use <b>Describe it</b>: one item per line. Nothing is drawn until every line can be read.</li></ol>
+<ol class="help-steps"><li>Type an entry and press Enter: the preview says what will change.</li><li>Press Enter again, or <b>Apply</b>.</li><li>For a whole well, use <b>Describe it</b>: one item per line. Nothing is drawn until every line reads.</li></ol>
 </section>
 <section class="help-sec" id="help-schematic-typing-tips"><h5>Tips and pitfalls</h5>
 <p><b>Tips</b></p>
@@ -1758,10 +1758,10 @@
 </section>
 <section class="help-part" id="help-schematic-tally"><h4>Paste a tally</h4>
 <section class="help-sec" id="help-schematic-tally-what"><h5>What it does</h5>
-<p>Copy the rows from a spreadsheet with their heading row. Each row needs a name and a length, or a top and a bottom. Single joints of the same pipe become one run with measured joints.</p>
+<p>Copy the rows with their heading row, units in the headings. Each row needs a name and a length, or a top and a bottom. Single joints of one pipe become one run.</p>
 </section>
 <section class="help-sec" id="help-schematic-tally-steps"><h5>Step by step</h5>
-<ol class="help-steps"><li>Open <b>Tally</b> and select <b>Paste a tally…</b>.</li><li>Paste the rows. Check the columns, the decimal mark and what each name was read as; leave out rows.</li><li>Choose: a new tubing or casing string, replace, insert, or only fill in maker, part and serial numbers.</li><li>Then select <b>Make the string</b> or <b>Replace the rows</b>. One Undo takes it back.</li></ol>
+<ol class="help-steps"><li>Open <b>Tally</b> and select <b>Paste a tally…</b>.</li><li>Paste the rows. A table shows the meaning and unit of each column. Correct them there.</li><li>What the page assumed stands on a button: “Lengths are in feet: correct”. Press it only if true.</li><li>Choose: a new tubing or casing string, replace, insert, or only fill in maker, part and serial numbers.</li><li>Then select <b>Make the string</b> or <b>Replace the rows</b>. One Undo takes it back.</li></ol>
 </section>
 <section class="help-sec" id="help-schematic-tally-tips"><h5>Tips and pitfalls</h5>
 <p><b>Tips</b></p>
@@ -1772,7 +1772,7 @@
 <section class="help-sec" id="help-schematic-keep-what"><h5>What it does</h5>
 <p><b>Keep depths on</b> (the default): when a tool goes in, the nearest run of pipe below it that has no measured joints gives the length. The rows below that pipe keep their depths. When a tool goes out, such a run takes the length back.</p>
 <p><b>Keep depths off</b>: a plain tally. A sleeve of 4 ft (1.22 m) put in at 5000 ft (1524 m) moves every row below it down by 4 ft (1.22 m).</p>
-<p>The message after each change names the pipe that gave the length and the rows that moved. With no such pipe below, the rows below move also with Keep depths on. Pipe with measured joints is only parted between two joints, so a tool may land a little off; the message gives both depths.</p>
+<p>A message names the pipe that gave the length and the rows that moved. With no such pipe below, the rows below move also with Keep depths on. Pipe with measured joints is only parted between two joints, so a tool may land a little off; the message gives both depths.</p>
 </section>
 </section>
 <section class="help-part" id="help-schematic-views"><h4>Simple view and True view</h4>
@@ -1781,7 +1781,7 @@
 <p>Without a survey, True view is a straight vertical well. <b>Probe</b> reads the depth and the item at a point; the ⛶ button gives the drawing the whole window.</p>
 </section>
 <section class="help-sec" id="help-schematic-views-steps"><h5>Step by step</h5>
-<ol class="help-steps"><li>Open the <b>Well</b> menu and select <b>Survey</b>.</li><li>Type the stations, select <b>Paste a survey…</b> (measured depth, inclination, azimuth), or <b>Import from Well Performance</b>.</li><li>After a paste select <b>Put them in the table</b>; then select <b>Use this survey</b>.</li><li>Select <b>True</b>. Editing is the same in both views.<figure class="help-fig" data-help-shot="schematic/true"><picture><img class="help-img" src="img/schematic/true-d.webp?v=5b6de0bc" width="675" height="532" alt="True view of example well D-4: the curved well with vertical depth, displacement, build and hold, and tool labels"></picture><figcaption>True view: example well D-4 along its survey</figcaption></figure>
+<ol class="help-steps"><li>Open the <b>Well</b> menu and select <b>Survey</b>.</li><li>Type the stations, select <b>Paste a survey…</b> (measured depth, inclination, azimuth), or <b>Import from Well Performance</b>.</li><li>After a paste check the columns, select <b>Put them in the table</b>, then <b>Use this survey</b>.</li><li>Select <b>True</b>. Editing is the same in both views.<figure class="help-fig" data-help-shot="schematic/true"><picture><img class="help-img" src="img/schematic/true-d.webp?v=5b6de0bc" width="675" height="532" alt="True view of example well D-4: the curved well with vertical depth, displacement, build and hold, and tool labels"></picture><figcaption>True view: example well D-4 along its survey</figcaption></figure>
 </li></ol>
 </section>
 </section>

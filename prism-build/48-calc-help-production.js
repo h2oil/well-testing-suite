@@ -478,7 +478,7 @@ var buildup = {
 function rt(n, s) { return { sel: s, n: n, at: 'right' }; }
 function sw(id, view, target, alt, caption, args, more, co, mask) { var o = { id: id, view: view, target: target, alt: alt, caption: caption, setup: [{ action: 'schemWell', args: args }].concat(more || []) }; if (co) o.callouts = co; if (mask) o.mask = mask; return o; }
 var schematic = {
-  route: 'schematic', reviewed: 'v6.0', reviewedSrc: '0b025456', units: 'dual',
+  route: 'schematic', reviewed: 'v6.0', reviewedSrc: 'd7f6f042', units: 'dual',
   keywords: ['well schematic', 'wellbore diagram', 'completion', 'casing', 'tubing', 'tally', 'packer', 'nipple', 'test string', 'assembly', 'serial number', 'QR code',
   'velocity string', 'siphon string', 'coiled tubing', 'inner string', 'hang-off'],
   purpose: 'Draws a well to depth from its casing, strings and tools, with a [[glossary#tally|tally]], checks, a drawing sheet and assembly records.',
@@ -516,13 +516,13 @@ var schematic = {
   parts: [
   { id: 'typing', title: 'Build by typing', what: ['Feet: “packer at 8200 ft”, “tubing 3-1/2 to 9800 ft”, “perforate 9900 to 9960 ft”. Metres: “packer at 2500 m”, “7 liner from 2500 m to 3200 m”, “nipple 20 m above the packer”.',
     'Change what is there: “move the packer to 8150 ft”, “delete row 4”, “replace the packer with a retrievable packer”, “td 3300 m”. With a row selected, “length 9.6 m” or “od 5.5 in” sets a field.',
-    'A depth without a unit takes the unit of the page, and the preview says so. A line with a number or word that has no place is refused and says which. An unusual name goes in quote marks. The ? lists the phrases.'],
+    'A depth without a unit takes the unit of the page, and the preview says so. A line with a number or word that has no place is refused. A name goes in quote marks. The ? lists the phrases.'],
     steps: ['Type an entry and press Enter: the preview says what will change.', 'Press Enter again, or **Apply**.', 'For a whole well, use **Describe it**: one item per line. Nothing is drawn until every line reads.'],
     tips: ['Several entries on one line: part them with a semicolon.', 'One entry is one Undo. Undo lasts while the page stays open.'] },
   { id: 'library', title: 'Build from the library', what: ['**Add to the string** has buttons for the common tools and a full list below. The line under the buttons says where it goes. On a phone, select ⊕ to open the library.',
     'Drag a tool onto the drawing to choose its depth, or select a row first: the tool goes below it. In the drawing, drag a tool to move it (by finger: select it first). **Template…** places a whole string; **Assembly…** holds the rows you kept.'] },
   { id: 'tally', title: 'Paste a tally', what: ['Copy the rows with their heading row, units in the headings. Each row needs a name and a length, or a top and a bottom. Single joints of one pipe become one run.'],
-    steps: ['Open **Tally** and select **Paste a tally…**.', 'Paste the rows. A table shows how each column was read: meaning, unit, first and last value. Correct it there.', 'What the page took for granted stands on the button, for example “Lengths are in feet: correct”. Press it only if that is true.',
+    steps: ['Open **Tally** and select **Paste a tally…**.', 'Paste the rows. A table shows the meaning and unit of each column. Correct them there.', 'What the page assumed stands on a button: “Lengths are in feet: correct”. Press it only if true.',
       'Choose: a new tubing or casing string, replace, insert, or only fill in maker, part and serial numbers.', 'Then select **Make the string** or **Replace the rows**. One Undo takes it back.'],
     tips: ['**Copy the table** puts the tally on the clipboard.'] },
   { id: 'keep', title: 'The Keep depths rule', what: ['**Keep depths on** (the default): when a tool goes in, the nearest run of pipe below it that has no measured joints gives the length. The rows below that pipe keep their depths. When a tool goes out, such a run takes the length back.',
@@ -531,7 +531,7 @@ var schematic = {
   { id: 'views', title: 'Simple view and True view', what: ['**Simple** shortens long runs of pipe, shown by break marks, so the tools stay readable. **True** draws the well along its path, with vertical depth and displacement at one scale, kick-off, build and hold, and a small plan view. Diameters are enlarged by the factor printed on the drawing.',
     'Without a survey, True view is a straight vertical well. **Probe** reads the depth and the item at a point; the ⛶ button gives the drawing the whole window.'],
     steps: ['Open the **Well** menu and select **Survey**.', 'Type the stations, select **Paste a survey…** (measured depth, inclination, azimuth), or **Import from Well Performance**.',
-      'After a paste check the columns and select **Put them in the table**; then select **Use this survey**.', { t: 'Select **True**. Editing is the same in both views.', shot: 'true' }] },
+      'After a paste check the columns, select **Put them in the table**, then **Use this survey**.', { t: 'Select **True**. Editing is the same in both views.', shot: 'true' }] },
   { id: 'checks', title: 'Checks', what: ['**Checks** lists errors ✗, warnings ⚠ and notes: a tool too wide for its casing, no crossover between two pipe sizes, a string below the total depth, a valve without its control line, and others.',
     'Select the text to go to the row. Some checks have a button that makes the change. **Dismiss** hides a check until its values change.'],
     pitfalls: ['The fit uses the pipe body and the sizes you entered; couplings are not checked. A tool without an OD is not checked.'] },

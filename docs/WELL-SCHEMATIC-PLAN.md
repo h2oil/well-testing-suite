@@ -1109,11 +1109,11 @@ Lines that the page offers go through the same rules for names. After a refusal 
 
 | | Before | Now |
 |---|---|---|
-| Tables stored wrong or short without a word | 199 of 3,600 | 0 of @TN@ |
-| Tables stored wrong with a grey note only | 262 of 3,600 | 0 of @TN@ |
-| Tables with units, right without any question (casing programmes and two strings in one table not counted) | 43 % | @TP@ % |
-| Lines stored wrong without a word | 282 of 24,000 | 0 of @LN@ |
-| Clear lines, right in one go | 87 % | @LP@ % |
+| Tables stored wrong or short without a word | 199 of 3,600 | 0 of 6,000 |
+| Tables stored wrong with a grey note only | 262 of 3,600 | 0 of 6,000 |
+| Tables with units, right without any question (casing programmes and two strings in one table not counted) | 43 % | 64 % |
+| Lines stored wrong without a word | 282 of 24,000 | 0 of 60,000 |
+| Clear lines, right in one go | 87 % | 92 % |
 
 All phrases of the fixtures, the help, the release notes and the descriptions of the examples read as before, with one exception: "sliding sleeve at 2300,5; landing nipple at 2455,5 m" on a page in feet is refused, because the first depth has no unit. "top sub at 2400 ft" was a formation called sub and is a question now.
 The copied tally and the CSV of every example are read without a question. Tests: `schem-closed.test.js` CL1 to CL8 (a fixed slice of both generators in about 35 s). Two faults of the line judge were corrected: a cement top that stands at the typed depth already was called dropped, and with two sleeves in one entry the moved one was compared with the wrong line.
