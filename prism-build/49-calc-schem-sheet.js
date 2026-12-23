@@ -279,13 +279,14 @@
             out.push(_table('tally-' + s.id, 'String tally \u2014 ' + s.name + (s.in ? ', inside ' + (M.strings.filter(function (h) { return h.id === s.in; })[0] || {}).name : ''), [{ t: 'No.', al: 'r' }, { t: 'Code' }, { t: 'Item', flex: true, min: 105 }, { t: 'Specification', drop: 2, max: 210 }, { t: 'Joints', al: 'r', drop: 1 },
                 { t: 'OD', u: su, al: 'r', keep: true }, { t: 'ID', u: su, al: 'r', keep: true }, { t: 'Length', u: lu, al: 'r' }, { t: 'Top MD', u: lu, al: 'r' }, { t: 'Bottom MD', u: lu, al: 'r' }, { t: 'Top TVD', u: lu, al: 'r', drop: 3, as: 'TVD' }], rows));
         });
-        if (P.casing && (casing.length || M.openHole)) {
+        var hole = M.openHole && S.openHoleShown(M);
+        if (P.casing && (casing.length || hole)) {
             var cr = casing.map(function (s) {
                 var d = K.D.byString[s.id], p = S.mainPipe(s), tools = s.rows.map(function (r, i) { return K.pipe(r, s) ? '' : r.name + ' at ' + F.depth(d.rows[i].top); }).filter(Boolean);
                 var sub = [_sections(K, s), tools.length ? tools.slice(0, 6).join(', ') + (tools.length > 6 ? ' and ' + K.cnt(tools.length - 6) + ' more' : '') : ''].filter(Boolean).join('. ');
                 return { c: [s.name, _fin(p.od_in) ? F.sizeName(p.od_in) : '', _fin(p.wt_ppf) ? F.fmt(F.dv(p.wt_ppf, 'linearMass'), 0, 2) : '', p.grade || '', p.conn || '', K.dia(p.id_in), _fin(s.hole_in) ? F.sizeName(s.hole_in) : '', K.d(d.top), K.d(d.bot), K.tvd(d.bot), K.d(s.toc_ft)], sub: sub };
             });
-            if (M.openHole) { cr.push({ c: ['Open hole', '', '', '', '', '', F.sizeName(M.openHole.dia_in), K.d(_try(function () { return S.openHoleTop(M); }, null)), K.d(M.openHole.td_ft), K.tvd(M.openHole.td_ft), ''] }); }
+            if (hole) { cr.push({ c: ['Open hole', '', '', '', '', '', F.sizeName(M.openHole.dia_in), K.d(_try(function () { return S.openHoleTop(M); }, null)), K.d(M.openHole.td_ft), K.tvd(M.openHole.td_ft), ''] }); }
             out.push(_table('programme', 'Casing programme', [{ t: 'String', flex: true, min: 88 }, { t: 'Size' }, { t: 'Weight', u: F.lab('linearMass', 'lb/ft'), al: 'r' }, { t: 'Grade' }, { t: 'Connection', drop: 1 }, { t: 'ID', u: su, al: 'r', drop: 3, as: 'ID' }, { t: 'Hole' },
                 { t: 'Top MD', u: lu, al: 'r' }, { t: 'Shoe MD', u: lu, al: 'r' }, { t: 'Shoe TVD', u: lu, al: 'r', drop: 2, as: 'shoe TVD' }, { t: 'Cement top', u: lu, al: 'r' }], cr));
         }
@@ -556,7 +557,7 @@
         // a revision older than the snapshots kept has nothing to compare with
         var pend = last ? diff.n : 0, ref = M.ref.datum + (M.ref.name ? ' (' + M.ref.name + ')' : '');
         return { well: _clean(c.well) || _clean(M.doc.title) || 'Well', c: c, title: _clean(M.doc.title), last: last, revs: revs, pend: pend, next: pend ? _try(function () { return K.S.rev.next(M); }, '') : '',
-            rev: revText(M, c).short, status: _clean(M.doc.status) || (last ? last.status : 'Draft'), date: (last && last.date && !pend) ? last.date : _clean(o.date),
+            rev: revText(M, c).short, status: pend && (!_clean(M.doc.status) || _clean(M.doc.status) === _clean(last.status)) ? 'Changed, not issued' : _clean(M.doc.status) || (last ? last.status : 'Draft'), date: (last && last.date && !pend) ? last.date : _clean(o.date),
             conv: 'Depths are measured depths in ' + K.lu + ' from ' + ref + (_fin(M.ref.elev_ft) ? ', elevation ' + K.F.len(M.ref.elev_ft) : ', elevation not entered') + (K.hasTvd ? '. TVD = true vertical depth from the survey.' : '. No survey: drawn vertical.'), ref: ref };
     }
     function _titleBlock(K, I, x, y, w, h, no, N, uid) {

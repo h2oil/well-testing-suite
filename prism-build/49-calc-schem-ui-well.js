@@ -667,13 +667,13 @@
         function name(x) { return (/[(\[][^)\]]*(?:tvd|vertical)/i.test(x) && !/tvd|vertical/i.test(String(x).replace(/[(\[].*?[)\]]/g, '')) ? 'tvd ' : '') + String(x).toLowerCase().replace(/[(\[].*?[)\]]/g, ' ').replace(/[_.,:\/\-]+/g, ' ').replace(/\b(?:us ?(?:survey )?(?:ft|feet)|(?:ft|feet) us|usft|ftus|(?:m|ft)(?:rkb|kb|rt|brt|df|bdf)|m|mts|mtrs?|ft|feet|metres?|meters?|deg|degrees|rkb|brt)\b|\u00b0/g, ' ').replace(/\s+/g, ' ').trim(); }
         // the unit of a depth heading, read as for the tops and the tally (WTS_schem_cmd.heading): "MD (usft)", "MD (mBRT)", "MD ftKB"
         function _hd1(x) { return G.WTS_schem_cmd.heading(/^\s*[(\[]/.test(x) ? 'Depth ' + x : x); }
-        function unitOf(x) { var u = _hd1(x).unit; return u && u.cat === 'length' && u.unit !== 'km' ? u : null; }
+        function unitOf(x) { var u = _hd1(x).unit; return u && u.cat === 'length' && u.unit !== 'km' ? u : null; }      // inches and centimetres have another category: no depth of a survey
         // a unit in a depth heading that is no metre and no foot, and an angle that is not in degrees: never read as if nothing was written
         function oddUnit(x) { var h = _hd1(x); return !unitOf(x) && !!(h.bad || h.unit || h.left); }
         function angle(x) { var t = String(x).toLowerCase(); return /\bm?rad(?:ians?|s)?\b/.test(t) ? (/\bmrad/.test(t) ? null : 180 / Math.PI) : (/\bgrads?\b|\bgon\b|\bgradians?\b|%|percent/.test(t) ? null : 1); }
         var kInc = 1, kAzi = 1;
         // the heading: the first line that names a depth and an inclination; what stands above it (well name, dates) is left out
-        var col = { md: -1, inc: -1, azi: -1, tvd: -1 }, hd = -1, uMd = null, uTvd = null, i, j, k;
+        var col = { md: -1, inc: -1, azi: -1, tvd: -1 }, hd = -1, uMd = null, uTvd = null, uT0 = null, i, j, k;
         function full(r) { var n = r.c.length; while (n && r.c[n - 1] === '') n--; return n; }
         // spaces between the columns: a heading of two words and a unit in brackets are not columns of their own. Two readings (cells two spaces
         // apart, or the longest heading known word by word); the one with as many columns as the rows have numbers counts
@@ -702,6 +702,7 @@
         var heads = hd >= 0 ? cells[hd].c.length : 0;
         if (hd >= 0) {
             out.header = true; uMd = unitOf(cells[hd].c[col.md]); uTvd = col.tvd >= 0 ? unitOf(cells[hd].c[col.tvd]) : null;
+            if (hd > 0 && !uMd) { var tU = G.WTS_schem_cmd.titleUnit(lines.slice(0, hd).map(function (l) { return l.t; })); if (tU && tU.two) out.issues.push('The lines above the headings name metres and feet: write the unit in the heading of the depths.'); else if (tU) uT0 = tU.unit; }
             if (hd > 0) out.notes.push(hd === 1 ? 'One line above the headings was left out.' : hd + ' lines above the headings were left out.');
             [col.md].concat(col.tvd >= 0 ? [col.tvd] : []).forEach(function (q) { if (oddUnit(cells[hd].c[q])) out.issues.push('The unit in the heading \u201c' + String(cells[hd].c[q]).slice(0, 40) + '\u201d is not one of a depth: give the depths in ' + (o.metric ? 'metres' : 'feet or metres') + '.'); });
             kInc = angle(cells[hd].c[col.inc]); kAzi = col.azi >= 0 ? angle(cells[hd].c[col.azi]) : 1;
@@ -767,6 +768,7 @@
             out.rows.push(y);
             if (_fin(tx) && _fin(md)) tv.push({ i: out.rows.length - 1, tvd: tx });
         });
+        if (!uMd && !cellU && uT0 && !o.unit) { uMd = uT0; uTvd = uTvd || uT0; out.notes.push('The depths are read in ' + (uT0.unit === 'm' ? 'metres' : 'feet') + ', the unit in the lines above the headings.'); }
         var u = o.unit ? F.unitWord(o.unit) : (uMd || cellU);
         if (!u) { u = F.unitWord(o.metric ? 'm' : 'ft'); out.assumed = true; out.notes.push('No depth unit was given: the depths are read in ' + (o.metric ? 'metres' : 'feet') + '.'); }
         out.unit = u.unit;

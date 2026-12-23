@@ -366,6 +366,7 @@
                 return _apply(a, t, I, { count: q.v }, 'the length');
             }
             r = F.num(txt) === 0 ? { v: 0 } : _read(F, txt, 'length', 'The length', MAX_FT);
+            if (r.err && /must be above 0/.test(r.err)) r.err = 'The length cannot be below 0.';      // 0 is a tool whose length is not counted
             if (r.err) return _bad(a, t, r.err);
             if (_same(r.v, o.len_ft) && !o.lenNom) return;          // retyping a placeholder length confirms it, anything else equal is no change
             return _apply(a, t, I, { len_ft: r.v }, 'the length');

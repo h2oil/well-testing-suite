@@ -1700,6 +1700,8 @@
         if (!r.ok) return out;
         x = S.innerOf(r.M, r.sel[0], null); f = S.fitAt(r.M, _str(r.M, r.sel[0]).rows[0].id);
         if (f && f.pass) out.lim = _fin(f.pass.drift_in) ? f.pass.drift_in : f.pass.id_in;
+        // pipe without a bore entered: nothing as wide as its own OD goes in (flow3-4)
+        H.rows.forEach(function (q) { if (_isPipe(q.kind) && !_fin(q.id_in) && _fin(q.od_in) && (out.lim === null || q.od_in < out.lim)) out.lim = q.od_in; });
         out.valves = x.valves; D.rows.forEach(function (d) { if (x.valves.indexOf(d.id) !== -1) out.low = d.bot; });
         return out;
     }
@@ -2195,7 +2197,7 @@
         M.perfs.forEach(function (p) { WD.push([p.top_ft, 'Perforations', p.name || pn[p.id] || '', p.bot_ft, shots(p)]); });
         M.plugs.forEach(function (p) { WD.push([p.top_ft, PLUG[p.kind] || 'Plug', p.name || '', p.bot_ft, p.note || '']); });
         M.marks.forEach(function (p) { WD.push([p.md_ft, 'Reference depth', p.name || '', null, '']); });
-        if (M.openHole) WD.push([Math.min(s.deepestShoe || 0, M.openHole.td_ft), 'Open hole', _fin(M.openHole.dia_in) ? F.sizeName(M.openHole.dia_in) : '', M.openHole.td_ft, '']);
+        if (M.openHole && (typeof S.openHoleShown !== 'function' || S.openHoleShown(M))) WD.push([Math.min(s.deepestShoe || 0, M.openHole.td_ft), 'Open hole', _fin(M.openHole.dia_in) ? F.sizeName(M.openHole.dia_in) : '', M.openHole.td_ft, '']);
         cas.forEach(function (c) { var d = D.byString[c.id]; c.rows.forEach(function (r, i) { if (!_isPipe(r.kind)) WD.push([d.rows[i].top, r.name, 'on ' + c.name, d.rows[i].bot, r.state || '']); }); });
         M.lines.forEach(function (l) { var p = typeof S.linePath === 'function' ? S.linePath(M, l.id) : null; WD.push([p && _fin(p.top_ft) ? p.top_ft : 0, LK[l.kind] || 'Line', l.name || '', p && _fin(p.end_ft) ? p.end_ft : null, (l.side === 'R' ? 'right side' : 'left side') + ', ' + (l.clamp === 'none' ? 'no protectors' : l.clamp === 'both' ? 'protectors across couplings and at mid-joint' : l.clamp === 'mid' ? 'protectors at mid-joint' : 'protectors across couplings') + (l.ch > 1 ? ', ' + _cnt(l.ch) + ' channels' : '')]); });
         // an inner tool drawn open or closed, or with a label of its own, says so here (its sizes and depths are in the tally)

@@ -623,6 +623,7 @@
         if (P.dc !== 'auto') e.dc = P.dc === 'comma';
         if (_fin(x.start_ft)) e.start_ft = x.start_ft;
         if (P.order) e.order = P.order;
+        if (x.title && !P.unit) e.title = x.title;      // the unit in the lines above the headings, unless the unit was chosen here
         var ts = P.now === 'new' || P.now === 'newcas' ? null : _target(P.api).s;
         if (ts) e.string = ts.name;
         return e;
@@ -643,12 +644,12 @@
         if (off || (R && R.header)) {
             sep = { tab: '\t', semicolon: ';', comma: ',' }[R.delim];
             head = sep ? a[off].split(sep) : []; un = sep && a[off + 1] ? a[off + 1].split(sep) : [];
-            if (un.length > 1 && un.some(function (x) { return x.trim(); }) && un.every(function (x) { var t = x.replace(/[()\[\]]/g, '').trim(); return !t || !!F.unitWord(t) || /^[-\u2014]+$/.test(t); })) {
-                a[off] = head.map(function (x, i) { var t = String(un[i] || '').replace(/[()\[\]]/g, '').trim(); return t && F.unitWord(t) && !/[(\[]/.test(x) ? x.trim() + ' (' + t + ')' : x; }).join(sep);
+            if (un.length > 1 && un.some(function (x) { return x.trim(); }) && un.every(function (x) { return !!C.unitCell(x); }) && un.some(function (x) { return !!C.unitCell(x).unit; })) {
+                a[off] = head.map(function (x, i) { var t = String(un[i] || '').replace(/[()\[\]]/g, '').trim(); return t && (C.unitCell(t) || {}).unit && !C.heading(x).unit ? x.trim() + ' (' + t + ')' : x; }).join(sep);
                 a.splice(off + 1, 1);
             }
         }
-        return { text: a.slice(off).join('\n'), off: off };
+        return { text: a.slice(off).join('\n'), off: off, title: a.slice(0, off).join('\n') };
     }
     function _target(a) {
         var M = a.M(), s = M && a.sid() ? _str(M, a.sid()) : null, sel = a.sel(), i = -1;
@@ -664,6 +665,7 @@
     // the size of most of the pasted pipe, and of a string that is drawn
     function _mainOd(rows) { var p = _pipeOf(rows.map(function (r) { return r.row; }).filter(Boolean)); return p ? p.od_in : null; }
     function _strOd(s) { var p = _S().mainPipe ? _S().mainPipe(s) : s.pipe; return p ? p.od_in : null; }
+    var MAX_END = 60000;      // ft: the deepest depth that can be typed
     var HEAD_MAX = 200;       // ft: a string that hangs this near to the surface hangs in the wellhead and is no liner (plan section 17.8)
     // what the casing rows are: a casing hanger holds a casing; liner pipe, a liner hanger or its top packer, or a deeper top make a liner (type2-4, type2-6)
     function _isLiner(R, start) {
@@ -676,7 +678,7 @@
         // which string: tubing items never replace a casing by default, and without a tubing string they start one; casing items start a casing string
         // unless they have the size of the casing that is chosen (type1-5)
         P.now = '';
-        if (String(P.text).trim()) { R0 = C.readTable(_prep(P.text).text, _env({ aliases: _aliases(P.text) })); mix = _mix(R0); od = _mainOd(R0.rows); }
+        if (String(P.text).trim()) { var p0 = _prep(P.text); R0 = C.readTable(p0.text, _env({ aliases: _aliases(P.text), title: p0.title })); mix = _mix(R0); od = _mainOd(R0.rows); }
         was = t.s ? _strOd(t.s) : null;
         var other = _fin(od) && _fin(was) && Math.abs(od - was) > 0.01;
         mode = !t.s ? (P.mode === 'new' || P.mode === 'newcas' ? P.mode : (mix === 'casing' ? 'newcas' : 'new')) : (P.mode || (mix === 'casing' && (t.s.role !== 'casing' || (t.s.rows.length && other)) ? 'newcas' : '') || (mix === 'tubing' && (t.s.role === 'casing' || !t.M.strings.some(function (s) { return s.role === 'tubing'; })) ? 'new' : 'replace'));
@@ -697,7 +699,7 @@
         var wrong = t.s && (mode === 'replace' || mode === 'below') && mix && (mix === 'tubing' ? t.s.role === 'casing' : t.s.role === 'tubing') && (mode === 'below' || t.s.rows.length > 0) ? (mix === 'tubing' ? 'tubing items' : 'casing items') : '';
         var X = { mode: mode, t: t, mix: mix, wrong: wrong, start: start, od: od, was: was, size: !wrong && mode === 'replace' && other && t.s.rows.length > 0, lin: lin, askTop: ask, far: false, R: null, rows: [], ask: [], open: 0, notes: [], err: null, res: null };
         if (!String(P.text).trim()) return X;
-        var pre = _prep(P.text), txt = pre.text, al = _aliases(txt), R = C.readTable(txt, _env({ aliases: al, start_ft: mode === 'fill' ? null : start })), nolen = false;
+        var pre = _prep(P.text), txt = pre.text, al = _aliases(txt), R = C.readTable(txt, _env({ aliases: al, title: pre.title, start_ft: mode === 'fill' ? null : start })), nolen = false;
         if (mode === 'fill' && !R.rows.length && R.issues.length && R.issues[0].code === 'NO_DEPTH') { nolen = true; R = C.readTable(_withLen(txt, R), _env({ aliases: al })); }
         X.R = R; X.nolen = nolen; X.notes = R.notes.slice(); X.off = pre.off;
         if (from !== null && start > 0) X.notes.push('The first depth of the tally is ' + F.depth(start) + ': the string starts there.');
@@ -727,6 +729,13 @@
         }
         X.res = X.open ? null : _build(X, a);
         if (X.res && !X.res.ok) X.err = X.res.error.text;
+        // deeper than any typed depth can be: the unit or the decimal mark of the numbers is another one (type3-12)
+        else if (X.res && X.res.sid) { var end = S.depths(X.res.M, null).byString[X.res.sid].bot; if (end > MAX_END) X.err = 'The string would end at ' + F.depth(end) + ', deeper than ' + F.depth(MAX_END) + '. Check the decimal mark and the unit of the numbers.'; }
+        // one reference for the tubing and the casing: a tally from the rotary table beside casing drawn from 0 (model3-1)
+        if (mode === 'new' && t.M && start <= HEAD_MAX) {
+            var hd = t.M.strings.filter(function (q) { return q.role === 'casing' && q.rows.length && q.kind !== 'liner' && q.kind !== 'slotted'; }).reduce(function (m, q) { return Math.min(m, q.top_ft); }, Infinity);
+            if (hd <= HEAD_MAX && Math.abs(hd - start) > 1.5) X.notes.push('The casing starts at ' + F.depth(hd) + ' and this string at ' + F.depth(start) + '. Strings that hang in one wellhead start at one depth: set the top of the casing, or the depth reference, if this is a difference of the reference only.');
+        }
         if (ask && !X.open && !_fin(P.top)) { X.res = null; X.err = 'This is a liner, and the tally gives lengths only. Enter the depth of the liner top.'; }
         return X;
     }

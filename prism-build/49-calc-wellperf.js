@@ -777,7 +777,14 @@
         if (t === 'strings') ((cur && cur.well && cur.well.strings) || []).forEach(function (o) {
             if (!o || o.inner !== true) return;
             var hit = rows.filter(function (x) { return x && (x.kind || 'tubing') === 'tubing' && Math.abs(x.od - o.od) < 1e-3 && Math.abs(x.id - o.id) < 1e-3 && (Math.abs(x.topMd - o.topMd) < 0.01 || Math.abs(x.botMd - o.botMd) < 0.01); })[0];
-            if (hit) hit.inner = true;
+            if (!hit) return;
+            // a row that was edited keeps it only while half of its length lies inside the other tubing (WTS_wp_well.innerTubing): below that it is the lower part of the tubing (model3-4)
+            if (!(Math.abs(hit.topMd - o.topMd) < 0.01 && Math.abs(hit.botMd - o.botMd) < 0.01)) {
+                var iv = rows.filter(function (y) { return y !== hit && (y.kind || 'tubing') === 'tubing' && hit.od < y.id; }).map(function (y) { return [Math.max(hit.topMd, y.topMd), Math.min(hit.botMd, y.botMd)]; }).filter(function (v) { return v[1] > v[0]; }).sort(function (p, q) { return p[0] - q[0]; }), end = -Infinity, sum = 0;
+                iv.forEach(function (v) { sum += Math.max(0, v[1] - Math.max(v[0], end)); end = Math.max(end, v[1]); });
+                if (sum < 0.5 * (hit.botMd - hit.topMd)) return;
+            }
+            hit.inner = true;
         });
         var r = Mm.write(patch);
         if (r && !r.ok) _banner('fail', 'The table was not saved: ' + ((r.errors || []).join(' ') || r.code));
