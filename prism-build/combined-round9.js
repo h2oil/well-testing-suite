@@ -11420,7 +11420,7 @@ callouts: [{ sel: '#hist_demo_btn', n: 1 }, { sel: '#hist_root [data-seg="Time r
     "proving": "res-d 491 520 9fd5cf32,view-d 1280 800 66c53102,view-p 780 1688 493db76f",
     "prv": "inlet-d 449 394 c76ae598,load-d 491 341 f6f0f4d8,res-d 449 441 4a49637e,view-d 1280 800 596c7610,view-p 780 1688 9142ceb8",
     "pumpsz": "view-d 1280 800 d55e44c5,view-p 780 1688 645279aa",
-    "releasenotes": "view-d 1280 800 ab7b8165,view-p 780 1688 a37aef37",
+    "releasenotes": "view-d 1280 800 b077ad71,view-p 780 1688 f1c4c5ec",
     "scale": "card-d 431 267 52db40a0,card-p 756 508 32793a29,view-d 1280 800 45f67592,view-p 780 1688 9e133296",
     "scenarios": "fs-1-cushion-d 980 481 7a212886,fs-1-rigup-d 982 525 625e975c,fs-3-rigup-d 982 479 d5f30ae0",
     "schematic": "phone-p 780 1688 e58baf0f,rec-d 982 584 c57183cf,sheet-d 1272 800 eaad26c2,tally-d 675 548 e3a2b678,true-d 675 524 292f7627,view-d 1280 800 48cd9354",
@@ -11444,7 +11444,7 @@ callouts: [{ sel: '#hist_demo_btn', n: 1 }, { sel: '#hist_root [data-seg="Time r
   };
   var M = G.WTS_helpManifest = G.WTS_helpManifest || {};
   M.count = 234;
-  M.bytes = 8511132;   // total size of the image files (the offline download label)
+  M.bytes = 8511144;   // total size of the image files (the offline download label)
   M.data = D;
   M.base = 'help/img/';
   // get(folder, shot, view) → {file, src, w, h, v} or null; view "desktop" | "phone"; base overrides M.base
@@ -12201,7 +12201,7 @@ function wj(id, t, alt, ex, n, click, done, pre, view, sc) {
   o.mask = ['#wp_steps']; o.padTop = 0; if (view) o.view = view; return o;
 }
 var wellperf = {
-  route: 'wellperf', reviewed: 'v5.4', reviewedSrc: '60d91877', units: 'dual',
+  route: 'wellperf', reviewed: 'v6.0', reviewedSrc: '82f42f04', units: 'dual',
   keywords: ['nodal analysis', 'VLP', 'IPR', 'operating point', 'liquid loading', 'deviation survey', 'ESP pump', 'gas-lift design', 'lift curve tables', 'heat-transfer U layers', 'lift screening'],
   purpose: 'Nodal analysis: the rate where the inflow meets the lift through the tubing, choke and flowline to the separator.',
   what: ['The crossing of the inflow (IPR) and the outflow is the operating point. The lift marches on the inclination of each segment: gravity on TVD, friction on MD.',
@@ -12591,7 +12591,7 @@ var schematic = {
       'Select its name in the toolbar: added tools, **Land here** and the tally then belong to this string.',
       'To change it, use **Change Velocity string…** in the + menu. Or type “velocity string to 9000 ft”, or “set velocity string top to 500 ft”: the other end stays.'],
     tips: ['Sending to [[wellperf]]: with a hang-off that seals, the flow goes up this string. Else the page asks: up this string or up the tubing. Coiled tubing for a job is not sent.', 'Coiled tubing sizes are not in the list: type OD and ID.', 'When you remove the tubing, the page asks whether the string inside goes too.'],
-    pitfalls: ['The fit uses pipe bodies and the bores you entered: enter the bore of each valve and nipple.', 'The strength of the strings is not checked.'] },
+    pitfalls: ['The fit uses pipe bodies and the bores you entered: enter the bore of each valve and nipple.', 'The strength is not checked. [[wellperf]] has no gas lift with it.'] },
   { id: 'wp', title: 'Send to Well Performance', what: ['The schematic and the [[wellperf]] model are two records: nothing passes until you select a button.'],
     steps: ['Open the **Well** menu and select **Well Performance model**.', 'Check the pipe table under **To the Well Performance model**; tools are not sent.', 'Select **Send the strings**, then select it again to confirm. Undo here does not bring back the old strings of that model.', '**Import the strings** copies the other way; it asks before it replaces.'],
     pitfalls: ['Sending is refused while that model holds integrity ratings. Clear them in [[integrity]] first.', 'Of two strings side by side, only the deeper one is sent.'] }],
@@ -13874,7 +13874,7 @@ casing: {
 },
 
 integrity: {
-  route: 'integrity', reviewed: 'v5.2', reviewedSrc: '1fa74268', units: 'dual',
+  route: 'integrity', reviewed: 'v6.0', reviewedSrc: '1a62a929', units: 'dual',
   keywords: ['burst', 'collapse', 'triaxial', 'von Mises', 'packer force', 'tubing movement', 'space-out', 'APB', 'MAASP'],
   notDocumented: [{ pattern: '^ig_', why: 'model-backed inputs on tabs ① to ⑤, labelled on the page and in the Notes' }],
   purpose: 'Screening checks of the casing and the test string for the well of [[wellperf]]: load cases, packer forces and annulus pressure.',
