@@ -1124,6 +1124,45 @@ The copied tally and the CSV of every example are read without a question. Tests
 
 **Limits that stay.** No switch in `FEATURES` was needed. A casing programme (one line per string) and two strings in one table are refused; the page says to use Describe it. The meaning of a formation name is not known to the page: a name of ordinary words that is not meant as a name is stored, and the preview shows it. A confirmed assumption is stored as confirmed. A size behind an x ("crossover 3-1/2 x 2-7/8") is refused, before it was dropped after a question.
 
+### 17.10 The gaps that independent generators found in the guard (2026-12-23)
+
+Two generators written separately from the readers found lines and tables stored wrong without a word (1,285 of 30,070 lines, 168 of 3,860 tables). Each class was traced to a part of the well that the guard of 17.9 did not look at. The guard was widened there; most of the changes are rules for a whole class, a few are word lists (joining words, command words, words such as "not run").
+
+| Gap | What closes it |
+|---|---|
+| The ledger looked at numbers and words, never at where a stored **text** ends | `_lgSource` compares every text of the well before and after (names, notes, serials, title block, groups). A text without quote marks that goes on behind a joining word with something that reads as a command, or with a phrase of three words, is a question |
+| The **target** of a line without an item came from the line before | A field whose text names another item is refused. A line that names no string and would work on the string of the line before is asked. An item below the end that the same entry gave its string is refused. An item that lands beside the typed depth, because another tool is there, is asked |
+| A **new item** was only checked against its own depth | One of the same kind that is there already ("the packer at …", a line without a depth), a perforation over another one, and a formation or mark whose name differs by a slip of the pen are asked. An item that is on several strings is asked with "all" and after an entry that added one |
+| A number has a **sign and a neighbour** | "+10 ft" is a distance; "at 7000 ft, 6 ft", "pup joint 10 ft" and a whole number read as a pipe size are asked |
+| List marks were read in two places with two rules | One `LIST_MARK` for the grammar and the ledger, also for several marks |
+| A table column that was **left out** was only asked about when its cells looked like plain numbers | Any column that holds something under a heading that is not known, or without a heading, is asked about with an example of a cell. The known ones that are not needed (drift, torque, TVD …) keep the grey note |
+| A **choice between two columns** was silent | Two lengths, sizes, depths or weights with other values: the used and the left-out one are named. An effective or net length comes before a gross one. The largest OD of a tool is said |
+| A **meaning chosen by hand** could be dropped again | It is used, or the table is refused with the reason (`mineKey`) |
+| The **order of the rows** came from one sign | `_bottomUp` reads the depths, the running total (also one that counts from the lowest line), a true vertical depth, the lines above the headings, the items at both ends and the place of the long pipe. Signs against each other, or none beside a tool on the first line and the long pipe on the last one, are asked |
+| A number in a **name** was read with the decimal mark of the columns | It keeps its own mark. A pipe size that no pipe has is asked |
+| The kind of string was decided from **another reading** than the one that is stored | Both use the text without its title lines, so a kind that is picked counts in both |
+| Tops: several cells of words were **joined** to one name | One cell gives the name; the others are left out and asked about. An age is taken for the name only when nothing else can be, and is asked |
+| One inch mark alone in a cell opened a quoted cell, and the columns behind it moved | A quote mark opens a cell only when one closes it at the end of a cell |
+| Several strings in one table | Asked, except in the file that the page writes itself |
+
+Read now without a question: weights in lbs/ft, lbf/ft, "lb per ft", "kg / m"; inches as "ins"; "millimetres" in a heading; "String component" and "Tubular" for the item; net, section and made-up length; "Depth from" and "Depth to"; an interval with a decimal comma.
+
+**Asked or refused now, and read before.** A pipe size without a unit in front of a tool ("packer 7 at 2300 m"); a cement top without a string when more than one casing could be meant; "the X at D" beside an X that is there (without "the" the line still adds one, as described in the help).
+
+**Measured on the final code**, with seeds not used before. The differences that the judges marked were read by the agent that made the change, not by an independent reviewer; another holdout run by somebody else is still useful.
+
+| Generator | Cases | What the judge still marks as wrong without a question |
+|---|---|---|
+| Independent lines (from 12,000,000) | 60,000 | 40. 22 are "put X at D" beside an X that is there: the line adds another one, as the help says, and nothing is asked. **Open: a decision is needed if "put" shall ask.** One is "jar 4.0 at 1555", where 4.0 is read as the size, with a note only (open). The other 17 are: no change because the well holds the value already, a name with a letter that the generator changed, or "Top Salt fm" stored as "Salt fm" |
+| Independent tables (from 90,000, built page) | 1,000 | 3. In all three the page did ask (the button says "The first line is the top"); the judge does not know that sentence |
+| `_schem-gen-lines.js` (from 12,000,000) | 24,000 | 0 |
+
+`_schem-gen-tables.js` gave 0 in 1,500 cases (from 8,000,000) one step before the last change, which touched typed lines only. Earlier ranges were not clean at the first try: 1,500 tables (from 50,000) showed that a lone inch mark moved columns, and 30,000 lines (from 8,000,000) showed three more forms. They were closed, so small classes that no range has hit yet are possible.
+
+A case that is confirmed although the assumption is false is stored wrong and is not in this table: 139 of the 1,000 independent tables and 485 of the 60,000 independent lines, with a press that names a doubt. The two independent generators are not in the repository. Tests: `schem-closed.test.js` CL9 to CL11.
+
+Limits: a name is not checked for sense ("Top Salt fm" is stored as "Salt fm"). The size in the name of a jar, a motor or a bit is kept as its nominal size, with a note. A misspelt name in quote marks, or a new name with a slip of the pen, is stored as typed.
+
 ## 18. Release 6.0 plan (2026-12-22)
 
 Contract additions for the two views: `M.survey: null | { rows:[{ md_ft, inc_deg, azi_deg }], source:'typed'|'pasted'|'wellperf' }`
