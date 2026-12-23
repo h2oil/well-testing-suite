@@ -159,7 +159,7 @@ const CASES = [
   { id: 'L5-R47', t: 'nipple 10 ft below the last packer', on: 'TWO', m: false, top: [6516] },
   { id: 'L5-R48', t: 'nipple 100 ft above the packer', on: 'DUAL', m: false, err: ['AMBIGUOUS'] },                          // two on the long string
   { id: 'L5-R49', t: 'nipple 100 ft above the second packer', on: 'DUAL', m: false, top: [7898] },
-  { id: 'L5-R50', t: 'pup joint 10 ft below the nipple', on: 'DUAL', m: false, top: [5912] },                            // only on the short string
+  { id: 'L5-R50', t: 'pup joint 10 ft below the nipple, length 10 ft', on: 'DUAL', m: false, top: [5912] },                            // only on the short string
   // ── strings ───────────────────────────────────────────────────────────────────────────────────────────────────────────────────────
   { id: 'L5-S01', t: 'tubing 3-1/2" to 3000 m', on: 'blank', ops: ['stringTo'], a: { size_in: 3.5 }, str: 'sel', bot: 3000, rows: 'tubing' },
   { id: 'L5-S02', t: 'tubing 3-1/2 9.3# L80 to 3000 m', on: 'blank', str: 'sel', bot: 3000,
@@ -513,7 +513,7 @@ const READ = {
     { id: 'L5-O02', text: 'Name\tTop\tBottom\nUpper\t9400\t9600\nLower\t9820\t', env: { metric: false }, tops: [['Upper', 9400, 9600, ''], ['Lower', 9820, null, '']] },
     { id: 'L5-O03', text: 'A 3000 m\nB 3000 m', env: { metric: true }, err: 'OVERLAP' },
     { id: 'L5-O04', text: 'A 3100 m\nB 3000 m', env: { metric: true }, err: 'BAD_ORDER' },
-    { id: 'L5-O05', text: 'Top A, 2500\nTop B: 2600 m', env: { metric: true }, tops: [['Top A', 2500 / FT, null, ''], ['Top B', 2600 / FT, null, '']] },
+    { id: 'L5-O05', text: 'Top A, 2500\nTop B: 2600 m', env: { metric: true }, tops: [['A', 2500 / FT, null, ''], ['B', 2600 / FT, null, '']] },
     { id: 'L5-O06', text: 'Brent 9000 ft', env: { metric: true }, tops: [['Brent', 9000, null, '']] },                                     // a typed unit is honoured
     { id: 'L5-O07', text: '2950\tCap\tshale', env: { metric: true }, tops: [['Cap', 2950 / FT, null, 'shale']] },                          // any order
     { id: 'L5-O08', text: 'A 3000 2900 m', env: { metric: true }, err: 'BAD_ORDER' },

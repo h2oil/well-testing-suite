@@ -1819,6 +1819,8 @@
                 below = clone(host); below.id = _newId(W, 'f'); below.top_ft = x.bot_ft;
                 notes.push({ code: 'SPLIT', text: _clip((host.name || 'The formation') + ' goes on below it, from ' + _d(o, x.bot_ft) + ' to ' + _d(o, host.bot_ft) + '.'), ids: [below.id] });
             }
+            // the outer one is cut off at the new top: said, with the base it had and what the new one took over (type2-8)
+            if (!below) notes.push({ code: 'SPLIT', text: _clip((host.name || 'The formation') + ' now ends at ' + _d(o, x.top_ft) + ' (it was ' + _d(o, host.bot_ft) + ').' + (spec.bot_ft == null && _fin(x.bot_ft) ? ' ' + (x.name || 'The new one') + ' goes on to ' + _d(o, x.bot_ft) + '.' : '')), ids: [host.id] });
             host.bot_ft = x.top_ft; sel.push(host.id);
         }
         W.forms.push(x); if (below) { W.forms.push(below); sel.push(below.id); }
