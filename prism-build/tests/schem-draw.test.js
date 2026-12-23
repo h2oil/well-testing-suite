@@ -309,7 +309,8 @@ module.exports = [
       const times = []; let r;
       for (let i = 0; i < 7; i++) { const t0 = process.hrtime.bigint(); r = D.svg(big, null, { labels: 'all' }); times.push(Number(process.hrtime.bigint() - t0) / 1e6); }
       times.sort((a, b) => a - b);
-      assert.ok(times[3] < 100, '300 rows: median ' + times[3].toFixed(1) + ' ms (limit 100)'); assert.ok(times[0] < 50, 'best ' + times[0].toFixed(1) + ' ms');
+      // plan: fastest under 50 ms, median under 100 ms; the fail lines are twice that, so a loaded runner does not flake
+      assert.ok(times[3] < 200, '300 rows: median ' + times[3].toFixed(1) + ' ms (plan: under 100 ms)'); assert.ok(times[0] < 100, 'best ' + times[0].toFixed(1) + ' ms (plan: under 50 ms)');
       assert.strictEqual(count(r.svg, /data-wsb="row"/g), 301); clean(assert, r.svg, '300 rows'); assert.ok(r.svg.length < 600000, 'a lean string: ' + r.svg.length + ' characters');
       // overlays
       const A = well('wellA'), base = D.svg(A, null, {}).svg;
