@@ -7,7 +7,9 @@
 'use strict';
 
 const B = require('./_schem-inner-base.js');
-const EXP_CHANGED = [];
+// plan section 17.8, model3-3 and model3-6: the lines left out name what is missing (two wells with a conductor that has an OD and no ID), and a tubing
+// without a size is refused instead of left out (P4)
+const EXP_CHANGED = ['sample h8', 'drawing subsea', 'place P4'];
 // SC11B is the one fixture model that nests by the new rule on the pipe alone (a 2-3/8" work string whose tool is wider than the tubing): it gets the
 // question INNER_ASK, a note, and is drawn inside the tubing instead of beside it; nothing else of it changes (plan section 19.16)
 const ASKED = ['svg', 'paper', 'true', 'layout', 'probe', 'checks'].map((m) => 'scenario SC11B: ' + m);

@@ -557,7 +557,7 @@
         // a revision older than the snapshots kept has nothing to compare with
         var pend = last ? diff.n : 0, ref = M.ref.datum + (M.ref.name ? ' (' + M.ref.name + ')' : '');
         return { well: _clean(c.well) || _clean(M.doc.title) || 'Well', c: c, title: _clean(M.doc.title), last: last, revs: revs, pend: pend, next: pend ? _try(function () { return K.S.rev.next(M); }, '') : '',
-            rev: revText(M, c).short, status: pend && (!_clean(M.doc.status) || _clean(M.doc.status) === _clean(last.status)) ? 'Changed, not issued' : _clean(M.doc.status) || (last ? last.status : 'Draft'), date: (last && last.date && !pend) ? last.date : _clean(o.date),
+            rev: revText(M, c).short, status: pend && (!_clean(M.doc.status) || _clean(M.doc.status) === _clean(last.status)) ? 'Not issued' : _clean(M.doc.status) || (last ? last.status : 'Draft'), date: (last && last.date && !pend) ? last.date : _clean(o.date),
             conv: 'Depths are measured depths in ' + K.lu + ' from ' + ref + (_fin(M.ref.elev_ft) ? ', elevation ' + K.F.len(M.ref.elev_ft) : ', elevation not entered') + (K.hasTvd ? '. TVD = true vertical depth from the survey.' : '. No survey: drawn vertical.'), ref: ref };
     }
     function _titleBlock(K, I, x, y, w, h, no, N, uid) {
