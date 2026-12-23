@@ -49,6 +49,8 @@ module.exports = [
     // what is not clear, or cannot be placed, is refused and names the column
     [['Formation\tBase (ft)\nA\t9450', /Base \(ft\).*bottoms/], ['Formation\tTop TVD (ft)\nA\t9450', /true vertical.*no survey/], ['Formation\tTVDSS (ft)\nA\t9450', /below sea level/], ['Formation\tThickness (ft)\nA\t150', /No heading names the top/], ['Name\tDepth (yd)\nA\t9450', /Depth \(yd\).*not one of a depth/], ['Name\tDepth (furlong)\nA\t9450', /No heading names the top/],
      ['Formation\tTop (ft)\tTop (ft)\nA\t9450\t9500', /Two columns/], ['Formation\tTop (ft)\tUnit\nA\t9450\tm', /different units/], ['Formation\tTop\tUnit\nA\t9450\tbar', /not a depth unit/], ['Formation Top Base\nMain sand 2 9450', /part of the name/], ['Formation\tTop (ft)\nA\tabout 9000', /not a depth/]].forEach(([t, re]) => { r = tops(t); assert.ok(!r.ok && re.test(r.issues.map((x) => x.text).join()), t + ' ' + JSON.stringify(r)); });
+    // a column of units without a heading of its own kind; a table with upright lines
+    r = tops('Formation\tTop depth\tu/m\nA\t2880\tm'); assert.ok(r.ok); near(assert, r.tops[0].top_ft, 2880 / FT, 'units'); r = tops('| Formation | Top (ft) |\n|---|---|\n| Dover 2 | 9450 |'); assert.deepStrictEqual([r.tops[0].name, r.tops[0].top_ft], ['Dover 2', 9450]); assert.strictEqual(tops('Dover ........ 9450').tops[0].name, 'Dover');
     // a true vertical depth goes through the survey
     r = tops('Formation\tTVD (ft)\nA\t5000\nB\t6000', { ctx: { tvdAt: (md) => md / 2 } }); assert.ok(r.ok && r.notes.some((x) => /with the survey/.test(x))); near(assert, r.tops[0].top_ft, 10000, 'through the survey', 1e-3);
   } },

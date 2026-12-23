@@ -162,10 +162,10 @@
         if (NAME_DEPTH.test(t) || /(?:^|\s)(?:at|to|from|@)$|^(?:at|to|from|@)(?:\s|$)|(?:^|\s)(?:at|to|from)\s+[-+\u2212]?\d|@\s*\d/i.test(t)) return true;
         if (kind === 'text') return false;
         // a depth anywhere in the name of a layer, with or without a unit: "Dover 9000, Calais" (flow1-1); a word that belongs to the depth behind it (type1-13)
-        if (kind === 'layer' && (/(?:^|[\s(\/,;:])\d{3,}(?:[.,]\d+)*(?=$|[\s),;:\/])/.test(t) || /\s(?:base|bottom|top|tops|about|near|around|approximately|starts?|starting|extends?|extending|begins|ends|goes|runs)$/i.test(t))) return true;
+        if ((kind === 'layer' || kind === 'mark') && (/(?:^|[\s(\/,;:])\d{3,}(?:[.,]\d+)*(?=$|[\s),;:\/])/.test(t) || (kind === 'layer' && /\s(?:base|bottom|top|tops)$/i.test(t)) || /\s(?:about|near|around|approximately|starts?|starting|extends?|extending|begins|ends|goes|runs)$/i.test(t))) return true;
         // a word that only makes sense beside a depth, at the end of the name or after a number of three digits: "Buckeye between 3190 and", "Buckeye below"
         if (/\s(?:and|through|thru|until|till|between|below|above|under|depth|-)$/i.test(t) || /(?:^|\s)\d{3,}(?:[.,]\d+)*\s+(?:and|through|thru|until|till|down|top|base|bottom|-)(?:\s|$)/i.test(t)) return true;
-        return /\s(?:at|to|from)\s/i.test(t) || (kind === 'layer' ? /(?:^|\s)[-+\u2212]?\d[\d.,]*$/ : /(?:^|\s)[-+\u2212]?\d{3,}(?:[.,]\d+)*$/).test(t);
+        return /\s(?:at|to|from)\s/i.test(t) || (kind === 'layer' || kind === 'mark' ? /(?:^|\s)[-+\u2212]?\d[\d.,]*$/ : /(?:^|\s)[-+\u2212]?\d{3,}(?:[.,]\d+)*$/).test(t);
     }
     function _nameErr(t, src, what) {
         var s = _clean(src), at = s.toLowerCase().lastIndexOf(t.toLowerCase()), q = '"' + t.replace(/"/g, '""') + '"', line = at < 0 ? '' : s.slice(0, at) + q + s.slice(at + t.length), out;
@@ -179,7 +179,7 @@
     function _twoLayers(t, s, at, what) {
         if (at < 0 || (what !== 'formation' && what !== 'mark')) return '';
         var m = /^(?:tops?\s*:?\s+)?(.*?[a-z)].*?)\s*[(]?\s*(\d{3,}[\d.,]*?)\s*(m|ft|metres?|meters?|feet)?\s*[),;\/&]*\s*(?:and\s+)?([a-z][^\d]*?)$/i.exec(t), d = /^\s*(?:at|from|@)?\s*(\d[\d.,]*\s*(?:m|ft|metres?|meters?|feet)?)\s*$/i.exec(s.slice(at + t.length));
-        if (!m || !d || /^(?:to|and|base|top|bottom|through|down)\b/i.test(m[4])) return '';
+        if (!m || !d || /^(?:to|and|base|top|bottom|through|down|at|from|between|depth|m|ft|feet|metres?|meters?|md|tvd|')(?=\s|$)/i.test(m[4])) return '';
         var u = m[3] ? '' : (/[a-z]+$/i.exec(d[1].trim()) || [''])[0];
         return ' For two ' + what + 's write: ' + what + ' ' + m[1] + ' at ' + m[2] + (m[3] ? ' ' + m[3] : (u ? ' ' + u : '')) + '; ' + what + ' ' + m[4] + ' at ' + d[1].trim() + '.';
     }
@@ -190,13 +190,13 @@
         var a = c.args || {}, list = [], s = _clean(src);
         function add(t, kind, what) { if (typeof t === 'string' && t !== '') list.push([t, kind, what]); }
         var layer = c.op === 'form' || c.op === 'mark', w0 = NAME_WHAT[c.op] || 'item';
-        if (layer || c.op === 'line' || c.op === 'innerTo') add(a.name, layer ? 'layer' : 'name', w0);
+        if (layer || c.op === 'line' || c.op === 'innerTo') add(a.name, c.op === 'mark' ? 'mark' : (layer ? 'layer' : 'name'), w0);
         if (c.op === 'form' && a.rock && !_rock(a.rock)) add(a.rock, 'text', 'rock type');
         if (c.op === 'group') add(a.tag, 'name', w0);
         if (c.op === 'set' && _own(NAME_FIELDS, a.f)) add(a.v, NAME_FIELDS[a.f], a.f === 'name' ? 'item' : a.word || a.f);
         if (c.op === 'setRef' && a.patch) add(a.patch.name, 'text', w0);
         if (c.op === 'setDoc' && a.patch) Object.keys(a.patch).forEach(function (k) { add(a.patch[k], 'text', 'title block entry'); });
-        (Array.isArray(a.opts) ? a.opts : []).forEach(function (o) { if (_own(NAME_FIELDS, o.f) && !(o.f === 'rock' && _rock(o.v))) add(o.v, layer && o.f === 'name' ? 'layer' : NAME_FIELDS[o.f], o.f === 'name' ? w0 : o.word || o.f); });
+        (Array.isArray(a.opts) ? a.opts : []).forEach(function (o) { if (_own(NAME_FIELDS, o.f) && !(o.f === 'rock' && _rock(o.v))) add(o.v, layer && o.f === 'name' ? (c.op === 'mark' ? 'mark' : 'layer') : NAME_FIELDS[o.f], o.f === 'name' ? w0 : o.word || o.f); });
         for (var i = 0; i < list.length; i++) {
             var t = list[i][0];
             if (s.indexOf('"' + t.replace(/"/g, '""')) !== -1) continue;      // in quote marks
@@ -4338,6 +4338,11 @@
         return { dc: det !== null ? det : app, how: det !== null ? 'detected' : 'setting' };
     }
     function _splitLines(text) { return String(text == null ? '' : text).replace(/^\ufeff/, '').split(/\r?\n/).map(function (l) { return l.replace(ZW, ''); }).filter(function (l) { return l.trim() !== ''; }); }
+    // a table with upright lines between its cells ("| Dover | 9450 |") is one with tabs; the line of dashes under its headings goes
+    function _bars(lines) {
+        if (lines.length < 2 || !lines.every(function (l) { return l.indexOf('|') !== -1; })) return lines;
+        return lines.filter(function (l) { return !/^[\s|:+-]+$/.test(l); }).map(function (l) { return l.replace(/^\s*\|/, '').replace(/\|\s*$/, '').split('|').map(function (c) { return c.trim(); }).join('\t'); });
+    }
     function _cells(line, delim) {
         if (delim === 'space') return line.trim().split(/\s{2,}|\t/).map(function (c) { return c.trim(); });
         var out = [], cur = '', q = false;
@@ -4388,7 +4393,7 @@
     var KM = { cat: 'length', unit: 'km', metric: true, toCanon: function (v) { return v * 1000 / 0.3048; } };
     function _unitOf(text) { var t = String(text || '').trim(); return /^(?:km|kms|kilomet(?:er|re)s?)$/i.test(t) ? KM : (/^(?:#|lbs?)\s*\/\s*(?:ft|foot)$/i.test(t) ? _F().unitWord('lb/ft') : _F().unitWord(t)); }
     function _asLen(w) { return w && w.cat === 'lengthSmall' ? { cat: 'length', unit: w.unit, metric: w.metric, toCanon: function (v) { return w.toCanon(v) / 12; } } : w; }
-    var REF_WORD = /^(?:md|mdrkb|mdbrt|mdkb|tvd|tvdrkb|tvdkb|tvdss|sstvd|tvdmsl|tvdsubsea|subsea|ss|ssl|msl)$/i, REF_GLUED = /^(m|ft)(md|tvd|tvdss|ss)?(?:rkb|kb|rt|brt|bdf|bkb)?$/i;
+    var REF_WORD = /^(?:md|md(?:rkb|rt|brt|kb|df|bdf)|tvd|tvd(?:rkb|rt|brt|kb|df|bdf)|tvdss|sstvd|tvdmsl|tvdsubsea|subsea|ss|ssl|msl)$/i, REF_GLUED = /^(m|ft)(md|tvd|tvdss|ss)?(?:rkb|kb|rt|brt|bdf|bkb)?$/i;
     function _refOf(w) { return /ss|sub|msl/i.test(w) ? 'tvdss' : (/tvd/i.test(w) ? 'tvd' : 'md'); }
     function _hdr(text) {      // a heading → {key, unit:<unit>|null, bad:<a unit that is not known>|null, ref:'md'|'tvd'|'tvdss'|null, words, src}
         var src = String(text || '').trim(), out = { key: null, unit: null, bad: null, ref: null, words: '', src: src }, t = _norm(src), add = [];
@@ -4443,7 +4448,7 @@
         env = _isObj(env) ? env : {};
         var F = _F(), L = _L(), out = { ok: false, rows: [], columns: [], header: false, delim: null, decimalComma: false, dcHow: 'setting', assumed: [], unknown: [], issues: [], check: [], total_ft: 0, notes: [] };
         if (!F || !L) { out.issues.push({ row: 0, code: 'UNKNOWN_VERB', text: 'The tally reader is not ready yet.' }); return out; }
-        var lines = _splitLines(text);
+        var lines = _bars(_splitLines(text));
         if (!lines.length) { out.issues.push({ row: 0, code: 'EMPTY', text: 'Paste a tally: one row per line, cells split by tabs, semicolons, commas or two spaces.' }); return out; }
         if (lines.length > MAX_READ_ROWS) { out.issues.push({ row: 0, code: 'OUT_OF_RANGE', text: 'A tally holds up to ' + MAX_READ_ROWS + ' rows here.' }); return out; }
         var app = F.dc(), delim = _delim(lines, typeof env.dc === 'boolean' ? env.dc : app), table = lines.map(function (l) { return _cells(l, delim); });
@@ -4469,6 +4474,9 @@
         var keyOf = function () { return heads.map(function (h) { return h.key; }); };
         heads.forEach(function (h, j) {
             if (h.key || !h.src) return;
+            // a column of units under any heading is the unit column
+            var uc = body.map(function (r) { return String(r[j] == null ? '' : r[j]).trim(); }).filter(Boolean);
+            if (uc.length && keyOf().indexOf('unit') === -1 && uc.every(function (x) { var w = _asLen(_unitOf(x)); return !!w && w.cat === 'length'; })) { h.key = 'unit'; return; }
             var g = _guessCol(body, j, heads.map(function (x, i) { return i === j ? { key: null } : x; }), mark.dc), have = keyOf();
             // plain numbers under a heading that is not known are not taken for the length: the heading says something this reader does not know
             if (g && g !== 'no' && have.indexOf(g) === -1 && !(g === 'len' && body.some(function (r) { return /^[-+\u2212]?[\d.,]+$/.test(String(r[j] || '').trim()); }))) h.key = g;
@@ -4772,7 +4780,7 @@
         var F = _F(), out = { ok: false, tops: [], issues: [], assumed: null, decimalComma: false, columns: [], notes: [] };
         function no(n, code, t) { out.issues.push({ n: n, code: code, text: _clip(t) }); }
         if (!F) { no(0, 'UNKNOWN_VERB', 'The reader is not ready yet.'); return out; }
-        var lines = _splitLines(text), i, k;
+        var lines = _bars(_splitLines(text)).map(function (l) { return l.replace(/\s*\.{3,}\s*/g, ' '); }), i, k;
         if (!lines.length) { no(0, 'EMPTY', 'Paste the formation tops: one per line, the name and the top depth.'); return out; }
         if (lines.length > 500) { no(0, 'OUT_OF_RANGE', 'Up to 500 formation tops at a time.'); return out; }
         var app = typeof env.dc === 'boolean' ? env.dc : F.dc(), L0 = lines.slice(0, 12), nc = function (l) { return (l.match(/,/g) || []).length; }, delim = null;
@@ -4839,6 +4847,7 @@
             var f = filled(h.j), num = f.filter(function (r) { return isN(r, h.j); }).length;
             // "Top" or "Unit" over names is the column of the names
             if ((h.kind === 'top' || h.kind === 'unit') && f.length && !num && !h.ref && !h.unit && (h.kind === 'top' || !f.every(function (r) { return !!_unitOf(r.cs[h.j]); }))) h.kind = 'name';
+            if ((h.kind === null || h.kind === 'name') && f.length && f.every(function (r) { return !!_unitOf(r.cs[h.j]); })) h.kind = 'unit';
             if (h.kind === null && f.length && !num && !by('name').length) h.kind = 'name';
         });
         var name = by('name')[0], unitC = by('unit')[0], rockC = by('rock')[0], noC = by('no');
