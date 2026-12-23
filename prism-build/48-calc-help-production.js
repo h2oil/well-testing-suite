@@ -478,7 +478,7 @@ var buildup = {
 function rt(n, s) { return { sel: s, n: n, at: 'right' }; }
 function sw(id, view, target, alt, caption, args, more, co, mask) { var o = { id: id, view: view, target: target, alt: alt, caption: caption, setup: [{ action: 'schemWell', args: args }].concat(more || []) }; if (co) o.callouts = co; if (mask) o.mask = mask; return o; }
 var schematic = {
-  route: 'schematic', reviewed: 'v6.0', reviewedSrc: '4d4c0ee9', units: 'dual',
+  route: 'schematic', reviewed: 'v6.0', reviewedSrc: '892a35a5', units: 'dual',
   keywords: ['well schematic', 'wellbore diagram', 'completion', 'casing', 'tubing', 'tally', 'packer', 'nipple', 'test string', 'assembly', 'serial number', 'QR code',
   'velocity string', 'siphon string', 'coiled tubing', 'inner string', 'hang-off'],
   purpose: 'Draws a well to depth from its casing, strings and tools, with a [[glossary#tally|tally]], checks, a drawing sheet and assembly records.',
@@ -533,7 +533,7 @@ var schematic = {
     steps: ['Open the **Well** menu and select **Survey**.', 'Type the stations, select **Paste a survey…** (measured depth, inclination, azimuth), or **Import from Well Performance**.',
       'After a paste select **Put them in the table**; then select **Use this survey**.', { t: 'Select **True**. Editing is the same in both views.', shot: 'true' }] },
   { id: 'checks', title: 'Checks', what: ['**Checks** lists errors ✗, warnings ⚠ and notes: a tool too wide for its casing, no crossover between two pipe sizes, a string below the total depth, a valve without its control line, and others.',
-    'Select the text to go to the row. Some checks have a button that makes the change. **Dismiss** hides a check; it can be brought back.'],
+    'Select the text to go to the row. Some checks have a button that makes the change. **Dismiss** hides a check until its values change.'],
     pitfalls: ['The fit uses the pipe body and the sizes you entered; couplings are not checked. A tool without an OD is not checked.'] },
   { id: 'sheet', title: 'Sheet, exports and revisions', what: ['The sheet has a frame, a title block, the drawing and the tables you tick. Well, field, client and rig come from [[clientinfo]]. **Drawing** chooses the Simple view, the True view or both.',
     'Save it as PDF or PNG, or print it. The **File** menu also has the drawing alone, the tally workbook, CSV, and a schematic file.',

@@ -1008,6 +1008,42 @@ size takes a second press), `schem-review` (RW4: drill pipe reads), `schem-int-w
 **Limits that stay.** Two depths in two cells without headings are read as top and base when the base is not below the next top; a table with TVD and MD in a single row and no headings cannot be told apart, and the dialog says how it was read. A tally of lengths only,
 without a hanger or an end item, says nothing about its order: it is read from the top down. The two-shoe check uses the code `FLOAT_POS`, because the list of codes is frozen for 6.0. The example phrases of the help list stay in metres with their unit written.
 
+**Third pass (2026-12-23): type2-1 to -14, flow2-1 to -10, model2-1 to -7.** Tests: `schem-release3.test.js` RY1 to RY10, and the changed cases in `_schem-l5` (L5-R50, L5-O05), `schem-release2` (RX6), `schem-p3-tally` (TA5) and `schem-inner-wp` (INW1, INW3).
+No fixture that is pinned by a hash changed.
+
+| Finding | What it does now | Test |
+|---|---|---|
+| type2-1 | **A range is a depth.** Two numbers with a dash or a wave between them, and four digits beside a dash, are a question in the name of a formation or a mark ("J-120" stays a name). A line with several formations is answered with one line each, ranges as "from A to B" | RY1 |
+| type2-2, flow2-5, -10 | "ITEM set (landed, located, installed, run, setting) at D" is "ITEM at D". An item is not taken from the cut start of a synonym, or from a synonym without its noun: "Did you mean ...?" ("packer s", "sidetrack"). The start of the item's own name is enough ("sliding"). The same in a tally. "plug at D" below the end of the tubing asks which plug | RY2 |
+| type2-3 | Survey and joint list read a heading with `WTS_schem_cmd.heading` (the reader of the tops and the tally): usft, US ft, ftUS, f, mts, and a reference behind the unit (mBRT, mDF, ftKB, mMDRKB). A unit in brackets that is not known is refused by name. A US survey foot is read as a foot (0.02 ft at 10,000 ft) | RY4 |
+| type2-4, -5, flow2-2 | A new string from a tally starts at the first depth of the tally, and the dialog says so. A casing hanger makes a casing; liner pipe, a liner hanger, or a top below 200 ft makes a liner. "Depth to top", "Top RKB", "Item top", "Start depth" are tops; a column "Depth" is a top or a bottom by the lengths beside it | RY5, RY7 |
+| type2-6 | A liner tally of lengths only: a field **Top of the liner** in the dialog, and no green line before it is filled in | RY7, browser |
+| type2-7 | "Chalk 2 743 m": the question gives the line with 2743 first, then the name in quote marks. In a cell of its own the space is a thousands mark | RY1, RY6 |
+| type2-8 | A formation that is cut off by a new top is named, with the base it had and what the new one took over (note `SPLIT`) | RY3 |
+| type2-9 | Every usual word for the azimuth is read. Of two such columns a corrected one counts before a plain, a grid, a true and a magnetic one; the dialog names both. Columns that are not used are named | RY4 |
+| type2-10 | "set top of the tubing to D" says where the bottom is after the change | RY3 |
+| type2-11 | "pup 6 ft above the packer": is it the length, or the distance? Both lines are given. The same for blast joints and other items named by their length | RY2 |
+| type2-12, model2-7 | Read: a liner "A to B" without "from", "SIZE cemented to D", "TOC SIZE at D", two perforation options, OWC / GOC / KOP, EOT, "top of NAME at D", "shoe of STRING at D". A line is offered only when it reads. The help examples stand between semicolons | RY1, RY3 |
+| type2-13, flow2-8, model2-7 | Total rows are left out and named; quoted cells with commas; "Length each", "Total length"; every usual heading of a joint count; a refusal names the headings that were read | RY5 |
+| type2-14 | "=", "-" and ":" at the end of a typed name are dropped; a word in brackets stays in a pasted name | RY1, RY6 |
+| flow2-1 | Pasted "Top of X" and "Base of X" are the edges of X. A base without its top is a question. "Base X" in a list that has no X stays a name, as does a single "Top X" among plain names. The typed "formation base of X" is a question | RY6 |
+| flow2-3 | Never "✓ No open checks" while an error or a warning is dismissed: page results, exports, Quick Report and the checks list say it in the words of the sheet (`WTS_schem_sheet.ignText`). A dismissal is for the values it was given for: `M.ignore` holds `<key>~<mark>`, the mark a short code of the text of the check in one fixed unit system, without the row number. A key without a mark holds for every value, as before | RY8 |
+| flow2-4 | An own template brings its pipe; the question says "The pipe becomes ...", and the pipe of the string follows | RY9 |
+| flow2-6 | "move / raise / lower the end (bottom, top) of STRING" sets that end. An item that ends a string and is moved up, typed, in the tally or by dragging, takes the end with it (`WTS_schem.moveItem`); `op.moveTo` is unchanged | RY3, RY9 |
+| flow2-7 | "Make the string as the record" keeps the state, label, barrier mark and note of the drawn row, and every field that the record leaves blank | RY9 |
+| flow2-9 | A control line starts where its string hangs, in the results too | RY9 |
+| model2-1 | Sending keeps the roughness of the well model for the pipe of the same kind and size; what cannot be kept is said | RY10 |
+| model2-2 | Every row of a string sent inside another one has `inner: true`. `WTS_wp_well.innerTubing` takes a marked lower size of such a string along; without the mark nothing changes | RY10 |
+| model2-3 | Annulus flow: the strings are sent, and a line says that the inner string is not in the flow path. The code `ANNULUS_PATH` of the fixture is not used any more | RY10, INW3 |
+| model2-4 | Test-string movement: a flow step with an inner string has the warning `INNER_PRESSURE` | RY10 |
+| model2-5 | A second casing typed without a kind: a note says that it is listed as production casing, and how to change it | RY3 |
+| model2-6 | A rock word is the name when no other name is on the line; the depth may stand in front | RY6 |
+
+The checks of a well with 2 x 400 rows were about ten times slower than needed: the bore of a row of the outer string is worked out once per pass now.
+
+**Limits that stay.** Ditto marks, joints under a blank name, "Joint 1, 2, 3" as names and a tally that has only one depth per item still have to be edited by hand (type2-13): the page says which line, and stores nothing. A list of tops with spaces as thousands marks is asked about line by line. Two casings typed without a kind stay
+"production casing" until a kind is given. A dismissed check comes back when the item is renamed, because its text changes.
+
 ## 18. Release 6.0 plan (2026-12-22)
 
 Contract additions for the two views: `M.survey: null | { rows:[{ md_ft, inc_deg, azi_deg }], source:'typed'|'pasted'|'wellperf' }`

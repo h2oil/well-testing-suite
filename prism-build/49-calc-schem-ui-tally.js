@@ -872,7 +872,7 @@
         if (!rows.length) return { ok: false, error: { code: 'NO_ROW', text: 'Every line is left out: there is nothing to add.' } };
         var pipe = _pipeOf(rows), at = 0, mode = 'push';
         if (X.mode === 'new') {
-            r = S.op.addString(M, { role: 'tubing', kind: pipe && /^(dp|drillpipe|dc|ct)/.test(pipe.kind) ? 'work' : 'tubing', pipe: pipe || undefined }, o);
+            r = S.op.addString(M, { role: 'tubing', kind: pipe && /^(dp|drillpipe|dc|ct)/.test(pipe.kind) ? 'work' : 'tubing', pipe: pipe || undefined, top_ft: X.start }, o);
             if (!r.ok) return r;
             M = r.M; sid = r.sel[0];
         } else if (X.mode === 'newcas') {
@@ -925,7 +925,7 @@
             lab('Decimal mark', pick('p.dc', P.dc, [['auto', 'Automatic'], ['point', 'Point: 9.45'], ['comma', 'Comma: 9,45']], { aria: 'Decimal mark of the pasted numbers' })) +
             lab('Numbers without a unit', pick('p.unit', P.unit || (F.metric() ? 'm' : 'ft'), [['m', 'Metres, millimetres'], ['ft', 'Feet, inches']], { aria: 'Unit of numbers without one' })) +
             lab('First line', pick('p.order', P.order, [['', 'Automatic'], ['asis', 'Is the top of the string'], ['turn', 'Is the bottom of the string']], { aria: 'Which end of the string the first line is' })) +
-            (X.askTop ? lab('Top of the liner (' + F.lab('length', 'ft') + ')', cell('p.top', _fin(P.top) ? short(F, P.top, 'length') : '', { num: true, aria: 'Depth of the liner top', ph: unitHint(F, 'length'), err: FP.err['p.top'] })) : '') + '</div>';
+            (X.askTop ? lab('Top of the liner (' + F.lab('length', 'ft') + ')', cell('p.top', _fin(P.top) ? short(F, P.top, 'length') : '', { num: true, aria: 'Depth of the liner top', ph: F.metric() ? '2500' : '8200', err: FP.err['p.top'] })) : '') + '</div>';
         if (X.mode !== 'fill') h += '<div class="wsb-bar" style="margin-top:6px">' + tick('p.join', P.join, 'Single joints of the same pipe become one run with measured joints') + '</div>';
         if (!X.R) return h + '</div>';
         if (!X.R.rows.length) return h + verdict('bad', X.err) + '</div>';

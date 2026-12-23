@@ -3660,6 +3660,9 @@
     EXEC.moveRef = function (X, a) {
         if ((a.refs || []).length !== 1) return X.fail('NO_TARGET', 'Move one thing at a time, with a semicolon between: ' + ((_fin(a.by_ft) || _fin(a.places)) && a.refs.every(function (r) { return !!_refSay(r); }) ? a.refs.map(function (r) { var up = _fin(a.by_ft) ? a.by_ft < 0 : a.places < 0; return 'move ' + _refSay(r) + (up ? ' up ' : ' down ') + (_fin(a.by_ft) ? _plainDepth(X, Math.abs(a.by_ft)) : _plural(Math.abs(a.places), 'row', 'rows')); }).join('; ') : 'move the packer up 1 row; move the nipple up 1 row') + '. Rows next to each other can move together: rows 3-4 up 1 row.');
         if (!_innerMoved(X, a.refs[0])) return false;
+        // the base of a layer that has none yet, and no layer below it: the depth is its base (flow2-1)
+        var rf = a.refs[0], lf = rf.t === 'form' && rf.edge === 'base' && _fin(a.md) ? X.W.forms.filter(function (f) { return String(f.name).toLowerCase() === String(rf.name).toLowerCase(); }) : [];
+        if (lf.length === 1 && _formBase(X.W, lf[0]) === null) { X.say('do', _clip('Set the base of ' + lf[0].name + ' to ' + X.F.depth(a.md) + '. Its top stays at ' + X.F.depth(lf[0].top_ft) + '.')); return X.run(X.S.op.updateForm(X.W, lf[0].id, { bot_ft: a.md })); }
         var R = _resolve(X, a.refs[0], { rows: true, many: _fin(a.places) });
         if (R && R.casing) return _moveEnd(X, R, a, a.refs[0].t);
         if (R && (R.kind === 'perfs' || R.kind === 'plugs' || (R.kind === 'depth' && R.obj))) return _moveObj(X, R, a);
