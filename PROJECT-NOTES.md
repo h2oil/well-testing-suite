@@ -41,8 +41,10 @@ change, no DB migration.
   - An offshore well without a water depth has no seabed. A long well can still end with a sheet of notes only. The PDF holds pictures (no text search).
   - Not run on WebKit or on a device. Owner sign-off pending: the raised help caps.
 - Gates (last run on the release tree, all pass): rebuild-check, build-user-guide / publish-site / help-shots --check (234 pictures, 8,512,198 bytes),
-  perf-budget, wts-calc-golden --check, smoke 386, help-content / -page / -guide-sync / -course, ios-native, ios-app-3d-layout, v5-names, all schem-* tests
-  on the built page. The other counts: CLAUDE.md, Cumulative stats. perf-budget baseline recorded again in its own commit (the module adds ≈ 2.4 MB to the page).
+  perf-budget, wts-calc-golden --check, smoke 386, help-content / -page / -guide-sync / -course, ios-native, ios-app-3d-layout, v5-names, and every
+  other test file on the built page, one process per file (help-shots.test.js itself not run: its check was run alone). Only times were missed, never a
+  number: the fail lines of TV12, DR9, the speed case of schem-l3a-parts and HF10 (hydr-flow; 5.6.8 misses it on the same machine) are now twice the
+  budget of their plan. The other counts: CLAUDE.md, Cumulative stats. perf-budget baseline recorded again in its own commit (the module adds ≈ 2.4 MB to the page).
 
 ## 2026-12-14 — v5.6.8 "Gas rate in scf/d" (both platforms)
 
