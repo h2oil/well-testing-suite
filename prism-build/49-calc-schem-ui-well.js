@@ -513,7 +513,7 @@
             _ctl(F, 'ref.elev_ft', { label: 'Its elevation above sea level', ty: 'elev', ph: 'blank' }, r.elev_ft) + _ctl(F, 'ref.gl_ft', { label: r.offshore ? 'Seabed elevation' : 'Ground level', ty: 'elev', ph: 'blank' }, r.gl_ft) + (r.offshore ? _ctl(F, 'ref.water_ft', { label: 'Water depth', ty: 'depth', ph: 'blank' }, r.water_ft) : '') + '</div>' +
             '<div class="wsb-bar" style="margin-top:8px">' + K().tick('ref.offshore', r.offshore, 'Offshore well') + '</div>' + _errs('ref.');
         if (_fin(r.elev_ft) && r.offshore && _fin(r.water_ft)) h += K().verdict('note', 'The seabed is ' + F.len(r.elev_ft + r.water_ft) + ' below the reference.');
-        else if (_fin(r.elev_ft) && _fin(r.gl_ft)) h += K().verdict('note', 'Ground level is ' + F.len(r.elev_ft - r.gl_ft) + (r.elev_ft >= r.gl_ft ? ' below' : ' above') + ' the reference.');
+        else if (_fin(r.elev_ft) && _fin(r.gl_ft)) h += K().verdict(r.elev_ft >= r.gl_ft || !/^(?:RKB|KB|DF)$/.test(r.datum) ? 'note' : 'warn', 'Ground level is ' + F.len(r.elev_ft - r.gl_ft) + (r.elev_ft >= r.gl_ft ? ' below' : ' above') + ' the reference.');
         return h + _problems(a, 'ref');
     }
     var SURF = [['', 'None drawn'], ['tree', 'Production tree'], ['flowhead', 'Flowhead'], ['bop', 'Blowout preventer stack'], ['subsea', 'Subsea tree']];
@@ -663,7 +663,7 @@
                 rest = rest.slice(q + 1);
             }
         }
-        if (body.length > 1 && body.every(function (l) { return l.indexOf('|') !== -1; })) {      // cells between upright lines
+        if (KT.bars(body) !== body) {      // cells between upright lines; titles above them stay as they are
             var bl = KT.bars(body), nb = lines;
             if (bl.bad) { out.issues.push(KT.barBad({ at: lines[bl.bad.at].n - 1, l: bl.bad.l, n: bl.bad.n, want: bl.bad.want })); return out; }
             lines = bl.map(function (t, i) { return { n: bl.at ? nb[bl.at[i]].n : nb[i].n, t: t }; });
@@ -798,6 +798,17 @@
         else if (heads && data.length && Math.max(col.md, col.inc) >= wide && d !== 'space') out.issues.push('The headings give ' + heads + ' columns and the lines have ' + wide + ' values: the columns cannot be told apart.');
         if (out.issues.length) return out;                 // no rows: numbers under the wrong heading must not reach the table
         var cellU = null, tv = [], marked = [];
+        // a column that says of each station if it counts (Use, Valid, OK, QC, Status): when its cells are not all the same, the station that differs is named
+        if (heads) hdT.forEach(function (x, q) {
+            if (q === col.md || q === col.inc || q === col.azi || q === col.tvd || !/\b(?:use|used|usable|valid|ok|okay|qc|qa|status|accept|accepted|good|pass|passed|flag|quality|include|included|active|approved|reject|rejected|bad)\b/i.test(String(x).replace(/[^a-z]+/ig, ' '))) return;
+            var NO = /^(?:no|n|not .*|non.*|f|false|0|x|-+|fail.*|rej.*|bad|off|out|)$/, cl = data.map(function (r) { return { md: String(r.c[col.md] == null ? '' : r.c[col.md]).trim(), v: String(r.c[q] == null ? '' : r.c[q]).trim(), n: r.n }; }).filter(function (r) { return /\d/.test(r.md); }), by = {};
+            cl.forEach(function (r) { var k9 = r.v.toLowerCase(); (by[k9] = by[k9] || []).push(r); });
+            var ks9 = Object.keys(by).sort(function (a, b) { return NO.test(a) - NO.test(b) || by[b].length - by[a].length; }), odd9 = ks9.length > 1 ? cl.filter(function (r) { return r.v.toLowerCase() !== ks9[0]; }) : (ks9.length && ks9[0] !== '' && NO.test(ks9[0]) ? cl : []);
+            if (!odd9.length) return;
+            odd9.sort(function (a, b) { return (a.v === '') - (b.v === ''); });      // a word says more than an empty cell
+            var w9 = odd9[0].v === '' ? 'nothing' : '\u201c' + odd9[0].v.slice(0, 30) + '\u201d';
+            sureOf('use' + (q + 1), 'The column \u201c' + String(x).slice(0, 30) + '\u201d says ' + w9 + ' for the station at ' + odd9[0].md + (odd9.length > 1 ? ' (' + odd9.length + ' stations like it or without a word)' : '') + (ks9.length > 1 ? ', where the others say ' + (ks9[0] === '' ? 'nothing' : '\u201c' + cl.filter(function (r) { return r.v.toLowerCase() === ks9[0]; })[0].v.slice(0, 30) + '\u201d') : '') + '. Every station is taken. Take out the lines of stations that do not count.', 'every station counts');
+        });
         cells.forEach(function (r) {
             // a station that its own line calls bad, rejected or not used
             if (heads) r.c.forEach(function (x, q) { var bw = q === col.md || q === col.inc || q === col.azi || q === col.tvd ? null : (KT.notRun.exec(x) || /\b(?:fail|failed|poor|suspect|doubtful|not ok|nok|no good|ignored?|unreliable|out of spec|interference)\b/i.exec(x)); if (bw && _fin(num(String(r.c[col.md] || '').replace(/\s*(?:m|ft)$/i, '')))) marked.push([String(r.c[col.md]).trim(), String(x).trim()]); });

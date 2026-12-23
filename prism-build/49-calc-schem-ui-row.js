@@ -525,7 +525,7 @@
         if (J.lens_ft.some(function (x) { return x > LIMIT.jt_ft; })) return _bad(a, t, 'A joint is longer than ' + F.len(LIMIT.jt_ft) + ': check the unit.');
         // what was taken for granted is asked once, in words: the same button confirms it (rule R-CLOSED, plan section 17.9)
         var ds = J.doubts || [], jk = I.f.obj.id + '|' + ds.map(function (d) { return d.text; }).join('|') + '|' + txt;
-        if (ds.length && P0.jsure !== jk) { P0.jsure = jk; el.textContent = _jsay(ds); return _bad(a, t, J.lens_ft.length + ' joints, ' + F.len(J.total_ft) + ' in all. ' + ds.map(function (d) { return d.text; }).join(' ') + ' If this is right, press the button again: "' + _jsay(ds) + '".'); }
+        if (ds.length && P0.jsure !== jk) { P0.jsure = jk; el.textContent = _jsay(ds); return _bad(a, t, _pl(F, J.lens_ft.length, 'joint', 'joints') + ', ' + F.len(J.total_ft) + ' in all. ' + (J.notes || []).filter(function (n) { return /\b(?:was|were) left out\b/.test(n); }).concat(ds.map(function (d) { return d.text; })).join(' ') + ' If this is right, press the button again: "' + _jsay(ds) + '".'); }
         P0.jsure = ''; el.textContent = JOINTS_BTN;
         var r = _S().op.updateRow(I.M, I.f.sid, I.f.obj.id, { lens_ft: J.lens_ft }, { fmt: F });
         if (!r.ok) return _bad(a, t, r.error.text);

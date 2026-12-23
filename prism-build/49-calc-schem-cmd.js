@@ -775,6 +775,13 @@
         var rest = (size !== null ? sz.rest : words).join(' ').replace(/\s+string$/i, '').trim();
         return { t: 'string', size_in: size, text: rest };
     }
+    var SURF_REF = /^(?:(?:the\s+)?(?:ground|earth|land|well|natural)\s+)?(?:surface|ground|ground\s?level|grade|gl|well\s?head|sea\s?bed|sea\s?floor|mud\s?line|(?:mean\s+)?sea\s?level|msl|rkb|kb|df|brt|rt|(?:rotary|kelly)(?:\s+(?:table|bushing))?|(?:rig|drill)\s?floor|top of (?:the\s+)?well)$/;
+    function _surfRef(t, env) {
+        var m = /(?:^|\s)(\d[\d.,]*\s*(?:m|ft|feet|foot|metres?|meters?|')?)\s+(?:(?:right|just)\s+)?(?:below|under|beneath)\s/i.exec(_typed), d = m ? m[1].trim() : (_metric(env) ? '1500 m' : '5000 ft'), e = _err('AMBIGUOUS', 'A distance from ' + (/^(?:the|rkb|kb|df|brt|rt|gl|msl|top)\b/i.test(t) ? '' : 'the ') + t.slice(0, 30) + ' is not read here: every depth counts from the depth reference of the well. Write the depth itself, for example: packer at ' + d + '.');
+        // no distance in the line: the surface itself was named
+        if (!/\s(?:above|below|under|over|beneath)\s/i.test(' ' + _typed + ' ')) e = _err('UNKNOWN_ITEM', _q(t) + ' is no item of a string. What stands at the surface is chosen under Well, Surface equipment.');
+        e.err.keep = true; return e;
+    }
     function _refParse(text, env, noForm) {
         var t = _clean(text), lc, m, all = false;
         t = t.replace(/^(?:the|a|an)\s+/i, '');
@@ -782,6 +789,8 @@
         if ((m = /^(?:all|every|each)\s+(?:of\s+)?(?:the\s+)?(.+)$/i.exec(t))) { all = true; t = m[1]; }
         lc = t.toLowerCase();
         if (!t) return _err('NO_TARGET', 'Say which row or depth, for example: row 3, the packer, the top perforation.');
+        // the surface is no item of the drawing: never a part of the name of one ("Subsurface valve")
+        if (SURF_REF.test(lc) && !_modelStrings(env).some(function (x) { return String(x.name || '').toLowerCase() === lc || (x.rows || []).some(function (r) { return String(r.name || '').toLowerCase() === lc; }); })) return _surfRef(t, env);
         if ((m = /^rows?\s+(.+?)(?:\s+(?:of|on|in)\s+(.+))?$/i.exec(t)) && /^[\d\s,&-]|^\d/.test(m[1])) {
             var rl = _rowList(m[1]); if (rl.err) return rl;
             var sr = m[2] ? _strRef(m[2], env) : null; if (sr && sr.err) return sr;
@@ -898,6 +907,14 @@
         return null;
     }
     var TEXT_LEAD = /^(?:(?:it|this|that)\s+(?:is|to|as|be)|it|is|as)\s+(?=\S)/i;
+    // the words in front of a text that belong to the command: only right behind the field word (link = to, as, is or = ended the command already), never a word with a capital
+    // letter in a line that has small letters, and not "as" in "as built", "as run"
+    var AS_TEXT = /^as\s+(?:per|is|was|built|run|ran|found|left|drawn|drilled|planned|designed|completed|installed|fitted|set|landed|pulled|recovered|received|delivered|supplied|ordered|specified|spec|required|requested|agreed|approved|noted|marked|measured|tallied|logged|shown|seen|expected|new|needed|before|above|below|of|at|on|in|for|from|the|a|an|good|soon|well|much|long|far|if|it|they|there|we)\b/i;
+    function _textLead(raw, t, note, link) {
+        var re = note ? /^(?:that|is|as)\s+(?=\S)/i : TEXT_LEAD, m = re.exec(t), caps = !/[a-z]/.test(_typed || raw);
+        if (link || /^\s*"/.test(raw) || !m || AS_TEXT.test(t) || (/^[A-Z]/.test(m[0]) && !caps)) return t;
+        return note && /^as/i.test(m[0]) ? null : t.slice(m[0].length);
+    }
     var STATES = { open: 'open', opened: 'open', closed: 'closed', close: 'closed', shut: 'closed', set: 'set', unset: 'unset', live: 'live', dummy: 'dummy' };
     var BARRIER = { primary: 'P', p: 'P', secondary: 'S', s: 'S', none: '', no: '', off: '' };
     var PSTATUS = { open: 'open', squeezed: 'squeezed', squeeze: 'squeezed', planned: 'planned', plan: 'planned' };
@@ -905,7 +922,7 @@
     var CLAMPS = { cross: 'cross', 'cross-coupling': 'cross', 'cross coupling': 'cross', coupling: 'cross', mid: 'mid', 'mid-joint': 'mid', 'mid joint': 'mid', both: 'both', none: 'none', no: 'none' };
     var SURF_WORD = /^(?:(?:at|to|is)\s+)?(?:the\s+)?(?:surface|ground(?:\s+level)?|seabed|mud\s?line)$/i;
     // a field value, read by the field's type at parse time → {v, assumed, approx, note} | {err}
-    function _value(f, type, raw, env, word) {
+    function _value(f, type, raw, env, word, link) {
         var t = _unq(raw), lc = t.toLowerCase(), r;
         if (t === '' && type !== 'text') return _err('BAD_NUMBER', 'Say the value of the ' + f + ', for example: ' + (_exValue(f, env) || f + ' 10') + '.');
         switch (type) {
@@ -918,11 +935,12 @@
             case 'toc': if (SURF_WORD.test(t)) return { v: 0, surf: true }; r = _depth1(t.replace(/^(?:at|to|is)\s+/i, ''), env); if (r.err) return r; return { v: r.md, assumed: r.assumed };
             case 'text': {
                 // "name it Alpha", "label is HX", "note that it leaks": those words belong to the command, not to the text
-                if (!/^\s*"/.test(raw)) t = t.replace(f === 'note' ? /^(?:that|is|as)\s+(?=\S)/i : TEXT_LEAD, '');
+                var tl = _textLead(raw, t, f === 'note', link); if (tl === null) { var te = _err('AMBIGUOUS', 'Does the note start with the word "as"? Put the note in quote marks: note "' + t.slice(0, 60).replace(/"/g, '') + '".'); te.err.keep = true; return te; }
+                t = tl;
                 // "set note of the packer to none": the word, or an empty field?
                 if (!/^\s*"/.test(raw) && /^(?:none|blank|empty|nothing|nil|null|n\/a|unknown)$/i.test(t)) return _err('AMBIGUOUS', 'Is ' + _q(t) + ' the text, or is the field to be empty? To empty it write two quote marks: "". To store the word put it in quote marks: "' + t + '".');
                 // "note at 5000 ft: scale": a text at a depth is a mark
-                if (f === 'note' && !/^\s*"/.test(raw) && /^(?:(?:at|from|near|@)\s*)?\d[\d.,]*\s*(?:m|ft|feet|metres?|meters?|')\b/i.test(t)) { var ne = _err('AMBIGUOUS', 'A note belongs to an item, and this one starts with a depth. For a text at a depth write a mark, for example: mark Scale' + _exAt(env) + '. If the depth is a part of the note, put the note in quote marks.'); ne.err.keep = true; return ne; }
+                if (f === 'note' && !/^\s*"/.test(raw) && /^(?:(?:(?:at|from|near|@)\s*)?\d[\d.,]*\s*(?:(?:m|ft|feet|metres?|meters?)\b|')|(?:at|from|near|@)\s*(?:(?:about|approx\.?|around|md|depth)\s+)*\d|\d[\d.,]*\s*:)/i.test(t)) { var ne = _err('AMBIGUOUS', 'A note belongs to an item, and this one starts with a depth. For a text at a depth write a mark, for example: mark Scale' + _exAt(env) + '. If the depth is a part of the note, put the note in quote marks.'); ne.err.keep = true; return ne; }
                 var cap = f === 'note' ? 500 : 120; if (t.length > cap) return _err('OUT_OF_RANGE', _q(t.slice(0, 40)) + ' … is ' + t.length + ' characters long, and this text holds up to ' + cap + '. Make it shorter.');
                 return { v: t };
             }
@@ -1936,7 +1954,7 @@
         var nm = /^(?:re)?name\s+((?:the|row|rows|packer|string)\s.+?|\S.*?)\s+(?:to|as)\s+(.+)$/i.exec(s);      // "rename REF to NAME", "name REF as NAME"
         if (nm && (/^rename\s/i.test(s) || /^(?:the|row)\s/i.test(nm[1]))) {
             var nr = _refs(nm[1], env); if (nr.err) return nr;
-            var nv = _value('name', 'text', nm[2], env); if (nv.err) return nv;
+            var nv = _value('name', 'text', nm[2], env, null, true); if (nv.err) return nv;
             return _cmd('set', { refs: nr.refs, f: 'name', v: nv.v, word: 'name' });
         }
         if (/^rename\s/i.test(s)) return _err('NO_TARGET', 'Say which and the new name with "to": rename the packer to Test packer.');
@@ -1949,7 +1967,7 @@
         else if (/^of\s/i.test(rest)) return _err('NO_TARGET', 'Say the new value with "to": set ' + fa.word + ' of row 2 to …');
         else val = rest;
         if (!verb && !ref && val === '') return null;
-        var v = _value(fa.f, fa.type, val, env, fa.word);
+        var v = _value(fa.f, fa.type, val, env, fa.word, !!mm);
         // without a verb, a value that does not read and does not start with a number is not a setter ("pressure gauge at 2400 ft")
         if (v.err && !v.err.keep && !verb && !ref && !/^[-+\u2212]?[\d.,]/.test(_unq(val))) return null;
         if (v.err) return v;
@@ -2506,6 +2524,8 @@
                 var pre = w.slice(i0, i).join(' '), hit = _best(_find(pre)).filter(function (h) { return h.how !== 'fuzzy' || pre.length >= 5; }), cd = _byCode(X, pre), own = [];
                 (X.W.strings || []).forEach(function (z) { if (_matchRows(X, z, pre).rows.length) own.push(z); });
                 var other = cd ? kinds.indexOf(cd.s.rows[cd.i].kind) === -1 : (hit.length && !hit.some(function (h) { return kinds.indexOf(h.key) !== -1; })) || (own.length && !own.some(function (z) { return _matchRows(X, z, pre).rows.some(function (q) { return kinds.indexOf(z.rows[q].kind) !== -1; }); })) || /^(?:tubing|casing|liner|string)$/i.test(pre);
+                if (/^(?:As|Is|It)$/.test(pre) && /[a-z]/.test(s.replace(a.v, ''))) continue;      // a name with capitals: "As Run Packer"
+                if (other && /^(?:as|is|it|this|that)$/i.test(pre)) return no('Does the ' + (a.word || a.f) + ' start with the word "' + _norm(a.v).split(' ')[0] + '"? If it does, put the text in quote marks: "' + _norm(a.v).replace(/"/g, '') + '".');
                 if (other) return no('Does ' + _q(pre) + ' say which item is meant? ' + (chg[0] ? _q((X.S.find(W0, chg[0].obj.id) || chg[0]).obj.name || chg[0].type, 40) + ' is selected. ' : '') + 'Write: set ' + (a.word || a.f) + ' of the ' + pre + ' to ' + w.slice(i).join(' ') + '. If it is a part of the text, put the text in quote marks.');
             }
         }
@@ -2566,7 +2586,7 @@
         for (i = 0; i < names.length; i++) {
             var nm = _norm(names[i].v).toLowerCase(), q = low.lastIndexOf('"' + nm.replace(/"/g, '""') + '"'), tail;
             if (q !== -1) { s = s.slice(0, q) + ' '.repeat(nm.length + 2) + s.slice(q + nm.length + 2); low = s.toLowerCase(); continue; }
-            if (names[i].f === 'name' && (tail = /\b(?:called|named|,\s*name|rename\s.*?\s(?:to|as)|call\s+the\s+\S+)\s+("?)(\S.*)$/i.exec(s)) && !tail[1] && tail[2].replace(TEXT_LEAD, '').toLowerCase().split(/,|\sat\s\d/)[0].trim().indexOf(nm) > 0) return no('Is the name ' + _q(tail[2].split(/,/)[0].trim()) + ', or ' + _q(names[i].v) + '? Put it in quote marks.');
+            if (names[i].f === 'name' && (tail = /\b(?:called|named|,\s*name|rename\s.*?\s(?:to|as)|call\s+the\s+\S+)\s+("?)(\S.*)$/i.exec(s)) && !tail[1] && (tail[2].toLowerCase().indexOf(nm) === 0 ? tail[2] : tail[2].replace(TEXT_LEAD, '')).toLowerCase().split(/,|\sat\s\d/)[0].trim().indexOf(nm) > 0) return no('Is the name ' + _q(tail[2].split(/,/)[0].trim()) + ', or ' + _q(names[i].v) + '? Put it in quote marks.');
             q = low.lastIndexOf(nm); var en = X.L.entry(a.key || ''); if (q === -1 && en && nm.indexOf(en.name.toLowerCase()) !== -1 && (' ' + nm + ' ').replace(' ' + en.name.toLowerCase() + ' ', ' ').split(' ').every(function (w) { return !w || (' ' + low.replace(/[,;:()#]/g, ' ') + ' ').indexOf(' ' + w + ' ') !== -1; })) {
                 nm.split(' ').forEach(function (w) { if (!/\d/.test(w)) return; var p1 = (' ' + low + ' ').search(new RegExp('[\\s#]' + _rx(w) + '(?=[\\s,;:)])')); if (p1 !== -1) { s = s.slice(0, p1) + ' '.repeat(w.length) + s.slice(p1 + w.length); low = s.toLowerCase(); } });
                 continue;
@@ -2778,6 +2798,7 @@
         X.sel = function () { return sel; };
         X.setSel = function (ids) { sel = ids.slice(); };
         var first = '', i;
+        X.cmds = cmds;
         for (i = 0; i < cmds.length; i++) {
             var c = cmds[i], a = _isObj(c.args) ? c.args : {}, before = lines.length, b0 = _bottoms(X), r0 = _reach(X), w0 = X.W;
             X.n0 = lines.length; X.i = i; X.src = typeof c.src === 'string' ? c.src : '';
@@ -2806,6 +2827,8 @@
         if (!errors.length) { var ou = Object.keys(X.lgU.u), un = (cmds.length > 1 ? X.lgU.none : '') || (X.lines.some(function (l) { return /^No unit was given: the .* is read in (?:feet|metres)\.$/.test(l.text); }) ? X.lgU.none || String(cmds[0].src || '') : ''); if (un && ou.length === 1 && ou[0] !== (_metric(env) ? 'm' : 'ft')) fail('BAD_UNIT', 'Some depths or lengths of this entry are in ' + _unitName(ou[0]) + ' and others have no unit' + (cmds.length > 1 ? ', for example in ' + _q(un, 60) : '') + '. Write the unit behind each depth and length.', 0); }
         if (errors.length) return done(false);
         W = X.W;
+        // the floor of a rig stands above the ground
+        if (cmds.some(function (q) { return q.op === 'setRef'; }) && _isObj(W.ref) && !W.ref.offshore && /^(?:RKB|KB|DF)$/.test(W.ref.datum) && _fin(W.ref.elev_ft) && _fin(W.ref.gl_ft) && W.ref.elev_ft < W.ref.gl_ft - EPS) X.ask('The ' + W.ref.datum + ' (' + F.len(W.ref.elev_ft) + ' above sea level) is ' + F.len(W.ref.gl_ft - W.ref.elev_ft) + ' below the ground level (' + F.len(W.ref.gl_ft) + '). Is that right? Press Enter again to go ahead.');
         if (X.page) {
             if (cmds.length > 1 && X.page !== 'select') { fail('UNKNOWN_VERB', 'A view or zoom command is typed on its own, not together with other commands.', 0); return done(false); }
             if (X.page === 'select' && cmds.length > 1) X.page = null;
@@ -3829,6 +3852,7 @@
     }
     // cement to surface on this string: never above the surface, and never above the string itself
     function _surfToc(X, top, name) {
+        X.surfUsed = true;
         var g = _surfDepth(X.W), v = Math.max(g, _fin(top) ? top : 0);
         if (v > EPS) X.say('note', 'Cement to surface ends at ' + (v > g + EPS ? 'the top of ' + name : (X.W.ref && (X.W.ref.offshore || X.W.ref.water_ft > 0) ? 'the seabed' : 'ground level')) + ', ' + X.F.depth(v) + '.');
         return v;
@@ -3838,7 +3862,7 @@
             var o = opts[i];
             if (o.f === 'name') { sp.name = String(o.v).slice(0, 80); continue; }
             if (o.f === 'hole') { sp.hole_in = o.v; continue; }
-            if (o.f === 'toc') { sp.toc_ft = o.surf ? _surfDepth(X.W) : o.v; sp.surf = !!o.surf; continue; }
+            if (o.f === 'toc') { sp.toc_ft = o.surf ? _surfDepth(X.W) : o.v; sp.surf = !!o.surf; if (o.surf) X.surfUsed = true; continue; }
             if (o.f === 'top') { sp.top_ft = o.v; continue; }
             if (o.f === 'od' || o.f === 'size') { pipe.od_in = o.v; continue; }
             if (o.f === 'id') { pipe.id_in = o.v; continue; }
@@ -4676,7 +4700,10 @@
     EXEC.setRef = function (X, a) {
         var p = a.patch || {}, F = X.F, out = [];
         if (_fin(a.overGl_ft)) {
-            var gl0 = X.W.ref && _fin(X.W.ref.gl_ft) ? X.W.ref.gl_ft : null;
+            var gl0 = X.W.ref && _fin(X.W.ref.gl_ft) ? X.W.ref.gl_ft : null, gl1 = null;
+            // a ground level that stands behind it in the same entry: which of the two is meant is not guessed
+            (X.cmds || []).slice(X.i + 1).forEach(function (q) { if (q.op === 'setRef' && _isObj(q.args) && _isObj(q.args.patch) && _fin(q.args.patch.gl_ft)) gl1 = q.args.patch.gl_ft; });
+            if (gl1 !== null && !(gl0 !== null && Math.abs(gl1 - gl0) < 1e-6)) return X.fail('AMBIGUOUS', 'The ground level stands behind the datum in this entry, and the datum is counted from it. Give the ground level first: ground level ' + _plainDepth(X, gl1) + '; datum ' + (p.datum ? p.datum.toLowerCase() : 'rkb') + ' ' + _plainDepth(X, a.overGl_ft) + ' above ground level.');
             if (gl0 === null) return X.fail('BAD_UNIT', 'The datum is stored as its height above sea level, and the ground level of this well is not known. Give the ground level first, for example: ' + (_metric(X.env) ? 'ground level 12 m; datum rkb ' : 'ground level 40 ft; datum rkb ') + _plainDepth(X, a.overGl_ft) + ' above ground level.');
             p = Object.assign({}, p, { elev_ft: gl0 + a.overGl_ft }); X.say('note', F.len(a.overGl_ft) + ' above the ground level (' + F.len(gl0) + ') is ' + F.len(p.elev_ft) + ' above sea level.');
         }
@@ -4687,7 +4714,9 @@
         if (_own(p, 'offshore')) out.push(p.offshore ? 'offshore' : 'onshore');
         if (_own(p, 'name')) out.push('datum name ' + _q(p.name));
         X.say('do', 'Well data: ' + out.join(', ') + '.');
-        return X.run(X.S.op.setRef(X.W, p));
+        var s0 = _surfDepth(X.W); if (!X.run(X.S.op.setRef(X.W, p))) return false;
+        if (X.surfUsed && Math.abs(_surfDepth(X.W) - s0) > EPS) return X.fail('AMBIGUOUS', 'A line above this one takes cement to the surface, and that depth changes with these well data. Write the lines of the ground level, the datum and the water depth first.');
+        return true;
     };
     EXEC.setDoc = function (X, a) {
         var p = {}, SAYS = { no: 'drawing number', by: 'drawn by', chk: 'checked by', app: 'approved by', title: 'title', status: 'status' };
@@ -5127,8 +5156,10 @@
     // a table with upright lines between its cells ("| Dover | 9450 |") is one with tabs; the line of dashes under its headings goes
     // The first and the last upright line are the edges of the table only when every line has them. Else one at the start of a row stands behind an empty first cell. A row with another number of cells than the headings is named (r.bad), never shifted
     function _bars(lines) {
-        if (lines.length < 2 || !lines.every(function (l) { return l.indexOf('|') !== -1; })) return lines;
-        var keep = lines.map(function (l, i) { return { l: l, i: i }; }).filter(function (x) { return !/^[\s|:+-]+$/.test(x.l); }); if (!keep.length) return lines;
+        // titles above the table have no upright line: they stay as they are
+        var t0 = 0; while (t0 < lines.length && lines[t0].indexOf('|') === -1 && _above(lines[t0])) t0++;
+        if (lines.length - t0 < 2 || !lines.slice(t0).every(function (l) { return l.indexOf('|') !== -1 || /^[\s:+=_-]*$/.test(l); })) return lines;
+        var keep = lines.map(function (l, i) { return { l: l, i: i }; }).slice(t0).filter(function (x) { return !/^[\s|:+=_-]+$/.test(x.l); }); if (!keep.length) return lines;
         var lead = keep.every(function (x) { return /^\s*\|/.test(x.l); }), end = keep.every(function (x) { return /\|\s*$/.test(x.l); }), bad = null, n = 0;
         var out = keep.map(function (x, k) {
             var t = x.l; if (lead) t = t.replace(/^\s*\|/, ''); if (end) t = t.replace(/\|\s*$/, '');
@@ -5136,8 +5167,8 @@
             if (c.length !== n && !bad) bad = { at: x.i, l: x.l.trim(), n: c.length, want: n };
             return c.join('\t');
         });
-        if (bad) out.bad = bad;
-        out.at = keep.map(function (x) { return x.i; });
+        out = Object.assign(lines.slice(0, t0).concat(out), bad ? { bad: bad } : {});
+        out.at = lines.slice(0, t0).map(function (x, i) { return i; }).concat(keep.map(function (x) { return x.i; }));
         return out;
     }
     function _barBad(b) { return 'Line ' + (b.at + 1) + ' (' + _q(b.l, 50) + ') has ' + _plural(b.n, 'cell', 'cells') + ', and the headings have ' + b.want + ', so it is not clear which value belongs under which heading. Put the same number of upright lines in every line, also for an empty cell.'; }
@@ -5283,14 +5314,20 @@
         k = Object.keys(got);
         return k.length > 1 ? { two: true } : (k.length ? { unit: got[k[0]] } : null);
     }
-    // a column that numbers the lines goes up or down by one, or by one step ("10, 20, 30"), with small gaps. "225, 1" under No is how many joints there are → the first
-    // two values that say so | null. Letters beside a number (12A) say nothing
-    function _bareNos(vals) {
-        var v = vals.map(function (x) { return String(x == null ? '' : x).trim(); }).filter(function (x) { return x !== ''; }), n = v.map(function (x) { return /^#?\s*\d{1,5}[.)]?$/.test(x) ? +x.replace(/\D/g, '') : NaN; });
-        if (!v.length || !n.every(_fin)) return null;
-        if (n.length === 1) return n[0] > 1 ? [v[0], ''] : null;
-        var d = n.slice(1).map(function (x, i) { return x - n[i]; }), s = d[0] < 0 ? -1 : 1, step = Math.min.apply(null, d.map(function (x) { return Math.abs(x); }));
-        if (step > 0 && d.every(function (x) { return x * s > 0 && Math.abs(x) <= 5 * step; }) && (step <= 4 || n.every(function (x) { return x % step === 0; }))) return null;
+    // a column that numbers the lines goes up by one, or by one step ("10, 20, 30"); four lines or more may have small gaps. Going down it ends at the last line: 3, 2, 1. "225, 1",
+    // "5, 1" or "225 jts" under No is how many joints there are → the first two values that say so | null. Letters beside a number (12A) say nothing.
+    // single[i] = line i is one joint length of pipe: in two or three lines its number has to be its place. each = every line is one joint anyway, so a longer list may go down to any number
+    var JT_COUNT = /^\W*\d{1,5}\s*(?:x\s*)?(?:jts?|jnts?|joints?|pcs?|pieces?|ea|each|lengths?|singles?|stands?|stds?)\b/i;
+    function _bareNos(vals, single, each) {
+        var at = [], v = vals.map(function (x) { return String(x == null ? '' : x).trim(); }).filter(function (x, i) { if (x !== '') at.push(i); return x !== ''; }), n = v.map(function (x) { return /^#?\s*\d{1,5}[.)]?$/.test(x) ? +x.replace(/\D/g, '') : NaN; }), L = v.length;
+        var cw = v.filter(function (x) { return JT_COUNT.test(x); })[0]; if (cw) return [cw, ''];
+        if (!L || !n.every(_fin)) return null;
+        if (L === 1) return n[0] > 1 ? [v[0], ''] : null;
+        var d = n.slice(1).map(function (x, i) { return x - n[i]; }), s = d[0] < 0 ? -1 : 1, step = Math.min.apply(null, d.map(function (x) { return Math.abs(x); })), even = step > 0 && d.every(function (x) { return x === s * step; });
+        var ok = s > 0 ? (L >= 4 ? step > 0 && d.every(function (x) { return x > 0 && x <= 5 * step; }) && (step <= 4 || n.every(function (x) { return x % step === 0; })) : (even && (step === 1 || (L === 3 && n[0] === step))) || (L === 3 && step === 1 && d.every(function (x) { return x > 0 && x <= 2; })))
+                       : even && ((n[L - 1] === step && (step === 1 || L >= 3)) || (!!each && step === 1 && L >= 4));
+        if (ok && L <= 3 && single) { var bad = -1; n.forEach(function (x, i) { if (bad < 0 && single[at[i]] && x > 1 && x !== at[i] + 1) bad = i; }); if (bad >= 0) return [v[bad], '']; }
+        if (ok) return null;
         var j = 0; d.some(function (x, i) { if (!(x * s > 0) || Math.abs(x) > 5) { j = i; return true; } return false; });
         return [v[j], v[j + 1]];
     }
@@ -5726,7 +5763,8 @@
         // "No" over 225 and 1: how many joints there are, or a number of the line?
         heads.forEach(function (h, j) {
             if (h.key !== 'no' || h.mine) return;
-            var bn = _bareNos(body.map(function (r, q) { return keep !== null && String(r[sj] || '').trim() !== keep ? '' : SUM_ROW.test(String(r[used.indexOf('name')] || '')) ? '' : r[j]; }));
+            var bn = _bareNos(body.map(function (r, q) { return keep !== null && String(r[sj] || '').trim() !== keep ? '' : SUM_ROW.test(String(r[used.indexOf('name')] || '')) ? '' : r[j]; }),
+                body.map(function (r) { var R = out.rows.filter(function (x) { return x.cells0 === r; })[0], e = R && R.kind ? L.entry(R.kind) : null; return !!e && !!e.pipe && _fin(R.len_ft) && R.len_ft > 2 && R.len_ft <= 55; }));
             if (bn) _doubt(out, 'no' + (j + 1), 'The column ' + _q(h.src || String(j + 1), 30) + ' holds ' + bn.filter(Boolean).map(function (x) { return _q(x, 12); }).join(' and ') + '. It is taken for a number of the line and is not used. If it says how many joints or pieces there are, choose Joints for it above, and check if the length is that of one joint.', 'the column ' + _q(h.src || String(j + 1), 30) + ' only numbers the lines');
         });
         if (gs.length) _doubt(out, 'cols', hasHeader ? 'The heading ' + gs.map(function (h) { return _q(h.src || 'without words'); }).join(', ') + ' is not known: what the column holds was taken from its cells.' : 'There is no line of headings: what each column holds was taken from its cells.', hasHeader ? 'the columns are as shown' : 'the columns are as shown');
@@ -6331,18 +6369,23 @@
                 tbl.forEach(function (r, q) { r.forEach(function (x, j) { var m = j === lj ? null : NOT_RUN.exec(x); if (m && !nrJ) nrJ = [q + 1, x]; }); });
                 if (jh.length > 1) out.notes.push(_clip('The lengths are the column ' + _q(lh[0].src) + '. Left out: ' + jh.filter(function (h) { return h !== lh[0]; }).map(function (h) { return _q(h.src || 'a column without a heading', 24); }).join(', ') + '.'));
                 // a line whose number is a word: an average or a longest one is no joint, any other word is asked
-                var gone = [], word = null, AVG = /^\W*(?:avg|aver(?:age)?|mean|median|max(?:imum)?|min(?:imum)?|longest|shortest|std(?:\s?dev)?|deviation|range|sum|total)\b/i, JTW = /^\W*(?:(?:(?:pup|blast|marker|landing|tubing|tbg|casing|csg|liner|drill ?pipe|pipe|single|perforated|short|long)\s*)*(?:joints?|jts?|jnts?|pups?|pipe|tubing|tbg|casing|csg|liner|no|nr)?\.?\s*(?:no\.?\s*)?#?\s*[a-z]?-?\d*\s*[a-z]?|[a-z]?[-\s]?\d+[-\s]?[a-z]?)\W*$/i;
+                var gone = [], word = null; var AVG = /^\W*(?:avg|aver(?:age)?|mean|median|max(?:imum)?|min(?:imum)?|longest|shortest|std(?:\s?dev)?|deviation|range|sum|total)\b/i, AVG1 = /^\W*(?:avg|average|mean|median|max(?:imum)?|min(?:imum)?|longest|shortest|std(?:\s?dev)?|deviation|sum|(?:sub|grand)?[\s-]*total)(?:\s+(?:of\s+.*|joint|joints|jts?|length|len|joint length|m|ft))?\W*$/i, JTW = /^\W*(?:(?:(?:pup|blast|marker|landing|tubing|tbg|casing|csg|liner|drill ?pipe|pipe|single|perforated|short|long)\s*)*(?:joints?|jts?|jnts?|pups?|pipe|tubing|tbg|casing|csg|liner|no|nr)?\.?\s*(?:no\.?\s*)?#?\s*[a-z]?-?\d*\s*[a-z]?|[a-z]?[-\s]?\d+[-\s]?[a-z]?)\W*$/i;
+                // the word counts where the joint number or the name stands (or in the first cell, when no column is known for that): "Range 2" or "Min wall" in a remark is a word about a joint
+                var nj = jh.map(function (h, j) { return j !== lj && /^(?:no|name)$/.test(h.key || '') ? j : -1; }).filter(function (j) { return j !== -1; }), avQ = null; if (!nj.length && lj !== 0 && jh[0].key !== 'note' && !/\b(?:run|status|state|condition|remarks?|comments?|notes?|wear|wall|range)\b/.test(jh[0].words)) nj = [0];
                 tbl = tbl.filter(function (r, q) {
-                    var w9 = r.map(function (x, j) { return j !== lj && /[a-z]{2}/i.test(x) ? x : ''; }).filter(Boolean), av = w9.filter(function (x) { return AVG.test(x); })[0];
-                    if (av && !r.some(function (x, j) { return jh[j].key === 'no' && /^\d+$/.test(String(x).trim()); })) { gone.push(av); return false; }
+                    var lab = nj.map(function (j) { return String(r[j] || '').trim(); }).filter(Boolean), av = lab.filter(function (x) { return AVG.test(x); })[0];
+                    if (av && !lab.some(function (x) { return /\d/.test(x) && JTW.test(x); })) { gone.push(av); return false; }
+                    // "Average" alone in another column of a line that has no joint number: a joint, or a value of the list? Asked
+                    if (!av && !avQ && !lab.length) r.forEach(function (x, j) { if (!avQ && j !== lj && AVG1.test(x)) avQ = [q + 1, x]; });
                     r.forEach(function (x, j) { if (!word && j !== lj && /^(?:no|name)$/.test(jh[j].key || '') && /[a-z]{2}/i.test(x) && !_unitCell(x) && !JTW.test(x)) word = [q + 1, x]; });
                     return true;
                 });
                 if (gone.length) out.notes.push(_clip((gone.length === 1 ? 'The line ' : 'The lines ') + gone.slice(0, 5).map(function (x) { return _q(x, 20); }).join(', ') + (gone.length === 1 ? ' was' : ' were') + ' left out: ' + (gone.length === 1 ? 'it is' : 'they are') + ' no joint.'));
+                if (avQ) _doubt(out, 'avg', 'Line ' + avQ[0] + ' says ' + _q(avQ[1], 40) + ' and has no joint number. It is counted as a joint. Take the line out when it only gives a value of the whole list.', 'line ' + avQ[0] + ' is a joint of this run');
                 if (word && !(nrJ && nrJ[1] === word[1])) _doubt(out, 'word', 'Line ' + word[0] + ' says ' + _q(word[1], 40) + ' where the joint number stands, and it is counted as a joint. Take out the lines that are no joints of this run.', _q(word[1], 24) + ' is a joint of this run');
-                jh.forEach(function (h, j) { var bn = h.key === 'no' && !/\b(?:jt|jnt|joint)\b/.test(h.words) ? _bareNos(tbl.map(function (r) { return /[a-z]/i.test(r[j] || '') ? '' : r[j]; })) : null; if (bn) _doubt(out, 'no' + j, 'The column ' + _q(h.src, 30) + ' holds ' + bn.filter(Boolean).map(function (x) { return _q(x, 12); }).join(' and ') + ', and each line is counted as one joint. If it says how many joints there are, write each joint on its own line.', 'each line is one joint'); });
+                jh.forEach(function (h, j) { var bn = h.key === 'no' && !/\b(?:jt|jnt|joint)\b/.test(h.words) ? _bareNos(tbl.map(function (r) { return /[a-z]/i.test(r[j] || '') && !JT_COUNT.test(r[j]) ? '' : r[j]; }), null, true) : null; if (bn) _doubt(out, 'no' + j, 'The column ' + _q(h.src, 30) + ' holds ' + bn.filter(Boolean).map(function (x) { return _q(x, 12); }).join(' and ') + ', and each line is counted as one joint. If it says how many joints there are, write each joint on its own line.', 'each line is one joint'); });
                 if (nrJ) _doubt(out, 'notrun', 'Line ' + nrJ[0] + ' says ' + _q(nrJ[1], 40) + ', and its joint is counted. Take out the lines of joints that are not in the well.', 'every joint is in the well');
-                odd.slice(0, 3).forEach(function (h, k) { _doubt(out, 'cols' + (k || ''), 'The column ' + (h.src ? _q(h.src) : jh.indexOf(h) + 1 + ' (no heading)') + ' was left out. It holds, for example, ' + _q(JF(h), 30) + '. Every joint of the list is counted.', 'the column ' + (h.src ? _q(h.src, 30) : jh.indexOf(h) + 1) + ' is not needed'); });
+                odd.slice(0, 3).forEach(function (h, k) { _doubt(out, 'cols' + (k || ''), 'The column ' + (h.src ? _q(h.src) : jh.indexOf(h) + 1 + ' (no heading)') + ' was left out. It holds, for example, ' + _q(JF(h), 30) + '.' + (gone.length || sum ? '' : ' Every joint of the list is counted.'), 'the column ' + (h.src ? _q(h.src, 30) : jh.indexOf(h) + 1) + ' is not needed'); });
                 lines = [lh[0].src].concat(tbl.map(function (r) { return r[lj] || ''; }).filter(function (x) { return x !== '' && !/^[-\u2013\u2014]+$/.test(x); }));
                 if (lines.length > 1 && !/\d/.test(lines[1])) { var ju = _unitCell(lines[1]); if (ju && ju.unit) { lines = [lines[0] + (lh[0].unit ? '' : ' (' + ju.unit.unit + ')')].concat(lines.slice(2)); } }
                 if (tbl.length && lines.length - 1 < tbl.filter(function (r) { return r.some(function (x) { return /\d/.test(x); }); }).length) { out.issues.push({ at: 1, code: 'BAD_NUMBER', text: 'Some lines have no length under ' + _q(lh[0].src) + '.' }); return out; }

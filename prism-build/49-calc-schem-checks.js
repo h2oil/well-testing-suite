@@ -32,7 +32,7 @@
 //   (a fix that asks a distance: with the default distance). TOO_WIDE: a row's OD against the tightest bore from its string's top down to
 //   it (drift, else ID; the open hole size below the shoe). The dual checks run on a pair of inner strings side by side: a long or a short
 //   string with another inner string that is not a work string (two plain tubing strings, or a work string, may run one inside the other).
-//   REF_MISSING: the elevation of the datum (and the water depth offshore) is not entered. INFO_MISSING: title, drawing number, drawn by.
+//   REF_MISSING: the elevation of the datum (and the water depth offshore) is not entered, or RKB, KB or DF lies below the ground level on land (key ground). INFO_MISSING: title, drawing number, drawn by.
 //   Feed-throughs: a row "seals" the annulus when its symbol is in the packer family, a tubing hanger or an annular valve, or its entry
 //   lists the field pen; pen holds the count as its leading number (blank = 0; text without a number = not known, no check). The items
 //   that start a string (a hanger at its top) are where a line leaves the well: passed, never a feed-through to count. HANGER_NOT_TOP is not
@@ -631,6 +631,8 @@
         if (!_fin(ref.elev_ft)) miss.push('the elevation of ' + (ref.datum || 'the datum'));
         if (ref.offshore === true && !_fin(ref.water_ft)) miss.push('the water depth');
         if (miss.length) add('REF_MISSING', { keys: [], rows: [], text: 'The depth reference is not complete: ' + miss.join(' and ') + ' is not entered.' });
+        // the floor of a rig stands above the ground: a datum below it is two numbers that do not belong together
+        if (ref.offshore !== true && !(ref.water_ft > 0) && /^(?:RKB|KB|DF)$/.test(ref.datum) && _fin(ref.elev_ft) && _fin(ref.gl_ft) && ref.elev_ft < ref.gl_ft - 1e-6) add('REF_MISSING', { keys: ['ground'], rows: [], text: 'The depth reference does not fit the ground level: ' + ref.datum + ' (' + _len(F, ref.elev_ft) + ') is ' + _len(F, ref.gl_ft - ref.elev_ft) + ' below the ground (' + _len(F, ref.gl_ft) + '). Check both elevations.' });
         var doc = _isObj(M.doc) ? M.doc : {}, dm = [];
         if (!_text(doc.title, 120)) dm.push('title'); if (!_text(doc.no, 120)) dm.push('drawing number'); if (!_text(doc.by, 120)) dm.push('drawn by');
         if (dm.length) add('INFO_MISSING', { keys: [], rows: [], text: 'Drawing information not entered: ' + dm.join(', ') + '.' });

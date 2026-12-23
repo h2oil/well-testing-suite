@@ -1225,6 +1225,24 @@ Each cause is closed in the general guard, and the forms are read where there is
 
 The two repo generators have the new forms now (ends beside something, the datum above the ground, a size alone; upright lines without outer edges). Tests: `schem-closed2.test.js` HO1 to HO9.
 
+### 17.13 The last check of round 8 and what closes it (2026-12-23)
+
+Eight findings of the check after 17.12; two of them were faults of the fixes there (recheck-1 and recheck-5).
+
+| Finding | Now |
+|---|---|
+| recheck-1: a joint with the remark "Range 2", "Min wall" or "average wear" was dropped | Average, Max, Range and the like count only in the column of the joint number or the name (the first cell when there is none), never in a remark; a cell with a joint label is a joint. "Average" or "Total" alone in a remark, without a joint number, is asked. The message names the lines that are left out, and says "Every joint of the list is counted" only when it is true |
+| recheck-2: "5000 ft below the surface" was measured from the subsurface valve | The surface, the ground, the wellhead, the seabed, sea level, the rig floor and the datums are fixed words (`SURF_REF`), never a part of the name of an item. A distance from them is refused with the depth to write |
+| recheck-3: "No" with 5 and 1, 2 and 1, or "225 jts" taken for line numbers | A cell with jts, joints, pcs or ea is a count: asked. Numbers that go down are line numbers only when they end at 1 on the last line. In lists of two or three lines a pipe line with one joint length (2 to 55 ft) and a number that is not its place is asked |
+| recheck-4: the datum above the ground with the ground level behind it | Refused, with the two lines in the right order, when that ground level is another one than the well has. The same for well data behind "cemented to surface" that move that depth. RKB, KB or DF below the ground level on land is asked, and stays an open check (`REF_MISSING`, key `ground`) |
+| recheck-5: "As Built Packer" became "Built Packer" | The words it, is and as are taken off only right behind the field word, not behind to, as, is or =; not when they have a capital letter in a line with small letters; and not in "as built", "as run", "as per" and the like. "note as leaking" is asked |
+| recheck-6 | "note at 5000: scale", "note near 5000 scale" and "note 855: scale" are refused like the line with a unit |
+| recheck-7 | `kit.bars` leaves title lines above a table with upright lines as they are, in all four readers |
+| recheck-8 | Survey: a column headed Use, Valid, OK, QC, Status, Flag or the like whose cells are not all the same, or all say no, is asked, with the station that differs |
+
+Lane case `L5-I04` ("ground level 12 m" on a well whose RKB is 9 m above sea level) has `ask` now. Tests: `schem-closed2.test.js` HO10 to HO14.
+Measured before and after with the repo generators: 8,000 lines (seeds from 1 and from 90000001) the same counts, 0 silent; 500 tables (seeds from 700001): 383 right, 80 refused, 37 warned before, 388, 74 and 38 now, 0 silent in both (the six tables read now have a title line above upright lines). The new forms were typed by the agent that made the change, not by an independent reviewer.
+
 ## 18. Release 6.0 plan (2026-12-22)
 
 Contract additions for the two views: `M.survey: null | { rows:[{ md_ft, inc_deg, azi_deg }], source:'typed'|'pasted'|'wellperf' }`
