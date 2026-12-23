@@ -219,10 +219,11 @@
     }
     function _histHtml(api) {
         var M = api.M(), ui = api.ui, S = _S(), F = api.fmt, D = G.WTS_schem_sheet.changes(M, _client()), h = '', last = M.revs[M.revs.length - 1];
+        function LI(i) { return '<li>' + ui.esc(G.WTS_schem_sheet.changeText(i, F)) + '</li>'; }
         if (M.revs.length) h += ui.table(['Rev', 'Date', 'Status', 'Description', 'By', ''], M.revs.slice().reverse().map(function (r) { return [r.rev, r.date || '\u2014', r.status || '', r.desc || '', r.by || '', { html: r.snap ? ui.btn(V.back && V.back.M === M && V.back.rev === r.rev ? 'Press again to replace the drawing' : 'Bring back', 'sh-restore', { v: r.rev, aria: 'Bring back the schematic of revision ' + r.rev }) : '' }]; }));
         if (last && !last.snap) h += '<div class="wsb-hint">Only the last ' + S.rev.SNAP_KEEP + ' revisions can be brought back.</div>';
         if (last) h += '<div class="wsb-cap">' + (D.n ? ui.esc(F.fmt(D.n, 0, 0) + (D.n === 1 ? ' change' : ' changes') + ' since revision ' + D.since + ':') : 'No change since revision ' + ui.esc(last.rev) + '.') + '</div>';
-        if (D.n) h += '<ul class="wsh-c">' + D.items.slice(0, 12).map(function (i) { return '<li>' + ui.esc(G.WTS_schem_sheet.changeText(i, F)) + '</li>'; }).join('') + (D.items.length > 12 ? '<li>and ' + F.fmt(D.items.length - 12, 0, 0) + ' more</li>' : '') + '</ul>';
+        if (D.n) h += '<ul class="wsh-c">' + D.items.slice(0, 12).map(LI).join('') + '</ul>' + (D.items.length > 12 ? '<details class="wsh-more"><summary>Show all: ' + F.fmt(D.items.length - 12, 0, 0) + ' more</summary><ul class="wsh-c">' + D.items.slice(12).map(LI).join('') + '</ul></details>' : '');
         return h;
     }
     function _formHtml(api) {

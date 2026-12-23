@@ -230,6 +230,8 @@
         });
         _arr(d.notes).forEach(function (x, i) { kv('Drawing note ' + (i + 1), x); });
         if (revs.length) { info.push([]); info.push(['Revision', 'Date', 'Status', 'Description', 'By'].map(function (x) { return { v: x, s: 'header' }; })); revs.forEach(function (r) { info.push([r.rev, r.date || null, r.status || null, r.desc || null, r.by || null]); }); }
+        var CH = rt.n ? _try(function () { return G.WTS_schem_sheet.changes(M, c); }, null) : null;
+        if (CH && CH.items.length) { info.push([]); info.push([{ v: 'Changes since revision ' + CH.since, s: 'header' }]); CH.items.forEach(function (i) { info.push([G.WTS_schem_sheet.changeText(i, F)]); }); }
         info.push([]); info.push(['Lengths marked "placeholder" stand in until the real length is entered. Weights, volumes, fits and protector counts are screening values, not a design check.']);
         var sheets = [sheet(t.tally, 'No rows yet.'), sheet(t.casing, 'No casing strings yet.'), sheet(t.lines, 'No lines or cables.'), sheet(t.perfs, 'No perforations.'), sheet(t.forms, 'No formations.'),
             { name: 'Checks', rows: crow, cols: [12, 100, 22], freeze: { rows: 1 }, print: { landscape: true, titleRows: 1 } }, { name: 'Information', rows: info, cols: [44, 34, 14, 40, 16] }];

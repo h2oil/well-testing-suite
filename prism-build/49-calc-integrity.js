@@ -311,7 +311,8 @@
         var first = gov[0];
         if (first) h += _rrow('Governing check', _esc(CASE_LAB[first.c.id]) + ', ' + KIND_LAB[first.g.kind] + ' at ' + _u(first.g.md, 'length', 0) + ' ' + _esc(_lab('length', 'ft')) + ' MD' + (first.g.sf == null ? ' — ' + (first.g.kind === 'collapse' ? 'collapse rating' : first.g.kind === 'burst' ? 'burst rating or grade' : 'grade') + ' needed' : ', SF ' + _fmt(first.g.sf, 3)));
         h += '<div>' + (L.verdict === 'fail' ? '✗ at least one load case is below its design factor' : L.verdict === 'needsRating' ? '⚠ ' + _esc(_needText(L) || 'a rating is needed') + ' — those checks are open, never passed' : '✓ every load case is within its design factors') + ' (' + SCREEN + ').</div>';
-        (L.warnings || []).filter(function (w) { return w.code !== 'AXIAL_AS_LANDED'; }).slice(0, 6).forEach(function (w) { h += '<div>' + (/^⚠/.test(w.msg) ? '' : 'ℹ ') + _esc(w.msg) + '</div>'; });
+        var wn = (L.warnings || []).filter(function (w) { return w.code !== 'AXIAL_AS_LANDED'; });
+        wn.slice(0, wn.some(function (w) { return w.code === 'INNER_STRING'; }) ? 7 : 6).forEach(function (w) { h += '<div>' + (/^⚠/.test(w.msg) ? '' : 'ℹ ') + _esc(w.msg) + '</div>'; });
         return h + _inputsUsed(L) + '</div>';
     }
     // the inputs behind the results, whatever tab is open (the report walker skips hidden input panes; 5.2 review fix)

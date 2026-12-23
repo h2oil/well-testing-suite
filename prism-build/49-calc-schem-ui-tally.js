@@ -606,7 +606,7 @@
 
     // ── paste a tally ──────────────────────────────────────────────────────────────────────────────────────
     function _bag() { return Object.create(null); }          // keyed by pasted text: a name such as "constructor" must not hit a built-in property
-    var P = { text: '', mode: '', dc: 'auto', unit: '', alias: _bag(), open: '', skip: _bag(), join: true, keep: true, root: null, sid: null, after: null };
+    var P = { text: '', mode: '', dc: 'auto', unit: '', alias: _bag(), open: '', skip: _bag(), order: '', join: true, keep: true, root: null, sid: null, after: null };
     var SAMPLE_FT = 'Item\tOD\tID\tLength (ft)\nTubing 3-1/2" 9.3#\t3.5\t2.992\t6200\nLanding nipple\t4.5\t2.81\t1.4';
     var SAMPLE_M = 'Item\tOD (mm)\tID (mm)\tLength (m)\nTubing 3-1/2" 9.3#\t88.9\t76\t1890\nLanding nipple\t114.3\t71.4\t0.42';
     var SINGLE_MAX = 55;      // ft: the longest row that is taken as one joint; a longer row is a run and says nothing about the joint length
@@ -622,7 +622,8 @@
         var F = P.api.fmt, e = { metric: P.unit ? P.unit === 'm' : F.metric(), fmt: F, aliases: x.aliases };
         if (P.dc !== 'auto') e.dc = P.dc === 'comma';
         if (_fin(x.start_ft)) e.start_ft = x.start_ft;
-        var ts = P.now === 'new' ? null : _target(P.api).s;
+        if (P.order) e.order = P.order;
+        var ts = P.now === 'new' || P.now === 'newcas' ? null : _target(P.api).s;
         if (ts) e.string = ts.name;
         return e;
     }
@@ -660,19 +661,27 @@
         ((R && R.rows) || []).forEach(function (r) { var e = _entry(r.kind || (r.candidates || [])[0]), q = e && Array.isArray(e.roles) ? e.roles : []; if (q.length === 1 && n[q[0]] !== undefined) n[q[0]]++; else if (!e && /\b(?:tubing|tbg)\b/i.test(r.name)) n.tubing++; });
         return n.tubing > n.casing ? 'tubing' : (n.casing > n.tubing ? 'casing' : null);
     }
+    // the size of most of the pasted pipe, and of a string that is drawn
+    function _mainOd(rows) { var p = _pipeOf(rows.map(function (r) { return r.row; }).filter(Boolean)); return p ? p.od_in : null; }
+    function _strOd(s) { var p = _S().mainPipe ? _S().mainPipe(s) : s.pipe; return p ? p.od_in : null; }
     function _paste() {
-        var a = P.api, t = _target(a), C = _C(), S = _S(), F = a.fmt, mix = null, mode;
-        // which string: tubing items never replace a casing by default, and without a tubing string they start one
+        var a = P.api, t = _target(a), C = _C(), S = _S(), F = a.fmt, mix = null, mode, od = null, was = null, R0 = null;
+        // which string: tubing items never replace a casing by default, and without a tubing string they start one; casing items start a casing string
+        // unless they have the size of the casing that is chosen (type1-5)
         P.now = '';
-        if (t.s && String(P.text).trim()) mix = _mix(C.readTable(_prep(P.text).text, _env({ aliases: _aliases(P.text) })));
-        mode = !t.s ? 'new' : (P.mode || (mix === 'tubing' && (t.s.role === 'casing' || !t.M.strings.some(function (s) { return s.role === 'tubing'; })) ? 'new' : 'replace'));
+        if (String(P.text).trim()) { R0 = C.readTable(_prep(P.text).text, _env({ aliases: _aliases(P.text) })); mix = _mix(R0); od = _mainOd(R0.rows); }
+        was = t.s ? _strOd(t.s) : null;
+        var other = _fin(od) && _fin(was) && Math.abs(od - was) > 0.01;
+        mode = !t.s ? (P.mode === 'new' || P.mode === 'newcas' ? P.mode : (mix === 'casing' ? 'newcas' : 'new')) : (P.mode || (mix === 'casing' && (t.s.role !== 'casing' || (t.s.rows.length && other)) ? 'newcas' : '') || (mix === 'tubing' && (t.s.role === 'casing' || !t.M.strings.some(function (s) { return s.role === 'tubing'; })) ? 'new' : 'replace'));
         P.now = mode;
         if (mode === 'below' && t.i < 0) t.i = t.s.rows.length - 1;
-        var start = mode === 'new' ? 0 : t.s.top_ft;
+        var start = mode === 'new' || mode === 'newcas' ? 0 : t.s.top_ft;
+        // a liner starts at the depth its tally gives
+        if (mode === 'newcas' && R0) { var r0 = R0.rows[0]; if (r0 && _fin(r0.top_ft) && r0.top_ft > 0) start = r0.top_ft; }
         if (mode === 'below' && t.i >= 0) start = S.depths(t.M, null).byString[t.s.id].rows[t.i].bot;
         // a string that hangs in the well is not taken away, or mixed with another kind, without a second press that says so
         var wrong = t.s && (mode === 'replace' || mode === 'below') && mix && (mix === 'tubing' ? t.s.role === 'casing' : t.s.role === 'tubing') && (mode === 'below' || t.s.rows.length > 0) ? (mix === 'tubing' ? 'tubing items' : 'casing items') : '';
-        var X = { mode: mode, t: t, mix: mix, wrong: wrong, start: start, R: null, rows: [], ask: [], open: 0, notes: [], err: null, res: null };
+        var X = { mode: mode, t: t, mix: mix, wrong: wrong, start: start, od: od, was: was, size: !wrong && mode === 'replace' && other && t.s.rows.length > 0, far: false, R: null, rows: [], ask: [], open: 0, notes: [], err: null, res: null };
         if (!String(P.text).trim()) return X;
         var pre = _prep(P.text), txt = pre.text, al = _aliases(txt), R = C.readTable(txt, _env({ aliases: al, start_ft: mode === 'fill' ? null : start })), nolen = false;
         if (mode === 'fill' && !R.rows.length && R.issues.length && R.issues[0].code === 'NO_DEPTH') { nolen = true; R = C.readTable(_withLen(txt, R), _env({ aliases: al })); }
@@ -695,10 +704,11 @@
         X.rows.forEach(function (y) { if (!y.skip && (y.why.length || y.kindWhy)) X.open++; });
         // pasted depths against the computed ones: one shift for the whole table is said once
         if (mode !== 'fill' && R.check.length) {
-            var d0 = R.check[0].diff_ft, all = R.check.every(function (c) { return Math.abs(c.diff_ft - d0) <= 0.02; });
+            var d0 = R.check[0].diff_ft, all = R.check.every(function (c) { return Math.abs(c.diff_ft - d0) <= 0.02; }) && R.check.length === R.rows.reduce(function (n, r) { return n + (_fin(r.top_ft) ? 1 : 0) + (_fin(r.bot_ft) ? 1 : 0); }, 0);
             if (all && R.check.length > 1) X.notes.push('Every pasted depth is ' + F.len(Math.abs(d0)) + (d0 > 0 ? ' deeper' : ' shallower') + ' than the computed one: the pasted tally starts at another depth, or is measured from another reference.');
             else X.notes.push(_plural(F, R.check.length, 'pasted depth differs', 'pasted depths differ') + ' from the sum of the lengths. The lengths are used; the largest difference is ' +
                 F.len(Math.max.apply(null, R.check.map(function (c) { return Math.abs(c.diff_ft); }))) + '.');
+            X.far = !(all && R.check.length > 1) && Math.max.apply(null, R.check.map(function (c) { return Math.abs(c.diff_ft); })) > 10;
         }
         X.res = X.open ? null : _build(X, a);
         if (X.res && !X.res.ok) X.err = X.res.error.text;
@@ -741,12 +751,13 @@
         Object.keys(q).forEach(function (k) {
             if (OWN[k]) return;
             if (_fin(q[k]) && _fin(r[k]) && Math.abs(q[k] - r[k]) <= (k === 'od_in' || k === 'id_in' ? 0.002 : 1e-6 * Math.abs(q[k]))) { r[k] = q[k]; return; }        // the text of a number is shorter than the number
-            if (k === 'opts' && r.opts) { r.opts = Object.assign({}, q.opts, r.opts); return; }
+            if (k === 'opts' && r.opts) { var sz = r.opts.size_in; r.opts = Object.assign({}, r.opts, q.opts); if (sz != null) r.opts.size_in = sz; return; }
             if (r[k] != null && r[k] !== '') return;
             if (COL_OF[k] && have[COL_OF[k]]) return;                                                                 // the column is there and blank: cleared on purpose
             if ((k === 'id_in' || k === 'wt_ppf' || k === 'od_in') && !(sameOd && sameWt)) return;                       // the bore or weight of another pipe
             r[k] = JSON.parse(JSON.stringify(q[k]));
         });
+        if (!q.opts && r.opts) { r.opts = r.opts.size_in != null ? { size_in: r.opts.size_in } : undefined; if (!r.opts) delete r.opts; }      // the row there is keeps its drawing options, none too
         if (y.len0 && Math.abs(r.len_ft - q.len_ft) <= 1e-4) r.len_ft = q.len_ft;
         if (y.len0 && q.lenNom) r.lenNom = true;                                                                     // still an example length
         if (y.len0 && (r.count || (y.r.countEst ? y.r.count : null) || null) === (q.count || (q.lens_ft ? q.lens_ft.length : null))) {
@@ -848,6 +859,12 @@
             r = S.op.addString(M, { role: 'tubing', kind: pipe && /^(dp|drillpipe|dc|ct)/.test(pipe.kind) ? 'work' : 'tubing', pipe: pipe || undefined }, o);
             if (!r.ok) return r;
             M = r.M; sid = r.sel[0];
+        } else if (X.mode === 'newcas') {
+            var lin = (pipe && pipe.kind === 'liner') || X.start > 0, sp = { role: 'casing', kind: lin ? 'liner' : 'production', pipe: pipe || undefined, top_ft: X.start };
+            if (pipe && _fin(pipe.od_in)) sp.name = F.sizeName(pipe.od_in) + (lin ? ' liner' : ' casing');
+            r = S.op.addString(M, sp, o);
+            if (!r.ok) return r;
+            M = r.M; sid = r.sel[0];
         } else {
             sid = s.id;
             if (X.mode === 'replace' && s.rows.length) {
@@ -866,7 +883,7 @@
         if (tag) { var u = S.op.ungroup(M, sid, tag); if (u.ok) M = u.M; }
         if (X.mode === 'replace' && s.rows.length) { M = _backOn(M, X, made, o, said, notes); said = _lost(gone, F).concat(said); }
         return { ok: true, M: M, sel: X.mode === 'below' ? sel : [sid], notes: notes, sid: sid, n: rows.length, said: said,
-                 label: X.mode === 'below' ? 'Paste ' + _plural(F, rows.length, 'row', 'rows') + ' into ' + _str(M, sid).name : (X.mode === 'new' ? 'New string from a pasted tally (' : 'Replace the rows of ' + _str(M, sid).name + ' by a pasted tally (') + _plural(F, rows.length, 'row', 'rows') + ')' };
+                 label: X.mode === 'below' ? 'Paste ' + _plural(F, rows.length, 'row', 'rows') + ' into ' + _str(M, sid).name : (X.mode === 'new' || X.mode === 'newcas' ? 'New string from a pasted tally (' : 'Replace the rows of ' + _str(M, sid).name + ' by a pasted tally (') + _plural(F, rows.length, 'row', 'rows') + ')' };
     }
     function kinds(cand) {
         var L = _L(), out = [['', 'Pick what it is\u2026']];
@@ -882,15 +899,16 @@
     function _pasteHtml(a) {
         P.api = a;
         var F = a.fmt, ui = a.ui, X = _paste(), s = X.t.s, h, modes;
-        modes = s ? [['replace', s.rows.length ? 'Replace the rows of ' + s.name : 'Fill ' + s.name], ['below', X.t.i >= 0 && s.rows[X.t.i] ? 'Insert below row ' + (X.t.i + 1) + ' (' + s.rows[X.t.i].name + ')' : 'Insert at the end of ' + s.name], ['fill', 'Fill in maker, part and serial numbers']] : [['new', 'Start a new tubing string']];
+        modes = s ? [['replace', s.rows.length ? 'Replace the rows of ' + s.name : 'Fill ' + s.name], ['below', X.t.i >= 0 && s.rows[X.t.i] ? 'Insert below row ' + (X.t.i + 1) + ' (' + s.rows[X.t.i].name + ')' : 'Insert at the end of ' + s.name], ['fill', 'Fill in maker, part and serial numbers']] : [];
         if (s && !s.rows.length) modes = modes.slice(0, 1);
-        if (s) modes.unshift(['new', 'New tubing string']);
+        modes.unshift(['new', 'New tubing string'], ['newcas', 'New casing string']);
         h = '<div class="wsb-p3"><p class="wsb-hint" style="margin-top:0">Copy the rows from a spreadsheet or a document, with their heading row, and paste them here. Each row needs a name and a length (or a top and a bottom). Nothing changes until you press the button at the end.</p>' +
             area('p.text', P.text, { rows: 7, aria: 'The tally as text', ph: F.metric() ? SAMPLE_M : SAMPLE_FT }) +
             '<div class="wsb-bar" style="margin-top:8px">' + ui.btn('Paste from the clipboard', 'clip') + ui.btn('Clear', 'ptclear', { disabled: !P.text }) + '</div>' +
             '<div class="wsb-fg">' + lab('What to do with it', pick('p.mode', X.mode, modes, { aria: 'What to do with the pasted rows' }), { cls: 'wsb-w2' }) +
             lab('Decimal mark', pick('p.dc', P.dc, [['auto', 'Automatic'], ['point', 'Point: 9.45'], ['comma', 'Comma: 9,45']], { aria: 'Decimal mark of the pasted numbers' })) +
-            lab('Numbers without a unit', pick('p.unit', P.unit || (F.metric() ? 'm' : 'ft'), [['m', 'Metres, millimetres'], ['ft', 'Feet, inches']], { aria: 'Unit of numbers without one' })) + '</div>';
+            lab('Numbers without a unit', pick('p.unit', P.unit || (F.metric() ? 'm' : 'ft'), [['m', 'Metres, millimetres'], ['ft', 'Feet, inches']], { aria: 'Unit of numbers without one' })) +
+            lab('First line', pick('p.order', P.order, [['', 'Automatic'], ['asis', 'Is the top of the string'], ['turn', 'Is the bottom of the string']], { aria: 'Which end of the string the first line is' })) + '</div>';
         if (X.mode !== 'fill') h += '<div class="wsb-bar" style="margin-top:6px">' + tick('p.join', P.join, 'Single joints of the same pipe become one run with measured joints') + '</div>';
         if (!X.R) return h + '</div>';
         if (!X.R.rows.length) return h + verdict('bad', X.err) + '</div>';
@@ -924,14 +942,17 @@
         if (X.open) h += verdict('bad', _plural(F, X.open, 'line needs', 'lines need') + ' attention: say what it is, correct the text above, or leave it out.');
         else if (X.err) h += verdict('bad', X.err);
         else if (!fill) {
-            var D = _S().depths(X.res.M, null).byString[X.res.sid], b0 = s && X.mode !== 'new' ? _S().depths(X.t.M, null).byString[s.id].bot : null;
-            h += verdict('ok', _plural(F, X.res.n, 'row', 'rows') + ' ready. The string will end at ' + F.depth(D.bot) + (_fin(b0) && s.rows.length ? ' (now ' + F.depth(b0) + ')' : '') + '.');
+            var D = _S().depths(X.res.M, null).byString[X.res.sid], b0 = s && X.mode !== 'new' && X.mode !== 'newcas' ? _S().depths(X.t.M, null).byString[s.id].bot : null;
+            if (X.far) h += verdict('warn', 'The pasted depths do not fit the lengths. Look at the column Pasted less computed before you go on: the rows may be in another order, or lengths may be missing.');
+            h += verdict(X.far ? 'note' : 'ok', _plural(F, X.res.n, 'row', 'rows') + ' ready. The string will end at ' + F.depth(D.bot) + (_fin(b0) && s.rows.length ? ' (now ' + F.depth(b0) + ')' : '') + '.');
             (X.res.said || []).forEach(function (t) { h += verdict('warn', t); });
-            if (X.wrong) h += verdict('warn', 'These rows are ' + X.wrong + ' and ' + s.name + ' is a ' + (s.role === 'casing' ? 'casing' : 'tubing') + ' string. ' + (X.mode === 'replace' ? 'Replacing takes ' + s.name + ' out of the well.' : 'They become a part of ' + s.name + '.') + (X.mix === 'tubing' ? ' Choose "New tubing string" to hang them inside it.' : ''));
-            else if (X.mode === 'new' && s) h += verdict('note', 'A new string is made; ' + s.name + ' stays as it is.');
+            if (X.wrong) h += verdict('warn', 'These rows are ' + X.wrong + ' and ' + s.name + ' is a ' + (s.role === 'casing' ? 'casing' : 'tubing') + ' string. ' + (X.mode === 'replace' ? 'Replacing takes ' + s.name + ' out of the well.' : 'They become a part of ' + s.name + '.') + (X.mix === 'tubing' ? ' Choose "New tubing string" to hang them inside it.' : ' Choose "New casing string" to add them as a string of their own.'));
+            if (X.size) h += verdict('warn', 'The pasted pipe is ' + F.sizeName(X.od) + ' and ' + s.name + ' is ' + F.sizeName(X.was) + '. Replacing takes the ' + F.sizeName(X.was) + ' pipe out of the well. Choose "New ' + (s.role === 'casing' ? 'casing' : 'tubing') + ' string" to keep both.');
+            if (X.mode === 'newcas') { var twin = X.t.M ? X.t.M.strings.filter(function (q) { return q.role === 'casing' && q.rows.length && _fin(X.od) && _fin(_strOd(q)) && Math.abs(_strOd(q) - X.od) <= 0.01; })[0] : null; if (twin) h += verdict('warn', twin.name + ' is in the well already with this size. To replace its rows, close this window, open its tab in the tally and paste again.'); }
+            if (!X.wrong && (X.mode === 'new' || X.mode === 'newcas') && s) h += verdict('note', 'A new string is made; ' + s.name + ' stays as it is.');
             if (X.mode === 'replace' && X.rows.some(function (y) { return y.old; })) h += verdict('note', 'Rows that match a row there is now keep its notes, ratings, barrier marks, end connections, group and lines.');
         }
-        return h + '<div class="wsb-foot">' + ui.btn(X.wrong && P.sure && P.sure === _sureKey(X) ? (X.mode === 'replace' ? 'Press again to replace ' + s.name : 'Press again to insert them into ' + s.name) : X.mode === 'new' ? 'Make the string' : (X.mode === 'replace' ? (s.rows.length ? 'Replace the rows' : 'Add the rows') : (X.mode === 'below' ? 'Insert the rows' : 'Fill in the numbers')), 'ptgo', { pri: true, disabled: !!(X.open || X.err) }) +
+        return h + '<div class="wsb-foot">' + ui.btn((X.wrong || X.size) && P.sure && P.sure === _sureKey(X) ? (X.mode === 'replace' ? 'Press again to replace ' + s.name : 'Press again to insert them into ' + s.name) : X.mode === 'new' || X.mode === 'newcas' ? 'Make the string' : (X.mode === 'replace' ? (s.rows.length ? 'Replace the rows' : 'Add the rows') : (X.mode === 'below' ? 'Insert the rows' : 'Fill in the numbers')), 'ptgo', { pri: true, disabled: !!(X.open || X.err) }) +
             '<span class="wsb-sub">One undo step.</span></div></div>';
     }
     var FP = Fields({
@@ -939,7 +960,7 @@
         commit: function (k, v, el) {
             P.sure = '';
             if (k === 'p.text') P.text = v;
-            else if (k === 'p.mode') P.mode = v; else if (k === 'p.dc') P.dc = v; else if (k === 'p.unit') P.unit = v;
+            else if (k === 'p.mode') P.mode = v; else if (k === 'p.dc') P.dc = v; else if (k === 'p.unit') P.unit = v; else if (k === 'p.order') P.order = v;
             else if (k === 'p.join') P.join = !!el.checked; else if (k === 'p.keep') P.keep = !!el.checked;
             else if (k.indexOf('p.skip.') === 0) P.skip[k.slice(7)] = !!el.checked;
             else if (k.indexOf('p.kind.') === 0) { if (v) P.alias[k.slice(7)] = v; P.open = ''; }
@@ -960,7 +981,7 @@
         return bad;
     }
     function _pasteAct(name, el, a) {
-        if (name === 'ptclear') { P.text = ''; P.skip = _bag(); P.alias = _bag(); P.open = ''; DIRTY = null; _pastePaint(a); return true; }
+        if (name === 'ptclear') { P.text = ''; P.order = ''; P.skip = _bag(); P.alias = _bag(); P.open = ''; DIRTY = null; _pastePaint(a); return true; }
         if (name === 'ptkind') { P.open = _attr(el, 'data-v'); _pastePaint(a); _focus(P.root, 'p.kind.' + P.open); return true; }
         if (name === 'clip') {
             readClip(function (t) { P.text = t; P.skip = _bag(); DIRTY = null; _pastePaint(a); }, function () { a.flash('The browser does not let this page read the clipboard. Tap the box and paste there.', 'info'); _focus(P.root, 'p.text'); });
@@ -969,11 +990,11 @@
         if (name === 'ptgo') {
             var X = _paste();
             if (X.open || X.err || !X.res || !X.res.ok) { _pastePaint(a); return true; }
-            if (X.wrong && P.sure !== _sureKey(X)) { P.sure = _sureKey(X); _pastePaint(a); return true; }
+            if ((X.wrong || X.size) && P.sure !== _sureKey(X)) { P.sure = _sureKey(X); _pastePaint(a); return true; }
             P.sure = '';
             var bad = _remember(X);
             if (a.commit(X.res, X.res.label)) {
-                P.text = ''; P.skip = _bag(); P.alias = _bag(); P.open = '';
+                P.text = ''; P.order = ''; P.skip = _bag(); P.alias = _bag(); P.open = '';
                 a.close();
                 a.setView('tally'); top();
                 if (bad) a.flash('The rows were added. The names could not be remembered on this device.', 'info');
@@ -988,7 +1009,7 @@
     X0.tally = {
         key: 'tally', order: 10, slot: 'view:tally', title: 'Tally',
         html: _tallyHtml,
-        bind: function (root, a) { css(); T.root = root; T.exp = {}; T.out = null; T.anchor = null; if (root && typeof root.addEventListener === 'function') root.addEventListener('scroll', _edges, true); P.text = ''; P.skip = _bag(); P.alias = _bag(); FL.reset(); FL.bind(root, a); _gripBind(root, a); },
+        bind: function (root, a) { css(); T.root = root; T.exp = {}; T.out = null; T.anchor = null; if (root && typeof root.addEventListener === 'function') root.addEventListener('scroll', _edges, true); P.text = ''; P.order = ''; P.skip = _bag(); P.alias = _bag(); FL.reset(); FL.bind(root, a); _gripBind(root, a); },
         render: function (a, why) { if (why !== 'mount') { if (why === 'units') FL.reset(); if (why === 'model' || why === 'units') T.out = null; _paint(a); } },
         act: _tallyAct,
         kit: { esc: esc, morph: morph, cell: cell, pick: pick, tick: tick, lab: lab, area: area, size: size, qty: qty, short: short, Fields: Fields, copy: copy, readClip: readClip, focus: _focus, top: top, css: css, verdict: verdict, plural: _plural, tile: _tile },

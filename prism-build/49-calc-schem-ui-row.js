@@ -580,17 +580,26 @@
     }
 
     // ── keep as an assembly (dialog) ───────────────────────────────────────────────────────────────────────
+    function _saveGap(a, ids) {      // the rows of an assembly follow each other: the names around the first gap | null
+        var I = Array.isArray(ids) && ids.length ? _info(a, ids[0]) : null, R = I && I.s ? I.s.rows : [], ix = []; R.forEach(function (r, k) { if (ids.indexOf(r.id) !== -1) ix.push(k); });
+        for (var k = 1; k < ix.length; k++) if (ix[k] !== ix[k - 1] + 1) return [R[ix[k - 1]].name + ' (row ' + (ix[k - 1] + 1) + ')', R[ix[k]].name + ' (row ' + (ix[k] + 1) + ')'];
+        return null;
+    }
+    function _saveIds(a) { var ids = a.sel(); return ids && ids.length ? ids.slice() : P0.ids; }
     function _saveRows(a, ids) { var I = Array.isArray(ids) && ids.length ? _info(a, ids[0]) : null; return I && I.s ? I.s.rows.filter(function (r) { return ids.indexOf(r.id) !== -1; }) : []; }
     function _saveHtml(a, ids) {
         var F = a.fmt, rows = _saveRows(a, ids);
         if (!rows.length) return '<p class="wsb-hint">The rows are no longer there.</p>';
         return '<p class="wsb-hint">' + esc(_pl(F, rows.length, 'row', 'rows') + ': ' + rows.slice(0, 6).map(function (r) { return r.name; }).join(', ') + (rows.length > 6 ? ' and ' + (rows.length - 6) + ' more' : '')) + '. Kept in the library of this device, without serial numbers.</p><div class="wsb-moveto">' +
+            (_saveGap(a, ids) ? '<div class="wsb-v wsb-v-bad" style="flex-basis:100%">' + esc('\u2717 The rows of an assembly must follow each other. Between ' + _saveGap(a, ids).join(' and ') + ' there are rows that are not selected.') + '</div>' : '') +
             _cell('Name of the assembly', 'asmname', P0.nm, { ph: 'For example: tail pipe assembly' }) + _btn(P0.ask ? 'Replace the kept one' : 'Keep', 'asmkeep') + '</div>';
     }
     function _saveAct(name, el, a, ids) {
         if (name !== 'asmkeep') return false;
         var box = el.closest('[data-wsb-ext]') || el.parentNode, inp = box.querySelector('[data-k="asmname"]'), nm = String(inp.value || '').trim(), L = _lib(), r;
         ids = ids || P0.ids;
+        var gap = _saveGap(a, ids);
+        if (gap) { _bad(a, inp, 'The rows of an assembly must follow each other: select them without a gap between ' + gap.join(' and ') + '.'); return true; }
         if (!nm) { _bad(a, inp, 'Give it a name first.'); return true; }
         r = L.util.keep(a, 'asm', nm, _saveRows(a, ids), P0.ask === nm);
         if (!r.ok) { P0.nm = nm; if (r.conflict) { P0.ask = nm; el.textContent = 'Replace the kept one'; } _bad(a, inp, r.conflict ? 'The library already holds this name: press again to replace it, or type another name.' : r.error.text); return true; }
@@ -631,9 +640,17 @@
     menu.key = 'rowmenu';
     X.rowmenu = menu;
     var save = { order: 30, slot: 'dialog', title: 'Save as assembly', html: function (a, ids) { P0.ids = ids; return _saveHtml(a, ids); }, act: function (name, el, a) { return _saveAct(name, el, a, P0.ids); },
-        render: function () { /* painted once: a repaint must not take the name being typed */ },
+        // the selection changed while the dialog was open: painted again with the rows that are selected now, and the name typed so far (flow1-6)
+        render: function (a, why) {
+            var ids = _saveIds(a), root = P0.saveRoot, inp = root && root.isConnected !== false ? root.querySelector('[data-k="asmname"]') : null;
+            if (why === 'open' || !root || (inp && JSON.stringify(ids) === JSON.stringify(P0.ids) && why !== 'model')) return;
+            var d = _doc(), act = d && inp === d.activeElement, at = act ? inp.selectionStart : 0;
+            if (inp) P0.nm = String(inp.value || '');
+            P0.ids = ids; P0.ask = null; root.innerHTML = _saveHtml(a, ids);
+            if (act && (inp = root.querySelector('[data-k="asmname"]'))) { try { inp.focus(); inp.setSelectionRange(at, at); } catch (e) { /* a convenience */ } }
+        },
         bind: function (root, a) {
-            _css();
+            _css(); P0.saveRoot = root;
             if (root && typeof root.addEventListener === 'function') root.addEventListener('keydown', function (ev) { if (ev.key === 'Enter' && ev.target && ev.target.tagName === 'INPUT') { ev.preventDefault(); _saveAct('asmkeep', root.querySelector('[data-act="asmkeep"]'), a, P0.ids); } else if (ev.key === 'Escape') { ev.preventDefault(); a.close(); } });
         } };
     save.key = 'asmsave';

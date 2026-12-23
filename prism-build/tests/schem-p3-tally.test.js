@@ -208,7 +208,7 @@ module.exports = [
     pickRow(app, row(app, 7).id); clean(V(app), 'grid'); assert.ok(V(app).textContent.includes('Length (m)'));
     P(app).api().open('tallypaste', {}); app.flush(5); clean(dlg(app), 'paste, empty'); put(app, dlg(app), 'p.text', 'Item\tOD\tLength\n' + HOSTILE + '\t88.9\t3\nTubing\t88.9\t1200'); clean(dlg(app), 'paste');
     assert.strictEqual(dlg(app).querySelectorAll('img').length, 0); assert.strictEqual(app.win.localStorage.getItem(KEY), raw, 'nothing was written');
-    put(app, dlg(app), 'p.kind.' + HOSTILE.replace('1', '#'), 'packer'); act(app, dlg(app), 'ptgo'); assert.ok(V(app).textContent.includes(HOSTILE)); assert.strictEqual(V(app).querySelectorAll('img').length, 0, 'escaped in the grid');
+    put(app, dlg(app), 'p.kind.' + HOSTILE.replace('1', '#'), 'packer'); act(app, dlg(app), 'ptgo'); assert.ok(/Press again to replace/.test(dlg(app).textContent), 'another pipe size is asked about'); act(app, dlg(app), 'ptgo'); assert.ok(V(app).textContent.includes(HOSTILE)); assert.strictEqual(V(app).querySelectorAll('img').length, 0, 'escaped in the grid');
     near(assert, tub(M(app)).rows[1].len_ft, 1200 / FT, 'metres', 1e-6);
   } },
   { name: 'TA7 the grid patched row by row is the grid drawn anew, after 60 mixed changes', wp: WP, run(app, assert) {

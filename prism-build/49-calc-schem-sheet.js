@@ -397,11 +397,15 @@
             if (out.items.some(function (i) { return i.type === g[1]; })) return;
             var a = O[g[0]], b = N[g[0]], none = function (x) { return x == null || (Array.isArray(x) && !x.length); };
             if (g[0] === 'ignore') { a = _arr(a).slice().sort(); b = _arr(b).slice().sort(); }
-            if (_canon(a) !== _canon(b)) out.items.push({ change: none(a) ? 'added' : (none(b) ? 'removed' : 'changed'), type: g[1], id: g[1], name: g[2], top_ft: null, bot_ft: null });
+            if (_canon(a) !== _canon(b)) out.items.push({ change: none(a) ? 'added' : (none(b) ? 'removed' : 'changed'), type: g[1], id: g[1], name: g[2], top_ft: null, bot_ft: null, was: g[0] === 'openHole' || g[0] === 'ref' ? a : undefined, now: g[0] === 'openHole' || g[0] === 'ref' ? b : undefined });
         });
         var cd = client === undefined || !snap ? [] : _clientDiff(snap.client, client);
         if (cd.length) out.items.push({ change: 'changed', type: 'client', id: 'client', name: cd.join(', '), top_ft: null, bot_ft: null });
         if (O && N) out.items = _readable(S, O, N, out.items);
+        // the depth reference and the total depth first: every other depth is read against them. The rows of a string that was added or taken out are in its line
+        var whole = {}; out.items.forEach(function (i) { if (i.type === 'string' && i.change !== 'changed') whole['$' + i.id] = i; });
+        out.items = out.items.filter(function (i) { var w = i.type === 'row' ? whole['$' + i.sid] : null; if (w && w.change === i.change) { w.rows = (w.rows || 0) + 1; return false; } return true; });
+        var first = function (i) { return i.now !== undefined || i.was !== undefined ? 0 : 1; }; out.items = out.items.filter(function (i) { return !first(i); }).concat(out.items.filter(first));
         out.n = out.items.length;
         return out;
     }
@@ -435,6 +439,12 @@
     // one item of the list in words: "Production packer moved from 7,510.00 ft to 7,505.00 ft"
     function changeText(i, F) {
         var dp = function (v) { return F.depth(v); }, nm = i.name && !CHANGE_BARE[i.type] ? i.name : '', T = CHANGE_TYPE[i.type] || i.type, cap = function (t) { return t.charAt(0).toUpperCase() + t.slice(1); }, w = [];
+        var a = i.was || {}, b = i.now || {}, el = function (r) { return (r.datum || 'RKB') + (_fin(r.elev_ft) ? ' at ' + F.len(r.elev_ft) + ' above sea level' : ''); };
+        if (_fin(a.td_ft) && _fin(b.td_ft) && a.td_ft !== b.td_ft) return 'Total depth changed from ' + dp(a.td_ft) + ' to ' + dp(b.td_ft) + (a.dia_in !== b.dia_in ? ', and the hole size' : '');
+        if (_fin(b.td_ft) && !_fin(a.td_ft)) return 'Added open hole to ' + dp(b.td_ft);
+        if (_fin(a.td_ft) && !_fin(b.td_ft)) return 'Removed open hole (it ended at ' + dp(a.td_ft) + ')';
+        if (a.datum && b.datum && el(a) !== el(b)) return 'Depth reference changed from ' + el(a) + ' to ' + el(b);
+        if (i.type === 'string' && i.rows && _fin(i.top_ft) && _fin(i.bot_ft)) return cap(i.change) + ' ' + T + (nm ? ' ' + nm : '') + ', ' + dp(i.top_ft) + ' to ' + dp(i.bot_ft) + ', with ' + F.fmt(i.rows, 0, 0) + (i.rows === 1 ? ' row' : ' rows');
         if (i.change === 'changed') {
             if (_fin(i.was_ft)) w.push((i.type === 'string' ? 'top ' : '') + 'moved from ' + dp(i.was_ft) + ' to ' + dp(i.top_ft));
             if (_fin(i.wasBot_ft)) w.push('bottom moved from ' + dp(i.wasBot_ft) + ' to ' + dp(i.bot_ft));

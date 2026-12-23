@@ -418,8 +418,10 @@
     function _topsHtml(a, M) {
         var F = a.fmt, ui = a.ui, h = '<div class="wsb-addf" data-wsb-key="fpaste"><div class="wsb-h">Paste a list of tops</div>' + K().area('fp.text', W.ftext, { rows: 5, aria: 'Formation tops as text', ph: F.metric() ? 'Upper shale\t1200\nMain sand\t1310\t1352\tsandstone' : 'Upper shale\t3900\nMain sand\t4300\t4435\tsandstone' }), R;
         if (String(W.ftext).trim()) {
-            R = G.WTS_schem_cmd.readTops(W.ftext, { metric: F.metric(), fmt: F });
-            R.issues.forEach(function (x) { h += K().verdict('bad', (x.row ? 'Line ' + x.row + ': ' : '') + x.text); });
+            R = G.WTS_schem_cmd.readTops(W.ftext, { metric: F.metric(), fmt: F, ctx: a.ctx() });
+            R.issues.forEach(function (x) { h += K().verdict('bad', (x.n && !/^Line \d/.test(x.text) ? 'Line ' + x.n + ': ' : '') + x.text); });
+            var KN = { name: 'name', top: 'top', bot: 'bottom', rock: 'rock', no: 'line number', unit: 'unit' }, rd = R.columns.filter(function (c) { return c.key && KN[c.key]; });
+            if (rd.length) h += '<div class="wsb-cap">' + esc('Columns read: ' + rd.map(function (c) { return c.src + ' as the ' + KN[c.key]; }).join(', ') + '.') + '</div>';
             R.notes.forEach(function (n) { h += K().verdict('note', n); });
             if (R.tops.length) h += a.ui.table(['Name', { toString: function () { return 'Top (' + F.lab('length', 'ft') + ')'; } }, 'Bottom (' + F.lab('length', 'ft') + ')', 'Rock'], R.tops.map(function (t) { return [t.name, { text: F.fmt(F.dv(t.top_ft, 'length'), 2, 2), num: true }, { text: _fin(t.bot_ft) ? F.fmt(F.dv(t.bot_ft, 'length'), 2, 2) : 'next top', num: true }, (_L().ROCKS.filter(function (q) { return q.key === t.rock; })[0] || { name: '' }).name]; }));
             h += '<div class="wsb-foot">' + ui.btn('Add these tops', 'ftadd', { pri: true, disabled: !R.ok || !R.tops.length }) + ((M.forms || []).length ? ui.btn((_asked(a, 'ftrep') ? 'Press again to replace the ' : 'Replace the ') + F.fmt(M.forms.length, 0, 0) + ' tops there are', 'ftrep', { disabled: !R.ok || !R.tops.length }) : '') + '</div>';
@@ -427,7 +429,7 @@
         return h + '</div>';
     }
     function _topsGo(a, replace) {
-        var S = _S(), F = a.fmt, M = a.M() || S.blank(), R = G.WTS_schem_cmd.readTops(W.ftext, { metric: F.metric(), fmt: F }), r = null, sel = [];
+        var S = _S(), F = a.fmt, M = a.M() || S.blank(), R = G.WTS_schem_cmd.readTops(W.ftext, { metric: F.metric(), fmt: F, ctx: a.ctx() }), r = null, sel = [];
         if (!R.ok || !R.tops.length) return;
         if (replace) { M = S.clone(M); M.forms = []; }
         for (var i = 0; i < R.tops.length; i++) {
@@ -656,8 +658,12 @@
             return m ? parseFloat(s) : NaN;
         }
         function bearing(x) { var m = /^([NS])\s*([\d.,]+)\s*\u00b0?\s*([EW])$/i.exec(String(x).trim()), v; if (!m) return NaN; v = num(m[2]); if (!_fin(v) || v > 90) return NaN; return m[1].toUpperCase() === 'N' ? (m[3].toUpperCase() === 'E' ? v : (360 - v) % 360) : (m[3].toUpperCase() === 'E' ? 180 - v : 180 + v); }
-        function name(x) { return String(x).toLowerCase().replace(/[(\[].*?[)\]]/g, ' ').replace(/[_.,:\/\-]+/g, ' ').replace(/\b(m|ft|feet|metres?|meters?|deg|degrees)\b|\u00b0/g, ' ').replace(/\s+/g, ' ').trim(); }
+        function name(x) { return (/[(\[][^)\]]*(?:tvd|vertical)/i.test(x) && !/tvd|vertical/i.test(String(x).replace(/[(\[].*?[)\]]/g, '')) ? 'tvd ' : '') + String(x).toLowerCase().replace(/[(\[].*?[)\]]/g, ' ').replace(/[_.,:\/\-]+/g, ' ').replace(/\b(m|ft|feet|metres?|meters?|deg|degrees)\b|\u00b0/g, ' ').replace(/\s+/g, ' ').trim(); }
         function unitOf(x) { var m = /[(\[]\s*([^)\]]+)\s*[)\]]/.exec(x) || /(?:^|[\s_,.])(m|ft|feet|metres?|meters?)$/i.exec(String(x).trim()), u = m ? F.unitWord(m[1].replace(/\s*(rkb|kb|md)$/i, '')) : null; return u && u.cat === 'length' ? u : null; }
+        // a unit in a depth heading that is no metre and no foot, and an angle that is not in degrees: never read as if nothing was written
+        function oddUnit(x) { var m = /[(\[]\s*([^)\]]+)\s*[)\]]/.exec(x) || /[\s_](km|cm|mm|in|inch|inches|yds?|yards?|miles?)$/i.exec(String(x).trim()), t = m ? m[1].trim() : ''; return !!m && !unitOf(x) && (!!F.unitWord(t) || /^(?:km|kilomet(?:er|re)s?|yds?|yards?|miles?|dm|fathoms?)\b/i.test(t)); }
+        function angle(x) { var t = String(x).toLowerCase(); return /\bm?rad(?:ians?|s)?\b/.test(t) ? (/\bmrad/.test(t) ? null : 180 / Math.PI) : (/\bgrads?\b|\bgon\b|\bgradians?\b|%|percent/.test(t) ? null : 1); }
+        var kInc = 1, kAzi = 1;
         // the heading: the first line that names a depth and an inclination; what stands above it (well name, dates) is left out
         var col = { md: -1, inc: -1, azi: -1, tvd: -1 }, hd = -1, uMd = null, uTvd = null, i, j, k;
         function full(r) { var n = r.c.length; while (n && r.c[n - 1] === '') n--; return n; }
@@ -684,12 +690,32 @@
         if (hd >= 0) {
             out.header = true; uMd = unitOf(cells[hd].c[col.md]); uTvd = col.tvd >= 0 ? unitOf(cells[hd].c[col.tvd]) : null;
             if (hd > 0) out.notes.push(hd === 1 ? 'One line above the headings was left out.' : hd + ' lines above the headings were left out.');
+            [col.md].concat(col.tvd >= 0 ? [col.tvd] : []).forEach(function (q) { if (oddUnit(cells[hd].c[q])) out.issues.push('The unit in the heading \u201c' + String(cells[hd].c[q]).slice(0, 40) + '\u201d is not metres or feet: give the depths in m or ft.'); });
+            kInc = angle(cells[hd].c[col.inc]); kAzi = col.azi >= 0 ? angle(cells[hd].c[col.azi]) : 1;
+            if (kInc === null || kAzi === null) out.issues.push('The unit in the heading \u201c' + String(cells[hd].c[kInc === null ? col.inc : col.azi]).slice(0, 40) + '\u201d is not degrees: give the angles in degrees.');
+            if (out.issues.length) return out;
+            if (kInc !== 1 || kAzi !== 1) out.notes.push('Angles in radians were turned into degrees.');
             cells = cells.slice(hd);
             out.columns = Object.keys(col).filter(function (key) { return col[key] >= 0; }).map(function (key) { return { key: key, src: cells[0].c[col[key]] }; });
             cells = cells.slice(1);
             // a units line under the headings
-            if (cells.length && cells[0].c.every(function (x) { return !/\d/.test(x); })) { var ur = d === 'space' ? cells[0].c.join(' ').split(/\s+/) : cells[0].c, u2 = F.unitWord(String(ur[col.md] || '').replace(/[()\[\]]/g, '')); if (u2 && u2.cat === 'length') { uMd = uMd || u2; uTvd = uTvd || u2; } cells = cells.slice(1); }
+            if (cells.length && cells[0].c.every(function (x) { return !/\d/.test(x); })) { var ur = d === 'space' ? cells[0].c.join(' ').split(/\s+/) : cells[0].c, u2 = F.unitWord(String(ur[col.md] || '').replace(/[()\[\]]/g, '')); if (u2 && u2.cat === 'length') { uMd = uMd || u2; uTvd = uTvd || u2; }
+                else if (!uMd && oddUnit('(' + String(ur[col.md] || '').replace(/[()\[\]]/g, '') + ')')) out.issues.push('The unit \u201c' + String(ur[col.md]).slice(0, 20) + '\u201d under the heading is not metres or feet: give the depths in m or ft.');
+                var a1 = angle(ur[col.inc] || ''), a2 = col.azi >= 0 ? angle(ur[col.azi] || '') : 1;
+                if (a1 === null || a2 === null) out.issues.push('The unit under the heading of an angle is not degrees: give the angles in degrees.');
+                else { if ((a1 !== 1 && kInc === 1) || (a2 !== 1 && kAzi === 1)) out.notes.push('Angles in radians were turned into degrees.'); if (a1 !== 1) kInc = a1; if (a2 !== 1) kAzi = a2; }
+                if (out.issues.length) return out;
+                cells = cells.slice(1); }
         } else {
+            // words right above the numbers are headings, even when they are not the ones that are needed: say what is missing (type1-9)
+            for (i = 0; i + 1 < cells.length && !cells[i + 1].c.some(function (x) { return _fin(num(x)); }); i++) { /* the last line of words */ }
+            var up = cells[i] && !cells[i].c.some(function (x) { return _fin(num(x)); }) && cells[i + 1] ? cells[i] : null, upT = up ? lines[up.at].t.trim() : '';
+            if (up && (up.c.filter(function (x) { return x !== ''; }).length > 1 || /\b(?:tvd|vertical|course|length|depth|md|inc|incl|inclination|azi|azimuth|north|east|dog ?leg|rad)\b/i.test(upT))) {
+                var hc = (SEP ? [up.c] : headings(upT)).map(function (c) { return c.map(name); }), has = function (key) { return hc.some(function (c) { return c.some(function (x) { return HD[key].test(x); }); }); };
+                var miss = [has('md') ? '' : 'measured depth', has('inc') ? '' : 'inclination'].filter(Boolean);
+                out.issues.push('The headings \u201c' + upT.replace(/\s+/g, ' ').slice(0, 80) + '\u201d name no column for the ' + (miss.join(' and the ') || 'measured depth') + '. A survey needs measured depth, inclination and azimuth' + (has('tvd') || /length/i.test(upT) ? ': true vertical depths and course lengths cannot stand in for the measured depth' : '') + '. Head the columns MD (m), Inc, Azi.');
+                return out;
+            }
             while (cells.length && !/\d/.test(cells[0].c.join(''))) cells.shift();
             var width = cells.length ? cells[0].c.length : 0, lead = width >= 4 && cells.length > 1 && cells.every(function (r, q) { return num(r.c[0]) === num(cells[0].c[0]) + q; }) ? 1 : 0;      // a station number in front
             col.md = lead; col.inc = lead + 1; col.azi = lead + 2;
@@ -719,6 +745,8 @@
             if (Number.isNaN(md) || md === null) out.issues.push('Line ' + r.n + ': the measured depth \u201c' + String(r.c[col.md] || '').slice(0, 20) + '\u201d is not a number.');
             if (Number.isNaN(inc) || inc === null) out.issues.push('Line ' + r.n + ': the inclination \u201c' + String(r.c[col.inc] || '').slice(0, 20) + '\u201d is not a number.');
             if (Number.isNaN(az)) out.issues.push('Line ' + r.n + ': the azimuth \u201c' + String(r.c[col.azi] || '').slice(0, 20) + '\u201d is not a number.');
+            if (_fin(inc)) inc *= kInc;
+            if (_fin(az) && !(b && _fin(b))) az *= kAzi;
             tx = col.tvd >= 0 ? num(String(r.c[col.tvd] == null ? '' : r.c[col.tvd]).replace(/\s*(m|ft)$/i, '')) : null;
             var y = { md: _fin(md) ? md : null, inc: _fin(inc) ? inc : null, azi: _fin(az) ? az : null }, bad = {};
             [['md', md], ['inc', inc], ['azi', az]].forEach(function (q) { if (Number.isNaN(q[1])) bad[q[0]] = String(r.c[col[q[0]]]).slice(0, 24); });

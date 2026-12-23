@@ -1004,13 +1004,15 @@
 
         // names of the formations and levels, then depth and inclination along the path: where there is room
         var halo = ' paint-order="stroke" stroke="' + T.bg + '" stroke-width="2.6" stroke-linejoin="round"', small = fs - 1, nm = [];
-        function name(t, y, col, italic) {
+        function name(t, y, col, italic, from) {      // from: names never stand above the one of the formation above them (flow1-4)
             var w = t.length * small * 0.56 + 4, c = [], x; [[Q.x0 + 3, 1], [Q.x1 - w - 2, -1]].forEach(function (z) { for (x = z[0], g = 0; x >= Q.x0 && x + w <= Q.x1 && g < 14; x += z[1] * 18, g++) c.push({ x0: x, x1: x + w, y0: y + 2, y1: y + small + 2 }, { x0: x, x1: x + w, y0: y - small - 2, y1: y - 2 }); });
-            var q = L.free(c); if (q) nm.push(_text(q.x0 + 1, q.y1 - 2.5, t, col, ' font-size="' + small + '"' + (italic ? ' font-style="italic"' : '') + halo)); return !!q;
+            if (from) { c.push({ x0: Q.x0 + 3, x1: Q.x0 + 3 + w, y0: y + small + 3, y1: y + 2 * small + 3 }); c = c.filter(function (z) { return z.y0 >= from.y - 1e-6; }); }
+            var q = c.length ? L.free(c) : null; if (q && from) from.y = q.y0;
+            if (q) nm.push(_text(q.x0 + 1, q.y1 - 2.5, t, col, ' font-size="' + small + '"' + (italic ? ' font-style="italic"' : '') + halo)); return !!q;
         }
         L.free([{ x0: Q.x0, x1: Math.min(Q.x0 + 150, Q.x1), y0: Q.top - 14, y1: Q.top, top: 0 }]);
         lev.forEach(function (l) { name(l.s, yOfT(l.t), l.k === 'msl' ? T.waterInk : T.ground); });
-        var noName = 0; bands.forEach(function (x) { if (!name(_fitText(String(x.f.name || 'Formation'), narrow ? 18 : 32), x.y, T.dim, true)) noName++; });
+        var noName = 0, last = { y: -1e9 }; bands.forEach(function (x) { if (!name(_fitText(String(x.f.name || 'Formation'), narrow ? 18 : 32), x.y, T.dim, true, last)) noName++; });
         if (any) {
             var plen = 0; for (i = 1; i < nT; i++) plen += Math.sqrt(Math.pow(Q.X[i] - Q.X[i - 1], 2) + Math.pow(Q.Y[i] - Q.Y[i - 1], 2));
             var dS = _nice(F.dv(bot, 'length') / Math.max(1, plen / (narrow ? 80 : 92))), dMd, tk = [];

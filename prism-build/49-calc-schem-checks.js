@@ -464,6 +464,9 @@
                 // FLOAT_POS: float or landing collar on a casing string without a shoe below it
                 if (s.role === 'casing' && I.collar && !x.rows.slice(k + 1).some(function (z) { return z.info.shoe; }))
                     add('FLOAT_POS', { sid: s.id, rowId: r.id, keys: [r.id], text: _rowName(P, y) + ' has no shoe below it: a float or landing collar sits above the shoe of its string.' });
+                // a second shoe below a shoe: one string has one (plan section 17.8, flow1-2)
+                if (s.role === 'casing' && I.shoe && x.rows.slice(k + 1).some(function (z) { return z.info.shoe; }))
+                    add('FLOAT_POS', { sid: s.id, rowId: r.id, keys: [r.id], text: _rowName(P, y) + ' has another shoe below it: a casing string ends in one shoe. Take one of them out.' });
                 // ROLE_MISMATCH (a note, plan section 17): the catalogue entry is not made for this kind of string
                 if (I.roles && I.roles.indexOf(s.role) === -1)
                     add('ROLE_MISMATCH', { sid: s.id, rowId: r.id, keys: [r.id], text: _rowName(P, y) + ' is a ' + I.roles.join(' / ') + ' item on a ' + s.role + ' string.' });
@@ -1158,10 +1161,22 @@
         W.strings = [];
         var tubRows = rows.filter(function (r) { return r.kind !== 'casing' && r.kind !== 'liner'; }).sort(function (a, b) { return a.topMd - b.topMd; });
         var casRows = rows.filter(function (r) { return r.kind === 'casing' || r.kind === 'liner'; }).sort(function (a, b) { return a.topMd - b.topMd; });
-        // a tubing row that shares depth with another tubing row and is smaller than its bore runs inside it (plan section 19.9): it is read last, as a string
-        // inside the string around it. Taken out first, so it does not cut a tapered tubing in two
-        var insideRows = tubRows.filter(function (r) { return tubRows.some(function (q) { return q !== r && Math.min(q.botMd, r.botMd) - Math.max(q.topMd, r.topMd) > 0.5 && r.od < q.id; }); }), groups = [], inner = [];
-        function joined(list) { return function (r) { var g = list[list.length - 1]; if (g && Math.abs(g[g.length - 1].botMd - r.topMd) <= 0.5) g.push(r); else list.push([r]); }; }
+        // which tubing rows run inside other tubing: the one rule of the well engines (WTS_wp_well.innerTubing, plan sections 19.9 and 17.8 model1-1), and a
+        // short piece that lies wholly inside a larger one. They are read last, as a string inside the string around them, and are taken out first, so they do
+        // not cut a tapered tubing in two
+        var WWl = G.WTS_wp_well, one = WWl && typeof WWl.innerTubing === 'function' ? WWl.innerTubing(tubRows) : null, laps = [];
+        function shared(q, r) { return Math.min(q.botMd, r.botMd) - Math.max(q.topMd, r.topMd); }
+        function fits(q, r) { return r.od < q.id || q.od < r.id; }
+        var insideRows = tubRows.filter(function (r, i) {
+            return tubRows.some(function (q) { return q !== r && shared(q, r) > 0.5 && r.od < q.id && (!one || (r.topMd >= q.topMd && r.botMd <= q.botMd)); }) || (!!one && one.indexOf(i) !== -1);
+        }), groups = [], inner = [];
+        // sections that meet, or overlap by a joint lap, are one tapered string: the lower one starts where the upper one ends, and the lap is said
+        function joined(list) { return function (r) {
+            var g = list[list.length - 1], l = g ? g[g.length - 1] : null, lap = l ? l.botMd - r.topMd : null;
+            if (l && Math.abs(lap) <= 0.5) g.push(r);
+            else if (l && one && lap > 0 && r.botMd > l.botMd + 0.5 && (fits(l, r) || lap < 100)) { g.push(r); laps.push(_len(F, lap) + ' at ' + _dep(F, l.botMd)); }
+            else list.push([r]);
+        }; }
         insideRows.forEach(joined(inner));
         tubRows = tubRows.filter(function (r) { return insideRows.indexOf(r) === -1; });
         tubRows.forEach(joined(groups));
@@ -1203,6 +1218,7 @@
             said.push('inner string ' + g.map(function (x) { return _size(F, x.od); }).join(' over ') + ' ' + _dep(F, a) + ' to ' + _dep(F, b) + (held ? ', inside the tubing' : ''));
         });
         if (err) return err;
+        if (laps.length) said.push((laps.length === 1 ? 'the overlap of two tubing sections was taken out (' : 'the overlaps of the tubing sections were taken out (') + laps.slice(0, 4).join(', ') + ')');
         var pt = w.perfTopMd, pb = w.perfBotMd;
         if (_fin(pt) && _fin(pb) && pb > pt) {
             var clash = (W.perfs || []).some(function (p) { return p.status === 'open' && p.top_ft < pb - EPS && pt < p.bot_ft - EPS; });
