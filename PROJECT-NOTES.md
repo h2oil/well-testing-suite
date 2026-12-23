@@ -25,7 +25,24 @@ change, no DB migration.
   (49-calc-wp-well innerTubing; integrity annulus A stays the tubing's). Circulation hydraulics leaves it out and says so.
 - 29-project-save: Save waits (≤ 8 s) for the picture store. iOS: NSCameraUsageDescription, styles section 15.
 - Reviews: 64 + 6 findings on the module, 32 + 6 on the inner string, all fixed but the cloud module label (next server release, plan 17.7).
-- Gates: see CLAUDE.md, Cumulative stats. perf-budget baseline recorded again in its own commit (the module adds ≈ 2.4 MB to the page).
+- User review before publishing (plan 17.8, 19.16 R): four passes that build wells on the page, type and paste as a user does. No name takes in a depth; pasted
+  tops, tallies, joint lists and surveys are read by their headings and units, and what cannot be told apart is a question or a refusal, never a guess;
+  a second press before anything drawn is replaced; onshore examples hang at ground level and no cement is drawn in the air or in the sea; a dismissed
+  check holds only for the values it was given for. The well engines: one rule for an inner string (`WTS_wp_well.innerTubing`), so a tapered tubing with a
+  joint overlap is no string inside, and a restriction is checked against the bore that carries the flow. Tests schem-release to schem-release4.
+- Left open:
+  - The cloud project summary does not name the module (two lines in 67-cloud-sync, with the next server release; plan 17.7).
+  - Not in 6.0 (plan 19.14): capillary strings, wash pipe, two strings inside the tubing or one in another, flow up the annulus, a table of coiled tubing
+    sizes, coiled tubing loads. Circulation hydraulics leaves the string inside out and says so.
+  - A schematic sent to Well Performance and taken back starts at depth 0, not at ground level; a subsea well whose strings hang deeper than 200 ft is sent
+    from its own depth. The strings table of Well Performance does not show which row is the string inside.
+  - Pasted lists: ditto marks, joints under a blank name and a tally with one depth per item need editing by hand; the page names the line and stores nothing.
+    A layer whose name ends in a number needs quote marks. A casing typed without a kind is listed as production casing, with a note.
+  - An offshore well without a water depth has no seabed. A long well can still end with a sheet of notes only. The PDF holds pictures (no text search).
+  - Not run on WebKit or on a device. Owner sign-off pending: the raised help caps.
+- Gates (last run on the release tree, all pass): rebuild-check, build-user-guide / publish-site / help-shots --check (234 pictures, 8,512,198 bytes),
+  perf-budget, wts-calc-golden --check, smoke 386, help-content / -page / -guide-sync / -course, ios-native, ios-app-3d-layout, v5-names, all schem-* tests
+  on the built page. The other counts: CLAUDE.md, Cumulative stats. perf-budget baseline recorded again in its own commit (the module adds ≈ 2.4 MB to the page).
 
 ## 2026-12-14 — v5.6.8 "Gas rate in scf/d" (both platforms)
 

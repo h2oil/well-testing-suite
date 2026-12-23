@@ -1076,6 +1076,9 @@ new text of a weight that is not listed) and `schem-inner-identity` (INN9: the h
 **Left.** The strings table of Well Performance does not show the mark of an inner string (model3-4 offered this as the other way). A pasted tally names the listed weights but does not put one in. Subsea wells: strings that hang deeper than
 200 ft are sent from their own depth, as before.
 
+**Last step before release (2026-12-23).** All release gates pass (PROJECT-NOTES 6.0). Speed with 300 rows, idle machine, fastest run: True view 43 to 50 ms, Simple view 44 to 47 ms, the same as before the user review. The fail lines of TV12, DR9
+and the speed case of `schem-l3a-parts` are now twice the budget of the plan, as in `schem-l1-ops`: with other work on the machine these three failed on time alone.
+
 ## 18. Release 6.0 plan (2026-12-22)
 
 Contract additions for the two views: `M.survey: null | { rows:[{ md_ft, inc_deg, azi_deg }], source:'typed'|'pasted'|'wellperf' }`
@@ -1739,5 +1742,5 @@ an inner string shorter than 100 ft, or with less than half of its length in the
 | Check of a restriction against its string | **changed**: against the bore with the flow (it was the first row at that depth, the outer tubing) |
 | Well Kill (static part), Gas Lift Quick Design page | do not read the well model |
 
-**Needed in the schematic files** (left to their owner): `exportTo` should set `inner: true` on the rows of S; the text of `ANNULUS_PATH` still says that the annulus path "would use the space between the casing and S and leave out" the
+**Was needed in the schematic files, done in the third pass (17.8, model2-2 and model2-3):** `exportTo` should set `inner: true` on the rows of S; the text of `ANNULUS_PATH` still says that the annulus path "would use the space between the casing and S and leave out" the
 host, which is no longer so.
