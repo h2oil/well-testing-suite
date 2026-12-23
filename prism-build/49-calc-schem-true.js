@@ -226,6 +226,14 @@
         return best !== null ? best : (S.hole || (I.openHole && I.openHole.dia && I.openHole.dia > od ? I.openHole.dia : null));
     }
 
+    // cement is never drawn standing in the air or in the sea (the rule of the Simple view, plan 17.8): on land from ground level, offshore from the seabed outside
+    // the outermost casing. The well is vertical down there, so the levels (TVD) are taken as MD
+    function _cemFrom(I, S, md, lev) {
+        var gl = lev.filter(function (l) { return l.k === 'gl'; })[0], sb = lev.filter(function (l) { return l.k === 'seabed'; })[0];
+        if (sb && !I.casing.some(function (x) { return x !== S && x.rows.length && x.od > S.od && md > x.top - EPS && md < x.bot + EPS; })) return sb.t;
+        return gl ? gl.t : 0;
+    }
+
     // ── the path ───────────────────────────────────────────────────────────────────────────────────────────
     function _path(M, ctx, bot) {
         var P = _isObj(ctx) && _isObj(ctx.path) ? ctx.path : null, sv = _isObj(M) && _isObj(M.survey) ? _arr(M.survey.rows) : [], end = null, knots = [];
@@ -297,6 +305,19 @@
 
     // ── kick-off, build, hold, drop, turn: the inclination (and azimuth × sin inclination) against MD, simplified to straight legs. The printed
     // turn rate is the plain change of azimuth (z) over the length where the well has one (zl: inclined 2° or more) ─────
+    // a leg read as a hold whose inclination still changes by more than 1 degree: the part that really holds (within 0.25 degree of its start or end, a fifth of the
+    // leg or more) and the slow build or drop, each with its own numbers (plan 17.8, user-17) -> [{a, b, i0, i1, k: '' | '2' | '3'}]
+    function _slow(P, g) {
+        var N = 60, inc = [], i, m = 0, n = N, out = [], at = function (j) { return g.a + (g.b - g.a) * j / N; };
+        for (i = 0; i <= N; i++) { var q = P.at(at(i)); inc.push(q && _fin(q.inc) ? q.inc : null); }
+        if (P.src === 'tvd' || inc.some(function (x) { return x === null; }) || Math.max.apply(null, inc) - Math.min.apply(null, inc) <= 1) return [{ a: g.a, b: g.b, i0: g.i0, i1: g.i1, k: '' }];
+        while (m < N && Math.abs(inc[m + 1] - inc[0]) <= 0.25) m++;
+        while (n > m && Math.abs(inc[n - 1] - inc[N]) <= 0.25) n--;
+        if (m < N / 5) m = 0; if (N - n < N / 5) n = N;
+        if (m > 0) out.push([0, m]); if (n > m) out.push([m, n]); if (n < N) out.push([n, N]);
+        // the holding part carries the inclination it starts (or ends) with, and the slow part starts (or ends) there
+        return out.map(function (x, j) { return { a: at(x[0]), b: at(x[1]), i0: x[0] >= n && n < N ? inc[N] : inc[0], i1: x[1] <= m && m > 0 ? inc[0] : inc[N], k: j ? String(j + 1) : '' }; });
+    }
     function _legs(P, T, bot) {
         if (P.src === 'vertical') return { near: true, max: 0, legs: [] };
         var ks = P.knots.filter(function (m) { return m > 0 && m < bot; }), k, a = [], az = 0, zz = 0, zl = 0, i;
@@ -565,11 +586,11 @@
             if (any && legs.near) { if (legs.max >= 0.3) add({ id: 'max', type: 'annot', md: legs.at, text: 'Near vertical', text2: 'maximum ' + F.fmt(legs.max, 1, 1) + DEG, pr: 5, side: 'path' }); }
             else if (any) legs.legs.forEach(function (g) {
                 var L100 = (g.b - g.a) / 100, mid = (g.a + g.b) / 2, rate = function (d) { return P.src === 'tvd' ? '' : F.fmt(Math.abs(d) / L100 * rateK, 1, 2) + rateU; }, turn = function () { return 'turn rate ' + F.fmt(Math.abs(g.z1 - g.z0) / Math.max(g.l1 - g.l0, EPS) * 100 * rateK, 1, 2) + rateU; };
-                if (first && g.kind === 'build') { first = false; if (g.a > 1) add({ id: 'kop', type: 'annot', md: g.a, text: 'Kick-off point', text2: F.depth(g.a) + ' MD', pr: 6, side: 'path' }); }
+                if (first && g.kind === 'build') { first = false; if (g.a > 1 && !(mode !== 'off' && showMarks && I.marks.some(function (m) { return /kick[\s-]?off/i.test(m.name) && Math.abs(m.md_ft - g.a) <= Math.max(5, bot * 0.005); }))) add({ id: 'kop', type: 'annot', md: g.a, text: 'Kick-off point', text2: F.depth(g.a) + ' MD', pr: 6, side: 'path' }); }
                 if (g.kind === 'build') add({ id: 'build', type: 'annot', md: mid, text: 'Build to ' + F.fmt(g.i1, 1, 1) + DEG, text2: rate(g.i1 - g.i0) + (Math.abs(g.t1 - g.t0) > 4 ? ', ' + turn() : ''), pr: 5, side: 'path' });
                 else if (g.kind === 'drop') add({ id: 'drop', type: 'annot', md: mid, text: 'Drop to ' + F.fmt(g.i1, 1, 1) + DEG, text2: rate(g.i1 - g.i0), pr: 5, side: 'path' });
                 else if (g.kind === 'turn') add({ id: 'turn', type: 'annot', md: mid, text: 'Turn to azimuth ' + _azTxt(F, P.at(g.b).azi), text2: turn(), pr: 5, side: 'path' });
-                else if ((g.i0 + g.i1) / 2 >= 2) { zz = P.at(mid); add({ id: 'hold', type: 'annot', md: mid, text: 'Hold ' + F.fmt((g.i0 + g.i1) / 2, 1, 1) + DEG, text2: P.src === 'tvd' ? F.len(g.b - g.a) : 'azimuth ' + _azTxt(F, zz.azi), pr: 5, side: 'path' }); }
+                else if ((g.i0 + g.i1) / 2 >= 2) _slow(P, g).forEach(function (h) { var md = (h.a + h.b) / 2, slow = Math.abs(h.i1 - h.i0) > 1; zz = P.at(md); add({ id: 'hold' + h.k, type: 'annot', md: md, text: slow ? F.fmt(h.i0, 1, 1) + DEG + ' to ' + F.fmt(h.i1, 1, 1) + DEG : 'Hold ' + F.fmt((h.i0 + h.i1) / 2, 1, 1) + DEG, text2: P.src === 'tvd' ? F.len(h.b - h.a) : (slow ? (h.i1 > h.i0 ? 'slow build' : 'slow drop') + ', ' : '') + 'azimuth ' + _azTxt(F, zz.azi), pr: 5, side: 'path' }); });
             });
             if (any) add({ id: 'td', type: 'annot', md: bot, text: (I.openHole && Math.abs(I.openHole.td - bot) < EPS ? 'TD' : 'Bottom') + (narrow && P.src === 'vertical' ? '' : ' ' + F.depth(bot) + ' MD'), text2: narrow && P.src === 'vertical' ? F.depth(bot) : F.depth(tab.y[nT - 1]) + ' TVD', pr: 6, side: 'path' });
             lab.forEach(measure);
@@ -880,12 +901,12 @@
             b.push('<g data-wsb="casing" data-id="' + _esc(S.id) + '"><title>' + _esc(S.name) + '</title>');
             if (S.hole && S.bot > a0) b.push(hole(a0, S.bot, S.hole));
             if (S.toc !== null && S.toc < S.bot) {
-                var t0 = Math.max(S.toc, S.top); cuts = [t0, S.bot];
+                var t0 = Math.max(S.toc, S.top), gr = _cemFrom(I, S, t0, lev); cuts = [t0, S.bot]; if (gr > t0 && gr < S.bot) cuts.push(gr);
                 I.casing.forEach(function (X) { if (X !== S) { if (X.bot > t0 && X.bot < S.bot) cuts.push(X.bot); if (X.top > t0 && X.top < S.bot) cuts.push(X.top); } }); S.rows.forEach(function (r) { if (r.top > t0 && r.top < S.bot) cuts.push(r.top); });
                 cuts.sort(function (x, y) { return x - y; }); var runA = cuts[0], runD = null;
                 for (c = 1; c <= cuts.length; c++) {
-                    var od2 = c < cuts.length && cuts[c] - cuts[c - 1] > EPS ? (_outerAt(I, S, (cuts[c - 1] + cuts[c]) / 2) || S.od * 1.25) : (c < cuts.length ? runD : null);
-                    if (runD !== null && od2 !== runD) { b.push(band(runA, cuts[c - 1], 0, runD * s, 'url(#' + cemId + ')', ' data-part="cement"')); runA = cuts[c - 1]; } runD = od2;
+                    var od2 = c < cuts.length && cuts[c] <= gr + EPS ? null : c < cuts.length && cuts[c] - cuts[c - 1] > EPS ? (_outerAt(I, S, (cuts[c - 1] + cuts[c]) / 2) || S.od * 1.25) : (c < cuts.length ? runD : null);
+                    if (runD !== null && od2 !== runD) { b.push(band(runA, cuts[c - 1], 0, runD * s, 'url(#' + cemId + ')', ' data-part="cement"')); } if (od2 !== runD) runA = cuts[c - 1]; runD = od2;
                 }
             }
             S.rows.forEach(function (r, idx) {

@@ -1651,7 +1651,7 @@
     }
     function _kMark(s, lc, env) {
         var O = _opts(s, env); if (O.err) return O;
-        var m = /^(?:add\s+)?(?:a\s+)?(?:reference\s+)?mark(?:\s+(.*?))?\s+(?:at|@)\s*(.+)$/i.exec(O.head);
+        var m = /^(?:add\s+)?(?:a\s+)?(?:reference\s+)?mark(?:\s+("(?:[^"]|"")*"|(?!").*?))?\s+(?:at|@)\s*(.+)$/i.exec(O.head);
         // a mark is at a depth, not against another thing (review L5V-7)
         if (/^(?:add\s+)?(?:a\s+)?(?:reference\s+)?mark\s/i.test(O.head) && /\s(?:above|below|under|over)\s+\S/i.test(O.head) && (!m || /\s(?:above|below|under|over)\s/i.test(' ' + m[2])))
             return _err('NO_DEPTH', 'A mark is put at a depth, not above or below something: say mark, its name, at and the depth, for example: mark Gauge at 2500 ' + (_metric(env) ? 'm' : 'ft') + '.');
@@ -2286,7 +2286,9 @@
                 return { kind: 'depth', top: pb[0].top_ft, bot: pb[0].top_ft, label: 'PBTD (' + F.depth(pb[0].top_ft) + ')', obj: { list: 'plugs', id: pb[0].id } };
             }
             case 'shoe': case 'linerTop': {
-                var cas = (W.strings || []).filter(function (x) { return x.role === 'casing' && x.rows.length && (ref.t === 'shoe' || x.top_ft > EPS || x.kind === 'liner'); });
+                var head = (W.strings || []).filter(function (x) { return x.role === 'casing' && x.rows.length && x.kind !== 'liner' && x.kind !== 'slotted'; }).reduce(function (a, x) { return Math.min(a, x.top_ft); }, Infinity);      // the wellhead
+                if (!(head <= 200)) head = 0;
+                var cas = (W.strings || []).filter(function (x) { return x.role === 'casing' && x.rows.length && (ref.t === 'shoe' || x.top_ft > head + EPS || x.kind === 'liner'); });
                 if (_fin(ref.size_in)) cas = cas.filter(function (x) { return _isOd(x, ref.size_in); });
                 if (ref.text) { var t = ref.text.toLowerCase(); cas = cas.filter(function (x) { return String(x.name).toLowerCase() === t || (KIND_WORDS[x.kind] || []).indexOf(t) !== -1 || (t === 'casing'); }); }
                 var what = ref.t === 'shoe' ? 'shoe' : 'liner top';
@@ -2591,6 +2593,7 @@
         return ok;
     };
     // strings: the tubing (created when there is none), a new one, the one of a kind; a size that differs from the last run makes a new section
+    var NO_SIZE = 'No size was given: the outside and inside diameters stay blank until you enter them.';
     EXEC.stringTo = function (X, a) {
         var W = X.W, F = X.F, L = X.L, s = null, kind = a.kind || null, i;
         if (!a.isNew) {
@@ -2614,6 +2617,7 @@
         }
         if (!s) {
             sizeNotes();
+            if (od === null && !_fin(pipe.od_in)) X.say('note', NO_SIZE);
             var nk = kind || 'tubing', spec2 = { role: 'tubing', kind: nk, pipe: pipe };
             if (_fin(a.top_ft)) spec2.top_ft = a.top_ft;
             Object.keys(sp).forEach(function (k) { spec2[k] = sp[k]; });
@@ -3108,6 +3112,7 @@
         if (!_strOpts(X, a.opts, pipe, sp)) return false;
         (a.notes || []).forEach(function (n) { X.say('note', n); }); _optNotes(X, a.opts);
         if (a.holeNote) X.say('note', a.holeNote.how === 'listed' ? 'The hole size ' + a.holeNote.typed + ' was read in inches.' : 'No unit was given: the hole size ' + a.holeNote.typed + ' is read in ' + (a.holeNote.unit === 'mm' ? 'millimetres' : 'inches') + '.');
+        if (!_fin(a.size_in) && !_fin(pipe.od_in)) X.say('note', NO_SIZE);
         if (_fin(a.size_in) && !spec) X.say('note', 'The size ' + F.sizeName(a.size_in) + ' is not in the pipe table: only the outside diameter is set.');
         else if (spec && !spec.key && !_fin(pipe.wt_ppf)) X.say('note', 'The weight of the ' + F.sizeName(spec.od_in) + ' ' + type + ' was not given: its inside diameter stays blank until the weight is chosen.');
         else if (_fin(a.wt_ppf) && _fin(a.size_in) && !(spec && spec.key)) X.say('note', 'That weight of ' + F.sizeName(a.size_in) + ' is not in the pipe table: the inside diameter stays blank until entered.');

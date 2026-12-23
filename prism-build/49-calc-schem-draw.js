@@ -49,7 +49,7 @@
 //
 // DRAWING RULES
 //   Band edges are snapped to whole pixels when drawn (rows that meet show no hairline seam); the layout boxes keep the map's exact
-//   values. Surface equipment (tree, wellhead, flowhead, preventer stack) stands on the datum line at its natural height, the
+//   values. Surface equipment (tree, wellhead, flowhead, preventer stack) stands on the datum line (on the casing where that hangs below it, at ground level) at its natural height, the
 //   wellhead with one casing head per casing string hung there; a subsea tree stands on the seabed. Side-by-side strings: the long
 //   (or deepest) one in the centre, the others beside it; a dual packer seals the casing with the second bore at the other string.
 //   A string inside another one (WTS_schem.nest, plan 19.7) is drawn inside it in its own colours, at least 3 px from its walls, with one label
@@ -503,8 +503,8 @@
                 if (_fin(p.bot_ft) && p.bot_ft > p.top_ft + EPS) cover(p.top_ft, p.bot_ft, function (j, f) { if (mn * f > mins[j]) mins[j] = mn * f; });
                 else for (var j = 0; j < m; j++) if (Math.abs(bk[j] - p.top_ft) <= EPS) { tool[j] = true; if (mn > need[j]) need[j] = mn; if (mn > needF[j]) needF[j] = mn; }    // a plug at a point: the band below its depth
             });
-            // the subsea stack stands in the interval that ends at the seabed: its full height at any zoom (the zoom multiplies need below)
-            if (Q.stack.at === 'seabed' && Q.stack.h > 0) for (k = 0; k < m; k++) if (Math.abs(bk[k + 1] - I.seabed) <= EPS) { var sh = Q.stack.h / Math.min(zoom, 1); tool[k] = true; if (sh > need[k]) need[k] = sh; if (Q.stack.h > needF[k]) needF[k] = Q.stack.h; }
+            // a stack below the reference (on the seabed, or on a wellhead at ground level) stands in the interval that ends there: its full height at any zoom (the zoom multiplies need below)
+            if (Q.stack.md > 0 && Q.stack.h > 0) for (k = 0; k < m; k++) if (Math.abs(bk[k + 1] - Q.stack.md) <= EPS) { var sh = Q.stack.h / Math.min(zoom, 1); tool[k] = true; if (sh > need[k]) need[k] = sh; if (Q.stack.h > needF[k]) needF[k] = Q.stack.h; }
             var nat = [], flo = [];
             for (k = 0; k < m; k++) {
                 var want = (bk[k + 1] - bk[k]) * PX_PER_FT;
@@ -573,17 +573,29 @@
         return { yOf: yOf, mdOf: mdOf, height: ys[m] + PB, breaks: breaks };
     }
 
+    // cement is never drawn standing in the air or in the sea: above ground level (on land) or above the seabed (outside the outermost casing; between two casings of an
+    // offshore well it may stand higher) (plan 17.8, user-16) -> the highest depth of the cement of S at md
+    function _cemFrom(I, S, md) {
+        var r = _isObj(I.M) && _isObj(I.M.ref) ? I.M.ref : {}, out = !I.casing.some(function (x) { return x !== S && x.rows.length && x.od > S.od && md > x.top - EPS && md < x.bot + EPS; }), el = _fin(r.elev_ft) ? r.elev_ft : null, wd = _fin(r.water_ft) && r.water_ft > 0 ? r.water_ft : null;
+        if (el === null) return 0;
+        return Math.max(0, r.offshore === true || wd !== null ? (wd !== null && out ? el + wd : 0) : (_fin(r.gl_ft) ? el - r.gl_ft : 0));
+    }
     // ── the surface stack: wellhead and equipment standing on the datum line (or a subsea tree on the seabed) ─
     // natural height of a surface key = minH × max(1, hs / 6) (the symbol files' rule), capped at STACK_K × minH; on a bounded drawing the
     // whole stack takes at most a fifth of the height (the symbols turn squat, never off)
-    var STACK_K = 1.25, STACK_SHARE = 0.2;
+    var STACK_K = 1.25, STACK_SHARE = 0.2, HEAD_MAX = 200;      // HEAD_MAX (ft): a casing that starts deeper hangs in no wellhead
     function _stack(I, M, rad, halfW, o) {
         var S0 = { list: [], h: 0, at: 'datum', md: 0, byRow: {} }, surf = _isObj(M) && _isObj(M.surface) ? M.surface : null;
         var rows = [];
         I.tubing.forEach(function (S) { S.rows.forEach(function (r) { if (_own(SURFACE, r.sym)) rows.push({ S: S, r: r }); }); });
         if (!surf && !rows.length) return S0;
         var sub = !!(surf && surf.kind === 'subsea' && I.seabed !== null), base = sub ? I.seabed : 0, near = function (S) { return Math.abs(S.top - base) <= 1.5; };
-        S0.at = sub ? 'seabed' : 'datum'; S0.md = base;
+        // casing hung below the reference (a wellhead at ground level, 18 ft below the rig floor): the equipment stands on that wellhead
+        if (!sub && !I.strings.some(function (S) { return S.rows.length && near(S); })) {
+            var hd = I.casing.filter(function (S) { return S.rows.length && S.kind !== 'liner' && S.kind !== 'slotted' && !S.host; }).reduce(function (a, S) { return Math.min(a, S.top); }, Infinity);
+            if (_fin(hd) && hd <= HEAD_MAX) base = hd;
+        }
+        S0.at = sub ? 'seabed' : (base > 0 ? 'head' : 'datum'); S0.md = base;
         var lim = Math.max(10, halfW - 2), cas = I.casing.filter(function (S) { return S.rows.length && near(S); });
         var heads = cas.filter(function (S) { return S.kind !== 'conductor'; }).length || cas.length;
         var inner = I.tubing.filter(function (S) { return S.rows.length && !S.host && near(S); })[0] || null, tr = inner ? inner.rows.filter(function (r) { return r.pipe; })[0] : null;
@@ -688,8 +700,8 @@
         var mo = { scale: Q.fit ? 'fit' : 'true', zoom: o.zoom, height: o.height };
         Q.map = _map(Q, mo);
         // a subsea stack standing on the seabed stays inside the picture at every scale and zoom: the room it lacks above goes on the top pad
-        if (Q.stack.at === 'seabed' && Q.stack.h > 0) {
-            var over = PAD_T - (Q.map.yOf(I.seabed) - Q.stack.h);
+        if (Q.stack.md > 0 && Q.stack.h > 0) {
+            var over = PAD_T - (Q.map.yOf(Q.stack.md) - Q.stack.h);
             if (over > 0.01) { Q.padT += Math.ceil(over); Q.map = _map(Q, mo); }
         }
         return Q;
@@ -1158,8 +1170,8 @@
         var out = [], sel = {}, added = {}, changed = {}, barriers = Q.barriers, used = {}, k, byRow = {};
         L.items.forEach(function (it) { if (it.type === 'row') byRow[it.id] = it; });
         var Y = function (md) { return _snap(mp.yOf(md)); };
-        // where the surface stack stands: its parts bottom up from the datum line (or the seabed)
-        var stackAt = {}, yS = Q.stack.at === 'seabed' ? Y(I.seabed) : Y(0);
+        // where the surface stack stands: its parts bottom up from the datum line, a wellhead below it or the seabed
+        var stackAt = {}, yS = Y(Q.stack.md);
         Q.stack.list.forEach(function (e) { var h = Math.max(4, Math.round(e.h)); e.y1 = yS; e.y0 = yS - h; yS -= h; if (e.row) stackAt[e.row.r.id] = e; });
         _arr(o.sel).forEach(function (id) { sel[String(id)] = 1; });
         if (_isObj(o.diff)) { _arr(o.diff.added).forEach(function (id) { added[String(id)] = 1; }); _arr(o.diff.changed).forEach(function (id) { changed[String(id)] = 1; }); }
@@ -1276,13 +1288,14 @@
             }
             if (S.toc !== null && S.toc < S.bot) {
                 // cement: from its top to the shoe; inside an outer casing it fills the gap to that casing, below it the gap to the hole wall
-                var t0 = Math.max(S.toc, S.top), cuts = [t0, S.bot];
+                var t0 = Math.max(S.toc, S.top), gr = _cemFrom(I, S, Math.max(S.toc, S.top)), cuts = [t0, S.bot];
+                if (gr > t0 && gr < S.bot) cuts.push(gr);
                 I.casing.forEach(function (T2) { if (T2 !== S && T2.rows.length) { if (T2.bot > t0 && T2.bot < S.bot) cuts.push(T2.bot); if (T2.top > t0 && T2.top < S.bot) cuts.push(T2.top); } });
                 S.seg.forEach(function (g) { if (g.top > t0 && g.top < S.bot) cuts.push(g.top); });
                 cuts = cuts.sort(function (a, b) { return a - b; }).filter(function (v, i, a) { return !i || v - a[i - 1] > EPS; });
                 for (var c = 1; c < cuts.length; c++) {
                     var a0 = cuts[c - 1], a1 = cuts[c], mid = (a0 + a1) / 2, g = _segAt(S, mid), ro = rad.rOf(g.od), ob = _outerAt(I, S, mid), orr = ob !== null ? rad.rOf(ob) : ro + 5;
-                    if (!(orr > ro + 0.5)) continue;
+                    if (!(orr > ro + 0.5) || mid < _cemFrom(I, S, mid)) continue;
                     var ya = Y(a0), hh = Y(a1) - ya;
                     if (hh > 0) out.push(_rect(cx - orr, ya, orr - ro, hh, 'url(#' + uid + 'p-cement)') + _rect(cx + ro, ya, orr - ro, hh, 'url(#' + uid + 'p-cement)'));
                 }
@@ -1636,7 +1649,7 @@
         });
         I.casing.filter(function (S) { return S.rows.length && md >= S.top - EPS && md <= S.bot + EPS; }).sort(function (a, b) { return _segAt(b, md).od - _segAt(a, md).od; }).forEach(function (S) {
             var g = _segAt(S, md);
-            out.casing.push({ sid: S.id, name: S.name, od_in: g.sized ? g.od : null, id_in: (g.sized && g.idKnown) ? g.id : null, cement: S.toc !== null && md >= S.toc - EPS && md <= S.bot + EPS });
+            out.casing.push({ sid: S.id, name: S.name, od_in: g.sized ? g.od : null, id_in: (g.sized && g.idKnown) ? g.id : null, cement: S.toc !== null && md >= S.toc - EPS && md <= S.bot + EPS && md >= _cemFrom(I, S, md) - EPS });
         });
         var dp = _deepest(I);
         if (I.openHole && md <= I.openHole.td + EPS && (!dp || md > dp.bot + EPS)) out.open = { dia_in: I.openHole.dia };

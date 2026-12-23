@@ -147,6 +147,9 @@
             var cur = _bore(x.s.pipe || {}, null);
             x.rows.forEach(function (y) { if (y.info.pipe) cur = _bore(x.s.pipe || {}, y.r); P.seg.push({ sid: x.s.id, name: x.s.name, top: y.top, bot: y.bot, od: cur.od, id: cur.id, drift: cur.drift }); });
         });
+        // where the casing hangs: the reference itself, or the wellhead below it (ground level); a casing that starts deeper than 200 ft hangs in none
+        P.headTop = P.cas.filter(function (x) { return x.rows.length && x.s.kind !== 'liner' && x.s.kind !== 'slotted'; }).reduce(function (a, x) { return Math.min(a, x.top); }, Infinity);
+        if (!(P.headTop <= 200)) P.headTop = 0;
         // the open hole starts at the deepest shoe of a solid casing string: a slotted liner run to TD hangs in the open hole (review L1-V3)
         P.solidShoe = null;
         P.cas.forEach(function (x) { if (x.s.kind !== 'slotted' && x.rows.length && (P.solidShoe === null || x.bot > P.solidShoe)) P.solidShoe = x.bot; });
@@ -572,8 +575,8 @@
             });
             // TOC_BAD
             if (_fin(s.toc_ft) && (s.toc_ft < x.top - EPS || s.toc_ft > x.bot + EPS)) add('TOC_BAD', { sid: s.id, keys: [s.id], rows: [], text: 'The cement top of ' + _text(s.name, 40) + ' (' + _dep(F, s.toc_ft) + ') is outside the string (' + _dep(F, x.top) + ' to ' + _dep(F, x.bot) + ').' });
-            // LINER_LAP: a string hung below the surface laps the casing outside it (a gap is an error; the lap is given as a number)
-            if (x.top > EPS) {
+            // LINER_LAP: a string hung below the wellhead laps the casing outside it (a gap is an error; the lap is given as a number)
+            if (x.top > P.headTop + EPS) {
                 var host = null;
                 P.cas.forEach(function (z) { if (z !== x && z.rows.length && od !== null && _odOf(z) !== null && _odOf(z) > od + 0.002 && z.top <= x.top + EPS && (!host || _odOf(z) < _odOf(host))) host = z; });
                 if (!host) add('LINER_LAP', { sid: s.id, keys: [s.id], rows: [], text: _text(s.name, 40) + ' hangs at ' + _dep(F, x.top) + ' with no larger casing around its top.' });
@@ -1280,6 +1283,8 @@
         });
         var inner = out.filter(function (r) { return r.kind === 'tubing'; }).length;
         if (inner > 10) return _fail('TOO_BIG', 'The inner strings alone make ' + inner + ' intervals of one size; the well model takes up to 10.');
+        // a wellhead below the reference (ground level): the well model starts at its depth 0, and a string that begins deeper reads there as a liner
+        if (P.headTop > EPS && out.filter(function (r) { var at = Math.abs(r.topMd - P.headTop) <= 1.5; if (at) r.topMd = 0; return at; }).length) said.push('The strings hang in the wellhead at ' + _dep(F, P.headTop) + ': the well model starts at its depth 0, so they are sent from there.');
         if (out.length > 10) {
             var left = out.slice(10), names = {};
             left.forEach(function (r) { var s = _S(M, r._sid); if (s) names[s.name] = 1; });

@@ -624,7 +624,11 @@
         ST.view = name;
         _paint('view');
         // a view opened while the page is scrolled past its top is brought into sight, under the toolbar
-        if (other && st && tb && typeof st.scrollIntoView === 'function') { try { if (tb.offsetHeight && st.getBoundingClientRect().top < tb.getBoundingClientRect().bottom - 4) st.scrollIntoView({ block: 'start' }); } catch (e) { /* a convenience */ } }
+        // (the highest of what stands above it goes first: the command box and a message are never left half under the toolbar)
+        if (other && st && tb && typeof st.scrollIntoView === 'function') { try {
+            var up = [document.querySelector('#wsb_root .wsb-cmd'), mg, st].filter(function (e) { return e && e.offsetHeight > 0; }).sort(function (a, b) { return a.getBoundingClientRect().top - b.getBoundingClientRect().top; })[0];
+            if (up && tb.offsetHeight && up.getBoundingClientRect().top < tb.getBoundingClientRect().bottom - 4) up.scrollIntoView({ block: 'start' });
+        } catch (e) { /* a convenience */ } }
         return ST.view;
     }
     function _setSid(id) {
@@ -774,7 +778,7 @@
         Object.keys(S).forEach(function (k) {
             var s = S[k];
             if (!KEY_RE.test(k) || !s || typeof s.build !== 'function') return;
-            h += '<button type="button" class="wsb-item" data-act="sample" data-v="' + k + '">' + esc(s.name) + (s.units === 'm' ? ' \u2014 laid out in metres' : ' \u2014 laid out in feet') + '</button>';
+            h += '<button type="button" class="wsb-item" data-act="sample" data-v="' + k + '">' + esc(s.name + (s.what ? ' \u2014 ' + s.what : '') + (s.units === 'm' ? ' (metres)' : ' (feet)')) + '</button>';
         });
         return h ? '<details class="wsb-det wsb-exw"><summary>Example wells</summary>' + h + '</details>' : '';
     }
@@ -991,7 +995,8 @@
                 return '<button type="button" role="tab" id="wsb_st_' + esc(s.id) + '" class="wsb-tab" data-act="sid" data-v="' + esc(s.id) + '" aria-selected="' + on + '" tabindex="' + ((on || (!sid && i === 0)) ? 0 : -1) + '">' + esc(s.name) + '</button>';
             }).join(''));
             ss.style.display = strs.length ? '' : 'none';
-            if (sid !== ST.tabSid) { ST.tabSid = sid; _tabInView(ss); }
+            var tabs = sid + '|' + strs.map(function (s) { return s.id + s.name; }).join('|');      // another well with the same ids counts too; a strip that is not shown yet is looked at again
+            if (tabs !== ST.tabSid) { _tabInView(ss); ST.tabSid = ss.clientWidth > 0 ? tabs : null; }
         }
         [['undo', ST.undo, 'Undo', 'Nothing to undo'], ['redo', ST.redo, 'Redo', 'Nothing to do again']].forEach(function (p) {
             var b = root.querySelector('[data-act="' + p[0] + '"]'), last = p[1].length ? p[1][p[1].length - 1] : null;
@@ -1017,6 +1022,7 @@
         var mb = root.querySelector('[data-act="more"]'), mo = $('wsb_more');
         if (mb) mb.setAttribute('aria-expanded', ST.more ? 'true' : 'false');
         if (mo && mo.classList) mo.classList[ST.more ? 'add' : 'remove']('wsb-open');
+        if (ss && strs.length && ST.tabSid === null && ss.clientWidth > 0) { _tabInView(ss); ST.tabSid = tabs; }      // a phone: the strip shows only now
         var rm = $('wsb_rmstr'), as = sid ? _str(M, sid) : null;
         if (rm) { rm.style.display = as ? '' : 'none'; rm.textContent = as ? 'Remove ' + as.name : 'Remove the string'; rm.setAttribute('aria-label', rm.textContent); }
         var cg = $('wsb_chstr'), ai = $('wsb_addin'), noHost = !_hosts(M).length;
@@ -1209,7 +1215,7 @@
             }).join('') + '</div>' +
             '<p class="wsb-hint">Or type it in the box above, one item after the other: <span class="wsb-code">' + esc(_exStart()) + '</span>, then <span class="wsb-code">' + ((F && F.metric()) ? 'packer at 2500 m' : 'packer at 8200 ft') + '</span>.</p>' +
             (has ? '<div class="wsb-btns wsb-mid2"><button type="button" class="wsb-btn wsb-pri" data-act="sample" data-v="' + key + '">Load the example</button></div>' : '') +
-            (more.length ? '<details class="wsb-det"><summary>More example wells</summary><div class="wsb-cards">' + more.map(function (k) { return '<button type="button" class="wsb-card" data-act="sample" data-v="' + k + '"><b>' + esc(L.SAMPLES[k].name) + '</b><span>' + esc(L.SAMPLES[k].desc || '') + '</span></button>'; }).join('') + '</div></details>' : '') + '</div>';
+            (more.length ? '<details class="wsb-det"><summary>More example wells</summary><div class="wsb-cards">' + more.map(function (k) { return '<button type="button" class="wsb-card" data-act="sample" data-v="' + k + '"><b>' + esc(L.SAMPLES[k].name + (L.SAMPLES[k].what ? ' \u2014 ' + L.SAMPLES[k].what : '')) + '</b><span>' + esc(L.SAMPLES[k].desc || '') + '</span></button>'; }).join('') + '</div></details>' : '') + '</div>';
     }
     function _paintDraw(M) {
         var box = $('wsb_draw'), empty = $('wsb_empty'), D = _D();
@@ -2393,7 +2399,7 @@
     function _pDown(ev) {
         ST.down = true;                                // a commit made by the blur of this press repaints when the press ends (_changed)
         if (ST.drag) _dragEnd();                       // a drag whose release was lost never carries over to this press
-        ST.eat = false; ST.hold = null;
+        ST.eat = false; ST.hold = null; ST.tell = null;
         var t = ev && ev.target;
         if (!t || typeof t.closest !== 'function' || !t.closest('#wsb_draw') || (ev.button != null && ev.button !== 0)) return;
         var grip = t.closest('[data-grip]'), touch = ev.pointerType === 'touch';
@@ -2404,11 +2410,13 @@
         var f = S.find(M, id), p = _pt(ev);
         if (!f || f.type !== 'row' || !p || !ST.lay) return;
         if (touch && !grip) ST.hold = { id: id, x: ev.clientX, y: ev.clientY, t0: ev.timeStamp || 0, pid: ev.pointerId };      // a held press without a move opens the row menu when it ends
-        // a selected tool is dragged at once, another tool of an inner string after a held press; a row of a casing string only when it is selected, so a casing is not moved by accident
-        if (_isPipe(f.obj.kind) || (ST.sel.indexOf(id) === -1 && _str(M, f.sid).role !== 'tubing')) return;
+        // with a mouse or a pen a tool of an inner string is dragged at once (the drag selects it); with a finger only a selected one, else the page scrolls, or after a
+        // held press. A row of a casing string only when it is selected, so a casing is not moved by accident: that is said when a drag starts on it
+        if (_isPipe(f.obj.kind)) return;
+        if (ST.sel.indexOf(id) === -1 && _str(M, f.sid).role !== 'tubing') { if (!touch) ST.tell = { x: ev.clientX || 0, y: ev.clientY || 0, name: f.obj.name }; return; }
         var d = S.depths(M, _ctx()).byString[f.sid], row = d ? d.rows[f.i] : null, m0 = row ? _dragMd(p, 1e9) : null;
         if (!row) return;
-        ST.drag = { id: id, sid: f.sid, name: f.obj.name, top: _hangRow(M, f) ? (_str(M, _str(M, f.sid).in) || {}).top_ft || 0 : d.top, md0: row.top, md: row.top, pid: ev.pointerId, grip: !!grip, free: !!grip || ST.sel.indexOf(id) !== -1, said: null, snap: '', out: false,
+        ST.drag = { id: id, sid: f.sid, name: f.obj.name, top: _hangRow(M, f) ? (_str(M, _str(M, f.sid).in) || {}).top_ft || 0 : d.top, md0: row.top, md: row.top, pid: ev.pointerId, grip: !!grip, free: !!grip || !touch || ST.sel.indexOf(id) !== -1, said: null, snap: '', out: false,
                     // the grab point: in the Simple view the distance on the drawing, in the True view the distance along the path (by the grip: none, the line is under the finger); in the Simple view the grip keeps its distance too, so a small slip never moves the tool the other way
                     dy: ST.lay.tv ? 0 : p.y - ST.lay.map.yOf(row.top), dm: (ST.lay.tv && !grip && _fin(m0)) ? row.top - m0 : 0,
                     edges: d.rows.filter(function (r) { return r.id !== id; }).map(function (r) { return r.top; }).concat([d.bot]),
@@ -2416,7 +2424,8 @@
     }
     function _pMove(ev) {
         if (ST.down && ev && ev.pointerType !== 'touch' && ev.buttons === 0) _release();   // a press whose release never reached the page
-        var D = ST.drag, F = _F(), H = ST.hold;
+        var D = ST.drag, F = _F(), H = ST.hold, Q = ST.tell;
+        if (Q && ev && ev.buttons !== 0 && Math.abs((ev.clientX || 0) - Q.x) + Math.abs((ev.clientY || 0) - Q.y) >= DRAG_SLOP) { ST.tell = null; _flash('Select ' + Q.name + ' first, then drag it: a tool of a casing string is not moved by accident.', 'info'); }
         if (H && ev && (H.pid == null || ev.pointerId == null || ev.pointerId === H.pid) && Math.abs((ev.clientX || 0) - H.x) + Math.abs((ev.clientY || 0) - H.y) >= DRAG_SLOP) ST.hold = null;
         if (!D && ev && ev.pointerType !== 'touch' && !ST.down) { _probeAt(ev); return; }      // a hover: the line of the probe, nothing else is painted
         if (!D || !ST.lay || (D.pid != null && ev.pointerId != null && ev.pointerId !== D.pid)) return;
@@ -2426,7 +2435,6 @@
             var dist = Math.abs((ev.clientX || 0) - D.x0) + Math.abs((ev.clientY || 0) - D.y0), held = (ev.timeStamp || 0) - D.t0 >= LONG_MS;
             if (dist < DRAG_SLOP) return;
             if (D.touch && !held && !D.grip) { ST.drag = null; return; }                    // a swipe: the drawing scrolls
-            if (!D.free && !held) { ST.drag = null; return; }                               // a tool that is not selected is dragged only after a held press
             D.on = true;
             if ($('wsb_hair')) $('wsb_hair').style.display = 'none';
             if (box) {
@@ -2489,6 +2497,7 @@
         if (!D.on) return;
         ST.eat = true;                                 // the click that ends a drag selects nothing
         if (ev && (ev.type === 'pointercancel' || ev.type === 'lostpointercapture')) return;
+        if (ST.sel.indexOf(D.id) === -1) _select([D.id]);
         if (!D.out && Math.abs(D.md - D.md0) > 1e-6) dropAt({ id: D.id }, D.md);
     }
     function _tDist(ev) { var a = ev.touches[0], b = ev.touches[1], x = a.clientX - b.clientX, y = a.clientY - b.clientY; return Math.max(1, Math.sqrt(x * x + y * y)); }
@@ -2880,7 +2889,7 @@
         '#wsb_root button.wsb-kpi{font:inherit;text-align:left;cursor:pointer;display:block;width:100%}#wsb_root button.wsb-kpi:hover{border-color:var(--border-light)}#wsb_root button.wsb-kpi span{display:block}#wsb_root .wsb-warn .kpi-v{color:var(--yellow)}#wsb_root button.wsb-kpi:focus-visible{outline:2px solid var(--focus);outline-offset:1px}',
         '#wsb_root .wsb-fit{display:flex;flex-wrap:wrap;gap:8px 20px;align-items:flex-start;background:var(--bg2);border:1px solid var(--border);border-radius:10px;padding:8px 12px;margin-bottom:var(--wsb-gap)}#wsb_root .wsb-land{display:flex;gap:6px;align-items:flex-start;flex:0 1 300px}#wsb_root .wsb-land .wsb-f{flex:1 1 auto;margin:0}#wsb_root .wsb-land .wsb-btn{margin-top:18px;white-space:nowrap}#wsb_root .wsb-land .wsb-f-n{min-height:0;margin:0}',
         '#wsb_root .wsb-fits{flex:1 1 320px;list-style:none;margin:0;padding:18px 0 0;font-size:12.5px;color:var(--text2)}#wsb_root .wsb-fits li{margin:0 0 3px}#wsb_root .wsb-lk{font:inherit;color:var(--blue);background:none;border:0;padding:0;text-align:left;cursor:pointer}#wsb_root .wsb-lk:hover{text-decoration:underline}#wsb_root .wsb-lk:focus-visible{outline:2px solid var(--focus);outline-offset:1px}',
-        '#wsb_root p.wsb-ok{font-size:12.5px;margin:4px 0}#wsb_root #wsb_res .rrow{gap:12px}#wsb_root .wsb-msg .wsb-btn{padding:3px 10px}#wsb_root :is(.wsb-draw,.wsb-ext,.wsb-dlg,.wsb-ask,.wsb-stage,.wsb-rail){scroll-margin-top:calc(var(--wsb-tbh,90px) + 8px)}#wsb_root .wsb-ok{color:var(--green)}#wsb_root .wsb-bad{color:var(--red)}#wsb_root .wsb-ckh.wsb-mid{color:var(--yellow)}#wsb_root .wsb-ckh{font-size:12.5px;font-weight:700;margin:8px 0 4px}',
+        '#wsb_root p.wsb-ok{font-size:12.5px;margin:4px 0}#wsb_root #wsb_res .rrow{gap:12px}#wsb_root .wsb-msg .wsb-btn{padding:3px 10px}#wsb_root :is(.wsb-cmd,.wsb-msg,.wsb-draw,.wsb-ext,.wsb-dlg,.wsb-ask,.wsb-stage,.wsb-rail){scroll-margin-top:calc(var(--wsb-tbh,90px) + 8px)}#wsb_root .wsb-ok{color:var(--green)}#wsb_root .wsb-bad{color:var(--red)}#wsb_root .wsb-ckh.wsb-mid{color:var(--yellow)}#wsb_root .wsb-ckh{font-size:12.5px;font-weight:700;margin:8px 0 4px}',
         '#wsb_root .wsb-cks,#wsb_root .wsb-steps{list-style:none;margin:0;padding:0;font-size:12.5px}#wsb_root .wsb-ck{border-top:1px solid var(--border);padding:6px 0;color:var(--text2)}#wsb_root .wsb-ck .wsb-lk{color:var(--text)}#wsb_root .wsb-ck .wsb-dis{display:block;color:var(--text3);font-size:11.5px;margin-top:3px}#wsb_root .wsb-ign{opacity:.7}#wsb_root .wsb-ckf{display:flex;flex-wrap:wrap;gap:6px;align-items:flex-end;margin:6px 0 2px}#wsb_root .wsb-ckf .wsb-f{margin:0;flex:1 1 100%}#wsb_root .wsb-sm{font-size:11.5px;padding:5px 8px;text-align:left}',
         '#wsb_root .wsb-det{margin:6px 0;font-size:12.5px;color:var(--text2)}#wsb_root .wsb-steps li{padding:3px 0;color:var(--text2)}#wsb_root .wsb-steps .wsb-ok{color:var(--green)}#wsb_root .wsb-steps .wsb-ok span{color:var(--text3)}#wsb_root .wsb-steps .wsb-next{color:var(--text);font-weight:600}',
         '#wsb_root .wsb-nosv{background:var(--bg2);border:1px solid var(--yellow);border-radius:10px;padding:8px 12px;margin-bottom:8px;font-size:12.5px;color:var(--text)}#wsb_root .wsb-nosv .wsb-btn{margin:2px 0 2px 6px}',

@@ -75,7 +75,7 @@
 //                       o = {sid, od_in, od2_in, bottom_ft, mudline_ft}; codes BAD_KIND, TOO_WIDE, NO_OPEN_HOLE, NOT_OPEN, NO_TUBING,
 //                       NOT_OFFSHORE (a subsea string on a well not set offshore, no mudline given), TOO_DEEP (bottom below the deepest
 //                       shoe / open-hole TD), NOT_CASED, and the plan's own codes (TOO_SHORT, BAD_DEPTH, NO_STRING)
-//   SAMPLES             {<key>: {key, name, desc, units:'ft'|'m', build() → M | null, survey?, ctx?() → {tvdAt, incAt} | null}} —
+//   SAMPLES             {<key>: {key, name, desc, what: a few words for a list, units:'ft'|'m', build() → M | null, survey?, ctx?() → {tvdAt, incAt} | null}} —
 //                       eight wells; build() is null without WTS_schem / WTS_tubulars
 //   ROCKS               [{key, name, group, pat, desc}] — rock types, the pattern key the drawing uses and a plain description
 //   ROCK_GROUPS, PATTERNS   [{key, name}], [{key, desc}] — the groups and every pattern key with its description
@@ -962,6 +962,8 @@
         var p = host.pipe || {}, t = _fin(p.od_in) ? pipeSpec(p.od_in, p.wt_ppf, 'tubing') : null, lim = t && _fin(t.drift_in) ? t.drift_in : (_fin(p.id_in) ? p.id_in : null);
         return { verdict: lim === null ? 'partial' : (od >= lim - EPS ? 'tooWide' : 'passes'), lim: lim, unknown: lim === null ? 1 : 0 };
     }
+    // where the casing hangs: the reference itself, or the wellhead below it (ground level); a casing that starts deeper than 200 ft hangs in none
+    function _headTop(M) { var a = _casingStrings(M).filter(function (x) { return x.kind !== 'liner' && x.kind !== 'slotted'; }).map(function (x) { return x.top_ft; }), t = a.length ? Math.min.apply(null, a) : 0; return t <= 200 ? t : 0; }
     function fits(t, M, o) {
         o = o || {};
         var tpl = typeof t === 'string' ? (_own(TEMPLATES, t) ? TEMPLATES[t] : null) : (_isObj(t) && typeof t.plan === 'function' ? t : null), notes = [];
@@ -1008,7 +1010,7 @@
         // the casing to check against: the innermost one at the string bottom, else (no bottom yet) the innermost string from the surface
         var cs = null;
         if (bot !== null) cs = _casingAt(M, Math.max(0, bot - EPS));
-        else _casingStrings(M).forEach(function (x) { if (x.top_ft <= EPS) { var c1 = _casingAt(M, Math.min(_bottom(x), x.top_ft + 1)); if (c1 && c1.s === x && (!cs || c1.size <= cs.size)) cs = c1; } });
+        else _casingStrings(M).forEach(function (x) { if (x.top_ft <= _headTop(M) + EPS) { var c1 = _casingAt(M, Math.min(_bottom(x), x.top_ft + 1)); if (c1 && c1.s === x && (!cs || c1.size <= cs.size)) cs = c1; } });
         if (N.cased && !_casingStrings(M).length) return no('NO_CASING', 'Draw the casing first: this test string is for a cased hole.');
         if (N.cased && bot !== null && !cs) return no('NOT_CASED', 'The guns would hang below the casing (' + _dep(bot) + '): this test string is for a cased hole.');
         if (!cs && N.inTubing !== true) notes.push(_casingStrings(M).length ? 'The string bottom is below the casing: its size is not checked against a casing.' : 'No casing yet: the size is not checked.');
@@ -1101,6 +1103,11 @@
         var S = G.WTS_schem, T = G.WTS_tubulars;
         if (!S || typeof S.normalize !== 'function' || typeof S.blank !== 'function' || !T) return null;
         var u = spec.units === 'm' ? function (x) { return x == null ? null : x / FT; } : function (x) { return x == null ? null : x; };
+        // the wellhead stands on the ground: casing, hanger and cement written at 0 start at ground level (plan 17.8, user-16). Offshore the casing goes back to the
+        // rig (a jack-up) and cement written at 0 ends at the seabed
+        var gnd = spec.offshore ? 0 : (_fin(spec.gl) ? spec.elev - spec.gl : 0), cem = spec.offshore && _fin(spec.water) ? spec.elev + spec.water : gnd;
+        function at(x) { return x ? x : gnd; }
+        function toc(x) { return x === 0 ? cem : x; }
         var n = 1, ok = true, M = S.blank({ doc: { title: spec.name, notes: spec.notes || [] }, ref: { datum: 'RKB', elev_ft: u(spec.elev), gl_ft: u(spec.gl), water_ft: u(spec.water), offshore: !!spec.offshore } });
         M = _copy(M);
         if (spec.surface) M.surface = { kind: spec.surface, size: '', rating_psi: null, note: '' };
@@ -1122,7 +1129,7 @@
         spec.casing.forEach(function (c) {
             if (!ok) return;
             var kind = c.pipe || c.type, p = pipeOf(c, kind); if (!p) return;
-            var s = { id: id('s'), role: 'casing', kind: c.kind, name: c.name, top_ft: u(c.top || 0), pipe: p, hole_in: c.hole == null ? null : c.hole, toc_ft: u(c.toc), rows: [] };
+            var s = { id: id('s'), role: 'casing', kind: c.kind, name: c.name, top_ft: u(at(c.top)), pipe: p, hole_in: c.hole == null ? null : c.hole, toc_ft: u(toc(c.toc)), rows: [] };
             var len = u(c.shoe) - s.top_ft, fs = c.float ? ENTRIES.shoe.len_ft : 0;
             s.rows.push(run(p, len - fs));
             if (fs) s.rows.push({ id: id('r'), kind: 'shoe', name: ENTRIES.shoe.name, len_ft: fs, lenNom: true });
@@ -1132,12 +1139,12 @@
         (spec.inner || []).forEach(function (t) {
             if (!ok) return;
             var p = pipeOf(t, t.pipe || t.type); if (!p) return;
-            var s = { id: id('s'), role: 'tubing', kind: t.kind || 'tubing', name: t.name || 'Tubing', top_ft: u(t.top || 0), pipe: p, hole_in: null, toc_ft: null, rows: [] };
+            var s = { id: id('s'), role: 'tubing', kind: t.kind || 'tubing', name: t.name || 'Tubing', top_ft: u(at(t.top)), pipe: p, hole_in: null, toc_ft: null, rows: [] };
             if (typeof t.in === 'number') { if (!inner[t.in]) { ok = false; return; } s.in = inner[t.in].id; }
             inner.push(s);
             var its = t.items.map(function (it) {
                 var x = it[2] || {}, isPipe = _isObj(it[0]), e = isPipe ? null : entry(it[0]), L = isPipe ? u(it[0].len) : (x.len != null ? u(x.len) : (e ? e.len_ft : 1));
-                return { it: it, x: x, isPipe: isPipe, e: e, len: L, top: typeof it[1] === 'number' ? u(it[1]) : null, at: it[1] };
+                return { it: it, x: x, isPipe: isPipe, e: e, len: L, top: typeof it[1] === 'number' ? u(at(it[1])) : null, at: it[1] };
             });
             var bot = t.bottom === 'last' ? null : u(t.bottom), guard = 0, moved = true;
             its.forEach(function (q) { if (q.at === 'end') q.top = bot - q.len; });
@@ -1251,7 +1258,7 @@
         perfs: [[9200, 9260, 'Zone 1']], plugs: [['pbtd', 9450, 'PBTD']],
         forms: [['Cap shale', 9100, 'shale'], ['Producing sand', 9180, 'sand']] };
     var SPEC_H = { name: 'Example well H-8', units: 'ft', elev: 120, water: 250, offshore: true, surface: 'flowhead',
-        notes: [NOTE_EX, 'Drill-stem test: the gun length is the planned interval; the other tool lengths marked \u2248 are placeholders.'],
+        notes: [NOTE_EX, 'Drill-stem test on a jack-up rig: cement to surface ends at the seabed; the gun length is the planned interval; other tool lengths marked \u2248 are placeholders.'],
         casing: [
             { kind: 'conductor', name: 'Conductor', type: 'casing', od: 30, wt: null, grade: '', jt: 40, shoe: 600, hole: 36, toc: 0 },
             { kind: 'surface', name: 'Surface casing', type: 'casing', od: 20, wt: 133, grade: 'K55', jt: 40, shoe: 2000, hole: 26, toc: 0 },
@@ -1289,9 +1296,11 @@
         return { tvdAt: function (md) { var v = at(md).tvd; return _fin(v) ? v : null; }, incAt: function (md) { var v = at(md).inc; return _fin(v) ? v : null; } };
     }
     var SURVEY_D_FT = SURVEY_D.map(function (r) { return [r[0] / FT, r[1], r[2]]; });
+    // two or three words beside the name where the examples are listed
+    var WHAT = { a1: 'oil, natural flow', b2: 'oil, natural flow', c3: 'gas, seal assembly', d4: 'deviated, two zones', e5: 'dual strings', f6: 'electric pump', g7: 'gas lift', h8: 'offshore test string', i9: 'velocity string' };
     function _sample(k, spec, units, desc, fn, more) {
         var sv = more && more.survey;                                          // the sample's survey is the well path of the model it builds (plan section 18)
-        return _kn(k, spec.name, Object.assign({ desc: desc, units: units, build: function () {
+        return _kn(k, spec.name, Object.assign({ desc: desc, what: WHAT[k] || '', units: units, build: function () {
             var M = fn(spec);
             if (M && sv) M.survey = { rows: sv.map(function (r) { return { md_ft: r[0], inc_deg: r[1], azi_deg: r[2] }; }), source: 'typed' };
             return M;

@@ -45,6 +45,7 @@ function unitsDouble(state) {
 //              cross-module global, or a missing guard, then throws at load
 //   o.metric   true | false = a units double in that system (undefined = no units layer at all)
 //   o.dc       true | false = a number-format double with only decimalComma() (the module's own strict reader and printer run)
+//   o.edit     {<file>: (source) → source}: a changed copy of a source file, to test what one rule of it does
 //   o.store    true = localStorage / WTS_lsSet / WTS_lsRemove / document doubles; state.failWrites makes WTS_lsSet answer false
 function engines(o) {
   o = o || {};
@@ -66,7 +67,8 @@ function engines(o) {
   }
   const files = (o.files || FILES).filter((f) => fs.existsSync(path.join(BUILD, f)));
   files.forEach((f) => {
-    const src = fs.readFileSync(path.join(BUILD, f), 'utf8');
+    let src = fs.readFileSync(path.join(BUILD, f), 'utf8');
+    if (o.edit && o.edit[f]) { const was = src; src = o.edit[f](src); if (src === was) throw new Error(f + ': the edit found nothing to change'); }
     vm.runInContext(o.strip ? stripSelfTest(src, f, quiet) : src, ctx, { filename: f });
   });
   return { win, ctx, logs, state, files, F: win.WTS_schem_fmt, L: win.WTS_schem_lib, S: win.WTS_schem, D: win.WTS_schem_draw, C: win.WTS_schem_cmd, T: win.WTS_tubulars };

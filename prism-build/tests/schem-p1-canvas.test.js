@@ -311,7 +311,8 @@ module.exports = [
       land('9000'); assert.strictEqual(cut().md, 9000);
       land('12 psi'); assert.ok(cut() === null && app.el('wsb_ask').style.display === 'none' && fld().getAttribute('aria-invalid') === 'true', 'the question went with its value');
       land('3000 m'); assert.ok(Math.abs(cut().md - 3000 / 0.3048) < 1e-6 && P(app).state().message === null && !fld().getAttribute('aria-invalid') && app.find('#wsb_fit .wsb-f-n').textContent === '', 'and the error with its own');
-      land('0'); assert.ok(cut() === null && /would cut through Bull plug\./.test(app.el('wsb_msg').textContent) && stored(app) === raw, 'refused straight away');
+      land('0'); assert.ok(cut() === null && /cannot be above its top \(26\.25 ft\)/.test(app.el('wsb_msg').textContent) && stored(app) === raw, 'above the hanger: ' + app.el('wsb_msg').textContent);
+      land('26.3'); assert.ok(cut() === null && /would cut through /.test(app.el('wsb_msg').textContent) && stored(app) === raw, 'refused straight away: ' + app.el('wsb_msg').textContent);
       quiet(app, assert);
     } },
   { name: 'PC13 an example in the File menu asks before it replaces own work, not when an untouched example is on the page', wp: WP,

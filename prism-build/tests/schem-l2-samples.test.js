@@ -235,9 +235,9 @@ module.exports = [
       assert.deepStrictEqual([M.perfs.map((p) => [p.top_ft, p.bot_ft]), M.plugs[0].top_ft], [fx.perfs, fx.pbtd]);
       const q = plain(S.innerOf(M, vs.id)), cap = (d) => 0.000971426 * d * d, L0 = 9080 - 400, V = q.vol;
       assert.deepStrictEqual([q.hang.how, q.toTopPerf_ft, q.belowHost_ft, q.valves, q.fit.verdict, q.fit.unknown, q.fit.noOd.length], ['sealed', 9200 - 9080, 0, [], 'noSize', [], 3]);
-      [[V.in_bbl, cap(1.61) * L0, 21.857], [V.ann_bbl, (cap(2.992) - cap(1.9)) * L0, 45.044], [V.above_bbl, cap(2.992) * 400, 3.479], [V.below_bbl, cap(2.992) * 40, 0.348], [V.metal_bbl, (cap(1.9) - cap(1.61)) * L0, 8.583], [V.host_bbl, cap(2.992) * 9120, 79.310]]
+      [[V.in_bbl, cap(1.61) * L0, 21.857], [V.ann_bbl, (cap(2.992) - cap(1.9)) * L0, 45.044], [V.above_bbl, cap(2.992) * (400 - 18), 3.322], [V.below_bbl, cap(2.992) * 40, 0.348], [V.metal_bbl, (cap(1.9) - cap(1.61)) * L0, 8.583], [V.host_bbl, cap(2.992) * (9120 - 18), 79.154]]
         .forEach(([got, want, printed], i) => { near(assert, got, want, 2e-4, 'volume ' + i); near(assert, got, printed, 6e-4, 'as in the plan ' + i); });
-      near(assert, V.liquid_bbl, V.host_bbl - V.metal_bbl, 1e-9, 'liquid'); near(assert, V.liquid_bbl, 70.727, 6e-4, 'liquid as in the plan');
+      near(assert, V.liquid_bbl, V.host_bbl - V.metal_bbl, 1e-9, 'liquid'); near(assert, V.liquid_bbl, 70.571, 6e-4, 'liquid as in the plan (17.8: the tubing hangs at ground level, 18 ft)');
       const f = plain(S.fitAt(M, vs.rows[1].id)); assert.strictEqual(f.verdict, 'passes'); near(assert, f.clearId_in, 2.75 - 1.9, 1e-9, 'pipe clearance');
       const ck = plain(S.checks(M, S.ctxOf(M))); assert.deepStrictEqual(ck.filter((c) => c.sev !== 'note'), [], 'notes only'); assert.deepStrictEqual(ck.filter((c) => /^INNER/.test(c.code)).map((c) => c.code), ['INNER_END']);
       const w = plain(S.wp.exportTo(M)); assert.ok(w.ok, JSON.stringify(w.error)); assert.ok(w.said.some((t) => /^The flow is up Velocity string/.test(t)), w.said.join(' '));

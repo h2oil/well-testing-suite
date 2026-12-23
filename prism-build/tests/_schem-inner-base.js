@@ -32,7 +32,10 @@ const sha = (x) => crypto.createHash('sha256').update(typeof x === 'string' ? x 
 
 function models(E) {
   const out = {}, P = env.plain;
-  Object.keys(E.L.SAMPLES).forEach((k) => { out['sample ' + k] = P(E.L.SAMPLES[k].build()); });
+  // the example wells as they were when the hashes were recorded: their depths changed on purpose at 6.0 (wellhead and cement at ground level or the
+  // seabed, plan section 17.8, user-16), so the record is kept for the old models, stored beside it
+  const OLD = JSON.parse(fs.readFileSync(path.join(__dirname, '_schem-samples-60a.json'), 'utf8'));
+  Object.keys(OLD).forEach((k) => { out['sample ' + k] = OLD[k]; });
   out['fixed A'] = P(FX.FIX.wellA); out['fixed B'] = P(FX.FIX.wellB);
   L1.SCEN.forEach((s) => { out['scenario ' + s.id] = P(L1.build(E.S, s)); });
   Object.keys(L3A.MODELS).forEach((k) => { out['drawing ' + k] = L3A.model(k); });

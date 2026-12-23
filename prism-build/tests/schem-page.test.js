@@ -661,13 +661,19 @@ module.exports = [
       ptr(app, draw, 'pointerup', { clientX: x, clientY: L.map.yOf(6000) + 3, pointerType: 'touch', timeStamp: 2500 }); app.flush(10);
       assert.strictEqual(topOf(W, P(app).model(), pk), 6000, 'a held touch drags');
       assert.ok(P(app).test.counts().calcs > cT, 'and the drop repaints at once (no click follows a finger drag)');
-      // a press on a row that is not selected never drags (the first tap selects)
+      // a finger on a tool that is not selected scrolls; a mouse drag selects it and moves it (plan 17.8, user-9)
       const nip = rowOf(P(app).model(), 'nipple').id, gn = app.find('#wsb_draw [data-wsb="row"][data-id="' + nip + '"]'), t2 = stored(app);
       L = P(app).test.layout();
-      ptr(app, gn, 'pointerdown', { clientX: x, clientY: 10 });
-      ptr(app, draw, 'pointermove', { clientX: x, clientY: 200 });
-      ptr(app, draw, 'pointerup', { clientX: x, clientY: 200 }); app.flush(10);
-      assert.strictEqual(stored(app), t2, 'an unselected row is not dragged');
+      const yn = L.map.yOf(topOf(W, P(app).model(), nip)) + 3, to = topOf(W, P(app).model(), pk) + 200;
+      ptr(app, gn, 'pointerdown', { clientX: x, clientY: yn, pointerType: 'touch', timeStamp: 3000 });
+      ptr(app, draw, 'pointermove', { clientX: x, clientY: yn + 60, pointerType: 'touch', timeStamp: 3050 });
+      ptr(app, draw, 'pointerup', { clientX: x, clientY: yn + 60, pointerType: 'touch', timeStamp: 3090 }); app.click(gn); app.flush(10);
+      assert.strictEqual(stored(app), t2, 'a finger does not drag an unselected row');
+      P(app).select([]); app.flush(10); L = P(app).test.layout();
+      ptr(app, app.find('#wsb_draw [data-wsb="row"][data-id="' + nip + '"]'), 'pointerdown', { clientX: x, clientY: L.map.yOf(topOf(W, P(app).model(), nip)) + 3, pointerType: 'mouse', buttons: 1 });
+      ptr(app, draw, 'pointermove', { clientX: x, clientY: L.map.yOf(to) + 3, pointerType: 'mouse', buttons: 1 });
+      ptr(app, draw, 'pointerup', { clientX: x, clientY: L.map.yOf(to) + 3, pointerType: 'mouse', buttons: 0 }); app.flush(10);
+      assert.ok(Math.abs(topOf(W, P(app).model(), nip) - to) < 25, 'the mouse moved it to ' + topOf(W, P(app).model(), nip) + ', not ' + to); assert.deepStrictEqual(plain(P(app).state().sel), [nip], 'and it is selected');
       app.hook.nav('home'); app.flush(5000);
       assert.strictEqual(app.pendingTimers(), 0, 'no timer left after leaving');
       noErrors(app, assert);
