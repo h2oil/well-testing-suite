@@ -1571,7 +1571,7 @@ the solve in Well Performance. It replaces the note in block I that the task is 
 
 #### 19.16 R — tapered tubings and "the tubing" in the well engines (findings regress-1 and regress-2; 2026-12-23)
 
-Of the notes above (19.9, blocks V and L) this block wins. Tests: `wellperf-inner` IR1 to IR7; `schem-inner-wp2` INW6 (one text). No schematic file is changed.
+Of the notes above (19.9, blocks V and L) this block wins. Tests: `wellperf-inner` IR1 to IR8; `schem-inner-wp2` INW6 (one text). No schematic file is changed.
 
 **What is a string inside the tubing** (`WTS_wp_well.innerTubing`). A tubing row that fits into wider tubing rows (OD below their ID) and shares with them, taken together, at least 100 ft **and** at least half of its own length.
 The union counts, not each pair: a string in a tubing of three sections is found. Also: a row with the mark `inner: true` that shares more than 0.5 ft with a row it fits into; and a shorter row that stands end to end with an inner
@@ -1579,7 +1579,8 @@ string and is itself at least half inside (the last piece of a tapered inner str
 
 | Checked against commit 978955a (release 5.6.8, own work tree, same script) | Result |
 |---|---|
-| 3-1/2" x 2-7/8" with 0, 0.4, 1, 10, 60 and 99 ft of overlap on three base wells; tailpipe end to end, with 20 and 50 ft of lap; the released fixtures; the page examples Oil, Gas, Horizontal, Multilayer, Injector, ESP | 861 results (well path, solve, checks, loads, string forces, temperatures, build-up, limits, sensitivity, tornado, size study, worst case, dynamic kill, bending, gas lift, circulation) equal, texts too |
+| First run: 3-1/2" x 2-7/8" with 0, 0.4, 1, 10, 60 and 99 ft of overlap on three base wells; tailpipe end to end, with 20 and 50 ft of lap; the released fixtures; the page examples except Gas lift | 861 results (well path, solve, checks, loads, string forces, temperatures, build-up, limits, sensitivity, tornado, size study, worst case, dynamic kill, bending, gas lift, circulation) equal, texts too. The nine wells made from the integrity fixture (six overlaps, three tailpipes) have no inflow data: for them only the well path, loads, forces, build-up and circulation say something |
+| Second run: the same overlaps and tailpipes on the oil and the gas fixture with a casing around the tubing, and all seven page examples | 500 results (solve, annulus solve, heat with U, worst case and dynamic kill on three paths, tornado, sensitivity, size study, shut-in, envelope, forecast, lift table, tuning, all wells, Well Dynamics, gas lift curve and design) equal, texts too |
 | The same comparison with commit 5c76c68 (before the fix) | 120 of them differ, so the comparison sees the fault |
 | The repro of regress-1 in the browser (Gas example, 5,001 ft) | the page texts are those of 5.6.8 |
 
@@ -1598,7 +1599,8 @@ an inner string shorter than 100 ft, or with less than half of its length in the
 | Bending OD of the path plan; "from Casing & Tubing" on Casing & Integrity; tubing shoe on step 3 | the tubing, not the string inside it |
 | Temperature with U | the inside radius follows the flow path; `INNER_HEAT` says that U must include the space around the string |
 | Column volume; diameter range of the correlations; drawing of the flow path | the bores that carry the flow |
-| Traverse, loading, erosion, inflow from tests, tuning, forecast, envelope, table export, all wells, Well Dynamics grid | read before and right: they take the flow path by depth. Tuning fits the path as it is now, so tests from before the string was run must be left out by the user |
+| Traverse, loading, erosion, shut-in, tuning, lift table, envelope, forecast, all wells, Well Dynamics grid | right before: they take the flow path by depth. IR8: the same numbers as the same bores written end to end, on an oil and a gas well. Tuning fits the path as it is now, so tests from before the string was run must be left out by the user |
+| Check of a restriction against its string | **changed**: against the bore with the flow (it was the first row at that depth, the outer tubing) |
 | Well Kill (static part), Gas Lift Quick Design page | do not read the well model |
 
 **Needed in the schematic files** (left to their owner): `exportTo` should set `inner: true` on the rows of S; the text of `ANNULUS_PATH` still says that the annulus path "would use the space between the casing and S and leave out" the
