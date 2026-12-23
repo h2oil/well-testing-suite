@@ -146,10 +146,12 @@
         }
         return out;
     }
+    // a dash, a dot, a star or a number in front of a line of a list: never a part of the command, for the grammar and for the ledger alike
+    var LIST_MARK = /^(?:[-\u2013\u2014*\u2022\u00b7>]+(?:\s+|(?=[a-z]|\d[\d \/.-]*"))|\(?\d{1,2}[.)]\s+)(?=[a-z\d"(])/i;
     function _clean(src) {
-        var s = _fracs(_norm(src));
+        var s = _fracs(_norm(src)).replace(LIST_MARK, '');
         s = s.replace(/^(?:(?:please|then|and then|now|ok|okay)[,:]?\s+)+/i, '');
-        for (var k = 0; k < 3; k++) { if (!/"$/.test(s)) s = s.replace(/\s*[.!?]+$/, ''); s = s.replace(/[,\s]+please$/i, ''); }
+        for (var k = 0; k < 3; k++) { if (!/"$/.test(s)) s = s.replace(/\s*[.!?]+$/, ''); s = s.replace(/[,\s]+please$/i, '').replace(/[\s,:]+$/, ''); }
         return s.trim();
     }
     // a text value: "…" with "" for one quote mark is taken as it is; otherwise the words
@@ -2391,10 +2393,87 @@
     }
     var LG_DIST = /^\s*(?:up|down(?!\s+to)|deeper|shallower|higher|lower|longer|shorter|further|above|below|over|under|beneath)\b/, LG_LEN = /^\s*(?:long|length|in length|thick|gross|of\s+(?:\S+\s+){0,4}?(?:tubing|casing|pipe|perforations|collars|liner)|(?:\S+\s+){0,3}(?:tubing|pipe)\s+(?:to|at|below)\s+the\s+bottom)/,
         LG_LENB = /(?:\b(?:length|long|len|lengths|thick|thickness|gross|joints?|jts?|pups?|for|by|with)|[x\u00d7]|\bl)\s*(?:of|is|to|=|:|,)*\s*(?:about|approx\.?|~|ca\.?)?\s*(?:tubing\s+of\s+)?$/, LG_AT = /(?:\b(?:at|to|from|is|at a depth of|depth|and|between|through|thru|or|of|top|bottom|base|shoe|td|toc|down|off|until|till|surface|not|was|as|0)|[@,:=\-(~&\/])\s*(?:of\s+|at\s+|the\s+)?\(?$/;
+    // ── where the texts and the targets of a command come from ──
+    // Every text that the command changed in the well is read here, from the wells before and after (not from a list of commands): the title block, a note and a
+    // group too. A text without quote marks that goes on behind a joining word with something that is a command of its own has swallowed that command.
+    var LG_VERB = /^(?:delete|del|remove|erase|open|close|shut|unset|set|squeeze|unsqueeze|rename|re-?name|add|insert|install|put|place|run|pull|move|shift|raise|lower|bring|drop|change|make|replace|swap|extend|lengthen|shorten|duplicate|copy|perforate|perf|perfs|shoot|cement|toc|title|status|drawn|checked|approved|datum|rkb|kb|gl|ground|td|pbtd|formation|mark|label|labels|name|note|serial|maker|material|connection|conn|grade|rating|group|ungroup|select|undo|redo|hang|land|cut)\s+\S/i,
+        LG_STRONG = /\s((?:(?:please|now)\s+)?(?:delete|remove|erase|rename|undo)\s+\S.*|(?:drawn|checked|approved)\s+by\s+\S.*)$/i;
+    var LG_MAIN = 'delete remove rename close squeeze insert install checked approved drawn status labels perforate formation title label lower raise shift serial'.split(' ');
+    function _lgTail(t, env, f) {      // the part of a text that reads as a command → its words | ''
+        var re = /\s*(?:,|;|:(?=\s)|\.(?=\s)|&|\+|\/(?!\s*\d))\s*|\s+[-\u2013\u2014]\s+|\s+(?:and|plus|also|then|but|with)\s+/gi, m, tail, r, st = LG_STRONG.exec(t);
+        while ((m = re.exec(t))) {
+            tail = t.slice(m.index + m[0].length).replace(/^(?:(?:and|also|then|plus|please|now|the|&)\s+)+/i, '').trim(); re.lastIndex = Math.max(m.index + 1, re.lastIndex - (/\s$/.test(m[0]) ? 1 : 0));
+            if (!tail || m.index === 0) continue;
+            if (LG_VERB.test(tail)) return tail;
+            var w1 = /^([a-z]{4,})\s+\S/i.exec(tail); if (w1 && LG_MAIN.some(function (v) { return _oneOff(w1[1].toLowerCase(), v, 4) || _oneOff(v, w1[1].toLowerCase(), 4); })) return tail;      // a command word with a slip of the pen
+            r = _fieldAt(tail); if (r && r.rest) return tail;
+            if (/\s(?:is|to|at|from)\s/i.test(tail) && /\d|\bis\b/i.test(tail) || /\d\s*(?:m|ft|feet|metres?|meters?|'|"|psi|kpa|bar|spf|lb\/ft|kg\/m|ppf|#)(?=$|[\s,;.)])/i.test(tail)) return tail;
+            if (f !== 'note' && f !== 'doc' && FIELD_WORDS.some(function (w) { return w[0].length > 2 && w[1] !== 'bottom' && w[1] !== 'top' && w[1] !== 'depth' && w[1] !== 'side' && new RegExp('\\s' + _rx(w[0]) + '\\s+\\S', 'i').test(tail); })) return tail;
+            _offering++; try { r = _one(tail, env); } catch (e) { r = null; } _offering--;
+            if (r && r.cmd) return tail;
+        }
+        if (!st && f === 'doc') st = /\s(\S+ed\s+by\s+\S.*)$/i.exec(t) || (t.length < 60 && /\d\S*\s+((?:status|title|date)\s+\S.*)$/i.exec(t));
+        return st ? st[1].trim() : '';
+    }
+    function _lgAllTexts(W) {      // {<id>.<field>: text} of everything a line can write
+        var out = Object.create(null), F0 = ['name', 'label', 'note', 'serial', 'maker', 'material', 'conn', 'topEnd', 'botEnd', 'partNo', 'equip', 'grp', 'grade', 'pen', 'rock'], one = function (o, id) { F0.forEach(function (f) { if (typeof o[f] === 'string' && o[f]) out[id + '.' + f] = o[f]; }); };
+        (W.strings || []).forEach(function (s) { one(s, s.id); if (s.pipe) one(s.pipe, s.id + 'p'); s.rows.forEach(function (r) { one(r, r.id); }); });
+        ['perfs', 'plugs', 'forms', 'marks', 'lines'].forEach(function (k) { (W[k] || []).forEach(function (o) { one(o, o.id); }); });
+        if (_isObj(W.ref)) one(W.ref, '*ref');
+        (function walk(o, p) { Object.keys(_isObj(o) || Array.isArray(o) ? o : {}).forEach(function (k) { if (typeof o[k] === 'string') { if (o[k]) out[p + k + '.doc'] = o[k]; } else walk(o[k], p + k + '/'); }); })(W.doc, '*doc/');
+        return out;
+    }
+    var LG_WHOLE = { page: 1, undo: 1, redo: 1, select: 1, sample: 1, layout: 1, template: 1, newModel: 1, setView: 1, setSheet: 1 };
+    function _lgSource(X, c, W0) {
+        var op = c.op, a = _isObj(c.args) ? c.args : {}, env = X.env, V = X.F, met = _metric(env), src = typeof c.src === 'string' ? c.src : '', s = _clean(src), low = s.toLowerCase(), no = function (t) { return X.fail('AMBIGUOUS', t); }, k, i, t, id;
+        if (!src || _own(LG_WHOLE, op)) return true;
+        var T0 = _lgAllTexts(W0), T1 = _lgAllTexts(X.W), ks = Object.keys(T1).filter(function (x) { return T0[x] !== T1[x]; }), seen = Object.create(null);
+        for (i = 0; i < ks.length; i++) {
+            t = _norm(T1[ks[i]]).trim(); k = ks[i].slice(ks[i].lastIndexOf('.') + 1); if (seen[t]) continue; seen[t] = 1;
+            var p = low.lastIndexOf(t.toLowerCase()); if (p === -1 || low.indexOf('"' + t.toLowerCase().replace(/"/g, '""') + '"') !== -1) continue;
+            var tail = _lgTail(t, env, k); if (!tail) continue;
+            var headT = s.slice(0, p + t.toLowerCase().lastIndexOf(tail.toLowerCase())).replace(/(?:\s*[,;:.&+\/]|\s+(?:and|plus|also|then|but|with|the|please|now|[-\u2013\u2014]))+\s*$/i, ''), two = headT + '; ' + tail + s.slice(p + t.length); two = two.replace(/\s+; /, '; ');
+            return no('Is ' + _q(t, 60) + ' one text, or does a new command start at ' + _q(tail, 40) + '?' + (two.length < 130 && !/[<>]/.test(two) && _reads(two, env) ? ' For two commands write: ' + two + '.' : ' Write each command on its own, with a semicolon between them.') + ' For one text put it in quote marks.');
+        }
+        // a field without an item goes to what is selected: not when its text starts with the name of another item
+        if (op === 'set' && !a.refs && typeof a.v === 'string' && /^(?:name|label|note|serial|maker|material|conn|equip|partNo|grade|topEnd|botEnd|grp)$/.test(a.f) && low.indexOf('"' + a.v.toLowerCase()) === -1) {
+            var w = _norm(a.v).replace(/^(?:the|our|my|of|for|a|an)\s+/i, '').split(' '), on = Object.keys(T1).map(function (x) { return x.split('.')[0]; }), chg = ks.map(function (x) { return X.S.find(X.W, x.split('.')[0]); }).filter(Boolean), kinds = chg.map(function (f) { return f.obj.kind; });
+            for (i = Math.min(4, w.length - 1); i >= 1; i--) {
+                var pre = w.slice(0, i).join(' '), hit = _best(_find(pre)).filter(function (h) { return h.how !== 'fuzzy' || pre.length >= 5; }), cd = _byCode(X, pre), own = [];
+                (X.W.strings || []).forEach(function (z) { if (_matchRows(X, z, pre).rows.length) own.push(z); });
+                var other = cd ? kinds.indexOf(cd.s.rows[cd.i].kind) === -1 : (hit.length && !hit.some(function (h) { return kinds.indexOf(h.key) !== -1; })) || (own.length && !own.some(function (z) { return _matchRows(X, z, pre).rows.some(function (q) { return kinds.indexOf(z.rows[q].kind) !== -1; }); })) || /^(?:tubing|casing|liner|string)$/i.test(pre);
+                if (other) return no('Does ' + _q(pre) + ' say which item is meant? ' + (chg[0] ? _q((X.S.find(W0, chg[0].obj.id) || chg[0]).obj.name || chg[0].type, 40) + ' is selected. ' : '') + 'Write: set ' + (a.word || a.f) + ' of the ' + pre + ' to ' + w.slice(i).join(' ') + '. If it is a part of the text, put the text in quote marks.');
+            }
+        }
+        // what a line adds beside something of its kind that is there
+        var A = _lgWell(X, W0), B = _lgWell(X, X.W), made = Object.keys(B).filter(function (x) { return !A[x]; }), old = Object.keys(A).filter(function (x) { return !!B[x]; }), the = /^(?:(?:put|set|place|install|run|position|hang|land|locate)\s+)?(?:the|our|my|this|that|existing)\s+/i.test(s), depOf = function (x) { return A[x].dep.filter(_fin)[0]; };
+        if (/^(?:place|placeRef|form|mark|plug|perf)$/.test(op)) for (i = 0; i < made.length; i++) {
+            id = made[i]; var y = B[id], f1 = X.S.find(X.W, id), o1 = f1 && f1.obj; if (!o1 || y.pipe || y.t === 'string') continue;
+            var kin = old.filter(function (x) { var o2; if (A[x].t !== y.t) return false; o2 = X.S.find(W0, x).obj; return y.t === 'row' || y.t === 'plugs' ? o2.kind === o1.kind : false; });
+            if (the && kin.length) X.ask('There is ' + (kin.length === 1 ? 'one' : 'more than one') + ' already: ' + _shortName(X.S.find(W0, kin[0]).obj) + ' at ' + V.depth(depOf(kin[0])) + '. This line adds another one. To move the one that is there write: move the ' + String(a.typed || _shortName(o1)).toLowerCase() + ' to ' + _dTxt(y.dep[0], met) + '. Press Enter again to add another one.');
+            if (y.t === 'perfs') {
+                var over = old.filter(function (x) { return A[x].t === 'perfs' && Math.min(A[x].dep[1], y.dep[1]) - Math.max(A[x].dep[0], y.dep[0]) > EPS; })[0];
+                if (over) { var n0 = (W0.perfs || []).slice().sort(function (p1, q1) { return p1.top_ft - q1.top_ft; }).map(function (q1) { return q1.id; }).indexOf(over) + 1; X.ask('There is a perforation at ' + V.depth(A[over].dep[0]) + ' to ' + V.depth(A[over].dep[1]) + ' already, and this line adds another one over it. To change the one that is there write, for example: set status of perforation ' + n0 + ' to ' + (o1.status || 'squeezed') + '. Press Enter again to add another one.'); }
+            }
+            if (y.t === 'forms' || y.t === 'marks') {
+                var nm = String(o1.name || '').trim().toLowerCase(), twin = low.indexOf('"' + nm) !== -1 ? null : old.filter(function (x) { return A[x].t === y.t && _lgNear(nm, String(A[x].name || '').trim().toLowerCase()); })[0];
+                if (twin) X.ask('Did you mean ' + _q(A[twin].name, 40) + ' at ' + V.depth(depOf(twin)) + '? This line adds another one called ' + _q(o1.name, 40) + '. To move the one that is there write: move ' + (y.t === 'marks' ? 'the mark ' : '') + A[twin].name + ' to ' + _dTxt(y.dep.filter(_fin)[0], met) + '. Press Enter again to add another one.');
+            }
+        }
+        return true;
+    }
+    // two names that differ by a slip of the pen: the same words, each with one letter wrong, or two in a long one
+    function _lgNear(a, b) {
+        var p = a.split(/\s+/), q = b.split(/\s+/), i; if (a === b) return false; if (p.join('') === q.join('')) return true; if (p.length !== q.length) return false;
+        for (i = 0; i < p.length; i++) if (p[i] !== q[i] && (/\d/.test(p[i] + q[i]) || !(_oneOff(p[i], q[i], 4) || _oneOff(q[i], p[i], 4) || (Math.min(p[i].length, q[i].length) >= 7 && _lgDist(p[i], q[i]) <= 2)))) return false;
+        return true;
+    }
+    function _lgDist(a, b) { var d = [], i, j, u; for (j = 0; j <= b.length; j++) d[j] = j; for (i = 1; i <= a.length; i++) { u = d[0]; d[0] = i; for (j = 1; j <= b.length; j++) { var x = d[j]; d[j] = Math.min(d[j] + 1, d[j - 1] + 1, u + (a.charAt(i - 1) === b.charAt(j - 1) ? 0 : 1)); u = x; } } return d[b.length]; }
     function _verify(X, c, W0) {
         var src = typeof c.src === 'string' ? c.src : '', op = c.op, a = _isObj(c.args) ? c.args : {}, env = X.env, F = _F(), V = X.F;
+        if (!_lgSource(X, c, W0)) return false;
         if (!src || _own(LG_SKIP, op)) return true;
-        var s = _fracs(_norm(src)).replace(/[\s.!]+$/, '').replace(/^(?:[-*\u2022\u00b7]|\(?\d{1,2}[.)])\s+(?=[a-z\d])/i, ''), bare = s.replace(/(^|[\s(,:=])"(?:[^"]|"")*"/g, '$1 '), no = function (t) { return X.fail('AMBIGUOUS', t); };
+        var s = _fracs(_norm(src)).replace(/[\s.!]+$/, '').replace(LIST_MARK, ''), s0 = s, bare = s.replace(/(^|[\s(,:=])"(?:[^"]|"")*"/g, '$1 '), no = function (t) { return X.fail('AMBIGUOUS', t); };
         if (/\?/.test(bare)) return no('The line has a question mark. Leave it out when the line is right.');
         var names = _lgStored(op, a), low = s.toLowerCase(), i, k;
         // a stored name stands in the line as it is stored, and nothing of it was cut off
@@ -2432,6 +2511,17 @@
         var lenU = {}; N.forEach(function (n) { if ((n.role === 'len' || /^(?:joints|addRun|spaceOut)$/.test(op)) && n.u && n.u.cat === 'length') lenU[n.u.unit] = n.u; }); lenU = Object.keys(lenU).length === 1 ? lenU[Object.keys(lenU)[0]] : page;
         var one = Object.keys(explicit).length === 1 ? explicit[Object.keys(explicit)[0]] : page, lastDep = sel[sel.length - 1];
         var dNew = all(B, idle ? ids : moved, 'dep'), dOld = all(A, Object.keys(A), 'dep'), lNew = all(B, idle ? ids : moved, 'len').concat(moved.filter(function (id) { return A[id]; }).reduce(function (o, id) { return o.concat(B[id].dep.map(function (x, j) { return _fin(x) && _fin(A[id].dep[j]) ? Math.abs(x - A[id].dep[j]) : null; }), B[id].len.map(function (x, j) { return _fin(x) && _fin(A[id].len[j]) ? Math.abs(x - A[id].len[j]) : null; })); }, []).filter(_fin));
+        // a number with a plus in front is a distance: it can move something, it cannot say where a thing stands
+        var plus = N.filter(function (n) { return /(?:^|[\s(,])\+\s*$/.test(n.before) && /^(?:depth|dist|free|len)$/.test(n.role); })[0];
+        if (plus && op !== 'setRef' && !(_fin(a.by_ft) && Math.abs(Math.abs(a.by_ft) - (plus.u || page).toCanon(plus.v[0])) < 0.0101)) return no('Is ' + _q('+' + plus.raw) + ' a distance or a depth? For a depth leave the plus out. To move an item write, for example: move the packer down ' + (_metric(env) ? '3 m.' : '10 ft.'));
+        if (op === 'place' && Array.isArray(a.mds)) {
+            var one0 = String(a.typed || 'item'), dt = a.mds.map(function (d) { return _dTxt(d, _metric(env)); });
+            // a second depth above the first one, without a word between them or a plural: "packer at 7000 ft, 6 ft" gives a depth and a length
+            if (a.mds.length > 1 && a.mds.some(function (d, q) { return q > 0 && d < a.mds[q - 1]; }) && !/\band\b|&/i.test(bare) && !/[^s]s$/i.test(one0)) return no('Is ' + _q(dt[dt.length - 1]) + ' another depth, or the length? For ' + (dt.length === 2 ? 'two' : dt.length) + ' of them write: ' + one0 + ' at ' + dt.slice(0, -1).join(', ') + ' and ' + dt[dt.length - 1] + '. For the length write: ' + one0 + ' at ' + dt[0] + ', length ' + dt[1] + '.');
+            if (/\d\s*[a-z']*\s+long\s+\d/i.test(bare)) return no('Which number is the depth, and which one the length? Write: ' + one0 + ' at ' + (_metric(env) ? '2100 m, length 2 m.' : '7000 ft, length 6 ft.'));
+            // "pup joint 10 ft": a small number without the word at is as likely the length
+            if (a.mds.length === 1 && a.mds[0] > EPS && a.mds[0] < 60 && !/(?:\bat\b|@|\bdepth\b|\bto\b|\bfrom\b)/i.test(bare)) return no('Is ' + _q(dt[0]) + ' the depth of the ' + one0 + ', or its length? For the depth write: ' + one0 + ' at ' + dt[0] + '. For the length give the depth too: ' + one0 + ' at ' + (_metric(env) ? '2100 m' : '7000 ft') + ', length ' + dt[0] + '.');
+        }
         var tvd = Array.isArray(c.tvd) ? c.tvd.map(function (t) { return t.tvd_ft; }) : [];
         for (i = 0; i < N.length; i++) {
             var n = N[i], v = n.v[0], ok = false, u = n.u || one, ft = _fin(v) && u.toCanon ? u.toCanon(v) : NaN, pg = page.toCanon(v);
@@ -2470,6 +2560,10 @@
             }
         }
         if (op === 'moveRef' && _fin(a.by_ft) && Math.abs(a.by_ft) > 500) { var tdB = X.S.depths(W0).td; if (_fin(tdB) && dNew.some(function (x) { return x > tdB + 1 && !near(dOld, x, 1); })) return no('That is a long way: ' + V.len(Math.abs(a.by_ft)) + ' down ends below the total depth of the well. If it is the depth, write: to ' + _dTxt(Math.abs(a.by_ft), _metric(env)) + '.'); }
+        // "4 GLM at 6300 ft": a whole number without a unit beside a tool is a size, a count, or its own number
+        if (/^place/.test(op) && !_isPipe(a.key)) { var szN = X.lines.map(function (l) { return /^The number (\d{1,2}) was read as (\S+), a pipe size/.exec(l.text); }).filter(Boolean)[0]; if (szN && new RegExp('(?:^|\\s)' + szN[1] + '(?=\\s)').test(s0)) X.ask('Is ' + szN[1] + ' the size of the ' + _shortName(X.L.entry(a.key) || { name: 'item' }).toLowerCase() + '? It is taken as ' + szN[2] + '. For its number write it in quote marks as the name; for several of them give each depth. Press Enter again to go ahead.'); }
+        // "4530 ft below the liner top": so far from the item that it is as likely a depth
+        if (op === 'placeRef' && _fin(a.dist_ft) && a.dist_ft > 1000) X.ask('Is ' + _dTxt(a.dist_ft, _metric(env)) + ' the distance from the item named behind it? If it is the depth write: ' + String(a.typed || 'item') + ' at ' + _dTxt(a.dist_ft, _metric(env)) + '. Press Enter again to go ahead.');
         // the other way round: what a new thing is given for its place comes from the line
         if (op === 'place' && !/\blong\b|\blength\b|\blen\b/i.test(s)) for (i = 0; i < made.length; i++) { var y = B[made[i]]; if (y.t === 'row' && !y.pipe && y.len[0] > 45) return no('This would add an item ' + V.len(y.len[0]) + ' long. Two depths behind an item are its top and its bottom. To move the one that is there write: move the ' + String(a.typed || 'item') + ' to ' + _dTxt(y.dep[1], _metric(env)) + '. To add one give its depth and its length.'); }
         if (op === 'place' && /\bfrom\b/i.test(s)) for (i = 0; i < made.length; i++) { var kd = X.S.find(X.W, made[i]).obj.kind, here = Object.keys(A).filter(function (id) { return A[id].t === 'row' && !A[id].pipe && Math.abs(A[id].dep[0] - a.mds[0]) < 2 && X.S.find(W0, id).obj.kind === kd; })[0]; if (here) return no('There is one at ' + V.depth(A[here].dep[0]) + ' already. To move it write: move the ' + String(a.typed || 'item') + ' to ' + _dTxt(B[made[i]].dep[1], _metric(env)) + '. To add another one give its depth and its length.'); }
@@ -2903,6 +2997,14 @@
                         X.fail('AMBIGUOUS', 'Which ' + ref.text + ': ' + _shortName(hS.rows[k0]) + ' of ' + hS.name + ' at ' + F.depth(hD[k0].top) + ', or ' + oM.rows.slice(0, 2).map(function (k) { return _shortName(oS.rows[k]) + ' of ' + oS.name + ' at ' + F.depth(oD[k].top); }).join(', ') +
                             '? Write: the ' + _shortName(hS.rows[k0]).toLowerCase() + ', or: the ' + ref.text + ' on ' + _strWord(X, oS) + '.', [hS.rows[k0].id].concat(oM.rows.map(function (k) { return oS.rows[k].id; })));
                         return null;
+                    }
+                }
+                // a word that takes every match, or one that finds only what this entry has added: the other strings hold such items too
+                if (hitsBy.length === 1 && !ref.str && !_fin(ref.at_ft) && (ref.ord === null || ref.ord === undefined)) {
+                    var h0 = hitsBy[0], mk = X.lgU ? X.lgU.made : {}, isNew = function (x, k) { return !!mk[x.rows[k].id]; }, tool = function (x, k) { return !_isPipe(x.rows[k].kind); }, kd0 = h0.m.rows.map(function (k) { return h0.s.rows[k].kind; });
+                    if (ref.all || h0.m.rows.every(function (k) { return isNew(h0.s, k); })) {
+                        var more = strs.filter(function (x) { return x !== h0.s && _matchRows(X, x, ref.text).rows.some(function (k) { return tool(x, k) && (ref.all || !isNew(x, k)) && (kd0.indexOf(x.rows[k].kind) !== -1 || _matchRows(X, x, ref.text).how === 'exact' || x.role === h0.s.role); }); });
+                        if (more.length && h0.m.rows.some(function (k) { return tool(h0.s, k); })) { var one1 = ref.text.replace(/^(?:the|all)\s+/i, ''); X.fail('AMBIGUOUS', _cap(_q(ref.text)) + ' is on ' + h0.s.name + ' and on ' + more.map(function (x) { return x.name; }).join(', ') + '. Name the string on each line, for example: the ' + one1 + ' on ' + _strWord(X, h0.s) + '; the ' + one1 + ' on ' + _strWord(X, more[0]) + '.', [h0.s.id].concat(more.map(function (x) { return x.id; }))); return null; }
                     }
                 }
                 if (hitsBy.length > 1) { X.fail('AMBIGUOUS', _cap(_q(ref.text)) + ' is on several strings: ' + hitsBy.map(function (h) { return h.s.name; }).join('; ') + '. Name the string, for example: the packer on ' + hitsBy[1].s.name + '.', hitsBy.map(function (h) { return h.s.id; })); return null; }
@@ -3790,10 +3892,13 @@
             else {
                 var cov = (W.strings || []).filter(function (x) { return x.role === 'casing' && x.rows.length && a.md >= x.top_ft - EPS && a.md <= _bottom(x) + EPS; });
                 cov.sort(function (p, q) { return (_fin(p.pipe.od_in) ? p.pipe.od_in : 99) - (_fin(q.pipe.od_in) ? q.pipe.od_in : 99); });
-                s = cov[0] || null;
+                s = cov[0] || null; var others = cov;
             }
         }
         if (!s && a.surf) { var c0 = (W.strings || []).filter(function (x) { return x.role === 'casing' && x.rows.length; }); s = c0[c0.length - 1] || null; }
+        // no string in the line, and more than one that it could be: the choice is said and confirmed
+        var alt = !s || a.str || (c && c === s) ? [] : (a.surf ? (W.strings || []).filter(function (x) { return x.role === 'casing' && x.rows.length; }) : others || []).filter(function (x) { return x !== s; }), sz = function (x) { return (_fin(_odOf(x)) ? X.F.sizeName(_odOf(x)) + ' ' : '') + x.name; };
+        if (alt.length) X.ask('No string is named: this is taken for ' + sz(s) + '. For another one write, for example: cement top ' + (a.surf ? 'to surface' : _dTxt(a.md, _metric(X.env))) + ' on ' + alt[0].name.toLowerCase() + '. Press Enter again to go ahead.');
         if (s && a.surf) a.md = _surfToc(X, s.top_ft, s.name);
         if (!s) return X.fail('NO_TARGET', 'No casing string reaches ' + X.F.depth(a.md) + ': say which, for example: cement top 1800 m on production casing.');
         if (!_tocIn(X, s, a.md)) return false;

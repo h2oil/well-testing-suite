@@ -69,7 +69,7 @@ const CASES = [
   { id: 'L5-P13', t: 'production packer 7" at 2300 m', on: 'B', a: { size_in: 7 }, top: [2300], x: (R, H) => { const r = H.selRow(R); H.eq(r.opts && r.opts.size_in, 7, 'nominal size'); H.eq(r.od_in, undefined, 'no OD invented'); } },
   { id: 'L5-P14', t: 'packer 7 in at 2300 m', on: 'B', a: { size_in: 7 }, top: [2300] },
   { id: 'L5-P15', t: 'packer 177.8 mm at 2300 m', on: 'B', a: { size_in: 7 }, top: [2300] },
-  { id: 'L5-P16', t: 'packer 7 at 2300 m', on: 'B', a: { size_in: 7 }, top: [2300], say: 'pipe size of the pipe table' },       // a bare listed size
+  { id: 'L5-P16', t: 'packer 7 at 2300 m', on: 'B', ask: true, a: { size_in: 7 }, top: [2300], say: 'pipe size of the pipe table' },       // a bare listed size
   { id: 'L5-P17', t: 'packer 3 at 2300 m', on: 'B', err: ['BAD_NUMBER'], say: '"3" was not used' },                         // 3 is no listed size
   { id: 'L5-P18', t: 'packer at 2300', on: 'B', a: { assumed: 'm' }, top: [2300], say: 'read in metres' },
   { id: 'L5-P19', t: 'landing nipple at 7550 ft', on: 'A', top: [7550], bot: 7594 },
@@ -221,7 +221,7 @@ const CASES = [
   { id: 'L5-C20', t: 'total depth 10500 ft', on: 'A', x: (R, H) => { H.eq(R.M2.openHole.td_ft, 10500, 'td'); H.eq(R.M2.openHole.dia_in, 6, 'the hole size stays'); } },
   { id: 'L5-C21', t: 'cement top 1800 m', on: 'B', ops: ['toc'], x: (R, H) => H.near(H.str(R, 's3').toc_ft, 1800 / FT, 'on the production casing', 1e-9) },
   { id: 'L5-C22', t: 'cement top 2550 m on the liner', on: 'B', x: (R, H) => H.near(H.str(R, 's4').toc_ft, 2550 / FT, 'on the liner', 1e-9) },
-  { id: 'L5-C23', t: 'toc 2550 m', on: 'B', x: (R, H) => H.near(H.str(R, 's4').toc_ft, 2550 / FT, 'the innermost casing at that depth', 1e-9) },
+  { id: 'L5-C23', t: 'toc 2550 m', on: 'B', ask: true, x: (R, H) => H.near(H.str(R, 's4').toc_ft, 2550 / FT, 'the innermost casing at that depth', 1e-9) },
   { id: 'L5-C24', t: 'cement top 1800 m on tubing', on: 'B', err: ['BAD_KIND'] },
   { id: 'L5-C25', t: 'cement top 4000 m', on: 'B', err: ['NO_TARGET'] },
   { id: 'L5-C26', t: 'set top of the liner to 2450 m', on: 'B', str: 's4', bot: 3200, x: (R, H) => H.near(H.str(R, 's4').top_ft, 2450 / FT, 'the liner top moved, the shoe stays', 1e-9) },
