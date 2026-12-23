@@ -13029,11 +13029,12 @@ const RELEASE_NOTES = [
         ['new', 'Build it by typing', 'Write what the well has in plain words, in feet or metres: &ldquo;9 5/8 casing to 2100 m&rdquo;, &ldquo;7 liner from 2000 m to 3300 m&rdquo;, &ldquo;3-1/2 tubing to 3150 m&rdquo;, &ldquo;packer at 2500 m&rdquo;, &ldquo;perforations 3210-3240 m&rdquo;, or paste a whole description. The page shows what it understood before anything changes, and asks when a line can mean two things. It works offline.'],
         ['new', 'Simple view and True view', 'Simple view is the usual straight schematic. True view draws the same well along its deviation survey, with true vertical depth, and has a small plan view.'],
         ['new', 'Tool library', 'More than 100 drawn tool symbols, ready templates, casing layouts and nine example wells. Tool sizes are yours to enter: a drawing size is shown until you do. Save your own tools on the device.'],
-        ['new', 'Tally, volumes and checks', 'Joint-by-joint tally with paste from a spreadsheet, capacities, annulus volumes and string weight, and screening checks for fit, depths, seals and missing data. The checks are screening aids, not a design approval.'],
+        ['new', 'Tally, volumes and checks', 'Joint-by-joint tally with paste from a spreadsheet: the page shows how it read each column and asks about what it had to assume. Capacities, annulus volumes and string weight, and screening checks for fit, depths, seals and missing data. The checks are screening aids, not a design approval.'],
         ['new', 'String inside the tubing', 'Add a velocity string or coiled tubing inside the tubing, hung at the wellhead or at a depth: clearances, valves that can no longer close, the volume inside and around it, and the flow path sent to Well Performance.'],
         ['new', 'Sheet, revisions and files', 'A titled sheet for A4, A3, Letter or Tabloid with the drawing, tables, revisions and what changed since the last issue. Export PDF, PNG, workbook (.xlsx), CSV and a schematic file.'],
         ['new', 'Assembly records', 'Build sheets for tool assemblies: items with serial numbers, make-up torque, drift, pressure tests, pictures, a QR code and release with initials.'],
         ['new', 'Well Performance link', 'Read the strings and survey from the Well Performance model, or send the strings of the schematic to it. Nothing is replaced without a question.'],
+        ['fix', 'Well Performance survey', 'In step &#9314; a survey station stays in the table while you type it, and a line says what is still missing. Only complete stations are used.'],
         ['fix', 'Circulation hydraulics', 'With a string inside the tubing in the well model, the card says that its numbers are for the tubing alone.'],
         ['ux', 'Help', 'A guide for the new page, four &ldquo;How do I&hellip;&rdquo; tasks and new glossary terms.'],
         ['ux', 'Version', 'The App Store version is 6.0. The iPhone app may ask for the camera, only when you add a picture to an assembly record.'],
@@ -130166,7 +130167,7 @@ callouts: [{ sel: '#hist_demo_btn', n: 1 }, { sel: '#hist_root [data-seg="Time r
     "proving": "res-d 491 520 9fd5cf32,view-d 1280 800 66c53102,view-p 780 1688 493db76f",
     "prv": "inlet-d 449 394 c76ae598,load-d 491 341 f6f0f4d8,res-d 449 441 4a49637e,view-d 1280 800 596c7610,view-p 780 1688 9142ceb8",
     "pumpsz": "view-d 1280 800 d55e44c5,view-p 780 1688 645279aa",
-    "releasenotes": "view-d 1280 800 b077ad71,view-p 780 1688 f1c4c5ec",
+    "releasenotes": "view-d 1280 800 6655e3ca,view-p 780 1688 f1c4c5ec",
     "scale": "card-d 431 267 52db40a0,card-p 756 508 32793a29,view-d 1280 800 45f67592,view-p 780 1688 9e133296",
     "scenarios": "fs-1-cushion-d 980 481 7a212886,fs-1-rigup-d 982 525 625e975c,fs-3-rigup-d 982 479 d5f30ae0",
     "schematic": "phone-p 780 1688 e58baf0f,rec-d 982 584 03c1d847,sheet-d 1272 800 5ec1ec08,tally-d 675 548 e3a2b678,true-d 675 532 5b6de0bc,view-d 1280 800 a58c94c3",
@@ -130190,7 +130191,7 @@ callouts: [{ sel: '#hist_demo_btn', n: 1 }, { sel: '#hist_root [data-seg="Time r
   };
   var M = G.WTS_helpManifest = G.WTS_helpManifest || {};
   M.count = 234;
-  M.bytes = 8512198;   // total size of the image files (the offline download label)
+  M.bytes = 8513400;   // total size of the image files (the offline download label)
   M.data = D;
   M.base = 'help/img/';
   // get(folder, shot, view) → {file, src, w, h, v} or null; view "desktop" | "phone"; base overrides M.base
@@ -131301,7 +131302,7 @@ var schematic = {
   parts: [
   { id: 'typing', title: 'Build by typing', what: ['Feet: “packer at 8200 ft”, “tubing 3-1/2 to 9800 ft”, “perforate 9900 to 9960 ft”. Metres: “packer at 2500 m”, “7 liner from 2500 m to 3200 m”, “nipple 20 m above the packer”.',
     'Change what is there: “move the packer to 8150 ft”, “delete row 4”, “replace the packer with a retrievable packer”, “td 3300 m”. “Put packer at 8150 ft” beside a packer asks: one more, or move it. With a row selected, “length 9.6 m” sets a field.',
-    'A depth without a unit takes the unit of the page; the preview says so. Quote marks hold a name. The ? lists the phrases.'],
+    'A depth without a unit takes the unit of the page, as the preview says; next to one in the other unit it is refused. Quote marks hold a name. The ? lists the phrases.'],
     steps: ['Type an entry and press Enter: the preview says what will change.', 'Press Enter again, or **Apply**.', 'For a whole well, use **Describe it**: one item per line. Nothing is drawn until every line reads.'],
     tips: ['Part entries on one line with a semicolon.', 'One entry is one Undo, as long as the page stays open.'] },
   { id: 'library', title: 'Build from the library', what: ['**Add to the string** has buttons for the common tools and a full list below. The line under the buttons says where it goes. On a phone, select ⊕ to open the library.',
@@ -131312,7 +131313,7 @@ var schematic = {
     tips: ['**Copy the table** puts the tally on the clipboard.'] },
   { id: 'keep', title: 'The Keep depths rule', what: ['**Keep depths on** (the default): when a tool goes in, the nearest run of pipe below it that has no measured joints gives the length. The rows below that pipe keep their depths. When a tool goes out, such a run takes the length back.',
     '**Keep depths off**: a plain tally. A sleeve of {{4|length}} put in at {{5000|length}} moves every row below it down by {{4|length}}.',
-    'A message names the pipe that gave the length and the rows that moved. With no such pipe below, the rows below move also with Keep depths on. Pipe with measured joints is only parted between two joints, so a tool may land a little off; the message gives both depths.'] },
+    'A message names the pipe that gave the length and the rows that moved. With no such pipe, the rows below move too. Pipe with measured joints is only parted between two joints, so a tool may land a little off; the message gives both depths.'] },
   { id: 'views', title: 'Simple view and True view', what: ['**Simple** shortens long runs of pipe, shown by break marks, so the tools stay readable. **True** draws the well along its path, with vertical depth and displacement at one scale, kick-off, build and hold, and a small plan view. Diameters are enlarged by the factor printed on the drawing.',
     'Without a survey, True view is a straight vertical well. **Probe** reads the depth and the item at a point; the ⛶ button gives the drawing the whole window.'],
     steps: ['Open the **Well** menu and select **Survey**.', 'Type the stations, select **Paste a survey…** (measured depth, inclination, azimuth), or **Import from Well Performance**.',
@@ -131344,7 +131345,7 @@ var schematic = {
   boldExempt: ['Simple', 'Make the string', 'Replace the rows', 'Paste a survey…', 'Import from Well Performance', 'Put them in the table', 'Use this survey', 'From selected rows', 'New record', 'Items', 'Make-up', 'Drift', 'Tests', 'In the well', 'Release', 'Release as Rev A',
     'Start Rev B', 'Print sheet', 'Add it', 'Land here', 'Change Velocity string…', 'To the Well Performance model', 'Send the strings', 'Import the strings', 'Copy the table'],
   tips: ['On a phone the ⋯ button in the toolbar opens the other menus.'],
-  pitfalls: ['Weights, volumes and fits are screening values, not a design check or a certification.', 'A survey holds up to 2,000 stations; a row is at most {{60000|length}} long.'],
+  pitfalls: ['Weights, volumes and fits are screening values, not a design check.', 'A survey holds up to 2,000 stations; a row is at most {{60000|length}} long.'],
   noRefs: 'a drawing and tally tool: pipe sizes come from the pipe table of the app, no published method',
   related: ['wellperf', 'integrity', 'casing', 'clientinfo'],
   shots: [sw('view', 'desktop', 'viewport', 'Example well A-1: toolbar, command box, library, drawing with labels, checks', 'The Drawing view with example well A-1', { sample: 'a1' }, null, [sel(1, '#wsb_cmd'), rt(2, '[data-wsb-ext="lib"] .wsb-ext-t'), rt(3, '[data-wsb-ext="row"] .wsb-ext-t')]),

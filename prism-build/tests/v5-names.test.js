@@ -101,6 +101,17 @@ const FILES = [
   'prism-build/tests/schem-p3-well.test.js', 'prism-build/tests/schem-p4-io.test.js', 'prism-build/tests/schem-p4-page.test.js',
   'prism-build/tests/schem-p4-sheet.test.js', 'prism-build/tests/schem-p5-page.test.js', 'prism-build/tests/schem-p5-qr.test.js',
   'prism-build/tests/schem-p5-shop.test.js', 'prism-build/tests/schem-int-w2.test.js',
+  // 6.0 string inside the tubing, release reviews, rule R-CLOSED with its generators, and the replay of the review findings (plan 17.8 to 17.13, 19)
+  'prism-build/tests/_schem-gen-lines-run.js', 'prism-build/tests/_schem-gen-lines.js', 'prism-build/tests/_schem-gen-tables-run.js',
+  'prism-build/tests/_schem-gen-tables.js', 'prism-build/tests/_schem-inner-base.js', 'prism-build/tests/_schem-inner-base.json',
+  'prism-build/tests/_schem-inner-cmd.js', 'prism-build/tests/_schem-inner.js', 'prism-build/tests/_schem-samples-60a.json',
+  'prism-build/tests/schem-closed.test.js', 'prism-build/tests/schem-closed2.test.js', 'prism-build/tests/schem-inner-checks.test.js',
+  'prism-build/tests/schem-inner-cmd.test.js', 'prism-build/tests/schem-inner-draw.test.js', 'prism-build/tests/schem-inner-fix.test.js',
+  'prism-build/tests/schem-inner-identity.test.js', 'prism-build/tests/schem-inner-int.test.js', 'prism-build/tests/schem-inner-model.test.js',
+  'prism-build/tests/schem-inner-page.test.js', 'prism-build/tests/schem-inner-words.test.js', 'prism-build/tests/schem-inner-wp.test.js',
+  'prism-build/tests/schem-inner-wp2.test.js', 'prism-build/tests/schem-release.test.js', 'prism-build/tests/schem-release2.test.js',
+  'prism-build/tests/schem-release3.test.js', 'prism-build/tests/schem-release4.test.js', 'prism-build/tests/schem-replay.test.js',
+  'prism-build/tests/schem-review.test.js',
 ];
 // The banned lists, read from the Well Performance naming test (single source).
 function lists() {
