@@ -161,13 +161,15 @@
         t = _norm(t);
         if (NAME_DEPTH.test(t) || /(?:^|\s)(?:at|to|from|@)$|^(?:at|to|from|@)(?:\s|$)|(?:^|\s)(?:at|to|from)\s+[-+\u2212]?\d|@\s*\d/i.test(t)) return true;
         if (kind === 'text') return false;
+        // a word that only makes sense beside a depth, at the end of the name or after a number of three digits: "Buckeye between 3190 and", "Buckeye below"
+        if (/\s(?:and|through|thru|until|till|between|below|above|under|depth|-)$/i.test(t) || /(?:^|\s)\d{3,}(?:[.,]\d+)*\s+(?:and|through|thru|until|till|down|top|base|bottom|-)(?:\s|$)/i.test(t)) return true;
         return /\s(?:at|to|from)\s/i.test(t) || (kind === 'layer' ? /(?:^|\s)[-+\u2212]?\d[\d.,]*$/ : /(?:^|\s)[-+\u2212]?\d{3,}(?:[.,]\d+)*$/).test(t);
     }
     function _nameErr(t, src, what) {
         var s = _clean(src), at = s.toLowerCase().lastIndexOf(t.toLowerCase()), q = '"' + t.replace(/"/g, '""') + '"', line = at < 0 ? '' : s.slice(0, at) + q + s.slice(at + t.length), out;
         var fm = what === 'formation' ? /^formation(?: top)?\s+(\D.*?)\s+(\d{3,}[\d.,]*(?:\s*(?:m|ft|metres?|meters?|feet))?)\s+(?:to\s+)?(?:(?:at|from|@)\s+)?(\d.*)$/i.exec(s) : null;
-        out = _err('AMBIGUOUS', 'Is ' + _q(t) + ' the whole name of the ' + what + '? It holds a depth or one of the words at, to, from.' + (fm && parseFloat(fm[2]) < parseFloat(fm[3]) && !/\s(?:at|to|from)$/i.test(fm[1]) ? ' For a top and a base write: formation ' + fm[1] + ' from ' + fm[2].trim() + ' to ' + fm[3] + '.' : '') +
-                   (line && line.length < 120 ? ' If it is the name, put it in quote marks: ' + line + '.' : ' If it is the name, put it in quote marks.'));
+        out = _err('AMBIGUOUS', 'Is ' + _q(t) + ' the whole name of the ' + what + '? It holds a depth, or a word that goes with one (at, to, from ...).' + (fm && parseFloat(fm[2]) < parseFloat(fm[3]) && !/\s(?:at|to|from)$/i.test(fm[1]) ? ' For a top and a base write: formation ' + fm[1] + ' from ' + fm[2].trim() + ' to ' + fm[3] + '.' : '') +
+                   (line && line.length < 120 && !/[<>]/.test(line) ? ' If it is the name, put it in quote marks: ' + line + '.' : ' If it is the name, put it in quote marks.'));
         out.err.name = true;
         return out;
     }
@@ -1886,6 +1888,9 @@
         [_re('(.+?)\\s+(?:at|on)\\s+(' + ENDREF + ')'), function (m) { return m[1] + ' below ' + m[2]; }, false],
         [_re('(?:set|change|make)\\s+(.+?)\\s+to\\s+(.+)'), function (m) { for (var w = m[1].split(' '), k = 1; k < w.length; k++) { var fa = _fieldAt(w.slice(k).join(' ')); if (fa && fa.rest === '') return 'set ' + fa.word + ' of ' + w.slice(0, k).join(' ') + ' to ' + m[2]; } return null; }, true],
         [_re('make\\s+(.+?)\\s+' + DTXT + '\\s+long'), function (m) { return 'set length of ' + m[1] + ' to ' + m[2]; }, true],
+        // a layer or a plug between two depths in other words: top A base B, between A and B, A through B, A down to B; "depth A" for one depth
+        [_re('((?:formation|cement plug|sand fill|sand plug|perforate|perforations?)(?:\\s+.*?)??),?\\s+(?:with\\s+)?(?:(?:the\\s+)?top\\s+(?:at\\s+|is\\s+)?' + DTXT + ',?\\s+(?:and\\s+)?(?:(?:the|its)\\s+)?(?:base|bottom)\\s+(?:at\\s+|is\\s+)?|between\\s+' + DTXT + '\\s+(?:and|to)\\s+|(?:from\\s+)?' + DTXT + '\\s+(?:through|thru|until|till|down\\s+to)\\s+)' + DTXT + '((?:\\s+[a-z][a-z ]*)?)'), function (m) { return m[1] + ' from ' + (m[2] || m[3] || m[4]) + ' to ' + m[5] + m[6]; }, true],
+        [_re('((?:formation|cement plug|bridge plug|(?:add\\s+)?mark)\\s+.*?),?\\s+(?:at\\s+)?(?:a\\s+)?depth\\s+(?:of\\s+|at\\s+)?' + DTXT), function (m) { return m[1] + ' at ' + m[2]; }, true],
         [_re('((?:formation|cement plug|bridge plug|cement retainer|retainer|sand fill|sand plug|fish|(?:add\\s+)?mark)(?:\\s+(?!at\\b|from\\b).*?)??)\\s+(?:at\\s+|from\\s+)?' + DTXT + '(?:\\s*-\\s*' + DTXT + '|\\s+to\\s+' + DTXT + ')?((?:\\s+(?!(?:to|at|from)\\b)[a-z][a-z ]*)?)'), function (m) { return m[1] + ' at ' + m[2] + (m[3] || m[4] ? ' to ' + (m[3] || m[4]) : '') + m[5]; }, false],
         [_re('(.*?\\b(?:casing|csg|liner|conductor)\\b.*?\\d.*?)\\s+((?:cement(?:ed)?(?:\\s+(?:back|up))?\\s+to|cement top|toc)\\s+.+)'), function (m) { return /,$/.test(m[1]) ? null : m[1] + ', ' + m[2]; }, true],
         [_re('(.*?\\d.*?),?\\s+(?:called|named)\\s+(.+)'), function (m) { return m[1] + ', name ' + m[2]; }, true],

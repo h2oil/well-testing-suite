@@ -730,8 +730,8 @@ module.exports = [
       const A = well('wellA');
       let C = plain(S.codes(A));
       assert.deepStrictEqual(Object.keys(C).sort(), A.strings.reduce((a, s) => a.concat(s.rows.map((x) => x.id)), []).sort(), 'a code for every row');
-      assert.deepStrictEqual(['r12', 'r13', 'r14', 'r17', 'r19', 'r21', 'r6', 'r7', 'r9', 'r11'].map((id) => C[id]), ['T1', 'SVTR1', 'T2', 'PP1', 'LN1', 'WEG1', 'C1', 'C1', 'FS1', 'FS1'],
-        'initials of the entry names while the wave-0 catalogue has no abbreviations; each string counts from 1');
+      assert.deepStrictEqual(['r12', 'r13', 'r14', 'r17', 'r19', 'r21', 'r6', 'r7', 'r9', 'r11'].map((id) => C[id]), ['T1', 'SVTR1', 'T2', 'PP1', 'LN1', 'WEG1', 'C1', 'C2', 'FS1', 'FS2'],
+        'initials of the entry names while the wave-0 catalogue has no abbreviations; the casing strings count on from one to the next (plan 17.8)');
       A.strings.forEach((s) => { const cs = s.rows.map((x) => C[x.id]); assert.strictEqual(new Set(cs).size, cs.length, s.id + ': unique within the string'); });
       const E2 = engines(); E2.L.ENTRIES.packer.abbr = 'PKR'; E2.L.ENTRIES.tubing.abbr = 'TBG'; E2.L.ENTRIES.sleeve.abbr = 'PKR'; E2.L.ENTRIES.nipple.abbr = 'X2';
       C = plain(E2.S.codes(A));

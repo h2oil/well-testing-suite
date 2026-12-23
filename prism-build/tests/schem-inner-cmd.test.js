@@ -32,10 +32,10 @@ const near = (assert, a, b, m, tol) => assert.ok(typeof a === 'number' && Math.a
 const comma = (t) => t.replace(/(\d)\.(\d)/g, '$1,$2');
 const said = (R) => R.lines.map((l) => l.text).join('\n');
 const CTX = [[false, false], [true, false], [false, true], [true, true]];
-// typed: the line, whose own depths ("330 ft") a question may repeat in Metric
+// typed: the line, whose own depths ("330 ft") a question may repeat in Metric; the question about a name gives the typed line back with quote marks
 function texts(assert, R, m, what, typed) {
   const own = (t) => ((typed || '').match(/[\d.,]+ (?:ft|lb\/ft)/g) || []).reduce((x, w) => x.split(w).join(''), t);
-  R.lines.concat(R.errors).forEach((l) => { assert.ok(l.text.length > 0 && l.text.length < 300 && !/NaN|undefined|null|[<>]|\[object/.test(unquoted(l.text)), what + ': plain text: ' + l.text); if (m) assert.ok(!IMPERIAL_TOKEN.test(unquoted(own(l.text))), what + ': Metric text: ' + l.text); });
+  R.lines.concat(R.errors).map((l) => ({ text: l.text.replace(/( put it in quote marks: ).*$/, '$1') })).forEach((l) => { assert.ok(l.text.length > 0 && l.text.length < 300 && !/NaN|undefined|null|[<>]|\[object/.test(unquoted(l.text)), what + ': plain text: ' + l.text); if (m) assert.ok(!IMPERIAL_TOKEN.test(unquoted(own(l.text))), what + ': Metric text: ' + l.text); });
 }
 // plan with a string named as the current one (undefined: the first tubing string, null: none)
 function go(E, M, t, m, on) {

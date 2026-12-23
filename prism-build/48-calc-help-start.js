@@ -189,7 +189,7 @@ S('schematic', 'Well menu, Well Performance model: Send the strings.', 'both str
 S('wellperf', 'Enter the reservoir, survey and perforations, solve, then open Liquid loading. Read the depth of the limit: it may be in the tubing above or below the string.', 'rate, loading margin')] },
 { id: 'pastetally', title: 'Turn a tally into a well drawing', purpose: 'From spreadsheet rows to a string.', steps: [
 S('schematic', 'Draw or import the casing first.', 'casing'),
-S('schematic', 'Tally, Paste a tally…: check how the columns and names were read, keep New tubing string, make it ([[schematic#tally|steps]]).', 'string tally'),
+S('schematic', 'Tally, Paste a tally…: check the columns and the names, keep New tubing string, make it ([[schematic#tally|steps]]).', 'string tally'),
 S('schematic', 'Well menu, Well Performance model: Send the strings.', 'tubing and casing'),
 S('wellperf', 'Step ③ now has the strings; enter the survey and the perforations there.')] },
 { id: 'asmrecord', title: 'Record an assembly with a QR code', purpose: 'Serial numbers, lengths, torque, drift and tests on one sheet.', steps: [

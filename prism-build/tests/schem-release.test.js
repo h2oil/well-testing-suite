@@ -27,7 +27,7 @@ const TALLY = 'Item\tLength ft\nTubing hanger\t1\nTubing 3-1/2" 9.3 lb/ft\t7000\
 
 module.exports = [
   { name: 'RU1 a name never holds a depth, a length unit, at, to or from without a question', wp: WP, opts: false, run(app, assert) {
-    const BAD = ['Buckeye 3190 to', 'Buckeye 3190 m', 'Buckeye 10466 ft', "Buckeye 3190'", 'Buckeye at 3190', 'Buckeye to 3190 m', 'Buckeye from 3190', 'Buckeye to', 'Buckeye at', 'Buckeye from'];
+    const BAD = ['Buckeye 3190 to', 'Buckeye 3190 m', 'Buckeye 10466 ft', "Buckeye 3190'", 'Buckeye at 3190', 'Buckeye to 3190 m', 'Buckeye from 3190', 'Buckeye to', 'Buckeye at', 'Buckeye from', 'Buckeye between 3190 and', 'Buckeye 3190 through', 'Buckeye top 3190 base', 'Buckeye below'];
     const NOUN = [(n) => 'formation ' + n + ' at 3250 m', (n) => 'mark ' + n + ' at 3250 m', (n) => 'packer at 2200 m, name ' + n, (n) => 'packer at 2200 m, label ' + n, (n) => 'packer at 2200 m, group ' + n, (n) => 'packer at 2200 m called ' + n, (n) => 'packer at 2200 m named ' + n,
       (n) => 'rename the packer to ' + n, (n) => 'set name of row 2 to ' + n, (n) => 'rename tubing to ' + n, (n) => 'group rows 2-4 as ' + n, (n) => 'control line to row 2, name ' + n, (n) => 'perforate 3050 to 3080 m, name ' + n, (n) => 'cement plug 3080 to 3090 m, name ' + n,
       (n) => '13-3/8 casing to 700 m, name ' + n, (n) => 'new tubing string to 2000 m, name ' + n, (n) => 'velocity string 1.9 from 330 ft to 7000 ft, name ' + n, (n) => 'velocity string 1.9 from 330 ft to 7000 ft called ' + n,
@@ -35,7 +35,7 @@ module.exports = [
     let asked = 0;
     [0, 1].forEach((m) => NOUN.forEach((f) => { const M = well(), had = names(M); BAD.forEach((n) => {
       const t = f(n), R = run(M, t, m);
-      if (R.ok) { const now = names(R.M2).filter((x) => !had.includes(x)); assert.ok(!now.some((x) => /\d\s*(?:m|ft|')?$|\b(?:at|to|from)\b/.test(x)), t + ' stored ' + now); return; }      // read as a depth, which is right too
+      if (R.ok) { const now = names(R.M2).filter((x) => !had.includes(x)); assert.ok(!now.some((x) => /\d\s*(?:m|ft|')?$|\b(?:at|to|from)\b/.test(x)), t + ' stored ' + now); if (/^(?:formation|mark|packer|rename|group|control|perforate|cement)/.test(t)) assert.ok(!now.some((x) => /3190|\b(?:between|below|through)\b/.test(x)), t + ' stored ' + now); return; }      // read as a depth, which is right too
       asked++; const e = R.errors[0]; assert.ok(!R.M2);
       if (/whole name/.test(e.text)) { assert.strictEqual(e.code, 'AMBIGUOUS', t); const q = /put it in quote marks: (.+)\.$/.exec(e.text); assert.ok(q, e.text); const Q = run(M, q[1], m); assert.ok(Q.ok, 'the line offered reads: ' + q[1] + ' / ' + said(Q)); assert.ok(names(Q.M2).concat(JSON.stringify(Q.M2)).some((x) => x.includes(n.replace(/"/g, '""'))), q[1]); }
     }); }));
@@ -53,7 +53,7 @@ module.exports = [
   } },
   { name: 'RU2 a formation from its top to its base', wp: WP, opts: false, run(app, assert) {
     const top = 3190 / FT, bot = 3250 / FT;
-    [0, 1].forEach((m) => ['formation Buckeye 3190 to 3250 m', 'formation Buckeye 3190 m to 3250 m', 'formation Buckeye from 3190 to 3250 m', 'formation Buckeye from 3190 m to 3250 m', 'formation Buckeye at 3190 to 3250 m', 'formation Buckeye 3190-3250 m', 'formation Buckeye 3190 - 3250 m', 'Formation Buckeye 3190 to 3250 metres'].forEach((t) => {
+    [0, 1].forEach((m) => ['formation Buckeye 3190 to 3250 m', 'formation Buckeye 3190 m to 3250 m', 'formation Buckeye from 3190 to 3250 m', 'formation Buckeye from 3190 m to 3250 m', 'formation Buckeye at 3190 to 3250 m', 'formation Buckeye 3190-3250 m', 'formation Buckeye 3190 - 3250 m', 'Formation Buckeye 3190 to 3250 metres', 'formation Buckeye top 3190 base 3250 m', 'formation Buckeye, top at 3190 m, base at 3250 m', 'formation Buckeye between 3190 and 3250 m', 'formation Buckeye 3190 through 3250 m', 'formation Buckeye from 3190 down to 3250 m'].forEach((t) => {
       const R = run(null, t, m); assert.ok(R.ok, t + ': ' + said(R)); const f = R.M2.forms[0]; assert.strictEqual(f.name, 'Buckeye', t); near(assert, f.top_ft, top, t, 1e-3); near(assert, f.bot_ft, bot, t, 1e-3); }));
     let f = run(null, 'formation Lower sand 9000 ft to 9100 ft').M2.forms[0]; assert.deepStrictEqual([f.name, f.top_ft, f.bot_ft], ['Lower sand', 9000, 9100]);
     f = run(null, 'formation Buckeye 3190 to 3250 m sandstone').M2.forms[0]; assert.deepStrictEqual([f.name, f.rock], ['Buckeye', 'sand']);
@@ -112,6 +112,8 @@ module.exports = [
     assert.ok(res().includes('A + changes, not issued'), 'the results, and every report made of them'); assert.strictEqual(plain(H.revText(pg.model(), cl)).short, 'A + changes');
     const sh = H.build(pg.model(), S.ctxOf(pg.model()), { views: 'simple', client: cl, date: '2026-01-01' }); assert.ok(JSON.stringify(sh.sheets).includes('A + changes'));
     const wb = JSON.stringify(plain(app.win.WTS_schem_io.book(pg.model(), S.ctxOf(pg.model()), { client: cl }))); assert.ok(wb.includes('A + changes, not issued'));
+    // the distance of a packer is to the next perforations, not to the top ones (user-10)
+    pg.load(app.win.WTS_schem_lib.SAMPLES.d4.build(), 't'); app.flush(10); const fits = app.el('wsb_fit').textContent; assert.ok(/ above the next perforations/.test(fits) && !/top perforation/.test(fits), fits); pg.load(plain(app.win.WTS_schem_lib.SAMPLES.a1.build()), 't'); app.flush(10); pg.commit(S.rev.issue(pg.model(), { rev: 'A', status: 'For review', date: '2026-01-01', client: cl }), 'A'); app.flush(10);
     // another size is a change of its own, never folded away
     const q = plain(pg.model()), run0 = q.strings.filter((s) => s.id === t.id)[0].rows.filter((r) => r.kind === 'tubing')[0]; run0.grade = 'P110'; assert.ok(plain(H.changes(q, cl)).items.some((i) => i.type === 'row' && i.name === 'Tubing'));
   } },
@@ -146,6 +148,7 @@ module.exports = [
     const hg = H.strings[1].rows.filter((r) => r.kind === 'thanger')[0]; assert.ok(/sits in the wellhead/.test(plain(X.S.fitAt(H, hg.id)).text));
     const k = plain(X.L.fits(Object.keys(X.L.TEMPLATES).filter((q) => (X.L.TEMPLATES[q].needs || {}).cased)[0], null, { bottom_ft: 9800 })); assert.strictEqual(k.text, 'Draw the casing first: this test string is for a cased hole.');
     const D = well('d4'), sv = X.D.trueView(D, X.S.ctxOf(D), { width: 1000, height: 760 }).svg; assert.ok(/Hold 48\.0\u00b0/.test(sv) && /48\.0\u00b0 to 55\.0\u00b0/.test(sv) && /slow build/.test(sv) && !/51\.5\u00b0/.test(sv)); assert.strictEqual((sv.match(/<text[^>]*>Kick-off point</g) || []).length, 1);
+    Object.keys(X.L.SAMPLES).forEach((q) => { const c = Object.values(plain(X.S.codes(well(q)))); assert.strictEqual(new Set(c).size, c.length, q + ': no code twice in a well'); });
     ['add christmas tree', 'christmas tree at 2500 m', 'add blowout preventer'].forEach((t) => { const R = run(well(), t); assert.ok(!R.ok && /Surface equipment/.test(said(R)) && !/for example/.test(said(R)), said(R)); });
     assert.strictEqual(new Set(Object.values(X.L.SAMPLES).map((s) => s.what)).size >= 8, true); assert.ok(Object.values(X.L.SAMPLES).every((s) => s.what && s.what.length <= 24));
   } },

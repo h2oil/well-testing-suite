@@ -478,14 +478,14 @@ var buildup = {
 function rt(n, s) { return { sel: s, n: n, at: 'right' }; }
 function sw(id, view, target, alt, caption, args, more, co, mask) { var o = { id: id, view: view, target: target, alt: alt, caption: caption, setup: [{ action: 'schemWell', args: args }].concat(more || []) }; if (co) o.callouts = co; if (mask) o.mask = mask; return o; }
 var schematic = {
-  route: 'schematic', reviewed: 'v6.0', reviewedSrc: 'd325ba46', units: 'dual',
+  route: 'schematic', reviewed: 'v6.0', reviewedSrc: 'a942ed11', units: 'dual',
   keywords: ['well schematic', 'wellbore diagram', 'completion', 'casing', 'tubing', 'tally', 'packer', 'nipple', 'test string', 'assembly', 'serial number', 'QR code',
   'velocity string', 'siphon string', 'coiled tubing', 'inner string', 'hang-off'],
   purpose: 'Draws a well to depth from its casing, strings and tools, with a [[glossary#tally|tally]], checks, a drawing sheet and assembly records.',
   what: ['One record of the well feeds four views: **Drawing**, **Tally**, **Sheet** and **Assemblies**. A change in one view shows in all.',
   'Build it by typing plain words, from the library, or from a pasted tally. The record is saved with the well and travels in the project file.',
   'Depths are measured depths from the depth reference (normally the [[glossary#rkb|RKB]]). Lengths marked ≈ are placeholders until you enter the real ones.'],
-  when: ['To draw a completion or a test string before the job.', 'To keep a tally with tops and bottoms that follow every change.', 'To issue a drawing with revisions.', 'To record what was made up in the workshop.'],
+  when: ['To draw a completion or a test string before the job.', 'To keep a tally whose tops and bottoms follow every change.', 'To issue a drawing with revisions.', 'To record what was made up in the workshop.'],
   steps: [{ t: 'Select **Well Schematic** in **Production & Reservoir**. **Load the example** shows a finished well.', shot: 'view' },
   'Start with the casing: **From the casing** offers common layouts, or type “9-5/8 47 lb/ft casing to 8500 ft” in the box ①.',
   'Add the string: type “3-1/2 9.3 lb/ft tubing to 9800 ft”, or fill in **Start a string**.',
@@ -531,7 +531,7 @@ var schematic = {
   { id: 'views', title: 'Simple view and True view', what: ['**Simple** shortens long runs of pipe, shown by break marks, so the tools stay readable. **True** draws the well along its path, with vertical depth and displacement at one scale, kick-off, build and hold, and a small plan view. Diameters are enlarged by the factor printed on the drawing.',
     'Without a survey, True view is a straight vertical well. **Probe** reads the depth and the item at a point; the ⛶ button gives the drawing the whole window.'],
     steps: ['Open the **Well** menu and select **Survey**.', 'Type the stations, select **Paste a survey…** (measured depth, inclination, azimuth), or **Import from Well Performance**.',
-      'After a paste select **Put them in the table**; then select **Use this survey**.', { t: 'Select **True**. Editing works the same way in both views.', shot: 'true' }] },
+      'After a paste select **Put them in the table**; then select **Use this survey**.', { t: 'Select **True**. Editing is the same in both views.', shot: 'true' }] },
   { id: 'checks', title: 'Checks', what: ['**Checks** lists errors ✗, warnings ⚠ and notes: a tool too wide for its casing, no crossover between two pipe sizes, a string below the total depth, a valve without its control line, and others.',
     'Select the text to go to the row. Some checks have a button that makes the change. **Dismiss** hides a check; it can be brought back.'],
     pitfalls: ['The fit uses the pipe body and the sizes you entered; couplings are not checked. A tool without an OD is not checked.'] },

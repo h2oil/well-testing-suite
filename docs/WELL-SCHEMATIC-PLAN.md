@@ -940,6 +940,43 @@ the next one: in `modulesOf` add `else if (k === 'wts_schematic') into.schematic
 The 40 px controls for fingers cost some height above the drawing. Top of the drawing now, web / iOS styling: 390 x 844 532 / 641 px, 844 x 390 570 / 669 px, 820 x 1180 iOS 896 px
 (17.6 had 491, 517 and 871). Accepted: full screen gives the drawing the whole window. No WebKit and no real iPhone or iPad was used.
 
+### 17.8 User review before release 6.0 is published (2026-12-23)
+
+Findings user-1 to user-18: eighteen faults found by building wells on the page as a user would. Tests: `schem-release.test.js` RU1 to RU10 and the changed cases in the files named. Seen in Chromium at 1440 x 900 and 390 x 844.
+
+| Finding | What it does now | Test |
+|---|---|---|
+| user-1 | **No name takes in a depth.** `_nameGuard` in the command file looks at every text a command would store (formation, rock, tool, string, group, label, line, interval, plug, mark, title block, status, datum, "called ..."). A depth, a number with a length unit, at / to / from, or a word that is left over beside a depth ("3190 through", "between 3190 and", "below") is a question, `AMBIGUOUS`, with the line to type when it is the name: in quote marks. A number at the end is a question from three digits, for a formation or a mark always ("Sand 3" goes in quote marks). `describe` writes such names in quote marks, so its text reads back. "formation NAME A to B" reads as top and base in every form tried (with or without from, unit once or twice, "top A base B", "between A and B", "A through B", "A down to B"); the same words in pasted tops are no part of the name | RU1, RU2 |
+| user-2 | Tally paste has **New tubing string**. It is the default when the rows are tubing items and the active string is a casing or a liner, or there is no tubing yet. Replacing a casing by tubing items (or a tubing by casing items) says what goes and takes a second press; a changed text or another choice takes the question back | RU3 |
+| user-3 | The joint length comes from single joints (rows up to 55 ft), else from a run with a joint count, never from a run alone. A run without a count stays uncounted, or is counted with the average of the measured joints | RU3 |
+| user-4 | Every largest, smallest and total says what it rests on. Assembly record: "Not known: 2 items have no OD (3.5 in of the sizes entered)", an open point under Items, and the drift is not "passes" while a bore is blank. Sheet, tally tiles, results and workbook give the number of rows without an ID, an OD, a weight, a joint count, or with a placeholder length (`WTS_schem.leftOut`) | RU5 |
+| user-5 | Import the strings, loading an example, a start layout: a second press whenever something is drawn. Any other press takes the question back | RU6 |
+| user-6 | `WTS_schem_sheet.revText` is the one wording: "A + changes, not issued" in the results (so in PDF, PNG, CSV, JSON, workbook and Quick Report), "A + changes" in the title block of the sheet | RU7 |
+| user-7 | "cemented to surface", "cement to surface", "TOC [at] surface", "cemented to 1200 m", behind a casing line or on its own. Surface = ground level, offshore the seabed, never above the top of the string. Messages quote the words typed | RU8 |
+| user-8 | The five phrases of the release notes make one well in the order printed, in both unit systems, with no error among the checks. The test reads them from the release notes. A tubing without a size says so | RU9 |
+| user-9 | With a mouse or a pen, a drag that starts on a tool of an inner string selects it and moves it. A finger scrolls the page unless the tool is selected (or held first). A tool of a casing string still has to be selected; a drag on it says so | `schem-page` |
+| user-10 | "above the next perforations" in the figures strip | RU7 |
+| user-11 | A cased-hole test string without a casing: "Draw the casing first: this test string is for a cased hole." | RU10 |
+| user-12 | No open-hole warning when the total depth is the deepest shoe | RU10 |
+| user-13 | A hanger at the top of a string sits in the wellhead: its OD is not compared with the casing | RU10 |
+| user-14 | "(245 jts)" is the joint count; a second size and "ppf" are read; for a name that is not known the closest items are offered, never taken | RU4 |
+| user-15 | "Production packer moved from 7,510.00 ft to 7,505.00 ft"; a run of pipe that only made room is no line of the list. A run of another size, weight or grade is | RU7 |
+| user-16 | See below | RU8, INN9 |
+| user-17 | True view: "Hold 48.0°", then "48.0° to 55.0°, slow build" where a leg changes by more than 1° | RU10 |
+| user-18 | (a) headings stand over their numbers; (b) each example has a few words beside its name; (c) a view change brings the command box and the message below the toolbar; (d) one kick-off point; (e) the active string tab is in sight on a phone; (f) codes count on through the casing strings, so FS1 and FS2 are two shoes; (g) a tree, a wellhead or a preventer points to Well, Surface equipment | RU10, browser |
+
+**Wellhead and cement (user-16).** The onshore examples with a ground level (C-3 to G-7, I-9) hang the casing and the tubing hanger at ground level, and the cement of conductor and surface casing ends there. H-8 is a jack-up well: its casing goes
+back to the rig, and "cement to surface" ends at the seabed. The tree and the wellhead stand on the casing where it hangs below the reference (up to 200 ft). A string that hangs there is no liner, and it goes to Well Performance from depth 0, with a
+sentence that says so (that model reads a deeper top as a liner). In both views cement is never drawn above ground level, nor above the seabed round the outermost casing, whatever depth is stored; between two casings of an offshore well it may stand
+higher. The stored depth stays as typed.
+
+**Recorded hashes (INN9), changed on purpose.** The eight examples as they were recorded are kept in `_schem-samples-60a.json`, so the record itself is not written again. The legs of D-4 are listed by name. The cement rule and the codes
+change drawings, probes and codes of many recorded wells: the test takes those two rules out of a copy of the sources and holds everything else to the record; then it checks that the cement rule changes exactly the wells with cement above the ground
+or in the sea. The volumes of example I-9 in 19.12 are 0.157 bbl smaller (tubing from 18 ft): 79.154 bbl in the tubing, 70.571 bbl of liquid.
+
+**Limits that stay.** A schematic sent to Well Performance and taken back starts at depth 0, not at ground level. An offshore well without a water depth has no seabed, so "cement to surface" is 0 there. A layer whose name ends in a number needs quote
+marks. The cement top of a casing typed as "TOC 0" on a well with a ground level is listed at 0.00 ft and drawn from ground level.
+
 ## 18. Release 6.0 plan (2026-12-22)
 
 Contract additions for the two views: `M.survey: null | { rows:[{ md_ft, inc_deg, azi_deg }], source:'typed'|'pasted'|'wellperf' }`
