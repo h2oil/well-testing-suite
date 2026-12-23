@@ -8,6 +8,25 @@ All changes land on `dev`; `master` is the stable tree consumed by the iOS sync 
 
 
 
+## 2026-12-23 — v6.0 "Well Schematic Builder" (both platforms)
+
+Owner: a well schematic module "called Well Schematic Builder", with every feature, drawn also from a description in plain words; "simple view and
+also true view (with deviation profile as per well)"; the string inside the tubing ("plan this also"). Plan, contracts and every record:
+docs/WELL-SCHEMATIC-PLAN.md (17.x waves and reviews, 19 and 19.16 the string inside the tubing). Branch wsb/int on 978955a. No accounts code, no server
+change, no DB migration.
+
+- New route `schematic` (7th row of Production & Reservoir). Pure engines WTS_schem_fmt / _lib / _qr (40-), WTS_schem (model, ops, checks, stats, revisions,
+  survey, Well Performance hand-off), WTS_schem_draw (Simple, True), WTS_schem_cmd (typed grammar, no network); page WTS_schem_page with modules through
+  WTS_schem_ext; sheet, exports, assembly records. Stored per well in `wts_schematic` (≤ 400,000 characters), pictures in WTS_store, own tools in the device
+  library `wtspref_schem_lib`.
+- "Give and take" placement (plan 4.3): a tool put at a depth takes its length from the pipe beside it, so other tools keep their depths; Push is the option.
+- Sizes: only the pipe table. No tool dimension from memory; a drawing size is used and said until the user enters one. Checks are screening.
+- String inside the tubing: one field `in`; checks INNER_*; volumes; whole rows sent to Well Performance; the well model reads an inner tubing row
+  (49-calc-wp-well innerTubing; integrity annulus A stays the tubing's). Circulation hydraulics leaves it out and says so.
+- 29-project-save: Save waits (≤ 8 s) for the picture store. iOS: NSCameraUsageDescription, styles section 15.
+- Reviews: 64 + 6 findings on the module, 32 + 6 on the inner string, all fixed but the cloud module label (next server release, plan 17.7).
+- Gates: see CLAUDE.md, Cumulative stats. perf-budget baseline recorded again in its own commit (the module adds ≈ 2.4 MB to the page).
+
 ## 2026-12-14 — v5.6.8 "Gas rate in scf/d" (both platforms)
 
 - Owner: "default units for gas should be in scf/d not Mscf/d". The surge tank orifice rate (5.6.6), the low gas skid rate (5.6.1), the

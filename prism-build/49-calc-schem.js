@@ -1853,6 +1853,8 @@
     function _addRender(a, why, arg) {
         var sec = $('wsb_dlg') ? $('wsb_dlg').querySelector('[data-wsb-ext="addstring"] .wsb-ext-b') : null;
         if (!sec || why === 'open') return;
+        var gone = _addWhat(arg);
+        if (gone && gone.edit && !_str(_M(), gone.edit)) { _close(true); return; }      // the string of the panel was removed
         _fill({ key: 'addstring', m: _X().addstring }, sec, arg, true);
         if (why === 'units') Object.keys(ST.add).forEach(function (k) {
             var e = sec.querySelector('[data-k="' + k + '"]'), d = ST.add[k];
@@ -2717,6 +2719,8 @@
         }
         if (ST.ctx2 && _ctxKey(k, t)) { ev.preventDefault(); return; }
         if (k === 'Enter' && t && typeof t.getAttribute === 'function' && t.getAttribute('data-k') === 'bottom') { ev.preventDefault(); _landGo(t); return; }
+        // Esc closes an open panel also from one of its fields; a large text box keeps what was pasted into it
+        if (k === 'Escape' && ST.dlg && t && typeof t.closest === 'function' && t.closest('#wsb_dlg') && String(t.tagName).toUpperCase() !== 'TEXTAREA') { _close(false); ev.preventDefault(); return; }
         if (_editable(t)) return;                      // a field keeps its own keys: text undo, Delete, the arrows
         if (ev.ctrlKey || ev.metaKey) {
             var kl = String(k).toLowerCase();

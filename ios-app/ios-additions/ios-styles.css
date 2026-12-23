@@ -428,4 +428,8 @@
         /* a depth of eight digits in the 16 px font of the app: the whole number is in sight while it is edited (the tables scroll sideways) */
         html.ios-app #wsb_root .wsb-grid td.wsb-ed1 .wsb-ci,
         html.ios-app #wsb_root .wsb-svt .wsb-ci { min-width: 112px; }
+        /* assembly records */
+        html.ios-app #wsb_root .wsa .wsb-in { font-size: 16px; }
+        html.ios-app #wsb_root .wsa .wsb-btn,
+        html.ios-app #wsb_root .wsa .wsb-lnk { min-height: 44px; }
         /* end of section 15 */

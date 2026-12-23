@@ -180,4 +180,13 @@ module.exports = [
     open(app, I.models(env(app)).IN1); P(app).api().setSid(T); const on = () => q(app, '#wsb_cmd_on'); assert.strictEqual(on().textContent, 'Commands work on: Tubing'); act(app, 'strlist'); const b = qa(app, '#wsb_cmd_on [data-act="sid"]'); assert.strictEqual(b.length, strs(app).length);
     click(app, b.filter((x) => x.getAttribute('data-v') === V)[0]); assert.strictEqual(P(app).api().sid(), V); assert.strictEqual(on().textContent, 'Commands work on: Velocity string', 'the list closes');
   } },
+  { name: 'ING10 Esc in a field closes the panel and changes nothing; the panel of a removed string closes', wp: WP, run(app, assert) {
+    open(app, I.models(env(app)).IN1); const p = P(app), before = JSON.stringify(p.model());
+    p.api().setSid(V); act(app, 'chstr'); assert.strictEqual(p.state().dialog, 'addstring'); type(app, 'top', '500');
+    const e = q(app, D + '[data-k="top"]'); e.dispatchEvent(new app.win.KeyboardEvent('keydown', { key: 'Escape', bubbles: true, cancelable: true })); app.flush(5);
+    assert.strictEqual(p.state().dialog, null, 'Esc closes'); assert.strictEqual(JSON.stringify(p.model()), before, 'nothing changed');
+    act(app, 'chstr'); assert.strictEqual(p.state().dialog, 'addstring');
+    const r = S(app).op.removeString(p.model(), V); p.api().commit(r, 'Remove'); app.flush(20);
+    assert.ok(!str(app, 'Velocity string')); assert.strictEqual(p.state().dialog, null, 'the panel of the removed string closes');
+  } },
 ];

@@ -2016,6 +2016,27 @@
         return _fileName(well || 'project');
     }
 
+    // 6.0: a module may say it is still loading (busy() → true): its data lives in the device store, whose mirror is not complete yet
+    function _busyModule() {
+        for (var k in MODULES) {
+            if (!Object.prototype.hasOwnProperty.call(MODULES, k) || typeof MODULES[k].busy !== 'function') continue;
+            var b = false; try { b = MODULES[k].busy() === true; } catch (e) { b = false; }
+            if (b) return k;
+        }
+        return null;
+    }
+    // run() at once, or after the device store has loaded when something still waits for it (the first moments after start-up)
+    function _whenLoaded(run) {
+        var S = G.WTS_store, wells = false;
+        try { wells = !!(G.WTS_wells && typeof G.WTS_wells.storeBusy === 'function' && G.WTS_wells.storeBusy()); } catch (e) { wells = false; }
+        if (!(wells || _busyModule()) || !S || typeof S.init !== 'function' || typeof G.Promise !== 'function') return run();
+        // a browser may never answer when it is asked for its storage: after 8 s run() goes on and payload() gives its reason (STORE_LOADING)
+        return new G.Promise(function (ok) {
+            var t = typeof G.setTimeout === 'function' ? G.setTimeout(function () { ok(); }, 8000) : null, end = function () { if (t !== null && typeof G.clearTimeout === 'function') G.clearTimeout(t); ok(); };
+            G.Promise.resolve(S.init()).then(end, end);
+        }).then(run);
+    }
+
     // ───────────────────────────────────────────────────────────────
     // Build the file payload by polling every registered module
     // ───────────────────────────────────────────────────────────────
@@ -2026,6 +2047,12 @@
             var busy = new Error('STORE_LOADING: device storage is still loading the parked wells — try again in a moment');
             busy.code = 'STORE_LOADING';
             throw busy;
+        }
+        var late = _busyModule();
+        if (late) {
+            var wait = new Error('STORE_LOADING: device storage is still loading ' + late + ' — try again in a moment');
+            wait.code = 'STORE_LOADING';
+            throw wait;
         }
         var modules = {};
         for (var k in MODULES) {
@@ -2114,7 +2141,8 @@
         return { blob: blob, filename: name, payload: payload, json: json };
     }
 
-    function save(filename, meta) {
+    function save(filename, meta) { return _whenLoaded(function () { return _save(filename, meta); }); }
+    function _save(filename, meta) {
         try {
             var res = _saveSync(filename, meta);
             if (typeof G.Promise === 'function') return G.Promise.resolve(res);
@@ -2237,7 +2265,8 @@
         });
     }
 
-    function saveAs() {
+    function saveAs() { return _whenLoaded(_saveAs); }
+    function _saveAs() {
         var res;
         try { res = _saveSync(null); } catch (e) { return G.Promise.reject(e); }
         if (_hasSavePicker()) {
@@ -2259,7 +2288,8 @@
         return _downloadAs(res, true);
     }
 
-    function saveCurrent() {
+    function saveCurrent() { return _whenLoaded(_saveCurrent); }
+    function _saveCurrent() {
         // First Save with a dialog-capable browser = Save As (must run in the click's activation)
         if (!_current.handle && _hasSavePicker()) return saveAs();
         var res;

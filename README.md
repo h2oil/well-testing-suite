@@ -7,7 +7,7 @@ packaged as a free iOS app, **H2Oil Well Testing**.
 
 - **Web app:** <https://welltest.h2oil.co.uk>, or open `well-testing-app.html` from this repository
 - **iOS app:** free, with no in-app purchases, no account and no analytics (see [ios-app/README.md](ios-app/README.md))
-- **Current release:** v4.8 (2026-12-05); the version under the logo and on the in-app Release Notes page is always the current one
+- **Current release:** v6.0 (2026-12-23); the version under the logo and on the in-app Release Notes page is always the current one
 - **Contact:** software@h2oil.co.uk
 
 ---
@@ -47,6 +47,9 @@ packaged as a free iOS app, **H2Oil Well Testing**.
   correlation per section, PVT families, flowing temperature, chokes, liquid loading, erosion and hydrate checks,
   sensitivities, tubing design, gas lift and ESP design, VLP tuning to tests, studies (cases, depletion forecast,
   lift screening, envelope, tornado), lift-curve / PVT table export and a run over all wells.
+- **Well Schematic Builder:** the well drawn to depth from clicks or typed plain-language lines, as a straight
+  schematic or along its deviation survey, with tally, volumes, screening checks, a printable sheet with
+  revisions and assembly records.
 - **Well Dynamics:** plays the same well model in time with a 1-D drift-flux engine — gas-well loading and
   unloading, shut-in afterflow and build-up, bean schedules, foamer, intermittent cycles, oil start-up, gas-lift
   unloading valve by valve and ESP start-up — with an animated wellbore, charts, recorder, replay files and reports.
@@ -130,6 +133,7 @@ host route table (`const pages = {…}` in `well-testing-app.html`).
 | Oil Well IPR *(plug-in)* | Straight-line PI, Vogel / composite with Standing flow efficiency, Fetkovich, future IPR |
 | Gas Lift Design *(plug-in)* | Injection-gas gradient, point of injection, gas requirement, unloading-valve spacing and valve schedule (API RP 11V6) |
 | Well Performance *(plug-in, hub)* | Nodal analysis on one well model shared with Well Dynamics: seven steps from fluid to report, IPR / VLP system plot with drag handles, traverse, sensitivities, gas lift and ESP design, VLP tuning, studies and all-wells runs (see [Well Performance and Well Dynamics](#well-performance-and-well-dynamics)); the hub also holds Oil Well IPR, Gas Deliverability & AOF and Gas Lift Quick Design |
+| Well Schematic Builder *(plug-in)* | Casing, cement, completion and test strings, perforations and formations drawn to depth by clicking or typing; Simple and True (deviated) view, tool library, tally, volumes, checks, string inside the tubing, sheet with revisions, PDF / PNG / workbook / CSV and assembly records |
 | Well Dynamics *(plug-in)* | Transient simulation of the same well model in time: loading / unloading, shut-in and build-up, bean schedules, gas-lift unloading, ESP start-up, recorder, replay files and reports |
 | Build-up Surveillance *(plug-in)* | Shut-ins found in permanent-gauge data, each full build-up interpreted automatically, skin / k / p* / PI trends with alerts, review and sign-off (see [Build-up Surveillance](#build-up-surveillance)) |
 
@@ -644,6 +648,7 @@ and Quick Report capture; no host edits are needed. Test it with
 
 | Version | Date | Highlights |
 |---|---|---|
+| v6.0 | 2026-12-23 | Well Schematic Builder: well drawing from clicks or typed text, Simple and True view, tool library, tally, volumes and checks, string inside the tubing, sheet with revisions, assembly records, link with Well Performance |
 | v4.8 | 2026-12-05 | Engineering depth and polish: Hydrate Management on the Chemical Injection engine, real-gas ESD pilots, one separator engine for Separator Rating and Handling, heater gas duty, local atmospheric pressure and the AGA-3 factor table, MCF temperature correction; simulator achieved speed, meter factor, rig-aware results and Design vs live; historian time-weighted mean, more Live Data units, cumulative volumes and flat-line alarms; Well Dynamics failed-step recovery and hand-off to PRiSM, DFIT / build-up cross-check; compact phone header |
 | v4.7 | 2026-12-04 | Units, formats and interpretation confidence: one number format for the screen, reports and exports (the 1,5 option, whatever the browser language); correct CSV / JSON Number and Unit columns; absolute / gauge pressure and Sm³ labels in Metric with an optional 15 °C Sm³ basis; PRiSM adopts a boundary or other feature only when the derivative shows it above the gauge noise, holds an undetermined storage coefficient, longer radial-flow window on noisy data; DFIT closure checked on α = 1; Live Data fixes |
 | v4.6.2 | 2026-12-03 | Calculation and safety fixes: units restore and conversions, metering guards (AGA-3, turbine back pressure, dual choke, separator rating), build-up and Mini WellOS import units, hydrate inhibitor dosing and ESD pilot texts, simulator choke constant, real-gas J-T and hydrate curve, flare-line screening, Well Dynamics shut-in and event checks |
