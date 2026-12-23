@@ -1,0 +1,109 @@
+// Release 6.0 — rule R-CLOSED of the Well Schematic Builder (docs/WELL-SCHEMATIC-PLAN.md section 17.9): for any typed line or pasted table the stored well is what
+// the text says, or the page asks, refuses, or marks the doubtful reading for a confirming press.
+//   CL1  typed lines: a fixed slice of the seeded generator (_schem-gen-lines.js): nothing stored wrong in silence, and the clear lines still read in one go
+//   CL2  tables: a fixed slice of the seeded generator (_schem-gen-tables.js): nothing wrong or dropped in silence, or with a grey note only
+//   CL3  the ledger: lines that are refused because a number, a unit, a word or a name does not agree with the well they would make
+//   CL4  the ledger: ordinary lines that go in one go
+//   CL5  what the page writes itself is read without a question: the copied tally, the CSV, and the text placeholders with their units
+//   CL6  the dialogs: how each column was read, a choice by hand, the assumption on the button, green only without one
+//   CL7  the readers: alignment with blank cells, units, sizes in names, checks of the numbers against each other
+//   CL8  the judges: a changed well and an assumption that the page does not name are found
+// More cases: node prism-build/tests/_schem-gen-lines-run.js --n 48000 --seed <far away>, node prism-build/tests/_schem-gen-tables-run.js --n 5000 --seed <far away>
+'use strict';
+const L = require('./_schem-gen-lines.js'), T = require('./_schem-gen-tables.js'), env = require('./_schem-env.js');
+const { plain } = env, WP = 'WSB-CLOSED', FT = 0.3048;
+let E = null; const eng = () => E || (E = L.engines());
+const run = (well, text, metric) => { const X = eng().of(!!metric), M = plain(X.wells[well]), s = M.strings.filter((x) => x.role === 'tubing')[0]; return plain(X.C.plan(M, text, { model: M, metric: !!metric, sid: s ? s.id : null, sel: [], ctx: X.S.ctxOf(M), fmt: X.F, mode: 'fit', pageCmds: [] })); };
+const said = (R) => R.lines.map((l) => l.text).join('\n');
+const C = (m) => eng().of(!!m).C, table = (t, o) => plain(C(o && o.metric).readTable(t, Object.assign({ metric: false }, o || {})));
+const P = (app) => app.win.WTS_schem_page, dlg = (app) => app.el('wsb_dlg');
+const open = (app) => { app.click(app.find('#sidebar .nav-btn[data-p="schematic"]')); app.flush(300); };
+const btn = (app, n) => dlg(app).querySelector('[data-act="' + n + '"]'), press = (app, n) => { app.click(btn(app, n)); app.flush(10); };
+const field = (app, k) => Array.from(dlg(app).querySelectorAll('[data-k]')).filter((x) => x.getAttribute('data-k') === k)[0];
+const put = (app, k, v) => { const e = field(app, k); if (!e) throw new Error('no field ' + k); if (String(e.tagName).toUpperCase() === 'SELECT') app.select(e, v); else app.input(e, v); app.flush(10); };
+const green = (app) => dlg(app).querySelectorAll('.wsb-v-ok').length;
+
+module.exports = [
+  { name: 'CL1 typed lines, seeds 5000001 to 5004000: nothing stored wrong in silence; the clear lines read in one go', wp: WP, opts: false, run(app, assert) {
+    const n = { right: 0, refused: 0, asked: 0, warned: 0 }, bad = []; let plainN = 0, plainOk = 0;
+    for (let i = 0; i < 4000; i++) { const c = L.make(5000001 + i), J = L.judge(eng(), c); n[J.verdict]++; if (J.verdict === 'silent') bad.push(c.seed + ' ' + JSON.stringify(c.text)); if (c.plain && !c.refuse) { plainN++; if (J.verdict === 'right') plainOk++; } }
+    assert.deepStrictEqual(bad, []); assert.ok(n.right > 1150, 'lines that read: ' + n.right); assert.ok(plainOk / plainN > 0.85, 'clear lines in one go: ' + plainOk + ' of ' + plainN);
+  } },
+  { name: 'CL2 tables, seeds 5000001 to 5000170: nothing wrong or dropped without a line that has to be confirmed', wp: WP, run(app, assert) {
+    const bad = [], n = {}; for (let i = 0; i < 170; i++) { const c = T.make(5000001 + i), r = T.judge(app, c); n[r.outcome] = (n[r.outcome] || 0) + 1; if (/silent|dropped|noted/.test(r.outcome)) bad.push(c.seed + ' ' + c.kind + ' ' + r.outcome + ' ' + JSON.stringify(r.diffs[0])); if (r.outcome === 'warned') assert.ok(r.asked.length, c.seed + ': a doubtful reading is confirmed by a press'); }
+    assert.deepStrictEqual(bad, []); assert.ok(n.right >= 100, 'tables that read: ' + JSON.stringify(n));
+  } },
+  { name: 'CL3 the ledger refuses a line whose numbers, units, words or names do not agree with the well it would make', wp: WP, opts: false, run(app, assert) {
+    [['10229.5ft cement retainer', /as a depth, and nothing would stand there/], ['2638m permanent bridge plug', /as a depth/], ['nipple at 7032.0 ft?', /question mark/], ['profile nipple at 5790.5 feet below the sleeve', /the depth, or the distance/],
+     ['Sliding sleeve from 2,256 to 2,390 meters', /one at .* already|item .* long|nothing would stand there/], ['bottom of no-go nipple at 6250 ft', /placed by its top/], ['middle of production packer at 1140 ft', /placed by its top|did not use|is not/i], ['Nipple at 6046 ft called Set 1', /Is the name "Set 1"/],
+     ['9-5/8 csaing set at 2735m', /Did you mean casing/], ['packer at 8000 mDRKB', /in metres\?/], ['change the tubing grade to P110 after', /A grade is one word/], ['packer at 7000 ft x9', /did not use|did not understand|not used/i],
+     ['top of ret packer at 5270ft', /or the equipment|There is no/], ['top of BP at 8700 ft', /or the equipment/], ['Top of cemment at 340 m', /or the equipment/], ['formation Chalk 1 410-1 481', /more than one number|thousands mark/], ['formation top Chalk 5090. mark DV point at 5921', /holds a depth|more than a name/],
+     ['mark Window name Packer 2', /name/], ['mark Packer test depth at 1730 m', /depth/], ['Formation Lower sand beow 6,580 ft', /belong to the depth/], ['formation formation Chalk at 5000 ft', /stands twice/], ['top Cap shale 2490 m', /already/], ['mark Window at 2000 ft', /already/],
+     ['formation Chalk at 5000 ft never', /./]].forEach(([t, re]) => { const R = run('typ', t); assert.ok(!R.ok && R.M2 === null && re.test(said(R)), t + ': ' + said(R)); });
+    // the depths of one entry in one unit
+    let R = run('empty', '9-5/8 casing to 2700\n3-1/2 tubing to 2300\npacker at 2200 m'); assert.ok(!R.ok && /Write the unit behind each depth/.test(said(R)), said(R)); assert.ok(run('empty', '9-5/8 casing to 2700 m\n3-1/2 tubing to 2300 m\npacker at 2200 m').ok);
+    // a line that the page offers is one that it would accept: no equipment as a name
+    R = run('typ', 'squeezed perforations 8594 to 8634'); assert.ok(R.ok && plain(R.M2.perfs).some((x) => x.top_ft === 8594 && x.bot_ft === 8634 && x.status === 'squeezed'), said(R)); assert.ok(!/formation (?:squeezed|formation)/.test(said(run('typ', 'squeezed perforations from here'))));
+    // the message says what it is about, in plain words
+    R = run('typ', 'packer at 7000 ft sideways'); assert.ok(!R.ok && /"sideways"/.test(said(R)) && !/NaN|undefined/.test(said(R)), said(R));
+  } },
+  { name: 'CL4 the ledger lets ordinary lines go in one go, in both unit systems', wp: WP, opts: false, run(app, assert) {
+    const F = ['packer at 7000 ft', 'nipple 30 ft above the packer', '- packer at 7000 ft', 'move the packer to 7400 ft', 'move the packer up 10 ft', 'raise the packer 10 ft', 'delete the packer', 'delete 13-3/8" casing', 'tubing to 8200 ft', '20" casing at 300 ft in 26" hole', '9-5/8 casing cemented to 3000 ft', 'perforate 8,570ft-8,627ft', 'perfs 8400 - 8420 ft, 6 spf',
+      'formation Lower sand from 5000 ft to 5200 ft', 'mark KOP: 3,130 ft', 'formation Sand 3 at 5000 ft'.replace('Sand 3', '"Sand 3"'), 'packer A at 6000 ft', 'packer #2 at 6100 ft', 'add 3 joints of 31 ft', 'bridge plug at 8600 ft', 'TOC = 5,220 ft', 'set cement plug 8720ft - 8770ft', 'sleeve at 6,970 ftKB', 'ret packer at 6500 ft', 'downhole safety valve at 450 ft',
+      'packer at 7000 ft, length 5 ft, id 2.75 in', 'set length of the packer to 8 ft', 'rename the packer to Upper packer', 'change the top of Cap shale to 7900 ft', 'title Well A-12', 'datum rkb 25 m', 'tubing hanger at surface', '10 ft pup joint at 6000 ft'];
+    F.forEach((t) => { const R = run('typ', t); assert.ok(R.ok && !R.ask, t + ': ' + said(R)); });
+    ['packer at 2100 m', 'nipple 10 m above the packer', 'velocity string 1.9" from 100 m to 2100 m', 'perforate 2560 to 2580 m', 'formation Lower sand at 1500 m', 'packer at 750 mMD', 'packer at 2100 m, rating 34500 kPa'].forEach((t) => { const R = run('typ', t, true); assert.ok(R.ok && !R.ask, t + ': ' + said(R)); });
+    // names without a colon or a comma at their end
+    assert.strictEqual(run('typ', 'mark End of build: 3,130 ft').M2.marks.slice(-1)[0].name, 'End of build'); assert.ok(run('typ', 'formation Anhydrite, 5050 ft to 5100 ft').M2.forms.some((x) => x.name === 'Anhydrite'));
+  } },
+  { name: 'CL5 what the page writes is read without a question: the copied tally and the CSV of every sample', wp: WP, run(app, assert) {
+    open(app); const W = app.win, S = W.WTS_schem, K = W.WTS_schem_lib.SAMPLES; let n = 0;
+    [false, true].forEach((m) => { W.WTS_units.setSystem(m ? 'metric' : 'imperial'); app.flush(20); Object.keys(K).forEach((k) => { const M = K[k].build(), c = S.ctxOf(M); P(app).load(M, 't'); app.flush(5);
+      M.strings.forEach((s) => { const a = P(app).api(), F = a.fmt, R = plain(W.WTS_schem_cmd.readTable(W.WTS_schem_ext.tally.test.tsv(a, s.id), { metric: m, fmt: F, start_ft: s.top_ft })); assert.ok(R.ok && !R.doubts.length, k + ' ' + s.name + ': ' + JSON.stringify([R.issues, R.doubts]).slice(0, 500));
+        const csv = W.WTS_schem_io.csv(M, c, {}), Q = plain(W.WTS_schem_cmd.readTable(csv, { metric: m, fmt: F, string: s.name, start_ft: s.top_ft })); assert.ok(Q.ok && !Q.doubts.length, k + ' CSV ' + s.name + ': ' + JSON.stringify([Q.issues, Q.doubts]).slice(0, 500)); assert.strictEqual(Q.rows.length, s.rows.length); n++; }); }); });
+    W.WTS_units.setSystem('imperial'); app.flush(20); assert.ok(n > 40);
+  } },
+  { name: 'CL6 the dialogs: how each column was read, a choice by hand, the assumption on the button', wp: WP, run(app, assert) {
+    open(app); const pg = P(app), start = () => { pg.load(null, 't'); app.flush(10); pg.api().open('tallypaste', {}); app.flush(5); }, rows = () => Array.from(dlg(app).querySelectorAll('.wsb-rd tbody tr')).map((r) => Array.from(r.querySelectorAll('td')).map((d) => d.textContent));
+    // every column with a heading and a unit: green at once, one press
+    start(); put(app, 'p.text', 'Item\tOD (in)\tID (in)\tWeight (lb/ft)\tLength (ft)\nTubing hanger\t10.8\t2.992\t\t1.2\nTubing\t3.5\t2.992\t9.3\t7000\nPacker\t5.95\t2.992\t\t6'); assert.strictEqual(green(app), 1); assert.strictEqual(btn(app, 'ptgo').textContent, 'Make the string');
+    assert.strictEqual(rows().length, 5); assert.deepStrictEqual([rows()[4][0], rows()[4][3], rows()[4][4], rows()[4][5]], ['Length (ft)', 'the heading', '1.2', '6']); assert.strictEqual(field(app, 'p.col.5').value, 'len'); press(app, 'ptgo'); assert.strictEqual(pg.model().strings.length, 1);
+    // no unit: the button says what was taken; the first press only confirms
+    start(); put(app, 'p.text', 'Item\tOD\tLength\nTubing\t3.5\t7000\nPacker\t5.95\t6'); assert.strictEqual(green(app), 0); assert.strictEqual(btn(app, 'ptgo').textContent, 'Lengths are in feet; sizes are in inches: correct'); assert.ok(rows()[2][3] === 'not given: assumed'); press(app, 'ptgo'); assert.ok(!pg.model() && green(app) === 1); press(app, 'ptgo'); assert.strictEqual(pg.model().strings[0].rows[0].len_ft, 7000);
+    // another text takes the confirmation back
+    start(); put(app, 'p.text', 'Item\tLength\nTubing 3-1/2" 9.3#\t7000'); press(app, 'ptgo'); put(app, 'p.text', 'Item\tLength\nTubing 3-1/2" 9.3#\t2100'); assert.ok(/: correct$/.test(btn(app, 'ptgo').textContent));
+    // the unit chosen here is no assumption
+    put(app, 'p.cu.2', 'm'); assert.strictEqual(green(app), 1); assert.strictEqual(rows()[1][3], 'chosen here'); press(app, 'ptgo'); assert.ok(Math.abs(pg.model().strings[0].rows[0].len_ft - 2100 / FT) < 1e-6);
+    // a heading that is not known: named, never dropped in grey; the meaning can be given by hand
+    start(); put(app, 'p.text', 'Item\tQuux\tLength (ft)\nTubing 3-1/2" 9.3#\t3.4\t7000'); assert.strictEqual(green(app), 0); assert.ok(/The column .Quux. was left out: its heading is not known here/.test(dlg(app).textContent)); assert.ok(/The column .Quux. is not needed: correct/.test(btn(app, 'ptgo').textContent));
+    put(app, 'p.col.2', ''); assert.strictEqual(green(app), 1); put(app, 'p.col.2', 'od'); assert.ok(/says|taken as/.test(dlg(app).textContent)); pg.api().close();
+    // the tops and the survey ask in the same way
+    pg.load(null, 't'); app.flush(5); pg.api().open('well', { sec: 'forms' }); app.flush(5); if (!field(app, 'fp.text')) press(app, 'ftoggle'); put(app, 'fp.text', 'Formation\tTop\nChalk\t5000\nMarl\t5200'); assert.strictEqual(btn(app, 'ftadd').textContent, 'Depths are in feet: correct'); press(app, 'ftadd'); assert.ok(!pg.model() || !pg.model().forms.length); press(app, 'ftadd'); assert.strictEqual(pg.model().forms.length, 2);
+    pg.api().open('well', { sec: 'survey' }); app.flush(5); if (!field(app, 'svp.text')) press(app, 'svpaste'); put(app, 'svp.text', 'MD\tInc\tAzi\n0\t0\t0\n5000\t20\t45'); assert.strictEqual(btn(app, 'svput').textContent, 'Depths are in feet: correct'); put(app, 'svr.cu.1', 'm'); assert.strictEqual(btn(app, 'svput').textContent, 'Put them in the table'); press(app, 'svput'); assert.ok(Math.abs(app.win.WTS_schem_ext.well.test.state.sv.rows[1].md - 5000 / FT) < 1e-6); pg.api().close();
+  } },
+  { name: 'CL7 the readers: blank cells in an aligned table, units, sizes in names, numbers against each other', wp: WP, opts: false, run(app, assert) {
+    const near = (a, b) => assert.ok(Math.abs(a - b) < 1e-3, a + ' vs ' + b), keys = (r) => r.doubts.map((d) => d.key);
+    // the cell under a heading belongs to it, also behind a blank one
+    let r = table('Item            OD (in)   ID (in)   Weight (lb/ft)   Length (ft)   Cumulative (ft)\nTubing hanger   10.800    3.958                      1.27          1.27\nTubing          4.5       3.958     12.75            200.00        201.27'); assert.ok(r.ok, JSON.stringify(r.issues)); near(r.rows[0].len_ft, 1.27); assert.strictEqual(r.rows[0].wt_ppf, null); near(r.total_ft, 201.27);
+    r = table('Item     OD (in)   Length (ft)\nTubing   3.5  100  9'); assert.ok(!r.ok && /under the headings/.test(r.issues[0].text));
+    // the size of a pup joint, also in millimetres, with a fraction sign or the other decimal mark; a largest OD is that of its coupling
+    [['Pup joint 2-3/8"', 2.375], ['Pup joint 60.3 mm', 2.375], ['Tubing 4\u00bd" 12.75#', 4.5], ['Tubing 114.3 mm 12.75#', 4.5]].forEach(([n, od]) => { r = table('Item\tLength (ft)\n' + n + '\t10'); assert.strictEqual(r.rows[0].row.od_in, od, n); });
+    r = table('Item\tLength (m)\nTubing 114,3 mm 12,75#\t1644,68', { metric: true }); assert.strictEqual(r.rows[0].row.od_in, 4.5); near(r.rows[0].row.wt_ppf, 12.75); r = table('Item\tOD (in)\tMax OD (in)\tLength (ft)\nPup joint\t4.5\t5.4\t10'); assert.strictEqual(r.rows[0].row.od_in, 4.5); r = table('Item\tDrift (in)\tLength (ft)\nPacker\t2.316\t6'); assert.strictEqual(r.rows[0].row.od_in, undefined, 'a drift is no OD');
+    // weights: the title, else the listed weights as a proposal that is confirmed
+    r = table('Item\tOD (in)\tWeight\tLength (ft)\nTubing\t4.5\t12.75\t100', { metric: true }); assert.ok(Math.abs(r.rows[0].wt_ppf - 12.75) < 1e-9); assert.deepStrictEqual(keys(r), ['wt']); r = table('Item\tOD\tWeight\tLength\nTubing\t4.5\t12.75\t100', { metric: true, title: 'Lengths in feet, diameters in inches, weights in lb/ft' }); assert.deepStrictEqual(keys(r), []); near(r.rows[0].len_ft, 100);
+    // against each other
+    assert.deepStrictEqual(keys(table('Item\tOD (in)\tWeight (kg/m)\tLength (ft)\nTubing\t3.5\t93\t100')), ['saneWt']); assert.deepStrictEqual(keys(table('Item\tJoints\tLength (ft)\nTubing 3-1/2" 9.3#\t10\t3000')), ['saneJt']); assert.deepStrictEqual(keys(table('Item\tLength (ft)\nTubing 3-1/2" 9.3#\t100\nPacker\t6\nTotal\t160')), ['saneSum']);
+    assert.ok(keys(table('Item\tLength (ft)\nTubing\t1,863\nTubing\t1,970')).indexOf('dc') !== -1, 'a thousands mark or a decimal comma'); assert.ok(keys(table('Tubing 3-1/2" 9.3#\t100\nPacker\t6')).indexOf('cols') !== -1, 'no headings');
+    // one cell with both depths; the headings again after a page break; bottom up
+    r = table('Item\tInterval (ft)\nTubing 3-1/2" 9.3#\t0.00 - 5549.47\nItem\tInterval (ft)\nPacker\t5549.47 - 5555.47'); assert.ok(r.ok && r.rows.length === 2); near(r.rows[1].len_ft, 6);
+    // formation tops and joints
+    const tops = (t) => plain(C().readTops(t, { metric: false })), j = (t) => plain(C().readJoints(t, { metric: false }));
+    assert.deepStrictEqual(keys(tops('Name\tTop (ft)\nBasement\t1.863\nCoal\t1.970')), ['dc']); r = tops('Name\tTop (ft)\nMarl\t5200\nChalk\t5000'); assert.deepStrictEqual(r.tops.map((x) => x.name), ['Chalk', 'Marl']); assert.deepStrictEqual(keys(j('Joint\tLength (ft)\tDrift (in)\n1\t31.2\t2.867\n2\t30.9\t2.867')), []); assert.deepStrictEqual(j('Joint,Length (ft)\n1,30.24\n2,31.02').lens_ft, [30.24, 31.02]); assert.deepStrictEqual(keys(j('9.45\n9.52')), ['unit']);
+  } },
+  { name: 'CL8 the judges of the generators find a changed well, and an assumption that the page does not name', wp: WP, run(app, assert) {
+    const c = T.make(11, { kind: 'tally', str: 'tubing', depths: 'all', dist: [], unitAt: 'brackets', well: 'empty', syn: false, shuf: false, delim: 'tab', dc: false, pageComma: false, thou: '', total: false, blank: false, title: false, singles: false, jtName: false, count: 'none', repeat: false, up: false, start: 0, size: 'both', sizeFmt: 'dash', dia: 'in', wtu: 'lb/ft', sys: 'ft', metric: false });
+    assert.strictEqual(T.judge(app, c).outcome, 'right'); c.truth.strings[0].items.filter((x) => x.pipe).forEach((x) => { x.wt *= 1.3; }); assert.strictEqual(T.judge(app, c).outcome, 'silent');
+    const u = T.make(11, { kind: 'tally', str: 'tubing', depths: 'len', dist: [], unitAt: 'none', well: 'empty', syn: false, shuf: false, delim: 'tab', dc: false, pageComma: false, thou: '', total: false, blank: false, title: false, singles: false, jtName: false, count: 'none', repeat: false, up: false, start: 0, size: 'both', sizeFmt: 'dash', dia: 'in', wtu: 'lb/ft', sys: 'ft', metric: false });
+    u.truth.strings[0].items[0].k = 'packer'; const r = T.judge(app, u); assert.strictEqual(r.outcome, 'silent', 'the press speaks of units, not of the kind of the item'); assert.ok(r.asked.some((x) => /: correct$/.test(x)));
+  } },
+];

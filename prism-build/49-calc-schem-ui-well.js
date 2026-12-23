@@ -736,7 +736,7 @@
             // the headings again after a page break
             cells = cells.filter(function (r) { return r.c.join('\u0001') !== hdT.join('\u0001'); });
             // a units line under the headings
-            if (cells.length && cells[0].c.every(function (x) { return !/\d/.test(x); })) { var ur = d === 'space' ? cells[0].c.join(' ').split(/\s+/) : cells[0].c, uT = String(ur[col.md] || '').replace(/[()\[\]]/g, ''), u2 = uT ? unitOf('Depth (' + uT + ')') : null; if (u2 && u2.cat === 'length') { if (!uMd) uFrom = 'units row'; uMd = uMd || u2; uTvd = uTvd || u2; }
+            if (cells.length && cells[0].c.every(function (x) { return !/\d/.test(String(x).replace(/[(\[][^)\]]*[)\]]|\/\s*\d+\s*[a-z]+/ig, '')); }) && cells[0].c.some(function (x) { return String(x).trim(); })) { var ur = d === 'space' ? cells[0].c.join(' ').split(/\s+/) : cells[0].c, uT = String(ur[col.md] || '').replace(/[()\[\]]/g, ''), u2 = uT ? unitOf('Depth (' + uT + ')') : null; if (u2 && u2.cat === 'length') { if (!uMd) uFrom = 'units row'; uMd = uMd || u2; uTvd = uTvd || u2; }
                 else if (!uMd && oddUnit('(' + String(ur[col.md] || '').replace(/[()\[\]]/g, '') + ')')) out.issues.push('The unit \u201c' + String(ur[col.md]).slice(0, 20) + '\u201d under the heading is not one of a depth: give the depths in ' + (o.metric ? 'metres' : 'feet or metres') + '.');
                 var a1 = angle(ur[col.inc] || ''), a2 = col.azi >= 0 ? angle(ur[col.azi] || '') : 1;
                 if (a1 === null || a2 === null) out.issues.push('The unit under the heading of an angle is not degrees: give the angles in degrees.');

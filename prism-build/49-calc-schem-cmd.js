@@ -2082,7 +2082,7 @@
     function _re(t) { return new RegExp('^' + t + '$', 'i'); }
     var STRW = '(?:casing|csg|liner|conductor|tubing|tbg|string)';
     // short words of the field for whole ones; a line is only looked at this way after it did not read (plan section 17.9)
-    var SHORT = [[/\bret\.?\s+(?=packer|pkr)/ig, 'retrievable '], [/\bperm\.?\s+(?=packer|pkr)/ig, 'permanent '], [/\bprod\.?\s+(?=packer|pkr|tubing|tbg|casing|csg)/ig, 'production '], [/\bdown ?hole safety valve\b|\bdhsv\b/ig, 'subsurface safety valve'], [/\bldg\.?\s+(?=nip)/ig, 'landing '], [/\bnip\b\.?/ig, 'nipple'], [/\bassy\b\.?/ig, 'assembly'], [/\bcplg\b\.?/ig, 'coupling'], [/\b(blast|pup|exp|perforated)\s+jt\b\.?/ig, '$1 joint'], [/\bexp\s+(?=joint)/ig, 'expansion '], [/\bperf\s+(?=pup)/ig, 'perforated '], [/\bcmt\b\.?/ig, 'cement'], [/\bsl\.\s*(?=sleeve)/ig, 'sliding '], [/\bchem\.?\s+inj\.?\s+/ig, 'chemical injection '], [/\bGL mandrel\b/ig, 'gas lift mandrel'], [/\bproduction\s+(?=(?:tubing|tbg)\b)/ig, '']];
+    var SHORT = [[/\bret\.?\s+(?=packer|pkr)/ig, 'retrievable '], [/\bperm\.?\s+(?=packer|pkr)/ig, 'permanent '], [/\bprod\.?\s+(?=packer|pkr|tubing|tbg|casing|csg)/ig, 'production '], [/\bdown ?hole safety valve\b|\bdhsv\b|\btubing[- ]retrievable (?:sub-?surface )?safety valve\b/ig, 'subsurface safety valve'], [/\bldg\.?\s+(?=nip)/ig, 'landing '], [/\bnip\b\.?/ig, 'nipple'], [/\bassy\b\.?/ig, 'assembly'], [/\bcplg\b\.?/ig, 'coupling'], [/\b(blast|pup|exp|perforated)\s+jt\b\.?/ig, '$1 joint'], [/\bexp\s+(?=joint)/ig, 'expansion '], [/\bperf\s+(?=pup)/ig, 'perforated '], [/\bcmt\b\.?/ig, 'cement'], [/\bsl\.\s*(?=sleeve)/ig, 'sliding '], [/\bchem\.?\s+inj\.?\s+/ig, 'chemical injection '], [/\bGL mandrel\b/ig, 'gas lift mandrel'], [/\bproduction\s+(?=(?:tubing|tbg)\b)/ig, '']];
     var ALTS = [
         [/^([^"]+)$/, function (m) { var t = m[1]; SHORT.forEach(function (q) { t = t.replace(q[0], q[1]); }); return t !== m[1] ? t : null; }, false],
         [/^([^"=]*[a-z][^"=]*?)\s*=\s*([^"=]+)$/i, function (m) { return m[1] + ' ' + m[2]; }, false],      // "TOC = 5220 ft"
@@ -2328,7 +2328,7 @@
         plug: 'plug plugs bridge cement cmt sand fill fish retainer bp pbtd top bottom base between through thru down up well depth hole long permanent',
         toc: 'cement cemented top toc back up behind surface seabed mudline between shoe', td: 'td total depth well tvd drilled', openHole: 'open hole openhole oh td total depth',
         casing: 'top bottom shoe set landed surface hung cemented cement toc back up hole tie-back tieback tie back driven conductor production intermediate between slotted length weight grade connection id depth move change extend end run down inside name called named drilled jetted hanger tol',
-        stringTo: 'string surface landed hung down bottom end eot shoe work long short test production weight grade connection id name called named kg/m depth length joint drill pipe drillpipe extend lengthen shorten tail pipe tvd coiled completion',
+        stringTo: 'production string surface landed hung down bottom end eot shoe work long short test production weight grade connection id name called named kg/m depth length joint drill pipe drillpipe extend lengthen shorten tail pipe tvd coiled completion',
         innerTo: 'kind template velocity siphon coiled inner inside wellhead hung hang hanger open sealed none end bottom top shoe surface work permanent capillary long short name grade id connection joint length down pipe hang-off off set landed above below tool with od seal bare joint grade perforation perforations td pbtd mark formation row first last top run pull extend move change deeper',
         set: 'change rename name call label called set make end eot extend lengthen shorten bottom top base shoe mark formation length long weight grade id od size bore rating row every all right left up close open shut primary secondary barrier control line about between move td pbtd perforation perforations perfs interval zone string depth serial note connection state phasing spf status joint maker part number wide hang shorten raise lower pull coiled velocity side secondary channels',
         moveRef: 'move shift relocate raise lower pull bring drop up down deeper shallower higher by end bottom top base shoe row rows tail above below perforation perforations perfs zone mark formation plug first second last upper right directly just immediately hang',
@@ -2482,6 +2482,7 @@
         if (/^place$/.test(op) && /\b(?:bottom|base|middle|mid|cent(?:er|re))\s+(?:of|element|depth|at)\b/i.test(s)) return no('An item is placed by its top. Give the depth of its top, or move it after it is there: set bottom of the ' + String(a.typed || 'item').replace(/^(?:bottom|base|middle|mid|center|centre)\s+/i, '') + ' to ' + _dTxt(a.mds ? a.mds[0] : 0, _metric(env)) + '.');
         var W = _lgWords(op), own = Object.create(null), put = function (t) { String(t).toLowerCase().split(/[^a-z0-9_'\/-]+|\s+/).forEach(function (w) { if (w) { own[w] = 1; w.split(/[-\/]/).forEach(function (p) { if (p) own[p] = 1; }); } }); };
         _lgTexts(a, []).forEach(put);
+        SHORT.forEach(function (q) { var x = s.match(q[0]); if (x) { var full = String(q[1]).replace('$1', '').trim().split(' '); if (!q[1] || full.every(function (w) { return !w || own[w]; })) x.forEach(put); } });      // short words that were read as whole ones
         if (Array.isArray(a.opts) && a.opts.length) put('primary secondary none open closed shut state about approx');
         // the field words of the options that were read, and of the field that is set
         (Array.isArray(a.opts) ? a.opts : []).concat(a.f ? [a] : []).forEach(function (o) { FIELD_WORDS.forEach(function (w) { if (w[1] === o.f) put(w[0]); }); });
@@ -4873,6 +4874,7 @@
     function _delim(lines, app) {
         var f = lines[0] || '';
         if (f.indexOf('\t') !== -1) return 'tab';
+        if (lines.length > 1 && f.indexOf(';') === -1 && _spans(f).length > 1 && lines.every(function (l) { return /\S\s{2,}\S/.test(l); })) return 'space';      // aligned columns: a comma in them is one of a number, or stands before a unit
         var semi = (f.match(/;/g) || []).length, comma = (f.match(/,/g) || []).length;
         if (semi && semi >= comma) return ';';
         if (comma && app && (/[a-z)\]],\s*[a-z]/i.test(f) || /"/.test(f)) && lines.length > 1 && lines.every(function (l) { return _cells(l, ',').length === _cells(f, ',').length; })) return ',';
@@ -5075,6 +5077,11 @@
         }
         var allCells = []; body.forEach(function (r) { r.forEach(function (x) { if (_looksNum(x)) allCells.push(String(x).replace(/\s*[a-z#'"\/]+$/i, '').trim()); }); });
         var mark = _decimalMark(allCells, env);
+        // a diameter with three digits behind its mark (9.625, 12,415) is no thousands: the size columns say which mark the decimals have
+        if (mark.how === 'ambiguous' && hasHeader) {
+            var szM = {}; first.forEach(function (x, j) { if (/^(?:od|id|odmax)$/.test(_hdr(x).key || '') || /\bdrift\b/i.test(x)) body.forEach(function (r) { var m = /^\d{1,3}([.,])\d{3}$/.exec(String(r[j] == null ? '' : r[j]).trim()); if (m) szM[m[1]] = 1; }); });
+            if (Object.keys(szM).length === 1) mark = { dc: !!szM[','], how: 'detected' };
+        }
         // cells parted by semicolons keep the comma for the decimals (type3-12)
         if (mark.how === 'ambiguous' && delim === ';' && !mark.dc && allCells.some(function (x) { return /\d,\d{3}$/.test(x); })) { mark = { dc: true, how: 'semicolon' }; out.notes.push('The cells are parted by semicolons, so numbers such as 9,450 were read with a decimal comma (9,450 = 9.45). Switch the decimal mark if that is wrong.'); }
         out.decimalComma = mark.dc; out.dcHow = mark.how;
@@ -5115,6 +5122,7 @@
             var cellsW = body.map(function (r) { return String(r[j] == null ? '' : r[j]).trim(); }), why = '';
             if (h.bad || (h.unit && h.unit.cat !== 'linearMass')) why = 'its unit is not a weight per length';
             else if (cellsW.some(function (v) { var m = /\d\s*([a-z]+)$/i.exec(v), u = m ? _unitOf(m[1]) : null; return m && ((u && u.cat === 'mass') || ODD_UNIT.test(m[1])); })) why = 'its values are total weights';
+            else if (!h.unit && cellsW.some(Boolean) && cellsW.every(function (v) { var m = /\d\s*(\S+)$/.exec(v), u = m ? _unitOf(m[1]) : null; return !/\d/.test(v) || (!!u && u.cat === 'linearMass'); })) h.wtFrom = 'cells';      // every weight has its own unit
             else if (!h.unit) {
                 // no unit in the heading: the lines above give it, or the choice made here; else the listed weights of the size say which one it can be, and that is
                 // only a proposal, to be confirmed
@@ -5159,6 +5167,7 @@
         });
         used = heads.map(function (h) { return h.key; });
         if (badU) { out.issues.push({ row: 0, code: 'BAD_UNIT', text: 'The unit in the heading ' + _q(badU.src) + ' is not one of a length. Give the lengths in ' + _mft(env) + ', and write the unit in the heading.' }); return out; }
+        if (used.indexOf('len') === -1 && used.indexOf('cum') === -1 && used.indexOf('range') === -1 && !(used.indexOf('top') !== -1 && used.indexOf('bot') !== -1) && heads.some(function (h) { return /^(?:shoe|shoe depth|shoe md|setting depth|set at|toc|cement top|top of cement|hole|hole size|bit size)$/.test(h.words); })) { out.issues.push({ row: 0, code: 'NO_DEPTH', text: _clip('This looks like a casing programme, with one line per string, and a tally is the rows of one string. Select Describe it and write one string per line, for example: ' + (_metric(env) ? '9-5/8" 69.94 kg/m casing to 2600 m, cemented to 1500 m.' : '9-5/8" 47 lb/ft casing to 8500 ft, cemented to 5000 ft.')) }); return out; }
         if (used.indexOf('len') === -1 && used.indexOf('cum') === -1 && used.indexOf('range') === -1 && !(used.indexOf('top') !== -1 && used.indexOf('bot') !== -1)) { out.issues.push({ row: 0, code: 'NO_DEPTH', text: _clip('No column gives the lengths' + _seen(heads) + '. ' + (hasHeader ? 'Add a column Length (' + (_metric(env) ? 'm' : 'ft') + '), or both a Top and a Bottom column.' : 'Add a heading row such as Item, OD, Length (' + (_metric(env) ? 'm' : 'ft') + ').')) }); return out; }
         // the top or bottom column and the length column both rounded: seen when all three are there
         var cents = used.indexOf('len') !== -1 && used.indexOf('top') !== -1 && used.indexOf('bot') !== -1, topU = heads[used.indexOf('top')], unitFt = topU && topU.unit ? _asLen(topU.unit).toCanon(1) : (_metric(env) ? 1 / 0.3048 : 1);
@@ -5271,6 +5280,7 @@
                 if (al && L.entry(al)) { R.kind = al; R.how = 'alias'; }
                 else {
                     var hits = _best(findName ? _find(findName) : []);
+                    if (findName && !hits.some(function (x) { return x.how !== 'fuzzy'; })) { var whole = findName; SHORT.forEach(function (q) { whole = whole.replace(q[0], q[1]); }); if (whole !== findName) { var h2 = _best(_find(whole)); if (h2.length === 1 && h2[0].how === 'exact') hits = h2; } }
                     if (hits.length === 1 && hits[0].how !== 'fuzzy') { R.kind = hits[0].key; R.how = hits[0].how; }
                     else if (hits.length === 1) { R.how = 'fuzzy'; R.candidates = [hits[0].key]; bad('AMBIGUOUS', 'Did you mean ' + L.entry(hits[0].key).name + ' for ' + _q(R.name) + '? Pick the kind.'); }
                     else { R.candidates = (hits.length ? hits.map(function (x) { return x.key; }) : _suggest(findName)); bad(hits.length ? 'AMBIGUOUS' : 'UNKNOWN_ITEM', hits.length ? _q(R.name) + ' could be several items: pick the kind.' : R.candidates.length ? _q(R.name) + ' is not in the library under that name. Closest: ' + R.candidates.slice(0, 3).map(function (k) { return L.entry(k).name; }).join(', ') + '. Pick its kind.' : 'I do not know ' + _q(R.name) + ': pick its kind.'); if (out.unknown.indexOf(R.name) === -1) out.unknown.push(R.name); }
