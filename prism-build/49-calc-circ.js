@@ -21,7 +21,8 @@
 // circ_inner (not shown) keeps the string inside the tubing that "Take the strings" left out, with the string sections it was said of: while the
 // sections are still those, the results say that they are for the tubing alone (well schematic plan 19.9).
 // circ_schem (not shown, 6.1, docs/V61-PLAN.md section 8) keeps what was taken from the schematic: {v:1, h: hash, n: name, tub / inn: [[from, to, id, od]],
-// cas: [[from, to, id]], inj: [[name, od, top, bot]], sv: [[md, tvd]] | null, flow: '' | 'in' | 'host', sec / hol: the rows as written}. It counts while it is
+// cas: [[from, to, id]], inj: [[name, od, top, bot]], sv: [[md, tvd]] | null, to: the last survey station (only when the survey ends above the string end),
+// obs: [[md, 'p' set packer | 'c' closed in the tubing | 'i' closed in the string inside]] (only when there are any), flow: '' | 'in' | 'host', sec / hol: the rows as written}. It counts while it is
 // there; the sections are compared with sec, not cleared on a change event. While it is there: a string inside asks for circ_flow, a blank TVD without a
 // survey is refused (the engine would take TVD = MD), and the source line says when the rows were edited or the schematic was changed since (hash).
 // PUBLIC: window.WTS_circUi = { VERSION, mount(body), calc(), take(), takeSchem() }, window.calcCirc()
@@ -287,6 +288,8 @@
         if (!list(k.tub, 4, 200) || !k.tub.length || !list(k.inn, 4, 200, [2, 3]) || !list(k.cas, 3, 200) || !list(k.sec, 3, NROW, [0, 1, 2]) || (k.hol !== null && !list(k.hol, 2, NROW, [0, 1]))) return null;
         if (!Array.isArray(k.inj) || !k.inj.every(function (g) { return Array.isArray(g) && g.length === 4 && typeof g[0] === 'string' && (g[1] === null || _fin(g[1])) && _fin(g[2]) && _fin(g[3]); })) return null;
         if (k.sv !== null && !(list(k.sv, 2, 60) && k.sv.length >= 2 && k.sv.every(function (p, i) { return !i || p[0] > k.sv[i - 1][0]; }))) return null;
+        if (k.to !== undefined && !(_fin(k.to) && k.to > 0)) return null;
+        if (k.obs !== undefined && !(Array.isArray(k.obs) && k.obs.length <= 40 && k.obs.every(function (g) { return Array.isArray(g) && g.length === 2 && _fin(g[0]) && ['p', 'c', 'i'].indexOf(g[1]) !== -1; }))) return null;
         return k;
     }
     function _keep(k) { var e = _byId('circ_schem'); if (e) e.value = k ? JSON.stringify(k) : ''; }
@@ -338,12 +341,14 @@
     }
     function _roughs(p) { var a = []; for (var i = 1; i <= NROW; i++) { var v = _num(p + i + '_rough'); if (_fin(v) && Math.abs(v - 0.0018) > 1e-9) a.push(v); } return a; }
     function _roughSaid(a) { return 'The roughness typed before (' + a.map(function (v) { return _u(v, 'lengthSmall', 5, 'in', 4); }).join(', ') + ') is not kept: the schematic holds none, and a blank field is ' + _u(0.0018, 'lengthSmall', 4, 'in', 4) + '.'; }
-    // the TVD of the string end from the taken survey; without one the field is emptied and asked for, never filled with the MD
-    function _putTvd(k, end) {
+    // the TVD at a depth from the taken survey, or null
+    function _svAt(k, end) {
         var i, a = k.sv, t = null;
         if (a) for (i = 1; i < a.length && t === null; i++) if (end <= a[i][0] + 1e-6) t = a[i - 1][1] + (end - a[i - 1][0]) / (a[i][0] - a[i - 1][0]) * (a[i][1] - a[i - 1][1]);
-        _setVal('circ_tvd', t === null ? '' : _rnd(t, 10));
+        return t === null ? null : _rnd(t, 10);
     }
+    // the TVD of the string end; without a survey the field is emptied and asked for, never filled with the MD
+    function _putTvd(k, end) { var t = _svAt(k, end); _setVal('circ_tvd', t === null ? '' : t); return t; }
     function _takeSchem() {
         var S = G.WTS_schem, T = G.WTS_schem_take, M = null, p;
         if (!S || !S.store || !T || typeof T.path !== 'function') { _msg(_warn('The well schematic engine is not loaded.')); return { ok: false, code: 'MISSING_ENGINE' }; }
@@ -353,7 +358,9 @@
         if (!p.ok) { _msg(_warn('Nothing was taken. ' + _esc(p.text))); return { ok: false, code: p.code }; }
         var four = function (g) { return [_rnd(g.from, 1e3), _rnd(g.to, 1e3), g.id_in, g.od_in]; };
         var k = { v: 1, h: p.hash, n: p.name, tub: T.merge(p.tubing).map(four), inn: p.inner.map(four), cas: [], inj: p.inject.map(function (x) { return [x.name, x.od_in, x.top_ft, x.bot_ft]; }), sv: p.survey, flow: p.inner.length ? '' : 'host', sec: [], hol: null };
-        var low = Math.max(p.end.tubing, p.end.inner || 0);
+        var low = Math.max(p.end.tubing, p.end.inner || 0), obs = p.packers.filter(function (x) { return x.set; }).map(function (x) { return [_rnd(x.md, 1e3), 'p']; }).concat(p.closed.map(function (x) { return [_rnd(x.md, 1e3), x.inner ? 'i' : 'c']; }));
+        if (p.survey && _fin(p.surveyTo) && low > p.surveyTo + 0.5) k.to = _rnd(p.surveyTo, 1e3);
+        if (obs.length) k.obs = obs.slice(0, 40);
         p.casing.forEach(function (c) { if (c.from < low) k.cas.push([_rnd(c.from, 1e3), _rnd(Math.min(c.to, low), 1e3), c.id_in]); });
         var z = _lay(k, 'host'), n = p.inner.length ? _lay(k, 'in') : null, notes = p.said.map(_esc), flag = _byId('circ_inner'), src = _byId('circ_tvdsrc'), fl = _byId('circ_flow');
         if (z.str.length > NROW) { _msg(_warn(_tooMany(z, 'The tubing')) + (n && n.ok ? _warn('Through the string inside it: string volume ' + _u(n.vol, 'volume', 2, 'bbl', 3) + '.') : '')); return { ok: false, code: 'TOO_MANY', string_bbl: z.vol, annulus_bbl: z.ann }; }
@@ -362,13 +369,14 @@
         _putStr(z); var took = _putHole(z, notes);
         if (took) ro = ro.concat(rh);
         if (ro.length) notes.push(_roughSaid(ro));
+        var kept = notes.length;      // these stay on the page when the flow is chosen
         if (z.str.length > NOLD || (took && z.hole.length > NOLD)) notes.push(OLD_APP);
         k.sec = _secKey(); k.hol = took ? _holKey() : null; _keep(k);
         if (flag) flag.value = k.inn.length ? _innerKey(k) : '';
         if (fl) fl.value = k.flow === 'host' ? '' : k.flow;
         _putTvd(k, z.end); if (src) src.value = k.sv ? 'schem' : 'linear';
         _msg('<div style="font-size:12px;color:var(--text2)">Taken from the well schematic: ' + z.str.length + ' string section(s) to ' + _u(z.end, 'length', 0, 'ft', 1) + ' MD' + (took ? ', ' + z.hole.length + ' hole / casing section(s)' : '') +
-            (k.sv ? '; MD to TVD by its survey' : '') + '. Tubing volume ' + _u(z.vol, 'volume', 2, 'bbl', 3) + ', with the tools counted as pipe.</div>' + notes.map(_warn).join(''));
+            (k.sv ? '; MD to TVD by its survey' : '') + '. Tubing volume ' + _u(z.vol, 'volume', 2, 'bbl', 3) + ', with the tools counted as pipe.</div><div data-circ-take="1">' + notes.slice(0, kept).map(_warn).join('') + '</div>' + notes.slice(kept).map(_warn).join(''));
         G.calcCirc(); if (_done('circ_sres')) G.calcCircSurge();
         return { ok: true, strings: z.str.length, hole: took ? z.hole.length : 0, flow: k.flow, survey: !!k.sv, notes: notes };
     }
@@ -380,16 +388,21 @@
         if (!k || !k.inn.length || !fl || f === k.flow) return;
         if (_edited(k) || !f) { fl.value = k.flow; return; }      // a choice that was made is changed, not taken back
         z = _lay(k, f);
-        if (!z.ok || z.str.length > NROW) { fl.value = k.flow; _msg(_warn(z.ok ? _tooMany(z, 'The way through the string inside') : _esc(z.text))); return; }
+        if (!z.ok || z.str.length > NROW) { fl.value = k.flow; _msgFlow(_warn(z.ok ? _tooMany(z, 'The way through the string inside') : _esc(z.text))); return; }
         var was = k.sec.reduce(function (a, r) { return _fin(r[0]) ? r[0] : a; }, 0), moved = Math.abs(was - z.end) > 0.02, ro = _roughs('circ_s');
         _putStr(z); if (ro.length) notes.push(_roughSaid(ro));
         if (moved && k.hol && _same(_holKey(), k.hol)) k.hol = _putHole(z, notes) ? _holKey() : null;
         else if (moved) notes.push('The string ends at another depth now and the hole / casing sections were left as they were: check them.');
-        if (moved) _putTvd(k, z.end);
+        if (moved) {
+            // a TVD that is not the one of the taken survey was typed or confirmed for the old end: it is named before it goes
+            var had = _num('circ_tvd'), old = _svAt(k, was), own = _fin(had) && (old === null || Math.abs(had - old) > 0.1), t = _putTvd(k, z.end);
+            if (own) notes.push('The string bottom TVD of ' + _u(had, 'length', 0, 'ft', 1) + ' was for the string end at ' + _u(was, 'length', 0, 'ft', 1) + ' MD. The string ends at ' + _u(z.end, 'length', 0, 'ft', 1) + ' MD now: ' +
+                (t === null ? 'enter the TVD again.' : 'it is replaced by ' + _u(t, 'length', 0, 'ft', 1) + ' from the survey of the well schematic.'));
+        }
         if (z.str.length > NOLD) notes.push(OLD_APP);
         k.flow = f; k.sec = _secKey(); _keep(k);
         if (flag) flag.value = f === 'in' ? '' : _innerKey(k);
-        _msg(notes.map(_warn).join(''));
+        _msgFlow(notes.map(_warn).join(''));
     }
     function _vertical() {
         var k = _rec(), md = _key('circ_s', ['md']).reduce(function (a, r) { return _fin(r[0]) ? r[0] : a; }, NaN);
@@ -401,7 +414,7 @@
         var out = [], k = _rec(), raw = _str('circ_schem') !== '';
         if (raw && !k) return ['What was taken from the well schematic cannot be read any more: take the strings again.'];
         if (k && _asks(k)) out.push('A string stands inside the tubing: choose "Flow with the string inside" above.');
-        if ((raw || sp.tvdSrc === 'schem') && !sp.survey && !_fin(_num('circ_tvd'))) out.push('The string bottom TVD is not known' + (k && !k.sv ? ': the well schematic has no survey. Enter the TVD, or say that the well is vertical.' : ': enter it.'));
+        if ((raw || sp.tvdSrc === 'schem') && !sp.survey && !_fin(_num('circ_tvd'))) out.push('The string bottom TVD is not known' + (sp.tvdSrc === 'model' ? ': the Well Performance well model has no usable survey. Enter the TVD, or choose another MD to TVD.' : k && !k.sv ? ': the well schematic has no survey. Enter the TVD, or say that the well is vertical.' : ': enter it.'));
         if (sp.tvdSrc === 'schem' && k && k.sv && sp.md_ft > k.sv[k.sv.length - 1][0] + 0.02) out.push('The string now ends below the survey that was taken from the schematic (to ' + _u(k.sv[k.sv.length - 1][0], 'length', 0, 'ft', 1) + ' MD): take the strings again, or choose another MD to TVD.');
         return out;
     }
@@ -413,6 +426,26 @@
             return 'The injection string ' + _esc(x[0]) + ' (' + _u(x[2], 'length', 0, 'ft', 1) + ' to ' + _u(x[3], 'length', 0, 'ft', 1) + ' MD) is not taken: ' + (x[1] ? 'it takes up ' + _u(x[1] * x[1] * (x[3] - x[2]) / 1029.4, 'volume', 2, 'bbl', 3) + ' of the tubing volume, and the pump pressure is higher with it.' : 'it has no OD entered. The pump pressure is higher with it.');
         });
     }
+    // for the results of both tabs: what the numbers take from somewhere else than the drawing, or against it. They come from the record, so that they are there after
+    // the choice of the flow and after a reload, and stand in the report
+    function _takenSaid(k, sp) {
+        var out = [], ft = function (v) { return _u(v, 'length', 0, 'ft', 1); }, z, at, t, one = function (c, what) {
+            var a = (k.obs || []).filter(function (g) { return g[1] === c && g[0] < sp.md_ft - 0.02; }).map(function (g) { return g[0]; });
+            return a.length ? [what + ' at ' + a.slice(0, 3).map(ft).join(', ') + ' MD' + (a.length > 3 ? ' and ' + (a.length - 3) + ' more' : '')] : [];
+        };
+        if (k.hol === null) {
+            z = _lay(k, k.flow === 'in' ? 'in' : 'host');
+            out.push('The hole / casing sections are those of this card, not of the well schematic' + (z.ok && z.gap ? ' (no casing of known size between ' + ft(z.gap[0]) + ' and ' + ft(z.gap[1]) + ' MD)' : '') + ': check them.');
+        }
+        if (k.to !== undefined && k.sv && sp.md_ft > k.to + 0.5) {
+            at = _svAt(k, sp.md_ft); t = _num('circ_tvd');
+            if (sp.tvdSrc === 'schem' || (sp.tvdSrc === 'linear' && at !== null && _fin(t) && Math.abs(t - at) <= 0.1)) out.push('The survey of the well schematic ends at ' + ft(k.to) + ' MD: below it the TVD is worked out with its last direction carried on.');
+        }
+        at = one('p', 'a set packer').concat(one('c', 'a closed plug or valve in the tubing'), k.flow === 'in' ? one('i', 'a closed plug or valve in the string inside') : []);
+        if (at.length) out.push('The well schematic shows ' + at.join(' and ') + '. These numbers are for a way that is open past ' + (at.length > 1 ? 'them.' : 'it.'));
+        return out;
+    }
+    function _holOrigin(k) { return k.hol === null ? 'this card, not the well schematic' : 'Well schematic "' + _esc(k.n) + '"' + (_same(_holKey(), k.hol) ? '' : ', edited'); }
     // rows 4 and 5, the question and the source line
     function _schemUi() {
         var root = _byId('circ_root'), k = _rec(), box = _byId('circ_flow_box'), line = _byId('circ_src'), h = '';
@@ -430,7 +463,7 @@
             var ch = _changed(k), md = _key('circ_s', ['md']).reduce(function (a, r) { return _fin(r[0]) ? r[0] : a; }, NaN);
             h = '<div style="font-size:12px;color:var(--text2);margin-top:6px">Source: ' + _origin(k) + '.</div>';
             if (ch) h += _warn(ch) + '<div class="btn-row"><button type="button" class="btn btn-secondary" id="circ_again">Take the strings again</button></div>';
-            if (!k.sv && !_fin(_num('circ_tvd')) && _fin(md)) h += _warn('The well schematic has no survey. Is the well vertical to ' + _u(md, 'length', 0, 'ft', 1) + '? If not, enter the string bottom TVD above.') +
+            if (!k.sv && _str('circ_tvdsrc') !== 'model' && !_fin(_num('circ_tvd')) && _fin(md)) h += _warn('The well schematic has no survey. Is the well vertical to ' + _u(md, 'length', 0, 'ft', 1) + '? If not, enter the string bottom TVD above.') +
                 '<div class="btn-row"><button type="button" class="btn btn-secondary" id="circ_vert">Yes, vertical to ' + _u(md, 'length', 0, 'ft', 1) + '</button></div>';
         }
         line.innerHTML = h;
@@ -467,6 +500,7 @@
         var v = '', inn = _innerSaid();
         if (inn) v += _warn(inn);
         if (k) {
+            _takenSaid(k, sp).forEach(function (t) { v += _warn(t); });
             _injSaid(k).forEach(function (t) { v += _warn(t); });
             if (_edited(k) && (k.inn.length || k.inj.length)) v += _warn('The string sections were edited after they were taken: the numbers are for the sections as typed, and what stands inside the tubing on the schematic is not in them.');
             if (_changed(k)) v += _warn(_changed(k));
@@ -499,7 +533,7 @@
             _row('Δp string', _p(r.dpString)) + _row('Δp annulus', _p(r.dpAnnulus)) +
             _row('Surface-line + tool Δp', _p(r.surface_psi + r.tools_psi)) + _row('Back pressure', _p(r.back_psi)) +
             _row('String bottom MD / TVD', _u(r.md_ft, 'length', 0, 'ft', 1) + ' / ' + _u(r.tvd_ft, 'length', 0, 'ft', 1)) +
-            (k ? _row('String sections from', _origin(k)) + (k.inn.length && !_edited(k) ? _row('Flow', k.flow === 'in' ? 'through the string inside, the space around it is shut' : 'the tubing alone') : '') : '') +
+            (k ? _row('String sections from', _origin(k)) + _row('Hole / casing sections from', _holOrigin(k)) + (k.inn.length && !_edited(k) ? _row('Flow', k.flow === 'in' ? 'through the string inside, the space around it is shut' : 'the tubing alone') : '') : '') +
             _tbl(['Section', 'MD', 'Diameter', 'Velocity', 'Re', 'Regime', 'Δp'], rows) +
             '<div class="chart-wrap"><canvas id="circ_chart" width="640" height="260" style="max-width:100%"></canvas></div>' +
             '</div>' +
@@ -546,6 +580,7 @@
         if (!r.ok) { _errs('circ_sres', r.errors); return r; }
         var v = '';
         if (rs.warn) v += _warn(rs.warn);
+        if (k) _takenSaid(k, sp).forEach(function (t) { v += _warn(t); });
         if (k && _changed(k)) v += _warn(_changed(k));
         if (r.swabOk === true) v += _ok('Swab EMW ' + _den(r.swabEmw) + ' stays at or above the pore-pressure EMW ' + _den(r.pore_ppg) + '.');
         else if (r.swabOk === false) v += _bad('Swab EMW ' + _den(r.swabEmw) + ' is below the pore-pressure EMW ' + _den(r.pore_ppg) + ': trip slower.');
@@ -577,6 +612,8 @@
 
     // ── take from the well model ───────────────────────────────────────────────────────────────────────────────────
     function _msg(html) { var m = _byId('circ_msg'); if (m) m.innerHTML = html; }
+    // the message of the choice of the flow: what the button said of the take stays above it
+    function _msgFlow(html) { var m = _byId('circ_msg'), t = m && m.querySelector ? m.querySelector('[data-circ-take]') : null; _msg((t ? '<div data-circ-take="1">' + t.innerHTML + '</div>' : '') + html); }
     function _take() {
         var WM = G.WTS_wp_model, WW = G.WTS_wp_well;
         if (!WM || typeof WM.read !== 'function' || !WW || typeof WW.build !== 'function') { _msg(_warn('The Well Performance engines are not loaded.')); return { ok: false, code: 'MISSING_ENGINE' }; }

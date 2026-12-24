@@ -10,6 +10,9 @@
 //   CT6  the button of the well model takes 5 sections and clears what the schematic left
 //   CT7  a card of release 6.0 (saved, open) gives the numbers and the report rows of 6.0; a record that cannot be read is refused
 //   CT8  a gap in the casing leaves the hole rows; an injection string is named with the results; no schematic: nothing is taken
+//   CT9  hole rows that are not of the drawing, a survey that ends above the string and a packer or a closed plug are said with the results: after the choice of the
+//        flow, after a reload and in the report; the notes of the take stay when the flow is chosen
+//   CT10 a TVD typed for the string end before is named when the flow moves that end; no survey in the well model is said as that
 'use strict';
 const I = require('./_schem-inner.js');
 const { plain } = require('./_schem-env.js');
@@ -108,6 +111,37 @@ module.exports = [
     const A = survey(app, E.L.SAMPLES.a1.build(), VERT), G = plain(A); G.strings = G.strings.filter((s) => s.role !== 'casing' || s.kind === 'surface'); put(app, G); app.change('circ_s1_rough', '0.004'); take(app); assert.ok(/no casing of known size around the string between 2,000 ft and 7,600 ft/.test(msg(app)), msg(app)); assert.ok(/roughness typed before \(0\.004 in\)/.test(msg(app)), msg(app)); assert.deepStrictEqual(hol(app), [[10000, 6.276]]); assert.ok(st(app).ok);
     const r = S.op.addInner(app.toWin(A), app.toWin({ in: I.TBG, kind: 'work', name: 'DHCI <b>', inject: { set_psi: null }, pipe: { kind: 'ct', od_in: 0.25, id_in: 0.152 }, top_ft: 0, bot_ft: 7000, hang: 'none', equip: false })); assert.ok(r.ok, JSON.stringify(r.error)); put(app, r.M); take(app); assert.ok(!shown(app, '#circ_flow_box')); near(assert, st(app).bottomsUp.string_bbl, 66.09, 0.01);
     assert.ok(/injection string DHCI <b> \(0 ft to 7,000 ft MD\) is not taken: it takes up 0\.4[23] bbl/.test(res(app)), res(app).slice(0, 300)); assert.ok(!app.find('#circ_res b b') && !/<b>\s*\(0 ft/.test(app.el('circ_res').innerHTML)); open(app); assert.ok(/injection string DHCI/.test(res(app)));
+  } },
+  { name: 'CT9 what is not from the drawing, or against it, is said with the results and in the report', wp: WP, opts: P53, run(app, assert) {
+    const E = env(app), W = app.win, sres = () => app.el('circ_sres').textContent, rep = () => JSON.stringify(plain(W.collectPageReport(app.el('pgBody'), { charts: false })));
+    const all = (re, m) => { assert.ok(re.test(res(app)), m + ': ' + res(app).slice(0, 400)); assert.ok(re.test(sres()), m + ' (trip): ' + sres().slice(0, 300)); assert.ok(re.test(rep()), m + ' (report)'); }, none = (re, m) => assert.ok(!re.test(res(app) + sres() + rep()), m);
+    const HOLE = /The hole \/ casing sections are those of this card, not of the well schematic \(no casing of known size between 2,000 ft and 7,600 ft MD\): check them/, SV = /The survey of the well schematic ends at 5,000 ft MD: below it the TVD is worked out with its last direction carried on/;
+    card(app); app.click('circ_tab2'); app.flush(50);
+    // no casing below 2,000 ft: the card keeps its hole of 6.276 in to 10,000 ft
+    const G = survey(app, I.models(E).IN1, VERT); G.strings = G.strings.filter((s) => s.role !== 'casing' || s.kind === 'surface'); put(app, G); app.change('circ_s1_rough', '0.004'); take(app); assert.ok(/left as they were/.test(msg(app))); pick(app, 'host');
+    near(assert, st(app).bottomsUp.annulus_bbl, (6.276 ** 2 - 3.5 ** 2) / 1029.4 * 7600, 1e-6); all(HOLE, 'chosen'); assert.ok(/left as they were/.test(msg(app)) && /roughness typed before/.test(msg(app)), 'the notes of the take stay: ' + msg(app)); assert.ok(!/string section\(s\)/.test(msg(app)), 'its summary goes'); assert.ok(/casing sections fromthis card, not the well schematic/.test(res(app)));
+    pick(app, 'in'); all(HOLE, 'the other way'); assert.strictEqual(msg(app).split('left as they were').length, 2, 'not twice'); open(app); app.click('circ_scalc'); app.flush(50); assert.strictEqual(msg(app), ''); all(HOLE, 'after a reload');
+    // casing all the way: nothing to say; a hole row changed by hand is called edited
+    put(app, survey(app, I.models(E).IN1, VERT)); take(app); pick(app, 'host'); none(/not of the well schematic|survey of the well schematic ends/, 'casing all the way'); assert.ok(/casing sections fromWell schematic ".*?"Flow/.test(res(app)), res(app)); app.change('circ_h1_id', '8.5'); app.flush(700); assert.ok(/casing sections fromWell schematic ".*?", edited/.test(res(app)));
+    // 2,000 + 1,000 ft of build to 60 degrees + 2,000 and 2,600 ft at 60 degrees
+    const tvd = 2000 + 3000 / Math.PI * Math.sin(Math.PI / 3) + 1000 + 1300; put(app, survey(app, I.models(E).IN1, [[0, 0, 0], [2000, 0, 0], [3000, 60, 0], [5000, 60, 0]])); take(app); pick(app, 'in'); near(assert, st(app).tvd_ft, tvd, 0.02); all(SV, 'chosen'); assert.ok(/below it its last direction is carried on/.test(msg(app)));
+    open(app); app.click('circ_scalc'); app.flush(50); all(SV, 'after a reload'); app.select('circ_tvdsrc', 'linear'); app.flush(700); all(SV, 'the same TVD, linear'); app.change('circ_tvd', '5000'); app.flush(700); none(SV, 'a TVD of the reader'); app.select('circ_tvdsrc', 'schem'); app.change('circ_s1_md', '330'); app.change('circ_s2_md', '4000'); app.change('circ_s3_md', '4900'); app.flush(700); none(SV, 'the string ends above the last station');
+    // the closed plug at 5,000 ft and the production packer
+    put(app, survey(app, I.models(E).IN9, VERT)); take(app); pick(app, 'host'); const P = W.WTS_schem_take.path(W.WTS_schem.store.read(), app.toWin({ flow: 'host' })), c = plain(P.closed); assert.strictEqual(c.length, 1); assert.strictEqual(c[0].inner, false);
+    const OB = /shows a set packer at 7,510 ft MD and a closed plug or valve in the tubing at 5,000 ft MD\. These numbers are for a way that is open past them/; near(assert, c[0].md, 5000, 0.5); all(OB, 'packer and plug'); near(assert, st(app).bottomsUp.string_bbl, 66.09, 0.01); app.change('circ_s1_md', '4000'); app.flush(700); none(/shows a set packer|closed plug/, 'both below the string end');
+    const U = survey(app, E.L.SAMPLES.a1.build(), VERT); I.string(U, I.TBG).rows.forEach((r) => { if (r.kind === 'packer') r.state = 'unset'; }); put(app, U); app.click('circ_calc'); app.flush(20); assert.ok(/changed since/.test(res(app)), 'the plug is gone and the packer is not set'); take(app); assert.ok(st(app).ok); none(/shows a set packer/, 'a packer that is not set');
+    // a record with a bad value in the new keys is refused, one without them is read
+    const k = JSON.parse(v(app, 'circ_schem')); assert.ok(!('to' in k) && !('obs' in k)); [{ to: 'x' }, { to: null }, { obs: 5 }, { obs: [[1, 'z']] }].forEach((x) => { app.el('circ_schem').value = JSON.stringify(Object.assign({}, k, x)); app.click('circ_calc'); app.flush(20); assert.ok(/cannot be read any more/.test(res(app)), JSON.stringify(x)); });
+  } },
+  { name: 'CT10 a TVD typed for the string end before is named when it goes; no survey in the well model is said as that', wp: WP, opts: P53, run(app, assert) {
+    const W = app.win, IN6 = I.models(env(app)).IN6; put(app, survey(app, IN6, VERT)); card(app); take(app); pick(app, 'host'); app.select('circ_tvdsrc', 'linear'); app.change('circ_tvd', '5000'); app.flush(700); near(assert, st(app).tvd_ft, 5000, 1e-9);
+    pick(app, 'in'); assert.ok(/TVD of 5,000 ft was for the string end at 7,600 ft MD\. The string ends at 7,650 ft MD now: it is replaced by 7,650 ft from the survey of the well schematic/.test(msg(app)), msg(app)); near(assert, st(app).tvd_ft, 7650, 1e-6);
+    pick(app, 'host'); assert.ok(!/TVD of/.test(msg(app)), 'the TVD of the survey is no typed one: ' + msg(app)); near(assert, st(app).tvd_ft, 7600, 1e-6);
+    put(app, IN6); take(app); pick(app, 'host'); app.change('circ_tvd', '6000'); app.flush(700); pick(app, 'in'); assert.ok(/TVD of 6,000 ft was for .*: enter the TVD again/.test(msg(app)), msg(app)); assert.strictEqual(st(app), null);
+    // the well model is asked for a survey that it does not have
+    W.WTS_wp_model.write(app.toWin({ survey: [], strings: [] })); const was = W.WTS_wp_well.build; W.WTS_wp_well.build = () => ({ ok: false }); app.select('circ_tvdsrc', 'model'); app.flush(700);
+    assert.ok(/not known: the Well Performance well model has no usable survey\. Enter the TVD/.test(res(app)), res(app)); assert.ok(!/schematic has no survey/.test(res(app) + src(app)), src(app)); assert.ok(!app.find('#circ_vert')); W.WTS_wp_well.build = was;
+    app.select('circ_tvdsrc', 'linear'); app.flush(700); assert.ok(/schematic has no survey/.test(res(app)) && app.find('#circ_vert'));
   } },
 ];
 // recorded on the card and the engine of release 6.0 (commit 939d766)
