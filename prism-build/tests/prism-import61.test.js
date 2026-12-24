@@ -103,7 +103,7 @@ module.exports = [
       // by hand: 101 × 98.0665 / 6.894757293168 = 1,436.557; + 14.696 = 1,451.253. 101 kPa = 14.6488, 101 mbar = 1.46488, 101 bar = 1,464.881
       const P = [['Pressure kg/cm2 gauge', 1451.253], ['BHP kg/cm2 corrected', 1436.557, 1], ['BHP kg cm2 corrected', 1436.557, 1], ['Pressure kPa abs', 14.6488], ['Pressure kPa g', 29.3448], ['Pressure kPa', 14.6488, 1],
         ['Pressure bar gauge', 1479.577], ['Pressure bar g', 1479.577], ['Pressure bar a', 1464.881], ['Pressure psi gauge', 115.696], ['Pressure psi abs', 101], ['Pressure psia downhole', 101], ['Pressure (psi) (gauge)', 115.696], ['Pressure psi (g)', 115.696],
-        ['Pressure mbar gauge 1', 1.46488, 1], ['Pressure (mbar, gauge 1)', 1.46488, 1], ['Pressure psi gauge A', 101, 1], ['Pressure (psi gauge A)', 101, 1], ['WHP/psig', 115.696], ['BHP MPa-g corrected', 14663.5075], ['Pressure (Gauge A) barg', 1479.577], ['Pressure at 9500 ft psig', 115.696], ['Gauge depth pressure (barg)', 1479.577], ['Gauge depth pressure (bar)', 1464.881, 1], ['PA (psi)', 101, 1], ['Pressure (abs. psi)', 101]];
+        ['Pressure mbar gauge 1', 1.46488, 1], ['Pressure (mbar, gauge 1)', 1.46488, 1], ['Pressure psi gauge A', 101, 1], ['Pressure (psi gauge A)', 101, 1], ['WHP/psig', 115.696], ['BHP MPa-g corrected', 14663.5075], ['Pressure (Gauge A) barg', 1479.577], ['Pressure at 9500 ft psig', 115.696], ['Gauge depth pressure (barg)', 1479.577], ['Gauge depth pressure (bar)', 1464.881, 1], ['PA (psi)', 101, 1], ['Pressure (bar) gauge', 1479.577], ['Pressure (bar) abs', 1464.881], ['Pressure (bar) gauge 2', 1464.881, 1], ['Gauge pressure (bar)', 1464.881, 1], ['Pressure (abs. psi)', 101]];
       P.forEach((x) => {
         const d = load(app, txt('time (h),"' + x[0] + '"', [101])); assert.ok(d && d.p, x[0] + ': ' + msg(app)); near(assert, d.p[0], x[1], 0.002, x[0]);
         assert.strictEqual(/read as absolute/.test(app.el('prism_unit_msg').textContent), !!x[2], x[0] + ': ' + app.el('prism_unit_msg').textContent);
@@ -114,7 +114,10 @@ module.exports = [
       ['Oil bbl/week', 'Oil 1000 bbl/d', 'Oil bbl/d x1000', 'Gas Mscf/h', 'Gas Nm3/d corrected', 'Oil (bbl/d x 1000)'].forEach((h) => { W.PRiSM_dataset = d0; load(app, txt('time (h),BHP (psia),"' + h + '"', [1000, 5])); assert.strictEqual(W.PRiSM_dataset, d0, h + ' ' + msg(app)); });
       [['Oil rate m3/h corrected', 3019.109], ['Oil rate bbl/d corrected', 20], ['Oil bbl per day', 20], ['Gas rate 10³ m³/d', 706.293], ['Rate 2 bbl/d', 20]].forEach((x) => near(assert, load(app, txt('time (h),BHP (psia),"' + x[0] + '"', [1000, 20])).q[0], x[1], 0.001, x[0]));
       // one letter in the middle of a name is no unit
-      const d = load(app, txt('time (h),BHP (psia),Temp gauge C', [1000, 150])); assert.ok(d && (!d.T || d.T[0] === 150), 'gauge C is a gauge, not °C');
+      [['Temp gauge C', 150], ['Temp C', 302], ['Temp C corrected', 302]].forEach((x) => {
+        load(app, txt('time (h),BHP (psia),' + x[0], [1000, 150])); pick(app, 'prism_mapcol_2', 'temp'); app.el('prism_map_apply').onclick(); app.flush(10);
+        assert.ok(W.PRiSM_dataset.T, x[0] + ': ' + msg(app)); near(assert, W.PRiSM_dataset.T[0], x[1], 1e-9, x[0]);
+      });
       assert.strictEqual(app.errors.length, 0, app.errors.map((x) => x.message).join('; '));
     },
   },

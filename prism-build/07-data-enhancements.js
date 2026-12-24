@@ -835,8 +835,10 @@
         var rest = h, d = 0;
         rest = rest.split('').map(function (ch) { if (ch === '(' || ch === '[') { d++; return ' '; } if (ch === ')' || ch === ']') { if (d) d--; return ' '; } return d ? ' ' : ch; }).join('');
         if (!hits.length || UNIT_KEYS[key][1] === 'pressure') hits = hits.concat(_scanUnits(rest, key, false));
-        if (basis) hits.forEach(function (r) { if (r.bare) { if (basis === 'g') r.v = GAUGE_TWIN[r.v] || r.v; r.bare = false; } });
-        if (!hits.length) return odd.length || basis ? { unknown: odd[0] || G2[0] } : null;
+        var after = /[)\]] *(g|gauge|gage|a|abs|absolute)\b(?! *(#?\d|[a-z]\b))/i.exec(h);      // "Pressure (bar) gauge"
+        if (after && !basis) basis = RE_G.test(after[1]) ? 'g' : 'a';
+        if (basis && hits.length) hits.forEach(function (r) { if (r.bare) { if (basis === 'g') r.v = GAUGE_TWIN[r.v] || r.v; r.bare = false; } });
+        if (!hits.length) return odd.length || (basis && !after) ? { unknown: odd[0] || G2[0] } : null;
         var no = hits.filter(function (r) { return r.unknown; })[0]; if (no) return no;
         var sure = hits.filter(function (r) { return !r.bare; }), one = sure[0] || hits[0];
         // two units in one heading: "psi / bar", "(psia) barg"; a bare unit beside its own (g) or (a) is the same one
