@@ -136,4 +136,45 @@ module.exports = [
       assert.deepStrictEqual(J(a.map((e) => [e.key, e.status, e.isDefault])), [['cheminj.dh.pressure', 'provisional', false], ['cheminj.dh.backpressure', 'assumption', false]]);
     },
   },
+  {
+    name: 'CJDH8 Take from the well schematic: one candidate is filled, a survey gives the column, a typed value is replaced only after it was named', wp: WP,
+    run(app, assert) {
+      const S = app.win.WTS_schem, put = (o, survey) => {
+        const M = J(app.win.WTS_schem_lib.SAMPLES.a1.build()), T = M.strings.find((s) => s.role === 'tubing').id; M.survey = survey ? { rows: survey } : M.survey; if (!survey) delete M.survey;
+        const r = S.op.addInner(M, Object.assign({ in: T, kind: 'work', inject: { set_psi: 1500 }, pipe: { kind: 'ct', od_in: 0.25, id_in: 0.152 }, top_ft: 0, bot_ft: 7000, name: 'DHCI' }, o));
+        if (!r.ok) throw new Error(JSON.stringify(r.error)); const w = S.store.write(r.M, { reason: 'test' }); if (!w.ok) throw new Error(JSON.stringify(w)); return S.injection(r.M)[0];
+      };
+      const press = (act, n) => app.click(app.findAll('#cj_line_' + (n || 1) + ' [data-cj-take="' + act + '"]')[0]), msg = () => txt(app.el('cj_dhtake_1')), v = (k) => app.el('cj_' + k + '_1').value;
+      open(app); fill(app, 1, { pt: 'dh' }); press('list'); assert.match(msg(), /no injection string/); IDS.forEach((k) => assert.strictEqual(v(k), ''));
+      const x = put({}); assert.strictEqual(x.head_ft, 0);
+      press('list');
+      assert.deepStrictEqual(['dhlen', 'dhid', 'dhcv', 'dhcol'].map(v), ['7000', '0.152', '1500', ''], 'no survey: the column stays blank'); assert.match(msg(), /Taken from DHCI: line length 7,000 ft, bore 0\.152 in, valve setting 1,500 psi/);
+      assert.match(msg(), /no survey\. Is the well vertical/); assert.match(msg(), /passes the safety valve .*cannot close on it/); assert.match(msg(), /shut-in fluid are yours/); assert.strictEqual(v('dhsi') + v('dhpf') + v('dhpm') + v('dhtc'), '');
+      const n0 = app.win.WTS_cheminj.pageCalcs(); press('vertical'); assert.strictEqual(v('dhcol'), '7000'); assert.strictEqual(app.win.WTS_cheminj.pageCalcs() - n0, 1); assert.ok(!/Is the well vertical/.test(msg()));
+      // typed values: named first, replaced on the second press only
+      fill(app, 1, { dhlen: 7400, dhcv: 1500 }); press('list'); assert.match(msg(), /replaces what is typed: line length 7,400 ft by 7,000 ft\./); assert.strictEqual(v('dhlen'), '7400'); press('fill'); assert.strictEqual(v('dhlen'), '7000');
+      // a field changed after the text: asked again
+      fill(app, 1, { dhlen: 7400 }); press('list'); fill(app, 1, { dhid: 0.2 }); press('fill'); assert.strictEqual(v('dhlen'), '7400'); assert.match(msg(), /bore 0\.2 in by 0\.152 in/);
+      // a deviated survey: the column is the TVD from it
+      const y = put({}, [[0, 0, 0], [2000, 0, 0], [3000, 30, 0], [8000, 30, 0]]); IDS.forEach((k) => fill(app, 1, { [k]: '' })); press('list');
+      assert.ok(y.column_ft < 6600 && y.column_ft > 6300); assert.near(Number(v('dhcol')), y.column_ft, 0.01); assert.ok(!/survey/.test(msg()));
+      // hung at 330 ft: length and bore stay blank
+      put({ top_ft: 330, hang: 'sealed', inject: { set_psi: null } }); IDS.forEach((k) => fill(app, 1, { [k]: '' })); press('list');
+      assert.match(msg(), /starts at 330 ft: the line above it is not drawn\. Enter the total length and the smallest bore/); assert.strictEqual(v('dhlen') + v('dhid') + v('dhcv'), ''); assert.match(msg(), /valve setting is not known/);
+    },
+  },
+  {
+    name: 'CJDH9 Take from the well schematic: several candidates are a list and nothing is picked; Metric fills metres', wp: WP,
+    run(app, assert) {
+      const S = app.win.WTS_schem, M = J(app.win.WTS_schem_lib.SAMPLES.a1.build()), T = M.strings.find((s) => s.role === 'tubing'); delete M.survey;
+      const rows = T.rows.filter((r) => r.id); M.lines = [{ id: 'l' + M.next, kind: 'chem', name: 'CI line', sid: T.id, toRow: rows[rows.length - 3].id, side: 'L', clamp: 'cross', ch: 1, od_in: 0.25, id_in: 0.18, set_psi: 900 }]; M.next++;
+      const r = S.op.addInner(M, { in: T.id, kind: 'work', inject: { set_psi: 1500 }, pipe: { kind: 'ct', od_in: 0.25, id_in: 0.152 }, top_ft: 0, bot_ft: 7000, name: 'DHCI' }); assert.ok(r.ok, JSON.stringify(r.error)); assert.ok(S.store.write(r.M, { reason: 'test' }).ok);
+      app.win.WTS_units.setSystem('metric'); app.flush(20); open(app); fill(app, 1, { pt: 'dh' });
+      const btn = (a) => app.findAll('#cj_line_1 [data-cj-take="' + a + '"]'); app.click(btn('list')[0]);
+      assert.strictEqual(btn('pick').length, 2); assert.deepStrictEqual(IDS.map((k) => app.el('cj_' + k + '_1').value).join(''), ''); assert.match(txt(btn('pick')[1]), /CI line, strapped outside/);
+      app.click(btn('pick')[0]); assert.near(Number(app.el('cj_dhlen_1').value), 2133.6, 0.01); assert.near(Number(app.el('cj_dhid_1').value), 3.861, 0.01); assert.match(txt(app.el('cj_dhtake_1')), /2,133\.6 m/); assert.ok(!/ ft\b| psi/.test(txt(app.el('cj_dhtake_1'))));
+      app.click(btn('vertical')[0]); assert.near(Number(app.el('cj_dhcol_1').value), 2133.6, 0.01);
+      app.win.WTS_units.setSystem('imperial'); app.flush(20); assert.near(Number(app.el('cj_dhlen_1').value), 7000, 0.01);
+    },
+  },
 ];

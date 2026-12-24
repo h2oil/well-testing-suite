@@ -1963,7 +1963,75 @@
             _fnum(id('dhsg'), 'Gradient in the tubing at shut-in (psi/ft)', '', ' min="0"', ' data-k="dhgrad"') +
             _fnum(id('dhsp'), 'Shut-in pressure at the injection depth (psig)', '', ' min="0"', ' data-k="dhpres"') +
             _fnum(id('dhtc'), 'Temperature at the injection depth (°F)', '') +
-            '</div></div>';
+            '</div><div class="rp-skip" style="margin-top:10px"><button type="button" class="btn btn-secondary" data-cj-take="list">Take from the well schematic</button>' +
+            '<div class="cj-hint" id="' + id('dhtake') + '" role="status" aria-live="polite"></div></div></div>';
+    }
+
+    // ── "Take from the well schematic" (6.1, item 4.4): a copy on a press, read-only on the schematic ──
+    // One injection string or line: taken; several: a list, nothing picked. Only what the drawing knows is filled in (column, length, bore, valve
+    // setting); a typed value is replaced after it was named, on a second press. No survey: the column is asked, never taken as the measured depth.
+    var TAKE = {};      // line → {id, sig} of the text on the page: the press that follows acts on exactly that
+    var TAKE_F = [['dhcol', 'column', 'length', 1, 'ft'], ['dhlen', 'line length', 'length', 1, 'ft'], ['dhid', 'bore', 'lengthSmall', 3, 'in'], ['dhcv', 'valve setting', 'pressure', 0, 'psi']];
+    function _takeRows() {
+        var S = G.WTS_schem, M = null;
+        if (!S || S.INJECT !== 1 || typeof S.injection !== 'function' || !S.store || typeof S.store.read !== 'function') return null;
+        try { M = S.store.read(); return M ? S.injection(M).filter(function (x) { return x && _fin(x.md_ft); }) : []; } catch (e) { return null; }
+    }
+    function _takeTxt(v, f) { return _qv(v, f[2], f[3], f[4], f[2] === 'lengthSmall' ? 2 : f[3]); }
+    function _takeBtn(act, id, label) { return '<button type="button" class="btn btn-secondary" data-cj-take="' + act + '" data-id="' + _esc(id) + '">' + _esc(label) + '</button> '; }
+    function _take(n, act, id) {
+        var box = _pgById('cj_dhtake_' + n), rows = _takeRows(), prev = TAKE[n], h = '';
+        delete TAKE[n];
+        if (!box) return;
+        function say(x) { box.innerHTML = x; }
+        var ft = function (v) { return _qv(v, 'length', 0, 'ft', 1); };
+        if (!rows) { say('The well schematic is not available here.'); return; }
+        if (!rows.length) { say('The well schematic has no injection string and no chemical injection line. Draw it there first, or type the values here.'); return; }
+        if (act === 'list' && rows.length > 1) {
+            say('Which one? ' + rows.map(function (x) { return _takeBtn('pick', x.id, x.name + (x.how === 'inside' ? ', inside the tubing' : ', strapped outside') + ', to ' + ft(x.md_ft)); }).join('')); return;
+        }
+        var x = act === 'list' ? rows[0] : rows.filter(function (y) { return y.id === id; })[0];
+        if (!x) { say('It is not in the well schematic any more. Press “Take from the well schematic” again.'); return; }
+        var hung = !_fin(x.run_ft), val = { dhcol: x.column_ft, dhlen: hung ? null : x.run_ft, dhid: hung ? null : x.id_in, dhcv: x.set_psi };
+        if (act === 'vertical') val = { dhcol: x.md_ft - x.head_ft };
+        // what is typed there now and would change
+        var now = _canon(function () { var o = {}; TAKE_F.forEach(function (f) { var t = _sv('cj_' + f[0] + '_' + n); o[f[0]] = t.trim() === '' ? null : Number(t); }); return o; });
+        var put = TAKE_F.filter(function (f) { return _fin(val[f[0]]); }), repl = put.filter(function (f) { return now[f[0]] !== null && !(Math.abs(now[f[0]] - val[f[0]]) <= 1e-3 * Math.max(1, Math.abs(val[f[0]])) * 0.05); });
+        var sure = act === 'fill' || act === 'vertical';
+        if (sure && !(prev && prev.id === x.id && prev.sig === JSON.stringify([x, now]))) sure = false;      // the drawing or a field changed after the text was read: ask again
+        if (act === 'vertical' && !sure) { act = 'pick'; return _take(n, act, x.id); }
+        var ask = JSON.stringify([x, now]);
+        if (!sure && repl.length) {
+            TAKE[n] = { id: x.id, sig: ask };
+            say(_esc(x.name) + ' replaces what is typed: ' + _esc(repl.map(function (f) { return f[1] + ' ' + _takeTxt(now[f[0]], f) + ' by ' + _takeTxt(val[f[0]], f); }).join(', ')) + '. ' + _takeBtn('fill', x.id, 'Replace')); return;
+        }
+        var last = null;
+        _canon(function () { put.forEach(function (f) { var e = _pgById('cj_' + f[0] + '_' + n); if (e) { e.value = String(_r6(val[f[0]])); last = e; } }); });
+        h = put.length ? 'Taken from ' + _esc(x.name) + ': ' + _esc(put.map(function (f) { return f[1] + ' ' + _takeTxt(val[f[0]], f); }).join(', ')) + '. ' : 'Nothing could be taken from ' + _esc(x.name) + '. ';
+        if (act !== 'vertical') {
+            if (hung) h += _esc('The ' + (x.how === 'inside' ? 'string' : 'line') + ' starts at ' + ft(x.top_ft) + ': the line above it is not drawn. Enter the total length and the smallest bore. ');
+            else if (!_fin(x.id_in)) h += 'Its bore is not known in the schematic: enter it. ';
+            if (!_fin(x.set_psi)) h += 'Its valve setting is not known in the schematic: enter it. ';
+            if (x.through && x.through.length) h += _esc('It passes the safety valve (' + x.through.join(', ') + '): the valve cannot close on it. ');
+        } else h += 'The well was said to be vertical to this depth. ';
+        if (act !== 'vertical' && !_fin(x.column_ft)) {
+            // the field values after this fill are what the next press refers to
+            var after = _canon(function () { var o = {}; TAKE_F.forEach(function (f) { var t = _sv('cj_' + f[0] + '_' + n); o[f[0]] = t.trim() === '' ? null : Number(t); }); return o; });
+            TAKE[n] = { id: x.id, sig: JSON.stringify([x, after]) };
+            var c = x.md_ft - x.head_ft;
+            h += _esc('The schematic has no survey. Is the well vertical to this depth?' + (after.dhcol !== null && Math.abs(after.dhcol - c) > 0.05 ? ' This replaces the typed column ' + ft(after.dhcol) + '.' : '')) + ' ' + _takeBtn('vertical', x.id, 'Yes, vertical: column ' + ft(c)) +
+                'If not, enter the vertical height. ';
+        }
+        h += 'Pressures, temperature and the shut-in fluid are yours to enter.';
+        say(h);
+        if (last) _fire(last);
+    }
+    // the change event of a field that was filled by a press: one calculation and the autosave, as for a typed value
+    function _fire(el) {
+        var ev = null;
+        try { ev = typeof G.Event === 'function' ? new G.Event('change', { bubbles: true }) : null; } catch (e) { ev = null; }
+        if (!ev && document.createEvent) { ev = document.createEvent('Event'); ev.initEvent('change', true, false); }
+        if (ev && typeof el.dispatchEvent === 'function') el.dispatchEvent(ev); else G.calcChemInj();
     }
     function _lineCard(n) {
         var L = _lib(), d = _lineDefaults(n), s = String(n);
@@ -2227,6 +2295,8 @@
     // ⓘ buttons: open the background pop-up for the topic; a per-line button passes that
     // line's point, chemical and pump. Nothing is recalculated or stored.
     function _onInfoClick(e) {
+        var tk = e && e.target && e.target.closest ? e.target.closest('[data-cj-take]') : null, ln = tk ? tk.closest('.cj-line') : null;
+        if (ln) { _take(Number(ln.getAttribute('data-n')), tk.getAttribute('data-cj-take'), tk.getAttribute('data-id')); return; }
         var I = _info(), t = e && e.target, b = (t && t.closest) ? t.closest('[data-cj-info]') : null;
         if (!I || !b) return;
         var n = b.getAttribute('data-n'), opts = { section: b.getAttribute('data-sec') || null };
@@ -2808,6 +2878,7 @@
             body.innerHTML = '<div class="card"><div class="card-title">Chemical Injection</div><div class="val-error">The chemical library is not loaded.</div></div>';
             return;
         }
+        TAKE = {};
         body.innerHTML = _markup();
         var U = G.WTS_units, k, n;
         if (U && typeof U.tagInput === 'function') {
