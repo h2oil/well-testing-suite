@@ -5695,9 +5695,18 @@ const WTS_shell = (function () {
         return m;
     }
     // ── command palette (PALETTE_ITEM; one index with the sidebar search: the same own-text as __sidebarFilter) ──
+    // Save / Open from the search box and the backup reminder press the header's own File buttons: the same dialog, file picker, status text and
+    // remembered file. (WTS_project.save() only builds the file and writes it nowhere; open() needs the header's hidden file input.)
+    function headerFile(act) {
+        const b = document.querySelector('[data-wts-project-toolbar="1"] [data-act="' + act + '"]'), P = window.WTS_project;
+        if (b && typeof b.click === 'function') { b.click(); return true; }
+        if (act !== 'save' || !P || typeof P.saveCurrent !== 'function') return false;
+        Promise.resolve(P.saveCurrent()).then(null, () => {});
+        return true;
+    }
     const ACTIONS = [
-        { id: 'save', label: 'Save project', keywords: ['file', 'download'], run: () => { const P = window.WTS_project; if (P && P.save) P.save(); } },
-        { id: 'open', label: 'Open project', keywords: ['file', 'load'], run: () => { const P = window.WTS_project; if (P && P.open) P.open(); } },
+        { id: 'save', label: 'Save project', keywords: ['file', 'download'], run: () => headerFile('save') },
+        { id: 'open', label: 'Open project', keywords: ['file', 'load'], run: () => headerFile('open') },
         { id: 'quickReport', label: 'Quick Report', keywords: ['report', 'pdf', 'export'], run: () => { const b = document.querySelector && document.querySelector('#wts_quick_report_host button'); if (b && b.click) b.click(); } },
         { id: 'switchWell', label: 'Switch well', keywords: ['well', 'multi-well'], run: () => nav('wells') },
         { id: 'units', label: 'Switch units (Imperial / Metric)', keywords: ['metric', 'imperial', 'si', 'units'], run: () => { const U = window.WTS_units; if (U && U.setSystem && U.getSystem) U.setSystem(U.getSystem() === 'metric' ? 'imperial' : 'metric'); } },
@@ -5803,13 +5812,14 @@ const WTS_shell = (function () {
         ov = document.createElement('div'); ov.id = 'wtsSet'; ov.className = 'v5-ov';
         const U = window.WTS_units, sys = U && U.getSystem ? U.getSystem() : 'imperial';
         const A = window.WTS_a11y, dc = !!(A && A.decimalComma && A.decimalComma());
-        let bc = ''; try { bc = _baseCond(60, 14.696).label || ''; } catch (e) {}
+        const BC = window.WTS_baseConditions;   // 'calculator default' = every page keeps its own base: no single value to show
+        let bc = ''; try { bc = (BC && typeof BC.isSet === 'function' && BC.isSet()) ? _baseCond(60, 14.696).label || '' : ''; } catch (e) {}
         let gb = ''; try { gb = localStorage.getItem('wts_metric_gas_basis') || ''; } catch (e) {}
         const P = window.WTS_baseConditions && window.WTS_baseConditions.patm, patm = P && P.get ? P.get() : null;
         let h = '<div class="v5-set" role="dialog" aria-modal="true" aria-labelledby="wtsSetT"><div class="v5-set-h"><h3 id="wtsSetT">Settings</h3><button type="button" class="btn btn-secondary" id="wtsSetX" aria-label="Close settings">&#215;</button></div>' +
             '<div class="v5-set-row"><label for="wtsSetUnits">Units</label><select id="wtsSetUnits"><option value="imperial"' + (sys !== 'metric' ? ' selected' : '') + '>Imperial (field)</option><option value="metric"' + (sys === 'metric' ? ' selected' : '') + '>Metric</option></select>' + clsTag('wts_unit_system') + '</div>' +
             '<div class="v5-set-row"><label for="wtsSetDc">Decimal comma (1,5)</label><input type="checkbox" id="wtsSetDc"' + (dc ? ' checked' : '') + '>' + clsTag('wtspref_decimal_comma') + '</div>' +
-            '<div class="v5-set-row"><span class="v5-set-l">Standard conditions</span><span id="wtsSetStd">' + esc(bc || 'calculator default') + ' <span class="v5-muted">(the Std selector in the header)</span></span>' + clsTag('wts_base_conditions') + '</div>' +
+            '<div class="v5-set-row"><span class="v5-set-l">Standard conditions</span><span id="wtsSetStd">' + esc(bc || 'each calculator’s own') + ' <span class="v5-muted">(the Std selector in the header)</span></span>' + clsTag('wts_base_conditions') + '</div>' +
             '<div class="v5-set-row"><span class="v5-set-l">Metric gas basis (Sm³)</span><span>' + esc(gb === '15' || gb === '15C' ? '15 °C' : (gb || 'calculator default')) + '</span>' + clsTag('wts_metric_gas_basis') + '</div>' +
             '<div class="v5-set-row"><label for="wtsSetPatm">Site atmospheric pressure (psia)</label><input type="number" id="wtsSetPatm" min="4" max="16" step="0.001" value="' + (patm == null ? '' : esc(patm)) + '" placeholder="blank = each page’s default"><button type="button" class="btn btn-secondary" id="wtsSetPatmOk">Apply</button>' + clsTag('wts_site_patm') + '</div>' +
             '<div class="v5-set-row"><span class="v5-set-l">Storage</span><span id="wtsSetStore">…</span><button type="button" class="btn btn-secondary" id="wtsSetPersist">Keep data on this device</button></div>' +
@@ -5898,7 +5908,8 @@ const WTS_shell = (function () {
         bar.innerHTML = '<span>Your work lives in this browser. Save a project file as a backup.</span><button type="button" class="btn btn-primary" id="wtsNudgeSave">Save project</button><button type="button" class="btn btn-secondary" id="wtsNudgeLater" aria-label="Later">Later</button>';
         document.body.appendChild(bar);
         const done = () => { try { __lsSetRaw(NUDGE_KEY, new Date().toISOString()); } catch (e) {} if (bar.parentNode) bar.parentNode.removeChild(bar); };
-        $('wtsNudgeSave').addEventListener('click', () => { done(); const P = window.WTS_project; if (P && P.save) P.save(); });
+        // the bar goes, and the 7 days start, when the file is written (wts:projectfile below); after a cancelled dialog it stays
+        $('wtsNudgeSave').addEventListener('click', () => { headerFile('save'); });
         $('wtsNudgeLater').addEventListener('click', done);
         return true;
     }
@@ -5917,6 +5928,16 @@ const WTS_shell = (function () {
         const close = () => { if (bar.parentNode) bar.parentNode.removeChild(bar); };
         $('wtsB9Yes').addEventListener('click', () => { try { B.set('15C_101.325'); } catch (e) {} close(); });
         $('wtsB9No').addEventListener('click', close);
+        return true;
+    }
+    // The question belongs to Metric with "calculator default": it goes away with Imperial or with a choice in the Std selector, and, not
+    // answered, is asked again with the next switch to Metric.
+    function dropMetricOffer() {
+        const bar = $('wtsB9'), B = window.WTS_baseConditions, U = window.WTS_units;
+        const std = !!(B && typeof B.isSet === 'function' && B.isSet());
+        if (!bar || (!std && U && U.getSystem && U.getSystem() === 'metric')) return false;
+        if (bar.parentNode) bar.parentNode.removeChild(bar);
+        if (!std) b9Offered = false;
         return true;
     }
     // ── wiring ──
@@ -5964,9 +5985,14 @@ const WTS_shell = (function () {
             if (k === 'h2oil_client_info') markStale(Object.keys(_reportSnaps || {}).filter(r => r !== 'clientinfo' && r !== page), 'Client & Well Info');
             if (k === 'wts_report_snapshots') chip();
         });
-        document.addEventListener('wts:projectfile', () => { savedThisVisit = true; try { __lsSetRaw(NUDGE_KEY, new Date().toISOString()); } catch (e) {} });
+        document.addEventListener('wts:projectfile', ev => {   // {name} after a save or an open; null after New (nothing was saved)
+            if (!ev || !ev.detail) return;
+            savedThisVisit = true; try { __lsSetRaw(NUDGE_KEY, new Date().toISOString()); } catch (e) {}
+            const bar = $('wtsNudge'); if (bar && bar.parentNode) bar.parentNode.removeChild(bar);
+        });
         document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') nudge(); });
-        document.addEventListener('wts:unit-system-changed', () => offerMetricBase());
+        document.addEventListener('wts:unit-system-changed', () => { dropMetricOffer(); offerMetricBase(); });
+        document.addEventListener('wts:base-conditions-changed', () => dropMetricOffer());
         if (typeof window.addEventListener === 'function') window.addEventListener('beforeinstallprompt', e => { try { e.preventDefault(); } catch (x) {} installEvt = e; });
         try {
             const sw = navigator.serviceWorker;
