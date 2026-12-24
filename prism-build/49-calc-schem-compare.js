@@ -15,7 +15,7 @@
 //     with). items = those of WTS_schem_sheet.changes, in its order; item k is number k + 1 of the list and of the drawings. A, B = the two models
 //     A revision that keeps no copy and a label that does not exist are refused in words; it is never "no change"
 //   sheet(M, {from, to, client, date, paper, land, views, fmt, uid}) → the shape of WTS_schem_sheet.build, and well (the name in the heading, for the file name), diff, marked:{before:[numbers], after:[numbers]}
-//     views 'true' = both drawings along the well path; anything else = Simple views. Landscape: one sheet, the list on its right (two for well paths on small paper); portrait: the drawings on
+//     views 'true' = both drawings along the well path; anything else = Simple views. Landscape: one sheet, the list on its right (two for well paths whose labels do not fit side by side); portrait: the drawings on
 //     two sheets, the list on the second; a long list and a tall well run on over more sheets
 //   title(D) → 'Revision A compared with revision B' | 'Revision B compared with the drawing now'      choices(M) → [{rev, date, copy:bool}]
 //
@@ -90,6 +90,8 @@
         });
         return out;
     }
+    // how many numbers the two drawings should carry together (a line has no place on a well path)
+    function _due(D) { return D.items.reduce(function (a, i) { return a + (!DRAWN[i.type] || i.type === 'line' ? 0 : i.change === 'added' ? 1 : 2); }, 0); }
     function _box(P, x, y, num, col) {      // x = left edge, y = middle
         var w = Math.max(BOX_H, P.textW(num, BOX_FS, true) + 4);
         return '<g data-cmp="' + num + '"><rect x="' + P.n(x) + '" y="' + P.n(y - BOX_H / 2) + '" width="' + P.n(w) + '" height="' + BOX_H + '" rx="2" fill="#ffffff" stroke="' + col + '" stroke-width="1.1"/><text x="' + P.n(x + w / 2) + '" y="' + P.n(y + 3.2) + '" text-anchor="middle" font-size="' + BOX_FS + '" font-weight="700" fill="' + col + '">' + num + '</text></g>';
@@ -119,6 +121,9 @@
         return { svg: extra ? svg.replace(/<\/svg>\s*$/, '<g data-part="compare">' + extra + '</g></svg>') : svg, on: Object.keys(seen).map(Number) };
     }
 
+    // the labels a well path drawing had no room for: it says "+n more labels" itself
+    function _lost(svg) { var m = /\+([\d.,\s\u00a0\u202f]+) more label/.exec(svg); return m ? (+m[1].replace(/\D/g, '') || 1) : 0; }
+
     // ── the sheet ───────────────────────────────────────────────────────────────────────────────────────────
     function sheet(M, o) {
         o = Object.assign({}, _isObj(o) ? o : {});
@@ -144,7 +149,7 @@
             var op, r, q;
             if (view === 'true') {
                 op = Object.assign({}, base, { width: Math.round(w), height: Math.floor(hh), uid: uid + 'f' + (++seq) + '-', aria: head(side) }); r = DR.trueView(X, cx, op); q = _number(P, r.svg, D, side, null);
-                return { on: q.on, list: [function (x, y, w2) { var s = Math.min(1, w / r.width, hh / r.height); return cap(x, y, w2) + P.embed(q.svg, at(x, w2, r.width * s), y + CAP_H, r.width * s, r.height * s, r.width, r.height); }] };
+                return { on: q.on, lost: _lost(r.svg), list: [function (x, y, w2) { var s = Math.min(1, w / r.width, hh / r.height); return cap(x, y, w2) + P.embed(q.svg, at(x, w2, r.width * s), y + CAP_H, r.width * s, r.height * s, r.width, r.height); }] };
             }
             var f = P.simple(X, cx, w, hh, base);
             return { on: on, list: f.pieces.map(function (p, k) { return function (x, y, w2) {
@@ -183,12 +188,21 @@
         P.pad(4);
         var A, B, k, n, half, lw, rule = function (x) { return '<line x1="' + P.n(x) + '" y1="' + by + '" x2="' + P.n(x) + '" y2="' + P.n(by + bh) + '" stroke="' + C.RULE + '" stroke-width="0.6"/>'; };
         lw = Math.round(Math.max(250, Math.min(400, bw * 0.27))); half = Math.floor((bw - lw - 2 * GUT - 8) / 2);
-        if (land && view === 'true' && half < 480) {                              // too narrow for the labels along a deviated path: a sheet each, the list beside the second
-            half = bw - lw - GUT - 8; A = figure('before', half, bh); B = figure('after', half, bh);
+        if (land) { A = figure('before', half, bh); B = figure('after', half, bh); }
+        // well paths side by side whose numbers or labels do not all fit: a sheet each, the list beside the second, when that shows more of them
+        var wide = 0;
+        if (land && view === 'true') {
+            var wh = bw - lw - GUT - 8, count = function (f) { return f.on.length; }, lost = function (f) { return f.lost || 0; }, WA, WB, more;
+            if (half < 480 || count(A) + count(B) < _due(D) || lost(A) + lost(B) > 0) {
+                WA = figure('before', wh, bh); WB = figure('after', wh, bh); more = count(WA) + count(WB) - count(A) - count(B);
+                if (half < 480 || more > 0 || (more === 0 && lost(WA) + lost(WB) < lost(A) + lost(B))) { wide = 1; half = wh; A = WA; B = WB; }
+            }
+        }
+        if (wide) {
             [A, B].forEach(function (q) { page('drawing'); cur.body += q.list[0](bx, by, half); });
             cur.body += rule(bx + half + GUT / 2 + 2); cur.x = bx + bw - lw; cur.w = lw;
         } else if (land) {
-            A = figure('before', half, bh); B = figure('after', half, bh); n = Math.max(A.list.length, B.list.length);
+            n = Math.max(A.list.length, B.list.length);
             for (k = 0; k < n; k++) {
                 page('drawing');
                 if (A.list[k]) cur.body += A.list[k](bx, by, half);

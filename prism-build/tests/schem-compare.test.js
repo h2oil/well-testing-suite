@@ -90,6 +90,9 @@ module.exports = [
         assert.strictEqual(all, X.sheet(M, { from: 'A', to: null, client: C2, paper, land, views, date: '2026-12-24' }).sheets.map((s) => s.svg).join(''), 'the same input, the same sheet');
       }));
     }
+    // well paths side by side only where all numbers fit: d4 with five added nipples needs a sheet for each drawing on A3 too; a1 does not
+    { const E = mk(), X = E.win.WTS_schem_compare, run = (k, o) => { let M = issue(E, model(E, k), 'A', C1); for (let i = 0; i < 5; i++) M = ok(E.S.op.placeAt(M, tub(M).id, { kind: 'nipple', name: 'N' + i }, 500 + 1000 * i, {})); const R = X.sheet(M, Object.assign({ from: 'A', to: null, client: C1, land: true, views: 'true' }, o)); assert.ok(R.ok && R.diff.n === 5); return [R.N, plain(R.marked.after), plain(R.marked.before), /list only/.test(R.sheets.map((s) => s.svg).join('').replace(/<title>[\s\S]*?<\/title>/g, ''))]; };
+      ['A4', 'A3', 'Tabloid'].forEach((paper) => assert.deepStrictEqual(run('d4', { paper }), [2, [1, 2, 3, 4, 5], [], false], 'd4 ' + paper)); assert.deepStrictEqual(run('a1', { paper: 'A3' }), [1, [1, 2, 3, 4, 5], [], false], 'a1 A3 stays on one sheet'); }
     // three well names: the sheet of two revisions carries the record of the later one, never the one of now; against the drawing now it is the one of now
     { const E = mk(), X = E.win.WTS_schem_compare, png = 'data:image/png;base64,AAAA', N = { well: 'W3', operator: 'Op 3', logo: png }, rec = (w, o) => Object.assign({ well: w, operator: 'Op ' + w }, o), txt = (R) => R.sheets.map((s) => s.svg).join('').replace(/<[^>]*>/g, '|');
       const two = (c2) => issue(E, issue(E, model(E, 'a1'), 'A', rec('W')), 'B', c2), sh = (M, o) => { const R = X.sheet(M, Object.assign({ client: N, land: true, date: '2026-12-22' }, o)); assert.ok(R.ok); return R; };
