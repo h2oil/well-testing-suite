@@ -109,6 +109,9 @@ module.exports = [
     iss(); iss(); iss(); const from = q(app, V + '[data-k="cmp-from"]'); assert.ok(/A.*\(no copy kept\)/.test(from.textContent)); pick(app, 'cmp-from', 'A'); click(app, q(app, V + '[data-act="sh-compare"]')); assert.strictEqual(say(), 'Revision A keeps no copy; only the last 3 issues do.'); assert.ok(!/compared with/.test(pages()));
     pick(app, 'cmp-from', 'B'); pick(app, 'cmp-to', 'C'); click(app, q(app, V + '[data-act="sh-compare"]')); assert.strictEqual(say(), ''); assert.ok(/Revision B compared with revision C: no change\./.test(q(app, V + '.wsh-cmpl').textContent) && /No change between these two states/.test(pages()));
     W.WTS_units.setSystem('metric'); assert.ok(/Measured depths in m/.test(pages())); W.WTS_units.setSystem('imperial'); await wait();
+    // a label with quotes and brackets is text in the lists, on the sheet and in the file name
+    const L = 'A"<b x="'; q(app, V + '[data-k="rev-label"]').value = L; q(app, V + '[data-k="rev-label"]').dispatchEvent(new W.Event('input', { bubbles: true })); iss(); assert.strictEqual(p.model().revs[p.model().revs.length - 1].rev, L); const o = Array.from(q(app, V + '[data-k="cmp-from"]').children).map((e) => e.getAttribute('value')); assert.ok(o.includes(L), o.join('|')); assert.ok(!q(app, V + '.wsh-cmp b'));
+    pick(app, 'cmp-from', L); pick(app, 'cmp-to', ''); click(app, q(app, V + '[data-act="sh-compare"]')); assert.ok(q(app, V + '.wsh-cmpl').textContent.includes('Revision ' + L + ' compared with the drawing now'), q(app, V + '.wsh-cmpl').textContent); assert.ok(!q(app, V + '.wsh-pages b')); click(app, q(app, V + '[data-act="sh-cmpback"]'));
     p.load(W.WTS_schem_lib.SAMPLES.d4.build(), 't'); assert.ok(!/compared with/.test(pages()) && cmp().style.display === 'none', 'another well'); assert.ok(app.findAll(V + '.wsh-cmp select').every((e) => !e.id && e.closest('[data-no-persist]')));
   } },
 ];

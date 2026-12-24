@@ -229,7 +229,7 @@
         '@media (max-width:760px){#wsb_root [data-wsb-menu="file"] .wsb-pop{max-height:44vh}#wsb_root .wsh-bar .wsb-btn,#wsb_root .wsh-ph .wsb-btn,#wsb_root .wsh-rev .wsb-btn{min-height:38px}#wsb_root .wsh-f select,#wsb_root .wsh-d .wsb-in{font-size:16px}#wsb_root .wsh-x label{min-height:36px}#wsb_root .wsh-x legend{float:none;padding:0}}';
     function _css() { var d = document; if (!d || typeof d.createElement !== 'function' || d.getElementById('wsb_css_sheet')) return; var s = d.createElement('style'); s.id = 'wsb_css_sheet'; s.textContent = CSS; (d.head || d.documentElement || d.body).appendChild(s); }
 
-    function _select(ui, label, k, list, cur) { return '<label class="wsh-f">' + ui.esc(label) + '<select class="wsb-in" data-k="' + k + '" aria-label="' + ui.esc(label) + '">' + list.map(function (x) { return '<option value="' + x[0] + '"' + (x[0] === cur ? ' selected' : '') + '>' + ui.esc(x[1]) + '</option>'; }).join('') + '</select></label>'; }
+    function _select(ui, label, k, list, cur) { return '<label class="wsh-f">' + ui.esc(label) + '<select class="wsb-in" data-k="' + k + '" aria-label="' + ui.esc(label) + '">' + list.map(function (x) { return '<option value="' + ui.esc(x[0]) + '"' + (x[0] === cur ? ' selected' : '') + '>' + ui.esc(x[1]) + '</option>'; }).join('') + '</select></label>'; }
     function _tick(ui, k, label, on) { return '<label><input type="checkbox" data-k="' + k + '"' + (on ? ' checked' : '') + '>' + ui.esc(label) + '</label>'; }
     function _barHtml(api) {
         var M = api.M(), ui = api.ui, tv = !!(G.WTS_schem_draw && G.WTS_schem_draw.trueView);
