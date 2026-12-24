@@ -49,9 +49,13 @@
 //       a string inside it stays on its own (HOST_GONE) or goes with it
 //     addInner(M, {in, name, kind, pipe, top_ft, bot_ft, hang, equip})   a string inside a tubing or work string (plan section 19); addString and
 //       updateString take `in` too (updateString {in: null} = not inside another string). Refusals: NO_STRING BAD_KIND BAD_DEPTH OVERLAP
+//       inject: {set_psi: <psi> | null} marks a job string inside another one as an injection string (release 6.1, plan section 20): addInner, addString
+//       and updateString take it, null takes the mark off. Without `in`, on a casing or on another kind: BAD_KIND. A change that would lose the mark (kind,
+//       in: null, a production template) is refused until the mark is taken off; removeString of its host says so in the HOST_GONE note. S.INJECT = 1
 //     setOpenHole(M, oh)   addPerf / updatePerf / removePerf (no overlap within a status; touching allowed), addPlug / … (one PBTD),
 //     addForm / updateForm / removeForm (a top inside an entered interval splits it; touching neighbours stay touching; a removed formation
 //     gives its interval to the touching one above, else below), addMark / …, addLine / …
+//       (a line takes od_in, id_in, set_psi: numbers above 0, id_in < od_in, written only when given; null or '' takes one off)
 //     setRef(M, patch)   setDoc   setView   setSheet
 //     setSurvey(M, {rows, source} | rows | null)   the well path (plan section 18): rows {md_ft, inc_deg, azi_deg | null} or [md, inc, azi],
 //       MD rising, up to 2,000; a row that cannot be used is refused with its number (nothing is dropped or sorted without a word); a blank
@@ -104,6 +108,7 @@
     var SCALES = ['fit', 'true'], THEMES = ['auto', 'dark', 'paper'], SHEET_PARTS = ['rows', 'casing', 'lines', 'rock', 'notes', 'checks'];
     var VIEW_BOOL = ['shoes', 'marks', 'rock', 'barriers', 'keep', 'numbers', 'tvd', 'planInset'], MODES = ['simple', 'true'], SURVEY_SRC = ['typed', 'pasted', 'wellperf'], SURFACE_KINDS = ['tree', 'flowhead', 'bop', 'subsea'];
     var REV_STATUS = ['Draft', 'For review', 'Approved', 'As built'];       // plan section 14 (L1): the statuses of an issued revision
+    var LINE_NUM = ['od_in', 'id_in', 'set_psi'];                          // optional, written only when given (release 6.1)
     var SPEC_KEYS = ['kind', 'od_in', 'id_in', 'wt_ppf', 'grade', 'conn', 'jt_ft'];      // a pipe run's spec (plan v2 rule 8 and rule 2)
     var KIND_RE = /^[A-Za-z][A-Za-z0-9_-]{0,31}$/, ID_RE = /^[a-z][0-9]{1,9}$/, FIELD_RE = /^[A-Za-z][A-Za-z0-9_]{0,23}$/;
     var ROW_NUM = ['od_in', 'id_in', 'jt_ft', 'wt_ppf', 'rating_psi', 'sealBore_in'];
@@ -481,13 +486,13 @@
 
         // strings. A list longer than its limit is cut only to keep this function bounded, and the cut is reported as TOO_BIG: an
         // operation refuses such a result and store.read() does not hand it out (plan D3: refused, never truncated; review B1).
-        var src = Array.isArray(M.strings) ? M.strings : [], rowObj = {}, merges = [], rawStr = Object.create(null), inRaw = [];
+        var src = Array.isArray(M.strings) ? M.strings : [], rowObj = {}, merges = [], rawStr = Object.create(null), inRaw = [], injRaw = [];
         if (M.strings != null && !Array.isArray(M.strings)) fix('BAD_KIND', 'The string list was not a list and was cleared.');
         if (src.length > MAX.strings) fix('TOO_BIG', 'A schematic holds up to ' + MAX.strings + ' strings, and ' + src.length + ' were given.');
         src.slice(0, MAX.strings).forEach(function (raw) {
             if (!_isObj(raw) || !_own(KINDS, raw.role)) { fix('BAD_KIND', 'A string without a valid role was dropped.'); return; }
             var s = { id: raw.id, role: raw.role, kind: raw.kind, name: '', top_ft: 0, pipe: null, hole_in: null, toc_ft: null, rows: [] };
-            _block(raw, 'The fields of a ' + raw.role + ' string', fix, Object.keys(s).concat('in'));
+            _block(raw, 'The fields of a ' + raw.role + ' string', fix, Object.keys(s).concat('in', 'inject'));
             if (!_in(KINDS[s.role], s.kind)) {                                // blank or unknown: the default, said either way (plan 17.2)
                 s.kind = s.role === 'casing' ? 'production' : 'tubing';
                 fix('BAD_KIND', (_blank(raw.kind) ? 'The kind of a ' + s.role + ' string was missing' : 'Unknown string kind') + ': the default (' + STRING_NAME[s.kind] + ') is used.');
@@ -506,6 +511,7 @@
             // a string inside another one (plan section 19): `in` names its host by the id in the record; it is resolved when all strings are read
             if (!_blank(raw.id) && !rawStr[typeof raw.id + ':' + raw.id]) rawStr[typeof raw.id + ':' + raw.id] = s;
             if (!_blank(raw.in)) { if (s.role === 'casing') fix('BAD_KIND', '"' + s.name + '" is a casing string: it cannot be inside a tubing string, and that was cleared.'); else inRaw.push([s, raw.in]); }
+            if (!_blank(raw.inject)) injRaw.push([s, raw.inject]);            // the mark of an injection string: judged when the hosts are known
             takeId(s, 's');
             var rr = Array.isArray(raw.rows) ? raw.rows : [];
             if (raw.rows != null && !Array.isArray(raw.rows)) fix('BAD_KIND', 'The rows of "' + s.name + '" were not a list and were cleared.');
@@ -619,6 +625,8 @@
             if (_in(LINE_SIDE, x.side)) l.side = x.side; else if (!_blank(x.side)) fix('BAD_KIND', 'A line had an unknown side: L is used.');
             if (_in(LINE_CLAMP, x.clamp)) l.clamp = x.clamp; else if (!_blank(x.clamp)) fix('BAD_KIND', 'A line had an unknown clamp: cross-coupling clamps are used.');
             if (_fin(x.ch) && x.ch >= 1 && Math.floor(x.ch) === x.ch) l.ch = x.ch; else if (!_blank(x.ch)) fix('BAD_LEN', 'A line had a channel count that is not a whole number of 1 or more: 1 is used.');
+            LINE_NUM.forEach(function (k) { var v = _pos(x[k]); if (v !== null) l[k] = v; else if (!_blank(x[k])) fix('BAD_LEN', 'The ' + LINE_WORD[k] + ' of a line was not a number above 0 and was cleared.'); });
+            if (l.od_in && l.id_in && !(l.id_in < l.od_in)) { delete l.id_in; fix('BAD_LEN', 'The inside diameter of a line was not smaller than its outside diameter and was cleared.'); }
             lineRows.push([l, r]);
             return l;
         }, null);
@@ -675,8 +683,20 @@
         pending.forEach(function (p) { p[0].id = p[1] + (next++); });
         lineRows.forEach(function (p) { p[0].toRow = p[1].id; });
         hostOf.forEach(function (p) { p[0].in = p[1].id; });                 // the host may have got a new id
+        injRaw.forEach(function (p) { var j = _cleanInject(p[0], p[1], fix); if (j) p[0].inject = j; });
         W.next = next;
         return { M: W, fixes: fixes };
+    }
+    // the mark of an injection string (release 6.1): {set_psi: number | null} on a job string inside another one, else null (dropped, said)
+    var LINE_WORD = { od_in: 'outside diameter', id_in: 'inside diameter', set_psi: 'valve setting' };
+    function _cleanInject(s, x, fix) {
+        var what = 'The injection string mark of "' + s.name + '"';
+        if (!s.in || s.kind !== 'work') { fix('BAD_KIND', what + ' was cleared: it belongs to a job string inside a tubing string.'); return null; }
+        if (!_isObj(x)) { fix('BAD_KIND', what + ' was not readable and was cleared.'); return null; }
+        _block(x, what, fix, ['set_psi']);
+        var p = _pos(x.set_psi);
+        if (p === null && !_blank(x.set_psi)) fix('BAD_LEN', 'The valve setting of "' + s.name + '" was not a number above 0 and was cleared.');
+        return { set_psi: p };
     }
     // the pairs [string, host] that hold: list = [string, the host's id in the record]. A pair whose host has a valid host itself is dropped, and so is
     // every string of a loop
@@ -1554,8 +1574,16 @@
             s.rows.push(_pipeRun(W, s, spec.bot_ft - s.top_ft)); _tidy(s, notes, null, o);
         }
         if (!_blank(spec.in)) { var bad2 = _inBad(W, s, spec.in, o); if (bad2) return bad2; s.in = spec.in; }
+        if (!_blank(spec.inject)) { var bad3 = _injectBad(s, spec.inject, s.in, s.kind); if (bad3) return bad3; s.inject = _injectOf(spec.inject); }
         return _ok(W, [s.id], notes);
     }
+    // the mark of an injection string x on a string of that host and kind: a refusal, or null
+    function _injectBad(s, x, host, kind) {
+        if (!_isObj(x)) return _fail('BAD_KIND', 'An injection string is marked by {set_psi}, the opening pressure of the valve at its end or null.');
+        if (s.role !== 'tubing' || _blank(host) || kind !== 'work') return _fail('BAD_KIND', (_text(s.name, 80) || 'The string') + ': an injection string is a job string inside a tubing string. Take the injection mark off first, or keep it that way.');
+        return _blank(x.set_psi) || _pos(x.set_psi) !== null ? null : _fail('BAD_LEN', 'The valve setting must be a number above 0, or blank.');
+    }
+    function _injectOf(x) { return { set_psi: _pos(x.set_psi) }; }
     // ── a string inside another one (plan section 19) ─────────────────────────────────────────────────────────────────────────────
     // _inBad(W, s, hid, o, look) → a refusal, or null when s may be inside the string hid. s is judged as it stands in W. look: what the change touches
     // ({top, bot, kind}; absent = everything): a string that broke a rule in an old record can still be renamed
@@ -1596,6 +1624,7 @@
     //   hang      'wellhead' (the top of the host) | 'sealed' | 'open' | 'none'; not given: the wellhead at the top of the host, else sealed for a permanent
     //             string and none for a job string
     //   equip     true: the rows of the velocity string template (default for a permanent string); false: bare pipe, under the hang-off item for sealed / open
+    //   inject    {set_psi: <psi> | null}, only with kind 'work': a small-bore injection string (release 6.1)
     //   bot_ft    left out: an empty string (hang none or wellhead, equip false). A size that does not fit is not refused here (INNER_FIT says it)
     var HANGS = ['wellhead', 'sealed', 'open', 'none'];
     function addInner(M, spec, o) {
@@ -1605,6 +1634,7 @@
         var h = _S(W0, spec.in); if (!h) return _noString(spec.in);
         var kind = _blank(spec.kind) ? 'tubing' : spec.kind;
         if (kind !== 'tubing' && kind !== 'work') return _fail('BAD_KIND', 'A string inside another one is a tubing or a work string.');
+        if (!_blank(spec.inject)) { var badJ = _injectBad({ role: 'tubing', name: spec.name }, spec.inject, spec.in, kind); if (badJ) return badJ; }
         if (h.role === 'casing' || h.in) return _fail('BAD_KIND', (_text(spec.name, 80) || 'A string') + ' can hang inside a tubing or work string that is not inside another one.');
         if (!_blank(spec.hang) && !_in(HANGS, spec.hang)) return _fail('BAD_KIND', 'A string hangs from the wellhead, in a hang-off packer (sealed), in a hang-off tool (open), or nothing is said (none).');
         if (!_blank(spec.top_ft) && !_depthOk(spec.top_ft)) return _badDepth();
@@ -1615,12 +1645,13 @@
         if (!_blank(pipe.kind) && typeof pipe.kind === 'string' && KIND_RE.test(pipe.kind) && !_isPipeKind(pipe.kind)) return _fail('BAD_KIND', 'The pipe of a string is a pipe of the catalogue, not ' + _kindName(pipe.kind) + '.');
         var item = hang === 'sealed' ? 'hangpack' : (hang === 'open' ? 'hangslip' : null);
         if (_blank(spec.bot_ft) && (equip || item)) return _fail('BAD_DEPTH', 'Give the depth of the string bottom, below its top.');
-        var name = _text(spec.name, 80), base = kind === 'work' ? 'Coiled tubing' : 'Velocity string', n = 1;
+        var name = _text(spec.name, 80), base = !_blank(spec.inject) ? 'Injection string' : (kind === 'work' ? 'Coiled tubing' : 'Velocity string'), n = 1;
         function taken(t) { return W0.strings.some(function (x) { return x.name.toLowerCase() === t.toLowerCase(); }); }
         if (!name) for (name = base; taken(name);) name = base + ' ' + (++n);
         if (item) { var inV = _inValve(h, top, o); if (inV) return inV; }
         var add = { role: 'tubing', kind: kind, name: name, top_ft: top, pipe: pipe, in: h.id }, r, sid;
         if (!_blank(spec.bot_ft) && !equip) add.bot_ft = spec.bot_ft;
+        if (!_blank(spec.inject)) add.inject = spec.inject;
         r = addString(W0, add, o); if (!r.ok) return r;
         sid = r.sel[0];
         if (equip) {
@@ -1641,14 +1672,19 @@
         if (says) { own = Object.assign({}, patch); delete own.in; }
         // a new top outside the host is said as that, before the rows are asked whether they can follow
         var cur = _isObj(M) ? _S(M, sid) : null, h0 = says ? patch.in : (cur && cur.in);
+        // the injection mark: judged against the string as the patch leaves it, so a change of its kind or its host never loses the mark without a word
+        var marks = _isObj(patch) && _own(patch, 'inject'), inj = marks ? patch.inject : (cur && cur.inject);
+        if (cur && !_blank(inj)) { var badJ = _injectBad(cur, inj, h0, _isObj(patch) && _own(patch, 'kind') && patch.kind != null ? patch.kind : cur.kind); if (badJ) return badJ; }
+        if (marks) { own = Object.assign({}, own); delete own.inject; }
         if (cur && cur.role === 'tubing' && !_blank(h0) && _isObj(patch) && _own(patch, 'top_ft') && _depthOk(patch.top_ft) && h0 !== sid && _S(M, h0)) { var bad0 = _inBad(M, Object.assign({}, cur, { top_ft: patch.top_ft, rows: [] }), h0, o || {}, { top: true }); if (bad0) return bad0;
             if (Math.abs(patch.top_ft - cur.top_ft) > EPS && _hangItem(cur)) { bad0 = _inValve(_S(M, h0), patch.top_ft, o || {}); if (bad0) return bad0; } }
         var r = _updateOwn(M, sid, own, o); if (!r.ok) return r;
         var s = _S(r.M, sid), hid = says ? (_blank(patch.in) ? null : patch.in) : s.in, look = null, bad;
-        if (!says) { if (!hid) return r; look = { top: _own(patch, 'top_ft'), bot: _own(patch, 'bot_ft'), kind: _own(patch, 'kind') }; }
+        if (!says) { if (!hid && !marks) return r; look = { top: _own(patch, 'top_ft'), bot: _own(patch, 'bot_ft'), kind: _own(patch, 'kind') }; }
         if (hid) { bad = _inBad(r.M, s, hid, o || {}, look); if (bad) return bad; }
-        if (!says) return r;
+        if (!says && !marks) return r;
         if (hid) s.in = hid; else delete s.in;
+        if (marks) { if (_blank(inj)) delete s.inject; else s.inject = _injectOf(inj); }
         r.M = normalize(r.M).M;                                              // r.M is this result's own copy; a string inside another one stands last
         return r;
     }
@@ -1706,8 +1742,9 @@
         gone[sid] = 1;
         kids.forEach(function (k) {
             if (o.inner === 'remove') { gone[k.id] = 1; return; }
-            delete k.in;
-            notes.push({ code: 'HOST_GONE', text: _clip(k.name + ' was inside ' + w.s.name + ', which is gone: it now stands on its own. Remove it too, or choose what it hangs in.'), ids: [k.id] });
+            var was = _own(k, 'inject');                                     // the mark belongs to a string inside another one
+            delete k.in; delete k.inject;
+            notes.push({ code: 'HOST_GONE', text: _clip(k.name + ' was inside ' + w.s.name + ', which is gone: it now stands on its own' + (was ? ' as a job string, and is no injection string any more' : '') + '. Remove it too, or choose what it hangs in.'), ids: [k.id] });
         });
         w.W.strings = w.W.strings.filter(function (s) { return gone[s.id] !== 1; });
         if (held.length) {
@@ -1876,9 +1913,16 @@
         if (x.side != null && !_in(LINE_SIDE, x.side)) return _fail('BAD_KIND', 'A line runs on side L or R.');
         if (x.clamp != null && !_in(LINE_CLAMP, x.clamp)) return _fail('BAD_KIND', 'Clamps are: ' + LINE_CLAMP.join(', ') + '.');
         if (x.ch != null && !(_fin(x.ch) && x.ch >= 1 && Math.floor(x.ch) === x.ch)) return _fail('BAD_LEN', 'The channel is a whole number of 1 or more.');
+        var bad = LINE_NUM.filter(function (k) { return !_blank(x[k]) && _pos(x[k]) === null; })[0];
+        if (bad) return _fail('BAD_LEN', 'The ' + LINE_WORD[bad] + ' of a line must be a number above 0, or blank.');
+        if (!_blank(x.od_in) && !_blank(x.id_in) && !(x.id_in < x.od_in)) return _fail('BAD_LEN', 'The inside diameter of a line must be smaller than its outside diameter.');
         return null;
     }
-    function _lineMake(x) { return { id: null, kind: x.kind, name: _text(x.name, 80), sid: x.sid, toRow: x.toRow, side: x.side || 'L', clamp: x.clamp || 'cross', ch: x.ch || 1 }; }
+    function _lineMake(x) {
+        var l = { id: null, kind: x.kind, name: _text(x.name, 80), sid: x.sid, toRow: x.toRow, side: x.side || 'L', clamp: x.clamp || 'cross', ch: x.ch || 1 };
+        LINE_NUM.forEach(function (k) { if (!_blank(x[k])) l[k] = x[k]; });
+        return l;
+    }
     function addLine(M, spec) {
         var W = _model(M); if (!W) return _noModel();
         if (!_isObj(spec)) return _fail('BAD_KIND', 'Nothing to add.');
@@ -1997,6 +2041,8 @@
     // makes the string that kind in the same result, said in a KIND_SET note (review L1-V4; a long or short string of a dual completion
     // stays long or short under a production template). Casing strings keep their kind.
     function applyTemplate(M, sid, key, o) {
+        var s0 = _S(M, sid), t0 = _lib() && _lib().TEMPLATES && _own(_lib().TEMPLATES, key) ? _lib().TEMPLATES[key] : null;
+        if (s0 && s0.inject && t0 && t0.kind !== 'work') return _fail('BAD_KIND', s0.name + ' is an injection string: the template ' + _text(t0.name || key, 60) + ' is for another kind of string. Take the injection mark off first.');
         var res = _applyTemplate(M, sid, key, o), L = _lib();
         if (!res || !res.ok) return res;
         var tpl = (L && L.TEMPLATES && _own(L.TEMPLATES, key)) ? L.TEMPLATES[key] : null, s = _S(res.M, sid);
@@ -2130,6 +2176,7 @@
     // ── namespace (merged; the wave-1 file 49-calc-schem-checks.js loads before this one and extends the same object) ──
     var S = G.WTS_schem = G.WTS_schem || {};
     S.VERSION = VERSION; S.CAP_BYTES = CAP_BYTES; S.EPS = EPS;
+    S.INJECT = 1;                                                            // this version keeps injection strings and line sizes (readers ask at call time)
     S.FEATURES = S.FEATURES || {};
     ['sheet', 'shop', 'pictures', 'qr', 'wpSend', 'fullscreen', 'velocityTemplate'].forEach(function (k) { if (typeof S.FEATURES[k] !== 'boolean') S.FEATURES[k] = k === 'velocityTemplate'; });      // on since plan 19.13 (12)
     S.blank = blank; S.normalize = normalize; S.validate = validate; S.clone = clone; S.find = find;

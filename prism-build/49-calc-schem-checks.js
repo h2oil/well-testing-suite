@@ -46,6 +46,11 @@
 //     unknown (the rows of the host on the way without a bore); capTbg_bbl, capAnn_bbl and fit stay those of the tubing
 //   linePath(M, lineId) → {id, sid, kind, side, clamp, ch, toRow, top_ft, end_ft, len_ft, rows:[ids passed], feed:[ids needing a
 //                          feed-through], couplings, joints, cross, mid} | null
+//   injection(M, ctx) → [{id, how:'inside'|'strapped', name, od_in, id_in, top_ft, md_ft, head_ft, tvd_ft, column_ft, tvdBasis:'survey'|'none', run_ft,
+//     runWhy:null|'hung', set_psi, through:[names], end, datum}]   the strings with `inject`, then the chemical lines (release 6.1, plan section 20). Pure.
+//     Without a survey tvd_ft and column_ft are null: TVD = MD is never filled in. ctx left out = the survey of the model
+//   flowRuns(M, o) → {ok:true, runs:[{sid, name, from, to, id_in, od_in}], joins:[{upper, lower, inner, from, to}], beside:[sid]} | {ok:false, code, text}
+//     the tubing strings that form the flow path, end to end, no two runs at one depth (release 6.1, plan section 20). o = {flow, fmt}
 //   protectors(M) → {lines:[{id, cross, mid}], bySide:{L:{cross, mid, byCh}, R:{…}}, byCh:{<channels>: n}, cross, mid, total}
 //   ctxFromSurvey(rows) → {ok, kind:'mc'|'tvd'|'vertical', tvdAt(md) | null, incAt(md) | null, tdMd, warnings, at(md) → {tvd, n, e, inc, azi, dep}
 //     | null} — the ctx.path the True view reads. rows = M.survey, its rows, or arrays [md, inc, azi]; a blank azimuth by S.surveyRows. kind 'mc'
@@ -1013,6 +1018,39 @@
         return out;
     }
 
+    // injection(M, ctx): where a chemical is injected down the hole (release 6.1). A row per string inside the tubing with the mark `inject`, then one per
+    // strapped line of kind chem. md_ft of a line is the depth of its end row (linePath().end_ft), never its length.
+    //   head_ft   the wellhead: the shallowest top of the tubing strings that stand on their own and start within HEAD_ZONE_FT (a job string only when it is
+    //             the one the line or string belongs to); for a line on a casing string, and where no tubing starts there, where the casing hangs. So a line
+    //             on a lower completion, or on a string that hangs in the tubing, starts below head_ft: run_ft null, runWhy 'hung'
+    //   od_in / id_in of a string: the widest outside and the smallest inside diameter of its pipe; null while a size is missing
+    function injection(M, ctx) {
+        if (!_ready() || !_isObj(M) || !Array.isArray(M.strings)) return [];
+        var c = ctx && typeof ctx.tvdAt === 'function' ? ctx : ctxOf(M, null), P = _prep(M, null, null), datum = _isObj(M.ref) && typeof M.ref.datum === 'string' ? M.ref.datum : '', out = [];
+        function tvd(md) { if (typeof c.tvdAt !== 'function') return null; var v; try { v = c.tvdAt(md); } catch (e) { v = null; } return _fin(v) ? v : null; }
+        function head(root) {
+            var a = root.s.role === 'casing' ? [] : P.tub.filter(function (x) { return !x.host && x.rows.length && x.top <= HEAD_ZONE_FT && (x === root || x.s.kind !== 'work'); }).map(function (x) { return x.top; });
+            return a.length ? Math.min.apply(null, a) : P.headTop;
+        }
+        function item(id, how, name, root, top, md, more) {
+            var h = head(root), tp = tvd(md), th = tvd(h), known = tp !== null && th !== null, hung = top > h + 0.5;
+            return { id: id, how: how, name: name, od_in: more.od, id_in: more.id, top_ft: top, md_ft: md, head_ft: h, tvd_ft: known ? tp : null, column_ft: known ? tp - th : null, tvdBasis: known ? 'survey' : 'none',
+                     run_ft: hung ? null : md - h, runWhy: hung ? 'hung' : null, set_psi: _fin(more.set) ? more.set : null, through: more.through, end: more.end, datum: datum };
+        }
+        P.tub.forEach(function (x) {
+            if (!x.s.inject || !x.host || !x.rows.length) return;
+            var z = _sizes(x), od = z.map(function (g) { return g.od; }), id = z.map(function (g) { return g.id; }), h = x.host, at = Math.abs(x.bot - h.bot) <= EPS ? h.rows[h.rows.length - 1] : _rowAtDepth(h, x.bot), cs = at ? null : _boreAt(P, x.bot);
+            out.push(item(x.s.id, 'inside', _text(x.s.name, 80), h, x.top, x.bot, { od: od.every(_fin) ? Math.max.apply(null, od) : null, id: id.every(_fin) ? Math.min.apply(null, id) : null, set: x.s.inject.set_psi,
+                through: h.rows.filter(function (y) { return _own(CLOSE_SYMS, _symOf(y)) && y.top < x.bot - EPS && y.bot > x.top + EPS; }).map(function (y) { return _text(y.r.name, 80); }),
+                end: at ? _text(at.info.pipe ? h.s.name : at.r.name, 80) : (cs ? _text(cs.name, 80) : '') }));
+        });
+        (Array.isArray(M.lines) ? M.lines : []).forEach(function (l) {
+            var p = _isObj(l) && l.kind === 'chem' ? _linePath(P, l) : null, y = p ? P.byId[l.toRow] : null;
+            if (p) out.push(item(l.id, 'strapped', _text(l.name, 80) || 'Chemical injection line', y.x.host || y.x, p.top_ft, p.end_ft, { od: _fin(l.od_in) ? l.od_in : null, id: _fin(l.id_in) ? l.id_in : null, set: l.set_psi, through: [], end: _text(y.r.name, 80) }));
+        });
+        return out;
+    }
+
     // ── survey context (plan D9, section 14): TVD and inclination along MD ────────────────────────────────────────────────────────────
     // [md, inc, azi] rows → WTS_wellbore.surveyMC (minimum curvature; beyond the last station along its tangent); [md, tvd] rows → straight
     // lines between stations (the well model's own rule), [0, 0] first; no rows → vertical, said in a warning (tvdAt / incAt null)
@@ -1276,6 +1314,88 @@
         if (res.ok && gone) res.notes.push({ code: 'LINE_REMOVED', text: _clip(_plural(gone, 'line was', 'lines were') + ' on the strings that were replaced and went with them.'), ids: [] });
         return res;
     }
+    // intervals of one pipe size: tools between two runs of one size belong to them; tools between two sizes (a crossover) belong to the
+    // lower one, so an import puts the crossover back where it was (importFrom takes it out of the top of the lower section)
+    function _intervals(x) {
+        var iv = [], cur = null, pend = null;
+        x.rows.forEach(function (y) {
+            if (y.info.pipe) {
+                var od = _rowOd(y), id = _rowId(y);
+                if (cur && cur.od !== null && od !== null && Math.abs(cur.od - od) <= 0.002 && cur.id !== null && id !== null && Math.abs(cur.id - id) <= 0.002) { cur.bot = y.bot; pend = null; return; }
+                var top = cur ? (pend !== null ? pend : y.top) : x.top;
+                if (cur) cur.bot = top;
+                cur = { od: od, id: id, wt: _fin(y.r.wt_ppf) ? y.r.wt_ppf : (x.s.pipe ? x.s.pipe.wt_ppf : null), kind: y.r.kind, top: top, bot: y.bot };
+                iv.push(cur); pend = null;
+            } else if (cur && pend === null) pend = y.top;
+        });
+        if (iv.length) iv[iv.length - 1].bot = x.bot;
+        return iv;
+    }
+    // flowRuns(M, o): the one rule for which tubing strings form the flow path (release 6.1; plan docs/V61-PLAN.md 3.4). Depths of the schematic. Only strings
+    // that stand on their own count (no `in`); o.flow = the id of a string inside one of them puts its host first, as the hand-off does.
+    //   Without a join: the strings that exportTo of 6.0 takes (its order and its overlap test, word for word).
+    //   A join: A starts higher than B and ends inside B's depths; over the shared part the widest pipe of one is below the smallest bore of the other; they
+    //   share under JOIN_FT, or under half of the shorter one. Long and short strings of a dual well never join. Both are then in the path; the shared length is
+    //   cut out of the outer pipe, the inner pipe keeps it. A tool counts as pipe of the run it stands in (_intervals), so tool sizes play no part.
+    //   Refused: a pipe size that is not known (NO_STRING; also where only the size could say whether two strings join), no tubing at all (NO_STRING; a well of
+    //   casing only has no runs), a path that starts below HEAD_ZONE_FT while a string that is left out starts above it (NO_HEAD). A gap is no refusal: it shows
+    //   in the runs
+    var JOIN_FT = 100;
+    function flowRuns(M, o) {
+        o = o || {};
+        function no(code, text) { return { ok: false, code: code, text: _clip(text) }; }
+        if (!_ready() || !_isObj(M) || !Array.isArray(M.strings)) return no('NO_STRING', 'There is no schematic to read.');
+        var P = _prep(M, null, o), F = P.F, flow = o.flow === undefined || o.flow === null || o.flow === '' || o.flow === 'host' ? null : o.flow;
+        var fx = flow ? P.tub.filter(function (x) { return x.s.id === flow && x.host && !x.s.inject; })[0] : null, path = [], left = [], ask = null, joins = [];
+        if (flow && !fx) return no('NO_STRING', 'There is no string "' + _text(flow, 20) + '" inside another one that the well can flow up.');
+        function n(x) { return _text(x.s.name, 40); }
+        // the part two strings share, when they stand end to end by their depths: {up, lo, from, to}, else null
+        function meet(p, q) {
+            var a = p.top < q.top ? p : q, b = a === p ? q : p, from = b.top, to = a.bot, L = to - from;
+            if ([a, b].some(function (x) { return x.s.kind === 'long' || x.s.kind === 'short' || !x.rows.length; })) return null;
+            if (!(a.top < b.top - EPS && L > EPS && to < b.bot - EPS)) return null;
+            return L < JOIN_FT - EPS || L < Math.min(a.bot - a.top, b.bot - b.top) / 2 - EPS ? { up: a, lo: b, from: from, to: to } : null;
+        }
+        function join(p, q) {      // → meet() with inner = the string of the smaller pipe, or null
+            var m = meet(p, q); if (!m) return null;
+            var s = [m.up, m.lo].map(function (x) {
+                var g = _intervals(x).filter(function (v) { return v.top < m.to - EPS && v.bot > m.from + EPS; }), ok = g.length && g.every(function (v) { return _fin(v.od) && _fin(v.id); });
+                if (!ok) { if (!ask) ask = no('NO_STRING', n(x) + ' has ' + (g.length ? _noSize(g) : 'no pipe') + ' where ' + n(m.up) + ' ends in ' + n(m.lo) + ', ' + _dep(F, m.from) + ' to ' + _dep(F, m.to) + ': enter it first, or the flow path is not known.'); return null; }
+                return { od: Math.max.apply(null, g.map(function (v) { return v.od; })), id: Math.min.apply(null, g.map(function (v) { return v.id; })) };
+            });
+            if (!s[0] || !s[1]) return null;
+            m.inner = s[0].od < s[1].id ? m.up : (s[1].od < s[0].id ? m.lo : null);
+            return m.inner ? m : null;
+        }
+        var tub = P.tub.filter(function (x) { return !x.host; }).sort(function (p, q) {
+            return (fx ? (q === fx.host) - (p === fx.host) : 0) || ((p.s.kind === 'work') - (q.s.kind === 'work')) || (q.bot - p.bot);
+        });
+        tub.forEach(function (x) {
+            var js = [], over = path.some(function (y) { if (!(x.top < y.bot - EPS && y.top < x.bot - EPS)) return false; var j = join(x, y); if (j) js.push(j); return !j; });
+            if (over && x.rows.length) left.push(x); else if (!over) { path.push(x); joins = joins.concat(js); }
+        });
+        if (ask) return ask;
+        path = path.filter(function (x) { return x.rows.length; });
+        if (!path.length) return no('NO_STRING', 'There is no tubing string for the well to flow up.');
+        var bad = null, runs = [];
+        path.forEach(function (x) {
+            var iv = _intervals(x), miss = iv.filter(function (g) { return !(_fin(g.od) && _fin(g.id) && g.id > 0 && g.od > g.id); });
+            if (!bad && (!iv.length || miss.length)) bad = no('NO_STRING', n(x) + ' has ' + (iv.length ? _noSize(miss) : 'no pipe') + (miss.length && miss.length < iv.length ? ' from ' + _dep(F, miss[0].top) + ' to ' + _dep(F, miss[0].bot) : '') + ': enter it first.');
+            iv.forEach(function (g) {
+                var parts = [[g.top, g.bot]];
+                joins.forEach(function (j) {      // the outer pipe gives up the shared length
+                    if ((x !== j.up && x !== j.lo) || x === j.inner) return;
+                    parts = parts.reduce(function (a, p) { return a.concat([[p[0], Math.min(p[1], j.from)], [Math.max(p[0], j.to), p[1]]].filter(function (q) { return q[1] > q[0] + EPS; })); }, []);
+                });
+                parts.forEach(function (p) { runs.push({ sid: x.s.id, name: x.s.name, from: p[0], to: p[1], id_in: g.id, od_in: g.od }); });
+            });
+        });
+        if (bad) return bad;
+        runs.sort(function (p, q) { return p.from - q.from; });
+        var up = left.filter(function (x) { return x.top <= HEAD_ZONE_FT; })[0];
+        if (runs[0].from > HEAD_ZONE_FT && up) return no('NO_HEAD', 'The flow path starts at ' + _dep(F, runs[0].from) + ' with ' + _text(runs[0].name, 40) + ', and ' + n(up) + ', which starts at ' + _dep(F, up.top) + ', does not lead into it. Correct the depths or the sizes where the two meet.');
+        return { ok: true, runs: runs, joins: joins.sort(function (p, q) { return p.from - q.from; }).map(function (j) { return { upper: j.up.s.id, lower: j.lo.s.id, inner: j.inner.s.id, from: j.from, to: j.to }; }), beside: left.map(function (x) { return x.s.id; }) };
+    }
     // exportTo(M, o): the strings as the well model takes them (≤ 10 rows of {kind, tubKey, id, od, wall, rough, topMd, botMd}): each string
     // in intervals of one pipe size (a tool between two runs of one size belongs to them), inner strings first, then the casing from the
     // inside out; rows over the limit leave the outermost casing out, and said says so. The rows pass the well model's own cleaner when it is
@@ -1288,28 +1408,12 @@
         if (_isObj(o.wp) && _isObj(o.wp.integrity) && Array.isArray(o.wp.integrity.ratings) && o.wp.integrity.ratings.length)
             return _fail('LOCKED', 'The well model holds integrity ratings that refer to its string rows: the strings are not replaced. Clear the ratings on the Casing & Integrity page first.');
         var P = _prep(M, null, o), F = P.F, L = _lib(), out = [], said = [];
-        // intervals of one pipe size: tools between two runs of one size belong to them; tools between two sizes (a crossover) belong to the
-        // lower one, so an import puts the crossover back where it was (importFrom takes it out of the top of the lower section)
-        function intervals(x) {
-            var iv = [], cur = null, pend = null;
-            x.rows.forEach(function (y) {
-                if (y.info.pipe) {
-                    var od = _rowOd(y), id = _rowId(y);
-                    if (cur && cur.od !== null && od !== null && Math.abs(cur.od - od) <= 0.002 && cur.id !== null && id !== null && Math.abs(cur.id - id) <= 0.002) { cur.bot = y.bot; pend = null; return; }
-                    var top = cur ? (pend !== null ? pend : y.top) : x.top;
-                    if (cur) cur.bot = top;
-                    cur = { od: od, id: id, wt: _fin(y.r.wt_ppf) ? y.r.wt_ppf : (x.s.pipe ? x.s.pipe.wt_ppf : null), kind: y.r.kind, top: top, bot: y.bot };
-                    iv.push(cur); pend = null;
-                } else if (cur && pend === null) pend = y.top;
-            });
-            if (iv.length) iv[iv.length - 1].bot = x.bot;
-            return iv;
-        }
         function wpKind(x, iv) { return x.s.role === 'tubing' ? 'tubing' : ((iv.kind === 'liner' || x.s.kind === 'liner' || x.s.kind === 'slotted') ? 'liner' : 'casing'); }
         // the well model holds one flow path: of inner strings side by side the deepest is sent, the others are named. A work string comes after all others,
         // and a string inside another one (plan section 19.9) is no candidate: it is sent with its host, or left out, below
         var flow = o.flow === undefined || o.flow === null || o.flow === '' ? null : o.flow, fx = flow && flow !== 'host' ? P.tub.filter(function (x) { return x.s.id === flow && x.host; })[0] : null, path = [], sent = [], ask = null;
         if (flow && flow !== 'host' && !fx) return _fail('NO_STRING', 'There is no string "' + _text(flow, 20) + '" inside another one: say the string the well flows up, or the host.');
+        if (fx && fx.s.inject) return _fail('NO_STRING', _text(fx.s.name, 40) + ' is an injection string: the well does not flow up it. Say the string the well flows up, or the host.');
         var tub = P.tub.filter(function (x) { return !x.host; }).sort(function (p, q) {
             return (fx ? (q === fx.host) - (p === fx.host) : 0) || ((p.s.kind === 'work') - (q.s.kind === 'work')) || (q.bot - p.bot);
         });
@@ -1344,7 +1448,7 @@
         if (ask) return ask;
         var order = P.tub.filter(function (x) { return path.indexOf(x) !== -1 || sent.indexOf(x) !== -1; }).concat(P.cas.slice().reverse());
         order.forEach(function (x) {
-            intervals(x).forEach(function (iv) {
+            _intervals(x).forEach(function (iv) {
                 if (!(_fin(iv.od) && _fin(iv.id) && iv.od > iv.id && iv.bot > iv.top + EPS)) { said.push(_text(x.s.name, 40) + ' ' + _dep(F, iv.top) + ' to ' + _dep(F, iv.bot) + ' has ' + _noSize([iv]) + ' and is left out.'); return; }
                 var t = (L && typeof L.pipeSpec === 'function') ? L.pipeSpec(iv.od, iv.wt, _tubType(wpKind(x, iv))) : null;
                 out.push({ kind: wpKind(x, iv), tubKey: (t && t.key && _fin(t.id_in) && Math.abs(t.id_in - iv.id) <= 0.002) ? t.key : null, id: iv.id, od: iv.od, wall: (iv.od - iv.id) / 2, rough: null, topMd: iv.top, botMd: iv.bot, _sid: x.s.id });
@@ -1482,6 +1586,7 @@
     // ── namespace (merged) ─────────────────────────────────────────────────────────────────────────────────────────────────────────
     S.FIT_TIGHT_IN = FIT_TIGHT_IN; S.STEEL_PPG = STEEL_PPG; S.CHECK_CODES = CHECK_CODES.slice(); S.CHECK_SEV = CHECK_SEV; S.VERDICTS = VERDICTS.slice(); S.VERDICT_WORDS = VERDICT_WORDS;
     S.checks = checks; S.applyFix = applyFix; S.ignoreCheck = ignoreCheck; S.stats = stats; S.leftOut = leftOut; S.openHoleTop = openHoleTop; S.openHoleShown = openHoleShown; S.totals = totals; S.fitAt = fitAt; S.innerOf = innerOf;
+    S.injection = injection; S.flowRuns = flowRuns;
     S.linePath = linePath; S.protectors = protectors; S.ctxFromSurvey = ctxFromSurvey; S.ctxOf = ctxOf;
     var rev = S.rev = S.rev || {};
     rev.next = next; rev.issue = issue; rev.diff = diff; rev.restore = restore; rev.journal = journal; rev.STATUS = REV_STATUS.slice(); rev.SNAP_KEEP = SNAP_KEEP;
