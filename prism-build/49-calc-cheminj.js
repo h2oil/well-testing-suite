@@ -59,6 +59,7 @@
 //     every kind: pMax (capability), pumpRating (default MAWP), deliverable (design rate at P_req)
 //   pumpOptions(i) → {ranked[≤3], current, nextPlunger, reason, byPump}
 //   injectionPressure(i) → {ok, pLine, pBack, pReq, pReqFlow, pReqShutin, pRating, mawp, psvBand, dPdT_psiF, verdicts}
+//     (downhole figure worked out: also downhole, pReqPeak, pReqFlowPeak: the same with the friction of the peak rate; rating, band and pump go by them)
 //   supplyGas(i) → {applies, ps_set, stalls, scf_stroke, scf_d, scf_h, regDefault_scf_h, exhaust…, verdicts}
 //   calibration(i) (air-driven: Q₀ re-fit at i.pTest, default i.pReq), fieldCheck(rate_gal_d, peakF), tank(i), compat(lines)
 //   defaults() → the page-default input (worked example H1); fromIds(map) → input from cj_* ids
@@ -776,6 +777,7 @@
         var P = c.P, rate = Math.max(0, _num(i.rate_gal_d, 0)), peakF = _opt(i.peakF, 1.25), minF = _opt(i.minF, 0.5);
         var B = _bands(i), psup = _opt(i.psup, 100), pReq = _opt(i.pReq, 0), pRating = _opt(i.pRating, pReq);
         var pFlow = Math.min(pReq, _opt(i.pFlow, pReq));   // discharge pressure while the well flows
+        var pPk = Math.max(pReq, _opt(i.pReqPeak, pReq)), pFlowPk = Math.min(pPk, Math.max(pFlow, _opt(i.pFlowPeak, pFlow)));   // the same at the peak rate (6.1: a downhole line; else the same figures)
         var verdicts = [], warnings = [], why = [];
         var o = {
             ok: true, pump: P.key, name: P.short, kind: P.kind, setting: P.setting, electric: !!P.electric, vents: !!P.vents,
@@ -805,7 +807,7 @@
                 o.spm = rate / qPer; o.spmPeak = o.spm * peakF; o.spmMin = o.spm * minF;
                 o.pct = 100 * o.spm / c.spmMax; o.peakPct = o.pct * peakF;
                 o.sPerStroke = o.spm > 0 ? 60 / o.spm : null; o.per15 = o.spm / 4;
-                var ps = Math.max(20, c.heads * pReq * _area(c.plunger) / ((P.etaM || 0.8) * _area(c.actD)) + (P.pSpring != null ? P.pSpring : 5));
+                var ps = Math.max(20, c.heads * pPk * _area(c.plunger) / ((P.etaM || 0.8) * _area(c.actD)) + (P.pSpring != null ? P.pSpring : 5));
                 o.psSet = ps; o.gasOk = ps <= psup + 1e-9;
                 if (o.pct > B.a) why.push('rate');
                 else if (o.peakPct > B.a) why.push('peak');
@@ -833,13 +835,13 @@
         } else if (P.kind === 'airliquid') {
             var q0 = (c.q0_galh || 0) * 24, r = c.ratio || 1, stall = r * psup;
             o.q0_gal_d = q0; o.ratio = r; o.vcyc_in3 = c.vcyc; o.stallAvail = stall;
-            o.qAtPreq = Math.max(0, q0 * (1 - pReq / stall));
+            o.qAtPreq = Math.max(0, q0 * (1 - pPk / stall));
             function air(q, pd) { return (q < q0) ? pd / (r * (1 - q / q0)) : null; }
             // Design and peak settings at P_req (the shut-in case upstream of the choke: the
             // feasibility, stall and drive-gas basis); the operating setting while the well flows
             // is at the flowing discharge pressure, where the shut-in setting over-delivers.
-            o.airDesign = air(rate, pReq); o.airPeak = air(rate * peakF, pReq);
-            o.airFlow = air(rate, pFlow); o.airFlowPeak = air(rate * peakF, pFlow);
+            o.airDesign = air(rate, pReq); o.airPeak = air(rate * peakF, pPk);
+            o.airFlow = air(rate, pFlow); o.airFlowPeak = air(rate * peakF, pFlowPk);
             o.cyclesMin = c.vcyc > 0 ? rate * IN3_GAL / 1440 / c.vcyc : null;
             o.cyclesPeak = o.cyclesMin != null ? o.cyclesMin * peakF : null;
             o.pStallDesign = o.airDesign != null ? r * o.airDesign : null;
@@ -847,23 +849,23 @@
             o.peakPct = o.airPeak != null ? 100 * o.airPeak / psup : 999;
             var stallMax = (P.stallFracMax || 0.7) * stall, qMin = (P.q0FracMin || 0.1) * q0;
             if (!o.noFlow && (o.airPeak == null || rate * peakF > o.qAtPreq + 1e-9 || o.peakPct > B.a)) why.push('rate');
-            if (pReq > stallMax) why.push('pressure');
+            if (pPk > stallMax) why.push('pressure');
             else if (!o.pOk) why.push('pressure');
             if (!o.noFlow && rate < qMin) why.push('turndown');
             o.psSet = o.airPeak; o.gasOk = o.airPeak != null && o.airPeak <= psup + 1e-9;
             if (!o.noFlow && !i._lite) {
                 verdicts.push(_V('warn', 'air_verify', 'Air-driven pump: set the air and verify the rate with a drawdown cylinder or meter. Stall at this setting is ' +
                     (o.pStallDesign != null ? F.pG(o.pStallDesign) : 'not reached') + '; the discharge relief valve is the overpressure protection.'));
-                if (pReq > stallMax) verdicts.push(_V('bad', 'air_stall', 'Required ' + F.pG(pReq) + ' is above 0.7 × the stall pressure (' + F.pG(stall) + ' at full air): the pump runs near stall.'));
+                if (pPk > stallMax) verdicts.push(_V('bad', 'air_stall', 'Required ' + F.pG(pPk) + ' is above 0.7 × the stall pressure (' + F.pG(stall) + ' at full air): the pump runs near stall.'));
                 if (rate < qMin) verdicts.push(_V('warn', 'air_lowflow', 'Design flow is below 0.1 × the free flow: the pump cycles erratically at low flow.'));
-                if (o.airPeak == null || rate * peakF > o.qAtPreq + 1e-9) verdicts.push(_V('bad', 'air_rate', 'Air-driven pump cannot deliver the peak ' + F.galD(rate * peakF) + ' at ' + F.pG(pReq) + ' (' + F.galD(o.qAtPreq) + ' at full air).'));
+                if (o.airPeak == null || rate * peakF > o.qAtPreq + 1e-9) verdicts.push(_V('bad', 'air_rate', 'Air-driven pump cannot deliver the peak ' + F.galD(rate * peakF) + ' at ' + F.pG(pPk) + ' (' + F.galD(o.qAtPreq) + ' at full air).'));
             }
         } else if (P.kind === 'transfer') {
             var qf = (c.q0_galh || 0) * 24;
             o.q0_gal_d = qf; o.f = qf > 0 ? rate / qf : 0;
             o.pct = 100 * o.f; o.peakPct = o.pct * peakF;
             o.cyclesMin = (c.spmMax || 200) * o.f; o.cyclesPeak = o.cyclesMin * peakF;
-            o.psSet = pReq; o.gasOk = pReq <= psup + 1e-9;
+            o.psSet = pPk; o.gasOk = pPk <= psup + 1e-9;
             if (o.peakPct > B.a) why.push('rate');
             if (!o.noFlow && o.f * minF < 0.10) why.push('turndown');
             if (!o.pOk) why.push('pressure');
@@ -878,6 +880,7 @@
         else if (P.kind === 'airliquid') canQ = o.airDesign != null && o.airDesign <= psup + 1e-9;
         else if (P.kind === 'transfer') canQ = o.pct <= 100 + 1e-9;
         var gasQ = ((P.kind === 'plunger' && P.setting === 'spm') || P.kind === 'transfer') ? o.gasOk !== false : true;
+        if (!gasQ && pPk > pReq) gasQ = (P.kind === 'transfer' ? pReq : Math.max(20, c.heads * pReq * _area(c.plunger) / ((P.etaM || 0.8) * _area(c.actD)) + (P.pSpring != null ? P.pSpring : 5))) <= psup + 1e-9;
         o.deliverable = canQ && o.pMax >= pReq - 1e-9 && gasQ;
         o.band = _band(o.pct, B);
         o.peakBand = _band(o.peakPct, B);
@@ -970,11 +973,11 @@
         return null;
     }
     function _plungerQuick(i) {
-        var c = _cfg(i), P = c.P, psup = _opt(i.psup, 100), pReq = _opt(i.pReq, 0), pRating = _opt(i.pRating, pReq);
+        var c = _cfg(i), P = c.P, psup = _opt(i.psup, 100), pReq = _opt(i.pReq, 0), pRating = _opt(i.pRating, pReq), pPk = Math.max(pReq, _opt(i.pReqPeak, pReq));
         var eta = _blank(i.eta) ? _etaAuto(i.beta, pReq, P.strokeMax || c.stroke, c.stroke) : _opt(i.eta, P.etaDef || 0.9);
         var spm = Math.max(0, _num(i.rate_gal_d, 0)) / (c.heads * _area(c.plunger) * c.stroke * 1440 / IN3_GAL * eta);
         var pMax = _pmaxOf(P, c, psup);
-        var ps = Math.max(20, c.heads * pReq * _area(c.plunger) / ((P.etaM || 0.8) * _area(c.actD)) + (P.pSpring != null ? P.pSpring : 5));
+        var ps = Math.max(20, c.heads * pPk * _area(c.plunger) / ((P.etaM || 0.8) * _area(c.actD)) + (P.pSpring != null ? P.pSpring : 5));
         return { spm: spm, pct: 100 * spm / c.spmMax, spmMin: spm * _opt(i.minF, 0.5), spmMinStable: P.spmMin || 3, pMax: pMax, pOk: pMax >= pRating - 1e-9,
             psSet: ps, gasOk: ps <= psup + 1e-9 };
     }
@@ -1091,14 +1094,16 @@
         var dh = pt.key === 'dh' ? _downhole(i, sithp) : null, dhOk = !!(dh && dh.ok);
         if (dhOk) { pLine = Math.max(0, dh.pump); pBack = Math.max(pBack, dh.pBack); }
         var pReq = pLine + dpq;
+        // 6.1: the friction of a downhole line grows with the rate: rating, relief band and pump go by the peak rate, pReq stays at the design rate
+        var pReqPeak = dhOk ? Math.max(pReq, dh.pumpPeak + dpq) : pReq;
         // While the well flows the line upstream of the choke is at FWHP, not the shut-in case.
         var pReqFlow = dhOk ? Math.max(0, dh.pumpFlow) + dpq : (pt.pLine === 'dh' || pt.pLine === 'wh') ? fwhp + dpq : pReq;
-        var pRating = Math.max(pReq * (1 + mp / 100), pReq + ma, pBack * (1 + mp / 100), pBack + ma);
+        var pRating = Math.max(pReqPeak * (1 + mp / 100), pReqPeak + ma, pBack * (1 + mp / 100), pBack + ma);
         // Blank MAWP = the pump's own pressure rating (body rating for pneumatic and air-driven
         // pumps, never their drive-limited output); pumpPmax is the older name of the same input.
         var mawpIn = _opt(i.mawp, NaN), pumpP = _opt(i.pumpRating, _opt(i.pumpPmax, NaN));
         var mawp = _fin(mawpIn) ? mawpIn : (_fin(pumpP) ? pumpP : null);
-        var lo = Math.max(1.10 * pReq, pBack), hi = mawp;
+        var lo = Math.max(1.10 * pReqPeak, pBack), hi = mawp;
         var band = { lo: lo, hi: hi, ok: hi == null ? null : lo <= hi + 1e-9 };
         var chem = L.find(i.chem), dPdT = chem ? chem.dPdT : null;
         if (dhOk) { dh.verdicts.forEach(function (x) { verdicts.push(x); }); dh.warnings.forEach(function (x) { warnings.push(x); }); }
@@ -1125,6 +1130,7 @@
             // the parts add up to pReq; a line that would run under vacuum shows its remainder as `vacuum`
             out.breakdown = { line: dh.governing === 'shutin' ? dh.pTubShut : dh.pf, allowance: dpq, friction: dh.friction, hydrostatic: -dh.head, civ: dh.cv, vacuum: Math.max(0, -dh.pump) };
             out.downhole = dh;
+            out.pReqPeak = pReqPeak; out.pReqFlowPeak = Math.max(0, dh.pumpFlow + dh.frictionPeak - dh.friction) + dpq;
         }
         return out;
     }
@@ -1186,7 +1192,7 @@
         if (c.fluidClass === 'glycol' && tt < 40) wn.push('Glycol in a tank below ' + F.t0(40) + ': the friction is taken at the mean temperature and reads low; check it at the coldest temperature.');
         if (pm > pf + 1e-9) wn.push('The lowest tubing pressure is above the flowing one: check the two values.');
         return { ok: true, column: z, len: len, id: id, pf: pf, pm: pm, cv: cv, tMean: tm, sgMean: sgM, sgCold: sgC, mu: mu, head: head, friction: fr.dp, frictionPeak: frPk.dp, Re: fr.Re, laminar: fr.laminar,
-            si: d.si, basis: basis, pGasColumn: pg, pTubShut: pts, pumpFlow: pumpFlow, pumpShut: pumpSi, governing: pumpSi >= pumpFlow ? 'shutin' : 'flowing', pump: Math.max(pumpFlow, pumpSi),
+            si: d.si, basis: basis, pGasColumn: pg, pTubShut: pts, pumpFlow: pumpFlow, pumpShut: pumpSi, governing: pumpSi >= pumpFlow ? 'shutin' : 'flowing', pump: Math.max(pumpFlow, pumpSi), pumpPeak: Math.max(pumpFlow, pumpSi) + frPk.dp - fr.dp,
             pBack: back, holdNeed: need, verdicts: vs, warnings: wn };
     }
     var BACKFLOW = 'Backflow: block valve, two check valves in series and a bleed at the tie-in. Size the tank vent for gas blow-by or fit a low-discharge-pressure trip; the pump PSV does not protect the tank.';
@@ -1614,6 +1620,7 @@
                 eta: l.ve, beta: c.beta, spmMax: l.spmmax, qRated_galh: l.qrated, pmax: l.pmax, q0_galh: l.q0, ratio: l.ratio, vcyc_in3: l.vcyc, rod: l.rod,
                 psup: b.psup, peakF: u.peak, minF: b.minf, pRating: ip0.pRating, pReq: ip0.pReq, pFlow: ip0.pReqFlow, bandG: b.bandG, bandA: b.bandA, haz: sp.haz
             };
+            if (ip0.downhole) { pumpIn.pReqPeak = ip0.pReqPeak; pumpIn.pFlowPeak = ip0.pReqFlowPeak; }
             var ps = pumpSetting(pumpIn);
             ipIn.pumpRating = ps.pumpRating;
             var ip = injectionPressure(ipIn);
@@ -1621,7 +1628,7 @@
             var gasKind = P.kind === 'plunger' && P.setting === 'spm' ? 'pneumatic' : P.kind === 'airliquid' ? 'airliquid' : P.kind === 'transfer' ? 'transfer' : null;
             var sg2 = supplyGas({
                 kind: gasKind, actD_in: ps.actD_in, stroke_in: ps.stroke_in, heads: ps.heads, plunger_in: ps.plunger_in, spm: ps.spm,
-                pdDesign_psig: ip.pReq, airPeak_psig: ps.airPeak, psup: b.psup, etaM: P.etaM, pSpring: P.pSpring, gasType: sp.supgas, h2s_ppm: st.h2s, vm: vm
+                pdDesign_psig: ip.downhole ? ip.pReqPeak : ip.pReq, airPeak_psig: ps.airPeak, psup: b.psup, etaM: P.etaM, pSpring: P.pSpring, gasType: sp.supgas, h2s_ppm: st.h2s, vm: vm
             });
             if (gal > 0) ps.verdicts.forEach(function (x) { lv.push(x); });
             else if (P.electric && sp.haz === 'yes') lv.push(_V('warn', 'haz_electric', 'Electric pump in a classified area: motor and controls must be certified for the zone (API RP 500/505).'));
@@ -1713,8 +1720,10 @@
         });
         var summary = {
             rows: lines.map(function (ln) {
-                return { n: ln.n, point: ln.pointShort, chem: ln.chemShort, gal_d: ln.rate.gal_d, mL_min: ln.rate.mL_min, pump: ln.pump.name, setting: ln.setting, zeroText: ln.zeroText,
+                var row = { n: ln.n, point: ln.pointShort, chem: ln.chemShort, gal_d: ln.rate.gal_d, mL_min: ln.rate.mL_min, pump: ln.pump.name, setting: ln.setting, zeroText: ln.zeroText,
                     pReq: ln.pressure.pReq, pRating: ln.pressure.pRating, level: ln.level };
+                if (ln.pressure.downhole) row.pReqPeak = ln.pressure.pReqPeak;
+                return row;
             }),
             inventory: Object.keys(inv).map(function (k) { return inv[k]; }),
             total_gal_d: lines.reduce(function (a, ln) { return a + ln.rate.gal_d; }, 0),
@@ -2470,7 +2479,7 @@
                     ? _qv(ps.airFlow, 'pressureG', 1, 'psig', 0) + ' · ' + (ps.airFlowPeak != null ? _qv(ps.airFlowPeak, 'pressureG', 1, 'psig', 0) : 'peak not reachable')
                     : 'Not reachable');
             }
-            h += _rrow('Flow at the required pressure with full air', _rq(ps.qAtPreq) + ' at ' + _qv(ps.pReq, 'pressureG', 0, 'psig'));
+            h += _rrow('Flow at the required pressure with full air', _rq(ps.qAtPreq) + ' at ' + _qv(ln.pressure.downhole ? ln.pressure.pReqPeak : ps.pReq, 'pressureG', 0, 'psig'));
             h += _rrow('Cycles per minute (field count): design · peak', ps.cyclesMin != null ? _nf(ps.cyclesMin, 1, 1) + ' · ' + _nf(ps.cyclesPeak, 1, 1) : '—');
             h += _rrow('Stall pressure at the design setting', ps.pStallDesign != null ? _qv(ps.pStallDesign, 'pressureG', 0, 'psig') : '—');
             h += _rrow('Air setting, share of the air available', _pctTxt(ps.pct) + ' of ' + _qv(r.basis.psup, 'pressureG', 0, 'psig') + ' (' + _bandTxt(ps.band) + ')');
@@ -2526,6 +2535,7 @@
     function _downholeRows(ip) {
         var d = ip.downhole, h = '', g = function (v) { return _qv(v, 'pressureG', 0, 'psig'); }, p = function (v) { return _qv(v, 'pressure', 1, 'psi', 0); };
         h += _rrow('Required discharge pressure, downhole point', g(ip.pReq) + ' (' + (d.governing === 'shutin' ? 'shut-in' : 'flowing') + ' case, with ' + _qv(ip.breakdown.allowance, 'pressure', 0, 'psi') + ' allowance)');
+        h += _rrow('The same at the peak rate (rating, relief band and pump go by it)', g(ip.pReqPeak));
         h += _rrow('At the pump without allowance: flowing · shut-in', g(d.pumpFlow) + ' · ' + g(d.pumpShut));
         h += _rrow('Tubing pressure at depth: flowing · shut-in', g(d.pf) + ' · ' + g(d.pTubShut));
         h += _rrow('Shut-in basis', d.basis.charAt(0).toUpperCase() + d.basis.slice(1), true);
@@ -2622,7 +2632,7 @@
             r.summary.rows.map(function (s) {
                 var q = _isM() ? s.gal_d * GAL_L / 24 : s.gal_d;
                 return [String(s.n), s.point, s.chem, _nf(q, q < 10 ? 3 : 2), _nf(s.mL_min, 1), _pumpLabel({ short: s.pump }), s.setting || s.zeroText || 'no flow',
-                    _nf(_dv(s.pReq, 'pressureG'), 0), _nf(_dv(s.pRating, 'pressureG'), 0), SYM[s.level] || '⚠'];
+                    _nf(_dv(s.pReq, 'pressureG'), 0) + (s.pReqPeak > s.pReq + 0.5 ? ', at peak ' + _nf(_dv(s.pReqPeak, 'pressureG'), 0) : ''), _nf(_dv(s.pRating, 'pressureG'), 0), SYM[s.level] || '⚠'];
             }));
         r.summary.inventory.forEach(function (e) {
             if (e.gal_d > 0) h += _rrow(e.name + ' for the test (' + _nf(r.basis.days, 1) + ' d + 20 %)', _qv(e.gal_test, 'volumeSmall', 0, 'gal', 0) + ' at ' + _rq(e.gal_d));

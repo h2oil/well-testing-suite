@@ -90,6 +90,24 @@ module.exports = [
     },
   },
   {
+    name: 'CJDH4b Friction at the peak rate sets the rating, the relief band and the pump check: 0.152 in, 150 gal/d, peak 300: 466 / 1,543 psi, 3,606 at design, 4,683 at peak, not within 4,000', wp: WP,
+    run(app, assert) {
+      const P = { dose: 15, peak: 2, pump: 'elec_plunger', plunger: 0.875, mawp: 4000 }, a = calc(app, D1(P)).lines[0], p = a.pressure, d = p.downhole;
+      assert.near(a.rate.gal_d, 150, 1e-9); assert.near(d.friction, 465.9, 3); assert.near(d.frictionPeak, 1543.2, 40);
+      assert.near(p.pReq, 3606, 5); assert.near(p.pReqPeak, p.pReq + d.frictionPeak - d.friction, 1e-9); assert.near(p.pReqPeak, 4683, 40);
+      assert.near(p.pRating, 1.1 * p.pReqPeak, 1e-6); assert.near(p.psvBand.lo, 1.1 * p.pReqPeak, 1e-6); assert.strictEqual(p.psvBand.ok, false);
+      assert.ok(codes(a.verdicts).indexOf('below_rating') !== -1, 'the rating of the circuit is too low'); assert.strictEqual(a.pump.pOk, false); assert.strictEqual(a.level, 'bad');
+      const same = calc(app, D1(Object.assign({}, P, { peak: 1 }))).lines[0]; assert.strictEqual(same.pressure.pReqPeak, same.pressure.pReq); assert.ok(same.pump.pOk && same.pressure.psvBand.ok);
+      // air-driven: the pressure said for the peak rate is the one of the peak rate
+      const air = calc(app, D1({ dose: 30, peak: 2, pump: 'air_liquid' })).lines[0], v = air.verdicts.find((x) => x.code === 'air_rate');
+      assert.ok(air.pressure.pReqPeak > 8000, 'about 8,350 at 600 gal/d: ' + air.pressure.pReqPeak); assert.ok(v && v.text.indexOf(Math.round(air.pressure.pReqPeak).toLocaleString('en-US')) !== -1, v && v.text);
+      // another point has no such key
+      assert.ok(!('pReqPeak' in calc(app, D1({ point: 'wh' })).lines[0].pressure));
+      open(app); fill(app, 1, { pt: 'dh', basis: 'gal_mmscf', dose: 15, peak: 2, dhcol: 8000, dhlen: 8500, dhid: 0.152, dhpf: 2800, dhpm: 1500, dhtc: 180, dhcv: 1500, dhsi: 'gas' });
+      assert.match(row(app, 'cj_rb_line_1', 'The same at the peak rate'), /^4,[67]\d\d psig$/); assert.match(txt(app.el('cj_rb_summary')), /3,60\d, at peak 4,[67]\d\d/);
+    },
+  },
+  {
     name: 'CJDH5 Page: the fields show for the downhole point only, the chosen shut-in field only; D1 on the page with its basis; the report carries them; another point is as before', wp: WP,
     run(app, assert) {
       open(app); IDS.forEach((k) => assert.ok(!shown(app, 'cj_' + k + '_1'), k + ' hidden'));
