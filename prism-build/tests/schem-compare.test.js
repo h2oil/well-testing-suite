@@ -90,6 +90,13 @@ module.exports = [
         assert.strictEqual(all, X.sheet(M, { from: 'A', to: null, client: C2, paper, land, views, date: '2026-12-24' }).sheets.map((s) => s.svg).join(''), 'the same input, the same sheet');
       }));
     }
+    // three well names: the sheet of two revisions carries the record of the later one, never the one of now; against the drawing now it is the one of now
+    { const E = mk(), X = E.win.WTS_schem_compare, png = 'data:image/png;base64,AAAA', N = { well: 'W3', operator: 'Op 3', logo: png }, rec = (w, o) => Object.assign({ well: w, operator: 'Op ' + w }, o), txt = (R) => R.sheets.map((s) => s.svg).join('').replace(/<[^>]*>/g, '|');
+      const two = (c2) => issue(E, issue(E, model(E, 'a1'), 'A', rec('W')), 'B', c2), sh = (M, o) => { const R = X.sheet(M, Object.assign({ client: N, land: true, date: '2026-12-22' }, o)); assert.ok(R.ok); return R; };
+      let M = two(rec('W2')), R = sh(M, { from: 'A', to: 'B' }), w = txt(R); assert.ok(w.includes('|W2 \u2014 Revision A compared with revision B|') && w.includes('|W2|') && w.includes('|Op W2|') && !/W3|Op 3/.test(w), 'the record of revision B'); assert.strictEqual(R.well, 'W2'); assert.ok(!/<image/.test(R.sheets[0].svg), 'a logo that revision B did not have');
+      assert.strictEqual(sh(M, { from: 'B', to: 'A' }).well, 'W'); R = sh(M, { from: 'A', to: null }); assert.ok(R.well === 'W3' && /\|Op 3\|/.test(txt(R)) && R.sheets[0].svg.includes(png), 'the drawing now');
+      assert.ok(sh(two(rec('W2', { logo: png })), { from: 'A', to: 'B' }).sheets[0].svg.includes(png), 'the same logo as now'); assert.ok(!/<image/.test(sh(two(rec('W2', { logo: png + 'BBBB' })), { from: 'A', to: 'B' }).sheets[0].svg), 'another logo than now');
+      R = sh(two(null), { from: 'A', to: 'B' }); assert.ok(R.well === 'W3' && /Revision B keeps no client and well details: the heading/.test(txt(R).replace(/\|+/g, ' ')), 'revision B without a record: said'); }
     // no change; a long list
     const E = mk(), X = E.win.WTS_schem_compare, S = E.S; let M = issue(E, model(E, 'a1'), 'A', C1); const none = X.sheet(M, { from: 'A', to: null, client: C1, land: true }); assert.ok(none.ok && none.N === 1 && /No change between these two states/.test(none.sheets[0].svg) && !/data-cmp=/.test(none.sheets[0].svg));
     for (let i = 0; i < 90; i++) M = ok(S.op.addMark(M, { name: 'Mark ' + i, md_ft: 1000 + i })); for (let i = 0; i < 80; i++) M = ok(S.op.addPerf(M, { name: 'Z' + i, top_ft: 9000 + 4 * i, bot_ft: 9002 + 4 * i }));
@@ -108,6 +115,8 @@ module.exports = [
     click(app, q(app, V + '[data-act="sh-cmpback"]')); assert.strictEqual(q(app, V + '.wsh-pages').innerHTML, plainSheet); assert.strictEqual(q(app, V + '.wsh-cmpl').textContent, '');
     iss(); iss(); iss(); const from = q(app, V + '[data-k="cmp-from"]'); assert.ok(/A.*\(no copy kept\)/.test(from.textContent)); pick(app, 'cmp-from', 'A'); click(app, q(app, V + '[data-act="sh-compare"]')); assert.strictEqual(say(), 'Revision A keeps no copy; only the last 3 issues do.'); assert.ok(!/compared with/.test(pages()));
     pick(app, 'cmp-from', 'B'); pick(app, 'cmp-to', 'C'); click(app, q(app, V + '[data-act="sh-compare"]')); assert.strictEqual(say(), ''); assert.ok(/Revision B compared with revision C: no change\./.test(q(app, V + '.wsh-cmpl').textContent) && /No change between these two states/.test(pages()));
+    // the file name takes the well name of the later revision too
+    { const k = app.opened.length, was = p.model(), R2 = JSON.parse(JSON.stringify(was)); R2.revs.find((r) => r.rev === 'C').client = { well: 'Name-of-C' }; p.commit({ ok: true, M: R2 }, 'c'); click(app, q(app, V + '[data-act="sh-print"]')); assert.ok(/<title>Name-of-C_comparison-B-to-C</.test(app.opened[k].html()), app.opened[k].html().slice(0, 300)); p.undo(); }
     W.WTS_units.setSystem('metric'); assert.ok(/Measured depths in m/.test(pages())); W.WTS_units.setSystem('imperial'); await wait();
     // a label with quotes and brackets is text in the lists, on the sheet and in the file name
     const L = 'A"<b x="'; q(app, V + '[data-k="rev-label"]').value = L; q(app, V + '[data-k="rev-label"]').dispatchEvent(new W.Event('input', { bubbles: true })); iss(); assert.strictEqual(p.model().revs[p.model().revs.length - 1].rev, L); const o = Array.from(q(app, V + '[data-k="cmp-from"]').children).map((e) => e.getAttribute('value')); assert.ok(o.includes(L), o.join('|')); assert.ok(!q(app, V + '.wsh-cmp b'));

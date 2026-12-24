@@ -149,7 +149,7 @@
     function exportAs(kind, api, arg) {
         var IO = G.WTS_schem_io, SH = G.WTS_schem_sheet, M = api.M(), R, at = V.at, cmp = at != null && V.cmp;       // the buttons of the view save what the view shows
         // the name of a file: a comparison says which two states
-        function nm(k, ext, n) { return cmp ? IO.fileName('comparison-' + cmp.from + '-to-' + (cmp.to === null ? 'now' : cmp.to), ext, { well: _client().well || M.doc.title, n: n }) : _name(api, k, ext, n); }
+        function nm(k, ext, n) { return cmp ? IO.fileName('comparison-' + cmp.from + '-to-' + (cmp.to === null ? 'now' : cmp.to), ext, { well: R && R.ok ? R.well : _client().well || M.doc.title, n: n }) : _name(api, k, ext, n); }
         V.at = null;
         if (!_on()) return false;
         if (kind === 'open') { _pick(api); return true; }

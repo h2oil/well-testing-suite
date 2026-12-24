@@ -14,10 +14,12 @@
 //     to:null = the drawing as it is now; client = Client & Well Info of now, used for to:null only (a revision is compared with the record it was issued
 //     with). items = those of WTS_schem_sheet.changes, in its order; item k is number k + 1 of the list and of the drawings. A, B = the two models
 //     A revision that keeps no copy and a label that does not exist are refused in words; it is never "no change"
-//   sheet(M, {from, to, client, date, paper, land, views, fmt, uid}) → the shape of WTS_schem_sheet.build, and diff, marked:{before:[numbers], after:[numbers]}
+//   sheet(M, {from, to, client, date, paper, land, views, fmt, uid}) → the shape of WTS_schem_sheet.build, and well (the name in the heading, for the file name), diff, marked:{before:[numbers], after:[numbers]}
 //     views 'true' = both drawings along the well path; anything else = Simple views. Landscape: one sheet, the list on its right (two for well paths on small paper); portrait: the drawings on
 //     two sheets, the list on the second; a long list and a tall well run on over more sheets
 //   title(D) → 'Revision A compared with revision B' | 'Revision B compared with the drawing now'      choices(M) → [{rev, date, copy:bool}]
+//
+//     Between two revisions the heading and the title block show the client record revision `to` was issued with, never the present one without a word
 //
 // THE NUMBERS ON THE DRAWINGS
 //   A box with the number stands beside the label of the item, else on the item itself. What was added stands on the right drawing, what was removed on the
@@ -66,6 +68,15 @@
         return { ok: true, from: a.rev, to: b ? b.rev : null, n: D.n, items: D.items, say: say, A: A, B: B, a: a, b: b };
     }
     function title(D) { return 'Revision ' + D.from + ' compared with ' + (D.to === null ? 'the drawing now' : 'revision ' + D.to); }
+
+    // the client record of the heading and the title block: the one revision `to` was issued with. It keeps a mark of the logo and no picture, so the picture of now
+    // stands there only when it is the same one. A revision without a record gets the present one, and the notes say so (blocks)
+    function _record(S, D, now) {
+        if (D.b === null || !_isObj(D.b.client)) return now;
+        var c = Object.assign({}, D.b.client), n = _isObj(now) ? S.cleanClient(now) : null;
+        if (c.logo && n && n.logo === c.logo) c.logo = now.logo; else delete c.logo;
+        return c;
+    }
 
     // ── the marks: what the drawing files are asked to outline, and the numbers put on the finished drawing ──
     var DRAWN = { row: 1, string: 1, perf: 1, plug: 1, form: 1, line: 1 };
@@ -118,7 +129,7 @@
         var view = (o.views === 'true' || (o.views === undefined && M.view && M.view.mode === 'true')) && typeof DR.trueView === 'function' ? 'true' : 'simple', uid = String(o.uid || 'wsbc-').replace(/[^A-Za-z0-9_-]/g, '').slice(0, 12), seq = 0;
         var mm = SH.PAPERS[key], wmm = land ? mm[1] : mm[0], hmm = land ? mm[0] : mm[1], W = Math.round(wmm * C.PXMM), H = Math.round(hmm * C.PXMM);
         var bx = C.MARGIN + C.ZONE + C.PAD, bw = W - 2 * bx, tbH = 142, tbX = C.MARGIN + C.ZONE, tbW = W - 2 * tbX, tbY = H - C.MARGIN - C.ZONE - tbH, by = C.MARGIN + C.ZONE + 40, bh = tbY - 17 - by;
-        var cB = S.ctxOf(D.B, {}), cA = S.ctxOf(D.A, {}), K = P.kit(Object.assign({}, D.B, { revs: _arr(M.revs) }), cB, F), I = P.info(K, o), name = title(D), sheets = [], cur = null;
+        var cB = S.ctxOf(D.B, {}), cA = S.ctxOf(D.A, {}), K = P.kit(Object.assign({}, D.B, { revs: _arr(M.revs) }), cB, F), I = P.info(K, Object.assign({}, o, { client: _record(S, D, o.client) })), name = title(D), sheets = [], cur = null;
         if (D.to !== null) I.pend = 0;
         I.title = name; I.rev = D.from + ' to ' + (D.to === null ? 'now' : D.to); I.status = 'Comparison'; I.date = P.clean(o.date) || I.date;
         function page(kind) { cur = { kind: kind, body: '', y: by, x: bx, w: bw }; sheets.push(cur); return cur; }
@@ -148,6 +159,7 @@
             if (!D.n) notes.push({ t: 'No change between these two states.' });
             if (ra.datum !== rb.datum || (ra.name || '') !== (rb.name || '') || ra.elev_ft !== rb.elev_ft) notes.push({ t: 'The depth reference differs: the depths of the two drawings are each from their own reference and are not converted.', warn: true });
             D.say.forEach(function (t) { notes.push({ t: t }); });
+            if (D.b && !_isObj(D.b.client) && _isObj(o.client)) notes.push({ t: 'Revision ' + D.to + ' keeps no client and well details: the heading and the title block show those of now.', warn: true });
             if (view === 'simple') notes.push({ t: 'Depths of the two Simple views do not line up: each drawing shortens its own runs. Compare the depths, not the heights.' });
             if (D.n) notes.push({ t: 'A number on a drawing is the number in this list: green added, brown changed, red removed. "List only": no mark on a drawing.' });
             return (rows.length ? [P.table('changes', F.fmt(D.n, 0, 0) + (D.n === 1 ? ' change' : ' changes'), [{ t: 'No.', al: 'r' }, { t: 'Change', flex: true, min: 120 }, { t: 'Marked on' }], rows)] : []).concat([P.paras('compare-notes', 'Notes', notes)]);
@@ -198,7 +210,7 @@
                 P.t(bx, tbY - 5, foot, { fs: 8, fill: C.DIM, w: bw }) + P.titleBlock(K, I, tbX, tbY, tbW, tbH, i + 1, N, uid) + '</svg>';
             return { n: i + 1, svg: P.xml(svg), w: W, h: H, w_mm: wmm, h_mm: hmm, kind: p.kind };
         });
-        return { ok: true, sheets: done, N: N, paper: { key: key, land: land, w_mm: wmm, h_mm: hmm }, views: view, date: I.date, rev: I.rev, diff: D, marked: { before: A.on.slice().sort(function (p, q) { return p - q; }), after: B.on.slice().sort(function (p, q) { return p - q; }) } };
+        return { ok: true, sheets: done, N: N, paper: { key: key, land: land, w_mm: wmm, h_mm: hmm }, views: view, well: I.well, date: I.date, rev: I.rev, diff: D, marked: { before: A.on.slice().sort(function (p, q) { return p - q; }), after: B.on.slice().sort(function (p, q) { return p - q; }) } };
     }
 
     G.WTS_schem_compare = Object.assign(G.WTS_schem_compare || {}, { VERSION: '1.0.0', diff: diff, sheet: sheet, title: title, choices: choices });
