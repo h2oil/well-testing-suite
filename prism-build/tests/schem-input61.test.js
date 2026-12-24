@@ -4,6 +4,9 @@
 //   IN1  1.1  forced joint lists and formation tops of the table generator: nothing is stored wrong in silence
 //   IN2  1.2  "Fill in numbers": a serial number goes to the row its depth or its length points to; asked where nothing points; no replaced number without a word
 //   IN3  1.2  what is no serial number; one serial number on several lines
+//   IN4  1.3  typed injection strings and line sizes with their answers, in feet, metres and with the decimal comma; what says too little is refused with a line that reads
+//   IN5  1.3  the injection string that is there; describe writes both forms and they read back to the same well; without WTS_schem.INJECT as in 6.0; wash pipe
+//   IN6  1.3  the generator form inject: nothing silent
 'use strict';
 
 const FX = require('./_schem-shapes.js');
@@ -36,6 +39,33 @@ function paste(app, text, mode) {
 const serials = (app) => { const o = {}; tub(P(app).model()).rows.forEach((r) => { if (r.serial) o[r.id] = r.serial; }); return o; };
 const press = (app, q) => { app.click(q.d.querySelector('[data-act="ptgo"]')); app.flush(10); };
 const UA10 = /(?:^|[^A-Za-z0-9_])(psig|psia|psi|ft|bbls?|lbm|lb)(?![A-Za-z0-9_])/;
+
+// ── typed lines ──
+const LIBS = ['40-calc-chemlib.js', '40-calc-schem-fmt.js', '40-calc-schem-lib.js', '40-calc-tubulars.js', '49-calc-schem-checks.js', '49-calc-schem-cmd.js', '49-calc-schem-draw.js', '49-calc-schem-model.js'], ENG = {};
+const eng = (m, dc) => { const k = !!m + '/' + !!dc; if (!ENG[k]) { ENG[k] = env.engines({ metric: !!m, dc: !!dc, files: LIBS }); ENG[k].S.FEATURES.velocityTemplate = true; ENG[k].a1 = plain(ENG[k].L.SAMPLES.a1.build()); } return ENG[k]; };
+const go = (E, t, m, M) => { const X = M || E.a1; return plain(E.C.plan(env.freeze(X), t, { metric: !!m, sid: tub(X).id })); };
+const said = (r) => r.lines.map((l) => l.kind + ': ' + l.text).join('\n');
+const near = (a, b, t) => (b === null ? a === null || a === undefined : typeof a === 'number' && Math.abs(a - b) <= (t || 1e-6));
+const inj = (M) => M.strings.filter((s) => s.inject).map((s) => ({ name: s.name, kind: s.kind, pipe: s.pipe.kind, od: s.pipe.od_in, id: s.pipe.id_in, top: s.top_ft, bot: s.rows.reduce((d, r) => d + r.len_ft, s.top_ft), psi: s.inject.set_psi, in: (M.strings.filter((x) => x.id === s.in)[0] || {}).name }));
+const M_ = (m) => m / 0.3048;
+// tubing of example A-1: 0 to 7,600 ft; row 5 = pipe below the sleeve, row 6 = packer. OD, ID in; top, end ft; valve psi
+const CAP = [
+  ['capillary string 1/4 x 0.049 in inside the tubing to 7000 ft', 0.25, 0.152, 0, 7000, null], ['capillary string 1/4 x 0.035 in inside the tubing to 7000 ft', 0.25, 0.18, 0, 7000, null],
+  ['injection string 3/8 in inside the tubing from 330 ft to 7000 ft, id 0.277 in, valve 1500 psi, name DHCI', 0.375, 0.277, 330, 7000, 1500, 'DHCI'], ['run a 3/8 x 0.065" capillary string inside the tubing from surface to 2100 m', 0.375, 0.245, 0, M_(2100), null],
+  ['capillary string 1/2 in, wall 0.049 in, inside the tubing to 6000 ft', 0.5, 0.402, 0, 6000, null], ['capillary tube 0.25 in id 0.152 in in the tubing down to 7000 ft', 0.25, 0.152, 0, 7000, null], ['injection string 6.35 x 1.24 mm inside the tubing to 2100 m, valve 103 bar', 0.25, 0.152, 0, M_(2100), 103 * 14.5037738],
+  ['capillary string 1/4x.049 in inside Tubing from below the valve to 100 ft above the packer', 0.25, 0.152, 316, 7410, null], ['capillary string 1/2 x 0.049 in wall inside the tubing to 6000 ft', 0.5, 0.402, 0, 6000, null], ['chemical injection string 1/4 x 0.049 in inside the tubing to 7000 ft, no valve', 0.25, 0.152, 0, 7000, null]
+];
+const LINE = [
+  ['capillary line 1/4 x 0.049 in to row 5, valve 1500 psi', 'chem', 0.25, 0.152, 1500, 5], ['chemical injection line 3/8 in to the packer, id 0.277 in, name CI-1', 'chem', 0.375, 0.277, null, 6], ['control line 1/4 x 0.049 in to the subsurface valve on the right', 'hyd', 0.25, 0.152, null, 2],
+  ['capillary string 1/4 x 0.049 in to row 5', 'chem', 0.25, 0.152, null, 5], ['capillary line to row 5, valve 1500 psi', 'chem', null, null, 1500, 5]
+];
+const NO = [      // [line, code, words of the answer]: nothing is stored
+  ['capillary string inside the tubing to 7000 ft', 'BAD_NUMBER', 'size', 'capillary string 1/4 x 0.049 in inside the tubing to 7000 ft'], ['capillary string 1/4 in inside the tubing to 7000 ft', 'BAD_NUMBER', 'id 0.152 in', 'wall 0.049 in'], ['capillary string 1/2 x 0.049 in inside the tubing to 7000 ft', 'BAD_NUMBER', 'not a listed size', 'wall 0.049 in'],
+  ['capillary string 1/4 x 0.049 in to 7000 ft', 'AMBIGUOUS', 'capillary string 1/4 x 0.049 in inside the tubing to 7000 ft', 'capillary line 1/4 x 0.049 in to row 3'], ['capillary line to 7000 ft', 'BAD_NUMBER', 'capillary line to row 3'], ['capillary line to 7571 ft', 'BAD_NUMBER', 'capillary line to row 8', 'Landing nipple'],
+  ['capillary string 1/4 x 0.049 in inside the tubing to 7000 ft, id 0.2 in', 'BAD_NUMBER', 'different pipes'], ['capillary string 1/4 in inside the tubing to 7000 ft, id 0.3 in', 'BAD_LEN', 'smaller'], ['capillary string 1/4 x 0.049 in inside the tubing to 7000 ft, valve 0 psi', 'OUT_OF_RANGE', 'above 0'], ['capillary string 1/4 x 0.049 in inside the tubing to 7000 ft, valve 1500 ft', 'BAD_UNIT', 'ft'],
+  ['capillary string 1/4 x 0.049 in inside the tubing to 7000 ft 25', 'BAD_NUMBER', '25'], ['capillary string 1/4 x 0.049 in inside the tubing to 7000 ft, serial 12', 'BAD_KIND', 'serial'], ['capillary string 1/4 x 0.049 in inside the production casing to 7000 ft', 'BAD_KIND', 'casing'], ['capillary string 1/4 x 0.049 in, id 0.152 in, id 0.152 in, inside the tubing to 7000 ft', 'BAD_NUMBER', 'twice'],
+  ['capillary line 1/4 in to row 5', 'BAD_NUMBER', 'id 0.152 in', 'wall 0.049 in'], ['velocity string 1.9 from 330 ft to 7000 ft, valve 1500 psi', null], ['capillary string', 'AMBIGUOUS', 'inside the tubing'], ['wash pipe at 5000 ft', 'AMBIGUOUS', 'inside a screen, or washover pipe for fishing', 'washover pipe at 5000 ft'], ['washpipe 30 ft above the packer', 'AMBIGUOUS', 'washover pipe 30 ft above the packer']
+];
 
 module.exports = [
   { name: 'IN1 forced joint lists and formation tops of the generator: never silent', wp: WP, run(app, assert) {
@@ -84,5 +114,46 @@ module.exports = [
     q = paste(app, 'Tally A-12\nItem\tLength (ft)\tSerial no\nPacker\t6\tS1\nLanding nipple\t2\tS2\nSliding sleeve\t4\tS1', 'new'); assert.ok(q.doubts.some((x) => /lines 3 and 5/.test(x)), JSON.stringify(q.doubts));
     q = paste(app, 'Item\tLength (ft)\tSerial no\nPacker\t6\tvarious\nLanding nipple\t2\tvarious', 'new'); assert.ok(!q.doubts.some((x) => /various/.test(x)));
     q = paste(app, 'Item\tTop (ft)\tSerial no\nProduction packer\t7100\tS1\nLanding nipple\t7200\tS1'); assert.ok(q.doubts.some((x) => /S1/.test(x) && /lines 2 and 3/.test(x)), JSON.stringify(q.doubts));
+  } },
+  { name: 'IN4 injection strings and line sizes: the numbers land in their own fields; too little is refused with a line that reads', wp: WP, opts: false, run(app, assert) {
+    [[false, false], [true, false], [false, true], [true, true]].forEach(([m, dc]) => {
+      const E = eng(m, dc), T = (t) => (dc ? t.replace(/(\d|\s|x)\.(\d)/g, (a, b, c) => (b === 'x' || b === ' ' ? b + '0,' : b + ',') + c) : t), w = (m ? 'metric ' : '') + (dc ? 'comma ' : '');
+      CAP.forEach(([t, od, id, top, bot, psi, name]) => {
+        const r = go(E, T(t), m); assert.ok(r.ok && !r.ask, w + t + '\n' + said(r)); const q = inj(r.M2); assert.strictEqual(q.length, 1, t); const s = q[0];
+        assert.ok(near(s.od, od) && near(s.id, id) && near(s.top, top, 0.01) && near(s.bot, bot, 0.01) && near(s.psi, psi, 0.02) && s.kind === 'work' && s.pipe === 'ct' && s.in === 'Tubing' && s.name === (name || 'Injection string'), w + t + ' ' + JSON.stringify(s));
+        assert.ok(/an injection string/.test(said(r)) && !/a job string/.test(r.lines[0].text), said(r)); assert.strictEqual(r.M2.lines.length, E.a1.lines.length);
+      });
+      LINE.forEach(([t, kind, od, id, psi, row]) => { const r = go(E, T(t), m); assert.ok(r.ok, w + t + '\n' + said(r)); const l = r.M2.lines[r.M2.lines.length - 1]; assert.ok(r.M2.lines.length === E.a1.lines.length + 1 && l.kind === kind && near(l.od_in, od) && near(l.id_in, id) && near(l.set_psi, psi, 1e-3) && l.toRow === tub(r.M2).rows[row - 1].id, w + t + ' ' + JSON.stringify(l)); assert.strictEqual(inj(r.M2).length, 0); });
+      NO.forEach(([t, code, ...words]) => { const r = go(E, T(t), m); assert.ok(!r.ok && r.M2 === null, w + t + '\n' + said(r)); if (code) assert.strictEqual(r.errors[0].code, code, w + t + '\n' + said(r)); words.forEach((x) => assert.ok(said(r).includes(T(x)), w + t + ' says ' + T(x) + ': ' + said(r))); assert.ok(r.lines.every((l) => l.text.length < 300)); });
+    });
+    // a number without a unit is read only when one of the two units can be meant; the ledger is a second reader
+    const E = eng(false, false); assert.ok(near(inj(go(E, 'capillary string 1/4 in, id 3.86, inside the tubing to 7000 ft').M2)[0].id, 0.152, 1e-4)); assert.ok(near(inj(go(E, 'capillary string 6.35 inside the tubing to 7000 ft, id 3.86 mm').M2)[0].od, 0.25)); assert.strictEqual(go(E, 'capillary string 2 inside the tubing to 7000 ft, id 0.2 in').errors[0].code, 'BAD_UNIT');
+    // the lines of the answers read as they stand
+    ['capillary string 1/4 x 0.049 in inside the tubing to 7000 ft', 'capillary line 1/4 x 0.049 in to row 3', 'capillary string 1/4 in inside the tubing to 7000 ft, id 0.152 in', 'capillary string 1/4 in inside the tubing to 7000 ft, wall 0.049 in', 'washover pipe at 5000 ft'].forEach((t) => assert.ok(go(E, t).ok, t));
+  } },
+  { name: 'IN5 the injection string that is there; described and read back; without the flag as in 6.0', wp: WP, opts: false, run(app, assert) {
+    const E = eng(false, false), ONE = 'injection string 3/8 in inside the tubing from 330 ft to 7000 ft, id 0.277 in, valve 1500 psi, name DHCI', A = go(E, ONE).M2;
+    const one = (t) => { const r = go(E, t, false, A); assert.ok(r.ok, t + '\n' + said(r)); const q = inj(r.M2); assert.strictEqual(q.length, 1, t); return q[0]; };
+    assert.strictEqual(one('injection string to 6500 ft').bot, 6500); assert.strictEqual(one('DHCI to 6500 ft').bot, 6500); assert.strictEqual(one('capillary string, valve 2000 psi').psi, 2000); assert.strictEqual(one('DHCI, no valve').psi, null); assert.strictEqual(one('DHCI from 400 ft').top, 400);
+    assert.strictEqual(one(ONE).psi, 1500); assert.strictEqual(inj(go(E, 'pull the capillary string', false, A).M2).length, 0); assert.strictEqual(go(E, 'coiled tubing to 5000 ft', false, A).errors[0].code, 'OVERLAP', 'the words of a job string do not mean it');
+    // describe: both forms, both unit systems, both number formats, also with sizes that are not known
+    [[false, false], [true, false], [false, true], [true, true]].forEach(([m, dc]) => {
+      const X = eng(m, dc), T = (t) => (dc ? t.replace(/(\d)\.(\d)/g, '$1,$2') : t); let M = go(X, T(ONE), m).M2;
+      ['capillary line 1/4 x 0.049 in to row 5, valve 1500 psi, name CI', 'new capillary string 1/2 in, wall 0.049 in, inside the tubing to 300 ft', 'control line 1/4 in to the packer, id 0.18 in'].forEach((t) => { const r = go(X, T(t), m, M); assert.ok(r.ok, said(r)); M = r.M2; });
+      [M, (() => { const Q = plain(M), s = Q.strings.filter((x) => x.inject)[0]; s.pipe.id_in = null; s.rows.forEach((r) => { delete r.id_in; }); Q.lines[Q.lines.length - 1].id_in = undefined; return plain(X.S.normalize(plain(Q)).M); })()].forEach((W, i) => {
+        const d = plain(X.C.describe(W, { metric: m })), r = plain(X.C.plan(X.S.blank(), d.text, { metric: m })); assert.ok(/injection string inside string \d+ from/.test(d.text) && /valve/.test(d.text), d.text); assert.ok(r.ok, said(r) + '\n' + d.text);
+        const L = (Z) => Z.lines.map((l) => [l.kind, l.name, l.side, l.od_in, l.id_in, l.set_psi].map((v) => (typeof v === 'number' ? Math.round(v * 1e5) / 1e5 : v || null))), Q = (Z) => inj(Z).map((s) => Object.keys(s).map((k) => (typeof s[k] === 'number' ? Math.round(s[k] * 1e5) / 1e5 : s[k])));
+        assert.deepStrictEqual(Q(r.M2), Q(W), 'case ' + i + '\n' + d.text); assert.deepStrictEqual(L(r.M2), L(W), 'case ' + i + '\n' + d.text);
+      });
+    });
+    // a model without the forms is described as before, and an older engine refuses them
+    const O = env.engines({ metric: false, files: LIBS }); O.S.FEATURES.velocityTemplate = true; delete O.S.INJECT; const B = plain(O.L.SAMPLES.a1.build()), z = (t) => plain(O.C.plan(B, t, { metric: false, sid: tub(B).id }));
+    assert.strictEqual(z('capillary string 1/4 x 0.049 in inside the tubing to 7000 ft').errors[0].code, 'UNKNOWN_ITEM'); assert.ok(!z('capillary line 1/4 x 0.049 in to row 5').ok); assert.ok(z('capillary line to row 5').ok);
+    // wash pipe in a table is asked, washover pipe is not
+    const R = plain(E.C.readTable('Item\tLength (ft)\nWash pipe\t30\nWashover pipe\t30', {})); assert.deepStrictEqual(R.rows.map((r) => r.kind), [null, 'washpipe']); assert.ok(/inside a screen/.test(R.issues[0].text));
+  } },
+  { name: 'IN6 the generator form inject: 400 lines, nothing silent', wp: WP, opts: false, run(app, assert) {
+    const G = require('./_schem-gen-lines.js'), of = G.formEngines(), n = {}; for (let i = 0; i < 400; i++) { const c = G.makeForm(610001 + i, 'inject'), J = G.judgeForm(of, c); n[J.verdict] = (n[J.verdict] || 0) + 1; assert.ok(J.verdict !== 'silent', c.text + ' ' + J.why + '\n' + J.lines.map((l) => l.text).join('\n')); }
+    assert.ok(n.right > 150, JSON.stringify(n));
   } }
 ];

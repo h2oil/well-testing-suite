@@ -157,6 +157,6 @@ const CASES = [
   { t: 'velocity string 1.9 from 330 ft to 7000 ft and nipple at 6000 ft', err: 'UNKNOWN_VERB', say: ['One item per line', 'velocity string 1.9 from 330 ft to 7000 ft; nipple at 6000 ft'] },
   { t: 'velocity string 1.9 from -5 ft to 7000 ft', err: 'OUT_OF_RANGE|BAD_NUMBER' },
   { t: 'pull the velocity string', err: 'NO_TARGET' },
-  { t: 'capillary tube in the tubing to 7000 ft', err: 'UNKNOWN_ITEM', say: ['capillary line to'] }
+  { t: 'capillary tube in the tubing to 7000 ft', err: 'BAD_NUMBER', say: ['size', 'capillary string 1/4 x'] }
 ];
-module.exports = { VERSION: 'schem-inner-cmd-1', CASES, ONE, M, MM };
+module.exports = { VERSION: 'schem-inner-cmd-2', CASES, ONE, M, MM };
