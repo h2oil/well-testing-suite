@@ -320,6 +320,7 @@ function __v5CanonicalModel(route) {
 }
 // ── job-level report model (5.1 R0-C1): the sections _rtBuild renders, as data ──
 function __v5KeyResult(s) {   // the summary's key result (same rule as _rtBuild keyResult)
+    if(s.results.some(x => x.stale)) return __v5KeyResult({ results: s.results.filter(x => !x.stale) }) + ' (inputs changed since)';
     for(const sec of s.results) for(const it of sec.items) if(it.type === 'note' && it.verdict) return it.text;
     for(const sec of s.results) if(/[—–-]\s*(FAIL|PASS|OK)\b/.test(sec.title || '')) return sec.title;
     for(const sec of s.results) for(const it of sec.items) if(it.type === 'kv') return it.label + ': ' + it.value;

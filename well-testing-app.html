@@ -529,7 +529,7 @@
         /* ── Flare canvas ── */
         .flare-canvas-wrap { width: 100%; height: 560px; border-radius: 8px; overflow: hidden; border: 1px solid var(--border); position: relative; background: #000; cursor: grab; }
         .flare-canvas-wrap:active { cursor: grabbing; }
-        .flare-canvas-wrap canvas { width: 100%; height: 100%; display: block; }
+        .flare-canvas-wrap canvas { width: 100%; height: 100%; display: block; touch-action: pan-y; }
 
         /* ── Conversion row ── */
         .conv-row { display: flex; align-items: flex-end; gap: 10px; flex-wrap: wrap; margin-bottom: 4px; }
@@ -560,7 +560,9 @@
         .val-error ul { margin: 4px 0 0 16px; }
         /* Result shown for inputs that have since been edited (Calculate-button pages) */
         .wts-stale { opacity: .45; }
-        [id$="_res"] > .wts-stale:first-child::before { content: 'Inputs changed \2014  press Calculate to update'; display: block; font-size: 11px; font-weight: 600; color: var(--yellow); margin-bottom: 6px; }
+        .wts-stale:first-child::before, table.wts-stale::before { content: 'Inputs changed \2014  press Calculate to update'; display: block; font-size: 11px; font-weight: 600; color: var(--yellow); margin-bottom: 6px; }
+        .wts-stale:first-child::before { grid-column: 1 / -1; }   /* a two-column result (AGA-3, Dual Choke): over both columns, not in the place of the first box */
+        table.wts-stale::before { display: table-caption; }
         .fg-item input.input-err { border-color: var(--red); background: rgba(248,81,73,.06); }
         .fg-item.wts-dis { opacity: .5; } .fg-item.wts-dis input { cursor: not-allowed; }   /* v3.3.3 simulator: a field that does not apply */
 
@@ -1687,6 +1689,34 @@ window.WTS_rerender = function(opts) {
     if(opts && opts.discardPending) window.WTS_pageAutosave.cancel();
     render();
 };
+
+// ── Tabs that keep their panes (PRV, Fluid Properties) ──
+// 6.1.1 drew a tab anew each time it was opened: the result of the other tabs was lost, and the report held only the open tab. A pane is drawn the
+// first time its tab is opened and stays in the page. A closed pane is out of sight and out of reach (no height, not visible) but not
+// display:none: autosave, the units layer and the report still see it.
+// __tabOpen(host, i) shows pane i and hides the others → false when it has not been drawn yet; __tabDraw adds it (panes stay in tab order).
+function __tabOpen(host, i, key, ids) {
+    // leaving a tab right after typing: its own record gets the edit (the 300 ms autosave below writes the record of the tab that is open then)
+    if(__pageDirty && !__pageRestoring && __currentCalcKey && __currentCalcIds && __currentCalcIds.every(id => $(id))) {
+        clearTimeout(window.__h2oilSaveTimer);
+        try { __lsSet(LS_PREFIX + __currentCalcKey, JSON.stringify(__legacyRecord(__currentCalcIds))); } catch(e) {}
+    }
+    let on = false;
+    [...host.children].forEach(p => {
+        const mine = p.getAttribute('data-pane') === String(i);
+        if(mine) { on = true; p.removeAttribute('data-pane-off'); } else p.setAttribute('data-pane-off', '');
+        p.style.height = mine ? '' : '0'; p.style.overflow = mine ? '' : 'hidden'; p.style.visibility = mine ? '' : 'hidden';
+    });
+    if(on) { __currentCalcKey = key; __currentCalcIds = ids; }
+    return on;
+}
+function __tabDraw(host, i, label, html) {
+    const t = document.createElement('div');
+    t.innerHTML = html;
+    const p = t.firstElementChild;
+    p.setAttribute('data-pane', String(i)); p.setAttribute('data-pane-label', label);
+    host.insertBefore(p, [...host.children].find(c => +c.getAttribute('data-pane') > i) || null);
+}
 
 // ── Export: CSV ──
 function exportCSV(filename, headers, rows) {
@@ -3084,18 +3114,22 @@ function collectPageReport(root, opts) {
         const b = blockOf(el);
         let s = byBlock.get(b);
         if(!s) {
-            s = { title: b === root ? '' : _cleanText(_blockTitleEl(b)),
+            const pn = panes.length > 1 ? b.closest('[data-pane]') : null;
+            s = { title: (pn ? pn.getAttribute('data-pane-label') + ' — ' : '') + (b === root ? '' : _cleanText(_blockTitleEl(b))),
                   inRes: b !== root && !!b.closest('[id$="_res"]'), items: [] };
             byBlock.set(b, s); sections.push(s);
         }
         return s;
     };
+    // Tabs with kept panes (__tabDraw): the open tab, and every other one that was calculated. With more than one, a section carries its tab's name.
+    const panes = [...root.querySelectorAll('[data-pane]')].filter(p => !p.hasAttribute('data-pane-off') || p.querySelector('[id$="_res"] .rrow, [id$="_res2"] .rrow, [id$="_res"] .rbox, [id$="_res2"] .rbox'));
     const loose = new Map();
     const VERDICT = /^(✓|✗|✔|✘|⚠|PASS\b|FAIL\b)/;
     const NOTE_HEAD = /^(rationale|notes?|recommendations?|interpretation|assessment|conclusions?)$/i;
     root.querySelectorAll('.fg-item, table, .rrow, .kpi, canvas, svg, input, select, textarea, div, p').forEach(el => {
         if(el.closest('.rp-skip')) return;
         if(!_isShown(el)) return;
+        { const pn = el.closest('[data-pane]'); if(pn && panes.indexOf(pn) === -1) return; }
         if(el.matches('svg')) {
             if(!withCharts || (el.parentElement && el.parentElement.closest('svg, button, .fg-item, table, .rrow'))) return;
             const c = _svgItem(el); if(c) sec(el).items.push(c);
@@ -3170,6 +3204,8 @@ function collectPageReport(root, opts) {
         if(!s.title) s.title = isInput ? 'Inputs' : s.items.every(i => i.type === 'chart') ? 'Charts' : 'Results';
         (isInput ? model.inputs : model.results).push(s);
     });
+    const old = _staleSec(root, false);   // results left out because an input was changed since: said in words
+    if(old) model.results.unshift(old);
     return model;
 }
 
@@ -3702,7 +3738,14 @@ function _snapshotPage() {
     if(!body) return;
     let m;
     try { m = collectPageReport(body, { charts:false }); } catch(e) { return; }
-    if(!m.results.length) return;                 // nothing calculated yet
+    if(!m.results.some(s => !s.stale)) {          // nothing calculated yet, or nothing since the last change of an input:
+        const k = _reportSnaps[_snapPage];        // the last calculation stays, with its own inputs, and says that they were changed
+        if(m.results.length && k && Array.isArray(k.results) && !k.results.some(s => s.stale)) {
+            k.results.unshift(_staleSec(body, true));
+            __lsSet('wts_report_snapshots', () => JSON.stringify(_reportSnaps), _snapPage);
+        }
+        return;
+    }
     _reportSnaps[_snapPage] = { title: m.title, subtitle: m.subtitle, inputs: m.inputs, results: m.results, at: new Date().toISOString() };
     { const c5 = __v5SnapCtx(); if(c5) _reportSnaps[_snapPage].ctx = c5; }   // crosscut-48-03: context of a non-Imperial / 1,5 capture
     __lsSet('wts_report_snapshots', () => JSON.stringify(_reportSnaps), _snapPage);   // evicts older snapshots if full
@@ -3742,19 +3785,41 @@ document.addEventListener('wts:project-changed', e => {
 // a hint, and left out of reports (.rp-skip). Any re-render of the result box by
 // the calc function replaces the marked nodes, so the mark clears itself.
 // Live-recalculating pages (plug-in calculators, simulator, PRiSM) are exempt.
-const _STALE_CALC_BTN = 'button[onclick^="calc"], button[onclick^="window.calc"]';
+// After 6.1.1: the page itself is the last "block" (AGA-3, Dual Choke, Flare and Choke Flow Rates hold their result box beside the input cards),
+// boxes with another id and the quick conversions are included, and every export says in words what it leaves out (_staleSec).
+const _STALE_CALC_BTN = ['calc', 'window.calc', 'sgToAPI', 'apiToSG', 'kwToHP', 'hpToKW'].map(f => 'button[onclick^="' + f + '"]').join(', ');
+const _STALE_BOX = '[id$="_res"], [id$="_res2"], #cf_gres, #cf_ores, #ch_tbl';   // #ch_tbl = the rate table of Chemical & Dosage
 function _markStaleResult(tg) {
     const body = $('pgBody');
     if(!body || !tg || !body.contains(tg) || !tg.matches || !tg.matches('input, select, textarea')) return;
     if(page === 'wts' || page === 'prism' || page === 'dca' || page === 'pta' || (window.WTS_calcRegistry && window.WTS_calcRegistry[page])) return;
-    for(let n = tg.parentElement; n && n !== body; n = n.parentElement) {
-        const res = n.querySelectorAll('[id$="_res"]');
+    if(tg.closest('.rp-skip, [data-no-stale]')) return;   // no input of a result: "Send to PRiSM", paste boxes, the fields of an "+ Add" row, the picture settings
+    for(let n = tg.parentElement; n; n = n === body ? null : n.parentElement) {
+        const res = n.querySelectorAll(_STALE_BOX);
         if(!res.length) continue;
         if(!n.querySelector(_STALE_CALC_BTN)) return;
-        res.forEach(r => [...r.children].forEach(c => { if(!c.classList.contains('val-error')) c.classList.add('wts-stale', 'rp-skip'); }));
+        res.forEach(r => (r.tagName === 'TABLE' ? [r] : [...r.children]).forEach(c => { if(!c.classList.contains('val-error')) c.classList.add('wts-stale', 'rp-skip'); }));
         return;
     }
 }
+// The words for a result that is out of date. kept = false: the section an export gets instead of the results it leaves out;
+// true: the note on the last calculation the Quick Report still holds (its own inputs with its own results).
+function _staleSec(root, kept) {
+    let text = 'The inputs on this page were changed after this calculation. Below are the results of the inputs listed here: press Calculate on the page for new ones.';
+    if(!kept) {
+        const old = [...root.querySelectorAll('.wts-stale')].filter(e => !(e.parentElement && e.parentElement.closest('.wts-stale, .rp-skip')));
+        if(!old.length) return null;
+        const names = [];
+        old.forEach(e => {
+            const L = e.matches('.card, .rbox') ? [e] : [...e.querySelectorAll('.card, .rbox')];
+            (L.length ? L : [e.closest('.card, .rbox')]).forEach(b => { const t = b && _blockTitleEl(b) ? _cleanText(_blockTitleEl(b)) : ''; if(t && names.indexOf(t) === -1) names.push(t); });
+        });
+        text = 'Not in this export' + (names.length ? ': ' + names.slice(0, 6).join(', ') : '') + '. The inputs were changed after the last calculation. Press Calculate, then export again.';
+    }
+    return { title: 'Results out of date', stale: true, inRes: true, items: [{ type:'note', title:'⚠', text, sem:'amber', kind:'result' }] };
+}
+// The pages' own CSV / print buttons export the last calculation with its own inputs: they say so when the fields have moved on.
+const _staleWords = id => ($(id) && $(id).querySelector('.wts-stale')) ? 'The inputs on the page were changed after this calculation' : '';
 ['input', 'change'].forEach(t => document.addEventListener(t, e => _markStaleResult(e.target), true));
 
 // ── Report templates (P4) ──
@@ -3818,10 +3883,10 @@ window.WTS_rtBuiltin = RT_BUILTIN;   /* v51-tpl-host-patch:T1 */ // 5.1: 49-calc
 // template, no page default, no snapshot section: the 5.0 bytes)
 function __v51T() { const T = window.WTS_reportTpl; return (T && !T.NOT_BUILT && T.VERSION) ? T : null; }
 function __v51R() { const R = window.WTS_runSnap; return (R && !R.NOT_BUILT && R.VERSION) ? R : null; }
-function __v51Blk(list, blk) { const T = __v51T(); return (blk && T) ? T.applyBlocks(list, blk) : list; }
+function __v51Blk(list, blk) { const T = __v51T(); if(!blk || !T) return list; const k = T.applyBlocks(list, blk); return (list || []).filter(s => s && s.stale && k.indexOf(s) === -1).concat(k); }
 function __v51Snap(s, blk) { if(!blk || !s || !__v51T()) return s; return Object.assign({}, s, { inputs: __v51Blk(s.inputs, blk), results: __v51Blk(s.results, blk) }); }
 function __v51RunSnapSecs(tpl) { const R = __v51R(); try { return (R && typeof R.section === 'function') ? (R.section(tpl) || []) : []; } catch(e) { return []; } }
-function __v51PageTpl(model) { const T = __v51T(); if(!T || !model) return model; let pt = null; try { pt = T.pageTemplate(page); } catch(e) { pt = null; } return (pt && pt.blocks) ? T.applyToModel(model, pt.blocks) : model; }
+function __v51PageTpl(model) { const T = __v51T(); if(!T || !model) return model; let pt = null; try { pt = T.pageTemplate(page); } catch(e) { pt = null; } if(!pt || !pt.blocks) return model; const o = T.applyToModel(model, pt.blocks); return o !== model && Array.isArray(model.results) ? Object.assign({}, o, { results: __v51Blk(model.results, pt.blocks) }) : o; }
 function __v51SecX(s, o, t) { const T = __v51T(); if(T) T.sanitizeSection(s, o, t); }
 function __v51TplX(src, out) { const T = __v51T(); return T ? T.sanitizeExtra(src, out) : out; }
 function __v51PickHTML(cur) { const T = __v51T(); return T ? T.pickerHTML(cur) : ''; }
@@ -4037,6 +4102,7 @@ function _rtBuild(tpl) {
     const pad2 = n => String(n).padStart(2, '0');
     const when = iso => { try { return new Date(iso).toLocaleString(undefined, { day:'2-digit', month:'short', hour:'2-digit', minute:'2-digit' }); } catch(e) { return ''; } };
     const keyResult = s => {
+        if(s.results.some(x => x.stale)) return keyResult({ results: s.results.filter(x => !x.stale) }) + ' (inputs changed since)';
         for(const sec of s.results) for(const it of sec.items) if(it.type === 'note' && it.verdict) return it.text;
         // A verdict carried in a result-box title ("Separator Rating — FAIL") — v3 logic
         // audit: the summary used to show the first row (gas density) and hide the FAIL.
@@ -4645,6 +4711,7 @@ function __v5CanonicalModel(route) {
 }
 // ── job-level report model (5.1 R0-C1): the sections _rtBuild renders, as data ──
 function __v5KeyResult(s) {   // the summary's key result (same rule as _rtBuild keyResult)
+    if(s.results.some(x => x.stale)) return __v5KeyResult({ results: s.results.filter(x => !x.stale) }) + ' (inputs changed since)';
     for(const sec of s.results) for(const it of sec.items) if(it.type === 'note' && it.verdict) return it.text;
     for(const sec of s.results) if(/[—–-]\s*(FAIL|PASS|OK)\b/.test(sec.title || '')) return sec.title;
     for(const sec of s.results) for(const it of sec.items) if(it.type === 'kv') return it.label + ': ' + it.value;
@@ -6672,13 +6739,13 @@ window.agaExportCSV = function(){
         ['Pipe ID',r.D.toFixed(3),'in'],['Orifice ID',r.d.toFixed(3),'in'],
         ['Static Pressure',r.Ps.toFixed(1),'psig'],['Local Atmospheric Pressure',r.Patm.toFixed(3),'psia'],['Static Pressure absolute Pf1',r.Pf1.toFixed(3),'psia'],['Diff Pressure',r.hw.toFixed(1),'inH2O'],
         ['Temperature',r.Tf_F.toFixed(1),'F'],['Gas SG',r.SG.toFixed(3),''],
-    ]);
+    ].concat(_staleWords('a_res')?[['Note',_staleWords('a_res'),'']]:[]));
 };
 window.agaExportPDF = function(){
     if(!window._agaLast) return;
     const r=window._agaLast;
     const pair=(l,v)=>`<div class="pair"><span class="lbl">${l}</span><span class="val">${v}</span></div>`;
-    exportReport('AGA-3 Orifice Gas Rate Calculation',`
+    exportReport('AGA-3 Orifice Gas Rate Calculation',`${_staleWords('a_res')?pair('⚠ Note',_staleWords('a_res')):''}
         <h2>Input Parameters</h2>
         ${pair('Pipe ID',r.D+' in')}${pair('Orifice ID',r.d+' in')}${pair('Static Pressure',r.Ps+' psig')}
         ${pair('Diff Pressure',r.hw+' inH2O')}${pair('Temperature',r.Tf_F+' °F')}${pair('Gas SG ('+(r.sgBasis==='ideal'?'ideal':'real')+')',r.SG)}
@@ -6837,7 +6904,8 @@ function renderChoke(body) {
         <div class="card"><div class="card-title">Fluid Properties</div>
           <div class="fg">
             <div class="fg-item"><label>Gas Specific Gravity</label><input type="number" id="c_SG" value="0.65" step="0.01"></div>
-            <div class="fg-item"><label>Oil Gravity (&#176;API)</label><input type="number" id="c_API" value="35"></div>
+            <div class="fg-item"><label>Oil Gravity (&#176;API)</label><input type="number" id="c_API" value="35" data-no-stale>
+              <span style="font-size:10px;color:var(--text3)">For the record: no result on this page depends on it.</span></div>
             <div class="fg-item"><label>GOR (SCF/STB)</label><input type="number" id="c_GOR" value="800"></div>
             <div class="fg-item"><label>Water Cut (%)</label><input type="number" id="c_WC" value="10"></div>
           </div>
@@ -6984,8 +7052,8 @@ window.calcChoke = function(){
         <div class="rrow"><span class="rl">Equivalent Choke Size</span><span class="rv">${fmt(deq64,1)}/64" (${fmt(deq,3)}"${chM?', '+fmt(deq*25.4,2)+' mm':''})</span></div>
         <div class="rrow"><span class="rl">&#916;P Choke 1</span><span class="rv">${fmt(dp1,1)} psi${mC(dp1,6.89476,0,'kPa')} (${fmt(dp1/dpT*100,1)}%)</span></div>
         <div class="rrow"><span class="rl">&#916;P Choke 2</span><span class="rv">${fmt(dp2,1)} psi${mC(dp2,6.89476,0,'kPa')} (${fmt(dp2/dpT*100,1)}%)</span></div>
-        <div class="rrow"><span class="rl">Choke 1 Critical?</span><span class="rv" style="color:${r1<=crit?'var(--red)':'var(--green)'}">${r1<=crit?'YES':'No'} (P2/P1=${fmt(r1,3)})</span></div>
-        <div class="rrow"><span class="rl">Choke 2 Critical?</span><span class="rv" style="color:${r2<=crit?'var(--red)':'var(--green)'}">${r2<=crit?'YES':'No'} (P3/P2=${fmt(r2,3)})</span></div>
+        <div class="rrow"><span class="rl">Choke 1 Critical?</span><span class="rv">${r1<=crit?'YES':'No'} (P2/P1=${fmt(r1,3)})</span></div>
+        <div class="rrow"><span class="rl">Choke 2 Critical?</span><span class="rv">${r2<=crit?'YES':'No'} (P3/P2=${fmt(r2,3)})</span></div>
         <div class="rrow"><span class="rl">Controlling Choke</span><span class="rv">${ctlTxt}</span></div>
       </div>
       <div class="rbox"><div class="rbox-title" style="color:var(--blue)">Flow Estimate</div>
@@ -7026,13 +7094,14 @@ window.chokeExportCSV = function(){
         :[['Liquid Rate',r.Qliq.toFixed(1),'BPD'],['Liquid Rate Basis',r.qBasis==='eq'?'Equivalent bean (indicative)':r.qBasis==='sub'?'Choke '+r.ctl+(r.ctlCrit?' (critical':' (sub-critical')+'; sub-critical extension, provisional - not verified against a published example)':'Choke '+r.ctl+' (critical)',''],
           ['Equivalent-Bean Liquid Rate (indicative)',r.QliqEq.toFixed(1),'BPD'],['GLR used',r.GLR.toFixed(0),'SCF/STB']])
      .concat(!r.metric?[]:[['Intermediate Pressure (P2)',(r.P2*6.89476).toFixed(0),'kPa(g)'],
-        r.ft==='gas'?['Gas Rate',(r.Qgas*_sm3PerScf()*1000).toFixed(0),'Sm3/d']:['Oil Rate',(r.Qoil*0.158987).toFixed(1),'m3/d']]));
+        r.ft==='gas'?['Gas Rate',(r.Qgas*_sm3PerScf()*1000).toFixed(0),'Sm3/d']:['Oil Rate',(r.Qoil*0.158987).toFixed(1),'m3/d']])
+     .concat(_staleWords('c_res')?[['Note',_staleWords('c_res'),'']]:[]));
 };
 window.chokeExportPDF = function(){
     if(!window._chokeLast) return;
     const r=window._chokeLast;
     const pair=(l,v)=>`<div class="pair"><span class="lbl">${l}</span><span class="val">${v}</span></div>`;
-    exportReport('Dual Choke Calculation',`
+    exportReport('Dual Choke Calculation',`${_staleWords('c_res')?pair('⚠ Note',_staleWords('c_res')):''}
         <h2>Configuration</h2>
         ${pair('Upstream Pressure',r.P1+' psig')}${pair('Downstream Pressure',r.P3+' psig')}
         ${pair('Choke 1',r.s1+'/64" ('+r.d1.toFixed(3)+'")')}${pair('Choke 2',r.s2+'/64" ('+r.d2.toFixed(3)+'")')}
@@ -7109,7 +7178,7 @@ function renderFlare(body) {
         <div class="card">
           <div class="card-title">Custom Threshold Levels</div>
           <div id="fl_custom_rows" style="margin-bottom:10px"></div>
-          <div style="display:flex;gap:8px;align-items:flex-end;flex-wrap:wrap">
+          <div data-no-stale style="display:flex;gap:8px;align-items:flex-end;flex-wrap:wrap">
             <div class="fg-item" style="flex:1 1 90px"><label>Radiation level (kW/m&sup2;)</label><input type="number" id="fl_cl" value="15.77" step="0.01"></div>
             <div class="fg-item" style="flex:2 1 130px"><label>Label</label><input type="text" id="fl_clbl" value="Emergency short"></div>
             <button class="btn btn-secondary" style="height:36px;margin-bottom:2px" onclick="addFlareThreshold()">+ Add</button>
@@ -7126,7 +7195,7 @@ function renderFlare(body) {
             <strong>Standard Limits:</strong> 115 dBA (max instantaneous) &bull; 90 dBA (OSHA 8hr TWA) &bull; 85 dBA (action level) &bull; 75 dBA (residential)
           </div>
         </div>
-        <div class="card" id="fl_bgcard" style="display:none">
+        <div class="card" id="fl_bgcard" data-no-stale style="display:none">
           <div class="card-title">Background Image Settings</div>
           <div class="fg-grid">
             <div class="fg-item"><label>Image Width (m)</label><input type="number" id="fl_bgW" value="120" step="5"></div>
@@ -7156,7 +7225,7 @@ function renderFlare(body) {
           </div>
         </div>
         <div class="flare-canvas-wrap" id="fl_wrap"><canvas id="fl_canvas"></canvas></div>
-        <div class="info-bar" style="margin-top:6px" id="fl_hint">&#8635; Drag to rotate &nbsp;|&nbsp; Scroll to zoom &nbsp;|&nbsp; Switch tab for 2D view</div>
+        <div class="info-bar" style="margin-top:6px" id="fl_hint">&#8635; Drag to rotate &nbsp;|&nbsp; Ctrl + scroll or two fingers to zoom &nbsp;|&nbsp; Switch tab for 2D view</div>
         <div style="display:flex;align-items:center;gap:12px;margin:16px 0 6px">
           <div style="font-size:12px;font-weight:700;color:var(--blue);text-transform:uppercase;letter-spacing:.5px" id="fl_noise_lbl">Noise Contour — Plan View</div>
           <div class="tabs" id="fl_ntabs" style="max-width:240px;margin:0;display:none">
@@ -7165,7 +7234,7 @@ function renderFlare(body) {
           </div>
         </div>
         <div class="flare-canvas-wrap" id="fl_wrap2" style="height:460px;background:#0d1117"><canvas id="fl_canvas2"></canvas></div>
-        <div class="info-bar" style="margin-top:6px" id="fl_hint2">Hover for dBA reading &nbsp;|&nbsp; Click to pin marker &nbsp;|&nbsp; Double-click to clear &nbsp;|&nbsp; Drag to pan &nbsp;|&nbsp; Scroll to zoom</div>
+        <div class="info-bar" style="margin-top:6px" id="fl_hint2">Hover for dBA reading &nbsp;|&nbsp; Click to pin marker &nbsp;|&nbsp; Double-click to clear &nbsp;|&nbsp; Drag to pan &nbsp;|&nbsp; Ctrl + scroll or two fingers to zoom</div>
       </div>
     </div>
     <div id="fl_res" style="margin-top:16px"></div>`;
@@ -7176,7 +7245,7 @@ function renderFlare(body) {
         flView='3d';
         $('fl_t1').className='tab-btn active';
         $('fl_t2').className='tab-btn';
-        $('fl_hint').textContent='\u21BB Drag to rotate\u00a0|\u00a0Scroll to zoom\u00a0|\u00a0Switch tab for 2D view';
+        $('fl_hint').textContent='\u21BB Drag to rotate\u00a0|\u00a0Ctrl + scroll or two fingers to zoom\u00a0|\u00a0Switch tab for 2D view';
         $('fl_htabs').style.display='none';
         $('fl_ntabs').style.display='none';
         $('fl_heat_lbl').textContent='Thermal Radiation \u2014 3D View';
@@ -7191,7 +7260,7 @@ function renderFlare(body) {
         if(flareAnim){cancelAnimationFrame(flareAnim);flareAnim=null;}
         $('fl_t2').className='tab-btn active';
         $('fl_t1').className='tab-btn';
-        $('fl_hint').textContent='Drag to pan \u00a0|\u00a0 Scroll to zoom \u00a0|\u00a0 Import a site plan as background overlay';
+        $('fl_hint').textContent='Drag to pan \u00a0|\u00a0 Ctrl + scroll or two fingers to zoom \u00a0|\u00a0 Import a site plan as background overlay';
         $('fl_htabs').style.display='';
         $('fl_ntabs').style.display='';
         $('fl_heat_lbl').textContent = heatSubView==='plan'?'Thermal Radiation \u2014 Plan View':'Thermal Radiation \u2014 Elevation View';
@@ -7265,6 +7334,7 @@ function renderFlare(body) {
         }
     });
     cvs.addEventListener('wheel',e=>{
+        if(!drag&&!e.ctrlKey) return;   // the page scrolls; Ctrl + scroll (a pinch on a touchpad), or scroll while dragging, zooms the drawing
         e.preventDefault();
         if(flView==='3d'){
             camZoom=Math.max(0.3,Math.min(8,camZoom*Math.pow(0.98,e.deltaY>0?3:-3)));
@@ -7283,14 +7353,21 @@ function renderFlare(body) {
     // ── Touch support for fl_canvas (iOS, iPad, Android) ──
     const touchDist=(a,b)=>Math.hypot(b.clientX-a.clientX,b.clientY-a.clientY);
     let cvsPinch=null;
+    // One finger up or down scrolls the page (as anywhere else); sideways it turns or moves the drawing, and the page stays still. Two fingers zoom.
+    let tOwn=null, tX0=0, tY0=0;
+    const touchBegin=t=>{ tOwn=null; tX0=t.clientX; tY0=t.clientY; };
+    const touchOwn=(e,t)=>{
+        if(tOwn===null){ const dx=Math.abs(t.clientX-tX0), dy=Math.abs(t.clientY-tY0); if(dx<4&&dy<4) return false; tOwn=dx>=dy; }
+        if(tOwn&&e.cancelable) e.preventDefault();
+        return tOwn;
+    };
     cvs.addEventListener('touchstart',e=>{
-        e.preventDefault();
-        if(e.touches.length===1){drag=true;mx0=e.touches[0].clientX;my0=e.touches[0].clientY;}
-        else if(e.touches.length>=2){drag=false;cvsPinch=touchDist(e.touches[0],e.touches[1]);}
+        if(e.touches.length===1){drag=true;mx0=e.touches[0].clientX;my0=e.touches[0].clientY;touchBegin(e.touches[0]);}
+        else if(e.touches.length>=2){e.preventDefault();drag=false;cvsPinch=touchDist(e.touches[0],e.touches[1]);}
     },{passive:false});
     cvs.addEventListener('touchmove',e=>{
-        e.preventDefault();
         if(e.touches.length===1&&drag){
+            if(!touchOwn(e,e.touches[0])) return;
             const t=e.touches[0];
             if(flView==='3d'){
                 camTheta-=(t.clientX-mx0)*0.007;
@@ -7303,6 +7380,7 @@ function renderFlare(body) {
                 drawFlare2D();
             }
         } else if(e.touches.length>=2&&cvsPinch){
+            if(e.cancelable) e.preventDefault();
             const d=touchDist(e.touches[0],e.touches[1]);
             const r=d/cvsPinch;
             if(flView==='3d'){
@@ -7377,6 +7455,7 @@ function renderFlare(body) {
         }
     });
     cvs2.addEventListener('wheel',e=>{
+        if(!noiseDrag&&!e.ctrlKey) return;
         e.preventDefault();
         if(flView==='3d'){
             camZoom=Math.max(0.3,Math.min(8,camZoom*Math.pow(0.98,e.deltaY>0?3:-3)));
@@ -7412,9 +7491,8 @@ function renderFlare(body) {
     // ── Touch support for fl_canvas2 ──
     let cvs2Pinch=null, cvs2LastTap=0, cvs2TouchStartX=0, cvs2TouchStartY=0;
     cvs2.addEventListener('touchstart',e=>{
-        e.preventDefault();
         if(e.touches.length===1){
-            noiseDrag=true;
+            noiseDrag=true;touchBegin(e.touches[0]);
             nmx0=e.touches[0].clientX;nmy0=e.touches[0].clientY;
             cvs2TouchStartX=nmx0;cvs2TouchStartY=nmy0;
             // Double-tap detection (clears markers)
@@ -7422,13 +7500,14 @@ function renderFlare(body) {
             if(now-cvs2LastTap<300){noiseMarkers=[];drawNoiseCurrent();cvs2LastTap=0;}
             else cvs2LastTap=now;
         } else if(e.touches.length>=2){
+            e.preventDefault();
             noiseDrag=false;
             cvs2Pinch=touchDist(e.touches[0],e.touches[1]);
         }
     },{passive:false});
     cvs2.addEventListener('touchmove',e=>{
-        e.preventDefault();
         if(e.touches.length===1&&noiseDrag){
+            if(!touchOwn(e,e.touches[0])) return;
             const t=e.touches[0];
             if(flView==='3d'){
                 camTheta-=(t.clientX-nmx0)*0.007;
@@ -7441,6 +7520,7 @@ function renderFlare(body) {
                 noiseSubView==='side'?drawFlareNoiseSide():drawFlareNoise();
             }
         } else if(e.touches.length>=2&&cvs2Pinch){
+            if(e.cancelable) e.preventDefault();
             const d=touchDist(e.touches[0],e.touches[1]);
             const r=d/cvs2Pinch;
             if(flView==='3d'){
@@ -7464,6 +7544,7 @@ function renderFlare(body) {
             // If it was a tap (no significant move) in 2D plan view, drop a marker
             const moved=Math.hypot((e.changedTouches[0]?.clientX||0)-cvs2TouchStartX,
                                    (e.changedTouches[0]?.clientY||0)-cvs2TouchStartY);
+            if(moved<8&&e.cancelable) e.preventDefault();   // a tap is handled here: no mouse click after it (it would pin a second marker)
             if(moved<8 && flView!=='3d' && noiseSubView!=='side' && noiseViewState){
                 const ns=noiseViewState;
                 const rect=cvs2.getBoundingClientRect();
@@ -7761,6 +7842,7 @@ function renderFlare(body) {
     function drawFlare3D(){
         // Bail out if user has switched away from 3D view or left the page —
         // an in-flight rAF callback may still fire after cancelAnimationFrame.
+        if(flareAnim) cancelAnimationFrame(flareAnim);   // called from a drag or an input: one loop only
         if(flView!=='3d') { flareAnim=null; return; }
         const cvs=$('fl_canvas'); if(!cvs){ flareAnim=null; return; }
         const wrap=$('fl_wrap');
@@ -8649,7 +8731,7 @@ function renderFlare(body) {
                 ctx.fillStyle='#e33'; ctx.fill(); ctx.strokeStyle='#fff'; ctx.lineWidth=1.5; ctx.stroke();
                 // Label
                 const lx=px+10, ly=py-8;
-                const label=`#${idx+1}: ${fmt(m.spl,1)} dBA @ ${fmt(m.dist,1)}m`;
+                const label=`#${idx+1}: ${fmt(fp.splAtDist(m.dist),1)} dBA @ ${fmt(m.dist,1)}m`;
                 const tw=ctx.measureText(label).width;
                 ctx.fillStyle='rgba(30,30,30,0.88)';
                 ctx.beginPath(); ctx.roundRect(lx-4,ly-12,tw+12,18,4); ctx.fill();
@@ -9081,10 +9163,17 @@ function renderFlare(body) {
         const lbl=$('fl_clbl').value||('Custom '+lev);
         if(isNaN(lev)||lev<=0)return;
         customThresholds.push({lev,lbl,col:CUSTOM_COLORS[customThresholds.length%CUSTOM_COLORS.length],custom:true});
-        renderCustomRows();
+        levelsChanged();
     };
+    // The tables and drawings follow the list of levels at once; while the tables are out of date (an input was changed) they wait for Calculate.
+    function levelsChanged(){
+        renderCustomRows();
+        const r=$('fl_res');
+        if(!r||!r.firstElementChild) return;          // the page is being filled: its first calculation comes
+        if(r.querySelector('.wts-stale,.val-error')) drawFlare(); else window.calcFlare();
+    }
     window.removeFlareThreshold=function(i){
-        customThresholds.splice(i,1); renderCustomRows();
+        customThresholds.splice(i,1); levelsChanged();
     };
     window.toggleFlareNoise=function(v){ showNoise=v; drawFlare(); };
 
@@ -9304,7 +9393,8 @@ const flareIds=['fl_flow','fl_nhv','fl_mw','fl_eff','fl_H','fl_D','fl_F','fl_tau
         const D    = parseFloat($('fl_D').value)    || 0;
         const Ta_K = ((parseFloat($('fl_Ta').value) || 25) + 273.15);
         const el   = $('fl_V');
-        if (!el || flow <= 0 || D <= 0) return;
+        if (!el) return;
+        if (!(flow > 0) || !(D > 0)) { el.value = ''; return; }   // no velocity without a rate and a tip
         const Q_vol = flow * 1e6 * 0.02832 / 86400 * (Ta_K/288.15);
         const Uj    = Q_vol / (Math.PI * D * D / 4);
         el.value = Uj.toFixed(2);
@@ -9312,6 +9402,15 @@ const flareIds=['fl_flow','fl_nhv','fl_mw','fl_eff','fl_H','fl_D','fl_F','fl_tau
     ['fl_flow','fl_D','fl_Ta'].forEach(id => {
         const el = $(id); if (el) el.addEventListener('input', recomputeUj);
     });
+    // Both drawings show the case of the input fields, like the exit velocity (the 3D view always did, the others waited for Calculate).
+    // The tables are the last calculation: an edit marks them as out of date until Calculate (_markStaleResult).
+    let redrawDue = false;
+    const redraw = () => {
+        if (redrawDue) return;
+        redrawDue = true;
+        requestAnimationFrame(() => { redrawDue = false; const r = $('fl_res'); if (r && r.firstElementChild) drawFlare(); });
+    };
+    flareIds.forEach(id => { const el = $(id); if (el) ['input', 'change'].forEach(t => el.addEventListener(t, redraw)); });
     recomputeUj(); // initial paint before Calculate runs
 
     // Metric companions for the two field-unit inputs (v3.0). fl_flow / fl_nhv stay
@@ -9430,10 +9529,17 @@ function renderPRV(body) {
     $('prvt3').onclick = () => showPRVTab('liquid');
     $('prvt4').onclick = () => showPRVTab('inlet');
 
+    const PRV_IDS = {
+        gas: ['pg_ps','pg_op','pg_pb','pg_t','pg_mw','pg_k','pg_z','pg_w','pg_vtype','pg_rd'],
+        steam: ['ps_ps','ps_op','ps_pb','ps_type','ps_t','ps_w','ps_vtype','ps_rd'],
+        liquid: ['pl_ps','pl_op','pl_pb','pl_q','pl_sg','pl_mu','pl_vtype','pl_cert','pl_rd'],
+        inlet: ['pi_ps','pi_id','pi_len','pi_f','pi_el','pi_gv','pi_rd','pi_w','pi_rho']
+    };
     function renderPRVTab() {
         const b = $('prv_body');
+        if (__tabOpen(b, Object.keys(PRV_IDS).indexOf(prvTab), 'prv_' + prvTab, PRV_IDS[prvTab])) return;
         if (prvTab === 'gas') {
-            b.innerHTML = `
+            __tabDraw(b, 0, 'Gas / Vapor', `
             <div class="cols-2">
               <div>
                 <div class="card"><div class="card-title">Process Conditions</div>
@@ -9479,10 +9585,10 @@ function renderPRV(body) {
                   </table>
                 </div>
               </div>
-            </div>`;
-            loadInputs('prv_gas', ['pg_ps','pg_op','pg_pb','pg_t','pg_mw','pg_k','pg_z','pg_w','pg_vtype','pg_rd']);
+            </div>`);
+            loadInputs('prv_gas', PRV_IDS.gas);
         } else if (prvTab === 'steam') {
-            b.innerHTML = `
+            __tabDraw(b, 1, 'Steam', `
             <div class="cols-2">
               <div>
                 <div class="card"><div class="card-title">Steam Conditions</div>
@@ -9513,10 +9619,10 @@ function renderPRV(body) {
                   <div id="ps_res"></div>
                 </div>
               </div>
-            </div>`;
-            loadInputs('prv_steam', ['ps_ps','ps_op','ps_pb','ps_type','ps_t','ps_w','ps_vtype','ps_rd']);
+            </div>`);
+            loadInputs('prv_steam', PRV_IDS.steam);
         } else if (prvTab === 'liquid') {
-            b.innerHTML = `
+            __tabDraw(b, 2, 'Liquid', `
             <div class="cols-2">
               <div>
                 <div class="card"><div class="card-title">Liquid Conditions</div>
@@ -9555,10 +9661,10 @@ function renderPRV(body) {
                   <div id="pl_res"></div>
                 </div>
               </div>
-            </div>`;
-            loadInputs('prv_liquid', ['pl_ps','pl_op','pl_pb','pl_q','pl_sg','pl_mu','pl_vtype','pl_cert','pl_rd']);
+            </div>`);
+            loadInputs('prv_liquid', PRV_IDS.liquid);
         } else {
-            b.innerHTML = `
+            __tabDraw(b, 3, 'Inlet Line Check', `
             <div class="cols-2">
               <div>
                 <div class="card"><div class="card-title">Inlet Line Pressure Drop Check</div>
@@ -9592,10 +9698,10 @@ function renderPRV(body) {
                   <div id="pi_res" style="margin-top:12px"></div>
                 </div>
               </div>
-            </div>`;
-            loadInputs('prv_inlet', ['pi_ps','pi_id','pi_len','pi_f','pi_el','pi_gv','pi_rd','pi_w','pi_rho']);
+            </div>`);
+            loadInputs('prv_inlet', PRV_IDS.inlet);
         }
-        // The tab body is rebuilt on every tab switch — re-tag the fresh inputs so
+        // A tab is drawn when it is first opened: tag its fresh inputs so that
         // Metric mode keeps its labels/values (the units layer only tags on navigation).
         const U = window.WTS_units;
         if (U && typeof U.applyManifest === 'function') { try { U.applyManifest('prv'); } catch(e) {} }
@@ -9715,7 +9821,7 @@ window.calcPRVgas = function() {
     </div>
     <div class="export-bar"><button class="btn-export" onclick="prvExportPDF('gas')">&#128424; Print Report</button></div>`;
 
-    window._prvLast = {type:'gas', P1, P2, Pcf, isCritical, C, Kd, Kb, Kc, A_in2, orifice, W, M, k, Z, T, Ps, flowNote};
+    window._prvLast = (window._prvBy = window._prvBy || {}).gas = {type:'gas', P1, P2, Pcf, isCritical, C, Kd, Kb, Kc, A_in2, orifice, W, M, k, Z, T, Ps, flowNote};
 };
 
 window.calcPRVsteam = function() {
@@ -9765,7 +9871,7 @@ window.calcPRVsteam = function() {
     </div>
     <div class="export-bar"><button class="btn-export" onclick="prvExportPDF('steam')">&#128424; Print Report</button></div>`;
 
-    window._prvLast = {type:'steam', P1, Kd, Kb, Kc, KSH, KN, A_in2, orifice, W, Ps, stype, T_F};
+    window._prvLast = (window._prvBy = window._prvBy || {}).steam = {type:'steam', P1, Kd, Kb, Kc, KSH, KN, A_in2, orifice, W, Ps, stype, T_F};
 };
 
 window.calcPRVliquid = function() {
@@ -9843,7 +9949,7 @@ window.calcPRVliquid = function() {
     </div>
     <div class="export-bar"><button class="btn-export" onclick="prvExportPDF('liquid')">&#128424; Print Report</button></div>`;
 
-    window._prvLast = {type:'liquid', P1_g, P2_g, Kd, Kw, Kc, Kv, Kp, A_prelim, orifice, Q, Gl, mu, Ps, cert, op};
+    window._prvLast = (window._prvBy = window._prvBy || {}).liquid = {type:'liquid', P1_g, P2_g, Kd, Kw, Kc, Kv, Kp, A_prelim, orifice, Q, Gl, mu, Ps, cert, op};
 };
 
 window.calcPRVinlet = function() {
@@ -9899,10 +10005,11 @@ window.calcPRVinlet = function() {
 };
 
 window.prvExportPDF = function(type) {
-    if (!window._prvLast) return;
-    const r = window._prvLast;
+    const r = (window._prvBy || {})[type];   // the result of its own tab: the tabs stay side by side now
+    if (!r) return;
     const pair = (l,v) => `<div class="pair"><span class="lbl">${l}</span><span class="val">${v}</span></div>`;
-    let content = '<h2>Sizing Inputs & Factors</h2>';
+    const old = _staleWords({ gas:'pg_res', steam:'ps_res', liquid:'pl_res' }[type]);
+    let content = (old ? pair('⚠ Note', old) : '') + '<h2>Sizing Inputs & Factors</h2>';
     if (type==='gas') {
         content += `
             ${pair('Set Pressure', _prvP(r.Ps,true))}
@@ -10241,10 +10348,12 @@ function renderFluid(body){
     <div id="fluid_body"></div>`;
     function showTab(t){fluidTab=t;['flt1','flt2','flt3'].forEach(x=>$(x).className='tab-btn');$(t==='api'?'flt1':t==='bp'?'flt2':'flt3').className='tab-btn active';renderFluidTab();}
     $('flt1').onclick=()=>showTab('api');$('flt2').onclick=()=>showTab('bp');$('flt3').onclick=()=>showTab('shr');
+    const FL_IDS={api:['fp_api','fp_t','fp_sg','fp_api2'],bp:['bp_api','bp_gor','bp_gg','bp_st','bp_sp','bp_rt'],sf:['sf_sp','sf_st','sf_gg','sf_api']};
     function renderFluidTab(){
-        const b=$('fluid_body');
+        const b=$('fluid_body'), k=fluidTab==='shr'?'sf':fluidTab;
+        if(__tabOpen(b,Object.keys(FL_IDS).indexOf(k),'fluid_'+k,FL_IDS[k])) return;
         if(fluidTab==='api'){
-            b.innerHTML=`<div class="cols-2"><div>
+            __tabDraw(b,0,'API Gravity',`<div class="cols-2"><div>
             <div class="card"><div class="card-title">Oil Gravity Conversion</div>
               <div class="fg">
                 <div class="fg-item"><label>Observed API Gravity</label><input type="number" id="fp_api" value="42.8" step="0.1"></div>
@@ -10263,10 +10372,10 @@ function renderFluid(body){
             </div></div><div>
             <div class="card"><div class="card-title">API Correction Method</div>
               <div class="info-bar">Uses API MPMS 11.1 / ASTM D1250 Table 5A (generalized crude oils) to correct an observed glass-hydrometer API gravity and density to standard 60°F conditions, including the hydrometer glass-expansion correction. The VCF shown is the observed-to-60°F volume correction factor.</div>
-            </div></div></div>`;
-            loadInputs('fluid_api',['fp_api','fp_t','fp_sg','fp_api2']);
+            </div></div></div>`);
+            loadInputs('fluid_api',FL_IDS.api);
         } else if(fluidTab==='bp'){
-            b.innerHTML=`<div class="cols-2"><div>
+            __tabDraw(b,1,'Bubble Point',`<div class="cols-2"><div>
             <div class="card"><div class="card-title">Bubble Point Pressure Estimation</div>
               <div class="info-bar">Standing correlation: Pb = 18.2 × [(Rs/γg)^0.83 × 10^(0.00091×T − 0.0125×API) − 1.4]  (psia, T in °F)</div>
               <div class="fg">
@@ -10282,10 +10391,10 @@ function renderFluid(body){
             </div></div><div>
             <div class="card"><div class="card-title">About</div>
               <div class="info-bar">Uses Standing's correlation (1947) to estimate the bubble point pressure for a given oil-gas system at reservoir temperature. The separator gas gravity is first normalised to a 100 psig separator with the Vasquez &amp; Beggs (1980) relation γgs = γg·[1 + 5.912e-5·API·Ts·log10(Ps/114.7)], Ps in psia.</div>
-            </div></div></div>`;
-            loadInputs('fluid_bp',['bp_api','bp_gor','bp_gg','bp_st','bp_sp','bp_rt']);
+            </div></div></div>`);
+            loadInputs('fluid_bp',FL_IDS.bp);
         } else {
-            b.innerHTML=`<div class="cols-2"><div>
+            __tabDraw(b,2,'Shrinkage Factor',`<div class="cols-2"><div>
             <div class="card"><div class="card-title">Shrinkage Factor Estimate</div>
               <div class="fg">
                 <div class="fg-item"><label>Separator Pressure (psig)</label><input type="number" id="sf_sp" value="710"></div>
@@ -10298,10 +10407,10 @@ function renderFluid(body){
             </div></div><div>
             <div class="card"><div class="card-title">About</div>
               <div class="info-bar">Estimates the separator-to-stock-tank oil shrinkage factor (1/Bo at separator conditions). The separator oil is saturated, so its solution GOR follows from Standing's Rs correlation at separator pressure and temperature, and its formation volume factor from Standing's Bo correlation: Bo = 0.9759 + 0.00012·[Rs·(γg/γo)^0.5 + 1.25·T]^1.2.</div>
-            </div></div></div>`;
-            loadInputs('fluid_sf',['sf_sp','sf_st','sf_gg','sf_api']);
+            </div></div></div>`);
+            loadInputs('fluid_sf',FL_IDS.sf);
         }
-        // The tab buttons rebuild the inputs outside a page change, so re-tag them
+        // The tab buttons draw inputs outside a page change, so tag them
         // for the unit layer (else fp_t reverts to an untagged °F field in Metric).
         if(window.WTS_units&&typeof window.WTS_units.applyManifest==='function'){
             try{window.WTS_units.applyManifest('fluid');}catch(e){}
@@ -10777,7 +10886,7 @@ function renderChem(body){
           <table class="dtable" id="ch_tbl" style="margin-top:10px">
             <tr><th>Product</th><th>Name</th><th>Dosage (ppm)</th><th>Injection Rate</th></tr>
           </table>
-          <div style="display:flex;gap:8px;margin-top:10px;align-items:flex-end;flex-wrap:wrap">
+          <div data-no-stale style="display:flex;gap:8px;margin-top:10px;align-items:flex-end;flex-wrap:wrap">
             <div class="fg-item" style="flex:1"><label>Product</label><input type="text" id="ch_prod" value="Antifoam"></div>
             <div class="fg-item" style="flex:1"><label>Dosage (ppm)</label><input type="number" id="ch_ppm" value="1" step="0.1"></div>
             <button class="btn btn-secondary" style="height:36px;margin-bottom:2px" onclick="addChem()">+ Add</button>
@@ -10806,6 +10915,7 @@ function renderChem(body){
 }
 function renderChemTable(){
     const tbl=$('ch_tbl');if(!tbl)return;
+    tbl.classList.remove('wts-stale','rp-skip');
     // Read the flow in canonical BPD even when called outside a calc*
     // context (render / autosave restore) so metric mode is not mis-read.
     const U=window.WTS_units,chq=$('ch_q');
