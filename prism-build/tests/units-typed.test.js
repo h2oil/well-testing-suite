@@ -273,6 +273,7 @@ module.exports = [
       const pi = app.el('prism_well_pi'); if (pi) near(assert, set('prism_well_pi', '300 bara').v, 30000 / 6.89476, 'PRiSM pi psia', 1e-6);
       const h = app.el('prism_well_h'); if (h) near(assert, set('prism_well_h', '10 m').v, 32.80840, 'PRiSM h ft', 1e-6);
       assert.ok(pi && h, 'the PRiSM well fields are there');
+      app.win.PRiSM_gotoStep(2); app.flush(300); assert.ok(app.el('prism_fp_tp'), 'step 2'); near(assert, set('prism_fp_tp', '2 d').v, 48, 'producing time h', 1e-9);
       // no known unit: the number only, the label says which
       open(app, 'chem'); const q = app.el('ch_q'); q.removeAttribute('data-wts-unit-cat'); const was = String(q.value), r = set('ch_q', '100 m3/d');
       assert.ok(/^Type the number only: this field is in BPD\.$/.test(r.s), r.s); assert.strictEqual(String(q.value), was);

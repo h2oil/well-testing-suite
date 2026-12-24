@@ -2553,7 +2553,7 @@
     // Fields without a unit tag whose unit is fixed (their pages calculate in it in both systems): route → id → [category, unit]. '' = the
     // unit is the one in the label (a PRiSM rate is STB/d or Mscf/d with the fluid).
     var ENTRY_FIELDS = {
-        prism: { prism_well_pi: ['pressureA', 'psia'], prism_well_pwf0: ['pressureA', 'psia'], prism_well_tp: ['time', 'h'], prism_well_tShut: ['time', 'h'], prism_well_q: '',
+        prism: { prism_well_pi: ['pressureA', 'psia'], prism_well_pwf0: ['pressureA', 'psia'], prism_well_tp: ['time', 'h'], prism_well_tShut: ['time', 'h'], prism_fp_tp: ['time', 'h'], prism_fp_tshut: ['time', 'h'], prism_well_q: '',
             prism_well_rw: ['length', 'ft'], prism_well_h: ['length', 'ft'], prism_well_mu: ['viscosity', 'cp'], prism_well_ct: ['compressibility', '1/psi'],
             prism_sl_t0: ['time', 'h'], prism_sl_t1: ['time', 'h'], prism_sl_h: ['length', 'ft'], prism_sl_hp: ['length', 'ft'], prism_sl_rw: ['length', 'ft'], prism_sl_xf: ['length', 'ft'],
             prism_skc_hp: ['length', 'ft'], prism_skc_htop: ['length', 'ft'], prism_crop_tstart: ['time', 'h'], prism_crop_tend: ['time', 'h'], prism_clean_tstart: ['time', 'h'], prism_clean_tend: ['time', 'h'] },
