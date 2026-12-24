@@ -1240,7 +1240,7 @@
     }
 
     // ── the start wizards ──────────────────────────────────────────────────────────────────────────────────
-    var A = { path: '', root: null, lay: 'land3', d: {}, tub: 'natflow', size: null, wt: null, bot: '', tpl: '', text: '', fresh: true, err: {}, sk: {} };
+    var A = { path: '', root: null, lay: 'land3', d: {}, tub: 'natflow', size: null, wt: null, bot: '', tpl: '', text: '', cols: {}, okay: '', fresh: true, err: {}, sk: {} };
     var PATHS = [['casing', 'From the casing', 'Pick a casing layout, set the shoe depths, then choose the string inside.'], ['string', 'From the string', 'Tubing size, weight and depth, then a finished completion or bare pipe.'], ['test', 'From a test string', 'A work string with the test tools in place.'],
                  ['describe', 'Describe it', 'Type or paste the well line by line in plain words and watch it take shape.'], ['wp', 'From Well Performance', 'Take the strings of the Well Performance model of this well.'], ['examples', 'Example wells', 'Finished wells to look at or to change into yours.']];
     function _thumb(key, M, w, h) {
@@ -1326,12 +1326,13 @@
         if (A.path === 'examples') return h + '<div class="wsb-cards">' + Object.keys(L.SAMPLES).map(function (k) { var s = L.SAMPLES[k], id = 'x' + k; if (!A.sk[id]) { var m = s.build(); A.sk[id] = m ? _thumb(id, m, 190, 210) : ''; } return '<button type="button" class="wsb-card2" data-act="exload" data-v="' + k + '">' + A.sk[id] + '<b>' + esc(s.name + (s.what ? ' \u2014 ' + s.what : '')) + '</b><span>' + esc(_asked(a, 'exload.' + k) ? 'Press again to replace what is drawn now' : s.desc) + '</span></button>'; }).join('') + '</div>' + (_has(M) ? K().verdict('note', 'An example replaces what is drawn now; issued revisions and assembly records stay. Undo brings it back.') : '') + '</div>';
         if (A.path === 'wp') return h + _wpHtml(a) + '</div>';
         if (A.path === 'describe') {
-            h += '<p class="wsb-hint" style="margin-top:0">One item per line. Depths take a unit, or the unit of the page.</p><div class="wsb-two"><div>' + K().area('s.text', A.text, { rows: 11, aria: 'Description of the well', ph: F.metric() ? '9-5/8" casing to 2400 m\n7" liner from 2300 m to 3100 m\ntubing 3-1/2" to 2900 m\npacker at 2850 m\nnipple 20 m below the packer\nperforate 2960 m to 2975 m' : '9-5/8" casing to 8000 ft\n7" liner from 7700 ft to 10200 ft\ntubing 3-1/2" to 9500 ft\npacker at 9300 ft\nnipple 60 ft below the packer\nperforate 9700 ft to 9750 ft' });
-            var P = _describe(a);
+            h += '<p class="wsb-hint" style="margin-top:0">One item per line. Depths take a unit, or the unit of the page. A casing programme copied from a spreadsheet, one string per line, is read too.</p><div class="wsb-two"><div>' + K().area('s.text', A.text, { rows: 11, aria: 'Description of the well', ph: F.metric() ? '9-5/8" casing to 2400 m\n7" liner from 2300 m to 3100 m\ntubing 3-1/2" to 2900 m\npacker at 2850 m\nnipple 20 m below the packer\nperforate 2960 m to 2975 m' : '9-5/8" casing to 8000 ft\n7" liner from 7700 ft to 10200 ft\ntubing 3-1/2" to 9500 ft\npacker at 9300 ft\nnipple 60 ft below the packer\nperforate 9700 ft to 9750 ft' });
+            var P = _describe(a), pg = P && P.pg, psure = !pg || !pg.doubts.length || A.okay === _okKey(pg);
             if (_has(M)) h += '<div class="wsb-bar" style="margin-top:6px">' + K().tick('s.fresh', A.fresh, 'Start from an empty sheet (Undo brings back what is drawn now)') + '</div>';
-            if (P) h += '<ul class="wsb-pv-l" style="margin-top:8px">' + P.lines.slice(0, 200).map(function (l) { return '<li class="wsb-pv-' + (/^(do|note|ask|error)$/.test(l.kind) ? l.kind : 'note') + '">' + esc(l.text) + '</li>'; }).join('') + '</ul>';
+            if (pg) h += K().prog.html(pg, F, 's', psure);
+            else if (P) h += '<ul class="wsb-pv-l" style="margin-top:8px">' + P.lines.slice(0, 200).map(function (l) { return '<li class="wsb-pv-' + (/^(do|note|ask|error)$/.test(l.kind) ? l.kind : 'note') + '">' + esc(l.text) + '</li>'; }).join('') + '</ul>';
             h += '</div><div>' + (P && P.ok && P.M2 ? _thumb('desc', P.M2, 250, 380) : '<div class="wsb-hint">The drawing appears here once every line can be read.</div>') + '</div></div>';
-            return h + '<div class="wsb-foot">' + ui.btn(_asked(a, 'stgo') ? 'Press again to replace what is drawn' : 'Draw this well', 'stgo', { pri: true, disabled: !(P && P.ok && P.M2) }) + (P && P.ask ? '<span class="wsb-sub">Check the names marked above first.</span>' : '') + '</div></div>';
+            return h + '<div class="wsb-foot">' + ui.btn(_asked(a, 'stgo') ? 'Press again to replace what is drawn' : !psure && P.ok ? K().prog.sure(pg.doubts) : 'Draw this well', 'stgo', { pri: true, disabled: !(P && P.ok && P.M2) }) + (P && P.ask ? '<span class="wsb-sub">Check the names marked above first.</span>' : '') + '</div></div>';
         }
         var steps = '', repl = '', work = A.path === 'test', base = M, one, all;
         if (A.path === 'casing') {
@@ -1370,17 +1371,21 @@
         var C = G.WTS_schem_cmd, M = a.M(), t = String(A.text).trim(), F = a.fmt;
         if (!t) return null;
         if (_has(M) && A.fresh) M = null;
+        // the whole text is a casing programme (docs/V62-PLAN.md section 8): the reader of the paste dialog
+        try { var pg = K().prog.read(t, { W: M, metric: F.metric(), cols: A.cols, fmt: F, ctx: M ? a.ctx() : null }); if (pg) return pg.ok ? Object.assign({}, pg.B, { pg: pg, ask: false }) : { ok: false, M2: null, lines: [], pg: pg, ask: false }; } catch (e) { return null; }
         try { return C.plan(M, t, { metric: F.metric(), sid: M ? a.sid() : null, sel: [], ctx: M ? a.ctx() : null, fmt: F, mode: _mode(M) }); } catch (e) { return null; }
     }
+    function _okKey(pg) { return pg.doubts.map(function (d) { return d.text; }).join('|') + '|' + A.text; }
     function _startPaint(a) { if (A.root) K().morph(A.root, _startHtml(a)); }
     var FS0 = null;
     function FS() {
         if (!FS0) FS0 = K().Fields({
-            typing: function (k, v, el, a) { W.sure = null; if (k === 's.text') { A.text = v; _startPaint(a); } },
+            typing: function (k, v, el, a) { W.sure = null; if (k === 's.text') { A.text = v; A.cols = {}; A.okay = ''; _startPaint(a); } },
             commit: function (k, txt, el, a) {
                 var F = a.fmt, p, f = k.slice(2);
-                W.sure = null;
+                W.sure = null; A.okay = '';
                 if (k === 's.text') A.text = txt;
+                else if (K().readPick(A.cols, k, txt)) return null;
                 else if (k === 's.fresh') A.fresh = !!el.checked;
                 else if (k.indexOf('s.d.') === 0) { A.d[A.lay] = A.d[A.lay] || {}; A.d[A.lay][k.slice(4)] = txt; }
                 else if (k === 's.bot') { p = _parse(F, 'depth', txt, 'Give the depth of the string bottom.'); if (p.bad) return p.bad; A.bot = txt; }
@@ -1419,10 +1424,11 @@
         if (A.path === 'describe') {
             P = _describe(a);
             if (!P || !P.ok || !P.M2) return true;
+            if (P.pg && P.pg.doubts.length && A.okay !== _okKey(P.pg)) { A.okay = _okKey(P.pg); _startPaint(a); return true; }      // what was taken for granted, confirmed first
             if (_has(a.M()) && A.fresh && !_sure(a, 'stgo', _startPaint)) return true;
             if (_has(a.M()) && A.fresh) P = { ok: true, M: _keepRecords(P.M2, a.M()), sel: P.sel, notes: [] };
-            if (!a.commit(P, 'Draw the described well')) return true;
-            A.text = '';
+            if (!a.commit(P, P.label && P.pg ? P.label : 'Draw the described well')) return true;
+            A.text = ''; A.cols = {}; A.okay = '';
         } else {
             r = _startRes(a);
             if (!r.ok) { a.flash(r.error.text, 'error'); return true; }
@@ -1448,7 +1454,7 @@
     X.wellmenu = {
         key: 'wellmenu', order: 10, slot: 'menu:well', title: 'Well',
         html: function () { return SECS.map(function (x) { return _item('wellsec', x[0], x[1]); }).join(''); },
-        bind: function () { K().css(); _css(); _clear(); A.path = ''; A.text = ''; A.d = {}; A.bot = ''; A.size = null; },     // a new page: the drafts of the other one go
+        bind: function () { K().css(); _css(); _clear(); A.path = ''; A.text = ''; A.cols = {}; A.okay = ''; A.d = {}; A.bot = ''; A.size = null; },     // a new page: the drafts of the other one go
         act: function (name, el, a) { if (name !== 'wellsec') return false; _shut(el); a.open('well', { sec: _attr(el, 'data-v') }); return true; }
     };
     X.startmenu = {

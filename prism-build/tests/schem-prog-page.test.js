@@ -1,5 +1,5 @@
-// Release 6.2, lane L3 (docs/V62-PLAN.md section 8.2): a casing programme in the paste dialog of the tally (49-calc-schem-ui-tally.js),
-// through the document: the text goes into the box, the buttons are pressed. The numbers are those of the plan, worked out by hand.
+// Release 6.2, lane L3 (docs/V62-PLAN.md section 8.2): a casing programme in the paste dialog of the tally (49-calc-schem-ui-tally.js) and in Describe it
+// (49-calc-schem-ui-well.js), through the document: the text goes into the box, the buttons are pressed. The numbers are those of the plan, worked out by hand.
 //
 //   PP1  the paste dialog: the reading table, the strings, one press, one Undo; the dialog says how a cement top at the surface is read
 //   PP2  what is asked stands above the button and on it; the first press stores nothing, the second one the whole programme
@@ -7,7 +7,8 @@
 //   PP4  Metric and the decimal comma
 //   PP5  a well with strings: a string that is drawn keeps its numbers, the tubing stays, the strings of another size are added
 //   PP6  a tally is a tally as before
-//   PP7  the table generator through the dialog: nothing is stored wrong in silence, what has to be refused is refused
+//   PP7  the table generator through the dialogs: nothing is stored wrong in silence, what has to be refused is refused
+//   PP8  Describe it: typed lines as before; an empty sheet replaces what is drawn only after its own press
 'use strict';
 
 const env = require('./_schem-env.js');
@@ -33,10 +34,11 @@ const field = (app, k) => Array.from(dlg(app).querySelectorAll('[data-k]')).filt
 const btn = (app, n) => { const b = dlg(app).querySelector('[data-act="' + n + '"]'); return b ? { b, label: b.textContent, off: b.getAttribute('aria-disabled') === 'true' || b.hasAttribute('disabled') } : null; };
 const lines = (app, k) => Array.from(dlg(app).querySelectorAll('.wsb-v' + (k ? '.wsb-v-' + k : ''))).map((x) => x.textContent);
 const cells = (app) => Array.from(dlg(app).querySelectorAll('.wsb-pg tbody tr')).map((r) => Array.from(r.children).map((c) => c.textContent));
-// the way in: {open(text), go: the name of the button}
+// the two ways in: {open(text), go: the name of the button}
 const paste = { go: 'ptgo', open(app, t) { P(app).api().open('tallypaste', {}); app.flush(5); app.input(field(app, 'p.text'), t); app.flush(10); } };
+const describe = { go: 'stgo', open(app, t) { P(app).api().open('start', { path: 'describe' }); app.flush(5); const f = field(app, 's.fresh'); if (f && f.checked) { f.checked = false; app.change(f); app.flush(5); } app.input(field(app, 's.text'), t); app.flush(10); } };
 const press = (app, w) => { app.click(btn(app, w.go).b); app.flush(10); };
-const WAYS = [['paste', paste, 'tally']];      // the third word: the route of the table generator
+const WAYS = [['paste', paste, 'tally'], ['describe', describe, 'describe']];      // the third word: the route of the table generator
 
 module.exports = [
   { name: 'PP1 the paste dialog reads the programme of the plan: the columns, the strings, one press, one Undo', wp: WP, run(app, assert) {
@@ -51,12 +53,12 @@ module.exports = [
     start(app, 'datum rkb 80 ft\nwater depth 300 ft'); paste.open(app, T4); assert.strictEqual(lines(app, 'warn').length, 0, lines(app).join('|')); assert.ok(lines(app, 'note').some((t) => /Cement to surface: the seabed, 380\.00 ft/.test(t))); assert.strictEqual(cells(app)[0][8], 'surface380.00');
     press(app, paste); const s = cas(app); assert.deepStrictEqual(s.map((x) => x.kind), ['surface', 'production', 'liner']); assert.ok(near(s[0].toc_ft, 380)); assert.ok(near(s[2].rows[0].len_ft, 2200)); assert.ok(near(P(app).model().ref.water_ft, 300));
   } },
-  { name: 'PP2 a question stands above the button and on it; the first press stores nothing, the second one the whole programme', wp: WP, run(app, assert) {
+  { name: 'PP2 a question stands above the button and on it; the first press stores nothing, the second one the whole programme, in both ways in', wp: WP, run(app, assert) {
     WAYS.forEach(([w, W]) => {
       start(app, null); W.open(app, T1.replace('12-1/4', '8-1/2')); let b = btn(app, W.go); assert.ok(!b.off && /^The hole and casing sizes are right: correct$/.test(b.label), w + ' ' + b.label); assert.ok(lines(app, 'warn').some((t) => /9-5\/8" casing in a hole of 8-1\/2" \(line 4\)/.test(t)), w);
       press(app, W); assert.strictEqual(cas(app).length, 0, w + ': nothing after the first press'); b = btn(app, W.go); assert.ok(!/: correct$/.test(b.label) && !b.off, b.label); assert.strictEqual(lines(app, 'warn').length, 0); press(app, W); assert.strictEqual(cas(app)[2].hole_in, 8.5, w); assert.strictEqual(cas(app).length, 3);
       // another text after the first press is another question
-      start(app, null); W.open(app, T1.replace('12-1/4', '8-1/2')); press(app, W); app.input(field(app, 'p.text'), T1.replace('12-1/4', '9')); app.flush(10); assert.ok(/: correct$/.test(btn(app, W.go).label), w); press(app, W); assert.strictEqual(cas(app).length, 0, w); press(app, W); assert.strictEqual(cas(app)[2].hole_in, 9, w);
+      start(app, null); W.open(app, T1.replace('12-1/4', '8-1/2')); press(app, W); app.input(field(app, W === paste ? 'p.text' : 's.text'), T1.replace('12-1/4', '9')); app.flush(10); assert.ok(/: correct$/.test(btn(app, W.go).label), w); press(app, W); assert.strictEqual(cas(app).length, 0, w); press(app, W); assert.strictEqual(cas(app)[2].hole_in, 9, w);
       // what the checks of the page call an error in the new well is asked too
       start(app, null); W.open(app, 'String\tOD (in)\tTop (ft)\tShoe (ft)\nSurface\t13-3/8\t0\t2500\nLiner\t7\t7800\t10000'); assert.ok(lines(app, 'warn').some((t) => /gap of 5,300\.00 ft/.test(t)), w); press(app, W); assert.strictEqual(cas(app).length, 0); press(app, W); assert.strictEqual(cas(app).length, 2, w);
     });
@@ -65,7 +67,7 @@ module.exports = [
     WAYS.forEach(([w, W]) => {
       [[T4.replace('7,800\t10,000', '\t10,000'), /Liner 7" \(line 4\): give its top/], [T1.replace('2,500\t0', '2,500\t3,000'), /cement top .* is below the shoe/], [T1 + '\nPacker\t7\t\t\t\t7,900\t', /Line 5 is a tool/]].forEach(([t, re]) => { start(app, null); W.open(app, t); const b = btn(app, W.go); assert.ok(b.off, w + ' ' + b.label); assert.ok(lines(app, 'bad').some((x) => re.test(x)), w + ' ' + lines(app).join('|')); assert.strictEqual(cells(app).length, 0); press(app, W); assert.strictEqual(cas(app).length, 0); });
       // two columns of sizes: Not used, or the right meaning, settles it
-      const pre = 'p'; start(app, null); W.open(app, 'Section\tSize\tCasing\tShoe (ft)\nSurface\t17-1/2"\t13-3/8"\t2500\nProduction\t12-1/4"\t9-5/8"\t8000'); assert.ok(btn(app, W.go).off); app.select(field(app, pre + '.col.2'), 'hole'); app.flush(10); assert.ok(!btn(app, W.go).off, w + ' ' + lines(app).join('|')); while (cas(app).length === 0 && btn(app, W.go)) press(app, W); assert.deepStrictEqual(cas(app).map((s) => [s.pipe.od_in, s.hole_in]), [[13.375, 17.5], [9.625, 12.25]], w);
+      const pre = W === paste ? 'p' : 's'; start(app, null); W.open(app, 'Section\tSize\tCasing\tShoe (ft)\nSurface\t17-1/2"\t13-3/8"\t2500\nProduction\t12-1/4"\t9-5/8"\t8000'); assert.ok(btn(app, W.go).off); app.select(field(app, pre + '.col.2'), 'hole'); app.flush(10); assert.ok(!btn(app, W.go).off, w + ' ' + lines(app).join('|')); while (cas(app).length === 0 && btn(app, W.go)) press(app, W); assert.deepStrictEqual(cas(app).map((s) => [s.pipe.od_in, s.hole_in]), [[13.375, 17.5], [9.625, 12.25]], w);
       // no unit: the unit of the page, asked; metres chosen for the columns
       const u = 'String\tOD (in)\tShoe\nSurface\t13-3/8\t762\nProduction\t9-5/8\t2438.4'; start(app, null); W.open(app, u); assert.ok(/^Depths are in feet: correct$/.test(btn(app, W.go).label), btn(app, W.go).label); app.select(field(app, pre + '.cu.3'), 'm'); app.flush(10); assert.ok(!/: correct$/.test(btn(app, W.go).label)); press(app, W); assert.deepStrictEqual(cas(app).map((s) => Math.round(bot(s) * 1e6) / 1e6), [2500, 8000], w);
     });
@@ -93,7 +95,7 @@ module.exports = [
     start(app, '9-5/8" 47 lb/ft casing to 8000 ft'); paste.open(app, 'Item\tOD (in)\tLength (ft)\nTubing 3-1/2" 9.3#\t3.5\t6200\nLanding nipple\t4.5\t1.4'); assert.strictEqual(field(app, 'p.mode').value, 'new'); assert.ok(field(app, 'p.order')); assert.strictEqual(btn(app, 'ptgo').label, 'Make the string'); press(app, paste); assert.strictEqual(P(app).state().view, 'tally'); assert.ok(near(bot(plain(P(app).model()).strings.filter((s) => s.role === 'tubing')[0]), 6201.4));
     start(app, null); paste.open(app, 'Item\tOD (in)\tWeight (lb/ft)\tLength (ft)\nCasing\t9.625\t47\t2400\nFloat shoe\t9.625\t\t1.5'); assert.strictEqual(field(app, 'p.mode').value, 'newcas'); press(app, paste); assert.strictEqual(cas(app).length, 1);
   } },
-  { name: 'PP7 seeded programmes through the dialog: stored as the text says, asked or refused; what nobody can read for certain is refused', wp: WP, run(app, assert) {
+  { name: 'PP7 seeded programmes through both dialogs: stored as the text says, asked or refused; what nobody can read for certain is refused', wp: WP, run(app, assert) {
     const G = require('./_schem-gen-tables.js'), n = {}; let plainN = 0, right = 0;
     [[{}, 60], [{ heads: true }, 15], [{ noTop: true }, 15], [{ lostTop: true }, 20], [{ swap: true }, 20], [{ drawn: true }, 20], [{ ref: 'land' }, 20], [{ ref: 'sea' }, 20]].forEach(([o, k], f) => { for (let s = 0; s < k; s++) {
       const c = G.make(910001 + 1000 * f + s, Object.assign({ kind: 'prog', route: WAYS[s % WAYS.length][2] }, o)), r = G.judge(app, c), what = 'seed ' + c.seed + ' ' + JSON.stringify(o) + ' ' + r.outcome + '\n' + c.text + '\n' + r.lines.map((l) => l.kind + ': ' + l.text).join('\n') + JSON.stringify(r.diffs.slice(0, 3));
@@ -102,5 +104,10 @@ module.exports = [
     assert.ok(right >= 0.9 * plainN && plainN > 90, right + ' of ' + plainN + ' ' + JSON.stringify(n));
     // the same through the document
     for (let s = 920001; s < 920009; s++) { const o = { kind: 'prog', route: WAYS[s % WAYS.length][2] }, a = G.judge(app, G.make(s, o)), b = G.judge(app, G.make(s, o), { page: true }); assert.deepStrictEqual([b.outcome, b.diffs.map((d) => [d.topic, d.tier, d.stored])], [a.outcome, a.diffs.map((d) => [d.topic, d.tier, d.stored])], 'seed ' + s); }
+  } },
+  { name: 'PP8 Describe it: typed lines go their old way; with a programme on an empty sheet the drawn well goes only after its own press', wp: WP, run(app, assert) {
+    const have = '13-3/8" 61 lb/ft J55 surface casing to 2400 ft\ntubing 3-1/2" to 7000 ft';
+    start(app, have); describe.open(app, T1); const f = field(app, 's.fresh'); f.checked = true; app.change(f); app.flush(10); assert.strictEqual(cells(app).length, 3, 'an empty sheet has no string of that size'); assert.strictEqual(btn(app, 'stgo').label, 'Draw this well'); press(app, describe); assert.strictEqual(cas(app).length, 1); assert.ok(/Press again to replace/.test(btn(app, 'stgo').label)); press(app, describe); assert.deepStrictEqual(cas(app).map(say), W1); assert.strictEqual(plain(P(app).model()).strings.length, 3);
+    start(app, null); describe.open(app, '9-5/8" casing to 8000 ft\n7" liner from 7700 ft to 10200 ft'); assert.ok(dlg(app).querySelector('.wsb-pv-l') && !dlg(app).querySelector('.wsb-pg')); press(app, describe); assert.deepStrictEqual(cas(app).map((s) => s.kind), ['production', 'liner']);
   } },
 ];
