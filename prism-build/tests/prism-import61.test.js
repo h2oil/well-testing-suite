@@ -173,4 +173,33 @@ module.exports = [
       load(app, lines('Pressure (cubit)', () => 5)); assert.ok(/waits/.test(W.PRiSM_importPending())); W.PRiSM_commitDataset(app.toWin({ t: [1, 2, 3], p: [1, 2, 3], q: null, name: 'Other' }), app.toWin({ source: 'file' })); assert.strictEqual(W.PRiSM_importPending(), '');
     },
   },
+  {
+    name: 'PI9 the hold on Analyse comes back with a reload and with a project, also before the Data tab is opened; another record or the picked unit takes it off (review of 6.1, C60B-1, GUI61-R1)',
+    wp: WP,
+    async run(app, assert, ctx) {
+      const lines = (h, f) => 'Time (h),' + h + '\n' + Array.from({ length: 30 }, (_, i) => (0.1 * (i + 1)).toFixed(1) + ',' + f(0.1 * (i + 1))).join('\n') + '\n';
+      openData(app); load(app, lines('Pressure (psia)', (t) => (3000 + 10 * Math.log(t)).toFixed(3))); load(app, lines('Pressure (furlong)', (t) => (100 + 0.5 * Math.log(t)).toFixed(3)));
+      app.flush(1500); await app.flushAsync(500);
+      const P = JSON.parse(JSON.stringify(app.win.WTS_project.payload())), p0 = app.win.PRiSM_dataset.p[0];
+      const held = async (a, m) => {
+        const W = a.win; assert.ok(/waits for its unit.*"Pasted data", 30 points/.test(W.PRiSM_importPending()), m + ': ' + W.PRiSM_importPending());
+        assert.ok(/waits for its unit/.test(a.el('prism_rail').textContent), m + ' rail');
+        let r = null; const p = W.PRiSM_analyse(a.toWin({ engine: 'fallback' })).then((x) => { r = x; }, (e) => { r = { ok: false, error: e.message }; }); for (let i = 0; i < 400 && !r; i++) { a.flush(50); await Promise.resolve(); } await p;
+        assert.ok(!r.ok && /waits for its unit/.test(r.error), m + ' ' + JSON.stringify(r && r.error)); assert.ok(!W.PRiSM_getLastFit());
+      };
+      for (const visit of [false, true]) {
+        const c = ctx.loadApp ? ctx.loadApp() : require('./_harness.js').loadApp({ fromSources: true }); await c.flushAsync(200);
+        c.win.WTS_project.loadFromObject(c.toWin(P)); await c.flushAsync(500); c.openPRiSM(); c.flush(100);
+        if (visit) { c.win.PRiSM.setTab(1); c.flush(50); assert.ok(/record in use is still the one before, "Pasted data"/.test(msg(c)), msg(c)); }
+        assert.strictEqual(c.win.PRiSM_dataset.p[0], p0); await held(c, 'project, Data tab ' + visit);
+        if (visit) { pick(c, 'prism_unit_pressure', 'bar'); assert.strictEqual(c.win.PRiSM_importPending(), ''); assert.ok(c.win.PRiSM_dataset.p[0] !== p0); assert.ok(!/"ask"/.test(c.win.localStorage.getItem('wts_prism_units'))); }
+        else { c.win.PRiSM_commitDataset(c.toWin({ t: [1, 2, 3], p: [1, 2, 3], q: null, name: 'Other' }), c.toWin({ source: 'modbus' })); assert.strictEqual(c.win.PRiSM_importPending(), ''); }
+      }
+      // a reload: the record before comes back from the device store with the source 'restored'
+      const b = app.reload(); await b.flushAsync(300); b.openPRiSM(); b.flush(100); b.win.PRiSM.setTab(1); b.flush(50);
+      if (!b.win.PRiSM_dataset) b.win.PRiSM_commitDataset(b.toWin(P.modules && P.modules.prism_dataset ? P.modules.prism_dataset : { t: [1, 2], p: [p0, 2], q: null, name: 'Pasted data' }), b.toWin({ source: 'restored' })); b.flush(50);
+      assert.ok(/record in use is still the one before/.test(msg(b)), msg(b)); await held(b, 'reload');
+      b.el('prism_data_clear').onclick(); assert.strictEqual(b.win.PRiSM_importPending(), '');
+    },
+  },
 ];

@@ -869,7 +869,7 @@
         return '<span style="color:var(--yellow);">' + _askKeys(st).map(function (k) {
             var x = st.unknown[k];
             return 'The heading "' + _escapeHTML(String(x.hd).slice(0, 40)) + '" gives no unit that is known here ("' + _escapeHTML(String(x.text).slice(0, 24)) + '").';
-        }).join(' ') + (W.PRiSM_importPending && W.PRiSM_importPending() && st.askOver.ds ? ' The record in use is still the one before, "' + _escapeHTML(String(st.askOver.ds.name || 'loaded data').slice(0, 60)) + '".' : '') + ' Pick ' + _askKeys(st).map(function (k) { return UNIT_KEYS[k][2]; }).join(', ') + ' under Units: the data is used after that. If the unit is not in the list, convert the column first or set it to ignore.</span>';
+        }).join(' ') + (W.PRiSM_importPending && W.PRiSM_importPending() && W.PRiSM_dataset ? ' The record in use is still the one before, "' + _escapeHTML(String(W.PRiSM_dataset.name || 'loaded data').slice(0, 60)) + '".' : '') + ' Pick ' + _askKeys(st).map(function (k) { return UNIT_KEYS[k][2]; }).join(', ') + ' under Units: the data is used after that. If the unit is not in the list, convert the column first or set it to ignore.</span>';
     }
 
     // FNV-1a 32-bit.
@@ -1133,6 +1133,10 @@
         var ls = _ls();
         try { var o = ls ? JSON.parse(ls.getItem('wts_prism_units') || 'null') : null; return !!(o && o.u61 && o.hash === _fnv(String(text || ''))); } catch (e) { return false; }
     }
+    // The mark of a text that was loaded and still waits for its unit. It stands beside the text, so it comes back with a reload, a well switch
+    // and a project; any new record takes it off.
+    function _textNoteGet() { var ls = _ls(); try { var o = ls ? JSON.parse(ls.getItem('wts_prism_units') || 'null') : null; return o && typeof o === 'object' ? o : null; } catch (e) { return null; } }
+    function _markAsk(on) { var o = _textNoteGet(); if (!o || !!o.ask === !!on) return; if (on) o.ask = 1; else delete o.ask; _textNote(o); }
     function _nameForText(text) {
         var st = _getState();
         var h = _fnv(String(text || ''));
@@ -1232,7 +1236,13 @@
     // A dataset committed from elsewhere (e.g. a DFIT demo) refreshes the Load Data card's active-dataset line; this tab's
     // own commits set their message after the commit, so theirs wins.
     if (typeof W.addEventListener === 'function') {
-        W.addEventListener('prism:dataset-loaded', function () { if (_byId('prism_data_msg')) _setMsg(_activeStatusHTML()); });
+        // views of the record in use, and that record coming back after a reload: a file that waits for its unit still waits
+        var KEEP_ASK = { restored: 1, crop: 1, tide: 1, 'tide-correction': 1, 'tide-reset': 1, deconvolution: 1, 'deconvolution-restore': 1, filter: 1, period: 1 };
+        W.addEventListener('prism:dataset-loaded', function (e) {
+            if (!KEEP_ASK[String((e && e.detail && e.detail.source) || '')]) _markAsk(false);
+            if (_byId('prism_data_msg')) _setMsg(_askKeys(_getState()).length && W.PRiSM_importPending() ? _askHTML(_getState()) : _activeStatusHTML());
+        });
+        W.addEventListener('prism:dataset-cleared', function () { _markAsk(false); });
     }
 
 
@@ -1634,7 +1644,7 @@
         _paintAll();
         if (_askKeys(st).length) {      // 6.1: nothing becomes the active dataset before the unit is known
             st.lastApplied = null; st.sheetOpen = st.source === 'workbook';
-            st.askOver = { ds: W.PRiSM_dataset || null };
+            st.askOver = { ds: W.PRiSM_dataset || null }; if (!useSheet) _markAsk(true);
             _renderPreview();
             _setMsg(_askHTML(st));
             if (typeof W.PRiSM_renderRail === 'function') { try { W.PRiSM_renderRail(); } catch (e) { /* ignore */ } }
@@ -1716,9 +1726,9 @@
     function _keptHTML(st) { var n = st.keptNote; return n ? ' <span style="color:var(--text2);">' + _escapeHTML(n) + '</span>' : ''; }
     // the reason while a loaded file waits for its unit and the record of before is still the active one, else ''
     W.PRiSM_importPending = function PRiSM_importPending() {
-        var st = _getState();
-        if (!_askKeys(st).length || !st.askOver || st.askOver.ds !== (W.PRiSM_dataset || null)) return '';
-        return 'The file loaded last waits for its unit (step \u2460, Units)' + (st.askOver.ds ? ': the record still in use is the one before, "' + String(st.askOver.ds.name || 'loaded data').slice(0, 60) + '", ' + (st.askOver.ds.t || []).length + ' points.' : '.');
+        var st = _getState(), ds = W.PRiSM_dataset || null, o = _textNoteGet();
+        if (!(o && o.ask) && !(_askKeys(st).length && st.askOver && st.askOver.ds === ds)) return '';
+        return 'The file loaded last waits for its unit (step \u2460, Units)' + (ds ? ': the record still in use is the one before, "' + String(ds.name || 'loaded data').slice(0, 60) + '", ' + (ds.t || []).length + ' points.' : '.');
     };
 
     function _keepSheet(st, ds) {
