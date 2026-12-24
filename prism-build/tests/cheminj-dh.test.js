@@ -201,4 +201,14 @@ module.exports = [
       app.win.WTS_units.setSystem('imperial'); app.flush(20); assert.near(Number(app.el('cj_dhlen_1').value), 7000, 0.01);
     },
   },
+  {
+    name: 'CJDH10 A downhole line without a value gives the report rows of 6.0; the second press keeps the words of the first; the limit of the gradient in Metric (review of 6.1, C60-2, GUI61-4, N4)', wp: WP,
+    run(app, assert) {
+      const inputs = () => JSON.stringify(J(app.win.collectPageReport(app.el('pgBody'), { charts: false }).inputs)), S = app.win.WTS_schem, press = (a) => app.click(app.findAll('#cj_line_1 [data-cj-take="' + a + '"]')[0]);
+      open(app); fill(app, 1, { pt: 'dh' }); assert.ok(shown(app, 'cj_dhsi_1')); assert.ok(!/Fluid in the tubing/.test(inputs()), 'no row more than 6.0'); fill(app, 1, { dhcol: 7000 }); assert.ok(/Fluid in the tubing at shut-in/.test(inputs()), 'asked for once a value stands there'); fill(app, 1, { dhcol: '' }); assert.ok(!/Fluid in the tubing/.test(inputs()));
+      const M = J(app.win.WTS_schem_lib.SAMPLES.a1.build()), r = S.op.addInner(M, { in: M.strings.find((s) => s.role === 'tubing').id, kind: 'work', inject: { set_psi: 1500 }, pipe: { kind: 'ct', od_in: 0.25, id_in: 0.152 }, top_ft: 0, bot_ft: 7000, name: 'DHCI' }); assert.ok(r.ok && S.store.write(r.M, { reason: 'test' }).ok);
+      press('list'); press('vertical'); assert.match(txt(app.el('cj_dhtake_1')), /^Taken from DHCI: line length 7,000 ft, bore 0\.152 in, valve setting 1,500 psi, column 7,000 ft\. It passes the safety valve .*cannot close on it\. The well was said to be vertical/);
+      app.win.WTS_units.setSystem('metric'); app.flush(20); fill(app, 1, { dhsi: 'grad', dhsg: 13.8 }); assert.match(txt(app.el('cj_res')), /must be between 0\.45 and 13\.5 kPa\/m/);
+    },
+  }
 ];

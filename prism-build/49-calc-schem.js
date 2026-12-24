@@ -1122,7 +1122,7 @@
     }
     // for a string inside the tubing: its end, a nipple, and taking it out again; never a production packer or a sleeve
     function _innerChips(s, at) {
-        var n = s.name.charAt(0).toLowerCase() + s.name.slice(1), say = _canInner();
+        var n = s.inject && !/^Injection string(?: \d+)?$/.test(s.name) ? s.name : s.name.charAt(0).toLowerCase() + s.name.slice(1), say = _canInner();
         return (say ? [n + ' to ' + at(0.95)] : []).concat(s.kind === 'work' ? [] : ['add landing nipple at ' + at(0.8)], say ? ['pull the ' + n] : []);
     }
     function _kpi(label, value) { return '<div class="kpi wsb-kpi"><div class="kpi-l">' + esc(label) + '</div><div class="kpi-v">' + esc(value) + '</div></div>'; }
@@ -1648,14 +1648,14 @@
     // ── the build checklist (side): what a finished schematic has, and the next step ──
     function _steps(M) {
         var S = _S(), F = _F(), m = F.metric(), cs = _checks(M) || [], strs = (M && M.strings) || [], cas = strs.filter(function (s) { return s.role === 'casing' && s.rows.length; }), inn = strs.filter(function (s) { return s.role === 'tubing' && s.rows.length; });
-        var tools = 0, nom = [], blank = cs.filter(function (c) { return c.code === 'ROW_NO_SIZE'; }), open = cs.filter(function (c) { return !c.ignored && c.sev !== 'note'; }), ends = inn.every(function (s) { return typeof S.endAssembly !== 'function' || S.endAssembly(s) > 0; });
+        var tools = 0, nom = [], blank = cs.filter(function (c) { return c.code === 'ROW_NO_SIZE'; }), open = cs.filter(function (c) { return !c.ignored && c.sev !== 'note'; }), bare = inn.filter(function (s) { return !s.inject && !(typeof S.endAssembly !== 'function' || S.endAssembly(s) > 0); })[0], ends = !bare;      // an injection string ends in its valve
         strs.forEach(function (s) { s.rows.forEach(function (r) { if (s.role === 'tubing' && !_isPipe(r.kind)) tools++; if (r.lenNom) nom.push(r.id); }); });
-        var bot = inn.length ? S.depths(M, _ctx()).byString[inn[0].id].bot : null, at = function (fr) { var v = Math.round(F.dv(bot * fr, 'length') / 10) * 10; return v + (m ? ' m' : ' ft'); };
+        var bot = inn.length ? S.depths(M, _ctx()).byString[inn[0].id].bot : null, endAt = inn.length ? (bare && bare !== inn[0] ? S.depths(M, _ctx()).byString[bare.id].bot : bot) : null, at = function (fr) { var v = Math.round(F.dv(bot * fr, 'length') / 10) * 10; return v + (m ? ' m' : ' ft'); };
         return [
             { ok: cas.length > 0, t: 'Casing strings with their shoes', b: 'Casing layouts', act: 'start', v: 'casing' },
             { ok: inn.length > 0, t: 'The tubing or test string', b: 'Add a string', act: 'addstr', v: 'tubing' },
             { ok: tools > 0, t: 'Equipment in the string', b: 'Type the first item', act: 'fill', v: bot ? 'packer at ' + at(0.9) : 'packer at ' },
-            { ok: inn.length > 0 && ends, t: 'An end on every inner string (entry guide, shoe or plug)', b: 'Type it', act: 'fill', v: bot ? 'wireline entry guide at ' + Math.round(F.dv(bot, 'length') * 100) / 100 + (m ? ' m' : ' ft') : '' },
+            { ok: inn.length > 0 && ends, t: 'An end on every inner string (entry guide, shoe or plug)', b: 'Type it', act: 'fill', v: bot ? 'wireline entry guide at ' + Math.round(F.dv(endAt, 'length') * 100) / 100 + (m ? ' m' : ' ft') + (bare && bare !== inn[0] ? ' on string ' + (strs.indexOf(bare) + 1) : '') : '' },
             { ok: !!(M && (M.perfs.length || M.openHole)), t: 'Perforations or open hole', b: 'Type them', act: 'fill', v: 'perforate ' },
             { ok: strs.length > 0 && !nom.length, t: 'Real lengths' + (nom.length ? ': ' + _plural(nom.length, 'is still a placeholder', 'are still placeholders') : ''), b: 'Show the first', act: 'goto', id: nom[0] },
             { ok: strs.length > 0 && !blank.length, t: 'Diameters' + (blank.length ? ': ' + _plural(blank.length, 'row has', 'rows have') + ' none' : ''), b: 'Show the first', act: 'goto', id: blank.length ? blank[0].at.rowId : '' },

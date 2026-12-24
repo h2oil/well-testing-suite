@@ -173,8 +173,8 @@ module.exports = [
       assert.deepStrictEqual(Object.keys(r[0]).sort(), ['remark', 't', 'whp_psig']); assert.strictEqual(r[0].t, 1.5); near(assert, r[0].whp_psig, 1015.264, 0.001, 'bar'); assert.strictEqual(r[0].remark, 'steady, ok');
       W.WTS_units.setSystem('imperial'); app.flush(10);
       // units on a second line, a date and a clock column, thousands commas; a row that cannot be read stays out and stays in the box
-      clear(); go('Date\tTime\tWHP\tChoke\tBS&W\n\t\tpsia\tmm\t%\n01/12/2026\t08:00\t1,014.696\t9.525\t2\n01/12/2026\t09:30\tn/a\t9.525\t2\n01/12/2026\t10:00\t1,114.696\t—\t\n');
-      assert.ok(/row 2 \(WHP "n\/a" is not a number\)/.test(app.el('tl_pv').textContent), app.el('tl_pv').textContent);
+      clear(); go('Date\tTime\tWHP\tChoke\tBS&W\n\t\tpsia\tmm\t%\n01/12/2026\t08:00\t1,014.696\t9.525\t2\n01/12/2026\t09:30\tlow\t9.525\t2\n01/12/2026\t10:00\t1,114.696\t—\t\n');
+      assert.ok(/row 2 \(WHP "low" is not a number\)/.test(app.el('tl_pv').textContent), app.el('tl_pv').textContent);
       r = store(); assert.strictEqual(r.length, 2); assert.deepStrictEqual(r.map((x) => [x.t, x.clock]), [[0, '2026-12-01T08:00'], [2, '2026-12-01T10:00']]);
       near(assert, r[0].whp_psig, 1000, 1e-9, 'psia'); near(assert, r[0].choke_64, 24, 1e-9, 'mm'); assert.strictEqual(r[1].choke_64, undefined);
       assert.ok(/09:30/.test(app.el('tl_paste').value) && !/08:00/.test(app.el('tl_paste').value), 'the refused row is left in the box');
@@ -282,4 +282,13 @@ module.exports = [
       assert.strictEqual(app.errors.length, 0, app.errors.map((x) => x.message).join('; '));
     },
   },
+  {
+    name: 'TH4 n/a, na and # N/A are an empty cell, with and without headings; other text in a number cell leaves the row in the box with its reason (review of 6.1, C60-4, GUI61-8)',
+    wp: WP,
+    run(app, assert) {
+      open(app); app.win.confirm = () => true; const go = (t) => { app.click('tl_clear'); app.flush(5); app.input('tl_paste', t); app.click('tl_paste_go'); app.flush(5); };
+      go('1\t\t\t\t24\tn/a\n2\t\t\t\t24\t1500\n3\t\t\t\t24\tlow\n'); const r = stored(app); assert.strictEqual(r.length, 2, msg(app)); assert.strictEqual(r[0].t, 1); assert.strictEqual(r[0].choke_64, 24); assert.ok(!('whp_psig' in r[0])); assert.strictEqual(r[1].whp_psig, 1500); assert.ok(/row 3 \(WHP "low" is not a number\)/.test(msg(app)), msg(app));
+      go('Time (h)\tWHP (psig)\n1\tN/A\n2\t1500\n'); assert.ok(/check the preview above/.test(msg(app)), msg(app)); app.click('tl_pv_ok'); app.flush(5); assert.deepStrictEqual(stored(app).map((x) => [x.t, x.whp_psig || null]), [[1, null], [2, 1500]]);
+    },
+  }
 ];

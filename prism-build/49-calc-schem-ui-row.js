@@ -524,7 +524,10 @@
             var P = { kind: row.kind }; ['od_in', 'id_in', 'wt_ppf', 'jt_ft', 'grade', 'conn'].forEach(function (k) { P[k] = row[k] == null ? null : row[k]; });
             var up = S.op.updateString(M, sid, { pipe: P }, o); a.commit(up.ok ? { ok: true, M: up.M, sel: ids, notes: up.notes } : up, 'Set the pipe of ' + I.s.name);
         }
-        else if (name === 'rowloads') G.WTS_nav('integrity');
+        else if (name === 'rowloads') {      // tab ④, where the coiled tubing check stands (review of 6.1, GUI61-5)
+            G.WTS_nav('integrity');
+            var ip = G.WTS_integrity_page; if (ip && typeof ip.show === 'function') ip.show(4, 'wct');
+        }
         else if (name === 'rowline') { if (L) { L.openPane(a, 'line'); } }
         else if (name === 'rowjclear') { var c = S.op.updateRow(M, sid, row.id, { lens_ft: null }, o); a.commit(c, 'Forget the measured joints of ' + row.name); }
         else if (name === 'rowjoints') _joints(a, el, I);

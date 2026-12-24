@@ -228,9 +228,11 @@
     }
 
     // ── result ──
+    // a factor that is just missed is not shown as the design factor: three decimals, rounded down (review of 6.1, N3)
+    function _sf(c) { var t = _fmt(c.sf, 2); return c.sf < c.df && t === _fmt(c.df, 2) ? _fmt(Math.floor(c.sf * 1e3) / 1e3, 3) : t; }
     var SYM = { ok: '✓', warn: '⚠', needsRating: '⚠', fail: '✗' }, COL = { ok: 'var(--green)', warn: 'var(--yellow)', needsRating: 'var(--yellow)', fail: 'var(--red)' };
     var KN = { tension: 'Tension on the pipe body', triaxial: 'Von Mises, with bending', burst: 'Burst', collapse: 'Collapse' };
-    function _row(l, v) { return '<div class="rrow"><span class="rl">' + _esc(l) + '</span><span class="rv">' + _esc(v) + '</span></div>'; }
+    function _row(l, v) { return '<div class="rrow" style="gap:12px"><span class="rl">' + _esc(l) + '</span><span class="rv">' + _esc(v) + '</span></div>'; }
     function _v(k, t) { return '<div class="wp-v" style="color:' + COL[k] + '">' + SYM[k] + ' ' + _esc(String(t).slice(0, 285)) + '</div>'; }
     function _opts(M) {
         var w = (M && M.well) || {}, deep = 0; (Array.isArray(w.strings) ? w.strings : []).forEach(function (s) { if (s && +s.botMd > deep) deep = +s.botMd; });
@@ -255,7 +257,7 @@
         h += _row(r.use === 'job' ? 'Axial force at the top of the pipe in the well' : 'Axial force at the hang-off', f(r.surface.Fa) + ' (effective ' + f(r.surface.Feff) + ')') + _row('Von Mises stress there', p(r.surface.vme));
         ['tension', 'triaxial', 'burst', 'collapse'].forEach(function (k) {
             var c = r.checks[k], open = c.verdict === 'needsRating';
-            h += _row(KN[k], open ? '⚠ collapse rating needed' : c.sf === null ? 'no load' : SYM[c.verdict] + ' SF ' + _fmt(c.sf, 2) + ' against ' + _fmt(c.df, 2) + ' at ' + ft(c.md) + ' MD' + by[c.state]);
+            h += _row(KN[k], open ? '⚠ collapse rating needed' : c.sf === null ? 'no load' : SYM[c.verdict] + ' SF ' + _sf(c) + ' against ' + _fmt(c.df, 2) + ' at ' + ft(c.md) + ' MD' + by[c.state]);
         });
         if (r.pull) h += _row('Pull left', r.pull.left === null ? 'none: the pressure alone is over the von Mises limit' : (r.pull.left < 0 ? 'none: over the limit by ' + f(-r.pull.left) : f(r.pull.left)) + ' (at ' + ft(r.pull.md) + ' MD' + by[r.pull.state] + ')');
         h += _row('Stretch against its unloaded length, without temperature', _u(r.stretch_in, 'lengthSmall', 'in', 1, 0));
@@ -281,5 +283,6 @@
     }
     function reset() { ST.pick = ST.ask = null; ST.msg = ''; }
 
-    X.wct = { tab: 4, tabHtml: tabHtml, render: render, act: act, change: change, notes: notes, csv: csv, reset: reset };
+    function open() { ST.open = true; _paint(_rec(_model())); return _byId('ig_ct_card'); }
+    X.wct = { open: open, tab: 4, tabHtml: tabHtml, render: render, act: act, change: change, notes: notes, csv: csv, reset: reset };
 })();

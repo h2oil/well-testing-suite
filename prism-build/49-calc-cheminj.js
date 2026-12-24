@@ -2015,19 +2015,21 @@
             TAKE[n] = { id: x.id, sig: ask };
             say(_esc(x.name) + ' replaces what is typed: ' + _esc(repl.map(function (f) { return f[1] + ' ' + _takeTxt(now[f[0]], f) + ' by ' + _takeTxt(val[f[0]], f); }).join(', ')) + '. ' + _takeBtn('fill', x.id, 'Replace')); return;
         }
-        var last = null;
+        var last = null, first = act === 'vertical' && prev && prev.said ? prev.said : { list: [], more: '' }, more = '';      // the second press adds to what the first one said (review of 6.1, GUI61-4)
         _canon(function () { put.forEach(function (f) { var e = _pgById('cj_' + f[0] + '_' + n); if (e) { e.value = String(_r6(val[f[0]])); last = e; } }); });
-        h = put.length ? 'Taken from ' + _esc(x.name) + ': ' + _esc(put.map(function (f) { return f[1] + ' ' + _takeTxt(val[f[0]], f); }).join(', ')) + '. ' : 'Nothing could be taken from ' + _esc(x.name) + '. ';
+        var list = first.list.concat(put.map(function (f) { return f[1] + ' ' + _takeTxt(val[f[0]], f); }));
+        h = list.length ? 'Taken from ' + _esc(x.name) + ': ' + _esc(list.join(', ')) + '. ' : 'Nothing could be taken from ' + _esc(x.name) + '. ';
         if (act !== 'vertical') {
-            if (hung) h += _esc('The ' + (x.how === 'inside' ? 'string' : 'line') + ' starts at ' + ft(x.top_ft) + ': the line above it is not drawn. Enter the total length and the smallest bore. ');
-            else if (!_fin(x.id_in)) h += 'Its bore is not known in the schematic: enter it. ';
-            if (!_fin(x.set_psi)) h += 'Its valve setting is not known in the schematic: enter it. ';
-            if (x.through && x.through.length) h += _esc('It passes the safety valve (' + x.through.join(', ') + '): the valve cannot close on it. ');
-        } else h += 'The well was said to be vertical to this depth. ';
+            if (hung) more += _esc('The ' + (x.how === 'inside' ? 'string' : 'line') + ' starts at ' + ft(x.top_ft) + ': the line above it is not drawn. Enter the total length and the smallest bore. ');
+            else if (!_fin(x.id_in)) more += 'Its bore is not known in the schematic: enter it. ';
+            if (!_fin(x.set_psi)) more += 'Its valve setting is not known in the schematic: enter it. ';
+            if (x.through && x.through.length) more += _esc('It passes the safety valve (' + x.through.join(', ') + '): the valve cannot close on it. ');
+            h += more;
+        } else h += first.more + 'The well was said to be vertical to this depth. ';
         if (act !== 'vertical' && !_fin(x.column_ft)) {
             // the field values after this fill are what the next press refers to
             var after = _canon(function () { var o = {}; TAKE_F.forEach(function (f) { var t = _sv('cj_' + f[0] + '_' + n); o[f[0]] = t.trim() === '' ? null : Number(t); }); return o; });
-            TAKE[n] = { id: x.id, sig: JSON.stringify([x, after]) };
+            TAKE[n] = { id: x.id, sig: JSON.stringify([x, after]), said: { list: list, more: more } };
             var c = x.md_ft - x.head_ft;
             h += _esc('The schematic has no survey. Is the well vertical to this depth?' + (after.dhcol !== null && Math.abs(after.dhcol - c) > 0.05 ? ' This replaces the typed column ' + ft(after.dhcol) + '.' : '')) + ' ' + _takeBtn('vertical', x.id, 'Yes, vertical: column ' + ft(c)) +
                 'If not, enter the vertical height. ';
@@ -2219,6 +2221,7 @@
         if (P) { tok[P.kind] = 1; if (P.kind === 'plunger') tok[P.setting === 'spm' ? 'pneu' : 'elecplunger'] = 1; }
         return tok;
     }
+    var DHK = ['dhcol', 'dhlen', 'dhid', 'dhpf', 'dhpm', 'dhsi', 'dhsg', 'dhsp', 'dhtc', 'dhcv'];
     function _applyVisibility() {
         var L = _lib(), root = _pgById('cj_root');
         if (!L || !root) return;
@@ -2236,6 +2239,8 @@
             _each(card.querySelectorAll('[data-k]'), function (w) {
                 _show(w, String(w.getAttribute('data-k')).split(' ').some(function (k) { return !!tok[k]; }));
             });
+            // while no downhole field is filled the empty select is no row of the report, as in release 6.0 (review of 6.1, C60-2)
+            var si = _wrapOf('cj_dhsi_' + n); if (si && si.classList) si.classList.toggle('rp-skip', DHK.every(function (k) { return _sv('cj_' + k + '_' + n).trim() === ''; }));
             _show(_pgById('cj_advbox_' + n), _checked('cj_adv_' + n));
             var dl = _pgById('cj_dose_' + n), lab = dl && dl.closest ? dl.closest('.fg-item').querySelector('label') : null;
             if (lab) lab.textContent = _doseLabel(_sv('cj_basis_' + n));
@@ -2808,8 +2813,10 @@
         if (id && lab && rg && /must be between/.test(msg)) {
             var cat = rg.cat, imp = cat && _hasCat(cat) ? G.WTS_units.CATEGORIES[cat].imperial.label : '';
             var lo = _dv(rg.r[0], cat), hi = _dv(rg.r[1], cat);
-            var dp = function (v) { return Math.abs(v) < 10 && v % 1 ? 2 : 0; };
-            return (rg.line ? 'Line ' + rg.line + ': ' : '') + lab + ' must be between ' + _nf(lo, dp(lo)) + ' and ' + _qv(rg.r[1], cat, dp(rg.r[1]), imp, dp(hi)) + '.';
+            var dp = function (v) { return Math.abs(v) < 10 && v % 1 ? 2 : 0; }, dhi = dp(hi);
+            // a small converted limit with a fraction (13.57 kPa/m): one more digit, never rounded up (review of 6.1, N4)
+            if (hi !== rg.r[1] && Math.abs(hi) < 100 && hi % 1) { dhi = Math.abs(hi) < 10 ? 2 : 1; var cut = Math.floor(hi * Math.pow(10, dhi) + 1e-9) / Math.pow(10, dhi); if (cut < hi) rg = Object.assign({}, rg, { r: [rg.r[0], rg.r[1] * cut / hi] }); }
+            return (rg.line ? 'Line ' + rg.line + ': ' : '') + lab + ' must be between ' + _nf(lo, dp(lo)) + ' and ' + _qv(rg.r[1], cat, dp(rg.r[1]), imp, dhi) + '.';
         }
         if (id && lab && /^Enter a value for /.test(msg)) return 'Enter a value for ' + _low1(_bare(lab)) + '.';
         return msg;

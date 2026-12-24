@@ -603,6 +603,14 @@
             if (p) { if (on) p.removeAttribute('hidden'); else p.setAttribute('hidden', ''); if (p.style) p.style.display = on ? '' : 'none'; }
         });
     }
+    // for a link from another page: a tab, with the card of an extension opened and in view
+    G.WTS_integrity_page.show = function (n, key) {
+        if (!_byId('ig_tab_' + n)) return false;
+        _setTab(n);
+        var x = key ? G.WTS_integrity_ext[key] : null, c = x && typeof x.open === 'function' ? x.open() : null;
+        try { if (c && typeof c.scrollIntoView === 'function') c.scrollIntoView({ block: 'start' }); } catch (e) { /* a convenience */ }
+        return true;
+    };
     function _tag(root) {
         var U = _U(); if (!U || typeof U.tagInput !== 'function' || !root || !root.querySelectorAll) return;
         Array.prototype.forEach.call(root.querySelectorAll('[data-ig-cat]'), function (el) { U.tagInput(el.id, el.getAttribute('data-ig-cat')); });

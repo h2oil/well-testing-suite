@@ -126,4 +126,10 @@ module.exports = [
     pick(app, 'cmp-from', L); pick(app, 'cmp-to', ''); click(app, q(app, V + '[data-act="sh-compare"]')); assert.ok(q(app, V + '.wsh-cmpl').textContent.includes('Revision ' + L + ' compared with the drawing now'), q(app, V + '.wsh-cmpl').textContent); assert.ok(!q(app, V + '.wsh-pages b')); click(app, q(app, V + '[data-act="sh-cmpback"]'));
     p.load(W.WTS_schem_lib.SAMPLES.d4.build(), 't'); assert.ok(!/compared with/.test(pages()) && cmp().style.display === 'none', 'another well'); assert.ok(app.findAll(V + '.wsh-cmp select').every((e) => !e.id && e.closest('[data-no-persist]')));
   } },
+  { name: 'CP7 a sized line without a name is listed by kind, size and end; a line of 6.0 as before (review of 6.1, GUI61-7)', wp: 'WSB-CMP', opts: false, run(app, assert) {
+    const E = mk(), S = E.S, SH = E.win.WTS_schem_sheet; let M = issue(E, model(E, 'a1'), 'A', C1); const t = tub(M), row = t.rows[4].id, say = (N, f, to) => E.win.WTS_schem_compare.diff(N, { from: f, to, client: C1 }).items.map((i) => SH.changeText(i, E.F));
+    const N = ok(S.op.addLine(M, { kind: 'chem', sid: t.id, toRow: row, od_in: 0.25, id_in: 0.152, set_psi: 900 })); assert.deepStrictEqual(plain(say(N, 'A', null)), ['Added chemical injection line 1/4" to 7,444.00 ft']);
+    const B = issue(E, N, 'B', C1); assert.deepStrictEqual(plain(say(B, 'B', 'A')), ['Removed chemical injection line 1/4" to 7,444.00 ft']);
+    assert.deepStrictEqual(plain(say(ok(S.op.addLine(M, { kind: 'chem', sid: t.id, toRow: row })), 'A', null)), ['Added line']);
+  } }
 ];

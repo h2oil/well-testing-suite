@@ -439,6 +439,10 @@
                 if (Math.abs(a.top - b.top) > 0.005) i.was_ft = a.top; if (Math.abs(a.bot - b.bot) > 0.005) i.wasBot_ft = a.bot;
                 var so = O.strings.filter(function (y) { return y.id === i.id; })[0], sn = N.strings.filter(function (y) { return y.id === i.id; })[0]; i.more = bare(so, { rows: 1, top_ft: 1 }) !== bare(sn, { rows: 1, top_ft: 1 });
             }
+            if (i.type === 'line' && !i.name) {      // a line with a size or a valve setting (6.1) and no name of its own: its kind, size and end (review of 6.1, GUI61-7)
+                var W = i.change === 'removed' ? O : N, l = _arr(W.lines).filter(function (y) { return y.id === i.id; })[0], lp = l && (_fin(l.od_in) || _fin(l.id_in) || _fin(l.set_psi)) && S.linePath ? S.linePath(W, l.id) : null;
+                if (lp) i = Object.assign({}, i, { line: { kind: l.kind, od_in: _fin(l.od_in) ? l.od_in : null, end_ft: lp.end_ft } });
+            }
             out.push(i);
         });
         return out;
@@ -457,8 +461,10 @@
             if (_fin(i.wasBot_ft)) w.push('bottom moved from ' + dp(i.wasBot_ft) + ' to ' + dp(i.bot_ft));
             if (w.length) return cap(nm || T) + ' ' + w.join(', ') + (i.more ? ', and other details changed' : '');
         }
+        if (i.line) return cap(i.change) + ' ' + (LINE_SAY[i.line.kind] || T) + (_fin(i.line.od_in) ? ' ' + F.sizeName(i.line.od_in) : '') + (_fin(i.line.end_ft) ? ' to ' + dp(i.line.end_ft) : '');
         return cap(i.change) + ' ' + T + (nm ? ' ' + nm : '') + (_fin(i.top_ft) ? ' at ' + dp(i.top_ft) : '');
     }
+    var LINE_SAY = { hyd: 'hydraulic control line', elec: 'electric cable', fibre: 'fibre-optic line', chem: 'chemical injection line' };
     var CHANGE_TYPE = { string: 'string', row: 'row', perf: 'perforation', plug: 'plug', line: 'line', form: 'formation', survey: 'survey', ref: 'depth reference', hole: 'open hole', mark: 'reference depths', surface: 'surface equipment', doc: 'title block or notes', ignore: 'dismissed checks', client: 'client and well details:' };
     var CHANGE_BARE = { survey: 1, ref: 1, hole: 1, mark: 1, surface: 1, doc: 1, ignore: 1 };
     // the revision of the drawing in words, the one wording of the sheet, the results, the reports and the workbook → {rev, n, short, text}

@@ -473,7 +473,7 @@
     function _takers(kind) { var L = _L(); return Object.keys(L.ENTRIES).map(function (k) { return L.ENTRIES[k]; }).filter(function (e) { return e.endOfLine === kind; }).map(function (e) { return e.name.toLowerCase(); }); }
     function _kindName(k) { return (LK.filter(function (x) { return x[0] === k; })[0] || ['', 'line'])[1]; }
     // the size of a line and the opening pressure of its injection valve (release 6.1): the fields the engine keeps, the setting for a chemical line only
-    function _lineNum(l) { return _S().INJECT !== 1 ? [] : [['od_in', 'OD', 'bore'], ['id_in', 'ID', 'bore']].concat(l.kind === 'chem' || _fin(l.set_psi) ? [['set_psi', 'Injection valve opens at', 'psi']] : []); }
+    function _lineNum(l) { return _S().INJECT !== 1 ? [] : [['od_in', 'OD', 'bore'], ['id_in', 'ID', 'bore']].concat(l.kind === 'chem' || _fin(l.set_psi) ? [['set_psi', 'Valve opens at', 'psi']] : []); }
     function _linesHtml(a) {
         var S = _S(), F = a.fmt, ui = a.ui, M = a.M() || S.blank(), h, n = W.neu.lines = W.neu.lines || { kind: 'hyd', side: 'L', clamp: 'cross', ch: '1' }, ends = _ends(M, n.kind, null);
         h = '<p class="wsb-hint" style="margin-top:0">Lines run from the top of the string to the tool they serve. A packer or hanger they pass needs a feed-through.</p>';

@@ -105,4 +105,7 @@ module.exports = [
     set(app, { f1: 16000 }); assert.match(row(app, 'Free length'), /^no number\. Still to enter: second pull, measured stretch/); set(app, { f2: 21000, st: 30 }); assert.match(row(app, 'Free length'), /^8,099 ft$/); assert.ok(row(app, 'Weight at the injector'));
     set(app, { f1: '', f2: '', st: '' }); assert.strictEqual(rec(app).test, null); assert.ok(!/NaN|undefined|null/.test(txt(app.el('ig_ct_box'))));
   } },
+  { name: 'CTU10 a factor that is just missed is not shown as the design factor (review of 6.1, N3)', wp: WP, run(app, assert) {
+    seed(app); open(app); act(app, 'wct-open'); set(app, Object.assign({}, FULL, { grade: '', yp: 34470 })); assert.match(row(app, 'Tension on the pipe body'), /^✗ SF 1\.299 against 1\.3 /);
+  } }
 ];
