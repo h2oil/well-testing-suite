@@ -8,6 +8,9 @@
 //   INZ4  drawing sheet: no depth and no unit is ever cut, a name wraps or shortens at a word, on every paper for every example, ft and m
 //   INZ5  drawing sheet: H-8 on A4 portrait and C-3 on A4 landscape end without a sheet of notes only; every table row is still there
 //   INZ6  drawing sheet: the legend row of a string inside the tubing also where a well has no rock, line, perforation or barrier
+//   INZ8  release 6.1: an injection string and a line with a size on the sheet, in the CSV and in the workbook, ft and m; never a job string or a way of the flow; the
+//         smallest bore without the injection string; "or less" for a no-go nipple without its bore
+//   INZ9  every well without them: sheets, CSV and workbook as in release 6.0 (hash of the texts, made once with the files of 939d766)
 //   INZ7  assembly records: the figure steps aside and rows become cards before a column would stand past the edge
 'use strict';
 const fs = require('fs');
@@ -104,5 +107,38 @@ module.exports = [
     const card = 13;                                    // items and make-up stand in a card of the record (review: 13 px past the pane at 1,131 px, nothing from 1,144 px)
     const room = (w) => w - 327;                        // page width less the sidebar, the page padding and the frame of the records (1,280 px gives 953 px)
     assert.ok(room(recs + 1) >= min('recs') + 1, 'records: ' + min('recs')); assert.ok(room(items + 1) - card >= Math.max(min('items'), min('conns')), 'items: ' + min('items') + ', make-up: ' + min('conns')); assert.ok(room(fig + 1) - 179 >= min('items') + 4, 'the figure beside the items');
+  } },
+  { name: 'INZ8 an injection string and a line with a size on the sheet, in the CSV and in the workbook', wp: WP, opts: false, run(app, assert) {
+    for (const metric of [false, true]) {
+      const E = eng({ metric }), S = E.S, IO = E.win.WTS_schem_io; let M = S.normalize(E.L.SAMPLES.a1.build()).M; assert.strictEqual(IO.injected(M), false);
+      let r = S.op.addInner(M, { in: T, kind: 'work', inject: { set_psi: 1500 }, pipe: { kind: 'ct', od_in: 0.25, id_in: 0.152 }, top_ft: 0, bot_ft: 7000, hang: null, equip: false, name: 'DHCI' }); assert.ok(r.ok); const J = r.M, only = plain(J); M = J;
+      r = S.op.addLine(M, { kind: 'chem', sid: T, toRow: M.strings.find((x) => x.id === T).rows.find((x) => x.kind === 'nipple').id, od_in: 0.375, id_in: 0.277, set_psi: 2000, name: 'Chem 2' }); assert.ok(r.ok); M = r.M; assert.strictEqual(IO.injected(M), true);
+      const od = metric ? '6.35' : '0.25', id = metric ? '3.861' : '0.152', set = metric ? /10,342 kPa/ : /1,500 psi/, end = metric ? '2,133.60' : '7,000.00', t = texts(sheet(E, M)), all = t.join('\n');
+      ['Injection string DHCI \u2014 inside Tubing', 'String tally \u2014 DHCI, injection string inside Tubing', 'Injection string', 'Injection valve opens at'].forEach((x) => assert.ok(t.includes(x), x)); assert.ok(set.test(all) && t.includes(od) && t.includes(id) && t.includes(end), 'sizes and end depth');
+      assert.ok(t.some((x) => (metric ? /^OD 9\.5\d* mm, ID 7\.0\d* mm, valve opens at 13,790 kPa$/ : /^OD 0\.375 in, ID 0\.277 in, valve opens at 2,000 psi$/).test(x)), 'the strapped line: ' + t.filter((x) => /valve opens/.test(x)));
+      assert.ok(!/\bjob\b|Flow area in the string|Flow area between the strings|Coiled tubing \(/i.test(all), 'no job string, no way of the flow');
+      const i = t.findIndex((x) => /^Smallest ID without/.test(x)); assert.ok(i > 0 && t[i + 1] === E.F.dia(2.992), t.slice(i, i + 2).join('|')); assert.ok(t.includes((metric ? '3.861 mm' : '0.152 in') + ' (DHCI)'), 'not rounded up: 3.9 mm is wider than the bore'); assert.ok(!metric || !/3\.9 mm|\b6\.[34] mm/.test(all)); { const j = JSON.stringify(IO.book(M, null, { fmt: E.F })); assert.ok(j.includes('DHCI, row 1) against Tubing: OD ' + (metric ? '6.35 mm' : '0.25 in')), 'the sentence of the fit in the workbook'); }
+      const dv = metric ? 25.4 : 1, bk = plain(IO.book(M, null, { fmt: E.F })), tab = (n) => bk.sheets.filter((x) => x.name === n)[0].rows.map((q) => q.map((c) => (c && typeof c === 'object' ? c.v : c))), H = tab('Tally')[0], row = tab('Tally').filter((q) => q[0] === 'DHCI')[0], col = (h, x) => h.findIndex((c) => c.indexOf(x) === 0);
+      assert.strictEqual(row[col(H, 'String is')], 'Injection string'); assert.ok(Math.abs(row[col(H, 'Injection valve opens at')] - 1500 * (metric ? 6.89476 : 1)) < 0.01 && Math.abs(row[4] - 0.25 * dv) < 1e-9 && Math.abs(row[5] - 0.152 * dv) < 1e-9);
+      const LH = tab('Lines')[0], l = tab('Lines').filter((q) => q[0] === 'Chem 2')[0]; assert.ok(Math.abs(l[col(LH, 'OD')] - 0.375 * dv) < 1e-9 && Math.abs(l[col(LH, 'ID')] - 0.277 * dv) < 1e-9 && l[col(LH, 'Injection valve')] > 0); assert.ok(tab('Lines').filter((q) => q[0] !== 'Chem 2')[1].slice(col(LH, 'OD')).every((c) => c == null), 'a line without a size stays blank');
+      const info = tab('Information'); { const c = bk.sheets.find((x) => x.name === 'Information').rows.find((q) => q[0] === 'Smallest entered ID')[1]; assert.ok(c.s === 'dp3' && Math.abs(c.v - 0.152 * dv) < 1e-9, JSON.stringify(c)); } assert.ok(info.some((q) => q[0] === 'Smallest entered ID without the injection string' && Math.abs(q[1] - 2.992 * dv) < 1e-9)); assert.ok(info.some((q) => q[0] === 'Injection string DHCI \u2014 inside Tubing') && !/\bjob\b|Flow area in the string/i.test(JSON.stringify(info)));
+      const c = IO.csv(M, null, { fmt: E.F }).trim().split('\r\n').map((x) => x.split(',')), n = c[0].length; assert.ok(c.filter((q) => q[0] === 'DHCI')[0].slice(-2).join() === 'Injection string,' + (metric ? '10342' : '1500')); const cl = c[c.length - 1]; assert.strictEqual(cl.length, n); assert.deepStrictEqual([cl[3], cl[4], cl[5], cl[n - 2], cl[n - 1]], ['Chem 2', metric ? '9.525' : '0.375', metric ? '7.036' : '0.277', 'Line strapped outside', metric ? '13790' : '2000']);
+      assert.ok(!/Line strapped/.test(IO.csv(only, null, { fmt: E.F })));
+      // no size and no setting: asked for, not left out; a no-go nipple with a seal bore only is an upper limit, and it is said
+      const B = plain(J), b = B.strings.find((x) => x.inject); b.inject.set_psi = null; delete b.rows[0].id_in; b.pipe.id_in = null; const bt = texts(sheet(E, B)); assert.ok(bt.filter((x) => x === 'not entered').length >= 2);
+      const N = plain(S.normalize(E.L.SAMPLES.a1.build()).M), k = N.strings.find((x) => x.id === T).rows.find((x) => x.kind === 'nipple'); k.kind = 'nogo'; k.sealBore_in = 2.75; delete k.id_in; const nt = texts(sheet(E, N)).join(' ');
+      assert.ok(nt.includes(E.F.dia(2.75) + ' or less') && /can be less than/.test(nt), 'the sheet'); assert.ok(/can be less than/.test(JSON.stringify(IO.book(N, null, { fmt: E.F }))), 'the workbook');
+    }
+  } },
+  { name: 'INZ9 wells without the shapes of release 6.1: sheets, CSV and workbook as in release 6.0', wp: WP, opts: false, run(app, assert) {
+    const want = { imperial: 'cc9d1fdaacf8ecfa183684f4b165b1510727e3507b6817ad12497d5ae1e26303', metric: 'a97418672f9dd4c23fef952fb778d381a35e7353c36ebf4d44df58e1c0e6e358' };
+    Object.keys(want).forEach((sys) => {
+      const E = eng({ metric: sys === 'metric' }), S = E.S, X = E.win.WTS_schem_io, L = [], im = I.models(E), h = require('crypto').createHash('sha256');
+      Object.keys(E.L.SAMPLES).forEach((k) => L.push(S.normalize(E.L.SAMPLES[k].build()).M)); Object.keys(im).forEach((k) => L.push(S.normalize(im[k]).M));
+      const A = S.normalize(E.L.SAMPLES.a1.build()).M; L.push(S.op.addLine(A, { kind: 'chem', sid: T, toRow: A.strings.find((s) => s.id === T).rows[6].id, name: 'Chemical line' }).M);      // a chemical line without a size
+      assert.strictEqual(L.length, 21);
+      L.forEach((M) => { const x = S.ctxOf(M, {}); [{ views: 'both' }, { views: 'simple', paper: 'A3', land: true }].forEach((o) => sheet(E, M, o).sheets.forEach((s) => h.update(s.svg))); h.update(X.csv(M, x, { fmt: E.win.WTS_schem_fmt }) + JSON.stringify(X.book(M, x, { fmt: E.win.WTS_schem_fmt, date: '2026-12-22' }))); });
+      assert.strictEqual(h.digest('hex'), want[sys], sys);
+    });
   } },
 ];

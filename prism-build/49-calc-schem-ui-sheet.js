@@ -15,6 +15,8 @@
 //   WTS_schem_ext.sheet      + exportAs(kind, api) → bool      kind: pdf | print | png | drawing | copy | workbook | csv | file | open — the
 //     one entry for the menu, the view's buttons and a typed command ("export pdf", "print"); it must be called inside the press or key
 //     event (the print window and the clipboard ask for it). options(api) → what the sheet engine is given
+//     While a comparison of two revisions is shown (Revisions, Show; WTS_schem_compare, release 6.1), Save PDF, Print and PNG of this view save the comparison;
+//     the File menu and a typed command always save the drawing sheets
 //   Both modules step aside (no tab, no menu entries) while WTS_schem.FEATURES.sheet is false (plan D12); this file switches it on.
 // ════════════════════════════════════════════════════════════════════
 (function () {
@@ -28,7 +30,8 @@
     // draft: the revision being filled in (kept over every repaint), seen: the model it belongs to; note: the last export message, shown
     // again beside the button that was pressed (at: 'bar' or a sheet number)
     // session only: the zoom of the preview, the last build (for the same model and settings), a running export
-    var V = { zoom: 'fit', sig: null, M: null, R: null, busy: false, names: true, draft: {}, seen: null, note: null, at: null };
+    var V = { zoom: 'fit', sig: null, M: null, R: null, busy: false, names: true, draft: {}, seen: null, note: null, at: null, cmp: null, cmpSel: {}, cmpR: null };
+    // cmp: the comparison that is shown {from, to} or null; cmpSel: what its two lists say (kept over every repaint); cmpR: its last build
     var PART_NAMES = [['rows', 'String tally'], ['casing', 'Casing programme'], ['lines', 'Lines and cables'], ['rock', 'Formations and rock'], ['notes', 'Notes'], ['checks', 'Open checks']];
     var DOC = [['title', 'Title', 80], ['no', 'Drawing number', 40], ['status', 'Status', 40], ['by', 'Drawn by', 40], ['chk', 'Checked by', 40], ['app', 'Approved by', 40]];
 
@@ -57,6 +60,30 @@
         return R;
     }
     function _name(api, kind, ext, n) { var M = api.M(), r = M.revs[M.revs.length - 1]; return G.WTS_schem_io.fileName(kind, ext, { well: _client().well || M.doc.title, rev: r ? r.rev + (G.WTS_schem_sheet.changes(M, _client()).n ? '-changed' : '') : '', n: n }); }
+
+    // ── the comparison of two revisions (release 6.1) ───────────────────────────────────────────────────────────
+    function _canCompare() { return !!(G.WTS_schem_compare && G.WTS_schem_sheet.parts); }
+    function _cmpSel(M) {
+        var L = G.WTS_schem_compare.choices(M), kept = L.filter(function (r) { return r.copy; }), from = V.cmpSel['cmp-from'], to = V.cmpSel['cmp-to'], has = function (v) { return L.some(function (r) { return r.rev === v; }); };
+        return { from: has(from) ? from : ((kept[kept.length - 1] || L[L.length - 1] || {}).rev || ''), to: has(to) ? to : '' };
+    }
+    function _buildCmp(api) {
+        var M = api.M(), o = options(api), sig = JSON.stringify([V.cmp, o.views, o.client, o.date, api.fmt.metric(), api.fmt.dc()]), Q = V.cmpR;
+        if (Q && Q.M === M && Q.sig === sig) return Q.R;
+        var R; try { R = G.WTS_schem_compare.sheet(M, Object.assign(o, { from: V.cmp.from, to: V.cmp.to, uid: 'wsbc-' })); } catch (e) { if (typeof console !== 'undefined' && console.error) console.error('[schem compare]', e); R = { ok: false, text: 'The comparison could not be drawn. The stored schematic is unchanged.' }; }
+        V.cmpR = { M: M, sig: sig, R: R };
+        return R;
+    }
+    function _cmpHtml(api) {
+        var ui = api.ui, L = G.WTS_schem_compare.choices(api.M()).slice().reverse(), opt = L.map(function (r) { return [r.rev, r.rev + (r.date ? ', ' + r.date : '') + (r.copy ? '' : ' (no copy kept)')]; });
+        return '<div class="wsh-bar">' + _select(ui, 'Compare revision', 'cmp-from', opt, '') + _select(ui, 'with', 'cmp-to', [['', 'the drawing now']].concat(opt), '') + '<span class="wsb-grp">' + ui.btn('Show', 'sh-compare', { aria: 'Show the comparison', title: 'Before and after side by side with a numbered list of the changes' }) + '</span><span class="wsh-say" data-at="cmp"></span></div>';
+    }
+    function _cmpList(api, R) {
+        var ui = api.ui, F = api.fmt, D = R && R.ok ? R.diff : null, li = function (i, k) { return '<li value="' + (k + 1) + '">' + ui.esc(G.WTS_schem_sheet.changeText(i, F)) + '</li>'; };
+        if (!D) return '';
+        return '<div class="wsb-cap">' + ui.esc(G.WTS_schem_compare.title(D) + ': ' + (D.n ? F.fmt(D.n, 0, 0) + (D.n === 1 ? ' change.' : ' changes.') : 'no change.') + (D.say.length ? ' ' + D.say.join(' ') : '')) + '</div>' +
+            (D.n ? '<ol class="wsh-c">' + D.items.slice(0, 12).map(li).join('') + '</ol>' : '') + (D.items.length > 12 ? '<details class="wsh-more"><summary>Show all: ' + F.fmt(D.items.length - 12, 0, 0) + ' more</summary><ol class="wsh-c">' + D.items.slice(12).map(function (i, k) { return li(i, k + 12); }).join('') + '</ol></details>' : '');
+    }
 
     // ── exports ─────────────────────────────────────────────────────────────────────────────────────────────
     var ACC = { pdf: [{ description: 'PDF document', accept: { 'application/pdf': ['.pdf'] } }], png: [{ description: 'PNG picture', accept: { 'image/png': ['.png'] } }], zip: [{ description: 'ZIP file', accept: { 'application/zip': ['.zip'] } }],
@@ -96,8 +123,8 @@
         return { svg: M.view.mode === 'true' ? r.svg : G.WTS_schem_sheet.rulerBreaks(r, M, api.ctx(), o), w: r.width, h: r.height };
     }
     function _dataUrl(blob) { return new Promise(function (ok, no) { var r = new G.FileReader(); r.onload = function () { ok(String(r.result)); }; r.onerror = function () { no(new Error('The picture could not be read.')); }; r.readAsDataURL(blob); }); }
-    function _print(api, R) {
-        var html = G.WTS_schem_sheet.print(R, _name(api, 'sheets', '')), w = null, d = document;
+    function _print(api, R, name) {
+        var html = G.WTS_schem_sheet.print(R, name), w = null, d = document;
         try { w = G.open('', '_blank', 'width=960,height=800'); } catch (e) { w = null; }
         if (w && w.document) {
             w.document.open(); w.document.write(html); w.document.close();
@@ -117,28 +144,32 @@
         return { n: n, gone: gone };
     }
     function _picWord(api, n) { return n === 1 ? 'The picture of an assembly record is' : 'The ' + api.fmt.fmt(n, 0, 0) + ' pictures of the assembly records are'; }
+    // the words of a sheet for the PDF; a sheet they cannot be read from is saved as the picture alone, the export never fails for them
+    function _words(s) { try { return G.WTS_schem_io.textRuns(s.svg); } catch (e) { return null; } }
     function exportAs(kind, api, arg) {
-        var IO = G.WTS_schem_io, SH = G.WTS_schem_sheet, M = api.M(), R, at = V.at;
+        var IO = G.WTS_schem_io, SH = G.WTS_schem_sheet, M = api.M(), R, at = V.at, cmp = at != null && V.cmp;       // the buttons of the view save what the view shows
+        // the name of a file: a comparison says which two states
+        function nm(k, ext, n) { return cmp ? IO.fileName('comparison-' + cmp.from + '-to-' + (cmp.to === null ? 'now' : cmp.to), ext, { well: R && R.ok ? R.well : _client().well || M.doc.title, n: n }) : _name(api, k, ext, n); }
         V.at = null;
         if (!_on()) return false;
         if (kind === 'open') { _pick(api); return true; }
         if (!_drawn(M)) { api.flash('There is nothing to export yet: start a schematic first.', 'info'); return false; }
-        if (kind === 'pdf' || kind === 'print' || kind === 'png') { R = _build(api); if (!R.ok) { _say(api, at, R.text, 'error'); return false; } }
-        if (kind === 'print') { if (G.isIOSApp === true) return exportAs('pdf', api); _print(api, R); return true; }
+        if (kind === 'pdf' || kind === 'print' || kind === 'png') { R = cmp ? _buildCmp(api) : _build(api); if (!R.ok) { _say(api, at, R.text, 'error'); return false; } }
+        if (kind === 'print') { if (G.isIOSApp === true) { if (cmp) V.at = at; return exportAs('pdf', api); } _print(api, R, nm('sheets', '')); return true; }
         var Blob = G.Blob, name;
         if (kind === 'pdf') return _go(api, at, R.N > 1 ? 'Making a PDF of ' + api.fmt.fmt(R.N, 0, 0) + ' sheets' : 'Making the PDF', function () {
-            name = _name(api, 'sheets', '.pdf');
-            return _each(R.sheets, function (s) { return SH.raster(s, { type: 'image/jpeg', quality: 0.92, dpi: 300, maxPx: 12e6 }).then(function (p) { return _bytes(p.blob).then(function (b) { return { jpeg: b, w: p.w, h: p.h, wPt: s.w_mm * 72 / 25.4, hPt: s.h_mm * 72 / 25.4 }; }); }); })
+            name = nm('sheets', '.pdf');
+            return _each(R.sheets, function (s) { return SH.raster(s, { type: 'image/jpeg', quality: 0.92, dpi: 300, maxPx: 12e6 }).then(function (p) { return _bytes(p.blob).then(function (b) { return { jpeg: b, w: p.w, h: p.h, wPt: s.w_mm * 72 / 25.4, hPt: s.h_mm * 72 / 25.4, text: _words(s) }; }); }); })
                 .then(function (pages) { return _saved(IO.save(new Blob([IO.pdf(pages, { title: name.replace(/\.pdf$/, '') })], { type: 'application/pdf' }), name, ACC.pdf), name); });
         });
         if (kind === 'png') return _go(api, at, 'Making the picture', function () {
             var one = (arg > 0 && R.sheets[arg - 1]) ? [R.sheets[arg - 1]] : R.sheets;
             return _each(one, function (s) { return SH.raster(s, { type: 'image/png', dpi: 220, maxPx: 12e6 }); }).then(function (ps) {
-                if (ps.length === 1) { name = _name(api, 'sheet', '.png', R.N > 1 ? one[0].n : 0); return _saved(IO.save(ps[0].blob, name, ACC.png), name); }
+                if (ps.length === 1) { name = nm('sheet', '.png', R.N > 1 ? one[0].n : 0); return _saved(IO.save(ps[0].blob, name, ACC.png), name); }
                 if (!G.WTS_zip) throw new Error('The sheets can only be saved one by one here: use the PNG button of each sheet.');
                 return _each(ps, function (p) { return _bytes(p.blob); }).then(function (bs) {
-                    name = _name(api, 'sheets', '.zip');
-                    return _saved(IO.save(new Blob([G.WTS_zip.write(bs.map(function (b, i) { return { name: _name(api, 'sheet', '.png', i + 1), data: b }; }), {})], { type: 'application/zip' }), name, ACC.zip), name);
+                    name = nm('sheets', '.zip');
+                    return _saved(IO.save(new Blob([G.WTS_zip.write(bs.map(function (b, i) { return { name: nm('sheet', '.png', i + 1), data: b }; }), {})], { type: 'application/zip' }), name, ACC.zip), name);
                 });
             });
         });
@@ -198,7 +229,7 @@
         '@media (max-width:760px){#wsb_root [data-wsb-menu="file"] .wsb-pop{max-height:44vh}#wsb_root .wsh-bar .wsb-btn,#wsb_root .wsh-ph .wsb-btn,#wsb_root .wsh-rev .wsb-btn{min-height:38px}#wsb_root .wsh-f select,#wsb_root .wsh-d .wsb-in{font-size:16px}#wsb_root .wsh-x label{min-height:36px}#wsb_root .wsh-x legend{float:none;padding:0}}';
     function _css() { var d = document; if (!d || typeof d.createElement !== 'function' || d.getElementById('wsb_css_sheet')) return; var s = d.createElement('style'); s.id = 'wsb_css_sheet'; s.textContent = CSS; (d.head || d.documentElement || d.body).appendChild(s); }
 
-    function _select(ui, label, k, list, cur) { return '<label class="wsh-f">' + ui.esc(label) + '<select class="wsb-in" data-k="' + k + '" aria-label="' + ui.esc(label) + '">' + list.map(function (x) { return '<option value="' + x[0] + '"' + (x[0] === cur ? ' selected' : '') + '>' + ui.esc(x[1]) + '</option>'; }).join('') + '</select></label>'; }
+    function _select(ui, label, k, list, cur) { return '<label class="wsh-f">' + ui.esc(label) + '<select class="wsb-in" data-k="' + k + '" aria-label="' + ui.esc(label) + '">' + list.map(function (x) { return '<option value="' + ui.esc(x[0]) + '"' + (x[0] === cur ? ' selected' : '') + '>' + ui.esc(x[1]) + '</option>'; }).join('') + '</select></label>'; }
     function _tick(ui, k, label, on) { return '<label><input type="checkbox" data-k="' + k + '"' + (on ? ' checked' : '') + '>' + ui.esc(label) + '</label>'; }
     function _barHtml(api) {
         var M = api.M(), ui = api.ui, tv = !!(G.WTS_schem_draw && G.WTS_schem_draw.trueView);
@@ -262,19 +293,25 @@
         var z = root.querySelector('[data-act="sh-zoom"]'), zt = V.zoom === 'fit' ? 'Full size' : 'Fit width'; if (z && z.textContent !== zt) z.textContent = zt;
         _fields(root, '.wsh-doc', 'doc', function () { return _docHtml(api); }, _docVals(M)); _put(root, '.wsh-hint', _hint(_client()));
         _put(root, '.wsh-hist', _histHtml(api)); _fields(root, '.wsh-new', 'new', function () { return _formHtml(api); }, _revVals(M));
-        var R = _build(api), ui = api.ui, box = root.querySelector('.wsh-pages'), F = api.fmt;
+        var ce = root.querySelector('.wsh-cmp'), can = _canCompare() && M.revs.length > 0, sel;
+        if (!can) { V.cmp = null; if (ce) ce.style.display = 'none'; }
+        else { sel = _cmpSel(M); ce.style.display = ''; _fields(root, '.wsh-cmp', JSON.stringify(G.WTS_schem_compare.choices(M)), function () { return _cmpHtml(api); }, { 'cmp-from': sel.from, 'cmp-to': sel.to }); }
+        var R = V.cmp ? _buildCmp(api) : _build(api), ui = api.ui, box = root.querySelector('.wsh-pages'), F = api.fmt;
+        _put(root, '.wsh-cmpl', V.cmp ? _cmpList(api, R) : '');
         if (box.__wshR !== R || box.__wshZ !== V.zoom) {
             box.__wshR = R; box.__wshZ = V.zoom; box.__wsh = null;
             box.className = 'wsh-pages ' + (V.zoom === 'fit' ? 'wsh-fit' : 'wsh-full');
-            box.innerHTML = R.ok ? '<div class="wsb-cap" role="status">' + ui.esc(F.fmt(R.N, 0, 0) + (R.N === 1 ? ' sheet' : ' sheets') + ', ' + R.paper.key + (R.paper.land ? ' landscape' : ' portrait') + '. Edit the well in the other views; the sheets follow.') + '</div>' +
+            var back = V.cmp ? '<div class="wsb-btns">' + ui.btn('Back to the drawing sheets', 'sh-cmpback') + '</div>' : '';
+            box.innerHTML = R.ok ? '<div class="wsb-cap" role="status">' + ui.esc(F.fmt(R.N, 0, 0) + (R.N === 1 ? ' sheet' : ' sheets') + ', ' + R.paper.key + (R.paper.land ? ' landscape' : ' portrait') + '. ' + (V.cmp ? 'This is the comparison: Save PDF, ' + (G.isIOSApp === true ? '' : 'Print ') + 'and PNG of this view save it.' : 'Edit the well in the other views; the sheets follow.')) + '</div>' + back +
                 R.sheets.map(function (s) { return '<div class="wsh-ph"><span>Sheet ' + s.n + ' of ' + R.N + '</span><span class="wsh-say" data-at="' + s.n + '"></span>' + ui.btn('PNG of this sheet', 'sh-png1', { v: s.n }) + '</div><div class="wsh-p" tabindex="0" role="group" aria-label="Sheet ' + s.n + '">' + s.svg + '</div>'; }).join('')
-                : '<div class="wsb-pv-error">' + ui.esc(R.text) + '</div>';
+                : '<div class="wsb-pv-error">' + ui.esc(R.text) + '</div>' + back;
         }
         _notes();
     }
     function _change(ev, root, api) {
         var t = ev.target, k = t && t.getAttribute ? t.getAttribute('data-k') : null, M = api.M(), S = _S(), p = {};
         if (!k || !M) return;
+        if (/^cmp-/.test(k)) { V.cmpSel[k] = t.value; return; }
         if (/^rev-/.test(k)) { V.draft[k] = t.value; return; }
         if (k === 'paper') api.commit(S.op.setSheet(M, { paper: t.value }), 'Paper ' + t.value);
         else if (k === 'land') api.commit(S.op.setSheet(M, { land: t.value === '1' }), t.value === '1' ? 'Landscape sheet' : 'Portrait sheet');
@@ -295,6 +332,11 @@
         var M = api.M(), j = S.rev.journal(M, M.revs[M.revs.length - 1].rev), A = G.WTS_audit;
         if (j && A && typeof A.append === 'function') { try { A.append(j); } catch (e) { /* the revision itself is stored */ } }
     }
+    function _show(root, api) {
+        var s = _cmpSel(api.M()), want = { from: s.from, to: s.to || null }, D = G.WTS_schem_compare.diff(api.M(), { from: want.from, to: want.to, client: _client() });
+        V.cmp = D.ok ? want : null; V.note = null; _paint(root, api);
+        if (!D.ok) _say(api, 'cmp', D.text, 'error');
+    }
     var EXPORTS = { 'sh-pdf': 'pdf', 'sh-print': 'print', 'sh-png': 'png', 'sh-drawing': 'drawing', 'sh-copy': 'copy', 'sh-workbook': 'workbook', 'sh-csv': 'csv', 'sh-file': 'file', 'sh-open': 'open' };
 
     X.sheet = {
@@ -302,20 +344,22 @@
         html: function () {
             _css();
             return '<div class="wsb-empty wsh-empty"><div class="wsb-empty-t">No sheet yet</div><p>The drawing sheet is made from the schematic. Start one in the Drawing view, or open an example from the File menu.</p></div>' +
-                '<div class="wsh-all" style="display:none"><div class="wsh-set"></div><details class="wsh-d"><summary>Title block and notes</summary><div class="wsh-doc"></div></details><details class="wsh-d"><summary>Revisions</summary><div class="wsh-rev"><div class="wsh-hist"></div><div class="wsh-new"></div><div class="wsh-say" data-at="rev" style="margin-top:6px"></div></div></details><div class="wsh-pages wsh-fit"></div></div>';
+                '<div class="wsh-all" style="display:none"><div class="wsh-set"></div><details class="wsh-d"><summary>Title block and notes</summary><div class="wsh-doc"></div></details><details class="wsh-d"><summary>Revisions</summary><div class="wsh-rev"><div class="wsh-hist"></div><div class="wsh-cmp" style="display:none"></div><div class="wsh-cmpl"></div><div class="wsh-new"></div><div class="wsh-say" data-at="rev" style="margin-top:6px"></div></div></details><div class="wsh-pages wsh-fit"></div></div>';
         },
         bind: function (root, api) {
             X.sheet._root = root; V.note = null;
-            if (api.M() !== V.seen) { V.draft = {}; V.seen = api.M(); }                      // another well or project: the draft belonged to the other one
+            if (api.M() !== V.seen) { V.draft = {}; V.cmp = null; V.cmpSel = {}; V.seen = api.M(); }                      // another well or project: the draft belonged to the other one
             if (!root || !root.addEventListener) return;
             root.addEventListener('change', function (ev) { _change(ev, root, api); });
             root.addEventListener('input', function (ev) { var k = ev.target && ev.target.getAttribute ? ev.target.getAttribute('data-k') : ''; if (/^rev-/.test(k || '')) V.draft[k] = ev.target.value; });
         },
-        onModel: function (api, reason) { V.seen = api.M(); V.note = null; if (!/^(edit|undo|redo)$/.test(reason)) { V.draft = {}; _settle(X.sheet._root, '[data-k]'); } },
+        onModel: function (api, reason) { V.seen = api.M(); V.note = null; if (!/^(edit|undo|redo)$/.test(reason)) { V.draft = {}; V.cmp = null; V.cmpSel = {}; _settle(X.sheet._root, '[data-k]'); } },
         render: function (api, why) { if (X.sheet._root && why !== 'select' && why !== 'zoom' && api.view() === 'sheet') _paint(X.sheet._root, api); },
         act: function (name, t, api) {
             if (name === 'sh-zoom') { V.zoom = V.zoom === 'fit' ? 'full' : 'fit'; _paint(X.sheet._root, api); return true; }
             if (name === 'sh-png1') { V.at = +t.getAttribute('data-v'); exportAs('png', api, V.at); return true; }
+            if (name === 'sh-compare') { if (_canCompare()) _show(X.sheet._root, api); return true; }
+            if (name === 'sh-cmpback') { V.cmp = null; V.note = null; _paint(X.sheet._root, api); return true; }
             if (name === 'sh-issue') { _issue(X.sheet._root, api); return true; }
             if (name !== 'sh-restore') V.back = null;
             if (name === 'sh-restore') {      // what is drawn now goes: the second press does it
