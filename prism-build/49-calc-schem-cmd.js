@@ -5976,7 +5976,8 @@
             if (g && g !== 'no' && have.indexOf(g) === -1 && !(g === 'len' && body.some(function (r) { return /^[-+\u2212]?[\d.,]+$/.test(String(r[j] || '').trim()); }))) { h.key = g; h.guess = true; }
         });
         // ditto marks: the cell above, in the order of the paste, before the rows are turned (docs/V61-PLAN.md 1.4)
-        var dit = _dittos(body, heads, at, _gaps(text, env.gap, lines), env, out);
+        var gapAt = _gaps(text, env.gap, lines), BN = _blankNames(body, heads, function (q) { return !!gapAt[at[q]] || (Array.isArray(lines.at) && at[q] > 0 && lines.at[at[q]] - lines.at[at[q] - 1] > 1); }, env);
+        var dit = _dittos(body, heads, at, gapAt, env, out);
         // feet and inches in one cell: said in one clear text, before a dash in it is taken for a range
         var fi = FI.bad ? { r: at[FI.bad.i] + 1, t: FI.bad.t } : null; if (hasHeader) first.forEach(function (x) { fi = fi || (_feetIn(x) ? { r: 0, t: _feetIn(x) } : null); });
         body.forEach(function (r, q) {
@@ -6066,6 +6067,7 @@
             var R = { n: at[bi] + 1, src: lines[at[bi]], name: '', kind: null, how: null, candidates: [], len_ft: null, count: null, od_in: null, id_in: null, wt_ppf: null,
                       grade: '', conn: '', partNo: '', serial: '', maker: '', equip: '', note: '', top_ft: null, bot_ft: null, cum_ft: null, row: null, issues: [] };
             function bad(code, t) { R.issues.push({ code: code, text: _clip(t) }); }
+            if (BN[bi] !== undefined) R.blankOf = BN[bi];
             (dit[bi] || []).forEach(function (t) { bad('AMBIGUOUS', t); });
             // a Unit column gives the unit of the lengths and depths of its row (type1-12); "jts" or "ea" there belongs to a count
             var uj = used.indexOf('unit'), uT = uj === -1 ? '' : String(cells[uj] == null ? '' : cells[uj]).trim(), rowU = null;
@@ -6147,6 +6149,7 @@
         if (turn.turn) { read.reverse(); out.turned = true; }
         if (turn.text) out.notes.push(turn.text);
         if (turn.sure === false) _doubt(out, 'turn', turn.text, turn.turn ? 'the last line is the top' : 'the first line is the top');
+        var blankOk = _blankLens(read, turn.fromLow);
         var maxOd = null, oddOd = null, notRun = null, profs = {}, noGo = [], noSh = [], pipeSb = [];
         read.forEach(function (R) {
             var nr = NOT_RUN.exec(R.said); if (nr) notRun = notRun || [R.name, nr[0]];
@@ -6180,7 +6183,7 @@
                 if (cols.len.joint && R.len_ft <= 55) { R.len_ft *= R.count; R.issues.push({ code: 'NOTE', text: 'The joint length was multiplied by the number of joints.' }); joints++; }
                 else if (R.len_ft / R.count < 5) bad('OUT_OF_RANGE', 'A length of ' + _view(env).len(R.len_ft) + ' for ' + R.count + ' joints: give the length of all of them together.');
             }
-            if (!R.name) bad('UNKNOWN_ITEM', 'This row has no name.');
+            if (!R.name) bad('UNKNOWN_ITEM', 'This row has no name.' + (R.noJoint === 'sum' ? ' Its length is that of the lines above it together: a total needs the word Total.' : R.noJoint === 'head' ? ' The named line above has the length of these lines together. Leave out that line or these.' : R.noJoint ? ' It is no full joint of the pipe above: that is ' + _view(env).len(JT_MIN_FT) + ' to ' + _view(env).len(55) + ' long.' + (R.asM ? ' If the lengths are in metres, choose Metres for their column.' : '') : ''));
             else {
                 var al = env.aliases && typeof env.aliases === 'object' ? env.aliases[R.name.toLowerCase()] : null;
                 if (al && L.entry(al)) { R.kind = al; R.how = 'alias'; }
@@ -6301,6 +6304,7 @@
         if (notRun && !heads.some(function (h) { return h.key === 'nom' || h.key === 'how'; })) _doubt(out, 'notrun', 'A line says ' + _q(notRun[1], 30) + ' (' + _q(notRun[0], 40) + ') and is counted like the others. Leave it out below if it is not in the well.', 'every line is in the well');
         if (left.length) _doubt(out, 'names', 'The number ' + _q(left[0][1]) + ' in ' + _q(left[0][0]) + ' is kept in the name only' + (left.length > 1 ? ', and so are the numbers in ' + _plural(left.length - 1, 'more name', 'more names') : '') + '.', left.length > 1 ? 'those numbers belong to the names' : 'the number ' + left[0][1].slice(0, 12) + ' belongs to the name');
         if (names.length > 1 && !(typeof env.string === 'string' && keep.toLowerCase() === env.string.trim().toLowerCase() && heads.some(function (h) { return h.key === 'nom' || h.key === 'how'; }))) _doubt(out, 'string', out.notes.filter(function (t) { return /^The table holds/.test(t); })[0], 'the rows of ' + _q(keep, 30) + ' are wanted');
+        if (blankOk.length) _blankAsk(out, env, blankOk, env.title ? String(env.title).split(/\r?\n/).length : 0);
         _tableSane(out, env, total, heads);
         // Feet | Inches: one line in the reading table
         Object.keys(FI.inch).forEach(function (j) { out.reading.forEach(function (h) { if (h.n === FI.inch[j] + 1) h.src = h.src + ' + ' + heads[j].src; }); });
@@ -6317,6 +6321,67 @@
         if (noLen) return word(/^(?:shoe|shoe depth|shoe md|casing shoe|setting depth|set at|toc|cement top|top of cement|hole|hole size|bit size)$/) && (!word(/^setting depth$/) || cas || word(/^(?:shoe|shoe depth|shoe md|casing shoe|set at|toc|cement top|top of cement|hole|hole size|bit size)$/)) || size || (cas && has('od') && word(/^(?:set depth|depth set|casing depth|landed at)$/));
         return size && !named;
     }
+    var JT_WORDS = /\(?\s*\b\d{1,4}\s*(?:jts?|jnts?|joints?)\b\.?\s*\)?/ig;      // "(245 jts)" in a name
+    // the item that the words of a name say, for certain → its catalogue entry | null
+    function _nameEntry(t, env) {
+        var L = _L(), al = env.aliases && t ? env.aliases[t.toLowerCase()] : null, h, w; if (!t) return null; if (al && L.entry(al)) return L.entry(al);
+        t = _perLen(_norm(t)).replace(JT_WORDS, ' ').replace(/(^|\s)[\d.,]+\s*(?:#|lb\/ft|ppf|kg\/m)(?=\s|$)/ig, '$1');
+        w = _splitSize(_norm(_nameNums(t, false)).split(' ')).rest.filter(function (x) { return !/\d/.test(x) && !/^(?:x|#|jts?|joints?|\(|\))$/i.test(x); }).join(' '); h = _best(_find(w));
+        return h.length !== 1 || h[0].how === 'fuzzy' ? null : L.entry(h[0].key);
+    }
+    // Joints under a blank name (docs/V62-PLAN.md 7.3): a line without a name is one more joint of the pipe above when it says nothing else. Always asked. In the order of the paste, before the rows are
+    // turned: a list whose names stand on the lowest line of each group starts without a name and is refused. false = every line without a name is refused again
+    var BLANK_ON = true;
+    // body is changed: the line takes the name and the sizes of the pipe. gap(q) = an empty line stands above row q → {<row>: <row of the pipe>}; its length is checked when it is known
+    function _blankNames(body, heads, gap, env) {
+        var res = {}, up = -1, ks = heads.map(function (h) { return h.key || ''; });
+        function cell(r, j) { return String(r[j] == null ? '' : r[j]).trim(); }
+        var said = body.map(function (r) { return ks.map(function (k, j) { return k === 'name' ? cell(r, j) : ''; }).filter(Boolean).join(' '); }), seen = Object.create(null);
+        if (!BLANK_ON || ks.indexOf('name') === -1 || said.indexOf('') === -1) return res;
+        function none(t) { return /^(?:[-\u2013\u2014]*|n\.?\s?\/?\s?a\.?)$/i.test(t); }
+        function same(a, b) { var c = function (t) { t = _fiNorm(t).toLowerCase().replace(/\s*(?:"|in|mm|#|lbs?\/ft|ppf|kg\/m)$/, ''); return /^\d+[.,]\d+$/.test(t) ? String(parseFloat(t.replace(',', '.'))) : t; }; return c(a) === c(b); }
+        body.forEach(function (r, q) {
+            var name = said[q], put = [], ok = true, e;
+            if (gap(q)) up = -1;
+            if (name !== '') {      // a pipe with a number of its own (serial, part, maker) is one item, and says nothing of the lines below it. A ditto mark is the pipe above once more
+                e = SUM_ROW.test(name) ? null : (DITTO.test(name) ? (up < 0 ? null : { key: 'tubing' }) : (name in seen ? seen[name] : (seen[name] = _nameEntry(name, env)))); up = e && (FULL_JT.test(e.key) || e.key === 'dc') && !ks.some(function (k, j) { return /^(?:serial|partNo|maker)$/.test(k) && !none(cell(r, j)); }) ? q : -1; return;
+            }
+            if (up < 0) return;
+            heads.forEach(function (h, j) {
+                var k = ks[j], p = cell(body[up], j), v = DITTO.test(cell(r, j)) && !DIT_NOT.test(ks[j]) && ks[j] !== 'len' ? p : cell(r, j);
+                if (!ok || /^(?:len|top|bot|cum|range|no)$/.test(k) || h.low) return;
+                if (k === 'name') put.push([j, p.replace(JT_WORDS, ' ').replace(/[\s,-]+(?:jt|jnt|joint)\.?\s*(?:no\.?\s*)?#?\d{1,4}\s*$/i, '').replace(/\s+/g, ' ').trim() || p]);
+                else if (k === 'count') { ok = none(v) || /^0*1(?:[.,]0+)?(?:\s*(?:jts?|jnts?|joints?|ea|pcs?))?\.?$/i.test(v); put.push([j, '1']); }
+                else if (/^(?:od|odmax|id|wt|grade|conn|unit|string)$/.test(k)) { ok = none(v) || same(v, p); put.push([j, p]); }      // the same size in other words (3.50, l80) is that of the pipe
+                else if (k && k !== 'skip') ok = none(v);      // a serial or part number, a remark, a maker, a seal bore: an item of its own
+                else if (!(h.mine && k === 'skip') && !/\b(?:date|time)\b/.test(h.words)) ok = none(v) || same(v, p) || /^[-+\u2212]?[\d.,\s]+(?:[a-z\u00b0%\/-]{1,6})?$/i.test(v);      // in a column that is not used a number says nothing; words have to be those of the pipe
+            });
+            if (!ok) { up = -1; return; }
+            put.forEach(function (x) { r[x[0]] = x[1]; }); res[q] = up;
+        });
+        return res;
+    }
+    // The lengths of those lines, in ft, once they are known: a joint is JT_MIN_FT to 55 ft long, and no line adds up those above it. One that is not leaves the lines below it without a pipe, too.
+    // Where the named line has the length of the lines below it together, it is their total and they are no more joints: refused
+    function _blankLens(read, fromLow) {
+        var len = function (R, i) { return R.len_ft !== null ? R.len_ft : (_fin(R.top_ft) && _fin(R.bot_ft) ? R.bot_ft - R.top_ft : (_fin(R.cum_ft) ? R.cum_ft - (((fromLow ? read[i + 1] : read[i - 1]) || {}).cum_ft || 0) : NaN)); }, L = read.map(function (R, i) { return { R: R, l: len(R, i) }; }).sort(function (a, b) { return a.R.n - b.R.n; }), sum = 0, dead = {}, ok = [], grp = [], g = { up: null, l: [], s: 0 };
+        L.forEach(function (x, i) {
+            var R = x.R;
+            if (R.blankOf === undefined) g = { up: x, l: [], s: x.l }; else { var tot = (i > 1 && Math.abs(sum - x.l) <= 0.02) || (g.l.length > 0 && Math.abs(g.s - x.l) <= 0.02); if (g.l.push(x) === 1) grp.push(g); g.s += x.l; if (dead[R.blankOf] || !(x.l >= JT_MIN_FT && x.l <= 55) || tot) { R.noJoint = dead[R.blankOf] ? '' : (tot ? 'sum' : 'len'); R.asM = !tot && g.up && g.up.l < JT_MIN_FT && x.l < JT_MIN_FT && x.l / 0.3048 >= JT_MIN_FT && x.l / 0.3048 <= 55; dead[R.blankOf] = true; R.name = ''; } else { ok.push(x); if (R.count === null) R.count = 1; } }
+            if (_fin(x.l)) sum += x.l;
+        });
+        grp.forEach(function (q) {
+            var n = q.l.length; if (n < 2 || !q.up || !(Math.abs(q.s - 2 * q.up.l) <= 0.5 + 0.02 * Math.sqrt(n))) return;      // the total may be rounded to whole feet
+            q.l.forEach(function (x) { x.R.noJoint = 'head'; x.R.name = ''; }); ok = ok.filter(function (x) { return q.l.indexOf(x) === -1; });
+        });
+        return ok;
+    }
+    function _blankAsk(out, env, B, off) {      // "18 lines without an item (lines 3 to 20, 30.8 to 31.4 ft) are read as joints of "Tubing"."
+        var F = _view(env), n = B.map(function (x) { return x.R.n + off; }), run = [], who = [], v = B.map(function (x) { return x.l; }), num = function (x) { return F.fmt(F.dv(x, 'length'), 0, 1); }, lo = num(Math.min.apply(null, v)), hi = num(Math.max.apply(null, v));
+        n.forEach(function (k) { var a = run[run.length - 1]; if (a && k === a[1] + 1) a[1] = k; else run.push([k, k]); }); B.forEach(function (x) { if (who.indexOf(x.R.name) === -1) who.push(x.R.name); });
+        var at = run.slice(0, 4).map(function (a) { return a[0] === a[1] ? String(a[0]) : a[0] + (run.length === 1 && a[1] === a[0] + 1 ? ' and ' : ' to ') + a[1]; }); at = run.length > 4 ? at.join(', ') + ' and more' : (at.length > 1 ? at.slice(0, -1).join(', ') + ' and ' + at[at.length - 1] : at[0]);
+        _doubt(out, 'blankName', _plural(n.length, 'line', 'lines') + ' without an item (' + (n.length === 1 ? 'line ' : 'lines ') + at + ', ' + lo + (lo === hi ? '' : ' to ' + hi) + ' ' + F.lab('length', 'ft') + ') ' + (n.length === 1 ? 'is read as a joint of ' : 'are read as joints of ') + who.slice(0, 3).map(function (t) { return _q(t, 40); }).join(', ') + (who.length > 3 ? ' and others' : '') + '.', 'lines without an item are joints of the pipe above');
+    }
     var DITTO = /^(?:"|''|[\u201c\u201d\u2033\u3003]|ditto|do\.?|-\s?do\s?-)$/i, DIT_SURE = /^(?:name|od|odmax|id|wt|grade|conn|maker|partNo|equip)$/, DIT_NOT = /^(?:top|bot|range|cum|serial)$/;
     // where an empty line stood in the paste: {<line>: true} for the line behind it (the readers do not see empty lines)
     function _gaps(text, given, lines) {
@@ -6328,14 +6393,11 @@
     // part number and model under a row of the same family (pipe under pipe, tool under tool). Asked: another family, a length, a count, a note. Refused, with the row
     // named: a mark with nothing, an empty line or a total above it, and one under a depth, a running total or a serial number → {<row>: [texts]}
     function _dittos(body, heads, at, gap, env, out) {
-        var F = _F(), L = _L(), bad = {}, n = 0, asked = [], nj = heads.map(function (h) { return h.key; }).indexOf('name'), sj = heads.map(function (h) { return h.key; }).indexOf('string');
+        var bad = {}, n = 0, asked = [], nj = heads.map(function (h) { return h.key; }).indexOf('name'), sj = heads.map(function (h) { return h.key; }).indexOf('string');
         function cell(r, j) { return String(r[j] == null ? '' : r[j]).trim(); }
         var fam = Object.create(null), same = function (a, b) { return nj !== -1 && cell(a, nj) !== '' && cell(a, nj).toLowerCase() === cell(b, nj).toLowerCase(); };
         function family(r) { var t = nj === -1 ? '' : cell(r, nj); if (!(t in fam)) fam[t] = family0(t); return fam[t]; }
-        function family0(t) {
-            var al = env.aliases && t ? env.aliases[t.toLowerCase()] : null, h, w; if (!t) return null; if (al && L.entry(al)) { h = [{ key: al }]; } else { w = _splitSize(_norm(_nameNums(t, false)).split(' ')).rest.filter(function (x) { return !/\d/.test(x) && !/^(?:x|#|jts?|joints?|\(|\))$/i.test(x); }).join(' '); h = _best(_find(w)); }
-            if (h.length !== 1 || h[0].how === 'fuzzy') return null; var e = L.entry(h[0].key); return e.pipe || PUPS.test(h[0].key) ? 'pipe' : 'tool';
-        }
+        function family0(t) { var e = _nameEntry(t, env); return e && (e.pipe || PUPS.test(e.key) ? 'pipe' : 'tool'); }
         body.forEach(function (r, q) {
             var up = q ? body[q - 1] : null, broken = !up ? 'nothing stands above it' : gap[at[q]] ? 'an empty line stands above it' : nj !== -1 && SUM_ROW.test(cell(up, nj)) ? 'a total stands above it' : sj !== -1 && !DITTO.test(cell(r, sj)) && cell(r, sj) !== cell(up, sj) ? 'the line above belongs to another string' : '';
             var marks = []; heads.forEach(function (h, j) { if (DITTO.test(cell(r, j)) && h.key && h.key !== 'no' && h.key !== 'skip') marks.push(j); });
