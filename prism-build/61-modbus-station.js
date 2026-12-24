@@ -1543,6 +1543,14 @@ M.STORE_KEY = STORE_KEY; M.TRANSPORT_LABELS = TRANSPORTS; M.POLL_MIN = POLL_MIN;
 M.UNITS = UNITS; M.toCanonical = toCanonical; M.fromCanonical = fromCanonical; M.unitFits = unitFits;
 M.unitCategories = unitCategories; M.tagCat = tagCat; M.GAS_BASES = GAS_BASES; M.gasBaseFactor = gasBaseFactor; M.appGasBase = appGasBase;
 M.EXPLICIT_CAT = EXPLICIT_CAT; M.displayValue = displayValue; M.displayMode = displayMode; M.setDisplayMode = setDisplayMode; M.fmtLive = fmtLive; M.DISP_KEY = DISP_KEY;
+// The words of a two-state reading, one table for the Modbus page, Mini WellOS, the Spread view and the Viewer: valves OPEN / SHUT,
+// else the words below. boolText(app variable, value) — a bool tag that is not linked has no known states: ON / OFF.
+var BOOL_TXT = { esd_tripped: ['TRIPPED', 'NORMAL'], p201_running: ['RUNNING', 'STOPPED'] };
+function boolText(key, v) {
+    var V = VAR_BY_KEY[key], t = V && V.kind === 'bool' ? BOOL_TXT[key] || ['OPEN', 'SHUT'] : ['ON', 'OFF'];
+    return v == null ? '—' : v ? t[0] : t[1];
+}
+M.boolText = boolText;
 M.VARS = VARS; M.VAR_BY_KEY = VAR_BY_KEY; M.varsFromState = varsFromState; M.applyVarsToState = applyVarsToState;
 M.defaultConfig = defaultConfig; M.defaultDevice = defaultDevice; M.defaultTag = defaultTag; M.demoConfig = demoConfig; M.DEMO_MAP = DEMO_MAP;
 M.normalizeConfig = normalizeConfig; M.getConfig = getConfig; M.saveConfig = saveConfig; M.setPaused = setPaused; M.getTags = getTags;

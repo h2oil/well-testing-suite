@@ -11,6 +11,11 @@
 //   LX5  the Spread view tiles take the alarm of their tag, the gauge tank tiles that of the level tag of their compartment
 //   LX6  Form data goes into the historian only while "Log form data" is ticked; the page trends need no historian; Modbus tags always go
 //   LX7  the Historian Notes name both averages; the Mini WellOS report leaves the trend check boxes out
+//   LX8  Register addressing (and the writes box) follow the configuration after a template, a JSON import and an undo
+//   LX9  full template: the calculated values are default tiles and entries of the value list of the full-screen Viewer
+//   LX10 full template: tile, card, trend and Viewer show the skid gas rate in one unit, chosen on the card; stored samples stay Mscf/d
+//   LX11 two-state tags read OPEN / SHUT (TRIPPED / NORMAL, RUNNING / STOPPED) on every page; no alarm limits are offered for them
+//   LX12 SURGE_T of the full template is linked; an older configuration gets the one-click offer, never a silent change
 'use strict';
 
 const WP = 'LX62';
@@ -233,6 +238,131 @@ module.exports = [
         app.hook.nav('home'); app.flush(500);
       }
       app.flush(5000); assert.strictEqual(app.pendingTimers(), 0); assert.strictEqual(app.consoleErrors().length, 0);
+    },
+  },
+  {
+    name: 'LX8 Register addressing follows the configuration after a template, its undo and a JSON import; so does the writes box',
+    wp: WP, timeoutMs: 120000, opts: { console: 'capture' },
+    run(app, assert) {
+      const W = app.win, M = W.WTS_modbus;
+      app.hook.nav('modbus'); app.flush(10);
+      const C = M.page.controller(), base = () => app.find('[data-k="cfg"][data-f="base"]'), wr = () => app.find('[data-k="cfg"][data-f="writesEnabled"]');
+      deq(assert, [base().value, M.getConfig().base], ['0', 0], 'empty configuration: 0-based');
+      C.openTemplate(); C.tpl.transport = 'sim'; C.tpl.mode = 'new'; C.applyTemplate();
+      deq(assert, [base().value, M.getConfig().base], ['1', 1], 'the template is 1-based and the select says so');
+      assert.strictEqual(M.getConfig().tags.find((t) => t.name === 'WHP').address, 40003);
+      const js = JSON.stringify(Object.assign(M.getConfig(), { writesEnabled: true }));
+      M.saveConfig(M.defaultConfig()); app.hook.nav('home'); app.hook.nav('modbus'); app.flush(10);
+      deq(assert, [base().value, wr().checked], ['0', false], 'fresh page');
+      M.page.controller().importText(js, 'json');
+      deq(assert, [base().value, M.getConfig().base], ['1', 1], 'after the JSON import'); assert.strictEqual(wr().checked, M.getConfig().writesEnabled, 'the writes box says what is stored');
+      // choosing it by hand still keeps every tag on its register
+      app.select(base(), '0'); app.flush(10);
+      const c = M.getConfig(); deq(assert, [base().value, c.base, c.tags.find((t) => t.name === 'WHP').address], ['0', 0, 2], '0-based: the same register');
+      app.hook.nav('home'); app.flush(5000); assert.strictEqual(app.pendingTimers(), 0); assert.strictEqual(app.consoleErrors().length, 0);
+    },
+  },
+  {
+    name: 'LX9 full template: skid gas rate, cumulative gas, gauge tank volumes and fill rate are default tiles of the Viewer and in its value list',
+    wp: WP, timeoutMs: 120000, opts: { console: 'capture' },
+    async run(app, assert) {
+      const W = app.win, M = W.WTS_modbus, L = W.WTS_liveSpread;
+      assert.ok(L.apply({ mode: 'new', transport: 'sim' }).ok); assert.ok(L.saveSkid({ bore_in: 1.5, pipeId_in: 2.9, sg: 0.7 }).ok);
+      const c = wellos(app, { source: 'modbus', view: 'spread', spreadSeen: true }); await pump(app, 5);
+      const V = W.WTS_wellosExt.viewer; V.open(c); await pump(app, 2);
+      const el = V.element(), names = Array.from(el.querySelectorAll('.wosv-tile .wosv-tn b')).map((e) => e.textContent);
+      deq(assert, names, M.getConfig().tags.map((t) => t.name).concat(['Gas rate (skid)', 'Cumulative gas', 'Gauge tank A', 'Gauge tank B', 'Gauge tank total', 'Fill rate']), 'the 13 tags, then the calculated values');
+      // each tile reads what the Spread view tile of the same name reads (both drawn from the same poll)
+      c.updateUi(true); V.update(M.station());
+      const kp = {}; app.findAll('#wos_kpis .kpi').forEach((k) => { kp[k.querySelector('.kpi-l').textContent] = k.querySelector('.kpi-v').textContent.replace(/\s+/g, ' ').trim(); });
+      const vt = (n) => { const t = Array.from(el.querySelectorAll('.wosv-tile')).find((e) => e.querySelector('.wosv-tn b').textContent === n); const v = t.querySelector('.wosv-num').textContent; return [(v + (v === '—' ? '' : ' ' + t.querySelector('.wosv-u').textContent)).trim(), t.className, t.querySelector('.wosv-ft').textContent]; };
+      ['Gauge tank A', 'Gauge tank B', 'Gauge tank total', 'Cumulative gas'].forEach((n) => assert.strictEqual(vt(n)[0], kp[n], n));
+      const d = M.station().derived(); near(assert, parseFloat(vt('Gas rate (skid)')[0].replace(/,/g, '')), d.CALC_GAS_RATE.v * 1000, Math.abs(d.CALC_GAS_RATE.v) * 60, 'scf/d of the calculated Mscf/d'); assert.match(vt('Gas rate (skid)')[0], / scf\/d$/);
+      assert.match(vt('Gas rate (skid)')[1], /q-good/); near(assert, parseFloat(vt('Gauge tank A')[0]), d.CALC_GT_A_VOL.v, 0.06, 'bbl');
+      // the value list of a layout module offers them, and a module on one of them works
+      V.layout.edit(true); V.layout.add('value'); app.flush(10);
+      const opts = Array.from(el.querySelectorAll('#wosv_p_src option')).map((o) => o.textContent);
+      ['Gas rate (skid) (computed)', 'Cumulative gas (computed)', 'Gauge tank total (computed)'].forEach((o) => assert.ok(opts.indexOf(o) >= 0, o + ' in ' + opts.join(', ')));
+      V.close();
+      // without the full template there is nothing to add
+      L.unbind(); assert.strictEqual(W.WTS_wellosExt.spread.viewerTiles(M.station()).length, 0);
+      app.hook.nav('home'); app.flush(5000); assert.strictEqual(app.pendingTimers(), 0); assert.strictEqual(app.consoleErrors().length, 0);
+    },
+  },
+  {
+    name: 'LX10 full template: one gas rate unit for tile, card, trend and Viewer, chosen on the card; the stored samples stay in Mscf/d and say so',
+    wp: WP, timeoutMs: 120000, opts: { console: 'capture' },
+    async run(app, assert) {
+      app.storage.setItem('wts_historian_settings', JSON.stringify({ engine: 'memory' }));
+      const W = app.win, M = W.WTS_modbus, L = W.WTS_liveSpread;
+      assert.ok(L.apply({ mode: 'new', transport: 'sim' }).ok); assert.ok(L.saveSkid({ bore_in: 1.5, pipeId_in: 2.9, sg: 0.7 }).ok);
+      const c = wellos(app, { source: 'modbus', view: 'spread', spreadSeen: true }); await pump(app, 5);
+      const units = () => {
+        const n = app.canvasTexts('wos_trend').length; app.flush(1100); const t = app.canvasTexts('wos_trend').slice(n), g = t[t.lastIndexOf('Gas rate') + 1] || '';
+        const tile = app.findAll('#wos_kpis .kpi').find((k) => /^Gas rate/.test(k.textContent)).querySelector('.kpi-u').textContent, card = /Gas rate \(AGA-3\)\s*[\d.,]+ ([A-Za-z]+\/d)/.exec(app.el('wos_sp_res').textContent)[1];
+        return [tile, card, g.replace(/^[\d.,]+ /, ''), W.WTS_wellosExt.spread.viewerTiles(M.station())[0].u];
+      };
+      deq(assert, units(), ['scf/d', 'scf/d', 'scf/d', 'scf/d'], 'default');
+      const b = () => app.findAll('#wos_spcard [data-act="sp-unit"]');
+      deq(assert, b().map((e) => e.textContent), ['scf/d', 'Mscf/d', 'MMscf/d'], 'the unit can be chosen on the card');
+      app.click(b()[1]); await pump(app, 1); deq(assert, units(), ['Mscf/d', 'Mscf/d', 'Mscf/d', 'Mscf/d'], 'after Mscf/d');
+      deq(assert, b().map((e) => e.getAttribute('aria-pressed')), ['false', 'true', 'false'], 'the pressed button'); assert.strictEqual(app.storage.getItem('wtspref_gas_rate_unit'), 'mscfd', 'the same preference as the orifice card');
+      app.click(b()[2]); await pump(app, 1); deq(assert, units(), ['MMscf/d', 'MMscf/d', 'MMscf/d', 'MMscf/d'], 'after MMscf/d');
+      // CSV column and historian row keep the recorded unit
+      app.click(app.find('[data-act="logstart"]')); await pump(app, 2); assert.match(c.csvText().split('\r\n')[0], /CALC_GAS_RATE \[Mscf\/d\]/); app.click(app.find('[data-act="logstop"]'));
+      await W.WTS_historian.flush(); assert.strictEqual((await W.WTS_historian.listTags()).find((t) => t.tag === 'CALC_GAS_RATE').unit, 'Mscf/d', 'historian');
+      app.hook.nav('home'); app.flush(5000); assert.strictEqual(app.pendingTimers(), 0); assert.strictEqual(app.consoleErrors().length, 0);
+    },
+  },
+  {
+    name: 'LX11 two-state tags: OPEN / SHUT on the Modbus page, the tiles, the drawings and the Viewer; alarm limits are not offered for them',
+    wp: WP, timeoutMs: 120000, opts: { console: 'capture' },
+    async run(app, assert) {
+      const W = app.win, x = setup(app), M = x.M;
+      const c0 = M.getConfig(); c0.tags.push({ id: 'trip', name: 'ESD_TRIP', device: 'd1', table: 'coil', address: 2, type: 'bool', link: 'esd_tripped' }, { id: 'p201', name: 'P201', device: 'd1', table: 'coil', address: 3, type: 'bool', link: 'p201_running' },
+        { id: 'xv', name: 'XV301A', device: 'd1', table: 'coil', address: 4, type: 'bool', link: 'xv301a' }, { id: 'free', name: 'LAMP', device: 'd1', table: 'coil', address: 5, type: 'bool', link: '', alarm: { hi: 1 } }); M.saveConfig(c0);
+      deq(assert, ['esd_open', 'xv301a', 'pump_running', 'heater_bypass', 'esd_tripped', 'p201_running', ''].map((k) => [M.boolText(k, 1), M.boolText(k, 0), M.boolText(k, null)]),
+        [['OPEN', 'SHUT', '—'], ['OPEN', 'SHUT', '—'], ['OPEN', 'SHUT', '—'], ['OPEN', 'SHUT', '—'], ['TRIPPED', 'NORMAL', '—'], ['RUNNING', 'STOPPED', '—'], ['ON', 'OFF', '—']], 'the words');
+      for (const open of [1, 0]) {
+        x.S.coil.set([open, open ? 0 : 1, open, open, open]);
+        const want = open ? ['OPEN', 'NORMAL', 'RUNNING', 'OPEN'] : ['SHUT', 'TRIPPED', 'STOPPED', 'SHUT'], ids = ['esd', 'trip', 'p201', 'xv'];
+        app.hook.nav('modbus'); app.flush(10); if (!M.station()) app.click(app.find('[data-act="monitor"]')); await pump(app, 3);
+        deq(assert, ids.map((i) => app.find('[data-live="' + i + '"]').textContent.trim()), want, 'Modbus page');
+        app.click(app.find('[data-act="monitor"]'));
+        const c = wellos(app, { source: 'modbus', view: '2d', plainSeen: true }); await pump(app, 3);
+        deq(assert, ['esd_open', 'esd_tripped', 'p201_running', 'xv301a'].map((k) => app.find('.wos-chip[data-var="' + k + '"] .v').textContent.trim()), want, 'Mini WellOS');
+        const V = W.WTS_wellosExt.viewer; V.open(c); await pump(app, 1);
+        deq(assert, ids.concat('free').map((i) => app.find('.wosv-tile[data-tag="' + i + '"] .wosv-num').textContent), want.concat(open ? 'ON' : 'OFF'), 'Viewer'); V.close();
+      }
+      // the limit fields: none for a two-state tag; a limit stored earlier stays, works and can be cleared
+      app.hook.nav('modbus'); app.flush(10);
+      const lim = (id) => app.findAll('#mbc_tagtable input[data-id="' + id + '"]').map((e) => e.getAttribute('data-f')).filter((f) => /^alarm/.test(f)).join(' ');
+      assert.strictEqual(lim('esd'), ''); assert.strictEqual(lim('t1'), 'alarm.lolo alarm.lo alarm.hi alarm.hihi', 'WHP keeps its four'); assert.strictEqual(lim('free'), 'alarm.hi', 'only the stored one');
+      app.input(app.find('#mbc_tagtable input[data-id="free"][data-f="alarm.hi"]'), ''); app.flush(10);
+      assert.strictEqual(M.getConfig().tags.find((t) => t.id === 'free').alarm.hi, null, 'cleared');
+      app.hook.nav('home'); app.hook.nav('modbus'); app.flush(10); assert.strictEqual(lim('free'), '', 'and not offered again');
+      app.hook.nav('home'); app.flush(5000); assert.strictEqual(app.pendingTimers(), 0); assert.strictEqual(app.consoleErrors().length, 0);
+    },
+  },
+  {
+    name: 'LX12 SURGE_T of the full template is linked to the surge tank temperature; an older configuration is offered the link, never changed in silence',
+    wp: WP, timeoutMs: 120000, opts: { console: 'capture' },
+    async run(app, assert) {
+      const W = app.win, M = W.WTS_modbus, L = W.WTS_liveSpread;
+      assert.ok(L.apply({ mode: 'new', transport: 'sim' }).ok);
+      const tag = () => M.getConfig().tags.find((t) => t.name === 'SURGE_T');
+      assert.strictEqual(tag().link, 'surge_t', 'a new template'); deq(assert, L.liveLinks(), [], 'nothing to offer');
+      // the configuration of release 6.1.1
+      const c = M.getConfig(); c.tags.find((t) => t.name === 'SURGE_T').link = ''; M.saveConfig(c); const stored = app.storage.getItem('wts_modbus_config');
+      wellos(app, { source: 'modbus', view: '2d', spreadSeen: true }); await pump(app, 3);
+      assert.strictEqual(app.storage.getItem('wts_modbus_config'), stored, 'opening the page changes nothing');
+      assert.match(app.el('wos_banner').textContent, /^SURGE_T is not linked to an app variable yet, so it does not show here\. Link it to Mini WellOS$/); assert.strictEqual(app.find('.wos-chip[data-var="surge_t"]'), null, 'not shown');
+      app.click(app.find('[data-act="linklive"]')); await pump(app, 3);
+      assert.strictEqual(tag().link, 'surge_t'); assert.strictEqual(app.el('wos_banner').textContent, '');
+      near(assert, M.station().getVar('surge_t').value, 85, 2, 'the demo device reads about 85 °F'); assert.match(app.find('.wos-chip[data-var="surge_t"] .v').textContent, /^8\d\.\d °F/);
+      // held by another tag: no offer
+      deq(assert, L.liveLinks({ tags: [{ id: 'a', name: 'STT', unit: '°F', type: 'float32', link: 'surge_t' }, { id: 'b', name: 'SURGE_T', unit: '°F', type: 'float32', link: '' }] }), [], 'already linked elsewhere');
+      app.hook.nav('home'); app.flush(5000); assert.strictEqual(app.pendingTimers(), 0); assert.strictEqual(app.consoleErrors().length, 0);
     },
   },
 ];

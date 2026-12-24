@@ -176,7 +176,7 @@ function draw(cv, station) {
         var ec = esdOpen == null ? COL.grey : esdOpen ? COL.ok : COL.bad;
         P.valve(140, 180, ec);
         txt('ESD valve', 122, 150, COL.text, 'bold 11px sans-serif');
-        txt(esdOpen == null ? '—' : esdOpen ? 'OPEN' : 'CLOSED', 130, 214, ec, 'bold 12px sans-serif');
+        txt(M.boolText('esd_open', esdOpen), 130, 214, ec, 'bold 12px sans-serif');
         P.flow(R.esdOut, cWell);
         // choke
         P.choke(214, 180);
@@ -237,7 +237,7 @@ function draw(cv, station) {
         txt(isNum(tv.v) ? uvs(tv.v, 'volume', 'bbl') : '—', 930, 244, isNum(tv.v) ? COL.text : COL.grey, 'bold 13px "Courier New",monospace');
         txt(isNum(tr.v) ? uvs(tr.v, 'liquidRate', 'bbl/d') : '—', 930, 264, isNum(tr.v) ? COL.ok : COL.grey, '12px "Courier New",monospace');
     });
-    if (esdOpen === false) { ctx.fillStyle = 'rgba(248,81,73,.9)'; ctx.fillRect(0, H - 22, W, 22); txt('ESD valve CLOSED', 12, H - 7, '#fff', 'bold 12px sans-serif'); }
+    if (esdOpen === false) { ctx.fillStyle = 'rgba(248,81,73,.9)'; ctx.fillRect(0, H - 22, W, 22); txt('ESD valve SHUT', 12, H - 7, '#fff', 'bold 12px sans-serif'); }
 }
 
 // ─── 5.6.7: the plain "Surge tank" template — the same flow drawn from the linked app variables ──────────────────────────────
@@ -307,7 +307,7 @@ function drawPlain(cv, station) {
         var ec = esdOpen == null ? COL.grey : esdOpen ? COL.ok : COL.bad;
         P.valve(140, 180, ec);
         txt('ESD valve', 122, 150, COL.text, 'bold 11px sans-serif');
-        if (linked('esd_open')) txt(esdOpen == null ? '—' : esdOpen ? 'OPEN' : 'CLOSED', 130, 214, ec, 'bold 12px sans-serif');
+        if (linked('esd_open')) txt(M.boolText('esd_open', esdOpen), 130, 214, ec, 'bold 12px sans-serif');
         P.flow(R.esdOut, cWell);
         P.choke(214, 180);
         txt('Choke', 208, 150, COL.text, 'bold 11px sans-serif');
@@ -358,7 +358,7 @@ function drawPlain(cv, station) {
             }
         });
     });
-    if (esdOpen === false) { ctx.fillStyle = 'rgba(248,81,73,.9)'; ctx.fillRect(0, H - 22, W, 22); txt('ESD valve CLOSED', 12, H - 7, '#fff', 'bold 12px sans-serif'); }
+    if (esdOpen === false) { ctx.fillStyle = 'rgba(248,81,73,.9)'; ctx.fillRect(0, H - 22, W, 22); txt('ESD valve SHUT', 12, H - 7, '#fff', 'bold 12px sans-serif'); }
     // the canvas label carries the live readings (screen readers), set only when it changes
     var al = 'Surge tank spread: well, ESD valve, choke, surge tank, gas through the orifice to the flare, liquid to the gauge tank. ' +
         [['whp', 'WHP'], ['wht', 'WHT'], ['ann_p', 'ANNP'], ['surge_p', 'STP'], ['surge_t', 'STT'], ['surge_dp', 'STD']].filter(function (p) { return linked(p[0]); }).map(function (p) { var V = M.VAR_BY_KEY[p[0]]; return p[1] + ' ' + (good(p[0]) ? uvs(v[p[0]], V.cat, V.unit) : 'no reading'); }).join(', ') +
@@ -384,12 +384,15 @@ function kpisHtml(station) {
         cl('GT_A_VOL', 'Gauge tank A', 'volume', 'bbl', 'gtA') + cl('GT_B_VOL', 'Gauge tank B', 'volume', 'bbl', 'gtB') + cl('GT_VOL', 'Gauge tank total', 'volume', 'bbl') +
         cl('GT_RATE', 'Fill rate', 'liquidRate', 'bbl/d') + cl('GAS_RATE', 'Gas rate (skid)', 'gasRateSmall', 'Mscf/d') +
         kpi('Cumulative gas', cmt[0], cmt.slice(1).join(' '), isNum(cm.v) ? kq(cm.q) : 'unmapped') +
-        kpi('ESD valve', q.esd === 'good' || q.esd === 'stale' ? (v.esd ? 'OPEN' : 'CLOSED') : '—', '', q.esd === 'good' && v.esd === 0 ? 'bad' : kq(q.esd));
+        kpi('ESD valve', q.esd === 'good' || q.esd === 'stale' ? M.boolText('esd_open', v.esd) : '—', '', q.esd === 'good' && v.esd === 0 ? 'bad' : kq(q.esd));
 }
 
 // ─── card (right column) ────────────────────────────────────────────────────
 function fld(id, label, val, extra) { return '<div class="fg-item"><label for="' + id + '">' + label + '</label><input type="' + (extra && extra.type || 'number') + '" id="' + id + '" value="' + esc(val == null ? '' : val) + '"' + (extra && extra.attr || ' step="any"') + '></div>'; }
 function optH(v, l, sel) { return '<option value="' + esc(v) + '"' + (String(v) === String(sel) ? ' selected' : '') + '>' + esc(l) + '</option>'; }
+// the gas rate unit buttons of the surge tank orifice card (63-wellos-orifice.js): one device preference for both cards
+function OX() { var X = G.WTS_wellosExt && G.WTS_wellosExt.orifice; return X && typeof X.unitRow === 'function' ? X : null; }
+function unitRow() { return OX() ? OX().unitRow('sp-unit') : ''; }
 function cardHtml() {
     var l = L(), sp = spread(); if (!l || !sp) return '';
     var k = sp.skid, g = sp.gauge;
@@ -402,7 +405,7 @@ function cardHtml() {
         fld('sp_pb', 'Base pressure (psia)', isNum(k.Pb_psia) ? k.Pb_psia : '', { attr: ' step="any" placeholder="Std setting"' }) +
         fld('sp_patm', 'Atmosphere override (psia)', isNum(k.patm_psia) ? k.patm_psia : '', { attr: ' step="any" placeholder="site setting"' }) +
         fld('sp_note', 'Note (optional)', '', { type: 'text', attr: ' maxlength="120"' }) + '</div>' +
-        '<div class="btn-row"><button class="btn btn-primary wos-btn" data-act="sp-save">Save meter entry</button><button class="btn btn-secondary wos-btn" data-act="sp-reset">Reset gas total</button></div>' +
+        '<div class="btn-row"><button class="btn btn-primary wos-btn" data-act="sp-save">Save meter entry</button><button class="btn btn-secondary wos-btn" data-act="sp-reset">Reset gas total</button></div>' + unitRow() +
         '<div class="wos-msg" id="wos_sp_msg"></div><div id="wos_sp_log" style="font-size:11px;color:var(--text2)"></div>' +
         '<div class="wos-grp">Gauge tank</div><div class="fg">' + fld('sp_fa', 'Compartment A factor (bbl/in)', g.factorA) + fld('sp_fb', 'Compartment B factor (bbl/in)', g.factorB) + fld('sp_h', 'Tank height (in)', g.heightIn) + '</div>' +
         '<div id="wos_sp_fm" style="font-size:11px;color:var(--text3)"></div>' +
@@ -515,6 +518,7 @@ function onAct(act, el, station) {
         say(r2.ok ? '✓ Gauge tank factors saved.' : '✗ ' + r2.errors.map(esc).join('<br>✗ '), !r2.ok);
         return true;
     }
+    if (act === 'sp-unit') { if (OX() && OX().pickUnit(root, el.getAttribute('data-u'))) { lastRes = ''; renderCard(root, station); } return true; }
     if (act === 'sp-reset') {
         if (typeof G.confirm === 'function' && !G.confirm('Reset the cumulative gas of the low gas skid to zero?')) return true;
         if (M.totals) M.totals.reset(totalKey());
@@ -524,8 +528,23 @@ function onAct(act, el, station) {
     return false;
 }
 
+// viewerTiles(S) → [{id, name, desc, v, u, q, ft}] — the calculated values of the template for the full-screen Viewer: default tiles
+// and entries of its value list ("computed"), as the tiles of this view
+var VTILES = [['GAS_RATE', 'Gas rate (skid)', 'Low gas skid, AGA-3 — screening estimate', 'gasRateSmall', 'Mscf/d'], ['GAS_CUM', 'Cumulative gas', 'Low gas skid, since the last reset', '', ''],
+    ['GT_A_VOL', 'Gauge tank A', 'Volume from the level', 'volume', 'bbl'], ['GT_B_VOL', 'Gauge tank B', 'Volume from the level', 'volume', 'bbl'], ['GT_VOL', 'Gauge tank total', 'Volume, A + B', 'volume', 'bbl'],
+    ['GT_RATE', 'Fill rate', 'Gauge tank, last 5 min', 'liquidRate', 'bbl/d']];
+function viewerTiles(S) {
+    var l = L(), s = l && l.active() ? snap(S) : null; if (!s) return [];
+    return VTILES.map(function (t) {
+        var x = s.c[t[0]] || {}, ok = isNum(x.v), ct = cumTxt(ok ? x.v : null).split(' '), y = t[0] === 'GAS_CUM' ? { t: ct[0], u: ct.slice(1).join(' ') } : uv(ok ? x.v : null, t[3], t[4]);
+        return { id: 'calc:' + l.calcName(s.sp.prefix, t[0]), name: t[1], desc: t[2], v: y.t, u: y.u, q: ok ? kq(x.q) : x.q === 'good' || x.q === 'init' ? 'init' : 'bad',
+            ft: ['calculated', ok ? '' : x.note || x.reason || (t[0] === 'GT_RATE' ? 'not rising' : ''), ok && x.q !== 'good' ? x.q : ''].filter(Boolean).join(' · ') };
+    });
+}
+
 G.WTS_wellosExt = G.WTS_wellosExt || {};
 G.WTS_wellosExt.spread = {
+    viewerTiles: viewerTiles,
     active: function (source) { var l = L(); return source === 'modbus' && !!(l && l.active()); },
     mount: mount, unmount: unmount, show: show, draw: draw, kpisHtml: kpisHtml, renderCard: renderCard, onPoll: onPoll, csvCols: csvCols,
     defaultTrend: defaultTrend, varFor: varFor, series: series, totalKey: totalKey, onAct: onAct, snap: snap, layout: layout,

@@ -62,13 +62,20 @@ function view(S) {
 // ─── card ───────────────────────────────────────────────────────────────────
 function fld(id, label, val, attr) { return '<div class="fg-item"><label for="' + id + '">' + label + '</label><input type="number" id="' + id + '" value="' + esc(val == null ? '' : val) + '" step="any"' + (attr || '') + '></div>'; }
 // 5.6.8: gas rate display unit (scf/d default) — device preference through WTS_liveSpread.setGasUnit; buttons, no id'd control
-function unitRow() {
+// act: the action of the buttons ('orf-unit' here, 'sp-unit' on the Surge tank spread card)
+function unitRow(act) {
     var L = G.WTS_liveSpread; if (!L || typeof L.gasUnit !== 'function') return '';
     var cur = L.gasUnit();
     return '<div class="btn-row wos-orf-units" role="group" aria-label="Gas rate unit" style="margin-top:6px"><span style="font-size:12px;color:var(--text2);align-self:center">Gas rate in</span>' +
         [['scfd', 'scf/d'], ['mscfd', 'Mscf/d'], ['mmscfd', 'MMscf/d']].map(function (x) {
-            return '<button type="button" class="btn ' + (x[0] === cur ? 'btn-primary' : 'btn-secondary') + ' wos-btn" data-act="orf-unit" data-u="' + x[0] + '" aria-pressed="' + (x[0] === cur) + '">' + x[1] + '</button>';
+            return '<button type="button" class="btn ' + (x[0] === cur ? 'btn-primary' : 'btn-secondary') + ' wos-btn" data-act="' + (act || 'orf-unit') + '" data-u="' + x[0] + '" aria-pressed="' + (x[0] === cur) + '">' + x[1] + '</button>';
         }).join('') + '<span style="font-size:11px;color:var(--text2);align-self:center">(Imperial; Metric shows the app gas unit)</span></div>';
+}
+// pickUnit(root, key) → the gas unit chosen; the buttons of both cards follow
+function pickUnit(root, k) {
+    var L = G.WTS_liveSpread; if (!L || typeof L.setGasUnit !== 'function' || !L.setGasUnit(k)) return false;
+    Array.prototype.slice.call(root.querySelectorAll('.wos-orf-units')).forEach(function (e) { var b = e.querySelector('[data-act]'); e.outerHTML = unitRow(b && b.getAttribute('data-act')); });
+    return true;
 }
 function cardHtml() {
     var o = O(); if (!o) return '';
@@ -141,11 +148,7 @@ function onAct(act, el, S) {
     var msg = root.querySelector('#wos_orf_msg');
     function say(h, bad) { if (msg) msg.innerHTML = '<span style="color:var(--' + (bad ? 'red' : 'green') + ')">' + h + '</span>'; }
     if (act === 'orf-unit') {
-        var L = G.WTS_liveSpread, k = el.getAttribute('data-u');
-        if (L && typeof L.setGasUnit === 'function' && L.setGasUnit(k)) {
-            var ur = root.querySelector('.wos-orf-units'); if (ur) ur.outerHTML = unitRow();
-            lastRes = ''; render(root, S);
-        }
+        if (pickUnit(root, el.getAttribute('data-u'))) { lastRes = ''; render(root, S); }
         return true;
     }
     if (act === 'orf-save') {
@@ -193,7 +196,7 @@ function viewerTiles(S) {
 
 G.WTS_wellosExt = G.WTS_wellosExt || {};
 G.WTS_wellosExt.orifice = {
-    wanted: wanted, view: view, mount: mount, unmount: unmount, render: render, onAct: onAct, csvCols: csvCols, viewerTiles: viewerTiles,
+    unitRow: unitRow, pickUnit: pickUnit, wanted: wanted, view: view, mount: mount, unmount: unmount, render: render, onAct: onAct, csvCols: csvCols, viewerTiles: viewerTiles,
     resHtml: resHtml, _reset: function () { lastRes = ''; }
 };
 })();

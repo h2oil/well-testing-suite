@@ -56,7 +56,8 @@ module.exports = [
         ['esd', 'ESD_OPEN', 'coil', 1, 'bool', '', null, '', 'esd_open'], ['choke', 'CHOKE_SIZE', 'holding', 40001, 'float32', 'CDAB', null, '1/64 in', 'choke_bean'],
         ['whp', 'WHP', 'holding', 40003, 'float32', 'CDAB', null, 'psig', 'whp'], ['wht', 'WHT', 'holding', 40005, 'float32', 'CDAB', null, '°F', 'wht'],
         ['dnp', 'CHOKE_DN_P', 'holding', 40007, 'float32', 'CDAB', null, 'psig', 'choke_dn_p'], ['surgeP', 'SURGE_P', 'holding', 40009, 'float32', 'CDAB', null, 'psig', 'surge_p'],
-        ['surgeT', 'SURGE_T', 'holding', 40011, 'float32', 'CDAB', null, '°F', ''], ['surgeL', 'SURGE_LVL', 'holding', 40013, 'int16', '', 0.1, '%', ''],
+        // fault fix after 6.1.1: SURGE_T is linked to the surge tank temperature, as STT of the plain template (it had no link)
+        ['surgeT', 'SURGE_T', 'holding', 40011, 'float32', 'CDAB', null, '°F', 'surge_t'], ['surgeL', 'SURGE_LVL', 'holding', 40013, 'int16', '', 0.1, '%', ''],
         ['gtA', 'GT_A_LVL', 'holding', 40015, 'float32', 'CDAB', null, 'in', ''], ['gtB', 'GT_B_LVL', 'holding', 40017, 'float32', 'CDAB', null, 'in', ''],
         ['dp', 'GAS_DP', 'holding', 40019, 'float32', 'CDAB', null, 'inH2O', ''], ['ps', 'GAS_P', 'holding', 40021, 'float32', 'CDAB', null, 'psig', ''],
         ['ts', 'GAS_T', 'holding', 40023, 'float32', 'CDAB', null, '°F', '']];
@@ -102,7 +103,7 @@ module.exports = [
       assert.ok(p.ok, p.errors.join('; '));
       assert.strictEqual(p.config.tags.length, demo.tags.length + 13);
       deq(assert, p.linkSkipped.map((x) => x.link).sort(), ['choke_bean', 'choke_dn_p', 'esd_open', 'surge_p', 'whp', 'wht'], 'every template link is held by the demo');
-      assert.strictEqual(p.config.tags.filter((t) => /^ST_/.test(t.name) && t.link).length, 0);
+      deq(assert, p.config.tags.filter((t) => /^ST_/.test(t.name) && t.link).map((t) => [t.name, t.link]), [['ST_SURGE_T', 'surge_t']], 'only the surge tank temperature, which the demo does not have');
       assert.strictEqual(p.config.base, 0, 'the demo config keeps its 0-based addressing');
       const rs = L.build(demo, { mode: 'replaceSame', transport: 'sim' });
       assert.ok(rs.ok, rs.errors.join('; '));
@@ -110,7 +111,7 @@ module.exports = [
       deq(assert, rs.linkSkipped.map((x) => x.link), ['esd_open'], 'only esd_open stays with SDV101_OPEN');
       const nw = L.build(demo, { mode: 'new', transport: 'sim' });
       assert.ok(nw.ok); assert.strictEqual(nw.config.tags.length, 13); assert.strictEqual(nw.config.devices.length, 1); assert.strictEqual(nw.config.base, 1);
-      assert.strictEqual(nw.linked, 6);
+      assert.strictEqual(nw.linked, 7);                                    // with SURGE_T
       const cc = M.defaultConfig(); cc.devices.push(Object.assign(M.defaultDevice(), { id: 'd1' }));
       cc.tags.push(Object.assign(M.defaultTag(), { name: 'CALC_GAS_RATE', device: 'd1' }));
       const cl = L.build(cc, { mode: 'add', transport: 'sim' });
@@ -651,7 +652,7 @@ module.exports = [
       assert.ok(txt() !== t1 && txt().indexOf('WHP ' + M.fmtNum(D.values.whp) + ' psig') >= 0, 'moves with the next polls: ' + txt());
       assert.strictEqual(app.find('[data-act="tpl-trip"]'), btn, 'the Trip button is not re-rendered by a poll');
       app.click(app.find('[data-act="tpl-trip"]')); await pump(app, 3);
-      assert.match(txt(), /^ESD CLOSED/, 'trip shown: ' + txt());
+      assert.match(txt(), /^ESD SHUT/, 'trip shown: ' + txt());               // fault fix after 6.1.1: valves read OPEN / SHUT everywhere
       assert.ok(txt().indexOf('WHP ' + M.fmtNum(D.values.whp) + ' psig') >= 0, 'post-trip values: ' + txt());
       app.click(app.find('[data-act="tpl-reset"]')); await pump(app, 2);
       assert.match(txt(), /^ESD OPEN/, 'reset shown: ' + txt());

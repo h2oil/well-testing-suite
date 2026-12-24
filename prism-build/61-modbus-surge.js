@@ -50,7 +50,7 @@ var POINTS = [
     ['wht', 'WHT', 'Wellhead temperature', 'holding', 40005, F32, CDAB, null, '°F', 'wht', 'temperature'],
     ['dnp', 'CHOKE_DN_P', 'Pressure downstream of the choke', 'holding', 40007, F32, CDAB, null, 'psig', 'choke_dn_p', 'pressureG'],
     ['surgeP', 'SURGE_P', 'Surge tank pressure', 'holding', 40009, F32, CDAB, null, 'psig', 'surge_p', 'pressureG'],
-    ['surgeT', 'SURGE_T', 'Surge tank temperature', 'holding', 40011, F32, CDAB, null, '°F', '', 'temperature'],
+    ['surgeT', 'SURGE_T', 'Surge tank temperature', 'holding', 40011, F32, CDAB, null, '°F', 'surge_t', 'temperature'],
     ['surgeL', 'SURGE_LVL', 'Surge tank level (Int16 × 0.1 %)', 'holding', 40013, 'int16', '', { mode: 'gain', gain: 0.1, offset: 0 }, '%', '', 'percent'],
     ['gtA', 'GT_A_LVL', 'Gauge tank compartment A level', 'holding', 40015, F32, CDAB, null, 'in', '', 'level'],
     ['gtB', 'GT_B_LVL', 'Gauge tank compartment B level', 'holding', 40017, F32, CDAB, null, 'in', '', 'level'],
@@ -420,7 +420,7 @@ function derive(ctx) {
     var cum = tot ? tot.vol * 1000 : null, span = tot && isNum(tot.lastT) && isNum(tot.since) ? tot.lastT - tot.since : 0, covered = tot ? Math.max(0, span - (tot.gapMs || 0)) : 0;
     put('GAS_CUM', cum, tot ? 'good' : 'bad', '', { coveredMs: covered, spanMs: span, gaps: tot ? tot.gaps : 0, since: tot ? tot.since : null });
     // ESD: alarm while the coil reads 0 with good quality; cleared when it reads open
-    var esd = q.esd === 'good' ? (val.esd ? 'OPEN' : 'CLOSED') : q.esd === 'stale' ? (val.esd ? 'OPEN' : 'CLOSED') : null;
+    var esd = q.esd === 'good' || q.esd === 'stale' ? M.boolText('esd_open', val.esd) : null;
     if (ctx.alarms && q.esd === 'good') ctx.alarms.update('calc:esd', val.esd ? null : 'ALARM', { t: t, tag: sp.names.esd || 'ESD_OPEN', device: ctx.dev.name, value: val.esd, limit: null, unit: '', msg: val.esd ? '' : 'ESD valve closed' });
     // samples for the historian / 'wts:modbus-samples' (inputs never read yet → nothing logged)
     var samples = [];
@@ -487,13 +487,14 @@ if (M.SIM_PROFILES) M.SIM_PROFILES[KIND] = function () { return createDemoSlave(
 // → the unlinked tags that are those points — name = an optional template prefix + STT / STD / ANNP, a unit that converts to the
 // variable, the variable not linked by another tag — as [{id, name, link, label}]; linkLive() links them in the stored
 // configuration (one save, only on request; a configuration without such tags is never changed).
-var LIVE_LINKS = { STT: 'surge_t', STD: 'surge_dp', ANNP: 'ann_p' };
+// SURGE_T is the same reading in the full template, which left it unlinked up to release 6.1.1.
+var LIVE_LINKS = { STT: 'surge_t', STD: 'surge_dp', ANNP: 'ann_p', SURGE_T: 'surge_t' };
 function liveLinks(cfgIn) {
     var c = cfgIn || M.getConfig(), used = {}, out = [];
     (c.tags || []).forEach(function (t) { if (t.link) used[t.link] = 1; });
     (c.tags || []).forEach(function (t) {
         if (!t || t.link) return;
-        var m = /^([A-Z0-9_]{0,12}?)(STT|STD|ANNP)$/i.exec(String(t.name || '')), key = m ? LIVE_LINKS[m[2].toUpperCase()] : null, V = key ? M.VAR_BY_KEY[key] : null;
+        var m = /^([A-Z0-9_]{0,12}?)(STT|STD|ANNP|SURGE_T)$/i.exec(String(t.name || '')), key = m ? LIVE_LINKS[m[2].toUpperCase()] : null, V = key ? M.VAR_BY_KEY[key] : null;
         if (!V || used[key] || t.type === 'bool' || !M.unitFits(t.unit, V.cat) || !t.unit) return;
         used[key] = 1; out.push({ id: t.id, name: t.name, link: key, label: V.label });
     });

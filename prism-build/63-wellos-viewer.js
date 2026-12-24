@@ -122,8 +122,13 @@ function wellName() {
     return '';
 }
 function paused() { try { return !!M.getConfig().paused; } catch (e) { return false; } }   // the stored flag (the running station keeps its config)
-// 5.6.6: computed tiles (the surge tank gas through the orifice entry, 63-wellos-orifice.js) after the tag tiles, while active
-function calcTiles(S) { var X = G.WTS_wellosExt && G.WTS_wellosExt.orifice; try { return X && typeof X.viewerTiles === 'function' ? X.viewerTiles(S) || [] : []; } catch (e) { return []; } }
+// computed tiles after the tag tiles, while active: the calculated values of the full Surge tank template (63-wellos-spread.js: skid gas
+// rate, cumulative gas, gauge tank volumes, fill rate) and the surge tank gas through the orifice entry (5.6.6, 63-wellos-orifice.js)
+function calcTiles(S) {
+    var E = G.WTS_wellosExt || {}, out = [];
+    [E.spread, E.orifice].forEach(function (X) { try { if (X && typeof X.viewerTiles === 'function') out = out.concat(X.viewerTiles(S) || []); } catch (e) {} });
+    return out;
+}
 function calcSig(S) { return calcTiles(S).map(function (c) { return c.id; }).join(','); }
 function tagSig(cfg) { return (cfg.tags || []).map(function (t) { return t.id + '|' + t.name + '|' + t.unit + '|' + t.link + '|' + (t.desc || '') + '|' + (t.qty || '') + '|' + (t.gasBase || ''); }).join(','); }
 // the active alarm of a tag, the same as on the page tiles (HIHI | LOLO | HI | LO | FLAT | '')
@@ -131,7 +136,7 @@ function alarmOf(S, id) { return S && typeof S.alarmOf === 'function' ? S.alarmO
 function valText(t, r) {
     if (!r || r.q === 'init' || r.q === 'bad' || r.unitErr || r.value == null) return { v: '—', u: unitOf(t) };   // never a bad value in big digits (as 63)
     var V = M.VAR_BY_KEY[t.link];
-    if (t.type === 'bool' || (V && V.kind === 'bool')) return { v: r.value ? 'ON' : 'OFF', u: '' };
+    if (t.type === 'bool' || (V && V.kind === 'bool')) return { v: M.boolText(t.link, r.value), u: '' };
     var d = dv(t, r.value);
     return { v: isNum(d.v) ? fmt(d.v) : '—', u: d.u || '' };
 }

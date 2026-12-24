@@ -97,8 +97,7 @@ function writeP2d(v) { try { M.lsWrite(P2D_KEY, v); } catch (e) {} }
 function writeUi(u) { try { if (G.localStorage) (typeof WTS_lsSet === 'function' ? WTS_lsSet(UI_KEY, JSON.stringify(u), { raw: true }) : G.localStorage.setItem(UI_KEY, JSON.stringify(u))); } catch (e) {} }   /* ls-raw: fallback */
 
 // ─── display formatting (field units in, WTS_units display out) ─────────────
-// pump_running = LCV-201 transfer valve (legacy key); p201_running = the gauge tank pump P-201
-var BOOL_TXT = { esd_open: ['OPEN', 'CLOSED'], esd_tripped: ['TRIPPED', 'NORMAL'], pump_running: ['OPEN', 'SHUT'], heater_bypass: ['OPEN', 'SHUT'], p201_running: ['RUNNING', 'STOPPED'] };
+// two-state readings: WTS_modbus.boolText (pump_running = LCV-201 transfer valve, a legacy key; p201_running = the gauge tank pump P-201)
 function unitLabel(V) {
     if (!V) return '';
     if (V.key === 'oil_rate') return 'STB/d';
@@ -111,8 +110,10 @@ function totDp(v) { var a = Math.abs(v); return !isNum(v) || a >= 100 ? 1 : a >=
 function fmtNumber(x, dp) { if (!isNum(x)) return '—'; var s = x.toFixed(dp == null ? dpFor(x) : dp); if (_f47dc()) return s.replace('.', ','); return Math.abs(x) >= 10000 ? s.replace(/\B(?=(\d{3})+(?!\d))/g, ',') : s; }
 function disp(v, V) {
     if (!V) return { v: isNum(v) ? fmtNumber(v) : '—', u: '' };
-    if (V.kind === 'bool') { var t = BOOL_TXT[V.key] || ['OPEN', 'SHUT']; return { v: v == null ? '—' : (v ? t[0] : t[1]), u: '' }; }
+    if (V.kind === 'bool') return { v: M.boolText(V.key, v), u: '' };
     var U = G.WTS_units, cat = V.cat;
+    // the skid gas rate of the Spread view trend in the gas unit of its tile and card (Imperial; WTS_liveSpread.gasRateDisp)
+    if (cat === 'gasRateSmall' && G.WTS_liveSpread && typeof G.WTS_liveSpread.gasRateDisp === 'function' && !(U && typeof U.getSystem === 'function' && U.getSystem() === 'metric')) { var gd = G.WTS_liveSpread.gasRateDisp(v); return { v: gd.t, u: gd.u }; }
     if (isNum(v) && U && typeof U.getSystem === 'function' && U.getSystem() === 'metric' && U.CATEGORIES && U.CATEGORIES[cat] && typeof U.format === 'function') {
         try { var f = U.format(v, cat); if (f && isNum(+f.value)) return { v: fmtNumber(+f.value), u: f.label }; } catch (e) {}
     }
