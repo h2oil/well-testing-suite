@@ -12,9 +12,10 @@
 //                 form flow (WTS_state.flow) or the sample flow.
 //   Modbus data — the tags linked to app variables on the Modbus page (shared
 //                 WTS_modbus station), with per-tag quality (good / stale / bad),
-//                 per-device comms status and last update. The 3D / 2D views are
-//                 animated from a frozen base snapshot with the live values applied
-//                 (WTS_modbus.applyVarsToState), so unmapped values never move.
+//                 per-device comms status and last update. The 3D / 2D views show
+//                 these linked readings only (displayState().live): anything not
+//                 linked reads "—" and is drawn grey and still. The frozen base
+//                 snapshot under them gives the 3D geometry, never a reading.
 //
 // Read-only use of Round-7 public APIs: WTS_sim.create, WTS_3d.mount / isSupported,
 // WTS_live.liveNodes / liveSegs / fmtU / fmtParts / unitsConv, window.wtsDrawDiag.
@@ -248,7 +249,7 @@ function pageHtml(u) {
         '<div class="card"><div class="card-title">Cumulative volumes</div><div id="wos_tot"></div></div>' +
         '</div></div>' +
         '<div class="card" style="margin-top:12px"><div class="card-title">Live variables</div><div id="wos_chips"></div></div>' +
-        '<div style="font-size:12px;color:var(--text2);margin-top:8px"><div><b>Notes</b> Form data runs the Well Test Simulator model from the simulator page inputs (or the sample well). Modbus data shows the tags linked on the Modbus page, converted to field units; quality: good = fresh, stale = no update for 3 poll intervals, bad = comms error / exception / unit mismatch, — = not linked. In Modbus mode the 3D and 2D views keep the last form snapshot for anything not linked. GOR (sep) = gas rate ÷ oil rate; tank gas = the surge-tank gas on the LP flare line (FT-201) from the simulator page in Form data; in Modbus data it is the surge tank gas through the orifice entry (AGA-3 from the linked STD, STP and STT — card “Surge tank gas — orifice (AGA-3)”, a screening estimate, not a custody-transfer measurement), blank without one; total GOR = (gas + tank gas) ÷ oil rate; water cut = water ÷ (water + oil) rate, both from the rates shown. Representative equipment; not a safety system.</div></div>' +
+        '<div style="font-size:12px;color:var(--text2);margin-top:8px"><div><b>Notes</b> Form data runs the Well Test Simulator model from the simulator page inputs (or the sample well). Modbus data shows the tags linked on the Modbus page, converted to field units; quality: good = fresh, stale = no update for 3 poll intervals, bad = comms error / exception / unit mismatch, — = not linked. In Modbus data the 3D and 2D views show the linked readings only: anything not linked reads — and is drawn grey and still. GOR (sep) = gas rate ÷ oil rate; tank gas = the surge-tank gas on the LP flare line (FT-201) from the simulator page in Form data; in Modbus data it is the surge tank gas through the orifice entry (AGA-3 from the linked STD, STP and STT — card “Surge tank gas — orifice (AGA-3)”, a screening estimate, not a custody-transfer measurement), blank without one; total GOR = (gas + tank gas) ÷ oil rate; water cut = water ÷ (water + oil) rate, both from the rates shown. Representative equipment; not a safety system.</div></div>' +
         '</div>';
 }
 
@@ -256,7 +257,7 @@ function pageHtml(u) {
 function createController(root) {
     var u = readUi(), C = { root: root }, disposed = false;
     var model = M.makeFormModel({ seed: 5 }), formHist = {}, formAlarms = M.createAlarmManager(), formPrev = {};
-    var station = null, boundStation = null, modbusState = null, baseSnap = null;
+    var station = null, boundStation = null, modbusState = null, baseSnap = null, liveNow = null;
     var h3 = null, h3tok = 0, h3failed = false, raf = 0, last = 0, tUi = 0, tSlow = 0, tSample = 0, dirty = true;
     var logger = LOG, alSig = '', evSig = '', initing = true;
     M.VARS.forEach(function (V) { formHist[V.key] = M.makeHistory(); });
@@ -345,9 +346,19 @@ function createController(root) {
         return { vals: vals, q: qual, src: src, ts: ts };
     }
     C.current = current;
+    // Modbus data: what the 3D and 2D views may show — the linked readings that arrived, {variable key: {v, q: good | stale}}.
+    // The views take no other number from the state in this source: a value of the frozen form snapshot never stands beside a
+    // live one (an unlinked CK-101 read 2,999 psig from the simulator beside a live wellhead at 849 psig)
+    function liveReadings(cur) {
+        var o = {};
+        M.VARS.forEach(function (V) { var x = cur.vals[V.key]; if (x != null && isNum(+x)) o[V.key] = { v: +x, q: cur.q[V.key] === 'stale' ? 'stale' : 'good' }; });
+        return o;
+    }
     function displayState() {
         if (u.source === 'form') return model.state();
-        return modbusState || baseSnap || model.state();
+        var st = modbusState || baseSnap || JSON.parse(JSON.stringify(model.state() || {}));
+        st.live = liveNow || {};
+        return st;
     }
     C.displayState = displayState;
     function bindStation() {
@@ -370,9 +381,10 @@ function createController(root) {
     function setSource(src) {
         if (src === u.source && (src === 'form' || station)) return;
         u.source = src; writeUi(u);
+        clear2d();                          // never the picture of the other source (in 3D the canvas stays in sight under the view)
         if (src === 'modbus') {
             baseSnap = JSON.parse(JSON.stringify(model.state() || {}));
-            modbusState = null;
+            modbusState = null; liveNow = null;
             M.acquire(OWNER); bindStation();
         } else {
             if (boundStation) { boundStation.off('poll', onPoll); boundStation.off('status', onStatus); }
@@ -671,12 +683,75 @@ function createController(root) {
     }
 
     // ── 2D: host P&ID (wtsDrawDiag on #wts_cv) + levels / valves panel ──
+    function clear2d() {
+        var cv = q('#wts_cv'), ctx = cv && cv.getContext ? cv.getContext('2d') : null;
+        if (ctx) { ctx.setTransform(1, 0, 0, 1, 0, 0); ctx.clearRect(0, 0, cv.width, cv.height); }
+    }
     function draw2d(st) {
         var Lv = G.WTS_live, cv = q('#wts_cv');
         if (pon()) { var XP = PX(); if (XP) XP.drawPlain(q('#wos_psp'), station); return; }
+        if (u.source === 'modbus') { if (on2d()) drawLive2d((st && st.live) || {}); return; }
         if (cv && vw() === '2d' && Lv && typeof Lv.liveNodes === 'function' && typeof Lv.liveSegs === 'function' && typeof G.wtsDrawDiag === 'function' && st) {
             try { G.wtsDrawDiag(Lv.liveNodes(st), Lv.liveSegs(st)); } catch (e) {}
         }
+    }
+    // Modbus data: the same schematic (WTS_DIAG_LAYOUT) drawn from the linked readings only. The host drawing is not used here: it
+    // has a number, a colour or a flame for every item (velocities, pressure drops, choke regime, heater duty, green pipes), all of
+    // them the simulator's. R = {variable key: {v, q}}: anything else reads "—" and is grey; a line is green with an arrow only
+    // where a linked reading says that it flows (WTS_3d.liveFlow); a stale reading is amber.
+    function drawLive2d(R) {
+        var cv = q('#wts_cv'), L = G.WTS_DIAG_LAYOUT, ctx = cv && cv.getContext ? cv.getContext('2d') : null;
+        if (!ctx || !L) return;
+        var F = G.WTS_3d && typeof G.WTS_3d.liveFlow === 'function' ? G.WTS_3d.liveFlow(R) : {}, tx = L.tx, cy = L.cy, bx = L.bx, by = L.by, cl = L.cl;
+        var GREY = '#6e7681', BODY = '#30363d', EDGE = '#8b949e', OK = '#3fb950', AMBER = '#d29922', RED = '#f85149';
+        function g(k) { return R[k] ? R[k].v : null; }
+        function txt(s, x, y, col, font) { ctx.fillStyle = col; ctx.font = font || '10px sans-serif'; ctx.fillText(s, x, y); }
+        function reading(k, x, y, col, bold) {
+            var V = M.VAR_BY_KEY[k], d = V ? disp(g(k), V) : null, r = R[k];
+            txt(r ? d.v + (d.u ? ' ' + d.u : '') + (r.q === 'stale' ? ' (stale)' : '') : '—', x, y, !r ? GREY : r.q === 'stale' ? AMBER : col, (bold ? 'bold ' : '') + '10px sans-serif');
+        }
+        function poly(p, fill, stroke, w) { ctx.beginPath(); p.forEach(function (a, i) { if (i) ctx.lineTo(a[0], a[1]); else ctx.moveTo(a[0], a[1]); }); if (fill) { ctx.closePath(); ctx.fillStyle = fill; ctx.fill(); } if (stroke) { ctx.strokeStyle = stroke; ctx.lineWidth = w || 1.5; ctx.stroke(); } }
+        function box(x, y, w, h) { ctx.fillStyle = BODY; ctx.fillRect(x, y, w, h); ctx.strokeStyle = EDGE; ctx.lineWidth = 1.5; ctx.strokeRect(x, y, w, h); }
+        function fill(x, y, w, h, pc) { if (pc == null) return; var ht = Math.max(0, Math.min(1, pc / 100)) * h; ctx.fillStyle = '#c98a2b'; ctx.fillRect(x, y + h - ht, w, ht); }
+        function pipe(x1, x2, y, on, lbl) {
+            var c = on ? OK : '#484f58', mx = (x1 + x2) / 2;
+            poly([[x1, y], [x2, y]], null, c, 6);
+            if (on) poly([[mx + 9, y], [mx - 4, y - 5], [mx - 4, y + 5]], c);
+            txt(lbl, mx, y - 28, GREY, 'italic 9px sans-serif');
+        }
+        function mean(a, b) { return a == null || b == null ? null : (a + b) / 2; }
+        ctx.setTransform(cv.width / L.W, 0, 0, cv.height / L.H, 0, 0); ctx.clearRect(0, 0, L.W, L.H); ctx.textAlign = 'center';
+        var ph = ['Multiphase', 'Multiphase', 'Multiphase', 'Multiphase', 'Gas Only'], i;
+        for (i = 0; i < 5; i++) pipe(tx[i] + cl[i] + 3, tx[i + 1] - cl[i + 1] - 3, cy, i < 4 ? F.well : F.gas, ph[i]);
+        var liq = F.oil || F.water, lc = liq ? OK : '#484f58';
+        poly([[tx[4], cy + 14], [tx[4], by - 20]], null, lc, 4); if (liq) poly([[tx[4] - 5, by - 22], [tx[4] + 5, by - 22], [tx[4], by - 15]], lc);
+        ctx.textAlign = 'left'; txt('Oil/Water', tx[4] + 7, (cy + by) / 2, GREY, 'italic 9px sans-serif'); ctx.textAlign = 'center';
+        pipe(bx[0] + 18, bx[1] - 20, by, F.xfer, 'Liquid');
+        // wellhead, ESD valve, choke, heater, separator, flare stack; surge and gauge tank
+        var x = tx[0]; poly([[x, cy - 35], [x, cy + 22]], null, EDGE, 2); box(x - 14, cy - 4, 28, 8); box(x - 11, cy - 22, 22, 7);
+        var eo = g('esd_open'), tr = g('esd_tripped') > 0, ec = tr ? RED : eo == null ? GREY : eo > 0 ? OK : RED;
+        x = tx[1]; ctx.beginPath(); ctx.arc(x, cy, 12, 0, 2 * Math.PI); ctx.fillStyle = ec; ctx.fill(); ctx.strokeStyle = EDGE; ctx.lineWidth = 1.5; ctx.stroke(); poly([[x, cy - 12], [x, cy - 22]], null, EDGE); box(x - 9, cy - 32, 18, 10);
+        x = tx[2]; poly([[x - 16, cy - 14], [x, cy], [x - 16, cy + 14]], GREY, EDGE); poly([[x + 16, cy - 14], [x, cy], [x + 16, cy + 14]], GREY, EDGE);
+        x = tx[3]; box(x - 24, cy - 18, 48, 36);
+        x = tx[4]; box(x - 26, cy - 13, 52, 26); fill(x - 25, cy - 12, 50, 24, g('sep_liq_lvl'));
+        x = tx[5]; poly([[x, cy + 22], [x, cy - 18]], null, EDGE, 2.5); poly([[x - 6, cy - 18], [x + 6, cy - 18]], null, EDGE);
+        if (F.gas) { ctx.beginPath(); ctx.moveTo(x - 9, cy - 18); ctx.quadraticCurveTo(x - 13, cy - 32, x, cy - 42); ctx.quadraticCurveTo(x + 13, cy - 32, x + 9, cy - 18); ctx.closePath(); ctx.fillStyle = '#f0883e'; ctx.fill(); }
+        box(bx[0] - 16, by - 19, 32, 38); fill(bx[0] - 15, by - 18, 30, 36, mean(g('surge_lvl_a'), g('surge_lvl_b')));
+        box(bx[1] - 18, by - 18, 36, 36); fill(bx[1] - 17, by - 17, 34, 34, mean(g('gauge_lvl_a'), g('gauge_lvl_b')));
+        // names, pressure (orange) and temperature (blue); no variable exists for the pressure at the ESD valve and the heater
+        [['Wellhead', 'whp', 'wht'], ['ESD / SSV', '', ''], ['Choke', 'choke_dn_p', ''], ['Heater', '', 'heater_t'], ['Separator', 'sep_p', 'sep_t'], ['Flare', 'flare_p', '']].forEach(function (n, j) {
+            txt(n[0], tx[j], cy - 48, '#e6edf3', 'bold 11px sans-serif'); reading(n[1], tx[j], cy + 50, '#f0883e', true); reading(n[2], tx[j], cy + 63, '#58a6ff');
+        });
+        [['Surge Tank', 'surge_p', 'surge_t'], ['Gauge Tank', '', '']].forEach(function (n, j) {
+            txt(n[0], bx[j], by + 38, '#8b949e'); reading(n[1], bx[j], by + 52, '#f0883e', true); reading(n[2], bx[j], by + 65, '#58a6ff');
+        });
+        txt(tr ? 'TRIPPED' : eo == null ? '—' : eo > 0 ? 'OPEN' : 'SHUT', tx[1], cy - 35, ec, 'bold 9px sans-serif');
+        var cb = g('choke_bean'); txt(cb == null ? '—' : Math.round(cb) + '/64"', tx[2], cy + 78, cb == null ? GREY : '#8b949e', '9px sans-serif');
+        if (g('heater_bypass') > 0) txt('BYPASSED', tx[3], cy - 34, RED, 'bold 9px sans-serif');
+        ctx.textAlign = 'left';
+        txt('Well Test Flow Diagram', 20, 22, '#e6edf3', 'bold 13px sans-serif');
+        txt('Live data: linked readings only, — = not linked', 20, 38, GREY, '11px sans-serif');
+        [[OK, 'Flows (linked reading)'], ['#484f58', 'No live reading'], [AMBER, 'Stale reading']].forEach(function (t, j) { ctx.fillStyle = t[0]; ctx.fillRect(20 + j * 170, L.H - 18, 10, 8); txt(t[1], 34 + j * 170, L.H - 10, '#8b949e'); });
     }
     function drawLevels(cur) {
         var cv = q('#wos_lv'); if (!cv || !cv.getContext) return;
@@ -740,7 +815,7 @@ function createController(root) {
         });
         // status column
         var sx = 1000, lines = [
-            ['ESD', v.esd_tripped ? 'TRIPPED' : v.esd_tripped === 0 ? 'NORMAL' : '—', v.esd_tripped ? '#f85149' : '#3fb950'],
+            ['ESD', v.esd_tripped ? 'TRIPPED' : v.esd_tripped === 0 ? 'NORMAL' : '—', v.esd_tripped ? '#f85149' : v.esd_tripped === 0 ? '#3fb950' : '#8b949e'],
             ['WHP', disp(v.whp, M.VAR_BY_KEY.whp).v + ' ' + disp(v.whp, M.VAR_BY_KEY.whp).u, '#e6edf3'],
             ['Sep P', disp(v.sep_p, M.VAR_BY_KEY.sep_p).v + ' ' + disp(v.sep_p, M.VAR_BY_KEY.sep_p).u, '#e6edf3'],
             ['Surge P', disp(v.surge_p, M.VAR_BY_KEY.surge_p).v + ' ' + disp(v.surge_p, M.VAR_BY_KEY.surge_p).u, '#e6edf3'],
@@ -762,6 +837,7 @@ function createController(root) {
         if (cv) { cv.hidden = want3d || spv; if (spMounted || spv) cv.style.display = spv ? 'none' : ''; }
         if (spMounted || spv) { var lvs = q('#wos_lv'); if (lvs && lvs.parentNode) lvs.parentNode.style.display = spv ? 'none' : ''; spreadSync(); }
         if (want3d) mount3d(); else { if (h3) { try { h3.setPaused(true); } catch (e) {} } }
+        if (want3d && u.source === 'modbus') clear2d();     // the live 2D picture would freeze under the 3D view
         if (vw() === '3d' && h3failed) show3dNote('3D view unavailable on this device — showing the 2D schematic');
         else if (!want3d) show3dNote('');
         if (h3 && want3d) { try { h3.setPaused(false); } catch (e) {} }
@@ -797,7 +873,7 @@ function createController(root) {
     }
     // ── loop ──
     function updateUi(force) {
-        var cur = current();
+        var cur = current(); liveNow = u.source === 'modbus' ? liveReadings(cur) : null;
         var X = spreadSync();
         renderKpis(cur); renderChips(cur); renderComms(); renderAlarms(force); orificeSync();
         if (X && vw() === 'spread') { X.draw(q('#wos_sp'), station); X.renderCard(root, station); } else drawLevels(cur);
@@ -824,7 +900,7 @@ function createController(root) {
         var wall = Date.now();
         if (u.source === 'form' && wall - tSample >= 1000) { tSample = wall; formSample(wall); }
         if (ts - tUi >= 250 && dirty) { tUi = ts; dirty = u.source === 'form'; updateUi(false); if (vw() === '2d' || (h3failed && vw() !== 'spread')) draw2d(st); }
-        if (ts - tSlow >= 1000) { tSlow = ts; drawTrends(); renderTotals(); if (logger.on) renderLog(); if (vw() === 'spread' || pon()) dirty = true; var XV = viewerExt(); if (XV && XV.isOpen()) XV.tick(station); }   // Spread view: once a second, so values turn stale when polls stop
+        if (ts - tSlow >= 1000) { tSlow = ts; drawTrends(); renderTotals(); if (logger.on) renderLog(); if (u.source === 'modbus') dirty = true; var XV = viewerExt(); if (XV && XV.isOpen()) XV.tick(station); }   // Modbus data: once a second in every view, so values turn stale when polls stop
     }
     function reqFrame(fn) { return typeof G.requestAnimationFrame === 'function' ? G.requestAnimationFrame(fn) : G.setTimeout(function () { fn(nowMs()); }, 50); }
     function cancelFrame() { if (!raf) return; if (typeof G.cancelAnimationFrame === 'function') G.cancelAnimationFrame(raf); else G.clearTimeout(raf); raf = 0; }

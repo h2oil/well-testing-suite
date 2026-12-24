@@ -871,7 +871,8 @@ function makeNorm() {
                          { frac:0, fracW:0, inlet:false, suction:true, pos:0, moving:false, hold:false, fill:0 }], suction:'both', divertOn:false },
     rates:{ gas_mmscfd:0, oil_stbd:0, water_bpd:0, gor:-1, bsw:-1 },
     cum:{ flare_mmscf:0, oilIn_stb:0, gasIn_mmscf:0 },
-    alarms:[], hasState:false
+    alarms:[], hasState:false,
+    live:null, lf:null      // live data only (liveOnly, liveFlow)
   };
   for (var i = 0; i < NODE_NAMES.length; i++) N.nodes[NODE_NAMES[i]] = nd();
   N.nodes.choke.leg = 'adj'; N.nodes.choke.beanAdj = 32; N.nodes.choke.beanFix = null;     // CK-101 manifold legs (v1.4.0)
@@ -1049,7 +1050,100 @@ function normalize(state, out) {
   var CU = S.cum || {}; N.cum.flare_mmscf = num(CU.flare_mmscf, 0); N.cum.oilIn_stb = num(CU.oilIn_stb, 0); N.cum.gasIn_mmscf = num(CU.gasIn_mmscf, 0);
   N.alarms = Array.isArray(S.alarms) ? S.alarms : EMPTY_ARR;
   if (!state) { N.nodes.flare.qMMscfd = ip.Qg || 10; }
+  N.live = S.live && typeof S.live === 'object' ? S.live : null;
+  if (N.live) liveOnly(N, S);
   return N;
+}
+
+// ── live data (Mini WellOS "Modbus data") ───────────────────────────────
+// state.live = { <app variable key of WTS_modbus.VARS>: {v, q:'good'|'stale'} }: the linked readings that arrived. A key that is
+// absent is not linked, bad or not read yet. The rest of such a snapshot is a frozen simulator run and gives only the geometry of
+// the spread, never a reading: liveOnly() replaces every number the scene draws by the live one or by a neutral state (vessel empty,
+// line grey and still, lamp dark, no needle, no fire, no flame) and the labels say "—" (liveChipModel). state.liveAlarms = [{id, sev, eq}]
+// = the station's active alarms per equipment (the simulator's own are dropped). Without state.live nothing here runs.
+var LIVE_VEL = 20;                       // ft/s, drawing speed of a line known to flow: its velocity is not measured, so all move alike
+function liveNum(live, k) { var x = live ? live[k] : null; return x && typeof x.v === 'number' && isFinite(x.v) ? x.v : null; }
+function liveVal(N, k) { return liveNum(N.live, k); }
+// liveFlow(live) → which lines are known to flow (also used by the 2D drawing of Mini WellOS): the well stream from a linked rate
+// while the ESD valve is not known to be shut, the separator outlets from their rates or dump valves, the transfer and the drain
+// from their valve / pump states
+function liveFlow(live) {
+  var g = function (k) { return liveNum(live, k); }, on = function (k) { return g(k) > 0; };
+  return {
+    well: g('esd_open') !== 0 && !on('esd_tripped') && (on('gas_rate') || on('oil_rate') || on('water_rate')),
+    gas: g('flare_rate') != null ? on('flare_rate') : on('gas_rate'),
+    oil: g('lcv_oil') != null ? on('lcv_oil') : on('oil_rate'), water: g('lcv_water') != null ? on('lcv_water') : on('water_rate'),
+    xfer: on('pump_running'), drain: on('p201_running')
+  };
+}
+function liveOnly(N, S) {
+  var g = function (k) { return liveVal(N, k); }, z = function (k) { var x = g(k); return x == null ? 0 : x; };
+  var fr = function (k) { return clamp(z(k) / 100, 0, 1); }, on = function (k) { return z(k) > 0; };
+  var F = N.lf = liveFlow(N.live), i, k, d;
+  N.f = N.fInst = F.well ? 1 : 0; N.cush.on = false; N.sand.on = false;
+  N.alarms = Array.isArray(S.liveAlarms) ? S.liveAlarms : EMPTY_ARR;
+  for (i = 0; i < NODE_NAMES.length; i++) {
+    d = N.nodes[NODE_NAMES[i]]; d.P = d.Pin = d.Pline = d.T = d.Tin = d.th = d.dTjt = d.dutyMMBtuHr = d.firing = d.qMMscfd = d.QmaxMMscfd = d.bean = d.flame = 0;
+    d.hyd = d.flowLimited = d.bypass = false; d.regime = 'No Flow';
+  }
+  var n = N.nodes, ip = N.inp;
+  ip.Pwh = n.wellhead.P = z('whp'); ip.Twh = n.wellhead.T = z('wht'); ip.Psep = z('sep_p'); ip.Qg = z('gas_rate'); ip.Qo = z('oil_rate'); ip.Qw = z('water_rate'); ip.API = 35; ip.SGg = 0.65;
+  n.choke.P = z('choke_dn_p'); ip.bean = n.choke.bean = n.choke.beanAdj = z('choke_bean'); n.choke.leg = 'adj'; n.choke.beanFix = null;
+  n.heater.T = z('heater_t'); ip.bypass = n.heater.bypass = on('heater_bypass');
+  n.separator.P = z('sep_p'); n.separator.T = z('sep_t'); n.flare.P = z('flare_p'); n.flare.qMMscfd = z('flare_rate'); n.surge.P = z('surge_p'); n.surge.T = z('surge_t');
+  var E = N.esd, eo = g('esd_open'); E.travel = eo == null ? 0.5 : eo > 0 ? 1 : 0; E.open = eo > 0; E.moving = false; E.tripped = on('esd_tripped'); E.manual = false; E.causeMsg = '';
+  for (i = 0; i < 6; i++) { d = N.segs[i]; d.flowing = i < 4 ? F.well : i === 4 ? F.gas : F.xfer; d.vel = d.flowing ? LIVE_VEL : 0; d.ve = 100; d.vPct = d.P0 = d.Pout = d.T0 = d.Tout = d.dP = 0; d.vSt = 'OK'; d.hydR = false; }
+  for (i = 0; i < LINE_NAMES.length; i++) {
+    k = LINE_NAMES[i]; d = N.lines[k];
+    d.active = i < 4 ? F.well : k === 'sep_flare' ? F.gas : k === 'sep_oil' ? F.oil : k === 'sep_water' ? F.water : k === 'surge_gauge' ? F.xfer : k === 'gauge_drain' ? F.drain : false;
+    d.vel = d.active ? LIVE_VEL : 0; d.q = d.active ? 1 : 0; d.frac = 0; d.tank = k === 'surge_gauge' && on('xv301b') && !on('xv301a') ? 1 : 0;
+  }
+  var lp = N.lp; lp.active = false; lp.vel = lp.q = lp.qLP = lp.P_in = 0; lp.vSt = 'OK'; lp.qHP = z('flare_rate');
+  N.sepBy.qAct = false; N.sepBy.qVel = 0;
+  var sp = N.sep; sp.P = z('sep_p'); sp.T = z('sep_t'); sp.SP = sp.SPeff = sp.overWeir_bpd = sp.tRes_min = sp.gasIn_mmscfd = sp.gasOut_mmscfd = sp.liqIn_bpd = 0; sp.carryOver = sp.blowby = sp.psvLifting = false;
+  sp.c1fracL = fr('sep_liq_lvl'); sp.c1fracW = fr('sep_int_lvl'); sp.bfrac = fr('sep_oil_lvl'); sp.bfracW = 0; sp.pcvU = fr('pcv_sep');
+  sp.oil.x = fr('lcv_oil'); sp.wat.x = fr('lcv_water'); sp.oil.cmd = sp.oil.q_bpd = sp.wat.cmd = sp.wat.q_bpd = 0;
+  var su = N.surge, C = su.comps; su.P = z('surge_p'); su.T = z('surge_t'); su.fracW = su.Vo_bbl = su.Vw_bbl = su.pump_q = su.flash_mscfd = 0; su.tFull_s = -1; su.suction = ''; su.pumpTrip = '';
+  su.blocked = su.autoOn = su.pumpTripped = su.pumpFailed = su.pumpBlocked = su.xferLowDP = su.psvLifting = false; su.pumpOn = F.xfer;
+  var ga = N.gauge, T = ga.tanks, ab = ['a', 'b']; ga.active = 0; ga.nb = 0; ga.lastOil = ga.lastRate = ga.lastBsw = -1; ga.lastTag = ''; ga.autoOn = ga.blocked = ga.pumpFailed = false; ga.pumpOn = F.drain; ga.pump_q = F.drain ? 1 : 0; ga.pump_design = 1; ga.pumpMode = 'pump';
+  for (i = 0; i < 2; i++) {
+    C[i].frac = fr('surge_lvl_' + ab[i]); C[i].fracW = 0; C[i].inlet = on('xv201' + ab[i]); C[i].pos = C[i].inlet ? 1 : 0; C[i].moving = C[i].suction = false;
+    T[i].frac = fr('gauge_lvl_' + ab[i]); T[i].fracW = T[i].Vo_bbl = T[i].Vw_bbl = T[i].Vo_stb = T[i].drain_bpd = T[i].fill_bpd = 0; T[i].state = 'ready'; T[i].inlet = on('xv301' + ab[i]); T[i].pos = T[i].inlet ? 1 : 0; T[i].moving = false;
+  }
+  su.frac = (C[0].frac + C[1].frac) / 2;
+  var rt = N.rates; rt.gas_mmscfd = z('gas_rate'); rt.oil_stbd = z('oil_rate'); rt.water_bpd = z('water_rate'); rt.gor = rt.bsw = -1; N.cum.flare_mmscf = N.cum.oilIn_stb = N.cum.gasIn_mmscf = 0;
+  return N;
+}
+// pipe slot (aSeg) → does a live reading say it flows? 9 / 10 (blanket, vents), 12 and 18 (LP line) have no app variable
+function liveSlot(N, i) { var F = N.lf; return i <= 3 ? F.well : i === 4 ? F.gas : i === 5 || i === 11 ? F.xfer : i === 6 ? F.water : i === 7 ? F.oil : i === 8 ? F.oil || F.water : i === 13 ? F.drain : false; }
+// liveChipModel(id, N) → what the label of an item shows in live data, from the linked readings only: a / b = [value | NaN, category]
+// (NaN prints "—"), ar, rg / rgc = the state tag, rows = [label, value, category …] of further linked readings, stale = a shown
+// reading is stale. No app variable exists for the pressure at SDV-101, upstream of CK-101 and at H-101, nor for the P-201 rate: "—"
+function liveChipModel(id, N) {
+  var stale = false, g = function (k) { var x = liveVal(N, k); if (x != null && N.live[k].q === 'stale') stale = true; return x; };
+  var nn = function (x) { return x == null ? NaN : x; }, yn = function (k, a, b) { var x = g(k); return x == null ? '—' : x > 0 ? a : b; };
+  var ab = function (k1, k2) { var a = g(k1), b = g(k2); return a == null && b == null ? '' : a > 0 && b > 0 ? 'A+B' : a > 0 ? 'A' : b > 0 ? 'B' : a != null && b != null ? 'SHUT' : ''; };
+  var m = { a:null, b:null, ar:'', rg:'', rgc:'s', rows:[], stale:false }, more = [], x;
+  switch (id) {
+    case 'wellhead': m.a = [nn(g('whp')), 'pressureG', 'P']; m.b = [nn(g('wht')), 'temperature', 'T'];
+      more = [['Annulus P', 'ann_p', 'pressureG'], ['Gauge P', 'bhp', 'pressureG'], ['Gauge T', 'bht', 'temperature'], ['Gas', 'gas_rate', 'gasRate'], ['Oil', 'oil_rate', 'liquidRate'], ['Water', 'water_rate', 'liquidRate']]; break;
+    case 'esd': m.a = [NaN, 'pressureG', 'P']; x = g('esd_open');
+      if (g('esd_tripped') > 0) { m.rg = 'TRIPPED'; m.rgc = 'l'; } else { m.rg = x == null ? '—' : x > 0 ? 'OPEN' : 'SHUT'; m.rgc = x == null ? 's' : x > 0 ? 'g' : 'l'; } break;
+    case 'choke': m.a = [NaN, 'pressureG', 'P']; m.ar = '→'; m.b = [nn(g('choke_dn_p')), 'pressureG', 'P']; x = g('choke_bean'); m.rg = x == null ? '—' : Math.round(x) + '/64'; break;
+    case 'heater': m.a = [NaN, 'pressureG', 'P']; m.b = [nn(g('heater_t')), 'temperature', 'T']; if (g('heater_bypass') > 0) { m.rg = 'BYPASSED'; m.rgc = 'a'; } break;
+    case 'separator': m.a = [nn(g('sep_p')), 'pressureG', 'P']; m.b = [nn(g('sep_liq_lvl')), 'percent', 'L']; m.rg = '% LIQ';
+      more = [['Temperature', 'sep_t', 'temperature'], ['Interface', 'sep_int_lvl', 'percent'], ['Oil bucket', 'sep_oil_lvl', 'percent'], ['LCV-102', 'lcv_oil', 'percent'], ['LCV-101', 'lcv_water', 'percent'], ['PCV-101', 'pcv_sep', 'percent']]; break;
+    case 'flare': m.a = [nn(g('flare_rate')), 'gasRate', 'L']; m.ar = ' · '; m.b = [nn(g('flare_p')), 'pressureG', 'P']; break;
+    case 'surge': { var la = g('surge_lvl_a'), lb = g('surge_lvl_b'); m.a = [la != null && lb != null ? (la + lb) / 2 : NaN, 'percent', 'L']; m.ar = ' · '; m.b = [nn(g('surge_p')), 'pressureTank', 'P'];
+      x = ab('xv201a', 'xv201b'); m.rg = x ? 'IN ' + x : ''; more = [['Level A', 'surge_lvl_a', 'percent'], ['Level B', 'surge_lvl_b', 'percent'], ['Temperature', 'surge_t', 'temperature']];
+      if (g('pump_running') != null) m.rows.push(['LCV-201', yn('pump_running', 'OPEN', 'SHUT')]); break; }
+    case 'pump': m.b = [NaN, 'liquidRate', 'L']; x = g('p201_running'); m.rg = x == null ? '—' : x > 0 ? 'RUNNING' : 'STOPPED'; m.rgc = x > 0 ? 'g' : 's'; break;
+    case 'gauge': m.a = [nn(g('gauge_lvl_a')), 'percent', 'L']; m.ar = ' · '; m.b = [nn(g('gauge_lvl_b')), 'percent', 'L']; x = ab('xv301a', 'xv301b'); m.rg = x ? 'IN ' + x : ''; break;
+    default: m.a = [NaN, 'pressureG', 'P']; m.rg = '—';                    // DS-101, T-202, CK-102: no app variables
+  }
+  more.forEach(function (r) { var v = g(r[1]); if (v != null) m.rows.push([r[0], v, r[2]]); });
+  m.stale = stale;
+  return m;
 }
 
 // ── fake, schema-valid snapshot (dev harness + tests) ───────────────────
@@ -3760,6 +3854,13 @@ function createHandle(THREE, container, opts) {
       if (st !== ch.st) { if (st === 'alarm' && ch.st !== 'alarm' && !reducedMotion) { ch.flashT = now(); ch.el.classList.add('flash'); } ch.st = st; ch.el.setAttribute('data-st', st); layoutDirty = true; }
       setTxt(ch, 'g', ch.g, st === 'alarm' ? '⚠' : st === 'warn' ? '▲' : st === 'hyd' ? '❄' : st === 'evt' ? '●' : '');
       var nd = n.nodes, sp = n.sep, su = n.surge, ga = n.gauge, t2 = ch.t2;
+      if (n.live) {                                   // live data: linked readings only, "—" for the rest
+        var lm = liveChipModel(id, n), A = lm.a || [], B = lm.b || [];
+        slot(ch, lm.a ? A[0] : null, A[1], A[2], lm.b ? B[0] : null, B[1], B[2], lm.ar, lm.rg + (lm.stale ? (lm.rg ? ' · ' : '') + 'STALE' : ''), lm.stale ? 'a' : lm.rgc);
+        if (id === 'separator') setTxt(ch, 'u1', ch.u1, '');
+        if (t2) rows(ch, lm.rows.reduce(function (o, r) { return o.concat([r[0], r.length > 2 ? FV(r[1], r[2]) + (r[2] === 'percent' ? ' %' : '') : r[1]]); }, []));
+        continue;
+      }
       if (S && S.off && S.off[id]) {                  // out of the rig-up (ghosted in the scene)
         slot(ch, null, null, null, null, null, null, '', id === 'heater' ? (n.rig.separator ? 'BYPASSED → V-101' : 'BYPASSED') : id === 'separator' ? 'BYPASSED' : 'NOT IN RIG-UP', 'a');
         var toLine = n.sepBy.active && n.sepBy.dest === 'line';                         // v1.3.0: destination of the V-101 bypass
@@ -3921,7 +4022,7 @@ function createHandle(THREE, container, opts) {
       _pv.copy(sc.anchor); var dist = cp.distanceTo(_pv); sc.dRel = dist / Math.max(fitR, 1); _pv.project(camera);
       sc.behind = _pv.z > 1 || _pv.z < -1; sc.sx = (_pv.x + 1) / 2 * W; sc.sy = (1 - _pv.y) / 2 * Hh;
       var abnS = sc.st !== 'ok';
-      sc.want = !labOff && !sc.behind && ((labelMode === 'all' && sc.dRel < 0.75 && !small) || overlay === 'erosion' || abnS);
+      sc.want = !labOff && !sc.behind && !N.live && ((labelMode === 'all' && sc.dRel < 0.75 && !small) || overlay === 'erosion' || abnS);
       if (sc.def.line && !N.lines[sc.def.line].active && !abnS) sc.want = sc.want && overlay === 'erosion';
       LR[k].prio = abnS ? 2.5 : 5; LR[k].pref = 'n'; LR[k].seg = true; LR[k].w = sc.w; LR[k].h = sc.h;
       LA[k].x = sc.sx; LA[k].y = sc.sy; LA[k].hide = !sc.want;
@@ -4023,7 +4124,8 @@ function createHandle(THREE, container, opts) {
   // pipe tint / tracer colours per overlay
   function segColour(i, out) {
     var n = N;
-    if (overlay === 'phase') return out.copy(K.phaseSeg[i]);
+    if (n.live && !liveSlot(n, i)) return out.copy(K.phaseSeg[12]);                       // live data: grey unless a linked reading says it flows
+    if (overlay === 'phase' || n.live) return out.copy(K.phaseSeg[i]);
     var sI = i <= 5 ? i : (i === 6 || i === 7) ? -1 : (i === 11 ? 5 : -2), v, mn, mx, mode = overlay;
     if (overlay === 'pressure') { v = sI >= 0 ? (n.segs[sI].P0 + n.segs[sI].Pout) / 2 : sI === -1 ? (n.sep.P + n.surge.P) / 2 : n.surge.P; mn = pRange.min; mx = pRange.max; v = pNorm(v); mn = 0; mx = 1; }
     else if (overlay === 'temperature') { v = sI >= 0 ? (n.segs[sI].T0 + n.segs[sI].Tout) / 2 : n.sep.T; mn = tRange.min; mx = tRange.max; }
@@ -4342,7 +4444,7 @@ function createHandle(THREE, container, opts) {
     U.uSecA.value.set(c1W * D, c1L * D); U.uSecB.value.set(bW < 0.005 ? -1 : bW * D, bF * D); U.uSplitX.value = wX;
     U.uEmul.value = sp.carryOver ? 0.08 : 0.045; U.uTilt.value = slosh(v, c1L * D); U.uPh.value.set(phases.rip, phases.rip2);
     U.uRip.value = 0.6 + 0.8 * clamp(N.lines.heater_sep.frac, 0, 1.5) / 1.5;
-    v.alert.value = smoothstep(0.85, 1.0, sp.P / sp.pshh) * (sp.P / sp.pshh > 0.95 ? 0.6 + 0.4 * Math.sin(phases.beacon * 2) : 1);
+    v.alert.value = N.live ? 0 : smoothstep(0.85, 1.0, sp.P / sp.pshh) * (sp.P / sp.pshh > 0.95 ? 0.6 + 0.4 * Math.sin(phases.beacon * 2) : 1);
     var yC = c1L * D, yB = bF * D;
     if (Math.abs(v.capInfo[0].y - yC) > 0.002 || v.capInfo[0].x1 !== wX) setHorizCap(v.capInfo[0], yC, -v.H / 2, wX - 0.016);
     if (Math.abs(v.capInfo[1].y - yB) > 0.002 || v.capInfo[1].x0 !== wX) setHorizCap(v.capInfo[1], yB, wX + 0.016, v.H / 2);
@@ -4365,7 +4467,7 @@ function createHandle(THREE, container, opts) {
     v = V.surge; U = v.U; var yS = uA * v.Hint, ySW = uAW * v.Hint, yB2 = uB * v.Hint, yBW = uBW * v.Hint;
     U.uSecA.value.set(uAW < 0.003 ? -1 : ySW, yS); U.uSecB.value.set(uBW < 0.003 ? -1 : yBW, yB2); U.uSplitX.value = 0;
     U.uTilt.value = slosh(v, suF * v.Hint); U.uPh.value.set(phases.rip, phases.rip2);
-    v.alert.value = smoothstep(0.85, 1.0, su.P / Math.max(su.pshh, 1));
+    v.alert.value = N.live ? 0 : smoothstep(0.85, 1.0, su.P / Math.max(su.pshh, 1));
     surgeCap(v, 0, yS, uA, uAW); surgeCap(v, 1, yB2, uB, uBW);
     var sg = S.dyn.sight, yTop = clamp(0.915 + yS, sg.y0, sg.y1), yW = clamp(0.915 + ySW, sg.y0, sg.y1);     // LG-201 is on A's side
     sg.w.position.y = sg.y0; sg.w.scale.y = Math.max(1e-3, yW - sg.y0); sg.w.visible = yW > sg.y0 + 0.001;
@@ -4446,15 +4548,17 @@ function createHandle(THREE, container, opts) {
   }
 
   // ── dynamic equipment parts ─────────────────────────────────────────────
-  function setNeedle(i, p, angle) {
-    _e.set(0, -0.314, angle); _q.setFromEuler(_e); _p.set(p[0] + 0.012 * Math.sin(-0.314), p[1], p[2] + 0.012 * Math.cos(0.314)); _s.set(1, 1, 1);
+  function setNeedle(i, p, angle, hide) {
+    _e.set(0, -0.314, angle); _q.setFromEuler(_e); _p.set(p[0] + 0.012 * Math.sin(-0.314), p[1], p[2] + 0.012 * Math.cos(0.314)); if (hide) _s.set(1e-4, 1e-4, 1e-4); else _s.set(1, 1, 1);
     _m4.compose(_p, _q, _s); S.dyn.dials.needles.setMatrixAt(i, _m4);
   }
   var dialRanges = [3000, 300, 60, 300];
+  var LIVE_DIAL = { wh:'whp', ckDn:'choke_dn_p', sep:'sep_p', surge:'surge_p', htrT:'heater_t' };            // live data: the reading behind each dial (none for ckUp, gas)
   function refreshDials(force) {
     var met = units && units.system === 'metric' && typeof units.conv === 'function';
     var r0 = niceRange(Math.max(N.nodes.wellhead.P, N.nodes.choke.Pin, N.inp.Pwh), false), r1 = niceRange(Math.max(N.sep.P, N.nodes.choke.P, N.sep.pshh * 0.9), false);
     var r2 = niceRange(Math.max(N.surge.P, N.surge.pshh * 0.9), false), key = [r0, r1, r2, met ? 'm' : 'i'].join(',');
+    if (N.live) key += ',live';
     var dd = S.dyn.dials; if (dd.key === key && !force) return; dd.key = key; dialRanges = [r0, r1, r2, 300];
     var faces;
     if (!met) faces = [{ tag:'PI', max:r0, unit:'psig', red:r0 * 0.9 }, { tag:'PI', max:r1, unit:'psig', red:N.sep.psh }, { tag:'PI', max:r2, unit:'psig', red:N.surge.psh }, { tag:'TI', max:300, unit:'°F' }];
@@ -4466,15 +4570,18 @@ function createHandle(THREE, container, opts) {
       faces = [{ tag:'PI', max:m0, unit:up, red:m0 * 0.9 }, { tag:'PI', max:m1, unit:up, red:cv(N.sep.psh) }, { tag:'PI', max:m2, unit:up, red:cv(N.surge.psh) }, { tag:'TI', max:150, unit:'°C' }];
       dialRanges[3] = 302;
     }
+    if (N.live) faces.forEach(function (f) { delete f.red; });
     var old = dd.mat.map; var t = F.dialAtlas(faces, units); dd.mat.map = t; dd.mat.emissiveMap = t; dd.mat.needsUpdate = true;
     if (old) { old.dispose(); var ix = S.textures.indexOf(old); if (ix >= 0) S.textures.splice(ix, 1); } S.textures.push(t);
   }
   function refreshBoards(force) {
     var bd = S.dyn.boards, cap = N.gauge.tanks[0].cap_bbl, sys = units && units.system || 'imperial';
+    bd.meshes.forEach(function (m) { m.visible = !N.live; });                              // the bbl scale is the simulator's tank size
     if (bd.cap === cap && bd.sys === sys && !force) return; bd.cap = cap; bd.sys = sys;
     bd.meshes.forEach(function (m, i) { var old = m.material.map; var t = F.gaugeBoard(cap, units, i ? 'B' : 'A'); m.material.map = t; m.material.emissiveMap = t; m.material.needsUpdate = true;
       if (old) { old.dispose(); var ix = S.textures.indexOf(old); if (ix >= 0) S.textures.splice(ix, 1); } S.textures.push(t); });
   }
+  var LIVE_LAMP = ['xv301a', 'xv301b', 'xv201a', 'xv201b'], LIVE_FLAG = ['sep_liq_lvl', 'sep_int_lvl', 'sep_oil_lvl'];
   function updateParts(dt, snap, tNow, anim) {
     var n = N, D = S.dyn, i;
     // ESD rod, beacon
@@ -4485,6 +4592,8 @@ function createHandle(THREE, container, opts) {
     if (e.tripped && !e.manual) { bc = K.alarm; bOn = (phases.beacon * 2) % 1 < 0.5 ? 1 : 0.15; }
     else if (e.moving || (e.travel > 0.02 && e.travel < 0.98)) { bc = K.warn; bOn = phases.beacon % 1 < 0.5 ? 1 : 0.2; }
     else if (e.manual) bc = K.warn; else bc = K.ok;
+    var eKnown = !n.live || liveVal(n, 'esd_open') != null; ed.rod.visible = eKnown;        // live data: valve state not linked → grey beacon, no indicator rod
+    if (n.live && !e.tripped) { bc = !eKnown ? K.phaseSeg[12] : e.open ? K.ok : K.alarm; bOn = eKnown ? 1 : 0.15; }
     ed.beaconMat.color.copy(bc).multiplyScalar(0.3 + 1.5 * bOn); ed.glow.material.color.copy(bc); ed.glow.material.opacity = 0.9 * bOn;
     if (e.tripped && !prevTripped && !reducedMotion) { nudge = 0.25; for (var vq = 0; vq < S.vessels.length; vq++) S.vessels[vq].slosh.om += 0.12; }
     prevTripped = e.tripped;
@@ -4493,7 +4602,9 @@ function createHandle(THREE, container, opts) {
     var ckd = D.choke, ckn = n.nodes.choke;
     var ang = spring('ckW', clamp(ckn.beanAdj, 0, 128) / 64 * 6 * Math.PI, dt, 0.25, snap); ckd.wheel.rotation.y = ang;
     var lb = ease('ckLeg', ckn.leg === 'fixed' ? 1 : 0, dt, 0.35, snap);
-    if (Math.abs(lb - ckd.lb) > 1e-3 || snap) {
+    if (n.live) {                                       // the leg in service is not known: both legs grey, stems half-way
+      if (ckd.lb !== -2) { ckd.lb = -2; for (var gl = 0; gl < 2; gl++) { ckd.wMat[gl].color.copy(K.phaseSeg[12]); ckd.stems[gl][0].scale.y = ckd.stems[gl][1].scale.y = 0.5; } }
+    } else if (Math.abs(lb - ckd.lb) > 1e-3 || snap) {
       ckd.lb = lb; ckd.wMat[0].color.copy(ckd.open).lerp(ckd.shut, lb); ckd.wMat[1].color.copy(ckd.shut).lerp(ckd.open, lb);
       for (var gi = 0; gi < 2; gi++) { ckd.stems[0][gi].scale.y = Math.max(0.05, 1 - lb); ckd.stems[1][gi].scale.y = Math.max(0.05, lb); }
     }
@@ -4508,7 +4619,7 @@ function createHandle(THREE, container, opts) {
     }
     // heater fire/coil/smoke
     var firing = ease('fire', n.nodes.heater.bypass ? 0 : clamp(n.nodes.heater.firing, 0, 1), dt, 1.0, snap);
-    S.fireU.uFire.value = firing; D.heater.peep.material.opacity = 0.25 + 0.7 * firing * (0.85 + 0.15 * Math.sin(tNow * 0.013));
+    S.fireU.uFire.value = firing; D.heater.peep.material.opacity = n.live ? 0 : 0.25 + 0.7 * firing * (0.85 + 0.15 * Math.sin(tNow * 0.013));
     var cvel = velToScene(n.segs[2].vel) * flowGain * (n.nodes.heater.bypass ? 0 : 1);
     phases.coil = (phases.coil + cvel * dt * 1.2) % 256; S.coilU.uCoilPh.value = phases.coil; S.coilU.uCoilOn.value = n.nodes.heater.bypass ? 0 : clamp(n.f, 0, 1);
     for (i = 0; i < 3; i++) { var pf = D.heater.puffs[i], lt = ((tNow * 0.00025 * anim + i / 3) % 1); pf.position.set(0.55 + lt * 1.2 * WIND[0], 5.7 + lt * 2.2, 0.28 + lt * 1.2 * WIND[2]);
@@ -4537,7 +4648,14 @@ function createHandle(THREE, container, opts) {
       (gt[0].moving ? 64 : 0) + (gt[1].moving ? 128 : 0) + (uc[0].moving ? 256 : 0) + (uc[1].moving ? 512 : 0) +
       (D2 ? (u2s.comps[0].inlet ? 1024 : 0) + (u2s.comps[0].moving ? 2048 : 0) : 0) + (DS ? (dss.open ? 4096 : 0) + (dss.phase === 'held' ? 8192 : 0) + (dss.bypass ? 16384 : 0) : 0) +
       (D2 ? (u2s.comps[1].inlet ? 32768 : 0) + (u2s.comps[1].moving ? 65536 : 0) + (u2s.comps[0].suction ? 131072 : 0) + (u2s.comps[1].suction ? 262144 : 0) : 0);
-    if (gv.lampSig !== lsig) {
+    if (n.live) {                                       // live data: green open / red shut only for a linked valve, else dark
+      lsig = 'L'; for (i = 0; i < 4; i++) { var lx = liveVal(n, LIVE_LAMP[i]); lsig += lx == null ? '-' : lx > 0 ? '1' : '0'; }
+      if (gv.lampSig !== lsig) {
+        gv.lampSig = lsig;
+        for (i = 0; i < 6; i++) { var lc = lsig.charAt(i + 1); gv.lamps.setColorAt(i, lc === '1' ? K.lampOn : lc === '0' ? K.lampF : K.lampOff); }
+        if (gv.lamps.instanceColor) gv.lamps.instanceColor.needsUpdate = true;
+      }
+    } else if (gv.lampSig !== lsig) {
       gv.lampSig = lsig;
       for (i = 0; i < 6; i++) gv.lamps.setColorAt(i, i < 4 && (lsig >> (i + 6)) & 1 ? K.lampT : (lsig >> i) & 1 ? K.lampOn : (i < 4 ? K.lampF : K.lampOff));   // travelling = amber, inlet shut = red, suction out of service = dark
       if (gv.lamps.instanceColor) gv.lamps.instanceColor.needsUpdate = true;
@@ -4607,18 +4725,18 @@ function createHandle(THREE, container, opts) {
       else if (k === 'dsIn') { val = n.ds.Pin; rng = dialRanges[0]; } else if (k === 'surge2') { val = n.surge2.P; rng = dialRanges[2]; }
       var tgt = (135 - 270 * clamp(val / Math.max(rng, 1e-6), 0, 1)) * Math.PI / 180;
       if (snap) { dd.ang[i] = tgt; dd.vel[i] = 0; } else { var hh = Math.min(dt, 0.05); dd.vel[i] += (144 * (tgt - dd.ang[i]) - 2 * 0.55 * 12 * dd.vel[i]) * hh; dd.ang[i] += dd.vel[i] * hh; }
-      setNeedle(i, dl[i].p, dd.ang[i]);
+      setNeedle(i, dl[i].p, dd.ang[i], n.live && !(LIVE_DIAL[k] && liveVal(n, LIVE_DIAL[k]) != null));
     }
     dd.needles.instanceMatrix.needsUpdate = true;
     // magnetic level-gauge flags (flip 180° about Y over 0.25 s)
     var fd = D.flags, lv = [SM.c1L.x, SM.c1W.x, SM.bF.x];
     for (var g = 0; g < 3; g++) for (var f = 0; f < fd.n; f++) {
-      var idx = g * fd.n + f, yf = 1.19 + (f + 0.5) / fd.n * 1.62, fracF = (f + 0.5) / fd.n, stt = fracF <= lv[g] ? 1 : 0;
+      var idx = g * fd.n + f, yf = 1.19 + (f + 0.5) / fd.n * 1.62, fracF = (f + 0.5) / fd.n, stt = n.live && liveVal(n, LIVE_FLAG[g]) == null ? 2 : fracF <= lv[g] ? 1 : 0;
       if (fd.st[idx] !== stt) { if (fd.st[idx] >= 0 && !snap && !reducedMotion) fd.t[idx] = 0; else fd.t[idx] = 1; fd.st[idx] = stt; }
       if (fd.t[idx] < 1 || snap || fd.init !== true) {
         fd.t[idx] = Math.min(1, fd.t[idx] + dt / 0.25);
         var showNew = fd.t[idx] >= 0.5;
-        fd.mesh.setColorAt(idx, (showNew ? stt : 1 - stt) ? K.flagO : K.flagW);
+        fd.mesh.setColorAt(idx, stt === 2 ? K.phaseSeg[12] : (showNew ? stt : 1 - stt) ? K.flagO : K.flagW);
         _e.set(0, fd.t[idx] * Math.PI - (showNew ? Math.PI : 0), 0); _q.setFromEuler(_e); _p.set(fd.x[g], yf, fd.z); _s.set(1, 1, 1); _m4.compose(_p, _q, _s); fd.mesh.setMatrixAt(idx, _m4);
         fd.mesh.instanceMatrix.needsUpdate = true; if (fd.mesh.instanceColor) fd.mesh.instanceColor.needsUpdate = true;
       }
@@ -4643,13 +4761,13 @@ function createHandle(THREE, container, opts) {
     }
     hm.instanceMatrix.needsUpdate = true; if (hm.instanceColor) hm.instanceColor.needsUpdate = true;
     // setpoint line opacity
-    var spl = D.spLines.obj; spl.material.opacity = (selected === 'separator' || hoverId === 'separator') ? 0.8 : 0.22;
+    var spl = D.spLines.obj; spl.visible = !n.live; spl.material.opacity = (selected === 'separator' || hoverId === 'separator') ? 0.8 : 0.22;
     // frost ramp (0→1 over 4 s)
     var fz = n.nodes.choke.hyd || n.segs[2].hydR ? 1 : 0; S.frostU.uFrost.value = clamp(S.frostU.uFrost.value + (fz ? dt / 4 : -dt / 4), 0, 1);
     if (snap) S.frostU.uFrost.value = fz;
     S.segU.frost.value[2] = S.frostU.uFrost.value; S.segU.frost.value[11] = 0;
     updateCkLegSlots(S.segU, n.nodes.choke.leg, 'frost');     // CK-101 legs: frost only on the in-service downstream leg
-    if (D.choke.fu) { var lbF = D.choke.lb < 0 ? 0 : D.choke.lb; D.choke.fu[0].uFrost.value = S.frostU.uFrost.value * (1 - lbF); D.choke.fu[1].uFrost.value = S.frostU.uFrost.value * lbF; }
+    if (D.choke.fu) { var lbF = D.choke.lb < 0 ? 0 : D.choke.lb; /* −1 not built yet, −2 live data */ D.choke.fu[0].uFrost.value = S.frostU.uFrost.value * (1 - lbF); D.choke.fu[1].uFrost.value = S.frostU.uFrost.value * lbF; }
   }
 
   // ── flare ───────────────────────────────────────────────────────────────
@@ -4670,12 +4788,12 @@ function createHandle(THREE, container, opts) {
     }
     fl.halo.position.set(FLAME_BASE[0] + WIND[0] * lean * L * 0.4, FLAME_BASE[1] + L * 0.45, FLAME_BASE[2] + WIND[2] * lean * L * 0.4);
     fl.halo.scale.set(2.2 * Math.max(L, 0.01), 2.2 * Math.max(L, 0.01), 1); fl.halo.material.opacity = 0.2 * flick * (L > 0.05 ? 1 : 0);
-    fl.pilot.material.opacity = 0.7 + 0.2 * Math.sin(tNow * 0.02);
+    fl.pilot.material.opacity = N.live ? 0 : 0.7 + 0.2 * Math.sin(tNow * 0.02);
     if (fl.lpCore) {                                    // LP tip flame from nodes.flare.qLP_mmscfd (none while the LP gas goes to the vent)
       fl.lpL = ease('flameLP', flameLength(lpFlareQ(N)) * 0.8, dt, 1.2, snapNextLocal); var lu = fl.lpCore.material.uniforms;
       lu.uBase.value.set(LP_TIP[0], LP_TIP[1] + 0.32, LP_TIP[2]); lu.uRight.value.copy(_right); lu.uWind.value.set(WIND[0], WIND[1], WIND[2]);
       lu.uL.value = Math.max(fl.lpL, 0.001); lu.uW.value = 0.38 * fl.lpL; lu.uLean.value = 0.6; lu.uPh.value = fl.ph + 1.7; lu.uScroll.value = (fl.scroll * 1.3) % 256;
-      lu.uInt.value = flick; fl.lpCore.visible = fl.lpL > 0.05; fl.lpPilot.material.opacity = 0.6 + 0.2 * Math.sin(tNow * 0.023);
+      lu.uInt.value = flick; fl.lpCore.visible = fl.lpL > 0.05; fl.lpPilot.material.opacity = N.live ? 0 : 0.6 + 0.2 * Math.sin(tNow * 0.023);
     }
     S.lights.flare.intensity = 250 * Math.pow(L / 5, 2) * flick;
     S.lights.flare.position.set(FLAME_BASE[0], FLAME_BASE[1] + 0.4 * L, FLAME_BASE[2]);
@@ -5087,7 +5205,7 @@ function createHandle(THREE, container, opts) {
       }
       su.pulse.value = 0.5 + 0.5 * Math.sin(t0 * 0.006);
       if (waveOld) { waveOld.t += dt; su.wave.value = reducedMotion ? 1e6 : S.pipes.totalS * clamp(waveOld.t / 1.2, 0, 1); if (waveOld.t > 1.3) { waveOld = null; su.wave.value = 1e6; } }
-      for (si = 0; si < 14; si++) { var sv = si <= 5 ? si : -1, velS = sv >= 0 ? velToScene(N.segs[sv].vel) : 0.6; su.ph.value[si] = (su.ph.value[si] + velS * dt * flowGain) % 256; }
+      for (si = 0; si < 14; si++) { var sv = si <= 5 ? si : -1, velS = sv >= 0 ? velToScene(N.segs[sv].vel) : (N.live && !liveSlot(N, si) ? 0 : 0.6); su.ph.value[si] = (su.ph.value[si] + velS * dt * flowGain) % 256; }
       updateCkLegSlots(su, N.nodes.choke.leg, 'look');
       // LP flare line slot 18 (v1.5.0): the gas look of slot 10, its own velocity status and chevron phase
       su.col.value[LP_SLOT].copy(su.col.value[10]); su.alert.value[LP_SLOT] = overlay !== 'temperature' && N.lp.on ? (N.lp.vSt === 'EXCEED' ? 2 : N.lp.vSt === 'WARNING' ? 1 : 0) : 0;
@@ -5260,6 +5378,7 @@ var _internals = {
   capHalfWidth:capHalfWidth, vertCapRadius:vertCapRadius, vesselProfile:vesselProfile, oilColor:oilColor, velToScene:velToScene,
   flameLength:flameLength, phaseFractions:phaseFractions, niceRange:niceRange, pickTier:pickTier, lodForDistance:lodForDistance,
   layoutLabels:layoutLabels, statusForEq:statusForEq, normalize:normalize, makeNorm:makeNorm, fakeSnapshot:fakeSnapshot,
+  liveSlot:liveSlot, liveChipModel:liveChipModel, LIVE_VEL:LIVE_VEL,
   colormap:colormap, colormapRGB:colormapRGB, fitRadius:fitRadius, fitView:fitView, project:project, camDir:camDir,
   boxCorners:boxCorners, luminance:luminance, mixHex:mixHex, dpFor:dpFor, defFmtParts:defFmtParts,
   RIG_GROUPS:RIG_GROUPS, BYPASS_SPOOLS:BYPASS_SPOOLS, rigSigOf:rigSigOf, EQ_BOX:EQ_BOX, TEES:TEES,
@@ -5285,6 +5404,7 @@ WTS_3d.THREE_URLS = ['https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.mod
 // base64 SHA-384 of three@0.170.0/build/three.module.min.js (691,648 bytes; identical on jsDelivr and unpkg)
 WTS_3d.THREE_SHA384 = 'IDC7sAMAIMB/TZ6dgKKPPAKZ2bXXXP8+FBMBC8cU319eBhKITx+PaalhfDkDNH28';
 WTS_3d.isSupported = isSupported;
+WTS_3d.liveFlow = liveFlow;
 WTS_3d.loadThree = loadThree;
 WTS_3d.hasLocalCopy = hasLocalCopy;
 WTS_3d.loaderPolicy = function (env) { return loaderPolicy(env || _policyEnv()); };
