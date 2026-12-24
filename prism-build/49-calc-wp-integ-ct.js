@@ -15,6 +15,8 @@
 //   job: weight at the injector = F_eff(top) − whp·A_o (below 0 = the pipe has to be pushed in); balance depth = where the weight in the well equals whp·A_o.
 //   Tension Yp·A/F_a; von Mises (WTS_wp_integrity.vme) with F_a/A ± bendingStress(OD, dogleg); burst from WTS_wp_integrity.ratings; collapse only
 //   against an entered rating (never derived, never ✓ without it).  A closed end is checked a second time with the inside bled to 0 at surface.
+//   A job string is checked a third time above the stripper, at the top: the outside is the atmosphere (p_o = 0) and the force in the wall is the one just
+//   below it (no friction in the stripper).
 //   Pull left = the least over the string of (tension limit, von Mises limit) less F_a.
 //   Stretch (item 4.2) against the unloaded length: sum of the integral of [F_a − 2ν(p_i·A_i − p_o·A_o)] ds/(E·A), E 30e6 psi, ν 0.30.  Free length of a
 //   pull test {F1_lbf, F2_lbf, stretch_in}: the length from the top whose stretch under F2 − F1 is the measured one (one size: E·A·ΔL/(F2 − F1)).
@@ -73,6 +75,10 @@
         if (sec.length > 4) bad.push('At most 4 sections.');
         if (!(rec.Yp_psi > 0)) bad.push('The yield strength must be above 0.');
         ['inPpg', 'outPpg', 'pIn_psig', 'whp_psig'].forEach(function (k) { if (rec[k] < 0) bad.push('The ' + NAMES[k] + ' must not be below 0.'); });
+        // a slip of the unit is refused, not worked out
+        ['inPpg', 'outPpg'].forEach(function (k) { if (rec[k] > 25) bad.push('The ' + NAMES[k] + ' is out of range: at most 25 ppg (3.0 kg/L). Check its unit.'); });
+        ['pIn_psig', 'whp_psig'].forEach(function (k) { if (rec[k] > 30000) bad.push('The ' + NAMES[k] + ' is out of range: at most 30,000 psig (206,843 kPa). Check its unit.'); });
+        if (rec.Yp_psi > 200000) bad.push('The yield strength is out of range: at most 200,000 psi (1,378,951 kPa). Check its unit.');
         if (top < 0 || !(bot > top)) bad.push('The end depth must be below the top.');
         if (rec.use === 'job' && top > 100) bad.push('A job string starts at the wellhead: its top is not deeper than 100 ft.');
         sec.forEach(function (s, i) {
@@ -121,17 +127,21 @@
         var checks = {}, pull = null;
         KINDS.forEach(function (c) { checks[c] = { kind: c, sf: null, df: df[c], md: null, state: null, verdict: 'ok' }; });
         function take(c, sf, p, st, more) { var x = checks[c]; if (x.sf === null || sf < x.sf) { x.sf = sf; x.md = p.md; x.state = st.key; Object.assign(x, more || {}); } }
+        function check(p, st, pi, po, Fa, sb) {        // the four checks at one point; returns the von Mises stress
+            var q = p.s, sa = Fa / q.A, V = NS.vme(sa + sb, pi, po, q.od_in, q.id_in), V2 = sb > 0 ? NS.vme(sa - sb, pi, po, q.od_in, q.id_in) : V, v = Math.max(V.vme, V2.vme);
+            if (Math.abs(Fa) > 0) take('tension', rec.Yp_psi * q.A / Math.abs(Fa), p, st, { Fa: Fa });
+            if (v > 0) take('triaxial', rec.Yp_psi / v, p, st, { vme: v });
+            if (pi > po && q.burst_psi > 0) take('burst', q.burst_psi / (pi - po), p, st, { dp: pi - po });
+            if (po > pi && rec.collapse_psi > 0) take('collapse', rec.collapse_psi / (po - pi), p, st, { dp: po - pi });
+            var sm = _saMax(V, rec.Yp_psi / df.triaxial), left = Math.min(rec.Yp_psi * q.A / df.tension, sm === null ? -Infinity : (sm - sb) * q.A) - Fa;
+            if (pull === null || left < pull.left) pull = { left: left, md: p.md, state: st.key };
+            return v;
+        }
         states.forEach(function (st) {
-            pts.forEach(function (p) {
-                var q = p.s, pi = st.pIn + gi * p.z, po = rec.whp_psig + go * p.z, Fa = p.Feff + pi * q.Ai - po * q.Ao, sa = Fa / q.A, sb = NS.bendingStress(q.od_in, p.dls) || 0;
-                var V = NS.vme(sa + sb, pi, po, q.od_in, q.id_in), V2 = sb > 0 ? NS.vme(sa - sb, pi, po, q.od_in, q.id_in) : V, v = Math.max(V.vme, V2.vme);
+            pts.forEach(function (p, i) {
+                var q = p.s, pi = st.pIn + gi * p.z, po = rec.whp_psig + go * p.z, Fa = p.Feff + pi * q.Ai - po * q.Ao, v = check(p, st, pi, po, Fa, NS.bendingStress(q.od_in, p.dls) || 0);
                 if (st.key === 'entered') { p.pi = pi; p.po = po; p.Fa = Fa; p.vme = v; }
-                if (Math.abs(Fa) > 0) take('tension', rec.Yp_psi * q.A / Math.abs(Fa), p, st, { Fa: Fa });
-                if (v > 0) take('triaxial', rec.Yp_psi / v, p, st, { vme: v });
-                if (pi > po && q.burst_psi > 0) take('burst', q.burst_psi / (pi - po), p, st, { dp: pi - po });
-                if (po > pi && rec.collapse_psi > 0) take('collapse', rec.collapse_psi / (po - pi), p, st, { dp: po - pi });
-                var sm = _saMax(V, rec.Yp_psi / df.triaxial), left = Math.min(rec.Yp_psi * q.A / df.tension, sm === null ? -Infinity : (sm - sb) * q.A) - Fa;
-                if (pull === null || left < pull.left) pull = { left: left, md: p.md, state: st.key };
+                if (i === 0 && rec.use === 'job') check(p, { key: 'stripper' }, st.pIn, 0, Fa, 0);
             });
         });
         var t = pts[0], e = pts[pts.length - 1], q0 = S[0];

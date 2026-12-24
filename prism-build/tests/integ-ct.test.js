@@ -35,6 +35,19 @@ module.exports = [
     const o = good(assert, run(app, { inPpg: 9.2 })); pct(assert, o.endDp, 312, 'at the end'); assert.strictEqual(o.verdict, 'warn'); assert.strictEqual(run(app, { inPpg: 9.2, end: 'closed' }).verdict, 'ok');
     assert.strictEqual(run(app, { end: 'closed', outPpg: 18, collapse_psi: 4000 }).verdict, 'fail', '4,888 psi against 4,000');
   } },
+  { name: 'CTE8 a job string is checked above the stripper too: 11,000 psig inside against the atmosphere, burst SF 1.06; a hung one is not', wp: WP, run(app, assert) {
+    const P = { end: 'closed', pIn_psig: 11000, whp_psig: 5000 }, r = good(assert, run(app, P)), b = r.checks.burst;
+    pct(assert, b.sf, 11666.67 / 11000, 'SF'); assert.deepStrictEqual([b.verdict, b.state, b.md, r.verdict], ['fail', 'stripper', 0, 'fail']);
+    // the force in the wall is the one just below the stripper: 15,941.8 + 11,000·1.227185 - 5,000·1.767146 = 20,605.1 lbf; with p_o = 0 the pressure part is the end cap force
+    pct(assert, r.surface.Fa, 20605.1, 'Fa'); const V = app.win.WTS_wp_integrity.vme(20605.1 / 0.539961, 11000, 0, 1.5, 1.25); pct(assert, r.checks.triaxial.vme, V.vme, 'von Mises above the stripper'); assert.strictEqual(r.checks.triaxial.state, 'stripper');
+    const h = good(assert, run(app, Object.assign({ use: 'hung' }, P))); pct(assert, h.checks.burst.sf, 11666.67 / 6000, 'hung'); assert.notStrictEqual(h.checks.burst.state, 'stripper');
+    assert.strictEqual(good(assert, run(app, { end: 'closed', pIn_psig: 5000 })).checks.burst.state, 'entered', 'no wellhead pressure: the same point');
+  } },
+  { name: 'CTE9 values outside any sensible range are refused with the reason', wp: WP, run(app, assert) {
+    [[{ inPpg: 8600 }, /density inside is out of range/], [{ outPpg: 25.1 }, /density outside is out of range/], [{ pIn_psig: 30001 }, /pressure inside at surface is out of range/], [{ whp_psig: 206843 }, /wellhead pressure is out of range/], [{ grade: null, Yp_psi: 551581 }, /yield strength is out of range/]]
+      .forEach(([p, re]) => { const r = run(app, p); assert.ok(!r.ok && r.code === 'REFUSED' && re.test(r.errors.join(' ')), String(re)); });
+    assert.ok(run(app, { inPpg: 0, end: 'closed' }).ok, 'gas or air as 0'); assert.ok(run(app, { inPpg: 25, end: 'closed' }).ok);
+  } },
   { name: 'CTE5 blanks are named, wrong values refused with the reason, grade and yield asked', wp: WP, run(app, assert) {
     [[{ sec: [{ od_in: 1.5, wall_in: null }] }, 'wall'], [{ Yp_psi: null }, 'yield strength'], [{ botMd: null }, 'end depth'], [{ inPpg: null }, 'fluid density inside'], [{ outPpg: null }, 'fluid density outside'], [{ end: null }, 'end type'], [{ hostId_in: null }, 'smallest bore'], [{ use: 'hung', topMd: null }, 'hang-off depth']]
       .forEach(([p, n]) => { const r = run(app, p); assert.ok(!r.ok && r.code === 'INCOMPLETE' && r.errors[0].indexOf(n) !== -1, n + ': ' + JSON.stringify(r.errors)); });
