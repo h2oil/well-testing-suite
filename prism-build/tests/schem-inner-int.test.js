@@ -28,6 +28,9 @@ const P = (app) => app.win.WTS_schem_page;
 const Q = (app, s) => app.win.document.querySelector(s);
 const act = (app, name, scope) => { const e = Q(app, (scope || '#wsb_root ') + '[data-act="' + name + '"]'); if (!e) throw new Error('no control ' + name); e.dispatchEvent(new app.win.MouseEvent('click', { bubbles: true, cancelable: true })); app.flush(5); };
 
+// a sheet without the maker's mark (added 2026-12-24) and with the full width in the two lines of the heading: the bytes of release 6.0
+const before = (s) => s.svg.replace(/<g data-part="maker">[\s\S]*?<\/g>/, '').replace(/(<text x="51" y="(?:58|71)" font-size="(?:14|9)"[^>]* data-w=")[^"]*"/g, (all, a) => a + (s.w - 102) + '"');
+
 module.exports = [
   { name: 'INZ1 the dialog and the typed line move the end of a string inside the tubing by one rule', wp: WP, run(app, assert) {
     go(app, 'schematic'); const W = app.win, S = W.WTS_schem, base = plain(I.models({ S, L: W.WTS_schem_lib }).IN1), p = P(app);
@@ -137,7 +140,7 @@ module.exports = [
       Object.keys(E.L.SAMPLES).forEach((k) => L.push(S.normalize(E.L.SAMPLES[k].build()).M)); Object.keys(im).forEach((k) => L.push(S.normalize(im[k]).M));
       const A = S.normalize(E.L.SAMPLES.a1.build()).M; L.push(S.op.addLine(A, { kind: 'chem', sid: T, toRow: A.strings.find((s) => s.id === T).rows[6].id, name: 'Chemical line' }).M);      // a chemical line without a size
       assert.strictEqual(L.length, 21);
-      L.forEach((M) => { const x = S.ctxOf(M, {}); [{ views: 'both' }, { views: 'simple', paper: 'A3', land: true }].forEach((o) => sheet(E, M, o).sheets.forEach((s) => h.update(s.svg))); h.update(X.csv(M, x, { fmt: E.win.WTS_schem_fmt }) + JSON.stringify(X.book(M, x, { fmt: E.win.WTS_schem_fmt, date: '2026-12-22' }))); });
+      L.forEach((M) => { const x = S.ctxOf(M, {}); [{ views: 'both' }, { views: 'simple', paper: 'A3', land: true }].forEach((o) => sheet(E, M, o).sheets.forEach((s) => h.update(before(s)))); h.update(X.csv(M, x, { fmt: E.win.WTS_schem_fmt }) + JSON.stringify(X.book(M, x, { fmt: E.win.WTS_schem_fmt, date: '2026-12-22' }))); });
       assert.strictEqual(h.digest('hex'), want[sys], sys);
     });
   } },

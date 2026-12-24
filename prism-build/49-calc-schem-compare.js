@@ -220,7 +220,7 @@
         var N = sheets.length, foot = 'Screening drawing, not a design check or a certification. The comparison covers what this app stores in the schematic.';
         var done = sheets.map(function (p, i) {
             var svg = '<svg xmlns="' + C.SVG_NS + '" width="' + W + '" height="' + H + '" viewBox="0 0 ' + W + ' ' + H + '" role="img" aria-label="' + P.esc('Comparison sheet ' + (i + 1) + ' of ' + N + ', ' + I.well) + '" font-family="' + C.FONT + '">' + P.frame(W, H) +
-                P.t(bx, C.MARGIN + C.ZONE + 17, I.well + ' \u2014 ' + name, { fs: 14, b: true, w: bw }) + P.t(bx, C.MARGIN + C.ZONE + 30, 'Measured depths in ' + K.lu + '. Diameters and tools of the drawings are not to scale.', { fs: 9, fill: C.DIM, w: bw }) + p.body +
+                P.heading(bx, bw, I.well + ' \u2014 ' + name, 'Measured depths in ' + K.lu + '. Diameters and tools of the drawings are not to scale.') + p.body +
                 P.t(bx, tbY - 5, foot, { fs: 8, fill: C.DIM, w: bw }) + P.titleBlock(K, I, tbX, tbY, tbW, tbH, i + 1, N, uid) + '</svg>';
             return { n: i + 1, svg: P.xml(svg), w: W, h: H, w_mm: wmm, h_mm: hmm, kind: p.kind };
         });
