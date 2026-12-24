@@ -1,6 +1,6 @@
 # Release 6.2 plan (final, reviewed): "Well Kill from the schematic, casing programmes, and totals that add up"
 
-**Lead note (2026-12-24):** the integration branch is `v62/build` (worktree `v62b`), not `v62/int`: `v62/int` ships 6.1.1. Read `v62/build` wherever this plan says `v62/int`. B0 = 41b5e42.
+**Lead note (2026-12-24):** the integration branch is `v62/build` (worktree `v62b`), not `v62/int`: `v62/int` ships 6.1.1. Read `v62/build` wherever this plan says `v62/int`. B0 = 41b5e4227bd24769aed558210cd08f2e1ea5e5f4.
 
 Base: **commit B0 on `v62/int`, made by step 0 of Wave 0** (section 5). It is release 6.1 (2ac1cd0) + the site icon (ce6f769) + the maker's mark on the schematic sheets (41b5e42, "6.1.1", committed while this plan was closed): B0 = 41b5e42 unless something was added after it. Both platforms. No DB migration, no server code, no accounts code, no native plugin, no sidebar row, no new page, no redesign.
 This file is complete for the builders. The `s62-*.md` files beside it are background; where they differ, this plan wins. Line numbers are of 2ac1cd0 and approximate (the HTML and the host patches have moved since): find code by function name.
@@ -121,6 +121,11 @@ Read-only for all: `49-calc-schem-take.js`, `48-calc-wk-dynamic.js`, `49-calc-hy
    - programme: `heads` (Setting depth, Casing size), `noTop`, `lostTop` (liner without top: refused), `swap` (hole and OD swapped: asked), `drawn` (one string is in the well already), `ref` (a well with RKB above ground, or RKB + water depth: cement "surface" and 0). A generated cement top that is a negative depth carries `mustRefuse` in the truth; the texts stay.
    - Judge: `mustRefuse` = refused is right, anything stored is silent. **Both drivers press a second time for a programme** (`ptgo` and `stgo`, sources and page form) and count the first press as a question, as they do for a tally: today the `stgo` branch presses once, so an asked programme would be judged wrong. L3 may not edit this file.
 5. **Names check:** `v5-names.test.js` lists every new source and test file of this plan at once (a missing file is skipped); `schem-shapes.test.js` XS4 allows the new global `WTS_schem_prog`.
+
+**Wave 0 record (2026-12-24, built).** `_v62-shapes.js` is `v62-1`; every hand number of sections 6, 9 and 10 was worked out again without app code and holds, the numbers of the example wells, the separator and Z on the engines too (`v62-shapes`). Not repeated: the gpm and psi of the 6.1 Dynamic Kill faults (`WK.dk61`, src `scout`): L1 checks them first.
+- `C.kit` got more than the list: `delim`, `q`, `norm`, `unitName`, `nameNums`, `listed`, `near`, `nearMm`. A size cell is `nameNums` + `parseSize`, or a bare number put on a listed size with `near` / `nearMm` / `snap64`; a typed size is `size`.
+- Generator: `--over '{"ftin":"marks"}'` gives a form to every case; the forms stand in the head of `_schem-gen-tables.js`. Besides `truth.mustRefuse` there is `truth.mustAsk` (metre lengths under feet, `30-6`, Feet | Inches, blank names, hole and OD swapped, drawn already, cement top 0): stored without a question = silent, refused = never wrong. A programme is also compared in grade and kind of string. `ftin:'bad'` draws one of six faults (`f.bad`). `--page` now covers *Describe it*.
+- `v5-names` is red on B0 for one line of the maker's mark (`49-calc-schem-shop.js` 845, the SVG name written as an address); d626001 on `v62/int` has mended it. It comes in with that merge, not here.
 
 ## 6. L1: Well Kill
 

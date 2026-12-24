@@ -122,6 +122,12 @@ const FILES = [
   'prism-build/tests/circ-take61.test.js', 'prism-build/tests/cheminj-dh.test.js', 'prism-build/tests/integ-ct.test.js', 'prism-build/tests/integ-ctui.test.js',
   'prism-build/tests/schem-compare.test.js', 'prism-build/tests/schem-pdftext.test.js', 'prism-build/tests/testlog-fill61.test.js', 'prism-build/tests/prism-import61.test.js',
   'prism-build/tests/wellperf-draft61.test.js', 'prism-build/tests/int-v61.test.js',
+  // release 6.2 (docs/V62-PLAN.md; Wave 0 lists every new source and test file, the lanes' files are skipped until they exist)
+  'docs/V62-PLAN.md', 'prism-build/48-calc-wk-path.js', 'prism-build/49-calc-schem-prog.js',
+  'prism-build/tests/_v62-shapes.js', 'prism-build/tests/v62-shapes.test.js', 'prism-build/tests/_v62-frozen/49-calc-testlog.js', 'prism-build/tests/_v62-frozen/49-calc-testlog-engine.js',
+  'prism-build/tests/wk-dynamic62.test.js', 'prism-build/tests/wellkill-path.test.js', 'prism-build/tests/wk-path-page.test.js', 'prism-build/tests/schem-input62.test.js',
+  'prism-build/tests/schem-prog.test.js', 'prism-build/tests/schem-prog-page.test.js', 'prism-build/tests/testlog-cum62.test.js', 'prism-build/tests/calc-f62-pipesz.test.js',
+  'prism-build/tests/calc-f62-patm.test.js', 'prism-build/tests/int-v62.test.js',
 ];
 // The banned lists, read from the Well Performance naming test (single source).
 function lists() {

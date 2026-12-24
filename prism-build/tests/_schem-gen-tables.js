@@ -17,7 +17,18 @@
 //
 // The truth is what the PRINTED numbers say (rounded first, summed after), never the well they came from. Every case can be decided by a person from its text
 // alone; the one exception is f.foreign (no unit anywhere and a sheet in the other system), which is reported under a name of its own.
-// Tolerances: depths and lengths 0.05 ft, sizes 0.02 in, weights 2 %, angles 0.05°.
+// Tolerances: depths and lengths 0.05 ft (feet and inches 0.001 ft), sizes 0.02 in, weights 2 %, angles 0.05°.
+//
+// Forms of release 6.2 (docs/V62-PLAN.md section 5, step 4), only on request through `over`; each has a random stream of its own, so the texts of the other cases do
+// not move. truth.mustRefuse: refused is right, whatever is stored is wrong in silence. truth.mustAsk: a reading that is stored without a question is wrong in silence.
+//   wrongHead:'ft'   tally, joints: the lengths are metres, the headings say feet                      mustAsk; the line has to name both units
+//   pups:true        tally: a right table in feet with more pup joints (counts needless questions)
+//   ftin             tally, tops, joints in feet and inches: 'marks' 30' 6 1/2" · 'dash' 30-6 under a heading that says ft-in (mustAsk) · 'cols' Feet | Inches (mustAsk) ·
+//                    'bad' one thing that nobody can read for certain (mustRefuse; c.f.bad names it)
+//   blankName:true   tally: single joints under a joint, without a name (mustAsk)      blankTool:true  the name of one tool is gone (mustRefuse)
+//   programme        heads:true (Setting depth, Casing size) · noTop:true (casing only, no Top column) · lostTop:true (a liner without its top, mustRefuse) ·
+//                    swap:true (hole and OD of a row the other way round, mustAsk) · drawn:true (the surface casing is in the well already, mustAsk) ·
+//                    ref:'land'|'sea' (the reference stands above the ground or the seabed; a cement top "surface", or 0 = mustAsk; both are stored as that depth)
 'use strict';
 
 const FT = 0.3048, KGM = 1.48816394, IN = 25.4;
@@ -109,6 +120,28 @@ function prn(v, dp, f) {
   if (f.thou && a.length > 3) a = a.replace(/\B(?=(\d{3})+$)/g, f.dc ? (f.thou === 'space' && f.delim !== 'spaces' ? ' ' : '.') : ',');
   return (v < 0 ? '-' : '') + a + (b ? (f.dc ? ',' : '.') + b : '');
 }
+// a length in feet and inches, to 1/8 in; the printed value is the truth, so every value is put on a whole 1/8 in first (snap)
+const snap = (v) => Math.round(v * 96) / 96;
+function ftIn(v, st) {      // st: {way: 'marks'|'words'|'dashed'|'dash'|'dec', bad}
+  const n = Math.round(v * 96), ft = Math.floor(n / 96), e = n - ft * 96, w = Math.floor(e / 8), q = (e - w * 8) / 8, i = q ? (w || /^dash/.test(st.way) ? w + ' ' : '') + FRAC[q] : String(w);      // 2-0 1/2: with a dash the inches keep their 0, else it reads as 2-1/2
+  if (st.way === 'dec') return ft + '.' + w;
+  return st.way === 'words' ? ft + ' ft ' + i + ' in' : st.way === 'dash' ? ft + '-' + i : ft + "'" + (st.way === 'dashed' ? '-' : ' ') + i + '"';
+}
+const inchOnly = (v) => { const e = Math.round(v * 96) % 96, w = Math.floor(e / 8), q = (e - w * 8) / 8; return q ? (w ? w + ' ' : '') + FRAC[q] : String(w); };
+const footOnly = (v) => String(Math.floor(Math.round(v * 96) / 96));
+function dist62(f, d) { return f.ftin ? /^(?:no|cum|rem|date|maxod|drift)$/.test(d) : f.blankName ? !/^(?:rem|serial|date)$/.test(d) : true; }      // the other columns of the new forms: none that is printed another way, none that says something of a joint
+// how the depths of a table are printed: numbers, or feet and inches
+function depText(seed, f, dp) {
+  if (!f.ftin || f.ftin === 'cols') return (v) => prn(v, dp, f);
+  const R = rng(seed + ':ftin'), st = { way: f.ftin === 'dash' ? 'dash' : f.bad === 'dashft' ? 'dash' : f.bad === 'dec' ? 'dec' : R.of(['marks', 'marks', 'words', 'dashed']) };
+  return (v) => ftIn(v, st);
+}
+// 'bad': one cell of a feet and inches table is spoiled (12 inches or more, decimals in the feet, a minus)
+function spoil(seed, f, C, rows, key) {
+  if (!/^(?:over|decft|minus)$/.test(f.bad || '')) return;
+  const R = rng(seed + ':spoil'), at = R.of(rows), c = C.filter((x) => x.key === key)[0], g = c.get;
+  c.get = (r) => { const t = g(r); if (r !== at) return t; return f.bad === 'minus' ? '-' + t : f.bad === 'decft' ? t.replace(/^(\d+)/, '$1.5') : t.replace(/^(\d+)( ft |'-?\s?)(.*?)("| in)$/, (x, a, b, i, d) => a + b + (12 + R.int(0, 7)) + d); };
+}
 function inch(od, st, f) {
   const w = Math.floor(od), q = od - w;
   if (st === 'dec' || (q && !FRAC[q])) return prn(od, q === 0 ? 0 : (q * 10 % 1 ? (q * 100 % 1 ? 3 : 2) : 1), f);
@@ -183,6 +216,21 @@ function settle(f) {      // features that need each other: only tables that a p
   if (f.count === 'name' && f.size === 'cols') f.count = 'col';
   return f;
 }
+function settle62(seed, f) {      // the forms on request: what each needs to be one that a person can decide
+  const head = () => { if (!/^(?:brackets|comma|space|row)$/.test(f.unitAt)) f.unitAt = 'brackets'; f.nohead = false; f.foreign = false; }, feet = () => { f.sys = 'ft'; f.dia = 'in'; f.wtu = 'lb/ft'; };
+  if (f.wrongHead) { f.sys = 'm'; f.dia = 'in'; f.wtu = 'lb/ft'; head(); if (f.kind === 'tally') { if (f.str === 'dst') f.str = 'tubing'; if (f.count === 'none') f.count = 'col'; } }
+  if (f.pups) { feet(); head(); f.str = 'tubing'; f.metric = false; }
+  if (f.ftin) {
+    feet(); head(); f.thou = ''; f.only = 'md'; f.head2 = false; f.dist = f.dist.filter((d) => dist62(f, d)); if (f.depths === 'range') f.depths = 'all';
+    if (f.ftin === 'bad') { f.bad = f.bad || rng(seed + ':bad').of(['over', 'decft', 'minus', 'dashft', 'dec', 'metre']); if (f.unitAt === 'space') f.unitAt = 'brackets'; f.total = false; }
+    if (f.ftin === 'cols') { f.total = false; f.repeat = false; f.base = false; f.depths = 'len'; f.unitAt = 'brackets'; f.dist = f.dist.filter((d) => d !== 'cum'); }
+    if (f.ftin === 'dash') f.unitAt = f.unitAt === 'space' ? 'brackets' : f.unitAt;
+  }
+  if (f.blankName) { f.singles = true; f.up = false; f.repeat = false; f.blank = false; f.jtName = false; f.total = false; f.dist = f.dist.filter((d) => dist62(f, d)); if (f.count === 'name') f.count = 'none'; }
+  if (f.blankTool && f.size === 'name') f.size = 'both';
+  if (f.kind === 'prog' && (f.heads || f.noTop || f.lostTop || f.swap || f.drawn || f.ref)) { f.well = f.drawn ? 'surf' : f.ref ? 'ref' + f.ref : 'empty'; if (f.unitAt === 'none') { f.unitAt = 'brackets'; f.foreign = false; } }
+  return f;
+}
 // the ordinary value of every feature, in the order in which a failing case is made smaller
 const PLAIN = { well: 'empty', dist: [], syn: false, shuf: false, case_: 'as', bare: false, delim: 'tab', dc: false, pageComma: false, thou: '', total: false, blank: false, title: false, singles: false, jtName: false, count: 'none', repeat: false, head2: false, nohead: false, up: false, start: 0,
   unitAt: 'brackets', depths: 'len', size: 'both', sizeFmt: 'dash', inMark: '"', wtMark: '#', dp: 2, zero: true, base: false, numName: false, quad: false, only: 'md', dia: 'in', wtu: 'lb/ft', sys: 'ft', metric: false };
@@ -191,10 +239,12 @@ const PLAIN = { well: 'empty', dist: [], syn: false, shuf: false, case_: 'as', b
 function table(seed, f, cols, rows, o) {
   o = o || {};
   const R = rng(seed + ':heads'), Q = rng(seed + ':order'), lab = { dep: f.sys, dia: f.dia, wt: f.wtu, lb: f.sys === 'ft' ? 'lb' : 'kg', psi: 'psi', 'ft-lb': 'ft-lb', bbl: 'bbl', '°': '°', dls: f.sys === 'ft' ? '°/100ft' : '°/30m', Ma: 'Ma', '%': '%' };
-  const inch1 = R.p(0.5) ? 'in' : 'inch', dep1 = f.sys === 'm' ? 'm' : R.of(['ft', 'ft', 'feet']), br = R.of(['()', '()', '[]']);
-  let C = cols.map((c) => { const l = c.d ? DIST[c.d][0] : HEAD[c.key], pick = 1 + R.int(0, Math.max(0, l.length - 2)); return Object.assign({ head: f.syn ? (R.p(0.75) ? l[Math.min(pick, l.length - 1)] : l[0]) : l[0], unit: c.d ? DIST[c.d][1] : c.unit || '' }, c); });
+  const inch1 = R.p(0.5) ? 'in' : 'inch', dep0 = f.sys === 'm' ? 'm' : R.of(['ft', 'ft', 'feet']), br = R.of(['()', '()', '[]']);
+  const dep1 = f.wrongHead ? rng(seed + ':wrongHead').of(['ft', 'ft', 'feet']) : f.ftin === 'dash' || f.bad === 'dec' ? rng(seed + ':ftinHead').of(['ft-in', 'ft-in', 'ft in']) : f.bad === 'metre' ? 'm' : dep0;
+  let C = cols.map((c) => { const l = c.d ? DIST[c.d][0] : HEAD[c.key] || [c.head], pick = 1 + R.int(0, Math.max(0, l.length - 2)); return Object.assign({ head: f.syn ? (R.p(0.75) ? l[Math.min(pick, l.length - 1)] : l[0]) : l[0], unit: c.d ? DIST[c.d][1] : c.unit || '' }, c); });
+  if (f.heads && f.kind === 'prog') C.forEach((c) => { const Q1 = rng(seed + ':heads62' + (c.key || c.d)); if (c.key === 'shoe') c.head = Q1.of(['Setting depth', 'Setting depth', 'Set depth', 'Shoe depth']); if (c.key === 'od') c.head = Q1.of(['Casing size', 'Casing size', 'Casing OD', 'Size']); if (c.key === 'string') c.head = Q1.of(['Casing string', 'String', 'Section']); });
   // two columns never carry one heading
-  C.forEach((c, i) => { const l = c.d ? DIST[c.d][0] : HEAD[c.key]; const used = C.slice(0, i).map((x) => x.head.toLowerCase()); if (used.includes(c.head.toLowerCase())) c.head = l.filter((h) => !used.includes(h.toLowerCase()))[0] || c.head; });
+  C.forEach((c, i) => { const l = c.d ? DIST[c.d][0] : HEAD[c.key] || [c.head]; const used = C.slice(0, i).map((x) => x.head.toLowerCase()); if (used.includes(c.head.toLowerCase())) c.head = l.filter((h) => !used.includes(h.toLowerCase()))[0] || c.head; });
   if (C.some((c) => c.key === 'len' && c.head === 'Total length') && C.some((c) => c.d === 'cum')) C.filter((c) => c.key === 'len')[0].head = 'Length';
   if (f.shuf) { const first = C.filter((c) => c.lead), rest = C.filter((c) => !c.lead); C = first.concat(Q.mix(rest)); if (Q.p(0.35) && !o.keepFirst) C = Q.mix(C); }
   const uname = (c) => (c.unit === 'dia' ? (f.dia === 'mm' ? 'mm' : inch1) : c.unit === 'dep' ? dep1 : lab[c.unit] || '');
@@ -214,7 +264,7 @@ function table(seed, f, cols, rows, o) {
   }
   if (f.repeat && body.length > 6 && !f.nohead) body.splice(Math.floor(body.length / 2), 0, ...grid.slice(0, nh).map((r) => r.slice()));
   if (f.blank && body.length > 3) { const at = R.int(2, body.length - 1); body.splice(at, 0, C.map(() => '')); }
-  if (o.total) { const t = o.total, l = C.map((c) => (c.key === (o.nameKey || 'name') ? R.of(['Total', 'TOTAL', 'Total length', 'Sum']) : (c.key === 'len' || c.key === 'jlen' ? prn(t.len, 2, f) : (c.key === 'n' && t.n ? String(t.n) : '')))); if (f.total) body.push(l); }
+  if (o.total) { const t = o.total, l = C.map((c) => (c.key === (o.nameKey || 'name') ? R.of(['Total', 'TOTAL', 'Total length', 'Sum']) : (c.key === 'len' || c.key === 'jlen' ? (t.text || ((v) => prn(v, 2, f)))(t.len) : (c.key === 'n' && t.n ? String(t.n) : '')))); if (f.total) body.push(l); }
   grid = grid.concat(body);
   let text = join(grid, f);
   if (f.blank && f.delim === 'tab') text = text.replace(/^\t+$/gm, '');
@@ -229,24 +279,30 @@ function table(seed, f, cols, rows, o) {
 const canon = (f) => (f.sys === 'm' ? 1 / FT : 1);      // a depth of the sheet in feet
 
 function make(seed, over) {
-  const f = settle(Object.assign(features(seed, over && over.kind), over || {})), c = { seed: seed, kind: f.kind, f: f, page: { metric: !!f.metric, comma: !!f.pageComma, well: f.well } };
+  const f = settle62(seed, settle(Object.assign(features(seed, over && over.kind), over || {}))), c = { seed: seed, kind: f.kind, f: f, page: { metric: !!f.metric, comma: !!f.pageComma, well: f.well } };
   Object.assign(c, ({ tally: mkTally, survey: mkSurvey, tops: mkTops, joints: mkJoints, prog: mkProg, stack: mkStack })[f.kind](seed, f));
   return c;
 }
 function rowsOf(seed, f) {      // the items of a string as printed rows, top down, with depths
   const R = rng(seed + ':well:' + f.str + f.sys), items = knownString(R, f), S = rng(seed + ':singles'), out = [], jl = f.sys === 'm' ? 9.45 : 31;
+  if (f.pups) { const V = rng(seed + ':pups'), i = items.findIndex((x) => x.k === 'tubing' && x.n > 20), n = V.int(1, 3); for (let k = 0; k < n; k++) items.splice(i + 1, 0, Object.assign({}, items[i], { k: 'pup', n: 1, len: rd(V.num(3.8, 14), 2) })); }
   let at = f.str === 'liner' ? rd((f.sys === 'm' ? 1 : 3.28) * R.num(1800, 2600), 1) : f.start ? rd(R.num(15, 95) * (f.sys === 'm' ? FT : 1), 2) : 0;
+  if (f.ftin) at = snap(at);
   const top0 = at;
   if (f.singles) {      // some joints one by one beside the runs, as a tally comes from the pipe deck
     const i = items.findIndex((x) => PIPES[x.k] && x.k !== 'pup' && x.n > 3), p = items[i], n = S.int(2, 6), one = []; let L = 0;
     if (i >= 0) { for (let k = 0; k < n; k++) { const l = rd(jl * S.num(0.97, 1.03), 2); one.push(Object.assign({}, p, { n: 1, len: l, single: k + 1 })); L += l; } const rest = Object.assign({}, p, { n: p.n - n, len: rd(p.len - L, 2) }); items.splice(i, 1, ...(rest.len > 5 && rest.n > 0 ? one.concat([rest]) : one)); }
   }
-  items.forEach((x) => { const y = Object.assign({}, x, { top: rd(at, 2) }); at = rd(at + x.len, 2); y.bot = at; out.push(y); });
+  const D2 = f.ftin ? 9 : 2; if (f.ftin) items.forEach((x) => { x.len = snap(x.len); });
+  if (f.blankName) items.forEach((x) => { if (x.single > 1) x.blank = true; });
+  if (f.blankTool) { const t = items.filter((x) => !PIPES[x.k] && x.len < 12 * (f.sys === 'm' ? FT : 1)); rng(seed + ':blankTool').of(t).blank = true; }      // short: a long tool without a name could be a joint
+  items.forEach((x) => { const y = Object.assign({}, x, { top: rd(at, D2) }); at = rd(at + x.len, D2); y.bot = at; out.push(y); });
   return { rows: out, top: top0, bot: at };
 }
 const NOUN = { tubing: 'Tubing', casing: 'Casing', liner: 'Liner', dp: 'Drill pipe', dc: 'Drill collars', pup: 'Pup joint' };
 function itemName(seed, f, r) {
   const st = rng(seed + ':name').int(0, 2);
+  if (r.blank) return '';
   if (!PIPES[r.k]) return r.name;
   let n = NOUN[r.k];
   if (f.size !== 'cols') { const sz = sizeText(r.od, f), w = r.k === 'pup' ? '' : ' ' + wtText(r.wt, f), g = r.grade && st !== 2 ? ' ' + r.grade : ''; n = st === 1 ? sz + w + g + ' ' + n.toLowerCase() : n + ' ' + sz + w + g; }
@@ -254,11 +310,13 @@ function itemName(seed, f, r) {
   return n;
 }
 function tallyCols(seed, f) {
-  const d2 = (v) => prn(v, 2, f), C = [{ key: 'name', lead: true, get: (r) => itemName(seed, f, r) }];
-  if (f.count === 'col') C.push({ key: 'n', get: (r) => r.n });
+  const d2 = depText(seed, f, 2), bare = f.blankName && rng(seed + ':blankCells').p(0.5), C = [{ key: 'name', lead: true, get: (r) => itemName(seed, f, r) }];
+  if (f.count === 'col') C.push({ key: 'n', get: (r) => (r.blank && bare ? '' : r.n) });
   if (f.size !== 'name') { C.push({ key: 'od', unit: 'dia', get: (r) => sizeText(r.od, f, true) }, { key: 'id', unit: 'dia', get: (r) => (r.id == null ? '' : f.dia === 'mm' ? prn(r.id * IN, 1, f) : prn(r.id, 3, f)) }, { key: 'wt', unit: 'wt', get: (r) => (PIPES[r.k] ? wtText(r.wt, f, true) : '') }); if (rng(seed + ':g').p(0.5)) C.push({ key: 'grade', get: (r) => r.grade || '' }); }
   const D = { len: { key: 'len', unit: 'dep', get: (r) => d2(r.len) }, top: { key: 'top', unit: 'dep', get: (r) => d2(r.top) }, bot: { key: 'bot', unit: 'dep', get: (r) => d2(r.bot) }, range: { key: 'range', unit: 'dep', get: (r) => d2(r.top) + rng(seed + ':dash').of([' - ', ' to ', ' – ', '-']) + d2(r.bot) } };
-  C.push(...({ len: ['len'], all: ['len', 'top', 'bot'], topbot: ['top', 'bot'], botlen: ['len', 'bot'], toplen: ['top', 'len'], range: ['range'] })[f.depths].map((k) => D[k]));
+  if (bare) C.forEach((c) => { if (/^(?:od|id|wt|grade)$/.test(c.key)) { const g = c.get; c.get = (r) => (r.blank ? '' : g(r)); } });
+  if (f.ftin === 'cols') C.push({ key: 'foot', head: 'Feet', get: (r) => footOnly(r.len) }, { key: 'inch', head: 'Inches', get: (r) => inchOnly(r.len) });
+  else C.push(...({ len: ['len'], all: ['len', 'top', 'bot'], topbot: ['top', 'bot'], botlen: ['len', 'bot'], toplen: ['top', 'len'], range: ['range'] })[f.depths].map((k) => D[k]));
   const X = { no: (r) => r.i, cum: (r) => d2(r.cum), maxod: (r) => (f.dia === 'mm' ? prn((r.od + (PIPES[r.k] ? 0.9 : 0)) * IN, 1, f) : prn(r.od + (PIPES[r.k] ? 0.9 : 0), 3, f)), drift: (r) => (r.id == null ? '' : f.dia === 'mm' ? prn((r.id - 0.125) * IN, 1, f) : prn(r.id - 0.125, 3, f)), totwt: (r) => (r.wt ? prn(r.wt * r.len * (f.sys === 'm' ? KGM : 1), 0, f) : prn(120, 0, f)),
     tvd: (r) => d2(r.top * 0.93), avg: (r) => d2(r.len / r.n), rem: (r) => (r.i % 3 === 1 ? ['tested 5000 psi', 'run 2', 'drifted 2.867', 'checked 3 times'][r.i % 4] : ''), date: () => '14/03/2026', burst: (r) => (r.wt ? prn(rd(8000 + 137 * r.od, 0), 0, f) : ''), torque: (r) => (r.wt ? prn(2500, 0, f) : ''), vol: (r) => prn(r.len * 0.0087, 2, f), serial: (r) => (PIPES[r.k] ? '' : 'A' + (1200 + r.i)) };
   // a table without a length column gets no "joint length" beside its depths, and a cumulative length only where the string starts at 0
@@ -272,11 +330,13 @@ function strTruth(f, W) {      // canonical truth of a string; what the text doe
 }
 function mkTally(seed, f) {
   const W = rowsOf(seed, f), C = tallyCols(seed, f), P = f.up ? W.rows.slice().reverse() : W.rows; let cum = 0;
-  P.forEach((r, i) => { r.i = i + 1; cum = rd(cum + r.len, 2); r.cum = cum; });
-  const T = table(seed, f, C, P, { total: { len: cum, n: P.reduce((a, r) => a + r.n, 0) }, what: f.str === 'casing' ? 'casing tally' : f.str === 'liner' ? 'liner tally' : f.str === 'dst' ? 'test string' : 'tubing tally', dia: true });
+  P.forEach((r, i) => { r.i = i + 1; cum = rd(cum + r.len, f.ftin ? 9 : 2); r.cum = cum; }); spoil(seed, f, C, P, /len|all|botlen|toplen/.test(f.depths) ? 'len' : 'bot');
+  const T = table(seed, f, C, P, { total: { text: depText(seed, f, 2), len: cum, n: P.reduce((a, r) => a + r.n, 0) }, what: f.str === 'casing' ? 'casing tally' : f.str === 'liner' ? 'liner tally' : f.str === 'dst' ? 'test string' : 'tubing tally', dia: true });
   const S = strTruth(f, W); if (f.str === 'liner' && !S.topStated) S.askTop = W.top * canon(f);
-  return { text: T.text, cols: T.cols, heads: T.heads, truth: { strings: [S] } };
+  return { text: T.text, cols: T.cols, heads: T.heads, truth: must(f, { strings: [S] }) };
 }
+// what has to happen with a form that is not certain
+function must(f, t) { if (f.ftin === 'bad' || f.blankTool || f.lostTop) t.mustRefuse = true; else if (f.wrongHead || f.ftin === 'dash' || f.ftin === 'cols' || f.blankName || f.swap || f.drawn) t.mustAsk = true; return t; }
 function mkStack(seed, f) {      // two strings one under the other, each under a line with its name
   const g = Object.assign({}, f, { str: 'casing', dist: [] , start: 0, depths: f.depths }), h = Object.assign({}, g, { str: 'tubing' }), A = rowsOf(seed, g), B = rowsOf(seed + 1, h), C = tallyCols(seed, g), rows = [{ t: 'Casing string' }].concat(A.rows, [{ t: 'Tubing string' }], B.rows);
   rows.forEach((r, i) => { r.i = i + 1; r.cum = r.bot; });
@@ -287,16 +347,22 @@ function mkProg(seed, f) {      // a casing programme: one row per string
   const R = rng(seed + ':prog'), k = canon(f), m = f.sys === 'm', D = (a, b) => rd(R.num(a, b) * (m ? FT : 1), 0), rows = [
     { name: 'Surface casing', od: 13.375, wt: 68, g: 'K55', hole: 17.5, top: 0, bot: D(1800, 3800) }, { name: 'Intermediate casing', od: 9.625, wt: 47, g: 'L80', hole: 12.25, top: 0, bot: D(6500, 8800) }];
   if (R.p(0.4)) rows.unshift({ name: 'Conductor', od: 20, wt: 133, g: 'K55', hole: 26, top: 0, bot: D(250, 600) });
-  rows.push(R.p(0.6) ? { name: 'Production liner', od: 7, wt: 29, g: 'L80', hole: 8.5, top: rows[rows.length - 1].bot - (m ? 100 : 300), bot: D(9500, 12500) } : { name: 'Production casing', od: 7, wt: 29, g: 'L80', hole: 8.5, top: 0, bot: D(9500, 12500) });
+  const lin = R.p(0.6); rows.push((lin || f.lostTop) && !f.noTop ? { name: 'Production liner', od: 7, wt: 29, g: 'L80', hole: 8.5, top: rows[rows.length - 1].bot - (m ? 100 : 300), bot: D(9500, 12500) } : { name: 'Production casing', od: 7, wt: 29, g: 'L80', hole: 8.5, top: 0, bot: D(9500, 12500) });
+  if (f.ref && rows[0].name === 'Conductor') rows.shift();      // its shoe may stand above the seabed
   rows.forEach((r, i) => { r.i = i + 1; r.toc = i < rows.length - 1 ? (i ? rd(rows[i - 1].bot - (m ? 100 : 300), 0) : 0) : rd(r.top || r.bot - (m ? 600 : 2000), 0); });
-  const d = (v) => prn(v, 0, f), sz = (v) => sizeText(v, f, true), withToc = R.p(0.5), withHole = R.p(0.6);
+  const d = (v) => prn(v, 0, f), sz = (v) => sizeText(v, f, true), toc1 = R.p(0.5), hole1 = R.p(0.6), withToc = toc1 || !!f.ref, withHole = hole1 || !!f.swap, V = rng(seed + ':prog62'), SURF = { land: 30, sea: 380 };
+  // 6.2: the reference above the ground or the seabed; "surface" is a word there, and 0 has to be asked about
+  const zero = f.ref && V.p(0.4), word = V.of(['surface', 'Surface', 'to surface', 'SURFACE']), tocText = (r) => (f.ref && r.toc === 0 ? (zero ? '0' : word) : d(r.toc)), tocTrue = (r) => (f.ref && r.toc === 0 ? SURF[f.ref] : r.toc * k);
+  if (f.swap) { const x = V.of(rows), h = x.hole; x.hole = x.od; x.od = h; }
+  const minusToc = withToc && rows.some((r) => r.toc < 0);      // a cement top above the reference is no depth
   const C = [{ key: 'string', lead: true, get: (r) => r.name }]; if (withHole) C.push({ key: 'hole', unit: 'dia', get: (r) => sz(r.hole) });
-  C.push({ key: 'od', unit: 'dia', get: (r) => sz(r.od) }, { key: 'wt', unit: 'wt', get: (r) => wtText(r.wt, f, true) }, { key: 'grade', get: (r) => r.g }, { key: 'top', unit: 'dep', get: (r) => d(r.top) }, { key: 'shoe', unit: 'dep', get: (r) => d(r.bot) }); if (withToc) C.push({ key: 'toc', unit: 'dep', get: (r) => d(r.toc) });
+  C.push({ key: 'od', unit: 'dia', get: (r) => sz(r.od) }, { key: 'wt', unit: 'wt', get: (r) => wtText(r.wt, f, true) }, { key: 'grade', get: (r) => r.g }, { key: 'top', unit: 'dep', get: (r) => (f.lostTop && r.top ? '' : d(r.top)) }, { key: 'shoe', unit: 'dep', get: (r) => d(r.bot) }); if (withToc) C.push({ key: 'toc', unit: 'dep', bare: !!f.ref, get: tocText });
+  if (f.noTop || (f.lostTop && V.p(0.5))) C.splice(C.findIndex((c) => c.key === 'top'), 1);
   const X = { no: (r) => r.i, burst: (r) => prn(3450 + r.i * 1000, 0, f), drift: (r) => (f.dia === 'mm' ? prn((r.od - 1) * IN, 1, f) : prn(r.od - 1, 3, f)), rem: (r) => (r.i === 2 ? 'tested 5000 psi' : ''), totwt: (r) => prn(r.wt * r.bot, 0, f), vol: (r) => prn(r.bot * 0.08, 1, f) };
   f.dist.forEach((q) => { const c = { d: q, get: X[q] }; if (q === 'no') C.unshift(Object.assign(c, { lead: true })); else C.push(c); });
   if (R.p(0.3)) rows.reverse();
   const T = table(seed, f, C, rows, { what: 'casing programme', dia: true });
-  return { text: T.text, cols: T.cols, heads: T.heads, truth: { strings: rows.map((r) => ({ role: 'casing', topStated: true, top: r.top * k, toc: withToc ? r.toc * k : null, hole: withHole ? r.hole : null, items: [{ k: 'casing', name: r.name, pipe: true, len: (r.bot - r.top) * k, od: r.od, od0: r.od, id: null, id0: null, wt: r.wt, wt0: r.wt, n: null }] })) } };
+  return { text: T.text, cols: T.cols, heads: T.heads, truth: Object.assign(must(f, { strings: rows.filter((r) => !(f.drawn && r.name === 'Surface casing')).map((r) => ({ role: 'casing', kind: /conductor|surface|intermediate|liner|production/i.exec(r.name.replace('Production liner', 'liner'))[0].toLowerCase(), topStated: !f.noTop, top: r.top * k, toc: withToc ? tocTrue(r) : null, hole: withHole ? r.hole : null, items: [{ k: 'casing', name: r.name, pipe: true, len: (r.bot - r.top) * k, od: r.od, od0: r.od, id: null, id0: { 20: 18.73, 13.375: 12.415, 9.625: 8.681, 7: 6.184 }[r.od] || null, wt: r.wt, wt0: r.wt, grade: r.g, n: null }] })) }), minusToc ? { mustRefuse: true } : zero ? { mustAsk: true } : {}) };
 }
 function mkSurvey(seed, f) {
   const R = rng(seed + ':sv' + f.sys), k = canon(f), m = f.sys === 'm', st = [], n = R.int(8, 34), step = m ? 30 : 100, kop = rd(R.num(1000, 4000) * (m ? FT : 1) / step, 0) * step, az0 = R.num(5, 355), hold = R.num(12, 88); let md = kop, inc = 0, azi = az0;
@@ -317,21 +383,25 @@ function mkTops(seed, f) {
   const R = rng(seed + ':tops' + f.sys), k = canon(f), m = f.sys === 'm', n = R.int(3, 9), nm = R.some(LAYERS, n), num = R.some(NUMBERED, 3), out = []; let d = R.num(900, 2500) * (m ? FT : 1);
   if (f.numName) num.slice(0, R.int(1, 3)).forEach((x, i) => { nm[(i * 2 + 1) % n] = x; });
   for (let i = 0; i < n; i++) { const th = rd(R.num(60, 900) * (m ? FT : 1), f.dp), t = rd(d, f.dp); out.push({ i: i + 1, name: nm[i], top: t, bot: rd(t + th * (R.p(0.2) ? 0.6 : 1), f.dp), rock: R.of(['sandstone', 'shale', 'limestone']) }); d = Math.max(d + th, out[i].bot); }
-  const dp = (v) => prn(v, f.dp, f), tvdOnly = f.only === 'tvd', C = [{ key: 'form', lead: true, get: (t) => t.name }];
-  C.push(tvdOnly ? { key: 'tvd1', head: 'Top TVD', unit: 'dep', get: (t) => dp(t.top) } : { key: 'ftop', unit: 'dep', get: (t) => dp(t.top) }); if (f.base) C.push({ key: 'fbot', unit: 'dep', get: (t) => dp(t.bot) });
+  if (f.ftin) out.forEach((t) => { t.top = snap(t.top + (hash(seed + t.name) % 96) / 96); t.bot = snap(t.bot + (hash(seed + t.name + 'b') % 96) / 96 + 1); });
+  const dp = depText(seed, f, f.dp), tvdOnly = f.only === 'tvd', C = [{ key: 'form', lead: true, get: (t) => t.name }];
+  if (f.ftin === 'cols') C.push({ key: 'foot', head: 'Feet', get: (t) => footOnly(t.top) }, { key: 'inch', head: 'Inches', get: (t) => inchOnly(t.top) });
+  else C.push(tvdOnly ? { key: 'tvd1', head: 'Top TVD', unit: 'dep', get: (t) => dp(t.top) } : { key: 'ftop', unit: 'dep', get: (t) => dp(t.top) }); if (f.base) C.push({ key: 'fbot', unit: 'dep', get: (t) => dp(t.bot) });
   const X = { no: (t) => t.i, tvd: (t) => dp(t.top * 0.94), tvdss: (t) => dp(25 - t.top * 0.94), thick: (t) => dp(t.bot - t.top), prog: (t) => dp(t.top + (t.i % 2 ? 12 : -9)), net: (t) => dp((t.bot - t.top) * 0.4), age: (t) => prn(60 + t.i * 7, 0, f), por: (t) => prn(12 + t.i, 1, f), pres: (t) => prn(rd(2000 + t.i * 310, 0), 0, f), rock: (t) => t.rock, rem: (t) => (t.i % 3 === 1 ? ['losses at 1200', 'pick +/- 5', '3 cores'][t.i % 3] : '') };
   if (tvdOnly) HEAD.tvd1 = ['Top TVD', 'TVD', 'TVD top'];
   f.dist.forEach((q) => { const c = { d: q, get: X[q] }; if (q === 'no') C.unshift(Object.assign(c, { lead: true })); else C.splice(rng(seed + ':at' + q).p(0.5) ? C.length : Math.max(1, C.length - 1), 0, c); });
+  spoil(seed, f, C, out, 'ftop');
   const T = table(seed, f, C, f.up ? out.slice().reverse() : out, { what: 'formation tops' });
-  return { text: T.text, cols: T.cols, heads: T.heads, truth: { tops: out.map((t) => ({ name: t.name, top: tvdOnly ? null : t.top * k, tvd: tvdOnly ? t.top * k : null, bot: f.base ? t.bot * k : null })) } };
+  return { text: T.text, cols: T.cols, heads: T.heads, truth: must(f, { tops: out.map((t) => ({ name: t.name, top: tvdOnly ? null : t.top * k, tvd: tvdOnly ? t.top * k : null, bot: f.base ? t.bot * k : null })) }) };
 }
 function mkJoints(seed, f) {
   const R = rng(seed + ':jt'), k = canon(f), jl = f.sys === 'm' ? 9.45 : 31, n = R.int(4, 45), J = []; let cum = 0;
-  for (let i = 0; i < n; i++) { const l = rd(jl * R.num(0.95, 1.05), 2); cum = rd(cum + l, 2); J.push({ i: i + 1, len: l, cum: cum }); }
-  const C = [{ key: 'jno', lead: true, get: (r) => r.i }, { key: 'jlen', unit: 'dep', get: (r) => prn(r.len, 2, f) }], X = { cum: (r) => prn(r.cum, 2, f), rem: (r) => (r.i === 3 ? 'pup 2' : ''), date: () => '14/03/2026', drift: () => (f.dia === 'mm' ? prn(72.8, 1, f) : prn(2.867, 3, f)) };
+  for (let i = 0; i < n; i++) { const l0 = rd(jl * R.num(0.95, 1.05), 2), l = f.ftin ? snap(l0) : l0; cum = rd(cum + l, f.ftin ? 9 : 2); J.push({ i: i + 1, len: l, cum: cum }); }
+  const d2 = depText(seed, f, 2), C = [{ key: 'jno', lead: true, get: (r) => r.i }].concat(f.ftin === 'cols' ? [{ key: 'foot', head: 'Feet', get: (r) => footOnly(r.len) }, { key: 'inch', head: 'Inches', get: (r) => inchOnly(r.len) }] : [{ key: 'jlen', unit: 'dep', get: (r) => d2(r.len) }]), X = { cum: (r) => d2(r.cum), rem: (r) => (r.i === 3 ? 'pup 2' : ''), date: () => '14/03/2026', drift: () => (f.dia === 'mm' ? prn(72.8, 1, f) : prn(2.867, 3, f)) };
   f.dist.forEach((q) => C.push({ d: q, get: X[q] })); if (f.nohead && R.p(0.6)) C.shift();
-  const T = table(seed, f, C, J, { total: { len: cum }, nameKey: 'jno', what: 'joint list' });
-  return { text: T.text, cols: T.cols, heads: T.heads, truth: { joints: J.map((r) => r.len * k) } };
+  spoil(seed, f, C, J, 'jlen');
+  const T = table(seed, f, C, J, { total: { text: d2, len: cum }, nameKey: 'jno', what: 'joint list' });
+  return { text: T.text, cols: T.cols, heads: T.heads, truth: must(f, { joints: J.map((r) => r.len * k) }) };
 }
 
 // ── the page ────────────────────────────────────────────────────────────────────────────────────────────────
@@ -341,6 +411,9 @@ const LINES_OF = {
   empty: null,
   cased: '13-3/8" 68 lb/ft casing to 3000 ft\n8-5/8" 32 lb/ft casing to 9000 ft',
   full: '13-3/8" 68 lb/ft casing to 3000 ft\n8-5/8" 32 lb/ft casing to 12500 ft\ntubing 4" 11 lb/ft to 9500 ft\npacker at 9300 ft\nformation "Old layer" at 5000 ft',
+  surf: '13-3/8" 68 lb/ft surface casing to 2500 ft',      // 6.2: a string of the programme that is drawn already
+  refland: 'ground level 0 ft\ndatum rkb 30 ft',
+  refsea: 'datum rkb 80 ft\nwater depth 300 ft',
 };
 function drawn(app, w) {
   const K = app.__gt = app.__gt || { m: {} };
@@ -385,10 +458,10 @@ function drive(app, c, o) {
     if (Q.ask && Q.ask.length && c.kind === 'tally') { Q.ask.forEach((q) => { const k = answer(c, q.name); out.asked.push('what is ' + q.name); if (k) P.alias[q.stem] = k; }); h = T.html(a, {}); Q = X.tally.test.pasteNow(); }
     if (Q.askTop && c.truth.strings[0].askTop != null) { out.asked.push('top of the liner'); P.top = c.truth.strings[0].askTop; h = T.html(a, {}); Q = X.tally.test.pasteNow(); }
     out.lines = linesOf(h); b = button(h, 'ptgo'); out.mode = Q.mode; out.button = b ? b.label : ''; out.off = !b || b.off; if (out.off) return out;
-    const first = b ? b.label : ''; T.act('ptgo', el({}), a); if (!a.done) { if (/: correct$/.test(first)) out.asked.push(first); h = T.html(a, {}); b = button(h, 'ptgo'); out.button = b.label; if (!/^(?:Make the string|Replace the rows|Add the rows)$/.test(b.label)) out.asked.push(b.label); T.act('ptgo', el({}), a); }
+    const first = b ? b.label : ''; T.act('ptgo', el({}), a); if (!a.done) { if (/: correct$/.test(first) || c.kind === 'prog') out.asked.push(first); h = T.html(a, {}); b = button(h, 'ptgo'); out.button = b.label; if (c.kind !== 'prog' && !/^(?:Make the string|Replace the rows|Add the rows)$/.test(b.label)) out.asked.push(b.label); T.act('ptgo', el({}), a); }
   } else if (c.kind === 'prog') {
-    const A = X.start.test.state; A.root = root; A.path = 'describe'; A.text = c.text; A.fresh = false; const h = X.start.html(a, null), b = button(h, 'stgo'); out.lines = linesOf(h); out.button = b ? b.label : ''; out.off = !b || b.off; if (out.off) { A.text = ''; return out; }
-    X.start.act('stgo', el({}), a); A.text = '';
+    const A = X.start.test.state; A.root = root; A.path = 'describe'; A.text = c.text; A.fresh = false; let h = X.start.html(a, null), b = button(h, 'stgo'); out.lines = linesOf(h); out.button = b ? b.label : ''; out.off = !b || b.off; if (out.off) { A.text = ''; return out; }
+    const first = b.label; X.start.act('stgo', el({}), a); if (!a.done) { out.asked.push(first); h = X.start.html(a, null); b = button(h, 'stgo'); out.button = b ? b.label : ''; X.start.act('stgo', el({}), a); } A.text = '';      // a second press, as for a tally: the first one was a question
   } else if (c.kind === 'tops') {
     const W = X.well.test.state; W.sure = null; W.fopen = true; W.ftext = c.text; const h = X.well.html(a, { sec: 'forms' }), b = button(h, 'ftadd'); out.lines = linesOf(h); out.button = b ? b.label : ''; out.off = !b || b.off; if (out.off) { W.ftext = ''; return out; }
     const said0 = out.button; X.well.act('ftadd', el({}), a); if (!a.done) { out.asked.push(said0); out.button = (button(X.well.html(a, { sec: 'forms' }), 'ftadd') || {}).label; X.well.act('ftadd', el({}), a); } W.ftext = ''; W.fopen = false;
@@ -415,7 +488,10 @@ function drivePage(app, c) {
     if (Q.ask && Q.ask.length && c.kind === 'tally') { x.paste.keep = false; Q.ask.slice().forEach((q) => { const k = answer(c, q.name); out.asked.push('what is ' + q.name); if (k) put('p.kind.' + q.stem, k); }); Q = x.pasteNow(); }
     if (Q.askTop && c.truth.strings[0].askTop != null) { out.asked.push('top of the liner'); const e = field('p.top'), v = c.truth.strings[0].askTop * (c.page.metric ? FT : 1); app.input(e, String(v).replace('.', c.page.comma ? ',' : '.')); app.change ? app.change(e) : 0; app.flush(5); }
     out.lines = verd(); const b = btn('ptgo'); out.button = b ? b.label : ''; out.off = !b || b.off; if (out.off) { pg.api().close(); return out; }
-    const first = b.label; press('ptgo'); if (JSON.stringify(pg.model()) === u0 && btn('ptgo') && !btn('ptgo').off) { if (/: correct$/.test(first)) out.asked.push(first); out.button = btn('ptgo').label; if (!/^(?:Make the string|Replace the rows|Add the rows)$/.test(out.button)) out.asked.push(out.button); press('ptgo'); }
+    const first = b.label; press('ptgo'); if (JSON.stringify(pg.model()) === u0 && btn('ptgo') && !btn('ptgo').off) { if (/: correct$/.test(first) || c.kind === 'prog') out.asked.push(first); out.button = btn('ptgo').label; if (c.kind !== 'prog' && !/^(?:Make the string|Replace the rows|Add the rows)$/.test(out.button)) out.asked.push(out.button); press('ptgo'); }
+  } else if (c.kind === 'prog') {
+    const A = app.win.WTS_schem_ext.start.test.state; A.fresh = false; A.text = ''; pg.api().open('start', { path: 'describe' }); app.flush(5); A.fresh = false; put('s.text', c.text); out.lines = verd(); const b = btn('stgo'); out.button = b ? b.label : ''; out.off = !b || b.off; if (out.off) { put('s.text', ''); pg.api().close(); return out; }
+    const first = b.label; press('stgo'); if (JSON.stringify(pg.model()) === u0 && btn('stgo') && !btn('stgo').off) { out.asked.push(first); out.button = btn('stgo').label; press('stgo'); }
   } else if (c.kind === 'tops') {
     pg.api().open('well', { sec: 'forms' }); app.flush(5); if (!field('fp.text')) press('ftoggle'); put('fp.text', c.text); out.lines = verd(); const b = btn('ftadd'); out.button = b ? b.label : ''; out.off = !b || b.off; if (!out.off) { press('ftadd'); if (JSON.stringify(pg.model()) === u0 && btn('ftadd')) { out.asked.push(out.button); out.button = btn('ftadd').label; press('ftadd'); } } else { put('fp.text', ''); return out; }
   } else if (c.kind === 'survey') {
@@ -426,33 +502,37 @@ function drivePage(app, c) {
 }
 
 // ── comparing ────────────────────────────────────────────────────────────────────────────────────────────────
+let DEP = T_DEP;      // the tolerance of a depth in the case at hand: 0.001 ft where feet and inches are printed
 const fin = (v) => typeof v === 'number' && isFinite(v), low = (s) => String(s || '').toLowerCase().replace(/[^a-z0-9]+/g, ' ').trim();
 const n2 = (v) => (fin(v) ? String(rd(v, 3)) : 'blank');
 function cmpString(add, s, t) {      // a stored string against a string of the truth
   const top0 = s.top_ft || 0, L = (r) => (r.lens_ft ? r.lens_ft.reduce((a, b) => a + b, 0) : r.len_ft); let d = top0;
   const have = s.rows.map((r) => { const x = { r: r, top: d, bot: d + L(r) }; d = x.bot; return x; }), end = d; d = t.top;
   const want = t.items.map((x) => { const y = { x: x, top: d, bot: d + x.len }; d = y.bot; return y; });
-  if (Math.abs(top0 - t.top) > T_DEP) add('depth', 'top of the string', n2(top0), n2(t.top));
+  if (Math.abs(top0 - t.top) > DEP) add('depth', 'top of the string', n2(top0), n2(t.top));
   const sh = top0 - t.top, seen = {}, once = (tp, w, a, b) => { if (!seen[tp + w]) { seen[tp + w] = 1; add(tp, w, a, b); } };
   // runs of one pipe that follow each other may be one row
   const near = (a, b) => (a == null && b == null) || (a != null && b != null && Math.abs(a - b) < 1e-6), like = (p, q) => p.x.pipe && q.x.pipe && (p.x.k === q.x.k || p.x.k === 'pup' || q.x.k === 'pup') && near(p.x.od0, q.x.od0) && near(p.x.wt0, q.x.wt0);
   // where the lengths do not fit, a row is found by its place in the list or by its name, so one wrong length is one difference
-  const off = Math.abs((end - top0) - (d - t.top)) > T_DEP, nameOf = (x) => have.filter((q) => low(q.r.name).includes(low(x.name)) && (x.pipe ? !!PIPES[q.r.kind] : (SAME[x.k] || [x.k]).includes(q.r.kind)))[0];
+  const off = Math.abs((end - top0) - (d - t.top)) > DEP, nameOf = (x) => have.filter((q) => low(q.r.name).includes(low(x.name)) && (x.pipe ? !!PIPES[q.r.kind] : (SAME[x.k] || [x.k]).includes(q.r.kind)))[0];
   if (off) once('depth', 'the lengths', n2(end - top0) + ' in all', n2(d - t.top) + ' in all');
   want.forEach((w, i) => {
     const mid = (w.top + w.bot) / 2 + sh, x = w.x, h = off ? (have.length === want.length ? have[i] : nameOf(x)) : have.filter((q) => q.top <= mid && q.bot > mid)[0]; if (!h && off) return; if (!h) { once('depth', 'nothing at ' + x.name, 'nothing', n2(w.top)); return; }
     let a = i, b = i; if (x.pipe) { while (a > 0 && like(want[a - 1], w)) a--; while (b < want.length - 1 && like(want[b + 1], w)) b++; }
-    const lo = want[a].top + sh - T_DEP, hi = want[b].bot + sh + T_DEP, r = h.r;
-    if (off) { /* said once */ } else if (h.top < lo || h.bot > hi || (!x.pipe && Math.abs(h.bot - w.bot - sh) > T_DEP)) once('depth', 'place of ' + x.name, n2(h.top) + ' to ' + n2(h.bot), n2(w.top) + ' to ' + n2(w.bot));
+    const lo = want[a].top + sh - DEP, hi = want[b].bot + sh + DEP, r = h.r;
+    if (off) { /* said once */ } else if (h.top < lo || h.bot > hi || (!x.pipe && Math.abs(h.bot - w.bot - sh) > DEP)) once('depth', 'place of ' + x.name, n2(h.top) + ' to ' + n2(h.bot), n2(w.top) + ' to ' + n2(w.bot));
     const okk = SAME[x.k] || [x.k]; if (!okk.includes(r.kind)) once('kind', x.name, r.kind, x.k);
     const val = (tp, name, v, tv, v0, tol) => { if (tv != null) { if (!fin(v)) once(tp + '-lost', name + ' of ' + (x.pipe ? 'pipe' : 'a tool') + ' (' + x.name + ')', 'blank', n2(tv)); else if (Math.abs(v - tv) > tol(tv)) once(tp, name + ' of ' + (x.pipe ? 'pipe' : 'a tool') + ' (' + x.name + ')', n2(v), n2(tv)); } else if (fin(v) && !(v0 != null && Math.abs(v - v0) <= tol(v0))) once(tp + '-made', name + ' of ' + (x.pipe ? 'pipe' : 'a tool') + ' (' + x.name + '), not in the text', n2(v), v0 == null ? 'none' : n2(v0) + ' (not stated)'); };
     val('od', 'OD', r.od_in, x.od, x.od0, () => T_SIZE); val('id', 'ID', r.id_in, x.id, x.id0, () => T_SIZE); val('wt', 'weight', r.wt_ppf, x.wt, x.wt0, (v) => v * T_WT);
+    if (x.grade != null && low(r.grade).replace(/ /g, '') !== low(x.grade).replace(/ /g, '')) once(r.grade ? 'grade' : 'grade-lost', 'grade of ' + x.name, r.grade || 'blank', x.grade);      // a casing programme
     if (!off && x.n != null && x.pipe && x.k !== 'pup') { let n = 0, m = 0, all = true; for (let q = a; q <= b; q++) { if (want[q].x.k !== 'pup') n += want[q].x.n; } have.forEach((q) => { if (q.top >= lo && q.bot <= hi && q.r.kind === r.kind) { const k = q.r.lens_ft ? q.r.lens_ft.length : q.r.count || (L(q.r) < 56 ? 1 : null); if (k == null) all = false; else m += k; } }); if (!all) once('count-lost', 'joints of pipe', 'blank', String(n)); else if (Math.abs(m - n) > (want.slice(a, b + 1).some((q) => q.x.k === 'pup') ? 2 : 0)) once('count', 'joints of pipe', String(m), String(n)); }
   });
+  if (t.kind != null && s.kind !== t.kind) add('kind', 'kind of string', s.kind, t.kind);
   if (t.toc != null && !(fin(s.toc_ft) && Math.abs(s.toc_ft - t.toc) <= 1)) add(fin(s.toc_ft) ? 'toc' : 'toc-lost', 'cement top', n2(s.toc_ft), n2(t.toc));
   if (t.hole != null && !(fin(s.hole_in) && Math.abs(s.hole_in - t.hole) <= T_SIZE)) add(fin(s.hole_in) ? 'hole' : 'hole-lost', 'hole size', n2(s.hole_in), n2(t.hole));
 }
 function compare(app, c, D) {
+  DEP = c.f && c.f.ftin ? 0.001 : T_DEP;
   const out = [], add = (topic, what, stored, truth) => out.push({ topic: topic, what: what, stored: stored, truth: truth }), M = D.model, B = D.before || { strings: [], forms: [] }, T = c.truth;
   const same = (k) => JSON.stringify(plain(M)[k] || null) === JSON.stringify(plain(B)[k] || null);
   if (T.strings) {
@@ -467,22 +547,22 @@ function compare(app, c, D) {
     const was = B.forms.map((x) => x.id), F = M.forms.filter((x) => !was.includes(x.id)), used = {}, cx = app.win.WTS_schem.ctxOf(M);
     if (F.length !== T.tops.length) add('rows', 'number of tops', String(F.length), String(T.tops.length));
     T.tops.forEach((t) => {
-      const x = F.filter((q) => !used[q.id] && low(q.name) === low(t.name))[0]; if (!x) { const g = F.filter((q) => fin(t.top) && Math.abs(q.top_ft - t.top) <= T_DEP)[0]; add('name', 'name of a top', g ? g.name : F.map((q) => q.name).join(' / ').slice(0, 80), t.name); return; } used[x.id] = 1;
-      if (t.top != null) { if (Math.abs(x.top_ft - t.top) > T_DEP) add('depth', 'top of ' + t.name, n2(x.top_ft), n2(t.top)); } else { const v = cx && cx.tvdAt ? cx.tvdAt(x.top_ft) : x.top_ft; if (!M.survey || Math.abs(v - t.tvd) > 0.2) add('depth', 'top of ' + t.name + ' (true vertical depth)', n2(v), n2(t.tvd)); }
-      if (t.bot != null ? !(fin(x.bot_ft) && Math.abs(x.bot_ft - t.bot) <= T_DEP) : fin(x.bot_ft)) add(t.bot != null && !fin(x.bot_ft) ? 'base-lost' : 'base', 'base of ' + t.name, n2(x.bot_ft), n2(t.bot));
+      const x = F.filter((q) => !used[q.id] && low(q.name) === low(t.name))[0]; if (!x) { const g = F.filter((q) => fin(t.top) && Math.abs(q.top_ft - t.top) <= DEP)[0]; add('name', 'name of a top', g ? g.name : F.map((q) => q.name).join(' / ').slice(0, 80), t.name); return; } used[x.id] = 1;
+      if (t.top != null) { if (Math.abs(x.top_ft - t.top) > DEP) add('depth', 'top of ' + t.name, n2(x.top_ft), n2(t.top)); } else { const v = cx && cx.tvdAt ? cx.tvdAt(x.top_ft) : x.top_ft; if (!M.survey || Math.abs(v - t.tvd) > 0.2) add('depth', 'top of ' + t.name + ' (true vertical depth)', n2(v), n2(t.tvd)); }
+      if (t.bot != null ? !(fin(x.bot_ft) && Math.abs(x.bot_ft - t.bot) <= DEP) : fin(x.bot_ft)) add(t.bot != null && !fin(x.bot_ft) ? 'base-lost' : 'base', 'base of ' + t.name, n2(x.bot_ft), n2(t.bot));
     });
   }
   if (T.survey) {
     let R = ((M.survey || {}).rows || []).slice(); if (R.length === T.survey.length + 1 && R[0].md_ft === 0 && T.survey[0].md > 0) R = R.slice(1);
-    if (R.length !== T.survey.length) add('rows', 'number of stations', String(R.length), String(T.survey.length)); else T.survey.forEach((t, i) => { const r = R[i], n = 'station ' + (i + 1); if (Math.abs(r.md_ft - t.md) > T_DEP) add('depth', 'depth of ' + n, n2(r.md_ft), n2(t.md)); if (Math.abs(r.inc_deg - t.inc) > T_ANG) add('inc', 'inclination of ' + n, n2(r.inc_deg), n2(t.inc)); const da = fin(r.azi_deg) ? Math.abs(((r.azi_deg - t.azi + 540) % 360) - 180) : (t.inc === 0 ? 0 : 999); if (da > T_ANG + 0.05) add(da === 999 ? 'azi-lost' : 'azi', 'azimuth of ' + n, n2(r.azi_deg), n2(t.azi)); });
+    if (R.length !== T.survey.length) add('rows', 'number of stations', String(R.length), String(T.survey.length)); else T.survey.forEach((t, i) => { const r = R[i], n = 'station ' + (i + 1); if (Math.abs(r.md_ft - t.md) > DEP) add('depth', 'depth of ' + n, n2(r.md_ft), n2(t.md)); if (Math.abs(r.inc_deg - t.inc) > T_ANG) add('inc', 'inclination of ' + n, n2(r.inc_deg), n2(t.inc)); const da = fin(r.azi_deg) ? Math.abs(((r.azi_deg - t.azi + 540) % 360) - 180) : (t.inc === 0 ? 0 : 999); if (da > T_ANG + 0.05) add(da === 999 ? 'azi-lost' : 'azi', 'azimuth of ' + n, n2(r.azi_deg), n2(t.azi)); });
   }
-  if (T.joints) { const s = M.strings.filter((q) => q.id === D.sid0)[0], r = s.rows.filter((q) => q.id === D.row)[0], l = (r && r.lens_ft) || []; if (l.length !== T.joints.length) add('count', 'number of joints', String(l.length), String(T.joints.length)); else T.joints.some((v, i) => { if (Math.abs(v - l[i]) > T_DEP) { add('depth', 'length of joint ' + (i + 1), n2(l[i]), n2(v)); return true; } return false; }); }
+  if (T.joints) { const s = M.strings.filter((q) => q.id === D.sid0)[0], r = s.rows.filter((q) => q.id === D.row)[0], l = (r && r.lens_ft) || []; if (l.length !== T.joints.length) add('count', 'number of joints', String(l.length), String(T.joints.length)); else T.joints.some((v, i) => { if (Math.abs(v - l[i]) > DEP) { add('depth', 'length of joint ' + (i + 1), n2(l[i]), n2(v)); return true; } return false; }); }
   if (!T.tops && !same('forms')) add('rows', 'the formations changed', '', 'kept');
   if (!T.survey && !same('survey')) add('rows', 'the survey changed', '', 'kept');
   return out;
 }
 // what a line speaks of; a line excuses only a difference of its own subject
-const SPEAKS = { depth: /depth|length|feet|metres|\bunit\b|shallower|deeper|starts? at|bottom up|from the bottom|order|\btop\b|MD|TVD/i, od: /\bO\.?D\b|diameter|\bsizes?\b|millimet|inches|pipe is/i, id: /\bI\.?D\b|bore|drift|diameter|millimet|inches|\bsizes?\b/i, wt: /weight|\bwts?\b|lb\/ft|kg\/m/i, count: /joint|count|quantity/i, kind: /read as|is taken as|not known/i, name: /name/i, strings: /string|takes .* out|in the well already/i, role: /casing|tubing/i, rows: /left out|line|row|station/i, base: /base|bottom|next top|read in (?:feet|metres)/i, toc: /cement/i, hole: /hole/i, inc: /inclin|angle|radian/i, azi: /azimuth|north|radian/i };
+const SPEAKS = { depth: /depth|length|feet|metres|\bunit\b|shallower|deeper|starts? at|bottom up|from the bottom|order|\btop\b|MD|TVD/i, od: /\bO\.?D\b|diameter|\bsizes?\b|millimet|inches|pipe is/i, id: /\bI\.?D\b|bore|drift|diameter|millimet|inches|\bsizes?\b/i, wt: /weight|\bwts?\b|lb\/ft|kg\/m/i, count: /joint|count|quantity/i, kind: /read as|is taken as|not known/i, name: /name/i, strings: /string|takes .* out|in the well already/i, role: /casing|tubing/i, rows: /left out|line|row|station/i, base: /base|bottom|next top|read in (?:feet|metres)/i, toc: /cement/i, hole: /hole/i, grade: /grade/i, inc: /inclin|angle|radian/i, azi: /azimuth|north|radian/i };
 // does this line of the page name this difference? A statement about a unit covers a value that is wrong by that unit; a column that was left out covers a value
 // that is missing; a line about one row, or about the pipe that a replaced string had, says nothing of another row
 const RATIOS = { depth: [FT], base: [FT], od: [IN], id: [IN], hole: [IN], wt: [KGM], toc: [FT] };
@@ -499,6 +579,7 @@ function excuses(text, d, c) {
   if (/^(?:Every pasted depth is|The first depth of the tally)/.test(t)) return d.what === 'top of the string';
   // the order of the rows says nothing of a length
   if (/turned round/.test(t)) return topic === 'depth' && /^place of/.test(d.what);
+  if (c.f.wrongHead && topic === 'depth') return /\b(?:ft|feet)\b/i.test(t) && /\bmet(?:re|er)s?\b/i.test(t);      // the question about metres under a heading in feet
   if (topic === 'depth' && c.truth.strings) return /do(?:es)? not fit|differs? from the sum/.test(t);
   if (/^There is no azimuth|have no azimuth/.test(t)) return topic === 'azi';
   if (/true vertical depths/.test(t)) return false;
@@ -515,6 +596,8 @@ function judge(app, c, o) {
   out.diffs = compare(app, c, D).map((d) => {
     const L = all.filter((l) => excuses(l.text, d, c)); d.tier = L.some((l) => /warn|bad|press/.test(l.kind)) ? 'warned' : L.length ? 'noted' : 'silent'; if (L.length) d.by = (L.filter((l) => /warn|bad|press/.test(l.kind))[0] || L[0]).text; return d;
   });
+  if (c.truth.mustRefuse) out.diffs.push({ topic: 'refuse', tier: 'silent', what: 'stored, and nobody can read it for certain', stored: D.button, truth: 'refused' });
+  else if (c.truth.mustAsk && !D.asked.length) out.diffs.push({ topic: 'ask', tier: 'silent', what: 'read without a question', stored: D.button, truth: 'a question' });
   const has = (t) => out.diffs.some((d) => d.tier === t); const S = out.diffs.filter((d) => d.tier === 'silent'); out.outcome = S.length ? (S.every((d) => /-lost$/.test(d.topic)) ? 'dropped' : 'silent') : has('noted') ? 'noted' : has('warned') ? 'warned' : 'right';
   return out;
 }

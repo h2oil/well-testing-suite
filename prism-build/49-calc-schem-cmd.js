@@ -6878,7 +6878,14 @@
     var NS = G.WTS_schem_cmd = G.WTS_schem_cmd || {};
     NS.parse = parse; NS.plan = plan; NS.describe = describe; NS.complete = complete; NS.readTable = readTable; NS.readTops = readTops; NS.readJoints = readJoints;
     NS.titleUnit = _titleUnit; NS.unitCell = _unitCell;      // the unit that a line above the headings gives; a cell that holds only a unit
-    NS.kit = { bars: _bars, barBad: _barBad, bareNumbers: _bareNos, factor: HEAD_FACTOR, notRun: NOT_RUN, feetIn: _feetIn, above: _above, spans: _spans, aligned: _aligned, known: KNOWN_REST, doubt: _doubt, readingOf: _readingOf };      // the shared parts of the table readers, for the survey table of the page
+    NS.kit = { bars: _bars, barBad: _barBad, bareNumbers: _bareNos, factor: HEAD_FACTOR, notRun: NOT_RUN, feetIn: _feetIn, above: _above, spans: _spans, aligned: _aligned, known: KNOWN_REST, doubt: _doubt, readingOf: _readingOf,      // the shared parts of the table readers, for the survey table of the page
+        // 6.2 (docs/V62-PLAN.md section 5): and for the casing programme, 49-calc-schem-prog.js. splitLines(text) → lines; delim(lines, comma) and cells(line, delim);
+        // decimalMark(cells, env) → {dc, how}; num(cell, dc) → number | NaN; unitOf(word) → unit | null; asLen(unit); mark(col, from, unit) notes the unit of a column
+        splitLines: _splitLines, delim: _delim, cells: _cells, isTitle: _isTitle, decimalMark: _decimalMark, num: _cellNum, unitOf: _unitOf, asLen: _asLen, mark: _mark, clip: _clip, q: _q, norm: _norm, unitName: _unitName,
+        // sizes: size(text, env, slot) reads a typed size ({in, how} or an error); a size cell is nameNums(cell, dc) + parseSize, or a bare number put on a listed size with
+        // near(listed().od | listed().id, inches), nearMm(mm) and snap64(inches)
+        size: _size, nameNums: _nameNums, listed: _listed, near: _near, nearMm: _nearMm, snap64: _snap64,
+        surfDepth: function (W) { return _surfDepth(_isObj(W) ? W : {}); } };      // how deep the ground level or the seabed lies below the depth reference, ft
     NS.heading = _hdr;      // the one reading of a heading, for the survey table of the page too: {unit, bad, left, ref, words}
     NS.EXAMPLES = EXAMPLES;
     // the help of the string inside the tubing shows only while it is switched on (plan D12)
