@@ -146,4 +146,84 @@ module.exports = [
       } finally { H.query = real; }
     },
   },
+  {
+    name: 'TH1 pasted table with headings: units read, columns in any order, nothing stored before the press; what cannot be placed is named',
+    wp: WP,
+    run(app, assert) {
+      const W = app.win;
+      open(app);
+      const go = (text) => { app.input('tl_paste', text); app.click('tl_paste_go'); app.flush(10); };
+      const store = () => { app.click('tl_pv_ok'); app.flush(10); return stored(app); };
+      const clear = () => { W.confirm = () => true; app.click('tl_clear'); app.flush(5); };
+      const T = [['Time (h)', 'WHT (°C)', 'WHP (barg)'], ['1', '60', '70']];
+      for (const o of [[0, 1, 2], [2, 1, 0], [1, 2, 0], [2, 0, 1]]) {
+        clear(); go(T.map((r) => o.map((i) => r[i]).join('\t')).join('\n'));
+        assert.strictEqual(stored(app).length, 0, 'nothing stored before the press'); assert.ok(app.el('tl_pv_ok'), 'preview: ' + msg(app));
+        const r = store(); assert.strictEqual(r.length, 1);
+        assert.deepStrictEqual([r[0].t, Math.round(r[0].wht_F * 1e6) / 1e6], [1, 140], o.join()); near(assert, r[0].whp_psig, 1015.264, 0.001, 'WHP ' + o.join());
+        assert.ok(!app.el('tl_pv_ok') && app.el('tl_paste').value === '', 'preview closed, box emptied');
+      }
+      // unknown name, unknown unit, no unit, twice the same column, not in this set-up: named, the rest is taken; metric display makes no difference
+      W.WTS_units.setSystem('metric'); app.flush(10); clear();
+      go('Time (min);WHP (bar);Foo (psi);WHT;Casing (furlong);THP (psig);Gas rate (Mscf/d);Remark\n90;70;1;60;5;900;1500;steady, ok\n');
+      const pv = app.el('tl_pv').textContent;
+      ['"Foo (psi)" is not a heading', '"WHT" has no unit', '"Casing (furlong)" (the unit "furlong"', 'already taken from "WHP (bar)"', 'choose the matching Gas reading', 'read as a gauge pressure'].forEach((x) => assert.ok(pv.includes(x), x + ' in ' + pv));
+      app.click('tl_pv_no'); app.flush(5); assert.strictEqual(stored(app).length, 0, 'Cancel stores nothing'); assert.ok(app.el('tl_paste').value !== '', 'the text stays in the box');
+      app.click('tl_paste_go'); app.flush(5); let r = store();
+      assert.deepStrictEqual(Object.keys(r[0]).sort(), ['remark', 't', 'whp_psig']); assert.strictEqual(r[0].t, 1.5); near(assert, r[0].whp_psig, 1015.264, 0.001, 'bar'); assert.strictEqual(r[0].remark, 'steady, ok');
+      W.WTS_units.setSystem('imperial'); app.flush(10);
+      // units on a second line, a date and a clock column, thousands commas; a row that cannot be read stays out and stays in the box
+      clear(); go('Date\tTime\tWHP\tChoke\tBS&W\n\t\tpsia\tmm\t%\n01/12/2026\t08:00\t1,014.696\t9.525\t2\n01/12/2026\t09:30\tn/a\t9.525\t2\n01/12/2026\t10:00\t1,114.696\t—\t\n');
+      assert.ok(/row 2 \(WHP "n\/a" is not a number\)/.test(app.el('tl_pv').textContent), app.el('tl_pv').textContent);
+      r = store(); assert.strictEqual(r.length, 2); assert.deepStrictEqual(r.map((x) => [x.t, x.clock]), [[0, '2026-12-01T08:00'], [2, '2026-12-01T10:00']]);
+      near(assert, r[0].whp_psig, 1000, 1e-9, 'psia'); near(assert, r[0].choke_64, 24, 1e-9, 'mm'); assert.strictEqual(r[1].choke_64, undefined);
+      assert.ok(/09:30/.test(app.el('tl_paste').value) && !/08:00/.test(app.el('tl_paste').value), 'the refused row is left in the box');
+      // only thousands commas: read as the app reads numbers, and said
+      clear(); go('t (h)\tWHP (psig)\n0\t1,500\n'); assert.ok(/read as thousands/.test(app.el('tl_pv').textContent)); assert.strictEqual(store()[0].whp_psig, 1500);
+      // the sheet's own headings from a grid cell of a fresh row: the empty row is taken over; times that start again are named
+      clear(); app.click('tl_add'); app.flush(5); W.WTS_testlog_page.paste('t (h)\tChoke (/64")\thw (inH2O)\n0\t24\t50\n1\t24\t51', 0, 0); app.flush(5);
+      assert.ok(/Row 1 holds only a time or a choke: this table takes its place/.test(app.el('tl_pv').textContent), app.el('tl_pv').textContent);
+      r = store(); assert.deepStrictEqual(r.map((x) => [x.t, x.choke_64, Math.round(x.gas.hw_inH2O * 1e6) / 1e6]), [[0, 24, 50], [1, 24, 51]]);
+      go('t (h)\tWHP (psig)\n0\t900'); assert.ok(/times start at 0/.test(app.el('tl_pv').textContent.replace('0.00', '0')), app.el('tl_pv').textContent); app.click('tl_add'); app.flush(5);
+      app.click('tl_pv_ok'); app.flush(5); assert.strictEqual(stored(app).length, 3, 'the sheet changed after the preview: not stored'); assert.ok(/sheet changed/.test(msg(app)));
+      go('Alpha\tBeta\n1\t2'); assert.ok(!app.el('tl_pv_ok') && /None of the headings/.test(msg(app)), msg(app));
+      assert.strictEqual(app.errors.length, 0, app.errors.map((x) => x.message).join('; '));
+    },
+  },
+  {
+    name: 'TH2 Import… of a table that is not the sheet\'s own export goes through the same preview; the own export is read at once',
+    wp: WP,
+    run(app, assert) {
+      const P = app.win.WTS_testlog_page;
+      open(app);
+      let r = P.importText('Test report,,\nTime (h),WHP (barg),Qg (Mscf/d)\n0,70,1500\n1,71,1500\n'); app.flush(5);
+      assert.deepStrictEqual([r.how, r.n, r.rows, stored(app).length], ['preview', 0, 2, 0]); assert.strictEqual(r.unmatched.length, 1);
+      app.click('tl_pv_ok'); app.flush(5); near(assert, stored(app)[1].whp_psig, 1029.768, 0.001, '71 barg');
+      r = P.importText('1,2,3\n4,5,6\n'); assert.strictEqual(r, null); assert.ok(/no line of headings/.test(msg(app)), msg(app));
+      const csv = P.csv(); app.win.confirm = () => true; app.click('tl_clear'); app.flush(5);
+      r = P.importText(csv); assert.deepStrictEqual([r.how, r.n, stored(app).length], ['own', 2, 2]);
+    },
+  },
+  {
+    name: 'TH3 rows without headings: 6.0 rule and results; a cell without a column, an unknown list value or a word in a number column keeps that row out, named',
+    wp: WP,
+    run(app, assert) {
+      const W = app.win, P = W.WTS_testlog_page;
+      open(app);
+      const cols = P.cols(), at = (o) => { const a = new Array(cols.length).fill(''); Object.keys(o).forEach((k) => { a[cols.findIndex((c) => c.k === k)] = o[k]; }); return a.join('\t'); };
+      app.input('tl_paste', [at({ t: '0', whp_psig: '900', remark: 'ok' }), at({ t: '1', 'event.type': 'opened', whp_psig: '901' }), at({ t: '2', whp_psig: '902' }) + '\tx', at({ t: '3', whp_psig: 'low' }), at({ t: '4', whp_psig: '-', wht_F: '120' })].join('\n'));
+      app.click('tl_paste_go'); app.flush(10);
+      const r = stored(app);
+      assert.deepStrictEqual(r, [{ t: 0, whp_psig: 900, remark: 'ok' }, { t: 4, wht_F: 120 }]);
+      const m = msg(app); assert.ok(/^Pasted 2 rows\./.test(m), m);
+      ['row 2 ("opened" is not in the list of Event: open, choke', 'row 3 ("x" has no column', 'row 4 (WHP "low" is not a number)'].forEach((x) => assert.ok(m.includes(x), x + ' in ' + m));
+      assert.strictEqual(app.el('tl_paste').value.split('\n').length, 3, 'the refused rows stay in the box');
+      // over rows that stand there: a refused row leaves the old one as it was; words into a text column are no headings
+      P.paste('910\nbad\n', 0, cols.findIndex((c) => c.k === 'whp_psig')); app.flush(5);
+      assert.deepStrictEqual(stored(app).map((x) => x.whp_psig), [910, undefined]);
+      P.paste('good flow\nslugging', 0, cols.findIndex((c) => c.k === 'remark')); app.flush(5);
+      assert.deepStrictEqual(stored(app).map((x) => x.remark), ['good flow', 'slugging']);
+      assert.strictEqual(app.errors.length, 0, app.errors.map((x) => x.message).join('; '));
+    },
+  },
 ];
