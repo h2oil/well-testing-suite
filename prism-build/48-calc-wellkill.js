@@ -375,8 +375,15 @@
         }
 
         // Static pumping schedule, 0 → 100 % of the bullhead volume (MD → TVD linear between
-        // surface, packer and top perforation; below the top perforation the front is at the perfs).
+        // surface, packer and top perforation; below the top perforation the front is at the perfs). 6.2 (docs/V62-PLAN.md 6.6): with a path that has a survey, the survey.
+        // There the front can lie deeper than the top perforation (a well that climbs again): the column to it counts in full
+        var pts = P ? P.tvd.pts : null;
         function tvdAt(md) {
+            if (pts) {
+                if (md >= tmd) return tvd;
+                for (var j = 1; j < pts.length - 1 && md > pts[j][0]; j++) { /* the points around md */ }
+                return pts[j - 1][1] + (md - pts[j - 1][0]) / (pts[j][0] - pts[j - 1][0]) * (pts[j][1] - pts[j - 1][1]);
+            }
             if (md <= pmd) return pmd > 0 ? md / pmd * ptvd : 0;
             if (md <= tmd) return tmd > pmd ? ptvd + (md - pmd) / (tmd - pmd) * (tvd - ptvd) : tvd;   // tailpipe inside this span
             return tvd;
@@ -392,7 +399,7 @@
         }
         var schedule = [];
         for (var n = 0; n <= 10; n++) {
-            var v = vol * n / 10, fmd = frontMd(v), ftvd = Math.min(tvd, tvdAt(fmd));
+            var v = vol * n / 10, fmd = frontMd(v), ftvd = pts ? tvdAt(fmd) : Math.min(tvd, tvdAt(fmd));
             var h = HYD * (used * ftvd + wf * (tvd - ftvd));
             var sf = shoe ? Math.min(stvd, ftvd) : 0;
             var mShoe = shoe ? shoe.pFrac - HYD * (used * sf + wf * (stvd - sf)) : Infinity;
@@ -585,6 +592,18 @@
         }
     }
 
+    // 6.2 (docs/V62-PLAN.md 6.6): without a survey the depth of the front is a straight line from surface to packer and from there to the top perforation. On a leg with dM of
+    // measured and dT of true vertical depth the front of a well that is vertical first is at most dT·(1 − dT/dM) deeper than that line, so the maximum surface pressure in
+    // the rows between reads at most 0.052·(kill − well fluid) times that too high. The larger leg counts. The numbers stay as they are
+    function _frontLines(i, used) {
+        if (!i) return '';
+        var legs = [[i.pmd, i.ptvd], [i.tmd - i.pmd, i.tvd - i.ptvd]], h = '', shown = legs.some(function (g) { return g[0] > 0 && g[1] < 0.98 * g[0]; });
+        var psi = HYD * (used - i.wf) * Math.max.apply(null, legs.map(function (g) { return g[0] > 0 && g[1] > 0 ? g[1] * (1 - g[1] / g[0]) : 0; }));
+        if (shown && psi >= 0.5) h += _warn('The depth of the front is a straight line from surface to packer and from there to the perforations. In a well that is vertical first and builds later, the maximum surface pressure in the rows between can read up to ' + _u(psi, 'pressure', 0, 'psi') + ' too high.');
+        if (legs[1][1] > legs[1][0] + 0.05) h += _warn('The true vertical depth grows more than the measured depth between packer and perforations: check these depths.');
+        return h;
+    }
+
     function _paintKill(r, st) {
         var res = _byId('wk_res'), rec = st && st.rec, X = rec && r.ok ? r.bullhead : null;      // X: the bullhead over the sections of the schematic (6.2)
         if (!res) return;
@@ -673,7 +692,7 @@
             '<div class="rbox-title" style="margin-top:10px">Static Pumping Schedule</div>' +
             _tbl(['Pumped', 'Volume', 'Strokes', 'Front MD', 'Shut-in pressure', 'Max surface pressure'].concat(b.friction ? ['Kill-fluid friction', 'Max pump pressure at rate'] : []), b.schedule.map(function (s) {
                 return [s.pct + ' %', V(s.vol), _fmt(Math.round(s.strokes), 0), ft(s.frontMd), P(s.sitp), P(s.masp)].concat(b.friction ? [P(s.friction), P(s.maspPump)] : []);
-            })) +
+            })) + (rec ? '' : _frontLines(st && st.inp, k.used)) +
             _note('Shut-in and maximum surface pressures are static: no gas migration, incompressible fluids. Friction (v3.0) is ' +
                 'for the kill fluid as a Newtonian fluid of the entered viscosity at pump output × speed: Fanning f = 16/Re laminar ' +
                 '(Re < 2,100), Colebrook turbulent, dp/dL = f·ρ·v²/(25.8·d) (Bourgoyne et al., Applied Drilling Engineering, §4.6). ' +
@@ -880,7 +899,8 @@
         var ins = root.querySelectorAll ? root.querySelectorAll('input,select,textarea') : [];
         for (var n = 0; n < ins.length; n++) if (ins[n].classList) ins[n].classList.remove('input-err');
         var st = _pathState();
-        var a = st.stop ? { ok: false, errors: [st.stop], bad: ['path'] } : wellkill(_readKill(st.rec));
+        st.inp = _readKill(st.rec);
+        var a = st.stop ? { ok: false, errors: [st.stop], bad: ['path'] } : wellkill(st.inp);
         var g = gradient(_readGrad());
         _pathUi(st);
         _paintKill(a, st);

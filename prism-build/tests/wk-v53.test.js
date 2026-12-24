@@ -105,12 +105,15 @@ module.exports = [
           openPage(a); a.win.calcWellKill(); a.flush(10);
           const m = a.win.collectPageReport(a.el('pgBody'), { charts: false });
           const t = String(a.el('pgBody').textContent);
-          return { m: JSON.stringify({ title: m.title, inputs: m.inputs, results: m.results, notes: m.notes }), nan: /NaN|Infinity|undefined/.test(t), card: !!a.el('wk_dkcard') };
+          // 6.2 (docs/V62-PLAN.md 6.6 and 11.1, changed on purpose): the depths the page opens with show one more line under the schedule; everything else is the 5.2 report
+          const more = (i) => i.type === 'note' && i.text === '⚠ The true vertical depth grows more than the measured depth between packer and perforations: check these depths.', lines = m.results.reduce((n, s) => n + s.items.filter(more).length, 0);
+          m.results.forEach((s) => { s.items = s.items.filter((i) => !more(i)); });
+          return { lines, m: JSON.stringify({ title: m.title, inputs: m.inputs, results: m.results, notes: m.notes }), nan: /NaN|Infinity|undefined/.test(t), card: !!a.el('wk_dkcard') };
         } finally { if (a.dispose) a.dispose(); }
       };
       const f = model({ '48-calc-wellkill.js': FROZEN }), c = model();
       assert.ok(c.card && !f.card, 'the card exists on the 5.3 page only');
-      assert.strictEqual(c.m, f.m, 'same report model');
+      assert.strictEqual(c.m, f.m, 'same report model'); assert.deepStrictEqual([c.lines, f.lines], [1, 0], 'the one line of 6.2');
       assert.ok(!c.nan, 'no NaN / Infinity / undefined on the page');
     },
   },
