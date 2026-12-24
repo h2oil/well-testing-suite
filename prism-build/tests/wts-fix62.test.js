@@ -2,6 +2,9 @@
 //
 //   WX1  typing in a page input never disturbs the running test: 2, 20 and 200 psig typed over 150 reach the steady results on the page,
 //        the running simulator takes 200 only when the entry is finished (change event); an entry that is put back changes nothing
+//   WX2  the toolbar wraps where its buttons do not fit (nothing cut off), the overlays under it and the 3D insets move down by the row
+//   WX3  the Trends button in the 2D view shows and hides the strip under the drawing (kept per device), its highlight says what is on
+//        screen, and it is disabled with the reason where the strip has no room; the 3D panel keeps its own setting
 'use strict';
 
 const WP = 'WX62';
@@ -14,6 +17,8 @@ function openWts(app) {
 }
 // record what reaches the running simulator, without changing it
 function recorder(s) { const log = [], o = s.setFlow; s.setFlow = function (f) { log.push(f.inputs); return o.apply(s, arguments); }; return { take: () => log.splice(0) }; }
+// the page's own ResizeObserver callbacks, called by hand (the harness has no layout); returns the elements observed
+function observers(app) { const o = { els: [], cbs: [], fire() { o.cbs.forEach((f) => f([])); app.flush(400); } }; app.win.ResizeObserver = function (cb) { o.cbs.push(cb); this.observe = (e) => o.els.push(e); this.unobserve = () => {}; this.disconnect = () => {}; }; return o; }
 const typeIn = (app, el, v) => { app.input(el, v, { change: false }); app.flush(400); };       // one key stroke, then the 250 ms recalculation
 
 module.exports = [
@@ -44,6 +49,47 @@ module.exports = [
       el.focus(); typeIn(app, el, '9'); app.hook.nav('home'); app.flush(5000);
       assert.strictEqual(sp(), 200, 'an unfinished entry never reached the test');
       assert.strictEqual(app.pendingTimers(), 0, 'no timer left'); assert.strictEqual(app.consoleErrors().length, 0);
+    },
+  },
+  {
+    name: 'WX2 simulator toolbar: wraps instead of cutting buttons off; the overlays and the 3D view make room for the second row',
+    wp: WP, integration: true, opts: { console: 'capture' },
+    async run(app, assert) {
+      const W = app.win, noop = () => {}, ins = [];
+      const handle = { dispose: noop, focus: noop, frame: noop, legend: noop, refreshUnits: noop, resize: noop, select: noop, setAutoOrbit: noop, setInsets: (i) => ins.push(i), setInteraction: noop,
+        setLabels: noop, setOverlay: noop, setPaused: noop, setQuality: noop, setReducedMotion: noop, view: noop, stats: {} };
+      W.WTS_3d = Object.assign({}, W.WTS_3d, { isSupported: () => true, loadThree: () => Promise.resolve({}), hasLocalCopy: () => Promise.resolve(true), mount: () => Promise.resolve(handle) });
+      const ro = observers(app); openWts(app); await app.flushAsync(800);
+      const css = Array.from(app.document.querySelectorAll('style')).map((e) => e.textContent).join('\n'), rule = /\n?\.wtsl-tb\{([^}]*)\}/.exec(css)[1];
+      assert.match(rule, /flex-wrap:wrap/); assert.match(rule, /(^|;)min-height:40px/); assert.ok(!/(^|;)height:/.test(rule), 'no fixed height: ' + rule);
+      ['alarm', 'drawer', 'paused', 'notice', 'icard'].forEach((k) => assert.ok(new RegExp('\\[data-mode="3d"\\]:not\\(\\[data-bp=sm\\]\\) \\.wtsl-' + k + '\\{[^}]*top:calc\\(\\d+px \\+ var\\(--tbx,0px\\)\\)').test(css), k + ' follows the bar'));
+      // one row (40 px): as before; two rows (76 px): 36 px more
+      const viz = app.el('wts_viz'), tb = app.el('wtsl_tb'), gcs = W.getComputedStyle; let h = 40;
+      viz.setAttribute('data-bp', 'lg');
+      Object.defineProperty(tb, 'offsetHeight', { configurable: true, get: () => h }); W.getComputedStyle = (e) => (e === tb ? { minHeight: '40px', getPropertyValue: () => '' } : gcs(e));
+      assert.ok(ro.els.indexOf(tb) >= 0, 'the bar itself is watched: a longer label can wrap it too');
+      const go = () => { ro.fire(); return [viz.style.getPropertyValue('--tbx'), ins[ins.length - 1].top]; };
+      const one = go(); assert.strictEqual(one[1], 98, 'one row: the insets of before'); assert.ok(one[0] === '' || one[0] === '0px');
+      h = 76; assert.deepStrictEqual(go(), ['36px', 134], 'two rows'); h = 40; assert.deepStrictEqual(go(), ['0px', 98], 'one row again');
+      app.hook.nav('home'); app.flush(5000); assert.strictEqual(app.pendingTimers(), 0, 'no timer left'); assert.strictEqual(app.consoleErrors().length, 0);
+    },
+  },
+  {
+    name: 'WX3 the Trends button in the 2D view shows and hides the strip; disabled with the reason where it has no room',
+    wp: WP, integration: true, opts: { console: 'capture' },
+    run(app, assert) {
+      app.storage.setItem('h2viz3d_prefs', JSON.stringify({ mode: '2d' }));
+      const ro = observers(app); openWts(app);
+      const b = () => app.find('#wtsl_tb [data-act="trends"]'), strip = () => app.el('wtsl_trends'), stage = app.el('wtsl_stage'), v2 = app.find('.wtsl-view2d');
+      let sh = 560; Object.defineProperty(stage, 'clientHeight', { configurable: true, get: () => sh }); Object.defineProperty(v2, 'offsetHeight', { configurable: true, get: () => 320 });
+      const go = () => { ro.fire(); return [!strip().hidden, b().classList.contains('on'), b().getAttribute('aria-pressed'), b().disabled]; };
+      assert.deepStrictEqual(go(), [true, true, 'true', false], 'the strip is there and the button says so');
+      app.click(b()); app.flush(400); assert.deepStrictEqual(go(), [false, false, 'false', false], 'off');
+      const p = JSON.parse(app.storage.getItem('h2viz3d_prefs')); assert.deepStrictEqual([p.trends2d, p.trends], [false, false], 'kept; the 3D panel has its own setting');
+      app.click(b()); app.flush(400); assert.deepStrictEqual(go(), [true, true, 'true', false], 'on again');
+      sh = 380; assert.deepStrictEqual(go(), [false, false, 'false', true], 'no room'); assert.match(b().getAttribute('title'), /^Trends: no room under the drawing in this window — use Max$/);
+      sh = 560; assert.deepStrictEqual(go(), [true, true, 'true', false], 'room again'); assert.strictEqual(b().getAttribute('title'), 'Trends');
+      app.hook.nav('home'); app.flush(5000); assert.strictEqual(app.pendingTimers(), 0); assert.strictEqual(app.consoleErrors().length, 0);
     },
   },
 ];

@@ -106,7 +106,7 @@ var INPUT_FOR = { wellhead: 'wts_Pwh', esd: 'wts_Pwh', choke: 'wts_bean', heater
     heaterChoke: 'wts_bean2', lp: 'wts_lpNps' };
 var DEF_COL = { gas: '#b8d4f0', oil: '#c98a2b', water: '#1f7fe0', emulsion: '#a08650', sand: '#c4a46b' };
 var PREF_DEFAULTS = { mode: '3d', labels: 'all', overlay: 'phase', quality: 'auto', speed: 10,
-    legend: false, trends: false, orbit: false, ctl: null, ctlUser: null };
+    legend: false, trends: false, trends2d: true, orbit: false, ctl: null, ctlUser: null };        // trends = the 3D panel, trends2d = the strip under the 2D drawing
 // v3.3.4 operator line-up prefs: ctl = the last getControls(); ctlUser = the groups the operator changed by hand ({surge, gauge,
 // surge2, desander: true}). Only those groups are restored on the next start, so an engine default line-up change (v3.3.4: T-201
 // A fills while B transfers, auto-divert on) reaches a user who never touched T-201. Prefs written before v3.3.4 have no ctlUser:
@@ -640,7 +640,7 @@ var CSS = [
 '.wtsl-viz[data-bp=sm] .wtsl-view2d canvas{width:900px!important;max-width:none}',
 '.wtsl-viz[data-bp=sm][data-mode="2d"] .wtsl-stage::after{content:"";position:absolute;right:0;top:0;bottom:0;width:26px;background:linear-gradient(90deg,rgba(5,8,13,0),rgba(5,8,13,.92));pointer-events:none;z-index:3}',
 /* toolbar */
-'.wtsl-tb{z-index:10;display:flex;align-items:center;gap:6px;height:40px;padding:0 5px;border-radius:10px;background:var(--hmi-glass-strong);border:1px solid var(--hmi-line);box-shadow:0 6px 22px rgba(0,0,0,.35);min-width:0;overflow:hidden;flex:none}',
+'.wtsl-tb{z-index:10;display:flex;align-items:center;gap:6px;row-gap:4px;flex-wrap:wrap;min-height:40px;padding:3px 5px;border-radius:10px;background:var(--hmi-glass-strong);border:1px solid var(--hmi-line);box-shadow:0 6px 22px rgba(0,0,0,.35);min-width:0;overflow:hidden;flex:none}',
 '.wtsl-viz[data-mode="3d"]:not([data-bp=sm]) .wtsl-tb{position:absolute;top:10px;left:10px;right:10px}',
 '.wtsl-viz[data-mode="2d"] .wtsl-tb,.wtsl-viz[data-bp=sm] .wtsl-tb{margin:8px 8px 0}',
 '.wtsl-sep{width:1px;height:20px;background:var(--hmi-line);flex:none}',
@@ -720,7 +720,7 @@ var CSS = [
 /* alarm pill / banner */
 '.wtsl-alarm{z-index:10;display:flex;align-items:center;gap:8px;height:30px;padding:0 5px 0 12px;border-radius:15px;max-width:min(640px,calc(100% - 20px));',
 ' font-size:12px;cursor:pointer;border:1px solid transparent;white-space:nowrap;background:var(--hmi-solid);align-self:center;flex:none}',
-'.wtsl-viz[data-mode="3d"]:not([data-bp=sm]) .wtsl-alarm{position:absolute;top:58px;left:50%;transform:translateX(-50%)}',
+'.wtsl-viz[data-mode="3d"]:not([data-bp=sm]) .wtsl-alarm{position:absolute;top:calc(58px + var(--tbx,0px));left:50%;transform:translateX(-50%)}',
 '.wtsl-viz[data-mode="2d"] .wtsl-alarm,.wtsl-viz[data-bp=sm] .wtsl-alarm{margin:6px 8px 0}',
 '.wtsl-alarm .g{font-size:13px}.wtsl-alarm .eq{font-weight:700;letter-spacing:.5px}.wtsl-alarm .tg{font:600 11px/1 var(--hmi-mono);opacity:.9}',
 '.wtsl-alarm .msg{overflow:hidden;text-overflow:ellipsis;min-width:0;color:#e6edf3}',
@@ -741,7 +741,7 @@ var CSS = [
 /* drawer */
 '.wtsl-drawer{position:absolute;z-index:20;left:50%;transform:translateX(-50%);top:8px;width:min(460px,calc(100% - 20px));max-height:calc(100% - 16px);',
 ' display:flex;flex-direction:column;border-radius:10px;background:var(--hmi-glass-strong);background:rgba(13,17,23,.95);border:1px solid var(--hmi-line);box-shadow:0 14px 36px rgba(0,0,0,.55)}',
-'.wtsl-viz[data-mode="3d"]:not([data-bp=sm]) .wtsl-drawer{top:96px;max-height:calc(100% - 182px)}',
+'.wtsl-viz[data-mode="3d"]:not([data-bp=sm]) .wtsl-drawer{top:calc(96px + var(--tbx,0px));max-height:calc(100% - 182px - var(--tbx,0px))}',
 '.wtsl-dtabs{display:flex;gap:4px;padding:6px 6px 0;border-bottom:1px solid var(--hmi-line)}',
 '.wtsl-dtabs button{height:30px;padding:0 12px;border:0;border-bottom:2px solid transparent;background:none;color:#8b949e;cursor:pointer;font-weight:600}',
 '.wtsl-dtabs button.on{color:#e6edf3;border-bottom-color:var(--hmi-sel)}',
@@ -816,7 +816,7 @@ var CSS = [
 /* stage overlays */
 '.wtsl-paused{position:absolute;z-index:10;left:10px;top:8px;padding:5px 9px;border-radius:5px;background:rgba(13,17,23,.88);border:1px solid #30363d;',
 ' font:700 10px/1 system-ui,sans-serif;letter-spacing:1.6px;color:#8b949e;pointer-events:none}',
-'.wtsl-viz[data-mode="3d"]:not([data-bp=sm]) .wtsl-paused{top:60px}',
+'.wtsl-viz[data-mode="3d"]:not([data-bp=sm]) .wtsl-paused{top:calc(60px + var(--tbx,0px))}',
 '.wtsl-loading{position:absolute;inset:0;z-index:25;display:flex;align-items:center;justify-content:center;transition:opacity .5s ease}',
 '.wtsl-loading.out{opacity:0;pointer-events:none}',
 '.wtsl-lcard{width:240px;padding:16px 16px 12px;border-radius:12px;background:var(--hmi-solid);border:1px solid var(--hmi-line);text-align:center;box-shadow:0 14px 40px rgba(0,0,0,.5)}',
@@ -828,7 +828,7 @@ var CSS = [
 '.wtsl-link{border:0;background:none;color:#58a6ff;cursor:pointer;font-size:12px;padding:4px 6px;text-decoration:underline;text-underline-offset:2px}',
 '.wtsl-notice{position:absolute;z-index:25;top:10px;left:10px;max-width:calc(100% - 20px);padding:7px 7px 7px 12px;border-radius:8px;background:var(--hmi-solid);',
 ' border:1px solid var(--hmi-line);border-left:3px solid #58a6ff;font-size:12px;display:flex;gap:8px;align-items:center;flex-wrap:wrap;box-shadow:0 10px 26px rgba(0,0,0,.45)}',
-'.wtsl-viz[data-mode="3d"]:not([data-bp=sm]) .wtsl-notice{top:60px}',
+'.wtsl-viz[data-mode="3d"]:not([data-bp=sm]) .wtsl-notice{top:calc(60px + var(--tbx,0px))}',
 '.wtsl-notice .wtsl-b{height:26px}',
 // 2D: dock the notice in the stage flow above the host diagram so it never covers the diagram title.
 '.wtsl-viz[data-mode="2d"] .wtsl-notice{position:static;order:-1;align-self:flex-start;flex:none;flex-wrap:nowrap;max-width:100%;box-shadow:none;margin:0}',
@@ -846,7 +846,7 @@ var CSS = [
 /* info card */
 '.wtsl-icard{position:absolute;z-index:12;right:10px;top:10px;bottom:10px;width:320px;border-radius:12px;background:var(--hmi-glass-strong);',
 ' border:1px solid var(--hmi-line);display:flex;flex-direction:column;overflow:hidden;box-shadow:0 16px 40px rgba(0,0,0,.5);animation:wtsl-cardin .18s ease-out}',
-'.wtsl-viz[data-mode="3d"]:not([data-bp=sm]) .wtsl-icard{top:60px;bottom:76px}',
+'.wtsl-viz[data-mode="3d"]:not([data-bp=sm]) .wtsl-icard{top:calc(60px + var(--tbx,0px));bottom:76px}',
 '.wtsl-viz[data-bp=md] .wtsl-icard{width:280px}',
 '.wtsl-viz[data-bp=sm] .wtsl-icard{left:0;right:0;bottom:0;top:auto;width:auto;height:min(52vh,420px);max-height:100%;border-radius:14px 14px 0 0;background:rgba(13,17,23,.97);animation:wtsl-sheet .2s ease-out}',
 '.wtsl-grab{display:none;width:36px;height:4px;border-radius:2px;background:#484f58;margin:7px auto 0;flex:none}',
@@ -932,9 +932,9 @@ var CSS = [
 /* glass: only toolbar, HUD and card, desktop pointers only, never when low-perf (§6.2, K19/K43) */
 '@media (pointer:fine){.wtsl-viz:not(.lowperf)[data-mode="3d"] .wtsl-tb,.wtsl-viz:not(.lowperf)[data-mode="3d"] .wtsl-hud,.wtsl-viz:not(.lowperf) .wtsl-icard{',
 ' background:var(--hmi-glass);-webkit-backdrop-filter:blur(8px) saturate(1.2);backdrop-filter:blur(8px) saturate(1.2)}}',
-'@media (pointer:coarse){.wtsl-b{height:40px;min-width:40px}.wtsl-b.ic{width:40px}.wtsl-tb{height:48px}.wtsl-segc{height:40px}',
+'@media (pointer:coarse){.wtsl-b{height:40px;min-width:40px}.wtsl-b.ic{width:40px}.wtsl-tb{min-height:48px}.wtsl-segc{height:40px}',
 ' .wtsl-speeds .wtsl-b,.wtsl-hst .wtsl-b,.wtsl-alarm .wtsl-b,.wtsl-row .wtsl-b,.wtsl-act .wtsl-b,.wtsl-notice .wtsl-b,.wtsl-toast .wtsl-b{height:32px}',
-' .wtsl-viz[data-mode="3d"]:not([data-bp=sm]) .wtsl-alarm{top:66px}',
+' .wtsl-viz[data-mode="3d"]:not([data-bp=sm]) .wtsl-alarm{top:calc(66px + var(--tbx,0px))}',
 ' .wtsl-b::before,.wtsl-mi::before,.wtsl-segc button::before,.wtsl-fsbtn::before{content:"";position:absolute;inset:-6px}}',
 'body.wtsl-max{overflow:hidden!important}',
 '.wtsl-viz.is-max{position:fixed;inset:0;z-index:1000;height:auto!important;border-radius:0;',
@@ -1029,7 +1029,7 @@ function readPrefs() {
             if (/^(phase|pressure|temperature|erosion)$/.test(o.overlay)) p.overlay = o.overlay;
             if (/^(auto|high|medium|low)$/.test(o.quality)) p.quality = o.quality;
             if (SPEEDS.indexOf(+o.speed) >= 0) p.speed = +o.speed;
-            ['legend', 'trends', 'orbit'].forEach(function (b) { if (typeof o[b] === 'boolean') p[b] = o[b]; });
+            ['legend', 'trends', 'trends2d', 'orbit'].forEach(function (b) { if (typeof o[b] === 'boolean') p[b] = o[b]; });
             // operator lineup (divert valves, pump suction, auto-divert): shape-checked here, value-checked by WTS_sim.setControls
             if (o.ctl && typeof o.ctl === 'object' && o.ctl.surge && typeof o.ctl.surge === 'object' && o.ctl.gauge && typeof o.ctl.gauge === 'object') {
                 p.ctl = deepClone(o.ctl);
@@ -2083,7 +2083,7 @@ function createController(vizEl, mopts) {
         E.m3.disabled = !canDo3d() || failed;
         E.m3.title = !canDo3d() ? noThreeMsg() : failed ? '3D unavailable — use Retry' : '3D view (V)';
         setText(E.brandT, mode === '3d' ? 'LIVE 3D' : 'LIVE 2D');
-        if (mode === '2d') { show(E.trends, true); E.trends.classList.add('inflow'); }
+        if (mode === '2d') { show(E.trends, prefs.trends2d); E.trends.classList.add('inflow'); }
         else { E.trends.classList.remove('inflow'); show(E.trends, prefs.trends); }
         layout2dTrends();
         pushInsets();
@@ -2302,18 +2302,29 @@ function createController(vizEl, mopts) {
         later(function () { t.classList.add('gone'); later(function () { if (t.parentNode) t.parentNode.removeChild(t); }, 320); }, ms || 4000);
     }
 
+    // The toolbar wraps to a second row where its buttons do not fit (3D view at 1280–1440 px: Labels, Legend, Trends, Quality and
+    // Max were cut off). The overlays below it and the free area of the 3D view move down by that row (--tbx).
+    var tbx = 0;
+    function fitBar() {
+        var x = 0;
+        if (mode === '3d' && bp !== 'sm' && E.tb) {
+            var mh = 0; try { mh = parseFloat(G.getComputedStyle(E.tb).minHeight) || 0; } catch (e) { mh = 0; }
+            x = mh > 0 ? Math.max(0, Math.round(num(E.tb.offsetHeight, 0) - mh)) : 0;
+        }
+        if (x !== tbx) { tbx = x; try { vizEl.style.setProperty('--tbx', x + 'px'); } catch (e2) {} }
+    }
     // ── insets for 32 (D23) ──────────────────────────────────────────
     function computeInsets() {
         var overlay = mode === '3d' && bp !== 'sm';
         var coarse = !!(G.matchMedia && G.matchMedia('(pointer:coarse)').matches);
-        var ins = { top: overlay ? (coarse ? 106 : 98) : 8, bottom: overlay ? 76 : 8, left: 0, right: 0, card: null };
+        var ins = { top: overlay ? (coarse ? 106 : 98) + tbx : 8, bottom: overlay ? 76 : 8, left: 0, right: 0, card: null };
         if (cardId && E.card && !E.card.hidden && E.view3d) {
             var r = E.card.getBoundingClientRect(), s = E.view3d.getBoundingClientRect();
             if (r.width > 0 && s.width > 0) ins.card = { x: r.left - s.left, y: r.top - s.top, w: r.width, h: r.height };
         }
         return ins;
     }
-    function pushInsets() { if (h3) { try { h3.setInsets(computeInsets()); } catch (e) {} } }
+    function pushInsets() { fitBar(); if (h3) { try { h3.setInsets(computeInsets()); } catch (e) {} } }
 
     // ── sizing ───────────────────────────────────────────────────────
     function onResize() {
@@ -2335,10 +2346,12 @@ function createController(vizEl, mopts) {
         var w = Math.round(cssW * dpr), h = Math.round(cssW * dpr * L.H / L.W);
         if (cv.width !== w || cv.height !== h) { cv.width = w; cv.height = h; dirty2d = true; if (!_sim) drawStatic2d(); }
     }
+    var room2d = true;         // the trend strip fits under the 2D drawing
     function layout2dTrends() {
         if (mode !== '2d' || !E.trends) return;
         var sh = E.stage.clientHeight, ch = E.view2d ? E.view2d.offsetHeight : 0, lh = E.legend && !E.legend.hidden ? E.legend.offsetHeight + 6 : 0;
-        show(E.trends, sh - ch - lh - 12 >= 90);
+        room2d = sh - ch - lh - 12 >= 90;
+        show(E.trends, room2d && prefs.trends2d);
         if (!E.trends.hidden) drawTrends(state());
     }
     function drawStatic2d() {
@@ -2489,7 +2502,10 @@ function createController(vizEl, mopts) {
         var lm = LABEL_MODES.filter(function (x) { return x[0] === prefs.labels; })[0];
         setText(E.labels, lm ? lm[1] : 'All');
         E.legendB.classList.toggle('on', !!prefs.legend); setAttr(E.legendB, 'aria-pressed', prefs.legend ? 'true' : 'false');
-        E.trendsB.classList.toggle('on', !!prefs.trends); setAttr(E.trendsB, 'aria-pressed', prefs.trends ? 'true' : 'false');
+        // the button says what is on screen: the strip under the drawing in 2D, the panel in 3D
+        var trOn = mode === '2d' ? prefs.trends2d && room2d : prefs.trends, trOff = mode === '2d' && !room2d;
+        E.trendsB.classList.toggle('on', !!trOn); setAttr(E.trendsB, 'aria-pressed', trOn ? 'true' : 'false');
+        E.trendsB.disabled = trOff; setAttr(E.trendsB, 'title', trOff ? 'Trends: no room under the drawing in this window — use Max' : 'Trends');
         setHTML(E.maxB, isMax ? ICON.min + '<span class="wtsl-txt-md">Done</span>' : ICON.max + '<span class="wtsl-txt-md">Max</span>');
         setAttr(E.maxB, 'aria-label', isMax ? 'Done' : 'Max');
     }
@@ -4560,7 +4576,7 @@ function createController(vizEl, mopts) {
                 it.push({ h: 'Labels' });
                 LABEL_MODES.forEach(function (o) { it.push({ act: 'labelset', v: o[0], label: o[1], check: prefs.labels === o[0] }); });
             }
-            it.push({ h: 'Display' }, { act: 'legend', label: 'Legend', check: !!prefs.legend }, { act: 'trends', label: 'Trends', check: !!prefs.trends },
+            it.push({ h: 'Display' }, { act: 'legend', label: 'Legend', check: !!prefs.legend }, { act: 'trends', label: 'Trends', check: !!(mode === '2d' ? prefs.trends2d : prefs.trends) },
                 { act: 'dvl', label: 'Design vs live' });
             if (mode === '3d') { it.push({ h: 'Quality' }); QUALS.forEach(function (o) { it.push({ act: 'quality', v: o[0], label: o[1], check: prefs.quality === o[0] }); }); }
             it.push({ h: 'Help' }, { act: 'keys', label: 'Keyboard shortcuts', key: '?' });
@@ -4720,6 +4736,7 @@ function createController(vizEl, mopts) {
         updateToolbar(state());
     }
     function setBool(k) {
+        if (k === 'trends' && mode === '2d') { prefs.trends2d = !prefs.trends2d; writePrefs(prefs); layout2dTrends(); updateToolbar(state()); return; }
         prefs[k] = !prefs[k]; writePrefs(prefs);
         if (k === 'legend') { show(E.legend, prefs.legend); E.legend.__sig = ''; if (prefs.legend) renderLegend(state()); layout2dTrends(); }
         if (k === 'trends' && mode === '3d') { show(E.trends, prefs.trends); if (prefs.trends) drawTrends(state()); }
@@ -5041,7 +5058,7 @@ function createController(vizEl, mopts) {
         on(G, 'pagehide', onBackground);
         on(G, 'pageshow', onPageShow);
         on(G, 'focus', function () { if (!document.hidden) { bgStopped = false; startLoop(); if (pendingRemount) remountSoon(); } });
-        if (typeof G.ResizeObserver === 'function') { E.ro = new G.ResizeObserver(function () { if (!ctl.disposed && !E.roT) E.roT = later(function () { E.roT = 0; onResize(); }, 0); }); E.ro.observe(vizEl); }
+        if (typeof G.ResizeObserver === 'function') { E.ro = new G.ResizeObserver(function () { if (!ctl.disposed && !E.roT) E.roT = later(function () { E.roT = 0; onResize(); }, 0); }); E.ro.observe(vizEl); E.ro.observe(E.tb); }
         else on(G, 'resize', onResize);
         if (typeof G.IntersectionObserver === 'function') {
             E.io = new G.IntersectionObserver(function (en) { for (var i = 0; i < en.length; i++) onScreen = en[i].isIntersecting; }, { threshold: 0.1 });
