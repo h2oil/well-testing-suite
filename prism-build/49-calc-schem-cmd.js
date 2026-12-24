@@ -2471,7 +2471,8 @@
         rest = m[4].slice(p[0].length).trim();
         num = m[3] || (/^(\d[\d.,]*(?:[-\s]\d+\/\d+|\/\d+)?)\s*(?:in|inch|mm|"|(?=\s|$))(?!\s*(?:m|ft|feet|foot|metres?|meters?|')(?:\s|,|$))/i.exec(rest) || [])[0];
         if (num && !/^\d[\d.,]*\s*(?:m|ft|feet|foot|metres?|meters?|')$/i.test(num.trim())) {
-            num = num.trim(); at = /(?:^|\s)(?:at|@)\s*(\d[\d.,]*\s*(?:m|ft|feet|foot|metres?|meters?|')?)/i.exec(rest.slice(m[3] ? 0 : num.length)); at = w + ' nipple at ' + (at ? at[1].trim() : D);
+            num = num.trim(); if (m[3] && /^\d+$/.test(num) && /s$/i.test(ty)) return _innerErr('BAD_NUMBER', 'Each nipple needs its own depth: write one line for each, for example: ' + w + ' nipple at ' + D + '.');
+            at = /(?:^|\s)(?:at|@)\s*(\d[\d.,]*\s*(?:m|ft|feet|foot|metres?|meters?|')?)/i.exec(rest.slice(m[3] ? 0 : num.length)); at = w + ' nipple at ' + (at ? at[1].trim() : D);
             var nz = /(?:in|inch|mm|")$/i.test(num) || /\//.test(num) ? num : num + ' in', one = _noTags(num.replace(/\s*(?:inch|in|mm|")$/i, ''));
             return _innerErr('BAD_NUMBER', 'Is ' + _q(num) + ' the nominal size, the seal bore or the no-go bore? ' + (_profKind(w) === 'nogo' ? 'Write both bores: ' + at + ', seal bore ' + _noTags(nz) + ', id \u2039no-go bore\u203a in, the smaller one.' : 'For the seal bore write: ' + at + ', seal bore ' + _noTags(nz) + '.') + ' To keep it in the name: ' + at + ', name "' + w + ' ' + one + '".');
         }
@@ -3500,9 +3501,18 @@
     function _nippleAsk(X, a, item) {
         var known = a.prof && (X.W.strings || []).some(function (s) { return s.rows.some(function (r) { return r.kind === item.kind && r.opts && String(r.opts.profile).toUpperCase() === a.prof; }); });
         if (a.prof && !known) X.ask(a.prof + ' nipple is taken as a ' + (item.kind === 'nogo' ? 'no-go nipple: it has a shoulder that is smaller than its seal bore' : 'landing nipple without a no-go') + '. Press Enter again if that is right.');
+        (a.opts || []).forEach(function (o) { if (o.f === 'profile') _profAsk(X, a.typed || item.kind, item.kind, o.v, a.prof); });
         if (item.kind === 'nogo') _nogoAsk(X, a.typed || 'No-go nipple', item);
     }
-    function _nogoAsk(X, name, r) { if (_fin(r.sealBore_in) && !_fin(r.id_in)) X.ask(_cap(String(name)) + ': no-go bore not entered: the smallest bore can be less than ' + X.F.dia(r.sealBore_in) + '. Give it with the word id, or press Enter again to go on without it.'); }
+    // the letters of a profile that say another nipple than the row is, or than its name says (docs/V61-PLAN.md 1.6): asked, because a well can hold them
+    function _profAsk(X, name, kind, v, prof) {
+        var w = String(v || '').trim().toUpperCase(), m = /^(XN|RN|X|R)$/.exec(w), n = _cap(String(name)); if (!m) return;
+        if (prof && prof !== w) X.ask(n + ': the name says ' + prof + ' and the profile ' + w + '. Press Enter again if both are right.');
+        else if (_profKind(w) === 'nogo' && kind !== 'nogo') X.ask(n + ': ' + w + ' is the profile of a no-go nipple, with a shoulder that is smaller than its seal bore. For that write: ' + w + ' nipple at ' + (_metric(X.env) ? '2100 m' : '7000 ft') + '. Press Enter again to keep the row as it is typed.');
+        else if (_profKind(w) !== 'nogo' && kind === 'nogo') X.ask(n + ': ' + w + ' is the profile of a nipple without a no-go, and this is a no-go nipple. Press Enter again if that is right.');
+    }
+    function _nogoAsk(X, name, r) { if (_fin(r.sealBore_in) && !_fin(r.id_in)) X.ask(_cap(String(name)) + ': no-go bore not entered: the smallest bore can be less than ' + X.F.dia(r.sealBore_in) + '. Give it with the word id, or press Enter again to go on without it.'); else if (_noShoulder(r)) X.ask(_cap(String(name)) + ': the no-go bore ' + X.F.dia(r.id_in) + ' is not smaller than the seal bore ' + X.F.dia(r.sealBore_in) + '. Is it the seal bore again? Press Enter again if both are right.'); }
+    function _noShoulder(r) { return _fin(r.sealBore_in) && _fin(r.id_in) && r.id_in >= r.sealBore_in - 1e-6; }
     function _sizeSaid(X, a, e) {
         if (!_fin(a.size_in)) return;
         if (a.sizeHow === 'listed') X.say('note', 'The number was read as ' + X.F.sizeName(a.size_in) + ', a pipe size of the pipe table.');
@@ -4744,10 +4754,11 @@
                     continue;
                 }
                 if (f === 'hole' || f === 'toc' || f === 'spf' || f === 'phase' || f === 'status' || f === 'rock' || f === 'side' || f === 'clamp' || f === 'ch') return X.fail('BAD_KIND', 'A row has no ' + word + '.');
-                if (f === 'profile') { if (!e || e.pipe) return X.fail('BAD_KIND', 'A run of pipe has no profile.'); patch.opts = Object.assign({}, r.opts || {}, { profile: String(v).slice(0, 24) }); if (!v) delete patch.opts.profile; }
+                if (f === 'profile') { if (!e || e.pipe) return X.fail('BAD_KIND', 'A run of pipe has no profile.'); patch.opts = Object.assign({}, r.opts || {}, { profile: String(v).slice(0, 24) }); if (!v) delete patch.opts.profile; var pn = PROF.exec(String(r.name || '')); _profAsk(X, label, r.kind, v, pn ? pn[1].toUpperCase() : null); }
                 else if (f === 'size') { if (e && e.pipe) patch.od_in = v; else patch.opts = Object.assign({}, r.opts || {}, { size_in: v }); }
                 else if (f === 'joints') { if (a.count || !Array.isArray(v)) { if (!_isPipe(r.kind)) return X.fail('BAD_KIND', label + ' is not a run of pipe: it has no joints.'); patch.count = v; } else { if (!_isPipe(r.kind)) return X.fail('BAD_KIND', label + ' is not a run of pipe.'); patch.lens_ft = v.slice(); } }
                 else if (f === 'len') { patch.len_ft = v; if (a.approx) patch.lenNom = true; }
+                else if (f === 'id' && r.kind === 'nogo') { patch.id_in = v; if (_fin(v)) _nogoAsk(X, label, { sealBore_in: r.sealBore_in, id_in: v }); }
                 else if (f === 'sealBore' && r.kind === 'nogo') { patch.sealBore_in = v; _nogoAsk(X, label, { sealBore_in: v, id_in: r.id_in }); }
                 else if (f === 'barrier') patch.barrier = v || null;
                 else patch[ROW_KEY[f]] = v;
@@ -5907,7 +5918,7 @@
         if (turn.turn) { read.reverse(); out.turned = true; }
         if (turn.text) out.notes.push(turn.text);
         if (turn.sure === false) _doubt(out, 'turn', turn.text, turn.turn ? 'the last line is the top' : 'the first line is the top');
-        var maxOd = null, oddOd = null, notRun = null, profs = {}, noGo = [], pipeSb = [];
+        var maxOd = null, oddOd = null, notRun = null, profs = {}, noGo = [], noSh = [], pipeSb = [];
         read.forEach(function (R) {
             var nr = NOT_RUN.exec(R.said); if (nr) notRun = notRun || [R.name, nr[0]];
             function bad(code, t) { R.issues.push({ code: code, text: _clip(t) }); }
@@ -5985,7 +5996,7 @@
                 if (R.equip) row.equip = R.equip.slice(0, 80); if (R.note) row.note = R.note.slice(0, 500); if (R.nom) row.lenNom = true;
                 if (_fin(R.sealBore_in)) { if (e && e.pipe) pipeSb.push(R.name); else row.sealBore_in = R.sealBore_in; }
                 if (R.prof) row.opts = Object.assign(row.opts || {}, { profile: R.prof });
-                if (R.kind === 'nogo' && _fin(R.sealBore_in) && R.id_in === null) noGo.push([R.name, R.sealBore_in]);
+                if (R.kind === 'nogo' && _fin(R.sealBore_in) && R.id_in === null) noGo.push([R.name, R.sealBore_in]); else if (R.kind === 'nogo' && _noShoulder(R)) noSh.push([R.name, R.id_in, R.sealBore_in]);
                 // a pipe with a size and a weight of the pipe table takes its ID from that table (never from memory)
                 if (e && e.pipe && R.od_in !== null && R.wt_ppf !== null && R.id_in === null && typeof L.pipeSpec === 'function') { var ps = L.pipeSpec(R.od_in, R.wt_ppf, R.kind === 'casing' || R.kind === 'liner' ? 'casing' : 'tubing'); if (ps && _fin(ps.id_in)) { row.od_in = ps.od_in; row.wt_ppf = ps.wt_ppf; row.id_in = ps.id_in; } }
                 if (e && e.pipe && row.id_in === undefined && _fin(row.od_in)) { var nt = _wtNote(_view(env), R.kind === 'casing' || R.kind === 'liner' ? 'casing' : 'tubing', row.od_in, row.wt_ppf), nq = nt || _view(env).sizeName(row.od_in) + ' ' + e.name.toLowerCase() + ' has no inside diameter here: add a column ID, or the weight of the pipe.'; if (noId.indexOf(nq) === -1) noId.push(nq); }
@@ -6055,6 +6066,7 @@
         if (maxOd) _doubt(out, 'maxod', 'There is an OD and a largest OD: a tool keeps the largest OD, the one that has to pass. ' + _q(maxOd[0], 30) + ' gets ' + _view(env).sizeName(maxOd[1]) + ', not ' + _view(env).sizeName(maxOd[2]) + '. For the other one choose Not used for the column of the largest OD.', 'tools get their largest OD');
         if (Object.keys(profs).length) _doubt(out, 'profile', Object.keys(profs).map(function (k) { return k + ' nipple is taken as ' + _an(profs[k]); }).join('; ') + '. The name and the letters are kept.', Object.keys(profs).join(', ') + ' are the nipples shown');
         if (noGo.length) _doubt(out, 'nogo', 'No-go bore not entered: the smallest bore can be less than ' + _view(env).dia(noGo[0][1]) + ' at ' + _q(noGo[0][0], 30) + (noGo.length > 1 ? ', and ' + _plural(noGo.length - 1, 'more nipple is', 'more nipples are') + ' without it' : '') + '. Give it in the column ID.', 'the no-go bore is not known');
+        if (noSh.length) _doubt(out, 'noshoulder', 'The no-go bore ' + _view(env).dia(noSh[0][1]) + ' of ' + _q(noSh[0][0], 30) + ' is not smaller than its seal bore ' + _view(env).dia(noSh[0][2]) + (noSh.length > 1 ? ', and so for ' + _plural(noSh.length - 1, 'more nipple', 'more nipples') : '') + '. Is it the seal bore again?', 'the bores of the no-go nipple are right');
         if (pipeSb.length) _doubt(out, 'pipeSb', 'The seal bore of ' + _q(pipeSb[0], 30) + ' is not used: a run of pipe has none.', 'pipe has no seal bore');
         if (oddOd) _doubt(out, 'oddod', 'No pipe in the list has the size in the name ' + _q(oddOd[0], 40) + ': it was read as ' + _view(env).sizeName(oddOd[1]) + '.', _view(env).sizeName(oddOd[1]) + ' is the size of the pipe');
         if (notRun && !heads.some(function (h) { return h.key === 'nom' || h.key === 'how'; })) _doubt(out, 'notrun', 'A line says ' + _q(notRun[1], 30) + ' (' + _q(notRun[0], 40) + ') and is counted like the others. Leave it out below if it is not in the well.', 'every line is in the well');
