@@ -35,8 +35,8 @@
     var G = (typeof window !== 'undefined') ? window : globalThis;
     var EPS = 1e-6, HEAD_ZONE_FT = 200, HANG_FT = 1.5, POINTS = 60, BBL = 1029.4;
 
-    // what shuts the bore: always, unless it is drawn unset | only when it is drawn closed (as `blocks` of 49-calc-schem-checks.js, and the bridge plugs)
-    var PLUG_SYMS = { plug: 1, standing: 1, checkv: 1, bridgeplug: 1, retainer: 1 }, VALVE_SYMS = { sssv: 1, sssv_wr: 1, injv: 1, tester: 1, lubricator: 1, sstt: 1, shearout: 1 };
+    // what shuts the bore: always, unless it is drawn unset | only when it is drawn closed (the rule of `blocks` in 49-calc-schem-checks.js)
+    var PLUG_SYMS = { plug: 1, standing: 1, checkv: 1 }, VALVE_SYMS = { sssv: 1, sssv_wr: 1, injv: 1, tester: 1, lubricator: 1, sstt: 1, shearout: 1 };
 
     function _fin(v) { return typeof v === 'number' && isFinite(v); }
     function _isObj(o) { return !!o && typeof o === 'object' && !Array.isArray(o); }
@@ -156,7 +156,7 @@
             if (on[q.id] || isIn) q.rows.forEach(function (r, j) {
                 var I = S.kindInfo(r.kind, q.role), y = I.sym || r.kind, md = e.rows[j].top;
                 if (on[q.id] && I.packer && I.seals) packers.push({ md: md, name: _text(r.name), set: r.state !== 'unset' });
-                if (r.state !== 'unset' && (PLUG_SYMS[y] === 1 || r.kind === 'ibp' || (VALVE_SYMS[y] === 1 && r.state === 'closed'))) closed.push({ md: md, name: _text(r.name), inner: isIn });
+                if (r.state !== 'unset' && (PLUG_SYMS[y] === 1 || (VALVE_SYMS[y] === 1 && r.state === 'closed'))) closed.push({ md: md, name: _text(r.name), inner: isIn });
             });
             if (q.role === 'casing' && q.rows.length && (!shoe || e.bot > shoe.md)) shoe = { md: e.bot, name: _text(q.name) };
         });
