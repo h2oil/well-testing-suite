@@ -86,7 +86,7 @@
         });
         return h;
     }
-    function _row(l, v) { return '<div class="rrow"><span class="rl">' + l + '</span><span class="rv">' + v + '</span></div>'; }
+    function _row(l, v) { return '<div class="rrow" style="gap:12px"><span class="rl">' + l + '</span><span class="rv">' + v + '</span></div>'; }
     function _ok(t) { return '<div style="color:var(--green)">✓ ' + t + '</div>'; }
     function _warn(t) { return '<div style="color:var(--yellow)">⚠ ' + t + '</div>'; }
     function _bad(t) { return '<div style="color:var(--red)">✗ ' + t + '</div>'; }
@@ -275,6 +275,28 @@
         if (!_same(_secKey(), k.sec)) return '';
         return 'The string inside the tubing (' + k.inner.slice(0, 3).map(function (p) { return (p[0] === null ? 'size not entered,' : _u(Number(p[0]), 'lengthSmall', 3, 'in', 1)) + ' to ' + _u(Number(p[1]), 'length', 0, 'ft', 1) + ' MD'; }).join('; ') +
             ') is not taken: these numbers are for the tubing alone. With that string in place the pump pressure is higher and the string volume is smaller.';
+    }
+
+    // a completion that stands inside another one, sent to the well model as one flow path: a row there holds one pipe, so over the shared length the annulus is
+    // taken around the inner, smaller pipe (review of 6.1, NUM2-1). Known when the taken rows are those that the stored schematic sends → [[inner, outer, from, to]]
+    function _stungOf(tub) {
+        var S = G.WTS_schem, M, x, a, by = {};
+        try {
+            M = S.store.read(); var R = S.flowRuns(M, { flow: 'host' }); if (!R.ok || !R.joins.length) return [];
+            x = S.wp.exportTo(M, { flow: 'host' }); if (!x || !x.ok) return [];
+            a = x.patch.strings.filter(function (s) { return s.kind === 'tubing' && _fin(s.id) && _fin(s.od); }).sort(function (p, q) { return (p.topMd || 0) - (q.topMd || 0); });
+            var W = G.WTS_wp_well, inn = typeof W.innerTubing === 'function' ? W.innerTubing(a) : []; a = a.filter(function (s, i) { return inn.indexOf(i) === -1; });
+            if (a.length !== tub.length || !a.every(function (s, i) { return Math.abs(s.botMd - tub[i].botMd) <= 0.02 && Math.abs(s.id - tub[i].id) <= 0.002 && Math.abs(s.od - tub[i].od) <= 0.002; })) return [];
+            M.strings.forEach(function (s) { by[s.id] = s.name; });
+            return R.joins.map(function (j) { return [String(by[j.inner]).slice(0, 40), String(by[j.inner === j.upper ? j.lower : j.upper]).slice(0, 40), j.from, j.to]; });
+        } catch (e) { return []; }
+    }
+    function _stungSaid() {
+        var t = _str('circ_inner'), k = null; if (!t) return '';
+        try { k = JSON.parse(t); } catch (e) { return ''; }
+        if (!k || !Array.isArray(k.stung) || !k.stung.length || !Array.isArray(k.sec) || !_same(_secKey(), k.sec)) return '';
+        return k.stung.slice(0, 3).map(function (j) { return _esc(j[0]) + ' stands ' + _u(Number(j[3]) - Number(j[2]), 'length', 0, 'ft', 1) + ' inside ' + _esc(j[1]); }).join('; ') +
+            ': the annulus there is taken around the smaller pipe. The annulus loss, ECD and EMW read too low and the fracture check too good. Use "Take the strings from the schematic".';
     }
 
     // ── what was taken from the well schematic (6.1) ───────────────────────────────────────────────────────────────
@@ -501,6 +523,7 @@
         if (!r.ok) { _errs('circ_res', r.errors); return r; }
         var v = '', inn = _innerSaid();
         if (inn) v += _warn(inn);
+        if (_stungSaid()) v += _warn(_stungSaid());
         if (k) {
             _takenSaid(k, sp).forEach(function (t) { v += _warn(t); });
             _injSaid(k).forEach(function (t) { v += _warn(t); });
@@ -582,6 +605,7 @@
         if (!r.ok) { _errs('circ_sres', r.errors); return r; }
         var v = '';
         if (rs.warn) v += _warn(rs.warn);
+        if (_stungSaid()) v += _warn(_stungSaid());
         if (k) _takenSaid(k, sp).forEach(function (t) { v += _warn(t); });
         if (k && _changed(k)) v += _warn(_changed(k));
         if (r.swabOk === true) v += _ok('Swab EMW ' + _den(r.swabEmw) + ' stays at or above the pore-pressure EMW ' + _den(r.pore_ppg) + '.');
@@ -649,7 +673,8 @@
             _setVal('circ_s' + i + '_rough', t && _fin(t.rough) ? t.rough : '');
         }
         // said with the results, so that it comes back with the saved card and stands in the report
-        if (flag) flag.value = inn.length ? JSON.stringify({ inner: inn.map(function (i) { return [strings[i].od, strings[i].botMd]; }), sec: _secKey() }) : '';
+        var stung = _stungOf(tub), keep = { inner: inn.map(function (i) { return [strings[i].od, strings[i].botMd]; }), sec: _secKey() }; if (stung.length) keep.stung = stung;
+        if (flag) flag.value = inn.length || stung.length ? JSON.stringify(keep) : '';
         var holeTaken = false;
         if (gap) notes.push('The well model has no casing around the tubing between ' + _u(gap[0], 'length', 0, 'ft', 1) + ' and ' + _u(gap[1], 'length', 0, 'ft', 1) + ' MD: enter the hole / casing sections yourself (they were left as they were).');
         else if (hole.length > NROW) notes.push('The well model has ' + hole.length + ' casing sections around the tubing; only ' + NROW + ' fit on the card, so the hole / casing sections were left as they were.');
@@ -665,9 +690,10 @@
         if (_fin(tvd)) _setVal('circ_tvd', Math.round(tvd * 10) / 10);
         var src = _byId('circ_tvdsrc'); if (src) src.value = 'model';
         _msg('<div style="font-size:12px;color:var(--text2)">Taken from the Well Performance well model: ' + tub.length + ' string section(s) to ' + _u(bot, 'length', 0, 'ft', 1) + ' MD' +
-            (holeTaken ? ', ' + hole.length + ' hole / casing section(s)' : '') + '; MD to TVD by its survey.</div>' + notes.map(_warn).join(''));
+            (holeTaken ? ', ' + hole.length + ' hole / casing section(s)' : '') + '; MD to TVD by its survey.' + (stung.length || tub.length < 2 ? '' : ' A row there holds one pipe: take a completion that stands inside another one from the schematic.') + '</div>' + (stung.length ? _warn(_stungSaid()) : '') + notes.map(_warn).join(''));
         G.calcCirc();
         if (_innerSaid()) notes.unshift(_innerSaid());
+        if (_stungSaid()) notes.unshift(_stungSaid());
         return { ok: true, strings: tub.length, hole: holeTaken ? hole.length : 0, tvd: tvd, notes: notes };
     }
 

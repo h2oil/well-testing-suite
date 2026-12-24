@@ -155,6 +155,15 @@ module.exports = [
     assert.ok(/\u2717[^\u2713]*above the fracture EMW/.test(res(app)), res(app).slice(0, 600)); assert.ok(/Upper stands 1,000\.00 ft inside Lower/.test(msg(app)), msg(app));
     near(assert, app.win.WTS_schem.stats(app.toWin(M)).capTbg_bbl, 74.03, 0.01, 'the drawing gives the same volume');
     near(assert, run(one([2.875, 2.441, 7899], [5, 4.276, 7800, 2300])).bottomsUp.annulus_bbl, 534.37, 0.01, 'the outside of the well is the same however far the upper string goes in');
+    // the same completion through the well model (NUM2-1): a row there holds one pipe, so the annulus is that of the inner one. Said in the message, the results, the trip and the report
+    const W = app.win, x = plain(W.WTS_schem.wp.exportTo(app.toWin(M), app.toWin({}))); assert.ok(x.ok, JSON.stringify(x)); put(app, M); W.WTS_wp_model.write(app.toWin({ strings: x.patch.strings, survey: [[0, 0], [11000, 11000]] }));
+    const say = /Upper stands 1,000 ft inside Lower: the annulus there is taken around the smaller pipe\. The annulus loss, ECD and EMW read too low/, trip = () => { app.click('circ_tab2'); app.flush(50); app.click('circ_scalc'); app.flush(50); return app.el('circ_sres').textContent; };
+    app.click('circ_take'); app.flush(700); assert.deepStrictEqual(sec(app), [[8800, 2.441, 2.875], [10100, 4.276, 5]]); near(assert, st(app).dpAnnulus, 390.7, 0.5); near(assert, st(app).ecd_ppg, 10.744, 0.002);
+    assert.ok(say.test(msg(app)), msg(app)); assert.ok(say.test(res(app)), res(app).slice(0, 500)); assert.ok(say.test(trip()), 'trip'); app.click('circ_tab1'); app.flush(50); assert.ok(say.test(JSON.stringify(plain(W.WTS_reportModel.page('bottomsup')))), 'report');
+    open(app); assert.ok(say.test(res(app)), 'after a reload'); app.change('circ_s1_od', '3.5'); app.flush(700); assert.ok(!say.test(res(app)), 'sections typed since are not those');
+    // take from the schematic: right and not said; a well model that is not this drawing: one general line
+    take(app); assert.ok(!say.test(res(app) + msg(app))); near(assert, st(app).dpAnnulus, 650.4, 0.5);
+    put(app, env(app).L.SAMPLES.a1.build()); app.click('circ_take'); app.flush(700); assert.ok(!say.test(res(app)) && /A row there holds one pipe/.test(msg(app)), msg(app));
   } },
 ];
 // recorded on the card and the engine of release 6.0 (commit 939d766)
