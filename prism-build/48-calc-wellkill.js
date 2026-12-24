@@ -777,9 +777,24 @@
         });
         return out;
     }
-    // the inputs of WTS_wk_dynamic.compute from the card (blank = the values above); canonical (imperial) inside calcWellKill
+    // ── 6.2 (docs/V62-PLAN.md 6.1): what was taken from Well Performance. The hidden wk_dk_src holds a record of the take, without its geometry: {v:1, key, label,
+    // md, tvd, pres, kind, inj, hash}. The path itself is in memory only (DK.pulled) and is lost with the page. A record without that path gives no kill rate: the
+    // manual conduit with the tubing of the list above never stands in for it (it would read far too low)
+    var DK_AGAIN = 'take it again, or use the manual conduit.';
+    function _h16(t) { var R = G.WTS_runSnap; try { return R && typeof R.sha256 === 'function' ? String(R.sha256(t)).slice(0, 16) : ''; } catch (e) { return ''; } }
+    // null = nothing was taken; {bad:true} = there is a record and it cannot be read
+    function _dkRec() {
+        var t = _str('wk_dk_src'), k = null, dep = function (v) { return _fin(v) && v > 0 && v <= 60000; };
+        if (!t) return null;
+        try { k = JSON.parse(t); } catch (e) { k = null; }
+        return k && k.v === 1 && ['tubing', 'annulus', 'openhole'].indexOf(k.key) !== -1 && typeof k.label === 'string' && dep(k.md) && dep(k.tvd) && k.tvd <= k.md + 0.02 && (k.pres === null || (_fin(k.pres) && k.pres > 0 && k.pres <= 30000)) &&
+            (k.kind === 'annulus' || k.kind === 'pipe') && (k.inj === 'none' || k.inj === 'pipe') && /^[0-9a-f]{16}$/.test(k.hash) ? k : { bad: true };
+    }
+    function _dkKeep(k) { var e = _byId('wk_dk_src'); if (e) e.value = k ? JSON.stringify(k) : ''; }
+    function _dkSizes(p) { var d = function (v) { return _u(v, 'lengthSmall', 3, 'in', 1); }; return p.kind === 'annulus' ? 'annulus ' + d(p.d2_in) + ' × ' + d(p.d1_in) : 'pipe ' + d(p.d_in); }
+    // the inputs of WTS_wk_dynamic.compute from the card (blank = the values above); canonical (imperial) inside calcWellKill. refuse = why nothing may be calculated
     function _dkInput(a) {
-        var tub = _tub(_str('wk_tub')), cas = _tub(_str('wk_cas')), errs = [];
+        var tub = _tub(_str('wk_tub')), cas = _tub(_str('wk_cas')), refuse = [], rec = _dkRec(), pulled = null;
         var tvd = _num('wk_dk_tvd'); if (!_fin(tvd)) tvd = _num('wk_tvd');
         var md = _num('wk_dk_md'); if (!_fin(md)) md = tvd;
         var rough = _num('wk_rough'); if (!_fin(rough)) rough = 0.0018;
@@ -795,11 +810,12 @@
         var ppg = _num('wk_dk_ppg'); if (!_fin(ppg)) ppg = (a && a.ok) ? a.kill.used : NaN;
         var rs = _rheoSel(), mu = _num('wk_mu'); if (!_fin(mu)) mu = 2;
         var fg = _num('wk_fg'), stvd = _num('wk_stvd'), sfg = _num('wk_sfg');
-        if (DK.pulled && DK.pulled.input) { path = DK.pulled.input.path; if (DK.pulled.input.inj && DK.pulled.input.inj.kind !== 'none') inj = DK.pulled.input.inj; tvd = path.tvd_ft; }
+        if (rec && (rec.bad || !DK.pulled || DK.pulled.hash !== rec.hash)) refuse.push(rec.bad ? 'What was taken from Well Performance cannot be read: ' + DK_AGAIN : 'The path was taken from Well Performance and is not kept: ' + DK_AGAIN);
+        else if (rec) { pulled = DK.pulled; path = pulled.input.path; if (pulled.input.inj && pulled.input.inj.kind !== 'none') inj = pulled.input.inj; tvd = path.tvd_ft; }
         return { input: { path: path, p_res_psig: pres, p_exit_psig: pexit, kill_ppg: ppg, rheo: rs.spec || { model: 'newtonian', mu_cp: mu }, inj: inj,
                  pump: { curve: _curve(), hhpMax: _fin(_num('wk_dk_hhp')) ? _num('wk_dk_hhp') : null },
                  frac: { fg_ppg: _fin(fg) ? fg : null, tvd_ft: tvd, shoe: (_fin(stvd) && stvd > 0 && _fin(sfg)) ? { tvd_ft: stvd, sfg_ppg: sfg } : null },
-                 grid: { ppg: _lst('wk_dk_gppg'), gpm: _lst('wk_dk_ggpm') } }, rheoWarn: rs.warn, errs: errs };
+                 grid: { ppg: _lst('wk_dk_gppg'), gpm: _lst('wk_dk_ggpm') } }, rheoWarn: rs.warn, refuse: refuse, pulled: pulled };
     }
     function _dkOpen() { var e = _byId('wk_dk_on'); return !!(e && e.checked); }
     function _dkToggle() {
@@ -821,16 +837,15 @@
         var res = _byId('wk_dkres'); if (!res) return null;
         var D = G.WTS_wk_dynamic;
         if (!D || D.NOT_BUILT || typeof D.compute !== 'function') { res.innerHTML = _warn('The dynamic kill engine is not loaded.'); return null; }
-        var x = _dkInput(a), r = D.compute(x.input);
+        var x = _dkInput(a), r = x.refuse.length ? { ok: false, code: 'PATH', errors: x.refuse, warnings: [], verified: false, label: DK_LABEL } : D.compute(x.input);
         G.WTS_state = G.WTS_state || {};
-        G.WTS_state.wkdyn = { ts: Date.now(), input: x.input, result: r, pulled: DK.pulled ? { pathKey: DK.pulled.pathKey, label: DK.pulled.label } : null };
+        G.WTS_state.wkdyn = { ts: Date.now(), input: x.input, result: r, pulled: x.pulled ? { pathKey: x.pulled.pathKey, label: x.pulled.label } : null };
         _paintDyn(r, x);
         return r;
     }
     function _paintDyn(r, x) {
         var res = _byId('wk_dkres'); if (!res) return;
         var P = function (v) { return _u(v, 'pressure', 0, 'psi'); }, Q = function (v) { return _u(v, 'liquidRateSmall', 1, 'gpm', 0); };
-        var D3 = function (v) { return _u(v, 'lengthSmall', 3, 'in', 1); };
         var QV = function (kk) { return _metric() ? _fmt(kk.gpm * 0.003785411784, 3) + ' m³/min' : _fmt(kk.bpm, 2) + ' bbl/min'; };
         var h = '';
         if (x.rheoWarn) h += _warn(_esc(x.rheoWarn));
@@ -850,7 +865,7 @@
         if (r.frac && r.frac.shoe) v += r.frac.shoe.ok ? _ok('Shoe pressure ' + P(r.frac.shoe.p) + ' below its fracture limit (' + P(r.frac.shoe.limit) + ').') : _bad('Shoe pressure ' + P(r.frac.shoe.p) + ' above its fracture limit (' + P(r.frac.shoe.limit) + ').');
         var ms = (m && m.pPump != null) ? _maasp() : null;
         h += '<div class="rbox"><div class="rbox-title">Dynamic Kill</div>' +
-            (DK.pulled ? _row('Blowout path', 'Well Performance ' + _esc(DK.pulled.label || DK.pulled.pathKey) + ' (' + inp.path.segments.length + ' segments)') : _row('Blowout path', inp.path.kind === 'annulus' ? 'annulus ' + D3(inp.path.d2_in) + ' × ' + D3(inp.path.d1_in) : 'pipe ' + D3(inp.path.d_in))) +
+            _row('Blowout path', x.pulled ? 'Well Performance ' + _esc(x.pulled.label || x.pulled.pathKey) + ' (' + inp.path.segments.length + ' segments)' : _dkSizes(inp.path)) +
             _row('Static kill density', _ppgTriple(r.staticKill.ppg)) +
             _row('Static kill density rounded up', _metric() ? _ppgMet(r.staticKill.ppgUp) : _fixed(r.staticKill.ppgUp, 1) + ' ppg') +
             _row('Kill fluid hydrostatic', P(r.hyd_psi)) +
@@ -920,15 +935,24 @@
         if (key === 'auto' || !key) key = wr && wr.maxP10 ? wr.maxP10.key : 'tubing';
         var r = D.fromWcd(wr, Mm.read(), key);
         if (!r || !r.ok) { say(_bad(_esc((r && r.errors && r.errors[0]) || 'The path could not be taken from the well model.'))); return; }
-        DK.pulled = { input: r.input, pathKey: r.pathKey, label: r.label || r.pathKey };
+        // the first segment of an annulus path can be the bore below the tubing: the path is an annulus when any part of it is
+        var ip = r.input.path, kind = ip.segments.some(function (g) { return g.kind === 'annulus'; }) ? 'annulus' : 'pipe', lb = String(r.label || r.pathKey).slice(0, 60), h = _h16(JSON.stringify([ip, r.input.inj]));
+        if (!h) { say(_warn('The take cannot be recorded (the run-snapshot engine is not loaded): nothing was taken.')); return; }
+        DK.pulled = { input: r.input, pathKey: r.pathKey, label: lb, hash: h };
         var U = G.WTS_units, set = function (id, v) { var e = _byId(id); if (!e || !_fin(v)) return; var ap = U && U.applyCanonical ? U.applyCanonical(e, v) : null; if (ap === null) e.value = String(Math.round(v * 1000) / 1000); };
         set('wk_dk_pres', r.input.p_res_psig); set('wk_dk_pexit', 0); set('wk_dk_md', r.input.path.md_ft); set('wk_dk_tvd', r.input.path.tvd_ft);
-        var pe = _byId('wk_dk_path'); if (pe) pe.value = r.input.path.kind === 'annulus' ? 'annulus' : 'pipe';
+        var pe = _byId('wk_dk_path'); if (pe) pe.value = kind;
+        _dkKeep({ v: 1, key: r.pathKey, label: lb, md: ip.md_ft, tvd: ip.tvd_ft, pres: _fin(r.input.p_res_psig) ? r.input.p_res_psig : null, kind: kind, inj: r.input.inj && r.input.inj.kind === 'pipe' ? 'pipe' : 'none', hash: h });
         say(_ok('Path taken from Well Performance: ' + _esc(r.label || r.pathKey) + ' (' + r.input.path.segments.length + ' segments, friction on MD, gravity on TVD); reservoir pressure ' + _u(r.input.p_res_psig, 'pressure', 0, 'psi') + ' (p̄r − 14.696), exit 0.') +
             staleNote + (r.warnings || []).map(function (w) { return _warn(_esc(w.msg)); }).join('') + (r.wcdRate ? _row('Worst-case discharge base rate on this path', _fmt(r.wcdRate.q, 0) + ' ' + _esc(r.wcdRate.unit || '')) : ''));
         G.calcWellKill();
     }
-    function _dkUnpull() { DK.pulled = null; var m = _byId('wk_dk_pullmsg'); if (m) m.innerHTML = ''; G.calcWellKill(); }
+    function _dkUnpull() {
+        var had = !!_str('wk_dk_src') || !!DK.pulled, m = _byId('wk_dk_pullmsg');
+        DK.pulled = null; _dkKeep(null);
+        if (m) m.innerHTML = had ? '<div style="font-size:12px;color:var(--text2)">Manual conduit: ' + _esc(_canon(function () { return _dkSizes(_dkInput(null).input.path); })) + '. The depths and the pressure stay as they were taken.</div>' : '';
+        G.calcWellKill();
+    }
     function _dkHtml() {
         var ph = ' placeholder="blank = from above"';
         return '<div class="card rp-skip" id="wk_dkcard"><div class="card-title">Dynamic Kill</div>' +
@@ -948,7 +972,7 @@
             _fg('wk_dk_hhp', 'Pump hydraulic power limit, optional (hp)', '', ' min="0"') +
             '<div class="fg-item"><label for="wk_dk_gppg">' + _gppgLabel() + '</label><input type="text" id="wk_dk_gppg" value="" placeholder="9 9.5 10"></div>' +
             '<div class="fg-item"><label for="wk_dk_ggpm">' + _ggpmLabel() + '</label><input type="text" id="wk_dk_ggpm" value="" placeholder="300 600 900"></div>' +
-            '<div class="rp-skip" style="display:none" aria-hidden="true"><input type="text" id="wk_dk_lsys" tabindex="-1" autocomplete="off" value="' + _sysNow() + '"></div>' +
+            '<div class="rp-skip" style="display:none" aria-hidden="true"><input type="text" id="wk_dk_lsys" tabindex="-1" autocomplete="off" value="' + _sysNow() + '"><input type="text" id="wk_dk_src" tabindex="-1" autocomplete="off" value=""></div>' +
             _sel('wk_dk_wpath', 'Well Performance path to take', [{ v: 'auto', t: 'Highest P10 of the last run (else tubing)' }, { v: 'tubing', t: 'Tubing' }, { v: 'annulus', t: 'Annulus' }, { v: 'openhole', t: 'Open hole' }], 'auto') +
             '</div><div class="btn-row"><button class="btn btn-secondary" id="wk_dk_pull" type="button">Take the Well Performance worst case</button>' +
             '<button class="btn btn-secondary" id="wk_dk_unpull" type="button">Use the manual conduit</button>' +
@@ -958,7 +982,7 @@
 
     function render(body) {
         if (!body) return;
-        DK.pulled = null;                        // 5.3/L2: a pulled path is never kept across a render (a revisit, a well switch, a project open)
+        DK.pulled = null;                        // 5.3/L2: a pulled path is never kept across a render (a revisit, a well switch, a project open); its record is (6.2), and refuses
         var t = _byId('pgTitle'), s = _byId('pgSub');
         if (t) t.textContent = TITLE;
         if (s) s.textContent = SUB;

@@ -173,11 +173,14 @@ module.exports = [
       assert.ok(W.WTS_state.wkdyn.result.ok && W.WTS_state.wkdyn.result.minRate, 'kill rate on the pulled path: ' + JSON.stringify(W.WTS_state.wkdyn.result.errors));
       app.click('wk_dk_unpull'); app.flush(10);
       assert.ok(!W.WTS_state.wkdyn.pulled, 'manual conduit again');
-      // a pulled path never survives a re-render (revisit / well switch / project open): the manual conduit is used again
+      // a pulled path never survives a re-render (revisit / well switch / project open). 6.2 (docs/V62-PLAN.md 6.1, pin changed on purpose): no kill rate until it is
+      // taken again or the manual conduit is chosen; before, the manual conduit was used without a word
       app.click('wk_dk_pull'); app.flush(10);
       assert.ok(W.WTS_state.wkdyn.pulled, 'pulled again');
       openPage(app); app.flush(50); W.calcWellKill(); app.flush(10);
-      assert.ok(!W.WTS_state.wkdyn.pulled && !W.WTS_state.wkdyn.input.path.segments, 'after a re-render the manual conduit is used');
+      assert.ok(!W.WTS_state.wkdyn.pulled && !W.WTS_state.wkdyn.input.path.segments, 'after a re-render the path is gone');
+      assert.ok(W.WTS_state.wkdyn.result.ok === false && !W.WTS_state.wkdyn.result.minRate && /is not kept: take it again, or use the manual conduit/.test(app.el('wk_dkres').textContent), 'and no kill rate is shown');
+      app.click('wk_dk_unpull'); app.flush(10); assert.ok(W.WTS_state.wkdyn.result.ok && !W.WTS_state.wkdyn.input.path.segments, 'the manual conduit on request');
       // methods register: the bullhead rheology row and the dynamic kill row, provisional, no register warning about them
       const reg = W.WTS_methods.list().filter((e) => e.key === 'wk.bullhead.rheology' || e.key === 'wk.dynamic.killfluidonly');
       assert.strictEqual(reg.length, 2); assert.ok(reg.every((e) => e.status === 'provisional' && e.isDefault === false));
