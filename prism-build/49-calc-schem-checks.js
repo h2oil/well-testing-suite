@@ -1554,6 +1554,13 @@
             if (v && _isObj(v.rec) && Array.isArray(v.rec.strings)) out = v.rec.strings;
             (v && Array.isArray(v.warnings) ? v.warnings : []).forEach(function (x) { said.push(_clip('Well model: ' + (x.msg || x.text || x.code))); });
         }
+        // the perforations are not sent: the ones of the well model are named when they are not those that are drawn open (6.1)
+        var pw = _wpWell(o.wp), po = (Array.isArray(M.perfs) ? M.perfs : []).filter(function (p) { return p && p.status === 'open' && _fin(p.top_ft) && _fin(p.bot_ft); });
+        if (pw && po.length) {
+            var pt = Math.min.apply(null, po.map(function (p) { return p.top_ft; })), pb = Math.max.apply(null, po.map(function (p) { return p.bot_ft; }));
+            if ((_fin(pw.perfTopMd) && Math.abs(pw.perfTopMd - pt) > 1) || (_fin(pw.perfBotMd) && Math.abs(pw.perfBotMd - pb) > 1))
+                said.push('Perforations are not sent: open ones are drawn from ' + _dep(F, pt) + ' to ' + _dep(F, pb) + ', the Well Performance model has ' + (_fin(pw.perfTopMd) ? _dep(F, pw.perfTopMd) : 'no top') + ' to ' + (_fin(pw.perfBotMd) ? _dep(F, pw.perfBotMd) : 'no bottom') + '. Set them on Well Performance step \u2462.');
+        }
         if (!out.length) return _fail('NO_STRING', 'There is no string with an OD and an ID to send.');
         return { ok: true, patch: { strings: out }, said: said.map(_clip) };
     }

@@ -4,6 +4,7 @@
 //   ST2  a path that does not reach the wellhead is a refusal, not ok:true; the size that decides it, when it is missing, too
 //   ST3  every example and fixture model without a join: patch, texts and refusals of the frozen 6.0 hand-off, byte for byte; a dual well
 //   ST4  a velocity string inside an upper completion that stands in a lower one; both sizes keep their roughness
+//   ST5  the perforations of the well model are named when they are not the open ones that are drawn (item 2.4)
 'use strict';
 
 const fs = require('fs'), path = require('path');
@@ -52,5 +53,12 @@ module.exports = [
     assert.ok(V.ok, JSON.stringify(V.error)); const x = plain(S.wp.exportTo(V.M)); assert.ok(x.ok, JSON.stringify(x)); const t = x.patch.strings.filter((s) => s.kind === 'tubing'); assert.deepStrictEqual(t.filter((s) => !s.inner).map((s) => [s.topMd, s.botMd]), [[0, 7005], [7005, 7600]]); assert.deepStrictEqual(t.filter((s) => s.inner).map((s) => [s.topMd, s.botMd, s.id]), [[330, 6000, 1.61]]); assert.strictEqual(plain(W.innerTubing(x.patch.strings)).length, 1);
     assert.ok(x.said.some((s) => /^Upper stands/.test(s)) && x.said.some((s) => /^The flow is up/.test(s)));
     const r = plain(S.wp.exportTo(M, { wp: { well: { strings: [{ kind: 'tubing', od: 3.5, id: 2.992, topMd: 0, botMd: 7000, rough: 0.0006 }, { kind: 'tubing', od: 4.5, id: 3.958, topMd: 7000, botMd: 7600, rough: 0.0018 }] } } })); assert.deepStrictEqual(r.patch.strings.map((s) => s.rough), [0.0006, 0.0018]);
+  } },
+  { name: 'ST5 perforations that differ by more than 1 ft are said with both depths; nothing of them is sent', wp: WP, opts: false, run(app, assert) {
+    const E = B.load(), S = E.S, A = plain(E.L.SAMPLES.a1.build()); A.perfs = [{ id: 'p1', name: '', top_ft: 9850, bot_ft: 9900, status: 'open' }, { id: 'p2', name: '', top_ft: 9920, bot_ft: 9950, status: 'open' }, { id: 'p3', name: '', top_ft: 9000, bot_ft: 9010, status: 'squeezed' }, { id: 'p4', name: '', top_ft: 9970, bot_ft: 9990, status: 'planned' }];
+    const x = (well, M) => plain(S.wp.exportTo(M || A, { wp: { well } })), P = (r) => r.said.filter((t) => /erforation/.test(t)), base = JSON.stringify(plain(S.wp.exportTo(A)).patch);
+    [[9850, 9950], [9851, 9949], [null, null], [9850, null], [undefined, undefined]].forEach(([a, b]) => assert.deepStrictEqual(P(x({ perfTopMd: a, perfBotMd: b })), [], a + ' ' + b));
+    const r = x({ perfTopMd: 8500, perfBotMd: 8600 }); assert.deepStrictEqual(P(r), ['Perforations are not sent: open ones are drawn from 9,850.00 ft to 9,950.00 ft, the Well Performance model has 8,500.00 ft to 8,600.00 ft. Set them on Well Performance step \u2462.']); assert.strictEqual(JSON.stringify(r.patch), base); assert.deepStrictEqual(Object.keys(r.patch), ['strings']);
+    assert.strictEqual(P(x({ perfTopMd: 9851.1, perfBotMd: 9950 })).length, 1); assert.ok(/no top to 8,600\.00 ft/.test(P(x({ perfTopMd: null, perfBotMd: 8600 }))[0])); assert.deepStrictEqual(P(x({ perfTopMd: 1, perfBotMd: 2 }, Object.assign({}, A, { perfs: [] }))), []); assert.deepStrictEqual(P(plain(S.wp.exportTo(A))), []);
   } },
 ];
