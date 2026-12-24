@@ -919,7 +919,8 @@
         info.headline = lf ? (interpHeadline(s.interp) || localHeadline(lf)) : '';
 
         // ── Warnings ──
-        var W = info.warnings;
+        var W = info.warnings, pend = typeof G.PRiSM_importPending === 'function' ? G.PRiSM_importPending() : '';
+        if (pend) W.push({ id: 'unitpick', level: 'bad', action: null, text: pend });
         // 5.0 (audit prism-19): a build-up / fall-off measured from its own shut-in reference (pwf0 or the t ≤ 0 row) does not need p_i
         // (p* is computed), so a defaulted p_i is not reported there
         var prs0 = (ad && ad.ok && ad.pRefSource) || (lf && lf.pRefSource);
@@ -1679,8 +1680,10 @@
     }
 
     function PRiSM_analyse(opts) {
+        // a file that waits for its unit: the record of before is not interpreted in its place (review of 6.1, GUI61-1)
+        var pend = typeof G.PRiSM_importPending === 'function' ? G.PRiSM_importPending() : '';
         var ext = curModeExt();
-        if (ext && typeof ext.analyse === 'function') {
+        if (!pend && ext && typeof ext.analyse === 'function') {
             var r;
             try { r = ext.analyse(opts || {}); } catch (e) { return Promise.reject(e); }
             return (r && typeof r.then === 'function') ? r : Promise.resolve(r);
@@ -1700,6 +1703,7 @@
 
         _analyseRun = yieldTick().then(function () {
             ui.step('data', 'run');
+            if (pend) throw stop(pend + ' Pick the unit, or load other data.');
             var ds = G.PRiSM_dataset;
             if (!ds || !isArr(ds.t) || !ds.t.length) throw stop('No data loaded — load a file or the demo data on step ①.');
             well = getWell(ds);

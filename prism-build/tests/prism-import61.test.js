@@ -53,7 +53,7 @@ module.exports = [
       pick(app, 'prism_mapcol_2', ''); app.el('prism_map_apply').onclick(); app.flush(10); assert.ok(W.PRiSM_dataset !== d0 && W.PRiSM_dataset.q === null, msg(app));
       // a name keeps the mark of the load; a word that is no unit does not block
       const N = txt('time (h),BHP (kg/cm2),Rate (oil)', [100, 5]); near(assert, load(app, N).p[0], 1422.334, 0.001, 'Rate (oil) loads');
-      ['named', undefined].forEach((name) => near(assert, W.PRiSM_datasetFromText(N, app.toWin({ name, source: 'restored' })).p[0], 1422.334, 0.001, 'after a reload, name ' + name));
+      ['named', undefined].forEach((name) => near(assert, W.PRiSM_datasetFromText(app.el('prism_data_paste').value, app.toWin({ name, source: 'restored' })).p[0], 1422.334, 0.001, 'after a reload, name ' + name));
       // a unit box of its own for a channel without one
       W.PRiSM_dataset = d0; load(app, txt('time (h),BHP (psia),pressure_surf (foo)', [1000, 50])); assert.strictEqual(W.PRiSM_dataset, d0);
       pick(app, 'prism_unit_pressure_surf', 'psig'); near(assert, W.PRiSM_dataset.pSurf[0], 64.696, 1e-9, 'surface pressure');
@@ -85,9 +85,8 @@ module.exports = [
       assert.ok(/The heading says kg\/cm²\(a\), the data is read as psia, as stored/.test(app.el('prism_unit_msg').textContent), app.el('prism_unit_msg').textContent);
       // a mapping saved by 6.0 (every unit is in it)
       const st = JSON.parse(JSON.stringify({ v: 2, mapping: ['time', 'pressure'], units: { time: 'h', pressure: 'psi', rate: 'bbl/d', rate_g: 'Mscf/d' }, ratePhase: 'auto', cleanup: {} }));
-      load(app, T); const key = Object.keys(app.win.localStorage).concat(Array.from({ length: W.localStorage.length }, (_, i) => W.localStorage.key(i))).find((k) => /^wts_prism_mapping_/.test(k));
-      app.el('prism_map_apply').onclick(); app.flush(10);
-      const k2 = key || Array.from({ length: W.localStorage.length }, (_, i) => W.localStorage.key(i)).find((k) => /^wts_prism_mapping_/.test(k));
+      load(app, T); app.el('prism_map_apply').onclick(); app.flush(10);      // the other mapping is that of the converted copy (PI7)
+      const k2 = Array.from({ length: W.localStorage.length }, (_, i) => W.localStorage.key(i)).find((k) => /^wts_prism_mapping_/.test(k) && JSON.parse(W.localStorage.getItem(k)).units.pressure === 'kg/cm2');
       W.localStorage.setItem(k2, JSON.stringify(st));
       assert.strictEqual(load(app, T).p[0], 100, 'saved mapping of 6.0'); assert.ok(/as stored/.test(app.el('prism_unit_msg').textContent));
       app.el('prism_data_demo').onclick(); app.flush(50);
@@ -135,6 +134,43 @@ module.exports = [
       assert.ok(/The time unit could not be read/.test(app.el('prism_unit_msg').textContent), 'hours are assumed and said');
       app.el('prism_data_demo').onclick(); app.flush(50); assert.ok(!/gives no unit/.test(app.el('prism_unit_msg').textContent), 'the demo says nothing new');
       assert.strictEqual(app.errors.length, 0, app.errors.map((x) => x.message).join('; '));
+    },
+  },
+  {
+    name: 'PI7 a unit that 6.0 does not read the same way: the kept text holds the converted numbers, and a reading as 6.0 does it gives the same record (review of 6.1, C60-1)',
+    wp: WP,
+    run(app, assert) {
+      const W = app.win; openData(app); const box = () => app.el('prism_data_paste').value, L = (x) => (x ? Array.from(x) : null);
+      // a text without the mark of 6.1 is read with the units of 6.0 and what is saved for its headings
+      const as60 = () => { const n = app.storage.getItem('wts_prism_units'); app.storage.removeItem('wts_prism_units'); const d = W.PRiSM_datasetFromText(box(), app.toWin({ source: 'restored' })); if (n) app.storage.setItem('wts_prism_units', n); return d; };
+      const near9 = (a, b, m) => { assert.strictEqual(a && a.length, b && b.length, m); (a || []).forEach((x, i) => assert.ok(Math.abs(x - b[i]) < 1e-6, m + ' ' + x + ' ' + b[i])); };
+      const T = [txt('time (h),BHP (kg/cm2)', [100]), txt('time (h),BHP (kPa(g)),Oil (m3/h),temp (K)', [20000, 20, 350]), txt('time (min),BHP (mbar(g)),pressure_surf (psig),Gas rate (10³ m³/d)', [100, 50, 20]), txt('P_kg_cm2,time (h)', [3]),
+        'Date;BHP (kg/cm2)\n01/02/2026 10:00:00;100,5\n01/02/2026 11:30:00;99,5\n01/02/2026 12:00:10;99\n'];
+      T.forEach((t) => {
+        openData(app); const d = load(app, t); assert.ok(d, t + msg(app)); const p = [L(d.t), L(d.p), L(d.q), L(d.T), L(d.pSurf)]; assert.notStrictEqual(box(), t, 'the text was converted'); assert.ok(/converted numbers/.test(msg(app)), msg(app));
+        const o = as60(); assert.ok(o, box()); near9(L(o.t), p[0], 't'); near9(L(o.p), p[1], 'p'); near9(L(o.q), p[2], 'q'); near9(L(o.T), p[3], 'T'); near9(L(o.pSurf), p[4], 'pSurf'); assert.strictEqual(o.rateUnit, d.rateUnit);
+      });
+      // picked by hand for an unknown heading, and read as gauge on a press
+      openData(app); load(app, txt('time (h),BHP (furlong)', [100])); pick(app, 'prism_unit_pressure', 'kg/cm2'); near(assert, W.PRiSM_dataset.p[0], 1422.334, 0.001, 'picked'); near(assert, as60().p[0], 1422.334, 0.001, 'in 6.0');
+      openData(app); load(app, txt('time (h),WHP (kg/cm2)', [100])); app.click('prism_unit_gauge'); app.flush(20); near(assert, W.PRiSM_dataset.p[0], 1437.030, 0.001, 'gauge'); near(assert, as60().p[0], 1437.030, 0.001, 'gauge in 6.0');
+      // what 6.0 reads the same way stays as typed
+      [txt('time (h),WHP (bar)', [100]), txt('time (h),BHP (psig),Oil (bbl/d)', [1000, 5]), txt('a,b', [1000])].forEach((t) => { openData(app); load(app, t); assert.strictEqual(box(), t); assert.ok(!/converted/.test(msg(app))); });
+      assert.strictEqual(app.errors.length, 0, app.errors.map((x) => x.message).join('; '));
+    },
+  },
+  {
+    name: 'PI8 while a file waits for its unit, Analyse does not interpret the record of before; the page, the rail and the unit line say so (review of 6.1, GUI61-1, GUI61-2)',
+    wp: WP,
+    async run(app, assert) {
+      const W = app.win; openData(app); const lines = (h, f) => 'Time (h),' + h + '\n' + Array.from({ length: 30 }, (_, i) => (0.1 * (i + 1)).toFixed(1) + ',' + f(0.1 * (i + 1))).join('\n') + '\n';
+      const d0 = load(app, lines('Pressure (psia)', (t) => (3000 + 10 * Math.log(t)).toFixed(3))); assert.ok(d0); load(app, lines('Pressure (furlong)', (t) => (100 + 0.5 * Math.log(t)).toFixed(3)));
+      assert.strictEqual(W.PRiSM_dataset, d0); assert.ok(/record in use is still the one before, "Pasted data"/.test(msg(app)), msg(app)); assert.ok(/Pressure: unit not picked/.test(app.el('prism_unit_msg').textContent) && !/Pressure: psi/.test(app.el('prism_unit_msg').textContent), app.el('prism_unit_msg').textContent);
+      assert.ok(/waits for its unit/.test(app.el('prism_rail').textContent), app.el('prism_rail').textContent.slice(0, 300));
+      const go = async () => { let r = null; const p = W.PRiSM_analyse(app.toWin({ engine: 'fallback' })).then((x) => { r = x; }, (e) => { r = { ok: false, error: e.message }; }); for (let i = 0; i < 400 && !r; i++) { app.flush(50); await Promise.resolve(); } await p; return r; };
+      const r = await go(); assert.ok(!r.ok && /waits for its unit/.test(r.error), JSON.stringify(r && r.error)); assert.ok(!W.PRiSM_getLastFit());
+      pick(app, 'prism_unit_pressure', 'bar'); assert.strictEqual(W.PRiSM_importPending(), ''); assert.notStrictEqual(W.PRiSM_dataset, d0); assert.ok(!/waits for its unit/.test(app.el('prism_rail').textContent));
+      // another record that becomes active in the meantime is not held
+      load(app, lines('Pressure (cubit)', () => 5)); assert.ok(/waits/.test(W.PRiSM_importPending())); W.PRiSM_commitDataset(app.toWin({ t: [1, 2, 3], p: [1, 2, 3], q: null, name: 'Other' }), app.toWin({ source: 'file' })); assert.strictEqual(W.PRiSM_importPending(), '');
     },
   },
 ];

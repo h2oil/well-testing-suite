@@ -869,7 +869,7 @@
         return '<span style="color:var(--yellow);">' + _askKeys(st).map(function (k) {
             var x = st.unknown[k];
             return 'The heading "' + _escapeHTML(String(x.hd).slice(0, 40)) + '" gives no unit that is known here ("' + _escapeHTML(String(x.text).slice(0, 24)) + '").';
-        }).join(' ') + ' Pick ' + _askKeys(st).map(function (k) { return UNIT_KEYS[k][2]; }).join(', ') + ' under Units: the data is used after that. If the unit is not in the list, convert the column first or set it to ignore.</span>';
+        }).join(' ') + (W.PRiSM_importPending && W.PRiSM_importPending() && st.askOver.ds ? ' The record in use is still the one before, "' + _escapeHTML(String(st.askOver.ds.name || 'loaded data').slice(0, 60)) + '".' : '') + ' Pick ' + _askKeys(st).map(function (k) { return UNIT_KEYS[k][2]; }).join(', ') + ' under Units: the data is used after that. If the unit is not in the list, convert the column first or set it to ignore.</span>';
     }
 
     // FNV-1a 32-bit.
@@ -1634,8 +1634,10 @@
         _paintAll();
         if (_askKeys(st).length) {      // 6.1: nothing becomes the active dataset before the unit is known
             st.lastApplied = null; st.sheetOpen = st.source === 'workbook';
+            st.askOver = { ds: W.PRiSM_dataset || null };
             _renderPreview();
             _setMsg(_askHTML(st));
+            if (typeof W.PRiSM_renderRail === 'function') { try { W.PRiSM_renderRail(); } catch (e) { /* ignore */ } }
             return null;
         }
         var ds = _buildDataset(true);
@@ -1649,14 +1651,75 @@
         _commit(ds, source);
         // A workbook sheet is kept as canonical CSV text so a reload restores it.
         if (source === 'file' && st.source === 'workbook') _keepSheet(st, ds);
+        else if (source !== 'sample') _keepCanonical(st, ds);
         _renderPreview();
         _renderRateOnlyBanner(ds);
         var ncols = st.rawRows[0] ? st.rawRows[0].length : 0;
         _setMsg('<span style="color:var(--green);">Parsed ' + st.rawRows.length + ' rows (' + ncols + ' cols). '
             + 'Dataset active: ' + ds.t.length + ' points' + (ds.p ? '' : ' (rates only)') + '.</span>'
-            + (st.errors && st.errors.length ? ' <span style="color:var(--yellow);">' + st.errors.length + ' rows skipped.</span>' : ''));
+            + (st.errors && st.errors.length ? ' <span style="color:var(--yellow);">' + st.errors.length + ' rows skipped.</span>' : '') + _keptHTML(st));
         return ds;
     }
+
+    // ── a record that release 6.0 would read in another unit (review of 6.1, C60-1) ──
+    // 6.0 reads the text again after a reload: a unit it does not know counts as psia (or bbl/d, Mscf/d, °F) there. The text that is kept therefore holds the
+    // converted numbers, with a heading that both releases read the same way; every column stays. It is written only when a second reading gives the same record.
+    var NEW61 = { pressure: { kPag: 1, MPag: 1, 'kg/cm2': 1, 'kg/cm2g': 1, mbar: 1, mbarg: 1 }, liquidRate: { 'm3/h': 1 }, gasRate: { 'm3/h': 1, 'e3m3/d': 1 }, temperature: { K: 1, R: 1 }, time: {} };
+    var CANON = { time: ['h', 'h', 'Time'], pressure: ['psi', 'psia', 'Pressure'], liquidRate: ['bbl/d', 'bbl/d', 'Rate'], gasRate: ['Mscf/d', 'Mscf/d', 'Gas rate'], temperature: ['F', 'F', 'Temperature'] };
+    var ROLE_HEAD = { pressure: 'Pressure', pressure_surf: 'Surface pressure', pressure_ann: 'Annulus pressure', rate_o: 'Oil rate', rate_w: 'Water rate', rate_g: 'Gas rate', rate_fb: 'Flowback rate', temp: 'Temperature', time: 'Time' };
+    function _roleKey(st, role, gas) { return role === 'rate_o' || role === 'rate_w' ? 'rate' : role === 'rate' ? (gas ? 'rate_g' : 'rate') : role; }
+    // the unit of a key as _buildDataset takes it: the surface and annulus pressure and the flowback rate follow the main one
+    function _effUnit(units, k) { return units[k] || (k === 'pressure_surf' || k === 'pressure_ann' ? units.pressure : k === 'rate_fb' ? units.rate : k === 'temp' ? 'F' : DEFAULT_UNITS[k]); }
+    function _unitRow(k, v) { var L = UNIT_KEYS[k][0]; return L.filter(function (u) { return u.v === v; })[0] || L[0]; }
+    function _keepCanonical(st, ds) {
+        st.keptNote = null;
+        try {
+            if (st.source !== 'paste' || !st.rawRows || !st.mapping || !ds) return;
+            var saved = _loadShapeSettings(st.hash), i60 = PRiSM_inferColumnUnits(st.headers, st.mapping, st.dateCols), u60 = Object.assign({}, DEFAULT_UNITS, i60.units, (saved && saved.units) || {}), differs = !!i60.genericIsGas !== !!st.genericIsGas, from = [];
+            var cols = st.rawRows[0].map(function (_, c) {
+                var role = st.mapping[c] || (c === 0 && st.mapping.indexOf('time') === -1 ? 'time' : c === 1 && ds.p && st.mapping.indexOf('pressure') === -1 ? 'pressure' : ''), k = _roleKey(st, role, st.genericIsGas);
+                if (!role || !UNIT_KEYS[k]) return { role: role };
+                if (role === 'time' && st.units.time === 'date') return { role: role, date: true };
+                var u = _unitRow(k, _effUnit(st.units, k)), k6 = _roleKey(st, role, i60.genericIsGas), v6 = _effUnit(u60, k6), fam = UNIT_KEYS[k][1], six = NEW61[fam][v6] ? UNIT_KEYS[k6][0][0] : _unitRow(k6, v6);
+                if (u.factor !== six.factor || (u.offset || 0) !== (six.offset || 0)) { differs = true; from.push(u.label); }
+                return { role: role, f: u.factor, o: u.offset || 0, fam: fam };
+            });
+            if (!differs) return;
+            var names = {}, heads = cols.map(function (x, c) {
+                var h = x.date ? 'Date' : x.fam ? (x.role === 'rate' ? CANON[x.fam][2] : ROLE_HEAD[x.role]) + ' converted (' + CANON[x.fam][1] + ')' : String((st.headers && st.headers[c]) || 'Column ' + (c + 1)).replace(/[\t\r\n"]+/g, ' ').trim();
+                while (names[h.toLowerCase()]) h = h.replace(/( \d+)?( \([^)]*\))?$/, function (m, n, u) { return ' ' + ((+n || 1) + 1) + (u || ''); });
+                names[h.toLowerCase()] = 1; return h;
+            });
+            var lines = [heads.join('\t')].concat(st.rawRows.map(function (r) {
+                return r.map(function (v, c) {
+                    var x = cols[c]; if (typeof v !== 'number' || !isFinite(v)) return '';
+                    if (st.dateCols && st.dateCols[c]) return new Date(v).toISOString().replace('T', ' ').replace('Z', '');
+                    return String(x.fam ? v * x.f + x.o : v);
+                }).join('\t');
+            }));
+            var text = lines.join('\n'), units = Object.assign({}, st.units), old = Object.assign({}, st);
+            cols.forEach(function (x) { if (x.fam) units[_roleKey(st, x.role, st.genericIsGas)] = CANON[x.fam][0]; });
+            var hash = _headerHash(heads, heads.length), set = { hash: hash, mapping: cols.map(function (x, c) { return x.role || st.mapping[c] || ''; }), units: units, ratePhase: st.ratePhase, cleanup: st.cleanup };
+            _saveShapeSettings(set);
+            // the second reading, as 6.0 does it
+            var again = null;
+            try { if (_adoptText(text, false)) again = _buildDataset(true, true); } finally { Object.keys(st).forEach(function (k) { if (!(k in old)) delete st[k]; }); Object.assign(st, old); }
+            var same = function (a, b) { return (!a && !b) || (!!a && !!b && a.length === b.length && Array.prototype.every.call(a, function (v, i) { return v === b[i] || (v !== v && b[i] !== b[i]) || (v == null && b[i] !== b[i]) || Math.abs(v - b[i]) <= 1e-9 * Math.max(1, Math.abs(v)); })); };
+            if (!again || !['t', 'p', 'q', 'pSurf', 'pAnn', 'T', 'qFB', 'period'].concat(Object.keys(EXTRA_CHANNELS).map(function (k) { return EXTRA_CHANNELS[k]; })).every(function (f) { return same(ds[f], again[f]); }) || again.rateUnit !== ds.rateUnit) { st.keptNote = 'Release 6.0 and older read this record in other units: open it only in this release.'; return; }
+            var ta = _byId('prism_data_paste');
+            if (ta) { ta.value = text; _save('prism', ['prism_data_paste']); } else _persistText(text);
+            if (st.fileName) _rememberName(text, st.fileName);
+            _markFresh(text);
+            st.keptNote = 'The box now holds the converted numbers (from ' + from.filter(function (x, i) { return from.indexOf(x) === i; }).join(', ') + '), so that older releases read the same data.';
+        } catch (e) { try { if (typeof console !== 'undefined' && console.warn) console.warn('[PRiSM] converted copy not written', e); } catch (e2) { /* ignore */ } }
+    }
+    function _keptHTML(st) { var n = st.keptNote; return n ? ' <span style="color:var(--text2);">' + _escapeHTML(n) + '</span>' : ''; }
+    // the reason while a loaded file waits for its unit and the record of before is still the active one, else ''
+    W.PRiSM_importPending = function PRiSM_importPending() {
+        var st = _getState();
+        if (!_askKeys(st).length || !st.askOver || st.askOver.ds !== (W.PRiSM_dataset || null)) return '';
+        return 'The file loaded last waits for its unit (step \u2460, Units)' + (st.askOver.ds ? ': the record still in use is the one before, "' + String(st.askOver.ds.name || 'loaded data').slice(0, 60) + '", ' + (st.askOver.ds.t || []).length + ' points.' : '.');
+    };
 
     function _keepSheet(st, ds) {
         var csv = _datasetToCSV(ds);
@@ -1696,9 +1759,10 @@
         ds.source = st.fileName ? 'file' : 'paste';
         _commit(ds, ds.source);
         if (st.sheetOpen && st.source === 'workbook') _keepSheet(st, ds);
+        else _keepCanonical(st, ds);
         _renderPreview();
         _renderRateOnlyBanner(ds);
-        _setMsg('<span style="color:var(--green);">Dataset of ' + ds.t.length + ' points active.</span>');
+        _setMsg('<span style="color:var(--green);">Dataset of ' + ds.t.length + ' points active.</span>' + _keptHTML(st));
         return ds;
     };
 
@@ -1824,7 +1888,7 @@
     function _recommit(note) {
         var ds = W.PRiSM_doUseData();
         if (ds && note) {
-            _setMsg('<span style="color:var(--green);">' + _escapeHTML(note) + ' Dataset active: ' + ds.t.length + ' points.</span>');
+            _setMsg('<span style="color:var(--green);">' + _escapeHTML(note) + ' Dataset active: ' + ds.t.length + ' points.</span>' + _keptHTML(_getState()));
         }
         return ds;
     }
@@ -1900,12 +1964,13 @@
         if (!msg) return;
         var u = TIME_UNITS.find(function (x) { return x.v === st.units.time; });
         var tLabel = u ? u.label : st.units.time;
-        var parts = [];
+        var parts = [], open = function (k) { return !!(st.unknown && st.unknown[k]); };
         if (st.units.time === 'date') parts.push('Time: date/time stamps → hours from the first stamp');
+        else if (open('time')) parts.push('Time: unit not picked');
         else parts.push('Time: ' + tLabel + ' → hours' + (st.unitSource.time === 'header' ? ' (from the header)' : ''));
-        parts.push('Pressure: ' + st.units.pressure + ' → psia');
-        parts.push('Liquid: ' + st.units.rate + ' → STB/d');
-        parts.push('Gas: ' + st.units.rate_g + ' → Mscf/d');
+        parts.push(open('pressure') ? 'Pressure: unit not picked' : 'Pressure: ' + st.units.pressure + ' → psia');
+        parts.push(open('rate') ? 'Liquid: unit not picked' : 'Liquid: ' + st.units.rate + ' → STB/d');
+        parts.push(open('rate_g') ? 'Gas: unit not picked' : 'Gas: ' + st.units.rate_g + ' → Mscf/d');
         var html = _escapeHTML(parts.join(' · '));
         var mapsTime = (st.mapping || []).indexOf('time') !== -1;
         if (mapsTime && !st.unitSource.time && st.units.time === 'h') {
