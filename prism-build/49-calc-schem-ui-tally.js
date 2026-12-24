@@ -778,10 +778,14 @@
         // a bottom column that is only called "depth" can be the depth of the top as well
         var bc = X.R.columns.filter(function (c) { return c.key === 'bot'; })[0], loose = !!bc && !/\b(?:bottom|btm|base|to|bot)\b/i.test(bc.src || '');
         rows.forEach(function (y) { if (!y.skip && y.r.name) nLines[_low(y.r.name)] = (nLines[_low(y.r.name)] || 0) + 1; });
+        // a line that names its kind in other words than any row ("Packer" where the rows are called Production packer). While the table has one, a name that
+        // several rows share says no more than the kind does: those lines are matched together, by their order (review of 6.1, TYPED3-1)
+        var word = _bag(), asKind = function (y) { return !!y.r.kind && !named(_low(y.r.name)).length; };
+        rows.forEach(function (y) { if (!y.skip && asKind(y)) word[y.r.kind] = 1; });
         rows.forEach(function (y) {
             if (y.skip) return;
             y.kindWhy = false;
-            var n = _low(y.r.name), has = n ? named(n).length : 0, k = has && (has >= nLines[n] || !y.r.kind) ? 'n:' + n : 'k:' + (y.r.kind || '');
+            var n = _low(y.r.name), has = n ? named(n).length : 0, k = has && (has >= nLines[n] || !y.r.kind) && !(has > 1 && y.r.kind && word[y.r.kind]) ? 'n:' + n : 'k:' + (y.r.kind || '');
             if (!byKey[k]) groups.push(byKey[k] = { name: k.charAt(0) === 'n' ? n : null, kind: y.r.kind, Y: [] });
             byKey[k].Y.push(y);
         });
@@ -812,7 +816,7 @@
                 if ((g.Y.length === C.length && C[i] !== hit) || (one.length === 1 && len.length === 1 && len[0] !== hit)) cross.push(y);
             });
             // lines that are left out keep their place in the order: with them the table has one line for each row of the name, and no line has a depth or a length
-            var L = g.name ? rows.filter(function (y) { return _low(y.r.name) === g.name; }) : [], whole = L.length > g.Y.length && L.length === C.length && rest.length === g.Y.length && !g.Y.some(function (y) { return _fin(y.r.top_ft) || _fin(y.r.bot_ft) || !X.nolen && _fin(y.r.len_ft); });
+            var L = g.name ? rows.filter(function (y) { return _low(y.r.name) === g.name || (y.skip && !!g.kind && y.r.kind === g.kind && asKind(y)); }) : [], whole = L.length > g.Y.length && L.length === C.length && rest.length === g.Y.length && !g.Y.some(function (y) { return _fin(y.r.top_ft) || _fin(y.r.bot_ft) || !X.nolen && _fin(y.r.len_ft); });
             if (whole) C = C.filter(function (r, i) { return !L[i].skip; });
             var free = C.filter(function (r) { return !used[r.id]; }), more = rest.length > 0 && free.length > rest.length, got = [];
             rest.forEach(function (q, j) {

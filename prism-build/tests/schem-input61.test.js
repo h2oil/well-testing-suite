@@ -334,5 +334,33 @@ module.exports = [
     const q = paste(app, 'Item\tJoints\tLength (ft)\tOD (in)\tID (in)\nTubing\t38\t1185.6\t3.5\t2.992\nLanding nipple\t1\t2\t4\t2.8\nTubing\t9\t1185.6\t3.5\t2.992', 'new');
     assert.ok(q.doubts.some((d) => /9 joints in/.test(d)), q.doubts.join('\n')); press(app, q); press(app, q);
     assert.deepStrictEqual(plain(tub(P(app).model()).rows).map((r) => [r.len_ft, r.count || null]), [[1185.6, 38], [2, null], [1185.6, 9]]);
+  } },
+  { name: 'IN16 "Fill in numbers": two wordings of one kind go by their order; no table in the order of the string is called turned round (review of 6.1, TYPED3-1)', wp: WP, run(app, assert) {
+    const put = (rows) => { start(app); const M = plain(P(app).model()), t = tub(M); t.rows = []; let n = 0; rows.forEach(([kind, name, len, at]) => { n++; t.rows.push({ id: 'r' + (2 * n + 1), kind: 'tubing', name: 'Tubing', len_ft: at, od_in: 3.5, id_in: 2.992, wt_ppf: 9.3 }); t.rows.push({ id: 'r' + 2 * n, kind, name, len_ft: len }); }); P(app).load(app.win.WTS_schem.normalize(M).M, 'test'); P(app).view('tally'); app.flush(10); };
+    const PK = [['packer', 'Production packer', 6, 581], ['packer', 'Production packer', 6, 1121]], SL = [['sleeve', 'Sliding sleeve', 4, 821], ['packer', 'Production packer', 6, 718], ['sleeve', 'Sliding sleeve', 4, 979]], GL = [['spm', 'Gas lift mandrel', 8, 900], ['nipple', 'Landing nipple', 2, 300], ['spm', 'Gas lift mandrel', 8, 700]];
+    const sure = (rows, t, want) => { put(rows); const q = paste(app, t); assert.deepStrictEqual([q.off, q.doubts], [false, []], t + '\n' + q.doubts.join('\n') + q.text); press(app, q); assert.deepStrictEqual(serials(app), want, t); };
+    sure(PK, 'Item\tSerial no\nPacker\tA\nProduction packer\tB', { r2: 'A', r4: 'B' }); sure(PK, 'Item\tSerial no\nProduction packer\tA\nPacker\tB', { r2: 'A', r4: 'B' });
+    sure(SL, 'Item\tSerial no\nSSD\tA\nPacker\tK\nSliding sleeve\tB', { r2: 'A', r4: 'K', r6: 'B' }); sure(GL, 'Item\tSerial no\nGLM\tA\nLanding nipple\tN\nGas lift mandrel\tB', { r2: 'A', r4: 'N', r6: 'B' });
+    sure(SL, 'Item\tLength (ft)\tSerial no\nTubing\t821\t\nSSD\t4\tA\nTubing\t718\t\nPacker\t6\tK\nTubing\t979\t\nSliding sleeve\t4\tB', { r2: 'A', r4: 'K', r6: 'B' });
+    // from the bottom up it is still seen, with the right rows
+    put(SL); let q = paste(app, 'Item\tSerial no\nSliding sleeve\tB\nPacker\tK\nSSD\tA'); assert.deepStrictEqual(q.doubts.length, 0, 'the same kinds from both ends (17.2): ' + q.doubts.join('\n'));
+    put(GL.concat([['packer', 'Production packer', 6, 400]])); q = paste(app, 'Item\tSerial no\nPacker\tK\nGas lift mandrel\tB\nLanding nipple\tN\nGLM\tA'); assert.ok(q.doubts.length === 1 && /bottom up/.test(q.doubts[0]), q.doubts.join('\n')); press(app, q); press(app, q); assert.deepStrictEqual(serials(app), { r2: 'A', r4: 'N', r6: 'B', r8: 'K' });
+    // one line for two rows: the count names every wording; a row with a name of its own is found by it
+    put(PK.concat([['packer', 'Production packer', 6, 300]])); q = paste(app, 'Item\tSerial no\nPacker\tA\nProduction packer\tB'); assert.ok(q.doubts.length === 1 && /^3 production packers in the string, 2 in the table: row 2 gets SN A; row 4 gets SN B/.test(q.doubts[0]), q.doubts.join('\n'));
+    sure([['sleeve', 'Upper SSD', 4, 821], ['sleeve', 'Sliding sleeve', 4, 979]], 'Item\tSerial no\nSSD\tA\nSliding sleeve\tB', { r2: 'A', r4: 'B' });
+    // a line that is left out is never a reason to store without asking or on the wrong row
+    put(PK); q = paste(app, 'Item\tSerial no\nPacker\tA\nProduction packer\tB'); app.click(q.d.querySelector('[data-k^="p.skip"]') || q.d.querySelector('[data-act="ptskip"]')); app.flush(10); const Y = app.win.WTS_schem_ext.tally.test.pasteNow(); assert.deepStrictEqual([Y.rows[1].to.id, Y.doubts.length], ['r4', 0]);
+  } },
+  { name: 'IN17 a setting, a size or a serial number typed behind a name without a comma is asked, with the line to write; in quote marks it is the name (review of 6.1, TYPED3-2)', wp: WP, opts: false, run(app, assert) {
+    const E = eng(false, false), ask = (t, out, E1, m) => { const r = go(E1 || E, t, m); assert.ok(!r.ok && r.M2 === null, t + '\n' + said(r)); assert.ok(/the whole name/.test(said(r)), t + '\n' + said(r)); if (out) { assert.ok(said(r).includes(out), t + '\n offers ' + out + '\n' + said(r)); assert.ok(go(E1 || E, out, m).ok, out + '\n' + said(go(E1 || E, out, m))); } return said(r); };
+    const S1 = 'capillary string 3/8 x 0.049 in inside the tubing to 5000 ft, name ', L1 = 'capillary line 1/4 x 0.049 in to row 5, name ';
+    ask(S1 + 'DHCI valve 1500 psi', S1 + 'DHCI, valve 1500 psi'); ask(L1 + 'DHCI valve 1500 psi', L1 + 'DHCI, valve 1500 psi'); ask('capillary line to row 5, name INJ-02 opening pressure 294 bar'); ask(S1 + 'Cap 2 opening pressure 1500 psi'); ask(S1 + 'DHCI 1500 psi');
+    ask(S1 + 'DHCI id 0.245 in'); ask(S1 + 'Cap 2 inside diameter 0.277 in'); ask(S1 + 'DHCI wall 0.049 in'); ask(L1 + 'DHCI WT 0.049 in'); ask(L1 + 'DHCI id 0.152 in');
+    ask('XN nipple at 3000 ft, name XN-1 seal bore 2.75 in'); ask('landing nipple at 3000 ft, name NIP-1 id 2.75 in', 'landing nipple at 3000 ft, name NIP-1, id 2.75 in'); ask('landing nipple at 3000 ft, name NIP-1 inside diameter 2.75 in'); ask('landing nipple at 3000 ft, name NIP-1 serial S-81', 'landing nipple at 3000 ft, name NIP-1, serial S-81');
+    ask(S1 + 'DHCI valve 10000 kPa', null, eng(true, true), true);
+    // the name as such: in quote marks, and names of the field that hold no setting
+    let r = go(E, S1 + '"DHCI valve 1500 psi"'); assert.ok(r.ok, said(r)); assert.strictEqual(inj(r.M2)[0].name, 'DHCI valve 1500 psi');
+    ['Gas lift valve 2', 'Valve 3', 'XN-1', 'Seal bore 2', 'Cap 2'].forEach((n) => { const q = go(E, 'landing nipple at 3000 ft, name ' + n); assert.ok(q.ok, n + '\n' + said(q)); assert.ok(tub(q.M2).rows.some((x) => x.name === n), n); });
+    assert.ok(go(E, 'rename row 4 to Safety valve 5000 psi').ok, 'a new name is a name');
   } }
 ];

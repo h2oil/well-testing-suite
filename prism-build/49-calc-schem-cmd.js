@@ -183,6 +183,23 @@
         if (/\s(?:and|through|thru|until|till|between|below|above|under|depth|-)$/i.test(t) || /(?:^|\s)\d{3,}(?:[.,]\d+)*\s+(?:and|through|thru|until|till|down|top|base|bottom|-)(?:\s|$)/i.test(t)) return true;
         return /\s(?:at|to|from)\s/i.test(t) || (kind === 'layer' || kind === 'mark' ? /(?:^|\s)[-+\u2212]?\d[\d.,]*$/ : /(?:^|\s)[-+\u2212]?\d{3,}(?:[.,]\d+)*$/).test(t);
     }
+    // A setting, a size or a serial number that was typed behind a name without a comma belongs to a field of its own ("DHCI valve 1500 psi", "NIP-1 id 2.75 in",
+    // "NIP-1 serial S-81"): asked, never stored in the name (review of 6.1, TYPED3-2) → where that part starts in the name, or -1. "Gas lift valve 2" is a name
+    var _PU = '(?:psig?|psia|bar[ga]?|kpa|mpa)\\b', _NU = '[:=]?\\s*(?:of\\s+)?[.,]?\\d[\\d.,/\\-]*', _LU = '\\s*(?:mm|cm|in|inch|inches|"|\\u2033)(?=$|[\\s,;)])';
+    var NAME_VALUE = [new RegExp('(?:^|\\s)((?:with\\s+)?(?:(?:injection\\s+)?valve|opening pressure|set(?:ting)? pressure|opens|cracking pressure)(?:\\s+[a-z]+){0,3}\\s*' + _NU + '\\s*' + _PU + ')', 'i'),
+        new RegExp('(?:^|\\s)((?:i\\.?d\\.?|(?:in(?:side|ner)|internal) (?:diameter|dia\\.?|bore)|o\\.?d\\.?|(?:out(?:side|er)|external) (?:diameter|dia\\.?)|no-?go(?: bore)?|seal bore|wall(?: thickness)?|w\\.?t\\.?)\\s*' + _NU + '(?:' + _LU + '|$|(?=\\s)))', 'i'),
+        new RegExp('(?:^|\\s)((?:bore|drift)\\s*' + _NU + '(?:' + _LU + '))', 'i'), /(?:^|\s)((?:serial|s\/n|part)(?:\s+(?:no\.?|number))?\s*[:=]?\s*\S*\d)/i,
+        new RegExp('(?:^|\\s)(\\d[\\d.,/\\-]*' + _LU + '\\s*(?:i\\.?d\\.?|o\\.?d\\.?|wall|w\\.?t\\.?|seal bore|bore)(?=$|\\s))', 'i')], NAME_PSI = new RegExp('(?:^|\\s)(\\d[\\d.,]*\\s*' + _PU + ')', 'i');
+    function _nameValue(t, thin) {
+        var at = -1;
+        NAME_VALUE.concat(thin ? [NAME_PSI] : []).forEach(function (re) { var m = re.exec(t), n; if (!m) return; n = m.index + m[0].indexOf(m[1]); if (at < 0 || n < at) at = n; });
+        return at === 0 ? -1 : at;      // a name that is nothing but the value: "Seal bore 2" stays a name
+    }
+    function _nameValueErr(t, n, src, what, env) {
+        var s = _clean(src), at = s.toLowerCase().lastIndexOf(t.toLowerCase()), nm = t.slice(0, n).replace(/[\s,]+$/, ''), rest = t.slice(n), out, two = at < 0 ? '' : s.slice(0, at) + nm + ', ' + rest + s.slice(at + t.length), whole = at < 0 ? '' : s.slice(0, at) + '"' + t.replace(/"/g, '""') + '"' + s.slice(at + t.length), ok = function (l) { return !!l && l.length < 150 && !/[<>]/.test(l) && _reads(l, env); };
+        out = _err('AMBIGUOUS', 'Is ' + _q(t) + ' the whole name of the ' + what + '? ' + _q(rest) + ' looks like a value of its own.' + (ok(two) ? ' For the value write: ' + two + '.' : ' For the value put a comma in front of it.') + (ok(whole) ? ' If it is the name, put it in quote marks: ' + whole + '.' : ' If it is the name, put it in quote marks.'));
+        out.err.name = true; return out;
+    }
     // a line is offered only when it reads: the question that it answers must not come back, and no depth starts with 00 (type2-7, type2-12)
     var _offering = 0, _typed = '';      // _typed: the line as it was typed (a rule of ALTS may have changed what is read)
     function _reads(lines, env) {
@@ -303,6 +320,8 @@
             var t = list[i][0];
             if (s.indexOf('"' + t.replace(/"/g, '""')) !== -1) continue;      // in quote marks
             if (_nameAsk(t, list[i][1])) return _nameErr(t, src, list[i][2], env);
+            // a new name (set, rename) is a name; in a command that has fields beside it, a value is asked about
+            if (list[i][1] === 'name' && c.op !== 'set' && c.op !== 'group' && t !== a.tag) { var nv = _nameValue(t, c.op === 'line' || c.op === 'innerTo'); if (nv > 0) return _nameValueErr(t, nv, src, list[i][2], env); }
         }
         if (layer && typeof a.name === 'string' && s.indexOf('"' + a.name.replace(/"/g, '""')) === -1) { var odd = _nameOdd(a.name, c.op, _typed && !_offering ? _clean(_typed) : s, env); if (odd) { odd = _err('AMBIGUOUS', odd); odd.err.name = true; return odd; } }
         return null;
@@ -5093,7 +5112,7 @@
     // a text value: quoted when it holds anything a line would read as more than text
     function _tTxt(t, layer) {
         t = String(t == null ? '' : t);
-        if (t === '' || _nameAsk(t, layer ? 'layer' : 'name') || (layer && /^(?:tops?|base|bottom)(?:[\s:]|$)|[:=~-]$/i.test(t)) || /^["\s]|[;,]|\sthen\s|\s$|[.!?]$|^#|\s(?:at|to|from|on|of|above|below)\s|"|^[\d.,-]/i.test(t)) return '"' + t.replace(/"/g, '""') + '"';
+        if (t === '' || _nameAsk(t, layer ? 'layer' : 'name') || (!layer && _nameValue(t, true) > 0) || (layer && /^(?:tops?|base|bottom)(?:[\s:]|$)|[:=~-]$/i.test(t)) || /^["\s]|[;,]|\sthen\s|\s$|[.!?]$|^#|\s(?:at|to|from|on|of|above|below)\s|"|^[\d.,-]/i.test(t)) return '"' + t.replace(/"/g, '""') + '"';
         return t;
     }
     var KIND_PHRASE = { conductor: 'conductor', surface: 'surface casing', intermediate: 'intermediate casing', production: 'production casing', liner: 'liner', tieback: 'tie-back', slotted: 'slotted liner' };
