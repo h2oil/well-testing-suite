@@ -957,7 +957,7 @@
     var DK_UNITS = { wk_dk_d2: 'lengthSmall', wk_dk_d1: 'lengthSmall', wk_dk_md: 'length', wk_dk_tvd: 'length', wk_dk_pres: 'pressure', wk_dk_pexit: 'pressure',
         wk_dk_ppg: 'densityLiquid', wk_dk_injd: 'lengthSmall', wk_dk_hhp: 'power' };
     var DK_LABEL = 'provisional — not verified against a published example';
-    var DK = { pulled: null };
+    var DK = { pulled: null, say: null };      // the path in memory; what makes the message under the buttons, in the units of now
     G.WTS_methods = G.WTS_methods || { queue: [] };
     (G.WTS_methods.register || function (e) { (G.WTS_methods.queue = G.WTS_methods.queue || []).push(e); })({
         key: 'wk.bullhead.rheology', module: 'wellkill', title: 'Bullhead friction with a non-Newtonian kill fluid (Bingham, power law, Herschel-Bulkley from the project fluid list)', status: 'provisional', kind: 'method',
@@ -1089,6 +1089,11 @@
             (k.kind === 'annulus' || k.kind === 'pipe') && (k.inj === 'none' || k.inj === 'pipe') && /^[0-9a-f]{16}$/.test(k.hash) ? k : { bad: true };
     }
     function _dkKeep(k) { var e = _byId('wk_dk_src'); if (e) e.value = k ? JSON.stringify(k) : ''; }
+    // the roughness of a path taken from Well Performance: its own, not the one of this page
+    function _dkRough(p) {
+        var a = p.segments.map(function (g) { return g.rough_in; }).filter(_fin), lo = Math.min.apply(null, a), hi = Math.max.apply(null, a), d = function (v) { return _u(v, 'lengthSmall', 4, 'in', 3); };
+        return a.length ? ', roughness of the well model ' + (hi > lo ? d(lo) + ' to ' : '') + d(hi) : '';
+    }
     function _dkSizes(p) { var d = function (v) { return _u(v, 'lengthSmall', 3, 'in', 1); }; return p.kind === 'annulus' ? 'annulus ' + d(p.d2_in) + ' × ' + d(p.d1_in) : 'pipe ' + d(p.d_in); }
     // the inputs of WTS_wk_dynamic.compute from the card (blank = the values above); canonical (imperial) inside calcWellKill. refuse = why nothing may be calculated
     function _dkInput(a) {
@@ -1125,7 +1130,7 @@
             inj = ik === rec.inj && pulled.input.inj ? pulled.input.inj : { kind: 'none' };
         }
         // 6.2 (docs/V62-PLAN.md 6.3): nothing is pumped down the pipe that is blowing out. The kill rate stays, the pump rows go, and it is said; the select is not changed
-        if (!rec && kind === 'pipe' && ik === 'pipe') { inj = { kind: 'none' }; notes.push('The pipe is the blowout path: enter a separate line for the pump pressure.'); }
+        if (!rec && kind === 'pipe' && ik === 'pipe') { inj = { kind: 'none' }; notes.push('The pipe is the blowout path: nothing is pumped down it, and no pump pressure is worked out.' + (_fin(injd) ? ' The injection pipe ID of ' + _u(injd, 'lengthSmall', 3, 'in', 1) + ' is not used.' : '')); }
         if (schem) {
             var wr = _pathRec(), miss = [];
             if (!rec) {
@@ -1194,7 +1199,7 @@
         if (r.frac && r.frac.shoe) v += r.frac.shoe.ok ? _ok('Shoe pressure ' + P(r.frac.shoe.p) + ' below its fracture limit (' + P(r.frac.shoe.limit) + ').') : _bad('Shoe pressure ' + P(r.frac.shoe.p) + ' above its fracture limit (' + P(r.frac.shoe.limit) + ').');
         var ms = (m && m.pPump != null) ? _maasp() : null;
         h += '<div class="rbox"><div class="rbox-title">Dynamic Kill</div>' +
-            _row('Blowout path', x.pulled ? 'Well Performance ' + _esc(x.pulled.label || x.pulled.pathKey) + ' (' + inp.path.segments.length + ' segments)' : _dkSizes(inp.path)) +
+            _row('Blowout path', x.pulled ? 'Well Performance ' + _esc(x.pulled.label || x.pulled.pathKey) + ' (' + inp.path.segments.length + ' segments' + _dkRough(inp.path) + ')' : _dkSizes(inp.path)) +
             _row('Static kill density', _ppgTriple(r.staticKill.ppg)) +
             _row('Static kill density rounded up', _metric() ? _ppgMet(r.staticKill.ppgUp) : _fixed(r.staticKill.ppgUp, 1) + ' ppg') +
             _row('Kill fluid hydrostatic', P(r.hyd_psi)) +
@@ -1261,6 +1266,7 @@
     function _dkPull() {
         var D = G.WTS_wk_dynamic, Mm = G.WTS_wp_model, msg = _byId('wk_dk_pullmsg');
         var say = function (t) { if (msg) msg.innerHTML = t; };
+        DK.say = null;
         if (!D || D.NOT_BUILT || !Mm || typeof Mm.read !== 'function') { say(_warn('Well Performance is not loaded.')); return; }
         var S = G.WTS_state && G.WTS_state.wcd, wr = S && S.result && S.result.ok && !S.stale ? S.result : null, key = _str('wk_dk_wpath');
         var staleNote = (S && S.result && S.stale) ? _warn('The last worst-case discharge run is from previous inputs: it is not used; the path is taken from the stored well model.') : '';
@@ -1279,14 +1285,17 @@
         ['wk_dk_d2', 'wk_dk_d1', 'wk_dk_injd'].forEach(function (id) { var e = _byId(id); if (e) e.value = ''; });
         if (!_fin(r.input.p_res_psig)) staleNote += _warn('The well model has no reservoir pressure: the one on this card is used. Check it.');
         _dkKeep({ v: 1, key: r.pathKey, label: lb, md: ip.md_ft, tvd: ip.tvd_ft, pres: _fin(r.input.p_res_psig) ? r.input.p_res_psig : null, kind: kind, inj: r.input.inj && r.input.inj.kind === 'pipe' ? 'pipe' : 'none', hash: h });
-        say(_ok('Path taken from Well Performance: ' + _esc(r.label || r.pathKey) + ' (' + r.input.path.segments.length + ' segments, friction on MD, gravity on TVD); reservoir pressure ' + _u(r.input.p_res_psig, 'pressure', 0, 'psi') + ' (p̄r − 14.696), exit 0.') +
-            staleNote + (r.warnings || []).map(function (w) { return _warn(_esc(w.msg)); }).join('') + (r.wcdRate ? _row('Worst-case discharge base rate on this path', _fmt(r.wcdRate.q, 0) + ' ' + _esc(r.wcdRate.unit || '')) : ''));
+        DK.say = function () { return _ok('Path taken from Well Performance: ' + _esc(r.label || r.pathKey) + ' (' + r.input.path.segments.length + ' segments, friction on MD, gravity on TVD); reservoir pressure ' + _u(r.input.p_res_psig, 'pressure', 0, 'psi') + ' (p̄r − 14.696), exit 0.') +
+            staleNote + (r.warnings || []).map(function (w) { return _warn(_esc(w.msg)); }).join('') + (r.wcdRate ? _row('Worst-case discharge base rate on this path', _fmt(r.wcdRate.q, 0) + ' ' + _esc(r.wcdRate.unit || '')) : ''); };
+        say(DK.say());
         G.calcWellKill();
     }
     function _dkUnpull() {
         var had = !!_str('wk_dk_src') || !!DK.pulled, m = _byId('wk_dk_pullmsg');
         DK.pulled = null; _dkKeep(null);
-        if (m) m.innerHTML = had ? '<div style="font-size:12px;color:var(--text2)">Manual conduit: ' + _esc(_canon(function () { var p = _dkInput(null).input.path; return (p.kind === 'annulus' ? p.d2_in && p.d1_in : p.d_in) ? _dkSizes(p) : 'the sizes typed on this card'; })) + '. The depths and the pressure stay as they were taken.</div>' : '';
+        var p = had ? _canon(function () { return _dkInput(null).input.path; }) : null;
+        DK.say = !had ? null : function () { return '<div style="font-size:12px;color:var(--text2)">Manual conduit: ' + _esc((p.kind === 'annulus' ? p.d2_in && p.d1_in : p.d_in) ? _dkSizes(p) : 'the sizes typed on this card') + '. The depths and the pressure stay as they were taken.</div>'; };
+        if (m) m.innerHTML = DK.say ? DK.say() : '';
         G.calcWellKill();
     }
     function _dkHtml() {
@@ -1319,7 +1328,7 @@
     function render(body) {
         if (!body) return;
         WKP = { ask: null, said: '' };
-        DK.pulled = null;                        // 5.3/L2: a pulled path is never kept across a render (a revisit, a well switch, a project open); its record is (6.2), and refuses
+        DK.pulled = null; DK.say = null;         // 5.3/L2: a pulled path is never kept across a render (a revisit, a well switch, a project open); its record is (6.2), and refuses
         var t = _byId('pgTitle'), s = _byId('pgSub');
         if (t) t.textContent = TITLE;
         if (s) s.textContent = SUB;
@@ -1426,6 +1435,8 @@
 
     // Unit flip: recalculate a page that has already shown results.
     if (typeof document !== 'undefined' && document.addEventListener) {
+        // 6.2: the message under the buttons of Dynamic Kill names a size or a pressure: written again in the units of now
+        document.addEventListener('wts:unit-system-changed', function () { var m = _byId('wk_dk_pullmsg'); if (m && DK.say) m.innerHTML = DK.say(); });
         document.addEventListener('wts:unit-system-changed', function () {
             var ids = ['wk_res', 'wk_gres'];
             for (var n = 0; n < ids.length; n++) {

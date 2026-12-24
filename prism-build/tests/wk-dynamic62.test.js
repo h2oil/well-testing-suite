@@ -3,7 +3,8 @@
 //   WD1  6.1  a path taken from Well Performance and lost with the page: no kill rate until it is taken again or the manual conduit is chosen (6.1 read 231 gpm for
 //             601 and for 3,111); the record is read strictly; a save of 6.1 is as in 6.1; the frozen 6.1 page on a save of 6.2
 //   WD2  6.2  values typed after the take: kind, MD, TVD, sizes and injection path are refused, "Separate line" and the pressures are used; a unit switch is no change
-//   WD3  6.3  nothing is pumped down the pipe that is blowing out: the kill rate as in 6.1, no pump rows, one line that says so
+//             the row that names the roughness of the path, and the message under the buttons, in the units of now
+//   WD3  6.3  nothing is pumped down the pipe that is blowing out: the kill rate as in 6.1, no pump rows, one line that says so, and that a typed injection pipe ID is not used
 //   WD4  6.4  the lists: the table of the plan, 2,000 random separators (a number that is used is a whole word of the text, none is dropped), 1,000 random lists there and
 //             back in both settings of the decimal comma, the texts that the 6.1 writer left
 //   WD6  a page saved by 6.1, with the card open and lists, gives the same report in 6.2 (field, Metric), but for the lines of plan 11.1
@@ -83,11 +84,16 @@ module.exports = [
         assert.ok(pump() > 1000 && D(app).input.inj.segments.length === 2, 'down the tubing of the well model'); set(app, 'wk_dk_inj', 'none'); assert.strictEqual(pump(), null); assert.strictEqual(gpm(app), g); assert.ok(!/Pump pressure at/.test(res(app))); set(app, 'wk_dk_inj', 'pipe');
       } else { assert.strictEqual(pump(), null, 'nothing is pumped down the pipe that blows out'); set(app, 'wk_dk_inj', 'pipe'); noRate(app, assert, CH('the injection path'), 'down the tubing that blows out'); set(app, 'wk_dk_inj', 'none'); }
     });
+    // the path has the roughness of the well model: what is typed on this page does not change it, and the row says whose it is; the viscosity is an input and counts
+    const PATH = () => app.findAll('#wk_dkres .rrow').map((r) => r.textContent).filter((t) => /^Blowout path(?! at)/.test(t))[0]; take(app, 'tubing'); const g0 = gpm(app); assert.strictEqual(PATH(), 'Blowout pathWell Performance tubing (3 segments, roughness of the well model 0.0006 in)'); set(app, 'wk_rough', 0.01); assert.strictEqual(gpm(app), g0); assert.ok(/roughness of the well model 0\.0006 in/.test(PATH())); set(app, 'wk_mu', 20); assert.ok(gpm(app) < g0 - 50, 'the viscosity counts'); set(app, 'wk_mu', 2); set(app, 'wk_rough', 0.0018);
+    const m0 = JSON.parse(JSON.stringify(app.win.WTS_wp_model.read())); m0.well.strings[2].rough = 0.0018; app.win.WTS_wp_model.write(app.toWin({ strings: m0.well.strings })); take(app, 'tubing'); assert.ok(/roughness of the well model 0\.0006 in to 0\.0018 in\)/.test(PATH()), PATH()); well(app);
+    // the message follows a unit switch
+    app.win.WTS_units.setSystem('metric'); app.flush(20); assert.ok(/reservoir pressure 35,853 kPa/.test(msg(app)) && !/psi/.test(msg(app)), msg(app)); app.click('wk_dk_unpull'); app.flush(10); assert.ok(/^Manual conduit: pipe 62 mm\./.test(msg(app)), msg(app)); set(app, 'wk_dk_d2', 100); app.win.WTS_units.setSystem('imperial'); app.flush(20); assert.ok(/^Manual conduit: pipe 2\.441 in\. The depths/.test(msg(app)), 'the size of the press, not of now: ' + msg(app)); set(app, 'wk_dk_d2', '');
     // taken in Metric
     app.win.WTS_units.setSystem('metric'); app.flush(20); take(app, 'tubing'); near(assert, gpm(app), K.tubingPath, 1, 'taken in Metric');
   } },
   { name: 'WD3 manual pipe with injection down the tubing: the kill rate of 6.1, no pump rows, and it is said; the select stays; the other pairs as in 6.1', wp: WP, run(app, assert, ctx) {
-    const SAY = /The pipe is the blowout path: enter a separate line for the pump pressure\./, W = app.win, old = ctx.loadApp(THEN), all = [];
+    const SAY = /⚠ The pipe is the blowout path: nothing is pumped down it, and no pump pressure is worked out\.(?! The injection)/, W = app.win, old = ctx.loadApp(THEN), all = [];
     // the rows that name what the lists were read as (6.4) stand on the new page only
     const text = (a) => a.findAll('#wk_dkres .rrow').reduce((t, r) => (/^(Pump curve|Densities|Rates) used$/.test(r.querySelector('.rl').textContent) ? t.replace(r.textContent, '') : t), res(a));
     [app, old].forEach((a) => { start(a); set(a, 'wk_dk_tvd', 9000); set(a, 'wk_dk_curve', '100 9000\n400 6000'); set(a, 'wk_dk_gppg', '9 9.5'); set(a, 'wk_dk_ggpm', '200 400'); set(a, 'wk_dk_pres', 5200); });
@@ -98,9 +104,12 @@ module.exports = [
         assert.deepStrictEqual(n.r.minRate, o.r.minRate, who + ': the kill rate stays'); assert.ok(o.r.atMin.pPump > 0, 'in 6.1 a pump pressure was shown'); assert.deepStrictEqual([n.r.atMin.pPump, n.r.atMin.hhp, n.r.atMin.pumpOk, n.r.qMaxPump], [null, null, null, null]);
         assert.ok(SAY.test(n.t) && !/Pump pressure at|Hydraulic power|Largest rate the pump|pump-curve/.test(n.t), n.t); assert.ok(n.r.grid.every((g) => g.rows.every((x) => x.pPump === null && x.pumpOk === null))); assert.strictEqual(app.el('wk_dk_inj').value, 'pipe', 'the select is not changed');
         assert.deepStrictEqual(n.r.grid.map((g) => g.rows.map((x) => [x.bhp, x.dead])), o.r.grid.map((g) => g.rows.map((x) => [x.bhp, x.dead])), 'the table keeps its pressures');
-        assert.ok(JSON.stringify(W.collectPageReport(app.el('pgBody'), { charts: false })).includes('The pipe is the blowout path'), 'in the report too');
+        assert.ok(JSON.stringify(W.collectPageReport(app.el('pgBody'), { charts: false })).includes('The pipe is the blowout path: nothing is pumped down it'), 'in the report too');
       } else { assert.deepStrictEqual(n.i, o.i, who); assert.deepStrictEqual(n.r, o.r, who); assert.strictEqual(n.t, o.t, who); all.push(who); }
     })); assert.strictEqual(all.length, 5);
+    // an injection pipe ID that is typed: 6.1 worked a pump pressure out with it (870.31 gpm, 2,320 psi on the page defaults with these values); it is not used now, and that is said
+    [app, old].forEach((a) => { open(a); set(a, 'wk_dk_on', true); ['wk_dk_tvd', 'wk_dk_md', 'wk_dk_pres', 'wk_dk_curve', 'wk_dk_gppg', 'wk_dk_ggpm'].forEach((id) => set(a, id, '')); set(a, 'wk_dk_ppg', 10.3); set(a, 'wk_dk_d2', 8.681); set(a, 'wk_dk_injd', 3.958); }); const n = see(app, 'pipe', 'pipe'), o = see(old, 'pipe', 'pipe'); near(assert, n.r.minRate.gpm, 870.31, 0.01, 'the kill rate'); assert.deepStrictEqual(n.r.minRate, o.r.minRate); near(assert, o.r.atMin.pPump, 2320, 0.5, 'in 6.1'); assert.strictEqual(n.r.atMin.pPump, null);
+    assert.ok(/no pump pressure is worked out\. The injection pipe ID of 3\.958 in is not used\./.test(n.t), n.t); app.win.WTS_units.setSystem('metric'); app.flush(20); app.win.calcWellKill(); assert.ok(/The injection pipe ID of 100\.5 mm is not used\./.test(res(app)), res(app));
   } },
   { name: 'WD4 the reader and the writer of the lists: the table of the plan, random separators, there and back, the texts of the 6.1 writer', wp: WP, run(app, assert) {
     const L = app.win.WTS_wellkill_lists, U = app.win.WTS_units, P = (x) => JSON.parse(JSON.stringify(x)), read = (t, o) => P(L.read(t, app.toWin(o)));
