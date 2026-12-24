@@ -151,6 +151,7 @@ module.exports = [
       assert.deepStrictEqual(['dhlen', 'dhid', 'dhcv', 'dhcol'].map(v), ['7000', '0.152', '1500', ''], 'no survey: the column stays blank'); assert.match(msg(), /Taken from DHCI: line length 7,000 ft, bore 0\.152 in, valve setting 1,500 psi/);
       assert.match(msg(), /no survey\. Is the well vertical/); assert.match(msg(), /passes the safety valve .*cannot close on it/); assert.match(msg(), /shut-in fluid are yours/); assert.strictEqual(v('dhsi') + v('dhpf') + v('dhpm') + v('dhtc'), '');
       const n0 = app.win.WTS_cheminj.pageCalcs(); press('vertical'); assert.strictEqual(v('dhcol'), '7000'); assert.strictEqual(app.win.WTS_cheminj.pageCalcs() - n0, 1); assert.ok(!/Is the well vertical/.test(msg()));
+      app.flush(3000); app.hook.nav('home'); app.flush(50); open(app); assert.deepStrictEqual(['dhcol', 'dhlen', 'dhid', 'dhcv'].map(v), ['7000', '7000', '0.152', '1500'], 'all four are saved');
       // typed values: named first, replaced on the second press only
       fill(app, 1, { dhlen: 7400, dhcv: 1500 }); press('list'); assert.match(msg(), /replaces what is typed: line length 7,400 ft by 7,000 ft\./); assert.strictEqual(v('dhlen'), '7400'); press('fill'); assert.strictEqual(v('dhlen'), '7000');
       // a field changed after the text: asked again
