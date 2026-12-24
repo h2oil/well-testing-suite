@@ -9,7 +9,8 @@
 //     notice says so). A cell converts from the display unit system only when it is edited (no round-trip drift). Text cells
 //     read the app number format (decimal comma) through WTS_numFormat.parse. Add / insert / delete rows, paste a block
 //     (from a spreadsheet: tab, semicolon or comma separated), Import… (WTS_import when built), Fill from historian (a button
-//     press; WTS_historian.query 'twa' buckets — no polling), CSV export (cell rule as the host _csvCell).
+//     press; WTS_historian.query 'twa' buckets for pressures, temperatures and rates, raw samples for meters and the choke (6.1) — no
+//     polling), CSV export (cell rule as the host _csvCell).
 //   ③ Periods table #tl_res (.rbox, table.dtable, ✓ / ⚠ verdicts, Notes) ④ clean-up advisory ⑤ data checks
 //   ⑥ hand-offs: Send to PRiSM (writes PRiSM events with stable ids — a re-send updates them — and seeds the rate history),
 //     Copy to Gas Deliverability (CSV in its import format on the clipboard), Copy to Well Performance tests (after a confirm).
@@ -240,8 +241,7 @@
             '<details style="margin-top:8px"><summary>Fill from historian (Live Data)</summary><div class="fg" id="tl_hist">' +
             '<div class="fg-item"><label for="tl_h_from">From</label><input type="datetime-local" id="tl_h_from"></div><div class="fg-item"><label for="tl_h_to">To</label><input type="datetime-local" id="tl_h_to"></div>' +
             '<div class="fg-item"><label for="tl_h_step">Row every (min)</label><input type="text" inputmode="decimal" id="tl_h_step" value="60"></div>' +
-            '<div class="fg-item"><label for="tl_h_whp">WHP tag</label><input type="text" id="tl_h_whp"></div><div class="fg-item"><label for="tl_h_wht">WHT tag</label><input type="text" id="tl_h_wht"></div>' +
-            '<div class="fg-item"><label for="tl_h_csg">Casing tag</label><input type="text" id="tl_h_csg"></div><div class="fg-item"><label for="tl_h_sep">Separator pressure tag</label><input type="text" id="tl_h_sep"></div>' +
+            HCH.map(function (c) { return '<div class="fg-item" data-hist="' + c.k + '"><label for="' + c.id + '">' + c.l + ' tag</label><input type="text" id="' + c.id + '"></div>'; }).join('') +
             '</div><div class="btn-row"><button type="button" class="btn btn-secondary" id="tl_h_go">Fill rows</button></div></details>' +
             '<div id="tl_msg" class="info-bar" style="margin-top:8px;display:none"></div></div></div>';
         h += '<div id="tl_res"></div>';
@@ -263,6 +263,7 @@
             root.addEventListener('paste', _onPaste);
         }
         G.calcTestLog();
+        _histBoxes();
         _mountExt(root);
     }
     // 5.5 (L1): step ⑦ and later steps from G.WTS_testlog_ext = [{id, order, render(el), status?()}] — each gets its own
@@ -293,7 +294,7 @@
         if (!t) return;
         if (t.classList && t.classList.contains('tl-cell')) { _onCell(ev); _rowsSave(ST.rows); G.calcTestLog(); return; }
         if (t.classList && t.classList.contains('tl-sel')) return;
-        if (t.id && /^tl_(oilmode|gasmode|watmode)$/.test(t.id)) { G.calcTestLog(); _renderGrid(); return; }
+        if (t.id && /^tl_(oilmode|gasmode|watmode)$/.test(t.id)) { G.calcTestLog(); _renderGrid(); _histBoxes(); return; }
         if (t.id && /^tl_(?!paste|h_)/.test(t.id)) G.calcTestLog();
     }
     function _selected() { var d = _doc(); if (!d) return []; return Array.prototype.slice.call(d.querySelectorAll('#tl_grid .tl-sel')).filter(function (c) { return c.checked; }).map(function (c) { return +c.getAttribute('data-r'); }); }
@@ -518,15 +519,79 @@
         });
         return n;
     }
-    // Fill from historian: one row per step (time-weighted bucket means, WTS_historian.query 'twa'); values taken in the tag's recorded
-    // unit converted to field units through the one spelling table (WTS_units.unitTable) when it names the unit; else as recorded.
-    var HCH = [['tl_h_whp', 'whp_psig', 'pressureG'], ['tl_h_wht', 'wht_F', 'temperature'], ['tl_h_csg', 'csg_psig', 'pressureG'], ['tl_h_sep', 'sep_psig', 'pressureG']];
-    function _toField(v, unit, cat) {
-        var U = _U(); if (!U || typeof U.unitTable !== 'function' || !unit) return v;
-        var sp = String(unit).toLowerCase().replace(/\s+/g, ''), e = U.unitTable().filter(function (x) { return x.spelling === sp; })[0];
-        if (!e || (cat.indexOf('pressure') === 0 ? e.cat.indexOf('pressure') !== 0 : e.cat !== cat)) return v;
-        return e.system === 'imperial' ? v : U.convertCategory(v, cat, 'metric', 'imperial');
+    // ── one unit reader for the historian fill and for pasted headings (6.1) ──
+    // The spellings are those of WTS_import (its unitTable), never a list of our own. A unit the app itself shows in Metric (kPa, °C) keeps the
+    // app's own factor, so that the sheet shows in Metric what the gauge said (as before 6.1).
+    // fam → [family of the spelling table, a key of that family for WTS_import.toCanon, the unit of the sheet in plain words]
+    var FAM = { gauge: ['pressure', 'x_psig', 'psig'], diff: ['pressure', 'x_psi', 'inH2O'], temp: ['temperature', 'x_F', '°F'], time: ['time', 'x_h', 'h'], pct: ['percent', 'x_pct', '%'],
+        liq: ['liquidRate', 'x_stbd', 'STB/d'], gas: ['gasRate', 'x_mscfd', 'Mscf/d'], vol: ['liquidVolume', 'x_bbl', 'bbl'], choke: ['choke', 'x_64', '1/64 in'] };
+    var INH2O_PER_PSI = 27.707;     // inH2O at 60 °F, as the importer
+    function _patmSheet() {
+        var v = ST.setup && ST.setup.patm_psia; if (_fin(v)) return v;
+        var B = G.WTS_baseConditions;
+        try { if (B && B.patm && typeof B.patm.resolve === 'function') return B.patm.resolve(14.696).psia; } catch (e) { /* default below */ }
+        return 14.696;
     }
+    function _uNorm(u) { return String(u == null ? '' : u).trim().toLowerCase().replace(/\s+/g, ''); }
+    // → { f: function (value) → field units, abs, bare } | { err: why it cannot be read }
+    function _unitConv(unit, fam) {
+        var I = G.WTS_import, F = FAM[fam], sp = _uNorm(unit), u = null, no = { err: 'the unit "' + String(unit).slice(0, 20) + '" is not known here' };
+        if (!I || typeof I.unit !== 'function' || !F) return { err: 'units cannot be read in this build' };
+        if (fam === 'choke') {
+            if (/^1?\/64(ths?|in|inch|")?$/.test(sp)) return { f: function (v) { return v; } };
+            u = I.unit(unit, 'lengthSmall');
+            if (u && u.family === 'lengthSmall') return { f: function (v) { return (v * u.factor + u.offset) * 64; } };
+            u = I.unit(unit, 'choke');
+            return u && u.family === 'choke' ? { f: function (v) { return v * u.factor + u.offset; } } : no;
+        }
+        u = I.unit(unit, F[0]);
+        if (!u || u.family !== F[0]) return no;
+        if (fam === 'gauge' || fam === 'temp') {
+            var U = _U(), e = U && typeof U.unitTable === 'function' ? U.unitTable().filter(function (x) { return x.spelling === sp; })[0] : null, cat = fam === 'temp' ? 'temperature' : 'pressureG';
+            if (e && u.abs !== true && e.system === 'metric' && (fam === 'temp' ? e.cat === 'temperature' : (e.cat === 'pressure' || e.cat === 'pressureG')))
+                return { f: function (v) { return U.convertCategory(v, cat, 'metric', 'imperial'); }, bare: fam === 'gauge' && !/(g|\(g\))$/.test(sp) };
+        }
+        if (fam === 'gauge') {
+            var pa = u.abs === true ? _patmSheet() : 0;
+            return { f: function (v) { return v * u.factor + u.offset - pa; }, abs: u.abs === true, bare: u.abs !== true && !/(g|\(g\)|gauge|gage)$/.test(sp) };
+        }
+        if (fam === 'diff') {
+            if (u.abs === true && /a$|\(a\)$|abs|absolute/.test(sp)) return { err: '"' + String(unit).slice(0, 20) + '" is an absolute pressure, not a differential' };
+            return { f: function (v) { return (v * u.factor + u.offset) * INH2O_PER_PSI; } };
+        }
+        return { f: function (v) { return I.toCanon(v, unit, F[1]); } };     // Sm³ and Nm³ as the importer reads them
+    }
+
+    // Fill from historian: one row per step. Pressures, temperatures and rates = time-weighted bucket means (WTS_historian.query 'twa'; a bucket
+    // is labelled with its start, so a mean covers the step that starts at the row time). Meters and the choke are never means: raw samples, the
+    // latest at or before the row time (6.1). Units through _unitConv; a tag without a unit is asked about, an unknown unit leaves the column out.
+    // m: the reading this set-up needs (oil / gas / water mode); pt: a reading at the row time
+    var HCH = [
+        { id: 'tl_h_whp', k: 'whp_psig', l: 'WHP', fam: 'gauge' }, { id: 'tl_h_wht', k: 'wht_F', l: 'WHT', fam: 'temp' }, { id: 'tl_h_csg', k: 'csg_psig', l: 'Casing', fam: 'gauge' },
+        { id: 'tl_h_dsc', k: 'dsc_psig', l: 'Downstream choke pressure', fam: 'gauge' }, { id: 'tl_h_sep', k: 'sep_psig', l: 'Separator pressure', fam: 'gauge' }, { id: 'tl_h_sept', k: 'sep_F', l: 'Separator temperature', fam: 'temp' },
+        { id: 'tl_h_choke', k: 'choke_64', l: 'Choke', fam: 'choke', pt: true },
+        { id: 'tl_h_mo', k: 'oil.m1_bbl', l: 'Oil meter', fam: 'vol', pt: true, m: ['oil', 'meter'] }, { id: 'tl_h_qo', k: 'oil.rate_stbd', l: 'Oil rate', fam: 'liq', m: ['oil', 'rate'] },
+        { id: 'tl_h_hw', k: 'gas.hw_inH2O', l: 'Gas differential', fam: 'diff', m: ['gas', 'orifice'] }, { id: 'tl_h_ps', k: 'gas.ps_psig', l: 'Gas static pressure', fam: 'gauge', m: ['gas', 'orifice'] },
+        { id: 'tl_h_tf', k: 'gas.tf_F', l: 'Gas temperature', fam: 'temp', m: ['gas', 'orifice'] }, { id: 'tl_h_qg', k: 'gas.rate_mscfd', l: 'Gas rate', fam: 'gas', m: ['gas', 'rate'] },
+        { id: 'tl_h_mw', k: 'water.m1_bbl', l: 'Water meter', fam: 'vol', pt: true, m: ['water', 'meter'] }, { id: 'tl_h_qw', k: 'water.rate_bwpd', l: 'Water rate', fam: 'liq', m: ['water', 'rate'] }
+    ];
+    var PT_FRESH = 5 * 60000, PT_HOLD = 35 * 60000;      // Live Data logs an unchanged value at least every 30 min
+    function _histOn(c) { return !c.m || !!(ST.setup && ST.setup[c.m[0]] && ST.setup[c.m[0]].mode === c.m[1]); }
+    function _histBoxes() {
+        HCH.forEach(function (c) { var e = $(c.id), w = e && e.parentNode; if (w && w.style) w.style.display = _histOn(c) ? '' : 'none'; });
+    }
+    // the reading of a raw series at a row time → { v } | { why, age (min, no later sample) }
+    function _pointAt(s, tm) {
+        var T = s.t || [], i = -1, lo = 0, hi = T.length - 1;
+        while (lo <= hi) { var mid = (lo + hi) >> 1; if (T[mid] <= tm) { i = mid; lo = mid + 1; } else hi = mid - 1; }
+        if (i < 0 || tm - T[i] > PT_HOLD) return { why: 'none' };
+        if (s.rollup && s.rollup[i]) return { why: 'avg' };
+        if (!_fin(s.v && s.v[i]) || (s.q && s.q[i] !== 0)) return { why: 'bad' };
+        if (tm - T[i] <= PT_FRESH) return { v: s.v[i] };
+        if (i + 1 < T.length && !(s.rollup && s.rollup[i + 1]) && T[i + 1] - T[i] <= PT_HOLD) return { v: s.v[i] };
+        return { why: 'old', age: Math.round((tm - T[i]) / 60000) };
+    }
+    function _list(a) { return a.length > 1 ? a.slice(0, -1).join(', ') + ' and ' + a[a.length - 1] : (a[0] || ''); }
     function _fillHistorian() {
         var H = G.WTS_historian;
         if (!H || typeof H.query !== 'function') return _note('The historian is not available (Live Data → Mini WellOS).');
@@ -535,27 +600,79 @@
         var from = wallMs(($('tl_h_from') || {}).value), to = wallMs(($('tl_h_to') || {}).value), step = _parse(($('tl_h_step') || {}).value || '60');
         if (!isFinite(from) || !isFinite(to) || !(to > from)) return _note('Enter the From and To times (To after From).');
         if (!(_fin(step) && step >= 1)) return _note('Row step must be at least 1 min.');
-        var tags = [], map = {};
-        HCH.forEach(function (c) { var v = (($(c[0]) || {}).value || '').trim(); if (v) { tags.push(v); map[v] = c; } });
-        if (!tags.length) return _note('Name at least one tag.');
+        var b = Math.round(step * 60000), want = [];
+        HCH.forEach(function (c) { var v = (($(c.id) || {}).value || '').trim(); if (v && _histOn(c)) want.push({ c: c, tag: v }); });
+        if (!want.length) return _note('Name at least one tag.');
+        var tagsOf = function (pt) { var a = []; want.forEach(function (w) { if (!!w.c.pt === pt && a.indexOf(w.tag) === -1) a.push(w.tag); }); return a; };
+        var means = tagsOf(false), pts = tagsOf(true), rows0 = ST.rows, n0 = rows0.length, req = JSON.stringify([from, to, b, want.map(function (w) { return [w.c.k, w.tag]; })]);
+        if (pts.length && (to - from) / b > MAXROWS) return _note('The sheet holds at most ' + MAXROWS + ' rows: choose a longer row step or a shorter window.');
         _note('Reading the historian…');
-        return Promise.resolve(H.query({ tags: tags, from: from, to: to, agg: 'twa', bucketMs: step * 60000 })).then(function (res) {
-            var byT = {};
-            ((res && res.series) || []).forEach(function (s) {
-                var c = map[s.tag]; if (!c) return;
-                (s.t || []).forEach(function (t, j) { var v = s.v && s.v[j]; if (!_fin(v)) return; (byT[t] = byT[t] || {})[c[1]] = _toField(v, s.unit, c[2]); });
+        var q1 = means.length ? H.query({ tags: means, from: from, to: to, agg: 'twa', bucketMs: b }) : { series: [] };
+        return Promise.resolve(q1).then(function (r1) {
+            if (!pts.length) return _histStore(r1, null);
+            var last = Math.max(to, _maxT(r1));
+            return Promise.resolve(H.query({ tags: pts, from: Math.min(from, _minT(r1, from)) - PT_HOLD, to: last + PT_HOLD, agg: 'raw', maxPoints: 0 })).then(function (r2) { return _histStore(r1, r2); });
+        }).catch(function (e) { _note('Historian: ' + ((e && e.message) || 'read failed') + '.'); });
+
+        function _histStore(r1, r2) {
+            if (ST.rows !== rows0 || rows0.length !== n0) return _note('The sheet changed while the historian was read: nothing was filled. Press Fill rows again.');
+            var by = function (r, tag) { return ((r && r.series) || []).filter(function (s) { return s && s.tag === tag; })[0] || null; };
+            var has = function (s) { return !!(s && s.t && s.t.length); };
+            var left = [], blank = [], use = [], bare = [], said = [];
+            want.forEach(function (w) {
+                var s = by(w.c.pt ? r2 : r1, w.tag);
+                if (!has(s)) { left.push(w.c.l + ' (' + (s && s.missing ? 'no tag "' + w.tag.slice(0, 40) + '" in the historian' : 'no data in that window') + ')'); return; }
+                if (w.c.pt && s.decimated) { left.push(w.c.l + ' (the historian gave thinned readings)'); return; }
+                var unit = s.unit == null ? '' : String(s.unit).trim();
+                if (unit === '' && w.c.fam === 'choke') { left.push('Choke (the tag has no unit: 1/64 in, in or mm)'); return; }
+                if (unit === '') { blank.push(w.c.l + ' as ' + FAM[w.c.fam][2]); use.push({ w: w, s: s, f: function (v) { return v; } }); return; }
+                var cv = _unitConv(unit, w.c.fam);
+                if (cv.err) { left.push(w.c.l + ' (' + cv.err + ')'); return; }
+                if (cv.bare) bare.push(w.c.l + ' in ' + unit);
+                use.push({ w: w, s: s, f: cv.f });
             });
-            var times = Object.keys(byT).map(Number).sort(function (a, b) { return a - b; });
-            if (!times.length) return _note('The historian has no data for these tags in that window.');
-            var place = _placer(times, null);
+            var leftTxt = left.length ? ' Left out: ' + left.join('; ') + '.' : '';
+            if (blank.length) {
+                var k = req + '|' + blank.join('|');
+                if (ST.histAsk !== k) { ST.histAsk = k; return _note('No unit is recorded with ' + (blank.length > 1 ? 'these tags' : 'this tag') + '. Press Fill rows again to read ' + _list(blank) + ', or give the tag its unit in Live Data first. Nothing was filled.' + leftTxt); }
+                said.push('No unit recorded, read as you confirmed: ' + _list(blank) + '.');
+            }
+            ST.histAsk = null;
+            // the row times: the buckets of the means and, with a meter or the choke, every step of the window
+            var at = {}, put = function (t, key, v) { (at[t] = at[t] || {})[key] = v; };
+            use.forEach(function (x) { if (x.w.c.pt) return; x.s.t.forEach(function (t, j) { var v = x.s.v && x.s.v[j]; if (_fin(v)) put(t, x.w.c.k, x.f(v)); }); });
+            var pt = use.filter(function (x) { return x.w.c.pt; }), grid = Object.keys(at).map(Number);
+            if (pt.length) for (var g = Math.ceil(from / b) * b; g <= to; g += b) if (!at[g]) grid.push(g);
+            pt.forEach(function (x) { x.miss = []; grid.forEach(function (t) { var r = _pointAt(x.s, t); if (_fin(r.v)) put(t, x.w.c.k, x.f(r.v)); else x.miss.push({ t: t, why: r.why, age: r.age }); }); });
+            var times = Object.keys(at).map(Number).sort(function (p, q) { return p - q; });
+            if (!times.length) {
+                // readings there are, but none that may be used: say why, not "no data"
+                var why0 = pt.map(function (x) { var w = {}; x.miss.forEach(function (y) { w[y.why] = 1; }); return w.avg ? x.w.c.l + ' (only minute averages are kept for that time)' : w.bad ? x.w.c.l + ' (the readings are bad)' : w.old ? x.w.c.l + ' (no reading close enough to a row time)' : ''; }).filter(Boolean);
+                return _note((why0.length ? 'Nothing was filled: ' + why0.join('; ') + '.' : 'The historian has no data for these tags in that window.') + leftTxt);
+            }
+            if (n0 + times.length > MAXROWS) return _note('The sheet holds at most ' + MAXROWS + ' rows and this fill has ' + times.length + ': nothing was filled. Choose a longer row step or a shorter window.');
+            var place = _placer(times, null), clockOf = {}, anyMean = use.some(function (x) { return !x.w.c.pt; }), anyPt = pt.some(function (x) { return x.miss.length < grid.length; });
+            var remark = anyMean ? 'historian (time-weighted mean' + (anyPt ? '; meters and choke at the row time' : '') + ')' : 'historian (reading at the row time)';
             times.forEach(function (tm) {
-                var pl = place(tm), r = { t: pl.t, clock: pl.clock, remark: 'historian (time-weighted mean)' };
-                Object.keys(byT[tm]).forEach(function (k) { r[k] = byT[tm][k]; });
+                var pl = place(tm), r = { t: pl.t, clock: pl.clock, remark: remark };
+                clockOf[tm] = pl.clock;
+                Object.keys(at[tm]).forEach(function (key) { _set(r, key, at[tm][key]); });
                 ST.rows.push(r);
             });
-            _commit(true); _note('Filled ' + times.length + ' row' + (times.length === 1 ? '' : 's') + ' from the historian.');
-        }, function (e) { _note('Historian: ' + ((e && e.message) || 'read failed') + '.'); });
+            pt.forEach(function (x) {
+                var m = x.miss.filter(function (y) { return at[y.t]; }).sort(function (p, q) { return p.t - q.t; }); if (!m.length) return;
+                var why = m[0].why === 'old' ? ' (last reading ' + m[0].age + ' min before the row)' : m[0].why === 'bad' ? ' (the last reading before the row is bad)' : m[0].why === 'avg' ? ' (only minute averages are kept for that time)' : '';
+                said.push(x.w.c.l + ': no reading for ' + m.length + ' row' + (m.length === 1 ? '' : 's') + ' from ' + String(clockOf[m[0].t]).slice(11) + why + '.');
+            });
+            if (bare.length) said.push('Read as gauge pressure: ' + _list(bare) + '.');
+            if (anyMean) said.push('Pressures, temperatures and rates are means over the step that starts at the row time.');
+            if (anyPt) said.push('Meters and choke are the last reading at or before the row time.');
+            _commit(true);
+            _note('Filled ' + times.length + ' row' + (times.length === 1 ? '' : 's') + ' from the historian.' + leftTxt + (said.length ? ' ' + said.join(' ') : ''));
+        }
     }
+    function _maxT(r) { var m = -Infinity; ((r && r.series) || []).forEach(function (s) { (s.t || []).forEach(function (t) { if (t > m) m = t; }); }); return m; }
+    function _minT(r, d) { var m = d; ((r && r.series) || []).forEach(function (s) { (s.t || []).forEach(function (t) { if (t < m) m = t; }); }); return m; }
 
     // ── hand-offs ─────────────────────────────────────────────────────
     function _hand(html) { var h = $('tl_hand'); if (h) { h.innerHTML = html; h.style.display = html ? '' : 'none'; } }

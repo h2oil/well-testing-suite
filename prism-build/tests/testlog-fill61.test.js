@@ -1,0 +1,149 @@
+// Release 6.1 — Test Data Sheet: Fill from historian (items 6.1) and pasted rows with headings (6.2). Plan docs/V61-PLAN.md section 12.
+// The historian of these tests is the app's own (memory engine), not a stand-in. Expected numbers are worked by hand:
+//   psi per kPa = 1 / 6.894757293168. 70 bar = 7,000 kPa = 7 MPa = 1,015.26 psi; 70 kg/cm² = 70 × 98.0665 kPa = 995.63 psi;
+//   1,014.7 psia − 14.696 = 1,000.00 psig, − 12.2 = 1,002.50; 7,000 kPa(a) = 1,015.264 − 14.696 = 1,000.57 psig;
+//   100 mbar = 1.4504 psi × 27.707 = 40.19 inH2O at 60 °F; 9.525 mm = 0.375 in = 24/64.
+'use strict';
+const WP = 'V61L6';
+const T0 = Date.UTC(2026, 8, 29, 9, 0, 0), MIN = 60000, HOUR = 3600000;      // the harness clock stands at T0
+const near = (assert, a, b, tol, m) => assert.ok(typeof a === 'number' && Math.abs(a - b) <= tol, m + ': ' + a + ' against ' + b);
+const tick = () => new Promise((r) => setImmediate(r));
+async function settle(app) { let q = 0; for (let i = 0; i < 4000 && q < 25; i++) { await tick(); if (app.pendingTimers()) { app.flushUntilIdle(20000); q = 0; } else q++; } }
+const stored = (app) => JSON.parse(app.win.localStorage.getItem('wts_testlog_rows') || '{"rows":[]}').rows;
+const msg = (app) => app.el('tl_msg').textContent;
+function open(app) {
+  app.click(app.find('.nav-btn[data-p="testlog"]')); app.flush(50);
+  app.win.WTS_wells.meta(app.win.WTS_wells.active(), app.toWin({ tz: '+00:00' }));
+}
+const iso = (t) => new Date(t).toISOString().slice(0, 16);
+const rec = (app, tag, unit, list) => app.win.WTS_historian.record(app.toWin(list.map((x) => ({ tag, unit, device: 'd', t: x[0], v: x[1], q: x[2] || 'good' }))));
+// constant values every 5 min over [a, b]
+const hold = (a, b, v, step) => { const o = []; for (let t = a; t <= b; t += (step || 5 * MIN)) o.push([t, v]); return o; };
+const BOX = ['whp', 'wht', 'csg', 'dsc', 'sep', 'sept', 'choke', 'mo', 'qo', 'hw', 'ps', 'tf', 'qg', 'mw', 'qw'];
+async function fill(app, from, to, step, tags, keep) {
+  if (!keep) { app.win.confirm = () => true; app.click('tl_clear'); app.flush(5); }
+  BOX.forEach((b) => app.input('tl_h_' + b, tags[b] || ''));
+  app.input('tl_h_from', iso(from)); app.input('tl_h_to', iso(to)); app.input('tl_h_step', String(step));
+  app.click('tl_h_go'); await settle(app); app.flush(20);
+  return stored(app);
+}
+
+module.exports = [
+  {
+    name: 'TF1 units: bar, MPa, kg/cm², psia, kPa(a), °C and a differential in mbar arrive in the units of the sheet; site and page atmosphere',
+    wp: WP,
+    async run(app, assert) {
+      const W = app.win, a = T0 - 4 * HOUR, b = T0 - 3 * HOUR;
+      open(app);
+      const P = { bar: ['bar', 70, 1015.264], barg: ['barg', 70, 1015.264], mpa: ['MPa', 7, 1015.264], kg: ['kg/cm²', 70, 995.634], psia: ['psia', 1014.7, 1000.004], kpaa: ['kPa(a)', 7000, 1000.568], bara: ['bara', 70, 1000.568], inh: ['inH2O', 27.707, 1] };
+      Object.keys(P).forEach((k) => rec(app, k, P[k][0], hold(a, b, P[k][1])));
+      rec(app, 'DP', 'mbar', hold(a, b, 100)); rec(app, 'TC', '°C', hold(a, b, 60)); rec(app, 'DPA', 'psia', hold(a, b, 30)); rec(app, 'ODD', 'furlong', hold(a, b, 5)); rec(app, 'NM', '%', hold(a, b, 50));
+      for (const k of Object.keys(P)) {
+        const r = await fill(app, a, b, 60, { whp: k });
+        near(assert, r[0].whp_psig, P[k][2], 0.006, k);
+        assert.strictEqual(/Read as gauge pressure: WHP in/.test(msg(app)), ['bar', 'mpa', 'kg', 'inh'].includes(k), k + ' bare unit named: ' + msg(app));
+      }
+      assert.ok(/means over the step that starts at the row time/.test(msg(app)), msg(app));
+      let r = await fill(app, a, b, 60, { whp: 'bar', wht: 'TC', hw: 'DP', ps: 'psia', tf: 'TC', dsc: 'bar', sept: 'TC', csg: 'bar' });
+      near(assert, r[0].gas.hw_inH2O, 40.186, 0.005, 'differential'); near(assert, r[0].wht_F, 140, 1e-9, 'WHT'); near(assert, r[0].gas.ps_psig, 1000.004, 1e-6, 'static');
+      near(assert, r[0].gas.tf_F, 140, 1e-9, 'gas T'); near(assert, r[0].dsc_psig, 1015.264, 0.001, 'downstream'); near(assert, r[0].sep_F, 140, 1e-9, 'separator T'); near(assert, r[0].csg_psig, 1015.264, 0.001, 'one tag in two boxes');
+      // an unknown unit, a unit of another quantity, an absolute differential: left out and named, the rest is filled
+      r = await fill(app, a, b, 60, { whp: 'bar', wht: 'ODD', csg: 'TC', hw: 'DPA', sep: 'nobody' });
+      assert.deepStrictEqual([r[0].wht_F, r[0].csg_psig, r[0].gas, r[0].sep_psig], [undefined, undefined, undefined, undefined]);
+      const m = msg(app);
+      ['WHT (the unit "furlong"', 'Casing (the unit "°C"', 'Gas differential ("psia" is an absolute', 'Separator pressure (no tag "nobody"'].forEach((x) => assert.ok(m.includes(x), x + ' in ' + m));
+      // atmosphere: site setting, then the page value before it
+      W.WTS_baseConditions.patm.set(12.2); app.flush(5);
+      r = await fill(app, a, b, 60, { whp: 'psia' }); near(assert, r[0].whp_psig, 1002.5, 1e-6, 'site 12.2');
+      app.input('tl_patm', '13'); app.flush(5);
+      r = await fill(app, a, b, 60, { whp: 'psia' }); near(assert, r[0].whp_psig, 1001.7, 1e-6, 'page 13');
+      // Metric page: the stored value is the same (page atmosphere typed in kPa(a))
+      W.WTS_units.setSystem('metric'); app.flush(20);
+      r = await fill(app, a, b, 60, { whp: 'psia' }); near(assert, r[0].whp_psig, 1001.7, 1e-3, 'Metric');
+      W.WTS_units.setSystem('imperial'); app.flush(20);
+      assert.strictEqual(app.errors.length, 0, app.errors.map((x) => x.message).join('; '));
+    },
+  },
+  {
+    name: 'TF2 no unit recorded: asked, nothing filled; the second press fills; another request asks again; the choke without a unit is never read',
+    wp: WP,
+    async run(app, assert) {
+      const a = T0 - 4 * HOUR, b = T0 - 3 * HOUR;
+      open(app);
+      rec(app, 'P', '', hold(a, b, 900)); rec(app, 'T', '', hold(a, b, 120)); rec(app, 'CK', '', hold(a, b, 24)); rec(app, 'CP', '%', hold(a, b, 50));
+      let r = await fill(app, a, b, 60, { whp: 'P', wht: 'T' });
+      assert.strictEqual(r.length, 0); assert.ok(/Press Fill rows again to read WHP as psig and WHT as °F/.test(msg(app)), msg(app));
+      r = await fill(app, a, b, 30, { whp: 'P', wht: 'T' }, true);
+      assert.strictEqual(r.length, 0, 'another row step is another question');
+      r = await fill(app, a, b, 30, { whp: 'P', wht: 'T' }, true);
+      assert.ok(r.length >= 2 && r[0].whp_psig === 900 && r[0].wht_F === 120, JSON.stringify(r[0])); assert.ok(/as you confirmed: WHP as psig and WHT as °F/.test(msg(app)), msg(app));
+      for (const k of ['CK', 'CP']) {
+        r = await fill(app, a, b, 60, { choke: k }); assert.strictEqual(r.length, 0, k); assert.ok(/Left out: Choke \(the (tag has no unit|unit "%")/.test(msg(app)), msg(app));
+      }
+    },
+  },
+  {
+    name: 'TF3 meters and choke: the last good reading at or before the row time, never a mean, never a later one; gaps are blank, counted and named',
+    wp: WP,
+    async run(app, assert) {
+      const h = (x) => T0 - 6 * HOUR + x * HOUR, m = (x, y) => h(x) + y * MIN, whp = hold(h(0), h(4), 1000);
+      open(app); app.select('tl_watmode', 'meter'); app.flush(10);
+      rec(app, 'P', 'psig', whp);
+      // meter: 100 bbl/h logged every 10 min from 03:00 less 2 min: reading 2 min before each hour and 8 min after it (same bucket)
+      const mt = []; for (let k = 0; k <= 24; k++) mt.push([m(0, 10 * k - 2), 1000 + (100 / 6) * k]);
+      rec(app, 'M', 'bbl', mt);
+      // a meter in m³ that goes silent at 01:20
+      rec(app, 'S', 'm3', hold(h(0), m(1, 20), 100, 10 * MIN));
+      let r = await fill(app, h(0), m(3, 59), 60, { whp: 'P', mo: 'M', mw: 'S' });
+      assert.strictEqual(r.length, 4);
+      r.forEach((x, i) => near(assert, x.oil.m1_bbl, 1000 + 100 * i, 1e-6, 'meter row ' + i + ' (not the reading 8 min later)'));
+      near(assert, r[0].water.m1_bbl, 628.981, 0.001, '100 m³'); assert.ok(r[1].water && !r[2].water && !r[3].water, 'silent meter: ' + JSON.stringify(r));
+      assert.ok(/Water meter: no reading for 2 rows from 05:00/.test(msg(app)), msg(app));
+      assert.ok(/Meters and choke are the last reading at or before the row time/.test(msg(app)), msg(app));
+      // choke by exception: 24/64 at 00:35 and every 30 min; 32/64 from 01:20 (inside a step); the last reading at 02:48
+      rec(app, 'C', '1/64in', [[m(0, 5), 24], [m(0, 35), 24], [m(1, 5), 24], [m(1, 20), 32], [m(1, 50), 32], [m(2, 20), 32], [m(2, 48), 32]]);
+      r = await fill(app, h(0), h(3), 60, { whp: 'P', choke: 'C' });
+      assert.deepStrictEqual(r.map((x) => x.choke_64), [undefined, 24, 32, undefined], 'before the first reading; unchanged for 25 min; after the change; 12 min old with nothing after it');
+      assert.ok(r.every((x) => x.choke_64 !== 28), 'never the mean of a change');
+      assert.ok(/Choke: no reading for 2 rows from 03:00/.test(msg(app)), msg(app));
+      r = await fill(app, h(3), m(3, 30), 60, { whp: 'P', choke: 'C' });
+      assert.ok(/Choke: no reading for 1 row from 06:00 \(last reading 12 min before the row\)/.test(msg(app)), msg(app));
+      // a bad reading before the row time: blank, the good one before it is not taken
+      rec(app, 'B', 'mm', [[m(0, 50), 9.525], [m(0, 58), 9.525, 'bad'], [m(1, 58), 9.525]]);
+      r = await fill(app, h(1), m(2, 30), 60, { whp: 'P', choke: 'B' });
+      assert.strictEqual(r[0].choke_64, undefined); near(assert, r[1].choke_64, 24, 1e-9, '9.525 mm');
+      assert.ok(/reading before the row is bad/.test(msg(app)), msg(app));
+      // a meter alone makes its own rows, the closing one at To included
+      r = await fill(app, h(1), h(3), 60, { mo: 'M' });
+      assert.deepStrictEqual(r.map((x) => [x.t, x.clock.slice(11), Math.round(x.oil.m1_bbl)]), [[0, '04:00', 1100], [1, '05:00', 1200], [2, '06:00', 1300]]);
+      assert.strictEqual(app.errors.length, 0, app.errors.map((x) => x.message).join('; '));
+    },
+  },
+  {
+    name: 'TF4 minute averages and thinned series are not used for meters; the boxes follow the set-up; too many rows and a changed sheet fill nothing',
+    wp: WP,
+    async run(app, assert) {
+      const W = app.win, H = W.WTS_historian, a = T0 - 4 * HOUR;
+      open(app);
+      const shown = () => BOX.filter((b) => app.el('tl_h_' + b).parentNode.style.display !== 'none').join(' ');
+      assert.strictEqual(shown(), 'whp wht csg dsc sep sept choke mo hw ps tf');
+      app.select('tl_gasmode', 'rate'); app.select('tl_oilmode', 'rate'); app.select('tl_watmode', 'rate'); app.flush(10);
+      assert.strictEqual(shown(), 'whp wht csg dsc sep sept choke qo qg qw');
+      rec(app, 'QO', 'm3/d', hold(a, a + HOUR, 100)); rec(app, 'QG', 'MMscf/d', hold(a, a + HOUR, 1.5));
+      let r = await fill(app, a, a + HOUR, 60, { qo: 'QO', qg: 'QG', mo: 'QO' });
+      near(assert, r[0].oil.rate_stbd, 628.981, 0.001, 'oil rate'); near(assert, r[0].gas.rate_mscfd, 1500, 1e-9, 'gas rate'); assert.strictEqual(r[0].oil.m1_bbl, undefined, 'a hidden box is not read');
+      app.select('tl_oilmode', 'meter'); app.flush(10);
+      const real = H.query, fake = (extra) => { H.query = (q) => Promise.resolve(app.toWin({ series: q.tags.map((t) => Object.assign({ tag: t, unit: 'bbl', t: [a, a + 60000], v: [5, 6], q: [0, 0] }, extra)) })); };
+      try {
+        fake({ rollup: [1, 1] }); r = await fill(app, a, a + HOUR, 60, { mo: 'M' }); assert.strictEqual(r.length, 0); assert.ok(/Nothing was filled: Oil meter \(only minute averages/.test(msg(app)), msg(app));
+        fake({ decimated: true }); r = await fill(app, a, a + HOUR, 60, { mo: 'M' }); assert.strictEqual(r.length, 0); assert.ok(/thinned/.test(msg(app)), msg(app));
+        fake({}); r = await fill(app, a, a + HOUR, 60, { mo: 'M' }); assert.strictEqual(r.length, 1); assert.strictEqual(r[0].oil.m1_bbl, 5);
+        r = await fill(app, a - 5000 * HOUR, a, 30, { mo: 'M' }); assert.strictEqual(r.length, 0); assert.ok(/at most 5000 rows/.test(msg(app)), msg(app));
+        let go; H.query = () => new Promise((res) => { go = res; });
+        app.input('tl_h_from', iso(a)); app.input('tl_h_to', iso(a + HOUR)); app.click('tl_h_go'); app.click('tl_add'); app.flush(5);
+        await settle(app); go(app.toWin({ series: [{ tag: 'M', unit: 'bbl', t: [a], v: [5], q: [0] }] })); await settle(app);
+        assert.strictEqual(stored(app).length, 1, 'only the row added by hand'); assert.ok(/sheet changed/.test(msg(app)), msg(app));
+      } finally { H.query = real; }
+    },
+  },
+];
