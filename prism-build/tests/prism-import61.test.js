@@ -36,7 +36,7 @@ module.exports = [
         const text = txt('time (h),' + head + ',x' + sel + unit, [val, 1]);
         W.PRiSM_dataset = d0;
         load(app, text);
-        assert.strictEqual(W.PRiSM_dataset, d0, head + ': the active dataset stays'); assert.ok(/is not known here/.test(msg(app)) && msg(app).includes('"' + head + '"'), msg(app));
+        assert.strictEqual(W.PRiSM_dataset, d0, head + ': the active dataset stays'); assert.ok(/known here/.test(msg(app)) && msg(app).includes('"' + head + '"'), msg(app));
         app.el('prism_map_apply').onclick(); app.flush(10);
         assert.strictEqual(W.PRiSM_dataset, d0, head + ': Apply is blocked'); assert.strictEqual(app.el('prism_unit_' + sel).value, '', 'no unit stands in the box');
         assert.strictEqual(W.PRiSM_datasetFromText(text, app.toWin({ source: 'restored' })), null, 'a reload does not read it as psia');
@@ -92,6 +92,45 @@ module.exports = [
       assert.strictEqual(load(app, T).p[0], 100, 'saved mapping of 6.0'); assert.ok(/as stored/.test(app.el('prism_unit_msg').textContent));
       app.el('prism_data_demo').onclick(); app.flush(50);
       assert.strictEqual(W.PRiSM_dataset.t.length, 55); assert.strictEqual(W.PRiSM_dataset.source, 'sample'); assert.ok(!/u61/.test(W.localStorage.getItem('wts_prism_units') || ''), 'the demo carries no mark');
+      assert.strictEqual(app.errors.length, 0, app.errors.map((x) => x.message).join('; '));
+    },
+  },
+  {
+    name: 'PI5 a unit written without brackets, anywhere in the heading: read with the g / gauge / a / abs behind it, or asked about; never psia without a word',
+    wp: WP,
+    run(app, assert) {
+      const W = app.win; openData(app);
+      // by hand: 101 × 98.0665 / 6.894757293168 = 1,436.557; + 14.696 = 1,451.253. 101 kPa = 14.6488, 101 mbar = 1.46488, 101 bar = 1,464.881
+      const P = [['Pressure kg/cm2 gauge', 1451.253], ['BHP kg/cm2 corrected', 1436.557, 1], ['BHP kg cm2 corrected', 1436.557, 1], ['Pressure kPa abs', 14.6488], ['Pressure kPa g', 29.3448], ['Pressure kPa', 14.6488, 1],
+        ['Pressure bar gauge', 1479.577], ['Pressure bar g', 1479.577], ['Pressure bar a', 1464.881], ['Pressure psi gauge', 115.696], ['Pressure psi abs', 101], ['Pressure psia downhole', 101], ['Pressure (psi) (gauge)', 115.696], ['Pressure psi (g)', 115.696],
+        ['Pressure mbar gauge 1', 1.46488, 1], ['Pressure (mbar, gauge 1)', 1.46488, 1], ['Pressure psi gauge A', 101, 1], ['Pressure (psi gauge A)', 101, 1], ['WHP/psig', 115.696], ['BHP MPa-g corrected', 14663.5075], ['Pressure (Gauge A) barg', 1479.577], ['Pressure at 9500 ft psig', 115.696], ['Gauge depth pressure (barg)', 1479.577], ['Gauge depth pressure (bar)', 1464.881, 1], ['PA (psi)', 101, 1], ['Pressure (abs. psi)', 101]];
+      P.forEach((x) => {
+        const d = load(app, txt('time (h),"' + x[0] + '"', [101])); assert.ok(d && d.p, x[0] + ': ' + msg(app)); near(assert, d.p[0], x[1], 0.002, x[0]);
+        assert.strictEqual(/read as absolute/.test(app.el('prism_unit_msg').textContent), !!x[2], x[0] + ': ' + app.el('prism_unit_msg').textContent);
+      });
+      const d0 = load(app, txt('time (h),BHP (psia)', [3000]));
+      ['BHP mmHg', 'BHP mmHg corrected', 'BHP inH2O gauge', 'BHP torr', 'BHP hPa', 'BHP kN/m2', 'BHP psi / bar', 'BHP (psi) kPa', 'BHP psia barg', 'BHP atm gauge', 'BHP psi x1000'].forEach((h) => { W.PRiSM_dataset = d0; load(app, txt('time (h),"' + h + '"', [101])); assert.strictEqual(W.PRiSM_dataset, d0, h + ' is asked: ' + msg(app)); assert.ok(/known here/.test(msg(app)), msg(app)); });
+      // rates: per hour in words, a factor beside the unit, normal m³
+      ['Oil bbl/week', 'Oil 1000 bbl/d', 'Oil bbl/d x1000', 'Gas Mscf/h', 'Gas Nm3/d corrected', 'Oil (bbl/d x 1000)'].forEach((h) => { W.PRiSM_dataset = d0; load(app, txt('time (h),BHP (psia),"' + h + '"', [1000, 5])); assert.strictEqual(W.PRiSM_dataset, d0, h + ' ' + msg(app)); });
+      [['Oil rate m3/h corrected', 3019.109], ['Oil rate bbl/d corrected', 20], ['Oil bbl per day', 20], ['Gas rate 10³ m³/d', 706.293], ['Rate 2 bbl/d', 20]].forEach((x) => near(assert, load(app, txt('time (h),BHP (psia),"' + x[0] + '"', [1000, 20])).q[0], x[1], 0.001, x[0]));
+      // one letter in the middle of a name is no unit
+      const d = load(app, txt('time (h),BHP (psia),Temp gauge C', [1000, 150])); assert.ok(d && (!d.T || d.T[0] === 150), 'gauge C is a gauge, not °C');
+      assert.strictEqual(app.errors.length, 0, app.errors.map((x) => x.message).join('; '));
+    },
+  },
+  {
+    name: 'PI6 words in brackets that are no unit (gauge A, SN, top, datum, at 9500 ft) do not stop the load; a pressure without a unit is said to be read as psia, one press to gauge',
+    wp: WP,
+    run(app, assert) {
+      const W = app.win; openData(app);
+      ['Pressure (Gauge A)', 'Pressure (quartz gauge A)', 'Pressure (SN 12345)', 'Pressure (S/N: G-123)', 'Pressure (top)', 'Pressure (datum)', 'Pressure (at 9500 ft)', 'Pressure (9500 ft MD)', 'Pressure'].forEach((h) => {
+        W.PRiSM_dataset = null; const d = load(app, txt('time (h),"' + h + '"', [1000])); assert.ok(d && d.p, h + ': ' + msg(app)); assert.strictEqual(d.p[0], 1000, h);
+        const m = app.el('prism_unit_msg').textContent; assert.ok(m.includes('"' + h + '" gives no unit: read as psia'), h + ': ' + m);
+      });
+      app.click('prism_unit_gauge'); app.flush(20); near(assert, W.PRiSM_dataset.p[0], 1014.696, 1e-9, 'gauge');
+      W.PRiSM_dataset = null; const d = load(app, txt('Elapsed Time (hh),BHP (psia)', [1000])); assert.ok(d && d.t[3] === 3, msg(app));
+      assert.ok(/The time unit could not be read/.test(app.el('prism_unit_msg').textContent), 'hours are assumed and said');
+      app.el('prism_data_demo').onclick(); app.flush(50); assert.ok(!/gives no unit/.test(app.el('prism_unit_msg').textContent), 'the demo says nothing new');
       assert.strictEqual(app.errors.length, 0, app.errors.map((x) => x.message).join('; '));
     },
   },

@@ -759,9 +759,12 @@
 
     // ── 6.1: the unit written in a heading, read exactly ──────────────────
     // PRiSM_inferColumnUnits looks for unit words anywhere in a heading: it takes "(m3/h)" for m³/d, "(kPa(g))" for absolute and "(kg/cm²)"
-    // for nothing (psia). A user load therefore reads the bracketed unit (or the last word) through the one unit table of WTS_import and
+    // for nothing (psia). A user load therefore reads the unit, in brackets or not, through the one unit table of WTS_import and
     // matches it to the lists above by factor; a unit that matches none is asked about. Data stored before 6.1 keeps its reading.
-    var RE_NOT_UNIT = /^(elapsed|raw|corrected|smoothed|filtered|measured|calculated|average|avg|mean|cumulative|quartz|memory|downhole|bottom ?hole|surface|upper|lower|main|backup|reference|test|oil|gas|water|liquid|total|gross|net|bhp|whp|thp|utc|gmt|local|site|h{1,2}:mm(:ss)?|(gauge|gage|sensor|probe|well|channel|run|string|zone|no\.?|#) ?[\w.-]*\d[\w.-]*|#?\d{1,3})$/i;
+    // Words in brackets that name a gauge, a place or a phase, not a unit: "(quartz gauge A)", "(SN 12345)", "(at 9500 ft)".
+    var RE_NAME = /\bs\/?n\b[ :.#]*[\w.-]+|\b(gauge|gage|sensor|probe|well|channel|run|string|zone|no\.?) ?(#?[\w.-]*\d[\w.-]*|[a-z](?![\w\/]))|(\bat |@ ?)?\b\d[\d.,]* ?(ft|m)\b( ?(md|tvd|tvdss|mdrt|rkb|msl)\b)?/gi;
+    var RE_NOT_UNIT = /^(elapsed|raw|corrected|smoothed|filtered|measured|calculated|average|avg|mean|cumulative|quartz|memory|emr|dhpg|data|downhole|bottom|hole|bottomhole|surface|upper|lower|top|mid|middle|datum|mudline|main|backup|reference|test|oil|gas|water|liquid|total|gross|net|bhp|whp|thp|utc|gmt|local|site|to|hh|h{1,2}:mm(:ss)?|#?\d{1,3})$/i;
+    function _noUnit(x) { return x.replace(RE_NAME, ' ').split(/[\s,;]+/).every(function (w) { return !w || RE_NOT_UNIT.test(w); }); }
     function _groups(h) {      // the bracketed parts at the outer level: "P (kPa(g)) [2]" → ["kPa(g)", "2"]
         var out = [], d = 0, a = 0;
         for (var i = 0; i < h.length; i++) {
@@ -784,39 +787,72 @@
         })[0];
         return hit ? { v: hit.v, bare: K[1] === 'pressure' && u.abs === false && !gauge } : null;
     }
+    // One stretch of a heading (a bracket, or what stands outside the brackets) → the units in it: [{ v, bare } | { unknown }]. Every word
+    // counts, not only the last one; "g", "gauge", "a", "abs" behind the unit are its basis, but "gauge 1" and "gauge A" are names of a gauge
+    // (the unit then stays bare, which the page says). A factor beside the unit ("1000 bbl/d", "bbl/d x1000") is not understood.
+    var RE_G = /^(g|gauge|gage)$/i, RE_A = /^(a|abs|absolute)$/i, RE_TIMES = /^(x\d*|10{2,}|10[\^³⁶²]\S*|x?1?e\d+|thousand|million)$/i;
+    var RE_LIKE = {
+        pressure: /^([mc]mhg|inhg|[mc]?mh2o|fth2o|torr|h?pa|gpa|ksi|ksc|at[aeuü]|dynes?|(kgf?|k?n|lbf?|tf?|tonf?|dynes?)\/(cm|mm|m|in|ft|sqin|sqcm)[²2]?)$/i,
+        liquidRate: /^(?!.*(cf|[ns]m3|[ns]m³))[^\/]+\/(s|sec|min|h|hr|hour|d|day|wk|week|mo|month|y|yr|year)$/i,
+        gasRate: /^([^\/]*(cf|[ns]m3|[ns]m³)[^\/]*)\/(s|sec|min|h|hr|hour|d|day|wk|week|mo|month|y|yr|year)$/i, time: /^(ms|weeks?|months?|years?|yrs?)$/i
+    };
+    function _scanUnits(seg, key, group) {
+        var K = UNIT_KEYS[key][1], I = W.WTS_import, isP = K === 'pressure', out = [], like = null;
+        var w = seg.replace(/\s*\/\s*/g, '/').replace(/\s+per\s+/gi, '/').replace(/([a-z])\.(?=[a-z])/gi, '$1 ').replace(/([a-z\d²³])[(\[]\s*(g|a|gauge|gage|abs|absolute)\s*[)\]]/gi, '$1 $2')
+            .split(/[\s_,;:=|()\[\]]+|-(?=[a-z])/i).map(function (x) { return x.replace(/\.$/, ''); }).filter(Boolean);
+        var fam = function (x) { var u = I.unit(x, K); return !!u && u.family === K; };
+        for (var i = 0; i < w.length; i++) {
+            var a = w[i], n = 1, u = null, two = i + 1 < w.length && !RE_G.test(w[i + 1]) && !RE_A.test(w[i + 1]);
+            if (two && fam(a + '/' + w[i + 1])) { u = a + '/' + w[i + 1]; n = 2; }
+            else if (two && fam(a + w[i + 1]) && !fam(w[i + 1])) { u = a + w[i + 1]; n = 2; }
+            else if (two && RE_TIMES.test(a) && fam(a + w[i + 1])) { u = a + w[i + 1]; n = 2; }
+            else if (fam(a)) u = a;
+            else { var m = /^([a-z][a-z\d]*)\/(.+)$/i.exec(a); if (m && fam(m[2])) { if (fam(m[1])) { out.push({ unknown: a }); continue; } u = m[2]; } }      // "WHP/psig", but not "psi/bar"
+            if (u && isP && !group && !i && /^pa$/i.test(u)) u = null;      // "PA (psi)": the annulus
+            if (u && u.length === 1 && ((i && /^(gauge|gage|sensor|probe|well|channel|run|string|zone|no\.?)$/i.test(w[i - 1])) || (!group && i + n < w.length && !w.slice(i + n).every(function (x) { return RE_NOT_UNIT.test(x); })))) u = null;      // one letter: a name
+            if (!u) { if (!like && !(isP && !group && !i) && RE_LIKE[K] && RE_LIKE[K].test(a)) like = { unknown: a }; continue; }
+            var next = w[i + n] || '', prev = i ? w[i - 1] : '', r;
+            if (RE_TIMES.test(prev) || RE_TIMES.test(next) || (group && /^[\d.^]+$/.test(prev)) || (!isP && /^(k|m|mm)$/i.test(prev))) r = { unknown: seg.trim() };
+            else {
+                var b = '';
+                if (isP && RE_A.test(next)) b = '(a)';
+                else if (isP && RE_G.test(next) && !(next.length > 1 && /^(#?\d\S*|[a-z])$/i.test(w[i + n + 1] || ''))) b = '(g)';
+                if (b && /(psi|pa|bar|cm2|cm²|in2|atm|2o|hg|torr)$/i.test(u)) u += b;      // a unit that already says its basis keeps it
+                r = _unitOf(u, key) || { unknown: u };
+                if (r.bare && /^(abs|absolute)$/i.test(prev)) r.bare = false;
+            }
+            out.push(r); i += n - 1;
+        }
+        return out.length ? out : like ? [like] : [];
+    }
     // heading → { v, bare } | { unknown: text } | null (no unit in the heading)
     function _unitIn(header, key) {
-        var h = String(header == null ? '' : header).trim(), G2 = _groups(h), i, r;
-        for (i = 0; i < G2.length; i++) if ((r = _unitOf(G2[i], key))) return r;
-        for (i = 0; i < G2.length; i++) {
-            // "(psi, gauge 3)", "(bar, gauge)": one word is the unit; a number before it ("1000 bbl/d") is not understood
-            var w = G2[i].split(/[\s,;]+/), num = false;
-            for (var j = 0; j < w.length; j++) {
-                r = num ? null : _unitOf(w[j], key);
-                if (r) { if (r.bare && /\b(gauge|gage)\b(?!\s*#?\d)/i.test(G2[i])) r = { v: GAUGE_TWIN[r.v] || r.v, bare: false }; else if (r.bare && /\babs(olute)?\b/i.test(G2[i])) r.bare = false; return r; }
-                if (/^[\d.^]+$|^(e\d+|x|k|m|mm)$/i.test(w[j])) num = true;
-            }
-        }
-        var odd = G2.filter(function (x) { return !RE_NOT_UNIT.test(x); });
-        if (odd.length) return { unknown: odd[0] };
-        var t = h.replace(/[\(\[].*$/, '').trim().split(/[\s_,]+/);
-        if (t.length > 1) {
-            if ((r = _unitOf(t[t.length - 1], key))) return r;
-            if (t.length > 2 && (r = _unitOf(t.slice(-2).join('/'), key))) return r;
-            var I = W.WTS_import, u = I && typeof I.unit === 'function' && UNIT_KEYS[key][1] === 'pressure' && t[t.length - 1].length > 2 ? I.unit(t[t.length - 1], 'pressure') : null;
-            if (u && u.family === 'pressure') return { unknown: t[t.length - 1] };
-        }
-        return null;
+        var h = String(header == null ? '' : header).trim(), G2 = _groups(h), hits = [], odd = [], basis = '';
+        G2.forEach(function (g) {
+            var r = _unitOf(g, key), a = r ? [r] : _scanUnits(g, key, true);
+            if (a.length) hits = hits.concat(a); else if (RE_G.test(g)) basis = 'g'; else if (RE_A.test(g)) basis = 'a'; else if (!_noUnit(g)) odd.push(g);
+        });
+        var rest = h, d = 0;
+        rest = rest.split('').map(function (ch) { if (ch === '(' || ch === '[') { d++; return ' '; } if (ch === ')' || ch === ']') { if (d) d--; return ' '; } return d ? ' ' : ch; }).join('');
+        if (!hits.length || UNIT_KEYS[key][1] === 'pressure') hits = hits.concat(_scanUnits(rest, key, false));
+        if (basis) hits.forEach(function (r) { if (r.bare) { if (basis === 'g') r.v = GAUGE_TWIN[r.v] || r.v; r.bare = false; } });
+        if (!hits.length) return odd.length || basis ? { unknown: odd[0] || G2[0] } : null;
+        var no = hits.filter(function (r) { return r.unknown; })[0]; if (no) return no;
+        var sure = hits.filter(function (r) { return !r.bare; }), one = sure[0] || hits[0];
+        // two units in one heading: "psi / bar", "(psia) barg"; a bare unit beside its own (g) or (a) is the same one
+        return hits.every(function (r) { return r.v === one.v || (r.bare && GAUGE_TWIN[r.v] === one.v); }) ? one : { unknown: h.slice(0, 24) };
     }
-    // every mapped heading → { units, source, unknown: {key: {hd, text}}, bare: [{key, hd}], mixed: [text], genericIsGas }
+    // every mapped heading → { units, source, unknown: {key: {hd, text}}, bare: [{key, hd}], none: [as bare: a pressure without a unit], mixed: [text], genericIsGas }
     function _readUnits(headers, mapping, dateCols) {
-        var inf = PRiSM_inferColumnUnits(headers, mapping, dateCols), out = { units: inf.units, source: inf.source, unknown: {}, bare: [], mixed: [], genericIsGas: inf.genericIsGas }, first = {};
+        // the second column is taken as the pressure when nothing else is mapped (_buildDataset): its heading is read as one
+        if (mapping && mapping.length > 1 && !mapping[1] && !mapping.some(function (r) { return /^(pressure|rate|rate_o|rate_g|rate_w)$/.test(r); })) { mapping = mapping.slice(); mapping[1] = 'pressure'; }
+        var inf = PRiSM_inferColumnUnits(headers, mapping, dateCols), out = { units: inf.units, source: inf.source, unknown: {}, bare: [], none: [], mixed: [], genericIsGas: inf.genericIsGas }, first = {};
         if (!W.WTS_import || typeof W.WTS_import.unit !== 'function') return out;
         (mapping || []).forEach(function (role, c) {
             if (!role || role === 'period' || !headers || headers[c] == null || (role === 'time' && dateCols && dateCols[c])) return;
             var hd = String(headers[c]), key = role === 'rate_o' || role === 'rate_w' ? 'rate' : role, r = _unitIn(hd, key);
-            if (role === 'rate' && (!r || r.unknown)) { var g = _unitIn(hd, 'rate_g'); if (g && (!g.unknown || inf.genericIsGas)) { r = g; key = 'rate_g'; out.genericIsGas = true; } }
-            if (!r) return;
+            if (role === 'rate' && (!r || r.unknown)) { var g = _unitIn(hd, 'rate_g'); if (g && (!g.unknown || inf.genericIsGas || !r)) { r = g; key = 'rate_g'; out.genericIsGas = true; } }
+            if (!r) { if (UNIT_KEYS[key][1] === 'pressure') { if (!inf.source[key]) out.none.push({ key: key, hd: hd, v: 'psi' }); else if (GAUGE_TWIN[inf.units[key]]) out.bare.push({ key: key, hd: hd, v: inf.units[key] }); } return; }
             var q = '"' + hd + '"';
             if (first[key]) { if (first[key].v !== r.v || r.unknown) out.mixed.push(q + ' has another unit than "' + first[key].hd + '": one unit is used for both'); return; }
             first[key] = { hd: hd, v: r.v };
@@ -830,7 +866,7 @@
     function _askHTML(st) {
         return '<span style="color:var(--yellow);">' + _askKeys(st).map(function (k) {
             var x = st.unknown[k];
-            return 'The unit "' + _escapeHTML(String(x.text).slice(0, 24)) + '" of the heading "' + _escapeHTML(String(x.hd).slice(0, 40)) + '" is not known here.';
+            return 'The heading "' + _escapeHTML(String(x.hd).slice(0, 40)) + '" gives no unit that is known here ("' + _escapeHTML(String(x.text).slice(0, 24)) + '").';
         }).join(' ') + ' Pick ' + _askKeys(st).map(function (k) { return UNIT_KEYS[k][2]; }).join(', ') + ' under Units: the data is used after that. If the unit is not in the list, convert the column first or set it to ignore.</span>';
     }
 
@@ -1876,7 +1912,10 @@
         // 6.1: what a heading leaves open is said, with one press to change it
         var R = _readUnits(st.headers, st.mapping, st.dateCols), say = [], abs = [];
         R.bare.forEach(function (b) { if ((st.units[b.key] || st.units.pressure) === b.v && !(st.unknown && st.unknown[b.key])) abs.push(b); });
-        if (abs.length) say.push('<span style="color:var(--yellow);">' + abs.map(function (b) { return '"' + _escapeHTML(b.hd.slice(0, 40)) + '"'; }).join(', ') + ' read as absolute.</span> <button class="btn btn-secondary" id="prism_unit_gauge" type="button">Read as gauge</button>');
+        var names = function (a) { return a.map(function (b) { return '"' + _escapeHTML(b.hd.slice(0, 40)) + '"'; }).join(', '); }, said = abs.length ? names(abs) + ' read as absolute.' : '';
+        var none = st.fresh ? R.none.filter(function (b) { return (st.units[b.key] || st.units.pressure) === 'psi' && !st.unitSource[b.key]; }) : [];
+        if (none.length) { said += (said ? ' ' : '') + names(none) + (none.length > 1 ? ' give' : ' gives') + ' no unit: read as psia.'; abs = abs.concat(none); }
+        if (abs.length) say.push('<span style="color:var(--yellow);">' + said + '</span> <button class="btn btn-secondary" id="prism_unit_gauge" type="button">Read as gauge</button>');
         R.mixed.forEach(function (x) { say.push('<span style="color:var(--yellow);">' + _escapeHTML(x) + '.</span>'); });
         if (_askKeys(st).length) say.push(_askHTML(st));
         else Object.keys(R.unknown).concat(Object.keys(R.units)).forEach(function (k) {      // stored before 6.1, or a saved choice: not what the heading says
