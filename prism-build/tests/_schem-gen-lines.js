@@ -637,7 +637,7 @@ function judge(app, c) {
 //   makeForm(seed, 'inject' | 'nipple') → {seed, form, text, metric, dc, truth} · judgeForm(formEngines(), case) → {verdict: right|asked|refused|silent, why, lines}
 //   truth = {inner:{od,id,top,bot,psi,name}} | {line:{kind,od,id,psi,row}} | {row:{kind,top,sealBore,id,profile}} | null (nothing may be stored without a question)
 const CAPS = [[0.25, 0.035, 0.18], [0.25, 0.049, 0.152], [0.375, 0.049, 0.277], [0.375, 0.065, 0.245]];
-function makeForm(seed, form) {
+function makeForm(seed, form, opt) {      // opt.words: other spellings of the inside diameter (a seed without it gives the case it always gave)
   const r = rng(seed * 7 + 3), metric = chance(r, 0.4), dc = chance(r, 0.3), g = (v, d) => { let t = String(Number(v.toFixed(d))); if (dc) t = t.replace('.', ','); return t; }, u = chance(r, 0.75) ? (metric ? 'm' : 'ft') : (metric ? 'ft' : 'm'), bare = chance(r, 0.15) && u === (metric ? 'm' : 'ft');
   const D = (ft) => { const v = Math.round(u === 'm' ? ft * FT : ft); return { t: v + (bare ? '' : pick(r, [' ', ' ', '']) + u), ft: u === 'm' ? v / FT : v }; };
   const c = { seed, form, metric, dc, truth: null }, cap = (t) => { const x = r(); return x < 0.08 ? t.toUpperCase() : x < 0.2 ? t.charAt(0).toUpperCase() + t.slice(1) : t; };
@@ -651,8 +651,8 @@ function makeForm(seed, form) {
   }
   const lst = chance(r, 0.65), C = lst ? pick(r, CAPS) : pick(r, [[0.375, 0.035, 0.305], [0.5, 0.049, 0.402], [0.5, 0.065, 0.37], [0.25, 0.028, 0.194], [0.625, 0.065, 0.495]]), mm = chance(r, 0.2);
   const FR = { 0.25: '1/4', 0.375: '3/8', 0.5: '1/2', 0.625: '5/8' }, od = mm ? g(C[0] * 25.4, 2) : (chance(r, 0.7) ? FR[C[0]] : g(C[0], 3)), un = mm ? ' mm' : pick(r, [' in', ' in', '"', ' inch']), S = (v) => (mm ? g(v * 25.4, 2) + ' mm' : g(v, 3) + ' in');
-  const say = pick(r, ['pair', 'pair', 'pair', 'id', 'wall', 'idin', 'od', 'pairwall']), x = pick(r, [' x ', ' x ', 'x', ' \u00d7 ']), where = pick(r, ['in', 'in', 'in', 'in', 'none', 'row', 'packer']), line = where === 'row' || where === 'packer';
-  const size = say === 'pair' ? od + x + (mm ? g(C[1] * 25.4, 2) : g(C[1], 3)) + un : say === 'pairwall' ? od + un + x + S(C[1]) + ' wall' : od + un, tail = say === 'id' ? ', id ' + S(C[2]) : say === 'wall' ? ', wall ' + S(C[1]) : say === 'idin' ? ' id ' + S(C[2]) : '';
+  const ID = opt && opt.words ? pick(r, ['id', 'inside diameter', 'inside diameter', 'inner diameter', 'inside dia', 'ID', 'inside bore']) : 'id', say = pick(r, ['pair', 'pair', 'pair', 'id', 'wall', 'idin', 'od', 'pairwall']), x = pick(r, [' x ', ' x ', 'x', ' \u00d7 ']), where = pick(r, ['in', 'in', 'in', 'in', 'none', 'row', 'packer']), line = where === 'row' || where === 'packer';
+  const size = say === 'pair' ? od + x + (mm ? g(C[1] * 25.4, 2) : g(C[1], 3)) + un : say === 'pairwall' ? od + un + x + S(C[1]) + ' wall' : od + un, tail = say === 'id' ? ', ' + ID + ' ' + S(C[2]) : say === 'wall' ? ', wall ' + S(C[1]) : say === 'idin' ? ' ' + ID + ' ' + S(C[2]) : '';
   const name = line ? pick(r, ['capillary line', 'capillary line', 'chemical injection line', 'control line']) : pick(r, ['capillary string', 'capillary string', 'injection string', 'capillary tube', 'chemical injection string', 'capillary']);
   const b = D(1500 + r() * 5500), top = chance(r, 0.3) ? D(420 + r() * 600) : null, ins = where === 'in' ? pick(r, [' inside the tubing', ' inside the tubing', ' in the tubing', ' within the tubing', ' inside Tubing']) : '';
   const dep = line ? (where === 'row' ? ' to row ' + (3 + Math.floor(r() * 4)) : ' to the packer') : (top ? ' from ' + top.t : pick(r, ['', '', '', ' from the wellhead', ' from surface'])) + pick(r, [' to ', ' to ', ' down to ']) + b.t;

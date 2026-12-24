@@ -1637,6 +1637,7 @@
     //   capillary line|control line … [OD x WALL|OD] to REF [, id SIZE | wall SIZE] [, valve PRESSURE]
     // OD x WALL without a word is certain only for the pairs of WTS_chemlib.capillary; a size without an inside diameter or a wall is refused, with both ways to
     // write it. The string goes through the grammar of every string inside the tubing (_kInner), so its depths read the same. Only while WTS_schem.INJECT is 1
+    var INS_DIA = /(^|[\s,])(?:(?:with|and)\s+)?(?:(?:an?|the)\s+)?inside\s+(?:diameter|diam\.?|dia\.?|i\.?d\.?|bore|size)(?:\s+of)?(?=[\s:=]*[.\d]|\s+(?:is|un|not)|\s*,|\s*$)/gi;
     var INJ_NAME = '(?:(?:capillary|cap|(?:chemical\\s+)?injection)\\s+(?:string|tube|tubing|pipe)|capillary\\s+(?:injection\\s+)?line|capillary)', _inInj = false;
     function _psiAsk(X, t, v) { X.ask('Is the valve setting ' + t + ' read right as ' + _pressText(X.F, v) + '? For thousands write the number without a mark: ' + t.replace(/[.,]/, '') + '. Press Enter again if it is right.'); }      // 1.500 psi
     function _injOn() { var S = G.WTS_schem; return !!S && S.INJECT === 1; }
@@ -1726,6 +1727,9 @@
     }
     function _kInject0(s, env) {
         var names = _modelStrings(env).filter(function (x) { return _isObj(x.inject); }), nm = names.map(function (x) { return String(x.name || '').trim(); }).filter(function (n) { return n.length > 1 && !/[",;]/.test(n); }).sort(function (a, b) { return b.length - a.length; }).map(_rx);
+        // "inside diameter" and its short forms are never the place "inside" (6.1 review, TYPED-1): where nothing else says the place, the line is refused and written out with id
+        var said = _injOn() && !s.replace(/"(?:[^"]|"")*[^\d\s"][^"]*"/g, '').replace(/\s*,/g, ' ,').split(/\s,\s+name\s/i)[0].replace(INS_DIA, '').match(/(?:^|\s)(?:inside|within)\s/i) && s.replace(INS_DIA, function (t, a, i) { return (a === ' ' && !/,\s*$/.test(s.slice(0, i)) && /\sto\s/i.test(s.slice(0, i)) && !/\d\s*(?:[mc]m|in|inch|")?$/.test(s.slice(0, i).replace(/^.*\sto\s+(?:row\s+\d+|\d[\d.,]*\s*(?:m|ft))$/i, '')) ? ', ' : a) + 'id'; });
+        if (said && said !== s && (new RegExp('(?:^|\\s)' + INJ_NAME + END, 'i').test(s) || nm.length && new RegExp('(?:^|\\s)(?:' + nm.join('|') + ')' + END, 'i').test(s))) { r = _kInject0(said, env); return !r || r.err ? r : _innerErr('BAD_NUMBER', 'Here "inside" can be read as the place of the string. Write id for the inside diameter: ' + _noTags(said) + '.'); }
         var parts = _parts(_tight(s)), head = parts.length ? parts[0] : '', m, B, z, kept = [0], pieces, i, r, rest, D0 = /\d[\d.,]*\s*(?:m|ft|feet|foot|metres?|meters?|')?\s*$/i;
         m = new RegExp('^(?:(run|hang|add|install|insert|put|place|set)\\s+)?(?:(?:a|an|the|my|our)\\s+)?(?:(new|another|second|2nd|extra)\\s+)?(?:(\\d.*?)\\s+)?(' + (nm.length ? nm.join('|') + '|' : '') + INJ_NAME + ')' + END + '\\s*(.*)$', 'i').exec(head);
         var LINE_RE = /^(?:(?:add|run|install|insert|put|place)\s+)?(?:(?:a|an|the|new)\s+)*((?:control|hydraulic(?: control)?|electric(?:al)?|power|esp|chemical injection|chemical|capillary|injection|fibre-optic|fiber-optic|fibre|fiber|optical)?\s*(?:line|cable))(?=\s|$)\s*(.*)$/i, ln = LINE_RE.exec(head), inj, word, post, host, to;
@@ -1749,6 +1753,8 @@
                 z = _depth1(rel[1], env); r = z.err ? null : _injRowAt(env, z.md); B = _boreRead(pieces, env); if (B.err) return B; var sz = _offSize(B), szT = sz[0] ? sz[0] + ' ' : '';
                 return _innerErr('BAD_NUMBER', 'A line strapped outside ends on a row, not at a depth: the number in ' + _q(rel[1]) + ' was not used. ' + (r ? 'At that depth stands ' + r.name + '. Write: capillary line ' + szT + 'to row ' + r.n + sz[1] : 'Write for example: capillary line ' + szT + 'to row 3' + sz[1]) + '. For a string inside the tubing write: capillary string ' + (szT || '1/4 x 0.049 in ') + 'inside the tubing to ' + rel[1] + sz[1] + '.');
             }
+            // "to row 5 with valve 1500 psi": the line as it reads (6.1 review, TYPED-4)
+            var wv = new RegExp('\\s+with\\s+(?=(?:(?:a|an|the)\\s+)?(?:(?:injection|check|end)\\s+)?valve\\s.*\\d[\\d.,]*\\s*' + PRES + END + ')', 'i'); if (wv.test(back)) return _innerErr('BAD_NUMBER', 'Write the valve setting behind a comma: ' + _noTags(_norm(s).replace(new RegExp('^([\\s\\S]*)' + wv.source, 'i'), '$1, ')) + '.');
             B = _boreRead(pieces, env); if (B.err) return B;
             if (!B.n && !(m && !isLine)) return null;                              // nothing of this kind in the line: read as before
             if (B.rest.some(Boolean)) return _innerErr('UNKNOWN_VERB', _q(B.rest.filter(Boolean).join(' ')) + ' was not read in this line. Write for example: ' + (ln ? _norm(ln[1]) : 'capillary line') + ' 1/4 x 0.049 in to row 5, valve ' + (_metric(env) ? '10300 kPa' : '1500 psi') + '.');
@@ -3463,9 +3469,9 @@
     }
     function _optNotes(X, opts) {
         (opts || []).forEach(function (o) {
-            if (o.assumed) X.say('note', 'No unit was given: the ' + (o.f === 'len' ? 'length' : o.f) + ' is read in ' + (UNIT_SAY[o.assumed] || o.assumed) + '.');
+            if (o.assumed) X.say('note', 'No unit was given: the ' + (o.f === 'len' ? 'length' : o.f === 'sealBore' ? 'seal bore' : o.f) + ' is read in ' + (UNIT_SAY[o.assumed] || o.assumed) + '.');
             if (o.zhow === 'listed') X.say('note', 'The number ' + o.ztyped + ' was read as ' + X.F.sizeName(o.v) + ', a pipe size of the pipe table.');
-            if (o.zhow === 'assumed') X.say('note', 'No unit was given: the ' + o.f + ' ' + o.ztyped + ' is read in ' + (o.zunit === 'mm' ? 'millimetres' : 'inches') + '.');
+            if (o.zhow === 'assumed') X.say('note', 'No unit was given: the ' + (o.f === 'sealBore' ? 'seal bore' : o.f) + ' ' + o.ztyped + ' is read in ' + (o.zunit === 'mm' ? 'millimetres' : 'inches') + '.');
             if (o.f === 'grade' && o.v && _gradeTbl() && !_grade(o.v)) X.say('note', _q(o.v) + ' is not in the grade table: it is kept as text, with no rating.');
         });
     }
@@ -3501,14 +3507,14 @@
     function _nippleAsk(X, a, item) {
         var known = a.prof && (X.W.strings || []).some(function (s) { return s.rows.some(function (r) { return r.kind === item.kind && r.opts && String(r.opts.profile).toUpperCase() === a.prof; }); });
         if (a.prof && !known) X.ask(a.prof + ' nipple is taken as a ' + (item.kind === 'nogo' ? 'no-go nipple: it has a shoulder that is smaller than its seal bore' : 'landing nipple without a no-go') + '. Press Enter again if that is right.');
-        (a.opts || []).forEach(function (o) { if (o.f === 'profile') _profAsk(X, a.typed || item.kind, item.kind, o.v, a.prof); });
+        (a.opts || []).forEach(function (o) { if (o.f === 'profile') _profAsk(X, a.typed || item.kind, item.kind, o.v, a.prof, Array.isArray(a.mds) && _fin(a.mds[0]) ? 'no-go nipple at ' + _plainDepth(X, a.mds[0]) + ', profile ' : ''); });
         if (item.kind === 'nogo') _nogoAsk(X, a.typed || 'No-go nipple', item);
     }
     // the letters of a profile that say another nipple than the row is, or than its name says (docs/V61-PLAN.md 1.6): asked, because a well can hold them
-    function _profAsk(X, name, kind, v, prof) {
+    function _profAsk(X, name, kind, v, prof, way) {      // way = the line for a no-go nipple in that place
         var w = String(v || '').trim().toUpperCase(), m = /^(XN|RN|X|R)$/.exec(w), n = _cap(String(name)); if (!m) return;
         if (prof && prof !== w) X.ask(n + ': the name says ' + prof + ' and the profile ' + w + '. Press Enter again if both are right.');
-        else if (_profKind(w) === 'nogo' && kind !== 'nogo') X.ask(n + ': ' + w + ' is the profile of a no-go nipple, with a shoulder that is smaller than its seal bore. For that write: ' + w + ' nipple at ' + (_metric(X.env) ? '2100 m' : '7000 ft') + '. Press Enter again to keep the row as it is typed.');
+        else if (_profKind(w) === 'nogo' && kind !== 'nogo') X.ask(n + ': ' + w + ' is the profile of a no-go nipple, with a shoulder that is smaller than its seal bore. For that write: ' + (way ? way + w : w + ' nipple at \u2039depth\u203a') + '. Press Enter again to keep the row as it is typed.');
         else if (_profKind(w) !== 'nogo' && kind === 'nogo') X.ask(n + ': ' + w + ' is the profile of a nipple without a no-go, and this is a no-go nipple. Press Enter again if that is right.');
     }
     function _nogoAsk(X, name, r) { if (_fin(r.sealBore_in) && !_fin(r.id_in)) X.ask(_cap(String(name)) + ': no-go bore not entered: the smallest bore can be less than ' + X.F.dia(r.sealBore_in) + '. Give it with the word id, or press Enter again to go on without it.'); else if (_noShoulder(r)) X.ask(_cap(String(name)) + ': the no-go bore ' + X.F.dia(r.id_in) + ' is not smaller than the seal bore ' + X.F.dia(r.sealBore_in) + '. Is it the seal bore again? Press Enter again if both are right.'); }
@@ -3931,7 +3937,7 @@
         hang = o.hang || (a.top_ft === 'wellhead' ? 'wellhead' : null);
         if (hang === 'wellhead' && top === null) top = H.top_ft;
         if (hang === 'none' && top === null) top = H.top_ft;
-        if (!_fin(md) && !(hang === 'none' && _fin(top))) return X.fail('NO_DEPTH', 'Say ' + (top === null ? 'where it hangs and ' : '') + 'where it ends, for example: ' + ex + (top === null ? _innerSpan(X.env) : (a.top_ft === 'wellhead' ? ' from the wellhead' : ' from ' + _plainDepth(X, top)) + ' to ' + (_metric(X.env) ? '2100 m' : '7000 ft')).replace(/\s+/g, ' ') + '.');
+        if (!_fin(md) && !(hang === 'none' && _fin(top))) return X.fail('NO_DEPTH', 'Say ' + (top === null ? 'where it hangs and ' : '') + 'where it ends, for example: ' + ex + (top === null ? _innerSpan(X.env) : (a.top_ft === 'wellhead' ? ' from the wellhead' : ' from ' + _plainDepth(X, top)) + ' to ' + (_fin(top) && top >= (_metric(X.env) ? 2100 / 0.3048 : 7000) - 1 ? _plainDepth(X, top + (_metric(X.env) ? 100 / 0.3048 : 300)) : _metric(X.env) ? '2100 m' : '7000 ft')).replace(/\s+/g, ' ') + '.');
         vs = _hostValves(X, H, md, name);
         // rule 3: where it hangs was not said
         if (top === null) {
@@ -4754,7 +4760,7 @@
                     continue;
                 }
                 if (f === 'hole' || f === 'toc' || f === 'spf' || f === 'phase' || f === 'status' || f === 'rock' || f === 'side' || f === 'clamp' || f === 'ch') return X.fail('BAD_KIND', 'A row has no ' + word + '.');
-                if (f === 'profile') { if (!e || e.pipe) return X.fail('BAD_KIND', 'A run of pipe has no profile.'); patch.opts = Object.assign({}, r.opts || {}, { profile: String(v).slice(0, 24) }); if (!v) delete patch.opts.profile; var pn = PROF.exec(String(r.name || '')); _profAsk(X, label, r.kind, v, pn ? pn[1].toUpperCase() : null); }
+                if (f === 'profile') { if (!e || e.pipe) return X.fail('BAD_KIND', 'A run of pipe has no profile.'); patch.opts = Object.assign({}, r.opts || {}, { profile: String(v).slice(0, 24) }); if (!v) delete patch.opts.profile; var pn = PROF.exec(String(r.name || '')); _profAsk(X, label, r.kind, v, pn ? pn[1].toUpperCase() : null, 'replace row ' + (i + 1) + ' with no-go nipple, profile '); }
                 else if (f === 'size') { if (e && e.pipe) patch.od_in = v; else patch.opts = Object.assign({}, r.opts || {}, { size_in: v }); }
                 else if (f === 'joints') { if (a.count || !Array.isArray(v)) { if (!_isPipe(r.kind)) return X.fail('BAD_KIND', label + ' is not a run of pipe: it has no joints.'); patch.count = v; } else { if (!_isPipe(r.kind)) return X.fail('BAD_KIND', label + ' is not a run of pipe.'); patch.lens_ft = v.slice(); } }
                 else if (f === 'len') { patch.len_ft = v; if (a.approx) patch.lenNom = true; }

@@ -792,6 +792,9 @@
                 used[hit.id] = y; y.to = hit;
                 if ((g.Y.length === C.length && C[i] !== hit) || (one.length === 1 && len.length === 1 && len[0] !== hit)) cross.push(y);
             });
+            // lines that are left out keep their place in the order: with them the table has one line for each row of the name, and no line has a depth or a length
+            var L = g.name ? X.rows.filter(function (y) { return _low(y.r.name) === g.name; }) : [], whole = L.length > g.Y.length && L.length === C.length && rest.length === g.Y.length && !g.Y.some(function (y) { return _fin(y.r.top_ft) || _fin(y.r.bot_ft) || !X.nolen && _fin(y.r.len_ft); });
+            if (whole) C = C.filter(function (r, i) { return !L[i].skip; });
             var free = C.filter(function (r) { return !used[r.id]; }), more = rest.length > 0 && free.length > rest.length, got = [];
             rest.forEach(function (q, j) {
                 var y = q[0], hit = free[j];
@@ -807,9 +810,10 @@
             other.forEach(function (y) { doubt('other ' + y.r.n, 'Line ' + line(y) + ' says ' + y.r.name + ' at ' + F.depth(_fin(y.r.top_ft) ? y.r.top_ft : y.r.bot_ft) + '. There stands ' + num(y.to) + ', called ' + y.to.name + (C.length ? '; ' + num(C[0]) + ' (' + C[0].name + ') stands at ' + F.depth(D[at(C[0])].top) : '') + '. ' + _cap1(gets([y])) + '.', 'line ' + line(y) + ' is for ' + num(y.to) + ' (' + String(y.to.name).slice(0, 24) + ')'); });
             astray.forEach(function (y) { var d = D[at(y.to)], v = _fin(y.r.top_ft) ? y.r.top_ft : y.r.bot_ft; doubt('astray ' + y.r.n, 'Line ' + line(y) + ' gives ' + F.depth(v) + ' for ' + y.r.name + ', and ' + num(y.to) + ' (' + y.to.name + ') stands at ' + F.depth(_fin(y.r.top_ft) || loose ? d.top : d.bot) + ': ' + gets([y]) + '.', 'line ' + line(y) + ' is for ' + num(y.to)); });
         });
+        var some = X.rows.some(function (y) { return !y.skip && !!(y.r.maker || y.r.partNo || y.r.serial); });
         X.rows.forEach(function (y) {
             if (y.skip || !y.to) return;
-            if (!(y.r.maker || y.r.partNo || y.r.serial)) { y.why.push('This line has no maker, part number or serial number.'); return; }
+            if (!(y.r.maker || y.r.partNo || y.r.serial)) { if (!some) y.why.push('This line has no maker, part number or serial number.'); return; }      // a blank, - or n/a between lines with numbers: the line takes its row and nothing is stored for it
             var old = FILL.filter(function (k) { return y.r[k[0]] && y.to[k[0]] && String(y.r[k[0]]).slice(0, 80) !== y.to[k[0]]; }).map(function (k) { return { maker: 'maker', partNo: 'part number', serial: 'serial number' }[k[0]] + ' ' + y.to[k[0]] + ' is replaced by ' + String(y.r[k[0]]).slice(0, 80); });
             if (old.length) doubt('old ' + y.to.id, 'Row ' + (at(y.to) + 1) + ' (' + y.to.name + ') has numbers already: ' + old.join('; ') + '.', num(y.to) + ' gets the new numbers');
         });

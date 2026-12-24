@@ -17,7 +17,7 @@ const sig = (c, J) => (c.refuse ? 'stored a line that should be asked: ' + (c.st
 
 if (arg('form', false)) {
   const of = G.formEngines(), cnt = {}, by = {}, sil = [], ref = [];
-  for (let i = 0; i < N; i++) { const c = G.makeForm(S0 + i, arg('form')), J = G.judgeForm(of, c); cnt[J.verdict] = (cnt[J.verdict] || 0) + 1; const k = c.how + (c.truth ? '' : ' (to be refused)'); by[k] = by[k] || {}; by[k][J.verdict] = (by[k][J.verdict] || 0) + 1; if (J.verdict === 'silent') sil.push([c, J]); if (J.verdict === 'refused' && c.truth) ref.push([c, J]); }
+  for (let i = 0; i < N; i++) { const c = G.makeForm(S0 + i, arg('form'), { words: process.argv.indexOf('--words') > 0 }), J = G.judgeForm(of, c); cnt[J.verdict] = (cnt[J.verdict] || 0) + 1; const k = c.how + (c.truth ? '' : ' (to be refused)'); by[k] = by[k] || {}; by[k][J.verdict] = (by[k][J.verdict] || 0) + 1; if (J.verdict === 'silent') sil.push([c, J]); if (J.verdict === 'refused' && c.truth) ref.push([c, J]); }
   const p = (x) => console.log('#' + x[0].seed + ' [' + (x[0].metric ? 'm' : 'ft') + (x[0].dc ? ',' : '') + ' ' + x[0].how + '] ' + x[0].text + '   ' + x[1].why.join(', ') + '\n     ' + x[1].lines.map((l) => l.kind + ': ' + l.text).join('\n     '));
   console.log('[form ' + arg('form') + '] ' + N + ' cases from seed ' + S0 + ': ' + JSON.stringify(cnt)); Object.keys(by).sort().forEach((k) => console.log('  ' + k.padEnd(34) + JSON.stringify(by[k])));
   console.log('silent: ' + sil.length); sil.slice(0, +arg('show', 12)).forEach(p); console.log('refused although complete: ' + ref.length); ref.slice(0, +arg('hand', 8)).forEach(p); process.exit(sil.length ? 1 : 0);

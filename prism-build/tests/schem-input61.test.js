@@ -264,5 +264,31 @@ module.exports = [
       const R = plain(E.C.readTable('Item\tOD (in)\tWeight (lb/ft)\tLength (' + u + ')\tSetting depth (' + u + ')\nCasing\t9.625\t47\t2400\t2400\nFloat shoe\t9.625\t\t0.5\t2400.5', { metric: m })); assert.strictEqual(R.issues.length, 0, JSON.stringify(R.issues));
       assert.strictEqual(plain(E.C.plan(E.S.blank(), '9-5/8" 47 lb/ft casing to 8500 ft, cemented to 5000 ft', { metric: m })).ok, true, 'the example reads');
     });
+  } },
+  { name: 'IN11 "inside diameter" is never the place inside the tubing: refused with the line written out; "with valve" behind a row; offered depths (review of 6.1, TYPED-1, 2, 4, 5)', wp: WP, opts: false, run(app, assert) {
+    [[false, false], [true, false], [false, true]].forEach(([m, dc]) => {
+      const E = eng(m, dc), D = (t) => (dc ? t.replace(/(\d)\.(\d)/g, '$1,$2') : t);
+      // [typed, words of the answer, the line it offers as it reads]
+      const L = [['capillary line 1/4 in to row 5, inside diameter 0.152 in', 'capillary line 1/4 in to row 5, id 0.152 in.'], ['capillary line 1/4 in inside diameter 0.152 in to row 5', 'capillary line 1/4 in id 0.152 in to row 5.'],
+        ['capillary line 1/4 in to row 5 inside diameter 0.152 in', 'capillary line 1/4 in to row 5, id 0.152 in.'], ['capillary line 6.35 mm to row 5, inside diameter 3.86 mm', 'capillary line 6.35 mm to row 5, id 3.86 mm.'], ['capillary line 1/4 in to the packer, inside dia. 0.152 in', 'capillary line 1/4 in to the packer, id 0.152 in.'],
+        ['capillary line 1/4 in to 7000 ft, inside diameter 0.152 in', 'capillary string 1/4 in inside the tubing to 7000 ft, id 0.152 in.'], ['capillary string 1/4 in to 7000 ft, inside diameter 0.152 in', 'capillary line 1/4 in to row 3, id 0.152 in.'],
+        ['capillary line 1/4 x 0.049 in to row 5 with valve 1500 psi', 'capillary line 1/4 x 0.049 in to row 5, valve 1500 psi.'], ['capillary line 1/4 x 0.049 in to the packer with valve setting 2450 psi', 'capillary line 1/4 x 0.049 in to the packer, valve setting 2450 psi.'],
+        ['injection string 1/4 x 0.049 in inside the tubing from 7000 ft', m ? 'to 2233.6 m.' : 'to 7300 ft.']];
+      L.forEach(([t, out]) => [t, t.toUpperCase()].forEach((x) => { const r = go(E, D(x), m); assert.ok(!r.ok && r.M2 === null, x + '\n' + said(r)); assert.ok(said(r).toLowerCase().includes(D(out).toLowerCase()), x + ' offers ' + D(out) + ': ' + said(r)); if (!/^to /.test(out)) assert.ok(go(E, D(out.slice(0, -1)), m).ok, out); }));
+      // with the place written, or for a line that is never inside, the words are read
+      [['capillary string 1/4 in inside the tubing to 7000 ft, inside diameter 0.152 in', 1], ['capillary string 1/4 in inside diameter 0.152 in inside the tubing to 7000 ft', 1], ['control line 1/4 in to row 5, inside diameter 0.152 in', 0]].forEach(([t, n]) => { const r = go(E, D(t), m); assert.ok(r.ok, t + '\n' + said(r)); assert.strictEqual(inj(r.M2).length, n); assert.ok(near(n ? inj(r.M2)[0].id : r.M2.lines[r.M2.lines.length - 1].id_in, 0.152, 1e-4), t); });
+    });
+    const E = eng(false, false); let r = go(E, 'landing nipple at 3000 ft, profile XN'); assert.ok(r.ask && said(r).includes('no-go nipple at 3000 ft, profile XN.'), said(r)); assert.ok(go(E, 'no-go nipple at 3000 ft, profile XN').ok);
+    r = go(E, 'set profile of row 8 to XN'); assert.ok(r.ask && said(r).includes('replace row 8 with no-go nipple, profile XN.'), said(r)); r = go(E, 'replace row 8 with no-go nipple, profile XN'); assert.ok(r.ok && tub(r.M2).rows[7].kind === 'nogo' && tub(r.M2).rows[7].opts.profile === 'XN', said(r));
+    assert.ok(said(go(E, 'XN nipple at 3000 ft, seal bore 2.75')).includes('the seal bore 2.75 is read in inches'));
+    const G = require('./_schem-gen-lines.js'), of = G.formEngines(); for (let i = 0; i < 400; i++) { const c = G.makeForm(630001 + i, 'inject', { words: true }), J = G.judgeForm(of, c); assert.ok(J.verdict !== 'silent', c.text + ' ' + J.why + '\n' + J.lines.map((l) => l.text).join('\n')); }
+  } },
+  { name: 'IN12 "Fill in numbers": a line without a number in a table with numbers takes its row and stores nothing; a line that is left out keeps its place (review of 6.1, TYPED-3)', wp: WP, run(app, assert) {
+    start(app); ['-', '', 'n/a', 'various', 'see list'].forEach((w) => { const q = paste(app, 'Item\tSerial no\nLanding nipple\t' + w + '\nLanding nipple\tSN-222'); assert.deepStrictEqual([q.off, q.to, q.doubts], [false, ['r2', 'r6'], []], w + ' ' + q.text); });
+    let q = paste(app, 'Item\tSerial no\nLanding nipple\t-\nLanding nipple\tSN-222'); press(app, q); assert.deepStrictEqual(serials(app), { r6: 'SN-222' });
+    start(app); q = paste(app, 'Item\tSerial no\nLanding nipple\tX\nLanding nipple\tSN-222'); const X = app.win.WTS_schem_ext.tally.test; app.click(q.d.querySelector('[data-k^="p.skip"]') || q.d.querySelector('[data-act="ptskip"]')); app.flush(10);
+    const Y = X.pasteNow(); assert.deepStrictEqual(Array.from(Y.rows, (y) => [!!y.skip, y.to ? y.to.id : null]), [[true, null], [false, 'r6']]); assert.strictEqual(Y.doubts.length, 0, JSON.stringify(Array.from(Y.doubts, (d) => d.text)));
+    // nothing to store at all: said as before
+    q = paste(app, 'Item\tSerial no\nLanding nipple\t-\nLanding nipple\tn/a'); assert.ok(q.off, q.text);
   } }
 ];
