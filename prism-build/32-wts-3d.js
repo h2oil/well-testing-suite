@@ -3858,7 +3858,7 @@ function createHandle(THREE, container, opts) {
         var lm = liveChipModel(id, n), A = lm.a || [], B = lm.b || [];
         slot(ch, lm.a ? A[0] : null, A[1], A[2], lm.b ? B[0] : null, B[1], B[2], lm.ar, lm.rg + (lm.stale ? (lm.rg ? ' · ' : '') + 'STALE' : ''), lm.stale ? 'a' : lm.rgc);
         if (id === 'separator') setTxt(ch, 'u1', ch.u1, '');
-        if (t2) rows(ch, lm.rows.reduce(function (o, r) { return o.concat([r[0], r.length > 2 ? FV(r[1], r[2]) + (r[2] === 'percent' ? ' %' : '') : r[1]]); }, []));
+        if (t2) rows(ch, lm.rows.reduce(function (o, r) { return o.concat([r[0], r.length > 2 ? FV(r[1], r[2]) : r[1]]); }, []));
         continue;
       }
       if (S && S.off && S.off[id]) {                  // out of the rig-up (ghosted in the scene)

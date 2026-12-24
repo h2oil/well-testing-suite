@@ -76,6 +76,9 @@ module.exports = [
       deq(assert, ['wellhead', 'esd', 'choke', 'heater', 'separator', 'flare', 'surge', 'pump', 'gauge'].map(lab), [
         [849, 95, '', false], ['—', null, 'OPEN', false], ['—', 180, '24/64', false], ['—', '—', '', false], ['—', '—', '% LIQ', false],
         ['—', '—', '', false], ['—', 150, '', true], [null, '—', '—', false], ['—', '—', '', false]], 'labels');
+      // the further rows of an opened label: linked readings only, [name, value, category]
+      const N2 = I.normalize(Object.assign(st(), { live: { sep_p: { v: 150, q: 'good' }, sep_int_lvl: { v: 25, q: 'good' }, lcv_oil: { v: 40, q: 'good' }, pump_running: { v: 0, q: 'good' }, surge_t: { v: 85, q: 'good' } } }), I.makeNorm());
+      deq(assert, [I.liveChipModel('separator', N2).rows, I.liveChipModel('surge', N2).rows, I.liveChipModel('gauge', N2).rows], [[['Interface', 25, 'percent'], ['LCV-102', 40, 'percent']], [['LCV-201', 'SHUT'], ['Temperature', 85, 'temperature']], []], 'rows');
       // which lines flow follows from linked rates and valves only
       const F = (o) => { const L = {}; Object.keys(o).forEach((k) => { L[k] = { v: o[k], q: 'good' }; }); const f = W.WTS_3d.liveFlow(L); return ['well', 'gas', 'oil', 'water', 'xfer', 'drain'].filter((k) => f[k]).join(','); };
       assert.strictEqual(F({ whp: 849, esd_open: 1 }), '', 'an open valve alone is no flow');
