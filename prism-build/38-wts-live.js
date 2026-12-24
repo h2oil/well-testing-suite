@@ -2041,10 +2041,30 @@ function createController(vizEl, mopts) {
         if (_resetPending) { _resetPending = false; _alarmMap = {}; _sim.reset('steady'); }
         poke();
     }
+    // ── page inputs and the running simulator ───────────────────────
+    // The page recalculates 250 ms after every key stroke, so 200 typed over 150 reached the running test as 2, 20 and 200 psig and
+    // disturbed it (vessel blown down, velocity and surge tank alarms). The steady results on the page still follow the typing; the
+    // running simulator takes the value when the entry is finished: the change event (Enter, Tab, leaving the field, a spinner step, a
+    // select). typing = the page input with an unfinished entry; held = a flow was calculated meanwhile and not used.
+    var typing = null, held = false;
+    function isPageInput(t) { return !!(t && /^(INPUT|SELECT|TEXTAREA)$/.test(t.tagName || '') && t.closest && t.closest('#pgBody') && !t.hasAttribute('data-wts-ui')); }
+    function onEntryInput(e) { if (isPageInput(e.target) && document.activeElement === e.target) typing = e.target; }
+    function onEntryDone(e) { if (isPageInput(e.target)) typing = null; }          // capture phase: before the page's own change listener recalculates
+    function onEntryLeave(e) {                                                      // left without a change event: the value is back to what it was
+        if (!typing || e.target !== typing) return;
+        typing = null;
+        if (held && e.target.isConnected && typeof G.calcWTS === 'function') { try { G.calcWTS(); } catch (err) { console.warn('[WTS] live flow', err); } }
+    }
     function onCalc(e) {
         var L = e && e.detail;
-        if (L && L.flow) { try { applyFlow(L.flow); } catch (err) { console.warn('[WTS] live flow', err); } }
         dirty2d = true;
+        if (typing && !typing.isConnected) typing = null;
+        if (typing && _sim) {
+            if (!held) toast('Press Enter to send the new value to the running simulator');
+            held = true; return;
+        }
+        held = false;
+        if (L && L.flow) { try { applyFlow(L.flow); } catch (err) { console.warn('[WTS] live flow', err); } }
     }
 
     // ── mode logic, 3D mount, fallback, recovery (§6.8) ─────────────
@@ -4754,10 +4774,10 @@ function createController(vizEl, mopts) {
             case 'focus': if (v && EQ_IDS.indexOf(v) >= 0) { closeVin(); if (h3) { try { h3.focus(v); } catch (e) {} } openCard(v); } break;
             case 'card-close': closeCard(); break;
             case 'card-edit': editInputs(cardId); break;
-            case 'bean': { var b = readHost('wts_bean'); if (isNum(b)) { var nb = clamp(b + (+v), 4, 128); setHostInput('wts_bean', nb, null, 'input'); toast('CK-101 adjustable bean ' + nb + '/64″' + SETTLE_TXT); } later(function () { renderCardActions(state()); }, 0); break; }
+            case 'bean': { var b = readHost('wts_bean'); if (isNum(b)) { var nb = clamp(b + (+v), 4, 128); setHostInput('wts_bean', nb, null, 'change'); toast('CK-101 adjustable bean ' + nb + '/64″' + SETTLE_TXT); } later(function () { renderCardActions(state()); }, 0); break; }
             case 'ckleg': setLeg(v); break;
-            case 'beanFix': { var bx = readHost('wts_beanFix'); if (isNum(bx)) { var nx = clamp(bx + (+v), 4, 128); setHostInput('wts_beanFix', nx, null, 'input'); toast('CK-101 positive bean ' + nx + '/64″' + SETTLE_TXT); } later(function () { renderCardActions(state()); }, 0); break; }
-            case 'bean2': { var b2 = readHost('wts_bean2'); if (isNum(b2) && rigIn(st, 'heaterChoke')) { setHostInput('wts_bean2', clamp(b2 + (+v), 4, 128), null, 'input'); } later(function () { renderCardActions(state()); }, 0); break; }
+            case 'beanFix': { var bx = readHost('wts_beanFix'); if (isNum(bx)) { var nx = clamp(bx + (+v), 4, 128); setHostInput('wts_beanFix', nx, null, 'change'); toast('CK-101 positive bean ' + nx + '/64″' + SETTLE_TXT); } later(function () { renderCardActions(state()); }, 0); break; }
+            case 'bean2': { var b2 = readHost('wts_bean2'); if (isNum(b2) && rigIn(st, 'heaterChoke')) { setHostInput('wts_bean2', clamp(b2 + (+v), 4, 128), null, 'change'); } later(function () { renderCardActions(state()); }, 0); break; }
             case 'bypass': {
                 if (rigOut(st, 'heater')) { toast('Heater bypass: H-101 is out of the rig-up — change it in the Rig-up card', 'bad'); break; }
                 var bel = hostEl('wts_bypass'), bOn = !!(bel && bel.value === '1');
@@ -4771,7 +4791,7 @@ function createController(vizEl, mopts) {
             case 'cush-start': startCush(); break;
             case 'cush-stop': stopCush(); break;
             case 'cush-close': closeCushion(); break;
-            case 'sp': { var p = readHost('wts_Psep'); if (isNum(p)) setHostInput('wts_Psep', Math.max(5, p + (+v)), 'pressureG', 'input'); later(function () { renderCardActions(state()); }, 0); break; }
+            case 'sp': { var p = readHost('wts_Psep'); if (isNum(p)) setHostInput('wts_Psep', Math.max(5, p + (+v)), 'pressureG', 'change'); later(function () { renderCardActions(state()); }, 0); break; }
             case 'swap': if (_sim) { var ok = false; try { ok = _sim.switchGaugeTank(true); } catch (e) {} if (!ok) toast('Standby compartment not ready'); poke(); } break;
             // equipment comes from the EQV lookup: an unknown eq does nothing (never a T-301 valve for a T-202 click)
             case 'valve': { var vv = String(v || '').split(':'); toggleValve(vv[0], vv[1] === '1' ? 1 : 0); break; }
@@ -5009,6 +5029,9 @@ function createController(vizEl, mopts) {
         on(E.card, 'pointerup', onCardPointerUp);
         on(document, 'pointerdown', onDocPointerDown, true);
         on(document, 'keydown', onKey);
+        on(document, 'input', onEntryInput, true);
+        on(document, 'change', onEntryDone, true);
+        on(document, 'focusout', onEntryLeave, true);
         on(document, 'wts:calc', onCalc);
         on(document, 'wts:unit-system-changed', onUnits);
         on(document, 'h2oil:pagechange', onPageChange);

@@ -127,7 +127,7 @@ const L = [
     }
   },
   {
-    name: 'WTSFUV L bean2 action: CK-102 −/+ 4/64″ → setHostInput(wts_bean2) with input events, clamped 4–128; 3D {type:bean, eq:heaterChoke, d:±4}; disabled without the input or with CK-102 out',
+    name: 'WTSFUV L bean2 action: CK-102 −/+ 4/64″ → setHostInput(wts_bean2) with change events, clamped 4–128; 3D {type:bean, eq:heaterChoke, d:±4}; disabled without the input or with CK-102 out',
     wp: WP, integration: true,
     run(app, assert) {
       openWts(app);
@@ -141,14 +141,15 @@ const L = [
           assert.ok(m && m.disabled && m.getAttribute('title').indexOf(X.LABELS.bean2) >= 0, 'disabled without wts_bean2: ' + (m && m.getAttribute('title')));
         }
         const el = hostInput(app, 'wts_bean2', 48), ev = [];
-        el.addEventListener('input', () => ev.push(el.value));
+        // fault fix after 6.1.1: a finished entry (change), not typing (input) — the running simulator takes page values on change
+        el.addEventListener('change', () => ev.push(el.value));
         ctlOf(app)._debug.closeCard(); openCard(app, 'heaterChoke');
         assert.ok(/48\/64″/.test(text(app.el('wtsl_card').querySelector('[data-cref="act"]'))), 'value shown');
         app.click(cardBtn(app, 'bean2', '4')); app.flush(50);
         assert.strictEqual(el.value, '52', '+4');
         app.click(cardBtn(app, 'bean2', '-4')); app.flush(50); app.click(cardBtn(app, 'bean2', '-4')); app.flush(50);
         assert.strictEqual(el.value, '44', '−4 twice');
-        assert.deepStrictEqual(ev, ['52', '48', '44'], 'one input event per click: ' + JSON.stringify(ev));
+        assert.deepStrictEqual(ev, ['52', '48', '44'], 'one change event per click: ' + JSON.stringify(ev));
         el.value = '126'; app.click(cardBtn(app, 'bean2', '4')); app.flush(50);
         assert.strictEqual(el.value, '128', 'clamped at 128');
         el.value = '6'; app.click(cardBtn(app, 'bean2', '-4')); app.flush(50);
