@@ -43,7 +43,8 @@ function show(seed, o) {
 function work(from, step, n) {
   const out = []; let left = SHR ? Math.ceil(SHR / step) : 0, ref = REF ? Math.ceil(REF / step) : 0;
   for (let i = from; i < n; i += step) {
-    const c = G.make(S0 + i, KIND ? { kind: KIND } : undefined), t = Date.now(), r = run(c), x = { seed: c.seed, kind: c.kind, f: c.f, outcome: r.outcome, asked: r.asked, ms: Date.now() - t, diffs: r.diffs.slice(0, 12), err: r.err, why: r.outcome === 'refused' ? r.lines.filter((l) => l.kind === 'bad').map((l) => l.text).slice(0, 3) : undefined, notes: r.lines.filter((l) => l.kind === 'warn').map((l) => l.text) };
+    const t = Date.now(); let c, r; try { c = G.make(S0 + i, KIND ? { kind: KIND } : undefined); r = run(c); } catch (e) { c = { seed: S0 + i, kind: KIND || 'make', f: {} }; r = { outcome: 'crash', err: String(e.stack).slice(0, 600), diffs: [], asked: [], lines: [], button: '' }; }
+    const x = { seed: c.seed, kind: c.kind, f: c.f, outcome: r.outcome, asked: r.asked, ms: Date.now() - t, diffs: r.diffs.slice(0, 12), err: r.err, why: r.outcome === 'refused' ? r.lines.filter((l) => l.kind === 'bad').map((l) => l.text).slice(0, 3) : undefined, notes: r.lines.filter((l) => l.kind === 'warn').map((l) => l.text) };
     if (left > 0 && !KIND && (r.outcome === 'silent' || r.outcome === 'dropped')) { left--; const d = r.diffs.filter((q) => q.tier === 'silent' && (r.outcome === 'dropped' || !/-lost$/.test(q.topic)))[0]; x.shrunk = shrink(c.seed, sig(d)); x.shrunk.topic = d.topic; }
     if (ref > 0 && !KIND && r.outcome === 'refused') { ref--; x.shrunk = shrink(c.seed, 'refused'); x.shrunk.topic = 'refused'; const q = run(G.make(c.seed, x.shrunk.over)); x.shrunk.why = q.lines.filter((l) => l.kind === 'bad').map((l) => l.text).slice(0, 2); }
     out.push(x);

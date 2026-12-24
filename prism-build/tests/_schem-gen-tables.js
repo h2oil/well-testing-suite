@@ -145,9 +145,9 @@ const DIST = {      // columns that are not asked for: heading(s), unit kind
 };
 
 // ── the features of a case ───────────────────────────────────────────────────────────────────────────────────
-function features(seed) {
+function features(seed, kind) {      // kind: a forced kind. It is set after the kind of the seed is drawn, so the random stream stays in step, and before anything that depends on it
   const R = rng(seed + ':f'), f = {};
-  f.kind = R.w({ tally: 48, survey: 18, tops: 18, joints: 6, prog: 7, stack: 3 });
+  f.kind = R.w({ tally: 48, survey: 18, tops: 18, joints: 6, prog: 7, stack: 3 }); if (kind) f.kind = kind;
   f.sys = R.p(0.5) ? 'ft' : 'm';
   f.dia = f.sys === 'ft' ? 'in' : (R.p(0.6) ? 'in' : 'mm');
   f.wtu = f.sys === 'ft' || R.p(0.55) ? 'lb/ft' : 'kg/m';
@@ -225,7 +225,7 @@ function table(seed, f, cols, rows, o) {
 const canon = (f) => (f.sys === 'm' ? 1 / FT : 1);      // a depth of the sheet in feet
 
 function make(seed, over) {
-  const f = settle(Object.assign(features(seed), over || {})), c = { seed: seed, kind: f.kind, f: f, page: { metric: !!f.metric, comma: !!f.pageComma, well: f.well } };
+  const f = settle(Object.assign(features(seed, over && over.kind), over || {})), c = { seed: seed, kind: f.kind, f: f, page: { metric: !!f.metric, comma: !!f.pageComma, well: f.well } };
   Object.assign(c, ({ tally: mkTally, survey: mkSurvey, tops: mkTops, joints: mkJoints, prog: mkProg, stack: mkStack })[f.kind](seed, f));
   return c;
 }

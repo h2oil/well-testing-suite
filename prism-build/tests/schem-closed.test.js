@@ -11,6 +11,7 @@
 //   CL9  the ledger: where a text, a target and a new item come from (a command inside a name, a second item beside one that is there)
 //   CL10 the table readers: what is left out, which of two columns counts and the order of the rows are asked
 //   CL11 a meaning that is chosen by hand is used or refused, never dropped; the kinds picked by hand decide what string it is
+//   CL13 the table generator with a forced kind: no case throws and the kind holds; a case without one is the text it always was
 //   CL12 put / set / place / install beside an item that is there, a decimal behind an item name, more headings, feet and inches in one cell
 // More cases: node prism-build/tests/_schem-gen-lines-run.js --n 48000 --seed <far away>, node prism-build/tests/_schem-gen-tables-run.js --n 5000 --seed <far away>
 'use strict';
@@ -28,6 +29,12 @@ const put = (app, k, v) => { const e = field(app, k); if (!e) throw new Error('n
 const green = (app) => dlg(app).querySelectorAll('.wsb-v-ok').length;
 
 module.exports = [
+  { name: 'CL13 the table generator: seeds 1 to 300 of every forced kind are made; without a kind the texts are those of 6.0', wp: 'V61-W0', opts: false, run(app, assert) {
+    ['tally', 'survey', 'tops', 'joints', 'prog', 'stack'].forEach((k) => { for (let s = 1; s <= 300; s++) { const c = T.make(s, { kind: k }); assert.ok(c.kind === k && c.f.kind === k && c.text.length > 0 && !/undefined|NaN/.test(c.text), k + ' ' + s); } });
+    // recorded with the generator of 939d766: seed, line end, text, line end
+    const h = require('crypto').createHash('sha256'); [[1, 5000], [5000001, 5000130]].forEach(([a, b]) => { for (let s = a; s <= b; s++) h.update(s + '\n' + T.make(s).text + '\n'); });
+    assert.strictEqual(h.digest('hex'), '4d01329a82d3c681985fbd00133220325d32e1aab9cb1b63448307b5804336be');
+  } },
   { name: 'CL1 typed lines, seeds 5000001 to 5003200: nothing stored wrong in silence; the clear lines read in one go', wp: WP, opts: false, run(app, assert) {
     const n = { right: 0, refused: 0, asked: 0, warned: 0 }, bad = []; let plainN = 0, plainOk = 0;
     for (let i = 0; i < 3200; i++) { const c = L.make(5000001 + i), J = L.judge(eng(), c); n[J.verdict]++; if (J.verdict === 'silent') bad.push(c.seed + ' ' + JSON.stringify(c.text)); if (c.plain && !c.refuse) { plainN++; if (J.verdict === 'right') plainOk++; } }
