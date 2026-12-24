@@ -195,6 +195,9 @@ module.exports = [
         if (visit) { pick(c, 'prism_unit_pressure', 'bar'); assert.strictEqual(c.win.PRiSM_importPending(), ''); assert.ok(c.win.PRiSM_dataset.p[0] !== p0); assert.ok(!/"ask"/.test(c.win.localStorage.getItem('wts_prism_units'))); }
         else { c.win.PRiSM_commitDataset(c.toWin({ t: [1, 2, 3], p: [1, 2, 3], q: null, name: 'Other' }), c.toWin({ source: 'modbus' })); assert.strictEqual(c.win.PRiSM_importPending(), ''); }
       }
+      // another well has nothing that waits; back on the first one it is held again
+      { const W = app.win, w0 = W.WTS_wells.active(), n = W.WTS_wells.create('Second'); app.flush(300); assert.ok(n && n.ok !== false, JSON.stringify(n)); if (W.WTS_wells.active() === w0) { const o = Array.from(W.WTS_wells.list()).find((x) => x.id !== w0); W.WTS_wells.switchTo(o.id); app.flush(300); } await app.flushAsync(100); assert.notStrictEqual(W.WTS_wells.active(), w0);
+        assert.strictEqual(W.PRiSM_importPending(), '', 'second well'); W.WTS_wells.switchTo(w0); app.flush(300); await app.flushAsync(100); app.openPRiSM(); app.flush(100); assert.strictEqual(W.PRiSM_dataset.p[0], p0); assert.ok(/waits for its unit/.test(W.PRiSM_importPending()), 'back on the first well'); }
       // a reload: the record before comes back from the device store with the source 'restored'
       const b = app.reload(); await b.flushAsync(300); b.openPRiSM(); b.flush(100); b.win.PRiSM.setTab(1); b.flush(50);
       if (!b.win.PRiSM_dataset) b.win.PRiSM_commitDataset(b.toWin(P.modules && P.modules.prism_dataset ? P.modules.prism_dataset : { t: [1, 2], p: [p0, 2], q: null, name: 'Pasted data' }), b.toWin({ source: 'restored' })); b.flush(50);
