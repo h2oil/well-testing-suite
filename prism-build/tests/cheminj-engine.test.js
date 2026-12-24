@@ -536,7 +536,7 @@ module.exports = [
       const tk = C.injectionPressure(Object.assign({ point: 'tank' }, base));
       assert.strictEqual(tk.pReq, 50); assert.strictEqual(tk.pBack, 0); assert.ok(codes(tk.verdicts).indexOf('anti_siphon') !== -1);
       const dh = C.injectionPressure(Object.assign({ point: 'dh' }, base));
-      assert.strictEqual(dh.pBack, 3500); assert.ok(dh.warnings.some((w) => /surface figure is a minimum/.test(w)), 'downhole terms not included (3.2b)');
+      assert.strictEqual(dh.pBack, 3500); assert.ok(dh.warnings.some((w) => /surface figure can be too high or too low/.test(w)), 'downhole terms not included (3.2b)');
       assert.ok(codes(C.injectionPressure(Object.assign({ point: 'wh' }, base, { sithp: 6000 })).verdicts).indexOf('class') !== -1, 'SITHP above the flowhead class ✗');
       // compute: PSV band upper bound defaults to the pump rating; a line MAWP below SITHP gives the ✗
       const r = okc(assert, compute(app, {}));

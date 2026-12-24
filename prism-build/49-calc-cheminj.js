@@ -59,6 +59,7 @@
 //     every kind: pMax (capability), pumpRating (default MAWP), deliverable (design rate at P_req)
 //   pumpOptions(i) → {ranked[≤3], current, nextPlunger, reason, byPump}
 //   injectionPressure(i) → {ok, pLine, pBack, pReq, pReqFlow, pReqShutin, pRating, mawp, psvBand, dPdT_psiF, verdicts}
+//     (downhole figure worked out: also downhole, pReqPeak, pReqFlowPeak: the same with the friction of the peak rate; rating, band and pump go by them)
 //   supplyGas(i) → {applies, ps_set, stalls, scf_stroke, scf_d, scf_h, regDefault_scf_h, exhaust…, verdicts}
 //   calibration(i) (air-driven: Q₀ re-fit at i.pTest, default i.pReq), fieldCheck(rate_gal_d, peakF), tank(i), compat(lines)
 //   defaults() → the page-default input (worked example H1); fromIds(map) → input from cj_* ids
@@ -776,6 +777,7 @@
         var P = c.P, rate = Math.max(0, _num(i.rate_gal_d, 0)), peakF = _opt(i.peakF, 1.25), minF = _opt(i.minF, 0.5);
         var B = _bands(i), psup = _opt(i.psup, 100), pReq = _opt(i.pReq, 0), pRating = _opt(i.pRating, pReq);
         var pFlow = Math.min(pReq, _opt(i.pFlow, pReq));   // discharge pressure while the well flows
+        var pPk = Math.max(pReq, _opt(i.pReqPeak, pReq)), pFlowPk = Math.min(pPk, Math.max(pFlow, _opt(i.pFlowPeak, pFlow)));   // the same at the peak rate (6.1: a downhole line; else the same figures)
         var verdicts = [], warnings = [], why = [];
         var o = {
             ok: true, pump: P.key, name: P.short, kind: P.kind, setting: P.setting, electric: !!P.electric, vents: !!P.vents,
@@ -805,7 +807,7 @@
                 o.spm = rate / qPer; o.spmPeak = o.spm * peakF; o.spmMin = o.spm * minF;
                 o.pct = 100 * o.spm / c.spmMax; o.peakPct = o.pct * peakF;
                 o.sPerStroke = o.spm > 0 ? 60 / o.spm : null; o.per15 = o.spm / 4;
-                var ps = Math.max(20, c.heads * pReq * _area(c.plunger) / ((P.etaM || 0.8) * _area(c.actD)) + (P.pSpring != null ? P.pSpring : 5));
+                var ps = Math.max(20, c.heads * pPk * _area(c.plunger) / ((P.etaM || 0.8) * _area(c.actD)) + (P.pSpring != null ? P.pSpring : 5));
                 o.psSet = ps; o.gasOk = ps <= psup + 1e-9;
                 if (o.pct > B.a) why.push('rate');
                 else if (o.peakPct > B.a) why.push('peak');
@@ -833,13 +835,13 @@
         } else if (P.kind === 'airliquid') {
             var q0 = (c.q0_galh || 0) * 24, r = c.ratio || 1, stall = r * psup;
             o.q0_gal_d = q0; o.ratio = r; o.vcyc_in3 = c.vcyc; o.stallAvail = stall;
-            o.qAtPreq = Math.max(0, q0 * (1 - pReq / stall));
+            o.qAtPreq = Math.max(0, q0 * (1 - pPk / stall));
             function air(q, pd) { return (q < q0) ? pd / (r * (1 - q / q0)) : null; }
             // Design and peak settings at P_req (the shut-in case upstream of the choke: the
             // feasibility, stall and drive-gas basis); the operating setting while the well flows
             // is at the flowing discharge pressure, where the shut-in setting over-delivers.
-            o.airDesign = air(rate, pReq); o.airPeak = air(rate * peakF, pReq);
-            o.airFlow = air(rate, pFlow); o.airFlowPeak = air(rate * peakF, pFlow);
+            o.airDesign = air(rate, pReq); o.airPeak = air(rate * peakF, pPk);
+            o.airFlow = air(rate, pFlow); o.airFlowPeak = air(rate * peakF, pFlowPk);
             o.cyclesMin = c.vcyc > 0 ? rate * IN3_GAL / 1440 / c.vcyc : null;
             o.cyclesPeak = o.cyclesMin != null ? o.cyclesMin * peakF : null;
             o.pStallDesign = o.airDesign != null ? r * o.airDesign : null;
@@ -847,23 +849,23 @@
             o.peakPct = o.airPeak != null ? 100 * o.airPeak / psup : 999;
             var stallMax = (P.stallFracMax || 0.7) * stall, qMin = (P.q0FracMin || 0.1) * q0;
             if (!o.noFlow && (o.airPeak == null || rate * peakF > o.qAtPreq + 1e-9 || o.peakPct > B.a)) why.push('rate');
-            if (pReq > stallMax) why.push('pressure');
+            if (pPk > stallMax) why.push('pressure');
             else if (!o.pOk) why.push('pressure');
             if (!o.noFlow && rate < qMin) why.push('turndown');
             o.psSet = o.airPeak; o.gasOk = o.airPeak != null && o.airPeak <= psup + 1e-9;
             if (!o.noFlow && !i._lite) {
                 verdicts.push(_V('warn', 'air_verify', 'Air-driven pump: set the air and verify the rate with a drawdown cylinder or meter. Stall at this setting is ' +
                     (o.pStallDesign != null ? F.pG(o.pStallDesign) : 'not reached') + '; the discharge relief valve is the overpressure protection.'));
-                if (pReq > stallMax) verdicts.push(_V('bad', 'air_stall', 'Required ' + F.pG(pReq) + ' is above 0.7 × the stall pressure (' + F.pG(stall) + ' at full air): the pump runs near stall.'));
+                if (pPk > stallMax) verdicts.push(_V('bad', 'air_stall', 'Required ' + F.pG(pPk) + ' is above 0.7 × the stall pressure (' + F.pG(stall) + ' at full air): the pump runs near stall.'));
                 if (rate < qMin) verdicts.push(_V('warn', 'air_lowflow', 'Design flow is below 0.1 × the free flow: the pump cycles erratically at low flow.'));
-                if (o.airPeak == null || rate * peakF > o.qAtPreq + 1e-9) verdicts.push(_V('bad', 'air_rate', 'Air-driven pump cannot deliver the peak ' + F.galD(rate * peakF) + ' at ' + F.pG(pReq) + ' (' + F.galD(o.qAtPreq) + ' at full air).'));
+                if (o.airPeak == null || rate * peakF > o.qAtPreq + 1e-9) verdicts.push(_V('bad', 'air_rate', 'Air-driven pump cannot deliver the peak ' + F.galD(rate * peakF) + ' at ' + F.pG(pPk) + ' (' + F.galD(o.qAtPreq) + ' at full air).'));
             }
         } else if (P.kind === 'transfer') {
             var qf = (c.q0_galh || 0) * 24;
             o.q0_gal_d = qf; o.f = qf > 0 ? rate / qf : 0;
             o.pct = 100 * o.f; o.peakPct = o.pct * peakF;
             o.cyclesMin = (c.spmMax || 200) * o.f; o.cyclesPeak = o.cyclesMin * peakF;
-            o.psSet = pReq; o.gasOk = pReq <= psup + 1e-9;
+            o.psSet = pPk; o.gasOk = pPk <= psup + 1e-9;
             if (o.peakPct > B.a) why.push('rate');
             if (!o.noFlow && o.f * minF < 0.10) why.push('turndown');
             if (!o.pOk) why.push('pressure');
@@ -878,6 +880,7 @@
         else if (P.kind === 'airliquid') canQ = o.airDesign != null && o.airDesign <= psup + 1e-9;
         else if (P.kind === 'transfer') canQ = o.pct <= 100 + 1e-9;
         var gasQ = ((P.kind === 'plunger' && P.setting === 'spm') || P.kind === 'transfer') ? o.gasOk !== false : true;
+        if (!gasQ && pPk > pReq) gasQ = (P.kind === 'transfer' ? pReq : Math.max(20, c.heads * pReq * _area(c.plunger) / ((P.etaM || 0.8) * _area(c.actD)) + (P.pSpring != null ? P.pSpring : 5))) <= psup + 1e-9;
         o.deliverable = canQ && o.pMax >= pReq - 1e-9 && gasQ;
         o.band = _band(o.pct, B);
         o.peakBand = _band(o.peakPct, B);
@@ -970,11 +973,11 @@
         return null;
     }
     function _plungerQuick(i) {
-        var c = _cfg(i), P = c.P, psup = _opt(i.psup, 100), pReq = _opt(i.pReq, 0), pRating = _opt(i.pRating, pReq);
+        var c = _cfg(i), P = c.P, psup = _opt(i.psup, 100), pReq = _opt(i.pReq, 0), pRating = _opt(i.pRating, pReq), pPk = Math.max(pReq, _opt(i.pReqPeak, pReq));
         var eta = _blank(i.eta) ? _etaAuto(i.beta, pReq, P.strokeMax || c.stroke, c.stroke) : _opt(i.eta, P.etaDef || 0.9);
         var spm = Math.max(0, _num(i.rate_gal_d, 0)) / (c.heads * _area(c.plunger) * c.stroke * 1440 / IN3_GAL * eta);
         var pMax = _pmaxOf(P, c, psup);
-        var ps = Math.max(20, c.heads * pReq * _area(c.plunger) / ((P.etaM || 0.8) * _area(c.actD)) + (P.pSpring != null ? P.pSpring : 5));
+        var ps = Math.max(20, c.heads * pPk * _area(c.plunger) / ((P.etaM || 0.8) * _area(c.actD)) + (P.pSpring != null ? P.pSpring : 5));
         return { spm: spm, pct: 100 * spm / c.spmMax, spmMin: spm * _opt(i.minF, 0.5), spmMinStable: P.spmMin || 3, pMax: pMax, pOk: pMax >= pRating - 1e-9,
             psSet: ps, gasOk: ps <= psup + 1e-9 };
     }
@@ -1087,18 +1090,28 @@
         var cls = i.rateBasis === 'class';
         var bk = cls ? pt.pBackClass : pt.pBack;
         pBack = bk === 'sithp' ? sithp : bk === 'whclass' ? whc : bk === 'psvsep' ? psv : 0;
+        // 6.1: a downhole point with its line data entered is worked out down the line; else the simple figure stands, with a warning
+        var dh = pt.key === 'dh' ? _downhole(i, sithp) : null, dhOk = !!(dh && dh.ok);
+        if (dhOk) { pLine = Math.max(0, dh.pump); pBack = Math.max(pBack, dh.pBack); }
         var pReq = pLine + dpq;
+        // 6.1: the friction of a downhole line grows with the rate: rating, relief band and pump go by the peak rate, pReq stays at the design rate
+        var pReqPeak = dhOk ? Math.max(pReq, dh.pumpPeak + dpq) : pReq;
         // While the well flows the line upstream of the choke is at FWHP, not the shut-in case.
-        var pReqFlow = (pt.pLine === 'dh' || pt.pLine === 'wh') ? fwhp + dpq : pReq;
-        var pRating = Math.max(pReq * (1 + mp / 100), pReq + ma, pBack * (1 + mp / 100), pBack + ma);
+        var pReqFlow = dhOk ? Math.max(0, dh.pumpFlow) + dpq : (pt.pLine === 'dh' || pt.pLine === 'wh') ? fwhp + dpq : pReq;
+        var pRating = Math.max(pReqPeak * (1 + mp / 100), pReqPeak + ma, pBack * (1 + mp / 100), pBack + ma);
         // Blank MAWP = the pump's own pressure rating (body rating for pneumatic and air-driven
         // pumps, never their drive-limited output); pumpPmax is the older name of the same input.
         var mawpIn = _opt(i.mawp, NaN), pumpP = _opt(i.pumpRating, _opt(i.pumpPmax, NaN));
         var mawp = _fin(mawpIn) ? mawpIn : (_fin(pumpP) ? pumpP : null);
-        var lo = Math.max(1.10 * pReq, pBack), hi = mawp;
+        var lo = Math.max(1.10 * pReqPeak, pBack), hi = mawp;
         var band = { lo: lo, hi: hi, ok: hi == null ? null : lo <= hi + 1e-9 };
         var chem = L.find(i.chem), dPdT = chem ? chem.dPdT : null;
-        if (pt.key === 'dh') warnings.push('Downhole hydrostatic head, capillary friction and the injection-valve set pressure are not included: the surface figure is a minimum.');
+        if (dhOk) { dh.verdicts.forEach(function (x) { verdicts.push(x); }); dh.warnings.forEach(function (x) { warnings.push(x); }); }
+        else if (pt.key === 'dh') {
+            warnings.push(DH_SIMPLE);
+            if (dh && dh.missing.length) warnings.push('Downhole figure not worked out. Still to enter: ' + dh.missing.join(', ') + '.');
+            else if (dh) warnings.push('The downhole figure is not worked out: ' + dh.why);
+        }
         if (pt.wellbore && mawp != null && mawp < sithp) verdicts.push(_V('bad', 'below_sithp', 'Discharge circuit rated ' + F.pG(mawp) + ', below the shut-in wellhead pressure ' + F.pG(sithp) + '.'));
         if (pt.wellbore && _fin(whc) && sithp > whc) verdicts.push(_V('bad', 'class', 'SITHP exceeds the flowhead class (' + F.pG(sithp) + ' against ' + F.pG(whc) + ').'));
         if (mawp != null && mawp < pRating - 1e-9) verdicts.push(_V('bad', 'below_rating', 'Discharge circuit rated ' + F.pG(mawp) + ', below the required rating ' + F.pG(pRating) + '.'));
@@ -1107,12 +1120,80 @@
         if (pt.key === 'tank') verdicts.push(_V('warn', 'anti_siphon', 'Atmospheric tank: fit an anti-siphon / back-pressure valve set at least ' + F.dp(25) + ' above the suction head.'));
         else advice.push(_V('warn', 'backflow', BACKFLOW));
         if (dPdT != null) advice.push(_thermalV(chem.short, dPdT));
-        return {
+        var out = {
             ok: true, point: pt.key, pLine: pLine, pBack: pBack, pBackBasis: bk, rateBasis: cls ? 'class' : 'credible',
             breakdown: { line: pLine, allowance: dpq, friction: 0, hydrostatic: 0, civ: 0 },
             pReq: pReq, pReqFlow: pReqFlow, pReqShutin: pReq, pRating: pRating, mawp: mawp, mawpEntered: _fin(mawpIn), psvBand: band,
             dPdT_psiF: dPdT, verdicts: verdicts, advice: advice, warnings: warnings
         };
+        if (dhOk) {
+            // the parts add up to pReq; a line that would run under vacuum shows its remainder as `vacuum`
+            out.breakdown = { line: dh.governing === 'shutin' ? dh.pTubShut : dh.pf, allowance: dpq, friction: dh.friction, hydrostatic: -dh.head, civ: dh.cv, vacuum: Math.max(0, -dh.pump) };
+            out.downhole = dh;
+            out.pReqPeak = pReqPeak; out.pReqFlowPeak = Math.max(0, dh.pumpFlow + dh.frictionPeak - dh.friction) + dpq;
+        }
+        return out;
+    }
+    var DH_SIMPLE = 'Downhole hydrostatic head, line friction and the injection-valve set pressure are not included. The surface figure can be too high or too low.';
+
+    // ── Downhole point (release 6.1; plan docs/CHEMICAL-INJECTION-PLAN.md §4.11.2 to 4.11.4). Provisional. ──
+    // i.downhole = {col ft TVD, len ft, id in, pf / pm psig (tubing at the injection depth: flowing / lowest), si '' | gas | grad | pres, sg psi/ft, sp psig,
+    // tc °F, cv psi}. null when nothing is entered; {ok:false, missing} while a field is blank (no value is assumed, the shut-in fluid least of all);
+    // {ok:false, why} when the engines cannot work it out. The line is taken as full of chemical.
+    var DH_NAMES = { col: 'height of the column', len: 'length of the line', id: 'smallest bore', pf: 'flowing tubing pressure at depth', pm: 'lowest tubing pressure at depth',
+        si: 'fluid in the tubing at shut-in', sg: 'shut-in gradient', sp: 'shut-in pressure at depth', tc: 'temperature at depth', cv: 'valve opening pressure' };
+    var DH_KEYS = ['col', 'len', 'id', 'pf', 'pm', 'si', 'sg', 'sp', 'tc', 'cv'];
+    function _dhNeed(k, si) { return k === 'sg' ? si === 'grad' : k === 'sp' ? si === 'pres' : true; }
+    function _mu(c, lean, tF) {
+        var L = c.muLean, m = L && _fin(lean) && lean <= L.wtPct + 1e-9 ? L : c;                // a stronger product than the listed solution: the pure one (thicker)
+        return m.mu68 * Math.exp((m.muB || 2500) * (1.8 / (tF + 459.67) - 1 / 293.15));
+    }
+    // friction in a small-bore line: psi for cP, ft, gal/d, in
+    function lineFriction(mu, len, q, d, sg) {
+        if (!(q > 0)) return { ok: true, dp: 0, Re: 0, laminar: true };
+        var v = 2.837e-4 * q / (d * d), Re = 7738 * sg * v * d / mu;
+        if (Re < 2000) return { ok: true, dp: 1.896e-7 * mu * len * q / Math.pow(d, 4), Re: Re, laminar: true };
+        var W = G.WTS_flowline_friction, f = W && typeof W.colebrook === 'function' ? W.colebrook(Re, 0.00006 / d) : NaN;      // drawn tube, 0.00006 in (assumed)
+        if (!(f > 0)) return { ok: false };
+        return { ok: true, dp: f * (len * 12 / d) * (62.366 * sg) * v * v / (2 * 32.174 * 144), Re: Re, laminar: false };
+    }
+    function _downhole(i, sithp) {
+        var d = i.downhole;
+        if (!d || typeof d !== 'object' || !DH_KEYS.some(function (k) { return d[k] !== undefined && !_blank(d[k]) && _dhNeed(k, d.si); })) return null;
+        var miss = DH_KEYS.filter(function (k) { return _dhNeed(k, d.si) && (d[k] === undefined || _blank(d[k])); });
+        if (miss.length) return { ok: false, missing: miss.map(function (k) { return DH_NAMES[k]; }) };
+        function no(why) { return { ok: false, missing: [], why: why }; }
+        var c = _lib().find(i.chem), z = Number(d.col), len = Number(d.len), id = Number(d.id), pf = Number(d.pf), pm = Number(d.pm), tc = Number(d.tc), cv = Number(d.cv);
+        var tt = _num(i.tTank, 60), q = Math.max(0, _num(i.rate_gal_d, 0)), pk = _opt(i.peakF, 1), sg60 = _opt(i.sgc, c ? c.sg : NaN), gas = i.gas || {};
+        if (!c || !_fin(sg60) || !_fin(c.alphaV) || !(c.mu68 > 0)) return no('the density or viscosity of the chemical is not known.');
+        if (!(z > 0 && len >= z - 1e-6 && id > 0)) return no('the line is shorter than its column.');
+        var tm = (tt + tc) / 2, sgAt = function (t) { return sg60 * (1 - c.alphaV * (t - 60)); }, sgM = sgAt(tm), sgC = sgAt(Math.min(tt, tc)), mu = _mu(c, i.lean, tm);
+        var fr = lineFriction(mu, len, q, id, sgM), frPk = lineFriction(mu, len, q * pk, id, sgM);
+        if (!fr.ok || !frPk.ok) return no('the friction engine is not loaded.');
+        // the gas column below SITHP: two passes for Z at the mean pressure
+        var GR = G.WTS_gradient_compute, GZ = G.WTS_gaspvt_z, pg = sithp, k;
+        if (typeof GR !== 'function' || typeof GZ !== 'function') return no('the gas column engine is not loaded.');
+        for (k = 0; k < 2; k++) {
+            var zz = GZ({ sg: gas.sg, h2s: _ppmToMolPct(gas.h2s), co2: gas.co2 || 0, n2: gas.n2 || 0, p: (sithp + pg) / 2 + ATM, t: tm });
+            var gr = zz && zz.ok ? GR({ dir: 's2b', p: sithp, tvd: z, gasLen: z, mixLen: 0, hl: 0, rho: 8.33, sg: gas.sg, t: tm, z: zz.z }) : null;
+            if (!gr || !gr.ok || !_fin(gr.pBot)) return no('the gas column in the tubing cannot be worked out at these conditions.');
+            pg = gr.pBot;
+        }
+        var pts = d.si === 'gas' ? pg : d.si === 'grad' ? sithp + Number(d.sg) * z : Number(d.sp);
+        if (d.si === 'pres' && pts < sithp - 1e-9) return no('the shut-in pressure at depth is below SITHP.');
+        var head = 0.4335 * sgM * z, pumpFlow = pf + cv + fr.dp - head, pumpSi = pts + cv + fr.dp - head;
+        var need = 0.4335 * sgC * z - pm, back = Math.max(sithp, pts - (pg - sithp));
+        var basis = d.si === 'gas' ? 'gas column below SITHP' : d.si === 'grad' ? 'SITHP plus the entered gradient' : 'entered shut-in pressure at depth';
+        var vs = [], wn = [], sTxt = F.dp(Math.max(0, need));
+        if (cv >= 1.1 * need) vs.push(_V('ok', 'free_fall', need > 0 ? 'The valve holds the chemical column: it opens at ' + F.dp(cv) + ', the column needs ' + sTxt + '.' : 'The lowest tubing pressure alone holds the chemical column.'));
+        else if (cv >= need) vs.push(_V('warn', 'free_fall', 'The valve holds the chemical column with less than 10 % in hand: it opens at ' + F.dp(cv) + ', the column needs ' + sTxt + '; 1.1 times that is ' + F.dp(1.1 * need) + '.'));
+        else vs.push(_V('bad', 'free_fall', 'The chemical column runs into the well by itself at the lowest tubing pressure: the valve opens at ' + F.dp(cv) + ', set it to at least ' + sTxt + ' (' + F.dp(1.1 * need) + ' with 10 % in hand).'));
+        if (Math.max(pumpFlow, pumpSi) <= 0) wn.push('The column in the line outweighs the pressure at the valve: no pump pressure is needed there, and the pump does not control the rate.');
+        if (c.fluidClass === 'glycol' && tt < 40) wn.push('Glycol in a tank below ' + F.t0(40) + ': the friction is taken at the mean temperature and reads low; check it at the coldest temperature.');
+        if (pm > pf + 1e-9) wn.push('The lowest tubing pressure is above the flowing one: check the two values.');
+        return { ok: true, column: z, len: len, id: id, pf: pf, pm: pm, cv: cv, tMean: tm, sgMean: sgM, sgCold: sgC, mu: mu, head: head, friction: fr.dp, frictionPeak: frPk.dp, Re: fr.Re, laminar: fr.laminar,
+            si: d.si, basis: basis, pGasColumn: pg, pTubShut: pts, pumpFlow: pumpFlow, pumpShut: pumpSi, governing: pumpSi >= pumpFlow ? 'shutin' : 'flowing', pump: Math.max(pumpFlow, pumpSi), pumpPeak: Math.max(pumpFlow, pumpSi) + frPk.dp - fr.dp,
+            pBack: back, holdNeed: need, verdicts: vs, warnings: wn };
     }
     var BACKFLOW = 'Backflow: block valve, two check valves in series and a bleed at the tie-in. Size the tank vent for gas blow-by or fit a low-discharge-pressure trip; the pump PSV does not protect the tank.';
     function _thermalV(name, dPdT) {
@@ -1248,7 +1329,8 @@
                 n: k + 1, point: d.point, chem: d.chem, basis: '', dose: '', lean: '', sgc: '', eff: '',
                 pump: d.pump, plunger: d.pump === 'air_liquid' ? 0.875 : '', stroke: 1, heads: 1,
                 qrated: '', pmax: '', q0: '', ratio: '', vcyc: '', tank: 275,
-                active: '', water: '', peak: '', ve: 0.90, spmmax: '', actd: 4, rod: 2500, dpq: 50, mawp: '', o2: 0.5
+                active: '', water: '', peak: '', ve: 0.90, spmmax: '', actd: 4, rod: 2500, dpq: 50, mawp: '', o2: 0.5,
+                dhcol: '', dhlen: '', dhid: '', dhpf: '', dhpm: '', dhsi: '', dhsg: '', dhsp: '', dhtc: '', dhcv: ''
             };
         });
         return {
@@ -1271,7 +1353,8 @@
         line: { point: 'cj_pt_', chem: 'cj_chem_', basis: 'cj_basis_', dose: 'cj_dose_', lean: 'cj_lean_', sgc: 'cj_sgc_', eff: 'cj_eff_', pump: 'cj_pump_',
             plunger: 'cj_plg_', stroke: 'cj_stk_', heads: 'cj_heads_', qrated: 'cj_qrated_', pmax: 'cj_pmax_', q0: 'cj_q0_', ratio: 'cj_ratio_', vcyc: 'cj_vcyc_',
             tank: 'cj_tank_', active: 'cj_act_', water: 'cj_wat_', peak: 'cj_peak_', ve: 'cj_ve_', spmmax: 'cj_spmmax_', actd: 'cj_actd_', rod: 'cj_rod_',
-            dpq: 'cj_dpq_', mawp: 'cj_mawp_', o2: 'cj_o2_' },
+            dpq: 'cj_dpq_', mawp: 'cj_mawp_', o2: 'cj_o2_',
+            dhcol: 'cj_dhcol_', dhlen: 'cj_dhlen_', dhid: 'cj_dhid_', dhpf: 'cj_dhpf_', dhpm: 'cj_dhpm_', dhsi: 'cj_dhsi_', dhsg: 'cj_dhsg_', dhsp: 'cj_dhsp_', dhtc: 'cj_dhtc_', dhcv: 'cj_dhcv_' },
         cal: { line: 'cj_cal_line', mL: 'cj_cal_ml', s: 'cj_cal_s', setting: 'cj_cal_set', pd: 'cj_cal_pd' }
     };
     function fromIds(map) {
@@ -1297,7 +1380,8 @@
             psup: [10, 150], fc: [0, 2, 1], glyloss: [0, 10], sour: [0, 20], bandG: [50, 95], bandA: [50, 95], minf: [0.1, 1] },
         line: { dose: [0, 1e6, 1], lean: [50, 100, 1], sgc: [0.5, 2.0, 1], eff: [0.01, 1, 1], qrated: [0.01, 10000, 1], pmax: [1, 30000, 1], q0: [0.01, 10000, 1],
             ratio: [1, 500, 1], vcyc: [0.01, 100, 1], tank: [0, 100000, 1], active: [0.1, 100, 1], water: [0, 99, 1], peak: [1, 5, 1], ve: [0.5, 1, 1],
-            spmmax: [1, 300, 1], rod: [100, 20000, 1], dpq: [0, 1000, 1], mawp: [0, 30000, 1], o2: [0, 20, 1] }
+            spmmax: [1, 300, 1], rod: [100, 20000, 1], dpq: [0, 1000, 1], mawp: [0, 30000, 1], o2: [0, 20, 1],
+            dhcol: [1, 30000, 1], dhlen: [1, 40000, 1], dhid: [0.02, 2, 1], dhpf: [0, 25000, 1], dhpm: [0, 25000, 1], dhsg: [0.02, 0.60, 1], dhsp: [0, 30000, 1], dhtc: [-40, 400, 1], dhcv: [0, 20000, 1] }
     };
     var SELECTS = {
         stream: { wbasis: ['free', 'sep'] },
@@ -1346,9 +1430,16 @@
             for (k in RANGES.line) {
                 var v = l[k], r = RANGES.line[k], id = IDS.line[k] + sfx;
                 if (v === undefined || _blank(v)) continue;
+                if (k.slice(0, 2) === 'dh' && (l.point !== 'dh' || !_dhNeed(k.slice(2), l.dhsi))) continue;   // a hidden field never stops the page
                 var x = Number(v);
                 if (!_fin(x) || x < r[0] || x > r[1]) err(id, 'Line ' + sfx + ': ' + IDS.line[k].replace('cj_', '').replace(/_$/, '') + ' must be between ' + _grp(r[0], r[0] % 1 ? 2 : 0) + ' and ' + _grp(r[1], r[1] % 1 ? 2 : 0) + '.');
                 else l[k] = x;
+            }
+            if (l.point === 'dh') {
+                var dc = Number(l.dhcol), dn = Number(l.dhlen), dp = Number(l.dhsp);
+                if (['', 'gas', 'grad', 'pres'].indexOf(_blank(l.dhsi) || l.dhsi === undefined ? '' : String(l.dhsi)) === -1) err('cj_dhsi_' + sfx, 'Line ' + sfx + ': choose the fluid in the tubing at shut-in.');
+                if (dc > 0 && dn > 0 && dn < dc - 1e-6) err('cj_dhlen_' + sfx, 'Line ' + sfx + ': the length of the line must not be less than the height of its column.');
+                if (l.dhsi === 'pres' && !_blank(l.dhsp) && l.dhsp !== undefined && dp < Number(sp.sithp)) err('cj_dhsp_' + sfx, 'Line ' + sfx + ': the shut-in pressure at the injection depth must not be below SITHP.');
             }
             if (P && P.kind === 'plunger') {
                 var pl = Number(l.plunger), stv = Number(l.stroke), h = Number(l.heads);
@@ -1518,12 +1609,18 @@
                 point: pt.key, chem: c.key, sithp: sp.sithp, fwhp: sp.fwhp, pck: sp.pck, psep: sp.psep, pbpv: sp.pbpv, psvsep: sp.psvsep, whclass: Number(sp.whclass),
                 rateBasis: b.ratebasis, dpq: _opt(l.dpq, 50), marginPct: b.pmpct, marginAbs: b.pmabs, mawp: l.mawp
             };
+            if (pt.key === 'dh') {
+                ipIn.downhole = { col: l.dhcol, len: l.dhlen, id: l.dhid, pf: l.dhpf, pm: l.dhpm, si: l.dhsi, sg: l.dhsg, sp: l.dhsp, tc: l.dhtc, cv: l.dhcv };
+                ipIn.rate_gal_d = gal; ipIn.peakF = u.peak; ipIn.sgc = u.sgc; ipIn.lean = u.lean; ipIn.tTank = sp.tamb;
+                ipIn.gas = { sg: st.sg, h2s: st.h2s, co2: st.co2, n2: st.n2 };
+            }
             var ip0 = injectionPressure(ipIn);
             var pumpIn = {
                 rate_gal_d: gal, pump: P.key, plunger_in: l.plunger, stroke_in: l.stroke, heads: l.heads, actD_in: l.actd,
                 eta: l.ve, beta: c.beta, spmMax: l.spmmax, qRated_galh: l.qrated, pmax: l.pmax, q0_galh: l.q0, ratio: l.ratio, vcyc_in3: l.vcyc, rod: l.rod,
                 psup: b.psup, peakF: u.peak, minF: b.minf, pRating: ip0.pRating, pReq: ip0.pReq, pFlow: ip0.pReqFlow, bandG: b.bandG, bandA: b.bandA, haz: sp.haz
             };
+            if (ip0.downhole) { pumpIn.pReqPeak = ip0.pReqPeak; pumpIn.pFlowPeak = ip0.pReqFlowPeak; }
             var ps = pumpSetting(pumpIn);
             ipIn.pumpRating = ps.pumpRating;
             var ip = injectionPressure(ipIn);
@@ -1531,7 +1628,7 @@
             var gasKind = P.kind === 'plunger' && P.setting === 'spm' ? 'pneumatic' : P.kind === 'airliquid' ? 'airliquid' : P.kind === 'transfer' ? 'transfer' : null;
             var sg2 = supplyGas({
                 kind: gasKind, actD_in: ps.actD_in, stroke_in: ps.stroke_in, heads: ps.heads, plunger_in: ps.plunger_in, spm: ps.spm,
-                pdDesign_psig: ip.pReq, airPeak_psig: ps.airPeak, psup: b.psup, etaM: P.etaM, pSpring: P.pSpring, gasType: sp.supgas, h2s_ppm: st.h2s, vm: vm
+                pdDesign_psig: ip.downhole ? ip.pReqPeak : ip.pReq, airPeak_psig: ps.airPeak, psup: b.psup, etaM: P.etaM, pSpring: P.pSpring, gasType: sp.supgas, h2s_ppm: st.h2s, vm: vm
             });
             if (gal > 0) ps.verdicts.forEach(function (x) { lv.push(x); });
             else if (P.electric && sp.haz === 'yes') lv.push(_V('warn', 'haz_electric', 'Electric pump in a classified area: motor and controls must be certified for the zone (API RP 500/505).'));
@@ -1623,8 +1720,10 @@
         });
         var summary = {
             rows: lines.map(function (ln) {
-                return { n: ln.n, point: ln.pointShort, chem: ln.chemShort, gal_d: ln.rate.gal_d, mL_min: ln.rate.mL_min, pump: ln.pump.name, setting: ln.setting, zeroText: ln.zeroText,
+                var row = { n: ln.n, point: ln.pointShort, chem: ln.chemShort, gal_d: ln.rate.gal_d, mL_min: ln.rate.mL_min, pump: ln.pump.name, setting: ln.setting, zeroText: ln.zeroText,
                     pReq: ln.pressure.pReq, pRating: ln.pressure.pRating, level: ln.level };
+                if (ln.pressure.downhole) row.pReqPeak = ln.pressure.pReqPeak;
+                return row;
             }),
             inventory: Object.keys(inv).map(function (k) { return inv[k]; }),
             total_gal_d: lines.reduce(function (a, ln) { return a + ln.rate.gal_d; }, 0),
@@ -1712,6 +1811,7 @@
         if (C.doseGasVol && C.doseGasVol.gasStd == null) C.doseGasVol.gasStd = -1;   // 4.7: follows the metric gas basis
         add('volPerStroke', 'in3', 'in³', ML_IN3, 'mL', 'mL');
         add('massRateDay', 'lb/d', 'lb/d', 0.45359237, 'kg/d', 'kg/d');
+        add('pressureGradient', 'psi/ft', 'psi/ft', 6.894757 / 0.3048, 'kPa/m', 'kPa/m');   // as the integrity and Well Performance pages add it
         add('lbPerBbl', 'lb/bbl', 'lb/bbl', 0.45359237 / 0.158987294928, 'kg/m3', 'kg/m³');
     })();
 
@@ -1724,7 +1824,8 @@
         cj_pbpv: 'pressureG', cj_margin: 'tempDelta', cj_thuser: 'temperature', cj_thuserp: 'pressureG', cj_pmabs: 'pressure',
         cj_psup: 'pressureG', cj_fc: 'lbPerBbl', cj_sour: 'tempDelta', cj_cal_air: 'pressureG', cj_cal_pd: 'pressureG'
     };
-    var LN_UNITS = { qrated: 'chemRateHr', pmax: 'pressureG', q0: 'chemRateHr', vcyc: 'volPerStroke', tank: 'volumeSmall', rod: 'force', dpq: 'pressure', mawp: 'pressureG' };
+    var LN_UNITS = { qrated: 'chemRateHr', pmax: 'pressureG', q0: 'chemRateHr', vcyc: 'volPerStroke', tank: 'volumeSmall', rod: 'force', dpq: 'pressure', mawp: 'pressureG',
+        dhcol: 'length', dhlen: 'length', dhid: 'lengthSmall', dhpf: 'pressureG', dhpm: 'pressureG', dhsg: 'pressureGradient', dhsp: 'pressureG', dhtc: 'temperature', dhcv: 'pressure' };
 
     // ── Page helpers ─────────────────────────────────────────────────
     function _pgById(id) { try { return (typeof document !== 'undefined' && document && document.getElementById) ? document.getElementById(id) : null; } catch (e) { return null; } }
@@ -1858,6 +1959,93 @@
             rod: 2500, dpq: 50, mawp: '', o2: 0.5
         };
     }
+    // the downhole fields of a line (6.1): shown for the downhole point only, all blank at first
+    function _dhFields(id) {
+        return '<div data-k="dh" style="display:none"><div class="fg cj-adv">' +
+            _fnum(id('dhcol'), 'Height of the chemical column, TVD from the wellhead to the injection point (ft)', '', ' min="0"') +
+            _fnum(id('dhlen'), 'Length of the injection line (ft)', '', ' min="0"') +
+            _fnum(id('dhid'), 'Smallest bore of the injection line (in)', '', ' min="0"') +
+            _fnum(id('dhcv'), 'Opening pressure of the injection valve, 0 = none (psi)', '', ' min="0"') +
+            _fnum(id('dhpf'), 'Tubing pressure at the injection depth, flowing (psig)', '', ' min="0"') +
+            _fnum(id('dhpm'), 'Lowest tubing pressure at the injection depth, for the free-fall check (psig)', '', ' min="0"') +
+            _fsel(id('dhsi'), 'Fluid in the tubing at shut-in', _optsList([['', 'Not chosen'], ['gas', 'Gas column'], ['grad', 'Liquid or mixture: enter the gradient'], ['pres', 'Shut-in pressure at depth is known']], '')) +
+            _fnum(id('dhsg'), 'Gradient in the tubing at shut-in (psi/ft)', '', ' min="0"', ' data-k="dhgrad"') +
+            _fnum(id('dhsp'), 'Shut-in pressure at the injection depth (psig)', '', ' min="0"', ' data-k="dhpres"') +
+            _fnum(id('dhtc'), 'Temperature at the injection depth (°F)', '') +
+            '</div><div class="rp-skip" style="margin-top:10px"><button type="button" class="btn btn-secondary" data-cj-take="list">Take from the well schematic</button>' +
+            '<div class="cj-hint" id="' + id('dhtake') + '" role="status" aria-live="polite"></div></div></div>';
+    }
+
+    // ── "Take from the well schematic" (6.1, item 4.4): a copy on a press, read-only on the schematic ──
+    // One injection string or line: taken; several: a list, nothing picked. Only what the drawing knows is filled in (column, length, bore, valve
+    // setting); a typed value is replaced after it was named, on a second press. No survey: the column is asked, never taken as the measured depth.
+    var TAKE = {};      // line → {id, sig} of the text on the page: the press that follows acts on exactly that
+    var TAKE_F = [['dhcol', 'column', 'length', 1, 'ft'], ['dhlen', 'line length', 'length', 1, 'ft'], ['dhid', 'bore', 'lengthSmall', 3, 'in'], ['dhcv', 'valve setting', 'pressure', 0, 'psi']];
+    function _takeRows() {
+        var S = G.WTS_schem, M = null;
+        if (!S || S.INJECT !== 1 || typeof S.injection !== 'function' || !S.store || typeof S.store.read !== 'function') return null;
+        try { M = S.store.read(); return M ? S.injection(M).filter(function (x) { return x && _fin(x.md_ft); }) : []; } catch (e) { return null; }
+    }
+    function _takeTxt(v, f) { return _qv(v, f[2], f[3], f[4], f[2] === 'lengthSmall' ? 2 : f[3]); }
+    function _takeBtn(act, id, label) { return '<button type="button" class="btn btn-secondary" data-cj-take="' + act + '" data-id="' + _esc(id) + '">' + _esc(label) + '</button> '; }
+    function _take(n, act, id) {
+        var box = _pgById('cj_dhtake_' + n), rows = _takeRows(), prev = TAKE[n], h = '';
+        delete TAKE[n];
+        if (!box) return;
+        function say(x) { box.innerHTML = x; }
+        var ft = function (v) { return _qv(v, 'length', 0, 'ft', 1); };
+        if (!rows) { say('The well schematic is not available here.'); return; }
+        if (!rows.length) { say('The well schematic has no injection string and no chemical injection line. Draw it there first, or type the values here.'); return; }
+        if (act === 'list' && rows.length > 1) {
+            say('Which one? ' + rows.map(function (x) { return _takeBtn('pick', x.id, x.name + (x.how === 'inside' ? ', inside the tubing' : ', strapped outside') + ', to ' + ft(x.md_ft)); }).join('')); return;
+        }
+        var x = act === 'list' ? rows[0] : rows.filter(function (y) { return y.id === id; })[0];
+        if (!x) { say('It is not in the well schematic any more. Press “Take from the well schematic” again.'); return; }
+        var hung = !_fin(x.run_ft), val = { dhcol: x.column_ft, dhlen: hung ? null : x.run_ft, dhid: hung ? null : x.id_in, dhcv: x.set_psi };
+        var known = val;
+        if (act === 'vertical') val = { dhcol: x.md_ft - x.head_ft };
+        // what is typed there now and would change
+        var now = _canon(function () { var o = {}; TAKE_F.forEach(function (f) { var t = _sv('cj_' + f[0] + '_' + n); o[f[0]] = t.trim() === '' ? null : Number(t); }); return o; });
+        var put = TAKE_F.filter(function (f) { return _fin(val[f[0]]); }), repl = put.filter(function (f) { return now[f[0]] !== null && !(Math.abs(now[f[0]] - val[f[0]]) <= 1e-3 * Math.max(1, Math.abs(val[f[0]])) * 0.05); });
+        var sure = act === 'fill' || act === 'vertical';
+        if (sure && !(prev && prev.id === x.id && prev.sig === JSON.stringify([x, now]))) sure = false;      // the drawing or a field changed after the text was read: ask again
+        if (act === 'vertical' && !sure) { act = 'pick'; return _take(n, act, x.id); }
+        var ask = JSON.stringify([x, now]);
+        if (!sure && repl.length) {
+            TAKE[n] = { id: x.id, sig: ask };
+            say(_esc(x.name) + ' replaces what is typed: ' + _esc(repl.map(function (f) { return f[1] + ' ' + _takeTxt(now[f[0]], f) + ' by ' + _takeTxt(val[f[0]], f); }).join(', ')) + '. ' + _takeBtn('fill', x.id, 'Replace')); return;
+        }
+        var last = null;
+        _canon(function () { put.forEach(function (f) { var e = _pgById('cj_' + f[0] + '_' + n); if (e) { e.value = String(_r6(val[f[0]])); last = e; } }); });
+        h = put.length ? 'Taken from ' + _esc(x.name) + ': ' + _esc(put.map(function (f) { return f[1] + ' ' + _takeTxt(val[f[0]], f); }).join(', ')) + '. ' : 'Nothing could be taken from ' + _esc(x.name) + '. ';
+        if (act !== 'vertical') {
+            if (hung) h += _esc('The ' + (x.how === 'inside' ? 'string' : 'line') + ' starts at ' + ft(x.top_ft) + ': the line above it is not drawn. Enter the total length and the smallest bore. ');
+            else if (!_fin(x.id_in)) h += 'Its bore is not known in the schematic: enter it. ';
+            if (!_fin(x.set_psi)) h += 'Its valve setting is not known in the schematic: enter it. ';
+            if (x.through && x.through.length) h += _esc('It passes the safety valve (' + x.through.join(', ') + '): the valve cannot close on it. ');
+        } else h += 'The well was said to be vertical to this depth. ';
+        if (act !== 'vertical' && !_fin(x.column_ft)) {
+            // the field values after this fill are what the next press refers to
+            var after = _canon(function () { var o = {}; TAKE_F.forEach(function (f) { var t = _sv('cj_' + f[0] + '_' + n); o[f[0]] = t.trim() === '' ? null : Number(t); }); return o; });
+            TAKE[n] = { id: x.id, sig: JSON.stringify([x, after]) };
+            var c = x.md_ft - x.head_ft;
+            h += _esc('The schematic has no survey. Is the well vertical to this depth?' + (after.dhcol !== null && Math.abs(after.dhcol - c) > 0.05 ? ' This replaces the typed column ' + ft(after.dhcol) + '.' : '')) + ' ' + _takeBtn('vertical', x.id, 'Yes, vertical: column ' + ft(c)) +
+                'If not, enter the vertical height. ';
+        }
+        // a field that could not be filled keeps what stands in it: said by name, because the figures use it
+        var left = TAKE_F.filter(function (f) { return !_fin(known[f[0]]) && !_fin(val[f[0]]) && now[f[0]] !== null; });
+        if (left.length) h += _esc('Not from the drawing, still in the fields and used as they stand: ' + left.map(function (f) { return f[1] + ' ' + _takeTxt(now[f[0]], f); }).join(', ') + '. Check or clear them. ');
+        h += 'Pressures, temperature and the shut-in fluid are yours to enter.';
+        say(h);
+        if (last) _fire(last);
+    }
+    // the change event of a field that was filled by a press: one calculation and the autosave, as for a typed value
+    function _fire(el) {
+        var ev = null;
+        try { ev = typeof G.Event === 'function' ? new G.Event('change', { bubbles: true }) : null; } catch (e) { ev = null; }
+        if (!ev && document.createEvent) { ev = document.createEvent('Event'); ev.initEvent('change', true, false); }
+        if (ev && typeof el.dispatchEvent === 'function') el.dispatchEvent(ev); else G.calcChemInj();
+    }
     function _lineCard(n) {
         var L = _lib(), d = _lineDefaults(n), s = String(n);
         function id(k) { return 'cj_' + k + '_' + s; }
@@ -1887,6 +2075,7 @@
             _fnum(id('vcyc'), 'Displacement per cycle (in³)', d.vcyc, ' min="0"', ' data-k="airliquid"') +
             _fnum(id('tank'), 'Chemical tank usable volume (gal)', d.tank, ' min="0"') +
             '</div>' +
+            _dhFields(id) +
             _tog(id('adv'), 'Advanced settings', 'Line ' + s + ' advanced settings') +
             '<div class="fg cj-adv" id="cj_advbox_' + s + '" style="display:none">' +
             _fnum(id('act'), 'Active content (%)', d.act, ' min="0.1" max="100"') +
@@ -2026,6 +2215,7 @@
         if (c && c.kind === 'thi' && b === 'wt_water') tok.thi = 1; else tok.nonthi = 1;
         if (c && c.stoich && (b === 'gal_lb_h2s' || b === 'l_kg_h2s')) tok.scav = 1;
         if (b === 'ppm_per_ppm_o2') tok.o2 = 1;
+        if (_sv('cj_pt_' + n) === 'dh') { tok.dh = 1; var si = _sv('cj_dhsi_' + n); if (si === 'grad' || si === 'pres') tok['dh' + si] = 1; }
         if (P) { tok[P.kind] = 1; if (P.kind === 'plunger') tok[P.setting === 'spm' ? 'pneu' : 'elecplunger'] = 1; }
         return tok;
     }
@@ -2118,6 +2308,8 @@
     // ⓘ buttons: open the background pop-up for the topic; a per-line button passes that
     // line's point, chemical and pump. Nothing is recalculated or stored.
     function _onInfoClick(e) {
+        var tk = e && e.target && e.target.closest ? e.target.closest('[data-cj-take]') : null, ln = tk ? tk.closest('.cj-line') : null;
+        if (ln) { _take(Number(ln.getAttribute('data-n')), tk.getAttribute('data-cj-take'), tk.getAttribute('data-id')); return; }
         var I = _info(), t = e && e.target, b = (t && t.closest) ? t.closest('[data-cj-info]') : null;
         if (!I || !b) return;
         var n = b.getAttribute('data-n'), opts = { section: b.getAttribute('data-sec') || null };
@@ -2291,7 +2483,7 @@
                     ? _qv(ps.airFlow, 'pressureG', 1, 'psig', 0) + ' · ' + (ps.airFlowPeak != null ? _qv(ps.airFlowPeak, 'pressureG', 1, 'psig', 0) : 'peak not reachable')
                     : 'Not reachable');
             }
-            h += _rrow('Flow at the required pressure with full air', _rq(ps.qAtPreq) + ' at ' + _qv(ps.pReq, 'pressureG', 0, 'psig'));
+            h += _rrow('Flow at the required pressure with full air', _rq(ps.qAtPreq) + ' at ' + _qv(ln.pressure.downhole ? ln.pressure.pReqPeak : ps.pReq, 'pressureG', 0, 'psig'));
             h += _rrow('Cycles per minute (field count): design · peak', ps.cyclesMin != null ? _nf(ps.cyclesMin, 1, 1) + ' · ' + _nf(ps.cyclesPeak, 1, 1) : '—');
             h += _rrow('Stall pressure at the design setting', ps.pStallDesign != null ? _qv(ps.pStallDesign, 'pressureG', 0, 'psig') : '—');
             h += _rrow('Air setting, share of the air available', _pctTxt(ps.pct) + ' of ' + _qv(r.basis.psup, 'pressureG', 0, 'psig') + ' (' + _bandTxt(ps.band) + ')');
@@ -2343,11 +2535,26 @@
         if (op.reason) h += _vdiv({ level: 'warn', text: op.reason });
         return h;
     }
+    // the parts of a downhole figure (6.1); the shut-in basis is printed with it
+    function _downholeRows(ip) {
+        var d = ip.downhole, h = '', g = function (v) { return _qv(v, 'pressureG', 0, 'psig'); }, p = function (v) { return _qv(v, 'pressure', 1, 'psi', 0); };
+        h += _rrow('Required discharge pressure, downhole point', g(ip.pReq) + ' (' + (d.governing === 'shutin' ? 'shut-in' : 'flowing') + ' case, with ' + _qv(ip.breakdown.allowance, 'pressure', 0, 'psi') + ' allowance)');
+        h += _rrow('The same at the peak rate (rating, relief band and pump go by it)', g(ip.pReqPeak));
+        h += _rrow('At the pump without allowance: flowing · shut-in', g(d.pumpFlow) + ' · ' + g(d.pumpShut));
+        h += _rrow('Tubing pressure at depth: flowing · shut-in', g(d.pf) + ' · ' + g(d.pTubShut));
+        h += _rrow('Shut-in basis', d.basis.charAt(0).toUpperCase() + d.basis.slice(1), true);
+        h += _rrow('Weight of the chemical column', p(d.head) + ' (SG ' + _nf(d.sgMean, 4) + ' at ' + _qv(d.tMean, 'temperature', 0, '°F', 1) + ')');
+        h += _rrow('Friction in the line: design · peak rate', p(d.friction) + ' · ' + p(d.frictionPeak) + ' (Re ' + _nf(d.Re, 0) + (d.laminar ? ', laminar' : '') + ')');
+        h += _rrow('Valve opening pressure: set · needed to hold the column', _qv(d.cv, 'pressure', 0, 'psi') + ' · ' + _qv(Math.max(0, d.holdNeed), 'pressure', 0, 'psi'));
+        h += _rrow('Downhole method', 'Provisional, not verified against a published example; the line is taken as full of chemical', true);
+        return h;
+    }
     function _pressureRows(ln) {
         var ip = ln.pressure, ps = ln.pump, h = '';
         var bb = { sithp: 'SITHP', psvsep: 'separator relief-valve set pressure', whclass: 'flowhead pressure class', none: 'atmospheric tank' }[ip.pBackBasis] || ip.pBackBasis;
-        h += _rrow('Required discharge pressure: line + allowance', _qv(ip.pReq, 'pressureG', 0, 'psig') + ' (' + _nf(_dv(ip.pLine, 'pressureG'), 0) + ' + ' + _nf(_dv(ip.breakdown.allowance, 'pressure'), 0) + ')');
-        h += _rrow('Back-pressure basis', _qv(ip.pBack, 'pressureG', 0, 'psig') + ' (' + bb + ')');
+        if (ip.downhole) h += _downholeRows(ip);
+        else h += _rrow('Required discharge pressure: line + allowance', _qv(ip.pReq, 'pressureG', 0, 'psig') + ' (' + _nf(_dv(ip.pLine, 'pressureG'), 0) + ' + ' + _nf(_dv(ip.breakdown.allowance, 'pressure'), 0) + ')');
+        h += _rrow('Back-pressure basis', _qv(ip.pBack, 'pressureG', 0, 'psig') + ' (' + (ip.downhole && ip.pBack === ip.downhole.pBack && ip.downhole.si !== 'gas' ? 'shut-in pressure at depth less a gas column: a leaking valve is assumed to let gas fill the line' : bb) + ')');
         h += _rrow('Minimum discharge-circuit rating', _qv(ip.pRating, 'pressureG', 0, 'psig'));
         h += _rrow('Pump pressure capability', ps.pMax != null ? _qv(ps.pMax, 'pressureG', 0, 'psig') + (ps.pOk ? ' ✓' : ' ✗') : '—');
         h += _rrow('Relief-valve set band', ip.psvBand.hi != null ? _qv(ip.psvBand.lo, 'pressureG', 0, 'psig') + ' to ' + _qv(ip.psvBand.hi, 'pressureG', 0, 'psig') + (ip.psvBand.ok === false ? ' ✗ empty' : '')
@@ -2429,7 +2636,7 @@
             r.summary.rows.map(function (s) {
                 var q = _isM() ? s.gal_d * GAL_L / 24 : s.gal_d;
                 return [String(s.n), s.point, s.chem, _nf(q, q < 10 ? 3 : 2), _nf(s.mL_min, 1), _pumpLabel({ short: s.pump }), s.setting || s.zeroText || 'no flow',
-                    _nf(_dv(s.pReq, 'pressureG'), 0), _nf(_dv(s.pRating, 'pressureG'), 0), SYM[s.level] || '⚠'];
+                    _nf(_dv(s.pReq, 'pressureG'), 0) + (s.pReqPeak > s.pReq + 0.5 ? ', at peak ' + _nf(_dv(s.pReqPeak, 'pressureG'), 0) : ''), _nf(_dv(s.pRating, 'pressureG'), 0), SYM[s.level] || '⚠'];
             }));
         r.summary.inventory.forEach(function (e) {
             if (e.gal_d > 0) h += _rrow(e.name + ' for the test (' + _nf(r.basis.days, 1) + ' d + 20 %)', _qv(e.gal_test, 'volumeSmall', 0, 'gal', 0) + ' at ' + _rq(e.gal_d));
@@ -2685,6 +2892,7 @@
             body.innerHTML = '<div class="card"><div class="card-title">Chemical Injection</div><div class="val-error">The chemical library is not loaded.</div></div>';
             return;
         }
+        TAKE = {};
         body.innerHTML = _markup();
         var U = G.WTS_units, k, n;
         if (U && typeof U.tagInput === 'function') {
@@ -2703,6 +2911,18 @@
     G.renderChemInj = renderChemInj;
     G.WTS_cheminj.ranges = RANGES;
     G.WTS_cheminj.pageCalcs = function () { return _calcCount; };
+
+    // methods register (6.1; queue pattern: the register file may load later)
+    G.WTS_methods = G.WTS_methods || {};
+    if (typeof G.WTS_methods.register !== 'function' && !Array.isArray(G.WTS_methods.queue)) G.WTS_methods.queue = [];
+    [{ key: 'cheminj.dh.pressure', title: 'Pump pressure for a downhole injection point: tubing pressure at depth + valve + friction − chemical column, and the free-fall check', status: 'provisional', kind: 'method',
+       source: 'hydrostatics, laminar pipe flow and Colebrook friction; gas column at mean temperature and Z', note: 'only when the downhole fields of the line are filled in; checked by cheminj-dh.test.js (own arithmetic, no published example)' },
+     { key: 'cheminj.dh.backpressure', title: 'Back-pressure on a downhole line: a leaking valve lets gas fill the line', status: 'assumption', kind: 'assumption',
+       source: 'engineering assumption: shut-in pressure at depth less a gas column, never below SITHP', note: 'sets the rating and the relief-valve band' }
+    ].forEach(function (e) {
+        e.module = 'cheminj'; e.test = null; e.usedBy = ['cheminj']; e.isDefault = false;
+        if (typeof G.WTS_methods.register === 'function') G.WTS_methods.register(e); else G.WTS_methods.queue.push(e);
+    });
 
     // ── Registry (merge, never replace) ──────────────────────────────
     G.WTS_calcRegistry = G.WTS_calcRegistry || {};
