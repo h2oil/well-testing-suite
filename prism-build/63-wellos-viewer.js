@@ -126,7 +126,8 @@ function paused() { try { return !!M.getConfig().paused; } catch (e) { return fa
 function calcTiles(S) { var X = G.WTS_wellosExt && G.WTS_wellosExt.orifice; try { return X && typeof X.viewerTiles === 'function' ? X.viewerTiles(S) || [] : []; } catch (e) { return []; } }
 function calcSig(S) { return calcTiles(S).map(function (c) { return c.id; }).join(','); }
 function tagSig(cfg) { return (cfg.tags || []).map(function (t) { return t.id + '|' + t.name + '|' + t.unit + '|' + t.link + '|' + (t.desc || '') + '|' + (t.qty || '') + '|' + (t.gasBase || ''); }).join(','); }
-function hasLimits(t) { var a = t && t.alarm; return !!(a && (isNum(a.lolo) || isNum(a.lo) || isNum(a.hi) || isNum(a.hihi))); }
+// the active alarm of a tag, the same as on the page tiles (HIHI | LOLO | HI | LO | FLAT | '')
+function alarmOf(S, id) { return S && typeof S.alarmOf === 'function' ? S.alarmOf(id) : ''; }
 function valText(t, r) {
     if (!r || r.q === 'init' || r.q === 'bad' || r.unitErr || r.value == null) return { v: '—', u: unitOf(t) };   // never a bad value in big digits (as 63)
     var V = M.VAR_BY_KEY[t.link];
@@ -312,9 +313,9 @@ function render(S, withSpark) {
     Object.keys(st.tiles).forEach(function (key) {
         var T = st.tiles[key], t = T.tag, id = t.id, r = vals[id], q = r ? (r.unitErr ? 'bad' : r.q) : 'init';
         if (r && isNum(r.ts) && r.ts > lastT) lastT = r.ts;
-        var d = valText(t, r), lv = r && r.level && r.level !== 'BAD' && hasLimits(t) ? String(r.level) : '';
+        var d = valText(t, r), lv = alarmOf(S, t.id);
         if (T.dec != null && d.v !== '—' && r && isNum(r.value)) { var dd = dv(t, r.value); d = { v: fmtDec(dd.v, T.dec), u: dd.u || '' }; }
-        var cls = 'wosv-tile' + (st.lay ? ' wosv-mod' + (T.hid ? ' wosv-hid' : '') : '') + ' q-' + q + (/^(HIHI|LOLO)$/.test(lv) ? ' al-hihi' : /^(HI|LO)$/.test(lv) ? ' al-hi' : '');
+        var cls = 'wosv-tile' + (st.lay ? ' wosv-mod' + (T.hid ? ' wosv-hid' : '') : '') + ' q-' + q + (/^(HIHI|LOLO)$/.test(lv) ? ' al-hihi' : /^(HI|LO|FLAT)$/.test(lv) ? ' al-hi' : '');
         if (T.cls !== cls) { T.el.className = cls; T.cls = cls; }
         if (T.dot) T.dot.className = 'wosv-dot ' + q;
         setText(T.al, lv); setText(T.num, d.v); setText(T.u, d.u);
@@ -617,7 +618,7 @@ function renderMod(T, S, cfg, vals, cts, withSpark, now) {
         if (bf) bf.style.width = (g.raw != null ? pct(g.raw, sc) : 0).toFixed(1) + '%';
         if (bl) { bl.style.left = sc.alo != null ? pct(sc.alo, sc).toFixed(1) + '%' : ''; bl.style.display = sc.alo != null ? '' : 'none'; }
         if (bh) { bh.style.left = sc.ahi != null ? pct(sc.ahi, sc).toFixed(1) + '%' : ''; bh.style.display = sc.ahi != null ? '' : 'none'; }
-        var lv = g.r && g.r.level && g.r.level !== 'BAD' && hasLimits(g.t) ? String(g.r.level) : '';
+        var lv = g.t ? alarmOf(S, g.t.id) : '';
         setText(e.querySelector('.wosv-al'), lv);
         // the scale in the units of the number above it (a linked tag reads in app units); the bar itself is computed in the tag's unit
         var s1 = g.t ? dv(g.t, sc.lo) : { v: sc.lo, u: '' }, s2 = g.t ? dv(g.t, sc.hi) : { v: sc.hi, u: '' };

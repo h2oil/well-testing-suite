@@ -1353,6 +1353,13 @@ function createStation(cfgIn, env) {
     };
     S.values = function () { refreshStale(); var o = {}; Object.keys(vals).forEach(function (id) { o[id] = vals[id]; }); return o; };
     S.value = function (tagId) { return vals[tagId] || null; };
+    // alarmOf(tagId) → the active alarm of a tag as every tile shows it (page, Spread view, Viewer): 'HIHI' | 'LOLO' | 'HI' | 'LO' |
+    // 'FLAT' | ''. Its limit alarm first, then the flat-line one; none beside a bad reading (the tile then says bad)
+    S.alarmOf = function (tagId) {
+        var r = vals[tagId], a = alarms.get(tagId), f = alarms.get(tagId + ':flat');
+        if (!r || r.q === 'bad') return '';
+        return a && a.active && a.level !== 'BAD' ? a.level : f && f.active ? 'FLAT' : '';
+    };
     // getVar(key) → {value (app field unit), q, ts, tag, unitErr} from the first linked tag (a good one preferred).
     S.getVar = function (key) {
         refreshStale();

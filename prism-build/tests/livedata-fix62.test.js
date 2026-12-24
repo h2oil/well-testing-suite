@@ -6,6 +6,8 @@
 //   LX2  Mini WellOS hands the 3D view the linked readings only; a stopped poll turns them stale, a lost device removes them
 //   LX3  2D in Modbus data: linked values and "—", no velocity, pressure drop, regime, duty or flame; Form data draws the host schematic
 //        as before; a change of the data source never leaves the picture of the other one
+//   LX4  a tile in alarm takes the alarm state (HI / LO / HIHI / LOLO / FLAT) on the page, in the Spread view, on the chips, in 3D and in
+//        the Viewer alike; bad stays bad; without an alarm the markup is as before
 'use strict';
 
 const WP = 'LX62';
@@ -117,7 +119,7 @@ module.exports = [
       assert.ok(!/psig|ft\/s|°F/.test(now), 'before the first poll: no value at all: ' + now.slice(0, 200));
       await pump(app, 3);
       let n0 = len(); app.flush(1300); now = from('wts_cv', n0);
-      const one = now.slice(0, now.lastIndexOf('Stale reading') + 1); t = one.join('|');
+      const one = now.slice(0, now.lastIndexOf('Stale or in alarm') + 1); t = one.join('|');
       ['849.0 psig', '95.0 °F', '180.0 psig', '150.0 psig', '24/64"', 'OPEN'].forEach((s) => assert.ok(one.indexOf(s) >= 0, 'reads ' + s + ': ' + t));
       assert.ok(!/ft\/s|Critical|Sub-critical|MMBtu|ΔP|SCH|HYDRATE/.test(t), 'nothing of the simulator: ' + t);
       const reads = one.filter((s) => /\d/.test(s) && !/^(Flows|T-)/.test(s));
@@ -137,6 +139,52 @@ module.exports = [
       assert.match(app.el('wos_root').textContent, /the 3D and 2D views show the linked readings only: anything not linked reads — and is drawn grey and still/);
       app.hook.nav('home'); app.flush(5000); assert.strictEqual(app.pendingTimers(), 0); assert.strictEqual(app.consoleErrors().length, 0);
       void M;
+    },
+  },
+  {
+    name: 'LX4 alarm state on every tile: HI / LO amber, HIHI / LOLO red, FLAT amber, the same on the page, the chips, 3D and the Viewer',
+    wp: WP, timeoutMs: 120000, opts: { console: 'capture' },
+    async run(app, assert) {
+      const W = app.win, x = setup(app), M = x.M;
+      let last = null; W.WTS_3d.isSupported = () => true;
+      W.WTS_3d.mount = () => Promise.resolve({ frame: (st) => { last = st; }, setPaused() {}, dispose() {}, refreshUnits() {} });
+      const lim = (o, extra) => { const c = M.getConfig(), t = c.tags.find((q) => q.name === 'WHP'); t.alarm = Object.assign({ lolo: null, lo: null, hi: null, hihi: null }, o); t.flatS = 0; Object.assign(t, extra || {}); M.saveConfig(c); };
+      const c = wellos(app, { source: 'modbus', view: '3d', plainSeen: true });
+      await pump(app, 3);
+      const tile = () => app.findAll('#wos_kpis .kpi')[0], chip = () => app.find('.wos-chip[data-var="whp"]');
+      assert.strictEqual(tile().className, 'kpi q-good', 'no limit: a plain good tile'); assert.ok(!/wos-lv/.test(app.el('wos_root').innerHTML), 'no level text');
+      const V = W.WTS_wellosExt.viewer; V.open(c); await pump(app, 1);
+      const vt = () => app.find('.wosv-tile[data-tag="t1"]');
+      // [limits, extra, expected class, expected level]; the reading is 849 psig
+      const cases = [[{ hi: 800 }, null, 'al-hi', 'HI'], [{ hi: 800, hihi: 840 }, null, 'al-hihi', 'HIHI'], [{ lo: 900 }, null, 'al-hi', 'LO'], [{ lo: 900, lolo: 850 }, null, 'al-hihi', 'LOLO'], [{ hi: 900, lo: 100 }, null, '', ''], [{}, { flatS: 3, flatBand: 1 }, 'al-hi', 'FLAT']];
+      for (const k of cases) {
+        lim(k[0], k[1]); await pump(app, k[1] ? 6 : 3);
+        const cls = (e) => e.className.split(' ').filter((s) => /^al-/.test(s)).join(' ');
+        deq(assert, [cls(tile()), cls(chip()), cls(vt())], [k[2], k[2], k[2]], 'classes for ' + k[3]);
+        assert.strictEqual((tile().querySelector('.wos-lv') || { textContent: '' }).textContent, k[3], 'tile text'); assert.strictEqual(vt().querySelector('.wosv-al').textContent, k[3], 'Viewer text');
+        deq(assert, last.liveAlarms, k[3] ? [{ id: 'whp', sev: k[2] === 'al-hihi' ? 'alarm' : 'warn', eq: 'wellhead' }] : [], '3D label state');
+        assert.strictEqual(/active/.test(app.el('wos_alpill').textContent), !!k[3], 'the pill agrees');
+      }
+      // a lost device: bad, not in alarm
+      lim({ hi: 800 }); await pump(app, 3); const h = x.S.handlePdu; x.S.handlePdu = () => new Uint8Array([0x83, 4]); await pump(app, 8);
+      assert.ok(/q-(bad|stale)/.test(tile().className), 'not good: ' + tile().className); if (/q-bad/.test(tile().className)) assert.ok(!/al-/.test(tile().className), 'no alarm colour beside a missing value');
+      x.S.handlePdu = h; V.close();
+      app.hook.nav('home'); app.flush(5000); assert.strictEqual(app.pendingTimers(), 0); assert.strictEqual(app.consoleErrors().length, 0);
+    },
+  },
+  {
+    name: 'LX5 Spread view tiles take the alarm of their tag; the gauge tank tiles that of the level tag of the compartment',
+    wp: WP, timeoutMs: 120000, opts: { console: 'capture' },
+    async run(app, assert) {
+      const W = app.win, M = W.WTS_modbus, r = W.WTS_liveSpread.apply({ mode: 'new', transport: 'sim' }); assert.ok(r.ok);
+      const cf = M.getConfig(), tg = (n) => cf.tags.find((t) => t.name === n);
+      tg('WHP').alarm = { lolo: null, lo: null, hi: 100, hihi: null }; tg('GT_A_LVL').alarm = { lolo: null, lo: null, hi: null, hihi: 0.01 }; M.saveConfig(cf);
+      wellos(app, { source: 'modbus', view: 'spread', spreadSeen: true }); await pump(app, 4);
+      const sp = app.findAll('#wos_kpis .kpi').map((e) => [e.querySelector('.kpi-l').textContent, e.className]);
+      const of = (re) => sp.find((q) => re.test(q[0]));
+      deq(assert, of(/^WHP/), ['WHP HI', 'kpi q-good al-hi'], 'WHP'); deq(assert, of(/^Gauge tank A/), ['Gauge tank A HIHI', 'kpi q-good al-hihi'], 'compartment A');
+      assert.ok(!/al-/.test(of(/^Gauge tank B/)[1]) && !/al-/.test(of(/^Surge tank P/)[1]), 'the others are not in alarm');
+      app.hook.nav('home'); app.flush(5000); assert.strictEqual(app.pendingTimers(), 0); assert.strictEqual(app.consoleErrors().length, 0);
     },
   },
 ];

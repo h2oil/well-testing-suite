@@ -177,6 +177,9 @@ function injectCss() {
         '.wos-kpis{display:grid;grid-template-columns:repeat(auto-fill,minmax(130px,1fr));gap:8px;margin-bottom:12px}',
         '.wos .kpi{background:var(--wos-panel);border:1px solid var(--wos-line);border-radius:8px;padding:8px 10px;border-left:3px solid var(--green)}',
         '.wos .kpi.q-stale{border-left-color:var(--orange,#d29922)}.wos .kpi.q-bad{border-left-color:var(--red)}.wos .kpi.q-unmapped{border-left-color:var(--text3);opacity:.7}',
+        // a reading in alarm (tag limits, flat line) wins over the green of a good one: amber HI / LO / FLAT, red HIHI / LOLO, as in the Viewer
+        '.wos .kpi.al-hi,.wos-chip.al-hi{border-left-color:var(--orange,#d29922)!important}.wos .kpi.al-hihi,.wos-chip.al-hihi{border-left-color:var(--red)!important}',
+        '.wos .kpi.al-hi .kpi-v,.wos-chip.al-hi .v,.wos .al-hi .wos-lv{color:var(--orange,#d29922)}.wos .kpi.al-hihi .kpi-v,.wos-chip.al-hihi .v,.wos .al-hihi .wos-lv{color:var(--red)}.wos-lv{font-weight:800}',
         '.wos .kpi-l{font-size:10px;text-transform:uppercase;letter-spacing:.5px;color:var(--text3)}',
         '.wos .kpi-v{font-family:"Courier New",monospace;font-size:20px;font-weight:700;color:var(--text)}.wos .kpi-u{font-size:11px;color:var(--text2);margin-left:1px}',
         '.wos-grid{display:grid;grid-template-columns:minmax(0,2.2fr) minmax(260px,1fr);gap:12px}',
@@ -209,6 +212,10 @@ function injectCss() {
     ].join('\n');
     (document.head || document.documentElement).appendChild(s);
 }
+
+// alCls(level) / alTag(level): the class and the short text of a tile in alarm ('' = no alarm)
+function alCls(lv) { return /^(HIHI|LOLO)$/.test(lv) ? ' al-hihi' : /^(HI|LO|FLAT)$/.test(lv) ? ' al-hi' : ''; }
+function alTag(lv) { return lv ? ' <span class="wos-lv">' + esc(lv) + '</span>' : ''; }
 
 // ─── markup ─────────────────────────────────────────────────────────────────
 // Levels panel layout for a canvas CSS width (drawLevels). g[i] = translation of group i (0 separator + oil bucket,
@@ -257,7 +264,7 @@ function pageHtml(u) {
 function createController(root) {
     var u = readUi(), C = { root: root }, disposed = false;
     var model = M.makeFormModel({ seed: 5 }), formHist = {}, formAlarms = M.createAlarmManager(), formPrev = {};
-    var station = null, boundStation = null, modbusState = null, baseSnap = null, liveNow = null;
+    var station = null, boundStation = null, modbusState = null, baseSnap = null, liveNow = null, liveAl = [];
     var h3 = null, h3tok = 0, h3failed = false, raf = 0, last = 0, tUi = 0, tSlow = 0, tSample = 0, dirty = true;
     var logger = LOG, alSig = '', evSig = '', initing = true;
     M.VARS.forEach(function (V) { formHist[V.key] = M.makeHistory(); });
@@ -316,7 +323,7 @@ function createController(root) {
 
     // ── data access ──
     function current() {
-        var vals = {}, qual = {}, src = {}, ts = {};
+        var vals = {}, qual = {}, src = {}, ts = {}, al = {};       // al: active alarm level of the linked tag (Modbus data)
         if (u.source === 'form') {
             var fv = model.values();
             M.VARS.forEach(function (V) {
@@ -332,6 +339,7 @@ function createController(root) {
                 vals[V.key] = x.q === 'bad' || x.q === 'init' ? null : x.value;
                 src[V.key] = x.tag + (x.err ? ' — ' + x.err : '') + (x.q === 'init' ? ' — waiting' : '');
                 ts[V.key] = x.ts;
+                al[V.key] = s.alarmOf && x.tagId ? s.alarmOf(x.tagId) : '';
             });
         }
         Object.keys(DERIVED).forEach(function (k) {
@@ -343,7 +351,7 @@ function createController(root) {
             if (vals[k] == null && qual[k] === 'good') qual[k] = 'unmapped';
             src[k] = 'calculated';
         });
-        return { vals: vals, q: qual, src: src, ts: ts };
+        return { vals: vals, q: qual, src: src, ts: ts, al: al };
     }
     C.current = current;
     // Modbus data: what the 3D and 2D views may show — the linked readings that arrived, {variable key: {v, q: good | stale}}.
@@ -351,13 +359,20 @@ function createController(root) {
     // live one (an unlinked CK-101 read 2,999 psig from the simulator beside a live wellhead at 849 psig)
     function liveReadings(cur) {
         var o = {};
-        M.VARS.forEach(function (V) { var x = cur.vals[V.key]; if (x != null && isNum(+x)) o[V.key] = { v: +x, q: cur.q[V.key] === 'stale' ? 'stale' : 'good' }; });
+        M.VARS.forEach(function (V) { var x = cur.vals[V.key]; if (x != null && isNum(+x)) o[V.key] = { v: +x, q: cur.q[V.key] === 'stale' ? 'stale' : 'good', al: cur.al[V.key] || '' }; });
         return o;
+    }
+    // the same alarms per item for the 3D labels (WTS_3d state.liveAlarms)
+    var EQ = { Wellhead: 'wellhead', 'Downhole gauge': 'wellhead', Rates: 'wellhead', Choke: 'choke', Heater: 'heater', Separator: 'separator', Flare: 'flare', 'Surge tank': 'surge', 'Gauge tank': 'gauge' };
+    function liveAlarms(cur) {
+        return M.VARS.filter(function (V) { return cur.al[V.key]; }).map(function (V) {
+            return { id: V.key, sev: / al-hihi/.test(alCls(cur.al[V.key])) ? 'alarm' : 'warn', eq: /^esd_/.test(V.key) ? 'esd' : V.key === 'p201_running' ? 'pump' : EQ[V.group] || '' };
+        });
     }
     function displayState() {
         if (u.source === 'form') return model.state();
         var st = modbusState || baseSnap || JSON.parse(JSON.stringify(model.state() || {}));
-        st.live = liveNow || {};
+        st.live = liveNow || {}; st.liveAlarms = liveAl;
         return st;
     }
     C.displayState = displayState;
@@ -384,7 +399,7 @@ function createController(root) {
         clear2d();                          // never the picture of the other source (in 3D the canvas stays in sight under the view)
         if (src === 'modbus') {
             baseSnap = JSON.parse(JSON.stringify(model.state() || {}));
-            modbusState = null; liveNow = null;
+            modbusState = null; liveNow = null; liveAl = [];
             M.acquire(OWNER); bindStation();
         } else {
             if (boundStation) { boundStation.off('poll', onPoll); boundStation.off('status', onStatus); }
@@ -523,7 +538,7 @@ function createController(root) {
             // 5.6.8: in Modbus data the surge tank gas rate reads in the owner's gas display unit (scf/d by default) in Imperial
             if (key === 'tank_gas' && u.source === 'modbus' && /^surge tank orifice/.test(cur.src[key] || '') && G.WTS_liveSpread && typeof G.WTS_liveSpread.gasRateDisp === 'function' && !(G.WTS_units && G.WTS_units.getSystem && G.WTS_units.getSystem() === 'metric')) { var gd = G.WTS_liveSpread.gasRateDisp(cur.vals[key]); d = { v: gd.t, u: gd.u }; }
             // a real space between value and unit (the text reads "10,012 scf/STB", not "10,012scf/STB")
-            return '<div class="kpi q-' + esc(cur.q[key]) + '" title="' + esc(cur.src[key] || '') + '"><div class="kpi-l">' + esc(lbl) + '</div><div class="kpi-v">' + esc(d.v) + (d.u ? ' <span class="kpi-u">' + esc(d.u) + '</span>' : '') + '</div></div>';
+            return '<div class="kpi q-' + esc(cur.q[key]) + alCls(cur.al[key]) + '" title="' + esc(cur.src[key] || '') + '"><div class="kpi-l">' + esc(lbl) + alTag(cur.al[key]) + '</div><div class="kpi-v">' + esc(d.v) + (d.u ? ' <span class="kpi-u">' + esc(d.u) + '</span>' : '') + '</div></div>';
         }).join('');
     }
     function renderChips(cur) {
@@ -538,7 +553,7 @@ function createController(root) {
         M.VARS.filter(live).forEach(function (V) {
             if (V.group !== grp) { if (grp) html += '</div>'; grp = V.group; html += '<div class="wos-grp">' + esc(grp) + '</div><div class="wos-chips">'; }
             var d = disp(cur.vals[V.key], V), age = cur.ts[V.key] ? Math.max(0, Math.round((Date.now() - cur.ts[V.key]) / 1000)) + ' s ago' : '';
-            html += '<div class="wos-chip q-' + esc(cur.q[V.key]) + '" data-var="' + V.key + '"><div class="l" title="' + esc(V.label) + '">' + esc(V.label) + '</div><div class="v">' + esc(d.v) + ' <span class="kpi-u">' + esc(d.u) + '</span></div>' +
+            html += '<div class="wos-chip q-' + esc(cur.q[V.key]) + alCls(cur.al[V.key]) + '" data-var="' + V.key + '"><div class="l" title="' + esc(V.label) + '">' + esc(V.label) + alTag(cur.al[V.key]) + '</div><div class="v">' + esc(d.v) + ' <span class="kpi-u">' + esc(d.u) + '</span></div>' +
                 '<div class="s">' + esc(cur.q[V.key] === 'unmapped' ? (u.source === 'form' ? 'not in the form model' : 'not linked') : (cur.src[V.key] || '') + (age ? ' · ' + age : '') + (cur.q[V.key] !== 'good' ? ' · ' + cur.q[V.key] : '')) + '</div></div>';
         });
         c.innerHTML = html + (grp ? '</div>' : '');
@@ -708,7 +723,7 @@ function createController(root) {
         function txt(s, x, y, col, font) { ctx.fillStyle = col; ctx.font = font || '10px sans-serif'; ctx.fillText(s, x, y); }
         function reading(k, x, y, col, bold) {
             var V = M.VAR_BY_KEY[k], d = V ? disp(g(k), V) : null, r = R[k];
-            txt(r ? d.v + (d.u ? ' ' + d.u : '') + (r.q === 'stale' ? ' (stale)' : '') : '—', x, y, !r ? GREY : r.q === 'stale' ? AMBER : col, (bold ? 'bold ' : '') + '10px sans-serif');
+            txt(r ? d.v + (d.u ? ' ' + d.u : '') + (r.al ? ' ' + r.al : '') + (r.q === 'stale' ? ' (stale)' : '') : '—', x, y, !r ? GREY : / al-hihi/.test(alCls(r.al)) ? RED : r.al || r.q === 'stale' ? AMBER : col, (bold ? 'bold ' : '') + '10px sans-serif');
         }
         function poly(p, fill, stroke, w) { ctx.beginPath(); p.forEach(function (a, i) { if (i) ctx.lineTo(a[0], a[1]); else ctx.moveTo(a[0], a[1]); }); if (fill) { ctx.closePath(); ctx.fillStyle = fill; ctx.fill(); } if (stroke) { ctx.strokeStyle = stroke; ctx.lineWidth = w || 1.5; ctx.stroke(); } }
         function box(x, y, w, h) { ctx.fillStyle = BODY; ctx.fillRect(x, y, w, h); ctx.strokeStyle = EDGE; ctx.lineWidth = 1.5; ctx.strokeRect(x, y, w, h); }
@@ -751,7 +766,7 @@ function createController(root) {
         ctx.textAlign = 'left';
         txt('Well Test Flow Diagram', 20, 22, '#e6edf3', 'bold 13px sans-serif');
         txt('Live data: linked readings only, — = not linked', 20, 38, GREY, '11px sans-serif');
-        [[OK, 'Flows (linked reading)'], ['#484f58', 'No live reading'], [AMBER, 'Stale reading']].forEach(function (t, j) { ctx.fillStyle = t[0]; ctx.fillRect(20 + j * 170, L.H - 18, 10, 8); txt(t[1], 34 + j * 170, L.H - 10, '#8b949e'); });
+        [[OK, 'Flows (linked reading)'], ['#484f58', 'No live reading'], [AMBER, 'Stale or in alarm']].forEach(function (t, j) { ctx.fillStyle = t[0]; ctx.fillRect(20 + j * 170, L.H - 18, 10, 8); txt(t[1], 34 + j * 170, L.H - 10, '#8b949e'); });
     }
     function drawLevels(cur) {
         var cv = q('#wos_lv'); if (!cv || !cv.getContext) return;
@@ -768,7 +783,8 @@ function createController(root) {
         function group(i, fn) { var g = LAY.g[i]; ctx.save(); ctx.translate(g[0], g[1]); try { fn(); } finally { ctx.restore(); } }
         function tank(x, w, title, total, water, qk, valveKey, valveLbl) {
             var y = 36, h = RH - 92;
-            ctx.strokeStyle = Q[qk] === 'bad' ? '#f85149' : Q[qk] === 'stale' ? '#d29922' : '#3a4a5e'; ctx.lineWidth = 2; ctx.strokeRect(x, y, w, h);
+            var la = alCls(cur.al[qk]);
+            ctx.strokeStyle = Q[qk] === 'bad' || la === ' al-hihi' ? '#f85149' : Q[qk] === 'stale' || la ? '#d29922' : '#3a4a5e'; ctx.lineWidth = 2; ctx.strokeRect(x, y, w, h);
             if (isNum(total)) { var ht = Math.max(0, Math.min(1.05, total / 100)) * h; ctx.fillStyle = '#c98a2b'; ctx.fillRect(x + 2, y + h - ht, w - 4, ht); }
             if (isNum(water)) { var hw = Math.max(0, Math.min(1, water / 100)) * h; ctx.fillStyle = '#1f7fe0'; ctx.fillRect(x + 2, y + h - hw, w - 4, hw); }
             ctx.fillStyle = '#e6edf3'; ctx.font = 'bold 12px sans-serif'; ctx.fillText(title, x, y - 20);
@@ -873,7 +889,7 @@ function createController(root) {
     }
     // ── loop ──
     function updateUi(force) {
-        var cur = current(); liveNow = u.source === 'modbus' ? liveReadings(cur) : null;
+        var cur = current(); liveNow = u.source === 'modbus' ? liveReadings(cur) : null; liveAl = u.source === 'modbus' ? liveAlarms(cur) : [];
         var X = spreadSync();
         renderKpis(cur); renderChips(cur); renderComms(); renderAlarms(force); orificeSync();
         if (X && vw() === 'spread') { X.draw(q('#wos_sp'), station); X.renderCard(root, station); } else drawLevels(cur);
@@ -1065,7 +1081,7 @@ function render(body) {
 }
 // calc<X> naming convention (units wrapper): refresh the view on demand.
 G.calcWellOS = function () { if (ctl) { ctl.updateUi(true); return true; } return false; };
-M.wellos = { controller: function () { return ctl; }, DERIVED: DERIVED, disp: disp, dispDerived: dispDerived, UI_KEY: UI_KEY };
+M.wellos = { controller: function () { return ctl; }, alCls: alCls, alTag: alTag, DERIVED: DERIVED, disp: disp, dispDerived: dispDerived, UI_KEY: UI_KEY };
 
 G.WTS_calcRegistry = G.WTS_calcRegistry || {};
 G.WTS_calcRegistry.wellos = {

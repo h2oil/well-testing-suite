@@ -368,18 +368,20 @@ function drawPlain(cv, station) {
 }
 
 // ─── KPI strip ──────────────────────────────────────────────────────────────
-function kpi(label, t, u, qq) { return '<div class="kpi q-' + esc(qq || 'good') + '"><div class="kpi-l">' + esc(label) + '</div><div class="kpi-v">' + esc(t) + (u && t !== '—' ? ' <span class="kpi-u">' + esc(u) + '</span>' : '') + '</div></div>'; }
+// lv = the active alarm level of the tag behind the tile (station.alarmOf), shown as on the other Mini WellOS tiles
+function kpi(label, t, u, qq, lv) { var w = M.wellos; return '<div class="kpi q-' + esc(qq || 'good') + (lv && w ? w.alCls(lv) : '') + '"><div class="kpi-l">' + esc(label) + (lv && w ? w.alTag(lv) : '') + '</div><div class="kpi-v">' + esc(t) + (u && t !== '—' ? ' <span class="kpi-u">' + esc(u) + '</span>' : '') + '</div></div>'; }
 function kq(qq) { return qq === 'init' ? 'stale' : qq === 'nosetup' ? 'unmapped' : qq; }
 function kpisHtml(station) {
     var s = snap(station); if (!s) return '';
     var v = s.val, q = s.q, c = s.c;
-    function r(role, label, cat, imp) { var ok = (q[role] === 'good' || q[role] === 'stale') && v[role] != null, x = ok ? uv(v[role], cat, imp) : { t: '—', u: '' }; return kpi(label, x.t, x.u, kq(q[role])); }
-    function cl(name, label, cat, imp) { var x = c[name], ok = isNum(x.v), y = ok ? uv(x.v, cat, imp) : { t: '—', u: '' }; return kpi(label, y.t, y.u, kq(ok ? x.q : x.q === 'good' ? 'unmapped' : x.q)); }
+    function al(role) { return s.tags[role] && typeof station.alarmOf === 'function' ? station.alarmOf(s.tags[role].id) : ''; }
+    function r(role, label, cat, imp) { var ok = (q[role] === 'good' || q[role] === 'stale') && v[role] != null, x = ok ? uv(v[role], cat, imp) : { t: '—', u: '' }; return kpi(label, x.t, x.u, kq(q[role]), al(role)); }
+    function cl(name, label, cat, imp, role) { var x = c[name], ok = isNum(x.v), y = ok ? uv(x.v, cat, imp) : { t: '—', u: '' }; return kpi(label, y.t, y.u, kq(ok ? x.q : x.q === 'good' ? 'unmapped' : x.q), role ? al(role) : ''); }
     var cm = c.GAS_CUM, cmt = cumTxt(cm.v).split(' ');
     return r('whp', 'WHP', 'pressureG', 'psig') +
-        kpi('Choke', (q.choke === 'good' || q.choke === 'stale') && v.choke != null ? fmt(v.choke) : '—', '/64 in', kq(q.choke)) +
+        kpi('Choke', (q.choke === 'good' || q.choke === 'stale') && v.choke != null ? fmt(v.choke) : '—', '/64 in', kq(q.choke), al('choke')) +
         r('surgeP', 'Surge tank P', 'pressureG', 'psig') + r('surgeL', 'Surge tank level', null, '%') +
-        cl('GT_A_VOL', 'Gauge tank A', 'volume', 'bbl') + cl('GT_B_VOL', 'Gauge tank B', 'volume', 'bbl') + cl('GT_VOL', 'Gauge tank total', 'volume', 'bbl') +
+        cl('GT_A_VOL', 'Gauge tank A', 'volume', 'bbl', 'gtA') + cl('GT_B_VOL', 'Gauge tank B', 'volume', 'bbl', 'gtB') + cl('GT_VOL', 'Gauge tank total', 'volume', 'bbl') +
         cl('GT_RATE', 'Fill rate', 'liquidRate', 'bbl/d') + cl('GAS_RATE', 'Gas rate (skid)', 'gasRateSmall', 'Mscf/d') +
         kpi('Cumulative gas', cmt[0], cmt.slice(1).join(' '), isNum(cm.v) ? kq(cm.q) : 'unmapped') +
         kpi('ESD valve', q.esd === 'good' || q.esd === 'stale' ? (v.esd ? 'OPEN' : 'CLOSED') : '—', '', q.esd === 'good' && v.esd === 0 ? 'bad' : kq(q.esd));
