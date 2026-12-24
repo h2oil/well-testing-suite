@@ -1,0 +1,139 @@
+// Chemical Injection, downhole point (release 6.1, docs/V61-PLAN.md section 10, item 4.3): the known answers D1 with a gas column and with
+// 0.35 psi/ft in the tubing, blank fields = the 6.0 figure, partly filled lines, two lines with their own data, Metric, the silent restore.
+'use strict';
+const WP = 'CHEM';
+const J = (x) => JSON.parse(JSON.stringify(x));
+const txt = (e) => String(e && e.textContent || '').replace(/\s+/g, ' ').trim();
+const codes = (vs) => Array.from(vs || []).map((v) => v.code);
+const calc = (app, inp) => { const r = app.win.WTS_cheminj_compute(inp); if (!r.ok) throw new Error(r.errors.join(' | ')); return r; };
+// methanol, 30 gal/d (dose per gas volume 3 gal/MMscf at 10 MMscf/d)
+const LINE = { point: 'dh', chem: 'meoh', basis: 'gal_mmscf', dose: 3, dhcol: 8000, dhlen: 8500, dhid: 0.152, dhpf: 2800, dhpm: 1500, dhsi: 'gas', dhtc: 180, dhcv: 1500 };
+const D1 = (over, more) => ({ lines: [Object.assign({}, LINE, over)].concat(more || []) });
+const IDS = ['dhcol', 'dhlen', 'dhid', 'dhpf', 'dhpm', 'dhsi', 'dhsg', 'dhsp', 'dhtc', 'dhcv'];
+const open = (app) => { app.hook.nav('cheminj'); app.flush(20); };
+const row = (app, box, label) => { const r = app.findAll('#' + box + ' .rrow').find((x) => txt(x.querySelector('.rl')).indexOf(label) === 0); return r ? txt(r.querySelector('.rv')) : null; };
+const fill = (app, n, o) => { for (const k of Object.keys(o)) { const id = 'cj_' + k + '_' + n; if (app.el(id).tagName === 'SELECT') app.select(id, String(o[k])); else app.input(id, String(o[k])); } };
+const shown = (app, id) => { for (let e = app.el(id); e; e = e.parentElement) if (e.style && e.style.display === 'none') return false; return true; };
+
+module.exports = [
+  {
+    name: 'CJDH1 D1 with a gas column: column 2,651.4, friction 36.0 (Re 834), depth 4,242.2, pump 1,684.6 / 3,126.8, with allowance 3,176.8, rating 3,850, free fall 1,260.7', wp: WP,
+    run(app, assert) {
+      const ln = calc(app, D1()).lines[0], p = ln.pressure, d = p.downhole;
+      assert.near(ln.rate.gal_d, 30, 1e-9);
+      assert.near(d.sgMean, 0.7645, 0.0001); assert.near(d.head, 2651.4, 0.5);
+      // the library holds 0.58 cP at 68 °F (the plan's own fit 0.583): 0.4 % on viscosity and friction
+      assert.near(d.mu, 0.397, 0.002); assert.near(d.friction, 36.0, 0.2); assert.near(d.Re, 834, 5);
+      assert.near(d.pTubShut, 4242.2, 1); assert.near(d.pumpFlow, 1684.6, 0.5); assert.near(d.pumpShut, 3126.8, 1);
+      assert.near(p.pReq, 3176.8, 1); assert.near(p.pReqFlow, 1734.6, 0.5); assert.strictEqual(p.pBack, 3500); assert.near(p.pRating, 3850, 1e-6);
+      assert.near(d.holdNeed, 1260.7, 0.5); assert.strictEqual(d.governing, 'shutin');
+      const b = p.breakdown; assert.near(b.line + b.allowance + b.friction + b.hydrostatic + b.civ + b.vacuum, p.pReq, 1e-9, 'the parts add up');
+      const v = ln.verdicts.find((x) => x.code === 'free_fall'); assert.strictEqual(v.level, 'ok');
+      assert.ok(!p.warnings.some((w) => /surface figure/.test(w)), 'no simple-figure warning');
+      const low = calc(app, D1({ dhcv: 1000 })).lines[0].verdicts.find((x) => x.code === 'free_fall');
+      assert.strictEqual(low.level, 'bad'); assert.match(low.text, /at least 1,261 psi/);
+      assert.strictEqual(calc(app, D1({ dhcv: 1300 })).lines[0].verdicts.find((x) => x.code === 'free_fall').level, 'warn');
+    },
+  },
+  {
+    name: 'CJDH2 D1 with 0.35 psi/ft in the tubing: 6,300 at depth, pump 5,184.6, with allowance 5,234.6, back-pressure 5,557.8, rating 6,113.6; the same shut-in pressure typed gives the same', wp: WP,
+    run(app, assert) {
+      const g = calc(app, D1({ dhsi: 'grad', dhsg: 0.35 })).lines[0].pressure, s = calc(app, D1({ dhsi: 'pres', dhsp: 6300 })).lines[0].pressure;
+      for (const p of [g, s]) {
+        assert.near(p.downhole.pTubShut, 6300, 1e-6); assert.near(p.downhole.pumpFlow, 1684.6, 0.5); assert.near(p.downhole.pumpShut, 5184.6, 0.5);
+        assert.near(p.pReq, 5234.6, 0.5); assert.near(p.pBack, 5557.8, 1); assert.near(p.pRating, 6113.6, 1.1);
+      }
+      assert.match(g.downhole.basis, /gradient/); assert.match(s.downhole.basis, /entered/);
+      const bad = app.win.WTS_cheminj_compute(D1({ dhsi: 'pres', dhsp: 3400 }));
+      assert.ok(!bad.ok && bad.bad.indexOf('cj_dhsp_1') !== -1, 'below SITHP refused');
+      const short = app.win.WTS_cheminj_compute(D1({ dhlen: 7900 }));
+      assert.ok(!short.ok && short.bad.indexOf('cj_dhlen_1') !== -1, 'line shorter than its column refused');
+    },
+  },
+  {
+    name: 'CJDH3 All blank = the 6.0 figure with every number and part, only the warning reworded; partly filled = the simple figure and the names of what is missing', wp: WP,
+    run(app, assert) {
+      const C = app.win.WTS_cheminj, base = { point: 'dh', chem: 'meoh', sithp: 3500, fwhp: 3000, pck: 1000, psep: 1000, psvsep: 1440, whclass: 5000 };
+      const p = calc(app, { lines: [{ point: 'dh', chem: 'meoh' }] }).lines[0].pressure, wh = calc(app, { lines: [{ point: 'wh', chem: 'meoh' }] }).lines[0].pressure;
+      assert.deepStrictEqual(J(p.breakdown), { line: 3500, allowance: 50, friction: 0, hydrostatic: 0, civ: 0 });
+      for (const k of ['pLine', 'pBack', 'pReq', 'pReqFlow', 'pReqShutin', 'pRating']) assert.strictEqual(p[k], wh[k], k);
+      assert.deepStrictEqual(Object.keys(p).sort(), Object.keys(wh).sort(), 'no new key'); assert.strictEqual(p.warnings.length, 1);
+      assert.match(p.warnings[0], /can be too high or too low/); assert.ok(!/minimum/.test(p.warnings[0]));
+      assert.deepStrictEqual(J(C.injectionPressure(Object.assign({ downhole: { si: '' } }, base))), J(C.injectionPressure(base)));
+      const part = calc(app, D1({ dhsi: '', dhcv: '' })).lines[0].pressure;
+      assert.strictEqual(part.pReq, 3550); assert.ok(!part.downhole);
+      assert.match(part.warnings[0], /too high or too low/); assert.match(part.warnings[1], /Still to enter: fluid in the tubing at shut-in, valve opening pressure\.$/);
+      const one = calc(app, { lines: [{ point: 'dh', chem: 'meoh', dhcol: 8000 }] }).lines[0].pressure;
+      assert.ok(one.warnings[1].length <= 296, 'fits a verdict line: ' + one.warnings[1].length);
+      assert.match(calc(app, D1({ dhsi: 'grad' })).lines[0].pressure.warnings[1], /shut-in gradient/);
+      // zero is a value: an open-ended line
+      const open0 = calc(app, D1({ dhcv: 0 })).lines[0]; assert.ok(open0.pressure.downhole); assert.ok(codes(open0.verdicts).indexOf('free_fall') !== -1);
+      // fields of another point or another shut-in choice never act and never stop the page
+      assert.strictEqual(calc(app, D1({ point: 'wh', dhcol: -5, dhlen: 1 })).lines[0].pressure.pReq, 3550);
+      assert.near(calc(app, D1({ dhsg: 99, dhsp: 1 })).lines[0].pressure.pReq, 3176.8, 1);
+    },
+  },
+  {
+    name: 'CJDH4 Two downhole lines keep their own depth and valve; one filled and one not; turbulent friction and a line under vacuum', wp: WP,
+    run(app, assert) {
+      const two = calc(app, D1({}, [Object.assign({}, LINE, { dhcol: 5000, dhlen: 5200, dhcv: 900 })])).lines;
+      assert.strictEqual(two[0].pressure.downhole.column, 8000); assert.strictEqual(two[1].pressure.downhole.column, 5000); assert.strictEqual(two[1].pressure.downhole.cv, 900);
+      assert.near(two[0].pressure.pReq, 3176.8, 1); assert.strictEqual(two[1].pressure.pReq, calc(app, D1({ dhcol: 5000, dhlen: 5200, dhcv: 900 })).lines[0].pressure.pReq);
+      const mix = calc(app, D1({}, [{ point: 'dh', chem: 'meoh', basis: 'gal_mmscf', dose: 3 }])).lines;
+      assert.ok(mix[0].pressure.downhole && !mix[1].pressure.downhole); assert.strictEqual(mix[1].pressure.pReq, 3550);
+      const t = calc(app, D1({ dose: 30 })).lines[0].pressure.downhole;             // 300 gal/d
+      // by hand: v 3.684 ft/s, Re 8,341 at 0.397 cP, f 0.0337 → 0.0337 · 671,053 · 47.68 · 13.57 / 9,264.9 = 1,580 psi
+      assert.ok(!t.laminar); assert.near(t.Re, 8341, 50); assert.near(t.friction, 1580, 40);
+      const v = calc(app, D1({ dhpf: 100, dhpm: 100, dhcv: 0, dhsi: 'pres', dhsp: 3500, dhcol: 14000, dhlen: 14000 })).lines[0].pressure;
+      assert.strictEqual(v.pReq, 50); assert.ok(v.warnings.some((w) => /outweighs/.test(w))); assert.ok(v.breakdown.vacuum > 0);
+      const b = v.breakdown; assert.near(b.line + b.allowance + b.friction + b.hydrostatic + b.civ + b.vacuum, 50, 1e-9);
+    },
+  },
+  {
+    name: 'CJDH5 Page: the fields show for the downhole point only, the chosen shut-in field only; D1 on the page with its basis; the report carries them; another point is as before', wp: WP,
+    run(app, assert) {
+      open(app); IDS.forEach((k) => assert.ok(!shown(app, 'cj_' + k + '_1'), k + ' hidden'));
+      fill(app, 1, { pt: 'dh', basis: 'gal_mmscf', dose: 3 });
+      assert.ok(shown(app, 'cj_dhcol_1') && shown(app, 'cj_dhsi_1') && !shown(app, 'cj_dhsg_1') && !shown(app, 'cj_dhsp_1'));
+      assert.strictEqual(row(app, 'cj_rb_line_1', 'Required discharge pressure: line + allowance'), '3,550 psig (3,500 + 50)');
+      fill(app, 1, { dhcol: 8000, dhlen: 8500, dhid: 0.152, dhpf: 2800, dhpm: 1500, dhtc: 180, dhcv: 1500, dhsi: 'grad' });
+      assert.ok(shown(app, 'cj_dhsg_1') && !shown(app, 'cj_dhsp_1')); fill(app, 1, { dhsg: 0.35 });
+      assert.match(row(app, 'cj_rb_line_1', 'Required discharge pressure, downhole point'), /^5,23[45] psig \(shut-in case/);
+      assert.match(row(app, 'cj_rb_line_1', 'Back-pressure basis'), /^5,55[89] psig \(shut-in pressure at depth less a gas column/);
+      assert.strictEqual(row(app, 'cj_rb_line_1', 'Shut-in basis'), 'SITHP plus the entered gradient');
+      fill(app, 1, { dhsi: 'gas' });
+      assert.match(row(app, 'cj_rb_line_1', 'Required discharge pressure, downhole point'), /^3,17[67] psig/); assert.match(row(app, 'cj_rb_line_1', 'Downhole method'), /^Provisional/);
+      assert.ok(!/NaN|undefined|Infinity/.test(txt(app.el('cj_res'))));
+      fill(app, 1, { pt: 'wh' }); assert.strictEqual(row(app, 'cj_rb_line_1', 'Required discharge pressure: line + allowance'), '3,550 psig (3,500 + 50)');
+    },
+  },
+  {
+    name: 'CJDH6 Metric: the fields convert with their labels, the gradient too, the result stays; a silent restore runs one calculation; a 6.0 record keeps its figures', wp: WP,
+    run(app, assert) {
+      open(app); fill(app, 1, { pt: 'dh', basis: 'gal_mmscf', dose: 3, dhcol: 8000, dhlen: 8500, dhid: 0.152, dhpf: 2800, dhpm: 1500, dhtc: 180, dhcv: 1500, dhsi: 'grad', dhsg: 0.35 });
+      const st = () => app.win.WTS_state.cheminj.lines[0].pReq_psig, p0 = st();
+      app.win.WTS_units.setSystem('metric'); app.flush(20);
+      assert.near(st(), p0, 0.05, 'same result in Metric');
+      const lab = (k) => txt(app.el('cj_' + k + '_1').closest('.fg-item').querySelector('label'));
+      assert.match(lab('dhcol'), /\(m\)$/); assert.match(lab('dhid'), /\(mm\)$/); assert.match(lab('dhsg'), /\(kPa\/m\)$/); assert.match(lab('dhtc'), /\(°C\)$/); assert.match(lab('dhcv'), /\(kPa\)$/);
+      assert.near(parseFloat(app.el('cj_dhsg_1').value), 7.917, 0.01); assert.match(row(app, 'cj_rb_line_1', 'Required discharge pressure, downhole point'), /kPa\(g\)/);
+      assert.ok(!/psi|°F| ft\b/.test(app.findAll('#cj_rb_line_1 .rrow').filter((r) => /downhole|depth|column|Friction|Valve opening/i.test(txt(r))).map(txt).join(' ')), 'no field units in the downhole rows');
+      app.win.WTS_units.setSystem('imperial'); app.flush(20); assert.near(st(), p0, 0.05);
+      app.flush(3000); app.hook.nav('home'); app.flush(20);
+      const n0 = app.win.WTS_cheminj.pageCalcs(); open(app);
+      assert.strictEqual(app.win.WTS_cheminj.pageCalcs() - n0, 1, 'one calculation'); assert.near(st(), p0, 0.05); assert.ok(shown(app, 'cj_dhsg_1'));
+      // a page record of 6.0: no downhole field in it
+      app.hook.nav('home'); app.flush(20);
+      const K = 'wts_page_cheminj', rec = JSON.parse(app.win.localStorage.getItem(K)); for (const k of Object.keys(rec.f)) if (/^cj_dh/.test(k)) delete rec.f[k];
+      app.win.localStorage.setItem(K, JSON.stringify(rec)); open(app);
+      assert.strictEqual(st(), 3550); assert.ok(app.findAll('#cj_rb_line_1 .cj-v').some((e) => /too high or too low/.test(txt(e))));
+    },
+  },
+  {
+    name: 'CJDH7 The two methods stand in the register as provisional and assumption, never default', wp: WP,
+    run(app, assert) {
+      const a = Array.from(app.win.WTS_methods.list()).filter((e) => /^cheminj\.dh\./.test(e.key));
+      assert.deepStrictEqual(J(a.map((e) => [e.key, e.status, e.isDefault])), [['cheminj.dh.pressure', 'provisional', false], ['cheminj.dh.backpressure', 'assumption', false]]);
+    },
+  },
+];
