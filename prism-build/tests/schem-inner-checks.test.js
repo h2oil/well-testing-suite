@@ -10,6 +10,7 @@
 //   INC6  innerOf: the frozen shape and key order; volumes and areas by hand on IN1, IN6 and IN10; in + ann + above + below + metal = tubing bore; no size
 //   INC7  capTbg, capAnn, the packer list and the rows left out equal to the well without the string; the optional keys only where they belong
 //   INC8  INNER_ASK and its fix; no fix when it cannot be made
+//   INC9  a no-go nipple with a seal bore and no ID (release 6.1): its bore is not known, what lands in it uses the seal bore, what is wider than that does not pass
 'use strict';
 
 const B = require('./_schem-inner-base.js');
@@ -234,6 +235,27 @@ module.exports = [
       const q = of(S, two, 'INNER_ASK'); assert.strictEqual(q.length, 1); assert.strictEqual(q[0].fix, null);
       assert.strictEqual(of(S, I.models(E).IN1, 'INNER_ASK').length, 0);
       const m = plain(E.win.WTS_methods.list ? E.win.WTS_methods.list() : E.win.WTS_methods.queue).filter((e) => e.key === 'schem.inner_volumes')[0]; assert.ok(m && m.status === 'assumption' && /screening/.test(m.note)); assert.ok(L1.methods.includes('schem.inner_volumes'));
+    },
+  },
+  {
+    name: 'INC9 a no-go nipple with its seal bore only: the bore is not known; what lands in it uses the seal bore; an ID ends the question',
+    wp: 'V61-L2', opts: false,
+    run(app, assert) {
+      const E = B.load(), S = E.S, all = (M) => { M.strings.forEach((s) => { if (s.id === T) s.rows.forEach((r) => { if (r.kind !== 'tubing') r.id_in = 2.8; }); }); return M; };
+      const nip = plain(E.L.SAMPLES.a1.build()).strings.filter((s) => s.id === T)[0].rows.filter((r) => r.kind === 'nipple')[0].id;
+      const well = (kind, patch, od) => { const M = all(I.models(E).IN2), v = M.strings.filter((s) => s.id === V)[0]; v.rows.filter((r) => r.kind === 'tubing')[0].len_ft += 598; if (od) v.rows.filter((r) => r.kind === 'tubing')[0].od_in = od; return swap(E, M, nip, kind, Object.assign({ id_in: null, sealBore_in: 2.75 }, patch)); };
+      let x; const M = well('nogo'), v = M.strings.filter((s) => s.id === V)[0]; assert.strictEqual(S.depths(M).byString[V].bot, 7598, 'the string stands through the nipple at 7,570 ft');
+      x = plain(S.fitAt(well('nogo'), v.rows[v.rows.length - 2].id));
+      assert.strictEqual(x.verdict, 'partial'); assert.deepStrictEqual(x.unknown, [nip]); assert.ok(/ No-go bore not entered: the smallest bore can be less than 2\.75 in\.$/.test(x.text), x.text);
+      assert.strictEqual(plain(S.fitAt(well('nogo', { id_in: 2.6 }), v.rows[v.rows.length - 2].id)).verdict, 'passes'); assert.strictEqual(plain(S.fitAt(well('nipple'), v.rows[v.rows.length - 2].id)).verdict, 'passes', 'a nipple without a no-go: its seal bore is its bore, as in 6.0');
+      // the seal bore stays the upper limit
+      x = plain(S.fitAt(well('nogo', { sealBore_in: 1.9 }), v.rows[v.rows.length - 2].id)); assert.strictEqual(x.verdict, 'tooWide'); assert.ok(/against its seal bore of 1\.9/.test(x.text), x.text);
+      // the smallest bore of the well
+      const m0 = plain(S.stats(well('nipple', { sealBore_in: 1.5 }))).minId, m1 = plain(S.stats(well('nogo', { sealBore_in: 1.5 }))).minId, m2 = plain(S.stats(well('nogo', { sealBore_in: 1.5, id_in: 1.4 }))).minId;
+      assert.deepStrictEqual(m0, { in: 1.5, rowId: nip }); assert.strictEqual(m1.in, 1.61); assert.strictEqual(m1.nogo_in, 1.5); assert.deepStrictEqual(m2, { in: 1.4, rowId: nip });
+      assert.strictEqual(plain(S.leftOut(well('nogo'))).noId, plain(S.leftOut(well('nipple'))).noId + 1);
+      // landed in it: the seal bore, as before
+      const L = (kind) => swap(E, all(I.models(E).IN8), nip, kind, { id_in: null, sealBore_in: 2.313 }), a = plain(S.fitAt(L('nogo'), 'r101')), b = plain(S.fitAt(L('nipple'), 'r101')); assert.strictEqual(a.verdict, b.verdict); assert.strictEqual(a.verdict, 'passes'); assert.ok(/its bore 2\.313 in/.test(a.text), a.text);
     },
   },
 ];

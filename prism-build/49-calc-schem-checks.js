@@ -18,7 +18,8 @@
 //     M.ignore holds the dismissed keys. Errors first, then warnings, then notes. Codes: CHECK_CODES (= the fixture's CODES.checks).
 //   applyFix(M, check, o) → op result of check.fix (o.fix = the index of one of check.fixes; o.distance_ft for a fix that asks a distance)
 //   ignoreCheck(M, key, dismissed) → op-style result: the key joins (true) or leaves (false) M.ignore
-//   stats(M, ctx) → {td, stringBot, deepestShoe, tools, lines, checksOpen, joints, pups, len_ft, wtAir_lb, wtBuoy_lb, minId:{in, rowId},
+//   stats(M, ctx) → {td, stringBot, deepestShoe, tools, lines, checksOpen, joints, pups, len_ft, wtAir_lb, wtBuoy_lb, minId:{in, rowId; nogo_in only when a no-go
+//                    nipple has its seal bore and no ID: the smallest such seal bore, and the smallest bore can be less},
 //                    capTbg_bbl, capAnn_bbl, ratingMin:{psi, rowId}, fit:{rowId, setId_in, aboveShoe_ft, sid, casingSid, drift_in, od_in,
 //                    clearDrift_in, verdict, aboveTopPerf_ft, list:[the same per packer]}}  (plan section 4.2)
 //     the inner strings (role tubing); checksOpen = errors + warnings that are not dismissed (null for a model with no strings);
@@ -267,9 +268,13 @@
     function _hostBore(z) { return z.hostBore || (z.hostBore = _hostBore0(z)); }      // once per row of a pass (z belongs to one _prep): every row inside asks for every row above it
     function _hostBore0(z) {
         if (z.info.pipe) { var b = _bore(z.x.s.pipe || {}, z.r); return { lim: _fin(b.drift) ? b.drift : b.id, id: b.id, drift: b.drift, od: b.od, noDrift: b.drift === null && b.id !== null, max: b.id === null && b.drift === null ? b.od : null }; }
+        // a no-go nipple with its seal bore only: the no-go ring below the seal bore is smaller and not known (6.1). The seal bore stays an upper limit
+        if (_nogoOpen(z.r)) return { lim: null, id: null, drift: null, od: _fin(z.r.od_in) ? z.r.od_in : null, noDrift: false, max: z.r.sealBore_in };
         var v = [z.r.id_in, z.r.sealBore_in].filter(_fin), m = v.length ? Math.min.apply(null, v) : null;
         return { lim: m, id: m, drift: null, od: _fin(z.r.od_in) ? z.r.od_in : null, noDrift: false };
     }
+    function _nogoOpen(r) { return r.kind === 'nogo' && _fin(r.sealBore_in) && !_fin(r.id_in); }
+    function _nogoText(F, rows) { return 'No-go bore not entered: the smallest bore can be less than ' + _dia(F, Math.min.apply(null, rows.map(function (r) { return r.sealBore_in; }))) + '.'; }
     // what lands in a nipple, a polished bore or a packer, and what it can land in (the seat exception of R-FIT)
     function _lands(y) { return y.info.sym === 'latch' || y.info.sym === 'seal' || y.r.kind === 'latch' || y.r.kind === 'locator' || y.r.kind === 'seal'; }
     function _seatAt(h, md) { var z = _rowAtDepth(h, md); return (z && (z.info.nipple || _symOf(z) === 'pbr' || (z.info.packer && z.info.seals))) ? z : null; }
@@ -313,7 +318,7 @@
         return out;
     }
     function _byText(P, q) { return q.by ? (q.by.info.pipe && !_hostBore(q.by).noDrift ? 'drift of ' : '') + _text(q.by.r.name, 40) + ', row ' + (q.by.i + 1) : (q.cas ? _text(q.cas.name, 40) : ''); }
-    function _tooWideText(P, y, q) { return _rowName(P, y) + ' does not pass ' + (q.by ? _rowName(P, q.by) : (q.cas ? _text(q.cas.name, 40) : 'the bore')) + ': OD ' + _dia(P.F, q.od) + ' against ' + (q.byOd ? 'its OD of ' : '') + _dia(P.F, q.lim) + '. Coupling ODs are not checked (screening).'; }
+    function _tooWideText(P, y, q) { return _rowName(P, y) + ' does not pass ' + (q.by ? _rowName(P, q.by) : (q.cas ? _text(q.cas.name, 40) : 'the bore')) + ': OD ' + _dia(P.F, q.od) + ' against ' + (q.byOd ? (_nogoOpen(q.by.r) ? 'its seal bore of ' : 'its OD of ') : '') + _dia(P.F, q.lim) + '. Coupling ODs are not checked (screening).'; }
     function _fitInner(P, y) {
         var F = P.F, h = y.x.host, q = _rowInHost(P, y), inH = _inHost(y), mid = (y.top + y.bot) / 2, od = q.od, shoe = null, perf = null, set = null, pass = null, z, b, v = q.verdict;
         if (inH) { z = _rowAtDepth(h, mid); b = z ? _hostBore(z) : null; if (b) set = { sid: h.s.id, open: false, od_in: b.od, id_in: b.id, drift_in: b.drift }; }
@@ -336,6 +341,8 @@
             var u = q.unknown, tool = u.every(function (k) { return !k.info.pipe; });
             out.text = name + ' against ' + hn + ': OD ' + _dia(F, od) + ', ' + (q.lim !== null ? 'tightest known bore ' + _dia(F, q.lim) : 'no bore is known') + '; not checked through ' +
                 (u.length ? _plural(u.length, tool ? 'tool' : 'row', tool ? 'tools' : 'rows') + ' without a bore: ' + u.slice(0, 3).map(function (k) { return _text(k.r.name, 40) + ' (row ' + (k.i + 1) + ')'; }).join(', ') + (u.length > 3 ? ' and ' + (u.length - 3) + ' more' : '') : 'the casing below it, which has no bore entered') + '.';
+            var ng = u.map(function (k) { return k.r; }).filter(_nogoOpen);
+            if (ng.length) out.text += ' ' + _nogoText(F, ng);
         }
         else out.text = name + ' has no casing or hole size around it to check against.';
         out.text = _clip(out.text);
@@ -871,7 +878,7 @@
     // noId / noOd / nom count every row of the inner strings (or of the one named by sid): no bore, no OD, a placeholder length; noJt = runs of pipe without a joint count
     function leftOut(M, sid) {
         var o = { wt: 0, id: 0, len_wt: 0, len_id: 0, noId: 0, noOd: 0, nom: 0, noJt: 0 };
-        _strings(M).forEach(function (s) { if (sid ? s.id === sid : s.role === 'tubing') s.rows.forEach(function (r) { if (!_fin(r.id_in) && !_fin(r.sealBore_in)) o.noId++; if (!_fin(r.od_in)) o.noOd++; if (r.lenNom) o.nom++; if (S.kindInfo(r.kind, s.role).pipe && !r.lens_ft && !_fin(r.count)) o.noJt++; }); });
+        _strings(M).forEach(function (s) { if (sid ? s.id === sid : s.role === 'tubing') s.rows.forEach(function (r) { if (!_fin(r.id_in) && (!_fin(r.sealBore_in) || _nogoOpen(r))) o.noId++; if (!_fin(r.od_in)) o.noOd++; if (r.lenNom) o.nom++; if (S.kindInfo(r.kind, s.role).pipe && !r.lens_ft && !_fin(r.count)) o.noJt++; }); });
         _strings(M).forEach(function (s) { if (s.role === 'tubing') s.rows.forEach(function (r) { if (!_fin(r.wt_ppf)) { o.wt++; o.len_wt += r.len_ft; } if (!s.in && !_fin(r.id_in)) { o.id++; o.len_id += r.len_ft; } }); });
         return o;
     }
@@ -892,7 +899,7 @@
         out.td = D.td; out.stringBot = D.stringBot; out.deepestShoe = D.deepestShoe;
         out.lines = (_isObj(M) && Array.isArray(M.lines)) ? M.lines.length : 0;
         if (!_strings(M).length) return out;
-        var P = _prep(M, ctx, null), T = _tub(), len = 0, air = 0, anyW = false, capT = 0, anyC = false;
+        var P = _prep(M, ctx, null), T = _tub(), len = 0, air = 0, anyW = false, capT = 0, anyC = false, nogo = [];
         P.strings.forEach(function (x) { x.rows.forEach(function (y) { if (!y.info.pipe) out.tools++; }); });
         try { var list = _runChecks(P), ig = _ignored(M, ctx, list); out.checksOpen = list.filter(function (c) { return c.sev !== 'note' && !ig[c.key]; }).length; } catch (e) { out.checksOpen = null; }
         P.tub.forEach(function (x) {
@@ -901,11 +908,12 @@
                 var r = y.r;
                 if (y.info.pipe) out.joints += _fin(r.count) ? r.count : 0; else if (y.info.pup) out.pups++;
                 if (_fin(r.wt_ppf)) { air += r.wt_ppf * r.len_ft; anyW = true; }
-                [['id_in', _fin(r.id_in) ? r.id_in : null], ['sealBore_in', _fin(r.sealBore_in) ? r.sealBore_in : null]].forEach(function (b) { if (b[1] !== null && (out.minId.in === null || b[1] < out.minId.in - EPS)) out.minId = { in: b[1], rowId: r.id }; });
+                if (_nogoOpen(r)) nogo.push(r); else [['id_in', _fin(r.id_in) ? r.id_in : null], ['sealBore_in', _fin(r.sealBore_in) ? r.sealBore_in : null]].forEach(function (b) { if (b[1] !== null && (out.minId.in === null || b[1] < out.minId.in - EPS)) out.minId = { in: b[1], rowId: r.id }; });
                 if (_fin(r.rating_psi) && (out.ratingMin.psi === null || r.rating_psi < out.ratingMin.psi - EPS)) out.ratingMin = { psi: r.rating_psi, rowId: r.id };
                 if (T && !x.host && _fin(r.id_in)) { capT += T.capacity(r.id_in) * r.len_ft; anyC = true; }
             });
         });
+        if (nogo.length) out.minId.nogo_in = Math.min.apply(null, nogo.map(function (r) { return r.sealBore_in; }));
         if (P.tub.length) { out.len_ft = len; out.wtAir_lb = anyW ? air : null; out.wtBuoy_lb = _buoy(out.wtAir_lb, ctx); out.capTbg_bbl = anyC ? capT : null; }
         out.capAnn_bbl = _annulus(P, T);
         var inner = P.tub.filter(function (x) { return x.host; });
