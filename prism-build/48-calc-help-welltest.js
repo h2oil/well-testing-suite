@@ -115,7 +115,7 @@ wts: {
 },
 
 testlog: {
-  route: 'testlog', reviewed: 'v5.5', reviewedSrc: 'f483b34e', units: 'dual',
+  route: 'testlog', reviewed: 'v6.1', reviewedSrc: '5810ea8d', units: 'dual',
   keywords: ['readings', 'data sheet', 'flow period', 'clean-up', 'stability', 'cost', 'P50'],
   notDocumented: [{ pattern: '^tl_', why: 'set-up, tolerances, grid and hand-offs: on-page labels and Notes' }, { pattern: '^tc_', why: 'cost card: on-page labels and Notes' }],
   purpose: 'Test readings turned into net rates, [[glossary#gor|GOR]] and cumulatives per flow period, with stability and data checks.',
@@ -125,6 +125,8 @@ testlog: {
     { t: 'Select **Test Data Sheet** in **Well Test & Flowlines**.' },
     { t: 'Fill **Set-up** ①: oil and gas reading, meter factor, shrinkage.' },
     { t: 'Type or paste a row per reading in **Readings** ②; mark the events.' },
+    { t: 'Or paste a table with headings and units in any order and select **Append pasted rows**. A preview shows each column; nothing is stored until you select Store. What cannot be read is named. If 05/12 can mean two dates, the day comes first: write 2026-12-05.' },
+    { t: '**Fill from historian**: each tag in its own unit, absolute pressures taken to gauge. Pressures, temperatures and rates are step means; meters and choke are the last reading at the row time, else blank. A tag without a unit is asked about.' },
     { t: 'Read the periods and checks; use **Hand-offs** ⑥.' },
     { t: 'Open **Programme & cost** ⑦: From the test design or From the rule set fills the steps. Enter low / most-likely / high hours, resources with day rates, then Estimate.' },
   ],
@@ -145,7 +147,7 @@ testlog: {
 },
 
 bottomsup: {
-  route: 'bottomsup', reviewed: V, reviewedSrc: 'b65cf945', units: 'dual',
+  route: 'bottomsup', reviewed: 'v6.1', reviewedSrc: 'b65cf945', units: 'dual',
   keywords: ['lag time', 'returns', 'sample arrival'],
   purpose: 'Time for fluid at the bottom of the tubing to reach surface at a given rate.',
   what: ['Tubing volume ÷ rate: when a sample, a [[glossary#cushion|cushion]] tail or a pill reaches surface.'],
@@ -156,6 +158,7 @@ bottomsup: {
     { t: 'Enter the **Tubing Volume** ②, from [[casing]].' },
     { t: 'Select **Calculate** ③: minutes and HH:MM:SS.' },
     { t: 'Open **Circulation hydraulics**. **① Circulate**: strings, hole, fluid, rate: pump pressure, BHP, [[glossary#ecd|ECD]], EMW at bottom with back pressure, bottoms-up forward and reverse.' },
+    { t: '**Take the strings from the schematic** fills up to five sections and the survey from [[schematic]]. Without a survey, enter the TVD or confirm that the well is vertical. With a string inside the tubing, choose which way the flow goes.' },
     { t: '**② Trip (surge / swab)**: surge and swab EMW, the fastest safe trip (clinging constant 0.45, assumed). Provisional.' },
   ],
   notDocumented: [{ pattern: '^circ_\\w+$', why: 'Circulation hydraulics card (the steps)' }],
@@ -168,8 +171,8 @@ bottomsup: {
     setup: ['**Flow Rate** {{2400|liquidRate}}, **Tubing Volume** {{58|volume}}.'],
     result: ['**34.8 minutes** (0:34:48).'],
     check: { kind: 'page', calc: 'calcBottomsUp', set: { bu_q: '2400', bu_vol: '58' }, expectText: ['34.8 minutes', '0:34:48'] } },
-  tips: ['Add the surface line volume for arrival at the separator.', 'The card takes the strings from [[wellperf]]; its string volume can fill **Tubing Volume**.'],
-  pitfalls: ['A gassy stream arrives sooner: the time is a guide.'],
+  tips: ['Add the surface line volume for arrival at the separator.', 'The card also takes the strings from [[wellperf]]; its string volume can fill **Tubing Volume**.'],
+  pitfalls: ['A gassy stream arrives sooner: the time is a guide.', 'Down an inner string and back up around it is not worked out. An injection string is named, not taken.'],
   noRefs: 'Volume ÷ rate; no standard applies.',
   related: ['casing', 'wts'],
   shots: [{ id: 'view', view: 'both', alt: 'Bottoms Up Time page', caption: 'The page as it opens',
@@ -208,8 +211,8 @@ casing: {
 },
 
 integrity: {
-  route: 'integrity', reviewed: 'v6.0', reviewedSrc: '13bc0d87', units: 'dual',
-  keywords: ['burst', 'collapse', 'triaxial', 'von Mises', 'packer force', 'tubing movement', 'space-out', 'APB', 'MAASP'],
+  route: 'integrity', reviewed: 'v6.1', reviewedSrc: 'a58bfac7', units: 'dual',
+  keywords: ['burst', 'collapse', 'triaxial', 'von Mises', 'packer force', 'tubing movement', 'space-out', 'APB', 'MAASP', 'coiled tubing', 'stretch', 'free point'],
   notDocumented: [{ pattern: '^ig_', why: 'model-backed inputs on tabs ① to ⑤, labelled on the page and in the Notes' }],
   purpose: 'Screening checks of the casing and the test string for the well of [[wellperf]]: load cases, packer forces and annulus pressure.',
   what: ['Strings, survey and temperatures come from the Well Performance model; grades, packer and steps are saved with it. Every method is provisional: a screening check, not a design certification.'],
@@ -220,6 +223,7 @@ integrity: {
     { t: 'On **① Well & pipe** give each string a grade or ratings, the packer and the fluids.' },
     { t: '**② Load cases**: tick the cases, the test and injection pressures and the design factors.' },
     { t: '**④ Test string**: add the steps (a set step first) or **Steps from the Test Data Sheet** (②).' },
+    { t: 'Also on ④, **Coiled tubing or velocity string**: enter one string or copy it from [[schematic]] or the well model. Two pulls and the stretch between them give the free length.' },
     { t: '**⑤ Annulus pressure**: tick the annuli and add heating, bleed or top-up steps.' },
     { t: 'Read the boxes and the **Integrity summary**; **③ Limit plot** shows the triaxial envelope.' },
   ],
@@ -232,6 +236,7 @@ integrity: {
   outputs: [
     { label: 'Load cases, Triaxial check', text: 'Safety factor per case and string with the governing depth; positive axial load = tension; dogleg bending included.' },
     { label: 'Test-string movement, Packer forces', text: 'Piston, ballooning, buckling and temperature; packer force, [[glossary#fictitious|fictitious force]]; [[glossary#sealtravel|seal travel]] over all steps + {{2|length}} margin (assumed): Space-out.' },
+    { label: 'Coiled tubing check', text: 'Weight at the injector, balance depth, safety factors and pull left, also above the stripper; stretch. Collapse only against the rating you enter. No fatigue, reel bending, friction, buckling or lock-up.' },
     { label: 'Annulus temperatures, Annulus pressure build-up', text: 'Conduction-only annulus temperatures; pressure per step against MAASP and the burst / collapse ratings.' },
   ],
   verdicts: [
