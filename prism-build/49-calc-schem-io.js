@@ -23,6 +23,9 @@
 //   fileName(kind, ext, {well, rev, n}) → 'Example-well-A-1_Rev-B_sheets.pdf'       letters, digits, "-", "_" and "." only
 //   save(blob, name, accept) → Promise<bool>       the app's own save dialog, else a download link; in the iPhone app the share sheet
 //   copyPicture(makeBlob) → Promise<{ok, text}>    makeBlob() → Promise<Blob> of a PNG; called inside the press, as the clipboard asks
+//   injected(M) → true when the model holds an injection string or a line with a size or a valve setting (release 6.1): only then the tables of the workbook, the CSV
+//     and the sheet have the columns for them; smallestId(M, ctx, fmt) → {t, t2, note, v, v2}: the smallest bore in words, "or less" for a no-go nipple without its
+//     bore, and beside an injection string the smallest bore without it (t2)
 //   FORMAT 'wts-schematic'   FILE_VERSION 1   EXT '.wsb.json'
 // ════════════════════════════════════════════════════════════════════
 (function () {
@@ -100,6 +103,20 @@
         if (x && x.fit.verdict === 'noSize' && pipe) id = pipe.id;
         return id ? S.fitAt(M, id, ctx, { fmt: (o && o.fmt) || G.WTS_schem_fmt }) : null;
     }
+    // the shapes of release 6.1: an injection string inside the tubing (string.inject) and a line strapped outside with its size and valve setting
+    function _inj(s) { return !!(s && s['in'] && s.inject); }
+    function _sized(l) { return _fin(l.od_in) || _fin(l.id_in) || _fin(l.set_psi); }
+    function injected(M) { return _arr(M && M.strings).some(_inj) || _arr(M && M.lines).some(_sized); }
+    function smallestId(M, ctx, F) {
+        var S = _S(), out = { t: '', t2: '', note: '', v: null, v2: null, lessThan: false };
+        function read(X) { return (_try(function () { return S.stats(X, ctx); }, {}) || {}).minId || {}; }
+        function words(m) { return _fin(m.in) ? F.dia(m.in) + (_fin(m.nogo_in) ? ' or less' : '') : ''; }
+        var a = read(M), b = _arr(M.strings).some(_inj) ? read(Object.assign({}, M, { strings: M.strings.filter(function (s) { return !_inj(s); }) })) : null, no = _fin(a.nogo_in) ? a.nogo_in : (b && _fin(b.nogo_in) ? b.nogo_in : null);
+        out.t = words(a); out.v = _fin(a.in) ? a.in : null; out.lessThan = _fin(a.nogo_in);
+        if (b) { out.t2 = words(b); out.v2 = _fin(b.in) ? b.in : null; }
+        if (no !== null && typeof S.nogoText === 'function') out.note = S.nogoText(no, F);
+        return out;
+    }
     // an OD that is no named size (coiled tubing of 50 mm) is written as a diameter
     function odName(od, F) { var n = F.sizeName(od); return /[.,]\d{2,}"$/.test(n) ? F.dia(od) : n; }
     // the first size that is missing, when there are no volumes
@@ -112,11 +129,13 @@
         }
         return 'No volumes or flow areas: ' + (miss(s, ['od_in', 'id_in']) || miss(H, ['id_in']) || (s.rows.some(function (r) { return (S.kindInfo(r.kind, s.role) || {}).pipe && _fin(r.od_in) && _fin(r.id_in) && !(r.id_in < r.od_in); }) ? 'the inside diameter of ' + s.name + ' is not smaller than its outside diameter.' : '') || s.name + ' is as wide as the bore of ' + H.name + '.');
     }
+    // a diameter of a small line: three decimals in mm too (3.861 mm), as the page writes it
+    function _small(F, v) { return F.fmt(F.dv(v, 'lengthSmall'), 0, 3) + ' ' + F.lab('lengthSmall', 'in'); }
     // the numbers of WTS_schem.innerOf as rows, one list for the report, the sheet and the workbook: {title, rows:[{k: name, t: text, v, dp, u: number, decimals and
     // unit where the row is one number}], notes:[text]}
     var HOW = { wellhead: 'from the wellhead', sealed: 'sealed hang-off', open: 'hang-off without a seal', none: 'what holds it is not entered' };
     function innerRows(M, sid, ctx, o) {
-        var S = _S(), F = (o && o.fmt) || G.WTS_schem_fmt, s = _string(M, sid), H = s && s.in ? _string(M, s.in) : null, x = H && s.rows.length ? S.innerOf(M, sid, ctx) : null, rows = [], notes = [], P, V, A, fit, sq, D;
+        var S = _S(), F = (o && o.fmt) || G.WTS_schem_fmt, s = _string(M, sid), H = s && s.in ? _string(M, s.in) : null, x = H && s.rows.length ? S.innerOf(M, sid, ctx) : null, rows = [], notes = [], P, V, A, fit, sq, D, J = _inj(s);
         if (!x) return null;
         P = S.mainPipe(s); V = x.vol; A = x.area; fit = innerFit(M, sid, ctx, { fmt: F }); D = S.depths(M, null).byString[sid]; sq = F.metric() ? 0 : 3;
         function txt(k, t) { rows.push({ k: k, t: t }); }
@@ -124,8 +143,13 @@
         function vol(k, v) { num(k, F.dv(v, 'volume'), 2, F.lab('volume', 'bbl')); }
         function area(k, v) { num(k, F.dv(F.dv(v, 'lengthSmall'), 'lengthSmall'), sq, F.lab('lengthSmall', 'in') + '\u00b2'); }       // a length times a length
         function name(id) { var f = S.find(M, id); return f ? f.obj.name + ' (row ' + (f.i + 1) + ')' : ''; }
+        // an injection string (release 6.1) says first what it is: it is no way of the flow and no job
+        if (J) {
+            txt('Type', 'Injection string'); txt('OD', _fin(P.od_in) ? _small(F, P.od_in) : 'not entered'); txt('ID', _fin(P.id_in) ? _small(F, P.id_in) : 'not entered');
+            if (_fin(s.inject.set_psi)) num('Injection valve opens at', F.dv(s.inject.set_psi, 'pressure'), 0, F.lab('pressure', 'psi')); else txt('Injection valve opens at', 'not entered');
+        }
         if (V) { vol('Liquid in the tubing with the string in', V.liquid_bbl); vol('Pipe metal displaced', V.metal_bbl); } else notes.push(_volWhy(M, s, H));
-        txt('Size', _fin(P.od_in) ? odName(P.od_in, F) + (_fin(P.id_in) ? ', ID ' + F.dia(P.id_in) : ', ID not entered') : 'not entered');
+        if (!J) txt('Size', _fin(P.od_in) ? odName(P.od_in, F) + (_fin(P.id_in) ? ', ID ' + F.dia(P.id_in) : ', ID not entered') : 'not entered');
         txt('Hangs', (x.hang.how === 'wellhead' ? '' : 'at ' + F.depth(x.hang.md_ft) + ', ') + (x.hang.how === 'none' && x.hang.rowId ? ((S.find(M, x.hang.rowId) || { obj: {} }).obj.state === 'unset' ? 'its hang-off is unset' : 'nothing to land in there') : HOW[x.hang.how]));
         // one thing a row: two columns of a picture have room for about 32 characters
         txt('Ends', 'at ' + F.depth(D.bot)); if (x.belowHost_ft > 1e-6) txt('End below ' + H.name, F.len(x.belowHost_ft));
@@ -138,11 +162,12 @@
             if (V.tail_bbl > 0) vol('Inside the part below ' + H.name + ' (not in the liquid above)', V.tail_bbl);
             vol('Bore of ' + H.name + ' without the string', V.host_bbl); vol('Closed-end displacement', V.closed_bbl);
         }
-        if (A) { area('Flow area in the string', A.in_in2); area('Flow area between the strings', A.ann_in2); area('Flow area of ' + H.name + ' without the string', A.host_in2); }
+        if (A && J) { area('Bore area of the injection string', A.in_in2); area('Flow area left in ' + H.name + ' beside it', A.ann_in2); area('Flow area of ' + H.name + ' without the string', A.host_in2); }
+        else if (A) { area('Flow area in the string', A.in_in2); area('Flow area between the strings', A.ann_in2); area('Flow area of ' + H.name + ' without the string', A.host_in2); }
         if (x.wtAir_lb > 0) num('Weight in air', F.dv(x.wtAir_lb, 'mass'), 0, F.lab('mass', 'lb')), (function (n) { if (n) txt('Rows with no weight, left out', String(n)); })(s.rows.filter(function (r) { return !_fin(r.wt_ppf); }).length), txt('Weight carried by', x.on === 'wellhead' ? 'its own hanger' : H.name + ' at ' + F.depth(x.hang.md_ft));
-        if (fit) notes.push(fit.text);
+        if (fit) notes.push(J && (_pipeRow(s) || {}).id === fit.rowId ? fit.text.replace(/^Coiled tubing \(/, 'Injection string (') : fit.text);
         notes.push('Pipe body only; tools are counted as pipe (screening). The strength of the strings is not checked.');
-        return { title: s.name + ' \u2014 inside ' + H.name, rows: rows, notes: notes };
+        return { title: (J && !/injection string/i.test(s.name) ? 'Injection string ' : '') + s.name + ' \u2014 inside ' + H.name, rows: rows, notes: notes };
     }
 
     // ── tables of plain values, shared by the workbook and the CSV ──────────────────────────────────────────
@@ -153,7 +178,8 @@
         function L(v) { return _fin(v) ? F.dv(v, 'length') : null; }
         function T(v) { var t = (tv && _fin(v)) ? _try(function () { return tv(v); }, NaN) : NaN; return L(t); }
         function q(v, c) { return _fin(v) ? F.dv(v, c) : null; }
-        var MD = function (t) { return { t: t, u: lu, dp: 2 }; }, SZ = function (t) { return { t: t, u: su, dp: mt ? 1 : 3 }; };
+        var MD = function (t) { return { t: t, u: lu, dp: 2 }; }, SZ = function (t) { return { t: t, u: su, dp: mt && !injected(M) ? 1 : 3 }; };      // a small line needs three decimals in mm
+        var hasJ = M.strings.some(_inj), hasL = _arr(M.lines).some(_sized), SM = function (t) { return { t: t, u: su, dp: 3 }; }, SET = { t: 'Injection valve opens at', u: pu, dp: 0 };      // columns of release 6.1, there only with such a string or line
         var nested = M.strings.some(function (s) { return !!s.in; });      // the column Inside is there only then: every other file stays as it was
         M.strings.forEach(function (s) { sName[s.id] = s.name; s.rows.forEach(function (r) { byId[r.id] = r; }); });
         function str(role) {
@@ -162,13 +188,13 @@
                 S.tally(M, s.id, { joints: false }).forEach(function (r) {
                     var x = byId[r.id] || {}, pipe = !!(_try(function () { return S.kindInfo(r.kind, role); }, {}) || {}).pipe;
                     out.push([s.name, r.n, pipe ? '' : (codes[r.id] || ''), r.name, q(r.od, 'lengthSmall'), q(r.id_in, 'lengthSmall'), q(x.wt_ppf, 'linearMass'), x.grade || '', x.conn || '', L(r.len), r.lenNom ? 'placeholder' : '', L(r.top), L(r.bot), T(r.top), r.jointsText && _fin(x.count) ? x.count : null, /^\u2248/.test(r.jointsText || '') ? 'estimated' : (/measured/.test(r.jointsText || '') ? 'measured' : ''),
-                        L(r.cum), q(x.rating_psi, 'pressure'), r.grp || '', x.maker || '', x.equip || '', x.partNo || '', x.serial || '', x.note || ''].concat(nested ? [s.in ? sName[s.in] || '' : ''] : []));
+                        L(r.cum), q(x.rating_psi, 'pressure'), r.grp || '', x.maker || '', x.equip || '', x.partNo || '', x.serial || '', x.note || ''].concat(nested ? [s.in ? sName[s.in] || '' : ''] : [], hasJ ? [_inj(s) ? 'Injection string' : '', _inj(s) ? q(s.inject.set_psi, 'pressure') : null] : []));
                 });
             });
             return out;
         }
         var cols = [{ t: 'String' }, { t: 'No.', dp: 0 }, { t: 'Code' }, { t: 'Item' }, SZ('OD'), SZ('ID'), { t: 'Weight', u: wu, dp: 2 }, { t: 'Grade' }, { t: 'Connection' }, MD('Length'), { t: 'Length is' }, MD('Top MD'), MD('Bottom MD'), MD('Top TVD'),
-            { t: 'Joints', dp: 0 }, { t: 'Joints are' }, MD('Cumulative length'), { t: 'Rating', u: pu, dp: 0 }, { t: 'Group' }, { t: 'Maker' }, { t: 'Type or model' }, { t: 'Part number' }, { t: 'Serial number' }, { t: 'Note' }].concat(nested ? [{ t: 'Inside' }] : []);
+            { t: 'Joints', dp: 0 }, { t: 'Joints are' }, MD('Cumulative length'), { t: 'Rating', u: pu, dp: 0 }, { t: 'Group' }, { t: 'Maker' }, { t: 'Type or model' }, { t: 'Part number' }, { t: 'Serial number' }, { t: 'Note' }].concat(nested ? [{ t: 'Inside' }] : [], hasJ ? [{ t: 'String is' }, SET] : []);
         var casing = M.strings.filter(function (s) { return s.role === 'casing'; }).map(function (s) { var p = S.mainPipe(s), d = D.byString[s.id];
             return [s.name, _fin(p.od_in) ? F.sizeName(p.od_in) : '', q(p.od_in, 'lengthSmall'), q(p.id_in, 'lengthSmall'), q(p.wt_ppf, 'linearMass'), p.grade || '', p.conn || '', _fin(s.hole_in) ? F.sizeName(s.hole_in) : '', L(d.top), s.rows.length ? L(d.bot) : null, s.rows.length ? T(d.bot) : null, L(s.toc_ft)]; });
         if (M.openHole && S.openHoleShown(M)) casing.push(['Open hole', '', null, null, null, '', '', F.sizeName(M.openHole.dia_in), L(_try(function () { return S.openHoleTop(M); }, null)), L(M.openHole.td_ft), T(M.openHole.td_ft), null]);
@@ -176,13 +202,13 @@
         var lines = _arr(M.lines).map(function (l) {
             var p = _try(function () { return S.linePath(M, l.id); }, {}), m = _arr(pr.lines).filter(function (x) { return x.id === l.id; })[0] || {}, r = byId[l.toRow];
             return [l.name || KIND[l.kind] || 'Line', KIND[l.kind] || '', sName[l.sid] || '', l.side === 'R' ? 'Right' : 'Left', _fin(l.ch) ? l.ch : 1, r ? ((codes[l.toRow] ? codes[l.toRow] + ' ' : '') + r.name) : '', L(p.end_ft), L(p.len_ft), _arr(p.rows).length,
-                _arr(p.feed).map(function (id) { return codes[id] || (byId[id] || {}).name || ''; }).filter(Boolean).join(', '), _fin(m.cross) ? m.cross : null, _fin(m.mid) ? m.mid : null];
+                _arr(p.feed).map(function (id) { return codes[id] || (byId[id] || {}).name || ''; }).filter(Boolean).join(', '), _fin(m.cross) ? m.cross : null, _fin(m.mid) ? m.mid : null].concat(hasL ? [q(l.od_in, 'lengthSmall'), q(l.id_in, 'lengthSmall'), q(l.set_psi, 'pressure'), p.hung ? L(p.top_ft) : null] : []);
         });
         var perfs = _arr(M.perfs).slice().sort(function (a, b) { return a.top_ft - b.top_ft; }).map(function (p) { return [pn[p.id] || '', p.name || '', L(p.top_ft), L(p.bot_ft), L(p.bot_ft - p.top_ft), T(p.top_ft), T(p.bot_ft), _fin(p.spf) ? (mt ? p.spf / 0.3048 : p.spf) : null, _fin(p.phase) ? p.phase : null, { open: 'Open', squeezed: 'Squeezed', planned: 'Planned' }[p.status] || '']; });
         var R = (G.WTS_schem_lib && G.WTS_schem_lib.ROCKS) || {}, rock = function (k) { var e = Array.isArray(R) ? R.filter(function (x) { return x && x.key === k; })[0] : (Object.prototype.hasOwnProperty.call(R, k) ? R[k] : null); return (e && e.name) || k || ''; };
         return { tally: { name: 'Tally', cols: cols, rows: str('tubing').concat(str('casing')) },
             casing: { name: 'Casing', cols: [{ t: 'String' }, { t: 'Size' }, SZ('OD'), SZ('ID'), { t: 'Weight', u: wu, dp: 2 }, { t: 'Grade' }, { t: 'Connection' }, { t: 'Hole' }, MD('Top MD'), MD('Shoe MD'), MD('Shoe TVD'), MD('Cement top MD')], rows: casing },
-            lines: { name: 'Lines', cols: [{ t: 'Line' }, { t: 'Type' }, { t: 'On string' }, { t: 'Side' }, { t: 'Channels', dp: 0 }, { t: 'Ends at' }, MD('End MD'), MD('Length'), { t: 'Rows passed', dp: 0 }, { t: 'Feed-through not entered at' }, { t: 'Protectors across couplings', dp: 0 }, { t: 'Mid-joint protectors', dp: 0 }], rows: lines },
+            lines: { name: 'Lines', cols: [{ t: 'Line' }, { t: 'Type' }, { t: 'On string' }, { t: 'Side' }, { t: 'Channels', dp: 0 }, { t: 'Ends at' }, MD('End MD'), MD('Length'), { t: 'Rows passed', dp: 0 }, { t: 'Feed-through not entered at' }, { t: 'Protectors across couplings', dp: 0 }, { t: 'Mid-joint protectors', dp: 0 }].concat(hasL ? [SM('OD'), SM('ID'), SET, MD('Starts below the wellhead at MD')] : []), rows: lines },
             perfs: { name: 'Perforations', cols: [{ t: 'Interval' }, { t: 'Name' }, MD('Top MD'), MD('Bottom MD'), MD('Length'), MD('Top TVD'), MD('Bottom TVD'), { t: mt ? 'Shots per m' : 'Shots per ft', dp: 1 }, { t: 'Phasing', u: '\u00b0', dp: 0 }, { t: 'Status' }], rows: perfs },
             forms: { name: 'Formations', cols: [{ t: 'Formation' }, { t: 'Rock' }, MD('Top MD'), MD('Base MD'), MD('Top TVD')], rows: _arr(M.forms).map(function (f) { return [f.name || '', rock(f.rock), L(f.top_ft), L(f.bot_ft), T(f.top_ft)]; }) },
             survey: { name: 'Survey', cols: [MD('MD'), { t: 'Inclination', u: '\u00b0', dp: 2 }, { t: 'Azimuth', u: '\u00b0', dp: 2 }, MD('TVD'), MD('North'), MD('East')], rows: _arr(M.survey && M.survey.rows).map(function (r) {
@@ -214,13 +240,13 @@
         kv('Exported', o.date); kv('Unit system', F.metric() ? 'Metric' : 'Imperial');
         kv('Depth reference', M.ref.datum + (M.ref.name ? ' ' + M.ref.name : '')); len('Reference elevation', M.ref.elev_ft); len(M.ref.offshore ? 'Seabed level' : 'Ground level', M.ref.gl_ft); len('Water depth', M.ref.water_ft);
         len('Total depth MD', st.td); len('Deepest casing shoe MD', st.deepestShoe); if (!nested) len('Inner string bottom MD', st.stringBot);
-        else M.strings.forEach(function (s) { if (s.role === 'tubing' && s.rows.length) len('Bottom of ' + s.name + (s.in ? ', inside ' + (_string(M, s.in) || {}).name : '') + ', MD', D0.byString[s.id].bot); });
+        else M.strings.forEach(function (s) { if (s.role === 'tubing' && s.rows.length) len('Bottom of ' + s.name + (s.in ? ', ' + (_inj(s) ? 'injection string ' : '') + 'inside ' + (_string(M, s.in) || {}).name : '') + ', MD', D0.byString[s.id].bot); });
         _arr(M.plugs).forEach(function (p) { len('Plug: ' + (p.name || p.kind) + ', top MD', p.top_ft); });
         _arr(M.marks).forEach(function (p) { len('Reference depth: ' + (p.name || 'mark') + ' MD', p.md_ft); });
         if (_fin(st.wtAir_lb) && st.wtAir_lb > 0) { kv('Weight of the inner strings in air (screening)', F.dv(st.wtAir_lb, 'mass'), 0, F.lab('mass', 'lb')); if (lo.wt) kv('Rows left out of that weight (no weight entered)', lo.wt, 0); }
         if (_fin(st.capTbg_bbl)) { kv((nested ? 'Volume of the tubing bore' : 'Volume of the inner strings') + ' (screening)', F.dv(st.capTbg_bbl, 'volume'), 2, F.lab('volume', 'bbl')); if (lo.id) kv('Rows left out of that volume (no inside diameter entered)', lo.id, 0); }
         if (_fin(st.capAnn_bbl)) { kv('Annulus volume ' + (st.fit && st.fit.rowId ? 'above the packer' : 'down to the string bottom') + ' (screening)', F.dv(st.capAnn_bbl, 'volume'), 2, F.lab('volume', 'bbl')); if (lo.noOd) kv('Rows without an OD, counted as pipe there', lo.noOd, 0); }
-        if (st.minId && _fin(st.minId.in)) { kv('Smallest entered ID', F.dv(st.minId.in, 'lengthSmall'), F.metric() ? 1 : 3, F.lab('lengthSmall', 'in')); if (lo.noId) kv('Rows without an ID, not in that comparison', lo.noId, 0); }
+        if (st.minId && _fin(st.minId.in)) { var sm = smallestId(M, ctx, F); kv('Smallest entered ID' + (sm.lessThan ? ' (the bore can be less)' : ''), F.dv(st.minId.in, 'lengthSmall'), F.metric() ? 1 : 3, F.lab('lengthSmall', 'in')); if (sm.v2 !== null) kv('Smallest entered ID without the injection string', F.dv(sm.v2, 'lengthSmall'), F.metric() ? 1 : 3, F.lab('lengthSmall', 'in')); if (sm.note) info.push([sm.note]); if (lo.noId) kv('Rows without an ID, not in that comparison', lo.noId, 0); }
         if (nested) M.strings.forEach(function (s) {
             var t = s.in ? innerRows(M, s.id, ctx, { fmt: F }) : null;
             if (!t) return;
@@ -255,6 +281,19 @@
             if (/^[=+\-@\t\r]/.test(s)) s = "'" + s;
             return /[",;\r\n]/.test(s) ? '"' + s.replace(/"/g, '""') + '"' : s;
         }
+        // a line with a size or a setting (release 6.1) follows the strings, one row each: size, start, end, valve setting; other wells have the same file as before
+        var sized = _arr(M.lines).filter(_sized);
+        if (sized.length) {
+            var S = _S(), at = {}, has = t.cols.some(function (c) { return c.t === 'String is'; }), q = function (v, k) { return _fin(v) ? F.dv(v, k) : null; };
+            if (!has) { t.cols = t.cols.concat([{ t: 'String is' }, { t: 'Injection valve opens at', u: F.lab('pressure', 'psi'), dp: 0 }]); t.rows = t.rows.map(function (r) { return r.concat(['', null]); }); }
+            t.cols.forEach(function (c, i) { at[c.t] = i; });
+            sized.forEach(function (l) {
+                var p = _try(function () { return S.linePath(M, l.id); }, {}) || {}, r = t.cols.map(function () { return ''; }), put = function (k, v) { r[at[k]] = v; };
+                put('String', (_string(M, l.sid) || {}).name || ''); put('Item', l.name || 'Line'); put('Length', q(p.len_ft, 'length')); put('Top MD', q(p.top_ft, 'length')); put('Bottom MD', q(p.end_ft, 'length'));
+                put('OD', q(l.od_in, 'lengthSmall')); put('ID', q(l.id_in, 'lengthSmall')); put('String is', 'Line strapped outside'); put('Injection valve opens at', q(l.set_psi, 'pressure'));
+                t.rows.push(r);
+            });
+        }
         return [t.cols.map(function (c) { return cell(_head(c), c); }).join(sep)].concat(t.rows.map(function (r) { return r.map(function (v, j) { return cell(v, t.cols[j]); }).join(sep); })).join('\r\n') + '\r\n';
     }
 
@@ -278,7 +317,7 @@
         try { return (item ? nav.clipboard.write([item]) : makeBlob().then(function (b) { return nav.clipboard.write([new CI({ 'image/png': b })]); })).then(function () { return ok; }, no); } catch (e2) { return Promise.resolve(no()); }
     }
 
-    G.WTS_schem_io = Object.assign(G.WTS_schem_io || {}, { FORMAT: FORMAT, FILE_VERSION: FILE_VERSION, EXT: EXT, pdf: pdf, toFile: toFile, fromFile: fromFile, book: book, workbook: workbook, csv: csv, fileName: fileName, save: save, copyPicture: copyPicture, innerRows: innerRows, innerFit: innerFit, odName: odName });
+    G.WTS_schem_io = Object.assign(G.WTS_schem_io || {}, { FORMAT: FORMAT, FILE_VERSION: FILE_VERSION, EXT: EXT, pdf: pdf, toFile: toFile, fromFile: fromFile, book: book, workbook: workbook, csv: csv, fileName: fileName, save: save, copyPicture: copyPicture, injected: injected, smallestId: smallestId, innerRows: innerRows, innerFit: innerFit, odName: odName });
 })();
 
 // === SELF-TEST ===

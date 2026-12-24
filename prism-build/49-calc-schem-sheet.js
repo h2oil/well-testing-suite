@@ -256,13 +256,14 @@
         // with a string inside the tubing: the bottom and the bore are the tubing's, and the smallest ID names its string (plan section 19.10)
         var nested = M.strings.some(function (s) { return !!s.in; }), tubB = st.stringBot, minS = '';
         if (nested) { tubB = null; M.strings.forEach(function (s) { if (s.role === 'tubing' && !s.in && s.rows.length && (tubB === null || K.D.byString[s.id].bot > tubB)) tubB = K.D.byString[s.id].bot; if (st.minId && s.rows.some(function (r) { return r.id === st.minId.rowId; })) minS = ' (' + s.name + ')'; }); }
+        var sm = G.WTS_schem_io && typeof G.WTS_schem_io.smallestId === 'function' ? G.WTS_schem_io.smallestId(M, K.ctx, F) : { t: st.minId && _fin(st.minId.in) ? F.dia(st.minId.in) : '', t2: '', note: '' };
         out.push(_pairs('data', 'Well data', [
             ['Depth reference', M.ref.datum + (M.ref.name ? ' ' + M.ref.name : '')],
             ['Reference elevation', _fin(M.ref.elev_ft) ? F.len(M.ref.elev_ft) : 'not entered'],
             [M.ref.offshore ? 'Seabed level' : 'Ground level', _fin(M.ref.gl_ft) ? F.len(M.ref.gl_ft) : ''], ['Water depth', _fin(M.ref.water_ft) ? F.len(M.ref.water_ft) : ''],
             ['Total depth', dv(st.td)], ['Total depth, TVD', dt(st.td)], ['Plug-back depth', pb ? dv(pb.top_ft) : ''], ['Deepest casing shoe', dv(st.deepestShoe)], ['Deepest shoe, TVD', dt(st.deepestShoe)], [nested ? 'Tubing bottom' : 'Inner string bottom', dv(tubB)], [nested ? 'Tubing bottom, TVD' : 'Inner string bottom, TVD', dt(tubB)],
             ['Top perforation', open.length ? dv(Math.min.apply(null, open.map(function (p) { return p.top_ft; }))) : ''], ['Bottom perforation', open.length ? dv(Math.max.apply(null, open.map(function (p) { return p.bot_ft; }))) : ''],
-            ['Smallest entered ID' + (lo.noId ? ' (' + K.cnt(lo.noId) + ' blank)' : ''), (st.minId && _fin(st.minId.in)) ? F.dia(st.minId.in) + minS : ''], ['Largest inclination', _fin(inc) ? F.fmt(inc, 1, 1) + '\u00b0' : ''],
+            ['Smallest entered ID' + (lo.noId ? ' (' + K.cnt(lo.noId) + ' blank)' : ''), sm.t ? sm.t + minS : ''], ['Smallest ID without the injection string', sm.t2], ['Largest inclination', _fin(inc) ? F.fmt(inc, 1, 1) + '\u00b0' : ''],
             [nested ? 'Tubing bore volume \u2248' : 'String volume \u2248', part(K.q(st.capTbg_bbl, 'volume', 'bbl'), lo.id)], ['Annulus volume \u2248' + (lo.noOd ? ' (' + K.cnt(lo.noOd) + ' OD blank)' : ''), K.q(st.capAnn_bbl, 'volume', 'bbl')], [nested ? 'All strings in air \u2248' : 'String weight in air \u2248', st.wtAir_lb > 0 ? part(K.q(st.wtAir_lb, 'mass', 'lb', 0), lo.wt) : '']
         ]));
         var tubing = M.strings.filter(function (s) { return s.role === 'tubing' && s.rows.length; }), casing = M.strings.filter(function (s) { return s.role === 'casing' && s.rows.length; });
@@ -272,11 +273,12 @@
             out.push(_table('inside-' + s.id, t.title, [{ t: 'Item', flex: true, min: 150 }, { t: 'Value', flex: true, min: 150 }], t.rows.map(function (r) { return { c: [r.k, r.t] }; }).concat([{ c: [t.notes[t.notes.length - 1], ''] }])));
         });
         if (P.rows) tubing.forEach(function (s) {
+            var dia = s.inject ? function (v) { return _fin(v) ? F.fmt(F.dv(v, 'lengthSmall'), 0, 3) : ''; } : K.dia;      // a small line needs three decimals in mm
             var rows = S.tally(M, s.id, { joints: false }).map(function (r) {
                 var x = K.row(r.id) || {}, pipe = K.pipe(x, s), more = [_fin(x.rating_psi) ? K.q(x.rating_psi, 'pressure', 'psi', 0) : '', _fin(x.sealBore_in) ? 'seal bore ' + F.dia(x.sealBore_in) : '', x.state || '', x.note || ''].filter(Boolean).join(' \u00b7 ');
-                return { c: [String(r.n), pipe ? '' : (K.codes[r.id] || ''), r.name, pipe ? K.spec(x) : [x.grade, x.conn, x.material].filter(Boolean).join(' '), pipe ? (r.jointsText || '') : '', K.dia(r.od), K.dia(r.id_in), (r.lenNom ? '\u2248 ' : '') + K.d(r.len), K.d(r.top), K.d(r.bot), K.tvd(r.top)], sub: more };
+                return { c: [String(r.n), pipe ? '' : (K.codes[r.id] || ''), r.name, pipe ? K.spec(x) : [x.grade, x.conn, x.material].filter(Boolean).join(' '), pipe ? (r.jointsText || '') : '', dia(r.od), dia(r.id_in), (r.lenNom ? '\u2248 ' : '') + K.d(r.len), K.d(r.top), K.d(r.bot), K.tvd(r.top)], sub: more };
             });
-            out.push(_table('tally-' + s.id, 'String tally \u2014 ' + s.name + (s.in ? ', inside ' + (M.strings.filter(function (h) { return h.id === s.in; })[0] || {}).name : ''), [{ t: 'No.', al: 'r' }, { t: 'Code' }, { t: 'Item', flex: true, min: 105 }, { t: 'Specification', drop: 2, max: 210 }, { t: 'Joints', al: 'r', drop: 1 },
+            out.push(_table('tally-' + s.id, 'String tally \u2014 ' + s.name + (s.in ? ', ' + (s.inject && !/injection string/i.test(s.name) ? 'injection string ' : '') + 'inside ' + (M.strings.filter(function (h) { return h.id === s.in; })[0] || {}).name : ''), [{ t: 'No.', al: 'r' }, { t: 'Code' }, { t: 'Item', flex: true, min: 105 }, { t: 'Specification', drop: 2, max: 210 }, { t: 'Joints', al: 'r', drop: 1 },
                 { t: 'OD', u: su, al: 'r', keep: true }, { t: 'ID', u: su, al: 'r', keep: true }, { t: 'Length', u: lu, al: 'r' }, { t: 'Top MD', u: lu, al: 'r' }, { t: 'Bottom MD', u: lu, al: 'r' }, { t: 'Top TVD', u: lu, al: 'r', drop: 3, as: 'TVD' }], rows));
         });
         var hole = M.openHole && S.openHoleShown(M);
@@ -294,7 +296,9 @@
             var pr = _try(function () { return S.protectors(M); }, null), lr = M.lines.map(function (l) {
                 var p = _try(function () { return S.linePath(M, l.id); }, null) || {}, mine = pr ? _arr(pr.lines).filter(function (x) { return x.id === l.id; })[0] : null, s = M.strings.filter(function (x) { return x.id === l.sid; })[0];
                 var feed = _arr(p.rows).map(function (id) { var r = K.row(id); if (!r) return ''; var miss = _arr(p.feed).indexOf(id) !== -1; return (miss || r.pen) ? (K.codes[id] || r.name) + ': ' + (r.pen ? r.pen : 'not entered') : ''; }).filter(Boolean);
-                return { c: [l.name || LINE_KIND[l.kind] || 'Line', LINE_KIND[l.kind] || '', s ? s.name : '', l.side === 'R' ? 'Right' : 'Left', K.rowName(l.toRow) || DASH, K.d(p.len_ft), feed.join(', ') || 'none passed', mine ? K.cnt((mine.cross || 0) + (mine.mid || 0)) : '', K.cnt(l.ch || 1)] };
+                // size and valve setting of the line (release 6.1), and where a line on a hung string starts
+                var more = typeof S.sizeText !== 'function' ? '' : [S.sizeText(l, F), S.sizeText(l, F) && p.hung && typeof S.hungText === 'function' ? S.hungText(M, p, F) : ''].filter(Boolean).join('; ');
+                return { sub: more, c: [l.name || LINE_KIND[l.kind] || 'Line', LINE_KIND[l.kind] || '', s ? s.name : '', l.side === 'R' ? 'Right' : 'Left', K.rowName(l.toRow) || DASH, K.d(p.len_ft), feed.join(', ') || 'none passed', mine ? K.cnt((mine.cross || 0) + (mine.mid || 0)) : '', K.cnt(l.ch || 1)] };
             });
             if (pr && pr.total > 0) lr.push({ b: true, c: ['Protectors in all', '', '', '', '', '', '', K.cnt(pr.total), ''], sub: K.cnt(pr.cross) + ' across couplings, ' + K.cnt(pr.mid) + ' at mid-joint (counted once where lines share one; a screening count)' });
             out.push(_table('lines', 'Lines and cables', [{ t: 'Line', flex: true, min: 80 }, { t: 'Type', drop: 2 }, { t: 'On string', drop: 1 }, { t: 'Side' }, { t: 'Ends at', max: 130 }, { t: 'Length', u: lu, al: 'r' }, { t: 'Feed-through', max: 120, drop: 4, as: 'feed-through' }, { t: 'Protectors', al: 'r' }, { t: 'Channels', al: 'r', drop: 3, as: 'channels' }], lr));
@@ -325,6 +329,7 @@
         var ignT = ig ? ' ' + ignText(ig, K.cnt) : '';
         if (P.notes) {
             var nl = _arr(M.doc.notes).map(function (t, i) { return { t: t, n: String(i + 1) + '.' }; });
+            if (sm.note) nl.push({ t: sm.note });
             if (nominal) nl.push({ t: nominal === 1 ? 'One tool length is a placeholder until the real length is entered; the depths below it follow it.' : K.cnt(nominal) + ' tool lengths are placeholders (marked \u2248) until the real lengths are entered; the depths below them follow them.' });
             if (path && path.kind === 'mc') {
                 var src = { typed: 'typed in', pasted: 'pasted', wellperf: 'taken from the Well Performance model' }[M.survey && M.survey.source] || 'entered';
