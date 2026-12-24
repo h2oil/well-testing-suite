@@ -811,7 +811,19 @@
         var rs = _rheoSel(), mu = _num('wk_mu'); if (!_fin(mu)) mu = 2;
         var fg = _num('wk_fg'), stvd = _num('wk_stvd'), sfg = _num('wk_sfg');
         if (rec && (rec.bad || !DK.pulled || DK.pulled.hash !== rec.hash)) refuse.push(rec.bad ? 'What was taken from Well Performance cannot be read: ' + DK_AGAIN : 'The path was taken from Well Performance and is not kept: ' + DK_AGAIN);
-        else if (rec) { pulled = DK.pulled; path = pulled.input.path; if (pulled.input.inj && pulled.input.inj.kind !== 'none') inj = pulled.input.inj; tvd = path.tvd_ft; }
+        else if (rec) {
+            // 6.2: the taken path has its own sizes and depths. What is typed over them afterwards is refused, never left aside; the pressures and the density are inputs.
+            // The take empties the three size fields, so any value there is typed. "Separate line" is used; the other injection paths have no sizes but those of the lists above
+            var ed = [], off = function (id, w) { var v = _num(id); return !(_fin(v) && Math.abs(v - w) <= 0.02); };
+            if (kind !== rec.kind) ed.push('the blowout path');
+            if (off('wk_dk_md', rec.md)) ed.push('the path MD');
+            if (off('wk_dk_tvd', rec.tvd)) ed.push('the path TVD');
+            [['wk_dk_d2', 'the path ID'], ['wk_dk_d1', 'the tubing OD'], ['wk_dk_injd', 'the injection pipe ID']].forEach(function (z) { if (_str(z[0]).trim() !== '') ed.push(z[1]); });
+            if (ik !== rec.inj && ik !== 'none') ed.push('the injection path');
+            if (ed.length) refuse.push('The path taken from Well Performance has its own sizes and depths, and ' + ed.join(', ') + (ed.length > 1 ? ' were' : ' was') + ' changed after the take: ' + DK_AGAIN);
+            pulled = DK.pulled; path = pulled.input.path; tvd = path.tvd_ft;
+            inj = ik === rec.inj && pulled.input.inj ? pulled.input.inj : { kind: 'none' };
+        }
         return { input: { path: path, p_res_psig: pres, p_exit_psig: pexit, kill_ppg: ppg, rheo: rs.spec || { model: 'newtonian', mu_cp: mu }, inj: inj,
                  pump: { curve: _curve(), hhpMax: _fin(_num('wk_dk_hhp')) ? _num('wk_dk_hhp') : null },
                  frac: { fg_ppg: _fin(fg) ? fg : null, tvd_ft: tvd, shoe: (_fin(stvd) && stvd > 0 && _fin(sfg)) ? { tvd_ft: stvd, sfg_ppg: sfg } : null },
@@ -942,6 +954,10 @@
         var U = G.WTS_units, set = function (id, v) { var e = _byId(id); if (!e || !_fin(v)) return; var ap = U && U.applyCanonical ? U.applyCanonical(e, v) : null; if (ap === null) e.value = String(Math.round(v * 1000) / 1000); };
         set('wk_dk_pres', r.input.p_res_psig); set('wk_dk_pexit', 0); set('wk_dk_md', r.input.path.md_ft); set('wk_dk_tvd', r.input.path.tvd_ft);
         var pe = _byId('wk_dk_path'); if (pe) pe.value = kind;
+        // the injection of the hand-off; the size fields are emptied, because the path has several sizes (6.2)
+        var ie = _byId('wk_dk_inj'); if (ie) ie.value = r.input.inj && r.input.inj.kind === 'pipe' ? 'pipe' : 'none';
+        ['wk_dk_d2', 'wk_dk_d1', 'wk_dk_injd'].forEach(function (id) { var e = _byId(id); if (e) e.value = ''; });
+        if (!_fin(r.input.p_res_psig)) staleNote += _warn('The well model has no reservoir pressure: the one on this card is used. Check it.');
         _dkKeep({ v: 1, key: r.pathKey, label: lb, md: ip.md_ft, tvd: ip.tvd_ft, pres: _fin(r.input.p_res_psig) ? r.input.p_res_psig : null, kind: kind, inj: r.input.inj && r.input.inj.kind === 'pipe' ? 'pipe' : 'none', hash: h });
         say(_ok('Path taken from Well Performance: ' + _esc(r.label || r.pathKey) + ' (' + r.input.path.segments.length + ' segments, friction on MD, gravity on TVD); reservoir pressure ' + _u(r.input.p_res_psig, 'pressure', 0, 'psi') + ' (p̄r − 14.696), exit 0.') +
             staleNote + (r.warnings || []).map(function (w) { return _warn(_esc(w.msg)); }).join('') + (r.wcdRate ? _row('Worst-case discharge base rate on this path', _fmt(r.wcdRate.q, 0) + ' ' + _esc(r.wcdRate.unit || '')) : ''));

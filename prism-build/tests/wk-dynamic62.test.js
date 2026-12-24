@@ -2,6 +2,7 @@
 //
 //   WD1  6.1  a path taken from Well Performance and lost with the page: no kill rate until it is taken again or the manual conduit is chosen (6.1 read 231 gpm for
 //             601 and for 3,111); the record is read strictly; a save of 6.1 is as in 6.1; the frozen 6.1 page on a save of 6.2
+//   WD2  6.2  values typed after the take: kind, MD, TVD, sizes and injection path are refused, "Separate line" and the pressures are used; a unit switch is no change
 'use strict';
 const fs = require('fs'), path = require('path');
 const F = require('./_v62-shapes.js');
@@ -55,5 +56,29 @@ module.exports = [
     const n = o.reload(NOW); open(n); assert.strictEqual(n.el('wk_dk_src').value, good); noRate(n, assert, LOST, 'back in 6.2');
     // taken and saved by 6.1: no record, the numbers of 6.1
     const p = ctx.loadApp(THEN); start(p); take(p, 'annulus'); open(p); const was = gpm(p); save(p); const q = p.reload(NOW); open(q); assert.strictEqual(q.el('wk_dk_src').value, ''); assert.strictEqual(gpm(q), was, 'cannot be recognised: as in 6.1');
+  } },
+  { name: 'WD2 what is typed over a taken path is refused, not left aside; "Separate line" and the pressures are used; a unit switch is no change', wp: WP, run(app, assert) {
+    const CH = (t) => new RegExp('has its own sizes and depths, and .*' + t + '.* changed after the take: take it again, or use the manual conduit'), val = (id) => app.el(id).value;
+    start(app); set(app, 'wk_dk_d2', 4); set(app, 'wk_dk_d1', 2); set(app, 'wk_dk_injd', 1.5);
+    [['tubing', K.tubingPath, 'pipe', 'none'], ['annulus', K.annulusPath, 'annulus', 'pipe']].forEach(([key, want, kind, inj]) => {
+      take(app, key); near(assert, gpm(app), want, 1, key); assert.deepStrictEqual(['wk_dk_d2', 'wk_dk_d1', 'wk_dk_injd', 'wk_dk_path', 'wk_dk_inj'].map(val), ['', '', '', kind, inj], key + ': what the take writes');
+      const g = gpm(app), other = kind === 'pipe' ? 'annulus' : 'pipe';
+      [['wk_dk_tvd', 4000, 8000, 'the path TVD'], ['wk_dk_tvd', 8000.03, 8000, 'the path TVD'], ['wk_dk_tvd', '', 8000, 'the path TVD'], ['wk_dk_md', 7999.97, 8000, 'the path MD'], ['wk_dk_md', '', 8000, 'the path MD'], ['wk_dk_d2', 4, '', 'the path ID'],
+        ['wk_dk_d1', 2.875, '', 'the tubing OD'], ['wk_dk_injd', 1.5, '', 'the injection pipe ID'], ['wk_dk_path', other, kind, 'the blowout path'], ['wk_dk_inj', 'annulus', inj, 'the injection path']].forEach(([id, v, back, name]) => {
+        set(app, id, v); noRate(app, assert, CH(name), key + ' ' + id + ' = ' + v); set(app, id, back); assert.strictEqual(gpm(app), g, key + ' ' + id + ' put back'); });
+      ['wk_dk_tvd', 'wk_dk_md'].forEach((id) => { set(app, id, 8000.01); assert.strictEqual(gpm(app), g, id + ' within 0.02 ft'); set(app, id, 8000); });
+      set(app, 'wk_dk_tvd', 4000); set(app, 'wk_dk_d2', 4); noRate(app, assert, CH('the path TVD, the path ID were'), 'both named'); set(app, 'wk_dk_tvd', 8000); set(app, 'wk_dk_d2', '');
+      // inputs are inputs
+      set(app, 'wk_dk_pres', 5400); assert.ok(gpm(app) > g + 10, 'a higher reservoir pressure needs more'); set(app, 'wk_dk_pres', 5200); set(app, 'wk_dk_pexit', 100); assert.ok(gpm(app) < g - 10, 'an exit pressure helps'); set(app, 'wk_dk_pexit', 0); assert.strictEqual(gpm(app), g);
+      // a unit switch and back
+      const U = app.win.WTS_units; U.setSystem('metric'); app.flush(20); app.win.calcWellKill(); assert.strictEqual(D(app).result.ok, true, res(app)); near(assert, gpm(app), g, 1e-6, key + ' in Metric'); set(app, 'wk_dk_tvd', key === 'tubing' ? 2438.41 : 2438.42); noRate(app, assert, CH('the path TVD'), 'typed in Metric, 0.03 ft off');
+      U.setSystem('imperial'); app.flush(20); set(app, 'wk_dk_tvd', 8000); near(assert, gpm(app), g, 1e-6, key + ' back');
+      const pump = () => D(app).result.atMin.pPump;
+      if (key === 'annulus') {      // the injection: down the taken tubing, or a line of its own
+        assert.ok(pump() > 1000 && D(app).input.inj.segments.length === 2, 'down the tubing of the well model'); set(app, 'wk_dk_inj', 'none'); assert.strictEqual(pump(), null); assert.strictEqual(gpm(app), g); assert.ok(!/Pump pressure at/.test(res(app))); set(app, 'wk_dk_inj', 'pipe');
+      } else { assert.strictEqual(pump(), null, 'nothing is pumped down the pipe that blows out'); set(app, 'wk_dk_inj', 'pipe'); noRate(app, assert, CH('the injection path'), 'down the tubing that blows out'); set(app, 'wk_dk_inj', 'none'); }
+    });
+    // taken in Metric
+    app.win.WTS_units.setSystem('metric'); app.flush(20); take(app, 'tubing'); near(assert, gpm(app), K.tubingPath, 1, 'taken in Metric');
   } },
 ];
