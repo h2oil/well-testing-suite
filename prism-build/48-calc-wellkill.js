@@ -765,6 +765,8 @@
     // cannot be read gives no result either. The schematic is only read
     var NOT_USED = 'not used: the sections from the schematic are used', EXAMPLE = [['pres', 'wk_pres', 5400, 'Reservoir pressure'], ['fg', 'wk_fg', 15, 'Fracture gradient'], ['wf', 'wk_wf', 1.9, 'Well fluid density']];
     var WKP = { ask: null, said: '' };        // the open questions of a take, the last message and what the box shows
+    // what the labels of five Dynamic Kill fields say about a blank field; and what they say instead while a path of Well Performance or the sections of the schematic are in use
+    var DK_BLANK = { wk_dk_d2: 'blank = casing below packer (annulus) or tubing (pipe)', wk_dk_d1: 'blank = tubing', wk_dk_md: 'blank = path TVD', wk_dk_tvd: 'blank = top perforation TVD', wk_dk_injd: 'blank = tubing ID' }, DK_HERE = 'enter it here', DK_TAKEN = 'from Well Performance';
     function _in3(v) { return _metric() ? _u(v, 'lengthSmall', 3, 'in', 1) : _fixed(v, 3) + ' in'; }
     function _ft2(v) { return _u(v, 'length', 2, 'ft', 2); }
     function _pathRec() {
@@ -804,8 +806,17 @@
     // the results box of the sections: where they come from, what was read for the empty fields, what is assumed
     function _pathBox(rec) {
         var p = rec.path, now = _pathNow(rec), h = '';
-        (now.same ? now.said : rec.said).forEach(function (t) { h += _warn(_esc(t)); });
-        if (!now.same) { h += _warn('The well schematic was changed since the sections were taken. These numbers are those of the take: take the sections again.'); if (now.why) h += _warn('Taken now they are refused: ' + _esc(now.why)); }
+        if (!now.same) {
+            // what was said at the take cannot be said again from another drawing: it keeps the units it was written in, and that is said
+            var far = rec.said.some(function (t) { return (_metric() ? /\d (?:ft|in|bbl)\b/ : /\d (?:mm|m\u00b3|m)(?![\w\u00b3])/).test(t); });
+            h += _warn('The well schematic was changed since the sections were taken. These numbers are those of the take: take the sections again.' + (far ? ' The remarks of the take below are in ' + (_metric() ? 'feet and inches' : 'metres') + '.' : ''));
+            if (now.why) h += _warn('Taken now they are refused: ' + _esc(now.why));
+        }
+        (now.same ? now.said : rec.said).forEach(function (t) {
+            // these results stand only when a PBTD was typed
+            if (p.pbtd === null && /^The schematic has no plug-back depth/.test(t)) t = 'The schematic has no plug-back depth: the PBTD of ' + _ft2(_num('wk_pbtd')) + ' is the one typed on this page.';
+            h += _warn(_esc(t));
+        });
         _examples(rec).forEach(function (x) { h += _warn(_esc(x.text)) + '<div class="btn-row rp-skip" style="margin:4px 0 8px"><button type="button" class="btn btn-secondary" data-wk-own="' + x.key + '">This is the value of this well</button></div>'; });
         return '<div class="rbox"><div class="rbox-title">Sections from the Well Schematic</div>' + _row('Source', 'Well schematic "' + _esc(rec.name) + '", tools counted as pipe') +
             _row('Packer MD (from the schematic)', _ft2(p.packer.md)) + _row('Packer TVD (from the schematic)', _ft2(p.packer.tvd)) + _row('Top perforation TVD (from the schematic)', _ft2(p.topTvd)) +
@@ -819,8 +830,14 @@
             var e = _byId(z[0]); if (!e) return;
             if (rec) e.setAttribute('placeholder', _fmt(_cv(z[1], 'length', 'imperial', sys), 2) + ' from the schematic'); else e.removeAttribute('placeholder');
         });
-        // Dynamic Kill takes no size and no depth from above while the sections are in use (6.7)
-        ['wk_dk_d2', 'wk_dk_d1', 'wk_dk_md', 'wk_dk_tvd', 'wk_dk_injd'].forEach(function (id) { var e = _byId(id); if (e) e.setAttribute('placeholder', st.on ? 'enter it here' : 'blank = from above'); });
+        // Dynamic Kill takes no size and no depth from above while the sections are in use (6.7), or a path of Well Performance (6.2): the five fields do not promise it
+        var says = _str('wk_dk_src') ? DK_TAKEN : st.on ? DK_HERE : null;
+        for (var id in DK_BLANK) {
+            var e = _byId(id), l = (typeof document !== 'undefined' && document.querySelector) ? document.querySelector('label[for="' + id + '"]') : null, t = l ? String(l.textContent || '') : '', want = says || DK_BLANK[id];
+            if (e) e.setAttribute('placeholder', says || 'blank = from above');
+            var is = [DK_BLANK[id], DK_HERE, DK_TAKEN].filter(function (x) { return t.indexOf(x) !== -1; })[0];
+            if (is && is !== want) l.textContent = t.replace(is, want);
+        }
         if (!box) return;
         if (WKP.ask) h += _askHtml(WKP.ask.asks);
         else if (WKP.said) h += WKP.said;
@@ -866,10 +883,15 @@
         G.calcWellKill();
     }
     function _pathClear() {
-        var rec = _pathRec(), back = [], tub = _tub(_str('wk_tub')), cas = _tub(_str('wk_cas'));
-        if (rec && !rec.bad) [['wk_pmd', rec.path.packer.md, 'packer MD'], ['wk_ptvd', rec.path.packer.tvd, 'packer TVD'], ['wk_tvd', rec.path.topTvd, 'top perforation TVD']].forEach(function (z) { if (_str(z[0]).trim() === '') { _put(z[0], z[1]); back.push(z[2] + ' ' + _ft2(z[1])); } });
+        var rec = _pathRec(), back = [], left = [], tub = _tub(_str('wk_tub')), cas = _tub(_str('wk_cas'));
+        // a true vertical depth is put back only beside its own measured depth: next to another one that was typed it would be that of another place
+        if (rec && !rec.bad) [['wk_pmd', rec.path.packer.md, 'packer MD'], ['wk_ptvd', rec.path.packer.tvd, 'packer TVD', 'wk_pmd', rec.path.packer.md], ['wk_tvd', rec.path.topTvd, 'top perforation TVD', 'wk_tmd', rec.path.perfs.top]].forEach(function (z) {
+            if (_str(z[0]).trim() !== '') return;
+            if (z[3] && !(Math.abs(_num(z[3]) - z[4]) <= PATH_FIT)) { left.push(z[2]); return; }
+            _put(z[0], z[1]); back.push(z[2] + ' ' + _ft2(z[1]));
+        });
         _keepPath(null);
-        WKP.ask = null; WKP.said = '<div style="font-size:12px;color:var(--text2);margin-top:8px">The sections from the schematic were cleared' + (back.length ? '. Put back as values: ' + back.join(', ') : '') + '. From now on one size is used down to the end of the tubing, ' + _esc(tub ? tub.label : 'none selected') +
+        WKP.ask = null; WKP.said = '<div style="font-size:12px;color:var(--text2);margin-top:8px">The sections from the schematic were cleared' + (back.length ? '. Put back as values: ' + back.join(', ') : '') + (left.length ? '. Enter the ' + left.join(' and the ') + ': the MD typed is not the one of the schematic' : '') + '. From now on one size is used down to the end of the tubing, ' + _esc(tub ? tub.label : 'none selected') +
             ', and one below it, ' + _esc(cas ? cas.label : 'none selected') + '.</div>';
         G.calcWellKill();
     }

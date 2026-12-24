@@ -6,7 +6,9 @@
 //   fromTake(T, M, o) turns what WTS_schem_take.path read (T) and the schematic model (M) into the sections that a bullhead fills: tubing to the packer, tailpipe,
 //   casing to the plug-back depth, with one bore each, and the true vertical depths. It asks what the drawing leaves open, refuses what the page cannot work out,
 //   and never fills in a value. Pure: T and M are read, never changed; no DOM, no storage. Field units (MD and TVD in ft, bores in inches).
-//   M is needed because T holds only what shuts the bore, not what is open in the wall of the pipe, and cannot tell "no survey" from "a survey that could not be used".
+//   M is needed because T holds only a part of what shuts the bore and not what is open in the wall of the pipe, and cannot tell "no survey" from "a survey that could not be used".
+//   What shuts the way down, the end of the string or the well above the bottom perforation is refused with its name and depth: solid items of a string, closed valves, and the plugs
+//   of the well list (above the end of the string too: they stand in the whole well). A plug below the perforations is where the hole ends: asked, and it takes the place of the PBTD.
 //
 // INTERFACE
 //   fromTake(T, M, {flow, packer:<md> | null, confirmed:[key …], fmt})
@@ -20,12 +22,15 @@
 (function () {
     'use strict';
     var G = (typeof window !== 'undefined') ? window : globalThis;
-    var EPS = 1e-6, FIT = 0.02, CAP = 6000;
+    // a record: at most CAP bytes, and LIST answers and LIST remarks (the page reads no more). KEEP answers and ROOM bytes stay free for the values that are confirmed later on the page
+    var EPS = 1e-6, FIT = 0.02, CAP = 6000, ROOM = 40, LIST = 60, KEEP = 3;
 
     // openings in the wall of a pipe, by drawing symbol: open or closed by the state of the row | always open | with a gas-lift valve
     var GATE = { sleeve: 1, icv: 1, circsub: 1, fracsleeve: 1, toevalve: 1, dvtool: 1 }, HOLES = { perfpup: 1, screen: 1, screen_mesh: 1, slotted: 1, icd: 1, esp_intake: 1, gasanchor: 1 };
     // valves in the bore (the list of 49-calc-schem-take.js), and what closes the end of a string, or its bore where it stands in it
-    var VALVES = { sssv: 1, sssv_wr: 1, injv: 1, tester: 1, lubricator: 1, sstt: 1, shearout: 1 }, CLOSED_END = { bullplug: 1, tcpgun: 1, firinghead: 1, esp_sensor: 1, esp_motor: 1, bridgeplug: 1, retainer: 1, fish: 1 };
+    var VALVES = { sssv: 1, sssv_wr: 1, injv: 1, tester: 1, lubricator: 1, sstt: 1, shearout: 1 }, CLOSED_END = { bullplug: 1, tcpgun: 1, firinghead: 1, esp_sensor: 1, esp_motor: 1, bridgeplug: 1, retainer: 1, fish: 1, whipstock: 1 };
+    // items that are drawn as a packer and are none, by their catalogue key: the inflatable bridge plug shuts the bore, the hang-off packer seals in the tubing around it
+    var SOLID = { ibp: 1 }, NOT_PACKER = { ibp: 1, hangpack: 1 };
     var PUMPS = { esp_pump: 1, rodpump: 1, pcp: 1, jetpump: 1, plunger: 1 }, PLUG_NAMES = { bridge: 'Bridge plug', cement: 'Cement plug', retainer: 'Cement retainer', sand: 'Sand plug', fish: 'Lost tool' };
 
     function _fin(v) { return typeof v === 'number' && isFinite(v); }
@@ -39,8 +44,12 @@
     function _capOf(id) { return G.WTS_tubulars.capacity(id); }
     function _hash(s) { var R = G.WTS_runSnap; return R && typeof R.sha256 === 'function' ? String(R.sha256(s)).slice(0, 16) : ''; }
     function _sym(S, r, role) { var I = S.kindInfo(r.kind, role); return I.sym || String(r.kind || '').toLowerCase(); }
+    function _name(S, r, role) { return _text(r.name) || S.kindInfo(r.kind, role).name; }
+    function _closes(S, r, role) { return SOLID[r.kind] === 1 || CLOSED_END[_sym(S, r, role)] === 1; }
 
-    function ports(M, F, fmt) {      // eslint-disable-line no-unused-vars
+    function ports(M, F, fmt) { return _ports(M, F).map(function (p) { return { md: p.md, name: p.name, kind: p.kind, sid: p.sid, state: p.state }; }); }      // eslint-disable-line no-unused-vars
+    // the same with the depth where the item ends (to)
+    function _ports(M, F) {
         var S = G.WTS_schem, on = {}, out = [], D;
         if (!S || typeof S.depths !== 'function' || !_isObj(M) || !Array.isArray(M.strings) || !F || !F.ok) return out;
         F.runs.forEach(function (r) { on[r.sid] = 1; });
@@ -54,7 +63,7 @@
                 else if (y === 'glm') { if (r.state === 'dummy') return; st = 'live'; }
                 else if (y === 'spm') { if (r.state === 'dummy') return; st = r.state === 'live' ? 'live' : null; }
                 else return;
-                out.push({ md: D.byString[s.id].rows[i].top, name: _text(r.name) || S.kindInfo(r.kind, s.role).name, kind: r.kind, sid: s.id, state: st });
+                out.push({ md: D.byString[s.id].rows[i].top, name: _name(S, r, s.role), kind: r.kind, sid: s.id, state: st, to: D.byString[s.id].rows[i].bot });
             });
         });
         return out.sort(function (a, b) { return a.md - b.md; });
@@ -98,14 +107,17 @@
         }
 
         // ── the packer, the perforations and the end of the string ──
-        var packers = T.packers.filter(function (p) { return p.set; }), pk = null, perfs = T.perfs, runs = S.flowRuns(M, { flow: T.flow, fmt: o.fmt }), D = S.depths(M, null), byId = {};
+        var pk = null, perfs = T.perfs, runs = S.flowRuns(M, { flow: T.flow, fmt: o.fmt }), D = S.depths(M, null), byId = {}, on = {}, tail = null, none = [];
         if (!runs.ok) return _no(runs.code, runs.text);
         M.strings.forEach(function (s) { byId[s.id] = s; });
+        // the strings that hold the flow, and the one that ends deepest
+        runs.runs.forEach(function (r) { on[r.sid] = 1; if (!tail || r.to > tail.to) tail = r; });
+        M.strings.forEach(function (s) { if (on[s.id]) s.rows.forEach(function (r, i) { if (NOT_PACKER[r.kind] === 1) none.push(D.byString[s.id].rows[i].top); }); });
+        var packers = T.packers.filter(function (p) { return p.set && !none.some(function (z) { return Math.abs(z - p.md) <= EPS; }); });
         if (!packers.length) return _no('NO_PACKER', 'No set packer on the tubing: this page bullheads below a packer.');
         if (!perfs.length) return _no('NO_PERFS', 'The schematic has no open perforations: there is no depth to displace the fluid to.');
         var top = Math.min.apply(null, perfs.map(function (p) { return p.top; })), bot = Math.max.apply(null, perfs.map(function (p) { return p.bot; }));
-        // the strings that hold the flow (the string inside when the flow goes through it), the pipe rows from 0 to the end of the way down, and that end
-        var on = {}, tail = null; runs.runs.forEach(function (r) { on[r.sid] = 1; if (!tail || r.to > tail.to) tail = r; });
+        // the string inside when the flow goes through it, the pipe rows from 0 to the end of the way down, and that end
         var flowIn = through ? M.strings.filter(function (s) { return s['in'] && on[s['in']] && !s.inject && s.rows.length; }) : [];
         var pipe = (through ? W.rows : T.tubing).map(function (g) {
             var mid = 0.5 * (g.from + g.to), n = through ? _at(T.inner, mid) : null, t = _at(T.tubing, mid);
@@ -114,7 +126,7 @@
         pipe.forEach(function (g, i) { if (i) g.from = pipe[i - 1].to; });      // end to end: the reader lets a gap of 0.01 ft pass
         var end = pipe[pipe.length - 1].to;
         var ends = [byId[tail.sid]].concat(flowIn), shut = null;
-        ends.forEach(function (s) { var r = s.rows[s.rows.length - 1]; if (!shut && CLOSED_END[_sym(S, r, s.role)]) shut = { name: _text(r.name), md: D.byString[s.id].rows[s.rows.length - 1].top, s: s }; });
+        ends.forEach(function (s) { var r = s.rows[s.rows.length - 1]; if (!shut && _closes(S, r, s.role)) shut = { name: _name(S, r, s.role), md: D.byString[s.id].rows[s.rows.length - 1].top, s: s }; });
         if (shut) return _no('END', place(shut) + ' closes the end of ' + _text(shut.s.name) + ': no fluid leaves there.');
         if (packers.length > 1) {
             pk = packers.filter(function (p) { return _fin(o.packer) && Math.abs(p.md - o.packer) <= FIT; })[0];
@@ -124,21 +136,40 @@
         // ── what shuts the way, and what is open on it ──
         var shuts = T.closed.filter(function (p) { return !p.inner || through; });
         if (shuts.length) return _no('CLOSED', place(shuts[0]) + (shuts.length > 1 ? ' and ' + (shuts.length - 1) + ' more shut' : ' shuts') + ' the bore: the fluid is not pumped past it.');
-        var cas = T.casing, inCasing = function (p) { var g = _at(cas, p.md + EPS), s = byId[p.sid]; return s.role === 'casing' && p.md > end - EPS && p.md < top - EPS && g && g.name === _text(s.name); };
-        // valves in the bore whose state is not entered and that are drawn closed; what closes the bore though it is no plug of the nipples; pumps; a downhole choke
+        var cas = T.casing, pb = _fin(T.pbtd) ? T.pbtd : null, last = pb !== null ? pb : cas.reduce(function (a, g) { return Math.max(a, g.to); }, bot), stops = [];
+        // the first depth between lo and hi where the fluid meets this item of a casing string (its string is the innermost casing there), else null
+        function meets(p, lo, hi) {
+            var a = Math.max(p.md, lo), b = Math.min(Math.max(p.to, p.md + 0.001), hi), g = cas.filter(function (z) { return z.name === _text(byId[p.sid].name) && Math.min(z.to, b) > Math.max(z.from, a) + EPS; })[0];
+            return g ? Math.max(g.from, a) : null;
+        }
+        // valves in the bore whose state is not entered; what closes the bore though it is no plug of the nipples; pumps; a downhole choke. In the casing, below the string: what
+        // shuts it above the bottom perforation is refused, what shuts it below is where the hole ends (stops)
         ends.concat(M.strings.filter(function (s) { return (on[s.id] && s.id !== tail.sid) || s.role === 'casing'; })).forEach(function (s) {
             s.rows.forEach(function (r, i) {
-                var y = _sym(S, r, s.role), e = L && typeof L.entry === 'function' ? L.entry(r.kind) : null, p = { name: _text(r.name), md: D.byString[s.id].rows[i].top, sid: s.id };
-                if (s.role === 'casing') { if (!inCasing(p)) return; if (VALVES[y] && r.state === 'closed') { p.casing = true; shuts.push(p); return; } }
-                if (CLOSED_END[y] && r.state !== 'unset') { p.casing = s.role === 'casing'; shuts.push(p); return; }
+                var y = _sym(S, r, s.role), e = L && typeof L.entry === 'function' ? L.entry(r.kind) : null, z = D.byString[s.id].rows[i], p = { name: _name(S, r, s.role), md: z.top, to: z.bot, sid: s.id }, st = e && Array.isArray(e.states) ? e.states : null;
+                var solid = _closes(S, r, s.role);
+                p.casing = s.role === 'casing';
+                if (p.casing && meets(p, end, last) === null) return;
+                if (solid ? r.state !== 'unset' : p.casing && VALVES[y] === 1 && r.state === 'closed') { (p.casing && p.md >= bot - EPS ? stops : shuts).push(p); return; }
+                if (solid) said.push(_clip(place(p) + ' is drawn unset: it is taken as letting the fluid down.'));
                 if (y === 'choke_dh') said.push(place(p) + ' narrows the way: its pressure drop is not in the friction.');
-                if (VALVES[y] && r.state !== 'open' && r.state !== 'closed' && r.state !== 'unset' && e && Array.isArray(e.states) && e.states[0] === 'closed')
-                    ask('valve:' + _r3(p.md), 'The drawing does not say whether ' + place(p) + ' is open or closed. It is taken as open.', place(p) + ' is taken as open: the drawing does not say.');
+                // a valve that the drawing shows closed until its state is entered is a question; one that it shows open is said
+                if (VALVES[y] && r.state !== 'open' && r.state !== 'closed' && r.state !== 'unset') {
+                    if (st && st[0] === 'closed') ask('valve:' + _r3(p.md), 'The drawing does not say whether ' + place(p) + ' is open or closed. It is taken as open.', place(p) + ' is taken as open: the drawing does not say.');
+                    else said.push(_clip(place(p) + (st ? ' is taken as open: the drawing does not say.' : ' is taken as letting the fluid down.')));
+                }
                 if (PUMPS[y]) ask('pump:' + _r3(p.md), place(p) + ' stands in the way of the fluid. It is taken as letting the fluid down.');
             });
         });
         if (shuts.length) return _no('CLOSED', place(shuts[0]) + ' shuts the ' + (shuts[0].casing ? 'casing' : 'bore') + ': the fluid is not pumped past it.');
-        var P = ports(M, runs, F), use = P.filter(function (p) { var s = byId[p.sid]; return s.role === 'casing' ? inCasing(p) : on[s.id] || through; }), up = use.filter(function (p) { return p.md < pk.md - EPS; }), low = use.filter(function (p) { return p.md >= pk.md - EPS; });
+        // openings: in the strings of the way down, above or below the packer; in the casing below the packer. A long one (slotted pipe, a screen) that begins beside the
+        // string and reaches below its end is met from that end on
+        var P = _ports(M, runs), up = [], low = [];
+        P.forEach(function (p) {
+            if (byId[p.sid].role !== 'casing') { if (on[p.sid] || through) { p.at = p.md; (p.md < pk.md - EPS ? up : low).push(p); } return; }
+            p.at = meets(p, end, top); if (p.at === null) p.at = meets(p, pk.md, Math.min(end, top));
+            if (p.at !== null) low.push(p);
+        });
         var open = up.filter(function (p) { return p.state === 'open'; }), live = up.filter(function (p) { return p.state === 'live'; });
         if (open.length) return _no('PORT', place(open[0]) + ' is open: the fluid leaves the tubing there' + (open.length > 1 ? ' (and at ' + open.slice(1, 4).map(function (p) { return dep(p.md); }).join(', ') + (open.length > 4 ? ' and more' : '') + ')' : '') + '. That is not worked out here.');
         if (live.length) ask('live', live.length === 1 ? 'The gas-lift valve at ' + dep(live[0].md) + ' is taken as holding: its check valve stops fluid from the tubing.'
@@ -149,16 +180,29 @@
         });
         low.forEach(function (p) {
             var to = byId[p.sid].role === 'casing' ? 'the top perforation' : 'the end of the tubing';
-            if (p.state === 'open') said.push(_clip('Fluid also leaves at ' + dep(p.md) + ' (' + p.name + '): the volume is taken to ' + to + '.'));
+            if (p.state === 'open') said.push(_clip('Fluid also leaves at ' + dep(p.at) + ' (' + p.name + '): the volume is taken to ' + to + '.'));
             else if (p.state === null && byId[p.sid].role !== 'casing' && p.kind !== 'spm') said.push(_clip('Fluid can also leave at ' + dep(p.md) + ' (' + p.name + ', the drawing does not say whether it is open): the volume is taken to ' + to + '.'));
         });
         // ── the perforations, the plug-back depth and what stands in the casing ──
-        var over = perfs.filter(function (p) { return p.top < Math.max(pk.md, end) - EPS; })[0], pb = _fin(T.pbtd) ? T.pbtd : null;
+        var over = perfs.filter(function (p) { return p.top < Math.max(pk.md, end) - EPS; })[0];
         if (over) return _no('PERFS', 'The open perforations at ' + dep(over.top) + ' to ' + dep(over.bot) + ' lie above ' + (over.top < pk.md - EPS ? 'the packer at ' + dep(pk.md) : 'the end of the tubing at ' + dep(end)) + ': fluid leaves there, and that is not worked out here.');
         if (perfs.length > 1) said.push(_clip('The schematic has ' + perfs.length + ' open intervals (' + perfs.slice(0, 5).map(function (p) { return dep(p.top) + ' to ' + dep(p.bot); }).join('; ') + (perfs.length > 5 ? ' \u2026' : '') + '): taken as one, ' + dep(top) + ' to ' + dep(bot) + '.'));
         if (pb !== null && pb < bot - EPS) return _no('PBTD', 'The plug-back depth of ' + dep(pb) + ' lies above the bottom of the open perforations at ' + dep(bot) + ': correct the schematic first.');
-        var plug = (Array.isArray(M.plugs) ? M.plugs : []).filter(function (p) { return p && PLUG_NAMES[p.kind] && _fin(p.top_ft) && p.top_ft < bot - EPS && (_fin(p.bot_ft) ? p.bot_ft : p.top_ft) > end - EPS; })[0];
-        if (plug) return _no('PLUG', (_text(plug.name) || PLUG_NAMES[plug.kind]) + ' at ' + dep(plug.top_ft) + ' stands in the casing above the bottom perforation: the fluid is not pumped past it.');
+        // the plugs of the well list, those that do not lie below the plug-back depth, by depth
+        var plugs = (Array.isArray(M.plugs) ? M.plugs : []).filter(function (p) { return p && PLUG_NAMES[p.kind] && _fin(p.top_ft) && p.top_ft < last - EPS; })
+            .map(function (p) { return { kind: p.kind, name: _text(p.name) || PLUG_NAMES[p.kind], md: p.top_ft, to: _fin(p.bot_ft) ? p.bot_ft : null }; }).sort(function (a, b) { return a.md - b.md; });
+        for (var j = 0; j < plugs.length; j++) {
+            var g0 = plugs[j], loose = g0.kind === 'sand' || g0.kind === 'fish';
+            if (g0.md >= bot - EPS) { stops.push(g0); continue; }
+            if ((g0.to === null ? g0.md : g0.to) > end - EPS) return _no('PLUG', place(g0) + ' stands in the casing above the bottom perforation: the fluid is not pumped past it.');
+            // above the end of the string: it shuts the well, tubing included. Sand on the packer or a lost tool can stand beside the tubing: asked
+            if (!loose) return _no('PLUG', place(g0) + ' stands in the well above the end of the tubing at ' + dep(end) + ': the fluid is not pumped past it.');
+            if (g0.kind === 'sand' && g0.to === null) return _no('PLUG', place(g0) + ' has no bottom depth, so it can reach over the end of the tubing at ' + dep(end) + ': enter its bottom on the schematic first.');
+            ask('beside:' + _r3(g0.md), place(g0) + (g0.to === null ? '' : ' to ' + dep(g0.to)) + ' is taken as standing outside the tubing: the way down is free.');
+        }
+        // below the perforations the hole ends at the first plug, whatever the plug-back depth of the schematic says
+        var stop = stops.sort(function (a, b) { return a.md - b.md; })[0];
+        if (stop) { ask('ends:' + _r3(stop.md), place(stop) + ' stands below the perforations: the hole is taken to end there' + (pb === null ? '.' : ', not at the plug-back depth of ' + dep(pb) + '.')); pb = Math.max(stop.md, bot); }
         if (pb === null) said.push('The schematic has no plug-back depth: enter the PBTD on this page.');
 
         // ── the casing from the end of the string to the plug-back depth, and around the string ──
@@ -181,6 +225,9 @@
             if (_fin(T.surveyTo) && T.surveyTo < top - 0.5) ask('surveyEnd', 'The survey ends at ' + dep(T.surveyTo) + '; the top perforation at ' + dep(top) + ' is reached by carrying its last direction on (TVD ' + dep(tv(top)) + ').');
         } else ask('vertical', 'Is the well vertical to ' + dep(top) + '? The schematic has no survey.', 'The well is taken as vertical to ' + dep(top) + ': the schematic has no survey.');
 
+        // more than the page keeps is refused before anything is asked
+        function much() { return _no('TOO_BIG', 'The schematic leaves more open than this page keeps (' + (said.length + asks.length) + ' questions and remarks): enter the states of its sleeves and valves first.'); }
+        if (Math.max(kept.length + asks.length + KEEP, said.length + asks.length + T.said.length + 1) > LIST) return much();
         if (asks.length) return { ok: false, code: 'ASK', asks: asks };
         // ── what is said, the path and the record ──
         if (through) said.unshift(_clip('The flow goes through ' + inn + '; the space around it is taken as shut.')); else if (inside) said.unshift(_clip(inn + ' inside the tubing is left out: the numbers are for the tubing alone.'));
@@ -194,10 +241,11 @@
                      tvd: { basis: pts ? 'survey' : 'vertical', pts: pts }, topTvd: tv(top) };
         // the key over everything that these numbers and these answers stand on: a change on the schematic is noticed by it
         var key = _hash(JSON.stringify([sec.map(function (g) { return [_r3(g.from), _r3(g.to), _r3(g.id_in), g.kind]; }), path.annulus.map(function (g) { return [_r3(g.from), _r3(g.to), _r3(g.d2_in), _r3(g.d1_in)]; }), packers.map(function (p) { return _r3(p.md); }),
-            perfs.map(function (p) { return [_r3(p.top), _r3(p.bot)]; }), _r3(pb), T.closed.map(function (p) { return [_r3(p.md), p.inner ? 1 : 0]; }), P.map(function (p) { return [_r3(p.md), p.kind, p.sid, p.state]; }), T.survey, _r3(T.surveyTo)]));
+            perfs.map(function (p) { return [_r3(p.top), _r3(p.bot)]; }), _r3(pb), T.closed.map(function (p) { return [_r3(p.md), p.inner ? 1 : 0]; }), P.map(function (p) { return [_r3(p.md), _r3(p.to), p.kind, p.sid, p.state]; }), T.survey, _r3(T.surveyTo),
+            plugs.map(function (p) { return [p.kind, _r3(p.md), _r3(p.to)]; }), _r3(T.pbtd)]));
         if (!key) return _no('NO_ENGINE', 'The take cannot be recorded: the run-snapshot engine is not loaded.');
         var rec = { v: 1, name: _text(T.name, 80), flow: T.flow || null, packer: pk.md, confirmed: kept, key: key, path: path, said: said };
-        if (_bytes(JSON.stringify(rec)) > CAP) return _no('TOO_BIG', 'The schematic has too many sections for this page: nothing was taken.');
+        if (_bytes(JSON.stringify(rec)) > CAP - ROOM) return _bytes(JSON.stringify([kept, said])) > CAP / 2 ? much() : _no('TOO_BIG', 'The schematic has too many sections for this page: nothing was taken.');
         return { ok: true, path: path, rec: rec, said: said };
     }
 
