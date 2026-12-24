@@ -794,7 +794,7 @@
     function _dkSizes(p) { var d = function (v) { return _u(v, 'lengthSmall', 3, 'in', 1); }; return p.kind === 'annulus' ? 'annulus ' + d(p.d2_in) + ' × ' + d(p.d1_in) : 'pipe ' + d(p.d_in); }
     // the inputs of WTS_wk_dynamic.compute from the card (blank = the values above); canonical (imperial) inside calcWellKill. refuse = why nothing may be calculated
     function _dkInput(a) {
-        var tub = _tub(_str('wk_tub')), cas = _tub(_str('wk_cas')), refuse = [], rec = _dkRec(), pulled = null;
+        var tub = _tub(_str('wk_tub')), cas = _tub(_str('wk_cas')), refuse = [], rec = _dkRec(), pulled = null, notes = [];
         var tvd = _num('wk_dk_tvd'); if (!_fin(tvd)) tvd = _num('wk_tvd');
         var md = _num('wk_dk_md'); if (!_fin(md)) md = tvd;
         var rough = _num('wk_rough'); if (!_fin(rough)) rough = 0.0018;
@@ -824,10 +824,12 @@
             pulled = DK.pulled; path = pulled.input.path; tvd = path.tvd_ft;
             inj = ik === rec.inj && pulled.input.inj ? pulled.input.inj : { kind: 'none' };
         }
+        // 6.2 (docs/V62-PLAN.md 6.3): nothing is pumped down the pipe that is blowing out. The kill rate stays, the pump rows go, and it is said; the select is not changed
+        else if (kind === 'pipe' && ik === 'pipe') { inj = { kind: 'none' }; notes.push('The pipe is the blowout path: enter a separate line for the pump pressure.'); }
         return { input: { path: path, p_res_psig: pres, p_exit_psig: pexit, kill_ppg: ppg, rheo: rs.spec || { model: 'newtonian', mu_cp: mu }, inj: inj,
                  pump: { curve: _curve(), hhpMax: _fin(_num('wk_dk_hhp')) ? _num('wk_dk_hhp') : null },
                  frac: { fg_ppg: _fin(fg) ? fg : null, tvd_ft: tvd, shoe: (_fin(stvd) && stvd > 0 && _fin(sfg)) ? { tvd_ft: stvd, sfg_ppg: sfg } : null },
-                 grid: { ppg: _lst('wk_dk_gppg'), gpm: _lst('wk_dk_ggpm') } }, rheoWarn: rs.warn, refuse: refuse, pulled: pulled };
+                 grid: { ppg: _lst('wk_dk_gppg'), gpm: _lst('wk_dk_ggpm') } }, rheoWarn: rs.warn, refuse: refuse, notes: notes, pulled: pulled };
     }
     function _dkOpen() { var e = _byId('wk_dk_on'); return !!(e && e.checked); }
     function _dkToggle() {
@@ -873,6 +875,7 @@
         if (m && m.pumpOk === true) v += _ok('The pump delivers the kill rate: ' + P(m.pPump) + ' needed, ' + P(m.pMaxPump) + ' available.');
         else if (m && m.pumpOk === false) v += _bad('The pump cannot deliver the kill rate: ' + P(m.pPump) + ' needed' + (m.pMaxPump != null ? ', ' + P(m.pMaxPump) + ' available' : '') + '.');
         else if (m && m.pPump != null) v += _warn('No pump-curve data at the kill rate.');
+        x.notes.forEach(function (t) { v += _warn(_esc(t)); });
         if (r.frac && r.frac.perfs) v += r.frac.perfs.ok ? _ok('Bottomhole pressure ' + P(r.frac.perfs.p) + ' stays below the fracture pressure at the perforations (' + P(r.frac.perfs.limit) + ').') : _bad('Bottomhole pressure ' + P(r.frac.perfs.p) + ' exceeds the fracture pressure at the perforations (' + P(r.frac.perfs.limit) + ').');
         if (r.frac && r.frac.shoe) v += r.frac.shoe.ok ? _ok('Shoe pressure ' + P(r.frac.shoe.p) + ' below its fracture limit (' + P(r.frac.shoe.limit) + ').') : _bad('Shoe pressure ' + P(r.frac.shoe.p) + ' above its fracture limit (' + P(r.frac.shoe.limit) + ').');
         var ms = (m && m.pPump != null) ? _maasp() : null;

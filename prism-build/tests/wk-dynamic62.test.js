@@ -3,6 +3,7 @@
 //   WD1  6.1  a path taken from Well Performance and lost with the page: no kill rate until it is taken again or the manual conduit is chosen (6.1 read 231 gpm for
 //             601 and for 3,111); the record is read strictly; a save of 6.1 is as in 6.1; the frozen 6.1 page on a save of 6.2
 //   WD2  6.2  values typed after the take: kind, MD, TVD, sizes and injection path are refused, "Separate line" and the pressures are used; a unit switch is no change
+//   WD3  6.3  nothing is pumped down the pipe that is blowing out: the kill rate as in 6.1, no pump rows, one line that says so
 'use strict';
 const fs = require('fs'), path = require('path');
 const F = require('./_v62-shapes.js');
@@ -80,5 +81,19 @@ module.exports = [
     });
     // taken in Metric
     app.win.WTS_units.setSystem('metric'); app.flush(20); take(app, 'tubing'); near(assert, gpm(app), K.tubingPath, 1, 'taken in Metric');
+  } },
+  { name: 'WD3 manual pipe with injection down the tubing: the kill rate of 6.1, no pump rows, and it is said; the select stays; the other pairs as in 6.1', wp: WP, run(app, assert, ctx) {
+    const SAY = /The pipe is the blowout path: enter a separate line for the pump pressure\./, W = app.win, old = ctx.loadApp(THEN), all = [];
+    [app, old].forEach((a) => { start(a); set(a, 'wk_dk_tvd', 9000); set(a, 'wk_dk_curve', '100 9000\n400 6000'); set(a, 'wk_dk_gppg', '9 9.5'); set(a, 'wk_dk_ggpm', '200 400'); set(a, 'wk_dk_pres', 5200); });
+    const see = (a, path, inj) => { set(a, 'wk_dk_path', path); set(a, 'wk_dk_inj', inj); a.flush(10); return JSON.parse(JSON.stringify({ i: D(a).input, r: D(a).result, t: res(a) })); };
+    ['pipe', 'annulus'].forEach((path) => ['pipe', 'annulus', 'none'].forEach((inj) => {
+      const n = see(app, path, inj), o = see(old, path, inj), who = path + ' + ' + inj;
+      if (path === 'pipe' && inj === 'pipe') {
+        assert.deepStrictEqual(n.r.minRate, o.r.minRate, who + ': the kill rate stays'); assert.ok(o.r.atMin.pPump > 0, 'in 6.1 a pump pressure was shown'); assert.deepStrictEqual([n.r.atMin.pPump, n.r.atMin.hhp, n.r.atMin.pumpOk, n.r.qMaxPump], [null, null, null, null]);
+        assert.ok(SAY.test(n.t) && !/Pump pressure at|Hydraulic power|Largest rate the pump|pump-curve/.test(n.t), n.t); assert.ok(n.r.grid.every((g) => g.rows.every((x) => x.pPump === null && x.pumpOk === null))); assert.strictEqual(app.el('wk_dk_inj').value, 'pipe', 'the select is not changed');
+        assert.deepStrictEqual(n.r.grid.map((g) => g.rows.map((x) => [x.bhp, x.dead])), o.r.grid.map((g) => g.rows.map((x) => [x.bhp, x.dead])), 'the table keeps its pressures');
+        assert.ok(JSON.stringify(W.collectPageReport(app.el('pgBody'), { charts: false })).includes('The pipe is the blowout path'), 'in the report too');
+      } else { assert.deepStrictEqual(n.i, o.i, who); assert.deepStrictEqual(n.r, o.r, who); assert.strictEqual(n.t, o.t, who); all.push(who); }
+    })); assert.strictEqual(all.length, 5);
   } },
 ];
