@@ -707,7 +707,8 @@
             if (x.host) return;
             var s = x.s, n = _text(s.name, 40), held = x.rows.filter(function (y) { return y.r.kind === 'hangpack' || y.r.kind === 'hangslip'; })[0], q = N[s.id], h = q && q.how === 'size' ? _S(P.M, q.host) : null;
             if (held) add('INNER_HANG', { sid: s.id, rowId: held.r.id, keys: [s.id], text: n + ' hangs at ' + _dep(P.F, held.top) + ', but nothing is said about what it hangs in.' });
-            if (!h) return;
+            // an upper and a lower completion that stand end to end are one flow path (flowRuns), not a string inside another one
+            if (!h || _flowPath(P, null).joins.some(function (j) { return (j.up === x && j.lo.s === h) || (j.lo === x && j.up.s === h); })) return;
             var can = S.op.updateString(P.M, s.id, { in: h.id }).ok;             // a fix is offered only when it can be made
             add('INNER_ASK', { sid: s.id, keys: [s.id, h.id], text: n + ' is drawn inside ' + _text(h.name, 40) + ' because it fits. Say so, and the checks and volumes follow.',
                 fixes: [can ? { label: 'Set inside ' + _text(h.name, 40), op: 'updateString', args: [s.id, { in: h.id }] } : null] });
@@ -1433,7 +1434,9 @@
     // a path that starts below the wellhead while a string that is left out starts there: a refusal, else null
     function _noHead(P, W) {
         var F = P.F, first = W.path.filter(function (x) { return x.rows.length; }).sort(function (p, q) { return p.top - q.top; })[0], up = W.left.filter(function (x) { return x.top <= HEAD_ZONE_FT; })[0];
-        return first && up && first.top > HEAD_ZONE_FT ? _noRun('NO_HEAD', 'The flow path starts at ' + _dep(F, first.top) + ' with ' + _text(first.s.name, 40) + ', and ' + _text(up.s.name, 40) + ', which starts at ' + _dep(F, up.top) + ', does not lead into it. Correct the depths or the sizes where the two meet.') : null;
+        // the pipe is compared, not the tools (docs/V61-PLAN.md 3.4): where a tool stands in the shared part, the way out that is true for it is said too
+        var tools = first && up && [first, up].some(function (x) { return x.rows.some(function (y) { return !y.info.pipe && y.top < up.bot - EPS && y.bot > first.top + EPS; }); });
+        return first && up && first.top > HEAD_ZONE_FT ? _noRun('NO_HEAD', 'The flow path starts at ' + _dep(F, first.top) + ' with ' + _text(first.s.name, 40) + ', and ' + _text(up.s.name, 40) + ', which starts at ' + _dep(F, up.top) + ', does not lead into it. Correct the depths or ' + (tools ? 'sizes there. Tools are not compared: if they fit, end the upper one at ' + _dep(F, first.top) : 'the sizes where the two meet') + '.') : null;
     }
     // what an injection string takes from the flow in its host, for the interval where it takes most: the share of the area d²/D², and the friction with the string
     // over the friction without it = (1/(1 − d²/D²))² · D/(D − d), from the mean velocity and the hydraulic diameter D − d at a constant friction factor (an assumption)
