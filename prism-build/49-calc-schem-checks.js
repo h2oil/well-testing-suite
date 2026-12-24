@@ -1343,11 +1343,31 @@
     var JOIN_FT = 100;
     function flowRuns(M, o) {
         o = o || {};
-        function no(code, text) { return { ok: false, code: code, text: _clip(text) }; }
-        if (!_ready() || !_isObj(M) || !Array.isArray(M.strings)) return no('NO_STRING', 'There is no schematic to read.');
+        if (!_ready() || !_isObj(M) || !Array.isArray(M.strings)) return _noRun('NO_STRING', 'There is no schematic to read.');
         var P = _prep(M, null, o), F = P.F, flow = o.flow === undefined || o.flow === null || o.flow === '' || o.flow === 'host' ? null : o.flow;
-        var fx = flow ? P.tub.filter(function (x) { return x.s.id === flow && x.host && !x.s.inject; })[0] : null, path = [], left = [], ask = null, joins = [];
-        if (flow && !fx) return no('NO_STRING', 'There is no string "' + _text(flow, 20) + '" inside another one that the well can flow up.');
+        var fx = flow ? P.tub.filter(function (x) { return x.s.id === flow && x.host && !x.s.inject; })[0] : null;
+        if (flow && !fx) return _noRun('NO_STRING', 'There is no string "' + _text(flow, 20) + '" inside another one that the well can flow up.');
+        var W = _flowPath(P, fx), path = W.path.filter(function (x) { return x.rows.length; });
+        if (W.ask) return W.ask;
+        if (!path.length) return _noRun('NO_STRING', 'There is no tubing string for the well to flow up.');
+        var bad = null, runs = [];
+        path.forEach(function (x) {
+            var iv = _intervals(x), miss = iv.filter(function (g) { return !(_fin(g.od) && _fin(g.id) && g.id > 0 && g.od > g.id); });
+            if (!bad && (!iv.length || miss.length)) bad = _noRun('NO_STRING', _text(x.s.name, 40) + ' has ' + (iv.length ? _noSize(miss) : 'no pipe') + (miss.length && miss.length < iv.length ? ' from ' + _dep(F, miss[0].top) + ' to ' + _dep(F, miss[0].bot) : '') + ': enter it first.');
+            _cutIv(x, iv, W.joins).forEach(function (g) { runs.push({ sid: x.s.id, name: x.s.name, from: g.top, to: g.bot, id_in: g.id, od_in: g.od }); });
+        });
+        if (bad) return bad;
+        var nh = _noHead(P, W);
+        if (nh) return nh;
+        runs.sort(function (p, q) { return p.from - q.from; });
+        return { ok: true, runs: runs, joins: W.joins.map(function (j) { return { upper: j.up.s.id, lower: j.lo.s.id, inner: j.inner.s.id, from: j.from, to: j.to }; }), beside: W.left.map(function (x) { return x.s.id; }) };
+    }
+    function _noRun(code, text) { return { ok: false, code: code, text: _clip(text) }; }
+    // the strings of the flow path (flowRuns and exportTo): {path, left, joins:[{up, lo, inner, from, to}] by depth, ask: a refusal | null}. fx = the string inside the
+    // tubing that the well flows up: its host comes first
+    function _flowPath(P, fx) {
+        var F = P.F, path = [], left = [], ask = null, joins = [];
+        function no(code, text) { return _noRun(code, text); }
         function n(x) { return _text(x.s.name, 40); }
         // the part two strings share, when they stand end to end by their depths: {up, lo, from, to}, else null
         function meet(p, q) {
@@ -1374,27 +1394,21 @@
             var js = [], over = path.some(function (y) { if (!(x.top < y.bot - EPS && y.top < x.bot - EPS)) return false; var j = join(x, y); if (j) js.push(j); return !j; });
             if (over && x.rows.length) left.push(x); else if (!over) { path.push(x); joins = joins.concat(js); }
         });
-        if (ask) return ask;
-        path = path.filter(function (x) { return x.rows.length; });
-        if (!path.length) return no('NO_STRING', 'There is no tubing string for the well to flow up.');
-        var bad = null, runs = [];
-        path.forEach(function (x) {
-            var iv = _intervals(x), miss = iv.filter(function (g) { return !(_fin(g.od) && _fin(g.id) && g.id > 0 && g.od > g.id); });
-            if (!bad && (!iv.length || miss.length)) bad = no('NO_STRING', n(x) + ' has ' + (iv.length ? _noSize(miss) : 'no pipe') + (miss.length && miss.length < iv.length ? ' from ' + _dep(F, miss[0].top) + ' to ' + _dep(F, miss[0].bot) : '') + ': enter it first.');
-            iv.forEach(function (g) {
-                var parts = [[g.top, g.bot]];
-                joins.forEach(function (j) {      // the outer pipe gives up the shared length
-                    if ((x !== j.up && x !== j.lo) || x === j.inner) return;
-                    parts = parts.reduce(function (a, p) { return a.concat([[p[0], Math.min(p[1], j.from)], [Math.max(p[0], j.to), p[1]]].filter(function (q) { return q[1] > q[0] + EPS; })); }, []);
-                });
-                parts.forEach(function (p) { runs.push({ sid: x.s.id, name: x.s.name, from: p[0], to: p[1], id_in: g.id, od_in: g.od }); });
-            });
-        });
-        if (bad) return bad;
-        runs.sort(function (p, q) { return p.from - q.from; });
-        var up = left.filter(function (x) { return x.top <= HEAD_ZONE_FT; })[0];
-        if (runs[0].from > HEAD_ZONE_FT && up) return no('NO_HEAD', 'The flow path starts at ' + _dep(F, runs[0].from) + ' with ' + _text(runs[0].name, 40) + ', and ' + n(up) + ', which starts at ' + _dep(F, up.top) + ', does not lead into it. Correct the depths or the sizes where the two meet.');
-        return { ok: true, runs: runs, joins: joins.sort(function (p, q) { return p.from - q.from; }).map(function (j) { return { upper: j.up.s.id, lower: j.lo.s.id, inner: j.inner.s.id, from: j.from, to: j.to }; }), beside: left.map(function (x) { return x.s.id; }) };
+        return { path: path, left: left, joins: joins.sort(function (p, q) { return p.from - q.from; }), ask: ask };
+    }
+    // the intervals of a string of the path without what a join takes from it: the outer pipe gives up the shared length, the inner pipe keeps it
+    function _cutIv(x, iv, joins) {
+        var js = joins.filter(function (j) { return (x === j.up || x === j.lo) && x !== j.inner; });
+        return !js.length ? iv : iv.reduce(function (out, g) {
+            var parts = [[g.top, g.bot]];
+            js.forEach(function (j) { parts = parts.reduce(function (a, p) { return a.concat([[p[0], Math.min(p[1], j.from)], [Math.max(p[0], j.to), p[1]]].filter(function (q) { return q[1] > q[0] + EPS; })); }, []); });
+            return out.concat(parts.map(function (p) { return Object.assign({}, g, { top: p[0], bot: p[1] }); }));
+        }, []);
+    }
+    // a path that starts below the wellhead while a string that is left out starts there: a refusal, else null
+    function _noHead(P, W) {
+        var F = P.F, first = W.path.filter(function (x) { return x.rows.length; }).sort(function (p, q) { return p.top - q.top; })[0], up = W.left.filter(function (x) { return x.top <= HEAD_ZONE_FT; })[0];
+        return first && up && first.top > HEAD_ZONE_FT ? _noRun('NO_HEAD', 'The flow path starts at ' + _dep(F, first.top) + ' with ' + _text(first.s.name, 40) + ', and ' + _text(up.s.name, 40) + ', which starts at ' + _dep(F, up.top) + ', does not lead into it. Correct the depths or the sizes where the two meet.') : null;
     }
     // exportTo(M, o): the strings as the well model takes them (≤ 10 rows of {kind, tubKey, id, od, wall, rough, topMd, botMd}): each string
     // in intervals of one pipe size (a tool between two runs of one size belongs to them), inner strings first, then the casing from the
@@ -1411,19 +1425,23 @@
         function wpKind(x, iv) { return x.s.role === 'tubing' ? 'tubing' : ((iv.kind === 'liner' || x.s.kind === 'liner' || x.s.kind === 'slotted') ? 'liner' : 'casing'); }
         // the well model holds one flow path: of inner strings side by side the deepest is sent, the others are named. A work string comes after all others,
         // and a string inside another one (plan section 19.9) is no candidate: it is sent with its host, or left out, below
-        var flow = o.flow === undefined || o.flow === null || o.flow === '' ? null : o.flow, fx = flow && flow !== 'host' ? P.tub.filter(function (x) { return x.s.id === flow && x.host; })[0] : null, path = [], sent = [], ask = null;
+        var flow = o.flow === undefined || o.flow === null || o.flow === '' ? null : o.flow, fx = flow && flow !== 'host' ? P.tub.filter(function (x) { return x.s.id === flow && x.host; })[0] : null, sent = [], ask = null;
         if (flow && flow !== 'host' && !fx) return _fail('NO_STRING', 'There is no string "' + _text(flow, 20) + '" inside another one: say the string the well flows up, or the host.');
         if (fx && fx.s.inject) return _fail('NO_STRING', _text(fx.s.name, 40) + ' is an injection string: the well does not flow up it. Say the string the well flows up, or the host.');
-        var tub = P.tub.filter(function (x) { return !x.host; }).sort(function (p, q) {
-            return (fx ? (q === fx.host) - (p === fx.host) : 0) || ((p.s.kind === 'work') - (q.s.kind === 'work')) || (q.bot - p.bot);
-        });
-        tub.forEach(function (x) {
-            var over = path.some(function (y) { return x.top < y.bot - EPS && y.top < x.bot - EPS; });
-            if (over && x.rows.length) said.push('The well model holds one flow path: ' + _text(x.s.name, 40) + ' is left out, it runs beside ' + _text(path[0].s.name, 40) + '.'); else if (!over) path.push(x);
-        });
+        // which strings: the one rule of flowRuns (docs/V61-PLAN.md 3.4). Strings that stand end to end are one path, with the shared length cut out of the outer pipe
+        var W = _flowPath(P, fx), path = W.path;
+        if (W.ask) return _fail(W.ask.code, W.ask.text);
+        W.left.forEach(function (x) { said.push('The well model holds one flow path: ' + _text(x.s.name, 40) + ' is left out, it runs beside ' + _text(path[0].s.name, 40) + '.'); });
         // the tubing the well flows up has to be there with its bore: left out, the well model would flow up the casing, and lose the tubing it has (model3-3)
         var bare = path.filter(function (x) { return x.rows.length && _sizes(x).some(function (g) { return g.id === null || g.od === null; }); })[0];
         if (bare) return _fail('NO_STRING', _text(bare.s.name, 40) + ' has ' + _noSize(_sizes(bare)) + ' for ' + (_sizes(bare).every(function (g) { return g.id === null || g.od === null; }) ? 'its pipe' : 'a part of its pipe') + ': enter it first, or the well model would lose its tubing.');
+        if (W.joins.length) { var rr = flowRuns(M, o); if (!rr.ok) return _fail(rr.code, rr.text); }
+        var nh = _noHead(P, W);
+        if (nh) return _fail(nh.code, nh.text);
+        W.joins.forEach(function (j) {
+            var L = _len(F, j.to - j.from);
+            said.push(_text(j.inner.s.name, 40) + ' stands ' + L + ' inside ' + _text((j.inner === j.up ? j.lo : j.up).s.name, 40) + ': sent as one flow path; the shared ' + L + ' are sent with the smaller bore.');
+        });
         // whole rows, the host first: the well model takes the smallest bore at each depth, and its annulus stays the one outside the tubing
         P.tub.forEach(function (x) {
             if (!x.host || !x.rows.length || ask) return;
@@ -1446,9 +1464,11 @@
                 (how !== 'sealed' ? ' The space between the strings is taken as shut in at surface.' : ''));
         });
         if (ask) return ask;
-        var order = P.tub.filter(function (x) { return path.indexOf(x) !== -1 || sent.indexOf(x) !== -1; }).concat(P.cas.slice().reverse());
+        var order = P.tub.filter(function (x) { return path.indexOf(x) !== -1 || sent.indexOf(x) !== -1; });
+        if (W.joins.length) order.sort(function (p, q) { return p.top - q.top; });
+        order = order.concat(P.cas.slice().reverse());
         order.forEach(function (x) {
-            _intervals(x).forEach(function (iv) {
+            _cutIv(x, _intervals(x), path.indexOf(x) !== -1 ? W.joins : []).forEach(function (iv) {
                 if (!(_fin(iv.od) && _fin(iv.id) && iv.od > iv.id && iv.bot > iv.top + EPS)) { said.push(_text(x.s.name, 40) + ' ' + _dep(F, iv.top) + ' to ' + _dep(F, iv.bot) + ' has ' + _noSize([iv]) + ' and is left out.'); return; }
                 var t = (L && typeof L.pipeSpec === 'function') ? L.pipeSpec(iv.od, iv.wt, _tubType(wpKind(x, iv))) : null;
                 out.push({ kind: wpKind(x, iv), tubKey: (t && t.key && _fin(t.id_in) && Math.abs(t.id_in - iv.id) <= 0.002) ? t.key : null, id: iv.id, od: iv.od, wall: (iv.od - iv.id) / 2, rough: null, topMd: iv.top, botMd: iv.bot, _sid: x.s.id });
