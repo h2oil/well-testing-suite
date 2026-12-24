@@ -477,6 +477,24 @@ checks.push(['5.4 WTS_wp_plan3d.mount present (built, or a Wave-0 stub answering
     try { const p = win.WTS_schem_cmd.parse('packer at 2500 m', { metric: true }); return p.ok === true && p.cmds[0].op === 'place' && p.cmds[0].args.key === 'packer' && p.cmds[0].args.mds[0] === 2500 / 0.3048; } catch (e) { return false; }
   })()]);
   checks.push(['6.0 nothing stored for the schematic at load (wts_schematic, wts_page_schematic)', ctx.localStorage.getItem('wts_schematic') === null && ctx.localStorage.getItem('wts_page_schematic') === null]);
+  // 6.1 (docs/V61-PLAN.md section 14.3): the new functions of the lanes
+  checks.push(['6.1 schematic: injection, flowRuns, the texts of L2, compare, the PDF text runs and the reader for calculations', (() => {
+    const S = win.WTS_schem || {}, miss = [[S, 'WTS_schem', ['injection', 'flowRuns', 'sizeText', 'hungText', 'nogoText']], [win.WTS_schem_compare, 'WTS_schem_compare', ['diff', 'sheet', 'title', 'choices']], [win.WTS_schem_io, 'WTS_schem_io', ['textRuns', 'injected', 'smallestId']], [win.WTS_schem_take, 'WTS_schem_take', ['path', 'through', 'merge', 'volume']]]
+      .reduce((o, r) => o.concat(r[2].filter((k) => !r[0] || typeof r[0][k] !== 'function').map((k) => r[1] + '.' + k)), []);
+    if (S.INJECT !== 1) miss.push('WTS_schem.INJECT'); if (miss.length) console.error('6.1 missing: ' + miss.join(', ')); return miss.length === 0;
+  })()]);
+  checks.push(['6.1 an injection string and a sized strapped line are read; the flow path and the taken geometry leave the string out (66.09 bbl)', (() => {
+    try {
+      const S = win.WTS_schem, M = win.WTS_schem_lib.SAMPLES.a1.build(), t = M.strings.filter((s) => s.role === 'tubing')[0], r = S.op.addInner(M, { in: t.id, kind: 'work', inject: { set_psi: 1500 }, pipe: { kind: 'ct', od_in: 0.25, id_in: 0.152 }, top_ft: 0, bot_ft: 7000, name: 'DHCI' }), i = S.injection(r.M)[0], p = win.WTS_schem_take.path(r.M);
+      return r.ok && i.how === 'inside' && i.md_ft === 7000 && i.id_in === 0.152 && i.set_psi === 1500 && i.tvd_ft === null && S.flowRuns(r.M).runs.length === 1 && p.ok && p.inner.length === 0 && Math.abs(win.WTS_schem_take.volume(p.tubing) - 66.09) < 0.01;
+    } catch (e) { console.error('6.1 injection check threw: ' + e.message); return false; }
+  })()]);
+  checks.push(['6.1 coiled tubing sizes, the hanging check and its card; the schematic button of Circulation hydraulics', (() => {
+    try {
+      const p = win.WTS_ctpipe.props(1.5, 0.125), c = win.WTS_wp_integrity.ct({ use: 'job', topMd: 0, botMd: 10000, sec: [{ od_in: 1.5, wall_in: 0.125, len_ft: null }], Yp_psi: 80000, collapse_psi: null, hostId_in: 2.992, end: 'open', inPpg: 8.6, outPpg: 8.6, pIn_psig: 0, whp_psig: 0, bha_lbf: 0 }, {});
+      return p.ok && Math.abs(p.wt_ppf - 1.8357) < 1e-3 && Math.abs(c.injector_lbf - 15941.8) < 16 && !!win.WTS_integrity_ext.wct && typeof win.WTS_circUi.takeSchem === 'function';
+    } catch (e) { console.error('6.1 coiled tubing check threw: ' + e.message); return false; }
+  })()]);
   // the page never starts a timer: open it, load the example, idle 5 s of virtual time
   let okTimers = false, detail = '';
   try {

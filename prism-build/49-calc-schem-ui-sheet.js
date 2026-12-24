@@ -235,7 +235,7 @@
         var M = api.M(), ui = api.ui, tv = !!(G.WTS_schem_draw && G.WTS_schem_draw.trueView);
         return '<div class="wsh-bar">' + _select(ui, 'Paper', 'paper', [['A4', 'A4'], ['A3', 'A3'], ['Letter', 'Letter'], ['Tabloid', 'Tabloid']], M.sheet.paper) + _select(ui, 'Orientation', 'land', [['0', 'Portrait'], ['1', 'Landscape']], M.sheet.land ? '1' : '0') +
             (tv ? _select(ui, 'Drawing', 'views', [['simple', 'Simple view'], ['true', 'True view'], ['both', 'Both views']], _views(M)) : '') +
-            '<span class="wsb-grp">' + ui.btn('Save PDF', 'sh-pdf', { pri: true, title: 'A PDF with one picture per sheet' }) + (G.isIOSApp === true ? '' : ui.btn('Print\u2026', 'sh-print', { title: 'Print, or save a PDF with sharp lines from the print window' })) + ui.btn('PNG', 'sh-png', { aria: 'Save every sheet as a PNG picture' }) + '</span>' +
+            '<span class="wsb-grp">' + ui.btn('Save PDF', 'sh-pdf', { pri: true, title: 'A PDF with one picture per sheet and its text, which you can search and copy' }) + (G.isIOSApp === true ? '' : ui.btn('Print\u2026', 'sh-print', { title: 'Print, or save a PDF with sharp lines from the print window' })) + ui.btn('PNG', 'sh-png', { aria: 'Save every sheet as a PNG picture' }) + '</span>' +
             '<span class="wsb-grp">' + ui.btn(V.zoom === 'fit' ? 'Full size' : 'Fit width', 'sh-zoom', { title: 'How large the sheets are shown here' }) + '</span><span class="wsh-say" data-at="bar"></span></div>' +
             '<fieldset class="wsh-x"><legend>On the sheet</legend>' + PART_NAMES.map(function (p) { return _tick(ui, 'part-' + p[0], p[1], M.sheet.parts[p[0]] !== false); }).join('') + (M.survey ? _tick(ui, 'survey', 'Survey table', _survey(M)) : '') + '</fieldset>';
     }

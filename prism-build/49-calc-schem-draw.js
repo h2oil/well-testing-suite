@@ -1341,9 +1341,9 @@
             } else body = symbol(it.sym, g);
             return '<g data-wsb="row" data-id="' + _esc(it.id) + '" data-sid="' + _esc(it.sid) + '"' + (it.dim ? ' opacity="0.42"' : '') + '><title>' + _esc(it.name) + (_own(Q.held, it.id) ? ' (held open by ' + _esc(Q.held[it.id]) + ')' : '') + '</title>' + body + injEnd(it, y1) + (_own(Q.held, it.id) ? heldMark(it, y0, y1) : '') + overlays(it, y0, y1) + '</g>';
         }
-        // an injection string (release 6.1): a line in the colour of a chemical line, 2 px wide at least, with a tick at its end; the clear band round it takes the press
-        function injPipe(it, y0, y1) { var hw = Math.max(it.ro, Math.min(5, it.rc - 1)); return _rect(it.cx - hw, y0, 2 * hw, y1 - y0, 'transparent') + _line(it.cx, y0, it.cx, y1, T.line.chem, Math.max(2, 2 * it.ro), it.r.sized ? '' : ' stroke-dasharray="6 3"'); }
-        function injEnd(it, y1) { return it.S.host && it.S.src.inject && it.S.rows[it.S.rows.length - 1] === it.r ? _line(it.cx - Math.max(it.ro, 1) - 4, y1, it.cx + Math.max(it.ro, 1) + 4, y1, T.line.chem, 2, ' data-part="inject-end"') : ''; }
+        // an injection string (release 6.1): a line of 2 to 3 px in the colour of a chemical line (never as wide as the smallest pipe that is drawn), with a tick at its end; the clear band round it takes the press
+        function injPipe(it, y0, y1) { var hw = Math.max(it.ro, Math.min(5, it.rc - 1)); return _rect(it.cx - hw, y0, 2 * hw, y1 - y0, 'transparent') + _line(it.cx, y0, it.cx, y1, T.line.chem, Math.max(2, Math.min(3, 2 * it.ro)), it.r.sized ? '' : ' stroke-dasharray="6 3"'); }
+        function injEnd(it, y1) { return it.S.host && it.S.src.inject && it.S.rows[it.S.rows.length - 1] === it.r ? _line(it.cx - 6, y1, it.cx + 6, y1, T.line.chem, 2, ' data-part="inject-end"') : ''; }
         // a run of a string inside another one without a size: its walls are dashed
         function dashedPipe(it, y0, y1) {
             var w = it.ro - it.ri, m = (it.ro + it.ri) / 2, d = ' stroke-dasharray="6 3"';

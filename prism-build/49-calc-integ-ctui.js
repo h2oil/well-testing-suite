@@ -67,14 +67,14 @@
         R = R || _blank();
         var dl = function (id, a) { return '<datalist id="' + id + '">' + (a || []).map(function (v) { return '<option value="' + _esc(_in(v, 'lengthSmall')) + '"></option>'; }).join('') + '</datalist>'; };
         h += '<div class="btn-row">' + _btn('wct-schem', 'Copy from the well schematic') + _btn('wct-model', 'Copy from the well model') + (_rec(_model()) ? _btn('wct-del', 'Remove this check') : '') + '</div><div id="ig_ct_msg" class="rp-skip" role="status" aria-live="polite">' + _msg() + '</div>';
-        h += dl('ig_ct_ods', C && C.ODS) + dl('ig_ct_walls', C && C.WALLS) + '<div class="fg">' + _sel('ig_ct_use', 'Used as', (R.use ? [] : [['', 'Not chosen']]).concat([['job', 'Job string on the injector'], ['hung', 'Hung in the well (velocity string)']]), R.use) +
+        h += dl('ig_ct_ods', C && C.ODS) + dl('ig_ct_walls', C && C.WALLS) + '<div class="fg" style="margin-top:10px">' + _sel('ig_ct_use', 'Used as', (R.use ? [] : [['', 'Not chosen']]).concat([['job', 'Job string on the injector'], ['hung', 'Hung in the well (velocity string)']]), R.use) +
             _sel('ig_ct_end', 'End of the string', [['', 'Not chosen'], ['open', 'Open'], ['closed', 'Closed (plug, motor, check valve)']], R.end) + '</div>';
         R.sec.forEach(function (s, i) {
-            h += '<div class="fg">' + SF.map(function (f) { return _num('ig_ct_s' + i + '_' + f[0], (R.sec.length > 1 ? 'Section ' + (i + 1) + ' from the top: ' : '') + (R.sec.length > 1 ? f[2].toLowerCase() : f[2]) + (f[0] === 'len' && i === R.sec.length - 1 ? ', blank = to the end' : ''), s[f[1]], f[3], f[4], f[0] === 'od' ? ' list="ig_ct_ods"' : f[0] === 'wall' ? ' list="ig_ct_walls"' : ''); }).join('') + '</div>';
+            h += '<div class="fg" style="margin-top:10px">' + SF.map(function (f) { return _num('ig_ct_s' + i + '_' + f[0], (R.sec.length > 1 ? 'Section ' + (i + 1) + ' from the top: ' : '') + (R.sec.length > 1 ? f[2].toLowerCase() : f[2]) + (f[0] === 'len' && i === R.sec.length - 1 ? ', blank = to the end' : ''), s[f[1]], f[3], f[4], f[0] === 'od' ? ' list="ig_ct_ods"' : f[0] === 'wall' ? ' list="ig_ct_walls"' : ''); }).join('') + '</div>';
         });
         h += '<div class="btn-row">' + (R.sec.length < 4 ? _btn('wct-add', 'Add a section below') : '') + (R.sec.length > 1 ? _btn('wct-cut', 'Remove the last section') : '') + '</div>';
-        h += '<div class="fg">' + _sel('ig_ct_grade', 'Grade', [['', 'Not chosen']].concat(Object.keys(C ? C.GRADES : {}).map(function (k) { return [k, k]; })), R.grade) + F.map(function (f) { return _num('ig_ct_' + f[0], f[2], R[f[1]], f[3], f[4]); }).join('') + '</div>' +
-            '<div style="margin:10px 0 4px;font-size:12px;color:var(--text2)">Pull test for the free length (optional)</div><div class="fg">' + TF.map(function (f) { return _num('ig_ct_' + f[0], f[2], R.test ? R.test[f[1]] : null, f[3], f[4]); }).join('') + '</div>';
+        h += '<div class="fg" style="margin-top:10px">' + _sel('ig_ct_grade', 'Grade', [['', 'Not chosen']].concat(Object.keys(C ? C.GRADES : {}).map(function (k) { return [k, k]; })), R.grade) + F.map(function (f) { return _num('ig_ct_' + f[0], f[2], R[f[1]], f[3], f[4]); }).join('') + '</div>' +
+            '<div style="margin:10px 0 0;font-size:12px;color:var(--text2)">Pull test for the free length (optional)</div><div class="fg" style="margin-top:10px">' + TF.map(function (f) { return _num('ig_ct_' + f[0], f[2], R.test ? R.test[f[1]] : null, f[3], f[4]); }).join('') + '</div>';
         return h + '<div class="info-bar">Sizes to confirm against the pipe certificate. A pair of an outside diameter and a wall is not claimed as made.</div>';
     }
     function _msg() {

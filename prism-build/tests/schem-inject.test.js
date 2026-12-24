@@ -76,7 +76,7 @@ module.exports = [
     const E = B.load(), S = E.S, Q = E.D, M = freeze(must(assert, S.op.addInner(a1(E), spec({}))).M), id = M.strings.filter((s) => s.inject)[0].id, rid = M.strings.filter((s) => s.inject)[0].rows[0].id;
     const COL = { dark: '#3fb950', paper: '#1e7a34' }, group = (svg) => { const a = svg.indexOf('<g data-wsb="row" data-id="' + rid + '"'); assert.ok(a !== -1); return svg.slice(a, svg.indexOf('</g>', a)); };
     ['dark', 'paper'].forEach((theme) => [900, 390, 330].forEach((width) => {
-      const g = group(Q.svg(M, S.ctxOf(M), { width, height: 700, theme }).svg), w = /<line [^>]*stroke="([^"]+)" stroke-width="([\d.]+)"/.exec(g); assert.ok(w && w[1] === COL[theme] && +w[2] >= 2, theme + ' ' + width + ': ' + g); assert.strictEqual(g.split('data-part="inject-end"').length, 2, 'one tick'); assert.ok(!/#b83aa0|#cc4fb2/.test(g));
+      const g = group(Q.svg(M, S.ctxOf(M), { width, height: 700, theme }).svg), w = /<line [^>]*stroke="([^"]+)" stroke-width="([\d.]+)"/.exec(g); assert.ok(w && w[1] === COL[theme] && +w[2] >= 2 && +w[2] <= 3, theme + ' ' + width + ': ' + g); assert.strictEqual(g.split('data-part="inject-end"').length, 2, 'one tick'); assert.ok(!/#b83aa0|#cc4fb2/.test(g));
       const t = Q.trueView(M, S.ctxOf(M), { width, height: 700, theme }).svg, h = group(t), z = Array.from(h.matchAll(/stroke="(#[0-9a-f]{6})" stroke-width="([\d.]+)"/g)); assert.ok(z.some((x) => x[1] === COL[theme] && +x[2] >= 2), h); assert.strictEqual(t.split('data-part="inject-end"').length, 2);
     }));
     // no size: dashed, and no wider than the smallest one drawn

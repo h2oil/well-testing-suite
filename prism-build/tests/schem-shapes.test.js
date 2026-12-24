@@ -330,7 +330,7 @@ module.exports = [
     run(app, assert) {
       const W = app.win;
       assert.strictEqual(checkApi(assert, W, 'app build') >= 7, true, 'the namespaces of the files on disk');
-      const allowed = ['WTS_schem', 'WTS_schem_fmt', 'WTS_schem_lib', 'WTS_schem_draw', 'WTS_schem_cmd', 'WTS_schem_page', 'WTS_schem_ext', 'WTS_schem_sheet', 'WTS_schem_io', 'WTS_schem_shop'];
+      const allowed = ['WTS_schem', 'WTS_schem_fmt', 'WTS_schem_lib', 'WTS_schem_draw', 'WTS_schem_cmd', 'WTS_schem_page', 'WTS_schem_ext', 'WTS_schem_sheet', 'WTS_schem_io', 'WTS_schem_shop', 'WTS_schem_compare', 'WTS_schem_take'];   // 6.1: the last two (docs/V61-PLAN.md 3.5, 11)
       Object.keys(W).filter((k) => /^WTS_schem|^wsb/i.test(k)).forEach((k) => assert.ok(allowed.includes(k), 'global ' + k + ' is a namespace of the plan'));
       assert.deepStrictEqual(plain(W.WTS_schem_draw.SYMBOL_KEYS), FX.SYMBOL_KEYS);
       if (!onDisk('49-calc-schem.js')) {
