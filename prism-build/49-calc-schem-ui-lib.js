@@ -172,7 +172,9 @@
     // for a string inside the tubing (plan section 19): what holds it and what ends it, never a production packer or a sleeve
     QUICK.inner = [['Tubing', 'pipe', '', 'tubing'], ['Hang-off packer', 'add', 'hangpack'], ['Hang-off tool', 'add', 'hangslip'], ['Nipple', 'add', 'nipple'], ['Mule shoe', 'add', 'muleshoe'], ['Assembly', 'asm'], ['Template', 'tpl']];
     QUICK.innerwork = [['Pipe', 'pipe', '', 'ct'], ['Check valve', 'add', 'checkv'], ['Disconnect', 'add', 'onoff'], ['Nozzle', 'add', 'nozzle'], ['Gauges', 'add', 'carrier'], ['Assembly', 'asm'], ['Template', 'tpl']];
-    function _group(s) { return !s ? 'tubing' : (s.role === 'casing' ? 'casing' : (s.in ? (s.kind === 'work' ? 'innerwork' : 'inner') : (s.kind === 'work' ? 'work' : 'tubing'))); }
+    // an injection string (release 6.1): what ends it; no template is made for one
+    QUICK.inject = [['Pipe', 'pipe', '', 'ct'], ['Check valve', 'add', 'checkv'], ['Nozzle', 'add', 'nozzle'], ['Assembly', 'asm']];
+    function _group(s) { return !s ? 'tubing' : (s.role === 'casing' ? 'casing' : (s.in ? (s.inject ? 'inject' : s.kind === 'work' ? 'innerwork' : 'inner') : (s.kind === 'work' ? 'work' : 'tubing'))); }
     function _quickHtml(a) {
         var L = _L(), s = _active(a);
         return '<div class="wsb-l-q" role="group" aria-label="Quick add">' + QUICK[_group(s)].map(function (q) {

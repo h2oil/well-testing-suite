@@ -96,7 +96,7 @@ module.exports = [
       assert.deepStrictEqual(errors(A), [], 'no console.error (self-test)');
       assert.deepStrictEqual(Object.keys(A.win).sort(), ['WTS_methods', 'WTS_schem'], 'only WTS_schem and the methods queue on window');
       Object.keys(A.ctx).forEach((k) => assert.ok(['console', 'Math', 'JSON', 'window'].includes(k), 'no global ' + k));
-      assert.strictEqual(A.win.WTS_methods.queue.length, X.methods.length, 'the method rows wait in the queue');
+      assert.strictEqual(A.win.WTS_methods.queue.length, X.methods.length + 1, 'the method rows wait in the queue (the fixture lists those of 6.0, schem.inner_inject is new in 6.1)');
       const S0 = A.win.WTS_schem, W = plain(FX.FIX.wellA);
       assert.deepStrictEqual(plain(S0.checks(W)), [], 'checks without the model: nothing');
       const st0 = S0.stats(W);

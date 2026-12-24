@@ -477,7 +477,7 @@
                 if (r.lenNom === true) add('LEN_NOMINAL', { sid: s.id, rowId: r.id, keys: [r.id], text: _rowName(P, y) + ' has a placeholder length (\u2248 ' + _len(F, r.len_ft) + '): enter the real length.' });
                 // HANGER_NOT_TOP: an item that belongs at the top of its string (symbol end 'top') is not there. Not on a work string: a test
                 // or landing string carries a hanger part-way down (a fluted hanger at the mudline)
-                if (I.topItem && k > 0 && s.kind !== 'work' && !x.rows.slice(0, k).every(function (z) { return z.info.topItem; }))
+                if (I.topItem && k > 0 && (s.kind !== 'work' || s.inject) && !x.rows.slice(0, k).every(function (z) { return z.info.topItem; }))
                     add('HANGER_NOT_TOP', { sid: s.id, rowId: r.id, keys: [r.id], text: _rowName(P, y) + ' belongs at the top of ' + _text(s.name, 40) + '.',
                         fixes: [{ label: 'Move ' + _rowName(P, y) + ' to the top', op: 'moveBy', args: [s.id, [r.id], -k] }] });
                 // END_NOT_LAST: an end item has a row below it that is not an end item
@@ -658,7 +658,7 @@
     }
     // the checks of a string inside another one (plan section 19.5)
     function _innerChecks(P, x, add) {
-        var F = P.F, h = x.host, s = x.s, n = _text(s.name, 40), hn = _text(h.s.name, 40), I = _inner(P, x), job = s.kind === 'work', first = x.rows[0] || null;
+        var F = P.F, h = x.host, s = x.s, n = _text(s.name, 40), hn = _text(h.s.name, 40), I = _inner(P, x), job = s.kind === 'work' && !s.inject, first = x.rows[0] || null;
         P.tub.forEach(function (z) {      // two strings in one host at one depth
             if (z.host !== h || P.tub.indexOf(z) <= P.tub.indexOf(x)) return;
             var a = Math.max(z.top, x.top), b = Math.min(z.bot, x.bot);
@@ -683,7 +683,9 @@
         }
         if (first && !job && (I.toTopPerf_ft !== null || I.belowHost_ft > EPS)) {
             var perf = I.toTopPerf_ft === null ? '' : (I.toTopPerf_ft >= 0 ? _len(F, I.toTopPerf_ft) + ' above' : _len(F, -I.toTopPerf_ft) + ' below') + ' the top perforation', cs = I.belowHost_ft > EPS ? _boreAt(P, Math.min(x.bot, (h.bot + x.bot) / 2)) : null;
-            add('INNER_END', { sid: s.id, rowId: x.rows[x.rows.length - 1].r.id, keys: [s.id], text: I.belowHost_ft > EPS
+            add('INNER_END', { sid: s.id, rowId: x.rows[x.rows.length - 1].r.id, keys: [s.id], text: s.inject ? (I.belowHost_ft > EPS
+                ? n + ' ends ' + _len(F, I.belowHost_ft) + ' below ' + hn + ': chemical enters ' + (cs ? _text(cs.name, 40) : 'the hole') + ' there.' + (perf ? ' It ends ' + perf + '.' : '')
+                : n + ' ends ' + perf + ': chemical enters the tubing there.') : I.belowHost_ft > EPS
                 ? n + ' ends ' + _len(F, I.belowHost_ft) + ' below ' + hn + ': from there it stands in ' + (cs ? _text(cs.name, 40) : 'no casing') + '.' + (perf ? ' It ends ' + perf + '.' : '')
                 : n + ' ends ' + perf + ', inside ' + hn + '. Below it the flow is through larger bores, where liquid can still collect: see the loading check in Well Performance.' });
         }
@@ -1418,6 +1420,22 @@
         var F = P.F, first = W.path.filter(function (x) { return x.rows.length; }).sort(function (p, q) { return p.top - q.top; })[0], up = W.left.filter(function (x) { return x.top <= HEAD_ZONE_FT; })[0];
         return first && up && first.top > HEAD_ZONE_FT ? _noRun('NO_HEAD', 'The flow path starts at ' + _dep(F, first.top) + ' with ' + _text(first.s.name, 40) + ', and ' + _text(up.s.name, 40) + ', which starts at ' + _dep(F, up.top) + ', does not lead into it. Correct the depths or the sizes where the two meet.') : null;
     }
+    // what an injection string takes from the flow in its host, for the interval where it takes most: the share of the area d²/D², and the friction with the string
+    // over the friction without it = (1/(1 − d²/D²))² · D/(D − d), from the mean velocity and the hydraulic diameter D − d at a constant friction factor (an assumption)
+    function _injectPart(F, x) {
+        var h = x.host, xs = _sizes(x), best = null, miss = false, several = {};
+        _sizes(h).forEach(function (g) {
+            xs.forEach(function (k) {
+                if (!(Math.min(g.bot, k.bot) - Math.max(g.top, k.top) > EPS)) return;
+                if (!_fin(g.id) || !_fin(k.od) || !(k.od < g.id)) { miss = true; return; }
+                var r = k.od * k.od / (g.id * g.id), f = Math.pow(1 / (1 - r), 2) * g.id / (g.id - k.od);
+                several[g.id + '|' + k.od] = 1; if (!best || f > best.f) best = { r: r, f: f };
+            });
+        });
+        if (miss || !best) return 'What it takes from the flow area is not worked out: ' + (miss ? 'a size is missing or does not fit.' : 'it stands in no pipe of ' + _text(h.s.name, 40) + '.');
+        var up = Object.keys(several).length > 1 ? 'up to ' : '';
+        return 'It takes ' + up + F.fmt(best.r * 100, 1, 1) + ' % of the flow area; the friction there is ' + (up || 'about ') + F.fmt(best.f, 2, 2) + ' times higher than shown (estimate).';
+    }
     // exportTo(M, o): the strings as the well model takes them (≤ 10 rows of {kind, tubKey, id, od, wall, rough, topMd, botMd}): each string
     // in intervals of one pipe size (a tool between two runs of one size belongs to them), inner strings first, then the casing from the
     // inside out; rows over the limit leave the outermost casing out, and said says so. The rows pass the well model's own cleaner when it is
@@ -1457,11 +1475,13 @@
             if (path.indexOf(h) === -1) { said.push(n + ' is left out: it is inside ' + hn + ', which is not sent.'); return; }
             // annulus flow: the well model takes the space outside the tubing, so a string inside it changes nothing there; it is sent beside its host, marked (model2-3)
             if (_isObj(_wpWell(o.wp)) && _wpWell(o.wp).path === 'annulus') {
-                var no = x.s.kind === 'work' ? ' is a job string and is left out' : (_sizes(x).some(function (g) { return g.od === null || g.id === null; }) ? ' has ' + _noSize(_sizes(x)) + ' for all of it and is left out' : '');
+                var no = x.s.inject ? ' is an injection string and is left out' : x.s.kind === 'work' ? ' is a job string and is left out' : (_sizes(x).some(function (g) { return g.od === null || g.id === null; }) ? ' has ' + _noSize(_sizes(x)) + ' for all of it and is left out' : '');
                 if (!no) sent.push(x);
                 said.push('The well model is set to annulus flow, between the casing and ' + hn + ': ' + n + (no || ' is not in its flow path') + '.');
                 return;
             }
+            // an injection string is never the way of the flow: what it takes from the flow area is said in numbers
+            if (x.s.inject) { said.push(n + ' is left out: the flow is up ' + hn + '. ' + _injectPart(F, x)); return; }
             if (flow === 'host' || (fx && fx !== x)) { said.push(n + ' is left out: the flow is up ' + (fx && fx.host === h ? _text(fx.s.name, 40) : hn) + '.'); return; }
             if (!fx && x.s.kind === 'work') { said.push(n + ' is a job string and is left out: the flow is up ' + hn + '. With it in place the flow area is smaller.'); return; }
             var choice = [{ flow: x.s.id, text: 'Up ' + n }, { flow: 'host', text: 'Up ' + hn + ', as if ' + n + ' were not there' }];
@@ -1622,13 +1642,14 @@
     wpx.importFrom = importFrom; wpx.exportTo = exportTo;
     var op = S.op = S.op || {};
     op.spaceOut = spaceOut; op.setSurface = setSurface;
-    // the methods register (plan D8): four rows, status 'assumption', never a default over an existing method
+    // the methods register (plan D8): five rows, status 'assumption', never a default over an existing method
     G.WTS_methods = G.WTS_methods || { queue: [] };
     var reg = G.WTS_methods.register || function (e) { (G.WTS_methods.queue = G.WTS_methods.queue || []).push(e); };
     [{ key: 'schem.buoyed_weight', title: 'Well schematic: buoyed weight with steel at 65.5 ppg', source: 'buoyancy factor 1 − fluid density / 65.5 ppg (steel); weights from the entered lb/ft only' },
      { key: 'schem.fit_verdict', title: 'Well schematic: fit verdict thresholds (0.125 in below the drift = passes)', source: 'pipe body OD against the drift of the pipe table (else the ID); coupling ODs not checked' },
      { key: 'schem.protector_rule', title: 'Well schematic: line protector count rule', source: 'one cross-coupling protector per coupling and side, sized by the channels passing it; one mid-joint clamp per joint and side' },
-     { key: 'schem.inner_volumes', title: 'Well schematic: volumes and flow areas with a string inside the tubing', source: 'capacity by the nominal pipe sizes over each depth interval; a tool counts as pipe of its string; coupling ODs not in the pipe table', test: 'schem-inner-checks.test.js' }
+     { key: 'schem.inner_volumes', title: 'Well schematic: volumes and flow areas with a string inside the tubing', source: 'capacity by the nominal pipe sizes over each depth interval; a tool counts as pipe of its string; coupling ODs not in the pipe table', test: 'schem-inner-checks.test.js' },
+     { key: 'schem.inner_inject', title: 'Well schematic: what an injection string inside the tubing takes from the flow', source: 'area share d\u00b2/D\u00b2; friction factor constant, mean velocity in the annular area, hydraulic diameter D \u2212 d: (1/(1 \u2212 d\u00b2/D\u00b2))\u00b2 \u00b7 D/(D \u2212 d)', test: 'schem-inject.test.js' }
     ].forEach(function (e) { reg({ key: e.key, module: 'schematic', title: e.title, status: 'assumption', kind: 'assumption', source: e.source, test: e.test || 'schem-l1-checks.test.js', usedBy: ['schematic'], isDefault: false, note: 'screening — not a design check' }); });
 })();
 

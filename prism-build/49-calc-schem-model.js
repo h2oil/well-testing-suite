@@ -1573,8 +1573,8 @@
             if (!_usablePipe(s)) return _fail('NO_PIPE', 'Say which pipe ' + s.name + ' is made of to give it a bottom.');
             s.rows.push(_pipeRun(W, s, spec.bot_ft - s.top_ft)); _tidy(s, notes, null, o);
         }
+        if (!_blank(spec.inject)) { var bad3 = _injectBad(s, spec.inject, spec.in, s.kind); if (bad3) return bad3; s.inject = _injectOf(spec.inject); }
         if (!_blank(spec.in)) { var bad2 = _inBad(W, s, spec.in, o); if (bad2) return bad2; s.in = spec.in; }
-        if (!_blank(spec.inject)) { var bad3 = _injectBad(s, spec.inject, s.in, s.kind); if (bad3) return bad3; s.inject = _injectOf(spec.inject); }
         return _ok(W, [s.id], notes);
     }
     // the mark of an injection string x on a string of that host and kind: a refusal, or null
@@ -1605,10 +1605,10 @@
             if (x.id === s.id || !(b > a + EPS)) return false;
             return bot > top + EPS ? (top < b - EPS && a < bot - EPS) : (top >= a - EPS && top < b - EPS);
         })[0];
-        return hit ? _fail('OVERLAP', hit.name + ' is already inside ' + h.name + ' from ' + _d(o, hit.top_ft) + ' to ' + _d(o, _bottom(hit)) + '.') : null;
+        return hit ? _fail('OVERLAP', hit.name + ' is already inside ' + h.name + ' from ' + _d(o, hit.top_ft) + ' to ' + _d(o, _bottom(hit)) + '.' + (!_blank(s.inject) && hit.kind !== 'work' ? ' Strap the line on ' + hit.name + ' instead.' : '')) : null;
     }
     // a string inside another one that is made d longer at its end: the refusal when it would then meet another string in there (OVERLAP), else null
-    function _longer(W, s, d, o) { return s.in && _S(W, s.in) ? _inBad(W, { id: s.id, name: s.name, role: s.role, kind: s.kind, top_ft: s.top_ft, rows: s.rows.concat([{ len_ft: d }]) }, s.in, o, { bot: true }) : null; }
+    function _longer(W, s, d, o) { return s.in && _S(W, s.in) ? _inBad(W, { id: s.id, name: s.name, role: s.role, kind: s.kind, inject: s.inject, top_ft: s.top_ft, rows: s.rows.concat([{ len_ft: d }]) }, s.in, o, { bot: true }) : null; }
     // the item a string inside another one hangs by never goes into the body of a valve of the host (one rule for the drag, the drop, the dialog, the tally and
     // the typed line): a refusal with the first depth below it, in the display unit and rounded down the hole, or null. The symbols are those of the
     // check INNER_VALVE (49-calc-schem-checks.js, CLOSE_SYMS)

@@ -188,7 +188,7 @@
             var H = S.host, lo = Math.max(S.top, H.top), hi = Math.min(S.bot, H.bot), pipes = H.rows.filter(function (r) { return r.pipe; }), in_ = pipes.filter(function (r) { return r.top < hi - EPS && r.bot > lo + EPS; }), bore = Infinity, p0;
             (in_.length ? in_ : pipes).forEach(function (r) { bore = Math.min(bore, r.id_in); }); if (bore === Infinity) bore = H.id_in;
             S.bore = bore;
-            S.rows.forEach(function (r) { var od = r.od; r.trueOd = od; if (!r.sized) { r.od = 0.55 * bore; r.id_in = r.od * 0.86; } else if (od > bore - 0.02) { r.od = 0.8 * bore; r.id_in = r.od * r.id_in / od; } });
+            S.rows.forEach(function (r) { var od = r.od; r.trueOd = od; if (!r.sized && S.src.inject) { r.od = 0.25; r.id_in = 0.15; } else if (!r.sized) { r.od = 0.55 * bore; r.id_in = r.od * 0.86; } else if (od > bore - 0.02) { r.od = 0.8 * bore; r.id_in = r.od * r.id_in / od; } });
             p0 = S.rows.filter(function (r) { return r.pipe; })[0] || S.rows[0]; S.trueOd = p0.sized ? p0.trueOd : null; S.od = p0.od; S.id_in = p0.id_in;
         });
     }
@@ -876,7 +876,7 @@
         // the room along the path that a marker may take: 0.86 of the distance to the nearest tool of its string
         // SP: the tool colours; in a string inside another one the pipe parts take the colour of that string
         function drawTool(S, r, idx, rc, nz) {
-            var state = _own(open_, r.id) ? 'open' : r.state, P1 = nz ? SPI : SP, ro = nz ? radOf(S, r, nz) : rad(r.od, s), ri = wall(ro, r.id_in * s), dx = 2 * S.dx * s, mid = (r.top + r.bot) / 2, Lp = r.len * Q.k, inf = _sinfo(r.sym), p0 = Q.pt(r.top), p1 = Q.pt(r.bot), bend = Math.abs(p0.ux * p1.uy - p0.uy * p1.ux), out = '';
+            var state = _own(open_, r.id) ? 'open' : r.state, P1 = nz ? (nz.inj ? SPJ : SPI) : SP, ro = nz ? radOf(S, r, nz) : rad(r.od, s), ri = wall(ro, r.id_in * s), dx = 2 * S.dx * s, mid = (r.top + r.bot) / 2, Lp = r.len * Q.k, inf = _sinfo(r.sym), p0 = Q.pt(r.top), p1 = Q.pt(r.bot), bend = Math.abs(p0.ux * p1.uy - p0.uy * p1.ux), out = '';
             rc = Math.max(rc, ro + 2.5);
             var tall = inf && !inf.wide && Lp >= Math.max(12, 0.62 * inf.minH * Math.max(1, Math.min(ro, 15) / 6)) && ro >= 2.4;
             if (bend < 0.05 && tall) {
@@ -937,16 +937,18 @@
             if (!S.host) return null;
             var H = S.host, hb = Infinity; H.rows.forEach(function (r) { if (r.pipe && r.top < Math.max(S.bot, S.top + EPS) && r.bot > S.top) hb = Math.min(hb, wall(rad(r.od, s), r.id_in * s)); });
             if (hb === Infinity) hb = wall(rad(H.od, s), H.id_in * s);
-            return { hb: hb, thin: hb < 5 };
+            return { hb: hb, thin: hb < 5, inj: !!S.src.inject };
         }
         function radOf(S, r, nz) { var ro = rad(r.od, s); return !nz ? ro : (nz.thin ? 1 : Math.min(ro, nz.hb - 1.5)); }
+        // an injection string (release 6.1): one line in the colour of a chemical line, 2 px wide at least, with a tick at its end
+        var CHEM = T.line.chem, SPJ = Object.assign({}, SP, { steel: CHEM, steelEdge: CHEM, bore: T.innerBore });
         var SPI = Object.assign({}, SP, { steel: T.innerEdge, steelEdge: T.innerEdge, bore: T.innerBore });
         // inner strings: pipe first, then the tools of the string on it; dimmed ones first, then those that stand on their own, then those inside them
         I.tubing.slice().sort(function (a, b) { return ((dim[b.id] ? 1 : 0) - (dim[a.id] ? 1 : 0)) || ((a.host ? 1 : 0) - (b.host ? 1 : 0)) || (a.order - b.order); }).forEach(function (S) {
             var op = dim[S.id] ? ' opacity="0.42"' : '', dx = 2 * S.dx * s, tools = [], nb = mids(S), nz = nestOf(S);
             S.rows.forEach(function (r, idx) {
                 var ro = radOf(S, r, nz), ri = wall(ro, r.id_in * s), open = '<g data-wsb="row" data-id="' + _esc(r.id) + '" data-sid="' + _esc(S.id) + '"' + op + '><title>' + _esc(r.name || r.kind) + (_own(open_, r.id) ? ' (held open by ' + _esc(open_[r.id]) + ')' : '') + '</title>', base = !(r.len > 0) ? '' :
-                    !nz ? band(r.top, r.bot, dx, ro, SP.steel) + band(r.top, r.bot, dx, ri, SP.bore) : nz.thin ? band(r.top, r.bot, dx, 1, T.innerEdge, r.sized ? '' : ' stroke-dasharray="5 3"') :
+                    !nz ? band(r.top, r.bot, dx, ro, SP.steel) + band(r.top, r.bot, dx, ri, SP.bore) : nz.inj ? band(r.top, r.bot, dx, Math.max(1, ro), CHEM, r.sized ? '' : ' stroke-dasharray="5 3"') : nz.thin ? band(r.top, r.bot, dx, 1, T.innerEdge, r.sized ? '' : ' stroke-dasharray="5 3"') :
                     band(r.top, r.bot, dx, ro, T.innerEdge, r.sized ? '' : ' stroke-dasharray="5 3"') + band(r.top, r.bot, dx, ri, T.innerBore);
                 if (r.pipe) { out.push(open + hit(r.top, r.bot, dx, ro) + base + overlay(r, S, ro) + '</g>'); return; }
                 var a = _boreAround(I, S, (r.top + r.bot) / 2), rc = S.host && a && a.S === S.host ? Math.max(nz.hb, 0) : (a ? a.id * s - Math.abs(dx) : ro + 7), q;
@@ -956,6 +958,7 @@
                 tools.push(open + hit(r.top, r.bot, dx, q.r, nb) + base + q.s + overlay(r, S, q.r) + '</g>');
             });
             out.push(tools.join(''));
+            if (nz && nz.inj) out.push(local(S.bot, dx, '<path data-part="inject-end" d="M-5 0H5" fill="none" stroke="' + CHEM + '" stroke-width="2"' + op + '/>'));
         });
         // a press inside a tubing with a string in it picks a row of the active string where that one has the depth (plan 19.8): its rows once more on
         // top, as transparent bands as wide as the tubing. No active string of the two: what is under the pointer
@@ -1044,7 +1047,7 @@
             var a = x.type === 'annot' ? 'data-annot="' + _esc(x.id) + '"' : x.removed ? 'data-label-removed="' + _esc(x.id) + '"' : 'data-label-for="' + _esc(x.id) + '"', lead = '<path d="' + dOf(x.lead) + '" fill="none" stroke="' + (x.removed ? T.removed : isSel ? T.sel : T.dim) + '" stroke-width="0.7" stroke-opacity="0.75"' + (x.removed ? ' stroke-dasharray="2 2"' : '') + '/><circle cx="' + n(x.lead[0][0]) + '" cy="' + n(x.lead[0][1]) + '" r="1.3" fill="' + (x.type === 'annot' ? T.path : T.dim) + '"/>';
             if (x.anch.length > 1) { var sdB = x.s0, rB = x.r + 4 + 3 * brk[sdB]++; lead += '<path d="' + dOf(pts(x.anch[0], x.anch[x.anch.length - 1], sdB * rB)) + '" fill="none" stroke="' + T.dim + '" stroke-width="0.8"/>' + x.anch.map(function (m) { return local(m, 0, '<path d="M' + n2(sdB * rB) + ' 0H' + n2(sdB * (rB - 3)) + '" fill="none" stroke="' + T.dim + '" stroke-width="0.9"/>'); }).join(''); }
             if (x.tri) { var tcx = end ? x.lx - mk - wM - fs * 0.7 : x.lx + mk + fs * 0.5, tcy = y - fs * 0.32, ts = fs * 0.5, tc = x.removed ? T.removed : added[x.id] ? T.added : T.changed; tri = _poly([[tcx, tcy - ts], [tcx + ts, tcy + ts * 0.8], [tcx - ts, tcy + ts * 0.8]], T.bg, ' stroke="' + tc + '" stroke-width="1.1" data-rev="1"') + (rev ? _text(tcx, tcy + ts * 0.62, rev, tc, ' text-anchor="middle" font-size="7"') : ''); }
-            if (mk) tri += _rect(end ? x.lx - 3 : x.lx, x.y0 + 2, 3, x.h - 5, T.innerEdge, ' data-inner="1"');
+            if (mk) tri += _rect(end ? x.lx - 3 : x.lx, x.y0 + 2, 3, x.h - 5, x.nest && x.nest.src.inject ? T.line.chem : T.innerEdge, ' data-inner="1"');
             // the whole box of a label takes the press: between its letters lies a formation band, which would be picked instead
             var press = x.type === 'annot' || x.removed || !x.box ? '' : _rect(x.box.x0, x.box.y0, x.box.x1 - x.box.x0, x.box.y1 - x.box.y0, T.bg, ' fill-opacity="0" pointer-events="all" data-press="1"');
             out.push('<g ' + a + '>' + (x.full !== x.text ? '<title>' + _esc(x.full) + '</title>' : '') + lead + press + tri + '<text x="' + n(x1) + '" y="' + n(y) + '" fill="' + col + '"' + (end ? ' text-anchor="end"' : '') + (x.type === 'annot' ? ' font-weight="600"' : '') + halo + '>' + (x.code ? '<tspan font-weight="700" fill="' + T.dim + '">' + _esc(x.code) + '</tspan><tspan dx="5">' + _esc(x.text) + '</tspan>' : _esc(x.text)) + '</text>' +
