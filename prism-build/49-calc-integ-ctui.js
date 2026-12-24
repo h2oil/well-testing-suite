@@ -19,6 +19,7 @@
         ['yp', 'Yp_psi', 'Yield strength', 'pressure', 'psi'], ['coll', 'collapse_psi', 'Collapse rating of the certificate, blank = rating needed', 'pressure', 'psi'],
         ['inppg', 'inPpg', 'Fluid density inside', 'densityLiquid', 'ppg'], ['outppg', 'outPpg', 'Fluid density outside', 'densityLiquid', 'ppg'], ['pin', 'pIn_psig', 'Pressure inside at surface', 'pressureG', 'psig'],
         ['whp', 'whp_psig', 'Wellhead pressure outside', 'pressureG', 'psig'], ['bha', 'bha_lbf', 'Buoyed weight of the tools, blank = 0', 'force', 'lbf']];
+    var TF = [['f1', 'F1_lbf', 'First pull', 'force', 'lbf'], ['f2', 'F2_lbf', 'Second pull', 'force', 'lbf'], ['st', 'stretch_in', 'Stretch measured between them', 'lengthSmall', 'in']];     // the pull test
     var SF = [['od', 'od_in', 'Outside diameter', 'lengthSmall', 'in'], ['wall', 'wall_in', 'Wall', 'lengthSmall', 'in'], ['len', 'len_ft', 'Length', 'length', 'ft']];
 
     function _fin(x) { return typeof x === 'number' && isFinite(x); }
@@ -62,7 +63,8 @@
             h += '<div class="fg">' + SF.map(function (f) { return _num('ig_ct_s' + i + '_' + f[0], (R.sec.length > 1 ? 'Section ' + (i + 1) + ' from the top: ' : '') + (R.sec.length > 1 ? f[2].toLowerCase() : f[2]) + (f[0] === 'len' && i === R.sec.length - 1 ? ', blank = to the end' : ''), s[f[1]], f[3], f[4], f[0] === 'od' ? ' list="ig_ct_ods"' : f[0] === 'wall' ? ' list="ig_ct_walls"' : ''); }).join('') + '</div>';
         });
         h += '<div class="btn-row">' + (R.sec.length < 4 ? _btn('wct-add', 'Add a section below') : '') + (R.sec.length > 1 ? _btn('wct-cut', 'Remove the last section') : '') + '</div>';
-        h += '<div class="fg">' + _sel('ig_ct_grade', 'Grade', [['', 'Not chosen']].concat(Object.keys(C ? C.GRADES : {}).map(function (k) { return [k, k]; })), R.grade) + F.map(function (f) { return _num('ig_ct_' + f[0], f[2], R[f[1]], f[3], f[4]); }).join('') + '</div>';
+        h += '<div class="fg">' + _sel('ig_ct_grade', 'Grade', [['', 'Not chosen']].concat(Object.keys(C ? C.GRADES : {}).map(function (k) { return [k, k]; })), R.grade) + F.map(function (f) { return _num('ig_ct_' + f[0], f[2], R[f[1]], f[3], f[4]); }).join('') + '</div>' +
+            '<div style="margin:10px 0 4px;font-size:12px;color:var(--text2)">Pull test for the free length (optional)</div><div class="fg">' + TF.map(function (f) { return _num('ig_ct_' + f[0], f[2], R.test ? R.test[f[1]] : null, f[3], f[4]); }).join('') + '</div>';
         return h + '<div class="info-bar">Sizes to confirm against the pipe certificate. A pair of an outside diameter and a wall is not claimed as made.</div>';
     }
     function _msg() {
@@ -174,6 +176,9 @@
         else if (k === 'grade') {
             var g = (G.WTS_ctpipe && G.WTS_ctpipe.GRADES) || {}, old = R.grade ? g[R.grade] : null; R.grade = g[el.value] ? el.value : null;
             if (R.grade && (R.Yp_psi === null || (old && Math.abs(old - R.Yp_psi) < 0.5))) { R.Yp_psi = g[R.grade]; whole = true; }       // a yield typed by hand stays: the check asks
+        } else if (TF.some(function (x) { return x[0] === k; })) {
+            var tf = TF.filter(function (x) { return x[0] === k; })[0], t = R.test || { F1_lbf: null, F2_lbf: null, stretch_in: null }; t[tf[1]] = typed(tf[3]);
+            R.test = TF.some(function (x) { return _fin(t[x[1]]); }) ? t : null;
         } else { var q = F.filter(function (x) { return x[0] === k; })[0]; if (!q) return true; R[q[1]] = typed(q[3]); }
         if (!whole) ST.painted = JSON.stringify(R);
         _write(R);
@@ -209,6 +214,8 @@
             h += _row(KN[k], open ? '⚠ collapse rating needed' : c.sf === null ? 'no load' : SYM[c.verdict] + ' SF ' + _fmt(c.sf, 2) + ' against ' + _fmt(c.df, 2) + ' at ' + ft(c.md) + ' MD' + by[c.state]);
         });
         if (r.pull) h += _row('Pull left', r.pull.left === null ? 'none: the pressure alone is over the von Mises limit' : (r.pull.left < 0 ? 'none: over the limit by ' + f(-r.pull.left) : f(r.pull.left)) + ' (at ' + ft(r.pull.md) + ' MD' + by[r.pull.state] + ')');
+        h += _row('Stretch against its unloaded length, without temperature', _u(r.stretch_in, 'lengthSmall', 'in', 1, 0));
+        if (r.test) h += _row('Free length from the pull test', r.test.ok ? ft(r.test.free_ft) + (r.test.short ? '; reads short because of friction (inclination above 20°)' : '') : 'no number. ' + r.test.text) + _row('Pull test', f(R.test.F1_lbf) + ' to ' + f(R.test.F2_lbf) + ', ' + _u(R.test.stretch_in, 'lengthSmall', 'in', 2, 1));
         h += _v(r.verdict, { ok: 'Every check is within its design factor', warn: 'The factors are met, but see the warnings: no pass is given', needsRating: 'Collapse rating needed: this check is open, never passed', fail: 'At least one check is below its design factor' }[r.verdict] + ' (' + LABEL + ').');
         r.warnings.forEach(function (w) { h += '<div class="wp-v">' + _esc(w.msg) + '</div>'; });
         return h + _row('Method', PROVISIONAL) + '</div>';

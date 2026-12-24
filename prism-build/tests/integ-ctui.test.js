@@ -60,4 +60,9 @@ module.exports = [
     S.store.write(inner(inner(M, { bot_ft: 3000 }), { top_ft: 4000, bot_ft: 6000, hang: 'sealed', kind: 'tubing', name: 'VS' }), { reason: 'test' }); set(app, { bot: 5000 }); act(app, 'wct-schem'); assert.strictEqual(app.findAll('#ig_ct_card [data-act="wct-pick"]').length, 2); assert.strictEqual(rec(app).botMd, 5000, 'nothing picked');
     act(app, 'wct-del'); act(app, 'wct-open'); act(app, 'wct-model'); r = rec(app); assert.deepStrictEqual([r.use, r.topMd, r.botMd, r.sec[0].od_in, r.sec[0].wall_in, r.hostId_in, r.grade, r.src], ['hung', 0, 10000, 3.5, 0.254, 6.276, null, 'model:0']);
   } },
+  { name: 'CTU6 stretch and pull test on the card', wp: WP, run(app, assert) {
+    seed(app); open(app); act(app, 'wct-open'); set(app, FULL); set(app, { pin: 0, whp: 0 }); assert.strictEqual(row(app, 'Stretch against'), '55.5 in'); assert.strictEqual(row(app, 'Free length'), null);
+    set(app, { f1: 16000 }); assert.match(row(app, 'Free length'), /^no number\. Still to enter: second pull, measured stretch/); set(app, { f2: 21000, st: 30 }); assert.match(row(app, 'Free length'), /^8,099 ft$/); assert.ok(row(app, 'Weight at the injector'));
+    set(app, { f1: '', f2: '', st: '' }); assert.strictEqual(rec(app).test, null); assert.ok(!/NaN|undefined|null/.test(txt(app.el('ig_ct_box'))));
+  } },
 ];

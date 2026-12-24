@@ -52,4 +52,15 @@ module.exports = [
     pct(assert, two.surface.Feff, 6000 * 1.59418 + 4000 * wb2, 'sum'); const q = two.pts.filter((x) => x.md === 4000); assert.strictEqual(q.length, 2); assert.near(q[0].Feff, q[1].Feff, 1e-9);
     pct(assert, good(assert, run(app, { bha_lbf: 500 })).surface.Feff, 16441.8, 'with tools');
   } },
+  { name: 'CTE7 stretch 55.47 in; 30 in for 5,000 lbf more pull = 8,099 ft free; longer than the string, deviated, incomplete, two walls', wp: WP, run(app, assert) {
+    const T = (F1_lbf, F2_lbf, stretch_in) => ({ test: { F1_lbf, F2_lbf, stretch_in } });
+    pct(assert, good(assert, run(app)).stretch_in, 55.47, 'stretch'); assert.strictEqual(run(app).test, null);
+    // with 3,000 psig inside and outside the axial strain also takes -3,000·0.4·12·10,000 / 30e6 in = -4.8 in
+    pct(assert, run(app, { whp_psig: 3000, pIn_psig: 3000 }).stretch_in, 55.47 - 4.8, 'with pressure');
+    const a = run(app, T(16000, 21000, 30)).test; assert.ok(a.ok && !a.short); pct(assert, a.free_ft, 8099, 'free');
+    const l = run(app, T(16000, 21000, 40)).test; assert.ok(!l.ok && !('free_ft' in l) && /more than the string/.test(l.text)); assert.match(run(app, T(16000, null, 30)).test.text, /second pull/); assert.ok(!run(app, T(5, 5, 1)).test.ok);
+    assert.strictEqual(run(app, T(16000, 21000, 30), { survey: [[0, 0, 0], [2000, 0, 0], [3000, 25, 0], [10000, 25, 0]] }).test.short, true);
+    // 0.156 in over the first 4,000 ft: 12·4,000·5,000 / (30e6·0.658677) = 12.146 in, the other 17.854 in on 0.539961 in²: 4,819.8 ft
+    pct(assert, run(app, Object.assign({ sec: [{ od_in: 1.5, wall_in: 0.156, len_ft: 4000 }, { od_in: 1.5, wall_in: 0.125, len_ft: null }] }, T(16000, 21000, 30))).test.free_ft, 8819.8, 'two walls');
+  } },
 ];

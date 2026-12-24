@@ -16,6 +16,8 @@
 //   Tension Yp·A/F_a; von Mises (WTS_wp_integrity.vme) with F_a/A ± bendingStress(OD, dogleg); burst from WTS_wp_integrity.ratings; collapse only
 //   against an entered rating (never derived, never ✓ without it).  A closed end is checked a second time with the inside bled to 0 at surface.
 //   Pull left = the least over the string of (tension limit, von Mises limit) less F_a.
+//   Stretch (item 4.2) against the unloaded length: sum of the integral of [F_a − 2ν(p_i·A_i − p_o·A_o)] ds/(E·A), E 30e6 psi, ν 0.30.  Free length of a
+//   pull test {F1_lbf, F2_lbf, stretch_in}: the length from the top whose stretch under F2 − F1 is the measured one (one size: E·A·ΔL/(F2 − F1)).
 //   NOT in it: fatigue, reel and guide-arch bending, corrosion, welds, H2S allowance, friction, buckling, lock-up. stringForces is not used: its end
 //   force is a packer formula.
 // =============================================================================
@@ -24,7 +26,7 @@
     var G = (typeof window !== 'undefined') ? window : globalThis;
     var NS = G.WTS_wp_integrity = G.WTS_wp_integrity || {};        // merge, never replace; never NOT_BUILT on the namespace
     var PROVISIONAL = 'provisional — not verified against a published example', LABEL = 'screening — not a design certification';
-    var DF_DEF = { burst: 1.10, collapse: 1.00, tension: 1.30, triaxial: 1.25 }, KINDS = ['tension', 'triaxial', 'burst', 'collapse'], STEP = 100;
+    var DF_DEF = { burst: 1.10, collapse: 1.00, tension: 1.30, triaxial: 1.25 }, KINDS = ['tension', 'triaxial', 'burst', 'collapse'], STEP = 100, E_STEEL = 30e6, NU = 0.30;
     var NAMES = { use: 'use of the string', botMd: 'end depth', od: 'outside diameter', wall: 'wall', Yp_psi: 'yield strength', end: 'end type', inPpg: 'fluid density inside', outPpg: 'fluid density outside',
         pIn_psig: 'pressure inside at surface', whp_psig: 'wellhead pressure', hostId_in: 'smallest bore it runs through', len: 'length of a section' };
     function _fin(x) { return typeof x === 'number' && isFinite(x); }
@@ -36,6 +38,20 @@
         try { var W = WB.build({ survey: Array.isArray(survey) ? survey : [], strings: [{ kind: 'casing', od: 20, id: 19, topMd: 0, botMd: bot }], midPerfMd: bot }, {}); return W && W.ok ? W : null; } catch (e) { return null; }
     }
     function _dls(W, md) { var st = W.stations || []; for (var k = 1; k < st.length; k++) if (md <= st[k].md + 1e-9) return _fin(st[k].dls) ? st[k].dls : 0; return 0; }
+    // the pull test: {ok, free_ft} | {ok:false, text}; null when nothing is entered
+    function _pullTest(t, S, L, incMax) {
+        if (!_isObj(t) || !['F1_lbf', 'F2_lbf', 'stretch_in'].some(function (k) { return _fin(t[k]); })) return null;
+        var miss = [['F1_lbf', 'first pull'], ['F2_lbf', 'second pull'], ['stretch_in', 'measured stretch']].filter(function (k) { return !_fin(t[k[0]]); }).map(function (k) { return k[1]; });
+        if (miss.length) return { ok: false, text: 'Still to enter: ' + miss.join(', ') + '.' };
+        if (!(t.F2_lbf > t.F1_lbf) || !(t.stretch_in > 0)) return { ok: false, text: 'The second pull must be more than the first one, and the stretch above 0.' };
+        var left = t.stretch_in / (t.F2_lbf - t.F1_lbf), len = 0;                       // inches per lbf still to be found
+        for (var i = 0; i < S.length; i++) {
+            var c = 12 / (E_STEEL * S[i].A), part = S[i].bot - S[i].top;
+            if (left <= part * c + 1e-15) return { ok: true, free_ft: len + left / c, short: incMax > 20 };
+            left -= part * c; len += part;
+        }
+        return { ok: false, text: 'The stretch gives a free length of more than the string: check the two pulls and the measurement.' };
+    }
     // axial stresses at which the von Mises stress at the inner wall equals lim: sa² − sa(sr + st) + sr² + st² − sr·st = lim²; the upper one, or null
     function _saMax(V, lim) { var d = lim * lim - 0.75 * (V.st - V.sr) * (V.st - V.sr); return d >= 0 ? (V.sr + V.st) / 2 + Math.sqrt(d) : null; }
 
@@ -95,6 +111,9 @@
             }
         }
         pts.reverse();
+        var stretch = 0;
+        pts.forEach(function (p) { var q = p.s, pi = rec.pIn_psig + gi * p.z, po = rec.whp_psig + go * p.z, x = pi * q.Ai - po * q.Ao; p.e = (p.Feff + x - 2 * NU * x) / (E_STEEL * q.A); });
+        for (var g = 1; g < pts.length; g++) if (pts[g].s === pts[g - 1].s) stretch += (pts[g].e + pts[g - 1].e) / 2 * (pts[g].md - pts[g - 1].md) * 12;
         // the two states: as entered, and a closed end with the inside bled off
         var states = [{ key: 'entered', pIn: rec.pIn_psig }]; if (rec.end === 'closed' && rec.pIn_psig > 0) states.push({ key: 'bled', pIn: 0 });
         var checks = {}, pull = null;
@@ -139,7 +158,7 @@
         var gov = null; KINDS.forEach(function (c) { var x = checks[c]; if (x.sf !== null && (!gov || x.sf / x.df < gov.sf / gov.df)) gov = x; });
         if (verdict === 'needsRating') gov = checks.collapse;
         return { ok: true, verdict: verdict, governing: gov ? { kind: gov.kind, sf: gov.sf, df: gov.df, md: gov.md, state: gov.state } : null, checks: checks, df: df, sections: S, pts: pts, use: rec.use, end: rec.end, top: top, bot: bot, length: L, bled: states.length > 1,
-            surface: { Fa: t.Fa, Feff: t.Feff, vme: t.vme, pi: t.pi, po: t.po }, endDp: endDp, injector_lbf: inj, balance_ft: bal, pull: pull, incMax: incMax, survey: hasSurvey, warnings: warn, errors: [], verified: false, label: PROVISIONAL, screening: LABEL };
+            surface: { Fa: t.Fa, Feff: t.Feff, vme: t.vme, pi: t.pi, po: t.po }, endDp: endDp, injector_lbf: inj, balance_ft: bal, pull: pull, stretch_in: stretch, test: _pullTest(rec.test, S, L, incMax), incMax: incMax, survey: hasSurvey, warnings: warn, errors: [], verified: false, label: PROVISIONAL, screening: LABEL };
     }
     NS.ct = ct;
 
@@ -147,5 +166,5 @@
     (G.WTS_methods.register || function (e) { (G.WTS_methods.queue = G.WTS_methods.queue || []).push(e); })({
         key: 'integrity.ct.hanging', module: 'integrity', title: 'Coiled tubing or velocity string: hanging load, weight at the injector, balance depth, pull left', status: 'provisional', kind: 'method',
         source: 'static force balance with effective force (hydrostatics, elasticity); von Mises with Lamé stresses', test: null, usedBy: ['integrity'], isDefault: false,
-        note: PROVISIONAL + '; checked by integ-ct.test.js (own arithmetic). No fatigue, reel bending, friction, buckling or lock-up' });
+        note: PROVISIONAL + '; checked by integ-ct.test.js (own arithmetic). Also the stretch and the free length of a pull test. No fatigue, reel bending, friction, buckling or lock-up' });
 })();
