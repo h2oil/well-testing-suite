@@ -1614,7 +1614,7 @@
         var barriers = _view(M, o, 'barriers', false) === true && _arr(_isObj(M) ? M.strings : null).some(function (s) { return _isObj(s) && _arr(s.rows).some(function (r) { return _isObj(r) && (r.barrier === 'P' || r.barrier === 'S'); }); });
         // an injection string inside the tubing (6.1) has its own swatch, the others the one of a string inside the tubing
         var inj = {}; _arr(_isObj(M) ? M.strings : null).forEach(function (s) { if (_isObj(s) && s.in && s.inject && _arr(s.rows).length) inj[s.id] = 1; });
-        var inside = Object.keys(_nest(_isObj(M) ? M : null)).filter(function (k) { return !_own(inj, k); }).length > 0, nInj = Object.keys(inj).length, IC = _ipal(T);
+        var inside = Object.keys(_nest(_isObj(M) ? M : null)).length > 0, other = Object.keys(_nest(_isObj(M) ? M : null)).some(function (k) { return !_own(inj, k); }), nInj = Object.keys(inj).length, IC = _ipal(T);
         var W = (_fin(o.width) && o.width >= 120) ? o.width : 260, rowH = 20, items = [];
         // each item: a swatch drawn at (x, y) and its name
         rocks.forEach(function (r) { items.push({ sw: function (x, y) { return _rect(x, y + 3, 26, 14, 'url(#' + uid + 'p-' + r.pat + ')', ' stroke="' + T.faint + '" stroke-width="0.8"'); }, t: r.name }); });
@@ -1625,7 +1625,7 @@
                          t: { open: 'Perforations, open', squeezed: 'Perforations, squeezed', planned: 'Perforations, planned' }[st] });
         });
         if (barriers) [['barP', 'Primary barrier'], ['barS', 'Secondary barrier']].forEach(function (b) { items.push({ sw: function (x, y) { return _rect(x + 1, y + 4, 24, 12, 'none', ' stroke="' + T[b[0]] + '" stroke-width="2.2"'); }, t: b[1] }); });
-        if (inside) items.push({ sw: function (x, y) { return _rect(x, y + 3, 26, 14, IC.innerBore) + _rect(x, y + 3, 26, 3.5, IC.inner) + _rect(x, y + 13.5, 26, 3.5, IC.inner) + _line(x, y + 3, x + 26, y + 3, IC.innerEdge, 1.2) + _line(x, y + 17, x + 26, y + 17, IC.innerEdge, 1.2); }, t: 'String inside the tubing' });
+        if (other) items.push({ sw: function (x, y) { return _rect(x, y + 3, 26, 14, IC.innerBore) + _rect(x, y + 3, 26, 3.5, IC.inner) + _rect(x, y + 13.5, 26, 3.5, IC.inner) + _line(x, y + 3, x + 26, y + 3, IC.innerEdge, 1.2) + _line(x, y + 17, x + 26, y + 17, IC.innerEdge, 1.2); }, t: 'String inside the tubing' });
         if (nInj) items.push({ sw: function (x, y) { return _line(x, y + 10, x + 26, y + 10, T.line.chem, 2.4) + _line(x + 26, y + 5, x + 26, y + 15, T.line.chem, 2); }, t: 'Injection string inside the tubing' + (nInj > 1 ? ' \u00d7' + nInj : '') });
         var cols2 = W >= 420 ? 2 : 1, cw = W / cols2, H = Math.max(rowH, Math.ceil(items.length / cols2) * rowH) + 8, body = [];
         items.forEach(function (it, i) {

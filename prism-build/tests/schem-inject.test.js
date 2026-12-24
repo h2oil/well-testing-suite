@@ -82,7 +82,7 @@ module.exports = [
     // no size: dashed, and no wider than the smallest one drawn
     const N = must(assert, S.op.addInner(a1(E), spec({ pipe: { kind: 'ct' } }))).M; assert.ok(/stroke-dasharray/.test(group(Q.svg(N, S.ctxOf(N), { width: 900 }).svg))); assert.ok(/stroke-dasharray/.test(group(Q.trueView(N, S.ctxOf(N), { width: 900 }).svg)));
     // the legend: a row of its own, not the one of a string inside the tubing; both when both are there
-    let L = Q.legend(M, {}); assert.ok(L.inject === 1 && !('inside' in L) && /Injection string inside the tubing/.test(L.svg) && !/>String inside the tubing/.test(L.svg));
+    let L = Q.legend(M, {}); assert.ok(L.inject === 1 && L.inside === true && /Injection string inside the tubing/.test(L.svg) && !/>String inside the tubing/.test(L.svg));
     const two = must(assert, S.op.addInner(must(assert, S.op.addInner(a1(E), { in: T, kind: 'tubing', pipe: { kind: 'tubing', od_in: 1.9, id_in: 1.61 }, top_ft: 330, bot_ft: 5000, hang: 'open', equip: false })).M, spec({ top_ft: 5000 }))).M; L = Q.legend(two, {}); assert.ok(L.inject === 1 && L.inside === true);
     assert.ok(!('inject' in Q.legend(I.models(E).IN5, {})) && /1\/4" in Tubing/.test(Q.svg(M, S.ctxOf(M), { width: 900 }).svg.replace(/&quot;/g, '"')), 'named with its size');
     // the engines of the drawing as they were before this item: the same picture for every example and fixture model without such a string
@@ -91,6 +91,7 @@ module.exports = [
     assert.ok(id);
   } },
   { name: 'JS5 the form: the sizes of Chemical Injection, a typed size, the valve setting, refusals, Metric, the change form', wp: WP, run(app, assert) {
+    app.win.WTS_ctpipe = undefined;      // the lists of coiled tubing sizes are JS7's
     const lib = app.win.WTS_schem_lib; open(app, lib.SAMPLES.a1.build()); const p = P(app), before = JSON.stringify(p.model());
     act(app, 'addstr', 'inner'); assert.deepStrictEqual(qa(app, D + '[data-k="what"] option').map((o) => o.textContent), ['Velocity string (permanent)', 'Coiled tubing (a job)', 'Injection string (small bore)']);
     pick(app, 'size', '1.9|2.9'); pick(app, 'what', 'inj'); assert.deepStrictEqual([val(app, 'size'), val(app, 'hang'), val(app, 'set')], ['', 'wellhead', '']); assert.ok(!q(app, D + '[data-k="eq"]') && !q(app, D + '[data-k="wt"]'));
@@ -128,6 +129,9 @@ module.exports = [
     // on a string that hangs from 330 ft: where the line starts and that the part above is not counted; injection() asks for its length
     const H = plain(must(assert, S.op.addLine(I.models({ S, L: app.win.WTS_schem_lib }).IN1, { kind: 'chem', sid: 's100', toRow: 'r103', od_in: 0.25, id_in: 0.152 })).M); P(app).load(H, 't'); app.flush(10); sec();
     assert.ok(/6,635\.00 ft long, from 330\.00 ft, where Velocity string hangs; the part above is not counted; it ends at 6,965\.00 ft/.test(vt()), vt()); assert.strictEqual(S.linePath(H, H.lines[H.lines.length - 1].id).hung, true); assert.ok(!('hung' in S.linePath(H, H.lines[0].id)), 'a line on the tubing has no such key'); assert.strictEqual(plain(S.injection(H))[0].runWhy, 'hung');
+    // a wellhead on the seabed: every string starts there, so nothing hangs below it and the text of 6.0 stays
+    const sea = plain(app.win.WTS_schem_lib.SAMPLES.a1.build()); sea.strings.forEach((s) => { s.top_ft += 1200; }); sea.lines = [{ id: 'l' + sea.next, kind: 'chem', name: '', sid: T, toRow: 'r17', side: 'L', clamp: 'none', ch: 1 }]; sea.next++; assert.ok(!('hung' in S.linePath(sea, sea.lines[0].id)));
+    Object.keys(app.win.WTS_schem_lib.SAMPLES).forEach((k) => { const X = plain(app.win.WTS_schem_lib.SAMPLES[k].build()); X.lines.forEach((z) => assert.ok(!('hung' in S.linePath(X, z.id)), k)); });
     // an engine without the flag shows none of the fields
     S.INJECT = undefined; P(app).api().close(); sec(); assert.ok(!find('nl.od_in', W)); S.INJECT = 1;
   } },

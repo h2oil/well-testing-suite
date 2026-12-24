@@ -992,8 +992,10 @@
         var cross = (l.clamp === 'cross' || l.clamp === 'both') ? cpl : 0, mid = (l.clamp === 'mid' || l.clamp === 'both') ? jts : 0;
         var out = { id: l.id, sid: l.sid, kind: l.kind, side: l.side, clamp: l.clamp, ch: _fin(l.ch) ? l.ch : 1, toRow: l.toRow, top_ft: x.top, end_ft: end.top, len_ft: end.top - x.top,
                  rows: rows.map(function (y) { return y.r.id; }), feed: feed, couplings: cpl, joints: jts, cross: cross, mid: mid };
-        // key present only on a string that starts below the wellhead: the line above it is not drawn (release 6.1)
-        if (x.top > _headFt(P, x.host || x) + 0.5) out.hung = true;
+        // key present only on a string that starts below the wellhead: the line above it is not drawn (release 6.1). Where nothing starts near the reference (a wellhead
+        // on the seabed) the shallowest string is the measure, so a tubing that hangs in that wellhead has no such key
+        var first = Math.min.apply(null, P.strings.filter(function (z) { return z.rows.length; }).map(function (z) { return z.top; }));
+        if (x.top > Math.max(_headFt(P, x.host || x), first) + 0.5) out.hung = true;
         return out;
     }
     // the wellhead for the line or string that belongs to root (a string that stands on its own): the comment at injection()
