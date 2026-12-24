@@ -6174,11 +6174,22 @@
             } else bad('AMBIGUOUS', 'The name says ' + F.sizeName(lst) + ' and the column ' + _q(col ? col.src : 'OD') + ' says ' + F.sizeName(R.od_in) + '. Correct one of them.');
         } else if (max && lst === null && !(_fin(R.id_in) && _fin(R.wt_ppf) && _listedWt(R.od_in, R.wt_ppf) !== null)) bad('AMBIGUOUS', 'The largest OD of a pipe is that of its coupling. Write the pipe size in the name, for example Tubing 3-1/2", or head a column Pipe OD.');
     }
+    // no full joint is that short, ft: the shortest range of casing and tubing joints begins near 16 ft (docs/V62-PLAN.md section 7; general knowledge, the owner has to confirm it)
+    var JT_MIN_FT = 15.9, FULL_JT = /^(?:tubing|casing|liner|slotliner|dp|hwdp)$/;
+    // Lengths in metres under a heading that says feet: joints of 9.48 ft. joints = the lengths read as feet; under = 'under "Length (ft)"' or ''; by = who says feet: 'heading',
+    // 'numbers' (behind each of them) or '' (another place: the lines above, a row or a column of units); how = what to do for metres. Never converted here: it is asked (docs/V62-PLAN.md 7.1)
+    function _metreFt(out, env, joints, under, by, how) {
+        var s = joints.slice().sort(function (p, q) { return p - q; }), k = s.length, F = _view(env), med = k % 2 ? s[(k - 1) / 2] : (s[k / 2 - 1] + s[k / 2]) / 2, met = _metric(env);
+        if (k < 2 || !(med < JT_MIN_FT)) return;
+        _doubt(out, 'metreFt', 'The joints are about ' + F.fmt(med, 0, 2) + ' ft ' + (met ? '(' + F.fmt(med * 0.3048, 0, 2) + ' m) ' : '') + 'long' + (under ? ' ' + under : '') + (by ? '' : ', read in feet') + ', and no full joint is that short. Are the lengths in metres? As metres a joint is ' + (met ? F.fmt(med, 0, 2) + ' m. ' : F.fmt(med / 0.3048, 0, 1) + ' ft. ') + how, by === 'heading' ? 'the lengths are in feet, as the heading says' : 'the joints are about ' + F.fmt(med, 0, 2) + ' ft long');
+    }
     // the checks that a table carries in itself (rule R-CLOSED): a weight that no pipe of that size has, joints that are no joints, a total that the rows do not add up to
     function _tableSane(out, env, total) {
-        var L = _L(), F = _view(env), odd = {};
+        var L = _L(), F = _view(env), odd = {}, jts = [];
         out.rows.forEach(function (R) {
             var r = R.row, e = R.kind ? L.entry(R.kind) : null, max, list, j;
+            // the single joints of the table: a line of one joint, or up to three joints of a line with a joint count
+            if (r && FULL_JT.test(R.kind) && _fin(r.len_ft)) { var nj = _fin(R.count) && R.count > 0 ? R.count : 1; if (r.len_ft / nj <= 55) for (j = 0; j < Math.min(nj, 3); j++) jts.push(r.len_ft / nj); }
             if (!r || !e || !(e.pipe || PUPS.test(R.kind))) return;
             if (_fin(r.od_in) && _fin(r.wt_ppf)) {
                 list = _listed().wt.filter(function (q) { return Math.abs(q[0] - r.od_in) <= 0.01; }).map(function (q) { return q[1]; }); max = 2.673 * r.od_in * r.od_in;      // a solid bar
@@ -6189,6 +6200,9 @@
         });
         if (odd.wt) _doubt(out, 'saneWt', 'The weight does not fit the size: ' + odd.wt[1] + ' (' + _q(odd.wt[0].name) + '). Check the unit of the weights and of the sizes.', 'the weights are right');
         if (odd.jt) _doubt(out, 'saneJt', 'A joint is ' + F.len(5) + ' to ' + F.len(55) + ' long, and this gives another length: ' + odd.jt[1] + ' (' + _q(odd.jt[0].name) + '). Check the joints and the unit of the lengths.', 'the joints are right');
+        // the column that gave the lengths, when something says feet. A choice made here is an answer, and a unit that is assumed is a question of its own
+        var by = function (k) { return out.reading.filter(function (h) { return h.means === k; })[0]; }, col = by('len') ? [by('len')] : (by('top') && by('bot') ? [by('top'), by('bot')] : [by('range') || by('cum')]);
+        if (col[0] && !env.unitSet && col.every(function (h) { return h.unit === 'ft' && !/^(?:yours|assumed)$/.test(h.from); })) _metreFt(out, env, jts, col[0].src ? 'under ' + col.map(function (h) { return _q(h.src, 30); }).join(' and ') : '', col.every(function (h) { return h.from === 'heading' && h.src; }) ? 'heading' : '', 'If they are, choose Metres for ' + (col.length > 1 ? 'those columns' : 'that column') + ' above.');
         if (_fin(total) && out.rows.length && Math.abs(total - out.total_ft) > 0.02 * Math.max(1, Math.sqrt(out.rows.length))) _doubt(out, 'saneSum', 'The line with the total says ' + F.len(total) + ' and the rows add up to ' + F.len(out.total_ft) + '.', 'the rows are right, not the total');
     }
     // rows with a length and no depths are joined end to end. Casing with tubing or drill pipe, or a casing that would run inside the one before it, are strings of their
@@ -6709,7 +6723,7 @@
         if (!F) { out.issues.push({ at: 0, code: 'UNKNOWN_VERB', text: 'The reader is not ready yet.' }); return out; }
         var t = String(text == null ? '' : text).replace(/^\ufeff/, '').trim();
         if (t === '') { out.issues.push({ at: 0, code: 'EMPTY', text: 'Give the joint lengths, for example: 9.45, 9.52, 9.48 m.' }); return out; }
-        var lines = _splitLines(t), hdrUnit = null, i, sum = 0;
+        var lines = _splitLines(t), hdrUnit = null, hdrSrc = '', i, sum = 0;
         // titles above the heading go, and their unit counts; "Jt 1", "2)" in front of a length numbers it; a line that adds up the others is no joint (type3-11)
         var ttl = [], cut; while (lines.length > 2 && _isTitle(lines[0]) && _isTitle(lines[1])) ttl.push(lines.shift());
         if (lines.length > 1 && /\d/.test(lines[0]) && _isTitle(lines[0])) ttl.push(lines.shift());
@@ -6765,7 +6779,7 @@
         }
         if (lines.length > 1 && !/\d/.test(lines[0])) {
             var hs = lines[0].split(/[\t;]+/).map(_hdr), hb = hs.filter(function (h) { return h.bad || (h.left && !h.unit) || (h.unit && _asLen(h.unit).cat !== 'length'); })[0], hu = hs.filter(function (h) { return h.unit && _asLen(h.unit).cat === 'length'; })[0];
-            if (hu) hdrUnit = _asLen(hu.unit);
+            if (hu) { hdrUnit = _asLen(hu.unit); hdrSrc = hu.src; }
             if (hu && ttl && ttl.unit && ttl.unit.unit !== hdrUnit.unit) { var tuJ = 'The lines above the headings say ' + _unitName(ttl.unit.unit) + ', and the heading says ' + _unitName(hdrUnit.unit) + ': ' + _unitName(hdrUnit.unit) + ' are used.'; out.notes.push(tuJ); _doubt(out, 'ttlU', tuJ, 'lengths are in ' + _unitName(hdrUnit.unit)); }
             if (!hu && hb) { out.issues.push({ at: 0, code: 'BAD_UNIT', text: _q(hb.src) + ': this unit is not one of a length. Give the joint lengths in ' + _mft(env) + '.' }); return out; }
             lines = lines.slice(1);
@@ -6838,6 +6852,7 @@
         if (out.assumed) { out.notes.push('No unit was given: the lengths are read in ' + _unitName(out.assumed) + '.'); _doubt(out, 'unit', out.notes[out.notes.length - 1], 'lengths are in ' + _unitName(out.assumed)); }
         var oddJ = out.lens_ft.filter(function (x) { return x < 5 || x > 55; });
         if (oddJ.length) _doubt(out, 'sane', 'A joint is ' + _view(env).len(5) + ' to ' + _view(env).len(55) + ' long, and ' + (oddJ.length === 1 ? 'one of these is ' : oddJ.length + ' of these are not, for example ') + _view(env).len(oddJ[0]) + '. Check the unit and the decimal mark.', 'the lengths are right');
+        if (!env.unitSet && !out.assumed && flat.every(function (x) { return (x.w || unitFor).unit === 'ft'; })) _metreFt(out, env, out.lens_ft, hdrSrc ? 'under ' + _q(hdrSrc, 30) : '', hdrSrc ? 'heading' : (flat.every(function (x) { return x.w; }) || tailUnit ? 'numbers' : ''), 'If they are, write m in the heading, or behind the numbers.');
         out.count = out.lens_ft.length;
         out.ok = out.issues.length === 0 && out.count > 0;
         return out;

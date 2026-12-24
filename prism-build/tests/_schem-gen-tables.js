@@ -503,6 +503,7 @@ function drivePage(app, c) {
 
 // ── comparing ────────────────────────────────────────────────────────────────────────────────────────────────
 let DEP = T_DEP;      // the tolerance of a depth in the case at hand: 0.001 ft where feet and inches are printed
+let ALLOFF = false;      // wrongHead: every length is off by the unit and is asked, so a run is compared with the stored run of its name that is most like it, not with the first one
 const fin = (v) => typeof v === 'number' && isFinite(v), low = (s) => String(s || '').toLowerCase().replace(/[^a-z0-9]+/g, ' ').trim();
 const n2 = (v) => (fin(v) ? String(rd(v, 3)) : 'blank');
 function cmpString(add, s, t) {      // a stored string against a string of the truth
@@ -514,7 +515,7 @@ function cmpString(add, s, t) {      // a stored string against a string of the 
   // runs of one pipe that follow each other may be one row
   const near = (a, b) => (a == null && b == null) || (a != null && b != null && Math.abs(a - b) < 1e-6), like = (p, q) => p.x.pipe && q.x.pipe && (p.x.k === q.x.k || p.x.k === 'pup' || q.x.k === 'pup') && near(p.x.od0, q.x.od0) && near(p.x.wt0, q.x.wt0);
   // where the lengths do not fit, a row is found by its place in the list or by its name, so one wrong length is one difference
-  const off = Math.abs((end - top0) - (d - t.top)) > DEP, nameOf = (x) => have.filter((q) => low(q.r.name).includes(low(x.name)) && (x.pipe ? !!PIPES[q.r.kind] : (SAME[x.k] || [x.k]).includes(q.r.kind)))[0];
+  const off = Math.abs((end - top0) - (d - t.top)) > DEP, nameOf = (x) => { const l = have.filter((q) => low(q.r.name).includes(low(x.name)) && (x.pipe ? !!PIPES[q.r.kind] : (SAME[x.k] || [x.k]).includes(q.r.kind))), bad = (q) => (fin(q.r.od_in) && x.od0 != null && Math.abs(q.r.od_in - x.od0) > T_SIZE ? 1 : 0) + (fin(q.r.id_in) && x.id0 != null && Math.abs(q.r.id_in - x.id0) > T_SIZE ? 1 : 0) + (fin(q.r.wt_ppf) && x.wt0 != null && Math.abs(q.r.wt_ppf - x.wt0) > x.wt0 * T_WT ? 1 : 0); return ALLOFF ? l.sort((p, q) => bad(p) - bad(q))[0] : l[0]; };
   if (off) once('depth', 'the lengths', n2(end - top0) + ' in all', n2(d - t.top) + ' in all');
   want.forEach((w, i) => {
     const mid = (w.top + w.bot) / 2 + sh, x = w.x, h = off ? (have.length === want.length ? have[i] : nameOf(x)) : have.filter((q) => q.top <= mid && q.bot > mid)[0]; if (!h && off) return; if (!h) { once('depth', 'nothing at ' + x.name, 'nothing', n2(w.top)); return; }
@@ -532,7 +533,7 @@ function cmpString(add, s, t) {      // a stored string against a string of the 
   if (t.hole != null && !(fin(s.hole_in) && Math.abs(s.hole_in - t.hole) <= T_SIZE)) add(fin(s.hole_in) ? 'hole' : 'hole-lost', 'hole size', n2(s.hole_in), n2(t.hole));
 }
 function compare(app, c, D) {
-  DEP = c.f && c.f.ftin ? 0.001 : T_DEP;
+  DEP = c.f && c.f.ftin ? 0.001 : T_DEP; ALLOFF = !!(c.f && c.f.wrongHead);
   const out = [], add = (topic, what, stored, truth) => out.push({ topic: topic, what: what, stored: stored, truth: truth }), M = D.model, B = D.before || { strings: [], forms: [] }, T = c.truth;
   const same = (k) => JSON.stringify(plain(M)[k] || null) === JSON.stringify(plain(B)[k] || null);
   if (T.strings) {
