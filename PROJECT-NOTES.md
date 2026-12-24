@@ -6,6 +6,13 @@ All changes land on `dev`; `master` is the stable tree consumed by the iOS sync 
 ---
 
 
+## Site icon (2026-12-24, web only, app stays 6.1)
+
+- `favicon.ico` (16 / 32 / 48), `favicon.svg`, `apple-touch-icon.png` (180): the droplet of the H2Oil brand mark, white on ink #121D24. The full
+  wordmark is not readable at 16 px. Linked from the app page (inside the MANIFEST block, so the iOS bundle does not get the links); privacy.html,
+  terms.html and the user guide get `/favicon.ico` by the browser default (the legal pages carry no linked resource, CB8). The installed-app icons in `icons/` are unchanged.
+- Tests: install-v5 IN2 / IN2b / IN3, acct-ops OP5.
+
 ## 2026-12-24 — v6.1 "Schematic follow-up and safer hand-offs" (both platforms)
 
 Plan, contracts, pins and every record: docs/V61-PLAN.md; schematic record: docs/WELL-SCHEMATIC-PLAN.md section 20. Branch v61/int on 939d766 (6.0). No accounts code (the account block digest

@@ -156,7 +156,8 @@ module.exports = [
     run(app, assert) {
       const KNOWN = ['.git', '.gitattributes', '.github', '.gitignore', '.claude', 'CLAUDE.md', 'LICENSE', 'PRISM-PLAN.md', 'PROJECT-NOTES.md',
         'README.md', 'docs', 'help', 'privacy.html', 'terms.html', 'ios-app', 'prism-build', 'server', 'sw.js', 'tools', 'well-testing-app.html', 'wiki', 'dist-site', 'node_modules',
-        'manifest.webmanifest', 'icons'];   // 5.0: the installable web app (web manifest + icons, static assets)
+        'manifest.webmanifest', 'icons',   // 5.0: the installable web app (web manifest + icons, static assets)
+        'favicon.ico', 'favicon.svg', 'apple-touch-icon.png'];   // the site icon (static assets)
       fs.readdirSync(ROOT).forEach((n) => assert(KNOWN.includes(n), 'unexpected repository root entry (host configuration or functions folder?): ' + n));
       assert(!fs.existsSync(path.join(ROOT, 'functions')) && !fs.existsSync(path.join(ROOT, '_headers')) && !fs.existsSync(path.join(ROOT, '_redirects')), 'no root functions / headers / redirects');
       const gi = fs.readFileSync(path.join(ROOT, '.gitignore'), 'utf8');

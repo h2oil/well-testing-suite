@@ -67,12 +67,24 @@ module.exports = [
     run(app, assert) {
       const P = require(path.join(REPO, 'prism-build', 'publish-site.js'));
       const rel = P.collect(REPO).map((e) => e.rel);
-      ['manifest.webmanifest', 'icons/icon-192.png', 'icons/icon-512.png', 'icons/icon-maskable-512.png'].forEach((f) => assert.ok(rel.indexOf(f) >= 0, f));
+      ['manifest.webmanifest', 'favicon.ico', 'favicon.svg', 'apple-touch-icon.png', 'icons/icon-192.png', 'icons/icon-512.png', 'icons/icon-maskable-512.png'].forEach((f) => assert.ok(rel.indexOf(f) >= 0, f));
       const chk = P.checkSet(P.collect(REPO));
       assert.ok(chk.ok, JSON.stringify(chk.errors || []).slice(0, 300));
       const h = P.headersFile({});
       assert.ok(/\/manifest\.webmanifest\n  Content-Type: application\/manifest\+json/.test(h), 'manifest type');
       assert.ok(/frame-ancestors 'none'|X-Frame-Options: DENY/.test(h), 'frame policy kept');
+    },
+  },
+  {
+    name: 'IN2b site icon: the app page links favicon.ico / favicon.svg / apple-touch-icon.png and each linked file exists',
+    wp: WP,
+    run(app, assert) {
+      ['well-testing-app.html'].forEach((f) => {
+        const head = fs.readFileSync(path.join(REPO, f), 'utf8').slice(0, 4000);
+        const hrefs = (head.match(/<link rel="(?:icon|apple-touch-icon)" href="[^"]+"/g) || []).map((x) => /href="([^"]+)"/.exec(x)[1]);
+        assert.deepStrictEqual(hrefs, ['favicon.ico', 'favicon.svg', 'apple-touch-icon.png'], f);
+        hrefs.forEach((h) => assert.ok(fs.statSync(path.join(REPO, h)).size > 200, h));
+      });
     },
   },
   {
@@ -84,6 +96,7 @@ module.exports = [
       const r = runSync(html);
       assert.strictEqual(r.status, 0, r.log.slice(-400));
       assert.ok(r.html && !/rel=["']?manifest/i.test(r.html), 'no manifest link in www');
+      assert.ok(!/rel=["']?(?:icon|apple-touch-icon)/i.test(r.html), 'no favicon link in www');
       assert.ok(!/WEB:START/.test(r.html), 'web-only blocks stripped');
       assert.ok(/WTS_shell/.test(r.html), 'the workbench itself ships on iOS');
       const bad = runSync(html.replace('<!-- MANIFEST:END -->', '<!-- MANIFEST:END -->\n<link rel="manifest" href="x.webmanifest">'));

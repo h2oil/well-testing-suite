@@ -450,6 +450,9 @@ const EDITS = [
       replace: L('<html lang="en">', '<head>',
         '    <!-- MANIFEST:START — installable web app (5.0; web only, stripped from the iOS bundle by ios-app/scripts/sync-from-main.js) --><!-- v5-shell-host-patch:S1 -->',
         '    <link rel="manifest" href="manifest.webmanifest">',
+        '    <link rel="icon" href="favicon.ico" sizes="16x16 32x32 48x48">',
+        '    <link rel="icon" href="favicon.svg" type="image/svg+xml">',
+        '    <link rel="apple-touch-icon" href="apple-touch-icon.png">',
         '    <!-- MANIFEST:END -->') },
   ] },
   // S2 styles
