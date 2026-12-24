@@ -28249,7 +28249,7 @@ var REGISTRY_ADDITIONS = {
         return '<span style="color:var(--yellow);">' + _askKeys(st).map(function (k) {
             var x = st.unknown[k];
             return 'The heading "' + _escapeHTML(String(x.hd).slice(0, 40)) + '" gives no unit that is known here ("' + _escapeHTML(String(x.text).slice(0, 24)) + '").';
-        }).join(' ') + ' Pick ' + _askKeys(st).map(function (k) { return UNIT_KEYS[k][2]; }).join(', ') + ' under Units: the data is used after that. If the unit is not in the list, convert the column first or set it to ignore.</span>';
+        }).join(' ') + (W.PRiSM_importPending && W.PRiSM_importPending() && st.askOver.ds ? ' The record in use is still the one before, "' + _escapeHTML(String(st.askOver.ds.name || 'loaded data').slice(0, 60)) + '".' : '') + ' Pick ' + _askKeys(st).map(function (k) { return UNIT_KEYS[k][2]; }).join(', ') + ' under Units: the data is used after that. If the unit is not in the list, convert the column first or set it to ignore.</span>';
     }
 
     // FNV-1a 32-bit.
@@ -29014,8 +29014,10 @@ var REGISTRY_ADDITIONS = {
         _paintAll();
         if (_askKeys(st).length) {      // 6.1: nothing becomes the active dataset before the unit is known
             st.lastApplied = null; st.sheetOpen = st.source === 'workbook';
+            st.askOver = { ds: W.PRiSM_dataset || null };
             _renderPreview();
             _setMsg(_askHTML(st));
+            if (typeof W.PRiSM_renderRail === 'function') { try { W.PRiSM_renderRail(); } catch (e) { /* ignore */ } }
             return null;
         }
         var ds = _buildDataset(true);
@@ -29029,14 +29031,75 @@ var REGISTRY_ADDITIONS = {
         _commit(ds, source);
         // A workbook sheet is kept as canonical CSV text so a reload restores it.
         if (source === 'file' && st.source === 'workbook') _keepSheet(st, ds);
+        else if (source !== 'sample') _keepCanonical(st, ds);
         _renderPreview();
         _renderRateOnlyBanner(ds);
         var ncols = st.rawRows[0] ? st.rawRows[0].length : 0;
         _setMsg('<span style="color:var(--green);">Parsed ' + st.rawRows.length + ' rows (' + ncols + ' cols). '
             + 'Dataset active: ' + ds.t.length + ' points' + (ds.p ? '' : ' (rates only)') + '.</span>'
-            + (st.errors && st.errors.length ? ' <span style="color:var(--yellow);">' + st.errors.length + ' rows skipped.</span>' : ''));
+            + (st.errors && st.errors.length ? ' <span style="color:var(--yellow);">' + st.errors.length + ' rows skipped.</span>' : '') + _keptHTML(st));
         return ds;
     }
+
+    // ── a record that release 6.0 would read in another unit (review of 6.1, C60-1) ──
+    // 6.0 reads the text again after a reload: a unit it does not know counts as psia (or bbl/d, Mscf/d, °F) there. The text that is kept therefore holds the
+    // converted numbers, with a heading that both releases read the same way; every column stays. It is written only when a second reading gives the same record.
+    var NEW61 = { pressure: { kPag: 1, MPag: 1, 'kg/cm2': 1, 'kg/cm2g': 1, mbar: 1, mbarg: 1 }, liquidRate: { 'm3/h': 1 }, gasRate: { 'm3/h': 1, 'e3m3/d': 1 }, temperature: { K: 1, R: 1 }, time: {} };
+    var CANON = { time: ['h', 'h', 'Time'], pressure: ['psi', 'psia', 'Pressure'], liquidRate: ['bbl/d', 'bbl/d', 'Rate'], gasRate: ['Mscf/d', 'Mscf/d', 'Gas rate'], temperature: ['F', 'F', 'Temperature'] };
+    var ROLE_HEAD = { pressure: 'Pressure', pressure_surf: 'Surface pressure', pressure_ann: 'Annulus pressure', rate_o: 'Oil rate', rate_w: 'Water rate', rate_g: 'Gas rate', rate_fb: 'Flowback rate', temp: 'Temperature', time: 'Time' };
+    function _roleKey(st, role, gas) { return role === 'rate_o' || role === 'rate_w' ? 'rate' : role === 'rate' ? (gas ? 'rate_g' : 'rate') : role; }
+    // the unit of a key as _buildDataset takes it: the surface and annulus pressure and the flowback rate follow the main one
+    function _effUnit(units, k) { return units[k] || (k === 'pressure_surf' || k === 'pressure_ann' ? units.pressure : k === 'rate_fb' ? units.rate : k === 'temp' ? 'F' : DEFAULT_UNITS[k]); }
+    function _unitRow(k, v) { var L = UNIT_KEYS[k][0]; return L.filter(function (u) { return u.v === v; })[0] || L[0]; }
+    function _keepCanonical(st, ds) {
+        st.keptNote = null;
+        try {
+            if (st.source !== 'paste' || !st.rawRows || !st.mapping || !ds) return;
+            var saved = _loadShapeSettings(st.hash), i60 = PRiSM_inferColumnUnits(st.headers, st.mapping, st.dateCols), u60 = Object.assign({}, DEFAULT_UNITS, i60.units, (saved && saved.units) || {}), differs = !!i60.genericIsGas !== !!st.genericIsGas, from = [];
+            var cols = st.rawRows[0].map(function (_, c) {
+                var role = st.mapping[c] || (c === 0 && st.mapping.indexOf('time') === -1 ? 'time' : c === 1 && ds.p && st.mapping.indexOf('pressure') === -1 ? 'pressure' : ''), k = _roleKey(st, role, st.genericIsGas);
+                if (!role || !UNIT_KEYS[k]) return { role: role };
+                if (role === 'time' && st.units.time === 'date') return { role: role, date: true };
+                var u = _unitRow(k, _effUnit(st.units, k)), k6 = _roleKey(st, role, i60.genericIsGas), v6 = _effUnit(u60, k6), fam = UNIT_KEYS[k][1], six = NEW61[fam][v6] ? UNIT_KEYS[k6][0][0] : _unitRow(k6, v6);
+                if (u.factor !== six.factor || (u.offset || 0) !== (six.offset || 0)) { differs = true; from.push(u.label); }
+                return { role: role, f: u.factor, o: u.offset || 0, fam: fam };
+            });
+            if (!differs) return;
+            var names = {}, heads = cols.map(function (x, c) {
+                var h = x.date ? 'Date' : x.fam ? (x.role === 'rate' ? CANON[x.fam][2] : ROLE_HEAD[x.role]) + ' converted (' + CANON[x.fam][1] + ')' : String((st.headers && st.headers[c]) || 'Column ' + (c + 1)).replace(/[\t\r\n"]+/g, ' ').trim();
+                while (names[h.toLowerCase()]) h = h.replace(/( \d+)?( \([^)]*\))?$/, function (m, n, u) { return ' ' + ((+n || 1) + 1) + (u || ''); });
+                names[h.toLowerCase()] = 1; return h;
+            });
+            var lines = [heads.join('\t')].concat(st.rawRows.map(function (r) {
+                return r.map(function (v, c) {
+                    var x = cols[c]; if (typeof v !== 'number' || !isFinite(v)) return '';
+                    if (st.dateCols && st.dateCols[c]) return new Date(v).toISOString().replace('T', ' ').replace('Z', '');
+                    return String(x.fam ? v * x.f + x.o : v);
+                }).join('\t');
+            }));
+            var text = lines.join('\n'), units = Object.assign({}, st.units), old = Object.assign({}, st);
+            cols.forEach(function (x) { if (x.fam) units[_roleKey(st, x.role, st.genericIsGas)] = CANON[x.fam][0]; });
+            var hash = _headerHash(heads, heads.length), set = { hash: hash, mapping: cols.map(function (x, c) { return x.role || st.mapping[c] || ''; }), units: units, ratePhase: st.ratePhase, cleanup: st.cleanup };
+            _saveShapeSettings(set);
+            // the second reading, as 6.0 does it
+            var again = null;
+            try { if (_adoptText(text, false)) again = _buildDataset(true, true); } finally { Object.keys(st).forEach(function (k) { if (!(k in old)) delete st[k]; }); Object.assign(st, old); }
+            var same = function (a, b) { return (!a && !b) || (!!a && !!b && a.length === b.length && Array.prototype.every.call(a, function (v, i) { return v === b[i] || (v !== v && b[i] !== b[i]) || (v == null && b[i] !== b[i]) || Math.abs(v - b[i]) <= 1e-9 * Math.max(1, Math.abs(v)); })); };
+            if (!again || !['t', 'p', 'q', 'pSurf', 'pAnn', 'T', 'qFB', 'period'].concat(Object.keys(EXTRA_CHANNELS).map(function (k) { return EXTRA_CHANNELS[k]; })).every(function (f) { return same(ds[f], again[f]); }) || again.rateUnit !== ds.rateUnit) { st.keptNote = 'Release 6.0 and older read this record in other units: open it only in this release.'; return; }
+            var ta = _byId('prism_data_paste');
+            if (ta) { ta.value = text; _save('prism', ['prism_data_paste']); } else _persistText(text);
+            if (st.fileName) _rememberName(text, st.fileName);
+            _markFresh(text);
+            st.keptNote = 'The box now holds the converted numbers (from ' + from.filter(function (x, i) { return from.indexOf(x) === i; }).join(', ') + '), so that older releases read the same data.';
+        } catch (e) { try { if (typeof console !== 'undefined' && console.warn) console.warn('[PRiSM] converted copy not written', e); } catch (e2) { /* ignore */ } }
+    }
+    function _keptHTML(st) { var n = st.keptNote; return n ? ' <span style="color:var(--text2);">' + _escapeHTML(n) + '</span>' : ''; }
+    // the reason while a loaded file waits for its unit and the record of before is still the active one, else ''
+    W.PRiSM_importPending = function PRiSM_importPending() {
+        var st = _getState();
+        if (!_askKeys(st).length || !st.askOver || st.askOver.ds !== (W.PRiSM_dataset || null)) return '';
+        return 'The file loaded last waits for its unit (step \u2460, Units)' + (st.askOver.ds ? ': the record still in use is the one before, "' + String(st.askOver.ds.name || 'loaded data').slice(0, 60) + '", ' + (st.askOver.ds.t || []).length + ' points.' : '.');
+    };
 
     function _keepSheet(st, ds) {
         var csv = _datasetToCSV(ds);
@@ -29076,9 +29139,10 @@ var REGISTRY_ADDITIONS = {
         ds.source = st.fileName ? 'file' : 'paste';
         _commit(ds, ds.source);
         if (st.sheetOpen && st.source === 'workbook') _keepSheet(st, ds);
+        else _keepCanonical(st, ds);
         _renderPreview();
         _renderRateOnlyBanner(ds);
-        _setMsg('<span style="color:var(--green);">Dataset of ' + ds.t.length + ' points active.</span>');
+        _setMsg('<span style="color:var(--green);">Dataset of ' + ds.t.length + ' points active.</span>' + _keptHTML(st));
         return ds;
     };
 
@@ -29204,7 +29268,7 @@ var REGISTRY_ADDITIONS = {
     function _recommit(note) {
         var ds = W.PRiSM_doUseData();
         if (ds && note) {
-            _setMsg('<span style="color:var(--green);">' + _escapeHTML(note) + ' Dataset active: ' + ds.t.length + ' points.</span>');
+            _setMsg('<span style="color:var(--green);">' + _escapeHTML(note) + ' Dataset active: ' + ds.t.length + ' points.</span>' + _keptHTML(_getState()));
         }
         return ds;
     }
@@ -29280,12 +29344,13 @@ var REGISTRY_ADDITIONS = {
         if (!msg) return;
         var u = TIME_UNITS.find(function (x) { return x.v === st.units.time; });
         var tLabel = u ? u.label : st.units.time;
-        var parts = [];
+        var parts = [], open = function (k) { return !!(st.unknown && st.unknown[k]); };
         if (st.units.time === 'date') parts.push('Time: date/time stamps → hours from the first stamp');
+        else if (open('time')) parts.push('Time: unit not picked');
         else parts.push('Time: ' + tLabel + ' → hours' + (st.unitSource.time === 'header' ? ' (from the header)' : ''));
-        parts.push('Pressure: ' + st.units.pressure + ' → psia');
-        parts.push('Liquid: ' + st.units.rate + ' → STB/d');
-        parts.push('Gas: ' + st.units.rate_g + ' → Mscf/d');
+        parts.push(open('pressure') ? 'Pressure: unit not picked' : 'Pressure: ' + st.units.pressure + ' → psia');
+        parts.push(open('rate') ? 'Liquid: unit not picked' : 'Liquid: ' + st.units.rate + ' → STB/d');
+        parts.push(open('rate_g') ? 'Gas: unit not picked' : 'Gas: ' + st.units.rate_g + ' → Mscf/d');
         var html = _escapeHTML(parts.join(' · '));
         var mapsTime = (st.mapping || []).indexOf('time') !== -1;
         if (mapsTime && !st.unitSource.time && st.units.time === 'h') {
@@ -93764,7 +93829,8 @@ G.PRiSM_report_internal = { fmt: _fmt, skinFromInputs: _skinFromInputs, bourdet:
         info.headline = lf ? (interpHeadline(s.interp) || localHeadline(lf)) : '';
 
         // ── Warnings ──
-        var W = info.warnings;
+        var W = info.warnings, pend = typeof G.PRiSM_importPending === 'function' ? G.PRiSM_importPending() : '';
+        if (pend) W.push({ id: 'unitpick', level: 'bad', action: null, text: pend });
         // 5.0 (audit prism-19): a build-up / fall-off measured from its own shut-in reference (pwf0 or the t ≤ 0 row) does not need p_i
         // (p* is computed), so a defaulted p_i is not reported there
         var prs0 = (ad && ad.ok && ad.pRefSource) || (lf && lf.pRefSource);
@@ -94524,8 +94590,10 @@ G.PRiSM_report_internal = { fmt: _fmt, skinFromInputs: _skinFromInputs, bourdet:
     }
 
     function PRiSM_analyse(opts) {
+        // a file that waits for its unit: the record of before is not interpreted in its place (review of 6.1, GUI61-1)
+        var pend = typeof G.PRiSM_importPending === 'function' ? G.PRiSM_importPending() : '';
         var ext = curModeExt();
-        if (ext && typeof ext.analyse === 'function') {
+        if (!pend && ext && typeof ext.analyse === 'function') {
             var r;
             try { r = ext.analyse(opts || {}); } catch (e) { return Promise.reject(e); }
             return (r && typeof r.then === 'function') ? r : Promise.resolve(r);
@@ -94545,6 +94613,7 @@ G.PRiSM_report_internal = { fmt: _fmt, skinFromInputs: _skinFromInputs, bourdet:
 
         _analyseRun = yieldTick().then(function () {
             ui.step('data', 'run');
+            if (pend) throw stop(pend + ' Pick the unit, or load other data.');
             var ds = G.PRiSM_dataset;
             if (!ds || !isArr(ds.t) || !ds.t.length) throw stop('No data loaded — load a file or the demo data on step ①.');
             well = getWell(ds);
@@ -130994,7 +131063,7 @@ function df(id, t, c, n, more) {
     setup: [{ action: 'prismDfit' }].concat(n ? [{ action: 'prismStep', args: n }, { scroll: t }] : [], more || []) };
 }
 var prism = {
-  route: 'prism', reviewed: 'v6.1', reviewedSrc: '0262ea2c', units: 'field',
+  route: 'prism', reviewed: 'v6.1', reviewedSrc: '0690096f', units: 'field',
   keywords: ['well test analysis', 'pressure transient', 'PTA', 'derivative', 'skin', 'DFIT'],
   purpose: 'Interprets a pressure test: load the data, pick the period, read the derivative, fit a model, report k, [[glossary#skin|skin]] and storage.',
   what: ['Five steps, ① Data to ⑤ Report, in the step bar.',
@@ -131036,7 +131105,7 @@ var prism = {
     { click: '[data-tool="dfit-designer"]' }, { click: '#prism_dfit_design_go' }, { waitFor: '#prism_dfit_design_head' }])],
   parts: [
   { id: 'step-1', title: '① Data', what: ['Load the record, check how it was read, enter the well and fluid.'],
-    steps: ['Select **Load data** (file or paste) or **Try demo data**.', 'Check **Column Mapping** and **Units**, then **Apply mapping**. The unit is read from the heading; one that is not known is asked for before the data is used. A pressure without a or g is taken as absolute, no unit as psia: the page says so, with “Read as gauge”.',
+    steps: ['Select **Load data** (file or paste) or **Try demo data**. A unit that older releases do not know is kept as converted numbers in the box.', 'Check **Column Mapping** and **Units**, then **Apply mapping**. The unit is read from the heading; one that is not known is asked for, and **Analyse** waits. A pressure without a or g is taken as absolute, no unit as psia: the page says so, with “Read as gauge”.',
       'Drop bad points with **Cleanup** or **Crop & trim the record**.', 'Fill **Well & Test**; **Estimate from PVT…** gives B, μ, ct.',
       'Fill the **Gauge register** and the **Sequence of events**.'],
     inputs: [inp('Test type', null, 'Drawdown (demo)', 'Or Buildup, Injection, Falloff, Auto-detect.'), inp('Rate q', null, null, 'STB/d or Mscf/d; can come from the data.'),
@@ -131448,7 +131517,7 @@ var buildup = {
 function rt(n, s) { return { sel: s, n: n, at: 'right' }; }
 function sw(id, view, target, alt, caption, args, more, co, mask) { var o = { id: id, view: view, target: target, alt: alt, caption: caption, setup: [{ action: 'schemWell', args: args }].concat(more || []) }; if (co) o.callouts = co; if (mask) o.mask = mask; return o; }
 var schematic = {
-  route: 'schematic', reviewed: 'v6.1', reviewedSrc: '735b16e2', units: 'dual',
+  route: 'schematic', reviewed: 'v6.1', reviewedSrc: '1691a03f', units: 'dual',
   keywords: ['well schematic', 'wellbore diagram', 'completion', 'casing', 'tubing', 'tally', 'packer', 'nipple', 'test string', 'assembly', 'serial number', 'QR code',
   'velocity string', 'siphon string', 'coiled tubing', 'inner string', 'hang-off', 'capillary', 'injection string', 'compare revisions'],
   purpose: 'Draws a well to depth from its casing, strings and tools, with a [[glossary#tally|tally]], checks, a drawing sheet and assembly records.',
@@ -131666,7 +131735,7 @@ related: ['cheminj', 'wts', 'gaspvt'],
 shots: [Sh('view', 'both', 'Hydrate segment cards', '', []),
 Sh('sum', 'desktop', 'Summary table', RES, ['#wts_hydrate_summary .dtable~1'], T('#wts_hydrate_summary .dtable'))]
 }),
-cheminj: Gd('cheminj', '895d3923', 'cj_', {
+cheminj: Gd('cheminj', 'b26fb99e', 'cj_', {
 keywords: ['MEG', 'pump', 'dosing', 'downhole injection', 'capillary'],
 notDocumented: ['^cj_[a-z0-9]+_[2-6]$~lines 2 to 6 repeat line 1', '^cj_(fc|glyloss|sour|band_[ga]|minf|(act|wat|peak|ve|spmmax|actd|rod|dpq|o2)_1)$~advanced fields; each has an ⓘ note', 'cal_pd~see Air pressure during the test', '^cj_dh[a-z]+_1$~downhole point: the two steps'],
 purpose: 'Plans hydrate inhibitor, H2S scavenger and treating-chemical injection per point, with pump settings and checks.',
@@ -131710,7 +131779,7 @@ verdictCases: [{ cj_margin: '3' }, { cj_pump_1: 'pneu_plunger' }, { cj_pump_1: '
 example: { title: DEF, setup: ['Methanol at the flowhead by an air-driven liquid pump; {{10|gasRate}}, {{2|liquidRate}} water, SITHP {{3500|pressureG}}, {{1000|pressureG}} after the choke.'],
 result: ['{{38.6|tempDelta|1}} depression; {{160|chemRate}} at air {{45.6|pressureG|1}}.'],
 check: PG({ 'cheminj.total_gal_d': 159.95, 'cheminj.hydrate.dT': 38.566 }, { expectText: ['air 45.6 psig'] }) },
-pitfalls: ['A planning estimate: calibrate each pump at line pressure.'],
+pitfalls: ['A planning estimate: calibrate each pump at line pressure.', 'Release 6.0 and older do not know the downhole fields: there the pressure and the pump rating read too low.'],
 refs: [{ std: 'Hammerschmidt; Nielsen–Bucklin', note: 'hydrate depression' }, { std: 'Towler and Mokhatab (2005)', note: 'hydrate temperature' }, { std: 'API RP 500 / 505', note: 'classified areas' }],
 related: ['hydrate', 'h2sroe', 'chem'],
 shots: [Sh('view', 'both', 'Chemical Injection input cards', '', ['#cj_qg~1']), Sh('res', 'desktop', 'Headline verdict and the boxes below it', RES, [], { target: '#cj_res', callouts: [{ sel: '#cj_res .cj-v', n: 2, at: 'right' }] })]
@@ -132725,7 +132794,7 @@ wts: {
 },
 
 testlog: {
-  route: 'testlog', reviewed: 'v6.1', reviewedSrc: '5810ea8d', units: 'dual',
+  route: 'testlog', reviewed: 'v6.1', reviewedSrc: 'c5f2bca4', units: 'dual',
   keywords: ['readings', 'data sheet', 'flow period', 'clean-up', 'stability', 'cost', 'P50'],
   notDocumented: [{ pattern: '^tl_', why: 'set-up, tolerances, grid and hand-offs: on-page labels and Notes' }, { pattern: '^tc_', why: 'cost card: on-page labels and Notes' }],
   purpose: 'Test readings turned into net rates, [[glossary#gor|GOR]] and cumulatives per flow period, with stability and data checks.',
@@ -132782,7 +132851,7 @@ bottomsup: {
     result: ['**34.8 minutes** (0:34:48).'],
     check: { kind: 'page', calc: 'calcBottomsUp', set: { bu_q: '2400', bu_vol: '58' }, expectText: ['34.8 minutes', '0:34:48'] } },
   tips: ['Add the surface line volume for arrival at the separator.', 'The card also takes the strings from [[wellperf]]; its string volume can fill **Tubing Volume**.'],
-  pitfalls: ['A gassy stream arrives sooner: the time is a guide.', 'Down an inner string and back up around it is not worked out. An injection string is named, not taken.'],
+  pitfalls: ['A gassy stream arrives sooner: the time is a guide.', 'Where one tubing stands inside another, the bore is that of the inner pipe and the annulus is around the outer one.', 'Down an inner string and back up around it is not worked out. An injection string is named, not taken.'],
   noRefs: 'Volume ÷ rate; no standard applies.',
   related: ['casing', 'wts'],
   shots: [{ id: 'view', view: 'both', alt: 'Bottoms Up Time page', caption: 'The page as it opens',
@@ -132821,7 +132890,7 @@ casing: {
 },
 
 integrity: {
-  route: 'integrity', reviewed: 'v6.1', reviewedSrc: 'a58bfac7', units: 'dual',
+  route: 'integrity', reviewed: 'v6.1', reviewedSrc: 'd966227d', units: 'dual',
   keywords: ['burst', 'collapse', 'triaxial', 'von Mises', 'packer force', 'tubing movement', 'space-out', 'APB', 'MAASP', 'coiled tubing', 'stretch', 'free point'],
   notDocumented: [{ pattern: '^ig_', why: 'model-backed inputs on tabs ① to ⑤, labelled on the page and in the Notes' }],
   purpose: 'Screening checks of the casing and the test string for the well of [[wellperf]]: load cases, packer forces and annulus pressure.',
@@ -132862,7 +132931,7 @@ integrity: {
     result: ['Barlow burst {{7240|pressure|0}}.'],
     check: { kind: 'compute', fn: 'WTS_wp_integrity.ratings', tol: 1e-6, input: { od_in: 7, wall_in: 0.362, Yp_psi: 80000 }, expect: { burst_psi: 7240 } } },
   tips: ['Use the Casing & Tubing selection on ① to fill the strings from the casing page.'],
-  pitfalls: ['Steady temperatures: early heat-up is not modelled. Outer casings are rated, not loaded.'],
+  pitfalls: ['Steady temperatures: early heat-up is not modelled. Outer casings are rated, not loaded.', 'Release 6.0 and older do not show the coiled tubing check.'],
   noRefs: 'Barlow, Lamé, von Mises, Lubinski 1962, Hammerlindl 1977 and Halal & Mitchell 1994: provisional, own arithmetic.',
   related: ['wellperf', 'casing', 'testlog'],
 },
@@ -155035,19 +155104,21 @@ pipesz: {
             TAKE[n] = { id: x.id, sig: ask };
             say(_esc(x.name) + ' replaces what is typed: ' + _esc(repl.map(function (f) { return f[1] + ' ' + _takeTxt(now[f[0]], f) + ' by ' + _takeTxt(val[f[0]], f); }).join(', ')) + '. ' + _takeBtn('fill', x.id, 'Replace')); return;
         }
-        var last = null;
+        var last = null, first = act === 'vertical' && prev && prev.said ? prev.said : { list: [], more: '' }, more = '';      // the second press adds to what the first one said (review of 6.1, GUI61-4)
         _canon(function () { put.forEach(function (f) { var e = _pgById('cj_' + f[0] + '_' + n); if (e) { e.value = String(_r6(val[f[0]])); last = e; } }); });
-        h = put.length ? 'Taken from ' + _esc(x.name) + ': ' + _esc(put.map(function (f) { return f[1] + ' ' + _takeTxt(val[f[0]], f); }).join(', ')) + '. ' : 'Nothing could be taken from ' + _esc(x.name) + '. ';
+        var list = first.list.concat(put.map(function (f) { return f[1] + ' ' + _takeTxt(val[f[0]], f); }));
+        h = list.length ? 'Taken from ' + _esc(x.name) + ': ' + _esc(list.join(', ')) + '. ' : 'Nothing could be taken from ' + _esc(x.name) + '. ';
         if (act !== 'vertical') {
-            if (hung) h += _esc('The ' + (x.how === 'inside' ? 'string' : 'line') + ' starts at ' + ft(x.top_ft) + ': the line above it is not drawn. Enter the total length and the smallest bore. ');
-            else if (!_fin(x.id_in)) h += 'Its bore is not known in the schematic: enter it. ';
-            if (!_fin(x.set_psi)) h += 'Its valve setting is not known in the schematic: enter it. ';
-            if (x.through && x.through.length) h += _esc('It passes the safety valve (' + x.through.join(', ') + '): the valve cannot close on it. ');
-        } else h += 'The well was said to be vertical to this depth. ';
+            if (hung) more += _esc('The ' + (x.how === 'inside' ? 'string' : 'line') + ' starts at ' + ft(x.top_ft) + ': the line above it is not drawn. Enter the total length and the smallest bore. ');
+            else if (!_fin(x.id_in)) more += 'Its bore is not known in the schematic: enter it. ';
+            if (!_fin(x.set_psi)) more += 'Its valve setting is not known in the schematic: enter it. ';
+            if (x.through && x.through.length) more += _esc('It passes the safety valve (' + x.through.join(', ') + '): the valve cannot close on it. ');
+            h += more;
+        } else h += first.more + 'The well was said to be vertical to this depth. ';
         if (act !== 'vertical' && !_fin(x.column_ft)) {
             // the field values after this fill are what the next press refers to
             var after = _canon(function () { var o = {}; TAKE_F.forEach(function (f) { var t = _sv('cj_' + f[0] + '_' + n); o[f[0]] = t.trim() === '' ? null : Number(t); }); return o; });
-            TAKE[n] = { id: x.id, sig: JSON.stringify([x, after]) };
+            TAKE[n] = { id: x.id, sig: JSON.stringify([x, after]), said: { list: list, more: more } };
             var c = x.md_ft - x.head_ft;
             h += _esc('The schematic has no survey. Is the well vertical to this depth?' + (after.dhcol !== null && Math.abs(after.dhcol - c) > 0.05 ? ' This replaces the typed column ' + ft(after.dhcol) + '.' : '')) + ' ' + _takeBtn('vertical', x.id, 'Yes, vertical: column ' + ft(c)) +
                 'If not, enter the vertical height. ';
@@ -155239,6 +155310,7 @@ pipesz: {
         if (P) { tok[P.kind] = 1; if (P.kind === 'plunger') tok[P.setting === 'spm' ? 'pneu' : 'elecplunger'] = 1; }
         return tok;
     }
+    var DHK = ['dhcol', 'dhlen', 'dhid', 'dhpf', 'dhpm', 'dhsi', 'dhsg', 'dhsp', 'dhtc', 'dhcv'];
     function _applyVisibility() {
         var L = _lib(), root = _pgById('cj_root');
         if (!L || !root) return;
@@ -155256,6 +155328,8 @@ pipesz: {
             _each(card.querySelectorAll('[data-k]'), function (w) {
                 _show(w, String(w.getAttribute('data-k')).split(' ').some(function (k) { return !!tok[k]; }));
             });
+            // while no downhole field is filled the empty select is no row of the report, as in release 6.0 (review of 6.1, C60-2)
+            var si = _wrapOf('cj_dhsi_' + n); if (si && si.classList) si.classList.toggle('rp-skip', DHK.every(function (k) { return _sv('cj_' + k + '_' + n).trim() === ''; }));
             _show(_pgById('cj_advbox_' + n), _checked('cj_adv_' + n));
             var dl = _pgById('cj_dose_' + n), lab = dl && dl.closest ? dl.closest('.fg-item').querySelector('label') : null;
             if (lab) lab.textContent = _doseLabel(_sv('cj_basis_' + n));
@@ -155828,8 +155902,10 @@ pipesz: {
         if (id && lab && rg && /must be between/.test(msg)) {
             var cat = rg.cat, imp = cat && _hasCat(cat) ? G.WTS_units.CATEGORIES[cat].imperial.label : '';
             var lo = _dv(rg.r[0], cat), hi = _dv(rg.r[1], cat);
-            var dp = function (v) { return Math.abs(v) < 10 && v % 1 ? 2 : 0; };
-            return (rg.line ? 'Line ' + rg.line + ': ' : '') + lab + ' must be between ' + _nf(lo, dp(lo)) + ' and ' + _qv(rg.r[1], cat, dp(rg.r[1]), imp, dp(hi)) + '.';
+            var dp = function (v) { return Math.abs(v) < 10 && v % 1 ? 2 : 0; }, dhi = dp(hi);
+            // a small converted limit with a fraction (13.57 kPa/m): one more digit, never rounded up (review of 6.1, N4)
+            if (hi !== rg.r[1] && Math.abs(hi) < 100 && hi % 1) { dhi = Math.abs(hi) < 10 ? 2 : 1; var cut = Math.floor(hi * Math.pow(10, dhi) + 1e-9) / Math.pow(10, dhi); if (cut < hi) rg = Object.assign({}, rg, { r: [rg.r[0], rg.r[1] * cut / hi] }); }
+            return (rg.line ? 'Line ' + rg.line + ': ' : '') + lab + ' must be between ' + _nf(lo, dp(lo)) + ' and ' + _qv(rg.r[1], cat, dp(rg.r[1]), imp, dhi) + '.';
         }
         if (id && lab && /^Enter a value for /.test(msg)) return 'Enter a value for ' + _low1(_bare(lab)) + '.';
         return msg;
@@ -167842,9 +167918,11 @@ Object.assign(H,{onShow:fill,renderBook,print,printRun:run,printItems:items,book
     }
 
     // ── result ──
+    // a factor that is just missed is not shown as the design factor: three decimals, rounded down (review of 6.1, N3)
+    function _sf(c) { var t = _fmt(c.sf, 2); return c.sf < c.df && t === _fmt(c.df, 2) ? _fmt(Math.floor(c.sf * 1e3) / 1e3, 3) : t; }
     var SYM = { ok: '✓', warn: '⚠', needsRating: '⚠', fail: '✗' }, COL = { ok: 'var(--green)', warn: 'var(--yellow)', needsRating: 'var(--yellow)', fail: 'var(--red)' };
     var KN = { tension: 'Tension on the pipe body', triaxial: 'Von Mises, with bending', burst: 'Burst', collapse: 'Collapse' };
-    function _row(l, v) { return '<div class="rrow"><span class="rl">' + _esc(l) + '</span><span class="rv">' + _esc(v) + '</span></div>'; }
+    function _row(l, v) { return '<div class="rrow" style="gap:12px"><span class="rl">' + _esc(l) + '</span><span class="rv">' + _esc(v) + '</span></div>'; }
     function _v(k, t) { return '<div class="wp-v" style="color:' + COL[k] + '">' + SYM[k] + ' ' + _esc(String(t).slice(0, 285)) + '</div>'; }
     function _opts(M) {
         var w = (M && M.well) || {}, deep = 0; (Array.isArray(w.strings) ? w.strings : []).forEach(function (s) { if (s && +s.botMd > deep) deep = +s.botMd; });
@@ -167869,7 +167947,7 @@ Object.assign(H,{onShow:fill,renderBook,print,printRun:run,printItems:items,book
         h += _row(r.use === 'job' ? 'Axial force at the top of the pipe in the well' : 'Axial force at the hang-off', f(r.surface.Fa) + ' (effective ' + f(r.surface.Feff) + ')') + _row('Von Mises stress there', p(r.surface.vme));
         ['tension', 'triaxial', 'burst', 'collapse'].forEach(function (k) {
             var c = r.checks[k], open = c.verdict === 'needsRating';
-            h += _row(KN[k], open ? '⚠ collapse rating needed' : c.sf === null ? 'no load' : SYM[c.verdict] + ' SF ' + _fmt(c.sf, 2) + ' against ' + _fmt(c.df, 2) + ' at ' + ft(c.md) + ' MD' + by[c.state]);
+            h += _row(KN[k], open ? '⚠ collapse rating needed' : c.sf === null ? 'no load' : SYM[c.verdict] + ' SF ' + _sf(c) + ' against ' + _fmt(c.df, 2) + ' at ' + ft(c.md) + ' MD' + by[c.state]);
         });
         if (r.pull) h += _row('Pull left', r.pull.left === null ? 'none: the pressure alone is over the von Mises limit' : (r.pull.left < 0 ? 'none: over the limit by ' + f(-r.pull.left) : f(r.pull.left)) + ' (at ' + ft(r.pull.md) + ' MD' + by[r.pull.state] + ')');
         h += _row('Stretch against its unloaded length, without temperature', _u(r.stretch_in, 'lengthSmall', 'in', 1, 0));
@@ -167895,7 +167973,8 @@ Object.assign(H,{onShow:fill,renderBook,print,printRun:run,printItems:items,book
     }
     function reset() { ST.pick = ST.ask = null; ST.msg = ''; }
 
-    X.wct = { tab: 4, tabHtml: tabHtml, render: render, act: act, change: change, notes: notes, csv: csv, reset: reset };
+    function open() { ST.open = true; _paint(_rec(_model())); return _byId('ig_ct_card'); }
+    X.wct = { open: open, tab: 4, tabHtml: tabHtml, render: render, act: act, change: change, notes: notes, csv: csv, reset: reset };
 })();
 
 // ─── END 49-calc-integ-ctui ─────────────────────────────────────────────
@@ -168837,6 +168916,14 @@ Object.assign(H,{onShow:fill,renderBook,print,printRun:run,printItems:items,book
             if (p) { if (on) p.removeAttribute('hidden'); else p.setAttribute('hidden', ''); if (p.style) p.style.display = on ? '' : 'none'; }
         });
     }
+    // for a link from another page: a tab, with the card of an extension opened and in view
+    G.WTS_integrity_page.show = function (n, key) {
+        if (!_byId('ig_tab_' + n)) return false;
+        _setTab(n);
+        var x = key ? G.WTS_integrity_ext[key] : null, c = x && typeof x.open === 'function' ? x.open() : null;
+        try { if (c && typeof c.scrollIntoView === 'function') c.scrollIntoView({ block: 'start' }); } catch (e) { /* a convenience */ }
+        return true;
+    };
     function _tag(root) {
         var U = _U(); if (!U || typeof U.tagInput !== 'function' || !root || !root.querySelectorAll) return;
         Array.prototype.forEach.call(root.querySelectorAll('[data-ig-cat]'), function (el) { U.tagInput(el.id, el.getAttribute('data-ig-cat')); });
@@ -172067,7 +172154,7 @@ Object.assign(H,{onShow:fill,renderBook,print,printRun:run,printItems:items,book
 //                    clearDrift_in, verdict, aboveTopPerf_ft, list:[the same per packer]}}  (plan section 4.2)
 //     the inner strings (role tubing); checksOpen = errors + warnings that are not dismissed (null for a model with no strings);
 //     wtBuoy_lb needs ctx.fluid_ppg (steel 65.5 ppg, an assumption); capacities through WTS_tubulars.capacity / annularCapacity only;
-//     capTbg_bbl = Σ capacity(row ID) × length over the rows with an ID; capAnn_bbl = the annulus from the surface to the top of the deepest
+//     capTbg_bbl = Σ capacity(row ID) × length over the rows with an ID (a length that two strings end to end share counts once, with the inner bore); capAnn_bbl = the annulus from the surface to the top of the deepest
 //     packer (else the deepest string bottom); fit = the deepest packer (packer-family symbols), drift_in of the casing it sits in
 //
 // CHECK RULES (where the plan names a check without its rule; every one is also in the fixture header, key L1)
@@ -172971,6 +173058,12 @@ Object.assign(H,{onShow:fill,renderBook,print,printRun:run,printItems:items,book
                 if (T && !x.host && _fin(r.id_in)) { capT += T.capacity(r.id_in) * r.len_ft; anyC = true; }
             });
         });
+        // where two strings stand end to end the shared length is in the flow path once: the bore of the outer pipe there is not counted (review of 6.1, N2)
+        var W = anyC ? _flowPath(P, null) : null;
+        if (W && !W.ask) W.joins.forEach(function (j) {
+            var o = j.inner === j.up ? j.lo : j.up, d = o.top;
+            o.rows.forEach(function (y) { var a = Math.max(d, j.from), b = Math.min(d + y.r.len_ft, j.to); d += y.r.len_ft; if (b > a && _fin(y.r.id_in)) capT -= T.capacity(y.r.id_in) * (b - a); });
+        });
         if (nogo.length) out.minId.nogo_in = Math.min.apply(null, nogo.map(function (r) { return r.sealBore_in; }));
         if (P.tub.length) { out.len_ft = len; out.wtAir_lb = anyW ? air : null; out.wtBuoy_lb = _buoy(out.wtAir_lb, ctx); out.capTbg_bbl = anyC ? capT : null; }
         out.capAnn_bbl = _annulus(P, T);
@@ -173530,11 +173623,13 @@ Object.assign(H,{onShow:fill,renderBook,print,printRun:run,printItems:items,book
         var bare = path.filter(function (x) { return x.rows.length && _sizes(x).some(function (g) { return g.id === null || g.od === null; }); })[0];
         if (bare) return _fail('NO_STRING', _text(bare.s.name, 40) + ' has ' + _noSize(_sizes(bare)) + ' for ' + (_sizes(bare).every(function (g) { return g.id === null || g.od === null; }) ? 'its pipe' : 'a part of its pipe') + ': enter it first, or the well model would lose its tubing.');
         if (W.joins.length) { var rr = flowRuns(M, o); if (!rr.ok) return _fail(rr.code, rr.text); }
+        // a row of the well model holds one pipe: with annulus flow the space around the outer pipe of the shared length would be too wide (review of 6.1, N1)
+        if (W.joins.length && _isObj(_wpWell(o.wp)) && _wpWell(o.wp).path === 'annulus') return _fail('NO_STRING', 'The well model is set to annulus flow, and ' + _text(W.joins[0].inner.s.name, 40) + ' stands inside ' + _text((W.joins[0].inner === W.joins[0].up ? W.joins[0].lo : W.joins[0].up).s.name, 40) + ': the well model would take that annulus too wide. Set it to tubing flow first, or enter the strings there by hand.');
         var nh = _noHead(P, W);
         if (nh) return _fail(nh.code, nh.text);
         W.joins.forEach(function (j) {
             var L = _len(F, j.to - j.from);
-            said.push(_text(j.inner.s.name, 40) + ' stands ' + L + ' inside ' + _text((j.inner === j.up ? j.lo : j.up).s.name, 40) + ': sent as one flow path; the shared ' + L + ' are sent with the smaller bore.');
+            said.push(_text(j.inner.s.name, 40) + ' stands ' + L + ' inside ' + _text((j.inner === j.up ? j.lo : j.up).s.name, 40) + ': sent as one flow path; the shared ' + L + ' are sent with the smaller bore. The well model draws the annulus there around the smaller pipe: a pressure loss in that annulus reads too low.');
         });
         // whole rows, the host first: the well model takes the smallest bore at each depth, and its annulus stays the one outside the tubing
         P.tub.forEach(function (x) {
@@ -175373,6 +175468,7 @@ Object.assign(H,{onShow:fill,renderBook,print,printRun:run,printItems:items,book
     //   capillary line|control line … [OD x WALL|OD] to REF [, id SIZE | wall SIZE] [, valve PRESSURE]
     // OD x WALL without a word is certain only for the pairs of WTS_chemlib.capillary; a size without an inside diameter or a wall is refused, with both ways to
     // write it. The string goes through the grammar of every string inside the tubing (_kInner), so its depths read the same. Only while WTS_schem.INJECT is 1
+    var INS_DIA = /(^|[\s,])(?:(?:with|and)\s+)?(?:(?:an?|the)\s+)?inside\s+(?:diameter|diam\.?|dia\.?|i\.?d\.?|bore|size)(?:\s+of)?(?=[\s:=]*[.\d]|\s+(?:is|un|not)|\s*,|\s*$)/gi;
     var INJ_NAME = '(?:(?:capillary|cap|(?:chemical\\s+)?injection)\\s+(?:string|tube|tubing|pipe)|capillary\\s+(?:injection\\s+)?line|capillary)', _inInj = false;
     function _psiAsk(X, t, v) { X.ask('Is the valve setting ' + t + ' read right as ' + _pressText(X.F, v) + '? For thousands write the number without a mark: ' + t.replace(/[.,]/, '') + '. Press Enter again if it is right.'); }      // 1.500 psi
     function _injOn() { var S = G.WTS_schem; return !!S && S.INJECT === 1; }
@@ -175462,6 +175558,9 @@ Object.assign(H,{onShow:fill,renderBook,print,printRun:run,printItems:items,book
     }
     function _kInject0(s, env) {
         var names = _modelStrings(env).filter(function (x) { return _isObj(x.inject); }), nm = names.map(function (x) { return String(x.name || '').trim(); }).filter(function (n) { return n.length > 1 && !/[",;]/.test(n); }).sort(function (a, b) { return b.length - a.length; }).map(_rx);
+        // "inside diameter" and its short forms are never the place "inside" (6.1 review, TYPED-1): where nothing else says the place, the line is refused and written out with id
+        var said = _injOn() && !s.replace(/"(?:[^"]|"")*[^\d\s"][^"]*"/g, '').replace(/\s*,/g, ' ,').split(/\s,\s+name\s/i)[0].replace(INS_DIA, '').match(/(?:^|\s)(?:inside|within)\s/i) && s.replace(INS_DIA, function (t, a, i) { return (a === ' ' && !/,\s*$/.test(s.slice(0, i)) && /\sto\s/i.test(s.slice(0, i)) && !/\d\s*(?:[mc]m|in|inch|")?$/.test(s.slice(0, i).replace(/^.*\sto\s+(?:row\s+\d+|\d[\d.,]*\s*(?:m|ft))$/i, '')) ? ', ' : a) + 'id'; });
+        if (said && said !== s && (new RegExp('(?:^|\\s)' + INJ_NAME + END, 'i').test(s) || nm.length && new RegExp('(?:^|\\s)(?:' + nm.join('|') + ')' + END, 'i').test(s))) { r = _kInject0(said, env); return !r || r.err ? r : _innerErr('BAD_NUMBER', 'Here "inside" can be read as the place of the string. Write id for the inside diameter: ' + _noTags(said) + '.'); }
         var parts = _parts(_tight(s)), head = parts.length ? parts[0] : '', m, B, z, kept = [0], pieces, i, r, rest, D0 = /\d[\d.,]*\s*(?:m|ft|feet|foot|metres?|meters?|')?\s*$/i;
         m = new RegExp('^(?:(run|hang|add|install|insert|put|place|set)\\s+)?(?:(?:a|an|the|my|our)\\s+)?(?:(new|another|second|2nd|extra)\\s+)?(?:(\\d.*?)\\s+)?(' + (nm.length ? nm.join('|') + '|' : '') + INJ_NAME + ')' + END + '\\s*(.*)$', 'i').exec(head);
         var LINE_RE = /^(?:(?:add|run|install|insert|put|place)\s+)?(?:(?:a|an|the|new)\s+)*((?:control|hydraulic(?: control)?|electric(?:al)?|power|esp|chemical injection|chemical|capillary|injection|fibre-optic|fiber-optic|fibre|fiber|optical)?\s*(?:line|cable))(?=\s|$)\s*(.*)$/i, ln = LINE_RE.exec(head), inj, word, post, host, to;
@@ -175485,6 +175584,8 @@ Object.assign(H,{onShow:fill,renderBook,print,printRun:run,printItems:items,book
                 z = _depth1(rel[1], env); r = z.err ? null : _injRowAt(env, z.md); B = _boreRead(pieces, env); if (B.err) return B; var sz = _offSize(B), szT = sz[0] ? sz[0] + ' ' : '';
                 return _innerErr('BAD_NUMBER', 'A line strapped outside ends on a row, not at a depth: the number in ' + _q(rel[1]) + ' was not used. ' + (r ? 'At that depth stands ' + r.name + '. Write: capillary line ' + szT + 'to row ' + r.n + sz[1] : 'Write for example: capillary line ' + szT + 'to row 3' + sz[1]) + '. For a string inside the tubing write: capillary string ' + (szT || '1/4 x 0.049 in ') + 'inside the tubing to ' + rel[1] + sz[1] + '.');
             }
+            // "to row 5 with valve 1500 psi": the line as it reads (6.1 review, TYPED-4)
+            var wv = new RegExp('\\s+with\\s+(?=(?:(?:a|an|the)\\s+)?(?:(?:injection|check|end)\\s+)?valve\\s.*\\d[\\d.,]*\\s*' + PRES + END + ')', 'i'); if (wv.test(back)) return _innerErr('BAD_NUMBER', 'Write the valve setting behind a comma: ' + _noTags(_norm(s).replace(new RegExp('^([\\s\\S]*)' + wv.source, 'i'), '$1, ')) + '.');
             B = _boreRead(pieces, env); if (B.err) return B;
             if (!B.n && !(m && !isLine)) return null;                              // nothing of this kind in the line: read as before
             if (B.rest.some(Boolean)) return _innerErr('UNKNOWN_VERB', _q(B.rest.filter(Boolean).join(' ')) + ' was not read in this line. Write for example: ' + (ln ? _norm(ln[1]) : 'capillary line') + ' 1/4 x 0.049 in to row 5, valve ' + (_metric(env) ? '10300 kPa' : '1500 psi') + '.');
@@ -177199,9 +177300,9 @@ Object.assign(H,{onShow:fill,renderBook,print,printRun:run,printItems:items,book
     }
     function _optNotes(X, opts) {
         (opts || []).forEach(function (o) {
-            if (o.assumed) X.say('note', 'No unit was given: the ' + (o.f === 'len' ? 'length' : o.f) + ' is read in ' + (UNIT_SAY[o.assumed] || o.assumed) + '.');
+            if (o.assumed) X.say('note', 'No unit was given: the ' + (o.f === 'len' ? 'length' : o.f === 'sealBore' ? 'seal bore' : o.f) + ' is read in ' + (UNIT_SAY[o.assumed] || o.assumed) + '.');
             if (o.zhow === 'listed') X.say('note', 'The number ' + o.ztyped + ' was read as ' + X.F.sizeName(o.v) + ', a pipe size of the pipe table.');
-            if (o.zhow === 'assumed') X.say('note', 'No unit was given: the ' + o.f + ' ' + o.ztyped + ' is read in ' + (o.zunit === 'mm' ? 'millimetres' : 'inches') + '.');
+            if (o.zhow === 'assumed') X.say('note', 'No unit was given: the ' + (o.f === 'sealBore' ? 'seal bore' : o.f) + ' ' + o.ztyped + ' is read in ' + (o.zunit === 'mm' ? 'millimetres' : 'inches') + '.');
             if (o.f === 'grade' && o.v && _gradeTbl() && !_grade(o.v)) X.say('note', _q(o.v) + ' is not in the grade table: it is kept as text, with no rating.');
         });
     }
@@ -177237,14 +177338,14 @@ Object.assign(H,{onShow:fill,renderBook,print,printRun:run,printItems:items,book
     function _nippleAsk(X, a, item) {
         var known = a.prof && (X.W.strings || []).some(function (s) { return s.rows.some(function (r) { return r.kind === item.kind && r.opts && String(r.opts.profile).toUpperCase() === a.prof; }); });
         if (a.prof && !known) X.ask(a.prof + ' nipple is taken as a ' + (item.kind === 'nogo' ? 'no-go nipple: it has a shoulder that is smaller than its seal bore' : 'landing nipple without a no-go') + '. Press Enter again if that is right.');
-        (a.opts || []).forEach(function (o) { if (o.f === 'profile') _profAsk(X, a.typed || item.kind, item.kind, o.v, a.prof); });
+        (a.opts || []).forEach(function (o) { if (o.f === 'profile') _profAsk(X, a.typed || item.kind, item.kind, o.v, a.prof, Array.isArray(a.mds) && _fin(a.mds[0]) ? 'no-go nipple at ' + _plainDepth(X, a.mds[0]) + ', profile ' : ''); });
         if (item.kind === 'nogo') _nogoAsk(X, a.typed || 'No-go nipple', item);
     }
     // the letters of a profile that say another nipple than the row is, or than its name says (docs/V61-PLAN.md 1.6): asked, because a well can hold them
-    function _profAsk(X, name, kind, v, prof) {
+    function _profAsk(X, name, kind, v, prof, way) {      // way = the line for a no-go nipple in that place
         var w = String(v || '').trim().toUpperCase(), m = /^(XN|RN|X|R)$/.exec(w), n = _cap(String(name)); if (!m) return;
         if (prof && prof !== w) X.ask(n + ': the name says ' + prof + ' and the profile ' + w + '. Press Enter again if both are right.');
-        else if (_profKind(w) === 'nogo' && kind !== 'nogo') X.ask(n + ': ' + w + ' is the profile of a no-go nipple, with a shoulder that is smaller than its seal bore. For that write: ' + w + ' nipple at ' + (_metric(X.env) ? '2100 m' : '7000 ft') + '. Press Enter again to keep the row as it is typed.');
+        else if (_profKind(w) === 'nogo' && kind !== 'nogo') X.ask(n + ': ' + w + ' is the profile of a no-go nipple, with a shoulder that is smaller than its seal bore. For that write: ' + (way ? way + w : w + ' nipple at \u2039depth\u203a') + '. Press Enter again to keep the row as it is typed.');
         else if (_profKind(w) !== 'nogo' && kind === 'nogo') X.ask(n + ': ' + w + ' is the profile of a nipple without a no-go, and this is a no-go nipple. Press Enter again if that is right.');
     }
     function _nogoAsk(X, name, r) { if (_fin(r.sealBore_in) && !_fin(r.id_in)) X.ask(_cap(String(name)) + ': no-go bore not entered: the smallest bore can be less than ' + X.F.dia(r.sealBore_in) + '. Give it with the word id, or press Enter again to go on without it.'); else if (_noShoulder(r)) X.ask(_cap(String(name)) + ': the no-go bore ' + X.F.dia(r.id_in) + ' is not smaller than the seal bore ' + X.F.dia(r.sealBore_in) + '. Is it the seal bore again? Press Enter again if both are right.'); }
@@ -177667,7 +177768,7 @@ Object.assign(H,{onShow:fill,renderBook,print,printRun:run,printItems:items,book
         hang = o.hang || (a.top_ft === 'wellhead' ? 'wellhead' : null);
         if (hang === 'wellhead' && top === null) top = H.top_ft;
         if (hang === 'none' && top === null) top = H.top_ft;
-        if (!_fin(md) && !(hang === 'none' && _fin(top))) return X.fail('NO_DEPTH', 'Say ' + (top === null ? 'where it hangs and ' : '') + 'where it ends, for example: ' + ex + (top === null ? _innerSpan(X.env) : (a.top_ft === 'wellhead' ? ' from the wellhead' : ' from ' + _plainDepth(X, top)) + ' to ' + (_metric(X.env) ? '2100 m' : '7000 ft')).replace(/\s+/g, ' ') + '.');
+        if (!_fin(md) && !(hang === 'none' && _fin(top))) return X.fail('NO_DEPTH', 'Say ' + (top === null ? 'where it hangs and ' : '') + 'where it ends, for example: ' + ex + (top === null ? _innerSpan(X.env) : (a.top_ft === 'wellhead' ? ' from the wellhead' : ' from ' + _plainDepth(X, top)) + ' to ' + (_fin(top) && top >= (_metric(X.env) ? 2100 / 0.3048 : 7000) - 1 ? _plainDepth(X, top + (_metric(X.env) ? 100 / 0.3048 : 300)) : _metric(X.env) ? '2100 m' : '7000 ft')).replace(/\s+/g, ' ') + '.');
         vs = _hostValves(X, H, md, name);
         // rule 3: where it hangs was not said
         if (top === null) {
@@ -178490,7 +178591,7 @@ Object.assign(H,{onShow:fill,renderBook,print,printRun:run,printItems:items,book
                     continue;
                 }
                 if (f === 'hole' || f === 'toc' || f === 'spf' || f === 'phase' || f === 'status' || f === 'rock' || f === 'side' || f === 'clamp' || f === 'ch') return X.fail('BAD_KIND', 'A row has no ' + word + '.');
-                if (f === 'profile') { if (!e || e.pipe) return X.fail('BAD_KIND', 'A run of pipe has no profile.'); patch.opts = Object.assign({}, r.opts || {}, { profile: String(v).slice(0, 24) }); if (!v) delete patch.opts.profile; var pn = PROF.exec(String(r.name || '')); _profAsk(X, label, r.kind, v, pn ? pn[1].toUpperCase() : null); }
+                if (f === 'profile') { if (!e || e.pipe) return X.fail('BAD_KIND', 'A run of pipe has no profile.'); patch.opts = Object.assign({}, r.opts || {}, { profile: String(v).slice(0, 24) }); if (!v) delete patch.opts.profile; var pn = PROF.exec(String(r.name || '')); _profAsk(X, label, r.kind, v, pn ? pn[1].toUpperCase() : null, 'replace row ' + (i + 1) + ' with no-go nipple, profile '); }
                 else if (f === 'size') { if (e && e.pipe) patch.od_in = v; else patch.opts = Object.assign({}, r.opts || {}, { size_in: v }); }
                 else if (f === 'joints') { if (a.count || !Array.isArray(v)) { if (!_isPipe(r.kind)) return X.fail('BAD_KIND', label + ' is not a run of pipe: it has no joints.'); patch.count = v; } else { if (!_isPipe(r.kind)) return X.fail('BAD_KIND', label + ' is not a run of pipe.'); patch.lens_ft = v.slice(); } }
                 else if (f === 'len') { patch.len_ft = v; if (a.approx) patch.lenNom = true; }
@@ -185601,6 +185702,10 @@ Object.assign(H,{onShow:fill,renderBook,print,printRun:run,printItems:items,book
                 if (Math.abs(a.top - b.top) > 0.005) i.was_ft = a.top; if (Math.abs(a.bot - b.bot) > 0.005) i.wasBot_ft = a.bot;
                 var so = O.strings.filter(function (y) { return y.id === i.id; })[0], sn = N.strings.filter(function (y) { return y.id === i.id; })[0]; i.more = bare(so, { rows: 1, top_ft: 1 }) !== bare(sn, { rows: 1, top_ft: 1 });
             }
+            if (i.type === 'line' && !i.name) {      // a line with a size or a valve setting (6.1) and no name of its own: its kind, size and end (review of 6.1, GUI61-7)
+                var W = i.change === 'removed' ? O : N, l = _arr(W.lines).filter(function (y) { return y.id === i.id; })[0], lp = l && (_fin(l.od_in) || _fin(l.id_in) || _fin(l.set_psi)) && S.linePath ? S.linePath(W, l.id) : null;
+                if (lp) i = Object.assign({}, i, { line: { kind: l.kind, od_in: _fin(l.od_in) ? l.od_in : null, end_ft: lp.end_ft } });
+            }
             out.push(i);
         });
         return out;
@@ -185619,8 +185724,10 @@ Object.assign(H,{onShow:fill,renderBook,print,printRun:run,printItems:items,book
             if (_fin(i.wasBot_ft)) w.push('bottom moved from ' + dp(i.wasBot_ft) + ' to ' + dp(i.bot_ft));
             if (w.length) return cap(nm || T) + ' ' + w.join(', ') + (i.more ? ', and other details changed' : '');
         }
+        if (i.line) return cap(i.change) + ' ' + (LINE_SAY[i.line.kind] || T) + (_fin(i.line.od_in) ? ' ' + F.sizeName(i.line.od_in) : '') + (_fin(i.line.end_ft) ? ' to ' + dp(i.line.end_ft) : '');
         return cap(i.change) + ' ' + T + (nm ? ' ' + nm : '') + (_fin(i.top_ft) ? ' at ' + dp(i.top_ft) : '');
     }
+    var LINE_SAY = { hyd: 'hydraulic control line', elec: 'electric cable', fibre: 'fibre-optic line', chem: 'chemical injection line' };
     var CHANGE_TYPE = { string: 'string', row: 'row', perf: 'perforation', plug: 'plug', line: 'line', form: 'formation', survey: 'survey', ref: 'depth reference', hole: 'open hole', mark: 'reference depths', surface: 'surface equipment', doc: 'title block or notes', ignore: 'dismissed checks', client: 'client and well details:' };
     var CHANGE_BARE = { survey: 1, ref: 1, hole: 1, mark: 1, surface: 1, doc: 1, ignore: 1 };
     // the revision of the drawing in words, the one wording of the sheet, the results, the reports and the workbook → {rev, n, short, text}
@@ -189533,7 +189640,8 @@ Object.assign(H,{onShow:fill,renderBook,print,printRun:run,printItems:items,book
 //        end:{tubing, inner | null}, survey:[[md, tvd] …] | null, surveyTo | null, tvdAt | null}
 //     → {ok:false, code, text, choices?}
 //        codes: NO_STRING, NO_HEAD (flowRuns), ASK_FLOW (a string inside and no flow said: choices [{flow, text}]), BESIDE, NO_PIPE, NO_SIZE, NO_ENGINE
-//     tubing   end to end from 0. A string that hangs in the wellhead starts at 0 (said); one that starts deeper than HEAD_ZONE_FT is refused
+//     tubing   end to end from 0. Where one string stands inside the other (a join of flowRuns) a section has the ID of the inner and the OD of the outer pipe: the
+//              annulus is the space around the outer one (said). A string that hangs in the wellhead starts at 0 (said); one that starts deeper than HEAD_ZONE_FT is refused
 //     inner    every permanent string and every job string (coiled tubing) inside that tubing, whatever flow says; a size that is not entered is null, and refused
 //              when flow is that string. An injection string (inject) is never in it: it is in `inject` and said with its share of the volume
 //     casing   the innermost casing at each depth. Depths without a casing, or where the innermost one has no ID, are left out (the second is said)
@@ -189584,6 +189692,24 @@ Object.assign(H,{onShow:fill,renderBook,print,printRun:run,printItems:items,book
             var from = cur ? (pend !== null ? pend : top) : d.top;
             if (cur) cur.to = from;
             cur = { from: from, to: d.bot, id_in: id, od_in: od, name: _text(s.name) }; out.push(cur); pend = null;
+        });
+        return out;
+    }
+    // one run of the flow path, cut where it stands inside the other string of a join: there the flow is in the inner pipe and the annulus around the outer one, so
+    // the section has the ID of the inner and the OD of the outer pipe (review of 6.1, N1)
+    function _around(S, D, byId, r, joins) {
+        var out = [{ from: r.from, to: r.to, id_in: r.id_in, od_in: r.od_in, name: _text(r.name) }];
+        joins.forEach(function (j) {
+            if (j.inner !== r.sid) return;
+            var o = byId[j.inner === j.upper ? j.lower : j.upper];
+            _sizes(S, o, D.byString[o.id]).forEach(function (z) {
+                var a = Math.max(z.from, j.from), b = Math.min(z.to, j.to);
+                if (b > a + EPS) out = out.reduce(function (n, g) {
+                    var lo = Math.max(a, g.from), hi = Math.min(b, g.to), put = function (from, to, od) { if (to > from + EPS) n.push({ from: from, to: to, id_in: g.id_in, od_in: od, name: g.name }); };
+                    if (!(hi > lo + EPS)) { n.push(g); return n; }
+                    put(g.from, lo, g.od_in); put(lo, hi, z.od_in); put(hi, g.to, g.od_in); return n;
+                }, []);
+            });
         });
         return out;
     }
@@ -189642,7 +189768,13 @@ Object.assign(H,{onShow:fill,renderBook,print,printRun:run,printItems:items,book
         }
         R.runs.forEach(function (r) { on[r.sid] = 1; });
         // the tubing from 0, end to end
-        var tub = R.runs.map(function (r) { return { from: r.from, to: r.to, id_in: r.id_in, od_in: r.od_in, name: _text(r.name) }; }), top = tub[0].from;
+        var tub = [], top;
+        R.runs.forEach(function (r) { tub = tub.concat(_around(S, D, byId, r, R.joins)); });
+        top = tub[0].from;
+        R.joins.forEach(function (j) {
+            var L = F.len(j.to - j.from);
+            said.push(_text(byId[j.inner].name) + ' stands ' + L + ' inside ' + _text(byId[j.inner === j.upper ? j.lower : j.upper].name) + ': over the shared ' + L + ' the bore is that of the inner pipe and the annulus is the space around the outer one.');
+        });
         if (top > HEAD_ZONE_FT) return _no('NO_PIPE', tub[0].name + ' starts at ' + dep(top) + ' and no string leads to it from the wellhead.');
         for (var i = 1; i < tub.length; i++) if (tub[i].from - tub[i - 1].to > 0.01) return _no('NO_PIPE', 'There is no pipe between ' + tub[i - 1].name + ', which ends at ' + dep(tub[i - 1].to) + ', and ' + tub[i].name + ', which starts at ' + dep(tub[i].from) + '.');
         if (top > 0.5) said.push(tub[0].name + ' hangs in the wellhead at ' + dep(top) + ': its first section is taken from 0.');
@@ -192211,7 +192343,10 @@ Object.assign(H,{onShow:fill,renderBook,print,printRun:run,printItems:items,book
             var P = { kind: row.kind }; ['od_in', 'id_in', 'wt_ppf', 'jt_ft', 'grade', 'conn'].forEach(function (k) { P[k] = row[k] == null ? null : row[k]; });
             var up = S.op.updateString(M, sid, { pipe: P }, o); a.commit(up.ok ? { ok: true, M: up.M, sel: ids, notes: up.notes } : up, 'Set the pipe of ' + I.s.name);
         }
-        else if (name === 'rowloads') G.WTS_nav('integrity');
+        else if (name === 'rowloads') {      // tab ④, where the coiled tubing check stands (review of 6.1, GUI61-5)
+            G.WTS_nav('integrity');
+            var ip = G.WTS_integrity_page; if (ip && typeof ip.show === 'function') ip.show(4, 'wct');
+        }
         else if (name === 'rowline') { if (L) { L.openPane(a, 'line'); } }
         else if (name === 'rowjclear') { var c = S.op.updateRow(M, sid, row.id, { lens_ft: null }, o); a.commit(c, 'Forget the measured joints of ' + row.name); }
         else if (name === 'rowjoints') _joints(a, el, I);
@@ -194209,6 +194344,9 @@ Object.assign(H,{onShow:fill,renderBook,print,printRun:run,printItems:items,book
                 used[hit.id] = y; y.to = hit;
                 if ((g.Y.length === C.length && C[i] !== hit) || (one.length === 1 && len.length === 1 && len[0] !== hit)) cross.push(y);
             });
+            // lines that are left out keep their place in the order: with them the table has one line for each row of the name, and no line has a depth or a length
+            var L = g.name ? X.rows.filter(function (y) { return _low(y.r.name) === g.name; }) : [], whole = L.length > g.Y.length && L.length === C.length && rest.length === g.Y.length && !g.Y.some(function (y) { return _fin(y.r.top_ft) || _fin(y.r.bot_ft) || !X.nolen && _fin(y.r.len_ft); });
+            if (whole) C = C.filter(function (r, i) { return !L[i].skip; });
             var free = C.filter(function (r) { return !used[r.id]; }), more = rest.length > 0 && free.length > rest.length, got = [];
             rest.forEach(function (q, j) {
                 var y = q[0], hit = free[j];
@@ -194224,9 +194362,10 @@ Object.assign(H,{onShow:fill,renderBook,print,printRun:run,printItems:items,book
             other.forEach(function (y) { doubt('other ' + y.r.n, 'Line ' + line(y) + ' says ' + y.r.name + ' at ' + F.depth(_fin(y.r.top_ft) ? y.r.top_ft : y.r.bot_ft) + '. There stands ' + num(y.to) + ', called ' + y.to.name + (C.length ? '; ' + num(C[0]) + ' (' + C[0].name + ') stands at ' + F.depth(D[at(C[0])].top) : '') + '. ' + _cap1(gets([y])) + '.', 'line ' + line(y) + ' is for ' + num(y.to) + ' (' + String(y.to.name).slice(0, 24) + ')'); });
             astray.forEach(function (y) { var d = D[at(y.to)], v = _fin(y.r.top_ft) ? y.r.top_ft : y.r.bot_ft; doubt('astray ' + y.r.n, 'Line ' + line(y) + ' gives ' + F.depth(v) + ' for ' + y.r.name + ', and ' + num(y.to) + ' (' + y.to.name + ') stands at ' + F.depth(_fin(y.r.top_ft) || loose ? d.top : d.bot) + ': ' + gets([y]) + '.', 'line ' + line(y) + ' is for ' + num(y.to)); });
         });
+        var some = X.rows.some(function (y) { return !y.skip && !!(y.r.maker || y.r.partNo || y.r.serial); });
         X.rows.forEach(function (y) {
             if (y.skip || !y.to) return;
-            if (!(y.r.maker || y.r.partNo || y.r.serial)) { y.why.push('This line has no maker, part number or serial number.'); return; }
+            if (!(y.r.maker || y.r.partNo || y.r.serial)) { if (!some) y.why.push('This line has no maker, part number or serial number.'); return; }      // a blank, - or n/a between lines with numbers: the line takes its row and nothing is stored for it
             var old = FILL.filter(function (k) { return y.r[k[0]] && y.to[k[0]] && String(y.r[k[0]]).slice(0, 80) !== y.to[k[0]]; }).map(function (k) { return { maker: 'maker', partNo: 'part number', serial: 'serial number' }[k[0]] + ' ' + y.to[k[0]] + ' is replaced by ' + String(y.r[k[0]]).slice(0, 80); });
             if (old.length) doubt('old ' + y.to.id, 'Row ' + (at(y.to) + 1) + ' (' + y.to.name + ') has numbers already: ' + old.join('; ') + '.', num(y.to) + ' gets the new numbers');
         });
@@ -195040,7 +195179,7 @@ Object.assign(H,{onShow:fill,renderBook,print,printRun:run,printItems:items,book
     function _takers(kind) { var L = _L(); return Object.keys(L.ENTRIES).map(function (k) { return L.ENTRIES[k]; }).filter(function (e) { return e.endOfLine === kind; }).map(function (e) { return e.name.toLowerCase(); }); }
     function _kindName(k) { return (LK.filter(function (x) { return x[0] === k; })[0] || ['', 'line'])[1]; }
     // the size of a line and the opening pressure of its injection valve (release 6.1): the fields the engine keeps, the setting for a chemical line only
-    function _lineNum(l) { return _S().INJECT !== 1 ? [] : [['od_in', 'OD', 'bore'], ['id_in', 'ID', 'bore']].concat(l.kind === 'chem' || _fin(l.set_psi) ? [['set_psi', 'Injection valve opens at', 'psi']] : []); }
+    function _lineNum(l) { return _S().INJECT !== 1 ? [] : [['od_in', 'OD', 'bore'], ['id_in', 'ID', 'bore']].concat(l.kind === 'chem' || _fin(l.set_psi) ? [['set_psi', 'Valve opens at', 'psi']] : []); }
     function _linesHtml(a) {
         var S = _S(), F = a.fmt, ui = a.ui, M = a.M() || S.blank(), h, n = W.neu.lines = W.neu.lines || { kind: 'hyd', side: 'L', clamp: 'cross', ch: '1' }, ends = _ends(M, n.kind, null);
         h = '<p class="wsb-hint" style="margin-top:0">Lines run from the top of the string to the tool they serve. A packer or hanger they pass needs a feed-through.</p>';
@@ -197174,7 +197313,7 @@ Object.assign(H,{onShow:fill,renderBook,print,printRun:run,printItems:items,book
     }
     // for a string inside the tubing: its end, a nipple, and taking it out again; never a production packer or a sleeve
     function _innerChips(s, at) {
-        var n = s.name.charAt(0).toLowerCase() + s.name.slice(1), say = _canInner();
+        var n = s.inject && !/^Injection string(?: \d+)?$/.test(s.name) ? s.name : s.name.charAt(0).toLowerCase() + s.name.slice(1), say = _canInner();
         return (say ? [n + ' to ' + at(0.95)] : []).concat(s.kind === 'work' ? [] : ['add landing nipple at ' + at(0.8)], say ? ['pull the ' + n] : []);
     }
     function _kpi(label, value) { return '<div class="kpi wsb-kpi"><div class="kpi-l">' + esc(label) + '</div><div class="kpi-v">' + esc(value) + '</div></div>'; }
@@ -197700,14 +197839,14 @@ Object.assign(H,{onShow:fill,renderBook,print,printRun:run,printItems:items,book
     // ── the build checklist (side): what a finished schematic has, and the next step ──
     function _steps(M) {
         var S = _S(), F = _F(), m = F.metric(), cs = _checks(M) || [], strs = (M && M.strings) || [], cas = strs.filter(function (s) { return s.role === 'casing' && s.rows.length; }), inn = strs.filter(function (s) { return s.role === 'tubing' && s.rows.length; });
-        var tools = 0, nom = [], blank = cs.filter(function (c) { return c.code === 'ROW_NO_SIZE'; }), open = cs.filter(function (c) { return !c.ignored && c.sev !== 'note'; }), ends = inn.every(function (s) { return typeof S.endAssembly !== 'function' || S.endAssembly(s) > 0; });
+        var tools = 0, nom = [], blank = cs.filter(function (c) { return c.code === 'ROW_NO_SIZE'; }), open = cs.filter(function (c) { return !c.ignored && c.sev !== 'note'; }), bare = inn.filter(function (s) { return !s.inject && !(typeof S.endAssembly !== 'function' || S.endAssembly(s) > 0); })[0], ends = !bare;      // an injection string ends in its valve
         strs.forEach(function (s) { s.rows.forEach(function (r) { if (s.role === 'tubing' && !_isPipe(r.kind)) tools++; if (r.lenNom) nom.push(r.id); }); });
-        var bot = inn.length ? S.depths(M, _ctx()).byString[inn[0].id].bot : null, at = function (fr) { var v = Math.round(F.dv(bot * fr, 'length') / 10) * 10; return v + (m ? ' m' : ' ft'); };
+        var bot = inn.length ? S.depths(M, _ctx()).byString[inn[0].id].bot : null, endAt = inn.length ? (bare && bare !== inn[0] ? S.depths(M, _ctx()).byString[bare.id].bot : bot) : null, at = function (fr) { var v = Math.round(F.dv(bot * fr, 'length') / 10) * 10; return v + (m ? ' m' : ' ft'); };
         return [
             { ok: cas.length > 0, t: 'Casing strings with their shoes', b: 'Casing layouts', act: 'start', v: 'casing' },
             { ok: inn.length > 0, t: 'The tubing or test string', b: 'Add a string', act: 'addstr', v: 'tubing' },
             { ok: tools > 0, t: 'Equipment in the string', b: 'Type the first item', act: 'fill', v: bot ? 'packer at ' + at(0.9) : 'packer at ' },
-            { ok: inn.length > 0 && ends, t: 'An end on every inner string (entry guide, shoe or plug)', b: 'Type it', act: 'fill', v: bot ? 'wireline entry guide at ' + Math.round(F.dv(bot, 'length') * 100) / 100 + (m ? ' m' : ' ft') : '' },
+            { ok: inn.length > 0 && ends, t: 'An end on every inner string (entry guide, shoe or plug)', b: 'Type it', act: 'fill', v: bot ? 'wireline entry guide at ' + Math.round(F.dv(endAt, 'length') * 100) / 100 + (m ? ' m' : ' ft') + (bare && bare !== inn[0] ? ' on string ' + (strs.indexOf(bare) + 1) : '') : '' },
             { ok: !!(M && (M.perfs.length || M.openHole)), t: 'Perforations or open hole', b: 'Type them', act: 'fill', v: 'perforate ' },
             { ok: strs.length > 0 && !nom.length, t: 'Real lengths' + (nom.length ? ': ' + _plural(nom.length, 'is still a placeholder', 'are still placeholders') : ''), b: 'Show the first', act: 'goto', id: nom[0] },
             { ok: strs.length > 0 && !blank.length, t: 'Diameters' + (blank.length ? ': ' + _plural(blank.length, 'row has', 'rows have') + ' none' : ''), b: 'Show the first', act: 'goto', id: blank.length ? blank[0].at.rowId : '' },
@@ -201947,7 +202086,7 @@ Object.assign(H,{onShow:fill,renderBook,print,printRun:run,printItems:items,book
             if (!c) { if (txt !== '') why = _q(txt) + ' has no column in the sheet'; return; }
             if (c.type === 'sel') { if (txt !== '' && c.opts.indexOf(txt) === -1) why = _q(txt) + ' is not in the list of ' + c.l + ': ' + c.opts.slice(1).join(', '); else out.push([c.k, txt || null]); return; }
             if (c.type === 'text') { out.push([c.k, txt === '' ? null : txt.slice(0, c.k === 'remark' ? 300 : 40)]); return; }
-            if (/^[-–—]+$/.test(txt)) return;      // a dash = no value: the cell stays as it is
+            if (/^(?:[-–—]+|#?n\/a|na|nil)$/i.test(txt)) return;      // a dash or n/a = no value: the cell stays as it is
             var v = _parse(txt);
             if (v === null) out.push([c.k, null]); else if (_fin(v)) out.push([c.k, _fromDisp(v, c.cat)]); else why = c.l + ' ' + _q(txt) + ' is not a number';
         });
@@ -202079,7 +202218,7 @@ Object.assign(H,{onShow:fill,renderBook,print,printRun:run,printItems:items,book
             var set = [], why = null, ms = null;
             M.cols.forEach(function (m) {
                 if (why) return;
-                var x = cell(r, m.j), c = m.c; if (x === '' || (typeof x === 'string' && !c.type && /^[-–—]+$/.test(x))) return;
+                var x = cell(r, m.j), c = m.c; if (x === '' || (typeof x === 'string' && !c.type && /^(?:[-–—]+|#?n\/a|na|nil)$/i.test(x))) return;
                 if (c.type === 'sel') { if (c.opts.indexOf(String(x)) === -1) why = _q(x) + ' is not in the list of ' + c.l + ': ' + c.opts.slice(1).join(', '); else set.push([c.k, String(x)]); return; }
                 if (c.type === 'text') { x = String(x); if (/^'[=+\-@\t\r]/.test(x)) x = x.slice(1); set.push([c.k, x.slice(0, c.k === 'remark' ? 300 : 40)]); return; }
                 var v = I.parseNumber(x, dc); if (_fin(v)) v = m.f(v);
@@ -202109,7 +202248,7 @@ Object.assign(H,{onShow:fill,renderBook,print,printRun:run,printItems:items,book
         if (!M.rows.length) { _note('No row could be read below the headings: nothing was stored.' + left + _badText(M.bad)); return M; }
         ST.pv = { M: M, at: _freshFrom(row0), rows: ST.rows, n: ST.rows.length, box: !!fromBox };
         _pvPaint();
-        _note('Headings found: check the preview below, then press Store. Nothing is stored yet.');
+        _note('Headings found: check the preview above, then press Store. Nothing is stored yet.');
         return M;
     }
     function _pvClose() { ST.pv = null; var e = $('tl_pv'); if (e) e.innerHTML = ''; }

@@ -115,7 +115,7 @@ wts: {
 },
 
 testlog: {
-  route: 'testlog', reviewed: 'v6.1', reviewedSrc: '5810ea8d', units: 'dual',
+  route: 'testlog', reviewed: 'v6.1', reviewedSrc: 'c5f2bca4', units: 'dual',
   keywords: ['readings', 'data sheet', 'flow period', 'clean-up', 'stability', 'cost', 'P50'],
   notDocumented: [{ pattern: '^tl_', why: 'set-up, tolerances, grid and hand-offs: on-page labels and Notes' }, { pattern: '^tc_', why: 'cost card: on-page labels and Notes' }],
   purpose: 'Test readings turned into net rates, [[glossary#gor|GOR]] and cumulatives per flow period, with stability and data checks.',
@@ -172,7 +172,7 @@ bottomsup: {
     result: ['**34.8 minutes** (0:34:48).'],
     check: { kind: 'page', calc: 'calcBottomsUp', set: { bu_q: '2400', bu_vol: '58' }, expectText: ['34.8 minutes', '0:34:48'] } },
   tips: ['Add the surface line volume for arrival at the separator.', 'The card also takes the strings from [[wellperf]]; its string volume can fill **Tubing Volume**.'],
-  pitfalls: ['A gassy stream arrives sooner: the time is a guide.', 'Down an inner string and back up around it is not worked out. An injection string is named, not taken.'],
+  pitfalls: ['A gassy stream arrives sooner: the time is a guide.', 'Where one tubing stands inside another, the bore is that of the inner pipe and the annulus is around the outer one.', 'Down an inner string and back up around it is not worked out. An injection string is named, not taken.'],
   noRefs: 'Volume ÷ rate; no standard applies.',
   related: ['casing', 'wts'],
   shots: [{ id: 'view', view: 'both', alt: 'Bottoms Up Time page', caption: 'The page as it opens',
@@ -211,7 +211,7 @@ casing: {
 },
 
 integrity: {
-  route: 'integrity', reviewed: 'v6.1', reviewedSrc: 'a58bfac7', units: 'dual',
+  route: 'integrity', reviewed: 'v6.1', reviewedSrc: 'd966227d', units: 'dual',
   keywords: ['burst', 'collapse', 'triaxial', 'von Mises', 'packer force', 'tubing movement', 'space-out', 'APB', 'MAASP', 'coiled tubing', 'stretch', 'free point'],
   notDocumented: [{ pattern: '^ig_', why: 'model-backed inputs on tabs ① to ⑤, labelled on the page and in the Notes' }],
   purpose: 'Screening checks of the casing and the test string for the well of [[wellperf]]: load cases, packer forces and annulus pressure.',
@@ -252,7 +252,7 @@ integrity: {
     result: ['Barlow burst {{7240|pressure|0}}.'],
     check: { kind: 'compute', fn: 'WTS_wp_integrity.ratings', tol: 1e-6, input: { od_in: 7, wall_in: 0.362, Yp_psi: 80000 }, expect: { burst_psi: 7240 } } },
   tips: ['Use the Casing & Tubing selection on ① to fill the strings from the casing page.'],
-  pitfalls: ['Steady temperatures: early heat-up is not modelled. Outer casings are rated, not loaded.'],
+  pitfalls: ['Steady temperatures: early heat-up is not modelled. Outer casings are rated, not loaded.', 'Release 6.0 and older do not show the coiled tubing check.'],
   noRefs: 'Barlow, Lamé, von Mises, Lubinski 1962, Hammerlindl 1977 and Halal & Mitchell 1994: provisional, own arithmetic.',
   related: ['wellperf', 'casing', 'testlog'],
 },

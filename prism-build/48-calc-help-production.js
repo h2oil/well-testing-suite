@@ -24,7 +24,7 @@ function df(id, t, c, n, more) {
     setup: [{ action: 'prismDfit' }].concat(n ? [{ action: 'prismStep', args: n }, { scroll: t }] : [], more || []) };
 }
 var prism = {
-  route: 'prism', reviewed: 'v6.1', reviewedSrc: '0262ea2c', units: 'field',
+  route: 'prism', reviewed: 'v6.1', reviewedSrc: '0690096f', units: 'field',
   keywords: ['well test analysis', 'pressure transient', 'PTA', 'derivative', 'skin', 'DFIT'],
   purpose: 'Interprets a pressure test: load the data, pick the period, read the derivative, fit a model, report k, [[glossary#skin|skin]] and storage.',
   what: ['Five steps, ① Data to ⑤ Report, in the step bar.',
@@ -66,7 +66,7 @@ var prism = {
     { click: '[data-tool="dfit-designer"]' }, { click: '#prism_dfit_design_go' }, { waitFor: '#prism_dfit_design_head' }])],
   parts: [
   { id: 'step-1', title: '① Data', what: ['Load the record, check how it was read, enter the well and fluid.'],
-    steps: ['Select **Load data** (file or paste) or **Try demo data**.', 'Check **Column Mapping** and **Units**, then **Apply mapping**. The unit is read from the heading; one that is not known is asked for before the data is used. A pressure without a or g is taken as absolute, no unit as psia: the page says so, with “Read as gauge”.',
+    steps: ['Select **Load data** (file or paste) or **Try demo data**. A unit that older releases do not know is kept as converted numbers in the box.', 'Check **Column Mapping** and **Units**, then **Apply mapping**. The unit is read from the heading; one that is not known is asked for, and **Analyse** waits. A pressure without a or g is taken as absolute, no unit as psia: the page says so, with “Read as gauge”.',
       'Drop bad points with **Cleanup** or **Crop & trim the record**.', 'Fill **Well & Test**; **Estimate from PVT…** gives B, μ, ct.',
       'Fill the **Gauge register** and the **Sequence of events**.'],
     inputs: [inp('Test type', null, 'Drawdown (demo)', 'Or Buildup, Injection, Falloff, Auto-detect.'), inp('Rate q', null, null, 'STB/d or Mscf/d; can come from the data.'),
@@ -478,7 +478,7 @@ var buildup = {
 function rt(n, s) { return { sel: s, n: n, at: 'right' }; }
 function sw(id, view, target, alt, caption, args, more, co, mask) { var o = { id: id, view: view, target: target, alt: alt, caption: caption, setup: [{ action: 'schemWell', args: args }].concat(more || []) }; if (co) o.callouts = co; if (mask) o.mask = mask; return o; }
 var schematic = {
-  route: 'schematic', reviewed: 'v6.1', reviewedSrc: '735b16e2', units: 'dual',
+  route: 'schematic', reviewed: 'v6.1', reviewedSrc: '1691a03f', units: 'dual',
   keywords: ['well schematic', 'wellbore diagram', 'completion', 'casing', 'tubing', 'tally', 'packer', 'nipple', 'test string', 'assembly', 'serial number', 'QR code',
   'velocity string', 'siphon string', 'coiled tubing', 'inner string', 'hang-off', 'capillary', 'injection string', 'compare revisions'],
   purpose: 'Draws a well to depth from its casing, strings and tools, with a [[glossary#tally|tally]], checks, a drawing sheet and assembly records.',

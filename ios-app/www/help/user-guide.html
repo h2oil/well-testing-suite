@@ -826,7 +826,7 @@
 <p><b>Tips</b></p>
 <ul><li>Add the surface line volume for arrival at the separator.</li><li>The card also takes the strings from Well Performance (Nodal Analysis) (see <a class="bk-x" href="#help-wellperf-top">Chapter 5.4</a>); its string volume can fill <b>Tubing Volume</b>.</li></ul>
 <p><b>Pitfalls</b></p>
-<ul><li>A gassy stream arrives sooner: the time is a guide.</li><li>Down an inner string and back up around it is not worked out. An injection string is named, not taken.</li></ul>
+<ul><li>A gassy stream arrives sooner: the time is a guide.</li><li>Where one tubing stands inside another, the bore is that of the inner pipe and the annulus is around the outer one.</li><li>Down an inner string and back up around it is not worked out. An injection string is named, not taken.</li></ul>
 </section>
 <section class="help-sec" id="help-bottomsup-refs"><h4>Standards and references</h4>
 <p>Volume ÷ rate; no standard applies.</p>
@@ -904,7 +904,7 @@
 <p><b>Tips</b></p>
 <ul><li>Use the Casing &amp; Tubing selection on <span class="help-co" aria-label="call-out 1">1</span> to fill the strings from the casing page.</li></ul>
 <p><b>Pitfalls</b></p>
-<ul><li>Steady temperatures: early heat-up is not modelled. Outer casings are rated, not loaded.</li></ul>
+<ul><li>Steady temperatures: early heat-up is not modelled. Outer casings are rated, not loaded.</li><li>Release 6.0 and older do not show the coiled tubing check.</li></ul>
 </section>
 <section class="help-sec" id="help-integrity-refs"><h4>Standards and references</h4>
 <p>Barlow, Lamé, von Mises, Lubinski 1962, Hammerlindl 1977 and Halal &amp; Mitchell 1994: provisional, own arithmetic.</p>
@@ -1084,7 +1084,7 @@
 <p>Load the record, check how it was read, enter the well and fluid.</p>
 </section>
 <section class="help-sec" id="help-prism-step-1-steps"><h5>Step by step</h5>
-<ol class="help-steps"><li>Select <b>Load data</b> (file or paste) or <b>Try demo data</b>.</li><li>Check <b>Column Mapping</b> and <b>Units</b>, then <b>Apply mapping</b>. The unit is read from the heading; one that is not known is asked for before the data is used. A pressure without a or g is taken as absolute, no unit as psia: the page says so, with “Read as gauge”.</li><li>Drop bad points with <b>Cleanup</b> or <b>Crop &amp; trim the record</b>.</li><li>Fill <b>Well &amp; Test</b>; <b>Estimate from PVT…</b> gives B, μ, ct.</li><li>Fill the <b>Gauge register</b> and the <b>Sequence of events</b>.</li></ol>
+<ol class="help-steps"><li>Select <b>Load data</b> (file or paste) or <b>Try demo data</b>. A unit that older releases do not know is kept as converted numbers in the box.</li><li>Check <b>Column Mapping</b> and <b>Units</b>, then <b>Apply mapping</b>. The unit is read from the heading; one that is not known is asked for, and <b>Analyse</b> waits. A pressure without a or g is taken as absolute, no unit as psia: the page says so, with “Read as gauge”.</li><li>Drop bad points with <b>Cleanup</b> or <b>Crop &amp; trim the record</b>.</li><li>Fill <b>Well &amp; Test</b>; <b>Estimate from PVT…</b> gives B, μ, ct.</li><li>Fill the <b>Gauge register</b> and the <b>Sequence of events</b>.</li></ol>
 </section>
 <section class="help-sec" id="help-prism-step-1-inputs"><h5>Inputs</h5>
 <div class="help-tbl"><table><thead><tr><th>Input</th><th>Default</th><th>What to enter</th></tr></thead><tbody><tr><td>Test type</td><td>Drawdown (demo)</td><td>Or Buildup, Injection, Falloff, Auto-detect.</td></tr><tr><td>Rate q</td><td></td><td>STB/d or Mscf/d; can come from the data.</td></tr><tr><td>h, φ, rw, B, μ, ct</td><td></td><td>ft, fraction, ft, RB/STB, cp, 1/psi.</td></tr><tr><td>pi, tp, shut-in time, pwf at shut-in</td><td></td><td>Build-ups: from the data if blank.</td></tr><tr><td>Try demo data</td><td></td><td></td></tr><tr><td>Load data</td><td></td><td>File or pasted text.</td></tr><tr><td>Apply mapping</td><td></td><td></td></tr><tr><td>Confirm crop</td><td></td><td></td></tr><tr><td>Gauge register</td><td></td><td>Serial, type, range, resolution, accuracy, calibration, depth.</td></tr><tr><td>Sequence of events</td><td></td><td>Opens, shut-ins, rate changes, notes.</td></tr></tbody></table>
@@ -2194,7 +2194,7 @@
 </section>
 <section class="help-sec" id="help-cheminj-tips"><h4>Tips and pitfalls</h4>
 <p><b>Pitfalls</b></p>
-<ul><li>A planning estimate: calibrate each pump at line pressure.</li></ul>
+<ul><li>A planning estimate: calibrate each pump at line pressure.</li><li>Release 6.0 and older do not know the downhole fields: there the pressure and the pump rating read too low.</li></ul>
 </section>
 <section class="help-sec" id="help-cheminj-refs"><h4>Standards and references</h4>
 <ul><li>Hammerschmidt; Nielsen–Bucklin — hydrate depression</li><li>Towler and Mokhatab (2005) — hydrate temperature</li><li>API RP 500 / 505 — classified areas</li></ul>

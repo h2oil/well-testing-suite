@@ -103,7 +103,7 @@ related: ['cheminj', 'wts', 'gaspvt'],
 shots: [Sh('view', 'both', 'Hydrate segment cards', '', []),
 Sh('sum', 'desktop', 'Summary table', RES, ['#wts_hydrate_summary .dtable~1'], T('#wts_hydrate_summary .dtable'))]
 }),
-cheminj: Gd('cheminj', '895d3923', 'cj_', {
+cheminj: Gd('cheminj', 'b26fb99e', 'cj_', {
 keywords: ['MEG', 'pump', 'dosing', 'downhole injection', 'capillary'],
 notDocumented: ['^cj_[a-z0-9]+_[2-6]$~lines 2 to 6 repeat line 1', '^cj_(fc|glyloss|sour|band_[ga]|minf|(act|wat|peak|ve|spmmax|actd|rod|dpq|o2)_1)$~advanced fields; each has an ⓘ note', 'cal_pd~see Air pressure during the test', '^cj_dh[a-z]+_1$~downhole point: the two steps'],
 purpose: 'Plans hydrate inhibitor, H2S scavenger and treating-chemical injection per point, with pump settings and checks.',
@@ -147,7 +147,7 @@ verdictCases: [{ cj_margin: '3' }, { cj_pump_1: 'pneu_plunger' }, { cj_pump_1: '
 example: { title: DEF, setup: ['Methanol at the flowhead by an air-driven liquid pump; {{10|gasRate}}, {{2|liquidRate}} water, SITHP {{3500|pressureG}}, {{1000|pressureG}} after the choke.'],
 result: ['{{38.6|tempDelta|1}} depression; {{160|chemRate}} at air {{45.6|pressureG|1}}.'],
 check: PG({ 'cheminj.total_gal_d': 159.95, 'cheminj.hydrate.dT': 38.566 }, { expectText: ['air 45.6 psig'] }) },
-pitfalls: ['A planning estimate: calibrate each pump at line pressure.'],
+pitfalls: ['A planning estimate: calibrate each pump at line pressure.', 'Release 6.0 and older do not know the downhole fields: there the pressure and the pump rating read too low.'],
 refs: [{ std: 'Hammerschmidt; Nielsen–Bucklin', note: 'hydrate depression' }, { std: 'Towler and Mokhatab (2005)', note: 'hydrate temperature' }, { std: 'API RP 500 / 505', note: 'classified areas' }],
 related: ['hydrate', 'h2sroe', 'chem'],
 shots: [Sh('view', 'both', 'Chemical Injection input cards', '', ['#cj_qg~1']), Sh('res', 'desktop', 'Headline verdict and the boxes below it', RES, [], { target: '#cj_res', callouts: [{ sel: '#cj_res .cj-v', n: 2, at: 'right' }] })]

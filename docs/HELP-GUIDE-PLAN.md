@@ -1370,4 +1370,4 @@ were taken again and are unchanged; help, dashboard and start shots were stale (
 Release 6.1 (2026-12-24, docs/V61-PLAN.md section 14.4): one paragraph per item of the lanes, no new task and no new picture. Caps by the measured need, old → new (measured), owner sign-off
 pending: the schematic guide 15.83 → 18.05 kB (18,477 B), the wellperf guide 25.5 → 25.57 kB (26,179 B), production 87.85 → 90.46 kB (90,459 B), welltest 42.87 → 44.25 kB (44,245 B), safety
 35.97 → 36.57 kB (36,567 B), help text raw 431.35 → 435.95 kB (435,937 B), gzip 150.09 → 151.85 kB (151,792 B). The eight PRiSM pictures were taken again (the units card changed the page);
-images 8,518,086 B, cap 8.53 MB unchanged.
+images 8,518,086 B, cap 8.53 MB unchanged. Fix round (docs/V61-PLAN.md 17.1): production 90.54, welltest 44.43, safety 36.68, raw 436.31 (436,308 B), gzip 151.95 kB (151,938 B); no picture.

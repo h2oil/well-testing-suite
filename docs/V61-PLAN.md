@@ -381,7 +381,7 @@ Must stay green unchanged: the 40 check codes, the count of ops (`schem-engine` 
 6. Independent review of each lane by an agent that did not write it, with the numbers recomputed by hand: wrong numbers, silent assumptions, 6.0 identity, 390 px and 1440 px, Metric, decimal comma, both themes. Blockers and majors are fixed and checked again.
 7. Gates: rebuild-check, node --check, smoke, full acceptance on the built page (one process per file, help-shots split), wts3d-test, wts-calc-golden --check, wellperf-validate --gate --check, welldyn-validate --gate, build-user-guide / publish-site / help-shots --check, www sync (no account text), `acct-*`.
    **The account digest equals 6.0** (`acct-hash.js` on both pages): 6.1 changes no accounts code. **perf-budget runs against the 6.0 baseline, which is not recorded again** (page 18,493,240 bytes, limit 19,930,986); if it fails, that is a finding.
-8. Release notes 6.1 (engineering only; with "Update every device before you enter injection strings or line sizes, or take geometry from the schematic"), version pins for iOS 6.1, PROJECT-NOTES, CLAUDE.md, record in docs/WELL-SCHEMATIC-PLAN.md section 20.
+8. Release notes 6.1 (engineering only; with "Update every device before you enter injection strings, line sizes, a downhole injection point or a coiled tubing check, or take geometry from the schematic": release 6.0 shows a lower required pressure and pump rating for a downhole point and no coiled tubing check; and with "Test Data Sheet: a pasted row with text in a number cell stays in the paste box with its reason; n/a is an empty cell"), version pins for iOS 6.1, PROJECT-NOTES, CLAUDE.md, record in docs/WELL-SCHEMATIC-PLAN.md section 20.
 9. Live by the usual route (`build-live.js`, `--check`). After the deploy: page loads, version 6.1, sign-in window opens, one schematic opened. The 6.0 bundle is kept ready to put back. **If a gate of step 7 is red, 6.1 is not put live**; 6.0 stays and the owner finds the branch and the reason.
 
 ## 15. Left out, and why
@@ -456,3 +456,20 @@ Merged into `v61/int` in the order L6, L2, L1, L4, L5, L3: no conflict, no item 
 **Left as they are (cosmetic, 6.2):** the default pipe name of an injection string is "Coiled tubing" in the preview and the tally; the page writes its diameters with one decimal in Metric; the warning lines of the circulation card are larger than the text around them (as in 5.3).
 
 **Help caps** raised by the measured need: docs/HELP-GUIDE-PLAN.md, owner sign-off pending.
+
+### 17.1 Fix round after the four checks of the integrated build (section 14, step 6)
+
+Wrong without a word, now right or refused:
+- **"inside diameter" typed for a capillary** (TYPED-1) was read as the place inside the tubing. Where nothing else in the line says the place, the line is refused and written out with `id`. Generator option `--words` writes the other spellings.
+- **One tubing inside another, circulation** (N1): over the shared length a section now has the bore of the inner pipe and the OD of the outer one. This differs from the runs of 3.4 in the OD only: `flowRuns` and the rows of `exportTo` keep it, because a well model row is one pipe. The send says that the annulus there reads too low in pressure loss, and **refuses the send while the well model is set to annulus flow**.
+  Known limit: "Take the strings from the well model" on Circulation hydraulics, after such a send, still has the OD of the inner pipe there.
+- **PRiSM import read by 6.0** (C60-1): a record whose unit 6.0 does not read the same way is kept as converted numbers, all columns, after a second reading as 6.0 does it gave the same record. The original numbers are not kept in the box after a reload.
+- **PRiSM import, unit pick pending** (GUI61-1): Analyse is held; the message, the rail and the unit line say that the record before is still in use.
+
+Pins and results that differ from 6.0 on purpose, in addition to section 13:
+- String volume of the schematic (sheet, workbook, results) for a well with two tubings drawn end to end with a shared length: that length counts once (N2). No other well changes (INN9 is unchanged).
+- Test Data Sheet: a pasted row without headings that holds text in a number cell is not stored and stays in the box with its reason (6.0 stored the rest of the row). `n/a`, `na`, `nil` are an empty cell, as in 6.0 (C60-4).
+- "Fill in numbers": a line without a number, in a table with numbers, takes its row and stores nothing; a line that is left out keeps its place in the order (TYPED-3).
+- `with valve` behind the row of a strapped line is refused with the line written out (TYPED-4).
+
+Also done: TYPED-2, TYPED-5, C60-2, C60-3 (14.8 and help), GUI61-2 to GUI61-10, N3, N4. In a comparison only a line with a size or a valve setting is named by kind and end; a line of 6.0 without a name reads as before (R1).
