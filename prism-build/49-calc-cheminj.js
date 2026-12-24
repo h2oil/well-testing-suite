@@ -2016,7 +2016,7 @@
             say(_esc(x.name) + ' replaces what is typed: ' + _esc(repl.map(function (f) { return f[1] + ' ' + _takeTxt(now[f[0]], f) + ' by ' + _takeTxt(val[f[0]], f); }).join(', ')) + '. ' + _takeBtn('fill', x.id, 'Replace')); return;
         }
         var last = null, first = act === 'vertical' && prev && prev.said ? prev.said : { list: [], more: '' }, more = '';      // the second press adds to what the first one said (review of 6.1, GUI61-4)
-        _canon(function () { put.forEach(function (f) { var e = _pgById('cj_' + f[0] + '_' + n); if (e) { e.value = String(_r6(val[f[0]])); last = e; } }); });
+        _canon(function () { put.forEach(function (f) { var e = _pgById('cj_' + f[0] + '_' + n); if (e) { e.value = String(_isM() ? Number(val[f[0]].toFixed(6)) : _r6(val[f[0]])); last = e; } }); });
         var list = first.list.concat(put.map(function (f) { return f[1] + ' ' + _takeTxt(val[f[0]], f); }));
         h = list.length ? 'Taken from ' + _esc(x.name) + ': ' + _esc(list.join(', ')) + '. ' : 'Nothing could be taken from ' + _esc(x.name) + '. ';
         if (act !== 'vertical') {

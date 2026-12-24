@@ -199,6 +199,9 @@ module.exports = [
       app.click(btn('pick')[0]); assert.near(Number(app.el('cj_dhlen_1').value), 2133.6, 0.01); assert.near(Number(app.el('cj_dhid_1').value), 3.861, 0.01); assert.match(txt(app.el('cj_dhtake_1')), /2,133\.6 m/); assert.ok(!/ ft\b| psi/.test(txt(app.el('cj_dhtake_1'))));
       app.click(btn('vertical')[0]); assert.near(Number(app.el('cj_dhcol_1').value), 2133.6, 0.01);
       app.win.WTS_units.setSystem('imperial'); app.flush(20); assert.near(Number(app.el('cj_dhlen_1').value), 7000, 0.01);
+      // a depth typed as 2100 m stands as 2100 in the fields, not 2099.999 (review of 6.1, GUI61-R3)
+      app.win.WTS_units.setSystem('metric'); app.flush(20); const M2 = J(M), r2 = S.op.addInner(M2, { in: T.id, kind: 'work', inject: { set_psi: 1500 }, pipe: { kind: 'ct', od_in: 0.25, id_in: 0.152 }, top_ft: 0, bot_ft: 2100 / 0.3048, name: 'DHCI' }); assert.ok(r2.ok && S.store.write(r2.M, { reason: 'test' }).ok); IDS.forEach((k) => fill(app, 1, { [k]: '' }));
+      app.click(btn('list')[0]); app.click(btn('pick')[0]); app.click(btn('vertical')[0]); assert.deepStrictEqual(['dhcol', 'dhlen'].map((k) => app.el('cj_' + k + '_1').value), ['2100', '2100']);
     },
   },
   {

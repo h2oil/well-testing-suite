@@ -349,9 +349,9 @@
         line.forEach(function (txt, m) {
             var c = cols[col0 + m]; if (why) return;
             if (!c) { if (txt !== '') why = _q(txt) + ' has no column in the sheet'; return; }
+            if (c.type !== 'text' && /^(?:[-–—]+|#?n\/a|na|nil)$/i.test(txt)) return;      // a dash or n/a = no value: the cell stays as it is
             if (c.type === 'sel') { if (txt !== '' && c.opts.indexOf(txt) === -1) why = _q(txt) + ' is not in the list of ' + c.l + ': ' + c.opts.slice(1).join(', '); else out.push([c.k, txt || null]); return; }
             if (c.type === 'text') { out.push([c.k, txt === '' ? null : txt.slice(0, c.k === 'remark' ? 300 : 40)]); return; }
-            if (/^(?:[-–—]+|#?n\/a|na|nil)$/i.test(txt)) return;      // a dash or n/a = no value: the cell stays as it is
             var v = _parse(txt);
             if (v === null) out.push([c.k, null]); else if (_fin(v)) out.push([c.k, _fromDisp(v, c.cat)]); else why = c.l + ' ' + _q(txt) + ' is not a number';
         });
@@ -483,7 +483,7 @@
             var set = [], why = null, ms = null;
             M.cols.forEach(function (m) {
                 if (why) return;
-                var x = cell(r, m.j), c = m.c; if (x === '' || (typeof x === 'string' && !c.type && /^(?:[-–—]+|#?n\/a|na|nil)$/i.test(x))) return;
+                var x = cell(r, m.j), c = m.c; if (x === '' || (typeof x === 'string' && c.type !== 'text' && /^(?:[-–—]+|#?n\/a|na|nil)$/i.test(x))) return;
                 if (c.type === 'sel') { if (c.opts.indexOf(String(x)) === -1) why = _q(x) + ' is not in the list of ' + c.l + ': ' + c.opts.slice(1).join(', '); else set.push([c.k, String(x)]); return; }
                 if (c.type === 'text') { x = String(x); if (/^'[=+\-@\t\r]/.test(x)) x = x.slice(1); set.push([c.k, x.slice(0, c.k === 'remark' ? 300 : 40)]); return; }
                 var v = I.parseNumber(x, dc); if (_fin(v)) v = m.f(v);

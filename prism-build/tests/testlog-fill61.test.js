@@ -288,6 +288,8 @@ module.exports = [
     run(app, assert) {
       open(app); app.win.confirm = () => true; const go = (t) => { app.click('tl_clear'); app.flush(5); app.input('tl_paste', t); app.click('tl_paste_go'); app.flush(5); };
       go('1\t\t\t\t24\tn/a\n2\t\t\t\t24\t1500\n3\t\t\t\t24\tlow\n'); const r = stored(app); assert.strictEqual(r.length, 2, msg(app)); assert.strictEqual(r[0].t, 1); assert.strictEqual(r[0].choke_64, 24); assert.ok(!('whp_psig' in r[0])); assert.strictEqual(r[1].whp_psig, 1500); assert.ok(/row 3 \(WHP "low" is not a number\)/.test(msg(app)), msg(app));
+      // the same marks in a list column (review of 6.1, C60B-4); a word that is not in the list still leaves the row in the box
+      go('0\t-\t-\n1\tn/a\tnil\n2\t\tfoo\n'); const q = stored(app); assert.deepStrictEqual(q.map((x) => x.t), [0, 1], msg(app)); assert.ok(q.every((x) => !x.event), JSON.stringify(q)); assert.ok(/row 3 \("foo" is not in the list of Event/.test(msg(app)), msg(app));
       go('Time (h)\tWHP (psig)\n1\tN/A\n2\t1500\n'); assert.ok(/check the preview above/.test(msg(app)), msg(app)); app.click('tl_pv_ok'); app.flush(5); assert.deepStrictEqual(stored(app).map((x) => [x.t, x.whp_psig || null]), [[1, null], [2, 1500]]);
     },
   }
