@@ -105,6 +105,10 @@ module.exports = [
       const jm = w.WTS_reportModel.job({ template: 'all' }); assert.ok(/were changed after this calculation/.test(text(jm)) && /inputs changed since/.test(text(jm)), 'and in the workbook / Word model of the job');
       app.input('c_P1', '1100'); app.flush(2000); assert.strictEqual((job().match(/were changed after this calculation/g) || []).length, 1, 'once only');
       calcAll(app); app.flush(2000); const c = job(); assert.ok(!/were changed after this calculation|inputs changed since/.test(c)); assert.notStrictEqual(p2.exec(c)[1], r1[1]); assert.ok(/>1100</.test(c));
+      // the Rates table of the daily report holds the last calculated rate, and says it as well
+      const daily = () => { let h = null; w.__reportOverride = (t, x) => { h = x; }; w.WTS_exportJobReport({ template: 'daily' }); w.__reportOverride = undefined; return h; };
+      go(app, 'aga3'); calcAll(app); w.WTS_snapshotNow(); assert.ok(/>AGA-3 Gas Metering</.test(daily()));
+      app.input('a_dP', '55'); app.flush(2000); assert.ok(/>AGA-3 Gas Metering \(inputs changed since\)</.test(daily())); calcAll(app); app.flush(2000); assert.ok(/>AGA-3 Gas Metering</.test(daily()));
     },
   },
   {

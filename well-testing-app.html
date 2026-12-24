@@ -4033,12 +4033,13 @@ function _rtSnapKV(k, re) {
 function _rtRates() {
     const S = window.WTS_state || {}, rows = [];
     const q = (v, cat, d, lab, dm) => (v != null && isFinite(v)) ? _uFmt(v, cat, d, lab, dm) : '—';
+    const name = (k, t) => (_reportSnaps[k] && (_reportSnaps[k].results || []).some(s => s.stale)) ? t + ' (inputs changed since)' : t;   // the rate of the last calculation
     const og = S.oilgas;
-    if(og && isFinite(og.oil_stbd)) rows.push(['Oil & Gas Rate', q(og.oil_stbd, 'liquidRate', 1, 'BPD', 2), q(og.gas_mscfd, 'gasRateSmall', 1, 'MSCFD', 1), '—', q(og.gor, 'gor', 0, 'scf/bbl', 1)]);
-    else if(_reportSnaps.oilgas) rows.push(['Oil & Gas Rate', _rtSnapKV('oilgas', /^oil rate$/i) || '—', _rtSnapKV('oilgas', /^gas rate$/i) || '—', '—', _rtSnapKV('oilgas', /^gor$/i) || '—']);
+    if(og && isFinite(og.oil_stbd)) rows.push([name('oilgas', 'Oil & Gas Rate'), q(og.oil_stbd, 'liquidRate', 1, 'BPD', 2), q(og.gas_mscfd, 'gasRateSmall', 1, 'MSCFD', 1), '—', q(og.gor, 'gor', 0, 'scf/bbl', 1)]);
+    else if(_reportSnaps.oilgas) rows.push([name('oilgas', 'Oil & Gas Rate'), _rtSnapKV('oilgas', /^oil rate$/i) || '—', _rtSnapKV('oilgas', /^gas rate$/i) || '—', '—', _rtSnapKV('oilgas', /^gor$/i) || '—']);
     const ag = S.aga3;
-    if(ag && isFinite(ag.gas_mscfd)) rows.push(['AGA-3 Gas Metering', '—', q(ag.gas_mscfd, 'gasRateSmall', 1, 'MSCFD', 1), '—', '—']);
-    else if(_reportSnaps.aga3) { const g = _rtSnapKV('aga3', /^gas rate \(mscf\/d\)$/i); if(g) rows.push(['AGA-3 Gas Metering', '—', g + ' MSCF/D', '—', '—']); }
+    if(ag && isFinite(ag.gas_mscfd)) rows.push([name('aga3', 'AGA-3 Gas Metering'), '—', q(ag.gas_mscfd, 'gasRateSmall', 1, 'MSCFD', 1), '—', '—']);
+    else if(_reportSnaps.aga3) { const g = _rtSnapKV('aga3', /^gas rate \(mscf\/d\)$/i); if(g) rows.push([name('aga3', 'AGA-3 Gas Metering'), '—', g + ' MSCF/D', '—', '—']); }
     const sm = S.sim;
     if(sm && sm.rates) {
         const R = sm.rates;
