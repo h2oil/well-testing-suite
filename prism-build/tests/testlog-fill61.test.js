@@ -263,7 +263,7 @@ module.exports = [
       }
       // an empty Date column, or a t column beside it, loses nothing
       go(two(['', '', ''])); assert.strictEqual(store().length, 3);
-      go('Date\tTime (h)\tWHP (psig)\n25 Dec\t1\t900'); assert.ok(/"Date" \(its dates cannot be read/.test(app.el('tl_pv').textContent), app.el('tl_pv').textContent); assert.strictEqual(store()[0].t, 1);
+      go('Date\tTime (h)\tWHP (psig)\n25 Dec\t1\t900'); assert.ok(/"Date" \(its dates cannot be taken over/.test(app.el('tl_pv').textContent), app.el('tl_pv').textContent); assert.strictEqual(store()[0].t, 1);
       go('DateTime\tWHP (psig)\n12/05/2026 08:00\t900\n12/06/2026 08:00\t910');
       const p = app.el('tl_pv').textContent; assert.ok(/read with the day first/.test(p) && /2026-12-05/.test(p) && !/template/.test(p), p);
       assert.strictEqual(app.errors.length, 0, app.errors.map((x) => x.message).join('; '));

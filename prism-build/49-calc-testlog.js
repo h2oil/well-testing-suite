@@ -444,7 +444,7 @@
                 }
             }
             if (!h && filled && (isDay || data.every(function (r) { var x = cell(r, j), p = x === '' ? null : stamp(x, false); return x === '' || (p && p.kind !== 'clock'); }))) {
-                lost.push(hd); M.left.push(_q(hd) + ' (its dates cannot be read: write them as 2026-12-05 under the heading "Date")'); return;
+                lost.push(hd); M.left.push(_q(hd) + ' (its dates cannot be taken over: write them as 2026-12-05 under the heading "Date")'); return;
             }
             if (!h) { M.left.push(_q(hd) + ' is not a heading this sheet knows'); return; }
             var c = cols.filter(function (x) { return x.k === h.k; })[0];
@@ -462,7 +462,7 @@
         // times of day without a date go to the Clock column as they are written
         var clk = dates.filter(function (d) { return d.clockOnly; })[0] || null, day = dates.some(function (d) { return !d.clockOnly; });
         // a time of day beside days that are left out would be stored as if it were all one day: refused
-        if (clk && !day && lost.length && !used.t) { M.refuse = 'The days in ' + lost.map(_q).join(', ') + ' cannot be read, and with the time of day alone the days would be lost: nothing was stored. Write the dates as 2026-12-05 under the heading "Date".'; return M; }
+        if (clk && !day && lost.length && !used.t) { M.refuse = 'The days in ' + lost.map(_q).join(', ') + ' could not be taken over, and with the time of day alone the days would be lost: nothing was stored. Write the dates as 2026-12-05 under the heading "Date".'; return M; }
         if (clk && !day) { if (!used.clock) { used.clock = clk.hd; M.cols.push({ j: clk.j, hd: clk.hd, c: cols.filter(function (x) { return x.k === 'clock'; })[0] }); } dates = []; }
         else if (dates.length) M.dates = dates.map(function (d) { return d.hd; });
         // decimal mark: as the importer finds it; only groups of three behind the commas say nothing, then the mark of the app counts
@@ -475,7 +475,7 @@
         if (dates.length) {
             tpl = { columns: dh.map(function (x) { return { match: x, key: 't' }; }), skipRows: 0 };
             whole = I.map([dh].concat(data.map(function (r) { return dates.map(function (d) { return cell(r, d.j); }); })), tpl);
-            whole.warnings.forEach(function (w) { if (w.code === 'DATE_AMBIGUOUS') M.notes.push('⚠ These dates can be read in two ways: they are read with the day first. If the month stands first, press Cancel and write them as 2026-12-05 (year, month, day).'); else if (w.code === 'TZ_DEFAULT') M.notes.push(w.msg); });
+            whole.warnings.forEach(function (w) { if (w.code === 'DATE_AMBIGUOUS') M.notes.push('⚠ These dates can be read in two ways: they are read with the day first. If the month stands first, press Cancel and write them as 2026-12-05 (year, month, day).'); else if (w.code === 'TZ_DEFAULT') M.notes.push('No site time zone is set for this well: local times are read as UTC.'); });
             tpl.dayFirst = whole.template ? whole.template.dayFirst : null; tpl.tz = whole.tz; M.tz = whole.tz;
         }
         data.forEach(function (r, i) {
