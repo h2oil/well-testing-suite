@@ -747,7 +747,7 @@ module.exports = [
       app.click('flt3');
       assert.includes(lab('sf_sp'), 'kPa(g)'); assert.includes(lab('sf_st'), '°C');
       set(app, { sf_sp: 710 * 6.89476, sf_st: C(121), sf_gg: 0.751, sf_api: 52 });
-      clickIn(app, '#pgBody', 'Calculate');
+      clickIn(app, '#fluid_body > [data-pane]:not([data-pane-off])', 'Calculate');   // the open tab: the Bubble Point tab stays in the page
       const go = 141.5 / 183.5;
       const rs = 0.751 * Math.pow((724.7 / 18.2 + 1.4) * Math.pow(10, 0.0125 * 52 - 0.00091 * 121), 1.2048);
       const bo = 0.9759 + 0.00012 * Math.pow(rs * Math.sqrt(0.751 / go) + 1.25 * 121, 1.2);

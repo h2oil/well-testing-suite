@@ -14,6 +14,7 @@
 //   UT14 exact value: Metric → Imperial → Metric, reload, project record, calculation   UT15 the wheel scrolls the page
 //   UT16 paste                                               UT17 leaving with the mouse; a text that cannot be read holds the click
 //   UT18 text and list fields, typed digits, 1.5e3: as before; the last unit is remembered on this device
+//   UT19 iPhone app: 16 px text, 44 px buttons, clear of the notch and the home indicator
 'use strict';
 
 const WP = 'V62FH';
@@ -113,10 +114,11 @@ module.exports = [
     },
   },
   {
-    name: 'UT4 "150 bar" typed in Upstream Pressure (psig): the field keeps 1500-type value until Enter, then 2,175.57 shown and 2175.56521184 stored; result, record and report as if that psig value had been typed',
+    name: 'UT4 "150 bar" typed in Upstream Pressure (psig): the field keeps its value until Enter, then 2,175.57 shown and 2175.56521184 stored; result, record and report as if that psig value had been typed',
     wp: WP,
     run(app, assert) {
-      const read = (a) => { const w = a.win, m = w.collectPageReport ? w.collectPageReport(a.el('pgBody')) : null; return JSON.stringify(m); };
+      // the report of the page; the input itself reads as it is shown (2175.57 psig), everything else must be equal
+      const read = (a) => { const d = a.win.WTS_pageResults(); return JSON.stringify([d.inputs, d.results]).replace(/"value":"2175\.5\d+","number":2175\.5\d+|"value":"2175\.5\d+"/, '"value":"P1"'); };
       open(app, 'choke');
       const el = app.el('c_P1'), was = String(el.value);
       clear(app, el); type(app, el, '150 bar');
@@ -131,12 +133,12 @@ module.exports = [
       assert.strictEqual(el.getAttribute('title'), 'entered as 150 bar(g)');
       app.flush(500); assert.strictEqual(page(app, 'choke').c_P1, '2175.56521184', 'autosave holds all digits');
       app.click(app.find('[onclick*="calcChoke("]')); app.flush(500);
-      const r1 = app.el('c_res').textContent, legacy = JSON.stringify(rec(app, 'wts_choke'));
+      const r1 = app.el('c_res').textContent, legacy = JSON.stringify(rec(app, 'wts_choke')), rep = read(app); assert.ok(/"value":"P1"/.test(rep) && rep.length > 1500, 'a report with the input in it');
       app.input('c_P1', '2175.56521184'); assert.strictEqual(el.getAttribute('title'), null, 'the note goes with a new number');
       app.click(app.find('[onclick*="calcChoke("]')); app.flush(500);
       assert.strictEqual(app.el('c_res').textContent, r1, 'same results'); assert.ok(r1.length > 100);
       assert.strictEqual(JSON.stringify(rec(app, 'wts_choke')), legacy, 'same stored record'); assert.strictEqual(page(app, 'choke').c_P1, '2175.56521184');
-      assert.ok(read(app)); assert.strictEqual(app.findAll('.wts-ue').length, 0);
+      assert.strictEqual(read(app), rep, 'same report, apart from how the input itself is written'); assert.strictEqual(app.findAll('.wts-ue').length, 0);
     },
   },
   {
@@ -359,6 +361,24 @@ module.exports = [
       assert.deepStrictEqual(JSON.parse(app.storage.getItem('wtspref_entry_unit')), { pressureG: 'bar(g)' });
       app.win.WTS_units.openEntry(el); assert.strictEqual(boxIn(app).value, '100 bar(g)', 'opens in the last unit'); app.key(boxIn(app), 'Escape');
       const file = app.win.WTS_project && app.win.WTS_project.collect ? JSON.stringify(app.win.WTS_project.collect()) : ''; assert.ok(!/wtspref_entry_unit/.test(file), 'not in a project');
+    },
+  },
+  {
+    name: 'UT19 iPhone app: the rule for the box (16 px text so that the page does not zoom, 44 px targets, safe area) and the box above its field when the home indicator is in the way',
+    wp: WP,
+    run(app, assert) {
+      const css = require('fs').readFileSync(require('path').join(__dirname, '..', '..', 'ios-app', 'ios-additions', 'ios-styles.css'), 'utf8'), rule = (sel) => { const i = css.indexOf('html.ios-app ' + sel + ' {'); assert.ok(i > 0, sel); return css.slice(i, css.indexOf('}', i)); };
+      ['left', 'right', 'top', 'bottom'].forEach((k) => assert.ok(rule('.wts-ue').indexOf('safe-area-inset-' + k) > 0, k)); assert.ok(/font-size: 16px/.test(rule('.wts-ue input')) && /min-height: 44px/.test(rule('.wts-ue input'))); assert.ok(/min-height: 44px/.test(rule('.wts-ue button')));
+      open(app, 'choke'); app.resize(390, 844);
+      const el = app.el('c_P1'), G = app.win, gcs = G.getComputedStyle, ins = { '--ue-st': '47px', '--ue-sb': '34px' };
+      el.getBoundingClientRect = () => ({ left: 29, right: 361, top: 560, bottom: 598, width: 332, height: 38 });
+      G.getComputedStyle = (e, p) => { const c = gcs.call(G, e, p); if (e && String(e.className).indexOf('wts-ue') !== -1) { const g = c.getPropertyValue; c.getPropertyValue = (n) => ins[n] || g.call(c, n); } return c; };
+      G.WTS_units.openEntry(el, '150 bar'); const b = box(app); b.getBoundingClientRect = () => ({ left: 0, top: 0, right: 300, bottom: 215, width: 300, height: 215 });
+      boxIn(app).dispatchEvent(new G.InputEvent('input', { bubbles: true }));
+      // below the field it would end at 598 + 4 + 215 = 817, in the last 34 + 8 px: it goes above, 560 − 215 − 4 = 341
+      assert.strictEqual(b.style.getPropertyValue('--ue-y'), '341px'); assert.strictEqual(b.style.getPropertyValue('--ue-x'), '29px');
+      ins['--ue-sb'] = '0px'; boxIn(app).dispatchEvent(new G.InputEvent('input', { bubbles: true })); assert.strictEqual(b.style.getPropertyValue('--ue-y'), '602px', 'without an inset it fits below');
+      app.key(boxIn(app), 'Escape'); G.getComputedStyle = gcs;
     },
   },
 ];

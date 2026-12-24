@@ -2871,8 +2871,10 @@
         if (!_ue) return;
         var r = _ue.el.getBoundingClientRect(), W = G.innerWidth || 1280, H = G.innerHeight || 800, b = _ue.ov.getBoundingClientRect(), vv = G.visualViewport;
         if (vv && vv.height) H = Math.min(H, vv.offsetTop + vv.height);
+        var cs = null; try { cs = G.getComputedStyle(_ue.ov); } catch (e) {}
+        var ins = function (k) { return 8 + ((cs && cs.getPropertyValue && parseFloat(cs.getPropertyValue(k))) || 0); }, T = ins('--ue-st'), B = ins('--ue-sb');   // the iPhone insets (ios-styles.css)
         var w = b.width || 300, h = b.height || 190, x = Math.max(8, Math.min(r.left, W - w - 8)), y = r.bottom + 4;
-        if (y + h > H - 8) y = r.top - h - 4 >= 8 ? r.top - h - 4 : Math.max(8, H - h - 8);
+        if (y + h > H - B) y = r.top - h - 4 >= T ? r.top - h - 4 : Math.max(T, H - h - B);
         _ueAt(_ue.ov, x, y);
     }
     function _ueAt(b, x, y) { b.style.setProperty('--ue-x', Math.round(x) + 'px'); b.style.setProperty('--ue-y', Math.round(y) + 'px'); }
