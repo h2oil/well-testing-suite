@@ -746,9 +746,10 @@
         if (ask && !X.open && !_fin(P.top)) { X.res = null; X.err = 'This is a liner, and the tally gives lengths only. Enter the depth of the liner top.'; }
         return X;
     }
+    function _cap1(t) { return t.charAt(0).toUpperCase() + t.slice(1); }
     function _and(a) { return a.length < 2 ? a.join('') : a.slice(0, -1).join(', ') + ' and ' + a[a.length - 1]; }
     // Fill in numbers: which row a pasted line is for (docs/V61-PLAN.md 1.2). Certain: a depth within 1 ft or a length within 0.05 ft that points to one row of
-    // that name (or kind) only, or as many rows as lines in the same order. Everything else is asked: more rows than lines, a depth or a length and the order that
+    // that name (or kind) only (with two depths the bottom may not be that of another row), or as many rows as lines in the same order. Everything else is asked: more rows than lines, a depth or a length and the order that
     // point to different rows, a depth where no such row stands, a number that takes the place of another one. A line without a row, or a row for two lines, is refused
     var FILL = [['maker', 'maker '], ['partNo', 'part number '], ['serial', 'SN ']];
     function _gets(r) { return FILL.map(function (k) { var v = r[k[0]]; return v ? (k[0] === 'serial' && /^s\/?n\b/i.test(v) ? '' : k[1]) + String(v).slice(0, 30) : ''; }).filter(Boolean).join(', '); }
@@ -767,13 +768,25 @@
         });
         groups.sort(function (p, q) { return (p.name ? 0 : 1) - (q.name ? 0 : 1); });      // the lines that a name decides first
         groups.forEach(function (g) {
-            var C = (g.name ? named(g.name) : s.rows.filter(function (r) { return !!g.kind && r.kind === g.kind; })).filter(function (r) { return !used[r.id]; }), rest = [], cross = [], astray = [];
+            var C = (g.name ? named(g.name) : s.rows.filter(function (r) { return !!g.kind && r.kind === g.kind; })).filter(function (r) { return !used[r.id]; }), rest = [], cross = [], astray = [], split = [], other = [];
             g.Y.forEach(function (y, i) {
                 var top = y.r.top_ft, bot = y.r.bot_ft, depth = _fin(top) || _fin(bot), one = [], len = [];
-                if (depth) one = C.filter(function (r) { var d = D[at(r)]; return _fin(top) ? Math.abs(d.top - top) <= 1 : Math.abs(d.bot - bot) <= 1 || (loose && Math.abs(d.top - bot) <= 1); });
+                if (_fin(top) && _fin(bot) && bot < top) { y.why.push('The bottom depth (' + F.depth(bot) + ') is above the top depth (' + F.depth(top) + '): correct the line, or leave it out.'); return; }
+                var there = function (r) { var d = D[at(r)]; return _fin(top) ? Math.abs(d.top - top) <= 1 : Math.abs(d.bot - bot) <= 1 || (loose && Math.abs(d.top - bot) <= 1); };
+                if (depth) one = C.filter(there);
+                // both depths: the bottom may not be the one of another row only. A length in the string that is a placeholder makes it fit no row: then the top decides
+                if (_fin(top) && _fin(bot)) {
+                    var low = C.filter(function (r) { return Math.abs(D[at(r)].bot - bot) <= 1; }), both = one.filter(function (r) { return low.indexOf(r) !== -1; });
+                    if (both.length) one = both; else if (one.length && low.length) split.push([y, one[0], low[0]]);
+                }
                 if (!X.nolen && _fin(y.r.len_ft)) len = C.filter(function (r) { return Math.abs(r.len_ft - y.r.len_ft) <= 0.05; });
                 var hit = one.length === 1 ? one[0] : (!depth && len.length === 1 ? len[0] : null);
                 y.stray = depth && !one.length;
+                // no row of the name stands there, but one of the same kind with another name does, and no other line has that name: it is offered
+                if (y.stray && y.r.kind) {
+                    var kin = s.rows.filter(function (r) { return r.kind === y.r.kind && C.indexOf(r) === -1 && !used[r.id] && !nLines[_low(r.name)] && there(r); });
+                    if (kin.length === 1) { used[kin[0].id] = y; y.to = kin[0]; other.push(y); return; }
+                }
                 if (!hit) { rest.push([y, i]); return; }
                 if (used[hit.id]) { y.why.push('Lines ' + line(used[hit.id]) + ' and ' + line(y) + ' both point to ' + num(hit) + ': correct one of them, or leave it out.'); return; }
                 used[hit.id] = y; y.to = hit;
@@ -790,6 +803,8 @@
             var gets = function (a) { return a.slice(0, 5).map(function (y) { return num(y.to) + ' gets ' + (_gets(y.r) || 'nothing'); }).join('; ') + (a.length > 5 ? '; and ' + (a.length - 5) + ' more' : ''); };
             if (more) doubt('rows ' + nm, C.length + ' ' + many + ' in the string, ' + g.Y.length + ' in the table: ' + gets(got) + '. Add the depth of each one to the table to be sure.', gets(got.slice(0, 2)));
             if (cross.length) doubt('cross ' + nm, 'For the ' + many + ' the depths or lengths and the order of the lines point to different rows. The depths and lengths are used: ' + gets(cross) + '.', 'the ' + many + ' go to the rows shown');
+            split.forEach(function (q) { var y = q[0]; doubt('split ' + y.r.n, 'On line ' + line(y) + ' the top (' + F.depth(y.r.top_ft) + ') is that of ' + num(q[1]) + ' and the bottom (' + F.depth(y.r.bot_ft) + ') that of ' + num(q[2]) + '. The top is used: ' + gets([y]) + '.', 'line ' + line(y) + ' is for ' + num(y.to)); });
+            other.forEach(function (y) { doubt('other ' + y.r.n, 'Line ' + line(y) + ' says ' + y.r.name + ' at ' + F.depth(_fin(y.r.top_ft) ? y.r.top_ft : y.r.bot_ft) + '. There stands ' + num(y.to) + ', called ' + y.to.name + (C.length ? '; ' + num(C[0]) + ' (' + C[0].name + ') stands at ' + F.depth(D[at(C[0])].top) : '') + '. ' + _cap1(gets([y])) + '.', 'line ' + line(y) + ' is for ' + num(y.to) + ' (' + String(y.to.name).slice(0, 24) + ')'); });
             astray.forEach(function (y) { var d = D[at(y.to)], v = _fin(y.r.top_ft) ? y.r.top_ft : y.r.bot_ft; doubt('astray ' + y.r.n, 'Line ' + line(y) + ' gives ' + F.depth(v) + ' for ' + y.r.name + ', and ' + num(y.to) + ' (' + y.to.name + ') stands at ' + F.depth(_fin(y.r.top_ft) || loose ? d.top : d.bot) + ': ' + gets([y]) + '.', 'line ' + line(y) + ' is for ' + num(y.to)); });
         });
         X.rows.forEach(function (y) {

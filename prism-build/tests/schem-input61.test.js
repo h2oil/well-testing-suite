@@ -106,6 +106,14 @@ module.exports = [
     // what the reader takes for granted stays a question here: which end is first, which string, columns without headings
     q = paste(app, 'Item\tSerial no\nWireline entry guide\tG1\nLanding nipple\tC1\nProduction packer\tB1\nLanding nipple\tA1'); assert.deepStrictEqual(q.to, ['r2', 'r4', 'r6', 'r8']); assert.ok(q.doubts.some((t) => /bottom up/.test(t)), JSON.stringify(q.doubts));
     q = paste(app, 'String\tItem\tSerial no\nUpper\tProduction packer\tB1\nLower\tLanding nipple\tC1'); assert.ok(q.doubts.some((t) => /holds 2 strings/.test(t)), JSON.stringify(q.doubts));
+    // two depths that point to different rows, or stand the wrong way round (review L1-R6)
+    start(app); q = paste(app, 'Item\tTop (ft)\tBottom (ft)\tSerial no\nLanding nipple\t7200\t7002\tA'); assert.ok(q.off && q.to[0] === null && /bottom depth .* is above the top depth/.test(q.text), q.text);
+    q = paste(app, 'Item\tTop (ft)\tBottom (ft)\tSerial no\nLanding nipple\t7000\t7203\tA'); assert.ok(q.doubts.length === 1 && /top \(7,000\.00 ft\) is that of row 2 and the bottom \(7,203\.00 ft\) that of row 6/.test(q.doubts[0]) && q.to[0] === 'r2', JSON.stringify(q.doubts));
+    q = paste(app, 'Item\tTop (ft)\tBottom (ft)\tSerial no\nLanding nipple\t7200\t7203\tA'); assert.deepStrictEqual([q.to, q.doubts], [['r6'], []]);
+    q = paste(app, 'Item\tTop (ft)\tBottom (ft)\tSerial no\nLanding nipple\t7200\t7206\tA'); assert.deepStrictEqual([q.to, q.doubts], [['r6'], []], 'the length in the string can be a placeholder');
+    // a depth of a row of the same kind with another name: that row is offered, with both names (review L1-R7)
+    start(app, { up: { name: 'Upper nipple' } }); q = paste(app, 'Item\tTop (ft)\tSerial no\nLanding nipple\t7000\tA'); assert.deepStrictEqual(q.to, ['r2']); assert.ok(q.doubts.length === 1 && /There stands row 2, called Upper nipple; row 6 \(Landing nipple\) stands at 7,200\.00 ft\. Row 2 gets SN A/.test(q.doubts[0]), JSON.stringify(q.doubts));
+    q = paste(app, 'Item\tTop (ft)\tSerial no\nLanding nipple\t7000\tA\nUpper nipple\t7000\tB'); assert.ok(q.to[1] === 'r2' && q.to[0] !== 'r2' && q.doubts.length, 'the row that another line names is not taken');
     // Metric: no imperial unit in the words
     app.win.WTS_units.setSystem('metric'); app.flush(20); q = paste(app, 'Item\tTop (m)\tSerial no\nProduction packer\t2225\tB1'); assert.ok(q.doubts.length === 1 && !UA10.test(q.doubts[0]), JSON.stringify(q.doubts));
   } },
