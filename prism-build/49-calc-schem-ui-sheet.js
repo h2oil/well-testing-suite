@@ -144,6 +144,8 @@
         return { n: n, gone: gone };
     }
     function _picWord(api, n) { return n === 1 ? 'The picture of an assembly record is' : 'The ' + api.fmt.fmt(n, 0, 0) + ' pictures of the assembly records are'; }
+    // the words of a sheet for the PDF; a sheet they cannot be read from is saved as the picture alone, the export never fails for them
+    function _words(s) { try { return G.WTS_schem_io.textRuns(s.svg); } catch (e) { return null; } }
     function exportAs(kind, api, arg) {
         var IO = G.WTS_schem_io, SH = G.WTS_schem_sheet, M = api.M(), R, at = V.at, cmp = at != null && V.cmp;       // the buttons of the view save what the view shows
         // the name of a file: a comparison says which two states
@@ -157,7 +159,7 @@
         var Blob = G.Blob, name;
         if (kind === 'pdf') return _go(api, at, R.N > 1 ? 'Making a PDF of ' + api.fmt.fmt(R.N, 0, 0) + ' sheets' : 'Making the PDF', function () {
             name = nm('sheets', '.pdf');
-            return _each(R.sheets, function (s) { return SH.raster(s, { type: 'image/jpeg', quality: 0.92, dpi: 300, maxPx: 12e6 }).then(function (p) { return _bytes(p.blob).then(function (b) { return { jpeg: b, w: p.w, h: p.h, wPt: s.w_mm * 72 / 25.4, hPt: s.h_mm * 72 / 25.4 }; }); }); })
+            return _each(R.sheets, function (s) { return SH.raster(s, { type: 'image/jpeg', quality: 0.92, dpi: 300, maxPx: 12e6 }).then(function (p) { return _bytes(p.blob).then(function (b) { return { jpeg: b, w: p.w, h: p.h, wPt: s.w_mm * 72 / 25.4, hPt: s.h_mm * 72 / 25.4, text: _words(s) }; }); }); })
                 .then(function (pages) { return _saved(IO.save(new Blob([IO.pdf(pages, { title: name.replace(/\.pdf$/, '') })], { type: 'application/pdf' }), name, ACC.pdf), name); });
         });
         if (kind === 'png') return _go(api, at, 'Making the picture', function () {

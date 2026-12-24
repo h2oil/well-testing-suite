@@ -10,6 +10,10 @@
 //
 // PUBLIC API (window.WTS_schem_io)
 //   pdf([{jpeg:Uint8Array, w, h (picture px), wPt, hPt (page size in points)}], {title}) → Uint8Array
+//     a page may carry text:textRuns(svg) (release 6.1): the words of the sheet as invisible text over the picture, to search and to copy. A page without it, and
+//     one whose text cannot be written (a value that is no number), is the picture alone; without any text the file has the bytes of release 6.0
+//   textRuns(svg) → {w, h, runs:[{s, fs, w, m:[a, b, c, d, e, f]}]}       the visible texts of a sheet of WTS_schem_sheet: s = the words, w = their width, m = where the
+//     baseline starts, in px of the sheet. Pure; throws when the picture cannot be read (the export then leaves the text out)
 //   toFile(M, {saved:'2026-12-22'}) → text                         {format:'wts-schematic', version:1, app, saved, model}
 //   fromFile(text) → {ok:true, M, saved, warnings:[text], info:{title, strings, rows, revs, asm}} | {ok:false, code, text, errors:[text]}
 //     codes EMPTY | TOO_BIG | NOT_JSON | NOT_SCHEMATIC | NEWER | INVALID — an invalid model is refused; what the model engine
@@ -44,11 +48,114 @@
     function _ascii(s) { var a = new Uint8Array(s.length); for (var i = 0; i < s.length; i++) a[i] = s.charCodeAt(i) & 255; return a; }
     function _hex(s) { var h = 'FEFF', t = String(s == null ? '' : s).slice(0, 200); for (var i = 0; i < t.length; i++) h += ('000' + t.charCodeAt(i).toString(16)).slice(-4).toUpperCase(); return '<' + h + '>'; }
     function _n(v) { return String(Math.round(v * 1000) / 1000); }
+    // the texts of a sheet: nested pictures with their window, transforms, anchors and sizes; no titles, nothing outside the window of a cut drawing
+    function _mul(a, b) { return [a[0] * b[0] + a[2] * b[1], a[1] * b[0] + a[3] * b[1], a[0] * b[2] + a[2] * b[3], a[1] * b[2] + a[3] * b[3], a[0] * b[4] + a[2] * b[5] + a[4], a[1] * b[4] + a[3] * b[5] + a[5]]; }
+    function _transform(t) {
+        var m = [1, 0, 0, 1, 0, 0], re = /(\w+)\s*\(([^)]*)\)/g, x, v, c, s;
+        while ((x = re.exec(t))) {
+            v = x[2].trim().split(/[\s,]+/).map(Number);
+            if (x[1] === 'translate') m = _mul(m, [1, 0, 0, 1, v[0], v[1] || 0]);
+            else if (x[1] === 'scale') m = _mul(m, [v[0], 0, 0, v.length > 1 ? v[1] : v[0], 0, 0]);
+            else if (x[1] === 'matrix') m = _mul(m, v);
+            else if (x[1] === 'rotate') {
+                c = Math.cos(v[0] * Math.PI / 180); s = Math.sin(v[0] * Math.PI / 180);
+                if (v.length > 1) m = _mul(m, [1, 0, 0, 1, v[1], v[2]]);
+                m = _mul(m, [c, s, -s, c, 0, 0]);
+                if (v.length > 1) m = _mul(m, [1, 0, 0, 1, -v[1], -v[2]]);
+            } else throw new Error('transform ' + x[1]);
+        }
+        return m;
+    }
+    function _unesc(s) { return s.replace(/&(?:#(\d+)|#x([0-9a-fA-F]+)|(amp|lt|gt|quot|apos));/g, function (a, d, h, k) { return k ? { amp: '&', lt: '<', gt: '>', quot: '"', apos: "'" }[k] : String.fromCodePoint(d ? +d : parseInt(h, 16)); }); }
+    function textRuns(svg) {
+        var W = G.WTS_schem_sheet.textW, re = /<(\/?)([A-Za-z][\w:-]*)((?:[^>"]|"[^"]*")*?)(\/?)>|([^<]+)/g, x, out = { w: 0, h: 0, runs: [] }, st = [], cur = null, skip = 0, top, k;
+        function at(t, name) { var m = new RegExp('(?:^|\\s)' + name + '="([^"]*)"').exec(t); return m ? m[1] : null; }
+        function num(t, name, dflt) { var v = at(t, name); return v === null ? dflt : parseFloat(v); }
+        function end() {
+            var s = cur.s.replace(/\s+/g, ' ').trim(), w, dx, m, c = cur.clip;
+            if (!s) return;
+            w = W(s, cur.fs, cur.b); dx = cur.a === 'end' ? -w : (cur.a === 'middle' ? -w / 2 : 0); m = _mul(cur.m, [1, 0, 0, 1, cur.x + dx, cur.y]);
+            if (c && (m[5] < c[1] || m[5] > c[3] || m[4] > c[2] || m[4] + m[0] * w < c[0])) return;      // behind the edge of the window
+            out.runs.push({ s: s, fs: cur.fs, w: w, m: m });
+        }
+        svg = String(svg);
+        while ((x = re.exec(svg))) {
+            if (x[5] !== undefined) { if (cur && !skip) cur.s += _unesc(x[5]); continue; }
+            if (x[2] === 'title' || x[2] === 'defs') { if (x[1]) skip--; else if (!x[4]) skip++; continue; }
+            if (skip) continue;
+            if (x[1]) { st.pop(); if (x[2] === 'text' && cur) { end(); cur = null; } continue; }
+            var t = x[3], root = !st.length; top = root ? { m: [1, 0, 0, 1, 0, 0], fs: 16, a: 'start', b: false, clip: null } : st[st.length - 1];
+            k = { m: top.m, fs: num(t, 'font-size', top.fs), a: at(t, 'text-anchor') || top.a, b: at(t, 'font-weight') === null ? top.b : (/^bold/.test(at(t, 'font-weight')) || +at(t, 'font-weight') >= 600), clip: top.clip };
+            if (at(t, 'transform')) k.m = _mul(k.m, _transform(at(t, 'transform')));
+            if (x[2] === 'svg') {
+                var w = num(t, 'width', NaN), h = num(t, 'height', NaN), v = (at(t, 'viewBox') || '').trim().split(/[\s,]+/).map(Number), z, X = num(t, 'x', 0), Y = num(t, 'y', 0), p, q;
+                if (root) { out.w = w; out.h = h; if (v[0] !== 0 || v[1] !== 0 || v[2] !== w || v[3] !== h) throw new Error('page'); }
+                else {
+                    z = Math.min(w / v[2], h / v[3]); p = _mul(k.m, [1, 0, 0, 1, X, Y]); q = _mul(k.m, [1, 0, 0, 1, X + w, Y + h]);
+                    k.clip = [Math.min(p[4], q[4]), Math.min(p[5], q[5]), Math.max(p[4], q[4]), Math.max(p[5], q[5])];
+                    if (top.clip) k.clip = [Math.max(k.clip[0], top.clip[0]), Math.max(k.clip[1], top.clip[1]), Math.min(k.clip[2], top.clip[2]), Math.min(k.clip[3], top.clip[3])];
+                    k.m = _mul(k.m, [z, 0, 0, z, X + (w - z * v[2]) / 2 - z * v[0], Y + (h - z * v[3]) / 2 - z * v[1]]);
+                }
+            }
+            if (x[2] === 'text') cur = { s: '', x: num(t, 'x', 0), y: num(t, 'y', 0), m: k.m, fs: k.fs, a: k.a, b: k.b, clip: k.clip };
+            else if (x[2] === 'tspan' && cur) {
+                if (at(t, 'x') !== null || at(t, 'y') !== null || at(t, 'dy') !== null) { end(); cur = { s: '', x: num(t, 'x', cur.x), y: num(t, 'y', cur.y) + num(t, 'dy', 0), m: k.m, fs: k.fs, a: k.a, b: k.b, clip: k.clip }; }
+                else if (at(t, 'dx') !== null) cur.s += ' ';                          // the code of a tool and its name
+            }
+            if (!x[4]) st.push(k);
+        }
+        if (st.length || skip || !(out.w > 0) || !(out.h > 0)) throw new Error('The words of the sheet could not be read.');
+        return out;
+    }
+    // the text layer of a PDF: codes are given to the characters as they come, 220 to a font, each font with its table back to the characters. page(p) → the content
+    // of one page and the fonts it uses, or null when its text cannot be written; objects(first) → the font objects
+    function _layer() {
+        var W = G.WTS_schem_sheet && G.WTS_schem_sheet.textW, fonts = [], map = Object.create(null), PER = 220;
+        // letters written right to left stand in the file as they are seen, from the left; a reader turns them back
+        var RTL = /[\u0590-\u065f\u066a-\u06ef\u06fa-\u08ff\ufb1d-\ufdff\ufe70-\ufefc]+(?: +[\u0590-\u065f\u066a-\u06ef\u06fa-\u08ff\ufb1d-\ufdff\ufe70-\ufefc]+)*/g;
+        function width(c) { return Math.round(W(c, 1000, false) / 1.01); }
+        function hex(c) { var h = ''; for (var i = 0; i < c.length; i++) h += ('000' + c.charCodeAt(i).toString(16)).slice(-4).toUpperCase(); return h; }
+        function code(c) { if (!map[c]) { var f = fonts[fonts.length - 1]; if (!f || f.length >= PER) { f = []; fonts.push(f); } f.push(c); map[c] = [fonts.length - 1, 31 + f.length]; } return map[c]; }
+        function num4(v) { return String(Math.round(v * 10000) / 10000); }
+        function page(p) {
+            var T = p.text, k, used = {}, out = '';
+            if (!_isObj(T) || !Array.isArray(T.runs) || !T.runs.length || typeof W !== 'function' || !(T.w > 0) || !(T.h > 0)) return null;
+            k = [p.wPt / T.w, 0, 0, -p.hPt / T.h, 0, p.hPt];
+            // everything is worked out before a character gets its code, so a page that fails leaves nothing behind
+            var ready = T.runs.map(function (r) {
+                var chars = Array.from(String(r.s).replace(RTL, function (t) { return Array.from(t).reverse().join(''); })), nat = chars.reduce(function (a, c) { return a + width(c) * r.fs / 1000; }, 0), m = _mul(k, _mul(r.m, [1, 0, 0, -1, 0, 0])), tz = 100 * r.w / nat;
+                if (!chars.length || !m.every(_fin) || !_fin(tz) || !(tz > 0) || !_fin(r.fs) || !(r.fs > 0)) throw new Error('text');
+                return { chars: chars, m: m, tz: tz, fs: r.fs };
+            });
+            ready.forEach(function (r) {
+                var f = -1, h = '', fl = function () { if (h) out += '/T' + f + ' ' + num4(r.fs) + ' Tf <' + h + '> Tj '; h = ''; };
+                out += r.m.map(num4).join(' ') + ' Tm ' + num4(r.tz) + ' Tz ';
+                r.chars.forEach(function (c) { var g = code(c); if (g[0] !== f) { fl(); f = g[0]; used[f] = 1; } h += ('0' + g[1].toString(16)).slice(-2); });
+                fl(); out += '\n';
+            });
+            return { ops: '\nq BT 3 Tr\n' + out + 'ET Q', fonts: Object.keys(used).map(Number) };
+        }
+        function cmap(f) {
+            var s = '/CIDInit /ProcSet findresource begin\n12 dict begin\nbegincmap\n/CIDSystemInfo <</Registry (Adobe) /Ordering (UCS) /Supplement 0>> def\n/CMapName /Adobe-Identity-UCS def\n/CMapType 2 def\n1 begincodespacerange\n<00> <FF>\nendcodespacerange\n', a, b;
+            for (a = 0; a < f.length; a += 100) { b = f.slice(a, a + 100); s += b.length + ' beginbfchar\n' + b.map(function (c, i) { return '<' + (32 + a + i).toString(16) + '> <' + hex(c) + '>'; }).join('\n') + '\nendbfchar\n'; }
+            return s + 'endcmap\nCMapName currentdict /CMap defineresource pop\nend\nend';
+        }
+        // four objects a font: the font, its codes, the table back to the characters (a stream), the descriptor
+        function objects(first) {
+            return fonts.map(function (f, j) {
+                var n = first + 4 * j;
+                return { font: '<</Type/Font/Subtype/Type1/BaseFont/Helvetica/FirstChar 32/LastChar ' + (31 + f.length) + '/Widths[' + f.map(width).join(' ') + ']/FontDescriptor ' + (n + 3) + ' 0 R/Encoding ' + (n + 1) + ' 0 R/ToUnicode ' + (n + 2) + ' 0 R>>',
+                    enc: '<</Type/Encoding/Differences[32 ' + f.map(function (c) { return c === ' ' ? '/space' : '/uni' + hex(c).slice(0, 4); }).join('') + ']>>', cmap: cmap(f),
+                    desc: '<</Type/FontDescriptor/FontName/Helvetica/Flags 32/FontBBox[-166 -225 1000 931]/ItalicAngle 0/Ascent 718/Descent -207/CapHeight 718/StemV 88>>' };
+            });
+        }
+        return { page: page, objects: objects };
+    }
     function pdf(pages, o) {
         o = o || {};
         pages = _arr(pages);
         if (!pages.length) throw new Error('A PDF needs at least one page.');
-        var parts = [], len = 0, off = [];
+        var parts = [], len = 0, off = [], F0 = 4 + 3 * pages.length, LY = _layer(), texts = pages.map(function (p) { try { return LY.page(p); } catch (e) { return null; } }), fonts = LY.objects(F0);
         function put(b) { if (typeof b === 'string') b = _ascii(b); parts.push(b); len += b.length; }
         function obj(i, s) { off[i] = len; put(i + ' 0 obj\n' + s + '\nendobj\n'); }
         function stream(i, dict, bytes) { off[i] = len; put(i + ' 0 obj\n<<' + dict + '/Length ' + bytes.length + '>>\nstream\n'); put(bytes); put('\nendstream\nendobj\n'); }
@@ -57,12 +164,13 @@
         obj(2, '<</Type/Pages/Count ' + pages.length + '/Kids[' + pages.map(function (p, i) { return (4 + 3 * i) + ' 0 R'; }).join(' ') + ']>>');
         obj(3, '<</Title ' + _hex(o.title || 'Well schematic') + '>>');
         pages.forEach(function (p, i) {
-            var k = 4 + 3 * i, W = _n(p.wPt), H = _n(p.hPt);
-            obj(k, '<</Type/Page/Parent 2 0 R/MediaBox[0 0 ' + W + ' ' + H + ']/Resources<</ProcSet[/PDF/ImageC]/XObject<</P ' + (k + 2) + ' 0 R>>>>/Contents ' + (k + 1) + ' 0 R>>');
-            stream(k + 1, '', _ascii('q ' + W + ' 0 0 ' + H + ' 0 0 cm /P Do Q'));
+            var k = 4 + 3 * i, W = _n(p.wPt), H = _n(p.hPt), T = texts[i];
+            obj(k, '<</Type/Page/Parent 2 0 R/MediaBox[0 0 ' + W + ' ' + H + ']/Resources<</ProcSet[/PDF/ImageC]/XObject<</P ' + (k + 2) + ' 0 R>>' + (T ? '/Font<<' + T.fonts.map(function (j) { return '/T' + j + ' ' + (F0 + 4 * j) + ' 0 R'; }).join('') + '>>' : '') + '>>/Contents ' + (k + 1) + ' 0 R>>');
+            stream(k + 1, '', _ascii('q ' + W + ' 0 0 ' + H + ' 0 0 cm /P Do Q' + (T ? T.ops : '')));
             stream(k + 2, '/Type/XObject/Subtype/Image/Width ' + p.w + '/Height ' + p.h + '/ColorSpace/DeviceRGB/BitsPerComponent 8/Filter/DCTDecode', p.jpeg);
         });
-        var at = len, count = 4 + 3 * pages.length;
+        fonts.forEach(function (f, j) { var k = F0 + 4 * j; obj(k, f.font); obj(k + 1, f.enc); stream(k + 2, '', _ascii(f.cmap)); obj(k + 3, f.desc); });
+        var at = len, count = F0 + 4 * fonts.length;
         put('xref\n0 ' + count + '\n0000000000 65535 f \n' + off.slice(1).map(function (v) { return ('000000000' + v).slice(-10) + ' 00000 n \n'; }).join(''));
         put('trailer\n<</Size ' + count + '/Root 1 0 R/Info 3 0 R>>\nstartxref\n' + at + '\n%%EOF\n');
         var out = new Uint8Array(len), q = 0;
@@ -317,7 +425,7 @@
         try { return (item ? nav.clipboard.write([item]) : makeBlob().then(function (b) { return nav.clipboard.write([new CI({ 'image/png': b })]); })).then(function () { return ok; }, no); } catch (e2) { return Promise.resolve(no()); }
     }
 
-    G.WTS_schem_io = Object.assign(G.WTS_schem_io || {}, { FORMAT: FORMAT, FILE_VERSION: FILE_VERSION, EXT: EXT, pdf: pdf, toFile: toFile, fromFile: fromFile, book: book, workbook: workbook, csv: csv, fileName: fileName, save: save, copyPicture: copyPicture, injected: injected, smallestId: smallestId, innerRows: innerRows, innerFit: innerFit, odName: odName });
+    G.WTS_schem_io = Object.assign(G.WTS_schem_io || {}, { FORMAT: FORMAT, FILE_VERSION: FILE_VERSION, EXT: EXT, pdf: pdf, textRuns: textRuns, toFile: toFile, fromFile: fromFile, book: book, workbook: workbook, csv: csv, fileName: fileName, save: save, copyPicture: copyPicture, injected: injected, smallestId: smallestId, innerRows: innerRows, innerFit: innerFit, odName: odName });
 })();
 
 // === SELF-TEST ===
