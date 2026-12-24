@@ -1638,6 +1638,7 @@
     // OD x WALL without a word is certain only for the pairs of WTS_chemlib.capillary; a size without an inside diameter or a wall is refused, with both ways to
     // write it. The string goes through the grammar of every string inside the tubing (_kInner), so its depths read the same. Only while WTS_schem.INJECT is 1
     var INJ_NAME = '(?:(?:capillary|cap|(?:chemical\\s+)?injection)\\s+(?:string|tube|tubing|pipe)|capillary\\s+(?:injection\\s+)?line|capillary)', _inInj = false;
+    function _psiAsk(X, t, v) { X.ask('Is the valve setting ' + t + ' read right as ' + _pressText(X.F, v) + '? For thousands write the number without a mark: ' + t.replace(/[.,]/, '') + '. Press Enter again if it is right.'); }      // 1.500 psi
     function _injOn() { var S = G.WTS_schem; return !!S && S.INJECT === 1; }
     function _injEx(env) { return 'capillary string 1/4 x 0' + (_F().dc() ? ',' : '.') + '049 in inside the tubing to ' + (_metric(env) ? '2100 m' : '7000 ft'); }
     var BN = '(\\d+[- ]\\d+\\/\\d+|\\d+\\/\\d+|\\d[\\d.,]*)', BU = '\\s*(mm|cm|inch(?:es)?|in(?!\\s+(?:(?:the|a|an)\\s|(?:(?!inside|within|into|through)\\S+\\s+)?(?:tubing|tbg|string)\\b))|")?', END = '(?=\\s|$)';
@@ -1654,10 +1655,10 @@
         pieces.forEach(function (p, i) {
             var t = _tight(p), head = i === 0;
             t = take(t, '(?:(?:with\\s+)?no\\s+valve|without\\s+(?:a\\s+)?valve|valve\\s+(?:none|unknown))', function () { if (B.psi) twice('valve setting'); B.noValve = true; });
-            t = take(t, VALVE_W + IS + '\\s+([-+]?\\d[\\d.,]*)\\s*' + PRES, function (m) { var q = _qtyOf(m[2] + ' ' + m[3], env, 'pressure', 'valve setting'); if (q.err) { bad = q; bad.final = true; return; } if (B.psi || B.noValve) twice('valve setting'); B.psi = { v: q.v }; });
-            if (!head) t = take(t, '^' + VALVE_W + IS + '\\s+([-+]?\\d[\\d.,]*(?:\\s+\\S+)?)$', function (m) { var q = _qtyOf(m[2], env, 'pressure', 'valve setting'); if (q.err) { bad = q; bad.final = true; return; } if (B.psi || B.noValve) twice('valve setting'); B.psi = { v: q.v }; B.assumed = q.assumed; });
-            t = take(t, '(?:' + OD_W + '\\s+)?' + BN + BU + '(?:\\s+' + OD_W + ')?\\s+(?:x|\u00d7|by)\\s+(' + WALL_W + '\\s+)?' + BN + BU + '(\\s+' + WALL_W + ')?', function (m) {
-                put('od', 'size', num(m[2], m[3])); var w = num(m[5], m[6]); if (B.od && !B.od.u && w.u) B.od.u = w.u; if (m[4] || m[7]) put('wall', 'wall', w); else B.pair = w; });
+            t = take(t, VALVE_W + IS + '\\s+([-+]?\\d[\\d.,]*)\\s*' + PRES, function (m) { var q = _qtyOf(m[2] + ' ' + m[3], env, 'pressure', 'valve setting'); if (q.err) { bad = q; bad.final = true; return; } if (B.psi || B.noValve) twice('valve setting'); B.psi = { v: q.v, odd: /^[1-9]\d?[.,]\d{3}(?!\d)/.test(m[2]) && q.v < 100 ? m[2] : null }; });
+            if (!head) t = take(t, '^' + VALVE_W + IS + '\\s+([-+]?\\d[\\d.,]*(?:\\s+\\S+)?)$', function (m) { var q = _qtyOf(m[2], env, 'pressure', 'valve setting'); if (q.err) { bad = q; bad.final = true; return; } if (B.psi || B.noValve) twice('valve setting'); B.psi = { v: q.v, odd: /^[1-9]\d?[.,]\d{3}(?!\d)/.test(m[2]) && q.v < 100 ? m[2] : null }; B.assumed = q.assumed; });
+            t = take(t, '(?:' + OD_W + '\\s+)?' + BN + BU + '(?:\\s+' + OD_W + ')?\\s+(?:x|\u00d7|by)\\s+(' + WALL_W + '\\s+)?' + BN + BU + '(\\s+(?:' + WALL_W + '|' + ID_W + '))?', function (m) {
+                put('od', 'size', num(m[2], m[3])); var w = num(m[5], m[6]); if (B.od && !B.od.u && w.u) B.od.u = w.u; if (m[7] && !/wall/i.test(m[7])) put('id', 'inside diameter', w); else if (m[4] || m[7]) put('wall', 'wall', w); else B.pair = w; });
             t = take(t, WALL_W + IS + '\\s+' + BN + BU, function (m) { put('wall', 'wall', num(m[2], m[3])); }); t = take(t, BN + BU + '\\s+' + WALL_W, function (m) { put('wall', 'wall', num(m[2], m[3])); });
             [['id', ID_W, 'inside diameter'], ['od', OD_W, 'size']].forEach(function (q) {
                 t = take(t, q[1] + '\\s+(?:is\\s+)?(?:unknown|not\\s+known)', function () { if (B[q[0]]) twice(q[2]); B.unk[q[0]] = true; });
@@ -1713,6 +1714,8 @@
         m = new RegExp('^(?:(run|hang|add|install|insert|put|place|set)\\s+)?(?:(?:a|an|the|my|our)\\s+)?(?:(new|another|second|2nd|extra)\\s+)?(?:(\\d.*?)\\s+)?(' + (nm.length ? nm.join('|') + '|' : '') + INJ_NAME + ')' + END + '\\s*(.*)$', 'i').exec(head);
         var LINE_RE = /^(?:(?:add|run|install|insert|put|place)\s+)?(?:(?:a|an|the|new)\s+)*((?:control|hydraulic(?: control)?|electric(?:al)?|power|esp|chemical injection|chemical|capillary|injection|fibre-optic|fiber-optic|fibre|fiber|optical)?\s*(?:line|cable))(?=\s|$)\s*(.*)$/i, ln = LINE_RE.exec(head), inj, word, post, host, to;
         if (!m && !ln) return null;
+        // a string that is called so and is no injection string (a well of 6.0) is changed in the words of every string
+        if (m && _injOn() && !(nm.length && new RegExp('^(?:' + nm.join('|') + ')$', 'i').test(m[4])) && _modelStrings(env).some(function (x) { return !_isObj(x.inject) && _norm(x.name).toLowerCase() === _norm(m[4]).toLowerCase(); })) return null;
         // the pieces that say a size or the valve: a clause of its own behind a comma
         var CL = new RegExp('^(?:(?:' + WALL_W + '|' + ID_W + '|' + OD_W + ')\\s+(?:(?:of|is)\\s+)?(?:\\d|\\.\\d|unknown|not\\s)|(?:with\\s+)?no\\s+valve|without\\s+(?:a\\s+)?valve|valve\\s+(?:none|unknown)$|' + VALVE_W + IS + '\\s+[-+]?\\d|' + BN + BU + '(?:\\s+' + OD_W + ')?\\s+x\\s+|' + BN + BU + '\\s+(?:' + WALL_W + '|' + ID_W + '|' + OD_W + ')$)', 'i');
         word = m ? m[4] : ln[1]; post = m ? m[5] : ln[2]; host = m ? _hostClause(' ' + post + (parts.length > 1 ? ' ' + parts.slice(1).filter(function (p) { return /^(?:inside|within)\s/i.test(p); }).join(' ') : ''), env) : null;
@@ -1738,7 +1741,7 @@
             z = _boreOf(B, env, function (t) { var c = t.indexOf(', '); return word + ' ' + t.slice(0, c) + ' ' + back + t.slice(c); }); if (z.err) return z;
             r = _kLine(word + (q1 ? ' ' + q1[2] : '') + tail, null, env); if (!r) return _innerErr('UNKNOWN_VERB', 'I could not read this line about a line outside the tubing. Write for example: capillary line 1/4 x 0.049 in to row 5, name DHCI.');
             if (r.err) return r;
-            if (z.od !== null) r.cmd.args.od_in = z.od; if (z.id !== null) r.cmd.args.id_in = z.id; if (B.psi) { r.cmd.args.set_psi = B.psi.v; if (B.assumed) r.cmd.args.psiUnit = B.assumed; }
+            if (z.od !== null) r.cmd.args.od_in = z.od; if (z.id !== null) r.cmd.args.id_in = z.id; if (B.psi) { r.cmd.args.set_psi = B.psi.v; if (B.assumed) r.cmd.args.psiUnit = B.assumed; if (B.psi.odd) r.cmd.args.psiOdd = B.psi.odd; }
             if (!z.od && B.od === null && !B.psi && !B.unk.od && !B.unk.id && !B.noValve) return r;
             r.cmd.args.bore = { od: !!B.unk.od, id: !!B.unk.id }; r.final = true; return r;
         }
@@ -1764,7 +1767,7 @@
         if (oth || a.size_in !== null) return _innerErr('BAD_KIND', (oth ? 'An injection string is a small-bore pipe that is run like coiled tubing: it has no other ' + oth.f : 'The size was given twice') + '. Write for example: ' + _injEx(env) + '.');
         a.opts = opts.filter(function (o) { return o.f !== 'pipe' && o.f !== 'kind'; }).concat([{ f: 'kind', v: 'work' }, { f: 'pipe', v: 'ct' }]); if (z.id !== null) a.opts.push({ f: 'id', v: z.id });
         a.what = 'injection string'; a.typed = _norm(word); a.size_in = z.od; a.how = 'exact'; delete a.hang; delete a.tpl;
-        a.inject = { set_psi: B.psi ? B.psi.v : null, says: !!B.psi || B.noValve }; if (B.assumed) a.inject.unit = B.assumed;
+        a.inject = { set_psi: B.psi ? B.psi.v : null, says: !!B.psi || B.noValve }; if (B.assumed) a.inject.unit = B.assumed; if (B.psi && B.psi.odd) a.inject.odd = B.psi.odd;
         a.bore = { od: !!B.unk.od, id: !!B.unk.id };
         return r;
     }
@@ -3869,6 +3872,7 @@
             if (meant.length > 1) return X.fail('AMBIGUOUS', 'Which one: ' + _strList(X, meant) + '? Say its name, or the string it is in: ' + a.what + ' inside string ' + (W.strings.indexOf(_string(W, meant[0].in) || meant[0]) + 1) + ' \u2026. For another one start the line with "new".', meant.map(function (s) { return s.id; }));
             ex = meant[0] || null;
         } else if (a.host) { H = _innerHost(X, a.host, _cap(a.what), null); if (!H) return false; }
+        if (a.inject && a.inject.odd) _psiAsk(X, a.inject.odd, a.inject.set_psi);
         if (a.inject && a.inject.unit) X.say('note', 'No unit was given: the valve setting is read in ' + (UNIT_SAY[a.inject.unit] || a.inject.unit) + '.');
         return ex ? _innerChange(X, a, o, ex, H) : _innerAdd(X, a, o, H);
     };
@@ -4357,6 +4361,7 @@
         }
         ['od_in', 'id_in', 'set_psi'].forEach(function (k) { if (_fin(a[k])) spec[k] = a[k]; });
         var size = (_fin(a.od_in) ? ' of ' + _szSay(X.F, X.env, a.od_in) : '') + (_fin(a.id_in) ? ', ID ' + X.F.dia(a.id_in) + ',' : '');
+        if (a.psiOdd) _psiAsk(X, a.psiOdd, a.set_psi);
         if (a.psiUnit) X.say('note', 'No unit was given: the valve setting is read in ' + (UNIT_SAY[a.psiUnit] || a.psiUnit) + '.');
         if (!a.said && !a.kind) X.say('note', 'A line without a kind is taken as ' + (kind === 'hyd' ? 'a hydraulic control line' : (/^[aeiou]/i.test(LINE_NAME[kind]) ? 'an ' : 'a ') + LINE_NAME[kind]) + (e && e.endOfLine ? ' (the kind ' + e.name + ' takes)' : '') + '.');
         X.say('do', _clip('Add ' + (spec.name ? spec.name + ' (' + LINE_NAME[kind] + ')' : (/^[aeiou]/i.test(LINE_NAME[kind]) ? 'an ' : 'a ') + LINE_NAME[kind]) + size + ' from the surface down to ' + R.label + ' on ' + R.s.name + ', on the ' + (spec.side === 'R' ? 'right' : 'left') + (_fin(a.set_psi) ? ', with a valve that opens at ' + _pressText(X.F, a.set_psi) : '') + '.'));

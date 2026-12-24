@@ -131,6 +131,7 @@ module.exports = [
     });
     // a number without a unit is read only when one of the two units can be meant; the ledger is a second reader
     const E = eng(false, false); assert.ok(near(inj(go(E, 'capillary string 1/4 in, id 3.86, inside the tubing to 7000 ft').M2)[0].id, 0.152, 1e-4)); assert.ok(near(inj(go(E, 'capillary string 6.35 inside the tubing to 7000 ft, id 3.86 mm').M2)[0].od, 0.25)); assert.strictEqual(go(E, 'capillary string 2 inside the tubing to 7000 ft, id 0.2 in').errors[0].code, 'BAD_UNIT');
+    assert.ok(near(inj(go(E, 'capillary string 1/4" OD x 0.152" ID inside the tubing to 7000 ft').M2)[0].id, 0.152)); const odd = go(E, 'capillary string 1/4 x 0.049 in inside the tubing to 7000 ft, valve 1.500 psi'); assert.ok(odd.ask && /For thousands write the number without a mark: 1500/.test(said(odd)), said(odd)); assert.ok(go(E, 'capillary line to row 5, valve 1.500 psi').ask);
     // the lines of the answers read as they stand
     ['capillary string 1/4 x 0.049 in inside the tubing to 7000 ft', 'capillary line 1/4 x 0.049 in to row 3', 'capillary string 1/4 in inside the tubing to 7000 ft, id 0.152 in', 'capillary string 1/4 in inside the tubing to 7000 ft, wall 0.049 in', 'washover pipe at 5000 ft'].forEach((t) => assert.ok(go(E, t).ok, t));
   } },
@@ -151,7 +152,10 @@ module.exports = [
     });
     // a model without the forms is described as before, and an older engine refuses them
     const O = env.engines({ metric: false, files: LIBS }); O.S.FEATURES.velocityTemplate = true; delete O.S.INJECT; const B = plain(O.L.SAMPLES.a1.build()), z = (t) => plain(O.C.plan(B, t, { metric: false, sid: tub(B).id }));
+    const z2 = (t, M) => plain(O.C.plan(env.freeze(M), t, { metric: false, sid: tub(M).id }));
     assert.strictEqual(z('capillary string 1/4 x 0.049 in inside the tubing to 7000 ft').errors[0].code, 'UNKNOWN_ITEM'); assert.ok(!z('capillary line 1/4 x 0.049 in to row 5').ok); assert.ok(z('capillary line to row 5').ok);
+    // a well of 6.0 with a string that is only called so: the words mean that string, as they did
+    [['velocity string 1.9 from 330 ft to 7000 ft', 'velocity string'], [null, 'tubing']].forEach(([mk, was]) => ['Capillary string', 'Injection string'].forEach((name) => { let M = E.a1; if (mk) M = go(E, mk).M2; M = plain(M); M.strings.filter((s) => s.role === 'tubing' && (mk ? s.in : !s.in))[0].name = name; ['to 6900 ft', 'to 7650 ft'].forEach((d) => { const a = go(E, name.toLowerCase() + ' ' + d, false, M), b = z2(name.toLowerCase() + ' ' + d, M); assert.deepStrictEqual([a.ok, a.lines, a.M2], [b.ok, b.lines, b.M2], name + ' ' + d + ' ' + was); if (d === 'to 7650 ft') assert.ok(a.ok, said(a)); }); }));
     // wash pipe in a table is asked, washover pipe is not
     const R = plain(E.C.readTable('Item\tLength (ft)\nWash pipe\t30\nWashover pipe\t30', {})); assert.deepStrictEqual(R.rows.map((r) => r.kind), [null, 'washpipe']); assert.ok(/inside a screen/.test(R.issues[0].text));
   } },
