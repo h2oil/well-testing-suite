@@ -13,6 +13,13 @@
 //     (e) the page default (maximum at 10,068 ft) and three more cases with the maximum inside 10 km: the 6.1.1 numbers, 401 curve points.
 // SA2 Dispersion page: texts, table cells, state and report of the cases above; "Use Flare Emissions" shows 6 significant figures and
 //     calculates with the exact number; "calculate first" stands under the buttons and leaves the results on the page.
+// SA3 Hydrate target: empty = the outlet temperature and follows it. Outlet of segment 2 from 41 to 75 °F: 6.1.1 kept 27,620.5 cc/min on
+//     a GREEN row, now 0 (hydrate at 65.6 °F by Towler-Mokhatab, worked out here). A typed colder target sets rate AND colour; a typed warmer
+//     one is named as not used, with the rate of the outlet temperature (38,731.9 cc/min at 30 °F, the 6.1.1 figure: the engine already took
+//     the colder of the two). The default page keeps its 6.1.1 figures (27,125.1 and 66,222.1 cc/min).
+// SA4 Hydrate records saved by 6.1.1: targets equal to their outlet temperature open empty, other targets stay; imperial and metric; reload.
+// SA5 Hydrate upstream P / T: input on segment 1 only, the others show the outlet of the segment before, the heater outlet shows a dash;
+//     typed values of old records stay in the record; one message for one wrong pressure; no "slider" in the text.
 'use strict';
 
 const WP = 'SAUD';
@@ -50,6 +57,21 @@ function lines(app, sel) { return app.findAll(sel + ' div').map((d) => norm(d.te
 function row(app, sel, label) { const r = app.findAll(sel + ' .rrow').find((x) => norm(x.querySelector('.rl').textContent) === label); return r ? norm(r.querySelector('.rv').textContent) : null; }
 function cells(app, sel) { return app.findAll(sel + ' tr').map((tr) => Array.from(tr.querySelectorAll('td,th')).map((c) => norm(c.textContent))); }
 const noBad = (assert, app, w) => assert.ok(!/NaN|Infinity|undefined/.test(String(app.el('pgBody').textContent)), w + ': NaN / Infinity / undefined on the page');
+
+// ── Hydrate page ──
+const HY = '#wts_hydrate_summary';
+const SEG2 = 'WH Choke → Heater Inlet';
+const thyd = (psig, sg) => { const p = Math.log(psig + 14.696), g = Math.log(sg); return 13.47 * p + 34.27 * g - 1.675 * p * g - 20.35; };
+const hyRow = (app, label) => cells(app, HY).find((c) => c[0] === label);
+const hyWarn = (app, i) => app.findAll('#hy_warn_' + i + ' div').map((d) => norm(d.textContent));
+function hyOpen(app) { app.hook.nav('home'); app.flush(20); app.hook.nav('hydrate'); app.flush(30); if (!app.el('hy_tgt_1')) throw new Error('hydrate did not render'); }
+// the record 6.1.1 wrote for the page as it opened: every control, targets filled with the outlet temperatures
+const REC611 = () => ({ hy_up_P_0: '2000', hy_up_T_0: '105', hy_dn_P_0: '2000', hy_dn_T_0: '105', hy_tgt_0: '105', wts_hydrate_inj_0: '0.0',
+  hy_up_P_1: '2000', hy_up_T_1: '105', hy_dn_P_1: '885', hy_dn_T_1: '41', hy_tgt_1: '41', wts_hydrate_inj_1: '27125.1',
+  hy_up_P_2: '885', hy_up_T_2: '180', hy_dn_P_2: '426', hy_dn_T_2: '100', hy_tgt_2: '100', wts_hydrate_inj_2: '0.0',
+  hy_up_P_3: '426', hy_up_T_3: '100', hy_dn_P_3: '197', hy_dn_T_3: '-13', hy_tgt_3: '-13', wts_hydrate_inj_3: '66222.1',
+  wts_hydrate_inhib: 'methanol', wts_hydrate_q: '25', wts_hydrate_qw: '400', wts_hydrate_sg: '0.78', wts_hydrate_safety: '5' });
+const putRec = (app, f) => app.storage.setItem('wts_page_hydrate', JSON.stringify({ v: 1, t: 1, f, tabs: [] }));
 
 const AUDIT = { src: 'flare', so2: 2549, h2s: 4, heat: 1054, frad: 55, hs: 65, u10: 20, cls: 'D', ta: 68 };
 
@@ -165,6 +187,115 @@ module.exports = [
       app.input('ds_so2', '2549.4'); app.click('ds_calc');
       assert.rel(S().result.q_gs.so2, 2549.4 * G_S, 1e-12, 'typed');
       if (keep) app.win.WTS_state.flareghg = keep; else delete app.win.WTS_state.flareghg;
+    },
+  },
+  {
+    name: 'SA3 hydrate target: empty follows the outlet temperature (75 °F: no rate, was 27,620 cc/min on a GREEN row); a typed colder target sets rate and colour; a typed warmer one is named as not used',
+    wp: WP,
+    run(_a, assert, ctx) {
+      const app = app0(ctx), W = app.win;
+      app.storage.removeItem('wts_page_hydrate'); hyOpen(app);
+      // the page as it opens: the 6.1.1 figures
+      assert.deepStrictEqual(cells(app, HY).slice(1), [
+        ['Wellhead → WH Choke', '76.8', '105.0', '0.0', '0.0', '0.0', '0.0', 'GREEN'], [SEG2, '65.6', '41.0', '29.6', '31.3', '27125.1', '27125.1', 'RED'],
+        ['Heater Outlet → Separator', '55.7', '100.0', '0.0', '0.0', '0.0', '0.0', 'GREEN'], ['Separator BPV', '45.5', '-13.0', '63.5', '52.9', '66222.1', '66222.1', 'RED']]);
+      for (let i = 0; i < 4; i++) { assert.strictEqual(app.el('hy_tgt_' + i).value, ''); assert.strictEqual(app.el('hy_tgt_' + i).getAttribute('placeholder'), '= outlet temperature'); }
+      // outlet 75 °F, 9.4 °F above the hydrate temperature: nothing to inject
+      const T = thyd(885, 0.78); assert.near(T, 65.59, 0.01, 'Towler-Mokhatab by hand');
+      set(app, { hy_dn_T_1: 75 }); app.flush(400);
+      assert.deepStrictEqual(hyRow(app, SEG2), [SEG2, '65.6', '75.0', '0.0', '0.0', '0.0', '0.0', 'GREEN'], 'was 27,620.5 cc/min on GREEN');
+      assert.match(norm(app.el('hy_riskBadge_1').textContent), /^NO HYDRATE RISK/); assert.strictEqual(parseFloat(app.el('wts_hydrate_inj_1').value), 0);
+      // a colder target typed: the rate and the colour are those of the target
+      set(app, { hy_tgt_1: 41 }); app.flush(400);
+      let n = W.WTS_state.hydrate.nodes[1];
+      assert.rel(n.depression_required_F, T - (41 - 5), 1e-9, 'depression to 5 °F below the target'); assert.strictEqual(n.T_protect_F, 41);
+      assert.strictEqual(n.hydrate_risk, 'red'); assert.ok(n.by_target && n.target_typed && !n.target_unused);
+      assert.deepStrictEqual(hyRow(app, SEG2), [SEG2, '65.6', '75.0, target 41.0', '29.6', '31.3', '27620.5', '27620.5', 'RED']);
+      assert.strictEqual(norm(app.el('hy_riskBadge_1').textContent), 'HYDRATE RISK at the target 41.0 °F (outlet 75.0 °F)');
+      assert.strictEqual(hyWarn(app, 1)[0], 'The rate is worked out for the target 41.0 °F; the outlet temperature is 75.0 °F. Clear the target to use the outlet temperature.');
+      // inside the margin
+      set(app, { hy_tgt_1: 68 }); app.flush(400); n = W.WTS_state.hydrate.nodes[1];
+      assert.strictEqual(n.hydrate_risk, 'yellow', '68 °F is within 5 °F of 65.6 °F'); assert.ok(n.injection_rate_cc_min > 0);
+      assert.strictEqual(norm(app.el('hy_riskBadge_1').textContent), 'MARGINAL at the target 68.0 °F (outlet 75.0 °F)');
+      // rate and colour never contradict each other: a rate is given exactly when the row is not GREEN
+      [40, 60, 65, 66, 70, 70.6, 71, 90, 120].forEach((tg) => [30, 66, 75, 100].forEach((to) => {
+        const r = W.WTS_hydrate_compute(app.toWin({ gasFlowRate_MMscfd: 25, waterRate_bpd: 400, gasSG: 0.78, inhibitor: 'methanol',
+          nodes: [{ label: 'x', P_upstream_psig: 2000, T_upstream_F: 105, P_downstream_psig: 885, T_downstream_F: to, T_target_F: tg }] })).nodes[0];
+        assert.strictEqual(r.hydrate_risk === 'green', Math.min(to, tg) > T + 5, 'colour at outlet ' + to + ', target ' + tg);
+        assert.strictEqual(r.injection_rate_cc_min > 0, Math.min(to, tg) < T + 5, 'rate at outlet ' + to + ', target ' + tg);
+      }));
+      // a warmer target: not used, and said so; the same rate as with an empty target
+      set(app, { hy_dn_T_1: 30, hy_tgt_1: 41 }); app.flush(400); n = W.WTS_state.hydrate.nodes[1];
+      assert.near(n.injection_rate_cc_min, 38731.9, 0.05, 'the rate for 30 °F'); assert.strictEqual(n.T_protect_F, 30); assert.strictEqual(n.hydrate_risk, 'red');
+      assert.strictEqual(hyWarn(app, 1)[0], 'The target 41.0 °F is warmer than the outlet temperature 30.0 °F and is not used: the rate is worked out for 30.0 °F.');
+      assert.strictEqual(hyRow(app, SEG2)[2], '30.0 ⚠ target 41.0 not used');
+      const rate = n.injection_rate_cc_min; set(app, { hy_tgt_1: '' }); app.flush(400); n = W.WTS_state.hydrate.nodes[1];
+      assert.strictEqual(n.injection_rate_cc_min, rate, 'cleared: follows the outlet'); assert.ok(!n.target_typed && !hyWarn(app, 1).some((x) => /target/.test(x)));
+      // the pre-4.6.2 method doses for the target alone: a warmer one is too little, and the node says it
+      n = W.WTS_hydrate_compute(app.toWin({ method: 'legacy', gasFlowRate_MMscfd: 25, waterRate_bpd: 400, gasSG: 0.78, inhibitor: 'methanol',
+        nodes: [{ label: 'x', P_upstream_psig: 2000, T_upstream_F: 105, P_downstream_psig: 885, T_downstream_F: 30, T_target_F: 41 }] })).nodes[0];
+      assert.strictEqual(n.warnings[0], '⚠ The dose is worked out for 41.0 °F, this segment runs at 30.0 °F: too little inhibitor.'); assert.strictEqual(n.hydrate_risk, 'red');
+      noBad(assert, app, 'hydrate');
+    },
+  },
+  {
+    name: 'SA4 hydrate records saved by 6.1.1: a target equal to its outlet temperature opens empty and follows, another one stays as typed with its rate; imperial, metric and after a reload',
+    wp: WP,
+    run(_a, assert, ctx) {
+      [false, true].forEach((metric) => {
+        const app = ctx.loadApp({}), U = app.win.WTS_units, w = metric ? 'metric: ' : 'imperial: ';
+        try {
+          if (metric) U.setSystem('metric');
+          putRec(app, REC611()); hyOpen(app);
+          for (let i = 0; i < 4; i++) assert.strictEqual(app.el('hy_tgt_' + i).value, '', w + 'target ' + (i + 1) + ' opened empty');
+          assert.strictEqual(hyRow(app, SEG2)[5], '27125.1', w + 'same rate as stored'); assert.strictEqual(hyRow(app, 'Separator BPV')[5], '66222.1');
+          assert.strictEqual(JSON.parse(app.storage.getItem('wts_page_hydrate')).f.hy_tgt_1, '41', w + 'opening writes nothing');
+          set(app, { hy_dn_T_1: metric ? 24 : 75 }); app.flush(400);
+          assert.strictEqual(hyRow(app, SEG2)[5], '0.0', w + 'follows the outlet'); assert.strictEqual(hyRow(app, SEG2)[7], 'GREEN');
+          assert.strictEqual(JSON.parse(app.storage.getItem('wts_page_hydrate')).f.hy_tgt_1, '', w + 'stored empty after the edit');
+          // the page of the fault: outlet changed to 75 °F, target left at 41 °F → the target stays, the stored rate stays, the colour is right
+          putRec(app, Object.assign(REC611(), { hy_dn_T_1: '75', wts_hydrate_inj_1: '27620.5' })); app.win.WTS_rerender({ discardPending: true }); app.flush(30);
+          assert.near(parseFloat(app.el('hy_tgt_1').value), metric ? 5 : 41, 1e-9, w + 'typed target kept');
+          assert.strictEqual(hyRow(app, SEG2)[5], '27620.5'); assert.strictEqual(hyRow(app, SEG2)[6], '27620.5'); assert.strictEqual(hyRow(app, SEG2)[7], 'RED', w + 'was GREEN');
+          assert.ok(hyWarn(app, 1).some((x) => /^The rate is worked out for the target/.test(x)));
+          // reload: an empty target stays empty, a typed one stays typed
+          set(app, { hy_tgt_3: metric ? -20 : -4 }); app.flush(400); app.win.WTS_pageAutosave.flush();
+          const b = app.reload();
+          try {
+            b.hook.nav('hydrate'); b.flush(30);
+            assert.strictEqual(b.el('hy_tgt_0').value, '', w + 'empty after the reload'); assert.near(parseFloat(b.el('hy_tgt_3').value), metric ? -20 : -4, 1e-9);
+          } finally { b.dispose(); }
+        } finally { if (metric) U.setSystem('imperial'); app.dispose(); }
+      });
+    },
+  },
+  {
+    name: 'SA5 hydrate upstream P and T: input on segment 1 only; the others show the outlet of the segment before, the heater outlet a dash; old records keep their values; one message for one wrong pressure; no slider in the text',
+    wp: WP,
+    run(_a, assert, ctx) {
+      const app = app0(ctx), W = app.win;
+      putRec(app, Object.assign(REC611(), { hy_up_P_1: '9000', hy_up_T_1: '40', hy_up_T_2: '150' })); hyOpen(app);
+      const ro = (id) => app.el(id).readOnly || app.el(id).hasAttribute('readonly');
+      assert.ok(!ro('hy_up_P_0') && !ro('hy_up_T_0'), 'segment 1 is typed');
+      [1, 2, 3].forEach((i) => ['P', 'T'].forEach((k) => assert.ok(ro('hy_up_' + k + '_' + i), 'read-only ' + k + (i + 1))));
+      const v = (id) => app.el(id).value;
+      assert.deepStrictEqual([v('hy_up_P_1'), v('hy_up_T_1'), v('hy_up_P_2'), v('hy_up_T_2'), v('hy_up_P_3'), v('hy_up_T_3')], ['2000', '105', '885', '', '426', '100']);
+      assert.strictEqual(app.el('hy_up_T_2').getAttribute('placeholder'), '—', 'heater outlet: not known here');
+      assert.match(app.el('hy_up_P_1').getAttribute('title'), /^Taken from the segment before \(its Downstream P\)$/);
+      assert.match(app.el('hy_up_T_3').getAttribute('title'), /^Taken from the segment before \(its Downstream T\)$/);
+      assert.match(app.el('hy_up_T_2').getAttribute('title'), /^Heater outlet temperature: not needed/);
+      set(app, { hy_dn_P_1: 700, hy_dn_T_2: 90 }); app.flush(400);
+      assert.deepStrictEqual([v('hy_up_P_2'), v('hy_up_T_3')], ['700', '90'], 'they follow');
+      const f = JSON.parse(app.storage.getItem('wts_page_hydrate')).f;
+      assert.deepStrictEqual([f.hy_up_P_1, f.hy_up_T_1, f.hy_up_T_2], ['9000', '40', '150'], 'the old values stay in the record');
+      // segment 1 still counts (water carried by the gas)
+      const r0 = hyRow(app, SEG2)[5]; set(app, { hy_up_P_0: 3000 }); app.flush(400); assert.notStrictEqual(hyRow(app, SEG2)[5], r0, 'inflow pressure counts');
+      // one wrong entry, one message
+      set(app, { hy_dn_P_0: -5 }); app.flush(400);
+      assert.strictEqual(W.WTS_state.hydrate.errors.length, 1, JSON.stringify(W.WTS_state.hydrate.errors)); assert.match(W.WTS_state.hydrate.errors[0], /^Wellhead → WH Choke: a pressure below 0 psig/);
+      const info = norm(app.findAll('#wts_hydrate_root .info-bar').map((e) => e.textContent).join(' '));
+      assert.ok(!/slider/.test(info) && /raise the local injection rate until/.test(info), info);
+      app.storage.removeItem('wts_page_hydrate'); W.WTS_rerender({ discardPending: true }); app.flush(30);
     },
   },
 ];
