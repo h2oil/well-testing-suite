@@ -553,7 +553,7 @@
         try { c = _doc().createElement('canvas'); c.width = c.height = (m.length + 2 * q) * k; g = c.getContext('2d'); g.fillStyle = '#ffffff'; g.fillRect(0, 0, c.width, c.height); g.fillStyle = '#000000'; m.forEach(function (row, r) { row.forEach(function (on, z) { if (on) g.fillRect((z + q) * k, (r + q) * k, k, k); }); }); return c.toDataURL('image/png'); } catch (e) { return ''; }
     }
     function _print(a, cur, v) {
-        var N = _N(), d = _doc(), i = (v === '' || v == null) ? null : +v, over = typeof G.__reportOverride === 'function', X = N.sheet(a.M(), cur.id, { i: i === null ? undefined : i, well: _wellOf(a), qrPng: over ? _qrPng(cur, i === null ? undefined : i) : '' }), w = null;
+        var N = _N(), d = _doc(), i = (v === '' || v == null) ? null : +v, over = typeof G.__reportOverride === 'function', X = N.sheet(a.M(), cur.id, { i: i === null ? undefined : i, well: _wellOf(a), app: over, qrPng: over ? _qrPng(cur, i === null ? undefined : i) : '' }), w = null;
         if (!X) return;
         if (over) { G.__reportKicker = 'Assembly record'; try { G.__reportOverride(X.title, X.html, ''); } finally { G.__reportKicker = undefined; } return; }
         var page = '<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>' + esc(_file(a, cur, i)) + '</title><style>body{margin:0 auto;max-width:186mm;background:#fff}@media screen{body{padding:14px}}</style></head>';

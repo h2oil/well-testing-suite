@@ -583,10 +583,10 @@
     // the heading of a sheet (two lines at the left, in the 40 px above the drawing) and the maker's mark at the right. A long line gives way in size or runs over
     // two lines before it is cut
     function _heading(bx, bw, title, conv) {
-        var y = MARGIN + ZONE, mw = Math.ceil(textW(MAKER, SFS, false)), w = bw - mw - 14, fs = 14, L;
+        var y = MARGIN + ZONE, mw = Math.ceil(textW(MAKER, SFS, false)), w = bw - mw - 14, fs = 14, cf = 9, L;
         while (fs > 10 && textW(_clean(title), fs, true) > w) fs -= 0.5;
-        L = _wrap(conv, w, 9, false, 9); if (L.length > 1) L = _wrap(conv, w, SFS, false, 2);
-        return _t(bx, y + (L.length > 1 ? 14 : 17), title, { fs: fs, b: true, w: w }) + L.map(function (t, i) { return _t(bx, y + (L.length > 1 ? 25 + i * 9.5 : 30), t, { fs: L.length > 1 ? SFS : 9, fill: DIM, w: w }); }).join('') +
+        L = _wrap(conv, w, 9, false, 9); if (L.length > 1) { cf = SFS; L = _wrap(conv, w, SFS, false, 2); }
+        return _t(bx, y + (L.length > 1 ? 14 : 17), title, { fs: fs, b: true, w: w }) + L.map(function (t, i) { return _t(bx, y + (L.length > 1 ? 25 + i * 9.5 : 30), t, { fs: cf, fill: DIM, w: w }); }).join('') +
             '<g data-part="maker">' + _logo(bx + bw - 24 * LOGO_W / LOGO_H, y + 4, 24) + _t(bx + bw, y + 37, MAKER, { fs: SFS, a: 'e' }) + '</g>';
     }
     function _titleBlock(K, I, x, y, w, h, no, N, uid) {

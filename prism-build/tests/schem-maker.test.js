@@ -31,7 +31,11 @@ module.exports = [
     const R = SH.build(M, null, { paper: 'A4', date: '2026-12-24' }); assert.strictEqual(count(SH.print(R, 'x'), TXT), R.N);
     R.sheets.forEach((s) => assert.ok(IO.textRuns(s.svg).runs.some((r) => r.s === TXT), 'searchable'));
     const i = S.rev.issue(M, { rev: 'A', by: 'AB', date: '2026-12-24' }); assert.ok(i.ok); const Q = W.WTS_schem_compare.sheet(i.M, { from: 'A', to: null, date: '2026-12-24' }); assert.ok(Q.ok, Q.text); Q.sheets.forEach((s) => assert.strictEqual(count(s.svg, TXT), 1));
+    // the depth line keeps every word for any length of the reference name that fitted before the mark came (68 characters with a survey, A4 portrait)
+    ['a1', 'd4'].forEach((k) => ['A4', 'Letter'].forEach((paper) => { if (!SH.PAPERS[paper]) return; const X = plain(S.normalize(L.SAMPLES[k].build()).M); X.ref.elev_ft = 85;
+      for (let len = 3; len <= 66; len += 1) { X.ref.name = 'rig example drill floor '.repeat(4).slice(0, len).trim(); const v = SH.build(X, S.ctxOf(X, {}), { paper, land: false, date: '2026-12-24' }).sheets[0].svg, i = v.indexOf('data-part="maker"'), hd = v.slice(0, i).match(/<text x="51"[^>]*>[^<]*/g).map((t) => t.replace(/^[^>]*>/, '')).join(' '); assert.ok(!hd.includes('\u2026') && /drawn vertical\.|from the survey\./.test(hd), [k, paper, len, hd.slice(-120)].join(' ')); } }));
     const c = N.create(M, {}), id = (c.id || N.list(c.M)[0].id), h = N.sheet(c.M, id, {}).html; assert.strictEqual(count(h, TXT), 1); assert.ok(/aria-label="H2Oil"[^>]*><path /.test(h));
+    const a = N.sheet(c.M, id, { app: true }).html, r = W.buildReportHTML('Assembly', a, ''); assert.ok(!a.includes(TXT)); assert.strictEqual(count(r, TXT), 1, 'the report of the app: the line once, in the footer');
   } },
   { name: 'MK4 the page report of the builder is signed by the builder, the others by the suite', wp: WP, run(app, assert) {
     const W = app.win, got = []; W.__reportOverride = (t, h, s) => { got.push(W.buildReportHTML(t, h, s)); };
@@ -39,5 +43,8 @@ module.exports = [
     W.WTS_nav('gaslift'); app.flush(300); W.exportPagePDF();
     const foot = (h) => /<footer class="rp-foot"><span>([^<]*)/.exec(h)[1]; assert.strictEqual(got.length, 2);
     assert.ok(foot(got[0]).endsWith(TXT), foot(got[0])); assert.ok(foot(got[1]).endsWith('H2Oil Well Testing Suite') && !got[1].includes(TXT), foot(got[1]));
+    // a report of several pages: the footer of the suite and the line under the part of the builder, from whichever page it is made
+    const job = (r) => { W.WTS_nav(r); app.flush(300); const n = got.length; W.WTS_exportJobReport({ template: 'all' }); assert.strictEqual(got.length, n + 1); return got[n]; };
+    ['schematic', 'gaslift'].forEach((r) => { const h = job(r); assert.ok(foot(h).endsWith('H2Oil Well Testing Suite'), r + ': ' + foot(h)); assert.strictEqual(count(h, TXT), 1, r); });
   } },
 ];

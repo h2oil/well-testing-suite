@@ -112,6 +112,7 @@ const FILES = [
   'prism-build/tests/schem-inner-wp2.test.js', 'prism-build/tests/schem-release.test.js', 'prism-build/tests/schem-release2.test.js',
   'prism-build/tests/schem-release3.test.js', 'prism-build/tests/schem-release4.test.js', 'prism-build/tests/schem-replay.test.js',
   'prism-build/tests/schem-review.test.js',
+  'prism-build/tests/schem-maker.test.js',   // 6.1.1
   // release 6.1 (docs/V61-PLAN.md; Wave 0 lists every new source and test file, the lanes' files are skipped until they exist)
   'docs/V61-PLAN.md',
   'prism-build/40-calc-ct.js', 'prism-build/49-calc-wp-integ-ct.js', 'prism-build/49-calc-integ-ctui.js',
