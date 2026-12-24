@@ -174,21 +174,28 @@ module.exports = [
       noBad(assert, app, 'default');
       app.click('ds_useflare');
       const S = () => app.win.WTS_state.dispersion;
-      assert.rel(parseFloat(app.el('ds_so2').value), fe.so2_t * 1000 / 0.45359237 / fe.hrs, 1e-6, 'SO2 lb/hr from Flare Emissions');
-      assert.rel(parseFloat(app.el('ds_h2s').value), fe.h2sUnburned_kg / 0.45359237 / fe.hrs, 1e-6, 'H2S lb/hr');
-      assert.rel(parseFloat(app.el('ds_heat').value), fe.E_MMBtu / fe.hrs * 0.9, 1e-6, 'heat (LHV ≈ 0.9 HHV)');
+      // the fields show 6 significant figures, the calculation gets the exact numbers (tests/safety-audit61.test.js SA2)
+      const six = (v) => String(Number(v.toPrecision(6)));
+      const feSo2 = fe.so2_t * 1000 / 0.45359237 / fe.hrs, feH2s = fe.h2sUnburned_kg / 0.45359237 / fe.hrs, feHeat = fe.E_MMBtu / fe.hrs * 0.9;
+      assert.strictEqual(app.el('ds_so2').value, six(feSo2), 'SO2 lb/hr from Flare Emissions');
+      assert.strictEqual(app.el('ds_h2s').value, six(feH2s), 'H2S lb/hr');
+      assert.strictEqual(app.el('ds_heat').value, six(feHeat), 'heat (LHV ≈ 0.9 HHV)');
       const r = S().result;
       assert.ok(r.ok && r.q_gs.so2 > 0, 'recalculated');
+      assert.rel(r.q_gs.so2, feSo2 * G_S, 1e-9, 'SO2 used'); assert.rel(r.q_gs.h2s, feH2s * G_S, 1e-9, 'H2S used');
+      assert.rel(r.qh_MMBtuhr, feHeat * 0.45, 1e-9, 'heat used (55 % radiated)');
       // H2S Safety hand-off (flare card) and cold vent (escape rate)
       open(app, 'h2sroe', 'hs_root');
       app.win.calcH2S();
       const hs = app.win.WTS_state.h2sroe;
       open(app, 'dispersion', 'ds_root');
       app.click('ds_useh2s');
-      assert.rel(parseFloat(app.el('ds_so2').value), hs.so2.so2_lbhr, 1e-6, 'SO2 from H2S Safety');
+      assert.strictEqual(app.el('ds_so2').value, six(hs.so2.so2_lbhr), 'SO2 from H2S Safety');
+      assert.rel(S().result.q_gs.so2, hs.so2.so2_lbhr * G_S, 1e-9, 'SO2 from H2S Safety, used');
       set(app, { ds_src: 'vent' });
       app.click('ds_useh2s');
-      assert.rel(parseFloat(app.el('ds_h2s').value), hs.roe.h2s_lbd / 24, 1e-6, 'vent H2S from escape rate');
+      assert.strictEqual(app.el('ds_h2s').value, six(hs.roe.h2s_lbd / 24), 'vent H2S from escape rate');
+      assert.rel(S().result.q_gs.h2s, hs.roe.h2s_lbd / 24 * G_S, 1e-9, 'vent H2S from escape rate, used');
       assert.strictEqual(parseFloat(app.el('ds_so2').value), 0, 'vent SO2 0');
       // A vent case with IDLH exceedance
       set(app, { ds_src: 'vent', ds_h2s: 500, ds_so2: 0, ds_hs: 10, ds_u10: 5, ds_cls: 'F' });

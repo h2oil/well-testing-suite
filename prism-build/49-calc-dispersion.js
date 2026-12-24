@@ -50,6 +50,15 @@
 //      a gas that stays below its limits is "not assessed" instead of ✓; the
 //      ✗ / ⚠ exceedance verdicts are unchanged. Below the cap and at 2 m/s or
 //      more every number is the 4.8 one.
+//   9. Where the maximum is (after 6.1.1, UI audit): "below the limit at every
+//      distance" may only be said when the ground-level maximum lies inside the
+//      calculated range. While the curve still rises at 10 km the search goes on
+//      with the same formulas to 50 km, the usual distance limit of steady-state
+//      plume models (EPA Guideline on Air Quality Models, 40 CFR 51 App. W); the
+//      σ curves are extrapolated there and the page says so. If it still rises at
+//      50 km the maximum is not known: every limit that is not exceeded inside the
+//      range is "not assessed" for that gas (the path of item 8). When the maximum
+//      lies inside 10 km every number is the 6.1.1 one.
 //
 // EXPOSURE LIMITS (defaults, editable; ppm)
 //   H2S : IDLH 100 (NIOSH); STEL 10 = NIOSH REL ceiling (10 min);
@@ -68,8 +77,10 @@
 //     from WTS_state.flareghg / WTS_state.h2sroe
 //
 // STATE
-//   WTS_state.dispersion = {maxSO2_ppm, maxH2S_ppm, xMax_ft, hEff_ft, rise_ft,
-//                           so2Idlh_ft, h2sIdlh_ft, ts, result}
+//   WTS_state.dispersion = {maxSO2_ppm, maxH2S_ppm, xMaxSO2_ft, xMaxH2S_ft
+//                           (null when the maximum was not found), hEff_ft, rise_ft,
+//                           so2Idlh_ft, h2sIdlh_ft, verdict {so2, h2s}, assessed,
+//                           notAssessedWhy, ts, result}
 // Registers window.WTS_calcRegistry.dispersion (group "Flare & Relief").
 // ════════════════════════════════════════════════════════════════════
 (function () {
@@ -88,6 +99,7 @@
     var P_EXP = { A: 0.07, B: 0.07, C: 0.10, D: 0.15, E: 0.35, F: 0.55 };
     var DTHETA = { E: 0.020, F: 0.035 };
     var X_MIN = 10, X_MAX = 10000;                    // m, curve range
+    var X_CAP = 50000, N_EXT = 94;                    // m, end of the search while the curve still rises at X_MAX (same log step)
     var DEF_LIMITS = { h2sIdlh: 100, h2sStel: 10, h2sTwa: 1, so2Idlh: 100, so2Stel: 5, so2Twa: 2 };
     var TABLE_FT = [100, 250, 500, 1000, 2000, 3000, 5000, 10000, 20000, 32800];
     // 4.8.1 (audit welltest-48-06): calm-wind threshold and the ASSUMED mixing height (provisional, D17)
@@ -108,7 +120,14 @@
 
     // ── Helpers ─────────────────────────────────────────────────────
     function _byId(id) { return (typeof document !== 'undefined' && document.getElementById) ? document.getElementById(id) : null; }
-    function _num(id) { var e = _byId(id); if (!e) return NaN; var s = String(e.value).trim(); return s === '' ? NaN : parseFloat(s); }
+    // A field filled by a hand-off shows at most 6 significant figures; while it is untouched the calculation gets the exact number
+    // (el.__dsExact = {shown, v}, written by _setVal), so the rounding never changes a result.
+    function _num(id) {
+        var e = _byId(id); if (!e) return NaN;
+        var s = String(e.value).trim(), x = e.__dsExact;
+        if (x && x.shown === s) return x.v;
+        return s === '' ? NaN : parseFloat(s);
+    }
     function _str(id) { var e = _byId(id); return e ? String(e.value) : ''; }
     function _fmt(v, d) {
         if (v == null || !isFinite(v)) return '—';
@@ -198,6 +217,17 @@
             var x = X_MIN * Math.pow(X_MAX / X_MIN, n / N);
             curve.push({ x: x, so2: ppm('so2', x), h2s: ppm('h2s', x) });
         }
+        // Still rising at the end (or the plume still rising there): the maximum is not inside, go on to X_CAP
+        function rising(xe) { return chi1(xe) > chi1(xe * 0.999); }
+        var xEnd = X_MAX;
+        if (rising(X_MAX) || xf > X_MAX) {
+            for (var ne = 1; ne <= N_EXT; ne++) {
+                var xe = X_MAX * Math.pow(X_CAP / X_MAX, ne / N_EXT);
+                curve.push({ x: xe, so2: ppm('so2', xe), h2s: ppm('h2s', xe) });
+            }
+            N = curve.length - 1; xEnd = X_CAP;
+        }
+        var maxFound = !rising(xEnd);
         function peak(gas) {
             var best = 0, k = 0;
             curve.forEach(function (c, j) { if (c[gas] > best) { best = c[gas]; k = j; } });
@@ -249,10 +279,11 @@
         if (cls === 'B' && u10ms > 5) warn.push('Class B is normally limited to 10 m winds below about 5 m/s (11 mph).');
         if ((cls === 'E' || cls === 'F') && u10ms > 5) warn.push('Stable classes E and F normally occur only with 10 m winds below about 5 m/s (11 mph) at night.');
         var capped = hsM + dhF > capH;
-        var verdict = {};
+        var verdict = {}, sure = !(calm || capped) && maxFound;
         ['so2', 'h2s'].forEach(function (gas) {
             var E = ex[gas];
-            verdict[gas] = E.idlh.none ? 'none' : E.idlh.reached ? 'idlh' : E.stel.reached ? 'stel' : E.twa.reached ? 'twa' : (calm || capped) ? 'notAssessed' : 'ok';
+            if (!sure) ['idlh', 'stel', 'twa'].forEach(function (k) { if (!E[k].none && !E[k].reached) E[k].notAssessed = true; });
+            verdict[gas] = E.idlh.none ? 'none' : E.idlh.reached ? 'idlh' : E.stel.reached ? 'stel' : E.twa.reached ? 'twa' : !sure ? 'notAssessed' : 'ok';
         });
         return {
             ok: true, src: src, cls: cls, limits: lim,
@@ -263,7 +294,9 @@
             // 4.8.1 (audit welltest-48-06; provisional): calm wind, 1 m/s floor, assumed mixing-height cap, per-gas verdict
             u10_ms: u10M, uRel_ms: uRel, calm: calm, windFloored: floored, calmLimit_ms: CALM_MS,
             zi_m: ZI_M, zi_ft: ZI_M / FT, ziAssumed: true, heightCapped: capped, hEffUncapped_m: hsM + dhF, hEffUncapped_ft: (hsM + dhF) / FT,
-            assessed: !(calm || capped), verdict: verdict,
+            assessed: sure, verdict: verdict,
+            // the end of the calculated range, whether the maximum lies inside it, and whether the σ curves were extrapolated beyond X_MAX
+            xEnd_m: xEnd, xEnd_ft: xEnd / FT, xFit_ft: X_MAX / FT, maxFound: maxFound, extrapolated: xEnd > X_MAX,
             provisional: 'provisional — not verified against a published example',
             peak: pk, exceed: ex, table: table, curve: curve, warnings: warn,
             chi: function (gas, xm) { return ppm(gas, xm); }
@@ -317,6 +350,7 @@
 
     function _exText(e) {
         if (e.none) return 'no release';
+        if (e.notAssessed) return 'not assessed';
         if (!e.reached) return 'not reached';
         return (e.fromEdge ? 'from the source' : 'from ' + ftx(e.from_ft)) + ' to ' + (e.toEdge ? 'beyond ' : '') + ftx(e.to_ft);
     }
@@ -326,7 +360,18 @@
         var a = [];
         if (r.calm) a.push(r.windFloored ? 'calm wind, floored at ' + _u(1 / MPH, 'windSpeed', 1, 'mph', 0) : 'calm wind');
         if (r.heightCapped) a.push('plume height capped at the assumed mixing height');
+        if (!a.length && !r.maxFound) a.push('the ground-level maximum lies beyond ' + ftx(r.xEnd_ft) + ', the end of the calculated range');
         return a.join('; ');
+    }
+    function _maxText(r, gas) {
+        var p = r.peak[gas], at = _sig(p.ppm) + ' ppm at ' + ftx(p.x / FT);
+        return r.maxFound ? at : 'not found (highest value in the range ' + at + ')';
+    }
+    function _maxWarn(r) {
+        var p = r.peak.h2s || r.peak.so2, fit = ftx(r.xFit_ft);
+        if (!r.maxFound) return _warn('The ground-level maximum lies beyond ' + ftx(r.xEnd_ft) + ', outside the calculated range (Briggs curves extrapolated beyond ' + fit + ').');
+        if (p.x > X_MAX) return _warn('The ground-level maximum lies at ' + ftx(p.x / FT) + ', outside the range of the Briggs curves (' + fit + '): the curves are extrapolated there.');
+        return '';
     }
     function _calmWarn(r) {
         var h = '';
@@ -375,16 +420,15 @@
             rows.push([nm, 'STEL / ceiling', _fmt(L[gas + 'Stel'], 2) + ' ppm', _exText(E.stel)]);
             rows.push([nm, 'TWA', _fmt(L[gas + 'Twa'], 2) + ' ppm', _exText(E.twa)]);
             if (E.idlh.reached) v += _bad(nm + ' exceeds IDLH ' + _exText(E.idlh) + ' downwind.');
-            else if (E.stel.reached) v += _warn(nm + ' exceeds the STEL ' + _exText(E.stel) + ' downwind; IDLH not reached.');
-            else if (E.twa.reached) v += _warn(nm + ' exceeds the TWA ' + _exText(E.twa) + ' downwind.');
+            else if (E.stel.reached) v += _warn(nm + ' exceeds the STEL ' + _exText(E.stel) + ' downwind; IDLH ' + (E.idlh.notAssessed ? 'not assessed (' + _why(r) + ')' : 'not reached') + '.');
+            else if (E.twa.reached) v += _warn(nm + ' exceeds the TWA ' + _exText(E.twa) + ' downwind' + (E.stel.notAssessed ? '; STEL and IDLH not assessed (' + _why(r) + ')' : '') + '.');
             else if (r.verdict && r.verdict[gas] === 'notAssessed') v += _warn(nm + ' below the TWA: not assessed (' + _why(r) + '); the plume model cannot show a safe ground-level concentration here.');
-            else v += _ok(nm + ' stays below the TWA at ground level at every distance.');
+            else v += _ok(nm + ' stays below the TWA at ground level at every distance' + (pk.x > X_MAX ? ' (curves extrapolated beyond ' + ftx(r.xFit_ft) + ')' : '') + '.');
         });
         h += '<div class="rbox"><div class="rbox-title">Ground-Level Maximum &amp; Exceedance Distances</div>' +
-            (r.peak.h2s ? _row('H2S maximum', _sig(r.peak.h2s.ppm) + ' ppm at ' + ftx(r.peak.h2s.x / FT)) : '') +
-            (r.peak.so2 ? _row('SO2 maximum', _sig(r.peak.so2.ppm) + ' ppm at ' + ftx(r.peak.so2.x / FT)) : '') +
-            ((r.peak.h2s && r.peak.h2s.x >= X_MAX * 0.999) || (r.peak.so2 && r.peak.so2.x >= X_MAX * 0.999) ?
-                _warn('The ground-level maximum lies at or beyond ' + ftx(X_MAX / FT) + ', outside the range of the Briggs curves.') : '') +
+            (r.peak.h2s ? _row('H2S maximum', _maxText(r, 'h2s')) : '') +
+            (r.peak.so2 ? _row('SO2 maximum', _maxText(r, 'so2')) : '') +
+            _maxWarn(r) +
             _tbl(['Gas', 'Limit', 'Value', 'Exceeded downwind'], rows) + v +
             _note('Limits: IDLH 100 ppm for H2S and SO2 (NIOSH); STEL is the NIOSH REL (SO2 5 ppm; H2S 10 ppm 10-minute ceiling); ' +
                 'TWA: SO2 2 ppm NIOSH REL, H2S 1 ppm ACGIH TLV. Edit the limits to your site standard.') +
@@ -399,7 +443,8 @@
             _note('Ground-level plume-centreline concentration, Gaussian plume with Briggs (1973) rural σy/σz, ' +
                 'Briggs buoyant plume rise from the net heat release (gradual rise), ppm at 25 °C. The σ curves are ' +
                 'for about 10-minute to 1-hour averages and are fitted for 100 m to 10 km; values nearer than 100 m ' +
-                '(330 ft) are extrapolated. The wind does not hold one direction for 8 hours, so the TWA comparison is conservative. ' +
+                '(330 ft) are extrapolated. While the curve still rises at ' + ftx(r.xFit_ft) + ' the search for the maximum goes on to ' + ftx(X_CAP / FT) +
+                ' with extrapolated curves. The wind does not hold one direction for 8 hours, so the TWA comparison is conservative. ' +
                 'Unburned H2S is taken to leave with the flare plume.') +
             '</div>';
         res.innerHTML = h;
@@ -411,13 +456,13 @@
         var cv = _byId('ds_chart');
         var draw = (typeof drawLineChart === 'function') ? drawLineChart : (typeof G.drawLineChart === 'function' ? G.drawLineChart : null); // eslint-disable-line no-undef
         if (!cv || !draw || !cv.getContext) return;
-        // x range: to twice the farthest TWA exceedance or 3× the peak distance, 500 m … 10 km
+        // x range: to twice the farthest TWA exceedance or 3× the peak distance, 500 m … the end of the calculated range
         var far = 0;
         ['so2', 'h2s'].forEach(function (g) {
             var e = r.exceed[g].twa; if (e && e.reached) far = Math.max(far, e.to_m * 2);
             if (r.peak[g]) far = Math.max(far, r.peak[g].x * 3);
         });
-        var xMax = Math.min(X_MAX, Math.max(500, far));
+        var xMax = Math.min(r.xEnd_m, Math.max(500, far));
         var FLOOR = 1e-3;
         function pts(g) {
             return r.curve.filter(function (c) { return c.x <= xMax; }).map(function (c) {
@@ -452,17 +497,20 @@
         if (!root) return null;
         var ins = root.querySelectorAll ? root.querySelectorAll('input,select') : [];
         for (var n = 0; n < ins.length; n++) if (ins[n].classList) ins[n].classList.remove('input-err');
+        _msg('');
         var r = compute(_read());
         _paint(r);
         var ex = function (g, k) { return r.ok && r.exceed[g][k].reached ? r.exceed[g][k].to_ft : null; };
         G.WTS_state = G.WTS_state || {};
+        var known = r.ok && r.maxFound;
         G.WTS_state.dispersion = {
-            maxSO2_ppm: r.ok && r.peak.so2 ? r.peak.so2.ppm : null,
-            maxH2S_ppm: r.ok && r.peak.h2s ? r.peak.h2s.ppm : null,
-            xMaxSO2_ft: r.ok && r.peak.so2 ? r.peak.so2.x / FT : null,
-            xMaxH2S_ft: r.ok && r.peak.h2s ? r.peak.h2s.x / FT : null,
+            maxSO2_ppm: known && r.peak.so2 ? r.peak.so2.ppm : null,
+            maxH2S_ppm: known && r.peak.h2s ? r.peak.h2s.ppm : null,
+            xMaxSO2_ft: known && r.peak.so2 ? r.peak.so2.x / FT : null,
+            xMaxH2S_ft: known && r.peak.h2s ? r.peak.h2s.x / FT : null,
             hEff_ft: r.ok ? r.hEff_ft : null, rise_ft: r.ok ? r.rise_ft : null,
             so2Idlh_ft: ex('so2', 'idlh'), h2sIdlh_ft: ex('h2s', 'idlh'),
+            verdict: r.ok ? r.verdict : null, assessed: r.ok ? r.assessed : null, notAssessedWhy: r.ok && !r.assessed ? _why(r) : '',
             ts: Date.now(), result: r
         };
         return r;
@@ -472,7 +520,9 @@
     function _setVal(id, v) {
         var el = _byId(id);
         if (!el) return;
-        _canon(function () { el.value = String(Number(v.toPrecision(10))); });
+        var shown = String(Number(v.toPrecision(6)));
+        _canon(function () { el.value = shown; });
+        el.__dsExact = { shown: shown, v: Number(v.toPrecision(10)) };
         try {
             if (typeof Event === 'function' && el.dispatchEvent) {
                 el.dispatchEvent(new Event('input', { bubbles: true }));
@@ -480,7 +530,8 @@
             }
         } catch (e) { /* ignore */ }
     }
-    function _msg(t) { var res = _byId('ds_res'); if (res) res.innerHTML = _warn(t); }
+    // Hand-off messages stand in their own line under the buttons; the results on the page stay (cleared by the next calculation).
+    function _msg(t) { var m = _byId('ds_msg'); if (m) m.innerHTML = t ? _warn(t) : ''; }
 
     // Flare Emissions: totals over the flaring duration → rates.
     // Heat: E (HHV basis) × 0.90 ≈ LHV for natural gas (methane LHV/HHV = 909.4/1010.0).
@@ -532,7 +583,7 @@
             '</div><div class="btn-row">' +
             '<button class="btn" id="ds_useflare" onclick="WTS_dispersionUseFlare()">Use Flare Emissions</button>' +
             '<button class="btn" id="ds_useh2s" onclick="WTS_dispersionUseH2S()">Use H2S Safety</button>' +
-            '</div></div>' +
+            '</div><div id="ds_msg" class="rp-skip" role="status" style="font-size:12px;margin-top:6px"></div></div>' +
             '<div class="card"><div class="card-title">Weather</div><div class="fg">' +
             _fg('ds_u10', 'Wind speed at 10 m (mph)', '20', ' min="0"') +
             _sel('ds_cls', 'Stability class', [
