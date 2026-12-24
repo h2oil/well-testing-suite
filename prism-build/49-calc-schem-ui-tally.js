@@ -883,7 +883,7 @@
             if (y.skip || !y.r.row) return;
             var r = JSON.parse(JSON.stringify(y.r.row)), e = _entry(r.kind), pipe = !!(e && e.pipe);
             if (y.r.maker) r.maker = y.r.maker.slice(0, 80);
-            if (pipe && _fin(r.count) && r.count > 1 && r.len_ft / r.count <= SINGLE_MAX) r.jt_ft = r.len_ft / r.count;          // the pasted joint count stays the count
+            if (pipe && _fin(r.count) && r.count > 1) r.jt_ft = r.len_ft / r.count;          // the pasted joint count stays the count, also one that was asked about and confirmed (review of 6.1, TYPED2-5)
             if (y.old) _carry(r, y, have);
             var single = !(y.old && y.len0) && !r.note && !r.barrier && !r.label && P.join && pipe && !(r.count > 1) && r.len_ft <= SINGLE_MAX && !r.serial && !r.partNo;
             var key = single ? JSON.stringify([r.kind, r.od_in, r.id_in, r.wt_ppf, r.grade, r.conn, r.maker]) : null;

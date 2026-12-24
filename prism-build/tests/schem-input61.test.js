@@ -327,5 +327,11 @@ module.exports = [
     q = no('washpipe 2-3/8 in from 100 ft to 3846 ft', C, true); assert.ok(/washover pipe for fishing/.test(q) && !/two ways/.test(q), q);
     // sizes with an x
     q = no('- 20" x 13-3/8 in x 9-5/8 in casing at 66.25 x 840.5 x 2529.25'); assert.ok(!/X nipple/.test(q), q); assert.ok(no('x at 3000 ft').includes('X nipple at 3000 ft.')); assert.ok(no('XN at 3000 x 20 ft').includes('XN nipple at 7000 ft.')); same('X nipple at 3000 ft');
+  } },
+  { name: 'IN15 a pasted joint count that was asked about and confirmed is the one that is stored (review of 6.1, TYPED2-5)', wp: WP, run(app, assert) {
+    app.click(app.find('#sidebar .nav-btn[data-p="schematic"]')); app.flush(300); P(app).load(app.win.WTS_schem.blank(), 'test'); app.flush(5);
+    const q = paste(app, 'Item\tJoints\tLength (ft)\tOD (in)\tID (in)\nTubing\t38\t1185.6\t3.5\t2.992\nLanding nipple\t1\t2\t4\t2.8\nTubing\t9\t1185.6\t3.5\t2.992', 'new');
+    assert.ok(q.doubts.some((d) => /9 joints in/.test(d)), q.doubts.join('\n')); press(app, q); press(app, q);
+    assert.deepStrictEqual(plain(tub(P(app).model()).rows).map((r) => [r.len_ft, r.count || null]), [[1185.6, 38], [2, null], [1185.6, 9]]);
   } }
 ];
