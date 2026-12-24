@@ -104,6 +104,8 @@
         }
         h += '<div class="wsb-r-2">' + _cell('OD' + _unit(a, 'lengthSmall'), 'od_in', _ct(F, o.od_in, 'lengthSmall'), { max: 24, aria: 'Outside diameter' + _unit(a, 'lengthSmall'), ph: 'blank' }) +
             _cell('ID' + _unit(a, 'lengthSmall'), 'id_in', _ct(F, o.id_in, 'lengthSmall'), { max: 24, aria: 'Inside diameter' + _unit(a, 'lengthSmall'), ph: 'blank' }) + '</div>';
+        // a no-go nipple with its seal bore only: its bore is not known (release 6.1)
+        if (o.kind === 'nogo' && _fin(o.sealBore_in) && !_fin(o.id_in) && _S().nogoText) h += '<p class="wsb-r-n">' + esc(_S().nogoText(o.sealBore_in, F)) + '</p>';
         if (e && e.pipe && !o.lens_ft) {
             var same = P.kind === o.kind && ['od_in', 'id_in', 'wt_ppf', 'jt_ft'].every(function (k) { return (P[k] == null && o[k] == null) || (_fin(P[k]) && _fin(o[k]) && Math.abs(P[k] - o[k]) <= 1e-9); }) && String(P.grade || '') === String(o.grade || '') && String(P.conn || '') === String(o.conn || '');
             h += '<div class="wsb-btns wsb-r-all">' + _btn(same ? 'This is the pipe of the string' : 'Use for the whole string', 'rowpipe', { off: same }) + '</div>';
@@ -132,6 +134,8 @@
         if (_fin(x.aboveTopPerf_ft)) where.push(F.len(x.aboveTopPerf_ft) + ' above the next perforations');
         return h + (where.length ? '<p class="wsb-r-n">' + esc(where.join(', ').replace(/^./, function (z) { return z.toUpperCase(); })) + '.</p>' : '');
     }
+    // coiled tubing inside the tubing: the way to its hanging-load check (release 6.1), only when that check is loaded
+    function _loadsHtml(I) { var s = I.s; return s.in && !s.inject && s.pipe && s.pipe.kind === 'ct' && G.WTS_ctpipe && G.WTS_calcRegistry && G.WTS_calcRegistry.integrity && typeof G.WTS_nav === 'function' ? '<div class="wsb-btns">' + _btn('Check its loads', 'rowloads', { aria: 'Check the loads of ' + s.name + ' on Casing & Integrity' }) + '</div>' : ''; }
     function _moveHtml(a, I) {
         var F = a.fmt;
         if (_isPipe(a, I.f.obj.kind)) return '<p class="wsb-hint">A run of pipe fills the space between other rows, so it is not moved to a depth: change its length, or move the rows around it.</p>';
@@ -179,10 +183,14 @@
             '<div class="wsb-r-2">' + _cell('Part number', 'f:partNo', o.partNo || '', { note: false }) + _cell('Serial number', 'f:serial', o.serial || '') + '</div>' + _cell('Maker', 'f:maker', o.maker || '', { note: false }) +
             _cell('Group', 'f:grp', o.grp || '', { max: 40, note: 'Rows of one group share a bracket on the drawing.' }), n ? a.fmt.fmt(n, 0, 0) + ' entered' : '');
     }
+    function _lnText(F, v) { if (!_fin(v)) return ''; var t = String(Math.round(F.dv(v, 'lengthSmall') * 1e3) / 1e3); return F.dc() ? t.replace('.', ',') : t; }      // a line: 9.525 mm, not 9.5
     function _lineCard(a, I, l) {
         var S = _S(), F = a.fmt, L = _lib(), lp = S.linePath(I.M, l.id), nm = l.name || L.util.LINE_NAME[l.kind], to = S.find(I.M, l.toRow), r = I.f && I.f.type === 'row' ? I.f.obj : null, h;
-        h = '<div class="wsb-r-l"><b>' + esc(nm) + '</b><p class="wsb-r-n">' + esc((to ? 'Ends at ' + to.obj.name + ' (row ' + (to.i + 1) + ')' : '') + (lp ? ', ' + F.len(lp.len_ft) + ' long' + (lp.feed.length ? ', ' + _pl(F, lp.feed.length, 'row needs a feed-through', 'rows need a feed-through') : '') : '')) + '.</p>';
+        h = '<div class="wsb-r-l"><b>' + esc(nm) + '</b><p class="wsb-r-n">' + esc((to ? 'Ends at ' + to.obj.name + ' (row ' + (to.i + 1) + ')' : '') + (lp ? ', ' + F.len(lp.len_ft) + ' long' + (lp.hung && S.hungText ? ' ' + S.hungText(I.M, lp, F) : '') + (lp.feed.length ? ', ' + _pl(F, lp.feed.length, 'row needs a feed-through', 'rows need a feed-through') : '') : '')) + '.</p>';
         h += '<div class="wsb-r-2">' + _select('Protectors', 'ln_clamp:' + l.id, Object.keys(L.util.CLAMP_NAME).map(function (k) { return [k, L.util.CLAMP_NAME[k]]; }), l.clamp, { aria: 'Protectors of ' + nm }) + _cell('Channels', 'ln_ch:' + l.id, String(l.ch || 1), { max: 3, aria: 'Channels of ' + nm }) + '</div>';
+        // the size of the line and the opening pressure of its injection valve (release 6.1)
+        if (S.INJECT === 1) h += '<div class="wsb-r-2">' + _cell('OD' + _unit(a, 'lengthSmall'), 'ln_od:' + l.id, _lnText(F, l.od_in), { max: 24, aria: 'Outside diameter of ' + nm }) + _cell('ID' + _unit(a, 'lengthSmall'), 'ln_id:' + l.id, _lnText(F, l.id_in), { max: 24, aria: 'Inside diameter of ' + nm }) + '</div>' +
+            (l.kind === 'chem' || _fin(l.set_psi) ? _cell('Injection valve opens at' + _unit(a, 'pressure'), 'ln_set:' + l.id, _ct(F, l.set_psi, 'pressure'), { max: 24, aria: 'Opening pressure of the injection valve of ' + nm }) : '');
         if (r && _isPipe(a, r.kind)) { var j = _fin(r.count) ? r.count : 1, c = l.clamp === 'none' ? 0 : (l.clamp === 'both' ? 2 * j : j); h += '<p class="wsb-r-n">On this run: ' + esc(_pl(F, c, 'protector or clamp', 'protectors and clamps')) + ', one per ' + (l.clamp === 'mid' ? 'joint' : 'coupling') + ' (screening).</p>'; }
         else if (r && lp && lp.feed.indexOf(r.id) !== -1) h += '<p class="wsb-r-n">It passes this row: enter the number of lines under Feed-throughs.</p>';
         return h + '<div class="wsb-btns">' + _btn('Remove the line', 'rowlndel', { v: l.id, aria: 'Remove ' + nm }) + '</div></div>';
@@ -200,7 +208,7 @@
     }
 
     function _rowHtml(a, I) {
-        return _sec('head', _headHtml(a, I)) + _sec('acts', _actsHtml(a, I.ids, I.s)) + _sec('main', _mainHtml(a, I)) + _sec('size', _sizeHtml(a, I)) + _sec('fit', _fitHtml(a, I)) + _sec('move', _moveHtml(a, I)) +
+        return _sec('head', _headHtml(a, I)) + _sec('acts', _actsHtml(a, I.ids, I.s)) + _sec('main', _mainHtml(a, I)) + _sec('size', _sizeHtml(a, I)) + _sec('fit', _fitHtml(a, I) + _loadsHtml(I)) + _sec('move', _moveHtml(a, I)) +
             _sec('make', _makeHtml(a, I)) + _sec('label', _labelHtml(a, I)) + _sec('lines', _linesHtml(a, I)) + _sec('joints', _jointsHtml(a, I));
     }
     function _manyHtml(a, I) {
@@ -424,11 +432,18 @@
         else patch[fk] = v;
         return _apply(a, t, I, patch, 'the ' + f.label.toLowerCase());
     }
+    var LN_NUM = { ln_od: ['od_in', 'lengthSmall', 'The outside diameter'], ln_id: ['id_in', 'lengthSmall', 'The inside diameter'], ln_set: ['set_psi', 'pressure', 'The opening pressure'] };
     function _commitLine(a, t, k, id, txt) {
         var S = _S(), M = a.M(), l = (M.lines || []).filter(function (x) { return x.id === id; })[0], p = {}, r;
         if (!l) return;
         _clear(t);
         if (k === 'ln_ch') { var n = a.fmt.num(txt); if (!(n >= 1 && n <= 12 && Math.floor(n) === n)) return _bad(a, t, 'Channels: a whole number from 1 to 12.'); if (n === l.ch) return; p.ch = n; }
+        else if (LN_NUM[k]) {
+            var z = LN_NUM[k], q = txt === '' ? { v: null } : _read(a.fmt, txt, z[1], z[2]);
+            if (q.err) return _bad(a, t, q.err);
+            if ((q.v === null && l[z[0]] == null) || (_fin(q.v) && _fin(l[z[0]]) && Math.abs(q.v - l[z[0]]) <= 1e-9) || txt === (z[1] === 'pressure' ? _ct(a.fmt, l[z[0]], z[1]) : _lnText(a.fmt, l[z[0]]))) return;
+            p[z[0]] = q.v;
+        }
         else if (k === 'ln_name') { if (txt === l.name) return; p.name = txt; }
         else p[k === 'ln_clamp' ? 'clamp' : 'side'] = txt;
         r = S.op.updateLine(M, id, p);
@@ -509,6 +524,7 @@
             var P = { kind: row.kind }; ['od_in', 'id_in', 'wt_ppf', 'jt_ft', 'grade', 'conn'].forEach(function (k) { P[k] = row[k] == null ? null : row[k]; });
             var up = S.op.updateString(M, sid, { pipe: P }, o); a.commit(up.ok ? { ok: true, M: up.M, sel: ids, notes: up.notes } : up, 'Set the pipe of ' + I.s.name);
         }
+        else if (name === 'rowloads') G.WTS_nav('integrity');
         else if (name === 'rowline') { if (L) { L.openPane(a, 'line'); } }
         else if (name === 'rowjclear') { var c = S.op.updateRow(M, sid, row.id, { lens_ft: null }, o); a.commit(c, 'Forget the measured joints of ' + row.name); }
         else if (name === 'rowjoints') _joints(a, el, I);

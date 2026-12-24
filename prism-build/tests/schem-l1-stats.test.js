@@ -172,7 +172,7 @@ module.exports = [
       const E = L1.load({ all: true }), Mt = E.win.WTS_methods;
       assert.ok(Mt && typeof Mt.list === 'function', 'the real register is loaded');
       const rows = plain(Mt.list()).filter((e) => /^schem\./.test(e.key));
-      assert.deepStrictEqual(rows.map((e) => e.key).sort(), X.methods.slice().sort());
+      assert.deepStrictEqual(rows.map((e) => e.key).sort(), X.methods.concat('schem.inner_inject').sort());
       rows.forEach((e) => {
         assert.strictEqual(e.status, 'assumption', e.key); assert.strictEqual(e.kind, 'assumption', e.key); assert.strictEqual(e.isDefault, false, e.key);
         assert.strictEqual(e.module, 'schematic'); assert.ok(e.title.length <= 80 && /^Well schematic/.test(e.title), e.title);

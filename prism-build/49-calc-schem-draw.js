@@ -25,7 +25,7 @@
 //     line, mark. labels = [{id, sid, type:'row'|'inner'|'perf'|'plug'|'mark'|'form'|'shoe'|'more', x, y, anchorX, anchorY, text, text2, n}]:
 //     one column sorted by depth (fixture D-o). The row code (WTS_schem.codes) is drawn in front of the name, never part of text.
 //   svg(M, ctx, o) → {svg, width, height, map}
-//   legend(M, o) → {rocks:[{key, name, pat}], lines:[{kind, name, colour, dash, n}], perfs:[status], barriers:bool, svg, width, height, inside?:true}
+//   legend(M, o) → {rocks:[{key, name, pat}], lines:[{kind, name, colour, dash, n}], perfs:[status], barriers:bool, svg, width, height, inside?:true, inject?:n}
 //     the rock types and line kinds in use (and the perforation statuses, the barrier colours when shown) as a small standalone SVG
 //     of swatches for the drawing sheet; o = {theme, width, uid, fmt}
 //   probe(M, ctx, md) → {md, tvd, inc, survey, strings:[{sid, name, role, kind, row:{id, n, kind, name, code, top, bot, pipe}|null, inside?:<sid of the host>}],
@@ -257,6 +257,7 @@
     // strings inside another one (plan 19.7): S.host, and the sizes they are drawn with. A run without an OD is drawn at NO_OD of the host's pipe
     // bore, one that does not pass at TIGHT_OD of it, a tool wider than the bore as wide as the bore; r.trueOd keeps the entered size for every
     // text. A host without rows is not drawn: a string in it then stands on its own.
+    var INJ_OD = 0.25;                                                       // an injection string without a size (release 6.1): as wide as the smallest usual one, dashed
     var NO_OD = 0.55, TIGHT_OD = 0.8, NEST_GAP = 0.02, HOST_GAP = 3, SEAT_IN = { seal: 1, latch: 1 }, SEAT_AT = /^(nipple|nipple_nogo|pbr|packer.*)$/;
     function _hosts(I) {
         var N = _nest(I.M), by = {};
@@ -274,7 +275,8 @@
             S.rows.forEach(function (r) {
                 var od = r.od, id = r.id_in, mid = (r.top + r.bot) / 2, hr = mid >= H.top - EPS && mid <= H.bot + EPS ? _rowAt(H, mid) : null, a = hr ? { id: hr.id_in } : _around(I, mid);
                 r.trueOd = od; r.trueId = id;
-                if (!r.sized) { r.od = NO_OD * bore; r.id_in = r.od * 0.86; }
+                if (!r.sized && S.src.inject) { r.od = INJ_OD; r.id_in = INJ_OD * 0.6; }
+                else if (!r.sized) { r.od = NO_OD * bore; r.id_in = r.od * 0.86; }
                 else if (od > bore - NEST_GAP) { r.od = TIGHT_OD * bore; r.id_in = r.od * id / od; }
                 if (r.od !== od && r.ownId && r.ownId > r.od) r.ownId = null;
                 if (r.ownOd && a && r.ownOd > a.id) r.ownOd = a.id;
@@ -1059,6 +1061,7 @@
                     var t2 = (line2 === 'size' && !it.r.sized) ? '' : second(it);
                     labels.push({ id: it.id, sid: it.sid, type: 'row', y: (it.y0 + it.y1) / 2, x: it.S.host ? it.cx + it.ro - 2 : it.x1, text: String(it.r.label || it.r.name || it.kind), text2: t2, pr: it.pipe ? 0 : 3,
                                   code: _own(codes, it.id) && typeof codes[it.id] === 'string' ? codes[it.id] : '', dim: it.dim, mk: it.S.host ? MARK_W : 0 });
+                    if (it.S.host && it.S.src.inject) labels[labels.length - 1].inj = 1;
                 } else if (it.type === 'perf') labels.push({ id: it.id, sid: null, type: 'perf', y: (it.y0 + it.y1) / 2, x: it.x1, text: String(it.name || 'Perforations') + (it.kind !== 'open' ? ' (' + it.kind + ')' : ''), text2: two ? _dRange(F, tv, line2, it.p.top_ft, it.p.bot_ft) : '', pr: 3, code: '' });
                 else if (it.type === 'plug') labels.push({ id: it.id, sid: null, type: 'plug', y: it.y0, x: it.x1, text: String(it.name || PLUG_NAMES[it.kind] || it.kind), text2: two ? _dTxt(F, tv, line2, it.p.top_ft) : '', pr: 3, code: '' });
                 else if (it.type === 'mark') labels.push({ id: it.id, sid: null, type: 'mark', y: it.y, x: it.x1, text: String(it.name || 'Mark'), text2: two ? _dTxt(F, tv, line2, it.md) : '', pr: 2, code: '' });
@@ -1068,6 +1071,7 @@
             I.nested.forEach(function (S) {
                 var it = byId[S.id + '/' + S.rows[0].id], a = _innerName(S, F, two ? _dRange(F, tv, line2, S.top, S.bot) : '');
                 labels.push({ id: S.id, sid: S.id, type: 'inner', y: it.y0, x: it.cx + it.ro - 2, text: a[0], text2: a[1], alt2: a[2], alt3: a[3], pr: 4, code: '', dim: it.dim, mk: MARK_W });
+                if (S.src.inject) labels[labels.length - 1].inj = 1;
             });
             removed.forEach(function (x) { var y = mp.yOf(x.md); labels.push({ id: x.id, sid: x.sid, type: 'row', y: y, x: cx0 + rad.rOf(I.tubing.length ? I.tubing[0].od : 3), text: x.name, text2: two ? _dTxt(F, tv, line2, x.md) : '', pr: 3, code: '', removed: true }); });
             if (Q.shoesAny && !Q.showShoes) {            // no shoe column (narrow, or a compact figure without room): the shoes are named here
@@ -1166,7 +1170,7 @@
     }
     function svg(M, ctx, o) {
         o = o || {};
-        var L = _layout(M, ctx, o), Q = L.Q, I = L.I, F = L.F, T = _pal(o.theme), SP = _spal(null, T.name), IC = _ipal(T), SPI = Object.assign({}, SP, { steel: IC.inner, steelEdge: IC.innerEdge, bore: IC.innerBore }), mp = L.map, rad = L.radial, cols = L.cols, W = L.width, H = L.height, cx = L.cx, fs = L.fs, uid = _uid(o.uid);
+        var L = _layout(M, ctx, o), Q = L.Q, I = L.I, F = L.F, T = _pal(o.theme), SP = _spal(null, T.name), IC = _ipal(T), SPI = Object.assign({}, SP, { steel: IC.inner, steelEdge: IC.innerEdge, bore: IC.innerBore }), SPJ = Object.assign({}, SP, { steel: T.line.chem, steelEdge: T.line.chem, bore: IC.innerBore }), mp = L.map, rad = L.radial, cols = L.cols, W = L.width, H = L.height, cx = L.cx, fs = L.fs, uid = _uid(o.uid);
         var out = [], sel = {}, added = {}, changed = {}, barriers = Q.barriers, used = {}, k, byRow = {};
         L.items.forEach(function (it) { if (it.type === 'row') byRow[it.id] = it; });
         var Y = function (md) { return _snap(mp.yOf(md)); };
@@ -1317,7 +1321,7 @@
         }
         function rowG(it) {
             var y0 = _snap(it.y0), y1 = Math.max(_snap(it.y1), y0 + 1), r = it.r, body;
-            var g = { cx: it.cx, y0: y0, y1: y1, ri: it.ri, ro: it.ro, rc: it.rc, rt: it.rt, rb: it.rb, theme: T.name, pal: it.S.host ? SPI : SP, sw: 1, state: _own(Q.held, it.id) ? 'open' : r.state, opts: it.opts, uid: uid };
+            var g = { cx: it.cx, y0: y0, y1: y1, ri: it.ri, ro: it.ro, rc: it.rc, rt: it.rt, rb: it.rb, theme: T.name, pal: it.S.host ? (it.S.src.inject ? SPJ : SPI) : SP, sw: 1, state: _own(Q.held, it.id) ? 'open' : r.state, opts: it.opts, uid: uid };
             if (it.sym === 'xover') {
                 var rows = it.S.rows, i = rows.indexOf(r), nx = null;
                 for (var j = i + 1; j < rows.length && !nx; j++) if (rows[j].pipe) nx = rows[j];
@@ -1328,14 +1332,18 @@
                 body = symbol(e.sym, { cx: cx, y0: e.y0, y1: e.y1, ro: e.ro, ri: e.ri, rc: e.rc, theme: T.name, pal: SP, sw: 1, state: r.state, opts: e.opts, uid: uid }) + (y1 - y0 > 1 ? symbol('pipe', g) : '');
                 if (sel[it.id]) body += _rect(cx - e.reachL - 2, e.y0 - 2, e.reachL + e.reachR + 4, e.y1 - e.y0 + 4, 'none', ' stroke="' + T.sel + '" stroke-width="1.4" stroke-dasharray="4 2"');
             } else if ((it.pipe && it.sym === 'pipe' && it.S.role === 'casing') || it.drilled) body = _walls(g, it.ro, it.ri, T.casing[it.S.rank % T.casing.length]);
+            else if (it.pipe && it.S.host && it.S.src.inject) body = injPipe(it, y0, y1);
             else if (it.pipe && it.S.host && !r.sized) body = dashedPipe(it, y0, y1);
             else if (it.pipe && it.sym === 'pipe') {
                 var jt = r.measured ? r.len / r.lens.length : (r.jt || 0);
                 if (jt > 0 && r.len > 0 && !it.shortBand) { var pj = (y1 - y0) * jt / r.len; if (pj >= 6) g.opts = Object.assign({}, g.opts, { joint: pj }); }
                 body = symbol('pipe', g);
             } else body = symbol(it.sym, g);
-            return '<g data-wsb="row" data-id="' + _esc(it.id) + '" data-sid="' + _esc(it.sid) + '"' + (it.dim ? ' opacity="0.42"' : '') + '><title>' + _esc(it.name) + (_own(Q.held, it.id) ? ' (held open by ' + _esc(Q.held[it.id]) + ')' : '') + '</title>' + body + (_own(Q.held, it.id) ? heldMark(it, y0, y1) : '') + overlays(it, y0, y1) + '</g>';
+            return '<g data-wsb="row" data-id="' + _esc(it.id) + '" data-sid="' + _esc(it.sid) + '"' + (it.dim ? ' opacity="0.42"' : '') + '><title>' + _esc(it.name) + (_own(Q.held, it.id) ? ' (held open by ' + _esc(Q.held[it.id]) + ')' : '') + '</title>' + body + injEnd(it, y1) + (_own(Q.held, it.id) ? heldMark(it, y0, y1) : '') + overlays(it, y0, y1) + '</g>';
         }
+        // an injection string (release 6.1): a line in the colour of a chemical line, 2 px wide at least, with a tick at its end; the clear band round it takes the press
+        function injPipe(it, y0, y1) { var hw = Math.max(it.ro, Math.min(5, it.rc - 1)); return _rect(it.cx - hw, y0, 2 * hw, y1 - y0, 'transparent') + _line(it.cx, y0, it.cx, y1, T.line.chem, Math.max(2, 2 * it.ro), it.r.sized ? '' : ' stroke-dasharray="6 3"'); }
+        function injEnd(it, y1) { return it.S.host && it.S.src.inject && it.S.rows[it.S.rows.length - 1] === it.r ? _line(it.cx - Math.max(it.ro, 1) - 4, y1, it.cx + Math.max(it.ro, 1) + 4, y1, T.line.chem, 2, ' data-part="inject-end"') : ''; }
         // a run of a string inside another one without a size: its walls are dashed
         function dashedPipe(it, y0, y1) {
             var w = it.ro - it.ri, m = (it.ro + it.ri) / 2, d = ' stroke-dasharray="6 3"';
@@ -1565,7 +1573,7 @@
                     tri = _poly([[tx0 + ts, ty - ts], [tx0 + 2 * ts, ty + ts * 0.8], [tx0, ty + ts * 0.8]], T.bg, ' stroke="' + tcol + '" stroke-width="1.1" data-rev="1"') +
                           (rev ? _text(tx0 + ts, ty + ts * 0.62, rev, tcol, ' text-anchor="middle" font-size="' + Math.max(6, Math.round(fs * 0.62)) + '"') : '');
                 }
-                if (l.mk) tri += _rect(l.lx - MARK_W, l.ly - fs * 0.8, 3, fs + ((l.wrap ? 1 : 0) + (l.text2 ? 1 : 0)) * (fs + 1), IC.innerEdge, ' data-inner="1"');
+                if (l.mk) tri += _rect(l.lx - MARK_W, l.ly - fs * 0.8, 3, fs + ((l.wrap ? 1 : 0) + (l.text2 ? 1 : 0)) * (fs + 1), l.inj ? T.line.chem : IC.innerEdge, ' data-inner="1"');
                 var code = l.code ? '<tspan font-weight="700" fill="' + (l.dim ? T.dim : T.dim) + '">' + _esc(l.code) + '</tspan>' + (l.text ? '<tspan dx="5">' + _esc(l.text) + '</tspan>' : '') : _esc(l.text);
                 var main = '<text x="' + n(l.lx) + '" y="' + n(l.ly) + '" fill="' + col + '">' + code + '</text>';
                 var strike = l.removed ? _line(l.lx, l.ly - fs * 0.3, l.lx + Math.min(l.text.length * fs * 0.5, Q.labelsW - 14), l.ly - fs * 0.3, T.removed, 1) : '';
@@ -1604,7 +1612,9 @@
         _arr(_isObj(M) ? M.perfs : null).forEach(function (p) { if (_isObj(p) && ['open', 'squeezed', 'planned'].indexOf(p.status) !== -1 && perfs.indexOf(p.status) === -1) perfs.push(p.status); });
         perfs.sort(function (a, b) { return ['open', 'squeezed', 'planned'].indexOf(a) - ['open', 'squeezed', 'planned'].indexOf(b); });
         var barriers = _view(M, o, 'barriers', false) === true && _arr(_isObj(M) ? M.strings : null).some(function (s) { return _isObj(s) && _arr(s.rows).some(function (r) { return _isObj(r) && (r.barrier === 'P' || r.barrier === 'S'); }); });
-        var inside = Object.keys(_nest(_isObj(M) ? M : null)).length > 0, IC = _ipal(T);
+        // an injection string inside the tubing (6.1) has its own swatch, the others the one of a string inside the tubing
+        var inj = {}; _arr(_isObj(M) ? M.strings : null).forEach(function (s) { if (_isObj(s) && s.in && s.inject && _arr(s.rows).length) inj[s.id] = 1; });
+        var inside = Object.keys(_nest(_isObj(M) ? M : null)).length > 0, other = Object.keys(_nest(_isObj(M) ? M : null)).some(function (k) { return !_own(inj, k); }), nInj = Object.keys(inj).length, IC = _ipal(T);
         var W = (_fin(o.width) && o.width >= 120) ? o.width : 260, rowH = 20, items = [];
         // each item: a swatch drawn at (x, y) and its name
         rocks.forEach(function (r) { items.push({ sw: function (x, y) { return _rect(x, y + 3, 26, 14, 'url(#' + uid + 'p-' + r.pat + ')', ' stroke="' + T.faint + '" stroke-width="0.8"'); }, t: r.name }); });
@@ -1615,7 +1625,8 @@
                          t: { open: 'Perforations, open', squeezed: 'Perforations, squeezed', planned: 'Perforations, planned' }[st] });
         });
         if (barriers) [['barP', 'Primary barrier'], ['barS', 'Secondary barrier']].forEach(function (b) { items.push({ sw: function (x, y) { return _rect(x + 1, y + 4, 24, 12, 'none', ' stroke="' + T[b[0]] + '" stroke-width="2.2"'); }, t: b[1] }); });
-        if (inside) items.push({ sw: function (x, y) { return _rect(x, y + 3, 26, 14, IC.innerBore) + _rect(x, y + 3, 26, 3.5, IC.inner) + _rect(x, y + 13.5, 26, 3.5, IC.inner) + _line(x, y + 3, x + 26, y + 3, IC.innerEdge, 1.2) + _line(x, y + 17, x + 26, y + 17, IC.innerEdge, 1.2); }, t: 'String inside the tubing' });
+        if (other) items.push({ sw: function (x, y) { return _rect(x, y + 3, 26, 14, IC.innerBore) + _rect(x, y + 3, 26, 3.5, IC.inner) + _rect(x, y + 13.5, 26, 3.5, IC.inner) + _line(x, y + 3, x + 26, y + 3, IC.innerEdge, 1.2) + _line(x, y + 17, x + 26, y + 17, IC.innerEdge, 1.2); }, t: 'String inside the tubing' });
+        if (nInj) items.push({ sw: function (x, y) { return _line(x, y + 10, x + 26, y + 10, T.line.chem, 2.4) + _line(x + 26, y + 5, x + 26, y + 15, T.line.chem, 2); }, t: 'Injection string inside the tubing' + (nInj > 1 ? ' \u00d7' + nInj : '') });
         var cols2 = W >= 420 ? 2 : 1, cw = W / cols2, H = Math.max(rowH, Math.ceil(items.length / cols2) * rowH) + 8, body = [];
         items.forEach(function (it, i) {
             var x = 6 + (i % cols2) * cw, y = 4 + Math.floor(i / cols2) * rowH;
@@ -1626,6 +1637,7 @@
                    '<rect x="0" y="0" width="' + n(W) + '" height="' + n(H) + '" fill="' + T.bg + '"/>';
         var res = { rocks: rocks, lines: lines, perfs: perfs, barriers: barriers, svg: head + _patterns(uid, T, used) + body.join('') + '</svg>', width: W, height: H };
         if (inside) res.inside = true;                                        // key present only with a string inside another one
+        if (nInj) res.inject = nInj;                                           // key present only with an injection string
         return res;
     }
 
