@@ -511,7 +511,8 @@
         // tank
         + '<rect x="540" y="60" width="180" height="120" rx="6" '
         +   'fill="#161b22" stroke="#3fb950" stroke-width="1.5"/>'
-        + '<text x="630" y="56" fill="#c9d1d9" font-size="11" '
+        // the label sits left of the vent stack (x 615-645): over the tank it was hidden behind the stack (UI audit after 6.1.1)
+        + '<text x="578" y="56" fill="#c9d1d9" font-size="11" '
         +   'text-anchor="middle" font-family="monospace">ATM TANK</text>'
         // vent stack
         + '<rect x="615" y="20" width="30" height="40" '

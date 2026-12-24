@@ -34,6 +34,11 @@
 //     placeholder and the advice named an air-driven liquid pump again. Now: "not reachable at this rate", and the advice says that no
 //     pump of the list reaches it, not even two in parallel. Where two in parallel DO reach it (2,000 gal/d at 1,200 psig: two electric
 //     plunger pumps, 1-1/4 × 1 in, 2 heads, 1,000 gal/d each), the engine checks that before naming them.
+// SA10 ESD Hi-Pilot: the page says where the gas rate, temperature and gravity come from (typical worksheet values 39.28 MMscf/d, 23 °F,
+//      SG 0.78, or the Well Test Simulator's 10 MMscf/d, 180 °F, SG 0.65) while they are untouched, and the line goes on the first edit of
+//      one of them. The heading no longer claims ideal gas, and the name of a third party's workbook is gone from the page and the sources.
+// SA11 Drawings: the Liquid Line vent stack (x 615-645) no longer stands over "ATM TANK", and the ESD Lo-Pilot PSL tags are above their
+//      taps, not in the band of the equipment names (boxes y 110-150, names at y 134).
 'use strict';
 
 const WP = 'SAUD';
@@ -448,6 +453,76 @@ module.exports = [
       assert.ok(/below turndown: dilute in a compatible carrier/.test(lo.reason) && !/parallel/.test(lo.reason), lo.reason);
       noBad(assert, app, 'cheminj');
       } finally { app.dispose(); }
+    },
+  },
+  {
+    name: 'SA10 ESD Hi-Pilot: the line under the inputs names where the gas rate, temperature and gravity come from and goes on the first edit; no ideal-gas claim, no third-party workbook name',
+    wp: WP,
+    run(_a, assert, ctx) {
+      // (a) no simulator values in the shared state
+      let app = ctx.loadApp({});
+      try {
+        app.hook.nav('esdhi'); app.flush(300);
+        assert.strictEqual(norm(app.el('wts_esdhi_src').textContent),
+          'Gas rate, temperature and gravity are the values of a typical worksheet: 39.28 MMscfd, 23 °F, SG 0.78. Open the Well Test Simulator to take its flowing values instead.');
+        assert.deepStrictEqual([app.el('wts_esdhi_q').value, app.el('wts_esdhi_temp').value, app.el('wts_esdhi_sg').value], ['39.28', '23', '0.78'], 'the values it names');
+        const intro = norm(app.find('#wts_esdhi_root .info-bar').textContent);
+        assert.ok(!/assumes ideal gas/.test(intro), intro);
+        assert.match(intro, /the time shown is the shorter of the real-gas \(DAK Z\) and the ideal-gas fill/);
+        app.click('wts_esdhi_calc'); app.flush(50);
+        const rows = app.findAll('#wts_esdhi_results tr').map((r) => norm(r.textContent));
+        assert.ok(rows.some((r) => /^Time to reach RV, ideal gas \(Z = 1\)/.test(r)), 'the ideal-gas time stands beside it: ' + JSON.stringify(rows.slice(0, 14)));
+        assert.ok(!/CATS/.test(String(app.el('pgBody').textContent)), 'no workbook name on the page');
+        assert.match(norm(app.el('wts_esdhi_loc').closest('.fg-item').textContent), /Picks typical worksheet values/);
+        // the line goes with the first edit of one of the three
+        app.input('wts_esdhi_q', '12'); app.flush(300);
+        assert.strictEqual(norm(app.el('wts_esdhi_src').textContent), '', 'gone after the edit');
+      } finally { app.dispose(); }
+      // (b) with the simulator's values
+      app = ctx.loadApp({});
+      try {
+        app.win.WTS_state = app.win.WTS_state || {};
+        Object.assign(app.win.WTS_state, app.toWin({ gasSG: 0.65, gasRate: 10, gasTemp_F: 180 }));
+        app.hook.nav('esdhi'); app.flush(300);
+        assert.strictEqual(norm(app.el('wts_esdhi_src').textContent),
+          'Gas rate, temperature and gravity taken from the Well Test Simulator: 10.00 MMscfd, 180 °F, SG 0.65. Type in one of those fields to use your own value.');
+        assert.deepStrictEqual([app.el('wts_esdhi_q').value, app.el('wts_esdhi_temp').value, app.el('wts_esdhi_sg').value], ['10', '180', '0.65']);
+        // in Metric the line is in metric units
+        const U = app.win.WTS_units; U.setSystem('metric');
+        try {
+          app.hook.nav('home'); app.flush(20); app.hook.nav('esdhi'); app.flush(300);
+          assert.match(norm(app.el('wts_esdhi_src').textContent), /^Gas rate, temperature and gravity taken from the Well Test Simulator: 283\.17 10³ Sm³\/d, 82 °C, SG 0\.65\./);
+        } finally { U.setSystem('imperial'); }
+      } finally { app.dispose(); }
+    },
+  },
+  {
+    name: 'SA11 drawings: the Liquid Line vent stack no longer covers "ATM TANK", and the ESD Lo-Pilot PSL tags stand above their taps, clear of the equipment names',
+    wp: WP,
+    run(_a, assert, ctx) {
+      const app = app0(ctx);
+      const texts = (root) => app.findAll(root + ' text').map((t) => ({ t: norm(t.textContent), x: parseFloat(t.getAttribute('x')), y: parseFloat(t.getAttribute('y')) }));
+      const rects = (root) => app.findAll(root + ' rect').map((r) => ({ x: parseFloat(r.getAttribute('x')), y: parseFloat(r.getAttribute('y')), w: parseFloat(r.getAttribute('width')), h: parseFloat(r.getAttribute('height')) }));
+      app.hook.nav('home'); app.flush(20); app.hook.nav('liquidline'); app.flush(300);
+      const tank = texts('#pgBody').find((t) => t.t === 'ATM TANK');
+      assert.ok(tank, 'the tank label is there');
+      // the vent stack: the 30 x 40 rect above the tank
+      const stack = rects('#pgBody').find((r) => r.w === 30 && r.h === 40);
+      assert.ok(stack, 'the vent stack');
+      // the label is 11 px monospace, about 0.6 em per character, centred on its x
+      const half = 'ATM TANK'.length * 11 * 0.6 / 2;
+      assert.ok(tank.x + half <= stack.x || tank.x - half >= stack.x + stack.w,
+        'the label (x ' + (tank.x - half).toFixed(0) + '…' + (tank.x + half).toFixed(0) + ') is clear of the stack (x ' + stack.x + '…' + (stack.x + stack.w) + ')');
+      assert.ok(tank.y < stack.y + stack.h + 1 ? (tank.x + half <= stack.x || tank.x - half >= stack.x + stack.w) : true, 'or below it');
+      app.hook.nav('esdlo'); app.flush(300);
+      const tt = texts('#wts_esdlo_schematic').length ? texts('#wts_esdlo_schematic') : texts('#pgBody');
+      const psl = tt.filter((t) => /^PSL/.test(t.t));
+      assert.strictEqual(psl.length, 3, 'three taps: ' + JSON.stringify(tt.map((x) => x.t)));
+      const names = tt.filter((t) => ['Wellhead', 'ESD/SSV', 'Sand Filter', 'Choke', 'Heater', 'Separator', 'Flare KO', 'Flare'].indexOf(t.t) !== -1);
+      assert.strictEqual(names.length, 8, 'the equipment names');
+      const band = names[0].y;
+      psl.forEach((p) => assert.ok(p.y <= band - 20, p.t + ' at y ' + p.y + ' is well above the names at y ' + band));
+      names.forEach((n) => assert.strictEqual(n.y, band, 'one band of names'));
     },
   },
 ];

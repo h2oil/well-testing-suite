@@ -94,6 +94,8 @@
     // Tiny env / formatting helpers
     // ───────────────────────────────────────────────────────────────
     function _isNum(v) { return (typeof v === 'number') && isFinite(v); }
+    // the "where the gas rate, temperature and gravity came from" line (page, reports); emptied on the first edit of those fields
+    var _sharedNote = '';
     function _esc(s) {
         if (s == null) return '';
         return String(s)
@@ -152,7 +154,7 @@
     var T_STD_R = 519.67; // 60 °F in °R — standard temperature of the scf
 
     // ───────────────────────────────────────────────────────────────
-    // Preset locations (section volumes from the typical CATS workbook; Hi-Pilot at
+    // Preset locations (section volumes of a typical worksheet; Hi-Pilot at
     // 90 % of MAWP — at least 10 % below it — and the RV at MAWP, ASME VIII-1 UG-134)
     //
     // Each preset only OVERRIDES defaults; user can edit any field
@@ -595,6 +597,15 @@
         var sgDefault    = _isNum(shared.gasSG)     ? shared.gasSG     : 0.78;
         var qDefault     = _isNum(shared.gasRate)   ? shared.gasRate   : 39.28;
         var tempDefault  = _isNum(shared.gasTemp_F) ? shared.gasTemp_F : defaultPreset.temp_F;
+        // After 6.1.1 (UI audit): the three fields the Well Test Simulator fills are named with their values, so the page
+        // does not open with two different sets of numbers without a word. The line goes as soon as one of them is edited.
+        _sharedNote = (_isNum(shared.gasSG) || _isNum(shared.gasRate) || _isNum(shared.gasTemp_F))
+            ? 'Gas rate, temperature and gravity taken from the Well Test Simulator: '
+              + _u(qDefault, 'gasRate', 2, 'MMscfd') + ', ' + _u(tempDefault, 'temperature', 0, '°F') + ', SG ' + _fmt(sgDefault, 2)
+              + '. Type in one of those fields to use your own value.'
+            : 'Gas rate, temperature and gravity are the values of a typical worksheet: '
+              + _u(qDefault, 'gasRate', 2, 'MMscfd') + ', ' + _u(tempDefault, 'temperature', 0, '°F') + ', SG ' + _fmt(sgDefault, 2)
+              + '. Open the Well Test Simulator to take its flowing values instead.';
 
         // Build location <option> tags.
         var locKeys = ['choke_us', 'choke_ds', 'heater_tubes', 'heater_shell',
@@ -612,8 +623,9 @@
           + '  <div class="info-bar">'
           + '    Hi-Pilot (PSH) sizing for ESD protection. Computes the time the section '
           + '    takes to reach the RV setting under catastrophic backflow, and compares '
-          + '    that against the ESD response window. Screening calc — assumes ideal gas '
-          + '    at constant section temperature.'
+          + '    that against the ESD response window. Screening calc at constant section '
+          + '    temperature; the time shown is the shorter of the real-gas (DAK Z) and the '
+          + '    ideal-gas fill, with the ideal-gas time beside it.'
           + '  </div>'
           + '  <div class="cols-2">'
           + '    <div>'
@@ -624,7 +636,7 @@
           + '            <label>Pre-set Location</label>'
           + '            <select id="wts_esdhi_loc">' + locOpts + '</select>'
           + '            <span style="font-size:10px;color:var(--text3);margin-top:4px">'
-          + '              Picks typical CATS workbook defaults — every field is editable below.'
+          + '              Picks typical worksheet values — every field is editable below.'
           + '            </span>'
           + '          </div>'
           + '          <div class="fg-item">'
@@ -668,6 +680,7 @@
           +              'step="0.1" min="0.1">'
           + '          </div>'
           + '        </div>'
+          + '        <div id="wts_esdhi_src" style="font-size:11px;color:var(--text3);margin-top:6px">' + _esc(_sharedNote) + '</div>'
           + '        <div class="btn-row">'
           + '          <button class="btn btn-primary" id="wts_esdhi_calc">'
           + '            ▶ Calculate'
@@ -739,6 +752,11 @@
         if (root && typeof root.addEventListener === 'function') {
             var onEdit = function (e) {
                 var id = (e && e.target && e.target.id) || '';
+                // the "where these three came from" line stands only while they are untouched
+                if (id === 'wts_esdhi_q' || id === 'wts_esdhi_sg' || id === 'wts_esdhi_temp') {
+                    var sb = document.getElementById('wts_esdhi_src');
+                    if (sb) { sb.textContent = ''; _sharedNote = ''; }
+                }
                 if (id.indexOf('wts_esdhi_') === 0) _onCalculate();
             };
             root.addEventListener('input', onEdit);
