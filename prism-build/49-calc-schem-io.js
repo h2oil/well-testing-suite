@@ -266,7 +266,7 @@
         txt('Ends', 'at ' + F.depth(D.bot)); if (x.belowHost_ft > 1e-6) txt('End below ' + H.name, F.len(x.belowHost_ft));
         if (_fin(x.toTopPerf_ft)) txt('End ' + (x.toTopPerf_ft < 0 ? 'below' : 'above') + ' the top perforation', F.len(Math.abs(x.toTopPerf_ft)));
         if (fit) txt((_pipeRow(s) || {}).id === fit.rowId ? 'Fit of the pipe' : 'Fit of ' + name(fit.rowId), fit.words);
-        if (fit && x.fit.rowId === fit.rowId && _fin(x.fit.clear_in)) txt('Clearance to the tightest known bore', dia(x.fit.clear_in));
+        if (fit && x.fit.rowId === fit.rowId && _fin(x.fit.clear_in)) txt('Clearance to the tightest known bore', dia(x.fit.clear_in) + (x.fit.upTo ? ' or less' : ''));
         if (x.fit.noOd.length) txt('Fit not checked, no OD entered', (function (n) { return (n.length === 1 ? 'row ' : n.length + ' tools: rows ') + n.slice(0, 6).join(', ') + (n.length > 6 ? ' and ' + (n.length - 6) + ' more' : ''); })(x.fit.noOd.map(function (id) { return S.find(M, id).i + 1; })));      // numbers of the rows of this string: short enough for two columns of a picture
         if (V) {
             vol('Inside the string', V.in_bbl); vol('Between the string and ' + H.name, V.ann_bbl); vol(H.name + ' above the string', V.above_bbl); vol(H.name + ' below the string', V.below_bbl);

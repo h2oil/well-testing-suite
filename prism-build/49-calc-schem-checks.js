@@ -319,6 +319,8 @@
         else if (out.unknown.length || half) out.verdict = 'partial';
         else if (out.lim === null) out.verdict = sb !== null ? 'passes' : null;
         else out.verdict = (out.noDrift || out.clear < FIT_TIGHT_IN - EPS) ? 'close' : 'passes';
+        // the seal bore of a no-go nipple whose no-go bore is not entered is an upper limit of what passes: no larger bore than that is said (6.1)
+        if (/^(?:partial|noSize)$/.test(out.verdict) && out.max && _nogoOpen(out.max.z.r) && (out.lim === null || out.max.v < out.lim - EPS)) { out.lim = out.max.v; out.clear = od === null ? null : out.lim - od; out.by = out.max.z; out.cas = null; out.upTo = true; }
         return out;
     }
     function _byText(P, q) { return q.by ? (q.by.info.pipe && !_hostBore(q.by).noDrift ? 'drift of ' : '') + _text(q.by.r.name, 40) + ', row ' + (q.by.i + 1) : (q.cas ? _text(q.cas.name, 40) : ''); }
@@ -327,7 +329,7 @@
         var F = P.F, h = y.x.host, q = _rowInHost(P, y), inH = _inHost(y), mid = (y.top + y.bot) / 2, od = q.od, shoe = null, perf = null, set = null, pass = null, z, b, v = q.verdict;
         if (inH) { z = _rowAtDepth(h, mid); b = z ? _hostBore(z) : null; if (b) set = { sid: h.s.id, open: false, od_in: b.od, id_in: b.id, drift_in: b.drift }; }
         else { z = _boreAt(P, mid); if (z) { set = { sid: z.sid, open: !!z.open, od_in: z.od, id_in: z.id, drift_in: z.drift }; if (!z.open) shoe = P.D.byString[z.sid].bot; } }
-        if (q.by) { b = _hostBore(q.by); pass = { sid: h.s.id, open: false, od_in: b.od, id_in: b.id, drift_in: b.drift }; }
+        if (q.by) { b = _hostBore(q.by); pass = { sid: h.s.id, open: false, od_in: b.od, id_in: q.upTo ? q.lim : b.id, drift_in: b.drift }; }
         else if (q.cas) pass = { sid: q.cas.sid, open: !!q.cas.open, od_in: q.cas.od, id_in: q.cas.id, drift_in: q.cas.drift };
         _perfsOpen(P.M).forEach(function (p) { if (p.top_ft >= y.bot - EPS && (perf === null || p.top_ft < perf)) perf = p.top_ft; });
         var out = { rowId: y.r.id, sid: y.x.s.id, od_in: od, casing: set, pass: pass, setId_in: q.setId, clearDrift_in: (od !== null && pass && _fin(pass.drift_in)) ? pass.drift_in - od : null,
@@ -343,7 +345,7 @@
         else if (v === 'noSize') out.text = name + ' has no OD entered, so its fit in ' + hn + ' is not checked.';
         else if (v === 'partial') {
             var u = q.unknown, tool = u.every(function (k) { return !k.info.pipe; });
-            out.text = name + ' against ' + hn + ': OD ' + _dia(F, od) + ', ' + (q.lim !== null ? 'tightest known bore ' + _dia(F, q.lim) : 'no bore is known') + '; not checked through ' +
+            out.text = name + ' against ' + hn + ': OD ' + _dia(F, od) + ', ' + (q.lim !== null ? 'tightest known bore ' + _dia(F, q.lim) + (q.upTo ? ' or less' : '') : 'no bore is known') + '; not checked through ' +
                 (u.length ? _plural(u.length, tool ? 'tool' : 'row', tool ? 'tools' : 'rows') + ' without a bore: ' + u.slice(0, 3).map(function (k) { return _text(k.r.name, 40) + ' (row ' + (k.i + 1) + ')'; }).join(', ') + (u.length > 3 ? ' and ' + (u.length - 3) + ' more' : '') : 'the casing below it, which has no bore entered') + '.';
             var ng = u.map(function (k) { return k.r; }).filter(_nogoOpen);
             if (ng.length) out.text += ' ' + _nogoText(F, ng);
@@ -397,6 +399,7 @@
             valves: by.filter(function (z) { return _own(CLOSE_SYMS, _symOf(z)) && !_blocks(z); }).map(id), blocks: by.filter(_blocks).map(id),
             behind: by.filter(function (z) { return _own(BEHIND_SYMS, _symOf(z)); }).map(id), packers: x.rows.filter(function (y) { return y.info.packer && y.info.seals && _inHost(y); }).map(id),
             vol: null, area: null, wtAir_lb: _weights(x.rows).air, on: how === 'wellhead' ? 'wellhead' : h.s.id };
+        if (worst && worst.q.upTo) out.fit.upTo = true;      // lim_in and clear_in are upper limits: a no-go bore is not entered
         // R-VOL: intervals cut at every pipe-size change of both strings; a size that is missing leaves the volumes out
         var hs = _sizes(h), xs = _sizes(x), ok = !!T && !!over, v = { in_bbl: 0, ann_bbl: 0, above_bbl: 0, below_bbl: 0, liquid_bbl: 0, metal_bbl: 0, host_bbl: 0, tail_bbl: 0, closed_bbl: 0 }, len = {}, main = null;
         if (!ok || hs.some(function (g) { return g.id === null; }) || xs.some(function (g) { return g.od === null || g.id === null; })) return out;

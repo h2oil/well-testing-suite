@@ -250,6 +250,11 @@ module.exports = [
       assert.strictEqual(plain(S.fitAt(well('nogo', { id_in: 2.6 }), v.rows[v.rows.length - 2].id)).verdict, 'passes'); assert.strictEqual(plain(S.fitAt(well('nipple'), v.rows[v.rows.length - 2].id)).verdict, 'passes', 'a nipple without a no-go: its seal bore is its bore, as in 6.0');
       // the seal bore stays the upper limit
       x = plain(S.fitAt(well('nogo', { sealBore_in: 1.9 }), v.rows[v.rows.length - 2].id)); assert.strictEqual(x.verdict, 'tooWide'); assert.ok(/against its seal bore of 1\.9/.test(x.text), x.text);
+      // review of 6.1, C60B-2: the clearance is never more than the seal bore leaves. By hand: 2.313 - 1.9 = 0.413 in (the drift of the tubing would say 2.867 - 1.9 = 0.967)
+      const bare = (M) => { const q = M.strings.filter((s) => s.id === V)[0], p = q.rows.filter((r) => r.kind === 'tubing')[0]; p.len_ft = 7590 - q.top_ft; q.rows = [p]; return M; }, low = bare(well('nogo', { sealBore_in: 2.313 }, 1.9)), ref = bare(well('nipple', { sealBore_in: 2.313 }, 1.9)), fi = plain(S.innerOf(low, V).fit), fr = plain(S.innerOf(ref, V).fit), ft = plain(S.fitAt(low, fi.rowId));
+      assert.ok(Math.abs(fi.lim_in - 2.313) < 1e-9 && Math.abs(fi.clear_in - 0.413) < 1e-9 && fi.upTo === true && fi.hostRowId === nip && fi.verdict === 'partial', JSON.stringify(fi)); assert.ok(!('upTo' in fr) && Math.abs(fr.clear_in - 0.413) < 1e-9, JSON.stringify(fr));
+      assert.ok(/tightest known bore 2\.313 in or less;/.test(ft.text) && Math.abs(ft.clearId_in - 0.413) < 1e-9 && ft.unknown.includes(nip), ft.text);
+      const io = B.load({ files: B.FILES.concat(['40-calc-zip.js', '49-calc-schem-io.js', '49-calc-xlsx.js'].filter((f) => !B.FILES.includes(f))).sort() }), rw = plain(io.win.WTS_schem_io.innerRows(low, V, null, {})).rows.find((r) => /^Clearance/.test(r.k)); assert.strictEqual(rw.t, '0.413 in or less');
       // the smallest bore of the well
       const m0 = plain(S.stats(well('nipple', { sealBore_in: 1.5 }))).minId, m1 = plain(S.stats(well('nogo', { sealBore_in: 1.5 }))).minId, m2 = plain(S.stats(well('nogo', { sealBore_in: 1.5, id_in: 1.4 }))).minId;
       assert.deepStrictEqual(m0, { in: 1.5, rowId: nip }); assert.deepStrictEqual(m1, { in: 1.5, rowId: nip, nogo_in: 1.5 }, 'the seal bore is the upper limit of the smallest bore'); assert.deepStrictEqual(m2, { in: 1.4, rowId: nip });
