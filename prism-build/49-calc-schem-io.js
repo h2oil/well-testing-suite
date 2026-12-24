@@ -216,11 +216,11 @@
     function _sized(l) { return _fin(l.od_in) || _fin(l.id_in) || _fin(l.set_psi); }
     function injected(M) { return _arr(M && M.strings).some(_inj) || _arr(M && M.lines).some(_sized); }
     function smallestId(M, ctx, F) {
-        var S = _S(), out = { t: '', t2: '', note: '', v: null, v2: null, lessThan: false };
+        var S = _S(), out = { t: '', t2: '', note: '', v: null, v2: null };
         function read(X) { return (_try(function () { return S.stats(X, ctx); }, {}) || {}).minId || {}; }
         function words(m) { return _fin(m.in) ? F.dia(m.in) + (_fin(m.nogo_in) ? ' or less' : '') : ''; }
         var a = read(M), b = _arr(M.strings).some(_inj) ? read(Object.assign({}, M, { strings: M.strings.filter(function (s) { return !_inj(s); }) })) : null, no = _fin(a.nogo_in) ? a.nogo_in : (b && _fin(b.nogo_in) ? b.nogo_in : null);
-        out.t = words(a); out.v = _fin(a.in) ? a.in : null; out.lessThan = _fin(a.nogo_in);
+        out.t = words(a); out.v = _fin(a.in) ? a.in : null;
         if (b) { out.t2 = words(b); out.v2 = _fin(b.in) ? b.in : null; }
         if (no !== null && typeof S.nogoText === 'function') out.note = S.nogoText(no, F);
         return out;
@@ -354,7 +354,7 @@
         if (_fin(st.wtAir_lb) && st.wtAir_lb > 0) { kv('Weight of the inner strings in air (screening)', F.dv(st.wtAir_lb, 'mass'), 0, F.lab('mass', 'lb')); if (lo.wt) kv('Rows left out of that weight (no weight entered)', lo.wt, 0); }
         if (_fin(st.capTbg_bbl)) { kv((nested ? 'Volume of the tubing bore' : 'Volume of the inner strings') + ' (screening)', F.dv(st.capTbg_bbl, 'volume'), 2, F.lab('volume', 'bbl')); if (lo.id) kv('Rows left out of that volume (no inside diameter entered)', lo.id, 0); }
         if (_fin(st.capAnn_bbl)) { kv('Annulus volume ' + (st.fit && st.fit.rowId ? 'above the packer' : 'down to the string bottom') + ' (screening)', F.dv(st.capAnn_bbl, 'volume'), 2, F.lab('volume', 'bbl')); if (lo.noOd) kv('Rows without an OD, counted as pipe there', lo.noOd, 0); }
-        if (st.minId && _fin(st.minId.in)) { var sm = smallestId(M, ctx, F); kv('Smallest entered ID' + (sm.lessThan ? ' (the bore can be less)' : ''), F.dv(st.minId.in, 'lengthSmall'), F.metric() ? 1 : 3, F.lab('lengthSmall', 'in')); if (sm.v2 !== null) kv('Smallest entered ID without the injection string', F.dv(sm.v2, 'lengthSmall'), F.metric() ? 1 : 3, F.lab('lengthSmall', 'in')); if (sm.note) info.push([sm.note]); if (lo.noId) kv('Rows without an ID, not in that comparison', lo.noId, 0); }
+        if (st.minId && _fin(st.minId.in)) { var sm = smallestId(M, ctx, F); kv('Smallest entered ID', F.dv(st.minId.in, 'lengthSmall'), F.metric() ? 1 : 3, F.lab('lengthSmall', 'in')); if (sm.v2 !== null) kv('Smallest entered ID without the injection string', F.dv(sm.v2, 'lengthSmall'), F.metric() ? 1 : 3, F.lab('lengthSmall', 'in')); if (sm.note) info.push([sm.note]); if (lo.noId) kv('Rows without an ID, not in that comparison', lo.noId, 0); }
         if (nested) M.strings.forEach(function (s) {
             var t = s.in ? innerRows(M, s.id, ctx, { fmt: F }) : null;
             if (!t) return;
