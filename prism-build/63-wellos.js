@@ -92,6 +92,7 @@ function orificeExt() { var X = G.WTS_wellosExt && G.WTS_wellosExt.orifice; retu
 // schematic); a device preference, never in project files
 var P2D_KEY = 'wtspref_wos_2d';
 function readP2d() { try { return (G.localStorage && G.localStorage.getItem(P2D_KEY)) === 'generic' ? 'generic' : 'spread'; } catch (e) { return 'spread'; } }
+function histForm() { var H = G.WTS_historian; try { return !!(H && typeof H.logsForm === 'function' && H.logsForm()); } catch (e) { return false; } }   // the historian's "Log form data" tick
 function writeP2d(v) { try { M.lsWrite(P2D_KEY, v); } catch (e) {} }
 function writeUi(u) { try { if (G.localStorage) (typeof WTS_lsSet === 'function' ? WTS_lsSet(UI_KEY, JSON.stringify(u), { raw: true }) : G.localStorage.setItem(UI_KEY, JSON.stringify(u))); } catch (e) {} }   /* ls-raw: fallback */
 
@@ -242,7 +243,7 @@ function pageHtml(u) {
         '<div class="wos-stage" style="margin-top:8px"><canvas id="wos_lv" class="wos-cv" width="1200" height="230"></canvas></div>' +
         '<div class="card" style="margin-top:12px"><div class="card-title">Trends</div>' +
         '<div class="mb-bar" style="display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin-bottom:8px">' + WINDOWS.map(function (w) { return '<button class="btn btn-secondary wos-btn' + (u.win === w[0] ? ' wos-on' : '') + '" data-act="win" data-win="' + w[0] + '"' + (u.win === w[0] ? ' style="border-color:var(--accent);color:var(--accent)"' : '') + '>' + w[1] + '</button>'; }).join('') + '</div>' +
-        '<div class="wos-tsel">' + trendSel + '</div>' +
+        '<div class="wos-tsel rp-skip">' + trendSel + '</div>' +
         '<div class="chart-wrap"><canvas id="wos_trend" width="1100" height="300"></canvas></div></div>' +
         '</div><div>' +
         '<div class="card" id="wos_alcard"><div class="card-title">Alarms <span id="wos_alcount" style="float:right;font-weight:600"></span></div>' +
@@ -432,10 +433,14 @@ function createController(root) {
         });
         Object.keys(formPrev).forEach(function (id) { if (!seen[id]) formAlarms.update('sim:' + id, null, { t: t }); });
         formPrev = seen;
-        var batch = [];
-        // tag = the variable key (kept for historian continuity); desc = what it is (e.g. pump_running = LCV-201 open)
-        M.VARS.forEach(function (V) { var x = fv[V.key]; if (x == null) return; batch.push({ tag: V.key, device: 'form', t: t, v: x, q: 'good', raw: null, unit: unitLabel(V), desc: V.label + ' — Mini WellOS form data' }); });
-        M.publishSamples(batch);
+        // the historian holds the well's own data: these simulator values go into it only while "Log form data" is ticked on its page
+        // (they were written every second whatever the tick said); the trends of this page run on formHist and do not need it
+        if (histForm()) {
+            var batch = [];
+            // tag = the variable key (kept for historian continuity); desc = what it is (e.g. pump_running = LCV-201 open)
+            M.VARS.forEach(function (V) { var x = fv[V.key]; if (x == null) return; batch.push({ tag: V.key, device: 'form', t: t, v: x, q: 'good', raw: null, unit: unitLabel(V), desc: V.label + ' — Mini WellOS form data' }); });
+            M.publishSamples(batch);
+        }
         if (logger.on) logRow();
         formTotals(fv);
     }
@@ -591,7 +596,7 @@ function createController(root) {
     function renderHist() {
         var b = q('#wos_hist_body'); if (!b) return;
         var has = typeof document !== 'undefined' && document.querySelector('.nav-btn[data-p="historian"]');
-        b.innerHTML = has ? '<div style="font-size:12px;color:var(--text2)">Every polled tag (and the form values in Form data mode) is recorded by the historian.</div><div class="btn-row"><button class="btn btn-secondary wos-btn" data-act="goto" data-p="historian">Open Historian</button></div>' :
+        b.innerHTML = has ? '<div style="font-size:12px;color:var(--text2)">Every polled Modbus tag is recorded by the historian; the form values only while “Log form data” is ticked on its page.</div><div class="btn-row"><button class="btn btn-secondary wos-btn" data-act="goto" data-p="historian">Open Historian</button></div>' :
             '<div style="font-size:12px;color:var(--text2)" data-historian-placeholder="1">Historian — long-term storage with trend and table views of every logged tag will appear here. Samples are already published on each poll (<code>WTS_historian.record()</code> and the <code>wts:modbus-samples</code> event); per-tag logging, log deadband and minimum interval are set on the Modbus page.</div>';
     }
 

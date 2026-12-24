@@ -115,7 +115,8 @@ module.exports = [
     wp: WP, opts: OPTS,
     async run(app, assert) {
       const W = app.win, recs = [], evs = [];
-      W.WTS_historian = { record: (b) => recs.push(b) };
+      // fault fix after 6.1.1: form values are published only while the historian's "Log form data" is ticked
+      W.WTS_historian = { record: (b) => recs.push(b), logsForm: () => true };
       app.document.addEventListener('wts:modbus-samples', (e) => evs.push(e.detail));
       const M = await demo(app);
       app.click(navBtn(app, 'wellos'));

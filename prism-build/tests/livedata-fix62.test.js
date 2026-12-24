@@ -8,6 +8,9 @@
 //        as before; a change of the data source never leaves the picture of the other one
 //   LX4  a tile in alarm takes the alarm state (HI / LO / HIHI / LOLO / FLAT) on the page, in the Spread view, on the chips, in 3D and in
 //        the Viewer alike; bad stays bad; without an alarm the markup is as before
+//   LX5  the Spread view tiles take the alarm of their tag, the gauge tank tiles that of the level tag of their compartment
+//   LX6  Form data goes into the historian only while "Log form data" is ticked; the page trends need no historian; Modbus tags always go
+//   LX7  the Historian Notes name both averages; the Mini WellOS report leaves the trend check boxes out
 'use strict';
 
 const WP = 'LX62';
@@ -185,6 +188,51 @@ module.exports = [
       deq(assert, of(/^WHP/), ['WHP HI', 'kpi q-good al-hi'], 'WHP'); deq(assert, of(/^Gauge tank A/), ['Gauge tank A HIHI', 'kpi q-good al-hihi'], 'compartment A');
       assert.ok(!/al-/.test(of(/^Gauge tank B/)[1]) && !/al-/.test(of(/^Surge tank P/)[1]), 'the others are not in alarm');
       app.hook.nav('home'); app.flush(5000); assert.strictEqual(app.pendingTimers(), 0); assert.strictEqual(app.consoleErrors().length, 0);
+    },
+  },
+  {
+    name: 'LX6 Mini WellOS form data reaches the historian only while "Log form data" is ticked; Modbus samples always; the trends need no historian',
+    wp: WP, timeoutMs: 120000, opts: { console: 'capture' },
+    async run(app, assert) {
+      app.storage.setItem('wts_historian_settings', JSON.stringify({ engine: 'memory' }));
+      const W = app.win, H = W.WTS_historian, x = setup(app);
+      const rows = async (re) => { await H.flush(); return (await H.listTags()).filter((t) => re.test(t.tag) && t.count > 0); };
+      const FORM = /^(whp|sep_p|gas_rate|oil_rate|surge_lvl_a)$/;
+      const c = wellos(app, { source: 'form', view: '2d', plainSeen: true });
+      await pump(app, 10);
+      assert.strictEqual(H.logsForm(), false, 'the tick is off by default');
+      await H.flush(); deq(assert, (await H.listTags()).filter((t) => t.count > 0).map((t) => t.tag), [], 'nothing recorded in Form data');
+      assert.ok(c.series('whp', 0).v.length >= 8, 'the trend of the page has its samples: ' + c.series('whp', 0).v.length);
+      H.logForm(true); await pump(app, 5);
+      const on = await rows(FORM); assert.strictEqual(on.length, 5, 'ticked: recorded'); const n1 = on.find((t) => t.tag === 'whp');
+      H.logForm(false); await pump(app, 5);
+      const off = (await rows(FORM)).find((t) => t.tag === 'whp');
+      assert.ok(n1.count >= 4 && n1.count <= 7, 'about one row a second while ticked: ' + n1.count); assert.strictEqual(off.count, n1.count, 'unticked again: no new row, the recorded rows stay');
+      // Modbus data is the well's own data: recorded whatever the tick says
+      c.setSource('modbus'); await pump(app, 4); assert.strictEqual((await rows(/^WHP$/)).length, 1, 'the Modbus tag is recorded');
+      assert.match(app.el('wos_hist_body').textContent, /the form values only while “Log form data” is ticked/);
+      app.hook.nav('home'); app.flush(5000); assert.strictEqual(app.pendingTimers(), 0); assert.strictEqual(app.consoleErrors().length, 0); void x;
+    },
+  },
+  {
+    name: 'LX7 Historian Notes name both averages; the Mini WellOS report has no trend check boxes among its inputs',
+    wp: WP, timeoutMs: 120000, opts: { console: 'capture' },
+    async run(app, assert) {
+      app.storage.setItem('wts_historian_settings', JSON.stringify({ engine: 'memory' }));
+      const W = app.win;
+      app.hook.nav('historian'); app.flush(50);
+      const nt = app.el('hist_root').textContent;
+      assert.match(nt, /The average is the time-weighted mean \(a value counts until the next one, for 1 h at most\) or the sample mean, as chosen under Values; Auto takes the time-weighted mean, and the sample mean above 20,000 rows per tag\./);
+      assert.ok(!/not time-weighted/.test(nt)); assert.strictEqual(W.WTS_historian.TWA_HOLD_MS, 3600000, 'the 1 h of the text');
+      const r = W.WTS_liveSpread.apply({ mode: 'new', transport: 'sim' }); assert.ok(r.ok);
+      for (const view of ['2d', 'spread']) {
+        wellos(app, { source: 'modbus', view, spreadSeen: true }); await pump(app, 3);
+        const J = JSON.stringify(W.WTS_reportModel.page());
+        assert.strictEqual((J.match(/"(Yes|No)"/g) || []).length, 0, view + ': no Yes / No row of the trend check boxes');
+        assert.ok(/WHP|Wellhead pressure/.test(J), view + ': the readings are in the report');
+        app.hook.nav('home'); app.flush(500);
+      }
+      app.flush(5000); assert.strictEqual(app.pendingTimers(), 0); assert.strictEqual(app.consoleErrors().length, 0);
     },
   },
 ];

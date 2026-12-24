@@ -36,6 +36,7 @@
 //   listTags() stats() exportCSV(o) exportXLSX(o) exportDb(o) importFile(file, o)
 //   purge({before, tags}) setRetention({days, maxRows, downsampleAfterDays})
 //   flush() ready() engine() status() switchEngine(name)
+//   logForm(on) logsForm() — the "Log form data" tick: form and simulator values are recorded only while it is on
 // Inputs also accepted as document event 'wts:modbus-samples' (detail = batch).
 // Tag metadata from window.WTS_modbus.getTags() when present.
 // Fires document event 'wts:historian-updated' after every write.
@@ -2716,7 +2717,8 @@ function pageHtml() {
         '<div class="hist-row rp-skip"><button type="button" class="btn btn-secondary btn-sm" id="hist_modbus_btn2" style="display:none">Configure tags and polling on the Modbus page &#8594;</button></div></div></div>' +
 
         '<div class="hist-notes"><b>Notes</b> Times are stored in UTC and shown in local time. Bucket average, minimum, maximum and last use the good samples; ' +
-        'a bucket with only stale samples uses those and is marked stale; with neither it is a gap. Averages are sample means, not time-weighted. ' +
+        'a bucket with only stale samples uses those and is marked stale; with neither it is a gap. The average is the time-weighted mean (a value counts until the next one, for 1 h at most) or the sample mean, as chosen under Values; ' +
+        'Auto takes the time-weighted mean, and the sample mean above ' + TWA_AUTO_MAX.toLocaleString('en-US') + ' rows per tag. Mini WellOS form data is recorded only while “Log form data” is ticked. ' +
         'Raw samples older than the downsample age become 1-minute rollups; data older than the retention age is deleted (checked after a write, at most every 10 min). ' +
         'Browsers may clear site data when storage is short: request persistent storage and export backups.</div>' +
         '</div>';
@@ -3467,7 +3469,7 @@ var API = {
     switchEngine: switchEngine,
     persist: function () { return persistNow(); },
     demo: { start: demoStart, stop: demoStop, history: demoHistory, running: function () { return DEMOLIVE.timer !== null; } },
-    logForm: setFormLogging,
+    logForm: setFormLogging, logsForm: function () { return FORM.on; },       // the "Log form data" tick (Mini WellOS form values follow it too)
     util: { aggregate: aggArrays, twa: twaBuckets, laneKey: laneKey, mergePartials: mergePartials, lttb: lttbIdx, decimate: decimate, niceBucket: niceBucket, parseDelimited: parseDelimited,
         rowsToImport: rowsToImport, parseTime: parseTime, csvLine: csvLine, qCode: qCode, normSample: normSample, formSamples: formSamples, demoBatch: demoBatch, lcg: lcg,
         dispSeries: dispSeries, unitConv: unitConv, modbusTagMap: modbusTagMap },

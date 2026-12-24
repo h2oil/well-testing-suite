@@ -326,9 +326,10 @@ module.exports = [
         a.hook.nav('wellos'); a.flush(1200);
         // 5.6.6: the Notes sentence on tank gas in Modbus data was rewritten (the surge tank orifice now fills it) — compared
         // without that one clause, from "tank gas = " to "; total GOR"
-        // fault fixes after 6.1.1: the Notes sentence on the 3D / 2D views in Modbus data was rewritten (linked readings only) — compared
-        // without that sentence
-        const out = { form: a.el('wos_root').innerHTML.replace(/<label data-live-only="[a-z_]+" hidden>.*?<\/label>/g, '').replace(/tank gas = .*?; total GOR/, 'tank gas = …; total GOR').replace(/In Modbus (mode|data) the 3D and 2D views .*?\. GOR/, 'GOR'), lv: a.canvasTexts('wos_lv').join('|') };
+        // fault fixes after 6.1.1: the Notes sentence on the 3D / 2D views in Modbus data (linked readings only) and the Historian card
+        // sentence (form values only while "Log form data" is ticked) were rewritten, the trend check boxes stay out of the page report
+        // (class rp-skip) — compared without these three
+        const out = { form: a.el('wos_root').innerHTML.replace(/<label data-live-only="[a-z_]+" hidden>.*?<\/label>/g, '').replace(/tank gas = .*?; total GOR/, 'tank gas = …; total GOR').replace(/In Modbus (mode|data) the 3D and 2D views .*?\. GOR/, 'GOR').replace(/Every polled (tag|Modbus tag) .*?<\/div>/, '</div>').replace('class="wos-tsel rp-skip"', 'class="wos-tsel"'), lv: a.canvasTexts('wos_lv').join('|') };
         const c = M.wellos.controller(); c.setSource('modbus');
         await pump(a, 3);
         // 5.6.3: the full-screen Viewer button (Modbus data with configured tags) is new — compared without it

@@ -450,7 +450,7 @@ function mount(root, ctl) {
     var al = root.querySelector('#wos_alcard');
     if (al && al.parentNode) { var w = document.createElement('div'); w.id = 'wos_spwrap'; w.style.display = 'none'; w.innerHTML = cardHtml(); al.parentNode.insertBefore(w, al); }
     var ts = root.querySelector('.wos-tsel');
-    if (ts && ts.parentNode) { var d = document.createElement('div'); d.className = 'wos-tsel'; d.id = 'wos_sptsel'; d.style.display = 'none'; var u = ctl && ctl.ui ? ctl.ui() : {}; d.innerHTML = tsel(u.sptrend || defaultTrend()); ts.parentNode.insertBefore(d, ts.nextSibling); }
+    if (ts && ts.parentNode) { var d = document.createElement('div'); d.className = 'wos-tsel rp-skip'; d.id = 'wos_sptsel'; d.style.display = 'none'; var u = ctl && ctl.ui ? ctl.ui() : {}; d.innerHTML = tsel(u.sptrend || defaultTrend()); ts.parentNode.insertBefore(d, ts.nextSibling); }
     var U = G.WTS_units; if (U && typeof U.tagInput === 'function') IDS.forEach(function (id) { try { U.tagInput(id, CATS[id]); } catch (e) {} });
     lastRes = '';
 }
