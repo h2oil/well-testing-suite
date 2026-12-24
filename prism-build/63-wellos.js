@@ -750,7 +750,8 @@ function createController(root) {
         pipe(bx[0] + 18, bx[1] - 20, by, F.xfer, 'Liquid');
         // wellhead, ESD valve, choke, heater, separator, flare stack; surge and gauge tank
         var x = tx[0]; poly([[x, cy - 35], [x, cy + 22]], null, EDGE, 2); box(x - 14, cy - 4, 28, 8); box(x - 11, cy - 22, 22, 7);
-        var eo = g('esd_open'), tr = g('esd_tripped') > 0, ec = tr ? RED : eo == null ? GREY : eo > 0 ? OK : RED;
+        function old(k) { return R[k] && R[k].q === 'stale' ? ' (stale)' : ''; }
+        var eo = g('esd_open'), tr = g('esd_tripped') > 0, eOld = old(tr ? 'esd_tripped' : 'esd_open'), ec = tr ? RED : eo == null ? GREY : eOld ? AMBER : eo > 0 ? OK : RED;
         x = tx[1]; ctx.beginPath(); ctx.arc(x, cy, 12, 0, 2 * Math.PI); ctx.fillStyle = ec; ctx.fill(); ctx.strokeStyle = EDGE; ctx.lineWidth = 1.5; ctx.stroke(); poly([[x, cy - 12], [x, cy - 22]], null, EDGE); box(x - 9, cy - 32, 18, 10);
         x = tx[2]; poly([[x - 16, cy - 14], [x, cy], [x - 16, cy + 14]], GREY, EDGE); poly([[x + 16, cy - 14], [x, cy], [x + 16, cy + 14]], GREY, EDGE);
         x = tx[3]; box(x - 24, cy - 18, 48, 36);
@@ -766,8 +767,8 @@ function createController(root) {
         [['Surge Tank', 'surge_p', 'surge_t'], ['Gauge Tank', '', '']].forEach(function (n, j) {
             txt(n[0], bx[j], by + 38, '#8b949e'); reading(n[1], bx[j], by + 52, '#f0883e', true); reading(n[2], bx[j], by + 65, '#58a6ff');
         });
-        txt(tr ? 'TRIPPED' : eo == null ? '—' : eo > 0 ? 'OPEN' : 'SHUT', tx[1], cy - 35, ec, 'bold 9px sans-serif');
-        var cb = g('choke_bean'); txt(cb == null ? '—' : Math.round(cb) + '/64"', tx[2], cy + 78, cb == null ? GREY : '#8b949e', '9px sans-serif');
+        txt((tr ? 'TRIPPED' : M.boolText('esd_open', eo)) + eOld, tx[1], cy - 35, ec, 'bold 9px sans-serif');
+        var cb = g('choke_bean'); txt(cb == null ? '—' : Math.round(cb) + '/64"' + old('choke_bean'), tx[2], cy + 78, cb == null ? GREY : old('choke_bean') ? AMBER : '#8b949e', '9px sans-serif');
         if (g('heater_bypass') > 0) txt('BYPASSED', tx[3], cy - 34, RED, 'bold 9px sans-serif');
         ctx.textAlign = 'left';
         txt('Well Test Flow Diagram', 20, 22, '#e6edf3', 'bold 13px sans-serif');

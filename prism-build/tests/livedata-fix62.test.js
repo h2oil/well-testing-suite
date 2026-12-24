@@ -135,6 +135,10 @@ module.exports = [
       assert.ok(!/ft\/s|Critical|Sub-critical|MMBtu|ΔP|SCH|HYDRATE/.test(t), 'nothing of the simulator: ' + t);
       const reads = one.filter((s) => /\d/.test(s) && !/^(Flows|T-)/.test(s));
       deq(assert, Array.from(new Set(reads)).sort(), ['150.0 psig', '180.0 psig', '24/64"', '849.0 psig', '95.0 °F'], 'these numbers and no other');
+      // polls stop: every reading and state says stale, and no line is drawn as flowing
+      M.setPaused(true); await pump(app, 6); n0 = len(); app.flush(1300); t = from('wts_cv', n0);
+      ['849.0 psig (stale)', '180.0 psig (stale)', '24/64" (stale)', 'OPEN (stale)'].forEach((s) => assert.ok(t.indexOf(s) >= 0, 'stale: ' + s + ' in ' + t.slice(-45).join('|')));
+      M.setPaused(false); await pump(app, 2);
       // Metric: the same readings converted
       app.win.WTS_units.setSystem('metric'); n0 = len(); app.flush(1300); t = from('wts_cv', n0).join('|');
       assert.ok(/5854 kPa/.test(t) && /35\.0 °C/.test(t), 'metric: ' + t.slice(0, 300)); app.win.WTS_units.setSystem('imperial');
@@ -149,7 +153,6 @@ module.exports = [
       const ops = app.canvasLog('wts_cv'); assert.strictEqual(ops[ops.length - 1].op, 'clearRect', 'cleared');
       assert.match(app.el('wos_root').textContent, /the 3D and 2D views show the linked readings only: anything not linked reads — and is drawn grey and still/);
       app.hook.nav('home'); app.flush(5000); assert.strictEqual(app.pendingTimers(), 0); assert.strictEqual(app.consoleErrors().length, 0);
-      void M;
     },
   },
   {
