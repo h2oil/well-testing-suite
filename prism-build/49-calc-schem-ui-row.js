@@ -132,6 +132,8 @@
         if (_fin(x.aboveTopPerf_ft)) where.push(F.len(x.aboveTopPerf_ft) + ' above the next perforations');
         return h + (where.length ? '<p class="wsb-r-n">' + esc(where.join(', ').replace(/^./, function (z) { return z.toUpperCase(); })) + '.</p>' : '');
     }
+    // coiled tubing inside the tubing: the way to its hanging-load check (release 6.1), only when that check is loaded
+    function _loadsHtml(I) { var s = I.s; return s.in && !s.inject && s.pipe && s.pipe.kind === 'ct' && G.WTS_ctpipe && G.WTS_calcRegistry && G.WTS_calcRegistry.integrity && typeof G.WTS_nav === 'function' ? '<div class="wsb-btns">' + _btn('Check its loads', 'rowloads', { aria: 'Check the loads of ' + s.name + ' on Casing & Integrity' }) + '</div>' : ''; }
     function _moveHtml(a, I) {
         var F = a.fmt;
         if (_isPipe(a, I.f.obj.kind)) return '<p class="wsb-hint">A run of pipe fills the space between other rows, so it is not moved to a depth: change its length, or move the rows around it.</p>';
@@ -204,7 +206,7 @@
     }
 
     function _rowHtml(a, I) {
-        return _sec('head', _headHtml(a, I)) + _sec('acts', _actsHtml(a, I.ids, I.s)) + _sec('main', _mainHtml(a, I)) + _sec('size', _sizeHtml(a, I)) + _sec('fit', _fitHtml(a, I)) + _sec('move', _moveHtml(a, I)) +
+        return _sec('head', _headHtml(a, I)) + _sec('acts', _actsHtml(a, I.ids, I.s)) + _sec('main', _mainHtml(a, I)) + _sec('size', _sizeHtml(a, I)) + _sec('fit', _fitHtml(a, I) + _loadsHtml(I)) + _sec('move', _moveHtml(a, I)) +
             _sec('make', _makeHtml(a, I)) + _sec('label', _labelHtml(a, I)) + _sec('lines', _linesHtml(a, I)) + _sec('joints', _jointsHtml(a, I));
     }
     function _manyHtml(a, I) {
@@ -520,6 +522,7 @@
             var P = { kind: row.kind }; ['od_in', 'id_in', 'wt_ppf', 'jt_ft', 'grade', 'conn'].forEach(function (k) { P[k] = row[k] == null ? null : row[k]; });
             var up = S.op.updateString(M, sid, { pipe: P }, o); a.commit(up.ok ? { ok: true, M: up.M, sel: ids, notes: up.notes } : up, 'Set the pipe of ' + I.s.name);
         }
+        else if (name === 'rowloads') G.WTS_nav('integrity');
         else if (name === 'rowline') { if (L) { L.openPane(a, 'line'); } }
         else if (name === 'rowjclear') { var c = S.op.updateRow(M, sid, row.id, { lens_ft: null }, o); a.commit(c, 'Forget the measured joints of ' + row.name); }
         else if (name === 'rowjoints') _joints(a, el, I);

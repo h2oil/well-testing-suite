@@ -70,7 +70,7 @@ module.exports = [
     p.api().setSid(T); act(app, 'chstr'); act(app, 'rmstr2', null, D); act(app, 'rmboth'); assert.ok(!str(app, 'Tubing') && !str(app, 'Siphon')); p.undo(); assert.ok(str(app, 'Tubing') && str(app, 'Siphon').in === T, 'one undo step');
     // coiled tubing: a job, bare pipe from the wellhead, typed sizes in any unit
     act(app, 'rmstr'); act(app, 'cutno'); p.api().setSid(str(app, 'Siphon').id); act(app, 'rmstr'); act(app, 'addstr', 'inner'); pick(app, 'what', 'ct');
-    assert.deepStrictEqual([val(app, 'size'), val(app, 'hang'), val(app, 'eq')], ['other', 'wellhead', 'bare']); type(app, 'dia', '50 mm'); type(app, 'idi', '40 mm'); type(app, 'bot', '2100 m'); act(app, 'addgo', null, D);
+    assert.deepStrictEqual([val(app, 'size'), val(app, 'hang'), val(app, 'eq')], [app.win.WTS_ctpipe ? 'ctp' : 'other', 'wellhead', 'bare']); pick(app, 'size', 'other'); type(app, 'dia', '50 mm'); type(app, 'idi', '40 mm'); type(app, 'bot', '2100 m'); act(app, 'addgo', null, D);
     const c = str(app, 'Coiled tubing'); assert.ok(c, msg(app)); assert.deepStrictEqual([c.kind, c.pipe.kind, c.rows.length], ['work', 'ct', 1]); near(assert, c.pipe.od_in, 50 / 25.4, 1e-9, 'OD'); near(assert, c.pipe.id_in, 40 / 25.4, 1e-9, 'ID'); near(assert, dep(app, c.id).bot, 2100 / 0.3048, 1e-6, 'end');
   } },
   { name: 'ING2 what the form refuses, with its reason; nothing is changed', wp: WP, run(app, assert) {

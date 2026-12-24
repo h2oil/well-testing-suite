@@ -8,6 +8,7 @@
 //   JS5  the form: sizes of Chemical Injection, typed sizes, the valve setting, refusals, units; the change form; without the engine flag as in 6.0
 //   JS6  the size and the valve setting of a strapped line (item 2.3): the three places that edit one, their texts, a line on a string that hangs below the
 //        wellhead, both unit systems, the report
+//   JS7  the coiled tubing lists of the add-string form (item 2.5) and the way to the load check, with a double of WTS_ctpipe; without it the form of 6.0
 'use strict';
 
 const fs = require('fs'), path = require('path');
@@ -129,5 +130,21 @@ module.exports = [
     assert.ok(/6,635\.00 ft long, from 330\.00 ft, where Velocity string hangs; the part above is not counted; it ends at 6,965\.00 ft/.test(vt()), vt()); assert.strictEqual(S.linePath(H, H.lines[H.lines.length - 1].id).hung, true); assert.ok(!('hung' in S.linePath(H, H.lines[0].id)), 'a line on the tubing has no such key'); assert.strictEqual(plain(S.injection(H))[0].runWhy, 'hung');
     // an engine without the flag shows none of the fields
     S.INJECT = undefined; P(app).api().close(); sec(); assert.ok(!find('nl.od_in', W)); S.INJECT = 1;
+  } },
+  { name: 'JS7 coiled tubing by OD and wall: ID and weight are worked out; what cannot be is refused; the load check is one press away', wp: WP, run(app, assert) {
+    // the contract of docs/V61-PLAN.md 3.6, written here so that this test does not depend on the file of the other lane
+    const real = app.win.WTS_ctpipe, DBL = { ODS: [1, 1.25, 1.5, 1.75, 2, 2.375, 2.625, 2.875, 3.25, 3.5], WALLS: [0.080, 0.109, 0.134, 0.156, 0.250], props: (od, t) => (od - 2 * t > 0.8 ? { ok: true, id_in: od - 2 * t, wt_ppf: 0.2833 * 12 * Math.PI * t * (od - t) } : { ok: false, code: 'BAD_WALL' }) };
+    app.win.WTS_ctpipe = undefined; open(app, app.win.WTS_schem_lib.SAMPLES.a1.build()); const p = P(app), hint = () => qa(app, D + '.wsb-hint').map((e) => e.textContent).join(' ');
+    act(app, 'addstr', 'inner'); pick(app, 'what', 'ct'); assert.strictEqual(val(app, 'size'), 'other'); assert.ok(!q(app, D + '[data-k="cod"]') && /Coiled tubing sizes are not listed/.test(hint())); p.api().close();
+    app.win.WTS_ctpipe = DBL; act(app, 'addstr', 'inner'); assert.ok(!qa(app, D + '[data-k="size"] option').some((o) => o.value === 'ctp')); pick(app, 'what', 'ct'); assert.strictEqual(val(app, 'size'), 'ctp'); assert.ok(!q(app, D + '[data-k="dia"]') && /certificate/.test(hint()) && !/not listed/.test(hint()));
+    assert.deepStrictEqual(qa(app, D + '[data-k="cod"] option').map((o) => o.value), ['', '1', '1.25', '1.5', '1.75', '2', '2.375', '2.625'], 'only what passes 2.867 in');
+    type(app, 'bot', '7000'); const before = JSON.stringify(p.model()); act(app, 'addgo', null, D); assert.ok(/Pick the OD/.test(msg(app))); pick(app, 'cod', '1'); act(app, 'addgo', null, D); assert.ok(/Pick the wall/.test(msg(app))); pick(app, 'cwl', '0.25'); act(app, 'addgo', null, D); assert.ok(/does not go with that OD/.test(msg(app))); assert.strictEqual(JSON.stringify(p.model()), before);
+    pick(app, 'cod', '1.75'); pick(app, 'cwl', '0.134'); assert.ok(/ID 1\.482 in, 2\.31 lb\/ft \(worked out from OD and wall\)/.test(live(app)), live(app)); act(app, 'addgo', null, D);
+    const s = plain(str(app, 'Coiled tubing')); assert.ok(s, msg(app)); assert.deepStrictEqual([s.kind, s.pipe.kind, s.pipe.od_in, 'inject' in s], ['work', 'ct', 1.75, false]); assert.ok(Math.abs(s.pipe.id_in - 1.482) < 1e-9 && Math.abs(s.pipe.wt_ppf - 2.3128) < 1e-3, JSON.stringify(s.pipe));
+    // the row panel: the way to the load check, for coiled tubing inside the tubing only
+    const R = '#wsb_root [data-act="rowloads"]'; p.select([s.rows[0].id]); app.flush(5); assert.ok(q(app, R)); p.select([str(app, 'Tubing').rows[0].id]); app.flush(5); assert.ok(!q(app, R)); p.select([s.rows[0].id]); app.flush(5); let went = ''; const nav = app.win.WTS_nav; app.win.WTS_nav = (r) => { went = r; }; click(app, q(app, R)); app.win.WTS_nav = nav; assert.strictEqual(went, 'integrity');
+    p.load(plain(I.models({ S: app.win.WTS_schem, L: app.win.WTS_schem_lib }).IN1), 't'); p.select(['r102']); app.flush(5); assert.ok(!q(app, R), 'jointed pipe has no such check');
+    // Metric; a size picked for another kind of string is not kept
+    app.win.WTS_units.setSystem('metric'); app.flush(20); open(app, app.win.WTS_schem_lib.SAMPLES.a1.build()); act(app, 'addstr', 'inner'); pick(app, 'what', 'ct'); pick(app, 'cod', '1.75'); pick(app, 'cwl', '0.134'); assert.ok(/ID 37\.643 mm, 3\.44 kg\/m/.test(live(app)) && !/\d in\b|lb\/ft/.test(live(app)), live(app)); pick(app, 'what', 'vel'); assert.strictEqual(val(app, 'size'), ''); pick(app, 'what', 'inj'); assert.strictEqual(val(app, 'size'), ''); app.win.WTS_units.setSystem('imperial'); app.win.WTS_ctpipe = real;
   } },
 ];
