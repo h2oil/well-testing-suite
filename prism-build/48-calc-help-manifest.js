@@ -46,7 +46,7 @@
     "lineheat": "res-d 987 416 7e6d3aaa,view-d 1280 800 afd8cd76,view-p 780 1688 8fe28506",
     "liquidline": "res-d 454 206 3bc50baa,view-d 1280 800 a6457a7e,view-p 780 1688 5ab76d07",
     "mcfshr": "view-d 1280 800 bb6bcffd,view-p 780 1688 da371b4e",
-    "modbus": "devs-d 945 82 f148fc08,sum-d 982 255 f7d69f9e,view-d 1280 800 34d56039,view-p 780 1688 96ea5cb2",
+    "modbus": "devs-d 945 82 f148fc08,sum-d 982 255 b307378b,view-d 1280 800 0e9f4a29,view-p 780 1688 96ea5cb2",
     "oilgas": "gas-d 491 492 c67003c7,res-d 491 395 eaced952,view-d 1280 800 7b5e57a7,view-p 780 1688 ef3b2bfc",
     "oilipr": "points-d 491 416 6270bf57,res-d 491 576 72056cac,view-d 1280 800 03494351,view-p 780 1688 7e148a8c",
     "orifice": "res-d 491 325 bc63aa00,tbl-d 456 306 aec54993,view-d 1280 800 a6fc7dd8,view-p 780 1688 9b9521a4",
@@ -57,7 +57,7 @@
     "proving": "res-d 491 520 9fd5cf32,view-d 1280 800 66c53102,view-p 780 1688 493db76f",
     "prv": "inlet-d 449 394 c76ae598,load-d 491 341 f6f0f4d8,res-d 449 441 4a49637e,view-d 1280 800 596c7610,view-p 780 1688 9142ceb8",
     "pumpsz": "view-d 1280 800 d55e44c5,view-p 780 1688 645279aa",
-    "releasenotes": "view-d 1280 800 38a43420,view-p 780 1688 c7eba67a",
+    "releasenotes": "view-d 1280 800 5bc4e9e0,view-p 780 1688 d41c6417",
     "scale": "card-d 431 267 52db40a0,card-p 756 508 32793a29,view-d 1280 800 45f67592,view-p 780 1688 9e133296",
     "scenarios": "fs-1-cushion-d 980 481 7a212886,fs-1-rigup-d 982 525 625e975c,fs-3-rigup-d 982 479 d5f30ae0",
     "schematic": "phone-p 780 1688 e58baf0f,rec-d 982 584 03c1d847,sheet-d 1272 800 35d3ea15,tally-d 675 548 e3a2b678,true-d 675 532 5b6de0bc,view-d 1280 800 a58c94c3",
@@ -81,7 +81,7 @@
   };
   var M = G.WTS_helpManifest = G.WTS_helpManifest || {};
   M.count = 234;
-  M.bytes = 8501610;   // total size of the image files (the offline download label)
+  M.bytes = 8490248;   // total size of the image files (the offline download label)
   M.data = D;
   M.base = 'help/img/';
   // get(folder, shot, view) → {file, src, w, h, v} or null; view "desktop" | "phone"; base overrides M.base
