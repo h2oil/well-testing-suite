@@ -5659,6 +5659,8 @@
             // plain numbers under a heading that is not known are not taken for the length: the heading says something this reader does not know
             if (g && g !== 'no' && have.indexOf(g) === -1 && !(g === 'len' && body.some(function (r) { return /^[-+\u2212]?[\d.,]+$/.test(String(r[j] || '').trim()); }))) { h.key = g; h.guess = true; }
         });
+        // ditto marks: the cell above, in the order of the paste, before the rows are turned (docs/V61-PLAN.md 1.4)
+        var dit = _dittos(body, heads, at, _gaps(text, env.gap, lines), env, out);
         // feet and inches in one cell: said in one clear text, before a dash in it is taken for a range
         var fi = null; if (hasHeader) first.forEach(function (x) { fi = fi || (_feetIn(x) ? { r: 0, t: _feetIn(x) } : null); });
         body.forEach(function (r, q) {
@@ -5745,6 +5747,7 @@
             var R = { n: at[bi] + 1, src: lines[at[bi]], name: '', kind: null, how: null, candidates: [], len_ft: null, count: null, od_in: null, id_in: null, wt_ppf: null,
                       grade: '', conn: '', partNo: '', serial: '', maker: '', equip: '', note: '', top_ft: null, bot_ft: null, cum_ft: null, row: null, issues: [] };
             function bad(code, t) { R.issues.push({ code: code, text: _clip(t) }); }
+            (dit[bi] || []).forEach(function (t) { bad('AMBIGUOUS', t); });
             // a Unit column gives the unit of the lengths and depths of its row (type1-12); "jts" or "ea" there belongs to a count
             var uj = used.indexOf('unit'), uT = uj === -1 ? '' : String(cells[uj] == null ? '' : cells[uj]).trim(), rowU = null;
             if (uT && !/^(?:jts?|joints?|ea|each|pcs?|no|nos|-+)$/i.test(uT)) { rowU = _asLen(_unitOf(uT)); if (!rowU || rowU.cat !== 'length') { bad('BAD_UNIT', _q(uT) + ' in the unit column is not a length unit.'); rowU = null; } }
@@ -5971,6 +5974,42 @@
         if (!out.rows.length && !out.many) out.issues.push({ row: 0, code: 'EMPTY', text: 'Only a heading row was found: paste the rows of the tally below it.' });
         out.ok = out.issues.length === 0;
         return out;
+    }
+    var DITTO = /^(?:"|''|[\u201c\u201d\u2033\u3003]|ditto|do\.?|-\s?do\s?-)$/i, DIT_SURE = /^(?:name|od|odmax|id|wt|grade|conn|maker|partNo|equip)$/, DIT_NOT = /^(?:top|bot|range|cum|serial)$/;
+    // where an empty line stood in the paste: {<line>: true} for the line behind it (the readers do not see empty lines)
+    function _gaps(text, given, lines) {
+        var g = given || {}, k = 0, open = false, out = {}; if (!given) String(text == null ? '' : text).split(/\r?\n/).forEach(function (l) { if (l.replace(ZW, '').trim() === '') open = k > 0; else { if (open) g[k] = true; open = false; k++; } });
+        lines.forEach(function (l, i) { var had = Array.isArray(lines.at), b = had ? lines.at[i] : i, a = i ? (had ? lines.at[i - 1] : i - 1) : b; for (var j = a + 1; j <= b; j++) if (g[j]) out[i] = true; });
+        return out;
+    }
+    // a ditto mark takes the text of the cell above (body is changed), so chains go up to the first real cell. Certain: name, sizes, weight, grade, connection, maker,
+    // part number and model under a row of the same family (pipe under pipe, tool under tool). Asked: another family, a length, a count, a note. Refused, with the row
+    // named: a mark with nothing, an empty line or a total above it, and one under a depth, a running total or a serial number → {<row>: [texts]}
+    function _dittos(body, heads, at, gap, env, out) {
+        var F = _F(), L = _L(), bad = {}, n = 0, asked = [], nj = heads.map(function (h) { return h.key; }).indexOf('name'), sj = heads.map(function (h) { return h.key; }).indexOf('string');
+        function cell(r, j) { return String(r[j] == null ? '' : r[j]).trim(); }
+        var fam = Object.create(null), same = function (a, b) { return nj !== -1 && cell(a, nj) !== '' && cell(a, nj).toLowerCase() === cell(b, nj).toLowerCase(); };
+        function family(r) { var t = nj === -1 ? '' : cell(r, nj); if (!(t in fam)) fam[t] = family0(t); return fam[t]; }
+        function family0(t) {
+            var al = env.aliases && t ? env.aliases[t.toLowerCase()] : null, h, w; if (!t) return null; if (al && L.entry(al)) { h = [{ key: al }]; } else { w = _splitSize(_norm(_nameNums(t, false)).split(' ')).rest.filter(function (x) { return !/\d/.test(x) && !/^(?:x|#|jts?|joints?|\(|\))$/i.test(x); }).join(' '); h = _best(_find(w)); }
+            if (h.length !== 1 || h[0].how === 'fuzzy') return null; var e = L.entry(h[0].key); return e.pipe || PUPS.test(h[0].key) ? 'pipe' : 'tool';
+        }
+        body.forEach(function (r, q) {
+            var up = q ? body[q - 1] : null, broken = !up ? 'nothing stands above it' : gap[at[q]] ? 'an empty line stands above it' : nj !== -1 && SUM_ROW.test(cell(up, nj)) ? 'a total stands above it' : sj !== -1 && !DITTO.test(cell(r, sj)) && cell(r, sj) !== cell(up, sj) ? 'the line above belongs to another string' : '';
+            var marks = []; heads.forEach(function (h, j) { if (DITTO.test(cell(r, j)) && h.key && h.key !== 'no' && h.key !== 'skip') marks.push(j); });
+            marks.sort(function (a, b) { return (b === nj) - (a === nj); });      // the name first: it says what the row is
+            marks.forEach(function (j) {
+                var h = heads[j], w = _q(h.src || h.key, 30), v = up ? cell(up, j) : '', no = function (t) { (bad[q] = bad[q] || []).push(t); r[j] = ''; };
+                if (DIT_NOT.test(h.key)) return no('A ditto mark stands under ' + w + ': ' + (h.key === 'serial' ? 'a serial number belongs to one item' : 'two lines cannot have the same depth') + '. Write the value.');
+                if (broken || v === '' || DITTO.test(v)) return no('A ditto mark stands under ' + w + ', and ' + (broken || 'the cell above it is empty') + '. Write the value.');
+                r[j] = v; n++;
+                if (h.key === 'string' || h.key === 'unit') return;
+                var sure = DIT_SURE.test(h.key), kin = h.key === 'name' || same(r, up) || !sure, a = kin ? 1 : family(r), b = kin ? 1 : family(up); if (!sure || !a || a !== b) asked.push([nj === -1 ? 'A row' : _q(cell(r, nj), 30), h, v, a !== b]);
+            });
+        });
+        if (n) out.notes.push(n === 1 ? 'One ditto mark was read as the cell above it.' : n + ' ditto marks were read as the cells above them.');
+        if (asked.length) _doubt(out, 'ditto', asked.slice(0, 4).map(function (x) { return x[0] + ' takes ' + _q(x[2], 24) + ' under ' + _q(x[1].src || x[1].key, 24) + ' from the line above' + (x[3] ? ', which is another kind of item' : ''); }).join('; ') + (asked.length > 4 ? '; and ' + (asked.length - 4) + ' more' : '') + '. Is that right for a ditto mark?', 'the ditto marks mean the cell above');
+        return bad;
     }
     var NO_SERIAL = /^(?:n\.?\s?[\/.]?\s?a\.?|various|see\s+(?:the\s+)?(?:attached\s+)?list)$/i;      // words in a serial column that are no serial number (docs/V61-PLAN.md 1.2)
     var PUPS = /^(?:pup|perfpup)$/;

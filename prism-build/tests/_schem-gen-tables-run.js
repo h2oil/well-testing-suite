@@ -2,7 +2,7 @@
 // not a gate (exit code 1 only when a case crashes, or with --strict when something was stored wrong in silence).
 //
 //   node prism-build/tests/_schem-gen-tables-run.js [--n 3000] [--seed 1] [--workers 2] [--kind tally|survey|tops|joints|prog|stack] [--shrink 300] [--refused 100]
-//        [--json <file>] [--html] [--strict]
+//        [--json <file>] [--html] [--strict] [--ditto] (a tally with single joints and ditto marks; --ditto len: under equal lengths as well)
 //   … --show <seed>[,<seed>] [--page]      one case in full: text, lines of the page, button, differences (--page: through the document)
 //   … --page 40                            as many cases by both ways, with every difference between them
 //   … --ordinary                           ordinary tables and tables with one thing changed: which are refused, and what is asked
@@ -15,6 +15,7 @@ const cp = require('child_process'), fs = require('fs'), path = require('path');
 const G = require('./_schem-gen-tables.js');
 const A = process.argv.slice(2), opt = (k, d) => { const i = A.indexOf('--' + k); return i < 0 ? d : (A[i + 1] && !/^--/.test(A[i + 1]) ? A[i + 1] : true); };
 const N = +opt('n', 3000), S0 = +opt('seed', 1), W = +opt('workers', 2), KIND = opt('kind', ''), SHR = +opt('shrink', 0), REF = +opt('refused', 0);
+const DIT = opt('ditto', '');
 const quiet = (f) => { const l = console.log, w = console.warn, e = console.error; console.log = console.warn = console.error = () => {}; try { return f(); } finally { console.log = l; console.warn = w; console.error = e; } };
 let app = null; const theApp = () => app || (app = quiet(() => require('./_harness.js').loadApp({ fromSources: !opt('html', false) })));
 const TIERS = ['silent', 'noted', 'warned'];
@@ -43,7 +44,7 @@ function show(seed, o) {
 function work(from, step, n) {
   const out = []; let left = SHR ? Math.ceil(SHR / step) : 0, ref = REF ? Math.ceil(REF / step) : 0;
   for (let i = from; i < n; i += step) {
-    const t = Date.now(); let c, r; try { c = G.make(S0 + i, KIND ? { kind: KIND } : undefined); r = run(c); } catch (e) { c = { seed: S0 + i, kind: KIND || 'make', f: {} }; r = { outcome: 'crash', err: String(e.stack).slice(0, 600), diffs: [], asked: [], lines: [], button: '' }; }
+    const t = Date.now(); let c, r; try { c = G.make(S0 + i, DIT ? { kind: 'tally', ditto: DIT, singles: true, jtName: false } : KIND ? { kind: KIND } : undefined); r = run(c); } catch (e) { c = { seed: S0 + i, kind: KIND || 'make', f: {} }; r = { outcome: 'crash', err: String(e.stack).slice(0, 600), diffs: [], asked: [], lines: [], button: '' }; }
     const x = { seed: c.seed, kind: c.kind, f: c.f, outcome: r.outcome, asked: r.asked, ms: Date.now() - t, diffs: r.diffs.slice(0, 12), err: r.err, why: r.outcome === 'refused' ? r.lines.filter((l) => l.kind === 'bad').map((l) => l.text).slice(0, 3) : undefined, notes: r.lines.filter((l) => l.kind === 'warn').map((l) => l.text) };
     if (left > 0 && !KIND && (r.outcome === 'silent' || r.outcome === 'dropped')) { left--; const d = r.diffs.filter((q) => q.tier === 'silent' && (r.outcome === 'dropped' || !/-lost$/.test(q.topic)))[0]; x.shrunk = shrink(c.seed, sig(d)); x.shrunk.topic = d.topic; }
     if (ref > 0 && !KIND && r.outcome === 'refused') { ref--; x.shrunk = shrink(c.seed, 'refused'); x.shrunk.topic = 'refused'; const q = run(G.make(c.seed, x.shrunk.over)); x.shrunk.why = q.lines.filter((l) => l.kind === 'bad').map((l) => l.text).slice(0, 2); }
@@ -85,6 +86,6 @@ else if (opt('show', '')) String(opt('show')).split(',').forEach((s) => show(+s,
 else if (opt('page', false)) pages(+opt('page') || 40);
 else {
   const t0 = Date.now(), dir = fs.mkdtempSync(path.join(require('os').tmpdir(), 'wsb-gen-')), done = []; let open = W;
-  for (let i = 0; i < W; i++) { const f = path.join(dir, i + '.json'), a = [__filename, '--part', i + '/' + W, '--json', f, '--n', N, '--seed', S0, '--shrink', SHR, '--refused', REF].concat(KIND ? ['--kind', KIND] : [], opt('html', false) ? ['--html'] : []).map(String);
+  for (let i = 0; i < W; i++) { const f = path.join(dir, i + '.json'), a = [__filename, '--part', i + '/' + W, '--json', f, '--n', N, '--seed', S0, '--shrink', SHR, '--refused', REF].concat(DIT ? ['--ditto'].concat(DIT === true ? [] : [DIT]) : [], KIND ? ['--kind', KIND] : [], opt('html', false) ? ['--html'] : []).map(String);
     cp.spawn(process.execPath, a, { stdio: 'inherit', env: Object.assign({}, process.env, { NODE_OPTIONS: '--max-old-space-size=' + Math.floor(4096 / W) }) }).on('exit', (code) => { if (code) { console.log('worker ' + i + ' ended with ' + code); process.exitCode = 1; } else done.push(...JSON.parse(fs.readFileSync(f, 'utf8'))); if (--open === 0) { done.sort((a1, b) => a1.seed - b.seed); const r = report(done, Date.now() - t0); if (opt('json', '')) fs.writeFileSync(opt('json'), JSON.stringify(done)); fs.rmSync(dir, { recursive: true, force: true }); if (r.cr || (opt('strict', false) && r.silent)) process.exitCode = 1; } }); }
 }

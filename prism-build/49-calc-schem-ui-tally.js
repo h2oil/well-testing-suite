@@ -625,6 +625,7 @@
         if (P.unit) e.unitSet = true;
         if (x.cols) e.cols = x.cols;
         if (P.order) e.order = P.order;
+        if (x.gap) e.gap = x.gap;
         if (x.title) e.title = x.title;      // the unit in the lines above the headings, unless the unit was chosen here
         var ts = P.now === 'new' || P.now === 'newcas' ? null : _target(P.api).s;
         if (ts) e.string = ts.name;
@@ -644,7 +645,8 @@
             if (R.header && R.columns.some(function (c) { return c.key === 'name'; }) && R.columns.filter(function (c) { return c.key && c.key !== 'no'; }).length >= 2) { off = k; break; }
             if (k === 0 && R.rows.length && !R.header) break;                      // plain rows from the first line on
         }
-        return { text: a.slice(off).join('\n'), off: off, title: a.slice(0, off).join('\n') };
+        var gap = {}, n = 0, open = false; String(text).replace(/^\ufeff/, '').split(/\r?\n/).forEach(function (l) { if (!l.trim()) { open = true; return; } if (open && n > off) gap[n - off] = true; open = false; n++; });      // the lines behind an empty line: a ditto mark there means nothing
+        return { text: a.slice(off).join('\n'), off: off, title: a.slice(0, off).join('\n'), gap: gap };
     }
     function _target(a) {
         var M = a.M(), s = M && a.sid() ? _str(M, a.sid()) : null, sel = a.sel(), i = -1;
@@ -673,7 +675,7 @@
         // which string: tubing items never replace a casing by default, and without a tubing string they start one; casing items start a casing string
         // unless they have the size of the casing that is chosen (type1-5)
         P.now = '';
-        if (String(P.text).trim()) { var p0 = _prep(P.text); R0 = C.readTable(p0.text, _env({ aliases: _aliases(p0.text), title: p0.title, cols: P.cols })); mix = _mix(R0); od = _mainOd(R0.rows); }
+        if (String(P.text).trim()) { var p0 = _prep(P.text); R0 = C.readTable(p0.text, _env({ aliases: _aliases(p0.text), title: p0.title, gap: p0.gap, cols: P.cols })); mix = _mix(R0); od = _mainOd(R0.rows); }
         was = t.s ? _strOd(t.s) : null;
         var other = _fin(od) && _fin(was) && Math.abs(od - was) > 0.01;
         mode = !t.s ? (P.mode === 'new' || P.mode === 'newcas' ? P.mode : (mix === 'casing' ? 'newcas' : 'new')) : (P.mode || (mix === 'casing' && (t.s.role !== 'casing' || (t.s.rows.length && other)) ? 'newcas' : '') || (mix === 'tubing' && (t.s.role === 'casing' || !t.M.strings.some(function (s) { return s.role === 'tubing'; })) ? 'new' : 'replace'));
@@ -694,9 +696,9 @@
         var wrong = t.s && (mode === 'replace' || mode === 'below') && mix && (mix === 'tubing' ? t.s.role === 'casing' : t.s.role === 'tubing') && (mode === 'below' || t.s.rows.length > 0) ? (mix === 'tubing' ? 'tubing items' : 'casing items') : '';
         var X = { mode: mode, t: t, mix: mix, wrong: wrong, start: start, od: od, was: was, size: !wrong && mode === 'replace' && other && t.s.rows.length > 0, lin: lin, askTop: ask, far: false, R: null, rows: [], ask: [], open: 0, notes: [], doubts: [], err: null, res: null };
         if (!String(P.text).trim()) return X;
-        var pre = _prep(P.text), txt = pre.text, al = _aliases(txt), R = C.readTable(txt, _env({ aliases: al, title: pre.title, cols: P.cols, start_ft: mode === 'fill' ? null : start })), nolen = false;
-        if (mode === 'fill' && !R.rows.length && R.issues.length && R.issues[0].code === 'NO_DEPTH') { nolen = true; R = C.readTable(_withLen(txt, R), _env({ aliases: al, title: pre.title, cols: P.cols })); }
-        X.R = R; X.nolen = nolen; X.notes = R.notes.slice(); X.off = pre.off; X.doubts = (R.doubts || []).filter(function (q) { return mode !== 'fill' || /^(?:turn|string|cols)$/.test(q.key); });      // in fill mode only what decides which row a line is for
+        var pre = _prep(P.text), txt = pre.text, al = _aliases(txt), R = C.readTable(txt, _env({ aliases: al, title: pre.title, gap: pre.gap, cols: P.cols, start_ft: mode === 'fill' ? null : start })), nolen = false;
+        if (mode === 'fill' && !R.rows.length && R.issues.length && R.issues[0].code === 'NO_DEPTH') { nolen = true; R = C.readTable(_withLen(txt, R), _env({ aliases: al, title: pre.title, gap: pre.gap, cols: P.cols })); }
+        X.R = R; X.nolen = nolen; X.notes = R.notes.slice(); X.off = pre.off; X.doubts = (R.doubts || []).filter(function (q) { return mode !== 'fill' || /^(?:turn|string|cols|ditto)$/.test(q.key); });      // in fill mode only what decides which row a line is for
         // what was taken for granted, in words, and the short form for the button that confirms it (rule R-CLOSED)
         var doubt = function (key, text, say) { X.doubts.push({ key: key, text: text, say: say }); };
         if (from !== null && start > 0) X.notes.push('The first depth of the tally is ' + F.depth(start) + ': the string starts there.');

@@ -208,6 +208,10 @@ function table(seed, f, cols, rows, o) {
     if (f.unitAt === 'row') { const b = R.p(0.4); grid.push(C.map((c) => { const u = uname(c); return u ? (b ? '(' + u + ')' : u) : ''; })); }
   }
   const nh = grid.length, body = rows.map((r) => { const l = C.map((c) => { let v = c.get(r); v = v == null ? '' : String(v); if (v && f.unitAt === 'cell' && (c.unit === 'dep' || c.unit === 'dia' || c.unit === 'wt') && !c.textUnit && !c.bare) v += c.unit === 'dia' && f.dia === 'in' ? (f.inMark === ' in' ? ' in' : f.inMark) : ' ' + uname(c); return v; }); if (f.unitAt === 'column' && !f.nohead) l.push(f.sys); return l; });
+  if (f.ditto) {      // only on request (docs/V61-PLAN.md 1.4): what stands under the same value is written as a ditto mark; 'len' also under equal lengths
+    const Q = rng(seed + ':ditto'), M = Q.of(['"', '"', "''", '\u201d', 'ditto', 'do', 'do.', '-do-', 'Ditto', 'mix']), was = body.map((r) => r.slice());
+    for (let i = 1; i < body.length; i++) C.forEach((c, j) => { if (was[i][j] !== '' && was[i][j] === was[i - 1][j] && (/^(?:name|od|id|wt|grade)$/.test(c.key || '') || (f.ditto === 'len' && c.key === 'len')) && Q.p(0.8)) body[i][j] = M === 'mix' ? Q.of(['"', 'ditto', '-do-']) : M; });
+  }
   if (f.repeat && body.length > 6 && !f.nohead) body.splice(Math.floor(body.length / 2), 0, ...grid.slice(0, nh).map((r) => r.slice()));
   if (f.blank && body.length > 3) { const at = R.int(2, body.length - 1); body.splice(at, 0, C.map(() => '')); }
   if (o.total) { const t = o.total, l = C.map((c) => (c.key === (o.nameKey || 'name') ? R.of(['Total', 'TOTAL', 'Total length', 'Sum']) : (c.key === 'len' || c.key === 'jlen' ? prn(t.len, 2, f) : (c.key === 'n' && t.n ? String(t.n) : '')))); if (f.total) body.push(l); }

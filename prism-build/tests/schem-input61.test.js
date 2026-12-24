@@ -7,6 +7,7 @@
 //   IN4  1.3  typed injection strings and line sizes with their answers, in feet, metres and with the decimal comma; what says too little is refused with a line that reads
 //   IN5  1.3  the injection string that is there; describe writes both forms and they read back to the same well; without WTS_schem.INJECT as in 6.0; wash pipe
 //   IN6  1.3  the generator form inject: nothing silent
+//   IN7  1.4  ditto marks: certain, asked and refused, in the order of the paste; the generator with ditto marks is never silent
 'use strict';
 
 const FX = require('./_schem-shapes.js');
@@ -155,5 +156,27 @@ module.exports = [
   { name: 'IN6 the generator form inject: 400 lines, nothing silent', wp: WP, opts: false, run(app, assert) {
     const G = require('./_schem-gen-lines.js'), of = G.formEngines(), n = {}; for (let i = 0; i < 400; i++) { const c = G.makeForm(610001 + i, 'inject'), J = G.judgeForm(of, c); n[J.verdict] = (n[J.verdict] || 0) + 1; assert.ok(J.verdict !== 'silent', c.text + ' ' + J.why + '\n' + J.lines.map((l) => l.text).join('\n')); }
     assert.ok(n.right > 150, JSON.stringify(n));
+  } },
+  { name: 'IN7 ditto marks: the cell above when it is certain, asked on another kind of item or in a length, refused where nothing stands above', wp: WP, run(app, assert) {
+    const E = eng(false, false), rd = (t, x) => plain(E.C.readTable(t, x || {})), H = 'Item\tOD (in)\tID (in)\tWeight (lb/ft)\tGrade\tConnection\tMaker\tPart no\tModel\tLength (ft)\n', T0 = 'Tubing\t3-1/2\t2.992\t9.3\tL80\tEUE\tOwn stock\tT-7\tM1\t100';
+    ['"', "''", '\u201d', '\u2033', 'ditto', 'Ditto', 'do', 'do.', '-do-'].forEach((d) => {
+      const R = rd(H + T0 + '\n' + new Array(9).fill(d).join('\t') + '\t200\n' + new Array(9).fill(d).join('\t') + '\t31'); assert.deepStrictEqual(R.issues, [], d); assert.deepStrictEqual(R.doubts, [], d);
+      R.rows.forEach((r) => assert.deepStrictEqual([r.kind, r.od_in, r.id_in, r.wt_ppf, r.grade, r.conn, r.maker, r.partNo, r.equip], ['tubing', 3.5, 2.992, 9.3, 'L80', 'EUE', 'Own stock', 'T-7', 'M1'], d)); assert.deepStrictEqual(R.rows.map((r) => r.len_ft), [100, 200, 31]);
+      assert.ok(R.notes.some((t) => /^18 ditto marks were read as the cells above them/.test(t)), JSON.stringify(R.notes));
+    });
+    // asked: a tool under a pipe, a length
+    let R = rd('Item\tOD (in)\tLength (ft)\nTubing 3-1/2" 9.3#\t3.5\t100\nPacker\t"\t6'); assert.strictEqual(R.doubts.length, 1, JSON.stringify(R.doubts)); assert.ok(/Packer/.test(R.doubts[0].text) && /3\.5/.test(R.doubts[0].text) && /another kind of item/.test(R.doubts[0].text), R.doubts[0].text);
+    R = rd('Item\tOD (in)\tLength (ft)\nPacker\t5.9\t6\nLanding nipple\t"\t"'); assert.strictEqual(R.doubts.length, 1); assert.ok(/"6" under "Length \(ft\)"/.test(R.doubts[0].text) && !/5\.9/.test(R.doubts[0].text), R.doubts[0].text); assert.deepStrictEqual(R.rows.map((r) => [r.od_in, r.len_ft]), [[5.9, 6], [5.9, 6]]);
+    // refused: the first line, below an empty line, a total or an empty cell, and under a depth, a running total or a serial number
+    const no = (t, row, re, x) => { const Q = rd(t, x); assert.ok(!Q.ok && Q.issues.some((i) => i.row === row && re.test(i.text)), t + ' ' + JSON.stringify(Q.issues)); };
+    no('Item\tOD (in)\tLength (ft)\nPacker\t"\t6', 2, /nothing stands above it/); no('Item\tOD (in)\tLength (ft)\nPacker\t5.9\t6\n\nLanding nipple\t"\t2', 3, /an empty line stands above it/); no('Item\tOD (in)\tLength (ft)\nPacker\t5.9\t6\nTotal\t\t6\nLanding nipple\t"\t2', 4, /a total stands above it/);
+    no('Item\tOD (in)\tLength (ft)\nPacker\t5.9\t6\nLanding nipple\t\t2\nLanding nipple\t"\t2', 4, /the cell above it is empty/); no('Item\tTop (ft)\tBottom (ft)\nPacker\t100\t106\nLanding nipple\t"\t108', 3, /same depth/); no('Item\tLength (ft)\tCumulative\nPacker\t6\t6\nLanding nipple\t2\t"', 3, /same depth/); no('Item\tLength (ft)\tSerial no\nPacker\t6\tS1\nLanding nipple\t2\tditto', 3, /one item/);
+    // in the order of the paste, also when the rows are turned round; behind repeated headings; an inch mark in the row of units is a unit
+    R = rd('Item\tOD (in)\tTop (ft)\tBottom (ft)\nTubing\t2.875\t100\t200\n"\t"\t50\t100\nTubing\t3.5\t0\t50'); assert.deepStrictEqual(R.rows.map((r) => [r.od_in, r.top_ft]), [[3.5, 0], [2.875, 50], [2.875, 100]]);
+    R = rd('Item\tOD\tLength\n\t"\tft\nTubing\t3.5\t100\nItem\tOD\tLength\n"\t"\t40'); assert.deepStrictEqual(R.rows.map((r) => [r.kind, r.od_in, r.len_ft]), [['tubing', 3.5, 100], ['tubing', 3.5, 40]]);
+    // the dialog shows the values, and knows of an empty line between the rows and of lines above the headings
+    start(app); let q = paste(app, 'Tally A-12\nItem\tOD (in)\tLength (ft)\nPacker\t5.9\t6\nLanding nipple\t"\t2', 'new'); assert.ok(!q.off && /One ditto mark/.test(q.text), q.text); assert.strictEqual(q.X.rows[1].r.od_in, 5.9);
+    q = paste(app, 'Tally A-12\n\nItem\tOD (in)\tLength (ft)\nPacker\t5.9\t6\n\nLanding nipple\t"\t2', 'new'); assert.ok(q.off && /an empty line stands above it/.test(q.text), q.text);
+    const G = require('./_schem-gen-tables.js'), n = {}; for (let i = 0; i < 25; i++) { const c = G.make(8200001 + i, { kind: 'tally', ditto: true, singles: true, jtName: false }), r = G.judge(app, c); n[r.outcome] = (n[r.outcome] || 0) + 1; assert.ok(!/silent|dropped|crash/.test(r.outcome), c.seed + ' ' + JSON.stringify(r.diffs.slice(0, 2))); } assert.ok(n.right > 8, JSON.stringify(n));
   } }
 ];
