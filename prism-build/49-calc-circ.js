@@ -22,7 +22,7 @@
 // sections are still those, the results say that they are for the tubing alone (well schematic plan 19.9).
 // circ_schem (not shown, 6.1, docs/V61-PLAN.md section 8) keeps what was taken from the schematic: {v:1, h: hash, n: name, tub / inn: [[from, to, id, od]],
 // cas: [[from, to, id]], inj: [[name, od, top, bot]], sv: [[md, tvd]] | null, to: the last survey station (only when the survey ends above the string end),
-// obs: [[md, 'p' set packer | 'c' closed in the tubing | 'i' closed in the string inside]] (only when there are any), flow: '' | 'in' | 'host', sec / hol: the rows as written}. It counts while it is
+// obs: [[md, 'p' set packer | 'c' plug or closed valve in the tubing | 'i' in the string inside]] (only when there are any), flow: '' | 'in' | 'host', sec / hol: the rows as written}. It counts while it is
 // there; the sections are compared with sec, not cleared on a change event. While it is there: a string inside asks for circ_flow, a blank TVD without a
 // survey is refused (the engine would take TVD = MD), and the source line says when the rows were edited or the schematic was changed since (hash).
 // PUBLIC: window.WTS_circUi = { VERSION, mount(body), calc(), take(), takeSchem() }, window.calcCirc()
@@ -441,8 +441,10 @@
             at = _svAt(k, sp.md_ft); t = _num('circ_tvd');
             if (sp.tvdSrc === 'schem' || (sp.tvdSrc === 'linear' && at !== null && _fin(t) && Math.abs(t - at) <= 0.1)) out.push('The survey of the well schematic ends at ' + ft(k.to) + ' MD: below it the TVD is worked out with its last direction carried on.');
         }
-        at = one('p', 'a set packer').concat(one('c', 'a closed plug or valve in the tubing'), k.flow === 'in' ? one('i', 'a closed plug or valve in the string inside') : []);
-        if (at.length) out.push('The well schematic shows ' + at.join(' and ') + '. These numbers are for a way that is open past ' + (at.length > 1 ? 'them.' : 'it.'));
+        // one sentence each: the report takes lines under 300 characters
+        one('p', 'a set packer').concat(one('c', 'a plug, check valve or closed valve in the tubing'), k.flow === 'in' ? one('i', 'a plug, check valve or closed valve in the string inside') : []).forEach(function (t) {
+            out.push('The well schematic shows ' + t + '. These numbers are for a way that is open past it.');
+        });
         return out;
     }
     function _holOrigin(k) { return k.hol === null ? 'this card, not the well schematic' : 'Well schematic "' + _esc(k.n) + '"' + (_same(_holKey(), k.hol) ? '' : ', edited'); }
