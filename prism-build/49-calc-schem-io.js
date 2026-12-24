@@ -28,7 +28,7 @@
 //   save(blob, name, accept) → Promise<bool>       the app's own save dialog, else a download link; in the iPhone app the share sheet
 //   copyPicture(makeBlob) → Promise<{ok, text}>    makeBlob() → Promise<Blob> of a PNG; called inside the press, as the clipboard asks
 //   injected(M) → true when the model holds an injection string or a line with a size or a valve setting (release 6.1): only then the tables of the workbook, the CSV
-//     and the sheet have the columns for them; smallestId(M, ctx, fmt) → {t, t2, note, v, v2}: the smallest bore in words, "or less" for a no-go nipple without its
+//     and the sheet have the columns for them; smallestId(M, ctx, fmt) → {t, t2, note, v, v2, dp}: the smallest bore in words, "or less" for a no-go nipple without its
 //     bore, and beside an injection string the smallest bore without it (t2)
 //   FORMAT 'wts-schematic'   FILE_VERSION 1   EXT '.wsb.json'
 // ════════════════════════════════════════════════════════════════════
@@ -216,11 +216,13 @@
     function _sized(l) { return _fin(l.od_in) || _fin(l.id_in) || _fin(l.set_psi); }
     function injected(M) { return _arr(M && M.strings).some(_inj) || _arr(M && M.lines).some(_sized); }
     function smallestId(M, ctx, F) {
-        var S = _S(), out = { t: '', t2: '', note: '', v: null, v2: null };
+        var S = _S(), out = { t: '', t2: '', note: '', v: null, v2: null, dp: F.metric() ? 1 : 3 };
         function read(X) { return (_try(function () { return S.stats(X, ctx); }, {}) || {}).minId || {}; }
-        function words(m) { return _fin(m.in) ? F.dia(m.in) + (_fin(m.nogo_in) ? ' or less' : '') : ''; }
+        // the bore of an injection string is never rounded up: three decimals in mm too, as in its own table
+        function own(m) { return _arr(M.strings).some(function (s) { return _inj(s) && s.rows.some(function (r) { return r.id === m.rowId; }); }); }
+        function words(m) { return _fin(m.in) ? (own(m) ? _small(F, m.in) : F.dia(m.in)) + (_fin(m.nogo_in) ? ' or less' : '') : ''; }
         var a = read(M), b = _arr(M.strings).some(_inj) ? read(Object.assign({}, M, { strings: M.strings.filter(function (s) { return !_inj(s); }) })) : null, no = _fin(a.nogo_in) ? a.nogo_in : (b && _fin(b.nogo_in) ? b.nogo_in : null);
-        out.t = words(a); out.v = _fin(a.in) ? a.in : null;
+        out.t = words(a); out.v = _fin(a.in) ? a.in : null; if (own(a)) out.dp = 3;
         if (b) { out.t2 = words(b); out.v2 = _fin(b.in) ? b.in : null; }
         if (no !== null && typeof S.nogoText === 'function') out.note = S.nogoText(no, F);
         return out;
@@ -245,9 +247,10 @@
     function innerRows(M, sid, ctx, o) {
         var S = _S(), F = (o && o.fmt) || G.WTS_schem_fmt, s = _string(M, sid), H = s && s.in ? _string(M, s.in) : null, x = H && s.rows.length ? S.innerOf(M, sid, ctx) : null, rows = [], notes = [], P, V, A, fit, sq, D, J = _inj(s);
         if (!x) return null;
-        P = S.mainPipe(s); V = x.vol; A = x.area; fit = innerFit(M, sid, ctx, { fmt: F }); D = S.depths(M, null).byString[sid]; sq = F.metric() ? 0 : 3;
+        P = S.mainPipe(s); V = x.vol; A = x.area; fit = innerFit(M, sid, ctx, { fmt: J ? Object.assign({}, F, { dia: dia }) : F }); D = S.depths(M, null).byString[sid]; sq = F.metric() ? 0 : 3;
         function txt(k, t) { rows.push({ k: k, t: t }); }
         function num(k, v, dp, u) { rows.push({ k: k, t: F.fmt(v, dp, dp) + ' ' + u, v: v, dp: dp, u: u }); }
+        function dia(v) { return J ? _small(F, v) : F.dia(v); }                       // the sentences about an injection string write its size as its own rows do
         function vol(k, v) { num(k, F.dv(v, 'volume'), 2, F.lab('volume', 'bbl')); }
         function area(k, v) { num(k, F.dv(F.dv(v, 'lengthSmall'), 'lengthSmall'), sq, F.lab('lengthSmall', 'in') + '\u00b2'); }       // a length times a length
         function name(id) { var f = S.find(M, id); return f ? f.obj.name + ' (row ' + (f.i + 1) + ')' : ''; }
@@ -263,7 +266,7 @@
         txt('Ends', 'at ' + F.depth(D.bot)); if (x.belowHost_ft > 1e-6) txt('End below ' + H.name, F.len(x.belowHost_ft));
         if (_fin(x.toTopPerf_ft)) txt('End ' + (x.toTopPerf_ft < 0 ? 'below' : 'above') + ' the top perforation', F.len(Math.abs(x.toTopPerf_ft)));
         if (fit) txt((_pipeRow(s) || {}).id === fit.rowId ? 'Fit of the pipe' : 'Fit of ' + name(fit.rowId), fit.words);
-        if (fit && x.fit.rowId === fit.rowId && _fin(x.fit.clear_in)) txt('Clearance to the tightest known bore', F.dia(x.fit.clear_in));
+        if (fit && x.fit.rowId === fit.rowId && _fin(x.fit.clear_in)) txt('Clearance to the tightest known bore', dia(x.fit.clear_in));
         if (x.fit.noOd.length) txt('Fit not checked, no OD entered', (function (n) { return (n.length === 1 ? 'row ' : n.length + ' tools: rows ') + n.slice(0, 6).join(', ') + (n.length > 6 ? ' and ' + (n.length - 6) + ' more' : ''); })(x.fit.noOd.map(function (id) { return S.find(M, id).i + 1; })));      // numbers of the rows of this string: short enough for two columns of a picture
         if (V) {
             vol('Inside the string', V.in_bbl); vol('Between the string and ' + H.name, V.ann_bbl); vol(H.name + ' above the string', V.above_bbl); vol(H.name + ' below the string', V.below_bbl);
@@ -354,7 +357,7 @@
         if (_fin(st.wtAir_lb) && st.wtAir_lb > 0) { kv('Weight of the inner strings in air (screening)', F.dv(st.wtAir_lb, 'mass'), 0, F.lab('mass', 'lb')); if (lo.wt) kv('Rows left out of that weight (no weight entered)', lo.wt, 0); }
         if (_fin(st.capTbg_bbl)) { kv((nested ? 'Volume of the tubing bore' : 'Volume of the inner strings') + ' (screening)', F.dv(st.capTbg_bbl, 'volume'), 2, F.lab('volume', 'bbl')); if (lo.id) kv('Rows left out of that volume (no inside diameter entered)', lo.id, 0); }
         if (_fin(st.capAnn_bbl)) { kv('Annulus volume ' + (st.fit && st.fit.rowId ? 'above the packer' : 'down to the string bottom') + ' (screening)', F.dv(st.capAnn_bbl, 'volume'), 2, F.lab('volume', 'bbl')); if (lo.noOd) kv('Rows without an OD, counted as pipe there', lo.noOd, 0); }
-        if (st.minId && _fin(st.minId.in)) { var sm = smallestId(M, ctx, F); kv('Smallest entered ID', F.dv(st.minId.in, 'lengthSmall'), F.metric() ? 1 : 3, F.lab('lengthSmall', 'in')); if (sm.v2 !== null) kv('Smallest entered ID without the injection string', F.dv(sm.v2, 'lengthSmall'), F.metric() ? 1 : 3, F.lab('lengthSmall', 'in')); if (sm.note) info.push([sm.note]); if (lo.noId) kv('Rows without an ID, not in that comparison', lo.noId, 0); }
+        if (st.minId && _fin(st.minId.in)) { var sm = smallestId(M, ctx, F); kv('Smallest entered ID', F.dv(st.minId.in, 'lengthSmall'), sm.dp, F.lab('lengthSmall', 'in')); if (sm.v2 !== null) kv('Smallest entered ID without the injection string', F.dv(sm.v2, 'lengthSmall'), F.metric() ? 1 : 3, F.lab('lengthSmall', 'in')); if (sm.note) info.push([sm.note]); if (lo.noId) kv('Rows without an ID, not in that comparison', lo.noId, 0); }
         if (nested) M.strings.forEach(function (s) {
             var t = s.in ? innerRows(M, s.id, ctx, { fmt: F }) : null;
             if (!t) return;
