@@ -7,7 +7,7 @@
 //   ct(rec, o) → {ok:true, verdict:'ok'|'warn'|'needsRating'|'fail', governing, checks:{tension, triaxial, burst, collapse}, sections, surface, weight, pull, …}
 //             | {ok:false, code:'INCOMPLETE'|'REFUSED'|'GRADE_YIELD', missing:[names], errors:[text]}      no value is assumed for a blank
 //     rec = integrity.ct {use:'job'|'hung', topMd, botMd, sec:[{od_in, wall_in, len_ft}] top down, grade, Yp_psi, collapse_psi, hostId_in, end:'open'|'closed',
-//           inPpg, outPpg, pIn_psig, whp_psig, bha_lbf (buoyed)};   o = {survey: rows of the well model, df: {tension, triaxial, burst, collapse}}
+//           inPpg, outPpg, pIn_psig, whp_psig, bha_lbf (buoyed)};   o = {survey: rows of the well model, deepest: its deepest string or perforation MD, used without a survey, df: {tension, triaxial, burst, collapse}}
 //
 // METHOD (provisional): tension > 0, z = TVD, g = 0.052·ppg.  p_i = p_in + g_i·z, p_o = whp + g_o·z.  Buoyed weight w_b = w + g_i·A_i − g_o·A_o.
 //   Effective force at the end = the buoyed weight of the tools; upwards dF_eff/ds = w_b·cos(inclination), so F_eff grows by w_b per foot of TVD; it is
@@ -89,6 +89,8 @@
         var W = _path(o.survey, bot); if (!W) return _no('MISSING_ENGINE', ['the well path cannot be worked out']);
         var hasSurvey = W.survey.kind !== 'vertical';
         if (hasSurvey && bot > W.survey.tdMd + 1e-6) return _no('REFUSED', ['The end depth is below the last survey station of the well model.']);
+        // no survey: the deepest string or perforation is the depth of the well as far as the model knows it
+        if (!hasSurvey && _fin(o.deepest) && o.deepest > 0 && bot > o.deepest + 1e-6) return _no('REFUSED', ['The end depth is below the deepest string and perforation of the well model. If the hole goes deeper, enter the survey there.']);
 
         var gi = 0.052 * rec.inPpg, go = 0.052 * rec.outPpg, warn = [], md = top, df = {};
         KINDS.forEach(function (k) { var v = o.df && o.df[k]; df[k] = _fin(v) && v > 0 ? v : DF_DEF[k]; });
@@ -152,7 +154,7 @@
             }
             if (inj < 0) warn.push(_w('PUSH_IN', '⚠ The pipe has to be pushed in at its end depth: the wellhead pressure on it is more than its weight. The part under compression is not checked for buckling.'));
         }
-        if (!hasSurvey) warn.push(_w('NO_SURVEY', 'ℹ No survey in the well model: a vertical well is taken, without bending; the end depth is not checked against the depth of the well.'));
+        if (!hasSurvey) warn.push(_w('NO_SURVEY', 'ℹ No survey in the well model: a vertical well is taken, without bending' + (_fin(o.deepest) && o.deepest > 0 ? '.' : '; the end depth is not checked against the depth of the well.')));
         if (!_fin(rec.bha_lbf)) warn.push(_w('NO_BHA', 'ℹ No tool weight entered: 0 is used.'));
         var verdict = KINDS.some(function (c) { return checks[c].verdict === 'fail'; }) ? 'fail' : checks.collapse.verdict === 'needsRating' ? 'needsRating' : warn.some(function (x) { return x.code === 'OPEN_END_DP' || x.code === 'PUSH_IN'; }) ? 'warn' : 'ok';
         var gov = null; KINDS.forEach(function (c) { var x = checks[c]; if (x.sf !== null && (!gov || x.sf / x.df < gov.sf / gov.df)) gov = x; });

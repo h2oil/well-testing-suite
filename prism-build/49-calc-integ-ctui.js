@@ -192,7 +192,11 @@
     var KN = { tension: 'Tension on the pipe body', triaxial: 'Von Mises, with bending', burst: 'Burst', collapse: 'Collapse' };
     function _row(l, v) { return '<div class="rrow"><span class="rl">' + _esc(l) + '</span><span class="rv">' + _esc(v) + '</span></div>'; }
     function _v(k, t) { return '<div class="wp-v" style="color:' + COL[k] + '">' + SYM[k] + ' ' + _esc(String(t).slice(0, 285)) + '</div>'; }
-    function _opts(M) { return { survey: M && M.well && M.well.survey, df: M && M.integrity && M.integrity.df }; }
+    function _opts(M) {
+        var w = (M && M.well) || {}, deep = 0; (Array.isArray(w.strings) ? w.strings : []).forEach(function (s) { if (s && +s.botMd > deep) deep = +s.botMd; });
+        if (_fin(w.perfBotMd) && w.perfBotMd > deep) deep = w.perfBotMd;
+        return { survey: w.survey, deepest: deep > 0 ? deep : null, df: M && M.integrity && M.integrity.df };
+    }
     function _compute(M) { var R = _rec(M), E = G.WTS_wp_integrity; return !R ? null : E && typeof E.ct === 'function' ? E.ct(R, _opts(M)) : { ok: false, code: 'MISSING_ENGINE', errors: ['The engine is not loaded.'] }; }
     function _box(R, r) {
         var f = function (v) { return _u(v, 'force', 'lbf', 0); }, ft = function (v) { return _u(v, 'length', 'ft', 0, 1); }, p = function (v) { return _u(v, 'pressure', 'psi', 0); }, pg = function (v) { return _u(v, 'pressureG', 'psig', 0); }, i3 = function (v) { return _u(v, 'lengthSmall', 'in', 3, 2); };

@@ -38,7 +38,7 @@ module.exports = [
     set(app, { bot: 10000, yp: 75000 }); assert.match(txt(app.el('ig_ct_box')), /The grade CT80 has 80,000 psi, but 75,000 psi is typed/); set(app, { grade: 'CT90' }); assert.strictEqual(rec(app).Yp_psi, 75000, 'a typed yield stays'); set(app, { grade: '' }); assert.ok(row(app, 'Weight at the injector'));
     act(app, 'wct-add'); set(app, { s0_len: 4000, s1_od: 1.5, s1_wall: 0.109 }); assert.match(row(app, 'String'), /4,000 ft \+ .*6,000 ft/); act(app, 'wct-cut'); assert.strictEqual(rec(app).sec.length, 1); assert.match(txt(app.el('ig_ct_box')), /do not add up/);
     // a well model without strings: the box and the row still show
-    const ct = rec(app); ct.sec[0].len_ft = null; seed(app, (r) => { r.strings = []; r.integrity = { v: 1, ct }; }); app.hook.nav('home'); app.flush(50); open(app);
+    const ct = rec(app); ct.sec[0].len_ft = null; seed(app, (r) => { r.strings = []; r.integrity = { v: 1, ct }; }); app.storage.setItem('wts_page_wellperf', '{"f":{}}'); app.hook.nav('home'); app.flush(50); open(app);
     assert.strictEqual(app.win.WTS_state.integrity.ok, false); assert.ok(row(app, 'Weight at the injector')); assert.match(sum(app), /Coiled tubing check/);
   } },
   { name: 'CTU4 Metric shows and reads metric, stores field units; the result is the same', wp: WP, run(app, assert) {

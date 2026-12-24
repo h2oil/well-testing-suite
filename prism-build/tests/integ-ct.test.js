@@ -41,6 +41,7 @@ module.exports = [
     [[{ sec: [{ od_in: 1.5, wall_in: 0.75, len_ft: null }] }, /less than half/], [{ use: 'hung', topMd: 10000 }, /below the top/], [{ hostId_in: 1.5 }, /does not pass/], [{ sec: [{ od_in: 1.5, wall_in: 0.125, len_ft: 9990 }] }, /do not add up/], [{ topMd: 500 }, /starts at the wellhead/]]
       .forEach(([p, re]) => { const r = run(app, p); assert.ok(!r.ok && r.code === 'REFUSED' && re.test(r.errors[0]), String(re) + JSON.stringify(r.errors)); });
     assert.match(run(app, {}, { survey: [[0, 0, 0], [9000, 0, 0]] }).errors[0], /last survey station/); assert.strictEqual(run(app, { Yp_psi: 75000 }).code, 'GRADE_YIELD'); assert.ok(run(app, { Yp_psi: 75000, grade: null }).ok);
+    assert.match(run(app, {}, { deepest: 9500 }).errors[0], /deepest string/); assert.ok(run(app, {}, { deepest: 10000 }).ok); assert.ok(run(app, {}, { survey: [[0, 0, 0], [12000, 0, 0]], deepest: 9500 }).ok, 'the survey says the depth');
     assert.ok(run(app, { sec: [{ od_in: 1.5, wall_in: 0.125, len_ft: 9999.5 }] }).ok, 'half a foot is no error');
   } },
   { name: 'CTE6 a deviated well counts the vertical depth and bends the pipe; two walls: the force is the sum, continuous over the change', wp: WP, run(app, assert) {
