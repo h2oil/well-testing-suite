@@ -396,15 +396,25 @@
     ];
     var MODE_OF = { 'oil.rate_stbd': 'Oil reading', 'oil.m1_bbl': 'Oil reading', 'gas.rate_mscfd': 'Gas reading', 'gas.hw_inH2O': 'Gas reading', 'gas.ps_psig': 'Gas reading', 'gas.tf_F': 'Gas reading', 'water.m1_bbl': 'Water reading', 'water.rate_bwpd': 'Water reading' };
     function _headName(s) { var a = String(s || '').toLowerCase().replace(/[^a-z0-9]+/g, ''); return HEADS.filter(function (h) { return h.n.split(' ').indexOf(a) !== -1; })[0] || null; }
-    // "WHP (barg)", "WHP [kPa(g)]", "WHP barg", "WHP" → { h: the entry of HEADS | null, unit: text | null }
+    // the keys of the sheet as headings, whole or without their group when that is clear: choke_64, sep_psig, oil.m1_bbl (not m1_bbl: oil or water)
+    var KEY_UNIT = { 64: '1/64', psig: 'psig', f: 'degF', stbd: 'STB/d', bbl: 'bbl', pct: '%', mscfd: 'Mscf/d', inh2o: 'inH2O', bwpd: 'bbl/d', pptb: 'pptb', ppm: 'ppm' };
+    function _keyHead(s) {
+        var a = s.toLowerCase(), hit = HEADS.filter(function (h) { var k = h.k.toLowerCase(); return /_/.test(k) && (k === a || k.split('.').pop() === a); });
+        return hit.length === 1 ? { h: hit[0], unit: KEY_UNIT[a.split('_').pop()] } : null;
+    }
+    // "WHP (barg)", "WHP [kPa(g)]", "WHP barg", "WHP/barg", "WHP" → { h: the entry of HEADS | null, unit: text | null }
     function _headSplit(s) {
         s = String(s || '').replace(/^\uFEFF/, '').replace(/\s+/g, ' ').trim();
-        var m = /^(.*?)\s*[\(\[]\s*(.*?)\s*[\)\]]$/.exec(s), whole = _headName(s);
+        var m = /^(.*?)\s*[\(\[]\s*(.*?)\s*[\)\]]$/.exec(s), whole = _headName(s), own = _keyHead(s);
+        if (own) return own;
         if (m && m[1]) return { h: _headName(m[1]), unit: m[2] };
         if (whole) return { h: whole, unit: null };
-        m = /^(.+?)[ ,_]+(\S+)$/.exec(s);
-        var h = m ? _headName(m[1]) : null;
-        if (h && (h.fam || h.free) && _headConv(h, m[2])) return { h: h, unit: m[2] };
+        var two = [/^(.+?)[ ,_]+(\S+)$/, /^(.+?)\s*\/\s*(\S+)$/];
+        for (var i = 0; i < two.length; i++) {
+            m = two[i].exec(s);
+            var h = m ? _headName(m[1]) : null;
+            if (h && (h.fam || h.free) && _headConv(h, m[2])) return { h: h, unit: m[2] };
+        }
         return { h: null, unit: null };
     }
     function _headConv(h, unit) {
@@ -414,7 +424,7 @@
     }
     // table: rows of cells, the first one the headings → { cols, left, notes, rows: [{ set }], bad: [{ row, why }] }
     function _headRead(table) {
-        var I = G.WTS_import, cols = _cols(ST.setup), head = table[0].map(function (x) { return String(x == null ? '' : x).trim(); }), data = table.slice(1), M = { head: head, cols: [], left: [], notes: [], rows: [], bad: [] }, used = {}, dates = [];
+        var I = G.WTS_import, cols = _cols(ST.setup), head = table[0].map(function (x) { return String(x == null ? '' : x).trim(); }), data = table.slice(1), M = { head: head, cols: [], left: [], notes: [], rows: [], bad: [] }, used = {}, dates = [], lost = [];
         var cell = function (r, j) { var x = r[j]; return typeof x === 'number' ? x : String(x == null ? '' : x).trim(); };
         // a second line that holds only units belongs to the headings
         if (data.length > 1 && data[0].some(function (x) { return x !== ''; }) && data[0].every(function (x) { x = String(x == null ? '' : x).trim(); return x === '' || (_isWord(x) && I.unit(x.replace(/^[\(\[](.*)[\)\]]$/, '$1'))); })) {
@@ -424,11 +434,17 @@
             var filled = data.filter(function (r) { return cell(r, j) !== ''; }).length;
             if (hd === '') { if (filled) M.left.push('column ' + (j + 1) + ' has no heading'); return; }
             var S = _headSplit(hd), h = S.h, isTime = h && (h.k === 't' || h.k === 'clock');
-            if ((isTime || /\b(date|datetime|time ?stamp)\b/i.test(hd)) && (S.unit === null || !_headConv(HEADS[0], S.unit))) {
-                var st = data.map(function (r) { var x = cell(r, j); return x === '' ? null : I.parseStamp(x, true, true); }).filter(Boolean);
+            var isDay = /\b(date|datetime|time ?stamp|days?)\b/i.test(hd.replace(/_/g, ' '));
+            // day and month in either order: I.map below finds which one from the days after the 12th
+            var stamp = function (x, serial) { return I.parseStamp(x, true, serial) || I.parseStamp(x, false, serial); };
+            if ((isTime || isDay) && (S.unit === null || !_headConv(HEADS[0], S.unit))) {
+                var st = data.map(function (r) { var x = cell(r, j); return x === '' ? null : stamp(x, true); }).filter(Boolean);
                 if (st.length) {
                     dates.push({ j: j, hd: hd, clockOnly: st.every(function (x) { return x.kind === 'clock'; }) }); return;
                 }
+            }
+            if (!h && filled && (isDay || data.every(function (r) { var x = cell(r, j), p = x === '' ? null : stamp(x, false); return x === '' || (p && p.kind !== 'clock'); }))) {
+                lost.push(hd); M.left.push(_q(hd) + ' (its dates cannot be read: write them as 2026-12-05 under the heading "Date")'); return;
             }
             if (!h) { M.left.push(_q(hd) + ' is not a heading this sheet knows'); return; }
             var c = cols.filter(function (x) { return x.k === h.k; })[0];
@@ -445,6 +461,8 @@
         });
         // times of day without a date go to the Clock column as they are written
         var clk = dates.filter(function (d) { return d.clockOnly; })[0] || null, day = dates.some(function (d) { return !d.clockOnly; });
+        // a time of day beside days that are left out would be stored as if it were all one day: refused
+        if (clk && !day && lost.length && !used.t) { M.refuse = 'The days in ' + lost.map(_q).join(', ') + ' cannot be read, and with the time of day alone the days would be lost: nothing was stored. Write the dates as 2026-12-05 under the heading "Date".'; return M; }
         if (clk && !day) { if (!used.clock) { used.clock = clk.hd; M.cols.push({ j: clk.j, hd: clk.hd, c: cols.filter(function (x) { return x.k === 'clock'; })[0] }); } dates = []; }
         else if (dates.length) M.dates = dates.map(function (d) { return d.hd; });
         // decimal mark: as the importer finds it; only groups of three behind the commas say nothing, then the mark of the app counts
@@ -457,7 +475,7 @@
         if (dates.length) {
             tpl = { columns: dh.map(function (x) { return { match: x, key: 't' }; }), skipRows: 0 };
             whole = I.map([dh].concat(data.map(function (r) { return dates.map(function (d) { return cell(r, d.j); }); })), tpl);
-            whole.warnings.forEach(function (w) { if (w.code === 'DATE_AMBIGUOUS' || w.code === 'TZ_DEFAULT') M.notes.push(w.msg); });
+            whole.warnings.forEach(function (w) { if (w.code === 'DATE_AMBIGUOUS') M.notes.push('⚠ These dates can be read in two ways: they are read with the day first. If the month stands first, press Cancel and write them as 2026-12-05 (year, month, day).'); else if (w.code === 'TZ_DEFAULT') M.notes.push(w.msg); });
             tpl.dayFirst = whole.template ? whole.template.dayFirst : null; tpl.tz = whole.tz; M.tz = whole.tz;
         }
         data.forEach(function (r, i) {
@@ -490,6 +508,7 @@
         _pvClose();
         if (!I || I.NOT_BUILT || typeof I.map !== 'function') { _note('A table with headings needs the importer, which is not available in this build: paste the rows without the headings, in the order of the sheet.'); return null; }
         var M = _headRead(table), left = M.left.length ? ' Left out: ' + M.left.slice(0, 6).join('; ') + (M.left.length > 6 ? '; and ' + (M.left.length - 6) + ' more' : '') + '.' : '';
+        if (M.refuse) { _note(M.refuse); return M; }
         if (!M.cols.length && !M.dates) { _note('None of the headings could be placed: nothing was stored.' + left); return M; }
         if (!M.rows.length) { _note('No row could be read below the headings: nothing was stored.' + left + _badText(M.bad)); return M; }
         ST.pv = { M: M, at: _freshFrom(row0), rows: ST.rows, n: ST.rows.length, box: !!fromBox };

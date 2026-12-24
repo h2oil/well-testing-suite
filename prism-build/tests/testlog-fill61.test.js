@@ -241,4 +241,45 @@ module.exports = [
       assert.ok(/Absolute, taken to gauge with 14\.696 psia: WHP and Casing\./.test(msg(app)), msg(app));
     },
   },
+  {
+    name: 'TH4 dates with the month first, every day after the 12th: read; dates that cannot be read never leave a time of day alone; an open order says how to write it',
+    wp: WP,
+    run(app, assert) {
+      const W = app.win; open(app);
+      const go = (text) => { W.confirm = () => true; app.click('tl_clear'); app.flush(5); app.input('tl_paste', text); app.click('tl_paste_go'); app.flush(10); };
+      const store = () => { app.click('tl_pv_ok'); app.flush(10); return stored(app); };
+      const D = ['12/25/2026', '12/25/2026', '12/27/2026'], C = ['08:00', '20:00', '21:00'];
+      const two = (d) => 'Date\tTime\tWHP (psig)\n' + d.map((x, i) => x + '\t' + C[i] + '\t' + (900 + i)).join('\n');
+      const one = (d, h) => (h || 'DateTime') + '\tWHP (psig)\n' + d.map((x, i) => x + ' ' + C[i] + '\t' + (900 + i)).join('\n');
+      const want = [[0, '2026-12-25T08:00'], [12, '2026-12-25T20:00'], [61, '2026-12-27T21:00']];
+      const dmy = ['25/12/2026', '25/12/2026', '27/12/2026'], iso3 = ['2026-12-25', '2026-12-25', '2026-12-27'];
+      [two(D), two(dmy), two(iso3), one(D), one(dmy), one(iso3), one(D, 'Date_Time'), two(D).replace('Date', 'Day')].forEach((t) => { go(t); assert.ok(app.el('tl_pv_ok'), msg(app)); assert.ok(!/Left out/.test(app.el('tl_pv').textContent), app.el('tl_pv').textContent); assert.deepStrictEqual(store().map((r) => [r.t, r.clock]), want, t); });
+      // the same through Import…
+      W.confirm = () => true; app.click('tl_clear'); app.flush(5);
+      W.WTS_testlog_page.importText(two(D).replace(/\t/g, ',')); app.flush(5); assert.deepStrictEqual(store().map((r) => r.t), [0, 12, 61], 'Import…');
+      // no reading of the days: nothing is offered for storing, with or without a heading the sheet knows
+      for (const t of [two(['25 Dec', '25 Dec', '27 Dec']), two(D).replace('Date', 'Logged'), 'Day\tTime\tWHP (psig)\n1\t08:00\t900\n3\t21:00\t910']) {
+        go(t); assert.ok(!app.el('tl_pv_ok') && stored(app).length === 0, app.el('tl_pv').textContent); assert.ok(/the days would be lost/.test(msg(app)) && /2026-12-05/.test(msg(app)), msg(app));
+      }
+      // an empty Date column, or a t column beside it, loses nothing
+      go(two(['', '', ''])); assert.strictEqual(store().length, 3);
+      go('Date\tTime (h)\tWHP (psig)\n25 Dec\t1\t900'); assert.ok(/"Date" \(its dates cannot be read/.test(app.el('tl_pv').textContent), app.el('tl_pv').textContent); assert.strictEqual(store()[0].t, 1);
+      go('DateTime\tWHP (psig)\n12/05/2026 08:00\t900\n12/06/2026 08:00\t910');
+      const p = app.el('tl_pv').textContent; assert.ok(/read with the day first/.test(p) && /2026-12-05/.test(p) && !/template/.test(p), p);
+      assert.strictEqual(app.errors.length, 0, app.errors.map((x) => x.message).join('; '));
+    },
+  },
+  {
+    name: 'TH5 the names of the sheet itself (choke_64, sep_psig, oil.m1_bbl) and a slash before the unit are headings',
+    wp: WP,
+    run(app, assert) {
+      open(app);
+      const P = app.win.WTS_testlog_page, one = (h, v) => { app.win.confirm = () => true; app.click('tl_clear'); app.flush(5); P.importText('DateTime,"' + h + '"\n2026-12-05 08:00,' + v + '\n'); app.flush(5); const b = app.el('tl_pv_ok') && /Heading/.test(app.el('tl_pv').textContent); if (b) { app.click('tl_pv_ok'); app.flush(5); } return stored(app)[0] || {}; };
+      [['choke_64', 'choke_64'], ['sep_psig', 'sep_psig'], ['sep_F', 'sep_F'], ['whp_psig', 'whp_psig'], ['WHP/psig', 'whp_psig'], ['whp2_psig', 'whp2_psig'], ['dsc_psig', 'dsc_psig'], ['bsw_pct', 'bsw_pct'], ['h2s_ppm', 'h2s_ppm']].forEach((x) => assert.strictEqual(one(x[0], 50)[x[1]], 50, x[0] + ': ' + msg(app)));
+      near(assert, one('WHP/barg', 70).whp_psig, 1015.264, 0.001, 'WHP/barg'); assert.strictEqual(one('Choke /64', 24).choke_64, 24);
+      assert.strictEqual(one('oil.m1_bbl', 50).oil.m1_bbl, 50); assert.strictEqual(one('hw_inH2O', 50).gas.hw_inH2O, 50);
+      assert.ok(!one('m1_bbl', 50).oil, 'm1_bbl could be oil or water: left out'); assert.ok(/"m1_bbl" is not a heading/.test(msg(app) + app.el('tl_pv').textContent), msg(app));
+      assert.strictEqual(app.errors.length, 0, app.errors.map((x) => x.message).join('; '));
+    },
+  },
 ];
