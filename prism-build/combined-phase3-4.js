@@ -8103,6 +8103,22 @@ var REGISTRY_ADDITIONS = {
         });
         W.addEventListener('prism:dataset-cleared', function () { _markAsk(false); });
     }
+    // Another well or another project was opened: the table that was read, its open unit and the box belong to the one before. All of it goes before the page is
+    // drawn again, and the box takes the stored text of what was opened, so that no unit pick and no late save can carry the old numbers over (review of 6.1, GUI3-1, GUI3-2)
+    function _otherRecord() {
+        var ls = _ls(), o = null, ta = _byId('prism_data_paste');
+        _resetState();
+        try { o = ls ? JSON.parse(ls.getItem('wts_prism') || 'null') : null; } catch (e) { o = null; }
+        if (ta) ta.value = o && typeof o.prism_data_paste === 'string' ? o.prism_data_paste : '';
+    }
+    if (typeof document !== 'undefined' && document && typeof document.addEventListener === 'function') {
+        document.addEventListener('wts:project-loaded', _otherRecord);      // Open, and every well that is opened, created or duplicated (29-multiwell)
+        document.addEventListener('wts:project-new', _otherRecord);
+        document.addEventListener('wts:project-changed', function (e) {
+            var d = (e && e.detail) || {};
+            if ((d.keys || []).some(function (k) { return k === 'wts_prism' || k === 'wts_prism_units'; })) _otherRecord();
+        });
+    }
 
 
     // =======================================================================

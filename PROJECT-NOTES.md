@@ -6,7 +6,29 @@ All changes land on `dev`; `master` is the stable tree consumed by the iOS sync 
 ---
 
 
+## 2026-12-24 — v6.1 "Schematic follow-up and safer hand-offs" (both platforms)
 
+Plan, contracts, pins and every record: docs/V61-PLAN.md; schematic record: docs/WELL-SCHEMATIC-PLAN.md section 20. Branch v61/int on 939d766 (6.0). No accounts code (the account block digest
+is that of 6.0), no server change, no DB migration, no new page. Lanes L1 to L6; L7 (Well Kill with a tapered tubing) is not built.
+
+- Test Data Sheet: Fill from historian converts through WTS_import.unitTable(); meters and choke are raw samples, never means; a unit that is not known leaves the column out. Pasted rows with headings go
+  through the import preview; a row with text in a number cell stays in the box.
+- PRiSM import (07-data-enhancements): kg/cm², mbar, rates per hour; a heading whose unit is not known holds the load and Analyse until it is picked, also over a reload, a well switch and a project (mark `ask`
+  in `wts_prism_units`). A record that 6.0 would read in another unit is kept as converted numbers. The page state goes with the well: a new well starts without the text of the well before.
+- Well Schematic Builder: injection string (`inject`), line sizes and valve setting, `WTS_schem.flowRuns` / `injection`, ditto marks, X / R / XN / RN nipples, Fill in numbers that asks, compared revisions
+  (49-calc-schem-compare), text layer in the sheet PDF. Fixture schem-9, frozen 6.0 copies in tests/_v61-frozen.
+- Hand-offs: 49-calc-schem-take (read only) → Circulation hydraulics (five sections, survey of the drawing); Chemical Injection downhole point (per line; provisional) and its take from the schematic.
+- Casing & Integrity: coiled tubing check (40-calc-ct data, 49-calc-wp-integ-ct engine, 49-calc-integ-ctui card; record `integrity.ct`), screening.
+- Well Performance step ③: the station being typed stays when the page is left (in memory).
+- Checks: four independent checks of the integrated build, then two repeats; what they found is fixed in three rounds (V61-PLAN 17.1 to 17.3).
+- Release 6.0 beside 6.1: it drops the new keys when it saves, shows a lower required pressure for a downhole point, no coiled tubing check, only three circulation sections, and reads a file that waits for its unit as psia
+  after a reload. The release note asks to update every device.
+- Left open: V61-PLAN sections 15 and 17, WELL-SCHEMATIC-PLAN 20.2. Owner: coiled tubing sizes against the pipe certificate, XN / RN as no-go nipples, raised help caps, a look at the searchable PDF on an iPhone. Not run
+  on WebKit or on a device.
+- Gates of this step: rebuild-check, node --check, smoke 389, perf-budget against the 6.0 baseline, help-shots --check (234 pictures, 8,521,214 bytes; only the release notes pictures were taken again),
+  build-user-guide / publish-site --check, wts-calc-golden --check, wellperf-validate --gate --check (63 of 63), welldyn-validate --gate, account block digest equal to 6.0, name scans, ios-native, and the 98 test files that
+  touch what the third fix round changed, on the built page. Generators on new seeds: 12,000 lines and 1,500 tables the same verdicts as 6.0; 1,000 each of the forms inject and nipple, also with other words: nothing stored
+  wrong in silence. The full acceptance run is step 7 of the plan and is not part of this step. Counts: 4021 tests in 414 files (accept-test.js --list --integration).
 
 ## 2026-12-23 — v6.0 "Well Schematic Builder" (both platforms)
 

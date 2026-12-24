@@ -486,3 +486,16 @@ Also done: TYPED-2, TYPED-5, C60-2, C60-3 (14.8 and help), GUI61-2 to GUI61-10, 
 - **Refused capillary and injection lines** (TYPED2-2 to 4): the line written out keeps valve, name, top and a typed bore, and is offered only when it reads. A size or setting behind the row without a comma, a row behind the size, "inside bore" and ",25 in" are refused with the corrected line. Read since: `… to 7000 ft wall 0.049 in` for a string inside the tubing.
 - **Pasted joints** (TYPED2-5, differs from 6.0): a joint count that was asked about and confirmed is stored; before, the length was divided by the joint of the rest of the string.
 - Also: C60B-4 (`-`, `n/a` in a list column is an empty cell), C60B-6, GUI61-R2, GUI61-R3, C60B-5 (14.8).
+
+### 17.3 Third fix round (checks of the build of 17.2)
+
+- **"Fill in numbers", one kind in two wordings** (TYPED3-1): while a table names a kind in words that no row has ("Packer" where the rows are called Production packer), a name that several rows
+  share says no more than the kind, and those lines are matched together by their order; the count names all of them. A name that one row alone has still finds it. The 1,000 tables of the check
+  (seed 82000001): no complete table in the order of the string gets a wrong proposal (35 before) but one, whose cause is a choice under *First line* left from the table before; nothing that
+  6.0 stored right is wrong or refused, 53 of them are asked. A second run (500, seed 47110001): the same. Stored wrong without a word: 16 and 8 tables from the bottom up or in a mixed order
+  whose kinds read the same from both ends (known limit of 17.2).
+- **A value behind a name without a comma** (TYPED3-2; differs from 6.0): valve setting, ID, OD, wall, seal bore, no-go bore, serial or part number typed into a name are asked, with the line to write;
+  a pressure alone too for injection strings and strapped lines. In quote marks, and in "rename", the text is the name. "Gas lift valve 2" stays a name.
+- **PRiSM import and wells** (GUI3-1, GUI3-2; differs from 6.0): when a well is opened, created or duplicated, and on Open and New, the table that was read, its open unit and the box go before the page is drawn again, and
+  the box takes the stored text of what was opened. The way in was the browser: it saved the box of the old page into the new well while that page was taken down. A new well therefore starts
+  empty (PRiSM then shows its demo data), also for a table with a known unit. A workbook sheet that waits for its unit is not kept over a well switch (as over a reload).

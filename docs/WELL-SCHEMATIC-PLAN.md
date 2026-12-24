@@ -1934,3 +1934,27 @@ The data layer only; the page, the drawing and the typed line follow in the lane
 
 Checked against the frozen 6.0 files (`tests/_v61-frozen`): `normalize`, `exportTo`, checks and statistics of 88 wells byte-equal; no example or fixture well has a join; `flowRuns` gives the strings, sizes and depths that 6.0 sends, before its shift to depth 0.
 Red until lane L1 is merged: phrase IX-22 in the phrase replay of `schem-inner-cmd.test.js`.
+
+### 20.2 Record of the release (2026-12-24)
+
+What the builder has since 6.1; numbers, methods and the three fix rounds stand in docs/V61-PLAN.md (sections 6, 7, 8, 11 and 17).
+
+| Part | State |
+|---|---|
+| Injection string (`inject`), size and valve setting of a strapped line | dialogs, typed line, drawing (both views, legend), tally, checks, sheet, CSV, workbook; never the flow path; named with its share when the strings are sent |
+| `WTS_schem.flowRuns` | the one rule for the flow path: a completion that stands in a lower one is sent whole; `WTS_schem_take.path` uses the same rule |
+| No-go nipple | with a seal bore and no ID its bore is not known: an upper limit, "or less" |
+| Typed lines | capillary and injection strings, XN / RN / X / R nipples, line sizes; a value behind a name without a comma is asked |
+| Pasted tables | ditto marks; "Fill in numbers" by depth, length or order, else asked; joint counts as confirmed; the refused kinds say the way out |
+| Coiled tubing | OD and wall lists in the add-string form (`WTS_ctpipe`, sizes to confirm), link to the check on Casing & Integrity |
+| Sheet | two revisions compared on one sheet; an invisible text layer in the PDF, a page without it when anything fails |
+| Taken by other pages | Circulation hydraulics (strings, hole, survey, up to five sections), Chemical Injection (injection point), Casing & Integrity (coiled tubing) |
+
+**Left out of 6.1** (reasons in docs/V61-PLAN.md section 15): Well Kill with a tapered tubing (its design is section 9 there, first in line for 6.2); a casing programme read as a table; joints without a name; feet and inches in one
+cell; "tail to D below the packer"; a first line with the well name and RKB; two strings in one table; one depth per item; crossover A x B; an injection string beside another inner string; a second
+string inside, or one in another; wash pipe; circulation down an inner string and back up around it; buckling, run-in and pull-out weights, fatigue and friction of coiled tubing; foamer depth on Well
+Dynamics; a tick for changes on the normal sheet; serial numbers of assembly records on the string; the name of the module in the cloud summary (next server release).
+
+**Known limits.** A tally typed in metres under a heading in feet is read in feet; the preview shows the total. A "Fill in numbers" table without depths whose kinds read the same from both ends is taken from the top. Release 6.0 drops the mark
+of an injection string and the line sizes when it saves such a well, so every device is to be updated first. After *Send the strings* of a stung-in completion the well model holds the smaller OD over the shared length, which Circulation
+hydraulics says when it takes that model. Sizes of coiled tubing, XN / RN as no-go nipples and the raised help caps wait for the owner.

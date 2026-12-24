@@ -11460,7 +11460,7 @@ callouts: [{ sel: '#hist_demo_btn', n: 1 }, { sel: '#hist_root [data-seg="Time r
     "proving": "res-d 491 520 9fd5cf32,view-d 1280 800 66c53102,view-p 780 1688 493db76f",
     "prv": "inlet-d 449 394 c76ae598,load-d 491 341 f6f0f4d8,res-d 449 441 4a49637e,view-d 1280 800 596c7610,view-p 780 1688 9142ceb8",
     "pumpsz": "view-d 1280 800 d55e44c5,view-p 780 1688 645279aa",
-    "releasenotes": "view-d 1280 800 6655e3ca,view-p 780 1688 f1c4c5ec",
+    "releasenotes": "view-d 1280 800 c4a7dbfe,view-p 780 1688 f49a4462",
     "scale": "card-d 431 267 52db40a0,card-p 756 508 32793a29,view-d 1280 800 45f67592,view-p 780 1688 9e133296",
     "scenarios": "fs-1-cushion-d 980 481 7a212886,fs-1-rigup-d 982 525 625e975c,fs-3-rigup-d 982 479 d5f30ae0",
     "schematic": "phone-p 780 1688 e58baf0f,rec-d 982 584 03c1d847,sheet-d 1272 800 5ec1ec08,tally-d 675 548 e3a2b678,true-d 675 532 5b6de0bc,view-d 1280 800 a58c94c3",
@@ -11484,7 +11484,7 @@ callouts: [{ sel: '#hist_demo_btn', n: 1 }, { sel: '#hist_root [data-seg="Time r
   };
   var M = G.WTS_helpManifest = G.WTS_helpManifest || {};
   M.count = 234;
-  M.bytes = 8518086;   // total size of the image files (the offline download label)
+  M.bytes = 8521214;   // total size of the image files (the offline download label)
   M.data = D;
   M.base = 'help/img/';
   // get(folder, shot, view) → {file, src, w, h, v} or null; view "desktop" | "phone"; base overrides M.base
@@ -12103,7 +12103,7 @@ function df(id, t, c, n, more) {
     setup: [{ action: 'prismDfit' }].concat(n ? [{ action: 'prismStep', args: n }, { scroll: t }] : [], more || []) };
 }
 var prism = {
-  route: 'prism', reviewed: 'v6.1', reviewedSrc: '671eb7b1', units: 'field',
+  route: 'prism', reviewed: 'v6.1', reviewedSrc: 'cf05d1f4', units: 'field',
   keywords: ['well test analysis', 'pressure transient', 'PTA', 'derivative', 'skin', 'DFIT'],
   purpose: 'Interprets a pressure test: load the data, pick the period, read the derivative, fit a model, report k, [[glossary#skin|skin]] and storage.',
   what: ['Five steps, ① Data to ⑤ Report, in the step bar.',
@@ -12557,7 +12557,7 @@ var buildup = {
 function rt(n, s) { return { sel: s, n: n, at: 'right' }; }
 function sw(id, view, target, alt, caption, args, more, co, mask) { var o = { id: id, view: view, target: target, alt: alt, caption: caption, setup: [{ action: 'schemWell', args: args }].concat(more || []) }; if (co) o.callouts = co; if (mask) o.mask = mask; return o; }
 var schematic = {
-  route: 'schematic', reviewed: 'v6.1', reviewedSrc: '69407566', units: 'dual',
+  route: 'schematic', reviewed: 'v6.1', reviewedSrc: '4ba68dd3', units: 'dual',
   keywords: ['well schematic', 'wellbore diagram', 'completion', 'casing', 'tubing', 'tally', 'packer', 'nipple', 'test string', 'assembly', 'serial number', 'QR code',
   'velocity string', 'siphon string', 'coiled tubing', 'inner string', 'hang-off', 'capillary', 'injection string', 'compare revisions'],
   purpose: 'Draws a well to depth from its casing, strings and tools, with a [[glossary#tally|tally]], checks, a drawing sheet and assembly records.',
@@ -55084,6 +55084,23 @@ Object.assign(H,{onShow:fill,renderBook,print,printRun:run,printItems:items,book
         if (/\s(?:and|through|thru|until|till|between|below|above|under|depth|-)$/i.test(t) || /(?:^|\s)\d{3,}(?:[.,]\d+)*\s+(?:and|through|thru|until|till|down|top|base|bottom|-)(?:\s|$)/i.test(t)) return true;
         return /\s(?:at|to|from)\s/i.test(t) || (kind === 'layer' || kind === 'mark' ? /(?:^|\s)[-+\u2212]?\d[\d.,]*$/ : /(?:^|\s)[-+\u2212]?\d{3,}(?:[.,]\d+)*$/).test(t);
     }
+    // A setting, a size or a serial number that was typed behind a name without a comma belongs to a field of its own ("DHCI valve 1500 psi", "NIP-1 id 2.75 in",
+    // "NIP-1 serial S-81"): asked, never stored in the name (review of 6.1, TYPED3-2) → where that part starts in the name, or -1. "Gas lift valve 2" is a name
+    var _PU = '(?:psig?|psia|bar[ga]?|kpa|mpa)\\b', _NU = '[:=]?\\s*(?:of\\s+)?[.,]?\\d[\\d.,/\\-]*', _LU = '\\s*(?:mm|cm|in|inch|inches|"|\\u2033)(?=$|[\\s,;)])';
+    var NAME_VALUE = [new RegExp('(?:^|\\s)((?:with\\s+)?(?:(?:injection\\s+)?valve|opening pressure|set(?:ting)? pressure|opens|cracking pressure)(?:\\s+[a-z]+){0,3}\\s*' + _NU + '\\s*' + _PU + ')', 'i'),
+        new RegExp('(?:^|\\s)((?:i\\.?d\\.?|(?:in(?:side|ner)|internal) (?:diameter|dia\\.?|bore)|o\\.?d\\.?|(?:out(?:side|er)|external) (?:diameter|dia\\.?)|no-?go(?: bore)?|seal bore|wall(?: thickness)?|w\\.?t\\.?)\\s*' + _NU + '(?:' + _LU + '|$|(?=\\s)))', 'i'),
+        new RegExp('(?:^|\\s)((?:bore|drift)\\s*' + _NU + '(?:' + _LU + '))', 'i'), /(?:^|\s)((?:serial|s\/n|part)(?:\s+(?:no\.?|number))?\s*[:=]?\s*\S*\d)/i,
+        new RegExp('(?:^|\\s)(\\d[\\d.,/\\-]*' + _LU + '\\s*(?:i\\.?d\\.?|o\\.?d\\.?|wall|w\\.?t\\.?|seal bore|bore)(?=$|\\s))', 'i')], NAME_PSI = new RegExp('(?:^|\\s)(\\d[\\d.,]*\\s*' + _PU + ')', 'i');
+    function _nameValue(t, thin) {
+        var at = -1;
+        NAME_VALUE.concat(thin ? [NAME_PSI] : []).forEach(function (re) { var m = re.exec(t), n; if (!m) return; n = m.index + m[0].indexOf(m[1]); if (at < 0 || n < at) at = n; });
+        return at === 0 ? -1 : at;      // a name that is nothing but the value: "Seal bore 2" stays a name
+    }
+    function _nameValueErr(t, n, src, what, env) {
+        var s = _clean(src), at = s.toLowerCase().lastIndexOf(t.toLowerCase()), nm = t.slice(0, n).replace(/[\s,]+$/, ''), rest = t.slice(n), out, two = at < 0 ? '' : s.slice(0, at) + nm + ', ' + rest + s.slice(at + t.length), whole = at < 0 ? '' : s.slice(0, at) + '"' + t.replace(/"/g, '""') + '"' + s.slice(at + t.length), ok = function (l) { return !!l && l.length < 150 && !/[<>]/.test(l) && _reads(l, env); };
+        out = _err('AMBIGUOUS', 'Is ' + _q(t) + ' the whole name of the ' + what + '? ' + _q(rest) + ' looks like a value of its own.' + (ok(two) ? ' For the value write: ' + two + '.' : ' For the value put a comma in front of it.') + (ok(whole) ? ' If it is the name, put it in quote marks: ' + whole + '.' : ' If it is the name, put it in quote marks.'));
+        out.err.name = true; return out;
+    }
     // a line is offered only when it reads: the question that it answers must not come back, and no depth starts with 00 (type2-7, type2-12)
     var _offering = 0, _typed = '';      // _typed: the line as it was typed (a rule of ALTS may have changed what is read)
     function _reads(lines, env) {
@@ -55204,6 +55221,8 @@ Object.assign(H,{onShow:fill,renderBook,print,printRun:run,printItems:items,book
             var t = list[i][0];
             if (s.indexOf('"' + t.replace(/"/g, '""')) !== -1) continue;      // in quote marks
             if (_nameAsk(t, list[i][1])) return _nameErr(t, src, list[i][2], env);
+            // a new name (set, rename) is a name; in a command that has fields beside it, a value is asked about
+            if (list[i][1] === 'name' && c.op !== 'set' && c.op !== 'group' && t !== a.tag) { var nv = _nameValue(t, c.op === 'line' || c.op === 'innerTo'); if (nv > 0) return _nameValueErr(t, nv, src, list[i][2], env); }
         }
         if (layer && typeof a.name === 'string' && s.indexOf('"' + a.name.replace(/"/g, '""')) === -1) { var odd = _nameOdd(a.name, c.op, _typed && !_offering ? _clean(_typed) : s, env); if (odd) { odd = _err('AMBIGUOUS', odd); odd.err.name = true; return odd; } }
         return null;
@@ -59994,7 +60013,7 @@ Object.assign(H,{onShow:fill,renderBook,print,printRun:run,printItems:items,book
     // a text value: quoted when it holds anything a line would read as more than text
     function _tTxt(t, layer) {
         t = String(t == null ? '' : t);
-        if (t === '' || _nameAsk(t, layer ? 'layer' : 'name') || (layer && /^(?:tops?|base|bottom)(?:[\s:]|$)|[:=~-]$/i.test(t)) || /^["\s]|[;,]|\sthen\s|\s$|[.!?]$|^#|\s(?:at|to|from|on|of|above|below)\s|"|^[\d.,-]/i.test(t)) return '"' + t.replace(/"/g, '""') + '"';
+        if (t === '' || _nameAsk(t, layer ? 'layer' : 'name') || (!layer && _nameValue(t, true) > 0) || (layer && /^(?:tops?|base|bottom)(?:[\s:]|$)|[:=~-]$/i.test(t)) || /^["\s]|[;,]|\sthen\s|\s$|[.!?]$|^#|\s(?:at|to|from|on|of|above|below)\s|"|^[\d.,-]/i.test(t)) return '"' + t.replace(/"/g, '""') + '"';
         return t;
     }
     var KIND_PHRASE = { conductor: 'conductor', surface: 'surface casing', intermediate: 'intermediate casing', production: 'production casing', liner: 'liner', tieback: 'tie-back', slotted: 'slotted liner' };
@@ -75413,10 +75432,14 @@ Object.assign(H,{onShow:fill,renderBook,print,printRun:run,printItems:items,book
         // a bottom column that is only called "depth" can be the depth of the top as well
         var bc = X.R.columns.filter(function (c) { return c.key === 'bot'; })[0], loose = !!bc && !/\b(?:bottom|btm|base|to|bot)\b/i.test(bc.src || '');
         rows.forEach(function (y) { if (!y.skip && y.r.name) nLines[_low(y.r.name)] = (nLines[_low(y.r.name)] || 0) + 1; });
+        // a line that names its kind in other words than any row ("Packer" where the rows are called Production packer). While the table has one, a name that
+        // several rows share says no more than the kind does: those lines are matched together, by their order (review of 6.1, TYPED3-1)
+        var word = _bag(), asKind = function (y) { return !!y.r.kind && !named(_low(y.r.name)).length; };
+        rows.forEach(function (y) { if (!y.skip && asKind(y)) word[y.r.kind] = 1; });
         rows.forEach(function (y) {
             if (y.skip) return;
             y.kindWhy = false;
-            var n = _low(y.r.name), has = n ? named(n).length : 0, k = has && (has >= nLines[n] || !y.r.kind) ? 'n:' + n : 'k:' + (y.r.kind || '');
+            var n = _low(y.r.name), has = n ? named(n).length : 0, k = has && (has >= nLines[n] || !y.r.kind) && !(has > 1 && y.r.kind && word[y.r.kind]) ? 'n:' + n : 'k:' + (y.r.kind || '');
             if (!byKey[k]) groups.push(byKey[k] = { name: k.charAt(0) === 'n' ? n : null, kind: y.r.kind, Y: [] });
             byKey[k].Y.push(y);
         });
@@ -75447,7 +75470,7 @@ Object.assign(H,{onShow:fill,renderBook,print,printRun:run,printItems:items,book
                 if ((g.Y.length === C.length && C[i] !== hit) || (one.length === 1 && len.length === 1 && len[0] !== hit)) cross.push(y);
             });
             // lines that are left out keep their place in the order: with them the table has one line for each row of the name, and no line has a depth or a length
-            var L = g.name ? rows.filter(function (y) { return _low(y.r.name) === g.name; }) : [], whole = L.length > g.Y.length && L.length === C.length && rest.length === g.Y.length && !g.Y.some(function (y) { return _fin(y.r.top_ft) || _fin(y.r.bot_ft) || !X.nolen && _fin(y.r.len_ft); });
+            var L = g.name ? rows.filter(function (y) { return _low(y.r.name) === g.name || (y.skip && !!g.kind && y.r.kind === g.kind && asKind(y)); }) : [], whole = L.length > g.Y.length && L.length === C.length && rest.length === g.Y.length && !g.Y.some(function (y) { return _fin(y.r.top_ft) || _fin(y.r.bot_ft) || !X.nolen && _fin(y.r.len_ft); });
             if (whole) C = C.filter(function (r, i) { return !L[i].skip; });
             var free = C.filter(function (r) { return !used[r.id]; }), more = rest.length > 0 && free.length > rest.length, got = [];
             rest.forEach(function (q, j) {
