@@ -14,6 +14,9 @@ All changes land on `dev`; `master` is the stable tree consumed by the iOS sync 
   searchable words. `49-calc-schem-shop.js` sheet(): a line above the heading box. In the iPhone report (`app`) that line is left out: header logo and
   footer carry the mark. Host `_reportMaker(title, html)`: the footer of the page report (PDF, PNG) and the assembly record; a job report keeps the suite footer and has the line under the schematic part.
 - Tests: schem-maker MK1-MK4; schem-inner-int INZ9 takes the mark off and still finds the bytes of release 6.0.
+- Release notes: web-only lines for the site icon and for the Modbus bridge installer. The set-up guide (62), tools/modbus-bridge/README.md and the release text of
+  the bridge workflow said that the Windows exe is code-signed; no certificate is set up, so they now say it is not (the workflow writes the text from the signature it
+  finds). Publishing by hand without a certificate needs both ticks, publish and allow_unsigned.
 - Help: schematic/sheet-d and releasenotes pictures taken again (8,501,610 bytes). No calculation, server or database change.
 
 ## Site icon (2026-12-24, web only, app stays 6.1)
