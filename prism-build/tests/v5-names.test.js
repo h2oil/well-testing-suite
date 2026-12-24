@@ -112,6 +112,16 @@ const FILES = [
   'prism-build/tests/schem-inner-wp2.test.js', 'prism-build/tests/schem-release.test.js', 'prism-build/tests/schem-release2.test.js',
   'prism-build/tests/schem-release3.test.js', 'prism-build/tests/schem-release4.test.js', 'prism-build/tests/schem-replay.test.js',
   'prism-build/tests/schem-review.test.js',
+  // release 6.1 (docs/V61-PLAN.md; Wave 0 lists every new source and test file, the lanes' files are skipped until they exist)
+  'docs/V61-PLAN.md',
+  'prism-build/40-calc-ct.js', 'prism-build/49-calc-wp-integ-ct.js', 'prism-build/49-calc-integ-ctui.js',
+  'prism-build/49-calc-schem-compare.js', 'prism-build/49-calc-schem-take.js',
+  'prism-build/tests/_v61-frozen/49-calc-schem-model.js', 'prism-build/tests/_v61-frozen/49-calc-schem-checks.js',
+  'prism-build/tests/_v61-frozen/48-calc-wellkill.js', 'prism-build/tests/schem-inject-model.test.js', 'prism-build/tests/schem-flowruns.test.js',
+  'prism-build/tests/schem-input61.test.js', 'prism-build/tests/schem-inject.test.js', 'prism-build/tests/schem-stung.test.js', 'prism-build/tests/schem-take.test.js',
+  'prism-build/tests/circ-take61.test.js', 'prism-build/tests/cheminj-dh.test.js', 'prism-build/tests/integ-ct.test.js', 'prism-build/tests/integ-ctui.test.js',
+  'prism-build/tests/schem-compare.test.js', 'prism-build/tests/schem-pdftext.test.js', 'prism-build/tests/testlog-fill61.test.js', 'prism-build/tests/prism-import61.test.js',
+  'prism-build/tests/wellperf-draft61.test.js', 'prism-build/tests/int-v61.test.js',
 ];
 // The banned lists, read from the Well Performance naming test (single source).
 function lists() {

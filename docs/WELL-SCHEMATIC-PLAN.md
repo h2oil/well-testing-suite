@@ -1910,3 +1910,27 @@ an inner string shorter than 100 ft, or with less than half of its length in the
 
 **Was needed in the schematic files, done in the third pass (17.8, model2-2 and model2-3):** `exportTo` should set `inner: true` on the rows of S; the text of `ANNULUS_PATH` still says that the annulus path "would use the space between the casing and S and leave out" the
 host, which is no longer so.
+
+## 20. Release 6.1: injection strings, line sizes, the flow path (docs/V61-PLAN.md)
+
+### 20.1 Record of Wave 0 (2026-12-24; fixture `schem-9`, header D-ae)
+
+The data layer only; the page, the drawing and the typed line follow in the lanes of docs/V61-PLAN.md. Where that plan left a point open, this was decided:
+
+| Point | Decision |
+|---|---|
+| `inject` on a string | written after `in`; judged when the hosts are known. `{}` and a blank setting read as `{set_psi: null}` without a word; a setting that is not a number above 0 is cleared with a text |
+| A change that would lose the mark | `updateString` with another kind or `in: null`, and a template of a production string, are refused (`BAD_KIND`) until the mark is taken off with `inject: null` (the same call may do both). `removeString` of the host keeps the string as a job string and the `HOST_GONE` note says that it is no injection string any more |
+| Default name | "Injection string" |
+| `od_in`, `id_in`, `set_psi` of a line | on every kind of line; `null` or `''` in `updateLine` takes one off; `id_in` not below `od_in`: refused, and in `normalize` the bore is the one that is cleared |
+| `injection().head_ft` | the shallowest top of the tubing strings that stand on their own and start within 200 ft (a job string only when it is the one concerned), else where the casing hangs. So a line on a lower completion that starts at 7,650 ft is `hung`, not a run from there |
+| `injection()` sizes | the widest OD and the smallest ID of the pipe; tools are not counted; a missing size gives null |
+| `injection().through` | every item of the host that closes on the string, the list of the check `INNER_VALVE` (safety, injection and test valves) |
+| `injection()` and a survey | `ctx.tvdAt` when it is given, else the survey of the well. Below the last station the depth context runs on along the last direction, as everywhere on the page |
+| `exportTo` | refuses an injection string as `o.flow` (`NO_STRING`); it is left out with the sentence of a job string until lane L2 writes its own. The function that makes the size intervals moved out of it unchanged, so `flowRuns` uses the same one |
+| `flowRuns` errors | flat `{ok: false, code, text}`. A well without tubing is `NO_STRING`: a caller that sends casing alone asks first. Where only a missing size could say whether two strings join, the string is named (`NO_STRING`). An ID that is not below the OD counts as not known. "Reaches the wellhead" = a top within 200 ft |
+| `flowRuns` and a join | A has to end above the end of B; two strings that end at one depth stay beside each other, as in 6.0. A job string may join a lower completion. Tool sizes play no part. `o.flow` = a string inside puts its host first |
+| Table generator | a forced kind is set right after the draw, `make` stands inside the try of `work()` |
+
+Checked against the frozen 6.0 files (`tests/_v61-frozen`): `normalize`, `exportTo`, checks and statistics of 88 wells byte-equal; no example or fixture well has a join; `flowRuns` gives the strings, sizes and depths that 6.0 sends, before its shift to depth 0.
+Red until lane L1 is merged: phrase IX-22 in the phrase replay of `schem-inner-cmd.test.js`.

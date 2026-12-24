@@ -134,9 +134,14 @@
 //        inside another one adds: layout().labels[] type 'inner'; legend().inside true; probe().strings[].inside = the id of the string around it, only
 //        where it stands in it; the api keys drag.on(sid, md) and, on a dialog module, titleOf(api, arg); addstring arguments {inner, bot} and {edit};
 //        WTS_schem_io.innerRows / innerFit / odName. All of them are absent for every other well.
+// Release 6.1, Wave 0 (2026-12-24; schem-9, docs/V61-PLAN.md sections 3.1 to 3.4):
+//   D-ae Optional keys: string.inject {set_psi: number above 0 | null} marks an injection string; it stands only on a string of kind work with `in`, else BAD_KIND in
+//        an operation and a dropped key with a text in normalize. line.od_in, line.id_in, line.set_psi: numbers above 0, id_in < od_in, written only when given.
+//        WTS_schem.INJECT = 1 says that the engine keeps them. New readers WTS_schem.injection(M, ctx) and WTS_schem.flowRuns(M, o); a well without the keys is as
+//        in 6.0. Phrase IX-22 stays a refusal, now because it has no size (BAD_NUMBER, with the line that works).
 'use strict';
 module.exports = Object.freeze({
-  VERSION: 'schem-8',
+  VERSION: 'schem-9',
 
   // ── codes (plan sections 4.2, 8, 14 and 17) ──
   CODES: {
@@ -231,7 +236,7 @@ module.exports = Object.freeze({
     model: ['v', 'next', 'ref', 'strings', 'openHole', 'surface', 'survey', 'perfs', 'plugs', 'forms', 'marks', 'lines', 'doc', 'sheet', 'view', 'revs', 'asm', 'asmNext', 'ignore'],
     ref: ['datum', 'name', 'elev_ft', 'gl_ft', 'water_ft', 'offshore'],
     string: ['id', 'role', 'kind', 'name', 'top_ft', 'pipe', 'hole_in', 'toc_ft', 'rows'],          // every key always present; hole_in / toc_ft null on role 'tubing'
-    stringOptional: ['in'],                                                                          // only on a string inside another one (D-ac)
+    stringOptional: ['in', 'inject'], inject: ['set_psi'],                                           // only on a string inside another one (D-ac); inject: D-ae
     pipe: ['kind', 'od_in', 'id_in', 'wt_ppf', 'grade', 'conn', 'jt_ft'],                            // every key always present; numbers null and texts '' when blank
     rowAlways: ['id', 'kind', 'name', 'len_ft'],
     rowOptional: ['od_in', 'id_in', 'jt_ft', 'count', 'lens_ft', 'wt_ppf', 'grade', 'conn', 'topEnd', 'botEnd', 'rating_psi', 'sealBore_in', 'material', 'equip',
@@ -243,7 +248,7 @@ module.exports = Object.freeze({
     plug: ['id', 'kind', 'top_ft', 'bot_ft', 'name', 'note'],
     form: ['id', 'name', 'top_ft', 'bot_ft', 'rock'],
     mark: ['id', 'name', 'md_ft'],
-    line: ['id', 'kind', 'name', 'sid', 'toRow', 'side', 'clamp', 'ch'],
+    line: ['id', 'kind', 'name', 'sid', 'toRow', 'side', 'clamp', 'ch'], lineOptional: ['od_in', 'id_in', 'set_psi'],   // D-ae
     doc: ['title', 'no', 'by', 'chk', 'app', 'status', 'notes'],
     sheet: ['paper', 'land', 'parts', 'views', 'survey'],
     sheetParts: ['rows', 'casing', 'lines', 'rock', 'notes', 'checks'],
@@ -984,7 +989,7 @@ module.exports = Object.freeze({
       { id: 'IX-19', t: 'template velocity to 7000', err: 'NO_DEPTH', say: ['316', 'wellhead'], keeps: 'Tubing' },
       { id: 'IX-20', blank: true, t: 'velocity string 1.9 to 7000', err: 'NO_TARGET', say: ['There is no tubing to hang it in'] },
       { id: 'IX-21', t: 'hang coiled tubing 50 mm at 330 ft to 7000 ft, id 40 mm', same: 'IX-10' },
-      { id: 'IX-22', t: 'capillary string inside the tubing to 7000', err: 'UNKNOWN_ITEM', say: ['A capillary inside the tubing is not drawn yet.', 'capillary line to'] }
+      { id: 'IX-22', t: 'capillary string inside the tubing to 7000', err: 'BAD_NUMBER', say: ['size', 'capillary string 1/4 x 0.049 in inside the tubing to 7000'] }
     ]
   }
 });

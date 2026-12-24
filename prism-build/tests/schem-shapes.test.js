@@ -11,6 +11,7 @@
 //        the build loads them (self-tests cut); the frozen lists the engines carry equal the fixture's
 //   XS4  (app) the same names in the app build; no other global is added; no route, timer or console error from the engine files; no
 //        schematic source file writes another page's key as a literal `key:` property (the help validator's source scan)
+//   XS6  the frozen 6.0 copies in tests/_v61-frozen are pinned by SHA-256 and are the 6.0 engine
 //   XS5  (app, integration) every wave-1 name of the table in the app build with the right type, stats() with the full SHAPE.stats,
 //        catalogue entries with every SHAPE.entry key, codes() unique within a string — the gate for the merged Wave 1 lanes (it fails
 //        until every lane of the table has landed; plan v2 section 17)
@@ -37,7 +38,14 @@ const FILE = '_schem-shapes.js';
 // a string inside the tubing (2026-12-22, plan section 19): schem-6 → schem-7 — string field in, seven checks, verdict partial, HOST_GONE, nest / innerOf / op.addInner,
 // key INNER; header D-ac
 // merge of the lanes of section 19 (2026-12-22): schem-7 → schem-8 — op.setEnd, phrase IX-13 at 7,700 ft, the optional keys of a string inside; header D-ad
-const PIN = { version: 'schem-8', sha256: 'd6e2b7e47c50406b510c3244892dbd287dcee3823439ef8ee45ed6daa3648d7a' };
+// release 6.1 Wave 0 (2026-12-24, docs/V61-PLAN.md section 5): schem-8 → schem-9 — optional keys of an injection string and of a line, phrase IX-22; header D-ae
+const PIN = { version: 'schem-9', sha256: '73e88c68ca9f2ec15ba13cf09f91fc01e0d1525c360242a5f49063355dcce0b8' };
+// the files of release 6.0 (939d766), byte for byte: the measure for "a well without the new keys is as in 6.0" and the older app of the 6.1 tests
+const FROZEN60 = {
+  '49-calc-schem-model.js': '1b49ed78eade13e2e2eb1df4b62832f91fe080fc50bd5cb6e5e52f84158fa41f',
+  '49-calc-schem-checks.js': '9b37081b2748c986fcbc3bfd3dd6ecce6308b67f7c96444fa2f1a465ebed5fb1',
+  '48-calc-wellkill.js': '8371289791d0bfcc79bef4683a85e5ab9a9d8838a07256d2ba068092dd5c726f',
+};
 const FX = require(path.join(DIR, FILE));
 const env = require('./_schem-env.js');
 const { engines, errors, plain } = env;
@@ -68,7 +76,18 @@ function checkApi(assert, win, what, loaded) {
 
 module.exports = [
   {
-    name: 'XS1 the fixture (schem-8) is pinned by SHA-256 and VERSION; plain data, frozen',
+    name: 'XS6 the frozen files of release 6.0 (_v61-frozen) are pinned by SHA-256 and load as the 6.0 engine',
+    wp: 'V61-W0', opts: false,
+    run(app, assert) {
+      Object.keys(FROZEN60).forEach((f) => assert.strictEqual(sha('_v61-frozen/' + f), FROZEN60[f], f + ' is frozen: never edit it'));
+      assert.deepStrictEqual(fs.readdirSync(path.join(DIR, '_v61-frozen')).sort(), Object.keys(FROZEN60).sort());
+      const edit = {}; ['49-calc-schem-model.js', '49-calc-schem-checks.js'].forEach((f) => { edit[f] = () => fs.readFileSync(path.join(DIR, '_v61-frozen', f), 'utf8'); });
+      const S = engines({ files: ['40-calc-schem-fmt.js', '40-calc-schem-lib.js', '40-calc-tubulars.js', '49-calc-schem-checks.js', '49-calc-schem-model.js'], edit }).S;
+      assert.strictEqual(S.INJECT, undefined); assert.strictEqual(S.flowRuns, undefined); assert.strictEqual(typeof S.wp.exportTo, 'function');
+    },
+  },
+  {
+    name: 'XS1 the fixture (schem-9) is pinned by SHA-256 and VERSION; plain data, frozen',
     wp: WP, opts: false,
     run(app, assert) {
       assert.strictEqual(sha(FILE), PIN.sha256, FILE + ' changed: a contract change needs a plan record, a VERSION bump and a new pin (ask the lead)');
