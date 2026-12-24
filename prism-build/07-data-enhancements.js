@@ -121,22 +121,42 @@
         { v: 'barg', label: 'barg',   factor: 14.5037738,  offset: 14.696 },
         { v: 'kPa',  label: 'kPa(a)', factor: 0.145037738, offset: 0 },
         { v: 'MPa',  label: 'MPa(a)', factor: 145.037738,  offset: 0 },
-        { v: 'atm',  label: 'atm',    factor: 14.6959488,  offset: 0 }
+        { v: 'atm',  label: 'atm',    factor: 14.6959488,  offset: 0 },
+        // 6.1: exact factors (kgf/cm² = 98.0665 kPa, mbar = 0.1 kPa, psi = 6.894757293168 kPa); the gauge twins of kPa and MPa
+        { v: 'kPag',    label: 'kPa(g)',    factor: 0.145037738,             offset: 14.696 },
+        { v: 'MPag',    label: 'MPa(g)',    factor: 145.037738,              offset: 14.696 },
+        { v: 'kg/cm2',  label: 'kg/cm²(a)', factor: 98.0665 / 6.894757293168, offset: 0 },
+        { v: 'kg/cm2g', label: 'kg/cm²(g)', factor: 98.0665 / 6.894757293168, offset: 14.696 },
+        { v: 'mbar',    label: 'mbar(a)',   factor: 0.1 / 6.894757293168,     offset: 0 },
+        { v: 'mbarg',   label: 'mbar(g)',   factor: 0.1 / 6.894757293168,     offset: 14.696 }
     ];
+    var GAUGE_TWIN = { psi: 'psig', bar: 'barg', kPa: 'kPag', MPa: 'MPag', 'kg/cm2': 'kg/cm2g', mbar: 'mbarg' };
     var RATE_UNITS_LIQ = [
         { v: 'bbl/d', label: 'STB/d (bbl/d)', factor: 1 },
         { v: 'stb/d', label: 'stb/d',         factor: 1 },
         { v: 'm3/d',  label: 'm³/d',          factor: 6.28981077 },
         { v: 'L/min', label: 'L/min',         factor: 1440 * 0.00628981077 },  // 9.0573 bbl/d
         { v: 'bbl/min', label: 'bbl/min',     factor: 1440 },
-        { v: 'bbl/h', label: 'bbl/h',         factor: 24 }
+        { v: 'bbl/h', label: 'bbl/h',         factor: 24 },
+        { v: 'm3/h',  label: 'm³/h',          factor: 24 * 6.28981077 }
     ];
     var RATE_UNITS_GAS = [
         { v: 'Mscf/d', label: 'Mscf/d',  factor: 1 },
         { v: 'MMscfd', label: 'MMscf/d', factor: 1000 },
         { v: 'scf/d',  label: 'scf/d',   factor: 1e-3 },
-        { v: 'm3/d',   label: 'm³/d',    factor: 0.0353146667 }
+        { v: 'm3/d',   label: 'm³/d',    factor: 0.0353146667 },
+        { v: 'e3m3/d', label: '10³ m³/d', factor: 35.3146667 },
+        { v: 'm3/h',   label: 'm³/h',    factor: 24 * 0.0353146667 }
     ];
+    var TEMP_UNITS = [
+        { v: 'F', label: '°F', factor: 1, offset: 0 }, { v: 'C', label: '°C', factor: 1.8, offset: 32 },
+        { v: 'K', label: 'K', factor: 1.8, offset: 32 - 273.15 * 1.8 }, { v: 'R', label: '°R', factor: 1, offset: -459.67 }
+    ];
+    // unit key of the state → [its list, the family of the import unit table, label]
+    var UNIT_KEYS = {
+        time: [TIME_UNITS, 'time', 'Time'], pressure: [PRESSURE_UNITS, 'pressure', 'Pressure'], rate: [RATE_UNITS_LIQ, 'liquidRate', 'Rate (liquid)'], rate_g: [RATE_UNITS_GAS, 'gasRate', 'Rate (gas)'],
+        pressure_surf: [PRESSURE_UNITS, 'pressure', 'Surface pressure'], pressure_ann: [PRESSURE_UNITS, 'pressure', 'Annulus pressure'], rate_fb: [RATE_UNITS_LIQ, 'liquidRate', 'Flowback rate'], temp: [TEMP_UNITS, 'temperature', 'Temperature']
+    };
     var DEFAULT_UNITS = { time: 'h', pressure: 'psi', rate: 'bbl/d', rate_g: 'Mscf/d' };
     var DEFAULT_CLEANUP = { filter: 'none', decim: 'none', decimN: 5, decimTarget: 200, decimBinMin: 5, tStart: '', tEnd: '' };
 
@@ -737,6 +757,121 @@
         return { units: units, source: source, genericIsGas: genericIsGas };
     }
 
+    // ── 6.1: the unit written in a heading, read exactly ──────────────────
+    // PRiSM_inferColumnUnits looks for unit words anywhere in a heading: it takes "(m3/h)" for m³/d, "(kPa(g))" for absolute and "(kg/cm²)"
+    // for nothing (psia). A user load therefore reads the unit, in brackets or not, through the one unit table of WTS_import and
+    // matches it to the lists above by factor; a unit that matches none is asked about. Data stored before 6.1 keeps its reading.
+    // Words in brackets that name a gauge, a place or a phase, not a unit: "(quartz gauge A)", "(SN 12345)", "(at 9500 ft)".
+    var RE_NAME = /\bs\/?n\b[ :.#]*[\w.-]+|\b(gauge|gage|sensor|probe|well|channel|run|string|zone|no\.?) ?(#?[\w.-]*\d[\w.-]*|[a-z](?![\w\/]))|(\bat |@ ?)?\b\d[\d.,]* ?(ft|m)\b( ?(md|tvd|tvdss|mdrt|rkb|msl)\b)?/gi;
+    var RE_NOT_UNIT = /^(elapsed|raw|corrected|smoothed|filtered|measured|calculated|average|avg|mean|cumulative|quartz|memory|emr|dhpg|data|downhole|bottom|hole|bottomhole|surface|upper|lower|top|mid|middle|datum|mudline|main|backup|reference|test|oil|gas|water|liquid|total|gross|net|bhp|whp|thp|utc|gmt|local|site|to|hh|h{1,2}:mm(:ss)?|#?\d{1,3})$/i;
+    function _noUnit(x) { return x.replace(RE_NAME, ' ').split(/[\s,;]+/).every(function (w) { return !w || RE_NOT_UNIT.test(w); }); }
+    function _groups(h) {      // the bracketed parts at the outer level: "P (kPa(g)) [2]" → ["kPa(g)", "2"]
+        var out = [], d = 0, a = 0;
+        for (var i = 0; i < h.length; i++) {
+            var ch = h.charAt(i);
+            if (ch === '(' || ch === '[') { if (!d++) a = i + 1; }
+            else if ((ch === ')' || ch === ']') && d && !--d) out.push(h.slice(a, i).trim());
+        }
+        if (d) out.push(h.slice(a).trim());      // a bracket that is not closed
+        return out.filter(Boolean);
+    }
+    // text + unit key → { v, bare } when it is a unit of that list, else null
+    function _unitOf(text, key) {
+        var I = W.WTS_import, K = UNIT_KEYS[key];
+        if (!I || typeof I.unit !== 'function' || !K) return null;
+        var u = I.unit(text, K[1]);
+        if (!u || u.family !== K[1] || u.normal || u.abs === 'd') return null;
+        var gauge = K[1] === 'pressure' && u.abs === false && /(g|gauge|gage)\)?$/i.test(String(text).trim());
+        var hit = K[0].filter(function (x) {
+            return x.factor && Math.abs(x.factor / u.factor - 1) < 1e-4 && (K[1] !== 'pressure' || !!x.offset === gauge) && (K[1] !== 'temperature' || Math.abs(x.offset - u.offset) < 0.01);
+        })[0];
+        return hit ? { v: hit.v, bare: K[1] === 'pressure' && u.abs === false && !gauge } : null;
+    }
+    // One stretch of a heading (a bracket, or what stands outside the brackets) → the units in it: [{ v, bare } | { unknown }]. Every word
+    // counts, not only the last one; "g", "gauge", "a", "abs" behind the unit are its basis, but "gauge 1" and "gauge A" are names of a gauge
+    // (the unit then stays bare, which the page says). A factor beside the unit ("1000 bbl/d", "bbl/d x1000") is not understood.
+    var RE_G = /^(g|gauge|gage)$/i, RE_A = /^(a|abs|absolute)$/i, RE_TIMES = /^(x\d*|10{2,}|10[\^³⁶²]\S*|x?1?e\d+|thousand|million)$/i;
+    var RE_LIKE = {
+        pressure: /^([mc]mhg|inhg|[mc]?mh2o|fth2o|torr|h?pa|gpa|ksi|ksc|at[aeuü]|dynes?|(kgf?|k?n|lbf?|tf?|tonf?|dynes?)\/(cm|mm|m|in|ft|sqin|sqcm)[²2]?)$/i,
+        liquidRate: /^(?!.*(cf|[ns]m3|[ns]m³))[^\/]+\/(s|sec|min|h|hr|hour|d|day|wk|week|mo|month|y|yr|year)$/i,
+        gasRate: /^([^\/]*(cf|[ns]m3|[ns]m³)[^\/]*)\/(s|sec|min|h|hr|hour|d|day|wk|week|mo|month|y|yr|year)$/i, time: /^(ms|weeks?|months?|years?|yrs?)$/i
+    };
+    function _scanUnits(seg, key, group) {
+        var K = UNIT_KEYS[key][1], I = W.WTS_import, isP = K === 'pressure', out = [], like = null;
+        var w = seg.replace(/\s*\/\s*/g, '/').replace(/\s+per\s+/gi, '/').replace(/([a-z])\.(?=[a-z])/gi, '$1 ').replace(/([a-z\d²³])[(\[]\s*(g|a|gauge|gage|abs|absolute)\s*[)\]]/gi, '$1 $2')
+            .split(/[\s_,;:=|()\[\]]+|-(?=[a-z])/i).map(function (x) { return x.replace(/\.$/, ''); }).filter(Boolean);
+        var fam = function (x) { var u = I.unit(x, K); return !!u && u.family === K; };
+        for (var i = 0; i < w.length; i++) {
+            var a = w[i], n = 1, u = null, two = i + 1 < w.length && !RE_G.test(w[i + 1]) && !RE_A.test(w[i + 1]);
+            if (two && fam(a + '/' + w[i + 1])) { u = a + '/' + w[i + 1]; n = 2; }
+            else if (two && fam(a + w[i + 1]) && !fam(w[i + 1])) { u = a + w[i + 1]; n = 2; }
+            else if (two && RE_TIMES.test(a) && fam(a + w[i + 1])) { u = a + w[i + 1]; n = 2; }
+            else if (fam(a)) u = a;
+            else { var m = /^([a-z][a-z\d]*)\/(.+)$/i.exec(a); if (m && fam(m[2])) { if (fam(m[1])) { out.push({ unknown: a }); continue; } u = m[2]; } }      // "WHP/psig", but not "psi/bar"
+            if (u && isP && !group && !i && /^pa$/i.test(u)) u = null;      // "PA (psi)": the annulus
+            if (u && u.length === 1 && ((i && /^(gauge|gage|sensor|probe|well|channel|run|string|zone|no\.?)$/i.test(w[i - 1])) || (!group && i + n < w.length && !w.slice(i + n).every(function (x) { return RE_NOT_UNIT.test(x); })))) u = null;      // one letter: a name
+            if (!u) { if (!like && !(isP && !group && !i) && RE_LIKE[K] && RE_LIKE[K].test(a)) like = { unknown: a }; continue; }
+            var next = w[i + n] || '', prev = i ? w[i - 1] : '', r;
+            if (RE_TIMES.test(prev) || RE_TIMES.test(next) || (group && /^[\d.^]+$/.test(prev)) || (!isP && /^(k|m|mm)$/i.test(prev))) r = { unknown: seg.trim() };
+            else {
+                var b = '';
+                if (isP && RE_A.test(next)) b = '(a)';
+                else if (isP && RE_G.test(next) && !(next.length > 1 && /^(#?\d\S*|[a-z])$/i.test(w[i + n + 1] || ''))) b = '(g)';
+                if (b && /(psi|pa|bar|cm2|cm²|in2|atm|2o|hg|torr)$/i.test(u)) u += b;      // a unit that already says its basis keeps it
+                r = _unitOf(u, key) || { unknown: u };
+                if (r.bare && /^(abs|absolute)$/i.test(prev)) r.bare = false;
+            }
+            out.push(r); i += n - 1;
+        }
+        return out.length ? out : like ? [like] : [];
+    }
+    // heading → { v, bare } | { unknown: text } | null (no unit in the heading)
+    function _unitIn(header, key) {
+        var h = String(header == null ? '' : header).trim(), G2 = _groups(h), hits = [], odd = [], basis = '';
+        G2.forEach(function (g) {
+            var r = _unitOf(g, key), a = r ? [r] : _scanUnits(g, key, true);
+            if (a.length) hits = hits.concat(a); else if (RE_G.test(g)) basis = 'g'; else if (RE_A.test(g)) basis = 'a'; else if (!_noUnit(g)) odd.push(g);
+        });
+        var rest = h, d = 0;
+        rest = rest.split('').map(function (ch) { if (ch === '(' || ch === '[') { d++; return ' '; } if (ch === ')' || ch === ']') { if (d) d--; return ' '; } return d ? ' ' : ch; }).join('');
+        if (!hits.length || UNIT_KEYS[key][1] === 'pressure') hits = hits.concat(_scanUnits(rest, key, false));
+        var after = /[)\]] *(g|gauge|gage|a|abs|absolute)\b(?! *(#?\d|[a-z]\b))/i.exec(h);      // "Pressure (bar) gauge"
+        if (after && !basis) basis = RE_G.test(after[1]) ? 'g' : 'a';
+        if (basis && hits.length) hits.forEach(function (r) { if (r.bare) { if (basis === 'g') r.v = GAUGE_TWIN[r.v] || r.v; r.bare = false; } });
+        if (!hits.length) return odd.length || (basis && !after) ? { unknown: odd[0] || G2[0] } : null;
+        var no = hits.filter(function (r) { return r.unknown; })[0]; if (no) return no;
+        var sure = hits.filter(function (r) { return !r.bare; }), one = sure[0] || hits[0];
+        // two units in one heading: "psi / bar", "(psia) barg"; a bare unit beside its own (g) or (a) is the same one
+        return hits.every(function (r) { return r.v === one.v || (r.bare && GAUGE_TWIN[r.v] === one.v); }) ? one : { unknown: h.slice(0, 24) };
+    }
+    // every mapped heading → { units, source, unknown: {key: {hd, text}}, bare: [{key, hd}], none: [as bare: a pressure without a unit], mixed: [text], genericIsGas }
+    function _readUnits(headers, mapping, dateCols) {
+        // the second column is taken as the pressure when nothing else is mapped (_buildDataset): its heading is read as one
+        if (mapping && mapping.length > 1 && !mapping[1] && !mapping.some(function (r) { return /^(pressure|rate|rate_o|rate_g|rate_w)$/.test(r); })) { mapping = mapping.slice(); mapping[1] = 'pressure'; }
+        var inf = PRiSM_inferColumnUnits(headers, mapping, dateCols), out = { units: inf.units, source: inf.source, unknown: {}, bare: [], none: [], mixed: [], genericIsGas: inf.genericIsGas }, first = {};
+        if (!W.WTS_import || typeof W.WTS_import.unit !== 'function') return out;
+        (mapping || []).forEach(function (role, c) {
+            if (!role || role === 'period' || !headers || headers[c] == null || (role === 'time' && dateCols && dateCols[c])) return;
+            var hd = String(headers[c]), key = role === 'rate_o' || role === 'rate_w' ? 'rate' : role, r = _unitIn(hd, key);
+            if (role === 'rate' && (!r || r.unknown)) { var g = _unitIn(hd, 'rate_g'); if (g && (!g.unknown || inf.genericIsGas || !r)) { r = g; key = 'rate_g'; out.genericIsGas = true; } }
+            if (!r) { if (UNIT_KEYS[key][1] === 'pressure') { if (!inf.source[key]) out.none.push({ key: key, hd: hd, v: 'psi' }); else if (GAUGE_TWIN[inf.units[key]]) out.bare.push({ key: key, hd: hd, v: inf.units[key] }); } return; }
+            var q = '"' + hd + '"';
+            if (first[key]) { if (first[key].v !== r.v || r.unknown) out.mixed.push(q + ' has another unit than "' + first[key].hd + '": one unit is used for both'); return; }
+            first[key] = { hd: hd, v: r.v };
+            if (r.unknown) { delete out.units[key]; delete out.source[key]; out.unknown[key] = { hd: hd, text: r.unknown }; return; }
+            out.units[key] = r.v; out.source[key] = 'header';
+            if (r.bare) out.bare.push({ key: key, hd: hd, v: r.v });
+        });
+        return out;
+    }
+    function _askKeys(st) { return Object.keys(st.unknown || {}); }
+    function _askHTML(st) {
+        return '<span style="color:var(--yellow);">' + _askKeys(st).map(function (k) {
+            var x = st.unknown[k];
+            return 'The heading "' + _escapeHTML(String(x.hd).slice(0, 40)) + '" gives no unit that is known here ("' + _escapeHTML(String(x.text).slice(0, 24)) + '").';
+        }).join(' ') + ' Pick ' + _askKeys(st).map(function (k) { return UNIT_KEYS[k][2]; }).join(', ') + ' under Units: the data is used after that. If the unit is not in the list, convert the column first or set it to ignore.</span>';
+    }
+
     // FNV-1a 32-bit.
     function _fnv(s) {
         var h = 0x811C9DC5;
@@ -967,6 +1102,7 @@
             var mapTxt = JSON.stringify({
                 v: 2, mapping: st.mapping, units: st.units, ratePhase: st.ratePhase, cleanup: st.cleanup
             });
+            if (_askKeys(st).length) { var o61 = JSON.parse(mapTxt); o61.units = Object.assign({}, st.units); _askKeys(st).forEach(function (k) { delete o61.units[k]; }); o61.ask = _askKeys(st); mapTxt = JSON.stringify(o61); }
             (typeof WTS_lsSet === 'function' ? WTS_lsSet('wts_prism_mapping_' + st.hash, mapTxt, { raw: true }) : ls.setItem('wts_prism_mapping_' + st.hash, mapTxt));   /* ls-raw: fallback */
         } catch (e) { /* ignore */ }
     }
@@ -975,8 +1111,27 @@
     function _rememberName(text, name) {
         var st = _getState();
         st.nameFor = { hash: _fnv(String(text || '')), name: name };
+        var o = { v: 2, name: name, hash: st.nameFor.hash };
+        if (_isFresh(text)) o.u61 = 1;
+        _textNote(o);
+    }
+    function _textNote(o) {
+        var ls = _ls(), txt = JSON.stringify(o);
+        if (ls) { try { (typeof WTS_lsSet === 'function' ? WTS_lsSet('wts_prism_units', txt, { raw: true }) : ls.setItem('wts_prism_units', txt)); } catch (e) { /* ignore */ } }   /* ls-raw: fallback */
+    }
+    // A text loaded by the user in 6.1 or later has its headings read by _readUnits, also after a reload; a text without this mark was
+    // loaded before 6.1 and keeps the reading it was stored with.
+    function _markFresh(text) {
+        var ls = _ls(), h = _fnv(String(text || '')), o = null;
+        if (!ls) return;
+        try { o = JSON.parse(ls.getItem('wts_prism_units') || 'null'); } catch (e) { o = null; }
+        if (!o || typeof o !== 'object' || o.hash !== h) o = { v: 2, name: null, hash: h };
+        o.u61 = 1;
+        _textNote(o);
+    }
+    function _isFresh(text) {
         var ls = _ls();
-        if (ls) { try { (typeof WTS_lsSet === 'function' ? WTS_lsSet('wts_prism_units', JSON.stringify({ v: 2, name: name, hash: st.nameFor.hash }), { raw: true }) : ls.setItem('wts_prism_units', JSON.stringify({ v: 2, name: name, hash: st.nameFor.hash }))); } catch (e) { /* ignore */ } }   /* ls-raw: fallback */
+        try { var o = ls ? JSON.parse(ls.getItem('wts_prism_units') || 'null') : null; return !!(o && o.u61 && o.hash === _fnv(String(text || ''))); } catch (e) { return false; }
     }
     function _nameForText(text) {
         var st = _getState();
@@ -1008,7 +1163,8 @@
 
     // Adopt parsed rows into the state: mapping (cached per header shape or
     // auto), units (cached, else inferred from headers), rate phase, cleanup.
-    function _adoptRows(st, rows, headers, dateCols, errors) {
+    // fresh: a load by the user (6.1), whose headings are read by _readUnits
+    function _adoptRows(st, rows, headers, dateCols, errors, fresh) {
         st.rawRows = rows;
         st.headers = headers || null;
         st.dateCols = dateCols || null;
@@ -1018,7 +1174,10 @@
         var saved = _loadShapeSettings(st.hash);
         var auto = PRiSM_autoMapColumns(st.headers, rows, st.dateCols);
         st.mapping = (saved && Array.isArray(saved.mapping) && saved.mapping.length === ncols) ? saved.mapping.slice() : auto;
-        var inf = PRiSM_inferColumnUnits(st.headers, st.mapping, st.dateCols);
+        var inf = fresh ? _readUnits(st.headers, st.mapping, st.dateCols) : PRiSM_inferColumnUnits(st.headers, st.mapping, st.dateCols);
+        st.fresh = !!fresh;
+        st.unknown = {};
+        Object.keys(inf.unknown || {}).forEach(function (k) { if (!saved || !saved.units || (Array.isArray(saved.ask) && saved.ask.indexOf(k) !== -1)) st.unknown[k] = inf.unknown[k]; });
         st.units = Object.assign({}, DEFAULT_UNITS, inf.units, (saved && saved.units) || {});
         st.unitSource = Object.assign({}, inf.source);
         if (saved && saved.units) Object.keys(saved.units).forEach(function (k) { st.unitSource[k] = 'saved'; });
@@ -1027,7 +1186,7 @@
         st.cleanup = Object.assign({}, DEFAULT_CLEANUP, (saved && saved.cleanup) || {});
     }
 
-    function _adoptText(text) {
+    function _adoptText(text, fresh) {
         var st = _getState();
         var res = PRiSM_parseTextEnhanced(String(text == null ? '' : text));
         if (!res.rows.length) { st.parseErrors = res.errors; return false; }
@@ -1035,14 +1194,14 @@
         st.workbook = null;
         st.sheetIdx = 0;
         st.sep = res.sep;
-        _adoptRows(st, res.rows, res.headers, res.dateCols, res.errors);
+        _adoptRows(st, res.rows, res.headers, res.dateCols, res.errors, fresh);
         return true;
     }
 
     function _adoptSheet(st) {
         var s = st.workbook && st.workbook.sheets[st.sheetIdx];
         if (!s) return false;
-        _adoptRows(st, s.rows.slice(), s.headers ? s.headers.slice() : null, s.dateCols, []);
+        _adoptRows(st, s.rows.slice(), s.headers ? s.headers.slice() : null, s.dateCols, [], true);
         return s.rows.length > 0;
     }
 
@@ -1144,6 +1303,7 @@
             + '        <div class="fg-item" style="flex:1 1 130px; min-width:0;"><label for="prism_unit_rate_g">Rate (gas)</label><select id="prism_unit_rate_g"></select></div>'
             + '        <div class="fg-item" id="prism_rate_phase_item" style="flex:1 1 150px; min-width:0; display:none;"><label for="prism_rate_phase">Rate used for analysis</label><select id="prism_rate_phase"></select></div>'
             + '      </div>'
+            + '      <div id="prism_unit_ask" style="display:flex; flex-wrap:wrap; gap:10px; margin-top:8px;"></div>'
             + '      <div id="prism_unit_msg" style="margin-top:8px; font-size:12px; color:var(--text3); line-height:1.5;"></div>'
             + '    </div>'
 
@@ -1253,15 +1413,15 @@
             // Same session: repaint from state, never re-commit (keeps a crop).
             _paintAll();
             _renderPreview();
-            _setMsg(_activeStatusHTML());
+            _setMsg(_askKeys(st).length ? _askHTML(st) : _activeStatusHTML());
         } else {
             var ta = _byId('prism_data_paste');
             var text = ta ? ta.value : '';
-            if (text.trim() && _adoptText(text)) {
+            if (text.trim() && _adoptText(text, _isFresh(text))) {
                 st.fileName = _nameForText(text);
                 if (fnl) fnl.textContent = st.fileName || '';
                 _paintAll();
-                var ds = _buildDataset(true);
+                var ds = _askKeys(st).length ? null : _buildDataset(true);
                 if (!hasActive && ds && ds.t.length) {
                     ds.name = st.fileName || 'Pasted data';
                     ds.source = st.fileName ? 'file' : 'paste';
@@ -1271,7 +1431,7 @@
                     }
                 }
                 _renderPreview();
-                _setMsg(_activeStatusHTML());
+                _setMsg(_askKeys(st).length ? _askHTML(st) : _activeStatusHTML());
             } else if (hasActive) {
                 _setMsg(_activeStatusHTML());
             }
@@ -1456,7 +1616,7 @@
                 text = ta.value;
                 _save('prism', ['prism_data_paste']);
             }
-            if (!_adoptText(text)) {
+            if (!_adoptText(text, meta.source !== 'sample')) {
                 _setMsg('<span style="color:var(--red);">No valid data rows. '
                     + _escapeHTML((st.parseErrors || []).slice(0, 3).join(' · ')) + '</span>');
                 var prev0 = _byId('prism_data_preview'), stats0 = _byId('prism_data_stats');
@@ -1467,10 +1627,17 @@
             if (meta.name) _rememberName(text, meta.name);
             st.fileName = meta.name || _nameForText(text);
             source = meta.source || (st.fileName ? 'file' : 'paste');
+            if (source !== 'sample') _markFresh(text);
         }
         var fnl = _byId('prism_data_filename');
         if (fnl) fnl.textContent = st.fileName || '';
         _paintAll();
+        if (_askKeys(st).length) {      // 6.1: nothing becomes the active dataset before the unit is known
+            st.lastApplied = null; st.sheetOpen = st.source === 'workbook';
+            _renderPreview();
+            _setMsg(_askHTML(st));
+            return null;
+        }
         var ds = _buildDataset(true);
         if (!ds || !ds.t || !ds.t.length) {
             _renderPreview();
@@ -1481,13 +1648,7 @@
         ds.source = source;
         _commit(ds, source);
         // A workbook sheet is kept as canonical CSV text so a reload restores it.
-        if (source === 'file' && st.source === 'workbook') {
-            var csv = _datasetToCSV(ds);
-            var ta2 = _byId('prism_data_paste');
-            if (ta2) { ta2.value = csv; _save('prism', ['prism_data_paste']); } else _persistText(csv);
-            _rememberName(csv, ds.name);
-            st.wbCsvHash = _fnv(csv);
-        }
+        if (source === 'file' && st.source === 'workbook') _keepSheet(st, ds);
         _renderPreview();
         _renderRateOnlyBanner(ds);
         var ncols = st.rawRows[0] ? st.rawRows[0].length : 0;
@@ -1495,6 +1656,15 @@
             + 'Dataset active: ' + ds.t.length + ' points' + (ds.p ? '' : ' (rates only)') + '.</span>'
             + (st.errors && st.errors.length ? ' <span style="color:var(--yellow);">' + st.errors.length + ' rows skipped.</span>' : ''));
         return ds;
+    }
+
+    function _keepSheet(st, ds) {
+        var csv = _datasetToCSV(ds);
+        var ta2 = _byId('prism_data_paste');
+        if (ta2) { ta2.value = csv; _save('prism', ['prism_data_paste']); } else _persistText(csv);
+        _rememberName(csv, ds.name);
+        st.wbCsvHash = _fnv(csv);
+        st.sheetOpen = false;
     }
 
     function _datasetToCSV(ds) {
@@ -1516,6 +1686,7 @@
     W.PRiSM_doUseData = function PRiSM_doUseData() {
         var st = _getState();
         if (!st.rawRows || !st.rawRows.length) return _enhParse();
+        if (_askKeys(st).length) { _setMsg(_askHTML(st)); return null; }
         var ds = _buildDataset(true);
         if (!ds || !ds.t || !ds.t.length) {
             _setMsg('<span style="color:var(--red);">No usable rows after cleanup. Loosen the filter or time range.</span>');
@@ -1524,6 +1695,7 @@
         ds.name = st.fileName || 'Pasted data';
         ds.source = st.fileName ? 'file' : 'paste';
         _commit(ds, ds.source);
+        if (st.sheetOpen && st.source === 'workbook') _keepSheet(st, ds);
         _renderPreview();
         _renderRateOnlyBanner(ds);
         _setMsg('<span style="color:var(--green);">Dataset of ' + ds.t.length + ' points active.</span>');
@@ -1537,7 +1709,8 @@
         meta = meta || {};
         var st = _getState();
         text = String(text == null ? '' : text);
-        if (!_adoptText(text)) return null;
+        if (!_adoptText(text, meta.source !== 'sample' && _isFresh(text))) return null;
+        if (_askKeys(st).length) return null;      // loaded in 6.1 with a unit that was never picked
         if (meta.name) _rememberName(text, meta.name);
         st.fileName = meta.name || _nameForText(text);
         var ta = _byId('prism_data_paste');
@@ -1621,7 +1794,12 @@
         var apply = _byId('prism_map_apply');
         var reset = _byId('prism_map_reset');
         if (apply) apply.onclick = function () {
-            var inf = PRiSM_inferColumnUnits(st.headers, st.mapping, st.dateCols);
+            var inf = _readUnits(st.headers, st.mapping, st.dateCols);
+            st.fresh = true;
+            st.unknown = {};
+            Object.keys(inf.unknown).forEach(function (k) { if (st.unitSource[k] !== 'user' && st.unitSource[k] !== 'saved') st.unknown[k] = inf.unknown[k]; });
+            if (_askKeys(st).length) { PRiSM_renderUnitPickers(); _setMsg(_askHTML(st)); return; }
+            if (st.source === 'paste') { var taF = _byId('prism_data_paste'); if (taF) _markFresh(taF.value); }
             Object.keys(inf.units).forEach(function (k) {
                 if (st.unitSource[k] !== 'user' && st.unitSource[k] !== 'saved') { st.units[k] = inf.units[k]; st.unitSource[k] = inf.source[k]; }
             });
@@ -1674,12 +1852,15 @@
         var fill = function (selId, list, current, key) {
             var s = _byId(selId);
             if (!s) return;
-            s.innerHTML = list.map(function (u) {
-                return '<option value="' + u.v + '"' + (u.v === current ? ' selected' : '') + '>' + u.label + '</option>';
+            var open = !!(st.unknown && st.unknown[key]);
+            s.innerHTML = (open ? '<option value="" selected>— pick the unit —</option>' : '') + list.map(function (u) {
+                return '<option value="' + u.v + '"' + (!open && u.v === current ? ' selected' : '') + '>' + u.label + '</option>';
             }).join('');
             s.onchange = function () {
+                if (!s.value) return;
                 st.units[key] = s.value;
                 st.unitSource[key] = 'user';
+                if (st.unknown) delete st.unknown[key];
                 _saveShapeSettings(st);
                 _showUnitMsg();
                 _recommit('Units updated.');
@@ -1689,6 +1870,12 @@
         fill('prism_unit_pressure', PRESSURE_UNITS,  st.units.pressure, 'pressure');
         fill('prism_unit_rate',     RATE_UNITS_LIQ,  st.units.rate,     'rate');
         fill('prism_unit_rate_g',   RATE_UNITS_GAS,  st.units.rate_g,   'rate_g');
+        // the other channels have a unit box only when their heading leaves the unit open
+        var ask = _byId('prism_unit_ask'), more = ['pressure_surf', 'pressure_ann', 'rate_fb', 'temp'].filter(function (k) { return (st.unknown && st.unknown[k]) || st.unitSource[k] === 'user'; });
+        if (ask) {
+            ask.innerHTML = more.map(function (k) { return '<div class="fg-item" style="flex:1 1 130px; min-width:0;"><label for="prism_unit_' + k + '">' + UNIT_KEYS[k][2] + '</label><select id="prism_unit_' + k + '"></select></div>'; }).join('');
+            more.forEach(function (k) { fill('prism_unit_' + k, UNIT_KEYS[k][0], st.units[k], k); });
+        }
 
         var phases = _ratePhasesPresent(st);
         var item = _byId('prism_rate_phase_item'), ps = _byId('prism_rate_phase');
@@ -1724,7 +1911,30 @@
         if (mapsTime && !st.unitSource.time && st.units.time === 'h') {
             html = '<span style="color:var(--yellow);">The time unit could not be read from the file — hours assumed. Change it above if the time column is in other units.</span><br>' + html;
         }
+        // 6.1: what a heading leaves open is said, with one press to change it
+        var R = _readUnits(st.headers, st.mapping, st.dateCols), say = [], abs = [];
+        R.bare.forEach(function (b) { if ((st.units[b.key] || st.units.pressure) === b.v && !(st.unknown && st.unknown[b.key])) abs.push(b); });
+        var names = function (a) { return a.map(function (b) { return '"' + _escapeHTML(b.hd.slice(0, 40)) + '"'; }).join(', '); }, said = abs.length ? names(abs) + ' read as absolute.' : '';
+        var none = st.fresh ? R.none.filter(function (b) { return (st.units[b.key] || st.units.pressure) === 'psi' && !st.unitSource[b.key]; }) : [];
+        if (none.length) { said += (said ? ' ' : '') + names(none) + (none.length > 1 ? ' give' : ' gives') + ' no unit: read as psia.'; abs = abs.concat(none); }
+        if (abs.length) say.push('<span style="color:var(--yellow);">' + said + '</span> <button class="btn btn-secondary" id="prism_unit_gauge" type="button">Read as gauge</button>');
+        R.mixed.forEach(function (x) { say.push('<span style="color:var(--yellow);">' + _escapeHTML(x) + '.</span>'); });
+        if (_askKeys(st).length) say.push(_askHTML(st));
+        else Object.keys(R.unknown).concat(Object.keys(R.units)).forEach(function (k) {      // stored before 6.1, or a saved choice: not what the heading says
+            var x = R.unknown[k], used = st.units[k], L = UNIT_KEYS[k] && UNIT_KEYS[k][0], a = L && L.filter(function (u) { return u.v === used; })[0], b = !x && L ? L.filter(function (u) { return u.v === R.units[k]; })[0] : null;
+            if (!a || st.unitSource[k] === 'user' || k === 'time' && used === 'date') return;
+            if (x) say.push('<span style="color:var(--yellow);">"' + _escapeHTML(x.hd.slice(0, 40)) + '" is read as ' + a.label + ', as stored. Pick the unit above to change it.</span>');
+            else if (b && a.factor && b.factor && (Math.abs(a.factor / b.factor - 1) > 1e-6 || (b.offset && !a.offset))) say.push('<span style="color:var(--yellow);">The heading says ' + b.label + ', the data is read as ' + a.label + ', as stored. Pick the unit above to change it.</span>');
+        });
+        if (say.length) html = say.join('<br>') + '<br>' + html;
         msg.innerHTML = html;
+        var gb = _byId('prism_unit_gauge');
+        if (gb) gb.onclick = function () {
+            abs.forEach(function (b) { st.units[b.key] = GAUGE_TWIN[b.v] || b.v; st.unitSource[b.key] = 'user'; });
+            _saveShapeSettings(st);
+            PRiSM_renderUnitPickers();
+            _recommit('Pressure read as gauge.');
+        };
     }
 
     function PRiSM_renderCleanupPanel() {
@@ -1846,7 +2056,8 @@
             } else if (role === 'rate_fb') {
                 extra[field] = PRiSM_convertRate(raw, st.units.rate_fb || st.units.rate, false).values;
             } else {
-                extra[field] = (st.units.temp === 'C') ? raw.map(function (v) { return v * 1.8 + 32; }) : raw.slice();
+                var tu = TEMP_UNITS.filter(function (x) { return x.v === st.units.temp; })[0];
+                extra[field] = (tu && tu.v !== 'F') ? raw.map(function (v) { return v * tu.factor + tu.offset; }) : raw.slice();
             }
         });
 

@@ -652,20 +652,23 @@
         return rows;
     }
     // 6.0 (walk-1): a station that is still being typed (or that the model does not take) stays in the table as a draft; only whole stations go to the model. The
-    // draft belongs to the survey it was typed beside: another survey (an import, another well, an example) takes its place
+    // draft belongs to the survey it was typed beside: another survey (an import, an example) takes its place. 6.1: it also belongs to its
+    // well (another well with an equal survey does not show it) and outlives a page change; in memory only, a reload loses it
+    function _svWell() { var W = G.WTS_wells; try { return W && typeof W.active === 'function' ? String(W.active() || '') : ''; } catch (e) { return ''; } }
     function _svDraft(M) {
         var d = ST.svDraft; if (!d) return null;
+        if (d.well !== _svWell()) return null;
         if (d.live || (M && M.well && JSON.stringify(M.well.survey || []) === d.key)) return d.rows;
         ST.svDraft = null; return null;
     }
     function _svWhole(M) { var n = _surveyMode(M) === 'mdtvd' ? 2 : 3; return function (r) { for (var i = 0; i < n; i++) if (!_fin(r[i])) return false; return true; }; }
     function _surveyEdit() {
         var M = ST.M || _read(), rows = _collectTable('survey'), whole = rows.filter(_svWhole(M)), same = JSON.stringify(whole) === JSON.stringify((M && M.well.survey) || []), r = null;
-        ST.svDraft = { rows: rows, live: true };
+        ST.svDraft = { rows: rows, live: true, well: _svWell() };
         if (!same) r = _writeTable('survey', whole, true); else { ST.tblWarn = ST.tblWarn || {}; ST.tblWarn.survey = []; }
         M = ST.M || M;
         var kept = (M && M.well.survey) || [];
-        ST.svDraft = kept.length === rows.length ? null : { rows: rows, key: JSON.stringify(kept) };
+        ST.svDraft = kept.length === rows.length ? null : { rows: rows, key: JSON.stringify(kept), well: _svWell() };
         if (ST.svDraft && ST.tblWarn && ST.tblWarn.survey) ST.tblWarn.survey = ST.tblWarn.survey.filter(function (w) { return w && w.code !== 'ROWS_DROPPED'; });      // each row says it itself
         _refreshTableWarn('survey');
         return r;
@@ -4201,7 +4204,6 @@
     }
 
     function render(body) {
-        ST.svDraft = null;
         body.innerHTML = CSS + '<div id="wp_root">' + _stepsHtml() + _resHtml() + _sectionsHtml() + '</div>';
         // checkbox defaults (the model defaults; restore applies the saved values)
         _tag(UNITS);
@@ -4338,7 +4340,10 @@
         // now would read the previous well's controls (a wrong, wasted solve). Any other dispatch re-reads the model and solves when it
         // differs from the last solve.
         var again = function (e) {
-            ST.svDraft = null;
+            // the draft station stays with its well through a switch, a new name or a copy; a project open or a removed well drops it (6.1)
+            var dl = e && e.type === 'wts:well-changed' && e.detail && Array.isArray(e.detail.list) ? e.detail.list : null;
+            var sw = e && e.type === 'wts:project-loaded' && e.detail && e.detail.source === 'well';      // the first half of a well switch
+            if (!sw && (!dl || (ST.svDraft && !dl.some(function (w) { return w && String(w.id) === ST.svDraft.well; })))) ST.svDraft = null;
             if (!_byId('wp_root')) return;
             _ext('reset');
             ST.sens = null; ST.beans = null; ST.match = null; ST.prov = {}; ST.tune = null; ST.tunePrev = null; ST.untuned = null; var mr = _byId('wp_matchres'); if (mr) mr.innerHTML = ''; var tr0 = _byId('wp_tuneres'); if (tr0) tr0.innerHTML = '';
@@ -4352,6 +4357,7 @@
         };
         document.addEventListener('wts:well-changed', again);
         document.addEventListener('wts:project-loaded', again);
+        document.addEventListener('wts:project-new', function () { ST.svDraft = null; });
         document.addEventListener('wts:wellperf-model-changed', function (e) { if (_byId('wp_root')) { if (!ST.batch) G.calcWellPerf(); if (!e || !e.detail || !e.detail.keys || e.detail.keys.indexOf('tests') !== -1) _syncMatchTests();
             // B (WP22): a geo write from elsewhere (an import, a script) shows in the geotherm and heat-layer tables unless one is being edited
             var ae = document.activeElement; if (e && e.detail && e.detail.keys && e.detail.keys.indexOf('geo') !== -1 && !(ae && ae.closest && ae.closest('#wp_tbl_geo,#wp_tbl_hlayers'))) ['geo', 'hlayers'].forEach(_renderTable);
