@@ -66,7 +66,7 @@
         if (!R && !ST.open) return h + '<div class="info-bar">Hanging load, weight at the injector and pull left of one string, on the well path of the well model.</div><div class="btn-row">' + _btn('wct-open', 'Open') + '</div>';
         R = R || _blank();
         var dl = function (id, a) { return '<datalist id="' + id + '">' + (a || []).map(function (v) { return '<option value="' + _esc(_in(v, 'lengthSmall')) + '"></option>'; }).join('') + '</datalist>'; };
-        h += '<div class="btn-row">' + _btn('wct-schem', 'Copy from the well schematic') + _btn('wct-model', 'Copy from the well model') + (_rec(_model()) ? _btn('wct-del', 'Remove this check') : '') + '</div><div id="ig_ct_msg" class="rp-skip" role="status" aria-live="polite">' + _msg() + '</div>';
+        h += '<div class="btn-row">' + _btn('wct-schem', 'Copy from the well schematic') + _btn('wct-model', 'Copy from the well model') + (_rec(_model()) ? _btn('wct-del', 'Remove this check') : '') + '</div><div id="ig_ct_msg" class="rp-skip" style="font-size:12px;line-height:1.5" role="status" aria-live="polite">' + _msg() + '</div>';
         h += dl('ig_ct_ods', C && C.ODS) + dl('ig_ct_walls', C && C.WALLS) + '<div class="fg" style="margin-top:10px">' + _sel('ig_ct_use', 'Used as', (R.use ? [] : [['', 'Not chosen']]).concat([['job', 'Job string on the injector'], ['hung', 'Hung in the well (velocity string)']]), R.use) +
             _sel('ig_ct_end', 'End of the string', [['', 'Not chosen'], ['open', 'Open'], ['closed', 'Closed (plug, motor, check valve)']], R.end) + '</div>';
         R.sec.forEach(function (s, i) {

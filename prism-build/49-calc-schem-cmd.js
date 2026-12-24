@@ -3514,7 +3514,7 @@
     function _profAsk(X, name, kind, v, prof, way) {      // way = the line for a no-go nipple in that place
         var w = String(v || '').trim().toUpperCase(), m = /^(XN|RN|X|R)$/.exec(w), n = _cap(String(name)); if (!m) return;
         if (prof && prof !== w) X.ask(n + ': the name says ' + prof + ' and the profile ' + w + '. Press Enter again if both are right.');
-        else if (_profKind(w) === 'nogo' && kind !== 'nogo') X.ask(n + ': ' + w + ' is the profile of a no-go nipple, with a shoulder that is smaller than its seal bore. For that write: ' + (way ? way + w : w + ' nipple at \u2039depth\u203a') + '. Press Enter again to keep the row as it is typed.');
+        else if (_profKind(w) === 'nogo' && kind !== 'nogo') X.ask(n + ': ' + w + ' is the profile of a no-go nipple, with a shoulder that is smaller than its seal bore. For that ' + (way ? 'write: ' + way + w : 'write no-go nipple in place of its name') + '. Press Enter again to keep the row as it is typed.');
         else if (_profKind(w) !== 'nogo' && kind === 'nogo') X.ask(n + ': ' + w + ' is the profile of a nipple without a no-go, and this is a no-go nipple. Press Enter again if that is right.');
     }
     function _nogoAsk(X, name, r) { if (_fin(r.sealBore_in) && !_fin(r.id_in)) X.ask(_cap(String(name)) + ': no-go bore not entered: the smallest bore can be less than ' + X.F.dia(r.sealBore_in) + '. Give it with the word id, or press Enter again to go on without it.'); else if (_noShoulder(r)) X.ask(_cap(String(name)) + ': the no-go bore ' + X.F.dia(r.id_in) + ' is not smaller than the seal bore ' + X.F.dia(r.sealBore_in) + '. Is it the seal bore again? Press Enter again if both are right.'); }

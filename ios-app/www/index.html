@@ -29046,7 +29046,7 @@ var REGISTRY_ADDITIONS = {
     // converted numbers, with a heading that both releases read the same way; every column stays. It is written only when a second reading gives the same record.
     var NEW61 = { pressure: { kPag: 1, MPag: 1, 'kg/cm2': 1, 'kg/cm2g': 1, mbar: 1, mbarg: 1 }, liquidRate: { 'm3/h': 1 }, gasRate: { 'm3/h': 1, 'e3m3/d': 1 }, temperature: { K: 1, R: 1 }, time: {} };
     var CANON = { time: ['h', 'h', 'Time'], pressure: ['psi', 'psia', 'Pressure'], liquidRate: ['bbl/d', 'bbl/d', 'Rate'], gasRate: ['Mscf/d', 'Mscf/d', 'Gas rate'], temperature: ['F', 'F', 'Temperature'] };
-    var ROLE_HEAD = { pressure: 'Pressure', pressure_surf: 'Surface pressure', pressure_ann: 'Annulus pressure', rate_o: 'Oil rate', rate_w: 'Water rate', rate_g: 'Gas rate', rate_fb: 'Flowback rate', temp: 'Temperature', time: 'Time' };
+    var ROLE_HEAD = { pressure: 'Pressure', rate_o: 'Oil rate', rate_w: 'Water rate', rate_g: 'Gas rate', time: 'Time' };      // the other channels keep the role name that both releases map
     function _roleKey(st, role, gas) { return role === 'rate_o' || role === 'rate_w' ? 'rate' : role === 'rate' ? (gas ? 'rate_g' : 'rate') : role; }
     // the unit of a key as _buildDataset takes it: the surface and annulus pressure and the flowback rate follow the main one
     function _effUnit(units, k) { return units[k] || (k === 'pressure_surf' || k === 'pressure_ann' ? units.pressure : k === 'rate_fb' ? units.rate : k === 'temp' ? 'F' : DEFAULT_UNITS[k]); }
@@ -29066,7 +29066,7 @@ var REGISTRY_ADDITIONS = {
             });
             if (!differs) return;
             var names = {}, heads = cols.map(function (x, c) {
-                var h = x.date ? 'Date' : x.fam ? (x.role === 'rate' ? CANON[x.fam][2] : ROLE_HEAD[x.role]) + ' converted (' + CANON[x.fam][1] + ')' : String((st.headers && st.headers[c]) || 'Column ' + (c + 1)).replace(/[\t\r\n"]+/g, ' ').trim();
+                var h = x.date ? 'Date' : x.fam ? (EXTRA_CHANNELS[x.role] ? x.role + '_converted (' : (x.role === 'rate' ? CANON[x.fam][2] : ROLE_HEAD[x.role]) + ' converted (') + CANON[x.fam][1] + ')' : String((st.headers && st.headers[c]) || 'Column ' + (c + 1)).replace(/[\t\r\n"]+/g, ' ').trim();
                 while (names[h.toLowerCase()]) h = h.replace(/( \d+)?( \([^)]*\))?$/, function (m, n, u) { return ' ' + ((+n || 1) + 1) + (u || ''); });
                 names[h.toLowerCase()] = 1; return h;
             });
@@ -131063,7 +131063,7 @@ function df(id, t, c, n, more) {
     setup: [{ action: 'prismDfit' }].concat(n ? [{ action: 'prismStep', args: n }, { scroll: t }] : [], more || []) };
 }
 var prism = {
-  route: 'prism', reviewed: 'v6.1', reviewedSrc: '0690096f', units: 'field',
+  route: 'prism', reviewed: 'v6.1', reviewedSrc: 'c88f8d19', units: 'field',
   keywords: ['well test analysis', 'pressure transient', 'PTA', 'derivative', 'skin', 'DFIT'],
   purpose: 'Interprets a pressure test: load the data, pick the period, read the derivative, fit a model, report k, [[glossary#skin|skin]] and storage.',
   what: ['Five steps, ① Data to ⑤ Report, in the step bar.',
@@ -131735,7 +131735,7 @@ related: ['cheminj', 'wts', 'gaspvt'],
 shots: [Sh('view', 'both', 'Hydrate segment cards', '', []),
 Sh('sum', 'desktop', 'Summary table', RES, ['#wts_hydrate_summary .dtable~1'], T('#wts_hydrate_summary .dtable'))]
 }),
-cheminj: Gd('cheminj', 'b26fb99e', 'cj_', {
+cheminj: Gd('cheminj', '27c91023', 'cj_', {
 keywords: ['MEG', 'pump', 'dosing', 'downhole injection', 'capillary'],
 notDocumented: ['^cj_[a-z0-9]+_[2-6]$~lines 2 to 6 repeat line 1', '^cj_(fc|glyloss|sour|band_[ga]|minf|(act|wat|peak|ve|spmmax|actd|rod|dpq|o2)_1)$~advanced fields; each has an ⓘ note', 'cal_pd~see Air pressure during the test', '^cj_dh[a-z]+_1$~downhole point: the two steps'],
 purpose: 'Plans hydrate inhibitor, H2S scavenger and treating-chemical injection per point, with pump settings and checks.',
@@ -155905,7 +155905,8 @@ pipesz: {
             var dp = function (v) { return Math.abs(v) < 10 && v % 1 ? 2 : 0; }, dhi = dp(hi);
             // a small converted limit with a fraction (13.57 kPa/m): one more digit, never rounded up (review of 6.1, N4)
             if (hi !== rg.r[1] && Math.abs(hi) < 100 && hi % 1) { dhi = Math.abs(hi) < 10 ? 2 : 1; var cut = Math.floor(hi * Math.pow(10, dhi) + 1e-9) / Math.pow(10, dhi); if (cut < hi) rg = Object.assign({}, rg, { r: [rg.r[0], rg.r[1] * cut / hi] }); }
-            return (rg.line ? 'Line ' + rg.line + ': ' : '') + lab + ' must be between ' + _nf(lo, dp(lo)) + ' and ' + _qv(rg.r[1], cat, dp(rg.r[1]), imp, dhi) + '.';
+            var dlo = dp(lo); if (dhi && lo !== rg.r[0] && Math.abs(lo) < 10 && lo % 1) lo = Math.ceil(lo * 100 - 1e-9) / 100;      // the lower one never rounded down
+            return (rg.line ? 'Line ' + rg.line + ': ' : '') + lab + ' must be between ' + _nf(lo, dlo) + ' and ' + _qv(rg.r[1], cat, dp(rg.r[1]), imp, dhi) + '.';
         }
         if (id && lab && /^Enter a value for /.test(msg)) return 'Enter a value for ' + _low1(_bare(lab)) + '.';
         return msg;
@@ -167756,7 +167757,7 @@ Object.assign(H,{onShow:fill,renderBook,print,printRun:run,printItems:items,book
         if (!R && !ST.open) return h + '<div class="info-bar">Hanging load, weight at the injector and pull left of one string, on the well path of the well model.</div><div class="btn-row">' + _btn('wct-open', 'Open') + '</div>';
         R = R || _blank();
         var dl = function (id, a) { return '<datalist id="' + id + '">' + (a || []).map(function (v) { return '<option value="' + _esc(_in(v, 'lengthSmall')) + '"></option>'; }).join('') + '</datalist>'; };
-        h += '<div class="btn-row">' + _btn('wct-schem', 'Copy from the well schematic') + _btn('wct-model', 'Copy from the well model') + (_rec(_model()) ? _btn('wct-del', 'Remove this check') : '') + '</div><div id="ig_ct_msg" class="rp-skip" role="status" aria-live="polite">' + _msg() + '</div>';
+        h += '<div class="btn-row">' + _btn('wct-schem', 'Copy from the well schematic') + _btn('wct-model', 'Copy from the well model') + (_rec(_model()) ? _btn('wct-del', 'Remove this check') : '') + '</div><div id="ig_ct_msg" class="rp-skip" style="font-size:12px;line-height:1.5" role="status" aria-live="polite">' + _msg() + '</div>';
         h += dl('ig_ct_ods', C && C.ODS) + dl('ig_ct_walls', C && C.WALLS) + '<div class="fg" style="margin-top:10px">' + _sel('ig_ct_use', 'Used as', (R.use ? [] : [['', 'Not chosen']]).concat([['job', 'Job string on the injector'], ['hung', 'Hung in the well (velocity string)']]), R.use) +
             _sel('ig_ct_end', 'End of the string', [['', 'Not chosen'], ['open', 'Open'], ['closed', 'Closed (plug, motor, check valve)']], R.end) + '</div>';
         R.sec.forEach(function (s, i) {
@@ -177345,7 +177346,7 @@ Object.assign(H,{onShow:fill,renderBook,print,printRun:run,printItems:items,book
     function _profAsk(X, name, kind, v, prof, way) {      // way = the line for a no-go nipple in that place
         var w = String(v || '').trim().toUpperCase(), m = /^(XN|RN|X|R)$/.exec(w), n = _cap(String(name)); if (!m) return;
         if (prof && prof !== w) X.ask(n + ': the name says ' + prof + ' and the profile ' + w + '. Press Enter again if both are right.');
-        else if (_profKind(w) === 'nogo' && kind !== 'nogo') X.ask(n + ': ' + w + ' is the profile of a no-go nipple, with a shoulder that is smaller than its seal bore. For that write: ' + (way ? way + w : w + ' nipple at \u2039depth\u203a') + '. Press Enter again to keep the row as it is typed.');
+        else if (_profKind(w) === 'nogo' && kind !== 'nogo') X.ask(n + ': ' + w + ' is the profile of a no-go nipple, with a shoulder that is smaller than its seal bore. For that ' + (way ? 'write: ' + way + w : 'write no-go nipple in place of its name') + '. Press Enter again to keep the row as it is typed.');
         else if (_profKind(w) !== 'nogo' && kind === 'nogo') X.ask(n + ': ' + w + ' is the profile of a nipple without a no-go, and this is a no-go nipple. Press Enter again if that is right.');
     }
     function _nogoAsk(X, name, r) { if (_fin(r.sealBore_in) && !_fin(r.id_in)) X.ask(_cap(String(name)) + ': no-go bore not entered: the smallest bore can be less than ' + X.F.dia(r.sealBore_in) + '. Give it with the word id, or press Enter again to go on without it.'); else if (_noShoulder(r)) X.ask(_cap(String(name)) + ': the no-go bore ' + X.F.dia(r.id_in) + ' is not smaller than the seal bore ' + X.F.dia(r.sealBore_in) + '. Is it the seal bore again? Press Enter again if both are right.'); }

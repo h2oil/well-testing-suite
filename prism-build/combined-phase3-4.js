@@ -8525,7 +8525,7 @@ var REGISTRY_ADDITIONS = {
     // converted numbers, with a heading that both releases read the same way; every column stays. It is written only when a second reading gives the same record.
     var NEW61 = { pressure: { kPag: 1, MPag: 1, 'kg/cm2': 1, 'kg/cm2g': 1, mbar: 1, mbarg: 1 }, liquidRate: { 'm3/h': 1 }, gasRate: { 'm3/h': 1, 'e3m3/d': 1 }, temperature: { K: 1, R: 1 }, time: {} };
     var CANON = { time: ['h', 'h', 'Time'], pressure: ['psi', 'psia', 'Pressure'], liquidRate: ['bbl/d', 'bbl/d', 'Rate'], gasRate: ['Mscf/d', 'Mscf/d', 'Gas rate'], temperature: ['F', 'F', 'Temperature'] };
-    var ROLE_HEAD = { pressure: 'Pressure', pressure_surf: 'Surface pressure', pressure_ann: 'Annulus pressure', rate_o: 'Oil rate', rate_w: 'Water rate', rate_g: 'Gas rate', rate_fb: 'Flowback rate', temp: 'Temperature', time: 'Time' };
+    var ROLE_HEAD = { pressure: 'Pressure', rate_o: 'Oil rate', rate_w: 'Water rate', rate_g: 'Gas rate', time: 'Time' };      // the other channels keep the role name that both releases map
     function _roleKey(st, role, gas) { return role === 'rate_o' || role === 'rate_w' ? 'rate' : role === 'rate' ? (gas ? 'rate_g' : 'rate') : role; }
     // the unit of a key as _buildDataset takes it: the surface and annulus pressure and the flowback rate follow the main one
     function _effUnit(units, k) { return units[k] || (k === 'pressure_surf' || k === 'pressure_ann' ? units.pressure : k === 'rate_fb' ? units.rate : k === 'temp' ? 'F' : DEFAULT_UNITS[k]); }
@@ -8545,7 +8545,7 @@ var REGISTRY_ADDITIONS = {
             });
             if (!differs) return;
             var names = {}, heads = cols.map(function (x, c) {
-                var h = x.date ? 'Date' : x.fam ? (x.role === 'rate' ? CANON[x.fam][2] : ROLE_HEAD[x.role]) + ' converted (' + CANON[x.fam][1] + ')' : String((st.headers && st.headers[c]) || 'Column ' + (c + 1)).replace(/[\t\r\n"]+/g, ' ').trim();
+                var h = x.date ? 'Date' : x.fam ? (EXTRA_CHANNELS[x.role] ? x.role + '_converted (' : (x.role === 'rate' ? CANON[x.fam][2] : ROLE_HEAD[x.role]) + ' converted (') + CANON[x.fam][1] + ')' : String((st.headers && st.headers[c]) || 'Column ' + (c + 1)).replace(/[\t\r\n"]+/g, ' ').trim();
                 while (names[h.toLowerCase()]) h = h.replace(/( \d+)?( \([^)]*\))?$/, function (m, n, u) { return ' ' + ((+n || 1) + 1) + (u || ''); });
                 names[h.toLowerCase()] = 1; return h;
             });

@@ -463,7 +463,7 @@ Wrong without a word, now right or refused:
 - **"inside diameter" typed for a capillary** (TYPED-1) was read as the place inside the tubing. Where nothing else in the line says the place, the line is refused and written out with `id`. Generator option `--words` writes the other spellings.
 - **One tubing inside another, circulation** (N1): over the shared length a section now has the bore of the inner pipe and the OD of the outer one. This differs from the runs of 3.4 in the OD only: `flowRuns` and the rows of `exportTo` keep it, because a well model row is one pipe. The send says that the annulus there reads too low in pressure loss, and **refuses the send while the well model is set to annulus flow**.
   Known limit: "Take the strings from the well model" on Circulation hydraulics, after such a send, still has the OD of the inner pipe there.
-- **PRiSM import read by 6.0** (C60-1): a record whose unit 6.0 does not read the same way is kept as converted numbers, all columns, after a second reading as 6.0 does it gave the same record. The original numbers are not kept in the box after a reload.
+- **PRiSM import read by 6.0** (C60-1): a record whose unit 6.0 does not read the same way is kept as converted numbers, all columns, after a second reading as 6.0 does it gave the same record. Checked once with the import file of release 6.0 itself, with and without the saved column settings: the same record on five tables. The original numbers are not kept in the box after a reload.
 - **PRiSM import, unit pick pending** (GUI61-1): Analyse is held; the message, the rail and the unit line say that the record before is still in use.
 
 Pins and results that differ from 6.0 on purpose, in addition to section 13:

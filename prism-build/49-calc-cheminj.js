@@ -2816,7 +2816,8 @@
             var dp = function (v) { return Math.abs(v) < 10 && v % 1 ? 2 : 0; }, dhi = dp(hi);
             // a small converted limit with a fraction (13.57 kPa/m): one more digit, never rounded up (review of 6.1, N4)
             if (hi !== rg.r[1] && Math.abs(hi) < 100 && hi % 1) { dhi = Math.abs(hi) < 10 ? 2 : 1; var cut = Math.floor(hi * Math.pow(10, dhi) + 1e-9) / Math.pow(10, dhi); if (cut < hi) rg = Object.assign({}, rg, { r: [rg.r[0], rg.r[1] * cut / hi] }); }
-            return (rg.line ? 'Line ' + rg.line + ': ' : '') + lab + ' must be between ' + _nf(lo, dp(lo)) + ' and ' + _qv(rg.r[1], cat, dp(rg.r[1]), imp, dhi) + '.';
+            var dlo = dp(lo); if (dhi && lo !== rg.r[0] && Math.abs(lo) < 10 && lo % 1) lo = Math.ceil(lo * 100 - 1e-9) / 100;      // the lower one never rounded down
+            return (rg.line ? 'Line ' + rg.line + ': ' : '') + lab + ' must be between ' + _nf(lo, dlo) + ' and ' + _qv(rg.r[1], cat, dp(rg.r[1]), imp, dhi) + '.';
         }
         if (id && lab && /^Enter a value for /.test(msg)) return 'Enter a value for ' + _low1(_bare(lab)) + '.';
         return msg;
