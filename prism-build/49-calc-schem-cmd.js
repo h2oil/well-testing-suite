@@ -5769,6 +5769,8 @@
         out.strings = names;
         heads.forEach(function (h, j) { out.columns.push({ n: j + 1, src: h.src, key: h.key, unit: h.unit ? h.unit.unit : null }); });
         var used = heads.map(function (h) { return h.key; });
+        function programme() { out.issues.push({ row: 0, code: 'NO_DEPTH', text: _clip('This looks like a casing programme, with one line per string, and a tally is the rows of one string. Write one line per string in Describe it, for example: ' + (_metric(env) ? '9-5/8" 69.94 kg/m casing to 2600 m, cemented to 1500 m.' : '9-5/8" 47 lb/ft casing to 8500 ft, cemented to 5000 ft.')) }); return out; }
+        if (_programme(heads, body)) return programme();
         if (used.indexOf('name') === -1) { out.issues.push({ row: 0, code: 'NO_TARGET', text: _clip('No column names the items' + _seen(heads) + '. ' + (hasHeader ? 'Name one of them Item.' : 'Add a heading row such as Item, OD, Length.')) }); return out; }
         var cols = {}, badU = null; heads.forEach(function (h) { if (h.key) cols[h.key] = h; });
         ['od', 'odmax', 'id', 'len', 'cum', 'top', 'bot', 'range'].forEach(function (k) {
@@ -5779,8 +5781,8 @@
         if (_lostPick()) return out;
         used = heads.map(function (h) { return h.key; });
         if (badU) { out.issues.push({ row: 0, code: 'BAD_UNIT', text: 'The unit in the heading ' + _q(badU.src) + ' is not one of a length. Give the lengths in ' + _mft(env) + ', and write the unit in the heading.' }); return out; }
-        if (used.indexOf('len') === -1 && used.indexOf('cum') === -1 && used.indexOf('range') === -1 && !(used.indexOf('top') !== -1 && used.indexOf('bot') !== -1) && heads.some(function (h) { return /^(?:shoe|shoe depth|shoe md|setting depth|set at|toc|cement top|top of cement|hole|hole size|bit size)$/.test(h.words); })) { out.issues.push({ row: 0, code: 'NO_DEPTH', text: _clip('This looks like a casing programme, with one line per string, and a tally is the rows of one string. Select Describe it and write one string per line, for example: ' + (_metric(env) ? '9-5/8" 69.94 kg/m casing to 2600 m, cemented to 1500 m.' : '9-5/8" 47 lb/ft casing to 8500 ft, cemented to 5000 ft.')) }); return out; }
-        if (used.indexOf('len') === -1 && used.indexOf('cum') === -1 && used.indexOf('range') === -1 && !(used.indexOf('top') !== -1 && used.indexOf('bot') !== -1)) { out.issues.push({ row: 0, code: 'NO_DEPTH', text: _clip('No column gives the lengths' + _seen(heads) + '. ' + (hasHeader ? 'Add a column Length (' + (_metric(env) ? 'm' : 'ft') + '), or both a Top and a Bottom column.' : 'Add a heading row such as Item, OD, Length (' + (_metric(env) ? 'm' : 'ft') + ').')) }); return out; }
+        if (_programme(heads, body)) return programme();
+        if (used.indexOf('len') === -1 && used.indexOf('cum') === -1 && used.indexOf('range') === -1 && !(used.indexOf('top') !== -1 && used.indexOf('bot') !== -1)) { out.issues.push({ row: 0, code: 'NO_DEPTH', text: _clip('No column gives the lengths' + _seen(heads) + '. ' + (hasHeader ? 'Add a column Length (' + (_metric(env) ? 'm' : 'ft') + '), or both a Top and a Bottom column.' : 'Add a heading row such as Item, OD, Length (' + (_metric(env) ? 'm' : 'ft') + ').') + (used.indexOf('bot') !== -1 || used.indexOf('top') !== -1 ? ' With one depth for each item write one line per item in Describe it, for example: packer at ' + (_metric(env) ? '2500 m.' : '8200 ft.') : '')) }); return out; }
         // the top or bottom column and the length column both rounded: seen when all three are there
         var cents = used.indexOf('len') !== -1 && used.indexOf('top') !== -1 && used.indexOf('bot') !== -1, topU = heads[used.indexOf('top')], unitFt = topU && topU.unit ? _asLen(topU.unit).toCanon(1) : (_metric(env) ? 1 / 0.3048 : 1);
         var assumedLen = null, assumedSize = null, assumedWt = null, sizeSure = false, left = [], total = null, d = _fin(env.start_ft) ? env.start_ft : null, prevCum = 0;
@@ -6027,6 +6029,14 @@
         out.ok = out.issues.length === 0;
         return out;
     }
+    // a casing programme: no lengths, and a shoe, a hole, a cement top or the size of a casing in the headings; or sizes and setting depths of strings that are named
+    // as casing, or not at all. A "Casing size" beside a top and a bottom is one too, unless another column names the items
+    function _programme(heads, body) {
+        var ks = heads.map(function (h) { return h.key; }), has = function (k) { return ks.indexOf(k) !== -1; }, noLen = !has('len') && !has('cum') && !has('range') && !(has('top') && has('bot')), word = function (re) { return heads.some(function (h) { return re.test(h.words || ''); }); };
+        var nj = ks.indexOf('name'), named = nj !== -1 && !heads[nj].guess, size = word(/^(?:casing|csg) (?:size|od|sizes)$/), cas = nj === -1 || body.every(function (r) { return /^(?:(?:(?:conductor|surface|intermediate|production|drilling|tie-?back|prod\.?|int\.?|surf\.?)\s*)?(?:casing|csg|liner|conductor|string)?\s*(?:string|pipe)?|[\d\s\/."-]+(?:in)?)$/i.test(String(r[nj] == null ? '' : r[nj]).trim()); });
+        if (noLen) return word(/^(?:shoe|shoe depth|shoe md|casing shoe|setting depth|set at|toc|cement top|top of cement|hole|hole size|bit size)$/) && (!word(/^setting depth$/) || cas || word(/^(?:shoe|shoe depth|shoe md|casing shoe|set at|toc|cement top|top of cement|hole|hole size|bit size)$/)) || size || (cas && has('od') && word(/^(?:set depth|depth set|casing depth|landed at)$/));
+        return size && !named;
+    }
     var DITTO = /^(?:"|''|[\u201c\u201d\u2033\u3003]|ditto|do\.?|-\s?do\s?-)$/i, DIT_SURE = /^(?:name|od|odmax|id|wt|grade|conn|maker|partNo|equip)$/, DIT_NOT = /^(?:top|bot|range|cum|serial)$/;
     // where an empty line stood in the paste: {<line>: true} for the line behind it (the readers do not see empty lines)
     function _gaps(text, given, lines) {
@@ -6111,7 +6121,7 @@
                     var t2 = _q(x.R.name, 40) + ' and ' + _q(y.R.name, 40);
                     if (!join && (cx === 'casing' || cy === 'casing' || cx === cy)) {
                         out.many = 2; out.rows = [];
-                        out.issues.unshift({ row: 0, code: 'AMBIGUOUS', text: _clip('This table holds 2 strings or more, and a tally is one string: ' + t2 + ' would be joined end to end. Paste the rows of one string at a time. If they are one string, add the line of the crossover between them, or columns Top and Bottom.') });
+                        out.issues.unshift({ row: 0, code: 'AMBIGUOUS', text: _clip('This table holds 2 strings or more, and a tally is one string: ' + t2 + ' would be joined end to end. Paste the rows of one string at a time, or write one line per string in Describe it. If they are one string, add the line of the crossover between them, or columns Top and Bottom.') });
                         return true;
                     }
                     _doubt(out, 'join', t2 + ' become one string, end to end. For strings of their own paste the rows of each one alone.', 'all lines are one string');
@@ -6132,7 +6142,7 @@
         a.sort(function (p, q) { return q.R.od_in - p.R.od_in; });
         var say = a.length === n ? a.map(function (x) { return [F.sizeName(x.R.od_in), _fin(x.R.wt_ppf) ? _wShort(x.R.wt_ppf, met) : '', x.R.grade, x.e.key === 'liner' ? 'liner' : (x.e.key === 'casing' ? 'casing' : 'tubing'), x.t > EPS ? 'from ' + dep(x.t) : '', 'to ' + dep(x.b)].filter(Boolean).join(' '); }).join('; ') : '', t = 'This table holds ' + n + (a.every(function (x) { return x.e.key === 'casing' || x.e.key === 'liner'; }) ? ' casing strings' : ' strings') + ', and a tally is one string.';
         out.many = n; out.rows = [];
-        out.issues.unshift({ row: 0, code: 'AMBIGUOUS', text: _clip(t + (say && say.length < 200 ? ' Type them in the command box: ' + say + '.' : ' Paste the rows of one string at a time.')) });
+        out.issues.unshift({ row: 0, code: 'AMBIGUOUS', text: _clip(t + (say && say.length < 200 ? ' Type them in the command box: ' + say + '.' : ' Paste the rows of one string at a time, or write one line per string in Describe it.')) });
     }
     // a column headed "Depth" says neither top nor bottom: the lengths beside it do. A depth that goes on by the length of its own row is a top (type2-5)
     function _depthSide(heads, body, mark, out) {

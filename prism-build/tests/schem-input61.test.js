@@ -7,6 +7,7 @@
 //   IN4  1.3  typed injection strings and line sizes with their answers, in feet, metres and with the decimal comma; what says too little is refused with a line that reads
 //   IN5  1.3  the injection string that is there; describe writes both forms and they read back to the same well; without WTS_schem.INJECT as in 6.0; wash pipe
 //   IN6  1.3  the generator form inject: nothing silent
+//   IN9  1.9  a casing programme, two strings in one table and one depth per item stay refused, with the way out in the words
 //   IN8  1.6  X, R, XN and RN nipples: asked at first use, a number or the letters alone refused, the no-go bore named when it is not there; described and read back
 //   IN7  1.4  ditto marks: certain, asked and refused, in the order of the paste; the generator with ditto marks is never silent
 'use strict';
@@ -200,5 +201,16 @@ module.exports = [
     assert.deepStrictEqual(R.rows.map((x) => x.kind), ['nogo', 'nipple', 'nogo', null]); assert.deepStrictEqual(R.rows.slice(0, 3).map((x) => [x.row.name, x.row.opts.profile, x.row.sealBore_in, x.row.id_in === undefined ? null : x.row.id_in]), [['XN nipple', 'XN', 2.75, null], ['X nipple 2.813', 'X', 2.813, 2.813], ['RN nipple', 'RN', 2.75, 2.6]]);
     assert.strictEqual(R.doubts.filter((d) => /is taken as a/.test(d.text)).length, 1); assert.strictEqual(R.doubts.filter((d) => /No-go bore not entered: the smallest bore can be less than 2\.75 in at "XN nipple"/.test(d.text)).length, 1, JSON.stringify(R.doubts)); assert.ok(R.doubts.some((d) => /"2\.813" in "X nipple 2\.813" is kept in the name only/.test(d.text)));
     const G = require('./_schem-gen-lines.js'), of = G.formEngines(); for (let i = 0; i < 400; i++) { const c = G.makeForm(620001 + i, 'nipple'), J = G.judgeForm(of, c); assert.ok(J.verdict !== 'silent', c.text + ' ' + J.why); }
+  } },
+  { name: 'IN9 a casing programme, two strings and one depth per item: refused with the way out', wp: WP, opts: false, run(app, assert) {
+    [false, true].forEach((m) => { const E = eng(m, false), u = m ? 'm' : 'ft', no = (t, re) => { const R = plain(E.C.readTable(t, { metric: m })); assert.ok(!R.ok && re.test(R.issues[0].text) && R.issues[0].text.length < 300, t + ' ' + JSON.stringify(R.issues)); }, P = /^This looks like a casing programme.*one line per string in Describe it/;
+      ['Casing size\tWeight\tSetting depth (' + u + ')\n13-3/8\t68\t2000\n9-5/8\t47\t2500', 'Size\tWeight\tGrade\tSetting depth (' + u + ')\n13-3/8\t68\tK55\t2000\n9-5/8\t47\tL80\t2500', 'String\tSize\tShoe (' + u + ')\nSurface casing\t13-3/8\t2000\nProduction casing\t9-5/8\t2500', 'Casing\tSize\tSet depth (' + u + ')\nSurface\t13-3/8\t2000\nProduction\t9-5/8\t2500',
+        'Casing size (in)\tTop (' + u + ')\tBottom (' + u + ')\n13-3/8\t0\t2000\n9-5/8\t0\t2500', 'Hole\tSize\tTOC (' + u + ')\tSetting depth (' + u + ')\n17-1/2\t13-3/8\t0\t2000\n12-1/4\t9-5/8\t1500\t2500'].forEach((t) => no(t, P));
+      no('Item\tOD (in)\tDepth (' + u + ')\nPacker\t5.9\t2100\nLanding nipple\t4\t2150', /one line per item in Describe it, for example: packer at/); no('Item\tOD (in)\tSetting depth (' + u + ')\nPacker\t5.9\t2100\nLanding nipple\t4\t2150', /one line per item in Describe it/);
+      no('Item\tLength (' + u + ')\nCasing string\t\nCasing 9-5/8 47#\t2500\nTubing string\t\nTubing 3-1/2 9.3#\t2100', /one line per string in Describe it/);
+      // a tally of one casing string with those words is still a tally
+      const R = plain(E.C.readTable('Item\tOD (in)\tWeight (lb/ft)\tLength (' + u + ')\tSetting depth (' + u + ')\nCasing\t9.625\t47\t2400\t2400\nFloat shoe\t9.625\t\t0.5\t2400.5', { metric: m })); assert.strictEqual(R.issues.length, 0, JSON.stringify(R.issues));
+      assert.strictEqual(plain(E.C.plan(E.S.blank(), '9-5/8" 47 lb/ft casing to 8500 ft, cemented to 5000 ft', { metric: m })).ok, true, 'the example reads');
+    });
   } }
 ];
