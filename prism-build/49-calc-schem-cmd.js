@@ -2446,13 +2446,14 @@
             if (!p || _exactItem(p[1], env)) return null;
             return _innerErr('UNKNOWN_ITEM', 'The letters ' + p[1].toUpperCase() + ' alone are not read as an item. For the nipple write: ' + p[1].toUpperCase() + ' nipple at ' + (/^\d/.test(p[2]) ? _noTags(p[2].split(',')[0]) : D) + '.');
         }
+        if (m[3] && p[1] === 'x') return null;      // "1 x landing nipple": a count
         ty = p[0].trim(); w = p[1].toUpperCase(); if (/no-?\s?go/i.test(ty) && _profKind(w) !== 'nogo') return null;
         rest = m[4].slice(p[0].length).trim();
         num = m[3] || (/^(\d[\d.,]*(?:[-\s]\d+\/\d+|\/\d+)?)\s*(?:in|inch|mm|"|(?=\s|$))(?!\s*(?:m|ft|feet|foot|metres?|meters?|')(?:\s|,|$))/i.exec(rest) || [])[0];
         if (num && !/^\d[\d.,]*\s*(?:m|ft|feet|foot|metres?|meters?|')$/i.test(num.trim())) {
             num = num.trim(); at = /(?:^|\s)(?:at|@)\s*(\d[\d.,]*\s*(?:m|ft|feet|foot|metres?|meters?|')?)/i.exec(rest.slice(m[3] ? 0 : num.length)); at = w + ' nipple at ' + (at ? at[1].trim() : D);
             var nz = /(?:in|inch|mm|")$/i.test(num) || /\//.test(num) ? num : num + ' in', one = _noTags(num.replace(/\s*(?:inch|in|mm|")$/i, ''));
-            return _innerErr('BAD_NUMBER', 'Is ' + _q(num) + ' the nominal size, the seal bore or the no-go bore? ' + (_profKind(w) === 'nogo' ? 'Write both bores: ' + at + ', seal bore ' + _noTags(nz) + ', id and the no-go bore, which is smaller.' : 'For the seal bore write: ' + at + ', seal bore ' + _noTags(nz) + '.') + ' To keep it in the name: ' + at + ', name "' + w + ' ' + one + '".');
+            return _innerErr('BAD_NUMBER', 'Is ' + _q(num) + ' the nominal size, the seal bore or the no-go bore? ' + (_profKind(w) === 'nogo' ? 'Write both bores: ' + at + ', seal bore ' + _noTags(nz) + ', id \u2039no-go bore\u203a in, the smaller one.' : 'For the seal bore write: ' + at + ', seal bore ' + _noTags(nz) + '.') + ' To keep it in the name: ' + at + ', name "' + w + ' ' + one + '".');
         }
         r = _one00((m[1] || '') + (m[2] || '') + (_profKind(w) === 'nogo' ? 'no-go nipple' : 'landing nipple') + ' ' + rest, env); a = r && r.cmd ? r.cmd.args : null;
         if (r && r.err) { r.err.text = r.err.text.replace(/no-go nipple|landing nipple/g, ty); r.final = true; return r; }
@@ -5823,7 +5824,7 @@
                 if (h.key === 'name' || h.key === 'grade' || h.key === 'conn' || h.key === 'partNo' || h.key === 'serial' || h.key === 'maker' || h.key === 'equip' || h.key === 'note') { R[h.key] = R[h.key] ? R[h.key] + ' ' + v : v.slice(0, 120); return; }
                 var mm = /^([-+\u2212]?[\d.,\s]*\d)\s*(.*)$/.exec(v);
                 if (h.key === 'od' || h.key === 'odmax' || h.key === 'id' || h.key === 'sealBore') {
-                    var isOd = h.key !== 'id', vN = _nameNums(v, mark.dc), p = F.parseSize(vN), num = mm ? _cellNum(mm[1], mark.dc) : NaN;
+                    var isOd = h.key === 'od' || h.key === 'odmax', vN = _nameNums(v, mark.dc), p = F.parseSize(vN), num = mm ? _cellNum(mm[1], mark.dc) : NaN;
                     if (p && /[\/"]|in|mm|cm/i.test(vN)) { _mark(h, 'cells', /mm|cm/i.test(vN) ? 'mm' : 'in'); R[h.key + '_in'] = /mm/i.test(vN) && isOd && _fin(num) && _nearMm(num) !== null ? _nearMm(num) : p.in; return; }
                     if (!mm || !_fin(num)) { bad('BAD_NUMBER', _q(v) + ' in the ' + (isOd ? 'OD' : h.key === 'id' ? 'ID' : 'seal bore') + ' column is not a size.'); return; }
                     var hw = mm[2] ? F.unitWord(mm[2]) : (h.unit && h.unit.cat === 'lengthSmall' ? h.unit : null), hl = !hw && h.unit && h.unit.cat === 'length' ? h.unit : null;
