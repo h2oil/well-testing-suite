@@ -47,6 +47,9 @@ const UA10 = /(?:^|[^A-Za-z0-9_])(psig|psia|psi|ft|bbls?|lbm|lb)(?![A-Za-z0-9_])
 // ── typed lines ──
 const LIBS = ['40-calc-chemlib.js', '40-calc-schem-fmt.js', '40-calc-schem-lib.js', '40-calc-tubulars.js', '49-calc-schem-checks.js', '49-calc-schem-cmd.js', '49-calc-schem-draw.js', '49-calc-schem-model.js'], ENG = {};
 const eng = (m, dc) => { const k = !!m + '/' + !!dc; if (!ENG[k]) { ENG[k] = env.engines({ metric: !!m, dc: !!dc, files: LIBS }); ENG[k].S.FEATURES.velocityTemplate = true; ENG[k].a1 = plain(ENG[k].L.SAMPLES.a1.build()); } return ENG[k]; };
+// equal tools listed without a depth fit the string from both ends: one question, which end the first line is, with the rows named (6.1, lead)
+const ENDS = /^The lines fit the string from the top down and from the bottom up\. The first line is taken as the top: /;
+const ends = (q) => !q.off && q.doubts.length === 1 && ENDS.test(q.doubts[0]);
 const go = (E, t, m, M) => { const X = M || E.a1; return plain(E.C.plan(env.freeze(X), t, { metric: !!m, sid: tub(X).id })); };
 const said = (r) => r.lines.map((l) => l.kind + ': ' + l.text).join('\n');
 const near = (a, b, t) => (b === null ? a === null || a === undefined : typeof a === 'number' && Math.abs(a - b) <= (t || 1e-6));
@@ -89,8 +92,8 @@ module.exports = [
     assert.strictEqual(q.doubts.length, 1); assert.ok(/2 landing nipples in the string, 1 in the table: row 2 gets SN 123/.test(q.doubts[0]), q.doubts[0]);
     assert.ok(/: correct$/.test(q.b.textContent) && q.text.includes(q.doubts[0]), q.b.textContent); press(app, q); assert.deepStrictEqual(serials(app), {}, 'not on the first press');
     press(app, q); assert.deepStrictEqual(serials(app), { r2: '123' });
-    // as many rows as lines in the same order: certain
-    start(app); q = paste(app, 'Item\tSerial no\nLanding nipple\tA1\nProduction packer\tB1\nLanding nipple\tC1'); assert.deepStrictEqual(q.doubts, []); press(app, q); assert.deepStrictEqual(serials(app), { r2: 'A1', r4: 'B1', r6: 'C1' });
+    // as many rows as lines in the same order; the same kinds stand up and down the string, so the first line is asked, and stored on the second press
+    start(app); q = paste(app, 'Item\tSerial no\nLanding nipple\tA1\nProduction packer\tB1\nLanding nipple\tC1'); assert.ok(ends(q) && /row 2 [^;]*A1; row 6 [^;]*C1/.test(q.doubts[0]), q.doubts.join('\n')); press(app, q); assert.deepStrictEqual(serials(app), {}, 'not on the first press'); press(app, q); assert.deepStrictEqual(serials(app), { r2: 'A1', r4: 'B1', r6: 'C1' });
     // a depth that points to one row only decides for a part of the lines too
     start(app); q = paste(app, 'Item\tTop (ft)\tSerial no\nLanding nipple\t7200\tC1\nLanding nipple\t7000\tA1', 'fill'); assert.deepStrictEqual(q.to.slice().sort(), ['r2', 'r6']);
     q = paste(app, 'No\tItem\tTop (ft)\tSerial no\n1\tLanding nipple\t7200\tC1\n2\tProduction packer\t7100\tB1\n3\tLanding nipple\t7199\tA1'); assert.ok(q.off && /point to row 6/.test(q.text), q.text);
@@ -284,8 +287,8 @@ module.exports = [
     const G = require('./_schem-gen-lines.js'), of = G.formEngines(); for (let i = 0; i < 400; i++) { const c = G.makeForm(630001 + i, 'inject', { words: true }), J = G.judgeForm(of, c); assert.ok(J.verdict !== 'silent', c.text + ' ' + J.why + '\n' + J.lines.map((l) => l.text).join('\n')); }
   } },
   { name: 'IN12 "Fill in numbers": a line without a number in a table with numbers takes its row and stores nothing; a line that is left out keeps its place (review of 6.1, TYPED-3)', wp: WP, run(app, assert) {
-    start(app); ['-', '', 'n/a', 'various', 'see list'].forEach((w) => { const q = paste(app, 'Item\tSerial no\nLanding nipple\t' + w + '\nLanding nipple\tSN-222'); assert.deepStrictEqual([q.off, q.to, q.doubts], [false, ['r2', 'r6'], []], w + ' ' + q.text); });
-    let q = paste(app, 'Item\tSerial no\nLanding nipple\t-\nLanding nipple\tSN-222'); press(app, q); assert.deepStrictEqual(serials(app), { r6: 'SN-222' });
+    start(app); ['-', '', 'n/a', 'various', 'see list'].forEach((w) => { const q = paste(app, 'Item\tSerial no\nLanding nipple\t' + w + '\nLanding nipple\tSN-222'); assert.deepStrictEqual(q.to, ['r2', 'r6'], w); assert.ok(ends(q), w + ' ' + q.text); });
+    let q = paste(app, 'Item\tSerial no\nLanding nipple\t-\nLanding nipple\tSN-222'); press(app, q); press(app, q); assert.deepStrictEqual(serials(app), { r6: 'SN-222' });
     start(app); q = paste(app, 'Item\tSerial no\nLanding nipple\tX\nLanding nipple\tSN-222'); const X = app.win.WTS_schem_ext.tally.test; app.click(q.d.querySelector('[data-k^="p.skip"]') || q.d.querySelector('[data-act="ptskip"]')); app.flush(10);
     const Y = X.pasteNow(); assert.deepStrictEqual(Array.from(Y.rows, (y) => [!!y.skip, y.to ? y.to.id : null]), [[true, null], [false, 'r6']]); assert.strictEqual(Y.doubts.length, 0, JSON.stringify(Array.from(Y.doubts, (d) => d.text)));
     // nothing to store at all: said as before
@@ -338,15 +341,16 @@ module.exports = [
   { name: 'IN16 "Fill in numbers": two wordings of one kind go by their order; no table in the order of the string is called turned round (review of 6.1, TYPED3-1)', wp: WP, run(app, assert) {
     const put = (rows) => { start(app); const M = plain(P(app).model()), t = tub(M); t.rows = []; let n = 0; rows.forEach(([kind, name, len, at]) => { n++; t.rows.push({ id: 'r' + (2 * n + 1), kind: 'tubing', name: 'Tubing', len_ft: at, od_in: 3.5, id_in: 2.992, wt_ppf: 9.3 }); t.rows.push({ id: 'r' + 2 * n, kind, name, len_ft: len }); }); P(app).load(app.win.WTS_schem.normalize(M).M, 'test'); P(app).view('tally'); app.flush(10); };
     const PK = [['packer', 'Production packer', 6, 581], ['packer', 'Production packer', 6, 1121]], SL = [['sleeve', 'Sliding sleeve', 4, 821], ['packer', 'Production packer', 6, 718], ['sleeve', 'Sliding sleeve', 4, 979]], GL = [['spm', 'Gas lift mandrel', 8, 900], ['nipple', 'Landing nipple', 2, 300], ['spm', 'Gas lift mandrel', 8, 700]];
+    const asks = (rows, t, want) => { put(rows); const q = paste(app, t); assert.ok(ends(q), t + '\n' + q.doubts.join('\n') + q.text); press(app, q); assert.deepStrictEqual(serials(app), {}, t); press(app, q); assert.deepStrictEqual(serials(app), want, t); };
     const sure = (rows, t, want) => { put(rows); const q = paste(app, t); assert.deepStrictEqual([q.off, q.doubts], [false, []], t + '\n' + q.doubts.join('\n') + q.text); press(app, q); assert.deepStrictEqual(serials(app), want, t); };
-    sure(PK, 'Item\tSerial no\nPacker\tA\nProduction packer\tB', { r2: 'A', r4: 'B' }); sure(PK, 'Item\tSerial no\nProduction packer\tA\nPacker\tB', { r2: 'A', r4: 'B' });
-    sure(SL, 'Item\tSerial no\nSSD\tA\nPacker\tK\nSliding sleeve\tB', { r2: 'A', r4: 'K', r6: 'B' }); sure(GL, 'Item\tSerial no\nGLM\tA\nLanding nipple\tN\nGas lift mandrel\tB', { r2: 'A', r4: 'N', r6: 'B' });
+    asks(PK, 'Item\tSerial no\nPacker\tA\nProduction packer\tB', { r2: 'A', r4: 'B' }); asks(PK, 'Item\tSerial no\nProduction packer\tA\nPacker\tB', { r2: 'A', r4: 'B' });
+    asks(SL, 'Item\tSerial no\nSSD\tA\nPacker\tK\nSliding sleeve\tB', { r2: 'A', r4: 'K', r6: 'B' }); asks(GL, 'Item\tSerial no\nGLM\tA\nLanding nipple\tN\nGas lift mandrel\tB', { r2: 'A', r4: 'N', r6: 'B' });
     sure(SL, 'Item\tLength (ft)\tSerial no\nTubing\t821\t\nSSD\t4\tA\nTubing\t718\t\nPacker\t6\tK\nTubing\t979\t\nSliding sleeve\t4\tB', { r2: 'A', r4: 'K', r6: 'B' });
-    // from the bottom up it is still seen, with the right rows
-    put(SL); let q = paste(app, 'Item\tSerial no\nSliding sleeve\tB\nPacker\tK\nSSD\tA'); assert.deepStrictEqual(q.doubts.length, 0, 'the same kinds from both ends (17.2): ' + q.doubts.join('\n'));
+    // the same kinds from both ends: asked, and right when the first line is set to the bottom
+    put(SL); let q = paste(app, 'Item\tSerial no\nSliding sleeve\tB\nPacker\tK\nSSD\tA'); assert.ok(ends(q) && /row 2 [^;]*SN B/.test(q.doubts[0]), q.doubts.join('\n'));
     put(GL.concat([['packer', 'Production packer', 6, 400]])); q = paste(app, 'Item\tSerial no\nPacker\tK\nGas lift mandrel\tB\nLanding nipple\tN\nGLM\tA'); assert.ok(q.doubts.length === 1 && /bottom up/.test(q.doubts[0]), q.doubts.join('\n')); press(app, q); press(app, q); assert.deepStrictEqual(serials(app), { r2: 'A', r4: 'N', r6: 'B', r8: 'K' });
     // one line for two rows: the count names every wording; a row with a name of its own is found by it
-    put(PK.concat([['packer', 'Production packer', 6, 300]])); q = paste(app, 'Item\tSerial no\nPacker\tA\nProduction packer\tB'); assert.ok(q.doubts.length === 1 && /^3 production packers in the string, 2 in the table: row 2 gets SN A; row 4 gets SN B/.test(q.doubts[0]), q.doubts.join('\n'));
+    put(PK.concat([['packer', 'Production packer', 6, 300]])); q = paste(app, 'Item\tSerial no\nPacker\tA\nProduction packer\tB'); assert.ok(q.doubts.length === 2 && ENDS.test(q.doubts[0]) && /^3 production packers in the string, 2 in the table: row 2 gets SN A; row 4 gets SN B/.test(q.doubts[1]), q.doubts.join('\n'));
     sure([['sleeve', 'Upper SSD', 4, 821], ['sleeve', 'Sliding sleeve', 4, 979]], 'Item\tSerial no\nSSD\tA\nSliding sleeve\tB', { r2: 'A', r4: 'B' });
     // a line that is left out is never a reason to store without asking or on the wrong row
     put(PK); q = paste(app, 'Item\tSerial no\nPacker\tA\nProduction packer\tB'); app.click(q.d.querySelector('[data-k^="p.skip"]') || q.d.querySelector('[data-act="ptskip"]')); app.flush(10); const Y = app.win.WTS_schem_ext.tally.test.pasteNow(); assert.deepStrictEqual([Y.rows[1].to.id, Y.doubts.length], ['r4', 0]);

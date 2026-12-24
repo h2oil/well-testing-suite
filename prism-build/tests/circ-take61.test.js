@@ -159,6 +159,8 @@ module.exports = [
     const W = app.win, x = plain(W.WTS_schem.wp.exportTo(app.toWin(M), app.toWin({}))); assert.ok(x.ok, JSON.stringify(x)); put(app, M); W.WTS_wp_model.write(app.toWin({ strings: x.patch.strings, survey: [[0, 0], [11000, 11000]] }));
     const say = /Upper stands 1,000 ft inside Lower: the annulus there is taken around the smaller pipe\. The annulus loss, ECD and EMW read too low/, trip = () => { app.click('circ_tab2'); app.flush(50); app.click('circ_scalc'); app.flush(50); return app.el('circ_sres').textContent; };
     app.click('circ_take'); app.flush(700); assert.deepStrictEqual(sec(app), [[8800, 2.441, 2.875], [10100, 4.276, 5]]); near(assert, st(app).dpAnnulus, 390.7, 0.5); near(assert, st(app).ecd_ppg, 10.744, 0.002);
+    // the fracture check passes on numbers that read too good: no green tick
+    assert.ok(!/\u2713/.test(res(app)) && /\u26a0 Not assessed, because the annulus is taken around the smaller pipe: EMW at bottom/.test(res(app)), res(app).slice(0, 900));
     assert.ok(say.test(msg(app)), msg(app)); assert.ok(say.test(res(app)), res(app).slice(0, 500)); assert.ok(say.test(trip()), 'trip'); app.click('circ_tab1'); app.flush(50); assert.ok(say.test(JSON.stringify(plain(W.WTS_reportModel.page('bottomsup')))), 'report');
     open(app); assert.ok(say.test(res(app)), 'after a reload'); app.change('circ_s1_od', '3.5'); app.flush(700); assert.ok(!say.test(res(app)), 'sections typed since are not those');
     // take from the schematic: right and not said; a well model that is not this drawing: one general line

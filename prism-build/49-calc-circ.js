@@ -291,6 +291,8 @@
             return R.joins.map(function (j) { return [String(by[j.inner]).slice(0, 40), String(by[j.inner === j.upper ? j.lower : j.upper]).slice(0, 40), j.from, j.to]; });
         } catch (e) { return []; }
     }
+    // a check that passes on numbers known to read too good is no pass (a ✗ stays one)
+    function _pass(t) { return _stungSaid() ? _warn('Not assessed, because the annulus is taken around the smaller pipe: ' + t.replace(/\.$/, '') + ' on these numbers.') : _ok(t); }
     function _stungSaid() {
         var t = _str('circ_inner'), k = null; if (!t) return '';
         try { k = JSON.parse(t); } catch (e) { return ''; }
@@ -533,7 +535,7 @@
         if (rs.warn) v += _warn(rs.warn);
         if (sp.surveyMissing && sp.tvdSrc === 'schem') v += _warn('No survey was taken from the well schematic: MD to TVD is linear to the TVD above.');
         else if (sp.surveyMissing) v += _warn('The Well Performance well model has no usable survey: MD to TVD is linear to the TVD above.');
-        if (r.fracOk === true) v += _ok('EMW at bottom incl. back pressure ' + _den(r.emwBottom_ppg) + ' is at or below the fracture EMW ' + _den(r.frac_ppg) + '.');
+        if (r.fracOk === true) v += _pass('EMW at bottom incl. back pressure ' + _den(r.emwBottom_ppg) + ' is at or below the fracture EMW ' + _den(r.frac_ppg) + '.');
         else if (r.fracOk === false) v += _bad('EMW at bottom incl. back pressure ' + _den(r.emwBottom_ppg) + ' is above the fracture EMW ' + _den(r.frac_ppg) + '.');
         var turbAnn = r.sections.some(function (x) { return x.kind === 'annulus' && x.regime !== 'laminar'; });
         if (R.model !== 'newtonian' && turbAnn) v += _warn('Turbulent annulus flow with a rheology model: the result is below the Newtonian rule (smooth-wall fit), so the ECD and fracture margin read low.');
@@ -608,9 +610,9 @@
         if (_stungSaid()) v += _warn(_stungSaid());
         if (k) _takenSaid(k, sp).forEach(function (t) { v += _warn(t); });
         if (k && _changed(k)) v += _warn(_changed(k));
-        if (r.swabOk === true) v += _ok('Swab EMW ' + _den(r.swabEmw) + ' stays at or above the pore-pressure EMW ' + _den(r.pore_ppg) + '.');
+        if (r.swabOk === true) v += _pass('Swab EMW ' + _den(r.swabEmw) + ' stays at or above the pore-pressure EMW ' + _den(r.pore_ppg) + '.');
         else if (r.swabOk === false) v += _bad('Swab EMW ' + _den(r.swabEmw) + ' is below the pore-pressure EMW ' + _den(r.pore_ppg) + ': trip slower.');
-        if (r.surgeOk === true) v += _ok('Surge EMW ' + _den(r.surgeEmw) + ' stays at or below the fracture EMW ' + _den(r.frac_ppg) + '.');
+        if (r.surgeOk === true) v += _pass('Surge EMW ' + _den(r.surgeEmw) + ' stays at or below the fracture EMW ' + _den(r.frac_ppg) + '.');
         else if (r.surgeOk === false) v += _bad('Surge EMW ' + _den(r.surgeEmw) + ' is above the fracture EMW ' + _den(r.frac_ppg) + ': trip slower.');
         var lim = function (x) { return x == null ? 'above ' + _u(1000, 'tripSpeed', 0, 'ft/min', 0) : _u(x, 'tripSpeed', 1, 'ft/min', 1); };
         res.innerHTML = v +

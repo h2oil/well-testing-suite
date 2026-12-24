@@ -38099,6 +38099,8 @@ pipesz: {
             return R.joins.map(function (j) { return [String(by[j.inner]).slice(0, 40), String(by[j.inner === j.upper ? j.lower : j.upper]).slice(0, 40), j.from, j.to]; });
         } catch (e) { return []; }
     }
+    // a check that passes on numbers known to read too good is no pass (a ✗ stays one)
+    function _pass(t) { return _stungSaid() ? _warn('Not assessed, because the annulus is taken around the smaller pipe: ' + t.replace(/\.$/, '') + ' on these numbers.') : _ok(t); }
     function _stungSaid() {
         var t = _str('circ_inner'), k = null; if (!t) return '';
         try { k = JSON.parse(t); } catch (e) { return ''; }
@@ -38341,7 +38343,7 @@ pipesz: {
         if (rs.warn) v += _warn(rs.warn);
         if (sp.surveyMissing && sp.tvdSrc === 'schem') v += _warn('No survey was taken from the well schematic: MD to TVD is linear to the TVD above.');
         else if (sp.surveyMissing) v += _warn('The Well Performance well model has no usable survey: MD to TVD is linear to the TVD above.');
-        if (r.fracOk === true) v += _ok('EMW at bottom incl. back pressure ' + _den(r.emwBottom_ppg) + ' is at or below the fracture EMW ' + _den(r.frac_ppg) + '.');
+        if (r.fracOk === true) v += _pass('EMW at bottom incl. back pressure ' + _den(r.emwBottom_ppg) + ' is at or below the fracture EMW ' + _den(r.frac_ppg) + '.');
         else if (r.fracOk === false) v += _bad('EMW at bottom incl. back pressure ' + _den(r.emwBottom_ppg) + ' is above the fracture EMW ' + _den(r.frac_ppg) + '.');
         var turbAnn = r.sections.some(function (x) { return x.kind === 'annulus' && x.regime !== 'laminar'; });
         if (R.model !== 'newtonian' && turbAnn) v += _warn('Turbulent annulus flow with a rheology model: the result is below the Newtonian rule (smooth-wall fit), so the ECD and fracture margin read low.');
@@ -38416,9 +38418,9 @@ pipesz: {
         if (_stungSaid()) v += _warn(_stungSaid());
         if (k) _takenSaid(k, sp).forEach(function (t) { v += _warn(t); });
         if (k && _changed(k)) v += _warn(_changed(k));
-        if (r.swabOk === true) v += _ok('Swab EMW ' + _den(r.swabEmw) + ' stays at or above the pore-pressure EMW ' + _den(r.pore_ppg) + '.');
+        if (r.swabOk === true) v += _pass('Swab EMW ' + _den(r.swabEmw) + ' stays at or above the pore-pressure EMW ' + _den(r.pore_ppg) + '.');
         else if (r.swabOk === false) v += _bad('Swab EMW ' + _den(r.swabEmw) + ' is below the pore-pressure EMW ' + _den(r.pore_ppg) + ': trip slower.');
-        if (r.surgeOk === true) v += _ok('Surge EMW ' + _den(r.surgeEmw) + ' stays at or below the fracture EMW ' + _den(r.frac_ppg) + '.');
+        if (r.surgeOk === true) v += _pass('Surge EMW ' + _den(r.surgeEmw) + ' stays at or below the fracture EMW ' + _den(r.frac_ppg) + '.');
         else if (r.surgeOk === false) v += _bad('Surge EMW ' + _den(r.surgeEmw) + ' is above the fracture EMW ' + _den(r.frac_ppg) + ': trip slower.');
         var lim = function (x) { return x == null ? 'above ' + _u(1000, 'tripSpeed', 0, 'ft/min', 0) : _u(x, 'tripSpeed', 1, 'ft/min', 1); };
         res.innerHTML = v +
@@ -75411,6 +75413,10 @@ Object.assign(H,{onShow:fill,renderBook,print,printRun:run,printItems:items,book
     // table is read from the last line up: when that fits the string it is used, and asked in any case (review of 6.1, TYPED2-1)
     function _matchFill(X, doubt) {
         var s = X.t.s, F = P.api.fmt, was = X.rows.map(function (y) { return [y.why, y.kindWhy]; });
+        var tell = function (free) {
+            var g = free.slice().sort(function (p, q) { return s.rows.indexOf(p.to) - s.rows.indexOf(q.to); }).map(function (y) { return 'row ' + (s.rows.indexOf(y.to) + 1) + ' (' + y.to.name + ' at ' + F.depth(_S().depths(X.t.M, null).byString[s.id].rows[s.rows.indexOf(y.to)].top) + ') gets ' + (_gets(y.r) || 'nothing'); });
+            return g.slice(0, 6).join('; ') + (g.length > 6 ? '; and ' + (g.length - 6) + ' more' : '');
+        };
         var run = function (rows) {
             X.rows.forEach(function (y, i) { y.why = was[i][0].slice(); y.kindWhy = was[i][1]; y.to = null; y.stray = y.free = false; });
             var D = []; _matchOnce(X, rows, function (k, t, say) { D.push([k, t, say]); });
@@ -75418,9 +75424,15 @@ Object.assign(H,{onShow:fill,renderBook,print,printRun:run,printItems:items,book
             return { D: D, ok: at.every(function (n, i) { return !i || n > at[i - 1]; }), bad: X.rows.filter(function (y) { return y.why.length || (!y.skip && !y.to); }).length, free: rows.filter(function (y) { return y.free; }) };
         };
         var A = run(X.rows), up = false;
+        // the lines fit the string from both ends (equal tools, or the same kinds up and down): nothing in the table says which end the first line is, so it is asked
+        if (A.ok && A.free.length && !P.order) {
+            var to = function () { return X.rows.map(function (y) { return y.to ? y.to.id : ''; }).join('|'); }, a0 = to(), Z = run(X.rows.slice().reverse()), both = Z.ok && Z.bad <= A.bad && Z.D.length <= A.D.length && to() !== a0;
+            A = run(X.rows);
+            if (both) doubt('way', 'The lines fit the string from the top down and from the bottom up. The first line is taken as the top: ' + tell(A.free) + '. If the table runs from the bottom up, choose that under First line.', 'the first line is the top');
+        }
         if (!A.ok && A.free.length) {
             if (!P.order) { var B = run(X.rows.slice().reverse()); up = B.ok && B.free.length > 0 && B.bad <= A.bad; if (up) A = B; else A = run(X.rows); }
-            var gets = A.free.slice().sort(function (p, q) { return s.rows.indexOf(p.to) - s.rows.indexOf(q.to); }).map(function (y) { return 'row ' + (s.rows.indexOf(y.to) + 1) + ' (' + y.to.name + ' at ' + F.depth(_S().depths(X.t.M, null).byString[s.id].rows[s.rows.indexOf(y.to)].top) + ') gets ' + (_gets(y.r) || 'nothing'); }), all = gets.slice(0, 6).join('; ') + (gets.length > 6 ? '; and ' + (gets.length - 6) + ' more' : '');
+            var all = tell(A.free);
             doubt('way', up ? 'The table runs from the bottom up: ' + all + '. If that is not right, add the depth of each one to the table.' : 'The lines do not run in the order of the string, so their order does not say which row is meant: ' + all + '. Add the depth of each one to the table to be sure.', up ? 'the table runs from the bottom up' : 'the rows shown are right');
         }
         A.D.forEach(function (d) { doubt(d[0], d[1], d[2]); });

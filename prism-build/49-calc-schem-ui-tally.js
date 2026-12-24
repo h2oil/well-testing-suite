@@ -757,6 +757,10 @@
     // table is read from the last line up: when that fits the string it is used, and asked in any case (review of 6.1, TYPED2-1)
     function _matchFill(X, doubt) {
         var s = X.t.s, F = P.api.fmt, was = X.rows.map(function (y) { return [y.why, y.kindWhy]; });
+        var tell = function (free) {
+            var g = free.slice().sort(function (p, q) { return s.rows.indexOf(p.to) - s.rows.indexOf(q.to); }).map(function (y) { return 'row ' + (s.rows.indexOf(y.to) + 1) + ' (' + y.to.name + ' at ' + F.depth(_S().depths(X.t.M, null).byString[s.id].rows[s.rows.indexOf(y.to)].top) + ') gets ' + (_gets(y.r) || 'nothing'); });
+            return g.slice(0, 6).join('; ') + (g.length > 6 ? '; and ' + (g.length - 6) + ' more' : '');
+        };
         var run = function (rows) {
             X.rows.forEach(function (y, i) { y.why = was[i][0].slice(); y.kindWhy = was[i][1]; y.to = null; y.stray = y.free = false; });
             var D = []; _matchOnce(X, rows, function (k, t, say) { D.push([k, t, say]); });
@@ -764,9 +768,15 @@
             return { D: D, ok: at.every(function (n, i) { return !i || n > at[i - 1]; }), bad: X.rows.filter(function (y) { return y.why.length || (!y.skip && !y.to); }).length, free: rows.filter(function (y) { return y.free; }) };
         };
         var A = run(X.rows), up = false;
+        // the lines fit the string from both ends (equal tools, or the same kinds up and down): nothing in the table says which end the first line is, so it is asked
+        if (A.ok && A.free.length && !P.order) {
+            var to = function () { return X.rows.map(function (y) { return y.to ? y.to.id : ''; }).join('|'); }, a0 = to(), Z = run(X.rows.slice().reverse()), both = Z.ok && Z.bad <= A.bad && Z.D.length <= A.D.length && to() !== a0;
+            A = run(X.rows);
+            if (both) doubt('way', 'The lines fit the string from the top down and from the bottom up. The first line is taken as the top: ' + tell(A.free) + '. If the table runs from the bottom up, choose that under First line.', 'the first line is the top');
+        }
         if (!A.ok && A.free.length) {
             if (!P.order) { var B = run(X.rows.slice().reverse()); up = B.ok && B.free.length > 0 && B.bad <= A.bad; if (up) A = B; else A = run(X.rows); }
-            var gets = A.free.slice().sort(function (p, q) { return s.rows.indexOf(p.to) - s.rows.indexOf(q.to); }).map(function (y) { return 'row ' + (s.rows.indexOf(y.to) + 1) + ' (' + y.to.name + ' at ' + F.depth(_S().depths(X.t.M, null).byString[s.id].rows[s.rows.indexOf(y.to)].top) + ') gets ' + (_gets(y.r) || 'nothing'); }), all = gets.slice(0, 6).join('; ') + (gets.length > 6 ? '; and ' + (gets.length - 6) + ' more' : '');
+            var all = tell(A.free);
             doubt('way', up ? 'The table runs from the bottom up: ' + all + '. If that is not right, add the depth of each one to the table.' : 'The lines do not run in the order of the string, so their order does not say which row is meant: ' + all + '. Add the depth of each one to the table to be sure.', up ? 'the table runs from the bottom up' : 'the rows shown are right');
         }
         A.D.forEach(function (d) { doubt(d[0], d[1], d[2]); });

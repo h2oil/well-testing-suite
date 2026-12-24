@@ -501,3 +501,10 @@ Also done: TYPED-2, TYPED-5, C60-2, C60-3 (14.8 and help), GUI61-2 to GUI61-10, 
   the box takes the stored text of what was opened. The way in was the browser: it saved the box of the old page into the new well while that page was taken down. A new well therefore starts
   empty (PRiSM then shows its demo data), also for a table with a known unit. A workbook sheet that waits for its unit is not kept over a well switch (as over a reload).
   Found beside it: a unit picked for the same headings in another well took the question away in the first one, but not the hold; the question stays now until it is answered there.
+
+### 17.4 Two last points closed by the lead (2026-12-24)
+
+- **"Fill in numbers" without depths** (the known limit of 17.3): when the lines fit the string from the top down and from the bottom up (equal tools, or the same kinds up and down), nothing in the table says
+  which end the first line is. It is asked now, with the rows and numbers named; a choice under *First line* answers it. This replaces "same order = certain" of 1.2 for such tables. Left: a table whose equal tools are
+  shuffled still asks only which end is first.
+- **Circulation, strings of a stung-in completion from the well model** (NUM2-1): the fracture, surge and swab checks do not show a pass on numbers that are known to read too good; they say "Not assessed". A ✗ stays one.
