@@ -5821,18 +5821,20 @@
     // The same for a list of formation tops: rows = [{n, l, cs}], the cells of cs are changed and row.was keeps them as they stand → {hi: the row of headings | -1, src: {<col>: heading}, bad}
     function _ftInTops(rows, out, env, dc) {
         var R = { hi: -1, src: {}, bad: null }, ask = [], i, H = null, own = _isObj(env.cols) ? env.cols : {}, set = function (r, k, v, was) { r.was = r.was || {}; r.was[k] = was; r.cs[k] = v; };
+        function again(h) { rows.slice(R.hi + 1).forEach(function (r) { if (r.cs && r.cs.join('\u0001') === h) r.cs = rows[R.hi].cs.slice(); }); }      // the headings again after a page break: they stay equal to the first ones
         for (i = 0; i < Math.min(rows.length, 12) && R.hi < 0; i++) {
             var cs = rows[i].cs; if (!cs || cs.length < 2) continue;
             if (cs.some(function (x) { return /^[-+\u2212]?\d/.test(String(x).trim()); })) break;
             H = cs.map(function (x) { return _topHead(_fiHead(x) ? _fiClean(x) : x); });
-            var no0 = !H.some(function (h) { return h.kind === 'top' || h.kind === 'bot'; }), at = no0 ? _fiPairAt(H, function (k) { return !own[k + 1]; }) : null;
+            // "Formation top" over names is no depth: a depth column has numbers
+            var deep = H.map(function (h, k) { return !/^(?:top|bot)$/.test(h.kind || '') ? 0 : rows.slice(i + 1).some(function (r) { return r.cs && /^[-+\u2212]?\d/.test(String(r.cs[k] == null ? '' : r.cs[k]).trim()); }) ? 2 : 1; }), at = Math.max.apply(null, deep) < 2 ? _fiPairAt(H, function (k) { return !own[k + 1]; }) : null, h0 = cs.join('\u0001');
             if (at) {      // Feet | Inches
                 var f = at[0], n = at[1], cell = function (r, k) { return String(r.cs[k] == null ? '' : r.cs[k]).trim(); }, B = rows.slice(i + 1).filter(function (r) { return r.cs && /\d/.test(cell(r, f) + cell(r, n)); }), ca = B.map(function (r) { return cell(r, f); }), cb = B.map(function (r) { return cell(r, n); }), P = _ftInPair(ca, cb, dc);
                 if (P.bad !== undefined) { if (B.length) R.bad = { i: rows.indexOf(B[P.bad]), t: _fiPairBad(cs[f], cs[n], ca[P.bad], cb[P.bad]) }; return R; }
-                _fiPairAsk(out, [[cs[f], cs[n], 'depth', ca, cb, P]]); R.hi = i; R.src[f] = cs[f] + ' + ' + cs[n]; cs[f] = 'Top depth (ft)'; cs[n] = ''; R.inch = n;
+                _fiPairAsk(out, [[cs[f], cs[n], 'depth', ca, cb, P]]); R.hi = i; R.src[f] = cs[f] + ' + ' + cs[n]; cs[f] = 'Top depth (ft)'; cs[n] = ''; R.inch = n; again(h0);
                 B.forEach(function (r, k) { set(r, f, P[k] === null ? '' : _fiText(P[k]), (ca[k] || '0') + ' ft ' + (cb[k] || '0') + ' in'); r.cs[n] = ''; }); return R;
             }
-            if (!no0) R.hi = i;
+            if (Math.max.apply(null, deep) > 0) { R.hi = i; R.h0 = h0; }
         }
         if (R.hi < 0) {      // no headings: only the marks say that a cell is a depth
             rows.forEach(function (r, q) { if (r.cs) r.cs.forEach(function (x, k) { var v = _ftInVal(x, '', '', dc); if (!v || !/^(?:marks|one)$/.test(v.way)) return; if (v.bad) { R.bad = R.bad || { i: q, t: v.bad }; return; } ask.push([{ c: [v] }, [x], '']); set(r, k, _fiText(v.v), x); }); });
@@ -5850,7 +5852,7 @@
             ask.push([C, v, x]);
             C.c.forEach(function (r, i2) { if (r) set(body[i2], k, _fiText(r.v), v[i2]); else if (!head && !H.some(function (q) { return q.kind === 'unit'; }) && /^\d[\d.,]*$/.test(v[i2].trim())) set(body[i2], k, v[i2].trim() + ' ft', v[i2]); });
         });
-        _fiAsk(out, ask); return R;
+        _fiAsk(out, ask); again(R.h0); return R;
     }
     function _fiShown(r) { return r.was ? r.cs.map(function (c, j) { return r.was[j] === undefined ? c : r.was[j]; }) : r.cs; }      // a row for the reading table: its cells as they were pasted
     // The columns of a pasted table that hold feet and inches, before a dash is taken for a range and before the decimal mark is looked for. T = {first: the headings | [], body, own: what was
@@ -5937,7 +5939,7 @@
         var allCells = []; body.forEach(function (r, q) { r.forEach(function (x, j) { if (FI.was[j] && FI.was[j][q] !== undefined && / ft$/.test(x) && FI.was[j][q] + ' ft' !== x) return; var rr = /^(\d[\d.,]*)\s*(?:[a-z']+\s*)?(?:-|~|\u2013|\bto\b)\s*(\d[\d.,]*)\s*(?:[a-z']+)?$/i.exec(String(x).trim()); if (rr) allCells.push(rr[1], rr[2]); else if (_looksNum(x)) allCells.push(String(x).replace(/\s*[a-z#'"\/]+$/i, '').trim()); }); });
         var mark = _decimalMark(allCells, env);
         // a diameter with three digits behind its mark (9.625, 12,415) is no thousands: the size columns say which mark the decimals have
-        if (mark.how === 'ambiguous' && hasHeader) {
+        if ((mark.how === 'ambiguous' || (mark.how === 'setting' && Object.keys(FI.was).length)) && hasHeader) {
             var szM = {}; first.forEach(function (x, j) { if (/^(?:od|id|odmax)$/.test(_hdr(x).key || '') || /\bdrift\b/i.test(x)) body.forEach(function (r) { var m = /^\d{1,3}([.,])\d{3}$/.exec(String(r[j] == null ? '' : r[j]).trim()); if (m) szM[m[1]] = 1; }); });
             if (Object.keys(szM).length === 1) mark = { dc: !!szM[','], how: 'detected' };
             // 53,5# or 9,625" in the names: the table comes from a page with decimal commas. (Lengths in feet and inches have no decimals that would say so)
@@ -6347,6 +6349,7 @@
                 e = SUM_ROW.test(name) ? null : (DITTO.test(name) ? (up < 0 ? null : { key: 'tubing' }) : (name in seen ? seen[name] : (seen[name] = _nameEntry(name, env)))); up = e && (FULL_JT.test(e.key) || e.key === 'dc') && !ks.some(function (k, j) { return /^(?:serial|partNo|maker)$/.test(k) && !none(cell(r, j)); }) ? q : -1; return;
             }
             if (up < 0) return;
+            if (r.every(function (x) { return none(String(x == null ? '' : x).trim()); })) { up = -1; return; }      // ",,,," is an empty line
             heads.forEach(function (h, j) {
                 var k = ks[j], p = cell(body[up], j), v = DITTO.test(cell(r, j)) && !DIT_NOT.test(ks[j]) && ks[j] !== 'len' ? p : cell(r, j);
                 if (!ok || /^(?:len|top|bot|cum|range|no)$/.test(k) || h.low) return;
@@ -6990,7 +6993,7 @@
         var ttl = [], cut; while (lines.length > 2 && _isTitle(lines[0]) && _isTitle(lines[1])) ttl.push(lines.shift());
         if (lines.length > 1 && /\d/.test(lines[0]) && _isTitle(lines[0])) ttl.push(lines.shift());
         // titles with a number in them ("Rev 2, 14/03/2026") above a heading that names the length
-        for (i = 1; i < Math.min(lines.length - 1, 6); i++) if ((/\b(?:length|len|lgth|tally)\b/i.test(lines[i]) || /\b(?:feet|ft)\b.*\binch(?:es)?\b/i.test(lines[i])) && !/\d/.test(lines[i]) && lines.slice(0, i).every(function (l) { return _above(l) && /[a-z]{3}/i.test(l); })) { ttl = ttl.concat(lines.splice(0, i)); break; }
+        for (i = 1; i < Math.min(lines.length - 1, 6); i++) if ((/\b(?:length|len|lgth|tally)\b/i.test(lines[i]) || (/\b(?:feet|ft)\b/i.test(lines[i]) && /\binch(?:es)?\b/i.test(lines[i]))) && !/\d/.test(lines[i]) && lines.slice(0, i).every(function (l) { return _above(l) && /[a-z]{3}/i.test(l); })) { ttl = ttl.concat(lines.splice(0, i)); break; }
         if (lines.length > 1) {
             cut = lines.filter(function (l) { return !SUM_ROW.test(_norm(l.replace(/[\t;|]+/g, ' '))); }); sum = lines.length - cut.length; if (cut.length) lines = cut; else sum = 0;
             lines = lines.map(function (l) { return l.replace(/^\s*(?:(?:jt|jnt|joint|no)\b\.?\s*(?:no\.?\s*)?#?\s*\d{1,4}\s*[:.)-]?|\(?\d{1,4}\)|\d{1,4}\.(?=\s)|#\s*\d{1,4}[:.)]?)[\s;]+(?=[\d.,])/i, ''); });

@@ -571,6 +571,7 @@ const COLS = { od: ['od'], id: ['id'], wt: ['wt'], count: ['n'], depth: ['len', 
 function excuses(text, d, c) {
   const topic = d.topic.replace(/-(lost|made)$/, ''), lost = /-lost$/.test(d.topic), re = SPEAKS[topic], a = parseFloat(d.stored), b = parseFloat(d.truth), t = text.replace(/^\W+/, ''), ratio = (l, tol) => l.some((k) => [k, 1 / k].some((q) => Math.abs(a / b / q - 1) < (tol || 0.02)));
   if (/^(?:The pasted pipe is|Press again)/.test(t)) return topic === 'strings';
+  if (c.f.wrongHead && topic === 'depth') return /\b(?:ft|feet)\b/i.test(t) && /\bmet(?:re|er)s?\b/i.test(t);      // the question about metres under a heading in feet, whatever else stands in the same line
   if (/read with a decimal (?:point|comma)/.test(t)) return !lost && ratio([1000]);
   if (/^(?:No (?:depth )?unit|The (?:lengths|sizes|depths|weights) are read in)/.test(t)) return !lost && re.test(t.replace(/^The depths|^No depth/, 'depth')) && ratio(RATIOS[topic] || []);
   // what was left out is named by its heading: it covers the values of that very column and no others
@@ -580,7 +581,6 @@ function excuses(text, d, c) {
   if (/^(?:Every pasted depth is|The first depth of the tally)/.test(t)) return d.what === 'top of the string';
   // the order of the rows says nothing of a length
   if (/turned round/.test(t)) return topic === 'depth' && /^place of/.test(d.what);
-  if (c.f.wrongHead && topic === 'depth') return /\b(?:ft|feet)\b/i.test(t) && /\bmet(?:re|er)s?\b/i.test(t);      // the question about metres under a heading in feet
   if (topic === 'depth' && c.truth.strings) return /do(?:es)? not fit|differs? from the sum/.test(t);
   if (/^There is no azimuth|have no azimuth/.test(t)) return topic === 'azi';
   if (/true vertical depths/.test(t)) return false;
