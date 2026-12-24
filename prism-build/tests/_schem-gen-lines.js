@@ -6,6 +6,7 @@
 //        app = engines() (dry run on the same env the page builds) or page(app) of a loaded app (types, presses Enter, reads the preview, presses again)
 //        verdict: 'right' | 'refused' (error, nothing stored) | 'asked' (stored right after a confirming press) | 'warned' (stored something else, and a
 //        question or a note names the doubtful reading) | 'silent' (stored something else and nothing said so)
+//   makeForm(seed, form), judgeForm(…)   the forms of release 6.1, only on request (see there)
 //   wells(S)          the four wells the lines are typed on: empty, typ, lin, inner (and dev = typ with a survey)
 //
 // The answer never comes from the command file: depths are added up here (string top + row lengths), words are the ones people write on such sheets.
@@ -632,4 +633,54 @@ function judge(app, c) {
   return Object.assign(out, { verdict: open.length && !(c.refuse && lines.some((l) => l.kind === 'ask' && !/^Did you mean/.test(l.text))) ? 'silent' : 'warned' });
 }
 
-module.exports = { make, judge, wells, view, compare, engines, page, OPS, FT };
+// ── the new forms of release 6.1 (docs/V61-PLAN.md section 6): only on request (makeForm), so a seed without an option gives the case it always gave ──
+//   makeForm(seed, 'inject' | 'nipple') → {seed, form, text, metric, dc, truth} · judgeForm(formEngines(), case) → {verdict: right|asked|refused|silent, why, lines}
+//   truth = {inner:{od,id,top,bot,psi,name}} | {line:{kind,od,id,psi,row}} | {row:{kind,top,sealBore,id,profile}} | null (nothing may be stored without a question)
+const CAPS = [[0.25, 0.035, 0.18], [0.25, 0.049, 0.152], [0.375, 0.049, 0.277], [0.375, 0.065, 0.245]];
+function makeForm(seed, form) {
+  const r = rng(seed * 7 + 3), metric = chance(r, 0.4), dc = chance(r, 0.3), g = (v, d) => { let t = String(Number(v.toFixed(d))); if (dc) t = t.replace('.', ','); return t; }, u = chance(r, 0.75) ? (metric ? 'm' : 'ft') : (metric ? 'ft' : 'm'), bare = chance(r, 0.15) && u === (metric ? 'm' : 'ft');
+  const D = (ft) => { const v = Math.round(u === 'm' ? ft * FT : ft); return { t: v + (bare ? '' : pick(r, [' ', ' ', '']) + u), ft: u === 'm' ? v / FT : v }; };
+  const c = { seed, form, metric, dc, truth: null }, cap = (t) => { const x = r(); return x < 0.08 ? t.toUpperCase() : x < 0.2 ? t.charAt(0).toUpperCase() + t.slice(1) : t; };
+  if (form === 'nipple') {
+    const k = pick(r, ['XN', 'RN', 'X', 'R']), go = /N/.test(k), d = D(1000 + r() * 5500), b = Math.round((1.8 + r() * 1) * 1000) / 1000, how = pick(r, ['none', 'seal', 'both', 'number', 'letters', 'name', 'id']), id = Math.round((b - 0.06 - r() * 0.1) * 1000) / 1000, w = chance(r, 0.15) ? k.toLowerCase() : k;
+    const B = (v) => g(v, 3) + ' in', at = pick(r, [' at ', ' at ', ' @ ']) + d.t; let t;
+    if (how === 'number') t = w + ' nipple ' + g(b, 3) + (chance(r, 0.5) ? ' in' : '') + at; else if (how === 'letters') t = w + (chance(r, 0.5) ? ' ' + g(b, 2) : '') + at;
+    else t = pick(r, ['', '', 'add ', 'run ', 'set ']) + w + pick(r, [' nipple', ' nipple', ' landing nipple', ' profile nipple', '-nipple']) + at + (how === 'seal' || how === 'both' ? ', seal bore ' + B(b) : '') + (how === 'both' || how === 'id' ? ', id ' + B(id) : '') + (how === 'name' ? ', name "' + k + ' ' + g(b, 2) + '"' : '');
+    c.text = t; c.how = how; if (how !== 'number' && how !== 'letters') c.truth = { row: { kind: go ? 'nogo' : 'nipple', top: d.ft, profile: k, sealBore: how === 'seal' || how === 'both' ? b : null, id: how === 'both' || how === 'id' ? id : null, warn: go && how === 'seal' } };
+    return c;
+  }
+  const lst = chance(r, 0.65), C = lst ? pick(r, CAPS) : pick(r, [[0.375, 0.035, 0.305], [0.5, 0.049, 0.402], [0.5, 0.065, 0.37], [0.25, 0.028, 0.194], [0.625, 0.065, 0.495]]), mm = chance(r, 0.2);
+  const FR = { 0.25: '1/4', 0.375: '3/8', 0.5: '1/2', 0.625: '5/8' }, od = mm ? g(C[0] * 25.4, 2) : (chance(r, 0.7) ? FR[C[0]] : g(C[0], 3)), un = mm ? ' mm' : pick(r, [' in', ' in', '"', ' inch']), S = (v) => (mm ? g(v * 25.4, 2) + ' mm' : g(v, 3) + ' in');
+  const say = pick(r, ['pair', 'pair', 'pair', 'id', 'wall', 'idin', 'od', 'pairwall']), x = pick(r, [' x ', ' x ', 'x', ' \u00d7 ']), where = pick(r, ['in', 'in', 'in', 'in', 'none', 'row', 'packer']), line = where === 'row' || where === 'packer';
+  const size = say === 'pair' ? od + x + (mm ? g(C[1] * 25.4, 2) : g(C[1], 3)) + un : say === 'pairwall' ? od + un + x + S(C[1]) + ' wall' : od + un, tail = say === 'id' ? ', id ' + S(C[2]) : say === 'wall' ? ', wall ' + S(C[1]) : say === 'idin' ? ' id ' + S(C[2]) : '';
+  const name = line ? pick(r, ['capillary line', 'capillary line', 'chemical injection line', 'control line']) : pick(r, ['capillary string', 'capillary string', 'injection string', 'capillary tube', 'chemical injection string', 'capillary']);
+  const b = D(1500 + r() * 5500), top = chance(r, 0.3) ? D(420 + r() * 600) : null, ins = where === 'in' ? pick(r, [' inside the tubing', ' inside the tubing', ' in the tubing', ' within the tubing', ' inside Tubing']) : '';
+  const dep = line ? (where === 'row' ? ' to row ' + (3 + Math.floor(r() * 4)) : ' to the packer') : (top ? ' from ' + top.t : pick(r, ['', '', '', ' from the wellhead', ' from surface'])) + pick(r, [' to ', ' to ', ' down to ']) + b.t;
+  const psi = chance(r, 0.45) ? 500 + Math.round(r() * 50) * 50 : null, pu = pick(r, ['psi', 'psi', 'kPa', 'bar']), pv = psi === null ? '' : (pu === 'psi' ? String(psi) : pu === 'kPa' ? String(Math.round(psi * 6.894757)) : g(psi * 0.06894757, 1)) + ' ' + pu;
+  const val = psi === null ? '' : pick(r, [', valve ', ', valve ', ', valve setting ', ', valve opens at ', ' with valve ', ', opening pressure ']) + pv, nm = chance(r, 0.2) ? 'DHCI' : null, cl = [tail.indexOf(',') === 0 ? tail : '', val.indexOf(',') === 0 ? val : '', nm ? ', name ' + nm : ''].filter(Boolean); if (chance(r, 0.4)) cl.reverse();
+  const inl = (tail.indexOf(',') === 0 ? '' : tail), vin = val.indexOf(',') === 0 ? '' : val, first = !line && chance(r, 0.15), stray = chance(r, 0.1) ? pick(r, [' 25', ' banana', ' 7.5 lb', ', serial 12', ' and nipple at 6000 ft', ', id 0.9 in', ' 40 ft']) : '';
+  if (nm && /^ /.test(stray)) cl.splice(cl.findIndex((x) => /name/.test(x)), 1);      // what stands behind a name is a part of it
+  c.text = pick(r, ['', '', '', 'run ', 'add ', 'install a ']) + (first ? size + inl + ' ' + name : cap(name) + ' ' + size + inl) + (chance(r, 0.8) || line ? ins + dep : dep + ins) + vin + cl.join('') + stray; c.how = say + '/' + where + (stray ? '/stray' : '');
+  if (stray || (!line && where !== 'in') || say === 'od' || (say === 'pair' && !lst)) return c;
+  const P = psi === null ? null : { v: pu === 'psi' ? psi : pu === 'kPa' ? Math.round(psi * 6.894757) / 6.894757 : Number((psi * 0.06894757).toFixed(1)) / 0.06894757 };
+  if (line) c.truth = { line: { kind: /control/.test(name) ? 'hyd' : 'chem', od: C[0], id: C[2], psi: P, row: where === 'packer' ? 'packer' : +/\d+$/.exec(dep)[0] } };
+  else c.truth = { inner: { od: C[0], id: C[2], psi: P, top: top ? top.ft : 0, bot: b.ft, name: nm } };
+  return c;
+}
+function formEngines() {
+  const B = require('./_schem-inner-base.js'), E = {};
+  return (m, dc) => { const k = !!m + '/' + !!dc; if (!E[k]) { const X = B.load({ metric: !!m, dc: !!dc, files: ['40-calc-chemlib.js'].concat(B.FILES) }); X.S.FEATURES.velocityTemplate = true; X.well = wells(X.S).typ; E[k] = X; } return E[k]; };
+}
+function judgeForm(of, c) {
+  const X = of(c.metric, c.dc), M = plain(X.well), tb = M.strings.filter((s) => s.role === 'tubing')[0], P = plain(X.C.plan(M, c.text, { metric: c.metric, sid: tb.id })), T = c.truth, near = (a, b, t) => (b === null || b === undefined ? a === null || a === undefined : typeof a === 'number' && Math.abs(a - b) <= t), why = [];
+  if (!P.ok) return { verdict: 'refused', why, lines: P.lines };
+  const N = P.M2, inner = N.strings.filter((s) => !M.strings.some((q) => q.id === s.id)), line = N.lines.filter((l) => !M.lines.some((q) => q.id === l.id)), was = {}; M.strings.forEach((s) => s.rows.forEach((x) => { was[x.id] = 1; }));
+  const add = []; N.strings.forEach((s) => { let d = s.top_ft; if (M.strings.some((q) => q.id === s.id)) s.rows.forEach((x) => { if (!was[x.id] && !X.L.entry(x.kind).pipe) add.push(Object.assign({ top: d, sid: s.id }, x)); d += x.len_ft; }); });
+  if (!T) why.push('stored a line that says too little'); else if ((T.inner ? 1 : 0) !== inner.length || (T.line ? 1 : 0) !== line.length || (T.row ? 1 : 0) !== add.length) why.push('made ' + inner.length + ' strings, ' + line.length + ' lines, ' + add.length + ' rows');
+  else if (T.inner) { const s = inner[0], t = T.inner; [['od', near(s.pipe.od_in, t.od, 0.001)], ['id', near(s.pipe.id_in, t.id, 0.0011)], ['top', near(s.top_ft, t.top, 0.02)], ['end', near(s.rows.reduce((d, x) => d + x.len_ft, s.top_ft), t.bot, 0.02)], ['valve', !!s.inject && near(s.inject.set_psi, t.psi && t.psi.v, 0.5)], ['kind', s.kind === 'work' && s.pipe.kind === 'ct' && s.in === tb.id], ['name', s.name === (t.name || 'Injection string')]].forEach((q) => { if (!q[1]) why.push(q[0]); }); }
+  else if (T.line) { const l = line[0], t = T.line, row = tb.rows.findIndex((x) => x.id === l.toRow); [['od', near(l.od_in, t.od, 0.001)], ['id', near(l.id_in, t.id, 0.0011)], ['valve', near(l.set_psi, t.psi && t.psi.v, 0.5)], ['kind', l.kind === t.kind], ['row', t.row === 'packer' ? tb.rows[row].kind === 'packer' : row + 1 === t.row]].forEach((q) => { if (!q[1]) why.push(q[0]); }); }
+  else { const x = add[0], t = T.row; [['kind', x.kind === t.kind], ['depth', near(x.top, t.top, 0.02)], ['profile', !!x.opts && x.opts.profile === t.profile], ['seal bore', near(x.sealBore_in, t.sealBore, 0.001)], ['id', near(x.id_in, t.id, 0.001)], ['warning', !t.warn || P.lines.some((l) => l.kind === 'ask' && /no-go bore not entered/.test(l.text))]].forEach((q) => { if (!q[1]) why.push(q[0]); }); }
+  return { verdict: why.length ? 'silent' : P.ask ? 'asked' : 'right', why, lines: P.lines };
+}
+
+module.exports = { make, judge, wells, view, compare, engines, page, OPS, FT, makeForm, judgeForm, formEngines };

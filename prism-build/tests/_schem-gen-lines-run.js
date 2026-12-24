@@ -3,6 +3,7 @@
 //   node prism-build/tests/_schem-gen-lines-run.js [--n 6000] [--seed 1] [--page 60] [--json <file>] [--hand 40] [--grep <text>] [--self]
 //     --page k   k of the cases also through the real page (type, Enter, read the preview, Enter): the same lines and the same well, or the run fails
 //     --hand k   prints k cases in full, spread over the operations, to be read by a person
+//     --form f   the forms of release 6.1 instead: inject | nipple; prints the silent ones and samples of the refusals (--hand k)
 //     --self     the judge against itself: right wells pass, wells with one thing changed do not
 // A report, not a gate: exit code 1 only when the two ways differ or the judge fails its own check.
 'use strict';
@@ -14,6 +15,13 @@ const show = (c, J) => [`#${c.seed} [${c.well}, ${c.metric ? 'metric' : 'imperia
 // what went wrong, without the numbers
 const sig = (c, J) => (c.refuse ? 'stored a line that should be asked: ' + (c.stray ? (/\d/.test(c.stray) ? 'stray number' : 'stray word ' + c.stray) : c.tags[0]) : J.mism.filter((m) => !m.said).map((m) => m.cls + ' ' + m.what.replace(/[\d.]+/g, '#') + (m.ratio && (Math.abs(m.ratio - 3.2808) < 0.01 || Math.abs(m.ratio - 0.3048) < 0.002) ? ' (unit)' : '')).filter((x, i, a) => a.indexOf(x) === i).slice(0, 2).join(' + '));
 
+if (arg('form', false)) {
+  const of = G.formEngines(), cnt = {}, by = {}, sil = [], ref = [];
+  for (let i = 0; i < N; i++) { const c = G.makeForm(S0 + i, arg('form')), J = G.judgeForm(of, c); cnt[J.verdict] = (cnt[J.verdict] || 0) + 1; const k = c.how + (c.truth ? '' : ' (to be refused)'); by[k] = by[k] || {}; by[k][J.verdict] = (by[k][J.verdict] || 0) + 1; if (J.verdict === 'silent') sil.push([c, J]); if (J.verdict === 'refused' && c.truth) ref.push([c, J]); }
+  const p = (x) => console.log('#' + x[0].seed + ' [' + (x[0].metric ? 'm' : 'ft') + (x[0].dc ? ',' : '') + ' ' + x[0].how + '] ' + x[0].text + '   ' + x[1].why.join(', ') + '\n     ' + x[1].lines.map((l) => l.kind + ': ' + l.text).join('\n     '));
+  console.log('[form ' + arg('form') + '] ' + N + ' cases from seed ' + S0 + ': ' + JSON.stringify(cnt)); Object.keys(by).sort().forEach((k) => console.log('  ' + k.padEnd(34) + JSON.stringify(by[k])));
+  console.log('silent: ' + sil.length); sil.slice(0, +arg('show', 12)).forEach(p); console.log('refused although complete: ' + ref.length); ref.slice(0, +arg('hand', 8)).forEach(p); process.exit(sil.length ? 1 : 0);
+}
 if (arg('self', false)) {
   // for every line the page reads right: the same well with one thing changed must not pass
   let ok = 0, miss = [];

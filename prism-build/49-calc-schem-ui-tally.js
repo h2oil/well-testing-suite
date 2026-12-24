@@ -625,6 +625,7 @@
         if (P.unit) e.unitSet = true;
         if (x.cols) e.cols = x.cols;
         if (P.order) e.order = P.order;
+        if (x.gap) e.gap = x.gap;
         if (x.title) e.title = x.title;      // the unit in the lines above the headings, unless the unit was chosen here
         var ts = P.now === 'new' || P.now === 'newcas' ? null : _target(P.api).s;
         if (ts) e.string = ts.name;
@@ -644,7 +645,8 @@
             if (R.header && R.columns.some(function (c) { return c.key === 'name'; }) && R.columns.filter(function (c) { return c.key && c.key !== 'no'; }).length >= 2) { off = k; break; }
             if (k === 0 && R.rows.length && !R.header) break;                      // plain rows from the first line on
         }
-        return { text: a.slice(off).join('\n'), off: off, title: a.slice(0, off).join('\n') };
+        var gap = {}, n = 0, open = false; String(text).replace(/^\ufeff/, '').split(/\r?\n/).forEach(function (l) { if (!l.trim()) { open = true; return; } if (open && n > off) gap[n - off] = true; open = false; n++; });      // the lines behind an empty line: a ditto mark there means nothing
+        return { text: a.slice(off).join('\n'), off: off, title: a.slice(0, off).join('\n'), gap: gap };
     }
     function _target(a) {
         var M = a.M(), s = M && a.sid() ? _str(M, a.sid()) : null, sel = a.sel(), i = -1;
@@ -673,7 +675,7 @@
         // which string: tubing items never replace a casing by default, and without a tubing string they start one; casing items start a casing string
         // unless they have the size of the casing that is chosen (type1-5)
         P.now = '';
-        if (String(P.text).trim()) { var p0 = _prep(P.text); R0 = C.readTable(p0.text, _env({ aliases: _aliases(p0.text), title: p0.title, cols: P.cols })); mix = _mix(R0); od = _mainOd(R0.rows); }
+        if (String(P.text).trim()) { var p0 = _prep(P.text); R0 = C.readTable(p0.text, _env({ aliases: _aliases(p0.text), title: p0.title, gap: p0.gap, cols: P.cols })); mix = _mix(R0); od = _mainOd(R0.rows); }
         was = t.s ? _strOd(t.s) : null;
         var other = _fin(od) && _fin(was) && Math.abs(od - was) > 0.01;
         mode = !t.s ? (P.mode === 'new' || P.mode === 'newcas' ? P.mode : (mix === 'casing' ? 'newcas' : 'new')) : (P.mode || (mix === 'casing' && (t.s.role !== 'casing' || (t.s.rows.length && other)) ? 'newcas' : '') || (mix === 'tubing' && (t.s.role === 'casing' || !t.M.strings.some(function (s) { return s.role === 'tubing'; })) ? 'new' : 'replace'));
@@ -694,9 +696,9 @@
         var wrong = t.s && (mode === 'replace' || mode === 'below') && mix && (mix === 'tubing' ? t.s.role === 'casing' : t.s.role === 'tubing') && (mode === 'below' || t.s.rows.length > 0) ? (mix === 'tubing' ? 'tubing items' : 'casing items') : '';
         var X = { mode: mode, t: t, mix: mix, wrong: wrong, start: start, od: od, was: was, size: !wrong && mode === 'replace' && other && t.s.rows.length > 0, lin: lin, askTop: ask, far: false, R: null, rows: [], ask: [], open: 0, notes: [], doubts: [], err: null, res: null };
         if (!String(P.text).trim()) return X;
-        var pre = _prep(P.text), txt = pre.text, al = _aliases(txt), R = C.readTable(txt, _env({ aliases: al, title: pre.title, cols: P.cols, start_ft: mode === 'fill' ? null : start })), nolen = false;
-        if (mode === 'fill' && !R.rows.length && R.issues.length && R.issues[0].code === 'NO_DEPTH') { nolen = true; R = C.readTable(_withLen(txt, R), _env({ aliases: al })); }
-        X.R = R; X.nolen = nolen; X.notes = R.notes.slice(); X.off = pre.off; X.doubts = mode === 'fill' ? [] : (R.doubts || []).slice();
+        var pre = _prep(P.text), txt = pre.text, al = _aliases(txt), R = C.readTable(txt, _env({ aliases: al, title: pre.title, gap: pre.gap, cols: P.cols, start_ft: mode === 'fill' ? null : start })), nolen = false;
+        if (mode === 'fill' && !R.rows.length && R.issues.length && R.issues[0].code === 'NO_DEPTH') { nolen = true; R = C.readTable(_withLen(txt, R), _env({ aliases: al, title: pre.title, gap: pre.gap, cols: P.cols })); }
+        X.R = R; X.nolen = nolen; X.notes = R.notes.slice(); X.off = pre.off; X.doubts = (R.doubts || []).filter(function (q) { return mode !== 'fill' || /^(?:turn|string|cols|ditto)$/.test(q.key); });      // in fill mode only what decides which row a line is for
         // what was taken for granted, in words, and the short form for the button that confirms it (rule R-CLOSED)
         var doubt = function (key, text, say) { X.doubts.push({ key: key, text: text, say: say }); };
         if (from !== null && start > 0) X.notes.push('The first depth of the tally is ' + F.depth(start) + ': the string starts there.');
@@ -714,7 +716,10 @@
             if (y.kindWhy) { var st = _stem(r.name); if (!seen[st]) { seen[st] = { name: r.name, stem: st, cand: r.candidates || [], n: 0 }; X.ask.push(seen[st]); } seen[st].n++; }
             X.rows.push(y);
         });
-        if (mode === 'fill') _matchFill(X);
+        if (mode === 'fill') _matchFill(X, doubt);
+        // one serial number belongs to one item
+        var bySn = _bag(); X.rows.forEach(function (y) { var k = _low(y.r.serial); if (!y.skip && k) (bySn[k] = bySn[k] || []).push(y); });
+        Object.keys(bySn).forEach(function (k, i) { var ys = bySn[k]; if (ys.length > 1) doubt('serial' + i, 'The serial number ' + ys[0].r.serial + ' stands on lines ' + _and(ys.slice(0, 8).map(function (y) { return y.r.n + pre.off; })) + (ys.length > 8 ? ' and more' : '') + ': ' + _and(ys.slice(0, 4).map(function (y) { return y.r.name; })) + (ys.length > 4 ? ' and others' : '') + '. A serial number belongs to one item.', 'serial number ' + ys[0].r.serial + ' is on ' + ys.length + ' items'); });
         X.rows.forEach(function (y) { if (!y.skip && (y.why.length || y.kindWhy)) X.open++; });
         // pasted depths against the computed ones: one shift for the whole table is said once
         if (mode !== 'fill' && R.check.length) {
@@ -741,16 +746,72 @@
         if (ask && !X.open && !_fin(P.top)) { X.res = null; X.err = 'This is a liner, and the tally gives lengths only. Enter the depth of the liner top.'; }
         return X;
     }
-    // each pasted row goes to the next row of the string with the same name, else of the same kind; a line fills one row only
-    function _matchFill(X) {
-        var s = X.t.s, used = {}, low = function (x) { return String(x || '').toLowerCase().replace(/\s+/g, ' ').trim(); };
+    function _cap1(t) { return t.charAt(0).toUpperCase() + t.slice(1); }
+    function _and(a) { return a.length < 2 ? a.join('') : a.slice(0, -1).join(', ') + ' and ' + a[a.length - 1]; }
+    // Fill in numbers: which row a pasted line is for (docs/V61-PLAN.md 1.2). Certain: a depth within 1 ft or a length within 0.05 ft that points to one row of
+    // that name (or kind) only (with two depths the bottom may not be that of another row), or as many rows as lines in the same order. Everything else is asked: more rows than lines, a depth or a length and the order that
+    // point to different rows, a depth where no such row stands, a number that takes the place of another one. A line without a row, or a row for two lines, is refused
+    var FILL = [['maker', 'maker '], ['partNo', 'part number '], ['serial', 'SN ']];
+    function _gets(r) { return FILL.map(function (k) { var v = r[k[0]]; return v ? (k[0] === 'serial' && /^s\/?n\b/i.test(v) ? '' : k[1]) + String(v).slice(0, 30) : ''; }).filter(Boolean).join(', '); }
+    function _matchFill(X, doubt) {
+        var s = X.t.s, F = P.api.fmt, D = _S().depths(X.t.M, null).byString[s.id].rows, used = {}, groups = [], byKey = _bag(), nLines = _bag();
+        var at = function (r) { return s.rows.indexOf(r); }, num = function (r) { return 'row ' + (at(r) + 1); }, line = function (y) { return y.r.n + X.off; }, named = function (n) { return s.rows.filter(function (r) { return _low(r.name) === n; }); };
+        // a bottom column that is only called "depth" can be the depth of the top as well
+        var bc = X.R.columns.filter(function (c) { return c.key === 'bot'; })[0], loose = !!bc && !/\b(?:bottom|btm|base|to|bot)\b/i.test(bc.src || '');
+        X.rows.forEach(function (y) { if (!y.skip && y.r.name) nLines[_low(y.r.name)] = (nLines[_low(y.r.name)] || 0) + 1; });
         X.rows.forEach(function (y) {
             if (y.skip) return;
-            var hit = null;
-            s.rows.forEach(function (r) { if (!hit && !used[r.id] && low(r.name) === low(y.r.name)) hit = r; });
-            if (!hit && y.r.kind) s.rows.forEach(function (r) { if (!hit && !used[r.id] && r.kind === y.r.kind) hit = r; });
-            if (hit) { used[hit.id] = 1; y.to = hit; y.kindWhy = false; if (!(y.r.maker || y.r.partNo || y.r.serial)) y.why.push('This line has no maker, part number or serial number.'); }
-            else { y.kindWhy = false; y.why.push('No row of ' + s.name + ' is left for this line: leave it out, or correct its name.'); }
+            y.kindWhy = false;
+            var n = _low(y.r.name), has = n ? named(n).length : 0, k = has && (has >= nLines[n] || !y.r.kind) ? 'n:' + n : 'k:' + (y.r.kind || '');
+            if (!byKey[k]) groups.push(byKey[k] = { name: k.charAt(0) === 'n' ? n : null, kind: y.r.kind, Y: [] });
+            byKey[k].Y.push(y);
+        });
+        groups.sort(function (p, q) { return (p.name ? 0 : 1) - (q.name ? 0 : 1); });      // the lines that a name decides first
+        groups.forEach(function (g) {
+            var C = (g.name ? named(g.name) : s.rows.filter(function (r) { return !!g.kind && r.kind === g.kind; })).filter(function (r) { return !used[r.id]; }), rest = [], cross = [], astray = [], split = [], other = [];
+            g.Y.forEach(function (y, i) {
+                var top = y.r.top_ft, bot = y.r.bot_ft, depth = _fin(top) || _fin(bot), one = [], len = [];
+                if (_fin(top) && _fin(bot) && bot < top) { y.why.push('The bottom depth (' + F.depth(bot) + ') is above the top depth (' + F.depth(top) + '): correct the line, or leave it out.'); return; }
+                var there = function (r) { var d = D[at(r)]; return _fin(top) ? Math.abs(d.top - top) <= 1 : Math.abs(d.bot - bot) <= 1 || (loose && Math.abs(d.top - bot) <= 1); };
+                if (depth) one = C.filter(there);
+                // both depths: the bottom may not be the one of another row only. A length in the string that is a placeholder makes it fit no row: then the top decides
+                if (_fin(top) && _fin(bot)) {
+                    var low = C.filter(function (r) { return Math.abs(D[at(r)].bot - bot) <= 1; }), both = one.filter(function (r) { return low.indexOf(r) !== -1; });
+                    if (both.length) one = both; else if (one.length && low.length) split.push([y, one[0], low[0]]);
+                }
+                if (!X.nolen && _fin(y.r.len_ft)) len = C.filter(function (r) { return Math.abs(r.len_ft - y.r.len_ft) <= 0.05; });
+                var hit = one.length === 1 ? one[0] : (!depth && len.length === 1 ? len[0] : null);
+                y.stray = depth && !one.length;
+                // no row of the name stands there, but one of the same kind with another name does, and no other line has that name: it is offered
+                if (y.stray && y.r.kind) {
+                    var kin = s.rows.filter(function (r) { return r.kind === y.r.kind && C.indexOf(r) === -1 && !used[r.id] && !nLines[_low(r.name)] && there(r); });
+                    if (kin.length === 1) { used[kin[0].id] = y; y.to = kin[0]; other.push(y); return; }
+                }
+                if (!hit) { rest.push([y, i]); return; }
+                if (used[hit.id]) { y.why.push('Lines ' + line(used[hit.id]) + ' and ' + line(y) + ' both point to ' + num(hit) + ': correct one of them, or leave it out.'); return; }
+                used[hit.id] = y; y.to = hit;
+                if ((g.Y.length === C.length && C[i] !== hit) || (one.length === 1 && len.length === 1 && len[0] !== hit)) cross.push(y);
+            });
+            var free = C.filter(function (r) { return !used[r.id]; }), more = rest.length > 0 && free.length > rest.length, got = [];
+            rest.forEach(function (q, j) {
+                var y = q[0], hit = free[j];
+                if (!hit) { y.why.push('No row of ' + s.name + ' is left for this line: leave it out, or correct its name.'); return; }
+                used[hit.id] = y; y.to = hit; got.push(y);
+                if (y.stray) astray.push(y); else if (!more && g.Y.length === C.length && C[q[1]] !== hit) cross.push(y);
+            });
+            var nm = String(g.name || (_entry(g.kind) || {}).name || 'row').toLowerCase().replace(/ \(.*$/, ''), many = nm + (/s$/.test(nm) ? '' : 's');
+            var gets = function (a) { return a.slice(0, 5).map(function (y) { return num(y.to) + ' gets ' + (_gets(y.r) || 'nothing'); }).join('; ') + (a.length > 5 ? '; and ' + (a.length - 5) + ' more' : ''); };
+            if (more) doubt('rows ' + nm, C.length + ' ' + many + ' in the string, ' + g.Y.length + ' in the table: ' + gets(got) + '. Add the depth of each one to the table to be sure.', gets(got.slice(0, 2)));
+            if (cross.length) doubt('cross ' + nm, 'For the ' + many + ' the depths or lengths and the order of the lines point to different rows. The depths and lengths are used: ' + gets(cross) + '.', 'the ' + many + ' go to the rows shown');
+            split.forEach(function (q) { var y = q[0]; doubt('split ' + y.r.n, 'On line ' + line(y) + ' the top (' + F.depth(y.r.top_ft) + ') is that of ' + num(q[1]) + ' and the bottom (' + F.depth(y.r.bot_ft) + ') that of ' + num(q[2]) + '. The top is used: ' + gets([y]) + '.', 'line ' + line(y) + ' is for ' + num(y.to)); });
+            other.forEach(function (y) { doubt('other ' + y.r.n, 'Line ' + line(y) + ' says ' + y.r.name + ' at ' + F.depth(_fin(y.r.top_ft) ? y.r.top_ft : y.r.bot_ft) + '. There stands ' + num(y.to) + ', called ' + y.to.name + (C.length ? '; ' + num(C[0]) + ' (' + C[0].name + ') stands at ' + F.depth(D[at(C[0])].top) : '') + '. ' + _cap1(gets([y])) + '.', 'line ' + line(y) + ' is for ' + num(y.to) + ' (' + String(y.to.name).slice(0, 24) + ')'); });
+            astray.forEach(function (y) { var d = D[at(y.to)], v = _fin(y.r.top_ft) ? y.r.top_ft : y.r.bot_ft; doubt('astray ' + y.r.n, 'Line ' + line(y) + ' gives ' + F.depth(v) + ' for ' + y.r.name + ', and ' + num(y.to) + ' (' + y.to.name + ') stands at ' + F.depth(_fin(y.r.top_ft) || loose ? d.top : d.bot) + ': ' + gets([y]) + '.', 'line ' + line(y) + ' is for ' + num(y.to)); });
+        });
+        X.rows.forEach(function (y) {
+            if (y.skip || !y.to) return;
+            if (!(y.r.maker || y.r.partNo || y.r.serial)) { y.why.push('This line has no maker, part number or serial number.'); return; }
+            var old = FILL.filter(function (k) { return y.r[k[0]] && y.to[k[0]] && String(y.r[k[0]]).slice(0, 80) !== y.to[k[0]]; }).map(function (k) { return { maker: 'maker', partNo: 'part number', serial: 'serial number' }[k[0]] + ' ' + y.to[k[0]] + ' is replaced by ' + String(y.r[k[0]]).slice(0, 80); });
+            if (old.length) doubt('old ' + y.to.id, 'Row ' + (at(y.to) + 1) + ' (' + y.to.name + ') has numbers already: ' + old.join('; ') + '.', num(y.to) + ' gets the new numbers');
         });
         X.ask = [];
     }
@@ -942,9 +1003,9 @@
         c = cols[m[2]] = cols[m[2]] || {}; if (m[1] === 'col') { c.key = v; delete c.unit; } else c.unit = v;
         return true;
     }
-    var KEYS = [['', 'Not used'], ['name', 'Item'], ['len', 'Length'], ['lenj', 'Length of one joint'], ['count', 'Joints'], ['top', 'Top depth'], ['bot', 'Bottom depth'], ['range', 'Top and bottom'], ['cum', 'Running total of the lengths'], ['od', 'OD'], ['odmax', 'Largest OD'], ['id', 'ID'], ['wt', 'Weight per length'], ['grade', 'Grade'], ['conn', 'Connection'], ['no', 'Line number'], ['unit', 'Unit'], ['serial', 'Serial number'], ['partNo', 'Part number'], ['maker', 'Maker'], ['note', 'Note'], ['string', 'String']];
+    var KEYS = [['', 'Not used'], ['name', 'Item'], ['len', 'Length'], ['lenj', 'Length of one joint'], ['count', 'Joints'], ['top', 'Top depth'], ['bot', 'Bottom depth'], ['range', 'Top and bottom'], ['cum', 'Running total of the lengths'], ['od', 'OD'], ['odmax', 'Largest OD'], ['id', 'ID'], ['sealBore', 'Seal bore'], ['wt', 'Weight per length'], ['grade', 'Grade'], ['conn', 'Connection'], ['no', 'Line number'], ['unit', 'Unit'], ['serial', 'Serial number'], ['partNo', 'Part number'], ['maker', 'Maker'], ['note', 'Note'], ['string', 'String']];
     var LEN_U = [['m', 'Metres'], ['ft', 'Feet'], ['in', 'Inches'], ['mm', 'Millimetres']];
-    function unitsOf(k) { return /^(?:len|lenj|top|bot|range|cum)$/.test(k || '') ? LEN_U : (/^(?:od|odmax|id)$/.test(k || '') ? [['in', 'Inches'], ['mm', 'Millimetres']] : (k === 'wt' ? [['lb/ft', 'Pounds per foot'], ['kg/m', 'Kilograms per metre']] : null)); }
+    function unitsOf(k) { return /^(?:len|lenj|top|bot|range|cum)$/.test(k || '') ? LEN_U : (/^(?:od|odmax|id|sealBore)$/.test(k || '') ? [['in', 'Inches'], ['mm', 'Millimetres']] : (k === 'wt' ? [['lb/ft', 'Pounds per foot'], ['kg/m', 'Kilograms per metre']] : null)); }
     function _pasteHtml(a) {
         P.api = a;
         var F = a.fmt, ui = a.ui, X = _paste(), s = X.t.s, h, modes;
@@ -993,7 +1054,8 @@
         h += '</tbody></table></div>';
         if (X.open) h += verdict('bad', _plural(F, X.open, 'line needs', 'lines need') + ' attention: say what it is, correct the text above, or leave it out.');
         else if (X.err) h += verdict('bad', X.err);
-        else if (!fill) {
+        else if (fill) X.doubts.forEach(function (d) { h += verdict(sure ? 'note' : 'warn', d.text); });
+        else {
             var D = _S().depths(X.res.M, null).byString[X.res.sid], b0 = s && X.mode !== 'new' && X.mode !== 'newcas' ? _S().depths(X.t.M, null).byString[s.id].bot : null;
             if (X.far) h += verdict('warn', 'The pasted depths do not fit the lengths. Look at the column Pasted less computed before you go on: the rows may be in another order, or lengths may be missing.');
             X.doubts.forEach(function (d) { h += verdict(sure ? 'note' : 'warn', d.text); });
