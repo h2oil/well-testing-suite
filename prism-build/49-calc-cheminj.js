@@ -910,8 +910,9 @@
     function _whyText(o, why) {
         return why.map(function (w) {
             switch (w) {
-                case 'rate': return 'rate ' + _grp(o.pct, 0) + ' %';
-                case 'peak': return 'peak ' + _grp(o.peakPct, 0) + ' %';
+                // 999 is the "cannot deliver at this pressure at all" placeholder of the air-driven pump: say so, never print it (UI audit after 6.1.1)
+                case 'rate': return o.pct >= 900 ? 'not reachable at this rate' : 'rate ' + _grp(o.pct, 0) + ' %';
+                case 'peak': return o.peakPct >= 900 ? 'peak not reachable' : 'peak ' + _grp(o.peakPct, 0) + ' %';
                 case 'turndown': return 'below turndown';
                 case 'pressure': return 'pressure (maximum ' + F.pG(o.pMax) + ')';
                 case 'drivegas': return 'drive gas ' + F.pSet(o.psSet) + ' needed';
@@ -1054,10 +1055,24 @@
             var highLim = cands.some(function (c) { return !pres(c) && (has(c, 'rate') || has(c, 'peak')); });
             var lowLim = cands.some(function (c) { return !pres(c) && has(c, 'turndown') && !has(c, 'rate') && !has(c, 'peak'); });
             var presLim = cands.some(function (c) { return pres(c) && !has(c, 'rate') && !has(c, 'peak') && !has(c, 'turndown'); });
+            // After 6.1.1 (UI audit): the advice may only name a pump this engine has found to work, so the rate-limited
+            // remedy is checked — the same candidates at half the rate (two pumps in parallel; the pressure is unchanged).
+            // Every candidate is already tried with up to the maximum number of heads, so "more heads" needs no extra run.
+            var rate0 = _num(i.rate_gal_d, 0), split = null;
+            if (highLim && !i._split && rate0 > 0) {
+                var half = base(); half.rate_gal_d = rate0 / 2; half._split = true; half.all = false;
+                var hr = pumpOptions(half);
+                if (hr && hr.ok && hr.ranked.length) split = hr.ranked[0];
+            }
             var parts = [];
-            if (highLim) parts.push('rate-limited: two pumps in parallel, an air-driven liquid pump, an electric plunger pump or a skid');
+            var pPkTxt = F.pG(_opt(i.pReqPeak, _opt(i.pReq, 0)));
+            if (highLim) parts.push('rate-limited: ' + (split
+                ? 'two of the ' + split.name + (split.label && split.label !== split.name ? ' (' + split.label + ')' : '') + ' in parallel, each at ' + F.galD(rate0 / 2) + ', would do it'
+                : 'no pump in this list reaches this rate at this pressure, not even two in parallel: lower the dose, the peak factor or the pressure, or use a pump outside this list'));
             if (lowLim) parts.push('below turndown: dilute in a compatible carrier or use a smaller metering pump or head');
-            if (presLim) parts.push('pressure-limited: a smaller plunger, a larger actuator, an air-driven pump or an electric plunger pump');
+            if (presLim) parts.push('pressure-limited: ' + (cands.some(function (c) { return !pres(c); })
+                ? 'the pumps that hold ' + pPkTxt + ' are the ones limited by rate'
+                : 'no pump in this list holds ' + pPkTxt + ': stage the injection pressure or use a pump outside this list'));
             reason = 'No feasible pump option (' + (parts.join('; ') || 'check the inputs') + ').';
         }
         var cur = null;
@@ -1904,9 +1919,16 @@
 
     // ── Markup ───────────────────────────────────────────────────────
     function _fo(v, label, sel) { return '<option value="' + _esc(v) + '"' + (sel ? ' selected' : '') + '>' + _esc(label) + '</option>'; }
-    // info: optional ⓘ button markup (_ib), placed beside the label, never inside it
+    // info: optional ⓘ button markup (_ib), placed beside the label, never inside it.
+    // A trailing unit in brackets keeps its own letters: .fg-item label is shown in capitals, which turned (mL) into ML
+    // (UI audit after 6.1.1). The text of the label is unchanged, only the unit is wrapped.
+    function _labText(label) {
+        var s = String(label == null ? '' : label), m = /\s(\((?:[^()]|\([^()]*\))+\))\s*$/.exec(s);
+        if (!m) return _esc(s);
+        return _esc(s.slice(0, m.index)) + ' <span class="u" style="text-transform:none">' + _esc(m[1]) + '</span>';
+    }
     function _lab(id, label, info) {
-        var l = '<label for="' + id + '">' + _esc(label) + '</label>';
+        var l = '<label for="' + id + '">' + _labText(label) + '</label>';
         return info ? '<div class="cj-lab">' + l + info + '</div>' : l;
     }
     function _fsel(id, label, opts, selAttr, wrapAttr, info) {
@@ -2243,7 +2265,7 @@
             var si = _wrapOf('cj_dhsi_' + n); if (si && si.classList) si.classList.toggle('rp-skip', DHK.every(function (k) { return _sv('cj_' + k + '_' + n).trim() === ''; }));
             _show(_pgById('cj_advbox_' + n), _checked('cj_adv_' + n));
             var dl = _pgById('cj_dose_' + n), lab = dl && dl.closest ? dl.closest('.fg-item').querySelector('label') : null;
-            if (lab) lab.textContent = _doseLabel(_sv('cj_basis_' + n));
+            if (lab) lab.innerHTML = _labText(_doseLabel(_sv('cj_basis_' + n)));   // the unit keeps its own letters (_labText)
         }
         // calibration: air pressure for an air-driven line, else SPM / % speed / % stroke
         var cl = parseInt(_sv('cj_cal_line'), 10) || 1, P = L.pump(_sv('cj_pump_' + cl)), air = !!(P && P.kind === 'airliquid');
@@ -2251,7 +2273,7 @@
         _show(_wrapOf('cj_cal_pd'), air);
         _show(_wrapOf('cj_cal_set'), !air);
         var cs = _wrapOf('cj_cal_set'), csl = cs ? cs.querySelector('label') : null;
-        if (csl && P) csl.textContent = 'Setting during the test (' + (P.setting === 'spm' ? 'SPM' : P.kind === 'transfer' ? 'cycles/min' : (P.kind === 'plunger' && !P.vfd) ? '% stroke' : '% speed') + ')';
+        if (csl && P) csl.innerHTML = _labText('Setting during the test (' + (P.setting === 'spm' ? 'SPM' : P.kind === 'transfer' ? 'cycles/min' : (P.kind === 'plunger' && !P.vfd) ? '% stroke' : '% speed') + ')');
     }
     function _syncUi() {
         for (var n = 1; n <= NLINES; n++) {

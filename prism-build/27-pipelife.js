@@ -863,7 +863,8 @@
                             '<option value="salama">Salama (2000) elbow</option>' +
                             '<option value="legacy">Legacy calibrated fit (v1.8)</option>' +
                         '</select></div>' +
-                    '<div class="fg-item"><label>Sand Particle Size (µm)</label>' +
+                    // the unit keeps its own letters: .fg-item label is shown in capitals, which turned (µm) into MM (UI audit after 6.1.1)
+                    '<div class="fg-item"><label>Sand Particle Size <span class="u" style="text-transform:none">(µm)</span></label>' +
                         '<input type="number" id="wts_pl_dp" step="10" min="1" value="250"></div>' +
                     '<div class="fg-item"><label>Bend Radius R/D (pipe diameters)</label>' +
                         '<input type="number" id="wts_pl_rd" step="0.5" min="0.5" value="1.5"></div>' +

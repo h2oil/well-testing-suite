@@ -27,6 +27,13 @@
 // SA7 Pipe Service Life table: all twelve input columns fit the page at 1440 and 1280 px (measured in Chromium: 1,084 of 1,084 and 924 of
 //     924 px). Here: the sum of the declared minimum widths plus the cell padding of both segment tables is inside 924 px, and Design P / T
 //     are the last two columns.
+// SA8 Units in labels: .fg-item label is shown in capitals, which turned (µm) into MM and (mL) into ML. The unit now stands in its own
+//     span with text-transform:none, and the label text (textContent, reports, help drift checks) is unchanged.
+// SA9 Chemical Injection, the audit case (25 MMscf/d, SG 0.68, 20 BPD water, SITHP 5,200, FWHP 4,200, FWHT 125 °F, 900 psig after the
+//     choke, separator 850): the air-driven liquid pump cannot deliver 1,137.38 gal/d at 5,250 psig. The verdict cell printed the 999 %
+//     placeholder and the advice named an air-driven liquid pump again. Now: "not reachable at this rate", and the advice says that no
+//     pump of the list reaches it, not even two in parallel. Where two in parallel DO reach it (2,000 gal/d at 1,200 psig: two electric
+//     plunger pumps, 1-1/4 × 1 in, 2 heads, 1,000 gal/d each), the engine checks that before naming them.
 'use strict';
 
 const WP = 'SAUD';
@@ -371,6 +378,76 @@ module.exports = [
       assert.strictEqual(heads[10], 'Design Ppsig'); assert.strictEqual(heads[11], 'Design T°F');
       assert.deepStrictEqual(heads.slice(7, 10), ['Measuredin', 'Min-specin', 'Failurein'], 'the three wall columns (caption + unit line)');
       assert.match(norm(app.el('pgBody').textContent), /Measured, Min-spec and Failure are wall thicknesses/);
+    },
+  },
+  {
+    name: 'SA8 units in labels: (µm) on Pipe Service Life and (mL) on the Chemical Injection calibration keep their own letters; the label text is unchanged',
+    wp: WP,
+    run(_a, assert, ctx) {
+      const app = app0(ctx);
+      const lab = (id) => app.el(id).closest('.fg-item').querySelector('label');
+      app.hook.nav('home'); app.flush(20); app.hook.nav('pipelife'); app.flush(400);
+      let l = lab('wts_pl_dp');
+      assert.strictEqual(norm(l.textContent), 'Sand Particle Size (µm)', 'label text unchanged');
+      assert.ok(/<span class="u"[^>]*>\(µm\)<\/span>/.test(l.innerHTML), l.innerHTML);
+      assert.match(l.querySelector('span.u').getAttribute('style'), /text-transform:\s*none/);
+      app.hook.nav('cheminj'); app.flush(900);
+      l = lab('cj_cal_ml');
+      assert.strictEqual(norm(l.textContent), 'Measured volume drawn down (mL)');
+      assert.strictEqual(norm(l.querySelector('span.u').textContent), '(mL)');
+      assert.match(l.querySelector('span.u').getAttribute('style'), /text-transform:\s*none/);
+      // every Chemical Injection label with a unit in brackets gets the span, and no label text changed
+      const labs = app.findAll('#cj_root .fg-item label').filter((x) => /\([^()]*\)\s*$/.test(norm(x.textContent)));
+      assert.ok(labs.length > 10, labs.length + ' labels with a unit');
+      // a unit-tagged input is relabelled by 22-units (textContent, so the span is dropped there — a host matter, outside this fix)
+      const tagged = (x) => { const c = x.closest('.fg-item').querySelector('input,select'); return !!(c && c.getAttribute('data-wts-unit-cat')); };
+      const plain = labs.filter((x) => !tagged(x));
+      assert.ok(plain.length > 5, plain.length + ' untagged labels with a unit');
+      plain.forEach((x) => assert.ok(x.querySelector('span.u'), 'unit span on "' + norm(x.textContent) + '"'));
+      // the two labels this page rewrites itself (dose basis, calibration setting) keep the span
+      app.select('cj_basis_1', 'ppm_v'); app.flush(300);
+      const dose = lab('cj_dose_1');
+      assert.strictEqual(norm(dose.textContent), 'Dose (ppm v)');
+      assert.strictEqual(norm(dose.querySelector('span.u').textContent), '(ppm v)');
+      // the report still carries the whole label
+      const rep = JSON.stringify(app.win.collectPageReport(app.el('pgBody'), { charts: false }));
+      assert.ok(/Gas rate \(MMSCFD\)/.test(rep), 'label with its unit in the report');
+    },
+  },
+  {
+    name: 'SA9 Chemical Injection: an unreachable pump prints "not reachable at this rate", and the advice names only what the engine found (two in parallel checked, else none of the listed pumps)',
+    wp: WP,
+    run(_a, assert, ctx) {
+      const app = ctx.loadApp({}), W = app.win, C = W.WTS_cheminj;
+      try {
+      app.hook.nav('cheminj'); app.flush(900);
+      [['cj_qg', 25], ['cj_sg', 0.68], ['cj_qw', 20], ['cj_sithp', 5200], ['cj_fwhp', 4200], ['cj_fwht', 125], ['cj_pck', 900], ['cj_psep', 850]]
+        .forEach((p) => app.input(p[0], String(p[1])));
+      app.flush(900);
+      const ln = W.WTS_state.cheminj.lines[0];
+      assert.near(ln.gal_d, 1137.38, 0.02, 'the audit rate');
+      const tbl = app.findAll('#cj_res table').map((t) => norm(t.textContent)).find((t) => /Pump options|Share of maximum/.test(t));
+      assert.ok(tbl, 'options table');
+      assert.ok(/✗ not reachable at this rate/.test(tbl), tbl.slice(-200));
+      assert.ok(!/999/.test(norm(app.el('cj_res').textContent)), 'the 999 placeholder is gone from the page');
+      const advice = app.findAll('#cj_res div').map((d) => norm(d.textContent)).filter((t) => /^⚠ No feasible pump option/.test(t)).pop();
+      assert.strictEqual(advice, '⚠ No feasible pump option (rate-limited: no pump in this list reaches this rate at this pressure, not even two in parallel: lower the dose, the peak factor or the pressure, or use a pump outside this list).');
+      assert.ok(!/air-driven/i.test(advice), 'the pump that cannot do it is not named as the remedy');
+      // the engine: where two in parallel work, they are named only after the engine has checked them
+      const base = { chem: 'meoh', haz: 'no', psup: 100, pReq: 1200, pReqPeak: 1200, pRating: 1500, peakF: 1.2, minF: 0.5, pump: 'plunger_mech' };
+      const r = C.pumpOptions(app.toWin(Object.assign({}, base, { rate_gal_d: 2000 })));
+      assert.strictEqual(r.ranked.length, 0, 'nothing feasible at the full rate');
+      assert.match(r.reason, /^No feasible pump option \(rate-limited: two of the Electric plunger metering pump \(1-1\/4 × 1 in, 2 heads\) in parallel, each at 1,000\.0 gal\/d, would do it/);
+      const half = C.pumpOptions(app.toWin(Object.assign({}, base, { rate_gal_d: 1000 })));
+      assert.ok(half.ranked.length > 0 && half.ranked.some((o) => o.name === 'Electric plunger metering pump' && o.heads === 2), 'the named option really is feasible at half: ' + JSON.stringify(half.ranked.map((o) => o.name + '/' + o.heads)));
+      // a pressure-limited case names no pump of the list
+      const pr = C.pumpOptions(app.toWin(Object.assign({}, base, { pReq: 30000, pReqPeak: 30000, pRating: 30000, rate_gal_d: 20 })));
+      assert.strictEqual(pr.reason, 'No feasible pump option (pressure-limited: no pump in this list holds 30,000 psig: stage the injection pressure or use a pump outside this list).');
+      // below turndown keeps its 6.1.1 wording (cheminj-review R15 pins it)
+      const lo = C.pumpOptions(app.toWin(Object.assign({}, base, { pReq: 500, pReqPeak: 500, pRating: 500, rate_gal_d: 0.0005 })));
+      assert.ok(/below turndown: dilute in a compatible carrier/.test(lo.reason) && !/parallel/.test(lo.reason), lo.reason);
+      noBad(assert, app, 'cheminj');
+      } finally { app.dispose(); }
     },
   },
 ];
