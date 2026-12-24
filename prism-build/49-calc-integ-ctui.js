@@ -45,7 +45,8 @@
         F.forEach(function (f) { R[f[1]] = num(c, f[1]); });
         R.use = c.use === 'job' || c.use === 'hung' ? c.use : null; R.end = c.end === 'open' || c.end === 'closed' ? c.end : null; R.grade = str(c.grade); R.src = str(c.src) || 'user';
         R.sec = (Array.isArray(c.sec) && c.sec.length ? c.sec : [null]).map(function (s) { return { od_in: num(s, 'od_in'), wall_in: num(s, 'wall_in'), len_ft: num(s, 'len_ft') }; });
-        if (c.test && typeof c.test === 'object') { var t = {}; TF.forEach(function (f) { t[f[1]] = num(c.test, f[1]); }); if (TF.some(function (f) { return t[f[1]] !== null; })) R.test = t; }
+        // the pull test of 4.2; TF is looked up, so that item can be reverted on its own
+        if (typeof TF !== 'undefined' && c.test && typeof c.test === 'object') { var t = {}; TF.forEach(function (f) { t[f[1]] = num(c.test, f[1]); }); if (TF.some(function (f) { return t[f[1]] !== null; })) R.test = t; }
         return R;
     }
     function _blank() { return { use: 'job', src: 'user', topMd: 0, botMd: null, sec: [{ od_in: null, wall_in: null, len_ft: null }], grade: null, Yp_psi: null, collapse_psi: null, hostId_in: null, end: null, inPpg: null, outPpg: null, pIn_psig: null, whp_psig: null, bha_lbf: null, test: null }; }

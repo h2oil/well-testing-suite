@@ -47,19 +47,6 @@ module.exports = [
     assert.ok(!/\d (psi|psig|ft|lbf|in|ppg|lb\/ft)\b/.test(app.findAll('#ig_ct_box .rrow').map(txt).join(' ')), 'no field unit left'); assert.match(row(app, 'Weight at the injector'), /^47,331 N$/);
     app.input('ig_ct_s0_wall', '3.175'); assert.near(rec(app).sec[0].wall_in, 0.125, 1e-9); assert.near(app.win.WTS_wp_integrity.ct(rec(app), {}).injector_lbf, a, 0.01); app.win.WTS_units.setSystem('imperial'); app.flush(50); assert.strictEqual(app.el('ig_ct_s0_wall').value, '0.125');
   } },
-  { name: 'CTU5 copies: from the schematic with the drawn weight compared, a list when there are several, no injection string; from the well model; a typed value named first', wp: WP, run(app, assert) {
-    const S = app.win.WTS_schem, M = J(app.win.WTS_schem_lib.SAMPLES.a1.build()), T = M.strings.find((s) => s.role === 'tubing').id;
-    const inner = (B, o) => { const r = S.op.addInner(B, Object.assign({ in: T, kind: 'work', pipe: { kind: 'ct', od_in: 1.5, id_in: 1.25, wt_ppf: 2.2, grade: 'CT80' }, top_ft: 0, bot_ft: 6000, name: 'CT job' }, o)); if (!r.ok) throw new Error(JSON.stringify(r.error)); return J(r.M); };
-    seed(app); open(app); act(app, 'wct-open'); act(app, 'wct-schem'); assert.match(txt(app.el('ig_ct_msg')), /no coiled tubing/); assert.strictEqual(rec(app), null);
-    S.store.write(inner(M, { inject: { set_psi: 900 } }), { reason: 'test' }); act(app, 'wct-schem'); assert.match(txt(app.el('ig_ct_msg')), /no coiled tubing/, 'an injection string is not offered');
-    const one = inner(M); S.store.write(one, { reason: 'test' }); act(app, 'wct-schem'); let r = rec(app);
-    assert.deepStrictEqual([r.use, r.topMd, r.botMd, r.sec, r.grade, r.Yp_psi], ['job', 0, 6000, [{ od_in: 1.5, wall_in: 0.125, len_ft: null }], 'CT80', 80000]); assert.match(r.src, /^schematic:/); assert.strictEqual(r.hostId_in, null, 'tools without an ID: not known'); assert.match(txt(app.el('ig_ct_msg')), /enter it: smallest bore \(no ID in the schematic for /);
-    assert.strictEqual(r.end, null); assert.strictEqual(r.inPpg, null); assert.match(txt(app.el('ig_ct_msg')), /schematic says 2\.2 lb\/ft, the size gives 1\.836 lb\/ft/);
-    // typed values: named, and replaced on the second press only
-    set(app, { bot: 7000 }); act(app, 'wct-schem'); assert.match(txt(app.el('ig_ct_msg')), /replaces what is typed: end depth 7,000 ft by 6,000 ft/); assert.strictEqual(rec(app).botMd, 7000); act(app, 'wct-fill'); assert.strictEqual(rec(app).botMd, 6000);
-    S.store.write(inner(inner(M, { bot_ft: 3000 }), { top_ft: 4000, bot_ft: 6000, hang: 'sealed', kind: 'tubing', name: 'VS' }), { reason: 'test' }); set(app, { bot: 5000 }); act(app, 'wct-schem'); assert.strictEqual(app.findAll('#ig_ct_card [data-act="wct-pick"]').length, 2); assert.strictEqual(rec(app).botMd, 5000, 'nothing picked');
-    act(app, 'wct-del'); act(app, 'wct-open'); act(app, 'wct-model'); r = rec(app); assert.deepStrictEqual([r.use, r.topMd, r.botMd, r.sec[0].od_in, r.sec[0].wall_in, r.hostId_in, r.grade, r.src], ['hung', 0, 10000, 3.5, 0.254, 6.276, null, 'model:0']);
-  } },
   { name: 'CTU7 the smallest bore of a copy: seal bore and ID, the smaller; a tool without either, or a no-go nipple with a seal bore only, is named and the bore stays blank', wp: WP, run(app, assert) {
     const S = app.win.WTS_schem, copy = (mut) => {
       const M = J(app.win.WTS_schem_lib.SAMPLES.a1.build()), T = M.strings.find((s) => s.role === 'tubing');
@@ -99,6 +86,19 @@ module.exports = [
       app.hook.nav('home'); app.flush(50); seed(app, (r) => { r.integrity = Object.assign({}, r.integrity, { ct }); }); open(app); const w = JSON.stringify(ct);
       assert.ok(app.el('ig_ct_card') && app.el('ig_ct_s0_od'), w); assert.match(txt(app.el('ig_ct_box')), /Still to enter/, w); act(app, 'wct-del'); assert.strictEqual(rec(app), null, w); assert.ok(!app.el('ig_ct_box'), w);
     }
+  } },
+  { name: 'CTU5 copies: from the schematic with the drawn weight compared, a list when there are several, no injection string; from the well model; a typed value named first', wp: WP, run(app, assert) {
+    const S = app.win.WTS_schem, M = J(app.win.WTS_schem_lib.SAMPLES.a1.build()), T = M.strings.find((s) => s.role === 'tubing').id;
+    const inner = (B, o) => { const r = S.op.addInner(B, Object.assign({ in: T, kind: 'work', pipe: { kind: 'ct', od_in: 1.5, id_in: 1.25, wt_ppf: 2.2, grade: 'CT80' }, top_ft: 0, bot_ft: 6000, name: 'CT job' }, o)); if (!r.ok) throw new Error(JSON.stringify(r.error)); return J(r.M); };
+    seed(app); open(app); act(app, 'wct-open'); act(app, 'wct-schem'); assert.match(txt(app.el('ig_ct_msg')), /no coiled tubing/); assert.strictEqual(rec(app), null);
+    S.store.write(inner(M, { inject: { set_psi: 900 } }), { reason: 'test' }); act(app, 'wct-schem'); assert.match(txt(app.el('ig_ct_msg')), /no coiled tubing/, 'an injection string is not offered');
+    const one = inner(M); S.store.write(one, { reason: 'test' }); act(app, 'wct-schem'); let r = rec(app);
+    assert.deepStrictEqual([r.use, r.topMd, r.botMd, r.sec, r.grade, r.Yp_psi], ['job', 0, 6000, [{ od_in: 1.5, wall_in: 0.125, len_ft: null }], 'CT80', 80000]); assert.match(r.src, /^schematic:/); assert.strictEqual(r.hostId_in, null, 'tools without an ID: not known'); assert.match(txt(app.el('ig_ct_msg')), /enter it: smallest bore \(no ID in the schematic for /);
+    assert.strictEqual(r.end, null); assert.strictEqual(r.inPpg, null); assert.match(txt(app.el('ig_ct_msg')), /schematic says 2\.2 lb\/ft, the size gives 1\.836 lb\/ft/);
+    // typed values: named, and replaced on the second press only
+    set(app, { bot: 7000 }); act(app, 'wct-schem'); assert.match(txt(app.el('ig_ct_msg')), /replaces what is typed: end depth 7,000 ft by 6,000 ft/); assert.strictEqual(rec(app).botMd, 7000); act(app, 'wct-fill'); assert.strictEqual(rec(app).botMd, 6000);
+    S.store.write(inner(inner(M, { bot_ft: 3000 }), { top_ft: 4000, bot_ft: 6000, hang: 'sealed', kind: 'tubing', name: 'VS' }), { reason: 'test' }); set(app, { bot: 5000 }); act(app, 'wct-schem'); assert.strictEqual(app.findAll('#ig_ct_card [data-act="wct-pick"]').length, 2); assert.strictEqual(rec(app).botMd, 5000, 'nothing picked');
+    act(app, 'wct-del'); act(app, 'wct-open'); act(app, 'wct-model'); r = rec(app); assert.deepStrictEqual([r.use, r.topMd, r.botMd, r.sec[0].od_in, r.sec[0].wall_in, r.hostId_in, r.grade, r.src], ['hung', 0, 10000, 3.5, 0.254, 6.276, null, 'model:0']);
   } },
   { name: 'CTU6 stretch and pull test on the card', wp: WP, run(app, assert) {
     seed(app); open(app); act(app, 'wct-open'); set(app, FULL); set(app, { pin: 0, whp: 0 }); assert.strictEqual(row(app, 'Stretch against'), '55.5 in'); assert.strictEqual(row(app, 'Free length'), null);
