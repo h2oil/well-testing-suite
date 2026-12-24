@@ -179,7 +179,12 @@ module.exports = [
       assert.ok(y.column_ft < 6600 && y.column_ft > 6300); assert.near(Number(v('dhcol')), y.column_ft, 0.01); assert.ok(!/survey/.test(msg()));
       // hung at 330 ft: length and bore stay blank
       put({ top_ft: 330, hang: 'sealed', inject: { set_psi: null } }); IDS.forEach((k) => fill(app, 1, { [k]: '' })); press('list');
-      assert.match(msg(), /starts at 330 ft: the line above it is not drawn\. Enter the total length and the smallest bore/); assert.strictEqual(v('dhlen') + v('dhid') + v('dhcv'), ''); assert.match(msg(), /valve setting is not known/);
+      assert.match(msg(), /starts at 330 ft: the line above it is not drawn\. Enter the total length and the smallest bore/); assert.strictEqual(v('dhlen') + v('dhid') + v('dhcv'), ''); assert.match(msg(), /valve setting is not known/); assert.ok(!/still in the fields/.test(msg()), 'nothing left over to name');
+      // the values of another string are still there: named one by one, also after the question about the column
+      fill(app, 1, { dhcol: 7000, dhlen: 7000, dhid: 0.152, dhcv: 1500 }); press('list');
+      assert.match(msg(), /still in the fields and used as they stand: column 7,000 ft, line length 7,000 ft, bore 0\.152 in, valve setting 1,500 psi\. Check or clear them/); assert.deepStrictEqual(['dhcol', 'dhlen', 'dhid', 'dhcv'].map(v), ['7000', '7000', '0.152', '1500'], 'nothing changed');
+      put({ top_ft: 330, bot_ft: 5000, hang: 'sealed', inject: { set_psi: null } }); press('list'); press('vertical'); assert.strictEqual(v('dhcol'), '5000');
+      assert.match(msg(), /still in the fields and used as they stand: line length 7,000 ft, bore 0\.152 in, valve setting 1,500 psi\./);
     },
   },
   {

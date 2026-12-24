@@ -2002,6 +2002,7 @@
         var x = act === 'list' ? rows[0] : rows.filter(function (y) { return y.id === id; })[0];
         if (!x) { say('It is not in the well schematic any more. Press “Take from the well schematic” again.'); return; }
         var hung = !_fin(x.run_ft), val = { dhcol: x.column_ft, dhlen: hung ? null : x.run_ft, dhid: hung ? null : x.id_in, dhcv: x.set_psi };
+        var known = val;
         if (act === 'vertical') val = { dhcol: x.md_ft - x.head_ft };
         // what is typed there now and would change
         var now = _canon(function () { var o = {}; TAKE_F.forEach(function (f) { var t = _sv('cj_' + f[0] + '_' + n); o[f[0]] = t.trim() === '' ? null : Number(t); }); return o; });
@@ -2031,6 +2032,9 @@
             h += _esc('The schematic has no survey. Is the well vertical to this depth?' + (after.dhcol !== null && Math.abs(after.dhcol - c) > 0.05 ? ' This replaces the typed column ' + ft(after.dhcol) + '.' : '')) + ' ' + _takeBtn('vertical', x.id, 'Yes, vertical: column ' + ft(c)) +
                 'If not, enter the vertical height. ';
         }
+        // a field that could not be filled keeps what stands in it: said by name, because the figures use it
+        var left = TAKE_F.filter(function (f) { return !_fin(known[f[0]]) && !_fin(val[f[0]]) && now[f[0]] !== null; });
+        if (left.length) h += _esc('Not from the drawing, still in the fields and used as they stand: ' + left.map(function (f) { return f[1] + ' ' + _takeTxt(now[f[0]], f); }).join(', ') + '. Check or clear them. ');
         h += 'Pressures, temperature and the shut-in fluid are yours to enter.';
         say(h);
         if (last) _fire(last);
