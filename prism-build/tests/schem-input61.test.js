@@ -290,5 +290,42 @@ module.exports = [
     const Y = X.pasteNow(); assert.deepStrictEqual(Array.from(Y.rows, (y) => [!!y.skip, y.to ? y.to.id : null]), [[true, null], [false, 'r6']]); assert.strictEqual(Y.doubts.length, 0, JSON.stringify(Array.from(Y.doubts, (d) => d.text)));
     // nothing to store at all: said as before
     q = paste(app, 'Item\tSerial no\nLanding nipple\t-\nLanding nipple\tn/a'); assert.ok(q.off, q.text);
+  } },
+  { name: 'IN13 "Fill in numbers": a table listed from the bottom up is seen from the lines of the other kinds and asked with the rows named; in the order of the string nothing is asked (review of 6.1, TYPED2-1)', wp: WP, run(app, assert) {
+    const put = () => { start(app); const M = plain(P(app).model()), t = tub(M), T = (n, len) => ({ id: 'r' + n, kind: 'tubing', name: 'Tubing', len_ft: len, od_in: 3.5, id_in: 2.992, wt_ppf: 9.3 }), x = (n, kind, name, len) => ({ id: 'r' + n, kind, name, len_ft: len });
+      t.rows = [T(1, 1243), x(2, 'glmandrel', 'Gas lift mandrel', 8), T(3, 642), x(4, 'glmandrel', 'Gas lift mandrel', 8), T(5, 560), x(6, 'packer', 'Production packer', 6), T(7, 133), x(8, 'nipple', 'Landing nipple', 2), T(9, 4998)]; P(app).load(app.win.WTS_schem.normalize(M).M, 'test'); P(app).view('tally'); app.flush(10); };
+    put(); assert.ok(tub(P(app).model()).rows.filter((r) => /mandrel/i.test(r.name)).length === 2, JSON.stringify(tub(P(app).model()).rows.map((r) => r.kind)));
+    const say = /runs from the bottom up: row 2 \(Gas lift mandrel at 1,243[^)]*\) gets SN GLM-UPPER; row 4 \([^)]*\) gets SN GLM-LOWER/, right = { r2: 'GLM-UPPER', r4: 'GLM-LOWER', r6: 'PK-1', r8: 'LN-1' };
+    const A = [['Landing nipple', 'LN-1'], ['Production packer', 'PK-1'], ['Gas lift mandrel', 'GLM-LOWER'], ['Gas lift mandrel', 'GLM-UPPER']];
+    const tA = 'Item\tSerial no\n' + A.map((x) => x.join('\t')).join('\n'), tN = 'No\tItem\tSerial no\n' + A.map((x, i) => (4 - i) + '\t' + x.join('\t')).join('\n');
+    const tB = 'Item\tLength (ft)\tSerial no\nTubing\t4998\t\nLanding nipple\t2\tLN-1\nTubing\t133\t\nProduction packer\t6\tPK-1\nTubing\t560\t\nGas lift mandrel\t8\tGLM-LOWER\nTubing\t642\t\nGas lift mandrel\t8\tGLM-UPPER\nTubing\t1243\t';
+    [tA, tN, tB].forEach((t) => {
+      put(); let q = paste(app, t); assert.ok(q.doubts.some((d) => say.test(d)) || q.doubts.some((d) => /turned round/.test(d)), t + '\n' + q.doubts.join('\n')); assert.ok(q.doubts.length, q.text); assert.ok(!q.doubts.some((d) => /different rows/.test(d)), q.doubts.join('\n'));
+      press(app, q); assert.deepStrictEqual(serials(app), {}, 'the first press stores nothing'); press(app, q); assert.deepStrictEqual(serials(app), right, t);
+    });
+    // in the order of the string: nothing is asked; the other kinds out of order in another way: asked, the order of the lines is used
+    put(); let q = paste(app, 'Item\tSerial no\n' + A.slice().reverse().map((x) => x.join('\t')).join('\n')); assert.deepStrictEqual([q.off, q.doubts], [false, []]); press(app, q); assert.deepStrictEqual(serials(app), right);
+    put(); q = paste(app, 'Item\tSerial no\nLanding nipple\tLN-1\nGas lift mandrel\tG1\nGas lift mandrel\tG2\nProduction packer\tPK-1'); assert.ok(q.doubts.length === 1 && /do not run in the order of the string.*row 2 [^;]*G1; row 4 [^;]*G2/.test(q.doubts[0]), q.doubts.join('\n'));
+    // the depths say it: no question of this kind
+    put(); q = paste(app, 'Item\tTop (ft)\tSerial no\nProduction packer\t2461\tPK-1\nGas lift mandrel\t1893\tGLM-LOWER\nGas lift mandrel\t1243\tGLM-UPPER'); assert.ok(!q.doubts.some((d) => /bottom up|order of the string/.test(d)), q.doubts.join('\n')); assert.deepStrictEqual(q.to.slice().sort(), ['r2', 'r4', 'r6']);
+  } },
+  { name: 'IN14 a refused capillary or injection line is written out with every field that was typed, and the line written out reads; an x between two sizes is no X nipple (review of 6.1, TYPED2-2 to 4, C60B-6)', wp: WP, opts: false, run(app, assert) {
+    const E = eng(false, false), same = (t, E1, m) => { const r = go(E1 || E, t, m); assert.ok(r.ok, t + '\n' + said(r)); return r; }, no = (t, E1, m) => { const r = go(E1 || E, t, m); assert.ok(!r.ok && r.M2 === null, t + '\n' + said(r)); return said(r); };
+    // [typed, the line it offers]
+    [['capillary line 1/4 in to row 5, valve 1500 psi, name DHCI', 'capillary line 1/4 in to row 5, id 0.152 in, valve 1500 psi, name DHCI'], ['capillary line 0.25 x 0.028 in to the sleeve, valve 11600 kPa', 'capillary line 0.25 in to the sleeve, wall 0.028 in, valve 11600 kPa'],
+      ['capillary string 1/2 x 0.049 in inside the tubing to 7000 ft, valve 1500 psi, name DHCI', 'capillary string 1/2 inside the tubing to 7000 ft, wall 0.049 in, valve 1500 psi, name DHCI'],
+      ['capillary string 1/4 in inside the tubing to 7000 ft, inside bore 0.18 in, valve 1500 psi', 'capillary string 1/4 in inside the tubing to 7000 ft, id 0.18 in, valve 1500 psi'],
+      ['capillary line 1/4 x 0.049 in to 7000 ft, valve 1500 psi, name DHCI', 'capillary line 1/4 x 0.049 in to row 3, valve 1500 psi, name DHCI'], ['capillary string 1/4 x 0.049 in to 7000 ft, valve 1500 psi', 'capillary string 1/4 x 0.049 in inside the tubing to 7000 ft, valve 1500 psi'],
+      ['capillary line 3/8 in to the packer with valve 175.8 bar, id 0.277 in', 'capillary line 3/8 in to the packer, valve 175.8 bar, id 0.277 in'], ['capillary line 1/4 x 0.049 in to row 5 valve 1500 psi', 'capillary line 1/4 x 0.049 in to row 5, valve 1500 psi'],
+      ['control line 1/4 x 0.049 in to the packer valve 2400 psi', 'control line 1/4 x 0.049 in to the packer, valve 2400 psi'], ['control line to row 4 of tubing valve 146 bar', 'control line to row 4 of tubing, valve 146 bar'], ['capillary line 3/8 in to row 5 wall 0.049 in with valve 1500 psi, name DHCI', 'capillary line 3/8 in to row 5, wall 0.049 in, valve 1500 psi, name DHCI'],
+      ['capillary line 1/4 in to row 5 id 0.152 in', 'capillary line 1/4 in to row 5, id 0.152 in'], ['capillary line 3/8 in, ID 0.245 in, to the packer', 'capillary line 3/8 in to the packer, ID 0.245 in']].forEach(([t, out]) => { const w = no(t); assert.ok(w.includes(out), t + '\n offers ' + out + '\n' + w); assert.notStrictEqual(out, t); same(out); });
+    const psi = (t) => plain(same(t).M2.lines).pop(); assert.ok(near(psi('capillary line 3/8 in to the packer, valve 175.8 bar, id 0.277 in').set_psi, 175.8 * 14.503774, 0.5)); assert.ok(near(psi('capillary line 1/4 in to row 5, id 0.18 in').id_in, 0.18, 1e-4));
+    // a wall behind the depth belongs to the number behind it: 3/8 in with 0.049 in = 0.277 in
+    const w = inj(same('capillary string 3/8 in inside the tubing to 7000 ft wall 0.049 in').M2)[0]; assert.ok(near(w.od, 0.375, 1e-9) && near(w.id, 0.277, 1e-6) && near(w.bot, 7000), JSON.stringify(w));
+    // the decimal comma
+    const C = eng(true, true); let q = no('cap string ,25 in within the tubing to 1310m, id 4,93 mm', C, true); assert.ok(q.includes('cap string 0,25 in within the tubing to 1310m, id 4,93 mm.'), q); same('cap string 0,25 in within the tubing to 1310m, id 4,93 mm', C, true);
+    q = no('washpipe 2-3/8 in from 100 ft to 3846 ft', C, true); assert.ok(/washover pipe for fishing/.test(q) && !/two ways/.test(q), q);
+    // sizes with an x
+    q = no('- 20" x 13-3/8 in x 9-5/8 in casing at 66.25 x 840.5 x 2529.25'); assert.ok(!/X nipple/.test(q), q); assert.ok(no('x at 3000 ft').includes('X nipple at 3000 ft.')); assert.ok(no('XN at 3000 x 20 ft').includes('XN nipple at 7000 ft.')); same('X nipple at 3000 ft');
   } }
 ];

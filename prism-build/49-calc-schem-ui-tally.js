@@ -753,13 +753,32 @@
     // point to different rows, a depth where no such row stands, a number that takes the place of another one. A line without a row, or a row for two lines, is refused
     var FILL = [['maker', 'maker '], ['partNo', 'part number '], ['serial', 'SN ']];
     function _gets(r) { return FILL.map(function (k) { var v = r[k[0]]; return v ? (k[0] === 'serial' && /^s\/?n\b/i.test(v) ? '' : k[1]) + String(v).slice(0, 30) : ''; }).filter(Boolean).join(', '); }
+    // The order of the lines counts only while all lines, of every kind, run in the order of the string. If a row was given by the order alone and they do not, the
+    // table is read from the last line up: when that fits the string it is used, and asked in any case (review of 6.1, TYPED2-1)
     function _matchFill(X, doubt) {
+        var s = X.t.s, F = P.api.fmt, was = X.rows.map(function (y) { return [y.why, y.kindWhy]; });
+        var run = function (rows) {
+            X.rows.forEach(function (y, i) { y.why = was[i][0].slice(); y.kindWhy = was[i][1]; y.to = null; y.stray = y.free = false; });
+            var D = []; _matchOnce(X, rows, function (k, t, say) { D.push([k, t, say]); });
+            var at = rows.filter(function (y) { return !y.skip && y.to; }).map(function (y) { return s.rows.indexOf(y.to); });
+            return { D: D, ok: at.every(function (n, i) { return !i || n > at[i - 1]; }), bad: X.rows.filter(function (y) { return y.why.length || (!y.skip && !y.to); }).length, free: rows.filter(function (y) { return y.free; }) };
+        };
+        var A = run(X.rows), up = false;
+        if (!A.ok && A.free.length) {
+            if (!P.order) { var B = run(X.rows.slice().reverse()); up = B.ok && B.free.length > 0 && B.bad <= A.bad; if (up) A = B; else A = run(X.rows); }
+            var gets = A.free.slice().sort(function (p, q) { return s.rows.indexOf(p.to) - s.rows.indexOf(q.to); }).map(function (y) { return 'row ' + (s.rows.indexOf(y.to) + 1) + ' (' + y.to.name + ' at ' + F.depth(_S().depths(X.t.M, null).byString[s.id].rows[s.rows.indexOf(y.to)].top) + ') gets ' + (_gets(y.r) || 'nothing'); }), all = gets.slice(0, 6).join('; ') + (gets.length > 6 ? '; and ' + (gets.length - 6) + ' more' : '');
+            doubt('way', up ? 'The table runs from the bottom up: ' + all + '. If that is not right, add the depth of each one to the table.' : 'The lines do not run in the order of the string, so their order does not say which row is meant: ' + all + '. Add the depth of each one to the table to be sure.', up ? 'the table runs from the bottom up' : 'the rows shown are right');
+        }
+        A.D.forEach(function (d) { doubt(d[0], d[1], d[2]); });
+        X.ask = [];
+    }
+    function _matchOnce(X, rows, doubt) {
         var s = X.t.s, F = P.api.fmt, D = _S().depths(X.t.M, null).byString[s.id].rows, used = {}, groups = [], byKey = _bag(), nLines = _bag();
         var at = function (r) { return s.rows.indexOf(r); }, num = function (r) { return 'row ' + (at(r) + 1); }, line = function (y) { return y.r.n + X.off; }, named = function (n) { return s.rows.filter(function (r) { return _low(r.name) === n; }); };
         // a bottom column that is only called "depth" can be the depth of the top as well
         var bc = X.R.columns.filter(function (c) { return c.key === 'bot'; })[0], loose = !!bc && !/\b(?:bottom|btm|base|to|bot)\b/i.test(bc.src || '');
-        X.rows.forEach(function (y) { if (!y.skip && y.r.name) nLines[_low(y.r.name)] = (nLines[_low(y.r.name)] || 0) + 1; });
-        X.rows.forEach(function (y) {
+        rows.forEach(function (y) { if (!y.skip && y.r.name) nLines[_low(y.r.name)] = (nLines[_low(y.r.name)] || 0) + 1; });
+        rows.forEach(function (y) {
             if (y.skip) return;
             y.kindWhy = false;
             var n = _low(y.r.name), has = n ? named(n).length : 0, k = has && (has >= nLines[n] || !y.r.kind) ? 'n:' + n : 'k:' + (y.r.kind || '');
@@ -793,13 +812,13 @@
                 if ((g.Y.length === C.length && C[i] !== hit) || (one.length === 1 && len.length === 1 && len[0] !== hit)) cross.push(y);
             });
             // lines that are left out keep their place in the order: with them the table has one line for each row of the name, and no line has a depth or a length
-            var L = g.name ? X.rows.filter(function (y) { return _low(y.r.name) === g.name; }) : [], whole = L.length > g.Y.length && L.length === C.length && rest.length === g.Y.length && !g.Y.some(function (y) { return _fin(y.r.top_ft) || _fin(y.r.bot_ft) || !X.nolen && _fin(y.r.len_ft); });
+            var L = g.name ? rows.filter(function (y) { return _low(y.r.name) === g.name; }) : [], whole = L.length > g.Y.length && L.length === C.length && rest.length === g.Y.length && !g.Y.some(function (y) { return _fin(y.r.top_ft) || _fin(y.r.bot_ft) || !X.nolen && _fin(y.r.len_ft); });
             if (whole) C = C.filter(function (r, i) { return !L[i].skip; });
             var free = C.filter(function (r) { return !used[r.id]; }), more = rest.length > 0 && free.length > rest.length, got = [];
             rest.forEach(function (q, j) {
                 var y = q[0], hit = free[j];
                 if (!hit) { y.why.push('No row of ' + s.name + ' is left for this line: leave it out, or correct its name.'); return; }
-                used[hit.id] = y; y.to = hit; got.push(y);
+                used[hit.id] = y; y.to = hit; y.free = free.length > 1; got.push(y);
                 if (y.stray) astray.push(y); else if (!more && g.Y.length === C.length && C[q[1]] !== hit) cross.push(y);
             });
             var nm = String(g.name || (_entry(g.kind) || {}).name || 'row').toLowerCase().replace(/ \(.*$/, ''), many = nm + (/s$/.test(nm) ? '' : 's');
@@ -810,14 +829,13 @@
             other.forEach(function (y) { doubt('other ' + y.r.n, 'Line ' + line(y) + ' says ' + y.r.name + ' at ' + F.depth(_fin(y.r.top_ft) ? y.r.top_ft : y.r.bot_ft) + '. There stands ' + num(y.to) + ', called ' + y.to.name + (C.length ? '; ' + num(C[0]) + ' (' + C[0].name + ') stands at ' + F.depth(D[at(C[0])].top) : '') + '. ' + _cap1(gets([y])) + '.', 'line ' + line(y) + ' is for ' + num(y.to) + ' (' + String(y.to.name).slice(0, 24) + ')'); });
             astray.forEach(function (y) { var d = D[at(y.to)], v = _fin(y.r.top_ft) ? y.r.top_ft : y.r.bot_ft; doubt('astray ' + y.r.n, 'Line ' + line(y) + ' gives ' + F.depth(v) + ' for ' + y.r.name + ', and ' + num(y.to) + ' (' + y.to.name + ') stands at ' + F.depth(_fin(y.r.top_ft) || loose ? d.top : d.bot) + ': ' + gets([y]) + '.', 'line ' + line(y) + ' is for ' + num(y.to)); });
         });
-        var some = X.rows.some(function (y) { return !y.skip && !!(y.r.maker || y.r.partNo || y.r.serial); });
-        X.rows.forEach(function (y) {
+        var some = rows.some(function (y) { return !y.skip && !!(y.r.maker || y.r.partNo || y.r.serial); });
+        rows.forEach(function (y) {
             if (y.skip || !y.to) return;
             if (!(y.r.maker || y.r.partNo || y.r.serial)) { if (!some) y.why.push('This line has no maker, part number or serial number.'); return; }      // a blank, - or n/a between lines with numbers: the line takes its row and nothing is stored for it
             var old = FILL.filter(function (k) { return y.r[k[0]] && y.to[k[0]] && String(y.r[k[0]]).slice(0, 80) !== y.to[k[0]]; }).map(function (k) { return { maker: 'maker', partNo: 'part number', serial: 'serial number' }[k[0]] + ' ' + y.to[k[0]] + ' is replaced by ' + String(y.r[k[0]]).slice(0, 80); });
             if (old.length) doubt('old ' + y.to.id, 'Row ' + (at(y.to) + 1) + ' (' + y.to.name + ') has numbers already: ' + old.join('; ') + '.', num(y.to) + ' gets the new numbers');
         });
-        X.ask = [];
     }
     // Replace: what the paste does not carry stays with the row it belongs to. A pasted row is the old row of the same name, kind and length, else of
     // the same name and kind, else of the same kind and length — never of the same kind alone: a note or a rating of another tool would be false
