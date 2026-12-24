@@ -10,7 +10,8 @@
 // INTERFACE
 //   path(M, {flow: null | 'host' | <sid>, fmt})
 //     → {ok:true, name, hash, flow, said:[text], tubing:[{from, to, id_in, od_in, name}], inner:[same shape, sid], innerAtSurface, inject:[{name, od_in,
-//        top_ft, bot_ft}], casing:[{from, to, id_in, od_in, name}], packers:[{md, name}], perfs:[{top, bot}], pbtd | null, shoe:{md, name} | null,
+//        top_ft, bot_ft}], casing:[{from, to, id_in, od_in, name}], packers:[{md, name, set}], closed:[{md, name, inner}],
+//        perfs:[{top, bot}], pbtd | null, shoe:{md, name} | null,
 //        end:{tubing, inner | null}, survey:[[md, tvd] …] | null, surveyTo | null, tvdAt | null}
 //     → {ok:false, code, text, choices?}
 //        codes: NO_STRING, NO_HEAD (flowRuns), ASK_FLOW (a string inside and no flow said: choices [{flow, text}]), BESIDE, NO_PIPE, NO_SIZE, NO_ENGINE
@@ -18,10 +19,12 @@
 //     inner    every permanent string and every job string (coiled tubing) inside that tubing, whatever flow says; a size that is not entered is null, and refused
 //              when flow is that string. An injection string (inject) is never in it: it is in `inject` and said with its share of the volume
 //     casing   the innermost casing at each depth. Depths without a casing, or where the innermost one has no ID, are left out (the second is said)
-//     packers  those on the tubing, md = the top of the packer. perfs: open ones only. pbtd: the plug-back depth entered
+//     packers  those on the tubing, md = the top of the packer, set:false when the schematic says that it is not set
+//     closed   plugs and check valves, and valves drawn closed, in the tubing or (inner:true) in a string inside it: what shuts the bore
+//     perfs: open ones only. pbtd: the plug-back depth entered
 //     survey   ≤ 60 points from 0 to the deepest of the string ends and the last station; the ends are points of it. null without a survey: TVD = MD is
 //              never filled in. surveyTo = the last station; below it the last direction is carried on (said)
-//     hash     of the numbers of tubing, inner, inject, casing down to the string end, and survey
+//     hash     of the numbers of tubing, inner, inject, casing down to the string end, set packers, what is closed, and survey
 //   through(p)    → {ok:true, rows:[{from, to, id_in, od_in}]}   down the string inside with the space around it shut: the smallest bore at each depth, the OD of
 //                   the tubing (below the end of the tubing the pipe that is there) | {ok:false, code, text}
 //   merge(rows)   → rows that follow on with one ID (and OD) made one
@@ -31,6 +34,9 @@
     'use strict';
     var G = (typeof window !== 'undefined') ? window : globalThis;
     var EPS = 1e-6, HEAD_ZONE_FT = 200, HANG_FT = 1.5, POINTS = 60, BBL = 1029.4;
+
+    // what shuts the bore: always, unless it is drawn unset | only when it is drawn closed (as `blocks` of 49-calc-schem-checks.js, and the bridge plugs)
+    var PLUG_SYMS = { plug: 1, standing: 1, checkv: 1, bridgeplug: 1, retainer: 1 }, VALVE_SYMS = { sssv: 1, sssv_wr: 1, injv: 1, tester: 1, lubricator: 1, sstt: 1, shearout: 1 };
 
     function _fin(v) { return typeof v === 'number' && isFinite(v); }
     function _isObj(o) { return !!o && typeof o === 'object' && !Array.isArray(o); }
@@ -143,22 +149,28 @@
             return x;
         });
         // casing, packers, perforations, plug-back depth, shoe
-        var cas = _casing(S, M, D, F, said), packers = [], shoe = null, pb = (Array.isArray(M.plugs) ? M.plugs : []).filter(function (p) { return p && p.kind === 'pbtd' && _fin(p.top_ft); })[0];
+        var cas = _casing(S, M, D, F, said), packers = [], closed = [], shoe = null, pb = (Array.isArray(M.plugs) ? M.plugs : []).filter(function (p) { return p && p.kind === 'pbtd' && _fin(p.top_ft); })[0];
         M.strings.forEach(function (q) {
             var e = D.byString[q.id];
-            if (on[q.id]) q.rows.forEach(function (r, j) { var I = S.kindInfo(r.kind, q.role); if (I.packer && I.seals) packers.push({ md: e.rows[j].top, name: _text(r.name) }); });
+            var isIn = ins.indexOf(q) !== -1;
+            if (on[q.id] || isIn) q.rows.forEach(function (r, j) {
+                var I = S.kindInfo(r.kind, q.role), y = I.sym || r.kind, md = e.rows[j].top;
+                if (on[q.id] && I.packer && I.seals) packers.push({ md: md, name: _text(r.name), set: r.state !== 'unset' });
+                if (r.state !== 'unset' && (PLUG_SYMS[y] === 1 || r.kind === 'ibp' || (VALVE_SYMS[y] === 1 && r.state === 'closed'))) closed.push({ md: md, name: _text(r.name), inner: isIn });
+            });
             if (q.role === 'casing' && q.rows.length && (!shoe || e.bot > shoe.md)) shoe = { md: e.bot, name: _text(q.name) };
         });
-        packers.sort(function (p, q) { return p.md - q.md; });
+        packers.sort(function (p, q) { return p.md - q.md; }); closed.sort(function (p, q) { return p.md - q.md; });
         var perfs = (Array.isArray(M.perfs) ? M.perfs : []).filter(function (p) { return p && (p.status == null || p.status === 'open') && _fin(p.top_ft) && _fin(p.bot_ft); })
             .map(function (p) { return { top: p.top_ft, bot: p.bot_ft }; }).sort(function (p, q) { return p.top - q.top; });
         var end = { tubing: tub[tub.length - 1].to, inner: inner.length ? Math.max.apply(null, inner.map(function (g) { return g.to; })) : null }, ends = end.inner === null ? [end.tubing] : [end.tubing, end.inner], low = Math.max.apply(null, ends);
         var sv = _survey(S, M, ends, F, said);
         function key(a) { return a.map(function (g) { return [_r3(g.from), _r3(g.to), _r3(g.id_in), _r3(g.od_in)]; }); }
         var h = _hash(JSON.stringify([key(tub), key(inner), key(cas.filter(function (g) { return g.from < low; }).map(function (g) { return { from: g.from, to: Math.min(g.to, low), id_in: g.id_in, od_in: g.od_in }; })),
-            injected.map(function (x) { return [_r3(x.od_in), _r3(x.top_ft), _r3(x.bot_ft)]; }), sv.pts]));
+            injected.map(function (x) { return [_r3(x.od_in), _r3(x.top_ft), _r3(x.bot_ft)]; }), sv.pts,
+            packers.filter(function (x) { return x.set; }).map(function (x) { return _r3(x.md); }), closed.map(function (x) { return [_r3(x.md), x.inner ? 1 : 0]; })]));
         return { ok: true, name: _text(_isObj(M.doc) && M.doc.title, 80) || 'Well schematic', hash: h, flow: ins.length ? flow : null, said: said, tubing: tub, inner: inner, innerAtSurface: atTop, inject: injected, casing: cas,
-                 packers: packers, perfs: perfs, pbtd: pb ? pb.top_ft : null, shoe: shoe, end: end, survey: sv.pts, surveyTo: sv.to, tvdAt: sv.at };
+                 packers: packers, closed: closed, perfs: perfs, pbtd: pb ? pb.top_ft : null, shoe: shoe, end: end, survey: sv.pts, surveyTo: sv.to, tvdAt: sv.at };
     }
     // a volume in the unit of the reader
     function _vol(bbl) {

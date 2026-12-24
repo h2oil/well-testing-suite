@@ -79,7 +79,12 @@ module.exports = [
   } },
   { name: 'ST7 packers, perforations, plug-back depth, shoe, casing', wp: WP, opts: false, run(app, assert) {
     const E = load(), A = plain(E.L.SAMPLES.a1.build()); A.perfs.push(Object.assign({}, A.perfs[0], { id: 'x1', top_ft: 9000, bot_ft: 9010, status: 'squeezed' }), Object.assign({}, A.perfs[0], { id: 'x2', top_ft: 9100, bot_ft: 9110, status: 'planned' }));
-    const p = ok(assert, E.T.path(A)); assert.deepStrictEqual(plain(p.packers).map((x) => x.md), [7510]); assert.ok(p.perfs.length && p.perfs[0].top === 9850 && p.perfs.every((x) => x.top >= 9850)); assert.strictEqual(p.pbtd, 10150); assert.strictEqual(p.shoe.md, 10180);
+    const p = ok(assert, E.T.path(A)); assert.deepStrictEqual(plain(p.packers).map((x) => x.md), [7510]); assert.ok(p.perfs.length && p.perfs[0].top === 9850 && p.perfs.every((x) => x.top >= 9850)); assert.strictEqual(p.packers[0].set, true); assert.deepStrictEqual(plain(p.closed), []); assert.strictEqual(p.pbtd, 10150);
+    // what shuts the bore: a plug always, a safety valve only when it is drawn closed; a packer that is not set; the string inside is told apart; the hash follows
+    const V = (st) => { const M = plain(E.L.SAMPLES.a1.build()); I.string(M, I.TBG).rows.forEach((r) => { if (st[r.kind]) r.state = st[r.kind]; }); return ok(assert, E.T.path(M)); }, u = V({ packer: 'unset' }), sv = V({ sssv: 'closed', trsv: 'closed', scsssv: 'closed' });
+    assert.strictEqual(u.packers[0].set, false); assert.notStrictEqual(u.hash, p.hash); assert.strictEqual(sv.closed.length, 1, JSON.stringify(sv.closed)); assert.notStrictEqual(sv.hash, p.hash); assert.strictEqual(V({ sssv: 'open', trsv: 'open', scsssv: 'open' }).hash, p.hash);
+    const n9 = plain(I.models(E).IN9), q9 = ok(assert, E.T.path(n9, { flow: 'host' })); assert.deepStrictEqual(plain(q9.closed).map((x) => [+x.md.toFixed(3), x.inner]), [[5000, false]]); const inn = n9.strings.filter((s) => s.in)[0]; inn.rows.push({ id: 'pz', kind: 'plug', name: 'Plug', len_ft: 1, state: 'closed' }); assert.ok(ok(assert, E.T.path(n9, { flow: 'host' })).closed.some((x) => x.inner === true));
+    assert.strictEqual(p.shoe.md, 10180);
     const G7 = plain(E.L.SAMPLES.g7.build()), g = ok(assert, E.T.path(G7)); assert.strictEqual(g.casing[0].from, 0, 'the casing at 18 ft hangs in the same wellhead'); assert.strictEqual(g.casing[0].id_in, 8.681);
     const c = plain(E.L.SAMPLES.a1.build()), pr = c.strings.filter((s) => s.kind === 'production')[0]; pr.pipe.id_in = null; pr.rows.forEach((r) => { delete r.id_in; }); const q = ok(assert, E.T.path(c)); assert.ok(q.casing.every((x) => x.from >= 7700), 'not the next casing outside it: ' + JSON.stringify(q.casing)); assert.ok(q.said.some((t) => /has no ID entered/.test(t)));
   } },
