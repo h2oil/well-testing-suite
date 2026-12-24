@@ -1805,9 +1805,11 @@
         if (a.commit(r, 'Add ' + (o.job ? 'coiled tubing' : (o.inj ? 'injection string' : 'velocity string')) + ' inside ' + o.H.name + ' to ' + F.depth(o.bot))) a.close();
     }
     // ── change a tubing or work string: its name, what it hangs in, its ends and its pipe, in one step ──
+    // a diameter of the form: an injection string in mm shows three decimals (ID 3.861 mm, not 3.9), as a line does
+    function _diaCell(F, v, inj) { return inj && F.metric() && _fin(v) ? F.cellText(Math.round(F.dv(v, 'lengthSmall') * 1000) / 1000, 'none') : F.cellNum(v, 'lengthSmall'); }
     function _chShown(F, s) {
         var D = _S().depths(_M(), null).byString[s.id], P = s.pipe || {};
-        return { name: s.name, in: s.in || '', top: F.cellDepth(s.top_ft), bot: s.rows.length ? F.cellDepth(D.bot) : '', dia: _fin(P.od_in) ? F.cellNum(P.od_in, 'lengthSmall') : '', idi: _fin(P.id_in) ? F.cellNum(P.id_in, 'lengthSmall') : '', wt: _fin(P.wt_ppf) ? F.cellNum(P.wt_ppf, 'linearMass') : '', grade: P.grade || '', set: s.inject && _fin(s.inject.set_psi) ? F.cellNum(s.inject.set_psi, 'pressure') : '' };
+        return { name: s.name, in: s.in || '', top: F.cellDepth(s.top_ft), bot: s.rows.length ? F.cellDepth(D.bot) : '', dia: _fin(P.od_in) ? _diaCell(F, P.od_in, s.inject) : '', idi: _fin(P.id_in) ? _diaCell(F, P.id_in, s.inject) : '', wt: _fin(P.wt_ppf) ? F.cellNum(P.wt_ppf, 'linearMass') : '', grade: P.grade || '', set: s.inject && _fin(s.inject.set_psi) ? F.cellNum(s.inject.set_psi, 'pressure') : '' };
     }
     function _chHtml(a, w) {
         var F = a.fmt, ui = a.ui, M = a.M(), s = M ? _str(M, w.edit) : null, lu = F.lab('length', 'ft'), su = F.lab('lengthSmall', 'in'), v, H, x, hung;
@@ -1892,9 +1894,10 @@
         var gone = _addWhat(arg);
         if (gone && gone.edit && !_str(_M(), gone.edit)) { _close(true); return; }      // the string of the panel was removed
         _fill({ key: 'addstring', m: _X().addstring }, sec, arg, true);
+        var inj = gone && (gone.edit ? !!_str(_M(), gone.edit).inject : _dv('what', '') === 'inj');
         if (why === 'units') Object.keys(ST.add).forEach(function (k) {
             var e = sec.querySelector('[data-k="' + k + '"]'), d = ST.add[k];
-            if (e && String(e.value).trim() === d.text && _fin(d.v)) { e.value = d.text = k === 'dia' || k === 'idi' ? a.fmt.cellNum(d.v, 'lengthSmall') : (k === 'wt' || k === 'set' ? a.fmt.cellNum(d.v, k === 'wt' ? 'linearMass' : 'pressure') : a.fmt.cellDepth(d.v)); }
+            if (e && String(e.value).trim() === d.text && _fin(d.v)) { e.value = d.text = k === 'dia' || k === 'idi' ? _diaCell(a.fmt, d.v, inj) : (k === 'wt' || k === 'set' ? a.fmt.cellNum(d.v, k === 'wt' ? 'linearMass' : 'pressure') : a.fmt.cellDepth(d.v)); }
         });
     }
     function _addBind(root, a, what) {

@@ -660,6 +660,13 @@
         var a = v + ' cannot close with ' + n + ' through it', b = ': it does not shut the well in downhole.', c = ' Hang the string below it, or show the valve that takes over.', d = wr ? ' Its insert has to come out before the string is run.' : '', e = barrier ? ' It is marked as a barrier and is not drawn as one.' : '';
         return [a + b + c + d + e, a + b + d + e, a + '.' + d + e].filter(function (t) { return t.length <= MAX_TEXT; })[0] || a + '.' + d + e;
     }
+    // where an injection string ends: {name: the string there, or the casing or hole, at: the row of a tubing string it ends at or in}. A lower completion of the
+    // flow path that the string runs on into comes before the casing around it
+    function _injectEnd(P, x) {
+        function row(y) { return Math.abs(x.bot - y.bot) <= EPS ? y.rows[y.rows.length - 1] : _rowAtDepth(y, x.bot); }
+        var at = row(x.host), path = at ? [] : _flowPath(P, null).path, y = at ? x.host : path.filter(function (z) { return path.indexOf(x.host) !== -1 && z.rows.length && z !== x.host && z.top < x.bot - EPS && z.bot >= x.bot - EPS; })[0], cs = y ? null : _boreAt(P, x.bot);
+        return { name: y ? y.s.name : (cs ? cs.name : ''), at: at || (y ? row(y) : null) };
+    }
     // the checks of a string inside another one (plan section 19.5)
     function _innerChecks(P, x, add) {
         var F = P.F, h = x.host, s = x.s, n = _text(s.name, 40), hn = _text(h.s.name, 40), I = _inner(P, x), job = s.kind === 'work' && !s.inject, first = x.rows[0] || null;
@@ -688,7 +695,7 @@
         if (first && !job && (I.toTopPerf_ft !== null || I.belowHost_ft > EPS)) {
             var perf = I.toTopPerf_ft === null ? '' : (I.toTopPerf_ft >= 0 ? _len(F, I.toTopPerf_ft) + ' above' : _len(F, -I.toTopPerf_ft) + ' below') + ' the top perforation', cs = I.belowHost_ft > EPS ? _boreAt(P, Math.min(x.bot, (h.bot + x.bot) / 2)) : null;
             add('INNER_END', { sid: s.id, rowId: x.rows[x.rows.length - 1].r.id, keys: [s.id], text: s.inject ? (I.belowHost_ft > EPS
-                ? n + ' ends ' + _len(F, I.belowHost_ft) + ' below ' + hn + ': chemical enters ' + (cs ? _text(cs.name, 40) : 'the hole') + ' there.' + (perf ? ' It ends ' + perf + '.' : '')
+                ? n + ' ends ' + _len(F, I.belowHost_ft) + ' below ' + hn + ': chemical enters ' + (_text(_injectEnd(P, x).name, 40) || 'the hole') + ' there.' + (perf ? ' It ends ' + perf + '.' : '')
                 : n + ' ends ' + perf + ': chemical enters the tubing there.') : I.belowHost_ft > EPS
                 ? n + ' ends ' + _len(F, I.belowHost_ft) + ' below ' + hn + ': from there it stands in ' + (cs ? _text(cs.name, 40) : 'no casing') + '.' + (perf ? ' It ends ' + perf + '.' : '')
                 : n + ' ends ' + perf + ', inside ' + hn + '. Below it the flow is through larger bores, where liquid can still collect: see the loading check in Well Performance.' });
@@ -1065,10 +1072,10 @@
         }
         P.tub.forEach(function (x) {
             if (!x.s.inject || !x.host || !x.rows.length) return;
-            var z = _sizes(x), od = z.map(function (g) { return g.od; }), id = z.map(function (g) { return g.id; }), h = x.host, at = Math.abs(x.bot - h.bot) <= EPS ? h.rows[h.rows.length - 1] : _rowAtDepth(h, x.bot), cs = at ? null : _boreAt(P, x.bot);
+            var z = _sizes(x), od = z.map(function (g) { return g.od; }), id = z.map(function (g) { return g.id; }), h = x.host, e = _injectEnd(P, x);
             out.push(item(x.s.id, 'inside', _text(x.s.name, 80), h, x.top, x.bot, { od: od.every(_fin) ? Math.max.apply(null, od) : null, id: id.every(_fin) ? Math.min.apply(null, id) : null, set: x.s.inject.set_psi,
                 through: h.rows.filter(function (y) { return _own(CLOSE_SYMS, _symOf(y)) && y.top < x.bot - EPS && y.bot > x.top + EPS; }).map(function (y) { return _text(y.r.name, 80); }),
-                end: at ? _text(at.info.pipe ? h.s.name : at.r.name, 80) : (cs ? _text(cs.name, 80) : '') }));
+                end: _text(e.at && !e.at.info.pipe ? e.at.r.name : e.name, 80) }));
         });
         (Array.isArray(M.lines) ? M.lines : []).forEach(function (l) {
             var p = _isObj(l) && l.kind === 'chem' ? _linePath(P, l) : null, y = p ? P.byId[l.toRow] : null;
@@ -1438,11 +1445,11 @@
         var tools = first && up && [first, up].some(function (x) { return x.rows.some(function (y) { return !y.info.pipe && y.top < up.bot - EPS && y.bot > first.top + EPS; }); });
         return first && up && first.top > HEAD_ZONE_FT ? _noRun('NO_HEAD', 'The flow path starts at ' + _dep(F, first.top) + ' with ' + _text(first.s.name, 40) + ', and ' + _text(up.s.name, 40) + ', which starts at ' + _dep(F, up.top) + ', does not lead into it. Correct the depths or ' + (tools ? 'sizes there. Tools are not compared: if they fit, end the upper one at ' + _dep(F, first.top) : 'the sizes where the two meet') + '.') : null;
     }
-    // what an injection string takes from the flow in its host, for the interval where it takes most: the share of the area d²/D², and the friction with the string
+    // what an injection string takes from the flow, over the whole flow path it stands in (its host, and a lower completion it runs on into), for the interval where it takes most: the share of the area d²/D², and the friction with the string
     // over the friction without it = (1/(1 − d²/D²))² · D/(D − d), from the mean velocity and the hydraulic diameter D − d at a constant friction factor (an assumption)
-    function _injectPart(F, x) {
+    function _injectPart(F, x, W) {
         var h = x.host, xs = _sizes(x), best = null, miss = false, several = {};
-        _sizes(h).forEach(function (g) {
+        W.path.reduce(function (a, y) { return a.concat(_cutIv(y, _sizes(y), W.joins)); }, []).forEach(function (g) {
             xs.forEach(function (k) {
                 if (!(Math.min(g.bot, k.bot) - Math.max(g.top, k.top) > EPS)) return;
                 if (!_fin(g.id) || !_fin(k.od) || !(k.od < g.id)) { miss = true; return; }
@@ -1499,7 +1506,7 @@
                 return;
             }
             // an injection string is never the way of the flow: what it takes from the flow area is said in numbers
-            if (x.s.inject) { said.push(n + ' is left out: the flow is up ' + hn + '. ' + _injectPart(F, x)); return; }
+            if (x.s.inject) { said.push(n + ' is left out: the flow is up ' + hn + '. ' + _injectPart(F, x, W)); return; }
             if (flow === 'host' || (fx && fx !== x)) { said.push(n + ' is left out: the flow is up ' + (fx && fx.host === h ? _text(fx.s.name, 40) : hn) + '.'); return; }
             if (!fx && x.s.kind === 'work') { said.push(n + ' is a job string and is left out: the flow is up ' + hn + '. With it in place the flow area is smaller.'); return; }
             var choice = [{ flow: x.s.id, text: 'Up ' + n }, { flow: 'host', text: 'Up ' + hn + ', as if ' + n + ' were not there' }];

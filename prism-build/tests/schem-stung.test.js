@@ -5,6 +5,8 @@
 //   ST3  every example and fixture model without a join: patch, texts and refusals of the frozen 6.0 hand-off, byte for byte; a dual well
 //   ST4  a velocity string inside an upper completion that stands in a lower one; both sizes keep their roughness
 //   ST5  the perforations of the well model are named when they are not the open ones that are drawn (item 2.4)
+//   ST6  an injection string that runs on into the lower completion: its share there, where it ends, and no question whether the joined string stands inside
+//   ST7  a seal assembly in a polished bore, both pipes of one size: refused, with a way out that works
 'use strict';
 
 const fs = require('fs'), path = require('path');
@@ -60,5 +62,32 @@ module.exports = [
     [[9850, 9950], [9851, 9949], [null, null], [9850, null], [undefined, undefined]].forEach(([a, b]) => assert.deepStrictEqual(P(x({ perfTopMd: a, perfBotMd: b })), [], a + ' ' + b));
     const r = x({ perfTopMd: 8500, perfBotMd: 8600 }); assert.deepStrictEqual(P(r), ['Perforations are not sent: open ones are drawn from 9,850.00 ft to 9,950.00 ft, the Well Performance model has 8,500.00 ft to 8,600.00 ft. Set them on Well Performance step \u2462.']); assert.strictEqual(JSON.stringify(r.patch), base); assert.deepStrictEqual(Object.keys(r.patch), ['strings']);
     assert.strictEqual(P(x({ perfTopMd: 9851.1, perfBotMd: 9950 })).length, 1); assert.ok(/no top to 8,600\.00 ft/.test(P(x({ perfTopMd: null, perfBotMd: 8600 }))[0])); assert.deepStrictEqual(P(x({ perfTopMd: 1, perfBotMd: 2 }, Object.assign({}, A, { perfs: [] }))), []); assert.deepStrictEqual(P(plain(S.wp.exportTo(A))), []);
+  } },
+  { name: 'ST6 an injection string through both strings: the narrowest section counts, the end is in the lower completion, and the joined strings are not asked about', wp: WP, opts: false, run(app, assert) {
+    const S = B.load().S, T20 = [2.375, 1.995], cas = (M) => { M.strings.unshift({ id: 's90', role: 'casing', kind: 'production', name: 'Prod casing', top_ft: 0, pipe: { kind: 'casing', od_in: 9.625, id_in: 8.681, wt_ppf: null, grade: '', conn: '', jt_ft: null }, hole_in: null, toc_ft: null, rows: [{ id: 'r90', kind: 'casing', name: 'Casing', len_ft: 8000, od_in: 9.625, id_in: 8.681 }] }); };
+    const made = (low, d, bot) => { const M = plain(well(S, [['Upper', 0, [[T45, 7005]]], ['Lower', 7000, [[low, 600]]]], cas)); M.next = 200; const r = S.op.addInner(M, { in: 's1', kind: 'work', inject: { set_psi: null }, name: 'Cap', pipe: { kind: 'ct', od_in: d, id_in: 0.1 }, top_ft: 0, bot_ft: bot }); assert.ok(r.ok, JSON.stringify(r.error)); return r.M; };
+    const f = (d, D) => Math.pow(1 / (1 - d * d / D / D), 2) * D / (D - d), part = (M) => plain(S.wp.exportTo(M)).said.filter((t) => /^Cap/.test(t))[0], ends = (M) => plain(S.checks(M)).filter((c) => c.code === 'INNER_END').map((c) => c.text), at = (M) => plain(S.injection(M))[0].end;
+    // by hand: 0.375 in 1.995 = 3.5 %, 1.32; 0.25 in 2.441 = 1.0 %, 1.14
+    assert.deepStrictEqual([f(0.375, 1.995).toFixed(2), f(0.25, 2.441).toFixed(2)], ['1.32', '1.14']);
+    let M = made(T20, 0.375, 7500); assert.strictEqual(part(M), 'Cap is left out: the flow is up Upper. It takes up to 3.5 % of the flow area; the friction there is up to 1.32 times higher than shown (estimate).');
+    assert.deepStrictEqual(ends(M), ['Cap ends 495.00 ft below Upper: chemical enters Lower there.']); assert.strictEqual(at(M), 'Lower');
+    assert.ok(/up to 1\.0 %.*up to 1\.14 times/.test(part(made(T27, 0.25, 7500))));
+    // it ends in the upper one: only that one counts; it goes on below the lower one: the casing around its end; a tool of the lower one at its end is named
+    M = made(T20, 0.375, 6900); assert.ok(/It takes 0\.9 % .* about 1\.12 times/.test(part(M)), part(M)); assert.strictEqual(at(M), 'Upper');
+    M = made(T20, 0.375, 7800); assert.strictEqual(at(M), 'Prod casing'); assert.ok(/chemical enters Prod casing there/.test(ends(M)[0]) && /1\.32/.test(part(M)));
+    M = plain(made(T20, 0.375, 7600)); assert.strictEqual(at(M), 'Lower'); M.strings.filter((s) => s.id === 's3')[0].rows.push({ id: 'r199', kind: 'shoe', name: 'Guide shoe', len_ft: 2, od_in: 2.5, id_in: 1.9 }); M.strings.filter((s) => s.name === 'Cap')[0].rows[0].len_ft += 1; assert.strictEqual(at(M), 'Guide shoe'); assert.ok(/chemical enters Lower there/.test(ends(M)[0]), ends(M)[0]);
+    // a velocity string at the same depths keeps the words of 6.0
+    const V = S.op.addInner(plain(well(S, [['Upper', 0, [[T45, 7005]]], ['Lower', 7000, [[T27, 600]]]], (m) => { cas(m); m.next = 200; })), { in: 's1', kind: 'tubing', name: 'VS', pipe: { kind: 'tubing', od_in: 1.9, id_in: 1.61 }, top_ft: 0, bot_ft: 7500, equip: false }); assert.ok(!V.ok || /from there it stands in Prod casing/.test(ends(V.M)[0]), JSON.stringify(V.ok && ends(V.M)));
+    // in the short string of a dual well, which is not in the flow path: past its end the casing, not the long string beside it
+    const U = plain(well(S, [['Long', 0, [[T23, 7600]], 'long'], ['Short', 0, [[T23, 6000]], 'short']], (m) => { cas(m); m.next = 200; })), Z = S.op.addInner(U, { in: 's3', kind: 'work', inject: { set_psi: null }, name: 'Cap', pipe: { kind: 'ct', od_in: 0.25, id_in: 0.152 }, top_ft: 0, bot_ft: 6500 }); assert.ok(Z.ok, JSON.stringify(Z.error)); assert.strictEqual(at(Z.M), 'Prod casing'); assert.ok(/chemical enters Prod casing there/.test(ends(Z.M)[0]));
+    // no question for a pair that is one flow path, either way round; it is still asked for a string that only fits by its size
+    const ask = (list) => plain(S.checks(well(S, list))).filter((c) => c.code === 'INNER_ASK').length;
+    DRAW.forEach((d, i) => assert.strictEqual(ask(d.w), 0, 'drawing ' + (i + 1))); assert.strictEqual(ask([['Tubing', 0, [[T45, 7600]]], ['Tail', 0, [[T23, 7000]]]]), 1);
+  } },
+  { name: 'ST7 tools in the shared length: the refusal says that tools are not compared, and the way out it gives works', wp: WP, opts: false, run(app, assert) {
+    const S = B.load().S, w = (tools) => well(S, [['Upper completion with a name of forty characte', 0, [[T45, 7000], [T45, 15]]], ['Lower completion with a name of forty characte', 7005, [[T45, 20], [T45, 600]]]], (M) => { if (tools) { Object.assign(M.strings[0].rows[1], { kind: 'seal', name: 'Seal assembly', od_in: 4, id_in: 3 }); Object.assign(M.strings[1].rows[0], { kind: 'pbr', name: 'PBR', od_in: 5.5, id_in: 5 }); } });
+    const x = plain(S.wp.exportTo(w(true))); assert.strictEqual(x.error.code, 'NO_HEAD'); assert.ok(/ Tools are not compared: if they fit, end the upper one at 7,005\.00 ft\.$/.test(x.error.text) && x.error.text.length <= 290, x.error.text);
+    const e = S.op.setBottom(w(true), 's1', 7005); assert.ok(e.ok, JSON.stringify(e.error)); const y = plain(S.wp.exportTo(e.M)); assert.ok(y.ok && !y.said.length, JSON.stringify(y)); assert.deepStrictEqual(rows(y).map((r) => r.slice(0, 2)), [[0, 7005], [7005, 7625]]);
+    const p = plain(S.wp.exportTo(w(false))).error; assert.ok(p.code === 'NO_HEAD' && /where the two meet\.$/.test(p.text), p.text);
   } },
 ];
