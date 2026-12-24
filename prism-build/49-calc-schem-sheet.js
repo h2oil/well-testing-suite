@@ -24,6 +24,7 @@
 //   rulerBreaks(svgResult, M, ctx, o) → svg text        the Simple view with a break mark on the depth ruler for each shortened run too low for the drawing's own
 //   raster(sheet | {svg, w, h}, {maxPx, dpi, scale, type, quality}) → Promise<{blob, w, h}>       one picture, at most maxPx pixels (default 12 million)
 //   tooTight(M, ctx, o) → true when WTS_schem_draw.svg with these options leaves a label out or draws the tools too small to read
+//   parts: the frame, the title block, the table and the figure functions of build(), for the comparison sheet (WTS_schem_compare) only
 //   VIEWS · PAPERS {key: [w_mm, h_mm]} (portrait) · MIN_FONT (px at 96 per inch: no text of a sheet is smaller) · textW(text, px, bold)
 //
 // LAYOUT RULES
@@ -767,7 +768,9 @@
         });
     }
 
-    G.WTS_schem_sheet = Object.assign(G.WTS_schem_sheet || {}, { VERSION: '1.0.0', build: build, ignText: ignText, print: print, raster: raster, tooTight: _hidden, changes: changes, changeText: changeText, revText: revText, rulerBreaks: rulerBreaks, textW: textW, PAPERS: PAPERS, PARTS: PARTS, VIEWS: VIEWS, MIN_FONT: MIN_FONT, _wrap: _wrap, _cut: _cut });
+    G.WTS_schem_sheet = Object.assign(G.WTS_schem_sheet || {}, { VERSION: '1.0.0', build: build, ignText: ignText, print: print, raster: raster, tooTight: _hidden, changes: changes, changeText: changeText, revText: revText, rulerBreaks: rulerBreaks, textW: textW, PAPERS: PAPERS, PARTS: PARTS, VIEWS: VIEWS, MIN_FONT: MIN_FONT, _wrap: _wrap, _cut: _cut,
+        parts: { t: _t, n: n, esc: _esc, clean: _clean, xml: _xml, embed: _embed, kit: _kit, info: _info, frame: _frame, titleBlock: _titleBlock, table: _table, paras: _paras, simple: _simple, textW: textW, pad: function (v) { ROW_PAD = v; },
+            C: { MARGIN: MARGIN, ZONE: ZONE, PAD: PAD, PXMM: PXMM, DIM: DIM, RULE: RULE, FONT: FONT, SVG_NS: SVG_NS } } });
 })();
 
 // === SELF-TEST ===
