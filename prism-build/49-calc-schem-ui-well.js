@@ -59,7 +59,7 @@
         if (ty === 'text' || ty === 'sel') return { v: t };
         if (ty === 'depth') { v = K().qty(F, t, 'length'); return v === null || v < 0 ? { bad: 'Give the depth as a number of 0 or more, in ' + u + ' or with its unit.' } : (v > 60000 ? { bad: 'That depth is deeper than any well. Check the unit.' } : { v: v }); }
         if (ty === 'elev') { v = K().qty(F, t, 'length'); return v === null || Math.abs(v) > 30000 ? { bad: 'Give the elevation as a number, in ' + u + ' or with its unit.' } : { v: v }; }
-        if (ty === 'size') { v = K().size(F, t); return v === null || v > 60 ? { bad: 'That is not a size: write it as ' + (F.metric() ? '244.5, 244.5 mm or 9-5/8".' : '9-5/8, 9.625 or 244.5 mm.') } : { v: v }; }
+        if (ty === 'size' || ty === 'bore') { v = K().size(F, t); return v === null || v > 60 ? { bad: 'That is not a size: write it as ' + (F.metric() ? '244.5, 244.5 mm or 9-5/8".' : '9-5/8, 9.625 or 244.5 mm.') } : { v: v }; }
         if (ty === 'wt') { v = K().qty(F, t, 'linearMass'); return v === null || !(v > 0) || v > 1000 ? { bad: 'Give the weight as a number in ' + F.lab('linearMass', 'lb/ft') + '.' } : { v: v }; }
         if (ty === 'psi') { v = K().qty(F, t, 'pressure'); return v === null || !(v > 0) ? { bad: 'Give the rating as a number in ' + F.lab('pressure', 'psi') + '.' } : { v: v }; }
         v = F.num(t);
@@ -73,6 +73,7 @@
         if (v == null || v === '') return '';
         if (ty === 'depth' || ty === 'elev') return K().short(F, v, 'length');
         if (ty === 'size') return F.metric() ? F.cellNum(v, 'lengthSmall') : F.sizeName(v).replace(/"$/, '');
+        if (ty === 'bore') return K().short(F, v, 'lengthSmall', 3);      // a line: 9.525 mm, not 9.5
         if (ty === 'wt') return K().short(F, v, 'linearMass');
         if (ty === 'psi') return K().short(F, v, 'pressure', 1);
         if (ty === 'spf') return K().short(F, F.metric() ? v / 0.3048 : v, 'none');
@@ -81,7 +82,7 @@
     }
     // The add forms and the start wizard hold typed text. When the unit system or the decimal mark changes, that text is written anew so it still says
     // the same: a number without a unit gets the new unit's value, anything with its own unit or a fraction stays. W.sys = what the text was typed in
-    var UOLD = { depth: ['length', 'ft', 'm'], elev: ['length', 'ft', 'm'], size: ['lengthSmall', 'in', 'mm'], wt: ['linearMass', 'lb/ft', 'kg/m'], psi: ['pressure', 'psi', 'kPa'] };
+    var UOLD = { depth: ['length', 'ft', 'm'], elev: ['length', 'ft', 'm'], size: ['lengthSmall', 'in', 'mm'], bore: ['lengthSmall', 'in', 'mm'], wt: ['linearMass', 'lb/ft', 'kg/m'], psi: ['pressure', 'psi', 'kPa'] };
     function _retype(F, ty, txt, was) {
         var t = String(txt == null ? '' : txt).trim(), now = F.metric() + '|' + ty + '|', k = was.met + '|' + ty + '|' + t, v = null, p, out;
         if (!t || !/\d/.test(t) || /^(text|sel)$/.test(ty)) return txt;
@@ -92,7 +93,7 @@
         if (was.met === F.metric() || !(UOLD[ty] || ty === 'spf') || !/^[-+\u2212]?[\d.,\s]+$/.test(t)) return t;
         if (W.mem && W.mem[k] && W.mem[k].met === F.metric() && was.dc === F.dc()) return W.mem[k].txt;          // back to the system it was typed in: the text as typed
         if (ty === 'spf') { v = F.num(t); v = _fin(v) ? (was.met ? v * 0.3048 : v) : null; }
-        else { p = F.qty(t + ' ' + UOLD[ty][was.met ? 2 : 1], UOLD[ty][0]); v = p && _fin(p.v) ? p.v : null; if (ty === 'size' && v !== null) { p = F.parseSize(t + (was.met ? ' mm' : ' in')); v = p ? p.in : v; } }
+        else { p = F.qty(t + ' ' + UOLD[ty][was.met ? 2 : 1], UOLD[ty][0]); v = p && _fin(p.v) ? p.v : null; if ((ty === 'size' || ty === 'bore') && v !== null) { p = F.parseSize(t + (was.met ? ' mm' : ' in')); v = p ? p.in : v; } }
         if (v === null) return t;
         out = ty === 'depth' || ty === 'elev' ? K().short(F, v, 'length', 3) : _show(F, ty, v);      // typed and not stored yet: a digit more
         W.mem = W.mem || Object.create(null); W.mem[now + out] = { met: was.met, txt: t };
@@ -103,13 +104,14 @@
         W.sys = now;
         if (!was || (was.met === now.met && was.dc === now.dc)) return;
         Object.keys(LISTS).forEach(function (key) { var n = W.neu[key]; if (n) { n.err = null; LISTS[key].fields(F).forEach(function (q) { if (n[q.f] != null) n[q.f] = _retype(F, q.ty, n[q.f], was); }); } });
+        if (W.neu.lines) [['od_in', 'bore'], ['id_in', 'bore'], ['set_psi', 'psi']].forEach(function (z) { var n = W.neu.lines; if (n[z[0]] != null) n[z[0]] = _retype(F, z[1], n[z[0]], was); });
         if (W.add) { W.addErr = {}; _addSpecs(a, W.add, a.M() || _S().blank()).forEach(function (q) { if (q[0] !== 'size' && q[0] !== 'wt' && W.add.t[q[0]] != null) W.add.t[q[0]] = _retype(F, q[2], W.add.t[q[0]], was); }); }
         Object.keys(A.d).forEach(function (k) { Object.keys(A.d[k]).forEach(function (f) { A.d[k][f] = _retype(F, 'depth', A.d[k][f], was); }); });
         if (A.bot) A.bot = _retype(F, 'depth', A.bot, was);
     }
     // the control of one field spec {f, label, ty, opts, need, w2, ph}
     function _ctl(F, k, sp, v, ctx, err) {
-        var u = { depth: ['length', 'ft'], elev: ['length', 'ft'], size: ['lengthSmall', 'in'], wt: ['linearMass', 'lb/ft'], psi: ['pressure', 'psi'] }[sp.ty], label = sp.label + (u && sp.ty !== 'size' ? ' (' + F.lab(u[0], u[1]) + ')' : (sp.ty === 'size' ? ' (' + F.lab(u[0], u[1]) + ')' : '')), aria = sp.label + (ctx ? ' of ' + ctx : ''), c;
+        var u = { depth: ['length', 'ft'], elev: ['length', 'ft'], size: ['lengthSmall', 'in'], bore: ['lengthSmall', 'in'], wt: ['linearMass', 'lb/ft'], psi: ['pressure', 'psi'] }[sp.ty], label = sp.label + (u && sp.ty !== 'size' ? ' (' + F.lab(u[0], u[1]) + ')' : (sp.ty === 'size' ? ' (' + F.lab(u[0], u[1]) + ')' : '')), aria = sp.label + (ctx ? ' of ' + ctx : ''), c;
         if (sp.ty === 'sel') c = K().pick(k, v == null ? '' : v, typeof sp.opts === 'function' ? sp.opts() : sp.opts, { aria: aria });
         else c = K().cell(k, sp.raw ? (v == null ? '' : v) : _show(F, sp.ty, v), { num: !/^(text|size)$/.test(sp.ty), aria: aria, err: err || FL().err[k], ph: sp.ph || '', max: sp.max || (sp.ty === 'text' ? 80 : 24) });
         return K().lab(label, c, { cls: sp.w2 ? 'wsb-w2' : '' });
@@ -470,6 +472,8 @@
     }
     function _takers(kind) { var L = _L(); return Object.keys(L.ENTRIES).map(function (k) { return L.ENTRIES[k]; }).filter(function (e) { return e.endOfLine === kind; }).map(function (e) { return e.name.toLowerCase(); }); }
     function _kindName(k) { return (LK.filter(function (x) { return x[0] === k; })[0] || ['', 'line'])[1]; }
+    // the size of a line and the opening pressure of its injection valve (release 6.1): the fields the engine keeps, the setting for a chemical line only
+    function _lineNum(l) { return _S().INJECT !== 1 ? [] : [['od_in', 'OD', 'bore'], ['id_in', 'ID', 'bore']].concat(l.kind === 'chem' || _fin(l.set_psi) ? [['set_psi', 'Injection valve opens at', 'psi']] : []); }
     function _linesHtml(a) {
         var S = _S(), F = a.fmt, ui = a.ui, M = a.M() || S.blank(), h, n = W.neu.lines = W.neu.lines || { kind: 'hyd', side: 'L', clamp: 'cross', ch: '1' }, ends = _ends(M, n.kind, null);
         h = '<p class="wsb-hint" style="margin-top:0">Lines run from the top of the string to the tool they serve. A packer or hanger they pass needs a feed-through.</p>';
@@ -478,27 +482,33 @@
             var k = 'ln.' + l.id + '.', p = S.linePath(M, l.id), nm = l.name || _kindName(l.kind).toLowerCase() + ' ' + (i + 1), st = '';
             if (p) {
                 var feed = (p.feed || []).map(function (id) { var f = S.find(M, id); return f ? f.obj.name + ' (row ' + (f.i + 1) + ')' : ''; }).filter(Boolean);
-                st = F.len(p.len_ft) + ' long, ends at ' + F.depth(p.end_ft) + ', passes ' + K().plural(F, p.rows.length, 'row', 'rows') + '. ' + (l.clamp === 'none' ? 'No protectors.' : K().plural(F, p.cross + p.mid, 'protector', 'protectors') + '.') + (feed.length ? ' Feed-through at ' + feed.join(', ') + '.' : ' No feed-through needed.');
+                st = F.len(p.len_ft) + ' long' + (p.hung && S.hungText ? ', ' + S.hungText(M, p, F) + '; it ends at ' : ', ends at ') + F.depth(p.end_ft) + ', passes ' + K().plural(F, p.rows.length, 'row', 'rows') + '. ' + (l.clamp === 'none' ? 'No protectors.' : K().plural(F, p.cross + p.mid, 'protector', 'protectors') + '.') + (feed.length ? ' Feed-through at ' + feed.join(', ') + '.' : ' No feed-through needed.');
             }
             h += '<div class="wsb-lg' + (W.id === l.id ? ' wsb-cg-on' : '') + '" data-wsb-key="ln:' + esc(l.id) + '"><div class="wsb-lg-n">' + (i + 1) + '</div><div class="wsb-fg">' +
                 _ctl(F, k + 'kind', { label: 'Kind', ty: 'sel', opts: LK }, l.kind, nm) + _ctl(F, k + 'name', { label: 'Name', ty: 'text' }, l.name, nm) + _ctl(F, k + 'toRow', { label: 'Ends at', ty: 'sel', opts: _ends(M, l.kind, l.toRow), w2: 1 }, l.toRow, nm) +
-                _ctl(F, k + 'side', { label: 'Side', ty: 'sel', opts: SIDE }, l.side, nm) + _ctl(F, k + 'clamp', { label: 'Protectors', ty: 'sel', opts: CLAMP }, l.clamp, nm) + _ctl(F, k + 'ch', { label: 'Channels', ty: 'int' }, l.ch, nm) + '</div><div class="wsb-cg-b">' +
+                _ctl(F, k + 'side', { label: 'Side', ty: 'sel', opts: SIDE }, l.side, nm) + _ctl(F, k + 'clamp', { label: 'Protectors', ty: 'sel', opts: CLAMP }, l.clamp, nm) + _ctl(F, k + 'ch', { label: 'Channels', ty: 'int' }, l.ch, nm) +
+                _lineNum(l).map(function (z) { return _ctl(F, k + z[0], { label: z[1], ty: z[2] }, l[z[0]], nm); }).join('') + '</div><div class="wsb-cg-b">' +
                 ui.btn('\u2715', 'lndel', { v: l.id, aria: 'Delete ' + nm, title: 'Delete' }) + '</div>' + _errs(k) + '<div class="wsb-full wsb-cg-n"><span>' + esc(st) + '</span></div></div>';
         });
         if (!M.lines.length) h += '<p class="wsb-hint">None yet.</p>';
         h += '<div class="wsb-addf" data-wsb-key="new:lines"><div class="wsb-h">Add a line</div><div class="wsb-fg">' + _ctl(F, 'nl.kind', { label: 'Kind', ty: 'sel', opts: LK }, n.kind, 'the new line') + _ctl(F, 'nl.name', { label: 'Name', ty: 'text', raw: true }, n.name || '', 'the new line');
-        if (ends.length) h += _ctl(F, 'nl.toRow', { label: 'Ends at', ty: 'sel', opts: ends, w2: 1 }, n.toRow && ends.some(function (x) { return x[0] === n.toRow; }) ? n.toRow : ends[0][0], 'the new line') + _ctl(F, 'nl.side', { label: 'Side', ty: 'sel', opts: SIDE }, n.side, 'the new line') + _ctl(F, 'nl.clamp', { label: 'Protectors', ty: 'sel', opts: CLAMP }, n.clamp, 'the new line') + _ctl(F, 'nl.ch', { label: 'Channels', ty: 'int', raw: true }, n.ch, 'the new line');
+        if (ends.length) h += _ctl(F, 'nl.toRow', { label: 'Ends at', ty: 'sel', opts: ends, w2: 1 }, n.toRow && ends.some(function (x) { return x[0] === n.toRow; }) ? n.toRow : ends[0][0], 'the new line') + _ctl(F, 'nl.side', { label: 'Side', ty: 'sel', opts: SIDE }, n.side, 'the new line') + _ctl(F, 'nl.clamp', { label: 'Protectors', ty: 'sel', opts: CLAMP }, n.clamp, 'the new line') + _ctl(F, 'nl.ch', { label: 'Channels', ty: 'int', raw: true }, n.ch, 'the new line') +
+            _lineNum({ kind: n.kind }).map(function (z) { return _ctl(F, 'nl.' + z[0], { label: z[1], ty: z[2], raw: true }, n[z[0]] || '', 'the new line'); }).join('');
         h += '</div>' + (ends.length ? '' : K().verdict('note', 'No tool in the string takes ' + (n.kind === 'elec' ? 'an ' : 'a ') + _kindName(n.kind).toLowerCase() + '. Add one of these first: ' + _takers(n.kind).join(', ') + '.')) + (n.err ? K().verdict('bad', n.err) : '') +
             '<div class="wsb-foot">' + ui.btn('Add', 'lnadd', { pri: true, disabled: !ends.length, aria: 'Add the line' }) + '</div></div>';
         var pr = S.protectors(M);
         if (pr.lines.length) h += '<div class="wsb-tiles">' + K().tile('Protectors, all strings', F.fmt(pr.total, 0, 0)) + K().tile('At couplings', F.fmt(pr.cross, 0, 0)) + K().tile('Mid-joint', F.fmt(pr.mid, 0, 0)) + '</div><div class="wsb-cap">Lines on one side share a protector. A screening count from the joints of the runs.</div>';
         return h + _problems(a, 'lines');
     }
+    function _lineBad(f, t) { return f === 'set_psi' ? t.replace('Give the rating', 'Give the opening pressure') : t; }
     function _lineAdd(a) {
         var S = _S(), F = a.fmt, M = a.M(), n = W.neu.lines, ends = M ? _ends(M, n.kind, null) : [], to = ends.some(function (x) { return x[0] === n.toRow; }) ? n.toRow : (ends[0] || [])[0], ch = _parse(F, 'int', n.ch || '1'), f = M && to ? S.find(M, to) : null, r;
         if (!f) return;
         if (ch.bad) { n.err = 'Channels: ' + ch.bad; _paint(a); return; }
-        r = S.op.addLine(M, { kind: n.kind, name: n.name || '', sid: f.sid, toRow: to, side: n.side, clamp: n.clamp, ch: ch.v });
+        var spec = { kind: n.kind, name: n.name || '', sid: f.sid, toRow: to, side: n.side, clamp: n.clamp, ch: ch.v }, bad = null;
+        _lineNum({ kind: n.kind }).forEach(function (z) { var q = _parse(F, z[2], n[z[0]] || ''); if (q.bad && !bad) bad = z[1] + ': ' + _lineBad(z[0], q.bad); if (_fin(q.v)) spec[z[0]] = q.v; });
+        if (bad) { n.err = bad; _paint(a); return; }
+        r = S.op.addLine(M, spec);
         if (!r.ok) { n.err = r.error.text; _paint(a); return; }
         W.neu.lines = null;
         a.commit(r, 'Add ' + _kindName(n.kind).toLowerCase() + ' to ' + f.obj.name);
@@ -1044,6 +1054,12 @@
         if (p[0] === 'ln') {
             cur = M.lines.filter(function (x) { return x.id === p[1]; })[0];
             if (!cur) return null;
+            sp = _lineNum(cur).filter(function (z) { return z[0] === p[2]; })[0];
+            if (sp) {
+                q = _parse(F, sp[2], txt); if (q.bad) return _lineBad(p[2], q.bad);
+                if (_same(q.v, cur[p[2]]) || (q.v === null && cur[p[2]] == null)) return null;
+                patch[p[2]] = q.v; return _op(a, S.op.updateLine(M, p[1], patch), 'Change ' + (cur.name || 'a line'));
+            }
             q = p[2] === 'ch' ? _parse(F, 'int', txt, 'Give the number of channels.') : { v: p[2] === 'name' ? txt.trim() : txt };
             if (q.bad) return q.bad;
             if (q.v === cur[p[2]]) return null;
@@ -1070,7 +1086,7 @@
         if (k === 'fp.text') { if (W.ftext !== v) W.fcols = {}; W.ftext = v; _paint(a); }
         else if (k === 'svp.text' && W.sp) { if (W.sp.text !== v) W.sp.cols = {}; W.sp.text = v; _paint(a); }
         else if (/^n\./.test(k)) { var p = k.split('.'); W.neu[p[1]] = W.neu[p[1]] || {}; W.neu[p[1]][p[2]] = v; }
-        else if (k === 'nl.name' || k === 'nl.ch') W.neu.lines[k.slice(3)] = v;
+        else if (/^nl\.(name|ch|od_in|id_in|set_psi)$/.test(k)) W.neu.lines[k.slice(3)] = v;
         else if (/^a\./.test(k) && k !== 'a.size' && k !== 'a.wt' && W.add) W.add.t[k.slice(2)] = v;
     }
     function _enter(k, el, a) {

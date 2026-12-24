@@ -45,7 +45,8 @@
 //     belowHost_ft, toTopPerf_ft, fit, valves, blocks, behind, packers, vol, area, wtAir_lb, on}. vol / area null while a pipe size is missing.
 //     stats().inner = the same per string, only when there is one; fitAt() of its rows has host (the string it stands in there, null in the casing) and
 //     unknown (the rows of the host on the way without a bore); capTbg_bbl, capAnn_bbl and fit stay those of the tubing
-//   linePath(M, lineId) → {id, sid, kind, side, clamp, ch, toRow, top_ft, end_ft, len_ft, rows:[ids passed], feed:[ids needing a
+//   sizeText({od_in, id_in, set_psi}, F) → the size and valve setting in words; hungText(M, linePath(), F) → where a line on a string below the wellhead starts
+//   linePath(M, lineId) → {hung: true, only on a string that starts below the wellhead; id, sid, kind, side, clamp, ch, toRow, top_ft, end_ft, len_ft, rows:[ids passed], feed:[ids needing a
 //                          feed-through], couplings, joints, cross, mid} | null
 //   injection(M, ctx) → [{id, how:'inside'|'strapped', name, od_in, id_in, top_ft, md_ft, head_ft, tvd_ft, column_ft, tvdBasis:'survey'|'none', run_ft,
 //     runWhy:null|'hung', set_psi, through:[names], end, datum}]   the strings with `inject`, then the chemical lines (release 6.1, plan section 20). Pure.
@@ -989,9 +990,21 @@
             if (y.info.pipe) { var n = _fin(y.r.count) ? y.r.count : 1; cpl += n; jts += n; } else if (y.info.pup) cpl += 1;
         });
         var cross = (l.clamp === 'cross' || l.clamp === 'both') ? cpl : 0, mid = (l.clamp === 'mid' || l.clamp === 'both') ? jts : 0;
-        return { id: l.id, sid: l.sid, kind: l.kind, side: l.side, clamp: l.clamp, ch: _fin(l.ch) ? l.ch : 1, toRow: l.toRow, top_ft: x.top, end_ft: end.top, len_ft: end.top - x.top,
+        var out = { id: l.id, sid: l.sid, kind: l.kind, side: l.side, clamp: l.clamp, ch: _fin(l.ch) ? l.ch : 1, toRow: l.toRow, top_ft: x.top, end_ft: end.top, len_ft: end.top - x.top,
                  rows: rows.map(function (y) { return y.r.id; }), feed: feed, couplings: cpl, joints: jts, cross: cross, mid: mid };
+        // key present only on a string that starts below the wellhead: the line above it is not drawn (release 6.1)
+        if (x.top > _headFt(P, x.host || x) + 0.5) out.hung = true;
+        return out;
     }
+    // the wellhead for the line or string that belongs to root (a string that stands on its own): the comment at injection()
+    function _headFt(P, root) {
+        var a = root.s.role === 'casing' ? [] : P.tub.filter(function (x) { return !x.host && x.rows.length && x.top <= HEAD_ZONE_FT && (x === root || x.s.kind !== 'work'); }).map(function (x) { return x.top; });
+        return a.length ? Math.min.apply(null, a) : P.headTop;
+    }
+    // the size and the valve setting of a line or of an injection string in words, '' when none is entered: "OD 0.25 in, ID 0.152 in, valve opens at 1,500 psi"
+    function sizeText(z, F) { return [_fin(z.od_in) ? 'OD ' + _qty(F, z.od_in, 'lengthSmall', 'in', 3) : '', _fin(z.id_in) ? 'ID ' + _qty(F, z.id_in, 'lengthSmall', 'in', 3) : '', _fin(z.set_psi) ? 'valve opens at ' + _qty(F, z.set_psi, 'pressure', 'psi', 0) : ''].filter(Boolean).join(', '); }
+    // where a line on a string that hangs below the wellhead starts (lp = linePath()): "from 330.00 ft, where Velocity string hangs; the part above is not counted"
+    function hungText(M, lp, F) { var s = lp && lp.hung ? _S(M, lp.sid) : null; return s ? 'from ' + _dep(F, lp.top_ft) + ', where ' + _text(s.name, 40) + ' hangs; the part above is not counted' : ''; }
     function linePath(M, lineId) {
         if (!_ready() || !_isObj(M) || !Array.isArray(M.lines)) return null;
         var l = M.lines.filter(function (q) { return q && q.id === lineId; })[0];
@@ -1038,12 +1051,8 @@
         if (!_ready() || !_isObj(M) || !Array.isArray(M.strings)) return [];
         var c = ctx && typeof ctx.tvdAt === 'function' ? ctx : ctxOf(M, null), P = _prep(M, null, null), datum = _isObj(M.ref) && typeof M.ref.datum === 'string' ? M.ref.datum : '', out = [];
         function tvd(md) { if (typeof c.tvdAt !== 'function') return null; var v; try { v = c.tvdAt(md); } catch (e) { v = null; } return _fin(v) ? v : null; }
-        function head(root) {
-            var a = root.s.role === 'casing' ? [] : P.tub.filter(function (x) { return !x.host && x.rows.length && x.top <= HEAD_ZONE_FT && (x === root || x.s.kind !== 'work'); }).map(function (x) { return x.top; });
-            return a.length ? Math.min.apply(null, a) : P.headTop;
-        }
         function item(id, how, name, root, top, md, more) {
-            var h = head(root), tp = tvd(md), th = tvd(h), known = tp !== null && th !== null, hung = top > h + 0.5;
+            var h = _headFt(P, root), tp = tvd(md), th = tvd(h), known = tp !== null && th !== null, hung = top > h + 0.5;
             return { id: id, how: how, name: name, od_in: more.od, id_in: more.id, top_ft: top, md_ft: md, head_ft: h, tvd_ft: known ? tp : null, column_ft: known ? tp - th : null, tvdBasis: known ? 'survey' : 'none',
                      run_ft: hung ? null : md - h, runWhy: hung ? 'hung' : null, set_psi: _fin(more.set) ? more.set : null, through: more.through, end: more.end, datum: datum };
         }
@@ -1634,7 +1643,7 @@
     // ── namespace (merged) ─────────────────────────────────────────────────────────────────────────────────────────────────────────
     S.FIT_TIGHT_IN = FIT_TIGHT_IN; S.STEEL_PPG = STEEL_PPG; S.CHECK_CODES = CHECK_CODES.slice(); S.CHECK_SEV = CHECK_SEV; S.VERDICTS = VERDICTS.slice(); S.VERDICT_WORDS = VERDICT_WORDS;
     S.checks = checks; S.applyFix = applyFix; S.ignoreCheck = ignoreCheck; S.stats = stats; S.leftOut = leftOut; S.openHoleTop = openHoleTop; S.openHoleShown = openHoleShown; S.totals = totals; S.fitAt = fitAt; S.innerOf = innerOf;
-    S.injection = injection; S.flowRuns = flowRuns;
+    S.injection = injection; S.flowRuns = flowRuns; S.sizeText = sizeText; S.hungText = hungText;
     S.linePath = linePath; S.protectors = protectors; S.ctxFromSurvey = ctxFromSurvey; S.ctxOf = ctxOf;
     var rev = S.rev = S.rev || {};
     rev.next = next; rev.issue = issue; rev.diff = diff; rev.restore = restore; rev.journal = journal; rev.STATUS = REV_STATUS.slice(); rev.SNAP_KEEP = SNAP_KEEP;

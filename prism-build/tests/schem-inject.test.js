@@ -6,6 +6,8 @@
 //   JS3  beside another string: refused with the way out, which works
 //   JS4  the drawing: 2 px or more, the colour of a chemical line, a tick at the end, both views, both themes, the legend; without one byte for byte as in 6.0
 //   JS5  the form: sizes of Chemical Injection, typed sizes, the valve setting, refusals, units; the change form; without the engine flag as in 6.0
+//   JS6  the size and the valve setting of a strapped line (item 2.3): the three places that edit one, their texts, a line on a string that hangs below the
+//        wellhead, both unit systems, the report
 'use strict';
 
 const fs = require('fs'), path = require('path');
@@ -107,5 +109,25 @@ module.exports = [
     // a job string has no such field; an engine without the flag offers nothing of it
     act(app, 'rmstr'); act(app, 'addstr', 'inner'); pick(app, 'what', 'ct'); assert.ok(!q(app, D + '[data-k="set"]') && q(app, D + '[data-k="wt"]')); p.api().close();
     app.win.WTS_schem.INJECT = undefined; act(app, 'addstr', 'inner'); assert.strictEqual(qa(app, D + '[data-k="what"] option').length, 2);
+  } },
+  { name: 'JS6 the size and the valve setting of a strapped line: well data, library pane, row panel, report; a line on a hung string says where it starts', wp: WP, run(app, assert) {
+    const S = app.win.WTS_schem, W = '#wsb_dlg ', find = (k, scope) => q(app, scope + '[data-k="' + k + '"]'), set = (scope, k, v) => { const e = find(k, scope); if (!e) throw new Error('no field ' + k); if (e.tagName === 'SELECT') app.select(e, v); else app.input(e, v); app.flush(5); }, lines = () => plain(P(app).model().lines), last = () => lines()[lines().length - 1];
+    const M = plain(must(assert, S.op.placeAt(app.win.WTS_schem_lib.SAMPLES.a1.build(), T, { kind: 'cim', len_ft: 6 }, 5000)).M); open(app, M); const n = lines().length, sec = () => { P(app).api().open('well', { sec: 'lines' }); app.flush(5); }, vt = () => q(app, W).textContent;
+    sec(); assert.ok(find('nl.od_in', W) && !find('nl.set_psi', W), 'a hydraulic line has a size and no valve setting'); set(W, 'nl.kind', 'chem'); set(W, 'nl.name', 'CI line'); set(W, 'nl.od_in', '3/8'); set(W, 'nl.id_in', '0.277'); set(W, 'nl.set_psi', '0'); act(app, 'lnadd', null, W); assert.strictEqual(lines().length, n); assert.ok(/Injection valve opens at: Give the opening pressure as a number in psi/.test(vt()), vt());
+    set(W, 'nl.set_psi', '1500'); act(app, 'lnadd', null, W); let l = last(); assert.deepStrictEqual([l.kind, l.od_in, l.id_in, l.set_psi], ['chem', 0.375, 0.277, 1500]); assert.ok(/5,000\.00 ft long, ends at 5,000\.00 ft/.test(vt()), vt());
+    const k = 'ln.' + l.id + '.'; set(W, k + 'id_in', '0.4'); assert.ok(/must be smaller than its outside diameter/.test(vt())); app.key(find(k + 'id_in', W), 'Escape'); set(W, k + 'set_psi', ''); assert.ok(!('set_psi' in last())); set(W, k + 'set_psi', '900'); assert.strictEqual(last().set_psi, 900); set(W, k + 'od_in', '9.525 mm'); assert.ok(Math.abs(last().od_in - 0.375) < 1e-9);
+    // the report names them
+    app.win.calcSchematic(); app.flush(5); assert.ok(/OD 0\.375 in, ID 0\.277 in, valve opens at 900 psi/.test(q(app, '#wsb_res').textContent), 'report');
+    // what was typed and is not stored yet follows the unit system
+    set(W, 'nl.kind', 'chem'); set(W, 'nl.od_in', '0.25'); set(W, 'nl.set_psi', '1000'); app.win.WTS_units.setSystem('metric'); app.flush(20); sec(); assert.deepStrictEqual([find('nl.od_in', W).value, find(k + 'od_in', W).value], ['6.35', '9.525']); assert.ok(/^689[45]/.test(find('nl.set_psi', W).value), find('nl.set_psi', W).value); assert.ok(!/\bpsi\b| in\)/.test(vt()), vt()); app.win.WTS_units.setSystem('imperial'); app.flush(20); P(app).api().close(); app.flush(5);
+    // the row panel
+    P(app).api().setSid(T); P(app).api().select ? P(app).api().select([l.toRow]) : P(app).select([l.toRow]); app.flush(5); const R = '#wsb_root '; assert.ok(find('ln_od:' + l.id, R), 'the card of the line'); set(R, 'ln_set:' + l.id, '1200'); assert.strictEqual(last().set_psi, 1200); set(R, 'ln_id:' + l.id, '0'); assert.strictEqual(last().id_in, 0.277); set(R, 'ln_id:' + l.id, '0.25'); assert.strictEqual(last().id_in, 0.25);
+    // the library pane
+    const L = '[data-wsb-ext="lib"] '; P(app).api().setSid(T); act(app, 'libpane', 'line', L); set(L, 'ln_kind', 'chem'); set(L, 'ln_od', '0.25'); set(L, 'ln_id', 'abc'); act(app, 'liblinego', null, L); assert.ok(/ID: give a number above 0/.test(q(app, L + '[data-b="pane"]').textContent)); set(L, 'ln_id', '0.152'); set(L, 'ln_set', '10 MPa'); act(app, 'liblinego', null, L); l = last(); assert.deepStrictEqual([l.od_in, l.id_in], [0.25, 0.152]); assert.ok(Math.abs(l.set_psi - 10000 / 6.89476) < 1e-3, String(l.set_psi)); assert.strictEqual(lines().length, n + 2);
+    // on a string that hangs from 330 ft: where the line starts and that the part above is not counted; injection() asks for its length
+    const H = plain(must(assert, S.op.addLine(I.models({ S, L: app.win.WTS_schem_lib }).IN1, { kind: 'chem', sid: 's100', toRow: 'r103', od_in: 0.25, id_in: 0.152 })).M); P(app).load(H, 't'); app.flush(10); sec();
+    assert.ok(/6,635\.00 ft long, from 330\.00 ft, where Velocity string hangs; the part above is not counted; it ends at 6,965\.00 ft/.test(vt()), vt()); assert.strictEqual(S.linePath(H, H.lines[H.lines.length - 1].id).hung, true); assert.ok(!('hung' in S.linePath(H, H.lines[0].id)), 'a line on the tubing has no such key'); assert.strictEqual(plain(S.injection(H))[0].runWhy, 'hung');
+    // an engine without the flag shows none of the fields
+    S.INJECT = undefined; P(app).api().close(); sec(); assert.ok(!find('nl.od_in', W)); S.INJECT = 1;
   } },
 ];

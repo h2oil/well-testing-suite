@@ -179,10 +179,14 @@
             '<div class="wsb-r-2">' + _cell('Part number', 'f:partNo', o.partNo || '', { note: false }) + _cell('Serial number', 'f:serial', o.serial || '') + '</div>' + _cell('Maker', 'f:maker', o.maker || '', { note: false }) +
             _cell('Group', 'f:grp', o.grp || '', { max: 40, note: 'Rows of one group share a bracket on the drawing.' }), n ? a.fmt.fmt(n, 0, 0) + ' entered' : '');
     }
+    function _lnText(F, v) { if (!_fin(v)) return ''; var t = String(Math.round(F.dv(v, 'lengthSmall') * 1e3) / 1e3); return F.dc() ? t.replace('.', ',') : t; }      // a line: 9.525 mm, not 9.5
     function _lineCard(a, I, l) {
         var S = _S(), F = a.fmt, L = _lib(), lp = S.linePath(I.M, l.id), nm = l.name || L.util.LINE_NAME[l.kind], to = S.find(I.M, l.toRow), r = I.f && I.f.type === 'row' ? I.f.obj : null, h;
-        h = '<div class="wsb-r-l"><b>' + esc(nm) + '</b><p class="wsb-r-n">' + esc((to ? 'Ends at ' + to.obj.name + ' (row ' + (to.i + 1) + ')' : '') + (lp ? ', ' + F.len(lp.len_ft) + ' long' + (lp.feed.length ? ', ' + _pl(F, lp.feed.length, 'row needs a feed-through', 'rows need a feed-through') : '') : '')) + '.</p>';
+        h = '<div class="wsb-r-l"><b>' + esc(nm) + '</b><p class="wsb-r-n">' + esc((to ? 'Ends at ' + to.obj.name + ' (row ' + (to.i + 1) + ')' : '') + (lp ? ', ' + F.len(lp.len_ft) + ' long' + (lp.hung && S.hungText ? ' ' + S.hungText(I.M, lp, F) : '') + (lp.feed.length ? ', ' + _pl(F, lp.feed.length, 'row needs a feed-through', 'rows need a feed-through') : '') : '')) + '.</p>';
         h += '<div class="wsb-r-2">' + _select('Protectors', 'ln_clamp:' + l.id, Object.keys(L.util.CLAMP_NAME).map(function (k) { return [k, L.util.CLAMP_NAME[k]]; }), l.clamp, { aria: 'Protectors of ' + nm }) + _cell('Channels', 'ln_ch:' + l.id, String(l.ch || 1), { max: 3, aria: 'Channels of ' + nm }) + '</div>';
+        // the size of the line and the opening pressure of its injection valve (release 6.1)
+        if (S.INJECT === 1) h += '<div class="wsb-r-2">' + _cell('OD' + _unit(a, 'lengthSmall'), 'ln_od:' + l.id, _lnText(F, l.od_in), { max: 24, aria: 'Outside diameter of ' + nm }) + _cell('ID' + _unit(a, 'lengthSmall'), 'ln_id:' + l.id, _lnText(F, l.id_in), { max: 24, aria: 'Inside diameter of ' + nm }) + '</div>' +
+            (l.kind === 'chem' || _fin(l.set_psi) ? _cell('Injection valve opens at' + _unit(a, 'pressure'), 'ln_set:' + l.id, _ct(F, l.set_psi, 'pressure'), { max: 24, aria: 'Opening pressure of the injection valve of ' + nm }) : '');
         if (r && _isPipe(a, r.kind)) { var j = _fin(r.count) ? r.count : 1, c = l.clamp === 'none' ? 0 : (l.clamp === 'both' ? 2 * j : j); h += '<p class="wsb-r-n">On this run: ' + esc(_pl(F, c, 'protector or clamp', 'protectors and clamps')) + ', one per ' + (l.clamp === 'mid' ? 'joint' : 'coupling') + ' (screening).</p>'; }
         else if (r && lp && lp.feed.indexOf(r.id) !== -1) h += '<p class="wsb-r-n">It passes this row: enter the number of lines under Feed-throughs.</p>';
         return h + '<div class="wsb-btns">' + _btn('Remove the line', 'rowlndel', { v: l.id, aria: 'Remove ' + nm }) + '</div></div>';
@@ -424,11 +428,18 @@
         else patch[fk] = v;
         return _apply(a, t, I, patch, 'the ' + f.label.toLowerCase());
     }
+    var LN_NUM = { ln_od: ['od_in', 'lengthSmall', 'The outside diameter'], ln_id: ['id_in', 'lengthSmall', 'The inside diameter'], ln_set: ['set_psi', 'pressure', 'The opening pressure'] };
     function _commitLine(a, t, k, id, txt) {
         var S = _S(), M = a.M(), l = (M.lines || []).filter(function (x) { return x.id === id; })[0], p = {}, r;
         if (!l) return;
         _clear(t);
         if (k === 'ln_ch') { var n = a.fmt.num(txt); if (!(n >= 1 && n <= 12 && Math.floor(n) === n)) return _bad(a, t, 'Channels: a whole number from 1 to 12.'); if (n === l.ch) return; p.ch = n; }
+        else if (LN_NUM[k]) {
+            var z = LN_NUM[k], q = txt === '' ? { v: null } : _read(a.fmt, txt, z[1], z[2]);
+            if (q.err) return _bad(a, t, q.err);
+            if ((q.v === null && l[z[0]] == null) || (_fin(q.v) && _fin(l[z[0]]) && Math.abs(q.v - l[z[0]]) <= 1e-9) || txt === (z[1] === 'pressure' ? _ct(a.fmt, l[z[0]], z[1]) : _lnText(a.fmt, l[z[0]]))) return;
+            p[z[0]] = q.v;
+        }
         else if (k === 'ln_name') { if (txt === l.name) return; p.name = txt; }
         else p[k === 'ln_clamp' ? 'clamp' : 'side'] = txt;
         r = S.op.updateLine(M, id, p);

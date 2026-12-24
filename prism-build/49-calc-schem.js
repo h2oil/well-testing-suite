@@ -1706,6 +1706,7 @@
         out.valves = x.valves; D.rows.forEach(function (d) { if (x.valves.indexOf(d.id) !== -1) out.low = d.bot; });
         return out;
     }
+    function _bore3(F, v) { return F.fmt(F.dv(v, 'lengthSmall'), 0, 3) + ' ' + F.lab('lengthSmall', 'in'); }      // a wall or a small bore: 1.245 mm, not 1.2
     // the capillary sizes of Chemical Injection (WTS_chemlib), read at call time: [{key, od, id, wall, label}]
     function _caps() { var C = G.WTS_chemlib; return C && Array.isArray(C.capillary) ? C.capillary.filter(function (c) { return c && _fin(c.od) && _fin(c.id) && c.id < c.od; }) : []; }
     // the keys that make the string of the form: its kind and, for an injection string, the mark with the valve setting
@@ -1732,7 +1733,7 @@
         if (!o) return '<p class="wsb-hint">Add the tubing first: a velocity string, coiled tubing or an injection string hangs inside it.</p>';
         lim = o.room.lim; if (!ST.add.bot && _fin(w.bot)) { ST.add.bot = { text: F.cellDepth(w.bot), v: w.bot }; o.bot = w.bot; }
         z = (L.sizes('tubing') || []).filter(function (x) { return lim === null || x.od_in < lim - 1e-6; }).map(function (x) { return x.weights.map(function (q) { var k = x.od_in + '|' + q; return _opt(k, x.name + ', ' + _num(F, q, 'linearMass', 1, 2) + ' ' + F.lab('linearMass', 'lb/ft'), k === o.size); }).join(''); }).join('');
-        if (o.inj) z = _caps().filter(function (c) { return lim === null || c.od < lim - 1e-6; }).map(function (c) { return _opt('cap:' + c.key, F.sizeName(c.od) + ' x ' + F.dia(c.wall) + ', ID ' + F.dia(c.id), 'cap:' + c.key === o.size); }).join('');
+        if (o.inj) z = _caps().filter(function (c) { return lim === null || c.od < lim - 1e-6; }).map(function (c) { return _opt('cap:' + c.key, F.sizeName(c.od) + ' x ' + _bore3(F, c.wall) + ', ID ' + _bore3(F, c.id), 'cap:' + c.key === o.size); }).join('');
         return '<div class="wsb-form" data-wsb-form data-what="inner" data-wsb-key="inner:' + esc(o.what + o.size.replace(/^.*\|.*$|^cap:.*$/, 'list') + o.hang) + '">' +
             _selF('What', 'what', _opt('vel', 'Velocity string (permanent)', !o.job) + _opt('ct', 'Coiled tubing (a job)', o.job) + (_canInject() ? _opt('inj', 'Injection string (small bore)', o.inj) : '')) +
             _selF('Inside', 'host', _hosts(M).map(function (h) { return _opt(h.id, h.name, h.id === o.H.id); }).join('')) +
@@ -2215,7 +2216,8 @@
         M.marks.forEach(function (p) { WD.push([p.md_ft, 'Reference depth', p.name || '', null, '']); });
         if (M.openHole && (typeof S.openHoleShown !== 'function' || S.openHoleShown(M))) WD.push([Math.min(s.deepestShoe || 0, M.openHole.td_ft), 'Open hole', _fin(M.openHole.dia_in) ? F.sizeName(M.openHole.dia_in) : '', M.openHole.td_ft, '']);
         cas.forEach(function (c) { var d = D.byString[c.id]; c.rows.forEach(function (r, i) { if (!_isPipe(r.kind)) WD.push([d.rows[i].top, r.name, 'on ' + c.name, d.rows[i].bot, r.state || '']); }); });
-        M.lines.forEach(function (l) { var p = typeof S.linePath === 'function' ? S.linePath(M, l.id) : null; WD.push([p && _fin(p.top_ft) ? p.top_ft : 0, LK[l.kind] || 'Line', l.name || '', p && _fin(p.end_ft) ? p.end_ft : null, (l.side === 'R' ? 'right side' : 'left side') + ', ' + (l.clamp === 'none' ? 'no protectors' : l.clamp === 'both' ? 'protectors across couplings and at mid-joint' : l.clamp === 'mid' ? 'protectors at mid-joint' : 'protectors across couplings') + (l.ch > 1 ? ', ' + _cnt(l.ch) + ' channels' : '')]); });
+        M.lines.forEach(function (l) { var p = typeof S.linePath === 'function' ? S.linePath(M, l.id) : null; WD.push([p && _fin(p.top_ft) ? p.top_ft : 0, LK[l.kind] || 'Line', l.name || '', p && _fin(p.end_ft) ? p.end_ft : null, (l.side === 'R' ? 'right side' : 'left side') + ', ' + (l.clamp === 'none' ? 'no protectors' : l.clamp === 'both' ? 'protectors across couplings and at mid-joint' : l.clamp === 'mid' ? 'protectors at mid-joint' : 'protectors across couplings') + (l.ch > 1 ? ', ' + _cnt(l.ch) + ' channels' : '') + (typeof S.sizeText === 'function' && S.sizeText(l, F) ? ', ' + S.sizeText(l, F) : '')]); });
+        M.strings.forEach(function (x) { if (x.inject && x.rows.length && typeof S.sizeText === 'function') { var mp = S.mainPipe(x), d = D.byString[x.id]; WD.push([d.top, 'Injection string', x.name, d.bot, S.sizeText({ od_in: mp.od_in, id_in: mp.id_in, set_psi: x.inject.set_psi }, F) || 'size not entered']); } });
         // an inner tool drawn open or closed, or with a label of its own, says so here (its sizes and depths are in the tally)
         M.strings.forEach(function (x) { if (x.role !== 'casing') x.rows.forEach(function (r, i) { if (!_isPipe(r.kind) && (r.state || r.label)) WD.push([D.byString[x.id].rows[i].top, r.name, 'on ' + x.name, D.byString[x.id].rows[i].bot, [r.state, r.label].filter(Boolean).join(', ')]); }); });
         WD.sort(function (a, b) { return a[0] - b[0]; });

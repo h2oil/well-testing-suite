@@ -260,6 +260,15 @@
         if (s) s.rows.forEach(function (r) { var e = L.entry(r.kind); if (e && e.endOfLine && (!k || sel.indexOf(r.id) !== -1)) k = e.endOfLine; });
         return k || 'hyd';
     }
+    // the size of the line and the opening pressure of its injection valve (release 6.1), all optional
+    var LINE_NUM = [['ln_od', 'od_in', 'OD', 'lengthSmall', 'in'], ['ln_id', 'id_in', 'ID', 'lengthSmall', 'in'], ['ln_set', 'set_psi', 'Injection valve opens at', 'pressure', 'psi']];
+    function _lineNums(k) { return _S().INJECT !== 1 ? [] : LINE_NUM.filter(function (z) { return z[1] !== 'set_psi' || k === 'chem'; }); }
+    function _lineNumHtml(a, k) {
+        var F = a.fmt, n = _lineNums(k), f = function (z) { return a.ui.field(z[2] + ' (' + F.lab(z[3], z[4]) + ', optional)', _f(z[0], ''), { k: z[0], maxlength: 24 }); };
+        return !n.length ? '' : '<div class="wsb-l-2">' + f(n[0]) + f(n[1]) + '</div>' + (n[2] ? f(n[2]) : '');
+    }
+    // a typed size or pressure: a bare number is in the display unit
+    function _lineRead(F, z, t) { var q = F.qty(t, z[3]), p = q || z[3] !== 'lengthSmall' ? null : F.parseSize(t), v = q && q.cat === z[3] ? q.v : (p ? p.in : null); return _fin(v) && v > 0 ? v : null; }
     function _lineHtml(a) {
         var M = a.M(), s = _active(a), ui = a.ui, k = _lineKind(a, s), rows = _lineRows(s, k), sel = a.sel(), to = _f('ln_to', ''), h = _head('Add a line or cable');
         var has = {}; (M.lines || []).forEach(function (l) { if (l.kind === k) has[l.toRow] = 1; });
@@ -271,7 +280,7 @@
         }
         h += _sel('Ends at', 'ln_to', rows.map(function (x) { return [x.r.id, 'Row ' + x.n + ': ' + x.r.name + (has[x.r.id] ? ' (has one)' : '')]; }), to) +
             '<div class="wsb-l-2">' + _sel('Side', 'ln_side', [['L', 'Left'], ['R', 'Right']], _f('ln_side', 'L')) + ui.field('Channels', _f('ln_ch', '1'), { k: 'ln_ch', maxlength: 3 }) + '</div>' +
-            _sel('Protectors', 'ln_clamp', Object.keys(CLAMP_NAME).map(function (x) { return [x, CLAMP_NAME[x]]; }), _f('ln_clamp', 'cross')) + _noteHtml('line') +
+            _sel('Protectors', 'ln_clamp', Object.keys(CLAMP_NAME).map(function (x) { return [x, CLAMP_NAME[x]]; }), _f('ln_clamp', 'cross')) + _lineNumHtml(a, k) + _noteHtml('line') +
             '<div class="wsb-btns">' + ui.btn('Add the line', 'liblinego', { pri: true, v: to }) + '</div>';
         return h;
     }
@@ -481,7 +490,7 @@
     }
     function render(a, why) {
         if (why === 'zoom') { _ghost(a); return; }
-        if (why === 'model' || why === 'units') { L0.ask = L0.ask && L0.ask.t === 'edit' ? L0.ask : null; if (why === 'units') { ['p_len', 'p_jt', 's_bot', 's_jt', 't_bot', 'at'].forEach(function (k) { delete L0.f[k]; }); } }
+        if (why === 'model' || why === 'units') { L0.ask = L0.ask && L0.ask.t === 'edit' ? L0.ask : null; if (why === 'units') { ['p_len', 'p_jt', 's_bot', 's_jt', 't_bot', 'at', 'ln_od', 'ln_id', 'ln_set'].forEach(function (k) { delete L0.f[k]; }); } }
         if (why === 'model' || why === 'select') { delete L0.f.t_bot; }
         _paint(a);
     }
@@ -599,9 +608,12 @@
         var S = _S(), s = _active(a), k = _lineKind(a, s), ch = a.fmt.num(_f('ln_ch', '1')), row = s.rows.filter(function (r) { return r.id === to; })[0];
         if (!(ch >= 1 && ch <= 12 && Math.floor(ch) === ch)) return _say(a, 'line', 'Channels: a whole number from 1 to 12.');
         if (!row) return _say(a, 'line', 'Pick the tool the line ends at.');
-        var r = S.op.addLine(a.M(), { kind: k, name: LINE_NAME[k], sid: s.id, toRow: to, side: _f('ln_side', 'L'), clamp: _f('ln_clamp', 'cross'), ch: ch });
+        var spec = { kind: k, name: LINE_NAME[k], sid: s.id, toRow: to, side: _f('ln_side', 'L'), clamp: _f('ln_clamp', 'cross'), ch: ch }, bad = null;
+        _lineNums(k).forEach(function (z) { var t = String(_f(z[0], '')).trim(), v = t === '' ? null : _lineRead(a.fmt, z, t); if (t !== '' && v === null && !bad) bad = z; if (v !== null) spec[z[1]] = v; });
+        if (bad) return _say(a, 'line', bad[2] + ': give a number above 0, in ' + a.fmt.lab(bad[3], bad[4]) + ' or with its unit.');
+        var r = S.op.addLine(a.M(), spec);
         if (!r.ok) return _say(a, 'line', r.error.text);
-        L0.note = null; L0.pane = '';
+        L0.note = null; L0.pane = ''; LINE_NUM.forEach(function (z) { delete L0.f[z[0]]; });
         return a.commit(r, 'Add ' + LINE_NAME[k] + ' to ' + row.name);
     }
     function _tpl(a, id, sure) {
@@ -752,7 +764,7 @@
             if (!k || k === 'libq') return;
             if (k === 'libfile') { _file(t, a); return; }
             L0.f[k] = String(t.value == null ? '' : t.value);
-            if (t.tagName === 'SELECT') { if (k === 'p_kind') { delete L0.f.p_size; delete L0.f.p_jt; } if (k === 's_kind') delete L0.f.s_size; if (k === 'ln_kind') delete L0.f.ln_to; _paint(a, ['pane']); }
+            if (t.tagName === 'SELECT') { if (k === 'p_kind') { delete L0.f.p_size; delete L0.f.p_jt; } if (k === 's_kind') delete L0.f.s_size; if (k === 'ln_kind') { delete L0.f.ln_to; LINE_NUM.forEach(function (z) { delete L0.f[z[0]]; }); } _paint(a, ['pane']); }
             else { if (k === 't_bot') L0.cache.pane = null; _paint(a, ['pane'], k !== 't_bot'); }
         });
         root.addEventListener('keydown', function (ev) {
