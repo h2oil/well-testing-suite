@@ -1,0 +1,364 @@
+// Fault-fix release, lane H: a value typed with its unit ("150 bar" in a psig field) and the exact value in both unit systems.
+// 6.1.1: a number field dropped the letters, so "150 bar" was stored as 150 psig without a word; a Metric value looked at in Imperial was
+// stored as the rounded number (15000 kPa(g) = 2175.56521184 psig came back as 2175.6 = 15000.2 kPa(g)).
+// Known answers are worked out by hand from 1 psi = 6.89476 kPa (the factor of the unit layer; bar = 100 kPa), 14.696 psi atmosphere, °F = °C·1.8 + 32,
+// 1 scf = 0.0283168 Sm³, 1 bbl = 0.158987 m³, 1 ft = 0.3048 m.
+//   UT1  the reader: units × quantities            UT2  every own unit name of the unit layer is read back as itself, in both systems
+//   UT3  refused in words (M / MM / k, another quantity, gauge on a difference, digit groups that do not fit)
+//   UT4  "150 bar" key by key: nothing of it stays in the field before Enter, then the same stored record, result and report as 2175.56521184 typed
+//   UT5  Esc, and Enter without a change, write nothing      UT6  gauge / absolute with the page's own atmosphere, and it is said
+//   UT7  Metric page: psi typed; a °C difference has no 32   UT8  gas: basis named; Nm³; the 15 °C basis
+//   UT9  decimal comma on / off                              UT10 range check in the typed unit
+//   UT11 fractions and 64ths                                 UT12 a browser that lets letters in: the last good value comes back, in words
+//   UT13 fields without a unit tag: fixed units (PRiSM, Flare, Heater, Pump Sizing, Separator Handling), number only elsewhere
+//   UT14 exact value: Metric → Imperial → Metric, reload, project record, calculation   UT15 the wheel scrolls the page
+//   UT16 paste                                               UT17 leaving with the mouse; a text that cannot be read holds the click
+//   UT18 text and list fields, typed digits, 1.5e3: as before; the last unit is remembered on this device
+'use strict';
+
+const WP = 'V62FH';
+const near = (assert, a, b, m, rel) => assert.ok(Math.abs(a - b) <= (rel || 1e-9) * Math.max(1e-9, Math.abs(b)), (m || '') + ': ' + a + ' against ' + b);
+const box = (app) => app.find('.wts-ue');
+const boxIn = (app) => app.find('.wts-ue input');
+const boxText = (app) => { const r = app.find('.wts-ue-r'); return r ? r.textContent : ''; };
+// keys as a browser sends them: beforeinput, and only when it is not stopped the character and 'input'
+function type(app, el, text) {
+  const doc = app.document, W = app.win;
+  if (doc.activeElement !== el) el.focus();
+  for (const ch of String(text)) {
+    const t = doc.activeElement && doc.activeElement.localName === 'input' ? doc.activeElement : el;
+    const ev = new W.InputEvent('beforeinput', { bubbles: true, cancelable: true }); ev.inputType = 'insertText'; ev.data = ch;
+    t.dispatchEvent(ev);
+    if (!ev.defaultPrevented) { t.value = String(t.value) + ch; t.dispatchEvent(new W.InputEvent('input', { bubbles: true })); }
+  }
+}
+function paste(app, el, text) {
+  const W = app.win, ev = new W.InputEvent('beforeinput', { bubbles: true, cancelable: true }); ev.inputType = 'insertFromPaste'; ev.data = text;
+  el.dispatchEvent(ev);
+  return ev.defaultPrevented;
+}
+const clear = (app, el) => { const W = app.win, ev = new W.InputEvent('beforeinput', { bubbles: true, cancelable: true }); ev.inputType = 'deleteContentBackward'; ev.data = null; el.focus(); el.dispatchEvent(ev); el.value = ''; el.dispatchEvent(new W.InputEvent('input', { bubbles: true })); };
+const canon = (app, id) => app.win.WTS_units.readInput(id);
+const metric = (app, on) => { app.win.WTS_units.setSystem(on ? 'metric' : 'imperial'); app.flush(500); };
+const rec = (app, key) => JSON.parse(app.storage.getItem(key) || '{}');
+const page = (app, route) => { app.win.WTS_pageAutosave.flush(); return rec(app, 'wts_page_' + route).f || {}; };
+const open = (app, route) => { app.flush(5); app.hook.nav(route); app.flush(500); };
+
+module.exports = [
+  {
+    name: 'UT1 the reader: pressures, temperatures, lengths, rates and volumes in the units of the field',
+    wp: WP,
+    run(app, assert) {
+      const P = app.win.WTS_units.parseEntry;
+      const T = [
+        ['pressureG', '150 bar', 15000 / 6.89476], ['pressureG', '150bar', 15000 / 6.89476], ['pressureG', '150 BAR(G)', 15000 / 6.89476], ['pressureG', '150 barg', 15000 / 6.89476],
+        ['pressureG', '15 MPa', 15000 / 6.89476], ['pressureG', '15000 kPa', 15000 / 6.89476], ['pressureG', '100 kg/cm2', 9806.65 / 6.89476], ['pressureG', '2000 psi', 2000], ['pressureG', '2000 psig', 2000], ['pressureG', '2000#', NaN],
+        ['pressureG', '10 bara', 1000 / 6.89476 - 14.696], ['pressureG', '2014.696 psia', 2000], ['pressureA', '100 psig', 114.696], ['pressureA', '10 bar', 1000 / 6.89476], ['pressureA', '10 barg', 1000 / 6.89476 + 14.696],
+        ['pressure', '5 bar', 500 / 6.89476], ['pressureSmall', '100 mbar', 100 / 2.49089, 2e-3],
+        ['temperature', '60 °C', 140], ['temperature', '60C', 140], ['temperature', '60 deg C', 140], ['temperature', '333.15 K', 140], ['temperature', '140F', 140], ['temperature', '-40 C', -40],
+        ['length', '3000 m', 3000 / 0.3048], ['length', '9842.5 ft', 9842.5], ['length', '30 cm', 0.3 / 0.3048], ['lengthSmall', '100 mm', 100 / 25.4], ['lengthSmall', '9 5/8 in', 9.625], ['lengthSmall', '9-5/8"', 9.625], ['lengthSmall', '7/8', 0.875],
+        ['liquidRate', '100 m3/d', 100 / 0.158987], ['liquidRate', '100 m³/d', 100 / 0.158987], ['liquidRate', '5 m3/h', 120 / 0.158987], ['liquidRate', '100 STB/D', 100], ['liquidRate', '2 bpm', 2880], ['liquidRate', '10 gpm', 14400 / 42],
+        ['volume', '10 m3', 10 / 0.158987], ['volume', '420 gal', 10], ['viscosity', '1.5 mPa.s', 1.5], ['gor', '100 m3/m3', 100 * 0.158987 / 0.0283168, 2e-4], ['densityLiquid', '1.2 SG', 1.2 * 0.999016 / 0.119826, 1e-5],
+        ['gasRate', '283 10³ Sm³/d', 283 / 28.3168], ['gasRate', '283 e3m3/d', 283 / 28.3168], ['gasRate', '10 MMscf/d', 10], ['gasRate', '5000 mscfd', 5], ['gasRateSmall', '5 MMscfd', 5000], ['gasRateSmall', '283168 m3/d', 10000],
+        ['time', '90 min', 1.5], ['time', '2 d', 48], ['windSpeed', '10 m/s', 10 / 0.44704, 1e-5],
+      ];
+      T.forEach(([cat, text, want, tol]) => {
+        const r = P(cat, text);
+        if (isNaN(want)) { assert.ok(r.error, text + ' is refused'); return; }
+        assert.ok(!r.error, cat + ' "' + text + '": ' + r.error);
+        near(assert, r.value, want, cat + ' "' + text + '"', tol || 1e-6);
+      });
+      // the bare number is the field's own unit
+      assert.strictEqual(P('pressureG', '1500').value, 1500);
+      // "150" / "150 b" on the way to "150 bar" is not an error yet
+      assert.ok(P('pressureG', '150 b').partial, '"150 b" is a beginning');
+      assert.deepStrictEqual(Array.from(app.win.WTS_units.entryUnits('pressureG'), (x) => x.unit), ['psig', 'bar(g)', 'kPa(g)', 'MPa(g)', 'kg/cm²(g)', 'psia', 'bar(a)', 'kPa(a)']);
+      assert.strictEqual(app.win.WTS_units.entryUnits('sg').length, 0, 'no unit list for a specific gravity');
+    },
+  },
+  {
+    name: 'UT2 every unit name the layer itself writes (92 quantities, both systems) is read as itself: 7 of it gives 7 · factor',
+    wp: WP,
+    run(app, assert) {
+      const U = app.win.WTS_units, bad = []; let n = 0;
+      [['imperial', false], ['metric', false], ['metric', true]].forEach(([sys, c15]) => {
+        if (c15) U.gasBasis.set('15C');
+        for (const cat of Object.keys(U.CATEGORIES)) {
+          const lab = U.CATEGORIES[cat][sys].label; if (!lab) continue;
+          for (const text of ['7 ' + lab, '7' + lab, '7 ' + lab.toUpperCase().replace('MSCF', 'MSCF')]) {
+            if (/^7 (MPA·S|MMBTU|MJ|KJ)/.test(text) && text !== '7 ' + lab) continue;   // upper case would change M/m there; the exact spelling is tested
+            const r = U.parseEntry(cat, text), want = U.convertCategory(7, cat, sys, 'imperial'); n++;
+            if (r.error || !(Math.abs(r.value - want) <= 1e-9 * Math.max(1e-12, Math.abs(want)))) bad.push(cat + ' "' + text + '" → ' + (r.error || r.value) + ' want ' + want);
+          }
+        }
+        if (c15) U.gasBasis.set('scf');
+      });
+      assert.ok(n > 500, n + ' names read');
+      assert.deepStrictEqual(bad, []);
+    },
+  },
+  {
+    name: 'UT3 what cannot be read is refused in words: M / MM / k with the two readings, another quantity, (a) on a difference, digit groups, two numbers',
+    wp: WP,
+    run(app, assert) {
+      const P = app.win.WTS_units.parseEntry;
+      const no = (cat, text, re) => { const r = P(cat, text); assert.ok(r.error && r.value === undefined, cat + ' "' + text + '" must be refused, got ' + JSON.stringify(r)); assert.ok(!re || re.test(r.error), text + ': ' + r.error); return r; };
+      [['gasRate', '5 M', ['MSCFD', 'MMSCFD']], ['gasRate', '5 k'], ['gasRate', '5 Mm3/d'], ['gasRate', '5 kscm/d'], ['gasRateSmall', '5 MM']].forEach(([c, t, want]) => {
+        const r = no(c, t); assert.strictEqual(r.choices.length, 2, t + ': two readings'); if (want) assert.deepStrictEqual(Array.from(r.choices, (x) => x.unit), want);
+      });
+      no('pressure', '5 barg', /difference/); no('pressure', '5 psia', /difference/);
+      no('pressureG', '60 °C'); no('temperature', '5 bar'); no('length', '5 bbl'); no('pressureG', 'abc'); no('pressureG', '150 xyz', /xyz/); no('pressureG', ''); no('pressureG', 'bar');
+      no('pressureG', '1.500,5 bar'); no('pressureG', '1.500,5'); no('pressureG', '12 13 14'); no('pressureG', '12 13 bar'); no('pressureG', '1,5 bar', /does not fit the number format/);
+      assert.ok(!P('pressureG', '1,500.5 psi').error, 'groups that fit are read'); assert.strictEqual(P('pressureG', '1,500.5 psi').value, 1500.5);
+    },
+  },
+  {
+    name: 'UT4 "150 bar" typed in Upstream Pressure (psig): the field keeps 1500-type value until Enter, then 2,175.57 shown and 2175.56521184 stored; result, record and report as if that psig value had been typed',
+    wp: WP,
+    run(app, assert) {
+      const read = (a) => { const w = a.win, m = w.collectPageReport ? w.collectPageReport(a.el('pgBody')) : null; return JSON.stringify(m); };
+      open(app, 'choke');
+      const el = app.el('c_P1'), was = String(el.value);
+      clear(app, el); type(app, el, '150 bar');
+      assert.ok(box(app), 'the box opened'); assert.strictEqual(app.document.activeElement, boxIn(app)); assert.strictEqual(boxIn(app).value, '150 bar');
+      assert.strictEqual(String(el.value), was, 'the field holds the value from before the edit while the box is open');
+      assert.ok(/^= 2,175\.57 psig/.test(boxText(app)), boxText(app)); assert.ok(/read as bar\(g\)/.test(boxText(app)), boxText(app));
+      app.flush(500);
+      assert.strictEqual(String(page(app, 'choke').c_P1), was, 'nothing of it is saved before Enter');
+      app.key(boxIn(app), 'Enter');
+      assert.ok(!box(app), 'the box closed'); assert.strictEqual(app.document.activeElement, el, 'the focus is back in the field');
+      assert.strictEqual(String(el.value), '2175.57'); near(assert, canon(app, 'c_P1'), 15000 / 6.89476, 'canonical', 1e-11);
+      assert.strictEqual(el.getAttribute('title'), 'entered as 150 bar(g)');
+      app.flush(500); assert.strictEqual(page(app, 'choke').c_P1, '2175.56521184', 'autosave holds all digits');
+      app.click(app.find('[onclick*="calcChoke("]')); app.flush(500);
+      const r1 = app.el('c_res').textContent, legacy = JSON.stringify(rec(app, 'wts_choke'));
+      app.input('c_P1', '2175.56521184'); assert.strictEqual(el.getAttribute('title'), null, 'the note goes with a new number');
+      app.click(app.find('[onclick*="calcChoke("]')); app.flush(500);
+      assert.strictEqual(app.el('c_res').textContent, r1, 'same results'); assert.ok(r1.length > 100);
+      assert.strictEqual(JSON.stringify(rec(app, 'wts_choke')), legacy, 'same stored record'); assert.strictEqual(page(app, 'choke').c_P1, '2175.56521184');
+      assert.ok(read(app)); assert.strictEqual(app.findAll('.wts-ue').length, 0);
+    },
+  },
+  {
+    name: 'UT5 Esc brings back the value from before the edit ("60 °C" must not leave 60); openEntry shows the present value in a unit and Enter without a change writes nothing',
+    wp: WP,
+    run(app, assert) {
+      open(app, 'choke');
+      const el = app.el('c_P1'), was = String(el.value), U = app.win.WTS_units; let n = 0;
+      clear(app, el); type(app, el, '60 b'); assert.ok(box(app));
+      app.key(boxIn(app), 'Escape');
+      assert.ok(!box(app)); assert.strictEqual(String(el.value), was); assert.strictEqual(app.document.activeElement, el);
+      ['input', 'change'].forEach((t) => el.addEventListener(t, () => { n++; }));
+      assert.strictEqual(U.openEntry(el), true); assert.ok(/psig|bar/.test(boxIn(app).value), boxIn(app).value);
+      Array.from(app.findAll('.wts-ue-u button')).find((b) => b.textContent === 'kPa(g)').click();
+      assert.ok(/kPa\(g\)$/.test(boxIn(app).value), 'the present value in the unit clicked: ' + boxIn(app).value);
+      app.key(boxIn(app), 'Enter');
+      assert.strictEqual(n, 0, 'no event, nothing written'); assert.strictEqual(String(el.value), was); near(assert, canon(app, 'c_P1'), +was, 'exact');
+      // the same with another number is written
+      U.openEntry(el); boxIn(app).value = '104 bar'; boxIn(app).dispatchEvent(new app.win.InputEvent('input', { bubbles: true })); app.key(boxIn(app), 'Enter');
+      near(assert, canon(app, 'c_P1'), 10400 / 6.89476, '104 bar', 1e-11); assert.ok(n >= 2, 'input and change');
+    },
+  },
+  {
+    name: 'UT6 gauge and absolute: the page\'s own atmosphere is used and named, else the site setting, else 14.696 psia',
+    wp: WP,
+    run(app, assert) {
+      open(app, 'choke');
+      const enter = (id, t) => { app.win.WTS_units.openEntry(app.el(id), t); const s = boxText(app); app.key(boxIn(app), 'Enter'); return s; };
+      let s = enter('c_P1', '10 bara'); near(assert, canon(app, 'c_P1'), 1000 / 6.89476 - 14.696, 'standard', 1e-9); assert.ok(/14\.696 psi atmosphere/.test(s), s);
+      app.input('c_patm', '12.2');
+      s = enter('c_P1', '10 bara'); near(assert, canon(app, 'c_P1'), 1000 / 6.89476 - 12.2, 'atmosphere of the page', 1e-9); assert.ok(/12\.2 psi atmosphere \(this page\)/.test(s), s);
+      s = enter('c_P1', '100 psig'); assert.strictEqual(canon(app, 'c_P1'), 100); assert.ok(!/atmosphere/.test(s), 'no atmosphere in it: ' + s);
+      // a page without its own field: the site setting
+      app.win.WTS_baseConditions.patm.set(13.1); open(app, 'flowline');
+      const id = app.find('#pgBody input[data-wts-unit-cat="pressureG"]').id; assert.ok(id);
+      s = enter(id, '10 bara'); near(assert, canon(app, id), 1000 / 6.89476 - 13.1, 'site atmosphere', 1e-9); assert.ok(/site setting/.test(s), s);
+      app.win.WTS_baseConditions.patm.set(null);
+    },
+  },
+  {
+    name: 'UT7 Metric page: psig typed into a kPa(g) field stores exactly that psig; a temperature difference in °C is ·1.8 without 32',
+    wp: WP,
+    run(app, assert) {
+      open(app, 'choke'); metric(app, true);
+      const U = app.win.WTS_units, el = app.el('c_P1');
+      clear(app, el); type(app, el, '2000 psi'); app.key(boxIn(app), 'Enter');
+      assert.strictEqual(canon(app, 'c_P1'), 2000); assert.strictEqual(String(el.value), String(Math.round(2000 * 6.89476 * 10) / 10));
+      metric(app, false); assert.strictEqual(String(el.value), '2000'); assert.strictEqual(canon(app, 'c_P1'), 2000);
+      assert.strictEqual(U.parseEntry('tempDelta', '10 °C').value, 18); assert.strictEqual(U.parseEntry('tempDiff', '10 K').value, 18); assert.strictEqual(U.parseEntry('temperature', '10 °C').value, 50);
+    },
+  },
+  {
+    name: 'UT8 gas: the box names the standard conditions; Nm³ is at 0 °C; with the 15 °C basis an Sm³ is the 15 °C one',
+    wp: WP,
+    run(app, assert) {
+      const U = app.win.WTS_units, P = U.parseEntry;
+      const a = P('gasRateSmall', '1000 Sm3/d'); near(assert, a.value, 1000 / 28.3168, 'Sm³ on the scf basis', 1e-6); assert.ok(/same standard conditions as the scf/.test(a.basisNote), a.basisNote);
+      const n = P('gasRateSmall', '1000 Nm3/d'); assert.ok(/0 °C/.test(n.basisNote), n.basisNote);
+      near(assert, n.value, 1000 / 28.316846592 * (288.7055556 / 273.15) * (101.325 / 101.3253529), 'Nm³ at 0 °C → scf at 60 °F', 1e-4);
+      U.gasBasis.set('15C');
+      const b = P('gasRateSmall', '1000 Sm3/d'); assert.ok(/15 °C/.test(b.basisNote), b.basisNote); near(assert, b.value / a.value, 288.7055556 / 288.15, '15 °C basis', 2e-4);
+      near(assert, P('gasRateSmall', '1000 Nm3/d').value, n.value, 'Nm³ does not move with it', 1e-9);
+      U.gasBasis.set('scf');
+      assert.ok(!P('liquidRate', '100 m3/d').basisNote, 'no gas note on a liquid');
+    },
+  },
+  {
+    name: 'UT9 decimal comma: read by the setting of the app, in the box and with a unit',
+    wp: WP,
+    run(app, assert) {
+      const P = app.win.WTS_units.parseEntry, dc = app.win.WTS_a11y;
+      assert.ok(P('pressureG', '1,5 bar').error, 'comma off: refused, not 15');
+      assert.ok(dc && typeof dc.decimalComma === 'function', 'the setting exists');
+      dc.decimalComma(true); app.flush(20);
+      near(assert, P('pressureG', '1,5 bar').value, 150 / 6.89476, '1,5 bar', 1e-9); near(assert, P('pressureG', '1.500,5 psi').value, 1500.5, '1.500,5');
+      dc.decimalComma(false); app.flush(20);
+      near(assert, P('pressureG', '1.5 bar').value, 150 / 6.89476, '1.5 bar', 1e-9);
+    },
+  },
+  {
+    name: 'UT10 the range of a field is checked in its own unit and said in the unit typed; the box stays open',
+    wp: WP,
+    run(app, assert) {
+      open(app, 'choke');
+      const el = app.el('c_P1'); el.setAttribute('min', '0'); el.setAttribute('max', '1000'); const was = String(el.value);
+      app.win.WTS_units.openEntry(el, '100 bar');
+      assert.ok(/takes 68\.9476 bar\(g\) or less/.test(boxText(app)), boxText(app));
+      app.key(boxIn(app), 'Enter'); assert.ok(box(app), 'still open'); assert.strictEqual(String(el.value), was);
+      boxIn(app).value = '60 bar'; boxIn(app).dispatchEvent(new app.win.InputEvent('input', { bubbles: true })); app.key(boxIn(app), 'Enter');
+      assert.ok(!box(app)); near(assert, canon(app, 'c_P1'), 6000 / 6.89476, '60 bar', 1e-11);
+    },
+  },
+  {
+    name: 'UT11 fractions: 9 5/8 in a diameter; 42/64 and 0.5 in in a field of 64ths',
+    wp: WP,
+    run(app, assert) {
+      const U = app.win.WTS_units, P = U.parseEntry;
+      assert.strictEqual(P('lengthSmall', '9 5/8').value, 9.625); assert.strictEqual(P('lengthSmall', '13 3/8"').value, 13.375);
+      assert.ok(P('lengthSmall', '1 5/0').error); assert.ok(P('pressureG', '1/2 bar').error || Math.abs(P('pressureG', '1/2 bar').value - 50 / 6.89476) < 1e-9);
+      app.flush(5);
+      const id = app.document.createElement('div'); id.className = 'fg-item'; id.innerHTML = '<label>Choke Size (64ths)</label><input type="number" id="zz64" value="20">'; app.hook.page() || app.hook.nav('home'); app.el('pgBody').appendChild(id);
+      U.openEntry(app.el('zz64'), '42/64 in'); assert.ok(/^= 42\/64 in/.test(boxText(app)), boxText(app)); app.key(boxIn(app), 'Enter'); assert.strictEqual(String(app.el('zz64').value), '42');
+      U.openEntry(app.el('zz64'), '0.5 in'); app.key(boxIn(app), 'Enter'); assert.strictEqual(String(app.el('zz64').value), '32');
+    },
+  },
+  {
+    name: 'UT12 a browser that lets letters into the field (it then reports "bad input"): the last good value comes back with a note, and nothing is stored',
+    wp: WP,
+    run(app, assert) {
+      open(app, 'choke');
+      const el = app.el('c_P1'), was = String(el.value), W = app.win;
+      el.focus();
+      const ev = new W.InputEvent('beforeinput', { bubbles: true, cancelable: true }); ev.inputType = 'insertText'; ev.data = '1'; el.dispatchEvent(ev);   // the edit starts
+      el.value = ''; Object.defineProperty(el, 'validity', { configurable: true, value: { badInput: true } });
+      el.dispatchEvent(new W.InputEvent('input', { bubbles: true })); app.change(el);
+      assert.strictEqual(String(el.value), was, 'the last good value'); assert.ok(/could not be read/.test(app.find('.wts-ue').textContent), app.find('.wts-ue').textContent);
+      delete el.validity; app.flush(500); assert.strictEqual(canon(app, 'c_P1'), +was);
+      app.fire(app.document.body, 'mousedown'); assert.ok(!app.find('.wts-ue'), 'the note goes with the next click');
+    },
+  },
+  {
+    name: 'UT13 fields without a unit tag: PRiSM, Flare, Heater, Pump Sizing and Separator Handling convert to their fixed unit; others take the number only and say in which unit',
+    wp: WP,
+    run(app, assert) {
+      const U = app.win.WTS_units;
+      const set = (id, t) => { const e = app.el(id); assert.ok(e, id); assert.ok(U.openEntry(e, t), id + ' opens'); const s = boxText(app); app.key(boxIn(app), 'Enter'); if (box(app)) { app.key(boxIn(app), 'Escape'); return { s }; } return { v: +app.el(id).value, s }; };
+      open(app, 'flare'); near(assert, set('fl_flow', '283.168 e3m3/d').v, 10, 'Flare gas rate, MMSCFD', 1e-5); near(assert, set('fl_W', '20 mph').v, 8.9408, 'wind m/s', 1e-5); near(assert, set('fl_H', '100 ft').v, 30.48, 'flare height m', 1e-6); near(assert, set('fl_Ta', '100 F').v, 37.77778, 'ambient °C', 1e-5);
+      open(app, 'heater'); near(assert, set('ih_ti', '50 F').v, 10, 'heater inlet °C', 1e-6);
+      open(app, 'pumpsz'); near(assert, set('ps_hs', '10 ft').v, 3.048, 'pump suction head m', 1e-6);
+      open(app, 'sephand'); near(assert, set('sh_t', '140 F').v, 60, 'separator °C', 1e-6);
+      app.openPRiSM(); app.flush(500); app.gotoTab(2); app.flush(500);
+      const pi = app.el('prism_well_pi'); if (pi) near(assert, set('prism_well_pi', '300 bara').v, 30000 / 6.89476, 'PRiSM pi psia', 1e-6);
+      const h = app.el('prism_well_h'); if (h) near(assert, set('prism_well_h', '10 m').v, 32.80840, 'PRiSM h ft', 1e-6);
+      assert.ok(pi && h, 'the PRiSM well fields are there');
+      // no known unit: the number only, the label says which
+      open(app, 'chem'); const q = app.el('ch_q'); q.removeAttribute('data-wts-unit-cat'); const was = String(q.value), r = set('ch_q', '100 m3/d');
+      assert.ok(/^Type the number only: this field is in BPD\.$/.test(r.s), r.s); assert.strictEqual(String(q.value), was);
+      assert.strictEqual(set('ch_q', '100 BPD').v, 100, 'its own unit after the number is fine');
+    },
+  },
+  {
+    name: 'UT14 the exact value stays in both unit systems: 15000 kPa(g) looked at in Imperial is still 15000 kPa(g); saved, reloaded and calculated with all digits',
+    wp: WP,
+    run(app, assert) {
+      open(app, 'choke'); metric(app, true); app.input('c_P1', '15000'); app.flush(500);
+      const want = 15000 / 6.89476;
+      near(assert, canon(app, 'c_P1'), want, 'stored', 1e-11);
+      metric(app, false);
+      assert.strictEqual(String(app.el('c_P1').value), '2175.6', 'shown in Imperial'); near(assert, canon(app, 'c_P1'), want, 'still exact in Imperial', 1e-11);
+      near(assert, +page(app, 'choke').c_P1, want, 'autosave', 1e-11);
+      metric(app, true); assert.strictEqual(String(app.el('c_P1').value), '15000', 'back in Metric (6.1.1: 15000.2)');
+      metric(app, false);
+      for (let i = 0; i < 6; i++) metric(app, i % 2 === 0);
+      near(assert, canon(app, 'c_P1'), want, 'after six more switches', 1e-11);
+      // reload in Imperial, then Metric
+      app.flush(500); const b = app.reload(); open(b, 'choke');
+      assert.strictEqual(String(b.el('c_P1').value), '2175.565'); near(assert, canon(b, 'c_P1'), want, 'after a reload', 1e-11);
+      metric(b, true); assert.strictEqual(String(b.el('c_P1').value), '15000');
+      // typed over: the exact value of before is gone
+      metric(b, false); b.input('c_P1', '2175.57'); near(assert, canon(b, 'c_P1'), 2175.57, 'typed 2175.57 is 2175.57', 1e-12); assert.strictEqual(canon(b, 'c_P1') === want, false);
+      // a value typed in Imperial has no second value: exactly as before
+      b.input('c_P1', '1500'); b.flush(500); assert.strictEqual(page(b, 'choke').c_P1, '1500');
+    },
+  },
+  {
+    name: 'UT15 the wheel over a focused number field leaves the number alone and scrolls the page; Ctrl + wheel (zoom) is not touched; an unfocused field has no listener',
+    wp: WP,
+    run(app, assert) {
+      open(app, 'choke');
+      const el = app.el('c_P1'), was = String(el.value), W = app.win, doc = app.document;
+      const wheel = (o) => { const ev = new W.WheelEvent('wheel', Object.assign({ bubbles: true, cancelable: true, deltaY: 120 }, o)); el.dispatchEvent(ev); return ev; };
+      assert.strictEqual(wheel().defaultPrevented, false, 'not focused: the browser scrolls by itself');
+      const root = doc.scrollingElement || doc.documentElement, sc = { top: 0 };
+      Object.defineProperty(root, 'scrollHeight', { configurable: true, value: 3000 }); Object.defineProperty(root, 'clientHeight', { configurable: true, value: 800 });
+      Object.defineProperty(root, 'scrollTop', { configurable: true, get: () => sc.top, set: (v) => { sc.top = v; } });
+      el.focus();
+      const ev = wheel(); assert.strictEqual(ev.defaultPrevented, true, 'the number must not step'); assert.strictEqual(String(el.value), was);
+      if (doc.documentElement === root || doc.scrollingElement === root) assert.strictEqual(sc.top, 120, 'the page moved by the turn');
+      wheel({ deltaY: 3, deltaMode: 1 }); assert.strictEqual(sc.top, 216, 'three lines more');
+      assert.strictEqual(wheel({ ctrlKey: true }).defaultPrevented, false, 'zoom stays with the browser');
+      el.blur(); assert.strictEqual(wheel().defaultPrevented, false, 'listener gone with the focus');
+    },
+  },
+  {
+    name: 'UT16 paste: "150 bar", a value with tabs, groups that do not fit; a plain number goes in as ever',
+    wp: WP,
+    run(app, assert) {
+      open(app, 'choke');
+      const el = app.el('c_P1'), was = String(el.value); el.focus();
+      assert.strictEqual(paste(app, el, '1500.5'), false, 'a plain number is left to the browser'); assert.ok(!box(app));
+      assert.strictEqual(paste(app, el, ' 150 bar\n'), true); assert.strictEqual(boxIn(app).value, '150 bar'); app.key(boxIn(app), 'Enter'); near(assert, canon(app, 'c_P1'), 15000 / 6.89476, 'pasted', 1e-11);
+      app.input('c_P1', was);
+      ['12\t13\n14\t15', '1.500,5'].forEach((t) => { el.focus(); assert.strictEqual(paste(app, el, t), true, JSON.stringify(t)); assert.ok(app.find('.wts-ue-r').classList.contains('bad'), boxText(app)); app.key(boxIn(app), 'Escape'); assert.strictEqual(String(el.value), was, JSON.stringify(t) + ' stores nothing'); });
+    },
+  },
+  {
+    name: 'UT17 a click elsewhere sets the value before it acts (Calculate uses it); a text that cannot be read keeps the box and that click does nothing; another page closes the box',
+    wp: WP,
+    run(app, assert) {
+      open(app, 'choke');
+      const el = app.el('c_P1'), btn = app.find('[onclick*="calcChoke("]'), W = app.win, was = String(el.value);
+      const press = (t) => { const down = new W.MouseEvent('mousedown', { bubbles: true, cancelable: true }); t.dispatchEvent(down); const c = new W.MouseEvent('click', { bubbles: true, cancelable: true }); t.dispatchEvent(c); app.flush(50); return { down, c }; };
+      W.WTS_units.openEntry(el, '150 zz'); const r = press(btn);
+      assert.ok(box(app), 'the box stays'); assert.ok(r.c.defaultPrevented && r.down.defaultPrevented, 'the click is held'); assert.strictEqual(app.el('c_res').textContent.trim(), ''); assert.strictEqual(String(el.value), was);
+      boxIn(app).value = '150 bar'; boxIn(app).dispatchEvent(new W.InputEvent('input', { bubbles: true }));
+      press(btn);
+      assert.ok(!box(app)); near(assert, canon(app, 'c_P1'), 15000 / 6.89476, 'set by the click', 1e-11);
+      app.click(btn); app.flush(50); assert.ok(app.el('c_res').textContent.length > 100); near(assert, +rec(app, 'wts_choke').c_P1, 15000 / 6.89476, 'calculated with it', 1e-11);
+      W.WTS_units.openEntry(el, '99 bar'); app.hook.nav('aga3'); app.flush(50); assert.ok(!box(app), 'closed with its page');
+    },
+  },
+  {
+    name: 'UT18 digits, sign, point, comma and 1.5e3 are typed as ever; text and list fields are not touched; the last unit per quantity is remembered on this device only',
+    wp: WP,
+    run(app, assert) {
+      open(app, 'choke');
+      const el = app.el('c_P1'); clear(app, el); type(app, el, '-1.5e3'); assert.ok(!box(app)); assert.strictEqual(String(el.value), '-1.5e3'); app.change(el);
+      const txt = app.document.createElement('input'); txt.type = 'text'; app.el('pgBody').appendChild(txt); type(app, txt, '10 bar, 20'); assert.ok(!box(app)); assert.strictEqual(txt.value, '10 bar, 20');
+      app.win.WTS_units.openEntry(el, '100 bar'); app.key(boxIn(app), 'Enter');
+      assert.deepStrictEqual(JSON.parse(app.storage.getItem('wtspref_entry_unit')), { pressureG: 'bar(g)' });
+      app.win.WTS_units.openEntry(el); assert.strictEqual(boxIn(app).value, '100 bar(g)', 'opens in the last unit'); app.key(boxIn(app), 'Escape');
+      const file = app.win.WTS_project && app.win.WTS_project.collect ? JSON.stringify(app.win.WTS_project.collect()) : ''; assert.ok(!/wtspref_entry_unit/.test(file), 'not in a project');
+    },
+  },
+];

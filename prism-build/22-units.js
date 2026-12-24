@@ -43,6 +43,9 @@
 //     .applyManifest(routeName)               — tag fields for a route
 //     .applyAllManifests()                    — tag every known field
 //     .renderToggle(container)                — paint the toggle
+//     .entryUnits(category)                   — [{unit, own}] units a value may be typed in
+//     .parseEntry(category, text, opts)       — '150 bar' → {value, unit, basisNote} | {error}
+//     .openEntry(element, text)               — the entry box on a number field
 //     .CATEGORIES                             — read-only reference
 //     .MANIFEST                               — read-only reference
 //
@@ -1149,23 +1152,38 @@
         return /^-?\d+\.\d{8,}$/.test(s) ? String(Number(parseFloat(s).toPrecision(7))) : s;
     }
 
-    // NB: __wts_memo = { cat, sys, orig, shown } is also read by the
-    // host's universal page autosave (__ctrlValue) — keep its meaning.
+    // NB: __wts_memo = { cat, sys, orig, shown, canon, k } is also read by the
+    // host's universal page autosave (__ctrlValue) — keep its meaning:
+    //   orig   the text before the last conversion, in system `sys`
+    //   shown  the text this layer wrote; the memo counts only while the field still shows it
+    //   canon  the exact canonical (imperial) text the shown text stands for, in BOTH unit systems. The shown text is rounded
+    //          (15000 kPa(g) reads 2175.6 psig): without it, a look at the page in the other system changed the input
+    //   k      the metric gas factor orig was shown with (a basis change makes the old metric text wrong)
+    function _setMemo(el, cat, sys, orig, canon) {
+        el.__wts_memo = { cat: cat, sys: sys, orig: orig, shown: String(_nget(el)), canon: canon, k: _gasK };
+    }
+    function _canonOf(v, cat) {           // metric number → canonical text (12 significant digits)
+        var c = convertCategory(v, cat, 'metric', 'imperial');
+        return (typeof c === 'number' && isFinite(c)) ? String(Number(c.toPrecision(12))) : null;
+    }
     function _convertInputEl(el, cat, fromSys, toSys) {
         if (!el || fromSys === toSys) return;
         var cur = String(_nget(el));
-        var memo = el.__wts_memo;
-        if (memo && memo.cat === cat && memo.sys === toSys && memo.shown === cur) {
+        var memo = el.__wts_memo, own = !!(memo && memo.cat === cat && memo.shown === cur);
+        var canon = (own && memo.canon != null) ? String(memo.canon) : null;
+        if (own && memo.sys === toSys && !(toSys === 'metric' && memo.k !== undefined && memo.k !== _gasK && _gasSign(cat))) {
             try { _nset(el, _tidyText(memo.orig)); } catch (e) { return; }
-            el.__wts_memo = { cat: cat, sys: fromSys, orig: cur, shown: String(_nget(el)) };
+            _setMemo(el, cat, fromSys, cur, canon !== null ? canon : (toSys === 'imperial' ? memo.orig : null));
             return;
         }
         var raw = parseFloat(cur);
         if (!isFinite(raw)) return;
-        var converted = convertCategory(raw, cat, fromSys, toSys);
+        var converted = canon === null ? convertCategory(raw, cat, fromSys, toSys)
+            : (toSys === 'imperial' ? parseFloat(canon) : convertCategory(parseFloat(canon), cat, 'imperial', toSys));
         if (typeof converted !== 'number' || !isFinite(converted)) return;
+        if (canon === null) canon = fromSys === 'imperial' ? cur : _canonOf(raw, cat);
         try { _nset(el, _roundForDisplay(converted, cat, toSys)); } catch (e) { return; }
-        el.__wts_memo = { cat: cat, sys: fromSys, orig: cur, shown: String(_nget(el)) };
+        _setMemo(el, cat, fromSys, cur, canon);
     }
 
     // ───────────────────────────────────────────────────────────────
@@ -1220,16 +1238,18 @@
 
     // Canonical text of a tagged input (memo-exact when the field still
     // shows exactly what the units layer wrote, so an untouched default
-    // reaches the calc bit-for-bit identical to imperial mode).
+    // reaches the calc bit-for-bit identical to imperial mode, and a value
+    // typed in the other system or with a unit keeps all its digits).
     function _canonicalText(el, cat) {
         var shown = String(_nget(el));
-        if (_state.system === 'imperial') return shown;
         var memo = el.__wts_memo;
+        if (memo && memo.cat === cat && memo.shown === shown && memo.canon != null) return String(memo.canon);
+        if (_state.system === 'imperial') return shown;
         if (memo && memo.cat === cat && memo.sys === 'imperial' && memo.shown === shown) return String(memo.orig);
         var n = parseFloat(shown);
         if (shown === '' || !isFinite(n)) return shown;
-        var c = convertCategory(n, cat, 'metric', 'imperial');
-        return (typeof c === 'number' && isFinite(c)) ? String(Number(c.toPrecision(12))) : shown;
+        var c = _canonOf(n, cat);
+        return c === null ? shown : c;
     }
     // 4.6.2 (units-01 / process-01): show a STORED canonical (imperial) value
     // in a tagged input that already displays the active system (the host's
@@ -1238,24 +1258,29 @@
     // and the memo keeps the stored text, so the canonical read returns it
     // exactly while the field is untouched. Works in and outside a canonical
     // context (native setter). Returns
-    //   null  — not applicable (imperial, untagged, not yet flipped, or not a
-    //           number): the caller writes the text itself;
+    //   null  — not applicable (untagged, not yet flipped, not a number, or an
+    //           imperial text that is shown as it is): the caller writes the text itself;
     //   true  — the display text or the canonical value changed;
     //   false — nothing changed.
     function applyCanonical(el, v) {
         if (!el || !('value' in el)) return null;
         var cat = (el.dataset && el.dataset.wtsUnitCat) || (el.getAttribute && el.getAttribute('data-wts-unit-cat'));
-        if (!cat || !CATEGORIES[cat] || !el.__wts_flipped || _state.system === 'imperial') return null;
-        var s = (v == null) ? '' : String(v), n = parseFloat(s);
+        if (!cat || !CATEGORIES[cat] || !el.__wts_flipped) return null;
+        var s = (v == null) ? '' : String(v), n = parseFloat(s), shownNew;
         if (s === '' || !isFinite(n)) return null;
-        var d = convertCategory(n, cat, 'imperial', _state.system);
-        if (typeof d !== 'number' || !isFinite(d)) return null;
-        var shownNew = String(_roundForDisplay(d, cat, _state.system));
+        if (_state.system === 'imperial') {
+            shownNew = _tidyText(s);
+            if (shownNew === s) return null;
+        } else {
+            var d = convertCategory(n, cat, 'imperial', _state.system);
+            if (typeof d !== 'number' || !isFinite(d)) return null;
+            shownNew = String(_roundForDisplay(d, cat, _state.system));
+        }
         var before = String(_nget(el));
         // Canonical value the field stands for right now (memo-exact or re-derived).
         var curCanon = parseFloat(_canonicalText(el, cat));
         if (before !== shownNew) _nset(el, shownNew);
-        el.__wts_memo = { cat: cat, sys: 'imperial', orig: s, shown: String(_nget(el)) };
+        _setMemo(el, cat, 'imperial', s, s);
         return before !== String(_nget(el)) || curCanon !== n;
     }
     function _accGet() {
@@ -1265,14 +1290,18 @@
     }
     function _accSet(v) {
         var cat = this.getAttribute && this.getAttribute('data-wts-unit-cat');
-        if (!cat || _ctxDepth === 0 || _state.system === 'imperial') { _inDesc.set.call(this, v); return; }
+        if (!cat || _ctxDepth === 0 || _state.system === 'imperial') {
+            _inDesc.set.call(this, v);
+            if (_state.system === 'imperial') this.__wts_memo = null;   // a text set by a page is canonical as it stands
+            return;
+        }
         // Inside a canonical context an assignment is canonical imperial.
         var s = (v == null) ? '' : String(v), n = parseFloat(s);
         if (s === '' || !isFinite(n)) { _inDesc.set.call(this, v); return; }
         var d = convertCategory(n, cat, 'imperial', 'metric');
         if (typeof d !== 'number' || !isFinite(d)) { _inDesc.set.call(this, v); return; }
         _inDesc.set.call(this, _roundForDisplay(d, cat, 'metric'));
-        this.__wts_memo = { cat: cat, sys: 'imperial', orig: s, shown: String(_inDesc.get.call(this)) };
+        _setMemo(this, cat, 'imperial', s, s);
     }
     function _installAccessor(el) {
         if (!_isInputEl(el) || el.__wts_acc) return;
@@ -1458,7 +1487,7 @@
             if (_state.system !== 'imperial' && 'value' in el) _convertInputEl(el, category, 'imperial', _state.system);
             else if (_isInputEl(el)) {
                 var t0 = String(_nget(el)), t1 = _tidyText(t0);
-                if (t1 !== t0) _nset(el, t1);
+                if (t1 !== t0) { _nset(el, t1); _setMemo(el, category, 'imperial', t0, t0); }
             }
         }
         _installAccessor(el);
@@ -2286,7 +2315,7 @@
                 var d = convertCategory(parseFloat(cs), cat2, 'imperial', 'metric');
                 if (typeof d !== 'number' || !isFinite(d)) continue;
                 try { _nset(e2, _roundForDisplay(d, cat2, 'metric')); } catch (e) { continue; }
-                e2.__wts_memo = { cat: cat2, sys: 'imperial', orig: cs, shown: String(_nget(e2)) };
+                _setMemo(e2, cat2, 'imperial', cs, cs);
             }
             _syncTaggedOutputs(true);
         }
@@ -2422,6 +2451,585 @@
         return out;
     }
 
+    // ───────────────────────────────────────────────────────────────
+    // TYPED UNITS — a number field takes "150 bar"
+    //
+    // A number field drops every letter without a word: "150 bar" typed or
+    // pasted into a psig field was 150 psig. Now the first character the
+    // field would drop (a letter, a space, ° " ' / %) opens a small box
+    // with what is typed so far. The box shows the converted value before
+    // Enter and says how it was read (gauge or absolute, which standard
+    // conditions). Enter or Tab sets it, Esc puts back the value from before
+    // the edit, and what cannot be read is refused in words and never stored.
+    //
+    //   entryUnits(cat)              → [{unit, own}] units that can be typed
+    //   parseEntry(cat, text, opts?) → {value, unit, n, basisNote} — value is
+    //       canonical (imperial) — or {error, choices?: [{unit, text}]}
+    //       opts: {atm: {psia, from}, unit: the unit of a number without one}
+    //   openEntry(el, text?)         → opens the box on a number field; without
+    //       text it shows the present value, and Enter then changes nothing
+    // ───────────────────────────────────────────────────────────────
+    // Other units of a quantity: [name, factor, offset, 1 = read but not offered as a button, more spellings]. As in CATEGORIES,
+    // internal (metric) value = (typed value − offset) · factor. The category's own two units come from CATEGORIES itself, so psi ↔ kPa has
+    // its one factor (bar = 100 kPa) and an Sm³ follows the metric gas basis.
+    var ENTRY_X = {
+        pressureSmall:   [['kPa', 10], ['Pa', 0.01], ['psi', 68.9476], ['mmH2O', 2.49089 / 25.4]],
+        pressureSmall60: [['kPa', 10], ['Pa', 0.01], ['psi', 68.9476], ['mmH2O', 2.48845 / 25.4]],
+        pressureGradient: [['bar/m', 100]],
+        temperature:  [['K', 1, 273.15], ['°R', 5 / 9, 491.67]],
+        tempAbsolute: [['°F', 5 / 9, -459.67], ['°C', 1, -273.15]],
+        tempDelta:    [['K', 1], ['°R', 5 / 9]],
+        tempDiff:     [['K', 1], ['°R', 5 / 9]],
+        length:       [['in', 0.0254], ['cm', 0.01], ['mm', 0.001], ['km', 1000]],
+        lengthSmall:  [['cm', 10], ['m', 1000], ['ft', 304.8]],
+        lengthCm:     [['mm', 1], ['m', 1000], ['ft', 304.8]],
+        lengthFtCm:   [['m', 1000], ['in', 25.4], ['mm', 1]],
+        area:         [['in²', 0.00064516], ['cm²', 0.0001], ['mm²', 0.000001, 0, 1]],
+        volume:       [['L', 0.001], ['gal', 0.158987 / 42], ['ft³', 0.028316846592]],
+        volumeReading: [['L', 0.001], ['gal', 0.158987 / 42], ['ft³', 0.028316846592]],
+        volumeSmall:  [['bbl', 158.987], ['m³', 1000], ['ft³', 28.316846592], ['mL', 0.001, 0, 1]],
+        volumeFt3:    [['bbl', 0.158987], ['L', 0.001], ['gal', 0.158987 / 42]],
+        liquidRate:   [['m³/h', 24], ['L/min', 1.44], ['bbl/h', 24 * 0.158987], ['bbl/min', 1440 * 0.158987], ['gpm', 1440 * 0.158987 / 42], ['L/s', 86.4, 0, 1], ['L/h', 0.024, 0, 1], ['L/d', 0.001, 0, 1], ['gal/d', 0.158987 / 42, 0, 1]],
+        liquidRateSmall: [['bbl/min', 158.987], ['bbl/d', 158.987 / 1440], ['m³/h', 1000 / 60], ['m³/d', 1000 / 1440], ['L/s', 60, 0, 1], ['L/h', 1 / 60, 0, 1]],
+        capacity:     [['L/m', 0.001]],
+        mass:         [['t', 1000], ['g', 0.001, 0, 1]],
+        massTon:      [['kg', 1], ['lb', 0.45359237]],
+        massRate:     [['t/h', 1000], ['kg/s', 3600], ['lb/d', 0.453592 / 24], ['kg/d', 1 / 24]],
+        density:      [['g/cm³', 1000], ['kg/L', 1000, 0, 1], ['ppg', 119.826], ['SG', 999.016]],
+        densityLiquid: [['kg/m³', 0.001], ['g/cm³', 1], ['lb/ft³', 0.0160185], ['SG', 0.999016]],
+        viscosity:    [['Pa·s', 1000]],
+        velocity:     [['ft/min', 0.3048 / 60], ['m/min', 1 / 60], ['km/h', 1 / 3.6, 0, 1]],
+        windSpeed:    [['km/h', 1 / 3.6], ['kn', 1852 / 3600], ['ft/s', 0.3048]],
+        tripSpeed:    [['ft/s', 0.3048 * 60], ['m/s', 60]],
+        permeability: [['D', 1000, 0, 0, ['darcy']]],
+        compressibility: [['1/bar', 0.01], ['1/MPa', 0.001], ['10⁻⁶/psi', 1e-6 / 6.89476]],
+        compressibilityMicro: [['1/psi', 1e6 / 6.894757], ['1/kPa', 1e6], ['1/bar', 1e4]],
+        productivityIndex: [['m³/d/bar', 0.01]],
+        power:        [['MW', 1000], ['W', 0.001, 0, 1]],
+        powerKw:      [['hp', 0.7457], ['MW', 1000], ['W', 0.001, 0, 1]],
+        powerLarge:   [['MW', 1000], ['Btu/hr', 0.000293071]],
+        energy:       [['MJ', 1000]],
+        force:        [['kN', 1000], ['daN', 10], ['kgf', 9.80665], ['kip', 4448.22, 0, 1]],
+        torque:       [['kN·m', 1000]],
+        voltage:      [['kV', 1000]],
+        current:      [['mA', 0.001]],
+        concentration: [['%', 10000]],
+        time:         [['min', 1 / 60], ['s', 1 / 3600], ['d', 24]],
+        timeMin:      [['h', 60], ['s', 1 / 60], ['d', 1440]],
+        chemRate:     [['gal/h', 3.785411784 * 24], ['L/h', 24], ['mL/min', 1.44]],
+        chemRateHr:   [['gal/d', 3.785411784 / 24], ['L/d', 1 / 24], ['mL/min', 0.06], ['L/min', 60, 0, 1]],
+        lbPerBbl:     [['g/L', 1]],
+        // choke sizes in 64ths of an inch (label "(64ths)"; no category of their own)
+        size64:       [['in', 64], ['mm', 64 / 25.4]]
+    };
+    var ENTRY_PRESS = { pressureG: 'g', pressureA: 'a', pressureBase: 'a', pressure: '' };
+    // other spellings of a unit name (both sides as _ukey writes them)
+    var ENTRY_ALIAS = {
+        'in': ['inch', 'inches', '"', '”', '″', '“'], 'ft': ['feet', 'foot', "'", '’', '′'], 'm': ['metre', 'meter', 'metres', 'meters'],
+        'mm': ['millimetre', 'millimeter', 'millimetres', 'millimeters'], 'cm': ['centimetre', 'centimeter', 'centimetres', 'centimeters'],
+        'f': ['fahrenheit'], 'c': ['celsius', 'centigrade'], 'k': ['kelvin'], 'r': ['rankine'], 'df': ['f'], 'dc': ['c'],
+        'bbl': ['bbls', 'barrel', 'barrels', 'stb'], 'm3': ['sm3', 'cum'], 'l': ['litre', 'liter', 'litres', 'liters', 'ltr'], 'gal': ['usgal', 'gallon', 'gallons'], 'ml': ['cc', 'cm3'],
+        'ft3': ['cuft', 'cf'], 'bbl/d': ['bpd', 'b/d', 'stb/d', 'stbd', 'bopd', 'bwpd', 'blpd', 'bfpd', 'bbls/d'], 'm3/d': ['sm3/d', 'm3pd'], 'bbl/h': ['bph', 'stb/h'], 'bbl/min': ['bpm'],
+        'm3/h': ['sm3/h'], 'l/min': ['lpm'], 'ml/min': ['cc/min', 'cm3/min'], 'gal/min': ['gpm', 'usgpm', 'usgal/min'],
+        'mmscfd': ['mmscf/d', 'mmcfd', 'mmcf/d'], 'mscfd': ['mscf/d', 'mcfd', 'mcf/d'], 'scf/d': ['scfd', 'cfd', 'cf/d', 'sft3/d'], 'mmscf': ['mmcf'], 'mscf': ['mcf'], 'scf': ['sft3'],
+        'mscf/h': ['mscfh', 'mcfh'], 'mmscf/h': ['mmscfh'], 'scf/h': ['scfh'],
+        'e3sm3/d': ['e3m3/d', 'ksm3/d', 'km3/d'], 'e6sm3/d': ['e6m3/d', 'mmsm3/d', 'mmscm/d', 'mmscmd'], 'sm3/d#': ['m3/d', 'scm/d', 'scmd'], 'nm3/d': ['ncm/d', 'ncmd'], 'sm3/h#': ['m3/h', 'scm/h', 'scmh'],
+        'e3sm3': ['e3m3', 'ksm3', 'km3'], 'e6sm3': ['e6m3', 'mmsm3', 'mmscm'], 'sm3#': ['m3', 'scm'], 'nm3': ['ncm'],
+        'scf/stb': ['scf/bbl', 'cf/bbl', 'scf/b', 'cf/b', 'ft3/bbl', 'scf/sbbl'], 'sm3/sm3': ['m3/m3', 'sm3/m3', 'm3/sm3'], 'bbl/mmscf': ['stb/mmscf', 'bbl/mmcf'], 'm3/e6sm3': ['m3/e6m3', 'sm3/e6sm3'],
+        'lb': ['lbs', 'lbm', 'pound', 'pounds'], 'kg': ['kilo', 'kilos', 'kilogram', 'kilograms'], 't': ['te', 'tonne', 'tonnes', 'mt'], 'tons': ['ton', 'shortton', 'shorttons'], 'lb/h': ['lbs/h', 'pph', 'lbm/h'], 'lb/d': ['lbs/d'],
+        'lb/gal': ['ppg', 'lbs/gal'], 'lb/ft3': ['pcf', 'lbs/ft3'], 'g/cm3': ['g/cc', 'gcc', 'g/ml', 'sgu'], 'cp': ['mpas', 'mpa.s', 'centipoise'], 'md': ['millidarcy'], 'd': ['days', 'day'],
+        'mph': ['mi/h'], 'kn': ['kt', 'kts', 'knot', 'knots'], 'km/h': ['kph', 'kmh'], 'lbf': ['lb', 'lbs'], 'lbfft': ['ftlb', 'ftlbf', 'lbft'], 'kip': ['kips', 'klbf', 'klb'], '1/psi': ['/psi', 'psi-1'], '1/kpa': ['/kpa'], '1/bar': ['/bar'],
+        'hr': ['h', 'hrs', 'hour', 'hours'], 'h': ['hr', 'hrs', 'hour', 'hours'], 'min': ['mins', 'minute', 'minutes'], 's': ['sec', 'secs', 'second', 'seconds'], 'api': ['degapi'], 'stb/dpsi': ['bbl/dpsi', 'bpd/psi'],
+        'mmbtu/h': ['mmbtuh'], 'btu/scf': ['btu/cf'], 'mj/sm3': ['mj/m3'], 'kj/sm3': ['kj/m3'], '64ths': ['64', '/64', '64th', '64thsin', '/64in', '/64"'], 'psi/ft': ['psi/foot'], 'ppm': ['ppmv', 'ppmmol'], 'a': ['amp', 'amps'], 'v': ['volt', 'volts']
+    };
+    // M and k do not say which thousand or million: refused, with the two readings to pick
+    var ENTRY_AMBIG = { 'm': ['MSCF', 'MMSCF'], 'mm': ['MMSCF', '10⁶ Sm³'], 'k': ['MSCF', '10³ Sm³'], 'mm3': ['10³ Sm³', '10⁶ Sm³'], 'msm3': ['10³ Sm³', '10⁶ Sm³'], 'mscm': ['10³ Sm³', '10⁶ Sm³'], 'mcm': ['10³ Sm³', '10⁶ Sm³'], 'kscm': ['10³ Sm³', 'MSCF'], 'kscf': ['MSCF', '10³ Sm³'] };
+    // Fields without a unit tag whose unit is fixed (their pages calculate in it in both systems): route → id → [category, unit]. '' = the
+    // unit is the one in the label (a PRiSM rate is STB/d or Mscf/d with the fluid).
+    var ENTRY_FIELDS = {
+        prism: { prism_well_pi: ['pressureA', 'psia'], prism_well_pwf0: ['pressureA', 'psia'], prism_well_tp: ['time', 'h'], prism_well_tShut: ['time', 'h'], prism_well_q: '',
+            prism_well_rw: ['length', 'ft'], prism_well_h: ['length', 'ft'], prism_well_mu: ['viscosity', 'cp'], prism_well_ct: ['compressibility', '1/psi'],
+            prism_sl_t0: ['time', 'h'], prism_sl_t1: ['time', 'h'], prism_sl_h: ['length', 'ft'], prism_sl_hp: ['length', 'ft'], prism_sl_rw: ['length', 'ft'], prism_sl_xf: ['length', 'ft'],
+            prism_skc_hp: ['length', 'ft'], prism_skc_htop: ['length', 'ft'], prism_crop_tstart: ['time', 'h'], prism_crop_tend: ['time', 'h'], prism_clean_tstart: ['time', 'h'], prism_clean_tend: ['time', 'h'] },
+        flare: { fl_flow: ['gasRate', 'MMSCFD'], fl_nhv: ['heatingValue', 'BTU/SCF'], fl_H: ['length', 'm'], fl_D: ['length', 'm'], fl_W: ['windSpeed', 'm/s'], fl_Ta: ['temperature', '°C'], fl_cl: ['radiation', 'kW/m²'],
+            fl_bgW: ['length', 'm'], fl_bgH: ['length', 'm'], fl_bgOX: ['length', 'm'], fl_bgOY: ['length', 'm'] },
+        heater: { ih_ti: ['temperature', '°C'], ih_to: ['temperature', '°C'] },
+        pumpsz: { ps_t: ['temperature', '°C'], ps_hs: ['length', 'm'], ps_hd: ['length', 'm'], ps_ls: ['length', 'm'], ps_ld: ['length', 'm'] },
+        sephand: { sh_t: ['temperature', '°C'], sh_vlimg: ['velocity', 'm/s'], sh_vliml: ['velocity', 'm/s'], sh_vlimt: ['velocity', 'm/s'], sh_vlimd: ['velocity', 'm/s'] },
+        flamearr: { fa_t: ['temperature', '°C'] },
+        cablesz: { cs_l: ['length', 'm'], cs_amb: ['temperature', '°C'] },
+        vdrop: { vd_l: ['length', 'm'] },
+        wts: { wts_Psurge: ['pressureG', 'psig'] },
+        '*': { wtsSetPatm: ['pressureA', 'psia'] }   // the Settings view
+    };
+    ENTRY_FIELDS.dca = ENTRY_FIELDS.pta = ENTRY_FIELDS.prism;
+
+    // One spelling per unit: lower case, no spaces, dots or degree signs, ³ → 3, "10³" → e3, "/day" → /d, one slash only.
+    function _ukey(s) {
+        s = String(s == null ? '' : s).trim().toLowerCase()
+            .replace(/10\s*(?:³|\^\s*3)/g, 'e3').replace(/10\s*(?:⁶|\^\s*6)/g, 'e6').replace(/10\s*(?:⁻⁶|\^\s*[-−]\s*6)/g, 'e-6')
+            .replace(/³/g, '3').replace(/²/g, '2').replace(/ⁿ/g, 'n').replace(/[µμ]/g, 'u').replace(/[°º·∙⋅.*^()\s\u00a0\u202f]/g, '')
+            .replace(/^deg(?:rees?)?/, '').replace(/\/(?:hours?|hrs?)/g, '/h').replace(/\/days?(?=$|\/)/g, '/d').replace(/\/minutes?/g, '/min').replace(/\/sec(?:onds?)?/g, '/s');
+        var i = s.indexOf('/');
+        return i === -1 ? s : s.slice(0, i + 1) + s.slice(i + 1).replace(/\//g, '');
+    }
+    // {spelling: unit def}, [listed defs] of a category now (the gas factors move with the Sm³ basis). def: {u: name, f, o, own, hide, basis, gas}
+    function _entryTable(cat) {
+        var C = CATEGORIES[cat], T = { by: {}, list: [], amb: null, frac: false }, seen = {};
+        function put(d, keys) {
+            if (!d.hide && !seen[d.u]) { seen[d.u] = 1; T.list.push(d); }
+            keys.forEach(function (k) {
+                k = _ukey(k);
+                if (!k) return;
+                [k].concat(ENTRY_ALIAS[k] || [], d.gas ? (ENTRY_ALIAS[k + '#'] || []) : []).forEach(function (a) { if (!Object.prototype.hasOwnProperty.call(T.by, a)) T.by[a] = d; });
+            });
+        }
+        if (cat === 'size64') { put({ u: '64ths', f: 1, o: 0, own: true }, ['64ths']); T.frac = true; }
+        else if (!C) return null;
+        else if (Object.prototype.hasOwnProperty.call(ENTRY_PRESS, cat)) {
+            var B = ENTRY_PRESS[cat], P = [['psi', C.imperial.factor], ['bar', 100], ['kPa', 1], ['MPa', 1000], ['kg/cm²', 98.0665], ['mbar', 0.1, 1], ['Pa', 0.001, 1], ['ksi', 1000 * C.imperial.factor, 1]];
+            var nm = function (u, b) { return u === 'psi' ? 'psi' + b : b ? u + '(' + b + ')' : u; };
+            P.forEach(function (p) { put({ u: nm(p[0], B), f: p[1], o: 0, own: p[0] === 'psi' || p[0] === 'kPa', hide: !!p[2], bare: p[0], basis: B }, [p[0] + B].concat(p[0] === 'kg/cm²' ? ['kgf/cm2' + B, 'ksc' + B] : [])); });
+            P.forEach(function (p) {      // the other basis: through the atmospheric pressure (a difference has none)
+                if (B) put({ u: nm(p[0], B === 'g' ? 'a' : 'g'), f: p[1], o: 0, hide: !!p[2] || p[0] === 'MPa' || p[0] === 'kg/cm²', atm: B === 'g' ? -1 : 1, basis: B === 'g' ? 'a' : 'g' }, [p[0] + (B === 'g' ? 'a' : 'g')].concat(p[0] === 'kg/cm²' ? ['kgf/cm2' + (B === 'g' ? 'a' : 'g')] : []));
+                else ['a', 'g'].forEach(function (b) { T.by[_ukey(p[0] + b)] = { diff: true }; });
+            });
+            if (B) P.forEach(function (p) { var k = _ukey(p[0]); if (!T.by[k]) T.by[k] = T.by[_ukey(p[0] + B)]; if (p[0] === 'kg/cm²') { T.by['kgf/cm2'] = T.by['ksc'] = T.by[k]; } });
+            return T;
+        } else {
+            var gas = /^gas(Volume|Rate|RateSmall|VolumeStd)$/.exec(cat), I = C.imperial, M = C.metric;
+            [I, M].forEach(function (s) { put({ u: s.label || s.unit, f: s.factor, o: s.offset || 0, own: true, hide: !s.label, gas: !!gas || !!_gasSign(cat) }, [s.label, gas ? '' : s.unit]); });
+            if (gas) {
+                var per = /^gasRate/.test(cat) ? '/d' : '', big = cat === 'gasRate' || cat === 'gasVolume';
+                var scf = I.factor / (big ? 1e6 : cat === 'gasRateSmall' ? 1e3 : 1), sm = M.factor / (big ? 1e3 : 1), nm3 = baseVolumeFactor({ Tb_F: 32, Pb_psia: ATM_PSIA }, _gasFrom());
+                var G3 = [[per ? 'MMSCFD' : 'MMSCF', 1e6 * scf], [per ? 'MSCFD' : 'MSCF', 1e3 * scf], ['scf' + per, scf], ['Sm³' + per, sm], ['10³ Sm³' + per, 1e3 * sm], ['10⁶ Sm³' + per, 1e6 * sm, 1], ['Nm³' + per, nm3], ['10³ Nm³' + per, 1e3 * nm3, 1]];
+                if (per) G3.push(['MSCF/h', 24e3 * scf, 1], ['scf/h', 24 * scf, 1], ['Sm³/h', 24 * sm, 1], ['Nm³/h', 24 * nm3, 1]);
+                G3.forEach(function (g) { put({ u: g[0], f: g[1], o: 0, hide: !!g[2], gas: true }, [g[0]]); });
+                T.amb = per || '/';
+            }
+            T.frac = cat === 'lengthSmall' || cat === 'lengthCm' ? 1 : cat === 'length' || cat === 'lengthFtCm' ? 2 : 0;
+        }
+        (ENTRY_X[cat] || []).forEach(function (x) { put({ u: x[0], f: x[1], o: x[2] || 0, hide: !!x[3] }, [x[0]].concat(x[4] || [])); });
+        return T;
+    }
+    function entryUnits(cat) {
+        var T = _entryTable(cat);
+        return T ? T.list.filter(function (d) { return !!d.u; }).map(function (d) { return { unit: d.u, own: !!d.own }; }) : [];
+    }
+    function _entryDc() { var F = G.WTS_numFormat; return !!(F && typeof F.decimalComma === 'function' && F.decimalComma()); }
+    // A number in the app's number format (NaN = none). With the decimal comma off, "1.500,5" does not fit it.
+    function _entryNum(s) {
+        s = String(s).trim().replace(/^−/, '-');
+        var F = G.WTS_numFormat, dc = _entryDc();
+        if (!dc && /^[-+]?\d{1,3}(\.\d{3})+,\d+$/.test(s)) return NaN;
+        if (F && typeof F.parse === 'function') return F.parse(s, dc);
+        return /^[-+]?(\d+\.?\d*|\.\d+)([eE][-+]?\d+)?$/.test(s) ? parseFloat(s) : NaN;
+    }
+    // "9 5/8", "9-5/8", "42/64" → inches
+    function _entryFrac(s) {
+        var m = /^(?:(\d+)[\s-]+)?(\d+)\s*\/\s*(\d+)$/.exec(String(s).trim());
+        if (!m || !(+m[3] > 0) || +m[2] >= +m[3]) return NaN;
+        return (m[1] ? +m[1] : 0) + m[2] / m[3];
+    }
+    function _entryToCanon(cat, d, n) {
+        var c = cat === 'size64' ? (n - d.o) * d.f : _convertValue(n, { factor: d.f, offset: d.o }, CATEGORIES[cat].imperial);
+        return c;
+    }
+    function _entryFromCanon(cat, d, c) {
+        return cat === 'size64' ? c / d.f + d.o : _convertValue(c, CATEGORIES[cat].imperial, { factor: d.f, offset: d.o });
+    }
+    function _n6(v, max) {              // a number for reading, in the app's number format
+        var a = Math.abs(v), d = a >= 1e6 ? 0 : a > 0 ? Math.min(12, Math.max(0, 5 - Math.floor(Math.log(a) / Math.LN10 + 1e-12))) : 0;
+        var F = G.WTS_numFormat;
+        if (max != null) d = max;
+        return F && typeof F.format === 'function' ? F.format(v, 0, Math.min(d, 12)) : String(Number(v.toFixed(Math.min(d, 12))));
+    }
+    function _entryErr(msg, choices) { var o = { error: msg }; if (choices) o.choices = choices; return o; }
+    function parseEntry(cat, text, opts) {
+        opts = opts || {};
+        var T = _entryTable(cat), t = String(text == null ? '' : text).trim();
+        if (!T) return _entryErr('Type the number only.');
+        if (t === '') return _entryErr('Type a number and its unit.');
+        var units = T.list.filter(function (d) { return !!d.u; }).map(function (d) { return d.u; });
+        var ex = units.length > 1 ? ' It can be typed in ' + units.join(', ') + '.' : units.length ? ' The unit here is ' + units[0] + '.' : ' This field has no unit.';
+        var d = null, n = NaN, i, u, k, uk = '', note = [], hadUnit = true;
+        // the unit is the longest known spelling at the END of the text that leaves a number before it ("10³ Sm³/d" and "1/psi" start with digits)
+        for (i = 1; i < t.length && !d; i++) {
+            u = t.slice(i); k = _ukey(u);
+            if (!k || !Object.prototype.hasOwnProperty.call(T.by, k)) continue;
+            n = _entryNum(t.slice(0, i));
+            if (!isFinite(n) && T.frac && T.by[k].u === 'in') { n = _entryFrac(t.slice(0, i)); }
+            if (isFinite(n)) { d = T.by[k]; uk = k; }
+        }
+        if (!d) {                        // a number alone, or a fraction of an inch
+            n = _entryNum(t);
+            var fr = isFinite(n) ? NaN : _entryFrac(t);
+            if (isFinite(fr) && T.frac && T.frac !== 2) { n = fr; d = T.by['in']; note.push('read as inches'); }
+            else if (isFinite(n)) {
+                hadUnit = false;
+                k = _ukey(opts.unit || (cat === 'size64' ? '64ths' : CATEGORIES[cat][_state.system].label || CATEGORIES[cat][_state.system].unit));
+                d = T.by[k] || { u: '', f: 1, o: 0, own: true };
+            }
+        }
+        if (!d) {
+            var m = /^([-+−]?[\d.,\s\u00a0\u202f\/]*\d(?:[eE][-+]?\d+)?)\s*([\s\S]*)$/.exec(t), rest = m ? m[2].trim() : t, num = m ? m[1].trim() : '';
+            if (!m || rest === t) return _entryErr('Type a number first, then the unit.');
+            if (!isFinite(_entryNum(num)) && !isFinite(_entryFrac(num))) {
+                if (/,/.test(num)) return _entryErr('“' + num + '” does not fit the number format ' + (_entryDc() ? '1234,5' : '1,234.5') + '. The 1,5 button in the header changes the format.');
+                return _entryErr('“' + num + '” is not one number.');
+            }
+            if (T.amb) {
+                var rk = _ukey(rest), A = ENTRY_AMBIG[rk.replace(/\/d$/, '')] || ENTRY_AMBIG[rk.length > 1 ? rk.replace(/d$/, '') : rk] || null;
+                if (A) return _entryErr('“' + rest + '” can be read in more than one way. Pick the one you mean:', A.map(function (x) { var q = T.amb === '/d' ? (/^M*SCF$/.test(x) ? x + 'D' : x + '/d') : x; return { unit: q, text: num + ' ' + q }; }));
+            }
+            if (rest === '') return _entryErr('“' + num + '” is a fraction: add the unit (in).');
+            var pk = _ukey(rest), part = !!pk && Object.keys(T.by).some(function (x) { return x.indexOf(pk) === 0; });
+            u = _entryErr((part ? 'Go on with the unit.' : '“' + rest + '” is not a unit this field knows.') + ex);
+            if (part) u.partial = true;
+            return u;
+        }
+        if (d.diff) return _entryErr('This is a pressure difference: type it without (g) or (a).');
+        var c = _entryToCanon(cat, d, n);
+        if (d.atm) {
+            var A0 = opts.atm || _entryAtm(null);
+            c += d.atm * A0.psia;
+            note.push('with ' + _n6(A0.psia) + ' psi atmosphere (' + A0.from + ')');
+        }
+        if (!isFinite(c)) return _entryErr('Type a number and its unit.');
+        if (d.basis && !d.atm && (uk === _ukey(d.bare) || uk === 'kgf/cm2' || uk === 'ksc')) note.push('read as ' + d.u);
+        if (d.gas && hadUnit) {
+            if (/^(10[³⁶] )?Nm³/.test(d.u)) note.push('Nm³ at 0 °C / 101.325 kPa, scf at ' + baseText(_gasFrom()));
+            else if (/Sm³/.test(d.u)) note.push('Sm³ at ' + (gasBasisGet() === '15C' ? '15 °C / 101.325 kPa' : 'the same standard conditions as the scf'));
+            else note.push('scf at ' + (baseGet().perCalc ? 'this calculator’s standard conditions' : baseText(baseGet())));
+        }
+        return { value: Number(c.toPrecision(12)), unit: d.u, n: n, basisNote: note.join('; ') };
+    }
+    // The atmospheric pressure between gauge and absolute: the page's own field, else the site setting, else 14.696 psia.
+    function _entryAtm(el) {
+        try {
+            var pg = el && _byId('pgBody'), L = pg && pg.querySelectorAll ? pg.querySelectorAll('input[id$="_patm"], input[id$="_Patm"]') : [];
+            for (var i = 0; i < L.length; i++) {
+                if (L[i] === el || (el && !pg.contains(el))) continue;
+                var v = readInput(L[i].id);
+                if (isFinite(v) && v >= PATM_MIN && v <= PATM_MAX) return { psia: v, from: 'this page' };
+            }
+        } catch (e) { /* the site value */ }
+        var s = patmResolve(14.696);
+        return { psia: s.psia, from: s.fromSetting ? 'site setting' : 'standard' };
+    }
+
+    // ── the box ──
+    var _ue = null;                      // {el, spec, ov, inp, …} while it is open
+    var _ueT = typeof WeakMap === 'function' ? new WeakMap() : null;   // number field → {v, memo}: the value before the edit that is going on
+    function _isNumEl(t) { return !!(t && t.nodeType === 1 && String(t.localName || t.tagName || '').toLowerCase() === 'input' && String(t.getAttribute('type') || '').toLowerCase() === 'number'); }
+    function _entryLabel(el) {
+        var td = el.closest ? el.closest('td, th') : null, l = null, s = '';
+        try { l = (el.id && document.querySelector('label[for="' + el.id + '"]')) || (el.closest && el.closest('label')) || (td ? null : _findLabelFor(el)); } catch (e) { l = null; }
+        if (!l && td) {                       // a table cell: the head of its column
+            var tb = td.closest('table'), h = tb && tb.rows && tb.rows[0] && tb.rows[0].cells ? tb.rows[0].cells[td.cellIndex] : null;
+            if (h && h !== td) l = h;
+        }
+        if (l) { var c = l.cloneNode(true); try { [].slice.call(c.querySelectorAll('button, input, select, [class*="help"], [class*="chip"], [data-badge-for]')).forEach(function (n) { n.remove(); }); } catch (e) {} s = c.textContent || ''; }
+        if (!s && el.getAttribute) s = el.getAttribute('aria-label') || el.getAttribute('placeholder') || '';
+        return s.replace(/\s+/g, ' ').trim();
+    }
+    // the unit words of a label: "Rate (BPD)", "Sodium, mg/L", "RO Size (64ths in)"
+    function _labelUnitOf(lab) {
+        var m = /\(([^()]*(?:\([^()]*\)[^()]*)*)\)\s*$/.exec(lab) || /,\s*([^,\s][^,]*)$/.exec(lab), u = m ? m[1].split(/[,;]/)[0].trim() : '';
+        return u && u.length <= 18 && !/=|^(optional|blank|typed|fraction|assumed|valve|legacy|rated|excl|dimensionless|single)/i.test(u) ? u : '';
+    }
+    // what a field takes: {cat, tagged} | {cat, unit} (a fixed unit) | {unit: words of the label} (number only)
+    function _entrySpec(el) {
+        var cat = el.getAttribute('data-wts-unit-cat'), lab = _entryLabel(el), a = el.getAttribute('data-wts-entry');
+        if ((!cat || cat === 'count') && /\b64ths\b|\/\s*64\b/i.test(lab)) return { cat: 'size64', unit: '64ths', label: lab };
+        if (cat && CATEGORIES[cat]) return { cat: cat, tagged: true, label: lab };
+        var F = ENTRY_FIELDS[_currentRoute || _detectRoute()] || {}, f = null;
+        [F, ENTRY_FIELDS['*']].forEach(function (x) { if (f === null && el.id && Object.prototype.hasOwnProperty.call(x, el.id)) f = x[el.id]; });
+        if (a && a.indexOf('|') > 0) f = a.split('|');
+        if (f === '') { var q = _labelUnitOf(lab); f = /^(stb|bbl)\/d$|^bpd$/i.test(q) ? ['liquidRate', 'bbl/d'] : /^mscf\/d$|^mscfd$/i.test(q) ? ['gasRateSmall', 'MSCFD'] : null; }
+        if (f && CATEGORIES[f[0]]) return { cat: f[0], unit: f[1], label: lab };
+        return { cat: null, unit: _labelUnitOf(lab), label: lab };
+    }
+    function _entryDef(cat, unit) { var T = _entryTable(cat); return (T && T.by[_ukey(unit)]) || null; }
+    // canonical value → the text the field will show, and its unit
+    function _entryShown(spec, c) {
+        if (spec.tagged) {
+            var cfg = CATEGORIES[spec.cat][_state.system], v = _state.system === 'imperial' ? c : convertCategory(c, spec.cat, 'imperial', 'metric');
+            if (_state.system !== 'imperial') v = _roundForDisplay(v, spec.cat, 'metric');
+            else if (typeof cfg.dp === 'number') v = Number(v.toFixed(cfg.dp));
+            else if (Math.abs(v) < 1e6) v = Number(v.toPrecision(6)); else v = Number(v.toFixed(1));
+            return { text: String(v), v: v, unit: cfg.label };
+        }
+        var d = _entryDef(spec.cat, spec.unit), w = Number(_entryFromCanon(spec.cat, d, c).toPrecision(7));
+        return { text: String(w), v: w, unit: spec.unit };
+    }
+    // Range of the field (min / max are in its stored unit): the message is in the unit that was typed.
+    function _entryRange(el, spec, r) {
+        var lo = parseFloat(el.getAttribute('min')), hi = parseFloat(el.getAttribute('max')), d = _entryDef(spec.cat, r.unit) || { f: 1, o: 0 };
+        var own = spec.tagged ? r.value : parseFloat(_entryShown(spec, r.value).text);
+        var say = function (lim) {
+            var c = spec.tagged ? lim : _entryToCanon(spec.cat, _entryDef(spec.cat, spec.unit), lim);
+            if (d.atm) c -= d.atm * _entryAtm(el).psia;
+            return _n6(_entryFromCanon(spec.cat, d, c)) + (r.unit ? ' ' + r.unit : '');
+        };
+        var eps = 1e-9 * Math.max(1, Math.abs(own));
+        if (isFinite(lo) && own < lo - eps) return 'This field takes ' + say(lo) + ' or more.';
+        if (isFinite(hi) && own > hi + eps) return 'This field takes ' + say(hi) + ' or less.';
+        return '';
+    }
+    function _entryRead(el, spec, text) {
+        if (spec.read) return spec.read(text);
+        if (!spec.cat) {                // number only; the label's own unit after it is fine
+            var s = String(text).trim(), n = _entryNum(s), u = spec.unit, i;
+            for (i = 1; i < s.length && !isFinite(n) && u; i++) if (_ukey(s.slice(i)) === _ukey(u)) n = _entryNum(s.slice(0, i));
+            if (isFinite(n)) return { value: n, unit: u, shown: { text: String(n), v: n, unit: u } };
+            return _entryErr('Type the number only' + (u ? ': this field is in ' + u : '') + '.');
+        }
+        var r = parseEntry(spec.cat, text, { atm: _entryAtm(el), unit: spec.tagged ? '' : spec.unit });
+        if (r.error) return r;
+        var bad = _entryRange(el, spec, r);
+        if (bad) return _entryErr(bad);
+        r.shown = _entryShown(spec, r.value);
+        // typed in the field's own unit: the number as typed, exactly as if it had been typed in the field
+        if (_ukey(r.unit) === _ukey(r.shown.unit)) { r.plain = true; r.shown = { text: String(r.n), v: r.n, unit: r.shown.unit }; }
+        return r;
+    }
+    function _fieldEvents(el) {
+        ['input', 'change'].forEach(function (t) { try { el.dispatchEvent(new Event(t, { bubbles: true })); } catch (e) { /* no Event */ } });
+    }
+    function _entryStore(el, spec, r) {
+        if (spec.set) { spec.set(r); return; }
+        _nset(el, r.shown.text);
+        if (spec.tagged) { var c = String(r.value); if (r.plain) el.__wts_memo = null; else _setMemo(el, spec.cat, 'imperial', c, c); }
+        _fieldEvents(el);
+        if (r.unit && r.unit !== r.shown.unit && !el.getAttribute('title') && el.closest && el.closest('.fg-item')) {
+            var tip = 'entered as ' + _n6(r.n) + ' ' + r.unit;
+            el.setAttribute('title', tip); el.__wtsUeTip = String(_nget(el));
+        }
+    }
+    function _entryBefore(el) { var b = _ueT && _ueT.get(el); return b || { v: String(_nget(el)), memo: el.__wts_memo || null }; }
+    // The value from before the edit. Up to here the field fired 'input' only (its digits before the unit), so 'input' takes them back.
+    function _entryBack(el, both) {
+        var b = _entryBefore(el);
+        if (String(_nget(el)) === b.v && !both) { el.__wts_memo = b.memo; return; }
+        _nset(el, b.v); el.__wts_memo = b.memo;
+        if (both) _fieldEvents(el); else try { el.dispatchEvent(new Event('input', { bubbles: true })); } catch (e) { /* no Event */ }
+    }
+    var UE_CSS = '.wts-ue{position:fixed;left:var(--ue-x,8px);top:var(--ue-y,8px);z-index:100000;width:300px;max-width:calc(100vw - 16px);box-sizing:border-box;padding:12px;background:var(--bg2,#161b22);color:var(--text,#e6edf3);border:1px solid var(--accent,#f0883e);border-radius:8px;box-shadow:0 12px 32px rgba(0,0,0,.5);font-size:13px;line-height:1.4}' +
+        '.wts-ue-l{color:var(--text2,#8b949e);margin-bottom:6px}.wts-ue input{width:100%;box-sizing:border-box;font:inherit;font-size:16px;padding:8px 10px;background:var(--bg,#0d1117);color:var(--text,#e6edf3);border:1px solid var(--border,#30363d);border-radius:6px}' +
+        '.wts-ue-r{margin:8px 0;font-weight:600;overflow-wrap:anywhere}.wts-ue-r small{display:block;font-weight:400;font-size:12px;color:var(--text2,#8b949e)}.wts-ue-r.bad{color:var(--red,#f85149);font-weight:400}.wts-ue-r.part{color:var(--text2,#8b949e);font-weight:400}' +
+        '.wts-ue-u{display:flex;flex-wrap:wrap;gap:5px;margin:6px 0 10px}.wts-ue button{padding:5px 9px;min-height:30px;border:1px solid var(--border,#30363d);border-radius:12px;background:var(--bg3,#1c2128);color:var(--text,#e6edf3);font:inherit;font-size:12px;cursor:pointer}' +
+        '.wts-ue button.on{border-color:var(--accent,#f0883e);color:var(--accent,#f0883e)}.wts-ue-f{display:flex;justify-content:space-between;align-items:center;gap:8px;color:var(--text2,#8b949e);font-size:12px}.wts-ue-f button{border-radius:6px}';
+    var UE_KEY = 'wtspref_entry_unit';   // device: the last unit typed per quantity
+    function _ueLast(cat, unit) {
+        var o = {}; try { o = JSON.parse(_lsGet(UE_KEY) || '{}') || {}; } catch (e) { o = {}; }
+        if (unit === undefined) return typeof o[cat] === 'string' ? o[cat] : '';
+        if (o[cat] !== unit) { o[cat] = unit; _lsSet(UE_KEY, JSON.stringify(o)); }
+        return unit;
+    }
+    function _uePlace() {
+        if (!_ue) return;
+        var r = _ue.el.getBoundingClientRect(), W = G.innerWidth || 1280, H = G.innerHeight || 800, b = _ue.ov.getBoundingClientRect(), vv = G.visualViewport;
+        if (vv && vv.height) H = Math.min(H, vv.offsetTop + vv.height);
+        var w = b.width || 300, h = b.height || 190, x = Math.max(8, Math.min(r.left, W - w - 8)), y = r.bottom + 4;
+        if (y + h > H - 8) y = r.top - h - 4 >= 8 ? r.top - h - 4 : Math.max(8, H - h - 8);
+        _ueAt(_ue.ov, x, y);
+    }
+    function _ueAt(b, x, y) { b.style.setProperty('--ue-x', Math.round(x) + 'px'); b.style.setProperty('--ue-y', Math.round(y) + 'px'); }
+    function _ueShow() {
+        if (!_ue) return null;
+        var U = _ue, r = _entryRead(U.el, U.spec, U.inp.value), q = U.res;
+        while (q.firstChild) q.removeChild(q.firstChild);
+        q.className = 'wts-ue-r' + (r.error ? (r.partial ? ' part' : ' bad') : '');
+        q.appendChild(document.createTextNode(r.error || '= ' + _n6(r.shown.v, _dpOf(r.shown.text)) + (r.shown.unit === '64ths' ? '/64 in' : r.shown.unit ? ' ' + r.shown.unit : '')));
+        if (r.basisNote) { var sm = document.createElement('small'); sm.textContent = r.basisNote; q.appendChild(sm); }
+        U.inp.setAttribute('aria-invalid', r.error ? 'true' : 'false');
+        while (U.units.firstChild) U.units.removeChild(U.units.firstChild);
+        var L = r.choices ? r.choices.map(function (c) { return c.unit; }) : (U.spec.units ? U.spec.units(r) : U.spec.cat ? entryUnits(U.spec.cat).map(function (x) { return x.unit; }) : []);
+        if (L.length > 1 || r.choices) L.forEach(function (u) {
+            var b = document.createElement('button'); b.type = 'button'; b.textContent = u; if (u === r.unit) b.className = 'on';
+            b.addEventListener('click', function () { _uePick(u); }); U.units.appendChild(b);
+        });
+        U.units.style.display = U.units.firstChild ? '' : 'none';
+        U.last = r;
+        _uePlace();
+        return r;
+    }
+    function _dpOf(t) { var m = /\.(\d+)$/.exec(t); return m ? m[1].length : /e/i.test(t) ? null : 0; }
+    // a unit button: the number stays and takes that unit; a value the box itself filled in is converted instead
+    function _uePick(u) {
+        var U = _ue; if (!U) return;
+        if (U.filled !== null && U.inp.value === U.filled) { U.filled = U.inp.value = _ueText(U, u); }
+        else {
+            var m = /^\s*([-+−]?[\d.,\s\u00a0\u202f\/]*\d(?:[eE][-+]?\d+)?)/.exec(U.inp.value), k = m ? m[1].trim() : '';
+            U.inp.value = k ? k + ' ' + u : u;
+        }
+        _ueShow();
+        try { U.inp.focus(); } catch (e) {}
+    }
+    // the present value of the field in a unit (openEntry without text)
+    function _ueText(U, u) {
+        var s = U.spec, c = s.tagged ? parseFloat(_canonicalText(U.el, s.cat)) : NaN, d = s.cat ? _entryDef(s.cat, u) : null;
+        if (!s.tagged && s.cat) c = _entryToCanon(s.cat, _entryDef(s.cat, s.unit), parseFloat(_nget(U.el)));
+        if (!isFinite(c) || !d) return String(_nget(U.el));
+        if (d.atm) c -= d.atm * _entryAtm(U.el).psia;
+        var v = Number(_entryFromCanon(s.cat, d, c).toPrecision(6)), t = String(v);
+        return (_entryDc() ? t.replace('.', ',') : t) + ' ' + d.u;
+    }
+    function _ueClose(focus) {
+        var U = _ue; if (!U) return;
+        _ue = null;
+        if (U.ov.parentNode) U.ov.parentNode.removeChild(U.ov);
+        ['mousedown', 'click'].forEach(function (t) { document.removeEventListener(t, _ueOutside, true); });
+        document.removeEventListener('scroll', _uePlace, true);
+        if (G.removeEventListener) G.removeEventListener('resize', _uePlace);
+        if (_ueT) _ueT['delete'](U.el);
+        if (focus) try { _ueLive(U).focus(); } catch (e) {}
+    }
+    // the field itself, or the one that took its place when the page was drawn again
+    function _ueLive(U) { var n = U.el.isConnected === false && U.el.id ? _byId(U.el.id) : null; return n && _isNumEl(n) ? n : U.el; }
+    // Enter, Tab, Set or a click elsewhere. false = the text cannot be read: nothing is stored and the box stays.
+    function _ueSet(focus) {
+        var U = _ue; if (!U) return true;
+        if (U.filled !== null && U.inp.value === U.filled) { _ueClose(focus); return true; }   // shown, not changed: nothing to write
+        var r = _ueShow();
+        if (!r || r.error) { try { U.inp.focus(); } catch (e) {} return false; }
+        U.busy = true;
+        U.el = _ueLive(U);
+        _entryStore(U.el, U.spec, r);
+        if (U.spec.cat && r.unit) _ueLast(U.spec.cat, r.unit);
+        _ueClose(focus);
+        return true;
+    }
+    function _ueCancel(focus) { if (_ue) { _ue.busy = true; _ueClose(focus); } }   // the field holds the value from before the edit since the box opened
+    // Leaving with the mouse is leaving a field: the value is set before the click acts (Calculate must not run on the value from before);
+    // a text that cannot be read keeps the box open, and that click does nothing.
+    function _ueOutside(ev) {
+        var U = _ue; if (!U || (U.ov.contains && U.ov.contains(ev.target))) { if (U) U.hold = false; return; }
+        if (ev.type === 'click' && !U.hold) return;
+        if (ev.type === 'mousedown' && _ueSet(false)) return;
+        U.hold = ev.type === 'mousedown';
+        ev.preventDefault(); if (ev.stopImmediatePropagation) ev.stopImmediatePropagation(); else ev.stopPropagation();
+    }
+    function _ueNext(el, back) {         // Tab goes on from the field, as if it had been left there
+        var L = [].slice.call(document.querySelectorAll('input, select, textarea, button, a[href], [tabindex]')).filter(function (x) {
+            return x === el || (!x.disabled && x.tabIndex >= 0 && x.type !== 'hidden' && x.getClientRects && x.getClientRects().length > 0);
+        }), i = L.indexOf(el), n = L[i + (back ? -1 : 1)];
+        if (i !== -1 && n) try { n.focus(); if (n.select && _isNumEl(n)) n.select(); } catch (e) {}
+    }
+    function _ueKey(ev) {
+        if (!_ue) return;
+        var k = ev.key, el = _ue.el;
+        if (k === 'Enter' && String(ev.target && ev.target.localName) !== 'button') { ev.preventDefault(); ev.stopPropagation(); _ueSet(true); }
+        else if (k === 'Escape') { ev.preventDefault(); ev.stopPropagation(); _ueCancel(true); }
+        else if (k === 'Tab' && ev.target === _ue.inp) { ev.preventDefault(); ev.stopPropagation(); if (_ueSet(false)) _ueNext(el, ev.shiftKey); }
+        else ev.stopPropagation();
+    }
+    function _ueStyle() {
+        if (_byId('wts_ue_css')) return;
+        var st = document.createElement('style'); st.id = 'wts_ue_css'; st.textContent = UE_CSS; (document.head || document.body).appendChild(st);
+    }
+    function openEntry(el, text) {
+        if (typeof el === 'string') el = _byId(el);
+        if (!_hasDoc || !_isNumEl(el) || el.disabled || el.readOnly) return false;
+        if (_ue) { if (_ue.el === el && text == null) return true; if (!_ueSet(false)) return false; }
+        var spec = el.__wtsEntry || _entrySpec(el);
+        _ueStyle();
+        var ov = document.createElement('div'); ov.className = 'wts-ue rp-skip';
+        ov.setAttribute('role', 'dialog'); ov.setAttribute('aria-label', 'Value with a unit'); ov.setAttribute('data-rp-nosnap', ''); ov.setAttribute('data-no-persist', '');
+        var lab = document.createElement('div'); lab.className = 'wts-ue-l'; lab.textContent = spec.label || 'Value';
+        var inp = document.createElement('input'); inp.type = 'text'; inp.setAttribute('autocomplete', 'off'); inp.setAttribute('autocapitalize', 'off'); inp.setAttribute('spellcheck', 'false'); inp.setAttribute('aria-label', (spec.label || 'Value') + ', with its unit');
+        var res = document.createElement('div'); res.className = 'wts-ue-r'; res.setAttribute('role', 'status');
+        var un = document.createElement('div'); un.className = 'wts-ue-u';
+        var ft = document.createElement('div'); ft.className = 'wts-ue-f';
+        var ht = document.createElement('span'); ht.textContent = 'Enter sets it · Esc leaves it';
+        var ok = document.createElement('button'); ok.type = 'button'; ok.textContent = 'Set';
+        ok.addEventListener('click', function () { _ueSet(true); });
+        ft.appendChild(ht); ft.appendChild(ok);
+        [lab, inp, res, un, ft].forEach(function (x) { ov.appendChild(x); });
+        _ue = { el: el, spec: spec, ov: ov, inp: inp, res: res, units: un, filled: null, last: null, busy: false, hold: false };
+        if (_ueT && !_ueT.has(el)) _ueT.set(el, { v: String(_nget(el)), memo: el.__wts_memo || null });
+        if (text != null) inp.value = String(text).replace(/\s+/g, ' ');
+        else _ue.filled = inp.value = _ueText(_ue, (spec.cat && _ueLast(spec.cat)) || (spec.tagged ? _label(spec.cat) : spec.unit) || '');
+        inp.addEventListener('input', _ueShow);
+        ov.addEventListener('keydown', _ueKey);
+        // the box must sit in an open modal dialog when its field does (everything outside one is inert)
+        ((el.closest && el.closest('dialog[open]')) || document.body).appendChild(ov);
+        ['mousedown', 'click'].forEach(function (t) { document.addEventListener(t, _ueOutside, true); });
+        document.addEventListener('scroll', _uePlace, true);
+        if (G.addEventListener) G.addEventListener('resize', _uePlace);
+        _entryBack(el);                  // "150" of "150 bar" is in the field by now: it must not stay there, or be saved, as 150 psig
+        _ueShow();
+        try { inp.focus(); if (text == null) inp.select(); else if (inp.setSelectionRange) inp.setSelectionRange(inp.value.length, inp.value.length); } catch (e) {}
+        return true;
+    }
+    // A note at a field, without taking the focus: goes with the next click, key or page.
+    function _ueNote(el, text) {
+        var n = document.createElement('div'); n.className = 'wts-ue rp-skip'; n.setAttribute('role', 'alert'); n.setAttribute('data-rp-nosnap', ''); n.textContent = text;
+        _ueStyle(); document.body.appendChild(n);
+        if (el.classList) el.classList.add('input-err');
+        var r = el.getBoundingClientRect(); _ueAt(n, Math.max(8, Math.min(r.left, (G.innerWidth || 1280) - 308)), r.bottom + 4);
+        var ev = ['mousedown', 'keydown', 'h2oil:pagechange'], off = function () { if (n.parentNode) n.parentNode.removeChild(n); if (el.classList) el.classList.remove('input-err'); ev.forEach(function (t) { document.removeEventListener(t, off, true); }); };
+        ev.forEach(function (t) { document.addEventListener(t, off, true); });
+    }
+
+    // Number fields everywhere: what the field would drop opens the box; the wheel scrolls the page.
+    function _selectedAll(el) { try { var s = String(G.getSelection ? G.getSelection() : ''); return s !== '' && s === String(_nget(el)); } catch (e) { return false; } }
+    function _onBeforeInput(ev) {
+        var t = ev.target;
+        if (!_isNumEl(t) || (_ue && _ue.ov.contains && _ue.ov.contains(t))) return;
+        if (_ueT && !_ueT.has(t)) _ueT.set(t, { v: String(_nget(t)), memo: t.__wts_memo || null });      // the edit starts here
+        if (!/^insert/.test(ev.inputType || '') || ev.isComposing) return;
+        var d = ev.data; if (d == null) try { d = ev.dataTransfer ? ev.dataTransfer.getData('text') : ''; } catch (e) { d = ''; }
+        d = String(d == null ? '' : d);
+        if (d === '' || /^[\d.,+\-eE]$/.test(d)) return;                                               // typed digits, sign, point, comma, 1.5e3
+        var paste = d.length > 1, s = d.trim();
+        if (paste && /^[-+]?(\d+\.?\d*|\.\d+)([eE][-+]?\d+)?$/.test(s)) return;                           // a plain number
+        ev.preventDefault();
+        openEntry(t, paste ? s : ((_selectedAll(t) ? '' : String(_nget(t))) + d).replace(/^\s+/, ''));
+    }
+    function _onNumChange(ev) {
+        var t = ev.target;
+        if (!_isNumEl(t)) return;
+        // a browser that lets letters into a number field gives '' for the text: the last good value comes back, in words
+        if (ev.type === 'change' && t.validity && t.validity.badInput && !(_ue && _ue.el === t)) {
+            _entryBack(t, true);
+            if (_ueT) _ueT['delete'](t);
+            _ueNote(t, 'That could not be read' + (String(_nget(t)) === '' ? ': the field is empty again.' : ': the value is still ' + _nget(t) + '.') + ' Type the number, a space and the unit.');
+            return;
+        }
+        if (ev.type === 'change' && _ueT && !(_ue && _ue.el === t)) _ueT['delete'](t);                     // committed: the next edit starts from here
+        if (t.__wtsUeTip != null && t.__wtsUeTip !== String(_nget(t))) { if (/^entered as /.test(t.getAttribute('title') || '')) t.removeAttribute('title'); t.__wtsUeTip = null; }
+    }
+    // A wheel turn over a focused number field stepped its value (1500 → 1499) and the page stood still: the page scrolls instead.
+    function _onNumWheel(ev) {
+        if (ev.ctrlKey || !_isNumEl(ev.target)) return;
+        ev.preventDefault();
+        var m = ev.deltaMode === 1 ? 32 : ev.deltaMode === 2 ? (G.innerHeight || 800) * 0.9 : 1, dy = (ev.deltaY || 0) * m, dx = (ev.deltaX || 0) * m, p = ev.target.parentElement;
+        for (; p; p = p.parentElement) {
+            var cs = null; try { cs = G.getComputedStyle(p); } catch (e) {}
+            var root = p === document.scrollingElement || p === document.documentElement;
+            if (dy && p.scrollHeight > p.clientHeight + 1 && (root || /auto|scroll/.test(cs ? cs.overflowY : '')) && (dy > 0 ? p.scrollTop + p.clientHeight < p.scrollHeight - 1 : p.scrollTop > 0)) { p.scrollTop += dy; return; }
+            if (!dy && dx && p.scrollWidth > p.clientWidth + 1 && (root || /auto|scroll/.test(cs ? cs.overflowX : ''))) { p.scrollLeft += dx; return; }
+        }
+    }
+    function _installEntry() {
+        if (!_hasDoc || typeof document.addEventListener !== 'function' || G.__wtsEntryWired) return;
+        G.__wtsEntryWired = true;
+        document.addEventListener('beforeinput', _onBeforeInput, true);
+        document.addEventListener('input', _onNumChange, true);
+        document.addEventListener('change', _onNumChange, true);
+        document.addEventListener('focusout', function (ev) {
+            var t = ev.target;
+            if (_isNumEl(t)) { t.removeEventListener('wheel', _onNumWheel); if (_ueT && !(_ue && _ue.el === t)) _ueT['delete'](t); }
+            // keyboard or script took the focus out of the box (Ctrl+K): as with a click elsewhere, but nothing can be held back
+            if (_ue && !_ue.busy && _ue.ov.contains && _ue.ov.contains(t) && ev.relatedTarget && !_ue.ov.contains(ev.relatedTarget) && ev.relatedTarget !== _ue.el && !_ue.hold) { if (!_ue.last || _ue.last.error) _ueCancel(false); else _ueSet(false); }
+        }, true);
+        // listened to on the focused field only: a page-wide listener that may cancel the wheel slows every scroll
+        document.addEventListener('focusin', function (ev) { if (_isNumEl(ev.target)) ev.target.addEventListener('wheel', _onNumWheel, { passive: false }); }, true);
+        document.addEventListener('h2oil:pagechange', function () { if (_ue) { _ue.busy = true; _ueClose(false); } });
+    }
+
     var WTS_baseConditions = {
         patm: { get: patmGet, set: patmSet, resolve: patmResolve, STORAGE_KEY: PATM_KEY, MIN: PATM_MIN, MAX: PATM_MAX },
         get: baseGet,
@@ -2464,6 +3072,7 @@
         _applyForCurrentPage();
     }
 
+    _installEntry();   // typed units and the wheel on number fields: from the start, on every page
     if (_hasDoc) {
         if (document.readyState === 'complete' || document.readyState === 'interactive') {
             // Already ready — defer to next tick so any post-script
@@ -2510,6 +3119,11 @@
         displayValue: function (el) { return el ? String(_nget(el)) : ''; },
         // Restore a stored canonical value into a flipped tagged input (4.6.2).
         applyCanonical: applyCanonical,
+        // Typed units ("150 bar" in a psig field): see TYPED UNITS.
+        entryUnits: entryUnits,
+        parseEntry: parseEntry,
+        openEntry: openEntry,
+        ENTRY_FIELDS: ENTRY_FIELDS,
         // 4.7 metric gas basis (units-07): get() 'scf' | '15C', set(key),
         // k() = m³ at the scf base per Sm³, sm3PerScf(from?), text().
         gasBasis: { get: gasBasisGet, set: gasBasisSet, k: function (from) { return from ? _gasKFor(from) : _gasK; },

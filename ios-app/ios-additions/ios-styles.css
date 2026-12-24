@@ -433,3 +433,14 @@
         html.ios-app #wsb_root .wsa .wsb-btn,
         html.ios-app #wsb_root .wsa .wsb-lnk { min-height: 44px; }
         /* end of section 15 */
+
+        /* 16. The box for a value with its unit (22-units.js, .wts-ue: "150 bar" typed in a psig field). It opens at its field; here it also
+              keeps clear of the notch, the rounded corners and the home indicator. 16 px text (no zoom), finger-sized buttons. */
+        html.ios-app .wts-ue {
+            left: clamp(calc(8px + env(safe-area-inset-left)), var(--ue-x, 8px), max(calc(8px + env(safe-area-inset-left)), calc(100vw - 308px - env(safe-area-inset-right))));
+            top: max(calc(8px + env(safe-area-inset-top)), min(var(--ue-y, 8px), calc(100vh - 60px - env(safe-area-inset-bottom))));
+            max-width: calc(100vw - 16px - env(safe-area-inset-left) - env(safe-area-inset-right));
+        }
+        html.ios-app .wts-ue input { font-size: 16px; min-height: 44px; -webkit-user-select: text; user-select: text; }
+        html.ios-app .wts-ue button { min-height: 44px; min-width: 44px; font-size: 14px; }
+        /* end of section 16 */

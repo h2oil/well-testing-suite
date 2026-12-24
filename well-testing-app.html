@@ -1238,7 +1238,7 @@ let __currentCalcIds = null;
 // as "160"), which a project Save inside the canonicaliser's 0-400 ms window put into the file.
 function __legacyRecord(ids) {
     const U = window.WTS_units, data = {};
-    const canon = U && typeof U.runCanonical === 'function' && typeof U.getSystem === 'function' && U.getSystem() === 'metric';
+    const canon = U && typeof U.runCanonical === 'function';   // both systems: an imperial field can show a rounded value too
     const read = () => ids.forEach(id => { const e=$(id); if(e) data[id] = (e.type==='checkbox'?e.checked:e.value); });
     if(canon) U.runCanonical(read); else read();
     return data;
@@ -1369,11 +1369,11 @@ function __ctrlValue(el) {
     if(t === 'checkbox' || t === 'radio') return !!el.checked;
     if(el.tagName === 'SELECT' && el.multiple) return Array.from(el.options).filter(o => o.selected).map(o => o.value);
     const v = String(el.value);
-    const cat = __unitCat(el), U = __unitsApi();
+    const cat = __unitCat(el), U = __unitsApi(), memo = el.__wts_memo;
+    // the exact canonical text while the field still shows what the units layer wrote, in both unit systems
+    if(cat && U && memo && memo.cat === cat && memo.shown === v && memo.canon != null) return String(memo.canon);
     if(cat && U && U.getSystem() === 'metric') {
         // Field shows metric — store the canonical imperial value.
-        const memo = el.__wts_memo;
-        if(memo && memo.cat === cat && memo.sys === 'imperial' && memo.shown === v) return String(memo.orig);
         const n = parseFloat(v);
         if(isFinite(n)) {
             const c = U.convertCategory(n, cat, 'metric', 'imperial');
@@ -1404,14 +1404,15 @@ function __applyCtrlValue(el, v) {
     if(v == null || typeof v === 'object') return false;
     let s = String(v);
     const cat = __unitCat(el), U = __unitsApi();
-    if(cat && U && el.__wts_flipped && U.getSystem() === 'metric') {
+    if(cat && U && el.__wts_flipped) {
         // Field was already flipped to metric display — show the stored canonical value
         // with the category's display rounding and keep it exact in the memo (4.6.2,
         // units-01: the old fixed 1-dp rule turned 14.696 psia into 101.3 kPa = 14.6923).
+        // In Imperial a stored value of many digits (2175.56521184) is shown short and kept exact the same way.
         if(typeof U.applyCanonical === 'function') {
             const r = U.applyCanonical(el, s);
             if(r !== null) return r;
-        } else {
+        } else if(U.getSystem() === 'metric') {
             const n = parseFloat(s);
             if(isFinite(n)) {
                 const c = U.convertCategory(n, cat, 'imperial', 'metric');
