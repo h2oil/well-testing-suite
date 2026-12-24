@@ -622,7 +622,9 @@
             /* Dashboard */
             .dash-grid { grid-template-columns: 1fr; }
             /* Conversions */
-            .conv-row { flex-direction: column; }
+            .conv-row { flex-direction: column; align-items: stretch; }
+            .conv-row .fg-item { flex: 0 0 auto; }   /* the 180 px basis is a width: in a column it was a height, about 470 px of nothing per row */
+            .conv-row .swap-btn { align-self: center; }
             /* Tabs */
             .tabs { max-width: 100% !important; overflow-x: auto; }
             .tab-btn { font-size: 12px; padding: 8px 12px; white-space: nowrap; }
@@ -2362,10 +2364,18 @@ function __phoneHeaderMore(open) {
     if(b && b.addEventListener) b.addEventListener('click', () => __phoneHeaderMore());
 })();
 
+// Another page opens at its top; the same page drawn again (unit system, 1,5, theme, project) stays where it was.
+let __renderedPage = null;
+const __pageScrollers = body => [body, typeof body.closest === 'function' ? body.closest('.main') : null, document.scrollingElement].filter((e, i, a) => e && a.indexOf(e) === i);
+
 function render() {
     const body = $('pgBody');
     if(__pageDirty) __flushPageState(false);   // same-page re-render keeps pending edits
+    const scr = __pageScrollers(body), again = __renderedPage === page, at = scr.map(e => e.scrollTop);
+    __renderedPage = page;
     body.innerHTML = '';
+    if(!again) scr.forEach(e => { if(e.scrollTop) e.scrollTop = 0; });   // before the page draws: a page that scrolls to a part of itself still can
+    const empty = scr.map(e => e.scrollTop);
     const pages = { home: renderHome, clientinfo: renderClientInfo, aga3: renderAGA3, units: renderUnits, choke: renderChoke, flare: renderFlare, prv: renderPRV, chokeflow: renderChokeFlow, gascalc: renderGasCalc, fluid: renderFluid, tank: renderTank, vessel: renderVessel, elec: renderElec, chem: renderChem, sep: renderSep, bottomsup: renderBottomsUp, solgor: renderSolGOR, oilgas: renderOilGas, mcfshr: renderMCFShr, casing: renderCasing, chokecnv: renderChokeCnv, analogsig: renderAnalogSig, pumpsz: renderPumpSz, seprate: renderSepRate, sephand: renderSepHandling, heater: renderHeater, pipesz: renderPipeSz, turbmeter: renderTurbMeter, aircomp: renderAirComp, gensz: renderGenSz, cablesz: renderCableSz, vdrop: renderVDrop, flamearr: renderFlameArr, arc: renderARC, wts: renderWTS, releasenotes: renderReleaseNotes, gaevents: renderGAEvents, privacy: renderPrivacy, prism: renderPRiSM, dca: renderPRiSM, pta: renderPRiSM, esdhi: window.renderESDHiPilot, esdlo: window.renderESDLoPilot, hydrate: window.renderHydrateManagement, liquidline: window.renderLiquidLine, pipelife: window.renderPipeLife, wells: __renderWells };
     __mountCalcNav(pages);                     // sidebar buttons for plug-in calculators (idempotent)
     try { __sidebarEnhance(); } catch(e) {}    // accordion state, hubs + search filter for new groups/buttons
@@ -2384,6 +2394,7 @@ function render() {
     try { document.dispatchEvent(new CustomEvent('h2oil:pagechange', { detail: { page } })); } catch(_){}
     // Phone card layout for input tables — after pagechange, whose listeners (units layer) rewrite header unit labels.
     try { __wtsStackTables(body); } catch(e) {}
+    if(again) scr.forEach((e, i) => { if(at[i] && e.scrollTop === empty[i]) e.scrollTop = at[i]; });   // not when the page scrolled itself
 }
 
 // ── Canvas Chart Helper ──
@@ -3422,7 +3433,14 @@ function exportReport(title, contentHTML, subtitle) {
 
 // Universal PDF export: captures all inputs, results and charts from the
 // currently visible calculator page and routes them through the print pipeline.
+// A page can bring its own exports: window.WTS_pageExport[route] = { pdf, png, csv, json, copy }. The header buttons call the ones that are there;
+// a kind that is not there is made from the page as for every other one.
+function __ownExport(kind) {
+    const E = window.WTS_pageExport, f = E && Object.prototype.hasOwnProperty.call(E, page) && E[page] && E[page][kind];
+    return typeof f === 'function' ? f : null;
+}
 window.exportPagePDF = function() {
+    { const own = __ownExport('pdf'); if(own) return own(); }
     const body = $('pgBody');
     if(!body) { alert('No page content to export'); return; }
     const model = __v51PageTpl(collectPageReport(body));   /* v51-tpl-host-patch:T9 */ // 5.1: the page's default template (blocks)
@@ -3439,6 +3457,7 @@ function _loadImg(src) {
     });
 }
 window.exportPagePNG = async function() {
+    { const own = __ownExport('png'); if(own) return own(); }
     const body = $('pgBody');
     if(!body) { alert('No page content to export'); return; }
     const model = __v51PageTpl(collectPageReport(body));
@@ -5213,6 +5232,7 @@ function __v51ResultTablesXLSX(m, scope) {
         .then(() => ({ ok: true, fingerprint: fp.hex16, sheets: r.sheets.slice(), writer: 'WTS_xlsx', bytes: r.bytes }));
 }
 window.exportPageCSV = async function() {
+    { const own = __ownExport('csv'); if(own) return own(); }
     const body = $('pgBody');
     if(!body) { alert('No page content to export'); return false; }
     const model = collectPageReport(body, { charts:false, units:true });
@@ -5221,6 +5241,7 @@ window.exportPageCSV = async function() {
     return saveBlobWithDialog(blob, _resultsFile(model, 'csv'), [{ description:'CSV file', accept:{ 'text/csv':['.csv'] } }]);
 };
 window.exportPageJSON = async function() {
+    { const own = __ownExport('json'); if(own) return own(); }
     const body = $('pgBody');
     if(!body) { alert('No page content to export'); return false; }
     const model = collectPageReport(body, { charts:false, units:true });
@@ -5261,6 +5282,7 @@ function __flashMsg(msg) {
     setTimeout(() => { fl.classList.remove('show'); fl.textContent = prev; }, 1400);
 }
 window.copyPageResults = async function() {
+    { const own = __ownExport('copy'); if(own) return own(); }
     const body = $('pgBody');
     if(!body) return false;
     const model = collectPageReport(body, { charts:false });
@@ -6862,6 +6884,26 @@ function renderUnits(body) {
     body.appendChild(refCard);
 
     $('uc_val').oninput=()=>{ucVal=$('uc_val').value;doConv();};
+    // "150 bar" typed in From sets the number and the From unit; a unit of another quantity opens that one (box and reader: 22-units.js)
+    const UL=window.WTS_units;
+    if(UL&&typeof UL.readQuantity==='function') $('uc_val').__wtsEntry={
+        label:'From',
+        units:r=>UC[r&&r.group||ucCat].u.slice(),
+        read:t=>{
+            const r=UL.readQuantity(t,[ucCat].concat(cats.filter(c=>c!==ucCat)).map(c=>({key:c,units:UC[c].u})));
+            if(r.error) return r;
+            r.unit=r.unit||ucFrom; r.value=r.n; r.shown={text:String(r.n),v:r.n,unit:r.unit};
+            r.basisNote=[r.group!==ucCat?'opens '+r.group:'',r.note].filter(Boolean).join('; ');
+            return r;
+        },
+        set:r=>{
+            if(r.group!==ucCat){ ucCat=r.group; ucTo=''; }
+            const was=ucFrom; ucFrom=r.unit; ucVal=String(r.n);
+            if(!UC[ucCat].u.includes(ucTo)||ucTo===ucFrom) ucTo=(UC[ucCat].u.includes(was)&&was!==ucFrom)?was:UC[ucCat].u.find(u=>u!==ucFrom);
+            renderUnits(body);
+            const e=$('uc_val'); ['input','change'].forEach(k=>{ try{ e.dispatchEvent(new Event(k,{bubbles:true})); }catch(_){} });
+        }
+    };
     $('uc_from').onchange=()=>{ucFrom=$('uc_from').value;doConv();};
     $('uc_to').onchange=()=>{ucTo=$('uc_to').value;doConv();};
     $('uc_swap').onclick=()=>{
@@ -12435,9 +12477,7 @@ function renderPipeSz(body){
       <div id="pp_res"></div>
     </div></div>
     <div><div class="card"><div class="card-title">Velocity Guidelines</div>
-      <table class="dtable"><tr><th>Fluid</th><th>Min (m/s)</th><th>Max (m/s)</th></tr>
-      <tr><td>Liquid</td><td>0.8</td><td>2.5</td></tr>
-      <tr><td>Gas</td><td>10</td><td>min(20, V<sub>e</sub>)</td></tr></table>
+      <table class="dtable" id="pp_guide"></table>
       <div style="font-size:11px;color:var(--text3);margin-top:6px">Gas: V<sub>e</sub> = C/&radic;&rho; (API RP 14E, C = 100, &rho; in lb/ft&sup3;), and the line &Delta;P must stay within the set % of inlet pressure (incompressible Darcy is only valid for a small &Delta;P/P).</div>
     </div>
     <div class="card"><div class="card-title">Erosional Velocity &amp; Sand Quick Check</div><div class="fg">
@@ -12453,18 +12493,28 @@ function renderPipeSz(body){
         <div class="fg-item"><label>Gas Z-factor</label><input type="number" id="ev_z" value="0.9" step="0.01"></div>
         <div class="fg-item"><label>Pipe ID (in)</label><input type="number" id="ev_id" value="3.826" step="0.001"></div>
         <div class="fg-item"><label>Sand rate (lb/MMscf)</label><input type="number" id="ev_sand" value="" step="any" min="0" placeholder="blank = none"></div>
-        <div class="fg-item"><label>Sand particle size (&micro;m)</label><input type="number" id="ev_dp" value="250" step="10" min="1"></div>
+        <div class="fg-item"><label>Sand particle size (<span style="text-transform:none">&micro;m</span>)</label><input type="number" id="ev_dp" value="250" step="10" min="1"></div>
         <div class="fg-item"><label>Bend radius R/D (pipe diameters)</label><input type="number" id="ev_rd" value="1.5" step="0.5" min="0.5"></div>
       </div>
       <div class="btn-row"><button class="btn btn-primary" onclick="calcPipeErosion()">Check</button></div>
       <div id="ev_res"></div>
     </div></div></div>`;
+    pipeGuide();
     loadInputs('pipesz',['pp_fluid','pp_p','pp_l','pp_ql','pp_qg','pp_sg','pp_dpmax']);
     // The erosional card's inputs are tagged here (a host page; same categories the
     // units manifest would use) — after loadInputs, so restored imperial values flip once.
     const U=window.WTS_units;
     if(U&&U.tagInput){ const m={ev_p:'pressureG',ev_t:'temperature',ev_ql:'liquidRate',ev_glr:'gor',ev_id:'lengthSmall',ev_sand:'sandLoading'}; for(const id in m) U.tagInput(id,m[id]); }
 }
+// Velocities of this page are calculated in m/s and shown in the unit system of the page: ft/s in Imperial (6.1.1 showed m/s in both).
+const _ppV=(v,dp)=>fmt(_uMetric()?v:v/0.3048,dp), _ppU=()=>_uMetric()?'m/s':'ft/s';
+function pipeGuide(){
+    const t=$('pp_guide'); if(!t) return;
+    t.innerHTML=`<tr><th>Fluid</th><th>Min (${_ppU()})</th><th>Max (${_ppU()})</th></tr>
+      <tr><td>Liquid</td><td>${_ppV(0.8,1)}</td><td>${_ppV(2.5,1)}</td></tr>
+      <tr><td>Gas</td><td>${_ppV(10,0)}</td><td>min(${_ppV(20,0)}, V<sub>e</sub>)</td></tr>`;
+}
+document.addEventListener('wts:unit-system-changed',pipeGuide);
 // Erosional velocity & sand quick check (roadmap #15), a card on Pipe Sizing.
 //   API RP 14E (5th ed., 1991) §2.5: Ve = C/√ρm [ft/s];
 //     ρm = (12409·S1·P + 2.7·R·Sg·P) / (198.7·P + R·T·Z)   [lb/ft³], P psia, T °R, R scf/bbl;
@@ -12591,20 +12641,20 @@ window.calcPipeSz=function(){
         if(V<vMin) flags.push('LOW');
         if(V>vMax) flags.push(Ve!=null&&V>Ve?'HIGH (&gt; V<sub>e</sub>)':'HIGH');
         if(dpBad) flags.push('&Delta;P &gt; '+fmt(dpPct,0)+' %');
-        rows+=`<tr style="${ok?'background:rgba(0,200,0,0.05)':''}"><td>${p.nps}</td><td>${fmt(V,2)}</td><td>${ok?'OK':flags.join(', ')}</td><td data-wts-unit-cat-out="pressure">${dP.toFixed(2)}</td></tr>`;
+        rows+=`<tr style="${ok?'background:rgba(0,200,0,0.05)':''}"><td>${p.nps}</td><td>${_ppV(V,2)}</td><td>${ok?'OK':flags.join(', ')}</td><td data-wts-unit-cat-out="pressure">${dP.toFixed(2)}</td></tr>`;
     });
     // If no size sits inside the velocity band, fall back to the smallest size that meets
     // the hard limits (Ve, ΔP) — the gas/liquid minimum velocity is an economic guide only.
     const recUsed=rec||recHard;
     const gasRows=Ve!=null?`<div class="rrow"><span class="rl">Gas Density</span><span class="rv">${fmt(rho,1)} kg/m&sup3; (${fmt(rho/16.018463,3)} lb/ft&sup3;)</span></div>
-      <div class="rrow"><span class="rl">Erosional Velocity V<sub>e</sub> (API RP 14E, C = 100)</span><span class="rv">${fmt(Ve,2)} m/s (${fmt(Ve/0.3048,1)} ft/s)</span></div>
-      <div class="rrow"><span class="rl">Velocity Band Used</span><span class="rv">${fmt(vMin,2)} – ${fmt(vMax,2)} m/s</span></div>
+      <div class="rrow"><span class="rl">Erosional Velocity V<sub>e</sub> (API RP 14E, C = 100)</span><span class="rv">${_uMetric()?fmt(Ve,2)+' m/s ('+fmt(Ve/0.3048,1)+' ft/s)':fmt(Ve/0.3048,1)+' ft/s ('+fmt(Ve,2)+' m/s)'}</span></div>
+      <div class="rrow"><span class="rl">Velocity Band Used</span><span class="rv">${_ppV(vMin,_uMetric()?2:1)} – ${_ppV(vMax,_uMetric()?2:1)} ${_ppU()}</span></div>
       <div class="rrow"><span class="rl">Max &Delta;P (${fmt(dpPct,0)} % of inlet)</span><span class="rv">${_uFmt(dpLim,'pressure',1,'psi')}</span></div>`:'';
-    const recNote=!rec&&recHard?`<div class="info-bar" style="margin-top:8px">No size is inside the ${fmt(vMin,1)}–${fmt(vMax,1)} m/s band; ${recHard} is the smallest size meeting the ${Ve!=null?'V<sub>e</sub> and &Delta;P':'maximum-velocity'} limits (velocity below the economic minimum).</div>`
+    const recNote=!rec&&recHard?`<div class="info-bar" style="margin-top:8px">No size is inside the ${_ppV(vMin,1)}–${_ppV(vMax,1)} ${_ppU()} band; ${recHard} is the smallest size meeting the ${Ve!=null?'V<sub>e</sub> and &Delta;P':'maximum-velocity'} limits (velocity below the economic minimum).</div>`
         :!recUsed?`<div class="val-error" style="margin-top:8px">No listed size (up to 12") meets the ${Ve!=null?'V<sub>e</sub> / &Delta;P':'velocity'} limits — use a larger or parallel line.</div>`:'';
     $('pp_res').innerHTML=`<div class="rbox" style="margin-top:12px"><div class="rbox-title">Recommended: ${recUsed||'None'} (${sch})</div>
       ${gasRows}
-      <table class="dtable"><tr><th>Size</th><th>Velocity (m/s)</th><th>Status</th><th data-wts-unit-label="pressure">&Delta;P (${_uMetric()?'kPa':'psi'})</th></tr>${rows}</table>
+      <table class="dtable"><tr><th>Size</th><th>Velocity (${_ppU()})</th><th>Status</th><th data-wts-unit-label="pressure">&Delta;P (${_uMetric()?'kPa':'psi'})</th></tr>${rows}</table>
       ${recNote}
       <div style="font-size:11px;color:var(--text3);margin-top:6px">Velocity and &Delta;P use Sch 40 / STD bores; the schedule shown is a pressure-class guide only.${Ve!=null?' Gas &Delta;P is incompressible Darcy at inlet density — valid only while &Delta;P is a small fraction of inlet pressure.':''}</div></div>`;
 };

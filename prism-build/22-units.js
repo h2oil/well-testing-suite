@@ -1453,7 +1453,13 @@
             next = current.replace(/\s+$/, '') + ' (' + lbl + ')';
         }
         try {
-            labelEl.textContent = next;
+            // Form labels are shown in capitals: "mPa·s" would read as megapascal and "mbar" as megabar. These two keep their case.
+            var at = /^(mPa·s|mbar)$/.test(lbl) ? next.indexOf('(' + lbl + ')') : -1;
+            labelEl.textContent = at === -1 ? next : next.slice(0, at + 1);
+            if (at !== -1) {
+                var sp = document.createElement('span'); sp.style.textTransform = 'none'; sp.textContent = lbl;
+                labelEl.appendChild(sp); labelEl.appendChild(document.createTextNode(next.slice(at + 1 + lbl.length)));
+            }
         } catch (e) {}
     }
 
@@ -2704,6 +2710,40 @@
         }
         return { value: Number(c.toPrecision(12)), unit: d.u, n: n, basisNote: note.join('; ') };
     }
+    // A number and a unit out of lists of names (Unit Conversions): groups = [{key, units}], the open quantity first. A spelling of the open
+    // quantity wins, then an exact name of another one, then another spelling. → {n, unit, group, note} | {error, partial}; unit '' = a bare number.
+    var ENTRY_ALIAS2 = { 'tonshort': ['ton', 'tons', 'shortton', 'shorttons'], 'tonnemetric': ['t', 'te', 'tonne', 'tonnes', 'mt'], 'galus': ['gal', 'usgal', 'gallon', 'gallons'], 'miles': ['mi', 'mile'], 'yards': ['yd', 'yard'],
+        'mmhg': ['torr'], 'therm': ['therms'], 'ft3/min': ['cfm', 'acfm'], 'lb/fts': ['lbm/fts'], 'sm3/d15c': ['sm3/d15'], 'api': ['degapi'], 'sg': [], 'oz': ['ounce', 'ounces'], 'g': ['gram', 'grams'], 'kwh': [] };
+    function readQuantity(text, groups) {
+        var t = String(text == null ? '' : text).trim(), has = Object.prototype.hasOwnProperty, exact = {}, other = {}, press = /^(psi|bar|kpa|mpa|kg\/cm2)([ag])$/;
+        var put = function (M, k, g, u) { if (k && !has.call(M, k)) M[k] = { group: g, unit: u }; };
+        (groups || []).forEach(function (g, i) {
+            g.units.forEach(function (u) { put(exact, _ukey(u), g.key, u); });
+            g.units.forEach(function (u) {
+                var k = _ukey(u);
+                [ENTRY_ALIAS, ENTRY_ALIAS2].forEach(function (A) { Object.keys(A).forEach(function (c) { var L = [c].concat(A[c]); if (L.indexOf(k) !== -1) L.forEach(function (a) { put(i ? other : exact, a, g.key, u); }); }); });
+            });
+        });
+        var find = function (k) { return has.call(exact, k) ? exact[k] : has.call(other, k) ? other[k] : null; }, i, k, n = NaN, d = null, note = '';
+        if (t === '') return _entryErr('Type a number and its unit.');
+        for (i = 1; i < t.length && !d; i++) {
+            k = _ukey(t.slice(i));
+            var p = press.exec(k), x = k ? find(k) || (p ? find(p[1]) : null) : null;
+            if (!x) continue;
+            n = _entryNum(t.slice(0, i));
+            if (!isFinite(n) && x.unit === 'in') n = _entryFrac(t.slice(0, i));
+            if (isFinite(n)) { d = x; if (p && !find(k)) note = 'gauge and absolute are not told apart here: the number is converted as it stands'; }
+        }
+        if (!d && isFinite(n = _entryNum(t))) d = { group: groups[0].key, unit: '' };
+        if (d) return { n: n, unit: d.unit, group: d.group, note: note };
+        var m = /^([-+−]?[\d.,\s\u00a0\u202f\/]*\d(?:[eE][-+]?\d+)?)\s*([\s\S]*)$/.exec(t), rest = m ? m[2].trim() : '';
+        if (!m) return _entryErr('Type a number first, then the unit.');
+        if (!isFinite(_entryNum(m[1])) && !isFinite(_entryFrac(m[1]))) return _entryErr('“' + m[1].trim() + '” is not one number in the format ' + (_entryDc() ? '1234,5' : '1,234.5') + '.');
+        k = _ukey(rest);
+        var part = !!k && Object.keys(exact).concat(Object.keys(other)).some(function (a) { return a.indexOf(k) === 0; }), e = _entryErr(part || !rest ? 'Go on with the unit.' : '“' + rest + '” is not a unit of this page.');
+        if (part || !rest) e.partial = true;
+        return e;
+    }
     // The atmospheric pressure between gauge and absolute: the page's own field, else the site setting, else 14.696 psia.
     function _entryAtm(el) {
         try {
@@ -2842,7 +2882,7 @@
         while (q.firstChild) q.removeChild(q.firstChild);
         q.className = 'wts-ue-r' + (r.error ? (r.partial ? ' part' : ' bad') : '');
         q.appendChild(document.createTextNode(r.error || '= ' + _n6(r.shown.v, _dpOf(r.shown.text)) + (r.shown.unit === '64ths' ? '/64 in' : r.shown.unit ? ' ' + r.shown.unit : '')));
-        if (r.basisNote) { var sm = document.createElement('small'); sm.textContent = r.basisNote; q.appendChild(sm); }
+        if (r.basisNote) { var sm = document.createElement('small'); sm.textContent = r.basisNote; q.appendChild(document.createTextNode(' ')); q.appendChild(sm); }
         U.inp.setAttribute('aria-invalid', r.error ? 'true' : 'false');
         while (U.units.firstChild) U.units.removeChild(U.units.firstChild);
         var L = r.choices ? r.choices.map(function (c) { return c.unit; }) : (U.spec.units ? U.spec.units(r) : U.spec.cat ? entryUnits(U.spec.cat).map(function (x) { return x.unit; }) : []);
@@ -3123,6 +3163,7 @@
         entryUnits: entryUnits,
         parseEntry: parseEntry,
         openEntry: openEntry,
+        readQuantity: readQuantity,
         ENTRY_FIELDS: ENTRY_FIELDS,
         // 4.7 metric gas basis (units-07): get() 'scf' | '15C', set(key),
         // k() = m³ at the scf base per Sm³, sm3PerScf(from?), text().
