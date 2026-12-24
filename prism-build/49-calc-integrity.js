@@ -11,6 +11,8 @@
 // Model-backed controls sit in data-no-persist panes (their one store is the well model, written through WTS_integrity_page.write); page
 // scalars (ig_plotStr) autosave to wts_page_integrity. window.calcIntegrity() publishes WTS_state.integrity {ok, verdict, governing:[…],
 // apb:{worst}, ts}; it recalculates on wts:unit-system-changed and wts:wellperf-model-changed (event driven, no timer).
+// Release 6.1: sub-key `ct` (coiled tubing check; tab ④, WTS_integrity_ext.wct in 49-calc-integ-ctui.js). With a record the Integrity summary has one row
+// for it and WTS_state.integrity.ct = {verdict, governing}; without one nothing on this page differs from 6.0.
 // Extensions: WTS_integrity_ext[name] = {tabHtml(n), render(ctx), act(a, btn), change(el), notes(), csv(), reset()} called in name order at call
 // time; ctx = {model, loads, triaxial, state, box(name) → #ig_res_<name>, units}; their errors are logged and never break the page.
 // FINAL at Wave 0 (kept byte-unchanged by 5.2/L1; fixture STORAGE.write, record §5.2.14 W0-C4): window.WTS_integrity_page.read() / .write(patch) —
@@ -23,7 +25,7 @@
 (function () {
     'use strict';
     var G = (typeof window !== 'undefined') ? window : globalThis;
-    var SUB_KEYS = ['df', 'ratings', 'fluids', 'packer', 'loads', 'steps', 'apb', 'annT'];
+    var SUB_KEYS = ['df', 'ratings', 'fluids', 'packer', 'loads', 'steps', 'apb', 'annT', 'ct'];
 
     // ── FINAL: the integrity sub-key writer (contract STORAGE.write) ─────────────────────────────────────────────────────────────────
     function _isObj(o) { return !!o && typeof o === 'object' && !Array.isArray(o); }
@@ -442,7 +444,7 @@
         }
         var html = '', P = null, T = null;
         if (!L.ok) {
-            html = '<div class="rbox"><div class="rbox-title">' + RB.summary + '</div><div>ℹ ' + _esc((L.errors && L.errors[0]) || 'No load case.') + ' Describe the well on Well Performance ③ (survey, tubing, casing, perforations) — this page reads that well model.</div></div>';
+            html = '<div class="rbox"><div class="rbox-title">' + RB.summary + '</div><div>ℹ ' + _esc((L.errors && L.errors[0]) || 'No load case.') + ' Describe the well on Well Performance ③ (survey, tubing, casing, perforations) — this page reads that well model.</div></div>' + (_I(M).ct ? '<div id="ig_res_wct"></div>' : '');
         } else {
             var sel = _scalar('ig_plotStr'), idx = sel !== null && sel !== '' && L.strings.some(function (s) { return String(s.idx) === sel; }) ? +sel : (L.production != null ? L.production : (L.strings[0] ? L.strings[0].idx : null));
             if (idx != null && typeof NS.pipeFor === 'function') {
@@ -473,6 +475,11 @@
                     if (row.firstChild) sb.appendChild(row.firstChild);
                 }
             }
+        }
+        // 6.1: the coiled tubing check has its own box; one row here, so that a report that keeps only this box still says it
+        if (state.ct && res && typeof document !== 'undefined' && document.createElement) {
+            var cb = null; (res.querySelectorAll ? Array.prototype.slice.call(res.querySelectorAll('.rbox')) : []).forEach(function (b) { var t = b.querySelector && b.querySelector('.rbox-title'); if (t && t.textContent === RB.summary) cb = b; });
+            if (cb) { var cr = document.createElement('div'); cr.innerHTML = _rrow('Coiled tubing check', _esc(({ ok: '✓ pass', warn: '⚠ see the warnings', needsRating: '⚠ rating needed', fail: '✗ fail' }[state.ct.verdict] || '⚠ not worked out') + ' — see its own box')); if (cr.firstChild) cb.appendChild(cr.firstChild); }
         }
         G.WTS_state.integrity = state;
         return state;
