@@ -104,6 +104,8 @@
         }
         h += '<div class="wsb-r-2">' + _cell('OD' + _unit(a, 'lengthSmall'), 'od_in', _ct(F, o.od_in, 'lengthSmall'), { max: 24, aria: 'Outside diameter' + _unit(a, 'lengthSmall'), ph: 'blank' }) +
             _cell('ID' + _unit(a, 'lengthSmall'), 'id_in', _ct(F, o.id_in, 'lengthSmall'), { max: 24, aria: 'Inside diameter' + _unit(a, 'lengthSmall'), ph: 'blank' }) + '</div>';
+        // a no-go nipple with its seal bore only: its bore is not known (release 6.1)
+        if (o.kind === 'nogo' && _fin(o.sealBore_in) && !_fin(o.id_in) && _S().nogoText) h += '<p class="wsb-r-n">' + esc(_S().nogoText(o.sealBore_in, F)) + '</p>';
         if (e && e.pipe && !o.lens_ft) {
             var same = P.kind === o.kind && ['od_in', 'id_in', 'wt_ppf', 'jt_ft'].every(function (k) { return (P[k] == null && o[k] == null) || (_fin(P[k]) && _fin(o[k]) && Math.abs(P[k] - o[k]) <= 1e-9); }) && String(P.grade || '') === String(o.grade || '') && String(P.conn || '') === String(o.conn || '');
             h += '<div class="wsb-btns wsb-r-all">' + _btn(same ? 'This is the pipe of the string' : 'Use for the whole string', 'rowpipe', { off: same }) + '</div>';

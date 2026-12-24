@@ -330,4 +330,16 @@ module.exports = [
       noErrors(app, assert);
     },
   },
+  {
+    name: 'PR12 a no-go nipple with its seal bore and no ID: the panel says the bore can be less, in the unit of the page; an ID ends it',
+    wp: 'V61-L2',
+    run(app, assert) {
+      const M = JSON.parse(JSON.stringify(app.win.WTS_schem_lib.SAMPLES.a1.build())), r = M.strings.filter((s) => s.role === 'tubing')[0].rows.filter((x) => x.kind === 'nipple')[0], has = () => (/No-go bore not entered[^.]*\.?[^.]*\./.exec(app.el('wsb_side').textContent) || [''])[0];
+      open(app, 'a1'); P(app).select([r.id]); app.flush(10); assert.strictEqual(has(), '');
+      Object.assign(r, { kind: 'nogo', sealBore_in: 2.75, id_in: null }); P(app).load(M, 'test'); app.flush(20); P(app).select([r.id]); app.flush(10);
+      assert.strictEqual(has(), 'No-go bore not entered: the smallest bore can be less than 2.75 in.');
+      app.win.WTS_units.setSystem('metric'); app.flush(20); try { assert.ok(/less than 69\.[89]\d* mm/.test(app.el('wsb_side').textContent), has()); } finally { app.win.WTS_units.setSystem('imperial'); app.flush(20); }
+      set(app, 'id_in', '2.6'); assert.strictEqual(has(), ''); noErrors(app, assert);
+    },
+  },
 ];

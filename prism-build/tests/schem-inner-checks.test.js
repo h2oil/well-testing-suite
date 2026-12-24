@@ -252,7 +252,12 @@ module.exports = [
       x = plain(S.fitAt(well('nogo', { sealBore_in: 1.9 }), v.rows[v.rows.length - 2].id)); assert.strictEqual(x.verdict, 'tooWide'); assert.ok(/against its seal bore of 1\.9/.test(x.text), x.text);
       // the smallest bore of the well
       const m0 = plain(S.stats(well('nipple', { sealBore_in: 1.5 }))).minId, m1 = plain(S.stats(well('nogo', { sealBore_in: 1.5 }))).minId, m2 = plain(S.stats(well('nogo', { sealBore_in: 1.5, id_in: 1.4 }))).minId;
-      assert.deepStrictEqual(m0, { in: 1.5, rowId: nip }); assert.strictEqual(m1.in, 1.61); assert.strictEqual(m1.nogo_in, 1.5); assert.deepStrictEqual(m2, { in: 1.4, rowId: nip });
+      assert.deepStrictEqual(m0, { in: 1.5, rowId: nip }); assert.deepStrictEqual(m1, { in: 1.5, rowId: nip, nogo_in: 1.5 }, 'the seal bore is the upper limit of the smallest bore'); assert.deepStrictEqual(m2, { in: 1.4, rowId: nip });
+      // the sheet and the workbook never print more than that limit: 2.75 in, not the 2.992 in of the pipe; the sentence for beside it
+      const E2 = B.load({ files: B.FILES.concat(['40-calc-zip.js', '49-calc-schem-io.js', '49-calc-schem-sheet.js', '49-calc-xlsx.js'].filter((f) => !B.FILES.includes(f))).sort() }), a1 = plain(E2.L.SAMPLES.a1.build()); a1.strings.forEach((s) => s.rows.forEach((r) => { if (r.id === nip) Object.assign(r, { kind: 'nogo', sealBore_in: 2.75, id_in: null }); }));
+      const c1 = E2.S.ctxOf(a1, {}), sh = E2.win.WTS_schem_sheet.build(a1, c1, { date: '2026-12-22' }), bk = E2.win.WTS_schem_io.book(a1, c1, {}); assert.ok(sh.ok);
+      assert.ok(/Smallest entered ID[^<]*<\/text><text[^>]*>2\.75 in/.test(sh.sheets.map((z) => (typeof z === 'string' ? z : z.svg)).join('')), 'sheet'); assert.ok(/Smallest entered ID",\{"v":2\.75,/.test(JSON.stringify(bk)), 'workbook');
+      assert.strictEqual(S.nogoText(E2.S.stats(a1).minId.nogo_in, E2.fmt || null), 'No-go bore not entered: the smallest bore can be less than 2.75 in.'); assert.strictEqual(S.nogoText(undefined, null), '');
       assert.strictEqual(plain(S.leftOut(well('nogo'))).noId, plain(S.leftOut(well('nipple'))).noId + 1);
       // landed in it: the seal bore, as before
       const L = (kind) => swap(E, all(I.models(E).IN8), nip, kind, { id_in: null, sealBore_in: 2.313 }), a = plain(S.fitAt(L('nogo'), 'r101')), b = plain(S.fitAt(L('nipple'), 'r101')); assert.strictEqual(a.verdict, b.verdict); assert.strictEqual(a.verdict, 'passes'); assert.ok(/its bore 2\.313 in/.test(a.text), a.text);

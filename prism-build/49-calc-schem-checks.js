@@ -19,7 +19,7 @@
 //   applyFix(M, check, o) → op result of check.fix (o.fix = the index of one of check.fixes; o.distance_ft for a fix that asks a distance)
 //   ignoreCheck(M, key, dismissed) → op-style result: the key joins (true) or leaves (false) M.ignore
 //   stats(M, ctx) → {td, stringBot, deepestShoe, tools, lines, checksOpen, joints, pups, len_ft, wtAir_lb, wtBuoy_lb, minId:{in, rowId; nogo_in only when a no-go
-//                    nipple has its seal bore and no ID: the smallest such seal bore, and the smallest bore can be less},
+//                    nipple has its seal bore and no ID: the smallest such seal bore. It counts in `in` as an upper limit, and the bore can be less: nogoText},
 //                    capTbg_bbl, capAnn_bbl, ratingMin:{psi, rowId}, fit:{rowId, setId_in, aboveShoe_ft, sid, casingSid, drift_in, od_in,
 //                    clearDrift_in, verdict, aboveTopPerf_ft, list:[the same per packer]}}  (plan section 4.2)
 //     the inner strings (role tubing); checksOpen = errors + warnings that are not dismissed (null for a model with no strings);
@@ -45,6 +45,7 @@
 //     belowHost_ft, toTopPerf_ft, fit, valves, blocks, behind, packers, vol, area, wtAir_lb, on}. vol / area null while a pipe size is missing.
 //     stats().inner = the same per string, only when there is one; fitAt() of its rows has host (the string it stands in there, null in the casing) and
 //     unknown (the rows of the host on the way without a bore); capTbg_bbl, capAnn_bbl and fit stay those of the tubing
+//   nogoText(stats().minId.nogo_in, F) → what is said beside a smallest bore that can be less (a no-go nipple without its ID)
 //   sizeText({od_in, id_in, set_psi}, F) → the size and valve setting in words; hungText(M, linePath(), F) → where a line on a string below the wellhead starts
 //   linePath(M, lineId) → {hung: true, only on a string that starts below the wellhead; id, sid, kind, side, clamp, ch, toRow, top_ft, end_ft, len_ft, rows:[ids passed], feed:[ids needing a
 //                          feed-through], couplings, joints, cross, mid} | null
@@ -275,7 +276,9 @@
         return { lim: m, id: m, drift: null, od: _fin(z.r.od_in) ? z.r.od_in : null, noDrift: false };
     }
     function _nogoOpen(r) { return r.kind === 'nogo' && _fin(r.sealBore_in) && !_fin(r.id_in); }
-    function _nogoText(F, rows) { return 'No-go bore not entered: the smallest bore can be less than ' + _dia(F, Math.min.apply(null, rows.map(function (r) { return r.sealBore_in; }))) + '.'; }
+    // nogoText(sealBore_in, F): the sentence that stands beside such a bore and beside a smallest bore with stats().minId.nogo_in; '' without one
+    function nogoText(v, F) { return _fin(v) ? 'No-go bore not entered: the smallest bore can be less than ' + _dia(F, v) + '.' : ''; }
+    function _nogoText(F, rows) { return nogoText(Math.min.apply(null, rows.map(function (r) { return r.sealBore_in; })), F); }
     // what lands in a nipple, a polished bore or a packer, and what it can land in (the seat exception of R-FIT)
     function _lands(y) { return y.info.sym === 'latch' || y.info.sym === 'seal' || y.r.kind === 'latch' || y.r.kind === 'locator' || y.r.kind === 'seal'; }
     function _seatAt(h, md) { var z = _rowAtDepth(h, md); return (z && (z.info.nipple || _symOf(z) === 'pbr' || (z.info.packer && z.info.seals))) ? z : null; }
@@ -911,7 +914,8 @@
                 var r = y.r;
                 if (y.info.pipe) out.joints += _fin(r.count) ? r.count : 0; else if (y.info.pup) out.pups++;
                 if (_fin(r.wt_ppf)) { air += r.wt_ppf * r.len_ft; anyW = true; }
-                if (_nogoOpen(r)) nogo.push(r); else [['id_in', _fin(r.id_in) ? r.id_in : null], ['sealBore_in', _fin(r.sealBore_in) ? r.sealBore_in : null]].forEach(function (b) { if (b[1] !== null && (out.minId.in === null || b[1] < out.minId.in - EPS)) out.minId = { in: b[1], rowId: r.id }; });
+                if (_nogoOpen(r)) nogo.push(r);
+                [['id_in', _fin(r.id_in) ? r.id_in : null], ['sealBore_in', _fin(r.sealBore_in) ? r.sealBore_in : null]].forEach(function (b) { if (b[1] !== null && (out.minId.in === null || b[1] < out.minId.in - EPS)) out.minId = { in: b[1], rowId: r.id }; });
                 if (_fin(r.rating_psi) && (out.ratingMin.psi === null || r.rating_psi < out.ratingMin.psi - EPS)) out.ratingMin = { psi: r.rating_psi, rowId: r.id };
                 if (T && !x.host && _fin(r.id_in)) { capT += T.capacity(r.id_in) * r.len_ft; anyC = true; }
             });
@@ -1652,7 +1656,7 @@
     // ── namespace (merged) ─────────────────────────────────────────────────────────────────────────────────────────────────────────
     S.FIT_TIGHT_IN = FIT_TIGHT_IN; S.STEEL_PPG = STEEL_PPG; S.CHECK_CODES = CHECK_CODES.slice(); S.CHECK_SEV = CHECK_SEV; S.VERDICTS = VERDICTS.slice(); S.VERDICT_WORDS = VERDICT_WORDS;
     S.checks = checks; S.applyFix = applyFix; S.ignoreCheck = ignoreCheck; S.stats = stats; S.leftOut = leftOut; S.openHoleTop = openHoleTop; S.openHoleShown = openHoleShown; S.totals = totals; S.fitAt = fitAt; S.innerOf = innerOf;
-    S.injection = injection; S.flowRuns = flowRuns; S.sizeText = sizeText; S.hungText = hungText;
+    S.injection = injection; S.flowRuns = flowRuns; S.sizeText = sizeText; S.nogoText = nogoText; S.hungText = hungText;
     S.linePath = linePath; S.protectors = protectors; S.ctxFromSurvey = ctxFromSurvey; S.ctxOf = ctxOf;
     var rev = S.rev = S.rev || {};
     rev.next = next; rev.issue = issue; rev.diff = diff; rev.restore = restore; rev.journal = journal; rev.STATUS = REV_STATUS.slice(); rev.SNAP_KEEP = SNAP_KEEP;
