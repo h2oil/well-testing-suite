@@ -31,6 +31,7 @@
 //   WTS_wellkill_compute(input)   → {ok, kill, bullhead, limits, utube, brines, …} or {ok:false, errors, bad}
 //   WTS_gradient_compute(input)   → {ok, pSurf, pBot, sections[], avgGrad, …} or {ok:false, errors, bad}
 //   WTS_wellkill_brines           the brine guide rows
+//   WTS_wellkill_lists            {read(text, {comma, old, pairs}), write(values, {comma, pairs})}: the pump curve and the sensitivity lists of Dynamic Kill (6.2)
 //
 // STATE
 //   WTS_state.wellkill = {kwf, kwfUsed, bullheadVol, pumpedVol, strokes, maspStart, maspEnd, ts, result}
@@ -655,7 +656,7 @@
     function _calcImpl() {
         var root = _byId('wk_root');
         if (!root) return null;
-        var ins = root.querySelectorAll ? root.querySelectorAll('input,select') : [];
+        var ins = root.querySelectorAll ? root.querySelectorAll('input,select,textarea') : [];
         for (var n = 0; n < ins.length; n++) if (ins[n].classList) ins[n].classList.remove('input-err');
         var a = wellkill(_readKill());
         var g = gradient(_readGrad());
@@ -738,44 +739,98 @@
         var on = _str('wk_rheo') === 'fluid';
         ['wk_rheo', 'wk_rh_fluid'].forEach(function (id) { var e = _byId(id), it = e && e.closest ? e.closest('.fg-item') : null; if (it && it.classList) it.classList.toggle('rp-skip', !on); });
     }
-    // the pump curve and the sensitivity lists are typed in the display units; the hidden wk_dk_lsys (autosaved with them) records the unit
-    // system they were written in, and a list written in the other system is rewritten once (a unit switch, a restore) — the wellperf
-    // wpls_sys rule — so typed text is never read in the wrong units
-    var LIST_CATS = { wk_dk_gppg: ['densityLiquid'], wk_dk_ggpm: ['liquidRateSmall'], wk_dk_curve: ['liquidRateSmall', 'pressure'] };
+    // The pump curve and the two sensitivity lists. 6.2 (docs/V62-PLAN.md 6.4): one reader and one writer. A list is read whole or refused with the part that is not
+    // clear; a number that is used is always a whole word of the text. Words stand apart by spaces, tabs, ";" or a comma followed by a space. A mark between digits:
+    //   comma off  9.5 is a decimal; a comma is always refused (9,10 and 1,200 mean two things)
+    //   comma on   9,5 is a decimal; 9.5 too, but a point with exactly three digits behind it is refused (1.200)
+    //   both marks, or two of one kind, in one word: refused
+    // The hidden wk_dk_lfmt = '62' says that the lists were typed or written in 6.2. Without it the text is of 6.1, whose writer always put a point: then a point is the
+    // decimal mark in both settings. The lists are in the display units: the hidden wk_dk_lsys records the unit system they were written in. After a unit switch all
+    // three are written again in the new units. While one of them is refused none is: they stay in the old units, and their labels say so
+    var LIST_IDS = ['wk_dk_curve', 'wk_dk_gppg', 'wk_dk_ggpm'], LIST_CATS = { wk_dk_gppg: ['densityLiquid'], wk_dk_ggpm: ['liquidRateSmall'], wk_dk_curve: ['liquidRateSmall', 'pressure'] };
+    var LIST_NAMES = { wk_dk_curve: 'Pump curve', wk_dk_gppg: 'Sensitivity densities', wk_dk_ggpm: 'Sensitivity rates' };
+    DK.seen = {};                            // {id: {t, comma}}: the text that was read, and the setting of the decimal comma then
     function _sysNow() { return _metric() ? 'metric' : 'imperial'; }
     function _cv(v, cat, from, to) { var U = G.WTS_units; return (from === to || !U || !U.convertCategory) ? v : U.convertCategory(v, cat, from, to); }
-    function _r6(v) { return String(+v.toPrecision(6)); }
-    function _listSync() {
-        var ls = _byId('wk_dk_lsys'), now = _sysNow(); if (!ls) return;
-        var was = ls.value === 'metric' || ls.value === 'imperial' ? ls.value : now;
-        if (was !== now) {
-            Object.keys(LIST_CATS).forEach(function (id) {
-                var e = _byId(id); if (!e || !String(e.value || '').trim()) return;
-                var cats = LIST_CATS[id];
-                if (id === 'wk_dk_curve') e.value = String(e.value).split(/\r?\n/).map(function (l) { var p = l.trim().split(/[\s;\t]+/); if (p.length < 2) return l; var a = parseFloat(p[0].replace(',', '.')), b = parseFloat(p[1].replace(',', '.')); return (_fin(a) && _fin(b)) ? _r6(_cv(a, cats[0], was, now)) + ' ' + _r6(_cv(b, cats[1], was, now)) : l; }).join('\n');
-                else e.value = String(e.value).replace(/;/g, ' ').trim().split(/\s+/).map(function (t) { var v = parseFloat(t.replace(',', '.')); return _fin(v) ? _r6(_cv(v, cats[0], was, now)) : t; }).join(' ');
-            });
-        }
-        ls.value = now;
-        var lab = function (id, t) { var l = (typeof document !== 'undefined' && document.querySelector) ? document.querySelector('label[for="' + id + '"]') : null; if (l) l.textContent = t; };
-        lab('wk_dk_curve', _curveLabel()); lab('wk_dk_gppg', _gppgLabel()); lab('wk_dk_ggpm', _ggpmLabel());
+    function _comma() { var N = G.WTS_numFormat; try { return !!(N && typeof N.decimalComma === 'function' && N.decimalComma()); } catch (e) { return false; } }
+    function _word(t, o) {      // one word → {v} | {no: what to write instead}
+        var m, w, f, d = o.comma ? ',' : '.';
+        if (/^[+-]?\d+([eE][+-]?\d+)?$/.test(t)) return { v: parseFloat(t) };
+        m = /^([+-]?)(\d*)([.,])(\d*)([eE][+-]?\d+)?$/.exec(t);
+        if (!m || !(m[2] || m[4]) || (m[3] === ',' && !m[4])) return { no: /^[+-]?[\d.,]*\d[\d.,]*$/.test(t) ? 'write each number without a thousands mark, and put spaces between the numbers' : 'it is not a number' };
+        w = m[1] + m[2]; f = m[4];
+        if (m[3] === '.' ? !(o.comma && !o.old && f.length === 3 && !m[5]) : o.comma) return { v: parseFloat(t.replace(',', '.')) };
+        // the mark can stand between thousands, before decimals, or between two numbers
+        var dec = (w || '0') + d + f, thou = f.length === 3 && !m[5] && /^[1-9]\d{0,2}$/.test(m[2]), sh = w + d + f.replace(/0+$/, '');
+        if (/[.,]$/.test(sh)) sh = w;
+        return { no: 'write ' + (thou ? (m[2].length === 3 ? w + ' ' + f + ', ' : '') + w + f + ' or ' + sh : m[3] === ',' && w && !m[5] ? dec + ', or ' + w + ' ' + f : dec) };
     }
-    function _curveLabel() { return 'Pump curve: rate and maximum pressure per line (' + (_metric() ? 'L/min, kPa' : 'gpm, psi') + ')'; }
-    function _gppgLabel() { return 'Sensitivity densities, up to 10 (' + (_metric() ? 'kg/L' : 'ppg') + ')'; }   // = the densityLiquid conversion of _lst (5.3 review)
-    function _ggpmLabel() { return 'Sensitivity rates, up to 12 (' + (_metric() ? 'L/min' : 'gpm') + ')'; }
-    function _lst(id) {
-        var s = _str(id).replace(/;/g, ' ').trim(), cat = LIST_CATS[id][0], sys = _sysNow();
-        if (!s) return [];
-        return s.split(/[\s]+/).map(function (t) { var v = parseFloat(t.replace(',', '.')); return _fin(v) ? _cv(v, cat, sys, 'imperial') : null; }).filter(function (v) { return v != null; });
-    }
-    function _curve() {
-        var out = [];
-        _str('wk_dk_curve').split(/\r?\n/).forEach(function (l) {
-            var p = l.trim().split(/[\s;\t]+/); if (p.length < 2) return;
-            var q = parseFloat(p[0].replace(',', '.')), pp = parseFloat(p[1].replace(',', '.')); if (!_fin(q) || !_fin(pp)) return;
-            out.push([_cv(q, 'liquidRateSmall', _sysNow(), 'imperial'), _cv(pp, 'pressure', _sysNow(), 'imperial')]);
+    function _quote(t) { t = String(t).trim(); return '"' + (t.length > 40 ? t.slice(0, 39) + '\u2026' : t) + '"'; }
+    // o = {comma, old, pairs}. A list → {ok, v:[numbers]}; the pump curve (pairs) → {ok, v:[[rate, pressure]]}, one pair in a line; else {ok:false, text}
+    function _listRead(text, o) {
+        var out = [], no = null;
+        String(text == null ? '' : text).split(o.pairs ? /\r\n|\r|\n/ : /$^/).forEach(function (l, n) {
+            if (no || !l.trim()) return;
+            var at = o.pairs ? 'line ' + (n + 1) + ': ' : '', g = /\d[\u00a0\u2007\u2009\u202f]\d{3}(?!\d)/.exec(l), w = l.split(/[\s;]+|,(?=[\s;]|$)/).filter(function (t) { return t !== ''; }), v = [];
+            if (g) { no = at + _quote(l) + ' is not read: write each number without a thousands mark, and put spaces between the numbers'; return; }
+            if (o.pairs && w.length !== 2) { no = at + _quote(l) + ' is not read: write a rate and a pressure, two numbers without units'; return; }
+            w.forEach(function (t) { var x = no ? null : _word(t, o); if (!x) return; if (x.no) no = at + _quote(t) + ' is not read: ' + x.no; else v.push(x.v); });
+            if (!no && o.pairs && !(v[0] >= 0 && v[1] >= 0)) no = at + _quote(l) + ' is not read: a rate and a pressure are 0 or more';
+            if (!no) { if (o.pairs) out.push(v); else out = out.concat(v); }
         });
-        return out;
+        return no ? { ok: false, text: no + '.' } : { ok: true, v: out };
+    }
+    // the shortest text that reads back as the number: 6 figures when they are enough, else 9 (a unit switch and back gives the number that was typed)
+    function _listWrite(v, o) {
+        function one(x) { var a = +x.toPrecision(6), t = String(Math.abs(a - x) <= 1e-7 * Math.abs(x) ? a : +x.toPrecision(9)); return o.comma ? t.replace('.', ',') : t; }
+        return o.pairs ? v.map(function (p) { return one(p[0]) + ' ' + one(p[1]); }).join('\n') : v.map(one).join(' ');
+    }
+    G.WTS_wellkill_lists = { read: _listRead, write: _listWrite };
+    function _listStamped() { return _str('wk_dk_lfmt') === '62'; }
+    function _listConv(v, cats, from, to) { return v.map(function (x) { return Array.isArray(x) ? x.map(function (y, i) { return _cv(y, cats[i], from, to); }) : _cv(x, cats[0], from, to); }); }
+    // the unit system the lists are in
+    function _listSys() { var v = _str('wk_dk_lsys'); return v === 'metric' || v === 'imperial' ? v : _sysNow(); }
+    function _listSync() {
+        var ls = _byId('wk_dk_lsys'), st = _byId('wk_dk_lfmt'), now = _sysNow(), comma = _comma(), was = _listSys(), old = !_listStamped(), put = false;
+        if (!ls || !st) return;
+        var L = LIST_IDS.map(function (id) {
+            // a list that was read before the setting of the decimal comma was changed is read as it was then, and written again
+            var e = _byId(id), t = e ? String(e.value || '') : '', sn = DK.seen[id], c = !old && sn && sn.t === t ? sn.comma : comma, pairs = id === 'wk_dk_curve';
+            return { id: id, e: e, blank: !t.trim(), pairs: pairs, comma: c, r: _listRead(t, { comma: c, old: old, pairs: pairs }) };
+        }), to = was !== now && L.every(function (x) { return x.r.ok; }) ? now : was;
+        L.forEach(function (x) {
+            if (x.e && !x.blank && x.r.ok && (to !== was || x.comma !== comma)) { x.e.value = _listWrite(_listConv(x.r.v, LIST_CATS[x.id], was, to), { comma: comma, pairs: x.pairs }); put = true; }
+        });
+        if (put) st.value = '62';
+        ls.value = L.every(function (x) { return x.blank; }) ? now : to;
+        L.forEach(function (x) { if (x.blank) return; if (x.r.ok && _listStamped()) DK.seen[x.id] = { t: String(x.e.value), comma: comma }; else delete DK.seen[x.id]; });
+        var lab = function (id, t) { var l = (typeof document !== 'undefined' && document.querySelector) ? document.querySelector('label[for="' + id + '"]') : null; if (l) l.textContent = t; }, m = ls.value === 'metric';
+        lab('wk_dk_curve', _curveLabel(m)); lab('wk_dk_gppg', _gppgLabel(m)); lab('wk_dk_ggpm', _ggpmLabel(m));
+    }
+    // a list was edited by hand: from now on all three follow the rules of 6.2. A list of 6.1 that would read differently then is written again
+    function _listEdited(id) {
+        var st = _byId('wk_dk_lfmt'); delete DK.seen[id]; if (!st || _listStamped()) return;
+        var comma = _comma();
+        LIST_IDS.forEach(function (x) {
+            var e = _byId(x), t = e ? String(e.value || '') : '', p = x === 'wk_dk_curve', a, b; if (x === id || !t.trim()) return;
+            a = _listRead(t, { comma: comma, old: true, pairs: p }); b = _listRead(t, { comma: comma, old: false, pairs: p });
+            if (a.ok && !(b.ok && JSON.stringify(a.v) === JSON.stringify(b.v))) e.value = _listWrite(a.v, { comma: comma, pairs: p });
+        });
+        st.value = '62';
+    }
+    function _curveLabel(m) { return 'Pump curve: rate and maximum pressure per line (' + (m ? 'L/min, kPa' : 'gpm, psi') + ')'; }
+    function _gppgLabel(m) { return 'Sensitivity densities, up to 10 (' + (m ? 'kg/L' : 'ppg') + ')'; }   // = the densityLiquid conversion of the lists (5.3 review)
+    function _ggpmLabel(m) { return 'Sensitivity rates, up to 12 (' + (m ? 'L/min' : 'gpm') + ')'; }
+    // the three lists in field units: {curve, ppg, gpm} (null = refused), said = the refusals
+    function _lists() {
+        var o = { said: [] }, sys = _listSys(), old = !_listStamped(), comma = _comma();
+        LIST_IDS.forEach(function (id) {
+            var p = id === 'wk_dk_curve', r = _listRead(_str(id), { comma: comma, old: old, pairs: p }), e = _byId(id);
+            o[p ? 'curve' : id === 'wk_dk_gppg' ? 'ppg' : 'gpm'] = r.ok ? _listConv(r.v, LIST_CATS[id], sys, 'imperial') : null;
+            if (!r.ok) { o.said.push(LIST_NAMES[id] + (p ? ', ' : ': ') + r.text + (p ? ' No pump check until it is corrected.' : ' No table until it is corrected.')); if (e && e.classList) e.classList.add('input-err'); }
+        });
+        if (o.said.length && sys !== _sysNow()) o.said.push('The pump curve and the sensitivity lists stay in ' + (sys === 'metric' ? 'L/min, kPa and kg/L' : 'gpm, psi and ppg') + ' until then.');
+        return o;
     }
     // ── 6.2 (docs/V62-PLAN.md 6.1): what was taken from Well Performance. The hidden wk_dk_src holds a record of the take, without its geometry: {v:1, key, label,
     // md, tvd, pres, kind, inj, hash}. The path itself is in memory only (DK.pulled) and is lost with the page. A record without that path gives no kill rate: the
@@ -809,7 +864,7 @@
         var pexit = _num('wk_dk_pexit'); if (!_fin(pexit)) pexit = 0;
         var ppg = _num('wk_dk_ppg'); if (!_fin(ppg)) ppg = (a && a.ok) ? a.kill.used : NaN;
         var rs = _rheoSel(), mu = _num('wk_mu'); if (!_fin(mu)) mu = 2;
-        var fg = _num('wk_fg'), stvd = _num('wk_stvd'), sfg = _num('wk_sfg');
+        var fg = _num('wk_fg'), stvd = _num('wk_stvd'), sfg = _num('wk_sfg'), ls = _lists();
         if (rec && (rec.bad || !DK.pulled || DK.pulled.hash !== rec.hash)) refuse.push(rec.bad ? 'What was taken from Well Performance cannot be read: ' + DK_AGAIN : 'The path was taken from Well Performance and is not kept: ' + DK_AGAIN);
         else if (rec) {
             // 6.2: the taken path has its own sizes and depths. What is typed over them afterwards is refused, never left aside; the pressures and the density are inputs.
@@ -827,9 +882,9 @@
         // 6.2 (docs/V62-PLAN.md 6.3): nothing is pumped down the pipe that is blowing out. The kill rate stays, the pump rows go, and it is said; the select is not changed
         else if (kind === 'pipe' && ik === 'pipe') { inj = { kind: 'none' }; notes.push('The pipe is the blowout path: enter a separate line for the pump pressure.'); }
         return { input: { path: path, p_res_psig: pres, p_exit_psig: pexit, kill_ppg: ppg, rheo: rs.spec || { model: 'newtonian', mu_cp: mu }, inj: inj,
-                 pump: { curve: _curve(), hhpMax: _fin(_num('wk_dk_hhp')) ? _num('wk_dk_hhp') : null },
+                 pump: { curve: ls.curve || [], hhpMax: _fin(_num('wk_dk_hhp')) ? _num('wk_dk_hhp') : null },
                  frac: { fg_ppg: _fin(fg) ? fg : null, tvd_ft: tvd, shoe: (_fin(stvd) && stvd > 0 && _fin(sfg)) ? { tvd_ft: stvd, sfg_ppg: sfg } : null },
-                 grid: { ppg: _lst('wk_dk_gppg'), gpm: _lst('wk_dk_ggpm') } }, rheoWarn: rs.warn, refuse: refuse, notes: notes, pulled: pulled };
+                 grid: ls.ppg && ls.gpm ? { ppg: ls.ppg, gpm: ls.gpm } : { ppg: [], gpm: [] } }, rheoWarn: rs.warn, refuse: refuse, notes: notes, pulled: pulled, lists: ls };
     }
     function _dkOpen() { var e = _byId('wk_dk_on'); return !!(e && e.checked); }
     function _dkToggle() {
@@ -863,6 +918,7 @@
         var QV = function (kk) { return _metric() ? _fmt(kk.gpm * 0.003785411784, 3) + ' m³/min' : _fmt(kk.bpm, 2) + ' bbl/min'; };
         var h = '';
         if (x.rheoWarn) h += _warn(_esc(x.rheoWarn));
+        x.lists.said.forEach(function (t) { h += _warn(_esc(t)); });
         if (!r || !r.ok) {
             res.innerHTML = h + '<div class="val-error"><strong>Dynamic kill:</strong><ul>' + ((r && r.errors) || ['no result']).map(function (e) { return '<li>' + _esc(e) + '</li>'; }).join('') + '</ul></div>';
             res.setAttribute('data-done', '1'); return;
@@ -887,11 +943,14 @@
             (k ? _row('Minimum kill rate', Q(k.gpm) + ' · ' + QV(k)) + _row('Blowout path at the kill rate: regime / Reynolds number', String(k.regime || '—') + ' / ' + _fmt(k.nre, 0)) : '') +
             (m ? _row('BHP at the kill rate', P(m.bhp)) + (m.pPump != null ? _row('Pump pressure at the kill rate', P(m.pPump)) + _row('Hydraulic power', _u(m.hhp, 'power', 0, 'hp')) : '') +
                 (m.pMaxPump != null ? _row('Pump curve maximum at the kill rate', P(m.pMaxPump)) : '') : '') +
+            // what the lists were read as (6.2 lists only: a page of 6.1 keeps its rows)
+            (_listStamped() && x.lists.curve && x.lists.curve.length ? _row('Pump curve used', x.lists.curve.slice().sort(function (p, q) { return p[0] - q[0]; }).slice(0, 12).map(function (p) { return Q(p[0]) + ' at ' + P(p[1]); }).join('; ')) : '') +
+            (_listStamped() && r.grid && r.grid.length ? _row('Densities used', r.grid.map(function (g) { return _ppgMet(g.ppg); }).join(', ')) + _row('Rates used', r.grid[0].rows.map(function (z) { return Q(z.gpm); }).join(', ') || 'none') : '') +
             (r.qMaxPump ? _row('Largest rate the pump delivers', Q(r.qMaxPump.gpm) + ' at ' + P(r.qMaxPump.p) + (r.qMaxPump.atEnd ? ' (end of the curve)' : '')) : '') +
             (ms ? ms.map(function (an) { return _row('Pump pressure against MAASP annulus ' + _esc(an.name), P(m.pPump) + ' vs ' + P(an.maasp_psi) + (m.pPump > an.maasp_psi ? ' — above' : ' — below')); }).join('') : '') +
             v;
         (r.warnings || []).forEach(function (w) {
-            if (w.code === 'RTURB_NOTE') return;
+            if (w.code === 'RTURB_NOTE' || (w.code === 'NO_CURVE' && !x.lists.curve)) return;
             if (w.code === 'GRID_RANGE') { h += _warn('Sensitivity densities outside ' + _ppgMet(6) + ' … ' + _ppgMet(25) + ' and rates outside 0 … ' + Q(20000) + ' (or beyond the first 10 densities / 12 rates) are left out of the grid (' + w.n + ' entr' + (w.n === 1 ? 'y' : 'ies') + ').'); return; }
             h += _warn(_esc(w.msg));
         });
@@ -987,11 +1046,11 @@
             _fg('wk_dk_ppg', 'Kill fluid density, blank = kill fluid used (ppg)', '', ' min="0"' + ph) +
             _sel('wk_dk_inj', 'Injection path', [{ v: 'pipe', t: 'Down the tubing (out of its bottom)' }, { v: 'annulus', t: 'Down the annulus' }, { v: 'none', t: 'Separate line (no pump pressure)' }], 'pipe') +
             _fg('wk_dk_injd', 'Injection pipe ID, blank = tubing ID (in)', '', ' min="0"' + ph) +
-            '<div class="fg-item"><label for="wk_dk_curve">' + _curveLabel() + '</label><textarea id="wk_dk_curve" rows="4" placeholder="200 5000&#10;400 4500&#10;600 3500&#10;800 2500"></textarea></div>' +
+            '<div class="fg-item"><label for="wk_dk_curve">' + _curveLabel(_metric()) + '</label><textarea id="wk_dk_curve" rows="4" placeholder="200 5000&#10;400 4500&#10;600 3500&#10;800 2500"></textarea></div>' +
             _fg('wk_dk_hhp', 'Pump hydraulic power limit, optional (hp)', '', ' min="0"') +
-            '<div class="fg-item"><label for="wk_dk_gppg">' + _gppgLabel() + '</label><input type="text" id="wk_dk_gppg" value="" placeholder="9 9.5 10"></div>' +
-            '<div class="fg-item"><label for="wk_dk_ggpm">' + _ggpmLabel() + '</label><input type="text" id="wk_dk_ggpm" value="" placeholder="300 600 900"></div>' +
-            '<div class="rp-skip" style="display:none" aria-hidden="true"><input type="text" id="wk_dk_lsys" tabindex="-1" autocomplete="off" value="' + _sysNow() + '"><input type="text" id="wk_dk_src" tabindex="-1" autocomplete="off" value=""></div>' +
+            '<div class="fg-item"><label for="wk_dk_gppg">' + _gppgLabel(_metric()) + '</label><input type="text" id="wk_dk_gppg" value="" data-no-decimal-comma placeholder="9 9.5 10"></div>' +
+            '<div class="fg-item"><label for="wk_dk_ggpm">' + _ggpmLabel(_metric()) + '</label><input type="text" id="wk_dk_ggpm" value="" data-no-decimal-comma placeholder="300 600 900"></div>' +
+            '<div class="rp-skip" style="display:none" aria-hidden="true"><input type="text" id="wk_dk_lsys" tabindex="-1" autocomplete="off" value="' + _sysNow() + '"><input type="text" id="wk_dk_lfmt" tabindex="-1" autocomplete="off" value=""><input type="text" id="wk_dk_src" tabindex="-1" autocomplete="off" value=""></div>' +
             _sel('wk_dk_wpath', 'Well Performance path to take', [{ v: 'auto', t: 'Highest P10 of the last run (else tubing)' }, { v: 'tubing', t: 'Tubing' }, { v: 'annulus', t: 'Annulus' }, { v: 'openhole', t: 'Open hole' }], 'auto') +
             '</div><div class="btn-row"><button class="btn btn-secondary" id="wk_dk_pull" type="button">Take the Well Performance worst case</button>' +
             '<button class="btn btn-secondary" id="wk_dk_unpull" type="button">Use the manual conduit</button>' +
@@ -1060,7 +1119,9 @@
         var root = _byId('wk_root');
         if (root && root.addEventListener) {
             root.addEventListener('change', function (e) {
-                if (e && e.target && /^wk_/.test(e.target.id || '')) G.calcWellKill();
+                var id = e && e.target ? String(e.target.id || '') : '';
+                if (LIST_CATS[id]) _listEdited(id);      // an edit by hand: saved values are put back without events (hooks.silent below)
+                if (/^wk_/.test(id)) G.calcWellKill();
             });
         }
         if (root && root.addEventListener) {
@@ -1084,6 +1145,8 @@
         badge: 'Well control',
         bc: 'dc-b-orange',
         desc: 'Kill-weight fluid, bullhead volumes and strokes, fracture-limited surface pressure, U-tube check, brine guide and gradients.',
+        // the saved values are put back without events and calculated once, when all of them are there: a list is never read with the unit or the stamp of another (6.2)
+        hooks: { silent: true, after: function () { G.calcWellKill(); } },
         render: function (body) { return G.renderWellKill(body); }
     };
 
@@ -1096,6 +1159,8 @@
                 if (r && r.getAttribute && r.getAttribute('data-done') === '1') { G.calcWellKill(); return; }
             }
         });
+        // the lists of another well or project were typed under a setting of the decimal comma that is not known here
+        ['wts:well-changed', 'wts:project-loaded', 'wts:project-new'].forEach(function (t) { document.addEventListener(t, function () { DK.seen = {}; }); });
     }
 })();
 

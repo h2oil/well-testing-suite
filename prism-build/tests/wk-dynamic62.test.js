@@ -4,6 +4,10 @@
 //             601 and for 3,111); the record is read strictly; a save of 6.1 is as in 6.1; the frozen 6.1 page on a save of 6.2
 //   WD2  6.2  values typed after the take: kind, MD, TVD, sizes and injection path are refused, "Separate line" and the pressures are used; a unit switch is no change
 //   WD3  6.3  nothing is pumped down the pipe that is blowing out: the kill rate as in 6.1, no pump rows, one line that says so
+//   WD4  6.4  the lists: the table of the plan, 2,000 random separators (a number that is used is a whole word of the text, none is dropped), 1,000 random lists there and
+//             back in both settings of the decimal comma, the texts that the 6.1 writer left
+//   WD6  a page saved by 6.1, with the card open and lists, gives the same report in 6.2 (field, Metric), but for the lines of plan 11.1
+//   WD5  6.4  the lists on the page: refused lists give no pump check and no table and keep the kill rate; units, decimal comma, stamp, saved pages of 6.1
 'use strict';
 const fs = require('fs'), path = require('path');
 const F = require('./_v62-shapes.js');
@@ -84,8 +88,10 @@ module.exports = [
   } },
   { name: 'WD3 manual pipe with injection down the tubing: the kill rate of 6.1, no pump rows, and it is said; the select stays; the other pairs as in 6.1', wp: WP, run(app, assert, ctx) {
     const SAY = /The pipe is the blowout path: enter a separate line for the pump pressure\./, W = app.win, old = ctx.loadApp(THEN), all = [];
+    // the rows that name what the lists were read as (6.4) stand on the new page only
+    const text = (a) => a.findAll('#wk_dkres .rrow').reduce((t, r) => (/^(Pump curve|Densities|Rates) used$/.test(r.querySelector('.rl').textContent) ? t.replace(r.textContent, '') : t), res(a));
     [app, old].forEach((a) => { start(a); set(a, 'wk_dk_tvd', 9000); set(a, 'wk_dk_curve', '100 9000\n400 6000'); set(a, 'wk_dk_gppg', '9 9.5'); set(a, 'wk_dk_ggpm', '200 400'); set(a, 'wk_dk_pres', 5200); });
-    const see = (a, path, inj) => { set(a, 'wk_dk_path', path); set(a, 'wk_dk_inj', inj); a.flush(10); return JSON.parse(JSON.stringify({ i: D(a).input, r: D(a).result, t: res(a) })); };
+    const see = (a, path, inj) => { set(a, 'wk_dk_path', path); set(a, 'wk_dk_inj', inj); a.flush(10); return JSON.parse(JSON.stringify({ i: D(a).input, r: D(a).result, t: text(a) })); };
     ['pipe', 'annulus'].forEach((path) => ['pipe', 'annulus', 'none'].forEach((inj) => {
       const n = see(app, path, inj), o = see(old, path, inj), who = path + ' + ' + inj;
       if (path === 'pipe' && inj === 'pipe') {
@@ -95,5 +101,75 @@ module.exports = [
         assert.ok(JSON.stringify(W.collectPageReport(app.el('pgBody'), { charts: false })).includes('The pipe is the blowout path'), 'in the report too');
       } else { assert.deepStrictEqual(n.i, o.i, who); assert.deepStrictEqual(n.r, o.r, who); assert.strictEqual(n.t, o.t, who); all.push(who); }
     })); assert.strictEqual(all.length, 5);
+  } },
+  { name: 'WD4 the reader and the writer of the lists: the table of the plan, random separators, there and back, the texts of the 6.1 writer', wp: WP, run(app, assert) {
+    const L = app.win.WTS_wellkill_lists, U = app.win.WTS_units, P = (x) => JSON.parse(JSON.stringify(x)), read = (t, o) => P(L.read(t, app.toWin(o)));
+    F.WK.lists.forEach((c) => { const r = read(c.text, { comma: c.comma, old: false, pairs: false }); assert.deepStrictEqual(r.ok ? r.v : null, c.ok, c.text + ' ' + c.comma); });
+    F.WK.curves.forEach((c) => { const r = read(c.text, { comma: c.comma, old: c.stamp === false, pairs: true }); assert.deepStrictEqual(r.ok ? r.v : null, c.ok, c.text + ' ' + c.comma); });
+    [['9,10', false, /"9,10" is not read: write 9\.10, or 9 10\.$/], ['1,200', false, /"1,200" is not read: write 1200 or 1\.2\.$/], ['1.200', true, /"1\.200" is not read: write 1200 or 1,2\.$/], ['300,600', false, /write 300 600, 300600 or 300\.6\.$/], ['0.125', true, /write 0,125\.$/],
+      ['9,9.5,10', false, /"9,9\.5,10" is not read: write each number without a thousands mark/], ['9 9.5 abc', false, /"abc" is not read: it is not a number\.$/], ['300/600 900', false, /"300\/600" is not read/], ['1\u202f200 9', false, /without a thousands mark/]].forEach(([t, comma, re]) => {
+      const r = read(t, { comma, old: false, pairs: false }); assert.ok(!r.ok && !('v' in r) && re.test(r.text), t + ': ' + r.text); });
+    [['200 5000\n600 psi 3500', /^line 2: "600 psi 3500" is not read: write a rate and a pressure/], ['800', /^line 1: "800" is not read/], ['200,50 4000', /"200,50" is not read: write 200\.50, or 200 50\.$/], ['200 5000; 400 4500', /two numbers/], ['200 -5', /0 or more/]].forEach(([t, re]) => { const r = read(t, { comma: false, old: false, pairs: true }); assert.ok(!r.ok && re.test(r.text), r.text); });
+    assert.deepStrictEqual(read(' 200, 5000 \n\n400;4500\t\n', { comma: false, old: false, pairs: true }).v, [[200, 5000], [400, 4500]]); assert.deepStrictEqual(read('.5 9. +8 1e3', { comma: false, old: false }).v, [0.5, 9, 8, 1000]); assert.deepStrictEqual(read('', { comma: false }), { ok: true, v: [] });
+    // random text: what is used is what stands there, word by word
+    let s = 1; const rnd = () => { s = (s * 16807) % 2147483647; return s / 2147483647; }, pick = (a) => a[Math.floor(rnd() * a.length)]; let took = 0, refused = 0;
+    for (let i = 0; i < 2000; i++) {
+      const n = 1 + Math.floor(rnd() * 6), comma = rnd() < 0.5, old = rnd() < 0.3; let t = '';
+      for (let k = 0; k < n; k++) t += (k ? pick([' ', ' ', '  ', '\t', ';', '; ', ', ', ',', '.', '/', ' / ', ' psi ', '-', '\u00a0', '\u202f']) : '') + pick([String(Math.floor(rnd() * 2000)), (rnd() * 20).toFixed(1), (rnd() * 20).toFixed(2), (rnd() * 900).toFixed(3), (rnd() * 20).toFixed(1).replace('.', ','), '1,200', '1.200', '12 000']);
+      const r = read(t, { comma, old, pairs: false }); if (!r.ok) { refused++; continue; } took++;
+      const w = t.split(/[ \t\u00a0\u202f;]+|,(?=[ \t\u00a0\u202f;]|$)/).filter((x) => x !== ''), who = JSON.stringify([t, comma, old]); assert.strictEqual(r.v.length, w.length, 'nothing dropped: ' + who);
+      w.forEach((x, k) => { assert.ok(/^[+-]?\d*[.,]?\d*$/.test(x) && !(x.includes(',') && !comma) && !(comma && !old && /\.\d{3}$/.test(x)), who); assert.strictEqual(r.v[k], Number(x.replace(',', '.')), who); });
+    }
+    assert.ok(took > 400 && refused > 400, took + ' read, ' + refused + ' refused');
+    // there and back: field units to Metric and again, in both settings; also from the text of the 6.1 writer, which put a point and 6 figures
+    const six = (v) => String(+v.toPrecision(6)), cat = ['densityLiquid', 'liquidRateSmall', 'pressure'];
+    for (let i = 0; i < 1000; i++) {
+      const c = pick(cat), pairs = i % 3 === 0, cs = pairs ? ['liquidRateSmall', 'pressure'] : [c, c], span = { densityLiquid: 19, liquidRateSmall: 3000, pressure: 12000 }, num = (k) => Number(six((k === 'densityLiquid' ? 6 : 0) + rnd() * span[k])), comma = i % 2 === 0;
+      const v = Array.from({ length: 1 + Math.floor(rnd() * 5) }, () => (pairs ? [num(cs[0]), num(cs[1])] : num(c))), conv = (a, f, t) => a.map((x) => (Array.isArray(x) ? x.map((y, k) => U.convertCategory(y, cs[k], f, t)) : U.convertCategory(x, c, f, t)));
+      const o = { comma, old: false, pairs }, w = (a) => L.write(app.toWin(a), app.toWin({ comma, pairs })), ok = (t, oo) => { const r = read(t, oo || o); assert.ok(r.ok, t + ' ' + r.text); return r.v; }, fig = (a) => JSON.stringify(a, (k, x) => (typeof x === 'number' ? +x.toPrecision(6) : x));
+      const m = ok(w(conv(ok(w(v)), 'imperial', 'metric'))), b = ok(w(conv(m, 'metric', 'imperial'))); assert.strictEqual(fig(b), fig(v), 'there and back'); assert.strictEqual(w(b), w(v), 'and the same text');
+      const t61 = v.map((x) => (Array.isArray(x) ? x.map((y, k) => six(U.convertCategory(y, cs[k], 'imperial', 'metric'))).join(' ') : six(U.convertCategory(x, c, 'imperial', 'metric')))).join(pairs ? '\n' : ' '), q = ok(t61, { comma, old: true, pairs });
+      assert.strictEqual(fig(q), fig(conv(v, 'imperial', 'metric')), 'written by 6.1: ' + t61);
+    }
+  } },
+  { name: 'WD5 the lists on the page: refused, units, decimal comma, the stamp, pages of 6.1', wp: WP, run(app, assert, ctx) {
+    const v = (a, id) => a.el(id).value, two = (a) => { set(a, 'wk_cas', 'casing-7-26'); set(a, 'wk_tub', 'tubing-3.5-9.3'); set(a, 'wk_dk_tvd', 9000); set(a, 'wk_dk_pres', 5200); }, S = (a) => a.win.WTS_state.wkdyn, dc = (a, on) => { a.win.WTS_a11y.decimalComma(on); a.flush(20); };
+    const curve = (a) => JSON.parse(JSON.stringify(S(a).input.pump.curve)), grid = (a) => JSON.parse(JSON.stringify(S(a).input.grid));
+    start(app); two(app); const g = gpm(app);
+    set(app, 'wk_dk_curve', '200 9000\n400 8000\n900 6000'); set(app, 'wk_dk_gppg', '9, 9.5'); set(app, 'wk_dk_ggpm', '300 600'); assert.strictEqual(v(app, 'wk_dk_lfmt'), '62');
+    assert.deepStrictEqual([curve(app), grid(app)], [[[200, 9000], [400, 8000], [900, 6000]], { ppg: [9, 9.5], gpm: [300, 600] }]); assert.ok(/Densities used9\.00 ppg, 9\.50 ppgRates used300 gpm, 600 gpm/.test(res(app)) && /Pump curve used200 gpm at 9,000 psi; 400 gpm/.test(res(app)), res(app)); assert.ok(S(app).result.atMin.pumpOk !== null);
+    set(app, 'wk_dk_curve', Array.from({ length: 14 }, (x, i) => (1400 - 100 * i) + ' ' + (5000 + 300 * i)).join('\n')); assert.ok(/Pump curve used100 gpm at 8,900 psi;.*; 1,200 gpm at 5,600 psi[^;]/.test(res(app).replace(/(\d psi)([A-Z])/g, '$1 $2')) && /Only the first 12 pump-curve points are used/.test(res(app)), res(app)); set(app, 'wk_dk_curve', '200 9000\n400 8000\n900 6000');
+    // refused: the kill rate stays, no pump check, no table
+    set(app, 'wk_dk_curve', '1,200 5000\n400 8000'); assert.strictEqual(gpm(app), g, 'the kill rate stays'); assert.deepStrictEqual([curve(app), S(app).result.atMin.pMaxPump, S(app).result.atMin.pumpOk, S(app).result.qMaxPump, S(app).result.grid.length], [[], null, null, null, 2]);
+    assert.ok(/⚠ Pump curve, line 1: "1,200" is not read: write 1200 or 1\.2\. No pump check until it is corrected\./.test(res(app)) && !/at least two pump-curve points/.test(res(app)), res(app)); assert.ok(app.el('wk_dk_curve').classList.contains('input-err'));
+    set(app, 'wk_dk_curve', '200 9000\n400 8000'); assert.ok(!app.el('wk_dk_curve').classList.contains('input-err')); set(app, 'wk_dk_gppg', '9,9.5,10 abc'); assert.strictEqual(gpm(app), g); assert.strictEqual(S(app).result.grid.length, 0); assert.ok(/⚠ Sensitivity densities: "9,9\.5,10" is not read/.test(res(app)) && !/kill density × rate|Densities used/.test(res(app)));
+    // a unit switch with a refused list: nothing is written, the labels say the units the lists are in, the numbers stay; corrected, all three follow
+    const lab = (id) => app.find('label[for="' + id + '"]').textContent; app.win.WTS_units.setSystem('metric'); app.flush(20); app.win.calcWellKill();
+    assert.deepStrictEqual([v(app, 'wk_dk_gppg'), v(app, 'wk_dk_curve'), v(app, 'wk_dk_ggpm'), v(app, 'wk_dk_lsys')], ['9,9.5,10 abc', '200 9000\n400 8000', '300 600', 'imperial']); assert.ok(/\(gpm, psi\)/.test(lab('wk_dk_curve')) && /\(ppg\)/.test(lab('wk_dk_gppg')) && /stay in gpm, psi and ppg until then/.test(res(app)), res(app));
+    assert.deepStrictEqual(curve(app), [[200, 9000], [400, 8000]], 'the curve is still right'); near(assert, gpm(app), g, 1e-6, 'Metric'); set(app, 'wk_dk_gppg', '9 9.5');
+    assert.ok(/^757\.08\d* 62052\.\d+\n1514\.1\d* /.test(v(app, 'wk_dk_curve')) && /^1\.078\d* 1\.138\d*$/.test(v(app, 'wk_dk_gppg')) && v(app, 'wk_dk_lsys') === 'metric' && /L\/min, kPa/.test(lab('wk_dk_curve')), v(app, 'wk_dk_curve') + ' | ' + v(app, 'wk_dk_gppg')); near(assert, grid(app).ppg[1], 9.5, 1e-7, '9.5 ppg');
+    // the decimal comma: written again both ways, also as the only number of a list and after a reload
+    dc(app, true); assert.ok(/^757,08\d* 62052,\d+\n/.test(v(app, 'wk_dk_curve')) && /^1,078\d* 1,138\d*$/.test(v(app, 'wk_dk_gppg')), v(app, 'wk_dk_curve')); near(assert, curve(app)[0][0], 200, 1e-4, '200 gpm'); assert.strictEqual(S(app).result.grid.length, 2);
+    set(app, 'wk_dk_gppg', '1,138'); near(assert, grid(app).ppg[0], 1.138 / 0.119826, 0.001, 'one number with three decimals'); assert.strictEqual(v(app, 'wk_dk_gppg'), '1,138'); save(app); const b = app.reload(); open(b); assert.strictEqual(v(b, 'wk_dk_gppg'), '1,138'); near(assert, grid(b).ppg[0], 1.138 / 0.119826, 0.001, 'after a reload');
+    set(b, 'wk_dk_gppg', '1.138'); assert.ok(/"1\.138" is not read: write 1138 or 1,138\./.test(res(b)), res(b)); set(b, 'wk_dk_gppg', '1,0785 1,1384'); dc(b, false); assert.strictEqual(v(b, 'wk_dk_gppg'), '1.0785 1.1384'); // what 6.2 wrote, with its stamp and with a decimal comma, reads the same on the frozen 6.1 page
+    dc(b, true); save(b); const then = b.reload(THEN); open(then); near(assert, curve(then)[0][0], 200, 1e-4, 'the curve in 6.1'); near(assert, curve(then)[1][1], 8000, 1e-3, 'its pressures'); assert.deepStrictEqual(grid(then).ppg.map((x) => +x.toPrecision(6)), grid(b).ppg.map((x) => +x.toPrecision(6)), 'the densities in 6.1'); near(assert, S(then).result.minRate.gpm, S(b).result.minRate.gpm, 1e-6, 'and the kill rate'); dc(b, false);
+    b.win.WTS_units.setSystem('imperial'); b.flush(20);
+    assert.deepStrictEqual([v(b, 'wk_dk_curve'), v(b, 'wk_dk_ggpm')], ['200 9000\n400 8000', '300 600'], 'as they were typed'); near(assert, gpm(b), g, 1e-6, 'back in field units');
+    // the setting was changed on another page: read by the rules of the new one, or refused; never something else
+    set(b, 'wk_dk_gppg', '9.125 9.5'); b.hook.nav('home'); b.flush(20); dc(b, true); open(b); assert.deepStrictEqual(grid(b).ppg, [9.125, 9.5]); assert.strictEqual(v(b, 'wk_dk_gppg'), '9,125 9,5'); save(b); const c = b.reload(); open(c); assert.deepStrictEqual(grid(c).ppg, [9.125, 9.5]); dc(c, false);
+    // a page of 6.1: its writer put a point and no stamp; both settings read it as 6.1 did; the stamp comes with the first edit, and the other lists keep their numbers
+    const p = ctx.loadApp(THEN); start(p); two(p); set(p, 'wk_dk_curve', '200 9000\n400 8000'); set(p, 'wk_dk_gppg', '9 9.5'); set(p, 'wk_dk_ggpm', '300 600'); p.win.WTS_units.setSystem('metric'); p.flush(20); p.win.calcWellKill(); dc(p, true); save(p); assert.strictEqual(v(p, 'wk_dk_curve').split('\n')[0], '757.082 62052.8'); const was = S(p).result.minRate.gpm;
+    const q = p.reload(NOW); open(q); assert.strictEqual(v(q, 'wk_dk_lfmt'), '', 'no edit: no stamp'); near(assert, curve(q)[0][0], 200, 1e-3, 'the curve of 6.1'); near(assert, S(q).result.minRate.gpm, was, 1e-9, 'the kill rate of 6.1'); assert.ok(!/is not read|Densities used/.test(res(q)), res(q)); assert.strictEqual(v(q, 'wk_dk_curve').split('\n')[0], '757.082 62052.8', 'not written again');
+    set(q, 'wk_dk_ggpm', '1200 2400'); assert.strictEqual(v(q, 'wk_dk_lfmt'), '62'); assert.strictEqual(v(q, 'wk_dk_curve').split('\n')[0], '757,082 62052,8', 'written again before it is read by the new rules'); near(assert, curve(q)[0][0], 200, 1e-3, 'and the same number'); assert.strictEqual(S(q).result.grid.length, 2);
+    // lists that 6.1 misread are refused on opening
+    const o = ctx.loadApp(THEN); start(o); two(o); set(o, 'wk_dk_curve', '1,200 9000\n2000 8000'); set(o, 'wk_dk_gppg', '9,10'); set(o, 'wk_dk_ggpm', '300'); assert.deepStrictEqual([curve(o)[0][0], grid(o).ppg], [1.2, [9.1]], 'the fault of 6.1'); const k61 = gpm(o); save(o);
+    const n = o.reload(NOW); open(n); assert.strictEqual(gpm(n), k61, 'the kill rate stays'); assert.deepStrictEqual([curve(n), grid(n).ppg], [[], []]); assert.ok(/"1,200" is not read/.test(res(n)) && /"9,10" is not read: write 9\.10, or 9 10/.test(res(n)));
+  } },
+  { name: 'WD6 a page saved by 6.1 gives the same report and the same numbers in 6.2', wp: WP, run(app, assert, ctx) {
+    const MORE = /true vertical depth grows more than|depth of the front is a straight line/, model = (a) => { const m = a.win.collectPageReport(a.el('pgBody'), { charts: false }); m.results.forEach((s) => { s.items = s.items.filter((i) => !(i.type === 'note' && MORE.test(i.text))); }); return JSON.stringify([m.title, m.inputs, m.results]); };
+    const p = ctx.loadApp(THEN); start(p);
+    [{ wk_dk_path: 'annulus', wk_dk_inj: 'pipe', wk_dk_curve: '200 9000\n400 8000\n900 6000', wk_dk_gppg: '9 9.5', wk_dk_ggpm: '300 600' }, { wk_dk_path: 'pipe', wk_dk_inj: 'none', wk_dk_d2: 3.958, wk_dk_tvd: 9000, wk_dk_md: 9500, wk_tpmd: 10000, wk_stvd: 6000, wk_sfg: 13 }, { wk_dk_path: 'annulus', wk_dk_inj: 'annulus', wk_dk_hhp: 900, wk_to: 'pbtd', wk_spm: 90 }, { wk_dk_on: false, wk_kwo: 11.5 }].forEach((x, i) => {
+      Object.keys(x).forEach((id) => set(p, id, x[id])); p.win.WTS_units.setSystem(i % 2 ? 'metric' : 'imperial'); p.flush(20); p.win.calcWellKill(); const want = model(p); save(p); const q = p.reload(NOW); open(q); assert.strictEqual(model(q), want, 'page ' + i); assert.strictEqual(JSON.stringify(q.win.WTS_state.wellkill.result), JSON.stringify(p.win.WTS_state.wellkill.result), 'numbers ' + i);
+      if (i < 3) assert.deepStrictEqual(JSON.parse(JSON.stringify(D(q).result)), JSON.parse(JSON.stringify(D(p).result)), 'Dynamic Kill ' + i); });
   } },
 ];
