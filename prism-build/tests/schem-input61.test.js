@@ -7,6 +7,7 @@
 //   IN4  1.3  typed injection strings and line sizes with their answers, in feet, metres and with the decimal comma; what says too little is refused with a line that reads
 //   IN5  1.3  the injection string that is there; describe writes both forms and they read back to the same well; without WTS_schem.INJECT as in 6.0; wash pipe
 //   IN6  1.3  the generator form inject: nothing silent
+//   IN8  1.6  X, R, XN and RN nipples: asked at first use, a number or the letters alone refused, the no-go bore named when it is not there; described and read back
 //   IN7  1.4  ditto marks: certain, asked and refused, in the order of the paste; the generator with ditto marks is never silent
 'use strict';
 
@@ -178,5 +179,26 @@ module.exports = [
     start(app); let q = paste(app, 'Tally A-12\nItem\tOD (in)\tLength (ft)\nPacker\t5.9\t6\nLanding nipple\t"\t2', 'new'); assert.ok(!q.off && /One ditto mark/.test(q.text), q.text); assert.strictEqual(q.X.rows[1].r.od_in, 5.9);
     q = paste(app, 'Tally A-12\n\nItem\tOD (in)\tLength (ft)\nPacker\t5.9\t6\n\nLanding nipple\t"\t2', 'new'); assert.ok(q.off && /an empty line stands above it/.test(q.text), q.text);
     const G = require('./_schem-gen-tables.js'), n = {}; for (let i = 0; i < 25; i++) { const c = G.make(8200001 + i, { kind: 'tally', ditto: true, singles: true, jtName: false }), r = G.judge(app, c); n[r.outcome] = (n[r.outcome] || 0) + 1; assert.ok(!/silent|dropped|crash/.test(r.outcome), c.seed + ' ' + JSON.stringify(r.diffs.slice(0, 2))); } assert.ok(n.right > 8, JSON.stringify(n));
+  } },
+  { name: 'IN8 X, R, XN and RN nipples, typed and in a table; a no-go nipple with a seal bore and no ID is asked', wp: WP, opts: false, run(app, assert) {
+    const E = eng(false, false), rowOf = (r) => tub(r.M2).rows.filter((x) => x.opts && x.opts.profile)[0];
+    [['XN nipple at 7000 ft', 'nogo', 'XN', 'XN nipple'], ['run RN nipple at 7000 ft', 'nogo', 'RN', 'RN nipple'], ['X nipple at 7000 ft', 'nipple', 'X', 'X nipple'], ['R landing nipple 30 ft above the packer', 'nipple', 'R', 'R landing nipple'], ['XN nipple at 7000 ft, name "XN 2.75"', 'nogo', 'XN', 'XN 2.75'], ['X nipple at 7000 ft, seal bore 2.75 in', 'nipple', 'X', 'X nipple']].forEach(([t, kind, prof, name]) => {
+      const r = go(E, t); assert.ok(r.ok && r.ask, t + '\n' + said(r)); const x = rowOf(r); assert.deepStrictEqual([x.kind, x.opts.profile, x.name, x.id_in], [kind, prof, name, undefined], t); assert.strictEqual(r.lines.filter((l) => l.kind === 'ask').length, 1, said(r));
+      const again = go(E, prof + ' nipple at 6000 ft', false, r.M2); assert.ok(again.ok && !again.ask, 'asked at first use only: ' + said(again));
+    });
+    // the seal bore is never the smallest bore of a no-go nipple
+    let r = go(E, 'XN nipple at 7000 ft, seal bore 2.75 in'); assert.ok(r.ask && /no-go bore not entered: the smallest bore can be less than 2\.75 in/.test(said(r)), said(r)); assert.deepStrictEqual([rowOf(r).sealBore_in, rowOf(r).id_in], [2.75, undefined]);
+    r = go(E, 'XN nipple at 7000 ft, seal bore 2.75 in, id 2.635 in'); assert.ok(!/not entered: the smallest/.test(said(r))); assert.deepStrictEqual([rowOf(r).sealBore_in, rowOf(r).id_in], [2.75, 2.635]);
+    assert.ok(/no-go bore not entered/.test(said(go(E, 'no-go nipple at 7000 ft, seal bore 2.75 in')))); assert.ok(/no-go bore not entered/.test(said(go(E, 'set seal bore of the no-go nipple to 2.75 in', false, go(E, 'no-go nipple at 7000 ft').M2)))); assert.ok(!go(E, 'no-go nipple at 7000 ft').ask);
+    // refused, with lines that read
+    [['XN nipple 2.75 at 7000 ft', 'BAD_NUMBER', ['seal bore 2.75 in, id and the no-go bore', 'name "XN 2.75"']], ['X nipple 2.75 at 7000 ft', 'BAD_NUMBER', ['X nipple at 7000 ft, seal bore 2.75 in', 'name "X 2.75"']], ['2.75" R nipple at 7000 ft', 'BAD_NUMBER', ['R nipple at 7000 ft, seal bore 2.75"']], ['XN at 7000 ft', 'UNKNOWN_ITEM', ['XN nipple at 7000 ft']], ['XN 2.75 at 7000 ft', 'UNKNOWN_ITEM', ['XN nipple at 7000 ft']], ['QN nipple at 7000 ft', 'UNKNOWN_ITEM', []], ['XN nipple', 'NO_DEPTH', ['XN nipple at']]].forEach(([t, code, words]) => { const q = go(E, t); assert.ok(!q.ok && q.errors[0].code === code, t + '\n' + said(q)); words.forEach((w) => assert.ok(said(q).includes(w), t + ' says ' + w + ': ' + said(q))); });
+    ['X nipple at 7000 ft, seal bore 2.75 in', 'X nipple at 7000 ft, name "X 2.75"', 'XN nipple at 7000 ft, name "XN 2.75"', 'profile nipple at 7000 ft'].forEach((t) => assert.ok(go(E, t).ok, t));
+    // described with its letters and read back
+    [[false, false], [true, true]].forEach(([m, dc]) => { const X = eng(m, dc), M = go(X, (dc ? 'XN nipple at 7000 ft, seal bore 2,75 in, id 2,635 in' : 'XN nipple at 7000 ft, seal bore 2.75 in, id 2.635 in'), m).M2, d = plain(X.C.describe(M, { metric: m })), b = plain(X.C.plan(X.S.blank(), d.text, { metric: m })); assert.ok(/profile XN/.test(d.text) && !d.left.some((t) => /profile/.test(t)), d.text); assert.ok(b.ok, said(b)); const x = rowOf(b); assert.ok(x.kind === 'nogo' && x.name === 'XN nipple' && x.opts.profile === 'XN' && near(x.sealBore_in, 2.75) && near(x.id_in, 2.635), JSON.stringify(x)); });
+    // a table: one doubt for the letters, one for the no-go bore
+    const R = plain(E.C.readTable('Item\tOD (in)\tID (in)\tSeal bore (in)\tLength (ft)\nXN nipple\t4.5\t\t2.75\t1.5\nX nipple 2.813\t4.5\t2.813\t2.813\t1.5\nRN nipple\t4\t2.6\t2.75\t1\nQN nipple\t4\t2.6\t\t1', {}));
+    assert.deepStrictEqual(R.rows.map((x) => x.kind), ['nogo', 'nipple', 'nogo', null]); assert.deepStrictEqual(R.rows.slice(0, 3).map((x) => [x.row.name, x.row.opts.profile, x.row.sealBore_in, x.row.id_in === undefined ? null : x.row.id_in]), [['XN nipple', 'XN', 2.75, null], ['X nipple 2.813', 'X', 2.813, 2.813], ['RN nipple', 'RN', 2.75, 2.6]]);
+    assert.strictEqual(R.doubts.filter((d) => /is taken as a/.test(d.text)).length, 1); assert.strictEqual(R.doubts.filter((d) => /No-go bore not entered: the smallest bore can be less than 2\.75 in at "XN nipple"/.test(d.text)).length, 1, JSON.stringify(R.doubts)); assert.ok(R.doubts.some((d) => /"2\.813" in "X nipple 2\.813" is kept in the name only/.test(d.text)));
+    const G = require('./_schem-gen-lines.js'), of = G.formEngines(); for (let i = 0; i < 400; i++) { const c = G.makeForm(620001 + i, 'nipple'), J = G.judgeForm(of, c); assert.ok(J.verdict !== 'silent', c.text + ' ' + J.why); }
   } }
 ];

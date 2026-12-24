@@ -988,9 +988,9 @@
         c = cols[m[2]] = cols[m[2]] || {}; if (m[1] === 'col') { c.key = v; delete c.unit; } else c.unit = v;
         return true;
     }
-    var KEYS = [['', 'Not used'], ['name', 'Item'], ['len', 'Length'], ['lenj', 'Length of one joint'], ['count', 'Joints'], ['top', 'Top depth'], ['bot', 'Bottom depth'], ['range', 'Top and bottom'], ['cum', 'Running total of the lengths'], ['od', 'OD'], ['odmax', 'Largest OD'], ['id', 'ID'], ['wt', 'Weight per length'], ['grade', 'Grade'], ['conn', 'Connection'], ['no', 'Line number'], ['unit', 'Unit'], ['serial', 'Serial number'], ['partNo', 'Part number'], ['maker', 'Maker'], ['note', 'Note'], ['string', 'String']];
+    var KEYS = [['', 'Not used'], ['name', 'Item'], ['len', 'Length'], ['lenj', 'Length of one joint'], ['count', 'Joints'], ['top', 'Top depth'], ['bot', 'Bottom depth'], ['range', 'Top and bottom'], ['cum', 'Running total of the lengths'], ['od', 'OD'], ['odmax', 'Largest OD'], ['id', 'ID'], ['sealBore', 'Seal bore'], ['wt', 'Weight per length'], ['grade', 'Grade'], ['conn', 'Connection'], ['no', 'Line number'], ['unit', 'Unit'], ['serial', 'Serial number'], ['partNo', 'Part number'], ['maker', 'Maker'], ['note', 'Note'], ['string', 'String']];
     var LEN_U = [['m', 'Metres'], ['ft', 'Feet'], ['in', 'Inches'], ['mm', 'Millimetres']];
-    function unitsOf(k) { return /^(?:len|lenj|top|bot|range|cum)$/.test(k || '') ? LEN_U : (/^(?:od|odmax|id)$/.test(k || '') ? [['in', 'Inches'], ['mm', 'Millimetres']] : (k === 'wt' ? [['lb/ft', 'Pounds per foot'], ['kg/m', 'Kilograms per metre']] : null)); }
+    function unitsOf(k) { return /^(?:len|lenj|top|bot|range|cum)$/.test(k || '') ? LEN_U : (/^(?:od|odmax|id|sealBore)$/.test(k || '') ? [['in', 'Inches'], ['mm', 'Millimetres']] : (k === 'wt' ? [['lb/ft', 'Pounds per foot'], ['kg/m', 'Kilograms per metre']] : null)); }
     function _pasteHtml(a) {
         P.api = a;
         var F = a.fmt, ui = a.ui, X = _paste(), s = X.t.s, h, modes;
