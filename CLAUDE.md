@@ -1064,7 +1064,7 @@ report snapshot, and `#hubTabs` (outside `#pgBody`) links the members. Release N
   station of Well Performance step ③ is lost when the page is left; a casing without a kind is production casing; an offshore well without a water depth has no seabed; drawing 300 rows takes ≈ 45–50 ms (fail lines of TV12 / DR9 = 2 × the plan).
 - **6.1** (PROJECT-NOTES 6.1, docs/V61-PLAN.md 15 and 17, docs/WELL-SCHEMATIC-PLAN.md 20.2): the downhole injection pressure and the coiled tubing check are provisional / assumptions (screening; no fatigue, friction, lock-up or buckling;
   sizes to confirm); Well Kill with a tapered tubing is not built (6.2); release 6.0 drops `inject` and line sizes on save and reads a file that waits for its unit as psia after a reload; "Fill in numbers" cannot tell a table without
-  depths from one listed from the bottom up when its kinds read the same from both ends; a metre tally under a feet heading is read in feet; "Take the strings from the well model" after a stung-in send has the smaller OD over the shared
+  depths from one listed from the bottom up or shuffled when its kinds still stand in the order of the string (stored without a question: 16 of 1,000 generated tables, V61-PLAN 17.3); a metre tally under a feet heading is read in feet; "Take the strings from the well model" after a stung-in send has the smaller OD over the shared
   length (said on the card); the station typed on Well Performance step ③ is kept in memory only; the unit question of a workbook sheet is not kept over a well switch; not run on WebKit or a device; help caps raised by the measured need
   (sign-off pending). Statements of the 6.0 item above that 6.1 closed: capillary strings, coiled tubing sizes and loads, ditto marks, XN nipples, text in the PDF.
 - **4.6.2 review fixes** (PROJECT-NOTES 4.6.2): large gauge files no longer overflow, but in the browser the automatic semilog / skin
@@ -1353,7 +1353,7 @@ DFIT calibration (WP8):       dfit-validate.js --set all --workers 4 --write (4.
 3D simulator tests:           149 checks (wts3d-test.js; 147/149 on a Linux LF checkout — the two CRLF checks)
 Simulator perf gate:          wts-sim-perf.js (vs frozen v3.3.1: default ≈ 1.00-1.01 (4.6.2, idle machine: minima 1.024, pooled 1.035 / 1.05; both 1.508), both items in ≈ 1.45 / 1.6, ck2 ≈ 1.0 / 1.10,
                               cushion ≈ 1.10 / 1.15, line ≈ 0.9 / 1.05); wts-calc-golden.js --check --time
-Generated HTML:               ~249750 lines (18.85 MB, LF) at 6.1; ~246560 lines (18.49 MB, LF) at 6.0; ~215150 lines (15.41 MB, LF) at 5.4; ~213450 lines (15.25 MB, LF) at 5.5; ~210760 lines (15.04 MB, LF) at 5.3; ~208030 lines (14.46 MB, LF) at 5.2; ~204960 lines (14.17 MB, LF) at 5.1 (~202400 / 13.96 MB at 5.0); www bundle ~14.5 MB (+ www/help 8.2 MB images and the guide)
+Generated HTML:               ~249750 lines (18.86 MB, LF) at 6.1; ~246560 lines (18.49 MB, LF) at 6.0; ~215150 lines (15.41 MB, LF) at 5.4; ~213450 lines (15.25 MB, LF) at 5.5; ~210760 lines (15.04 MB, LF) at 5.3; ~208030 lines (14.46 MB, LF) at 5.2; ~204960 lines (14.17 MB, LF) at 5.1 (~202400 / 13.96 MB at 5.0); www bundle ~14.5 MB (+ www/help 8.2 MB images and the guide)
 ```
 
 Latest release: v6.1 (Schematic follow-up and safer hand-offs, both platforms: docs/V61-PLAN.md — units and headings of pasted and imported test data read or asked about, injection strings, line sizes, circulation and

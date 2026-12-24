@@ -1955,6 +1955,6 @@ cell; "tail to D below the packer"; a first line with the well name and RKB; two
 string inside, or one in another; wash pipe; circulation down an inner string and back up around it; buckling, run-in and pull-out weights, fatigue and friction of coiled tubing; foamer depth on Well
 Dynamics; a tick for changes on the normal sheet; serial numbers of assembly records on the string; the name of the module in the cloud summary (next server release).
 
-**Known limits.** A tally typed in metres under a heading in feet is read in feet; the preview shows the total. A "Fill in numbers" table without depths whose kinds read the same from both ends is taken from the top. Release 6.0 drops the mark
+**Known limits.** A tally typed in metres under a heading in feet is read in feet; the preview shows the total. A "Fill in numbers" table without depths whose lines are not in the order of the string, but whose kinds are, is taken in the order of the lines without a question (docs/V61-PLAN.md 17.3 has the counts). Release 6.0 drops the mark
 of an injection string and the line sizes when it saves such a well, so every device is to be updated first. After *Send the strings* of a stung-in completion the well model holds the smaller OD over the shared length, which Circulation
 hydraulics says when it takes that model. Sizes of coiled tubing, XN / RN as no-go nipples and the raised help caps wait for the owner.

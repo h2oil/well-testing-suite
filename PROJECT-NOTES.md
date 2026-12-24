@@ -23,11 +23,13 @@ is that of 6.0), no server change, no DB migration, no new page. Lanes L1 to L6;
 - Checks: four independent checks of the integrated build, then two repeats; what they found is fixed in three rounds (V61-PLAN 17.1 to 17.3).
 - Release 6.0 beside 6.1: it drops the new keys when it saves, shows a lower required pressure for a downhole point, no coiled tubing check, only three circulation sections, and reads a file that waits for its unit as psia
   after a reload. The release note asks to update every device.
+- "Fill in numbers" without depths: a table that is not in the order of the string, but whose kinds are, is stored in the order of its lines without a question (16 of 1,000 generated tables; 217 in 6.0; V61-PLAN 17.3).
 - Left open: V61-PLAN sections 15 and 17, WELL-SCHEMATIC-PLAN 20.2. Owner: coiled tubing sizes against the pipe certificate, XN / RN as no-go nipples, raised help caps, a look at the searchable PDF on an iPhone. Not run
   on WebKit or on a device.
 - Gates of this step: rebuild-check, node --check, smoke 389, perf-budget against the 6.0 baseline, help-shots --check (234 pictures, 8,521,214 bytes; only the release notes pictures were taken again),
-  build-user-guide / publish-site --check, wts-calc-golden --check, wellperf-validate --gate --check (63 of 63), welldyn-validate --gate, account block digest equal to 6.0, name scans, ios-native, and the 98 test files that
-  touch what the third fix round changed, on the built page. Generators on new seeds: 12,000 lines and 1,500 tables the same verdicts as 6.0; 1,000 each of the forms inject and nipple, also with other words: nothing stored
+  build-user-guide / publish-site --check, wts-calc-golden --check, wellperf-validate --gate --check (63 of 63), welldyn-validate --gate, account block digest equal to 6.0, name scans, ios-native, and on the built page the 98 test files that
+  touch what the third fix round changed, then, after one more correction in the PRiSM import, 64 files on the final page (all acct-*, prism-*, wells-*, import-*, store-*, testlog-*, int-*, help-content / -page / -course).
+  wts3d-test 147 of 149 (the two CRLF checks of an LF checkout). Generators on new seeds: 12,000 lines and 1,500 tables the same verdicts as 6.0; 1,000 each of the forms inject and nipple, also with other words: nothing stored
   wrong in silence. The full acceptance run is step 7 of the plan and is not part of this step. Counts: 4021 tests in 414 files (accept-test.js --list --integration).
 
 ## 2026-12-23 — v6.0 "Well Schematic Builder" (both platforms)

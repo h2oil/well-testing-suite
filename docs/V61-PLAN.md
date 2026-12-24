@@ -492,10 +492,12 @@ Also done: TYPED-2, TYPED-5, C60-2, C60-3 (14.8 and help), GUI61-2 to GUI61-10, 
 - **"Fill in numbers", one kind in two wordings** (TYPED3-1): while a table names a kind in words that no row has ("Packer" where the rows are called Production packer), a name that several rows
   share says no more than the kind, and those lines are matched together by their order; the count names all of them. A name that one row alone has still finds it. The 1,000 tables of the check
   (seed 82000001): no complete table in the order of the string gets a wrong proposal (35 before) but one, whose cause is a choice under *First line* left from the table before; nothing that
-  6.0 stored right is wrong or refused, 53 of them are asked. A second run (500, seed 47110001): the same. Stored wrong without a word: 16 and 8 tables from the bottom up or in a mixed order
-  whose kinds read the same from both ends (known limit of 17.2).
+  6.0 stored right is wrong or refused, 53 of them are asked; two tables with depths that 17.2 stored are asked now. A second run (500, seed 47110001): the same.
+  **Known limit, stored wrong without a word:** 16 of 1,000 (11 with 17.2; 6.0: 217) and 8 of 500, all without depths and not in the order of the string: the lines are listed from the bottom up or shuffled, and their kinds still
+  stand in the order of the string. 12 of the 16 and 7 of the 8 read the same from both ends, the others are shuffled within one kind. Nothing in such a table says so (6, 1.2: same order = certain); the preview names the row of each line.
 - **A value behind a name without a comma** (TYPED3-2; differs from 6.0): valve setting, ID, OD, wall, seal bore, no-go bore, serial or part number typed into a name are asked, with the line to write;
   a pressure alone too for injection strings and strapped lines. In quote marks, and in "rename", the text is the name. "Gas lift valve 2" stays a name.
 - **PRiSM import and wells** (GUI3-1, GUI3-2; differs from 6.0): when a well is opened, created or duplicated, and on Open and New, the table that was read, its open unit and the box go before the page is drawn again, and
   the box takes the stored text of what was opened. The way in was the browser: it saved the box of the old page into the new well while that page was taken down. A new well therefore starts
   empty (PRiSM then shows its demo data), also for a table with a known unit. A workbook sheet that waits for its unit is not kept over a well switch (as over a reload).
+  Found beside it: a unit picked for the same headings in another well took the question away in the first one, but not the hold; the question stays now until it is answered there.

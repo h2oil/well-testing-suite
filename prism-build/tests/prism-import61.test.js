@@ -225,8 +225,12 @@ module.exports = [
       const c = W.WTS_wells.create('Three'); app.flush(20); assert.ok(!/furlong/.test(box())); tab(); assert.ok(!/furlong/.test(box()) && !/known here/.test(msg(app))); assert.ok(!(p0() > 90 && p0() < 110), 'not the waiting file as psia: ' + p0()); assert.strictEqual(W.PRiSM_importPending(), ''); assert.ok(c.ok);
       W.WTS_wells.switchTo(w1); tab(); assert.ok(W.WTS_wells.create('Copy', app.toWin({ duplicate: true })).ok); tab(); assert.strictEqual(box(), FUR); assert.strictEqual(p0(), a); assert.ok(/waits for its unit/.test(W.PRiSM_importPending()));
       pick(app, 'prism_unit_pressure', 'bar'); near(assert, p0(), (100 + 0.5 * Math.log(0.1)) * 14.5037738, 0.01, 'the unit picked in the duplicate'); W.WTS_wells.switchTo(w1); tab(); assert.strictEqual(p0(), a);
-      // a rename keeps the open question; New clears it
+      // the pick is kept for these headings on the device: well 1 is still held, and still has the question
+      assert.ok(/waits for its unit/.test(W.PRiSM_importPending()) && /known here/.test(msg(app)), msg(app)); assert.strictEqual(app.el('prism_unit_pressure').value, '');
+      // a rename keeps the open question; New clears it; deleting the open well shows the text of the next one
       W.WTS_wells.rename(w1, 'One'); assert.ok(/waits for its unit/.test(W.PRiSM_importPending())); assert.strictEqual(box(), FUR);
+      assert.ok(W.WTS_wells.remove(w1).ok); tab(); assert.ok(!/furlong/.test(box()) || W.WTS_wells.list().filter((x) => x.active)[0].name === 'Copy', box().slice(0, 40)); W.WTS_wells.switchTo(n.id); tab(); assert.strictEqual(box(), T2); assert.strictEqual(p0(), b);
+      load(app, FUR.replace(/furlong/, 'cubit')); assert.ok(/waits for its unit/.test(W.PRiSM_importPending())); W.WTS_project.clearAll(); tab(); assert.strictEqual(W.PRiSM_importPending(), ''); assert.ok(!/cubit/.test(box()) && !/known here/.test(msg(app)));
       assert.strictEqual(app.errors.length, 0, app.errors.map((x) => x.message).join('; '));
     },
   },

@@ -1137,6 +1137,14 @@
     // and a project; any new record takes it off.
     function _textNoteGet() { var ls = _ls(); try { var o = ls ? JSON.parse(ls.getItem('wts_prism_units') || 'null') : null; return o && typeof o === 'object' ? o : null; } catch (e) { return null; } }
     function _markAsk(on) { var o = _textNoteGet(); if (!o || !!o.ask === !!on) return; if (on) o.ask = 1; else delete o.ask; _textNote(o); }
+    // A text with the mark, read again: it is asked for its unit also when the unit was picked for the same headings in another well since (the picks are kept per
+    // heading on the device). Else the page would hold Analyse without the question that lets it go
+    function _askAgain(st, text) {
+        var o = _textNoteGet(); if (!o || !o.ask || o.hash !== _fnv(String(text || '')) || _askKeys(st).length) return;
+        var inf = _readUnits(st.headers, st.mapping, st.dateCols);
+        Object.keys(inf.unknown).forEach(function (k) { st.unknown[k] = inf.unknown[k]; delete st.unitSource[k]; });
+        if (!_askKeys(st).length) _markAsk(false);
+    }
     function _nameForText(text) {
         var st = _getState();
         var h = _fnv(String(text || ''));
@@ -1444,6 +1452,7 @@
             var ta = _byId('prism_data_paste');
             var text = ta ? ta.value : '';
             if (text.trim() && _adoptText(text, _isFresh(text))) {
+                _askAgain(st, text);
                 st.fileName = _nameForText(text);
                 if (fnl) fnl.textContent = st.fileName || '';
                 _paintAll();
@@ -1800,6 +1809,7 @@
         var st = _getState();
         text = String(text == null ? '' : text);
         if (!_adoptText(text, meta.source !== 'sample' && _isFresh(text))) return null;
+        _askAgain(st, text);
         if (_askKeys(st).length) return null;      // loaded in 6.1 with a unit that was never picked
         if (meta.name) _rememberName(text, meta.name);
         st.fileName = meta.name || _nameForText(text);
