@@ -1366,3 +1366,8 @@ asks which way the well flows, and what is not checked; five search words (veloc
 on example well I-9 (limit 10–26 → 10–27). Every step was done in the browser. Caps by the measured need, old → new (measured): the schematic guide 15 → 15.83 kB (16,207 B), production
 86.95 → 87.85 kB (87,847 B), start 28.51 → 29.42 kB (29,419 B), help text raw 429.53 → 431.35 kB (431,347 B), gzip 149.55 → 150.09 kB (150,083 B). No new picture: the six schematic shots
 were taken again and are unchanged; help, dashboard and start shots were stale (calculator count, sidebar) and re-taken; images 8,499,138 B, cap 8.53 MB unchanged.
+
+Release 6.1 (2026-12-24, docs/V61-PLAN.md section 14.4): one paragraph per item of the lanes, no new task and no new picture. Caps by the measured need, old → new (measured), owner sign-off
+pending: the schematic guide 15.83 → 18.05 kB (18,477 B), the wellperf guide 25.5 → 25.57 kB (26,179 B), production 87.85 → 90.46 kB (90,459 B), welltest 42.87 → 44.25 kB (44,245 B), safety
+35.97 → 36.57 kB (36,567 B), help text raw 431.35 → 435.95 kB (435,937 B), gzip 150.09 → 151.85 kB (151,792 B). The eight PRiSM pictures were taken again (the units card changed the page);
+images 8,518,086 B, cap 8.53 MB unchanged.

@@ -30,8 +30,8 @@ const CONTENT_FILES = ['start', 'overview', 'metering', 'welltest', 'simcourse',
 const KB = 1000;
 const CAPS = {
   '49-calc-help.js': 47.7, '49-calc-help-print.js': 14.92, '48-calc-help-start.js': 29.42, '48-calc-help-overview.js': 10.57,
-  '48-calc-help-metering.js': 27.91, '48-calc-help-welltest.js': 42.87, '48-calc-help-production.js': 87.85, '48-calc-help-livedata.js': 21.51,
-  '48-calc-help-safety.js': 35.97, '48-calc-help-process.js': 19.97, '48-calc-help-flare.js': 12.32, '48-calc-help-utilities.js': 19.96,
+  '48-calc-help-metering.js': 27.91, '48-calc-help-welltest.js': 44.25, '48-calc-help-production.js': 90.46, '48-calc-help-livedata.js': 21.51,
+  '48-calc-help-safety.js': 36.57, '48-calc-help-process.js': 19.97, '48-calc-help-flare.js': 12.32, '48-calc-help-utilities.js': 19.96,
   '48-calc-help-simcourse.js': 41.72, '48-calc-help-wpcourse.js': 9.83, '48-calc-help-manifest.js': 8.94,
 };
 // Owner decision (Q13, option 1, 2026-11-06): the v3.3.2 Help allocation is 345 kB raw and 120 kB gzip (was 330 / 90). Every
@@ -173,7 +173,12 @@ const CAPS = {
 // 6.0, help of section 19.13 (the same rule): the part "A string inside the tubing" completed after the reviews, five search words and the task "Add a
 // velocity string" (limit 10–26 → 10–27) — the guide 15 → 15.83 kB (measured 16,207 B), production 86.95 → 87.85 kB (measured 87,847), start 28.51 → 29.42
 // (measured 29,419); SUM_CAP 429.53 → 431.35 kB (measured 431,347), GZIP_CAP 149.55 → 150.09 kB (measured 150,083). No new shot: images 8,499,138 B.
-const SUM_CAP = 431.35 * KB, GZIP_CAP = 150.09 * KB;
+// 6.1 (docs/V61-PLAN.md section 14.4, the same rule — raise by the measured need, owner sign-off pending): the schematic guide with injection strings and line sizes,
+// ditto marks, serial numbers, X / R / XN / RN nipples, the comparison of revisions and the searchable PDF (15.83 → 18.05 kB, measured 18,477 B); the survey draft
+// (wellperf guide 25.5 → 25.57 kB, 26,179 B) and the PRiSM units (production 87.85 → 90.46 kB, measured 90,459); pasted headings, historian fill, circulation from the
+// schematic and the coiled tubing check (welltest 42.87 → 44.25, measured 44,245); the downhole injection point (safety 35.97 → 36.57, measured 36,567). SUM_CAP 431.35 →
+// 435.95 kB (measured 435,937), GZIP_CAP 150.09 → 151.85 kB (measured 151,792 before the shots). No new shot: PRiSM shots re-taken, images 8,518,086 B, cap 8.53 MB.
+const SUM_CAP = 435.95 * KB, GZIP_CAP = 151.85 * KB;
 const NOT_ROUTES = ['gaevents', 'dca', 'pta'];
 // 5.0 Wave 0 (docs/V5-PLAN.md §3.9 item 6, §7): routes that may go without a guide until the integrator writes it at Wave 3 (§7 step 2,
 // funded by trimming; L1 owns no help file). The release gate (§5.5) needs this list EMPTY — remove the route when its guide ships.
@@ -186,7 +191,7 @@ const OVERVIEW = ['home', 'help', 'clientinfo', 'wells', 'privacy', 'releasenote
 const MANUAL_OK = ['wts', 'prism', 'wellos', 'modbus', 'historian'].concat(OVERVIEW);
 const PARTS = ['prism', 'wts', 'buildup', 'cheminj', 'modbus', 'wellperf', 'welldyn', 'schematic'];
 // serialised guide cap in kB (1024 bytes): 14 for a parts route, 6 otherwise; wellperf 23.5 since Q21 (owner, 2026-11-13)
-const GUIDE_CAP_KB = { wellperf: 25.5, wellkill: 6.54, historian: 6.1, wellos: 6.14, schematic: 15.83 };   // 5.6.7: wellos measured 6,285 B   // 5.6.1: historian measured 6,238 B
+const GUIDE_CAP_KB = { wellperf: 25.57, wellkill: 6.54, historian: 6.1, wellos: 6.14, schematic: 18.05 };   // 5.6.7: wellos measured 6,285 B   // 5.6.1: historian measured 6,238 B
 // 5.4 (P-O1): wellperf measured 26,107 B; 5.3 (O53-1): measured 24,459 / 6,693 B
 const guideCap = (r) => GUIDE_CAP_KB[r] || (PARTS.indexOf(r) !== -1 ? 14 : 6);
 const SRC_OVERRIDE = { wts: ['31-wts-sim.js', '32-wts-3d.js', '38-wts-live.js'] };

@@ -52,7 +52,7 @@
     "orifice": "res-d 491 325 bc63aa00,tbl-d 456 306 aec54993,view-d 1280 800 a6fc7dd8,view-p 780 1688 9b9521a4",
     "pipelife": "res-d 940 76 96558a57,view-d 1280 800 26265225,view-p 780 1688 2dfe57ae",
     "pipesz": "ero-d 454 429 be9a7d62,view-d 1280 800 bf0131ed,view-p 780 1688 6049aaea",
-    "prism": "dfit-aca-d 622 257 40b6b215,dfit-board-d 648 635 9031b4d9,dfit-plan-d 549 290 08283526,dfit-tri-d 648 635 4c461fe5,load-d 324 528 78213a33,rail-d 341 604 10204018,tools-d 1280 800 f9aeb8b3,view-d 1280 800 138f9b2f,view-p 780 1688 2568389b",
+    "prism": "dfit-aca-d 622 257 55e50a7f,dfit-board-d 648 634 22f26d61,dfit-plan-d 549 290 15e39ea6,dfit-tri-d 648 634 33e9c05c,load-d 324 528 40c2825f,rail-d 341 603 4707abd2,tools-d 1280 800 6b9b26b6,view-d 1280 800 a040a97b,view-p 780 1688 2568389b",
     "privacy": "view-d 1280 800 954ea29b,view-p 780 1688 b9395fe3",
     "proving": "res-d 491 520 9fd5cf32,view-d 1280 800 66c53102,view-p 780 1688 493db76f",
     "prv": "inlet-d 449 394 c76ae598,load-d 491 341 f6f0f4d8,res-d 449 441 4a49637e,view-d 1280 800 596c7610,view-p 780 1688 9142ceb8",
@@ -81,7 +81,7 @@
   };
   var M = G.WTS_helpManifest = G.WTS_helpManifest || {};
   M.count = 234;
-  M.bytes = 8513400;   // total size of the image files (the offline download label)
+  M.bytes = 8518086;   // total size of the image files (the offline download label)
   M.data = D;
   M.base = 'help/img/';
   // get(folder, shot, view) → {file, src, w, h, v} or null; view "desktop" | "phone"; base overrides M.base

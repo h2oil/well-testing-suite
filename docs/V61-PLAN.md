@@ -433,3 +433,26 @@ Owner questions, with the default used until answered: coiled tubing size lists 
 | 21 | Compatibility test cannot run in CI; loss not stated | 5.1 frozen copy, 3.1 the loss, 14.2 the test, 14.8 the release note |
 | 22 | One commit per item; names check | R8; 5.6 and 14.3 |
 | 23 | New perf baseline empties the gate | 14.7: no new baseline |
+
+## 17. Integration record (2026-12-24, section 14 steps 1 to 4)
+
+Merged into `v61/int` in the order L6, L2, L1, L4, L5, L3: no conflict, no item reverted. L7 is not built.
+
+**Pins and results that differ from 6.0 on purpose, in addition to section 13:**
+- PRiSM import, new loads only: an explicit gauge unit other than psig / barg (for example "bar gauge", "kPa g") and a rate per hour or in 10³ m³/d are converted; a heading with an unknown unit, two units or a factor beside the unit waits for a pick (6.0 loaded it). Stored texts and saved mappings keep their 6.0 values.
+- Test Data Sheet: *Import…* of a file that is not the sheet's own export shows the preview first; a table whose days cannot be taken over beside a time of day is refused whole.
+- A stored well with two completions drawn end to end no longer gets the note `INNER_ASK` (they are one flow path). `NO_HEAD` also refuses without a join.
+- The smallest entered bore still counts the seal bore of a no-go nipple without an ID, marked as an upper limit ("or less"), instead of leaving the row out (2.7).
+- The method register has one row more (`schem.inner_inject`): `schem-l1-checks`, `schem-l1-stats`.
+- A no-go nipple typed with an ID that is not smaller than its seal bore, and "wash pipe" without a depth, are asked.
+- `XS4` allows the two new globals `WTS_schem_compare` and `WTS_schem_take`.
+
+**Changed at the integration:** in the Simple view an injection string was drawn as wide as the smallest pipe and filled the tubing; it is now a line of 2 to 3 px (JS4). The Save PDF hint says that the text can be searched: a saved file was opened in the browser's PDF viewer and in a second reader, the marked text lies on the drawn text. Row spacing on the coiled tubing card.
+
+**Tests:** `int-v61.test.js` IV1 to IV6 (section 14.2). The bore rule of the coiled tubing copy and the one of the schematic agree on a no-go nipple with only a seal bore (IV3).
+
+**Looked at in a browser:** the drawing in both views, the sheet with a comparison, circulation, the downhole point, the coiled tubing card and the heading preview at 1440 and 390 px, dark theme, field units. Not looked at: the light theme, Metric, the decimal comma.
+
+**Left as they are (cosmetic, 6.2):** the default pipe name of an injection string is "Coiled tubing" in the preview and the tally; the page writes its diameters with one decimal in Metric; the warning lines of the circulation card are larger than the text around them (as in 5.3).
+
+**Help caps** raised by the measured need: docs/HELP-GUIDE-PLAN.md, owner sign-off pending.
