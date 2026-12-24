@@ -23,7 +23,7 @@ is that of 6.0), no server change, no DB migration, no new page. Lanes L1 to L6;
 - Checks: four independent checks of the integrated build, then two repeats; what they found is fixed in three rounds (V61-PLAN 17.1 to 17.3).
 - Release 6.0 beside 6.1: it drops the new keys when it saves, shows a lower required pressure for a downhole point, no coiled tubing check, only three circulation sections, and reads a file that waits for its unit as psia
   after a reload. The release note asks to update every device.
-- "Fill in numbers" without depths: a table that is not in the order of the string, but whose kinds are, is stored in the order of its lines without a question (16 of 1,000 generated tables; 217 in 6.0; V61-PLAN 17.3).
+- "Fill in numbers" without depths: a table that fits the string from both ends is asked which end is first (V61-PLAN 17.4); equal tools in a shuffled order are stored in the order of the lines when nothing in the table shows it (2 of 400 generated tables).
 - Left open: V61-PLAN sections 15 and 17, WELL-SCHEMATIC-PLAN 20.2. Owner: coiled tubing sizes against the pipe certificate, XN / RN as no-go nipples, raised help caps, a look at the searchable PDF on an iPhone. Not run
   on WebKit or on a device.
 - Gates of this step: rebuild-check, node --check, smoke 389, perf-budget against the 6.0 baseline, help-shots --check (234 pictures, 8,521,214 bytes; only the release notes pictures were taken again),
