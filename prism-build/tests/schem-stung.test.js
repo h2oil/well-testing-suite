@@ -6,6 +6,8 @@
 //   ST4  a velocity string inside an upper completion that stands in a lower one; both sizes keep their roughness
 //   ST5  the perforations of the well model are named when they are not the open ones that are drawn (item 2.4)
 //   ST6  an injection string that runs on into the lower completion: its share there, where it ends, and no question whether the joined string stands inside
+//   ST8  annulus flow in the well model is refused with a stung-in completion
+//   ST8  annulus flow in the well model is refused with a stung-in completion
 //   ST7  a seal assembly in a polished bore, both pipes of one size: refused, with a way out that works
 'use strict';
 
@@ -21,10 +23,10 @@ function well(S, list, more) {
   if (more) more(M, () => n++); M.next = n; return freeze(M);
 }
 const DRAW = [
-  { w: [['Upper', 0, [[T27, 7005]]], ['Lower completion', 7000, [[T45, 600]]]], rows: [[0, 7005, T27], [7005, 7600, T45]], said: 'Upper stands 5.00 ft inside Lower completion: sent as one flow path; the shared 5.00 ft are sent with the smaller bore.' },
-  { w: [['Upper', 0, [[T35, 7000], [T23, 140]]], ['Lower completion', 7010, [[T45, 590]]]], rows: [[0, 7000, T35], [7000, 7140, T23], [7140, 7600, T45]], said: 'Upper stands 130.00 ft inside Lower completion: sent as one flow path; the shared 130.00 ft are sent with the smaller bore.' },
-  { w: [['Upper', 0, [[T45, 7005]]], ['Lower completion', 7000, [[T27, 600]]]], rows: [[0, 7000, T45], [7000, 7600, T27]], said: 'Lower completion stands 5.00 ft inside Upper: sent as one flow path; the shared 5.00 ft are sent with the smaller bore.' },
-  { w: [['Upper', 0, [[T27, 7200]]], ['Lower completion', 7000, [[T45, 600]]]], rows: [[0, 7200, T27], [7200, 7600, T45]], said: 'Upper stands 200.00 ft inside Lower completion: sent as one flow path; the shared 200.00 ft are sent with the smaller bore.' }];
+  { w: [['Upper', 0, [[T27, 7005]]], ['Lower completion', 7000, [[T45, 600]]]], rows: [[0, 7005, T27], [7005, 7600, T45]], said: 'Upper stands 5.00 ft inside Lower completion: sent as one flow path; the shared 5.00 ft are sent with the smaller bore. The well model draws the annulus there around the smaller pipe: a pressure loss in that annulus reads too low.' },
+  { w: [['Upper', 0, [[T35, 7000], [T23, 140]]], ['Lower completion', 7010, [[T45, 590]]]], rows: [[0, 7000, T35], [7000, 7140, T23], [7140, 7600, T45]], said: 'Upper stands 130.00 ft inside Lower completion: sent as one flow path; the shared 130.00 ft are sent with the smaller bore. The well model draws the annulus there around the smaller pipe: a pressure loss in that annulus reads too low.' },
+  { w: [['Upper', 0, [[T45, 7005]]], ['Lower completion', 7000, [[T27, 600]]]], rows: [[0, 7000, T45], [7000, 7600, T27]], said: 'Lower completion stands 5.00 ft inside Upper: sent as one flow path; the shared 5.00 ft are sent with the smaller bore. The well model draws the annulus there around the smaller pipe: a pressure loss in that annulus reads too low.' },
+  { w: [['Upper', 0, [[T27, 7200]]], ['Lower completion', 7000, [[T45, 600]]]], rows: [[0, 7200, T27], [7200, 7600, T45]], said: 'Upper stands 200.00 ft inside Lower completion: sent as one flow path; the shared 200.00 ft are sent with the smaller bore. The well model draws the annulus there around the smaller pipe: a pressure loss in that annulus reads too low.' }];
 const rows = (x) => x.patch.strings.filter((s) => s.kind === 'tubing').map((s) => [s.topMd, s.botMd, [s.od, s.id]]);
 
 module.exports = [
@@ -90,4 +92,7 @@ module.exports = [
     const e = S.op.setBottom(w(true), 's1', 7005); assert.ok(e.ok, JSON.stringify(e.error)); const y = plain(S.wp.exportTo(e.M)); assert.ok(y.ok && !y.said.length, JSON.stringify(y)); assert.deepStrictEqual(rows(y).map((r) => r.slice(0, 2)), [[0, 7005], [7005, 7625]]);
     const p = plain(S.wp.exportTo(w(false))).error; assert.ok(p.code === 'NO_HEAD' && /where the two meet\.$/.test(p.text), p.text);
   } },
+  { name: 'ST8 annulus flow in the well model: a stung-in completion is refused, because its rows would draw that annulus too wide (review of 6.1, N1)', wp: WP, opts: false, run(app, assert) {
+    const S = B.load().S, M = well(S, DRAW[3].w), r = plain(S.wp.exportTo(M, { wp: { well: { path: 'annulus' }, strings: [] } })); assert.ok(!r.ok && /set to annulus flow.*Upper stands inside Lower completion.*too wide/.test(r.error.text), JSON.stringify(r)); assert.ok(S.wp.exportTo(M, { wp: { well: { path: 'tubing' }, strings: [] } }).ok);
+  } }
 ];

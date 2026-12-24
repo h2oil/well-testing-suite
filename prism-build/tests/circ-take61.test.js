@@ -12,6 +12,7 @@
 //   CT8  a gap in the casing leaves the hole rows; an injection string is named with the results; no schematic: nothing is taken
 //   CT9  hole rows that are not of the drawing, a survey that ends above the string and a packer or a closed plug are said with the results: after the choice of the
 //        flow, after a reload and in the report; the notes of the take stay when the flow is chosen
+//   CT11 a tubing that stands inside another: the annulus is around the outer pipe
 //   CT10 a TVD typed for the string end before is named when the flow moves that end; no survey in the well model is said as that
 'use strict';
 const I = require('./_schem-inner.js');
@@ -145,6 +146,15 @@ module.exports = [
     W.WTS_wp_model.write(app.toWin({ survey: [], strings: [] })); const was = W.WTS_wp_well.build; W.WTS_wp_well.build = () => ({ ok: false }); app.select('circ_tvdsrc', 'model'); app.flush(700);
     assert.ok(/not known: the Well Performance well model has no usable survey\. Enter the TVD/.test(res(app)), res(app)); assert.ok(!/schematic has no survey/.test(res(app) + src(app)), src(app)); assert.ok(!app.find('#circ_vert')); W.WTS_wp_well.build = was;
     app.select('circ_tvdsrc', 'linear'); app.flush(700); assert.ok(/schematic has no survey/.test(res(app)) && app.find('#circ_vert'));
+  } },
+  { name: 'CT11 one tubing that stands inside another: the bore of the inner pipe, the annulus around the outer one, and the fracture check on it (review of 6.1, N1)', wp: WP, opts: P53, run(app, assert) {
+    const one = (up, lo) => { const M = survey(app, env(app).L.SAMPLES.a1.build(), VERT), t = I.string(M, I.TBG), S = (id, name, top, od, bore, len, k) => Object.assign({}, plain(t), { id, name, top_ft: top, pipe: { kind: 'tubing', od_in: od, id_in: bore, wt_ppf: null, grade: '', conn: '', jt_ft: null }, rows: [{ id: k, kind: 'tubing', name: 'Tubing', len_ft: len, od_in: od, id_in: bore }] }); M.lines = []; M.strings = M.strings.filter((x) => x.id !== t.id).concat([S('s901', 'Upper', 0, up[0], up[1], up[2], 'r901'), S('s902', 'Lower', lo[2], lo[0], lo[1], lo[3], 'r902')]); M.next = 1000; return M; };
+    card(app); const run = (M) => { put(app, M); take(app); app.change('circ_q', '336'); app.change('circ_rho', '10'); app.change('circ_mu', '1.5'); app.change('circ_frac', '11'); app.flush(700); app.click('circ_calc'); app.flush(50); return st(app); };
+    const cap = (h, od, L) => (h * h - od * od) / 1029.4 * L, M = one([2.875, 2.441, 8800], [5, 4.276, 7800, 2300]), r = run(M); assert.deepStrictEqual(sec(app), [[7800, 2.441, 2.875], [8800, 2.441, 5], [10100, 4.276, 5]]);
+    near(assert, r.bottomsUp.annulus_bbl, cap(8.681, 2.875, 7700) + cap(6.184, 2.875, 100) + cap(6.184, 5, 2300), 0.01); near(assert, r.bottomsUp.annulus_bbl, 534.37, 0.01); near(assert, r.bottomsUp.string_bbl, 74.03, 0.01); near(assert, r.dpAnnulus, 650.4, 0.5); near(assert, r.ecd_ppg, 11.238, 0.002);
+    assert.ok(/\u2717[^\u2713]*above the fracture EMW/.test(res(app)), res(app).slice(0, 600)); assert.ok(/Upper stands 1,000\.00 ft inside Lower/.test(msg(app)), msg(app));
+    near(assert, app.win.WTS_schem.stats(app.toWin(M)).capTbg_bbl, 74.03, 0.01, 'the drawing gives the same volume');
+    near(assert, run(one([2.875, 2.441, 7899], [5, 4.276, 7800, 2300])).bottomsUp.annulus_bbl, 534.37, 0.01, 'the outside of the well is the same however far the upper string goes in');
   } },
 ];
 // recorded on the card and the engine of release 6.0 (commit 939d766)

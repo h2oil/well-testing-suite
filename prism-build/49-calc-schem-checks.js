@@ -24,7 +24,7 @@
 //                    clearDrift_in, verdict, aboveTopPerf_ft, list:[the same per packer]}}  (plan section 4.2)
 //     the inner strings (role tubing); checksOpen = errors + warnings that are not dismissed (null for a model with no strings);
 //     wtBuoy_lb needs ctx.fluid_ppg (steel 65.5 ppg, an assumption); capacities through WTS_tubulars.capacity / annularCapacity only;
-//     capTbg_bbl = Σ capacity(row ID) × length over the rows with an ID; capAnn_bbl = the annulus from the surface to the top of the deepest
+//     capTbg_bbl = Σ capacity(row ID) × length over the rows with an ID (a length that two strings end to end share counts once, with the inner bore); capAnn_bbl = the annulus from the surface to the top of the deepest
 //     packer (else the deepest string bottom); fit = the deepest packer (packer-family symbols), drift_in of the casing it sits in
 //
 // CHECK RULES (where the plan names a check without its rule; every one is also in the fixture header, key L1)
@@ -928,6 +928,12 @@
                 if (T && !x.host && _fin(r.id_in)) { capT += T.capacity(r.id_in) * r.len_ft; anyC = true; }
             });
         });
+        // where two strings stand end to end the shared length is in the flow path once: the bore of the outer pipe there is not counted (review of 6.1, N2)
+        var W = anyC ? _flowPath(P, null) : null;
+        if (W && !W.ask) W.joins.forEach(function (j) {
+            var o = j.inner === j.up ? j.lo : j.up, d = o.top;
+            o.rows.forEach(function (y) { var a = Math.max(d, j.from), b = Math.min(d + y.r.len_ft, j.to); d += y.r.len_ft; if (b > a && _fin(y.r.id_in)) capT -= T.capacity(y.r.id_in) * (b - a); });
+        });
         if (nogo.length) out.minId.nogo_in = Math.min.apply(null, nogo.map(function (r) { return r.sealBore_in; }));
         if (P.tub.length) { out.len_ft = len; out.wtAir_lb = anyW ? air : null; out.wtBuoy_lb = _buoy(out.wtAir_lb, ctx); out.capTbg_bbl = anyC ? capT : null; }
         out.capAnn_bbl = _annulus(P, T);
@@ -1487,11 +1493,13 @@
         var bare = path.filter(function (x) { return x.rows.length && _sizes(x).some(function (g) { return g.id === null || g.od === null; }); })[0];
         if (bare) return _fail('NO_STRING', _text(bare.s.name, 40) + ' has ' + _noSize(_sizes(bare)) + ' for ' + (_sizes(bare).every(function (g) { return g.id === null || g.od === null; }) ? 'its pipe' : 'a part of its pipe') + ': enter it first, or the well model would lose its tubing.');
         if (W.joins.length) { var rr = flowRuns(M, o); if (!rr.ok) return _fail(rr.code, rr.text); }
+        // a row of the well model holds one pipe: with annulus flow the space around the outer pipe of the shared length would be too wide (review of 6.1, N1)
+        if (W.joins.length && _isObj(_wpWell(o.wp)) && _wpWell(o.wp).path === 'annulus') return _fail('NO_STRING', 'The well model is set to annulus flow, and ' + _text(W.joins[0].inner.s.name, 40) + ' stands inside ' + _text((W.joins[0].inner === W.joins[0].up ? W.joins[0].lo : W.joins[0].up).s.name, 40) + ': the well model would take that annulus too wide. Set it to tubing flow first, or enter the strings there by hand.');
         var nh = _noHead(P, W);
         if (nh) return _fail(nh.code, nh.text);
         W.joins.forEach(function (j) {
             var L = _len(F, j.to - j.from);
-            said.push(_text(j.inner.s.name, 40) + ' stands ' + L + ' inside ' + _text((j.inner === j.up ? j.lo : j.up).s.name, 40) + ': sent as one flow path; the shared ' + L + ' are sent with the smaller bore.');
+            said.push(_text(j.inner.s.name, 40) + ' stands ' + L + ' inside ' + _text((j.inner === j.up ? j.lo : j.up).s.name, 40) + ': sent as one flow path; the shared ' + L + ' are sent with the smaller bore. The well model draws the annulus there around the smaller pipe: a pressure loss in that annulus reads too low.');
         });
         // whole rows, the host first: the well model takes the smallest bore at each depth, and its annulus stays the one outside the tubing
         P.tub.forEach(function (x) {

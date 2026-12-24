@@ -2,7 +2,7 @@
 //
 //   ST1  every example well: volume by hand from its rows, the casing around it, nothing written to storage or to the model; the dual well is refused by name
 //   ST2  a string inside: ASK_FLOW until the flow is said; through it 24.88 bbl, the tubing alone 66.09 bbl; below the tubing end; a tapered host; a coiled tubing job
-//   ST3  the four drawings of section 3.4 give the runs of that section
+//   ST3  the four drawings of section 3.4 give the runs of that section, cut where one string stands inside the other: there the annulus is around the outer pipe
 //   ST4  an injection string is only said, with its share of the volume, and never asks
 //   ST5  refusals: a gap, a blank size, side by side, inside by size only, no wellhead, no schematic
 //   ST6  the survey: at most 60 points with the string ends in it, null without one, the last station; the hash follows geometry and survey, and nothing else
@@ -49,11 +49,13 @@ module.exports = [
   } },
   { name: 'ST3 the four drawings of section 3.4', wp: WP, opts: false, run(app, assert) {
     const E = load(), S = E.S;
-    [[[['Upper', 0, [[T27, 7005]]], ['Lower', 7000, [[T45, 600]]]], [[0, 7005, 2.441, 2.875], [7005, 7600, 3.958, 4.5]]],
-     [[['Upper', 0, [[T35, 7000], [T23, 140]]], ['Lower', 7010, [[T45, 590]]]], [[0, 7000, 2.992, 3.5], [7000, 7140, 1.995, 2.375], [7140, 7600, 3.958, 4.5]]],
-     [[['Upper', 0, [[T45, 7005]]], ['Lower', 7000, [[T27, 600]]]], [[0, 7000, 3.958, 4.5], [7000, 7600, 2.441, 2.875]]],
-     [[['Upper', 0, [[T27, 7200]]], ['Lower', 7000, [[T45, 600]]]], [[0, 7200, 2.441, 2.875], [7200, 7600, 3.958, 4.5]]]].forEach(([w, runs], i) => {
-      const p = ok(assert, E.T.path(well(S, w)), 'drawing ' + (i + 1)); assert.deepStrictEqual(short(p.tubing), runs, 'drawing ' + (i + 1)); assert.deepStrictEqual(plain(p.casing), []); near(assert, E.T.volume(p.tubing), runs.reduce((a, r) => a + r[2] * r[2] / 1029.4 * (r[1] - r[0]), 0), 1e-9); });
+    [[[['Upper', 0, [[T27, 7005]]], ['Lower', 7000, [[T45, 600]]]], [[0, 7000, 2.441, 2.875], [7000, 7005, 2.441, 4.5], [7005, 7600, 3.958, 4.5]]],
+     [[['Upper', 0, [[T35, 7000], [T23, 140]]], ['Lower', 7010, [[T45, 590]]]], [[0, 7000, 2.992, 3.5], [7000, 7010, 1.995, 2.375], [7010, 7140, 1.995, 4.5], [7140, 7600, 3.958, 4.5]]],
+     [[['Upper', 0, [[T45, 7005]]], ['Lower', 7000, [[T27, 600]]]], [[0, 7000, 3.958, 4.5], [7000, 7005, 2.441, 4.5], [7005, 7600, 2.441, 2.875]]],
+     [[['Upper', 0, [[T27, 7200]]], ['Lower', 7000, [[T45, 600]]]], [[0, 7000, 2.441, 2.875], [7000, 7200, 2.441, 4.5], [7200, 7600, 3.958, 4.5]]]].forEach(([w, runs], i) => {
+      const p = ok(assert, E.T.path(well(S, w)), 'drawing ' + (i + 1)); assert.deepStrictEqual(short(p.tubing), runs, 'drawing ' + (i + 1)); assert.deepStrictEqual(plain(p.casing), []); near(assert, E.T.volume(p.tubing), runs.reduce((a, r) => a + r[2] * r[2] / 1029.4 * (r[1] - r[0]), 0), 1e-9);
+      // the shared length: the bore of the inner pipe, the annulus around the outer one, and it is said; the volume of the checks counts it once
+      assert.ok(p.said.some((t) => /stands .* inside .*the annulus is the space around the outer one/.test(t)), p.said.join(' | ')); near(assert, S.stats(well(S, w)).capTbg_bbl, E.T.volume(p.tubing), 0.02, 'volume of the drawing'); });
   } },
   { name: 'ST4 an injection string is only said, with its share of the volume', wp: WP, opts: false, run(app, assert) {
     const E = load(), T = E.T, A = plain(E.L.SAMPLES.a1.build()), add = (M, x) => { const r = E.S.op.addInner(M, Object.assign({ in: I.TBG, kind: 'work', name: 'DHCI', inject: { set_psi: null }, pipe: { kind: 'ct', od_in: 0.25, id_in: 0.152 }, top_ft: 0, bot_ft: 7000, hang: 'none', equip: false }, x)); assert.ok(r.ok, JSON.stringify(r.error)); return r.M; };

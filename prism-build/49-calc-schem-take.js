@@ -15,7 +15,8 @@
 //        end:{tubing, inner | null}, survey:[[md, tvd] …] | null, surveyTo | null, tvdAt | null}
 //     → {ok:false, code, text, choices?}
 //        codes: NO_STRING, NO_HEAD (flowRuns), ASK_FLOW (a string inside and no flow said: choices [{flow, text}]), BESIDE, NO_PIPE, NO_SIZE, NO_ENGINE
-//     tubing   end to end from 0. A string that hangs in the wellhead starts at 0 (said); one that starts deeper than HEAD_ZONE_FT is refused
+//     tubing   end to end from 0. Where one string stands inside the other (a join of flowRuns) a section has the ID of the inner and the OD of the outer pipe: the
+//              annulus is the space around the outer one (said). A string that hangs in the wellhead starts at 0 (said); one that starts deeper than HEAD_ZONE_FT is refused
 //     inner    every permanent string and every job string (coiled tubing) inside that tubing, whatever flow says; a size that is not entered is null, and refused
 //              when flow is that string. An injection string (inject) is never in it: it is in `inject` and said with its share of the volume
 //     casing   the innermost casing at each depth. Depths without a casing, or where the innermost one has no ID, are left out (the second is said)
@@ -66,6 +67,24 @@
             var from = cur ? (pend !== null ? pend : top) : d.top;
             if (cur) cur.to = from;
             cur = { from: from, to: d.bot, id_in: id, od_in: od, name: _text(s.name) }; out.push(cur); pend = null;
+        });
+        return out;
+    }
+    // one run of the flow path, cut where it stands inside the other string of a join: there the flow is in the inner pipe and the annulus around the outer one, so
+    // the section has the ID of the inner and the OD of the outer pipe (review of 6.1, N1)
+    function _around(S, D, byId, r, joins) {
+        var out = [{ from: r.from, to: r.to, id_in: r.id_in, od_in: r.od_in, name: _text(r.name) }];
+        joins.forEach(function (j) {
+            if (j.inner !== r.sid) return;
+            var o = byId[j.inner === j.upper ? j.lower : j.upper];
+            _sizes(S, o, D.byString[o.id]).forEach(function (z) {
+                var a = Math.max(z.from, j.from), b = Math.min(z.to, j.to);
+                if (b > a + EPS) out = out.reduce(function (n, g) {
+                    var lo = Math.max(a, g.from), hi = Math.min(b, g.to), put = function (from, to, od) { if (to > from + EPS) n.push({ from: from, to: to, id_in: g.id_in, od_in: od, name: g.name }); };
+                    if (!(hi > lo + EPS)) { n.push(g); return n; }
+                    put(g.from, lo, g.od_in); put(lo, hi, z.od_in); put(hi, g.to, g.od_in); return n;
+                }, []);
+            });
         });
         return out;
     }
@@ -124,7 +143,13 @@
         }
         R.runs.forEach(function (r) { on[r.sid] = 1; });
         // the tubing from 0, end to end
-        var tub = R.runs.map(function (r) { return { from: r.from, to: r.to, id_in: r.id_in, od_in: r.od_in, name: _text(r.name) }; }), top = tub[0].from;
+        var tub = [], top;
+        R.runs.forEach(function (r) { tub = tub.concat(_around(S, D, byId, r, R.joins)); });
+        top = tub[0].from;
+        R.joins.forEach(function (j) {
+            var L = F.len(j.to - j.from);
+            said.push(_text(byId[j.inner].name) + ' stands ' + L + ' inside ' + _text(byId[j.inner === j.upper ? j.lower : j.upper].name) + ': over the shared ' + L + ' the bore is that of the inner pipe and the annulus is the space around the outer one.');
+        });
         if (top > HEAD_ZONE_FT) return _no('NO_PIPE', tub[0].name + ' starts at ' + dep(top) + ' and no string leads to it from the wellhead.');
         for (var i = 1; i < tub.length; i++) if (tub[i].from - tub[i - 1].to > 0.01) return _no('NO_PIPE', 'There is no pipe between ' + tub[i - 1].name + ', which ends at ' + dep(tub[i - 1].to) + ', and ' + tub[i].name + ', which starts at ' + dep(tub[i].from) + '.');
         if (top > 0.5) said.push(tub[0].name + ' hangs in the wellhead at ' + dep(top) + ': its first section is taken from 0.');
