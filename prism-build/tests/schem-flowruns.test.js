@@ -39,6 +39,7 @@ module.exports = [
       const b = W.build({ strings: rows.concat([{ kind: 'casing', od: 9.625, id: 8.681, topMd: 0, botMd: 9000 }]), bhMd: 9000, perfTopMd: 8500, perfBotMd: 8600 }); assert.ok(Array.isArray(b.warnings), 'the build answers'); assert.deepStrictEqual(plain(b.warnings).filter((w) => /STRING_OVERLAP|INNER|STRING_DROPPED/.test(w.code)), []);
       const back = Object.assign(plain(M), { strings: plain(M).strings.reverse() }); assert.deepStrictEqual(short(plain(S.flowRuns(back))), d.runs, 'the order of the strings plays no part');
     });
+    const lap = W.build({ strings: toWell([[0, 7005, T27], [7000, 7600, T45]]), bhMd: 9000, perfTopMd: 8500, perfBotMd: 8600 }); assert.ok(plain(lap.warnings).some((w) => w.code === 'STRING_OVERLAP'), 'rows that are not cut do warn: ' + JSON.stringify(lap.warnings));
     assert.deepStrictEqual(plain(W.innerTubing(toWell([[0, 7000, T35], [7000, 7140, T23], [7010, 7600, T45]]))), [1], 'without the cut the tail of drawing 2 is read as a velocity string');
   } },
   { name: 'FR2 without a join: the strings, sizes and depths of the 6.0 hand-off on every example and fixture model', wp: WP, opts: false, run(app, assert) {
