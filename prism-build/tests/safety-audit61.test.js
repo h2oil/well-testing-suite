@@ -20,6 +20,13 @@
 // SA4 Hydrate records saved by 6.1.1: targets equal to their outlet temperature open empty, other targets stay; imperial and metric; reload.
 // SA5 Hydrate upstream P / T: input on segment 1 only, the others show the outlet of the segment before, the heater outlet shows a dash;
 //     typed values of old records stay in the record; one message for one wrong pressure; no "slider" in the text.
+// SA6 Pipe Service Life: the two INSPECT NOW lines of the page as it opens come from design pressures nobody entered (5,000 psig on
+//     Hose → SSV against a Barlow-type MAWP of 3,186 psig, 10,000 psig on SSV → Choke against 7,567 psig — both figures from the 6.1.1
+//     page). They are now ⚠ CHECK DESIGN P and the message names the pressure and where it comes from; a typed one is ✗ INSPECT NOW as
+//     before. Life and wall checks are untouched (Choke → Heater keeps 9.7 days INSPECT NOW, the page Status ATTENTION).
+// SA7 Pipe Service Life table: all twelve input columns fit the page at 1440 and 1280 px (measured in Chromium: 1,084 of 1,084 and 924 of
+//     924 px). Here: the sum of the declared minimum widths plus the cell padding of both segment tables is inside 924 px, and Design P / T
+//     are the last two columns.
 'use strict';
 
 const WP = 'SAUD';
@@ -296,6 +303,74 @@ module.exports = [
       const info = norm(app.findAll('#wts_hydrate_root .info-bar').map((e) => e.textContent).join(' '));
       assert.ok(!/slider/.test(info) && /raise the local injection rate until/.test(info), info);
       app.storage.removeItem('wts_page_hydrate'); W.WTS_rerender({ discardPending: true }); app.flush(30);
+    },
+  },
+  {
+    name: 'SA6 pipe service life: a design pressure nobody entered is ⚠ CHECK DESIGN P naming the pressure and its source; a typed one stays ✗ INSPECT NOW; life and wall checks unchanged',
+    wp: WP,
+    run(_a, assert, ctx) {
+      const app = app0(ctx), W = app.win;
+      app.storage.removeItem('wts_pipelife'); app.hook.nav('home'); app.flush(20); app.hook.nav('pipelife'); app.flush(400);
+      const stat = (i) => norm(app.el('wts_pl_seg' + i + '_stat').textContent);
+      const warns = () => app.findAll('#wts_pl_warns > div').map((d) => norm(d.textContent));
+      // the page as it opens: two rows whose MAWP is below an untouched default design pressure
+      assert.strictEqual(stat(1), 'CHECK DESIGN P', 'Hose → SSV (was INSPECT NOW)');
+      assert.strictEqual(stat(2), 'CHECK DESIGN P', 'SSV → Choke (was INSPECT NOW)');
+      assert.strictEqual(stat(3), 'INSPECT NOW', 'Choke → Heater: 9.7 days, a real ✗');
+      assert.strictEqual(stat(4), 'MITIGATE'); assert.strictEqual(stat(5), 'HIGH VELOCITY'); assert.strictEqual(stat(0), 'HOSE');
+      assert.strictEqual(norm(app.el('wts_pl_minlife').textContent), '9.7 days'); assert.strictEqual(norm(app.el('wts_pl_status').textContent), 'ATTENTION');
+      let w = warns();
+      assert.ok(w.indexOf('Hose → SSV: ⚠ Max allowable pressure (3186 psig) is below design pressure 5000 psig, the default of this row: column Design P. Enter the design pressure of this segment.') !== -1, JSON.stringify(w));
+      assert.ok(w.indexOf('SSV → Choke: ⚠ Max allowable pressure (7567 psig) is below design pressure 10000 psig, the default of this row: column Design P. Enter the design pressure of this segment.') !== -1, JSON.stringify(w));
+      assert.ok(!w.some((x) => /is below design \d/.test(x)), 'the old wording is gone');
+      let seg = W.WTS_pipelife_lastReport.segments;
+      assert.ok(seg[1].check_design_pressure === true && seg[1].ok_to_operate === true && seg[1].design_p_default === true, 'not a ✗');
+      assert.ok(seg[3].ok_to_operate === false && seg[3].check_design_pressure === false, 'the life ✗ stays');
+      // a typed design pressure, still above the MAWP: ✗ as before, with the "entered" wording
+      set(app, { wts_pl_seg1_dp: 4000 }); app.flush(400);
+      assert.strictEqual(stat(1), 'INSPECT NOW');
+      assert.ok(warns().indexOf('Hose → SSV: Max allowable pressure (3186 psig) is below the design pressure 4000 psig entered in the column Design P.') !== -1, JSON.stringify(warns()));
+      seg = W.WTS_pipelife_lastReport.segments;
+      assert.ok(seg[1].ok_to_operate === false && seg[1].design_p_entered === true, 'typed = ✗');
+      // typed below the MAWP: no message at all
+      set(app, { wts_pl_seg1_dp: 3000 }); app.flush(400);
+      assert.strictEqual(stat(1), 'OK'); assert.ok(!warns().some((x) => /Hose → SSV: .*design pressure/.test(x)), JSON.stringify(warns()));
+      // the engine on its own counts a design pressure as entered (callers outside the page)
+      const r = W.WTS_pipelife_segment(app.toWin({ material: '5L-X52', nps_in: 4, schedule_in: '80', measured_WT_in: 0.337, design_pressure_psig: 9000 }));
+      assert.ok(r.design_p_entered === true && r.ok_to_operate === false && r.pressure_below_design === true, 'engine default: entered');
+      assert.strictEqual(W.WTS_pipelife_segment(app.toWin({ material: '5L-X52', nps_in: 4, schedule_in: '80', measured_WT_in: 0.337, design_pressure_psig: 9000, design_p_entered: false })).ok_to_operate, true);
+      noBad(assert, app, 'pipelife');
+      app.storage.removeItem('wts_pipelife');
+    },
+  },
+  {
+    name: 'SA7 pipe service life table: the twelve input columns fit 1280 px (measured 924 of 924 in Chromium); Design P and Design T are the last two columns',
+    wp: WP,
+    run(_a, assert, ctx) {
+      const app = app0(ctx);
+      app.hook.nav('home'); app.flush(20); app.hook.nav('pipelife'); app.flush(400);
+      const tbls = app.findAll('#pgBody table.pl-tbl');
+      assert.strictEqual(tbls.length, 2, 'both segment tables carry the class');
+      const px = (s, k) => { const m = new RegExp(k + ':\\s*(\\d+(?:\\.\\d+)?)px').exec(String(s || '')); return m ? parseFloat(m[1]) : 0; };
+      // the input table: declared minimum width of every control + 2 x 4 px cell padding (10 px on the first column, as the page's style block sets it)
+      let sum = 0;
+      const inRow = tbls[0].querySelectorAll('tbody tr')[0];
+      Array.from(inRow.cells).forEach((cell, i) => {
+        const ctl = cell.querySelector('input,select');
+        const minW = i === 0 ? 88 : px(ctl && ctl.getAttribute('style'), 'min-width');
+        assert.ok(minW > 0, 'column ' + (i + 1) + ' has a declared minimum width');
+        sum += minW + (i === 0 ? 14 : 8);
+      });
+      assert.ok(sum <= 924, 'declared minimum ' + sum + ' px fits the 924 px of a 1280 px window');
+      tbls.forEach((t, n) => assert.ok(px(t.getAttribute('style'), 'min-width') <= 924, 'table ' + (n + 1) + ' min-width inside 924 px'));
+      // the style block that makes the cells narrow
+      const css = Array.from(app.findAll('#pgBody style')).map((s) => norm(s.textContent)).join(' ');
+      assert.match(css, /\.pl-tbl td,#pgBody \.pl-tbl th\{padding-left:4px;padding-right:4px\}/);
+      const heads = Array.from(tbls[0].querySelectorAll('tr')[0].querySelectorAll('th')).map((th) => norm(th.textContent));
+      assert.strictEqual(heads.length, 12);
+      assert.strictEqual(heads[10], 'Design Ppsig'); assert.strictEqual(heads[11], 'Design T°F');
+      assert.deepStrictEqual(heads.slice(7, 10), ['Measuredin', 'Min-specin', 'Failurein'], 'the three wall columns (caption + unit line)');
+      assert.match(norm(app.el('pgBody').textContent), /Measured, Min-spec and Failure are wall thicknesses/);
     },
   },
 ];

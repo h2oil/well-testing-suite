@@ -502,10 +502,23 @@
             warnings.push('Measured WT is below minimum-spec — segment is below allowable.');
             out.ok_to_operate = false;
         }
-        if (out.max_allowable_pressure_psig < design_p) {
-            warnings.push('Max allowable pressure (' + _u(out.max_allowable_pressure_psig, 'pressureG', 0, 'psig') +
-                          ') is below design ' + _u(design_p, 'pressureG', 0, 'psig') + '.');
-            out.ok_to_operate = false;
+        // After 6.1.1 (UI audit): the message names the design pressure and where it comes from, and a design pressure
+        // nobody entered (still the default of its row) is a ⚠ "check the design pressure", not a ✗ INSPECT NOW — the two
+        // defaults of the page (5,000 and 10,000 psig) put two red lines on the page as it opened. design_p_entered false
+        // = the field still holds the row default (the page passes it; a direct engine call without it counts as entered).
+        out.design_p_entered = input.design_p_entered !== false;
+        out.design_p_default = !out.design_p_entered;
+        out.pressure_below_design = out.max_allowable_pressure_psig < design_p;
+        out.check_design_pressure = false;
+        if (out.pressure_below_design) {
+            var pTxt = _u(out.max_allowable_pressure_psig, 'pressureG', 0, 'psig'), dTxt = _u(design_p, 'pressureG', 0, 'psig');
+            if (out.design_p_entered) {
+                warnings.push('Max allowable pressure (' + pTxt + ') is below the design pressure ' + dTxt + ' entered in the column Design P.');
+                out.ok_to_operate = false;
+            } else {
+                warnings.push('⚠ Max allowable pressure (' + pTxt + ') is below design pressure ' + dTxt + ', the default of this row: column Design P. Enter the design pressure of this segment.');
+                out.check_design_pressure = true;
+            }
         }
 
         // Erosion rate.
@@ -627,6 +640,7 @@
                 min_spec_WT_in: s.min_spec_WT_in,
                 failure_WT_in: s.failure_WT_in,
                 design_pressure_psig: s.design_p_psig || s.design_pressure_psig,
+                design_p_entered: s.design_p_entered,
                 design_temp_F: s.design_T_F || s.design_temp_F,
                 sand_rate_lbMMscf: W_eff,
                 c_constant: c,
@@ -748,27 +762,30 @@
         return html;
     }
 
+    // Number cells of the segment tables. The widths are cut so that all twelve columns fit the page at 1280 px without
+    // hiding Design P and Design T at the right (UI audit after 6.1.1): the field is as wide as its cell, with a minimum
+    // that holds "10000" at 12 px.
     function _numCell(id, val, step, min, w) {
         return '<td><input type="number" id="' + id + '" step="' + step + '"' +
                (min != null ? ' min="' + min + '"' : '') + ' value="' + val + '"' +
-               ' style="width:100%;min-width:' + (w || 70) + 'px"></td>';
+               ' style="width:100%;min-width:' + (w || 52) + 'px"></td>';
     }
 
     function _segmentInputRow(seg, idx) {
         var p = 'wts_pl_seg' + idx + '_';
         return '<tr data-seg-idx="' + idx + '">' +
             '<td style="font-weight:600;white-space:nowrap;color:var(--text)">' + _esc(seg.label.replace('->', '→')) + '</td>' +
-            '<td><select id="' + p + 'mat" style="width:100%;min-width:150px">' + _materialOptions(seg.material) + '</select></td>' +
-            '<td><select id="' + p + 'nps" style="width:100%;min-width:62px">' + _npsOptions(seg.nps_in) + '</select></td>' +
-            '<td><select id="' + p + 'sch" style="width:100%;min-width:92px">' + _scheduleOptions(seg.sch) + '</select></td>' +
-            _numCell(p + 'len', seg.length_ft, 1, 0, 64) +
-            _numCell(p + 'pseg', seg.p_seg_psig, 10, 0, 76) +
-            _numCell(p + 'tseg', seg.t_seg_F, 5, -50, 64) +
-            _numCell(p + 'meas', seg.measured_WT_in, 0.001, 0, 74) +
-            _numCell(p + 'minspec', seg.min_spec_WT_in, 0.001, 0, 74) +
-            _numCell(p + 'fail', seg.failure_WT_in, 0.001, 0, 74) +
-            _numCell(p + 'dp', seg.design_p_psig, 50, 0, 76) +
-            _numCell(p + 'dt', seg.design_T_F, 5, -50, 64) +
+            '<td><select id="' + p + 'mat" style="width:100%;min-width:96px">' + _materialOptions(seg.material) + '</select></td>' +
+            '<td><select id="' + p + 'nps" style="width:100%;min-width:50px">' + _npsOptions(seg.nps_in) + '</select></td>' +
+            '<td><select id="' + p + 'sch" style="width:100%;min-width:72px">' + _scheduleOptions(seg.sch) + '</select></td>' +
+            _numCell(p + 'len', seg.length_ft, 1, 0, 48) +
+            _numCell(p + 'pseg', seg.p_seg_psig, 10, 0, 54) +
+            _numCell(p + 'tseg', seg.t_seg_F, 5, -50, 48) +
+            _numCell(p + 'meas', seg.measured_WT_in, 0.001, 0, 56) +
+            _numCell(p + 'minspec', seg.min_spec_WT_in, 0.001, 0, 56) +
+            _numCell(p + 'fail', seg.failure_WT_in, 0.001, 0, 56) +
+            _numCell(p + 'dp', seg.design_p_psig, 50, 0, 56) +
+            _numCell(p + 'dt', seg.design_T_F, 5, -50, 48) +
         '</tr>';
     }
 
@@ -814,6 +831,10 @@
         };
 
         body.innerHTML = '' +
+        // Tighter cells in the two segment tables only (12 and 8 columns): all columns in view at 1280 px.
+        '<style>#pgBody .pl-tbl td,#pgBody .pl-tbl th{padding-left:4px;padding-right:4px}' +
+        '#pgBody .pl-tbl :where(input,select){padding-left:5px;padding-right:5px}' +
+        '#pgBody .pl-tbl td:first-child,#pgBody .pl-tbl th:first-child{padding-left:10px;white-space:normal;min-width:88px}</style>' +
         '<div style="display:flex;flex-direction:column;gap:14px">' +
             '<div class="card" style="padding:10px 14px;border-left:3px solid var(--yellow, #d29922)">' +
                 '<div style="font-size:12px;color:var(--text2);line-height:1.55">' +
@@ -872,15 +893,15 @@
             '<div class="card">' +
                 '<div class="card-title">Pipe Segments — Inputs</div>' +
                 '<div style="overflow-x:auto;-webkit-overflow-scrolling:touch">' +
-                    '<table class="dtable" style="min-width:1080px">' +
+                    '<table class="dtable pl-tbl" style="min-width:880px">' +
                         '<thead><tr>' + th('Segment') + th('Material') + th('NPS') + th('Schedule') + th('Length', ['ft', 'length']) +
-                            th('Flowing P', ['psig', 'pressureG']) + th('Flowing T', ['°F', 'temperature']) + th('Measured WT', ['in', 'lengthSmall']) +
-                            th('Min-spec WT', ['in', 'lengthSmall']) +
-                            th('Failure WT', ['in', 'lengthSmall']) + th('Design P', ['psig', 'pressureG']) + th('Design T', ['°F', 'temperature']) + '</tr></thead>' +
+                            th('Flowing P', ['psig', 'pressureG']) + th('Flowing T', ['°F', 'temperature']) + th('Measured', ['in', 'lengthSmall']) +
+                            th('Min-spec', ['in', 'lengthSmall']) +
+                            th('Failure', ['in', 'lengthSmall']) + th('Design P', ['psig', 'pressureG']) + th('Design T', ['°F', 'temperature']) + '</tr></thead>' +
                         '<tbody>' + inRows + '</tbody>' +
                     '</table>' +
                 '</div>' +
-                '<div style="font-size:11px;color:var(--text3);margin-top:8px">Flowing P/T set the in-situ gas volume and therefore mixture velocity — ' +
+                '<div style="font-size:11px;color:var(--text3);margin-top:8px">Measured, Min-spec and Failure are wall thicknesses. Flowing P/T set the in-situ gas volume and therefore mixture velocity — ' +
                     'the dominant term in erosion (∝ v²). Changing NPS / schedule auto-fills min-spec WT at 87.5 % of nominal.</div>' +
             '</div>' +
 
@@ -890,7 +911,7 @@
                     _kpi('Limiting segment', 'wts_pl_lim') + _kpi('Overall min RSL', 'wts_pl_minlife') + _kpi('Status', 'wts_pl_status') +
                 '</div>' +
                 '<div style="overflow-x:auto;-webkit-overflow-scrolling:touch">' +
-                    '<table class="dtable" style="min-width:820px">' +
+                    '<table class="dtable pl-tbl" style="min-width:720px">' +
                         '<thead><tr>' + th('Segment') + th('Pipe', 'NPS / SCH · ID') + th('Velocity', ['ft/s', 'velocity']) + th('Erosion', ['mpy', 'erosionRate']) +
                             th('Remaining life', 'to min-spec WT') + th('Time to failure', 'to failure WT') + th('MAWP', ['psig', 'pressureG']) + th('Status') + '</tr></thead>' +
                         '<tbody>' + resRows + '</tbody>' +
@@ -1092,6 +1113,8 @@
                 failure_WT_in:  _num(v('fail'), d.failure_WT_in),
                 design_p_psig:  _num(v('dp'), d.design_p_psig),
                 design_T_F:     _num(v('dt'), d.design_T_F),
+                // the field still holds the built-in default of this row = nobody entered it
+                design_p_entered: _num(v('dp'), d.design_p_psig) !== d.design_p_psig,
                 // Flowing conditions drive the in-situ gas volume (velocity).
                 p_seg_psig:     _num(v('pseg'), d.p_seg_psig),
                 t_seg_F:        _num(v('tseg'), d.t_seg_F)
@@ -1168,6 +1191,7 @@
             set(p + 'ttf', _formatDays(r.time_to_failure_at_current_days), _lifeColor(r.time_to_failure_at_current_days));
             var st = !r.ok_to_operate ? ['INSPECT NOW', 'var(--red, #f85149)']
                    : r.remaining_service_life_days < 90 ? ['MITIGATE', 'var(--yellow, #d29922)']
+                   : r.check_design_pressure ? ['CHECK DESIGN P', 'var(--yellow, #d29922)']
                    : r.velocity_advisory ? ['HIGH VELOCITY', 'var(--yellow, #d29922)']
                    : ['OK', 'var(--green, #3fb950)'];
             set(p + 'stat', st[0], st[1]);
