@@ -805,10 +805,11 @@
             if (ST.rows !== rows0 || rows0.length !== n0) return _note('The sheet changed while the historian was read: nothing was filled. Press Fill rows again.');
             var by = function (r, tag) { return ((r && r.series) || []).filter(function (s) { return s && s.tag === tag; })[0] || null; };
             var has = function (s) { return !!(s && s.t && s.t.length); };
-            var left = [], blank = [], use = [], bare = [], said = [];
+            var left = [], blank = [], use = [], bare = [], abs = [], said = [], held = 0;      // held: tags with readings that were left out
             want.forEach(function (w) {
                 var s = by(w.c.pt ? r2 : r1, w.tag);
                 if (!has(s)) { left.push(w.c.l + ' (' + (s && s.missing ? 'no tag "' + w.tag.slice(0, 40) + '" in the historian' : 'no data in that window') + ')'); return; }
+                held++;
                 if (w.c.pt && s.decimated) { left.push(w.c.l + ' (the historian gave thinned readings)'); return; }
                 var unit = s.unit == null ? '' : String(s.unit).trim();
                 if (unit === '' && w.c.fam === 'choke') { left.push('Choke (the tag has no unit: 1/64 in, in or mm)'); return; }
@@ -816,6 +817,7 @@
                 var cv = _unitConv(unit, w.c.fam);
                 if (cv.err) { left.push(w.c.l + ' (' + cv.err + ')'); return; }
                 if (cv.bare) bare.push(w.c.l + ' in ' + unit);
+                if (cv.abs) abs.push(w.c.l);
                 use.push({ w: w, s: s, f: cv.f });
             });
             var leftTxt = left.length ? ' Left out: ' + left.join('; ') + '.' : '';
@@ -835,7 +837,7 @@
             if (!times.length) {
                 // readings there are, but none that may be used: say why, not "no data"
                 var why0 = pt.map(function (x) { var w = {}; x.miss.forEach(function (y) { w[y.why] = 1; }); return w.avg ? x.w.c.l + ' (only minute averages are kept for that time)' : w.bad ? x.w.c.l + ' (the readings are bad)' : w.old ? x.w.c.l + ' (no reading close enough to a row time)' : ''; }).filter(Boolean);
-                return _note((why0.length ? 'Nothing was filled: ' + why0.join('; ') + '.' : 'The historian has no data for these tags in that window.') + leftTxt);
+                return _note((why0.length ? 'Nothing was filled: ' + why0.join('; ') + '.' : held && !use.length ? 'Nothing was filled.' : 'The historian has no data for these tags in that window.') + leftTxt);
             }
             if (n0 + times.length > MAXROWS) return _note('The sheet holds at most ' + MAXROWS + ' rows and this fill has ' + times.length + ': nothing was filled. Choose a longer row step or a shorter window.');
             var place = _placer(times, null), clockOf = {}, anyMean = use.some(function (x) { return !x.w.c.pt; }), anyPt = pt.some(function (x) { return x.miss.length < grid.length; });
@@ -851,6 +853,7 @@
                 var why = m[0].why === 'old' ? ' (last reading ' + m[0].age + ' min before the row)' : m[0].why === 'bad' ? ' (the last reading before the row is bad)' : m[0].why === 'avg' ? ' (only minute averages are kept for that time)' : '';
                 said.push(x.w.c.l + ': no reading for ' + m.length + ' row' + (m.length === 1 ? '' : 's') + ' from ' + String(clockOf[m[0].t]).slice(11) + why + '.');
             });
+            if (abs.length) said.push('Absolute, taken to gauge with ' + _uf(_patmSheet(), 'pressureA', 3, 'psia', 3) + ': ' + _list(abs) + '.');
             if (bare.length) said.push('Read as gauge pressure: ' + _list(bare) + '.');
             if (anyMean) said.push('Pressures, temperatures and rates are means over the step that starts at the row time.');
             if (anyPt) said.push('Meters and choke are the last reading at or before the row time.');

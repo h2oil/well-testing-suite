@@ -226,4 +226,19 @@ module.exports = [
       assert.strictEqual(app.errors.length, 0, app.errors.map((x) => x.message).join('; '));
     },
   },
+  {
+    name: 'TF5 the message tells the truth: readings left out for their unit are not "no data"; the atmosphere taken off an absolute tag is named',
+    wp: WP,
+    async run(app, assert) {
+      const a = T0 - 4 * HOUR, b = T0 - 3 * HOUR;
+      open(app);
+      rec(app, 'W', 'mmH2O', hold(a, b, 5)); rec(app, 'G', 'gal', hold(a, b, 5)); rec(app, 'C', '%', hold(a, b, 5)); rec(app, 'A', 'psia', hold(a, b, 100)); rec(app, 'K', 'bara', hold(a, b, 100));
+      for (const t of [{ whp: 'W' }, { mo: 'G' }, { choke: 'C' }, { whp: 'W', mo: 'G', choke: 'C' }]) {
+        const r = await fill(app, a, b, 60, t); assert.strictEqual(r.length, 0); assert.ok(/^Nothing was filled\. Left out: /.test(msg(app)) && !/no data/.test(msg(app)), msg(app));
+      }
+      await fill(app, a, b, 60, { whp: 'nobody' }); assert.ok(/no data for these tags in that window/.test(msg(app)), msg(app));
+      const r = await fill(app, a, b, 60, { whp: 'A', csg: 'K' }); near(assert, r[0].whp_psig, 85.304, 1e-9, 'psia');
+      assert.ok(/Absolute, taken to gauge with 14\.696 psia: WHP and Casing\./.test(msg(app)), msg(app));
+    },
+  },
 ];
