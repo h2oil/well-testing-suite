@@ -9,7 +9,8 @@
 //
 // REGISTERS (window.WTS_schem_ext)
 //   tally       slot view:tally    the grid; replaces the shell's first simple tally
-//   tallypaste  slot dialog        api.open('tallypaste', {mode:'replace'|'below'|'fill', text}) — also a button of the grid
+//   tallypaste  slot dialog        api.open('tallypaste', {mode:'replace'|'below'|'fill', text}) — also a button of the grid. A casing programme pasted here
+//                                  (one string per line) is read by 49-calc-schem-prog.js and stored as strings in one step (release 6.2)
 //
 // THE GRID
 //   One selected row shows its cells as fields: a mouse click on a cell selects the row and puts the caret there; a tap selects first, the next tap
@@ -604,6 +605,30 @@
         root.addEventListener('pointerup', end); root.addEventListener('pointercancel', end);
     }
 
+    // ── a casing programme: one string per line (docs/V62-PLAN.md section 8) ──────────────────────────────────────
+    // read by WTS_schem_prog in this dialog and in Describe it, asked before the tally reader. e = the env of WTS_schem_prog (e.W = the drawing the strings go into)
+    //   → {R, B, ok, doubts, err} | null = no programme. The strings are made here already, on a copy, so everything they bring is said before the press
+    function progRead(text, e) {
+        var PG = G.WTS_schem_prog, R, B;
+        if (!PG || !String(text).trim() || !PG.is(text, e)) return null;
+        R = PG.read(text, e); B = R.ok ? PG.build(e.W, R, e) : null;
+        return { R: R, B: B, ok: !!(B && B.ok), doubts: R.doubts.concat(B && B.ok ? B.doubts : []), err: B && !B.ok ? B.error.text : (R.issues.length ? R.issues[0].text : null), says: B && B.ok ? PG.says(R, e, text).concat(B.lines.filter(function (l) { return l.kind === 'note' && !/^Cement to surface/.test(l.text); }).map(function (l) { return l.text; })) : [] };
+    }
+    function progHtml(p, F, pre, sure) {
+        var PG = G.WTS_schem_prog, R = p.R, h = reading(R.reading, { pre: pre, keys: PG.KEYS, units: PG.unitsOf }), lu = ' (' + esc(F.lab('length', 'ft')) + ')', sz = function (v) { return _fin(v) ? F.sizeName(v) + (F.metric() ? ' (' + F.dia(v) + ')' : '') : DASH; };
+        if (!p.ok) return h + (R.issues.length ? R.issues.slice(0, 8).map(function (q) { return verdict('bad', q.text); }).join('') + (R.issues.length > 8 ? verdict('bad', 'And ' + (R.issues.length - 8) + ' more lines.') : '') : verdict('bad', p.err));
+        h += '<div class="wsb-tw" data-no-stack style="max-height:46vh;overflow:auto;margin-top:8px"><table class="dtable wsb-grid wsb-pg"><caption class="wsb-cap" style="text-align:left">The strings, widest first</caption><thead><tr><th>Line</th><th>String</th><th>Size</th><th class="wsb-n">Weight (' + esc(F.lab('linearMass', 'lb/ft')) + ')</th><th>Grade</th><th>Hole</th><th class="wsb-n">Top' + lu + '</th><th class="wsb-n">Shoe' + lu + '</th><th class="wsb-n">Cement top' + lu + '</th></tr></thead><tbody>' + R.rows.map(function (r) {
+            var s = _str(p.B.M, p.B.sel[R.rows.indexOf(r)]);
+            return '<tr><td>' + r.line + '</td><td class="wsb-tn">' + esc(r.name) + '</td><td>' + esc(sz(r.od_in)) + '</td><td class="wsb-n">' + (_fin(r.wt_ppf) ? esc(F.fmt(F.dv(r.wt_ppf, 'linearMass'), 0, 2)) : DASH) + '</td><td>' + esc(r.grade || DASH) + '</td><td>' + esc(sz(r.hole_in)) + '</td><td class="wsb-n">' + esc(_dep(F, r.top_ft)) + (r.topStated ? '' : '<br>not given') + '</td><td class="wsb-n">' + esc(_dep(F, r.shoe_ft)) + '</td><td class="wsb-n">' + (r.tocSurface ? 'surface<br>' + esc(_dep(F, s ? s.toc_ft : null)) : (_fin(r.toc_ft) ? esc(_dep(F, r.toc_ft)) : DASH)) + '</td></tr>';
+        }).join('') + '</tbody></table></div>';
+        p.doubts.forEach(function (d) { h += verdict(sure ? 'note' : 'warn', d.text); });
+        p.says.forEach(function (t) { h += verdict('note', t); });
+        return h + verdict(sure ? 'ok' : 'note', _plural(F, p.B.n, 'string', 'strings') + ' ready' + (sure ? '' : ', when the reading above is right') + '.' + (e0(p) ? ' The strings that are drawn stay as they are.' : ''));
+    }
+    function e0(p) { return p.B.M.strings.length > p.B.n; }
+    // the words on the button: what is said twice stands there once
+    function progSure(D) { var s = {}; return sureText(D.filter(function (d) { var n = !s[d.say]; s[d.say] = 1; return n; })); }
+
     // ── paste a tally ──────────────────────────────────────────────────────────────────────────────────────
     function _bag() { return Object.create(null); }          // keyed by pasted text: a name such as "constructor" must not hit a built-in property
     var P = { text: '', mode: '', top: null, dc: 'auto', unit: '', alias: _bag(), open: '', skip: _bag(), cols: {}, order: '', join: true, keep: true, root: null, sid: null, after: null };
@@ -675,6 +700,10 @@
         // which string: tubing items never replace a casing by default, and without a tubing string they start one; casing items start a casing string
         // unless they have the size of the casing that is chosen (type1-5)
         P.now = '';
+        // a casing programme names strings, not the rows of one: it goes its own way before anything is read as a tally
+        var pe = { W: a.M(), metric: P.unit ? P.unit === 'm' : F.metric(), unitSet: !!P.unit, cols: P.cols, fmt: F, ctx: a.ctx ? a.ctx() : null }; if (P.dc !== 'auto') pe.dc = P.dc === 'comma';
+        var pg = progRead(P.text, pe);
+        if (pg) return { mode: 'prog', pg: pg, t: t, mix: null, wrong: '', start: 0, size: false, lin: false, askTop: false, far: false, R: null, rows: [], ask: [], open: 0, notes: [], doubts: pg.doubts, err: pg.err, res: pg.ok ? pg.B : null };
         if (String(P.text).trim()) { var p0 = _prep(P.text); R0 = C.readTable(p0.text, _env({ aliases: _aliases(p0.text), title: p0.title, gap: p0.gap, cols: P.cols })); mix = _mix(R0); od = _mainOd(R0.rows); }
         was = t.s ? _strOd(t.s) : null;
         var other = _fin(od) && _fin(was) && Math.abs(od - was) > 0.01;
@@ -1048,14 +1077,19 @@
         modes = s ? [['replace', s.rows.length ? 'Replace the rows of ' + s.name : 'Fill ' + s.name], ['below', X.t.i >= 0 && s.rows[X.t.i] ? 'Insert below row ' + (X.t.i + 1) + ' (' + s.rows[X.t.i].name + ')' : 'Insert at the end of ' + s.name], ['fill', 'Fill in maker, part and serial numbers']] : [];
         if (s && !s.rows.length) modes = modes.slice(0, 1);
         modes.unshift(['new', 'New tubing string'], ['newcas', 'New casing string']);
-        h = '<div class="wsb-p3"><p class="wsb-hint" style="margin-top:0">Copy the rows from a spreadsheet or a document, with their heading row, and paste them here. Each row needs a name and a length (or a top and a bottom). Nothing changes until you press the button at the end.</p>' +
+        if (X.pg) modes = [['prog', 'One string per line']];
+        h = '<div class="wsb-p3"><p class="wsb-hint" style="margin-top:0">Copy the rows from a spreadsheet or a document, with their heading row, and paste them here. Each row needs a name and a length (or a top and a bottom). A casing programme with one string per line is read here too. Nothing changes until you press the button at the end.</p>' +
             area('p.text', P.text, { rows: 7, aria: 'The tally as text', ph: F.metric() ? SAMPLE_M : SAMPLE_FT }) +
             '<div class="wsb-bar" style="margin-top:8px">' + ui.btn('Paste from the clipboard', 'clip') + ui.btn('Clear', 'ptclear', { disabled: !P.text }) + '</div>' +
             '<div class="wsb-fg">' + lab('What to do with it', pick('p.mode', X.mode, modes, { aria: 'What to do with the pasted rows' }), { cls: 'wsb-w2' }) +
             lab('Decimal mark', pick('p.dc', P.dc, [['auto', 'Automatic'], ['point', 'Point: 9.45'], ['comma', 'Comma: 9,45']], { aria: 'Decimal mark of the pasted numbers' })) +
             lab('Numbers without a unit', pick('p.unit', P.unit, [['', 'Ask me (' + (F.metric() ? 'metres' : 'feet') + ')'], ['m', 'Metres, millimetres'], ['ft', 'Feet, inches']], { aria: 'Unit of numbers without one' })) +
-            lab('First line', pick('p.order', P.order, [['', 'Automatic'], ['asis', 'Is the top of the string'], ['turn', 'Is the bottom of the string']], { aria: 'Which end of the string the first line is' })) +
+            (X.pg ? '' : lab('First line', pick('p.order', P.order, [['', 'Automatic'], ['asis', 'Is the top of the string'], ['turn', 'Is the bottom of the string']], { aria: 'Which end of the string the first line is' }))) +
             (X.askTop ? lab('Top of the liner (' + F.lab('length', 'ft') + ')', cell('p.top', _fin(P.top) ? short(F, P.top, 'length') : '', { num: true, aria: 'Depth of the liner top', ph: F.metric() ? '2500' : '8200', err: FP.err['p.top'] })) : '') + '</div>';
+        if (X.pg) {
+            var psure = !X.doubts.length || P.okay === _sureKey(X);
+            return h + progHtml(X.pg, F, 'p', psure) + '<div class="wsb-foot">' + ui.btn(!psure && X.res && !X.err ? progSure(X.doubts) : (X.pg.R.rows.length === 1 ? 'Make the string' : 'Make the strings'), 'ptgo', { pri: true, disabled: !X.res || !!X.err }) + '<span class="wsb-sub">One undo step.</span></div></div>';
+        }
         if (X.mode !== 'fill') h += '<div class="wsb-bar" style="margin-top:6px">' + tick('p.join', P.join, 'Single joints of the same pipe become one run with measured joints') + '</div>';
         if (!X.R) return h + '</div>';
         if (!X.R.rows.length) return h + verdict('bad', X.err) + (X.nolen ? '' : reading(X.R.reading, { pre: 'p', keys: KEYS, units: unitsOf })) + '</div>';
@@ -1113,7 +1147,7 @@
             if (k === 'p.text') P.text = v;
             else if (readPick(P.cols, k, v)) return null;
             else if (k === 'p.top') { var tv = String(v).trim() === '' ? null : qty(P.api.fmt, v, 'length'); if (String(v).trim() !== '' && !(tv >= 0)) return 'Enter the depth of the liner top, for example ' + unitHint(P.api.fmt, 'length') + '.'; P.top = tv; }
-            else if (k === 'p.mode') P.mode = v; else if (k === 'p.dc') P.dc = v; else if (k === 'p.unit') P.unit = v; else if (k === 'p.order') P.order = v;
+            else if (k === 'p.mode') P.mode = v === 'prog' ? '' : v; else if (k === 'p.dc') P.dc = v; else if (k === 'p.unit') P.unit = v; else if (k === 'p.order') P.order = v;
             else if (k === 'p.join') P.join = !!el.checked; else if (k === 'p.keep') P.keep = !!el.checked;
             else if (k.indexOf('p.skip.') === 0) P.skip[k.slice(7)] = !!el.checked;
             else if (k.indexOf('p.kind.') === 0) { if (v) P.alias[k.slice(7)] = v; P.open = ''; }
@@ -1150,7 +1184,7 @@
             if (a.commit(X.res, X.res.label)) {
                 P.text = ''; P.top = null; P.order = ''; P.skip = _bag(); P.cols = {}; P.alias = _bag(); P.open = '';
                 a.close();
-                a.setView('tally'); top();
+                a.setView(X.pg ? 'drawing' : 'tally'); top();
                 if (bad) a.flash('The rows were added. The names could not be remembered on this device.', 'info');
             }
             return true;
@@ -1166,7 +1200,7 @@
         bind: function (root, a) { css(); T.root = root; T.exp = {}; T.out = null; T.anchor = null; if (root && typeof root.addEventListener === 'function') root.addEventListener('scroll', _edges, true); P.text = ''; P.order = ''; P.skip = _bag(); P.cols = {}; P.alias = _bag(); FL.reset(); FL.bind(root, a); _gripBind(root, a); },
         render: function (a, why) { if (why !== 'mount') { if (why === 'units') FL.reset(); if (why === 'model' || why === 'units') T.out = null; _paint(a); } },
         act: _tallyAct,
-        kit: { esc: esc, morph: morph, cell: cell, pick: pick, tick: tick, lab: lab, area: area, size: size, qty: qty, short: short, Fields: Fields, copy: copy, readClip: readClip, focus: _focus, reading: reading, readPick: readPick, sureText: sureText, top: top, css: css, verdict: verdict, plural: _plural, tile: _tile },
+        kit: { esc: esc, morph: morph, cell: cell, pick: pick, tick: tick, lab: lab, area: area, size: size, qty: qty, short: short, Fields: Fields, copy: copy, readClip: readClip, focus: _focus, reading: reading, readPick: readPick, sureText: sureText, prog: { read: progRead, html: progHtml, sure: progSure }, top: top, css: css, verdict: verdict, plural: _plural, tile: _tile },
         test: { tsv: _tsv, state: T, paste: P, pasteNow: function () { return P.api ? _paste() : null; } }
     };
     X0.tallypaste = {

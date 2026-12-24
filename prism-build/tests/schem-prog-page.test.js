@@ -1,0 +1,106 @@
+// Release 6.2, lane L3 (docs/V62-PLAN.md section 8.2): a casing programme in the paste dialog of the tally (49-calc-schem-ui-tally.js),
+// through the document: the text goes into the box, the buttons are pressed. The numbers are those of the plan, worked out by hand.
+//
+//   PP1  the paste dialog: the reading table, the strings, one press, one Undo; the dialog says how a cement top at the surface is read
+//   PP2  what is asked stands above the button and on it; the first press stores nothing, the second one the whole programme
+//   PP3  a refused table: no button, the reason in red, nothing stored; the meaning, the unit and the decimal mark can be chosen in the dialog
+//   PP4  Metric and the decimal comma
+//   PP5  a well with strings: a string that is drawn keeps its numbers, the tubing stays, the strings of another size are added
+//   PP6  a tally is a tally as before
+//   PP7  the table generator through the dialog: nothing is stored wrong in silence, what has to be refused is refused
+'use strict';
+
+const env = require('./_schem-env.js');
+const { plain } = env;
+const WP = 'V62-L3';
+const P = (app) => app.win.WTS_schem_page;
+const near = (a, b, tol) => typeof a === 'number' && Math.abs(a - b) <= (tol || 1e-6);
+const bot = (s) => s.top_ft + s.rows.reduce((a, r) => a + r.len_ft, 0);
+const cas = (app) => plain((P(app).model() || { strings: [] }).strings).filter((s) => s.role === 'casing');
+const say = (s) => [s.kind, s.pipe.od_in, s.pipe.wt_ppf, s.pipe.grade, s.hole_in, s.top_ft, Math.round(bot(s) * 1e4) / 1e4, s.toc_ft === null ? null : Math.round(s.toc_ft * 1e4) / 1e4];
+
+const T1 = 'String\tOD (in)\tWeight (lb/ft)\tGrade\tHole (in)\tShoe (ft)\tTOC (ft)\nConductor\t20\t94\tK-55\t26\t300\t0\nSurface\t13-3/8\t68\tK-55\t17-1/2\t2,500\t0\nProduction\t9-5/8\t47\tL-80\t12-1/4\t8,000\t2,000';
+const W1 = [['conductor', 20, 94, 'K55', 26, 0, 300, 0], ['surface', 13.375, 68, 'K55', 17.5, 0, 2500, 0], ['production', 9.625, 47, 'L80', 12.25, 0, 8000, 2000]];
+const T4 = 'String\tOD (in)\tWeight (lb/ft)\tGrade\tHole (in)\tTop (ft)\tShoe (ft)\tTOC (ft)\nSurface\t13-3/8\t68\tK-55\t17-1/2\t0\t2,500\tsurface\nProduction\t9-5/8\t47\tL-80\t12-1/4\t0\t8,000\t2,000\nLiner\t7\t29\tL-80\t8-1/2\t7,800\t10,000\t7,800';
+
+function start(app, lines) {
+  if (!app.__open) { app.click(app.find('#sidebar .nav-btn[data-p="schematic"]')); app.flush(300); app.__open = 1; }
+  let M = null; if (lines) { const r = app.win.WTS_schem_cmd.plan(null, lines, { metric: false }); if (!r.ok) throw new Error(JSON.stringify(r.errors)); M = plain(r.M2); }
+  P(app).load(M, 'test'); app.flush(10);
+}
+const dlg = (app) => app.el('wsb_dlg');
+const field = (app, k) => Array.from(dlg(app).querySelectorAll('[data-k]')).filter((x) => x.getAttribute('data-k') === k)[0];
+const btn = (app, n) => { const b = dlg(app).querySelector('[data-act="' + n + '"]'); return b ? { b, label: b.textContent, off: b.getAttribute('aria-disabled') === 'true' || b.hasAttribute('disabled') } : null; };
+const lines = (app, k) => Array.from(dlg(app).querySelectorAll('.wsb-v' + (k ? '.wsb-v-' + k : ''))).map((x) => x.textContent);
+const cells = (app) => Array.from(dlg(app).querySelectorAll('.wsb-pg tbody tr')).map((r) => Array.from(r.children).map((c) => c.textContent));
+// the way in: {open(text), go: the name of the button}
+const paste = { go: 'ptgo', open(app, t) { P(app).api().open('tallypaste', {}); app.flush(5); app.input(field(app, 'p.text'), t); app.flush(10); } };
+const press = (app, w) => { app.click(btn(app, w.go).b); app.flush(10); };
+const WAYS = [['paste', paste, 'tally']];      // the third word: the route of the table generator
+
+module.exports = [
+  { name: 'PP1 the paste dialog reads the programme of the plan: the columns, the strings, one press, one Undo', wp: WP, run(app, assert) {
+    start(app, null); paste.open(app, T1);
+    assert.strictEqual(field(app, 'p.mode').value, 'prog'); assert.ok(/One string per line/.test(field(app, 'p.mode').textContent)); assert.deepStrictEqual(Array.from(dlg(app).querySelectorAll('.wsb-rd tbody tr')).length, 7);
+    assert.deepStrictEqual(cells(app).map((r) => r.slice(0, 6)), [['2', 'Conductor', '20"', '94', 'K55', '26"'], ['3', 'Surface casing', '13-3/8"', '68', 'K55', '17-1/2"'], ['4', 'Production casing', '9-5/8"', '47', 'L80', '12-1/4"']]); assert.deepStrictEqual(cells(app).map((r) => [r[6], r[7], r[8]]), [['0.00not given', '300.00', '0.00'], ['0.00not given', '2,500.00', '0.00'], ['0.00not given', '8,000.00', '2,000.00']]);
+    assert.ok(lines(app, 'note').some((t) => /No top is given: every string starts at 0\.00 ft/.test(t))); assert.ok(lines(app, 'ok').some((t) => /3 strings ready/.test(t)), lines(app).join('|')); assert.strictEqual(lines(app, 'warn').length, 0);
+    let b = btn(app, 'ptgo'); assert.ok(!b.off && b.label === 'Make the strings', b.label); press(app, paste);
+    assert.deepStrictEqual(cas(app).map(say), W1); assert.ok(!dlg(app) || !btn(app, 'ptgo'), 'the dialog closes'); assert.strictEqual(P(app).state().view, 'drawing');
+    app.click(app.find('#wsb_root [data-act="undo"]')); app.flush(20); assert.strictEqual(cas(app).length, 0, 'one Undo takes them all out');
+    // in a well with a depth reference the word surface is the seabed, and the dialog says so before the press
+    start(app, 'datum rkb 80 ft\nwater depth 300 ft'); paste.open(app, T4); assert.strictEqual(lines(app, 'warn').length, 0, lines(app).join('|')); assert.ok(lines(app, 'note').some((t) => /Cement to surface: the seabed, 380\.00 ft/.test(t))); assert.strictEqual(cells(app)[0][8], 'surface380.00');
+    press(app, paste); const s = cas(app); assert.deepStrictEqual(s.map((x) => x.kind), ['surface', 'production', 'liner']); assert.ok(near(s[0].toc_ft, 380)); assert.ok(near(s[2].rows[0].len_ft, 2200)); assert.ok(near(P(app).model().ref.water_ft, 300));
+  } },
+  { name: 'PP2 a question stands above the button and on it; the first press stores nothing, the second one the whole programme', wp: WP, run(app, assert) {
+    WAYS.forEach(([w, W]) => {
+      start(app, null); W.open(app, T1.replace('12-1/4', '8-1/2')); let b = btn(app, W.go); assert.ok(!b.off && /^The hole and casing sizes are right: correct$/.test(b.label), w + ' ' + b.label); assert.ok(lines(app, 'warn').some((t) => /9-5\/8" casing in a hole of 8-1\/2" \(line 4\)/.test(t)), w);
+      press(app, W); assert.strictEqual(cas(app).length, 0, w + ': nothing after the first press'); b = btn(app, W.go); assert.ok(!/: correct$/.test(b.label) && !b.off, b.label); assert.strictEqual(lines(app, 'warn').length, 0); press(app, W); assert.strictEqual(cas(app)[2].hole_in, 8.5, w); assert.strictEqual(cas(app).length, 3);
+      // another text after the first press is another question
+      start(app, null); W.open(app, T1.replace('12-1/4', '8-1/2')); press(app, W); app.input(field(app, 'p.text'), T1.replace('12-1/4', '9')); app.flush(10); assert.ok(/: correct$/.test(btn(app, W.go).label), w); press(app, W); assert.strictEqual(cas(app).length, 0, w); press(app, W); assert.strictEqual(cas(app)[2].hole_in, 9, w);
+      // what the checks of the page call an error in the new well is asked too
+      start(app, null); W.open(app, 'String\tOD (in)\tTop (ft)\tShoe (ft)\nSurface\t13-3/8\t0\t2500\nLiner\t7\t7800\t10000'); assert.ok(lines(app, 'warn').some((t) => /gap of 5,300\.00 ft/.test(t)), w); press(app, W); assert.strictEqual(cas(app).length, 0); press(app, W); assert.strictEqual(cas(app).length, 2, w);
+    });
+  } },
+  { name: 'PP3 a refused table has no button and gives its reason; a meaning, a unit and the decimal mark are chosen in the dialog', wp: WP, run(app, assert) {
+    WAYS.forEach(([w, W]) => {
+      [[T4.replace('7,800\t10,000', '\t10,000'), /Liner 7" \(line 4\): give its top/], [T1.replace('2,500\t0', '2,500\t3,000'), /cement top .* is below the shoe/], [T1 + '\nPacker\t7\t\t\t\t7,900\t', /Line 5 is a tool/]].forEach(([t, re]) => { start(app, null); W.open(app, t); const b = btn(app, W.go); assert.ok(b.off, w + ' ' + b.label); assert.ok(lines(app, 'bad').some((x) => re.test(x)), w + ' ' + lines(app).join('|')); assert.strictEqual(cells(app).length, 0); press(app, W); assert.strictEqual(cas(app).length, 0); });
+      // two columns of sizes: Not used, or the right meaning, settles it
+      const pre = 'p'; start(app, null); W.open(app, 'Section\tSize\tCasing\tShoe (ft)\nSurface\t17-1/2"\t13-3/8"\t2500\nProduction\t12-1/4"\t9-5/8"\t8000'); assert.ok(btn(app, W.go).off); app.select(field(app, pre + '.col.2'), 'hole'); app.flush(10); assert.ok(!btn(app, W.go).off, w + ' ' + lines(app).join('|')); while (cas(app).length === 0 && btn(app, W.go)) press(app, W); assert.deepStrictEqual(cas(app).map((s) => [s.pipe.od_in, s.hole_in]), [[13.375, 17.5], [9.625, 12.25]], w);
+      // no unit: the unit of the page, asked; metres chosen for the columns
+      const u = 'String\tOD (in)\tShoe\nSurface\t13-3/8\t762\nProduction\t9-5/8\t2438.4'; start(app, null); W.open(app, u); assert.ok(/^Depths are in feet: correct$/.test(btn(app, W.go).label), btn(app, W.go).label); app.select(field(app, pre + '.cu.3'), 'm'); app.flush(10); assert.ok(!/: correct$/.test(btn(app, W.go).label)); press(app, W); assert.deepStrictEqual(cas(app).map((s) => Math.round(bot(s) * 1e6) / 1e6), [2500, 8000], w);
+    });
+    start(app, null); paste.open(app, 'String\tOD (in)\tShoe\nSurface\t13-3/8\t762'); app.select(field(app, 'p.unit'), 'm'); app.flush(10); press(app, paste); assert.ok(near(bot(cas(app)[0]), 2500)); app.win.WTS_schem_ext.tally.test.paste.unit = '';
+    start(app, null); paste.open(app, 'String\tOD (in)\tShoe (ft)\nSurface\t13-3/8\t2,500'); app.select(field(app, 'p.dc'), 'comma'); app.flush(10); assert.strictEqual(cells(app)[0][7], '2.50'); app.select(field(app, 'p.dc'), 'auto'); app.flush(10); assert.strictEqual(cells(app)[0][7], '2,500.00');
+  } },
+  { name: 'PP4 in Metric and with the decimal comma the same programme makes the same well', wp: WP, run(app, assert) {
+    const met = T1.replace(/\(ft\)/g, '(m)').replace('\t300\t', '\t91.44\t').replace('2,500', '762').replace('8,000\t2,000', '2438.4\t609.6'), comma = met.replace(/(\d)\.(\d)/g, '$1,$2');
+    [[false, false], [true, false], [true, true]].forEach(([m, dc]) => {
+      app.win.WTS_a11y.decimalComma(dc); app.win.WTS_units.setSystem(m ? 'metric' : 'imperial'); app.flush(30);
+      [T1, met, comma].forEach((t, i) => WAYS.forEach(([w, W]) => { start(app, null); W.open(app, t); const what = [m, dc, i, w].join(' '), ask = dc && !i; assert.deepStrictEqual([lines(app, 'warn').length, lines(app, 'bad').length], [ask ? 1 : 0, 0], what + ' ' + lines(app).join('|')); if (ask) { assert.ok(/mark for the thousands, as 2500/.test(lines(app, 'warn')[0])); press(app, W); assert.strictEqual(cas(app).length, 0, what); } if (m && i) assert.strictEqual(cells(app)[2][7], dc ? '2438,40' : '2,438.40', what); if (m) assert.ok(/9-5\/8" \(244[.,]5 mm\)/.test(cells(app)[2][2]), cells(app)[2][2]); press(app, W); assert.deepStrictEqual(cas(app).map(say), W1, what); }));
+    });
+    app.win.WTS_a11y.decimalComma(false); app.win.WTS_units.setSystem('imperial'); app.flush(30);
+  } },
+  { name: 'PP5 a well with strings: what is drawn keeps its numbers, a string of the table that is there already is left out with a question', wp: WP, run(app, assert) {
+    const have = '13-3/8" 61 lb/ft J55 surface casing to 2400 ft\ntubing 3-1/2" to 7000 ft\npacker at 6900 ft\nformation Example sand at 5000 ft';
+    WAYS.forEach(([w, W]) => {
+      start(app, have); const was = plain(P(app).model()); W.open(app, T1); assert.ok(lines(app, 'warn').some((t) => /Surface casing 13-3\/8" \(line 3\) is in the well already: Surface casing, 0\.00 ft to 2,400\.00 ft, and the table gives the shoe at 2,500\.00 ft\. This line is left out/.test(t)), w + ' ' + lines(app).join('|')); assert.strictEqual(cells(app).length, 2);
+      press(app, W); assert.deepStrictEqual(plain(P(app).model()), was, w + ': nothing after the first press'); press(app, W);
+      const M = plain(P(app).model()); was.strings.forEach((s) => assert.deepStrictEqual(M.strings.filter((x) => x.id === s.id)[0], s, w)); assert.deepStrictEqual(M.forms, was.forms); assert.deepStrictEqual(cas(app).map(say).sort((a, b) => b[1] - a[1]), [W1[0], ['surface', 13.375, 61, 'J55', null, 0, 2400, null], W1[2]], w);
+      app.click(app.find('#wsb_root [data-act="undo"]')); app.flush(20); assert.deepStrictEqual(plain(P(app).model()).strings, was.strings, w + ': one Undo');
+    });
+  } },
+  { name: 'PP6 a tally and a casing tally go their old way', wp: WP, run(app, assert) {
+    start(app, '9-5/8" 47 lb/ft casing to 8000 ft'); paste.open(app, 'Item\tOD (in)\tLength (ft)\nTubing 3-1/2" 9.3#\t3.5\t6200\nLanding nipple\t4.5\t1.4'); assert.strictEqual(field(app, 'p.mode').value, 'new'); assert.ok(field(app, 'p.order')); assert.strictEqual(btn(app, 'ptgo').label, 'Make the string'); press(app, paste); assert.strictEqual(P(app).state().view, 'tally'); assert.ok(near(bot(plain(P(app).model()).strings.filter((s) => s.role === 'tubing')[0]), 6201.4));
+    start(app, null); paste.open(app, 'Item\tOD (in)\tWeight (lb/ft)\tLength (ft)\nCasing\t9.625\t47\t2400\nFloat shoe\t9.625\t\t1.5'); assert.strictEqual(field(app, 'p.mode').value, 'newcas'); press(app, paste); assert.strictEqual(cas(app).length, 1);
+  } },
+  { name: 'PP7 seeded programmes through the dialog: stored as the text says, asked or refused; what nobody can read for certain is refused', wp: WP, run(app, assert) {
+    const G = require('./_schem-gen-tables.js'), n = {}; let plainN = 0, right = 0;
+    [[{}, 60], [{ heads: true }, 15], [{ noTop: true }, 15], [{ lostTop: true }, 20], [{ swap: true }, 20], [{ drawn: true }, 20], [{ ref: 'land' }, 20], [{ ref: 'sea' }, 20]].forEach(([o, k], f) => { for (let s = 0; s < k; s++) {
+      const c = G.make(910001 + 1000 * f + s, Object.assign({ kind: 'prog', route: WAYS[s % WAYS.length][2] }, o)), r = G.judge(app, c), what = 'seed ' + c.seed + ' ' + JSON.stringify(o) + ' ' + r.outcome + '\n' + c.text + '\n' + r.lines.map((l) => l.kind + ': ' + l.text).join('\n') + JSON.stringify(r.diffs.slice(0, 3));
+      assert.ok(!/silent|dropped|noted|crash/.test(r.outcome), what); if (c.truth.mustRefuse) assert.strictEqual(r.outcome, 'refused', what); if (c.truth.mustAsk && !c.truth.mustRefuse) assert.ok(r.asked.length, what);
+      if (!c.truth.mustRefuse && !c.f.foreign && c.page.well !== 'cased' && c.page.well !== 'full' && c.page.well !== 'deviated') { plainN++; if (r.outcome === 'right') right++; } n[r.outcome] = (n[r.outcome] || 0) + 1; } });
+    assert.ok(right >= 0.9 * plainN && plainN > 90, right + ' of ' + plainN + ' ' + JSON.stringify(n));
+    // the same through the document
+    for (let s = 920001; s < 920009; s++) { const o = { kind: 'prog', route: WAYS[s % WAYS.length][2] }, a = G.judge(app, G.make(s, o)), b = G.judge(app, G.make(s, o), { page: true }); assert.deepStrictEqual([b.outcome, b.diffs.map((d) => [d.topic, d.tier, d.stored])], [a.outcome, a.diffs.map((d) => [d.topic, d.tier, d.stored])], 'seed ' + s); }
+  } },
+];
