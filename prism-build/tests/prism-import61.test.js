@@ -205,4 +205,29 @@ module.exports = [
       b.el('prism_data_clear').onclick(); assert.strictEqual(b.win.PRiSM_importPending(), '');
     },
   },
+  {
+    name: 'PI10 a well switch, a new well and New with the Data tab open: the table, the message and the open unit of the record before do not stay, and a unit pick there cannot bring its numbers (review of 6.1, GUI3-1, GUI3-2)',
+    wp: WP,
+    run(app, assert) {
+      const W = app.win, lines = (h, f) => 'Time (h),' + h + '\n' + Array.from({ length: 30 }, (_, i) => (0.1 * (i + 1)).toFixed(1) + ',' + f(0.1 * (i + 1)).toFixed(3)).join('\n') + '\n';
+      const T1 = lines('Pressure (psia)', (t) => 5000 + 10 * Math.log(t)), T2 = lines('Pressure (psia)', (t) => 1000 + 10 * Math.log(t)), FUR = lines('Pressure (furlong)', (t) => 100 + 0.5 * Math.log(t));
+      const box = () => app.el('prism_data_paste').value, p0 = () => W.PRiSM_dataset && W.PRiSM_dataset.p[0], tab = () => { app.flush(400); app.openPRiSM(); app.flush(50); W.PRiSM.setTab(1); app.flush(50); };
+      openData(app); load(app, T1); const a = p0(), w1 = W.WTS_wells.active();
+      const n = W.WTS_wells.create('Two'); assert.ok(n.ok); app.flush(400); assert.ok(!/furlong|4977|5000/.test(box().split('\n')[1] || ''), 'the box of a new well'); tab(); assert.notStrictEqual(p0(), a, 'a new well does not start with the record before');
+      load(app, T2); const b = p0(); near(assert, b, 1000 + 10 * Math.log(0.1), 0.001, 'well 2');
+      W.WTS_wells.switchTo(w1); tab(); assert.strictEqual(p0(), a); assert.ok(box() === T1, box().slice(0, 60)); load(app, FUR); assert.ok(/known here/.test(msg(app))); assert.strictEqual(p0(), a);
+      // to well 2 with the question open: its own text, no question, its own numbers after a pick
+      W.WTS_wells.switchTo(n.id); app.flush(20); assert.strictEqual(box(), T2, 'the box at once'); tab(); assert.strictEqual(p0(), b); assert.strictEqual(box(), T2); assert.ok(!/known here|furlong/.test(msg(app)), msg(app)); assert.strictEqual(app.el('prism_unit_pressure').value, 'psi'); assert.strictEqual(W.PRiSM_importPending(), '');
+      pick(app, 'prism_unit_pressure', 'bar'); near(assert, p0(), b * 14.5037738, 0.01, 'the numbers of well 2 in the picked unit'); pick(app, 'prism_unit_pressure', 'psi'); near(assert, p0(), b, 1e-6, 'and back');
+      // back: held again, with the question on the page
+      W.WTS_wells.switchTo(w1); tab(); assert.strictEqual(p0(), a); assert.strictEqual(box(), FUR); assert.ok(/known here/.test(msg(app)) && /record in use is still the one before/.test(msg(app)), msg(app)); assert.strictEqual(app.el('prism_unit_pressure').value, ''); assert.ok(/waits for its unit/.test(W.PRiSM_importPending()));
+      // a new well while the question is open: nothing of the waiting file; a duplicate keeps text and question
+      const c = W.WTS_wells.create('Three'); app.flush(20); assert.ok(!/furlong/.test(box())); tab(); assert.ok(!/furlong/.test(box()) && !/known here/.test(msg(app))); assert.ok(!(p0() > 90 && p0() < 110), 'not the waiting file as psia: ' + p0()); assert.strictEqual(W.PRiSM_importPending(), ''); assert.ok(c.ok);
+      W.WTS_wells.switchTo(w1); tab(); assert.ok(W.WTS_wells.create('Copy', app.toWin({ duplicate: true })).ok); tab(); assert.strictEqual(box(), FUR); assert.strictEqual(p0(), a); assert.ok(/waits for its unit/.test(W.PRiSM_importPending()));
+      pick(app, 'prism_unit_pressure', 'bar'); near(assert, p0(), (100 + 0.5 * Math.log(0.1)) * 14.5037738, 0.01, 'the unit picked in the duplicate'); W.WTS_wells.switchTo(w1); tab(); assert.strictEqual(p0(), a);
+      // a rename keeps the open question; New clears it
+      W.WTS_wells.rename(w1, 'One'); assert.ok(/waits for its unit/.test(W.PRiSM_importPending())); assert.strictEqual(box(), FUR);
+      assert.strictEqual(app.errors.length, 0, app.errors.map((x) => x.message).join('; '));
+    },
+  },
 ];
