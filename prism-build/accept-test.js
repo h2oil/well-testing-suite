@@ -198,6 +198,7 @@ async function runOne(t, log) {
     } catch (e) { ok = false; err = e; }
     finally { if (app && app.dispose) try { app.dispose(); } catch (_) { /* ignore */ } }
     const ms = Date.now() - s;
+    await new Promise((r) => setImmediate(r));       // a page gives its memory back only after the event loop has turned (6.3)
     log((ok ? 'PASS  ' : 'FAIL  ') + t.wp.padEnd(5) + ' ' + (t.integration ? '[integ] ' : '') + t.name + '  (' + ms + ' ms)');
     if (!ok) {
       log('      ' + String((err && err.stack) || err).split('\n').slice(0, 8).join('\n      '));
