@@ -1159,7 +1159,7 @@ function mount(el, o) {
       if (t - tView >= 100) { tView = t; took = true; take(o.getLive && livedata === undefined ? state : state, livedata || null); if (waiting && !building) { var q = waiting; waiting = null; seen = ''; take(q[0], q[1]); } }
       if (fly) { fly.t = Math.min(1, fly.t + Math.min(0.1, seconds > 0 ? seconds : 0.016) / 0.35); var k = fly.t * fly.t * (3 - 2 * fly.t), a = fly.a, b = fly.b, z = Math.exp(Math.log(a.s) + (Math.log(b.s) - Math.log(a.s)) * k); cam = { az: a.az + (b.az - a.az) * k, el: a.el + (b.el - a.el) * k, s: z, c: add(a.c, sub(b.c, a.c), k) }; if (fly.t === 1) { cam = b; fly = null; } camera(); }
       var busy = fly || press && press.drag || t - tMove < 140; if (hintT && t - hintT > 1500) { hintT = 0; hint.classList.remove('on'); }
-      if (!took && (dFlags || (dText && !work && t - tText > 250))) { tText = t; refresh(); }
+      if (!took && (dFlags || (dText && !work && t - tText > 340))) { tText = t; refresh(); }
       if (dView) { moving(); if (list.length) { anchors(list, cam, W, H); if (busy) write(); } drawCube(); }
       if (busy) work = null; else if (dPlace) settle(Math.max(2, 5 - (nowMs() - t))); else closer();
       if (busy) noTip(); else if (set.hover && t - hovAt > 350) tip();
