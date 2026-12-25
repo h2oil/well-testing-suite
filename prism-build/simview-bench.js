@@ -38,7 +38,7 @@ What to write (into --out, default a new folder in the temporary directory)
   --life [N]         N (25) times mount and dispose: memory, page nodes, listeners
   --strict           exit code 1 when a limit of tests/_simview-limits.js is broken
 All results also go to bench.json. A picture that fails to mount, or an error in the page, always gives exit code 1.
-Graphics are software here: --time counts the graphics calls and leaves the drawing out; it measures script time only. "lines" are plain graphics lines; outlines made of triangles count as triangles.
+Graphics are software here: --time counts the graphics calls and leaves the drawing out; it measures script time only. "lines" are outline pieces: plain graphics lines, and pieces drawn many at once as one small rectangle each.
 `;
 const BOX = { P01: [1156, 637], P01b: [1406, 637], P02: [996, 457], P02b: [1246, 457], P03: [1408, 700], P04: [364, 480], P05: [864, 476], P05b: [554, 480], P06: [1124, 558] };
 
@@ -73,7 +73,7 @@ function glCounter() {
   const g = window.__gl = { off: false, calls: 0, tris: 0, lines: 0 }, G = window.WebGL2RenderingContext && WebGL2RenderingContext.prototype; if (!G) return;
   const add = (m, n, k) => { g.calls++; k = k || 1; if (m === 4) g.tris += n / 3 * k; else if (m === 5 || m === 6) g.tris += Math.max(0, n - 2) * k; else if (m === 1) g.lines += n / 2 * k; else if (m === 2 || m === 3) g.lines += Math.max(0, n - (m === 3 ? 1 : 0)) * k; };
   const wrap = (name, f) => { const o = G[name]; G[name] = function () { if (f) f.apply(null, arguments); if (!g.off) return o.apply(this, arguments); }; };
-  wrap('drawElements', (m, n) => add(m, n)); wrap('drawArrays', (m, a, n) => add(m, n)); wrap('drawElementsInstanced', (m, n, t, o, k) => add(m, n, k)); wrap('drawArraysInstanced', (m, a, n, k) => add(m, n, k)); wrap('drawRangeElements', (m, a, b, n) => add(m, n)); wrap('clear'); wrap('readPixels');
+  wrap('drawElements', (m, n) => add(m, n)); wrap('drawArrays', (m, a, n) => add(m, n)); wrap('drawElementsInstanced', (m, n, t, o, k) => { if (m === 4 && n === 6 && k > 100) { g.calls++; g.lines += k; } else add(m, n, k); }); wrap('drawArraysInstanced', (m, a, n, k) => add(m, n, k)); wrap('drawRangeElements', (m, a, b, n) => add(m, n)); wrap('clear'); wrap('readPixels');
 }
 // a plain picture that keeps every rule of the contract: the twelve items as boxes with their main readings. For trying out this tool; shows how little a handle needs
 function standin() {

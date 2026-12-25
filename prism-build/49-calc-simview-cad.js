@@ -41,7 +41,7 @@ function clamp(v, a, b) { return v < a ? a : v > b ? b : v; }
 // ═══ 2 The builder ══════════════════════════════════════════════════════
 // Corners, face directions, triangles and edges. An edge is 14 numbers: two ends, the directions of its two faces, its kind and its part.
 // kind: 0 round (drawn where the surface turns away from the viewer), 1 sharp, 2 always, 10 + n sharp but drawn only from n pixels per metre on.
-function Mesh(first) { this.P = []; this.N = []; this.I = []; this.D = []; this.E = []; this.parts = []; this.first = first || 0; this.cur = 0; }
+function Mesh(first) { this.P = []; this.N = []; this.I = []; this.D = []; this.E = []; this.parts = []; this.first = first || 0; this.cur = 0; this.q = 1; }                                                    // q: how finely round things are divided
 Mesh.prototype = {
   part: function (x) { var d = {}, k; for (k in x) d[k] = x[k]; d.id = this.cur = this.first + this.parts.length; d.i0 = this.I.length; this.parts.push(d); return this; },
   end: function () { for (var i = 0; i < this.parts.length; i++) this.parts[i].i1 = i + 1 < this.parts.length ? this.parts[i + 1].i0 : this.I.length; return this; },
@@ -73,7 +73,7 @@ Mesh.prototype = {
   // body of revolution about o, d: profile [[r, t], …], walked with the outside on the right hand side
   // opt.fine: list of profile points whose sharp ring is drawn only when the picture is large enough (opt.from = pixels per metre)
   lathe: function (o, d, prof, seg, opt) {
-    opt = opt || {}; seg = seg || 24; d = norm(d);
+    opt = opt || {}; seg = seg > 6 ? Math.max(7, Math.round((seg || 24) * this.q)) : seg || 24; d = norm(d);
     var u = opt.ref ? norm(sub(opt.ref, mul(d, dot(opt.ref, d)))) : perp(d), w = cross(d, u), p0 = opt.phi0 || 0, pl = opt.phiLen || 2 * PI, whole = !opt.phiLen, cr = Math.cos((opt.crease || 32) * PI / 180), S = [], k, j, self = this;
     for (k = 0; k < prof.length - 1; k++) { var dr = prof[k + 1][0] - prof[k][0], dt = prof[k + 1][1] - prof[k][1], L = Math.sqrt(dr * dr + dt * dt); if (L > 1e-7) S.push({ a: prof[k], b: prof[k + 1], n: [dt / L, -dr / L] }); }
     var dir = [], mid = [];
@@ -100,12 +100,12 @@ Mesh.prototype = {
   torus: function (o, d, R, r, seg, s2) { var q = [], k; s2 = s2 || 5; for (k = 0; k <= s2; k++) { var a = k / s2 * 2 * PI - PI / 2; q.push([R + r * Math.cos(a), r * Math.sin(a)]); } return this.lathe(o, d, q, seg || 16, { crease: 100 }); },
   // round pipe along a path with long-radius bends, one skin
   sweep: function (pts, r, seg, bend, caps) {
-    var path = [], N = pts.length, last = pts[0], k, j, i, self = this; seg = seg || 16; bend = bend || 3;
+    var path = [], N = pts.length, last = pts[0], k, j, i, self = this; seg = Math.max(6, Math.round((seg || 16) * this.q)); bend = bend || 3;
     path.push({ p: pts[0], t: norm(sub(pts[1], pts[0])), bend: false });
     for (k = 1; k < N - 1; k++) {
       var a = norm(sub(pts[k], pts[k - 1])), b = norm(sub(pts[k + 1], pts[k])), th = Math.acos(clamp(dot(a, b), -1, 1)); if (th < 1e-3) continue;
       var lim = Math.min(len(sub(pts[k], last)), len(sub(pts[k + 1], pts[k])) * (k === N - 2 ? 1 : 0.5)) * 0.98, R = Math.min(r * bend, lim / Math.tan(th / 2)), T = R * Math.tan(th / 2);
-      var s = add(pts[k], a, -T), inw = norm(sub(b, mul(a, dot(a, b)))), c = add(s, inw, R), m = Math.max(3, Math.ceil(th / (PI / 2) * (r > 0.08 ? 7 : r > 0.03 ? 5 : 3)));
+      var s = add(pts[k], a, -T), inw = norm(sub(b, mul(a, dot(a, b)))), c = add(s, inw, R), m = Math.max(3, Math.ceil(th / (PI / 2) * (r > 0.08 ? 7 : r > 0.03 ? 5 : 3) * Math.min(1.4, this.q)));
       for (j = 0; j <= m; j++) { var q = th * j / m; path.push({ p: add(add(c, inw, -R * Math.cos(q)), a, R * Math.sin(q)), t: add(mul(a, Math.cos(q)), inw, Math.sin(q)), bend: true }); }
       last = add(pts[k], b, T);
     }
@@ -149,6 +149,7 @@ var OD = { 1: 0.0334, 2: 0.0603, 3: 0.0889, 4: 0.1143, 5: 0.1413, 6: 0.1683, 8: 
 // radius a pipe is drawn with: its outside diameter, 1.3 times as wide so that small bore still reads; nothing wider than 8"
 function pipeR(nps) { nps = nps || 3; return (OD[nps] || Math.min(nps * 0.0254 + 0.012, 0.2191)) / 2 * 1.3; }
 // Pipes: [id of the line (or two that share the piece), points, drawn size if the line does not give it]
+var WIDE = { wh_esd: 4, esd_choke: 4, ds_run: 4, ck_adj: 4, ck_pos: 4, choke_heater: 6, heater_in: 6, heater_bypass: 6, heater_out: 6, heater_sep: 6, sep_flare: 6, psv_sep: 2, blanket: 1, surge_vent: 2, psv_surge: 1 };   // drawn width where the data say nothing (Modbus data), never printed
 var PIPES = [
   ['wh_esd', [[-14.14, 1.2, 0], [-11.6, 1.2, 0]]], ['esd_choke', [[-11.6, 1.2, 0], [-10.2, 1.2, 0]]], ['ds_run', [[-10.2, 1.2, 0], [-8.95, 1.2, 0], [-8.95, 1.2, 1.35], [-8.4, 1.2, 1.35], [-7.92, 1.2, 0.87]]],
   ['ck_adj', [[-7.63, 1.2, 0.75], [-6.47, 1.2, 0.75]]], ['ck_adj', [[-6.3, 1.2, 0.58], [-6.3, 1.2, -0.58]]], ['ck_pos', [[-7.8, 1.2, 0.58], [-7.8, 1.2, -0.58]]], ['ck_pos', [[-7.63, 1.2, -0.75], [-6.47, 1.2, -0.75]]],
@@ -214,17 +215,18 @@ var GUY = [60, 180, 300].map(function (a) { return [19.5 + 5 * Math.cos(a * PI /
 
 // ═══ 4 The shapes ═══════════════════════════════════════════════════════
 // build(view) → list of steps; each adds its items to m. sizes come from the lines of the rig view
+function wideOf(view, id) { var q = id.split(' ')[0], l = lineOf(view, id); return view.src === 'sim' && l ? l.wide : WIDE[q] || 3; }
 function lineOf(view, id) { return view.lines[id.split(' ')[0]] || view.lines[id.split(' ')[1]]; }
-function shapes(view) {
-  var m = new Mesh();
-  function R(id) { if (typeof id === 'number') return pipeR(id); var l = lineOf(view, id); return pipeR(l ? l.wide : 3); }
+function shapes(view, fine) {
+  var m = new Mesh(); m.q = fine ? 1.25 : 0.77;
+  function R(id) { if (typeof id === 'number') return pipeR(id); return pipeR(wideOf(view, id)); }
   function has(id) { return !!lineOf(view, id); }
   // pair of flanges centred at c along d (pipe radius r); one: a single flange that faces the other way
   function flange(c, d, r, x, one) {
     var t = r * 0.34, h = r * 0.45, f = r * 1.75, u = r * 1.25, s = r > 0.07 ? 18 : r > 0.03 ? 14 : 10; d = norm(d); m.part(x);
     if (one) { m.lathe(c, mul(d, one), [[0, 0], [f, 0], [f, t], [u, t], [r * 1.02, t + h]], s); return; }
     var pr = [[r * 1.02, 0], [u, h], [f, h], [f, h + 2 * t], [u, h + 2 * t], [r * 1.02, 2 * h + 2 * t]], from = 3 / t; m.lathe(add(c, d, -t - h), d, pr, s, { fine: [pr[1], pr[4]], from: from });
-    var a = perp(d), b = cross(d, a); if (r > 0.05) for (var j = 0; j < s; j++) { var p = 2 * PI * j / s, q = p + 2 * PI / s, e = add(mul(a, Math.cos(p)), b, Math.sin(p)), g = add(mul(a, Math.cos(q)), b, Math.sin(q)); m.edge(add(c, e, f), add(c, g, f), norm(add(e, g)), norm(add(e, g)), 10 + from); }        // the joint between the two
+    var a = perp(d), b = cross(d, a); s = Math.max(7, Math.round(s * m.q)); if (r > 0.05) for (var j = 0; j < s; j++) { var p = 2 * PI * j / s, q = p + 2 * PI / s, e = add(mul(a, Math.cos(p)), b, Math.sin(p)), g = add(mul(a, Math.cos(q)), b, Math.sin(q)); m.edge(add(c, e, f), add(c, g, f), norm(add(e, g)), norm(add(e, g)), 10 + from); }        // the joint between the two
   }
   function wheel(c, d, r) { var t = Math.max(0.008, r * 0.085), u, w, k; d = norm(d); m.torus(c, d, r, t, 18, 5); u = perp(d); w = cross(d, u); for (k = 0; k < 2; k++) { var a = k * PI / 2 + 0.4, e = add(mul(u, Math.cos(a)), w, Math.sin(a)); m.rod(add(c, e, -r), add(c, e, r), t * 0.8, 5); } m.cyl(add(c, d, -t * 1.8), add(c, d, t * 1.8), t * 2.4, 8); }
   function pipes() {
@@ -411,7 +413,7 @@ function shapes(view) {
   function there(id, f) { return function () { if (view.items[id].draw !== 'absent') f(); }; }
   return { mesh: m, steps: [ground, there('wellhead', wellhead), there('choke', choke), there('heater', heater), there('separator', separator), there('surge', surge), there('gauge', gauge), there('pump', pump), there('flare', flare), pipes, valves, instruments, supports] };
 }
-function build(view) { var s = shapes(view); s.steps.forEach(function (f) { f(); }); return s.mesh.end(); }
+function build(view, fine) { var s = shapes(view, fine); s.steps.forEach(function (f) { f(); }); return s.mesh.end(); }
 
 // Letters on plates: item, text, middle, size
 var SIGNS = [['separator', 'V-101', [6.35, 2.0, 0.858], [1.08, 0.34]], ['heater', 'H-101', [-1.4, 2.0, 0.808], [1.08, 0.34]], ['surge', 'A', [9.1, 5.12, 4.93], [0.38, 0.38]], ['surge', 'B', [10.36, 5.12, 5.44], [0.38, 0.38]], ['gauge', 'A', [14.67, 2.0, 5.375], [0.38, 0.46]], ['gauge', 'B', [18.13, 2.0, 5.375], [0.38, 0.46]], ['esd', 'ESD', [-12.6, 1.27, 1.603], [0.34, 0.14]]];
@@ -433,7 +435,7 @@ function live(list, first, view) {
   var m = new Mesh(first);
   list.forEach(function (o) {
     var q, c, r, y0, y1;
-    if (o[0] === 'stem') { q = VALVE_AT[o[1]]; r = pipeR((lineOf(view, q[2]) || {}).wide); c = q[3]; m.part({ eq: rigView().TABLE.valves[o[1]].item, role: 'stem', valve: o[1] }).cyl(add(c, q[5], r * 5.8), add(c, q[5], r * (6.7 + 1.5 * o[2])), r * 0.19, 6); }
+    if (o[0] === 'stem') { q = VALVE_AT[o[1]]; r = pipeR(wideOf(view, q[2])); c = q[3]; m.part({ eq: rigView().TABLE.valves[o[1]].item, role: 'stem', valve: o[1] }).cyl(add(c, q[5], r * 5.8), add(c, q[5], r * (6.7 + 1.5 * o[2])), r * 0.19, 6); }
     else if (o[0] === 'sdv') m.part({ eq: 'esd', role: 'stem', valve: 'sdv101' }).cyl([-11.6, 2.4, 0], [-11.6, 2.44 + 0.12 * o[2], 0], 0.022, 8);
     else if (o[0] === 'needle') { c = DIALS[o[1]][1]; var a = (225 - 270 * o[2]) * PI / 180, d = [Math.cos(a), Math.sin(a), 0]; m.part({ eq: DIALS[o[1]][0], role: 'needle', inst: o[1] }).box(add(add(c, d, 0.022), Z, 0.011), [0.088, 0.013, 0.004], d, [-d[1], d[0], 0], true); }
     else if (o[0] === 'glass') { q = GLASSES[o[1]]; y0 = q[4]; y1 = q[5]; [[0, o[3], 'water'], [o[3], o[2], 'oil']].forEach(function (g) { var a = clamp(q[6] + g[0] * q[7], y0, y1), b = clamp(q[6] + g[1] * q[7], y0, y1); if (b - a > 0.004) m.part({ eq: q[0], role: g[2], inst: o[1] }).box([q[2], (a + b) / 2, q[3] + 0.056], [0.042, b - a, 0.012], X, Y, true); }); }
@@ -460,9 +462,9 @@ function fitTo(points, az, el, w, h, r) {
 var VIEWS = { overview: { of: null }, wellhead: { of: ['wellhead', 'esd', 'choke'], az: -40, el: 26 }, separator: { of: ['heater', 'separator'], az: -34, el: 22 }, tanks: { of: ['surge', 'gauge', 'pump'], az: -30, el: 27 }, flare: { of: ['flare'], az: -40, el: 16 }, process: { of: ['separator', 'surge', 'gauge', 'pump'], az: -32, el: 27 },
   iso: { of: null, az: -40, el: 26 }, plan: { of: null, az: 0, el: 90 }, front: { of: null, az: 0, el: 0 }, left: { of: null, az: -90, el: 0 }, right: { of: null, az: 90, el: 0 }, back: { of: null, az: 180, el: 0 }, start: { of: ['separator', 'surge', 'gauge'], az: -32, el: 27 } };
 var MENU = [['overview', 'Overview', '0'], ['wellhead', 'Wellhead & Choke', '1'], ['separator', 'Separator', '2'], ['tanks', 'Tanks', '3'], ['flare', 'Flare', '4'], ['process', 'Process', '5']];
-// The start angle: the approved one (0) as long as it fills the box, up to a flatter one (1) for a wide box; same side, same order from left to right
+// The start angle: the approved one (0), or a flatter one (up to 1) when that makes the spread at least 8 % larger; same side, same order from left to right
 function startAngle(points, w, h, r) {
-  var best = null, t; for (t = 0; t <= 1.001; t += 0.125) { var az = -40 + 9 * t, el = 26 - 6 * t, f = fitTo(points, az, el, w, h, r), g = f.s * (1 - 0.16 * t); if (!best || g > best.g) best = { g: g, az: az, el: el }; }
+  var best = null, t, plain = 0; for (t = 0; t <= 1.001; t += 0.125) { var az = -40 + 9 * t, el = 26 - 6 * t, f = fitTo(points, az, el, w, h, r), g = f.s * (1 - 0.1 * t); if (!t) plain = f.s; if (!best || (g > best.g && f.s > plain * 1.08)) best = { g: g, az: az, el: el }; }
   return best;
 }
 
@@ -528,7 +530,7 @@ function paint(parts, view, o, T, size) {
     else if (v && (role === 'valveBody' || role === 'bonnet') && (v.st === 'shut' || v.st === 'tripped' || v.st === 'failed' || v.st === 'blocked' || v.x === 0)) c = rgb(C.valve.shut.light);
     if (!c) c = rgb(STEEL[role] || '#b9bec2');
     if (off && role !== 'button') c = mixW(c, 0.62);
-    var lc = BIG[role] ? '#20262b' : '#3a4249', lw = BIG[role] && !q.small ? 0.75 : 0.42, st = line ? line.status : v && v.status !== 'ok' ? v.status : it && MARKED[role] && !v ? it.status : 'ok';
+    var lc = BIG[role] ? '#20262b' : '#3a4249', lw = BIG[role] && !q.small ? 0.75 : 0.42, st = line ? line.status : !MARKED[role] ? 'ok' : v && v.status !== 'ok' ? v.status : it && (!v || q.eq === 'esd') ? it.status : 'ok';
     if (role === 'grid') { lc = '#c9ced2'; lw = 0.8; } else if (role === 'guy') { lc = '#b0b7bc'; lw = 0.55; } else if (role === 'pipe' && q.small) { lc = '#4b4458'; lw = 0.35; } else if (role === 'flame') { lc = '#a35a00'; lw = 0.6; }
     if (off) { lc = '#8b959d'; lw *= 0.8; }
     if (st === 'alarm' || st === 'warn') { lc = S[st].light.line; lw = q.small ? 1.1 : 1.8; }
@@ -556,7 +558,7 @@ function sentence(words) { return words.join(', ').split(' ').map(function (w, i
 // one reading as the words of a cell: small word before, number, unit
 function cell(view, ref, o) {
   var R = rigView(), v, r, t, p;
-  if (ref.slice(0, 2) === 'v:') { v = view.valves[ref.slice(2)]; if (!v) return null; t = R.valveText(v, o.fmt); if (v.st === 'open' && v.x !== null && ref !== 'v:sdv101') t = R.openText(v, o.fmt); else if (v.st === 'shut' && !v.why && ref !== 'v:sdv101') t = R.openText(v, o.fmt); return { pre: '', v: t.charAt(0) === '—' ? '—' : t, u: '' }; }
+  if (ref.slice(0, 2) === 'v:') { v = view.valves[ref.slice(2)]; if (!v) return null; if (v.q === 'none' && v.st === 'unknown') return { pre: '', v: 'not linked', u: '', off: true }; t = R.valveText(v, o.fmt); if (v.st === 'open' && v.x !== null && ref !== 'v:sdv101') t = R.openText(v, o.fmt); else if (v.st === 'shut' && !v.why && ref !== 'v:sdv101') t = R.openText(v, o.fmt); return { pre: '', v: t.charAt(0) === '—' ? '—' : t, u: '' }; }
   r = view.reads[ref]; if (!r) return null; t = R.readText(r, o.fmt); p = r.cat === 'bean' || r.cat === 'time' ? null : o.fmtParts(r.v === null ? 0 : r.v, r.cat);
   var short = R.TABLE.reads[ref].short || '', c = { pre: short === 'now' ? '' : short, v: t, u: '' };
   if (r.v !== null && p && p.u && t.indexOf(p.u) > 0) { c.v = t.slice(0, t.indexOf(p.u)).trim(); c.u = t.slice(t.indexOf(p.u)); }
@@ -579,7 +581,7 @@ function flags(view, T, o) {
       var main = names[id].main; if (id === 'gauge' && T.rows === 1) main = ['lvl.t301a', 'lvl.t301b']; if (id === 'gauge' && T.rows === 2) main = ['lvl.t301a', 'lvl.t301b', 'gauge.vol'];
       main.forEach(function (q) { if (q === 'gauge.vol') return; var c = cell(view, q, o); if (c) f.cells.push(c); });
       if (T.words) {
-        var w = i.words.slice(); if (id === 'pump' || id === 'esd') w = []; if (id === 'gauge') { var a = cell(view, 't301a.vol', o), b = cell(view, 't301b.vol', o); w = [['A', a, view.levels.t301a], ['B', b, view.levels.t301b]].map(function (q) { return q[1] && q[1].v !== '—' && q[2] ? q[0] + ' ' + (q[2].word || '').toLowerCase() + ' ' + q[1].v + ' ' + q[1].u : ''; }).filter(String); f.words = w.join(', '); } else f.words = sentence(w);
+        var w = i.words.slice(); if (id === 'pump' || id === 'esd') w = []; if (id === 'gauge') { var a = cell(view, 't301a.vol', o), b = cell(view, 't301b.vol', o); w = [['A', a, view.levels.t301a], ['B', b, view.levels.t301b]].map(function (q) { return q[1] && !q[1].off && q[1].v !== '—' && q[2] ? q[0] + ' ' + (q[2].word || '').toLowerCase() + ' ' + q[1].v + ' ' + q[1].u : ''; }).filter(String); f.words = w.join(', '); } else f.words = sentence(w);
       }
     }
     out.push(f);
@@ -631,24 +633,27 @@ function r1(v) { return Math.round(v * 10) / 10; }
 function cut(a, b, g) { return a.x0 < b.x1 + g && a.x1 > b.x0 - g && a.y0 < b.y1 + g && a.y1 > b.y0 - g; }
 function box(f, x, y) { return { x0: x, y0: y, x1: x + f.w, y1: y + f.h }; }
 function lead(f, x, y, way) { if (way === 'v') return y + f.h <= f.py ? { x0: f.px, x1: f.px, y0: y + f.h, y1: f.py } : { x0: f.px, x1: f.px, y0: f.py, y1: y }; return x > f.px ? { x0: f.px, x1: x, y0: f.py, y1: f.py } : { x0: x + f.w, x1: f.px, y0: f.py, y1: f.py }; }
-function place(list, room, C) {
-  var L = list.filter(function (f) { f.ok = false; return f.w && f.px > room.x0 - 20 && f.px < room.x1 + 20 && f.py > room.y0 - 30 && f.py < room.y1 + 20; }), step = 6, best = null, bc = 1e12, i;
+// placing(…) gives a function run(ms): works for about that long, true when done; until then no flag has moved. place(…) does it in one go.
+function place(list, room, C, effort) { placing(list, room, C, effort)(1e9); return list; }
+function placing(list, room, C, effort) {
+  var todo = [];
+  var L = list.filter(function (f) { return f.w && f.px > room.x0 - 20 && f.px < room.x1 + 20 && f.py > room.y0 - 30 && f.py < room.y1 + 20; }), step = 6, best = null, bc = 1e12, i;
   // every spot of a flag with the part of its cost that no other flag changes, the cheapest first
-  L.forEach(function (f) {
+  L.forEach(function (f) { todo.push(function () {
     var K = f.K = [], y, d, k, ox = [-f.w / 2, -12, 12 - f.w, -f.w * 0.28, -f.w * 0.72], oy = [-f.h / 2, -8, 8 - f.h];
     function spot(x, y, way, d) {
       x = Math.round(x); if (x < room.x0 || y < room.y0 || x + f.w > room.x1 || y + f.h > room.y1) return;
       var b = box(f, x, y), l = lead(f, x, y, way), i, n, s = d * (f.sel ? 0.4 : 0.26) + (way === 'h' ? 48 : (l.y1 > f.py + 0.1) !== (f.at[1] < 1) ? 46 : 0), far = 9;
       for (i = 0; i < room.keep.length; i++) if (cut(b, room.keep[i], 4)) return; else if (cut(l, room.keep[i], 1)) s += 150;
       for (i = 0; i < L.length; i++) if (L[i] !== f && L[i].px > b.x0 - 5 && L[i].px < b.x1 + 5 && L[i].py > b.y0 - 5 && L[i].py < b.y1 + 5) s += 260;
-      n = covered(C, x - 3, y - 3, x + f.w + 3, y + f.h + 3); if (n) s += 45 + 1100 * n * CELL * CELL / ((f.w + 6) * (f.h + 6));
+      n = covered(C, x - 3, y - 3, x + f.w + 3, y + f.h + 3); if (n) s += 60 + 1300 * n * CELL * CELL / ((f.w + 6) * (f.h + 6));
       if (way === 'v') n = l.y1 - l.y0 <= far ? 0 : l.y1 >= f.py - 0.1 ? covered(C, l.x0, l.y0, l.x0 + 1, l.y1 - far) : covered(C, l.x0, l.y0 + far, l.x0 + 1, l.y1); else n = l.x1 - l.x0 <= far ? 0 : l.x0 <= f.px + 0.1 && l.x1 > f.px ? covered(C, l.x0 + far, l.y0, l.x1, l.y0 + 1) : covered(C, l.x0, l.y0, l.x1 - far, l.y0 + 1);
       s += n * 11; if (s < 640 || f.sel) K.push({ x: x, y: y, way: way, s: s, b: b, l: l });
     }
     for (y = Math.ceil(room.y0 / step) * step; y + f.h <= room.y1; y += step) { d = y + f.h <= f.py ? f.py - y - f.h : y - f.py; if (d >= 13) for (k = 0; k < 5; k++) spot(f.px + ox[k], y, 'v', d + (k ? 5 : 0)); }
     for (d = 14; d < 340; d += 10) for (k = 0; k < 3; k++) { y = Math.round(f.py + oy[k]); spot(f.px + d, y, 'h', d); spot(f.px - d - f.w, y, 'h', d); }
     K.sort(function (a, b) { return a.s - b.s; });
-  });
+  }); });
   function choose(f) {
     var c = null, m = f.sel ? 1e8 : 660, i, j, q, k, s; f.at1 = null;
     for (i = 0; i < f.K.length; i++) {
@@ -658,18 +663,27 @@ function place(list, room, C) {
     }
     f.at1 = c; f.cost = c ? m : 900 - 30 * L.indexOf(f);
   }
-  // the same from several orders, each gone through until nothing gets better; the best whole wins
-  var by = [L.slice(), L.slice().sort(function (a, b) { return a.px - b.px; }), L.slice().sort(function (a, b) { return b.px - a.px; }), L.slice().sort(function (a, b) { return a.K.length - b.K.length; }), L.slice().sort(function (a, b) { return a.py - b.py; })];
-  by.forEach(function (O) {
-    L.forEach(function (f) { f.at1 = null; }); var last = 1e12, t = 0, n; for (n = 0; n < 5; n++) { O.forEach(choose); t = 0; O.forEach(function (f) { t += f.cost; }); if (t > last - 1) break; last = t; }
-    if (t < bc) { bc = t; best = L.map(function (f) { return f.at1; }); }
-  });
-  // a flag that got a poor spot may take the one of another flag, when the other finds a good one elsewhere
-  if (best) { L.forEach(function (f, i) { f.at1 = best[i]; }); L.forEach(function (f) { f.cost = f.at1 ? f.at1.s : 900; }); var rounds, any = true; for (rounds = 0; rounds < 2; rounds++) L.forEach(choose);
-    for (rounds = 0; rounds < 3 && any; rounds++) { any = false; L.slice().sort(function (a, b) { return b.cost - a.cost; }).slice(0, 8).forEach(function (f) { if (f.cost < 60) return; L.forEach(function (g) { if (g === f) return; var a = f.at1, b = g.at1, ca = f.cost, cb = g.cost; g.at1 = null; choose(f); choose(g); if (f.cost + g.cost < ca + cb - 2) any = true; else { f.at1 = a; g.at1 = b; f.cost = ca; g.cost = cb; } }); }); }
-    best = L.map(function (f) { return f.at1; }); }
-  for (i = 0; i < L.length; i++) { var f = L[i], k = best && best[i]; f.K = null; f.at1 = null; if (k) { f.ok = true; f.x = k.x; f.y = k.y; f.way = k.way; f.b = k.b; f.l = k.l; } }
-  return list;
+  // First each flag in turn, then many small trials with a falling readiness to accept a worse one (always the same ones, so the same view gives the same places)
+  function pair(a, b) { if (!a || !b) return 0; if (cut(a.b, b.b, 5)) return 5000; var s = 0; if (cut(a.l, b.b, 3)) s += 420; if (cut(b.l, a.b, 3)) s += 420; if (cut(a.l, b.l, 1)) s += 90; if (Math.abs(a.y - b.y) < 0.5 && Math.abs(a.x - b.x) < 420) s -= 6; return s; }
+  function own(f, k) { return k ? k.s : 900 + (f.sel ? 4000 : 0) - 20 * L.indexOf(f); }
+  function around(f, k, j) { var s = own(f, k), n; for (n = 0; n < L.length; n++) if (n !== j) s += pair(k, L[n].at1); return s; }
+  function sum() { var t = 0, a, b; for (a = 0; a < L.length; a++) { t += own(L[a], L[a].at1); for (b = 0; b < a; b++) t += pair(L[a].at1, L[b].at1); } return t; }
+  function hold() { return L.map(function (f) { return f.at1; }); }
+  function back(a) { L.forEach(function (f, n) { f.at1 = a[n]; }); }
+  var total = 0, seed = 7, N1 = L.length > 1 ? (effort || 420) * L.length : 0, N2 = N1 / 16; function rnd() { seed = (seed * 1103515245 + 12345) & 0x7fffffff; return seed / 0x7fffffff; }
+  todo.push(function () { L.forEach(function (f) { f.at1 = null; }); for (var n = 0; n < 3; n++) L.forEach(choose); bc = total = sum(); best = hold(); });
+  function trial(i) { var j = Math.floor(rnd() * L.length) % L.length, g = L[j], r = rnd(), T = 70 * Math.pow(0.02, i / N1); if (!g.K.length) return; var k = g.K[Math.floor(r * r * r * g.K.length) % g.K.length], was = around(g, g.at1, j), now = around(g, k, j); if (now < was || rnd() < Math.exp((was - now) / T)) { g.at1 = k; total += now - was; if (total < bc - 0.01) { bc = total; best = hold(); } } }
+  // a push: one flag takes a good spot, those in its way find new ones
+  function push(i) {
+    var g = L[Math.floor(rnd() * L.length) % L.length], r = rnd(); if (!g.K.length) return; var k = g.K[Math.floor(r * r * r * Math.min(160, g.K.length)) % g.K.length]; if (k === g.at1) return;
+    var old = hold(), out = L.filter(function (f) { return f !== g && f.at1 && pair(k, f.at1) > 400; }); g.at1 = k; out.forEach(function (f) { f.at1 = null; }); out.forEach(choose); var now = sum();
+    if (now < total || rnd() < Math.exp((total - now) / (30 * (1 - i / N2) + 1))) { total = now; if (now < bc - 0.01) { bc = now; best = hold(); } } else back(old);
+  }
+  function chunk(from, to, f) { todo.push(function () { for (var i = from; i < to; i++) f(i); }); }
+  for (i = 0; i < N1; i += 800) chunk(i, Math.min(N1, i + 800), trial);
+  todo.push(function () { back(best); total = bc; }); for (i = 0; i < N2; i += 25) chunk(i, Math.min(N2, i + 25), push);
+  todo.push(function () { list.cost = bc; list.forEach(function (f) { f.ok = false; }); L.forEach(function (f, i) { var k = best && best[i]; f.K = null; f.at1 = null; if (k) { f.ok = true; f.x = k.x; f.y = k.y; f.way = k.way; f.b = k.b; f.l = k.l; } }); });
+  var at = 0; return function (ms) { var t = nowMs(); while (at < todo.length) { todo[at++](); if (at < todo.length && nowMs() - t > ms) return false; } return true; };
 }
 function leaders(list) { var a = '', s = ''; list.forEach(function (f) { if (!f.ok) return; var l = f.l, q = 'M' + r1(l.x0) + ' ' + r1(l.y0) + 'L' + r1(l.x1) + ' ' + r1(l.y1) + 'M' + r1(f.px - 2.4) + ' ' + r1(f.py) + 'a2.4 2.4 0 1 0 4.8 0a2.4 2.4 0 1 0 -4.8 0'; if (f.sel) s += q; else a += q; }); return [['p', a || 'M0 0', FRAME, FRAME, 1], ['p', s || 'M0 0', rigView().COLOURS.selected.light, rigView().COLOURS.selected.light, 1.2]]; }
 
@@ -678,7 +692,7 @@ var FACES = [['TOP', Y, X, Z, 'plan', '#fbfcfc'], ['FRONT', Z, X, NY, 'front', '
 function cube(az, el, cx, cy, s, axes) {
   var b = basis(az, el), out = []; function P(q) { return [cx + dot(q, b.x) * s, cy - dot(q, b.y) * s]; }
   FACES.forEach(function (f) { if (dot(f[1], b.z) < 0.03) return; var o = add(add(mul(f[1], 0.5), f[2], -0.5), f[3], -0.5), a = P(o), u = P(add(o, f[2])), v = P(add(o, f[3])), w = P(add(add(o, f[2]), f[3])), U = [(u[0] - a[0]) / 100, (u[1] - a[1]) / 100], W = [(v[0] - a[0]) / 100, (v[1] - a[1]) / 100], m = [U[0], U[1], W[0], W[1], (a[0] + w[0]) / 2, (a[1] + w[1]) / 2];
-    out.push(['p', 'M' + [a, u, w, v].map(function (q) { return r1(q[0]) + ' ' + r1(q[1]); }).join('L') + 'Z', f[5], FRAME, 1.2, f[4]]); if (dot(f[1], b.z) > 0.18) out.push(['m', m, 0, 9, f[0], 25, 600, INK, f[4]]); });
+    out.push(['p', 'M' + [a, u, w, v].map(function (q) { return r1(q[0]) + ' ' + r1(q[1]); }).join('L') + 'Z', f[5], FRAME, 1.2, f[4]]); if (dot(f[1], b.z) > 0.18) out.push(['m', m, 0, 10, f[0], 29, 600, INK, f[4]]); });
   if (axes) [[X, '#a35a00', 'X'], [NZ, '#3b7d4c', 'Y'], [Y, '#2f5f9e', 'Z']].forEach(function (q) { var p = [dot(q[0], b.x) * s * 0.75, -dot(q[0], b.y) * s * 0.75], L = Math.sqrt(p[0] * p[0] + p[1] * p[1]), n, y = cy + s * 2.15; if (L < 6) return; n = [p[0] / L, p[1] / L]; out.push(['p', 'M' + r1(cx) + ' ' + r1(y) + 'l' + r1(p[0]) + ' ' + r1(p[1]), '', q[1], 2]); out.push(['p', 'M' + [[p[0] + n[0] * 8, p[1] + n[1] * 8], [p[0] - n[1] * 3.6, p[1] + n[0] * 3.6], [p[0] + n[1] * 3.6, p[1] - n[0] * 3.6]].map(function (k) { return r1(cx + k[0]) + ' ' + r1(y + k[1]); }).join('L') + 'Z', q[1], '', 0]); out.push(['t', r1(cx + p[0] + n[0] * 17), r1(y + p[1] + n[1] * 17 + 4.5), q[2], 12.5, 600, INK, 'middle']); });
   return out;
 }
@@ -686,7 +700,7 @@ function cube(az, el, cx, cy, s, axes) {
 var SAYS = 'Representative equipment, piping enlarged and distances compressed for clarity';
 function services(view) { var S = rigView().COLOURS.services, seen = {}; Object.keys(view.lines).forEach(function (k) { seen[view.lines[k].service] = 1; }); return Object.keys(S).filter(function (k) { return seen[k]; }).map(function (k) { return { label: S[k].label, color: S[k].light }; }); }
 function legendDraw(view, o, x, y, k) {
-  var D = [], row = Math.round(17 * k), fs = 11.5 * k, C = rigView().COLOURS, w = 34 * k, yy = y + 8 * k, right = 0, list = services(view), mode = o.overlay && o.overlay !== 'phase' ? o.overlay : '';
+  var D = [], row = Math.round(17 * k), fs = Math.max(11.2, 11.5 * k), C = rigView().COLOURS, w = 34 * k, yy = y + 8 * k, right = 0, list = services(view), mode = o.overlay && o.overlay !== 'phase' ? o.overlay : '';
   function name(t, bold) { D.push(['t', bold ? x : x + w + 9 * k, yy + fs * 0.36, t, fs, bold ? 600 : 400, INK, 'start']); right = Math.max(right, (bold ? 0 : w + 9 * k) + t.length * fs * 0.55); }
   function bar(c, c2) { D.push(['r', x, yy - 3 * k, w, 6 * k, c, '#20262b', 0.8]); if (c2) D.push(['r', x + w / 2, yy - 3 * k, w / 2, 6 * k, c2, '#20262b', 0.8]); }
   if (mode) { var l = legend(view, o); name(l.title, true); yy += row; l.stops.slice(0, -1).forEach(function (s, i) { var n = 6, j; for (j = 0; j < n; j++) { var t = s.t + (l.stops[i + 1].t - s.t) * j / n; D.push(['r', x + t * 110 * k, yy - 4 * k, (l.stops[i + 1].t - s.t) / n * 110 * k + 0.6, 8 * k, rigView().scaleColour(mode, t), '', 0]); } }); yy += row; D.push(['t', x, yy + fs * 0.2, l.minText, fs, 400, INK, 'start'], ['t', x + 110 * k, yy + fs * 0.2, l.maxText, fs, 400, INK, 'end']); right = Math.max(right, 120 * k); yy += row; }
@@ -758,7 +772,7 @@ function Scene(THREE, canvas) {
   var ag = this.arrowGeo = new THREE.InstancedBufferGeometry(); ag.setAttribute('position', new THREE.BufferAttribute(new Float32Array([-13, -0.9, 0, 5, -0.9, 0, 5, 0.9, 0, -13, 0.9, 0, 14, 0, 0, 4, 4.2, 0, 4, -4.2, 0]), 3)); ag.setIndex([0, 1, 2, 0, 2, 3, 4, 5, 6]); ag.instanceCount = 0;
   this.arrowAt = new THREE.InstancedBufferAttribute(new Float32Array(ARROWS.length * 7), 7); ag.setAttribute('sA', new THREE.InstancedBufferAttribute(new Float32Array(ARROWS.length * 3), 3)); ag.setAttribute('sB', new THREE.InstancedBufferAttribute(new Float32Array(ARROWS.length * 3), 3)); ag.setAttribute('aR', new THREE.InstancedBufferAttribute(new Float32Array(ARROWS.length), 1));
   this.arrow = new THREE.ShaderMaterial({ uniforms: U, depthWrite: false, side: THREE.DoubleSide,
-    vertexShader: 'attribute vec3 sA; attribute vec3 sB; attribute float aR; uniform vec2 uR; uniform float uK, uS; uniform vec3 uX, uY; void main(){ vec2 d = vec2(dot(sB,uX), dot(sB,uY)); float L = length(d); d = L > 0.001 ? d/L : vec2(1.0,0.0); vec2 n = vec2(-d.y,d.x); if (n.y < -0.05 || (abs(n.y) <= 0.05 && n.x < 0.0)) n = -n; vec4 p = projectionMatrix*viewMatrix*vec4(sA,1.0); p.xy += (n*(aR*uS + 6.5*uK) + (d*position.x + vec2(-d.y,d.x)*position.y)*uK)*2.0/uR; p.z -= aR*0.018; gl_Position = L < 0.25 ? vec4(2.0,2.0,2.0,1.0) : p; }',
+    vertexShader: 'attribute vec3 sA; attribute vec3 sB; attribute float aR; uniform vec2 uR; uniform float uK, uS; uniform vec3 uX, uY; void main(){ vec2 d = vec2(dot(sB,uX), dot(sB,uY)); float L = length(d); d = L > 0.001 ? d/L : vec2(1.0,0.0); vec2 n = vec2(-d.y,d.x); if (n.y < -0.05 || (abs(n.y) <= 0.05 && n.x < 0.0)) n = -n; vec4 p = projectionMatrix*viewMatrix*vec4(sA,1.0); p.xy += (n*(aR*uS + 6.5*uK) + (d*position.x + vec2(-d.y,d.x)*position.y)*uK*clamp(aR*14.0,0.62,1.0))*2.0/uR; p.z -= aR*0.018; gl_Position = L < 0.25 ? vec4(2.0,2.0,2.0,1.0) : p; }',
     fragmentShader: 'void main(){ gl_FragColor = vec4(0.078,0.098,0.114,1.0); }' });
   this.arrows = new THREE.Mesh(ag, this.arrow); this.arrows.frustumCulled = false; this.arrows.renderOrder = 7; this.scene.add(this.arrows);
 }
@@ -774,7 +788,6 @@ Scene.prototype = {
       var a = s[2], u0 = (cx + (cw - w) / 2) / c.width, u1 = (cx + (cw + w) / 2) / c.width, v0 = 1 - (cy + (ch + h) / 2) / c.height, v1 = 1 - (cy + (ch - h) / 2) / c.height, b = P.length / 3; P.push(a[0] - s[3][0] / 2, a[1] - s[3][1] / 2, a[2], a[0] + s[3][0] / 2, a[1] - s[3][1] / 2, a[2], a[0] + s[3][0] / 2, a[1] + s[3][1] / 2, a[2], a[0] - s[3][0] / 2, a[1] + s[3][1] / 2, a[2]); UV.push(u0, v0, u1, v0, u1, v1, u0, v1); I.push(b, b + 1, b + 2, b, b + 2, b + 3); });
     var t = new T.CanvasTexture(c); t.anisotropy = 4; var sg = new T.BufferGeometry(); sg.setAttribute('position', new T.BufferAttribute(new Float32Array(P), 3)); sg.setAttribute('uv', new T.BufferAttribute(new Float32Array(UV), 2)); sg.setIndex(I);
     var sm = new T.ShaderMaterial({ uniforms: { t: { value: t } }, vertexShader: 'varying vec2 u; void main(){ u = uv; gl_Position = projectionMatrix*viewMatrix*vec4(position,1.0); }', fragmentShader: 'uniform sampler2D t; varying vec2 u; void main(){ gl_FragColor = vec4(texture2D(t,u).rgb,1.0); }' }); this.signs = new T.Mesh(sg, sm); this.signs.frustumCulled = false; this.signs._t = [t]; this.scene.add(this.signs);
-    this.shadow();
   },
   // soft shadow where things stand on the ground: a height picture from above, blurred, laid under the spread. Made once
   shadow: function () {
@@ -792,7 +805,7 @@ Scene.prototype = {
   moving: function (m) { var T = this.THREE; this.drop('liveMesh'); if (!m.I.length) return; var g = new T.BufferGeometry(); g.setAttribute('position', new T.BufferAttribute(new Float32Array(m.P), 3)); g.setAttribute('normal', new T.BufferAttribute(new Float32Array(m.N), 3)); g.setAttribute('aId', new T.BufferAttribute(new Float32Array(m.D), 1)); g.setIndex(m.I); this.liveMesh = new T.Mesh(g, this.solid); this.liveMesh.frustumCulled = false; this.scene.add(this.liveMesh); },
   room: function (n) { if (this.buf && this.buf.length >= n * 7) return; var T = this.THREE, g = this.lineGeo; this.buf = new Float32Array(n * 7); if (this.ib) g.dispose(); this.ib = new T.InstancedInterleavedBuffer(this.buf, 7, 1); this.ib.setUsage(T.DynamicDrawUsage); g.setAttribute('sA', new T.InterleavedBufferAttribute(this.ib, 3, 0)); g.setAttribute('sB', new T.InterleavedBufferAttribute(this.ib, 3, 3)); g.setAttribute('aId', new T.InterleavedBufferAttribute(this.ib, 1, 6)); },
   outline: function (sets, z, s) { var n = 0, self = this; sets.forEach(function (E) { n += E.length / 14; }); this.room(n); n = 0; sets.forEach(function (E) { n = edges(E, z, self.buf, n, s); }); this.lineGeo.instanceCount = n; this.ib.clearUpdateRanges(); this.ib.addUpdateRange(0, n * 7); this.ib.needsUpdate = true; return n; },
-  flow: function (view) { var g = this.arrowGeo, a = g.attributes.sA, d = g.attributes.sB, r = g.attributes.aR, n = 0; ARROWS.forEach(function (q) { var on = q[0].split(' ').some(function (l) { return view.lines[l] && view.lines[l].st === 'flow'; }), l = lineOf(view, q[0]); if (!on) return; a.setXYZ(n, q[1][0], q[1][1], q[1][2]); d.setXYZ(n, q[2][0], q[2][1], q[2][2]); r.setX(n, pipeR(l.wide)); n++; }); g.instanceCount = n; a.needsUpdate = d.needsUpdate = r.needsUpdate = true; },
+  flow: function (view) { var g = this.arrowGeo, a = g.attributes.sA, d = g.attributes.sB, r = g.attributes.aR, n = 0; ARROWS.forEach(function (q) { var on = q[0].split(' ').some(function (l) { return view.lines[l] && view.lines[l].st === 'flow'; }); if (!on) return; a.setXYZ(n, q[1][0], q[1][1], q[1][2]); d.setXYZ(n, q[2][0], q[2][1], q[2][2]); r.setX(n, pipeR(wideOf(view, q[0]))); n++; }); g.instanceCount = n; a.needsUpdate = d.needsUpdate = r.needsUpdate = true; },
   look: function (cam, w, h) {
     var b = basis(cam.az, cam.el), k = this.cam, hw = w / cam.s / 2, hh = h / cam.s / 2, p = add(cam.c, b.z, 70), U = this.U, l = basis(cam.az + SUN[0], clamp(SUN[1] + (cam.el - 26) * 0.35, 25, 75)).z;
     k.left = -hw; k.right = hw; k.top = hh; k.bottom = -hh; k.updateProjectionMatrix(); k.matrix.set(b.x[0], b.y[0], b.z[0], p[0], b.x[1], b.y[1], b.z[1], p[1], b.x[2], b.y[2], b.z[2], p[2], 0, 0, 0, 1); k.matrixWorld.copy(k.matrix); k.matrixWorldInverse.copy(k.matrixWorld).invert(); k.matrixWorldAutoUpdate = false;
@@ -842,20 +855,26 @@ function mount(el, o) {
   // an item comes into sight beside an open card, with the smallest shift; a view the user has chosen keeps its angle and size
   function bring(id) { var k = id.slice(0, 4) === 'seg:' ? null : id, pts, b = basis(cam.az, cam.el), a = clear(), x0 = 1e9, x1 = -1e9, y0 = 1e9, y1 = -1e9, dx = 0, dy = 0; if (k) { if (!PLACE[k]) return; pts = corners(k); } else { pts = []; PIPES.forEach(function (q) { if (q[0].split(' ').indexOf(id.slice(4)) >= 0) pts = pts.concat(q[1]); }); if (!pts.length) return; } pts.forEach(function (p) { var q = project(cam, W, H, p, b); x0 = Math.min(x0, q.x); x1 = Math.max(x1, q.x); y0 = Math.min(y0, q.y); y1 = Math.max(y1, q.y); }); if (x1 - x0 > a.x1 - a.x0) dx = (a.x0 + a.x1 - x0 - x1) / 2; else dx = x0 < a.x0 ? a.x0 - x0 : x1 > a.x1 ? a.x1 - x1 : 0; if (y1 - y0 > a.y1 - a.y0) dy = (a.y0 + a.y1 - y0 - y1) / 2; else dy = y0 < a.y0 ? a.y0 - y0 : y1 > a.y1 ? a.y1 - y1 : 0; if (dx || dy) go({ az: cam.az, el: cam.el, s: cam.s, c: add(add(cam.c, b.x, -dx / cam.s), b.y, dy / cam.s) }); }
   // ── a new spread: built in steps while the old picture stays ──
+  var fine = false;
   function make(v) {
-    var s = shapes(v), m = s.mesh, pts = []; building = true;
-    return DOOR.steps(s.steps.concat([function () { m.end(); }, function () { E1 = null; m.F = new Float32Array(m.E); m.E = null; m.PF = new Float32Array(m.P); m.IF = new Uint32Array(m.I); }, function () { m.B = bounds(m); m.parts.forEach(function (q) { if (q.role === 'anchor') return; for (var i = q.i0; i < q.i1; i += 6) { var j = m.IF[i] * 3; pts.push(m.PF[j], m.PF[j + 1], m.PF[j + 2]); } }); pts.push(20.4, 8.75, -4.5); },
-      function () { scene.fixed(m, v, doc); first = m; mesh = { P: m.PF, I: m.IF, D: m.D, parts: m.parts }; E0 = m.F; B = m.B; P32 = m.PF; I32 = m.IF; FIT = pts; view = v; liveSig = ''; m.P = m.N = m.I = null; building = false; }]), { gone: function () { return over; } });
+    var s = shapes(v, fine), m = s.mesh, pts = []; building = true;
+    return DOOR.steps(s.steps.concat([function () { m.end(); }, function () { E1 = null; m.F = new Float32Array(m.E); }, function () { m.E = null; m.PF = new Float32Array(m.P); m.IF = new Uint32Array(m.I); }, function () { m.B = bounds(m); m.parts.forEach(function (q) { if (q.role === 'anchor') return; for (var i = q.i0; i < q.i1; i += 6) { var j = m.IF[i] * 3; pts.push(m.PF[j], m.PF[j + 1], m.PF[j + 2]); } }); pts.push(20.4, 8.75, -4.5); },
+      function () { scene.fixed(m, v, doc); }, function () { scene.shadow(); }, function () { first = m; mesh = { P: m.PF, I: m.IF, D: m.D, parts: m.parts }; E0 = m.F; B = m.B; P32 = m.PF; I32 = m.IF; FIT = pts; view = v; liveSig = ''; m.P = m.N = m.I = null; building = false; }]), { gone: function () { return over; } });
   }
   function moving(force) { var l = liveParts(view, cam.s * (ratio || 1), tops), k = JSON.stringify(l); if (k === liveSig && !force) return false; liveSig = k; var m = live(l, first.parts.length, view); E1 = new Float32Array(m.E); scene.moving(m); first.live = m.parts; dView = true; dPaint = true; dirty = true; return true; }
-  function table() { paint(first.parts.concat(first.live || []), view, set, scene.data, TABLE); scene.table.needsUpdate = true; dPaint = false; dirty = true; }
+  var was8 = null;                                                       // the table as it was last sent: a change nobody can see sends nothing and draws nothing
+  function table(force) { paint(first.parts.concat(first.live || []), view, set, scene.data, TABLE); dPaint = false; var d = scene.data, i, same = was8 && !force; if (same) for (i = 0; i < d.length; i++) if (d[i] !== was8[i]) { same = false; break; } if (same) return; was8 = d.slice(); scene.table.needsUpdate = true; dirty = true; }
+  var flowSig = ''; function flowing() { var k = Object.keys(view.lines).filter(function (q) { return view.lines[q].st === 'flow'; }).join(); if (k === flowSig) return; flowSig = k; scene.flow(view); dirty = true; }
+  // close by, round things are divided more finely; the shapes are made again while the view rests
+  function again() { if (building) return; make(view).then(function () { if (over) return; was8 = null; flowSig = ''; flowing(); dPaint = dFlags = dView = true; dirty = true; seen = ''; }, function (e) { building = false; if (!over && o.onError) o.onError(e, true); }); }
+  function closer() { var f = quality !== 'low' && cam.s > (fine ? 62 : 78); if (f === fine || building || fly) return; fine = f; again(); }
   // what the state says now → what has to be drawn
   function take(state, livedata) {
     var k = livedata ? 'l' + livedata.at : state ? [state.t, state.flowSeq, state.alarmVersion, state.running, state.rigup && state.rigup.v].join() : 'none'; if (k === seen && !livedata) return;
     var v = R.view(state, livedata ? { live: livedata } : undefined), d = R.diff(view, v); seen = k; if (!d.any) return;
-    if (d.key || d.sizes) { if (building) { waiting = [state, livedata]; return; } make(v).then(function () { if (over) return; dPaint = dFlags = dPlace = true; dirty = true; tMove = -1e9; if (!moved) refit(); seen = ''; }, function (e) { building = false; if (!over && o.onError) o.onError(e, true); }); return; }
+    if (d.key || d.sizes) { if (building) { waiting = [state, livedata]; return; } make(v).then(function () { if (over) return; was8 = null; flowSig = ''; flowing(); dPaint = dFlags = dPlace = true; dirty = true; tMove = -1e9; if (!moved) refit(); seen = ''; }, function (e) { building = false; if (!over && o.onError) o.onError(e, true); }); return; }
     if (building) return; view = v;
-    if (d.lines.length || d.valves.length || d.items.length || d.ranges) { dPaint = true; if (d.lines.length) { scene.flow(view); dirty = true; } }
+    if (d.lines.length || d.valves.length || d.items.length || d.ranges) { dPaint = true; if (d.lines.length) flowing(); }
     moving(); if (d.items.length || d.tags) dFlags = true; dText = true;
   }
   // ── flags ──
@@ -865,9 +884,12 @@ function mount(el, o) {
   function cubeAt() { if (T.items === 1) return null; var a = room(0), s = T.rows === 2 ? clamp((a.y1 - a.y0) * 0.075, 40, 62) : 34; return { x: a.x1 - s * 1.15 - 6, y: a.y0 + s * 1.05 + 6, s: s, axes: T.rows === 2 && a.y1 - a.y0 > 540 }; }
   function legendHere() { return set.legend && T.items > 6 && (T.rows === 2 || W > 1100); }
   function making(o2, T2, keep2) { return flags(view, T2, o2).map(function (f) { f.esd = o.host === 'sim' && !!o.onAction && !o2.report && f.id === 'esd' && view.valves.sdv101 && !!view.valves.sdv101.act; shape(f, T2, measure, keep2[f.id] = keep2[f.id] || {}); return f; }); }
-  function refresh() { var old = {}; list.forEach(function (f) { old[f.id] = f; }); var n = making(set, T, keep), grown = n.length !== list.length; n.forEach(function (f) { var q = old[f.id]; if (!q) { grown = true; return; } if (Math.abs(q.w - f.w) > 0.5 || q.h !== f.h) grown = true; ['px', 'py', 'x', 'y', 'ok', 'way', 'l', 'b', 'g'].forEach(function (k) { f[k] = q[k]; }); }); list = n; L = legendHere() ? legendDraw(view, set, ins.left + 14, ins.top + 12, T.rows === 2 ? clamp(H / 760, 0.95, 1.15) : 0.95) : null; svgPaint(gLeg, L ? L.draw : []); svgPaint(gSay, says() ? [['t', W - ins.right - 12, H - ins.bottom - 9, SAYS, 11, 400, '#5a646c', 'end']] : view.src === 'none' ? [] : []); if (grown) dPlace = true; dFlags = false; dText = false; write(); }
+  function refresh() { var old = {}; list.forEach(function (f) { old[f.id] = f; }); var n = making(set, T, keep), grown = n.length !== list.length, k2 = null; n.forEach(function (f) { var q = old[f.id]; if (!q || q.sel !== f.sel || q.big !== f.big) { grown = true; if (!q) return; } ['px', 'py', 'x', 'y', 'ok', 'way', 'l', 'b'].forEach(function (k) { f[k] = q[k]; }); if (f.ok && (Math.abs(q.w - f.w) > 0.5 || q.h !== f.h)) f.new1 = true; });
+    n.forEach(function (f) { if (!f.new1) return; if (f.way === 'v' ? f.px > f.x + f.w - 6 : f.x < f.px) f.x += f.way === 'v' ? Math.ceil(f.px - f.x - f.w + 8) : old[f.id].w - f.w; if (f.way === 'v' && f.y < f.py) f.y += old[f.id].h - f.h; f.b = box(f, f.x, f.y); f.l = lead(f, f.x, f.y, f.way); k2 = k2 || reserved().concat(flameBox()); var a = room(4); if (f.b.x0 < a.x0 || f.b.y0 < a.y0 || f.b.x1 > a.x1 || f.b.y1 > a.y1 || k2.some(function (q) { return cut(f.b, q, 2); }) || n.some(function (q) { return q !== f && q.ok && (cut(f.b, q.b, 3) || cut(f.b, q.l, 2) || cut(f.l, q.b, 2)); })) grown = true; });
+    list = n; work = null; L = legendHere() ? legendDraw(view, set, ins.left + 14, ins.top + 12, T.rows === 2 ? clamp(H / 760, 0.95, 1.15) : 0.95) : null; svgPaint(gLeg, L ? L.draw : []); svgPaint(gSay, says() ? [['t', W - ins.right - 12, H - ins.bottom - 9, SAYS, 11, 400, '#5a646c', 'end']] : view.src === 'none' ? [] : []); if (grown) dPlace = true; dFlags = false; dText = false; write(); }
   function anchors(l, c, w, h) { var b = basis(c.az, c.el); l.forEach(function (f) { var p = project(c, w, h, f.at, b); if (f.ok) { var dx = p.x - f.px, dy = p.y - f.py; f.x += dx; f.y += dy; f.l = { x0: f.l.x0 + dx, x1: f.l.x1 + dx, y0: f.l.y0 + dy, y1: f.l.y1 + dy }; } f.px = p.x; f.py = p.y; }); }
-  function settle() { anchors(list, cam, W, H); var a = room(6); a.keep = reserved().concat(flameBox()); place(list, a, cover(P32, I32, cam, W, H)); dPlace = false; write(); }
+  var work = null;
+  function settle(ms) { if (!work) { anchors(list, cam, W, H); var a = room(6); a.keep = reserved().concat(flameBox()); work = placing(list, a, cover(P32, I32, cam, W, H)); if (ms) return; } if (work(ms || 1e9)) { work = null; dPlace = false; write(); } }
   // writes the flags into the page; elements stay with their item
   var els = {};
   function write() {
@@ -891,9 +913,9 @@ function mount(el, o) {
       var busy = fly || press && press.drag || t - tMove < 140; if (hintT && t - hintT > 1500) { hintT = 0; hint.classList.remove('on'); }
       if (dFlags || (dText && t - tText > 250)) { tText = t; refresh(); }
       if (dView) { moving(); if (list.length) { anchors(list, cam, W, H); if (busy) write(); } drawCube(); }
-      if (dPlace && !busy) settle();
+      if (busy) work = null; else if (dPlace) settle(6); else closer();
       if (dPaint) table();
-      size(busy && ratio > 1);
+      size(!!busy);
       if (dirty) { render(); frames++; if (busy && seconds > 0.05) slow++; else if (busy) slow = Math.max(0, slow - 1); if (wanted === 'auto' && slow > 25 && quality !== 'low') { quality = 'low'; stats.quality = 'low'; stats.lowPerf = true; } }
       spent += nowMs() - t; bad = 0;
       if (t - tStats > 1000) { if (frames) { stats.cpuMs = spent / frames; if (frames > 20) stats.fps = Math.round(frames * 1000 / (t - tStats)); else delete stats.fps; if (o.onStats) o.onStats(stats); } tStats = t; frames = 0; spent = 0; }
@@ -952,7 +974,7 @@ function mount(el, o) {
     var when = new Date(), p = view.page, src = view.src === 'live' ? 'Modbus data' : view.src === 'none' ? 'No data yet' : 'Simulator', bits = [src]; if (view.src === 'sim') { bits.push('test time ' + p.clock, p.running ? 'running' : 'paused'); if (p.invalid) bits.push('inputs not valid, last valid flow'); } bits.push(when.toLocaleDateString('en-GB') + ' ' + when.toTimeString().slice(0, 5));
     inkPaint(x, [['t', 20, 27, 'Surface well test spread', 17, 700, INK, 'start'], ['t', RW - 20, 27, bits.join(' · '), 13.5, 400, SOFT, 'end'], ['p', 'M20 38H' + (RW - 20), '', RULE, 1], ['t', 20, RH - 14, SAYS, 12.5, 400, SOFT, 'start']]);
     var url = null; try { url = cn.toDataURL('image/png'); } catch (e) {}
-    ratio = 0; dView = true; dPaint = true; dFlags = true; dirty = true; if (!paused && W > 1 && H > 1) { size(false); table(); render(); } return url;
+    ratio = 0; dView = true; dPaint = true; dFlags = true; dirty = true; if (!paused && W > 1 && H > 1) { size(false); table(true); render(); } return url;
   }
   function d3(a, b) { return a !== b; }
   // ── the handle ──
@@ -981,7 +1003,10 @@ function mount(el, o) {
   if (typeof G.ResizeObserver === 'function') { sizer = new G.ResizeObserver(function () { if (!over) H0.resize(); }); sizer.observe(el); }
   return Promise.resolve(W3.loadThree()).then(function (THREE) {
     if (over) throw new Error('given up'); lib = THREE; scene = new Scene(THREE, cv); var l = o.getLive(); return make(R.view(l ? null : o.getState(), l ? { live: l } : undefined));
-  }).then(function () { car = DOOR.carrier(el, report); scene.flow(view); H0.resize(); if (W > 1 && H > 1) { cam = target('overview'); dView = true; size(false); refresh(); moving(true); table(); settle(); drawCube(); render(); } tMove = -1e9; return H0; }).catch(function (e) { if (!over) H0.dispose(); throw e; });
+  }).then(function () {
+    function shown1(f) { return function () { if (W > 1 && H > 1) f(); }; }
+    return DOOR.steps([function () { car = DOOR.carrier(el, report); scene.flow(view); H0.resize(); }, shown1(function () { cam = target('overview'); dView = true; size(false); refresh(); moving(true); table(); }), shown1(function () { settle(); }), shown1(function () { drawCube(); render(); })], { gone: function () { return over; } });
+  }).then(function () { tMove = -1e9; return H0; }).catch(function (e) { if (!over) H0.dispose(); throw e; });
 }
 
 // ═══ 12 For the door ════════════════════════════════════════════════════
@@ -989,6 +1014,6 @@ DOOR.register({ id: 'cad', kind: '3d', label: 'CAD model', ready: false, needs: 
   css: '.wsv.cad{background:linear-gradient(#e6e9eb 0,#f4f5f6 46%,#fff 100%)}.wsv .wts3d-canvas{position:absolute;left:0;top:0;width:100%;height:100%;cursor:grab}.wsv .cad-ov{position:absolute;left:0;top:0;width:100%;height:100%;pointer-events:none;overflow:hidden}' +
     '.wsv .cad-ov text{font-family:inherit}.wsv .cad-can{pointer-events:auto;cursor:pointer}.wsv .cad-cube [data-wsv]{pointer-events:auto;cursor:pointer}.wsv .cad-cube path[data-wsv]:hover{fill:#cfe0f3}.wsv .cad-ov text[data-wsv]{pointer-events:none}.wsv .cad-can:hover>g>rect:first-child{stroke:#1b5fa6}' +
     '.wsv .cad-hint{position:absolute;left:50%;bottom:18px;transform:translateX(-50%);background:#20262b;color:#fff;padding:5px 10px;font-size:12px;opacity:0;pointer-events:none;white-space:nowrap}.wsv .cad-hint.on{opacity:.92}',
-  lib: { build: build, live: live, liveParts: liveParts, Mesh: Mesh, basis: basis, project: project, unproject: unproject, fitTo: fitTo, startAngle: startAngle, edges: edges, cover: cover, covered: covered, bounds: bounds, hit: hit, paint: paint, pipeColour: pipeColour, flags: flags, shape: shape, place: place, leaders: leaders, tier: tier, cube: cube, legend: legend, sentence: sentence, dialTop: dialTop,
+  lib: { build: build, live: live, liveParts: liveParts, Mesh: Mesh, basis: basis, project: project, unproject: unproject, fitTo: fitTo, startAngle: startAngle, edges: edges, cover: cover, covered: covered, bounds: bounds, hit: hit, paint: paint, pipeColour: pipeColour, flags: flags, shape: shape, place: place, placing: placing, leaders: leaders, tier: tier, cube: cube, legend: legend, sentence: sentence, dialTop: dialTop,
     PIPES: PIPES, VALVES: VALVES, PLACE: PLACE, ARROWS: ARROWS, GLASSES: GLASSES, DIALS: DIALS, NOZZLES: NOZZLES, TEES: TEES, VIEWS: VIEWS, MENU: MENU, SAYS: SAYS } });
 })();
