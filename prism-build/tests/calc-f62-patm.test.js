@@ -100,4 +100,32 @@ module.exports = [
       const st = S.status('oilgas'); assert.strictEqual(st.state, 'stale'); assert.match(st.text, /site atmospheric pressure/);
     },
   },
+  {
+    name: 'F62 10.3 WTS_separator.capacity: patm absent = 14.7 bit for bit; 12.2 psia turns the pinned vessel from pass to fail; the standard base does not follow; bad values refused',
+    wp: WP,
+    run(app, assert) {
+      const S = HOST.separator, f = (o) => app.win.WTS_separator.capacity(app.toWin(Object.assign({}, S.input, o)));
+      const a = f({}), b = f({ patm: 12.2 });
+      for (const [r, k] of [[a, S.none], [b, S.site]]) { assert.near(r.V_gas, k.v, S.tol + 5e-4); assert.near(r.V_allow, k.allow, S.tol + 5e-4); assert.strictEqual(r.gasOK, k.ok); }
+      for (const p of ['', null, PATM.separatorDefault]) assert.strictEqual(JSON.stringify(f({ patm: p })), JSON.stringify(a), 'patm ' + p);
+      assert.strictEqual(a.V_gas, 7.147860774286034, 'B0'); assert.strictEqual(b.P_psia, 22.2); assert.strictEqual(b.base.Pb_psia, 14.7, 'standard base stays');
+      // hand: V_gas ∝ Z / P
+      assert.rel(b.V_gas / a.V_gas, (b.Z / 22.2) / (a.Z / 24.7), 1e-12);
+      for (const p of [0, 3.9, 16.1, 101.325, 'x']) assert.match(f({ patm: p }).errors.join(' '), /between 4 and 16 psia/);
+      assert.strictEqual(f({ P_psig: -13, zManual: 1 }).ok, true); assert.match(f({ P_psig: -13, zManual: 1, patm: 12.2 }).errors.join(' '), /above vacuum/);
+    },
+  },
+  {
+    name: 'F62 10.3 Separator Rating: without a site pressure as in 6.1; at 12.2 psia PASS becomes FAIL on the open page, with the named row; cleared = as before; stale list',
+    wp: WP, opts: { hostPatches: ['v5-shell'] },
+    run(app, assert) {
+      const w = app.win, S = HOST.separator; go(app, 'seprate'); w.calcSepRate(); assert.strictEqual(sha(html(app, 'sr_res')), '1dbce3a1a1a8253b', 'B0 default');
+      set(app, { sr_id: 36, sr_len: 10, sr_nll: 50, sr_p: 10, sr_t: 100, sr_qo: 1000, sr_qg: 3.42, sr_api: 35, sr_gsg: 0.75, sr_bsw: 9.0909090909 }); w.calcSepRate();
+      assert.strictEqual(sha(html(app, 'sr_res')), '9085563670c4d2cc', 'B0 at 10 psig'); assert.match(app.el('sr_res').textContent, /PASS/);
+      site(app, PATM.site); assert.near(w.WTS_state.seprate.V_gas, S.site.v, 1e-3); assert.match(app.el('sr_res').textContent, /FAIL/); assert.deepEqual(atmRow(app, 'sr_res').map((t) => t.replace('pressure12', 'pressure 12')), [HOST.oilgas.row]);
+      site(app, null); assert.strictEqual(sha(html(app, 'sr_res')), '9085563670c4d2cc', 'cleared');
+      w.WTS_snapshotNow(); go(app, 'home'); site(app, PATM.site); assert.strictEqual(w.WTS_shell.status('seprate').state, 'stale');
+      assert.deepEqual(app.consoleErrors(), []);
+    },
+  },
 ];

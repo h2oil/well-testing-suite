@@ -379,7 +379,7 @@ const WTS_shell = (function () {
         }
         document.addEventListener('wts:wellperf-model-changed', () => markStale(['welldyn'], 'the Well Performance model'));
         document.addEventListener('wts:base-conditions-changed', () => markStale(Object.keys(_reportSnaps || {}).filter(r => r !== page), 'standard conditions'));
-        document.addEventListener('wts:site-patm-changed', () => markStale(['aga3', 'choke', 'chokeflow', 'chokeperf', 'turbmeter', 'orifice', 'oilgas'].filter(r => r !== page), 'site atmospheric pressure'));
+        document.addEventListener('wts:site-patm-changed', () => markStale(['aga3', 'choke', 'chokeflow', 'chokeperf', 'turbmeter', 'orifice', 'oilgas', 'seprate'].filter(r => r !== page), 'site atmospheric pressure'));
         document.addEventListener('wts:ls-write', ev => {
             const k = ev && ev.detail && ev.detail.key;
             if (k === 'h2oil_client_info') markStale(Object.keys(_reportSnaps || {}).filter(r => r !== 'clientinfo' && r !== page), 'Client & Well Info');

@@ -13,7 +13,8 @@
 //        P_psig, T_F, gasSG, Qg_MMscfd, Qo_BPD (oil), Qw_BPD (water), API, foam / emul
 //        'low'|'med'|'high' (emul defaults to foam), mist 'yes'|'no', zManual (blank = DAK),
 //        service 2|3, oilFrac (3-phase oil section, fraction of the liquid volume), base
-//        {Pb_psia, Tb_R} (default 14.7 psia / 519.67 °R), droplet_um (150), mu_cp (blank = gas engine)}
+//        {Pb_psia, Tb_R} (default 14.7 psia / 519.67 °R), droplet_um (150), mu_cp (blank = gas engine),
+//        patm (6.2: local atmosphere, psia, 4–16; blank = 14.7) — gauge → absolute only, never the standard base}
 //   → {ok, Z, zSource, rho_gas, rho_liq (lb/ft³), K, Kbase, mistCredit, V_allow, V_gas (ft/s), gasOK,
 //      A_tot, A_gas, A_liq, A_liq_frac (ft²), Qg_acf (ft³/s), Leff_factor, V_liq_ft3, V_liq_bbl,
 //      retOil_min, retWat_min, retTargets {oil, water}, oilRetOK, watRetOK, slug_ft3, slug_min,
@@ -87,7 +88,9 @@
         if (!(ID > 0)) e.push('Separator ID must be > 0');
         if (!(L > 0)) e.push('Seam-to-seam length must be > 0');
         if (!(NLL > 0 && NLL < 1)) e.push('Normal liquid level must be between 0 and 100 % (exclusive)');
-        if (!(Pg > -14.7)) e.push('Operating pressure must be above vacuum');
+        var noPa = i.patm === '' || i.patm === null || i.patm === undefined, Pa = noPa ? 14.7 : Number(i.patm);
+        if (!(Pa >= 4 && Pa <= 16)) e.push('Local atmospheric pressure must be between 4 and 16 psia');
+        else if (!(Pg > -Pa)) e.push('Operating pressure must be above vacuum');
         if (!(T > -459.67)) e.push('Temperature must be above absolute zero');
         if (!(sg > 0)) e.push('Gas SG must be > 0');
         if (!(API > 0)) e.push('API gravity must be > 0');
@@ -96,7 +99,7 @@
         var zIn = _n(i.zManual, NaN), zUser = _fin(zIn);
         if (zUser && !(zIn >= 0.2 && zIn <= 2)) e.push('Z-factor must be between 0.2 and 2 (or blank to calculate it)');
         if (e.length) return { ok: false, errors: e };
-        var P = Pg + 14.7, TR = T + 459.67;
+        var P = Pg + Pa, TR = T + 459.67;
         var base = i.base || {}, Pb = _fin(base.Pb_psia) ? base.Pb_psia : 14.7, Tb = _fin(base.Tb_R) ? base.Tb_R : 519.67;
         var Z = zIn, zSource = 'entered';
         if (!zUser) {

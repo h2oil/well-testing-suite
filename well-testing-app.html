@@ -2290,6 +2290,7 @@ document.addEventListener('wts:unit-system-changed', (ev) => {
 // again when it changes. Pages that are not open are marked by the stale list of the shell (v5-shell-host-patch.js).
 const __PATM_RECALC = {
     oilgas:    [['calcOilGas','og_res']],
+    seprate:   [['calcSepRate','sr_res']],
 };
 document.addEventListener('wts:site-patm-changed', () => {
     (__PATM_RECALC[page] || []).forEach(([fn, resId]) => {
@@ -5980,7 +5981,7 @@ const WTS_shell = (function () {
         }
         document.addEventListener('wts:wellperf-model-changed', () => markStale(['welldyn'], 'the Well Performance model'));
         document.addEventListener('wts:base-conditions-changed', () => markStale(Object.keys(_reportSnaps || {}).filter(r => r !== page), 'standard conditions'));
-        document.addEventListener('wts:site-patm-changed', () => markStale(['aga3', 'choke', 'chokeflow', 'chokeperf', 'turbmeter', 'orifice', 'oilgas'].filter(r => r !== page), 'site atmospheric pressure'));
+        document.addEventListener('wts:site-patm-changed', () => markStale(['aga3', 'choke', 'chokeflow', 'chokeperf', 'turbmeter', 'orifice', 'oilgas', 'seprate'].filter(r => r !== page), 'site atmospheric pressure'));
         document.addEventListener('wts:ls-write', ev => {
             const k = ev && ev.detail && ev.detail.key;
             if (k === 'h2oil_client_info') markStale(Object.keys(_reportSnaps || {}).filter(r => r !== 'clientinfo' && r !== page), 'Client & Well Info');
@@ -11544,7 +11545,7 @@ window.calcSepRate=function(){
     if(!srErr.length){
         // Oil rate + BS&W of the total liquid → water rate
         e=S.capacity({orient,ID_in:ID,Len_ft:Len,NLL,P_psig:Pg,T_F:TF,gasSG,Qg_MMscfd:Qg,Qo_BPD:Qo,Qw_BPD:Qo*BSW/(1-BSW),bsw:BSW,API,foam,emul:foam,mist,
-            zManual:zTxt===''?'':parseFloat(zTxt),service:2,HHLL:'',base:_baseCond(60,14.7)});
+            zManual:zTxt===''?'':parseFloat(zTxt),service:2,HHLL:'',base:_baseCond(60,14.7),patm:_siteAtm(14.7)});
         if(!e.ok) e.errors.forEach(x=>srErr.push(x));
     }
     if(srErr.length){$('sr_res').innerHTML=srErr.map(x=>'<div class="val-error">'+x+'</div>').join('');return;}
@@ -11559,7 +11560,7 @@ window.calcSepRate=function(){
         <div class="rrow"><span class="rl">Liquid Volume</span><span class="rv">${_uFmt(e.V_liq_bbl,'volume',2,'bbls',3)}</span></div>
         <div class="rrow"><span class="rl">Retention Time</span><span class="rv" style="color:${retOK?'var(--green)':'var(--red)'}">${isFinite(retTime)?_retMin(retTime,retOK)+' min':'— (no liquid flow)'} (target: ${retTarget} min)</span></div>
         <div class="rrow"><span class="rl">Governing constraint</span><span class="rv">${e.governing.text} = ${isFinite(e.governing.ratio)?fmt(e.governing.ratio,2):'—'}</span></div>
-        ${_sepProvRows(e)}
+        ${_sepProvRows(e)}${_siteAtmRow()}
     </div>${e.warnings.length?'<div class="info-bar" style="margin-top:8px"><b>Notes:</b> '+e.warnings.map(_sepEsc).join(' ')+'</div>':''}`;
 };
 
