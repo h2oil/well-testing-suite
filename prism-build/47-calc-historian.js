@@ -36,6 +36,7 @@
 //   listTags() stats() exportCSV(o) exportXLSX(o) exportDb(o) importFile(file, o)
 //   purge({before, tags}) setRetention({days, maxRows, downsampleAfterDays})
 //   flush() ready() engine() status() switchEngine(name)
+//   logForm(on) logsForm() — the "Log form data" tick: form and simulator values are recorded only while it is on
 // Inputs also accepted as document event 'wts:modbus-samples' (detail = batch).
 // Tag metadata from window.WTS_modbus.getTags() when present.
 // Fires document event 'wts:historian-updated' after every write.
@@ -1517,6 +1518,12 @@ function shownUnit(name, unit) {
 }
 function unitTitle(name, unit) { var u = shownUnit(name, unit); return unit && u !== unit ? ' title="recorded in ' + esc(unit) + '"' : ''; }
 function fmtShort(v) { var M = G.WTS_modbus; return M && typeof M.fmtLive === 'function' ? M.fmtLive(v) : fmtVal(v); }
+// stateText(tag, v, map) → the word of a two-state tag linked to an app variable (valves OPEN / SHUT, … WTS_modbus.boolText) for a value of
+// 0 or 1, else ''. The legend, the read-out at the cursor and the tag list say it; the data table and the exports keep the recorded 1 / 0
+function stateText(tag, v, map) {
+    var M = G.WTS_modbus, x = (v === 0 || v === 1) && M && M.VAR_BY_KEY && typeof M.boolText === 'function' ? (map || modbusTagMap())[tag] : null, V = x && x.linkedVar ? M.VAR_BY_KEY[x.linkedVar] : null;
+    return V && V.kind === 'bool' ? M.boolText(V.key, v) : '';
+}
 var MODE_LABEL = { avg: 'sample mean', twa: 'time-weighted mean', min: 'minimum', max: 'maximum', last: 'last value' };
 
 // ── unit reconciliation (4.7, never relabel history) ──
@@ -2716,7 +2723,8 @@ function pageHtml() {
         '<div class="hist-row rp-skip"><button type="button" class="btn btn-secondary btn-sm" id="hist_modbus_btn2" style="display:none">Configure tags and polling on the Modbus page &#8594;</button></div></div></div>' +
 
         '<div class="hist-notes"><b>Notes</b> Times are stored in UTC and shown in local time. Bucket average, minimum, maximum and last use the good samples; ' +
-        'a bucket with only stale samples uses those and is marked stale; with neither it is a gap. Averages are sample means, not time-weighted. ' +
+        'a bucket with only stale samples uses those and is marked stale; with neither it is a gap. The average is the time-weighted mean (a value counts until the next one, for 1 h at most) or the sample mean, as chosen under Values; ' +
+        'Auto takes the time-weighted mean, and the sample mean above ' + TWA_AUTO_MAX / 1000 + ' thousand rows per tag. Mini WellOS form data is recorded only while “Log form data” is ticked. ' +
         'Raw samples older than the downsample age become 1-minute rollups; data older than the retention age is deleted (checked after a write, at most every 10 min). ' +
         'Browsers may clear site data when storage is short: request persistent storage and export backups.</div>' +
         '</div>';
@@ -2815,12 +2823,12 @@ function renderTagTable(list) {
     var w = $('hist_tags_wrap');
     if (!w) return;
     if (!list.length) { w.innerHTML = '<div class="hist-muted">No tags yet.</div>'; return; }
-    var sym = { logging: ['&#9679;', 'q-good'], stale: ['&#9888;', 'q-stale'], bad: ['&#10007;', 'q-bad'], idle: ['&#9675;', 'q-idle'], nodata: ['&#9675;', 'q-idle'], disabled: ['&#8856;', 'q-idle'] };
+    var tmap = modbusTagMap(), sym = { logging: ['&#9679;', 'q-good'], stale: ['&#9888;', 'q-stale'], bad: ['&#10007;', 'q-bad'], idle: ['&#9675;', 'q-idle'], nodata: ['&#9675;', 'q-idle'], disabled: ['&#8856;', 'q-idle'] };
     w.innerHTML = '<table class="dtable" id="hist_tags_table"><thead><tr><th>Tag</th><th>Device</th><th>Unit</th><th>Samples</th><th>Last sample</th><th>Last value</th><th>Quality</th><th>Status</th></tr></thead><tbody>' +
         list.map(function (x) {
             var s = sym[x.status.code] || sym.idle;
             return '<tr><td>' + esc(x.tag) + '</td><td>' + esc(x.device || '') + '</td><td' + unitTitle(x.tag, x.unit) + '>' + esc(shownUnit(x.tag, x.unit) || '') + '</td><td>' + fmtCount(x.count + x.rollups) + '</td>' +
-                '<td>' + esc(x.last !== null ? fmtLocal(x.last) : '—') + '</td><td>' + esc(fmtVal(x.lastValue)) + '</td>' +
+                '<td>' + esc(x.last !== null ? fmtLocal(x.last) : '—') + '</td><td>' + esc(stateText(x.tag, x.lastValue, tmap) || fmtVal(x.lastValue)) + '</td>' +
                 '<td class="' + (x.lastQuality === 'good' ? 'q-good' : x.lastQuality === 'stale' ? 'q-stale' : x.lastQuality === 'bad' ? 'q-bad' : '') + '">' + esc(x.lastQuality || '—') + '</td>' +
                 '<td class="' + s[1] + '">' + s[0] + ' ' + esc(x.status.label) + '</td></tr>';
         }).join('') + '</tbody></table>';
@@ -3046,8 +3054,9 @@ function drawCursor(ctx, g, series) {
         rows.push({ tag: s.tag, unit: s.unit, v: v, q: s.q[k], t: s.t[k], col: col, roll: s.rollup ? s.rollup[k] : 0, mode: s.mode, b: s.bucketMs });
     });
     if (!box) return;
+    var tmap = modbusTagMap();
     box.innerHTML = '<div style="color:var(--text2)">' + esc(fmtLocal(t)) + '</div>' + rows.map(function (r) {
-        var val = (r.v === null || r.v === undefined || r.q === 2) ? '<span class="q-bad">&#10007; bad / no value</span>' : '<b>' + esc(fmtShort(r.v)) + '</b> ' + esc(r.unit || '');
+        var val = (r.v === null || r.v === undefined || r.q === 2) ? '<span class="q-bad">&#10007; bad / no value</span>' : '<b>' + esc(stateText(r.tag, r.v, tmap) || fmtShort(r.v)) + '</b> ' + esc(r.unit || '');
         return '<div><span class="hist-sw" style="background:' + r.col + '"></span> ' + esc(r.tag) + ': ' + val +
             (r.q === 1 ? ' <span class="q-stale">&#9676; stale</span>' : '') + (r.roll ? ' <span style="color:var(--text3)">(1-min mean)</span>' : '') +
             (r.mode && r.mode !== 'raw' ? ' <span style="color:var(--text3)">(' + esc(MODE_LABEL[r.mode] || r.mode) + ' ' + esc(bucketLabel(r.b)) + ')</span>' : '') + '</div>';
@@ -3058,13 +3067,13 @@ function drawCursor(ctx, g, series) {
     box.style.left = Math.round(left) + 'px';
 }
 function renderLegend(series) {
-    var el = $('hist_legend');
+    var el = $('hist_legend'), tmap = modbusTagMap();
     if (!el) return;
     var parts = series.map(function (s) {
         var last = null;
         for (var i = s.t.length - 1; i >= 0; i--) if (s.t[i] <= V.to && s.v[i] !== null && s.q[i] !== 2) { last = s.v[i]; break; }
         return '<span><span class="hist-sw" style="background:' + colorOf(s.tag) + '"></span> <b>' + esc(s.tag) + '</b>' + (s.unit ? ' (' + esc(s.unit) + ')' : '') +
-            (last !== null ? ' — ' + esc(fmtShort(last)) : '') + '</span>';
+            (last !== null ? ' — ' + esc(stateText(s.tag, last, tmap) || fmtShort(last)) : '') + '</span>';
     });
     if (series.length) parts.push('<span style="color:var(--text3)">dashed = stale · red ticks = bad / no value' + (series.some(function (s) { return !!s.min; }) ? ' · band = min–max per bucket' : '') + '</span>');
     el.innerHTML = parts.join('');
@@ -3467,7 +3476,7 @@ var API = {
     switchEngine: switchEngine,
     persist: function () { return persistNow(); },
     demo: { start: demoStart, stop: demoStop, history: demoHistory, running: function () { return DEMOLIVE.timer !== null; } },
-    logForm: setFormLogging,
+    logForm: setFormLogging, logsForm: function () { return FORM.on; },       // the "Log form data" tick (Mini WellOS form values follow it too)
     util: { aggregate: aggArrays, twa: twaBuckets, laneKey: laneKey, mergePartials: mergePartials, lttb: lttbIdx, decimate: decimate, niceBucket: niceBucket, parseDelimited: parseDelimited,
         rowsToImport: rowsToImport, parseTime: parseTime, csvLine: csvLine, qCode: qCode, normSample: normSample, formSamples: formSamples, demoBatch: demoBatch, lcg: lcg,
         dispSeries: dispSeries, unitConv: unitConv, modbusTagMap: modbusTagMap },

@@ -25,18 +25,18 @@ function fmt(x) { return M.fmtLive ? M.fmtLive(x) : (isNum(x) ? String(x) : '—
 function metric() { var U = G.WTS_units; try { return !!(U && U.getSystem && U.getSystem() === 'metric'); } catch (e) { return false; } }
 function pad(x) { return x < 10 ? '0' + x : '' + x; }
 function hm(t) { if (!isNum(t)) return '—'; var d = new Date(t); return pad(d.getHours()) + ':' + pad(d.getMinutes()); }
-// uv(v, WTS_units category | null, imperial unit) → {t, u}; the metric value through WTS_units.format
+// uv(v, WTS_units category | null, imperial unit) → {t, u, n}: the text, the unit and the number shown; the metric value through WTS_units.format
 function uv(v, cat, imp) {
     // 5.6.8: the gas rate in imperial follows the owner's display unit (scf/d by default; WTS_liveSpread.gasRateDisp)
     var GL = G.WTS_liveSpread;
-    if (cat === 'gasRateSmall' && imp === 'Mscf/d' && !metric() && GL && typeof GL.gasRateDisp === 'function') { var gd = GL.gasRateDisp(v); return { t: gd.t, u: gd.u }; }
+    if (cat === 'gasRateSmall' && imp === 'Mscf/d' && !metric() && GL && typeof GL.gasRateDisp === 'function') { var gd = GL.gasRateDisp(v); return { t: gd.t, u: gd.u, n: gd.v }; }
     var U = G.WTS_units;
     if (cat && metric() && U && U.CATEGORIES && U.CATEGORIES[cat] && typeof U.format === 'function') {
         var lab = U.CATEGORIES[cat].metric.label;
-        if (!isNum(v)) return { t: '—', u: lab };
-        try { var f = U.format(v, cat); if (f && isNum(+f.value)) return { t: fmt(+f.value), u: f.label || lab }; } catch (e) {}
+        if (!isNum(v)) return { t: '—', u: lab, n: null };
+        try { var f = U.format(v, cat); if (f && isNum(+f.value)) return { t: fmt(+f.value), u: f.label || lab, n: +f.value }; } catch (e) {}
     }
-    return { t: isNum(v) ? fmt(v) : '—', u: imp };
+    return { t: isNum(v) ? fmt(v) : '—', u: imp, n: isNum(v) ? v : null };
 }
 function uvs(v, cat, imp) { var x = uv(v, cat, imp); return x.t + (x.u && x.t !== '—' ? ' ' + x.u : ''); }
 // entTxt(v, imp) → an entered length as typed (up to 6 significant digits, so 2.067 in reads 2.067), metric through uv()
@@ -62,13 +62,20 @@ function view(S) {
 // ─── card ───────────────────────────────────────────────────────────────────
 function fld(id, label, val, attr) { return '<div class="fg-item"><label for="' + id + '">' + label + '</label><input type="number" id="' + id + '" value="' + esc(val == null ? '' : val) + '" step="any"' + (attr || '') + '></div>'; }
 // 5.6.8: gas rate display unit (scf/d default) — device preference through WTS_liveSpread.setGasUnit; buttons, no id'd control
-function unitRow() {
+// act: the action of the buttons ('orf-unit' here, 'sp-unit' on the Surge tank spread card)
+function unitRow(act) {
     var L = G.WTS_liveSpread; if (!L || typeof L.gasUnit !== 'function') return '';
     var cur = L.gasUnit();
     return '<div class="btn-row wos-orf-units" role="group" aria-label="Gas rate unit" style="margin-top:6px"><span style="font-size:12px;color:var(--text2);align-self:center">Gas rate in</span>' +
         [['scfd', 'scf/d'], ['mscfd', 'Mscf/d'], ['mmscfd', 'MMscf/d']].map(function (x) {
-            return '<button type="button" class="btn ' + (x[0] === cur ? 'btn-primary' : 'btn-secondary') + ' wos-btn" data-act="orf-unit" data-u="' + x[0] + '" aria-pressed="' + (x[0] === cur) + '">' + x[1] + '</button>';
+            return '<button type="button" class="btn ' + (x[0] === cur ? 'btn-primary' : 'btn-secondary') + ' wos-btn" data-act="' + (act || 'orf-unit') + '" data-u="' + x[0] + '" aria-pressed="' + (x[0] === cur) + '">' + x[1] + '</button>';
         }).join('') + '<span style="font-size:11px;color:var(--text2);align-self:center">(Imperial; Metric shows the app gas unit)</span></div>';
+}
+// pickUnit(root, key) → the gas unit chosen; the buttons of both cards follow
+function pickUnit(root, k) {
+    var L = G.WTS_liveSpread; if (!L || typeof L.setGasUnit !== 'function' || !L.setGasUnit(k)) return false;
+    Array.prototype.slice.call(root.querySelectorAll('.wos-orf-units')).forEach(function (e) { var b = e.querySelector('[data-act]'); e.outerHTML = unitRow(b && b.getAttribute('data-act')); });
+    return true;
 }
 function cardHtml() {
     var o = O(); if (!o) return '';
@@ -141,11 +148,7 @@ function onAct(act, el, S) {
     var msg = root.querySelector('#wos_orf_msg');
     function say(h, bad) { if (msg) msg.innerHTML = '<span style="color:var(--' + (bad ? 'red' : 'green') + ')">' + h + '</span>'; }
     if (act === 'orf-unit') {
-        var L = G.WTS_liveSpread, k = el.getAttribute('data-u');
-        if (L && typeof L.setGasUnit === 'function' && L.setGasUnit(k)) {
-            var ur = root.querySelector('.wos-orf-units'); if (ur) ur.outerHTML = unitRow();
-            lastRes = ''; render(root, S);
-        }
+        if (pickUnit(root, el.getAttribute('data-u'))) { lastRes = ''; render(root, S); }
         return true;
     }
     if (act === 'orf-save') {
@@ -182,18 +185,19 @@ function onAct(act, el, S) {
 // ─── hooks for 63 (KPI, CSV, viewer) ─────────────────────────────────────────
 // csvCols(S) → the CALC_ORF_* columns while active (an entry and a linked STD); [] otherwise
 function csvCols(S) { var o = O(); if (!o || !o.active(config(S))) return []; return o.CALC.map(function (c) { return { id: 'calc:' + c.name, name: c.name, unit: c.unit, calc: true }; }); }
-// viewerTiles(S) → [{id, name, desc, v, u, q, ft}] — the computed surge tank gas tile of the full-screen Viewer while active
+// viewerTiles(S) → [{id, name, desc, v, u, n, q, ft}] — the computed surge tank gas tile of the full-screen Viewer while active, in the
+// quality of the page tile (63-wellos.js tankGas): grey while the entry or a link is missing, red only for a bad reading
 function viewerTiles(S) {
     var o = O(); if (!o || !S || !o.active(config(S))) return [];
     var w = view(S), r = (w && w.r) || {}, x = uv(isNum(r.v) ? r.v : null, 'gasRateSmall', 'Mscf/d');
-    var q = isNum(r.v) ? (r.q === 'stale' ? 'stale' : 'good') : (r.q === 'init' ? 'init' : 'bad');
+    var q = isNum(r.v) ? (r.q === 'stale' ? 'stale' : 'good') : r.q === 'init' ? 'init' : r.q === 'nosetup' || r.q === 'unmapped' ? 'unmapped' : 'bad';
     var ft = ['calculated (AGA-3)', isNum(r.beta) ? 'β ' + fmt(+r.beta.toFixed(3)) : '', (r.warn || []).some(function (x) { return /^Beta /.test(x); }) ? '⚠ β outside 0.10–0.75' : '', (r.warn || []).some(function (x) { return !/^Beta /.test(x); }) ? '⚠ STP / STT from another device' : '', isNum(r.v) ? '' : (r.note || '')].filter(Boolean).join(' · ');
-    return [{ id: 'calc:' + o.RATE, name: 'Surge tank gas', desc: 'Orifice, AGA-3 — screening estimate', v: x.t, u: x.u, q: q, ft: ft }];
+    return [{ id: 'calc:' + o.RATE, name: 'Surge tank gas', desc: 'Orifice, AGA-3 — screening estimate', v: x.t, u: x.u, n: x.n, q: q, ft: ft }];
 }
 
 G.WTS_wellosExt = G.WTS_wellosExt || {};
 G.WTS_wellosExt.orifice = {
-    wanted: wanted, view: view, mount: mount, unmount: unmount, render: render, onAct: onAct, csvCols: csvCols, viewerTiles: viewerTiles,
+    unitRow: unitRow, pickUnit: pickUnit, wanted: wanted, view: view, mount: mount, unmount: unmount, render: render, onAct: onAct, csvCols: csvCols, viewerTiles: viewerTiles,
     resHtml: resHtml, _reset: function () { lastRes = ''; }
 };
 })();

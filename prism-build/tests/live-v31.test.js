@@ -216,6 +216,7 @@ module.exports = [
       assert.strictEqual(M.getConfig().tags[0].name, 'SPARE', 'cancel keeps the configuration');
       app.click(act('src', '[data-src="form"]')); app.flush(300);
       assert.strictEqual(C.ui().source, 'form');
+      W.WTS_historian.logForm(true);                       // fault fix after 6.1.1: form values are recorded only while "Log form data" is ticked
       ['2d', '3d', '2d'].forEach((v) => { app.click(act('view', '[data-view="' + v + '"]')); assert.strictEqual(C.ui().view, v); });
       [10, 60, 1].forEach((x) => { app.click(act('speed', '[data-speed="' + x + '"]')); assert.strictEqual(C.ui().speed, x); });
       [300, 7200, 1800].forEach((x) => { app.click(act('win', '[data-win="' + x + '"]')); assert.strictEqual(C.ui().win, x); });
@@ -239,6 +240,7 @@ module.exports = [
       const tags = await H.listTags(), pr = tags.find((x) => x.tag === 'pump_running'), p2 = tags.find((x) => x.tag === 'p201_running');
       assert.ok(pr && /Transfer valve LCV-201 open/.test(pr.desc) && pr.source === 'form', 'historian pump_running: ' + JSON.stringify(pr));
       assert.ok(p2 && /P-201/.test(p2.desc), 'historian p201_running: ' + JSON.stringify(p2));
+      H.logForm(false);
       assert.deepStrictEqual(app.errors.map((e) => e.message), [], 'no handler errors');
       navBtn(app, 'home') ? app.click(navBtn(app, 'home')) : app.hook.nav('home');
       await settle(app);

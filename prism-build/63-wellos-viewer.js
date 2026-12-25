@@ -31,8 +31,9 @@ var M = G.WTS_modbus;
 if (!M || !M.VARS) return;
 
 var ID = 'wos_viewer', SPARK_S = 900;          // sparkline window: the last 15 min of the station's history
-var st = { el: null, ctl: null, opener: null, sig: '', fs: false, tiles: {}, calc: {}, mods: {}, lastT: 0, edit: false, work: null, workRaw: null, pop: null, pal: false, confirm: false, msg: '', drag: null, lay: false };
+var st = { el: null, ctl: null, opener: null, sig: '', fs: false, tiles: {}, calc: {}, mods: {}, fit: null, lastT: 0, edit: false, work: null, workRaw: null, pop: null, pal: false, confirm: false, msg: '', drag: null, lay: false };
 var FIT = { minW: 200, minWPhone: 140, minH: 132, minHShort: 92, aspect: 1.7, aspectPhone: 1.1, digits: 4.6 };   // fit(): minimum tile size (CSS px), preferred tile width / height (narrow screens squarer), tile width / digit size
+var DIGIT_EM = 0.62;       // digits(): width of one monospace character (0.60–0.62 em by font), before the 1 px letter spacing
 
 function isNum(x) { return typeof x === 'number' && isFinite(x); }
 function esc(s) { return String(s == null ? '' : s).replace(/[&<>"']/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]; }); }
@@ -62,10 +63,10 @@ function css() {
         '.wosv-body{flex:1 1 auto;min-height:0;overflow-y:auto;overscroll-behavior:contain;-webkit-overflow-scrolling:touch;padding:14px 16px 20px}',
         '.wosv-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(240px,1fr));gap:12px}',
         '.wosv-tile{position:relative;background:linear-gradient(180deg,#0d1520,#090e15);border:1px solid #1d2a3a;border-left:5px solid #3fb950;border-radius:10px;padding:10px 12px 8px;min-width:0;min-height:0;overflow:hidden;display:flex;flex-direction:column;gap:2px}',
-        '.wosv-tile.q-stale,.wosv-tile.q-init{border-left-color:#e3b341}.wosv-tile.q-bad{border-left-color:#f85149;opacity:.85}',
+        '.wosv-tile.q-stale,.wosv-tile.q-init{border-left-color:#e3b341}.wosv-tile.q-bad{border-left-color:#f85149;opacity:.85}.wosv-tile.q-unmapped{border-left-color:#6e7681;opacity:.75}',
         '.wosv-tile.al-hi{background:linear-gradient(180deg,#2a1d06,#14100a);border-color:#e3b341}',
         '.wosv-tile.al-hihi{background:linear-gradient(180deg,#3a0f0d,#1a0b0a);border-color:#f85149}',
-        '.wosv-tile.al-hihi .wosv-num{color:#ff7b72}.wosv-tile.al-hi .wosv-num{color:#f2cc60}',
+        '.wosv-tile.al-hihi .wosv-num{color:#ff7b72}.wosv-tile.al-hi .wosv-num{color:#f2cc60}.wosv-tile .wosv-pair .wosv-num{color:#f0f6fc}',     // a pair names the value in alarm in words
         '.wosv-tn{display:flex;align-items:center;gap:8px;font-weight:800;font-size:15px;letter-spacing:.5px;min-width:0}',
         '.wosv-tn b{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}',
         '.wosv-al{margin-left:auto;font-size:12px;font-weight:800;padding:1px 7px;border-radius:6px;background:#f85149;color:#fff}',
@@ -99,7 +100,7 @@ function css() {
         '.wosv-bar{position:relative;height:14px;border-radius:7px;background:#161f2c;border:1px solid #30405a;margin:6px 0;overflow:hidden}',
         '.wosv-bfill{position:absolute;left:0;top:0;bottom:0;background:#58a6ff}.wosv-blo,.wosv-bhi{position:absolute;top:0;bottom:0;width:2px;background:#e3b341}',
         '.wosv-pair{display:grid;grid-template-columns:1fr 1fr;gap:10px;min-width:0}.wosv-alist{font-size:13px;overflow:auto;min-height:0}',
-        '.wosv-arow{padding:3px 0;border-bottom:1px solid #1d2a3a}.wosv-arow.lv-hihi,.wosv-arow.lv-lolo,.wosv-arow.lv-bad{color:#ff7b72}.wosv-arow.lv-hi,.wosv-arow.lv-lo{color:#f2cc60}',
+        '.wosv-arow{padding:3px 0;border-bottom:1px solid #1d2a3a}.wosv-arow.lv-hihi,.wosv-arow.lv-lolo,.wosv-arow.lv-bad,.wosv-arow.lv-alarm,.wosv-arow.lv-comms{color:#ff7b72}.wosv-arow.lv-hi,.wosv-arow.lv-lo{color:#f2cc60}',
         '.wosv-txt{font-size:15px;color:#c9d1d9;white-space:pre-wrap;overflow:auto}',
         '.wosv-layer:empty{display:none}.wosv-pop,.wosv-pal{position:absolute;z-index:3;right:16px;top:64px;width:min(420px,calc(100% - 32px));max-height:calc(100% - 84px);overflow:auto;background:#0b111a;border:1px solid #30405a;border-radius:10px;padding:12px;box-shadow:0 8px 30px rgba(0,0,0,.6)}',
         '.wosv-popt{font-weight:800;font-size:15px;margin-bottom:8px}.wosv-popb{display:flex;gap:8px;justify-content:flex-end;margin-top:10px}',
@@ -122,15 +123,24 @@ function wellName() {
     return '';
 }
 function paused() { try { return !!M.getConfig().paused; } catch (e) { return false; } }   // the stored flag (the running station keeps its config)
-// 5.6.6: computed tiles (the surge tank gas through the orifice entry, 63-wellos-orifice.js) after the tag tiles, while active
-function calcTiles(S) { var X = G.WTS_wellosExt && G.WTS_wellosExt.orifice; try { return X && typeof X.viewerTiles === 'function' ? X.viewerTiles(S) || [] : []; } catch (e) { return []; } }
+// computed tiles after the tag tiles, while active: the calculated values of the full Surge tank template (63-wellos-spread.js: skid gas
+// rate, cumulative gas, gauge tank volumes, fill rate) and the surge tank gas through the orifice entry (5.6.6, 63-wellos-orifice.js)
+function calcTiles(S) {
+    var E = G.WTS_wellosExt || {}, out = [];
+    [E.spread, E.orifice].forEach(function (X) { try { if (X && typeof X.viewerTiles === 'function') out = out.concat(X.viewerTiles(S) || []); } catch (e) {} });
+    return out;
+}
 function calcSig(S) { return calcTiles(S).map(function (c) { return c.id; }).join(','); }
 function tagSig(cfg) { return (cfg.tags || []).map(function (t) { return t.id + '|' + t.name + '|' + t.unit + '|' + t.link + '|' + (t.desc || '') + '|' + (t.qty || '') + '|' + (t.gasBase || ''); }).join(','); }
-function hasLimits(t) { var a = t && t.alarm; return !!(a && (isNum(a.lolo) || isNum(a.lo) || isNum(a.hi) || isNum(a.hihi))); }
+// the active alarm of a tag, the same as on the page tiles (HIHI | LOLO | ALARM | HI | LO | FLAT | ''), and the class of that state: the
+// page's own rule (63-wellos.js alCls); worst(levels) → the red one of several, else the first
+function alarmOf(S, id) { return S && typeof S.alarmOf === 'function' ? S.alarmOf(id) : ''; }
+function alCls(lv) { return lv && M.wellos && typeof M.wellos.alCls === 'function' ? M.wellos.alCls(lv) : ''; }
+function worst(ls) { return ls.filter(function (l) { return / al-hihi/.test(alCls(l)); })[0] || ls.filter(Boolean)[0] || ''; }
 function valText(t, r) {
     if (!r || r.q === 'init' || r.q === 'bad' || r.unitErr || r.value == null) return { v: '—', u: unitOf(t) };   // never a bad value in big digits (as 63)
     var V = M.VAR_BY_KEY[t.link];
-    if (t.type === 'bool' || (V && V.kind === 'bool')) return { v: r.value ? 'ON' : 'OFF', u: '' };
+    if (t.type === 'bool' || (V && V.kind === 'bool')) return { v: M.boolText(t.link, r.value), u: '' };
     var d = dv(t, r.value);
     return { v: isNum(d.v) ? fmt(d.v) : '—', u: d.u || '' };
 }
@@ -191,7 +201,7 @@ function build(S) {
     if (g) g.innerHTML = cfg.tags.length ? cfg.tags.map(function (t) { return tileHtml(t); }).join('') + cts.map(function (c) { return calcTileHtml(c); }).join('') : '<div class="wosv-empty">No Modbus tags are configured.</div>';
     if (cfg.tags.length) cts.forEach(function (c) {
         var e = el.querySelector('[data-calc="' + c.id + '"]'); if (!e) return;
-        st.calc[c.id] = { el: e, dot: e.querySelector('.wosv-dot'), num: e.querySelector('.wosv-num'), u: e.querySelector('.wosv-u'), ft: e.querySelector('.wosv-ft'), cls: '' };
+        st.calc[c.id] = { el: e, dot: e.querySelector('.wosv-dot'), al: e.querySelector('.wosv-al'), num: e.querySelector('.wosv-num'), u: e.querySelector('.wosv-u'), ft: e.querySelector('.wosv-ft'), cls: '' };
     });
     (cfg.tags || []).forEach(function (t) {
         var e = el.querySelector('[data-tag="' + t.id + '"]'); if (!e) return;
@@ -234,7 +244,7 @@ function buildLayout(S, g, cfg, cts, L) {
 // content, so many tags scroll and nothing is clipped); the digits scale with the tile. Needs a layout (clientWidth / clientHeight); without one (or zero tiles) the CSS columns stay.
 function px(cs, k) { var v = cs ? parseFloat(cs[k]) : 0; return isFinite(v) ? v : 0; }
 function fit() {
-    var el = st.el; if (!el) return null;
+    var el = st.el; st.fit = null; if (!el) return null;
     // n = grid cells: one per tile (5.6.6); a layout module counts its span (5.6.7: S 1, M 2, L 4)
     var cells = function (o) { return Object.keys(o || {}).reduce(function (a, k) { var T = o[k]; return a + (T.w || 1) * (T.h || 1); }, 0); };
     var body = el.querySelector('.wosv-body'), g = el.querySelector('.wosv-grid'), n = cells(st.tiles) + cells(st.calc) + cells(st.mods);
@@ -255,16 +265,36 @@ function fit() {
     }
     var rh = Math.floor(best.th), fsz = Math.max(22, Math.min(120, rh * 0.30, (best.tw - 28) / FIT.digits));
     g.style.gridTemplateColumns = 'repeat(' + best.c + ',minmax(0,1fr))';
+    var t1 = g.querySelector('.wosv-tile'), tcs = null; try { tcs = t1 && G.getComputedStyle ? G.getComputedStyle(t1) : null; } catch (e3) { tcs = null; }
+    st.fit = { cols: best.c, tw: best.tw, gap: gap, fs: Math.round(fsz), pad: px(tcs, 'paddingLeft') + px(tcs, 'paddingRight') + px(tcs, 'borderLeftWidth') + px(tcs, 'borderRightWidth') || 30 };
+    eachTile(function (T) { T.fs = 0; });
     if (st.lay) [st.tiles, st.calc, st.mods].forEach(function (o) { Object.keys(o || {}).forEach(function (k) {
         var T = o[k]; if (!T.el || !T.el.style) return;
         T.el.style.gridColumn = 'span ' + Math.min(T.w || 1, best.c);
         // digits per module: a 2 × 2 module larger, a pair (two numbers side by side) smaller; others the grid's size
         var pr = T.m && T.m.type === 'pair', f = pr ? ((T.w || 1) > 1 ? 0.8 : 0.5) : (T.w || 1) > 1 && (T.h || 1) > 1 ? 1.6 : 1;
-        if (T.el.style.setProperty && T.el.style.removeProperty) { if (f !== 1) T.el.style.setProperty('--wosv-fs', Math.round(Math.max(18, Math.min(180, fsz * f))) + 'px'); else T.el.style.removeProperty('--wosv-fs'); }
+        if (T.el.style.setProperty && T.el.style.removeProperty) { if (f !== 1) { T.fs = Math.round(Math.max(18, Math.min(180, fsz * f))); T.el.style.setProperty('--wosv-fs', T.fs + 'px'); } else T.el.style.removeProperty('--wosv-fs'); }
     }); });
     g.style.gridAutoRows = 'minmax(' + rh + 'px,auto)';   // never below the content (name, description, digits, sparkline, footer)
     if (g.style.setProperty) { g.style.setProperty('--wosv-fs', Math.round(fsz) + 'px'); g.style.setProperty('--wosv-ufs', Math.round(Math.max(13, Math.min(24, fsz * 0.34))) + 'px'); }
+    eachTile(digits);
     return { cols: best.c, rows: best.r, rowH: rh, fontPx: Math.round(fsz) };
+}
+function eachTile(fn) { [st.tiles, st.calc, st.mods].forEach(function (o) { Object.keys(o || {}).forEach(function (k) { fn(o[k]); }); }); }
+// digits(tile) — the whole number is always visible. fit() gives the grid one digit size, for about 4½ digits across a tile; a longer
+// text (1,144,936 scf/d, 1,234,568,210 scf) gets smaller digits, because the last ones would be cut off at the edge of the tile and the
+// rest reads as another number. Called after fit() and after every update; it changes something only when the length of the text does.
+function digits(T) {
+    var F = st.fit, e = T && T.el; if (!F || !e) return;
+    if (!T.nums) T.nums = Array.prototype.slice.call(e.querySelectorAll('.wosv-num'));
+    var c = Math.min(T.w || 1, F.cols), room = c * F.tw + (c - 1) * F.gap - F.pad, fs = T.fs || F.fs;
+    if (T.m && T.m.type === 'pair') room = (room - 10) / 2;                                              // two cells, 10 px apart
+    T.nums.forEach(function (n, i) {
+        var len = n.textContent.length, k = len + '|' + fs + '|' + Math.round(room), max = len ? (room / len + 1) / DIGIT_EM : fs;
+        if (!n.style || !n.style.setProperty || (T.nk = T.nk || [])[i] === k) return;
+        T.nk[i] = k;
+        if (max < fs) n.style.setProperty('--wosv-fs', Math.floor(max * 10) / 10 + 'px'); else n.style.removeProperty('--wosv-fs');
+    });
 }
 
 // ─── live update (from 63's poll / 1 s UI step) ─────────────────────────────
@@ -312,9 +342,9 @@ function render(S, withSpark) {
     Object.keys(st.tiles).forEach(function (key) {
         var T = st.tiles[key], t = T.tag, id = t.id, r = vals[id], q = r ? (r.unitErr ? 'bad' : r.q) : 'init';
         if (r && isNum(r.ts) && r.ts > lastT) lastT = r.ts;
-        var d = valText(t, r), lv = r && r.level && r.level !== 'BAD' && hasLimits(t) ? String(r.level) : '';
-        if (T.dec != null && d.v !== '—' && r && isNum(r.value)) { var dd = dv(t, r.value); d = { v: fmtDec(dd.v, T.dec), u: dd.u || '' }; }
-        var cls = 'wosv-tile' + (st.lay ? ' wosv-mod' + (T.hid ? ' wosv-hid' : '') : '') + ' q-' + q + (/^(HIHI|LOLO)$/.test(lv) ? ' al-hihi' : /^(HI|LO)$/.test(lv) ? ' al-hi' : '');
+        var d = valText(t, r), lv = alarmOf(S, t.id);
+        if (T.dec != null && !isBoolTag(t) && d.v !== '—' && r && isNum(r.value)) { var dd = dv(t, r.value); d = { v: fmtDec(dd.v, T.dec), u: dd.u || '' }; }
+        var cls = 'wosv-tile' + (st.lay ? ' wosv-mod' + (T.hid ? ' wosv-hid' : '') : '') + ' q-' + q + alCls(lv);
         if (T.cls !== cls) { T.el.className = cls; T.cls = cls; }
         if (T.dot) T.dot.className = 'wosv-dot ' + q;
         setText(T.al, lv); setText(T.num, d.v); setText(T.u, d.u);
@@ -329,20 +359,21 @@ function render(S, withSpark) {
     cts.forEach(function (c) {
         cby[c.id] = c;
         var T = st.calc && st.calc[c.id]; if (!T || T.cid) return;
-        var cls = 'wosv-tile q-' + c.q;
+        var cls = 'wosv-tile q-' + c.q + alCls(c.al);
         if (T.cls !== cls) { T.el.className = cls; T.cls = cls; }
         if (T.dot) T.dot.className = 'wosv-dot ' + c.q;
-        setText(T.num, c.v); setText(T.u, c.u); setText(T.ft, c.ft || '');
+        setText(T.al, c.al || ''); setText(T.num, c.v); setText(T.u, c.u); setText(T.ft, c.ft || '');
     });
     // 5.6.7 layout modules: computed Value modules, then the other module types
     Object.keys(st.calc || {}).forEach(function (k) {
         var T = st.calc[k]; if (!T.cid) return;
-        var c = cby[T.cid] || { v: '—', u: '', q: 'init', ft: 'not available now' }, cls = 'wosv-tile wosv-mod' + (T.hid ? ' wosv-hid' : '') + ' q-' + c.q;
+        var c = cby[T.cid] || { v: '—', u: '', q: 'init', ft: 'not available now' }, cls = 'wosv-tile wosv-mod' + (T.hid ? ' wosv-hid' : '') + ' q-' + c.q + alCls(c.al);
         if (T.cls !== cls) { T.el.className = cls; T.cls = cls; }
         if (T.dot) T.dot.className = 'wosv-dot ' + c.q;
-        setText(T.num, c.v); setText(T.u, c.u); setText(T.ft, c.ft || '');
+        setText(T.al, c.al || ''); setText(T.num, c.v); setText(T.u, c.u); setText(T.ft, c.ft || '');
     });
     Object.keys(st.mods || {}).forEach(function (k) { try { renderMod(st.mods[k], S, cfg, vals, cts, withSpark, now); } catch (e) { /* one module never stops the rest */ } });
+    eachTile(digits);
     if (lastT) st.lastT = lastT;
     var el = st.el, lb = el.querySelector('[data-wosv="last"]'), cm = el.querySelector('[data-wosv="comms"]'), pb = el.querySelector('[data-wosv="pause"]');
     setText(lb, 'Last sample ' + hms(st.lastT) + (st.lastT ? ' · ' + Math.max(0, Math.round((now - st.lastT) / 1000)) + ' s' : ''));
@@ -364,7 +395,8 @@ function render(S, withSpark) {
 // src / src2: 'tag:<tag id>' (a configured Modbus tag) or 'calc:<id>' (a computed value, the 5.6.6 orifice rate); sn / sn2: the tag's
 // name when the layout was saved (tag names are unique) — a tag id that is no longer configured (the template re-applied, tags
 // imported) is found again by its name, in memory only (never written back on read); win: trend window
-// 5 | 15 | 60 min; min / max: the gauge scale in the tag's own unit (else the tag's alarm limits); dec: decimals 0–4 (else automatic).
+// 5 | 15 | 60 min; min / max: the gauge scale in the tag's own unit (else the tag's alarm limits), for a computed value in the unit mu it
+// was entered in (it follows the unit shown; no mu = as shown); dec: decimals 0–4 (else automatic; none for a two-state tag).
 // No key = the automatic 5.6.6 layout (one tile per tag + the computed tiles), rendered by the 5.6.6 path. The stored layout is
 // validated on every read: an unknown type or field is dropped, a module whose tag is not in the configuration is left out of the
 // view with a note (never written back — a project opened before its Modbus configuration keeps its layout). Every edit is
@@ -399,6 +431,7 @@ function cleanMod(m, i) {
     if (WINS.indexOf(+m.win) >= 0) o.win = +m.win;
     if (numOrNull(m.min) != null) o.min = m.min;
     if (numOrNull(m.max) != null) o.max = m.max;
+    if (m.mu != null && String(m.mu).trim() && (o.min != null || o.max != null)) o.mu = cleanText(m.mu, 20);
     if (m.dec != null && [0, 1, 2, 3, 4].indexOf(+m.dec) >= 0) o.dec = +m.dec;
     if (m.text != null && String(m.text).trim()) o.text = cleanText(m.text, 300);
     if ((o.type === 'value' || o.type === 'gauge' || o.type === 'pair' || o.type === 'trend') && !o.src) return null;
@@ -533,17 +566,29 @@ function defTitle(m, cfg, cts) {
     if (m.type === 'clock') return 'Clock';
     return TYPES[m.type].n;
 }
-// value of a source now → {v (text), u, q, raw (tag units), t (tag)}
+// value of a source now → {v (text), u, q, raw (a tag: in its own unit; a computed value: the number shown), al (active alarm level), t (tag)}
 function srcVal(S, cfg, vals, s, dec, cts) {
     var t = srcTag(cfg, s);
     if (t) {
         var r = vals[t.id], q = r ? (r.unitErr ? 'bad' : r.q) : 'init', d = valText(t, r);
-        if (dec != null && d.v !== '—' && r && isNum(r.value)) { var x = dv(t, r.value); d = { v: fmtDec(x.v, dec), u: x.u || '' }; }
-        return { v: d.v, u: d.u, q: q, raw: r && q !== 'bad' && q !== 'init' && isNum(r.value) ? r.value : null, t: t, r: r };
+        if (dec != null && !isBoolTag(t) && d.v !== '—' && r && isNum(r.value)) { var x = dv(t, r.value); d = { v: fmtDec(x.v, dec), u: x.u || '' }; }
+        return { v: d.v, u: d.u, q: q, raw: r && q !== 'bad' && q !== 'init' && isNum(r.value) ? r.value : null, al: alarmOf(S, t.id), t: t, r: r };
     }
     var c = (cts || []).filter(function (x) { return x.id === s; })[0];
-    if (c) return { v: c.v, u: c.u, q: c.q, raw: null, t: null };
-    return { v: '—', u: '', q: 'init', raw: null, t: null };
+    if (c) return { v: c.v, u: c.u, q: c.q, raw: isNum(c.n) ? c.n : null, al: c.al || '', t: null };
+    return { v: '—', u: '', q: 'init', raw: null, al: '', t: null };
+}
+// toUnit(x, from, to) → x in the unit to, when both units belong to one WTS_modbus category (scf/d, Mscf/d, Sm³/d …), else null
+function toUnit(x, from, to) {
+    if (from === to) return x;
+    var r = null;
+    Object.keys(M.UNITS || {}).some(function (c) { if (c === 'bool') return false; var a = M.toCanonical(x, from, c), b = isNum(a) ? M.fromCanonical(a, to, c) : null; if (isNum(b)) r = b; return r != null; });
+    return r;
+}
+// limits(m, unit shown) → {min, max} of a gauge module in the unit of the number it stands beside
+function limits(m, u) {
+    var f = function (x) { x = numOrNull(x); return x == null || !m.mu || !u ? x : toUnit(x, m.mu, u); };
+    return { min: f(m.min), max: f(m.max) };
 }
 // trend(canvas, series [{h, col}], window ms) — one line per series, each on its own scale (two units at most, as the WellOS
 // Viewer trend: the legend names each line with its current value)
@@ -598,11 +643,12 @@ function cumText(mscf) {
     return fmt(mscf) + ' Mscf';
 }
 function renderMod(T, S, cfg, vals, cts, withSpark, now) {
-    var m = T.m, e = T.el, q = 'good', ft = e.querySelector('.wosv-ft'), dot = e.querySelector('.wosv-dot');
+    var m = T.m, e = T.el, q = 'good', lv = '', ft = e.querySelector('.wosv-ft'), dot = e.querySelector('.wosv-dot');
     if (m.type === 'trend') {
         var win = (m.win || 15) * 60000, cols = ['#58a6ff', '#f0883e'], parts = [];
         var ser = [m.src, m.src2].filter(Boolean).map(function (s, i) {
-            var x = srcVal(S, cfg, vals, s, m.dec, cts); parts.push('<span style="color:' + cols[i] + '">■</span> ' + esc(srcName(cfg, s, cts)) + ' ' + esc(x.v) + (x.v !== '—' && x.u ? ' ' + esc(x.u) : ''));
+            var x = srcVal(S, cfg, vals, s, m.dec, cts); parts.push('<span style="color:' + cols[i] + '">■</span> ' + esc(srcName(cfg, s, cts)) + ' ' + esc(x.v) + (x.v !== '—' && x.u ? ' ' + esc(x.u) : '') + (x.al ? ' <b>' + esc(x.al) + '</b>' : ''));
+            lv = worst([lv, x.al]);
             if (x.q === 'bad') q = 'bad'; else if (x.q !== 'good' && q === 'good') q = x.q;
             var t = srcTag(cfg, s);
             return { h: t && S && typeof S.history === 'function' ? S.history(t.id, now - win) : null, col: cols[i] };
@@ -611,28 +657,28 @@ function renderMod(T, S, cfg, vals, cts, withSpark, now) {
         if (withSpark) trendDraw(e.querySelector('.wosv-tr'), ser, win);
         setText(ft, 'last ' + (m.win || 15) + ' min');
     } else if (m.type === 'gauge') {
-        var g = srcVal(S, cfg, vals, m.src, m.dec, cts), sc = gaugeScale(m, g.t, g.raw);
-        q = g.q; setText(e.querySelector('.wosv-num'), g.v); setText(e.querySelector('.wosv-u'), g.u);
+        var g = srcVal(S, cfg, vals, m.src, m.dec, cts), sc = gaugeScale(g.t ? m : limits(m, g.u), g.t, g.raw);
+        q = g.q; lv = g.al; setText(e.querySelector('.wosv-num'), g.v); setText(e.querySelector('.wosv-u'), g.u);
         var bf = e.querySelector('.wosv-bfill'), bl = e.querySelector('.wosv-blo'), bh = e.querySelector('.wosv-bhi');
         if (bf) bf.style.width = (g.raw != null ? pct(g.raw, sc) : 0).toFixed(1) + '%';
         if (bl) { bl.style.left = sc.alo != null ? pct(sc.alo, sc).toFixed(1) + '%' : ''; bl.style.display = sc.alo != null ? '' : 'none'; }
         if (bh) { bh.style.left = sc.ahi != null ? pct(sc.ahi, sc).toFixed(1) + '%' : ''; bh.style.display = sc.ahi != null ? '' : 'none'; }
-        var lv = g.r && g.r.level && g.r.level !== 'BAD' && hasLimits(g.t) ? String(g.r.level) : '';
-        setText(e.querySelector('.wosv-al'), lv);
         // the scale in the units of the number above it (a linked tag reads in app units); the bar itself is computed in the tag's unit
-        var s1 = g.t ? dv(g.t, sc.lo) : { v: sc.lo, u: '' }, s2 = g.t ? dv(g.t, sc.hi) : { v: sc.hi, u: '' };
-        setText(ft, 'scale ' + (isNum(s1.v) ? fmt(+(+s1.v).toPrecision(6)) : '—') + ' … ' + (isNum(s2.v) ? fmt(+(+s2.v).toPrecision(6)) : '—') + (s2.u ? ' ' + s2.u : ''));
+        var s1 = g.t ? dv(g.t, sc.lo) : { v: sc.lo, u: '' }, s2 = g.t ? dv(g.t, sc.hi) : { v: sc.hi, u: g.u };
+        var sn = function (x) { return !isNum(x) ? '—' : Math.abs(x) >= 1e4 && G.WTS_fmtNum ? G.WTS_fmtNum(+x.toPrecision(6), 0, 0) : fmt(+x.toPrecision(6)); };     // 2,000,000 scf/d, as the number above it
+        setText(ft, 'scale ' + sn(s1.v) + ' … ' + sn(s2.v) + (s2.u ? ' ' + s2.u : ''));
     } else if (m.type === 'pair') {
         [[m.src, 1], [m.src2, 2]].forEach(function (p) {
-            var x = p[0] ? srcVal(S, cfg, vals, p[0], m.dec, cts) : { v: '—', u: '', q: 'init' };
-            setText(e.querySelector('.wosv-n' + p[1]), p[0] ? srcName(cfg, p[0], cts) : '—'); setText(e.querySelector('.wosv-p' + p[1]), x.v); setText(e.querySelector('.wosv-u' + p[1]), x.u);
+            var x = p[0] ? srcVal(S, cfg, vals, p[0], m.dec, cts) : { v: '—', u: '', q: 'init', al: '' };
+            lv = worst([lv, x.al]);
+            setText(e.querySelector('.wosv-n' + p[1]), p[0] ? srcName(cfg, p[0], cts) + (x.al ? ' ' + x.al : '') : '—'); setText(e.querySelector('.wosv-p' + p[1]), x.v); setText(e.querySelector('.wosv-u' + p[1]), x.u);
             if (x.q === 'bad') q = 'bad'; else if (x.q !== 'good' && q === 'good') q = x.q;
         });
     } else if (m.type === 'alarms') {
         var A = S && S.alarms && typeof S.alarms.list === 'function' ? S.alarms.list().filter(function (a) { return a.active; }) : [];
         var hh = A.length ? A.slice(0, 8).map(function (a) { return '<div class="wosv-arow lv-' + esc(String(a.level).toLowerCase()) + '"><b>' + esc(a.tag || a.id) + '</b> ' + esc(a.level) + (isNum(a.value) ? ' · ' + esc(fmt(a.value)) + (a.unit ? ' ' + esc(a.unit) : '') : '') + (a.state !== 'ACK' ? ' · unacknowledged' : '') + '</div>'; }).join('') + (A.length > 8 ? '<div class="wosv-td">+ ' + (A.length - 8) + ' more</div>' : '') : '<div class="wosv-td">No active alarms</div>';
         var al = e.querySelector('.wosv-alist'); if (al && al.innerHTML !== hh) al.innerHTML = hh;
-        q = A.some(function (a) { return /HIHI|LOLO|BAD/.test(a.level); }) ? 'bad' : A.length ? 'stale' : 'good';
+        q = A.some(function (a) { return /HIHI|LOLO|BAD|ALARM|COMMS/.test(a.level); }) ? 'bad' : A.length ? 'stale' : 'good';
     } else if (m.type === 'orifice') {
         var X = G.WTS_wellosExt && G.WTS_wellosExt.orifice, w = null; try { w = X && typeof X.view === 'function' ? X.view(S) : null; } catch (e1) { w = null; }
         var c = cts.filter(function (x) { return /ORF/.test(x.id); })[0], r = w && w.r ? w.r : {};
@@ -648,9 +694,10 @@ function renderMod(T, S, cfg, vals, cts, withSpark, now) {
         setText(ft, 'Last sample ' + hms(st.lastT));
         q = paused() ? 'stale' : devs.some(function (d) { return d.status === 'error'; }) ? 'bad' : devs.length ? 'good' : 'init';
     } else return;
-    var cls = 'wosv-tile wosv-mod q-' + q + (m.hidden ? ' wosv-hid' : '');
+    var cls = 'wosv-tile wosv-mod q-' + q + alCls(lv) + (m.hidden ? ' wosv-hid' : '');
     if (T.cls !== cls) { e.className = cls; T.cls = cls; }
     if (dot) dot.className = 'wosv-dot ' + q;
+    setText(e.querySelector('.wosv-al'), lv);
 }
 // layout actions (Edit mode) — one pure move(id, toIndex) for the pointer drag and the keyboard buttons
 function modIndex(lay, id) { for (var i = 0; i < lay.mods.length; i++) if (lay.mods[i].id === id) return i; return -1; }
@@ -690,8 +737,9 @@ function addMod(S, type) {
 }
 function isBoolTag(t) { var V = t && M.VAR_BY_KEY[t.link]; return !!t && (t.type === 'bool' || !!(V && V.kind === 'bool')); }
 function numTags(cfg) { return (cfg.tags || []).filter(function (t) { return !isBoolTag(t); }); }
-// gaugeUnitTxt(cfg, src) — the unit the gauge Min / Max are entered in (the tag's own unit)
-function gaugeUnitTxt(cfg, s) { var t = srcTag(cfg, s); return t ? (t.unit ? 'in the tag unit, ' + t.unit : 'in the tag unit') : 'as shown'; }
+// gaugeUnitTxt(cfg, src, computed tiles) — the unit the gauge Min / Max are entered in (the tag's own unit; a computed value: the unit shown)
+function gaugeUnitTxt(cfg, s, cts) { var t = srcTag(cfg, s), u = calcUnit(s, cts); return t ? (t.unit ? 'in the tag unit, ' + t.unit : 'in the tag unit') : 'as shown' + (u ? ', ' + u : ''); }
+function calcUnit(s, cts) { var c = (cts || []).filter(function (x) { return x.id === s; })[0]; return c ? c.u : ''; }
 function optList(cfg, cts, sel, none) {
     return (none ? '<option value="">— none —</option>' : '') + (cfg.tags || []).map(function (t) { var v = 'tag:' + t.id; return '<option value="' + esc(v) + '"' + (v === sel ? ' selected' : '') + '>' + esc(t.name + (t.unit ? ' (' + t.unit + ')' : '')) + '</option>'; }).join('') +
         cts.map(function (c) { return '<option value="' + esc(c.id) + '"' + (c.id === sel ? ' selected' : '') + '>' + esc(c.name + ' (computed)') + '</option>'; }).join('');
@@ -705,11 +753,12 @@ function popHtml(S) {
     if (m.type === 'trend' || m.type === 'pair') f.push(row('wosv_p_src2', m.type === 'pair' ? 'Right value' : 'Second tag (optional)', '<select id="wosv_p_src2">' + optList(cfg, m.type === 'trend' ? [] : cts, m.src2, m.type === 'trend') + '</select>'));
     if (m.type === 'trend') f.push(row('wosv_p_win', 'Window', '<select id="wosv_p_win">' + WINS.map(function (w) { return '<option value="' + w + '"' + ((m.win || 15) === w ? ' selected' : '') + '>' + w + ' min</option>'; }).join('') + '</select>'));
     if (m.type === 'gauge') {
-        var u = '<span class="wosv-gu">' + esc(gaugeUnitTxt(cfg, m.src)) + '</span>';
-        f.push(row('wosv_p_min', 'Min (' + u + ') — empty = alarm limits', '<input type="number" step="any" id="wosv_p_min" value="' + (m.min != null ? esc(m.min) : '') + '">'));
-        f.push(row('wosv_p_max', 'Max (' + u + ') — empty = alarm limits', '<input type="number" step="any" id="wosv_p_max" value="' + (m.max != null ? esc(m.max) : '') + '">'));
+        var u = '<span class="wosv-gu">' + esc(gaugeUnitTxt(cfg, m.src, cts)) + '</span>', lm = srcTag(cfg, m.src) ? m : limits(m, calcUnit(m.src, cts)), sig = function (x) { return x != null ? esc(+(+x).toPrecision(6)) : ''; };
+        f.push(row('wosv_p_min', 'Min (' + u + ') — empty = alarm limits', '<input type="number" step="any" id="wosv_p_min" value="' + (lm === m ? (m.min != null ? esc(m.min) : '') : sig(lm.min)) + '">'));
+        f.push(row('wosv_p_max', 'Max (' + u + ') — empty = alarm limits', '<input type="number" step="any" id="wosv_p_max" value="' + (lm === m ? (m.max != null ? esc(m.max) : '') : sig(lm.max)) + '">'));
     }
-    if (m.type === 'value' || m.type === 'gauge' || m.type === 'pair' || m.type === 'trend') f.push(row('wosv_p_dec', 'Decimals', '<select id="wosv_p_dec"><option value="">Automatic</option>' + [0, 1, 2, 3, 4].map(function (d) { return '<option value="' + d + '"' + (m.dec === d ? ' selected' : '') + '>' + d + '</option>'; }).join('') + '</select>'));
+    var two = [m.src, m.src2].filter(Boolean).every(function (s) { return isBoolTag(srcTag(cfg, s)); });       // a two-state value has no decimals
+    if (!two && (m.type === 'value' || m.type === 'gauge' || m.type === 'pair' || m.type === 'trend')) f.push(row('wosv_p_dec', 'Decimals', '<select id="wosv_p_dec"><option value="">Automatic</option>' + [0, 1, 2, 3, 4].map(function (d) { return '<option value="' + d + '"' + (m.dec === d ? ' selected' : '') + '>' + d + '</option>'; }).join('') + '</select>'));
     if (m.type === 'label') f.push(row('wosv_p_text', 'Text', '<textarea id="wosv_p_text" maxlength="300" rows="3">' + esc(m.text || '') + '</textarea>'));
     return '<div class="wosv-pop" role="dialog" aria-modal="false" aria-labelledby="wosv_pop_t"><div class="wosv-popt" id="wosv_pop_t">' + esc(TYPES[m.type].n) + ' — settings</div>' + f.join('') +
         '<div class="wosv-popb"><button type="button" class="wosv-btn" data-wosv="popok">Apply</button><button type="button" class="wosv-btn" data-wosv="popx">Close</button></div></div>';
@@ -722,6 +771,7 @@ function popApply(S) {
     var s2 = g('wosv_p_src2'); if (s2 != null) { if (srcOk(s2)) m.src2 = s2; else delete m.src2; }
     var w = g('wosv_p_win'); if (w != null && WINS.indexOf(+w) >= 0) m.win = +w;
     ['min', 'max'].forEach(function (k) { var x = g('wosv_p_' + k); if (x == null) return; x = String(x).trim(); var n = x === '' ? null : (G.WTS_parseNumber ? G.WTS_parseNumber(x) : +x); if (isNum(n)) m[k] = n; else delete m[k]; });
+    var mu = m.type === 'gauge' && (m.min != null || m.max != null) ? calcUnit(m.src, calcTiles(S)) : ''; if (mu) m.mu = mu; else delete m.mu;
     var d = g('wosv_p_dec'); if (d != null) { if (d === '') delete m.dec; else m.dec = +d; }
     var tx = g('wosv_p_text'); if (tx != null) { tx = cleanText(tx, 300); if (tx.trim()) m.text = tx; else delete m.text; }
     var id = m.id; st.pop = null; commit(S); focusMod(id, 'set');
@@ -854,7 +904,7 @@ function onClick(e) {
 // a change in the settings panel: the gauge Min / Max unit follows the tag chosen (nothing is saved before Apply)
 function onChg(e) {
     var t = e && e.target; if (!t || t.id !== 'wosv_p_src' || !st.el) return;
-    var u = gaugeUnitTxt(config(station(st.ctl)), t.value);
+    var S = station(st.ctl), u = gaugeUnitTxt(config(S), t.value, calcTiles(S));
     Array.prototype.slice.call(st.el.querySelectorAll('.wosv-gu')).forEach(function (x) { setText(x, u); });
 }
 function focusHead(a) { var e = st.el && st.el.querySelector('.wosv-head [data-wosv="' + a + '"]'); if (e && e.focus) { try { e.focus(); } catch (x) {} } }
@@ -914,7 +964,7 @@ function close(noFocus) {
     var el = st.el, d = doc();
     if (!el) return false;
     exitFs();
-    st.el = null; st.tiles = {}; st.calc = {}; st.mods = {}; st.sig = ''; st.fs = false;
+    st.el = null; st.tiles = {}; st.calc = {}; st.mods = {}; st.fit = null; st.sig = ''; st.fs = false;
     st.edit = false; st.work = null; st.pop = null; st.pal = false; st.confirm = false; st.msg = ''; st.drag = null; st.lay = false;
     el.removeEventListener('click', onClick);
     el.removeEventListener('pointerdown', onPDown); el.removeEventListener('pointermove', onPMove); el.removeEventListener('pointerup', onPUp); el.removeEventListener('pointercancel', onPUp);

@@ -154,6 +154,11 @@ function tagsHtml(c, tagErrors) {
     var rows = c.tags.map(function (t) {
         var T = M.TABLES[t.table], err = tagErrors && tagErrors[t.id], sm = t.scale.mode, V = M.VAR_BY_KEY[t.link];
         var typeOpts = T.bits ? opt('bool', 'Bool / bit', 'bool') : Object.keys(M.TYPES).map(function (k) { return opt(k, M.TYPES[k].label, t.type); }).join('');
+        // a two-state tag has no alarm limits; one that an older configuration holds stays in force and can still be cleared here
+        var lim = function (f) {
+            var L = f.toUpperCase(), bit = T.bits || t.type === 'bool';
+            return bit && t.alarm[f] == null ? '<span class="mb-q-init">—</span>' : inp('tag', t.id, 'alarm.' + f, t.alarm[f], 'number', 'mb-w-s', ' step="any" placeholder="' + L + '"' + (bit ? ' title="A two-state tag needs no alarm limit: clear it"' : ''));
+        };
         return '<tr data-row="tag" data-id="' + esc(t.id) + '"' + (err ? ' class="mb-err" title="' + esc(err.join('; ')) + '"' : '') + '>' +
             '<td>' + inp('tag', t.id, 'name', t.name, 'text', 'mb-w-l') + '</td>' +
             '<td>' + sel('tag', t.id, 'device', devs.map(function (d) { return opt(d.id, d.name, t.device); }).join('')) + '</td>' +
@@ -167,10 +172,7 @@ function tagsHtml(c, tagErrors) {
             '<td>' + (sm === 'linear' ? inp('tag', t.id, 'scale.engMin', t.scale.engMin, 'number', 'mb-w-s') + inp('tag', t.id, 'scale.engMax', t.scale.engMax, 'number', 'mb-w-s') :
                 sm === 'gain' ? inp('tag', t.id, 'scale.offset', t.scale.offset, 'number', 'mb-w-s', ' step="any" title="Offset"') : '<span class="mb-q-init">—</span>') + '</td>' +
             '<td>' + inp('tag', t.id, 'unit', t.unit, 'text', 'mb-w-s', ' list="mbc_units" placeholder="' + esc(V ? V.unit : '') + '"') + '</td>' +
-            '<td>' + inp('tag', t.id, 'alarm.lolo', t.alarm.lolo, 'number', 'mb-w-s', ' step="any" placeholder="LOLO"') + '</td>' +
-            '<td>' + inp('tag', t.id, 'alarm.lo', t.alarm.lo, 'number', 'mb-w-s', ' step="any" placeholder="LO"') + '</td>' +
-            '<td>' + inp('tag', t.id, 'alarm.hi', t.alarm.hi, 'number', 'mb-w-s', ' step="any" placeholder="HI"') + '</td>' +
-            '<td>' + inp('tag', t.id, 'alarm.hihi', t.alarm.hihi, 'number', 'mb-w-s', ' step="any" placeholder="HIHI"') + '</td>' +
+            '<td>' + lim('lolo') + '</td><td>' + lim('lo') + '</td><td>' + lim('hi') + '</td><td>' + lim('hihi') + '</td>' +
             '<td>' + inp('tag', t.id, 'deadband', t.deadband, 'number', 'mb-w-s', ' min="0" step="any"') + '</td>' +
             '<td>' + sel('tag', t.id, 'link', linkOpts(t.link)) + '</td>' +
             '<td style="text-align:center">' + chk('tag', t.id, 'log', t.log !== false, ' title="Log this tag to the historian"') + '</td>' +
@@ -215,7 +217,7 @@ function LS() { return G.WTS_liveSpread || null; }
 function surgeDemoVals(L) {
     var sl = L.demoSlave(), D = sl ? sl.driver : {}, v = D.values || {};
     var cell = function (k, u) { return isNum(v[k]) ? esc(fmtVal(v[k]) + (u ? ' ' + u : '')) : '—'; };
-    return 'ESD ' + (D.esdOpen === false ? 'CLOSED' : 'OPEN') +
+    return 'ESD ' + (D.esdOpen === false ? 'SHUT' : 'OPEN') +
         ' · WHP ' + cell('whp', 'psig') + ' · surge tank ' + cell('surgeP', 'psig') + ' / ' + cell('surgeL', '%') + ' · gauge tank A ' + cell('gtA', 'in') + ', B ' + cell('gtB', 'in') +
         ' · gas DP ' + cell('dp', 'inH2O');
 }
@@ -591,6 +593,10 @@ function createController(root, n0) {
         if (!which || which.dev) { var d = q('#mbc_devs'); if (d) d.innerHTML = devicesHtml(cfg); }
         if (!which || which.tag) { var t = q('#mbc_tags'); if (t) t.innerHTML = tagsHtml(cfg, tagErrors); }
         if (!which || which.slave) { var s = q('#mbc_slave'); if (s) s.innerHTML = slaveHtml(cfg); }
+        // the two settings outside the tables follow the configuration too: a template or an import may change them
+        var bs = q('[data-k="cfg"][data-f="base"]'), wr = q('[data-k="cfg"][data-f="writesEnabled"]');
+        if (bs && +bs.value !== cfg.base) bs.value = String(cfg.base);
+        if (wr && !!wr.checked !== !!cfg.writesEnabled) wr.checked = !!cfg.writesEnabled;
         if (!which || which.dev || which.guide) renderGuide();
         var ws = q('#mbc_wtag_sel'), keep = ws ? ws.value : '';
         if (ws) ws.innerHTML = cfg.tags.filter(function (t) { return !M.TABLES[t.table].readOnly; }).map(function (t) { return opt(t.id, t.name + ' (' + M.TABLES[t.table].label + ' ' + t.address + ')', ''); }).join('') || opt('', '— no writable tags (coil / holding) —', '');
@@ -922,7 +928,7 @@ function createController(root, n0) {
             var tot = t && tots[t.name], td = tot && M.displayValue ? M.displayValue(tot.vol, tot.unit, { cat: tot.volCat }) : null;
             var txt = r.q === 'init' ? '—' : (isNum(dv.v) ? fmtVal(dv.v) : '—') + (dv.u ? ' ' + dv.u : '') + (r.q !== 'good' ? ' · ' + r.q : '') + (r.unitErr ? ' · unit "' + String(t && t.unit || '').slice(0, 20) + '"?' : '') +
                 (td && isNum(td.v) ? ' · Σ ' + fmtVal(td.v) + ' ' + td.u : '');
-            if (V && V.kind === 'bool' && r.q !== 'init') txt = (r.value ? 'ON' : 'OFF') + (r.q !== 'good' ? ' · ' + r.q : '');
+            if (V && V.kind === 'bool' && r.q !== 'init') txt = M.boolText(V.key, r.value) + (r.q !== 'good' ? ' · ' + r.q : '');
             cell.innerHTML = '<span class="mb-q-' + esc(r.q) + '" title="' + esc(r.err || '') + '">' + esc(txt) + '</span>';
         });
         // 5.6.1: the Surge tank demo note follows the poll too (only its value span — the Trip / Reset buttons stay in place)

@@ -769,7 +769,7 @@ function createAlarmManager(o) {
         if (events.length > maxEvents) events.splice(0, events.length - maxEvents);
         A.emit('event', events[events.length - 1]);
     }
-    // update(id, level|null, {t, tag, device, value, limit, msg})
+    // update(id, level|null, {t, tag, device, value, limit, msg[, tagId]}) — tagId: the tag a calculated alarm stands for (station.alarmOf)
     A.update = function (id, level, info) {
         info = info || {};
         var t = info.t || now(), a = map[id];
@@ -778,6 +778,7 @@ function createAlarmManager(o) {
                 var re = !!(a && a.active);
                 map[id] = a = { id: id, tag: info.tag || '', device: info.device || '', level: level, sev: LEVEL_SEV[level] || 'warn',
                     state: 'UNACK', active: true, tOn: re ? a.tOn : t, tOff: null, value: info.value, limit: info.limit, msg: info.msg || '', unit: info.unit || '' };
+                if (info.tagId) a.tagId = info.tagId;
                 log(t, (info.tag || id) + ' ' + level + (info.msg ? ' — ' + info.msg : ''), a.sev, id);
                 A.emit('change', a);
             } else {
@@ -1353,6 +1354,18 @@ function createStation(cfgIn, env) {
     };
     S.values = function () { refreshStale(); var o = {}; Object.keys(vals).forEach(function (id) { o[id] = vals[id]; }); return o; };
     S.value = function (tagId) { return vals[tagId] || null; };
+    // alarmOf(tagId) → the active alarm of a tag as every tile shows it (page, Spread view, Viewer, 3D label): 'HIHI' | 'LOLO' | 'ALARM' |
+    // 'HI' | 'LO' | 'FLAT' | ''. The worst of its limit alarm, a calculated alarm that stands for it (tagId, e.g. the ESD valve of the
+    // Surge tank template found shut) and its flat-line alarm, in this order; none beside a reading that is bad or whose unit does not
+    // fit the linked variable (the tile then says bad)
+    S.alarmOf = function (tagId) {
+        var r = vals[tagId], best = null;
+        if (!r || r.q === 'bad' || r.unitErr) return '';
+        [alarms.get(tagId)].concat(alarms.list().filter(function (a) { return a.tagId === tagId; }), [alarms.get(tagId + ':flat')]).forEach(function (a) {
+            if (a && a.active && a.level !== 'BAD' && (!best || LEVEL_RANK[a.level] > LEVEL_RANK[best.level])) best = a;
+        });
+        return best ? best.level : '';
+    };
     // getVar(key) → {value (app field unit), q, ts, tag, unitErr} from the first linked tag (a good one preferred).
     S.getVar = function (key) {
         refreshStale();
@@ -1536,6 +1549,14 @@ M.STORE_KEY = STORE_KEY; M.TRANSPORT_LABELS = TRANSPORTS; M.POLL_MIN = POLL_MIN;
 M.UNITS = UNITS; M.toCanonical = toCanonical; M.fromCanonical = fromCanonical; M.unitFits = unitFits;
 M.unitCategories = unitCategories; M.tagCat = tagCat; M.GAS_BASES = GAS_BASES; M.gasBaseFactor = gasBaseFactor; M.appGasBase = appGasBase;
 M.EXPLICIT_CAT = EXPLICIT_CAT; M.displayValue = displayValue; M.displayMode = displayMode; M.setDisplayMode = setDisplayMode; M.fmtLive = fmtLive; M.DISP_KEY = DISP_KEY;
+// The words of a two-state reading, one table for the Modbus page, Mini WellOS, the Spread view and the Viewer: valves OPEN / SHUT,
+// else the words below. boolText(app variable, value) — a bool tag that is not linked has no known states: ON / OFF.
+var BOOL_TXT = { esd_tripped: ['TRIPPED', 'NORMAL'], p201_running: ['RUNNING', 'STOPPED'] };
+function boolText(key, v) {
+    var V = VAR_BY_KEY[key], t = V && V.kind === 'bool' ? BOOL_TXT[key] || ['OPEN', 'SHUT'] : ['ON', 'OFF'];
+    return v == null ? '—' : v ? t[0] : t[1];
+}
+M.boolText = boolText;
 M.VARS = VARS; M.VAR_BY_KEY = VAR_BY_KEY; M.varsFromState = varsFromState; M.applyVarsToState = applyVarsToState;
 M.defaultConfig = defaultConfig; M.defaultDevice = defaultDevice; M.defaultTag = defaultTag; M.demoConfig = demoConfig; M.DEMO_MAP = DEMO_MAP;
 M.normalizeConfig = normalizeConfig; M.getConfig = getConfig; M.saveConfig = saveConfig; M.setPaused = setPaused; M.getTags = getTags;
