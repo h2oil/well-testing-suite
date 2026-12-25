@@ -708,7 +708,7 @@
     }
     function _quotaMsg() {
         return 'Device storage is full, so the current well could not be parked. Nothing was changed. ' +
-               'Use File → Save to keep a copy, then delete a well or unused data.';
+               'Press Save to keep a copy, then delete a well or unused data.';
     }
     // Park the active well in its blob (quota-safe). Returns the capture or null.
     function _park(reg) {
@@ -770,7 +770,15 @@
         return { ok: ok !== false, meta: JSON.parse(JSON.stringify(next)) };
     }
 
+    // 6.3: an open entry is finished first; waiting cells of a running model are taken back and the new well says which
+    function _left() { try { return G.WTS_ui && G.WTS_ui.settle ? G.WTS_ui.settle(true) : null; } catch (e) { return null; } }
     function switchTo(id) {
+        if (String(id) === _readReg().active) return _switchTo(id);
+        var left = _left(), r = _switchTo(id);
+        if (left && r.ok) G.WTS_ui.done(left);
+        return r;
+    }
+    function _switchTo(id) {
         if (!_I()) return { ok: false, error: 'unavailable' };
         var reg = _readReg(), ls = _ls();
         id = String(id);
@@ -810,6 +818,7 @@
 
     function create(name, opts) {
         if (!_I()) return { ok: false, error: 'unavailable' };
+        _left();
         opts = opts || {};
         var reg = _readReg(), ls = _ls();
         if (_storeBusy()) return { ok: false, error: 'busy', message: _busyMsg() };
@@ -1275,21 +1284,19 @@
     // ───────────────────────────────────────────────────────────────
     // Header well switcher
     // ───────────────────────────────────────────────────────────────
-    var CSS = '.wts-mw{display:inline-flex;align-items:center;gap:4px;position:relative;padding:4px 6px;background:var(--bg2,#161b22);' +
-        'border:1px solid var(--border,#30363d);border-radius:6px;font-size:12px;color:var(--text2,#8b949e);max-width:100%}' +
-        '.wts-mw>label{font-weight:600}' +
-        '.wts-mw select,.wts-mw-menu select{max-width:min(160px,40vw);min-width:0;padding:3px 4px;background:var(--bg4,#21262d);color:var(--text,#e6edf3);' +
+    var CSS = '.wts-mw-menu select{max-width:min(160px,40vw);min-width:0;padding:3px 4px;background:var(--bg4,#21262d);color:var(--text,#e6edf3);' +
         'border:1px solid var(--border,#30363d);border-radius:4px;font-size:12px;font-family:inherit}' +
-        '.wts-mw button{padding:3px 8px;background:var(--bg4,#21262d);border:1px solid var(--border,#30363d);border-radius:4px;' +
-        'color:var(--text,#e6edf3);font-size:12px;cursor:pointer;font-family:inherit;line-height:1.4}' +
+        '.wts-mw-menu button{min-height:34px;padding:0 10px;background:none;border:0;border-radius:5px;' +
+        'color:var(--text,#e6edf3);font-size:13px;cursor:pointer;font-family:inherit;line-height:1.3}.wts-mw-menu button:focus-visible{background:var(--bg4,#21262d)}.wts-mw-menu button:disabled{opacity:.55;cursor:default}' +
+        '@media (hover:hover){.wts-mw-menu button:not(:disabled):hover{background:var(--bg4,#21262d)}}@media (pointer:coarse){.wts-mw-menu button{min-height:40px}.wts-mw-menu select{font-size:16px;height:36px}}' +
         '.wts-mw-menu{position:fixed;left:8px;top:8px;z-index:10040;width:min(280px,calc(100vw - 32px));max-height:calc(100vh - 16px);overflow:auto;box-sizing:border-box;' +
-        'background:var(--bg2,#161b22);border:1px solid var(--border,#30363d);border-radius:8px;padding:6px;display:flex;flex-direction:column;gap:4px;' +
-        'box-shadow:0 8px 24px rgba(1,4,9,.5)}' +
+        'background:var(--bg2,#161b22);border:1px solid var(--border,#30363d);border-radius:8px;padding:6px;display:flex;flex-direction:column;' +
+        'box-shadow:0 12px 32px rgba(0,0,0,.5)}' +
         '.wts-mw-menu[hidden]{display:none}.wts-mw-menu button{text-align:left;width:100%}' +
-        '.wts-mw-menu .wts-mw-sep{height:1px;background:var(--border,#30363d);margin:2px 0}' +
-        '.wts-mw-menu .wts-mw-row{display:flex;gap:4px;align-items:center;flex-wrap:wrap}.wts-mw-menu .wts-mw-row button{width:auto}' +
-        '.wts-mw-menu .wts-mw-h{font-size:11px;color:var(--text3,#6e7681);padding:2px 2px 0}' +
-        '.wts-mw-msg{font-size:11px;color:var(--text2,#8b949e);min-height:0}' +
+        '.wts-mw-menu .wts-mw-sep{height:1px;background:var(--border,#30363d);margin:5px 0;flex:none}' +
+        '.wts-mw-menu .wts-mw-row{display:flex;gap:4px;align-items:center;padding:4px 10px}.wts-mw-menu .wts-mw-row select{flex:1 1 0;max-width:none;height:32px;padding:0 6px;border-radius:6px}.wts-mw-menu .wts-mw-row button{width:auto;min-height:32px;border:1px solid var(--border,#30363d);border-radius:6px;background:var(--bg3,#1c2128)}' +
+        '.wts-mw-menu .wts-mw-h{font-size:11px;color:var(--text3,#6e7681);padding:4px 10px 0}' +
+        '.wts-mw-msg{font-size:11px;color:var(--text2,#8b949e);min-height:0;padding:0 10px}.wts-mw-msg:not(:empty){padding:4px 10px}' +
         '@media (max-width:600px){.wts-mw-menu{width:auto}}';
     function _ensureCss() {
         if (!_hasDoc || document.getElementById('wts-mw-css')) return;
@@ -1321,7 +1328,11 @@
     function _paintSwitcher() {
         if (!_host || !_hasDoc) return;
         var reg = _readReg(), sel = _host.querySelector('#wts_well_select'), cp = _host.querySelector('#wts_well_copy_from');
-        if (sel) { sel.innerHTML = _groupedOptHtml(reg); sel.value = reg.active; }
+        if (sel) {
+            sel.innerHTML = _groupedOptHtml(reg); sel.value = reg.active;
+            var o = sel.options && sel.options[sel.selectedIndex], g = o && o.parentNode && o.parentNode.label, mob = document.querySelector('.mob-well');   // the full name: tooltip, on the phone in the logo bar
+            if (o) { sel.title = (g ? g + ' · ' : '') + o.text + ' (each well keeps its own inputs and results)'; if (mob) mob.textContent = o.text; }
+        }
         if (cp) {
             var others = reg.wells.filter(function (w) { return w.id !== reg.active; });
             cp.innerHTML = others.length ? _optHtml(others, null) : '<option value="">(no other well)</option>';
@@ -1355,7 +1366,12 @@
         m.style.width = Math.round(w) + 'px';
         m.style.maxHeight = Math.max(120, Math.round(room)) + 'px';
     }
+    var _M = null;   // the menu of the page kit (one open at a time, Esc, arrows)
     function _menu(open) {
+        if (_M) { if (open === undefined ? !_M.isOpen() : !!open) _M.open(); else _M.close(); return; }
+        _show(open);
+    }
+    function _show(open) {
         var m = _host && _host.querySelector('#wts_well_menu'), b = _host && _host.querySelector('#wts_well_menu_btn');
         if (!m) return;
         var show = (open === undefined) ? m.hasAttribute('hidden') : !!open;
@@ -1414,26 +1430,25 @@
         _ensureCss();
         _host = host;
         host.innerHTML =
-            '<div class="wts-mw" data-wts-well-switcher="1">' +
-              '<label for="wts_well_select">Well</label>' +
-              '<select id="wts_well_select" title="Active well — each well keeps its own inputs and results"></select>' +
-              '<button type="button" id="wts_well_menu_btn" aria-haspopup="true" aria-expanded="false" aria-controls="wts_well_menu" ' +
+            '<div class="wts-m wts-mw" data-wts-well-switcher="1">' +
+              '<select id="wts_well_select" class="wts-well" aria-label="Well" title="Active well — each well keeps its own inputs and results"></select>' +
+              '<button type="button" id="wts_well_menu_btn" class="wts-b wts-b--r wts-well-b" aria-haspopup="true" aria-expanded="false" aria-controls="wts_well_menu" ' +
                   'title="Well actions" aria-label="Well actions">&#8943;</button>' +
-              '<div class="wts-mw-menu" id="wts_well_menu" role="menu" hidden>' +
-                '<button type="button" role="menuitem" data-mw="new">New well…</button>' +
-                '<button type="button" role="menuitem" data-mw="dup">Duplicate this well…</button>' +
-                '<button type="button" role="menuitem" data-mw="rename">Rename…</button>' +
-                '<button type="button" role="menuitem" data-mw="delete">Delete this well…</button>' +
+              '<div class="wts-mw-menu" id="wts_well_menu" role="group" aria-label="Well actions" hidden>' +
+                '<button type="button" data-mw="new">New well…</button>' +
+                '<button type="button" data-mw="dup">Duplicate this well…</button>' +
+                '<button type="button" data-mw="rename">Rename…</button>' +
+                '<button type="button" data-mw="delete">Delete this well…</button>' +
                 '<div class="wts-mw-sep"></div>' +
                 '<div class="wts-mw-h">Copy this page\'s inputs from</div>' +
                 '<div class="wts-mw-row"><select id="wts_well_copy_from" aria-label="Copy inputs from well"></select>' +
-                  '<button type="button" role="menuitem" data-mw="copy">Copy</button></div>' +
-                '<button type="button" role="menuitem" data-mw="compare">Compare wells</button>' +
+                  '<button type="button" data-mw="copy">Copy</button></div>' +
+                '<button type="button" data-mw="compare">Compare wells</button>' +
                 '<div class="wts-mw-sep"></div>' +
                 '<div class="wts-mw-h">Share read-only snapshot (HTML)</div>' +
-                '<button type="button" role="menuitem" data-mw="snap-page">This page</button>' +
-                '<button type="button" role="menuitem" data-mw="snap-job">Job report (this well)</button>' +
-                '<button type="button" role="menuitem" data-mw="snap-wells">All wells comparison</button>' +
+                '<button type="button" data-mw="snap-page">This page</button>' +
+                '<button type="button" data-mw="snap-job">Job report (this well)</button>' +
+                '<button type="button" data-mw="snap-wells">All wells comparison</button>' +
                 '<div class="wts-mw-msg" data-role="mw-msg" role="status"></div>' +
               '</div>' +
             '</div>';
@@ -1447,15 +1462,17 @@
             }
         });
         var btn = host.querySelector('#wts_well_menu_btn');
-        if (btn) btn.addEventListener('click', function (e) { if (e && e.stopPropagation) e.stopPropagation(); _menu(); });
         var menu = host.querySelector('#wts_well_menu');
+        _M = null;
+        if (btn && menu && G.WTS_ui && G.WTS_ui.menu) _M = G.WTS_ui.menu(btn, menu, { group: true, isOpen: function () { return !menu.hasAttribute('hidden'); }, show: _show });
+        else if (btn) btn.addEventListener('click', function (e) { if (e && e.stopPropagation) e.stopPropagation(); _menu(); });
         if (menu) {
             menu.addEventListener('click', function (e) {
                 if (e && e.stopPropagation) e.stopPropagation();
                 var b = e.target && e.target.closest ? e.target.closest('[data-mw]') : null;
                 if (b) _onMenu(b.getAttribute('data-mw'));
             });
-            menu.addEventListener('keydown', function (e) { if (e.key === 'Escape') { _menu(false); if (btn && btn.focus) btn.focus(); } });
+            if (!_M) menu.addEventListener('keydown', function (e) { if (e.key === 'Escape') { _menu(false); if (btn && btn.focus) btn.focus(); } });
         }
     }
 

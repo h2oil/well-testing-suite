@@ -1021,7 +1021,8 @@
         });
     }
 
-    function saveAs() { return _whenLoaded(_saveAs); }
+    function _settle() { try { if (G.WTS_ui && G.WTS_ui.settle) G.WTS_ui.settle(); } catch (e) { /* the kit is optional */ } }   // 6.3: an entry that is still open counts as finished
+    function saveAs() { _settle(); return _whenLoaded(_saveAs); }
     function _saveAs() {
         var res;
         try { res = _saveSync(null); } catch (e) { return G.Promise.reject(e); }
@@ -1044,7 +1045,7 @@
         return _downloadAs(res, true);
     }
 
-    function saveCurrent() { return _whenLoaded(_saveCurrent); }
+    function saveCurrent() { _settle(); return _whenLoaded(_saveCurrent); }
     function _saveCurrent() {
         // First Save with a dialog-capable browser = Save As (must run in the click's activation)
         if (!_current.handle && _hasSavePicker()) return saveAs();
@@ -1068,6 +1069,7 @@
     // path it resolves { deferred: true } and the input's change handler
     // does the load.
     function open(fileInput) {
+        _settle();
         function viaInput() {
             if (!fileInput || typeof fileInput.click !== 'function') {
                 return G.Promise.reject(new Error('no file picker available'));
@@ -1303,6 +1305,7 @@
     // localStorage (preferences / libraries / "prepared by" are kept)
     // ───────────────────────────────────────────────────────────────
     function newProject() {
+        _settle();
         try { if (G.WTS_pageAutosave && G.WTS_pageAutosave.cancel) G.WTS_pageAutosave.cancel(); } catch (e) {}
         var cleared = [];
         for (var k in MODULES) {
@@ -1392,17 +1395,14 @@
         var box = wrap.querySelector('[data-role="items"]');
         if (!_toolbarItems.length) { if (box && box.parentNode) box.parentNode.removeChild(box); return; }
         if (!box) {
-            box = document.createElement('span');
+            box = document.createElement('div');
             box.setAttribute('data-role', 'items');
-            box.style.cssText = 'display:inline-flex;align-items:center;gap:6px;flex-wrap:wrap';
+            box.className = 'wts-g';
             var after = wrap.querySelector('[data-act="saveas"]');
-            if (after && after.parentNode === wrap) wrap.insertBefore(box, after.nextSibling); else wrap.appendChild(box);
+            if (after && after.parentNode) after.parentNode.insertBefore(box, after.nextSibling); else wrap.appendChild(box);
         }
-        var btnStyle =
-            'padding:4px 10px;background:var(--bg4,#21262d);border:1px solid var(--border,#30363d);' +
-            'border-radius:4px;color:var(--text,#e6edf3);font-size:12px;cursor:pointer;line-height:1.4;' +
-            'font-family:inherit';
         box.innerHTML = '';
+        var n = 0;
         _toolbarItems.forEach(function (it) {
             var show = true;
             if (it.when) { try { show = it.when() !== false; } catch (e) { show = false; } }
@@ -1410,9 +1410,10 @@
             var b = document.createElement('button');
             b.type = 'button';
             b.setAttribute('data-item', it.id);
-            b.style.cssText = btnStyle;
-            b.textContent = it.label;
+            b.className = 'wts-row';
+            b.textContent = /[a-z]/i.test(it.label) || !it.title ? it.label : it.title;   // a row needs words: a symbol alone gives way to its title
             if (it.title) b.title = it.title;
+            if (!n++) { var hr = document.createElement('hr'); hr.className = 'wts-sep'; box.appendChild(hr); }
             b.addEventListener('click', function (ev) {
                 try { it.run(ev, b); } catch (e) { _warn('[WTS_project] toolbar item ' + it.id + ' failed', e); }
             });
@@ -1430,45 +1431,32 @@
 
         var wrap = document.createElement('div');
         wrap.setAttribute('data-wts-project-toolbar', '1');
-        wrap.style.cssText =
-            'display:flex;align-items:center;gap:6px;padding:4px 8px;background:var(--bg2,#161b22);' +
-            'border:1px solid var(--border,#30363d);border-radius:6px;font-size:12px;' +
-            'color:var(--text2,#8b949e);flex-wrap:wrap';
-
-        var btnStyle =
-            'padding:4px 10px;background:var(--bg4,#21262d);border:1px solid var(--border,#30363d);' +
-            'border-radius:4px;color:var(--text,#e6edf3);font-size:12px;cursor:pointer;line-height:1.4;' +
-            'font-family:inherit';
-        var labelStyle = 'color:var(--text2,#8b949e);margin-right:2px;font-weight:600';
+        wrap.className = 'wts-m wts-file';   // 6.3: one press saves, the rest stands under the arrow (docs/UI-PLAN.md 3.2); looks: UI63 block of the page
 
         wrap.innerHTML =
-            '<span style="' + labelStyle + '">File:</span>' +
-            '<button type="button" data-act="new"  style="' + btnStyle + '" title="Start a new project (clears all calculator inputs)">New</button>' +
-            '<button type="button" data-act="open" style="' + btnStyle + '" title="Open a .h2oilproj project file">Open…</button>' +
-            '<button type="button" data-act="save" style="' + btnStyle + '" title="Save the project (all inputs on every page)">Save</button>' +
-            '<button type="button" data-act="saveas" style="' + btnStyle + '" title="Save the project to a new file">Save As…</button>' +
-            '<span data-role="status" style="display:inline-flex;align-items:center;gap:8px;margin-left:4px;' +
-                'font-size:11px;white-space:nowrap">' +
-              '<span data-role="msg"></span>' +
-              '<span data-role="file" style="color:var(--text2,#8b949e);max-width:180px;overflow:hidden;' +
-                  'text-overflow:ellipsis;display:none" title="Current project file"></span>' +
-              '<span data-role="autosave" style="color:var(--text3,#6e7681)" ' +
-                  'title="Every input on every page is saved in this browser automatically">' +
-                  '<span style="color:var(--green,#3fb950)">&#9679;</span> Autosave on</span>' +
-            '</span>' +
-            '<input type="file" data-role="picker" accept=".h2oilproj,.json,application/json" ' +
-            'style="display:none">';
+            '<button type="button" class="wts-b wts-b--l" data-act="save" title="Save the project (all inputs on every page)"><span class="wts-dot" aria-hidden="true"></span><span data-role="savetxt">Save</span></button>' +
+            '<button type="button" class="wts-b wts-b--r" data-role="filebtn" title="New, open, save as" aria-label="Project file: new, open, save as">&#9662;</button>' +
+            '<div class="wts-p wts-file-p" hidden>' +
+              '<div class="wts-status-l" title="Every input on every page is saved in this browser by itself"></div>' +
+              '<div class="wts-status-m" data-role="msg"></div>' +
+              '<div class="wts-g" data-role="file" hidden></div>' +
+              '<button type="button" class="wts-row" data-act="new" title="Start a new project (clears all calculator inputs)">New project</button>' +
+              '<button type="button" class="wts-row" data-act="open" title="Open a .h2oilproj project file">Open…</button>' +
+              '<button type="button" class="wts-row" data-act="saveas" title="Save the project to a new file">Save as…</button>' +
+            '</div>' +
+            '<input type="file" data-role="picker" accept=".h2oilproj,.json,application/json" hidden>';
 
         try { container.appendChild(wrap); } catch (e) { return; }
         _toolbars.push(wrap);
         _renderToolbarItems(wrap);
 
+        var HD = G.WTS_header, UI = G.WTS_ui, fileBtn = wrap.querySelector('[data-role="filebtn"]'), panel = wrap.querySelector('.wts-file-p');
+        if (UI && UI.menu && HD) UI.menu(fileBtn, panel, { pick: '.wts-file-p>.wts-row,[data-role=file] .wts-row,[data-role=items] [role=menu] button', onOpen: HD.fill });
         var msgEl  = wrap.querySelector('[data-role="msg"]');
-        var fileEl = wrap.querySelector('[data-role="file"]');
-        var autoEl = wrap.querySelector('[data-role="autosave"]');
         var msgTimer = null;
 
-        function _setStatus(msg, kind) {
+        // what = 'save': the button itself says it (Saved, Not saved); everything else is told like any finished action, a failure in the reminder line
+        function _setStatus(msg, kind, what) {
             if (!msgEl) return;
             var color = (kind === 'err') ? 'var(--red,#f85149)' :
                         (kind === 'ok')  ? 'var(--green,#3fb950)' : 'var(--text2,#8b949e)';
@@ -1480,25 +1468,12 @@
                     if (msgEl.textContent === msg) msgEl.textContent = '';
                 }, 4000);
             }
+            if (!HD || !UI) return;
+            if (what === 'save') { if (kind === 'err') HD.failed(msg); else if (kind === 'ok') HD.saved(); return; }
+            UI.note(kind === 'err' ? { id: 'wtsFileErr', text: msg, bad: true, first: true } : 'wtsFileErr');
+            if (kind === 'ok') { HD.failed(null); UI.done(msg); }
         }
-        function _showFile() {
-            if (!fileEl) return;
-            var cf = currentFile();
-            fileEl.textContent = cf ? cf.name : '';
-            fileEl.title = cf ? ('Current project file: ' + cf.name +
-                (cf.hasHandle ? ' (Save writes to this file)' : '')) : '';
-            fileEl.style.display = cf ? '' : 'none';
-        }
-        function _showAutosave(at) {
-            if (!autoEl || !at) return;
-            autoEl.innerHTML = '<span style="color:var(--green,#3fb950)">&#9679;</span> Autosaved ' + _esc(_hhmm(at));
-        }
-        document.addEventListener('wts:autosaved', function (e) {
-            _showAutosave(e && e.detail && e.detail.at);
-        });
-        document.addEventListener('wts:projectfile', _showFile);
-        if (G.WTS_lastAutosave && G.WTS_lastAutosave.at) _showAutosave(G.WTS_lastAutosave.at);
-        _showFile();
+        if (HD) HD.saveState();
 
         function _errMsg(e) { return (e && e.message) ? e.message : String(e); }
         function _loadedMsg(res, name) {
@@ -1561,10 +1536,9 @@
         function _afterSave(r) {
             if (!r || r.cancelled) return;
             _setStatus(r.method === 'download' ? 'Downloaded ' + r.filename :
-                       r.method === 'override' ? 'Saved ' + r.filename : 'Saved.', 'ok');
-            _showFile();
+                       r.method === 'override' ? 'Saved ' + r.filename : 'Saved.', 'ok', 'save');
         }
-        function _saveErr(e) { _setStatus('Save failed: ' + _errMsg(e), 'err'); }
+        function _saveErr(e) { _setStatus('Save failed: ' + _errMsg(e), 'err', 'save'); }
         if (btnSave) btnSave.addEventListener('click', function () {
             try { saveCurrent().then(_afterSave, _saveErr); } catch (e) { _saveErr(e); }
         });

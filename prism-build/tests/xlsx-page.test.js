@@ -1,7 +1,7 @@
 // Release 5.1 lane 5.1/L1 — the Workbook export on every page, the job workbook and the PRiSM Tab-7 workbook (docs/V5X-PLAN.md §5.1-1 U1 / U2,
 // §5.1-4 "Exports"; host patch v51-xlsx applied in memory; byte-exact Blobs).
 //
-//   XP1 the export bar carries the Workbook button right after JSON (exportPageXLSX); a click on a calculator page downloads an .xlsx whose
+//   XP1 the panel beside PDF carries the Workbook button as its first row (exportPageXLSX; 6.3); a click on a calculator page downloads an .xlsx whose
 //       first part is [Content_Types].xml, named like the CSV / JSON files
 //   XP2 aga3 / oilgas / gasdeliv / casing / wellperf: the Inputs / Results sheets hold exactly WTS_pageResults() (section, item, value as shown,
 //       number, unit), the tables become T sheets
@@ -46,13 +46,13 @@ function expectRows(list) {
 
 module.exports = [
   {
-    name: 'XP1 Workbook button after JSON; a click downloads an .xlsx',
+    name: 'XP1 Workbook is the first row beside PDF; a click downloads an .xlsx',
     wp: WP, opts: OPTS,
     async run(app, assert) {
       const bar = app.el('exportBtns'), btns = [...bar.querySelectorAll('button')];
       const i = btns.findIndex((b) => /exportPageXLSX\(\)/.test(b.getAttribute('onclick') || ''));
       assert.ok(i !== -1, 'Workbook button');
-      assert.ok(/exportPageJSON\(\)/.test(btns[i - 1].getAttribute('onclick')), 'right after JSON');
+      assert.strictEqual(btns[i], app.find('#pgExportPanel [data-role=common] .wts-row'), 'first row of the panel beside PDF (6.3)');
       assert.ok(/Workbook/.test(btns[i].textContent) && /\.xlsx workbook/.test(btns[i].getAttribute('title')), 'label / title');
       assert.strictEqual(typeof app.win.exportPageXLSX, 'function');
       show(app, 'oilgas');

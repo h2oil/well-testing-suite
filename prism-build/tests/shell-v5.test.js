@@ -120,7 +120,7 @@ module.exports = [
       assert.strictEqual(st.next.route, 'prism');
       assert.strictEqual(w.PRiSM_pvt.q, 900, 'only the user change itself (no input written by the shell)');
       app.hook.nav('prism'); app.flush(3);
-      assert.ok(app.el('pgStaleChip') && /Inputs changed: Well & Test inputs/.test(app.el('pgStaleChip').textContent), 'chip on the page');
+      assert.ok(app.el('pgStaleChip') && app.el('pgStaleChip').textContent === '⚠ Inputs changed' && /Inputs changed: Well & Test inputs/.test(app.el('pgStaleChip').title), 'chip on the page, the reason in its tooltip (6.3)');
       w.PRiSM_setLastFit(fit);
       assert.notStrictEqual(S.status('prism').state, 'stale', 'a new fit clears it');
       app.hook.nav('aga3'); app.flush(5); w.calcAGA3(); w.WTS_snapshotNow();
@@ -153,11 +153,11 @@ module.exports = [
     },
   },
   {
-    name: 'SH7 phone header Tools panel (crosscut-48-06): aria-controls names the three rows; Escape closes it and returns focus to the button',
+    name: 'SH7 narrow header (crosscut-48-06; 6.3): aria-controls names the panel; Escape closes it and returns focus to the button',
     wp: WP, opts: OPTS,
     run(app, assert) {
       const b = app.el('pgMoreBtn');
-      assert.strictEqual(b.getAttribute('aria-controls'), 'wts_project_toolbar_host wts_unit_toggle_host exportBtns');
+      assert.strictEqual(b.getAttribute('aria-controls'), 'pgRest'); ['wts_project_toolbar_host', 'wts_unit_toggle_host', 'exportBtns'].forEach((i) => assert.ok(app.el('pgRest').contains(app.el(i)), i + ' in the panel'));
       app.click('pgMoreBtn');
       assert.strictEqual(b.getAttribute('aria-expanded'), 'true');
       kd(app, null, { key: 'Escape' });

@@ -189,7 +189,7 @@ module.exports = [
       L.controllerchange();
       assert.strictEqual(reloads, 1, 'only once');
       // page-update notice from the worker (no waiting worker needed)
-      app.el('wts_sw_bar').remove();
+      app.win.WTS_ui.note('wts_sw_bar');   // 6.3: the bar stands in the reminder line; taken away through it
       L.message({ data: { type: 'WTS_SW_UPDATE' } });
       assert.ok(app.el('wts_sw_bar'), 'page update → bar');
       app.click('wts_sw_later');

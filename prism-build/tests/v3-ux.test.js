@@ -436,7 +436,7 @@ module.exports = [
         assert.ok(notes, k + ': Notes box');
         assert.strictEqual(app.el('exportBtns').style.display, 'flex', k + ': export bar shown');
         const btns = Array.from(app.el('exportBtns').querySelectorAll('button')).map((b) => text(b));
-        ['Copy results', 'PDF', 'PNG', 'CSV', 'JSON'].forEach((w) => assert.ok(btns.some((b) => b.indexOf(w) !== -1), k + ': ' + w + ' button'));
+        ['Copy results', 'PDF', 'Charts.png', 'CSV', 'JSON'].forEach((w) => assert.ok(btns.some((b) => b.indexOf(w) !== -1), k + ': ' + w + ' button'));
         Array.from(body.querySelectorAll('div')).forEach((d) => {
           if (d.querySelector('div')) return;
           const s = text(d).charAt(0);

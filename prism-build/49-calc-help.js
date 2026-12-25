@@ -61,8 +61,11 @@
       try { out = f.build() || {}; } catch (e) { H.loadErrors.push((f.group || 'factory ' + i) + ': build() threw: ' + e.message); return; }
       var g = out.guides || {};
       Object.keys(g).forEach(r => {
-        if (C.guides[r]) { H.loadErrors.push('duplicate guide "' + r + '" (' + C.guides[r]._group + ', ' + f.group + ')'); return; }
         if (!g[r] || typeof g[r] !== 'object') { H.loadErrors.push(f.group + ': guide "' + r + '" is not an object'); return; }
+        // 6.3 (docs/UI-PLAN.md 6.1): a guide by topics takes the place of the old guide of its page, whichever file comes first; two of one kind are refused
+        var have = C.guides[r], oldT = !!(have && have.topics), newT = !!g[r].topics;
+        if (have && oldT === newT) { H.loadErrors.push('duplicate guide "' + r + '" (' + have._group + ', ' + f.group + ')'); return; }
+        if (have && oldT) return;
         try { Object.defineProperty(g[r], '_group', { value: f.group, enumerable: false, configurable: true }); } catch (e) { /* frozen */ }
         C.guides[r] = g[r];
       });

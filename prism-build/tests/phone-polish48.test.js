@@ -29,12 +29,12 @@ function textBoxes(cv) {
 
 module.exports = [
   {
-    name: 'P1 phone header: Tools button toggles the File / Units / Export rows, navigation closes them', wp: WP,
+    name: 'P1 narrow header (6.3): ⋯ opens one panel with well, save, units, exports, report, search and settings; navigation closes it', wp: WP,
     run(app, assert) {
-      const b = app.el('pgMoreBtn'), h = b && b.parentNode;
-      assert.ok(b && h && /\bpage-header\b/.test(h.className), 'Tools button inside .page-header');
-      // labelled Tools, not More: the help sends phone users to the simulator toolbar's More menu
-      assert.ok(/Tools/.test(b.textContent) && !/More/.test(b.textContent), 'button text: ' + b.textContent);
+      const b = app.el('pgMoreBtn'), h = app.find('.page-header');
+      assert.ok(b && h.contains(b) && b.nextElementSibling.id === 'pgRest', '⋯ in the header, its panel right behind it');
+      assert.ok(/Save, units, PDF/.test(b.getAttribute('aria-label')), 'named in words');
+      ['pgWellBtn', 'wts_project_toolbar_host', 'wts_unit_toggle_host', 'exportBtns', 'wts_quick_report_host', 'wtsPalBtn', 'wtsSetBtn'].forEach((id) => assert.ok(app.el('pgRest').contains(app.el(id)), id + ' in the panel'));
       assert.strictEqual(b.getAttribute('aria-expanded'), 'false');
       app.click(b);
       assert.ok(h.classList.contains('ph-more'), 'opened');
@@ -45,14 +45,11 @@ module.exports = [
       app.hook.nav('aga3');
       assert.ok(!h.classList.contains('ph-more'), 'navigation closes it');
       assert.strictEqual(b.getAttribute('aria-expanded'), 'false');
-      // the stylesheet: hidden above 600 px; below, the three hosts hide unless .ph-more
+      // the stylesheet: ⋯ only on a narrow page column (data-w m or s), the rest hidden there unless .ph-more
       const css = Array.from(app.document.querySelectorAll('style')).map((s) => s.textContent).join('\n');
-      assert.ok(/\.pg-more \{ display: none; \}/.test(css), 'hidden by default');
-      const m = /@media \(max-width: 600px\) \{\s*\.page-header \{ padding: 8px[\s\S]*?\n {8}\}/.exec(css);
-      assert.ok(m, 'phone header media block');
-      ['#wts_project_toolbar_host', '#wts_unit_toggle_host', '#exportBtns'].forEach((id) =>
-        assert.ok(m[0].indexOf('.page-header:not(.ph-more) ' + id) >= 0, id + ' collapsed on phones'));
-      assert.ok(/\.pg-more \{ display: inline-flex;/.test(m[0]), 'shown on phones');
+      assert.ok(/\.page-header \.pg-more\{display:none/.test(css), 'hidden by default');
+      assert.ok(/\.main\[data-w=m\] \.pg-rest2,\.main\[data-w=s\] \.pg-rest\{display:none\}/.test(css), 'the rest is folded on a narrow page');
+      assert.ok(/\.main\[data-w=m\] \.page-header \.pg-more,\.main\[data-w=s\] \.page-header \.pg-more\{display:inline-flex/.test(css), '⋯ is shown there');
     },
   },
   {

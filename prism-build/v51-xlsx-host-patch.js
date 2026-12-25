@@ -18,11 +18,11 @@ const DEFAULT_HTML = path.join(__dirname, '..', 'well-testing-app.html');
 
 const M = (id) => '/* v51-xlsx-host-patch:' + id + ' */';
 const EDITS = [
-  // X1 — the Workbook button after the JSON button of the export bar
+  // X1 — Workbook, the first row of the panel beside PDF (6.3; before that a button after JSON)
   { id: 'X1', marker: '<!-- v51-xlsx-host-patch:X1 -->', steps: [{
-    find: '<button class="btn-export" onclick="exportPageJSON()" title="Export inputs and results as JSON">{ } JSON</button>',
-    replace: '<button class="btn-export" onclick="exportPageJSON()" title="Export inputs and results as JSON">{ } JSON</button>\n' +
-      '              <!-- v51-xlsx-host-patch:X1 --><button class="btn-export" onclick="exportPageXLSX()" title="Export inputs, results and charts as an .xlsx workbook">&#128202; Workbook</button>',
+    find: '<button type="button" class="wts-row" onclick="exportPagePNG()" title="Export charts as PNG">',
+    replace: '<!-- v51-xlsx-host-patch:X1 --><button type="button" class="wts-row" onclick="exportPageXLSX()" title="Export inputs, results and charts as an .xlsx workbook"><span>Workbook</span><small>.xlsx</small></button>\n' +
+      '              <button type="button" class="wts-row" onclick="exportPagePNG()" title="Export charts as PNG">',
   }] },
   // X2 — WTS_resNumUnit, WTS_reportModel {page, job, stored, save}, window.exportPageXLSX, the series copy of a chart item and the OD51-1
   //      result-table writer (function declarations: hoisted in the host scope, used by X4 / X6)
@@ -52,6 +52,7 @@ const EDITS = [
       '    save(r) { return saveBlobWithDialog(new Blob([r.bytes], { type: __V51_XLSX_MIME }), r.filename || \'workbook.xlsx\', [{ description: \'Workbook\', accept: { [__V51_XLSX_MIME]: [\'.xlsx\'] } }]); }\n' +
       '};\n' +
       'window.exportPageXLSX = async function() {\n' +
+      '    __settle();\n' +
       '    const body = $(\'pgBody\');\n' +
       '    if(!body) { alert(\'No page content to export\'); return false; }\n' +
       '    const X = window.WTS_xlsx;\n' +

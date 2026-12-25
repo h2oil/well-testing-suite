@@ -67,7 +67,7 @@
   }
   function slide(list) {                              // a list longer than its box: ‹ › slide it by one box, out of the Tab order
     if (!list.querySelector('.wts-tabs-n')) [['is-prev', '‹', -1], ['', '›', 1]].forEach(function (x) {
-      var b = mk('button', 'wts-tabs-n ' + x[0], x[1]); b.type = 'button'; b.tabIndex = -1; b.setAttribute('aria-hidden', 'true'); b.setAttribute('data-rp-nosnap', '');
+      var b = mk('button', 'wts-tabs-n ' + x[0], x[1]); b.type = 'button'; b.tabIndex = -1; b.setAttribute('aria-hidden', 'true'); b.setAttribute('aria-label', x[2] < 0 ? 'Show the tabs before' : 'Show the next tabs'); b.setAttribute('data-rp-nosnap', '');
       b.addEventListener('click', function (e) { e.stopPropagation(); list.scrollLeft += x[2] * (list.clientWidth - 70); }); if (x[2] < 0) list.insertBefore(b, list.firstChild); else list.appendChild(b); });
     function see() { var r = list.scrollWidth - list.clientWidth; list.classList.toggle('has-prev', r > 4 && list.scrollLeft > 4); list.classList.toggle('has-next', r > 4 && r - list.scrollLeft > 4); }
     if (!list.__slide) { list.__slide = see; list.addEventListener('scroll', see, { passive: true }); } see();
@@ -132,18 +132,21 @@
   // ── menus: one open at a time in the whole app ───────────────────────
   var MENUS = [];
   function closeMenus(but) { MENUS.forEach(function (m) { if (m !== but) m.close(); }); }
+  function back(btn) { var b = btn.getClientRects().length || !$('pgMoreBtn') || !$('pgMoreBtn').getClientRects().length ? btn : $('pgMoreBtn'); b.focus({ preventScroll: true }); }      // the button is not on the screen in the narrow header: the focus goes to its ⋯
   function MENU(btn, panel, o) {
     o = o || {}; var M = { btn: btn, panel: panel };
     function isOpen() { return o.isOpen ? o.isOpen() : !panel.hidden; }
     function show(on) { if (o.show) o.show(on); else panel.hidden = !on; btn.setAttribute('aria-expanded', on ? 'true' : 'false'); }
-    btn.setAttribute('aria-haspopup', o.group ? 'dialog' : 'menu'); btn.setAttribute('aria-expanded', 'false'); if (!o.show) panel.hidden = true; if (!o.group) panel.setAttribute('role', 'menu'); btn.parentNode.__menu = M; M.isOpen = isOpen; M.rows = o.rows;
+    btn.setAttribute('aria-haspopup', o.group ? 'dialog' : 'menu'); btn.setAttribute('aria-expanded', 'false'); if (!o.show) panel.hidden = true; if (!o.group) panel.setAttribute('role', 'menu'); if (btn.parentNode) btn.parentNode.__menu = M; M.isOpen = isOpen; M.rows = o.rows;
     function items() { return [].filter.call(panel.querySelectorAll('button:not(:disabled),select,input,a[href]'), function (x) { return x.getClientRects().length; }); }
-    M.close = function () { if (!isOpen()) return; var inside = panel.contains(D.activeElement); show(false); if (inside) btn.focus({ preventScroll: true }); if (o.onClose) o.onClose(); };
+    M.close = function () { if (!isOpen()) return; var inside = panel.contains(D.activeElement); show(false); if (inside) back(btn); if (o.onClose) o.onClose(); };
     M.open = function (kb) { closeMenus(M); if (o.rows || btn.classList.contains('wts-more')) ROWS(panel, moreRows(btn).concat(o.rows ? o.rows() : []), M); show(true); if (o.onOpen) o.onOpen(); if (kb) { var f = items()[0]; if (f) f.focus(); } };
     btn.addEventListener('click', function (e) { e.stopPropagation(); if (isOpen()) M.close(); else M.open(e.detail === 0); });
     btn.addEventListener('keydown', function (e) { if (e.key === 'ArrowDown' && !isOpen()) { e.preventDefault(); M.open(true); } });
+    if (o.pick) panel.addEventListener('click', function (e) { var r = e.target && e.target.closest ? e.target.closest(o.pick) : null; if (r && !r.hasAttribute('data-stay') && r.getAttribute('aria-disabled') !== 'true') M.close(); }, true);      // rows that stand in the page: the menu goes first, then the row does its work
     panel.addEventListener('keydown', function (e) {
-      if (e.key === 'Escape') { e.preventDefault(); e.stopPropagation(); M.close(); btn.focus(); return; }
+      if (e.defaultPrevented || !isOpen()) return;      // a panel that lies open inside the narrow header: that one answers
+      if (e.key === 'Escape') { e.preventDefault(); e.stopPropagation(); M.close(); back(btn); return; }
       if (e.key === 'Tab') { if (!o.group) { M.close(); return; } var a = items(), k0 = a.indexOf(D.activeElement); if (k0 === (e.shiftKey ? 0 : a.length - 1)) M.close(); return; }      // out of the panel: it closes, the focus goes on from the button
       if (!/^Arrow(Up|Down)$|^Home$|^End$/.test(e.key) || /^(SELECT|INPUT)$/.test(e.target.tagName)) return;
       var it = items(), k = it.indexOf(D.activeElement); e.preventDefault();
@@ -156,7 +159,7 @@
     rows.forEach(function (r) {
       if (!r) return; if (r.sep) { if (panel.lastChild && panel.lastChild.tagName !== 'HR') panel.appendChild(mk('hr', 'wts-sep')); return; } if (r.head) { var h = mk('div', 'wts-h'); h.textContent = r.head; panel.appendChild(h); return; }
       var b = mk('button', 'wts-row', '<span></span><small></small>'); b.type = 'button'; b.setAttribute('role', r.checked == null ? 'menuitem' : 'menuitemcheckbox'); if (r.checked != null) b.setAttribute('aria-checked', r.checked ? 'true' : 'false');
-      if (r.id) b.setAttribute('data-act', r.id); if (r.view) b.setAttribute('data-rp-nosnap', ''); b.firstChild.textContent = (r.checked ? '✓ ' : '') + r.label; b.lastChild.textContent = r.why || r.hint || ''; if (r.title) b.title = r.title; if (r.why) b.setAttribute('aria-disabled', 'true');      // greyed, but the arrows reach it and the reason stands in the row
+      if (r.id) b.setAttribute('data-act', r.id); if (r.view) b.setAttribute('data-rp-nosnap', ''); if (r.stay) b.setAttribute('data-stay', ''); b.firstChild.textContent = (r.checked ? '✓ ' : '') + r.label; b.lastChild.textContent = r.why || r.hint || ''; if (r.title) b.title = r.title; if (r.why) b.setAttribute('aria-disabled', 'true');      // greyed, but the arrows reach it and the reason stands in the row
       b.addEventListener('click', function (e) { if (r.why) { e.stopPropagation(); return; } if (!r.stay) { M.close(); if (r.run) r.run(b); return; } var n = [].indexOf.call(panel.children, b); if (r.run) r.run(b); M.open(false); if (panel.children[n] && panel.children[n].focus) panel.children[n].focus(); }); panel.appendChild(b);
     });
   }
@@ -498,6 +501,31 @@
       var p = D.querySelector('#exportBtns [data-pdf]'); if (p) { var f = H.rows(r, 'first')[0]; p.title = f && /pdf/i.test(f.label) ? f.label : 'Report as PDF'; }
       H.saveState();
     };
+    // The menus of the header. Their markup stands in the page (PDF, units, ⋯) or comes from its module (Save, well, Quick Report).
+    function groups(panel, r, list) {                  // the module's rows, asked again at every opening: {role: which}
+      Object.keys(list).forEach(function (k) { var g = panel.querySelector('[data-role="' + k + '"]'); if (!g) return; var l = H.rows(r, list[k]); ROWS(g, l.length ? (k === 'export' ? [{ sep: true }] : []).concat(l[0].head ? l : k === 'file' ? [{ head: pageName(r) }].concat(l) : l, k === 'export' ? [] : [{ sep: true }]) : [], { close: closeMenus, open: function () { groups(panel, r, list); } }); g.hidden = !l.length; });
+      var c = panel.querySelector('[data-role="common"]'); if (c) c.hidden = H.only(r);
+    }
+    function pageName(r) { return typeof __hubLabel === 'function' ? __hubLabel(r) : r; }
+    H.fill = function () { var r = route(), p = $('pgExportPanel'), f = D.querySelector('[data-wts-project-toolbar] .wts-file-p'); if (p) groups(p, r, { first: 'first', export: 'export' }); if (f) groups(f, r, { file: 'file' }); H.saveState(); };
+    H._init = function () {
+      var ub = $('pgUnitsBtn'), eb = $('pgExportBtn'), mb = $('pgMoreBtn'), rest = $('pgRest'), ph = D.querySelector('.page-header'), wb = $('pgWellBtn'), q = $('pgHelpBtn'), PICK = '.wts-row,.wts-b--l,.v5-hdr-btn,[data-wts-qr-tpl]';
+      if (ub && $('pgUnitsPanel')) MENU(ub, $('pgUnitsPanel'), { group: true });
+      if (eb && $('pgExportPanel')) MENU(eb, $('pgExportPanel'), { pick: '.wts-row', onOpen: H.fill });
+      if (mb && rest && ph) { MENU(mb, rest, { group: true, isOpen: function () { return ph.classList.contains('ph-more'); }, show: function (on) { ph.classList.toggle('ph-more', on); }, onOpen: H.fill, pick: PICK.split(',').map(function (s) { return s + ':not([data-act=save])'; }).join(',') }); }
+      if (wb) wb.addEventListener('click', function (e) { e.stopPropagation(); var b = $('wts_well_menu_btn'); if (b) b.click(); });
+      if (q && q.parentNode) {                         // a low window has no line for the hub tabs: they are a ▾ behind the title
+        var m = mk('span', 'wts-m pg-hub-m', '<button type="button" class="wts-b pg-hub" aria-label="Other pages of this group" title="Other pages of this group"><span aria-hidden="true">▾</span></button><div class="wts-p wts-p--l"></div>'); q.parentNode.insertBefore(m, q);
+        MENU(m.firstChild, m.lastChild, { rows: function () { return [].map.call(D.querySelectorAll('#hubTabs .hub-tab'), function (t) { return { label: t.textContent, checked: t.classList.contains('active'), run: function () { t.click(); } }; }); } });
+      }
+    };
+    // the word in the button: "Saved" for 4 s, "Not saved" until the next action; the reason stands in the reminder line
+    var failed = null, sT = 0;
+    function word(t) { var b = saveBtn(), s = b && b.querySelector('[data-role="savetxt"]'); if (!s) return; s.textContent = t; b.classList.toggle('is-err', !!failed); }
+    function saveBtn() { return HAS ? D.querySelector('[data-wts-project-toolbar] [data-act="save"]') : null; }
+    H.saved = function () { H.failed(null); word('Saved'); if (sT) clearTimeout(sT); sT = setTimeout(function () { sT = 0; if (!failed) word('Save'); }, 4000); };
+    H.failed = function (why) { if (!why && !failed) return; failed = why || null; word(failed ? 'Not saved' : 'Save'); NOTE(failed ? { id: 'wtsNotSaved', text: failed, bad: true, first: true, keep: true } : 'wtsNotSaved'); H.saveState(); };
+
     // every command of the header; the search box lists exactly these (its present ids stay)
     function press(q) { var b = D.querySelector(q); if (b) b.click(); return !!b; }
     function file(a) { return function () { return press('[data-wts-project-toolbar] [data-act="' + a + '"]'); }; }
@@ -554,7 +582,7 @@
     }
     H.wrote = function (k) {                           // 'wts:ls-write'
       var i = I(); if (!i || !k || !i.isProjectKey(k) || NOT.test(k)) return; load(); k = name(k); pend[k] = pend[k] || touched; if (touched) FS.last = new Date().toISOString();
-      if (!D.querySelector('[data-wts-project-toolbar] .wts-dot')) return;      // no mark on the page: looked at when somebody asks
+      if (!FS.sums || !D.querySelector('[data-wts-project-toolbar] .wts-dot')) return;      // no project file to compare with, or no mark on the page: looked at when somebody asks
       if (timer) clearTimeout(timer); timer = setTimeout(function () { timer = 0; H.saveState(); }, 1000);
     };
     H.file = function (d) {                            // 'wts:projectfile': {name} after a save or an open, null after New
@@ -569,7 +597,7 @@
       try { var a = W && W.active && W.active(), id = a && (a.id || a); w = a && a.name || (W.list().filter(function (x) { return x.id === id; })[0] || {}).name || ''; } catch (e) { w = ''; }
       var text = (w ? w + ' · ' : '') + (form === 'browser' ? 'No project file yet. Kept in this browser' + (FS.last ? ', last change ' + clock(FS.last) : '') : form === 'equal' ? 'Equal to ' + FS.name + ', saved ' + clock(FS.at) : 'Changed since ' + FS.name + ' of ' + clock(FS.at));
       var b = HAS && D.querySelector('[data-wts-project-toolbar] [data-act="save"]'), dot = b && b.querySelector('.wts-dot');
-      if (dot) { dot.className = 'wts-dot' + (form === 'equal' ? ' is-file' : form === 'changed' ? ' is-changed' : ''); b.setAttribute('aria-label', 'Save, ' + (form === 'browser' ? 'no project file yet' : form === 'equal' ? 'equal to the project file' : 'changed since the last project file')); var l = D.querySelector('[data-wts-project-toolbar] .wts-status-l'); if (l) l.textContent = text; }
+      if (dot) { dot.className = 'wts-dot' + (form === 'equal' ? ' is-file' : form === 'changed' ? ' is-changed' : ''); b.setAttribute('aria-label', (failed ? 'Not saved. ' : '') + 'Save, ' + (form === 'browser' ? 'no project file yet' : form === 'equal' ? 'equal to the project file' : 'changed since the last project file')); var l = D.querySelector('[data-wts-project-toolbar] .wts-status-l'); if (l) l.textContent = text; }
       return { form: form, name: FS.name, text: text, changed: Object.keys(FS.changed) };
     };
     return H;
@@ -583,7 +611,7 @@
       if (SIDE.state().pop && !t.closest('#sidebar') && !t.closest('#navOpenBtn')) SIDE.pop(false);
     }, true);
     D.addEventListener('keydown', function (e) {
-      if (e.key !== 'Escape') return; var m = MENUS.filter(function (x) { return x.isOpen(); })[0]; if (m) { e.preventDefault(); e.stopPropagation(); m.close(); m.btn.focus(); return; }
+      if (e.key !== 'Escape') return; var m = MENUS.filter(function (x) { return x.isOpen(); })[0]; if (m) { e.preventDefault(); e.stopPropagation(); m.close(); back(m.btn); return; }
       if (SIDE.state().pop) { SIDE.pop(false); $('navOpenBtn').focus(); }
     }, true);
     D.addEventListener('focusin', function (e) {
@@ -602,7 +630,7 @@
     if (G.addEventListener) G.addEventListener('resize', function () { SIDE._turn(); LAYOUT(); });
   }
   function person(e) { return !!(e.isTrusted || (e.detail && e.detail.user)) && !!(e.target && e.target.closest && !e.target.closest('[data-rp-nosnap],#sidebar')); }
-  function start() { SIDE._init(); var m = MAIN(); if (m && m.nodeType === 1 && G.ResizeObserver) new G.ResizeObserver(LAYOUT).observe(m); LAYOUT(); }
+  function start() { HEADER._init(); SIDE._init(); var m = MAIN(); if (m && m.nodeType === 1 && G.ResizeObserver) new G.ResizeObserver(LAYOUT).observe(m); LAYOUT(); }
 
   G.WTS_panes = PANES; G.WTS_sidebar = SIDE; G.WTS_header = HEADER; G.WTS_takeFrom = TAKEFROM;
   G.WTS_ui = { strip: STRIP, committed: committed, settle: settle, refuse: REFUSE, answers: ANSWERS, stale: STALE, staleWhy: staleWhy, menu: MENU, rows: ROWS, closeMenus: closeMenus, more: moreRows, seg: SEG, bar: BAR, text: TEXT, fold: FOLD, room: room, refit: REFIT, layout: LAYOUT, note: NOTE, done: DONE, clear: CLEAR, say: SAY, take: TAKE, slide: slide, num: num,
@@ -2872,7 +2900,8 @@
         });
     }
 
-    function saveAs() { return _whenLoaded(_saveAs); }
+    function _settle() { try { if (G.WTS_ui && G.WTS_ui.settle) G.WTS_ui.settle(); } catch (e) { /* the kit is optional */ } }   // 6.3: an entry that is still open counts as finished
+    function saveAs() { _settle(); return _whenLoaded(_saveAs); }
     function _saveAs() {
         var res;
         try { res = _saveSync(null); } catch (e) { return G.Promise.reject(e); }
@@ -2895,7 +2924,7 @@
         return _downloadAs(res, true);
     }
 
-    function saveCurrent() { return _whenLoaded(_saveCurrent); }
+    function saveCurrent() { _settle(); return _whenLoaded(_saveCurrent); }
     function _saveCurrent() {
         // First Save with a dialog-capable browser = Save As (must run in the click's activation)
         if (!_current.handle && _hasSavePicker()) return saveAs();
@@ -2919,6 +2948,7 @@
     // path it resolves { deferred: true } and the input's change handler
     // does the load.
     function open(fileInput) {
+        _settle();
         function viaInput() {
             if (!fileInput || typeof fileInput.click !== 'function') {
                 return G.Promise.reject(new Error('no file picker available'));
@@ -3154,6 +3184,7 @@
     // localStorage (preferences / libraries / "prepared by" are kept)
     // ───────────────────────────────────────────────────────────────
     function newProject() {
+        _settle();
         try { if (G.WTS_pageAutosave && G.WTS_pageAutosave.cancel) G.WTS_pageAutosave.cancel(); } catch (e) {}
         var cleared = [];
         for (var k in MODULES) {
@@ -3243,17 +3274,14 @@
         var box = wrap.querySelector('[data-role="items"]');
         if (!_toolbarItems.length) { if (box && box.parentNode) box.parentNode.removeChild(box); return; }
         if (!box) {
-            box = document.createElement('span');
+            box = document.createElement('div');
             box.setAttribute('data-role', 'items');
-            box.style.cssText = 'display:inline-flex;align-items:center;gap:6px;flex-wrap:wrap';
+            box.className = 'wts-g';
             var after = wrap.querySelector('[data-act="saveas"]');
-            if (after && after.parentNode === wrap) wrap.insertBefore(box, after.nextSibling); else wrap.appendChild(box);
+            if (after && after.parentNode) after.parentNode.insertBefore(box, after.nextSibling); else wrap.appendChild(box);
         }
-        var btnStyle =
-            'padding:4px 10px;background:var(--bg4,#21262d);border:1px solid var(--border,#30363d);' +
-            'border-radius:4px;color:var(--text,#e6edf3);font-size:12px;cursor:pointer;line-height:1.4;' +
-            'font-family:inherit';
         box.innerHTML = '';
+        var n = 0;
         _toolbarItems.forEach(function (it) {
             var show = true;
             if (it.when) { try { show = it.when() !== false; } catch (e) { show = false; } }
@@ -3261,9 +3289,10 @@
             var b = document.createElement('button');
             b.type = 'button';
             b.setAttribute('data-item', it.id);
-            b.style.cssText = btnStyle;
-            b.textContent = it.label;
+            b.className = 'wts-row';
+            b.textContent = /[a-z]/i.test(it.label) || !it.title ? it.label : it.title;   // a row needs words: a symbol alone gives way to its title
             if (it.title) b.title = it.title;
+            if (!n++) { var hr = document.createElement('hr'); hr.className = 'wts-sep'; box.appendChild(hr); }
             b.addEventListener('click', function (ev) {
                 try { it.run(ev, b); } catch (e) { _warn('[WTS_project] toolbar item ' + it.id + ' failed', e); }
             });
@@ -3281,45 +3310,32 @@
 
         var wrap = document.createElement('div');
         wrap.setAttribute('data-wts-project-toolbar', '1');
-        wrap.style.cssText =
-            'display:flex;align-items:center;gap:6px;padding:4px 8px;background:var(--bg2,#161b22);' +
-            'border:1px solid var(--border,#30363d);border-radius:6px;font-size:12px;' +
-            'color:var(--text2,#8b949e);flex-wrap:wrap';
-
-        var btnStyle =
-            'padding:4px 10px;background:var(--bg4,#21262d);border:1px solid var(--border,#30363d);' +
-            'border-radius:4px;color:var(--text,#e6edf3);font-size:12px;cursor:pointer;line-height:1.4;' +
-            'font-family:inherit';
-        var labelStyle = 'color:var(--text2,#8b949e);margin-right:2px;font-weight:600';
+        wrap.className = 'wts-m wts-file';   // 6.3: one press saves, the rest stands under the arrow (docs/UI-PLAN.md 3.2); looks: UI63 block of the page
 
         wrap.innerHTML =
-            '<span style="' + labelStyle + '">File:</span>' +
-            '<button type="button" data-act="new"  style="' + btnStyle + '" title="Start a new project (clears all calculator inputs)">New</button>' +
-            '<button type="button" data-act="open" style="' + btnStyle + '" title="Open a .h2oilproj project file">Open…</button>' +
-            '<button type="button" data-act="save" style="' + btnStyle + '" title="Save the project (all inputs on every page)">Save</button>' +
-            '<button type="button" data-act="saveas" style="' + btnStyle + '" title="Save the project to a new file">Save As…</button>' +
-            '<span data-role="status" style="display:inline-flex;align-items:center;gap:8px;margin-left:4px;' +
-                'font-size:11px;white-space:nowrap">' +
-              '<span data-role="msg"></span>' +
-              '<span data-role="file" style="color:var(--text2,#8b949e);max-width:180px;overflow:hidden;' +
-                  'text-overflow:ellipsis;display:none" title="Current project file"></span>' +
-              '<span data-role="autosave" style="color:var(--text3,#6e7681)" ' +
-                  'title="Every input on every page is saved in this browser automatically">' +
-                  '<span style="color:var(--green,#3fb950)">&#9679;</span> Autosave on</span>' +
-            '</span>' +
-            '<input type="file" data-role="picker" accept=".h2oilproj,.json,application/json" ' +
-            'style="display:none">';
+            '<button type="button" class="wts-b wts-b--l" data-act="save" title="Save the project (all inputs on every page)"><span class="wts-dot" aria-hidden="true"></span><span data-role="savetxt">Save</span></button>' +
+            '<button type="button" class="wts-b wts-b--r" data-role="filebtn" title="New, open, save as" aria-label="Project file: new, open, save as">&#9662;</button>' +
+            '<div class="wts-p wts-file-p" hidden>' +
+              '<div class="wts-status-l" title="Every input on every page is saved in this browser by itself"></div>' +
+              '<div class="wts-status-m" data-role="msg"></div>' +
+              '<div class="wts-g" data-role="file" hidden></div>' +
+              '<button type="button" class="wts-row" data-act="new" title="Start a new project (clears all calculator inputs)">New project</button>' +
+              '<button type="button" class="wts-row" data-act="open" title="Open a .h2oilproj project file">Open…</button>' +
+              '<button type="button" class="wts-row" data-act="saveas" title="Save the project to a new file">Save as…</button>' +
+            '</div>' +
+            '<input type="file" data-role="picker" accept=".h2oilproj,.json,application/json" hidden>';
 
         try { container.appendChild(wrap); } catch (e) { return; }
         _toolbars.push(wrap);
         _renderToolbarItems(wrap);
 
+        var HD = G.WTS_header, UI = G.WTS_ui, fileBtn = wrap.querySelector('[data-role="filebtn"]'), panel = wrap.querySelector('.wts-file-p');
+        if (UI && UI.menu && HD) UI.menu(fileBtn, panel, { pick: '.wts-file-p>.wts-row,[data-role=file] .wts-row,[data-role=items] [role=menu] button', onOpen: HD.fill });
         var msgEl  = wrap.querySelector('[data-role="msg"]');
-        var fileEl = wrap.querySelector('[data-role="file"]');
-        var autoEl = wrap.querySelector('[data-role="autosave"]');
         var msgTimer = null;
 
-        function _setStatus(msg, kind) {
+        // what = 'save': the button itself says it (Saved, Not saved); everything else is told like any finished action, a failure in the reminder line
+        function _setStatus(msg, kind, what) {
             if (!msgEl) return;
             var color = (kind === 'err') ? 'var(--red,#f85149)' :
                         (kind === 'ok')  ? 'var(--green,#3fb950)' : 'var(--text2,#8b949e)';
@@ -3331,25 +3347,12 @@
                     if (msgEl.textContent === msg) msgEl.textContent = '';
                 }, 4000);
             }
+            if (!HD || !UI) return;
+            if (what === 'save') { if (kind === 'err') HD.failed(msg); else if (kind === 'ok') HD.saved(); return; }
+            UI.note(kind === 'err' ? { id: 'wtsFileErr', text: msg, bad: true, first: true } : 'wtsFileErr');
+            if (kind === 'ok') { HD.failed(null); UI.done(msg); }
         }
-        function _showFile() {
-            if (!fileEl) return;
-            var cf = currentFile();
-            fileEl.textContent = cf ? cf.name : '';
-            fileEl.title = cf ? ('Current project file: ' + cf.name +
-                (cf.hasHandle ? ' (Save writes to this file)' : '')) : '';
-            fileEl.style.display = cf ? '' : 'none';
-        }
-        function _showAutosave(at) {
-            if (!autoEl || !at) return;
-            autoEl.innerHTML = '<span style="color:var(--green,#3fb950)">&#9679;</span> Autosaved ' + _esc(_hhmm(at));
-        }
-        document.addEventListener('wts:autosaved', function (e) {
-            _showAutosave(e && e.detail && e.detail.at);
-        });
-        document.addEventListener('wts:projectfile', _showFile);
-        if (G.WTS_lastAutosave && G.WTS_lastAutosave.at) _showAutosave(G.WTS_lastAutosave.at);
-        _showFile();
+        if (HD) HD.saveState();
 
         function _errMsg(e) { return (e && e.message) ? e.message : String(e); }
         function _loadedMsg(res, name) {
@@ -3412,10 +3415,9 @@
         function _afterSave(r) {
             if (!r || r.cancelled) return;
             _setStatus(r.method === 'download' ? 'Downloaded ' + r.filename :
-                       r.method === 'override' ? 'Saved ' + r.filename : 'Saved.', 'ok');
-            _showFile();
+                       r.method === 'override' ? 'Saved ' + r.filename : 'Saved.', 'ok', 'save');
         }
-        function _saveErr(e) { _setStatus('Save failed: ' + _errMsg(e), 'err'); }
+        function _saveErr(e) { _setStatus('Save failed: ' + _errMsg(e), 'err', 'save'); }
         if (btnSave) btnSave.addEventListener('click', function () {
             try { saveCurrent().then(_afterSave, _saveErr); } catch (e) { _saveErr(e); }
         });
@@ -4205,7 +4207,7 @@
     }
     function _quotaMsg() {
         return 'Device storage is full, so the current well could not be parked. Nothing was changed. ' +
-               'Use File → Save to keep a copy, then delete a well or unused data.';
+               'Press Save to keep a copy, then delete a well or unused data.';
     }
     // Park the active well in its blob (quota-safe). Returns the capture or null.
     function _park(reg) {
@@ -4267,7 +4269,15 @@
         return { ok: ok !== false, meta: JSON.parse(JSON.stringify(next)) };
     }
 
+    // 6.3: an open entry is finished first; waiting cells of a running model are taken back and the new well says which
+    function _left() { try { return G.WTS_ui && G.WTS_ui.settle ? G.WTS_ui.settle(true) : null; } catch (e) { return null; } }
     function switchTo(id) {
+        if (String(id) === _readReg().active) return _switchTo(id);
+        var left = _left(), r = _switchTo(id);
+        if (left && r.ok) G.WTS_ui.done(left);
+        return r;
+    }
+    function _switchTo(id) {
         if (!_I()) return { ok: false, error: 'unavailable' };
         var reg = _readReg(), ls = _ls();
         id = String(id);
@@ -4307,6 +4317,7 @@
 
     function create(name, opts) {
         if (!_I()) return { ok: false, error: 'unavailable' };
+        _left();
         opts = opts || {};
         var reg = _readReg(), ls = _ls();
         if (_storeBusy()) return { ok: false, error: 'busy', message: _busyMsg() };
@@ -4772,21 +4783,19 @@
     // ───────────────────────────────────────────────────────────────
     // Header well switcher
     // ───────────────────────────────────────────────────────────────
-    var CSS = '.wts-mw{display:inline-flex;align-items:center;gap:4px;position:relative;padding:4px 6px;background:var(--bg2,#161b22);' +
-        'border:1px solid var(--border,#30363d);border-radius:6px;font-size:12px;color:var(--text2,#8b949e);max-width:100%}' +
-        '.wts-mw>label{font-weight:600}' +
-        '.wts-mw select,.wts-mw-menu select{max-width:min(160px,40vw);min-width:0;padding:3px 4px;background:var(--bg4,#21262d);color:var(--text,#e6edf3);' +
+    var CSS = '.wts-mw-menu select{max-width:min(160px,40vw);min-width:0;padding:3px 4px;background:var(--bg4,#21262d);color:var(--text,#e6edf3);' +
         'border:1px solid var(--border,#30363d);border-radius:4px;font-size:12px;font-family:inherit}' +
-        '.wts-mw button{padding:3px 8px;background:var(--bg4,#21262d);border:1px solid var(--border,#30363d);border-radius:4px;' +
-        'color:var(--text,#e6edf3);font-size:12px;cursor:pointer;font-family:inherit;line-height:1.4}' +
+        '.wts-mw-menu button{min-height:34px;padding:0 10px;background:none;border:0;border-radius:5px;' +
+        'color:var(--text,#e6edf3);font-size:13px;cursor:pointer;font-family:inherit;line-height:1.3}.wts-mw-menu button:focus-visible{background:var(--bg4,#21262d)}.wts-mw-menu button:disabled{opacity:.55;cursor:default}' +
+        '@media (hover:hover){.wts-mw-menu button:not(:disabled):hover{background:var(--bg4,#21262d)}}@media (pointer:coarse){.wts-mw-menu button{min-height:40px}.wts-mw-menu select{font-size:16px;height:36px}}' +
         '.wts-mw-menu{position:fixed;left:8px;top:8px;z-index:10040;width:min(280px,calc(100vw - 32px));max-height:calc(100vh - 16px);overflow:auto;box-sizing:border-box;' +
-        'background:var(--bg2,#161b22);border:1px solid var(--border,#30363d);border-radius:8px;padding:6px;display:flex;flex-direction:column;gap:4px;' +
-        'box-shadow:0 8px 24px rgba(1,4,9,.5)}' +
+        'background:var(--bg2,#161b22);border:1px solid var(--border,#30363d);border-radius:8px;padding:6px;display:flex;flex-direction:column;' +
+        'box-shadow:0 12px 32px rgba(0,0,0,.5)}' +
         '.wts-mw-menu[hidden]{display:none}.wts-mw-menu button{text-align:left;width:100%}' +
-        '.wts-mw-menu .wts-mw-sep{height:1px;background:var(--border,#30363d);margin:2px 0}' +
-        '.wts-mw-menu .wts-mw-row{display:flex;gap:4px;align-items:center;flex-wrap:wrap}.wts-mw-menu .wts-mw-row button{width:auto}' +
-        '.wts-mw-menu .wts-mw-h{font-size:11px;color:var(--text3,#6e7681);padding:2px 2px 0}' +
-        '.wts-mw-msg{font-size:11px;color:var(--text2,#8b949e);min-height:0}' +
+        '.wts-mw-menu .wts-mw-sep{height:1px;background:var(--border,#30363d);margin:5px 0;flex:none}' +
+        '.wts-mw-menu .wts-mw-row{display:flex;gap:4px;align-items:center;padding:4px 10px}.wts-mw-menu .wts-mw-row select{flex:1 1 0;max-width:none;height:32px;padding:0 6px;border-radius:6px}.wts-mw-menu .wts-mw-row button{width:auto;min-height:32px;border:1px solid var(--border,#30363d);border-radius:6px;background:var(--bg3,#1c2128)}' +
+        '.wts-mw-menu .wts-mw-h{font-size:11px;color:var(--text3,#6e7681);padding:4px 10px 0}' +
+        '.wts-mw-msg{font-size:11px;color:var(--text2,#8b949e);min-height:0;padding:0 10px}.wts-mw-msg:not(:empty){padding:4px 10px}' +
         '@media (max-width:600px){.wts-mw-menu{width:auto}}';
     function _ensureCss() {
         if (!_hasDoc || document.getElementById('wts-mw-css')) return;
@@ -4818,7 +4827,11 @@
     function _paintSwitcher() {
         if (!_host || !_hasDoc) return;
         var reg = _readReg(), sel = _host.querySelector('#wts_well_select'), cp = _host.querySelector('#wts_well_copy_from');
-        if (sel) { sel.innerHTML = _groupedOptHtml(reg); sel.value = reg.active; }
+        if (sel) {
+            sel.innerHTML = _groupedOptHtml(reg); sel.value = reg.active;
+            var o = sel.options && sel.options[sel.selectedIndex], g = o && o.parentNode && o.parentNode.label, mob = document.querySelector('.mob-well');   // the full name: tooltip, on the phone in the logo bar
+            if (o) { sel.title = (g ? g + ' · ' : '') + o.text + ' (each well keeps its own inputs and results)'; if (mob) mob.textContent = o.text; }
+        }
         if (cp) {
             var others = reg.wells.filter(function (w) { return w.id !== reg.active; });
             cp.innerHTML = others.length ? _optHtml(others, null) : '<option value="">(no other well)</option>';
@@ -4852,7 +4865,12 @@
         m.style.width = Math.round(w) + 'px';
         m.style.maxHeight = Math.max(120, Math.round(room)) + 'px';
     }
+    var _M = null;   // the menu of the page kit (one open at a time, Esc, arrows)
     function _menu(open) {
+        if (_M) { if (open === undefined ? !_M.isOpen() : !!open) _M.open(); else _M.close(); return; }
+        _show(open);
+    }
+    function _show(open) {
         var m = _host && _host.querySelector('#wts_well_menu'), b = _host && _host.querySelector('#wts_well_menu_btn');
         if (!m) return;
         var show = (open === undefined) ? m.hasAttribute('hidden') : !!open;
@@ -4911,26 +4929,25 @@
         _ensureCss();
         _host = host;
         host.innerHTML =
-            '<div class="wts-mw" data-wts-well-switcher="1">' +
-              '<label for="wts_well_select">Well</label>' +
-              '<select id="wts_well_select" title="Active well — each well keeps its own inputs and results"></select>' +
-              '<button type="button" id="wts_well_menu_btn" aria-haspopup="true" aria-expanded="false" aria-controls="wts_well_menu" ' +
+            '<div class="wts-m wts-mw" data-wts-well-switcher="1">' +
+              '<select id="wts_well_select" class="wts-well" aria-label="Well" title="Active well — each well keeps its own inputs and results"></select>' +
+              '<button type="button" id="wts_well_menu_btn" class="wts-b wts-b--r wts-well-b" aria-haspopup="true" aria-expanded="false" aria-controls="wts_well_menu" ' +
                   'title="Well actions" aria-label="Well actions">&#8943;</button>' +
-              '<div class="wts-mw-menu" id="wts_well_menu" role="menu" hidden>' +
-                '<button type="button" role="menuitem" data-mw="new">New well…</button>' +
-                '<button type="button" role="menuitem" data-mw="dup">Duplicate this well…</button>' +
-                '<button type="button" role="menuitem" data-mw="rename">Rename…</button>' +
-                '<button type="button" role="menuitem" data-mw="delete">Delete this well…</button>' +
+              '<div class="wts-mw-menu" id="wts_well_menu" role="group" aria-label="Well actions" hidden>' +
+                '<button type="button" data-mw="new">New well…</button>' +
+                '<button type="button" data-mw="dup">Duplicate this well…</button>' +
+                '<button type="button" data-mw="rename">Rename…</button>' +
+                '<button type="button" data-mw="delete">Delete this well…</button>' +
                 '<div class="wts-mw-sep"></div>' +
                 '<div class="wts-mw-h">Copy this page\'s inputs from</div>' +
                 '<div class="wts-mw-row"><select id="wts_well_copy_from" aria-label="Copy inputs from well"></select>' +
-                  '<button type="button" role="menuitem" data-mw="copy">Copy</button></div>' +
-                '<button type="button" role="menuitem" data-mw="compare">Compare wells</button>' +
+                  '<button type="button" data-mw="copy">Copy</button></div>' +
+                '<button type="button" data-mw="compare">Compare wells</button>' +
                 '<div class="wts-mw-sep"></div>' +
                 '<div class="wts-mw-h">Share read-only snapshot (HTML)</div>' +
-                '<button type="button" role="menuitem" data-mw="snap-page">This page</button>' +
-                '<button type="button" role="menuitem" data-mw="snap-job">Job report (this well)</button>' +
-                '<button type="button" role="menuitem" data-mw="snap-wells">All wells comparison</button>' +
+                '<button type="button" data-mw="snap-page">This page</button>' +
+                '<button type="button" data-mw="snap-job">Job report (this well)</button>' +
+                '<button type="button" data-mw="snap-wells">All wells comparison</button>' +
                 '<div class="wts-mw-msg" data-role="mw-msg" role="status"></div>' +
               '</div>' +
             '</div>';
@@ -4944,15 +4961,17 @@
             }
         });
         var btn = host.querySelector('#wts_well_menu_btn');
-        if (btn) btn.addEventListener('click', function (e) { if (e && e.stopPropagation) e.stopPropagation(); _menu(); });
         var menu = host.querySelector('#wts_well_menu');
+        _M = null;
+        if (btn && menu && G.WTS_ui && G.WTS_ui.menu) _M = G.WTS_ui.menu(btn, menu, { group: true, isOpen: function () { return !menu.hasAttribute('hidden'); }, show: _show });
+        else if (btn) btn.addEventListener('click', function (e) { if (e && e.stopPropagation) e.stopPropagation(); _menu(); });
         if (menu) {
             menu.addEventListener('click', function (e) {
                 if (e && e.stopPropagation) e.stopPropagation();
                 var b = e.target && e.target.closest ? e.target.closest('[data-mw]') : null;
                 if (b) _onMenu(b.getAttribute('data-mw'));
             });
-            menu.addEventListener('keydown', function (e) { if (e.key === 'Escape') { _menu(false); if (btn && btn.focus) btn.focus(); } });
+            if (!_M) menu.addEventListener('keydown', function (e) { if (e.key === 'Escape') { _menu(false); if (btn && btn.focus) btn.focus(); } });
         }
     }
 
@@ -5717,6 +5736,7 @@
     // generate(opts) → opens a new window with the report and triggers print
     // ───────────────────────────────────────────────────────────────
     function generate(opts) {
+        try { if (G.WTS_ui && G.WTS_ui.settle) G.WTS_ui.settle(); } catch (e) { /* the kit is optional */ }
         // The host's job report covers every calculator the user has run
         // (captured automatically), with the shared report styling, the
         // Client & Well Info cover and the iOS PDF path. The legacy
@@ -5769,28 +5789,22 @@
         var btn = document.createElement('button');
         btn.setAttribute('type', 'button');
         btn.setAttribute('data-wts-qr-btn', '1');
-        btn.className = 'btn btn-primary';
-        btn.style.cssText =
-            'padding:6px 14px;background:#1f6feb;border:1px solid #1f6feb;border-radius:4px;' +
-            'color:#fff;font-size:12px;font-weight:600;cursor:pointer;font-family:Segoe UI,sans-serif';
+        btn.className = 'wts-b wts-b--l wts-b--qr';
         btn.innerHTML = 'Quick Report';
         btn.title = 'Generate a single-PDF aggregated summary of every calculator that has been run.';
         btn.addEventListener('click', function () {
             try { generate(); }
             catch (e) { _err('Quick Report button click failed', e); }
         });
-        try { container.appendChild(btn); } catch (e) {}
+        try { container.appendChild(btn); container.classList.add('wts-m', 'wts-qr'); } catch (e) {}
         // Template picker (host WTS_reportTemplates: daily / final / user templates).
         var tpl = document.createElement('button');
         tpl.setAttribute('type', 'button');
         tpl.setAttribute('data-wts-qr-tpl', '1');
         tpl.setAttribute('aria-label', 'Report templates');
         tpl.setAttribute('aria-haspopup', 'dialog');
-        tpl.className = 'btn btn-primary';
-        tpl.style.cssText =
-            'padding:6px 9px;margin-left:2px;background:#1f6feb;border:1px solid #1f6feb;border-radius:4px;' +
-            'color:#fff;font-size:12px;font-weight:600;cursor:pointer;font-family:Segoe UI,sans-serif';
-        tpl.innerHTML = '&#9662;';
+        tpl.className = 'wts-b wts-b--r wts-b--qr';
+        tpl.innerHTML = '<span class="wts-ar">&#9662;</span><span class="wts-w">Templates…</span>';   // the word only in the narrow panel of the header
         tpl.title = 'Report templates — daily or final well-test report, or your own template.';
         tpl.addEventListener('click', function () {
             try {
@@ -5854,7 +5868,8 @@
 //   • tab strips (.tabs > .tab-btn, role=tablist): role=tab, aria-selected,
 //     roving tabindex, ←/→/Home/End move and activate (WAI-ARIA APG "Tabs");
 //   • click-only elements (dashboard tiles, [onclick] divs/spans): role=button,
-//     tabindex=0, Enter/Space activate; icon-only buttons get an aria-label;
+//     tabindex=0, Enter/Space activate; icon-only buttons get an aria-label (their title when the text has no letters);
+//   • titles of cards and result boxes (.card-title, .rbox-title): role=heading, level 3;
 //   • form controls without an accessible name: the .fg-item label, or for a
 //     table cell the column header + row label ("Choke → Heater, Length (ft)");
 //     generated labels carry data-a11y-auto so reports ignore them and the next
@@ -6077,7 +6092,12 @@
         '↑': 'Move up', '↓': 'Move down', '▲': 'Move up', '▼': 'Move down', '+': 'Add', '−': 'Remove', '-': 'Remove',
         '⤢': 'Expand', '⛶': 'Full screen', '⟲': 'Reset', '↺': 'Reset', '⚙': 'Settings', '?': 'Help', 'i': 'Help',
         '▶': 'Play', '⏸': 'Pause', '■': 'Stop', '⏹': 'Stop', '‹': 'Back', '›': 'Next', '«': 'First', '»': 'Last' };
+    // 6.3: a text without letters (⏸, ×10) says little by itself: the title is the name then ("Pause", "Speed, ×10")
     function _labelButton(b) {
+        var tx = String(b.textContent || '').replace(/\s+/g, ' ').trim(), ti = b.getAttribute ? String(b.getAttribute('title') || '') : '';
+        if (tx && !/[a-z]/i.test(tx) && /[a-z]/i.test(ti) && (!b.getAttribute('aria-label') || b.hasAttribute(AUTO)) && !b.getAttribute('aria-labelledby')) {
+            _setAuto(b, 'aria-label', _short(/\d/.test(tx) && ti.indexOf(tx) === -1 ? ti + ', ' + tx : ti, 160)); return;
+        }
         if (_authorName(b)) return;
         var tc = String(b.textContent || '').replace(/\s+/g, '').trim();
         var lab = ICONS[tc] || '';
@@ -6188,6 +6208,13 @@
                     if (h) _setAuto(el, 'aria-label', _clean(h));
                 }
                 n++;
+            }
+            // titles of cards and result boxes → headings (6.3), so a screen reader can go from box to box
+            var heads = root.querySelectorAll('.card-title, .rbox-title');
+            for (var q = 0; q < heads.length; q++) {
+                var hd = heads[q];
+                if (hd.getAttribute('role') || hd.hasAttribute('onclick') || /^(h[1-6]|button|summary|legend|label)$/.test(String(hd.localName).toLowerCase())) continue;
+                hd.setAttribute('role', 'heading'); hd.setAttribute('aria-level', '3');
             }
             // native buttons without a name
             var btns = root.querySelectorAll('button, [role="button"]');
@@ -6384,20 +6411,19 @@
             b = document.createElement('button');
             b.type = 'button';
             b.id = 'wts_dec_comma';
-            b.className = 'btn btn-secondary';
-            b.textContent = '1,5';
+            b.className = 'wts-dc';
+            b.innerHTML = '<span>1,234.5</span><span>1234,5</span>';   // both forms, the one in use marked; one press changes over
+            var h = document.createElement('div');
+            h.className = 'wts-h';
+            h.textContent = 'Numbers';
             b.setAttribute('title', 'Decimal comma: when on, results show 1234,5 (no thousands separator) and 12,5 typed or ' +
                 'pasted into a number field is read as 12.5 (1,500 then means 1.5); when off, results show 1,234.5');
-            b.style.cssText = 'padding:3px 8px;font-size:11px;border-radius:4px;border:1px solid var(--border,#30363d);' +
-                'cursor:pointer;background:transparent;color:var(--text2,#8b949e);margin-left:6px;';
             b.addEventListener('click', function () { decimalComma(!_prefGet()); });
-            try { host.appendChild(b); } catch (e) { return; }
+            try { host.appendChild(h); host.appendChild(b); } catch (e) { return; }
         }
         var on = _prefGet();
         b.setAttribute('aria-pressed', on ? 'true' : 'false');
         b.setAttribute('aria-label', on ? 'Decimal comma on: numbers shown as 1234,5' : 'Decimal comma off: numbers shown as 1,234.5');
-        b.style.background = on ? 'var(--accent, #f0883e)' : 'transparent';
-        b.style.color = on ? 'var(--on-accent, #0d1117)' : 'var(--text2, #8b949e)';
     }
 
     // ── wiring ───────────────────────────────────────────────────────────

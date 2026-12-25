@@ -29,6 +29,9 @@
 //               as {x, y} pairs; keyboard: the arrow keys move y, Shift + arrow keys move x (Up / Right = larger);
 //               spec.equalScale (linear axes): the x and y ranges are refitted about their centres to the laid-out plot size on every draw
 //               (also after a wheel zoom, a pan or under the handle-drag axis lock), so one unit of x spans the same pixels as one unit of y
+//               6.3 (additive; absent → the drawing is unchanged): spec.h = height in px (the page measures the free room, WTS_ui.room);
+//               spec.legend:'row' = the legend in rows above the plot, not in a box over it (the entries still toggle their series);
+//               spec.ticks:'round' = linear axes begin and end at a tick, whole numbers only when the range is 5 or more (0, 20, 40)
 //       Interaction (installed once per canvas): crosshair readout; wheel and pinch zoom at the pointer; drag to pan; double
 //       click (or the 0 key) resets; legend items toggle their series; handles drag (pointer) or step with the keyboard
 //       ([ / ] pick a handle, arrow keys move it, Enter commits); +/- zoom and the arrow keys pan when no handle is picked.
@@ -134,6 +137,13 @@
         for (var v = v0; v <= b + st * 1e-9 && out.length < 40; v += st) out.push(Math.abs(v) < st * 1e-9 ? 0 : v);
         return out;
     }
+    // 6.3 spec.ticks 'round': the step of a linear axis and the ends of its range on whole steps (an end the page has fixed stays)
+    function _step(a, b, n) { var s = _nice(b - a, n); return b - a >= 5 ? Math.max(1, s) : s; }
+    function _roundTo(r, ax, n) {
+        if (ax.log) return r; var s = _step(r[0], r[1], n);
+        return [_fin(ax.min) ? r[0] : Math.floor(r[0] / s + 1e-9) * s, _fin(ax.max) ? r[1] : Math.ceil(r[1] / s - 1e-9) * s];
+    }
+    function _roundTicks(a, b, n) { var s = _step(a, b, n), out = []; for (var k = Math.ceil(a / s - 1e-9); k * s <= b + s * 1e-9 && out.length < 40; k++) out.push(+(k * s).toPrecision(12)); return out; }
     function _fmtTick(v) {
         var a = Math.abs(v);
         if (a >= 1e5) return (v / 1000).toFixed(0) + 'k';
@@ -193,7 +203,7 @@
         var st = cv._wp, sp = st.spec, T = _theme();
         var cw = (cv.clientWidth > 200) ? cv.clientWidth : (sp.w || 640);
         cw = Math.min(cw, 1600);
-        var ch = Math.round(_clamp(cw * (sp.aspect || 0.62), sp.minH || 220, sp.maxH || 560));
+        var ch = _fin(sp.h) && sp.h > 0 ? Math.round(Math.max(120, sp.h)) : Math.round(_clamp(cw * (sp.aspect || 0.62), sp.minH || 220, sp.maxH || 560));
         var dpr = _dpr(), W = Math.round(cw * dpr), H = Math.round(ch * dpr);
         if (cv.width !== W) cv.width = W;
         if (cv.height !== H) cv.height = H;
@@ -205,6 +215,8 @@
         var hasTop = (sp.handles || []).some(function (h) { return h.kind === 'railX'; });
         var hasRight = (sp.handles || []).some(function (h) { return h.kind === 'railY'; });
         var m = { l: narrow ? 56 : 60, r: hasRight ? (narrow ? 40 : 52) : 14, t: 14 + (hasTop ? 34 : 0) + (sp.x2 ? 26 : 0), b: narrow ? 38 : 44 };
+        var legRow = sp.legend === 'row' ? _legendRows(ctx, sp, cw - m.l - m.r, font) : null;   // 6.3: the legend above the plot
+        if (legRow) m.t += legRow.h;
         var P = { x: m.l, y: m.t, w: Math.max(40, cw - m.l - m.r), h: Math.max(40, ch - m.t - m.b) };
         ctx.fillStyle = T.bg; ctx.fillRect(0, 0, cw, ch);
 
@@ -213,6 +225,8 @@
         var xr = st.view ? [st.view.x0, st.view.x1] : (lock ? lock.xr : _range(xa, _extent(sp, hidden, 'x'), 0.03));
         var yr = st.view ? [st.view.y0, st.view.y1] : (lock ? lock.yr : _range(ya, _extent(sp, hidden, 'y'), 0.06));
         var x2r = x2a ? (st.view && st.view.x20 != null ? [st.view.x20, st.view.x21] : (lock && lock.x2r ? lock.x2r : _range(x2a, _extent(sp, hidden, 'x2'), 0.05))) : null;
+        var rnd = sp.ticks === 'round', nx = narrow ? 4 : 7, ny = narrow ? 5 : 7;
+        if (rnd && !st.view && !lock) { xr = _roundTo(xr, xa, nx); yr = _roundTo(yr, ya, ny); }
         if (sp.equalScale && !xa.log && !ya.log) { var eq = _equal(xr, yr, P); xr = eq.xr; yr = eq.yr; }   // 5.4: 1 unit of x = 1 unit of y on screen
         st.lastR = { xr: xr, yr: yr, x2r: x2r };
         var L = function (v, log) { return log ? Math.log(v) / Math.LN10 : v; }, IL = function (v, log) { return log ? Math.pow(10, v) : v; };
@@ -227,7 +241,7 @@
         // panel + grid
         ctx.fillStyle = T.panel; ctx.fillRect(P.x, P.y, P.w, P.h);
         ctx.lineWidth = 1; ctx.strokeStyle = T.grid; ctx.font = font(11); ctx.fillStyle = T.text2;
-        var xt = _ticks(xr[0], xr[1], narrow ? 4 : 7, xa.log), yt = _ticks(yr[0], yr[1], narrow ? 5 : 7, ya.log);
+        var xt = rnd && !xa.log ? _roundTicks(xr[0], xr[1], nx) : _ticks(xr[0], xr[1], nx, xa.log), yt = rnd && !ya.log ? _roundTicks(yr[0], yr[1], ny) : _ticks(yr[0], yr[1], ny, ya.log);
         ctx.textAlign = 'center'; ctx.textBaseline = 'top';
         xt.forEach(function (v) { var x = toX(v); ctx.beginPath(); ctx.moveTo(x, P.y); ctx.lineTo(x, P.y + P.h); ctx.stroke(); ctx.fillText((xa.fmt || _fmtTick)(v), x, P.y + P.h + 5); });
         ctx.textAlign = 'right'; ctx.textBaseline = 'middle';
@@ -255,7 +269,7 @@
         });
         // legend box placed first (auto: the plot corner with the fewest curve points, markers and handles under it), so the
         // vertical-line labels can keep clear of it
-        var legBox = _legendPlace(ctx, sp, hidden, P, toX, toY, font);
+        var legBox = legRow ? null : _legendPlace(ctx, sp, hidden, P, toX, toY, font);
         st.legBox = legBox;
         // vertical lines; their rotated labels run down from the top and are staggered (never within 14 px of each other in x while
         // overlapping in y), kept off the legend box and the point-handle labels
@@ -427,6 +441,19 @@
         // legend (toggles)
         st.legendHits = [];
         var leg = (sp.series || []).filter(function (s) { return s.legend !== false && s.label; });
+        if (legRow) {
+            ctx.font = font(11, '600'); ctx.textBaseline = 'middle'; ctx.textAlign = 'left';
+            legRow.items.forEach(function (it) {
+                var s = it.s, x = P.x + it.x, y = 9 + it.row * 18;
+                ctx.globalAlpha = hidden[s.key] ? 0.35 : 1; ctx.strokeStyle = s.color || T.accent; ctx.fillStyle = s.color || T.accent; ctx.lineWidth = 3;
+                if (s.kind === 'points') { ctx.beginPath(); if (ctx.arc) ctx.arc(x + 8, y, 4, 0, Math.PI * 2); ctx.fill(); }
+                else if (s.kind === 'poly') { ctx.globalAlpha *= 0.45; if (ctx.fillRect) ctx.fillRect(x, y - 5, 16, 10); ctx.globalAlpha = hidden[s.key] ? 0.35 : 1; }
+                else { if (ctx.setLineDash) ctx.setLineDash(s.dash || []); ctx.beginPath(); ctx.moveTo(x, y); ctx.lineTo(x + 16, y); ctx.stroke(); if (ctx.setLineDash) ctx.setLineDash([]); }
+                ctx.fillStyle = T.text; ctx.fillText(s.label, x + 20, y); ctx.globalAlpha = 1;
+                st.legendHits.push({ key: s.key, x0: x - 4, x1: x + it.w, y0: y - 9, y1: y + 9 });
+            });
+            if (sp.legendNote) { ctx.fillStyle = T.text2; ctx.font = font(10, 'italic 600'); ctx.fillText(sp.legendNote, P.x, 9 + legRow.rows * 18); }
+        }
         if (leg.length && legBox) {
             ctx.font = font(11, '600'); ctx.textBaseline = 'middle'; ctx.textAlign = 'left';
             var rowH = 18, wmax = legBox.w, bx = legBox.x0 + 4, ly = legBox.y0 + 6, bh = leg.length * rowH + 6 + (sp.legendNote ? rowH : 0);
@@ -542,6 +569,15 @@
         }
         if (st.view) { ctx.fillStyle = T.text2; ctx.font = font(10); ctx.textAlign = 'left'; ctx.textBaseline = 'bottom'; ctx.fillText('zoomed — double-click to reset', P.x + 4, P.y + P.h - 3); }
         if (st.wheelHint) { ctx.font = font(11, '600'); var hw = (ctx.measureText ? ctx.measureText(WHEEL_HINT).width : 150) + 14; ctx.fillStyle = T.bg; ctx.globalAlpha = 0.85; ctx.fillRect(P.x + P.w / 2 - hw / 2, P.y + P.h - 26, hw, 20); ctx.globalAlpha = 1; ctx.fillStyle = T.text; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.fillText(WHEEL_HINT, P.x + P.w / 2, P.y + P.h - 16); }
+    }
+    // 6.3 the legend in rows above the plot: every entry in full, the next row when the width is used up
+    function _legendRows(ctx, sp, w, font) {
+        var x = 0, row = 0, items = []; ctx.font = font(11, '600');
+        (sp.series || []).forEach(function (s) {
+            if (s.legend === false || !s.label) return; var iw = (ctx.measureText ? ctx.measureText(s.label).width : s.label.length * 6) + 34;
+            if (x && x + iw - 14 > w) { x = 0; row++; } items.push({ s: s, x: x, w: iw - 10, row: row }); x += iw;
+        });
+        return items.length ? { items: items, rows: row + 1, h: (row + 1 + (sp.legendNote ? 1 : 0)) * 18 } : null;
     }
     // the legend box: candidates are the four plot corners; the score counts the visible curve points, markers (with their labels)
     // and point handles under the box; ties keep the order top-right, bottom-right, top-left, bottom-left

@@ -12,7 +12,8 @@
 //   • tab strips (.tabs > .tab-btn, role=tablist): role=tab, aria-selected,
 //     roving tabindex, ←/→/Home/End move and activate (WAI-ARIA APG "Tabs");
 //   • click-only elements (dashboard tiles, [onclick] divs/spans): role=button,
-//     tabindex=0, Enter/Space activate; icon-only buttons get an aria-label;
+//     tabindex=0, Enter/Space activate; icon-only buttons get an aria-label (their title when the text has no letters);
+//   • titles of cards and result boxes (.card-title, .rbox-title): role=heading, level 3;
 //   • form controls without an accessible name: the .fg-item label, or for a
 //     table cell the column header + row label ("Choke → Heater, Length (ft)");
 //     generated labels carry data-a11y-auto so reports ignore them and the next
@@ -235,7 +236,12 @@
         '↑': 'Move up', '↓': 'Move down', '▲': 'Move up', '▼': 'Move down', '+': 'Add', '−': 'Remove', '-': 'Remove',
         '⤢': 'Expand', '⛶': 'Full screen', '⟲': 'Reset', '↺': 'Reset', '⚙': 'Settings', '?': 'Help', 'i': 'Help',
         '▶': 'Play', '⏸': 'Pause', '■': 'Stop', '⏹': 'Stop', '‹': 'Back', '›': 'Next', '«': 'First', '»': 'Last' };
+    // 6.3: a text without letters (⏸, ×10) says little by itself: the title is the name then ("Pause", "Speed, ×10")
     function _labelButton(b) {
+        var tx = String(b.textContent || '').replace(/\s+/g, ' ').trim(), ti = b.getAttribute ? String(b.getAttribute('title') || '') : '';
+        if (tx && !/[a-z]/i.test(tx) && /[a-z]/i.test(ti) && (!b.getAttribute('aria-label') || b.hasAttribute(AUTO)) && !b.getAttribute('aria-labelledby')) {
+            _setAuto(b, 'aria-label', _short(/\d/.test(tx) && ti.indexOf(tx) === -1 ? ti + ', ' + tx : ti, 160)); return;
+        }
         if (_authorName(b)) return;
         var tc = String(b.textContent || '').replace(/\s+/g, '').trim();
         var lab = ICONS[tc] || '';
@@ -346,6 +352,13 @@
                     if (h) _setAuto(el, 'aria-label', _clean(h));
                 }
                 n++;
+            }
+            // titles of cards and result boxes → headings (6.3), so a screen reader can go from box to box
+            var heads = root.querySelectorAll('.card-title, .rbox-title');
+            for (var q = 0; q < heads.length; q++) {
+                var hd = heads[q];
+                if (hd.getAttribute('role') || hd.hasAttribute('onclick') || /^(h[1-6]|button|summary|legend|label)$/.test(String(hd.localName).toLowerCase())) continue;
+                hd.setAttribute('role', 'heading'); hd.setAttribute('aria-level', '3');
             }
             // native buttons without a name
             var btns = root.querySelectorAll('button, [role="button"]');
@@ -542,20 +555,19 @@
             b = document.createElement('button');
             b.type = 'button';
             b.id = 'wts_dec_comma';
-            b.className = 'btn btn-secondary';
-            b.textContent = '1,5';
+            b.className = 'wts-dc';
+            b.innerHTML = '<span>1,234.5</span><span>1234,5</span>';   // both forms, the one in use marked; one press changes over
+            var h = document.createElement('div');
+            h.className = 'wts-h';
+            h.textContent = 'Numbers';
             b.setAttribute('title', 'Decimal comma: when on, results show 1234,5 (no thousands separator) and 12,5 typed or ' +
                 'pasted into a number field is read as 12.5 (1,500 then means 1.5); when off, results show 1,234.5');
-            b.style.cssText = 'padding:3px 8px;font-size:11px;border-radius:4px;border:1px solid var(--border,#30363d);' +
-                'cursor:pointer;background:transparent;color:var(--text2,#8b949e);margin-left:6px;';
             b.addEventListener('click', function () { decimalComma(!_prefGet()); });
-            try { host.appendChild(b); } catch (e) { return; }
+            try { host.appendChild(h); host.appendChild(b); } catch (e) { return; }
         }
         var on = _prefGet();
         b.setAttribute('aria-pressed', on ? 'true' : 'false');
         b.setAttribute('aria-label', on ? 'Decimal comma on: numbers shown as 1234,5' : 'Decimal comma off: numbers shown as 1,234.5');
-        b.style.background = on ? 'var(--accent, #f0883e)' : 'transparent';
-        b.style.color = on ? 'var(--on-accent, #0d1117)' : 'var(--text2, #8b949e)';
     }
 
     // ── wiring ───────────────────────────────────────────────────────────

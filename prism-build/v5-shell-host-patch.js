@@ -46,6 +46,10 @@ const WTS_shell = (function () {
         const e = (window.WTS_calcRegistry || {})[route];
         if (e && typeof e.status === 'function') { try { st = e.status(); } catch (x) { st = null; } }
         const sn = snapOf(route), at = sn && sn.at ? String(sn.at) : null;
+        if (!st && route === 'prism') {   // the fit itself knows whether data, model or period changed after it was made
+            let f = null; try { f = typeof window.PRiSM_getLastFit === 'function' ? window.PRiSM_getLastFit() : null; } catch (x) { f = null; }
+            if (f && f.stale) return { state: 'stale', at: at, text: ('Inputs changed: ' + (f.staleWhy || 'the data or the model after the fit')).slice(0, 80), next: { route: route, label: 'Recalculate' } };
+        }
         if (!st || typeof st !== 'object') st = at ? { state: 'result', at: at, text: 'Result captured', next: null } : { state: 'empty', at: null, text: 'No result yet', next: null };
         const s = stale[route];
         if (s) {
@@ -61,14 +65,20 @@ const WTS_shell = (function () {
         routes.forEach(r => { if (snapOf(r) || hasFit(r) || ((window.WTS_calcRegistry || {})[r] && (window.WTS_state || {})[r])) stale[r] = { at: now, why: why }; });
         chip();
     }
+    // The chip in the title line has this one writer: the reason a module gave for the open page (WTS_ui.stale), else a result on the page that waits for
+    // Calculate, else what the list above says. One text; the reason is the tooltip.
     function chip() {
         const head = $('pgTitle'), host = head && head.parentNode;
         if (!host) return;
-        let c = $('pgStaleChip');
-        const st = (typeof page === 'string' && page !== 'home') ? status(page) : null;
-        if (!st || st.state !== 'stale') { if (c && c.parentNode) c.parentNode.removeChild(c); return; }
+        let c = $('pgStaleChip'), why = null;
+        const st = (typeof page === 'string' && page !== 'home') ? status(page) : null, body = $('pgBody');
+        try { why = window.WTS_ui && window.WTS_ui.staleWhy ? window.WTS_ui.staleWhy() : null; } catch (e) { why = null; }
+        if (why == null && st && st.state === 'stale') why = String(st.text || '').replace(/^Inputs changed:?\s*/, '');
+        if (why == null && body && body.querySelector && body.querySelector('.wts-stale')) why = 'press Calculate for new results';
+        if (why == null) { if (c && c.parentNode) c.parentNode.removeChild(c); return; }
         if (!c) { c = document.createElement('span'); c.id = 'pgStaleChip'; c.className = 'v5-stale-chip'; c.setAttribute('role', 'status'); host.appendChild(c); }
-        c.textContent = '⚠ ' + st.text + ' — recalculate';
+        if (c.textContent !== '⚠ Inputs changed') c.textContent = '⚠ Inputs changed';
+        c.title = why ? 'Inputs changed: ' + why : 'Inputs changed';
     }
     // ── job dashboard (DASH_FIELDS) ──
     function lastExport() {
@@ -324,14 +334,14 @@ const WTS_shell = (function () {
         if (savedThisVisit || !Object.keys(_reportSnaps || {}).length) return false;
         let last = NaN; try { last = Date.parse(localStorage.getItem(NUDGE_KEY) || ''); } catch (e) {}
         if (isFinite(last) && now - last < NUDGE_DAYS * 864e5) return false;
-        if ($('wtsNudge')) return false;
+        if (__noteBar.has('wtsNudge')) return false;
         const bar = document.createElement('div'); bar.id = 'wtsNudge'; bar.className = 'v5-nudge'; bar.setAttribute('role', 'status');
         bar.innerHTML = '<span>Your work lives in this browser. Save a project file as a backup.</span><button type="button" class="btn btn-primary" id="wtsNudgeSave">Save project</button><button type="button" class="btn btn-secondary" id="wtsNudgeLater" aria-label="Later">Later</button>';
-        document.body.appendChild(bar);
-        const done = () => { try { __lsSetRaw(NUDGE_KEY, new Date().toISOString()); } catch (e) {} if (bar.parentNode) bar.parentNode.removeChild(bar); };
+        const done = () => { try { __lsSetRaw(NUDGE_KEY, new Date().toISOString()); } catch (e) {} __noteBar('wtsNudge'); };
         // the bar goes, and the 7 days start, when the file is written (wts:projectfile below); after a cancelled dialog it stays
-        $('wtsNudgeSave').addEventListener('click', () => { headerFile('save'); });
-        $('wtsNudgeLater').addEventListener('click', done);
+        bar.querySelector('#wtsNudgeSave').addEventListener('click', () => { headerFile('save'); });
+        bar.querySelector('#wtsNudgeLater').addEventListener('click', done);
+        __noteBar('wtsNudge', bar, true);
         return true;
     }
     // ── B9: on a switch to Metric with standard conditions at "calculator default", offer 15 °C / 101.325 kPa (once per visit; the
@@ -341,37 +351,29 @@ const WTS_shell = (function () {
         const B = window.WTS_baseConditions, U = window.WTS_units;
         if (b9Offered || !B || typeof B.set !== 'function' || (typeof B.isSet === 'function' && B.isSet()) || !U || !U.getSystem || U.getSystem() !== 'metric') return false;
         b9Offered = true;
-        if ($('wtsB9')) return false;
+        if (__noteBar.has('wtsB9')) return false;
         const bar = document.createElement('div'); bar.id = 'wtsB9'; bar.className = 'v5-nudge'; bar.setAttribute('role', 'status');
         bar.innerHTML = '<span>Metric: refer standard volumes to 15 °C / 101.325 kPa for this project? (Now each calculator uses its own default.)</span>' +
             '<button type="button" class="btn btn-primary" id="wtsB9Yes">Use 15 °C / 101.325 kPa</button><button type="button" class="btn btn-secondary" id="wtsB9No">Keep</button>';
-        document.body.appendChild(bar);
-        const close = () => { if (bar.parentNode) bar.parentNode.removeChild(bar); };
-        $('wtsB9Yes').addEventListener('click', () => { try { B.set('15C_101.325'); } catch (e) {} close(); });
-        $('wtsB9No').addEventListener('click', close);
+        const close = () => __noteBar('wtsB9');
+        bar.querySelector('#wtsB9Yes').addEventListener('click', () => { try { B.set('15C_101.325'); } catch (e) {} close(); });
+        bar.querySelector('#wtsB9No').addEventListener('click', close);
+        __noteBar('wtsB9', bar);
         return true;
     }
     // The question belongs to Metric with "calculator default": it goes away with Imperial or with a choice in the Std selector, and, not
     // answered, is asked again with the next switch to Metric.
     function dropMetricOffer() {
-        const bar = $('wtsB9'), B = window.WTS_baseConditions, U = window.WTS_units;
+        const B = window.WTS_baseConditions, U = window.WTS_units;
         const std = !!(B && typeof B.isSet === 'function' && B.isSet());
-        if (!bar || (!std && U && U.getSystem && U.getSystem() === 'metric')) return false;
-        if (bar.parentNode) bar.parentNode.removeChild(bar);
+        if (!__noteBar.has('wtsB9') || (!std && U && U.getSystem && U.getSystem() === 'metric')) return false;
+        __noteBar('wtsB9');
         if (!std) b9Offered = false;
         return true;
     }
     // ── wiring ──
-    function phoneHeaderEscape() {
-        const b = $('pgMoreBtn'), h = b && b.parentNode;
-        if (!h || !h.classList || !h.classList.contains('ph-more')) return false;
-        __phoneHeaderMore(false); try { b.focus(); } catch (e) {}
-        return true;
-    }
     function init() {
         if (typeof document === 'undefined' || typeof document.addEventListener !== 'function') return false;
-        const b = $('pgMoreBtn');
-        if (b && b.setAttribute) b.setAttribute('aria-controls', 'wts_project_toolbar_host wts_unit_toggle_host exportBtns');   // crosscut-48-06
         const pb = $('wtsPalBtn'); if (pb) pb.addEventListener('click', () => openPalette());
         const sb = $('wtsSetBtn'); if (sb) sb.addEventListener('click', () => openSettings());
         document.addEventListener('keydown', e => {
@@ -383,8 +385,7 @@ const WTS_shell = (function () {
             }
             if (e.key === 'Escape') {
                 if ($('wtsPal') && !$('wtsPal').hidden) { closePalette(); return; }
-                if ($('wtsSet')) { closeSettings(); return; }
-                phoneHeaderEscape();
+                if ($('wtsSet')) closeSettings();
             }
         });
         document.addEventListener('h2oil:pagechange', ev => {
@@ -397,6 +398,7 @@ const WTS_shell = (function () {
         if (typeof window.addEventListener === 'function') {
             window.addEventListener('prism:well-changed', () => markStale(['prism'], 'Well & Test inputs'));
             window.addEventListener('prism:fit-updated', () => { delete stale.prism; chip(); });
+            ['prism:dataset-loaded', 'prism:model-changed', 'prism:period-changed'].forEach(t => window.addEventListener(t, () => { if (page === 'prism') chip(); }));
         }
         document.addEventListener('wts:wellperf-model-changed', () => markStale(['welldyn'], 'the Well Performance model'));
         document.addEventListener('wts:base-conditions-changed', () => markStale(Object.keys(_reportSnaps || {}).filter(r => r !== page), 'standard conditions'));
@@ -409,7 +411,7 @@ const WTS_shell = (function () {
         document.addEventListener('wts:projectfile', ev => {   // {name} after a save or an open; null after New (nothing was saved)
             if (!ev || !ev.detail) return;
             savedThisVisit = true; try { __lsSetRaw(NUDGE_KEY, new Date().toISOString()); } catch (e) {}
-            const bar = $('wtsNudge'); if (bar && bar.parentNode) bar.parentNode.removeChild(bar);
+            __noteBar('wtsNudge');
         });
         document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') nudge(); });
         document.addEventListener('wts:unit-system-changed', () => { dropMetricOffer(); offerMetricBase(); });
@@ -489,7 +491,7 @@ const EDITS = [
   { id: 'S3', marker: '<!-- v5-shell-host-patch:S3 -->', steps: [
     { find: '            <div id="wts_quick_report_host"></div>',
       replace: L('            <div id="wts_quick_report_host"></div>',
-        '            <!-- v5-shell-host-patch:S3 --><button type="button" id="wtsPalBtn" class="v5-hdr-btn" title="Search pages and commands (Ctrl+K)" aria-label="Search pages and commands">&#9906; Search</button><button type="button" id="wtsSetBtn" class="v5-hdr-btn" title="Settings" aria-label="Settings">&#9881;</button>') },
+        '            <!-- v5-shell-host-patch:S3 --><div class="rest-two"><button type="button" id="wtsPalBtn" class="v5-hdr-btn" title="Search pages and commands (Ctrl+K)" aria-label="Search pages and commands">&#9906; Search</button><button type="button" id="wtsSetBtn" class="v5-hdr-btn" title="Settings" aria-label="Settings">&#9881;</button></div>') },
   ] },
   // S5 the workbench module (both platforms; its cloud row sits in an ACCT block)
   { id: 'S5', marker: '/* v5-shell-host-patch:S5 */', steps: [

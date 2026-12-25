@@ -103,11 +103,10 @@
         /* ── Main ── */
         .main { flex: 1; display: flex; flex-direction: column; overflow: hidden; }
         .page-header {
-            padding: 22px 32px 18px; border-bottom: 1px solid var(--border); background: var(--bg1);
+            border-bottom: 1px solid var(--border); background: var(--bg1);
         }
-        .page-header h2 { font-size: 22px; font-weight: 700; }
-        .page-header p { font-size: 13px; color: var(--text2); margin-top: 3px; }
-        .page-body { flex: 1; overflow-y: auto; padding: 24px 32px 40px; }
+        .page-header h2 { font-weight: 700; }   /* sizes: UI63 block at the end */
+        .page-body { flex: 1; overflow-y: auto; }
 
         /* ── Cards ── */
         .card {
@@ -243,8 +242,7 @@
         .val-error { background: rgba(248,81,73,.08); border: 1px solid rgba(248,81,73,.25); border-radius: 8px; padding: 10px 14px; font-size: 12px; color: var(--red); margin-bottom: 12px; }
         .val-error ul { margin: 4px 0 0 16px; }
         /* Result shown for inputs that have since been edited (Calculate-button pages) */
-        .wts-stale { opacity: .45; }
-        .wts-stale:first-child::before, table.wts-stale::before { content: 'Inputs changed \2014  press Calculate to update'; display: block; font-size: 11px; font-weight: 600; color: var(--yellow); margin-bottom: 6px; }
+        .wts-stale:first-child::before, table.wts-stale::before { content: 'Inputs changed \2014  press Calculate to update'; display: block; font-size: 11px; font-weight: 600; color: var(--wts-warn); margin-bottom: 6px; }
         .wts-stale:first-child::before { grid-column: 1 / -1; }   /* a two-column result (AGA-3, Dual Choke): over both columns, not in the place of the first box */
         table.wts-stale::before { display: table-caption; }
         .fg-item input.input-err { border-color: var(--red); background: rgba(248,81,73,.06); }
@@ -292,12 +290,6 @@
             .sidebar-overlay.show { display: block; }
             /* Main content */
             .main { overflow: auto; }
-            .page-header { padding: 12px 14px 10px; }
-            .page-header h2 { font-size: 17px; }
-            /* Header toolbar: take the full row and wrap instead of forcing a horizontal scroll */
-            .page-actions { flex: 1 1 100%; min-width: 0; gap: 6px !important; }
-            .page-actions [data-wts-project-toolbar] { flex-wrap: wrap; max-width: 100%; }
-            .page-body { padding: 12px 14px 30px; }
             /* Form grids single column */
             .cols-2, .cols-3, .fg-grid { grid-template-columns: 1fr !important; }
             .fg { grid-template-columns: 1fr; }
@@ -419,29 +411,6 @@
         .dash-card .dc-fav:hover, .dash-card .dc-fav:focus-visible { border-color: var(--border); color: var(--accent); outline: none; }
         .dash-card .dc-fav[aria-pressed="true"] { color: var(--accent); }
 
-        /* ── Phone header (4.8) ──
-           Below 600 px the header is one title row plus one tools row (Well menu, Quick Report and the
-           "Tools" button); File, Units / Std / 1,5 and the export buttons open under "Tools" (#pgMoreBtn,
-           .page-header.ph-more), so the page content starts near the top of the first screen. Above 600 px
-           the button is not shown and the header is unchanged. */
-        .pg-more { display: none; }
-        @media (max-width: 600px) {
-            .page-header { padding: 8px 14px 8px; row-gap: 6px !important; }
-            .page-header .pg-head { flex: 1 1 0; }
-            .page-header h2 { font-size: 16px; line-height: 1.25; }
-            .page-header #pgSub { font-size: 12px; margin-top: 1px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-            .pg-help { width: 26px; height: 26px; font-size: 14px; }
-            .pg-more { display: inline-flex; align-items: center; gap: 4px; flex: none; height: 30px; padding: 0 10px; margin-top: 0;
-                border: 1px solid var(--border); border-radius: 15px; background: var(--bg2); color: var(--text2);
-                font: inherit; font-size: 12px; font-weight: 600; cursor: pointer; white-space: nowrap; }
-            .pg-more:hover, .pg-more:focus-visible { color: var(--accent); border-color: var(--accent); }
-            .page-header.ph-more .pg-more { color: var(--accent); border-color: var(--accent); }
-            .page-header .page-actions { margin-top: 0 !important; }
-            .page-header:not(.ph-more) #wts_project_toolbar_host,
-            .page-header:not(.ph-more) #wts_unit_toggle_host,
-            .page-header:not(.ph-more) #exportBtns { display: none !important; }
-        }
-
         /* v5-shell-host-patch:S2 — 5.0 workbench: palette, Settings, job dashboard, stale chip, backup nudge, phone header targets */
         .v5-ov { position: fixed; inset: 0; z-index: 10050; background: rgba(1,4,9,.55); display: flex; align-items: flex-start; justify-content: center; padding: 10vh 16px 16px; }
         .v5-ov[hidden] { display: none !important; }
@@ -540,7 +509,16 @@
 /* UI63:START */
 /* 6.3: the shared page kit (docs/UI-PLAN.md section 3; behaviour in prism-build/29-ui-kit.js). Order: shell, kit, print. No size on an id, no !important but for a closed
    pane and the print, so the rules of the iPhone app win. Hover looks stand behind (hover:hover), touch sizes behind (pointer:coarse). */
-/* ── 1. menus, buttons, reminder line; the rules of the header itself come with its markup ── */
+/* ── 1. header: one row, 52 px (44 in a low window) ── */
+.main{--wts-head:52px;min-width:0}.main[data-h=low],.main[data-h=min]{--wts-head:44px}
+.page-header{position:relative;z-index:60;display:flex;align-items:center;flex-wrap:nowrap;gap:8px;flex:none;min-height:calc(var(--wts-head) + var(--wts-it,0px));padding:var(--wts-it,0px) 16px 0;box-sizing:border-box}
+.page-header .pg-head{flex:1 1 auto;min-width:0;display:flex;align-items:center;gap:8px}
+.page-header .pg-head>div{display:contents}.page-header .pg-head>.pg-help{order:1}.page-header .pg-head p{order:3}.page-header .pg-head .v5-stale-chip{order:2}.pg-head>.pg-hub{order:0}
+.page-header h2{font-size:18px;line-height:1.2;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;min-width:0;flex:0 1 auto}
+.page-header p{margin:0;font-size:12px;color:var(--text3);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;min-width:0;flex:1 1 0;display:none}
+.page-header .pg-help{margin:0}
+.page-header .v5-stale-chip{margin:0;flex:0 100000 auto;min-width:26px;max-width:260px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:11px;line-height:18px}
+.page-actions{display:flex;align-items:center;flex:none;flex-wrap:nowrap;gap:8px;margin:0}
 .wts-m,.wts-mw.wts-m{position:relative;display:inline-flex;align-items:stretch;gap:0;padding:0;border:0;background:none}
 .wts-b{height:32px;min-height:0;display:inline-flex;align-items:center;justify-content:center;gap:6px;padding:0 10px;border:1px solid var(--border);border-radius:6px;background:var(--bg3);color:var(--text);font:inherit;font-size:12px;font-weight:500;line-height:1;cursor:pointer;white-space:nowrap;box-sizing:border-box}
 .wts-b[aria-expanded=true]{border-color:var(--accent);color:var(--accent)}
@@ -558,17 +536,35 @@
 .wts-well{height:32px;width:auto;max-width:160px;min-height:0;padding:0 6px 0 9px;border:1px solid var(--border);border-radius:6px 0 0 6px;background:var(--bg3);color:var(--text);font:inherit;font-size:12px;font-weight:500;cursor:pointer;text-overflow:ellipsis}
 .main[data-w=xl] .wts-well{max-width:260px}
 .wts-b--qr{background:var(--blue-fill,#1f6feb);border-color:var(--blue-fill,#1f6feb);color:#fff;font-weight:600}.wts-b--qr.wts-b--r{border-left:1px solid rgba(255,255,255,.28)}.wts-b--qr[aria-expanded=true]{color:#fff}
-.wts-units{display:grid;grid-template-columns:1fr 1fr;gap:6px 0;margin:4px 10px 8px}.wts-units>.btn{height:32px;justify-content:center;padding:0;border-radius:0;font-size:12px}.wts-units>.btn:first-of-type{border-radius:6px 0 0 6px}.wts-units>.btn:last-of-type{border-radius:0 6px 6px 0;border-left:0}.wts-units>select{grid-column:1/-1;width:100%;max-width:none;height:32px;margin:0;font-size:12px}.wts-units>span{display:none}
-.wts-dc{height:32px;margin:0 10px 8px;padding:0 12px}
+.wts-units{display:grid;grid-template-columns:1fr 1fr;gap:6px 0;margin:4px 10px 8px}.wts-units>.btn,.wts-dc>span{height:32px;display:inline-flex;align-items:center;justify-content:center;padding:0;box-sizing:border-box;border:1px solid var(--border);background:var(--bg3);color:var(--text2);font-family:inherit;font-size:12px;font-weight:600;line-height:1}
+.wts-units>.btn:first-of-type,.wts-dc>span:first-child{border-radius:6px 0 0 6px}.wts-units>.btn:last-of-type,.wts-dc>span:last-child{border-radius:0 6px 6px 0;border-left:0}
+.wts-units>.btn[aria-pressed=true],.wts-dc[aria-pressed=false]>span:first-child,.wts-dc[aria-pressed=true]>span:last-child{background:var(--accent);border-color:var(--accent);color:var(--on-accent)}
+.wts-units>.wts-h{grid-column:1/-1;padding:4px 0 0}.wts-units>select{grid-column:1/-1;width:100%;max-width:none;height:32px;margin:0;padding:0 8px;border:1px solid var(--border);border-radius:6px;background:var(--bg3);color:var(--text);font-family:inherit;font-size:12px}
+.wts-dc{display:grid;grid-template-columns:1fr 1fr;width:calc(100% - 20px);margin:4px 10px 8px;padding:0;border:0;background:none;cursor:pointer}
+.wts-g[hidden]{display:none}.wts-status-m{padding:0 10px 6px;font-size:11px}.wts-status-m:empty{display:none}
+/* a menu a row opens in the panel (cloud) stands in the panel */
+.wts-file-p [data-role=items] [role=menu]{position:static;min-width:0;margin:0 0 0 10px;padding:0;border:0;border-left:1px solid var(--border);border-radius:0;box-shadow:none;background:none}.wts-file-p [data-role=items] [role=menu]>button{width:100%;font-size:13px;min-height:34px}
+/* the text of these two buttons is written by a host patch and stays byte for byte ("⚲ Search", "⚙"): the word is taken away and added here */
+.v5-hdr-btn{width:32px;height:32px;min-height:0;padding:0;border-radius:6px;background:var(--bg3);color:var(--text);font-size:15px;flex:none}
+.v5-hdr-btn[title^=Search]{font-size:0}.v5-hdr-btn[title^=Search]::before{content:"⚲";font-size:15px}
+.page-header .pg-more{display:none;order:1}      /* before its panel in the page, at the right end in sight */
 .pg-rest,.pg-rest2,.rest-two{display:contents}
 .wts-w,.rest-well,.u-long{display:none}.main[data-w=xl] .u-long{display:inline}
+.main[data-w=xl] .page-header p{display:block}
+.main[data-w=l] .page-header h2{font-size:17px}
+.export-btns{flex-wrap:nowrap;gap:0}
+.hub-tabs{flex:none;padding:4px 16px 0;min-height:32px;box-sizing:border-box}.hub-tabs-title{display:none}.hub-tab{padding:5px 12px;min-height:0;font-size:12.5px;line-height:16px}
 /* a low window: the hub tabs are a ▾ behind the title */
-.pg-hub{display:none}.main[data-h=low] .hub-tabs:not(.hidden),.main[data-h=min] .hub-tabs:not(.hidden){display:none}.main[data-h=low] .hub-tabs:not(.hidden)~.pg-hub-x,.main[data-h=low].has-hub .pg-hub,.main[data-h=min].has-hub .pg-hub{display:inline-flex}
+.pg-hub,.pg-hub-m.wts-m{display:none}.main[data-h=low].has-hub .pg-hub-m,.main[data-h=min].has-hub .pg-hub-m{display:inline-flex}.main[data-h=low] .hub-tabs:not(.hidden),.main[data-h=min] .hub-tabs:not(.hidden){display:none}.main[data-h=low] .hub-tabs:not(.hidden)~.pg-hub-x,.main[data-h=low].has-hub .pg-hub,.main[data-h=min].has-hub .pg-hub{display:inline-flex}
 .page-body{padding:10px 16px calc(12px + var(--wts-ib,0px))}
 /* m (600-999): Well · Save · ⋯ ;  s (< 600): Well · ⋯   the rest lies open in one panel */
+.main[data-w=m] .page-header .pg-more,.main[data-w=s] .page-header .pg-more{display:inline-flex;height:32px;min-width:36px;padding:0 9px;border:1px solid var(--border);border-radius:6px;background:var(--bg3);color:var(--text);font-size:15px;align-items:center;justify-content:center;margin:0;flex:none}
+.main .page-header.ph-more .pg-more{color:var(--accent);border-color:var(--accent)}
 .main[data-w=m] .pg-rest2,.main[data-w=s] .pg-rest{display:none}
 .main[data-w=m] .ph-more .pg-rest2,.main[data-w=s] .ph-more .pg-rest{display:block;position:absolute;top:calc(100% + 4px);max-height:calc(100vh - 130px);max-height:calc(100dvh - 130px);overflow:auto;background:var(--bg2);border:1px solid var(--border);border-radius:8px;box-shadow:0 12px 32px rgba(0,0,0,.5);padding:8px;z-index:300}
 .main[data-w=m] .ph-more .pg-rest2{right:16px;width:330px}.main[data-w=s] .ph-more .pg-rest{left:8px;right:8px}.main[data-w=s] .pg-rest2{display:block;margin-top:8px}
+.main[data-w=s] .page-header{padding-left:12px;padding-right:12px;gap:6px}.main[data-w=s] .page-header .pg-head{gap:6px}.main[data-w=s] .page-header h2{font-size:15px}.main[data-w=s] .page-header .pg-explain{display:none}
+.main[data-w=s] .hub-tabs{padding:4px 12px 0}.main[data-w=s] .page-body{padding-left:12px;padding-right:12px;padding-bottom:calc(24px + var(--wts-ib,0px))}
 .main[data-w=s] .wts-well{max-width:120px;border-radius:6px}.main[data-w=s] .wts-well-b{display:none}
 .main[data-w=s] .rest-well{display:flex;border:1px solid var(--border);margin-bottom:8px;height:38px}
 .main:is([data-w=m],[data-w=s]) .pg-rest2 .wts-m{display:block}
@@ -579,15 +575,15 @@
 .main:is([data-w=m],[data-w=s]) .pg-rest2 .v5-hdr-btn[title^=Search]::before{content:none}
 .main:is([data-w=m],[data-w=s]) .pg-rest2 .v5-hdr-btn:not([title^=Search])::after{content:"Settings"}
 .main:is([data-w=m],[data-w=s]) .pg-rest2>*+*{margin-top:8px}
-.main:is([data-w=m],[data-w=s]) .pg-rest2 .export-btns .wts-p{display:grid;grid-template-columns:1fr 1fr 1fr;gap:4px;margin-top:4px}
+.main:is([data-w=m],[data-w=s]) .pg-rest2 .export-btns{flex-wrap:wrap}.main:is([data-w=m],[data-w=s]) .pg-rest2 .export-btns>:is(.wts-b--l,.wts-p){flex:1 1 100%}.main:is([data-w=m],[data-w=s]) .pg-rest2 .export-btns .wts-p{display:grid;grid-template-columns:repeat(6,1fr);gap:4px;margin-top:4px}.main:is([data-w=m],[data-w=s]) .pg-rest2 .export-btns .wts-g:not([hidden]){display:contents}.main:is([data-w=m],[data-w=s]) .pg-rest2 .export-btns .wts-row{grid-column:span 2}.main:is([data-w=m],[data-w=s]) .pg-rest2 .export-btns [data-role=common]>.wts-row:nth-of-type(n+4){grid-column:span 3}.main:is([data-w=m],[data-w=s]) .pg-rest2 .export-btns .wts-h{grid-column:1/-1}
 .main:is([data-w=m],[data-w=s]) .pg-rest2 .export-btns .wts-row,.main[data-w=s] .pg-rest .wts-file-p .wts-row{border:1px solid var(--border);justify-content:center;font-size:12px}
 .main:is([data-w=m],[data-w=s]) .pg-rest2 .export-btns :is(small,.wts-sep){display:none}
-.main:is([data-w=m],[data-w=s]) .pg-rest2 :is(.wts-qr,.rest-two){display:flex;gap:4px}
+.main:is([data-w=m],[data-w=s]) .pg-rest2 :is(.wts-qr,.rest-two){display:flex;gap:4px}.main:is([data-w=m],[data-w=s]) .pg-rest2 .rest-two>.v5-hdr-btn{flex:1 1 0;min-width:0}
 .main:is([data-w=m],[data-w=s]) .pg-rest2 .wts-qr .wts-b{width:auto;flex:1 1 0;border-left:0}.main:is([data-w=m],[data-w=s]) .pg-rest2 .wts-qr .wts-b--l{flex-grow:2}
 .main:is([data-w=m],[data-w=s]) .pg-rest2 .wts-w{display:inline}.main:is([data-w=m],[data-w=s]) .pg-rest2 .wts-ar{display:none}
 .main[data-w=s] .pg-rest .wts-file{display:block}.main[data-w=s] .pg-rest .wts-file>.wts-b--l{width:100%;height:38px;border-radius:6px}.main[data-w=s] .pg-rest .wts-file>.wts-b--r{display:none}
 .main[data-w=s] .pg-rest .wts-file-p{position:static;display:grid;grid-template-columns:1fr 1fr 1fr;gap:4px;max-width:none;min-width:0;border:0;border-radius:0;box-shadow:none;padding:4px 0 0;background:none;max-height:none;overflow:visible}
-.main[data-w=s] .pg-rest .wts-file-p :is(.wts-status-l,.wts-sep){grid-column:1/-1}
+.main[data-w=s] .pg-rest .wts-file-p :is(.wts-status-l,.wts-status-m,.wts-sep,.wts-g){grid-column:1/-1}
 .mob-well{flex:1 1 0;min-width:0;text-align:right;font-size:11px;line-height:14px;color:var(--text2);display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;overflow:hidden}
 .wts-status-l{display:flex;flex-wrap:wrap;gap:4px 8px;padding:6px 10px;font-size:11px;color:var(--text3)}
 /* reminder line: 34 px, in the flow, one at a time */
@@ -596,7 +592,26 @@
 .pg-note-in{display:contents}.pg-note-in>span{flex:1 1 0;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .main[data-w=s] .pg-note{height:auto;min-height:34px;padding:4px 12px}.main[data-w=s] :is(.pg-note-t,.pg-note-in>span){white-space:normal}
 @media (hover:hover){.wts-b:hover,.v5-hdr-btn:hover{border-color:var(--accent);color:var(--accent)}.wts-b--qr:hover{color:#fff}.wts-row:hover{background:var(--bg4)}}
-@media (pointer:coarse){.wts-b,.wts-well,.v5-hdr-btn{height:36px}.wts-well{font-size:16px}.wts-b--r{min-width:40px}.wts-b--ic,.v5-hdr-btn{width:40px}.wts-row{min-height:40px}.wts-units>*,.wts-dc{height:40px}.wts-units>select{font-size:16px}.pg-note{height:42px}.main[data-w=s] .pg-note{min-height:42px}.pg-note .wts-b,.pg-note .btn{height:36px}}
+@media (pointer:coarse){.wts-b,.wts-well,.v5-hdr-btn{height:36px}.wts-well{font-size:16px}.wts-b--r{min-width:40px}.wts-b--ic,.v5-hdr-btn{width:40px}.main[data-w=s] .page-header .pg-help{width:36px;height:36px}.wts-row{min-height:40px}.wts-units>.btn,.wts-units>select,.wts-dc>span{height:40px}.wts-units>select{font-size:16px}.pg-note{height:42px}.main[data-w=s] .pg-note{min-height:42px}.pg-note .wts-b,.pg-note .btn{height:36px}}
+.page-header h2.is-short{font-size:0}.page-header h2.is-short::before{content:attr(data-short);font-size:18px}.main[data-w=l] .page-header h2.is-short::before{font-size:17px}.main[data-w=s] .page-header h2.is-short::before{font-size:15px}
+/* ── 2. the left menu: shown | hidden ── */
+.sb-hide-btn,.nav-open-btn{display:none}
+@media (min-width:769px){
+  .sidebar-brand{position:relative}
+  .sb-hide-btn{display:inline-flex;align-items:center;justify-content:center;position:absolute;top:8px;right:8px;height:28px;min-width:28px;min-height:0;padding:0;border:1px solid transparent;border-radius:6px;background:none;color:var(--text2);font:inherit;font-size:12px;cursor:pointer;gap:6px}
+  .sb-hide-btn:hover,.sb-hide-btn:focus-visible{border-color:var(--border);background:var(--bg2);color:var(--accent)}
+  .sb-hide-btn .sb-keep{display:none}
+  body.nav-off .sidebar{display:none}
+  body.nav-off .nav-open-btn{display:inline-flex}
+  body.nav-off.nav-pop .sidebar{display:flex;position:fixed;left:0;top:0;bottom:0;width:calc(250px + env(safe-area-inset-left));min-width:calc(250px + env(safe-area-inset-left));z-index:120;box-shadow:16px 0 40px rgba(0,0,0,.6)}
+  body.nav-off.nav-pop .sb-hide-btn{top:6px;height:26px;padding:0 8px;border-color:var(--border);background:var(--bg3);color:var(--text)}
+  body.nav-off.nav-pop .sb-hide-btn .sb-keep{display:inline}
+}
+@media (min-width:769px) and (pointer:coarse){.sb-hide-btn{height:40px;min-width:40px;top:4px;right:4px}body.nav-off.nav-pop .sb-hide-btn{height:36px}body.nav-off.nav-pop .sidebar-brand{padding-top:46px}}
+/* popped menu in a very low window: search and Keep open on one line, no logo, version, links */
+@media (min-width:769px) and (max-height:520px){body.nav-off.nav-pop .sidebar-brand{position:static;padding:0;border:0;min-height:0}body.nav-off.nav-pop .sidebar-brand>:not(.sb-hide-btn){display:none}body.nav-off.nav-pop .sb-search{padding-right:112px}body.nav-off.nav-pop .sb-hide-btn{top:calc(8px + env(safe-area-inset-top));right:8px;height:34px}}
+/* narrow and very low (small phone sideways, 200 % zoom): the logo bar goes, its ☰ stands in the header */
+@media (max-width:768px) and (max-height:480px){.mob-header{display:none}.nav-open-btn{display:inline-flex}}
 /* ── 3. compact cards, fields, results: all pages ── */
 .card{padding:12px 14px;margin-bottom:10px}
 .card-title{font-size:12.5px;margin-bottom:8px;padding-bottom:6px}
@@ -613,6 +628,21 @@
 .tabs{max-width:100%;overflow-x:auto}.card,.rbox{min-width:0}
 @media (pointer:coarse){.fg-item input:where(:not([type=checkbox]):not([type=radio]):not([type=range]):not([type=file])),.fg-item select,.page-body .dtable :is(input,select){height:36px;font-size:16px}}
 @media (max-width:768px){.fg,.fg-grid,.cols-2,.cols-3{grid-template-columns:minmax(0,1fr)}}
+/* ── 4. dashboard: the same tiles as rows ── */
+.dash-list{columns:4;column-gap:12px}.main[data-w=l] .dash-list{columns:3}.main[data-w=m] .dash-list{columns:2}.main[data-w=s] .dash-list{columns:1}
+.dash-list .dash-sec{break-inside:avoid;margin:0 0 10px;background:var(--bg3);border:1px solid var(--border);border-radius:8px;padding:8px 6px 6px}
+.dash-list .dash-group-h{margin:0 8px 4px;font-size:11px}.dash-list .dash-grid{display:block}
+.dash-list .dash-card{display:flex;align-items:center;gap:8px;padding:0 34px 0 8px;height:29px;margin:0;border:0;background:none;border-radius:5px}
+.dash-list .dash-card>*{margin:0}.dash-list .dc-icon{font-size:14px;width:18px;text-align:center;flex:none}.dash-list .dash-card p,.dash-list .dash-card .dc-badge{display:none}
+.dash-list .dash-card h3{margin:0;font-size:13px;font-weight:500;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.dash-list .dash-card .dc-fav{top:0;right:4px;width:28px;height:28px;font-size:14px}
+.dash-tools{margin-bottom:10px}.dash-hint{display:none}
+.v5-dash{display:flex;flex-wrap:wrap;align-items:center;gap:4px 18px;padding:6px 12px}.v5-dash>.card-title{margin:0;padding:0;border:0}.v5-dash .v5-dash-row{display:flex;align-items:center;gap:6px;margin:0;padding:0;border:0}.v5-dash .v5-dash-k{width:auto;min-width:0}
+@media (hover:hover){.dash-list .dash-card:hover{background:var(--bg4);transform:none;box-shadow:none}}
+@media (pointer:coarse){.dash-list .dash-card{height:36px}.dash-list .dash-card .dc-fav{height:36px;width:36px}}
+/* ── 5. help beside the page from 760 px on, a sheet below ── */
+.help-dock{flex:0 0 clamp(320px,calc(100vw - 480px),400px);min-width:0;display:flex;flex-direction:column;background:var(--bg2);border-left:1px solid var(--border);overflow:hidden;padding-top:var(--wts-it,0px)}
+.help-dock[hidden]{display:none}.help-dock-b{flex:1 1 0;overflow:auto;padding:12px 14px calc(12px + var(--wts-ib,0px))}
+@media (max-width:759px){.help-dock{position:fixed;left:0;right:0;bottom:0;height:62%;z-index:90;border-left:0;border-top:2px solid var(--accent);border-radius:14px 14px 0 0;padding-top:0}.help-dock.is-full{height:calc(100% - 48px)}}
 /* ── top of a module: bar, strip, answers. Stays in view; #pgBody.wts-loose = only the bar stays (phone, or the block would take over 30 % of the page) ── */
 .wts-top{position:sticky;top:-10px;z-index:30;background:var(--bg1);padding:10px 0 2px;margin:-10px 0 6px}
 .wts-bar{position:relative;display:flex;align-items:center;gap:6px;min-height:40px;padding:0 0 6px;box-sizing:border-box}
@@ -716,7 +746,7 @@ button.wts-a{cursor:pointer}
 .wts-io .card,.wts-io .rbox{margin:0 0 8px;padding:8px 12px}
 .wts-io .rbox>div:not([class]){font-size:12.5px;line-height:1.4}
 :root{--wts-warn:var(--yellow)}
-.wts-old{color:var(--text2);--text:var(--text2);--text3:var(--text2);--accent:var(--text2);--green:var(--text2);--yellow:var(--text2);--red:var(--text2);--blue:var(--text2);--purple:var(--text2)}.wts-old :is(canvas,svg,img){opacity:.55}   /* an old result: every letter grey, no colour; pictures faded */
+.wts-old,.wts-stale{color:var(--text2);--text:var(--text2);--text3:var(--text2);--accent:var(--text2);--green:var(--text2);--yellow:var(--text2);--red:var(--text2);--blue:var(--text2);--purple:var(--text2)}.wts-old :is(canvas,svg,img),.wts-stale:is(canvas,svg,img),.wts-stale :is(canvas,svg,img){opacity:.55}   /* an old result: every letter grey, no colour; pictures faded */
 .wts-oldchip{display:inline-block;margin-left:8px;padding:0 7px;border:1px solid var(--wts-warn);border-radius:9px;color:var(--wts-warn);font-size:11px;line-height:16px;font-weight:600;vertical-align:1px}
 /* one-line fields: label | input | unit */
 .fg.wts-line{display:grid;grid-template-columns:repeat(var(--wts-n,1),minmax(0,1fr));gap:3px 16px}
@@ -1230,6 +1260,7 @@ tr.wts-row-off{display:none}   /* a blank table row only: it is not in the repor
         <button class="mob-burger" id="mobBurger" onclick="toggleMobileSidebar()" aria-label="Menu" aria-controls="sidebar">&#9776;</button>
         <img id="mobLogo" alt="H2Oil">
         <span class="mob-title">H<sub style="font-size:8px">2</sub>Oil</span>
+        <span class="mob-well"></span>
     </div>
     <div class="sidebar-overlay" id="sidebarOverlay" onclick="closeMobileSidebar()"></div>
 
@@ -1239,6 +1270,7 @@ tr.wts-row-off{display:none}   /* a blank table row only: it is not in the repor
           <img src="data:image/png;base64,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" alt="H2Oil">
           <script>(function(){var s=document.querySelector('.sidebar-brand img'),m=document.getElementById('mobLogo');if(s&&m)m.src=s.src;})();</script>
           <div><h1>H<sub style="font-size:9px;vertical-align:baseline;margin:0 1px">2</sub>Oil</h1><p id="appVersionLabel">Well Testing Suite v5.6.3</p><button type="button" class="sb-relnotes" id="sbReleaseNotes" data-nav="releasenotes" title="Release notes — what&#8217;s new in this version">&#128221; What&#8217;s new</button><!--help-host-patch:H2--><span class="sb-sep" aria-hidden="true"> &#183; </span><button type="button" class="sb-relnotes" id="sbHelp" data-nav="help" title="Help and user guide">? Help</button></div>
+          <button type="button" id="navHideBtn" class="sb-hide-btn" title="Hide the menu" aria-label="Hide the menu" aria-controls="sidebar"><span class="sb-ic" aria-hidden="true"><svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><rect x="1.75" y="2.75" width="12.5" height="10.5" rx="1.5"/><path d="M6 3v10M11.5 6 9.5 8l2 2"/></svg></span><span class="sb-keep">Keep open</span></button>
         </div>
         <div class="sb-search" role="search"><input type="search" id="sb_search" placeholder="Search calculators" aria-label="Search calculators" autocomplete="off" spellcheck="false" data-no-persist></div>
         <div class="sb-empty hidden" id="sb_empty">No calculator matches.</div>
@@ -1336,27 +1368,44 @@ tr.wts-row-off{display:none}   /* a blank table row only: it is not in the repor
     <!-- Main -->
     <div class="main" role="main">
         <div id="wtsTermsNote" class="wts-terms-note" role="region" aria-label="Terms of Use" hidden><p>By continuing to use the Well Testing Suite you accept the <a href="https://welltest.h2oil.co.uk/terms.html" id="wtsTermsNoteLink" target="_blank" rel="noopener">Terms of Use</a>. Results are aids to engineering judgement: check them, and have a competent person approve any operational decision.</p><button type="button" id="wtsTermsNoteOk">OK</button></div>
-        <div class="page-header" style="display:flex;align-items:flex-start;justify-content:space-between;flex-wrap:wrap;gap:8px">
+        <div class="page-header">
+          <!-- 6.3 (docs/UI-PLAN.md 3.2, 3.3): one row, 52 px. What stands in it and what under a menu follows data-w / data-h on .main, written by WTS_ui.layout() -->
+          <button type="button" id="navOpenBtn" class="wts-b wts-b--ic nav-open-btn" aria-controls="sidebar" aria-expanded="false" aria-label="Open the menu" title="Open the menu"><span aria-hidden="true">&#9776;</span></button>
           <div class="pg-head"><!--help-host-patch:H3--><div><h2 id="pgTitle">Dashboard</h2><p id="pgSub">Select a module to get started</p></div><button type="button" id="pgHelpBtn" class="pg-help" aria-label="Help for this page" title="Help for this page (F1)" hidden>?</button><!--v55-host-patch:E1--><button type="button" id="pgExplainBtn" class="pg-help pg-explain" aria-label="Explain this result" title="Explain this result" hidden>Why?</button></div>
-          <button type="button" id="pgMoreBtn" class="pg-more" aria-expanded="false" title="File, units and export tools" aria-label="Page tools: file, units and export">&#8943; Tools</button>
-          <div class="page-actions" style="display:flex;align-items:center;gap:10px;flex-wrap:wrap;margin-top:4px">
+          <div class="page-actions">
             <!-- account control: web only -->
             <!-- Well switcher (multi-well projects). Wired by prism-build/29-multiwell.js. -->
             <div id="wts_well_host"></div>
-            <!-- Project File toolbar (New / Open / Save). Wired by prism-build/29-project-save.js. -->
+            <!-- Narrow page: everything after the well list opens from here (WTS_header) -->
+            <button type="button" id="pgMoreBtn" class="pg-more" aria-expanded="false" aria-controls="pgRest" title="Save, units, PDF, reports, settings" aria-label="Save, units, PDF, reports, settings">&#8943;</button>
+            <div id="pgRest" class="pg-rest">
+            <button type="button" class="wts-row rest-well" id="pgWellBtn">Well: new, copy, rename, compare&#8230;</button>
+            <!-- Project file: Save and its menu. Wired by prism-build/29-project-save.js. -->
             <div id="wts_project_toolbar_host"></div>
-            <!-- Unit-system toggle (Imperial / Metric). Wired by prism-build/22-units.js. -->
-            <div id="wts_unit_toggle_host"></div>
+            <div id="pgRest2" class="pg-rest2">
+            <!-- Units, standard conditions, number format. Wired by prism-build/22-units.js and 50-a11y.js. -->
+            <div class="wts-m"><button type="button" id="pgUnitsBtn" class="wts-b wts-b--menu" title="Units, standard conditions, number format"><span><span class="u-txt">Field</span><span class="u-long"> units</span> &#9662;</span></button><div id="pgUnitsPanel" class="wts-p" role="group" aria-label="Units" hidden><div class="wts-h">Units</div><div id="wts_unit_toggle_host"></div></div></div>
+            <!-- What this page writes out: PDF, the other forms under the arrow; a module adds its own rows (WTS_header.items). -->
+            <div class="export-btns wts-m" id="exportBtns" style="display:none">
+              <button type="button" class="wts-b wts-b--l" data-pdf onclick="exportPagePDF()" title="Report as PDF">PDF</button>
+              <button type="button" id="pgExportBtn" class="wts-b wts-b--r" aria-label="More exports" title="Workbook, charts, CSV, JSON, copy">&#9662;</button>
+              <div id="pgExportPanel" class="wts-p" hidden>
+              <div class="wts-g" data-role="first"></div>
+              <div class="wts-g" data-role="common">
+              <!-- v51-xlsx-host-patch:X1 --><button type="button" class="wts-row" onclick="exportPageXLSX()" title="Export inputs, results and charts as an .xlsx workbook"><span>Workbook</span><small>.xlsx</small></button>
+              <button type="button" class="wts-row" onclick="exportPagePNG()" title="Export charts as PNG"><span>Charts</span><small>.png</small></button>
+              <button type="button" class="wts-row" onclick="exportPageCSV()" title="Export inputs and results as CSV"><span>CSV table</span><small>.csv</small></button>
+              <button type="button" class="wts-row" onclick="exportPageJSON()" title="Export inputs and results as JSON"><span>JSON data</span><small>.json</small></button>
+              <hr class="wts-sep">
+              <button type="button" class="wts-row" id="copyResultsBtn" onclick="copyPageResults()" title="Copy inputs and results as text (tables tab-separated)"><span>Copy results</span><small></small></button>
+              </div>
+              <div class="wts-g" data-role="export"></div>
+              </div>
+            </div>
             <!-- Quick-report button. Wired by prism-build/30-quick-report.js. -->
             <div id="wts_quick_report_host"></div>
-            <!-- v5-shell-host-patch:S3 --><button type="button" id="wtsPalBtn" class="v5-hdr-btn" title="Search pages and commands (Ctrl+K)" aria-label="Search pages and commands">&#9906; Search</button><button type="button" id="wtsSetBtn" class="v5-hdr-btn" title="Settings" aria-label="Settings">&#9881;</button>
-            <div class="export-btns" id="exportBtns" style="display:none;gap:6px;flex-wrap:wrap">
-              <button class="btn-export" id="copyResultsBtn" onclick="copyPageResults()" title="Copy inputs and results as text (tables tab-separated)">&#128203; Copy results</button>
-              <button class="btn-export" onclick="exportPagePDF()" title="Export as PDF report">&#128424; PDF</button>
-              <button class="btn-export" onclick="exportPagePNG()" title="Export charts as PNG">&#128247; PNG</button>
-              <button class="btn-export" onclick="exportPageCSV()" title="Export inputs and results as CSV">&#128196; CSV</button>
-              <button class="btn-export" onclick="exportPageJSON()" title="Export inputs and results as JSON">{ } JSON</button>
-              <!-- v51-xlsx-host-patch:X1 --><button class="btn-export" onclick="exportPageXLSX()" title="Export inputs, results and charts as an .xlsx workbook">&#128202; Workbook</button>
+            <!-- v5-shell-host-patch:S3 --><div class="rest-two"><button type="button" id="wtsPalBtn" class="v5-hdr-btn" title="Search pages and commands (Ctrl+K)" aria-label="Search pages and commands">&#9906; Search</button><button type="button" id="wtsSetBtn" class="v5-hdr-btn" title="Settings" aria-label="Settings">&#9881;</button></div>
+            </div>
             </div>
           </div>
         </div>
@@ -1507,12 +1556,13 @@ function __lsFullNotice(key, err) {
     if(__lsFullWarned || !__isQuotaError(err)) return;
     __lsFullWarned = true;
     try { document.dispatchEvent(new CustomEvent('wts:storage-full', { detail: { key } })); } catch(_) {}
+    try { if(window.WTS_header && window.WTS_header.failed) { window.WTS_header.failed('Device storage is full: some changes were not saved on this device. Press Save to keep a copy of your work.'); return; } } catch(_) {}
     try {
         const t = document.createElement('div');
         t.className = 'save-flash show';
         t.setAttribute('role', 'alert');
         t.style.cssText = 'background:#da3633;max-width:min(360px,calc(100vw - 32px));white-space:normal;line-height:1.4';
-        t.textContent = 'Device storage is full — some changes were not saved on this device. Use File → Save to keep a copy of your work.';
+        t.textContent = 'Device storage is full — some changes were not saved on this device. Press Save to keep a copy of your work.';
         document.body.appendChild(t);
         setTimeout(() => t.remove(), 8000);
     } catch(_) {}
@@ -1569,8 +1619,6 @@ function saveInputs(key, ids) {
     __currentCalcIds = ids;
     const data = __legacyRecord(ids);
     __lsSet(LS_PREFIX+key, JSON.stringify(data));
-    // Flash indicator
-    const fl=$('saveFlash'); if(fl){fl.classList.add('show'); setTimeout(()=>fl.classList.remove('show'),1200);}
 }
 function loadInputs(key, ids) {
     __currentCalcKey = key;
@@ -2692,7 +2740,11 @@ document.addEventListener('wts:number-format-changed', () => {
     __fmtRecalc = shown;
 });
 
+// 6.3: an entry that is still open is finished before a page is left, saved or written out; WTS_ui is the page kit (prism-build/29-ui-kit.js)
+function __settle(leave) { try { return window.WTS_ui && window.WTS_ui.settle ? window.WTS_ui.settle(!!leave) : null; } catch(e) { return null; } }
+function __ui(fn, ...a) { try { if(window.WTS_ui && window.WTS_ui[fn]) window.WTS_ui[fn](...a); } catch(e) { console.warn('[page] ' + fn + ' failed', e); } }
 function nav(p) {
+    const left = __settle(true); __ui('closeMenus');   // before the snapshot and the autosave of the page that is left: they hold the values that are set
     try { __v5SnapLeave(); } catch(e) {}   /* v5-report-host-patch:R4-leave: capture a pending snapshot before the page is left */
     // Persist pending edits of the page we are leaving (universal autosave)
     if(__pageDirty) __flushPageState(false);
@@ -2703,8 +2755,8 @@ function nav(p) {
     __uiRecordRecent(p);                       // dashboard "Recently used"
     document.querySelectorAll('.nav-btn').forEach(b => b.classList.toggle('active', b.dataset.p === p));   // live list: includes registry buttons
     closeMobileSidebar();
-    try { __phoneHeaderMore(false); } catch(e) {}
     render();
+    if(left) __ui('done', left);   // "Not set: …" stands on the new page
 }
 
 // Well Comparison (multi-well projects, prism-build/29-multiwell.js).
@@ -2718,20 +2770,6 @@ function __renderWells(body) {
 // Navigate from injected modules (well switcher, comparison page).
 window.WTS_nav = p => nav(String(p || 'home'));
 
-// Phone header (4.8): #pgMoreBtn opens / closes the File, Units and Export rows (CSS hides them below 600 px
-// unless .page-header has .ph-more); a navigation closes them again.
-function __phoneHeaderMore(open) {
-    const b = $('pgMoreBtn'), h = b && b.parentNode;
-    if(!b || !h || !h.classList) return;
-    const on = (open === undefined) ? !h.classList.contains('ph-more') : !!open;
-    h.classList.toggle('ph-more', on);
-    b.setAttribute('aria-expanded', on ? 'true' : 'false');
-}
-(function () {
-    const b = $('pgMoreBtn');
-    if(b && b.addEventListener) b.addEventListener('click', () => __phoneHeaderMore());
-})();
-
 // Another page opens at its top; the same page drawn again (unit system, 1,5, theme, project) stays where it was.
 let __renderedPage = null;
 const __pageScrollers = body => [body, typeof body.closest === 'function' ? body.closest('.main') : null, document.scrollingElement].filter((e, i, a) => e && a.indexOf(e) === i);
@@ -2741,6 +2779,7 @@ function render() {
     if(__pageDirty) __flushPageState(false);   // same-page re-render keeps pending edits
     const scr = __pageScrollers(body), again = __renderedPage === page, at = scr.map(e => e.scrollTop);
     __renderedPage = page;
+    __ui('clear');                             // the message and the notes of the old page go; what the new page writes while it draws stays
     body.innerHTML = '';
     if(!again) scr.forEach(e => { if(e.scrollTop) e.scrollTop = 0; });   // before the page draws: a page that scrolls to a part of itself still can
     const empty = scr.map(e => e.scrollTop);
@@ -2757,11 +2796,13 @@ function render() {
     if(eb) eb.style.display = (page==='home'||page==='clientinfo'||page==='help'||page==='account'||page==='admin') ? 'none' : 'flex';   /* help-host-patch:H4 */ /* accounts: no page export on the account / admin pages (H10) */
     try { if(window.WTS_help && typeof window.WTS_help.syncHeader === 'function') window.WTS_help.syncHeader(page); } catch(e) {}   /* help-host-patch:H3 */
     try { if (window.WTS_explain && typeof window.WTS_explain.syncHeader === 'function') window.WTS_explain.syncHeader(page); } catch (e) {}   /* v55-host-patch:E2 */
+    try { if(window.WTS_header) window.WTS_header.page(page); } catch(e) {}   // short title, tooltip, hub ▾, the PDF button's tooltip, the mark in Save
     // Notify analytics + any other listeners that the SPA has navigated.
     // Used by the GA4 tracker for virtual page_view + scroll-depth reset.
     try { document.dispatchEvent(new CustomEvent('h2oil:pagechange', { detail: { page } })); } catch(_){}
     // Phone card layout for input tables — after pagechange, whose listeners (units layer) rewrite header unit labels.
     try { __wtsStackTables(body); } catch(e) {}
+    __ui('layout');
     if(again) scr.forEach((e, i) => { if(at[i] && e.scrollTop === empty[i]) e.scrollTop = at[i]; });   // not when the page scrolled itself
 }
 
@@ -3158,7 +3199,7 @@ window.saveClientInfo = function() {
     const ok = __lsSet('h2oil_client_info', JSON.stringify(ci));
     $('ci_status').innerHTML = ok
         ? '<span style="color:var(--green);font-weight:600">&#10003; Client info saved successfully</span>'
-        : '<span style="color:var(--red);font-weight:600">&#10007; Not saved — device storage is full (remove the client logo or use File → Save)</span>';
+        : '<span style="color:var(--red);font-weight:600">&#10007; Not saved — device storage is full (remove the client logo or press Save)</span>';
     setTimeout(()=>{ const s=$('ci_status'); if(s) s.innerHTML=''; }, ok ? 2000 : 6000);
 };
 
@@ -3833,6 +3874,7 @@ function __ownExport(kind) {
     return typeof f === 'function' ? f : null;
 }
 window.exportPagePDF = function() {
+    __settle();
     { const own = __ownExport('pdf'); if(own) return own(); }
     const body = $('pgBody');
     if(!body) { alert('No page content to export'); return; }
@@ -3850,6 +3892,7 @@ function _loadImg(src) {
     });
 }
 window.exportPagePNG = async function() {
+    __settle();
     { const own = __ownExport('png'); if(own) return own(); }
     const body = $('pgBody');
     if(!body) { alert('No page content to export'); return; }
@@ -4215,15 +4258,18 @@ function _markStaleResult(tg) {
         if(!res.length) continue;
         if(!n.querySelector(_STALE_CALC_BTN)) return;
         res.forEach(r => _resNodes(r).forEach(c => { if(!c.classList.contains('val-error')) c.classList.add('wts-stale', 'rp-skip'); }));
+        __staleChip();
         return;
     }
 }
+function __staleChip() { try { if(window.WTS_shell && window.WTS_shell.chip) window.WTS_shell.chip(); } catch(e) {} }
+document.addEventListener('click', e => { if(e.target && e.target.closest && e.target.closest(_STALE_CALC_BTN)) __staleChip(); });   // the button has done its work: the mark in the title goes
 const _resNodes = r => r.tagName === 'TABLE' ? [r] : [...r.children];
 // Typing in a field marks the result at the first digit. When the edit is taken back (Esc in the box of 22-units.js) the marks are put back as
 // they were at its start: __wtsStaleMarks() remembers them and returns the function for that.
 window.__wtsStaleMarks = function() {
     const body = $('pgBody'), was = body ? new Set(body.querySelectorAll('.wts-stale')) : new Set();
-    return () => { if(body) body.querySelectorAll('.wts-stale').forEach(e => { if(!was.has(e)) e.classList.remove('wts-stale', 'rp-skip'); }); };
+    return () => { if(body) body.querySelectorAll('.wts-stale').forEach(e => { if(!was.has(e)) e.classList.remove('wts-stale', 'rp-skip'); }); __staleChip(); };
 };
 // The words for a result that is out of date. kept = false: the section an export gets instead of the results it leaves out;
 // true: the note on the last calculation the Quick Report still holds (its own inputs with its own results).
@@ -4629,6 +4675,7 @@ function _jobReportParts(opts) {
         subtitle: (ci.well ? ci.well + ' · ' : '') + (tpl.id === 'all' ? '' : tpl.name + ' · ') + out.n + ' calculator' + (out.n === 1 ? '' : 's') };
 }
 window.WTS_exportJobReport = function(opts) {
+    __settle();
     const r = _jobReportParts(opts);
     if(r.empty) {
         alert(r.tpl.id === 'all'
@@ -5602,6 +5649,7 @@ window.WTS_reportModel = {
     save(r) { return saveBlobWithDialog(new Blob([r.bytes], { type: __V51_XLSX_MIME }), r.filename || 'workbook.xlsx', [{ description: 'Workbook', accept: { [__V51_XLSX_MIME]: ['.xlsx'] } }]); }
 };
 window.exportPageXLSX = async function() {
+    __settle();
     const body = $('pgBody');
     if(!body) { alert('No page content to export'); return false; }
     const X = window.WTS_xlsx;
@@ -5639,6 +5687,7 @@ function __v51ResultTablesXLSX(m, scope) {
         .then(() => ({ ok: true, fingerprint: fp.hex16, sheets: r.sheets.slice(), writer: 'WTS_xlsx', bytes: r.bytes }));
 }
 window.exportPageCSV = async function() {
+    __settle();
     { const own = __ownExport('csv'); if(own) return own(); }
     const body = $('pgBody');
     if(!body) { alert('No page content to export'); return false; }
@@ -5648,6 +5697,7 @@ window.exportPageCSV = async function() {
     return saveBlobWithDialog(blob, _resultsFile(model, 'csv'), [{ description:'CSV file', accept:{ 'text/csv':['.csv'] } }]);
 };
 window.exportPageJSON = async function() {
+    __settle();
     { const own = __ownExport('json'); if(own) return own(); }
     const body = $('pgBody');
     if(!body) { alert('No page content to export'); return false; }
@@ -5680,6 +5730,7 @@ function _resultsText(model) {
 }
 window.WTS_resultsText = _resultsText;
 function __flashMsg(msg) {
+    if(window.WTS_ui && window.WTS_ui.done) { window.WTS_ui.done(msg); return; }
     const fl = $('saveFlash');
     if(!fl || !fl.classList) return;
     const prev = fl.getAttribute('data-default') || fl.textContent;
@@ -5689,6 +5740,7 @@ function __flashMsg(msg) {
     setTimeout(() => { fl.classList.remove('show'); fl.textContent = prev; }, 1400);
 }
 window.copyPageResults = async function() {
+    __settle();
     { const own = __ownExport('copy'); if(own) return own(); }
     const body = $('pgBody');
     if(!body) return false;
@@ -6022,6 +6074,15 @@ function _prismSendWire(p, phases, getRate) {
     });
 }
 
+// 6.3: a bar with its own buttons (backup, 15 °C, new version) stands in the reminder line under the header, one at a time (WTS_ui.note). It may wait
+// behind another one, so it is not looked for in the document. Without the kit it lies over the page as before.
+function __noteBar(id, el, first) {
+    const U = window.WTS_ui;
+    if(U && U.note) { U.note(el ? { id, el, first: !!first, keep: true } : id); return; }
+    if(el) document.body.appendChild(el); else if($(id)) $(id).remove();
+}
+__noteBar.has = id => { const U = window.WTS_ui; return U && U.note ? U.note.has(id) : !!$(id); };
+
 // (offline service worker: web only — stripped from the iOS bundle)
 
 /* v5-shell-host-patch:S5 */
@@ -6047,6 +6108,10 @@ const WTS_shell = (function () {
         const e = (window.WTS_calcRegistry || {})[route];
         if (e && typeof e.status === 'function') { try { st = e.status(); } catch (x) { st = null; } }
         const sn = snapOf(route), at = sn && sn.at ? String(sn.at) : null;
+        if (!st && route === 'prism') {   // the fit itself knows whether data, model or period changed after it was made
+            let f = null; try { f = typeof window.PRiSM_getLastFit === 'function' ? window.PRiSM_getLastFit() : null; } catch (x) { f = null; }
+            if (f && f.stale) return { state: 'stale', at: at, text: ('Inputs changed: ' + (f.staleWhy || 'the data or the model after the fit')).slice(0, 80), next: { route: route, label: 'Recalculate' } };
+        }
         if (!st || typeof st !== 'object') st = at ? { state: 'result', at: at, text: 'Result captured', next: null } : { state: 'empty', at: null, text: 'No result yet', next: null };
         const s = stale[route];
         if (s) {
@@ -6062,14 +6127,20 @@ const WTS_shell = (function () {
         routes.forEach(r => { if (snapOf(r) || hasFit(r) || ((window.WTS_calcRegistry || {})[r] && (window.WTS_state || {})[r])) stale[r] = { at: now, why: why }; });
         chip();
     }
+    // The chip in the title line has this one writer: the reason a module gave for the open page (WTS_ui.stale), else a result on the page that waits for
+    // Calculate, else what the list above says. One text; the reason is the tooltip.
     function chip() {
         const head = $('pgTitle'), host = head && head.parentNode;
         if (!host) return;
-        let c = $('pgStaleChip');
-        const st = (typeof page === 'string' && page !== 'home') ? status(page) : null;
-        if (!st || st.state !== 'stale') { if (c && c.parentNode) c.parentNode.removeChild(c); return; }
+        let c = $('pgStaleChip'), why = null;
+        const st = (typeof page === 'string' && page !== 'home') ? status(page) : null, body = $('pgBody');
+        try { why = window.WTS_ui && window.WTS_ui.staleWhy ? window.WTS_ui.staleWhy() : null; } catch (e) { why = null; }
+        if (why == null && st && st.state === 'stale') why = String(st.text || '').replace(/^Inputs changed:?\s*/, '');
+        if (why == null && body && body.querySelector && body.querySelector('.wts-stale')) why = 'press Calculate for new results';
+        if (why == null) { if (c && c.parentNode) c.parentNode.removeChild(c); return; }
         if (!c) { c = document.createElement('span'); c.id = 'pgStaleChip'; c.className = 'v5-stale-chip'; c.setAttribute('role', 'status'); host.appendChild(c); }
-        c.textContent = '⚠ ' + st.text + ' — recalculate';
+        if (c.textContent !== '⚠ Inputs changed') c.textContent = '⚠ Inputs changed';
+        c.title = why ? 'Inputs changed: ' + why : 'Inputs changed';
     }
     // ── job dashboard (DASH_FIELDS) ──
     function lastExport() {
@@ -6307,14 +6378,14 @@ const WTS_shell = (function () {
         if (savedThisVisit || !Object.keys(_reportSnaps || {}).length) return false;
         let last = NaN; try { last = Date.parse(localStorage.getItem(NUDGE_KEY) || ''); } catch (e) {}
         if (isFinite(last) && now - last < NUDGE_DAYS * 864e5) return false;
-        if ($('wtsNudge')) return false;
+        if (__noteBar.has('wtsNudge')) return false;
         const bar = document.createElement('div'); bar.id = 'wtsNudge'; bar.className = 'v5-nudge'; bar.setAttribute('role', 'status');
         bar.innerHTML = '<span>Your work lives in this browser. Save a project file as a backup.</span><button type="button" class="btn btn-primary" id="wtsNudgeSave">Save project</button><button type="button" class="btn btn-secondary" id="wtsNudgeLater" aria-label="Later">Later</button>';
-        document.body.appendChild(bar);
-        const done = () => { try { __lsSetRaw(NUDGE_KEY, new Date().toISOString()); } catch (e) {} if (bar.parentNode) bar.parentNode.removeChild(bar); };
+        const done = () => { try { __lsSetRaw(NUDGE_KEY, new Date().toISOString()); } catch (e) {} __noteBar('wtsNudge'); };
         // the bar goes, and the 7 days start, when the file is written (wts:projectfile below); after a cancelled dialog it stays
-        $('wtsNudgeSave').addEventListener('click', () => { headerFile('save'); });
-        $('wtsNudgeLater').addEventListener('click', done);
+        bar.querySelector('#wtsNudgeSave').addEventListener('click', () => { headerFile('save'); });
+        bar.querySelector('#wtsNudgeLater').addEventListener('click', done);
+        __noteBar('wtsNudge', bar, true);
         return true;
     }
     // ── B9: on a switch to Metric with standard conditions at "calculator default", offer 15 °C / 101.325 kPa (once per visit; the
@@ -6324,37 +6395,29 @@ const WTS_shell = (function () {
         const B = window.WTS_baseConditions, U = window.WTS_units;
         if (b9Offered || !B || typeof B.set !== 'function' || (typeof B.isSet === 'function' && B.isSet()) || !U || !U.getSystem || U.getSystem() !== 'metric') return false;
         b9Offered = true;
-        if ($('wtsB9')) return false;
+        if (__noteBar.has('wtsB9')) return false;
         const bar = document.createElement('div'); bar.id = 'wtsB9'; bar.className = 'v5-nudge'; bar.setAttribute('role', 'status');
         bar.innerHTML = '<span>Metric: refer standard volumes to 15 °C / 101.325 kPa for this project? (Now each calculator uses its own default.)</span>' +
             '<button type="button" class="btn btn-primary" id="wtsB9Yes">Use 15 °C / 101.325 kPa</button><button type="button" class="btn btn-secondary" id="wtsB9No">Keep</button>';
-        document.body.appendChild(bar);
-        const close = () => { if (bar.parentNode) bar.parentNode.removeChild(bar); };
-        $('wtsB9Yes').addEventListener('click', () => { try { B.set('15C_101.325'); } catch (e) {} close(); });
-        $('wtsB9No').addEventListener('click', close);
+        const close = () => __noteBar('wtsB9');
+        bar.querySelector('#wtsB9Yes').addEventListener('click', () => { try { B.set('15C_101.325'); } catch (e) {} close(); });
+        bar.querySelector('#wtsB9No').addEventListener('click', close);
+        __noteBar('wtsB9', bar);
         return true;
     }
     // The question belongs to Metric with "calculator default": it goes away with Imperial or with a choice in the Std selector, and, not
     // answered, is asked again with the next switch to Metric.
     function dropMetricOffer() {
-        const bar = $('wtsB9'), B = window.WTS_baseConditions, U = window.WTS_units;
+        const B = window.WTS_baseConditions, U = window.WTS_units;
         const std = !!(B && typeof B.isSet === 'function' && B.isSet());
-        if (!bar || (!std && U && U.getSystem && U.getSystem() === 'metric')) return false;
-        if (bar.parentNode) bar.parentNode.removeChild(bar);
+        if (!__noteBar.has('wtsB9') || (!std && U && U.getSystem && U.getSystem() === 'metric')) return false;
+        __noteBar('wtsB9');
         if (!std) b9Offered = false;
         return true;
     }
     // ── wiring ──
-    function phoneHeaderEscape() {
-        const b = $('pgMoreBtn'), h = b && b.parentNode;
-        if (!h || !h.classList || !h.classList.contains('ph-more')) return false;
-        __phoneHeaderMore(false); try { b.focus(); } catch (e) {}
-        return true;
-    }
     function init() {
         if (typeof document === 'undefined' || typeof document.addEventListener !== 'function') return false;
-        const b = $('pgMoreBtn');
-        if (b && b.setAttribute) b.setAttribute('aria-controls', 'wts_project_toolbar_host wts_unit_toggle_host exportBtns');   // crosscut-48-06
         const pb = $('wtsPalBtn'); if (pb) pb.addEventListener('click', () => openPalette());
         const sb = $('wtsSetBtn'); if (sb) sb.addEventListener('click', () => openSettings());
         document.addEventListener('keydown', e => {
@@ -6366,8 +6429,7 @@ const WTS_shell = (function () {
             }
             if (e.key === 'Escape') {
                 if ($('wtsPal') && !$('wtsPal').hidden) { closePalette(); return; }
-                if ($('wtsSet')) { closeSettings(); return; }
-                phoneHeaderEscape();
+                if ($('wtsSet')) closeSettings();
             }
         });
         document.addEventListener('h2oil:pagechange', ev => {
@@ -6380,6 +6442,7 @@ const WTS_shell = (function () {
         if (typeof window.addEventListener === 'function') {
             window.addEventListener('prism:well-changed', () => markStale(['prism'], 'Well & Test inputs'));
             window.addEventListener('prism:fit-updated', () => { delete stale.prism; chip(); });
+            ['prism:dataset-loaded', 'prism:model-changed', 'prism:period-changed'].forEach(t => window.addEventListener(t, () => { if (page === 'prism') chip(); }));
         }
         document.addEventListener('wts:wellperf-model-changed', () => markStale(['welldyn'], 'the Well Performance model'));
         document.addEventListener('wts:base-conditions-changed', () => markStale(Object.keys(_reportSnaps || {}).filter(r => r !== page), 'standard conditions'));
@@ -6392,7 +6455,7 @@ const WTS_shell = (function () {
         document.addEventListener('wts:projectfile', ev => {   // {name} after a save or an open; null after New (nothing was saved)
             if (!ev || !ev.detail) return;
             savedThisVisit = true; try { __lsSetRaw(NUDGE_KEY, new Date().toISOString()); } catch (e) {}
-            const bar = $('wtsNudge'); if (bar && bar.parentNode) bar.parentNode.removeChild(bar);
+            __noteBar('wtsNudge');
         });
         document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') nudge(); });
         document.addEventListener('wts:unit-system-changed', () => { dropMetricOffer(); offerMetricBase(); });
@@ -56335,6 +56398,8 @@ _registerPanel(6, {
         }
         var oldSystem = _state.system;
         if (oldSystem === newSystem) return;
+        var K = G.WTS_ui, left = null;   // 6.3: an open entry is finished in its own unit first; waiting cells are taken back
+        try { left = K && K.settle ? K.settle(true) : null; } catch (e) { /* the kit is optional */ }
         _state.system = newSystem;
         _writePersisted(newSystem);
 
@@ -56357,6 +56422,7 @@ _registerPanel(6, {
                 }));
             }
         } catch (e) {}
+        if (left) K.done(left);
     }
 
     // ───────────────────────────────────────────────────────────────
@@ -56484,19 +56550,11 @@ _registerPanel(6, {
         var imp = _byId('wts_units_imperial');
         var met = _byId('wts_units_metric');
         var active = _state.system;
-        if (imp && imp.style) {
-            imp.style.background = (active === 'imperial') ? 'var(--accent, #f0883e)' : 'transparent';
-            imp.style.color      = (active === 'imperial') ? '#0d1117' : 'var(--text2, #8b949e)';
-            imp.style.fontWeight = (active === 'imperial') ? '700' : '500';
-        }
-        // P10: a two-button toggle — the pressed state is announced, not just coloured.
+        // the pressed state is announced; its look follows aria-pressed (UI63 block of the page)
         if (imp && imp.setAttribute) imp.setAttribute('aria-pressed', active === 'imperial' ? 'true' : 'false');
         if (met && met.setAttribute) met.setAttribute('aria-pressed', active === 'metric' ? 'true' : 'false');
-        if (met && met.style) {
-            met.style.background = (active === 'metric') ? 'var(--accent, #f0883e)' : 'transparent';
-            met.style.color      = (active === 'metric') ? '#0d1117' : 'var(--text2, #8b949e)';
-            met.style.fontWeight = (active === 'metric') ? '700' : '500';
-        }
+        var b = _byId('pgUnitsBtn'), t = b && b.querySelector ? b.querySelector('.u-txt') : null;   // 6.3: the button of the header names the system
+        if (t) t.textContent = active === 'metric' ? 'Metric' : 'Field';
     }
 
     function renderToggle(container) {
@@ -56515,13 +56573,10 @@ _registerPanel(6, {
         wrap.id = _toggleId;
         wrap.setAttribute('role', 'group');                       // P10
         wrap.setAttribute('aria-label', 'Unit system and standard conditions');
-        wrap.style.cssText = 'display:inline-flex;flex-wrap:wrap;align-items:center;gap:6px;font-size:11px;color:var(--text2,#8b949e);margin-left:12px;';
+        wrap.className = 'wts-units';
         wrap.innerHTML =
-            '<span aria-hidden="true">Units:</span>' +
-            '<button type="button" id="wts_units_imperial" class="btn btn-secondary" ' +
-                'style="padding:3px 8px;font-size:11px;border-radius:4px;border:1px solid var(--border,#30363d);cursor:pointer;background:transparent;color:var(--text2,#8b949e);">Imperial</button>' +
-            '<button type="button" id="wts_units_metric" class="btn btn-secondary" ' +
-                'style="padding:3px 8px;font-size:11px;border-radius:4px;border:1px solid var(--border,#30363d);cursor:pointer;background:transparent;color:var(--text2,#8b949e);">Metric</button>';
+            '<button type="button" id="wts_units_imperial" class="btn btn-secondary" title="Field units (Imperial): psi, °F, bbl, ft">Field units</button>' +
+            '<button type="button" id="wts_units_metric" class="btn btn-secondary" title="Metric units: kPa, °C, m³, m">Metric</button>';
         try { container.appendChild(wrap); } catch (e) { return null; }
         _wireToggleButtons();
         _refreshToggleVisuals();
@@ -56799,7 +56854,8 @@ _registerPanel(6, {
         if (!res || !String(res.innerHTML || '').trim() || !res.querySelector || !res.querySelector('.rrow')) return;
         if (typeof G[r[0]] === 'function') { try { G[r[0]](); } catch (e) { _warn('[WTS_baseConditions] recalc failed', e); } }
     }
-    // Header selector (lives inside the unit toggle; compact for 375 px).
+    // Header selector (in the Units panel, under a small heading of its own).
+    function _capOf(id, text) { var l = document.createElement('label'); l.className = 'wts-h'; l.setAttribute('for', id); l.textContent = text; return l; }
     function _renderBaseSelect(container) {
         if (!_hasDoc || !container || typeof container.appendChild !== 'function') return null;
         var sel = _byId('wts_base_select');
@@ -56808,14 +56864,12 @@ _registerPanel(6, {
             sel.id = 'wts_base_select';
             sel.setAttribute('title', 'Standard (base) conditions for gas volumes (scf / Sm³)');
             sel.setAttribute('aria-label', 'Standard conditions for gas volumes');
-            sel.style.cssText = 'font-size:11px;padding:2px 4px;max-width:124px;border-radius:4px;' +
-                'border:1px solid var(--border,#30363d);background:var(--bg2,#161b22);color:var(--text2,#8b949e);cursor:pointer;';
             var h = '';
             for (var i = 0; i < BASE_OPTIONS.length; i++) {
                 h += '<option value="' + BASE_OPTIONS[i].key + '">' + BASE_OPTIONS[i].short + '</option>';
             }
             sel.innerHTML = h;
-            try { container.appendChild(sel); } catch (e) { return null; }
+            try { container.appendChild(_capOf(sel.id, 'Standard conditions of gas')); container.appendChild(sel); } catch (e) { return null; }
         }
         if (!sel.__wts_wired) {
             sel.__wts_wired = true;
@@ -56973,8 +57027,6 @@ _registerPanel(6, {
             sel.id = 'wts_gasbasis_select';
             sel.setAttribute('aria-label', 'Metric standard gas volume basis (Sm³)');
             sel.setAttribute('data-no-persist', '1');
-            sel.style.cssText = 'font-size:11px;padding:2px 4px;max-width:124px;border-radius:4px;' +
-                'border:1px solid var(--border,#30363d);background:var(--bg2,#161b22);color:var(--text2,#8b949e);cursor:pointer;';
             sel.innerHTML = '<option value="scf">Sm³ = scf base</option><option value="15C">Sm³ at 15 °C</option>';
             try { container.appendChild(sel); } catch (e) { return null; }
         }
@@ -63116,7 +63168,7 @@ _registerPanel(6, {
   }
   function slide(list) {                              // a list longer than its box: ‹ › slide it by one box, out of the Tab order
     if (!list.querySelector('.wts-tabs-n')) [['is-prev', '‹', -1], ['', '›', 1]].forEach(function (x) {
-      var b = mk('button', 'wts-tabs-n ' + x[0], x[1]); b.type = 'button'; b.tabIndex = -1; b.setAttribute('aria-hidden', 'true'); b.setAttribute('data-rp-nosnap', '');
+      var b = mk('button', 'wts-tabs-n ' + x[0], x[1]); b.type = 'button'; b.tabIndex = -1; b.setAttribute('aria-hidden', 'true'); b.setAttribute('aria-label', x[2] < 0 ? 'Show the tabs before' : 'Show the next tabs'); b.setAttribute('data-rp-nosnap', '');
       b.addEventListener('click', function (e) { e.stopPropagation(); list.scrollLeft += x[2] * (list.clientWidth - 70); }); if (x[2] < 0) list.insertBefore(b, list.firstChild); else list.appendChild(b); });
     function see() { var r = list.scrollWidth - list.clientWidth; list.classList.toggle('has-prev', r > 4 && list.scrollLeft > 4); list.classList.toggle('has-next', r > 4 && r - list.scrollLeft > 4); }
     if (!list.__slide) { list.__slide = see; list.addEventListener('scroll', see, { passive: true }); } see();
@@ -63181,18 +63233,21 @@ _registerPanel(6, {
   // ── menus: one open at a time in the whole app ───────────────────────
   var MENUS = [];
   function closeMenus(but) { MENUS.forEach(function (m) { if (m !== but) m.close(); }); }
+  function back(btn) { var b = btn.getClientRects().length || !$('pgMoreBtn') || !$('pgMoreBtn').getClientRects().length ? btn : $('pgMoreBtn'); b.focus({ preventScroll: true }); }      // the button is not on the screen in the narrow header: the focus goes to its ⋯
   function MENU(btn, panel, o) {
     o = o || {}; var M = { btn: btn, panel: panel };
     function isOpen() { return o.isOpen ? o.isOpen() : !panel.hidden; }
     function show(on) { if (o.show) o.show(on); else panel.hidden = !on; btn.setAttribute('aria-expanded', on ? 'true' : 'false'); }
-    btn.setAttribute('aria-haspopup', o.group ? 'dialog' : 'menu'); btn.setAttribute('aria-expanded', 'false'); if (!o.show) panel.hidden = true; if (!o.group) panel.setAttribute('role', 'menu'); btn.parentNode.__menu = M; M.isOpen = isOpen; M.rows = o.rows;
+    btn.setAttribute('aria-haspopup', o.group ? 'dialog' : 'menu'); btn.setAttribute('aria-expanded', 'false'); if (!o.show) panel.hidden = true; if (!o.group) panel.setAttribute('role', 'menu'); if (btn.parentNode) btn.parentNode.__menu = M; M.isOpen = isOpen; M.rows = o.rows;
     function items() { return [].filter.call(panel.querySelectorAll('button:not(:disabled),select,input,a[href]'), function (x) { return x.getClientRects().length; }); }
-    M.close = function () { if (!isOpen()) return; var inside = panel.contains(D.activeElement); show(false); if (inside) btn.focus({ preventScroll: true }); if (o.onClose) o.onClose(); };
+    M.close = function () { if (!isOpen()) return; var inside = panel.contains(D.activeElement); show(false); if (inside) back(btn); if (o.onClose) o.onClose(); };
     M.open = function (kb) { closeMenus(M); if (o.rows || btn.classList.contains('wts-more')) ROWS(panel, moreRows(btn).concat(o.rows ? o.rows() : []), M); show(true); if (o.onOpen) o.onOpen(); if (kb) { var f = items()[0]; if (f) f.focus(); } };
     btn.addEventListener('click', function (e) { e.stopPropagation(); if (isOpen()) M.close(); else M.open(e.detail === 0); });
     btn.addEventListener('keydown', function (e) { if (e.key === 'ArrowDown' && !isOpen()) { e.preventDefault(); M.open(true); } });
+    if (o.pick) panel.addEventListener('click', function (e) { var r = e.target && e.target.closest ? e.target.closest(o.pick) : null; if (r && !r.hasAttribute('data-stay') && r.getAttribute('aria-disabled') !== 'true') M.close(); }, true);      // rows that stand in the page: the menu goes first, then the row does its work
     panel.addEventListener('keydown', function (e) {
-      if (e.key === 'Escape') { e.preventDefault(); e.stopPropagation(); M.close(); btn.focus(); return; }
+      if (e.defaultPrevented || !isOpen()) return;      // a panel that lies open inside the narrow header: that one answers
+      if (e.key === 'Escape') { e.preventDefault(); e.stopPropagation(); M.close(); back(btn); return; }
       if (e.key === 'Tab') { if (!o.group) { M.close(); return; } var a = items(), k0 = a.indexOf(D.activeElement); if (k0 === (e.shiftKey ? 0 : a.length - 1)) M.close(); return; }      // out of the panel: it closes, the focus goes on from the button
       if (!/^Arrow(Up|Down)$|^Home$|^End$/.test(e.key) || /^(SELECT|INPUT)$/.test(e.target.tagName)) return;
       var it = items(), k = it.indexOf(D.activeElement); e.preventDefault();
@@ -63205,7 +63260,7 @@ _registerPanel(6, {
     rows.forEach(function (r) {
       if (!r) return; if (r.sep) { if (panel.lastChild && panel.lastChild.tagName !== 'HR') panel.appendChild(mk('hr', 'wts-sep')); return; } if (r.head) { var h = mk('div', 'wts-h'); h.textContent = r.head; panel.appendChild(h); return; }
       var b = mk('button', 'wts-row', '<span></span><small></small>'); b.type = 'button'; b.setAttribute('role', r.checked == null ? 'menuitem' : 'menuitemcheckbox'); if (r.checked != null) b.setAttribute('aria-checked', r.checked ? 'true' : 'false');
-      if (r.id) b.setAttribute('data-act', r.id); if (r.view) b.setAttribute('data-rp-nosnap', ''); b.firstChild.textContent = (r.checked ? '✓ ' : '') + r.label; b.lastChild.textContent = r.why || r.hint || ''; if (r.title) b.title = r.title; if (r.why) b.setAttribute('aria-disabled', 'true');      // greyed, but the arrows reach it and the reason stands in the row
+      if (r.id) b.setAttribute('data-act', r.id); if (r.view) b.setAttribute('data-rp-nosnap', ''); if (r.stay) b.setAttribute('data-stay', ''); b.firstChild.textContent = (r.checked ? '✓ ' : '') + r.label; b.lastChild.textContent = r.why || r.hint || ''; if (r.title) b.title = r.title; if (r.why) b.setAttribute('aria-disabled', 'true');      // greyed, but the arrows reach it and the reason stands in the row
       b.addEventListener('click', function (e) { if (r.why) { e.stopPropagation(); return; } if (!r.stay) { M.close(); if (r.run) r.run(b); return; } var n = [].indexOf.call(panel.children, b); if (r.run) r.run(b); M.open(false); if (panel.children[n] && panel.children[n].focus) panel.children[n].focus(); }); panel.appendChild(b);
     });
   }
@@ -63547,6 +63602,31 @@ _registerPanel(6, {
       var p = D.querySelector('#exportBtns [data-pdf]'); if (p) { var f = H.rows(r, 'first')[0]; p.title = f && /pdf/i.test(f.label) ? f.label : 'Report as PDF'; }
       H.saveState();
     };
+    // The menus of the header. Their markup stands in the page (PDF, units, ⋯) or comes from its module (Save, well, Quick Report).
+    function groups(panel, r, list) {                  // the module's rows, asked again at every opening: {role: which}
+      Object.keys(list).forEach(function (k) { var g = panel.querySelector('[data-role="' + k + '"]'); if (!g) return; var l = H.rows(r, list[k]); ROWS(g, l.length ? (k === 'export' ? [{ sep: true }] : []).concat(l[0].head ? l : k === 'file' ? [{ head: pageName(r) }].concat(l) : l, k === 'export' ? [] : [{ sep: true }]) : [], { close: closeMenus, open: function () { groups(panel, r, list); } }); g.hidden = !l.length; });
+      var c = panel.querySelector('[data-role="common"]'); if (c) c.hidden = H.only(r);
+    }
+    function pageName(r) { return typeof __hubLabel === 'function' ? __hubLabel(r) : r; }
+    H.fill = function () { var r = route(), p = $('pgExportPanel'), f = D.querySelector('[data-wts-project-toolbar] .wts-file-p'); if (p) groups(p, r, { first: 'first', export: 'export' }); if (f) groups(f, r, { file: 'file' }); H.saveState(); };
+    H._init = function () {
+      var ub = $('pgUnitsBtn'), eb = $('pgExportBtn'), mb = $('pgMoreBtn'), rest = $('pgRest'), ph = D.querySelector('.page-header'), wb = $('pgWellBtn'), q = $('pgHelpBtn'), PICK = '.wts-row,.wts-b--l,.v5-hdr-btn,[data-wts-qr-tpl]';
+      if (ub && $('pgUnitsPanel')) MENU(ub, $('pgUnitsPanel'), { group: true });
+      if (eb && $('pgExportPanel')) MENU(eb, $('pgExportPanel'), { pick: '.wts-row', onOpen: H.fill });
+      if (mb && rest && ph) { MENU(mb, rest, { group: true, isOpen: function () { return ph.classList.contains('ph-more'); }, show: function (on) { ph.classList.toggle('ph-more', on); }, onOpen: H.fill, pick: PICK.split(',').map(function (s) { return s + ':not([data-act=save])'; }).join(',') }); }
+      if (wb) wb.addEventListener('click', function (e) { e.stopPropagation(); var b = $('wts_well_menu_btn'); if (b) b.click(); });
+      if (q && q.parentNode) {                         // a low window has no line for the hub tabs: they are a ▾ behind the title
+        var m = mk('span', 'wts-m pg-hub-m', '<button type="button" class="wts-b pg-hub" aria-label="Other pages of this group" title="Other pages of this group"><span aria-hidden="true">▾</span></button><div class="wts-p wts-p--l"></div>'); q.parentNode.insertBefore(m, q);
+        MENU(m.firstChild, m.lastChild, { rows: function () { return [].map.call(D.querySelectorAll('#hubTabs .hub-tab'), function (t) { return { label: t.textContent, checked: t.classList.contains('active'), run: function () { t.click(); } }; }); } });
+      }
+    };
+    // the word in the button: "Saved" for 4 s, "Not saved" until the next action; the reason stands in the reminder line
+    var failed = null, sT = 0;
+    function word(t) { var b = saveBtn(), s = b && b.querySelector('[data-role="savetxt"]'); if (!s) return; s.textContent = t; b.classList.toggle('is-err', !!failed); }
+    function saveBtn() { return HAS ? D.querySelector('[data-wts-project-toolbar] [data-act="save"]') : null; }
+    H.saved = function () { H.failed(null); word('Saved'); if (sT) clearTimeout(sT); sT = setTimeout(function () { sT = 0; if (!failed) word('Save'); }, 4000); };
+    H.failed = function (why) { if (!why && !failed) return; failed = why || null; word(failed ? 'Not saved' : 'Save'); NOTE(failed ? { id: 'wtsNotSaved', text: failed, bad: true, first: true, keep: true } : 'wtsNotSaved'); H.saveState(); };
+
     // every command of the header; the search box lists exactly these (its present ids stay)
     function press(q) { var b = D.querySelector(q); if (b) b.click(); return !!b; }
     function file(a) { return function () { return press('[data-wts-project-toolbar] [data-act="' + a + '"]'); }; }
@@ -63603,7 +63683,7 @@ _registerPanel(6, {
     }
     H.wrote = function (k) {                           // 'wts:ls-write'
       var i = I(); if (!i || !k || !i.isProjectKey(k) || NOT.test(k)) return; load(); k = name(k); pend[k] = pend[k] || touched; if (touched) FS.last = new Date().toISOString();
-      if (!D.querySelector('[data-wts-project-toolbar] .wts-dot')) return;      // no mark on the page: looked at when somebody asks
+      if (!FS.sums || !D.querySelector('[data-wts-project-toolbar] .wts-dot')) return;      // no project file to compare with, or no mark on the page: looked at when somebody asks
       if (timer) clearTimeout(timer); timer = setTimeout(function () { timer = 0; H.saveState(); }, 1000);
     };
     H.file = function (d) {                            // 'wts:projectfile': {name} after a save or an open, null after New
@@ -63618,7 +63698,7 @@ _registerPanel(6, {
       try { var a = W && W.active && W.active(), id = a && (a.id || a); w = a && a.name || (W.list().filter(function (x) { return x.id === id; })[0] || {}).name || ''; } catch (e) { w = ''; }
       var text = (w ? w + ' · ' : '') + (form === 'browser' ? 'No project file yet. Kept in this browser' + (FS.last ? ', last change ' + clock(FS.last) : '') : form === 'equal' ? 'Equal to ' + FS.name + ', saved ' + clock(FS.at) : 'Changed since ' + FS.name + ' of ' + clock(FS.at));
       var b = HAS && D.querySelector('[data-wts-project-toolbar] [data-act="save"]'), dot = b && b.querySelector('.wts-dot');
-      if (dot) { dot.className = 'wts-dot' + (form === 'equal' ? ' is-file' : form === 'changed' ? ' is-changed' : ''); b.setAttribute('aria-label', 'Save, ' + (form === 'browser' ? 'no project file yet' : form === 'equal' ? 'equal to the project file' : 'changed since the last project file')); var l = D.querySelector('[data-wts-project-toolbar] .wts-status-l'); if (l) l.textContent = text; }
+      if (dot) { dot.className = 'wts-dot' + (form === 'equal' ? ' is-file' : form === 'changed' ? ' is-changed' : ''); b.setAttribute('aria-label', (failed ? 'Not saved. ' : '') + 'Save, ' + (form === 'browser' ? 'no project file yet' : form === 'equal' ? 'equal to the project file' : 'changed since the last project file')); var l = D.querySelector('[data-wts-project-toolbar] .wts-status-l'); if (l) l.textContent = text; }
       return { form: form, name: FS.name, text: text, changed: Object.keys(FS.changed) };
     };
     return H;
@@ -63632,7 +63712,7 @@ _registerPanel(6, {
       if (SIDE.state().pop && !t.closest('#sidebar') && !t.closest('#navOpenBtn')) SIDE.pop(false);
     }, true);
     D.addEventListener('keydown', function (e) {
-      if (e.key !== 'Escape') return; var m = MENUS.filter(function (x) { return x.isOpen(); })[0]; if (m) { e.preventDefault(); e.stopPropagation(); m.close(); m.btn.focus(); return; }
+      if (e.key !== 'Escape') return; var m = MENUS.filter(function (x) { return x.isOpen(); })[0]; if (m) { e.preventDefault(); e.stopPropagation(); m.close(); back(m.btn); return; }
       if (SIDE.state().pop) { SIDE.pop(false); $('navOpenBtn').focus(); }
     }, true);
     D.addEventListener('focusin', function (e) {
@@ -63651,7 +63731,7 @@ _registerPanel(6, {
     if (G.addEventListener) G.addEventListener('resize', function () { SIDE._turn(); LAYOUT(); });
   }
   function person(e) { return !!(e.isTrusted || (e.detail && e.detail.user)) && !!(e.target && e.target.closest && !e.target.closest('[data-rp-nosnap],#sidebar')); }
-  function start() { SIDE._init(); var m = MAIN(); if (m && m.nodeType === 1 && G.ResizeObserver) new G.ResizeObserver(LAYOUT).observe(m); LAYOUT(); }
+  function start() { HEADER._init(); SIDE._init(); var m = MAIN(); if (m && m.nodeType === 1 && G.ResizeObserver) new G.ResizeObserver(LAYOUT).observe(m); LAYOUT(); }
 
   G.WTS_panes = PANES; G.WTS_sidebar = SIDE; G.WTS_header = HEADER; G.WTS_takeFrom = TAKEFROM;
   G.WTS_ui = { strip: STRIP, committed: committed, settle: settle, refuse: REFUSE, answers: ANSWERS, stale: STALE, staleWhy: staleWhy, menu: MENU, rows: ROWS, closeMenus: closeMenus, more: moreRows, seg: SEG, bar: BAR, text: TEXT, fold: FOLD, room: room, refit: REFIT, layout: LAYOUT, note: NOTE, done: DONE, clear: CLEAR, say: SAY, take: TAKE, slide: slide, num: num,
@@ -65921,7 +66001,8 @@ _registerPanel(6, {
         });
     }
 
-    function saveAs() { return _whenLoaded(_saveAs); }
+    function _settle() { try { if (G.WTS_ui && G.WTS_ui.settle) G.WTS_ui.settle(); } catch (e) { /* the kit is optional */ } }   // 6.3: an entry that is still open counts as finished
+    function saveAs() { _settle(); return _whenLoaded(_saveAs); }
     function _saveAs() {
         var res;
         try { res = _saveSync(null); } catch (e) { return G.Promise.reject(e); }
@@ -65944,7 +66025,7 @@ _registerPanel(6, {
         return _downloadAs(res, true);
     }
 
-    function saveCurrent() { return _whenLoaded(_saveCurrent); }
+    function saveCurrent() { _settle(); return _whenLoaded(_saveCurrent); }
     function _saveCurrent() {
         // First Save with a dialog-capable browser = Save As (must run in the click's activation)
         if (!_current.handle && _hasSavePicker()) return saveAs();
@@ -65968,6 +66049,7 @@ _registerPanel(6, {
     // path it resolves { deferred: true } and the input's change handler
     // does the load.
     function open(fileInput) {
+        _settle();
         function viaInput() {
             if (!fileInput || typeof fileInput.click !== 'function') {
                 return G.Promise.reject(new Error('no file picker available'));
@@ -66203,6 +66285,7 @@ _registerPanel(6, {
     // localStorage (preferences / libraries / "prepared by" are kept)
     // ───────────────────────────────────────────────────────────────
     function newProject() {
+        _settle();
         try { if (G.WTS_pageAutosave && G.WTS_pageAutosave.cancel) G.WTS_pageAutosave.cancel(); } catch (e) {}
         var cleared = [];
         for (var k in MODULES) {
@@ -66292,17 +66375,14 @@ _registerPanel(6, {
         var box = wrap.querySelector('[data-role="items"]');
         if (!_toolbarItems.length) { if (box && box.parentNode) box.parentNode.removeChild(box); return; }
         if (!box) {
-            box = document.createElement('span');
+            box = document.createElement('div');
             box.setAttribute('data-role', 'items');
-            box.style.cssText = 'display:inline-flex;align-items:center;gap:6px;flex-wrap:wrap';
+            box.className = 'wts-g';
             var after = wrap.querySelector('[data-act="saveas"]');
-            if (after && after.parentNode === wrap) wrap.insertBefore(box, after.nextSibling); else wrap.appendChild(box);
+            if (after && after.parentNode) after.parentNode.insertBefore(box, after.nextSibling); else wrap.appendChild(box);
         }
-        var btnStyle =
-            'padding:4px 10px;background:var(--bg4,#21262d);border:1px solid var(--border,#30363d);' +
-            'border-radius:4px;color:var(--text,#e6edf3);font-size:12px;cursor:pointer;line-height:1.4;' +
-            'font-family:inherit';
         box.innerHTML = '';
+        var n = 0;
         _toolbarItems.forEach(function (it) {
             var show = true;
             if (it.when) { try { show = it.when() !== false; } catch (e) { show = false; } }
@@ -66310,9 +66390,10 @@ _registerPanel(6, {
             var b = document.createElement('button');
             b.type = 'button';
             b.setAttribute('data-item', it.id);
-            b.style.cssText = btnStyle;
-            b.textContent = it.label;
+            b.className = 'wts-row';
+            b.textContent = /[a-z]/i.test(it.label) || !it.title ? it.label : it.title;   // a row needs words: a symbol alone gives way to its title
             if (it.title) b.title = it.title;
+            if (!n++) { var hr = document.createElement('hr'); hr.className = 'wts-sep'; box.appendChild(hr); }
             b.addEventListener('click', function (ev) {
                 try { it.run(ev, b); } catch (e) { _warn('[WTS_project] toolbar item ' + it.id + ' failed', e); }
             });
@@ -66330,45 +66411,32 @@ _registerPanel(6, {
 
         var wrap = document.createElement('div');
         wrap.setAttribute('data-wts-project-toolbar', '1');
-        wrap.style.cssText =
-            'display:flex;align-items:center;gap:6px;padding:4px 8px;background:var(--bg2,#161b22);' +
-            'border:1px solid var(--border,#30363d);border-radius:6px;font-size:12px;' +
-            'color:var(--text2,#8b949e);flex-wrap:wrap';
-
-        var btnStyle =
-            'padding:4px 10px;background:var(--bg4,#21262d);border:1px solid var(--border,#30363d);' +
-            'border-radius:4px;color:var(--text,#e6edf3);font-size:12px;cursor:pointer;line-height:1.4;' +
-            'font-family:inherit';
-        var labelStyle = 'color:var(--text2,#8b949e);margin-right:2px;font-weight:600';
+        wrap.className = 'wts-m wts-file';   // 6.3: one press saves, the rest stands under the arrow (docs/UI-PLAN.md 3.2); looks: UI63 block of the page
 
         wrap.innerHTML =
-            '<span style="' + labelStyle + '">File:</span>' +
-            '<button type="button" data-act="new"  style="' + btnStyle + '" title="Start a new project (clears all calculator inputs)">New</button>' +
-            '<button type="button" data-act="open" style="' + btnStyle + '" title="Open a .h2oilproj project file">Open…</button>' +
-            '<button type="button" data-act="save" style="' + btnStyle + '" title="Save the project (all inputs on every page)">Save</button>' +
-            '<button type="button" data-act="saveas" style="' + btnStyle + '" title="Save the project to a new file">Save As…</button>' +
-            '<span data-role="status" style="display:inline-flex;align-items:center;gap:8px;margin-left:4px;' +
-                'font-size:11px;white-space:nowrap">' +
-              '<span data-role="msg"></span>' +
-              '<span data-role="file" style="color:var(--text2,#8b949e);max-width:180px;overflow:hidden;' +
-                  'text-overflow:ellipsis;display:none" title="Current project file"></span>' +
-              '<span data-role="autosave" style="color:var(--text3,#6e7681)" ' +
-                  'title="Every input on every page is saved in this browser automatically">' +
-                  '<span style="color:var(--green,#3fb950)">&#9679;</span> Autosave on</span>' +
-            '</span>' +
-            '<input type="file" data-role="picker" accept=".h2oilproj,.json,application/json" ' +
-            'style="display:none">';
+            '<button type="button" class="wts-b wts-b--l" data-act="save" title="Save the project (all inputs on every page)"><span class="wts-dot" aria-hidden="true"></span><span data-role="savetxt">Save</span></button>' +
+            '<button type="button" class="wts-b wts-b--r" data-role="filebtn" title="New, open, save as" aria-label="Project file: new, open, save as">&#9662;</button>' +
+            '<div class="wts-p wts-file-p" hidden>' +
+              '<div class="wts-status-l" title="Every input on every page is saved in this browser by itself"></div>' +
+              '<div class="wts-status-m" data-role="msg"></div>' +
+              '<div class="wts-g" data-role="file" hidden></div>' +
+              '<button type="button" class="wts-row" data-act="new" title="Start a new project (clears all calculator inputs)">New project</button>' +
+              '<button type="button" class="wts-row" data-act="open" title="Open a .h2oilproj project file">Open…</button>' +
+              '<button type="button" class="wts-row" data-act="saveas" title="Save the project to a new file">Save as…</button>' +
+            '</div>' +
+            '<input type="file" data-role="picker" accept=".h2oilproj,.json,application/json" hidden>';
 
         try { container.appendChild(wrap); } catch (e) { return; }
         _toolbars.push(wrap);
         _renderToolbarItems(wrap);
 
+        var HD = G.WTS_header, UI = G.WTS_ui, fileBtn = wrap.querySelector('[data-role="filebtn"]'), panel = wrap.querySelector('.wts-file-p');
+        if (UI && UI.menu && HD) UI.menu(fileBtn, panel, { pick: '.wts-file-p>.wts-row,[data-role=file] .wts-row,[data-role=items] [role=menu] button', onOpen: HD.fill });
         var msgEl  = wrap.querySelector('[data-role="msg"]');
-        var fileEl = wrap.querySelector('[data-role="file"]');
-        var autoEl = wrap.querySelector('[data-role="autosave"]');
         var msgTimer = null;
 
-        function _setStatus(msg, kind) {
+        // what = 'save': the button itself says it (Saved, Not saved); everything else is told like any finished action, a failure in the reminder line
+        function _setStatus(msg, kind, what) {
             if (!msgEl) return;
             var color = (kind === 'err') ? 'var(--red,#f85149)' :
                         (kind === 'ok')  ? 'var(--green,#3fb950)' : 'var(--text2,#8b949e)';
@@ -66380,25 +66448,12 @@ _registerPanel(6, {
                     if (msgEl.textContent === msg) msgEl.textContent = '';
                 }, 4000);
             }
+            if (!HD || !UI) return;
+            if (what === 'save') { if (kind === 'err') HD.failed(msg); else if (kind === 'ok') HD.saved(); return; }
+            UI.note(kind === 'err' ? { id: 'wtsFileErr', text: msg, bad: true, first: true } : 'wtsFileErr');
+            if (kind === 'ok') { HD.failed(null); UI.done(msg); }
         }
-        function _showFile() {
-            if (!fileEl) return;
-            var cf = currentFile();
-            fileEl.textContent = cf ? cf.name : '';
-            fileEl.title = cf ? ('Current project file: ' + cf.name +
-                (cf.hasHandle ? ' (Save writes to this file)' : '')) : '';
-            fileEl.style.display = cf ? '' : 'none';
-        }
-        function _showAutosave(at) {
-            if (!autoEl || !at) return;
-            autoEl.innerHTML = '<span style="color:var(--green,#3fb950)">&#9679;</span> Autosaved ' + _esc(_hhmm(at));
-        }
-        document.addEventListener('wts:autosaved', function (e) {
-            _showAutosave(e && e.detail && e.detail.at);
-        });
-        document.addEventListener('wts:projectfile', _showFile);
-        if (G.WTS_lastAutosave && G.WTS_lastAutosave.at) _showAutosave(G.WTS_lastAutosave.at);
-        _showFile();
+        if (HD) HD.saveState();
 
         function _errMsg(e) { return (e && e.message) ? e.message : String(e); }
         function _loadedMsg(res, name) {
@@ -66461,10 +66516,9 @@ _registerPanel(6, {
         function _afterSave(r) {
             if (!r || r.cancelled) return;
             _setStatus(r.method === 'download' ? 'Downloaded ' + r.filename :
-                       r.method === 'override' ? 'Saved ' + r.filename : 'Saved.', 'ok');
-            _showFile();
+                       r.method === 'override' ? 'Saved ' + r.filename : 'Saved.', 'ok', 'save');
         }
-        function _saveErr(e) { _setStatus('Save failed: ' + _errMsg(e), 'err'); }
+        function _saveErr(e) { _setStatus('Save failed: ' + _errMsg(e), 'err', 'save'); }
         if (btnSave) btnSave.addEventListener('click', function () {
             try { saveCurrent().then(_afterSave, _saveErr); } catch (e) { _saveErr(e); }
         });
@@ -67254,7 +67308,7 @@ _registerPanel(6, {
     }
     function _quotaMsg() {
         return 'Device storage is full, so the current well could not be parked. Nothing was changed. ' +
-               'Use File → Save to keep a copy, then delete a well or unused data.';
+               'Press Save to keep a copy, then delete a well or unused data.';
     }
     // Park the active well in its blob (quota-safe). Returns the capture or null.
     function _park(reg) {
@@ -67316,7 +67370,15 @@ _registerPanel(6, {
         return { ok: ok !== false, meta: JSON.parse(JSON.stringify(next)) };
     }
 
+    // 6.3: an open entry is finished first; waiting cells of a running model are taken back and the new well says which
+    function _left() { try { return G.WTS_ui && G.WTS_ui.settle ? G.WTS_ui.settle(true) : null; } catch (e) { return null; } }
     function switchTo(id) {
+        if (String(id) === _readReg().active) return _switchTo(id);
+        var left = _left(), r = _switchTo(id);
+        if (left && r.ok) G.WTS_ui.done(left);
+        return r;
+    }
+    function _switchTo(id) {
         if (!_I()) return { ok: false, error: 'unavailable' };
         var reg = _readReg(), ls = _ls();
         id = String(id);
@@ -67356,6 +67418,7 @@ _registerPanel(6, {
 
     function create(name, opts) {
         if (!_I()) return { ok: false, error: 'unavailable' };
+        _left();
         opts = opts || {};
         var reg = _readReg(), ls = _ls();
         if (_storeBusy()) return { ok: false, error: 'busy', message: _busyMsg() };
@@ -67821,21 +67884,19 @@ _registerPanel(6, {
     // ───────────────────────────────────────────────────────────────
     // Header well switcher
     // ───────────────────────────────────────────────────────────────
-    var CSS = '.wts-mw{display:inline-flex;align-items:center;gap:4px;position:relative;padding:4px 6px;background:var(--bg2,#161b22);' +
-        'border:1px solid var(--border,#30363d);border-radius:6px;font-size:12px;color:var(--text2,#8b949e);max-width:100%}' +
-        '.wts-mw>label{font-weight:600}' +
-        '.wts-mw select,.wts-mw-menu select{max-width:min(160px,40vw);min-width:0;padding:3px 4px;background:var(--bg4,#21262d);color:var(--text,#e6edf3);' +
+    var CSS = '.wts-mw-menu select{max-width:min(160px,40vw);min-width:0;padding:3px 4px;background:var(--bg4,#21262d);color:var(--text,#e6edf3);' +
         'border:1px solid var(--border,#30363d);border-radius:4px;font-size:12px;font-family:inherit}' +
-        '.wts-mw button{padding:3px 8px;background:var(--bg4,#21262d);border:1px solid var(--border,#30363d);border-radius:4px;' +
-        'color:var(--text,#e6edf3);font-size:12px;cursor:pointer;font-family:inherit;line-height:1.4}' +
+        '.wts-mw-menu button{min-height:34px;padding:0 10px;background:none;border:0;border-radius:5px;' +
+        'color:var(--text,#e6edf3);font-size:13px;cursor:pointer;font-family:inherit;line-height:1.3}.wts-mw-menu button:focus-visible{background:var(--bg4,#21262d)}.wts-mw-menu button:disabled{opacity:.55;cursor:default}' +
+        '@media (hover:hover){.wts-mw-menu button:not(:disabled):hover{background:var(--bg4,#21262d)}}@media (pointer:coarse){.wts-mw-menu button{min-height:40px}.wts-mw-menu select{font-size:16px;height:36px}}' +
         '.wts-mw-menu{position:fixed;left:8px;top:8px;z-index:10040;width:min(280px,calc(100vw - 32px));max-height:calc(100vh - 16px);overflow:auto;box-sizing:border-box;' +
-        'background:var(--bg2,#161b22);border:1px solid var(--border,#30363d);border-radius:8px;padding:6px;display:flex;flex-direction:column;gap:4px;' +
-        'box-shadow:0 8px 24px rgba(1,4,9,.5)}' +
+        'background:var(--bg2,#161b22);border:1px solid var(--border,#30363d);border-radius:8px;padding:6px;display:flex;flex-direction:column;' +
+        'box-shadow:0 12px 32px rgba(0,0,0,.5)}' +
         '.wts-mw-menu[hidden]{display:none}.wts-mw-menu button{text-align:left;width:100%}' +
-        '.wts-mw-menu .wts-mw-sep{height:1px;background:var(--border,#30363d);margin:2px 0}' +
-        '.wts-mw-menu .wts-mw-row{display:flex;gap:4px;align-items:center;flex-wrap:wrap}.wts-mw-menu .wts-mw-row button{width:auto}' +
-        '.wts-mw-menu .wts-mw-h{font-size:11px;color:var(--text3,#6e7681);padding:2px 2px 0}' +
-        '.wts-mw-msg{font-size:11px;color:var(--text2,#8b949e);min-height:0}' +
+        '.wts-mw-menu .wts-mw-sep{height:1px;background:var(--border,#30363d);margin:5px 0;flex:none}' +
+        '.wts-mw-menu .wts-mw-row{display:flex;gap:4px;align-items:center;padding:4px 10px}.wts-mw-menu .wts-mw-row select{flex:1 1 0;max-width:none;height:32px;padding:0 6px;border-radius:6px}.wts-mw-menu .wts-mw-row button{width:auto;min-height:32px;border:1px solid var(--border,#30363d);border-radius:6px;background:var(--bg3,#1c2128)}' +
+        '.wts-mw-menu .wts-mw-h{font-size:11px;color:var(--text3,#6e7681);padding:4px 10px 0}' +
+        '.wts-mw-msg{font-size:11px;color:var(--text2,#8b949e);min-height:0;padding:0 10px}.wts-mw-msg:not(:empty){padding:4px 10px}' +
         '@media (max-width:600px){.wts-mw-menu{width:auto}}';
     function _ensureCss() {
         if (!_hasDoc || document.getElementById('wts-mw-css')) return;
@@ -67867,7 +67928,11 @@ _registerPanel(6, {
     function _paintSwitcher() {
         if (!_host || !_hasDoc) return;
         var reg = _readReg(), sel = _host.querySelector('#wts_well_select'), cp = _host.querySelector('#wts_well_copy_from');
-        if (sel) { sel.innerHTML = _groupedOptHtml(reg); sel.value = reg.active; }
+        if (sel) {
+            sel.innerHTML = _groupedOptHtml(reg); sel.value = reg.active;
+            var o = sel.options && sel.options[sel.selectedIndex], g = o && o.parentNode && o.parentNode.label, mob = document.querySelector('.mob-well');   // the full name: tooltip, on the phone in the logo bar
+            if (o) { sel.title = (g ? g + ' · ' : '') + o.text + ' (each well keeps its own inputs and results)'; if (mob) mob.textContent = o.text; }
+        }
         if (cp) {
             var others = reg.wells.filter(function (w) { return w.id !== reg.active; });
             cp.innerHTML = others.length ? _optHtml(others, null) : '<option value="">(no other well)</option>';
@@ -67901,7 +67966,12 @@ _registerPanel(6, {
         m.style.width = Math.round(w) + 'px';
         m.style.maxHeight = Math.max(120, Math.round(room)) + 'px';
     }
+    var _M = null;   // the menu of the page kit (one open at a time, Esc, arrows)
     function _menu(open) {
+        if (_M) { if (open === undefined ? !_M.isOpen() : !!open) _M.open(); else _M.close(); return; }
+        _show(open);
+    }
+    function _show(open) {
         var m = _host && _host.querySelector('#wts_well_menu'), b = _host && _host.querySelector('#wts_well_menu_btn');
         if (!m) return;
         var show = (open === undefined) ? m.hasAttribute('hidden') : !!open;
@@ -67960,26 +68030,25 @@ _registerPanel(6, {
         _ensureCss();
         _host = host;
         host.innerHTML =
-            '<div class="wts-mw" data-wts-well-switcher="1">' +
-              '<label for="wts_well_select">Well</label>' +
-              '<select id="wts_well_select" title="Active well — each well keeps its own inputs and results"></select>' +
-              '<button type="button" id="wts_well_menu_btn" aria-haspopup="true" aria-expanded="false" aria-controls="wts_well_menu" ' +
+            '<div class="wts-m wts-mw" data-wts-well-switcher="1">' +
+              '<select id="wts_well_select" class="wts-well" aria-label="Well" title="Active well — each well keeps its own inputs and results"></select>' +
+              '<button type="button" id="wts_well_menu_btn" class="wts-b wts-b--r wts-well-b" aria-haspopup="true" aria-expanded="false" aria-controls="wts_well_menu" ' +
                   'title="Well actions" aria-label="Well actions">&#8943;</button>' +
-              '<div class="wts-mw-menu" id="wts_well_menu" role="menu" hidden>' +
-                '<button type="button" role="menuitem" data-mw="new">New well…</button>' +
-                '<button type="button" role="menuitem" data-mw="dup">Duplicate this well…</button>' +
-                '<button type="button" role="menuitem" data-mw="rename">Rename…</button>' +
-                '<button type="button" role="menuitem" data-mw="delete">Delete this well…</button>' +
+              '<div class="wts-mw-menu" id="wts_well_menu" role="group" aria-label="Well actions" hidden>' +
+                '<button type="button" data-mw="new">New well…</button>' +
+                '<button type="button" data-mw="dup">Duplicate this well…</button>' +
+                '<button type="button" data-mw="rename">Rename…</button>' +
+                '<button type="button" data-mw="delete">Delete this well…</button>' +
                 '<div class="wts-mw-sep"></div>' +
                 '<div class="wts-mw-h">Copy this page\'s inputs from</div>' +
                 '<div class="wts-mw-row"><select id="wts_well_copy_from" aria-label="Copy inputs from well"></select>' +
-                  '<button type="button" role="menuitem" data-mw="copy">Copy</button></div>' +
-                '<button type="button" role="menuitem" data-mw="compare">Compare wells</button>' +
+                  '<button type="button" data-mw="copy">Copy</button></div>' +
+                '<button type="button" data-mw="compare">Compare wells</button>' +
                 '<div class="wts-mw-sep"></div>' +
                 '<div class="wts-mw-h">Share read-only snapshot (HTML)</div>' +
-                '<button type="button" role="menuitem" data-mw="snap-page">This page</button>' +
-                '<button type="button" role="menuitem" data-mw="snap-job">Job report (this well)</button>' +
-                '<button type="button" role="menuitem" data-mw="snap-wells">All wells comparison</button>' +
+                '<button type="button" data-mw="snap-page">This page</button>' +
+                '<button type="button" data-mw="snap-job">Job report (this well)</button>' +
+                '<button type="button" data-mw="snap-wells">All wells comparison</button>' +
                 '<div class="wts-mw-msg" data-role="mw-msg" role="status"></div>' +
               '</div>' +
             '</div>';
@@ -67993,15 +68062,17 @@ _registerPanel(6, {
             }
         });
         var btn = host.querySelector('#wts_well_menu_btn');
-        if (btn) btn.addEventListener('click', function (e) { if (e && e.stopPropagation) e.stopPropagation(); _menu(); });
         var menu = host.querySelector('#wts_well_menu');
+        _M = null;
+        if (btn && menu && G.WTS_ui && G.WTS_ui.menu) _M = G.WTS_ui.menu(btn, menu, { group: true, isOpen: function () { return !menu.hasAttribute('hidden'); }, show: _show });
+        else if (btn) btn.addEventListener('click', function (e) { if (e && e.stopPropagation) e.stopPropagation(); _menu(); });
         if (menu) {
             menu.addEventListener('click', function (e) {
                 if (e && e.stopPropagation) e.stopPropagation();
                 var b = e.target && e.target.closest ? e.target.closest('[data-mw]') : null;
                 if (b) _onMenu(b.getAttribute('data-mw'));
             });
-            menu.addEventListener('keydown', function (e) { if (e.key === 'Escape') { _menu(false); if (btn && btn.focus) btn.focus(); } });
+            if (!_M) menu.addEventListener('keydown', function (e) { if (e.key === 'Escape') { _menu(false); if (btn && btn.focus) btn.focus(); } });
         }
     }
 
@@ -68766,6 +68837,7 @@ _registerPanel(6, {
     // generate(opts) → opens a new window with the report and triggers print
     // ───────────────────────────────────────────────────────────────
     function generate(opts) {
+        try { if (G.WTS_ui && G.WTS_ui.settle) G.WTS_ui.settle(); } catch (e) { /* the kit is optional */ }
         // The host's job report covers every calculator the user has run
         // (captured automatically), with the shared report styling, the
         // Client & Well Info cover and the iOS PDF path. The legacy
@@ -68818,28 +68890,22 @@ _registerPanel(6, {
         var btn = document.createElement('button');
         btn.setAttribute('type', 'button');
         btn.setAttribute('data-wts-qr-btn', '1');
-        btn.className = 'btn btn-primary';
-        btn.style.cssText =
-            'padding:6px 14px;background:#1f6feb;border:1px solid #1f6feb;border-radius:4px;' +
-            'color:#fff;font-size:12px;font-weight:600;cursor:pointer;font-family:Segoe UI,sans-serif';
+        btn.className = 'wts-b wts-b--l wts-b--qr';
         btn.innerHTML = 'Quick Report';
         btn.title = 'Generate a single-PDF aggregated summary of every calculator that has been run.';
         btn.addEventListener('click', function () {
             try { generate(); }
             catch (e) { _err('Quick Report button click failed', e); }
         });
-        try { container.appendChild(btn); } catch (e) {}
+        try { container.appendChild(btn); container.classList.add('wts-m', 'wts-qr'); } catch (e) {}
         // Template picker (host WTS_reportTemplates: daily / final / user templates).
         var tpl = document.createElement('button');
         tpl.setAttribute('type', 'button');
         tpl.setAttribute('data-wts-qr-tpl', '1');
         tpl.setAttribute('aria-label', 'Report templates');
         tpl.setAttribute('aria-haspopup', 'dialog');
-        tpl.className = 'btn btn-primary';
-        tpl.style.cssText =
-            'padding:6px 9px;margin-left:2px;background:#1f6feb;border:1px solid #1f6feb;border-radius:4px;' +
-            'color:#fff;font-size:12px;font-weight:600;cursor:pointer;font-family:Segoe UI,sans-serif';
-        tpl.innerHTML = '&#9662;';
+        tpl.className = 'wts-b wts-b--r wts-b--qr';
+        tpl.innerHTML = '<span class="wts-ar">&#9662;</span><span class="wts-w">Templates…</span>';   // the word only in the narrow panel of the header
         tpl.title = 'Report templates — daily or final well-test report, or your own template.';
         tpl.addEventListener('click', function () {
             try {
@@ -68903,7 +68969,8 @@ _registerPanel(6, {
 //   • tab strips (.tabs > .tab-btn, role=tablist): role=tab, aria-selected,
 //     roving tabindex, ←/→/Home/End move and activate (WAI-ARIA APG "Tabs");
 //   • click-only elements (dashboard tiles, [onclick] divs/spans): role=button,
-//     tabindex=0, Enter/Space activate; icon-only buttons get an aria-label;
+//     tabindex=0, Enter/Space activate; icon-only buttons get an aria-label (their title when the text has no letters);
+//   • titles of cards and result boxes (.card-title, .rbox-title): role=heading, level 3;
 //   • form controls without an accessible name: the .fg-item label, or for a
 //     table cell the column header + row label ("Choke → Heater, Length (ft)");
 //     generated labels carry data-a11y-auto so reports ignore them and the next
@@ -69126,7 +69193,12 @@ _registerPanel(6, {
         '↑': 'Move up', '↓': 'Move down', '▲': 'Move up', '▼': 'Move down', '+': 'Add', '−': 'Remove', '-': 'Remove',
         '⤢': 'Expand', '⛶': 'Full screen', '⟲': 'Reset', '↺': 'Reset', '⚙': 'Settings', '?': 'Help', 'i': 'Help',
         '▶': 'Play', '⏸': 'Pause', '■': 'Stop', '⏹': 'Stop', '‹': 'Back', '›': 'Next', '«': 'First', '»': 'Last' };
+    // 6.3: a text without letters (⏸, ×10) says little by itself: the title is the name then ("Pause", "Speed, ×10")
     function _labelButton(b) {
+        var tx = String(b.textContent || '').replace(/\s+/g, ' ').trim(), ti = b.getAttribute ? String(b.getAttribute('title') || '') : '';
+        if (tx && !/[a-z]/i.test(tx) && /[a-z]/i.test(ti) && (!b.getAttribute('aria-label') || b.hasAttribute(AUTO)) && !b.getAttribute('aria-labelledby')) {
+            _setAuto(b, 'aria-label', _short(/\d/.test(tx) && ti.indexOf(tx) === -1 ? ti + ', ' + tx : ti, 160)); return;
+        }
         if (_authorName(b)) return;
         var tc = String(b.textContent || '').replace(/\s+/g, '').trim();
         var lab = ICONS[tc] || '';
@@ -69237,6 +69309,13 @@ _registerPanel(6, {
                     if (h) _setAuto(el, 'aria-label', _clean(h));
                 }
                 n++;
+            }
+            // titles of cards and result boxes → headings (6.3), so a screen reader can go from box to box
+            var heads = root.querySelectorAll('.card-title, .rbox-title');
+            for (var q = 0; q < heads.length; q++) {
+                var hd = heads[q];
+                if (hd.getAttribute('role') || hd.hasAttribute('onclick') || /^(h[1-6]|button|summary|legend|label)$/.test(String(hd.localName).toLowerCase())) continue;
+                hd.setAttribute('role', 'heading'); hd.setAttribute('aria-level', '3');
             }
             // native buttons without a name
             var btns = root.querySelectorAll('button, [role="button"]');
@@ -69433,20 +69512,19 @@ _registerPanel(6, {
             b = document.createElement('button');
             b.type = 'button';
             b.id = 'wts_dec_comma';
-            b.className = 'btn btn-secondary';
-            b.textContent = '1,5';
+            b.className = 'wts-dc';
+            b.innerHTML = '<span>1,234.5</span><span>1234,5</span>';   // both forms, the one in use marked; one press changes over
+            var h = document.createElement('div');
+            h.className = 'wts-h';
+            h.textContent = 'Numbers';
             b.setAttribute('title', 'Decimal comma: when on, results show 1234,5 (no thousands separator) and 12,5 typed or ' +
                 'pasted into a number field is read as 12.5 (1,500 then means 1.5); when off, results show 1,234.5');
-            b.style.cssText = 'padding:3px 8px;font-size:11px;border-radius:4px;border:1px solid var(--border,#30363d);' +
-                'cursor:pointer;background:transparent;color:var(--text2,#8b949e);margin-left:6px;';
             b.addEventListener('click', function () { decimalComma(!_prefGet()); });
-            try { host.appendChild(b); } catch (e) { return; }
+            try { host.appendChild(h); host.appendChild(b); } catch (e) { return; }
         }
         var on = _prefGet();
         b.setAttribute('aria-pressed', on ? 'true' : 'false');
         b.setAttribute('aria-label', on ? 'Decimal comma on: numbers shown as 1234,5' : 'Decimal comma off: numbers shown as 1,234.5');
-        b.style.background = on ? 'var(--accent, #f0883e)' : 'transparent';
-        b.style.color = on ? 'var(--on-accent, #0d1117)' : 'var(--text2, #8b949e)';
     }
 
     // ── wiring ───────────────────────────────────────────────────────────
@@ -124767,6 +124845,7 @@ G.PRiSM_report_internal = { fmt: _fmt, skinFromInputs: _skinFromInputs, bourdet:
         try {
             if (typeof document !== 'undefined' && typeof CustomEvent === 'function') document.dispatchEvent(new CustomEvent('wts:store-error', { detail: { key: String(key), name: (e && e.name) || 'Error' } }));
         } catch (x) { /* none */ }
+        try { if (G.WTS_header && G.WTS_header.failed) { G.WTS_header.failed('Device storage is full: some data was kept only for this session. Press Save to keep a copy of your work.'); return; } } catch (x) { /* the header is optional */ }
         try {
             if (typeof document === 'undefined' || !document.body || !document.createElement) return;
             var t = document.createElement('div');
@@ -124774,7 +124853,7 @@ G.PRiSM_report_internal = { fmt: _fmt, skinFromInputs: _skinFromInputs, bourdet:
             t.setAttribute('role', 'alert');
             t.setAttribute('data-wts-store-notice', '1');
             t.style.cssText = 'background:#da3633;max-width:min(360px,calc(100vw - 32px));white-space:normal;line-height:1.4';
-            t.textContent = 'Device storage is full — some data was kept only for this session. Use File → Save to keep a copy of your work.';
+            t.textContent = 'Device storage is full — some data was kept only for this session. Press Save to keep a copy of your work.';
             document.body.appendChild(t);
             if (typeof setTimeout === 'function') setTimeout(function () { try { t.remove(); } catch (x) { /* gone */ } }, 8000);
         } catch (x) { /* none */ }
@@ -168866,8 +168945,11 @@ Object.assign(H,{onShow:fill,renderBook,print,printRun:run,printItems:items,book
       try { out = f.build() || {}; } catch (e) { H.loadErrors.push((f.group || 'factory ' + i) + ': build() threw: ' + e.message); return; }
       var g = out.guides || {};
       Object.keys(g).forEach(r => {
-        if (C.guides[r]) { H.loadErrors.push('duplicate guide "' + r + '" (' + C.guides[r]._group + ', ' + f.group + ')'); return; }
         if (!g[r] || typeof g[r] !== 'object') { H.loadErrors.push(f.group + ': guide "' + r + '" is not an object'); return; }
+        // 6.3 (docs/UI-PLAN.md 6.1): a guide by topics takes the place of the old guide of its page, whichever file comes first; two of one kind are refused
+        var have = C.guides[r], oldT = !!(have && have.topics), newT = !!g[r].topics;
+        if (have && oldT === newT) { H.loadErrors.push('duplicate guide "' + r + '" (' + have._group + ', ' + f.group + ')'); return; }
+        if (have && oldT) return;
         try { Object.defineProperty(g[r], '_group', { value: f.group, enumerable: false, configurable: true }); } catch (e) { /* frozen */ }
         C.guides[r] = g[r];
       });
@@ -234889,6 +234971,9 @@ Object.assign(H,{onShow:fill,renderBook,print,printRun:run,printItems:items,book
 //               as {x, y} pairs; keyboard: the arrow keys move y, Shift + arrow keys move x (Up / Right = larger);
 //               spec.equalScale (linear axes): the x and y ranges are refitted about their centres to the laid-out plot size on every draw
 //               (also after a wheel zoom, a pan or under the handle-drag axis lock), so one unit of x spans the same pixels as one unit of y
+//               6.3 (additive; absent → the drawing is unchanged): spec.h = height in px (the page measures the free room, WTS_ui.room);
+//               spec.legend:'row' = the legend in rows above the plot, not in a box over it (the entries still toggle their series);
+//               spec.ticks:'round' = linear axes begin and end at a tick, whole numbers only when the range is 5 or more (0, 20, 40)
 //       Interaction (installed once per canvas): crosshair readout; wheel and pinch zoom at the pointer; drag to pan; double
 //       click (or the 0 key) resets; legend items toggle their series; handles drag (pointer) or step with the keyboard
 //       ([ / ] pick a handle, arrow keys move it, Enter commits); +/- zoom and the arrow keys pan when no handle is picked.
@@ -234994,6 +235079,13 @@ Object.assign(H,{onShow:fill,renderBook,print,printRun:run,printItems:items,book
         for (var v = v0; v <= b + st * 1e-9 && out.length < 40; v += st) out.push(Math.abs(v) < st * 1e-9 ? 0 : v);
         return out;
     }
+    // 6.3 spec.ticks 'round': the step of a linear axis and the ends of its range on whole steps (an end the page has fixed stays)
+    function _step(a, b, n) { var s = _nice(b - a, n); return b - a >= 5 ? Math.max(1, s) : s; }
+    function _roundTo(r, ax, n) {
+        if (ax.log) return r; var s = _step(r[0], r[1], n);
+        return [_fin(ax.min) ? r[0] : Math.floor(r[0] / s + 1e-9) * s, _fin(ax.max) ? r[1] : Math.ceil(r[1] / s - 1e-9) * s];
+    }
+    function _roundTicks(a, b, n) { var s = _step(a, b, n), out = []; for (var k = Math.ceil(a / s - 1e-9); k * s <= b + s * 1e-9 && out.length < 40; k++) out.push(+(k * s).toPrecision(12)); return out; }
     function _fmtTick(v) {
         var a = Math.abs(v);
         if (a >= 1e5) return (v / 1000).toFixed(0) + 'k';
@@ -235053,7 +235145,7 @@ Object.assign(H,{onShow:fill,renderBook,print,printRun:run,printItems:items,book
         var st = cv._wp, sp = st.spec, T = _theme();
         var cw = (cv.clientWidth > 200) ? cv.clientWidth : (sp.w || 640);
         cw = Math.min(cw, 1600);
-        var ch = Math.round(_clamp(cw * (sp.aspect || 0.62), sp.minH || 220, sp.maxH || 560));
+        var ch = _fin(sp.h) && sp.h > 0 ? Math.round(Math.max(120, sp.h)) : Math.round(_clamp(cw * (sp.aspect || 0.62), sp.minH || 220, sp.maxH || 560));
         var dpr = _dpr(), W = Math.round(cw * dpr), H = Math.round(ch * dpr);
         if (cv.width !== W) cv.width = W;
         if (cv.height !== H) cv.height = H;
@@ -235065,6 +235157,8 @@ Object.assign(H,{onShow:fill,renderBook,print,printRun:run,printItems:items,book
         var hasTop = (sp.handles || []).some(function (h) { return h.kind === 'railX'; });
         var hasRight = (sp.handles || []).some(function (h) { return h.kind === 'railY'; });
         var m = { l: narrow ? 56 : 60, r: hasRight ? (narrow ? 40 : 52) : 14, t: 14 + (hasTop ? 34 : 0) + (sp.x2 ? 26 : 0), b: narrow ? 38 : 44 };
+        var legRow = sp.legend === 'row' ? _legendRows(ctx, sp, cw - m.l - m.r, font) : null;   // 6.3: the legend above the plot
+        if (legRow) m.t += legRow.h;
         var P = { x: m.l, y: m.t, w: Math.max(40, cw - m.l - m.r), h: Math.max(40, ch - m.t - m.b) };
         ctx.fillStyle = T.bg; ctx.fillRect(0, 0, cw, ch);
 
@@ -235073,6 +235167,8 @@ Object.assign(H,{onShow:fill,renderBook,print,printRun:run,printItems:items,book
         var xr = st.view ? [st.view.x0, st.view.x1] : (lock ? lock.xr : _range(xa, _extent(sp, hidden, 'x'), 0.03));
         var yr = st.view ? [st.view.y0, st.view.y1] : (lock ? lock.yr : _range(ya, _extent(sp, hidden, 'y'), 0.06));
         var x2r = x2a ? (st.view && st.view.x20 != null ? [st.view.x20, st.view.x21] : (lock && lock.x2r ? lock.x2r : _range(x2a, _extent(sp, hidden, 'x2'), 0.05))) : null;
+        var rnd = sp.ticks === 'round', nx = narrow ? 4 : 7, ny = narrow ? 5 : 7;
+        if (rnd && !st.view && !lock) { xr = _roundTo(xr, xa, nx); yr = _roundTo(yr, ya, ny); }
         if (sp.equalScale && !xa.log && !ya.log) { var eq = _equal(xr, yr, P); xr = eq.xr; yr = eq.yr; }   // 5.4: 1 unit of x = 1 unit of y on screen
         st.lastR = { xr: xr, yr: yr, x2r: x2r };
         var L = function (v, log) { return log ? Math.log(v) / Math.LN10 : v; }, IL = function (v, log) { return log ? Math.pow(10, v) : v; };
@@ -235087,7 +235183,7 @@ Object.assign(H,{onShow:fill,renderBook,print,printRun:run,printItems:items,book
         // panel + grid
         ctx.fillStyle = T.panel; ctx.fillRect(P.x, P.y, P.w, P.h);
         ctx.lineWidth = 1; ctx.strokeStyle = T.grid; ctx.font = font(11); ctx.fillStyle = T.text2;
-        var xt = _ticks(xr[0], xr[1], narrow ? 4 : 7, xa.log), yt = _ticks(yr[0], yr[1], narrow ? 5 : 7, ya.log);
+        var xt = rnd && !xa.log ? _roundTicks(xr[0], xr[1], nx) : _ticks(xr[0], xr[1], nx, xa.log), yt = rnd && !ya.log ? _roundTicks(yr[0], yr[1], ny) : _ticks(yr[0], yr[1], ny, ya.log);
         ctx.textAlign = 'center'; ctx.textBaseline = 'top';
         xt.forEach(function (v) { var x = toX(v); ctx.beginPath(); ctx.moveTo(x, P.y); ctx.lineTo(x, P.y + P.h); ctx.stroke(); ctx.fillText((xa.fmt || _fmtTick)(v), x, P.y + P.h + 5); });
         ctx.textAlign = 'right'; ctx.textBaseline = 'middle';
@@ -235115,7 +235211,7 @@ Object.assign(H,{onShow:fill,renderBook,print,printRun:run,printItems:items,book
         });
         // legend box placed first (auto: the plot corner with the fewest curve points, markers and handles under it), so the
         // vertical-line labels can keep clear of it
-        var legBox = _legendPlace(ctx, sp, hidden, P, toX, toY, font);
+        var legBox = legRow ? null : _legendPlace(ctx, sp, hidden, P, toX, toY, font);
         st.legBox = legBox;
         // vertical lines; their rotated labels run down from the top and are staggered (never within 14 px of each other in x while
         // overlapping in y), kept off the legend box and the point-handle labels
@@ -235287,6 +235383,19 @@ Object.assign(H,{onShow:fill,renderBook,print,printRun:run,printItems:items,book
         // legend (toggles)
         st.legendHits = [];
         var leg = (sp.series || []).filter(function (s) { return s.legend !== false && s.label; });
+        if (legRow) {
+            ctx.font = font(11, '600'); ctx.textBaseline = 'middle'; ctx.textAlign = 'left';
+            legRow.items.forEach(function (it) {
+                var s = it.s, x = P.x + it.x, y = 9 + it.row * 18;
+                ctx.globalAlpha = hidden[s.key] ? 0.35 : 1; ctx.strokeStyle = s.color || T.accent; ctx.fillStyle = s.color || T.accent; ctx.lineWidth = 3;
+                if (s.kind === 'points') { ctx.beginPath(); if (ctx.arc) ctx.arc(x + 8, y, 4, 0, Math.PI * 2); ctx.fill(); }
+                else if (s.kind === 'poly') { ctx.globalAlpha *= 0.45; if (ctx.fillRect) ctx.fillRect(x, y - 5, 16, 10); ctx.globalAlpha = hidden[s.key] ? 0.35 : 1; }
+                else { if (ctx.setLineDash) ctx.setLineDash(s.dash || []); ctx.beginPath(); ctx.moveTo(x, y); ctx.lineTo(x + 16, y); ctx.stroke(); if (ctx.setLineDash) ctx.setLineDash([]); }
+                ctx.fillStyle = T.text; ctx.fillText(s.label, x + 20, y); ctx.globalAlpha = 1;
+                st.legendHits.push({ key: s.key, x0: x - 4, x1: x + it.w, y0: y - 9, y1: y + 9 });
+            });
+            if (sp.legendNote) { ctx.fillStyle = T.text2; ctx.font = font(10, 'italic 600'); ctx.fillText(sp.legendNote, P.x, 9 + legRow.rows * 18); }
+        }
         if (leg.length && legBox) {
             ctx.font = font(11, '600'); ctx.textBaseline = 'middle'; ctx.textAlign = 'left';
             var rowH = 18, wmax = legBox.w, bx = legBox.x0 + 4, ly = legBox.y0 + 6, bh = leg.length * rowH + 6 + (sp.legendNote ? rowH : 0);
@@ -235402,6 +235511,15 @@ Object.assign(H,{onShow:fill,renderBook,print,printRun:run,printItems:items,book
         }
         if (st.view) { ctx.fillStyle = T.text2; ctx.font = font(10); ctx.textAlign = 'left'; ctx.textBaseline = 'bottom'; ctx.fillText('zoomed — double-click to reset', P.x + 4, P.y + P.h - 3); }
         if (st.wheelHint) { ctx.font = font(11, '600'); var hw = (ctx.measureText ? ctx.measureText(WHEEL_HINT).width : 150) + 14; ctx.fillStyle = T.bg; ctx.globalAlpha = 0.85; ctx.fillRect(P.x + P.w / 2 - hw / 2, P.y + P.h - 26, hw, 20); ctx.globalAlpha = 1; ctx.fillStyle = T.text; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.fillText(WHEEL_HINT, P.x + P.w / 2, P.y + P.h - 16); }
+    }
+    // 6.3 the legend in rows above the plot: every entry in full, the next row when the width is used up
+    function _legendRows(ctx, sp, w, font) {
+        var x = 0, row = 0, items = []; ctx.font = font(11, '600');
+        (sp.series || []).forEach(function (s) {
+            if (s.legend === false || !s.label) return; var iw = (ctx.measureText ? ctx.measureText(s.label).width : s.label.length * 6) + 34;
+            if (x && x + iw - 14 > w) { x = 0; row++; } items.push({ s: s, x: x, w: iw - 10, row: row }); x += iw;
+        });
+        return items.length ? { items: items, rows: row + 1, h: (row + 1 + (sp.legendNote ? 1 : 0)) * 18 } : null;
     }
     // the legend box: candidates are the four plot corners; the score counts the visible curve points, markers (with their labels)
     // and point handles under the box; ties keep the order top-right, bottom-right, top-left, bottom-left

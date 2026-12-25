@@ -1734,6 +1734,8 @@
         }
         var oldSystem = _state.system;
         if (oldSystem === newSystem) return;
+        var K = G.WTS_ui, left = null;   // 6.3: an open entry is finished in its own unit first; waiting cells are taken back
+        try { left = K && K.settle ? K.settle(true) : null; } catch (e) { /* the kit is optional */ }
         _state.system = newSystem;
         _writePersisted(newSystem);
 
@@ -1756,6 +1758,7 @@
                 }));
             }
         } catch (e) {}
+        if (left) K.done(left);
     }
 
     // ───────────────────────────────────────────────────────────────
@@ -1883,19 +1886,11 @@
         var imp = _byId('wts_units_imperial');
         var met = _byId('wts_units_metric');
         var active = _state.system;
-        if (imp && imp.style) {
-            imp.style.background = (active === 'imperial') ? 'var(--accent, #f0883e)' : 'transparent';
-            imp.style.color      = (active === 'imperial') ? '#0d1117' : 'var(--text2, #8b949e)';
-            imp.style.fontWeight = (active === 'imperial') ? '700' : '500';
-        }
-        // P10: a two-button toggle — the pressed state is announced, not just coloured.
+        // the pressed state is announced; its look follows aria-pressed (UI63 block of the page)
         if (imp && imp.setAttribute) imp.setAttribute('aria-pressed', active === 'imperial' ? 'true' : 'false');
         if (met && met.setAttribute) met.setAttribute('aria-pressed', active === 'metric' ? 'true' : 'false');
-        if (met && met.style) {
-            met.style.background = (active === 'metric') ? 'var(--accent, #f0883e)' : 'transparent';
-            met.style.color      = (active === 'metric') ? '#0d1117' : 'var(--text2, #8b949e)';
-            met.style.fontWeight = (active === 'metric') ? '700' : '500';
-        }
+        var b = _byId('pgUnitsBtn'), t = b && b.querySelector ? b.querySelector('.u-txt') : null;   // 6.3: the button of the header names the system
+        if (t) t.textContent = active === 'metric' ? 'Metric' : 'Field';
     }
 
     function renderToggle(container) {
@@ -1914,13 +1909,10 @@
         wrap.id = _toggleId;
         wrap.setAttribute('role', 'group');                       // P10
         wrap.setAttribute('aria-label', 'Unit system and standard conditions');
-        wrap.style.cssText = 'display:inline-flex;flex-wrap:wrap;align-items:center;gap:6px;font-size:11px;color:var(--text2,#8b949e);margin-left:12px;';
+        wrap.className = 'wts-units';
         wrap.innerHTML =
-            '<span aria-hidden="true">Units:</span>' +
-            '<button type="button" id="wts_units_imperial" class="btn btn-secondary" ' +
-                'style="padding:3px 8px;font-size:11px;border-radius:4px;border:1px solid var(--border,#30363d);cursor:pointer;background:transparent;color:var(--text2,#8b949e);">Imperial</button>' +
-            '<button type="button" id="wts_units_metric" class="btn btn-secondary" ' +
-                'style="padding:3px 8px;font-size:11px;border-radius:4px;border:1px solid var(--border,#30363d);cursor:pointer;background:transparent;color:var(--text2,#8b949e);">Metric</button>';
+            '<button type="button" id="wts_units_imperial" class="btn btn-secondary" title="Field units (Imperial): psi, °F, bbl, ft">Field units</button>' +
+            '<button type="button" id="wts_units_metric" class="btn btn-secondary" title="Metric units: kPa, °C, m³, m">Metric</button>';
         try { container.appendChild(wrap); } catch (e) { return null; }
         _wireToggleButtons();
         _refreshToggleVisuals();
@@ -2198,7 +2190,8 @@
         if (!res || !String(res.innerHTML || '').trim() || !res.querySelector || !res.querySelector('.rrow')) return;
         if (typeof G[r[0]] === 'function') { try { G[r[0]](); } catch (e) { _warn('[WTS_baseConditions] recalc failed', e); } }
     }
-    // Header selector (lives inside the unit toggle; compact for 375 px).
+    // Header selector (in the Units panel, under a small heading of its own).
+    function _capOf(id, text) { var l = document.createElement('label'); l.className = 'wts-h'; l.setAttribute('for', id); l.textContent = text; return l; }
     function _renderBaseSelect(container) {
         if (!_hasDoc || !container || typeof container.appendChild !== 'function') return null;
         var sel = _byId('wts_base_select');
@@ -2207,14 +2200,12 @@
             sel.id = 'wts_base_select';
             sel.setAttribute('title', 'Standard (base) conditions for gas volumes (scf / Sm³)');
             sel.setAttribute('aria-label', 'Standard conditions for gas volumes');
-            sel.style.cssText = 'font-size:11px;padding:2px 4px;max-width:124px;border-radius:4px;' +
-                'border:1px solid var(--border,#30363d);background:var(--bg2,#161b22);color:var(--text2,#8b949e);cursor:pointer;';
             var h = '';
             for (var i = 0; i < BASE_OPTIONS.length; i++) {
                 h += '<option value="' + BASE_OPTIONS[i].key + '">' + BASE_OPTIONS[i].short + '</option>';
             }
             sel.innerHTML = h;
-            try { container.appendChild(sel); } catch (e) { return null; }
+            try { container.appendChild(_capOf(sel.id, 'Standard conditions of gas')); container.appendChild(sel); } catch (e) { return null; }
         }
         if (!sel.__wts_wired) {
             sel.__wts_wired = true;
@@ -2372,8 +2363,6 @@
             sel.id = 'wts_gasbasis_select';
             sel.setAttribute('aria-label', 'Metric standard gas volume basis (Sm³)');
             sel.setAttribute('data-no-persist', '1');
-            sel.style.cssText = 'font-size:11px;padding:2px 4px;max-width:124px;border-radius:4px;' +
-                'border:1px solid var(--border,#30363d);background:var(--bg2,#161b22);color:var(--text2,#8b949e);cursor:pointer;';
             sel.innerHTML = '<option value="scf">Sm³ = scf base</option><option value="15C">Sm³ at 15 °C</option>';
             try { container.appendChild(sel); } catch (e) { return null; }
         }

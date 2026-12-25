@@ -651,6 +651,7 @@
     // generate(opts) → opens a new window with the report and triggers print
     // ───────────────────────────────────────────────────────────────
     function generate(opts) {
+        try { if (G.WTS_ui && G.WTS_ui.settle) G.WTS_ui.settle(); } catch (e) { /* the kit is optional */ }
         // The host's job report covers every calculator the user has run
         // (captured automatically), with the shared report styling, the
         // Client & Well Info cover and the iOS PDF path. The legacy
@@ -703,28 +704,22 @@
         var btn = document.createElement('button');
         btn.setAttribute('type', 'button');
         btn.setAttribute('data-wts-qr-btn', '1');
-        btn.className = 'btn btn-primary';
-        btn.style.cssText =
-            'padding:6px 14px;background:#1f6feb;border:1px solid #1f6feb;border-radius:4px;' +
-            'color:#fff;font-size:12px;font-weight:600;cursor:pointer;font-family:Segoe UI,sans-serif';
+        btn.className = 'wts-b wts-b--l wts-b--qr';
         btn.innerHTML = 'Quick Report';
         btn.title = 'Generate a single-PDF aggregated summary of every calculator that has been run.';
         btn.addEventListener('click', function () {
             try { generate(); }
             catch (e) { _err('Quick Report button click failed', e); }
         });
-        try { container.appendChild(btn); } catch (e) {}
+        try { container.appendChild(btn); container.classList.add('wts-m', 'wts-qr'); } catch (e) {}
         // Template picker (host WTS_reportTemplates: daily / final / user templates).
         var tpl = document.createElement('button');
         tpl.setAttribute('type', 'button');
         tpl.setAttribute('data-wts-qr-tpl', '1');
         tpl.setAttribute('aria-label', 'Report templates');
         tpl.setAttribute('aria-haspopup', 'dialog');
-        tpl.className = 'btn btn-primary';
-        tpl.style.cssText =
-            'padding:6px 9px;margin-left:2px;background:#1f6feb;border:1px solid #1f6feb;border-radius:4px;' +
-            'color:#fff;font-size:12px;font-weight:600;cursor:pointer;font-family:Segoe UI,sans-serif';
-        tpl.innerHTML = '&#9662;';
+        tpl.className = 'wts-b wts-b--r wts-b--qr';
+        tpl.innerHTML = '<span class="wts-ar">&#9662;</span><span class="wts-w">Templates…</span>';   // the word only in the narrow panel of the header
         tpl.title = 'Report templates — daily or final well-test report, or your own template.';
         tpl.addEventListener('click', function () {
             try {

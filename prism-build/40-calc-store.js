@@ -85,6 +85,7 @@
         try {
             if (typeof document !== 'undefined' && typeof CustomEvent === 'function') document.dispatchEvent(new CustomEvent('wts:store-error', { detail: { key: String(key), name: (e && e.name) || 'Error' } }));
         } catch (x) { /* none */ }
+        try { if (G.WTS_header && G.WTS_header.failed) { G.WTS_header.failed('Device storage is full: some data was kept only for this session. Press Save to keep a copy of your work.'); return; } } catch (x) { /* the header is optional */ }
         try {
             if (typeof document === 'undefined' || !document.body || !document.createElement) return;
             var t = document.createElement('div');
@@ -92,7 +93,7 @@
             t.setAttribute('role', 'alert');
             t.setAttribute('data-wts-store-notice', '1');
             t.style.cssText = 'background:#da3633;max-width:min(360px,calc(100vw - 32px));white-space:normal;line-height:1.4';
-            t.textContent = 'Device storage is full — some data was kept only for this session. Use File → Save to keep a copy of your work.';
+            t.textContent = 'Device storage is full — some data was kept only for this session. Press Save to keep a copy of your work.';
             document.body.appendChild(t);
             if (typeof setTimeout === 'function') setTimeout(function () { try { t.remove(); } catch (x) { /* gone */ } }, 8000);
         } catch (x) { /* none */ }

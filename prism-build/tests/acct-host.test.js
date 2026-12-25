@@ -486,12 +486,13 @@ module.exports = [
   },
   // ── H5 ──────────────────────────────────────────────────────────────────────────────
   {
-    name: 'HO19 H5 no registered items → the File toolbar markup is exactly as before (New, Open, Save, Save As, status, picker)', wp: WP,
+    name: 'HO19 H5 no registered items → Save with its menu holds the four file commands and nothing else (6.3: Save, ▾, New, Open, Save as, picker)', wp: WP,
     run(app, assert) {
       const tb = app.find('[data-wts-project-toolbar="1"]');
       assert.ok(tb, 'toolbar mounted');
       assert.ok(!tb.querySelector('[data-role="items"]'), 'no items container');
-      assert.deepStrictEqual(Array.from(tb.querySelectorAll('button')).map((b) => b.getAttribute('data-act')), ['new', 'open', 'save', 'saveas']);
+      assert.deepStrictEqual(Array.from(tb.querySelectorAll('button')).map((b) => b.getAttribute('data-act') || b.getAttribute('data-role')), ['save', 'filebtn', 'new', 'open', 'saveas']);
+      assert.ok(tb.querySelector('input[type=file][data-role="picker"]'), 'file picker');
     },
   },
   {
