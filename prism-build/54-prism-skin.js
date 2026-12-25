@@ -1238,7 +1238,7 @@
     // a section that stands closed: sum = the words of its closed line
     function fold(id, title, sum, body) {
         var open = !!_ui.open[id];
-        return '<section class="wts-fold" id="' + id + '"><button type="button" class="wts-fold-b" aria-expanded="' + open + '" data-rp-nosnap><span class="wts-fold-t">' + esc(title) + '</span><span class="wts-fold-v">' + esc(sum || '') + '</span></button><div class="wts-fold-p">' + body + '</div></section>';
+        return '<section class="wts-fold" id="' + id + '"><button type="button" class="wts-fold-b" aria-expanded="' + open + '" data-rp-nosnap><span class="wts-fold-t">' + esc(title) + '</span><span class="wts-fold-v" title="' + esc(sum || '') + '">' + esc(sum || '') + '</span></button><div class="wts-fold-p">' + body + '</div></section>';
     }
     function lvl(v) { return v === 'high' || v === 'medium' || v === 'low' ? v : '—'; }
     function verdictText(c) {

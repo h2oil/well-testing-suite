@@ -1425,7 +1425,7 @@
         var UI = W.WTS_ui;
         if (UI && UI.fold) {
             var refit = function () { if (W.PRiSM_fitPlots) W.PRiSM_fitPlots(); };
-            UI.fold(_byId('prism_paste_fold'), { onOpen: refit, open: !(W.PRiSM_dataset && W.PRiSM_dataset.t && W.PRiSM_dataset.t.length), sum: function () { var t = _byId('prism_data_paste'), n = t && t.value.trim() ? t.value.trim().split('\n').length : 0; return n ? n + ' lines in the box' : ''; } });
+            UI.fold(_byId('prism_paste_fold'), { onOpen: refit, open: !(W.PRiSM_dataset && W.PRiSM_dataset.t && W.PRiSM_dataset.t.length), sum: function () { var t = _byId('prism_data_paste'), n = t && t.value.trim() ? t.value.trim().split('\n').length : 0, x = n ? n + ' lines in the box' : '', v = _byId('prism_paste_fold').querySelector('.wts-fold-v'); if (v) v.title = x; return x; } });
             UI.fold(_byId('prism_preview_fold'), { sum: function () { return 'the first and the last of the record'; }, onOpen: refit });
         }
         _charts();
@@ -1485,7 +1485,7 @@
     // the two charts of this step take the free height of the page (PRiSM_fitPlots in 04) and draw the record as step ② does
     function _charts() {
         var R = W.PRiSM_roomCharts = W.PRiSM_roomCharts || {}, draw = function (c, w, h) { if (typeof W.PRiSM_recordChart === 'function') W.PRiSM_recordChart(c, w, h); };
-        R.prism_record_canvas = { box: 'prism_tab_1', min: 150, max: 420, draw: draw };
+        R.prism_record_canvas = { box: 'prism_tab_1', min: 150, max: 420, below: 8, draw: draw };
         R.prism_rate_canvas = { box: 'prism_tab_1', min: 180, max: 480, draw: draw };
     }
     // the paste box closes once its text is in use: the columns stand there then

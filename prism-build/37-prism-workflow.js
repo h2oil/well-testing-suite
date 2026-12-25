@@ -2374,13 +2374,13 @@
         var rowsHtml = periods.map(function (pr, k) {
             var flags = s.periodFlags[k] || {};
             return '<tr data-period="' + k + '" class="' + (sel === k ? 'is-active' : '') + '">' +
-                '<td><input type="radio" name="prism_fp_sel" id="prism_fp_sel_' + k + '" aria-label="Analyse period ' + (k + 1) + '"' + (sel === k ? ' checked' : '') + '></td>' +
+                '<td><label class="prism-hit"><input type="radio" name="prism_fp_sel" id="prism_fp_sel_' + k + '" aria-label="Analyse period ' + (k + 1) + '"' + (sel === k ? ' checked' : '') + '></label></td>' +
                 '<td>#' + (k + 1) + '</td>' +
                 '<td>' + esc(pr.type) + '</td>' +
                 '<td class="num">' + esc(fmt(pr.t0, 4)) + '</td>' +
                 '<td class="num">' + esc(fmt(pr.t1, 4)) + '</td>' +
                 '<td class="num">' + (isNum(pr.q) ? esc(fmt(pr.q, 4)) : '—') + '</td>' +
-                '<td><input type="checkbox" id="prism_fp_ovl_' + k + '" aria-label="Show period ' + (k + 1) + ' on the plots"' + (flags.overlay ? ' checked' : '') + '></td>' +
+                '<td><label class="prism-hit"><input type="checkbox" id="prism_fp_ovl_' + k + '" aria-label="Show period ' + (k + 1) + ' on the plots"' + (flags.overlay ? ' checked' : '') + '></label></td>' +
                 '</tr>';
         }).join('');
 
@@ -2445,7 +2445,13 @@
             });
         }
         var pc = $('prism_fp_preview');
-        if (pc) { try { drawLogLog(pc, ad, Math.min(W, 520), isNum(G.innerHeight) && G.innerHeight < 800 ? 150 : 180); } catch (e) {} }
+        if (pc) {
+            var drawP = function (w) { try { drawLogLog(pc, ad, w, isNum(G.innerHeight) && G.innerHeight < 800 ? 150 : 180); } catch (e) {} };
+            drawP(Math.min(W, 520));
+            // as wide as its card, so that it is drawn for the size it is shown in
+            G.PRiSM_roomCharts = G.PRiSM_roomCharts || {};
+            G.PRiSM_roomCharts.prism_fp_preview = { box: 'prism_step2', min: 150, max: 180, draw: function (c, w) { if (c === pc) drawP(w); } };
+        }
 
         // Table
         var tbody = q1(host, '#prism_fp_table tbody');
@@ -2457,6 +2463,7 @@
                 var ov = $('prism_fp_ovl_' + k);
                 if (ov) {
                     ov.onclick = function (ev) { if (ev && ev.stopPropagation) ev.stopPropagation(); };
+                    if (ov.parentNode && ov.parentNode.tagName === 'LABEL') ov.parentNode.onclick = ov.onclick;
                     ov.onchange = function () {
                         var f = s.periodFlags[k] || {};
                         f.overlay = !!ov.checked;
