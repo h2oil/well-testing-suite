@@ -43,7 +43,7 @@
   var mine = 0;                                        // > 0 while the kit itself sends an event: a strip does not take it for typing
   function fire(e, t) { mine++; try { e.dispatchEvent(new CustomEvent(t, { bubbles: true, detail: { user: true } })); } finally { mine--; } }   // user: a person did it ("taken from" marks)
   // gives a field its value b = {v, memo} back, exact to the last stored digit, with one 'input' (both: also a 'change')
-  function giveBack(e, b, both) { var U = units(); mine++; try { if (U) U.entryBack(e, !!both, b); else { e.value = b.v; e.dispatchEvent(new Event('input', { bubbles: true })); if (both) e.dispatchEvent(new Event('change', { bubbles: true })); } } finally { mine--; } }
+  function giveBack(e, b, both) { var U = units(); mine++; try { if (U) U.entryBack(e, !!both, b); else if (b) { e.value = b.v; e.dispatchEvent(new Event('input', { bubbles: true })); if (both) e.dispatchEvent(new Event('change', { bubbles: true })); } } finally { mine--; } }
   function css(e, k, v) { if (e && e.style && e.style.setProperty) { if (v === null) e.style.removeProperty(k); else e.style.setProperty(k, v); } }
   function mq(q) { try { return !!(G.matchMedia && G.matchMedia(q).matches); } catch (e) { return false; } }
   function cs(e) { return typeof G.getComputedStyle === 'function' ? G.getComputedStyle(e) || {} : {}; }
@@ -285,6 +285,7 @@
     }
     S.send = send;
     el.addEventListener('focusin', function (e) { if (e.target.matches('input,select') && !waiting(e.target)) open = grab(e.target); });
+    el.addEventListener('wts:entry-undone', function (e) { if (e.target.matches('input') && !waiting(e.target)) open = grab(e.target); });      // the entry box opens (a press on the unit, without the focus in the field): this is the value that is set
     // An unfinished entry goes no further than this: autosave and units layer have heard it (they listen further up), the page has not. The autosave asks WTS_ui.committed(el) and keeps the value that is set.
     el.addEventListener('input', function (e) { if (e.target.matches('input,select')) { if (!mine) { [].forEach.call(el.querySelectorAll('.is-set'), function (c) { c.classList.remove('is-set'); c.removeAttribute('data-say'); }); paint(e.target); } } e.stopPropagation(); }, true);
     el.addEventListener('change', function (e) {
@@ -392,7 +393,7 @@
   }
 
   // ── a refused entry: the value from before comes back and the reason stands at the field; its tab gets a ✗ until the field is changed again ──
-  var LASTF = null, REFUSED = null;                    // LASTF: the field that has the focus, its value now and the one before the last finished entry
+  var LASTF = null, REFUSED = null, refusing = false;                    // LASTF: the field that has the focus, its value now and the one before the last finished entry
   function track(e, done) {                            // focusin and 'change' of a field of the page (the entry box is no field of the page)
     var t = e.target; if (!t || !t.matches || !t.matches('input,select') || !t.closest('#pgBody')) return;
     if (REFUSED && done && !mine && REFUSED.el === t) { REFUSED.P.mark(REFUSED.id, REFUSED.st, REFUSED.why); REFUSED = null; }
@@ -400,8 +401,8 @@
   }
   function grab(t) { return { v: shown(t), memo: memo(t) }; }
   function REFUSE(el, text) {
-    if (!el) return; var s = STRIPS.filter(function (x) { return x.el.contains(el); })[0], b = s && s.was.filter(function (w) { return w.el === el; })[0] || (LASTF && LASTF.el === el ? LASTF.prev : null);
-    giveBack(el, b, true); LASTF = { el: el, prev: null, now: grab(el) }; if (s) s.clear(el);
+    if (!el || refusing) return; var s = STRIPS.filter(function (x) { return x.el.contains(el); })[0], b = s && s.was.filter(function (w) { return w.el === el; })[0] || (LASTF && LASTF.el === el ? LASTF.prev : null);
+    refusing = true; try { giveBack(el, b, true); } finally { refusing = false; } LASTF = { el: el, prev: null, now: grab(el) }; if (s) s.clear(el);
     if (units()) units().entryNote(el, text); SAY(text);
     var P = SETS.filter(function (x) { return !x.sub && x.mark && x.marked && x.root.contains(el); })[0], id = P && P.paneOf(el);
     if (id) { var was = P.marked(id); REFUSED = { el: el, P: P, id: id, st: was.st, why: was.why }; P.mark(id, 'bad', text); }
