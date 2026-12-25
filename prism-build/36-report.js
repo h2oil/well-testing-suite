@@ -1621,10 +1621,7 @@ function _extReportHTML(m, ext, pdf, opts) {
         }
     } else {
         h += _card(hx.title, _kvHTML(head.filter(function (p) { return p[1]; })) +
-            '<div class="prism-rpt-actions">' +
-            '<button type="button" class="btn btn-primary" id="prism_report_pdf">Export PDF</button>' +
-            (typeof G.PRiSM_exportReportPDF === 'function' ? '<button type="button" class="btn btn-secondary" id="prism_report_pdf_hires">PDF with all plots</button>' : '') +
-            '</div><div id="prism_report_msg" style="margin-top:6px;font-size:12px;color:var(--text2);min-height:16px;"></div>', 'prism_report_head');
+            '', 'prism_report_head');
         if (hx.keyRows.length || hx.keyLine) {
             h += _card('Key results', _kvHTML(hx.keyRows) + (hx.keyLine ? '<div class="prism-rpt-note" id="prism_report_keyline">' + _esc(hx.keyLine) + '</div>' : ''), 'prism_report_results');
         }
@@ -1942,14 +1939,7 @@ function _tabHTML(m) {
         return '<div class="prism-rpt-tile"><span>' + _esc(t[0]) + '</span><b>' + _esc(t[1]) + '</b></div>';
     }).join('') + '</div>';
     if (!hd.client && !hd.well) head += '<div class="prism-rpt-note">Client and well names come from the Client &amp; Well Info page.</div>';
-    var btns = '<div class="prism-rpt-actions">' +
-        '<button type="button" class="btn btn-primary" id="prism_report_pdf">Export PDF</button>' +
-        '<button type="button" class="btn btn-secondary" id="prism_report_csv">Export CSV</button>' +
-        '<button type="button" class="btn btn-secondary" id="prism_report_xlsx" title="Inputs, results and the plots as native charts">.xlsx workbook</button>' +
-        (typeof G.PRiSM_exportReportPDF === 'function' ? '<button type="button" class="btn btn-secondary" id="prism_report_pdf_hires">PDF with all plots</button>' : '') +
-        (typeof G.PRiSM_exportXMLDownload === 'function' ? '<button type="button" class="btn btn-secondary" id="prism_report_xml">Export XML</button>' : '') +
-        '</div><div id="prism_report_msg" style="margin-top:6px;font-size:12px;color:var(--text2);min-height:16px;"></div>';
-    h += _card('Report', head + btns);
+    h += _card('Report', head);
     if (xm) h += _extLegacyHeadHTML(m, xm, false);
     if (!m.hasData) {
         h += _card('Nothing to report yet', '<div class="prism-rpt-note">Load pressure or rate data on step ① (Data) to build a report.</div>' +
@@ -2049,36 +2039,10 @@ function _goto(step, tab) {
         if (G.PRiSM && typeof G.PRiSM.setTab === 'function') G.PRiSM.setTab(tab);
     } catch (e) { _warn('[report] navigation failed', e); }
 }
-function _msg(host, html) { var el = host.querySelector('#prism_report_msg'); if (el) el.innerHTML = html; }
-
 function _wireTab(host, m) {
     function on(id, fn) { var el = host.querySelector('#' + id); if (el) el.onclick = fn; }
-    on('prism_report_pdf', function () {
-        try {
-            var r = exportReportPDF();
-            _msg(host, r && r.method === 'none' ? '<span style="color:var(--yellow);">Report built, but no print window could be opened.</span>'
-                : '<span style="color:var(--green);">Report sent to the print dialog — choose "Save as PDF".</span>');
-        } catch (e) { _msg(host, '<span style="color:var(--red);">Export failed: ' + _esc(e.message) + '</span>'); }
-    });
-    on('prism_report_csv', function () {
-        try { var r = exportCSV(); _msg(host, '<span style="color:var(--green);">CSV ready: ' + _esc(r.filename) + ' (' + r.rows.length + ' rows).</span>'); }
-        catch (e) { _msg(host, '<span style="color:var(--red);">CSV export failed: ' + _esc(e.message) + '</span>'); }
-    });
-    on('prism_report_xlsx', function () {
-        exportWorkbook().then(function (r) {
-            _msg(host, r && r.ok ? '<span style="color:var(--green);">Workbook ready: ' + _esc(r.filename) + ' (' + r.sheets.length + ' sheets).</span>'
-                : '<span style="color:var(--red);">Workbook export failed: ' + _esc((r && r.errors && r.errors[0]) || 'unknown error') + '</span>');
-        }, function (e) { _msg(host, '<span style="color:var(--red);">Workbook export failed: ' + _esc(e && e.message) + '</span>'); });
-    });
-    on('prism_report_pdf_hires', function () {
-        try { G.PRiSM_exportReportPDF(); } catch (e) { _msg(host, '<span style="color:var(--red);">Export failed: ' + _esc(e.message) + '</span>'); }
-    });
-    on('prism_report_xml', function () {
-        try { G.PRiSM_exportXMLDownload(); _msg(host, '<span style="color:var(--green);">XML download started.</span>'); }
-        catch (e) { _msg(host, '<span style="color:var(--red);">XML export failed: ' + _esc(e.message) + '</span>'); }
-    });
     on('prism_report_goto_data', function () { _goto(1, 1); });
-    on('prism_report_goto_inputs', function () { _goto(1, 1); });
+    on('prism_report_goto_inputs', function () { if (typeof G.PRiSM_showView === 'function') G.PRiSM_showView(1, 'well'); else _goto(1, 1); });
     on('prism_report_goto_fit', function () { _goto(4, 6); });
     var notes = host.querySelector('#prism_report_notes');
     if (notes) notes.oninput = function () {
@@ -2403,7 +2367,8 @@ G.PRiSM_hostExportReport = hostExportReport;
 // host): the analysis, not the controls of the open tab. Without data each says so in the PRiSM status line and does nothing.
 function _hdrStatus(text, bad) {
     var el = _hasDoc ? document.getElementById('prism_status') : null;
-    if (el) { el.textContent = text; if (el.style) el.style.color = bad ? 'var(--red)' : ''; }
+    if (el) { el.textContent = el.title = text; if (el.classList) { el.classList.toggle('is-bad', !!bad); el.classList.remove('is-good'); } }
+    if (G.WTS_ui && G.WTS_ui.done) G.WTS_ui.done(text || null);      // in full: the grey text of the bar may be cut
 }
 function _hdrExport(run, own) {          // own: the export is the result of the mode (DFIT), so there has to be one
     return function () {
@@ -2463,6 +2428,39 @@ function _hdrCopy() {
     return Promise.resolve(done(old()));
 }
 G.PRiSM_reportText = reportText;
+// The rows of PRiSM in the two panels of the header (page kit: WTS_header.items). 'PDF ▾' replaces the five common rows; 'Save ▾' holds the PRiSM file.
+function _hdrBook() {
+    return exportWorkbook().then(function (r) {
+        if (r && r.ok) _hdrStatus('Workbook ready: ' + r.filename + ' (' + r.sheets.length + ' sheets).');
+        else _hdrStatus('Workbook export failed: ' + ((r && r.errors && r.errors[0]) || 'unknown error'), true);
+        return r;
+    }, function (e) { _hdrStatus('Workbook export failed: ' + (e && e.message), true); });
+}
+function _hdrRun(kind) { return function () { return G.WTS_pageExport.prism[kind](); }; }
+function headerRows() {
+    var ext = _modeExt(), R = [{ id: 'pdf', label: 'Report as PDF', hint: '.pdf', run: _hdrRun('pdf') }];
+    if (typeof G.PRiSM_exportReportPDF === 'function') R.push({ id: 'pdfAll', label: 'Report with all plots', hint: '.pdf', run: _hdrExport(function () { return G.PRiSM_exportReportPDF(); }, true) });
+    // a workspace mode (DFIT): the results table, the workbook and the XML describe the transient model, not its results; it lists its own files below
+    if (!ext) R.push({ id: 'xlsx', label: 'Workbook', hint: '.xlsx', run: _hdrExport(_hdrBook) }, { id: 'csv', label: 'Results table', hint: '.csv', run: _hdrRun('csv') });
+    if (typeof G.PRiSM_exportPlotPNG === 'function') R.push({ id: 'png', label: 'Plot on the screen', hint: '.png', run: _hdrRun('png') });
+    if (!ext && typeof G.PRiSM_exportXMLDownload === 'function') R.push({ id: 'xml', label: 'Data and results', hint: '.xml', run: _hdrExport(function () { return G.PRiSM_exportXMLDownload(); }) });
+    R.push({ id: 'json', label: 'JSON data', hint: '.json', run: _hdrRun('json') }, { sep: true }, { id: 'copy', label: 'Copy results', run: _hdrRun('copy') });
+    if (ext && Array.isArray(ext.exportItems)) {
+        var own = ext.exportItems.filter(function (x) { return x && typeof x.fn === 'function' && x.label; });
+        if (own.length) R.push({ sep: true }, { head: ext.label });
+        own.forEach(function (x) { R.push({ id: x.id || null, label: String(x.label), run: function () { return x.fn(); } }); });
+    }
+    return R;
+}
+G.PRiSM_headerRows = headerRows;
+if (G.WTS_header && G.WTS_header.items) G.WTS_header.items('prism', {
+    only: true, export: headerRows,
+    file: function () {
+        var X = G.PRiSM_project; if (!X) return [];
+        return [{ label: 'Open a PRiSM file…', hint: '.prism', run: function () { if (X.pick) X.pick(); } },
+                { label: 'Save as a PRiSM file', hint: '.prism', run: function () { X.save().catch(function (e) { _hdrStatus('Save failed: ' + (e && e.message || e), true); }); } }];
+    }
+});
 G.WTS_pageExport = G.WTS_pageExport || {};          // merge, never replace
 G.WTS_pageExport.prism = Object.assign(G.WTS_pageExport.prism || {}, {
     pdf: _hdrExport(function () { return exportReportPDF(); }, true),

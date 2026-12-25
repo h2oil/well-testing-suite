@@ -318,6 +318,7 @@ function PRiSM_plot_state(canvas) {
 function PRiSM_plot_padding(cssW, opts, extra) {
     const narrow = cssW < 480;
     const base = Object.assign({}, narrow ? PRiSM_COMPACT_PADDING : PRiSM_DEFAULT_PADDING);
+    if (opts && opts.slimRight && !narrow && !(extra && extra.secondaryAxis)) base.right = 24;      // the plots on the page (04): no empty strip beside the axes; pictures of the report keep theirs
     if (extra && extra.secondaryAxis) base.right = Math.max(base.right, narrow ? 46 : 64);
     return Object.assign(base, (opts && opts.padding) || {});
 }

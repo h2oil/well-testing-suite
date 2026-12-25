@@ -1393,7 +1393,7 @@
             + '    </div>'
 
             // ── Multi-rate editor ──
-            + '    <div class="card">'
+            + '    <div class="card" id="prism_mrate_card">'
             + '      <div class="card-title">Multi-Rate History (optional)</div>'
             + '      <div style="font-size:12px; color:var(--text2); margin-bottom:10px;">'
             + '        For superposition. One [time (h), rate] pair per rate change; rate = 0'
@@ -1408,13 +1408,13 @@
             + '  </div>'
 
             + '  <div style="min-width:0;">'
-            + '    <div class="card">'
+            + '    <div class="card" id="prism_stats_card">'
             + '      <div class="card-title">Summary</div>'
             + '      <div id="prism_data_stats">'
             + '        <div style="color:var(--text3); font-size:12px;">No data parsed yet.</div>'
             + '      </div>'
             + '    </div>'
-            + '    <div class="card">'
+            + '    <div class="card" id="prism_preview_card">'
             + '      <div class="card-title">Preview</div>'
             + '      <div id="prism_data_preview" style="overflow-x:auto;">'
             + '        <div style="color:var(--text3); font-size:12px;">No data parsed yet.</div>'

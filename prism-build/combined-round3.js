@@ -6736,6 +6736,22 @@ var _projectMeta = {
 
 G.PRiSM_project = {
 
+    // asks for a .prism file and opens it (stored sets of step ①, Save ▾ of the header)
+    pick: function (done) {
+        var inp = document.createElement('input');
+        inp.type = 'file'; inp.accept = '.prism,.json';
+        inp.style.display = 'none';
+        inp.addEventListener('change', function () {
+            var f = inp.files && inp.files[0];
+            if (!f) return;
+            G.PRiSM_project.load(f).then(function () { if (done) done(); }).catch(function (err) {
+                alert('Load failed: ' + (err && err.message || err));
+            });
+        });
+        document.body.appendChild(inp); inp.click();
+        setTimeout(function () { try { document.body.removeChild(inp); } catch (e) {} }, 1000);
+    },
+
     save: function (filename) {
         return _ensureInit().then(function () {
             // 1) Gather all gauge & analysis records (full data, not just metadata).
@@ -7689,22 +7705,7 @@ G.PRiSM_renderProjectToolbar = function (container) {
     note.textContent = '.prism files carry the gauge / analysis sets and the PRiSM state. '
         + 'New / Save / Open of the whole project are in the page header.';
 
-    var bImp = _mkBtn('Import .prism', null, function () {
-        var inp = document.createElement('input');
-        inp.type = 'file'; inp.accept = '.prism,.json';
-        inp.style.display = 'none';
-        inp.addEventListener('change', function () {
-            var f = inp.files && inp.files[0];
-            if (!f) return;
-            G.PRiSM_project.load(f).then(function () {
-                pName.textContent = _projectMeta.name;
-            }).catch(function (err) {
-                alert('Load failed: ' + (err && err.message || err));
-            });
-        });
-        document.body.appendChild(inp); inp.click();
-        setTimeout(function () { try { document.body.removeChild(inp); } catch (e) {} }, 1000);
-    });
+    var bImp = _mkBtn('Import .prism', null, function () { G.PRiSM_project.pick(function () { pName.textContent = _projectMeta.name; }); });
     bImp.id = 'prism_prj_import';
     bar.appendChild(bImp);
     var bExp = _mkBtn('Export .prism', null, function () {
