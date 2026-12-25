@@ -12,7 +12,7 @@ var LIVE = 'Live values; read from the page for v3.3.2.';
 return { guides: {
 
 wellos: {
-route: 'wellos', reviewed: 'v6.1.1', reviewedSrc: '2b3487d5', units: 'dual', notDocumented: [],
+route: 'wellos', reviewed: 'v6.3', reviewedSrc: 'e5b3b476', units: 'dual', notDocumented: [],
 keywords: ['SCADA', 'control room', 'live view', 'alarm', 'acknowledge', 'CSV log', 'quality', 'stale', 'cumulative', 'totaliser', 'flat-line', 'viewer', 'full screen', 'annulus', 'surge tank', 'orifice'],
 boldExempt: ['Use the Modbus simulator demo', 'Pause polling', 'Ack', 'Alarms CSV', 'Spread', 'Save meter entry', 'Save gauge tank', 'Reset gas total', 'Viewer', 'Save orifice entry', 'Tank gas', 'Edit layout', 'Add module', 'Generic'],
 purpose: 'A live control-room view of the spread: tiles, process view, trends, alarms, a CSV log and a pressure trend for PRiSM.',
@@ -51,7 +51,7 @@ V('✗', 'PRiSM rejected', 'Pick a window with a pressure change.')],
 example: { title: 'Form data, default simulator inputs', setup: ['**Form data**, speed 1×.'],
 result: ['Wellhead {{3000|pressureG}}, separator about {{150|pressureG}}; gas {{10|gasRate|1}}, oil about {{1000|liquidRate}}, water cut 16.7 %.'],
 check: { kind: 'manual', reason: LIVE } },
-tips: ['In Modbus data the 3D and 2D views show linked readings only; the rest reads — in grey.'],
+tips: ['In Modbus data the 3D and 2D views show linked readings only; the rest reads — in grey.', '**View** offers two new pictures as a preview: a CAD model in 3D, a P&ID in 2D. Today\'s 3D view and Today\'s drawing in the same list bring the present ones back. The choice holds for [[wts]] too.'],
 pitfalls: ['A value shown as — is not linked: use **Link to app variable** on [[modbus]]. An older Surge tank set-up offers to link them in the banner.'],
 refs: [{ std: 'ANSI/ISA-18.2', note: 'alarm states and acknowledgement' }],
 related: ['modbus', 'historian', 'prism', 'wts'],

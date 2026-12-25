@@ -9,7 +9,7 @@ var V = 'v3.3.2', CALC = 'The page also updates on every change.';
 return { guides: {
 
 wts: {
-  route: 'wts', reviewed: 'v6.1.1', reviewedSrc: '667c4baf', units: 'dual',
+  route: 'wts', reviewed: 'v6.3', reviewedSrc: '1bf8a497', units: 'dual',
   keywords: ['simulator', 'training', 'rig-up', 'alarm', 'trip', 'surge tank', 'gauge tank', 'production pressure', 'burner', 'desander', 'sand', 'T-202', 'heater choke', 'CK-102', 'cushion', 'production line', 'FT-201', 'GOR2'],
   notDocumented: [{ pattern: '^wts_(nps|sch|len)[1-6]$', why: 'Pipe Segments table (Form inputs part)' },
     { pattern: '^wtsl_cush_', why: 'Cushion unload dialog (device prefs)' }],
@@ -82,7 +82,7 @@ wts: {
       tips: ['An item out passes its flow on: H-101 → V-101 → T-201 (or burner, production line) → T-202 / T-301 → P-201 → export. P-201 out: gravity drain; FS-401 out: export line + vent.', 'Optional, out by default: DS-101, T-202, CK-102; also in the toolbar **Rig-up** menu.', 'V-101 out: no meter rates, [[glossary#gor|GOR]], [[glossary#bsw|BS&W]]; to T-201 its PCV-201 takes the gas, so gas rates trip PSHH-201 (steady ⚠; [[fs#FS-5|FS-5]]); no tank in: burner line. [[glossary#cushion|Cushion]]: [[fs#FS-1|FS-1]].', 'Saved in project files; the steady check ignores it.'] },
     { id: 'toolbar', title: 'Toolbar and keys',
       steps: ['**3D** / **2D** (V). Play / pause (Space). Speed ×1, ×10, ×60, ×600 ([ and ]).', '**Reset → Reset to steady** (R) or **Reset → Start from empty** (after a minute it asks first): clock, totals and levels clear.',
-        '**ESD** trips SDV-101 (E), after a confirm. **Scenarios** switches faults (on an item that is out, once it is in) and holds the cushion unload.', '3D only: **View** (0 to 5), **Colour**, **Labels** (L), **Quality**; tap a CK-101 leg to use it (adjustable: front / right; positive: left / back). Also **Legend**, **Trends**, **Max** (F).', 'A acknowledges all; ? shows the keys; Esc closes; on a phone, More.'] },
+        '**ESD** trips SDV-101 (E), after a confirm. **Scenarios** switches faults (on an item that is out, once it is in) and holds the cushion unload.', '3D only: **Colour**, **Labels** (L), **Quality**, the camera in **View** (0 to 5). Tap a CK-101 leg to use it (adjustable: front / right; positive: left / back). Also **Legend**, **Trends**, **Max** (F).', 'A acknowledges all; ? shows the keys; Esc closes; on a phone, More.'] },
     { id: 'hud', title: 'HUD',
       what: ['T+ clock, speed, RUNNING or PAUSED. WHP, Choke in→out, Sep with its bar (green ±{{5|pressure}} of set point, amber PAH, red PSHH), Surge. Gas, Oil, Water, GOR (total; 1 · 2 below), BS&W, totals since T+0, tank and alarm lines.'] },
     { id: 'cards', title: 'Equipment cards',
@@ -107,10 +107,11 @@ wts: {
       steps: ['The alarm bar shows the newest alarm: **Ack**.', '**Alarms**: alarms with time and tag, design warnings, **Events**; **Ack all**.', 'After a trip the banner shows the cause; **Reset ESD** once no trip alarm is active.'],
       tips: ['Every trip closes SDV-101 (5 s; 15 s to open, then 180 s grace), except LSHH-301, LSHH-202 and the LCV-201 / LCV-202 low-low.', 'Shut in, WHP builds towards 1.2 × WHP (time constant 300 s).', 'Separator set points follow **Operating Pressure**: PAH = SP + max(10 %, {{15|pressure}}), PSHH = SP + max(20 %, {{25|pressure}}).'] },
     { id: 'reports', title: 'Reports and saving',
-      what: ['Page export and Quick Report: the form, **Rig-up** card and steady results, not the live view. Inputs autosave; trends keep 4 h. [[wellos]] logs the rates.'] },
+      what: ['Page export and Quick Report: the form, **Rig-up** card and steady results; the page export also prints the picture on show. Inputs autosave; trends keep 4 h. [[wellos]] logs the rates.'] },
     { id: 'views', title: '2D and 3D',
       what: ['2D: a schematic with live values and a Levels & Pressures strip; select a tank valve to work it.',
-        '3D: camera views, Colour overlays (Phase, Pressure, Temperature, Erosion), labels; needs WebGL 2, else 2D with **Retry** and **Use 2D**.'] },
+        '3D: camera views, Colour overlays (Phase, Pressure, Temperature, Erosion), labels; needs WebGL 2, else 2D with **Retry** and **Use 2D**.',
+        'New pictures of the same test, as a preview: **View**, under Picture, offers a **CAD model (preview)** in 3D and a **P&ID (preview)** in 2D (on a phone: More). **Today\'s 3D view** and **Today\'s drawing** there bring the present ones back; the device keeps the choice, for [[wellos]] too.'] },
   ],
 },
 

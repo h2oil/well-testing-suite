@@ -129,6 +129,17 @@ const FILES = [
   'prism-build/tests/wk-dynamic62.test.js', 'prism-build/tests/wellkill-path.test.js', 'prism-build/tests/wk-path-page.test.js', 'prism-build/tests/schem-input62.test.js',
   'prism-build/tests/schem-prog.test.js', 'prism-build/tests/schem-prog-page.test.js', 'prism-build/tests/testlog-cum62.test.js', 'prism-build/tests/calc-f62-pipesz.test.js',
   'prism-build/tests/calc-f62-patm.test.js', 'prism-build/tests/int-v62.test.js',
+  // release 6.3: the two new simulator pictures, the door and the rig view behind them, their tools and tests
+  'prism-build/40-calc-simrig.js', 'prism-build/49-calc-simview.js', 'prism-build/49-calc-simview-cad.js', 'prism-build/49-calc-simview-pid.js',
+  'prism-build/simview-bench.js', 'prism-build/simview-check.js', 'prism-build/tests/_simview-cad-box.js', 'prism-build/tests/_simview-cases.js',
+  'prism-build/tests/_simview-limits.js', 'prism-build/tests/_simview-pid-clash.js', 'prism-build/tests/_simview-pid-start.js', 'prism-build/tests/_simview-stand.js',
+  'prism-build/tests/simview-both.test.js', 'prism-build/tests/simview-cad-flags.test.js', 'prism-build/tests/simview-cad-mount.test.js',
+  'prism-build/tests/simview-cad-shapes.test.js', 'prism-build/tests/simview-cad-signs.test.js', 'prism-build/tests/simview-cad-use.test.js',
+  'prism-build/tests/simview-door.test.js', 'prism-build/tests/simview-host.test.js', 'prism-build/tests/simview-pid-hand.test.js',
+  'prism-build/tests/simview-pid-layout.test.js', 'prism-build/tests/simview-pid-signs.test.js', 'prism-build/tests/simview-pid-use.test.js',
+  'prism-build/tests/simview-pid-view.test.js', 'prism-build/tests/simview-report.test.js', 'prism-build/tests/simview-wellos.test.js',
+  'prism-build/tests/simrig-alarms.test.js', 'prism-build/tests/simrig-cases.test.js', 'prism-build/tests/simrig-fixes.test.js',
+  'prism-build/tests/simrig-live.test.js', 'prism-build/tests/simrig-sweep.test.js', 'prism-build/tests/simrig-view.test.js',
 ];
 // The banned lists, read from the Well Performance naming test (single source).
 function lists() {
