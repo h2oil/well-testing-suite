@@ -743,8 +743,9 @@ function cell(view, ref, o) {
 }
 // The alarm behind the colour of an item: its instrument and what that reads. '' when the item itself is the instrument, or its words say it already
 function cause(view, id, o) {
-  var R = rigView(), i = view.items[id], a = null, t, k; if (id === 'esd' || (i.status !== 'alarm' && i.status !== 'warn')) return '';
-  view.alarms.forEach(function (q) { if (!a && q.item === id && q.st === i.status && q.tag && q.tag !== i.tag) a = q; }); if (!a || i.words.some(function (w) { return w.indexOf(a.tag) >= 0; })) return '';
+  var R = rigView(), i = view.items[id], a = null, best = 9, t, k; if (id === 'esd' || (i.status !== 'alarm' && i.status !== 'warn')) return '';
+  view.alarms.forEach(function (q) { if (q.item !== id || q.st !== i.status || (q.tag === i.tag && !q.why)) return; var n = /^[A-Z]+(HH|LL)-/.test(q.tag) && view.trips[q.tag] ? 0 : view.trips[q.tag] ? 1 : q.why ? 3 : 2; if (n < best) { best = n; a = q; } }); if (!a) return '';
+  if (a.why) return lower(a.why); if (i.words.some(function (w) { return w.indexOf(a.tag) >= 0; })) return '';
   t = view.trips[a.tag]; if (t) return a.tag + (t.from ? ', ' + t.from : '') + (t.v === null ? '' : ' ' + R.tripText(t, o.fmt));
   for (k in view.valves) if (view.valves[k].tag === a.tag) return a.tag + ' ' + lower(R.valveText(view.valves[k], o.fmt)); return /^XV-\d+$/.test(a.tag) ? '' : a.tag;
 }
@@ -778,7 +779,7 @@ function flags(view, T, o) {
   order.slice(0, T.items).forEach(function (id) {
     var i = view.items[id], f = { id: id, item: id, at: Y0.place[id][2], tag: i.tag, name: T.name ? i.name : '', status: i.status, cells: [], words: '', sel: id === o.select, big: true, hyd: i.hyd && i.status !== 'hyd' };
     if (quiet && !bad(i.status)) return;
-    if (i.draw === 'out') { f.off = true; f.cells.push({ pre: '', v: 'Taken out', u: '', small: true }); if (i.to) f.cells.push({ pre: 'to', v: i.to, u: '', small: true }); }
+    if (i.draw === 'out') { f.off = true; f.cells.push({ pre: '', v: 'Taken out', u: '', small: true }); if (i.to) f.cells.push({ pre: 'to', v: i.to, u: '', small: true }); if (T.words) f.words = capital(cause(view, id, o)); }
     else if (view.src === 'live' && !i.linked) { f.off = true; f.cells.push({ pre: '', v: 'not linked', u: '', small: true }); }
     else {
       var main = names[id].main, lpOnly = id === 'flare' && view.flames.lpTip === 'flame' && view.flames.hpTip !== 'flame';
@@ -857,14 +858,14 @@ function placing(list, room, C, effort) {
     var K = f.K = [], y, d, k, ox = [-f.w / 2, -12, 12 - f.w, -f.w * 0.28, -f.w * 0.72], oy = [-f.h / 2, -8, 8 - f.h];
     function spot(x, y, way, d) {
       x = Math.round(x); if (x < room.x0 || y < room.y0 || x + f.w > room.x1 || y + f.h > room.y1) return;
-      var b = box(f, x, y), l = lead(f, x, y, way), i, n, s = d * 0.26 + (way === 'h' ? 48 + Math.max(0, d - 130) * 2.2 : (l.y1 > f.py + 0.1) !== (f.at[1] < 1) ? 46 : 0), far = 9;
+      var b = box(f, x, y), l = lead(f, x, y, way), i, n, s = d * 0.26 + (way === 'h' ? 48 + Math.max(0, d - 130) * 2.2 : (l.y1 > f.py + 0.1) !== (f.at[1] < 1) ? (f.big ? 130 : 46) : 0), far = 9;
       for (i = 0; i < room.keep.length; i++) if (cut(b, room.keep[i], 4)) return; else if (cut(l, room.keep[i], 1)) s += 150;
       for (i = 0; i < L.length; i++) if (L[i] !== f && L[i].px > b.x0 - 5 && L[i].px < b.x1 + 5 && L[i].py > b.y0 - 5 && L[i].py < b.y1 + 5) s += 260;
       n = covered(C, x - 3, y - 3, x + f.w + 3, y + f.h + 3); if (n) s += (60 + 1300 * n * CELL * CELL / ((f.w + 6) * (f.h + 6))) * (f.big && f.on && x > f.on.x0 && y > f.on.y0 && x + f.w < f.on.x1 && y + f.h < f.on.y1 ? 0.5 : 1);
       if (way === 'v') n = l.y1 - l.y0 <= far ? 0 : l.y1 >= f.py - 0.1 ? covered(C, l.x0, l.y0, l.x0 + 1, l.y1 - far) : covered(C, l.x0, l.y0 + far, l.x0 + 1, l.y1); else n = l.x1 - l.x0 <= far ? 0 : l.x0 <= f.px + 0.1 && l.x1 > f.px ? covered(C, l.x0 + far, l.y0, l.x1, l.y0 + 1) : covered(C, l.x0, l.y0, l.x1 - far, l.y0 + 1);
       s += n * 11; if (s < most(f) || f.sel) K.push({ x: x, y: y, way: way, s: s, b: b, l: l });
     }
-    for (y = Math.ceil(room.y0 / step) * step; y + f.h <= room.y1; y += step) { d = y + f.h <= f.py ? f.py - y - f.h : y - f.py; if (d >= 13) for (k = 0; k < 5; k++) spot(f.px + ox[k], y, 'v', d + (k ? 5 : 0)); }
+    for (y = Math.ceil(room.y0 / step) * step; y + f.h <= room.y1; y += step) { d = y + f.h <= f.py ? f.py - y - f.h : y - f.py; if (d >= 13) for (k = 0; k < 5; k++) spot(f.px + ox[k], y, 'v', d + (k ? 30 : 0)); }
     for (d = 14; d < 280; d += 10) for (k = 0; k < 3; k++) { y = Math.round(f.py + oy[k]); spot(f.px + d, y, 'h', d); spot(f.px - d - f.w, y, 'h', d); }
     K.sort(function (a, b) { return a.s - b.s; });
   }); });
@@ -906,7 +907,7 @@ var FACES = [['TOP', Y, X, Z, 'plan', '#fbfcfc'], ['FRONT', Z, X, NY, 'front', '
 function cube(az, el, cx, cy, s, axes) {
   var b = basis(az, el), out = []; function P(q) { return [cx + dot(q, b.x) * s, cy - dot(q, b.y) * s]; }
   FACES.forEach(function (f) { if (dot(f[1], b.z) < 0.03) return; var o = add(add(mul(f[1], 0.5), f[2], -0.5), f[3], -0.5), a = P(o), u = P(add(o, f[2])), v = P(add(o, f[3])), w = P(add(add(o, f[2]), f[3])), U = [(u[0] - a[0]) / 100, (u[1] - a[1]) / 100], W = [(v[0] - a[0]) / 100, (v[1] - a[1]) / 100], m = [U[0], U[1], W[0], W[1], (a[0] + w[0]) / 2, (a[1] + w[1]) / 2];
-    out.push(['p', 'M' + [a, u, w, v].map(function (q) { return r1(q[0]) + ' ' + r1(q[1]); }).join('L') + 'Z', f[5], FRAME, 1.2, f[4]]); if (dot(f[1], b.z) > 0.18) var fs = f[0] === 'TOP' ? 38 : f[0].length > 4 ? 27.5 : 30; out.push(['m', m, 0, fs * 0.35, f[0], fs, 600, INK, f[4]]); });
+    out.push(['p', 'M' + [a, u, w, v].map(function (q) { return r1(q[0]) + ' ' + r1(q[1]); }).join('L') + 'Z', f[5], FRAME, 1.2, f[4]]); if (dot(f[1], b.z) > 0.18) var fs = f[0] === 'TOP' ? 38 : f[0].length > 4 ? 28.4 : 31; out.push(['m', m, 0, fs * 0.35, f[0], fs, 600, INK, f[4]]); });
   if (axes) [[X, '#a35a00', 'X'], [NZ, '#3b7d4c', 'Y'], [Y, '#2f5f9e', 'Z']].forEach(function (q) { var p = [dot(q[0], b.x) * s * 0.75, -dot(q[0], b.y) * s * 0.75], L = Math.sqrt(p[0] * p[0] + p[1] * p[1]), n, y = cy + s * 2.15; if (L < 6) return; n = [p[0] / L, p[1] / L]; out.push(['p', 'M' + r1(cx) + ' ' + r1(y) + 'l' + r1(p[0]) + ' ' + r1(p[1]), '', q[1], 2]); out.push(['p', 'M' + [[p[0] + n[0] * 8, p[1] + n[1] * 8], [p[0] - n[1] * 3.6, p[1] + n[0] * 3.6], [p[0] + n[1] * 3.6, p[1] - n[0] * 3.6]].map(function (k) { return r1(cx + k[0]) + ' ' + r1(y + k[1]); }).join('L') + 'Z', q[1], '', 0]); out.push(['t', r1(cx + p[0] + n[0] * 17), r1(y + p[1] + n[1] * 17 + 4.5), q[2], 12.5, 600, INK, 'middle']); });
   return out;
 }

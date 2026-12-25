@@ -279,6 +279,9 @@ var COLOURS = {
 var RANK = { ok: 0, event: 1, hyd: 2, warn: 3, alarm: 4 };
 var SEV = { trip: 'alarm', alarm: 'alarm', warn: 'warn', hyd: 'hyd', info: 'event' };
 var LEVEL = { HIHI: 'alarm', LOLO: 'alarm', ALARM: 'alarm', COMMS: 'alarm', HI: 'warn', LO: 'warn', BAD: 'warn', FLAT: 'warn', WARN: 'warn', INFO: 'event' };
+// Alarms that no instrument carries: the reason in a few words, without numbers. A picture prints it at the item (alarms[].why)
+var REASON = { SAND_CHOKE: 'SAND REACHING THE CHOKE', SAND_SEP: 'SAND BUILDING UP', DES_RATE: 'FLOW OUTSIDE ITS RANGE', DES_RATING: 'NOT RATED FOR THIS WELL', HTR_FULL: 'AT FULL FIRING', SEPBY_RATING: 'ABOVE ITS DESIGN PRESSURE', SEPBY_SURGE_CAP: 'MORE GAS THAN THE TANK VALVE PASSES',
+  SEPBY_PSV_CAP: 'MORE GAS THAN THE RELIEF VALVE PASSES', SEPBY_VENT: 'TANK GAS TO THE VENT', OVP_SURGE: 'ABOVE ITS DESIGN PRESSURE', OVP_SURGE2: 'ABOVE ITS DESIGN PRESSURE', CUSH_NOLIFT: 'NO LIFT LEFT', CUSH_BURNER: 'CUSHION LIQUID TO THE BURNER', CUSH_LIMIT: 'BEAN LIMITS THE UNLOADING' };
 // ESD_MANUAL is an info alarm of the engine, but SDV-101 shut by hand counts as a warning
 function sevOf(a) { return a.id === 'ESD_MANUAL' ? 'warn' : SEV[a.sev] || 'event'; }
 function worse(a, b) { return RANK[b] > RANK[a] ? b : a; }
@@ -454,7 +457,7 @@ function simView(s, src) {
   });
   items.heaterChoke.pos = c2 ? (nC2.pos === 'midcoil' ? 'midcoil' : 'inlet') : ''; if (items.heaterChoke.pos === 'midcoil') items.heaterChoke.name = POS2.midcoil;
   arr(s.alarms).forEach(function (a) {
-    if (!a || !a.id) return; var st = sevOf(a), eq = String(a.eq || ''), tag = String(a.tag || ''), rec = { id: a.id, tag: tag, st: st, item: null, line: null, msg: String(a.msg || '') };
+    if (!a || !a.id) return; var st = sevOf(a), eq = String(a.eq || ''), tag = String(a.tag || ''), rec = { id: a.id, tag: tag, st: st, item: null, line: null, msg: String(a.msg || ''), why: REASON[a.id] || '' };
     if (eq.slice(0, 4) === 'seg:') { var ls = pipesOf(eq.slice(4)).filter(function (l) { return lines[l]; }); ls.forEach(function (l) { lines[l].status = worse(lines[l].status, st); }); rec.line = ls[0] || null; if (runs[eq.slice(4)]) runs[eq.slice(4)].status = worse(runs[eq.slice(4)].status, st); }
     else if (items[eq]) { rec.item = eq; items[eq].status = worse(items[eq].status, st); items[eq].alarms.push(a.id); if (st === 'hyd') items[eq].hyd = true; if (eq === 'lp' && lines.lp_flare) lines.lp_flare.status = worse(lines.lp_flare.status, st); }
     tags[tag] = tags[tag] ? worse(tags[tag], st) : st; byId[a.id] = a; alarms.push(rec);
