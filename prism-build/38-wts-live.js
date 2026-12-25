@@ -106,7 +106,10 @@ var INPUT_FOR = { wellhead: 'wts_Pwh', esd: 'wts_Pwh', choke: 'wts_bean', heater
     heaterChoke: 'wts_bean2', lp: 'wts_lpNps' };
 var DEF_COL = { gas: '#b8d4f0', oil: '#c98a2b', water: '#1f7fe0', emulsion: '#a08650', sand: '#c4a46b' };
 var PREF_DEFAULTS = { mode: '3d', labels: 'all', overlay: 'phase', quality: 'auto', speed: 10,
-    legend: false, trends: false, trends2d: true, orbit: false, ctl: null, ctlUser: null };        // trends = the 3D panel, trends2d = the strip under the 2D drawing
+    legend: false, trends: false, trends2d: true, orbit: false, ctl: null, ctlUser: null,
+    // 6.3 the pictures (49-calc-simview.js): the chosen one per button, picOpt = its own switches ({section: true}); picTest = also offer
+    // pictures that are not ready (a device setting without a switch in the app)
+    pic3d: 'cad', pic2d: 'pid', picTest: false, picOpt: null };        // trends = the 3D panel, trends2d = the strip under the 2D drawing
 // v3.3.4 operator line-up prefs: ctl = the last getControls(); ctlUser = the groups the operator changed by hand ({surge, gauge,
 // surge2, desander: true}). Only those groups are restored on the next start, so an engine default line-up change (v3.3.4: T-201
 // A fills while B transfers, auto-divert on) reaches a user who never touched T-201. Prefs written before v3.3.4 have no ctlUser:
@@ -1039,11 +1042,28 @@ function readPrefs() {
                 p.ctlUser = cu;
             }
             if (o.cushion !== undefined) p.cushion = cushionPrefs(o.cushion);
+            ['pic3d', 'pic2d'].forEach(function (k) { if (typeof o[k] === 'string' && /^[a-z][a-z0-9]{0,23}$/.test(o[k])) p[k] = o[k]; });
+            p.picTest = o.picTest === true;
+            p.picOpt = picOptions(o.picOpt);
         }
     } catch (e) {}
     if (!p.cushion) p.cushion = cushionPrefs(null);
     return p;
 }
+// the picture's own switches as stored: at most 20, plain values only (null = none)
+function picOptions(o) {
+    if (!o || typeof o !== 'object' || Array.isArray(o)) return null;
+    var r = {}, n = 0;
+    Object.keys(o).forEach(function (k) {
+        var v = o[k];
+        if (n < 20 && /^[a-z][A-Za-z0-9]{0,23}$/.test(k) && (typeof v === 'boolean' || isNum(v) || (typeof v === 'string' && v.length < 40))) { r[k] = v; n++; }
+    });
+    return n ? r : null;
+}
+// ── the door to the pictures (WTS_simView, round 9): loaded after this file, so it is looked up at every use. Without it (a build of some
+// rounds only) the page keeps today's way: WTS_3d behind 3D, its own drawing behind 2D ──
+function door() { var V = G.WTS_simView; return V && typeof V.pick === 'function' && typeof V.mount === 'function' ? V : null; }
+function pickPic(kind, p) { var V = door(); return (V && V.pick(kind, p['pic' + kind], p.picTest)) || 'classic' + kind; }
 function writePrefs(p) {
     try {
         if (!G.localStorage) return;
@@ -1372,6 +1392,9 @@ function createController(vizEl, mopts) {
     var prefs = readPrefs();
     var mode = prefs.mode || '3d';
     var h3 = null, mountTok = 0, loading = false, failed = false, fails = [], okSince = 0, pendingRemount = false;
+    // 6.3: h2 = the handle of a new 2D picture (null with today's drawing, which this file paints itself); h3Tok = the mount h3 came from;
+    // failed2 = the 2D picture could not be built; forced = today's picture after an incomplete one (this page visit only)
+    var h2 = null, h3Tok = 0, mountTok2 = 0, loading2 = false, failed2 = false, forced = {};
     var raf = 0, rafIsTimer = false, last = 0, t2d = 0, tHud = 0, tPub = 0, tSr = 0, tSlow = 0, tDraw = 0;
     var onScreen = true, dirty2d = true, flowGain = 1, dash = [0, 0, 0, 0, 0, 0, 0, 0];
     var bp = 'lg', isMax = false, reduced = false, lastDpr = 0;
@@ -1804,7 +1827,7 @@ function createController(vizEl, mopts) {
         if (k !== 'comps' && k !== 'tanks') return;
         if (!_sim || !st || typeof _sim.setValve !== 'function') return;
         var arr = function (s) { var o = eqObj(s, eq); return (o && (eq === 'gauge' ? o.tanks : o.comps)) || []; };
-        if (eq === 'surge2' && eqOut(st, eq)) { toast(valveTag(eq, i, st) + ': T-202 is not in the rig-up', 'bad'); return; }
+        if (eqOut(st, eq)) { toast(valveTag(eq, i, st) + ': ' + outTxt(eq), 'bad'); return; }      // 6.3: every tank, not only T-202
         var A0 = arr(st), open = !!(A0[i] && A0[i].inlet);
         var ok = false; try { ok = _sim.setValve(eq, i, !open); } catch (e) {}
         if (!ok) {                                // refused by the open permissive (compartment at high-high / latched trip)
@@ -1905,7 +1928,7 @@ function createController(vizEl, mopts) {
         var st = state(); if (!_sim || !st || typeof _sim.setSuction !== 'function') return;
         var u2 = eq === 'surge2';
         if (u2 && eqvKind('surge2', st) !== 'comps') return;          // one compartment: no suction choice
-        if (u2 && eqOut(st, 'surge2')) { toast('LCV-202 suction: T-202 is not in the rig-up', 'bad'); return; }
+        if (eqOut(st, u2 ? 'surge2' : 'surge')) { toast((u2 ? 'LCV-202' : 'LCV-201') + ' suction: ' + outTxt(u2 ? 'surge2' : 'surge'), 'bad'); return; }
         var lcv = u2 ? 'LCV-202' : 'LCV-201', sv = u2 ? 'SV-202' : 'SV-201';
         var cur = (u2 ? st.surge2.suction : st.surge.suction) || 'both', me = i ? 'B' : 'A', other = i ? 'A' : 'B', next;
         if (cur === 'both') next = other; else if (cur === me) { toast(lcv + ' needs one outlet open — open ' + sv + other + ' first'); return; } else next = 'both';
@@ -2076,16 +2099,24 @@ function createController(vizEl, mopts) {
     }
 
     // ── mode logic, 3D mount, fallback, recovery (§6.8) ─────────────
+    // 6.3 one way to a picture
+    function picId(kind) { return kind === '2d' && failed2 ? 'classic2d' : forced[kind] || pickPic(kind, prefs); }
+    function isClassic2d() { return picId('2d') === 'classic2d'; }
+    function flat2() { return mode === '2d' && isClassic2d(); }                   // today's 2D drawing is on show
+    function hNow() { return mode === '3d' ? h3 : isClassic2d() ? null : h2; }    // the handle of the picture on show
+    function each(list, fn) { list.forEach(function (h) { if (h) { try { fn(h); } catch (e) { console.warn('[WTS] picture', e); } } }); }
+    function both(fn) { each([h3, h2], fn); }
     function canDo3d() {
         if (supported3d === null) {
-            var W = G.WTS_3d;
-            try { supported3d = !!(W && typeof W.isSupported === 'function' && W.isSupported()); } catch (e) { supported3d = false; }
+            var W = G.WTS_3d, V = door();
+            try { supported3d = V ? V.isSupported(picId('3d')) : !!(W && typeof W.isSupported === 'function' && W.isSupported()); } catch (e) { supported3d = false; }
         }
         return supported3d;
     }
     function noThreeMsg() { return G.WTS_3d ? '3D needs WebGL 2, which isn’t available on this device' : '3D view unavailable'; }
     function applyModeDom() {
         vizEl.setAttribute('data-mode', mode);
+        vizEl.setAttribute('data-pic', picId(mode));
         E.m3.classList.toggle('on', mode === '3d'); E.m3.setAttribute('aria-pressed', mode === '3d' ? 'true' : 'false');
         E.m2.classList.toggle('on', mode === '2d'); E.m2.setAttribute('aria-pressed', mode === '2d' ? 'true' : 'false');
         E.m3.disabled = !canDo3d() || failed;
@@ -2101,19 +2132,20 @@ function createController(vizEl, mopts) {
         closeMenu();
         if (m === '2d') {
             mode = '2d';
-            if (h3) { try { h3.setPaused(true); } catch (e) {} }
+            each([h3], function (h) { h.setPaused(true); });
             if (why === 'user') { prefs.mode = '2d'; writePrefs(prefs); }
             if (why === 'cancel') { mountTok++; hideLoading(true); prefs.mode = '2d'; writePrefs(prefs); }
             applyModeDom();
-            size2d(); dirty2d = true;
+            show2d();
             if (why === 'user' || why === 'cancel') track('wts_viz_mode', { mode: '2d' });
             return;
         }
         if (!canDo3d()) {
-            if (why === 'user' || why === 'retry' || why === 'init') fallback(noThreeMsg());
+            if (why === 'user' || why === 'retry' || why === 'init' || why === 'picture') fallback(noThreeMsg(), true);
             return;
         }
         mode = '3d';
+        each([h2], function (h) { h.setPaused(true); });
         if (why === 'user') { prefs.mode = '3d'; writePrefs(prefs); }
         applyModeDom();
         if (h3) {
@@ -2123,17 +2155,23 @@ function createController(vizEl, mopts) {
             return;
         }
         if (loading) return;
-        var W = G.WTS_3d;
+        var W = G.WTS_3d, V = door();
         var nav = G.navigator;
-        if (nav && nav.onLine === false && typeof W.hasLocalCopy === 'function') {
+        if (nav && nav.onLine === false && (V || typeof W.hasLocalCopy === 'function')) {
             var tokOff = ++mountTok;
-            Promise.resolve().then(function () { return W.hasLocalCopy(); }).then(function (ok) {
+            Promise.resolve().then(function () { return V ? V.hasLocalCopy(picId('3d')) : W.hasLocalCopy(); }).then(function (ok) {
                 if (tokOff !== mountTok || ctl.disposed || mode !== '3d') return;
-                if (ok) startMount(); else fallback('3D engine not available offline');
+                if (ok) startMount('3d'); else fallback('3D engine not available offline');
             }, function () { if (tokOff === mountTok && !ctl.disposed) fallback('3D engine not available offline'); });
             return;
         }
-        startMount();
+        startMount('3d');
+    }
+    // the 2D picture on show: today's drawing (painted by the loop), or the new one, mounted when it is needed for the first time
+    function show2d() {
+        if (isClassic2d()) { size2d(); dirty2d = true; return; }
+        if (h2) { each([h2], function (h) { h.setPaused(false); }); pushInsets(); }
+        else if (!loading2) startMount('2d');
     }
     function msgFor(code) {
         return code === 'offline' ? '3D engine could not load (offline?)'
@@ -2143,12 +2181,13 @@ function createController(vizEl, mopts) {
             : code === 'no-webgl' ? '3D needs WebGL 2, which isn’t available on this device'
             : '3D view unavailable';
     }
-    function startMount() {
-        var W = G.WTS_3d;
-        var tok = ++mountTok;
-        loading = true; loadingVisMs = 0; loadStep = 0;
-        showLoading('Loading 3D engine…');
-        try {
+    // kind '3d' (with the loading card) or '2d' (stands in under a second: no card)
+    function startMount(kind) {
+        var W = G.WTS_3d, V = door(), d3 = kind === '3d', id = picId(kind), classic = id === 'classic' + kind;
+        var tok = d3 ? ++mountTok : ++mountTok2;
+        var gone = function () { return tok !== (d3 ? mountTok : mountTok2) || ctl.disposed; };
+        if (d3) { loading = true; loadingVisMs = 0; loadStep = 0; showLoading('Loading 3D engine…'); } else loading2 = true;
+        if (d3) try {
             if (typeof W.loadThree === 'function') {
                 Promise.resolve(W.loadThree()).then(function () {
                     if (tok === mountTok && loading && loadStep < 1) { loadStep = 1; loadStepT = 0; setLoadingText('Building equipment…'); }
@@ -2157,13 +2196,14 @@ function createController(vizEl, mopts) {
         } catch (e) {}
         var units = unitsOpt();
         var o = {
+            host: 'sim', getState: state, options: prefs.picOpt || {},
             fmt: fmtU, fmtParts: fmtParts, units: units,
             onPick: function (id) { if (!ctl.disposed) onPick(id); },
             onAction: function (a) { if (!ctl.disposed && a) handleAction(a); },
-            onError: function (err, fatal) { if (!ctl.disposed) on3dError(err, fatal, tok); },
-            onStats: function (s) { if (!ctl.disposed) onStats(s); },
+            onError: function (err, fatal) { if (!ctl.disposed) { if (d3) on3dError(err, fatal, tok); else on2dError(err, fatal, tok); } },
+            onStats: function (s) { if (!ctl.disposed && d3) onStats(s); },
             onProgress: function (step) {
-                if (tok !== mountTok || !loading) return;
+                if (!d3 || tok !== mountTok || !loading) return;
                 if (/build|equip/i.test(step)) { loadStep = Math.max(loadStep, 1); setLoadingText('Building equipment…'); }
                 else if (/compile|fill|warm/i.test(step)) { loadStep = 2; setLoadingText('Filling vessels…'); }
             },
@@ -2171,30 +2211,53 @@ function createController(vizEl, mopts) {
             reducedMotion: reduced, intro: ssGet('wts3d_intro') !== '1', insets: computeInsets()
         };
         var p;
-        try { p = W.mount(E.view3d, o); } catch (e) { p = Promise.reject(e); }
+        var box = d3 ? E.view3d : E.sheet;
+        try { p = V ? V.mount(id, box, o) : W.mount(box, o); } catch (e) { p = Promise.reject(e); }
         Promise.resolve(p).then(function (h) {
-            if (tok !== mountTok || ctl.disposed || !h) { try { if (h) h.dispose(); } catch (e) {} return; }
-            h3 = h; loading = false; okSince = nowMs();
-            ssSet('wts3d_intro', '1');
-            try { h3.setInteraction({ max: isMax }); } catch (e) {}
-            try { h3.setPaused(mode !== '3d'); } catch (e) {}
+            if (gone() || !h) { try { if (h) h.dispose(); } catch (e) {} return; }
+            if (d3) { h3 = h; h3Tok = tok; loading = false; okSince = nowMs(); if (classic) ssSet('wts3d_intro', '1'); }
+            else { h2 = h; loading2 = false; }
+            each([h], function (x) { x.setInteraction({ max: isMax }); });
+            each([h], function (x) { x.setPaused(mode !== kind); });
+            if (cardId) each([h], function (x) { x.select(cardId); });
             pushInsets();
+            if (!d3) return;
             hideLoading(false);
             track('wts_viz_mode', { mode: '3d' });
             var r = E.stage.getBoundingClientRect();
-            if (r.height > 0 && r.width / r.height < 1.2 && ssGet('wts3d_hint') !== '1') {
+            if (classic && r.height > 0 && r.width / r.height < 1.2 && ssGet('wts3d_hint') !== '1') {
                 ssSet('wts3d_hint', '1');
                 later(function () { toast('Drag to see the wellhead'); }, 900);
             }
         }, function (e) {
-            if (tok !== mountTok || ctl.disposed) return;
-            loading = false;
-            hideLoading(true);
-            fallback(msgFor(e && e.code));
+            if (gone()) return;
+            if (d3) { loading = false; hideLoading(true); } else loading2 = false;
+            if (!classic && (!d3 || (e && e.code === 'contract'))) {
+                // an incomplete picture: today's one of the same kind for this visit (the door has named what is missing). A 2D picture that
+                // cannot be built: today's drawing, without a notice
+                if (d3) { forced['3d'] = 'classic3d'; supported3d = null; if (mode === '3d') setMode('3d', 'recover'); }
+                else drop2d();
+                return;
+            }
+            fallback(msgFor(e && e.code), !!(e && e.code === 'no-webgl'));
         });
     }
-    // 3D actions (32 onAction): equipment through EQV — an unknown eq does nothing; a surge2 tap never reaches a T-201 / T-301 valve
+    // give up the new 2D picture for this page visit: today's drawing takes its place
+    function drop2d() {
+        var dead = h2; h2 = null; failed2 = true; loading2 = false; mountTok2++;
+        each([dead], function (h) { h.dispose(); });
+        if (mode === '2d') { applyModeDom(); show2d(); }
+    }
+    function on2dError(err, fatal, tok) {
+        if (!fatal) { console.warn('[WTS] 2D', err); return; }
+        if (tok === mountTok2) drop2d();
+    }
+    // Actions of the pictures (32 onAction and the new ones): equipment through EQV — an unknown eq does nothing; a surge2 tap never reaches a
+    // T-201 / T-301 valve. The new pictures say how it was worked (a.via 'mouse' | 'touch' | 'key'): a finger opens the box with 44 px buttons
+    // instead of moving a valve, and a change of the choke leg asks first. Today's 3D view sends no via and works as before.
     function handleAction(a) {
+        if (a.type === 'ckleg' && a.via && a.via !== 'touch' && (a.leg === 'adj' || a.leg === 'fixed')) { askLeg(a.leg); return; }
+        if (a.via === 'touch' && /^(valve|suction|dump|bypass|ckleg)$/.test(a.type)) { touchBox(a.type === 'ckleg' ? 'choke' : a.eq === undefined ? 'surge' : a.eq); return; }
         if (a.type === 'esd-trip') askTrip(E.esd);
         else if (a.type === 'valve') toggleValve(a.eq, a.idx ? 1 : 0);
         else if (a.type === 'suction') { var se = a.eq === undefined ? 'surge' : a.eq, sd = eqvOf(se, state()); if (sd && sd.suction) toggleSuction(a.idx ? 1 : 0, se); }
@@ -2206,18 +2269,32 @@ function createController(vizEl, mopts) {
         // v3.3.4: CK-101 manifold leg from the 3D choke bodies / leg gate valves ('ckleg:adj' | 'ckleg:fixed')
         else if (a.type === 'ckleg' && (a.eq === undefined || a.eq === 'choke') && (a.leg === 'adj' || a.leg === 'fixed')) setLeg(a.leg);
     }
+    function touchBox(eq) {
+        if (EQ_IDS.indexOf(eq) < 0) return;
+        if (eqOut(state(), eq)) { toast(outTxt(eq), 'bad'); return; }
+        if (VIN_EQ[eq]) openVin(eq); else openCard(eq);
+    }
+    function outTxt(eq) { return (TAG[eq] || eq) + ' is not in the rig-up'; }
+    function askLeg(leg) {
+        var st = state(), K = ckLegs(st), el = hostEl('wts_ckLeg'), b = K.has ? (leg === 'fixed' ? K.beanFix : K.beanAdj) : null;
+        var nm = leg === 'fixed' ? 'positive leg' : 'adjustable leg';
+        if (el && (String(el.value) === 'fixed' ? 'fixed' : 'adj') === leg) { toast('CK-101: the ' + nm + ' is in service'); return; }
+        confirmBox(E.esd, 'Change CK-101 to the ' + nm + (isNum(b) ? ', ' + b + '/64″' : '') + '?',
+            'The well flows through this leg after the change; the rate follows the new bean.', 'Change over', function () { setLeg(leg); }, 'ckleg');
+    }
     function unitsOpt() {
         if (!E.units) E.units = { system: unitsSys(), conv: unitsConv };
         E.units.system = unitsSys();
         return E.units;
     }
-    function fallback(msg) {
+    // noRetry: no WebGL on this device, trying again cannot help
+    function fallback(msg, noRetry) {
         failed = true;
         mode = '2d';
-        if (h3) { try { h3.setPaused(true); } catch (e) {} }
+        each([h3], function (h) { h.setPaused(true); });
         applyModeDom();
-        size2d(); dirty2d = true;
-        showNotice(msg + ' — showing 2D schematic.', true);
+        show2d();
+        showNotice(msg + ' — showing 2D schematic.', !noRetry);
         track('wts_viz_fallback', { reason: msg });
     }
     function retry3d() {
@@ -2227,7 +2304,7 @@ function createController(vizEl, mopts) {
     }
     function on3dError(err, fatal, tok) {
         if (!fatal) { console.warn('[WTS] 3D', err); return; }
-        if (tok != null && tok !== mountTok && !h3) return;
+        if (tok != null && tok !== mountTok && (!h3 || h3Tok !== tok)) return;
         var dead = h3; h3 = null;
         if (dead) { try { dead.dispose(); } catch (e) {} }
         loading = false;
@@ -2260,7 +2337,7 @@ function createController(vizEl, mopts) {
         if (lp !== lastLowPerf) { lastLowPerf = lp; vizEl.classList.toggle('lowperf', lp); }
         if (!s || lowFpsShown) return;
         var t = nowMs();
-        if (s.fps < 20 && s.quality === 'low' && !s.vsyncCapped) {
+        if (isNum(s.fps) && s.fps < 20 && s.quality === 'low' && !s.vsyncCapped) {
             if (!lowFpsSince) lowFpsSince = t;
             else if (t - lowFpsSince > 5000) {
                 lowFpsShown = true;
@@ -2328,16 +2405,17 @@ function createController(vizEl, mopts) {
     }
     // ── insets for 32 (D23) ──────────────────────────────────────────
     function computeInsets() {
-        var overlay = mode === '3d' && bp !== 'sm';
+        var overlay = !flat2() && bp !== 'sm';
         var coarse = !!(G.matchMedia && G.matchMedia('(pointer:coarse)').matches);
         var ins = { top: overlay ? (coarse ? 106 : 98) + tbx : 8, bottom: overlay ? 76 : 8, left: 0, right: 0, card: null };
-        if (cardId && E.card && !E.card.hidden && E.view3d) {
-            var r = E.card.getBoundingClientRect(), s = E.view3d.getBoundingClientRect();
+        var pbox = mode === '2d' && !isClassic2d() ? E.sheet : E.view3d;
+        if (cardId && E.card && !E.card.hidden && pbox) {
+            var r = E.card.getBoundingClientRect(), s = pbox.getBoundingClientRect();
             if (r.width > 0 && s.width > 0) ins.card = { x: r.left - s.left, y: r.top - s.top, w: r.width, h: r.height };
         }
         return ins;
     }
-    function pushInsets() { fitBar(); if (h3) { try { h3.setInsets(computeInsets()); } catch (e) {} } }
+    function pushInsets() { fitBar(); if (h3 || h2) { var ins = computeInsets(); both(function (h) { h.setInsets(ins); }); } }
 
     // ── sizing ───────────────────────────────────────────────────────
     function onResize() {
@@ -2415,9 +2493,11 @@ function createController(vizEl, mopts) {
         if (_sim) { try { _sim.step(dtRaw > 1 || hid ? dt : dtRaw); } catch (e) { if (!ctl.__simErr) { ctl.__simErr = 1; console.warn('[WTS] sim step', e); } } }
         var st = state();
         if (h3 && h3.disposed) h3 = null;
-        if (mode === '3d' && !loading) {
-            if (h3 && onScreen) { try { h3.frame(st, dt); } catch (e) { console.warn('[WTS] 3D frame', e); } }
-        } else if (onScreen) {
+        if (h2 && h2.disposed) h2 = null;
+        var hn = loading ? null : hNow();
+        if (hn) {
+            if (onScreen) { try { hn.frame(st, dt, null); } catch (e) { console.warn('[WTS] picture frame', e); } }
+        } else if (onScreen && (mode === '2d' || loading) && isClassic2d()) {     // today's drawing; also dim behind the loading card of 3D
             var moving = (st && st.running) || flowGain > 0.001;
             if (moving ? ts - t2d > 100 : dirty2d) {
                 var d2 = t2d ? Math.min((ts - t2d) / 1000, 0.25) : 0;
@@ -3198,7 +3278,7 @@ function createController(vizEl, mopts) {
         renderCardActions(st);
         show(E.card, true);
         vizEl.classList.add('card-open');
-        if (h3) { try { h3.select(id); } catch (e) {} }
+        both(function (h) { h.select(id); });
         updateCard(st, true);
         pushInsets();
     }
@@ -3207,7 +3287,7 @@ function createController(vizEl, mopts) {
         cardId = null; cardRefs = null;
         show(E.card, false);
         vizEl.classList.remove('card-open');
-        if (h3) { try { h3.select(null); } catch (e) {} }
+        both(function (h) { h.select(null); });
         pushInsets();
     }
     function renderCardActions(st) {
@@ -4721,12 +4801,12 @@ function createController(vizEl, mopts) {
     function togglePlay() {
         if (!_sim) return;
         try { if (_sim.isRunning()) _sim.pause(); else _sim.play(); } catch (e) {}
-        if (h3 && _sim.isRunning()) { try { h3.setPaused(mode !== '3d'); } catch (e2) {} }
+        if (_sim.isRunning()) { each([h3], function (h) { h.setPaused(mode !== '3d'); }); each([h2], function (h) { h.setPaused(mode !== '2d'); }); }
         poke(); updateAll(state());
     }
     function setLabels(m) {
         prefs.labels = m; writePrefs(prefs);
-        if (h3) { try { h3.setLabels(m); } catch (e) {} }
+        both(function (h) { h.setLabels(m); });
         updateToolbar(state());
     }
     function cycleLabels() {
@@ -4734,20 +4814,28 @@ function createController(vizEl, mopts) {
         setLabels(LABEL_MODES[(i + 1) % LABEL_MODES.length][0]);
     }
     function view(name) {
-        if (mode !== '3d' || !h3) return;
-        try { h3.view(name); } catch (e) {}
-        track('wts_camera_view', { view: name });
+        var h = hNow();
+        if (!h) return;
+        each([h], function (x) { x.view(name); });
+        if (mode === '3d') track('wts_camera_view', { view: name });
+    }
+    // go to an item; an item that is not in the spread is named (its card still opens and says the same)
+    function focusOn(id) {
+        var h = hNow(), r;
+        if (!h) return;
+        try { r = h.focus(id); } catch (e) { return; }
+        if (r === false && (eqOut(state(), id) || id === 'lp')) toast(outTxt(id), 'bad');
     }
     function toggleOrbit() {
         prefs.orbit = !prefs.orbit; writePrefs(prefs);
-        if (h3) { try { h3.setAutoOrbit(prefs.orbit); } catch (e) {} }
+        both(function (h) { h.setAutoOrbit(prefs.orbit); });
     }
     function toggleMax(v) {
         isMax = v == null ? !isMax : !!v;
         vizEl.classList.toggle('is-max', isMax);
         if (document.body) document.body.classList.toggle('wtsl-max', isMax);
-        if (h3) { try { h3.setInteraction({ max: isMax }); h3.resize(); } catch (e) {} }
-        later(function () { onResize(); if (h3) { try { h3.resize(); } catch (e) {} } }, 30);
+        both(function (h) { h.setInteraction({ max: isMax }); h.resize(); });
+        later(function () { onResize(); both(function (h) { h.resize(); }); }, 30);
         updateToolbar(state());
     }
     function setBool(k) {
@@ -4785,12 +4873,12 @@ function createController(vizEl, mopts) {
             case 'view': closeMenu(); view(v); break;
             case 'orbit': closeMenu(); toggleOrbit(); break;
             case 'colour': openMenu(el, menuItems('colour', st), 'colour'); break;
-            case 'overlay': closeMenu(); prefs.overlay = v; writePrefs(prefs); if (h3) { try { h3.setOverlay(v); } catch (e) {} } E.legend.__sig = ''; break;
+            case 'overlay': closeMenu(); prefs.overlay = v; writePrefs(prefs); both(function (h) { h.setOverlay(v); }); E.legend.__sig = ''; break;
             case 'labels': openMenu(el, menuItems('labels', st), 'labels'); break;     // a menu like View / Colour; the L key cycles
             case 'labelset': closeMenu(); setLabels(v); break;
             case 'legend': closeMenu(); setBool('legend'); break;
             case 'trends': closeMenu(); setBool('trends'); break;
-            case 'quality': if (el && el.classList.contains('wtsl-mi')) { closeMenu(); prefs.quality = v; writePrefs(prefs); if (h3) { try { h3.setQuality(v); } catch (e) {} } }
+            case 'quality': if (el && el.classList.contains('wtsl-mi')) { closeMenu(); prefs.quality = v; writePrefs(prefs); both(function (h) { h.setQuality(v); }); }
                 else openMenu(el, menuItems('quality', st), 'quality'); break;
             case 'max': closeMenu(); toggleMax(); break;
             case 'more': openMenu(el, menuItems('more', st), 'more'); break;
@@ -4798,12 +4886,12 @@ function createController(vizEl, mopts) {
             case 'retry': retry3d(); break;
             case 'notice-close': hideNotice(); break;
             case 'toast-close': closeToast(el); break;
-            case 'toast-card': closeToast(el); if (v && EQ_IDS.indexOf(v) >= 0) { closeMenu(); closeVin(); if (h3) { try { h3.focus(v); } catch (e) {} } openCard(v); } break;
+            case 'toast-card': closeToast(el); if (v && EQ_IDS.indexOf(v) >= 0) { closeMenu(); closeVin(); focusOn(v); openCard(v); } break;
             case 'ack': if (ev) ev.stopPropagation(); ack([v]); break;
             case 'ackall': ackAll(); break;
             case 'dtab': drawerTab = v; renderDrawer(st, true); break;
             case 'drawer-close': toggleDrawer(false); break;
-            case 'focus': if (v && EQ_IDS.indexOf(v) >= 0) { closeVin(); if (h3) { try { h3.focus(v); } catch (e) {} } openCard(v); } break;
+            case 'focus': if (v && EQ_IDS.indexOf(v) >= 0) { closeVin(); focusOn(v); openCard(v); } break;
             case 'card-close': closeCard(); break;
             case 'card-edit': editInputs(cardId); break;
             case 'bean': { var b = readHost('wts_bean'); if (isNum(b)) { var nb = clamp(b + (+v), 4, 128); setHostInput('wts_bean', nb, null, 'change'); toast('CK-101 adjustable bean ' + nb + '/64″' + SETTLE_TXT); } later(function () { renderCardActions(state()); }, 0); break; }
@@ -4996,7 +5084,7 @@ function createController(vizEl, mopts) {
     function onPageShow() { bgStopped = false; if (!document.hidden) startLoop(); }
     function onUnits() {
         unitsOpt();
-        if (h3) { try { h3.refreshUnits(); } catch (e) {} }
+        both(function (h) { h.refreshUnits(); });
         if (E.alarm) E.alarm.__sig = '';
         if (E.legend) E.legend.__sig = '';
         drawerSig = '';
@@ -5010,14 +5098,15 @@ function createController(vizEl, mopts) {
         ctl.disposed = true;
         stopLoop();
         if (wd) { clearInterval(wd); wd = 0; }
-        mountTok++;
+        mountTok++; mountTok2++;
         listeners.forEach(function (l) { try { l[0].removeEventListener(l[1], l[2], l[3]); } catch (e) {} });
         listeners = [];
         timers.forEach(function (id) { clearTimeout(id); }); timers = [];
         if (E.ro) { try { E.ro.disconnect(); } catch (e) {} }
         if (E.io) { try { E.io.disconnect(); } catch (e) {} }
         if (E.mqR && E.mqRFn) { try { if (E.mqR.removeEventListener) E.mqR.removeEventListener('change', E.mqRFn); else E.mqR.removeListener(E.mqRFn); } catch (e) {} }
-        if (h3) { try { h3.dispose(); } catch (e) {} h3 = null; }
+        var dead = [h3, h2]; h3 = h2 = null;
+        each(dead, function (h) { h.dispose(); });
         unhookSim();
         closeMenu(); closePop(); closeCushion();
         if (isMax) { vizEl.classList.remove('is-max'); if (document.body) document.body.classList.remove('wtsl-max'); isMax = false; }
@@ -5032,7 +5121,7 @@ function createController(vizEl, mopts) {
         dispose: dispose,
         get disposed() { return ctl.disposed; },
         // Dev / QA hooks (not part of the contract; harmless in production).
-        _debug: { state: state, handle: function () { return h3; }, alarms: function () { return _alarmMap; }, openCard: openCard,
+        _debug: { state: state, handle: function () { return h3; }, handle2: function () { return h2; }, pic: picId, alarms: function () { return _alarmMap; }, openCard: openCard,
             closeCard: closeCard, prefs: function () { return prefs; }, loop: function () { return { raf: raf, wd: wd, lastTick: lastTick, now: nowMs(), mode: mode, h3: !!h3, loading: loading, onScreen: onScreen, disposed: ctl.disposed }; }, draw2d: function () { dirty2d = true; }, insets: computeInsets,
             // v3.3.1: the phone inset and the 3D / 2D action entry points (view tests)
             openVin: openVin, closeVin: closeVin, onAction: function (a) { if (a) handleAction(a); }, askDump: askDump,
@@ -5048,7 +5137,7 @@ function createController(vizEl, mopts) {
         bp = bpOf(vizEl.clientWidth || 1200);
         vizEl.setAttribute('data-bp', bp);
         try { if (G.matchMedia) { E.mqR = G.matchMedia('(prefers-reduced-motion: reduce)'); reduced = !!E.mqR.matches;
-            E.mqRFn = function () { reduced = !!E.mqR.matches; if (h3) { try { h3.setReducedMotion(reduced); } catch (e) {} } };
+            E.mqRFn = function () { reduced = !!E.mqR.matches; both(function (h) { h.setReducedMotion(reduced); }); };
             if (E.mqR.addEventListener) E.mqR.addEventListener('change', E.mqRFn); else if (E.mqR.addListener) E.mqR.addListener(E.mqRFn); } } catch (e) {}
         // Sim: create or resync (D10)
         var flow = G.WTS_state && G.WTS_state.flow;
@@ -5095,7 +5184,7 @@ function createController(vizEl, mopts) {
         // Mode (prefs.mode || '3d') and loop
         mode = prefs.mode === '2d' ? '2d' : '3d';
         applyModeDom();
-        if (mode === '3d') setMode('3d', 'init'); else { size2d(); dirty2d = true; }
+        if (mode === '3d') setMode('3d', 'init'); else show2d();
         onResize();
         updateAll(state());
         renderRig(state(), true);
@@ -5126,6 +5215,7 @@ G.WTS_live = {
     version: VERSION,
     mount: mount,
     getSim: function () { return _sim; },
+    picture: function (kind) { return pickPic(kind === '2d' ? '2d' : '3d', readPrefs()); },   // 6.3: the id of the picture chosen on this device (Mini WellOS follows it)
     speedLagOf: speedLagOf, mfOf: mfOf, designVsLive: designVsLive,             // 4.8: speed lag and batch meter factor readers (HUD, T-301 card, summary)
     fmtU: fmtU,
     fmtParts: fmtParts,
