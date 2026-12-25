@@ -435,7 +435,7 @@
       });
       Object.keys(cls).forEach(k => { sc += cls[k]; });
       if (nw && Object.keys(seen).length === nw) sc += 2;
-      if (press && ((e.kind === 'scenario' && /^FS-[12]$/.test(e.id)) || (e.kind === 'guide' && e.route === 'wts' && e.sec === 'inputs'))) { sc += e.kind === 'scenario' ? 8 : 5; }
+      if (press && ((e.kind === 'scenario' && /^FS-[12]$/.test(e.id)) || (e.kind === 'guide' && e.route === 'wts' && e.sec === 'strip'))) { sc += e.kind === 'scenario' ? 8 : 5; }
       if (sc > 0) hits.push({ e: e, sc: Math.round(sc * 100) / 100, at: atT || at });
     });
     hits.sort((a, b) => b.sc - a.sc || a.e.order - b.e.order);

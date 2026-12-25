@@ -1514,7 +1514,7 @@ function createController(vizEl, mopts) {
         var trends = mk('div', 'wtsl-trends rp-skip'); trends.id = 'wtsl_trends'; trends.hidden = true;
         trends.innerHTML = trendCells(160, 40);
         var drawer = mk('div', 'wtsl-drawer rp-skip'); drawer.id = 'wtsl_drawer'; drawer.hidden = true; drawer.setAttribute('data-wts-ui', '');
-        drawer.setAttribute('role', 'dialog'); drawer.setAttribute('aria-label', 'Alarms and events');
+        drawer.setAttribute('role', 'dialog'); drawer.setAttribute('aria-label', 'Alarms and events'); drawer.setAttribute('data-help', 'live');
         var keys = mk('div', 'wtsl-keys rp-skip'); keys.hidden = true; keys.setAttribute('role', 'dialog'); keys.setAttribute('aria-label', 'Keyboard shortcuts');
         [loadEl, toasts, legend, trends, card, drawer, keys].forEach(function (e) { stage.appendChild(e); });
         // Status line under the picture
@@ -1555,7 +1555,7 @@ function createController(vizEl, mopts) {
         E.clockB = add(b('tile', '<small>T+</small><span data-h="clock">00:00:00</span>', 'wtsl-clock', 'Test time: speed and time lost', 'Test time. Press for speed and time lost')); E.clockB.setAttribute('data-v', 'clock');
         E.m = {};
         [['resetmenu', 'Start ▾', 'reset', 'Start the test again'], ['rigmenu', 'Rig-up ▾', 'rig', 'Equipment in or out of the spread'], ['scen', 'Upsets ▾', 'scen', 'Slug flow, sand, faults of valves and pumps'], ['viewmenu', 'View ▾', 'view', 'Views, colours, labels, readings']].forEach(function (m) {
-            var w = add(mk('span', 'wts-m')), bt = b(m[0], m[1], '', '', m[3]), p = mk('div', 'wts-p wtsl-p--' + m[2]); w.setAttribute('data-more', ''); w.appendChild(bt); w.appendChild(p); E.m[m[2]] = { btn: bt, panel: p };
+            var w = add(mk('span', 'wts-m')), bt = b(m[0], m[1], '', '', m[3]), p = mk('div', 'wts-p wtsl-p--' + m[2]), hk = m[2] === 'rig' ? 'rigup' : m[2] === 'scen' ? 'upsets' : 'live'; w.setAttribute('data-more', ''); [bt, p].forEach(function (e) { e.setAttribute('data-help', hk); }); w.appendChild(bt); w.appendChild(p); E.m[m[2]] = { btn: bt, panel: p };
             if (UI && UI.menu) { var rows; E.m[m[2]].menu = UI.menu(bt, p, { rows: function () { closePop(); closeMenu(); rows = kitRows(m[2], bt); return rows; }, onOpen: function () { markRows(p, rows); } }); }
         });
         if (UI && UI.seg) {
@@ -1679,7 +1679,7 @@ function createController(vizEl, mopts) {
         var sc = q('.wtsl-dbody', E.log), top = sc ? sc.scrollTop : 0; E.log.innerHTML = h + '</div><div class="wtsl-dfoot"><button type="button" data-wts-ui class="wtsl-b" data-act="logcsv"' + (ev.length ? '' : ' disabled') + '>Save the list (CSV)</button><button type="button" data-wts-ui class="wtsl-b" data-act="ackall"' + (Object.keys(_alarmMap).some(function (i) { return _alarmMap[i].state !== 'ACK'; }) ? '' : ' disabled') + '>Ack all</button></div>';
         var s2 = q('.wtsl-dbody', E.log); if (s2) s2.scrollTop = top;
     }
-    function logHead(on) { var n = Object.keys(_alarmMap).length; return '<div class="wtsl-dtabs" role="tablist" aria-label="List">' + [['record', 'Record'], ['alarms', 'Alarms (' + n + ')']].map(function (x) { return '<button type="button" data-wts-ui role="tab" data-act="logtab" data-v="' + x[0] + '" class="' + (x[0] === on ? 'on' : '') + '" aria-selected="' + (x[0] === on) + '">' + x[1] + '</button>'; }).join('') + '</div>'; }
+    function logHead(on) { var n = Object.keys(_alarmMap).length; return '<div class="wtsl-dtabs" role="tablist" aria-label="List">' + [['record', 'Record'], ['alarms', 'Alarms (' + n + ')']].map(function (x) { return '<button type="button" data-wts-ui role="tab" data-help="trends" data-act="logtab" data-v="' + x[0] + '" class="' + (x[0] === on ? 'on' : '') + '" aria-selected="' + (x[0] === on) + '">' + x[1] + '</button>'; }).join('') + '</div>'; }
     function saveLog() {
         var name = 'Alarm_list_' + new Date().toISOString().slice(0, 10) + '.csv', b = new Blob(['\ufeff' + recCsv(_rec)], { type: 'text/csv;charset=utf-8' });
         if (typeof saveBlobWithDialog === 'function') saveBlobWithDialog(b, name, [{ description: 'CSV', accept: { 'text/csv': ['.csv'] } }]);
@@ -1691,7 +1691,7 @@ function createController(vizEl, mopts) {
         var parent = hostCard && hostCard.parentNode;
         if (!parent || !parent.insertBefore) return;
         var old = hostEl('wtsl_rigup'); if (old && old.parentNode) old.parentNode.removeChild(old);
-        var c = mk('div', 'card wtsl-rig'); c.id = 'wtsl_rigup'; c.setAttribute('data-wts-ui', '');
+        var c = mk('div', 'card wtsl-rig'); c.id = 'wtsl_rigup'; c.setAttribute('data-wts-ui', ''); c.setAttribute('data-help', 'rigup');
         c.innerHTML = '<div class="card-title">Rig-up</div>' +
             '<div class="wtsl-rig-intro">In or out, also while the test runs.</div>' +
             '<div class="wtsl-rig-list"></div><div class="wtsl-rig-notes"></div>' +
@@ -3067,8 +3067,8 @@ function createController(vizEl, mopts) {
         if (!force && sig === (inLog ? logSig : drawerSig)) return;
         if (inLog) logSig = sig; else drawerSig = sig;
         var nAl = ids.length;
-        var h = (inLog ? logHead('alarms') : '<div class="wtsl-dtabs" role="tablist"><button type="button" data-wts-ui role="tab" data-act="dtab" data-v="alarms" class="' + (tabD === 'alarms' ? 'on' : '') +
-            '" aria-selected="' + (tabD === 'alarms') + '">Alarms (' + nAl + ')</button><button type="button" data-wts-ui role="tab" data-act="dtab" data-v="events" class="' +
+        var h = (inLog ? logHead('alarms') : '<div class="wtsl-dtabs" role="tablist"><button type="button" data-wts-ui role="tab" data-help="live" data-act="dtab" data-v="alarms" class="' + (tabD === 'alarms' ? 'on' : '') +
+            '" aria-selected="' + (tabD === 'alarms') + '">Alarms (' + nAl + ')</button><button type="button" data-wts-ui role="tab" data-help="live" data-act="dtab" data-v="events" class="' +
             (tabD === 'events' ? 'on' : '') + '" aria-selected="' + (tabD === 'events') + '">Events</button></div>') + '<div class="wtsl-dbody">';
         if (tabD === 'alarms') {
             if (!nAl) h += '<div class="wtsl-empty">No active or unacknowledged alarms</div>';
@@ -3599,7 +3599,7 @@ function createController(vizEl, mopts) {
     function dsActions(st, inset) {
         var d = st && st.desander; if (!d) return '';
         var inR = rigIn(st, 'desander'), out = inR ? '' : 'DS-101 is not in the rig-up', ph = (d.dump && d.dump.phase) || 'idle', h = '';
-        if (inR && !sandOn(st)) h += '<div class="wtsl-hint">No sand in the well stream — set Sand rate in Dynamic Simulation or start Scenarios → Sand / proppant flow-back.</div>';
+        if (inR && !sandOn(st)) h += '<div class="wtsl-hint">No sand in the well stream — enter a sand rate on Set-up or switch on Upsets ▾, Sand / proppant flow-back.</div>';
         if (ph === 'held') {
             var nr = out || (esdState(st) !== 'open' ? 'Reset the ESD first' : '');
             h += '<div class="wtsl-actr"><span class="wtsl-hl">Dump held</span>' +
@@ -3678,7 +3678,7 @@ function createController(vizEl, mopts) {
             show(cardRefs.rigout, out || ck2b);
             if (out) setText(cardRefs.rigout, (cardId === 'heater' ? 'Bypassed — the stream goes through the heater bypass straight to V-101' :
                 cardId === 'separator' ? 'Bypassed — the well stream goes to the ' + destTxt(st) + (bypLine(st) ? ' through NRV-501 / XV-501' : '') :
-                'Not in the rig-up') + ' — change it in the Rig-up card below the view.');
+                'Not in the rig-up') + ' — switch it on Set-up or under Rig-up ▾.');
             else if (ck2b) setText(cardRefs.rigout, CK2_BYP + ' — CK-102 is back in line when the stream goes through H-101 again (Heater card: Bypass OFF).');
         }
         if (cardRefs.wg) show(cardRefs.wg, !optOut);
@@ -4593,7 +4593,7 @@ function createController(vizEl, mopts) {
         var c = cushionPrefs(prefs.cushion), ov = mk('dialog', 'wtsl-cush-ov rp-skip');
         ov.id = 'wtsl_cush_dlg';
         ['data-rp-nosnap', 'data-no-persist', 'data-wts-ui'].forEach(function (a) { ov.setAttribute(a, ''); });
-        ov.setAttribute('role', 'dialog'); ov.setAttribute('aria-modal', 'true');
+        ov.setAttribute('role', 'dialog'); ov.setAttribute('aria-modal', 'true'); ov.setAttribute('data-help', 'live');
         ov.setAttribute('aria-labelledby', 'wtsl_cush_title'); ov.setAttribute('aria-describedby', 'wtsl_cush_lead');
         var f = CUSH_FIELDS.map(function (x) {
             return '<label for="' + cushFieldId(x[0]) + '">' + esc(x[1]) + '</label><input id="' + cushFieldId(x[0]) + '" type="number" inputmode="decimal" min="' + x[2] +
@@ -4606,8 +4606,8 @@ function createController(vizEl, mopts) {
             '<button type="button" data-wts-ui class="wtsl-b ic" id="wtsl_cush_x" data-act="cush-close" aria-label="Close" title="Close (Esc)">' + ICON.x + '</button></div>' +
             '<div class="wtsl-cush-bd"><p class="wtsl-cush-lead" id="wtsl_cush_lead">Unload the completion cushion (brine, water or a light oil) before the formation flows. ' +
             'The tubing column sets the wellhead pressure, the bean can limit the liquid rate, then comes gas breakthrough and the cushion tail. ' +
-            'With V-101 in the cushion goes through the separator; with V-101 out it goes to the destination set on the page. The values are kept on this device.</p>' +
-            '<p class="wtsl-cush-units" id="wtsl_cush_units" hidden>The scenario inputs are in field units (bbl, bbl/d, ft); the status line and the HUD follow the unit system.</p>' +
+            'With V-101 in the cushion goes through the separator; with V-101 out it goes to the destination chosen on Set-up. The values are kept on this device.</p>' +
+            '<p class="wtsl-cush-units" id="wtsl_cush_units" hidden>The scenario inputs are in field units (bbl, bbl/d, ft); the line under the picture follows the unit system.</p>' +
             '<div class="wtsl-cush-f">' + f.join('') + '</div>' +
             '<div class="wtsl-cush-st" id="wtsl_cush_status" role="status" aria-live="polite"></div><div class="wtsl-cush-warn" id="wtsl_cush_warn"></div></div>' +
             '<div class="wtsl-cush-ft"><button type="button" data-wts-ui class="wtsl-b" id="wtsl_cush_stop" data-act="cush-stop">Stop</button>' +
@@ -5155,7 +5155,7 @@ function createController(vizEl, mopts) {
             case 'beanFix': { var bx = readHost('wts_beanFix'); if (isNum(bx)) { var nx = clamp(bx + (+v), 4, 128); setHostInput('wts_beanFix', nx, null, 'change'); toast('CK-101 positive bean ' + nx + '/64″' + SETTLE_TXT); } later(function () { renderCardActions(state()); }, 0); break; }
             case 'bean2': { var b2 = readHost('wts_bean2'); if (isNum(b2) && rigIn(st, 'heaterChoke')) { setHostInput('wts_bean2', clamp(b2 + (+v), 4, 128), null, 'change'); } later(function () { renderCardActions(state()); }, 0); break; }
             case 'bypass': {
-                if (rigOut(st, 'heater')) { toast('Heater bypass: H-101 is out of the rig-up — change it in the Rig-up card', 'bad'); break; }
+                if (rigOut(st, 'heater')) { toast('Heater bypass: H-101 is out of the rig-up — switch it on Set-up or under Rig-up ▾', 'bad'); break; }
                 var bel = hostEl('wts_bypass'), bOn = !!(bel && bel.value === '1');
                 var flipB = function () { var e2 = hostEl('wts_bypass'); if (e2) setHostInput('wts_bypass', e2.value === '1' ? '0' : '1', null, 'change'); renderCardActions(state()); };
                 // v1.5.0: with CK-102 in line the heater bypass takes it out of line too — confirm first

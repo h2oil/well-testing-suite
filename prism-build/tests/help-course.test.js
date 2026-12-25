@@ -424,7 +424,8 @@ function literals(src) {
 // afterSim is skipped (feature-gated).
 function boldVocab(app) {
   const S = app.win.WTS_sim;
-  return [txt(app.el('pgBody')), txt(app.el('pgTitle'))].concat(literals(readSrc('38-wts-live.js')), literals(readSrc('31-wts-sim.js')),
+  return [txt(app.el('pgBody')), txt(app.el('pgTitle'))].concat(Array.from(app.el('pgBody').querySelectorAll('[data-short]')).map((e) => e.getAttribute('data-short')),      // the short names of the fields
+    literals(readSrc('38-wts-live.js')), literals(readSrc('31-wts-sim.js')),
     A(S.DEFAULTS.speeds).map((v) => '×' + v)).join(' | ').replace(/&amp;/g, '&').toLowerCase();
 }
 function boldIssues(app, items) {
@@ -472,8 +473,8 @@ function shapeIssues(app, course, scenarios) {
     if (!tab) out.push(id + ': the which-pressure table is missing');
     else {
       const flat = A(tab.table.rows).map((r) => r.join(' | ')).join(' / ');
-      // 4.1 review: the Surge Tank Pressure row applies with V-101 in or out (to the tank); only its 10-below rule is V-101 in
-      ['Wellhead Pressure', 'Operating Pressure', 'Surge Tank Pressure', 'V-101 out', 'below Operating Pressure with V-101 in'].forEach((k) => { if (flat.indexOf(k) === -1) out.push(id + ': the table does not mention ' + k); });
+      // 6.4: the names as they stand on the page. 4.1 review: the row of the T-201 pressure applies with V-101 in or out (to the tank); only its 10-below rule is V-101 in
+      ['WHP', 'Sep P', 'of T-201 on Set-up', 'V-101 out', 'below Sep P with V-101 in'].forEach((k) => { if (flat.indexOf(k) === -1) out.push(id + ': the table does not mention ' + k); });
     }
     if (x.feature !== 'bypassDest' || !A(x.afterSim).length) out.push(id + ': needs both variants (today, afterSim) with feature bypassDest');
   });
@@ -591,7 +592,7 @@ module.exports = [
         S.features = { bypassDest: true };
         h = plain(H.renderList('scenarios'));
         assert.ok(h.indexOf('With V-101 out, well stream to') !== -1, 'after-WP-SIM text shown with the feature');
-        assert.ok(h.indexOf('an older simulator') === -1 && h.indexOf('Cushion unload (clean-up)') !== -1 && h.indexOf('Production line pressure') !== -1, 'today text replaced: ' + today('FS-1'));
+        assert.ok(h.indexOf('an older simulator') === -1 && h.indexOf('Cushion unload (clean-up)') !== -1 && h.indexOf('Line P') !== -1, 'today text replaced: ' + today('FS-1'));
         assert.ok(h.indexOf('Which pressure goes where') !== -1 && h.indexOf('A shut-in well arrives cold') !== -1, 'intro and FS-4 unchanged');
       } finally { S.features = had; }
       course.forEach((x, i) => {

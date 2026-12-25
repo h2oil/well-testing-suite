@@ -196,6 +196,9 @@ const CAPS = {
 // help that were missing and the corrected choke advice (t-start 15.8, t-metering 29.8, t-wells 6.65, t-process 5.35). SUM_CAP 521 → 528.2 kB, GZIP_CAP 179.9 → 182.3 kB. No new shot.
 const SUM_CAP = 528.2 * KB, GZIP_CAP = 182.3 * KB;
 const NOT_ROUTES = ['gaevents', 'dca', 'pta'];
+// 6.4: modules whose topics belong to their tabs. tests/help-topics.test.js opens every tab of them and checks labels, fields, bold words, marks and examples; here they
+// are read as texts only (their page opens empty, without the fields).
+const BYTAB = require('./_help63-keys.js');
 // 5.0 Wave 0 (docs/V5-PLAN.md §3.9 item 6, §7): routes that may go without a guide until the integrator writes it at Wave 3 (§7 step 2,
 // funded by trimming; L1 owns no help file). The release gate (§5.5) needs this list EMPTY — remove the route when its guide ships.
 // 5.2 Wave 0 (docs/V5X-PLAN.md §5.2.9 item 6, §5.2.14 W0-8): the integrity route ships its guide at the 5.2 integration (owner decision O52-1:
@@ -209,6 +212,7 @@ const PARTS = ['prism', 'wts', 'buildup', 'cheminj', 'modbus', 'wellperf', 'well
 // serialised guide cap in kB (1024 bytes): 14 for a parts route, 6 otherwise; wellperf 23.5 since Q21 (owner, 2026-11-13)
 const GUIDE_CAP_KB = { wellperf: 25.57, wellkill: 8.36, historian: 6.1, wellos: 6.14, schematic: 19.31, wts: 20.4 };   // 5.6.7: wellos measured 6,285 B   // 5.6.1: historian measured 6,238 B
 // 5.4 (P-O1): wellperf measured 26,107 B; 5.3 (O53-1): measured 24,459 / 6,693 B
+const TOPIC_CAP_KB = { wts: 60 };   // 16 topics by tab, menu and card
 const guideCap = (r) => GUIDE_CAP_KB[r] || (PARTS.indexOf(r) !== -1 ? 14 : 6);
 const SRC_OVERRIDE = { wts: ['31-wts-sim.js', '32-wts-3d.js', '38-wts-live.js', '40-calc-simrig.js', '49-calc-simview.js', '49-calc-simview-cad.js', '49-calc-simview-pid.js'] };
 const SEC_KEYS = ['top', 'what', 'when', 'steps', 'inputs', 'results', 'example', 'tips', 'refs', 'related'];
@@ -310,7 +314,7 @@ function bodyIssues(r, g, e, isOverview) {
   });
   if (g.example && g.example.check) {
     const k = g.example.check.kind;
-    if (['compute', 'page', 'manual'].indexOf(k) === -1) e('example.check.kind must be compute | page | manual');
+    if (['compute', 'page', 'manual'].indexOf(k) === -1 && !(k === 'flow' && BYTAB[r] && BYTAB[r].flows[g.example.check.name])) e('example.check.kind must be compute | page | manual, or flow with a name of tests/_help63-keys.js');
     if (k === 'manual' && MANUAL_OK.indexOf(r) === -1) e('example.check manual is allowed only for the simulator, PRiSM, Live Data and Overview pages');
     if (k === 'manual' && !g.example.check.reason) e('example.check manual needs a reason');
   } else if (g.example && !isOverview) e('example.check missing');
@@ -347,7 +351,7 @@ function limitIssues(r, g, warn) {
     if (!/^v\d+\.\d+(\.\d+)?$/.test(String(g.reviewed))) e('reviewed must be a version string like v6.3');
     if (!/^[0-9a-f]{8}$/.test(String(g.reviewedSrc || ''))) e('reviewedSrc must be 8 hex characters');
     if (['dual', 'field', 'none'].indexOf(g.units) === -1) e('units must be dual | field | none');
-    const size = Buffer.byteLength(JSON.stringify(g), 'utf8'); if (size > 14 * 1024) e('guide is ' + size + ' bytes serialised (cap 14 kB)');
+    const cap = TOPIC_CAP_KB[r] || 14, size = Buffer.byteLength(JSON.stringify(g), 'utf8'); if (size > cap * 1024) e('guide is ' + size + ' bytes serialised (cap ' + cap + ' kB)');
     if (warn) g.topics.forEach((t) => [].concat(t.quick || [], (t.inputs || []).map((x) => x.text), (t.verdicts || []).map((x) => x.text), t.method || [], t.limits || [], (t.problems || []).map((x) => x.a)).forEach((x) => sentences(x || '').forEach((q) => { if (words(q) > 25) warn(r + '.' + t.id + ': sentence of ' + words(q) + ' words'); })));
     return out;
   }
@@ -542,7 +546,7 @@ function firstNum(s) { const m = /-?\d[\d,]*(?:\.\d+)?/.exec(String(s)); return 
 // g: the guide or one of its parts; r: the label in messages (route, or route.parts[id]); route: the guide's route.
 function checkExample(app, r, g, route0) {
   const out = [], ck = g.example && g.example.check;
-  if (!ck || ck.kind === 'manual') return out;
+  if (!ck || ck.kind === 'manual' || ck.kind === 'flow') return out;
   const tol = ck.tol == null ? 0.005 : ck.tol, W = app.win;
   if (ck.kind === 'compute') {
     // fn may be a dotted path to a namespace method ('WTS_wp_system.solve'): called with its namespace as `this`
@@ -691,7 +695,7 @@ function guideIssues(app, r, g, ctx, warn) {
   const h = srcHash(r);
   if (!h) out.push(r + ': no source file found for reviewedSrc');
   else if (g.reviewedSrc !== h) out.push('guide ' + r + ' not re-reviewed since its page changed (reviewedSrc ' + g.reviewedSrc + ', page source now ' + h + ')');
-  return out.concat(pageIssues(app, r, g));
+  return BYTAB[r] ? out : out.concat(pageIssues(app, r, g));
 }
 function otherIssues(C, ctx) {
   let out = [];
@@ -776,7 +780,7 @@ function untaggedTokenIssues(app, C, only) {
   }
 }
 
-const LIB = { flat, topicIssues, untaggedTokenIssues, textIssues, limitIssues, guideIssues, pageIssues, otherIssues, glossaryIssues, makeCtx, liveRoutes, srcHash, srcTexts, stripUnit, sizeIssues, verdictLines };
+const LIB = { checkExample, flat, topicIssues, untaggedTokenIssues, textIssues, limitIssues, guideIssues, pageIssues, otherIssues, glossaryIssues, makeCtx, liveRoutes, srcHash, srcTexts, stripUnit, sizeIssues, verdictLines };
 
 const TESTS = [
   {

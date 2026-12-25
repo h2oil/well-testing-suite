@@ -83019,7 +83019,7 @@ function createController(vizEl, mopts) {
         var trends = mk('div', 'wtsl-trends rp-skip'); trends.id = 'wtsl_trends'; trends.hidden = true;
         trends.innerHTML = trendCells(160, 40);
         var drawer = mk('div', 'wtsl-drawer rp-skip'); drawer.id = 'wtsl_drawer'; drawer.hidden = true; drawer.setAttribute('data-wts-ui', '');
-        drawer.setAttribute('role', 'dialog'); drawer.setAttribute('aria-label', 'Alarms and events');
+        drawer.setAttribute('role', 'dialog'); drawer.setAttribute('aria-label', 'Alarms and events'); drawer.setAttribute('data-help', 'live');
         var keys = mk('div', 'wtsl-keys rp-skip'); keys.hidden = true; keys.setAttribute('role', 'dialog'); keys.setAttribute('aria-label', 'Keyboard shortcuts');
         [loadEl, toasts, legend, trends, card, drawer, keys].forEach(function (e) { stage.appendChild(e); });
         // Status line under the picture
@@ -83060,7 +83060,7 @@ function createController(vizEl, mopts) {
         E.clockB = add(b('tile', '<small>T+</small><span data-h="clock">00:00:00</span>', 'wtsl-clock', 'Test time: speed and time lost', 'Test time. Press for speed and time lost')); E.clockB.setAttribute('data-v', 'clock');
         E.m = {};
         [['resetmenu', 'Start ▾', 'reset', 'Start the test again'], ['rigmenu', 'Rig-up ▾', 'rig', 'Equipment in or out of the spread'], ['scen', 'Upsets ▾', 'scen', 'Slug flow, sand, faults of valves and pumps'], ['viewmenu', 'View ▾', 'view', 'Views, colours, labels, readings']].forEach(function (m) {
-            var w = add(mk('span', 'wts-m')), bt = b(m[0], m[1], '', '', m[3]), p = mk('div', 'wts-p wtsl-p--' + m[2]); w.setAttribute('data-more', ''); w.appendChild(bt); w.appendChild(p); E.m[m[2]] = { btn: bt, panel: p };
+            var w = add(mk('span', 'wts-m')), bt = b(m[0], m[1], '', '', m[3]), p = mk('div', 'wts-p wtsl-p--' + m[2]), hk = m[2] === 'rig' ? 'rigup' : m[2] === 'scen' ? 'upsets' : 'live'; w.setAttribute('data-more', ''); [bt, p].forEach(function (e) { e.setAttribute('data-help', hk); }); w.appendChild(bt); w.appendChild(p); E.m[m[2]] = { btn: bt, panel: p };
             if (UI && UI.menu) { var rows; E.m[m[2]].menu = UI.menu(bt, p, { rows: function () { closePop(); closeMenu(); rows = kitRows(m[2], bt); return rows; }, onOpen: function () { markRows(p, rows); } }); }
         });
         if (UI && UI.seg) {
@@ -83196,7 +83196,7 @@ function createController(vizEl, mopts) {
         var parent = hostCard && hostCard.parentNode;
         if (!parent || !parent.insertBefore) return;
         var old = hostEl('wtsl_rigup'); if (old && old.parentNode) old.parentNode.removeChild(old);
-        var c = mk('div', 'card wtsl-rig'); c.id = 'wtsl_rigup'; c.setAttribute('data-wts-ui', '');
+        var c = mk('div', 'card wtsl-rig'); c.id = 'wtsl_rigup'; c.setAttribute('data-wts-ui', ''); c.setAttribute('data-help', 'rigup');
         c.innerHTML = '<div class="card-title">Rig-up</div>' +
             '<div class="wtsl-rig-intro">In or out, also while the test runs.</div>' +
             '<div class="wtsl-rig-list"></div><div class="wtsl-rig-notes"></div>' +
@@ -85104,7 +85104,7 @@ function createController(vizEl, mopts) {
     function dsActions(st, inset) {
         var d = st && st.desander; if (!d) return '';
         var inR = rigIn(st, 'desander'), out = inR ? '' : 'DS-101 is not in the rig-up', ph = (d.dump && d.dump.phase) || 'idle', h = '';
-        if (inR && !sandOn(st)) h += '<div class="wtsl-hint">No sand in the well stream — set Sand rate in Dynamic Simulation or start Scenarios → Sand / proppant flow-back.</div>';
+        if (inR && !sandOn(st)) h += '<div class="wtsl-hint">No sand in the well stream — enter a sand rate on Set-up or switch on Upsets ▾, Sand / proppant flow-back.</div>';
         if (ph === 'held') {
             var nr = out || (esdState(st) !== 'open' ? 'Reset the ESD first' : '');
             h += '<div class="wtsl-actr"><span class="wtsl-hl">Dump held</span>' +
@@ -85183,7 +85183,7 @@ function createController(vizEl, mopts) {
             show(cardRefs.rigout, out || ck2b);
             if (out) setText(cardRefs.rigout, (cardId === 'heater' ? 'Bypassed — the stream goes through the heater bypass straight to V-101' :
                 cardId === 'separator' ? 'Bypassed — the well stream goes to the ' + destTxt(st) + (bypLine(st) ? ' through NRV-501 / XV-501' : '') :
-                'Not in the rig-up') + ' — change it in the Rig-up card below the view.');
+                'Not in the rig-up') + ' — switch it on Set-up or under Rig-up ▾.');
             else if (ck2b) setText(cardRefs.rigout, CK2_BYP + ' — CK-102 is back in line when the stream goes through H-101 again (Heater card: Bypass OFF).');
         }
         if (cardRefs.wg) show(cardRefs.wg, !optOut);
@@ -86098,7 +86098,7 @@ function createController(vizEl, mopts) {
         var c = cushionPrefs(prefs.cushion), ov = mk('dialog', 'wtsl-cush-ov rp-skip');
         ov.id = 'wtsl_cush_dlg';
         ['data-rp-nosnap', 'data-no-persist', 'data-wts-ui'].forEach(function (a) { ov.setAttribute(a, ''); });
-        ov.setAttribute('role', 'dialog'); ov.setAttribute('aria-modal', 'true');
+        ov.setAttribute('role', 'dialog'); ov.setAttribute('aria-modal', 'true'); ov.setAttribute('data-help', 'live');
         ov.setAttribute('aria-labelledby', 'wtsl_cush_title'); ov.setAttribute('aria-describedby', 'wtsl_cush_lead');
         var f = CUSH_FIELDS.map(function (x) {
             return '<label for="' + cushFieldId(x[0]) + '">' + esc(x[1]) + '</label><input id="' + cushFieldId(x[0]) + '" type="number" inputmode="decimal" min="' + x[2] +
@@ -86111,8 +86111,8 @@ function createController(vizEl, mopts) {
             '<button type="button" data-wts-ui class="wtsl-b ic" id="wtsl_cush_x" data-act="cush-close" aria-label="Close" title="Close (Esc)">' + ICON.x + '</button></div>' +
             '<div class="wtsl-cush-bd"><p class="wtsl-cush-lead" id="wtsl_cush_lead">Unload the completion cushion (brine, water or a light oil) before the formation flows. ' +
             'The tubing column sets the wellhead pressure, the bean can limit the liquid rate, then comes gas breakthrough and the cushion tail. ' +
-            'With V-101 in the cushion goes through the separator; with V-101 out it goes to the destination set on the page. The values are kept on this device.</p>' +
-            '<p class="wtsl-cush-units" id="wtsl_cush_units" hidden>The scenario inputs are in field units (bbl, bbl/d, ft); the status line and the HUD follow the unit system.</p>' +
+            'With V-101 in the cushion goes through the separator; with V-101 out it goes to the destination chosen on Set-up. The values are kept on this device.</p>' +
+            '<p class="wtsl-cush-units" id="wtsl_cush_units" hidden>The scenario inputs are in field units (bbl, bbl/d, ft); the line under the picture follows the unit system.</p>' +
             '<div class="wtsl-cush-f">' + f.join('') + '</div>' +
             '<div class="wtsl-cush-st" id="wtsl_cush_status" role="status" aria-live="polite"></div><div class="wtsl-cush-warn" id="wtsl_cush_warn"></div></div>' +
             '<div class="wtsl-cush-ft"><button type="button" data-wts-ui class="wtsl-b" id="wtsl_cush_stop" data-act="cush-stop">Stop</button>' +
@@ -86660,7 +86660,7 @@ function createController(vizEl, mopts) {
             case 'beanFix': { var bx = readHost('wts_beanFix'); if (isNum(bx)) { var nx = clamp(bx + (+v), 4, 128); setHostInput('wts_beanFix', nx, null, 'change'); toast('CK-101 positive bean ' + nx + '/64″' + SETTLE_TXT); } later(function () { renderCardActions(state()); }, 0); break; }
             case 'bean2': { var b2 = readHost('wts_bean2'); if (isNum(b2) && rigIn(st, 'heaterChoke')) { setHostInput('wts_bean2', clamp(b2 + (+v), 4, 128), null, 'change'); } later(function () { renderCardActions(state()); }, 0); break; }
             case 'bypass': {
-                if (rigOut(st, 'heater')) { toast('Heater bypass: H-101 is out of the rig-up — change it in the Rig-up card', 'bad'); break; }
+                if (rigOut(st, 'heater')) { toast('Heater bypass: H-101 is out of the rig-up — switch it on Set-up or under Rig-up ▾', 'bad'); break; }
                 var bel = hostEl('wts_bypass'), bOn = !!(bel && bel.value === '1');
                 var flipB = function () { var e2 = hostEl('wts_bypass'); if (e2) setHostInput('wts_bypass', e2.value === '1' ? '0' : '1', null, 'change'); renderCardActions(state()); };
                 // v1.5.0: with CK-102 in line the heater bypass takes it out of line too — confirm first
@@ -171017,7 +171017,7 @@ pipesz: {
   var HAS = !!(D && D.body && typeof D.addEventListener === 'function' && typeof D.querySelector === 'function');
   function $(id) { return D && D.getElementById ? D.getElementById(id) : null; }
   function q(s, r) { return (r || D).querySelector(s); }
-  function vis(e) { return !!(e && e.isConnected !== false && e.getClientRects && e.getClientRects().length); }
+  function vis(e) { return !!(e && e.isConnected !== false && e.getClientRects && e.getClientRects().length && !e.closest('.wts-pane-off')); }      // a closed tab of a module keeps its width
   function txt(e) { return String((e && e.textContent) || '').replace(/\s+/g, ' ').trim(); }
   function arr(v) { return Array.isArray(v) ? v : v == null || v === '' ? [] : [v]; }
   function low(s) { return String(s || '').toLowerCase(); }
@@ -259450,7 +259450,8 @@ function renderWTS(body){
     const tx=l=>l.replace(/<[^>]*>/g,'');      // a name with marks in it, as a tooltip
     const fi=(id,label,short,val,extra,unit,cls)=>`<div class="fg-item${cls||''}"><label for="${id}" title="${tx(label)}" data-short="${short}"${unit?` data-u="${unit}"`:''}>${label}</label><input type="number" id="${id}" value="${val}"${extra||''}></div>`;
     const fs=(id,label,short,opts,cls,st)=>`<div class="fg-item is-sel${cls||''}"${st||''}><label for="${id}" title="${tx(label)}" data-short="${short}">${label}</label><select id="${id}">${opts}</select></div>`;
-    const eq=(k,tag,inner)=>`<div class="wts-eq" data-eq="${k}"><span class="wts-eq-t rp-skip">${tag}</span><div class="wts-line wts-eq-f">${inner}</div></div>`;
+    const HK={esd:'setup',choke:'choke',heaterChoke:'ck2',pump:'gauge',flare:'lp'};      // the help topic of the item in a row
+    const eq=(k,tag,inner)=>`<div class="wts-eq" data-eq="${k}" data-help="${HK[k]||k}"><span class="wts-eq-t rp-skip">${tag}</span><div class="wts-line wts-eq-f">${inner}</div></div>`;
     // 6.4 the frame (docs/UI-PLAN.md 4.1): bar and strip on top, four tabs. 38-wts-live.js fills the bar, the readings under the set values, the
     // alarm line, the status line and the tab Trends & log. A cell of the strip is the page's own field, moved here; the table WTS_rpOrder.wts keeps
     // its place in the report. GOR and water cut are worked out (no id, never stored).
@@ -259639,18 +259640,22 @@ function wtsFrame(root){
         if(F.sub){const l=q('[data-wts-tab="tables"] .wts-tab-l');if(l)l.textContent=all?'All results':'Nodes and pipes';if(all&&F.sub.id()==='boxes')F.sub.open('tables');F.sub.refresh();}
         F.answers();F.lines();
     };
+    // V-101 out: the lines behind the choke carry the whole well stream. The painted table keeps the walk through V-101, so the answer and Set-up read them from the block of the calculation
+    const byp=(how,i)=>{if(!F.rig||F.rig.separator!==false)return null;const b=(window.WTS_state&&window.WTS_state.flow||{}).sepBy,L=b&&!b.noFlow&&b.segs||[];
+        return how==='own'?L.find(s=>s.id===['','','choke_heater','heater_sep','sep_flare'][i])||null:L.reduce((m,s)=>s.vPct>(m?m.vPct:0)?s:m,null);};
     // Set-up: velocity and share of the limit of the last calculation beside each pipe, from the painted table (so for the rig-up in line, in the unit shown)
     F.lines=()=>{
         const t=[...res.children].find(b=>{const x=q('.rbox-title',b);return x&&x.textContent.indexOf('Pipe Seg')===0;}),rs=t?[...t.querySelectorAll('tr')]:[];if(!rs.length)return;
         const hd=[...rs[0].children].map(c=>c.textContent.trim()),iv=hd.findIndex(h=>/^Vel/i.test(h)),ip=hd.findIndex(h=>/%/.test(h)),un=(/\(([^)]*)\)/.exec(hd[iv]||'')||[])[1]||'',h=$('wts_seg_u'),W='Velocity'+(un?' ('+un+')':'');if(h&&h.textContent!==W)h.textContent=W;
         const own=[...$('wts_pane_setup').querySelectorAll('.wts-lines tr')].slice(1);own.forEach((o,i)=>{const c=rs[i+1]?[...rs[i+1].children]:[],on=c.length>ip,v=q('.wts-seg-v',o),p=q('.wts-seg-p',o);v.textContent=on?c[iv].textContent.trim():'—';p.textContent=on?c[ip].textContent.trim():'—';v.title=p.title=on?'':c.length?c[c.length-1].textContent.trim():'';
-            const x=parseFloat(p.textContent.replace(',','.')),st=!on||!isFinite(x)?'':x>100?'is-bad':x>80?'is-warn':'is-ok';v.setAttribute('data-un',on?un:'');v.className='rp-skip wts-seg-v '+st;p.className='rp-skip wts-seg-p '+st;});
+            const w=byp('own',i);if(w){v.textContent=fmt(U()&&U().getSystem()==='metric'?U().convertCategory(w.vel,'velocity','imperial','metric'):w.vel,un==='m/s'?2:1);p.textContent=fmt(w.vPct,0)+'%';v.title=p.title='The whole well stream, V-101 out';}
+            const x=w?w.vPct:parseFloat(p.textContent.replace(',','.')),st=!on||!isFinite(x)?'':x>100?'is-bad':x>80?'is-warn':'is-ok';v.setAttribute('data-un',on?un:'');v.className='rp-skip wts-seg-v '+st;p.className='rp-skip wts-seg-p '+st;});
     };
     // Set-up: which items are out (38 calls it with the rig-up of the running test): their data are pale and can still be edited; with V-101 out its row asks where the stream goes
     F.equip=rig=>{F.rig=rig;
         const out=k=>rig?(/^(desander|surge2|heaterChoke)$/.test(k)?rig[k]!==true:rig[k]===false):/^(desander|surge2|heaterChoke)$/.test(k);
         root.querySelectorAll('.wts-eq').forEach(e=>{const k=e.getAttribute('data-eq'),o=out(k);e.classList.toggle('is-out',o);
-            if(k==='separator'&&e.__out!==o){e.__out=o;e.__ask=false;}
+            if(k==='separator'&&e.__out!==o){e.__out=o;e.__ask=false;if(F.ready)F.place();}
             if(k==='separator')e.querySelectorAll('.if-in,.if-out').forEach(f=>{const shut=f.classList.contains('if-in')===(o||!!e.__ask);f.classList.toggle('wts-pane-off',shut);if(shut){f.setAttribute('inert','');f.setAttribute('aria-hidden','true');}else{f.removeAttribute('inert');f.removeAttribute('aria-hidden');}});});
     };
     F.standby=()=>{const b=$('wts_stby'),lg=$('wts_ckLeg');if(!b||!lg)return;const x=lg.value==='fixed'?['wts_bean','adjustable']:['wts_beanFix','positive'],t='Standby '+$(x[0]).value+'/64″';if(b.textContent!==t){b.textContent=t;b.title='Bean of the '+x[1]+' choke, which stands by. Press to change it';}};
@@ -259664,14 +259669,15 @@ function wtsFrame(root){
         const ck=box('Choke'),c2=q('.k-ck2',res),two=/P2\/P1\s*(\S+)\s*·\s*(.+)/.exec(row(c2,'CK-101 with CK-102')),reg=two?two[2]:row(ck,'Flow Regime'),pr=two?two[1]:row(ck,'P Ratio');      // two chokes in line: CK-101 as it stands in the pair
         L.push({label:'Choke',value:reg?reg+(pr?', '+pr:''):'—',st:!reg?null:/limit/i.test(reg+row(two?c2:ck,two?'Pair capacity':'Max Rate'))?'bad':'ok',title:two?'CK-101 with CK-102 in line; the limiter of the pair is '+row(c2,'Limiter'):'',open:two?'ck2':'choke'});
         const sg=rows(box('Pipe Seg')),pc=(sg[0]||[]).findIndex(h=>/%/.test(h));let v=null;if(pc>0)sg.slice(1).forEach(r=>{const x=pn(String(r[pc]).replace('%',''));if(isFinite(x)&&(!v||x>v.x))v={x,n:r[0],s:r[r.length-1]};});
-        L.push({label:low?'Velocity':'Highest velocity',value:v?v.x+' % '+v.n:'—',st:v?(v.x>100?'bad':v.x>80?'warn':'ok'):null,title:v?v.x+' % of the limit, '+v.n:'',open:'seg'});
+        const wb=byp();if(wb&&(!v||wb.vPct>v.x))v={x:Math.round(wb.vPct),n:wb.label,by:1};
+        L.push({label:low?'Velocity':'Highest velocity',value:v?v.x+' % '+v.n:'—',st:v?(v.x>100?'bad':v.x>80?'warn':'ok'):null,title:v?v.x+' % of the limit, '+v.n+(v.by?'. The whole well stream, V-101 out; the table shows the walk through V-101':''):'',open:v&&v.by?'warn':'seg'});
         const nd=rows(box('Node')),hd=nd[0]||[],hy=hd.findIndex(h=>/hyd/i.test(h)),un=hy>0?(/\(([^)]*)\)/.exec(hd[hy])||[])[1]:'',tc=hd.findIndex((h,i)=>i!==hy&&/^T\s*\(/.test(h)&&h.indexOf('('+un+')')>0);let m=null;
         if(hy>0&&tc>0)nd.slice(1).forEach(r=>{const x=pn(r[tc])-pn(r[hy]);if(isFinite(x)&&(!m||x<m.x))m={x,n:r[0]};});
         L.push({label:low?'Hydrate':'Smallest hydrate margin',value:m?Math.round(m.x)+' '+un+', '+at(m.n):'—',st:m?(m.x<=0?'bad':m.x<(/F/.test(un)?10:5.5)?'warn':'ok'):null,title:m?'Temperature less hydrate temperature at '+m.n:'',open:'node'});
         const ht=row(box('Heater'),'Fired Duty');L.push({label:low?'Heater':'Heater duty, fired',value:ht||'no heat',st:null,open:'heat'});
         const fl=box('Flare line'),bp=row(fl,'Back pressure'),sp=row(fl,'Header set point'),mc=row(fl,'Mach');
         L.push({label:low?'Flare':'Flare line',value:bp?bp.replace(/\s*\(tip.*$/,'')+(!low&&/WARNING|EXCEED/.test(sp)?', above '+sp.split(' · ')[0]:''):'—',st:!bp?null:/EXCEED/.test(mc)?'bad':/WARNING|EXCEED/.test(sp+mc)?'warn':'ok',title:bp?'Back pressure at the PCV-101 outlet '+bp+'; Mach '+mc:'',open:'flare'});
-        UI.answers($('wts_ans'),L.map(a=>Object.assign(a,{value:UI.num(a.value)})),k=>{const e=q('.k-'+k,res);if(e&&K)K.reveal(e,{ring:true});});
+        UI.answers($('wts_ans'),L.map(a=>Object.assign(a,{value:UI.num(a.value)})),k=>{const e=k==='warn'?warn:q('.k-'+k,res);if(e&&K)K.reveal(e,{ring:true});});
     };
     // the running test beside the steady results: 38 says when it is shut in or an upset is on
     F.note=(t,off)=>{const n=$('wts_steady_n');if(n&&n.textContent!==t)n.textContent=t;$('wts_ans').classList.toggle('is-idle',!!off);};

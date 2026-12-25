@@ -182,7 +182,7 @@ const HMI = [
         assert.ok(/stays pressurised while bypassed until it is bled/.test(cardBtn(app, 'ds-bypass').getAttribute('title')), 'bypass note');
         // no sand in the stream → hint
         t.set({ sand: false }); app.flush(600);
-        assert.ok(/No sand in the well stream — set Sand rate in Dynamic Simulation or start Scenarios → Sand \/ proppant flow-back\./.test(text(app.el('wtsl_card'))), 'no-sand hint');
+        assert.ok(/No sand in the well stream — enter a sand rate on Set-up or switch on Upsets ▾, Sand \/ proppant flow-back\./.test(text(app.el('wtsl_card'))), 'no-sand hint');
         // out of the rig-up: chip says so, actions disabled
         t.set({ desander: false }); app.flush(600);
         assert.ok(/Out of rig-up/.test(text(app.el('wtsl_card').querySelector('.wtsl-chip'))), 'chip out');

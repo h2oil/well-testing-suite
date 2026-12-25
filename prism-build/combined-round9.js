@@ -48383,7 +48383,7 @@ pipesz: {
   var HAS = !!(D && D.body && typeof D.addEventListener === 'function' && typeof D.querySelector === 'function');
   function $(id) { return D && D.getElementById ? D.getElementById(id) : null; }
   function q(s, r) { return (r || D).querySelector(s); }
-  function vis(e) { return !!(e && e.isConnected !== false && e.getClientRects && e.getClientRects().length); }
+  function vis(e) { return !!(e && e.isConnected !== false && e.getClientRects && e.getClientRects().length && !e.closest('.wts-pane-off')); }      // a closed tab of a module keeps its width
   function txt(e) { return String((e && e.textContent) || '').replace(/\s+/g, ' ').trim(); }
   function arr(v) { return Array.isArray(v) ? v : v == null || v === '' ? [] : [v]; }
   function low(s) { return String(s || '').toLowerCase(); }
