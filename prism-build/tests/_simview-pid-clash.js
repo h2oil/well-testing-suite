@@ -18,6 +18,9 @@ function check(P, T, d) {
   W.filter((t) => t.layer === 7 || t.layer === 5).forEach((t) => small.forEach((b) => { if (hit(t, b, circle(b) ? 3 : 1.2)) out.push('TS "' + t.s + '" / ' + b.id + at(t)); }));
   A.boxes.filter((b) => b.id === 'flare').forEach((b) => W.forEach((t) => { if (hit(t, b, 1.5)) out.push('TS "' + t.s + '" / flare' + at(t)); }));
   small.forEach((a, i) => { for (let j = i + 1; j < small.length; j++) { const b = small[j]; if (hit(a, b, circle(a) && circle(b) ? 2.5 : 1.5)) out.push('SS ' + a.id + ' / ' + b.id + at(a)); } ves.forEach((v) => { if (hit(a, v, 3)) out.push('SV ' + a.id + ' / ' + v.id + at(a)); }); });
+  // the thin lines from the circles to what they measure
+  d.layers[4].forEach((q) => { if (q[0] !== 'p' || q[1] !== 'tap' || !q[2]) return; const p = q[2].slice(1).split('L').map((t) => t.split(' ').map(Number)); for (let i = 1; i < p.length; i++) { const a = p[i - 1], b = p[i], s = { x: Math.min(a[0], b[0]), y: Math.min(a[1], b[1]), w: Math.abs(a[0] - b[0]), h: Math.abs(a[1] - b[1]) };
+    W.forEach((t) => { if (t.layer !== 7) return; const x = Math.min(s.x + s.w, t.x + t.w) - Math.max(s.x, t.x), y = Math.min(s.y + s.h, t.y + t.h) - Math.max(s.y, t.y); if (s.w > s.h ? x > 6 && s.y > t.y + 1 && s.y < t.y + t.h - 1 : y > 3 && s.x > t.x + 1.5 && s.x < t.x + t.w - 1.5) out.push('TL "' + t.s + '" / tap' + at(t)); }); } });
   Object.keys(A.route).forEach((id) => { const p = A.route[id]; for (let i = 1; i < p.length; i++) { const a = p[i - 1], b = p[i]; if (Math.abs(a[0] - b[0]) > 0.05 && Math.abs(a[1] - b[1]) > 0.05) out.push('SLANT ' + id);
     const s = { x: Math.min(a[0], b[0]), y: Math.min(a[1], b[1]), w: Math.abs(a[0] - b[0]) || 0.1, h: Math.abs(a[1] - b[1]) || 0.1 };
     // a text may stand over the crossing of a line (it has a white rim), but no line runs along it or cuts off its end
