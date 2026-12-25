@@ -27,6 +27,7 @@
 //   PG23 more columns of names, the word liner in a column that is not read, a section that names its string and its hole
 //   PG24 rounded sizes; a size, a depth or a weight that is said twice; notes behind a depth; weight per foot; cement in barrels; a range in a depth cell; a riser
 //   PG25 the table of a drilling programme by sections: its names, its intervals, the total depth
+//   PG26 a further column that says something else of the cement, the hole or the pipe is named as left out; a cell with two values, a doubt or a factor is refused
 'use strict';
 
 const fs = require('fs'), path = require('path');
@@ -377,5 +378,17 @@ module.exports = [
     // a wellhead can stand on the seabed: asked in a sea well, the surface on land
     [[SEA, 1], [LAND, 0], [null, 0]].forEach(([w, a]) => ['Top (ft) | Shoe (ft)\nSurface casing | 13-3/8 | Wellhead | 2500', 'Interval (ft)\nSurface casing | 13-3/8 | wellhead to 2500'].forEach((r) => { q = go(E, T('String | OD (in) | ' + r), { W: w ? well(E, w) : null }); assert.deepStrictEqual([q.asked, q.S && [q.S[0].top_ft, bot(q.S[0])]], [a ? ['topWh'] : [], [0, 2500]], r + ' ' + q.text); }));
     const td = (r) => go(E, T('String | OD (in) | Shoe (ft)\nSurface casing | 13-3/8 | 2500\n' + r)); refused(assert, td('TD | 8-1/2 | 9000'), /^Line 3 \("TD"\) is the total depth and no casing\. Leave it out here, and write a line of its own: open hole 8-1\/2" to 9000 ft\.$/, 'TD with a hole size'); refused(assert, td('Well TD | ~ | 9000'), /write a line of its own: td 9000 ft\.$/, 'TD alone'); q = td('Total depth | ~ | 9000'); assert.deepStrictEqual([q.asked, /Left out: line 3 \(Total depth\)/.test(q.text), q.S && q.S.length], [['left'], true, 1], 'a line of totals is left out, and named');
+  } },
+  { name: 'PG26 what else stands in a drilling table: a column of another quantity is named as left out and stores nothing, a cell that is no single value refuses the table', wp: WP, opts: false, run(app, assert) {
+    const E = eng(false, false), tb = (h, a, b) => go(E, T('String | OD (in) | Shoe (ft) | ' + h + '\nSurface casing | 13-3/8 | 2500 | ' + a + '\nProduction casing | 9-5/8 | 8000 | ' + b)); let q;
+    // heights, volumes and other depths are no cement top, no weight, no hole and no shoe
+    [['Cement height (ft)', '2500', '6000'], ['Cement column (ft)', '2500', '6000'], ['Cemented length (ft)', '2500', '6000'], ['TOC (ft above shoe)', '2500', '6000'], ['Tail TOC (ft)', '2000', '7000'], ['TOC TVD (ft)', '0', '2000'], ['Top of cement (sx)', '300', '400'], ['Cemented interval (ft)', '0 - 2500', '2000 - 8000'], ['Weight (klb)', '170', '376'], ['Hole depth (ft)', '2510', '8010'], ['Next hole (in)', '12-1/4', '8-1/2'], ['Previous shoe (ft)', '300', '2500'], ['Shoe TVD (ft)', '2500', '7000'], ['Shoe track (ft)', '80', '80']].forEach(([h, a, b]) => {
+      q = tb(h, a, b); assert.deepStrictEqual(q.asked, ['left'], h + ' ' + q.text); assert.ok(q.text.indexOf('Left out: ' + h) === 0, h + ' ' + q.text); same(assert, q.S, [['surface', 13.375, null, '', null, 0, 2500, null], ['production', 9.625, null, '', null, 0, 8000, null]], h);
+    });
+    q = tb('Shoe (m)', '762', '2438.4'); assert.deepStrictEqual([q.asked, q.S && bot(q.S[1])], [[], 8000], 'one depth in two units ' + q.text); refused(assert, tb('Shoe (m)', '762', '2348.4'), /^Two columns give the shoe and do not agree: on line 3/, 'two digits changed places');
+    [['Weight (lb/ft)', '68', '47/53.5', /not a weight per length/], ['Weight (lb/ft)', '54.5 - 68', '47', /not a weight per length/], ['Hole (in)', '17-1/2 x 20', '12-1/4', /not a size/], ['Hole size (in)', '17.5', '12-1/4 to 13', /not a size/], ['TOC (ft)', 'surface', '2000?', /not a depth/], ['TOC (ft)', 'surface', '~2000', /not a depth/], ['TOC (ft)', 'surface', '>2000', /not a depth/], ['Top (ft)', 'cellar', '0', /not a depth/], ['Top (ft)', '0', '-20', /a depth is 0 or more/]].forEach(([h, a, b, re]) => refused(assert, tb(h, a, b), re, h + ' ' + a + ' ' + b));
+    const one = (h, a, b) => go(E, T('String | OD (in) | ' + h + '\nSurface casing | 13-3/8 | ' + a + '\nProduction casing | 9-5/8 | ' + b));
+    refused(assert, one('Shoe (ft)', '2500 +/- 50', '8000'), /is not a depth/, 'a tolerance'); refused(assert, one('Shoe (ft)', '2500 (2400 TVD)', '8000 (7200 TVD)'), /true vertical depth\. Give the measured depth/, 'two depths in a cell'); refused(assert, one('Shoe (ft x 1000)', '2.5', '8'), /holds a factor/, 'a factor');
+    refused(assert, go(E, T('String | OD (in) | Shoe (ft)\nSurface casing | 13-3/8 | 2500\nProduction casing | 9-7/8 x 9-5/8 | 8000')), /names two sizes/, 'a tapered casing');
   } },
 ];
