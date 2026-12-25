@@ -229,6 +229,12 @@ checks.push(['PRiSM_MODELS count >= 45', modelCount >= 45]);
 ].forEach((c) => checks.push(c));
 
 // Round-6 — project file (.h2oilproj) + host universal autosave hooks
+// 6.3 (docs/UI-PLAN.md 3.1): the page kit 29-ui-kit.js; every call of 3.16 is there and works without a page (this stub measures nothing)
+checks.push(['6.3 WTS_ui with every call of the page kit',  ['strip', 'committed', 'settle', 'refuse', 'answers', 'stale', 'staleWhy', 'menu', 'rows', 'more', 'closeMenus', 'seg', 'bar', 'text', 'fold', 'room', 'refit', 'layout', 'note', 'clear', 'done', 'say', 'take', 'slide', 'num'].every((k) => win.WTS_ui && typeof win.WTS_ui[k] === 'function')]);
+checks.push(['6.3 WTS_panes (register, changed, reveal)',  typeof win.WTS_panes === 'function' && ['register', 'changed', 'reveal', 'list', 'open'].every((k) => typeof win.WTS_panes[k] === 'function')]);
+checks.push(['6.3 WTS_sidebar (hide, show, pop, hold, state)', !!win.WTS_sidebar && ['hide', 'show', 'pop', 'hold', 'state'].every((k) => typeof win.WTS_sidebar[k] === 'function') && win.WTS_sidebar.state().held === false]);
+checks.push(['6.3 WTS_header (items, page, table, saveState)', !!win.WTS_header && ['items', 'page', 'table', 'saveState'].every((k) => typeof win.WTS_header[k] === 'function') && win.WTS_header.table().every((c) => c.id && c.label && Array.isArray(c.keywords) && typeof c.run === 'function')]);
+checks.push(['6.3 WTS_takeFrom (register, menu)', !!win.WTS_takeFrom && typeof win.WTS_takeFrom.register === 'function' && Array.isArray(win.WTS_takeFrom.menu('home'))]);
 checks.push(['window.WTS_project',                   typeof win.WTS_project === 'object']);
 checks.push(['window.WTS_pageAutosave.flush',        !!(win.WTS_pageAutosave && typeof win.WTS_pageAutosave.flush === 'function')]);
 checks.push(['window.WTS_rerender',                  typeof win.WTS_rerender === 'function']);

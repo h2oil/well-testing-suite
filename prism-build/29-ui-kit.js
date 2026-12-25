@@ -1,0 +1,603 @@
+// prism-build/29-ui-kit.js — the shared page kit (release 6.3, docs/UI-PLAN.md section 3; the trial code it comes from: docs/ui63/).
+// Round 6, first in the FILES list. No CSS in here: the rules stand at the end of the main style sheet of the host page (UI63:START … END).
+//
+//   WTS_ui        strip · committed · settle · refuse · stale · staleWhy · answers · layout · bar · text · menu · rows · closeMenus · more ·
+//                 seg · slide · fold · room · refit · note · clear · done · say · take · num
+//   WTS_panes     tabs and their panes (root, options); .register .changed .reveal .list .open
+//   WTS_sidebar   the left menu shown or hidden: hide show pop hold state (needs #navHideBtn and #navOpenBtn in the page)
+//   WTS_header    items page rows only table saveState (the mark in Save)
+//   WTS_takeFrom  register menu
+//
+// Rules: a closed pane stays in the page with height 0 (class wts-pane-off, inert, aria-hidden), so the report and the autosave read it as before.
+// One listener per event on `document` for the whole kit; what is no longer on the page is forgotten at the next page. No timer runs on: one
+// second after the last storage write the mark in Save is looked at once. Works without document, ResizeObserver, MutationObserver and `inert`.
+(function () {
+  'use strict';
+  var G = (typeof window !== 'undefined') ? window : globalThis, D = G.document || null;
+  var HAS = !!(D && typeof D.addEventListener === 'function' && typeof D.querySelector === 'function' && D.body);
+  function mk(t, c, h) { var e = D.createElement(t); if (c) e.className = c; if (h != null) e.innerHTML = h; return e; }
+  function $(i) { return D && D.getElementById ? D.getElementById(i) : null; }
+  function ls(k, v) {                                  // device preferences
+    try { if (v === undefined) return G.localStorage.getItem(k); if (typeof WTS_lsSet === 'function') WTS_lsSet(k, v, { raw: true }); else G.localStorage.setItem(k, v); } catch (e) { /* storage blocked */ }   /* ls-raw: fallback */
+    return null;
+  }
+  // Inside an event of the page body a tagged field's .value is the STORED unit (22-units); the kit always works with what is on the screen.
+  function units() { var U = G.WTS_units; return U && U.entryNow ? U : null; }
+  function shown(e) { var U = units(); return U ? U.entryNow(e).v : String(e.value); }
+  function memo(e) { var U = units(); return U ? U.entryNow(e).memo : null; }
+  function put(e, v) { var U = units(); if (U) U.typeInto(e, v); else e.value = v; }                      // the shown text; the exact stored value is forgotten
+  var mine = 0;                                        // > 0 while the kit itself sends an event: a strip does not take it for typing
+  function fire(e, t) { mine++; try { e.dispatchEvent(new CustomEvent(t, { bubbles: true, detail: { user: true } })); } finally { mine--; } }   // user: a person did it ("taken from" marks)
+  // gives a field its value b = {v, memo} back, exact to the last stored digit, with one 'input' (both: also a 'change')
+  function giveBack(e, b, both) { var U = units(); mine++; try { if (U) U.entryBack(e, !!both, b); else { e.value = b.v; e.dispatchEvent(new Event('input', { bubbles: true })); if (both) e.dispatchEvent(new Event('change', { bubbles: true })); } } finally { mine--; } }
+  function css(e, k, v) { if (e && e.style && e.style.setProperty) { if (v === null) e.style.removeProperty(k); else e.style.setProperty(k, v); } }
+  function mq(q) { try { return !!(G.matchMedia && G.matchMedia(q).matches); } catch (e) { return false; } }
+  function cs(e) { return typeof G.getComputedStyle === 'function' ? G.getComputedStyle(e) || {} : {}; }
+  function each(l, f) { [].forEach.call(l || [], f); }
+  // Without real sizes (test harness, smoke stub) nothing is measured: the page column counts as wide unless a test gives .main a width in px.
+  function real(e) { if (e && e.style && /px$/.test(e.style.width || '')) return true; var m = MAIN(), h = D.querySelector('.page-header'); return !!(m && h && m.clientWidth && m.offsetHeight > h.offsetHeight); }
+  function route() { var b = D.querySelector('#sidebar .nav-btn.active[data-p]'); return b ? b.getAttribute('data-p') : ''; }
+  function num(s) { return G.WTS_numFormat && WTS_numFormat.decimalComma && WTS_numFormat.decimalComma() && /^[-+]?\d*\.\d+$/.test(s) ? s.replace('.', ',') : s; }   // numbers the kit writes as text follow 1,5
+  function MAIN() { return HAS ? D.querySelector('.main') : null; }
+  function inp(c) { return c.matches('input,select') ? c : c.querySelector('input,select'); }
+  function here(e) { return e.isConnected !== false; }
+
+
+  // ── panes ────────────────────────────────────────────────────────────
+  var SETS = [];                                       // every list of tabs that is on the page, outermost first
+  function mark(el, key, off) {                       // an element may belong to two sets (tab and sub-tab): closed when any set closes it
+    var m = el.__wtsOff || (el.__wtsOff = {}); m[key] = off ? 1 : 0;
+    var any = Object.keys(m).some(function (k) { return m[k]; });
+    if (el.classList.contains('wts-pane-off') !== any) el.classList.toggle('wts-pane-off', any);
+    if (any) { if (!el.hasAttribute('inert')) { el.setAttribute('inert', ''); el.setAttribute('aria-hidden', 'true'); } } else if (el.hasAttribute('inert')) { el.removeAttribute('inert'); el.removeAttribute('aria-hidden'); }
+  }
+  function slide(list) {                              // a list longer than its box: ‹ › slide it by one box, out of the Tab order
+    if (!list.querySelector('.wts-tabs-n')) [['is-prev', '‹', -1], ['', '›', 1]].forEach(function (x) {
+      var b = mk('button', 'wts-tabs-n ' + x[0], x[1]); b.type = 'button'; b.tabIndex = -1; b.setAttribute('aria-hidden', 'true'); b.setAttribute('data-rp-nosnap', '');
+      b.addEventListener('click', function (e) { e.stopPropagation(); list.scrollLeft += x[2] * (list.clientWidth - 70); }); if (x[2] < 0) list.insertBefore(b, list.firstChild); else list.appendChild(b); });
+    function see() { var r = list.scrollWidth - list.clientWidth; list.classList.toggle('has-prev', r > 4 && list.scrollLeft > 4); list.classList.toggle('has-next', r > 4 && r - list.scrollLeft > 4); }
+    if (!list.__slide) { list.__slide = see; list.addEventListener('scroll', see, { passive: true }); } see();
+  }
+  function intoSight(list, t) { var a = t.offsetLeft - list.offsetLeft - 38, z = a + t.offsetWidth + 76; if (list.scrollLeft > a) list.scrollLeft = a; else if (list.scrollLeft + list.clientWidth < z) list.scrollLeft = z - list.clientWidth; }
+  function PANES(root, o) {
+    var key = o.key, attr = o.attr || 'data-wts-pane', tabs = o.tabs, cur = null, at = {}, P = { root: root, key: key, attr: attr, sub: !!o.sub }, own = tabs[0] && !tabs[0].el;
+    var list = own ? mk('div', 'wts-tabs' + (o.sub ? ' wts-tabs--sub' : '')) : tabs[0].el.parentNode; P.list = list;
+    list.setAttribute('role', 'tablist'); list.setAttribute('aria-label', o.label || 'Views'); list.setAttribute('data-rp-nosnap', '');
+    tabs.forEach(function (t) {                       // {id, label, title, help, when, why, el}: el = a button that is there already; its ids and data marks stay
+      var b = t.el; if (!b) { b = t.el = mk('button', 'wts-tab', '<span class="wts-tab-l"></span>'); b.type = 'button'; b.firstChild.textContent = t.label; b.id = 'wts_t_' + key + '_' + t.id; list.appendChild(b); } else b.classList.add('wts-tab');
+      b.setAttribute('role', 'tab'); b.setAttribute('data-wts-tab', t.id); if (t.help) b.setAttribute('data-help', t.help); if (t.title) b.title = t.title; t.tip = b.title;
+    });
+    if (own) o.host.insertBefore(list, o.host.firstChild);
+    var panel = o.panel || (o.sub ? null : root.querySelector('.wts-body')); if (panel) panel.setAttribute('role', 'tabpanel');
+    function usable(t) { return !t.when || t.when(); }
+    function has(el, id) { return (' ' + (el.getAttribute(attr) || '') + ' ').indexOf(' ' + id + ' ') >= 0; }
+    P.id = function () { return cur; }; P.ids = function () { return tabs.filter(usable).map(function (t) { return t.id; }); }; P.idOf = function (el) { return (el.getAttribute(attr) || '').split(/\s+/); };
+    P.refresh = function () {
+      tabs.forEach(function (t) { var ok = usable(t); t.el.setAttribute('aria-disabled', ok ? 'false' : 'true'); t.el.title = ok ? t.tip : t.why || ''; var on = t.id === cur; t.el.setAttribute('aria-selected', on ? 'true' : 'false'); t.el.setAttribute('tabindex', on ? '0' : '-1'); if (on && panel) panel.setAttribute('aria-labelledby', t.el.id); });
+      [].forEach.call(root.querySelectorAll('[' + attr + ']'), function (el) { mark(el, key, !has(el, cur)); });
+    };
+    P.open = function (id, opt) {
+      var t = tabs.filter(function (x) { return x.id === id && usable(x); })[0] || tabs.filter(usable)[0]; if (!t) return false;
+      var prev = cur, b = $('pgBody'); if (!o.sub && prev && b) at[prev] = b.scrollTop;
+      cur = t.id; P.refresh(); intoSight(list, t.el); if (list.__slide) list.__slide();
+      if (o.remember !== false && !(opt && opt.quiet)) ls('wtspref_tab_' + key, cur);
+      if (prev !== cur) { LAYOUT(); if (!o.sub && prev && b) b.scrollTop = at[cur] || 0; if (o.onOpen) o.onOpen(cur, prev); D.dispatchEvent(new CustomEvent('wts:pane-changed', { detail: { route: route(), key: key, id: cur, prev: prev } })); }
+      return true;
+    };
+    P.mark = function (id, st, why) { tabs.forEach(function (t) { if (t.id !== id || t.mk === (st || '') + (why || '')) return; t.mk = (st || '') + (why || ''); t.mkS = st || null; t.mkW = why || ''; var d = t.el.querySelector('.wts-mk'), h = t.el.querySelector('.wts-vh'); if (d) d.remove(); if (h) h.remove(); if (!st) return; d = mk('span', 'wts-mk is-' + st, { ok: '✓', warn: '⚠', bad: '✗' }[st]); d.setAttribute('aria-hidden', 'true'); t.el.insertBefore(d, t.el.firstChild); h = mk('span', 'wts-vh'); h.textContent = ', ' + (why || { ok: 'done', warn: 'needs a look', bad: 'not right' }[st]); t.el.appendChild(h); }); fit(list); };
+    P.marked = function (id) { var t = tabs.filter(function (x) { return x.id === id; })[0] || {}; return { st: t.mkS || null, why: t.mkW || '' }; };
+    P.badge = function (id, n) { tabs.forEach(function (t) { if (t.id !== id || (t.n || 0) === (n || 0)) return; t.n = n; var d = t.el.querySelector('.wts-n'); if (!n) { if (d) d.remove(); return; } if (!d) { d = mk('span', 'wts-n'); t.el.insertBefore(d, t.el.querySelector('.wts-vh')); } d.textContent = n; }); fit(list); };       // things that need a look; none = no number
+    P.paneOf = function (el) { var e = el.closest('[' + attr + ']'); while (e && !root.contains(e)) e = null; return e ? P.idOf(e)[0] : null; };
+    list.addEventListener('click', function (e) { var b = e.target.closest('.wts-tab'); if (!b || !list.contains(b)) return; if (b.getAttribute('aria-disabled') === 'true') { NOTE({ id: 'why', text: b.title }); return; } P.open(b.getAttribute('data-wts-tab')); });
+    if (G.MutationObserver) { P._mo = new G.MutationObserver(function () { P.refresh(); }); P._mo.observe(root, { childList: true, subtree: true }); }
+    P.destroy = function () { if (P._mo) P._mo.disconnect(); if (SETS.indexOf(P) >= 0) SETS.splice(SETS.indexOf(P), 1); [].forEach.call(root.querySelectorAll('[' + attr + ']'), function (el) { mark(el, key, false); }); if (own) list.remove(); };      // its closed panes open again, its own buttons go: a list with other tabs can take its place
+    TIDY(); SETS.push(P); slide(list);
+    P.open(o.first || (o.remember !== false && ls('wtspref_tab_' + key)) || o.start || tabs[0].id, { quiet: true });      // first = a jump from another place; then the remembered one; then start
+    return P;
+  }
+  PANES.register = function (r) { r.sub = !!r.sub; SETS.push(r); return r; };      // a list with its own switch: {key, root, attr?, id(), idOf(el) → [ids] or null, open(id)}
+  PANES.changed = function (key, id, prev) { LAYOUT(); D.dispatchEvent(new CustomEvent('wts:pane-changed', { detail: { route: route(), key: key, id: id, prev: prev } })); };
+  PANES.reveal = function (el, opt) {                  // opens every tab, sub-tab and fold around el, outermost first; scrolls the page body only
+    opt = opt || {}; var chain = []; for (var e = el; e && e.nodeType === 1; e = e.parentElement) chain.unshift(e);
+    chain.forEach(function (e) {
+      SETS.forEach(function (s) { if (!s.root.contains(e) || (s.attr && !e.hasAttribute(s.attr))) return; var ids = s.idOf(e); if (ids && ids.length && ids.indexOf(s.id()) < 0) s.open(ids[0]); });
+      if (e.classList.contains('wts-fold-p') && e.__fold) e.__fold.open(true);
+    });
+    place(el);
+    if (opt.focus && el.focus) { el.focus({ preventScroll: true }); if (el.select) try { el.select(); } catch (x) {} }
+    if (opt.ring) { el.classList.add('wts-ring'); D.addEventListener('pointerdown', function f() { el.classList.remove('wts-ring'); D.removeEventListener('pointerdown', f, true); }, true); }
+  };
+  // for the search box, ui-check and jumps from outside: the lists on the page now, and one of them opened by its key
+  PANES.list = function () { TIDY(); return SETS.filter(function (s) { return here(s.root); }).map(function (s) { return { key: s.key, id: s.id(), sub: !!s.sub, ids: s.ids ? (typeof s.ids === 'function' ? s.ids() : s.ids) : [] }; }); };
+  PANES.open = function (key, id) { var s = SETS.filter(function (x) { return x.key === key && here(x.root); })[0]; return s ? s.open(id) : false; };
+  function place(el) {                                 // brings el into the free area: between the top that stays in view and the lower edge of the page or the help sheet
+    var b = $('pgBody'), B = b.getBoundingClientRect(), f = fixed(b), sh = D.querySelector('.is-sheet'), top = B.top + (f ? f.offsetHeight : 0), low = sh && sh.getClientRects().length ? sh.getBoundingClientRect().top : B.bottom, r = el.getBoundingClientRect();
+    if (r.top < top + 4 || r.bottom > low - 4) b.scrollTop += r.top - top - Math.max(8, (low - top - r.height) / 3);
+  }
+
+  // ── menus: one open at a time in the whole app ───────────────────────
+  var MENUS = [];
+  function closeMenus(but) { MENUS.forEach(function (m) { if (m !== but) m.close(); }); }
+  function MENU(btn, panel, o) {
+    o = o || {}; var M = { btn: btn, panel: panel };
+    function isOpen() { return o.isOpen ? o.isOpen() : !panel.hidden; }
+    function show(on) { if (o.show) o.show(on); else panel.hidden = !on; btn.setAttribute('aria-expanded', on ? 'true' : 'false'); }
+    btn.setAttribute('aria-haspopup', o.group ? 'dialog' : 'menu'); btn.setAttribute('aria-expanded', 'false'); if (!o.show) panel.hidden = true; if (!o.group) panel.setAttribute('role', 'menu'); btn.parentNode.__menu = M; M.isOpen = isOpen; M.rows = o.rows;
+    function items() { return [].filter.call(panel.querySelectorAll('button:not(:disabled),select,input,a[href]'), function (x) { return x.getClientRects().length; }); }
+    M.close = function () { if (!isOpen()) return; var inside = panel.contains(D.activeElement); show(false); if (inside) btn.focus({ preventScroll: true }); if (o.onClose) o.onClose(); };
+    M.open = function (kb) { closeMenus(M); if (o.rows || btn.classList.contains('wts-more')) ROWS(panel, moreRows(btn).concat(o.rows ? o.rows() : []), M); show(true); if (o.onOpen) o.onOpen(); if (kb) { var f = items()[0]; if (f) f.focus(); } };
+    btn.addEventListener('click', function (e) { e.stopPropagation(); if (isOpen()) M.close(); else M.open(e.detail === 0); });
+    btn.addEventListener('keydown', function (e) { if (e.key === 'ArrowDown' && !isOpen()) { e.preventDefault(); M.open(true); } });
+    panel.addEventListener('keydown', function (e) {
+      if (e.key === 'Escape') { e.preventDefault(); e.stopPropagation(); M.close(); btn.focus(); return; }
+      if (e.key === 'Tab') { if (!o.group) { M.close(); return; } var a = items(), k0 = a.indexOf(D.activeElement); if (k0 === (e.shiftKey ? 0 : a.length - 1)) M.close(); return; }      // out of the panel: it closes, the focus goes on from the button
+      if (!/^Arrow(Up|Down)$|^Home$|^End$/.test(e.key) || /^(SELECT|INPUT)$/.test(e.target.tagName)) return;
+      var it = items(), k = it.indexOf(D.activeElement); e.preventDefault();
+      var n = e.key === 'Home' ? 0 : e.key === 'End' ? it.length - 1 : (k + (e.key === 'ArrowDown' ? 1 : -1) + it.length) % it.length; if (it[n]) it[n].focus();
+    });
+    MENUS.push(M); return M;
+  }
+  function ROWS(panel, rows, M) {
+    panel.textContent = '';
+    rows.forEach(function (r) {
+      if (!r) return; if (r.sep) { if (panel.lastChild && panel.lastChild.tagName !== 'HR') panel.appendChild(mk('hr', 'wts-sep')); return; } if (r.head) { var h = mk('div', 'wts-h'); h.textContent = r.head; panel.appendChild(h); return; }
+      var b = mk('button', 'wts-row', '<span></span><small></small>'); b.type = 'button'; b.setAttribute('role', r.checked == null ? 'menuitem' : 'menuitemcheckbox'); if (r.checked != null) b.setAttribute('aria-checked', r.checked ? 'true' : 'false');
+      if (r.id) b.setAttribute('data-act', r.id); if (r.view) b.setAttribute('data-rp-nosnap', ''); b.firstChild.textContent = (r.checked ? '✓ ' : '') + r.label; b.lastChild.textContent = r.why || r.hint || ''; if (r.title) b.title = r.title; if (r.why) b.setAttribute('aria-disabled', 'true');      // greyed, but the arrows reach it and the reason stands in the row
+      b.addEventListener('click', function (e) { if (r.why) { e.stopPropagation(); return; } if (!r.stay) { M.close(); if (r.run) r.run(b); return; } var n = [].indexOf.call(panel.children, b); if (r.run) r.run(b); M.open(false); if (panel.children[n] && panel.children[n].focus) panel.children[n].focus(); }); panel.appendChild(b);
+    });
+  }
+
+  // ── switch: choose one of two to five ────────────────────────────────
+  function SEG(host, o) {
+    o = Object.assign({}, o);                              // {label, items:[{id, label, title, why}], value, onPick, small, short: true = in a narrow bar the same choice is a ▾ list}
+    var s = mk('span', 'wts-seg' + (o.small ? ' wts-seg--in' : '')), S = { el: s }; s.setAttribute('role', 'radiogroup'); s.setAttribute('aria-label', o.label); s.setAttribute('data-rp-nosnap', '');
+    o.items.forEach(function (x) { var b = mk('button'); b.type = 'button'; b.setAttribute('role', 'radio'); b.setAttribute('data-v', x.id); b.textContent = x.label; if (x.why || x.title) b.title = x.why || x.title; if (x.why) b.setAttribute('aria-disabled', 'true'); s.appendChild(b); });
+    S.value = function () { return o.value; }; S.items = o.items; S.label = o.label;
+    S.set = function (id) { o.value = id; [].forEach.call(s.children, function (b) { var on = b.getAttribute('data-v') === String(id); b.setAttribute('aria-checked', on ? 'true' : 'false'); b.tabIndex = on ? 0 : -1; }); };
+    S.pick = function (id) { var x = o.items.filter(function (i) { return i.id === id; })[0]; if (!x || x.why || id === o.value) return; S.set(id); if (o.onPick) o.onPick(id); };
+    s.addEventListener('click', function (e) { var b = e.target.closest('button'); if (b) S.pick(b.getAttribute('data-v')); });
+    s.addEventListener('keydown', function (e) { var d = /^Arrow(Right|Down)$/.test(e.key) ? 1 : /^Arrow(Left|Up)$/.test(e.key) ? -1 : 0; if (!d) return; e.preventDefault(); e.stopPropagation(); var k = [].slice.call(s.children), i = k.indexOf(D.activeElement); for (var n = 1; n <= k.length; n++) { var q = k[(i + d * n + k.length * 2) % k.length]; if (q.getAttribute('aria-disabled') !== 'true') { S.pick(q.getAttribute('data-v')); q.focus(); break; } } });
+    s.__seg = S; var h = s;
+    if (o.short) { h = mk('span', 'wts-seg-h'); h.__seg = S; var m = mk('span', 'wts-m', '<button type="button" class="wts-b"></button><div class="wts-p wts-p--l"></div>'), set0 = S.set; h.appendChild(s); h.appendChild(m); S.el = h;
+      MENU(m.firstChild, m.lastChild, { rows: function () { return o.items.map(function (x) { return { label: x.label, checked: x.id === o.value, why: x.why, view: true, run: function () { S.pick(x.id); } }; }); } });
+      S.set = function (id) { set0(id); var x = o.items.filter(function (i) { return i.id === id; })[0]; m.firstChild.textContent = (x ? x.label : '') + ' ▾'; m.firstChild.setAttribute('aria-label', o.label + ', ' + (x ? x.label : '')); }; }
+    host.appendChild(h); S.set(o.value); return S;
+  }
+
+  // ── bar. Tried in this order: (1) one line; (2) short forms: a switch with short:true becomes a list, a button with data-brief shows its short text;
+  //    (3) rare tools (data-more="rare": Take from, Send to) go into More ▾; (4) the tab list gets its own line and everything is back;
+  //    (5) short forms again, then tools marked data-more go into More ▾, last one first. In a window up to 520 px high never two lines. The main button and ESD never go. ──
+  function moreRows(btn) {
+    var bar = btn.classList.contains('wts-more') && btn.closest('.wts-bar,.wts-row2'), out = []; if (!bar) return out;
+    [].forEach.call(bar.querySelectorAll('.is-in-more'), function (t) {
+      if (t.__seg) { out.push({ head: t.__seg.label }); t.__seg.items.forEach(function (x) { out.push({ label: x.label, checked: x.id === t.__seg.value(), why: x.why, view: true, run: function () { t.__seg.pick(x.id); } }); }); return; }
+      var q = t.__menu && t.__menu.rows ? t.__menu.rows() : null; if (q && q.length <= 8) { out.push({ head: t.querySelector('.wts-b').textContent.replace(/\s*▾\s*$/, '') }); out = out.concat(q); return; }      // a short menu stands in More with its heading: no menu inside a menu
+      var b = t.matches('button') ? t : t.querySelector('.wts-b'), l = (b.getAttribute('aria-label') || b.textContent).replace(/\s*▾\s*$/, '').trim(); out.push({ label: l, hint: t.__menu ? '▸' : '', why: b.getAttribute('aria-disabled') === 'true' ? b.title : null, run: function () { if (t.__menu) t.__menu.open(true); else b.click(); } });
+    });
+    if (out.length) out.push({ sep: true }); return out;
+  }
+  //    The row over a view (.wts-row2) does the same with its tools: short forms, then data-more into its Options ▾ (a button.wts-more, when the row has one). Its small tabs have their own line, in a low window they share it.
+  function BAR(bar) {
+    if (!bar || !bar.clientWidth || !real(bar)) return; var sub = bar.classList.contains('wts-row2'), kh = MAIN().getAttribute('data-h'), low = sub ? kh !== 'ok' : kh === 'min', auto = bar.querySelector('.wts-more');
+    if (!auto && !sub) { var w = mk('span', 'wts-m wts-more--auto', '<button type="button" class="wts-b wts-more">More ▾</button><div class="wts-p"></div>'), last = bar.querySelector('.wts-b--main:not([data-in]),.wts-b--stop,[data-end]'); while (last && last.parentNode !== bar) last = last.parentNode; bar.insertBefore(w, last || null); MENU(w.firstChild, w.lastChild, {}); }
+    var first = bar.firstElementChild, T = first && first.classList.contains('wts-tabs') ? first : null, W = bar.clientWidth, sw = [].slice.call(bar.querySelectorAll('.wts-seg-h,[data-brief]')).reverse();
+    function brief(e, on) { if (e.__seg) e.classList.toggle('is-short', on); else { if (!e.__long) e.__long = e.getAttribute('data-long') || e.textContent; var t = on ? e.getAttribute('data-brief') : e.getAttribute('data-long') || e.__long; if (e.textContent !== t) e.textContent = t; } }
+    function wide(e) { return e.classList.contains('wts-tabs') ? [].reduce.call(e.children, function (a, c) { return a + (c.classList.contains('wts-tabs-n') ? 0 : c.offsetWidth); }, 2) : e.offsetWidth; }
+    function kids(e) { return [].reduce.call(e.children, function (a, c) { return a.concat(cs(c).display === 'contents' ? kids(c) : c); }, []); }      // a box that only groups (display:contents) counts as its content
+    function need(skip) { return kids(bar).reduce(function (a, e) { return e === skip || e.classList.contains('is-in-more') || cs(e).display === 'none' ? a : a + 6 + (e.classList.contains('wts-sp') || e.classList.contains('is-soft') ? 0 : wide(e)); }, -6); }
+    function reset() { bar.classList.remove('is-two', 'has-more'); sw.forEach(function (e) { brief(e, false); }); [].forEach.call(bar.querySelectorAll('.is-in-more'), function (e) { e.classList.remove('is-in-more'); }); }
+    function shorter(skip, floor) { sw.forEach(function (e) { if (need(skip) + floor > W) brief(e, true); }); }
+    function away(sel, skip, floor) { var m = [].slice.call(bar.querySelectorAll(sel)).reverse(); while (m.length && need(skip) + floor > W) { bar.classList.add('has-more'); m.shift().classList.add('is-in-more'); } }
+    reset(); if (!sub) { shorter(null, 0); if (need() > W) away('[data-more=rare]', null, 0); }
+    if (sub || need() > W) { reset(); if (T && !low && !sub) bar.classList.add('is-two'); var floor = low && T ? 150 : 0; shorter(T, floor); if (auto || !sub) away('[data-more]', T, floor); }      // low window: the tab list keeps at least 150 px and slides
+    if (T && T.__slide) { var on = T.querySelector('[aria-selected=true]'); if (on) intoSight(T, on); T.__slide(); }
+  }
+
+  function fit(e) { var r = e.closest('.wts-bar,.wts-row2'); if (r) BAR(r); else if (e.__slide) e.__slide(); }
+  // The text of a button that changes (Analyse / Cancel, Solve / Solve for 700 STB/d, Upsets 1): always through this call. The bar keeps the long text of a button with a short form and would write an old one back.
+  function TEXT(b, long, brief) {
+    if (brief) { b.setAttribute('data-brief', brief); b.setAttribute('data-long', long); b.setAttribute('aria-label', long.replace(/\s*▾\s*$/, '')); b.title = long; } else if (b.hasAttribute('data-brief')) { ['data-brief', 'data-long', 'aria-label', 'title'].forEach(function (a) { b.removeAttribute(a); }); b.__long = null; }
+    if (b.textContent !== long) b.textContent = long; fit(b);
+  }
+
+  // ── folds ────────────────────────────────────────────────────────────
+  function valueText(id) { var e = $(id); if (!e) return ''; if (e.tagName === 'SELECT') return (e.options[e.selectedIndex] || {}).text || ''; if (e.type === 'checkbox') return e.checked ? 'on' : 'off'; var u = e.parentNode.querySelector('.wts-u,.wts-u0'), l = e.closest('.fg-item'); l = l && l.querySelector('label'); var m = l && /\(([^()]*(?:\([^()]*\))?[^()]*)\)\s*$/.exec(l.textContent); var x = shown(e); return x === '' ? '' : num(x) + ' ' + (u ? u.textContent : m ? m[1] : ''); }
+  var FOLDS = [];
+  function FOLD(sec, o) {
+    o = o || {}; var b = sec.querySelector('.wts-fold-b'), p = sec.querySelector('.wts-fold-p'), v = b.querySelector('.wts-fold-v'), key = o.key && 'wtspref_fold_' + o.key, F = {};
+    function sum() { if (v) v.textContent = o.sum ? o.sum() : (o.ids || []).map(valueText).filter(Boolean).join(' · '); }
+    F.open = function (on, quiet) { mark(p, 'fold', !on); b.setAttribute('aria-expanded', on ? 'true' : 'false'); if (key && !quiet) ls(key, on ? '1' : '0'); if (!quiet && o.onOpen) o.onOpen(on); };
+    F.isOpen = function () { return b.getAttribute('aria-expanded') === 'true'; }; F.sum = sum; p.__fold = F;
+    b.addEventListener('click', function () { F.open(!F.isOpen()); }); p.addEventListener('change', sum); FOLDS.push({ el: sec, sum: sum });
+    sum(); F.open(key ? ls(key) === '1' : !!o.open, true); return F;
+  }
+
+  // ── strip ────────────────────────────────────────────────────────────
+  // simple: a finished entry (Enter, Tab, leaving, ↑ ↓, a list) gives the page exactly one 'change'.
+  // together: a finished entry only waits; Enter in any cell or the button sends all waiting cells in one go to onSet([{key, el, from, to, auto}]); no 'change' reaches the page.
+  var STRIPS = [];
+  function STRIP(el, o) {
+    o = o || {}; var S = { el: el, together: !!o.together, all: false, was: [] }, keys = o.keys || [], open = null, wait = [], busy = false;           // open = the entry under the cursor, wait = [{el, v, memo}] with the value that is set
+    function cellOf(t) { return t.closest('.fg-item'); }
+    function k(t) { return t.id || t.getAttribute('data-k'); }
+    function top(c) { return c.parentNode.classList.contains('wts-cell') ? c.parentNode : c; }
+    function grab(t) { return { el: t, v: shown(t), memo: memo(t) }; }
+    function waiting(t) { return wait.filter(function (w) { return w.el === t; })[0] || null; }
+    function base(t) { return waiting(t) || (open && open.el === t ? open : null); }
+    var btn = mk('button', 'wts-strip-all'); btn.type = 'button'; btn.setAttribute('data-rp-nosnap', ''); el.appendChild(btn);
+    [].forEach.call(el.querySelectorAll('.fg-item'), function (c) { var i = inp(c); if (i && keys.indexOf(k(i)) >= 0) top(c).classList.add('is-key'); if (i && i.tagName === 'SELECT' && !c.querySelector('.wts-u,.wts-u0')) c.classList.add('is-list'); });
+    S.layout = function () {
+      var m = MAIN(), short = keys.length && (m.getAttribute('data-w') === 's' || m.getAttribute('data-h') === 'min'); el.classList.toggle('is-short', !!short); el.classList.toggle('is-all', S.all); var n = 0;
+      [].forEach.call(el.children, function (c) { if (c === btn || c.classList.contains('card-title') || c.classList.contains('is-open')) return; if (!c.hidden) n++; mark(c, 'strip', short && !S.all && !c.classList.contains('is-key')); });
+      var per = Math.max(3, Math.floor((el.clientWidth || 1000) / 99)), rows = Math.ceil(n / per); el.style.setProperty('--wts-cols', Math.ceil(n / rows));
+      btn.textContent = S.all ? 'Fewer values ▴' : 'All ' + n + ' values ▾'; btn.setAttribute('aria-expanded', S.all ? 'true' : 'false');
+      el.classList.remove('is-tight'); if ([].some.call(el.querySelectorAll('.fg-item'), function (c) { var l = c.querySelector('label'); return c.offsetWidth && l && l.scrollWidth > l.clientWidth + 1; })) el.classList.add('is-tight');       // no room for the ▾ behind the unit
+    };
+    btn.addEventListener('click', function () { S.all = !S.all; LAYOUT(); });
+    // a cell with several fields: S.pick(cell, id) says which one stands in the closed cell; S.cell(cell, on) opens or closes the box. All fields stay the page's own inputs.
+    S.pick = function (w, id) { w.__pick = id; [].forEach.call(w.querySelectorAll('.fg-item'), function (c) { mark(c, 'cell', !w.__ph && k(inp(c)) !== id); }); };
+    S.cell = function (w, on) {
+      if (!!on === !!w.__ph) return; if (on) { [].forEach.call(el.querySelectorAll('.wts-cell.is-open'), function (x) { S.cell(x, false); }); closeMenus(); w.__ph = mk('div', 'wts-cell-ph'); el.insertBefore(w.__ph, w); w.style.setProperty('--wts-x', Math.max(0, Math.min(w.__ph.offsetLeft, el.clientWidth - 340)) + 'px'); } else { w.__ph.remove(); w.__ph = null; }
+      w.classList.toggle('is-open', !!on); el.classList.toggle('is-open', !!on); S.pick(w, w.__pick); if (on) { var i = inp(w); i.focus({ preventScroll: true }); if (i.select) i.select(); }
+    };
+    el.addEventListener('click', function (e) { var u = e.target.closest('.wts-cell .wts-u'); if (u) { e.stopPropagation(); S.cell(u.closest('.wts-cell'), true); } });
+    S.outside = function (t) { [].forEach.call(el.querySelectorAll('.wts-cell.is-open'), function (w) { if (!w.contains(t)) S.cell(w, false); }); };
+    var box = null; if (o.together) { box = mk('div', 'wts-setbox rp-skip', '<div hidden role="status"><span></span><button type="button" class="wts-b wts-b--main">Set</button></div>'); el.after(box); box.querySelector('button').addEventListener('click', function () { send(); }); }
+    function look(t, st, say) {                        // st: '' | 'pending' | 'set'
+      var c = cellOf(t); if (!c) return; c.classList.toggle('is-pending', st === 'pending'); c.classList.toggle('is-set', st === 'set'); c.classList.remove('is-narrow'); if (st === 'set') { var l = c.querySelector('label'); if (l && l.scrollWidth > l.clientWidth + 1) c.classList.add('is-narrow'); } if (say) c.setAttribute('data-say', say); else c.removeAttribute('data-say');
+    }
+    function count() { if (!box) return; var n = wait.filter(function (w) { return !w.auto; }).length || wait.length, d = box.firstChild; d.hidden = !n; if (n) { d.firstChild.textContent = 'Enter sets ' + (n === 1 ? 'it' : 'them'); d.lastChild.textContent = n === 1 ? 'Set 1 value' : 'Set ' + n + ' values'; } }
+    function paint(t) {                                // after each key
+      var b = base(t), diff = b && shown(t) !== b.v; if (o.together) { if (diff && !waiting(t)) wait.push(b); if (diff) waiting(t).auto = false; else if (waiting(t)) wait.splice(wait.indexOf(waiting(t)), 1); count(); }
+      look(t, diff ? 'pending' : '', diff && !o.together ? room4(t) : null);
+    }
+    function room4(t) { var c = cellOf(t), l = c.querySelector('label'); return c.clientWidth - l.scrollWidth > 88 ? 'Enter sets it' : 'Enter ↵'; }
+    function find(key) { return [].filter.call(el.querySelectorAll('input,select'), function (i) { return k(i) === key; })[0] || null; }
+    function unit(c) { var U = G.WTS_units, t = c.getAttribute('data-wts-unit-cat'); return t && U && U.getSystem() === 'metric' ? function (x, back) { return U.convertCategory(x, t, back ? 'imperial' : 'metric', back ? 'metric' : 'imperial'); } : function (x) { return x; }; }
+    S.num = function (key) { var c = find(key), x = c ? parseFloat(shown(c)) : NaN; return isFinite(x) ? unit(c)(x) : NaN; };                             // the number in Field units, as derive needs it
+    S.set = function (key, x, say) { var c = find(key); if (!c || !isFinite(x)) return; var y = unit(c)(x, true), dp = +c.getAttribute('data-dp'), text = String(+(c.hasAttribute('data-dp') ? y.toFixed(dp) : y.toPrecision(4))); if (shown(c) === text) return; if (!waiting(c)) { var g0 = grab(c); g0.auto = true; wait.push(g0); } put(c, text); var w = waiting(c); if (w.v === text) { wait.splice(wait.indexOf(w), 1); look(c, ''); } else { w.say = say; look(c, 'pending', say); } count(); };      // the page moves another cell (GOR, water cut): it waits too
+    S.value = function (key) { var c = find(key); return c ? shown(c) : null; };
+    S.clear = function (t) { look(t, ''); };
+    S.waiting = function () { return wait.map(function (w) { return k(w.el); }); };
+    S.committed = function (t) { var b = base(t); return b && shown(t) !== b.v ? { v: b.v, memo: b.memo } : null; };
+    function finish(t) { t.blur(); if (open && open.el === t && shown(t) !== open.v) fire(t, 'change'); }                                              // leaving a field sends its 'change'; where it does not (a value the entry box wrote, the test harness) the strip sends it
+    S.settle = function () { if (!o.together && open && here(open.el) && shown(open.el) !== open.v) finish(open.el); };      // an open entry of a simple strip counts; waiting cells of a running model never set themselves
+    S.back = function () { var n = wait.map(function (w) { return (cellOf(w.el).querySelector('label').getAttribute('data-short') || '') + ' ' + num(shown(w.el)); }); var l = wait; wait = []; l.forEach(function (w) { giveBack(w.el, w); look(w.el, ''); }); open = null; count(); return n; };
+    function send() {
+      if (!wait.length) return; S.was = wait.map(function (w) { return { el: w.el, v: w.v, memo: w.memo }; }); var l = wait.map(function (w) { return { key: k(w.el), el: w.el, from: w.v, to: shown(w.el), auto: !!w.auto }; }), els = wait.map(function (w) { return w.el; }), says = wait.map(function (w) { return w.auto && w.say || null; }); wait = []; open = null; count();
+      var f = typeof o.after === 'function' ? o.after() : null; busy = true; if (f && f.focus) f.focus({ preventScroll: true }); busy = false;      // the focus goes first: leaving a typed field fires its own 'change', which must not count again
+      els.forEach(function (t, n) { look(t, 'set', says[n]); fire(t, 'input'); });                                                              // the autosave hears these; the page does not
+      [].forEach.call(el.querySelectorAll('.wts-cell.is-open'), function (w) { S.cell(w, false); }); if (o.onSet) o.onSet(l);
+    }
+    S.send = send;
+    el.addEventListener('focusin', function (e) { if (e.target.matches('input,select') && !waiting(e.target)) open = grab(e.target); });
+    // An unfinished entry goes no further than this: autosave and units layer have heard it (they listen further up), the page has not. The autosave asks WTS_ui.committed(el) and keeps the value that is set.
+    el.addEventListener('input', function (e) { if (e.target.matches('input,select')) { if (!mine) { [].forEach.call(el.querySelectorAll('.is-set'), function (c) { c.classList.remove('is-set'); c.removeAttribute('data-say'); }); paint(e.target); } } e.stopPropagation(); }, true);
+    el.addEventListener('change', function (e) {
+      var t = e.target; if (!t.matches('input,select')) return;
+      if (o.together) { e.stopPropagation(); if (!busy && !mine) { paint(t); if (o.derive) o.derive(k(t), S); } return; }
+      open = grab(t); look(t, 'set');
+    }, true);
+    function step(t, up) {                              // data-inc is in Field units; in Metric the nearest step of 1, 2 or 5
+      var U = G.WTS_units, c = t.getAttribute('data-wts-unit-cat'), st = parseFloat(t.getAttribute('data-inc')) || 1, lo = parseFloat(t.min), cv = function (x) { return U.convertCategory(x, c, 'imperial', 'metric'); };
+      if (c && U && U.getSystem() === 'metric') { var d = Math.abs(cv(st) - cv(0)), p = Math.pow(10, Math.floor(Math.log(d) / Math.LN10 + 1e-9)); if (d > 0) st = [1, 2, 5, 10].map(function (m) { return m * p; }).sort(function (x, y) { return Math.abs(Math.log(x / d)) - Math.abs(Math.log(y / d)); })[0]; if (isFinite(lo)) lo = cv(lo); }
+      var v = (parseFloat(shown(t)) || 0) + (up ? st : -st); if (isFinite(lo) && v < lo) v = lo;
+      put(t, String(+v.toFixed(6))); if (o.together) { paint(t); if (o.derive) o.derive(k(t), S); } else { fire(t, 'input'); fire(t, 'change'); }
+    }
+    el.addEventListener('keydown', function (e) {
+      var t = e.target; if (!t.matches('input,select')) return;
+      if (e.key === 'Escape') { var b = base(t), w0 = t.closest('.wts-cell.is-open'); if (w0 && !(b && shown(t) !== b.v)) { e.preventDefault(); e.stopPropagation(); S.cell(w0, false); var u0 = w0.querySelector('.wts-u'); if (u0) u0.focus(); return; } if (b && shown(t) !== b.v) { e.preventDefault(); e.stopPropagation(); if (waiting(t)) wait.splice(wait.indexOf(waiting(t)), 1); giveBack(t, b); open = grab(t); look(t, ''); count(); if (t.select) t.select(); } }
+      else if (e.key === 'Enter') { e.preventDefault(); if (o.together) { if (wait.length) { if (o.derive && base(t) && shown(t) !== base(t).v) o.derive(k(t), S); send(); } else { var f = typeof o.after === 'function' ? o.after() : null; if (f && f.focus) f.focus({ preventScroll: true }); } return; }
+        var id = t.id; finish(t); if (mq('(pointer:coarse)')) return; var n = t.isConnected ? t : $(id); if (n) { n.focus({ preventScroll: true }); if (n.select) n.select(); } }      // leaving the field gives exactly one 'change'; on touch the keyboard closes
+      else if ((e.key === 'ArrowUp' || e.key === 'ArrowDown') && t.tagName === 'INPUT' && t.getAttribute('data-inc')) { e.preventDefault(); step(t, e.key === 'ArrowUp'); }
+    });
+    TIDY(); STRIPS.push(S); S.layout(); return S;
+  }
+  function committed(el) { for (var i = 0; i < STRIPS.length; i++) { var c = STRIPS[i].el.contains(el) && STRIPS[i].committed(el); if (c) return c; } return null; }
+  function settle(leave) { var left = []; STRIPS.forEach(function (s) { if (!here(s.el)) return; s.settle(); if (leave && s.together && s.waiting().length) left = left.concat(s.back()); }); return left.length ? 'Not set: ' + left.join(', ') : null; }      // the caller shows the sentence with done() when the new page or unit stands (a page change clears an older message)
+
+  // ── answers ──────────────────────────────────────────────────────────
+  function ANSWERS(host, list, onPick) {                // list: [{label, value, st:'ok'|'warn'|'bad'|null, open, title, old}]
+    while (host.children.length > list.length) host.lastChild.remove();
+    list.forEach(function (a, i) { var b = host.children[i]; if (!b) { b = mk('button', 'wts-a', '<span></span><b></b>'); b.type = 'button'; b.addEventListener('click', function () { if (onPick && b.__open) onPick(b.__open); }); host.appendChild(b); }
+      b.__open = a.open; b.className = 'wts-a' + (a.st ? ' is-' + a.st : '') + (a.old ? ' is-old' : ''); if (b.firstChild.textContent !== a.label) b.firstChild.textContent = a.label; if (b.lastChild.textContent !== a.value) b.lastChild.textContent = a.value; b.title = a.title || ''; b.setAttribute('aria-label', a.label + ' ' + a.value + (a.st === 'warn' ? ', needs a look' : a.st === 'bad' ? ', not right' : '') + (a.old ? ', old: inputs changed' : '')); });
+    var was = host.__h; host.__h = host.offsetHeight; if (host.__h !== was) { LAYOUT(); if (was !== undefined) REFIT(); }      // the row came, went or got another line: free height again, and what stands on the page already is drawn again
+  }
+  // ── old results: chip in the header, faded result with a chip in its title, run button orange ──
+  var OLD = null;                                      // {route, why}: what a module said about the open page; the one writer of the chip (chip() in the host page) asks staleWhy()
+  function STALE(on, o) {                               // {why, boxes:[result boxes], answers: element, run: button}
+    o = o || {}; OLD = on ? { route: route(), why: String(o.why || '') } : null;
+    each(o.boxes, function (b) { if (!b) return; b.classList.toggle('wts-old', !!on); var t = b.querySelector('.rbox-title,.card-title'), x = b.querySelector('.wts-oldchip'); if (on && t && !x) { x = mk('span', 'wts-oldchip rp-skip', 'Inputs changed'); t.appendChild(x); } else if (!on && x) x.remove(); });
+    if (o.answers) each(o.answers.children, function (a) { a.classList.toggle('is-old', !!on); }); if (o.run) o.run.classList.toggle('wts-b--main', !!on);
+    if (G.WTS_shell && typeof G.WTS_shell.chip === 'function') G.WTS_shell.chip();
+  }
+  function staleWhy() { return OLD && OLD.route === route() ? OLD.why : null; }
+
+  // ── messages ─────────────────────────────────────────────────────────
+  function SAY(text) { if (!HAS || !D.body) return; var e = $('wts_say'); if (!e) { e = mk('div', 'wts-vh'); e.id = 'wts_say'; e.setAttribute('role', 'status'); D.body.appendChild(e); } e.textContent = ''; e.textContent = text; }
+  function DONE(text, o) {                              // done, can be undone: in the status line of the module, else a layer at the lower left of the working area; never moves the page
+    o = o || {}; if (!HAS) return; var old = D.querySelector('.wts-msg'); if (old && old.remove) old.remove(); if (!text) return; SAY(text);
+    var line = D.querySelector('#pgBody .wts-status:not(.wts-pane-off)'), m = mk('div', 'wts-msg rp-skip', '<span></span>'); m.firstChild.textContent = text; m.firstChild.title = text; m.setAttribute('data-rp-nosnap', '');
+    function b(t, f, l) { var x = mk('button', '', t); x.type = 'button'; if (l) x.setAttribute('aria-label', l); x.addEventListener('click', function () { m.remove(); if (f) f(); }); m.appendChild(x); }
+    if (o.undo) b('Undo', o.undo); b('×', null, 'Close'); if (line && line.getClientRects().length) line.appendChild(m); else { m.classList.add('wts-layer'); (D.querySelector('.main') || D.body).appendChild(m); }
+  }
+  // render() calls it before the new page draws: message and notes of the old page go, so what the new page writes while it draws stays. Not at 'h2oil:pagechange': that comes after the drawing.
+  function CLEAR() { DONE(null); OLD = null; LASTF = null; HEADER.quiet(); if (NOTES.some(function (n) { return !n.keep; })) { NOTES = NOTES.filter(function (n) { return n.keep; }); NOTE({ id: '', gone: true }); } }
+  var NOTES = [];
+  function NOTE(n, gone) {                              // needs a decision or blocks the result: one line under the header (34 px), one at a time
+    if (typeof n === 'string') n = { id: n, gone: true }; NOTES = NOTES.filter(function (x) { return x.id !== n.id; }); if (!n.gone && gone !== null) { if (n.first) NOTES.unshift(n); else NOTES.push(n); }
+    var h = $('pgNote'); if (!h) { var b = $('pgBody'); if (!b || !b.parentNode) return; h = mk('div', 'pg-note rp-skip'); h.id = 'pgNote'; b.parentNode.insertBefore(h, b); } h.textContent = ''; var x = NOTES[0]; if (x && x.el) { h.setAttribute('role', 'status'); x.el.removeAttribute('style'); x.el.className = 'pg-note-in'; var s0 = x.el.querySelector('span'); if (s0) s0.title = s0.textContent; h.appendChild(x.el); } else if (x) { h.setAttribute('role', x.bad ? 'alert' : 'status'); var t = mk('span', 'pg-note-t'); t.textContent = x.text; t.title = x.text; h.appendChild(t); (x.actions || []).forEach(function (a) { var q = mk('button', 'wts-b'); q.type = 'button'; q.textContent = a.label; q.addEventListener('click', a.run); h.appendChild(q); }); var c = mk('button', 'wts-b wts-b--ic', '×'); c.type = 'button'; c.setAttribute('aria-label', 'Close'); c.addEventListener('click', function () { NOTE(x.id); }); h.appendChild(c); } REFIT();
+  }
+
+  NOTE.has = function (id) { return NOTES.some(function (x) { return x.id === id; }); };      // a waiting note is not on the page: ask the list, not the document
+
+  // ── one function decides everything that hangs on size: width class, height class, bars, strips, what stays in view, free height ──
+  function fixed(b) { b = b || $('pgBody'); var t = b && b.querySelector('.wts-top'); if (!t) return null; return b.classList.contains('wts-loose') ? t.querySelector('.wts-bar') : t; }
+  function typing() { var a = D.activeElement; return !!(a && /^(INPUT|SELECT|TEXTAREA)$/.test(a.tagName) && mq('(pointer:coarse)')); }
+  function LAYOUT() {
+    var m = MAIN(), b = $('pgBody'); if (!m || !b) return;
+    var w = real(m) ? m.clientWidth : 1200, kw = w >= 1160 ? 'xl' : w >= 1000 ? 'l' : w >= 600 ? 'm' : 's', h = G.innerHeight || 900, kh = h <= 520 ? 'min' : h < 700 ? 'low' : 'ok';
+    if (m.getAttribute('data-w') !== kw) { m.setAttribute('data-w', kw); closeMenus(); }
+    if (m.getAttribute('data-h') !== kh && !typing()) m.setAttribute('data-h', kh); TITLE(kw);                  // the screen keyboard makes the window low: not while someone types
+    var t = b.querySelector('.wts-top'); if (!t) { b.classList.remove('wts-loose'); css(b, '--wts-stick', null); css(b, '--wts-room', room() + 'px'); return; }
+    TIDY(); STRIPS.forEach(function (s) { if (here(s.el)) s.layout(); }); BAR(t.querySelector('.wts-bar')); [].forEach.call(b.querySelectorAll('.wts-row2'), BAR);
+    [].forEach.call(b.querySelectorAll('.wts-tabs'), function (l) { if (l.__slide) l.__slide(); });
+    b.classList.remove('wts-loose'); if (kw === 's' || kh === 'min' || t.offsetHeight > .3 * b.clientHeight) b.classList.add('wts-loose');
+    var f = fixed(b); css(b, '--wts-stick', (f ? f.offsetHeight - 10 : 0) + 'px'); css(b, '--wts-room', room() + 'px');
+  }
+  function TITLE(kw) {                                 // where the title does not fit, and on a narrow page, the header shows the short name of the menu row (data-short); the text itself never changes
+    var h = $('pgTitle'); if (!h || !h.classList) return; h.classList.remove('is-short'); if (h.getAttribute('data-short') && (kw === 's' || h.scrollWidth > h.clientWidth + 1)) h.classList.add('is-short');
+  }
+  var PANE = '[data-wts-pane],[data-wts-sub],[data-wts-view]';
+  function over(el, body) {                            // what stands over el: inside its own pane, and what stands over that pane and belongs to no tab (small tabs, a heading, padding), up to the box of the panes
+    var Y = function (e) { return e.getBoundingClientRect().top; }, px = function (e, p) { return Math.max(0, parseFloat(cs(e)[p]) || 0); }, a = el.closest(PANE), b = $('pgBody'), h, x, s, shut = [];
+    if (!a) return body ? Y(el) - Y(body) : Y(el) - Y(b) + b.scrollTop - px(b, 'paddingTop');
+    for (x = a; x && x !== body && x !== b; x = x.parentElement) if (x.classList.contains('wts-pane-off')) { x.classList.remove('wts-pane-off'); shut.push(x); }      // measured as if open: a closed pane has no padding
+    h = Y(el) - Y(a);
+    for (x = a; x && x !== body && x !== b; x = x.parentElement) {
+      for (s = x.previousElementSibling; s; s = s.previousElementSibling) if (!s.matches(PANE) && !s.matches('.wts-top') && s.offsetHeight && s.getBoundingClientRect().bottom <= Y(x) + 1) h += s.offsetHeight + px(s, 'marginBottom');
+      if (x.parentElement !== body && x.parentElement !== b) h += px(x.parentElement, 'paddingTop') + px(x.parentElement, 'borderTopWidth');
+    }
+    shut.forEach(function (e) { e.classList.add('wts-pane-off'); }); return h;
+  }
+  // Free height of a tab, the same whichever tab is open: from the lower edge of the module top to the lower edge of the page. With an element its place inside its own pane is taken off (works in a closed pane too).
+  function room(el, o) {
+    if (el && el.nodeType !== 1) { o = el; el = null; } o = o || {}; var b = $('pgBody'); if (!b) return o.min || 0;
+    var B = b.getBoundingClientRect(), pb = parseFloat(cs(b).paddingBottom) || 0, t = b.querySelector('.wts-top'), body = b.querySelector('.wts-body') || (t && t.nextElementSibling), y0;
+    if (body) { y0 = (body.getBoundingClientRect().top + b.scrollTop) - B.top; } else y0 = parseFloat(cs(b).paddingTop) || 0;
+    var off = o.above || 0; if (el) off += over(el, body);
+    return Math.max(o.min || 0, Math.min(o.max || 1e5, Math.floor(b.clientHeight - y0 - pb - off - (o.below || 0))));
+  }
+  var pend = 0; function REFIT() { if (pend) return; pend = 1; requestAnimationFrame(function () { pend = 0; G.dispatchEvent(new Event('resize')); }); }                    // one 'resize' in the next frame, however often it is called
+
+  // ── what is no longer on the page is forgotten; one listener per event on document for all lists, strips, folds and menus ──
+  function TIDY(all) {                                 // while a page builds itself a part may not be on the page yet: it is forgotten only after it was there once; at a page change (all) everything that is not there
+    function stay(x, e) { if (here(e)) { x.__on = true; return true; } return !all && !x.__on; }
+    SETS = SETS.filter(function (s) { if (stay(s, s.root)) return true; if (s._mo) s._mo.disconnect(); return false; });
+    STRIPS = STRIPS.filter(function (s) { return stay(s, s.el); }); FOLDS = FOLDS.filter(function (f) { return stay(f, f.el); }); MENUS = MENUS.filter(function (m) { return stay(m, m.btn); });
+  }
+
+  // ── a refused entry: the value from before comes back and the reason stands at the field; its tab gets a ✗ until the field is changed again ──
+  var LASTF = null, REFUSED = null;                    // LASTF: the field that has the focus, its value now and the one before the last finished entry
+  function track(e, done) {                            // focusin and 'change' of a field of the page (the entry box is no field of the page)
+    var t = e.target; if (!t || !t.matches || !t.matches('input,select') || !t.closest('#pgBody')) return;
+    if (REFUSED && done && !mine && REFUSED.el === t) { REFUSED.P.mark(REFUSED.id, REFUSED.st, REFUSED.why); REFUSED = null; }
+    if (done && LASTF && LASTF.el === t) { LASTF.prev = LASTF.now; LASTF.now = grab(t); } else if (!done || !LASTF || LASTF.el !== t) LASTF = { el: t, prev: null, now: grab(t) };
+  }
+  function grab(t) { return { v: shown(t), memo: memo(t) }; }
+  function REFUSE(el, text) {
+    if (!el) return; var s = STRIPS.filter(function (x) { return x.el.contains(el); })[0], b = s && s.was.filter(function (w) { return w.el === el; })[0] || (LASTF && LASTF.el === el ? LASTF.prev : null);
+    giveBack(el, b, true); LASTF = { el: el, prev: null, now: grab(el) }; if (s) s.clear(el);
+    if (units()) units().entryNote(el, text); SAY(text);
+    var P = SETS.filter(function (x) { return !x.sub && x.mark && x.marked && x.root.contains(el); })[0], id = P && P.paneOf(el);
+    if (id) { var was = P.marked(id); REFUSED = { el: el, P: P, id: id, st: was.st, why: was.why }; P.mark(id, 'bad', text); }
+  }
+
+  // ── take values of another page ──────────────────────────────────────
+  // WTS_ui.take({title, from, rows:[{id, label, now, next, value}], done, each}): a box in the middle of the window, one tick per row. value = the stored
+  // (Field units) value or the option of a list; null = "not known there", greyed and never written; rows whose two texts are equal are not listed.
+  // Lists and ticks are written first (each sends its 'change', a page may show other fields for it), then all numbers, then the last number sends one
+  // 'input' + 'change': one calculation. A page that stores field by field asks for `each: true`.
+  var TAKEBOX = null;
+  function TAKE(o) {
+    if (!HAS) return null; if (TAKEBOX) TAKEBOX.close(); closeMenus();
+    var rows = (o.rows || []).filter(function (r) { return r && !(r.value != null && String(r.now) === String(r.next)); }), can = function (r) { return r.value != null; }, back = D.activeElement;
+    if (!rows.some(can)) { DONE(rows.length ? 'Nothing to take: the values are not known there' : 'Nothing to take: the values are the same'); return null; }
+    var ov = mk('div', 'wts-take-ov rp-skip'), b = mk('div', 'wts-take'), h = mk('h3', 'wts-take-h'), T = mk('div', 'wts-take-l'), f = mk('div', 'wts-take-f'), go = mk('button', 'wts-b wts-b--main'), no = mk('button', 'wts-b', 'Cancel');
+    ov.setAttribute('data-rp-nosnap', ''); ov.setAttribute('data-no-persist', ''); b.setAttribute('role', 'dialog'); b.setAttribute('aria-modal', 'true'); b.setAttribute('aria-labelledby', 'wts_take_h'); h.id = 'wts_take_h'; h.textContent = o.title || 'Take values'; go.type = no.type = 'button';
+    rows.forEach(function (r) {
+      var l = mk('label', 'wts-take-r' + (can(r) ? '' : ' is-off'), '<input type="checkbox"><span></span><s></s><b></b>'), c = l.children; c[0].checked = can(r); c[0].disabled = !can(r); c[1].textContent = r.label; c[2].textContent = r.now == null || r.now === '' ? '–' : num(String(r.now)); c[3].textContent = can(r) ? num(String(r.next)) : 'not known there'; r.__box = c[0]; T.appendChild(l);
+    });
+    function picked() { return rows.filter(function (r) { return can(r) && r.__box.checked; }); }
+    function count() { var n = picked().length; go.textContent = 'Take ' + n + (n === 1 ? ' value' : ' values'); go.disabled = !n; }
+    function close() { TAKEBOX = null; ov.remove(); if (back && back.focus && here(back)) back.focus({ preventScroll: true }); }
+    T.addEventListener('change', count); no.addEventListener('click', close); go.addEventListener('click', function () { var l = picked(); close(); write(l, o); });
+    ov.addEventListener('pointerdown', function (e) { if (e.target === ov) close(); });
+    b.addEventListener('keydown', function (e) { if (e.key === 'Escape') { e.preventDefault(); e.stopPropagation(); close(); return; } if (e.key !== 'Tab') return; var a = [].filter.call(b.querySelectorAll('input,button'), function (x) { return !x.disabled; }), k = a.indexOf(D.activeElement); if (k === (e.shiftKey ? 0 : a.length - 1)) { e.preventDefault(); a[e.shiftKey ? a.length - 1 : 0].focus(); } });
+    f.appendChild(no); f.appendChild(go); b.appendChild(h); b.appendChild(T); b.appendChild(f); ov.appendChild(b); D.body.appendChild(ov); count(); go.focus({ preventScroll: true }); return (TAKEBOX = { el: ov, close: close });
+  }
+  function send(e, both) { e.dispatchEvent(new Event('input', { bubbles: true })); if (both) e.dispatchEvent(new Event('change', { bubbles: true })); }
+  function setAll(l, one, eachOne) {                   // one(entry) writes a field; lists first, then the numbers with one calculation
+    var isBox = function (e) { return e.type === 'checkbox'; }, first = l.filter(function (x) { return x.e.tagName === 'SELECT' || isBox(x.e); }), rest = l.filter(function (x) { return first.indexOf(x) < 0; });
+    first.forEach(function (x) { x.e = $(x.id) || x.e; one(x); send(x.e, true); }); rest.forEach(function (x) { x.e = $(x.id) || x.e; one(x); if (eachOne) send(x.e, true); }); if (rest.length && !eachOne) send(rest[rest.length - 1].e, true);
+  }
+  function write(rows, o) {
+    var U = G.WTS_units, l = rows.map(function (r) { var e = $(r.id); return e ? { id: r.id, e: e, value: r.value, was: e.type === 'checkbox' ? { on: e.checked } : grab(e) } : null; }).filter(Boolean); if (!l.length) return 0;
+    setAll(l, function (x) { if (x.e.type === 'checkbox') x.e.checked = !!x.value; else if (x.e.tagName === 'SELECT') x.e.value = String(x.value); else if (!(U && U.applyCanonical && U.applyCanonical(x.e, x.value) !== null)) put(x.e, String(x.value)); }, o.each);
+    if (o.done) o.done(l.length);
+    var from = o.from || String(o.title || '').replace(/^From\s+/i, '').replace(/,.*$/, '');
+    DONE(l.length + (l.length === 1 ? ' value' : ' values') + ' taken' + (from ? ' from ' + from : ''), { undo: function () {
+      setAll(l, function (x) { if (x.e.type === 'checkbox') x.e.checked = x.was.on; else if (x.e.tagName === 'SELECT') x.e.value = x.was.v; else giveBack(x.e, x.was); }, o.each); if (o.done) o.done(-l.length);
+    } });
+    return l.length;
+  }
+  var SRC = [];                                        // WTS_takeFrom: what each page can give away
+  var TAKEFROM = {
+    register: function (s) { SRC = SRC.filter(function (x) { return x.id !== s.id; }); SRC.push(s); return s; },
+    menu: function (r) {                               // rows for WTS_ui.menu; a source without a result is greyed and says why
+      return SRC.filter(function (s) { return (s.to || []).indexOf(r) >= 0; }).map(function (s) {
+        var q; try { q = s.ready ? s.ready(r) : { ok: true }; } catch (e) { q = { ok: false, why: 'Not ready' }; } q = q || { ok: false, why: 'Nothing yet' };
+        return { id: s.id, label: s.label, hint: s.hint + (q.when ? ' · ' + q.when : ''), why: q.ok ? null : q.why || 'No result yet', run: function () { if (s.run) s.run(r); else TAKE({ title: 'From ' + s.label, from: s.label, rows: s.rows(r), done: s.done, each: s.each }); } };
+      });
+    }
+  };
+
+  // ── the left menu: shown or hidden (3.3) ─────────────────────────────
+  var SIDE = (function () {
+    var KEY = 'wts_ui_nav_hidden', held = false, lastW = G.innerWidth || 1280;
+    function ready() { return HAS && !!($('navHideBtn') && $('navOpenBtn') && $('sidebar')); }
+    function want() { var s = ls(KEY); return s === null || s === undefined ? (G.innerWidth || 1280) < 1000 || (G.innerHeight || 800) <= 480 : s === '1'; }      // no choice stored: hidden when the window is under 1,000 px wide or at most 480 px high
+    function st() { var c = HAS && D.body.classList; return { off: !!c && c.contains('nav-off'), pop: !!c && c.contains('nav-pop'), held: held }; }
+    function paint() { var s = st(), h = $('navHideBtn'), o = $('navOpenBtn'); h.title = s.off ? 'Keep the menu open' : 'Hide the menu'; h.setAttribute('aria-label', h.title); o.setAttribute('aria-expanded', s.pop ? 'true' : 'false'); }
+    function set(off) { if (!ready()) return; D.body.classList.toggle('nav-off', off); D.body.classList.remove('nav-pop'); paint(); REFIT(); }
+    var M = {
+      hide: function () { if (!ready()) return; ls(KEY, '1'); set(true); }, show: function () { if (!ready()) return; held = false; ls(KEY, '0'); set(false); },
+      hold: function (on) { held = !!on; set(held || want()); },
+      pop: function (on, byKey) { if (!ready() || !st().off) return; D.body.classList.toggle('nav-pop', !!on); paint(); var f = $('sb_search'); if (on && f && (byKey || mq('(pointer:fine)'))) f.focus(); },
+      state: st
+    };
+    M._init = function () {
+      if (!ready() || M._on) return; M._on = true; var h = $('navHideBtn'), o = $('navOpenBtn'), sb = $('sidebar');
+      h.addEventListener('click', function () { if (st().off) M.show(); else { M.hide(); o.focus({ preventScroll: true }); } });
+      o.addEventListener('click', function (e) { e.stopPropagation(); if ((G.innerWidth || 1280) <= 768) { if (G.toggleMobileSidebar) G.toggleMobileSidebar(); return; } M.pop(!st().pop, e.detail === 0); });
+      sb.addEventListener('focusout', function (e) { if (st().pop && e.relatedTarget && !sb.contains(e.relatedTarget)) M.pop(false); });      // Tab leaves the menu that lies over the page: it closes
+      if (want()) D.body.classList.add('nav-off'); paint();
+    };
+    M._turn = function () {                            // the device was turned; never when only the height changes (screen keyboard), never while a field has the focus
+      if (!ready() || G.innerWidth === lastW) return; var a = D.activeElement; if (a && /^(INPUT|SELECT|TEXTAREA)$/.test(a.tagName)) return; lastW = G.innerWidth; var s = ls(KEY); if ((s === null || s === undefined) && !held) { var w = want(); if (w !== st().off) set(w); }
+    };
+    M._page = function () { if (!st().pop) return; M.pop(false); var g = $('pgBody'); if (g) g.focus({ preventScroll: true }); };
+    return M;
+  })();
+
+  // ── the header (3.2): rows of the modules, short title, commands, the mark in Save ──
+  var HEADER = (function () {
+    var ITEMS = {}, H = {}, KEY = 'wtspref_file_state', FS = null, pend = {}, all = true, touched = false, timer = 0;
+    H.items = function (r, o) { ITEMS[r] = o || {}; };                                                   // {file, first, export: function () → rows, only}
+    H.rows = function (r, which) { var f = ITEMS[r] && ITEMS[r][which]; try { return f ? f() || [] : []; } catch (e) { return []; } };
+    H.only = function (r) { return !!(ITEMS[r] && ITEMS[r].only); };
+    H.page = function (r) {                            // called when the page has written its title
+      var h = $('pgTitle'), s = $('pgSub'), m = MAIN(), hub = $('hubTabs'); if (!h || !h.setAttribute || !m) return;
+      var short = typeof __hubLabel === 'function' ? __hubLabel(r) : ''; if (short && short !== r && short.length < h.textContent.length) h.setAttribute('data-short', short); else h.removeAttribute('data-short');
+      h.title = h.textContent + (s && s.textContent ? ' — ' + s.textContent : ''); var on = !!(hub && !hub.classList.contains('hidden')); m.classList.toggle('has-hub', on); if (on) slide(hub);
+      var p = D.querySelector('#exportBtns [data-pdf]'); if (p) { var f = H.rows(r, 'first')[0]; p.title = f && /pdf/i.test(f.label) ? f.label : 'Report as PDF'; }
+      H.saveState();
+    };
+    // every command of the header; the search box lists exactly these (its present ids stay)
+    function press(q) { var b = D.querySelector(q); if (b) b.click(); return !!b; }
+    function file(a) { return function () { return press('[data-wts-project-toolbar] [data-act="' + a + '"]'); }; }
+    function call(n) { return function () { if (typeof G[n] === 'function') return G[n](); }; }
+    function well(a) { return function () { var m = $('wts_well_menu'); if (m && m.hidden !== false) press('#wts_well_menu_btn'); return press('#wts_well_menu [data-mw="' + a + '"]'); }; }
+    function sys(s) { return function () { if (G.WTS_units) G.WTS_units.setSystem(s); }; }
+    H.table = function () {
+      var N = function (r) { if (G.WTS_nav) G.WTS_nav(r); };
+      return [
+        { id: 'save', label: 'Save project', keywords: ['file', 'download'], run: file('save') },
+        { id: 'saveAs', label: 'Save project as…', keywords: ['file', 'download', 'copy'], run: file('saveas') },
+        { id: 'open', label: 'Open project', keywords: ['file', 'load'], run: file('open') },
+        { id: 'new', label: 'New project', keywords: ['file', 'clear', 'start'], run: file('new') },
+        { id: 'pdf', label: 'Report as PDF', keywords: ['export', 'print', 'report'], run: call('exportPagePDF') },
+        { id: 'workbook', label: 'Workbook (.xlsx)', keywords: ['export', 'table', 'xlsx'], run: call('exportPageXLSX') },
+        { id: 'charts', label: 'Charts (.png)', keywords: ['export', 'picture', 'png'], run: call('exportPagePNG') },
+        { id: 'csv', label: 'CSV table (.csv)', keywords: ['export', 'table', 'csv'], run: call('exportPageCSV') },
+        { id: 'json', label: 'JSON data (.json)', keywords: ['export', 'data', 'json'], run: call('exportPageJSON') },
+        { id: 'copy', label: 'Copy results', keywords: ['clipboard', 'export', 'text'], run: call('copyPageResults') },
+        { id: 'quickReport', label: 'Quick Report', keywords: ['report', 'pdf', 'export'], run: function () { return press('#wts_quick_report_host button'); } },
+        { id: 'templates', label: 'Report templates', keywords: ['report', 'template', 'daily', 'final'], run: function () { if (G.WTS_reportTemplates) G.WTS_reportTemplates.openPicker(); } },
+        { id: 'switchWell', label: 'Switch well', keywords: ['well', 'multi-well'], run: function () { N('wells'); } },
+        { id: 'newWell', label: 'New well', keywords: ['well', 'add'], run: well('new') },
+        { id: 'renameWell', label: 'Rename well', keywords: ['well', 'name'], run: well('rename') },
+        { id: 'compareWells', label: 'Compare wells', keywords: ['well', 'comparison'], run: function () { N('wells'); } },
+        { id: 'fieldUnits', label: 'Field units', keywords: ['imperial', 'psi', 'units'], run: sys('imperial') },
+        { id: 'metric', label: 'Metric units', keywords: ['si', 'kpa', 'units'], run: sys('metric') },
+        { id: 'units', label: 'Switch units (Field units / Metric)', keywords: ['metric', 'imperial', 'si', 'units'], run: function () { var U = G.WTS_units; if (U) U.setSystem(U.getSystem() === 'metric' ? 'imperial' : 'metric'); } },
+        { id: 'standard', label: 'Standard conditions of gas', keywords: ['base', '60', '14.696', '15', 'units'], run: function () { var b = $('pgUnitsBtn'), s = $('wts_base_select'); if (b && b.getAttribute('aria-expanded') !== 'true') b.click(); if (s) s.focus(); } },
+        { id: 'decimalComma', label: 'Decimal comma on / off', keywords: ['1,5', 'number format', 'comma'], run: function () { var A = G.WTS_a11y; if (A && A.decimalComma) A.decimalComma(!A.decimalComma()); } },
+        { id: 'menu', label: 'Hide or show the menu', keywords: ['sidebar', 'navigation', 'full width'], run: function () { if (SIDE.state().off) SIDE.show(); else SIDE.hide(); } },
+        { id: 'analyse', label: 'Analyse (PRiSM)', keywords: ['prism', 'interpret', 'build-up', 'pta'], run: function () { N('prism'); if (typeof G.PRiSM_analyse === 'function') { try { G.PRiSM_analyse(); } catch (e) { /* no data yet */ } } } },
+        { id: 'settings', label: 'Settings', keywords: ['preferences', 'storage', 'offline', 'base conditions', 'atmospheric'], run: function () { if (G.WTS_shell && G.WTS_shell.openSettings) G.WTS_shell.openSettings(); else press('#wtsSetBtn'); } },
+        { id: 'helpPage', label: 'Help for this page', keywords: ['guide', 'f1', 'explain'], run: function () { if (G.WTS_help && G.WTS_help.openCurrent) G.WTS_help.openCurrent(); } },
+        { id: 'help', label: 'Help', keywords: ['guide', 'manual'], run: function () { N('help'); } }
+      ];
+    };
+
+    // The mark in Save: equal to the project file or changed since. Contents are compared, not writes: a page that only stores its defaults when it is
+    // opened leaves the file equal. One checksum per key that goes into a project file (the parked wells count as one), without times.
+    var NOT = /^(wts_base_auto|wts_report_snapshots|wts_mw_results)$|_m\d+$/, STAMP = /^(t|ts|at|savedAt|updated|updatedAt|modified|created|captured)$/;
+    function hash(s) { var a = 0xdeadbeef, b = 0x41c6ce57, i, c; for (i = 0; i < s.length; i++) { c = s.charCodeAt(i); a = Math.imul(a ^ c, 2654435761); b = Math.imul(b ^ c, 1597334677); } a = Math.imul(a ^ (a >>> 16), 2246822507) ^ Math.imul(b ^ (b >>> 13), 3266489909); b = Math.imul(b ^ (b >>> 16), 2246822507) ^ Math.imul(a ^ (a >>> 13), 3266489909); return (4294967296 * (2097151 & b) + (a >>> 0)).toString(36); }
+    function plain(s) { if (!/^\s*[{[]/.test(s)) return s; try { return JSON.stringify(JSON.parse(s), function (k, v) { return STAMP.test(k) && ((typeof v === 'number' && v > 1e12) || (typeof v === 'string' && /^\d{4}-\d\d-\d\dT/.test(v))) ? undefined : v; }); } catch (e) { return s; } }
+    function I() { var P = G.WTS_project; return P && P._internals && P._internals.isProjectKey ? P._internals : null; }
+    function name(k) { return I().isWellsKey(k) ? 'wells' : k; }
+    function sum(k) { var i = I(), v = null; try { v = k === 'wells' ? JSON.stringify((i.modules().wells || { read: function () { return null; } }).read()) : i.ls().getItem(k); } catch (e) { v = null; } return v == null || v === 'null' ? '' : hash(plain(String(v))); }
+    function keys() { var i = I(), o = {}; if (!i || !i.ls()) return []; i.lsKeys(i.ls()).forEach(function (k) { if (i.isProjectKey(k) && !NOT.test(k)) o[name(k)] = 1; }); o.wells = 1; return Object.keys(o); }
+    function load() { if (FS) return FS; try { FS = JSON.parse(ls(KEY) || 'null'); } catch (e) { FS = null; } if (!FS || typeof FS !== 'object') FS = { name: '', at: null, last: null, sums: null }; FS.changed = {}; return FS; }
+    function store() { ls(KEY, JSON.stringify({ name: FS.name, at: FS.at, last: FS.last, sums: FS.sums })); }
+    function look() {                                  // the keys that were written since the last look; the first time all of them
+      if (!I()) return; load(); if (timer) { clearTimeout(timer); timer = 0; } var p = pend, full = all; pend = {}; all = false; if (!FS.sums) { if (FS.last) store(); return; }
+      var ks = {}; if (full) keys().concat(Object.keys(FS.sums)).forEach(function (k) { ks[k] = 1; }); Object.keys(p).forEach(function (k) { ks[k] = 1; });
+      Object.keys(ks).forEach(function (k) { var s = sum(k); if (s === (FS.sums[k] || '')) delete FS.changed[k]; else if (p[k] === false && !FS.changed[k]) FS.sums[k] = s; else FS.changed[k] = 1; }); store();
+    }
+    H.wrote = function (k) {                           // 'wts:ls-write'
+      var i = I(); if (!i || !k || !i.isProjectKey(k) || NOT.test(k)) return; load(); k = name(k); pend[k] = pend[k] || touched; if (touched) FS.last = new Date().toISOString();
+      if (!D.querySelector('[data-wts-project-toolbar] .wts-dot')) return;      // no mark on the page: looked at when somebody asks
+      if (timer) clearTimeout(timer); timer = setTimeout(function () { timer = 0; H.saveState(); }, 1000);
+    };
+    H.file = function (d) {                            // 'wts:projectfile': {name} after a save or an open, null after New
+      load(); pend = {}; all = false; FS = { name: d && d.name ? String(d.name) : '', at: d && d.name ? new Date().toISOString() : null, last: null, sums: null, changed: {} };
+      if (FS.name && I()) { FS.sums = {}; keys().forEach(function (k) { FS.sums[k] = sum(k); }); } store(); H.saveState();
+    };
+    H.touch = function () { touched = true; };         // a person did something in the page
+    H.quiet = function () { touched = false; };        // a page is drawn: what it stores now it stores by itself
+    function clock(s) { var d = new Date(s); return isNaN(d) ? '' : (Date.now() - d > 72e6 ? d.toLocaleDateString('en-GB', { day: 'numeric', month: 'short' }) + ' ' : '') + d.toTimeString().slice(0, 5); }
+    H.saveState = function () {
+      look(); load(); var n = Object.keys(FS.changed).length, form = !FS.name ? 'browser' : n ? 'changed' : 'equal', W = G.WTS_wells, w = '';
+      try { var a = W && W.active && W.active(), id = a && (a.id || a); w = a && a.name || (W.list().filter(function (x) { return x.id === id; })[0] || {}).name || ''; } catch (e) { w = ''; }
+      var text = (w ? w + ' · ' : '') + (form === 'browser' ? 'No project file yet. Kept in this browser' + (FS.last ? ', last change ' + clock(FS.last) : '') : form === 'equal' ? 'Equal to ' + FS.name + ', saved ' + clock(FS.at) : 'Changed since ' + FS.name + ' of ' + clock(FS.at));
+      var b = HAS && D.querySelector('[data-wts-project-toolbar] [data-act="save"]'), dot = b && b.querySelector('.wts-dot');
+      if (dot) { dot.className = 'wts-dot' + (form === 'equal' ? ' is-file' : form === 'changed' ? ' is-changed' : ''); b.setAttribute('aria-label', 'Save, ' + (form === 'browser' ? 'no project file yet' : form === 'equal' ? 'equal to the project file' : 'changed since the last project file')); var l = D.querySelector('[data-wts-project-toolbar] .wts-status-l'); if (l) l.textContent = text; }
+      return { form: form, name: FS.name, text: text, changed: Object.keys(FS.changed) };
+    };
+    return H;
+  })();
+
+  // ── one listener per event for the whole kit ─────────────────────────
+  if (HAS) {
+    D.addEventListener('pointerdown', function (e) {   // a tap on plain page area sends no click on some phones
+      var t = e.target; if (!t || !t.closest) return;
+      MENUS.forEach(function (m) { if (m.isOpen() && !m.panel.contains(t) && !m.btn.contains(t)) m.close(); }); STRIPS.forEach(function (s) { if (here(s.el)) s.outside(t); });
+      if (SIDE.state().pop && !t.closest('#sidebar') && !t.closest('#navOpenBtn')) SIDE.pop(false);
+    }, true);
+    D.addEventListener('keydown', function (e) {
+      if (e.key !== 'Escape') return; var m = MENUS.filter(function (x) { return x.isOpen(); })[0]; if (m) { e.preventDefault(); e.stopPropagation(); m.close(); m.btn.focus(); return; }
+      if (SIDE.state().pop) { SIDE.pop(false); $('navOpenBtn').focus(); }
+    }, true);
+    D.addEventListener('focusin', function (e) {
+      var t = e.target; if (!t || !t.closest) return; track(e, false);
+      if (t.closest('.wts-pane-off') && !('inert' in G.HTMLElement.prototype)) PANES.reveal(t);      // a system without `inert`: the pane of the focused control opens
+      var sh = D.querySelector('.is-sheet'); if (sh && sh.getClientRects().length && t.closest('#pgBody')) place(t);      // the browser does not always bring a focused control above the sheet
+    });
+    D.addEventListener('focusout', function () { if (mq('(pointer:coarse)')) setTimeout(LAYOUT, 0); });      // the screen keyboard goes
+    D.addEventListener('change', function (e) { track(e, true); if (person(e)) HEADER.touch(); }, true);
+    D.addEventListener('input', function (e) { if (person(e)) HEADER.touch(); }, true);
+    D.addEventListener('click', function (e) { if (person(e)) HEADER.touch(); }, true);
+    D.addEventListener('h2oil:pagechange', function () { TIDY(true); SIDE._page(); });
+    D.addEventListener('wts:unit-system-changed', function () { FOLDS.forEach(function (f) { if (here(f.el)) f.sum(); }); });
+    D.addEventListener('wts:ls-write', function (e) { HEADER.wrote(e.detail && e.detail.key); });
+    D.addEventListener('wts:projectfile', function (e) { HEADER.file(e.detail); });
+    if (G.addEventListener) G.addEventListener('resize', function () { SIDE._turn(); LAYOUT(); });
+  }
+  function person(e) { return !!(e.isTrusted || (e.detail && e.detail.user)) && !!(e.target && e.target.closest && !e.target.closest('[data-rp-nosnap],#sidebar')); }
+  function start() { SIDE._init(); var m = MAIN(); if (m && m.nodeType === 1 && G.ResizeObserver) new G.ResizeObserver(LAYOUT).observe(m); LAYOUT(); }
+
+  G.WTS_panes = PANES; G.WTS_sidebar = SIDE; G.WTS_header = HEADER; G.WTS_takeFrom = TAKEFROM;
+  G.WTS_ui = { strip: STRIP, committed: committed, settle: settle, refuse: REFUSE, answers: ANSWERS, stale: STALE, staleWhy: staleWhy, menu: MENU, rows: ROWS, closeMenus: closeMenus, more: moreRows, seg: SEG, bar: BAR, text: TEXT, fold: FOLD, room: room, refit: REFIT, layout: LAYOUT, note: NOTE, done: DONE, clear: CLEAR, say: SAY, take: TAKE, slide: slide, num: num,
+    count: function () { return { lists: SETS.length, strips: STRIPS.length, folds: FOLDS.length, menus: MENUS.length }; } };      // for the tests: nothing may grow while the app stays open
+  if (HAS) start();
+})();
+
+// === SELF-TEST ===
+(function () {
+  'use strict';
+  var G = (typeof window !== 'undefined') ? window : globalThis;
+  ['WTS_ui', 'WTS_panes', 'WTS_sidebar', 'WTS_header', 'WTS_takeFrom'].forEach(function (n) { if (!G[n]) console.error('[ui-kit] ' + n + ' is missing'); });
+})();

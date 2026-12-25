@@ -5,6 +5,7 @@ const fs = require('fs');
 const path = require('path');
 
 const FILES = [
+  '29-ui-kit.js',        // 6.3: the page kit (WTS_ui, WTS_panes, WTS_sidebar, WTS_header, WTS_takeFrom); first, the others may use it
   '28-help-tooltips.js',
   '29-project-save.js',
   '29-multiwell.js',
@@ -67,6 +68,7 @@ function build(opts) {
   let combined =
     '\n// ═══════════════════════════════════════════════════════════════════════\n' +
     '// Round-6 (feature layer) — auto-injected\n' +
+    '//   • 29-ui-kit          (bars, strips, tabs and panes, menus, folds, messages, left menu, header rows, take from)\n' +
     '//   • 28-help-tooltips   (ⓘ hover-help on every tagged input + 61 entries)\n' +
     '//   • 29-project-save    (.h2oilproj project file save/load across modules)\n' +
     '//   • 29-multiwell       (multi-well projects, well switcher, comparison, read-only snapshots)\n' +
