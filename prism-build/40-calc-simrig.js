@@ -9,6 +9,7 @@
  *                             view(null) = the default spread without any number ("no data yet")
  *   diff(before, now)         the ids that changed: {any, key, sizes, items, valves, lines, levels, reads, trips, loops, runs, …}
  *   rows(view, id)            the longer list of an item (or 'seg:<line>'): for an opened flag, a properties table, screen readers
+ *   actions(view, id)         what can be worked at an item: [{valve, label, act}]; the label says what the button does ("Shut XV-201A", "Trip ESD", after a trip "Reset ESD")
  *   text helpers              readText, tripText, limitText, valveText, statusText, rowText, say: words and numbers, numbers only through the
  *                             fmt(value, category, digits) of the page
  *   TABLE, COLOURS, SHOWN, sampleState()
@@ -769,6 +770,18 @@ function rowText(r, fmt) {
   if (r.kind === 'run') return r.run.vel === null ? DASH : fmt(r.run.vel, 'velocity') + ', ' + fmt(r.run.pct, 'percent') + ' of the limit';
   return readText(r, fmt) + (r.note ? ' (' + r.note + ')' : '') + (r.v === null && r.q === 'none' ? ' not linked' : '');
 }
+// actions(view, id): the buttons of an item. A label says what the button does, never how the valve stands. After a trip the ESD button takes the trip back
+// ({type: 'esd-reset'}); valves.sdv101.act stays null then, so that a tap on the valve itself does nothing
+function actions(view, id) {
+  var out = [], legs = {}; Object.keys(view.valves).forEach(function (k) {
+    var v = view.valves[k], a = v.act, t = ''; if (VALVES[k].item !== id) return; if (k === 'sdv101' && !a && view.src === 'sim' && (v.why === 'tripped' || v.why === 'by hand')) a = { type: 'esd-reset' }; if (!a) return;
+    if (a.type === 'esd-trip') t = 'Trip ESD'; else if (a.type === 'esd-reset') t = 'Reset ESD'; else if (a.type === 'dump') t = 'Dump sand';
+    else if (a.type === 'ckleg') { if (legs[a.leg]) return; legs[a.leg] = 1; t = 'Change to the ' + (a.leg === 'adj' ? 'adjustable' : 'positive') + ' leg'; }
+    else t = (v.st === 'open' || v.st === 'opening' ? 'Shut ' : 'Open ') + v.tag;
+    out.push({ valve: k, label: t, act: a });
+  });
+  return out;
+}
 // say(view, ref, fmt): one spoken line for an item, 'v:<valve>', 'line:<line>' or 'lvl:<level>', the same words as the picture
 function say(view, ref, fmt) {
   var id, x;
@@ -829,7 +842,7 @@ function sampleState() {
 }
 
 G.WTS_simRig = {
-  version: VERSION, view: view, diff: diff, rows: rows, sampleState: sampleState,
+  version: VERSION, view: view, diff: diff, rows: rows, actions: actions, sampleState: sampleState,
   readText: readText, numText: numText, valveText: valveText, openText: openText, tripText: tripText, limitText: limitText, loopText: loopText, statusText: statusText, rowText: rowText, sizeText: sizeText, timeText: timeText, say: say,
   scaleAt: scaleAt, scaleColour: scaleColour, flameSize: flameSize,
   COLOURS: freeze(COLOURS), SHOWN: freeze({ quality: QUALITY, valve: VALVE_WORD, line: LINE_WORD }),

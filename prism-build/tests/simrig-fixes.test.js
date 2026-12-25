@@ -112,5 +112,15 @@ module.exports = [
       s.advance(1); const all = '1 esd, 2 swap201, 3 hh201, 4 ll201, 5 swap202, 6 hh202, 7 ll202, 8 swap301, 9 hh301'; assert.strictEqual(rows(), all);
       s.setAutoDivert('surge', false); s.advance(1); assert.strictEqual(rows(), all.replace(' 2 swap201,', '')); s.setAutoDivert('surge', true); s.advance(1); assert.strictEqual(rows(), all);
     }
+  },
+  {
+    name: 'SRP11 what can be worked at an item is named by what the button does: Shut or Open with the tag, one button for the other choke leg, Trip ESD and after a trip Reset ESD; nothing for an item that is out or for Modbus data', wp: WP, opts: O,
+    run(app, assert) {
+      const env = C.open(app), R = app.win.WTS_simRig, s = C.start(env, {}, { desander: true }), of = (id, v) => R.actions(v || R.view(s.getState()), id).map((a) => a.valve + ' ' + a.label + ' ' + a.act.type).join(', '); s.advance(2);
+      assert.strictEqual(of('surge'), 'xv201a Shut XV-201A valve, sv201a Open SV-201A suction, xv201b Open XV-201B valve, sv201b Shut SV-201B suction'); assert.strictEqual(of('choke'), 'ck_pos Change to the positive leg ckleg'); assert.strictEqual(of('desander'), 'hv104 Open HV-104 bypass, xv103 Dump sand dump'); assert.strictEqual(of('separator') + of('surge2') + of('heater'), '');
+      s.setValve('surge', 0, false); s.advance(1); assert.ok(/xv201a Open XV-201A/.test(of('surge')), 'on its way shut: the button opens it again'); assert.strictEqual(of('esd'), 'sdv101 Trip ESD esd-trip');
+      s.tripESD('manual'); s.advance(1); const v = R.view(s.getState()); assert.strictEqual(of('esd', v), 'sdv101 Reset ESD esd-reset'); assert.strictEqual(v.valves.sdv101.act, null, 'a tap on the valve itself does nothing');
+      s.setRigup(app.toWin({ surge: false })); s.advance(1); assert.strictEqual(of('surge'), ''); const l = R.view(null, app.toWin({ live: { at: 1, vars: { esd_open: { v: 0, q: 'good' }, esd_tripped: { v: 1, q: 'good' }, xv201a: { v: 1, q: 'good' } }, alarms: [] } })); assert.strictEqual(of('esd', l) + of('surge', l), '');
+    }
   }
 ];
