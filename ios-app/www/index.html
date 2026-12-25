@@ -15369,8 +15369,8 @@ const PRiSM_VIEWS = [
     { step: 3, id: 'pick', label: 'Pick on plot', tab: 2, body: true, panels: ['linetools'], side: 'left', tools: ['keys'] },
     { step: 3, id: 'gas', label: 'Gas / deliverability', tab: 2, panels: ['prism_deliverability', 'prism_gas_basis', 'prism_rate_skin'], modes: ['transient', 'combined'],
       why: 'Needs gas data or a flow period with a rate', tools: ['gas', 'rateskin', 'deliv'] },
-    { step: 3, id: 'rta', label: 'Rate-transient', tab: 2, panels: ['rta'], modes: ['decline', 'combined'], why: 'Needs rates over time', tools: ['rta'] },
-    { step: 3, id: 'tc', label: 'Type curves', tab: 2, panels: ['rtaTC'], modes: ['decline', 'combined'], why: 'Needs rates over time' },
+    { step: 3, id: 'rta', label: 'Rate-transient', tab: 2, panels: ['rta'], modes: ['decline', 'combined'], why: 'Needs pressure and rate over time', tools: ['rta'] },
+    { step: 3, id: 'tc', label: 'Type curves', tab: 2, panels: ['rtaTC'], modes: ['decline', 'combined'], why: 'Needs pressure and rate over time' },
     { step: 3, id: 'mb', label: 'Material balance', tab: 2, panels: ['prism_mb'], modes: ['decline'], why: 'Needs rates over time' },
     { step: 3, id: 'deconv', label: 'Deconvolution', tab: 2, panels: ['prism_deconvolution'], tools: ['deconv'] },
     { step: 3, id: 'compare', label: 'Compare', tab: 2, body: true, side: 'right', panels: ['plottools', 'prism_fit_compare', 'regimes'], tools: ['overlays', 'diff', 'clipboard', 'plottools'] },
@@ -15723,7 +15723,7 @@ const PRiSM_SHELL = (function () {
         const plot = byId('prism_tools_plot'), fit = byId('prism_tools_fit'), sub = VP && VP.P.list;
         if (plot) plot.style.display = P.tab === 2 && (!v || v.body) ? 'contents' : 'none';
         if (fit) { fit.style.display = v && v.id === 'fit' ? 'contents' : 'none'; const b = fit.querySelector('[data-prism-back]'); if (b) b.style.display = P.tab === 4 ? '' : 'none'; }
-        if (row) row.hidden = !sub && !(plot && plot.style.display !== 'none');
+        if (row) { row.hidden = !sub && !(plot && plot.style.display !== 'none'); row.classList.toggle('is-one', !(plot && plot.style.display !== 'none')); }
         U.layout();
         fitPlots();
     }
@@ -15732,7 +15732,10 @@ const PRiSM_SHELL = (function () {
         const main = byId('prism_main'), ws = byId('prism_workspace');
         if (!main || !ws) return;
         const on = v && v.side && (v.panels || []).some(id => panelCard(v.tab, id)) && !(ws.clientWidth > 0 && ws.clientWidth < 560);
-        if (on) main.setAttribute('data-side', v.side); else main.removeAttribute('data-side');
+        const was = main.getAttribute('data-side') || '', now = on ? v.side : '';
+        if (was === now) return;
+        if (on) main.setAttribute('data-side', now); else main.removeAttribute('data-side');
+        const U = kit(); if (U) U.refit();      // the charts of the panels have another width now: they draw again on 'resize'
     }
     function fitPlots() { if (typeof window.PRiSM_fitPlots === 'function') { try { window.PRiSM_fitPlots(); } catch (e) { if (typeof console !== 'undefined') console.warn('PRiSM plot height failed:', e); } } }
     // the panels of a tab were mounted again (a new fit, other data): their places, and the list when a view came or went
@@ -15819,7 +15822,7 @@ const PRiSM_SHELL = (function () {
         '.prism-shell{min-width:0;max-width:100%}',
         '.prism-shell *,.prism-shell *::before,.prism-shell *::after{box-sizing:border-box}',
         // the bar: the five steps are tabs of the page kit, the test type a list, More ▾ opens the drawer
-        '.prism-step-num{font-size:14px;line-height:1}.prism-step .wts-mk:empty{display:none}',
+        '.prism-step-num{font-size:12.5px;line-height:1}.prism-step .wts-mk:empty{display:none}',
         '.wts-bar>#prism_testtype{max-width:170px;padding:0 6px;cursor:pointer}',
         '#prism_status.is-bad{color:var(--red)}#prism_status.is-good{color:var(--green)}',
         '.prism-units-note{margin:0 0 6px;font-size:12px;color:var(--text2)}',
@@ -15837,7 +15840,7 @@ const PRiSM_SHELL = (function () {
         // the old sub-tabs of step ④: in the page for the modules that ask for them, never on the screen
         '.prism-subtabs{position:absolute;width:0;height:0;margin:0;padding:0;border:0;overflow:hidden;visibility:hidden}',
         '#prism_row2[hidden]{display:none}.prism-vt-l{display:inline-flex;align-items:center;gap:5px;font-size:12px;color:var(--text2)}.prism-vt-l input{width:54px;height:28px;padding:2px 6px;font-size:13px;background:var(--bg0);border:1px solid var(--border);border-radius:6px;color:var(--text)}',
-        '#prism_row2>#prism_viewtools .wts-b{height:28px}',
+        '#prism_row2 .wts-b{height:28px}#prism_row2.is-one{flex-wrap:nowrap}#prism_row2.is-one>.wts-tabs--sub{flex:1 1 auto}',      // one button only: it stands behind the small tabs
         // panels beside the body of a view: the side column has the height of the body and scrolls in itself
         '#prism_main[data-side]{display:grid;gap:0 8px;align-items:start}#prism_main[data-side]>*{min-width:0}',
         '#prism_main[data-side=right]{grid-template-columns:minmax(0,1fr) 300px}.main[data-w=l] #prism_main[data-side=right]{grid-template-columns:minmax(0,1fr) 250px}',
@@ -15869,7 +15872,7 @@ const PRiSM_SHELL = (function () {
         '.prism-error-note{font-size:12px;color:var(--red);line-height:1.5}',
         '.prism-note{font-size:12.5px;color:var(--text2);line-height:1.55}',
         '.prism-note b{color:var(--text)}',
-        '@media (pointer:coarse){.prism-panel-head{min-height:44px}#prism_row2>#prism_viewtools .wts-b{height:36px}.prism-vt-l input{height:34px;font-size:16px;width:62px}.wts-bar>#prism_testtype{font-size:16px}.prism-qback{height:24px;top:0}}'
+        '@media (pointer:coarse){.prism-panel-head{min-height:44px}#prism_row2 .wts-b{height:36px}.prism-vt-l input{height:34px;font-size:16px;width:62px}.wts-bar>#prism_testtype{font-size:16px}.prism-qback{height:24px;top:0}}'
     ].join('\n');
 
     function ensureCss() {
@@ -16212,6 +16215,7 @@ const PRiSM_SHELL = (function () {
             if (tick) { tick.textContent = (n < 5 && done[n]) ? '✓' : warn ? '⚠' : ''; tick.classList.toggle('is-warn', warn); }
             b.title = stepLabel(n) + (n < 5 ? (done[n] ? ' — done' : warn ? ' — inputs changed after the fit' : ' — to do') : '');
             b.setAttribute('aria-label', b.title.replace(' — ', ', '));
+            if (n === 1 && snap.has) b.title += ' · ' + datasetLabel(snap.ds);      // which file is loaded
             now += (tick ? tick.textContent : '') + '|';
         }
         const ws = byId('prism_workspace');
@@ -16406,6 +16410,7 @@ const PRiSM_SHELL = (function () {
         if (tab) P.tab = tab;
         if (!shellPresent()) return true;
         if (VP && VP.step !== n) dropViews();      // before the step is drawn: the old list would keep its parts closed
+        if (!v || !v.side) { const m = byId('prism_main'); if (m) m.removeAttribute('data-side'); }      // the step is drawn at its full width
         showStep(n, tab);
         making = true;                             // one look at the views, after the step is drawn
         try { renderStepHost(n, tab); } finally { making = false; }
@@ -21716,7 +21721,7 @@ function PRiSM_fitPlots() {
         var c = _el(x[0]), box = _el('prism_tab_' + x[1]); if (!open(c) || !box) return;
         var foot = x[1] === 2 ? document.querySelector('[data-panel-id=prism_gauge_resolution]:not(.wts-pane-off)') : null;      // its closed line stands under the plot
         set(c, U.room(c, { min: 260, max: 900, below: _under(c, box) + sheet + (foot && foot.closest('#prism_main[data-view=plot]') ? 42 : 0) }));
-        if (x[1] === 2) { var m = _el('prism_main'); if (m) m.style.setProperty('--prism-body-h', box.offsetHeight + 'px'); }
+        if (x[1] === 2) { var m = _el('prism_main'); if (m) m.style.setProperty('--prism-body-h', (box.offsetHeight - 8) + 'px'); }
     });
     if (open(_el('prism_regress_plot')) && _fitHeights()) _drawRegressPlots();
 }
@@ -23210,12 +23215,12 @@ function _plotInto(canvas, fnName, data, opts) {
 // =========================================================================
 // PRiSM_setPeriod(i | null): the flow period that is analysed (null = chosen by the app / whole record). The strip, step ② and the list of the
 // plot use it; what is on the screen follows.
-function PRiSM_setPeriod(i) {
+function PRiSM_setPeriod(i, drawn) {      // drawn: asked for by the list of the plot itself
     var st = _st(), v = _isNum(i) && i >= 0 ? Math.floor(i) : null;
     st.activePeriod = v;
     st.modelCurveData = null;
     _save();
-    if (_onScreen(2)) _rerender(2);          // time-function choice and notes follow the period
+    if (drawn || _onScreen(2)) _rerender(2);          // time-function choice and notes follow the period
     _emit('prism:period-changed', { period: v });
     [4, 5, 6].forEach(function (n) { if (_onScreen(n)) _rerender(n); });
     return v;
@@ -23369,7 +23374,7 @@ function PRiSM_renderPlotsTab(hostEl, ropts) {
     var per = _el('prism_plot_period');
     if (per) per.onchange = function () {
         var v = per.value;
-        PRiSM_setPeriod(v === '' || v == null ? null : parseInt(v, 10));
+        PRiSM_setPeriod(v === '' || v == null ? null : parseInt(v, 10), true);
     };
     var tf = _el('prism_plot_timefn');
     if (tf) tf.onchange = function () {
@@ -24424,7 +24429,7 @@ function _drawRegressPlots() {
         return;
     }
     var small = { hover: true, dragZoom: false, showLegend: true, slimRight: true, height: _fitH.main && _measured() ? _fitH.main : _plotH('small') };
-    var strip = Object.assign({}, small, { height: _fitH.resid && _measured() ? _fitH.resid : _plotH('small') });
+    var strip = Object.assign({}, small, { showLegend: false, height: _fitH.resid && _measured() ? _fitH.resid : _plotH('small') });
     if (entry.kind === 'rate') {
         if (!ds.q) { if (c1) _drawCanvasMessage(c1, 'This model needs rate data.', '#8b949e'); return; }
         var rc = PRiSM_evalModelCurve(st.model, st.params, {});
@@ -37689,14 +37694,7 @@ G.PRiSM_renderAnalysisKeyToolbar = function (container, plotKey) {
         groups[g].push(k);
     });
     var well = _wellInputs();
-    var chip = '';
-    var inExt = typeof G.PRiSM_activeModeExt === 'function' && !!G.PRiSM_activeModeExt();   // DFIT: its own inputs, no C1 chip
-    if (well.defaulted.length && !inExt) {
-        chip = '<div data-prism-akey-defaults style="margin:6px 0; padding:6px 8px; border-radius:6px; font-size:12px; ' +
-               'background:rgba(210,153,34,.12); border:1px solid var(--yellow, #d29922); color:var(--yellow, #d29922);">' +
-               '⚠ Default inputs: ' + _esc(well.defaulted.map(function (k) { return WELL_LABEL[k]; }).join(', ')) +
-               ' — results that use them are marked. Set them in Well & Test on Tab 1.</div>';
-    }
+    var chip = '';           // typical values in use: the strip marks them and the rail says so
     var btns = '';
     order.forEach(function (g) {
         btns += '<div style="margin-top:6px;"><div style="font-size:11px; color:var(--text3, #6e7681); margin-bottom:4px;">' + _esc(g) + '</div>' +
@@ -96516,7 +96514,7 @@ G.PRiSM_report_internal = { fmt: _fmt, skinFromInputs: _skinFromInputs, bourdet:
         '.prism-rail-t { width:100%; border-collapse:collapse; font-variant-numeric:tabular-nums; }',
         '.prism-rail-t th { padding:0 0 4px 6px; font-size:11px; line-height:14px; font-weight:600; color:var(--text2); text-align:right; vertical-align:bottom; }',
         '.prism-rail-t td { height:22px; padding:1px 0 1px 6px; border-top:1px solid var(--border); text-align:right; white-space:nowrap; }',
-        '.prism-rail-t td:first-child, .prism-rail-t th:first-child { padding-left:0; text-align:left; color:var(--text2); white-space:normal; }',
+        '.prism-rail-t td:first-child, .prism-rail-t th:first-child { padding-left:0; text-align:left; color:var(--text2); }',
         '.prism-rail-t td small { color:var(--text2); font-weight:400; font-size:11px; }',
         '.prism-rail-t td.is-model { font-weight:600; } .prism-rail-t td.is-off { color:var(--yellow); }',
         '.prism-rail-t .is-ind { font-style:italic; color:var(--text2); }',
@@ -97427,7 +97425,7 @@ G.PRiSM_report_internal = { fmt: _fmt, skinFromInputs: _skinFromInputs, bourdet:
             var S2 = sl || {}, d = !ind && sl, kHalf = ciHalf(ci.k), sHalf = ciHalf(ci.S), cHalf = ciHalf(ci.C);
             // 5.0 (audit prism-18): a radial composite's k is the inner-zone k; the outer (reservoir) k = k/M stands under it
             var rcM = (f && f.modelKey === 'radialComposite' && f.params && isNum(f.params.M) && f.params.M > 0) ? f.params.M : null;
-            if (isNum(S2.pStar) || isNum(p.pi)) row('Pressure', 'psia', isNum(S2.pStar) ? '<small>p*</small> ' + fmt(S2.pStar, 5) : '', isNum(p.pi) ? '<small>p_i</small> ' + fmt(p.pi, 5) : '');
+            if (isNum(S2.pStar) || isNum(p.pi)) row('p', 'psia', isNum(S2.pStar) ? '<small>p*</small> ' + fmt(S2.pStar, 5) : '', isNum(p.pi) ? '<small>p_i</small> ' + fmt(p.pi, 5) : '');
             if (isNum(S2.k) || isNum(p.k)) row(rcM ? 'k inner' : 'k', 'md', isNum(S2.k) ? fmt(S2.k) : '', isNum(p.k) ? pm(fmt(p.k), und.indexOf('k') >= 0 ? null : kHalf) : '', { off: !rcM && apart(S2.k, p.k) });
             if (und.indexOf('k') >= 0) note('k: ' + ND);
             if (rcM && isNum(p.k)) { row('k outer', 'md', '', fmt(p.k / rcM)); note('k/M, M = ' + fmt(rcM)); }
@@ -97439,7 +97437,7 @@ G.PRiSM_report_internal = { fmt: _fmt, skinFromInputs: _skinFromInputs, bourdet:
             if (d && isNum(S2.dpS)) row('Δp_skin', 'psi', fmt(S2.dpS), '');
             if (d && isNum(S2.FE)) row('FE', '', fmtFixed(S2.FE, 2) + (isNum(S2.DR) ? ' <small>DR ' + fmtFixed(S2.DR, 2) + '</small>' : ''), ''); else if (d && isNum(S2.DR)) row('DR', '', fmtFixed(S2.DR, 2), '');
             if (d && isNum(S2.J)) row('J', Q + '/psi', fmt(S2.J), '');
-            if (ind) note('Note indicative — see the checks; Δp_skin, FE and J are not shown');
+            if (ind) note('Indicative: see the checks; Δp_skin, FE and J are not shown');
             else if (d && S2.needs && S2.needs.length) note('Δp_skin, FE, J — enter ' + S2.needs.map(function (k) { return WELL_LABEL[k] || k; }).join(', ') + ' (default now; k and S use them too)');
             if (isNum(p.rinv)) row('r_inv', 'ft', '', fmt(p.rinv));
             // 5.0 (audit prism-16): a held parameter by its model label and unit; a distance already listed in ft is not repeated
@@ -97764,8 +97762,8 @@ G.PRiSM_report_internal = { fmt: _fmt, skinFromInputs: _skinFromInputs, bourdet:
             if (c.key === 'period') { fillPeriods(t); return; }
             v = c.get ? c.get(well) : well[c.key];
             text = v == null || v === '' ? '' : isNum(v) ? String(+v.toPrecision(6)) : String(v);
-            if (D.activeElement === t && !all && t.value !== '' && t.__prismShown === t.value && +t.value === +text) return;      // the cell being worked in stays as typed
-            if (D.activeElement !== t || all || !G.WTS_ui.committed(t)) { if (t.value !== text) { if (c.list) t.value = text; else if (G.WTS_units && G.WTS_units.typeInto) G.WTS_units.typeInto(t, text); else t.value = text; } t.__prismShown = text; }
+            // the cell being worked in stays as typed, an entry that waits too
+            if (all || !(D.activeElement === t && ((t.value !== '' && t.__prismShown === t.value && +t.value === +text) || G.WTS_ui.committed(t)))) { if (t.value !== text) { if (c.list) t.value = text; else if (G.WTS_units && G.WTS_units.typeInto) G.WTS_units.typeInto(t, text); else t.value = text; } t.__prismShown = text; }
             if (c.get) return;
             var typ = pv[c.key] === 'default' && text !== '', dat = c.key === 'q' && pv.q === 'dataset';
             var back = c.key === 'q' && !dat && G.PRiSM_pvt && G.PRiSM_pvt.qFromData === false && isNum(well.qData);
@@ -98752,6 +98750,7 @@ G.PRiSM_report_internal = { fmt: _fmt, skinFromInputs: _skinFromInputs, bourdet:
         var W = canvasWidth(host);
         var tr = null;
         if (hc) {
+            hc.__w = W;
             var c6 = { t: ds.t, p: ds.p, q: isArr(ds.q) ? ds.q : null, periods: periods };
             try { tr = drawHistory(hc, c6, sel, W, 220); } catch (e) { tr = null; }
             if (tr) hc._prismAxes = { toX: tr.toX, fromX: tr.fromX, plot: tr.plot, scaleX: { min: tr.tmin, max: tr.tmax, kind: 'lin' }, plotKey: 'history' };
@@ -99335,6 +99334,8 @@ G.PRiSM_report_internal = { fmt: _fmt, skinFromInputs: _skinFromInputs, bourdet:
                 G.addEventListener('resize', function () {
                     var r = $('prism_rail');
                     if (_sheetExpanded && r && r.classList && r.classList.contains('prism-rail--sheet')) fitSheet(r);
+                    var hc = $('prism_fp_history'), fh = hc && $('prism_fp_root') && $('prism_fp_root').parentNode;      // step 2 drawn at another width (menu hidden, window turned): its plots again
+                    if (hc && hc.__w && fh.clientWidth > 0 && Math.abs(canvasWidth(fh) - hc.__w) > 4 && !fh.contains(D.activeElement)) PRiSM_renderFlowPeriods(fh);
                 });
             }
             D.addEventListener('keydown', function (ev) {

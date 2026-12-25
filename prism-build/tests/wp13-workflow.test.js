@@ -371,7 +371,20 @@ module.exports = [
       assert.ok(dr && app.el('prism_tools_drawer'), 'drawer opened');
       const items = app.findAll('#prism_tools_list [data-tool]');
       assert.equal(items.length, listed.length);
-      for (const t of listed) {
+      // 6.4: what stands on a small tab of a step leaves the list; the search finds it, says where it is and opens it there
+      const own = items.filter((b) => !b.hasAttribute('data-view')), jump = items.filter((b) => b.hasAttribute('data-view')).map((b) => [b.getAttribute('data-tool'), b.getAttribute('data-view')]);
+      assert.ok(own.every((b) => b.style.display !== 'none') && items.filter((b) => b.hasAttribute('data-view')).every((b) => b.style.display === 'none'), 'only the tools without a place on the steps are listed');
+      assert.ok(own.length >= 4 && own.length <= 10, 'a short list: ' + own.map((b) => b.getAttribute('data-tool')).join(' '));
+      assert.ok(jump.length >= 20, 'found by the search: ' + jump.length);
+      assert.match(app.find('[data-tool="tide"] small').textContent, /① Data ▸ Clean & trim/);
+      for (const [id, view] of jump) {
+        w.PRiSM_openTools();
+        app.click(app.find('#prism_tools_list [data-tool="' + id + '"]'), { allowErrors: true });
+        assert.equal(app.el('prism_tools_drawer'), null, id + ' closes the drawer');
+        assert.equal(w.PRiSM_currentView().id, view, id + ' opens its small tab');
+      }
+      w.PRiSM_openTools();
+      for (const t of listed.filter((x) => !jump.some((j) => j[0] === x.id))) {
         const btn = app.find('#prism_tools_list [data-tool="' + t.id + '"]');
         assert.ok(btn, 'button for ' + t.id);
         app.click(btn, { allowErrors: true });
@@ -387,9 +400,12 @@ module.exports = [
       assert.ok(visible.length >= 1 && visible.every((b) => /tide/i.test(b.textContent)));
       app.click('prism_tools_close');
       assert.equal(app.el('prism_tools_drawer'), null);
-      // Direct open of one tool
+      w.PRiSM.setMode('transient');                // the leak-off sandbox works in the DFIT mode
+      // Direct open of one tool: on its small tab, or in the drawer
       w.PRiSM_openTools('pvt');
-      assert.equal(app.el('prism_tools_title').textContent, 'Well & fluid properties');
+      assert.equal(JSON.stringify(w.PRiSM_currentView()), JSON.stringify({ step: 1, id: 'well' }));
+      w.PRiSM_openTools('inverse');
+      assert.equal(app.el('prism_tools_title').textContent, 'Rate from pressure');
       w.PRiSM_closeTools();
     },
   },

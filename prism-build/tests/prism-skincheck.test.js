@@ -774,7 +774,9 @@ module.exports = [
       const inCatalogue = w.PRiSM_listTools().some((t) => t.fn === 'PRiSM_renderSkinCheckPanel' && t.group !== 'More');
       assert.strictEqual(typeof w.PRiSM_renderSkinCheckPanel === 'function', inCatalogue, 'export follows the catalogue');
       w.PRiSM_openTools(mine[0].id);
-      assert(app.el('prism_tools_panel').querySelector('#prism_skc_root'), 'the drawer shows the card');
+      app.flush(300);
+      const v = w.PRiSM_currentView();      // 6.4: the card has a small tab of its own on step 4, the search of the drawer jumps there
+      assert.strictEqual(w.PRiSM_currentStep() + ':' + ((v && v.id) || v), '4:skin'); assert(app.el('prism_skc_root'), 'the card stands on step 4');
       w.PRiSM_closeTools();
     },
   },
@@ -1084,7 +1086,9 @@ module.exports = [
       const titles = tools.map((t) => t.title.toLowerCase());
       assert.strictEqual(new Set(titles).size, titles.length, 'no duplicate titles');
       w.PRiSM_openTools(mine[0].id);
-      assert(app.el('prism_tools_panel').querySelector('#prism_skc_root'), 'the drawer shows the card');
+      app.flush(300);
+      const v = w.PRiSM_currentView();      // 6.4: the card has a small tab of its own on step 4, the search of the drawer jumps there
+      assert.strictEqual(w.PRiSM_currentStep() + ':' + ((v && v.id) || v), '4:skin'); assert(app.el('prism_skc_root'), 'the card stands on step 4');
       w.PRiSM_closeTools();
     },
   },

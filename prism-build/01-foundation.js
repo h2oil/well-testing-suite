@@ -590,8 +590,8 @@ const PRiSM_VIEWS = [
     { step: 3, id: 'pick', label: 'Pick on plot', tab: 2, body: true, panels: ['linetools'], side: 'left', tools: ['keys'] },
     { step: 3, id: 'gas', label: 'Gas / deliverability', tab: 2, panels: ['prism_deliverability', 'prism_gas_basis', 'prism_rate_skin'], modes: ['transient', 'combined'],
       why: 'Needs gas data or a flow period with a rate', tools: ['gas', 'rateskin', 'deliv'] },
-    { step: 3, id: 'rta', label: 'Rate-transient', tab: 2, panels: ['rta'], modes: ['decline', 'combined'], why: 'Needs rates over time', tools: ['rta'] },
-    { step: 3, id: 'tc', label: 'Type curves', tab: 2, panels: ['rtaTC'], modes: ['decline', 'combined'], why: 'Needs rates over time' },
+    { step: 3, id: 'rta', label: 'Rate-transient', tab: 2, panels: ['rta'], modes: ['decline', 'combined'], why: 'Needs pressure and rate over time', tools: ['rta'] },
+    { step: 3, id: 'tc', label: 'Type curves', tab: 2, panels: ['rtaTC'], modes: ['decline', 'combined'], why: 'Needs pressure and rate over time' },
     { step: 3, id: 'mb', label: 'Material balance', tab: 2, panels: ['prism_mb'], modes: ['decline'], why: 'Needs rates over time' },
     { step: 3, id: 'deconv', label: 'Deconvolution', tab: 2, panels: ['prism_deconvolution'], tools: ['deconv'] },
     { step: 3, id: 'compare', label: 'Compare', tab: 2, body: true, side: 'right', panels: ['plottools', 'prism_fit_compare', 'regimes'], tools: ['overlays', 'diff', 'clipboard', 'plottools'] },
@@ -944,7 +944,7 @@ const PRiSM_SHELL = (function () {
         const plot = byId('prism_tools_plot'), fit = byId('prism_tools_fit'), sub = VP && VP.P.list;
         if (plot) plot.style.display = P.tab === 2 && (!v || v.body) ? 'contents' : 'none';
         if (fit) { fit.style.display = v && v.id === 'fit' ? 'contents' : 'none'; const b = fit.querySelector('[data-prism-back]'); if (b) b.style.display = P.tab === 4 ? '' : 'none'; }
-        if (row) row.hidden = !sub && !(plot && plot.style.display !== 'none');
+        if (row) { row.hidden = !sub && !(plot && plot.style.display !== 'none'); row.classList.toggle('is-one', !(plot && plot.style.display !== 'none')); }
         U.layout();
         fitPlots();
     }
@@ -953,7 +953,10 @@ const PRiSM_SHELL = (function () {
         const main = byId('prism_main'), ws = byId('prism_workspace');
         if (!main || !ws) return;
         const on = v && v.side && (v.panels || []).some(id => panelCard(v.tab, id)) && !(ws.clientWidth > 0 && ws.clientWidth < 560);
-        if (on) main.setAttribute('data-side', v.side); else main.removeAttribute('data-side');
+        const was = main.getAttribute('data-side') || '', now = on ? v.side : '';
+        if (was === now) return;
+        if (on) main.setAttribute('data-side', now); else main.removeAttribute('data-side');
+        const U = kit(); if (U) U.refit();      // the charts of the panels have another width now: they draw again on 'resize'
     }
     function fitPlots() { if (typeof window.PRiSM_fitPlots === 'function') { try { window.PRiSM_fitPlots(); } catch (e) { if (typeof console !== 'undefined') console.warn('PRiSM plot height failed:', e); } } }
     // the panels of a tab were mounted again (a new fit, other data): their places, and the list when a view came or went
@@ -1040,7 +1043,7 @@ const PRiSM_SHELL = (function () {
         '.prism-shell{min-width:0;max-width:100%}',
         '.prism-shell *,.prism-shell *::before,.prism-shell *::after{box-sizing:border-box}',
         // the bar: the five steps are tabs of the page kit, the test type a list, More ▾ opens the drawer
-        '.prism-step-num{font-size:14px;line-height:1}.prism-step .wts-mk:empty{display:none}',
+        '.prism-step-num{font-size:12.5px;line-height:1}.prism-step .wts-mk:empty{display:none}',
         '.wts-bar>#prism_testtype{max-width:170px;padding:0 6px;cursor:pointer}',
         '#prism_status.is-bad{color:var(--red)}#prism_status.is-good{color:var(--green)}',
         '.prism-units-note{margin:0 0 6px;font-size:12px;color:var(--text2)}',
@@ -1058,7 +1061,7 @@ const PRiSM_SHELL = (function () {
         // the old sub-tabs of step ④: in the page for the modules that ask for them, never on the screen
         '.prism-subtabs{position:absolute;width:0;height:0;margin:0;padding:0;border:0;overflow:hidden;visibility:hidden}',
         '#prism_row2[hidden]{display:none}.prism-vt-l{display:inline-flex;align-items:center;gap:5px;font-size:12px;color:var(--text2)}.prism-vt-l input{width:54px;height:28px;padding:2px 6px;font-size:13px;background:var(--bg0);border:1px solid var(--border);border-radius:6px;color:var(--text)}',
-        '#prism_row2>#prism_viewtools .wts-b{height:28px}',
+        '#prism_row2 .wts-b{height:28px}#prism_row2.is-one{flex-wrap:nowrap}#prism_row2.is-one>.wts-tabs--sub{flex:1 1 auto}',      // one button only: it stands behind the small tabs
         // panels beside the body of a view: the side column has the height of the body and scrolls in itself
         '#prism_main[data-side]{display:grid;gap:0 8px;align-items:start}#prism_main[data-side]>*{min-width:0}',
         '#prism_main[data-side=right]{grid-template-columns:minmax(0,1fr) 300px}.main[data-w=l] #prism_main[data-side=right]{grid-template-columns:minmax(0,1fr) 250px}',
@@ -1090,7 +1093,7 @@ const PRiSM_SHELL = (function () {
         '.prism-error-note{font-size:12px;color:var(--red);line-height:1.5}',
         '.prism-note{font-size:12.5px;color:var(--text2);line-height:1.55}',
         '.prism-note b{color:var(--text)}',
-        '@media (pointer:coarse){.prism-panel-head{min-height:44px}#prism_row2>#prism_viewtools .wts-b{height:36px}.prism-vt-l input{height:34px;font-size:16px;width:62px}.wts-bar>#prism_testtype{font-size:16px}.prism-qback{height:24px;top:0}}'
+        '@media (pointer:coarse){.prism-panel-head{min-height:44px}#prism_row2 .wts-b{height:36px}.prism-vt-l input{height:34px;font-size:16px;width:62px}.wts-bar>#prism_testtype{font-size:16px}.prism-qback{height:24px;top:0}}'
     ].join('\n');
 
     function ensureCss() {
@@ -1433,6 +1436,7 @@ const PRiSM_SHELL = (function () {
             if (tick) { tick.textContent = (n < 5 && done[n]) ? '✓' : warn ? '⚠' : ''; tick.classList.toggle('is-warn', warn); }
             b.title = stepLabel(n) + (n < 5 ? (done[n] ? ' — done' : warn ? ' — inputs changed after the fit' : ' — to do') : '');
             b.setAttribute('aria-label', b.title.replace(' — ', ', '));
+            if (n === 1 && snap.has) b.title += ' · ' + datasetLabel(snap.ds);      // which file is loaded
             now += (tick ? tick.textContent : '') + '|';
         }
         const ws = byId('prism_workspace');
@@ -1627,6 +1631,7 @@ const PRiSM_SHELL = (function () {
         if (tab) P.tab = tab;
         if (!shellPresent()) return true;
         if (VP && VP.step !== n) dropViews();      // before the step is drawn: the old list would keep its parts closed
+        if (!v || !v.side) { const m = byId('prism_main'); if (m) m.removeAttribute('data-side'); }      // the step is drawn at its full width
         showStep(n, tab);
         making = true;                             // one look at the views, after the step is drawn
         try { renderStepHost(n, tab); } finally { making = false; }

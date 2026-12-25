@@ -209,7 +209,7 @@ module.exports = [
       W.WTS_units.setSystem('metric');
       app.flush(50);
       assert.ok(!app.el('prism_units_note').hasAttribute('hidden'), 'shown after switching to Metric');
-      assert.ok(/oilfield units/.test(app.el('prism_units_note').textContent));
+      assert.ok(/stay in field units/.test(app.el('prism_units_note').textContent));
       for (const r of ['dca', 'pta', 'prism']) {
         app.hook.nav(r); app.flush(50);
         const n = app.el('prism_units_note');

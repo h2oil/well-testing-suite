@@ -323,7 +323,7 @@ module.exports = [
     "flowline": { c: {"psig":1,"STB":1}, why: "PSV set point companion and FVF (rb/STB) companion" },
     "lineheat": { c: {"°F":1,"psi":1}, why: "the \"7 °F per 100 psi\" rule name" },
     "pipesz": { c: {"lb":1,"ft³":1}, why: "API RP 14E formula note (ρ in lb/ft³)" },
-    "prism": { c: {"psia":9,"STB":11,"Mscf":5,"ft":4,"psi":15,"psig":1,"bbl":4,"MMscf":1,"scf":1,"°F":2,"SCF":2}, why: "PRiSM is field-unit only (#prism_units_note) and its import unit selects; 5.0: the material-balance PVT temperature" },
+    "prism": { c: {"psia":11,"STB":12,"Mscf":5,"ft":9,"psi":15,"psig":1,"bbl":4,"MMscf":1,"scf":1,"°F":2,"SCF":2}, why: "PRiSM is field-unit only (#prism_units_note; 6.4: the strip over the page shows the inputs with their field units) and its import unit selects; 5.0: the material-balance PVT temperature" },
     "oilgas": { c: {"STB":1,"Mscf":1,"psia":1,"inH2O":2,"psi":1}, why: "Send-to-PRiSM rate fields (PRiSM field units) and the AGA inH2O basis note" },
     "solgor": { c: {"psig":2,"psia":1,"°F":1}, why: "correlation note (Ps psia, Ts °F, 100 psig separator)" },
     "wellperf": { c: {"psi":2,"STB":15,"ft²":1,"psig":1,"psia":3,"Mscf":11,"ft":1}, why: "lift-curve / PVT table export in field units by design, Fetkovich / LIT coefficients in field units, earth diffusivity (no category), survey pressure basis select" },
@@ -381,7 +381,7 @@ module.exports = [
       }
       sys(app, 'imperial');
       assert.ok(nr >= 60, 'routes swept: ' + nr);
-      assert.deepEqual(fails, [], 'imperial unit text in Metric');
+      assert.deepEqual(fails, [], 'imperial unit text in Metric: ' + fails.join(' | '));
     },
   },
   {

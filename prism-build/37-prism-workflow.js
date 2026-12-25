@@ -174,7 +174,7 @@
         '.prism-rail-t { width:100%; border-collapse:collapse; font-variant-numeric:tabular-nums; }',
         '.prism-rail-t th { padding:0 0 4px 6px; font-size:11px; line-height:14px; font-weight:600; color:var(--text2); text-align:right; vertical-align:bottom; }',
         '.prism-rail-t td { height:22px; padding:1px 0 1px 6px; border-top:1px solid var(--border); text-align:right; white-space:nowrap; }',
-        '.prism-rail-t td:first-child, .prism-rail-t th:first-child { padding-left:0; text-align:left; color:var(--text2); white-space:normal; }',
+        '.prism-rail-t td:first-child, .prism-rail-t th:first-child { padding-left:0; text-align:left; color:var(--text2); }',
         '.prism-rail-t td small { color:var(--text2); font-weight:400; font-size:11px; }',
         '.prism-rail-t td.is-model { font-weight:600; } .prism-rail-t td.is-off { color:var(--yellow); }',
         '.prism-rail-t .is-ind { font-style:italic; color:var(--text2); }',
@@ -1085,7 +1085,7 @@
             var S2 = sl || {}, d = !ind && sl, kHalf = ciHalf(ci.k), sHalf = ciHalf(ci.S), cHalf = ciHalf(ci.C);
             // 5.0 (audit prism-18): a radial composite's k is the inner-zone k; the outer (reservoir) k = k/M stands under it
             var rcM = (f && f.modelKey === 'radialComposite' && f.params && isNum(f.params.M) && f.params.M > 0) ? f.params.M : null;
-            if (isNum(S2.pStar) || isNum(p.pi)) row('Pressure', 'psia', isNum(S2.pStar) ? '<small>p*</small> ' + fmt(S2.pStar, 5) : '', isNum(p.pi) ? '<small>p_i</small> ' + fmt(p.pi, 5) : '');
+            if (isNum(S2.pStar) || isNum(p.pi)) row('p', 'psia', isNum(S2.pStar) ? '<small>p*</small> ' + fmt(S2.pStar, 5) : '', isNum(p.pi) ? '<small>p_i</small> ' + fmt(p.pi, 5) : '');
             if (isNum(S2.k) || isNum(p.k)) row(rcM ? 'k inner' : 'k', 'md', isNum(S2.k) ? fmt(S2.k) : '', isNum(p.k) ? pm(fmt(p.k), und.indexOf('k') >= 0 ? null : kHalf) : '', { off: !rcM && apart(S2.k, p.k) });
             if (und.indexOf('k') >= 0) note('k: ' + ND);
             if (rcM && isNum(p.k)) { row('k outer', 'md', '', fmt(p.k / rcM)); note('k/M, M = ' + fmt(rcM)); }
@@ -1097,7 +1097,7 @@
             if (d && isNum(S2.dpS)) row('Δp_skin', 'psi', fmt(S2.dpS), '');
             if (d && isNum(S2.FE)) row('FE', '', fmtFixed(S2.FE, 2) + (isNum(S2.DR) ? ' <small>DR ' + fmtFixed(S2.DR, 2) + '</small>' : ''), ''); else if (d && isNum(S2.DR)) row('DR', '', fmtFixed(S2.DR, 2), '');
             if (d && isNum(S2.J)) row('J', Q + '/psi', fmt(S2.J), '');
-            if (ind) note('Note indicative — see the checks; Δp_skin, FE and J are not shown');
+            if (ind) note('Indicative: see the checks; Δp_skin, FE and J are not shown');
             else if (d && S2.needs && S2.needs.length) note('Δp_skin, FE, J — enter ' + S2.needs.map(function (k) { return WELL_LABEL[k] || k; }).join(', ') + ' (default now; k and S use them too)');
             if (isNum(p.rinv)) row('r_inv', 'ft', '', fmt(p.rinv));
             // 5.0 (audit prism-16): a held parameter by its model label and unit; a distance already listed in ft is not repeated
@@ -1422,8 +1422,8 @@
             if (c.key === 'period') { fillPeriods(t); return; }
             v = c.get ? c.get(well) : well[c.key];
             text = v == null || v === '' ? '' : isNum(v) ? String(+v.toPrecision(6)) : String(v);
-            if (D.activeElement === t && !all && t.value !== '' && t.__prismShown === t.value && +t.value === +text) return;      // the cell being worked in stays as typed
-            if (D.activeElement !== t || all || !G.WTS_ui.committed(t)) { if (t.value !== text) { if (c.list) t.value = text; else if (G.WTS_units && G.WTS_units.typeInto) G.WTS_units.typeInto(t, text); else t.value = text; } t.__prismShown = text; }
+            // the cell being worked in stays as typed, an entry that waits too
+            if (all || !(D.activeElement === t && ((t.value !== '' && t.__prismShown === t.value && +t.value === +text) || G.WTS_ui.committed(t)))) { if (t.value !== text) { if (c.list) t.value = text; else if (G.WTS_units && G.WTS_units.typeInto) G.WTS_units.typeInto(t, text); else t.value = text; } t.__prismShown = text; }
             if (c.get) return;
             var typ = pv[c.key] === 'default' && text !== '', dat = c.key === 'q' && pv.q === 'dataset';
             var back = c.key === 'q' && !dat && G.PRiSM_pvt && G.PRiSM_pvt.qFromData === false && isNum(well.qData);
@@ -2410,6 +2410,7 @@
         var W = canvasWidth(host);
         var tr = null;
         if (hc) {
+            hc.__w = W;
             var c6 = { t: ds.t, p: ds.p, q: isArr(ds.q) ? ds.q : null, periods: periods };
             try { tr = drawHistory(hc, c6, sel, W, 220); } catch (e) { tr = null; }
             if (tr) hc._prismAxes = { toX: tr.toX, fromX: tr.fromX, plot: tr.plot, scaleX: { min: tr.tmin, max: tr.tmax, kind: 'lin' }, plotKey: 'history' };
@@ -2993,6 +2994,8 @@
                 G.addEventListener('resize', function () {
                     var r = $('prism_rail');
                     if (_sheetExpanded && r && r.classList && r.classList.contains('prism-rail--sheet')) fitSheet(r);
+                    var hc = $('prism_fp_history'), fh = hc && $('prism_fp_root') && $('prism_fp_root').parentNode;      // step 2 drawn at another width (menu hidden, window turned): its plots again
+                    if (hc && hc.__w && fh.clientWidth > 0 && Math.abs(canvasWidth(fh) - hc.__w) > 4 && !fh.contains(D.activeElement)) PRiSM_renderFlowPeriods(fh);
                 });
             }
             D.addEventListener('keydown', function (ev) {

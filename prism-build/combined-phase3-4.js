@@ -320,7 +320,7 @@ function PRiSM_fitPlots() {
         var c = _el(x[0]), box = _el('prism_tab_' + x[1]); if (!open(c) || !box) return;
         var foot = x[1] === 2 ? document.querySelector('[data-panel-id=prism_gauge_resolution]:not(.wts-pane-off)') : null;      // its closed line stands under the plot
         set(c, U.room(c, { min: 260, max: 900, below: _under(c, box) + sheet + (foot && foot.closest('#prism_main[data-view=plot]') ? 42 : 0) }));
-        if (x[1] === 2) { var m = _el('prism_main'); if (m) m.style.setProperty('--prism-body-h', box.offsetHeight + 'px'); }
+        if (x[1] === 2) { var m = _el('prism_main'); if (m) m.style.setProperty('--prism-body-h', (box.offsetHeight - 8) + 'px'); }
     });
     if (open(_el('prism_regress_plot')) && _fitHeights()) _drawRegressPlots();
 }
@@ -1814,12 +1814,12 @@ function _plotInto(canvas, fnName, data, opts) {
 // =========================================================================
 // PRiSM_setPeriod(i | null): the flow period that is analysed (null = chosen by the app / whole record). The strip, step ② and the list of the
 // plot use it; what is on the screen follows.
-function PRiSM_setPeriod(i) {
+function PRiSM_setPeriod(i, drawn) {      // drawn: asked for by the list of the plot itself
     var st = _st(), v = _isNum(i) && i >= 0 ? Math.floor(i) : null;
     st.activePeriod = v;
     st.modelCurveData = null;
     _save();
-    if (_onScreen(2)) _rerender(2);          // time-function choice and notes follow the period
+    if (drawn || _onScreen(2)) _rerender(2);          // time-function choice and notes follow the period
     _emit('prism:period-changed', { period: v });
     [4, 5, 6].forEach(function (n) { if (_onScreen(n)) _rerender(n); });
     return v;
@@ -1973,7 +1973,7 @@ function PRiSM_renderPlotsTab(hostEl, ropts) {
     var per = _el('prism_plot_period');
     if (per) per.onchange = function () {
         var v = per.value;
-        PRiSM_setPeriod(v === '' || v == null ? null : parseInt(v, 10));
+        PRiSM_setPeriod(v === '' || v == null ? null : parseInt(v, 10), true);
     };
     var tf = _el('prism_plot_timefn');
     if (tf) tf.onchange = function () {
@@ -3028,7 +3028,7 @@ function _drawRegressPlots() {
         return;
     }
     var small = { hover: true, dragZoom: false, showLegend: true, slimRight: true, height: _fitH.main && _measured() ? _fitH.main : _plotH('small') };
-    var strip = Object.assign({}, small, { height: _fitH.resid && _measured() ? _fitH.resid : _plotH('small') });
+    var strip = Object.assign({}, small, { showLegend: false, height: _fitH.resid && _measured() ? _fitH.resid : _plotH('small') });
     if (entry.kind === 'rate') {
         if (!ds.q) { if (c1) _drawCanvasMessage(c1, 'This model needs rate data.', '#8b949e'); return; }
         var rc = PRiSM_evalModelCurve(st.model, st.params, {});

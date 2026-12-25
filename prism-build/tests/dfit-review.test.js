@@ -317,16 +317,16 @@ T.push({
     app.openPRiSM(); app.flush(20);
     const w = app.win;
     const ids = () => w.PRiSM_listTools().map((t) => t.id);
-    const exportLabels = () => { app.click('prism_export_btn'); const l = Array.from(app.el('prism_menu').querySelectorAll('[data-prism-menu]')).map((b) => b.textContent); app.click('prism_export_btn'); return l; };
+    const exportLabels = () => w.WTS_header.rows('prism', 'export').filter((r) => r.label).map((r) => r.label);      // 6.4: PDF ▾ of the header (was the Export button)
     const tr = ids(), trE = exportLabels();
     ['rta', 'semilog', 'decline', 'skincheck', 'automatch'].forEach((id) => assert(tr.indexOf(id) !== -1, 'transient lists ' + id));
-    assert(trE.indexOf('Results as CSV') !== -1, 'transient export lists the results CSV');
+    assert(trE.indexOf('Results table') !== -1, 'transient export lists the results CSV');
     w.PRiSM.setMode('dfit'); app.flush(50);
     if (!ready(w)) return;
     const df = ids(), dfE = exportLabels();
     ['rta', 'semilog', 'decline', 'skincheck', 'automatch', 'deconv'].forEach((id) => assert(df.indexOf(id) === -1, 'DFIT drawer has no ' + id));
     ['pvt', 'crop', 'project'].forEach((id) => assert(df.indexOf(id) !== -1, 'DFIT drawer keeps ' + id));
-    assert(dfE.indexOf('Results as CSV') === -1 && dfE.indexOf('Data and results as XML') === -1, 'no PTA exports: ' + dfE.join(' | '));
+    assert(dfE.indexOf('Results table') === -1 && dfE.indexOf('Data and results') === -1 && dfE.indexOf('Workbook') === -1, 'no PTA exports: ' + dfE.join(' | '));
     assert(dfE.indexOf('Frac-design sheet (CSV)') !== -1, 'the DFIT sheet export is listed');
     await analyseDemo(app, 'reference');
     w.PRiSM.gotoStep(3); app.flush(50);

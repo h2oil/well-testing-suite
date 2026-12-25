@@ -329,9 +329,13 @@ module.exports = [
     run(app, assert) {
       app.openPRiSM();
       ['prism_header', 'prism_steps', 'prism_workspace', 'prism_rail', 'prism_analyse_btn', 'prism_undo', 'prism_redo',
-        'prism_tools_btn', 'prism_export_btn', 'prism_testtype', 'prism_tabs', 'prism_step2'].forEach((id) => assert.ok(app.el(id), '#' + id));
+        'prism_tools_btn', 'prism_testtype', 'prism_tabs', 'prism_step2', 'prism_strip', 'prism_row2', 'prism_viewtools', 'prism_main', 'prism_status'].forEach((id) => assert.ok(app.el(id), '#' + id));
       assert.includes(app.el('prism_analyse_btn').textContent, '▶ Analyse');
-      assert.equal(app.el('prism_tools_btn').textContent, 'Tools');
+      assert.equal(app.el('prism_tools_btn').textContent, 'More ▾');
+      // 6.4: one bar; the module has no Export button, no line with file and period and no menu of its own (header panels: PRiSM_headerRows)
+      ['prism_export_btn', 'prism_menu', 'prism_crumb', 'prism_step_compact'].forEach((id) => assert.equal(app.el(id), null, id + ' is gone'));
+      assert.equal(app.el('prism_header').className, 'wts-bar');
+      assert.equal(app.el('prism_steps').getAttribute('role'), 'tablist');
       const steps = app.findAll('#prism_steps [data-prism-step]').map((b) => b.textContent.replace(/✓/g, '').trim());
       assert.deepEqual(steps, ['①Data', '②Flow periods', '③Diagnose', '④Model & fit', '⑤Report']);
       const sub = app.findAll('#prism_tabs [data-prism-tab]').map((b) => b.textContent);
@@ -364,7 +368,7 @@ module.exports = [
       assert.deepEqual(JSON.parse(JSON.stringify(ev('prism:step-changed').slice(-1)[0])), { step: 3, prev: 1, tab: 2 });
 
       W.PRiSM_gotoStep(4);
-      onlyTab(3);
+      onlyTab(6);                                  // 6.4: Fit is the first small tab of step ④ (was the model library)
       assert.ok(visible(app, 'prism_tabs'), 'sub-tab strip on step 4');
       app.click(app.find('#prism_tabs [data-prism-tab="5"]'), { allowErrors: true });
       onlyTab(5);
@@ -416,11 +420,10 @@ module.exports = [
       assert.ok(app.el('prism_step2_crop'), 'fallback offers the crop tool');
       app.click('prism_step2_crop', { allowErrors: true });
       assert.equal(W.PRiSM_currentStep(), 1);
-      // Compact header label (shown on narrow screens) advances a step.
+      // The steps are one tab stop; the open one is marked for screen readers.
       W.PRiSM_gotoStep(3);
-      assert.equal(app.el('prism_step_compact').textContent, '③ Diagnose · 3/5 ›');
-      app.click('prism_step_compact', { allowErrors: true });
-      assert.equal(W.PRiSM_currentStep(), 4);
+      assert.deepEqual(app.findAll('#prism_steps [role=tab]').map((b) => b.getAttribute('aria-selected') + b.getAttribute('tabindex')), ['false-1', 'false-1', 'true0', 'false-1', 'false-1']);
+      assert.match(app.el('prism_step_btn_1').getAttribute('aria-label'), /^Data, done/);
     },
   },
   {
@@ -447,12 +450,13 @@ module.exports = [
       // Multi-rate data: ② needs an active period.
       W.PRiSM_commitDataset(app.toWin({ t: [1, 2, 3, 4], p: [3000, 2990, 3100, 3150], q: [500, 500, 0, 0] }), { source: 'test' });
       assert.equal(ticks()[1], false, 'two periods, none chosen');
-      assert.includes(app.el('prism_crumb_period').textContent, '2 flow periods');
+      const per = app.el('prism_strip_period');     // 6.4: the strip names the period (was the line with file and period)
+      assert.equal(per.options.length, 3, 'automatic and the two periods');
       W.PRiSM_state = W.PRiSM_state || {};
       W.PRiSM_state.activePeriod = 1;
       app.fire('window', 'prism:period-changed', { period: 1 }, { allowErrors: true });
       assert.equal(ticks()[1], true, 'period chosen');
-      assert.includes(app.el('prism_crumb_period').textContent, 'Period 2 of 2');
+      assert.equal(per.value, '1'); assert.equal(per.options[per.selectedIndex].text, '#2 build-up');
       assert.ok(app.el('prism_step_btn_5').title.indexOf('Report') === 0);
     },
   },
@@ -488,7 +492,7 @@ module.exports = [
     },
   },
   {
-    name: 'C9. header actions: Analyse, undo/redo, Tools, Export call the workflow APIs and fall back when absent',
+    name: 'C9. header actions: Analyse, undo/redo, More call the workflow APIs and fall back when absent; the rows of the header open files and exports',
     wp: 'WP8',
     run(app, assert, ctx) {
       const W = app.win;
@@ -506,13 +510,12 @@ module.exports = [
       app.click('prism_undo', { allowErrors: true });
       app.click('prism_tools_btn', { allowErrors: true });
       assert.deepEqual(log, ['analyse', 'undo', 'tools']);
-      // Export menu → report step.
-      app.click('prism_export_btn', { allowErrors: true });
-      assert.ok(!app.el('prism_menu').hasAttribute('hidden'), 'export menu open');
-      const item = app.findAll('#prism_menu button').find((b) => /report/i.test(b.textContent));
-      app.click(item, { allowErrors: true });
-      assert.equal(W.PRiSM_currentStep(), 5);
-      assert.ok(app.el('prism_menu').hasAttribute('hidden'));
+      // What the Export button had stands under PDF ▾, the PRiSM file under Save ▾.
+      const rows = (which) => W.WTS_header.rows('prism', which).filter((r) => r.label).map((r) => r.label);
+      assert.deepEqual(rows('export'), ['Report as PDF', 'Report with all plots', 'Workbook', 'Results table', 'Plot on the screen', 'Data and results', 'JSON data', 'Copy results']);
+      assert.deepEqual(rows('file'), ['Open a PRiSM file…', 'Save as a PRiSM file']);
+      assert.equal(W.WTS_header.only('prism'), true, 'they replace the five common rows');
+      W.PRiSM_gotoStep(5);
 
       // Fallbacks: no workflow module at all.
       const b = ctx.loadApp({});
@@ -523,10 +526,7 @@ module.exports = [
       assert.equal(b.win.PRiSM_currentStep(), 4);
       assert.ok(visible(b, 'prism_tab_6'), 'Analyse falls back to the regression view');
       b.click('prism_tools_btn', { allowErrors: true });
-      const crop = b.findAll('#prism_menu button').find((x) => /crop/i.test(x.textContent));
-      assert.ok(crop, 'tools menu offers the crop tool');
-      b.click(crop, { allowErrors: true });
-      assert.equal(b.win.PRiSM_currentStep(), 1);
+      assert.match(b.el('prism_status').textContent, /not available/, 'says so when the drawer is not loaded');
       assert.equal(ownErrors(app, ctx).length + ownErrors(b, ctx).length, 0);
     },
   },
@@ -555,7 +555,7 @@ module.exports = [
     },
   },
   {
-    name: 'C9. phone 375 px: rail is a bottom sheet, compact header, no fixed widths over 375 px; back to desktop',
+    name: 'C9. phone 375 px: rail is a bottom sheet, no fixed widths over 375 px; back to desktop',
     wp: 'WP8',
     opts: { viewport: { width: 375, height: 812 } },
     run(app, assert) {
@@ -565,10 +565,7 @@ module.exports = [
       assert.ok(rail.classList.contains('prism-rail--sheet'), 'rail → bottom sheet');
       assert.ok(app.el('prism_railwrap').classList.contains('prism-railwrap--sheet'));
       assert.ok(app.el('prism_body').classList.contains('prism-body--narrow'));
-      assert.equal(app.el('prism_step_compact').style.display, '', 'compact label shown');
-      assert.equal(app.el('prism_crumb').style.display, 'none', 'breadcrumb hidden');
       app.win.PRiSM_gotoStep(3);
-      assert.equal(app.el('prism_step_compact').textContent, '③ Diagnose · 3/5 ›');
       // Sheet collapses / expands.
       assert.ok(app.el('prism_rail_sheetbar'));
       assert.equal(app.el('prism_rail_body').style.display, 'none');
@@ -590,8 +587,6 @@ module.exports = [
 
       app.resize(1280, 800);
       assert.ok(!rail.classList.contains('prism-rail--sheet'), 'desktop → column');
-      assert.equal(app.el('prism_step_compact').style.display, 'none');
-      assert.equal(app.el('prism_crumb').style.display, '');
     },
   },
 
@@ -624,7 +619,7 @@ module.exports = [
       W.PRiSM_registerTabPanel(1, { id: 'wp8_bad', title: 'Fixed', order: 1, render(h) { h.innerHTML = '<b id="wp8_fixed">fixed</b>'; } });
       assert.ok(app.el('wp8_fixed'));
       assert.equal(W.PRiSM_tabPanels[1].filter((p) => p.id === 'wp8_bad').length, 1);
-      W.PRiSM_gotoStep(4);
+      W.PRiSM_gotoStep(4, { tab: 3 });
       assert.ok(!app.el('prism_panel_3_wp8_when'), 'when() → false hides the panel');
       assert.ok(hookLog.indexOf('any3') !== -1 && hookLog.indexOf('t3') !== -1, 'hooks: ' + hookLog);
     },
@@ -684,7 +679,7 @@ module.exports = [
       assert.includes(app.el('prism_data_paste').value, '3861.4');
       assert.includes(app.el('prism_data_msg').textContent, 'Demo data loaded');
       assert.equal(rec.length, 2);
-      assert.equal(app.el('prism_crumb_ds').textContent, 'Demo data · 55 pts');
+      assert.includes(app.el('prism_step_btn_1').title, 'Demo data · 55 pts');
       assert.equal(ownErrors(app, ctx).length, 0);
     },
   },
@@ -741,7 +736,7 @@ module.exports = [
       assert.deepEqual(Array.from(ds.p), [3500, 3450, 3420]);
       assert.equal(ev('prism:dataset-loaded').length, 1);
       assert.equal(app.el('prism_data_filename').textContent, 'well-7.csv');
-      assert.equal(app.el('prism_crumb_ds').textContent, 'well-7.csv · 3 pts');
+      assert.includes(app.el('prism_step_btn_1').title, 'well-7.csv · 3 pts');
       assert.equal(ownErrors(app, ctx).length, 0);
     },
   },
