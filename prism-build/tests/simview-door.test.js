@@ -99,7 +99,18 @@ module.exports = [
     run(app, assert) {
       const V = app.win.WTS_simView, root = box(app); let n = 0; const c = V.carrier(root, () => 'data:image/png;base64,' + (++n)), cv = root.querySelector('canvas');
       assert.strictEqual([cv.getAttribute('width'), cv.getAttribute('height'), cv.getAttribute('aria-hidden'), cv.className].join(), '2400,1500,true,wsv-carrier'); assert.strictEqual(cv.__h2oilSnapshot(), 'data:image/png;base64,1'); assert.strictEqual(c.snapshot(), 'data:image/png;base64,2');
+      const page = app.document.createElement('div'), card = app.document.createElement('div'); card.className = 'card'; page.appendChild(card); card.appendChild(root); app.document.body.appendChild(page); const m = app.win.collectPageReport(page, { charts: true }), got = [];
+      m.inputs.concat(m.results).forEach((q) => q.items.forEach((i) => { if (i.type === 'chart') got.push(i.w + 'x' + i.h + ' ' + i.src); })); assert.strictEqual(got.join(), '2400x1500 data:image/png;base64,3', 'one picture, of the moment of the export');
       const bad = V.carrier(root, () => { throw new Error('x'); }, 1200, 750); assert.strictEqual(bad.snapshot(), null); assert.strictEqual(bad.el.getAttribute('width'), '1200'); bad.end(); bad.end(); c.end(); assert.strictEqual(root.querySelectorAll('canvas').length, 0); assert.strictEqual(cv.__h2oilSnapshot, undefined); assert.strictEqual(c.snapshot(), null);
+    }
+  },
+  {
+    name: 'SVD9 the bench: cases, ranges, boxes and wrong options', wp: WP, opts: false,
+    run(app, assert) {
+      const B = require('../simview-bench.js'), ids = (t) => B.caseList(t).map((c) => c.id).join();
+      assert.strictEqual(ids('R01,S20,R01'), 'R01,S20'); assert.strictEqual(ids('F01-F03'), 'F01,F02,F03'); assert.strictEqual(ids('W'), 'W01,W02,W03,W04,W05,W06,W07'); assert.strictEqual(B.caseList('all').length, 78, '70 cases, 7 with Modbus data, the long numbers');
+      const o = B.options(['--pic', 'cad,pid', '--box', 'P06,300x200', '--sheet', '--live', '--opt=section', '--inp', 'wts_Psep=400', '--life', '3']); assert.strictEqual(o.pics.join() + ' ' + o.boxes.map((b) => b.w + 'x' + b.h + '/' + b.insets).join(' ') + ' ' + o.sheet + ' ' + o.life + ' ' + o.cases.length + ' ' + o.inputs.wts_Psep, 'cad,pid 1124x558/98,76,0,0 300x200/0,0,0,0 3 3 7 400');
+      ['--nothing', '--case=Q1', '--box=big', '--insets=1,2', '--zoom=x'].forEach((x) => assert.throws(() => B.options([x]), undefined, x));
     }
   }
 ];
