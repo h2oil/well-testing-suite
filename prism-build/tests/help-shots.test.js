@@ -138,7 +138,7 @@ module.exports = [
       r = HS.check({ imgDir: fx.dir, moduleFile: fx.module, html: fx.html, fingerprints: false });
       assert.ok(has(r, /res-d\.webp is 90001 bytes, over its 90000-byte cap/), r.errors.join('\n'));
       assert.strictEqual(HS.capFor('desktop', undefined), 150000); assert.strictEqual(HS.capFor('phone', 'viewport'), 110000);
-      assert.strictEqual(HS.capFor('phone', '#x'), 70000); assert.strictEqual(HS.CAPS.totalBytes, 8550000); assert.strictEqual(HS.CAPS.files, 300);
+      assert.strictEqual(HS.capFor('phone', '#x'), 70000); assert.strictEqual(HS.CAPS.totalBytes, 9150000); assert.strictEqual(HS.CAPS.files, 300);
     },
   },
   {
