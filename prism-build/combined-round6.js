@@ -19,7 +19,7 @@
 //                 seg · slide · fold · room · refit · note · clear · done · say · take · num
 //   WTS_panes     tabs and their panes (root, options); .register .changed .reveal .list .open
 //   WTS_sidebar   the left menu shown or hidden: hide show pop hold state (needs #navHideBtn and #navOpenBtn in the page)
-//   WTS_header    items page rows only table saveState (the mark in Save)
+//   WTS_header    items page rows only table saveState (the mark in Save) openUnits hint
 //   WTS_takeFrom  register menu
 //
 // Rules: a closed pane stays in the page with height 0 (class wts-pane-off, inert, aria-hidden), so the report and the autosave read it as before.
@@ -65,6 +65,10 @@
     if (el.classList.contains('wts-pane-off') !== any) el.classList.toggle('wts-pane-off', any);
     if (any) { if (!el.hasAttribute('inert')) { el.setAttribute('inert', ''); el.setAttribute('aria-hidden', 'true'); } } else if (el.hasAttribute('inert')) { el.removeAttribute('inert'); el.removeAttribute('aria-hidden'); }
   }
+  function inList(list, tab) {                       // a tab that gets the focus, or is the open one, does not stand under the ‹ › of its list
+    var a = tab.getBoundingClientRect(), b = list.getBoundingClientRect(); if (!a.width || list.scrollWidth <= list.clientWidth + 1) return;
+    if (a.right > b.right - 36) list.scrollLeft += a.right - b.right + 36; else if (a.left < b.left + 36) list.scrollLeft -= b.left + 36 - a.left; list.__slide();
+  }
   function slide(list) {                              // a list longer than its box: ‹ › slide it by one box, out of the Tab order
     if (!list.querySelector('.wts-tabs-n')) [['is-prev', '‹', -1], ['', '›', 1]].forEach(function (x) {
       var b = mk('button', 'wts-tabs-n ' + x[0], x[1]); b.type = 'button'; b.tabIndex = -1; b.setAttribute('aria-hidden', 'true'); b.setAttribute('aria-label', x[2] < 0 ? 'Show the tabs before' : 'Show the next tabs'); b.setAttribute('data-rp-nosnap', '');
@@ -101,6 +105,7 @@
     P.mark = function (id, st, why) { tabs.forEach(function (t) { if (t.id !== id || t.mk === (st || '') + (why || '')) return; t.mk = (st || '') + (why || ''); t.mkS = st || null; t.mkW = why || ''; var d = t.el.querySelector('.wts-mk'), h = t.el.querySelector('.wts-vh'); if (d) d.remove(); if (h) h.remove(); if (!st) return; d = mk('span', 'wts-mk is-' + st, { ok: '✓', warn: '⚠', bad: '✗' }[st]); d.setAttribute('aria-hidden', 'true'); t.el.insertBefore(d, t.el.firstChild); h = mk('span', 'wts-vh'); h.textContent = ', ' + (why || { ok: 'done', warn: 'needs a look', bad: 'not right' }[st]); t.el.appendChild(h); }); fit(list); };
     P.marked = function (id) { var t = tabs.filter(function (x) { return x.id === id; })[0] || {}; return { st: t.mkS || null, why: t.mkW || '' }; };
     P.badge = function (id, n) { tabs.forEach(function (t) { if (t.id !== id || (t.n || 0) === (n || 0)) return; t.n = n; var d = t.el.querySelector('.wts-n'); if (!n) { if (d) d.remove(); return; } if (!d) { d = mk('span', 'wts-n'); t.el.insertBefore(d, t.el.querySelector('.wts-vh')); } d.textContent = n; }); fit(list); };       // things that need a look; none = no number
+    P.name = function (id) { var t = tabs.filter(function (x) { return x.id === id; })[0]; return t ? t.label || t.el.textContent.trim() : ''; };
     P.paneOf = function (el) { var e = el.closest('[' + attr + ']'); while (e && !root.contains(e)) e = null; return e ? P.idOf(e)[0] : null; };
     list.addEventListener('click', function (e) { var b = e.target.closest('.wts-tab'); if (!b || !list.contains(b)) return; if (b.getAttribute('aria-disabled') === 'true') { NOTE({ id: 'why', text: b.title }); return; } P.open(b.getAttribute('data-wts-tab')); });
     if (G.MutationObserver) { P._mo = new G.MutationObserver(function () { P.refresh(); }); P._mo.observe(root, { childList: true, subtree: true }); }
@@ -116,6 +121,8 @@
     chain.forEach(function (e) {
       SETS.forEach(function (s) { if (!s.root.contains(e) || (s.attr && !e.hasAttribute(s.attr))) return; var ids = s.idOf(e); if (ids && ids.length && ids.indexOf(s.id()) < 0) s.open(ids[0]); });
       if (e.classList.contains('wts-fold-p') && e.__fold) e.__fold.open(true);
+      if (e.localName === 'details' && !e.hasAttribute('open')) { var sm = e.querySelector('summary'); if (!sm || !sm.contains(el)) e.setAttribute('open', ''); }
+      if (e.hasAttribute('data-pane-off')) { var st = e.parentElement.previousElementSibling, tb = st && st.querySelectorAll('.tab-btn')[+e.getAttribute('data-pane')]; if (tb) tb.click(); }      // a tab the host draws itself (__tabOpen)
     });
     place(el);
     if (opt.focus && el.focus) { el.focus({ preventScroll: true }); if (el.select) try { el.select(); } catch (x) {} }
@@ -123,6 +130,10 @@
   };
   // for the search box, ui-check and jumps from outside: the lists on the page now, and one of them opened by its key
   PANES.list = function () { TIDY(); return SETS.filter(function (s) { return here(s.root); }).map(function (s) { return { key: s.key, id: s.id(), sub: !!s.sub, ids: s.ids ? (typeof s.ids === 'function' ? s.ids() : s.ids) : [] }; }); };
+  PANES.where = function (el) {                        // the name of the tab an element stands in, for the search box; '' = on every tab, or the page has none
+    var own = el.closest('[data-pane-label]'); if (own) return own.getAttribute('data-pane-label');
+    var s = SETS.filter(function (x) { return !x.sub && x.name && x.attr && here(x.root) && x.root.contains(el); })[0], e = s && el.closest('[' + s.attr + ']'); return e && s.root.contains(e) ? s.name(s.idOf(e)[0]) : '';
+  };
   PANES.open = function (key, id) { var s = SETS.filter(function (x) { return x.key === key && here(x.root); })[0]; return s ? s.open(id) : false; };
   function place(el) {                                 // brings el into the free area: between the top that stays in view and the lower edge of the page or the help sheet
     var b = $('pgBody'), B = b.getBoundingClientRect(), f = fixed(b), sh = D.querySelector('.is-sheet'), top = B.top + (f ? f.offsetHeight : 0), low = sh && sh.getClientRects().length ? sh.getBoundingClientRect().top : B.bottom, r = el.getBoundingClientRect();
@@ -242,6 +253,7 @@
     function waiting(t) { return wait.filter(function (w) { return w.el === t; })[0] || null; }
     function base(t) { return waiting(t) || (open && open.el === t ? open : null); }
     var btn = mk('button', 'wts-strip-all'); btn.type = 'button'; btn.setAttribute('data-rp-nosnap', ''); el.appendChild(btn);
+    if (G.WTS_units && G.WTS_units.unitButtons) G.WTS_units.unitButtons(el);      // the unit of every cell: blue = can be pressed, grey = there is only one
     [].forEach.call(el.querySelectorAll('.fg-item'), function (c) { var i = inp(c); if (i && keys.indexOf(k(i)) >= 0) top(c).classList.add('is-key'); if (i && i.tagName === 'SELECT' && !c.querySelector('.wts-u,.wts-u0')) c.classList.add('is-list'); });
     S.layout = function () {
       var m = MAIN(), short = keys.length && (m.getAttribute('data-w') === 's' || m.getAttribute('data-h') === 'min'); el.classList.toggle('is-short', !!short); el.classList.toggle('is-all', S.all); var n = 0;
@@ -501,7 +513,7 @@
     H.page = function (r) {                            // called when the page has written its title
       var h = $('pgTitle'), s = $('pgSub'), m = MAIN(), hub = $('hubTabs'); if (!h || !h.setAttribute || !m) return;
       var short = typeof __hubLabel === 'function' ? __hubLabel(r) : ''; if (short && short !== r && short.length < h.textContent.length) h.setAttribute('data-short', short); else h.removeAttribute('data-short');
-      h.title = h.textContent + (s && s.textContent ? ' — ' + s.textContent : ''); var on = !!(hub && !hub.classList.contains('hidden')); m.classList.toggle('has-hub', on); if (on) slide(hub);
+      h.title = h.textContent + (s && s.textContent ? ' — ' + s.textContent : ''); var on = !!(hub && !hub.classList.contains('hidden')); m.classList.toggle('has-hub', on); if (on) { slide(hub); var now = hub.querySelector('.hub-tab.active'); if (now) inList(hub, now); }
       var p = D.querySelector('#exportBtns [data-pdf]'); if (p) { var f = H.rows(r, 'first')[0]; p.title = f && /pdf/i.test(f.label) ? f.label : 'Report as PDF'; }
       H.saveState();
     };
@@ -531,6 +543,18 @@
     H.saved = function () { H.failed(null); word('Saved'); if (sT) clearTimeout(sT); sT = setTimeout(function () { sT = 0; if (!failed) word('Save'); }, 4000); };
     H.failed = function (why) { if ((why || null) === failed) return; failed = why || null; word(failed ? 'Not saved' : 'Save'); NOTE(failed ? { id: 'wtsNotSaved', text: failed, bad: true, first: true, keep: true } : 'wtsNotSaved'); H.saveState(); };
 
+    // The Units menu, wherever it stands now: under its own button, or open inside the ⋯ panel of a narrow page
+    H.openUnits = function (id) {
+      var b = $('pgUnitsBtn'), m = $('pgMoreBtn'), e = $(id || 'wts_units_imperial'); if (b && b.getClientRects().length || !m || !m.getClientRects().length) { if (b && b.getAttribute('aria-expanded') !== 'true') b.click(); } else if (m.getAttribute('aria-expanded') !== 'true') m.click();
+      if (e) e.focus(); return !!e;
+    };
+    // Once per device: where the buttons of the header went. A new line in the reminder line; it goes with × or "Show me".
+    H.hint = function () {
+      if (ls('wtspref_ui63_hint') || !$('pgBody')) return false; ls('wtspref_ui63_hint', '1'); var small = (G.innerWidth || 1280) <= 768;
+      NOTE({ id: 'ui63', keep: true, text: small ? 'Save, units, PDF and reports now stand behind ⋯ at the top. The search there finds every page and every field.' : 'Save, units, PDF and reports now stand in one line at the top. ' + (SIDE.ready() && SIDE.state().off ? 'The menu is behind ☰.' : 'The small icon beside the logo hides the menu.') + (mq('(pointer:coarse)') ? ' The search behind ⚲ finds every page and every field.' : ' Ctrl+K finds every page and every field.'),
+        actions: [{ label: 'Show me', run: function () { NOTE('ui63'); var W = G.WTS_help; if (W && W.open) W.open('start', { section: 'screen' }); } }] }); return true;
+    };
+
     // every command of the header; the search box lists exactly these (its present ids stay)
     function press(q) { var b = D.querySelector(q); if (b) b.click(); return !!b; }
     function file(a) { return function () { return press('[data-wts-project-toolbar] [data-act="' + a + '"]'); }; }
@@ -559,12 +583,13 @@
         { id: 'fieldUnits', label: 'Field units', keywords: ['imperial', 'psi', 'units'], run: sys('imperial') },
         { id: 'metric', label: 'Metric units', keywords: ['si', 'kpa', 'units'], run: sys('metric') },
         { id: 'units', label: 'Switch units (Field units / Metric)', keywords: ['metric', 'imperial', 'si', 'units'], run: function () { var U = G.WTS_units; if (U) U.setSystem(U.getSystem() === 'metric' ? 'imperial' : 'metric'); } },
-        { id: 'standard', label: 'Standard conditions of gas', keywords: ['base', '60', '14.696', '15', 'units'], run: function () { var b = $('pgUnitsBtn'), s = $('wts_base_select'); if (b && b.getAttribute('aria-expanded') !== 'true') b.click(); if (s) s.focus(); } },
+        { id: 'standard', label: 'Standard conditions of gas', keywords: ['base', '60', '14.696', '15', 'units'], run: function () { H.openUnits('wts_base_select'); } },
+        { id: 'patm', label: 'Site atmospheric pressure', keywords: ['psia', 'barometer', 'altitude', 'absolute', 'units'], run: function () { H.openUnits('wtsSetPatm'); } },
         { id: 'decimalComma', label: 'Decimal comma on / off', keywords: ['1,5', 'number format', 'comma'], run: function () { var A = G.WTS_a11y; if (A && A.decimalComma) A.decimalComma(!A.decimalComma()); } },
-        { id: 'menu', label: 'Hide or show the menu', keywords: ['sidebar', 'navigation', 'full width'], run: function () { if (SIDE.state().off) SIDE.show(); else SIDE.hide(); } },
+        { id: 'menu', label: 'Hide or show the menu', keywords: ['sidebar', 'navigation', 'full width'], run: function () { if ((G.innerWidth || 1280) <= 768) return press('#mobBurger'); if (SIDE.state().off) SIDE.show(); else SIDE.hide(); } },
         { id: 'analyse', label: 'Analyse (PRiSM)', keywords: ['prism', 'interpret', 'build-up', 'pta'], run: function () { N('prism'); if (typeof G.PRiSM_analyse === 'function') { try { G.PRiSM_analyse(); } catch (e) { /* no data yet */ } } } },
-        { id: 'settings', label: 'Settings', keywords: ['preferences', 'storage', 'offline', 'base conditions', 'atmospheric'], run: function () { if (G.WTS_shell && G.WTS_shell.openSettings) G.WTS_shell.openSettings(); else press('#wtsSetBtn'); } },
-        { id: 'helpPage', label: 'Help for this page', keywords: ['guide', 'f1', 'explain'], run: function () { if (G.WTS_help && G.WTS_help.openCurrent) G.WTS_help.openCurrent(); } },
+        { id: 'settings', label: 'Settings', keywords: ['preferences', 'storage', 'offline', 'methods', 'analytics', 'cloud'], run: function () { if (G.WTS_shell && G.WTS_shell.openSettings) G.WTS_shell.openSettings(); else press('#wtsSetBtn'); } },
+        { id: 'helpPage', label: 'Help for this page', keywords: ['guide', 'f1', 'explain'], run: function () { if (G.WTS_help && G.WTS_help.openCurrent) return G.WTS_help.openCurrent(); return press('#pgHelpBtn'); } },
         { id: 'help', label: 'Help', keywords: ['guide', 'manual'], run: function () { N('help'); } }
       ];
     };
@@ -644,7 +669,7 @@
   // ── one listener per event for the whole kit ─────────────────────────
   if (HAS) {
     D.addEventListener('pointerdown', function (e) {   // a tap on plain page area sends no click on some phones
-      var t = e.target; if (!t || !t.closest) return;
+      var t = e.target, ue = t && t.closest ? t.closest('.wts-ue') : null; if (!t || !t.closest) return; if (ue && ue.__wtsFor) t = ue.__wtsFor;      // the entry box stands outside the menu its field is in: a press in it is a press at the field
       MENUS.forEach(function (m) { if (m.isOpen() && !m.panel.contains(t) && !m.btn.contains(t)) m.close(); }); STRIPS.forEach(function (s) { if (here(s.el)) s.outside(t); });
       if (SIDE.state().pop && !t.closest('#sidebar') && !t.closest('#navOpenBtn') && t.id !== 'sidebarOverlay') SIDE.pop(false);      // on the clear layer the click closes it, or that click would reach the page
     }, true);
@@ -653,18 +678,20 @@
       if (SIDE.state().pop) { SIDE.pop(false); $('navOpenBtn').focus(); }
     }, true);
     D.addEventListener('click', function (e) {         // fingers have no tooltip: a press on a title or message that is cut shows it in full (3.18)
-      var t = e.target; if (!t || !t.closest || !mq('(pointer:coarse)')) return; t = t.closest('#pgTitle,#pgSub,.wts-msg>span'); if (t && t.title && (t.classList.contains('is-short') || t.scrollWidth > t.clientWidth + 1)) NOTE({ id: 'wtsFull', text: t.title });
+      var t = e.target; if (!t || !t.closest || !mq('(pointer:coarse)')) return; if (t.closest('.main button,.main a,.main input,.main select,.main textarea,.main label,.main canvas')) return;
+      for (var n = 0; t && n < 3 && t.closest('.main'); n++, t = t.parentElement) if (t.classList.contains('is-short') || (t.scrollWidth > t.clientWidth + 1 && t.clientWidth && /hidden|clip/.test(cs(t).overflowX))) { var tip = t.closest('[title]'); if (tip && tip.title) NOTE({ id: 'wtsFull', text: tip.title }); return; }
     });
     D.addEventListener('focusin', function (e) {
       var t = e.target; if (!t || !t.closest) return; track(e, false);
       if (t.closest('.wts-pane-off') && !('inert' in G.HTMLElement.prototype)) PANES.reveal(t);      // a system without `inert`: the pane of the focused control opens
+      var li = t.closest('.wts-tabs,.hub-tabs'); if (li && li.__slide && !t.classList.contains('wts-tabs-n')) inList(li, t);
       var sh = D.querySelector('.is-sheet'); if (sh && sh.getClientRects().length && t.closest('#pgBody')) place(t);      // the browser does not always bring a focused control above the sheet
     });
     D.addEventListener('focusout', function () { if (mq('(pointer:coarse)')) setTimeout(LAYOUT, 0); });      // the screen keyboard goes
     D.addEventListener('change', function (e) { track(e, true); if (person(e)) HEADER.touch(); }, true);
     D.addEventListener('input', function (e) { if (person(e)) HEADER.touch(); }, true);
     D.addEventListener('click', function (e) { if (person(e)) HEADER.touch(); }, true);
-    D.addEventListener('h2oil:pagechange', function () { TIDY(true); SIDE._page(); });
+    D.addEventListener('h2oil:pagechange', function () { TIDY(true); SIDE._page(); if (real(MAIN())) HEADER.hint(); });
     D.addEventListener('wts:unit-system-changed', function () { FOLDS.forEach(function (f) { if (here(f.el)) f.sum(); }); });
     D.addEventListener('wts:ls-write', function (e) { HEADER.wrote(e.detail && e.detail.key); });
     D.addEventListener('wts:ls-lost', function (e) { HEADER.lost(e.detail && e.detail.key); });
@@ -6219,9 +6246,10 @@
         return out;
     }
     function _syncTablist(list) {
+        if (list.getAttribute('role') === 'tablist' && !list.getAttribute('aria-label') && !list.getAttribute('aria-labelledby')) list.setAttribute('aria-label', 'Views');      // a screen reader names the list before the tab
         var tabs = _tabsOf(list);
         if (tabs.length < 2) return;
-        if (!list.getAttribute('role')) list.setAttribute('role', 'tablist');
+        if (!list.getAttribute('role')) { list.setAttribute('role', 'tablist'); if (!list.getAttribute('aria-label')) list.setAttribute('aria-label', 'Views'); }
         var sel = null, byClass = false;
         for (var a = 0; a < tabs.length; a++) if (tabs[a].classList && tabs[a].classList.contains('active')) byClass = true;
         for (var i = 0; i < tabs.length; i++) {

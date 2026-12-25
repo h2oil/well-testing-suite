@@ -5,20 +5,27 @@
 //                                [--no-project] [--out <json>] [--verbose]
 //     Opens every page of the old and of the new build side by side, does the same on both (tests/_ui63-cases.js) and compares: report model
 //     (headings, rows, order, label, value, unit, texts, number of charts), fingerprint and run hashes, page state, CSV, JSON, project file; then
-//     with every tab of the kit opened, the menu hidden and the help open (when the new page has them); then the new project file in both.
+//     with every tab opened (those of the kit and those a page draws itself, with Calculate pressed in each) and once with all folds open; the menu
+//     hidden and the help open (when the new page has them); then the new project file in both. What stands on the page beside each field and in the
+//     results is compared too (`page`), as the report of some pages does not read all of it.
 //     A page with exports of its own (exports: ['pdf', …] in its case) gets the files compared too, line by line (ui-check-exports.js).
 //     Wanted differences stand in tests/_ui63-allowed.js with their reason. The old build of 6.3 is the page of release 6.2.1 (45ba272).
 //   node prism-build/ui-check.js --write-order <route> --old <old html>
 //     Prints the table for moved fields, WTS_rpOrder[route], from the old page (3.15).
 //   node prism-build/ui-check.js --list            the pages
 //
-// Not here yet (W0b): --layout, --keys, --tasks, --access, --app.
+//   node prism-build/ui-check.js --layout | --keys | --tasks | --access | --app   [--route a,b] [--size 1440x900,…] [--sys imperial] [--shots <dir>] [--out <json>] [--verbose]
+//     The new page alone (ui-check-forms.js; limits in tests/_ui63-limits.js). --layout: every page and tab in 13 sizes, menu shown and hidden, help open, both unit
+//     systems. --keys: Tab through every page, menus, left menu, help; a value typed and the page left at once. --tasks: clicks on the way to a thing.
+//     --access: names, contrast, nothing spoken while a test runs, paper. --app: the page of the iPhone app with its insets as numbers.
+//     --layout --screens <json> writes the length of every page, the source of the limits.
 // Playwright and Chromium must be installed; nothing is ever installed. The page clock is paused, so both sides see the same timers and dates.
 'use strict';
 const fs = require('fs');
 const path = require('path');
 const P = require('./pw-session');
 const EXPORTS = require('./ui-check-exports.js');
+const TABS = require('./ui-check-tabs.js');
 
 const argv = process.argv.slice(2);
 const flag = (n) => argv.includes(n);
@@ -38,6 +45,8 @@ function readPage(route) {
   t('run', () => { const m = window.WTS_reportModel && window.WTS_reportModel.page({}), s = m && window.WTS_runSnap && window.WTS_runSnap.build(m, { route }); return s && s.hashes ? s.hashes : null; });
   t('csv', () => window.WTS_resultsToCSV(window.WTS_pageResults()));
   t('json', () => { const d = window.WTS_pageResults(); return { inputs: d.inputs, results: d.results, unitSystem: d.unitSystem }; });
+  // the page as it is read: label, value and state of every field that can be seen, the lines of the results, the headings of cards and tables
+  t('page', () => { const g = document.getElementById('pgBody'), vis = (e) => e.getClientRects().length > 0 && getComputedStyle(e).visibility !== 'hidden' && !e.closest('.wts-pane-off,[data-pane-off]'), txt = (e) => { const c = e.cloneNode(true); c.querySelectorAll('.wts-u,.wts-u0,.wts-tabs-n,script,style').forEach((n) => n.remove()); return c.textContent.replace(/\b\d{1,2}:\d\d(:\d\d)?\b/g, '').replace(/\s+/g, ' ').trim(); }; return { fields: [...g.querySelectorAll('input:not([type=hidden]):not([type=file]),select,textarea')].filter(vis).map((e) => { const l = e.closest('.fg-item') && e.closest('.fg-item').querySelector('label') || e.closest('label'); return [e.id || '', l ? txt(l).slice(0, 90) : '', /checkbox|radio/.test(e.type) ? e.checked : e.type === 'number' && window.WTS_units.displayValue ? window.WTS_units.displayValue(e) : e.value, e.disabled || !!e.readOnly].join(' | '); }), lines: [...g.querySelectorAll('.card-title,.rbox-title,.rrow,.dtable tr,.kpi')].filter(vis).map(txt) }; });
   t('state', () => { if (window.WTS_pageAutosave) window.WTS_pageAutosave.flush(); const s = JSON.parse(localStorage.getItem('wts_page_' + route) || 'null'); if (s) { delete s.t; delete s.ts; delete s.at; } return s; });
   return out;
 }
@@ -82,7 +91,7 @@ function allowedList() {
 async function compare() {
   const oldFile = arg('--old'), newFile = arg('--new', path.join(P.ROOT, P.PAGE)); if (!oldFile) throw new Error('--old <old html> is missing');
   const size = arg('--size', '1440x900').split('x').map(Number), systems = arg('--sys', 'imperial,metric').split(','), only = arg('--route') ? arg('--route').split(',') : null;
-  const CASES = require('./tests/_ui63-cases.js'), ALLOWED = allowedList(), used = new Set();
+  const ALLOWED = allowedList(), used = new Set();
   const pw = P.loadPlaywright(); if (!pw) throw new Error('Playwright is not installed');
   const srv = [await P.startServer({ pageHtml: fs.readFileSync(oldFile, 'utf8') }), await P.startServer({ pageHtml: fs.readFileSync(newFile, 'utf8') })];
   const browser = await P.launch(pw), t0 = Date.now(), bad = [], sizeOnly = {}, empty = {}; let states = 0, pages = 0, rows = 0;
@@ -114,7 +123,7 @@ async function compare() {
             const [A, B] = await readBoth(S, r, advance); check(r, sys, name, A, B);
           }
         }
-        await variants(S, r, sys, check, advance);      // in its last state
+        await variants(S, r, sys, check, advance, (d) => bad.push(d));      // in its last state
         S.forEach((s, i) => { if (s.errors.length > e0[i] && i) bad.push({ route: r, sys, step: 'errors', at: 'pageerror', old: null, new: s.errors.slice(e0[i]).map((x) => x.message).join(' | ').slice(0, 300) }); });
       }
       if (!flag('--no-project')) {
@@ -141,16 +150,21 @@ async function compare() {
   if (Object.keys(sizeOnly).length) console.log('[note] charts drawn at another width (up to 12 %): ' + Object.keys(sizeOnly).join(' '));
   if (Object.keys(empty).length) console.log('[note] pages without a report in their last state: ' + Object.keys(empty).join(' '));
   if (FORMS['menu hidden'] < FORMS.pages) bad.push({ route: '(tool)', sys: '', step: 'menu hidden', at: 'not looked at on ' + (FORMS.pages - FORMS['menu hidden']) + ' pages', old: null, new: null });
+  console.log('[note] ' + TABS.sum(FORMS.own) + (FORMS.folds ? '; folds opened: ' + FORMS.folds : ''));
   console.log('[note] looked at once more in other forms, in both unit systems together: menu hidden ' + FORMS['menu hidden'] + ' of ' + FORMS.pages + ', help open ' + (FORMS['help open'] ? FORMS['help open'] + ' of ' + FORMS.pages : 'none (this page has no help panel)'));
   console.log(bad.length ? '[FAIL] ' + bad.length + ' differences on ' + Object.keys(by).length + ' of ' + pages + ' pages' : '[ok] ' + pages + ' pages, ' + states + ' states, ' + rows + ' report rows: old and new are equal');
   return bad.length ? 1 : 0;
 }
 // The new page alone in other forms: every tab open in turn, menu hidden, help open. The report must be the one of the old page.
-const FORMS = { pages: 0, 'menu hidden': 0, 'help open': 0 };      // how often each form was really looked at: a form that was left out is said
+const CASES = require('./tests/_ui63-cases.js');
+const FORMS = { pages: 0, own: {}, folds: 0, 'menu hidden': 0, 'help open': 0 };      // how often each form was really looked at: a form that was left out is said
 // Both clocks go on together and the old page is read again each time: a report carries its time, and a running test goes on.
-async function variants(S, route, sys, check, advance) {
+async function variants(S, route, sys, check, advance, fault) {
   FORMS.pages++; const s = S[1], both = (L, f) => Promise.all(L.map(f)), p = s.page, W = p.viewportSize(), on = async (ms) => { await both(S, (x) => advance(x, ms)); };
   const look = async (name) => { await on(250); const [A, B] = await readBoth(S, route, advance); delete A.state; delete B.state; check(route, sys, name, A, B, true); };
+  // the tabs the page draws itself, with their Calculate buttons
+  const O = await TABS.walk(S.map((x) => x.page), route, on, async (name) => { if (!((CASES[route] || {}).skip || []).includes('calc') && name !== 'folds open') { await both(S, (x) => x.page.evaluate(doStep, { step: 'calc' })); await on(150); } await look('tab ' + name); });
+  FORMS.own[route] = Math.max(FORMS.own[route] || 0, O.n); FORMS.folds += O.folds; O.bad.forEach((t) => fault({ route, sys, step: 'tabs', at: t, old: null, new: null }));
   const tabs = await p.evaluate(() => (window.WTS_panes && window.WTS_panes.list ? window.WTS_panes.list().map((l) => ({ key: l.key, ids: l.ids, now: l.id })) : []));
   for (const l of tabs) for (const id of l.ids) { await p.evaluate(([k, i]) => window.WTS_panes.open(k, i), [l.key, id]); await look('tab ' + l.key + ' ' + id); }
   // the menu hidden: the window is made narrower by the menu, so the page column has the width of the old page and the charts can be compared
@@ -184,6 +198,7 @@ async function writeOrder(route) {
   if (flag('--list')) { const h = fs.readFileSync(path.join(P.ROOT, P.PAGE), 'utf8'); console.log((h.match(/data-p="[a-z0-9_]+"/g) || []).length + ' buttons in the markup; the plug-in pages come at run time'); }
   else if (arg('--write-order')) code = await writeOrder(arg('--write-order'));
   else if (flag('--compare')) code = await compare();
-  else { console.log('usage: node prism-build/ui-check.js --compare --old <old html> [--route a,b] | --write-order <route> --old <old html>'); code = 2; }
+  else if (['--layout', '--keys', '--tasks', '--access', '--app'].some(flag)) { const F = require('./ui-check-forms.js')({ arg, flag, SEED, doStep, routesOf }); for (const k of ['layout', 'keys', 'tasks', 'access', 'app']) if (flag('--' + k)) code = (await F[k]()) || code; }
+  else { console.log('usage: node prism-build/ui-check.js --layout | --keys | --tasks | --access | --app | --compare --old <old html> [--route a,b] | --write-order <route> --old <old html>'); code = 2; }
   process.exit(code);
 })().catch((e) => { console.error('[ui-check] ' + (e.stack || e)); process.exit(1); });

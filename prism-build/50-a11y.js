@@ -296,9 +296,10 @@
         return out;
     }
     function _syncTablist(list) {
+        if (list.getAttribute('role') === 'tablist' && !list.getAttribute('aria-label') && !list.getAttribute('aria-labelledby')) list.setAttribute('aria-label', 'Views');      // a screen reader names the list before the tab
         var tabs = _tabsOf(list);
         if (tabs.length < 2) return;
-        if (!list.getAttribute('role')) list.setAttribute('role', 'tablist');
+        if (!list.getAttribute('role')) { list.setAttribute('role', 'tablist'); if (!list.getAttribute('aria-label')) list.setAttribute('aria-label', 'Views'); }
         var sel = null, byClass = false;
         for (var a = 0; a < tabs.length; a++) if (tabs[a].classList && tabs[a].classList.contains('active')) byClass = true;
         for (var i = 0; i < tabs.length; i++) {

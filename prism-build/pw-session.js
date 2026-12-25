@@ -126,6 +126,8 @@ async function freshSession(browser, opts) {
         localStorage.setItem('wtspref_analytics_consent', JSON.stringify({ choice: 'denied', v: 3, at: Date.now() }));
       }
       // the Terms of Use notice above the page header (web and iOS) would shift every shot: mark it seen
+      // 6.3: so would the line about the new header
+      if (!localStorage.getItem('wtspref_ui63_hint')) localStorage.setItem('wtspref_ui63_hint', '1');
       if (!localStorage.getItem('wtspref_terms_seen')) localStorage.setItem('wtspref_terms_seen', JSON.stringify({ v: 1, at: Date.now() }));
     } catch (e) { /* storage unavailable */ }
   });
