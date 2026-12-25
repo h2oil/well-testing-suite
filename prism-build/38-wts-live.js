@@ -93,7 +93,7 @@ var RIG_KEY = 'wts_sim_rigup';
 // [key, tag, name, locked, optional] in display (process) order; optional items are out by default
 var RIG_FALLBACK = [['esd', 'SDV-101', 'ESD valve (SSV)', 1], ['desander', 'DS-101', 'Cyclonic desander (upstream of the choke)', 0, 1],
     ['choke', 'CK-101', 'Choke manifold / data header', 1], ['heaterChoke', 'CK-102', 'Heater inlet choke', 0, 1],
-    ['heater', 'H-101', 'Line heater (steam exchanger)'],
+    ['heater', 'H-101', 'Line heater'],
     ['separator', 'V-101', 'Test separator'], ['surge', 'T-201', 'Surge tank'], ['surge2', 'T-202', 'Second surge tank', 0, 1], ['gauge', 'T-301', 'Gauge tank'],
     ['pump', 'P-201', 'Transfer pump (gauge tank → export / burner)'], ['flare', 'FS-401', 'Flare / burner']];
 var VIEWS = [['overview', 'Overview', '0'], ['wellhead', 'Wellhead & Choke', '1'], ['separator', 'Separator', '2'],
@@ -238,7 +238,7 @@ function fmtS(v, cat) {
     if (!isNum(v)) return fmtU(v, cat);
     var c = unitsConv(v, cat).value, a = Math.abs(c);
     var dp = !(a > 0) ? 0 : clamp(2 - Math.floor(Math.log(a) / Math.LN10 + 1e-9), 0, 6);
-    var p = fmtParts(v, cat, dp), s = dp > 0 ? p.v.replace(/(\.\d*?)0+$/, '$1').replace(/\.$/, '') : p.v;
+    var p = fmtParts(v, cat, dp), s = dp > 0 ? p.v.replace(/([.,]\d*?)0+$/, '$1').replace(/[.,]$/, '') : p.v;
     return p.u ? s + ' ' + p.u : s;
 }
 function dpFor(cat, v) {
@@ -257,9 +257,12 @@ function dpFor(cat, v) {
         default: return a < 10 ? 2 : a < 100 ? 1 : 0;
     }
 }
+// the app's decimal mark (option "1,5"): then a comma and no groups of thousands, as everywhere in the app since 4.7. Text only, never read back
+function decComma() { var F = G.WTS_numFormat; try { return !!(F && typeof F.decimalComma === 'function' && F.decimalComma()); } catch (e) { return false; } }
 function numStr(v, dp, sep) {
     var s = v.toFixed(dp);
     if (s === '-0' || /^-0\.0*$/.test(s)) s = s.slice(1);
+    if (decComma()) return s.replace('.', ',');
     if (!sep) return s;
     var p = s.split('.'), neg = p[0].charAt(0) === '-', i = neg ? p[0].slice(1) : p[0];
     i = i.replace(/\B(?=(\d{3})+(?!\d))/g, ',');
@@ -1140,9 +1143,16 @@ function rigRoute(st, k) { var r = st && st.rigup && st.rigup.routes; return r &
 function cushOf(st) { var c = st && st.cushion; return c && typeof c === 'object' && typeof c.phase === 'string' ? c : null; }
 function cushShown(st) { var c = cushOf(st); return !!(c && c.phase !== 'off'); }
 // Rig-up items [{key, tag, name, locked, why}] from WTS_sim (fallback: local list)
+var _rigSrc = null, _rigList = null;
 function rigItems() {
     var S = G.WTS_sim;
-    if (S && Array.isArray(S.RIGUP) && S.RIGUP.length) return S.RIGUP;
+    // 6.3: H-101 is shown as a line heater; the engine's own list still adds "(steam exchanger)"
+    if (S && _rigSrc === S.RIGUP && _rigList) return _rigList;
+    if (S && Array.isArray(S.RIGUP) && S.RIGUP.length) return (_rigSrc = S.RIGUP, _rigList = S.RIGUP.map(function (r) {
+        if (!r || !/ \(steam exchanger\)$/.test(r.name)) return r;
+        var o = {}; for (var k in r) if (Object.prototype.hasOwnProperty.call(r, k)) o[k] = r[k];
+        o.name = r.name.replace(/ \(.*$/, ''); return o;
+    }));
     return RIG_FALLBACK.map(function (r) {
         var it = { key: r[0], tag: r[1], name: r[2], locked: !!r[3], why: '' };
         if (r[4]) { it.optional = true; it.def = false; }
@@ -1336,7 +1346,7 @@ function rigStatusDs(st) {
     if (!rigIn(st, 'desander') || !st.desander) return '';
     var d = st.desander, sd = d.sand || {}, dm = d.dump || {};
     var t = 'ΔP ' + fmtU(d.dP_psi, 'pressure', 1) + ' (clean ' + fmtU(d.dPclean_psi, 'pressure', 1) + ')' +
-        ' · cut ' + (isNum(d.d50c_um) ? Math.round(d.d50c_um) : '—') + ' µm · capture ' + (isNum(d.eff) ? (d.eff * 100).toFixed(1) + ' %' : '—') +
+        ' · cut ' + (isNum(d.d50c_um) ? Math.round(d.d50c_um) : '—') + ' µm · capture ' + (isNum(d.eff) ? numStr(d.eff * 100, 1) + ' %' : '—') +
         ' · accumulator ' + pctStr(sd.acc_frac) + ' (' + fmtU(sd.acc_lb, 'mass', 0) + ' of ' + fmtU(sd.cap_lb, 'mass', 0) + ')' +
         ' · last dump ' + (isNum(dm.lastT) ? 'T+' + fmtClockLocal(dm.lastT).replace(/:\d\d$/, '') : 'none');
     if (dumpBusy(d)) t += ' · dump ' + (DUMP_TXT[dm.phase] || String(dm.phase).toUpperCase());
@@ -2761,7 +2771,7 @@ function createController(vizEl, mopts) {
         }).join(' · ') + ' ' + fmtParts(0, 'volume').u;
         var sh = R.shrink_pct;
         if (rigOut(st, 'gauge')) setHTML(E.h.tGt, 'Gauge tank <b>out of rig-up</b>');
-        else setHTML(E.h.tGt, gtxt + (isNum(sh) ? ' · shr ' + sh.toFixed(1) + '%' : ''));
+        else setHTML(E.h.tGt, gtxt + (isNum(sh) ? ' · shr ' + numStr(sh, 1) + '%' : ''));
         // the tank cell is 172 / 158 px (lg / md): long lines end in an ellipsis, so each carries its full text as a tooltip
         // v1.5.0 cushion line (while a cushion exists): "Cushion: phase · recovered x / V bbl · q bbl/d"
         var cuOn = cushShown(st);
@@ -3008,7 +3018,7 @@ function createController(vizEl, mopts) {
                 ['Gas out', function (s) { return fmtU(s && s.sep && s.sep.gasOut_mmscfd, 'gasRate'); }, ''],
                 // release 4.1: GOR1 = separator gas meter FE-101 ÷ oil meter (row only with an engine that splits the GOR)
                 ['GOR1', function (s) { return gorTxt(gorOf(s, 1)); }, '', function () { return 'separator (FE-101 ÷ oil meter)'; }, lpHas],
-                ['Residence', function (s) { var v = s && s.sep && s.sep.tRes_min; return isNum(v) && v < 9999 ? v.toFixed(1) + ' min' : '—'; }, ''],
+                ['Residence', function (s) { var v = s && s.sep && s.sep.tRes_min; return isNum(v) && v < 9999 ? numStr(v, 1) + ' min' : '—'; }, ''],
                 ['Oil dump', function (s) { var d = s && s.sep && s.sep.oilDump; return d ? fmtU(d.q_bpd, 'liquidRate') + (d.x > 0.02 ? ' · open' : '') : '—'; }, ''],
                 ['Water dump', function (s) { var d = s && s.sep && s.sep.waterDump; return d ? fmtU(d.q_bpd, 'liquidRate') + (d.x > 0.02 ? ' · open' : '') : '—'; }, ''],
                 // v3.3.1: sand carried into V-101 (accounting only; shown once any has arrived)
@@ -3122,7 +3132,7 @@ function createController(vizEl, mopts) {
                     ['Inlet P', function (s) { return P(Lp(s).P_in_psig); }, 'p', function (s) { return 'tip ' + P(Lp(s).P0_psig); }, on],
                     ['ΔP', function (s) { return fmtU(Lp(s).dP_psi, 'pressure', 2); }, 'p', null, on],
                     ['Velocity', function (s) { var l = Lp(s); return fmtU(l.vel_fts, 'velocity') + (isNum(l.vPct) ? ' · ' + Math.round(l.vPct) + '%' : '') + (l.vSt && l.vSt !== 'OK' ? ' · ' + l.vSt : ''); }, '',
-                        function (s) { var l = Lp(s); return 'limit ' + fmtU(l.ve_fts, 'velocity') + (isNum(l.mach) ? ' · Mach ' + l.mach.toFixed(2) : ''); }, on],
+                        function (s) { var l = Lp(s); return 'limit ' + fmtU(l.ve_fts, 'velocity') + (isNum(l.mach) ? ' · Mach ' + numStr(l.mach, 2) : ''); }, on],
                     ['Sources', function (s) { return lpSrcTxt(Lp(s)); }, 'f', function (s) { return Lp(s).psvIn ? 'PSV lifting into the LP line' : null; }, on],
                     ['GOR1 (separator)', function (s) { return gorTxt(gorOf(s, 1)); }, '', null, on],
                     ['GOR2 (tank)', function (s) { return gorTxt(gorOf(s, 2)); }, '', null, on],
@@ -3143,8 +3153,8 @@ function createController(vizEl, mopts) {
                     ['ΔP', function (s) { return fmtU(D(s).dP_psi, 'pressure', 1); }, 'p',
                         function (s) { var d = D(s); return 'clean ' + fmtParts(d.dPclean_psi, 'pressure', 1).v + ' · expected ' + fmtParts(d.dPexp_psi, 'pressure', 1).v + ' · design ' + fmtU(d.dPdesign_psi, 'pressure', 1); }],
                     ['Cut size', function (s) { var v = D(s).d50c_um; return isNum(v) && v > 0 ? Math.round(v) + ' µm' : '—'; }, ''],
-                    ['Capture', function (s) { var v = D(s).eff; return isNum(v) ? (v * 100).toFixed(1) + '%' : '—'; }, '',
-                        function (s) { var v = D(s).effClean; return isNum(v) ? 'clean ' + (v * 100).toFixed(1) + '%' : null; }],
+                    ['Capture', function (s) { var v = D(s).eff; return isNum(v) ? numStr(v * 100, 1) + '%' : '—'; }, '',
+                        function (s) { var v = D(s).effClean; return isNum(v) ? 'clean ' + numStr(v * 100, 1) + '%' : null; }],
                     ['Accumulator', function (s) { return pctStr(DS(s).acc_frac) + ' · ' + fmtU(DS(s).acc_lb, 'mass', 0); }, '',
                         function (s) { return isNum(DS(s).cap_lb) ? 'of ' + fmtU(DS(s).cap_lb, 'mass', 0) : null; }],
                     ['Buffer', function (s) { return pctStr(DS(s).buf_frac) + ' · ' + fmtU(DS(s).buf_lb, 'mass', 0); }, '',
@@ -3643,7 +3653,7 @@ function createController(vizEl, mopts) {
                     cardRefs.bt.__sig = sig;
                     cardRefs.bt.innerHTML = rows.length ? '<table class="wtsl-bt"><tr><th>#</th><th>Tank</th><th>Oil</th><th>Rate</th><th>BS&amp;W</th><th title="tank ÷ oil meter over the batch">MF</th></tr>' + rows.map(function (b) {
                         return '<tr><td>' + b.n + '</td><td>' + esc(b.tag) + '</td><td>' + esc(fmtU(b.oil_stb, 'oilVolume', 1)) + '</td><td>' + esc(fmtU(b.oilRate_stbd, 'oilRate')) +
-                            '</td><td>' + (isNum(b.bsw_pct) ? b.bsw_pct.toFixed(1) + '%' : '—') + '</td><td>' + (isNum(b.mf) ? esc(fmtU(b.mf, "ratio", 3)) : '—') + '</td></tr>';
+                            '</td><td>' + (isNum(b.bsw_pct) ? numStr(b.bsw_pct, 1) + '%' : '—') + '</td><td>' + (isNum(b.mf) ? esc(fmtU(b.mf, "ratio", 3)) : '—') + '</td></tr>';
                     }).join('') + '</table>' : '<div class="wtsl-empty" style="padding:6px">No batches yet — a batch is recorded after each compartment settles.</div>';
                 }
             }

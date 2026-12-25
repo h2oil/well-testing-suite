@@ -252406,6 +252406,7 @@ function renderWTS(body){
     const sR=(n,l,np,ln)=>`<tr><td style="white-space:nowrap;font-weight:600;font-size:11px">${l}</td><td><select id="wts_nps${n}" style="width:56px">${nO(np)}</select></td><td><select id="wts_sch${n}" style="width:82px">${sO}</select></td><td><input type="number" id="wts_len${n}" value="${ln}" style="width:70px" min="0"></td></tr>`;
     body.innerHTML=`<div style="display:flex;flex-direction:column;gap:10px">
     <div class="card wtsl-card" style="padding:8px">
+      <div class="card-title wts-vh" style="position:absolute;width:1px;height:1px;margin:-1px;padding:0;border:0;overflow:hidden;clip-path:inset(50%);white-space:nowrap">Process view</div>
       <div id="wts_viz" class="wtsl-viz" data-mode="2d" data-rp-nosnap>
         <div id="wts_view2d" class="wtsl-view2d"><canvas id="wts_cv" width="1200" height="340" style="width:100%;background:var(--bg0);border-radius:6px"></canvas></div>
       </div>
