@@ -2992,7 +2992,7 @@ function _fitTableHTML(rows, fit) {
             ? '<select id="' + id + '" data-prism-pkey="' + _esc(r.key) + '" data-prism-phys="0" aria-label="' + _esc(r.label) + '">' + r.options.map(function (o) { return '<option value="' + _esc(o) + '"' + (String(r.value) === String(o) ? ' selected' : '') + '>' + _esc(o) + '</option>'; }).join('') + '</select>'
             : '<input type="number" step="any" id="' + id + '" data-prism-pkey="' + _esc(r.key) + '" data-prism-phys="' + (r.phys ? 1 : 0) + '" value="' + _esc(_valueStr(r.value)) + '" aria-label="' + _esc(r.label + ', start value') + '">';
         var fz = r.freezeKey ? '<label class="prism-hit"><input type="checkbox" id="prism_reg_freeze_' + r.key + '" data-prism-fkey="' + _esc(r.freezeKey) + '"' + (st.paramFreeze[r.freezeKey] || (r.freezeKey === 'C' && st.paramFreeze.Cd) ? ' checked' : '') + ' aria-label="Fix ' + _esc(r.label) + '"></label>' : '';
-        return '<tr><td title="' + _esc(r.label + (unit ? ' (' + unit + ')' : '')) + '"><span class="prism-pn">' + (SHORT_NAME[r.key] || _esc(r.label)) + '</span>' + (unit ? ' <small>' + _esc(unit) + '</small>' : '') + '</td>' +
+        return '<tr><td title="' + _esc(r.label + (unit ? ' (' + unit + ')' : '')) + '"><span class="prism-pn">' + (SHORT_NAME[r.key] || _esc(_mode() === 'decline' ? String(r.label).replace(/\s*\([^()]*\)$/, '') : r.label)) + '</span>' + (unit ? ' <small>' + _esc(unit) + '</small>' : '') + '</td>' +
             '<td>' + input + '</td><td data-fit-of="' + _esc(r.key) + '"' + (old ? ' class="wts-old"' : '') + '>' + _fitCell(r, fit) + '</td>' +
             '<td class="prism-lim">' + _esc(_limitText(r)) + '</td><td>' + fz + '</td></tr>';
     }).join('');

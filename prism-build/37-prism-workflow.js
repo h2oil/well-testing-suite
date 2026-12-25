@@ -921,7 +921,7 @@
         var sl = s.semilog;
         if (sl && typeof sl === 'object') {
             var sk = sl.skin || sl.skinSummary || sl.deliverables || {};
-            info.semilog = {
+            if (curModeKey() !== 'decline') info.semilog = {      // rate data: the summary names q_i, D_i, b and EUR, not a straight line of the pressures
                 method: pick(sl, ['method', 'kind']),
                 m: pickNum(sl, ['m', 'slope']),
                 kh: pickNum(sl, ['kh']),
@@ -938,13 +938,13 @@
                 // derived FE / Δp_skin / J are not shown there (a meaningless k / S stays labelled, never silent)
                 warnings: isArr(sl.warnings) ? toArr(sl.warnings).map(function (w) { return String(w && w.text ? w.text : w); }).filter(function (w) { return w; }) : []
             };
-            info.semilog.indicative = sl.indicative === true || info.semilog.warnings.some(function (w) {   // 5.0 integration: file 34's res.indicative too
+            if (info.semilog) info.semilog.indicative = sl.indicative === true || info.semilog.warnings.some(function (w) {   // 5.0 integration: file 34's res.indicative too
                  return /indicative|disagree|storage|decreases|not a fraction|fewer than|biased/i.test(w); });
             // Δp_skin, FE, DR and J are not results while an input they need is still a default value
             var nd = typeof G.PRiSM_skinNeeds === 'function' ? G.PRiSM_skinNeeds(well, sl) : null;
             info.semilog.needs = nd ? nd.keys : [];
             if (info.semilog.needs.length) info.semilog.dpS = info.semilog.FE = info.semilog.DR = info.semilog.J = null;
-            if (info.semilog.k == null && info.semilog.kh == null && info.semilog.S == null) info.semilog = null;
+            if (info.semilog && info.semilog.k == null && info.semilog.kh == null && info.semilog.S == null) info.semilog = null;
         }
         // Only a real fit gets a headline: st.interp can hold a 'manual' reading of the
         // untouched default parameters (S 0), which must not read as a result (WP0 fix).
@@ -1315,7 +1315,7 @@
     // =========================================================================
     // A second view of the C1 store: it reads PRiSM_getWell() and writes PRiSM_setWell(…, {source: 'user'}), as the card Well & test does. The
     // period is a list. Rate data has its own cells; a workspace mode brings its cells as ext.strip = [{key, short, label, entry, unit, inc, get(),
-    // set(v), ro (worked out from the data, not typed), note() (words in the empty field), title(), mark() (a word behind the name)}]; without them it has no strip. entry = 'category|unit|word of the page' (22-units.js): any unit can be typed.
+    // set(v), main (one of the three cells of a phone), ro (worked out from the data, not typed), note() (words in the empty field), title(), mark() (a word behind the name)}]; without them it has no strip. entry = 'category|unit|word of the page' (22-units.js): any unit can be typed.
     var LIQ = 'liquidRate|BPD|STB/d', GASQ = 'gasRateSmall|MSCFD|Mscf/d';
     var CELLS = [
         { key: 'pi', short: 'pᵢ', label: 'Initial reservoir pressure p_i (psia)', entry: 'pressureA|psia', inc: 5 },
@@ -1376,7 +1376,7 @@
                     (many ? '<button type="button" class="wts-u" tabindex="-1" aria-label="Unit ' + esc(u) + ', press to type another unit" data-rp-nosnap>' + esc(u) + '</button>' : u ? '<span class="wts-u0">' + esc(u) + '</span>' : '') +
                     (c.key === 'q' ? '<button type="button" class="prism-qback" id="prism_strip_qback" style="display:none" title="Take the rate of the file again" data-rp-nosnap>↺ data</button>' : '') + '</div>';
             }).join('');
-            STRIP.S = U.strip(el, { keys: (curModeKey() === 'decline' ? ['fluidType', 'tmin', 'tmax'] : ['period', 'pi', 'q'].concat(curModeExt() ? cells.slice(0, 3).map(function (c) { return c.key; }) : [])).map(function (k) { return 'prism_strip_' + k; }) });
+            STRIP.S = U.strip(el, { keys: (curModeKey() === 'decline' ? ['fluidType', 'tmin', 'tmax'] : ['period', 'pi', 'q'].concat(curModeExt() ? (cells.some(function (c) { return c.main; }) ? cells.filter(function (c) { return c.main; }) : cells.slice(0, 3)).map(function (c) { return c.key; }) : [])).map(function (k) { return 'prism_strip_' + k; }) });
             wireStrip(el);
             if (G.WTS_units && G.WTS_units.unitButtons) G.WTS_units.unitButtons(el);
         }
@@ -1946,7 +1946,7 @@
             var ds = G.PRiSM_dataset;
             if (!ds || !isArr(ds.t) || !ds.t.length) throw stop('No data loaded — load a file or the demo data on step ①.');
             well = getWell(ds);
-            if (isRateOnly(ds)) {
+            if (isRateOnly(ds) || (curModeKey() === 'decline' && toArr(ds.q || []).filter(function (x) { return isNum(x) && x > 0; }).length >= 3)) {      // "Rate only (decline)" was chosen: the rates are fitted, also when the file has pressures
                 if (typeof G.PRiSM_fitRate !== 'function') throw stop('Rate-only data: the decline fitting engine is not loaded.');
                 rateOnly = true;
                 ui.step('data', 'ok', fmt(ds.t.length) + ' pts · rate only (decline)');

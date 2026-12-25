@@ -3004,7 +3004,7 @@ function _fitTableHTML(rows, fit) {
             ? '<select id="' + id + '" data-prism-pkey="' + _esc(r.key) + '" data-prism-phys="0" aria-label="' + _esc(r.label) + '">' + r.options.map(function (o) { return '<option value="' + _esc(o) + '"' + (String(r.value) === String(o) ? ' selected' : '') + '>' + _esc(o) + '</option>'; }).join('') + '</select>'
             : '<input type="number" step="any" id="' + id + '" data-prism-pkey="' + _esc(r.key) + '" data-prism-phys="' + (r.phys ? 1 : 0) + '" value="' + _esc(_valueStr(r.value)) + '" aria-label="' + _esc(r.label + ', start value') + '">';
         var fz = r.freezeKey ? '<label class="prism-hit"><input type="checkbox" id="prism_reg_freeze_' + r.key + '" data-prism-fkey="' + _esc(r.freezeKey) + '"' + (st.paramFreeze[r.freezeKey] || (r.freezeKey === 'C' && st.paramFreeze.Cd) ? ' checked' : '') + ' aria-label="Fix ' + _esc(r.label) + '"></label>' : '';
-        return '<tr><td title="' + _esc(r.label + (unit ? ' (' + unit + ')' : '')) + '"><span class="prism-pn">' + (SHORT_NAME[r.key] || _esc(r.label)) + '</span>' + (unit ? ' <small>' + _esc(unit) + '</small>' : '') + '</td>' +
+        return '<tr><td title="' + _esc(r.label + (unit ? ' (' + unit + ')' : '')) + '"><span class="prism-pn">' + (SHORT_NAME[r.key] || _esc(_mode() === 'decline' ? String(r.label).replace(/\s*\([^()]*\)$/, '') : r.label)) + '</span>' + (unit ? ' <small>' + _esc(unit) + '</small>' : '') + '</td>' +
             '<td>' + input + '</td><td data-fit-of="' + _esc(r.key) + '"' + (old ? ' class="wts-old"' : '') + '>' + _fitCell(r, fit) + '</td>' +
             '<td class="prism-lim">' + _esc(_limitText(r)) + '</td><td>' + fz + '</td></tr>';
     }).join('');
@@ -8408,6 +8408,9 @@ var REGISTRY_ADDITIONS = {
         if (!host) return;
         var st = _getState();
 
+        // a workspace mode brings its own examples: ext.examples() = rows of a menu
+        var EX = typeof PRiSM_activeModeExt === 'function' && PRiSM_activeModeExt(), UX = W.WTS_ui;
+        EX = EX && typeof EX.examples === 'function' && UX && UX.menu ? EX : null;
         // The cards of step ① (6.4): file, paste and columns at the left, what was read at the right. Each card carries the small tabs it
         // belongs to (PRiSM_VIEWS in 01), so all of them stand in the page whatever is open.
         var fold = function (id, title, body) {
@@ -8422,7 +8425,8 @@ var REGISTRY_ADDITIONS = {
             + '      <div class="card-title">Load data</div>'
             + '      <div class="prism-row">'
             + '        <span class="wts-b prism-file">Choose file…<input type="file" id="prism_data_file" aria-label="Choose a data file" accept=".csv,.tsv,.txt,.dat,.asc,.las,.xls,.xlsx"></span>'
-            + '        <button class="wts-b" id="prism_data_demo" type="button" title="Loads a synthetic drawdown test to try the module">Example</button>'
+            + (EX ? '        <span class="wts-m"><button class="wts-b" id="prism_data_demo" type="button" title="Made-up tests to try the module">Example ▾</button><div class="wts-p wts-p--l"></div></span>'
+                  : '        <button class="wts-b" id="prism_data_demo" type="button" title="Loads a synthetic drawdown test to try the module">Example</button>')
             + '        <button class="wts-b" id="prism_data_clear" type="button" title="Takes the loaded record away">Clear</button>'
             + '        <span id="prism_data_filename" class="prism-fname"></span>'
             + '      </div>'
@@ -8504,7 +8508,7 @@ var REGISTRY_ADDITIONS = {
             + '      <div id="prism_norate" class="prism-say" style="display:none"><span>⚠ No rate in the file.</span><button class="wts-b wts-b--s" id="prism_norate_btn" type="button">Enter rates</button></div>'
             + '      <div id="prism_rateonly_banner" class="prism-say" style="display:none;"><span>⚠ Rates but no pressure: this looks like production data.</span>'
             + '        <button class="wts-b wts-b--s" id="prism_rateonly_switch" type="button">Analyse as rate-only (decline)</button></div>'
-            + '      <div class="prism-row prism-gap" id="prism_load_next" style="display:none"><span class="wts-sp"></span><button class="wts-b" type="button">Next: Flow periods ›</button></div>'
+            + '      <div class="prism-row prism-gap" id="prism_load_next" style="display:none"><span class="wts-sp"></span><button class="wts-b" type="button">Next: ' + (typeof PRiSM_activeModeExt === 'function' && PRiSM_activeModeExt() ? 'ISIP' : 'Flow periods') + ' ›</button></div>'
             + '    </div>'
             + '    <div id="prism_preview_card">' + fold('prism_preview_fold', 'Rows', '<div id="prism_data_preview" style="overflow:auto;max-height:260px">' + NONE + '</div>') + '</div>'
             + '  </div>'
@@ -8521,7 +8525,8 @@ var REGISTRY_ADDITIONS = {
         var pb = _byId('prism_data_parse');
         if (pb) pb.onclick = W.PRiSM_doParseData;
         var db = _byId('prism_data_demo');
-        if (db) db.onclick = _loadDemo;
+        if (db && EX) UX.menu(db, db.nextElementSibling, { rows: function () { return EX.examples(); } });
+        else if (db) db.onclick = _loadDemo;
         var cb = _byId('prism_data_clear');
         if (cb) cb.onclick = _clearData;
         var rs = _byId('prism_rateonly_switch');
@@ -8640,7 +8645,8 @@ var REGISTRY_ADDITIONS = {
             if (cut) e.lastChild.onclick = function () { _view(1, 'clean'); };
         }
         if (r) {
-            r.style.display = has && mr.some(function (x) { return x.q; }) ? '' : 'none';
+            // a workspace mode (DFIT) writes the table itself and reads the rates of the file: no such line there
+            r.style.display = has && !(typeof PRiSM_activeModeExt === 'function' && PRiSM_activeModeExt()) && mr.some(function (x) { return x.q; }) ? '' : 'none';
             r.firstChild.textContent = ds && ds.q ? '⚠ The rates typed under Rates are in use, not those of the file.' : 'The rates typed under Rates are in use.';
         }
     }

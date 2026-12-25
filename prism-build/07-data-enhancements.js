@@ -1297,6 +1297,9 @@
         if (!host) return;
         var st = _getState();
 
+        // a workspace mode brings its own examples: ext.examples() = rows of a menu
+        var EX = typeof PRiSM_activeModeExt === 'function' && PRiSM_activeModeExt(), UX = W.WTS_ui;
+        EX = EX && typeof EX.examples === 'function' && UX && UX.menu ? EX : null;
         // The cards of step ① (6.4): file, paste and columns at the left, what was read at the right. Each card carries the small tabs it
         // belongs to (PRiSM_VIEWS in 01), so all of them stand in the page whatever is open.
         var fold = function (id, title, body) {
@@ -1311,7 +1314,8 @@
             + '      <div class="card-title">Load data</div>'
             + '      <div class="prism-row">'
             + '        <span class="wts-b prism-file">Choose file…<input type="file" id="prism_data_file" aria-label="Choose a data file" accept=".csv,.tsv,.txt,.dat,.asc,.las,.xls,.xlsx"></span>'
-            + '        <button class="wts-b" id="prism_data_demo" type="button" title="Loads a synthetic drawdown test to try the module">Example</button>'
+            + (EX ? '        <span class="wts-m"><button class="wts-b" id="prism_data_demo" type="button" title="Made-up tests to try the module">Example ▾</button><div class="wts-p wts-p--l"></div></span>'
+                  : '        <button class="wts-b" id="prism_data_demo" type="button" title="Loads a synthetic drawdown test to try the module">Example</button>')
             + '        <button class="wts-b" id="prism_data_clear" type="button" title="Takes the loaded record away">Clear</button>'
             + '        <span id="prism_data_filename" class="prism-fname"></span>'
             + '      </div>'
@@ -1393,7 +1397,7 @@
             + '      <div id="prism_norate" class="prism-say" style="display:none"><span>⚠ No rate in the file.</span><button class="wts-b wts-b--s" id="prism_norate_btn" type="button">Enter rates</button></div>'
             + '      <div id="prism_rateonly_banner" class="prism-say" style="display:none;"><span>⚠ Rates but no pressure: this looks like production data.</span>'
             + '        <button class="wts-b wts-b--s" id="prism_rateonly_switch" type="button">Analyse as rate-only (decline)</button></div>'
-            + '      <div class="prism-row prism-gap" id="prism_load_next" style="display:none"><span class="wts-sp"></span><button class="wts-b" type="button">Next: Flow periods ›</button></div>'
+            + '      <div class="prism-row prism-gap" id="prism_load_next" style="display:none"><span class="wts-sp"></span><button class="wts-b" type="button">Next: ' + (typeof PRiSM_activeModeExt === 'function' && PRiSM_activeModeExt() ? 'ISIP' : 'Flow periods') + ' ›</button></div>'
             + '    </div>'
             + '    <div id="prism_preview_card">' + fold('prism_preview_fold', 'Rows', '<div id="prism_data_preview" style="overflow:auto;max-height:260px">' + NONE + '</div>') + '</div>'
             + '  </div>'
@@ -1410,7 +1414,8 @@
         var pb = _byId('prism_data_parse');
         if (pb) pb.onclick = W.PRiSM_doParseData;
         var db = _byId('prism_data_demo');
-        if (db) db.onclick = _loadDemo;
+        if (db && EX) UX.menu(db, db.nextElementSibling, { rows: function () { return EX.examples(); } });
+        else if (db) db.onclick = _loadDemo;
         var cb = _byId('prism_data_clear');
         if (cb) cb.onclick = _clearData;
         var rs = _byId('prism_rateonly_switch');
@@ -1529,7 +1534,8 @@
             if (cut) e.lastChild.onclick = function () { _view(1, 'clean'); };
         }
         if (r) {
-            r.style.display = has && mr.some(function (x) { return x.q; }) ? '' : 'none';
+            // a workspace mode (DFIT) writes the table itself and reads the rates of the file: no such line there
+            r.style.display = has && !(typeof PRiSM_activeModeExt === 'function' && PRiSM_activeModeExt()) && mr.some(function (x) { return x.q; }) ? '' : 'none';
             r.firstChild.textContent = ds && ds.q ? '⚠ The rates typed under Rates are in use, not those of the file.' : 'The rates typed under Rates are in use.';
         }
     }

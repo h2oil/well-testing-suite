@@ -380,13 +380,13 @@
     var _job = null;          // {token, job, cancelled}
     var _token = 0;
     var _status = { text: '', level: 'info' };
-    function _setStatus(text, level) {
+    function _setStatus(text, level, brief) {      // brief: the shorter words for the bar of the page
         _status = { text: _txt(text), level: level || 'info' };
         var el = _byId('prism_dfit_status');
         if (el) { el.textContent = _status.text; el.className = 'prism-dfit-status prism-dfit-status--' + _status.level; }
         // on the page the grey text of the bar says it; what needs a look stands in the message line too, where it cannot be cut
         var b = _inDfit() ? _byId('prism_status') : null;
-        if (b) { b.textContent = b.title = _status.text; b.classList.toggle('is-bad', _status.level === 'warn'); b.classList.toggle('is-good', _status.level === 'ok'); if (_status.level === 'warn') _say(_status.text); }
+        if (b) { b.textContent = brief || _status.text; b.title = _status.text; b.classList.toggle('is-bad', _status.level === 'warn'); b.classList.toggle('is-good', _status.level === 'ok'); if (_status.level === 'warn') _say(_status.text); }
     }
     // the reason a pipeline run failed, with the next step: the engine's first error, else its first stage warning
     function _failText(run) {
@@ -648,7 +648,7 @@
             finish();
             _nAnalyse++;
             _jobDone();   // 5.1 (C51-6): route 'prism', kind 'dfit' — only here (never on cancel, failure or a missing engine)
-            _setStatus('✓ Analysis ' + _nAnalyse + ' complete' + (run && run.counts && _isNum(run.counts.evals) ? ' (' + _f(run.counts.evals, 0) + ' evaluations)' : '') + '.', 'ok');
+            _setStatus('✓ Analysis ' + _nAnalyse + ' complete' + (run && run.counts && _isNum(run.counts.evals) ? ' (' + _f(run.counts.evals, 0) + ' evaluations)' : '') + '.', 'ok', '✓ Done');
             return run;
         };
         var fail = function (err) {
@@ -833,7 +833,8 @@
         if (!isFinite(X) || X < plot.x - 1 || X > plot.x + plot.w + 1) return;
         ctx.save(); ctx.strokeStyle = color; ctx.lineWidth = 1.5; if (dash && ctx.setLineDash) ctx.setLineDash(dash);
         ctx.beginPath(); ctx.moveTo(X, plot.y); ctx.lineTo(X, plot.y + plot.h); ctx.stroke();
-        if (label) { if (ctx.setLineDash) ctx.setLineDash([]); ctx.fillStyle = color; ctx.font = '11px sans-serif'; ctx.textAlign = 'left'; ctx.textBaseline = 'top'; ctx.fillText(label, X + 3, plot.y + 3, 140); }
+        var left = X > plot.x + 0.6 * plot.w;      // near the right edge, where the legend stands, the words go to the left of the line
+        if (label) { if (ctx.setLineDash) ctx.setLineDash([]); ctx.fillStyle = color; ctx.font = '11px sans-serif'; ctx.textAlign = left ? 'right' : 'left'; ctx.textBaseline = 'top'; ctx.fillText(label, X + (left ? -4 : 3), plot.y + 3, 140); }
         ctx.restore();
     }
     function _hline(ctx, plot, Y, color, dash, label) {
@@ -1488,7 +1489,7 @@
                  opts: { title: 'Leak plot', xLabel: "t′", yLabel: L.form === 'radial' ? 'y_rad' : 'y_lin' } };
     };
     function _lk() { var r = _st()._dfitLk; return (r && r.ok && _arr(r.t)) ? r : null; }
-    var NEED_LK = 'Run the leak-off model (step ④ → Leak-off model) to draw this plot.';
+    var NEED_LK = 'Press Simulate to draw this plot.';
     B.dfitLkP = function (run, T, ds) {
         var r = _lk();
         if (!r) return { error: NEED_LK };
@@ -1578,6 +1579,7 @@
     // else the same steps here (02 runs the post-draw hooks on paint because opts.plotKey is set).
     function drawPlot(canvas, key, extra) {
         if (!canvas) return false;
+        if (!(extra && _own(extra, 'slimRight'))) { var e0 = { slimRight: true }; if (extra) for (var ke in extra) if (_own(extra, ke)) e0[ke] = extra[ke]; extra = e0; }      // no empty strip beside the axes
         if ((LINK_KEYS[key] || LK_LINK[key]) && !(extra && _own(extra, 'hoverEvent'))) {
             var ex = {}; if (extra) for (var k0 in extra) if (_own(extra, k0)) ex[k0] = extra[k0];
             ex.hoverEvent = true; extra = ex;
@@ -2027,18 +2029,22 @@
                 onOpen: function (on) { _foldOpen[id] = on; if (on) _drawIn(f); if (typeof G.PRiSM_fitPlots === 'function') G.PRiSM_fitPlots(); } });
         });
     }
+    function _roomPx() { var b = _byId('pgBody'), m = HAS_DOC && document.querySelector ? document.querySelector('.main') : null; if (m && m.getAttribute && m.getAttribute('data-w') === 's') return 300; return b && b.style && b.style.getPropertyValue ? parseFloat(b.style.getPropertyValue('--wts-room')) : NaN; }
     // a chart that takes the free height of its view; the column beside it (or under it on a narrow page) scrolls in itself
     function _big(key, h) { return _chart(key, h || 300).replace('<canvas ', '<canvas data-dfit-room '); }
     function _io(left, right, wide) { return '<div class="prism-dfit-io"><div class="prism-dfit-l">' + left + '</div><div class="prism-dfit-r"' + (wide ? ' style="flex-basis:' + wide + 'px"' : '') + '>' + right + '</div></div>'; }
     function _rooms(h, box) {
         var R = G.PRiSM_roomCharts = _isObj(G.PRiSM_roomCharts) ? G.PRiSM_roomCharts : {};
         Array.prototype.forEach.call(h.querySelectorAll('canvas[data-dfit-room]'), function (cv) {
-            R[cv.id] = { box: box, min: 220, max: 900, draw: function (k, W, H) { k.style.height = H + 'px'; drawPlot(k, k.getAttribute('data-dfit-plot')); } };
+            R[cv.id] = { box: box, get min() { return document.querySelector('.main[data-w=s]') ? 270 : /leakoff/.test(box) ? 150 : 200; }, max: 900,
+                get below() { var t = /channels/.test(box) ? _byId('prism_panel_1_dfit-tests') : null; return (/_panel_/.test(box) ? 20 : /leakoff/.test(box) ? 26 : 9) + (t ? t.offsetHeight + 8 : 0); },      // the card of the tests stands over the channels
+                draw: function (k, W, H) { k.style.height = H + 'px'; drawPlot(k, k.getAttribute('data-dfit-plot')); } };
         });
     }
     // a switch of charts over a big chart: '<span data-dfit-seg="name">'; the picked key is kept in _seg[name]
-    var _seg = { aca: 'dfitAcaLogLog', lk: 'dfitLkP' };
-    var SEGS = { aca: [['dfitAcaLogLog', 'Log-log'], ['dfitFlowDim', 'Flow dimension'], ['dfitFL', 'Linear flow'], ['dfitImpLin', 'Impulse'], ['dfitPiTraj', 'p_i with time']],
+    var _seg = { aca: 'dfitAcaLogLog', lk: 'dfitLkP', ch: 'dfitHistory' };
+    var SEGS = { ch: [['dfitHistory', 'History'], ['dfitConv', 'Bottomhole conversion']],
+                 aca: [['dfitAcaLogLog', 'Log-log'], ['dfitFlowDim', 'Flow dimension'], ['dfitFL', 'Linear flow'], ['dfitImpLin', 'Impulse'], ['dfitPiTraj', 'p_i with time']],
                  lk: [['dfitLkP', 'Pressure'], ['dfitLkQ', 'Volumes'], ['dfitLkGeom', 'Size'], ['dfitLkRes', 'Residuals']] };
     function _segRow(name) { return '<div class="prism-dfit-segrow" data-dfit-seg="' + name + '"></div>'; }
     function _segs(h, again) {
@@ -2054,7 +2060,7 @@
     function _btnA(id, label, act, arg, cls) { return _btn(id, label, act, cls).replace('data-dfit-act="' + act + '"', 'data-dfit-act="' + act + '" data-dfit-arg="' + _esc(arg) + '"'); }
     function _tag(text, title) { return text ? ' <span class="prism-dfit-tag"' + (title ? ' title="' + _esc(title) + '"' : '') + '>' + _esc(text) + '</span>' : ''; }
     // the word of a label for the narrow places of the page (the report keeps its long text): "medium" + a grey "provisional"
-    function _labTag(l, ok) { return !l || l === '—' ? '' : _tag(l + (l === 'not-estimable' || l === 'stale' || ok ? '' : ' · provisional'), ok ? 'Calibrated on synthetic cases' : 'Provisional: not yet calibrated against known cases'); }
+    function _labTag(l, ok, narrow) { return !l || l === '—' ? '' : _tag((l === 'not-estimable' ? 'cannot be told' : l) + (l === 'not-estimable' || l === 'stale' || ok ? '' : narrow ? ', prov.' : ', provisional'), ok ? 'Calibrated on synthetic cases' : 'Provisional: not yet calibrated against known cases'); }
     // 5.4: "From the well model" beside "Apply survey" — only when the well model offers its DFIT survey (WTS_wp_model.toDfitSurvey)
     function _wmSurveyBtn() {
         var Mm = G.WTS_wp_model; if (!Mm || typeof Mm.toDfitSurvey !== 'function') return '';
@@ -2292,10 +2298,10 @@
                    '<span id="prism_dfit_progress" class="prism-dfit-progress" style="display:none"></span>' +
                    '<span id="prism_dfit_status" class="prism-dfit-status prism-dfit-status--' + _status.level + '">' + _esc(_status.text) + '</span>' +
                    '<div id="prism_dfit_msg" class="prism-dfit-warn" style="display:none"></div></div>';
-        var demo = '<span class="prism-dfit-demo"><label for="prism_dfit_demo">Demo</label><select id="prism_dfit_demo">' +
+        var demo = '<span class="prism-hid"><label for="prism_dfit_demo">Demo</label><select id="prism_dfit_demo">' +
                    DEMOS.map(function (x) { return '<option value="' + x[0] + '"' + (T.dsRef && T.dsRef.kind === 'demo' && T.dsRef.id === x[0] ? ' selected' : '') + '>' + _esc(x[1]) + '</option>'; }).join('') + '</select>' +
                    _btn('prism_dfit_demo_btn', 'Load demo DFIT', 'demo') + '</span>';
-        if (!_hasData(ds)) html += _note('Load a DFIT record below (time, pressure, rate in bbl/min; surface pressure and temperature when there are any), or start from a demo.') +
+        if (!_hasData(ds)) html += _note('Load a DFIT record below (time, pressure, rate in bbl/min; surface pressure and temperature when there are any), or start from an example (① Data, Load & check).') +
                     '<div class="prism-dfit-bar">' + demo + _btn('prism_dfit_gauge_btn', 'Build from gauge records', 'gauge') + _btn('prism_dfit_plan_btn', 'Plan a DFIT', 'plan') + _btn('prism_dfit_sandbox_btn', 'Leak-off sandbox', 'sandbox') + '</div>';
         html += _staleLine(T);
         var rows = d.tests.map(function (t) {
@@ -2308,7 +2314,7 @@
         html += _table(['Test', 'Zone', 'Datum TVD (ft)', 'Dataset', 'ISIP (psi/ft)', 'Closure (psi/ft)', 'p_i (psi/ft)', 'Grade'], rows, 'prism_dfit_tests_tbl');
         html += '<div class="prism-dfit-bar">' + _btn('prism_dfit_test_add', '+ Add test', 'addTest') + _btn('prism_dfit_zone', 'Rename zone', 'zone') +
                 d.tests.filter(function (t) { return t.id !== d.active; }).map(function (t) { return _btnA('prism_dfit_open_' + t.id, 'Open ' + t.id, 'openTest', t.id); }).join('') +
-                (d.tests.length > 1 ? _btnA('prism_dfit_del_' + T.id, 'Delete ' + T.id, 'deleteTest', T.id) : '') + (_hasData(ds) ? '<span class="wts-sp"></span>' + demo : '') + '</div>';
+                (d.tests.length > 1 ? _btnA('prism_dfit_del_' + T.id, 'Delete ' + T.id, 'deleteTest', T.id) : '') + (_hasData(ds) ? demo : '') + '</div>';
         if (d.tests.length >= 2) html += _fold('overlay', 'Compare the tests', '<div class="prism-dfit-two">' + _chart('dfitStress', 240) + _chart('dfitOverlay', 240) + '</div>', 'gradients against depth, G·dP/dG of each test');
         h.innerHTML = html;
         _folds(h);
@@ -2329,10 +2335,10 @@
                 return '<tr><td>' + (i + 1) + '</td><td><select id="prism_dfit_str_' + i + '_key" data-dfit-str="' + i + ':key" aria-label="String ' + (i + 1) + ' tubular">' + tubOpts(s.tubKey) + '</select></td><td>' +
                        cell(i, 'id', s.id, 3) + '</td><td>' + cell(i, 'od', s.od, 3) + '</td><td>' + cell(i, 'top', s.topMd, 0) + '</td><td>' + cell(i, 'bot', s.botMd, 0) + '</td></tr>';
             }).join('') + '</tbody></table></div>' : '';
-        var sv = I.survey || [], card = function (title, body) { return '<div class="card"><div class="card-title">' + _esc(title) + '</div>' + body + '</div>'; };
+        var sv = I.survey || [], rm = _roomPx(), roomy = !(rm < 600);      // little height: the parts that are seldom changed start closed, their line says what is in them
         var A = [], C2 = [], html = '';
-        A.push(card('Datum and gauge', _fields(FIELDS.well) +
-                   (!_num(I.datumTvd) ? _verdict('warn', 'Enter the datum TVD: gradients and the bottomhole conversion are disabled without it.') : '')));
+        A.push(_fold('datum', 'Datum and gauge', _fields(FIELDS.well) +
+                   (!_num(I.datumTvd) ? _verdict('warn', 'Enter the datum TVD: gradients and the bottomhole conversion are disabled without it.') : ''), _num(I.datumTvd) ? _f(I.datumTvd, 0) + ' ft TVD' : 'enter the datum TVD', true));
         A.push(_fold('survey', 'Survey', '<div class="fg-item"><label for="prism_dfit_survey">Survey (MD TVD per line, ft)</label><textarea id="prism_dfit_survey" rows="3">' +
                    _esc(sv.map(function (r) { return r[0] + ' ' + r[1]; }).join('\n')) + '</textarea></div>' +
                    '<div class="prism-dfit-bar">' + _btn('prism_dfit_survey_apply', 'Apply survey', 'survey') + _wmSurveyBtn() + '</div>',
@@ -2341,14 +2347,15 @@
         A.push(_fold('strings', 'Flow path to the perforations', (strRows.length ? strHTML : _note('No strings: the conversion uses a constant gradient and no pipe friction.')) +
                 '<div class="prism-dfit-bar">' + _btn('prism_dfit_str_add', '+ String', 'strAdd') +
                 (strRows.length ? _btnA('prism_dfit_str_del', '− Last string', 'strDel', strRows.length - 1) : '') + '</div>',
-                S1.length ? S1.map(function (x) { return 'ID ' + _f(x.id, 3) + ' in to ' + _f(x.botMd, 0) + ' ft'; }).join(', ') : 'no strings', true));
-        A.push(card('Perforations', _fields(FIELDS.perfs)));
-        C2.push(card('Rock and fracture', _fields(FIELDS.rock.slice(0, 1).concat([['rock.EpSource', 'E′ source']], FIELDS.rock.slice(1, 4)))));
+                S1.length ? S1.map(function (x) { return 'ID ' + _f(x.id, 3) + ' in to ' + _f(x.botMd, 0) + ' ft'; }).join(', ') : 'no strings', roomy));
+        A.push(_fold('perfs', 'Perforations', _fields(FIELDS.perfs), (_isNum(I.perfs.n) ? _f(I.perfs.n, 0) + ' holes, ' : '') + _displayOf('perfs.dIn', I.perfs.dIn) + ' in, C_d ' + _displayOf('perfs.cd', I.perfs.cd), roomy));
+        C2.push(_fold('rock', 'Rock and fracture', _fields(FIELDS.rock.slice(0, 1).concat([['rock.EpSource', 'E′ source']], FIELDS.rock.slice(1, 4))), 'E′ ' + (_displayOf('rock.Ep', I.rock.Ep) || '—') + ' million psi, h_f ' + _f(I.rock.hf, 0) + ' ft', true));
         C2.push(_fold('rockmore', 'Barrier, overburden, friction', _fields(FIELDS.rock.slice(4)), _displayOf('rock.sigmaVGrad', I.rock.sigmaVGrad) + ' psi/ft overburden, friction ' + _displayOf('rock.muFricWarn', I.rock.muFricWarn) + ' / ' + _displayOf('rock.muFricVeto', I.rock.muFricVeto) + ', Biot ' + _displayOf('rock.biot', I.rock.biot)));
         var P0 = I.priors;
         C2.push(_fold('priors', 'What is known already', _fields(FIELDS.priors), _isNum(P0.sigmaGrad) || _isNum(P0.piGrad) ? [_isNum(P0.sigmaGrad) ? 'closure ' + _displayOf('priors.sigmaGrad', P0.sigmaGrad) + ' psi/ft' : '', _isNum(P0.piGrad) ? 'p_i ' + _displayOf('priors.piGrad', P0.piGrad) + ' psi/ft' : ''].filter(Boolean).join(', ') : 'no gradient from other tests'));
         var FL = FIELDS.fluid;
-        C2.push(card('Injected fluid and temperature', _fields([['fluid.kind', 'Fluid'], FL[0], FL[2], FL[6], ['temp.model', 'Temperature model'], FIELDS.temp[0], FIELDS.temp[1]])));
+        var kindName = (SELECTS['fluid.kind'].filter(function (o) { return o[0] === I.fluid.kind; })[0] || ['', I.fluid.kind])[1];
+        C2.push(_fold('fluid', 'Injected fluid and temperature', _fields([['fluid.kind', 'Fluid'], FL[0], FL[2], FL[6], ['temp.model', 'Temperature model'], FIELDS.temp[0], FIELDS.temp[1]]), kindName + ', ' + _displayOf('fluid.rhoPpg', I.fluid.rhoPpg) + ' ppg, ' + _displayOf('fluid.muCp', I.fluid.muCp) + ' cp, ' + _displayOf('fluid.tInjF', I.fluid.tInjF) + ' °F', roomy));
         C2.push(_fold('fluidmore', 'Salinity, friction reducer, gel, warm-up', _fields([FL[1], FL[3], FL[4], FL[5]].concat(FIELDS.temp.slice(2))), 'friction reduction ' + (_displayOf('fluid.fr', I.fluid.fr) || '0') + ', warm-up ' + _displayOf('temp.tauLoH', I.temp.tauLoH) + ' to ' + _displayOf('temp.tauHiH', I.temp.tauHiH) + ' h'));
         var ev = run && run.events, fr = run && run.frac && run.frac.chosen, evCard = '', taken = '';
         taken += _rbox('System compressibility and wellbore storage', [
@@ -2431,9 +2438,10 @@
             _rrow('Atmospheric correction applied (psi)', pr && pr.applied ? _f(pr.applied.atmDelta, 3) : '—'),
             _rrow('Masked samples', pr && pr.applied ? _f(pr.applied.masked, 0) : '—')]);
         (pr && pr.flags || []).slice(0, 6).forEach(function (f) { if (f && f.text) html += _verdict(f.level === 'bad' ? 'bad' : (f.level === 'info' ? 'ok' : 'warn'), f.text); });
-        html = '<div class="prism-dfit-two"><div>' + html + '</div><div>' + _chart('dfitHistory', 200) + _chart('dfitConv', 180) + '</div></div>';
+        html = _io(_segRow('ch') + _big(_seg.ch, 240), html);
         if (!_hasData(ds)) html = _note('Load a DFIT first.') + html;
         h.innerHTML = html;
+        _segs(h, function () { PANEL_RENDER.channels(h); _drawIn(h); }); _rooms(h, h.id);
     };
     PANEL_RENDER.triage = function (h) {
         var run = _run(), tr = run && run.triage;
@@ -2482,7 +2490,7 @@
         fams.sort();
         var shown = {}, tb = fams.map(function (f) {
             var F = c.families && c.families[f];
-            return '<tr class="is-fam"><td colspan="4"><i style="background:' + (FAM_COLORS[f] || '#8b949e') + '"></i>' + _esc(f || '—') + (FN[f] ? ' ' + FN[f] : '') + (F && _isNum(F.p50) ? '<span>median ' + _f(F.p50, 0) + ', ' + _f(F.p10, 0) + '–' + _f(F.p90, 0) + '</span>' : '') + '</td></tr>' +
+            return '<tr class="is-fam"' + (F && _isNum(F.p50) ? ' title="Median ' + _f(F.p50, 0) + ' psia, P10 to P90 ' + _f(F.p10, 0) + ' to ' + _f(F.p90, 0) + '"' : '') + '><td colspan="4"><i style="background:' + (FAM_COLORS[f] || '#8b949e') + '"></i>' + _esc(f || '—') + (FN[f] ? ' ' + FN[f] : '') + (F && _isNum(F.p50) ? '<span>median ' + _f(F.p50, 0) + ' ±' + _f((F.p90 - F.p10) / 2, 0) + '</span>' : '') + '</td></tr>' +
                 picks.filter(function (p) { return p.family === f; }).map(function (p) {
                     var nm = METHOD_NAME[p.method] || p.method, first = !shown[p.method]; shown[p.method] = true;
                     return '<tr><td><button type="button" class="prism-dfit-why" ' + (first ? 'id="prism_dfit_why_' + _esc(p.method) + '" ' : '') + 'data-dfit-act="why" data-dfit-arg="' + _esc(p.method) + '" title="Show it on its plot and say how it works" aria-label="Why ' + _esc(nm) + '?">' + _esc(nm) + '</button></td><td>' + _f(p.p, 0) + '</td><td>' + _f(p.G, 2) + '</td><td' +
@@ -2492,7 +2500,7 @@
         html += '<table class="prism-dfit-t" id="prism_dfit_picks_tbl"><thead><tr><th>Method</th><th>psia</th><th>G</th><th>Counts</th></tr></thead><tbody>' + tb + '</tbody></table>';
         var d = run.derivs, i0 = d && _arr(d.p) ? _nearestIdx(d.p, (byHand && _isNum(cp.p)) ? cp.p : _closureP(T.summary)) : -1;
         html += '<div class="prism-dfit-bar">' + _btn('prism_dfit_override_btn', 'Set closure by hand…', 'override') +
-                (cl.mode === 'range' ? _btnA('prism_dfit_fam_F1', 'Use the F1 end for hand-offs', 'familyEnd', 'F1') + _btnA('prism_dfit_fam_F2', 'Use the F2 end for hand-offs', 'familyEnd', 'F2') : '') +
+                (cl.mode === 'range' ? _btnA('prism_dfit_fam_F1', 'Use the F1 end', 'familyEnd', 'F1') + _btnA('prism_dfit_fam_F2', 'Use the F2 end', 'familyEnd', 'F2') : '') +
                 (byHand ? _btn('prism_dfit_override_clear', 'Back to automatic', 'clearOverride') : '') +
                 // keyboard equivalent of the closure-marker drag (§7.14): ← / → move by one resampled point (Shift × 10), Enter commits one pick-log entry, Escape restores the marker
                 (i0 >= 0 ? '<button type="button" class="btn btn-secondary" id="prism_dfit_marker" data-dfit-idx="' + i0 + '" aria-describedby="prism_dfit_marker_help">Closure marker: ' + _esc(_f(d.p[i0], 0)) + ' psia</button>' : '') + '</div>' +
@@ -2560,8 +2568,9 @@
         var run = _run(), k = run && run.classification;
         if (!k || k.ok === false) { h.innerHTML = _note('Press ▶ Analyse to classify the leak-off type.'); return; }
         var sc = k.scores || {};
-        var html = _rbox('Leak-off type', [_rrow('Type', k.type + (_typeCal() ? '' : ' (provisional)')), _rrow('Confidence', _typeCal() ? 'calibrated' : TYPE_NOTE), _rrow('Alternatives', (k.alt || []).join(', ') || '—'),
+        var html = _rbox('Leak-off type', [_rrow('Type', k.type + (_typeCal() ? '' : ' (provisional)')), _rrow('Confidence', _typeCal() ? 'calibrated' : 'provisional'), _rrow('Alternatives', (k.alt || []).join(', ') || '—'),
                     _rrow('R_vis (closure visibility)', _f(k.features && k.features.Rvis, 3)), _rrow('D / D_ref at closure', _f(k.features && k.features.DoverDref, 3))]);
+        if (!_typeCal()) html += _note(TYPE_NOTE.charAt(0).toUpperCase() + TYPE_NOTE.slice(1) + '.');
         var evH = ''; (k.evidence || []).slice(0, 6).forEach(function (e) { evH += _note(e); });
         if (evH) html += _fold('typeev', 'Evidence', evH, (k.evidence || [])[0], true);
         html += _fold('typesc', 'Scores of all types', _table(['Type', 'Rule score (not a probability)'], Object.keys(sc).map(function (x) { return [x, _f(sc[x], 2)]; }), 'prism_dfit_class_tbl'), Object.keys(sc).sort(function (a, b) { return sc[b] - sc[a]; }).slice(0, 2).map(function (x) { return x + ' ' + _f(sc[x], 2); }).join(', '));
@@ -2980,9 +2989,11 @@
                _table(['Input', 'Distribution', 'Provenance'], (U.inputs || []).map(function (i) { return [i.name, i.dist, i.provenance || '—']; })) +
                _note(_f(U.n, 0) + ' draws, seed ' + _f(U.seed, 0) + ', mode ' + U.mode + '.') + '</div></div>';
     }
-    var _idOf = null;
+    // the match of this session with everything identify() asks for; the test stores only its parameters (6.4: the short form gave no answer at all)
+    var _idOf = null, _lkFull = null;
+    function _fullFit(T) { return _lkFull && T && T.lk && T.lk.fit && _lkFull.id === T.id && _lkFull.preset === T.lk.preset ? _lkFull.fit : null; }
     function _tellHTML() {
-        var T = test(), fit = T.lk && T.lk.fit, f = _fn('PRiSM_dfit_identify'), id = null;
+        var T = test(), fit = _fullFit(T), f = _fn('PRiSM_dfit_identify'), id = null;
         if (fit && f) {
             if (_idOf && _idOf.fit === fit && _idOf.f === f) id = _idOf.id;
             else { try { id = f(fit, {}); } catch (e) { id = null; } _idOf = { fit: fit, f: f, id: id }; }      // worked out once per fit: the part is written with every refresh
@@ -2991,7 +3002,7 @@
         return _table(['Parameter', 'Status', '±', 'Sentence'], id.rows.map(function (r) { return [r.param, r.status, _sig(r.pm, 3), r.text]; }), 'prism_dfit_tell_tbl') +
                (id.sloppyText ? _note(id.sloppyText) : '') +
                (_arr(id.voi) ? _table(['Information', 'Reduction', 'Sentence'], id.voi.map(function (v) { return [v.source, _f(v.reduction, 2), v.text]; })) : '') +
-               (_arr(id.extend) ? _table(['Shut-in (d)', 'σ(p_i) (psi)', 'k range (md)', 'P(radial)'], id.extend.map(function (x) { return [_f(x.tEndD, 1), _f(x.sdPi, 0), x.kRange ? _sig(x.kRange[0], 2) + ' – ' + _sig(x.kRange[1], 2) : '—', _f(x.pRadial, 2)]; })) : '');
+               (_arr(id.extend) && id.extend.length && id.extend.every(function (x) { return x.pFixed; }) ? _note('A longer shut-in is not judged here: p_i was held in this match.') : _arr(id.extend) ? _table(['Shut-in (d)', 'σ(p_i) (psi)', 'k range (md)', 'P(radial)'], id.extend.map(function (x) { return [_f(x.tEndD, 1), _f(x.sdPi, 0), x.kRange ? _sig(x.kRange[0], 2) + ' – ' + _sig(x.kRange[1], 2) : '—', _f(x.pRadial, 2)]; })) : '');
     }
     function _readSandbox() {
         var d = dstate(); if (!_isObj(d.sandbox)) d.sandbox = { V: 25, q: 5, tEnd: 300 };
@@ -3029,6 +3040,7 @@
             var grp = _clone(fit.groups) || {};
             if (o.structural && _isObj(fit.structural)) grp.structural = _clone(fit.structural);
             T.lk = { cfg: cfg, preset: preset, fit: { params: fit.params, ci95: fit.ci95, ci95Inflated: fit.ci95Inflated, groups: grp, chi2: fit.chi2, at: _nowISO() }, gridN: null };
+            _lkFull = { id: T.id, preset: preset, fit: fit };      // the whole match, for "What this test can tell"; the test keeps the short form above
             logEntry(T, 'lk.fit', null, preset, o.structural ? 'History match with the structural spread' : 'History match');
             _emit('prism:dfit-model-updated', { kind: 'fit', ok: true });
             _emit('prism:dfit-updated', { what: 'all', source: 'user' });
@@ -3225,8 +3237,8 @@
         var note = function (t) { if (t) rows.push('<tr class="is-note"><td colspan="2">' + _esc(t) + '</td></tr>'); };
         var up = T.picks.isip && T.picks.isip.source === 'user', cp = T.picks.closure && T.picks.closure.source === 'user';
         var hand = _tag('by hand', 'Set by hand, not by the rules');
-        row('ISIP', 'psia', s.isip && _isNum(s.isip.value) ? _f(s.isip.value, 0) + ' <small>±' + _f(s.isip.spread, 0) + '</small>' : null, up ? hand : s.isip ? _labTag(s.isip.label || s.isip.confidence, _kCal('isip')) : '');
-        row('Closure', 'psia', c.mode === 'single' ? _f(c.value, 0) : c.mode === 'range' ? _f(c.lo, 0) + '–' + _f(c.hi, 0) : 'not reached', cp ? hand : c.mode === 'single' || c.mode === 'range' ? _labTag(c.label, _clCal(c.mode, c.label)) : '');
+        row('ISIP', 'psia', s.isip && _isNum(s.isip.value) ? _f(s.isip.value, 0) + ' <small>±' + _f(s.isip.spread, 0) + '</small>' : null, up ? hand : s.isip ? _labTag(s.isip.label || s.isip.confidence, _kCal('isip'), true) : '');
+        row('Closure', 'psia', c.mode === 'single' ? _f(c.value, 0) : c.mode === 'range' ? _f(c.lo, 0) + '–' + _f(c.hi, 0) : 'not reached', cp ? hand : c.mode === 'single' || c.mode === 'range' ? _labTag(c.label, _clCal(c.mode, c.label), true) : '');
         if (c.mode === 'range') note('Medians ' + ['F1', 'F2'].filter(function (k) { return c.families && c.families[k] && _isNum(c.families[k].p50); }).map(function (k) { return k + ' ' + _f(c.families[k].p50, 0); }).join(', '));
         if (_st()._dfitWhatIf) note('With the what-if closure');
         row('Closure gradient', 'psi/ft', _isNum(g) ? _f(g, 3) + ' <small>' + _f(g / 0.052, 2) + ' ppg</small>' : null);
@@ -3236,15 +3248,16 @@
         row('Γ', 'psi/√min', _isNum(s.Gamma) ? _f(s.Gamma, 2) : null);
         row('C<sub>L</sub>', 'ft/√min', _isNum(s.CL) ? _sig(s.CL, 3) : null, _isNum(s.CL) ? _tag('conditional', 'It holds for the fracture shape, h_f and E′ that were used') : '');
         row(s.model === 'radial' ? 'R' : 'x<sub>f</sub>', 'ft', _isNum(s.xf) ? _f(s.xf, 1) : _isNum(s.R) ? _f(s.R, 1) : null, _isNum(s.xf) || _isNum(s.R) ? _tag(s.model || 'radial', 'Shape of the fracture') : '');
-        row('p<sub>i</sub>', 'psia', s.pi && _isNum(s.pi.value) ? _f(s.pi.value, 0) : null, s.pi && _isNum(s.pi.value) ? _labTag(s.pi.label, _kCal('pi')) : '');
+        row('p<sub>i</sub>', 'psia', s.pi && _isNum(s.pi.value) ? _f(s.pi.value, 0) : null, s.pi && _isNum(s.pi.value) ? _labTag(s.pi.label, _kCal('pi'), true) : '');
         if (s.pi && _isNum(s.pi.lo) && _isNum(s.pi.hi)) note('between ' + _f(s.pi.lo, 0) + ' and ' + _f(s.pi.hi, 0) + ' psia');
         var kb = _kBoundsTxt(s.kLo, s.kHi);
         if (_isNum(s.khmu)) row('kh/μ', 'md·ft/cp', _sig(s.khmu, 3)); else row('k', 'md', _isNum(s.k) && s.k > 0 ? _sig(s.k, 3) : kb);
         if (!_isNum(s.khmu) && _isNum(s.k) && s.k > 0 && kb) note('k bounds ' + kb + ' md');
-        row('Grade', '', _esc(s.grade || '—'), s.grade ? _tag('triage ' + (s.triage || '—') + (_kCal('grade') ? '' : ' · provisional'), 'Provisional: not yet calibrated against known cases') : '');
+        row('Grade', '', _esc(s.grade || '—'), s.grade ? _tag('triage ' + (s.triage || '—') + (_kCal('grade') ? '' : ', prov.'), 'Provisional: not yet calibrated against known cases') : '');
         var fr = run && run.frac && run.frac.chosen;
         if (fr && fr.stressCal && _isNum(fr.stressCal.dSigmaTect)) row('Stress-log offset', 'psi', _f(fr.stressCal.dSigmaTect, 0));
         var H = G.PRiSM_dfit_hooks;
+        if (!_kCal('isip') || !_kCal('pi') || !_kCal('grade')) note('prov. = provisional, not yet calibrated');
         if (H && typeof H.liveVerdict === 'function') { try { var lv = H.liveVerdict(); if (lv && lv.text) note(_txt(lv.text)); } catch (e) { /* 3.4b */ } }
         (H && _arr(H.railRows) ? H.railRows : []).forEach(function (fn) { if (typeof fn !== 'function') return; try { var r = fn(s, run); if (_arr(r) && r.length === 2) row(_esc(_txt(r[0])), '', _esc(_txt(r[1]))); } catch (e) { /* 3.4b */ } });
         return '<table class="prism-rail-t" id="prism_dfit_rail_t"><thead><tr><th></th><th>DFIT ' + _esc(T.id + (T.zone ? ' · ' + T.zone : '')) + (old ? ', old' : '') + '</th></tr></thead><tbody>' + rows.join('') + '</tbody></table>';
@@ -3268,10 +3281,10 @@
             body = _railTable(T, s, run) +
                 (W.length ? '<div class="prism-rail-m"><button type="button" class="prism-rail-checks" id="prism_dfit_rail_checks" aria-expanded="' + on + '" aria-controls="prism_dfit_rail_warn" data-rp-nosnap>⚠ ' + W.length + (W.length === 1 ? ' check ' : ' checks ') + (on ? '▴' : '▾') + '</button></div>' +
                     '<div id="prism_dfit_rail_warn" style="display:' + (on ? 'flex' : 'none') + ';flex-direction:column;gap:6px">' + W.map(function (w) { return '<div class="prism-rail-warn"><span>⚠ ' + _esc(_txt(w[0])) + '</span>' + w[1] + '</div>'; }).join('') + '</div>' : '') +
-                '<div class="prism-rail-actions">' + _btn('prism_dfit_rail_copy', 'Copy closure gradient', 'copyGrad') + _btn('prism_dfit_rail_copy_isip', 'Copy ISIP gradient', 'copyIsipGrad') + '</div>';
+                '<div class="prism-rail-actions">' + '<span class="prism-rail-k">Copy gradient</span>' + _btn('prism_dfit_rail_copy', 'Closure', 'copyGrad').replace('>', ' aria-label="Copy the closure gradient">') + _btn('prism_dfit_rail_copy_isip', 'ISIP', 'copyIsipGrad').replace('>', ' aria-label="Copy the ISIP gradient">') + '</div>';
         }
         if (sheet) {
-            var c = s && s.closure, sum = !s ? 'DFIT results' : 'DFIT · Closure ' + (c && c.mode === 'single' ? _f(c.value, 0) + ' psia' : c && c.mode === 'range' ? _f(c.lo, 0) + '–' + _f(c.hi, 0) + ' psia' : 'not reached') + (s.isip && _isNum(s.isip.value) ? ' · ISIP ' + _f(s.isip.value, 0) : '') + (s.pi && _isNum(s.pi.value) ? ' · p_i ' + _f(s.pi.value, 0) : '');
+            var c = s && s.closure, sum = !s ? 'DFIT results' : 'DFIT · Closure ' + (c && c.mode === 'single' ? _f(c.value, 0) + ' psia' : c && c.mode === 'range' ? _f(c.lo, 0) + '–' + _f(c.hi, 0) + ' psia' : 'not reached') + (s.isip && _isNum(s.isip.value) ? ' · ISIP ' + _f(s.isip.value, 0) : '') + (s.pi && _isNum(s.pi.value) ? ' · pᵢ ' + _f(s.pi.value, 0) : '');
             el.innerHTML = '<div id="prism_dfit_rail" class="prism-dfit-rail prism-dfit-rail--sheet"><button type="button" class="prism-rail-sheetbar" id="prism_dfit_rail_bar" aria-expanded="' + (_railOpen ? 'true' : 'false') + '" aria-controls="prism_dfit_rail_body">' +
                            '<span class="prism-rail-grip" aria-hidden="true"></span><span class="prism-rail-sum">' + _esc(sum) + '</span><span aria-hidden="true">' + (_railOpen ? '▾' : '▴') + '</span></button>' +
                            '<div id="prism_dfit_rail_body" class="prism-rail-body prism-dfit-rail-body" style="display:' + (_railOpen ? 'flex' : 'none') + '">' + body + '</div></div>';
@@ -3552,21 +3565,23 @@
     var CSS_ID = 'prism-dfit-css';
     var CSS = '.prism-dfit-bar{display:flex;flex-wrap:wrap;gap:6px;align-items:center;margin:8px 0}' +
         // 6.4: chart left, one column right that scrolls in itself; two columns; the answer of a view; tables of 22 px rows; grey tags
-        '.prism-dfit-io{display:flex;flex-wrap:wrap;gap:8px 12px;align-items:flex-start}.prism-dfit-l{flex:999 1 340px;min-width:0}.prism-dfit-r{flex:1 1 290px;min-width:0;max-height:calc(var(--wts-room,640px) - 58px);overflow-y:auto}' +
-        '.prism-dfit-two{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:0 8px;align-items:start}.main[data-w=s] .prism-dfit-two{grid-template-columns:minmax(0,1fr)}.main[data-w=s] .prism-dfit-r{max-height:none}' +
-        '.prism-dfit-two>*{min-width:0}.prism-dfit-part>.prism-dfit-io .prism-dfit-chart,.prism-dfit-panel>.prism-dfit-io .prism-dfit-chart{margin:0}' +
+        '.prism-dfit-io{display:flex;flex-wrap:wrap;gap:8px 12px;align-items:flex-start}.prism-dfit-l{flex:999 1 340px;min-width:0}.prism-dfit-r{flex:1 1 290px;min-width:0;max-height:calc(var(--wts-room,640px) - 66px);overflow-y:auto}#prism_dfit_panel_channels .prism-dfit-r{max-height:max(180px,calc(var(--wts-room,640px) - 262px))}.main[data-w=l] #prism_dfit_panel_channels .prism-dfit-r{max-height:max(180px,calc(var(--wts-room,640px) - 292px))}' +
+        '.prism-dfit-two{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:0 8px;align-items:start}.main[data-w=s] .prism-dfit-two{grid-template-columns:minmax(0,1fr)}.main[data-w=s] .prism-dfit-io>.prism-dfit-r{max-height:none!important}.prism-shell[data-mode=dfit] #prism_testtype{max-width:148px}' +
+        '#prism_workspace :is(.prism-dfit-panel,.prism-dfit-part) .dtable th{text-transform:none;letter-spacing:0;font-weight:600}#prism_dfit_rail .prism-rail-actions{align-items:center}' +
+        '.main[data-w=s] .prism-shell[data-mode=dfit] #prism_status{visibility:hidden}.prism-dfit-two>*{min-width:0}.prism-dfit-part>.prism-dfit-io .prism-dfit-chart,.prism-dfit-panel>.prism-dfit-io .prism-dfit-chart{margin:0}' +
         '.prism-dfit-answer{display:flex;flex-wrap:wrap;align-items:baseline;gap:0 6px;margin:0 0 6px;font-size:14px;line-height:20px}.prism-dfit-answer>span:last-child{flex-basis:100%;font-size:12px;line-height:16px;color:var(--text2)}' +
         '.prism-dfit-tag{display:inline-block;padding:0 5px;border:1px solid var(--border);border-radius:4px;font-size:11px;line-height:15px;font-weight:400;color:var(--text2);white-space:nowrap}' +
         '.prism-dfit-t{width:100%;border-collapse:collapse;font-size:12px;font-variant-numeric:tabular-nums}.prism-dfit-t th{padding:0 0 3px 6px;font-size:11px;font-weight:500;color:var(--text2);text-align:right}.prism-dfit-t td{height:22px;padding:0 0 0 6px;border-top:1px solid var(--border);text-align:right;white-space:nowrap}' +
         '.prism-dfit-t :is(th,td):first-child{padding-left:0;text-align:left}.prism-dfit-t small{color:var(--text2);font-size:11px}.prism-dfit-t .is-fam td{color:var(--text2);font-size:11px;background:var(--bg3);padding:0 6px}.prism-dfit-t .is-fam i{display:inline-block;width:8px;height:8px;margin-right:5px;border-radius:2px}.prism-dfit-t .is-fam span{float:right}' +
-        '.prism-dfit-why{padding:0 0 0 12px;height:22px;min-height:0;border:0;background:none;color:var(--blue);font:inherit;text-align:left;cursor:pointer}' +
+        '.prism-dfit-why{padding:0 0 0 8px;height:22px;min-height:0;border:0;background:none;color:var(--blue);font:inherit;text-align:left;cursor:pointer}' +
         '.prism-dfit-demo{display:inline-flex;align-items:center;gap:6px;font-size:12px;color:var(--text2)}.prism-dfit-demo>:is(select,input){height:30px;max-width:210px;padding:2px 6px;font-size:13px}.prism-dfit-bar>.wts-sp{flex:1 1 0}' +
-        '.prism-dfit-segrow{min-height:26px;margin:0 0 6px}#prism_stepview .prism-dfit-part>.wts-fold{margin:0 0 6px}' +
+        '.prism-body--narrow .prism-dfit-r{max-height:calc(var(--wts-room,640px) - 120px)}.prism-body--narrow #prism_dfit_panel_channels .prism-dfit-r{max-height:max(180px,calc(var(--wts-room,640px) - 320px))}' +
+        '.prism-dfit-segrow{min-height:26px;margin:0 0 6px;max-width:100%;overflow-x:auto}#prism_stepview .prism-dfit-part>.wts-fold{margin:0 0 6px}' +
         '#prism_workspace :is(.prism-dfit-panel,.prism-dfit-part) .rbox{margin:0 0 8px;padding:6px 10px}#prism_workspace :is(.prism-dfit-panel,.prism-dfit-part) .rrow{padding:2px 0;font-size:12px;gap:8px}#prism_workspace :is(.prism-dfit-panel,.prism-dfit-part) .rv{font-family:inherit;font-weight:600;color:var(--text);text-align:right;overflow-wrap:anywhere}' +
         '#prism_workspace :is(.prism-dfit-panel,.prism-dfit-part) .rbox-title{font-size:12px;margin-bottom:3px}#prism_workspace .prism-dfit-panel .dtable :is(td,th),#prism_workspace .prism-dfit-part .dtable :is(td,th){padding:3px 5px}#prism_workspace .prism-dfit-panel .wts-fold>.wts-fold-p>.rbox{padding:0;border:0;background:none}' +
         '#prism_workspace .prism-dfit-panel .card-title{margin-bottom:4px;font-size:12.5px}.prism-dfit-panel .fg.wts-line{--wts-fw:84px;--wts-uw:44px}#prism_dfit_strings_tbl :is(input,select){width:100%;min-width:52px;height:26px;padding:2px 4px;font-size:12px}#prism_dfit_strings_tbl select{min-width:84px}#prism_dfit_survey{width:100%;height:84px;font-family:monospace;font-size:12px}' +
         '#prism_main.is-under>#prism_tab_2_panels .prism-panel-body{max-height:230px;overflow:auto}.prism-dfit-panel>.prism-dfit-bar:first-child{margin-top:0}' +
-        '@media (pointer:coarse){.prism-dfit-why{height:36px;min-width:44px}.prism-dfit-check{display:inline-flex;align-items:center;min-height:36px}.prism-dfit-demo>:is(select,input){height:36px;font-size:16px}#prism_dfit_strings_tbl :is(input,select){height:36px;font-size:16px;min-width:72px}}' +
+        '@media (pointer:coarse){.prism-shell[data-mode=dfit] #prism_testtype{max-width:210px}.prism-dfit-why{height:36px;min-width:44px}.prism-dfit-check{display:inline-flex;align-items:center;gap:8px;min-height:36px}:is(.prism-dfit-panel,.prism-dfit-part) .wts-fold-v{display:-webkit-box!important;-webkit-box-orient:vertical;-webkit-line-clamp:2;overflow:hidden}.prism-dfit-demo>:is(select,input){height:36px;font-size:16px}#prism_dfit_strings_tbl :is(input,select){height:36px;font-size:16px;min-width:72px}}' +
         '.prism-dfit-status{font-size:12px;color:var(--text2)}.prism-dfit-status--ok{color:var(--green)}.prism-dfit-status--warn{color:var(--yellow)}' +
         '.prism-dfit-progress{font-size:12px;color:var(--accent)}' +
         '.prism-dfit-warn{margin:6px 0;padding:6px 8px;border-left:3px solid var(--yellow);background:rgba(210,153,34,.08);font-size:12.5px}' +
@@ -3639,10 +3654,10 @@
     var RUN1 = 'Press ▶ Analyse first';
     // the small tabs of a DFIT (rows as in PRiSM_VIEWS of 01-foundation.js; help = the topic of ?)
     var VIEWS = {
-        1: [{ id: 'dfit-data', label: 'Tests & data', tab: 1, look: 'load', parts: FILE_CARDS, panels: ['dfit-tests', 'dfit-channels'] },
+        1: [{ id: 'dfit-data', label: 'Load & check', tab: 1, look: 'load', parts: FILE_CARDS, panels: [] },
+            { id: 'dfit-tests', label: 'Tests & channels', tab: 1, all: true, panels: ['dfit-tests', 'dfit-channels'], help: 'dfit-data' },
             { id: 'dfit-well', label: 'Well & rock', tab: 1, panels: ['dfit-well'] },
             { id: 'dfit-trim', label: 'Trim', tab: 1, look: 'clean', side: 'half', parts: ['prism_clean_card'], panels: ['crop'], help: 'clean', tools: ['cleanup', 'crop'] },
-            { id: 'dfit-rates', label: 'Rates', tab: 1, look: 'rates', parts: ['prism_mrate_card'], panels: [], help: 'rates' },
             { id: 'dfit-triage', label: 'Triage', tab: 1, panels: ['dfit-triage'] }],
         2: [{ id: 'dfit-isip', label: 'ISIP' },
             { id: 'dfit-hammer', label: 'Water hammer', help: 'dfit-isip', when: function () { return _hasHammer(_run()); }, why: 'Needs a high-rate record of the shut-in (a sample every 0.1 s or so)', tools: ['dfit-hammer'] },
@@ -3655,7 +3670,7 @@
             { id: 'dfit-pick', label: 'Pick on plot', tab: 2, body: true, side: 'left', look: 'pick', panels: ['linetools'], help: 'pick' }],
         4: [{ id: 'dfit-aca', label: 'After-closure' }, { id: 'dfit-leakoff', label: 'Leak-off model' },
             { id: 'dfit-unc', label: 'Uncertainty', when: function () { var r = _run(); return !!(r && r.unc && r.unc.ok !== false); }, why: 'Press ▶ Analyse: a quick update after a change does not work it out' },
-            { id: 'dfit-tell', label: 'What this test can tell', help: 'dfit-report', when: function () { var T = st0Test(); return !!(T && T.lk && T.lk.fit); }, why: 'Fit the leak-off model first (Leak-off model, Fit)' }]
+            { id: 'dfit-tell', label: 'What this test can tell', help: 'dfit-report', when: function () { return !!_fullFit(st0Test()); }, why: 'Fit the leak-off model first (Leak-off model, Fit)' }]
     };
     // the strip of a DFIT: a second view of the same inputs and picks, written through the functions of the cards
     function _stripSet(path, id) {
@@ -3672,14 +3687,14 @@
     function _userPick(k) { var p = test().picks[k]; return p && p.source === 'user' ? p : null; }
     var HAND = 'Set by hand. Empty the field to go back to the automatic value.';
     var STRIP = [
-        { key: 'datum', short: 'Datum TVD', label: 'Datum TVD, middle of the perforations (ft)', entry: 'length|ft', inc: 10, get: _stripGet('datumTvd'), set: _stripSet('datumTvd', 'datum') },
+        { key: 'datum', main: true, short: 'Datum TVD', label: 'Datum TVD, middle of the perforations (ft)', entry: 'length|ft', inc: 10, get: _stripGet('datumTvd'), set: _stripSet('datumTvd', 'datum') },
         { key: 'vol', short: 'Volume', label: 'Pumped volume (bbl)', unit: 'bbl', ro: true, get: function () { var v = _num(_ev().Vi); return v == null ? null : +v.toFixed(1); }, title: function () { return 'From the rate record, not typed'; } },
         { key: 'rate', short: 'Rate', label: 'Pump rate, highest (bbl/min)', unit: 'bbl/min', ro: true, get: function () { var v = _num(_ev().qMax); return v == null ? null : +v.toFixed(2); },
           title: function () { var q = _num(_ev().qEq); return 'From the rate record, not typed' + (q != null ? '. The analysis uses ' + _f(q, 2) + ' bbl/min, the rate that gives the same volume' : ''); } },
-        { key: 'isip', short: 'ISIP', label: 'ISIP (psia)', entry: 'pressureA|psia', inc: 5, mark: function () { return _userPick('isip') ? 'by hand' : ''; }, title: function () { return _userPick('isip') ? HAND : 'Automatic. Type a value to set it by hand.'; },
+        { key: 'isip', main: true, short: 'ISIP', label: 'ISIP (psia)', entry: 'pressureA|psia', inc: 5, mark: function () { return _userPick('isip') ? 'by hand' : ''; }, title: function () { return _userPick('isip') ? HAND : 'Automatic. Type a value to set it by hand.'; },
           get: function () { var u = _userPick('isip'), s = results(), v = u ? u.value : s && s.isip ? s.isip.value : null; return _isNum(v) ? +v.toFixed(1) : null; },
           set: function (v) { if (v == null) { if (_userPick('isip')) setPick('isip', null, { source: 'user', reason: 'Override removed' }); } else setPick('isip', { value: v, method: 'user' }, { source: 'user', reason: 'Typed in the strip' }); } },
-        { key: 'closure', short: 'Closure', label: 'Closure pressure (psia)', entry: 'pressureA|psia', inc: 5, mark: function () { return _userPick('closure') ? 'by hand' : ''; }, title: function () { return _userPick('closure') ? HAND : 'Automatic. Type a value to set it by hand.'; },
+        { key: 'closure', main: true, short: 'Closure', label: 'Closure pressure (psia)', entry: 'pressureA|psia', inc: 5, mark: function () { return _userPick('closure') ? 'by hand' : ''; }, title: function () { return _userPick('closure') ? HAND : 'Automatic. Type a value to set it by hand.'; },
           note: function () { var c = (results() || {}).closure || {}; return c.mode === 'range' ? _f(c.lo, 0).replace(',', '') + '–' + _f(c.hi, 0).replace(',', '') : ''; },
           get: function () { var u = _userPick('closure'), c = (results() || {}).closure || {}, v = u && _isNum(u.p) ? u.p : c.mode === 'single' ? c.value : null; return _isNum(v) ? +v.toFixed(1) : null; },
           set: function (v) {
@@ -3688,7 +3703,7 @@
               setPick('closure', { mode: 'user', family: null, method: 'user', p: v, dt: d ? _interp(d.p, d.dt, v) : null }, { source: 'user', reason: 'Typed in the strip' });
           } },
         { key: 'hf', short: 'h_f', label: 'Fracture height h_f (ft)', entry: 'length|ft', inc: 5, get: _stripGet('rock.hf'), set: _stripSet('rock.hf', 'hf') },
-        { key: 'ep', short: 'E′', label: 'Plane-strain modulus E′ (million psi)', unit: '10⁶ psi', inc: 0.1, get: _stripGet('rock.Ep'), set: _stripSet('rock.Ep', 'ep') },
+        { key: 'ep', short: 'E′ Mpsi', label: 'Plane-strain modulus E′ (million psi)', unit: '10⁶ psi', inc: 0.1, get: _stripGet('rock.Ep'), set: _stripSet('rock.Ep', 'ep') },
         { key: 'nu', short: 'ν', label: 'Poisson ratio ν', inc: 0.01, get: _stripGet('rock.nu'), set: _stripSet('rock.nu', 'nu') }
     ];
     var EXT = {
@@ -3708,6 +3723,8 @@
         },
         panelAllow: ['crop', 'gauges', 'linetools'],
         panelsFirst: [1, 7],
+        examples: function () { return DEMOS.map(function (x) { return { label: x[1], run: function () { if (loadDemo(x[0])) G.PRiSM_analyse({ stay: true }); } }; }); },
+        noParts: ['prism_mrate_card'],      // the typed rate table: a DFIT reads the rates of the record and writes the table itself with every run
         // the built-in Tools that make sense on an injection + falloff record (no semilog / RTA / decline / model race / skin
         // check / deconvolution: they read the record as a PTA)
         toolAllow: ['pvt', 'crop', 'tide', 'gauges', 'datasets', 'project', 'gaugecheck', 'dsets', 'overlays', 'diff', 'clipboard', 'plottools'],

@@ -607,16 +607,17 @@
             var r = P.spec ? results(null, P.spec, {}) : null;
             if (r) { r.rms_log10 = saved && saved.rms_log10; r.manual = saved && saved.manual; if (saved && saved.warnings) r.warnings = saved.warnings; }
             host.innerHTML = '<div class="prism-rtatc" id="prism_rtatc_root">' +
-                '<div class="prism-row"><label class="prism-field">Type-curve family<select id="prism_rtatc_family">' +
+                '<div class="prism-io"><div class="prism-io-l"><div class="prism-row" style="margin:0 0 6px;align-items:center"><label class="prism-vt-l" for="prism_rtatc_family">Type curves</label><select id="prism_rtatc_family" class="wts-b">' +
                 FAMILIES.map(function (f) { return '<option value="' + f + '"' + (f === P.family ? ' selected' : '') + '>' + esc(FAMILY_TITLE[f]) + '</option>'; }).join('') +
-                '</select></label><button type="button" class="prism-btn prism-btn--primary btn btn-primary" id="prism_rtatc_match">Match</button></div>' +
-                '<div class="chart-wrap"><canvas id="prism_rtatc_canvas" style="width:100%;height:340px;display:block;touch-action:none"></canvas></div>' +
+                '</select><button type="button" class="prism-btn prism-btn--primary btn btn-primary" id="prism_rtatc_match">Match</button></div>' +
+                '<div class="chart-wrap"><canvas id="prism_rtatc_canvas" style="width:100%;height:340px;display:block;touch-action:none"></canvas></div></div><div class="prism-io-r">' +
                 '<div id="prism_rtatc_out">' + resultsHTML(r) + '</div>' + qcHTML() +
-                '<div class="prism-muted"><b>Notes</b> Drag the data on the plot to move the match point; the stem is the one picked by Match (or the last one). ' +
+                '<details><summary class="prism-muted">Method and limits</summary><div class="prism-muted"><b>Notes</b> Drag the data on the plot to move the match point; the stem is the one picked by Match (or the last one). ' +
                 esc(CONVENTION[P.family]) + '. Methods: Fetkovich (1980), Palacio & Blasingame (1993), Agarwal et al. (1999), Blasingame, McCray & Johnston (1991); ' +
-                'gas uses material-balance pseudo-time. ' + esc(LABEL) + '.</div></div>';
+                'gas uses material-balance pseudo-time. ' + esc(LABEL) + '.</div></details></div></div></div>';
             var cv = host.querySelector ? host.querySelector('#prism_rtatc_canvas') : null;
             draw(cv);
+            if (cv && typeof G.PRiSM_roomChart === 'function') G.PRiSM_roomChart('prism_rtatc_canvas', 'prism_rtatc_root', function () { draw(cv); });
             var sel = host.querySelector ? host.querySelector('#prism_rtatc_family') : null;
             if (sel) sel.onchange = function () { P.family = sel.value; P.spec = null; st().rtaMatch = null; P.rendering = false; renderPanel(host); };
             var btn = host.querySelector ? host.querySelector('#prism_rtatc_match') : null;

@@ -583,7 +583,7 @@ function PRiSM_panelModeAllows(n, spec) {
 // view of its tab · side: panels beside the body, 'right' 300 px, 'left' 200 px, 'half' (under it when the work area is narrow) · modes:
 // kinds of data in which the view always stands in the list (missing = all); in another kind it comes in as soon as one of its panels
 // applies (its own when()) · needs: the view is greyed with the reason `why` unless this panel applies · tools: entries of the drawer that
-// open this view · look: the arrangement of another view it uses (its CSS) · under:true: its panels stand under the plot, which gives them the
+// open this view · all:true: its cards stand open together · look: the arrangement of another view it uses (its CSS) · under:true: its panels stand under the plot, which gives them the
 // height · when(): of a workspace mode, false = the view is greyed with the reason `why`. A closed view stays in the page with height 0 (kit rule), so a panel is drawn when it was drawn before 6.4.
 const PRiSM_VIEWS = [
     { step: 1, id: 'load', label: 'Load & check', tab: 1, panels: ['prism_ds_notrestored'],
@@ -662,6 +662,7 @@ function PRiSM_stampViews(n) {
     const parts = {};
     T.forEach(v => (v.parts || []).forEach(p => { (parts[p] = parts[p] || []).push(v); }));
     Object.keys(parts).forEach(p => put(document.getElementById(p), ids(parts[p])));
+    if (n === 1) { const X = PRiSM_activeModeExt(); ((X && X.noParts) || []).forEach(p => put(document.getElementById(p), rows.length > 1 ? '-' : '')); }      // cards that mean nothing in a workspace mode stay closed
     if (pn) Array.prototype.forEach.call(pn.children, c => {
         const id = c.getAttribute && c.getAttribute('data-panel-id');
         if (!id) return;
@@ -975,7 +976,7 @@ const PRiSM_SHELL = (function () {
     const lastOpen = {};
     function oneOpen(n, id, v) {
         v = v || (VP ? PRiSM_viewRows(VP.step).find(x => x.id === VP.P.id()) : null);
-        if (!kit() || !v || v.tab !== n || (v.panels || []).length < 2) { if (kit() && VP) fitPlots(); return; }
+        if (!kit() || !v || v.tab !== n || (v.panels || []).length < 2 || v.all) { if (kit() && VP) fitPlots(); return; }
         const L = v.panels.map(x => panelCard(n, x)).filter(c => c && c.__prismIsOpen), open = L.filter(c => c.__prismIsOpen()), of = c => c.getAttribute('data-panel-id');
         if (id) lastOpen[v.id] = id;
         if (open.length > 1) { const keep = open.find(c => of(c) === (id || lastOpen[v.id])) || open[0]; open.forEach(c => { if (c !== keep) c.__prismClose(); }); }
@@ -1124,6 +1125,10 @@ const PRiSM_SHELL = (function () {
         // the mark for an explanation takes no width of its own: it stays behind its label and breaks no line
         '#prism_workspace :is(td,th,label,span,small,.prism-nb,.prism-k)>.wts-help-icon{margin-left:4px;margin-right:-18px}#prism_workspace .prism-nb>.wts-help-icon{margin-right:0}#prism_workspace :is(td,th):has(>.wts-help-icon){padding-right:20px;position:relative}#prism_workspace :is(td,th)>.wts-help-icon{position:absolute;margin-right:0}',
         '#prism_record_canvas,#prism_rate_canvas,#prism_crop_canvas{display:block}#prism_preview_fold{margin:0}.prism-hid{display:none}.prism-nb{display:inline-flex;align-items:center;white-space:nowrap}.prism-akeys{display:flex;flex-wrap:wrap;gap:4px}#prism_main[data-side=left] .prism-akeys>.btn{width:100%;justify-content:flex-start;text-align:left;min-height:26px;padding:3px 8px;font-size:11.5px}.prism-wf .prism-wf-title{margin:0 0 6px}.prism-wf .prism-row{margin:0 0 6px}.prism-wf .prism-row>*{margin:0}.prism-wf,.prism-wf-grid{gap:8px}.prism-wf-card{padding:8px 12px}',
+        // a chart with one column beside it that scrolls in itself (under it on a narrow page); the result tiles of the rate tools stand there as rows
+        '.prism-io{display:flex;flex-wrap:wrap;gap:8px 12px;align-items:flex-start}.prism-io-l{flex:999 1 350px;min-width:0}.prism-io-r{flex:1 1 285px;min-width:0;max-height:calc(var(--wts-room,640px) - 66px);overflow-y:auto}.prism-body--narrow .prism-io-r{max-height:calc(var(--wts-room,640px) - 120px)}.main[data-w=s] .prism-io>.prism-io-r{max-height:none}',
+        '#prism_workspace .prism-io-r .prism-kv-grid{display:block;margin:4px 0}#prism_workspace .prism-io-r .prism-kv{display:flex;flex-wrap:wrap;align-items:baseline;gap:0 6px;padding:3px 0;border:0;border-top:1px solid var(--border);border-radius:0;background:none;font-size:12px}.prism-io-r .prism-kv>:first-child{flex:1 1 90px;font-size:12px;color:var(--text2)}.prism-io-r .prism-kv>:nth-child(2){font-size:12.5px;font-weight:600;color:var(--text)}.prism-io-r .prism-kv--key>:nth-child(2){color:var(--accent)}.prism-io-r .prism-kv>:nth-child(3){font-size:11px;color:var(--text2)}',
+        '#prism_workspace .prism-io-r .prism-note{margin:4px 0;font-size:12px}#prism_workspace .prism-io-r .prism-card{padding:0;border:0;background:none}',
         '.prism-row{display:flex;flex-wrap:wrap;align-items:center;gap:6px 8px}.prism-row>.wts-sp{flex:1 1 0}.prism-gap{margin-top:8px}.wts-b--s{height:26px;padding:0 8px}',
         '.prism-one{font-size:12px;line-height:16px;color:var(--text2);margin:6px 0}.prism-row>.prism-one{margin:0;min-width:0}',
         '.prism-file{position:relative;overflow:hidden;display:inline-flex;align-items:center}.prism-file>input{position:absolute;inset:0;width:100%;height:100%;opacity:0;cursor:pointer;font-size:0}.prism-file:focus-within{outline:2px solid var(--blue);outline-offset:1px}',
