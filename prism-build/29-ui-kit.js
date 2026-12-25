@@ -657,7 +657,8 @@
       if (SIDE.state().pop) { SIDE.pop(false); $('navOpenBtn').focus(); }
     }, true);
     D.addEventListener('click', function (e) {         // fingers have no tooltip: a press on a title or message that is cut shows it in full (3.18)
-      var t = e.target; if (!t || !t.closest || !mq('(pointer:coarse)')) return; t = t.closest('#pgTitle,#pgSub,.wts-msg>span'); if (t && t.title && (t.classList.contains('is-short') || t.scrollWidth > t.clientWidth + 1)) NOTE({ id: 'wtsFull', text: t.title });
+      var t = e.target; if (!t || !t.closest || !mq('(pointer:coarse)')) return; if (t.closest('.main button,.main a,.main input,.main select,.main textarea,.main label,.main canvas')) return;
+      for (var n = 0; t && n < 3 && t.closest('.main'); n++, t = t.parentElement) if (t.classList.contains('is-short') || (t.scrollWidth > t.clientWidth + 1 && t.clientWidth && /hidden|clip/.test(cs(t).overflowX))) { var tip = t.closest('[title]'); if (tip && tip.title) NOTE({ id: 'wtsFull', text: tip.title }); return; }
     });
     D.addEventListener('focusin', function (e) {
       var t = e.target; if (!t || !t.closest) return; track(e, false);

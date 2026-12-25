@@ -944,13 +944,16 @@
 .rbox{padding:10px 14px;margin-top:10px}
 .rbox-title{font-size:13px;margin-bottom:6px}
 .rrow{padding:3.5px 0;max-width:560px}.rrow .rv{font-size:13px}
-.rbox>div:not([class]),.wts-v{max-width:900px}
-.dtable th{padding:4px 8px}.dtable td{padding:4px 8px}
-.cols-2,.cols-3{gap:12px}.cols-2>*,.cols-3>*{min-width:0}
+.rbox>div:not([class]),.wts-v{max-width:900px;font-size:13px;line-height:1.45}   /* verdicts and notes: the letters of the rows around them */
+.dtable th{padding:4px 8px;font-size:11px}.dtable td{padding:4px 8px}
+.fg-item{min-width:0}.fg-item>:is(input,select,textarea),.fg-grid>:is(input,select){min-width:0;max-width:100%;box-sizing:border-box}
+@media (max-width:340px){.main[data-w=s] .page-body{padding-left:6px;padding-right:6px}.page-body .card{padding-left:10px;padding-right:10px}}
+.cols-2,.cols-3{gap:12px}:is(.cols-2,.cols-3)>.rbox,:is(.cols-2,.cols-3)>*>.rbox:first-child,:is(.cols-2,.cols-3)>*>*>.rbox:first-child{margin-top:0}   /* boxes side by side start at one height */
+.cols-2>*,.cols-3>*{min-width:0}
 .btn{padding:7px 14px;font-size:12.5px}.btn-row{margin-top:10px}
 .tabs{max-width:100%;overflow-x:auto}.card,.rbox{min-width:0}#wts_res>.rbox{overflow-x:auto}   /* its table of the pipes is wider than half a laptop page: it slides in its own box */
 .chart-wrap>canvas:is([width="560"],[width="600"],[width="640"],[width="720"]){max-width:900px;margin:0 auto}   /* drawn at a fixed width and stretched to the box: on the full width it was taller than the screen */
-@media (pointer:coarse){.fg-item input:where(:not([type=checkbox]):not([type=radio]):not([type=range]):not([type=file])),.fg-item select,.page-body .dtable :is(input,select){height:36px;font-size:16px}}
+@media (pointer:coarse){.btn{min-height:36px}.page-header .pg-more,.main:is([data-w=m],[data-w=s]) .page-header .pg-more{height:36px;min-width:40px}.fg-item input:where(:not([type=checkbox]):not([type=radio]):not([type=range]):not([type=file])),.fg-item select,.page-body .dtable :is(input,select){height:36px;font-size:16px}}
 @media (max-width:768px){.fg,.fg-grid,.cols-2,.cols-3{grid-template-columns:minmax(0,1fr)}}
 /* ── 4. dashboard: the same tiles as rows ── */
 .dash-list{columns:4;column-gap:12px}.main[data-w=l] .dash-list{columns:3}.main[data-w=m] .dash-list{columns:2}.main[data-w=s] .dash-list{columns:1}
@@ -56331,9 +56334,9 @@ _registerPanel(6, {
     // ───────────────────────────────────────────────────────────────
     var _many = {}, _ubSize = null, UB_MIN = 110;      // a field narrower than 110 px has no room for number and unit: typed units work there too
     function _hasMore(cat) { if (!Object.prototype.hasOwnProperty.call(_many, cat)) _many[cat] = entryUnits(cat).length > 1; return _many[cat]; }
-    function _ubFit(input, w) {                        // the button stands inside the field: room for it at the right, or no button at all
+    function _ubFit(input, w) {                        // the button stands inside the field: room for it at the right, or no button at all (78 px: the padding and a number of six digits)
         var u = input.nextElementSibling; if (!u || !u.classList || !u.classList.contains('wts-u') || !(w > 0)) return;
-        var kit = !!input.closest('.wts-strip, .wts-line, .wts-cell'), off = !kit && w < UB_MIN, lab = _findLabelFor(input);
+        input.__ubW = w; var kit = !!input.closest('.wts-strip, .wts-line, .wts-cell'), off = !kit && (w < UB_MIN || w - (u.__ubW || 0) < 78), lab = _findLabelFor(input);
         if (off !== u.classList.contains('is-off')) u.classList.toggle('is-off', off);
         input.classList.toggle('has-u', !off && !kit); if (lab) lab.classList.toggle('has-u', !off && !!lab.querySelector('.wts-lu'));
     }
@@ -56341,7 +56344,7 @@ _registerPanel(6, {
         if (_ubSize === null) _ubSize = typeof G.ResizeObserver === 'function' ? new G.ResizeObserver(function (L) {
             L.forEach(function (x) {
                 var t = x.target, b = x.borderBoxSize, w = b ? (b.length ? b[0].inlineSize : b.inlineSize) : t.offsetWidth;
-                if (t.classList.contains('wts-u')) { var i = t.previousElementSibling; if (i && w > 0) i.style.setProperty('--wts-uw', Math.ceil(w) + 6 + 'px'); } else _ubFit(t, w);
+                if (t.classList.contains('wts-u')) { var i = t.previousElementSibling; if (i && w > 0) { t.__ubW = w; i.style.setProperty('--wts-uw', Math.ceil(w) + 6 + 'px'); if (i.__ubW) _ubFit(i, i.__ubW); } } else _ubFit(t, w);
             });
         }) : false;
         if (_ubSize) { try { _ubSize.observe(input, { box: 'border-box' }); _ubSize.observe(u, { box: 'border-box' }); } catch (e) { _ubSize.observe(input); _ubSize.observe(u); } }
@@ -64045,7 +64048,8 @@ _registerPanel(6, {
       if (SIDE.state().pop) { SIDE.pop(false); $('navOpenBtn').focus(); }
     }, true);
     D.addEventListener('click', function (e) {         // fingers have no tooltip: a press on a title or message that is cut shows it in full (3.18)
-      var t = e.target; if (!t || !t.closest || !mq('(pointer:coarse)')) return; t = t.closest('#pgTitle,#pgSub,.wts-msg>span'); if (t && t.title && (t.classList.contains('is-short') || t.scrollWidth > t.clientWidth + 1)) NOTE({ id: 'wtsFull', text: t.title });
+      var t = e.target; if (!t || !t.closest || !mq('(pointer:coarse)')) return; if (t.closest('.main button,.main a,.main input,.main select,.main textarea,.main label,.main canvas')) return;
+      for (var n = 0; t && n < 3 && t.closest('.main'); n++, t = t.parentElement) if (t.classList.contains('is-short') || (t.scrollWidth > t.clientWidth + 1 && t.clientWidth && /hidden|clip/.test(cs(t).overflowX))) { var tip = t.closest('[title]'); if (tip && tip.title) NOTE({ id: 'wtsFull', text: tip.title }); return; }
     });
     D.addEventListener('focusin', function (e) {
       var t = e.target; if (!t || !t.closest) return; track(e, false);
@@ -69605,9 +69609,10 @@ _registerPanel(6, {
         return out;
     }
     function _syncTablist(list) {
+        if (list.getAttribute('role') === 'tablist' && !list.getAttribute('aria-label') && !list.getAttribute('aria-labelledby')) list.setAttribute('aria-label', 'Views');      // a screen reader names the list before the tab
         var tabs = _tabsOf(list);
         if (tabs.length < 2) return;
-        if (!list.getAttribute('role')) list.setAttribute('role', 'tablist');
+        if (!list.getAttribute('role')) { list.setAttribute('role', 'tablist'); if (!list.getAttribute('aria-label')) list.setAttribute('aria-label', 'Views'); }
         var sel = null, byClass = false;
         for (var a = 0; a < tabs.length; a++) if (tabs[a].classList && tabs[a].classList.contains('active')) byClass = true;
         for (var i = 0; i < tabs.length; i++) {

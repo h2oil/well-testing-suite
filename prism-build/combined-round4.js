@@ -1536,9 +1536,9 @@
     // ───────────────────────────────────────────────────────────────
     var _many = {}, _ubSize = null, UB_MIN = 110;      // a field narrower than 110 px has no room for number and unit: typed units work there too
     function _hasMore(cat) { if (!Object.prototype.hasOwnProperty.call(_many, cat)) _many[cat] = entryUnits(cat).length > 1; return _many[cat]; }
-    function _ubFit(input, w) {                        // the button stands inside the field: room for it at the right, or no button at all
+    function _ubFit(input, w) {                        // the button stands inside the field: room for it at the right, or no button at all (78 px: the padding and a number of six digits)
         var u = input.nextElementSibling; if (!u || !u.classList || !u.classList.contains('wts-u') || !(w > 0)) return;
-        var kit = !!input.closest('.wts-strip, .wts-line, .wts-cell'), off = !kit && w < UB_MIN, lab = _findLabelFor(input);
+        input.__ubW = w; var kit = !!input.closest('.wts-strip, .wts-line, .wts-cell'), off = !kit && (w < UB_MIN || w - (u.__ubW || 0) < 78), lab = _findLabelFor(input);
         if (off !== u.classList.contains('is-off')) u.classList.toggle('is-off', off);
         input.classList.toggle('has-u', !off && !kit); if (lab) lab.classList.toggle('has-u', !off && !!lab.querySelector('.wts-lu'));
     }
@@ -1546,7 +1546,7 @@
         if (_ubSize === null) _ubSize = typeof G.ResizeObserver === 'function' ? new G.ResizeObserver(function (L) {
             L.forEach(function (x) {
                 var t = x.target, b = x.borderBoxSize, w = b ? (b.length ? b[0].inlineSize : b.inlineSize) : t.offsetWidth;
-                if (t.classList.contains('wts-u')) { var i = t.previousElementSibling; if (i && w > 0) i.style.setProperty('--wts-uw', Math.ceil(w) + 6 + 'px'); } else _ubFit(t, w);
+                if (t.classList.contains('wts-u')) { var i = t.previousElementSibling; if (i && w > 0) { t.__ubW = w; i.style.setProperty('--wts-uw', Math.ceil(w) + 6 + 'px'); if (i.__ubW) _ubFit(i, i.__ubW); } } else _ubFit(t, w);
             });
         }) : false;
         if (_ubSize) { try { _ubSize.observe(input, { box: 'border-box' }); _ubSize.observe(u, { box: 'border-box' }); } catch (e) { _ubSize.observe(input); _ubSize.observe(u); } }
