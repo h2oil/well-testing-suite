@@ -2291,6 +2291,7 @@ document.addEventListener('wts:unit-system-changed', (ev) => {
 const __PATM_RECALC = {
     oilgas:    [['calcOilGas','og_res']],
     seprate:   [['calcSepRate','sr_res']],
+    sephand:   [['calcSepHandling','sh_res']],
 };
 document.addEventListener('wts:site-patm-changed', () => {
     (__PATM_RECALC[page] || []).forEach(([fn, resId]) => {
@@ -5981,7 +5982,7 @@ const WTS_shell = (function () {
         }
         document.addEventListener('wts:wellperf-model-changed', () => markStale(['welldyn'], 'the Well Performance model'));
         document.addEventListener('wts:base-conditions-changed', () => markStale(Object.keys(_reportSnaps || {}).filter(r => r !== page), 'standard conditions'));
-        document.addEventListener('wts:site-patm-changed', () => markStale(['aga3', 'choke', 'chokeflow', 'chokeperf', 'turbmeter', 'orifice', 'oilgas', 'seprate'].filter(r => r !== page), 'site atmospheric pressure'));
+        document.addEventListener('wts:site-patm-changed', () => markStale(['aga3', 'choke', 'chokeflow', 'chokeperf', 'turbmeter', 'orifice', 'oilgas', 'seprate', 'sephand'].filter(r => r !== page), 'site atmospheric pressure'));
         document.addEventListener('wts:ls-write', ev => {
             const k = ev && ev.detail && ev.detail.key;
             if (k === 'h2oil_client_info') markStale(Object.keys(_reportSnaps || {}).filter(r => r !== 'clientinfo' && r !== page), 'Client & Well Info');
@@ -11689,15 +11690,16 @@ function _shCompute(inp){
     const T_K = inp.T_C + 273.15;
     const T_F = inp.T_C * 9/5 + 32;
     const T_R = T_F + 459.67;
-    const P_psia = inp.P_psig + 14.7;
-    const Pd_psia = Math.max(inp.Pd_psig + 14.7, 14.7);
+    const Pa = _siteAtm(14.7);   // 6.2: the site atmospheric pressure, vessel and downstream side; the standard base below does not follow it
+    const P_psia = inp.P_psig + Pa;
+    const Pd_psia = Math.max(inp.Pd_psig + Pa, Pa);
     const base = _baseCond(60, 14.7);
     const Q_oil_BPD = inp.qBasis==='bopd' ? inp.Q_BPD : inp.Q_BPD*(1-inp.BSW);
     const Q_wat_BPD = inp.qBasis==='bopd' ? inp.Q_BPD*inp.BSW/Math.max(1-inp.BSW,1e-9) : inp.Q_BPD*inp.BSW;
     const e = window.WTS_separator.capacity({ orient: inp.orient, ID_in: inp.ID_in, Len_ft: inp.Len_ft, NLL: inp.NLL, HHLL: inp.HHLL,
         P_psig: inp.P_psig, T_F, gasSG: inp.gasSG, Qg_MMscfd: inp.Qg_MMSCFD, Qo_BPD: Q_oil_BPD, Qw_BPD: Q_wat_BPD, bsw: inp.BSW, API: inp.API,
         foam: inp.foam, emul: inp.emul, mist: inp.mist, zManual: inp.zMode==='manual' ? inp.zManual : '',
-        service: inp.service >= 3 ? 3 : 2, oilFrac: inp.oilFrac, base });
+        service: inp.service >= 3 ? 3 : 2, oilFrac: inp.oilFrac, base, patm: Pa });
     if (!e.ok) return { ok: false, errors: e.errors };
     // Z downstream of the gas PCV (auto: the same DAK engine at the downstream pressure)
     let Z_ds = inp.zManual;
@@ -11767,7 +11769,7 @@ window.calcSepHandling=function(){
     if (!isFinite(inp.NLL) || inp.NLL <= 0 || inp.NLL >= 1) shErr.push('Normal liquid level must be between 0 and 100 % (exclusive)');
     if (!isFinite(inp.HHLL) || inp.HHLL <= 0 || inp.HHLL > 1) shErr.push('High-high level must be between 0 and 100 %');
     if (!isFinite(inp.oilFrac) || inp.oilFrac <= 0 || inp.oilFrac >= 1) shErr.push('Oil section must be between 0 and 100 % of length (exclusive)');
-    if (shBad(inp.P_psig, -14.7)) shErr.push('Operating pressure must be above vacuum');
+    if (shBad(inp.P_psig, -_siteAtm(14.7))) shErr.push('Operating pressure must be above vacuum');
     if (!isFinite(inp.Pd_psig)) shErr.push('Downstream pressure is required');
     else if (isFinite(inp.P_psig) && !(inp.Pd_psig < inp.P_psig)) shErr.push('Downstream pressure must be below the operating pressure (the gas PCV needs a pressure drop)'); /* v5-calc-host-patch:C2 */
     if (shBad(inp.T_C, -273.15)) shErr.push('Temperature must be above absolute zero');
@@ -11998,7 +12000,7 @@ window.calcSepHandling=function(){
       <div class="rrow"><span class="rl">${liqName} retention</span><span class="rv" style="color:${r.oilRetOK?'var(--green)':'var(--red)'}">${isFinite(r.retOil_min)?_retMin(r.retOil_min,r.oilRetOK)+' min':'—'} (target ${r.retTargets.oil})</span></div>
       ${inp.service>=3?`<div class="rrow"><span class="rl">Water retention</span><span class="rv" style="color:${r.watRetOK?'var(--green)':'var(--red)'}">${isFinite(r.retWat_min)?_retMin(r.retWat_min,r.watRetOK)+' min':'—'} (target ${r.retTargets.water})</span></div>`:''}
       <div class="rrow"><span class="rl">Governing constraint</span><span class="rv">${r.eng.governing.text} = ${isFinite(r.eng.governing.ratio)?fmt(r.eng.governing.ratio,2):'—'}</span></div>
-      ${_sepProvRows(r.eng)}
+      ${_sepProvRows(r.eng)}${_siteAtmRow()}
     </div>
     <div class="rbox" style="margin-top:10px">
       <div class="rbox-title">Slug Capacity (NLL → HHLL)</div>
