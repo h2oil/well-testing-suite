@@ -792,7 +792,7 @@ module.exports = [
         ptr(app, upH, 'pointerup'); app.flush(10);
         assert.ok(P(app).state().undo === u0 + 4 && topOf(W, P(app).model(), pk) === tp1, 'a press with no click moves nothing');
         // the click of a button that changes no model (Zoom in) runs the held repaint too
-        const c3 = calcs(), nm2 = f('name'), zin = app.find('#wsb_tb [data-act="zoomin"]');
+        const c3 = calcs(), nm2 = f('name'), zin = app.find('#wsb_view_drawing [data-act="zoomin"]');
         nm2.focus(); app.input(nm2, 'Packer C', { change: false });
         ptr(app, zin, 'pointerdown'); app.change(nm2); app.flush(10);
         ptr(app, zin, 'pointerup'); app.flush(10);
@@ -822,7 +822,7 @@ module.exports = [
         // a value refused during a press: the field is marked at once, its message waits for the end of the press too (a message line
         // that appears pushes the page down under the pointer)
         P(app).select([pk]); app.flush(10);
-        const lenR = f('len_ft'), m0 = app.el('wsb_msg').textContent, zin2 = app.find('#wsb_tb [data-act="zoomin"]'), sR = stored(app);
+        const lenR = f('len_ft'), m0 = app.el('wsb_msg').textContent, zin2 = app.find('#wsb_view_drawing [data-act="zoomin"]'), sR = stored(app);
         lenR.focus(); app.input(lenR, 'abc', { change: false });
         ptr(app, zin2, 'pointerdown'); app.change(lenR); app.flush(10);
         assert.ok(lenR.getAttribute('aria-invalid') === 'true' && app.el('wsb_msg').textContent === m0 && stored(app) === sR, 'a refused value is marked at once, its message held');
