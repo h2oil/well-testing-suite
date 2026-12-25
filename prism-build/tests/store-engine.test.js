@@ -126,7 +126,7 @@ module.exports = [
         assert.deepStrictEqual({ ok: r.ok }, FX.STORE_CASES.find((c) => c.id === 'L6-ST-FAIL').expected);
         assert.strictEqual(r.code, 'QUOTA');
         assert.strictEqual(S.getSync('prism/w1').big.length, 1000, 'the mirror keeps it for this session');
-        const notes = () => app.findAll('[data-wts-store-notice]').length;
+        const notes = () => (/Device storage is full: some data was kept only for this session/.test((app.el('pgNote') || { textContent: '' }).textContent) ? app.findAll('#pgNote').length : 0);   // 6.3: in the reminder line
         assert.strictEqual(notes(), 1, 'one notice');
         await S.put('prism/w2', { y: 1 });
         assert.strictEqual(notes(), 1, 'still one notice after a second failure');

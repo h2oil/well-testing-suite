@@ -235,6 +235,7 @@ module.exports = [
       Object.defineProperty(app.document, 'hidden', { value: false, configurable: true });
       app.fire('document', 'visibilitychange', null);
       assert.strictEqual(P(app).state().playing, false, 'visible does not resume');
+      app.flush(20);   // 6.3: the backup reminder now stands in the page and asks for one redraw in the next frame
       assert.strictEqual(app.pendingTimers(), 0);
       assert.ok(t >= 0);
       leave(app); fresh(app);
