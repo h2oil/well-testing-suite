@@ -452,6 +452,8 @@
         html.ios-app .main .pg-rest, html.ios-app .main .pg-rest2 { max-height: calc(100vh - 130px - env(safe-area-inset-top) - env(safe-area-inset-bottom)); max-height: calc(100dvh - 130px - env(safe-area-inset-top) - env(safe-area-inset-bottom)); }
         /* the box "Take 9 values" stands outside .main: its own insets */
         html.ios-app .wts-take-ov { --wts-it: env(safe-area-inset-top); --wts-ib: env(safe-area-inset-bottom); padding-left: max(16px, calc(8px + env(safe-area-inset-left))); padding-right: max(16px, calc(8px + env(safe-area-inset-right))); }
+        /* the progress box of PRiSM stays open over other pages: its × clear of the notch side */
+        html.ios-app .prism-progress { right: calc(16px + env(safe-area-inset-right)); bottom: calc(16px + env(safe-area-inset-bottom)); }
         /* One block per module that gets the new layout. A lane writes only into its own block and names the older rules it takes out. */
         /* 6.3 wts:START */
         /* 6.3 wts:END */

@@ -2422,7 +2422,7 @@
     function _riskBg(risk) {
         if (risk === 'green')  return 'rgba(46,160,67,0.12)';
         if (risk === 'yellow') return 'rgba(210,153,34,0.16)';
-        if (risk === 'red')    return 'rgba(248,81,73,0.18)';
+        if (risk === 'red')    return 'rgba(248,81,73,0.08)';      // 6.3: the red words read at 4.5 to 1
         return 'rgba(140,150,160,0.10)';
     }
 

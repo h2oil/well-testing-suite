@@ -15,13 +15,14 @@ module.exports = function (T) {                         // T: arg, flag, SEED, d
 
   // opens the page once per kind of pointer; a route is filled once and then looked at in every size
   async function open(browser, base, o) {
-    const s = await P.freshSession(browser, { base, viewport: { width: o.w, height: o.h }, phone: !!o.touch, seed: Object.assign({}, SEED, { wts_unit_system: o.sys || 'imperial' }, o.seed || {}), contextOptions: o.ctx });
+    const s = await P.freshSession(browser, { base, viewport: { width: o.w, height: o.h }, phone: !!o.touch, seed: Object.fromEntries(Object.entries(Object.assign({}, SEED, { wts_unit_system: o.sys || 'imperial' }, o.seed || {})).filter((x) => x[1] !== null)), contextOptions: o.ctx });      // null = no choice stored
     s.page.setDefaultTimeout(20000); return s;
   }
   async function fill(s, r) {
     const C = CASES[r] || {}; await P.navTo(s, r);
     if (!(C.skip || []).includes('calc')) { await s.page.evaluate(doStep, { step: 'calc' }); await s.page.waitForTimeout(150); }
     for (const x of C.own || []) { await s.page.evaluate(doStep, { step: null, js: x[1] }); await s.page.waitForTimeout(Math.min(C.wait || 400, 1500)); }
+    if (r === 'prism') { await s.page.waitForFunction(() => document.querySelector('#prism_analyse_progress.is-done, #prism_analyse_progress[style*="none"]') !== null, null, { timeout: 8000 }).catch(() => {}); await s.page.evaluate(() => { const x = document.getElementById('prism_analyse_close'); if (x) x.click(); }); }      // its progress box stays open over the page until it is closed
   }
   const tabsOf = (p) => p.evaluate(() => (window.WTS_panes ? window.WTS_panes.list().map((l) => ({ key: l.key, ids: l.ids, now: l.id })) : []));
 
@@ -132,7 +133,7 @@ module.exports = function (T) {                         // T: arg, flag, SEED, d
         });
         for (const r of routes) {
           await fill(s, r); if (r === 'wts') await p.evaluate(() => { const q = document.querySelector('#wtsl_play,[data-act=play]'); if (q && /pause|❚❚/i.test(q.getAttribute('aria-label') || q.textContent)) q.click(); });
-          const all = await p.evaluate(() => { const g = document.getElementById('pgBody'), vis = (e) => e.getClientRects().length && getComputedStyle(e).visibility !== 'hidden' && !e.closest('.wts-pane-off,[inert]'); const rad = {}; return [...g.querySelectorAll('button,input,select,textarea,a[href],[tabindex],summary')].filter((e) => vis(e) && !e.disabled && e.tabIndex >= 0 && e.type !== 'hidden' && !(e.type === 'radio' && e.name && !e.checked && ((rad[e.name] = (rad[e.name] === undefined ? !!g.querySelector('input[type=radio][name="' + e.name + '"]:checked') : rad[e.name])) || false))).map(window.__walk.id); });
+          const all = await p.evaluate(() => { const g = document.getElementById('pgBody'), vis = (e) => e.getClientRects().length && (!e.checkVisibility || e.checkVisibility({ visibilityProperty: true })) && !e.closest('.wts-pane-off,[inert]'); const rad = {}; return [...g.querySelectorAll('button,input,select,textarea,a[href],[tabindex],summary')].filter((e) => vis(e) && !e.disabled && e.tabIndex >= 0 && e.type !== 'hidden' && !(e.type === 'radio' && e.name && !e.checked && ((rad[e.name] = (rad[e.name] === undefined ? !!g.querySelector('input[type=radio][name="' + e.name + '"]:checked') : rad[e.name])) || false))).map(window.__walk.id); });
           for (const back of size === '820x1180' ? [0] : [0, 1]) {
             await p.evaluate((bk) => { const K = window.__walk, g = document.getElementById('pgBody'); K.on = false; document.querySelectorAll('.wts-ue').forEach((x) => x.remove()); if (bk) { let z = document.getElementById('__end'); if (!z) { z = document.createElement('button'); z.id = '__end'; z.textContent = 'end'; document.body.appendChild(z); } z.focus(); } else { const t = document.getElementById('pgHelpBtn'); if (t && t.getClientRects().length) t.focus(); else g.focus(); } K.log = []; K.last = null; K.on = true; }, back);
             const lim = all.length + (back ? 30 : 60); let done = false;
@@ -141,7 +142,7 @@ module.exports = function (T) {                         // T: arg, flag, SEED, d
             const got = new Set(log.map((x) => x[0])), dir = back ? 'back' : 'forward', cut = (x) => x.replace(/^\d+ /, '');
             all.filter((x) => !got.has(x)).forEach((x) => J.add(r, 'not reached', size + ' ' + dir, cut(x)));
             log.filter((x) => x[1]).forEach((x) => J.add(r, 'closed tab', size + ' ' + dir, cut(x[0]))); log.filter((x) => !x[2]).forEach((x) => J.add(r, 'covered', size + ' ' + dir, cut(x[0]) + ' lies under ' + x[3]));
-            if (!back && size === '1440x900') { const g1 = await p.evaluate(() => { const e = document.querySelector('#pgBody input:not([type=hidden]):not(:disabled),#pgBody select'); return e && window.__walk.id(e); }), i = log.findIndex((x) => x[0] === g1); if (g1 && all.includes(g1) && i >= LIM.firstField) J.add(r, 'far first field', size, i + 1 + ' presses from ? to ' + cut(g1)); }
+            if (!back && size === '1440x900') { const g1 = await p.evaluate(() => { const e = document.querySelector('#pgBody input:not([type=hidden]):not(:disabled),#pgBody select'); return e && window.__walk.id(e); }), i = log.findIndex((x) => x[0] === g1); if (g1 && all.includes(g1) && i >= LIM.firstField + (await p.evaluate(() => document.querySelector('.main').classList.contains('has-hub')))) J.add(r, 'far first field', size, i + 1 + ' presses from ? to ' + cut(g1)); }
           }
         }
         // menus of the header, left menu, help: on one page in this size
@@ -168,10 +169,10 @@ module.exports = function (T) {                         // T: arg, flag, SEED, d
     let k = 0; for (const sys of ['imperial', 'metric']) {
       const s = await open(b, base, { w: 1440, h: 900, sys }), p = s.page;
       for (const r of (await routesOf(p)).filter((x) => !only || only.includes(x))) {
-        await P.navTo(s, r, { settle: 120 }); const f = await p.evaluate(() => { const g = document.getElementById('pgBody'), vis = (e) => e.getClientRects().length, l = [...g.querySelectorAll('button')].filter((x) => vis(x) && !x.disabled && (/\bnav\(|WTS_nav/.test(x.getAttribute('onclick') || '') || /→\s*$/.test(x.textContent) || x.hasAttribute('data-go') || x.hasAttribute('data-nav')))[0], i = [...g.querySelectorAll('.fg-item input[type=number][data-wts-unit-cat]')].filter((x) => vis(x) && x.id && !x.disabled && !x.readOnly && parseFloat(x.value) > 0)[0]; if (!l || !i) return null; l.setAttribute('data-ck-go', '1'); return { id: i.id, v: window.WTS_units.displayValue(i), link: l.textContent.trim().slice(0, 30) }; }); if (!f) continue;
+        for (let nth = 0; nth < 6; nth++) { await P.navTo(s, r, { settle: 120 }); const f = await p.evaluate((nr) => { const g = document.getElementById('pgBody'), vis = (e) => e.getClientRects().length, l = [...g.querySelectorAll('button')].filter((x) => vis(x) && !x.disabled && (/\bnav\(|WTS_nav/.test(x.getAttribute('onclick') || '') || /→\s*$/.test(x.textContent) || x.hasAttribute('data-go') || x.hasAttribute('data-nav') || /→|\b(Open|Send|Go to|Use in|See)\b/.test(x.textContent)))[nr], i = [...g.querySelectorAll('.fg-item input[type=number][data-wts-unit-cat]')].filter((x) => vis(x) && x.id && !x.disabled && !x.readOnly && parseFloat(x.value) > 0)[0]; if (!l || !i) return null; l.setAttribute('data-ck-go', '1'); return { id: i.id, v: window.WTS_units.displayValue(i), link: l.textContent.trim().slice(0, 30) }; }, nth); if (!f) break;
         const v = String(+(parseFloat(f.v) * 1.01).toPrecision(4)); await p.click('#' + f.id); await p.keyboard.press('Control+A'); await p.keyboard.type(v); await p.click('[data-ck-go]'); await p.waitForTimeout(120);
         const o = await p.evaluate(([r2, id]) => { if (document.querySelector('#sidebar .nav-btn.active[data-p="' + r2 + '"]')) return null; const s2 = JSON.parse(localStorage.getItem('wts_page_' + r2) || 'null'); window.WTS_nav(r2); const e = document.getElementById(id); return { saved: s2 && s2.f && s2.f[id], shown: e && window.WTS_units.displayValue(e) }; }, [r, f.id]); if (!o) continue; k++;
-        if (o.shown == null || Math.abs(parseFloat(o.shown) / parseFloat(v) - 1) > 1e-3) J.fail(r, 'left at once', sys, f.id + ' ' + v + ' came back as ' + o.shown + ' after "' + f.link + '"');
+        if (o.shown == null || Math.abs(parseFloat(o.shown) / parseFloat(v) - 1) > 1e-3) J.fail(r, 'left at once', sys, f.id + ' ' + v + ' came back as ' + o.shown + ' after "' + f.link + '"'); if (flag('--verbose')) say('   ' + r + ' ' + sys + ' "' + f.link + '" ' + f.id + ' ' + v + ' = ' + o.shown); }
       }
       await s.close();
     }
@@ -235,7 +236,7 @@ module.exports = function (T) {                         // T: arg, flag, SEED, d
         let html = src.replace(/<html([^>]*)>/, (m, a) => '<html' + a.replace(/ class="[^"]*"/, '') + ' class="ios-app">'); Object.keys(ins).forEach((k) => { html = html.split('env(safe-area-inset-' + k + ')').join(ins[k] + 'px'); });
         const srv = await P.startServer({ root: L, pageHtml: html });
         try {
-          const s = await open(b, srv.base, { w, h, touch: 1, seed: { wts_ui_nav_hidden: '' } }), p = s.page; await p.evaluate(() => { localStorage.removeItem('wts_ui_nav_hidden'); document.documentElement.classList.add('ios-app'); });
+          const s = await open(b, srv.base, { w, h, touch: 1, seed: { wts_ui_nav_hidden: null } }), p = s.page;
           for (const r of (await routesOf(p)).filter((x) => !only || only.includes(x))) {
             await fill(s, r); n++; const more = [''].concat(r === 'aga3' ? ['#pgMoreBtn', '#pgUnitsBtn', '#pgExportBtn', '#wts_well_menu_btn'] : []);
             for (const m of more) {

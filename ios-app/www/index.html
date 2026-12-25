@@ -629,15 +629,15 @@
 .rbox-title{font-size:13px;margin-bottom:6px}
 .rrow{padding:3.5px 0;max-width:560px}.rrow .rv{font-size:13px}
 .rbox>div:not([class]),.wts-v{max-width:900px;font-size:13px;line-height:1.45}   /* verdicts and notes: the letters of the rows around them */
-.dtable th{padding:4px 8px;font-size:11px}.dtable td{padding:4px 8px}
+.dtable th{padding:4px 8px;font-size:11px;line-height:1.25;letter-spacing:0}.dtable td{padding:4px 8px}
 .fg-item{min-width:0}.fg-item>:is(input,select,textarea),.fg-grid>:is(input,select){min-width:0;max-width:100%;box-sizing:border-box}
 @media (max-width:340px){.main[data-w=s] .page-body{padding-left:6px;padding-right:6px}.page-body .card{padding-left:10px;padding-right:10px}}
-.cols-2,.cols-3{gap:12px}:is(.cols-2,.cols-3)>.rbox,:is(.cols-2,.cols-3)>*>.rbox:first-child,:is(.cols-2,.cols-3)>*>*>.rbox:first-child{margin-top:0}   /* boxes side by side start at one height */
+.cols-2,.cols-3{gap:0 12px}:is(.cols-2,.cols-3)>.rbox,:is(.cols-2,.cols-3)>*>.rbox:first-child,:is(.cols-2,.cols-3)>*>*>.rbox:first-child{margin-top:0}:is(.cols-2,.cols-3)>.rbox,:is(.cols-2,.cols-3)>*>.rbox:last-child,:is(.cols-2,.cols-3)>*>*>.rbox:last-child{margin-bottom:10px}   /* boxes side by side start at one height; under each other they stand 10 px apart */
 .cols-2>*,.cols-3>*{min-width:0}
 .btn{padding:7px 14px;font-size:12.5px}.btn-row{margin-top:10px}
 .tabs{max-width:100%;overflow-x:auto}.card,.rbox{min-width:0}#wts_res>.rbox{overflow-x:auto}   /* its table of the pipes is wider than half a laptop page: it slides in its own box */
 .chart-wrap>canvas:is([width="560"],[width="600"],[width="640"],[width="720"]){max-width:900px;margin:0 auto}   /* drawn at a fixed width and stretched to the box: on the full width it was taller than the screen */
-@media (pointer:coarse){.btn{min-height:36px}.page-header .pg-more,.main:is([data-w=m],[data-w=s]) .page-header .pg-more{height:36px;min-width:40px}.fg-item input:where(:not([type=checkbox]):not([type=radio]):not([type=range]):not([type=file])),.fg-item select,.page-body .dtable :is(input,select){height:36px;font-size:16px}}
+@media (pointer:coarse){.page-body .dtable :is(th,td){padding-left:3px;padding-right:3px}.page-body .dtable :is(input,select){padding-left:4px;padding-right:4px}.btn{min-height:36px}.page-header .pg-more,.main:is([data-w=m],[data-w=s]) .page-header .pg-more{height:36px;min-width:40px}.fg-item input:where(:not([type=checkbox]):not([type=radio]):not([type=range]):not([type=file])),.fg-item select,.page-body .dtable :is(input,select){height:36px;font-size:16px}}
 @media (max-width:768px){.fg,.fg-grid,.cols-2,.cols-3{grid-template-columns:minmax(0,1fr)}}
 /* ── 4. dashboard: the same tiles as rows ── */
 .dash-list{columns:4;column-gap:12px}.main[data-w=l] .dash-list{columns:3}.main[data-w=m] .dash-list{columns:2}.main[data-w=s] .dash-list{columns:1}
@@ -645,7 +645,7 @@
 .dash-list .dash-group-h{margin:0 8px 4px;font-size:11px}.dash-list .dash-grid{display:block}
 .dash-list .dash-card{display:flex;align-items:center;gap:8px;padding:0 34px 0 8px;height:29px;margin:0;border:0;background:none;border-radius:5px}
 .dash-list .dash-card>*{margin:0}.dash-list .dc-icon{font-size:14px;width:18px;text-align:center;flex:none}.dash-list .dash-card p,.dash-list .dash-card .dc-badge{display:none}
-.dash-list .dash-card h3{margin:0;font-size:13px;font-weight:500;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.dash-list .dash-card .dc-fav{top:0;right:4px;width:28px;height:28px;font-size:14px}
+.dash-list .dash-card h3{margin:0;font-size:13px;font-weight:500;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.dash-list .dash-card .dc-fav{top:0;right:4px;width:28px;height:28px;min-height:0;font-size:14px}
 .dash-group-b{display:flex;align-items:center;gap:8px;min-height:0;padding:0;border:0;background:none;color:inherit;font:inherit;letter-spacing:inherit;text-transform:inherit;text-align:left;pointer-events:none}
 .dash-tools{gap:8px 12px;margin-bottom:8px;align-items:flex-start}.dash-tools input{flex:0 1 320px;height:36px;padding:0 12px;font-size:13px}.dash-count{line-height:36px}.dash-count.is-off{display:none}.dash-hint{display:none}
 .dash-quick{display:flex;flex-wrap:wrap;gap:6px 14px;flex:1 1 300px;min-width:0;padding-top:4px;box-sizing:border-box}.dash-quick .dash-sec{display:flex;align-items:flex-start;gap:8px;margin:0;min-width:0}.dash-quick .dash-group-h{flex:none;height:28px;margin:0;font-size:11px;font-weight:600;letter-spacing:0;text-transform:none;color:var(--text3)}.dash-quick .dash-minis{gap:6px}
@@ -681,7 +681,7 @@
 .wts-b[aria-pressed=true],.wts-b[aria-checked=true]{border-color:var(--accent);color:var(--accent)}.wts-b[aria-pressed=true]::after,.wts-b[aria-checked=true]::after{content:"✓"}
 /* ── tabs: first level orange, second level (--sub) small with an accent border ── */
 .wts-tabs{display:inline-flex;align-items:stretch;min-width:0;border:1px solid var(--border);border-radius:7px;background:var(--bg2);overflow-x:auto;overflow-y:hidden;scrollbar-width:none}
-.wts-tabs::-webkit-scrollbar{display:none}
+.wts-tabs::-webkit-scrollbar{display:none}.wts-tabs,.hub-tabs{scroll-padding:0 36px}   /* a tab that gets the focus does not stop under the ‹ › of the list */
 .wts-tab{height:30px;min-height:0;padding:0 12px;border:0;background:none;color:var(--text2);font:inherit;font-size:12.5px;font-weight:600;line-height:1;white-space:nowrap;cursor:pointer;display:inline-flex;align-items:center;gap:5px;flex:none}
 .wts-tab[aria-selected=true]{background:var(--accent);color:var(--on-accent)}
 .wts-tab[aria-disabled=true]{opacity:.5;cursor:default}
@@ -748,7 +748,7 @@
 label.has-u .wts-lu{display:none}                                                                                          /* the unit stands on the button; the text of the label is what it was */
 /* today's field: the button stands inside its right end and takes no height of its own */
 .fg-item>.wts-u--in{align-self:flex-end;position:relative;height:28px;min-width:34px;margin:-29px 1px 1px 0;padding:0 7px;border-left:1px solid var(--border);border-radius:0 5px 5px 0;background:var(--bg3);font-size:11.5px;text-align:center}.fg-item>.wts-u--in::after{content:none}
-.fg-item>input.has-u{padding-right:var(--wts-uw,54px);-moz-appearance:textfield;appearance:textfield}.fg-item>input.has-u::-webkit-inner-spin-button,.fg-item>input.has-u::-webkit-outer-spin-button{-webkit-appearance:none;margin:0}
+.fg-item>input.has-u{padding-right:var(--wts-ub,54px);-moz-appearance:textfield;appearance:textfield}.fg-item>input.has-u::-webkit-inner-spin-button,.fg-item>input.has-u::-webkit-outer-spin-button{-webkit-appearance:none;margin:0}
 .fg-item>.wts-u.is-off{visibility:hidden}.fg-item>input:disabled+.wts-u,.fg-item>input:read-only+.wts-u{color:var(--text3);pointer-events:none}
 /* ── answers: read only, 45 px ── */
 .wts-ans{display:grid;grid-auto-flow:column;grid-auto-columns:minmax(0,1fr);gap:6px;margin:0 0 6px}
@@ -1283,6 +1283,8 @@ tr.wts-row-off{display:none}   /* a blank table row only: it is not in the repor
         html.ios-app .main .pg-rest, html.ios-app .main .pg-rest2 { max-height: calc(100vh - 130px - env(safe-area-inset-top) - env(safe-area-inset-bottom)); max-height: calc(100dvh - 130px - env(safe-area-inset-top) - env(safe-area-inset-bottom)); }
         /* the box "Take 9 values" stands outside .main: its own insets */
         html.ios-app .wts-take-ov { --wts-it: env(safe-area-inset-top); --wts-ib: env(safe-area-inset-bottom); padding-left: max(16px, calc(8px + env(safe-area-inset-left))); padding-right: max(16px, calc(8px + env(safe-area-inset-right))); }
+        /* the progress box of PRiSM stays open over other pages: its × clear of the notch side */
+        html.ios-app .prism-progress { right: calc(16px + env(safe-area-inset-right)); bottom: calc(16px + env(safe-area-inset-bottom)); }
         /* One block per module that gets the new layout. A lane writes only into its own block and names the older rules it takes out. */
         /* 6.3 wts:START */
         /* 6.3 wts:END */
@@ -56310,7 +56312,7 @@ _registerPanel(6, {
         if (_ubSize === null) _ubSize = typeof G.ResizeObserver === 'function' ? new G.ResizeObserver(function (L) {
             L.forEach(function (x) {
                 var t = x.target, b = x.borderBoxSize, w = b ? (b.length ? b[0].inlineSize : b.inlineSize) : t.offsetWidth;
-                if (t.classList.contains('wts-u')) { var i = t.previousElementSibling; if (i && w > 0) { t.__ubW = w; i.style.setProperty('--wts-uw', Math.ceil(w) + 6 + 'px'); if (i.__ubW) _ubFit(i, i.__ubW); } } else _ubFit(t, w);
+                if (t.classList.contains('wts-u')) { var i = t.previousElementSibling; if (i && w > 0) { t.__ubW = w; i.style.setProperty('--wts-ub', Math.ceil(w) + 6 + 'px'); if (i.__ubW) _ubFit(i, i.__ubW); } } else _ubFit(t, w);
             });
         }) : false;
         if (_ubSize) { try { _ubSize.observe(input, { box: 'border-box' }); _ubSize.observe(u, { box: 'border-box' }); } catch (e) { _ubSize.observe(input); _ubSize.observe(u); } }
@@ -60703,7 +60705,7 @@ _registerPanel(6, {
     function _riskBg(risk) {
         if (risk === 'green')  return 'rgba(46,160,67,0.12)';
         if (risk === 'yellow') return 'rgba(210,153,34,0.16)';
-        if (risk === 'red')    return 'rgba(248,81,73,0.18)';
+        if (risk === 'red')    return 'rgba(248,81,73,0.08)';      // 6.3: the red words read at 4.5 to 1
         return 'rgba(140,150,160,0.10)';
     }
 
@@ -63408,6 +63410,10 @@ _registerPanel(6, {
     if (el.classList.contains('wts-pane-off') !== any) el.classList.toggle('wts-pane-off', any);
     if (any) { if (!el.hasAttribute('inert')) { el.setAttribute('inert', ''); el.setAttribute('aria-hidden', 'true'); } } else if (el.hasAttribute('inert')) { el.removeAttribute('inert'); el.removeAttribute('aria-hidden'); }
   }
+  function inList(list, tab) {                       // a tab that gets the focus, or is the open one, does not stand under the ‹ › of its list
+    var a = tab.getBoundingClientRect(), b = list.getBoundingClientRect(); if (!a.width || list.scrollWidth <= list.clientWidth + 1) return;
+    if (a.right > b.right - 36) list.scrollLeft += a.right - b.right + 36; else if (a.left < b.left + 36) list.scrollLeft -= b.left + 36 - a.left; list.__slide();
+  }
   function slide(list) {                              // a list longer than its box: ‹ › slide it by one box, out of the Tab order
     if (!list.querySelector('.wts-tabs-n')) [['is-prev', '‹', -1], ['', '›', 1]].forEach(function (x) {
       var b = mk('button', 'wts-tabs-n ' + x[0], x[1]); b.type = 'button'; b.tabIndex = -1; b.setAttribute('aria-hidden', 'true'); b.setAttribute('aria-label', x[2] < 0 ? 'Show the tabs before' : 'Show the next tabs'); b.setAttribute('data-rp-nosnap', '');
@@ -63849,7 +63855,7 @@ _registerPanel(6, {
     H.page = function (r) {                            // called when the page has written its title
       var h = $('pgTitle'), s = $('pgSub'), m = MAIN(), hub = $('hubTabs'); if (!h || !h.setAttribute || !m) return;
       var short = typeof __hubLabel === 'function' ? __hubLabel(r) : ''; if (short && short !== r && short.length < h.textContent.length) h.setAttribute('data-short', short); else h.removeAttribute('data-short');
-      h.title = h.textContent + (s && s.textContent ? ' — ' + s.textContent : ''); var on = !!(hub && !hub.classList.contains('hidden')); m.classList.toggle('has-hub', on); if (on) slide(hub);
+      h.title = h.textContent + (s && s.textContent ? ' — ' + s.textContent : ''); var on = !!(hub && !hub.classList.contains('hidden')); m.classList.toggle('has-hub', on); if (on) { slide(hub); var now = hub.querySelector('.hub-tab.active'); if (now) inList(hub, now); }
       var p = D.querySelector('#exportBtns [data-pdf]'); if (p) { var f = H.rows(r, 'first')[0]; p.title = f && /pdf/i.test(f.label) ? f.label : 'Report as PDF'; }
       H.saveState();
     };
@@ -64020,6 +64026,7 @@ _registerPanel(6, {
     D.addEventListener('focusin', function (e) {
       var t = e.target; if (!t || !t.closest) return; track(e, false);
       if (t.closest('.wts-pane-off') && !('inert' in G.HTMLElement.prototype)) PANES.reveal(t);      // a system without `inert`: the pane of the focused control opens
+      var li = t.closest('.wts-tabs,.hub-tabs'); if (li && li.__slide && !t.classList.contains('wts-tabs-n')) inList(li, t);
       var sh = D.querySelector('.is-sheet'); if (sh && sh.getClientRects().length && t.closest('#pgBody')) place(t);      // the browser does not always bring a focused control above the sheet
     });
     D.addEventListener('focusout', function () { if (mq('(pointer:coarse)')) setTimeout(LAYOUT, 0); });      // the screen keyboard goes
@@ -131917,7 +131924,7 @@ var CSS = [
     '.hist .btn-sm{padding:7px 12px;font-size:12px;min-height:34px}',
     '.hist .hist-seg{display:inline-flex;flex-wrap:wrap;gap:2px;background:var(--bg1);border:1px solid var(--border);border-radius:8px;padding:2px}',
     '.hist .hist-seg button{background:transparent;border:0;color:var(--text2);font-size:12px;font-weight:600;padding:7px 10px;border-radius:6px;cursor:pointer;min-height:32px}',
-    '.hist .hist-seg button.on{background:var(--accent);color:#fff}',
+    '.hist .hist-seg button.on{background:var(--accent);color:var(--on-accent)}',
     '.hist .hist-chips{display:flex;flex-wrap:wrap;gap:6px;margin:10px 0 0}',
     '.hist .hist-chip{display:inline-flex;align-items:center;gap:6px;border:1px solid var(--border);border-radius:999px;padding:5px 10px;font-size:12px;cursor:pointer;background:var(--bg1);color:var(--text2);min-height:30px}',
     '.hist .hist-chip.on{color:var(--text);border-color:var(--border-light);background:var(--bg4)}',
@@ -132200,6 +132207,7 @@ function cvSize(cv) {
     var narrow = w < 560, h = narrow ? 260 : 340;
     if (cv.width !== Math.round(w * dpr)) cv.width = Math.round(w * dpr);
     if (cv.height !== Math.round(h * dpr)) cv.height = Math.round(h * dpr);
+    if (cv.style && cv.style.height !== h + 'px') cv.style.height = h + 'px';      // 6.3: the box follows the drawing (it hangs on the page column now, not on the window)
     return { w: w, h: h, dpr: dpr, narrow: narrow };
 }
 function trendSeries() {
