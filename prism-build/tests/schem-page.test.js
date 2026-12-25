@@ -265,7 +265,7 @@ module.exports = [
         assert.strictEqual(sel.length, 1, 'the new row is selected');
         assert.strictEqual(W.WTS_schem.find(M, sel[0]).obj.kind, 'packer');
         assert.ok(Math.abs(topOf(W, M, sel[0]) - 2500 / FT) <= 1e-9, 'lands at exactly 2500 m: ' + topOf(W, M, sel[0]) * FT);
-        assert.ok(/2,500\.00 m/.test(app.el('wsb_side').textContent), 'the row panel shows its depth');
+        assert.strictEqual(app.find('#wsb_side [data-k="moveto"]').value, '2500', 'the row panel shows its depth in the field Top');
         assert.strictEqual(P(app).undo(), true); app.flush(10);
         assert.strictEqual(stored(app), before, 'Undo restores the previous model text');
         assert.strictEqual(P(app).redo(), true); app.flush(10);
@@ -910,7 +910,7 @@ module.exports = [
         assert.ok(!/\b\d+(?:[.,]\d+)?\s+in\b/.test(app.el('wsb_msg').textContent) && /88\.9 mm/.test(app.el('wsb_msg').textContent), 'and on the page, without the inch word');
         const mv = app.find('#wsb_side [data-k="moveto"]'); app.input(mv, 'deep', { change: false }); app.key(mv, 'Enter'); app.flush(10);
         assert.ok(/Give the depth as a number/.test(mv.closest('.wsb-f').querySelector('.wsb-f-n').textContent), 'a refused depth under its field');
-        app.input(app.find('#wsb_side [data-k="len_ft"]'), '2'); app.flush(10);
+        app.key(app.find('#wsb_side [data-k="len_ft"]'), '2'); app.input(app.find('#wsb_side [data-k="len_ft"]'), '2'); app.flush(10);
         assert.strictEqual(app.find('#wsb_side [data-k="od_in"]').closest('.wsb-f').querySelector('.wsb-f-n').textContent, '', 'the next change clears the note');
         assert.ok(!app.find('#wsb_side .wsb-f-err'), 'and its colour');
       } finally { W.WTS_units.setSystem('imperial'); app.flush(20); }
@@ -1025,7 +1025,7 @@ module.exports = [
       // the row panel and dropAt follow the setting; an explicit mode wins
       P(app).select([rowOf(M1, 'sleeve').id]); app.flush(10);
       const b1 = botOf(W, M1, sid), len = rowOf(M1, 'sleeve').len_ft;
-      app.click(app.find('#wsb_side [data-act="rowdel"]')); app.flush(10);
+      UI.rowMenu(app, 'rowdel');
       assert.ok(Math.abs(botOf(W, P(app).model(), sid) - (b1 - len)) <= 1e-9, 'tally: Delete moves the rows below up');
       let b2 = botOf(W, P(app).model(), sid);
       P(app).dropAt({ kind: 'nipple' }, 2000); app.flush(10);

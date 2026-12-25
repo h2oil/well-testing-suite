@@ -129,7 +129,7 @@ module.exports = [
     run(app, assert) {
       open(app, 'a1'); const a = P(app).api(), pk = tub(app).rows.find((r) => r.kind === 'packer').id;
       assert.strictEqual(a.mode(), 'fit'); assert.ok(a.checks().length > 0 && a.checks() !== a.checks(), 'a copy');
-      assert.ok(a.openRow(pk) && P(app).state().sel.join() === pk && app.win.document.activeElement.getAttribute('data-k') === 'name');
+      assert.ok(a.openRow(pk) && P(app).state().sel.join() === pk && app.win.document.activeElement.getAttribute('data-k') === 'moveto');
       a.fill('packer at '); assert.ok(app.el('wsb_cmd').value === 'packer at ' && !P(app).state().pending);
       const svg = app.find('#wsb_canvas svg'), w = +svg.getAttribute('width'), h = +svg.getAttribute('height');
       app.el('wsb_canvas').getBoundingClientRect = () => ({ left: 0, top: 0, right: w, bottom: h, width: w, height: h });

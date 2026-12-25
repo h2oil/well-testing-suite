@@ -71,32 +71,32 @@
             (o.list ? ' list="wsb_dl_' + esc(o.list) + '"' : '') + ' aria-label="' + esc(o.aria || label) + '"' + (o.ph ? ' placeholder="' + esc(o.ph) + '"' : '') + ' value="' + esc(text) + '">' + (o.note === false ? '' : '<span class="wsb-f-n">' + esc(o.note || '') + '</span>') + '</label>';
     }
     function _select(label, k, opts, val, o) { var L = _lib(); return L ? L.util.select(label, k, opts, val, o) : ''; }
-    function _more(k, title, body, count) { return '<details class="wsb-r-d" data-d="' + k + '"' + (P0.open[k] ? ' open' : '') + '><summary>' + esc(title) + '<small>' + esc(count || '') + '</small></summary><div class="wsb-r-db">' + body + '</div></details>'; }
+    function _more(k, title, body, count) { return '<details class="wsb-r-d" data-d="' + k + '"' + (P0.open[k] ? ' open' : '') + '><summary>' + esc(title) + '<small' + (count ? ' title="' + esc(count) + '"' : '') + '>' + esc(count || '') + '</small></summary><div class="wsb-r-db">' + body + '</div></details>'; }
     function _sec(k, body) { return '<div class="wsb-r-s" data-s="' + k + '">' + body + '</div>'; }
     function _unit(a, cat) { return cat ? ' (' + a.fmt.lab(cat, IMP[cat]) + ')' : ''; }
 
     function _headHtml(a, I) {
         var F = a.fmt, S = _S(), o = I.f.obj, e = _entry(a, o.kind), d = I.d[I.f.i], ctx = a.ctx(), n = I.s.rows.length, code = S.codes(I.M)[o.id] || '';
-        var tvd = ctx && ctx.path && ctx.path.kind !== 'vertical' && _fin(d.tvdTop) ? '; TVD ' + F.depth(d.tvdTop) + ' to ' + F.depth(d.tvdBot) : '';
+        var tvd = ctx && ctx.path && ctx.path.kind !== 'vertical' && _fin(d.tvdTop) ? 'TVD ' + F.depth(d.tvdTop) + ' to ' + F.depth(d.tvdBot) : '';
         return '<div class="wsb-r-top"><div class="wsb-rowh">Row ' + (I.f.i + 1) + ' of ' + esc(I.s.name) + ': ' + esc((e && e.name) || o.kind) + ' <span class="wsb-r-code">' + esc(code) + '</span></div><span class="wsb-r-nav">' +
             _btn('\u2191', 'rowprev', { aria: 'Select the row above', off: I.f.i === 0 }) + _btn('\u2193', 'rownext', { aria: 'Select the row below', off: I.f.i === n - 1 }) + _dots(o.id) + '</span></div>' +
-            '<div class="wsb-rowd">' + esc(F.depth(d.top)) + ' to ' + esc(F.depth(d.bot)) + esc(tvd) + '</div>';
+            (tvd ? '<div class="wsb-rowd">' + esc(tvd) + '</div>' : '');
     }
-    // the menu of the row: every entry of it, also those that are no button here (paste below, the barrier marks); the same as a right press on the row
+    // the menu of the row: move, copy, group, barrier marks, delete; the same as a right press on the row
     function _dots(id) { return _btn('\u22ef', 'rowmenu', { aria: 'Menu for this row' }).replace('data-act', 'aria-haspopup="menu" data-id="' + esc(id) + '" data-act'); }
-    function _actsHtml(a, ids, s) {
-        var first = ids.length && s.rows[0].id === ids[0], last = ids.length && s.rows[s.rows.length - 1].id === ids[ids.length - 1], tags = _tags(s, ids);
-        return '<div class="wsb-btns wsb-r-acts">' + _btn('Move up', 'rowup', { off: first && ids.length === 1 }) + _btn('Move down', 'rowdown', { off: last && ids.length === 1 }) + _btn('Duplicate', 'rowdup') + _btn('Copy', 'rowcopy') +
-            _btn('Insert below\u2026', 'rowins') + (tags.length ? _btn('Ungroup', 'rowungroup') : _btn('Group', 'rowgroup', { off: ids.length < 2 && !tags.length })) + _btn('Save as assembly\u2026', 'rowasm') + _btn('Delete', 'rowdel', { cls: 'wsb-r-del' }) + (ids.length > 1 ? _dots(ids[ids.length - 1]) : '') + '</div>';
-    }
     function _tags(s, ids) { var t = []; s.rows.forEach(function (r) { if (r.grp && ids.indexOf(r.id) !== -1 && t.indexOf(r.grp) === -1) t.push(r.grp); }); return t; }
 
+    function _ro(label, text, tip) { return '<div class="wsb-f wsb-r-ro"' + (tip ? ' title="' + esc(tip) + '"' : '') + '><span class="wsb-f-l">' + esc(label) + '</span><output class="wsb-r-o" aria-label="' + esc(label) + '">' + esc(text) + '</output></div>'; }
+    // top, length and bottom on one line. The top of a tool is the depth it is moved to: Enter or leaving the field moves it
     function _mainHtml(a, I) {
-        var F = a.fmt, o = I.f.obj, pipe = _isPipe(a, o.kind);
-        return _cell('Name', 'name', o.name, { note: false }) +
-            _cell('Length' + _unit(a, 'length'), 'len_ft', F.cellDepth(o.len_ft), { max: 24, note: o.lenNom ? '\u2248 a placeholder: enter the real length' : (o.lens_ft ? 'the sum of its measured joints' : '') }) +
-            (pipe ? '<div class="wsb-r-2">' + _cell('Joints', 'count', _fin(o.count) ? F.fmt(o.count, 0, 0) : '', { max: 12, ph: 'blank' }) + _cell('Joint length' + _unit(a, 'length'), 'jt_ft', _ct(F, o.jt_ft, 'length'), { max: 24, ph: 'blank' }) + '</div>' : '');
+        var F = a.fmt, o = I.f.obj, pipe = _isPipe(a, o.kind), d = I.d[I.f.i], u = _unit(a, 'length');
+        return '<div class="wsb-r-3">' + (pipe ? _ro('Top' + u, F.cellDepth(d.top), PIPE_TOP) : _cell('Top' + u, 'moveto', F.cellDepth(d.top), { max: 24, aria: 'Top depth' + u })) +
+            _cell('Length' + u, 'len_ft', F.cellDepth(o.len_ft), { max: 24 }) + _ro('Bottom' + u, F.cellDepth(d.bot)) + '</div>' +
+            // the line is always there: the first real length empties it without replacing a field or moving what stands below
+            '<p class="wsb-r-n wsb-r-nom">' + (o.lenNom ? '\u2248 a placeholder: enter the real length' : (o.lens_ft ? 'Length: the sum of its measured joints' : '')) + '</p>' +
+            (pipe ? '<div class="wsb-r-2">' + _cell('Joints', 'count', _fin(o.count) ? F.fmt(o.count, 0, 0) : '', { max: 12, ph: 'blank' }) + _cell('Joint length' + u, 'jt_ft', _ct(F, o.jt_ft, 'length'), { max: 24, ph: 'blank' }) + '</div>' : '');
     }
+    var PIPE_TOP = 'A run of pipe fills the space between other rows, so it is not moved to a depth: change its length, or move the rows around it.';
     function _sizeHtml(a, I) {
         var F = a.fmt, o = I.f.obj, e = _entry(a, o.kind), h = '', L = _lib(), P = I.s.pipe || {};
         if (e && e.pipe && e.table && L) {
@@ -138,11 +138,6 @@
     }
     // coiled tubing inside the tubing: the way to its hanging-load check (release 6.1), only when that check is loaded
     function _loadsHtml(I) { var s = I.s; return s.in && !s.inject && s.pipe && s.pipe.kind === 'ct' && G.WTS_ctpipe && G.WTS_calcRegistry && G.WTS_calcRegistry.integrity && typeof G.WTS_nav === 'function' ? '<div class="wsb-btns">' + _btn('Check its loads', 'rowloads', { aria: 'Check the loads of ' + s.name + ' on Casing & Integrity' }) + '</div>' : ''; }
-    function _moveHtml(a, I) {
-        var F = a.fmt;
-        if (_isPipe(a, I.f.obj.kind)) return '<p class="wsb-hint">A run of pipe fills the space between other rows, so it is not moved to a depth: change its length, or move the rows around it.</p>';
-        return '<div class="wsb-moveto">' + _cell('Move to depth' + _unit(a, 'length'), 'moveto', '', { max: 24, ph: F.cellDepth(I.d[I.f.i].top) }) + _btn('Move', 'rowmove') + '</div>';
-    }
     // the entry's own fields first, then what any row can carry
     function _fieldKeys(e) {
         var ks = ((e && e.fields) || []).filter(function (k) { return !_own(HAVE, k) && k !== 'jt_ft'; }), more = e && e.pipe ? ['material', 'equip'] : MORE;
@@ -164,26 +159,26 @@
         return f.hint || [];
     }
     function _makeHtml(a, I) {
-        var F = a.fmt, L = a.lib, o = I.f.obj, e = _entry(a, o.kind), n = 0, dl = '', st = (e && e.states) || [], B = o.barrier || '';
+        var F = a.fmt, L = a.lib, o = I.f.obj, e = _entry(a, o.kind), says = [], dl = '', st = (e && e.states) || [], B = o.barrier || '';
         var cells = _fieldKeys(e).map(function (k) {
             var f = L.FIELDS[k]; if (!f) return '';
             var t = _val(a, o, k, f), hs = _hints(a, k, f), note = '';
-            if (t !== '') n++;
+            if (t !== '') says.push(k === 'pen' ? t + ' passing' : (f.type === 'text' || f.type === 'choice' ? t : f.label.toLowerCase() + ' ' + t));
             if (hs.length) dl += '<datalist id="wsb_dl_' + k + '">' + hs.map(function (x) { return '<option value="' + esc(x) + '"></option>'; }).join('') + '</datalist>';
             if (k === 'grade' && o.grade && hs.indexOf(String(o.grade).toUpperCase()) === -1) note = 'kept as text: not in the grade list of the app';
             return _cell(f.label + _unit(a, f.cat), 'f:' + k, t, { max: f.type === 'text' ? 80 : 24, note: note, list: hs.length ? k : null, aria: f.label + _unit(a, f.cat), ph: k === 'pen' ? 'number of lines passing' : '' });
         });
         var h = '<div class="wsb-r-2">' + (st.length ? _select('State', 'state', [['', 'Not said']].concat(st.map(function (x) { return [x, x.charAt(0).toUpperCase() + x.slice(1)]; })).concat(o.state && st.indexOf(o.state) === -1 ? [[o.state, o.state]] : []), o.state || '') : _cell('State', 'f:state', o.state || '', { note: false })) +
             _select('Barrier', 'barrier', [['', 'Not marked'], ['P', 'Primary'], ['S', 'Secondary']], B) + '</div>';
-        if (o.state) n++; if (B) n++;
-        return _more('make', e && e.pipe ? 'Pipe, make-up and state' : 'Make-up, ratings and state', h + '<div class="wsb-r-2">' + cells.join('') + '</div>' + dl, n ? F.fmt(n, 0, 0) + ' entered' : '');
+        if (B) says.unshift(B === 'P' ? 'primary barrier' : 'secondary barrier'); if (o.state) says.unshift(o.state);
+        return _more('make', 'Make-up', h + '<div class="wsb-r-2">' + cells.join('') + '</div>' + dl, says.join(' \u00b7 ') || 'grade, rating, state, barrier');
     }
     function _labelHtml(a, I) {
-        var o = I.f.obj, n = (o.label ? 1 : 0) + (o.note ? 1 : 0) + (o.partNo ? 1 : 0) + (o.serial ? 1 : 0) + (o.maker ? 1 : 0) + (o.grp ? 1 : 0);
-        return _more('use', 'Label, note and part numbers', _cell('Text on the drawing', 'f:label', o.label || '', { ph: o.name, note: 'Blank: the name is shown.' }) +
+        var o = I.f.obj;
+        return _more('use', 'Label', _cell('Text on the drawing', 'f:label', o.label || '', { ph: o.name, note: 'Blank: the name is shown.' }) +
             '<label class="wsb-f"><span class="wsb-f-l">Note</span><textarea class="wsb-in" rows="2" data-k="note" data-no-decimal-comma maxlength="500" aria-label="Note">' + esc(o.note || '') + '</textarea></label>' +
             '<div class="wsb-r-2">' + _cell('Part number', 'f:partNo', o.partNo || '', { note: false }) + _cell('Serial number', 'f:serial', o.serial || '') + '</div>' + _cell('Maker', 'f:maker', o.maker || '', { note: false }) +
-            _cell('Group', 'f:grp', o.grp || '', { max: 40, note: 'Rows of one group share a bracket on the drawing.' }), n ? a.fmt.fmt(n, 0, 0) + ' entered' : '');
+            _cell('Group', 'f:grp', o.grp || '', { max: 40, note: 'Rows of one group share a bracket on the drawing.' }), [o.label, o.partNo, o.serial, o.maker, o.grp, o.note].filter(Boolean).join(' \u00b7 ') || 'text, note, part and serial number, group');
     }
     function _lnText(F, v) { if (!_fin(v)) return ''; var t = String(Math.round(F.dv(v, 'lengthSmall') * 1e3) / 1e3); return F.dc() ? t.replace('.', ',') : t; }      // a line: 9.525 mm, not 9.5
     function _lineCard(a, I, l) {
@@ -200,23 +195,23 @@
     function _linesHtml(a, I) {
         var S = _S(), o = I.f.obj, e = _entry(a, o.kind), all = (I.M.lines || []).filter(function (l) { return l.sid === I.s.id; }), pass = all.filter(function (l) { var p = S.linePath(I.M, l.id); return l.toRow === o.id || (p && p.rows.indexOf(o.id) !== -1); });
         if (!pass.length && !(e && e.endOfLine)) return '';
-        return _more('lines', 'Lines through this row', pass.map(function (l) { return _lineCard(a, I, l); }).join('') + (e && e.endOfLine && !pass.some(function (l) { return l.toRow === o.id; }) ? '<p class="wsb-r-n">No ' + esc(_lib().util.LINE_NAME[e.endOfLine].toLowerCase()) + ' ends here.</p><div class="wsb-btns">' + _btn('Add its line', 'rowline', { v: e.endOfLine }) + '</div>' : ''), a.fmt.fmt(pass.length, 0, 0));
+        return _more('lines', 'Lines', pass.map(function (l) { return _lineCard(a, I, l); }).join('') + (e && e.endOfLine && !pass.some(function (l) { return l.toRow === o.id; }) ? '<p class="wsb-r-n">No ' + esc(_lib().util.LINE_NAME[e.endOfLine].toLowerCase()) + ' ends here.</p><div class="wsb-btns">' + _btn('Add its line', 'rowline', { v: e.endOfLine }) + '</div>' : ''), pass.length ? pass.map(function (l) { return l.name || _lib().util.LINE_NAME[l.kind]; }).join(' \u00b7 ') : 'none ends here');
     }
     function _jointsHtml(a, I) {
         var F = a.fmt, o = I.f.obj, t = P0.joints[o.id] || '';
         if (!_isPipe(a, o.kind)) return '';
-        return _more('joints', 'Measured joints', (o.lens_ft ? '<p class="wsb-r-n">' + esc(_pl(F, o.lens_ft.length, 'measured joint', 'measured joints') + ', ' + F.len(o.len_ft) + ' in all. A measured run gives and takes no length.') + '</p><div class="wsb-btns">' + _btn('Forget the measurements', 'rowjclear') + '</div>' : '<p class="wsb-r-n">Paste the length of each joint, from the top: one per line, or all on one line separated by spaces. The run takes their sum as its length.</p>') +
-            '<label class="wsb-f"><span class="wsb-f-l">Joint lengths' + _unit(a, 'length') + '</span><textarea class="wsb-in" rows="4" data-k="joints" data-no-decimal-comma spellcheck="false" aria-label="Measured joint lengths' + _unit(a, 'length') + '">' + esc(t) + '</textarea><span class="wsb-f-n"></span></label><div class="wsb-btns">' + _btn(JOINTS_BTN, 'rowjoints') + '</div>', o.lens_ft ? F.fmt(o.lens_ft.length, 0, 0) : '');
+        return _more('joints', 'Joints', (o.lens_ft ? '<p class="wsb-r-n">' + esc(_pl(F, o.lens_ft.length, 'measured joint', 'measured joints') + ', ' + F.len(o.len_ft) + ' in all. A measured run gives and takes no length.') + '</p><div class="wsb-btns">' + _btn('Forget the measurements', 'rowjclear') + '</div>' : '<p class="wsb-r-n">Paste the length of each joint, from the top: one per line, or all on one line separated by spaces. The run takes their sum as its length.</p>') +
+            '<label class="wsb-f"><span class="wsb-f-l">Joint lengths' + _unit(a, 'length') + '</span><textarea class="wsb-in" rows="4" data-k="joints" data-no-decimal-comma spellcheck="false" aria-label="Measured joint lengths' + _unit(a, 'length') + '">' + esc(t) + '</textarea><span class="wsb-f-n"></span></label><div class="wsb-btns">' + _btn(JOINTS_BTN, 'rowjoints') + '</div>', o.lens_ft ? _pl(F, o.lens_ft.length, 'measured length', 'measured lengths') : 'paste the measured lengths');
     }
 
     function _rowHtml(a, I) {
-        return _sec('head', _headHtml(a, I)) + _sec('acts', _actsHtml(a, I.ids, I.s)) + _sec('main', _mainHtml(a, I)) + _sec('size', _sizeHtml(a, I)) + _sec('fit', _fitHtml(a, I) + _loadsHtml(I)) + _sec('move', _moveHtml(a, I)) +
-            _sec('make', _makeHtml(a, I)) + _sec('label', _labelHtml(a, I)) + _sec('lines', _linesHtml(a, I)) + _sec('joints', _jointsHtml(a, I));
+        return _sec('head', _headHtml(a, I)) + _sec('main', _mainHtml(a, I)) + _sec('size', _sizeHtml(a, I)) + _sec('fit', _fitHtml(a, I) + _loadsHtml(I)) + _sec('name', _cell('Name', 'name', I.f.obj.name, { note: false })) +
+            _sec('make', _makeHtml(a, I)) + _sec('label', _labelHtml(a, I)) + _sec('lines', _linesHtml(a, I)) + _sec('joints', _jointsHtml(a, I)) + _sec('hint', _isPipe(a, I.f.obj.kind) ? '<p class="wsb-r-n">' + esc(PIPE_TOP) + '</p>' : '');
     }
     function _manyHtml(a, I) {
         var F = a.fmt, rows = I.s.rows.filter(function (r) { return I.ids.indexOf(r.id) !== -1; }), len = rows.reduce(function (x, r) { return x + r.len_ft; }, 0), tags = _tags(I.s, I.ids), i0 = I.s.rows.indexOf(rows[0]), i1 = I.s.rows.indexOf(rows[rows.length - 1]);
         var bs = rows.map(function (r) { return r.barrier || ''; }), one = bs.every(function (b) { return b === bs[0]; });
-        return _sec('head', '<div class="wsb-rowh">' + esc(_pl(F, rows.length, 'row', 'rows') + ' selected on ' + I.s.name) + '</div><div class="wsb-rowd">' + esc(F.len(len)) + ' in all, between ' + esc(F.depth(I.d[i0].top)) + ' and ' + esc(F.depth(I.d[i1].bot)) + '</div>') + _sec('acts', _actsHtml(a, I.ids, I.s)) +
+        return _sec('head', '<div class="wsb-r-top"><div class="wsb-rowh">' + esc(_pl(F, rows.length, 'row', 'rows') + ' selected on ' + I.s.name) + '</div><span class="wsb-r-nav">' + _dots(I.ids[I.ids.length - 1]) + '</span></div><div class="wsb-rowd">' + esc(F.len(len)) + ' in all, between ' + esc(F.depth(I.d[i0].top)) + ' and ' + esc(F.depth(I.d[i1].bot)) + '</div>') +
             _sec('main', _cell('Group name', 'grpname', tags.length === 1 ? tags[0] : '', { max: 40, ph: tags.length > 1 ? 'several groups' : 'no group', note: 'Enter a name to group these rows.' }) +
             _select('Barrier', 'barriers', (one ? [] : [['*', 'Different on these rows']]).concat([['', 'Not barrier elements'], ['P', 'Primary barrier'], ['S', 'Secondary barrier']]), one ? bs[0] : '*'));
     }
@@ -233,7 +228,7 @@
         if (!_S() || !a.fmt || !a.lib) return '<p class="wsb-hint">The row panel is not loaded.</p>';
         var I = _info(a), key = !I ? 'none' : (I.f.type !== 'row' ? 'item:' + I.f.obj.id : (I.ids.length > 1 ? 'rows:' + I.ids.join(',') : 'row:' + I.f.obj.id));
         return '<div class="wsb-rowp" data-wsb-key="' + esc(key) + '"' + (key.indexOf('row:') === 0 ? ' data-row="' + esc(I.f.obj.id) + '"' : '') + '>' +
-            (!I ? '<p class="wsb-hint">Select a row in the drawing or in the tally to edit it here.</p>' + (P0.clip ? '<div class="wsb-btns">' + _btn('Paste at the end', 'rowpaste') + '</div>' : '') : (I.f.type !== 'row' ? _otherHtml(a, I) : (I.ids.length > 1 ? _manyHtml(a, I) : _rowHtml(a, I)))) + '</div>';
+            (!I ? '<p class="wsb-hint">Select a row in the drawing or in the tally to edit it here: depth, length, sizes, make-up, label, lines.</p>' + (P0.clip ? '<div class="wsb-btns">' + _btn('Paste at the end', 'rowpaste') + '</div>' : '') : (I.f.type !== 'row' ? _otherHtml(a, I) : (I.ids.length > 1 ? _manyHtml(a, I) : _rowHtml(a, I)))) + '</div>';
     }
 
     // ── painting: section by section, nodes kept when the shape is the same ─────────────────────────────────
@@ -316,9 +311,9 @@
         a.flash(text, 'error');
         var blk = el.closest('[data-row]'), f = blk ? _S().find(a.M(), blk.getAttribute('data-row')) : null, what = (el.getAttribute('aria-label') || 'The value').replace(/ \([^()]*\)$/, '');
         P0.bad = P0.bad.filter(function (b) { return b.el !== el; });
-        // a depth to move to and a pasted list are requests, refused at their own button: only a field that holds a value is named later
-        if (P0.root && P0.root.contains(el) && !/^(moveto|joints)$/.test(el.getAttribute('data-k') || '')) P0.bad.push({ el: el, text: text, what: what + (f && f.obj.name && !/^ln_/.test(el.getAttribute('data-k') || '') ? ' of ' + f.obj.name : '') });
-        if (P0.press) P0.held = { el: el, text: text }; else { P0.fresh = /^(moveto|joints)$/.test(el.getAttribute('data-k') || '') ? null : el; _noteAt(el, text); }
+        // a pasted list is a request, refused at its own button: only a field that holds a value is named later
+        if (P0.root && P0.root.contains(el) && !/^joints$/.test(el.getAttribute('data-k') || '')) P0.bad.push({ el: el, text: text, what: what + (f && f.obj.name && !/^ln_/.test(el.getAttribute('data-k') || '') ? ' of ' + f.obj.name : '') });
+        if (P0.press) P0.held = { el: el, text: text }; else { P0.fresh = el.getAttribute('data-k') === 'joints' ? null : el; _noteAt(el, text); }
         return false;
     }
     function _endPress() { P0.press = false; var h = P0.held; P0.held = null; P0.fresh = h ? h.el : null; if (h) _noteAt(h.el, h.text); }
@@ -357,7 +352,8 @@
     }
     function _commit(a, t) {
         var k = t.getAttribute('data-k'), S = _S(), F = a.fmt, blk = t.closest('[data-row]'), txt = String(t.value == null ? '' : t.value).trim(), m = /^(ln_[a-z]+):(.+)$/.exec(k || '');
-        if (!k || k === 'moveto' || k === 'joints') return;
+        if (!k || k === 'joints') return;
+        if (k === 'moveto') return _moveTo(a, t);
         if (m) return _commitLine(a, t, m[1], m[2], txt);
         if (k === 'grpname' || k === 'barriers') return _commitMany(a, t, k, txt);
         var I = blk ? _info(a, blk.getAttribute('data-row')) : null;
@@ -469,11 +465,14 @@
     function _moveTo(a, el) {
         var F = a.fmt, blk = el.closest('[data-row]'), I = blk ? _info(a, blk.getAttribute('data-row')) : null, inp = blk ? blk.querySelector('[data-k="moveto"]') : null;
         if (!I || !inp) return;
-        var txt = String(inp.value == null ? '' : inp.value).trim(), q = txt === '' ? null : F.qty(txt, 'length');
+        var txt = String(inp.value == null ? '' : inp.value).trim(), q;
+        if (txt === (inp.getAttribute('value') || '')) { _clear(inp); return _calm(inp); }      // as it was painted: it stands there already
+        q = txt === '' ? null : F.qty(txt, 'length');
         if (!q || q.cat !== 'length' || !_fin(q.v) || q.v < 0 || q.v > MAX_FT) return _bad(a, inp, 'Give the depth as a number, with its unit if you like (' + (F.metric() ? 'm' : 'ft or m') + ').');
         _clear(inp); P0.sync = inp;
         var r = a.dropAt({ id: I.f.obj.id }, q.v);
-        if (r && r.ok === false) { P0.sync = null; _bad(a, inp, r.error.text); }
+        if (r && r.ok === false) { P0.sync = null; return _bad(a, inp, r.error.text); }
+        _calm(inp);
     }
     function _copyText(a, I, rows) {
         var F = a.fmt, u = F.lab('length', 'ft'), su = F.lab('lengthSmall', 'in');
@@ -522,7 +521,7 @@
         // the name offered: the group name the user gave, never the automatic tag of the Group button (g41)
         else if (name === 'rowasm') { P0.ask = null; P0.nm = _tags(I.s, ids).filter(function (t) { return !/^g\d+$/.test(t); })[0] || ''; a.open('asmsave', ids.slice()); var ni = _doc() ? _doc().querySelector('#wsb_dlg [data-k="asmname"]') : null; if (ni) { try { ni.focus(); ni.select(); } catch (e3) { /* a convenience */ } } }
         else if (name === 'rowbarP' || name === 'rowbarS' || name === 'rowbar0') _barrier(a, I, name === 'rowbarP' ? 'P' : (name === 'rowbarS' ? 'S' : ''));
-        else if (name === 'rowtodepth') { var f = P0.root ? P0.root.querySelector('[data-k="moveto"]') : null; if (f) { try { f.scrollIntoView({ block: 'center' }); } catch (e2) { /* a convenience */ } f.focus(); } else a.flash('Select one tool: a run of pipe is not moved to a depth.', 'info'); }
+        else if (name === 'rowtodepth') { var f = P0.root ? P0.root.querySelector('[data-k="moveto"]') : null; if (f) { f.focus(); try { f.select(); } catch (e2) { /* a convenience */ } } else a.flash('Select one tool: a run of pipe is not moved to a depth.', 'info'); }
         else if (name === 'rowpipe') {
             var P = { kind: row.kind }; ['od_in', 'id_in', 'wt_ppf', 'jt_ft', 'grade', 'conn'].forEach(function (k) { P[k] = row[k] == null ? null : row[k]; });
             var up = S.op.updateString(M, sid, { pipe: P }, o); a.commit(up.ok ? { ok: true, M: up.M, sel: ids, notes: up.notes } : up, 'Set the pipe of ' + I.s.name);
@@ -570,7 +569,7 @@
             if (P0.press) _endPress();
             P0.fresh = null;
             if (!k) return;
-            if (ev.key === 'Enter' && t.tagName === 'INPUT') { ev.preventDefault(); if (k === 'moveto') _moveTo(a, t); else _commit(a, t); }
+            if (ev.key === 'Enter' && t.tagName === 'INPUT') { ev.preventDefault(); _commit(a, t); }
             else if (ev.key === 'Escape' && t.tagName !== 'SELECT') {
                 ev.preventDefault(); ev.stopPropagation();
                 if (t.tagName === 'INPUT') t.value = t.getAttribute('value') || ''; else if (k === 'note') t.value = t.defaultValue;
@@ -640,19 +639,21 @@
     }
 
     var CSS = [
-        '#wsb_root .wsb-rowp .wsb-f{margin-bottom:3px}#wsb_root .wsb-rowp .wsb-f:not(:has(.wsb-f-n)){margin-bottom:8px}#wsb_root .wsb-rowp .wsb-f-n:empty{min-height:.7em}#wsb_root .wsb-r-s:empty{display:none}#wsb_root .wsb-r-top{display:flex;justify-content:space-between;gap:6px;align-items:flex-start}#wsb_root .wsb-r-nav{display:flex;gap:3px;flex:0 0 auto}#wsb_root .wsb-r-nav .wsb-btn{padding:4px 8px}',
+        '#wsb_root .wsb-rowp .wsb-f{margin-bottom:7px}#wsb_root .wsb-rowp .wsb-f-n:empty{display:none}#wsb_root .wsb-r-s:empty{display:none}#wsb_root .wsb-r-top{display:flex;justify-content:space-between;gap:6px;align-items:flex-start}#wsb_root .wsb-r-nav{display:flex;gap:3px;flex:0 0 auto}#wsb_root .wsb-r-nav .wsb-btn{padding:4px 8px}',
         '#wsb_root .wsb-r-code{font-size:11px;font-weight:600;color:var(--text2);border:1px solid var(--border-light);border-radius:4px;padding:0 5px;white-space:nowrap}#wsb_root .wsb-r-code:empty{display:none}',
-        '#wsb_root .wsb-r-acts{margin:4px 0 10px;gap:4px}#wsb_root .wsb-r-acts .wsb-btn{padding:5px 8px;font-size:11.5px}#wsb_root .wsb-r-del{color:var(--red)}',
+        // top, length and bottom on one line, what is wrong with one of them under the line, over its full width
+        '#wsb_root .wsb-r-3{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:0 6px;margin:0 0 6px}#wsb_root .wsb-r-3>.wsb-f{display:contents}#wsb_root .wsb-r-3 .wsb-f-l{grid-row:1;margin-bottom:3px}#wsb_root .wsb-r-3 :is(.wsb-in,.wsb-r-o){grid-row:2}#wsb_root .wsb-r-3 .wsb-f-n{grid-column:1/-1}' +
+            '#wsb_root .wsb-r-3>.wsb-f:nth-child(1) :is(.wsb-f-l,.wsb-in,.wsb-r-o){grid-column:1}#wsb_root .wsb-r-3>.wsb-f:nth-child(2) :is(.wsb-f-l,.wsb-in){grid-column:2}#wsb_root .wsb-r-3>.wsb-f:nth-child(3) :is(.wsb-f-l,.wsb-r-o){grid-column:3}#wsb_root .wsb-r-o{font-size:13px;color:var(--text);padding:0 2px;align-self:center;font-variant-numeric:tabular-nums;overflow:hidden;text-overflow:ellipsis}#wsb_root .wsb-rowp .wsb-in{height:28px;padding:3px 8px;font-variant-numeric:tabular-nums}#wsb_root .wsb-rowp textarea.wsb-in{height:auto}#wsb_root .wsb-r-nom{margin:-3px 0 4px;min-height:1.4em}',
         '#wsb_root .wsb-r-2{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:0 8px;align-items:end}#wsb_root .wsb-r-2 .wsb-f{align-self:start}#wsb_root .wsb-r-all{margin:0 0 8px}#wsb_root .wsb-r-all .wsb-btn{font-size:11.5px;padding:4px 8px}',
         '#wsb_root .wsb-r-s[data-s="fit"]{border:1px solid var(--border);border-radius:8px;background:var(--bg1);padding:8px 9px;margin:0 0 10px}#wsb_root .wsb-r-s[data-s="fit"]:empty{display:none}',
         '#wsb_root .wsb-r-fh{display:flex;justify-content:space-between;gap:6px;font-size:12px;font-weight:600;color:var(--text)}#wsb_root .wsb-r-g{display:block;width:100%;height:auto;margin:5px 0 2px}',
         '#wsb_root .wsb-r-fk{display:flex;justify-content:space-between;gap:6px;font-size:11px;color:var(--text2);font-variant-numeric:tabular-nums}#wsb_root .wsb-r-dr{color:#f2a93b}',
         '#wsb_root .wsb-r-n{font-size:11.5px;line-height:1.4;color:var(--text2);margin:5px 0}#wsb_root .wsb-r-l{border:1px solid var(--border);border-radius:7px;padding:7px 8px;margin:0 0 7px;font-size:12px;color:var(--text)}#wsb_root .wsb-r-l .wsb-btns{margin:4px 0 0}',
-        '#wsb_root .wsb-r-d{border-top:1px solid var(--border);margin:0}#wsb_root .wsb-r-d>summary{cursor:pointer;font-size:12px;font-weight:700;color:var(--text);padding:8px 0;list-style-position:inside}#wsb_root .wsb-r-d>summary small{font-weight:400;color:var(--text2);margin-left:7px}#wsb_root .wsb-r-db{padding:2px 0 8px}',
+        '#wsb_root .wsb-r-d{border-top:1px solid var(--border);margin:0}#wsb_root .wsb-r-d>summary{cursor:pointer;font-size:12px;font-weight:700;color:var(--text);padding:7px 0;list-style-position:inside}#wsb_root .wsb-r-d>summary{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}#wsb_root .wsb-r-d>summary small{font-size:11.5px;font-weight:400;color:var(--text2);margin-left:8px}#wsb_root .wsb-r-db{padding:2px 0 8px}',
         '#wsb_root .wsb-rowp textarea.wsb-in{resize:vertical;min-height:44px}#wsb_root .wsb-rowp :is(summary,select,input,textarea):focus-visible{outline:2px solid var(--focus);outline-offset:1px}',
         '#wsb_root [data-wsb-ext="asmsave"] .wsb-moveto{align-items:flex-start;max-width:560px}#wsb_root [data-wsb-ext="asmsave"] .wsb-moveto .wsb-btn{margin-top:18px;padding-top:9px;padding-bottom:9px}#wsb_root .wsb-r-sep{border-top:1px solid var(--border);border-radius:0 0 6px 6px;margin-top:3px}#wsb_root .wsb-item[aria-disabled="true"]{opacity:.45;cursor:default}',
         '@media (pointer:coarse){#wsb_root .wsb-rowp .wsb-btn{min-height:40px}#wsb_root .wsb-r-nav .wsb-btn{min-width:44px}#wsb_root .wsb-r-d>summary{padding:12px 0}#wsb_root [data-wsb-ext="rowmenu"] .wsb-item{min-height:40px}}',
-        '#wsb_root [data-wsb-ext="rowmenu"] .wsb-ext-b{display:flex;flex-direction:column;max-height:70vh;overflow-y:auto}@media (max-width:760px){#wsb_root .wsb-rowp .wsb-in{font-size:16px}}'
+        '#wsb_root [data-wsb-ext="rowmenu"] .wsb-ext-b{display:flex;flex-direction:column;max-height:70vh;overflow-y:auto}@media (pointer:coarse){#wsb_root .wsb-rowp .wsb-in{height:36px}#wsb_root .wsb-r-3 .wsb-in{padding:3px 5px}#wsb_root .wsb-r-o{font-size:15px}}'
     ].join('\n');
     function _css() {
         var d = _doc();

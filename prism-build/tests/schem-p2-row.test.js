@@ -224,16 +224,16 @@ module.exports = [
       assert.ok(/3 rows selected on Tubing/.test(side(app, '.wsb-rowh').textContent));
       set(app, 'grpname', 'Tail'); assert.ok(ids.every((x) => row(app, x).grp === 'Tail') && P(app).state().sel.length === 3);
       set(app, 'barriers', 'S'); assert.ok(ids.every((x) => row(app, x).barrier === 'S'));
-      click(app, '[data-act="rowungroup"]'); assert.ok(ids.every((x) => !row(app, x).grp));
-      click(app, '[data-act="rowcopy"]'); assert.ok(/serial numbers stay with the original/.test(msg(app)));
+      UI.rowMenu(app, 'rowungroup'); assert.ok(ids.every((x) => !row(app, x).grp));
+      UI.rowMenu(app, 'rowcopy'); assert.ok(/serial numbers stay with the original/.test(msg(app)));
       const c = casing(P(app).model()), n = c.rows.length; P(app).api().setSid(c.id); P(app).select([c.rows[0].id]); app.flush(10);
       UI.rowMenu(app, 'rowpaste');
       const c2 = casing(P(app).model()); assert.ok(c2.rows.length === n + 3 && c2.rows[1].kind === 'packer' && !c2.rows[1].serial && !c2.rows.some((r) => r.grp), kinds(c2));
       P(app).undo(); app.flush(10); P(app).select(ids); app.flush(10);
       const save = (nm) => { app.input(app.find('#wsb_dlg [data-k="asmname"]'), nm, { change: false }); app.click(app.find('#wsb_dlg [data-act="asmkeep"]')); app.flush(10); };
-      click(app, '[data-act="rowasm"]'); assert.ok(P(app).state().dialog === 'asmsave' && W.document.activeElement.getAttribute('data-k') === 'asmname', 'open, the cursor in the name');
+      UI.rowMenu(app, 'rowasm'); assert.ok(P(app).state().dialog === 'asmsave' && W.document.activeElement.getAttribute('data-k') === 'asmname', 'open, the cursor in the name');
       save(''); assert.strictEqual(U.list().length, 0); save('Tail set'); assert.ok(U.list('asm').length === 1 && P(app).state().dialog === null && U.list('asm')[0].rows.length === 3 && !U.list('asm')[0].rows[0].serial);
-      click(app, '[data-act="rowasm"]'); save('Tail set'); assert.ok(U.list().length === 1 && P(app).state().dialog === 'asmsave' && /press again to replace/.test(app.el('wsb_dlg').textContent));
+      UI.rowMenu(app, 'rowasm'); save('Tail set'); assert.ok(U.list().length === 1 && P(app).state().dialog === 'asmsave' && /press again to replace/.test(app.el('wsb_dlg').textContent));
       save('Tail set'); assert.ok(U.list().length === 1 && P(app).state().dialog === null);
       noErrors(app, assert);
     },
@@ -267,10 +267,10 @@ module.exports = [
       assert.ok(f.isConnected && app.win.document.activeElement === f, 'the field with the focus was not replaced');
       assert.ok(side(app, 'details[data-d="make"]').hasAttribute('open'));
       click(app, '[data-act="rownext"]'); assert.ok(P(app).state().sel[0] !== id && side(app, 'details[data-d="make"]').hasAttribute('open')); click(app, '[data-act="rowprev"]'); assert.strictEqual(P(app).state().sel[0], id);
-      const el = side(app, '[data-k="len_ft"]'), dn = side(app, '[data-act="rowcopy"]');
+      const el = side(app, '[data-k="len_ft"]'), dn = side(app, '[data-act="rowmenu"]');      // 6.4: the actions of a row stand in the menu of the dots
       el.focus(); app.input(el, 'abc', { change: false }); ptr(app, dn, 'pointerdown'); app.change(el); app.flush(5);
       assert.ok(el.getAttribute('aria-invalid') === 'true' && !/not a length/.test(note(el)), 'marked at once, nothing moves under the pointer');
-      ptr(app, dn, 'pointerup'); app.click(dn); app.flush(5); assert.ok(/not a length/.test(note(el)), 'then said under the field');
+      ptr(app, dn, 'pointerup'); app.click(dn); app.flush(5); app.key(app.find('#wsb_ctx button'), 'Escape'); app.flush(5); assert.ok(/not a length/.test(note(el)), 'then said under the field');
       noErrors(app, assert);
     },
   },
@@ -300,12 +300,12 @@ module.exports = [
       P(app).select([id]); app.flush(10); assert.ok(msg(app) === '' && !side(app, '[data-s="head"] .wsb-f-err'), 'said once');
       let el = set(app, 'od_in', '8.x'); app.key(el, 'Escape'); P(app).select([other]); app.flush(10); assert.strictEqual(msg(app), '', 'nothing after Esc');
       P(app).select([id]); app.flush(10); set(app, 'od_in', '8.x'); set(app, 'od_in', '8.25'); P(app).select([other]); app.flush(10); assert.strictEqual(msg(app), '', 'nothing after a good value');
-      P(app).select([id]); app.flush(10); app.input(side(app, '[data-k="moveto"]'), 'deep', { change: false }); click(app, '[data-act="rowmove"]'); assert.ok(/Give the depth/.test(msg(app)));
-      P(app).select([other]); app.flush(10); assert.strictEqual(msg(app), '', 'a refused request is not a lost value');
+      P(app).select([id]); app.flush(10); app.input(side(app, '[data-k="moveto"]'), 'deep'); assert.ok(/Give the depth/.test(msg(app)));
+      app.key(side(app, '[data-k="moveto"]'), 'Shift'); P(app).select([other]); app.flush(10); assert.ok(/^Top depth of Production packer was not changed: Give the depth/.test(msg(app)), 'the top is a field like the others (6.4): ' + msg(app));
       // the press that leaves the field changes the same row
       P(app).select([id]); app.flush(10); el = side(app, '[data-k="id_in"]'); el.focus(); app.input(el, '4.x', { change: false });
-      const at = () => tubing(P(app).model()).rows.findIndex((r) => r.id === id), was = at(), up = side(app, '[data-act="rowup"]');
-      ptr(app, up, 'pointerdown'); app.change(el); ptr(app, up, 'pointerup'); app.click(up); app.flush(10); el = side(app, '[data-k="id_in"]');
+      const at = () => tubing(P(app).model()).rows.findIndex((r) => r.id === id), was = at(), up = side(app, '[data-act="rowmenu"]');
+      ptr(app, up, 'pointerdown'); app.change(el); ptr(app, up, 'pointerup'); app.click(up); app.flush(10); app.click(app.find('#wsb_ctx [data-act="rowup"]')); app.flush(10); el = side(app, '[data-k="id_in"]');
       assert.ok(at() < was && el.value === '4.x' && el.getAttribute('aria-invalid') === 'true' && /not a size/.test(note(el)), 'the refused text and its reason stay');
       set(app, 'id_in', '4'); el = side(app, '[data-k="id_in"]'); assert.ok(row(app, id).id_in === 4 && !el.hasAttribute('aria-invalid') && note(el) === '');
       // the same with a button outside the panel, and with one that writes the refused field itself: the panel's head says what was not changed (plan 17.6, L-3)
@@ -325,8 +325,8 @@ module.exports = [
       app.input(side(app, '[data-k="joints"]'), '31.1 31.2 31.3', { change: false }); click(app, '[data-act="rowjoints"]'); click(app, '[data-act="rowjoints"]');
       assert.strictEqual((msg(app).match(/No unit was given/g) || []).length, 1, msg(app));
       // assembly name
-      const ids = Array.from(tubing(P(app).model()).rows).slice(0, 2).map((r) => r.id), nm = () => { click(app, '[data-act="rowasm"]'); return app.find('#wsb_dlg [data-k="asmname"]'); };
-      P(app).select(ids); app.flush(10); click(app, '[data-act="rowgroup"]'); assert.ok(/^g\d+$/.test(row(app, ids[0]).grp)); assert.strictEqual(nm().value, '');
+      const ids = Array.from(tubing(P(app).model()).rows).slice(0, 2).map((r) => r.id), nm = () => { UI.rowMenu(app, 'rowasm'); return app.find('#wsb_dlg [data-k="asmname"]'); };
+      P(app).select(ids); app.flush(10); UI.rowMenu(app, 'rowgroup'); assert.ok(/^g\d+$/.test(row(app, ids[0]).grp)); assert.strictEqual(nm().value, '');
       set(app, 'grpname', 'Tail'); assert.strictEqual(nm().value, 'Tail', 'a name the user gave is offered');
       noErrors(app, assert);
     },

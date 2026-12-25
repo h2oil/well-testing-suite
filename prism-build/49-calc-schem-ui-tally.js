@@ -231,8 +231,8 @@
         '#wsb_root .wsb-p3 .wsb-bar{display:flex;flex-wrap:wrap;gap:6px 10px;align-items:center;margin:0 0 8px}#wsb_root .wsb-p3 .wsb-bar .wsb-sp{flex:1 1 auto}',
         '#wsb_root .wsb-p3 .wsb-h{font-size:14px;font-weight:700}#wsb_root .wsb-p3 .wsb-sub{font-size:12px;color:var(--text3)}',
         '#wsb_root .wsb-tick{display:inline-flex;align-items:center;gap:6px;font-size:12px;color:var(--text2);cursor:pointer;min-height:28px}#wsb_root .wsb-tick input{width:16px;height:16px;margin:0;accent-color:var(--accent)}',
-        '#wsb_root .wsb-lf{min-width:0}#wsb_root .wsb-lf .wsb-f-l{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}#wsb_root .wsb-f-err{color:var(--red)!important}',
-        '#wsb_root .wsb-fg{display:grid;grid-template-columns:repeat(auto-fill,minmax(128px,1fr));gap:8px 10px;align-items:start}#wsb_root .wsb-fg .wsb-w2{grid-column:span 2}',
+        '#wsb_root .wsb-lf{min-width:0}#wsb_root .wsb-lf .wsb-f-l{overflow-wrap:anywhere;line-height:1.2}#wsb_root .wsb-p3 .dtable:not(.wsb-grid) th{font-size:11px}#wsb_root .wsb-f-err{color:var(--red)!important}',
+        '#wsb_root .wsb-fg{display:grid;grid-template-columns:repeat(auto-fill,minmax(128px,1fr));gap:8px 10px;align-items:end}#wsb_root .wsb-fg .wsb-w2{grid-column:span 2}',
         // the grid
         // display and overflow: the phone rule of the page for .dtable makes a table its own scroll box, and then no cell stays in place
         '#wsb_root .wsb-grid{display:table;overflow:visible;border-collapse:separate;border-spacing:0;width:100%;min-width:760px}',
@@ -248,6 +248,13 @@
         '#wsb_root .wsb-exp{font:inherit;font-size:11px;background:transparent;border:1px solid var(--border);border-radius:5px;color:var(--text2);padding:2px 6px;margin-left:6px;cursor:pointer;min-height:24px}',
         '#wsb_root .wsb-tiles{display:grid;grid-template-columns:repeat(auto-fit,minmax(118px,1fr));gap:6px;margin:10px 0 0}#wsb_root .wsb-tile{background:var(--bg3);border:1px solid var(--border);border-radius:7px;padding:6px 9px;min-width:0}',
         '#wsb_root .wsb-tile b{display:block;font-size:14px;font-variant-numeric:tabular-nums;margin-top:1px;overflow-wrap:anywhere}#wsb_root .wsb-tile span{font-size:11px;color:var(--text2)}',
+        // the view: a line with the string and its buttons, the table in a box of its own with a fixed heading row, the totals under it
+        '#wsb_root .wsb-tv1{display:flex;flex-direction:column;max-height:var(--wsb-h,none)}#wsb_root .wsb-tv1>*{flex:none}#wsb_root .wsb-tv1>.wsb-bar{margin:0 0 6px;min-height:30px}#wsb_root .wsb-tvh{display:flex;align-items:baseline;gap:10px;flex-wrap:wrap}#wsb_root .wsb-tact{display:inline-flex;gap:6px}#wsb_root .wsb-tv1 .wsb-bar .wsb-btn{padding:5px 10px}#wsb_root .wsb-tv1>.wsb-tbox{flex:0 1 auto;min-height:130px;overflow:auto;overscroll-behavior:contain;border:1px solid var(--border);border-radius:6px}',
+        '#wsb_root .wsb-tbox .wsb-grid th{position:sticky;top:0;z-index:3;height:18px;padding:5px 6px}#wsb_root .wsb-tbox .wsb-grid th.wsb-stick{z-index:4}#wsb_root .wsb-tbox .wsb-grid td{height:25px;padding:2px 6px}#wsb_root .wsb-tbox .wsb-grid td.wsb-ed1{padding:0 3px;height:29px}#wsb_root .wsb-tbox .wsb-grid .wsb-ci{min-height:25px;height:25px;padding:1px 6px}#wsb_root .wsb-tbox .wsb-lnk{padding:0 5px;height:24px;min-width:28px}#wsb_root .wsb-tbox td.wsb-ed1 .wsb-ci{min-width:76px}#wsb_root .wsb-tbox .wsb-exp{height:24px;padding:0 7px}#wsb_root .wsb-tbox .wsb-grip{height:22px;line-height:20px}#wsb_root .wsb-tbox tr:last-child td{border-bottom:0}',
+        '#wsb_root .wsb-tot{position:relative;display:flex;flex-wrap:wrap;align-items:center;gap:4px 14px;padding-top:7px;font-size:12px}#wsb_root .wsb-tot .wsb-tiles{display:flex;flex-wrap:wrap;gap:3px 14px;margin:0}#wsb_root .wsb-tot .wsb-tile{display:inline-flex;align-items:baseline;gap:5px;background:none;border:0;padding:0}#wsb_root .wsb-tot .wsb-tile span{font-size:12px}#wsb_root .wsb-tot .wsb-tile b{font-size:12.5px;margin:0}#wsb_root .wsb-tfl{display:flex;align-items:center;gap:6px;margin:0}#wsb_root .wsb-tfl .wsb-f-l{margin:0;font-size:12px;font-weight:400}#wsb_root .wsb-tfl .wsb-ci{width:70px;min-height:24px;height:24px;padding:1px 6px}#wsb_root .wsb-tfl .wsb-f-n:empty{display:none}',
+        '#wsb_root .wsb-tnt{margin-left:auto}#wsb_root .wsb-tnt>summary{color:var(--blue);padding:5px 0;font-size:12px}#wsb_root .wsb-tnt>ul{position:absolute;right:0;bottom:calc(100% + 2px);z-index:12;width:min(560px,100%);box-sizing:border-box;margin:0;padding:9px 14px 9px 28px;background:var(--bg2);border:1px solid var(--border-light);border-radius:8px;box-shadow:0 8px 24px rgba(0,0,0,.5);line-height:1.45;color:var(--text)}',
+        '#wsb_root .wsb-ed[data-form="s"] .wsb-tact{display:none}#wsb_root .wsb-ed[data-form="s"] .wsb-tot,#wsb_root .wsb-ed[data-form="s"] .wsb-tot .wsb-tiles{flex-wrap:nowrap}#wsb_root .wsb-ed[data-form="s"] .wsb-tot{overflow-x:auto;white-space:nowrap}#wsb_root .wsb-ed[data-form="s"] .wsb-tnt{position:static;margin:0}#wsb_root .wsb-ed[data-form="s"] .wsb-tnt[open]{white-space:normal;flex:0 0 300px}#wsb_root .wsb-ed[data-form="s"] .wsb-tnt>ul{position:static;width:auto;box-shadow:none}',
+        '@media (pointer:coarse){#wsb_root .wsb-tbox .wsb-grid .wsb-ci{min-height:36px;height:36px}#wsb_root .wsb-tbox .wsb-lnk,#wsb_root .wsb-tbox .wsb-exp{min-height:36px}#wsb_root .wsb-tfl .wsb-ci{height:36px}#wsb_root .wsb-tnt>summary{padding:10px 0}}',
         '#wsb_root .wsb-v{font-size:12.5px;margin:3px 0;line-height:1.4}#wsb_root .wsb-v-bad{color:var(--red)}#wsb_root .wsb-v-warn{color:var(--yellow)}#wsb_root .wsb-v-ok{color:var(--green)}#wsb_root .wsb-v-note{color:var(--text2)}',
         '#wsb_root .wsb-foot{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin-top:10px;padding-top:10px;border-top:1px solid var(--border)}',
         '@media (max-width:760px){#wsb_root .wsb-p3 .wsb-ci{min-height:40px}#wsb_root .wsb-p3 .wsb-btn{min-height:40px}#wsb_root .wsb-grid .wsb-tn{max-width:150px}#wsb_root .wsb-fg{grid-template-columns:repeat(2,minmax(0,1fr))}#wsb_root .wsb-grip{height:36px;line-height:36px;width:26px}#wsb_root .wsb-exp{min-height:36px;padding:2px 10px}}'
@@ -399,7 +406,7 @@
         });
     }
     function _tile(label, value) { return '<div class="wsb-tile"><span>' + esc(label) + '</span><b>' + esc(value) + '</b></div>'; }
-    function _totals(a, F, M, s) {
+    function _totals(a, F, M, s, say) {      // one line under the table, always in sight; what is left out of them opens above it
         var S = _S(), c = a.ctx() || {}, t = S.totals(M, s.id, { tvdAt: c.tvdAt, incAt: c.incAt, path: c.path, fluid_ppg: T.fluid });
         var pr = S.protectors(Object.assign({}, M, { lines: (M.lines || []).filter(function (l) { return l.sid === s.id; }) })), h = '';
         if (!t) return '';
@@ -408,15 +415,14 @@
         h += _tile('Rows', F.fmt(t.rows, 0, 0)) + _tile('Joints', F.fmt(t.joints, 0, 0)) + _tile('Pup joints', F.fmt(t.pups, 0, 0)) + _tile('Length', F.len(t.len_ft)) + _tile('Weight in air' + part, w(t.wtAir_lb));
         h += _tile('Buoyed weight' + (_fin(t.wtBuoy_lb) ? part : ''), _fin(t.wtBuoy_lb) ? w(t.wtBuoy_lb) : 'needs a fluid');
         if (pr.lines.length) h += _tile('Protectors to order', F.fmt(pr.total, 0, 0));
-        h = '<div class="wsb-tiles">' + h + '</div><div class="wsb-bar" style="margin-top:8px">' +
-            lab('Fluid in the well (' + F.lab('densityLiquid', 'ppg') + ')', cell('fluid', T.fluid === null ? '' : F.cellText(T.fluid, 'densityLiquid'), { num: true, aria: 'Density of the fluid in the well', err: FL.err.fluid, max: 24, ph: 'for the buoyed weight' })) + '</div>';
-        var say = [];
+        h = '<div class="wsb-tiles">' + h + '</div>' +
+            lab('Fluid (' + F.lab('densityLiquid', 'ppg') + ')', cell('fluid', T.fluid === null ? '' : F.cellText(T.fluid, 'densityLiquid'), { num: true, aria: 'Density of the fluid in the well', err: FL.err.fluid, max: 24, ph: 'blank' }), { cls: 'wsb-tfl' });
         if (t.noWeight) say.push(_plural(F, t.noWeight, 'row has', 'rows have') + ' no weight entered and ' + (t.noWeight === 1 ? 'is' : 'are') + ' left out of the weights.');
         if (lo.nom) say.push(_plural(F, lo.nom, 'length is', 'lengths are') + ' a placeholder, so the length of the string rests on ' + (lo.nom === 1 ? 'it' : 'them') + ' too.');
         if (lo.noJt) say.push(_plural(F, lo.noJt, 'run of pipe has', 'runs of pipe have') + ' no joint count and ' + (lo.noJt === 1 ? 'is' : 'are') + ' left out of the joints.');
         if (pr.lines.length) say.push('Protectors: ' + F.fmt(pr.cross, 0, 0) + ' at couplings, ' + F.fmt(pr.mid, 0, 0) + ' mid-joint, for the lines on this string.');
         say.push('Weights and counts are screening values. The fluid density is not stored with the schematic.');
-        return h + '<div class="wsb-cap">' + esc(say.join(' ')) + '</div>';
+        return '<div class="wsb-tot">' + h + '<details class="wsb-tnt"><summary>Notes ' + F.fmt(say.length, 0, 0) + '</summary><ul>' + say.map(function (x) { return '<li>' + esc(x) + '</li>'; }).join('') + '</ul></details></div>';
     }
     var ROWS_AT = '\u0001';         // where the rows go in the markup of the view
     function _tallyHtml(a) { T.rows = null; T.sid = a.sid(); var h = _tallyView(a); return T.rows ? h.replace(ROWS_AT, function () { return T.rows.join(''); }) : h; }
@@ -429,14 +435,14 @@
         var rows = S.tally(M, sid, { joints: false }), codes = S.codes(M), cols = _cols(a), ctx = a.ctx() || {}, one = null, picked = s.rows.filter(function (r) { return sel.indexOf(r.id) !== -1; });
         if (picked.length === 1 && sel.length === 1 && !T.many) one = picked[0].id;
         var last = rows.length ? rows[rows.length - 1].bot : s.top_ft, host = s.in ? _str(M, s.in) : null;
-        h = '<div class="wsb-p3"><div class="wsb-bar"><div><div class="wsb-h">' + esc(s.name + (host ? ', inside ' + host.name : '')) + '</div><div class="wsb-sub">' + esc(_plural(F, rows.length, 'row', 'rows') + ', ' + F.depth(s.top_ft) + ' to ' + F.depth(last)) + '</div></div>';
+        h = '<div class="wsb-p3 wsb-tv1"><div class="wsb-bar"><div class="wsb-tvh"><div class="wsb-h">' + esc(s.name + (host ? ', inside ' + host.name : '')) + '</div><div class="wsb-sub">' + esc(_plural(F, rows.length, 'row', 'rows') + ', ' + F.depth(s.top_ft) + ' to ' + F.depth(last)) + '</div></div>';
         if (!rows.length) return h + '</div><p class="wsb-hint">This string has no rows yet. Paste a tally, or type what to add in the box above.</p></div>';
         var off = !picked.length;
-        h += '<span class="wsb-sp"></span>' + ui.btn('Move up', 'up', { disabled: off }) + ui.btn('Move down', 'down', { disabled: off }) + ui.btn('Duplicate', 'dup', { disabled: off }) + ui.btn('Delete', 'del', { disabled: off }) +
-            '<span class="wsb-sub">' + esc(off ? 'Pick a row to edit it.' : (picked.length === 1 ? '1 row picked' : _plural(F, picked.length, 'row', 'rows') + ' picked')) + '</span>' +
+        h += '<span class="wsb-sp"></span><span class="wsb-tact">' + ui.btn('Move up', 'up', { disabled: off }) + ui.btn('Move down', 'down', { disabled: off }) + ui.btn('Duplicate', 'dup', { disabled: off }) + ui.btn('Delete', 'del', { disabled: off }) +
+            '</span><span class="wsb-sub">' + esc(off ? 'Pick a row to edit it.' : (picked.length === 1 ? '1 row picked' : _plural(F, picked.length, 'row', 'rows') + ' picked')) + '</span>' +
             // what the row panel holds, and the menu of the row: the panel lies closed here, so the table has the whole width
             ui.btn('Details', 'side', { disabled: off, title: 'Grade, connection, serial number, label, lines and joints of the row' }) + ui.btn('\u22ef', 'rowmenu', { disabled: off, aria: 'Menu for the picked row', title: 'More for the picked row' }).replace('data-act', 'data-id="' + esc(picked.length ? picked[picked.length - 1].id : '') + '" data-act') + '</div>';
-        h += '<div class="wsb-tw" data-no-stack><table class="dtable wsb-tally wsb-grid"><thead><tr><th>' + (T.many ? 'Pick' : '#') + '</th><th>Code</th>' +
+        h += '<div class="wsb-tw wsb-tbox" data-no-stack tabindex="-1"><table class="dtable wsb-tally wsb-grid"><thead><tr><th>' + (T.many ? 'Pick' : '#') + '</th><th>Code</th>' +
             cols.map(function (c) { return '<th class="' + (c[0] === 'name' ? 'wsb-stick' : (c[2] ? 'wsb-n' : '')) + '">' + esc(_head(F, c)) + '</th>'; }).join('') + '</tr></thead><tbody data-wsb-skip="1">' + ROWS_AT + '</tbody></table></div>';
         var out = [];
         rows.forEach(function (x, i) {
@@ -467,11 +473,11 @@
             Array.prototype.push.apply(out, _joints(a, F, s, r, cols));
         });
         T.rows = out;
-        if (s.rows.some(function (r) { return r.lenNom; })) h += '<div class="wsb-cap">' + NEAR + ' marks a placeholder length: enter the real one, or press Enter in the field when it is right.</div>';
-        if (!ctx.tvdAt) h += '<div class="wsb-cap">No survey: true vertical depth equals measured depth. Add one under Well data, Survey.</div>';
-        h += _totals(a, F, M, s);
         if (T.out !== null) h += '<div data-wsb-key="copyout"><div class="wsb-cap">The browser does not allow copying here. Select this text and copy it.</div>' + area('copyout', T.out, { rows: 6, aria: 'The table as text' }) + '</div>';
-        return h + '</div>';
+        var say = [];
+        if (s.rows.some(function (r) { return r.lenNom; })) say.push(NEAR + ' marks a placeholder length: enter the real one, or press Enter in the field when it is right.');
+        if (!ctx.tvdAt) say.push('No survey: true vertical depth equals measured depth. Add one under Well data, Survey.');
+        return h + _totals(a, F, M, s, say) + '</div>';
     }
     // the table as tab-separated text that "Paste a tally" and a spreadsheet read back: display units, no digit groups
     function _tsv(a, sid) {
@@ -503,6 +509,13 @@
     function _edges() {
         var L = T.root && typeof T.root.querySelectorAll === 'function' ? T.root.querySelectorAll('.wsb-tw') : [], i, e;
         for (i = 0; i < L.length; i++) { e = L[i]; if (e.classList) e.classList[(e.scrollWidth || 0) - (e.clientWidth || 0) - (e.scrollLeft || 0) > 3 ? 'add' : 'remove']('wsb-cut'); }
+    }
+    // the picked row is in sight inside the box of the table (it was picked in the drawing, moved, or added)
+    function _see() {
+        var b = T.root && typeof T.root.querySelector === 'function' ? T.root.querySelector('.wsb-tbox') : null, tr = b ? b.querySelector('tr.wsb-on') : null, hd = b ? b.querySelector('thead') : null, q, r0, top;
+        if (!tr || !(b.clientHeight > 0)) return;
+        q = b.getBoundingClientRect(); r0 = tr.getBoundingClientRect(); top = q.top + (hd ? hd.offsetHeight || 0 : 0);
+        if (r0.top < top) b.scrollTop -= top - r0.top + 4; else if (r0.bottom > q.top + b.clientHeight) b.scrollTop += r0.bottom - q.top - b.clientHeight + 4;
     }
     function _range(s, from, to) {
         var i = -1, j = -1;
@@ -1198,7 +1211,7 @@
         key: 'tally', order: 10, slot: 'view:tally', title: 'Tally',
         html: _tallyHtml,
         bind: function (root, a) { css(); T.root = root; T.exp = {}; T.out = null; T.anchor = null; if (root && typeof root.addEventListener === 'function') root.addEventListener('scroll', _edges, true); P.text = ''; P.order = ''; P.skip = _bag(); P.cols = {}; P.tally = false; P.alias = _bag(); FL.reset(); FL.bind(root, a); _gripBind(root, a); },
-        render: function (a, why) { if (why !== 'mount') { if (why === 'units') FL.reset(); if (why === 'model' || why === 'units') T.out = null; _paint(a); } },
+        render: function (a, why) { if (why !== 'mount') { if (why === 'units') FL.reset(); if (why === 'model' || why === 'units') T.out = null; _paint(a); if (why !== 'zoom' && why !== 'units') _see(); } },
         act: _tallyAct,
         // the menu Columns of the bar, and "Select several" of its More
         columns: function (a) { return [{ label: 'Maker, part and serial numbers', checked: T.parts, stay: true, view: true, run: function () { T.parts = !T.parts; _paint(a); } }]; },

@@ -188,7 +188,7 @@ module.exports = [
       assert.strictEqual(tub(app).rows[2].id, R[3], 'Alt + up');
       const kd = tub(app).rows[2].kind, nk = () => tub(app).rows.filter((r) => r.kind === kd).length, n = nk(); key(app, draw(), 'd', { ctrlKey: true }); assert.ok(nk() === n + 1 && P(app).state().undo === 3, 'Ctrl + D');
       P(app).select([R[3]]); app.flush(5); key(app, draw(), 'Enter');
-      assert.strictEqual(app.win.document.activeElement.getAttribute('data-k'), 'name', 'Enter opens the row panel');
+      assert.strictEqual(app.win.document.activeElement.getAttribute('data-k'), 'moveto', 'Enter opens the row panel, the depth first');
       P(app).select([M(app).perfs[0].id]); key(app, draw(), 'Delete');
       assert.ok(M(app).perfs.length === 0 && /Delete/.test(app.el('wsb_msg').textContent), 'a perforation is deleted by the key');
       quiet(app, assert);

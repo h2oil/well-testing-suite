@@ -1100,11 +1100,12 @@
         if (eR) { eR.style.display = r ? '' : 'none'; eR.classList[rDock ? 'remove' : 'add']('wsb-over'); }
         if (eS) { eS.style.display = s ? '' : 'none'; eS.classList[sDock ? 'remove' : 'add']('wsb-over'); eS.classList[ST.view === 'tally' ? 'add' : 'remove']('wsb-canx'); }
         ed.setAttribute('data-view', ST.view); ed.setAttribute('data-form', f);
-        [['wsb-full', ST.full], ['wsb-rail-on', r], ['wsb-side-on', s], ['wsb-tv', _isTrue(M) && _hasContent(M) && ST.view === 'drawing'], ['wsb-none', !_hasContent(M)], ['wsb-dlg-on', big], ['wsb-dlg-s', !!ST.dlg && !big],
+        [['wsb-nar', f === 'm' && (main.clientWidth || 999) < 760], ['wsb-full', ST.full],      // a tablet with the left menu beside the page
+            ['wsb-rail-on', r], ['wsb-side-on', s], ['wsb-tv', _isTrue(M) && _hasContent(M) && ST.view === 'drawing'], ['wsb-none', !_hasContent(M)], ['wsb-dlg-on', big], ['wsb-dlg-s', !!ST.dlg && !big],
             ['wsb-solo', _mods().some(function (x) { return x.slot === 'view' && x.name === ST.view && x.m.solo === true; })]].forEach(function (c) { ed.classList[c[1] ? 'add' : 'remove'](c[0]); });
         var rb = $('wsb_railb'); if (rb) { rb.setAttribute('aria-expanded', r ? 'true' : 'false'); rb.style.display = ''; }
-        // over the drawing the panel opens with a press: the button shows while a row is picked
-        var sb = $('wsb_sideb'); if (sb) sb.style.display = _hasContent(M) && !sDock && !s && ST.sel.length ? '' : 'none';
+        // over the drawing the panel opens with a press; the button is there all the time, so nothing moves when a row is picked
+        var sb = $('wsb_sideb'), pk = ST.sel.length > 0; if (sb) { sb.style.display = _hasContent(M) && !sDock && ST.view === 'drawing' ? '' : 'none'; sb.setAttribute('aria-disabled', pk ? 'false' : 'true'); sb.setAttribute('aria-expanded', s ? 'true' : 'false'); sb.title = pk ? 'Depth, length, sizes and make-up of the picked row' : 'Pick a row in the drawing first'; }
     }
     // the tools of the open tab; one that is not of this tab is not there, and never in More either
     function _syncBar(M) {
@@ -1365,7 +1366,9 @@
         if (_fin(ex)) o.exag = ex;
         ST.w = w; ST.h = _drawRoom();
         if (w) o.width = w;
-        if (ST.fit) o.height = _availH(); else o.zoom = ST.zoom;
+        // where the zoom buttons would lie on a title or a label (the True view of a phone, a narrow drawing between two panels) they get a strip of their own
+        var strip = _form() === 's' ? _isTrue(M) : (w > 0 && w < 440), rt = $('wsb_root') ? $('wsb_root').querySelector('.wsb-ed') : null; if (rt) rt.classList[strip ? 'add' : 'remove']('wsb-zpad');
+        if (ST.fit) o.height = _availH() - (strip ? 44 : 0); else o.zoom = ST.zoom;
         return o;
     }
     function _emptyHtml() {
@@ -1386,7 +1389,7 @@
         var nosv = $('wsb_nosv'), noPath = _hasContent(M) && _isTrue(M) && !M.survey;
         if (nosv) {
             nosv.style.display = noPath ? '' : 'none';
-            nosv.innerHTML = noPath ? '<span>No survey yet, so the well is drawn vertical.</span> ' + UI.btn('Add a survey', 'survey') + (_wpSurvey() ? ' ' + UI.btn('Import it from Well Performance', 'svimport') : '') : '';
+            nosv.innerHTML = noPath ? '<span>No survey yet, so the well is drawn vertical.</span> ' + UI.btn('Add a survey', 'survey') + (_wpSurvey() ? ' ' + UI.btn('Import it from Nodal Analysis', 'svimport') : '') : '';
         }
         if ($('wsb_probe')) { $('wsb_probe').style.display = _hasContent(M) ? '' : 'none'; if (/^(?:Press|Move over|Not to scale|Depth to scale|$)/.test($('wsb_probe').textContent)) _probeSay(_probeHint(), true); }
         if (!_hasContent(M)) {
@@ -1487,41 +1490,43 @@
         return '<div id="wsb_handle" class="wsb-handle">' + (one ? '<button type="button" class="wsb-hbtn wsb-grip" data-grip="' + esc(id) + '" data-act="rowmenu" data-id="' + esc(id) + '" tabindex="-1" aria-label="Drag ' + esc(nm) + ' to a depth" title="Drag to a depth">&#8597;</button>' : '') +
             '<button type="button" class="wsb-hbtn" data-act="rowmenu" data-id="' + esc(id) + '" aria-haspopup="menu" aria-label="Menu for ' + esc(nm) + '" title="More for ' + esc(nm) + '">&#8943;</button></div>';
     }
+    // where the handle stands: beside the row (Simple view), beside its label or the path (True view). It never covers the end of a string, a label,
+    // the depth scale or the zoom buttons: when it would, it takes the free place nearest to the row
     function _placeHandle(M) {
-        var h = $('wsb_handle'), L = ST.lay, id = ST.sel[ST.sel.length - 1], S = _S(), f = h ? S.find(M, id) : null, d = f ? S.depths(M, _ctx()).byString[f.sid].rows[f.i] : null, x = null, y = null;
+        var h = $('wsb_handle'), L = ST.lay, id = ST.sel[ST.sel.length - 1], S = _S(), f = h ? S.find(M, id) : null, D = f ? S.depths(M, _ctx()).byString : null, d = D ? D[f.sid].rows[f.i] : null, cv = $('wsb_canvas'), box = $('wsb_draw');
         if (!h || !L || !d) return;
-        var hw = (h.offsetWidth || 72) + 4, hh = (h.offsetHeight || 34) / 2;      // finger-sized in the iPhone app
+        var hw = (h.offsetWidth || 72) + 4, hh = (h.offsetHeight || 34) / 2, all = [], own = null, cand = [], q = null, me = null, x = null, y = null, best = 1e9;      // finger-sized in the iPhone app
+        var c0 = null; try { c0 = cv ? cv.getBoundingClientRect() : null; } catch (e) { c0 = null; }
+        var add = function (e, w) { var b = null; try { b = e.getBoundingClientRect(); } catch (e2) { b = null; } if (!b || !(b.width > 0) || !c0) return null; b = { x0: b.left - c0.left - 1, y0: b.top - c0.top - 1, x1: b.right - c0.left + 1, y1: b.bottom - c0.top + 1 }; all.push([b, w]); return b; };
+        Array.prototype.slice.call(cv && c0 && c0.width > 0 ? cv.querySelectorAll('svg text') : []).forEach(function (t) {
+            var g = typeof t.closest === 'function' ? t.closest('[data-label-for]') : null, mine = !!g && g.getAttribute('data-label-for') === id, b = add(t, mine ? 3 : 1);
+            if (b && mine) own = own ? { x0: Math.min(own.x0, b.x0), y0: Math.min(own.y0, b.y0), x1: Math.max(own.x1, b.x1), y1: Math.max(own.y1, b.y1) } : b;
+        });
+        var zb = $('wsb_root') ? $('wsb_root').querySelector('.wsb-zoom') : null; if (zb && all.length) add(zb, 5);
+        var lows = M.strings.filter(function (s) { return s.role === 'tubing' && s.rows.length; });
         if (L.tv) {
-            // beside the label of the row (the picture is dense along the path), else beside the path
-            // among the places beside and below its label and on both sides of the path: the one that covers the fewest labels, its own first of all
-            var q = L.map.xyOf((d.top + d.bot) / 2), cv = $('wsb_canvas'), box = $('wsb_draw'), all = [], own = null, best = 1e9;
-            try {
-                Array.prototype.slice.call(cv ? cv.querySelectorAll('svg [data-label-for]') : []).forEach(function (g) {      // the texts of a label, without the leader
-                    var bb = null, me = g.getAttribute('data-label-for') === id;
-                    Array.prototype.slice.call(g.querySelectorAll('text')).forEach(function (t) {
-                        var z = t.getBBox();
-                        if (!(z.width > 0)) return;
-                        bb = bb ? { x0: Math.min(bb.x0, z.x), y0: Math.min(bb.y0, z.y), x1: Math.max(bb.x1, z.x + z.width), y1: Math.max(bb.y1, z.y + z.height) } : { x0: z.x, y0: z.y, x1: z.x + z.width, y1: z.y + z.height };
-                    });
-                    if (bb) { all.push([bb, me ? 3 : 1]); if (me) own = bb; }
-                });
-            } catch (e) { all = []; own = null; }
-            var cand = [], vx0 = box ? box.scrollLeft || 0 : 0, vx1 = box && box.clientWidth ? vx0 + box.clientWidth : L.width, vy0 = box ? box.scrollTop || 0 : 0, vy1 = box && box.clientHeight ? vy0 + box.clientHeight : L.height;
+            q = L.map.xyOf((d.top + d.bot) / 2);
+            lows.forEach(function (s) { var e = L.map.xyOf(D[s.id].bot); if (e) all.push([{ x0: e.x - 16, y0: e.y - 26, x1: e.x + 16, y1: e.y + 12 }, 5]); });
+            var pb = D[f.sid].bot, pi, pt; if (all.length) for (pi = 0; pi <= 60; pi++) { pt = L.map.xyOf(pb * pi / 60); if (pt) all.push([{ x0: pt.x - 11, y0: pt.y - 11, x1: pt.x + 11, y1: pt.y + 11 }, 0.5]); }      // the well itself stays in sight too
             if (own) { var my = (own.y0 + own.y1) / 2, lf = q && (own.x0 + own.x1) / 2 < q.x; cand.push([lf ? own.x0 - hw : own.x1 + 4, my], [lf ? own.x1 + 4 : own.x0 - hw, my], [own.x0, own.y1 + hh + 2], [own.x0, own.y0 - hh - 2]); }
-            if (q) {
-                cand.push([q.x - hw - 24, q.y], [q.x + 34, q.y]);
-                // no free place there: the free place nearest to the tool
-                var gr = [], gx, gy;
-                for (gy = q.y - 160; gy <= q.y + 200; gy += 12) for (gx = vx0 + 4; gx + hw <= vx1; gx += 12) if (gx > q.x + 14 || gx + hw < q.x - 14 || Math.abs(gy - q.y) > hh + 14) gr.push([gx, gy, Math.abs(gx + (gx < q.x ? hw : 0) - q.x) + Math.abs(gy - q.y)]);
-                gr.sort(function (a, b) { return a[2] - b[2]; }); cand = cand.concat(gr);
-            }
-            cand.forEach(function (c, i) {
-                var out = c[0] < vx0 + 2 || c[0] + hw > vx1 || c[1] - hh < vy0 || c[1] + hh > vy1, s = (out ? 50 : 0) + i * 0.0001;
-                all.forEach(function (l) { if (c[0] < l[0].x1 && c[0] + hw - 4 > l[0].x0 && c[1] - hh < l[0].y1 && c[1] + hh > l[0].y0) s += l[1]; });
-                if (s < best) { best = s; x = c[0]; y = c[1]; }
-            });
+            if (q) { me = { x0: q.x - 14, x1: q.x + 14, y0: q.y - 14, y1: q.y + 14 }; cand.push([q.x - hw - 24, q.y], [q.x + 34, q.y]); }
+        } else {
+            var its = _items() || [], ends = lows.map(function (s) { return s.rows[s.rows.length - 1].id; });
+            its.forEach(function (b) { if (!b) return; if (b.id === id) me = b; if (ends.indexOf(b.id) !== -1) all.push([b, 5]); });
+            if (me) { q = { x: (me.x0 + me.x1) / 2, y: (me.y0 + me.y1) / 2 }; cand.push([me.x0 - hw, q.y], [me.x1 + 6, q.y]); }
         }
-        else (_items() || []).forEach(function (b) { if (b && b.id === id) { x = b.x0 - hw; y = (b.y0 + b.y1) / 2; } });
+        var vx0 = box ? box.scrollLeft || 0 : 0, vx1 = box && box.clientWidth ? vx0 + box.clientWidth : L.width, vy0 = box ? box.scrollTop || 0 : 0, vy1 = box && box.clientHeight ? vy0 + box.clientHeight : L.height;
+        if (q && all.length) {      // the free place nearest to the row, never on the row itself
+            var gr = [], gx, gy, w0 = Math.min(q.x - me.x0, 60);
+            for (gy = q.y - 240; gy <= q.y + 240; gy += 10) for (gx = vx0 + 4; gx + hw <= vx1; gx += 10) if (gx > q.x + w0 || gx + hw < q.x - w0 || Math.abs(gy - q.y) > hh + 14) gr.push([gx, gy, Math.abs(gx + (gx < q.x ? hw : 0) - q.x) + 1.5 * Math.abs(gy - q.y)]);
+            gr.sort(function (a, b) { return a[2] - b[2]; }); cand = cand.concat(gr);
+        }
+        cand.forEach(function (c, i) {
+            var out = c[0] < vx0 + 2 || c[0] + hw > vx1 + 4 || c[1] - hh < vy0 || c[1] + hh > vy1, s = (out && all.length ? 50 : 0) + i * 0.0001;
+            if (s >= best) return;
+            all.forEach(function (l) { if (c[0] < l[0].x1 && c[0] + hw - 4 > l[0].x0 && c[1] - hh < l[0].y1 && c[1] + hh > l[0].y0) s += l[1]; });
+            if (s < best) { best = s; x = c[0]; y = c[1]; }
+        });
         if (x === null) { h.style.display = 'none'; return; }
         h.style.left = _px(Math.max(2, Math.min(L.width - hw + 2, x))); h.style.top = _px(Math.max(hh, Math.min(L.height - hh, y)));
     }
@@ -2178,7 +2183,7 @@
         return '<p class="wsb-hint">' + esc('Paste or type one station per line: measured depth (' + lu + '), inclination and azimuth (degrees). A blank azimuth takes the nearest one known.') + '</p>' +
             '<textarea class="wsb-in wsb-ta" data-k="survey" rows="10" spellcheck="false" data-no-decimal-comma aria-label="Survey stations: measured depth, inclination, azimuth">' +
             esc(rows.map(_svLine).join('\n')) + '</textarea>' +
-            '<div class="wsb-btns">' + a.ui.btn('Use this survey', 'svgo', { pri: true }) + (_wpSurvey() ? a.ui.btn('Import it from Well Performance', 'svimport') : '') + (sv ? a.ui.btn('Remove the survey', 'svdel') : '') + '</div>';
+            '<div class="wsb-btns">' + a.ui.btn('Use this survey', 'svgo', { pri: true }) + (_wpSurvey() ? a.ui.btn('Import it from Nodal Analysis', 'svimport') : '') + (sv ? a.ui.btn('Remove the survey', 'svdel') : '') + '</div>';
     }
     function _svBind(root) {
         if (root && typeof root.addEventListener === 'function') root.addEventListener('input', function (ev) { if (ev.target && ev.target === _svBox()) ST.sv.items = _svRead(ev.target.value); });
@@ -2216,14 +2221,14 @@
     function _wpSurvey() { var m = _wpModel(), r = m && m.well && Array.isArray(m.well.survey) ? m.well.survey : []; return r.length ? r : null; }
     function _svImport() {
         var S = _S(), M = _M(), r = _wpSurvey();
-        if (!r || !M) { _flash('The Well Performance model of this well has no survey.', 'info'); return; }
+        if (!r || !M) { _flash('The Nodal Analysis model of this well has no survey.', 'info'); return; }
         if (!r.every(function (x) { return x.length >= 3; })) { _flash('That survey is a list of measured and true vertical depths without inclinations, so the path cannot be drawn from it. Paste the stations instead.', 'error'); return; }
-        if (commit(S.op.setSurvey(M, { rows: r, source: 'wellperf' }), 'Survey from Well Performance')) _close(false);
+        if (commit(S.op.setSurvey(M, { rows: r, source: 'wellperf' }), 'Survey from Nodal Analysis')) _close(false);
     }
     function _wpImport() {
         var S = _S(), F = _F(), m = _wpModel();
-        if (!m || !S.wp || typeof S.wp.importFrom !== 'function') { _flash('There is no Well Performance model to read.', 'info'); return; }
-        commit(S.wp.importFrom(_M() || S.blank(), m, { fmt: F }), 'Import from Well Performance');
+        if (!m || !S.wp || typeof S.wp.importFrom !== 'function') { _flash('There is no Nodal Analysis model to read.', 'info'); return; }
+        commit(S.wp.importFrom(_M() || S.blank(), m, { fmt: F }), 'Import from Nodal Analysis');
     }
     // the ways to start: the wizard of the well-data module (dialog start, arg {path}) when it is loaded, else the small dialogs of this file
     var START = { casing: ['startcasing', undefined], string: ['addstring', 'tubing'], test: ['addstring', 'work'], describe: ['describe', undefined] };
@@ -2236,7 +2241,7 @@
         var X = _X(), L = _L(), out = [{ o: 10, t: 'From the casing', d: 'Pick a casing layout, then add the string', act: 'start', v: 'casing' }, { o: 20, t: 'From the string', d: 'Size, weight and depth, with or without a completion', act: 'start', v: 'string' },
             { o: 30, t: 'From a test string', d: 'Drill pipe or tubing with downhole test tools', act: 'start', v: 'test' }, { o: 40, t: 'Describe it', d: 'Write or paste the well in plain words', act: 'start', v: 'describe' }];
         var m = _wpModel();
-        if (m && m.well && Array.isArray(m.well.strings) && m.well.strings.length) out.push({ o: 50, t: 'From Well Performance', d: 'Read the strings of the well model', act: 'wpimport', v: '' });
+        if (m && m.well && Array.isArray(m.well.strings) && m.well.strings.length) out.push({ o: 50, t: 'From Nodal Analysis', d: 'Read the strings of the well model', act: 'wpimport', v: '' });
         _mods().forEach(function (x) {
             var s = x.slot === 'dialog' && x.m.start && typeof x.m.start === 'object' ? x.m.start : null;
             if (!s) return;
@@ -3043,13 +3048,13 @@
         '#wsb_root .wsb-ed[data-form="s"] .wsb-over{left:0;right:0;width:auto;top:auto;bottom:0;height:62%;height:calc(var(--wsb-h,480px)*.66)}#wsb_root .wsb-side>.wts-tabs{margin:0 0 8px}#wsb_root .wsb-side>:is([data-wsb-ext="row"],[data-wsb-ext="checks"])>.wsb-ext-t{display:none}',
         // a panel over the left side of the area (add a string), or one that takes all of it (start, paste, describe)
         '#wsb_root .wsb-dlg-h{display:flex;justify-content:space-between;align-items:center;gap:8px}#wsb_root .wsb-dlg-on .wsb-main{display:none}#wsb_root .wsb-dlg-on .wsb-dlg{min-height:var(--wsb-h,0);max-height:var(--wsb-h,none);overflow:auto;overscroll-behavior:contain}#wsb_root .wsb-dlg-s .wsb-dlg{position:absolute;left:0;top:0;z-index:14;width:min(440px,100%);max-height:var(--wsb-h,none);overflow:auto;border-color:var(--border-light);box-shadow:0 12px 32px rgba(0,0,0,.5)}#wsb_root .wsb-dlg [data-act="stgo"]{display:none}#wsb_root .wsb-dlg .wsb-prev{top:0}',
-        '#wsb_root .wsb-ed[data-form="s"] .wsb-dlg{max-height:none}',
+        '#wsb_root .wsb-ed[data-form="s"] .wsb-dlg{max-height:none;overflow:visible}',
         // the status line: the last message in one line, or what is at the depth under the pointer; it stays at the foot of the page on a tab that scrolls
-        '#wsb_root .wsb-status{position:sticky;bottom:-6px;z-index:11;height:28px;gap:10px;margin:6px 0 0;background:var(--bg1);overflow:visible}#wsb_root .wsb-msg{flex:1 1 auto;min-width:0;display:flex;align-items:center;gap:6px;font-size:12px}#wsb_root .wsb-msg .wsb-btn{flex:none;height:22px;padding:0 8px;font-size:11.5px;font-weight:500;background:var(--bg3)}#wsb_root .wsb-msg-x:before{content:"\\00d7"}#wsb_root .wsb-msg-b{flex:0 1 auto;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;cursor:pointer}#wsb_root .wsb-msg-b>div{display:inline}#wsb_root .wsb-msg-n{color:var(--text2)}#wsb_root .wsb-msg-b>details{display:none}',
+        '#wsb_root .wsb-status{position:sticky;bottom:-6px;z-index:11;height:28px;gap:10px;margin:6px 0 0;background:var(--bg1);overflow:visible}#wsb_root .wsb-msg{flex:1 1 auto;min-width:0;display:flex;align-items:center;gap:6px;font-size:12px}#wsb_root .wsb-msg .wsb-btn{flex:none;height:24px;padding:0 8px;font-size:11.5px;font-weight:500;background:var(--bg3)}#wsb_root .wsb-msg-x:before{content:"\\00d7"}#wsb_root .wsb-msg-b{flex:0 1 auto;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;cursor:pointer}#wsb_root .wsb-msg-b>div{display:inline}#wsb_root .wsb-msg-n{color:var(--text2)}#wsb_root .wsb-msg-b>details{display:none}',
         '#wsb_root .is-open .wsb-msg{align-items:flex-end}#wsb_root .is-open .wsb-msg-b{position:absolute;left:-1px;right:-1px;bottom:calc(100% - 1px);max-height:min(46vh,380px);overflow:auto;white-space:normal;background:var(--bg2);border:1px solid var(--border-light);border-radius:8px;padding:8px 12px;font-size:12.5px;line-height:1.45;box-shadow:0 -8px 24px rgba(0,0,0,.45)}#wsb_root .is-open .wsb-msg-b>div,#wsb_root .is-open .wsb-msg-b>details{display:block;margin-top:2px}#wsb_root .is-open .wsb-msg-b{order:-1}#wsb_root .is-open .wsb-msg-a{margin-left:auto}',
         '#wsb_root .wsb-probe{flex:1 1 0;min-width:0;overflow:hidden;text-overflow:ellipsis;font-size:12px;color:var(--text2);font-variant-numeric:tabular-nums}#wsb_root .has-msg .wsb-probe{flex:0 1 44%;text-align:right}#wsb_root .has-msg .wsb-probe.is-hint{display:none}#wsb_root .wsb-ed:not([data-view="drawing"]) .wsb-probe{display:none!important}#wsb_root .wsb-ed:not([data-view="drawing"]) .wsb-status:not(.has-msg){visibility:hidden}#wsb_root .wsb-ed[data-view="report"] .wsb-work{display:none}',
         // zoom in the corner of the drawing
-        '#wsb_tb .wts-b--ic[aria-pressed="true"]::after{content:none}#wsb_root .wsb-dbox{position:relative}#wsb_root .wsb-zoom{position:absolute;right:8px;top:8px;z-index:4;display:flex;gap:4px}#wsb_root .wsb-zoom .wts-b{height:28px;padding:0 8px;background:var(--bg2)}#wsb_root .wsb-zoom .wts-b--ic{width:28px;padding:0}#wsb_root .wsb-zm{min-width:54px;font-variant-numeric:tabular-nums}#wsb_root .wsb-none .wsb-zoom{display:none}#wsb_draw text[data-head="1"]{visibility:hidden}#wsb_root .wsb-edit{position:absolute;right:8px;bottom:8px;z-index:4}',
+        '#wsb_tb .wts-b--ic[aria-pressed="true"]::after{content:none}#wsb_root .wsb-dbox{position:relative}#wsb_root .wsb-zoom{position:absolute;right:8px;top:8px;z-index:4;display:flex;gap:4px}#wsb_root .wsb-zoom .wts-b{height:28px;padding:0 8px;background:var(--bg2)}#wsb_root .wsb-zoom .wts-b--ic{width:28px;padding:0}#wsb_root .wsb-zm{min-width:54px;font-variant-numeric:tabular-nums}#wsb_root .wsb-none .wsb-zoom{display:none}#wsb_draw text[data-head="1"]{visibility:hidden}#wsb_root .wsb-ed[data-form="s"] .wsb-strs .wts-m>.wts-b{max-width:112px;overflow:hidden;text-overflow:ellipsis}',
         '#wsb_root .wts-b--main:is([aria-expanded="true"],[aria-pressed="true"]){color:var(--on-accent)}#wsb_root .wsb-pgt{min-width:46px;text-align:center;font-size:12px;color:var(--text2);font-variant-numeric:tabular-nums}',
         // ── what stands in the tabs and panels ──
         '#wsb_root .wsb-seg{display:inline-flex;flex-wrap:wrap;gap:4px;align-items:center;background:var(--bg0);border:1px solid var(--border);border-radius:8px;padding:2px}',
@@ -3089,7 +3094,7 @@
         '#wsb_root .wsb-ghost.wsb-tvl{width:0;border:0}#wsb_root .wsb-tvl i{display:block;position:absolute;left:-36px;top:-1px;width:72px;border-top:2px dashed #58a6ff;transform-origin:50% 50%}#wsb_root .wsb-mk.wsb-tvl i{border-color:#f0883e}#wsb_root .wsb-hair.wsb-tvl i{border-top:1px solid #8b949e}#wsb_root .wsb-gbad.wsb-tvl i{border-color:#f85149}',
         '#wsb_root .wsb-ghost.wsb-tvl span{top:-28px;left:14px}#wsb_root .wsb-ghost.wsb-tvl.wsb-tl span{left:auto;right:14px}',
         '#wsb_root .wsb-handle{position:absolute;z-index:2;display:flex;gap:2px;transform:translateY(-50%);background:var(--bg2);border:1px solid var(--accent);border-radius:8px;padding:2px;box-shadow:0 2px 8px rgba(0,0,0,.4)}',
-        '#wsb_root .wsb-hbtn{font:inherit;font-size:15px;font-weight:700;line-height:1;width:32px;height:28px;padding:0;color:var(--text);background:var(--bg4);border:0;border-radius:6px;cursor:pointer}#wsb_root .wsb-grip{cursor:grab;touch-action:none}',
+        '#wsb_root .wsb-hbtn{flex:none;font:inherit;font-size:15px;font-weight:700;line-height:1;width:32px;height:28px;padding:0;color:var(--text);background:var(--bg4);border:0;border-radius:6px;cursor:pointer}#wsb_root .wsb-grip{cursor:grab;touch-action:none}',
         '#wsb_root .wsb-ctx{position:absolute;z-index:20;min-width:190px;max-width:calc(100% - 12px);max-height:70vh;overflow:auto;display:flex;flex-direction:column;gap:2px;background:var(--bg2);border:1px solid var(--border-light);border-radius:8px;padding:5px;box-shadow:0 8px 24px rgba(0,0,0,.5)}',
         '#wsb_root .wsb-vm{display:flex;flex-direction:column;gap:4px;min-width:250px}#wsb_root .wsb-vh{font-size:10.5px;font-weight:700;color:var(--text3);text-transform:uppercase;letter-spacing:.4px;margin:6px 4px 0}',
         '#wsb_root .wsb-vr{display:flex;align-items:center;justify-content:space-between;gap:10px;font-size:12.5px;color:var(--text);padding:2px 4px}#wsb_root .wsb-vc{justify-content:flex-start;cursor:pointer}#wsb_root .wsb-vr select{font:inherit;font-size:12px;color:var(--text);background:var(--bg1);border:1px solid var(--border);border-radius:6px;padding:4px 6px;max-width:170px}#wsb_root .wsb-vr :disabled{opacity:.5}',
@@ -3099,16 +3104,18 @@
         '#wsb_root .wsb-fits{list-style:none;margin:0;padding:0;font-size:12.5px;color:var(--text2)}#wsb_root .wsb-fits li{margin:0 0 5px}#wsb_root .wsb-lk{font:inherit;color:var(--blue);background:none;border:0;padding:0;text-align:left;cursor:pointer}#wsb_root .wsb-lk:hover{text-decoration:underline}#wsb_root .wsb-lk:focus-visible{outline:2px solid var(--focus);outline-offset:1px}',
         '#wsb_root p.wsb-ok{font-size:12.5px;margin:4px 0}#wsb_root #wsb_res .rrow{gap:12px}#wsb_root .wsb-ok{color:var(--green)}#wsb_root .wsb-bad{color:var(--red)}#wsb_root .wsb-mid{color:var(--text2)}#wsb_root .wsb-ckh.wsb-mid{color:var(--yellow)}#wsb_root .wsb-ckh{font-size:12.5px;font-weight:700;margin:8px 0 4px}',
         '#wsb_root .wsb-cks,#wsb_root .wsb-steps{list-style:none;margin:0;padding:0;font-size:12.5px}#wsb_root .wsb-ck{border-top:1px solid var(--border);padding:6px 0;color:var(--text2)}#wsb_root .wsb-ck .wsb-lk{color:var(--text)}#wsb_root .wsb-ck .wsb-dis{display:block;color:var(--text3);font-size:11.5px;margin-top:3px}#wsb_root .wsb-ign{opacity:.7}#wsb_root .wsb-ckf{display:flex;flex-wrap:wrap;gap:6px;align-items:flex-end;margin:6px 0 2px}#wsb_root .wsb-ckf .wsb-f{margin:0;flex:1 1 100%}#wsb_root .wsb-sm{font-size:11.5px;padding:5px 8px;text-align:left}',
-        '#wsb_root .wsb-det{margin:6px 0;font-size:12.5px;color:var(--text2)}#wsb_root .wsb-steps li{padding:3px 0;color:var(--text2)}#wsb_root .wsb-steps .wsb-ok{color:var(--green)}#wsb_root .wsb-steps .wsb-ok span{color:var(--text3)}#wsb_root .wsb-steps .wsb-next{color:var(--text);font-weight:600}',
+        '#wsb_root .wsb-det{margin:6px 0;font-size:12.5px;color:var(--text2)}#wsb_root .wsb-det>summary{padding:4px 0}#wsb_root .wsb-steps li{padding:3px 0;color:var(--text2)}#wsb_root .wsb-steps .wsb-ok{color:var(--green)}#wsb_root .wsb-steps .wsb-ok span{color:var(--text3)}#wsb_root .wsb-steps .wsb-next{color:var(--text);font-weight:600}',
         '#wsb_root .wsb-nosv{background:var(--bg2);border:1px solid var(--yellow);border-radius:10px;padding:8px 12px;margin-bottom:8px;font-size:12.5px;color:var(--text)}#wsb_root .wsb-nosv .wsb-btn{margin:2px 0 2px 6px}',
         '#wsb_root .wsb-cards{display:grid;grid-template-columns:repeat(auto-fill,minmax(210px,1fr));gap:8px;margin:12px 0;text-align:left}#wsb_root .wsb-card{font:inherit;text-align:left;color:var(--text2);background:var(--bg3);border:1px solid var(--border);border-radius:8px;padding:10px 12px;cursor:pointer;font-size:12px}#wsb_root .wsb-card b{display:block;font-size:13px;color:var(--text);margin-bottom:2px}#wsb_root .wsb-card:hover{border-color:var(--accent)}#wsb_root .wsb-card:focus-visible{outline:2px solid var(--focus);outline-offset:1px}#wsb_root .wsb-mid2{justify-content:center}',
         '#wsb_root .wsb-form{display:grid;grid-template-columns:repeat(auto-fit,minmax(180px,1fr));gap:4px 12px}#wsb_root .wsb-form .wsb-rowh{grid-column:1 / -1}#wsb_root .wsb-ta{font-family:"Courier New",monospace;resize:vertical;white-space:pre;overflow-x:auto}',
         // full screen: one fixed layer over the page (the safe areas of the iPhone app are in ios-styles.css, section 15)
         '#wsb_root .wsb-ed.wsb-full{position:fixed;inset:0;z-index:1000;overflow:auto;background:var(--bg1);padding:10px 12px 8px;box-sizing:border-box}',
         // a phone: the string button, + and Keep depths on one line, the typed line under them; only the bar stays in view (page kit), the panels come up from below
-        '#wsb_root .wsb-ed[data-form="s"] .wsb-l2{flex-wrap:wrap}#wsb_root .wsb-ed[data-form="s"] .wsb-cmd{order:3;flex:1 1 100%}#wsb_root .wsb-ed[data-form="s"] .wsb-keep{margin-left:auto}#wsb_root .wsb-ed[data-form="s"] .wsb-facts{justify-content:space-between;gap:0 6px;padding:0 8px}#wsb_root .wsb-ed[data-form="s"] .wsb-kpis{gap:0 8px}#wsb_root .wsb-ed[data-form="s"] .wsb-land .wsb-f{gap:5px}#wsb_root .wsb-ed[data-form="s"] .wsb-land .wsb-in{width:84px;padding:1px 4px;letter-spacing:-.4px}#wsb_root .wsb-ed[data-form="s"] .wsb-facts{position:relative}#wsb_root .wsb-ed[data-form="s"] :is([data-wsb-menu="view"],.wsb-kpis>.wts-m){position:static}#wsb_root .wsb-ed[data-form="s"] :is([data-wsb-menu="view"],.wsb-kpis>.wts-m)>.wts-p{left:0;right:0;width:auto;max-width:none}#wsb_root .wsb-ed[data-form="s"] :is(#wsb_sg_zoom,#wsb_pgt),#wsb_root .wsb-ed[data-form="s"]:is([data-view="well"],[data-view="sheet"]) .wsb-keep{display:none!important}#wsb_root .wsb-ed[data-form="s"] .wsb-cmdin .wsb-in{font-size:16px}#wsb_root .wsb-ed[data-form="s"] .wsb-chips{flex-wrap:nowrap;overflow-x:auto}#wsb_root .wsb-ed[data-form="s"] .wsb-chip{flex:0 0 auto}',
+        '#wsb_root .wsb-ed[data-form="s"] .wsb-l2{flex-wrap:wrap}#wsb_root .wsb-ed[data-form="s"] .wsb-cmd{order:3;flex:1 1 100%}#wsb_root .wsb-ed[data-form="s"] .wsb-keep{margin-left:auto}#wsb_root .wsb-ed[data-form="s"] .wsb-facts{justify-content:space-between;gap:0 6px;padding:0 8px}#wsb_root .wsb-ed[data-form="s"] .wsb-kpis{gap:0 8px}#wsb_root .wsb-ed[data-form="s"] .wsb-land .wsb-f{gap:5px}#wsb_root .wsb-ed[data-form="s"] .wsb-land .wsb-in{width:84px;padding:1px 4px;letter-spacing:-.4px}#wsb_root .wsb-ed[data-form="s"] .wsb-facts{position:relative;margin-bottom:6px}#wsb_root .wsb-ed.wsb-zpad .wsb-draw{padding-top:44px;box-sizing:border-box}#wsb_root .wsb-ed[data-form="s"] :is([data-wsb-menu="view"],.wsb-kpis>.wts-m){position:static}#wsb_root .wsb-ed[data-form="s"] :is([data-wsb-menu="view"],.wsb-kpis>.wts-m)>.wts-p{left:0;right:0;width:auto;max-width:none}#wsb_root .wsb-ed[data-form="s"] :is(#wsb_sg_zoom,#wsb_pgt),#wsb_root .wsb-ed[data-form="s"]:is([data-view="well"],[data-view="sheet"]) .wsb-keep{display:none!important}#wsb_root .wsb-ed[data-form="s"] .wsb-cmdin .wsb-in{font-size:16px}#wsb_root .wsb-ed[data-form="s"] .wsb-chips{flex-wrap:nowrap;overflow-x:auto}#wsb_root .wsb-ed[data-form="s"] .wsb-chip{flex:0 0 auto}',
         // fingers: controls of 40 px (review phone-10); the zoom steps go on a phone (two fingers zoom the drawing)
-        '@media (pointer:coarse){#wsb_root .wsb-btn,#wsb_root .wsb-chip,#wsb_root .wsb-lnk,#wsb_root .wsb-exp{min-height:40px;box-sizing:border-box}#wsb_root .wsb-lnk,#wsb_root .wsb-hbtn{min-width:40px}#wsb_root .wsb-hbtn{min-height:40px}#wsb_root .wsb-chip{border-radius:20px}#wsb_root .wsb-det>summary,#wsb_root .wsb-fold>summary{padding:13px 0}#wsb_root .wsb-fits .wsb-lk,#wsb_root .wsb-ck .wsb-lk{padding:13px 0;min-width:40px}#wsb_root .wsb-ck .wsb-lk+.wsb-dis,#wsb_root .wsb-ck .wsb-dis{margin:0}#wsb_root .wsb-strs .wsb-tab,#wsb_root .wsb-cmdin .wsb-in{height:36px}#wsb_root .wsb-facts{height:40px}#wsb_root .wsb-land .wsb-in{height:34px;font-size:16px}#wsb_root button.wsb-kpi{height:36px}#wsb_root .wsb-status{height:36px}#wsb_root .wsb-msg .wsb-btn{height:32px;min-height:32px}#wsb_root .wsb-zoom .wts-b{height:36px}#wsb_root .wsb-zoom .wts-b--ic,#wsb_root .wsb-ovx{width:36px;height:36px}}',
+        '@media (pointer:coarse){#wsb_root .wsb-in{font-size:16px}#wsb_root .wsb-btn,#wsb_root .wsb-chip,#wsb_root .wsb-lnk,#wsb_root .wsb-exp{min-height:40px;box-sizing:border-box}#wsb_root .wsb-lnk{min-width:40px}#wsb_root .wsb-hbtn{min-width:36px;min-height:36px}#wsb_root .wsb-handle{gap:0;padding:1px}#wsb_root .wsb-chip{border-radius:20px}#wsb_root .wsb-det>summary,#wsb_root .wsb-fold>summary{padding:13px 0}#wsb_root .wsb-fits .wsb-lk,#wsb_root .wsb-ck .wsb-lk{padding:13px 0;min-width:40px}#wsb_root .wsb-ck .wsb-lk+.wsb-dis,#wsb_root .wsb-ck .wsb-dis{margin:0}#wsb_root .wsb-strs .wsb-tab,#wsb_root .wsb-cmdin .wsb-in{height:36px}#wsb_root .wsb-facts{height:40px}#wsb_root .wsb-land .wsb-in{height:34px;font-size:16px}#wsb_root button.wsb-kpi{height:36px}#wsb_root .wsb-status{height:40px}#wsb_root .wsb-msg .wsb-btn{height:36px;min-height:36px}#wsb_root .wsb-zoom .wts-b{height:36px}#wsb_root .wsb-zoom .wts-b--ic,#wsb_root .wsb-ovx{width:36px;height:36px}}',
+        // every field of every tab for a finger: 36 px high and 16 px letters (smaller ones make the phone zoom the page)
+        '@media (pointer:coarse){#wsb_root#wsb_root .wsb-in{font-size:16px;min-height:36px}#wsb_root#wsb_root :is(.wsb-tick,.wsh-x label,.wsb-tnt>summary){min-height:36px;box-sizing:border-box}#wsb_root#wsb_root .wsb-cn{padding-left:3px;padding-right:3px;letter-spacing:-.6px}#wsb_root#wsb_root .wsb-exp{min-height:36px}#wsb_root#wsb_root .wsh-l .wsh-d>summary{padding:11px 0}#wsb_root#wsb_root .wsb-svt .wsb-ci{min-width:84px}#wsb_root .wts-tabs--sub .wts-tab{min-height:36px}#wsb_root .wsb-land .wsb-in{height:36px}}',
         '@media (pointer:coarse){#wsb_root .wsb-ed[data-form="s"] .wsb-zoom :is([data-act="zoomin"],[data-act="zoomout"]){display:none}}'
     ].join('\n');
     function _css() {
@@ -3149,7 +3156,9 @@
             '<div class="wsb-l2" id="wsb_l2" data-help="typing">' +
                 '<div class="wsb-strs" id="wsb_strs"><div class="wts-tabs wts-tabs--sub" id="wsb_tb_strs" role="tablist" aria-label="Active string" style="display:none"></div>' +
                     '<span class="wts-m" id="wsb_strm"><button type="button" class="wts-b" id="wsb_strb">Strings \u25be</button><div class="wts-p wts-p--l"></div></span>' +
-                    '<span class="wts-m" id="wsb_tb_add" data-wsb-menu="add"><button type="button" class="wts-b wts-b--ic" id="wsb_addb" aria-label="Add a string" title="Add, change or remove a string">+</button><div class="wts-p wts-p--l" id="wsb_addp"></div></span></div>' +
+                    '<span class="wts-m" id="wsb_tb_add" data-wsb-menu="add"><button type="button" class="wts-b wts-b--ic" id="wsb_addb" aria-label="Add a string" title="Add, change or remove a string">+</button><div class="wts-p wts-p--l" id="wsb_addp"></div></span>' +
+                    // where the row panel has no column of its own it opens over the drawing with this button
+                    '<button type="button" class="wts-b wsb-edit" id="wsb_sideb" data-act="side" style="display:none">Edit row</button></div>' +
                 '<div class="wsb-cmd"><label class="wsb-lab" for="wsb_cmd">Type what to add or change</label>' +
                     '<div class="wsb-cmdin"><input type="text" id="wsb_cmd" class="wsb-in" data-no-decimal-comma autocomplete="off" spellcheck="false" autocapitalize="off" autocorrect="off" enterkeyhint="go" maxlength="12000" ' +
                         'aria-label="Type what to add or change, then press Enter" aria-describedby="wsb_cmd_pv" placeholder="packer at 2500 m">' +
@@ -3173,8 +3182,7 @@
                 '<div id="wsb_stage" class="wsb-stage"><div id="wsb_view_drawing" class="wsb-view" data-wts-pane="drawing" data-help="drawing"><div id="wsb_nosv" class="wsb-nosv" style="display:none"></div>' +
  '<div class="wsb-dbox"><div class="wsb-zoom" role="group" aria-label="Zoom">' + ic('zoomout', '&#8722;', 'Zoom out', ' title="Zoom out"') + '<button type="button" class="wts-b wsb-zm" id="wsb_zoom" data-act="zoom100" title="Zoom to 100 %">100 %</button>' + ic('zoomin', '+', 'Zoom in', ' title="Zoom in"') +
                         '<button type="button" class="wts-b" data-act="fit" aria-pressed="false" title="Fit the whole well in the window">Whole well</button></div>' +
-                    '<div id="wsb_draw" class="wsb-draw rp-skip" role="application" tabindex="0" aria-label="Well schematic" style="display:none"></div>' +
-                    '<button type="button" class="wts-b wsb-edit" id="wsb_sideb" data-act="side" style="display:none">Edit this row</button></div>' +
+                    '<div id="wsb_draw" class="wsb-draw rp-skip" role="application" tabindex="0" aria-label="Well schematic" style="display:none"></div></div>' +
                     '<div id="wsb_empty" class="wsb-empty" data-help="quick"></div></div><div id="wsb_views"></div></div>' +
                 '<div id="wsb_side" class="wsb-side" style="display:none"></div></div>' +
             '<div class="wts-status wsb-status" id="wsb_status"><div id="wsb_msg" class="wsb-msg" role="status" aria-live="polite" style="display:none"></div><div id="wsb_probe" class="wsb-probe is-hint" style="display:none">' + esc(_probeHint()) + '</div></div></div>' +

@@ -197546,11 +197546,13 @@ Object.assign(H,{onShow:fill,renderBook,print,printRun:run,printItems:items,book
                 (q[1] === 'asm' || q[1] === 'tpl' ? icon(q[1]) : (e ? thumb(e) : '')) + '<span>' + esc(q[0]) + (add ? '' : '<i>\u2026</i>') + '</span></button>';
         }).join('') + '</div>';
     }
+    // where it goes: at the depth typed here, else where the rule puts it, in words
+    function _atText(a) { return String(_f('libmd', '')).trim(); }
     function _whereHtml(a) {
-        var M = a.M(), s = _active(a);
-        if (!s) return '<p class="wsb-l-w">No string is active: start one above, then add to it.</p>';
-        var t = target(M, s.id, a.sel(), null);
-        return '<p class="wsb-l-w">Adds ' + esc(targetText(M, s.id, t)) + '.</p>';
+        var M = a.M(), s = _active(a), F = a.fmt, tx = _atText(a), md = tx === '' ? null : _depthOf(a, tx), bad = tx !== '' && (md === null || md > MAX_FT);
+        if (!s) return '<p class="wsb-l-w">No string is active: start one first, then add to it.</p>';
+        return '<label class="wsb-l-at"><b>At depth</b><input type="text" class="wsb-in" data-k="libmd" inputmode="decimal" data-no-decimal-comma autocomplete="off" autocapitalize="off" spellcheck="false" maxlength="24" aria-label="Depth of the next item (' + F.lab('length', 'ft') + ')" title="Also ' + (F.metric() ? '2010 m' : '6700 ft or 2010 m') + '"' + (bad ? ' aria-invalid="true"' : '') + ' placeholder="blank" value="' + esc(tx) + '"><span>' + F.lab('length', 'ft') + '</span></label>' +
+            '<p class="wsb-l-w' + (bad ? ' wsb-l-bad' : '') + '">' + (bad ? esc(_badDepth(a)) : (md !== null ? 'Press an item: its top goes to ' + esc(F.depth(md)) + ' on ' + esc(s.name) + '.' : 'Adds ' + esc(targetText(M, s.id, target(M, s.id, a.sel(), null))) + '.')) + '</p>';
     }
 
     // ── the forms ──────────────────────────────────────────────────────────────────────────────────────────
@@ -197809,17 +197811,19 @@ Object.assign(H,{onShow:fill,renderBook,print,printRun:run,printItems:items,book
         return '<button type="button" class="wsb-l-all" data-act="liball" aria-expanded="' + on + '">' + (on ? 'Hide the full library' : 'Full library') + '</button>' + ((on || q) ? '<div class="wsb-l-list">' + _listHtml(a) + '</div>' : '');
     }
     function _searchHtml() {
-        return '<div class="wsb-l-s"><input type="search" class="wsb-in" data-k="libq" data-no-decimal-comma autocomplete="off" autocapitalize="off" spellcheck="false" maxlength="60" aria-label="Search the library" placeholder="Search: nipple, 7 packer, gauge\u2026" value="' + esc(L0.q) + '"></div>';
+        return '<div class="wsb-l-s"><input type="search" class="wsb-in" data-k="libq" data-no-decimal-comma autocomplete="off" autocapitalize="off" spellcheck="false" maxlength="60" aria-label="Search the library" placeholder="Search: nipple, 7 packer\u2026" value="' + esc(L0.q) + '"></div>';
     }
 
     // ── painting, in blocks ────────────────────────────────────────────────────────────────────────────────
-    var BLOCK = { quick: _quickHtml, where: _whereHtml, pane: _paneHtml, search: _searchHtml, list: _listBox };
+    var BLOCK = { where: _whereHtml, search: _searchHtml, quick: _quickHtml, pane: _paneHtml, list: _listBox };
     function _paneCls(a, h) { return 'wsb-l-p' + (h ? '' : ' wsb-l-none') + (_active(a) ? '' : ' wsb-l-first'); }      // nothing to add to yet: the form comes first
     function _ready() { return !!(_S() && _L() && _L().userLib && G.WTS_schem_fmt); }
     function html(a) {
         if (!_ready()) return '<p class="wsb-hint">The library is not loaded.</p>';
         L0.cache = {};
-        return '<div class="wsb-lib">' + Object.keys(BLOCK).map(function (k) { var h = L0.cache[k] = BLOCK[k](a); return '<div data-b="' + k + '"' + (k === 'pane' ? ' class="' + _paneCls(a, h) + '"' : '') + '>' + h + '</div>'; }).join('') + '</div>';
+        var box = function (k) { var h = L0.cache[k] = BLOCK[k](a); return '<div data-b="' + k + '"' + (k === 'pane' ? ' class="' + _paneCls(a, h) + '"' : '') + '>' + h + '</div>'; };
+        // the depth and the search stay in sight, the tiles, the form and the list scroll under them
+        return '<div class="wsb-lib"><div class="wsb-l-top">' + box('where') + box('search') + '</div><div class="wsb-l-body">' + box('quick') + box('pane') + box('list') + '</div></div>';
     }
     // quiet: the texts of the fields changed by typing: the markup is remembered, the page is left as it is
     function _paint(a, only, quiet) {
@@ -197831,13 +197835,26 @@ Object.assign(H,{onShow:fill,renderBook,print,printRun:run,printItems:items,book
             L0.cache[k] = h;
             if (quiet) return;
             if (k === 'search') { var q = box.querySelector('input'); if (q && q.value !== L0.q) q.value = L0.q; return; }
-            var ls = box.querySelector('.wsb-l-list,.wsb-l-tpl'), top = ls ? ls.scrollTop : 0, sig = _focusOf(box);
+            if (k === 'where' && _patchWhere(box, h)) return;
+            var ls = box.querySelector('.wsb-l-tpl'), top = ls ? ls.scrollTop : 0, sig = _focusOf(box);
             box.innerHTML = h;
             if (k === 'pane') box.className = _paneCls(a, h);
-            if (top) { ls = box.querySelector('.wsb-l-list,.wsb-l-tpl'); if (ls) ls.scrollTop = top; }
+            if (top) { ls = box.querySelector('.wsb-l-tpl'); if (ls) ls.scrollTop = top; }
             _refocus(box, sig);
         });
         _ghost(a);
+    }
+    // the depth field keeps its node, its focus and what is being typed in it
+    function _patchWhere(box, h) {
+        var d = _doc(), t = d.createElement('div'), p = box.querySelector('input'), q, w;
+        t.innerHTML = h; q = t.querySelector('input'); w = box.querySelector('.wsb-l-w');
+        if (!p || !q || !w) return false;
+        ['aria-label', 'title', 'aria-invalid'].forEach(function (n) { var v = q.getAttribute(n); if (v === null) p.removeAttribute(n); else if (p.getAttribute(n) !== v) p.setAttribute(n, v); });
+        if (p !== d.activeElement && p.value !== q.getAttribute('value')) p.value = q.getAttribute('value');
+        else if (p === d.activeElement && _atText(L0.a) === '' && p.value !== '') p.value = '';
+        box.querySelector('.wsb-l-at span').textContent = t.querySelector('.wsb-l-at span').textContent;
+        w.className = t.querySelector('.wsb-l-w').className; w.textContent = t.querySelector('.wsb-l-w').textContent;
+        return true;
     }
     function _focusOf(box) {
         var d = _doc(), el = d ? d.activeElement : null;
@@ -197851,7 +197868,7 @@ Object.assign(H,{onShow:fill,renderBook,print,printRun:run,printItems:items,book
     }
     function render(a, why) {
         if (why === 'zoom') { _ghost(a); return; }
-        if (why === 'model' || why === 'units') { L0.ask = L0.ask && L0.ask.t === 'edit' ? L0.ask : null; if (why === 'units') { ['p_len', 'p_jt', 's_bot', 's_jt', 't_bot', 'at', 'ln_od', 'ln_id', 'ln_set'].forEach(function (k) { delete L0.f[k]; }); } }
+        if (why === 'model' || why === 'units') { L0.ask = L0.ask && L0.ask.t === 'edit' ? L0.ask : null; if (why === 'units') { ['p_len', 'p_jt', 's_bot', 's_jt', 't_bot', 'at', 'libmd', 'ln_od', 'ln_id', 'ln_set'].forEach(function (k) { delete L0.f[k]; }); } }
         if (why === 'model' || why === 'select') { delete L0.f.t_bot; }
         _paint(a);
     }
@@ -197915,11 +197932,21 @@ Object.assign(H,{onShow:fill,renderBook,print,printRun:run,printItems:items,book
         if (!s) { a.flash('No string is active: start one, or pick a string above the drawing.', 'info'); _paint(a); return; }
         if (e && e.line) { L0.pane = 'line'; L0.pick = null; L0.f.ln_kind = e.line; delete L0.f.ln_to; _used(e); _paint(a); _show(); return; }
         if (e && e.pipe) { L0.pane = 'pipe'; L0.pick = null; L0.f.p_kind = e.key; delete L0.f.p_size; if (_fin(L0.size) && e.table) { var z = L.sizes(e.table).filter(function (x) { return Math.abs(x.od_in - L0.size) <= 0.002; })[0]; if (z) L0.f.p_size = z.od_in + '|' + z.weights[0]; } _paint(a); _show(); return; }
-        var src = _source(e ? 'e:' + key : v);
+        var src = _source(e ? 'e:' + key : v), md;
         if (!src) return;
+        if (_atText(a) !== '') {      // a depth stands in the field on top: one press and one number
+            md = _depthOf(a, _atText(a));
+            if (md === null || md > MAX_FT) { a.flash(_badDepth(a), 'error'); _paint(a, ['where']); _focusAt(); return; }
+            L0.pick = null; delete L0.f.libmd;
+            var r = _placeAt(a, src, md, null);
+            if (!r || r.ok === false) L0.f.libmd = L0.at;      // refused: the reason stands in the status line, the depth stays
+            _paint(a, ['where']);
+            return;
+        }
         if (touch) { L0.pick = { src: e ? 'e:' + key : v }; _paint(a); _show(); return; }
         _insert(a, src, false);
     }
+    function _focusAt() { var f = L0.root ? L0.root.querySelector('[data-k="libmd"]') : null; if (f) { try { f.focus(); f.select(); } catch (e) { /* a convenience */ } } }
     // into view inside the box of the library (it has its own scroll)
     function _into(el, block) {
         if (!el || typeof el.scrollIntoView !== 'function') return;
@@ -198025,7 +198052,7 @@ Object.assign(H,{onShow:fill,renderBook,print,printRun:run,printItems:items,book
         L0.pt = '';
         if (L0.eat) { L0.eat = false; return true; }       // the click that ends a drag
         if (name === 'libadd') _add(a, v, touch);
-        else if (name === 'libpick') { L0.pick = (L0.pick && L0.pick.src === v) ? null : { src: v }; L0.note = null; if (!_active(a)) { L0.pick = null; a.flash('No string is active: start one first.', 'info'); } _paint(a); _show(); }
+        else if (name === 'libpick') { L0.pick = (L0.pick && L0.pick.src === v) ? null : { src: v }; L0.note = null; if (L0.pick && _atText(a)) L0.f.at = _atText(a); if (!_active(a)) { L0.pick = null; a.flash('No string is active: start one first.', 'info'); } _paint(a); _show(); }
         else if (name === 'libhere' || name === 'libend') { src = L0.pick ? _source(L0.pick.src) : null; if (src) _insert(a, src, name === 'libend'); }
         else if (name === 'libat') _at(a);
         else if (name === 'libpane') { L0.pane = (L0.pane === v && !L0.pick) ? '' : v; L0.pick = null; L0.ask = null; L0.note = null; _paint(a); if (L0.pane) _show(); }
@@ -198051,7 +198078,7 @@ Object.assign(H,{onShow:fill,renderBook,print,printRun:run,printItems:items,book
     }
     function _catShow(v, el) {
         if (el && el.getAttribute('data-list')) return;
-        var b = L0.root ? L0.root.querySelector('.wsb-l-cat[data-v="' + v + '"]') : null, ls = b ? b.closest('.wsb-l-list') : null;
+        var b = L0.root ? L0.root.querySelector('.wsb-l-cat[data-v="' + v + '"]') : null, ls = b ? b.closest('.wsb-l-body') : null;
         if (b && ls && _fin(b.offsetTop)) ls.scrollTop = Math.max(0, b.offsetTop - 4);
         if (_narrow()) _into(b, 'start');
     }
@@ -198107,7 +198134,7 @@ Object.assign(H,{onShow:fill,renderBook,print,printRun:run,printItems:items,book
     }
 
     function bind(root, a) {
-        L0.root = root;
+        L0.root = root; L0.a = a; delete L0.f.libmd;
         _css();
         if (!root || typeof root.addEventListener !== 'function') return;
         root.addEventListener('input', function (ev) {
@@ -198116,6 +198143,7 @@ Object.assign(H,{onShow:fill,renderBook,print,printRun:run,printItems:items,book
             if (k === 'libq') { L0.q = String(t.value || ''); L0.cache.search = _searchHtml(); _paint(a, ['list']); return; }
             if (k === 'libfile') return;
             L0.f[k] = String(t.value == null ? '' : t.value);
+            if (k === 'libmd') { L0.at = L0.f[k]; _paint(a, ['where']); return; }
             _paint(a, ['pane'], true);
         });
         root.addEventListener('change', function (ev) {
@@ -198123,6 +198151,7 @@ Object.assign(H,{onShow:fill,renderBook,print,printRun:run,printItems:items,book
             if (!k || k === 'libq') return;
             if (k === 'libfile') { _file(t, a); return; }
             L0.f[k] = String(t.value == null ? '' : t.value);
+            if (k === 'libmd') { L0.at = L0.f[k]; _paint(a, ['where']); return; }
             if (t.tagName === 'SELECT') { if (k === 'p_kind') { delete L0.f.p_size; delete L0.f.p_jt; } if (k === 's_kind') delete L0.f.s_size; if (k === 'ln_kind') { delete L0.f.ln_to; LINE_NUM.forEach(function (z) { delete L0.f[z[0]]; }); } _paint(a, ['pane']); }
             else { if (k === 't_bot') L0.cache.pane = null; _paint(a, ['pane'], k !== 't_bot'); }
         });
@@ -198130,6 +198159,7 @@ Object.assign(H,{onShow:fill,renderBook,print,printRun:run,printItems:items,book
             var t = ev.target, k = t && t.getAttribute ? t.getAttribute('data-k') : null;
             if (ev.key === 'Escape') {
                 if (L0.drag) { _dragEnd(); ev.preventDefault(); ev.stopPropagation(); }
+                else if (k === 'libmd' && t.value) { t.value = ''; delete L0.f.libmd; _paint(a, ['where']); ev.preventDefault(); ev.stopPropagation(); }
                 else if (k === 'libq' && L0.q) { L0.q = ''; t.value = ''; L0.cache.search = _searchHtml(); _paint(a, ['list']); ev.preventDefault(); ev.stopPropagation(); }
                 else if (L0.pick || L0.ask || L0.pane) { L0.pick = null; L0.ask = null; L0.pane = ''; L0.note = null; _paint(a); ev.preventDefault(); ev.stopPropagation(); }
                 return;
@@ -198138,6 +198168,7 @@ Object.assign(H,{onShow:fill,renderBook,print,printRun:run,printItems:items,book
             var go = { at: _at, p_len: _pipeGo, p_jt: _pipeGo, s_bot: _start, s_jt: _start, save_asm: function (x) { _save(x, 'asm'); }, save_tpl: function (x) { _save(x, 'tpl'); } }[k];
             if (go) { ev.preventDefault(); L0.f[k] = String(t.value || ''); go(a); }
             else if (k === 't_bot') { ev.preventDefault(); L0.f[k] = String(t.value || ''); L0.cache.pane = null; _paint(a, ['pane']); }
+            else if (k === 'libmd') { ev.preventDefault(); var sq = L0.root.querySelector('[data-k="libq"]'); if (sq) sq.focus(); }      // the depth stands: now the item
             else if (k === 'libq') {        // Enter adds the first item found (never a guess of a misspelt name)
                 ev.preventDefault();
                 var R = _L().search(L0.q, { detail: true }), s = _active(a), e = L0.q.trim() && (R.how === 'words') ? R.list.filter(function (x) { return _forString(x, s); })[0] : null;
@@ -198161,23 +198192,23 @@ Object.assign(H,{onShow:fill,renderBook,print,printRun:run,printItems:items,book
     }
 
     var CSS = [
-        '#wsb_root .wsb-lib{display:flex;flex-direction:column}#wsb_root .wsb-l-first{order:-1}#wsb_root .wsb-lib .wsb-moveto,#wsb_root .wsb-rowp .wsb-moveto{align-items:flex-start}#wsb_root :is(.wsb-lib,.wsb-rowp) .wsb-moveto .wsb-btn{margin-top:18px;padding-top:9px;padding-bottom:9px}',
+        '#wsb_root .wsb-rail{display:flex;flex-direction:column;overflow:hidden}#wsb_root .wsb-rail :is(.wsb-ext,.wsb-ext-b,.wsb-lib){flex:1 1 auto;min-height:0;display:flex;flex-direction:column}#wsb_root .wsb-l-top{flex:none}#wsb_root .wsb-l-body{flex:1 1 auto;min-height:0;display:flex;flex-direction:column;overflow-y:auto;overscroll-behavior:contain;-webkit-overflow-scrolling:touch;position:relative;margin:0 -6px 0 0;padding:0 6px 0 0}#wsb_root .wsb-l-body>*{flex:none}#wsb_root .wsb-l-first{order:-1}#wsb_root .wsb-lib .wsb-moveto,#wsb_root .wsb-rowp .wsb-moveto{align-items:flex-start}#wsb_root :is(.wsb-lib,.wsb-rowp) .wsb-moveto .wsb-btn{margin-top:18px;padding-top:9px;padding-bottom:9px}',
         '#wsb_root .wsb-l-q{display:grid;grid-template-columns:repeat(auto-fill,minmax(62px,1fr));gap:5px}',
         '#wsb_root .wsb-l-t{display:flex;flex-direction:column;align-items:center;gap:2px;font:inherit;font-size:10.5px;font-weight:600;line-height:1.15;color:var(--text);background:var(--bg1);border:1px solid var(--border);border-radius:7px;padding:4px 2px 5px;cursor:pointer;min-width:0;text-align:center}',
         '#wsb_root .wsb-l-t[data-drag],#wsb_root .wsb-l-e[data-drag]{cursor:grab}#wsb_root .wsb-l-t:hover,#wsb_root .wsb-l-e:hover{border-color:var(--border-light);background:var(--bg3)}#wsb_root .wsb-l-t[aria-expanded="true"]{border-color:var(--accent)}',
         '#wsb_root .wsb-l-t i{font-style:normal}#wsb_root .wsb-lib svg{display:block;flex:0 0 auto;pointer-events:none}',
-        '#wsb_root .wsb-l-w{font-size:11.5px;line-height:1.35;color:var(--text2);margin:7px 0}',
+        '#wsb_root .wsb-l-at{display:grid;grid-template-columns:auto minmax(0,1fr) auto;align-items:center;gap:7px;font-size:12px;color:var(--text)}#wsb_root .wsb-l-at .wsb-in{height:28px;padding:3px 8px;font-variant-numeric:tabular-nums}#wsb_root .wsb-l-at span{color:var(--text2)}#wsb_root .wsb-l-w{font-size:11.5px;line-height:1.35;color:var(--text2);margin:4px 0 7px}#wsb_root .wsb-l-w.wsb-l-bad{color:var(--red)}#wsb_root [data-b="quick"]{margin-bottom:7px}',
         '#wsb_root .wsb-l-p{border:1px solid var(--border-light);border-radius:8px;background:var(--bg1);padding:8px 9px;margin:0 0 8px}#wsb_root .wsb-l-tpl{max-height:min(62vh,600px);overflow-y:auto;overscroll-behavior:contain;-webkit-overflow-scrolling:touch}#wsb_root .wsb-l-none{display:none}',
         '#wsb_root .wsb-l-h{display:flex;justify-content:space-between;align-items:center;gap:6px;font-size:12.5px;color:var(--text);margin-bottom:7px}',
         '#wsb_root .wsb-l-x,#wsb_root .wsb-l-m{font:inherit;font-size:15px;line-height:1;color:var(--text2);background:transparent;border:1px solid transparent;border-radius:6px;min-width:28px;min-height:28px;cursor:pointer}#wsb_root .wsb-l-x:hover,#wsb_root .wsb-l-m:hover{border-color:var(--border-light);color:var(--text)}',
         '#wsb_root .wsb-l-2{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:7px;align-items:start}#wsb_root .wsb-l-c{flex-direction:column;align-items:stretch;margin:0 0 6px}#wsb_root .wsb-l-c .wsb-btn{text-align:left}',
         '#wsb_root .wsb-l-n{font-size:11.5px;line-height:1.4;color:var(--text2);margin:5px 0}#wsb_root .wsb-l-n.wsb-f-err{color:var(--red)}',
-        '#wsb_root .wsb-l-s{margin-bottom:6px}#wsb_root .wsb-l-all{font:inherit;font-size:11.5px;font-weight:600;color:var(--blue);background:none;border:0;padding:5px 0;cursor:pointer}',
-        '#wsb_root .wsb-l-list{max-height:min(56vh,560px);overflow-y:auto;overscroll-behavior:contain;-webkit-overflow-scrolling:touch;position:relative}',
+        '#wsb_root .wsb-l-s{margin-bottom:7px}#wsb_root .wsb-l-s .wsb-in{height:28px;padding:3px 8px}#wsb_root .wsb-l-all{font:inherit;font-size:11.5px;font-weight:600;color:var(--blue);background:none;border:0;padding:5px 0;cursor:pointer}',
+        '#wsb_root .wsb-l-list{position:relative}',
         '#wsb_root .wsb-l-g{font-size:10.5px;font-weight:700;letter-spacing:.4px;text-transform:uppercase;color:var(--text2);margin:9px 0 4px}',
         '#wsb_root .wsb-l-r{display:flex;align-items:center;gap:2px}#wsb_root .wsb-l-e{flex:1 1 auto;min-width:0;display:flex;align-items:center;gap:7px;font:inherit;font-size:12px;font-weight:600;line-height:1.25;color:var(--text);text-align:left;background:transparent;border:1px solid transparent;border-radius:7px;padding:3px 5px;min-height:38px;cursor:pointer}',
         '#wsb_root .wsb-l-en{min-width:0;overflow-wrap:anywhere}#wsb_root .wsb-l-en small{display:block;font-size:10.5px;font-weight:400;color:var(--text2);margin-top:1px}#wsb_root .wsb-l-e[aria-disabled="true"]{cursor:default}#wsb_root .wsb-l-off{opacity:.72}',
-        '#wsb_root .wsb-l-cat{display:flex;justify-content:space-between;align-items:center;width:100%;font:inherit;font-size:12px;font-weight:600;text-align:left;color:var(--text);background:var(--bg1);border:1px solid var(--border);border-radius:6px;padding:7px 9px;margin-top:4px;cursor:pointer}#wsb_root .wsb-l-cat small{font-weight:400;color:var(--text2)}#wsb_root .wsb-l-cat[aria-expanded="true"]{border-color:var(--accent)}',
+        '#wsb_root .wsb-l-cat{display:flex;justify-content:space-between;align-items:center;width:100%;font:inherit;font-size:12px;font-weight:600;text-align:left;color:var(--text);background:var(--bg1);border:1px solid var(--border);border-radius:6px;padding:7px 9px;margin-top:4px;cursor:pointer}#wsb_root .wsb-l-cat small{font-size:11px;font-weight:400;color:var(--text2)}#wsb_root .wsb-l-cat[aria-expanded="true"]{border-color:var(--accent)}',
         '#wsb_root .wsb-l-in{padding:3px 0 5px}#wsb_root .wsb-l-ed{padding:4px 4px 6px 8px;border-left:2px solid var(--border-light);margin:2px 0 6px}',
         '#wsb_root .wsb-l-ask{border:1px solid var(--yellow);border-radius:7px;padding:8px;font-size:12px;color:var(--text);margin:6px 0}',
         '#wsb_root .wsb-l-d{margin-top:8px;font-size:12px}#wsb_root .wsb-l-d summary{cursor:pointer;color:var(--text2);font-size:11.5px;padding:3px 0}#wsb_root .wsb-l-file{position:relative;overflow:hidden}#wsb_root .wsb-l-file input{position:absolute;inset:0;opacity:0;width:100%;cursor:pointer;font-size:0}',
@@ -198186,7 +198217,7 @@ Object.assign(H,{onShow:fill,renderBook,print,printRun:run,printItems:items,book
         '.wsb-l-chip{position:absolute;z-index:60;pointer-events:none;background:#f2a93b;color:#0d1117;font-size:11.5px;font-weight:700;padding:3px 8px;border-radius:5px;white-space:nowrap}',
         // touch and narrow: larger targets; the list gets no box of its own, the page scrolls
         '@media (pointer:coarse){#wsb_root .wsb-l-e,#wsb_root .wsb-l-cat{min-height:44px}#wsb_root .wsb-l-x,#wsb_root .wsb-l-m{min-width:44px;min-height:44px}#wsb_root .wsb-l-all{min-height:40px}#wsb_root .wsb-lib .wsb-btn{min-height:40px}}',
-        '@media (max-width:760px){#wsb_root .wsb-l-q{grid-template-columns:repeat(6,minmax(0,1fr));gap:4px}#wsb_root .wsb-l-t{font-size:9.5px;overflow:hidden}#wsb_root .wsb-l-t i{display:none}#wsb_root .wsb-l-t svg{width:24px;height:27px}#wsb_root .wsb-lib .wsb-in{font-size:16px}}'
+        '@media (pointer:coarse){#wsb_root :is(.wsb-l-at,.wsb-l-s) .wsb-in{height:36px}}@media (max-width:760px){#wsb_root .wsb-l-q{grid-template-columns:repeat(6,minmax(0,1fr));gap:4px}#wsb_root .wsb-l-t{font-size:9.5px;overflow:hidden}#wsb_root .wsb-l-t i{display:none}#wsb_root .wsb-l-t svg{width:24px;height:27px}#wsb_root .wsb-lib .wsb-in{font-size:16px}}'
     ].join('\n');
     function _css() {
         var d = _doc();
@@ -198290,32 +198321,32 @@ Object.assign(H,{onShow:fill,renderBook,print,printRun:run,printItems:items,book
             (o.list ? ' list="wsb_dl_' + esc(o.list) + '"' : '') + ' aria-label="' + esc(o.aria || label) + '"' + (o.ph ? ' placeholder="' + esc(o.ph) + '"' : '') + ' value="' + esc(text) + '">' + (o.note === false ? '' : '<span class="wsb-f-n">' + esc(o.note || '') + '</span>') + '</label>';
     }
     function _select(label, k, opts, val, o) { var L = _lib(); return L ? L.util.select(label, k, opts, val, o) : ''; }
-    function _more(k, title, body, count) { return '<details class="wsb-r-d" data-d="' + k + '"' + (P0.open[k] ? ' open' : '') + '><summary>' + esc(title) + '<small>' + esc(count || '') + '</small></summary><div class="wsb-r-db">' + body + '</div></details>'; }
+    function _more(k, title, body, count) { return '<details class="wsb-r-d" data-d="' + k + '"' + (P0.open[k] ? ' open' : '') + '><summary>' + esc(title) + '<small' + (count ? ' title="' + esc(count) + '"' : '') + '>' + esc(count || '') + '</small></summary><div class="wsb-r-db">' + body + '</div></details>'; }
     function _sec(k, body) { return '<div class="wsb-r-s" data-s="' + k + '">' + body + '</div>'; }
     function _unit(a, cat) { return cat ? ' (' + a.fmt.lab(cat, IMP[cat]) + ')' : ''; }
 
     function _headHtml(a, I) {
         var F = a.fmt, S = _S(), o = I.f.obj, e = _entry(a, o.kind), d = I.d[I.f.i], ctx = a.ctx(), n = I.s.rows.length, code = S.codes(I.M)[o.id] || '';
-        var tvd = ctx && ctx.path && ctx.path.kind !== 'vertical' && _fin(d.tvdTop) ? '; TVD ' + F.depth(d.tvdTop) + ' to ' + F.depth(d.tvdBot) : '';
+        var tvd = ctx && ctx.path && ctx.path.kind !== 'vertical' && _fin(d.tvdTop) ? 'TVD ' + F.depth(d.tvdTop) + ' to ' + F.depth(d.tvdBot) : '';
         return '<div class="wsb-r-top"><div class="wsb-rowh">Row ' + (I.f.i + 1) + ' of ' + esc(I.s.name) + ': ' + esc((e && e.name) || o.kind) + ' <span class="wsb-r-code">' + esc(code) + '</span></div><span class="wsb-r-nav">' +
             _btn('\u2191', 'rowprev', { aria: 'Select the row above', off: I.f.i === 0 }) + _btn('\u2193', 'rownext', { aria: 'Select the row below', off: I.f.i === n - 1 }) + _dots(o.id) + '</span></div>' +
-            '<div class="wsb-rowd">' + esc(F.depth(d.top)) + ' to ' + esc(F.depth(d.bot)) + esc(tvd) + '</div>';
+            (tvd ? '<div class="wsb-rowd">' + esc(tvd) + '</div>' : '');
     }
-    // the menu of the row: every entry of it, also those that are no button here (paste below, the barrier marks); the same as a right press on the row
+    // the menu of the row: move, copy, group, barrier marks, delete; the same as a right press on the row
     function _dots(id) { return _btn('\u22ef', 'rowmenu', { aria: 'Menu for this row' }).replace('data-act', 'aria-haspopup="menu" data-id="' + esc(id) + '" data-act'); }
-    function _actsHtml(a, ids, s) {
-        var first = ids.length && s.rows[0].id === ids[0], last = ids.length && s.rows[s.rows.length - 1].id === ids[ids.length - 1], tags = _tags(s, ids);
-        return '<div class="wsb-btns wsb-r-acts">' + _btn('Move up', 'rowup', { off: first && ids.length === 1 }) + _btn('Move down', 'rowdown', { off: last && ids.length === 1 }) + _btn('Duplicate', 'rowdup') + _btn('Copy', 'rowcopy') +
-            _btn('Insert below\u2026', 'rowins') + (tags.length ? _btn('Ungroup', 'rowungroup') : _btn('Group', 'rowgroup', { off: ids.length < 2 && !tags.length })) + _btn('Save as assembly\u2026', 'rowasm') + _btn('Delete', 'rowdel', { cls: 'wsb-r-del' }) + (ids.length > 1 ? _dots(ids[ids.length - 1]) : '') + '</div>';
-    }
     function _tags(s, ids) { var t = []; s.rows.forEach(function (r) { if (r.grp && ids.indexOf(r.id) !== -1 && t.indexOf(r.grp) === -1) t.push(r.grp); }); return t; }
 
+    function _ro(label, text, tip) { return '<div class="wsb-f wsb-r-ro"' + (tip ? ' title="' + esc(tip) + '"' : '') + '><span class="wsb-f-l">' + esc(label) + '</span><output class="wsb-r-o" aria-label="' + esc(label) + '">' + esc(text) + '</output></div>'; }
+    // top, length and bottom on one line. The top of a tool is the depth it is moved to: Enter or leaving the field moves it
     function _mainHtml(a, I) {
-        var F = a.fmt, o = I.f.obj, pipe = _isPipe(a, o.kind);
-        return _cell('Name', 'name', o.name, { note: false }) +
-            _cell('Length' + _unit(a, 'length'), 'len_ft', F.cellDepth(o.len_ft), { max: 24, note: o.lenNom ? '\u2248 a placeholder: enter the real length' : (o.lens_ft ? 'the sum of its measured joints' : '') }) +
-            (pipe ? '<div class="wsb-r-2">' + _cell('Joints', 'count', _fin(o.count) ? F.fmt(o.count, 0, 0) : '', { max: 12, ph: 'blank' }) + _cell('Joint length' + _unit(a, 'length'), 'jt_ft', _ct(F, o.jt_ft, 'length'), { max: 24, ph: 'blank' }) + '</div>' : '');
+        var F = a.fmt, o = I.f.obj, pipe = _isPipe(a, o.kind), d = I.d[I.f.i], u = _unit(a, 'length');
+        return '<div class="wsb-r-3">' + (pipe ? _ro('Top' + u, F.cellDepth(d.top), PIPE_TOP) : _cell('Top' + u, 'moveto', F.cellDepth(d.top), { max: 24, aria: 'Top depth' + u })) +
+            _cell('Length' + u, 'len_ft', F.cellDepth(o.len_ft), { max: 24 }) + _ro('Bottom' + u, F.cellDepth(d.bot)) + '</div>' +
+            // the line is always there: the first real length empties it without replacing a field or moving what stands below
+            '<p class="wsb-r-n wsb-r-nom">' + (o.lenNom ? '\u2248 a placeholder: enter the real length' : (o.lens_ft ? 'Length: the sum of its measured joints' : '')) + '</p>' +
+            (pipe ? '<div class="wsb-r-2">' + _cell('Joints', 'count', _fin(o.count) ? F.fmt(o.count, 0, 0) : '', { max: 12, ph: 'blank' }) + _cell('Joint length' + u, 'jt_ft', _ct(F, o.jt_ft, 'length'), { max: 24, ph: 'blank' }) + '</div>' : '');
     }
+    var PIPE_TOP = 'A run of pipe fills the space between other rows, so it is not moved to a depth: change its length, or move the rows around it.';
     function _sizeHtml(a, I) {
         var F = a.fmt, o = I.f.obj, e = _entry(a, o.kind), h = '', L = _lib(), P = I.s.pipe || {};
         if (e && e.pipe && e.table && L) {
@@ -198357,11 +198388,6 @@ Object.assign(H,{onShow:fill,renderBook,print,printRun:run,printItems:items,book
     }
     // coiled tubing inside the tubing: the way to its hanging-load check (release 6.1), only when that check is loaded
     function _loadsHtml(I) { var s = I.s; return s.in && !s.inject && s.pipe && s.pipe.kind === 'ct' && G.WTS_ctpipe && G.WTS_calcRegistry && G.WTS_calcRegistry.integrity && typeof G.WTS_nav === 'function' ? '<div class="wsb-btns">' + _btn('Check its loads', 'rowloads', { aria: 'Check the loads of ' + s.name + ' on Casing & Integrity' }) + '</div>' : ''; }
-    function _moveHtml(a, I) {
-        var F = a.fmt;
-        if (_isPipe(a, I.f.obj.kind)) return '<p class="wsb-hint">A run of pipe fills the space between other rows, so it is not moved to a depth: change its length, or move the rows around it.</p>';
-        return '<div class="wsb-moveto">' + _cell('Move to depth' + _unit(a, 'length'), 'moveto', '', { max: 24, ph: F.cellDepth(I.d[I.f.i].top) }) + _btn('Move', 'rowmove') + '</div>';
-    }
     // the entry's own fields first, then what any row can carry
     function _fieldKeys(e) {
         var ks = ((e && e.fields) || []).filter(function (k) { return !_own(HAVE, k) && k !== 'jt_ft'; }), more = e && e.pipe ? ['material', 'equip'] : MORE;
@@ -198383,26 +198409,26 @@ Object.assign(H,{onShow:fill,renderBook,print,printRun:run,printItems:items,book
         return f.hint || [];
     }
     function _makeHtml(a, I) {
-        var F = a.fmt, L = a.lib, o = I.f.obj, e = _entry(a, o.kind), n = 0, dl = '', st = (e && e.states) || [], B = o.barrier || '';
+        var F = a.fmt, L = a.lib, o = I.f.obj, e = _entry(a, o.kind), says = [], dl = '', st = (e && e.states) || [], B = o.barrier || '';
         var cells = _fieldKeys(e).map(function (k) {
             var f = L.FIELDS[k]; if (!f) return '';
             var t = _val(a, o, k, f), hs = _hints(a, k, f), note = '';
-            if (t !== '') n++;
+            if (t !== '') says.push(k === 'pen' ? t + ' passing' : (f.type === 'text' || f.type === 'choice' ? t : f.label.toLowerCase() + ' ' + t));
             if (hs.length) dl += '<datalist id="wsb_dl_' + k + '">' + hs.map(function (x) { return '<option value="' + esc(x) + '"></option>'; }).join('') + '</datalist>';
             if (k === 'grade' && o.grade && hs.indexOf(String(o.grade).toUpperCase()) === -1) note = 'kept as text: not in the grade list of the app';
             return _cell(f.label + _unit(a, f.cat), 'f:' + k, t, { max: f.type === 'text' ? 80 : 24, note: note, list: hs.length ? k : null, aria: f.label + _unit(a, f.cat), ph: k === 'pen' ? 'number of lines passing' : '' });
         });
         var h = '<div class="wsb-r-2">' + (st.length ? _select('State', 'state', [['', 'Not said']].concat(st.map(function (x) { return [x, x.charAt(0).toUpperCase() + x.slice(1)]; })).concat(o.state && st.indexOf(o.state) === -1 ? [[o.state, o.state]] : []), o.state || '') : _cell('State', 'f:state', o.state || '', { note: false })) +
             _select('Barrier', 'barrier', [['', 'Not marked'], ['P', 'Primary'], ['S', 'Secondary']], B) + '</div>';
-        if (o.state) n++; if (B) n++;
-        return _more('make', e && e.pipe ? 'Pipe, make-up and state' : 'Make-up, ratings and state', h + '<div class="wsb-r-2">' + cells.join('') + '</div>' + dl, n ? F.fmt(n, 0, 0) + ' entered' : '');
+        if (B) says.unshift(B === 'P' ? 'primary barrier' : 'secondary barrier'); if (o.state) says.unshift(o.state);
+        return _more('make', 'Make-up', h + '<div class="wsb-r-2">' + cells.join('') + '</div>' + dl, says.join(' \u00b7 ') || 'grade, rating, state, barrier');
     }
     function _labelHtml(a, I) {
-        var o = I.f.obj, n = (o.label ? 1 : 0) + (o.note ? 1 : 0) + (o.partNo ? 1 : 0) + (o.serial ? 1 : 0) + (o.maker ? 1 : 0) + (o.grp ? 1 : 0);
-        return _more('use', 'Label, note and part numbers', _cell('Text on the drawing', 'f:label', o.label || '', { ph: o.name, note: 'Blank: the name is shown.' }) +
+        var o = I.f.obj;
+        return _more('use', 'Label', _cell('Text on the drawing', 'f:label', o.label || '', { ph: o.name, note: 'Blank: the name is shown.' }) +
             '<label class="wsb-f"><span class="wsb-f-l">Note</span><textarea class="wsb-in" rows="2" data-k="note" data-no-decimal-comma maxlength="500" aria-label="Note">' + esc(o.note || '') + '</textarea></label>' +
             '<div class="wsb-r-2">' + _cell('Part number', 'f:partNo', o.partNo || '', { note: false }) + _cell('Serial number', 'f:serial', o.serial || '') + '</div>' + _cell('Maker', 'f:maker', o.maker || '', { note: false }) +
-            _cell('Group', 'f:grp', o.grp || '', { max: 40, note: 'Rows of one group share a bracket on the drawing.' }), n ? a.fmt.fmt(n, 0, 0) + ' entered' : '');
+            _cell('Group', 'f:grp', o.grp || '', { max: 40, note: 'Rows of one group share a bracket on the drawing.' }), [o.label, o.partNo, o.serial, o.maker, o.grp, o.note].filter(Boolean).join(' \u00b7 ') || 'text, note, part and serial number, group');
     }
     function _lnText(F, v) { if (!_fin(v)) return ''; var t = String(Math.round(F.dv(v, 'lengthSmall') * 1e3) / 1e3); return F.dc() ? t.replace('.', ',') : t; }      // a line: 9.525 mm, not 9.5
     function _lineCard(a, I, l) {
@@ -198419,23 +198445,23 @@ Object.assign(H,{onShow:fill,renderBook,print,printRun:run,printItems:items,book
     function _linesHtml(a, I) {
         var S = _S(), o = I.f.obj, e = _entry(a, o.kind), all = (I.M.lines || []).filter(function (l) { return l.sid === I.s.id; }), pass = all.filter(function (l) { var p = S.linePath(I.M, l.id); return l.toRow === o.id || (p && p.rows.indexOf(o.id) !== -1); });
         if (!pass.length && !(e && e.endOfLine)) return '';
-        return _more('lines', 'Lines through this row', pass.map(function (l) { return _lineCard(a, I, l); }).join('') + (e && e.endOfLine && !pass.some(function (l) { return l.toRow === o.id; }) ? '<p class="wsb-r-n">No ' + esc(_lib().util.LINE_NAME[e.endOfLine].toLowerCase()) + ' ends here.</p><div class="wsb-btns">' + _btn('Add its line', 'rowline', { v: e.endOfLine }) + '</div>' : ''), a.fmt.fmt(pass.length, 0, 0));
+        return _more('lines', 'Lines', pass.map(function (l) { return _lineCard(a, I, l); }).join('') + (e && e.endOfLine && !pass.some(function (l) { return l.toRow === o.id; }) ? '<p class="wsb-r-n">No ' + esc(_lib().util.LINE_NAME[e.endOfLine].toLowerCase()) + ' ends here.</p><div class="wsb-btns">' + _btn('Add its line', 'rowline', { v: e.endOfLine }) + '</div>' : ''), pass.length ? pass.map(function (l) { return l.name || _lib().util.LINE_NAME[l.kind]; }).join(' \u00b7 ') : 'none ends here');
     }
     function _jointsHtml(a, I) {
         var F = a.fmt, o = I.f.obj, t = P0.joints[o.id] || '';
         if (!_isPipe(a, o.kind)) return '';
-        return _more('joints', 'Measured joints', (o.lens_ft ? '<p class="wsb-r-n">' + esc(_pl(F, o.lens_ft.length, 'measured joint', 'measured joints') + ', ' + F.len(o.len_ft) + ' in all. A measured run gives and takes no length.') + '</p><div class="wsb-btns">' + _btn('Forget the measurements', 'rowjclear') + '</div>' : '<p class="wsb-r-n">Paste the length of each joint, from the top: one per line, or all on one line separated by spaces. The run takes their sum as its length.</p>') +
-            '<label class="wsb-f"><span class="wsb-f-l">Joint lengths' + _unit(a, 'length') + '</span><textarea class="wsb-in" rows="4" data-k="joints" data-no-decimal-comma spellcheck="false" aria-label="Measured joint lengths' + _unit(a, 'length') + '">' + esc(t) + '</textarea><span class="wsb-f-n"></span></label><div class="wsb-btns">' + _btn(JOINTS_BTN, 'rowjoints') + '</div>', o.lens_ft ? F.fmt(o.lens_ft.length, 0, 0) : '');
+        return _more('joints', 'Joints', (o.lens_ft ? '<p class="wsb-r-n">' + esc(_pl(F, o.lens_ft.length, 'measured joint', 'measured joints') + ', ' + F.len(o.len_ft) + ' in all. A measured run gives and takes no length.') + '</p><div class="wsb-btns">' + _btn('Forget the measurements', 'rowjclear') + '</div>' : '<p class="wsb-r-n">Paste the length of each joint, from the top: one per line, or all on one line separated by spaces. The run takes their sum as its length.</p>') +
+            '<label class="wsb-f"><span class="wsb-f-l">Joint lengths' + _unit(a, 'length') + '</span><textarea class="wsb-in" rows="4" data-k="joints" data-no-decimal-comma spellcheck="false" aria-label="Measured joint lengths' + _unit(a, 'length') + '">' + esc(t) + '</textarea><span class="wsb-f-n"></span></label><div class="wsb-btns">' + _btn(JOINTS_BTN, 'rowjoints') + '</div>', o.lens_ft ? _pl(F, o.lens_ft.length, 'measured length', 'measured lengths') : 'paste the measured lengths');
     }
 
     function _rowHtml(a, I) {
-        return _sec('head', _headHtml(a, I)) + _sec('acts', _actsHtml(a, I.ids, I.s)) + _sec('main', _mainHtml(a, I)) + _sec('size', _sizeHtml(a, I)) + _sec('fit', _fitHtml(a, I) + _loadsHtml(I)) + _sec('move', _moveHtml(a, I)) +
-            _sec('make', _makeHtml(a, I)) + _sec('label', _labelHtml(a, I)) + _sec('lines', _linesHtml(a, I)) + _sec('joints', _jointsHtml(a, I));
+        return _sec('head', _headHtml(a, I)) + _sec('main', _mainHtml(a, I)) + _sec('size', _sizeHtml(a, I)) + _sec('fit', _fitHtml(a, I) + _loadsHtml(I)) + _sec('name', _cell('Name', 'name', I.f.obj.name, { note: false })) +
+            _sec('make', _makeHtml(a, I)) + _sec('label', _labelHtml(a, I)) + _sec('lines', _linesHtml(a, I)) + _sec('joints', _jointsHtml(a, I)) + _sec('hint', _isPipe(a, I.f.obj.kind) ? '<p class="wsb-r-n">' + esc(PIPE_TOP) + '</p>' : '');
     }
     function _manyHtml(a, I) {
         var F = a.fmt, rows = I.s.rows.filter(function (r) { return I.ids.indexOf(r.id) !== -1; }), len = rows.reduce(function (x, r) { return x + r.len_ft; }, 0), tags = _tags(I.s, I.ids), i0 = I.s.rows.indexOf(rows[0]), i1 = I.s.rows.indexOf(rows[rows.length - 1]);
         var bs = rows.map(function (r) { return r.barrier || ''; }), one = bs.every(function (b) { return b === bs[0]; });
-        return _sec('head', '<div class="wsb-rowh">' + esc(_pl(F, rows.length, 'row', 'rows') + ' selected on ' + I.s.name) + '</div><div class="wsb-rowd">' + esc(F.len(len)) + ' in all, between ' + esc(F.depth(I.d[i0].top)) + ' and ' + esc(F.depth(I.d[i1].bot)) + '</div>') + _sec('acts', _actsHtml(a, I.ids, I.s)) +
+        return _sec('head', '<div class="wsb-r-top"><div class="wsb-rowh">' + esc(_pl(F, rows.length, 'row', 'rows') + ' selected on ' + I.s.name) + '</div><span class="wsb-r-nav">' + _dots(I.ids[I.ids.length - 1]) + '</span></div><div class="wsb-rowd">' + esc(F.len(len)) + ' in all, between ' + esc(F.depth(I.d[i0].top)) + ' and ' + esc(F.depth(I.d[i1].bot)) + '</div>') +
             _sec('main', _cell('Group name', 'grpname', tags.length === 1 ? tags[0] : '', { max: 40, ph: tags.length > 1 ? 'several groups' : 'no group', note: 'Enter a name to group these rows.' }) +
             _select('Barrier', 'barriers', (one ? [] : [['*', 'Different on these rows']]).concat([['', 'Not barrier elements'], ['P', 'Primary barrier'], ['S', 'Secondary barrier']]), one ? bs[0] : '*'));
     }
@@ -198452,7 +198478,7 @@ Object.assign(H,{onShow:fill,renderBook,print,printRun:run,printItems:items,book
         if (!_S() || !a.fmt || !a.lib) return '<p class="wsb-hint">The row panel is not loaded.</p>';
         var I = _info(a), key = !I ? 'none' : (I.f.type !== 'row' ? 'item:' + I.f.obj.id : (I.ids.length > 1 ? 'rows:' + I.ids.join(',') : 'row:' + I.f.obj.id));
         return '<div class="wsb-rowp" data-wsb-key="' + esc(key) + '"' + (key.indexOf('row:') === 0 ? ' data-row="' + esc(I.f.obj.id) + '"' : '') + '>' +
-            (!I ? '<p class="wsb-hint">Select a row in the drawing or in the tally to edit it here.</p>' + (P0.clip ? '<div class="wsb-btns">' + _btn('Paste at the end', 'rowpaste') + '</div>' : '') : (I.f.type !== 'row' ? _otherHtml(a, I) : (I.ids.length > 1 ? _manyHtml(a, I) : _rowHtml(a, I)))) + '</div>';
+            (!I ? '<p class="wsb-hint">Select a row in the drawing or in the tally to edit it here: depth, length, sizes, make-up, label, lines.</p>' + (P0.clip ? '<div class="wsb-btns">' + _btn('Paste at the end', 'rowpaste') + '</div>' : '') : (I.f.type !== 'row' ? _otherHtml(a, I) : (I.ids.length > 1 ? _manyHtml(a, I) : _rowHtml(a, I)))) + '</div>';
     }
 
     // ── painting: section by section, nodes kept when the shape is the same ─────────────────────────────────
@@ -198535,9 +198561,9 @@ Object.assign(H,{onShow:fill,renderBook,print,printRun:run,printItems:items,book
         a.flash(text, 'error');
         var blk = el.closest('[data-row]'), f = blk ? _S().find(a.M(), blk.getAttribute('data-row')) : null, what = (el.getAttribute('aria-label') || 'The value').replace(/ \([^()]*\)$/, '');
         P0.bad = P0.bad.filter(function (b) { return b.el !== el; });
-        // a depth to move to and a pasted list are requests, refused at their own button: only a field that holds a value is named later
-        if (P0.root && P0.root.contains(el) && !/^(moveto|joints)$/.test(el.getAttribute('data-k') || '')) P0.bad.push({ el: el, text: text, what: what + (f && f.obj.name && !/^ln_/.test(el.getAttribute('data-k') || '') ? ' of ' + f.obj.name : '') });
-        if (P0.press) P0.held = { el: el, text: text }; else { P0.fresh = /^(moveto|joints)$/.test(el.getAttribute('data-k') || '') ? null : el; _noteAt(el, text); }
+        // a pasted list is a request, refused at its own button: only a field that holds a value is named later
+        if (P0.root && P0.root.contains(el) && !/^joints$/.test(el.getAttribute('data-k') || '')) P0.bad.push({ el: el, text: text, what: what + (f && f.obj.name && !/^ln_/.test(el.getAttribute('data-k') || '') ? ' of ' + f.obj.name : '') });
+        if (P0.press) P0.held = { el: el, text: text }; else { P0.fresh = el.getAttribute('data-k') === 'joints' ? null : el; _noteAt(el, text); }
         return false;
     }
     function _endPress() { P0.press = false; var h = P0.held; P0.held = null; P0.fresh = h ? h.el : null; if (h) _noteAt(h.el, h.text); }
@@ -198576,7 +198602,8 @@ Object.assign(H,{onShow:fill,renderBook,print,printRun:run,printItems:items,book
     }
     function _commit(a, t) {
         var k = t.getAttribute('data-k'), S = _S(), F = a.fmt, blk = t.closest('[data-row]'), txt = String(t.value == null ? '' : t.value).trim(), m = /^(ln_[a-z]+):(.+)$/.exec(k || '');
-        if (!k || k === 'moveto' || k === 'joints') return;
+        if (!k || k === 'joints') return;
+        if (k === 'moveto') return _moveTo(a, t);
         if (m) return _commitLine(a, t, m[1], m[2], txt);
         if (k === 'grpname' || k === 'barriers') return _commitMany(a, t, k, txt);
         var I = blk ? _info(a, blk.getAttribute('data-row')) : null;
@@ -198688,11 +198715,14 @@ Object.assign(H,{onShow:fill,renderBook,print,printRun:run,printItems:items,book
     function _moveTo(a, el) {
         var F = a.fmt, blk = el.closest('[data-row]'), I = blk ? _info(a, blk.getAttribute('data-row')) : null, inp = blk ? blk.querySelector('[data-k="moveto"]') : null;
         if (!I || !inp) return;
-        var txt = String(inp.value == null ? '' : inp.value).trim(), q = txt === '' ? null : F.qty(txt, 'length');
+        var txt = String(inp.value == null ? '' : inp.value).trim(), q;
+        if (txt === (inp.getAttribute('value') || '')) { _clear(inp); return _calm(inp); }      // as it was painted: it stands there already
+        q = txt === '' ? null : F.qty(txt, 'length');
         if (!q || q.cat !== 'length' || !_fin(q.v) || q.v < 0 || q.v > MAX_FT) return _bad(a, inp, 'Give the depth as a number, with its unit if you like (' + (F.metric() ? 'm' : 'ft or m') + ').');
         _clear(inp); P0.sync = inp;
         var r = a.dropAt({ id: I.f.obj.id }, q.v);
-        if (r && r.ok === false) { P0.sync = null; _bad(a, inp, r.error.text); }
+        if (r && r.ok === false) { P0.sync = null; return _bad(a, inp, r.error.text); }
+        _calm(inp);
     }
     function _copyText(a, I, rows) {
         var F = a.fmt, u = F.lab('length', 'ft'), su = F.lab('lengthSmall', 'in');
@@ -198741,7 +198771,7 @@ Object.assign(H,{onShow:fill,renderBook,print,printRun:run,printItems:items,book
         // the name offered: the group name the user gave, never the automatic tag of the Group button (g41)
         else if (name === 'rowasm') { P0.ask = null; P0.nm = _tags(I.s, ids).filter(function (t) { return !/^g\d+$/.test(t); })[0] || ''; a.open('asmsave', ids.slice()); var ni = _doc() ? _doc().querySelector('#wsb_dlg [data-k="asmname"]') : null; if (ni) { try { ni.focus(); ni.select(); } catch (e3) { /* a convenience */ } } }
         else if (name === 'rowbarP' || name === 'rowbarS' || name === 'rowbar0') _barrier(a, I, name === 'rowbarP' ? 'P' : (name === 'rowbarS' ? 'S' : ''));
-        else if (name === 'rowtodepth') { var f = P0.root ? P0.root.querySelector('[data-k="moveto"]') : null; if (f) { try { f.scrollIntoView({ block: 'center' }); } catch (e2) { /* a convenience */ } f.focus(); } else a.flash('Select one tool: a run of pipe is not moved to a depth.', 'info'); }
+        else if (name === 'rowtodepth') { var f = P0.root ? P0.root.querySelector('[data-k="moveto"]') : null; if (f) { f.focus(); try { f.select(); } catch (e2) { /* a convenience */ } } else a.flash('Select one tool: a run of pipe is not moved to a depth.', 'info'); }
         else if (name === 'rowpipe') {
             var P = { kind: row.kind }; ['od_in', 'id_in', 'wt_ppf', 'jt_ft', 'grade', 'conn'].forEach(function (k) { P[k] = row[k] == null ? null : row[k]; });
             var up = S.op.updateString(M, sid, { pipe: P }, o); a.commit(up.ok ? { ok: true, M: up.M, sel: ids, notes: up.notes } : up, 'Set the pipe of ' + I.s.name);
@@ -198789,7 +198819,7 @@ Object.assign(H,{onShow:fill,renderBook,print,printRun:run,printItems:items,book
             if (P0.press) _endPress();
             P0.fresh = null;
             if (!k) return;
-            if (ev.key === 'Enter' && t.tagName === 'INPUT') { ev.preventDefault(); if (k === 'moveto') _moveTo(a, t); else _commit(a, t); }
+            if (ev.key === 'Enter' && t.tagName === 'INPUT') { ev.preventDefault(); _commit(a, t); }
             else if (ev.key === 'Escape' && t.tagName !== 'SELECT') {
                 ev.preventDefault(); ev.stopPropagation();
                 if (t.tagName === 'INPUT') t.value = t.getAttribute('value') || ''; else if (k === 'note') t.value = t.defaultValue;
@@ -198859,19 +198889,21 @@ Object.assign(H,{onShow:fill,renderBook,print,printRun:run,printItems:items,book
     }
 
     var CSS = [
-        '#wsb_root .wsb-rowp .wsb-f{margin-bottom:3px}#wsb_root .wsb-rowp .wsb-f:not(:has(.wsb-f-n)){margin-bottom:8px}#wsb_root .wsb-rowp .wsb-f-n:empty{min-height:.7em}#wsb_root .wsb-r-s:empty{display:none}#wsb_root .wsb-r-top{display:flex;justify-content:space-between;gap:6px;align-items:flex-start}#wsb_root .wsb-r-nav{display:flex;gap:3px;flex:0 0 auto}#wsb_root .wsb-r-nav .wsb-btn{padding:4px 8px}',
+        '#wsb_root .wsb-rowp .wsb-f{margin-bottom:7px}#wsb_root .wsb-rowp .wsb-f-n:empty{display:none}#wsb_root .wsb-r-s:empty{display:none}#wsb_root .wsb-r-top{display:flex;justify-content:space-between;gap:6px;align-items:flex-start}#wsb_root .wsb-r-nav{display:flex;gap:3px;flex:0 0 auto}#wsb_root .wsb-r-nav .wsb-btn{padding:4px 8px}',
         '#wsb_root .wsb-r-code{font-size:11px;font-weight:600;color:var(--text2);border:1px solid var(--border-light);border-radius:4px;padding:0 5px;white-space:nowrap}#wsb_root .wsb-r-code:empty{display:none}',
-        '#wsb_root .wsb-r-acts{margin:4px 0 10px;gap:4px}#wsb_root .wsb-r-acts .wsb-btn{padding:5px 8px;font-size:11.5px}#wsb_root .wsb-r-del{color:var(--red)}',
+        // top, length and bottom on one line, what is wrong with one of them under the line, over its full width
+        '#wsb_root .wsb-r-3{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:0 6px;margin:0 0 6px}#wsb_root .wsb-r-3>.wsb-f{display:contents}#wsb_root .wsb-r-3 .wsb-f-l{grid-row:1;margin-bottom:3px}#wsb_root .wsb-r-3 :is(.wsb-in,.wsb-r-o){grid-row:2}#wsb_root .wsb-r-3 .wsb-f-n{grid-column:1/-1}' +
+            '#wsb_root .wsb-r-3>.wsb-f:nth-child(1) :is(.wsb-f-l,.wsb-in,.wsb-r-o){grid-column:1}#wsb_root .wsb-r-3>.wsb-f:nth-child(2) :is(.wsb-f-l,.wsb-in){grid-column:2}#wsb_root .wsb-r-3>.wsb-f:nth-child(3) :is(.wsb-f-l,.wsb-r-o){grid-column:3}#wsb_root .wsb-r-o{font-size:13px;color:var(--text);padding:0 2px;align-self:center;font-variant-numeric:tabular-nums;overflow:hidden;text-overflow:ellipsis}#wsb_root .wsb-rowp .wsb-in{height:28px;padding:3px 8px;font-variant-numeric:tabular-nums}#wsb_root .wsb-rowp textarea.wsb-in{height:auto}#wsb_root .wsb-r-nom{margin:-3px 0 4px;min-height:1.4em}',
         '#wsb_root .wsb-r-2{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:0 8px;align-items:end}#wsb_root .wsb-r-2 .wsb-f{align-self:start}#wsb_root .wsb-r-all{margin:0 0 8px}#wsb_root .wsb-r-all .wsb-btn{font-size:11.5px;padding:4px 8px}',
         '#wsb_root .wsb-r-s[data-s="fit"]{border:1px solid var(--border);border-radius:8px;background:var(--bg1);padding:8px 9px;margin:0 0 10px}#wsb_root .wsb-r-s[data-s="fit"]:empty{display:none}',
         '#wsb_root .wsb-r-fh{display:flex;justify-content:space-between;gap:6px;font-size:12px;font-weight:600;color:var(--text)}#wsb_root .wsb-r-g{display:block;width:100%;height:auto;margin:5px 0 2px}',
         '#wsb_root .wsb-r-fk{display:flex;justify-content:space-between;gap:6px;font-size:11px;color:var(--text2);font-variant-numeric:tabular-nums}#wsb_root .wsb-r-dr{color:#f2a93b}',
         '#wsb_root .wsb-r-n{font-size:11.5px;line-height:1.4;color:var(--text2);margin:5px 0}#wsb_root .wsb-r-l{border:1px solid var(--border);border-radius:7px;padding:7px 8px;margin:0 0 7px;font-size:12px;color:var(--text)}#wsb_root .wsb-r-l .wsb-btns{margin:4px 0 0}',
-        '#wsb_root .wsb-r-d{border-top:1px solid var(--border);margin:0}#wsb_root .wsb-r-d>summary{cursor:pointer;font-size:12px;font-weight:700;color:var(--text);padding:8px 0;list-style-position:inside}#wsb_root .wsb-r-d>summary small{font-weight:400;color:var(--text2);margin-left:7px}#wsb_root .wsb-r-db{padding:2px 0 8px}',
+        '#wsb_root .wsb-r-d{border-top:1px solid var(--border);margin:0}#wsb_root .wsb-r-d>summary{cursor:pointer;font-size:12px;font-weight:700;color:var(--text);padding:7px 0;list-style-position:inside}#wsb_root .wsb-r-d>summary{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}#wsb_root .wsb-r-d>summary small{font-size:11.5px;font-weight:400;color:var(--text2);margin-left:8px}#wsb_root .wsb-r-db{padding:2px 0 8px}',
         '#wsb_root .wsb-rowp textarea.wsb-in{resize:vertical;min-height:44px}#wsb_root .wsb-rowp :is(summary,select,input,textarea):focus-visible{outline:2px solid var(--focus);outline-offset:1px}',
         '#wsb_root [data-wsb-ext="asmsave"] .wsb-moveto{align-items:flex-start;max-width:560px}#wsb_root [data-wsb-ext="asmsave"] .wsb-moveto .wsb-btn{margin-top:18px;padding-top:9px;padding-bottom:9px}#wsb_root .wsb-r-sep{border-top:1px solid var(--border);border-radius:0 0 6px 6px;margin-top:3px}#wsb_root .wsb-item[aria-disabled="true"]{opacity:.45;cursor:default}',
         '@media (pointer:coarse){#wsb_root .wsb-rowp .wsb-btn{min-height:40px}#wsb_root .wsb-r-nav .wsb-btn{min-width:44px}#wsb_root .wsb-r-d>summary{padding:12px 0}#wsb_root [data-wsb-ext="rowmenu"] .wsb-item{min-height:40px}}',
-        '#wsb_root [data-wsb-ext="rowmenu"] .wsb-ext-b{display:flex;flex-direction:column;max-height:70vh;overflow-y:auto}@media (max-width:760px){#wsb_root .wsb-rowp .wsb-in{font-size:16px}}'
+        '#wsb_root [data-wsb-ext="rowmenu"] .wsb-ext-b{display:flex;flex-direction:column;max-height:70vh;overflow-y:auto}@media (pointer:coarse){#wsb_root .wsb-rowp .wsb-in{height:36px}#wsb_root .wsb-r-3 .wsb-in{padding:3px 5px}#wsb_root .wsb-r-o{font-size:15px}}'
     ].join('\n');
     function _css() {
         var d = _doc();
@@ -199005,8 +199037,8 @@ Object.assign(H,{onShow:fill,renderBook,print,printRun:run,printItems:items,book
     function _bytes(blob) { return (typeof blob.arrayBuffer === 'function') ? blob.arrayBuffer().then(function (b) { return new Uint8Array(b); }) : new Promise(function (ok, no) { var r = new G.FileReader(); r.onload = function () { ok(new Uint8Array(r.result)); }; r.onerror = function () { no(new Error('The picture could not be read.')); }; r.readAsArrayBuffer(blob); }); }
     // one after the other: a phone holds one large canvas at a time
     function _each(list, fn) { var out = []; return list.reduce(function (p, x, i) { return p.then(function () { return fn(x, i); }).then(function (v) { out.push(v); }); }, Promise.resolve()).then(function () { return out; }); }
-    // a message of an export: in the page's message line, and beside the button pressed, which may be far below that line
-    function _say(api, at, text, kind) { V.note = at == null ? null : { at: String(at), text: text, kind: kind }; _notes(); api.flash(text, kind); }
+    // a message of an export: in the status line of the page; while it runs, or when it fails, beside the button pressed too
+    function _say(api, at, text, kind) { V.note = at == null || kind === 'ok' ? null : { at: String(at), text: text, kind: kind }; _notes(); api.flash(text, kind); }
     function _notes() {
         var root = X.sheet._root, N = V.note;
         if (!root || !root.querySelectorAll) return;
@@ -199133,13 +199165,13 @@ Object.assign(H,{onShow:fill,renderBook,print,printRun:run,printItems:items,book
 
     // ── the view ────────────────────────────────────────────────────────────────────────────────────────────
     // the settings at the left, the sheet at the right; one column where the page is narrow
-    var CSS = '#wsb_root .wsh-all{display:grid;grid-template-columns:300px minmax(0,1fr);gap:10px;align-items:start}#wsb_root .wsb-ed:is([data-form="m"],[data-form="s"]) .wsh-all{grid-template-columns:minmax(0,1fr)}#wsb_root .wsh-l{min-width:0}#wsb_root .wsh-pages{min-width:0}#wsb_root .wsh-bar{display:flex;flex-wrap:wrap;gap:8px 12px;align-items:flex-end;margin-bottom:10px}#wsb_root .wsh-f{display:flex;flex-direction:column;gap:3px;font-size:11px;font-weight:600;color:var(--text2)}' +
+    var CSS = '#wsb_root .wsh-all{display:grid;grid-template-columns:300px minmax(0,1fr);gap:10px;align-items:start}#wsb_root .wsb-ed[data-form="m"] .wsh-all{grid-template-columns:minmax(0,270px) minmax(0,1fr)}#wsb_root .wsb-ed[data-form="s"] .wsh-all{grid-template-columns:minmax(0,1fr)}#wsb_root .wsh-l{min-width:0;max-height:var(--wsb-h,none);overflow-y:auto;overscroll-behavior:contain}#wsb_root .wsb-ed[data-form="s"] .wsh-l{max-height:none;overflow:visible}#wsb_root .wsb-ed:not([data-form="s"]) .wsh-hist table,#wsb_root .wsb-ed:not([data-form="s"]) .wsh-hist tbody{display:block}#wsb_root .wsb-ed:not([data-form="s"]) .wsh-hist thead{display:none}#wsb_root .wsb-ed:not([data-form="s"]) .wsh-hist tr{display:grid;grid-template-columns:auto auto minmax(0,1fr) auto;gap:1px 10px;align-items:center;padding:4px 0;border-bottom:1px solid var(--border)}#wsb_root .wsb-ed:not([data-form="s"]) .wsh-hist td{padding:0;border:0;font-size:12px;white-space:normal;overflow-wrap:anywhere}#wsb_root .wsb-ed:not([data-form="s"]) .wsh-hist td:nth-child(1){font-weight:700}#wsb_root .wsb-ed:not([data-form="s"]) .wsh-hist td:nth-child(4){grid-area:2/1/3/4;color:var(--text2)}#wsb_root .wsb-ed:not([data-form="s"]) .wsh-hist td:nth-child(5){grid-area:2/4;color:var(--text2);text-align:right}#wsb_root .wsb-ed:not([data-form="s"]) .wsh-hist td:nth-child(6){grid-area:1/4;text-align:right}#wsb_root .wsb-ed:not([data-form="s"]) .wsh-hist td .wsb-btn{padding:3px 8px}#wsb_root .wsb-ed:not([data-form="s"]) .wsh-1>.wsb-cap{float:left;margin:0;line-height:28px;max-width:calc(100% - 150px);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}#wsb_root .wsb-ed:not([data-form="s"]) .wsh-1 .wsh-ph{justify-content:flex-end;margin-top:0;min-height:28px}#wsb_root .wsb-ed:not([data-form="s"]) .wsh-1 .wsh-ph>span:first-child{display:none}#wsb_root .wsh-pages{min-width:0}#wsb_root .wsh-bar{display:flex;flex-wrap:wrap;gap:8px 12px;align-items:flex-end;margin-bottom:10px}#wsb_root .wsh-f{display:flex;flex-direction:column;gap:3px;font-size:11px;font-weight:600;color:var(--text2)}' +
         '#wsb_root .wsh-f select{min-width:104px;width:auto}#wsb_root .wsh-x{display:flex;flex-wrap:wrap;gap:4px 14px;margin:0 0 10px;padding:0;border:0;font-size:12.5px;color:var(--text)}#wsb_root .wsh-x label{display:inline-flex;gap:6px;align-items:center;min-height:28px;cursor:pointer}' +
         '#wsb_root .wsh-x legend{float:left;font-size:11px;font-weight:600;color:var(--text2);margin-right:10px;padding:7px 0}#wsb_root .wsh-x input{width:16px;height:16px;margin:0;flex:none}' +
         '#wsb_root .wsh-d{background:var(--bg2);border:1px solid var(--border);border-radius:10px;padding:0 12px;margin-bottom:10px}#wsb_root .wsh-d>summary{padding:10px 0;font-size:12.5px;font-weight:700;cursor:pointer;color:var(--text)}#wsb_root .wsh-d>div{padding-bottom:12px}' +
         '#wsb_root .wsh-g{display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:4px 12px}#wsb_root .wsh-d textarea{min-height:74px;resize:vertical}#wsb_root .wsh-c{margin:6px 0 10px;padding-left:18px;font-size:12px;color:var(--text2)}' +
         '#wsb_root .wsh-ph{display:flex;align-items:center;justify-content:space-between;gap:8px;margin:4px 0 6px;font-size:12px;font-weight:600;color:var(--text2)}#wsb_root .wsh-p{overflow:auto;-webkit-overflow-scrolling:touch;overscroll-behavior-x:contain;border:1px solid var(--border);border-radius:6px;background:#8b949e}' +
-        '#wsb_root .wsh-ph>span:first-child{flex:none}#wsb_root .wsh-say{font-size:12px;font-weight:500;min-width:0;overflow-wrap:anywhere}#wsb_root .wsh-ph .wsh-say{flex:1;text-align:right}#wsb_root .wsh-say:empty{display:none}#wsb_root .wsh-ph .wsb-btn{flex:none}#wsb_root .wsh-p>svg{display:block;margin:0 auto;height:auto}#wsb_root .wsh-fit .wsh-p>svg{width:100%;max-width:1180px}#wsb_root .wsh-full .wsh-p{max-height:78vh;max-height:calc(var(--wsb-h,78vh) - 76px)}#wsb_root .wsh-page .wsh-p{display:flex;justify-content:center}#wsb_root .wsh-page .wsh-p>svg{width:auto;max-width:100%;height:calc(var(--wsb-h,78vh) - 78px)}' +
+        '#wsb_root .wsh-ph>span:first-child{flex:none}#wsb_root .wsh-say{font-size:12px;font-weight:500;min-width:0;overflow-wrap:anywhere}#wsb_root .wsh-ph .wsh-say{flex:1;text-align:right}#wsb_root .wsh-say:empty{display:none}#wsb_root .wsh-ph .wsb-btn{flex:none}#wsb_root .wsh-p>svg{display:block;margin:0 auto;height:auto}#wsb_root .wsh-fit .wsh-p>svg{width:100%;max-width:1180px}#wsb_root .wsh-full .wsh-p{max-height:78vh;max-height:calc(var(--wsb-h,78vh) - 42px)}#wsb_root .wsh-page .wsh-p{display:flex;justify-content:center}#wsb_root .wsh-page .wsh-p>svg{width:auto;max-width:100%;height:calc(var(--wsb-h,78vh) - 44px)}@media (pointer:coarse){#wsb_root .wsb-ed:not([data-form="s"]) .wsh-l .wsh-set .wsh-f{flex-basis:122px}#wsb_root .wsh-page .wsh-p>svg{height:calc(var(--wsb-h,78vh) - 56px)}}#wsb_root .wsh-l .wsh-bar{gap:7px 8px;margin-bottom:8px}#wsb_root .wsb-ed:not([data-form="s"]) .wsh-l .wsh-set .wsh-f{flex:1 1 76px;min-width:0}#wsb_root .wsb-ed:not([data-form="s"]) .wsh-l .wsh-set .wsh-f:last-of-type{flex-grow:1.25}#wsb_root .wsb-ed:not([data-form="s"]) .wsh-l .wsh-set select{min-width:0;width:100%;font-size:12.5px;padding:5px 6px}#wsb_root .wsh-l .wsh-g{grid-template-columns:repeat(2,minmax(0,1fr));gap:2px 10px}#wsb_root .wsh-l .wsh-d{margin-bottom:8px}#wsb_root .wsh-l .wsh-d>summary{padding:8px 0}#wsb_root .wsh-l .wsh-d>div{padding-bottom:9px}#wsb_root .wsh-l .wsb-in{padding:5px 8px}#wsb_root .wsh-l .wsh-x{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:0 10px}#wsb_root .wsh-l .wsh-x legend{float:none;padding:0 0 2px}#wsb_root .wsh-l .wsh-x label{font-size:12px;min-height:25px}' +
         '@media (max-width:760px){#wsb_root .wsh-bar .wsb-btn,#wsb_root .wsh-ph .wsb-btn,#wsb_root .wsh-rev .wsb-btn{min-height:38px}#wsb_root .wsh-f select,#wsb_root .wsh-d .wsb-in{font-size:16px}#wsb_root .wsh-x label{min-height:36px}#wsb_root .wsh-x legend{float:none;padding:0}}';
     function _css() { var d = document; if (!d || typeof d.createElement !== 'function' || d.getElementById('wsb_css_sheet')) return; var s = d.createElement('style'); s.id = 'wsb_css_sheet'; s.textContent = CSS; (d.head || d.documentElement || d.body).appendChild(s); }
 
@@ -199212,9 +199244,9 @@ Object.assign(H,{onShow:fill,renderBook,print,printRun:run,printItems:items,book
         _put(root, '.wsh-cmpl', V.cmp ? _cmpList(api, R) : '');
         if (box.__wshR !== R || box.__wshZ !== V.zoom) {
             box.__wshR = R; box.__wshZ = V.zoom; box.__wsh = null;
-            box.className = 'wsh-pages wsh-' + V.zoom;
+            box.className = 'wsh-pages wsh-' + V.zoom + (V.cmp ? '' : ' wsh-1');
             var back = V.cmp ? '<div class="wsb-btns">' + ui.btn('Back to the drawing sheets', 'sh-cmpback') + '</div>' : '';
-            box.innerHTML = R.ok ? '<div class="wsb-cap" role="status">' + ui.esc(F.fmt(R.N, 0, 0) + (R.N === 1 ? ' sheet' : ' sheets') + ', ' + R.paper.key + (R.paper.land ? ' landscape' : ' portrait') + '. ' + (V.cmp ? 'This is the comparison: Save the sheet as PDF, and ' + (G.isIOSApp === true ? '' : 'Print and ') + 'PNG in the menu beside PDF, save it.' : 'Edit the well in the other views; the sheets follow.')) + '</div>' + back +
+            box.innerHTML = R.ok ? '<div class="wsb-cap" role="status"' + (V.cmp ? '' : ' title="Edit the well in the other views; the sheets follow."') + '>' + ui.esc(F.fmt(R.N, 0, 0) + (R.N === 1 ? ' sheet' : ' sheets') + ', ' + R.paper.key + (R.paper.land ? ' landscape' : ' portrait') + '. ' + (V.cmp ? 'This is the comparison: Save the sheet as PDF, and ' + (G.isIOSApp === true ? '' : 'Print and ') + 'PNG in the menu beside PDF, save it.' : 'Edit the well in the other views; the sheets follow.')) + '</div>' + back +
                 R.sheets.map(function (s) { return '<div class="wsh-pg" data-n="' + s.n + '"><div class="wsh-ph"><span>Sheet ' + s.n + ' of ' + R.N + '</span><span class="wsh-say" data-at="' + s.n + '"></span>' + ui.btn('PNG of this sheet', 'sh-png1', { v: s.n }) + '</div><div class="wsh-p" tabindex="0" role="group" aria-label="Sheet ' + s.n + '">' + s.svg + '</div></div>'; }).join('')
                 : '<div class="wsb-pv-error">' + ui.esc(R.text) + '</div>' + back;
         }
@@ -199487,9 +199519,9 @@ Object.assign(H,{onShow:fill,renderBook,print,printRun:run,printItems:items,book
             _f('Grade', _in(F, 'pipe||grade|text', x.pipe.grade, { ro: ro, aria: 'Pipe grade of the assembly', max: 24, caps: 'characters' })) + '</div>';
         if (!ro) {
             h += '<div class="wsa-cmd"><label class="wsa-l" for="wsb_sh_cmd">Type the items from the top down</label><div class="wsb-cmdin"><input type="text" id="wsb_sh_cmd" class="wsb-in" data-no-decimal-comma autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false" enterkeyhint="go" maxlength="2000" aria-describedby="wsb_sh_pv" placeholder="' +
-                (F.metric() ? 'pup joint 3 m; landing nipple; 2 pup joint 1.5 m' : 'pup joint 10 ft; landing nipple; 2 pup joint 4 ft').replace(/(\d)\.(\d)/g, F.dc() ? '$1,$2' : '$1.$2') + '" value="' + esc(ST.text) + '">' + _btn('Apply', 'sh-cmd', { pri: true, title: 'Shows a preview first; press it again to make the change' }) + '</div>' +
-                '<div id="wsb_sh_pv" class="wsa-pv" role="status" aria-live="polite">' + (ST.pv ? '<div class="wsb-pv"><div class="wsb-pv-h">' + (ST.pend ? 'Preview \u2014 press Enter again, or Apply:' : 'Nothing was changed:') + '</div><ul class="wsb-pv-l">' + ST.pv.map(function (l) { return '<li class="wsb-pv-' + l.kind + '">' + esc(l.text) + '</li>'; }).join('') + '</ul></div>' : '') + '</div>' +
-                '<div class="wsa-pick"><select class="wsb-in" data-at="pick|||" aria-label="Pick an item from the library to add">' + _pickOpts(a.lib) + '</select></div></div>';
+                (F.metric() ? 'pup joint 3 m; landing nipple; 2 pup joint 1.5 m' : 'pup joint 10 ft; landing nipple; 2 pup joint 4 ft').replace(/(\d)\.(\d)/g, F.dc() ? '$1,$2' : '$1.$2') + '" value="' + esc(ST.text) + '">' + _btn('Apply', 'sh-cmd', { title: 'Shows a preview first; press it again to make the change' }) +
+                '<select class="wsb-in wsa-pick" data-at="pick|||" aria-label="Pick an item from the library to add">' + _pickOpts(a.lib) + '</select></div>' +
+                '<div id="wsb_sh_pv" class="wsa-pv" role="status" aria-live="polite">' + (ST.pv ? '<div class="wsb-pv"><div class="wsb-pv-h">' + (ST.pend ? 'Preview \u2014 press Enter again, or Apply:' : 'Nothing was changed:') + '</div><ul class="wsb-pv-l">' + ST.pv.map(function (l) { return '<li class="wsb-pv-' + l.kind + '">' + esc(l.text) + '</li>'; }).join('') + '</ul></div>' : '') + '</div></div>';
         }
         if (!x.rows.length) return h + '<p class="wsb-hint">No items yet. The first item is the top of the assembly.</p>';
         var dr = N.drawing(x, { height: Math.min(640, Math.max(240, x.rows.length * 46)), theme: 'paper', uid: 'wsau' });
@@ -199613,7 +199645,7 @@ Object.assign(H,{onShow:fill,renderBook,print,printRun:run,printItems:items,book
         }).reverse()) + '<p class="wsb-hint">The fingerprint shows whether the kept content was changed after the release. It is not a signature.</p>';
         return h;
     }
-    function _qr(x, i) { var Q = G.WTS_qr, m = _feature('qr') && Q ? Q.encode(_N().qrText(x, i), { ec: 'M' }) : null; return m ? '<div class="wsa-qr">' + Q.svg(m, 74, { title: _N().qrText(x, i) }) + '</div>' : ''; }
+    function _qr(x, i) { var Q = G.WTS_qr, m = _feature('qr') && Q ? Q.encode(_N().qrText(x, i), { ec: 'M' }) : null; return m ? '<div class="wsa-qr">' + Q.svg(m, 44, { title: _N().qrText(x, i) }) + '</div>' : ''; }
     function _recHtml(a, cur) {
         var N = _N(), old = ST.rel !== null ? N.released(cur, ST.rel) : null, x = old || cur, ro = !!old || cur.state === 'released', T = N.steps(cur, { dup: N.serials(a.M(), cur.id) }), wrong = N.altered(a.M(), cur.id), done = {}, left = {};
         T.forEach(function (s) { done[s.key] = s.done; left[s.key] = s.open.length; });
@@ -199909,18 +199941,18 @@ Object.assign(H,{onShow:fill,renderBook,print,printRun:run,printItems:items,book
 
     // ── the module ─────────────────────────────────────────────────────────────────────────────────────────
     var CSS = [
-        '#wsb_root .wsa{background:var(--bg2);border:1px solid var(--border);border-radius:10px;padding:14px 16px;font-size:13px;color:var(--text)}',
+        '#wsb_root .wsa{background:var(--bg2);border:1px solid var(--border);border-radius:10px;padding:9px 12px;font-size:13px;color:var(--text);max-height:var(--wsb-h,none);overflow:auto;overscroll-behavior:contain;box-sizing:border-box}#wsb_root .wsb-ed[data-form="s"] .wsa{max-height:none}',
         '#wsb_root .wsa .wsb-in{padding:6px 8px;font-size:12.5px}#wsb_root .wsa select.wsb-in{padding-right:4px}#wsb_root .wsa .wsa-num{text-align:right;font-variant-numeric:tabular-nums}#wsb_root .wsa textarea.wsb-in{resize:vertical;min-height:70px;font-family:inherit}',
-        '#wsb_root .wsa-top{display:flex;flex-wrap:wrap;gap:10px 16px;justify-content:space-between;align-items:flex-start;margin-bottom:12px}#wsb_root .wsa-h{font-size:17px;margin:0 0 2px;color:var(--text)}#wsb_root .wsa-nm{font-weight:500}#wsb_root .wsa-id{display:flex;gap:12px;align-items:flex-start;min-width:0}#wsb_root .wsa-id .wsa-h{margin:8px 6px 4px 0;overflow-wrap:anywhere}',
+        '#wsb_root .wsa-top{display:flex;flex-wrap:wrap;gap:10px 16px;justify-content:space-between;align-items:center;margin-bottom:8px}#wsb_root .wsa-h{font-size:15px;margin:0 0 2px;color:var(--text)}#wsb_root .wsa-nm{font-weight:500}#wsb_root .wsa-id{display:flex;gap:12px;align-items:center;min-width:0}#wsb_root .wsa-id>div:last-child{display:flex;flex-wrap:wrap;align-items:center;gap:4px 10px;min-width:0}#wsb_root .wsa-id .wsa-h{margin:0;overflow-wrap:anywhere}',
         '#wsb_root .wsa-qr{flex:0 0 auto;line-height:0;border-radius:6px;overflow:hidden}#wsb_root .wsa-acts{display:flex;flex-wrap:wrap;gap:6px;align-items:center}#wsb_root .wsa-kept{width:auto;max-width:220px}#wsb_root .wsa-danger{border-color:var(--red);color:var(--red)}',
         '#wsb_root .wsa-b{display:inline-block;font-size:11.5px;font-weight:700;border:1px solid var(--border-light);border-radius:10px;padding:2px 9px;color:var(--text2);white-space:nowrap}#wsb_root .wsa-b-r{border-color:var(--green);color:var(--green)}',
-        '#wsb_root .wsa-tabs{display:flex;gap:2px;overflow-x:auto;border-bottom:1px solid var(--border);margin-bottom:12px;-webkit-overflow-scrolling:touch;overscroll-behavior-x:contain}#wsb_root .wsa-tabs .wsb-tab{flex:0 0 auto;border-radius:6px 6px 0 0;padding:8px 12px;white-space:nowrap}',
+        '#wsb_root .wsa-tabs{display:flex;gap:2px;overflow-x:auto;border-bottom:1px solid var(--border);margin-bottom:8px;-webkit-overflow-scrolling:touch;overscroll-behavior-x:contain}#wsb_root .wsa-tabs .wsb-tab{flex:0 0 auto;border-radius:6px 6px 0 0;padding:6px 11px;white-space:nowrap}',
         '#wsb_root .wsa-dot{display:inline-block;min-width:16px;text-align:center;font-size:10.5px;line-height:16px;margin-left:6px;border-radius:8px;border:1px solid currentColor;padding:0 3px}#wsb_root .wsb-tab:not([aria-selected="true"]) .wsa-dot.wsa-ok{color:var(--green)}',
-        '#wsb_root .wsa-fs{display:grid;grid-template-columns:repeat(auto-fill,minmax(170px,1fr));gap:8px 12px;margin-bottom:12px}#wsb_root .wsa-f{display:block;min-width:0}#wsb_root .wsa-l{display:block;font-size:11px;font-weight:600;color:var(--text2);margin-bottom:3px}#wsb_root .wsa-e{display:block;font-size:11px;line-height:1.3;color:var(--yellow)}#wsb_root .wsa-e:empty{display:none}#wsb_root .wsa-e.wsa-bad{color:var(--red)}',
+        '#wsb_root .wsa-fs{display:grid;grid-template-columns:repeat(auto-fill,minmax(170px,1fr));gap:6px 12px;margin-bottom:8px}#wsb_root .wsa-f{display:block;min-width:0}#wsb_root .wsa-l{display:block;font-size:11px;font-weight:600;color:var(--text2);margin-bottom:3px}#wsb_root .wsa-e{display:block;font-size:11px;line-height:1.3;color:var(--yellow)}#wsb_root .wsa-e:empty{display:none}#wsb_root .wsa-e.wsa-bad{color:var(--red)}',
         '#wsb_root .wsa-ro{display:block;padding:7px 0;font-variant-numeric:tabular-nums;overflow-wrap:anywhere}#wsb_root .wsa-sub{display:block;font-size:11px;color:var(--text3)}#wsb_root .wsa-h4{font-size:13px;margin:14px 0 8px;color:var(--text)}#wsb_root .wsa-sech{display:flex;flex-wrap:wrap;gap:6px 12px;align-items:center;justify-content:space-between;margin-top:6px}#wsb_root .wsa-sech .wsa-h4{margin:8px 0}',
-        '#wsb_root .wsa-cmd{background:var(--bg1);border:1px solid var(--border);border-radius:8px;padding:10px 12px;margin-bottom:12px}#wsb_root .wsa-pick{margin-top:8px;max-width:320px}#wsb_root .wsa-two{display:flex;gap:16px;align-items:flex-start}#wsb_root .wsa-body{flex:1 1 auto;min-width:0}#wsb_root .wsa-fig{flex:0 0 auto;margin:0;background:#fff;border-radius:8px;padding:8px 6px;line-height:0}',
+        '#wsb_root .wsa-cmd{background:var(--bg1);border:1px solid var(--border);border-radius:8px;padding:7px 10px;margin-bottom:8px}#wsb_root .wsa-cmd .wsb-cmdin .wsa-pick{flex:0 1 190px}#wsb_root .wsb-ed[data-form="s"] .wsa-cmd .wsb-cmdin{flex-wrap:wrap}#wsb_root .wsb-ed[data-form="s"] .wsa-cmd .wsb-cmdin .wsa-pick{flex:1 1 100%}#wsb_root .wsa-two{display:flex;gap:16px;align-items:flex-start}#wsb_root .wsa-body{flex:1 1 auto;min-width:0}#wsb_root .wsa-fig{flex:0 0 auto;margin:0;background:#fff;border-radius:8px;padding:8px 6px;line-height:0}',
         // the grids: --wsa-t = the columns on a wide page
-        '#wsb_root :is(.wsa-recs,.wsa-conns,.wsa-tests,.wsa-funcs,.wsa-rels) .wsa-r>.wsa-acts{justify-content:flex-end;flex-wrap:nowrap}#wsb_root .wsa-gh,#wsb_root .wsa-r{display:grid;grid-template-columns:var(--wsa-t);gap:0 8px;align-items:start}#wsb_root .wsa-gh{font-size:11px;font-weight:700;color:var(--text2);border-bottom:1px solid var(--border-light);padding:0 0 5px;align-items:end}#wsb_root .wsa-r{padding:5px 0;border-bottom:1px solid var(--border);align-items:center}#wsb_root .wsa-r .wsa-l{display:none}#wsb_root .wsa-c{min-width:0;overflow-wrap:anywhere}#wsb_root .wsa-on{background:rgba(88,166,255,.09)}',
+        '#wsb_root :is(.wsa-recs,.wsa-conns,.wsa-tests,.wsa-funcs,.wsa-rels) .wsa-r>.wsa-acts{justify-content:flex-end;flex-wrap:nowrap}#wsb_root .wsa-gh,#wsb_root .wsa-r{display:grid;grid-template-columns:var(--wsa-t);gap:0 8px;align-items:start}#wsb_root .wsa-gh{font-size:11px;font-weight:700;color:var(--text2);border-bottom:1px solid var(--border-light);padding:0 0 5px;align-items:end}#wsb_root .wsa-r{padding:3px 0;border-bottom:1px solid var(--border);align-items:center}#wsb_root .wsa-r .wsa-l{display:none}#wsb_root .wsa-c{min-width:0;overflow-wrap:anywhere}#wsb_root .wsa-on{background:rgba(88,166,255,.09)}',
         '#wsb_root .wsa-recs{--wsa-t:74px minmax(150px,2fr) minmax(110px,1fr) minmax(130px,1fr) 46px 84px minmax(140px,1.4fr) 128px}#wsb_root .wsa-items{--wsa-t:38px minmax(100px,1.5fr) minmax(54px,.7fr) minmax(84px,.8fr) minmax(72px,.8fr) minmax(72px,.8fr) 58px minmax(92px,1.2fr) minmax(84px,1.1fr) 70px}',
         '#wsb_root .wsa-old{display:flex;flex-wrap:wrap;gap:4px 8px;align-items:center;margin-top:4px}',
         '#wsb_root .wsa-conns{--wsa-t:44px minmax(140px,2fr) repeat(4,minmax(78px,1fr)) minmax(116px,1fr) 124px}#wsb_root .wsa-tests{--wsa-t:minmax(100px,1.3fr) minmax(88px,.8fr) minmax(78px,1fr) 62px minmax(78px,1fr) minmax(104px,1.1fr) 128px minmax(92px,.8fr) 68px}#wsb_root .wsa-funcs{--wsa-t:2fr 90px 2fr 68px}#wsb_root .wsa-mat{--wsa-t:38px 1.4fr 1fr 1fr 110px}#wsb_root .wsa-signs{--wsa-t:120px minmax(120px,1.6fr) 150px;max-width:620px}#wsb_root .wsa-rels{--wsa-t:44px minmax(120px,1.6fr) 90px minmax(150px,1.6fr) 80px 118px}',
@@ -200204,8 +200236,8 @@ Object.assign(H,{onShow:fill,renderBook,print,printRun:run,printItems:items,book
         '#wsb_root .wsb-p3 .wsb-bar{display:flex;flex-wrap:wrap;gap:6px 10px;align-items:center;margin:0 0 8px}#wsb_root .wsb-p3 .wsb-bar .wsb-sp{flex:1 1 auto}',
         '#wsb_root .wsb-p3 .wsb-h{font-size:14px;font-weight:700}#wsb_root .wsb-p3 .wsb-sub{font-size:12px;color:var(--text3)}',
         '#wsb_root .wsb-tick{display:inline-flex;align-items:center;gap:6px;font-size:12px;color:var(--text2);cursor:pointer;min-height:28px}#wsb_root .wsb-tick input{width:16px;height:16px;margin:0;accent-color:var(--accent)}',
-        '#wsb_root .wsb-lf{min-width:0}#wsb_root .wsb-lf .wsb-f-l{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}#wsb_root .wsb-f-err{color:var(--red)!important}',
-        '#wsb_root .wsb-fg{display:grid;grid-template-columns:repeat(auto-fill,minmax(128px,1fr));gap:8px 10px;align-items:start}#wsb_root .wsb-fg .wsb-w2{grid-column:span 2}',
+        '#wsb_root .wsb-lf{min-width:0}#wsb_root .wsb-lf .wsb-f-l{overflow-wrap:anywhere;line-height:1.2}#wsb_root .wsb-p3 .dtable:not(.wsb-grid) th{font-size:11px}#wsb_root .wsb-f-err{color:var(--red)!important}',
+        '#wsb_root .wsb-fg{display:grid;grid-template-columns:repeat(auto-fill,minmax(128px,1fr));gap:8px 10px;align-items:end}#wsb_root .wsb-fg .wsb-w2{grid-column:span 2}',
         // the grid
         // display and overflow: the phone rule of the page for .dtable makes a table its own scroll box, and then no cell stays in place
         '#wsb_root .wsb-grid{display:table;overflow:visible;border-collapse:separate;border-spacing:0;width:100%;min-width:760px}',
@@ -200221,6 +200253,13 @@ Object.assign(H,{onShow:fill,renderBook,print,printRun:run,printItems:items,book
         '#wsb_root .wsb-exp{font:inherit;font-size:11px;background:transparent;border:1px solid var(--border);border-radius:5px;color:var(--text2);padding:2px 6px;margin-left:6px;cursor:pointer;min-height:24px}',
         '#wsb_root .wsb-tiles{display:grid;grid-template-columns:repeat(auto-fit,minmax(118px,1fr));gap:6px;margin:10px 0 0}#wsb_root .wsb-tile{background:var(--bg3);border:1px solid var(--border);border-radius:7px;padding:6px 9px;min-width:0}',
         '#wsb_root .wsb-tile b{display:block;font-size:14px;font-variant-numeric:tabular-nums;margin-top:1px;overflow-wrap:anywhere}#wsb_root .wsb-tile span{font-size:11px;color:var(--text2)}',
+        // the view: a line with the string and its buttons, the table in a box of its own with a fixed heading row, the totals under it
+        '#wsb_root .wsb-tv1{display:flex;flex-direction:column;max-height:var(--wsb-h,none)}#wsb_root .wsb-tv1>*{flex:none}#wsb_root .wsb-tv1>.wsb-bar{margin:0 0 6px;min-height:30px}#wsb_root .wsb-tvh{display:flex;align-items:baseline;gap:10px;flex-wrap:wrap}#wsb_root .wsb-tact{display:inline-flex;gap:6px}#wsb_root .wsb-tv1 .wsb-bar .wsb-btn{padding:5px 10px}#wsb_root .wsb-tv1>.wsb-tbox{flex:0 1 auto;min-height:130px;overflow:auto;overscroll-behavior:contain;border:1px solid var(--border);border-radius:6px}',
+        '#wsb_root .wsb-tbox .wsb-grid th{position:sticky;top:0;z-index:3;height:18px;padding:5px 6px}#wsb_root .wsb-tbox .wsb-grid th.wsb-stick{z-index:4}#wsb_root .wsb-tbox .wsb-grid td{height:25px;padding:2px 6px}#wsb_root .wsb-tbox .wsb-grid td.wsb-ed1{padding:0 3px;height:29px}#wsb_root .wsb-tbox .wsb-grid .wsb-ci{min-height:25px;height:25px;padding:1px 6px}#wsb_root .wsb-tbox .wsb-lnk{padding:0 5px;height:24px;min-width:28px}#wsb_root .wsb-tbox td.wsb-ed1 .wsb-ci{min-width:76px}#wsb_root .wsb-tbox .wsb-exp{height:24px;padding:0 7px}#wsb_root .wsb-tbox .wsb-grip{height:22px;line-height:20px}#wsb_root .wsb-tbox tr:last-child td{border-bottom:0}',
+        '#wsb_root .wsb-tot{position:relative;display:flex;flex-wrap:wrap;align-items:center;gap:4px 14px;padding-top:7px;font-size:12px}#wsb_root .wsb-tot .wsb-tiles{display:flex;flex-wrap:wrap;gap:3px 14px;margin:0}#wsb_root .wsb-tot .wsb-tile{display:inline-flex;align-items:baseline;gap:5px;background:none;border:0;padding:0}#wsb_root .wsb-tot .wsb-tile span{font-size:12px}#wsb_root .wsb-tot .wsb-tile b{font-size:12.5px;margin:0}#wsb_root .wsb-tfl{display:flex;align-items:center;gap:6px;margin:0}#wsb_root .wsb-tfl .wsb-f-l{margin:0;font-size:12px;font-weight:400}#wsb_root .wsb-tfl .wsb-ci{width:70px;min-height:24px;height:24px;padding:1px 6px}#wsb_root .wsb-tfl .wsb-f-n:empty{display:none}',
+        '#wsb_root .wsb-tnt{margin-left:auto}#wsb_root .wsb-tnt>summary{color:var(--blue);padding:5px 0;font-size:12px}#wsb_root .wsb-tnt>ul{position:absolute;right:0;bottom:calc(100% + 2px);z-index:12;width:min(560px,100%);box-sizing:border-box;margin:0;padding:9px 14px 9px 28px;background:var(--bg2);border:1px solid var(--border-light);border-radius:8px;box-shadow:0 8px 24px rgba(0,0,0,.5);line-height:1.45;color:var(--text)}',
+        '#wsb_root .wsb-ed[data-form="s"] .wsb-tact{display:none}#wsb_root .wsb-ed[data-form="s"] .wsb-tot,#wsb_root .wsb-ed[data-form="s"] .wsb-tot .wsb-tiles{flex-wrap:nowrap}#wsb_root .wsb-ed[data-form="s"] .wsb-tot{overflow-x:auto;white-space:nowrap}#wsb_root .wsb-ed[data-form="s"] .wsb-tnt{position:static;margin:0}#wsb_root .wsb-ed[data-form="s"] .wsb-tnt[open]{white-space:normal;flex:0 0 300px}#wsb_root .wsb-ed[data-form="s"] .wsb-tnt>ul{position:static;width:auto;box-shadow:none}',
+        '@media (pointer:coarse){#wsb_root .wsb-tbox .wsb-grid .wsb-ci{min-height:36px;height:36px}#wsb_root .wsb-tbox .wsb-lnk,#wsb_root .wsb-tbox .wsb-exp{min-height:36px}#wsb_root .wsb-tfl .wsb-ci{height:36px}#wsb_root .wsb-tnt>summary{padding:10px 0}}',
         '#wsb_root .wsb-v{font-size:12.5px;margin:3px 0;line-height:1.4}#wsb_root .wsb-v-bad{color:var(--red)}#wsb_root .wsb-v-warn{color:var(--yellow)}#wsb_root .wsb-v-ok{color:var(--green)}#wsb_root .wsb-v-note{color:var(--text2)}',
         '#wsb_root .wsb-foot{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin-top:10px;padding-top:10px;border-top:1px solid var(--border)}',
         '@media (max-width:760px){#wsb_root .wsb-p3 .wsb-ci{min-height:40px}#wsb_root .wsb-p3 .wsb-btn{min-height:40px}#wsb_root .wsb-grid .wsb-tn{max-width:150px}#wsb_root .wsb-fg{grid-template-columns:repeat(2,minmax(0,1fr))}#wsb_root .wsb-grip{height:36px;line-height:36px;width:26px}#wsb_root .wsb-exp{min-height:36px;padding:2px 10px}}'
@@ -200372,7 +200411,7 @@ Object.assign(H,{onShow:fill,renderBook,print,printRun:run,printItems:items,book
         });
     }
     function _tile(label, value) { return '<div class="wsb-tile"><span>' + esc(label) + '</span><b>' + esc(value) + '</b></div>'; }
-    function _totals(a, F, M, s) {
+    function _totals(a, F, M, s, say) {      // one line under the table, always in sight; what is left out of them opens above it
         var S = _S(), c = a.ctx() || {}, t = S.totals(M, s.id, { tvdAt: c.tvdAt, incAt: c.incAt, path: c.path, fluid_ppg: T.fluid });
         var pr = S.protectors(Object.assign({}, M, { lines: (M.lines || []).filter(function (l) { return l.sid === s.id; }) })), h = '';
         if (!t) return '';
@@ -200381,15 +200420,14 @@ Object.assign(H,{onShow:fill,renderBook,print,printRun:run,printItems:items,book
         h += _tile('Rows', F.fmt(t.rows, 0, 0)) + _tile('Joints', F.fmt(t.joints, 0, 0)) + _tile('Pup joints', F.fmt(t.pups, 0, 0)) + _tile('Length', F.len(t.len_ft)) + _tile('Weight in air' + part, w(t.wtAir_lb));
         h += _tile('Buoyed weight' + (_fin(t.wtBuoy_lb) ? part : ''), _fin(t.wtBuoy_lb) ? w(t.wtBuoy_lb) : 'needs a fluid');
         if (pr.lines.length) h += _tile('Protectors to order', F.fmt(pr.total, 0, 0));
-        h = '<div class="wsb-tiles">' + h + '</div><div class="wsb-bar" style="margin-top:8px">' +
-            lab('Fluid in the well (' + F.lab('densityLiquid', 'ppg') + ')', cell('fluid', T.fluid === null ? '' : F.cellText(T.fluid, 'densityLiquid'), { num: true, aria: 'Density of the fluid in the well', err: FL.err.fluid, max: 24, ph: 'for the buoyed weight' })) + '</div>';
-        var say = [];
+        h = '<div class="wsb-tiles">' + h + '</div>' +
+            lab('Fluid (' + F.lab('densityLiquid', 'ppg') + ')', cell('fluid', T.fluid === null ? '' : F.cellText(T.fluid, 'densityLiquid'), { num: true, aria: 'Density of the fluid in the well', err: FL.err.fluid, max: 24, ph: 'blank' }), { cls: 'wsb-tfl' });
         if (t.noWeight) say.push(_plural(F, t.noWeight, 'row has', 'rows have') + ' no weight entered and ' + (t.noWeight === 1 ? 'is' : 'are') + ' left out of the weights.');
         if (lo.nom) say.push(_plural(F, lo.nom, 'length is', 'lengths are') + ' a placeholder, so the length of the string rests on ' + (lo.nom === 1 ? 'it' : 'them') + ' too.');
         if (lo.noJt) say.push(_plural(F, lo.noJt, 'run of pipe has', 'runs of pipe have') + ' no joint count and ' + (lo.noJt === 1 ? 'is' : 'are') + ' left out of the joints.');
         if (pr.lines.length) say.push('Protectors: ' + F.fmt(pr.cross, 0, 0) + ' at couplings, ' + F.fmt(pr.mid, 0, 0) + ' mid-joint, for the lines on this string.');
         say.push('Weights and counts are screening values. The fluid density is not stored with the schematic.');
-        return h + '<div class="wsb-cap">' + esc(say.join(' ')) + '</div>';
+        return '<div class="wsb-tot">' + h + '<details class="wsb-tnt"><summary>Notes ' + F.fmt(say.length, 0, 0) + '</summary><ul>' + say.map(function (x) { return '<li>' + esc(x) + '</li>'; }).join('') + '</ul></details></div>';
     }
     var ROWS_AT = '\u0001';         // where the rows go in the markup of the view
     function _tallyHtml(a) { T.rows = null; T.sid = a.sid(); var h = _tallyView(a); return T.rows ? h.replace(ROWS_AT, function () { return T.rows.join(''); }) : h; }
@@ -200402,14 +200440,14 @@ Object.assign(H,{onShow:fill,renderBook,print,printRun:run,printItems:items,book
         var rows = S.tally(M, sid, { joints: false }), codes = S.codes(M), cols = _cols(a), ctx = a.ctx() || {}, one = null, picked = s.rows.filter(function (r) { return sel.indexOf(r.id) !== -1; });
         if (picked.length === 1 && sel.length === 1 && !T.many) one = picked[0].id;
         var last = rows.length ? rows[rows.length - 1].bot : s.top_ft, host = s.in ? _str(M, s.in) : null;
-        h = '<div class="wsb-p3"><div class="wsb-bar"><div><div class="wsb-h">' + esc(s.name + (host ? ', inside ' + host.name : '')) + '</div><div class="wsb-sub">' + esc(_plural(F, rows.length, 'row', 'rows') + ', ' + F.depth(s.top_ft) + ' to ' + F.depth(last)) + '</div></div>';
+        h = '<div class="wsb-p3 wsb-tv1"><div class="wsb-bar"><div class="wsb-tvh"><div class="wsb-h">' + esc(s.name + (host ? ', inside ' + host.name : '')) + '</div><div class="wsb-sub">' + esc(_plural(F, rows.length, 'row', 'rows') + ', ' + F.depth(s.top_ft) + ' to ' + F.depth(last)) + '</div></div>';
         if (!rows.length) return h + '</div><p class="wsb-hint">This string has no rows yet. Paste a tally, or type what to add in the box above.</p></div>';
         var off = !picked.length;
-        h += '<span class="wsb-sp"></span>' + ui.btn('Move up', 'up', { disabled: off }) + ui.btn('Move down', 'down', { disabled: off }) + ui.btn('Duplicate', 'dup', { disabled: off }) + ui.btn('Delete', 'del', { disabled: off }) +
-            '<span class="wsb-sub">' + esc(off ? 'Pick a row to edit it.' : (picked.length === 1 ? '1 row picked' : _plural(F, picked.length, 'row', 'rows') + ' picked')) + '</span>' +
+        h += '<span class="wsb-sp"></span><span class="wsb-tact">' + ui.btn('Move up', 'up', { disabled: off }) + ui.btn('Move down', 'down', { disabled: off }) + ui.btn('Duplicate', 'dup', { disabled: off }) + ui.btn('Delete', 'del', { disabled: off }) +
+            '</span><span class="wsb-sub">' + esc(off ? 'Pick a row to edit it.' : (picked.length === 1 ? '1 row picked' : _plural(F, picked.length, 'row', 'rows') + ' picked')) + '</span>' +
             // what the row panel holds, and the menu of the row: the panel lies closed here, so the table has the whole width
             ui.btn('Details', 'side', { disabled: off, title: 'Grade, connection, serial number, label, lines and joints of the row' }) + ui.btn('\u22ef', 'rowmenu', { disabled: off, aria: 'Menu for the picked row', title: 'More for the picked row' }).replace('data-act', 'data-id="' + esc(picked.length ? picked[picked.length - 1].id : '') + '" data-act') + '</div>';
-        h += '<div class="wsb-tw" data-no-stack><table class="dtable wsb-tally wsb-grid"><thead><tr><th>' + (T.many ? 'Pick' : '#') + '</th><th>Code</th>' +
+        h += '<div class="wsb-tw wsb-tbox" data-no-stack tabindex="-1"><table class="dtable wsb-tally wsb-grid"><thead><tr><th>' + (T.many ? 'Pick' : '#') + '</th><th>Code</th>' +
             cols.map(function (c) { return '<th class="' + (c[0] === 'name' ? 'wsb-stick' : (c[2] ? 'wsb-n' : '')) + '">' + esc(_head(F, c)) + '</th>'; }).join('') + '</tr></thead><tbody data-wsb-skip="1">' + ROWS_AT + '</tbody></table></div>';
         var out = [];
         rows.forEach(function (x, i) {
@@ -200440,11 +200478,11 @@ Object.assign(H,{onShow:fill,renderBook,print,printRun:run,printItems:items,book
             Array.prototype.push.apply(out, _joints(a, F, s, r, cols));
         });
         T.rows = out;
-        if (s.rows.some(function (r) { return r.lenNom; })) h += '<div class="wsb-cap">' + NEAR + ' marks a placeholder length: enter the real one, or press Enter in the field when it is right.</div>';
-        if (!ctx.tvdAt) h += '<div class="wsb-cap">No survey: true vertical depth equals measured depth. Add one under Well data, Survey.</div>';
-        h += _totals(a, F, M, s);
         if (T.out !== null) h += '<div data-wsb-key="copyout"><div class="wsb-cap">The browser does not allow copying here. Select this text and copy it.</div>' + area('copyout', T.out, { rows: 6, aria: 'The table as text' }) + '</div>';
-        return h + '</div>';
+        var say = [];
+        if (s.rows.some(function (r) { return r.lenNom; })) say.push(NEAR + ' marks a placeholder length: enter the real one, or press Enter in the field when it is right.');
+        if (!ctx.tvdAt) say.push('No survey: true vertical depth equals measured depth. Add one under Well data, Survey.');
+        return h + _totals(a, F, M, s, say) + '</div>';
     }
     // the table as tab-separated text that "Paste a tally" and a spreadsheet read back: display units, no digit groups
     function _tsv(a, sid) {
@@ -200476,6 +200514,13 @@ Object.assign(H,{onShow:fill,renderBook,print,printRun:run,printItems:items,book
     function _edges() {
         var L = T.root && typeof T.root.querySelectorAll === 'function' ? T.root.querySelectorAll('.wsb-tw') : [], i, e;
         for (i = 0; i < L.length; i++) { e = L[i]; if (e.classList) e.classList[(e.scrollWidth || 0) - (e.clientWidth || 0) - (e.scrollLeft || 0) > 3 ? 'add' : 'remove']('wsb-cut'); }
+    }
+    // the picked row is in sight inside the box of the table (it was picked in the drawing, moved, or added)
+    function _see() {
+        var b = T.root && typeof T.root.querySelector === 'function' ? T.root.querySelector('.wsb-tbox') : null, tr = b ? b.querySelector('tr.wsb-on') : null, hd = b ? b.querySelector('thead') : null, q, r0, top;
+        if (!tr || !(b.clientHeight > 0)) return;
+        q = b.getBoundingClientRect(); r0 = tr.getBoundingClientRect(); top = q.top + (hd ? hd.offsetHeight || 0 : 0);
+        if (r0.top < top) b.scrollTop -= top - r0.top + 4; else if (r0.bottom > q.top + b.clientHeight) b.scrollTop += r0.bottom - q.top - b.clientHeight + 4;
     }
     function _range(s, from, to) {
         var i = -1, j = -1;
@@ -201171,7 +201216,7 @@ Object.assign(H,{onShow:fill,renderBook,print,printRun:run,printItems:items,book
         key: 'tally', order: 10, slot: 'view:tally', title: 'Tally',
         html: _tallyHtml,
         bind: function (root, a) { css(); T.root = root; T.exp = {}; T.out = null; T.anchor = null; if (root && typeof root.addEventListener === 'function') root.addEventListener('scroll', _edges, true); P.text = ''; P.order = ''; P.skip = _bag(); P.cols = {}; P.tally = false; P.alias = _bag(); FL.reset(); FL.bind(root, a); _gripBind(root, a); },
-        render: function (a, why) { if (why !== 'mount') { if (why === 'units') FL.reset(); if (why === 'model' || why === 'units') T.out = null; _paint(a); } },
+        render: function (a, why) { if (why !== 'mount') { if (why === 'units') FL.reset(); if (why === 'model' || why === 'units') T.out = null; _paint(a); if (why !== 'zoom' && why !== 'units') _see(); } },
         act: _tallyAct,
         // the menu Columns of the bar, and "Select several" of its More
         columns: function (a) { return [{ label: 'Maker, part and serial numbers', checked: T.parts, stay: true, view: true, run: function () { T.parts = !T.parts; _paint(a); } }]; },
@@ -201245,8 +201290,8 @@ Object.assign(H,{onShow:fill,renderBook,print,printRun:run,printItems:items,book
     function esc(s) { return K().esc(s); }
 
     // W: session state of the dialogs; nothing here is stored
-    var W = { sec: 'casing', a: null, root: null, neu: {}, other: {}, add: null, addErr: {}, rm: null, ftext: '', fcols: {}, fokay: '', fopen: false, sv: null, svPrev: [], sp: null, sys: null, wpSend: null, wpFlow: null, sure: null, id: null };
-    function _clear() { W.sure = null; W.neu = {}; W.other = {}; W.add = null; W.addErr = {}; W.rm = null; W.ftext = ''; W.fcols = {}; W.fokay = ''; W.fopen = false; W.sv = null; W.svPrev = []; W.sp = null; W.wpSend = null; W.wpFlow = null; FL().reset(); }
+    var W = { sec: 'casing', a: null, root: null, neu: {}, other: {}, add: null, addErr: {}, rm: null, ftext: '', fcols: {}, fokay: '', fopen: false, sv: null, svPrev: [], sp: null, sys: null, wpSend: null, wpFlow: null, sure: null, id: null, fit: null };
+    function _clear() { W.fit = null; W.sure = null; W.neu = {}; W.other = {}; W.add = null; W.addErr = {}; W.rm = null; W.ftext = ''; W.fcols = {}; W.fokay = ''; W.fopen = false; W.sv = null; W.svPrev = []; W.sp = null; W.wpSend = null; W.wpFlow = null; FL().reset(); }
 
     // ── fields ─────────────────────────────────────────────────────────────────────────────────────────────
     // a typed value → {v} (null = blank) or {bad: reason}. Types: text, depth, len, size, num, spf, deg, psi, int
@@ -201393,7 +201438,17 @@ Object.assign(H,{onShow:fill,renderBook,print,printRun:run,printItems:items,book
         if (c.blind) return ['warn', 'The bore of ' + c.blind.name + ' is not known all the way down (pick its weight or give its ID): the fit is not checked.'];
         var gap = c.lim - od;
         if (gap <= 0) return ['bad', 'Does not pass ' + c.s.name + ' (' + c.what + ' ' + F.dia(c.lim) + ').'];
-        return [gap < S.FIT_TIGHT_IN ? 'warn' : 'ok', (gap < S.FIT_TIGHT_IN ? 'Close fit in ' : 'Passes ') + c.s.name + ': ' + F.dia(gap) + ' to the ' + c.what + ' (pipe body, screening).'];
+        return [gap < S.FIT_TIGHT_IN ? 'warn' : 'ok', (gap < S.FIT_TIGHT_IN ? 'Close fit in ' : 'Passes ') + c.s.name + ': ' + F.dia(gap) + ' to the ' + c.what + ' (pipe body, screening).', F.fmt(F.dv(gap, 'lengthSmall'), F.metric() ? 1 : 3, F.metric() ? 1 : 3)];
+    }
+    var MARK = { ok: '\u2713', bad: '\u2717', warn: '\u26a0', note: '\u2013' };
+    // the line under the table: the fit of the string being edited in words, and the usual next string
+    function _fitLine(a, M) {
+        var F = a.fmt, cs = _casingStrings(M), s = cs.filter(function (x) { return x.id === W.fit; })[0] || cs[cs.length - 1], h;
+        if (!s) return '';
+        var ft = _fitText(a, M, s), nx = _nextSize((s.pipe || {}).od_in, _drift(s.pipe || {}));
+        h = '<b>' + esc(s.name) + '</b>' + (ft[0] === 'warn' || ft[0] === 'bad' ? '' : '<span class="wsb-v-' + ft[0] + '">' + esc((ft[0] === 'note' ? '' : MARK[ft[0]] + ' ') + ft[1]) + '</span>');      // a warning stands under its own line already
+        if (nx) h += '<span>' + esc('Usual next string inside: ' + F.sizeName(nx.od_in) + (_fin(nx.hole_in) ? ' in ' + F.sizeName(nx.hole_in) + ' hole' : '') + '.') + '</span>';
+        return h;
     }
     // the strings that follow a size in the casing layouts of the catalogue: {od_in, hole_in, wt_ppf} | null, the first that passes the drift
     function _nextSize(od, drift) {
@@ -201421,30 +201476,33 @@ Object.assign(H,{onShow:fill,renderBook,print,printRun:run,printItems:items,book
     }
     function _casingHtml(a) {
         var S = _S(), F = a.fmt, ui = a.ui, M = a.M() || S.blank(), cs = _casingStrings(M), D = S.depths(M, null).byString, h = '', more = [];
-        h += '<p class="wsb-hint" style="margin-top:0">One line per string, from the outside in. Sizes and weights come from the pipe table; ID and drift follow from them.</p>';
+        if (cs.length) h += '<div class="wsb-cgs"><div class="wsb-cgh" aria-hidden="true" title="One line per string, from the outside in. Sizes and weights come from the pipe table; ID and drift follow from them.">' +
+            ['Name', 'Kind', 'Size', 'Wt (' + F.lab('linearMass', 'lb/ft') + ')', 'ID / drift', 'Grade', 'Conn.', 'Top (' + F.lab('length', 'ft') + ')', 'Shoe (' + F.lab('length', 'ft') + ')', 'Hole (' + F.lab('lengthSmall', 'in') + ')', 'Cement top', 'Fit (' + F.lab('lengthSmall', 'in') + ')', ''].map(function (t) { return '<span>' + esc(t) + '</span>'; }).join('') + '</div>';
         cs.forEach(function (s) {
-            var p = s.pipe || {}, k = 'c.' + s.id + '.', tb = _table(p.kind) || 'casing', dr = _drift(p), nx = _nextSize(p.od_in, dr), ft = _fitText(a, M, s), iv = _secsOf(s), nm = s.name, e = FL().err;
+            var p = s.pipe || {}, k = 'c.' + s.id + '.', tb = _table(p.kind) || 'casing', dr = _drift(p), ft = _fitText(a, M, s), nm = s.name, iv = _secsOf(s);
             var f = function (sp, v) { return _ctl(F, k + sp.f, sp, v, nm); };
-            h += '<div class="wsb-cg' + (W.id === s.id ? ' wsb-cg-on' : '') + '" data-wsb-key="cs:' + esc(s.id) + '">' + f({ f: 'name', label: 'Name', ty: 'text' }, s.name) + f({ f: 'kind', label: 'Kind', ty: 'sel', opts: CK_KINDS }, s.kind) +
+            h += '<div class="wsb-cg' + (W.id === s.id ? ' wsb-cg-on' : '') + '" data-wsb-key="cs:' + esc(s.id) + '" data-cs="' + esc(s.id) + '">' + f({ f: 'name', label: 'Name', ty: 'text', w2: 1 }, s.name) + f({ f: 'kind', label: 'Kind', ty: 'sel', opts: CK_KINDS, w2: 1 }, s.kind) +
                 _sizeCtl(F, k + 'size', tb, p.od_in, nm) + _wtCtl(F, k + 'wt', tb, p.od_in, p.wt_ppf, nm) +
-                (dr !== null ? K().lab('ID / drift', '<div class="wsb-ro">' + esc(F.fmt(F.dv(p.id_in, 'lengthSmall'), F.metric() ? 1 : 3, F.metric() ? 1 : 3) + ' / ' + F.fmt(F.dv(dr, 'lengthSmall'), F.metric() ? 1 : 3, F.metric() ? 1 : 3)) + '</div>') : f({ f: 'id', label: 'ID', ty: 'size', ph: 'blank' }, p.id_in)) +
-                f({ f: 'grade', label: 'Grade', ty: 'text', ph: 'blank', max: 24 }, p.grade).replace(' value="', ' list="wsb_dl_gr" value="') + f({ f: 'conn', label: 'Connection', ty: 'text', ph: 'blank', max: 24 }, p.conn) +
-                f({ f: 'top', label: 'Top', ty: 'depth' }, s.top_ft) + f({ f: 'shoe', label: 'Shoe', ty: 'depth', ph: 'depth' }, s.rows.length ? D[s.id].bot : null) + f({ f: 'hole', label: 'Hole', ty: 'size', ph: 'blank' }, s.hole_in) + f({ f: 'toc', label: 'Cement top', ty: 'depth', ph: 'blank' }, s.toc_ft) +
-                '<div class="wsb-cg-b">' + (W.rm === s.id ? ui.btn('Delete it', 'csdel', { v: s.id, aria: 'Delete ' + nm + ' now' }) : ui.btn('\u2715', 'csrm', { v: s.id, aria: 'Delete ' + nm, title: 'Delete this string' })) + '</div>' +
-                (W.rm === s.id ? '<div class="wsb-v wsb-v-warn wsb-full">' + esc('Delete ' + nm + (s.rows.length > 1 ? ' and its ' + K().plural(F, s.rows.length, 'row', 'rows') : '') + '? Undo brings it back.') + '</div>' : '') + _errs(k) +
-                '<div class="wsb-full wsb-cg-n"><span class="wsb-v-' + ft[0] + '">' + esc((ft[0] === 'ok' ? '\u2713 ' : (ft[0] === 'bad' ? '\u2717 ' : (ft[0] === 'warn' ? '\u26a0 ' : ''))) + ft[1]) + '</span>' +
-                (nx ? '<span>' + esc('Usual next string inside: ' + F.sizeName(nx.od_in) + (_fin(nx.hole_in) ? ' in ' + F.sizeName(nx.hole_in) + ' hole' : '') + '.') + '</span>' : '') +
-                (iv.length > 1 ? '<span>' + esc('Sections: ' + iv.map(function (x) { return (_fin(x.od) ? F.sizeName(x.od) : 'no size') + (_fin(x.wt) ? ' ' + F.fmt(F.dv(x.wt, 'linearMass'), 0, 2) + ' ' + F.lab('linearMass', 'lb/ft') : '') + ' to ' + F.depth(x.bot); }).join('; ') + '. The size and weight above are those of the main pipe; edit a section in the tally.') + '</span>' : '') + '</div></div>';
+                (dr !== null ? K().lab('ID / drift', '<div class="wsb-ro">' + esc(F.fmt(F.dv(p.id_in, 'lengthSmall'), F.metric() ? 1 : 3, F.metric() ? 1 : 3) + ' / ' + F.fmt(F.dv(dr, 'lengthSmall'), F.metric() ? 1 : 3, F.metric() ? 1 : 3)) + '</div>', { cls: 'wsb-w2' }) : f({ f: 'id', label: 'ID', ty: 'size', ph: 'ID', w2: 1 }, p.id_in)) +
+                f({ f: 'grade', label: 'Grade', ty: 'text', ph: '\u2013', max: 24 }, p.grade).replace(' value="', ' list="wsb_dl_gr" value="') + f({ f: 'conn', label: 'Connection', ty: 'text', ph: '\u2013', max: 24 }, p.conn) +
+                f({ f: 'top', label: 'Top', ty: 'depth' }, s.top_ft) + f({ f: 'shoe', label: 'Shoe', ty: 'depth', ph: 'depth' }, s.rows.length ? D[s.id].bot : null) + f({ f: 'hole', label: 'Hole', ty: 'size', ph: '\u2013' }, s.hole_in) + f({ f: 'toc', label: 'Cement top', ty: 'depth', ph: '\u2013' }, s.toc_ft) +
+                // it passes: a tick at the end of the line, the sentence on a press and as the tooltip; anything else also says it under the line
+                '<button type="button" class="wsb-cg-f wsb-v-' + ft[0] + '" data-act="csfit" data-v="' + esc(s.id) + '" title="' + esc(ft[1]) + '" aria-label="' + esc('Fit of ' + nm + ': ' + ft[1]) + '">' + MARK[ft[0]] + (ft[2] ? ' ' + esc(ft[2]) : '') + '</button>' +
+                ui.btn('\u2715', 'csrm', { v: s.id, aria: 'Delete ' + nm, title: 'Delete this string', cls: 'wsb-cg-x' }) +
+                (W.rm === s.id ? '<div class="wsb-v wsb-v-warn wsb-full">' + esc('Delete ' + nm + (s.rows.length > 1 ? ' and its ' + K().plural(F, s.rows.length, 'row', 'rows') : '') + '? Undo brings it back.') + ' ' + ui.btn('Delete it', 'csdel', { v: s.id, aria: 'Delete ' + nm + ' now' }) + '</div>' : '') + _errs(k) +
+                (ft[0] === 'warn' || ft[0] === 'bad' ? '<div class="wsb-v wsb-full wsb-v-' + ft[0] + '">' + esc(MARK[ft[0]] + ' ' + ft[1]) + '</div>' : '') +
+                (iv.length > 1 ? '<div class="wsb-v wsb-full wsb-v-note">' + esc('Sections: ' + iv.map(function (x) { return (_fin(x.od) ? F.sizeName(x.od) : 'no size') + (_fin(x.wt) ? ' ' + F.fmt(F.dv(x.wt, 'linearMass'), 0, 2) + ' ' + F.lab('linearMass', 'lb/ft') : '') + ' to ' + F.depth(x.bot); }).join('; ') + '. The size and weight above are those of the main pipe; edit a section in the tally.') + '</div>' : '') + '</div>';
             if (!_fin(p.od_in)) more.push(['warn', nm + ' has no size.']); else if (!_fin(p.wt_ppf) && !_fin(p.id_in)) more.push(['warn', nm + ' has no weight and no ID, so nothing can be checked against its bore.']);
             if (!s.rows.length) more.push(['warn', nm + ' has no shoe depth.']);
             if (!_fin(s.hole_in) && s.kind !== 'tieback') more.push(['note', nm + ' has no hole size.']);
         });
+        if (cs.length) h += '</div><div class="wsb-cg-n" data-wsb-key="fitline">' + _fitLine(a, M) + '</div>';
         if (!cs.length) h += '<p class="wsb-hint">No casing yet. Add a string below, or start from a finished layout.</p><div class="wsb-bar">' + ui.btn('Start from a casing layout\u2026', 'startcasing') + '</div>';
         h += _list('wsb_dl_gr', _grades());
         var oh = M.openHole;
-        h += '<div class="wsb-h" style="margin-top:12px">Open hole</div>';
-        if (oh) h += '<div class="wsb-fg">' + _ctl(F, 'oh.dia', { label: 'Hole size', ty: 'size', ph: 'blank' }, oh.dia_in, 'the open hole') + _ctl(F, 'oh.td', { label: 'Total depth', ty: 'depth' }, oh.td_ft, 'the open hole') + '<div class="wsb-lf"><span class="wsb-f-l">&nbsp;</span>' + ui.btn('Remove the open hole', 'ohdel') + '</div></div>' + _errs('oh.');
-        else h += '<p class="wsb-hint">None: the well ends at the deepest shoe.</p>';
+        h += '<div class="wsb-oh"><div class="wsb-h">Open hole</div>';
+        if (oh) h += _ctl(F, 'oh.dia', { label: 'Hole size', ty: 'size', ph: 'blank' }, oh.dia_in, 'the open hole') + _ctl(F, 'oh.td', { label: 'Total depth', ty: 'depth' }, oh.td_ft, 'the open hole') + ui.btn('Remove the open hole', 'ohdel') + '</div>' + _errs('oh.');
+        else h += '<span class="wsb-sub">None: the well ends at the deepest shoe.</span></div>';
         h += _addHtml(a, M);
         return h + _problems(a, 'casing', more);
     }
@@ -201474,7 +201532,7 @@ Object.assign(H,{onShow:fill,renderBook,print,printRun:run,printItems:items,book
         return base.concat(x.kind === 'smaller' ? [['size', '', t2]] : [], [['wt', '', t2], ['grade', 'Grade', 'text']]);
     }
     function _addHtml(a, M) {
-        var F = a.fmt, ui = a.ui, x = W.add, h = '<div class="wsb-h" style="margin-top:14px">Add</div><div class="wsb-bar">' + ADDS.map(function (q) {
+        var F = a.fmt, ui = a.ui, x = W.add, h = '<div class="wsb-bar wsb-adds"><div class="wsb-h">Add</div>' + ADDS.map(function (q) {
             var on = !!x && x.kind === q[0], off = (q[0] === 'section' || q[0] === 'smaller') && !M.strings.some(function (s) { return s.rows.length; });
             return '<button type="button" class="wsb-btn" data-act="addkind" data-v="' + q[0] + '" aria-pressed="' + on + '"' + (off ? ' aria-disabled="true" title="There is no string yet"' : '') + '>' + esc(q[1]) + '</button>';
         }).join('') + '</div>';
@@ -201579,7 +201637,7 @@ Object.assign(H,{onShow:fill,renderBook,print,printRun:run,printItems:items,book
             return [{ f: 'kind', label: 'Kind', ty: 'sel', opts: [['bridge', 'Bridge plug'], ['cement', 'Cement plug'], ['retainer', 'Cement retainer'], ['sand', 'Sand fill'], ['pbtd', 'PBTD'], ['fish', 'Fish']], def: 'bridge' }, { f: 'top_ft', label: 'Top', ty: 'depth', need: 'Give the top depth.' }, { f: 'bot_ft', label: 'Bottom', ty: 'depth', ph: 'blank' },
                     { f: 'name', label: 'Name', ty: 'text' }, { f: 'note', label: 'Note', ty: 'text', w2: 1, max: 300 }]; } },
         forms: { one: 'formation', op: 'Form', hint: 'Tops in measured depth. A formation without a bottom runs to the next top. A new top inside an entered interval splits it.', fields: function () {
-            return [{ f: 'name', label: 'Name', ty: 'text', need: 'Give the name.', w2: 1 }, { f: 'top_ft', label: 'Top', ty: 'depth', need: 'Give the top depth.' }, { f: 'bot_ft', label: 'Bottom', ty: 'depth', ph: 'next top' }, { f: 'rock', label: 'Rock', ty: 'sel', opts: _rocks, def: '' }]; } },
+            return [{ f: 'name', label: 'Name', ty: 'text', need: 'Give the name.', w2: 1 }, { f: 'top_ft', label: 'Top', ty: 'depth', need: 'Give the top depth.' }, { f: 'bot_ft', label: 'Bottom', ty: 'depth', ph: 'next top' }, { f: 'rock', label: 'Rock', ty: 'sel', opts: _rocks, def: '', w2: 1 }]; } },
         marks: { one: 'reference depth', op: 'Mark', hint: 'Depths worth a line on the drawing: kick-off point, contacts, a tag depth, the mudline.', fields: function () {
             return [{ f: 'name', label: 'Name', ty: 'text', need: 'Give the name.', w2: 1 }, { f: 'md_ft', label: 'Depth', ty: 'depth', need: 'Give the depth.' }]; } }
     };
@@ -201682,14 +201740,14 @@ Object.assign(H,{onShow:fill,renderBook,print,printRun:run,printItems:items,book
                 st = F.len(p.len_ft) + ' long' + (p.hung && S.hungText ? ', ' + S.hungText(M, p, F) + '; it ends at ' : ', ends at ') + F.depth(p.end_ft) + ', passes ' + K().plural(F, p.rows.length, 'row', 'rows') + '. ' + (l.clamp === 'none' ? 'No protectors.' : K().plural(F, p.cross + p.mid, 'protector', 'protectors') + '.') + (feed.length ? ' Feed-through at ' + feed.join(', ') + '.' : ' No feed-through needed.');
             }
             h += '<div class="wsb-lg' + (W.id === l.id ? ' wsb-cg-on' : '') + '" data-wsb-key="ln:' + esc(l.id) + '"><div class="wsb-lg-n">' + (i + 1) + '</div><div class="wsb-fg">' +
-                _ctl(F, k + 'kind', { label: 'Kind', ty: 'sel', opts: LK }, l.kind, nm) + _ctl(F, k + 'name', { label: 'Name', ty: 'text' }, l.name, nm) + _ctl(F, k + 'toRow', { label: 'Ends at', ty: 'sel', opts: _ends(M, l.kind, l.toRow), w2: 1 }, l.toRow, nm) +
-                _ctl(F, k + 'side', { label: 'Side', ty: 'sel', opts: SIDE }, l.side, nm) + _ctl(F, k + 'clamp', { label: 'Protectors', ty: 'sel', opts: CLAMP }, l.clamp, nm) + _ctl(F, k + 'ch', { label: 'Channels', ty: 'int' }, l.ch, nm) +
+                _ctl(F, k + 'kind', { label: 'Kind', ty: 'sel', opts: LK, w2: 1 }, l.kind, nm) + _ctl(F, k + 'name', { label: 'Name', ty: 'text', w2: 1 }, l.name, nm) + _ctl(F, k + 'toRow', { label: 'Ends at', ty: 'sel', opts: _ends(M, l.kind, l.toRow), w2: 1 }, l.toRow, nm) +
+                _ctl(F, k + 'side', { label: 'Side', ty: 'sel', opts: SIDE }, l.side, nm) + _ctl(F, k + 'clamp', { label: 'Protectors', ty: 'sel', opts: CLAMP, w2: 1 }, l.clamp, nm) + _ctl(F, k + 'ch', { label: 'Channels', ty: 'int' }, l.ch, nm) +
                 _lineNum(l).map(function (z) { return _ctl(F, k + z[0], { label: z[1], ty: z[2] }, l[z[0]], nm); }).join('') + '</div><div class="wsb-cg-b">' +
                 ui.btn('\u2715', 'lndel', { v: l.id, aria: 'Delete ' + nm, title: 'Delete' }) + '</div>' + _errs(k) + '<div class="wsb-full wsb-cg-n"><span>' + esc(st) + '</span></div></div>';
         });
         if (!M.lines.length) h += '<p class="wsb-hint">None yet.</p>';
-        h += '<div class="wsb-addf" data-wsb-key="new:lines"><div class="wsb-h">Add a line</div><div class="wsb-fg">' + _ctl(F, 'nl.kind', { label: 'Kind', ty: 'sel', opts: LK }, n.kind, 'the new line') + _ctl(F, 'nl.name', { label: 'Name', ty: 'text', raw: true }, n.name || '', 'the new line');
-        if (ends.length) h += _ctl(F, 'nl.toRow', { label: 'Ends at', ty: 'sel', opts: ends, w2: 1 }, n.toRow && ends.some(function (x) { return x[0] === n.toRow; }) ? n.toRow : ends[0][0], 'the new line') + _ctl(F, 'nl.side', { label: 'Side', ty: 'sel', opts: SIDE }, n.side, 'the new line') + _ctl(F, 'nl.clamp', { label: 'Protectors', ty: 'sel', opts: CLAMP }, n.clamp, 'the new line') + _ctl(F, 'nl.ch', { label: 'Channels', ty: 'int', raw: true }, n.ch, 'the new line') +
+        h += '<div class="wsb-addf" data-wsb-key="new:lines"><div class="wsb-h">Add a line</div><div class="wsb-fg">' + _ctl(F, 'nl.kind', { label: 'Kind', ty: 'sel', opts: LK, w2: 1 }, n.kind, 'the new line') + _ctl(F, 'nl.name', { label: 'Name', ty: 'text', raw: true, w2: 1 }, n.name || '', 'the new line');
+        if (ends.length) h += _ctl(F, 'nl.toRow', { label: 'Ends at', ty: 'sel', opts: ends, w2: 1 }, n.toRow && ends.some(function (x) { return x[0] === n.toRow; }) ? n.toRow : ends[0][0], 'the new line') + _ctl(F, 'nl.side', { label: 'Side', ty: 'sel', opts: SIDE }, n.side, 'the new line') + _ctl(F, 'nl.clamp', { label: 'Protectors', ty: 'sel', opts: CLAMP, w2: 1 }, n.clamp, 'the new line') + _ctl(F, 'nl.ch', { label: 'Channels', ty: 'int', raw: true }, n.ch, 'the new line') +
             _lineNum({ kind: n.kind }).map(function (z) { return _ctl(F, 'nl.' + z[0], { label: z[1], ty: z[2], raw: true }, n[z[0]] || '', 'the new line'); }).join('');
         h += '</div>' + (ends.length ? '' : K().verdict('note', 'No tool in the string takes ' + (n.kind === 'elec' ? 'an ' : 'a ') + _kindName(n.kind).toLowerCase() + '. Add one of these first: ' + _takers(n.kind).join(', ') + '.')) + (n.err ? K().verdict('bad', n.err) : '') +
             '<div class="wsb-foot">' + ui.btn('Add', 'lnadd', { pri: true, disabled: !ends.length, aria: 'Add the line' }) + '</div></div>';
@@ -201805,14 +201863,14 @@ Object.assign(H,{onShow:fill,renderBook,print,printRun:run,printItems:items,book
         var L = function (v) { return _fin(v) ? F.fmt(F.dv(v, 'length'), 2, 2) : '\u2014'; };
         D.page = Math.min(D.page, pages - 1);
         C.errors.forEach(function (e) { bad[e.row] = 1; });
-        h = '<p class="wsb-hint" style="margin-top:0">Type the stations, paste them from the survey report, or take the survey of the Well Performance model. The schematic uses it once you press \u201cUse this survey\u201d.</p>' +
-            '<div class="wsb-bar">' + ui.btn(W.sp ? 'Close the paste box' : 'Paste a survey\u2026', 'svpaste') + ui.btn('Import from Well Performance', 'svwp') + ui.btn('Add a row', 'svadd') + ui.btn('Clear', 'svclear', { disabled: !(M && M.survey) && !D.dirty }) + (W.svPrev.length ? ui.btn('Bring back the rows typed before', 'svback') : '') + '</div>';
+        h = '<p class="wsb-hint" style="margin-top:0">Type the stations, paste them, or take those of Nodal Analysis. The schematic uses them once you press \u201cUse this survey\u201d.</p>' +
+            '<div class="wsb-bar">' + ui.btn(W.sp ? 'Close the paste box' : 'Paste a survey\u2026', 'svpaste') + ui.btn('Import from Nodal Analysis', 'svwp') + ui.btn('Add a row', 'svadd') + ui.btn('Clear', 'svclear', { disabled: !(M && M.survey) && !D.dirty }) + (W.svPrev.length ? ui.btn('Bring back the rows typed before', 'svback') : '') + '</div>';
         if (W.sp) h += _svPasteHtml(a);
         // the tiles are there from the start, with a dash: they come before the table, and a field being typed in must keep its place
         var u = Q.sum, t0 = '\u2014';
         h += '<div class="wsb-tiles" data-wsb-key="svsum" style="margin:0 0 10px">' + K().tile('Last station', u ? F.depth(u.md) : t0) + K().tile('True vertical depth there', u ? F.depth(u.tvd) : t0) + K().tile('Largest inclination', u ? F.fmt(u.inc.inc, 0, 2) + '\u00b0 at ' + F.depth(u.inc.md) : t0) +
             K().tile('Largest dogleg severity', u && u.dls.v >= 0 ? _dls(F, u.dls.v) + _dlsUnit(F) + ' at ' + F.depth(u.dls.md) : t0) + K().tile('Closure', u ? F.len(u.dep) + (u.dep > 0.05 ? ' towards ' + F.fmt(u.dir, 1, 1) + '\u00b0' : '') : t0) + '</div>';
-        h += '<div class="wsb-tw" data-no-stack><table class="dtable wsb-grid wsb-svt"><thead><tr><th>Row</th><th class="wsb-n">MD (' + esc(lu) + ')</th><th class="wsb-n">Inclination (\u00b0)</th><th class="wsb-n">Azimuth (\u00b0)</th><th class="wsb-n">TVD (' + esc(lu) + ')</th><th class="wsb-n">North (' + esc(lu) + ')</th><th class="wsb-n">East (' + esc(lu) + ')</th><th class="wsb-n">Dogleg (' + esc(_dlsUnit(F)) + ')</th><th></th></tr></thead><tbody>';
+        h += '<div class="wsb-tw wsb-svb" data-no-stack><table class="dtable wsb-grid wsb-svt"><thead><tr><th>Row</th><th class="wsb-n">MD (' + esc(lu) + ')</th><th class="wsb-n">Inclination (\u00b0)</th><th class="wsb-n">Azimuth (\u00b0)</th><th class="wsb-n">TVD (' + esc(lu) + ')</th><th class="wsb-n">North (' + esc(lu) + ')</th><th class="wsb-n">East (' + esc(lu) + ')</th><th class="wsb-n">Dogleg (' + esc(_dlsUnit(F)) + ')</th><th></th></tr></thead><tbody>';
         D.rows.slice(D.page * PAGE, (D.page + 1) * PAGE).forEach(function (r, j) {
             var i = D.page * PAGE + j, q = Q.by[i] || {}, c = function (col, cat, name) {
                 var txt = r.bad[col] != null ? r.bad[col] : (r[col] === null ? '' : (cat ? K().short(F, r[col], cat) : F.cellText(r[col], 'none')));
@@ -202101,10 +202159,10 @@ Object.assign(H,{onShow:fill,renderBook,print,printRun:run,printItems:items,book
     // the survey of the well model → draft rows, or the reason it cannot be used
     function _wpSurvey() {
         var m = _wpModel(), sv = m && m.well && Array.isArray(m.well.survey) ? m.well.survey : [];
-        if (!sv.length || !(sv[sv.length - 1][0] > 0)) return { why: 'The Well Performance model of this well has no survey.' };
+        if (!sv.length || !(sv[sv.length - 1][0] > 0)) return { why: 'The Nodal Analysis model of this well has no survey.' };
         if (sv.every(function (r) { return r.length >= 3; })) return { rows: sv.map(function (r) { return _svRow(+r[0], +r[1], r[2] === null ? null : +r[2]); }) };
         if (sv.every(function (r) { return Math.abs(r[0] - r[1]) <= 0.01; })) return { rows: sv.map(function (r) { return _svRow(+r[0], 0, null); }), vert: true };
-        return { why: 'The Well Performance model holds depth pairs (measured and vertical) without inclination and azimuth, so there is no path to take. Enter the stations there or here.' };
+        return { why: 'The Nodal Analysis model holds depth pairs (measured and vertical) without inclination and azimuth, so there is no path to take. Enter the stations there or here.' };
     }
 
     // ── the Well Performance buttons (plan D9) ─────────────────────────────────────────────────────────────
@@ -202122,29 +202180,29 @@ Object.assign(H,{onShow:fill,renderBook,print,printRun:run,printItems:items,book
     }
     function _wpHtml(a) {
         var S = _S(), F = a.fmt, ui = a.ui, m = _wpModel(), M = a.M(), h, rows = m && m.well && Array.isArray(m.well.strings) ? m.well.strings : [], sv = _wpSurvey(), send = !!(S.FEATURES && S.FEATURES.wpSend);
-        h = '<p class="wsb-hint" style="margin-top:0">The schematic and the Well Performance model are two records. Nothing passes between them by itself: these buttons copy once, when you press them.</p><div class="wsb-h">From the Well Performance model</div>';
-        if (!m) return h + K().verdict('note', 'The Well Performance model is not loaded.');
+        h = '<p class="wsb-hint" style="margin-top:0">The schematic and the Nodal Analysis model are two records. Nothing passes between them by itself: these buttons copy once, when you press them.</p><div class="wsb-h">From the Nodal Analysis model</div>';
+        if (!m) return h + K().verdict('note', 'The Nodal Analysis model is not loaded.');
         if (rows.length) h += ui.table(['Pipe', 'OD (' + F.lab('lengthSmall', 'in') + ')', 'ID (' + F.lab('lengthSmall', 'in') + ')', 'Top (' + F.lab('length', 'ft') + ')', 'Bottom (' + F.lab('length', 'ft') + ')'], rows.map(function (r) { var n = function (v, c, dd) { return { text: _fin(v) ? F.fmt(F.dv(v, c), dd, dd) : '\u2014', num: true }; }; return [String(r.kind).charAt(0).toUpperCase() + String(r.kind).slice(1), n(r.od, 'lengthSmall', F.metric() ? 1 : 3), n(r.id, 'lengthSmall', F.metric() ? 1 : 3), n(r.topMd, 'length', 2), n(r.botMd, 'length', 2)]; }), { cls: 'wsb-wpt' });
         else h += K().verdict('note', 'It has no strings yet.');
         if (rows.length && M && M.strings.length) h += K().verdict('warn', 'Importing replaces ' + (M.strings.length === 1 ? 'the string' : 'all ' + F.fmt(M.strings.length, 0, 0) + ' strings') + ' drawn here, tools and lines included. Undo brings them back.');
         h += '<div class="wsb-bar" style="margin-top:8px">' + ui.btn(_asked(a, 'wpin') ? 'Press again to replace what is drawn' : 'Import the strings', 'wpin', { pri: true, disabled: !rows.length }) + ui.btn('Look at its survey', 'svwp', { disabled: !sv.rows }) + '</div>';
         if (sv.why) h += K().verdict('note', sv.why);
         if (!send) return h;
-        h += '<div class="wsb-h" style="margin-top:14px">To the Well Performance model</div>';
+        h += '<div class="wsb-h" style="margin-top:14px">To the Nodal Analysis model</div>';
         var q = M && M.strings.length ? _wpExport(a) : null, x = q ? q.x : { ok: false, error: { text: 'There is nothing to send yet.' } };
         if (q && q.choices) h += _wpAskHtml(q, q.ask || 'Which way does the well flow?');
         if (q && q.ask) return h + '<div class="wsb-bar" style="margin-top:8px">' + ui.btn('Send the strings', 'wpout', { disabled: true }) + '</div>';
         if (!x.ok) return h + K().verdict(x.error.code === 'LOCKED' ? 'bad' : 'note', x.error.text) + '<div class="wsb-bar" style="margin-top:8px">' + ui.btn('Send the strings', 'wpout', { disabled: true }) + '</div>';
         h += ui.table(['Pipe', 'OD (' + F.lab('lengthSmall', 'in') + ')', 'ID (' + F.lab('lengthSmall', 'in') + ')', 'Top (' + F.lab('length', 'ft') + ')', 'Bottom (' + F.lab('length', 'ft') + ')'], x.patch.strings.map(function (r) { var n = function (v, c, dd) { return { text: F.fmt(F.dv(v, c), dd, dd), num: true }; }; return [String(r.kind).charAt(0).toUpperCase() + String(r.kind).slice(1), n(r.od, 'lengthSmall', F.metric() ? 1 : 3), n(r.id, 'lengthSmall', F.metric() ? 1 : 3), n(r.topMd, 'length', 2), n(r.botMd, 'length', 2)]; }), { cls: 'wsb-wpt' });
-        x.said.forEach(function (t) { h += K().verdict('note', t); });
-        if (rows.length) h += K().verdict('warn', 'Sending replaces the strings of the Well Performance model. Undo on this page does not bring those back.');
+        x.said.forEach(function (t) { h += K().verdict('note', t.replace(/Well Performance model/g, 'Nodal Analysis model')); });
+        if (rows.length) h += K().verdict('warn', 'Sending replaces the strings of the Nodal Analysis model. Undo on this page does not bring those back.');
         return h + '<div class="wsb-bar" style="margin-top:8px">' + ui.btn(W.wpSend === M ? 'Press again to send them' : 'Send the strings', 'wpout', { pri: W.wpSend === M }) + '</div>';
     }
     function _draws(M) { return !!(M && (M.strings || []).length); }
     function _wpIn(a) {
         var S = _S(), F = a.fmt, r = S.wp.importFrom(a.M() || S.blank(), _wpModel(), { fmt: F });
         if (!r.ok) { a.flash(r.error.text, 'error'); return false; }
-        return a.commit(r, 'Import the strings of the Well Performance model');
+        return a.commit(r, 'Import the strings of the Nodal Analysis model');
     }
     function _wpOut(a) {
         var x = _wpExport(a).x, w;
@@ -202152,8 +202210,8 @@ Object.assign(H,{onShow:fill,renderBook,print,printRun:run,printItems:items,book
         if (W.wpSend !== a.M()) { W.wpSend = a.M(); _paint(a); return; }      // the question holds for the schematic it was asked for
         W.wpSend = null;
         w = G.WTS_wp_model.write(x.patch);
-        if (w && w.ok) a.flash(K().plural(a.fmt, x.patch.strings.length, 'pipe interval was', 'pipe intervals were') + ' sent to the Well Performance model.', 'ok');
-        else a.flash('The Well Performance model did not take the strings' + (w && w.code ? ' (' + w.code + ')' : '') + '. It is unchanged.', 'error');
+        if (w && w.ok) a.flash(K().plural(a.fmt, x.patch.strings.length, 'pipe interval was', 'pipe intervals were') + ' sent to the Nodal Analysis model.', 'ok');
+        else a.flash('The Nodal Analysis model did not take the strings' + (w && w.code ? ' (' + w.code + ')' : '') + '. It is unchanged.', 'error');
         _paint(a);
     }
 
@@ -202311,7 +202369,20 @@ Object.assign(H,{onShow:fill,renderBook,print,printRun:run,printItems:items,book
     function _secHtml(a) {
         var sec = W.sec;
         W.a = a; _sys(a);
-        return '<div class="wsb-secb" data-wsb-key="sec:' + sec + '">' + (sec === 'ref' ? _refHtml(a) : (sec === 'casing' ? _casingHtml(a) : (sec === 'lines' ? _linesHtml(a) : (sec === 'survey' ? _svHtml(a) : (sec === 'surface' ? _surfHtml(a) : (sec === 'wp' ? _wpHtml(a) : _listHtml(a, sec))))))) + '</div>';
+        return '<div class="wsb-secb" data-wsb-key="sec:' + sec + '" data-sec="' + sec + '">' + (sec === 'ref' ? _refHtml(a) : (sec === 'casing' ? _casingHtml(a) : (sec === 'lines' ? _linesHtml(a) : (sec === 'survey' ? _svHtml(a) : (sec === 'surface' ? _surfHtml(a) : (sec === 'wp' ? _wpHtml(a) : _listHtml(a, sec))))))) + '</div>';
+    }
+    // the well as it is now, beside the form of a section (not beside the casing table, which takes the whole width): painted again only when something changed
+    function _live(a) {
+        var box = W.view ? W.view.parentNode.querySelector('.wsb-wl') : null, M = a.M(), D = G.WTS_schem_draw, w, h, key, r, tv;
+        if (!box) return;
+        box.style.display = W.sec === 'casing' || !_has(M) ? 'none' : '';
+        w = box.clientWidth || 0; h = box.clientHeight || 0;
+        if (!(w > 200) || !(h > 150) || !D) return;
+        tv = !!M.survey && (W.sec === 'survey' || (M.view && M.view.mode === 'true')) && typeof D.trueView === 'function';
+        key = [w, h, W.id || '', tv, a.fmt.metric(), a.fmt.dc()].join();
+        if (W.liveM === M && W.liveK === key && box.firstChild) return;
+        W.liveM = M; W.liveK = key;
+        try { r = D[tv ? 'trueView' : 'svg'](M, a.ctx(), { theme: M.view && M.view.theme === 'paper' ? 'paper' : 'dark', width: w, height: h, sel: W.id ? [W.id] : [], fmt: a.fmt, uid: 'wsbw-', sid: a.sid() }); box.innerHTML = r.svg; } catch (e) { box.innerHTML = ''; }
     }
     function _wellHtml(a) { return '<div class="wsb-p3 wsb-wd"><div class="wsb-seg wsb-secs" role="tablist" aria-label="Well data">' + _secsHtml(a) + '</div>' + _secHtml(a) + '</div>'; }
     // the tab: its list of sections is a list of small tabs of the kit and slides where it is too long, so its buttons stay and only their state is written again
@@ -202324,7 +202395,7 @@ Object.assign(H,{onShow:fill,renderBook,print,printRun:run,printItems:items,book
             b.setAttribute('aria-selected', on ? 'true' : 'false'); b.setAttribute('tabindex', on ? '0' : '-1');
             if (b.__h !== h) { b.innerHTML = h; b.__h = h; }
         });
-        K().morph(W.view, _secHtml(a));
+        K().morph(W.view, _secHtml(a)); W.view.parentNode.setAttribute('data-sec', W.sec); _live(a);
     }
     function _secOf(M, id) {
         var f = M && id ? _S().find(M, id) : null;
@@ -202350,7 +202421,8 @@ Object.assign(H,{onShow:fill,renderBook,print,printRun:run,printItems:items,book
         switch (name) {
             case 'sec': _goSec(a, v); return true;
             case 'ckfix': x = S.checks(M, a.ctx(), { fmt: F }).filter(function (c) { return c.key === v; })[0]; if (x) a.commit(S.applyFix(M, x, { fmt: F }), x.fix.label); return true;
-            case 'csrm': W.rm = v; _paint(a); return true;
+            case 'csrm': W.rm = v; W.fit = v; _paint(a); return true;
+            case 'csfit': W.fit = v; _paint(a); return true;
             case 'csdel': W.rm = null; x = _str(M, v); if (x) a.commit(S.op.removeString(M, v, { fmt: F }), 'Delete ' + x.name); return true;
             case 'ohdel': a.commit(S.op.setOpenHole(M, null), 'Remove the open hole'); return true;
             case 'addkind': W.addErr = {}; W.other = {}; W.add = W.add && W.add.kind === v ? null : _addNew(a, v); _paint(a); return true;
@@ -202379,7 +202451,7 @@ Object.assign(H,{onShow:fill,renderBook,print,printRun:run,printItems:items,book
                 x = _wpSurvey(); W.sec = 'survey';
                 if (x.why) { _paint(a); a.flash(x.why, 'info'); return true; }
                 p = _svHold(); W.sv = null; D = _svDraft(a); D.rows = x.rows; D.dirty = true; D.src = 'wellperf'; D.page = 0; D.tvd = null; W.sp = null; _paint(a);
-                a.flash(K().plural(F, x.rows.length, 'station', 'stations') + ' taken from the Well Performance model' + (x.vert ? ' (a vertical well)' : '') + '. Press \u201cUse this survey\u201d to put them in the schematic.' + (p ? ' The rows typed before are kept: \u201cBring back the rows typed before\u201d.' : ''), 'ok');
+                a.flash(K().plural(F, x.rows.length, 'station', 'stations') + ' taken from the Nodal Analysis model' + (x.vert ? ' (a vertical well)' : '') + '. Press \u201cUse this survey\u201d to put them in the schematic.' + (p ? ' The rows typed before are kept: \u201cBring back the rows typed before\u201d.' : ''), 'ok');
                 return true;
             case 'svpaste': W.sp = W.sp ? null : { text: '', unit: 'auto', dc: 'auto' }; _paint(a); if (W.sp) K().focus(W.root, 'svp.text'); return true;
             case 'svclip': K().readClip(function (t) { if (W.sp) { W.sp.text = t; W.sp.cols = {}; _paint(a); } }, function () { a.flash('The browser does not let this page read the clipboard. Tap the box and paste there.', 'info'); K().focus(W.root, 'svp.text'); }); return true;
@@ -202418,6 +202490,11 @@ Object.assign(H,{onShow:fill,renderBook,print,printRun:run,printItems:items,book
             ev.preventDefault();
             W.sp = { text: text, unit: 'auto', dc: 'auto' }; _paint(a);
         });
+        root.addEventListener('focusin', function (ev) {
+            var g = ev && ev.target && typeof ev.target.closest === 'function' ? ev.target.closest('[data-cs]') : null, id = _attr(g, 'data-cs'), n;
+            if (!id || id === W.fit) return;
+            W.fit = id; n = root.querySelector('.wsb-cg-n'); if (n) n.innerHTML = _fitLine(a, a.M() || _S().blank());
+        });
         root.addEventListener('keydown', function (ev) {
             var t = ev && ev.target;
             if (!t || _attr(t, 'role') !== 'tab' || !/^Arrow(Left|Right)$/.test(ev.key)) return;
@@ -202431,19 +202508,34 @@ Object.assign(H,{onShow:fill,renderBook,print,printRun:run,printItems:items,book
         '#wsb_root .wsb-pop .wsb-ext-b{display:flex;flex-direction:column;gap:4px}',
         '#wsb_root .wsb-secs.wsb-seg{display:flex;flex-wrap:wrap;margin-bottom:12px}#wsb_root .wsb-secs.wts-tabs{margin:0 0 8px}#wsb_root .wsb-cnt{font-size:10.5px;margin-left:2px}#wsb_root .wsb-secs .wsb-tab .wsb-cnt{color:inherit}',
         '#wsb_root .wsb-full{grid-column:1/-1}#wsb_root .wsb-ro{min-height:30px;display:flex;align-items:center;font-variant-numeric:tabular-nums;color:var(--text2);white-space:nowrap}',
-        '#wsb_root .wsb-cg{display:grid;grid-template-columns:repeat(auto-fill,minmax(132px,1fr));gap:6px;padding:8px;border:1px solid var(--border);border-radius:8px;background:var(--bg3);margin-bottom:8px;align-items:end}#wsb_root .wsb-cg-on{border-color:var(--accent)}',
-        '#wsb_root .wsb-cg-n{display:flex;flex-wrap:wrap;gap:2px 16px;font-size:12px;color:var(--text2);line-height:1.4}#wsb_root .wsb-cg-b{display:flex;gap:4px;align-items:center;justify-content:flex-end}',
+        // the casing table: a heading row and one line of 36 px per string; on a tablet two lines per string with their labels, on a phone four
+        '#wsb_root .wsb-cgs{border:1px solid var(--border);border-radius:8px;background:var(--bg2);overflow:hidden}#wsb_root :is(.wsb-cgh,.wsb-cg){display:grid;grid-template-columns:minmax(0,1.6fr) minmax(0,1.6fr) minmax(0,1.05fr) minmax(0,.97fr) minmax(0,1.2fr) minmax(0,.68fr) minmax(0,.85fr) minmax(0,.9fr) minmax(0,1fr) minmax(0,.8fr) minmax(0,.95fr) 62px 28px;gap:0 4px;align-items:center;padding:3px 6px}' +
+            '#wsb_root .wsb-cgh{font-size:11px;font-weight:600;color:var(--text2);background:var(--bg3);padding-top:5px;padding-bottom:5px}#wsb_root .wsb-cgh span{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;padding-left:2px}#wsb_root .wsb-cg{border-top:1px solid var(--border)}#wsb_root .wsb-cg-on{background:var(--bg4)}#wsb_root .wsb-cg .wsb-f-l{display:none}#wsb_root .wsb-cg .wsb-ci{height:29px;min-height:29px;padding:3px 5px}#wsb_root .wsb-cg .wsb-ro{min-height:29px;font-size:12px}',
+        '#wsb_root .wsb-cg-f{font:inherit;font-size:12px;font-variant-numeric:tabular-nums;background:none;border:0;padding:4px 2px;min-height:26px;text-align:left;cursor:pointer;white-space:nowrap}#wsb_root .wsb-cg-f:focus-visible{outline:2px solid var(--focus)}#wsb_root .wsb-cg .wsb-cg-x{padding:5px 0;text-align:center}#wsb_root .wsb-cg>.wsb-v{margin:2px 4px 3px}#wsb_root .wsb-cg>.wsb-v .wsb-btn{margin-left:8px;padding:3px 10px}',
+        '#wsb_root .wsb-ed:is([data-form="m"],[data-form="s"]) .wsb-cgh{display:none}#wsb_root .wsb-ed:is([data-form="m"],[data-form="s"]) .wsb-cg{grid-template-columns:repeat(8,minmax(0,1fr));gap:4px 6px;padding:6px 8px;align-items:end}#wsb_root .wsb-ed:is([data-form="m"],[data-form="s"]) .wsb-cg .wsb-f-l{display:block;margin-bottom:2px}#wsb_root .wsb-ed:is([data-form="m"],[data-form="s"]) .wsb-cg .wsb-w2{grid-column:span 2}#wsb_root .wsb-ed.wsb-nar[data-form="m"] .wsb-cg{grid-template-columns:repeat(6,minmax(0,1fr))}#wsb_root .wsb-ed[data-form="s"] .wsb-cg{grid-template-columns:repeat(4,minmax(0,1fr))}#wsb_root .wsb-ed:is([data-form="m"],[data-form="s"]) .wsb-cg .wsb-cg-x{grid-column:-2/-1}',
+        '#wsb_root .wsb-cg-n{display:flex;flex-wrap:wrap;gap:2px 14px;font-size:12px;color:var(--text2);line-height:1.4;padding:6px 2px 0;min-height:17px}#wsb_root .wsb-cg-n b{color:var(--text)}#wsb_root .wsb-cg-b{display:flex;gap:4px;align-items:center;justify-content:flex-end}',
+        '#wsb_root .wsb-oh{display:flex;flex-wrap:wrap;align-items:center;gap:6px 14px;margin-top:9px;min-height:30px}#wsb_root .wsb-oh .wsb-lf{display:flex;align-items:center;gap:6px}#wsb_root .wsb-oh .wsb-f-l{margin:0}#wsb_root .wsb-oh .wsb-ci{width:92px;height:28px;min-height:28px}#wsb_root .wsb-p3 .wsb-adds{margin:8px 0 0;gap:6px}#wsb_root .wsb-adds .wsb-btn{padding:5px 9px}',
+        // an interval, a plug, a depth on one line, a control line on two
+        '#wsb_root .wsb-secb{--n:7}#wsb_root .wsb-secb[data-sec="plugs"]{--n:6}#wsb_root .wsb-secb[data-sec="forms"]{--n:6}#wsb_root .wsb-secb[data-sec="marks"]{--n:4}#wsb_root .wsb-secb[data-sec="lines"]{--n:6}#wsb_root .wsb-ed:not([data-form="s"]) .wsb-secb:is([data-sec="perfs"],[data-sec="plugs"],[data-sec="forms"],[data-sec="marks"],[data-sec="lines"]) .wsb-fg{grid-template-columns:repeat(var(--n),minmax(0,1fr));gap:4px 6px;align-items:end}#wsb_root .wsb-ed:not([data-form="s"]) .wsb-secb[data-sec="forms"] .wsb-lg .wsb-fg{grid-template-columns:minmax(0,.7fr) minmax(0,.7fr) minmax(0,1fr) minmax(0,.95fr) minmax(0,.72fr) minmax(0,.72fr)}#wsb_root .wsb-ed:is(.wsb-nar,[data-form="s"]) .wsb-secb.wsb-secb:is([data-sec="perfs"],[data-sec="plugs"],[data-sec="forms"],[data-sec="marks"],[data-sec="lines"]) .wsb-lg .wsb-fg,#wsb_root .wsb-ed:is(.wsb-nar,[data-form="s"]) .wsb-secb.wsb-secb:is([data-sec="perfs"],[data-sec="plugs"],[data-sec="forms"],[data-sec="marks"],[data-sec="lines"]) .wsb-fg{grid-template-columns:repeat(4,minmax(0,1fr));gap:4px 6px}#wsb_root .wsb-ed[data-form="s"] .wsb-secb .wsb-lg{grid-template-columns:minmax(0,1fr)}#wsb_root .wsb-secb .wsb-lg{padding:5px 8px 7px;gap:3px 6px;grid-template-columns:22px minmax(0,1fr) auto}#wsb_root .wsb-secb .wsb-lg .wsb-f-l,#wsb_root .wsb-secb .wsb-addf .wsb-f-l{white-space:normal;margin-bottom:2px;line-height:1.2}#wsb_root .wsb-secb :is(.wsb-lg,.wsb-addf) .wsb-ci{height:28px;min-height:28px;padding:3px 6px}#wsb_root .wsb-secb .wsb-lg .wsb-btn{padding:6px 8px}#wsb_root .wsb-secb>.wsb-addf{padding:7px 10px;margin-top:6px}#wsb_root .wsb-secb>.wsb-addf .wsb-foot{margin-top:4px;padding:0}',
+        // a section beside the drawing; the form has its own scroll box, so the page never scrolls (a phone has one column and does)
+        '#wsb_root .wsb-wsp{display:grid;grid-template-columns:minmax(0,640px) minmax(0,1fr);gap:12px;align-items:start}#wsb_root .wsb-wsp[data-sec="survey"]{grid-template-columns:minmax(0,740px) minmax(0,1fr)}#wsb_root .wsb-wsp[data-sec="casing"],#wsb_root .wsb-none .wsb-wsp,#wsb_root .wsb-ed:is([data-form="m"],[data-form="s"]) .wsb-wsp{grid-template-columns:minmax(0,1fr)}#wsb_root .wsb-wdb{min-width:0;max-height:calc(var(--wsb-h,100000px) - 38px);overflow:auto;overscroll-behavior:contain}#wsb_root .wsb-ed[data-form="s"] .wsb-wdb{max-height:none}' +
+            '#wsb_root .wsb-wl{height:calc(var(--wsb-h,300px) - 40px);border:1px solid var(--border);border-radius:8px;overflow:hidden;background:#0d1117;box-sizing:border-box}#wsb_root .wsb-wl svg{display:block;margin:0 auto}#wsb_root .wsb-ed:is([data-form="m"],[data-form="s"]) .wsb-wl{display:none}',
         '#wsb_root .wsb-lg{display:grid;grid-template-columns:30px minmax(0,1fr) auto;gap:6px 8px;align-items:end;padding:8px;border:1px solid var(--border);border-radius:8px;background:var(--bg3);margin-bottom:6px}#wsb_root .wsb-lg-n{font-weight:700;font-size:12px;color:var(--text2);align-self:center}',
         '#wsb_root .wsb-addf{border:1px dashed var(--border-light);border-radius:8px;padding:10px;margin-top:8px}#wsb_root .wsb-addf>.wsb-h{margin-bottom:6px}#wsb_root .wsb-addf .wsb-foot{border-top:0;padding-top:0}',
         '#wsb_root .wsb-probs{margin-top:14px;padding-top:10px;border-top:1px solid var(--border)}#wsb_root .wsb-prob{display:flex;flex-wrap:wrap;gap:4px 10px;align-items:center}',
-        '#wsb_root .wsb-svt{min-width:720px;width:auto}#wsb_root .wsb-svt td:first-child{width:36px}#wsb_root .wsb-svbad td:first-child{color:var(--red);font-weight:700}#wsb_root .wsb-svt td.wsb-ed1 .wsb-ci{min-width:84px}',
+        '#wsb_root .wsb-ed:not([data-form="s"]) .wsb-view .wsb-svb{max-height:max(190px,calc(var(--wsb-h,600px) - 236px));overflow:auto;border:1px solid var(--border);border-radius:6px}#wsb_root .wsb-svb th{position:sticky;top:0;z-index:2;height:18px;padding-top:5px;padding-bottom:5px}#wsb_root .wsb-secb[data-sec="survey"]>.wsb-tiles{display:flex;flex-wrap:wrap;gap:2px 16px}#wsb_root .wsb-secb[data-sec="survey"]>.wsb-tiles .wsb-tile{display:inline-flex;align-items:baseline;gap:5px;background:none;border:0;padding:0}#wsb_root .wsb-secb[data-sec="survey"]>.wsb-tiles b{font-size:12.5px;margin:0}#wsb_root .wsb-secb[data-sec="survey"]>.wsb-foot{margin-top:7px;padding-top:7px}',
+        '#wsb_root .wsb-svt{min-width:600px}#wsb_root .wsb-svt td:first-child{width:30px}#wsb_root .wsb-svt :is(td,th){padding-left:6px;padding-right:6px}#wsb_root .wsb-svbad td:first-child{color:var(--red);font-weight:700}#wsb_root .wsb-svt .wsb-exp{min-width:25px;padding:0 5px}#wsb_root .wsb-svt td.wsb-ed1 .wsb-ci{min-width:70px;height:26px;min-height:26px;padding:2px 6px}#wsb_root .wsb-svt td{height:24px;padding-top:2px;padding-bottom:2px}',
         '#wsb_root .wsb-cards{display:grid;grid-template-columns:repeat(auto-fill,minmax(190px,1fr));gap:10px}#wsb_root .wsb-card2{display:flex;flex-direction:column;gap:6px;align-items:stretch;text-align:left;font:inherit;color:var(--text);background:var(--bg3);border:1px solid var(--border);border-radius:10px;padding:10px;cursor:pointer;min-width:0}',
         '#wsb_root .wsb-card2:hover{border-color:var(--border-light)}#wsb_root .wsb-card2[aria-pressed="true"]{border-color:var(--accent);box-shadow:0 0 0 1px var(--accent)}#wsb_root .wsb-card2[aria-disabled="true"]{cursor:default;opacity:.6}#wsb_root .wsb-card2:focus-visible{outline:2px solid var(--focus);outline-offset:1px}',
         '#wsb_root .wsb-card2 b{font-size:13px}#wsb_root .wsb-card2 span{font-size:12px;color:var(--text2);line-height:1.4}#wsb_root .wsb-sk{display:flex;justify-content:center;border-radius:6px;overflow:hidden;background:#0d1117}#wsb_root .wsb-sk svg{display:block;max-width:100%;height:auto}',
-        '#wsb_root .wsb-two{display:grid;grid-template-columns:minmax(0,1fr) 260px;gap:14px;align-items:start}#wsb_root .wsb-prev{position:sticky;top:84px}#wsb_root .wsb-step{font-size:13px;font-weight:700;margin:14px 0 6px}#wsb_root .wsb-step:first-child{margin-top:0}',
-        '@media (min-width:1240px){#wsb_root .wsb-cg{grid-template-columns:minmax(0,1.7fr) minmax(0,1.45fr) minmax(0,1fr) minmax(0,.9fr) minmax(0,1.15fr) minmax(0,.75fr) minmax(0,.85fr) minmax(0,1fr) minmax(0,1fr) minmax(0,.8fr) minmax(0,1fr) auto;gap:4px 5px}#wsb_root .wsb-cg .wsb-ci{padding:5px 5px}}',
+        '#wsb_root .wsb-two{display:grid;grid-template-columns:minmax(0,1fr) 290px;gap:14px;align-items:start}#wsb_root .wsb-prev{position:sticky;top:0}#wsb_root .wsb-step{font-size:12.5px;font-weight:700;margin:9px 0 5px}#wsb_root .wsb-step:first-child{margin-top:0}',
+        // the start form: eight layouts as small cards, the completions as a list, the last line always in sight
+        '#wsb_root .wsb-lay{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:7px}#wsb_root .wsb-lay .wsb-card2{padding:5px 7px 6px;gap:4px;border-radius:7px}#wsb_root .wsb-lay .wsb-sk svg{height:86px;width:auto}#wsb_root .wsb-lay .wsb-sk text{display:none}#wsb_root .wsb-lay b{font-size:12px;text-align:center}#wsb_root .wsb-tls{margin:5px 0 0;min-height:1.4em}#wsb_root .wsb-dlg .wsb-p3>.wsb-bar{margin-bottom:4px}' +
+            '#wsb_root .wsb-tl{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:4px 8px;margin-top:9px}#wsb_root .wsb-tli{display:block;font:inherit;text-align:left;color:var(--text);background:var(--bg3);border:1px solid var(--border);border-radius:6px;padding:5px 9px;min-width:0;cursor:pointer}#wsb_root .wsb-tli:hover{border-color:var(--border-light)}#wsb_root .wsb-tli[aria-pressed="true"]{border-color:var(--accent);box-shadow:0 0 0 1px var(--accent)}#wsb_root .wsb-tli[aria-disabled="true"]{cursor:default}#wsb_root .wsb-tli[aria-disabled="true"] b{color:var(--text2)}#wsb_root .wsb-tli:focus-visible{outline:2px solid var(--focus);outline-offset:1px}#wsb_root .wsb-tli>*{display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}#wsb_root .wsb-tli b{font-size:12.5px}#wsb_root .wsb-tli span{font-size:11.5px;color:var(--text2);line-height:1.35}#wsb_root .wsb-tli span.wsb-v-warn{color:var(--yellow)}' +
+            '@media (max-height:760px){#wsb_root .wsb-lay .wsb-sk svg{height:72px}}#wsb_root .wsb-foot-s{position:sticky;bottom:-9px;z-index:2;background:var(--bg2);margin:8px -10px -8px;padding:8px 10px}#wsb_root .wsb-ed[data-form="s"] .wsb-foot-s{bottom:34px}',
+        '@media (pointer:coarse){#wsb_root .wsb-ed:not([data-form="s"]) .wsb-wdb{max-height:calc(var(--wsb-h,100000px) - 50px)}#wsb_root .wsb-wl{height:calc(var(--wsb-h,300px) - 52px)}#wsb_root .wsb-ed:is([data-form="xl"],[data-form="l"]) .wsb-wsp:not([data-sec="casing"]){grid-template-columns:minmax(0,740px) minmax(0,1fr)}#wsb_root .wsb-cg .wsb-ci,#wsb_root .wsb-oh .wsb-ci,#wsb_root .wsb-svt td.wsb-ed1 .wsb-ci{height:36px;min-height:36px;padding-left:4px;padding-right:4px}#wsb_root .wsb-cg .wsb-ro,#wsb_root .wsb-cg-f,#wsb_root .wsb-tli{min-height:36px}}',
         '@media (max-width:480px){#wsb_root .wsb-wpt :is(td,th){padding-left:5px;padding-right:5px}#wsb_root .wsb-wpt th{white-space:normal;letter-spacing:0}}',      // a phone: the depths of the last column are whole
-        '@media (max-width:760px){#wsb_root .wsb-secs.wsb-seg{flex-wrap:nowrap;overflow-x:auto;-webkit-overflow-scrolling:touch;overscroll-behavior-x:contain}#wsb_root .wsb-secs .wsb-tab{flex:0 0 auto;white-space:nowrap;min-height:40px}#wsb_root .wsb-cg{grid-template-columns:repeat(2,minmax(0,1fr))}#wsb_root .wsb-lg{grid-template-columns:minmax(0,1fr)}#wsb_root .wsb-ro{min-height:40px}' +
+        '@media (max-width:760px){#wsb_root .wsb-secs.wsb-seg{flex-wrap:nowrap;overflow-x:auto;-webkit-overflow-scrolling:touch;overscroll-behavior-x:contain}#wsb_root .wsb-secs .wsb-tab{flex:0 0 auto;white-space:nowrap;min-height:40px}#wsb_root .wsb-lay{grid-template-columns:repeat(2,minmax(0,1fr))}#wsb_root .wsb-tl{grid-template-columns:minmax(0,1fr)}#wsb_root .wsb-lg{grid-template-columns:minmax(0,1fr)}#wsb_root .wsb-ro{min-height:40px}' +
             '#wsb_root .wsb-two{grid-template-columns:minmax(0,1fr)}#wsb_root .wsb-prev{position:static}#wsb_root .wsb-cards{grid-template-columns:repeat(2,minmax(0,1fr))}}'
     ].join('\n');
     function _css() {
@@ -202454,9 +202546,9 @@ Object.assign(H,{onShow:fill,renderBook,print,printRun:run,printItems:items,book
     }
 
     // ── the start wizards ──────────────────────────────────────────────────────────────────────────────────
-    var A = { path: '', root: null, lay: 'land3', d: {}, tub: 'natflow', size: null, wt: null, bot: '', tpl: '', text: '', cols: {}, okay: '', fresh: true, err: {}, sk: {} };
+    var A = { path: '', root: null, lay: 'land3', d: {}, tub: 'natflow', size: null, wt: null, bot: '', tpl: '', step: 1, text: '', cols: {}, okay: '', fresh: true, err: {}, sk: {} };
     var PATHS = [['casing', 'From the casing', 'Pick a casing layout, set the shoe depths, then choose the string inside.'], ['string', 'From the string', 'Tubing size, weight and depth, then a finished completion or bare pipe.'], ['test', 'From a test string', 'A work string with the test tools in place.'],
-                 ['describe', 'Describe it', 'Type or paste the well line by line in plain words and watch it take shape.'], ['wp', 'From Well Performance', 'Take the strings of the Well Performance model of this well.'], ['examples', 'Example wells', 'Finished wells to look at or to change into yours.']];
+                 ['describe', 'Describe it', 'Type or paste the well line by line in plain words and watch it take shape.'], ['wp', 'From Nodal Analysis', 'Take the strings of the Nodal Analysis model of this well.'], ['examples', 'Example wells', 'Finished wells to look at or to change into yours.']];
     function _thumb(key, M, w, h) {
         var D = G.WTS_schem_draw, r;
         try { r = D.svg(M, {}, { compact: true, theme: 'dark', scale: 'fit', width: w, height: h, labels: 'off', rock: false, numbers: false, marks: false, tvd: false, sel: [], fmt: G.WTS_schem_fmt, uid: 'wst' + key + '-', aria: '' }); } catch (e) { return ''; }
@@ -202510,12 +202602,15 @@ Object.assign(H,{onShow:fill,renderBook,print,printRun:run,printItems:items,book
         }
         return { ok: true, M: M, sel: [sid], notes: notes.filter(function (n) { return n.code !== 'NOMINAL_LEN'; }) };
     }
+    // the finished completions as a plain list: name and one line; the whole text of the picked one under it
     function _tplCards(a, M, cur, work, act) {
-        var F = a.fmt, L = _L(), keys = L.templateKeys().filter(function (k) { var nd = L.TEMPLATES[k].needs || {}; return (L.TEMPLATES[k].kind === 'work') === !!work && k !== 'dualshort' && nd.inTubing !== true; }), b = _parse(F, 'depth', A.bot === '' ? _defBot(a, M) : A.bot, '-');
-        return '<div class="wsb-cards">' + [['', 'Bare pipe', 'One run of pipe to the depth; add the tools yourself.']].concat(keys.map(function (k) { return [k, L.TEMPLATES[k].name, L.TEMPLATES[k].desc]; })).map(function (x) {
+        var F = a.fmt, L = _L(), keys = L.templateKeys().filter(function (k) { var nd = L.TEMPLATES[k].needs || {}; return (L.TEMPLATES[k].kind === 'work') === !!work && k !== 'dualshort' && nd.inTubing !== true; }), b = _parse(F, 'depth', A.bot === '' ? _defBot(a, M) : A.bot, '-'), said = '';
+        var h = '<div class="wsb-tl" role="group" aria-label="' + (work ? 'Test string' : 'Completion') + '">' + [['', 'Bare pipe', 'One run of pipe to the depth; add the tools yourself.']].concat(keys.map(function (k) { return [k, L.TEMPLATES[k].name, L.TEMPLATES[k].desc]; })).map(function (x) {
             var f = x[0] ? L.fits(x[0], M || _S().blank(), { od_in: A.size, bottom_ft: _fin(b.v) ? b.v : undefined, metric: F.metric() }) : { ok: true };
-            return '<button type="button" class="wsb-card2" data-act="' + act + '" data-v="' + x[0] + '" aria-pressed="' + (cur === x[0]) + '"' + (f.ok ? '' : ' aria-disabled="true"') + '><b>' + esc(x[1]) + '</b><span>' + esc(x[2]) + '</span>' + (f.ok ? '' : '<span class="wsb-v-warn">' + esc(f.text) + '</span>') + '</button>';
+            if (cur === x[0]) said = x[2];
+            return '<button type="button" class="wsb-tli" data-act="' + act + '" data-v="' + x[0] + '" aria-pressed="' + (cur === x[0]) + '" title="' + esc(f.ok ? x[2] : f.text) + '"' + (f.ok ? '' : ' aria-disabled="true"') + '><b>' + esc(x[1]) + '</b><span' + (f.ok ? '' : ' class="wsb-v-warn"') + '>' + esc(f.ok ? x[2] : f.text) + '</span></button>';
         }).join('') + '</div>';
+        return h + '<p class="wsb-hint wsb-tls">' + esc(said) + '</p>';
     }
     function _sizeRow(a, M, work) {
         var F = a.fmt, type = work ? 'drillpipe' : 'tubing';
@@ -202536,7 +202631,8 @@ Object.assign(H,{onShow:fill,renderBook,print,printRun:run,printItems:items,book
         W.a = a; _sys(a);
         var S = _S(), F = a.fmt, ui = a.ui, M = a.M(), h = '<div class="wsb-p3">', r, L = _L();
         if (!A.path) return h + '<div class="wsb-cards">' + PATHS.map(function (p) { return '<button type="button" class="wsb-card2" data-act="path" data-v="' + p[0] + '"><b>' + esc(p[1]) + '</b><span>' + esc(p[2]) + '</span></button>'; }).join('') + '</div></div>';
-        h += '<div class="wsb-bar">' + ui.btn('\u2190 Other ways to start', 'path', { v: '' }) + '<div class="wsb-h">' + esc(PATHS.filter(function (p) { return p[0] === A.path; })[0][1]) + '</div></div>';
+        h += '<div class="wsb-bar">' + ui.btn('\u2190 Other ways to start', 'path', { v: '' }) + '<div class="wsb-h">' + esc(PATHS.filter(function (p) { return p[0] === A.path; })[0][1]) + '</div>' +
+            (A.path === 'casing' && !_inner(M).length ? '<span class="wsb-sub">' + (A.step === 2 ? 'Step 2 of 2: the string' : 'Step 1 of 2: the casing') + '</span>' : '') + '</div>';
         if (A.path === 'examples') return h + '<div class="wsb-cards">' + Object.keys(L.SAMPLES).map(function (k) { var s = L.SAMPLES[k], id = 'x' + k; if (!A.sk[id]) { var m = s.build(); A.sk[id] = m ? _thumb(id, m, 190, 210) : ''; } return '<button type="button" class="wsb-card2" data-act="exload" data-v="' + k + '">' + A.sk[id] + '<b>' + esc(s.name + (s.what ? ' \u2014 ' + s.what : '')) + '</b><span>' + esc(_asked(a, 'exload.' + k) ? 'Press again to replace what is drawn now' : s.desc) + '</span></button>'; }).join('') + '</div>' + (_has(M) ? K().verdict('note', 'An example replaces what is drawn now; issued revisions and assembly records stay. Undo brings it back.') : '') + '</div>';
         if (A.path === 'wp') return h + _wpHtml(a) + '</div>';
         if (A.path === 'describe') {
@@ -202550,36 +202646,39 @@ Object.assign(H,{onShow:fill,renderBook,print,printRun:run,printItems:items,book
         }
         var steps = '', repl = '', work = A.path === 'test', base = M, one, all;
         if (A.path === 'casing') {
-            steps += '<div class="wsb-step">1. Casing layout</div><div class="wsb-cards">' + Object.keys(L.LAYOUTS).map(function (k) {
+            var two = !_inner(M).length;      // a string that is drawn already stays: nothing to ask in a second step
+            if (!two) A.step = 1;
+            steps += (A.step === 2 ? '<div style="display:none">' : '') + '<div class="wsb-step">Casing layout</div><div class="wsb-lay">' + Object.keys(L.LAYOUTS).map(function (k) {
                 var q = L.LAYOUTS[k], id = k + (F.metric() ? 'm' : 'f'), m;
                 if (!A.sk[id]) { m = S.op.applyLayout(S.blank(), k, { metric: F.metric() }); A.sk[id] = m.ok ? _thumb(id, m.M, 150, 170) : ''; }
-                return '<button type="button" class="wsb-card2" data-act="lay" data-v="' + k + '" aria-pressed="' + (A.lay === k) + '">' + A.sk[id] + '<b>' + esc(q.name) + '</b><span>' + esc(q.desc) + '</span></button>';
-            }).join('') + '</div><div class="wsb-step">2. Depths</div><div class="wsb-fg" data-wsb-key="dep:' + A.lay + '">';
+                return '<button type="button" class="wsb-card2" data-act="lay" data-v="' + k + '" aria-pressed="' + (A.lay === k) + '" title="' + esc(q.desc) + '">' + A.sk[id] + '<b>' + esc(q.name) + '</b></button>';
+            }).join('') + '</div><p class="wsb-hint wsb-tls">' + esc(L.LAYOUTS[A.lay].desc) + '</p><div class="wsb-step">Depths</div><div class="wsb-fg" data-wsb-key="dep:' + A.lay + '">';
             var d = _layDepths(F, A.lay);
             L.LAYOUTS[A.lay].inputs.forEach(function (q) { steps += _ctl(F, 's.d.' + q.k, { label: q.label, ty: 'depth', raw: true }, d.v['_' + q.k], '', d.err[q.k] ? { text: d.v['_' + q.k], msg: d.err[q.k] } : null); });
-            steps += '</div>';
+            steps += '</div>' + (A.step === 2 ? '</div>' : '');
             r = _baseCasing(a);
             if (r.ok) base = r.M;
             var old = _casingStrings(M).length;
             if (old) repl = K().verdict('warn', 'This replaces the ' + (old === 1 ? 'casing string' : F.fmt(old, 0, 0) + ' casing strings') + ' there ' + (old === 1 ? 'is' : 'are') + ' now' + (_inner(M).length ? '; the strings inside stay as they are' : '') + '. Undo brings the old casing back.');
-            if (!_inner(M).length) {
+            if (two) {
                 _strDefaults(a, r.ok ? base : null, false);
-                steps += '<div class="wsb-step">3. The string inside</div><div class="wsb-bar">' + [['none', 'None yet'], ['str', 'Add a string']].map(function (x) { return '<button type="button" class="wsb-btn" data-act="tubon" data-v="' + x[0] + '" aria-pressed="' + ((A.tub === 'none') === (x[0] === 'none')) + '">' + x[1] + '</button>'; }).join('') + '</div>';
-                if (A.tub !== 'none') steps += _sizeRow(a, base, false) + '<div style="height:8px"></div>' + _tplCards(a, base, A.tub === 'bare' ? '' : A.tub, false, 'tub');
+                if (A.step === 2) steps += '<div class="wsb-bar">' + [['none', 'None yet'], ['str', 'Add a string']].map(function (x) { return '<button type="button" class="wsb-btn" data-act="tubon" data-v="' + x[0] + '" aria-pressed="' + ((A.tub === 'none') === (x[0] === 'none')) + '">' + x[1] + '</button>'; }).join('') + '</div>';
+                if (A.step === 2 && A.tub !== 'none') steps += _sizeRow(a, base, false) + _tplCards(a, base, A.tub === 'bare' ? '' : A.tub, false, 'tub');
             }
         } else {
             _strDefaults(a, M, work);
             if (work && !_casingStrings(M).length) steps += K().verdict('note', 'No casing is drawn yet. The test strings for a cased hole need it first.') + '<div class="wsb-bar" style="margin:0 0 10px">' + ui.btn('From the casing', 'path', { v: 'casing' }) + '</div>';
-            steps += '<div class="wsb-step">1. Pipe and depth</div>' + _sizeRow(a, M, work) + '<div class="wsb-step">2. ' + (work ? 'Test string' : 'Completion') + '</div>' + _tplCards(a, M, A.tpl, work, 'tpl');
+            steps += '<div class="wsb-step">Pipe and depth</div>' + _sizeRow(a, M, work) + '<div class="wsb-step">' + (work ? 'Test string' : 'Completion') + '</div>' + _tplCards(a, M, A.tpl, work, 'tpl');
             if (_inner(M).length) steps += K().verdict('note', 'This adds a string beside ' + _inner(M).map(function (s) { return s.name; }).join(', ') + '.');
         }
         one = _startRes(a);
         all = one.ok ? S.checks(one.M, S.ctxOf(one.M), { fmt: F }).filter(function (c) { return c.sev === 'error'; }) : [];
-        h += '<div class="wsb-two"><div>' + steps + '</div><div class="wsb-prev">' + (one.ok ? _thumb('prev', one.M, 250, 420) : '') + '</div></div>';
+        h += '<div class="wsb-two"><div>' + steps + '</div><div class="wsb-prev">' + (one.ok ? _thumb('prev', one.M, 280, _fin(G.innerHeight) && G.innerHeight < 760 ? 360 : 460) : '') + '</div></div>';
         if (!one.ok) h += K().verdict('bad', one.error.text);
         all.slice(0, 6).forEach(function (c) { h += K().verdict('warn', c.text); });
         h += repl;                                       // beside the button, where it is read
-        return h + '<div class="wsb-foot">' + ui.btn(_asked(a, 'stgo') ? 'Press again to replace the casing' : A.path === 'casing' ? 'Draw this well' : 'Add this string', 'stgo', { pri: true, disabled: !one.ok }) + '<span class="wsb-sub">Depths, weights and tool lengths are example values: change them to your well. One undo step.</span></div></div>';
+        var next = A.path !== 'casing' || !two ? '' : (A.step === 2 ? ui.btn('\u2190 Back: the casing', 'ststep', { v: 1 }) : ui.btn('Next: the string \u2192', 'ststep', { v: 2, disabled: !r.ok }));
+        return h + '<div class="wsb-foot wsb-foot-s">' + next + ui.btn(_asked(a, 'stgo') ? 'Press again to replace the casing' : A.path === 'casing' ? 'Draw this well' : 'Add this string', 'stgo', { pri: true, disabled: !one.ok }) + '<span class="wsb-sub">Depths, weights and tool lengths are example values: change them to your well. One undo step.</span></div></div>';
     }
     function _describe(a) {
         var C = G.WTS_schem_cmd, M = a.M(), t = String(A.text).trim(), F = a.fmt;
@@ -202620,7 +202719,8 @@ Object.assign(H,{onShow:fill,renderBook,print,printRun:run,printItems:items,book
     function _startAct(name, el, a) {
         var v = _attr(el, 'data-v'), r, S = _S(), lab, P;
         if (!/^(?:wpin|exload|stgo)$/.test(name)) W.sure = null;
-        if (name === 'path') { A.path = v || ''; A.size = null; A.wt = null; A.bot = ''; W.other = {}; _startPaint(a); return true; }
+        if (name === 'ststep') { A.step = v === '2' ? 2 : 1; _startPaint(a); var bx = A.root && A.root.closest ? A.root.closest('.wsb-dlg') : null; if (bx) bx.scrollTop = 0; K().top(); return true; }
+        if (name === 'path') { A.step = 1; A.path = v || ''; A.size = null; A.wt = null; A.bot = ''; W.other = {}; _startPaint(a); return true; }
         if (name === 'lay') { A.lay = v; A.size = null; A.bot = ''; _startPaint(a); return true; }
         if (name === 'tub') { A.tub = v || 'bare'; _startPaint(a); return true; }
         if (name === 'tubon') { A.tub = v === 'none' ? 'none' : 'natflow'; _startPaint(a); return true; }
@@ -202691,7 +202791,7 @@ Object.assign(H,{onShow:fill,renderBook,print,printRun:run,printItems:items,book
     };
     X.wellview = {
         key: 'wellview', order: 5, slot: 'view:well', title: 'Well data',
-        html: function (a) { W.view = true; var h = '<div class="wsb-p3 wsb-wd"><div class="wts-tabs wts-tabs--sub wsb-secs" role="tablist" aria-label="Well data">' + _secsHtml(a) + '</div><div class="wsb-wdb">' + _secHtml(a) + '</div></div>'; W.view = null; return h; },
+        html: function (a) { W.view = true; var h = '<div class="wsb-p3 wsb-wd"><div class="wts-tabs wts-tabs--sub wsb-secs" role="tablist" aria-label="Well data">' + _secsHtml(a) + '</div><div class="wsb-wsp" data-sec="' + W.sec + '"><div class="wsb-wdb">' + _secHtml(a) + '</div><div class="wsb-wl" role="img" aria-label="The well as it is drawn now"></div></div></div>'; W.view = null; return h; },
         bind: function (root, a) {      // a new page: the drafts of the other one go
             _clear(); A.path = ''; A.text = ''; A.cols = {}; A.okay = ''; A.d = {}; A.bot = ''; A.size = null;
             _bindWell(root, a);
@@ -202700,13 +202800,13 @@ Object.assign(H,{onShow:fill,renderBook,print,printRun:run,printItems:items,book
             // its sections are known to the search box and the help like every list of tabs
             if (G.WTS_panes && typeof G.WTS_panes.register === 'function') G.WTS_panes.register({ key: 'schematic_well', root: root, sub: true, ids: SECS.map(function (x) { return x[0]; }), id: function () { return W.sec; }, idOf: function () { return null; }, open: function (id) { _goSec(a, id); return true; } });
         },
-        render: function (a, why) { if (why === 'units') FL().reset(); if (!/^(?:mount|select|zoom)$/.test(why)) { _paint(a); if (why === 'view') _secShow(); } },
+        render: function (a, why) { if (why === 'units') FL().reset(); if (!/^(?:mount|select|zoom)$/.test(why)) { _paint(a); if (why === 'view') _secShow(); } else if (why === 'zoom') _live(a); },
         openAt: function (a, arg) { _arg(a, arg); _paint(a); _secShow(); },
         act: _act
     };
     X.start = {
         key: 'start', order: 10, slot: 'dialog', title: 'Start a schematic',
-        html: function (a, arg) { if (arg && arg !== A.arg) { A.arg = arg; var p = typeof arg === 'string' ? arg : arg.path; A.path = PATHS.some(function (x) { return x[0] === p; }) ? p : ''; A.size = null; A.bot = ''; } return _startHtml(a); },
+        html: function (a, arg) { if (arg && arg !== A.arg) { A.arg = arg; var p = typeof arg === 'string' ? arg : arg.path; A.path = PATHS.some(function (x) { return x[0] === p; }) ? p : ''; A.step = 1; A.size = null; A.bot = ''; } return _startHtml(a); },
         bind: function (root, a) { K().css(); _css(); A.root = root; FS().reset(); FS().bind(root, a); },
         render: function (a, why) { if (why === 'units') FS().reset(); if (!/^(open|select|zoom|view)$/.test(why)) _startPaint(a); },
         act: _startAct,
@@ -203822,11 +203922,12 @@ Object.assign(H,{onShow:fill,renderBook,print,printRun:run,printItems:items,book
         if (eR) { eR.style.display = r ? '' : 'none'; eR.classList[rDock ? 'remove' : 'add']('wsb-over'); }
         if (eS) { eS.style.display = s ? '' : 'none'; eS.classList[sDock ? 'remove' : 'add']('wsb-over'); eS.classList[ST.view === 'tally' ? 'add' : 'remove']('wsb-canx'); }
         ed.setAttribute('data-view', ST.view); ed.setAttribute('data-form', f);
-        [['wsb-full', ST.full], ['wsb-rail-on', r], ['wsb-side-on', s], ['wsb-tv', _isTrue(M) && _hasContent(M) && ST.view === 'drawing'], ['wsb-none', !_hasContent(M)], ['wsb-dlg-on', big], ['wsb-dlg-s', !!ST.dlg && !big],
+        [['wsb-nar', f === 'm' && (main.clientWidth || 999) < 760], ['wsb-full', ST.full],      // a tablet with the left menu beside the page
+            ['wsb-rail-on', r], ['wsb-side-on', s], ['wsb-tv', _isTrue(M) && _hasContent(M) && ST.view === 'drawing'], ['wsb-none', !_hasContent(M)], ['wsb-dlg-on', big], ['wsb-dlg-s', !!ST.dlg && !big],
             ['wsb-solo', _mods().some(function (x) { return x.slot === 'view' && x.name === ST.view && x.m.solo === true; })]].forEach(function (c) { ed.classList[c[1] ? 'add' : 'remove'](c[0]); });
         var rb = $('wsb_railb'); if (rb) { rb.setAttribute('aria-expanded', r ? 'true' : 'false'); rb.style.display = ''; }
-        // over the drawing the panel opens with a press: the button shows while a row is picked
-        var sb = $('wsb_sideb'); if (sb) sb.style.display = _hasContent(M) && !sDock && !s && ST.sel.length ? '' : 'none';
+        // over the drawing the panel opens with a press; the button is there all the time, so nothing moves when a row is picked
+        var sb = $('wsb_sideb'), pk = ST.sel.length > 0; if (sb) { sb.style.display = _hasContent(M) && !sDock && ST.view === 'drawing' ? '' : 'none'; sb.setAttribute('aria-disabled', pk ? 'false' : 'true'); sb.setAttribute('aria-expanded', s ? 'true' : 'false'); sb.title = pk ? 'Depth, length, sizes and make-up of the picked row' : 'Pick a row in the drawing first'; }
     }
     // the tools of the open tab; one that is not of this tab is not there, and never in More either
     function _syncBar(M) {
@@ -204087,7 +204188,9 @@ Object.assign(H,{onShow:fill,renderBook,print,printRun:run,printItems:items,book
         if (_fin(ex)) o.exag = ex;
         ST.w = w; ST.h = _drawRoom();
         if (w) o.width = w;
-        if (ST.fit) o.height = _availH(); else o.zoom = ST.zoom;
+        // where the zoom buttons would lie on a title or a label (the True view of a phone, a narrow drawing between two panels) they get a strip of their own
+        var strip = _form() === 's' ? _isTrue(M) : (w > 0 && w < 440), rt = $('wsb_root') ? $('wsb_root').querySelector('.wsb-ed') : null; if (rt) rt.classList[strip ? 'add' : 'remove']('wsb-zpad');
+        if (ST.fit) o.height = _availH() - (strip ? 44 : 0); else o.zoom = ST.zoom;
         return o;
     }
     function _emptyHtml() {
@@ -204108,7 +204211,7 @@ Object.assign(H,{onShow:fill,renderBook,print,printRun:run,printItems:items,book
         var nosv = $('wsb_nosv'), noPath = _hasContent(M) && _isTrue(M) && !M.survey;
         if (nosv) {
             nosv.style.display = noPath ? '' : 'none';
-            nosv.innerHTML = noPath ? '<span>No survey yet, so the well is drawn vertical.</span> ' + UI.btn('Add a survey', 'survey') + (_wpSurvey() ? ' ' + UI.btn('Import it from Well Performance', 'svimport') : '') : '';
+            nosv.innerHTML = noPath ? '<span>No survey yet, so the well is drawn vertical.</span> ' + UI.btn('Add a survey', 'survey') + (_wpSurvey() ? ' ' + UI.btn('Import it from Nodal Analysis', 'svimport') : '') : '';
         }
         if ($('wsb_probe')) { $('wsb_probe').style.display = _hasContent(M) ? '' : 'none'; if (/^(?:Press|Move over|Not to scale|Depth to scale|$)/.test($('wsb_probe').textContent)) _probeSay(_probeHint(), true); }
         if (!_hasContent(M)) {
@@ -204209,41 +204312,43 @@ Object.assign(H,{onShow:fill,renderBook,print,printRun:run,printItems:items,book
         return '<div id="wsb_handle" class="wsb-handle">' + (one ? '<button type="button" class="wsb-hbtn wsb-grip" data-grip="' + esc(id) + '" data-act="rowmenu" data-id="' + esc(id) + '" tabindex="-1" aria-label="Drag ' + esc(nm) + ' to a depth" title="Drag to a depth">&#8597;</button>' : '') +
             '<button type="button" class="wsb-hbtn" data-act="rowmenu" data-id="' + esc(id) + '" aria-haspopup="menu" aria-label="Menu for ' + esc(nm) + '" title="More for ' + esc(nm) + '">&#8943;</button></div>';
     }
+    // where the handle stands: beside the row (Simple view), beside its label or the path (True view). It never covers the end of a string, a label,
+    // the depth scale or the zoom buttons: when it would, it takes the free place nearest to the row
     function _placeHandle(M) {
-        var h = $('wsb_handle'), L = ST.lay, id = ST.sel[ST.sel.length - 1], S = _S(), f = h ? S.find(M, id) : null, d = f ? S.depths(M, _ctx()).byString[f.sid].rows[f.i] : null, x = null, y = null;
+        var h = $('wsb_handle'), L = ST.lay, id = ST.sel[ST.sel.length - 1], S = _S(), f = h ? S.find(M, id) : null, D = f ? S.depths(M, _ctx()).byString : null, d = D ? D[f.sid].rows[f.i] : null, cv = $('wsb_canvas'), box = $('wsb_draw');
         if (!h || !L || !d) return;
-        var hw = (h.offsetWidth || 72) + 4, hh = (h.offsetHeight || 34) / 2;      // finger-sized in the iPhone app
+        var hw = (h.offsetWidth || 72) + 4, hh = (h.offsetHeight || 34) / 2, all = [], own = null, cand = [], q = null, me = null, x = null, y = null, best = 1e9;      // finger-sized in the iPhone app
+        var c0 = null; try { c0 = cv ? cv.getBoundingClientRect() : null; } catch (e) { c0 = null; }
+        var add = function (e, w) { var b = null; try { b = e.getBoundingClientRect(); } catch (e2) { b = null; } if (!b || !(b.width > 0) || !c0) return null; b = { x0: b.left - c0.left - 1, y0: b.top - c0.top - 1, x1: b.right - c0.left + 1, y1: b.bottom - c0.top + 1 }; all.push([b, w]); return b; };
+        Array.prototype.slice.call(cv && c0 && c0.width > 0 ? cv.querySelectorAll('svg text') : []).forEach(function (t) {
+            var g = typeof t.closest === 'function' ? t.closest('[data-label-for]') : null, mine = !!g && g.getAttribute('data-label-for') === id, b = add(t, mine ? 3 : 1);
+            if (b && mine) own = own ? { x0: Math.min(own.x0, b.x0), y0: Math.min(own.y0, b.y0), x1: Math.max(own.x1, b.x1), y1: Math.max(own.y1, b.y1) } : b;
+        });
+        var zb = $('wsb_root') ? $('wsb_root').querySelector('.wsb-zoom') : null; if (zb && all.length) add(zb, 5);
+        var lows = M.strings.filter(function (s) { return s.role === 'tubing' && s.rows.length; });
         if (L.tv) {
-            // beside the label of the row (the picture is dense along the path), else beside the path
-            // among the places beside and below its label and on both sides of the path: the one that covers the fewest labels, its own first of all
-            var q = L.map.xyOf((d.top + d.bot) / 2), cv = $('wsb_canvas'), box = $('wsb_draw'), all = [], own = null, best = 1e9;
-            try {
-                Array.prototype.slice.call(cv ? cv.querySelectorAll('svg [data-label-for]') : []).forEach(function (g) {      // the texts of a label, without the leader
-                    var bb = null, me = g.getAttribute('data-label-for') === id;
-                    Array.prototype.slice.call(g.querySelectorAll('text')).forEach(function (t) {
-                        var z = t.getBBox();
-                        if (!(z.width > 0)) return;
-                        bb = bb ? { x0: Math.min(bb.x0, z.x), y0: Math.min(bb.y0, z.y), x1: Math.max(bb.x1, z.x + z.width), y1: Math.max(bb.y1, z.y + z.height) } : { x0: z.x, y0: z.y, x1: z.x + z.width, y1: z.y + z.height };
-                    });
-                    if (bb) { all.push([bb, me ? 3 : 1]); if (me) own = bb; }
-                });
-            } catch (e) { all = []; own = null; }
-            var cand = [], vx0 = box ? box.scrollLeft || 0 : 0, vx1 = box && box.clientWidth ? vx0 + box.clientWidth : L.width, vy0 = box ? box.scrollTop || 0 : 0, vy1 = box && box.clientHeight ? vy0 + box.clientHeight : L.height;
+            q = L.map.xyOf((d.top + d.bot) / 2);
+            lows.forEach(function (s) { var e = L.map.xyOf(D[s.id].bot); if (e) all.push([{ x0: e.x - 16, y0: e.y - 26, x1: e.x + 16, y1: e.y + 12 }, 5]); });
+            var pb = D[f.sid].bot, pi, pt; if (all.length) for (pi = 0; pi <= 60; pi++) { pt = L.map.xyOf(pb * pi / 60); if (pt) all.push([{ x0: pt.x - 11, y0: pt.y - 11, x1: pt.x + 11, y1: pt.y + 11 }, 0.5]); }      // the well itself stays in sight too
             if (own) { var my = (own.y0 + own.y1) / 2, lf = q && (own.x0 + own.x1) / 2 < q.x; cand.push([lf ? own.x0 - hw : own.x1 + 4, my], [lf ? own.x1 + 4 : own.x0 - hw, my], [own.x0, own.y1 + hh + 2], [own.x0, own.y0 - hh - 2]); }
-            if (q) {
-                cand.push([q.x - hw - 24, q.y], [q.x + 34, q.y]);
-                // no free place there: the free place nearest to the tool
-                var gr = [], gx, gy;
-                for (gy = q.y - 160; gy <= q.y + 200; gy += 12) for (gx = vx0 + 4; gx + hw <= vx1; gx += 12) if (gx > q.x + 14 || gx + hw < q.x - 14 || Math.abs(gy - q.y) > hh + 14) gr.push([gx, gy, Math.abs(gx + (gx < q.x ? hw : 0) - q.x) + Math.abs(gy - q.y)]);
-                gr.sort(function (a, b) { return a[2] - b[2]; }); cand = cand.concat(gr);
-            }
-            cand.forEach(function (c, i) {
-                var out = c[0] < vx0 + 2 || c[0] + hw > vx1 || c[1] - hh < vy0 || c[1] + hh > vy1, s = (out ? 50 : 0) + i * 0.0001;
-                all.forEach(function (l) { if (c[0] < l[0].x1 && c[0] + hw - 4 > l[0].x0 && c[1] - hh < l[0].y1 && c[1] + hh > l[0].y0) s += l[1]; });
-                if (s < best) { best = s; x = c[0]; y = c[1]; }
-            });
+            if (q) { me = { x0: q.x - 14, x1: q.x + 14, y0: q.y - 14, y1: q.y + 14 }; cand.push([q.x - hw - 24, q.y], [q.x + 34, q.y]); }
+        } else {
+            var its = _items() || [], ends = lows.map(function (s) { return s.rows[s.rows.length - 1].id; });
+            its.forEach(function (b) { if (!b) return; if (b.id === id) me = b; if (ends.indexOf(b.id) !== -1) all.push([b, 5]); });
+            if (me) { q = { x: (me.x0 + me.x1) / 2, y: (me.y0 + me.y1) / 2 }; cand.push([me.x0 - hw, q.y], [me.x1 + 6, q.y]); }
         }
-        else (_items() || []).forEach(function (b) { if (b && b.id === id) { x = b.x0 - hw; y = (b.y0 + b.y1) / 2; } });
+        var vx0 = box ? box.scrollLeft || 0 : 0, vx1 = box && box.clientWidth ? vx0 + box.clientWidth : L.width, vy0 = box ? box.scrollTop || 0 : 0, vy1 = box && box.clientHeight ? vy0 + box.clientHeight : L.height;
+        if (q && all.length) {      // the free place nearest to the row, never on the row itself
+            var gr = [], gx, gy, w0 = Math.min(q.x - me.x0, 60);
+            for (gy = q.y - 240; gy <= q.y + 240; gy += 10) for (gx = vx0 + 4; gx + hw <= vx1; gx += 10) if (gx > q.x + w0 || gx + hw < q.x - w0 || Math.abs(gy - q.y) > hh + 14) gr.push([gx, gy, Math.abs(gx + (gx < q.x ? hw : 0) - q.x) + 1.5 * Math.abs(gy - q.y)]);
+            gr.sort(function (a, b) { return a[2] - b[2]; }); cand = cand.concat(gr);
+        }
+        cand.forEach(function (c, i) {
+            var out = c[0] < vx0 + 2 || c[0] + hw > vx1 + 4 || c[1] - hh < vy0 || c[1] + hh > vy1, s = (out && all.length ? 50 : 0) + i * 0.0001;
+            if (s >= best) return;
+            all.forEach(function (l) { if (c[0] < l[0].x1 && c[0] + hw - 4 > l[0].x0 && c[1] - hh < l[0].y1 && c[1] + hh > l[0].y0) s += l[1]; });
+            if (s < best) { best = s; x = c[0]; y = c[1]; }
+        });
         if (x === null) { h.style.display = 'none'; return; }
         h.style.left = _px(Math.max(2, Math.min(L.width - hw + 2, x))); h.style.top = _px(Math.max(hh, Math.min(L.height - hh, y)));
     }
@@ -204900,7 +205005,7 @@ Object.assign(H,{onShow:fill,renderBook,print,printRun:run,printItems:items,book
         return '<p class="wsb-hint">' + esc('Paste or type one station per line: measured depth (' + lu + '), inclination and azimuth (degrees). A blank azimuth takes the nearest one known.') + '</p>' +
             '<textarea class="wsb-in wsb-ta" data-k="survey" rows="10" spellcheck="false" data-no-decimal-comma aria-label="Survey stations: measured depth, inclination, azimuth">' +
             esc(rows.map(_svLine).join('\n')) + '</textarea>' +
-            '<div class="wsb-btns">' + a.ui.btn('Use this survey', 'svgo', { pri: true }) + (_wpSurvey() ? a.ui.btn('Import it from Well Performance', 'svimport') : '') + (sv ? a.ui.btn('Remove the survey', 'svdel') : '') + '</div>';
+            '<div class="wsb-btns">' + a.ui.btn('Use this survey', 'svgo', { pri: true }) + (_wpSurvey() ? a.ui.btn('Import it from Nodal Analysis', 'svimport') : '') + (sv ? a.ui.btn('Remove the survey', 'svdel') : '') + '</div>';
     }
     function _svBind(root) {
         if (root && typeof root.addEventListener === 'function') root.addEventListener('input', function (ev) { if (ev.target && ev.target === _svBox()) ST.sv.items = _svRead(ev.target.value); });
@@ -204938,14 +205043,14 @@ Object.assign(H,{onShow:fill,renderBook,print,printRun:run,printItems:items,book
     function _wpSurvey() { var m = _wpModel(), r = m && m.well && Array.isArray(m.well.survey) ? m.well.survey : []; return r.length ? r : null; }
     function _svImport() {
         var S = _S(), M = _M(), r = _wpSurvey();
-        if (!r || !M) { _flash('The Well Performance model of this well has no survey.', 'info'); return; }
+        if (!r || !M) { _flash('The Nodal Analysis model of this well has no survey.', 'info'); return; }
         if (!r.every(function (x) { return x.length >= 3; })) { _flash('That survey is a list of measured and true vertical depths without inclinations, so the path cannot be drawn from it. Paste the stations instead.', 'error'); return; }
-        if (commit(S.op.setSurvey(M, { rows: r, source: 'wellperf' }), 'Survey from Well Performance')) _close(false);
+        if (commit(S.op.setSurvey(M, { rows: r, source: 'wellperf' }), 'Survey from Nodal Analysis')) _close(false);
     }
     function _wpImport() {
         var S = _S(), F = _F(), m = _wpModel();
-        if (!m || !S.wp || typeof S.wp.importFrom !== 'function') { _flash('There is no Well Performance model to read.', 'info'); return; }
-        commit(S.wp.importFrom(_M() || S.blank(), m, { fmt: F }), 'Import from Well Performance');
+        if (!m || !S.wp || typeof S.wp.importFrom !== 'function') { _flash('There is no Nodal Analysis model to read.', 'info'); return; }
+        commit(S.wp.importFrom(_M() || S.blank(), m, { fmt: F }), 'Import from Nodal Analysis');
     }
     // the ways to start: the wizard of the well-data module (dialog start, arg {path}) when it is loaded, else the small dialogs of this file
     var START = { casing: ['startcasing', undefined], string: ['addstring', 'tubing'], test: ['addstring', 'work'], describe: ['describe', undefined] };
@@ -204958,7 +205063,7 @@ Object.assign(H,{onShow:fill,renderBook,print,printRun:run,printItems:items,book
         var X = _X(), L = _L(), out = [{ o: 10, t: 'From the casing', d: 'Pick a casing layout, then add the string', act: 'start', v: 'casing' }, { o: 20, t: 'From the string', d: 'Size, weight and depth, with or without a completion', act: 'start', v: 'string' },
             { o: 30, t: 'From a test string', d: 'Drill pipe or tubing with downhole test tools', act: 'start', v: 'test' }, { o: 40, t: 'Describe it', d: 'Write or paste the well in plain words', act: 'start', v: 'describe' }];
         var m = _wpModel();
-        if (m && m.well && Array.isArray(m.well.strings) && m.well.strings.length) out.push({ o: 50, t: 'From Well Performance', d: 'Read the strings of the well model', act: 'wpimport', v: '' });
+        if (m && m.well && Array.isArray(m.well.strings) && m.well.strings.length) out.push({ o: 50, t: 'From Nodal Analysis', d: 'Read the strings of the well model', act: 'wpimport', v: '' });
         _mods().forEach(function (x) {
             var s = x.slot === 'dialog' && x.m.start && typeof x.m.start === 'object' ? x.m.start : null;
             if (!s) return;
@@ -205765,13 +205870,13 @@ Object.assign(H,{onShow:fill,renderBook,print,printRun:run,printItems:items,book
         '#wsb_root .wsb-ed[data-form="s"] .wsb-over{left:0;right:0;width:auto;top:auto;bottom:0;height:62%;height:calc(var(--wsb-h,480px)*.66)}#wsb_root .wsb-side>.wts-tabs{margin:0 0 8px}#wsb_root .wsb-side>:is([data-wsb-ext="row"],[data-wsb-ext="checks"])>.wsb-ext-t{display:none}',
         // a panel over the left side of the area (add a string), or one that takes all of it (start, paste, describe)
         '#wsb_root .wsb-dlg-h{display:flex;justify-content:space-between;align-items:center;gap:8px}#wsb_root .wsb-dlg-on .wsb-main{display:none}#wsb_root .wsb-dlg-on .wsb-dlg{min-height:var(--wsb-h,0);max-height:var(--wsb-h,none);overflow:auto;overscroll-behavior:contain}#wsb_root .wsb-dlg-s .wsb-dlg{position:absolute;left:0;top:0;z-index:14;width:min(440px,100%);max-height:var(--wsb-h,none);overflow:auto;border-color:var(--border-light);box-shadow:0 12px 32px rgba(0,0,0,.5)}#wsb_root .wsb-dlg [data-act="stgo"]{display:none}#wsb_root .wsb-dlg .wsb-prev{top:0}',
-        '#wsb_root .wsb-ed[data-form="s"] .wsb-dlg{max-height:none}',
+        '#wsb_root .wsb-ed[data-form="s"] .wsb-dlg{max-height:none;overflow:visible}',
         // the status line: the last message in one line, or what is at the depth under the pointer; it stays at the foot of the page on a tab that scrolls
-        '#wsb_root .wsb-status{position:sticky;bottom:-6px;z-index:11;height:28px;gap:10px;margin:6px 0 0;background:var(--bg1);overflow:visible}#wsb_root .wsb-msg{flex:1 1 auto;min-width:0;display:flex;align-items:center;gap:6px;font-size:12px}#wsb_root .wsb-msg .wsb-btn{flex:none;height:22px;padding:0 8px;font-size:11.5px;font-weight:500;background:var(--bg3)}#wsb_root .wsb-msg-x:before{content:"\\00d7"}#wsb_root .wsb-msg-b{flex:0 1 auto;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;cursor:pointer}#wsb_root .wsb-msg-b>div{display:inline}#wsb_root .wsb-msg-n{color:var(--text2)}#wsb_root .wsb-msg-b>details{display:none}',
+        '#wsb_root .wsb-status{position:sticky;bottom:-6px;z-index:11;height:28px;gap:10px;margin:6px 0 0;background:var(--bg1);overflow:visible}#wsb_root .wsb-msg{flex:1 1 auto;min-width:0;display:flex;align-items:center;gap:6px;font-size:12px}#wsb_root .wsb-msg .wsb-btn{flex:none;height:24px;padding:0 8px;font-size:11.5px;font-weight:500;background:var(--bg3)}#wsb_root .wsb-msg-x:before{content:"\\00d7"}#wsb_root .wsb-msg-b{flex:0 1 auto;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;cursor:pointer}#wsb_root .wsb-msg-b>div{display:inline}#wsb_root .wsb-msg-n{color:var(--text2)}#wsb_root .wsb-msg-b>details{display:none}',
         '#wsb_root .is-open .wsb-msg{align-items:flex-end}#wsb_root .is-open .wsb-msg-b{position:absolute;left:-1px;right:-1px;bottom:calc(100% - 1px);max-height:min(46vh,380px);overflow:auto;white-space:normal;background:var(--bg2);border:1px solid var(--border-light);border-radius:8px;padding:8px 12px;font-size:12.5px;line-height:1.45;box-shadow:0 -8px 24px rgba(0,0,0,.45)}#wsb_root .is-open .wsb-msg-b>div,#wsb_root .is-open .wsb-msg-b>details{display:block;margin-top:2px}#wsb_root .is-open .wsb-msg-b{order:-1}#wsb_root .is-open .wsb-msg-a{margin-left:auto}',
         '#wsb_root .wsb-probe{flex:1 1 0;min-width:0;overflow:hidden;text-overflow:ellipsis;font-size:12px;color:var(--text2);font-variant-numeric:tabular-nums}#wsb_root .has-msg .wsb-probe{flex:0 1 44%;text-align:right}#wsb_root .has-msg .wsb-probe.is-hint{display:none}#wsb_root .wsb-ed:not([data-view="drawing"]) .wsb-probe{display:none!important}#wsb_root .wsb-ed:not([data-view="drawing"]) .wsb-status:not(.has-msg){visibility:hidden}#wsb_root .wsb-ed[data-view="report"] .wsb-work{display:none}',
         // zoom in the corner of the drawing
-        '#wsb_tb .wts-b--ic[aria-pressed="true"]::after{content:none}#wsb_root .wsb-dbox{position:relative}#wsb_root .wsb-zoom{position:absolute;right:8px;top:8px;z-index:4;display:flex;gap:4px}#wsb_root .wsb-zoom .wts-b{height:28px;padding:0 8px;background:var(--bg2)}#wsb_root .wsb-zoom .wts-b--ic{width:28px;padding:0}#wsb_root .wsb-zm{min-width:54px;font-variant-numeric:tabular-nums}#wsb_root .wsb-none .wsb-zoom{display:none}#wsb_draw text[data-head="1"]{visibility:hidden}#wsb_root .wsb-edit{position:absolute;right:8px;bottom:8px;z-index:4}',
+        '#wsb_tb .wts-b--ic[aria-pressed="true"]::after{content:none}#wsb_root .wsb-dbox{position:relative}#wsb_root .wsb-zoom{position:absolute;right:8px;top:8px;z-index:4;display:flex;gap:4px}#wsb_root .wsb-zoom .wts-b{height:28px;padding:0 8px;background:var(--bg2)}#wsb_root .wsb-zoom .wts-b--ic{width:28px;padding:0}#wsb_root .wsb-zm{min-width:54px;font-variant-numeric:tabular-nums}#wsb_root .wsb-none .wsb-zoom{display:none}#wsb_draw text[data-head="1"]{visibility:hidden}#wsb_root .wsb-ed[data-form="s"] .wsb-strs .wts-m>.wts-b{max-width:112px;overflow:hidden;text-overflow:ellipsis}',
         '#wsb_root .wts-b--main:is([aria-expanded="true"],[aria-pressed="true"]){color:var(--on-accent)}#wsb_root .wsb-pgt{min-width:46px;text-align:center;font-size:12px;color:var(--text2);font-variant-numeric:tabular-nums}',
         // ── what stands in the tabs and panels ──
         '#wsb_root .wsb-seg{display:inline-flex;flex-wrap:wrap;gap:4px;align-items:center;background:var(--bg0);border:1px solid var(--border);border-radius:8px;padding:2px}',
@@ -205811,7 +205916,7 @@ Object.assign(H,{onShow:fill,renderBook,print,printRun:run,printItems:items,book
         '#wsb_root .wsb-ghost.wsb-tvl{width:0;border:0}#wsb_root .wsb-tvl i{display:block;position:absolute;left:-36px;top:-1px;width:72px;border-top:2px dashed #58a6ff;transform-origin:50% 50%}#wsb_root .wsb-mk.wsb-tvl i{border-color:#f0883e}#wsb_root .wsb-hair.wsb-tvl i{border-top:1px solid #8b949e}#wsb_root .wsb-gbad.wsb-tvl i{border-color:#f85149}',
         '#wsb_root .wsb-ghost.wsb-tvl span{top:-28px;left:14px}#wsb_root .wsb-ghost.wsb-tvl.wsb-tl span{left:auto;right:14px}',
         '#wsb_root .wsb-handle{position:absolute;z-index:2;display:flex;gap:2px;transform:translateY(-50%);background:var(--bg2);border:1px solid var(--accent);border-radius:8px;padding:2px;box-shadow:0 2px 8px rgba(0,0,0,.4)}',
-        '#wsb_root .wsb-hbtn{font:inherit;font-size:15px;font-weight:700;line-height:1;width:32px;height:28px;padding:0;color:var(--text);background:var(--bg4);border:0;border-radius:6px;cursor:pointer}#wsb_root .wsb-grip{cursor:grab;touch-action:none}',
+        '#wsb_root .wsb-hbtn{flex:none;font:inherit;font-size:15px;font-weight:700;line-height:1;width:32px;height:28px;padding:0;color:var(--text);background:var(--bg4);border:0;border-radius:6px;cursor:pointer}#wsb_root .wsb-grip{cursor:grab;touch-action:none}',
         '#wsb_root .wsb-ctx{position:absolute;z-index:20;min-width:190px;max-width:calc(100% - 12px);max-height:70vh;overflow:auto;display:flex;flex-direction:column;gap:2px;background:var(--bg2);border:1px solid var(--border-light);border-radius:8px;padding:5px;box-shadow:0 8px 24px rgba(0,0,0,.5)}',
         '#wsb_root .wsb-vm{display:flex;flex-direction:column;gap:4px;min-width:250px}#wsb_root .wsb-vh{font-size:10.5px;font-weight:700;color:var(--text3);text-transform:uppercase;letter-spacing:.4px;margin:6px 4px 0}',
         '#wsb_root .wsb-vr{display:flex;align-items:center;justify-content:space-between;gap:10px;font-size:12.5px;color:var(--text);padding:2px 4px}#wsb_root .wsb-vc{justify-content:flex-start;cursor:pointer}#wsb_root .wsb-vr select{font:inherit;font-size:12px;color:var(--text);background:var(--bg1);border:1px solid var(--border);border-radius:6px;padding:4px 6px;max-width:170px}#wsb_root .wsb-vr :disabled{opacity:.5}',
@@ -205821,16 +205926,18 @@ Object.assign(H,{onShow:fill,renderBook,print,printRun:run,printItems:items,book
         '#wsb_root .wsb-fits{list-style:none;margin:0;padding:0;font-size:12.5px;color:var(--text2)}#wsb_root .wsb-fits li{margin:0 0 5px}#wsb_root .wsb-lk{font:inherit;color:var(--blue);background:none;border:0;padding:0;text-align:left;cursor:pointer}#wsb_root .wsb-lk:hover{text-decoration:underline}#wsb_root .wsb-lk:focus-visible{outline:2px solid var(--focus);outline-offset:1px}',
         '#wsb_root p.wsb-ok{font-size:12.5px;margin:4px 0}#wsb_root #wsb_res .rrow{gap:12px}#wsb_root .wsb-ok{color:var(--green)}#wsb_root .wsb-bad{color:var(--red)}#wsb_root .wsb-mid{color:var(--text2)}#wsb_root .wsb-ckh.wsb-mid{color:var(--yellow)}#wsb_root .wsb-ckh{font-size:12.5px;font-weight:700;margin:8px 0 4px}',
         '#wsb_root .wsb-cks,#wsb_root .wsb-steps{list-style:none;margin:0;padding:0;font-size:12.5px}#wsb_root .wsb-ck{border-top:1px solid var(--border);padding:6px 0;color:var(--text2)}#wsb_root .wsb-ck .wsb-lk{color:var(--text)}#wsb_root .wsb-ck .wsb-dis{display:block;color:var(--text3);font-size:11.5px;margin-top:3px}#wsb_root .wsb-ign{opacity:.7}#wsb_root .wsb-ckf{display:flex;flex-wrap:wrap;gap:6px;align-items:flex-end;margin:6px 0 2px}#wsb_root .wsb-ckf .wsb-f{margin:0;flex:1 1 100%}#wsb_root .wsb-sm{font-size:11.5px;padding:5px 8px;text-align:left}',
-        '#wsb_root .wsb-det{margin:6px 0;font-size:12.5px;color:var(--text2)}#wsb_root .wsb-steps li{padding:3px 0;color:var(--text2)}#wsb_root .wsb-steps .wsb-ok{color:var(--green)}#wsb_root .wsb-steps .wsb-ok span{color:var(--text3)}#wsb_root .wsb-steps .wsb-next{color:var(--text);font-weight:600}',
+        '#wsb_root .wsb-det{margin:6px 0;font-size:12.5px;color:var(--text2)}#wsb_root .wsb-det>summary{padding:4px 0}#wsb_root .wsb-steps li{padding:3px 0;color:var(--text2)}#wsb_root .wsb-steps .wsb-ok{color:var(--green)}#wsb_root .wsb-steps .wsb-ok span{color:var(--text3)}#wsb_root .wsb-steps .wsb-next{color:var(--text);font-weight:600}',
         '#wsb_root .wsb-nosv{background:var(--bg2);border:1px solid var(--yellow);border-radius:10px;padding:8px 12px;margin-bottom:8px;font-size:12.5px;color:var(--text)}#wsb_root .wsb-nosv .wsb-btn{margin:2px 0 2px 6px}',
         '#wsb_root .wsb-cards{display:grid;grid-template-columns:repeat(auto-fill,minmax(210px,1fr));gap:8px;margin:12px 0;text-align:left}#wsb_root .wsb-card{font:inherit;text-align:left;color:var(--text2);background:var(--bg3);border:1px solid var(--border);border-radius:8px;padding:10px 12px;cursor:pointer;font-size:12px}#wsb_root .wsb-card b{display:block;font-size:13px;color:var(--text);margin-bottom:2px}#wsb_root .wsb-card:hover{border-color:var(--accent)}#wsb_root .wsb-card:focus-visible{outline:2px solid var(--focus);outline-offset:1px}#wsb_root .wsb-mid2{justify-content:center}',
         '#wsb_root .wsb-form{display:grid;grid-template-columns:repeat(auto-fit,minmax(180px,1fr));gap:4px 12px}#wsb_root .wsb-form .wsb-rowh{grid-column:1 / -1}#wsb_root .wsb-ta{font-family:"Courier New",monospace;resize:vertical;white-space:pre;overflow-x:auto}',
         // full screen: one fixed layer over the page (the safe areas of the iPhone app are in ios-styles.css, section 15)
         '#wsb_root .wsb-ed.wsb-full{position:fixed;inset:0;z-index:1000;overflow:auto;background:var(--bg1);padding:10px 12px 8px;box-sizing:border-box}',
         // a phone: the string button, + and Keep depths on one line, the typed line under them; only the bar stays in view (page kit), the panels come up from below
-        '#wsb_root .wsb-ed[data-form="s"] .wsb-l2{flex-wrap:wrap}#wsb_root .wsb-ed[data-form="s"] .wsb-cmd{order:3;flex:1 1 100%}#wsb_root .wsb-ed[data-form="s"] .wsb-keep{margin-left:auto}#wsb_root .wsb-ed[data-form="s"] .wsb-facts{justify-content:space-between;gap:0 6px;padding:0 8px}#wsb_root .wsb-ed[data-form="s"] .wsb-kpis{gap:0 8px}#wsb_root .wsb-ed[data-form="s"] .wsb-land .wsb-f{gap:5px}#wsb_root .wsb-ed[data-form="s"] .wsb-land .wsb-in{width:84px;padding:1px 4px;letter-spacing:-.4px}#wsb_root .wsb-ed[data-form="s"] .wsb-facts{position:relative}#wsb_root .wsb-ed[data-form="s"] :is([data-wsb-menu="view"],.wsb-kpis>.wts-m){position:static}#wsb_root .wsb-ed[data-form="s"] :is([data-wsb-menu="view"],.wsb-kpis>.wts-m)>.wts-p{left:0;right:0;width:auto;max-width:none}#wsb_root .wsb-ed[data-form="s"] :is(#wsb_sg_zoom,#wsb_pgt),#wsb_root .wsb-ed[data-form="s"]:is([data-view="well"],[data-view="sheet"]) .wsb-keep{display:none!important}#wsb_root .wsb-ed[data-form="s"] .wsb-cmdin .wsb-in{font-size:16px}#wsb_root .wsb-ed[data-form="s"] .wsb-chips{flex-wrap:nowrap;overflow-x:auto}#wsb_root .wsb-ed[data-form="s"] .wsb-chip{flex:0 0 auto}',
+        '#wsb_root .wsb-ed[data-form="s"] .wsb-l2{flex-wrap:wrap}#wsb_root .wsb-ed[data-form="s"] .wsb-cmd{order:3;flex:1 1 100%}#wsb_root .wsb-ed[data-form="s"] .wsb-keep{margin-left:auto}#wsb_root .wsb-ed[data-form="s"] .wsb-facts{justify-content:space-between;gap:0 6px;padding:0 8px}#wsb_root .wsb-ed[data-form="s"] .wsb-kpis{gap:0 8px}#wsb_root .wsb-ed[data-form="s"] .wsb-land .wsb-f{gap:5px}#wsb_root .wsb-ed[data-form="s"] .wsb-land .wsb-in{width:84px;padding:1px 4px;letter-spacing:-.4px}#wsb_root .wsb-ed[data-form="s"] .wsb-facts{position:relative;margin-bottom:6px}#wsb_root .wsb-ed.wsb-zpad .wsb-draw{padding-top:44px;box-sizing:border-box}#wsb_root .wsb-ed[data-form="s"] :is([data-wsb-menu="view"],.wsb-kpis>.wts-m){position:static}#wsb_root .wsb-ed[data-form="s"] :is([data-wsb-menu="view"],.wsb-kpis>.wts-m)>.wts-p{left:0;right:0;width:auto;max-width:none}#wsb_root .wsb-ed[data-form="s"] :is(#wsb_sg_zoom,#wsb_pgt),#wsb_root .wsb-ed[data-form="s"]:is([data-view="well"],[data-view="sheet"]) .wsb-keep{display:none!important}#wsb_root .wsb-ed[data-form="s"] .wsb-cmdin .wsb-in{font-size:16px}#wsb_root .wsb-ed[data-form="s"] .wsb-chips{flex-wrap:nowrap;overflow-x:auto}#wsb_root .wsb-ed[data-form="s"] .wsb-chip{flex:0 0 auto}',
         // fingers: controls of 40 px (review phone-10); the zoom steps go on a phone (two fingers zoom the drawing)
-        '@media (pointer:coarse){#wsb_root .wsb-btn,#wsb_root .wsb-chip,#wsb_root .wsb-lnk,#wsb_root .wsb-exp{min-height:40px;box-sizing:border-box}#wsb_root .wsb-lnk,#wsb_root .wsb-hbtn{min-width:40px}#wsb_root .wsb-hbtn{min-height:40px}#wsb_root .wsb-chip{border-radius:20px}#wsb_root .wsb-det>summary,#wsb_root .wsb-fold>summary{padding:13px 0}#wsb_root .wsb-fits .wsb-lk,#wsb_root .wsb-ck .wsb-lk{padding:13px 0;min-width:40px}#wsb_root .wsb-ck .wsb-lk+.wsb-dis,#wsb_root .wsb-ck .wsb-dis{margin:0}#wsb_root .wsb-strs .wsb-tab,#wsb_root .wsb-cmdin .wsb-in{height:36px}#wsb_root .wsb-facts{height:40px}#wsb_root .wsb-land .wsb-in{height:34px;font-size:16px}#wsb_root button.wsb-kpi{height:36px}#wsb_root .wsb-status{height:36px}#wsb_root .wsb-msg .wsb-btn{height:32px;min-height:32px}#wsb_root .wsb-zoom .wts-b{height:36px}#wsb_root .wsb-zoom .wts-b--ic,#wsb_root .wsb-ovx{width:36px;height:36px}}',
+        '@media (pointer:coarse){#wsb_root .wsb-in{font-size:16px}#wsb_root .wsb-btn,#wsb_root .wsb-chip,#wsb_root .wsb-lnk,#wsb_root .wsb-exp{min-height:40px;box-sizing:border-box}#wsb_root .wsb-lnk{min-width:40px}#wsb_root .wsb-hbtn{min-width:36px;min-height:36px}#wsb_root .wsb-handle{gap:0;padding:1px}#wsb_root .wsb-chip{border-radius:20px}#wsb_root .wsb-det>summary,#wsb_root .wsb-fold>summary{padding:13px 0}#wsb_root .wsb-fits .wsb-lk,#wsb_root .wsb-ck .wsb-lk{padding:13px 0;min-width:40px}#wsb_root .wsb-ck .wsb-lk+.wsb-dis,#wsb_root .wsb-ck .wsb-dis{margin:0}#wsb_root .wsb-strs .wsb-tab,#wsb_root .wsb-cmdin .wsb-in{height:36px}#wsb_root .wsb-facts{height:40px}#wsb_root .wsb-land .wsb-in{height:34px;font-size:16px}#wsb_root button.wsb-kpi{height:36px}#wsb_root .wsb-status{height:40px}#wsb_root .wsb-msg .wsb-btn{height:36px;min-height:36px}#wsb_root .wsb-zoom .wts-b{height:36px}#wsb_root .wsb-zoom .wts-b--ic,#wsb_root .wsb-ovx{width:36px;height:36px}}',
+        // every field of every tab for a finger: 36 px high and 16 px letters (smaller ones make the phone zoom the page)
+        '@media (pointer:coarse){#wsb_root#wsb_root .wsb-in{font-size:16px;min-height:36px}#wsb_root#wsb_root :is(.wsb-tick,.wsh-x label,.wsb-tnt>summary){min-height:36px;box-sizing:border-box}#wsb_root#wsb_root .wsb-cn{padding-left:3px;padding-right:3px;letter-spacing:-.6px}#wsb_root#wsb_root .wsb-exp{min-height:36px}#wsb_root#wsb_root .wsh-l .wsh-d>summary{padding:11px 0}#wsb_root#wsb_root .wsb-svt .wsb-ci{min-width:84px}#wsb_root .wts-tabs--sub .wts-tab{min-height:36px}#wsb_root .wsb-land .wsb-in{height:36px}}',
         '@media (pointer:coarse){#wsb_root .wsb-ed[data-form="s"] .wsb-zoom :is([data-act="zoomin"],[data-act="zoomout"]){display:none}}'
     ].join('\n');
     function _css() {
@@ -205871,7 +205978,9 @@ Object.assign(H,{onShow:fill,renderBook,print,printRun:run,printItems:items,book
             '<div class="wsb-l2" id="wsb_l2" data-help="typing">' +
                 '<div class="wsb-strs" id="wsb_strs"><div class="wts-tabs wts-tabs--sub" id="wsb_tb_strs" role="tablist" aria-label="Active string" style="display:none"></div>' +
                     '<span class="wts-m" id="wsb_strm"><button type="button" class="wts-b" id="wsb_strb">Strings \u25be</button><div class="wts-p wts-p--l"></div></span>' +
-                    '<span class="wts-m" id="wsb_tb_add" data-wsb-menu="add"><button type="button" class="wts-b wts-b--ic" id="wsb_addb" aria-label="Add a string" title="Add, change or remove a string">+</button><div class="wts-p wts-p--l" id="wsb_addp"></div></span></div>' +
+                    '<span class="wts-m" id="wsb_tb_add" data-wsb-menu="add"><button type="button" class="wts-b wts-b--ic" id="wsb_addb" aria-label="Add a string" title="Add, change or remove a string">+</button><div class="wts-p wts-p--l" id="wsb_addp"></div></span>' +
+                    // where the row panel has no column of its own it opens over the drawing with this button
+                    '<button type="button" class="wts-b wsb-edit" id="wsb_sideb" data-act="side" style="display:none">Edit row</button></div>' +
                 '<div class="wsb-cmd"><label class="wsb-lab" for="wsb_cmd">Type what to add or change</label>' +
                     '<div class="wsb-cmdin"><input type="text" id="wsb_cmd" class="wsb-in" data-no-decimal-comma autocomplete="off" spellcheck="false" autocapitalize="off" autocorrect="off" enterkeyhint="go" maxlength="12000" ' +
                         'aria-label="Type what to add or change, then press Enter" aria-describedby="wsb_cmd_pv" placeholder="packer at 2500 m">' +
@@ -205895,8 +206004,7 @@ Object.assign(H,{onShow:fill,renderBook,print,printRun:run,printItems:items,book
                 '<div id="wsb_stage" class="wsb-stage"><div id="wsb_view_drawing" class="wsb-view" data-wts-pane="drawing" data-help="drawing"><div id="wsb_nosv" class="wsb-nosv" style="display:none"></div>' +
  '<div class="wsb-dbox"><div class="wsb-zoom" role="group" aria-label="Zoom">' + ic('zoomout', '&#8722;', 'Zoom out', ' title="Zoom out"') + '<button type="button" class="wts-b wsb-zm" id="wsb_zoom" data-act="zoom100" title="Zoom to 100 %">100 %</button>' + ic('zoomin', '+', 'Zoom in', ' title="Zoom in"') +
                         '<button type="button" class="wts-b" data-act="fit" aria-pressed="false" title="Fit the whole well in the window">Whole well</button></div>' +
-                    '<div id="wsb_draw" class="wsb-draw rp-skip" role="application" tabindex="0" aria-label="Well schematic" style="display:none"></div>' +
-                    '<button type="button" class="wts-b wsb-edit" id="wsb_sideb" data-act="side" style="display:none">Edit this row</button></div>' +
+                    '<div id="wsb_draw" class="wsb-draw rp-skip" role="application" tabindex="0" aria-label="Well schematic" style="display:none"></div></div>' +
                     '<div id="wsb_empty" class="wsb-empty" data-help="quick"></div></div><div id="wsb_views"></div></div>' +
                 '<div id="wsb_side" class="wsb-side" style="display:none"></div></div>' +
             '<div class="wts-status wsb-status" id="wsb_status"><div id="wsb_msg" class="wsb-msg" role="status" aria-live="polite" style="display:none"></div><div id="wsb_probe" class="wsb-probe is-hint" style="display:none">' + esc(_probeHint()) + '</div></div></div>' +

@@ -70,7 +70,7 @@ module.exports = [
     z.perfs.forEach((x) => { const t = x.top_ft; x.top_ft = x.bot_ft; x.bot_ft = t; }); z.survey.rows.reverse(); z.formsX = 1; z.strings[0].name = new Array(100).join('N'); z.lineX = 2;
     const w = Array.from(app.win.WTS_schem_io.fromFile(JSON.stringify(m)).warnings), pv = () => q(app, '#wsb_cmd_pv').textContent; assert.ok(w.length >= 5); assert.strictEqual(X.openText(JSON.stringify(m), p.api()), true); w.forEach((t) => assert.ok(pv().includes(t), t)); assert.ok(/2 times/.test(pv()) && /was loaded/.test(msg(app)));
     p.undo(); assert.strictEqual(pv(), ''); X.openText(app.win.WTS_schem_io.toFile(p.model()), p.api()); assert.strictEqual(pv(), '');
-    const b = app.findAll(V + '[data-act="sh-png1"]').pop(), say = () => q(app, V + '.wsh-say[data-at="' + b.getAttribute('data-v') + '"]').textContent; click(app, b); assert.ok(say(), 'said beside the button'); for (let i = 0; i < 6; i++) await app.flushAsync(100); assert.ok(say() && !/\u2026$/.test(say()) && msg(app).includes(say()), say());
-    assert.strictEqual(app.findAll(V + '.wsh-say').filter((e) => e.textContent).length, 1); assert.ok(app.findAll(V + '.wsh-say').every((e) => !e.getAttribute('role')));
+    const b = app.findAll(V + '[data-act="sh-png1"]').pop(), say = () => q(app, V + '.wsh-say[data-at="' + b.getAttribute('data-v') + '"]').textContent; click(app, b); assert.ok(say(), 'said beside the button'); for (let i = 0; i < 6; i++) await app.flushAsync(100); assert.ok(say() === '' && msg(app) && !/\u2026$/.test(msg(app)), 'then once, in the status line: ' + msg(app));
+    assert.strictEqual(app.findAll(V + '.wsh-say').filter((e) => e.textContent).length, 0, '“Saved as” stands once, in the status line (6.4)'); assert.ok(app.findAll(V + '.wsh-say').every((e) => !e.getAttribute('role')));
   } },
 ];

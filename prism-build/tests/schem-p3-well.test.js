@@ -64,8 +64,8 @@ module.exports = [
     put(app, k + 'hole', '12-1/4'); assert.strictEqual(cas(M(app), 2).hole_in, 12.25);
     put(app, k + 'toc', '20000'); assert.ok(/above the shoe/.test(vt(app)), vt(app)); assert.strictEqual(F(app, k + 'toc').value, '20000'); app.key(F(app, k + 'toc'), 'Escape'); app.flush(5); assert.ok(!/above the shoe/.test(vt(app)));
     put(app, k + 'grade', 'P110'); assert.strictEqual(cas(M(app), 2).pipe.grade, 'P110'); assert.ok(cas(M(app), 2).rows.filter((r) => r.kind === 'casing').every((r) => r.grade === 'P110'), 'the pipe rows follow');
-    const T = app.win.WTS_schem_ext.well.test, fit = (id) => all(dlg(app), '[data-wsb-key="cs:' + id + '"] .wsb-cg-n span')[0].textContent;
-    assert.ok(/^\u2713 Passes/.test(fit(c.id)), fit(c.id)); assert.ok(/9-5\/8/.test(all(dlg(app), '[data-wsb-key="cs:' + cas(M(app), 1).id + '"] .wsb-cg-n')[0].textContent), 'usual next string of 13-3/8');
+    const T = app.win.WTS_schem_ext.well.test, fit = (id) => { const b = dlg(app).querySelector('[data-act="csfit"][data-v="' + id + '"]'); app.click(b); app.flush(5); const t = all(dlg(app), '.wsb-cg-n span')[0].textContent; assert.ok(t.endsWith(b.getAttribute('title')), 'a press shows what the tooltip says: ' + t); return t; };      // 6.4: a tick at the end of the line, the sentence under the table
+    assert.ok(/^\u2713 Passes/.test(fit(c.id)), fit(c.id)); assert.ok(/9-5\/8/.test((fit(cas(M(app), 1).id), dlg(app).querySelector('.wsb-cg-n').textContent)), 'usual next string of 13-3/8');
     // the usual next size is one that a layout of the catalogue really has after it
     const L = app.win.WTS_schem_lib, pairs = {}; Object.keys(L.LAYOUTS).forEach((q) => { const a = L.LAYOUTS[q].build({}).strings; a.forEach((s, i) => { if (i) pairs[a[i - 1].od_in + '>' + s.od_in] = 1; }); });
     [20, 13.375, 9.625, 7].forEach((od) => { const n = T.nextSize(od, null); assert.ok(n && pairs[od + '>' + n.od_in], od + ' → ' + (n && n.od_in)); });
@@ -200,7 +200,7 @@ module.exports = [
     sys(app, false);
     // each completion offered as fitting is drawn
     L.templateKeys().forEach((k) => {
-      if (k === 'dualshort') return; if (L.TEMPLATES[k].needs.inTubing) { P(app).load(null); go('string'); assert.ok(!all(dlg(app), '[data-act="tpl"]').some((b) => b.getAttribute('data-v') === k), k + ' needs a tubing first'); return; } const work = L.TEMPLATES[k].kind === 'work'; P(app).load(null); go('casing'); act(app, 'lay', 'land4'); act(app, 'tubon', 'none'); act(app, 'stgo'); go(work ? 'test' : 'string');
+      if (k === 'dualshort') return; if (L.TEMPLATES[k].needs.inTubing) { P(app).load(null); go('string'); assert.ok(!all(dlg(app), '[data-act="tpl"]').some((b) => b.getAttribute('data-v') === k), k + ' needs a tubing first'); return; } const work = L.TEMPLATES[k].kind === 'work'; P(app).load(null); go('casing'); act(app, 'lay', 'land4'); act(app, 'ststep', '2'); act(app, 'tubon', 'none'); act(app, 'stgo'); go(work ? 'test' : 'string');
       if (k === 'dual') put(app, 's.size', '2.375'); const c = all(dlg(app), '[data-act="tpl"]').filter((b) => b.getAttribute('data-v') === k)[0];
       if (c.getAttribute('aria-disabled') === 'true') { assert.ok(/open hole|offshore|does not pass/i.test(c.textContent), k + ' says why: ' + c.textContent); return; }
       act(app, 'tpl', k); assert.ok(!off(app, 'stgo'), k + ' ' + vt(app)); act(app, 'stgo'); const m = P(app).model(), er = S.checks(m, null).filter((q) => q.sev === 'error' || /^DUAL/.test(q.code)); assert.deepStrictEqual(plain(er.map((q) => q.code + ' ' + q.text)), [], k); assert.strictEqual(m.strings.filter((s) => s.role === 'tubing').length, k === 'dual' ? 2 : 1, k);
@@ -213,7 +213,7 @@ module.exports = [
     const m = M(app); assert.strictEqual(m.strings.length, 2); assert.strictEqual(rec(m), had, 'revisions and assembly records are kept'); P(app).undo(); assert.ok(M(app).strings.length > 2);
     go('examples'); act(app, 'exload', 'c3'); assert.notStrictEqual(M(app).doc.title, L.SAMPLES.c3.name); assert.ok(/Press again/.test(dlg(app).textContent)); act(app, 'exload', 'c3'); assert.strictEqual(M(app).doc.title, L.SAMPLES.c3.name); assert.strictEqual(rec(M(app)), had, 'kept with an example too');
     // a casing layout over a casing programme says what it replaces, with and without a string inside
-    go('casing'); assert.ok(/replaces the \d+ casing strings there are now; the strings inside stay/.test(vt(app)), vt(app)); P(app).load(null); go('casing'); assert.ok(!/replaces/.test(vt(app))); act(app, 'tubon', 'none'); act(app, 'stgo'); go('casing'); assert.ok(/replaces the \d+ casing strings there are now\. Undo/.test(vt(app)), vt(app));
+    go('casing'); assert.ok(/replaces the \d+ casing strings there are now; the strings inside stay/.test(vt(app)), vt(app)); P(app).load(null); go('casing'); assert.ok(!/replaces/.test(vt(app))); act(app, 'ststep', '2'); act(app, 'tubon', 'none'); act(app, 'stgo'); go('casing'); assert.ok(/replaces the \d+ casing strings there are now\. Undo/.test(vt(app)), vt(app));
     // the way in: Start… in the menu of Save, a section of the well data as its own small tab (6.4)
     UI.press(app, 'file', /^Start/); assert.strictEqual(P(app).state().dialog, 'start'); ['casing', 'string', 'describe', 'examples'].forEach((q) => assert.ok(app.find('#wsb_dlg [data-act="stpath"][data-v="' + q + '"]') || /Example/.test(dlg(app).textContent), q));
     P(app).view('well'); app.flush(5); assert.strictEqual(P(app).state().dialog, null); app.click(app.find('#wsb_views [data-v="lines"][role="tab"]')); app.flush(5); assert.ok(app.find('#wsb_views [data-v="lines"][aria-selected="true"]')); assert.ok(has(app, 'nl.kind'));
