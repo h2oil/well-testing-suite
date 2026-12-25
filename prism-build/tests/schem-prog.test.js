@@ -22,6 +22,7 @@
 //   PG18 sizes that the pipe table does not hold; the open hole line is made of a hole size only
 //   PG19 an interval gives the top, and has to agree with Top and Shoe
 //   PG20 lines that say where the depths count from, and lines that give a depth of their own
+//   PG20b a part of the well above the headings; tops that say surface
 //   PG21 the seabed is not at the rig floor
 //   PG22 other words: casing diameter, production string, two rows of headings, a depth or two weights beside the name, "Production" and "Liner" in two columns
 //   PG23 more columns of names, the word liner in a column that is not read, a section that names its string and its hole
@@ -314,6 +315,19 @@ module.exports = [
     assert.deepStrictEqual(go(E, 'Ground level = 0\n' + t(), { W }).asked, ['datum'], 'it may be an elevation: asked');
     // a height above the table is not read: said where it would change the cement to surface
     const c = T('String | OD (in) | Shoe (ft) | TOC (ft)\nSurface casing | 13-3/8 | 2500 | surface'), q = go(E, 'RKB 80 ft, water depth 300 ft\n' + c); assert.deepStrictEqual(q.asked, ['above'], q.text); assert.ok(/cement to surface is stored at 0\.00 ft/.test(q.text)); assert.deepStrictEqual(go(E, 'RKB 80 ft, water depth 300 ft\n' + c, { W: well(E, SEA) }).asked, []);
+  } },
+  { name: 'PG20b an entry of the well above the headings is never dropped: refused with its words in both dialogs, or asked; titles stay titles', wp: WP, opts: false, run(app, assert) {
+    const E = eng(false, false), t = 'String\tOD (in)\tShoe (ft)\nSurface\t13-3/8\t2500\nProduction\t9-5/8\t8000';
+    ['conductor 20 in to 300 ft', '7" liner from 7800 to 10000 ft', 'open hole 8-1/2" to 11000 ft', 'packer at 7000 ft', 'tubing 3-1/2" 9.3# to 7900 ft', 'Cement top 2000 ft', '20" 94# conductor to 300 ft cemented to surface', 'cement plug 5000 to 5200 ft', 'Casing shoe 8000 ft'].forEach((l) => {
+      const q = go(E, l + '\n' + t); refused(assert, q, /^Line 1 \(.*\) above the headings is an entry of its own/, l); assert.ok(q.text.includes(l.replace(/"/g, '\u2033').slice(0, 20)), 'its words: ' + q.text); refused(assert, go(E, l + '\n' + t, { typed: true }), /above the table is an entry of its own/, 'typed ' + l); });
+    refused(assert, go(E, 'Casing programme\nconductor 20 in to 300 ft\npacker at 7000 ft\n' + t), /^Lines 2 and 3 \("conductor 20 in to 300 ft"\) above the headings are entries of their own/, 'two of three');
+    // no typed line, but a part of the well with a number: asked with its words
+    ['conductor 20" set at 300 ft, driven', 'Existing: 20" conductor at 300 ft', 'packer 7000', 'Production casing 9-5/8" to 8000, see note'].forEach((l) => { const q = go(E, l + '\n' + t); assert.deepStrictEqual(q.asked, ['part'], l + ' ' + q.text); assert.ok(q.text.includes(l.replace(/"/g, '\u2033')), q.text); });
+    ['Casing programme, well X', 'Casing programme well 12', 'Well A-12, depths in feet', 'Rev 3', '12 Dec 2026', 'TD 8000 ft', 'datum rkb 80 ft', 'Water depth 300 ft', '13-3/8" x 9-5/8" casing programme', 'Casing design, rev 3'].forEach((l) => { const q = go(E, l + '\n' + t); assert.deepStrictEqual([q.R.ok, q.asked, q.S && q.S.length], [true, [], 2], l + ' ' + q.text); });
+    // the tops: not given, or the word surface
+    const says = (x) => { const r = E.P.read(x, {}); return E.P.says(r, {}, x).filter((s) => /start/.test(s)); }, tp = (a, b) => 'String\tOD (in)\tTop (ft)\tShoe (ft)\nSurface\t13-3/8\t' + a + '\t2500\nProduction\t9-5/8\t' + b + '\t8000', end = ' at 0.00 ft, as a typed casing line without "from".';
+    assert.deepStrictEqual(plain(says(t)), ['No top is given: every string starts' + end]); assert.deepStrictEqual(plain(says(tp('Surface', 'surface'))), ['The tops say surface: every string starts' + end]); assert.deepStrictEqual(plain(says(tp('0', '0'))), []);
+    const mix = plain(says(tp('Surface', '0'))); assert.ok(mix.length === 1 && /^The top says surface: .* starts at 0\.00 ft/.test(mix[0]), mix.join());
   } },
   { name: 'PG21 cement to the seabed without the depth of the seabed: nothing is stored there, and that is asked', wp: WP, opts: false, run(app, assert) {
     const M = eng(true, false), t = (a, b) => T('String | OD (in) | Shoe (m) | TOC (m)\nConductor | 30 | 150 | ' + a + '\nSurface | 20 | 600 | ' + b), off = plain(well(M, 'datum rkb 25 m')); off.ref.offshore = true; off.ref.water_ft = null;

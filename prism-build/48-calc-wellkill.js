@@ -114,6 +114,7 @@
 
     // ── the path of a well (6.2) ────────────────────────────────────
     // a path as WTS_wk_path makes it, read strictly → the path with the end of the string added (end), or null
+    var CLIMB = 2;                            // ft: a well that rises less than this between its perforations is taken as level
     var PATH_FIT = 0.02;                      // ft: a depth of the page that differs more no longer fits the path
     function _pathOk(p) {
         var kinds = ['tubing', 'tailpipe', 'casing'], at = 0, k = 0, end = 0;
@@ -353,6 +354,10 @@
             var pFs = HYD * sfg * stvd;
             shoe = { tvd: stvd, fg: sfg, pFrac: pFs, start: pFs - HYD * wf * stvd, end: pFs - grad * stvd };
         }
+        // 6.2: a well that climbs through its perforations is less deep there than at the top one, where the kill weight and the limits are worked out: the numbers at its shallowest point
+        var climb = null;
+        if (P && P.tvd.pts) P.tvd.pts.forEach(function (z) { if (z[0] >= tmd - 1e-6 && z[0] <= bmd + 1e-6 && z[1] < tvd - CLIMB && (!climb || z[1] < climb.tvd)) climb = { md: z[0], tvd: z[1] }; });
+        if (climb) { climb.up = tvd - climb.tvd; climb.hyd = grad * climb.tvd; climb.ob = climb.hyd - pres; climb.start = HYD * (fg - wf) * climb.tvd; climb.end = HYD * (fg - used) * climb.tvd; }
         var maspStart = shoe ? Math.min(perfStart, shoe.start) : perfStart;
         var maspEnd = shoe ? Math.min(perfEnd, shoe.end) : perfEnd;
         var endReq = Math.max(0, pres - hyd);
@@ -364,6 +369,7 @@
             governs: shoe && (shoe.start < perfStart || shoe.end < perfEnd) ? 'shoe' : 'perfs',
             killFracs: used >= fg - 1e-9
         };
+        if (climb) kill.climb = climb;
         if (fric) {
             // While pumping, BHP = p_surface + hydrostatic − friction, so at the pump rate the surface
             // pressure that just reaches the fracture pressure is MASP + friction, and the pressure
@@ -623,6 +629,8 @@
         if (k.belowBalance) kv += _bad('Selected kill fluid is below the balance density; it will not kill the well.');
         else if (k.belowKwf) kv += _warn('Selected kill fluid is below the calculated kill weight; overbalance is ' + P(k.obActual) + '.');
         else kv += _ok('Kill fluid gives ' + P(k.obActual) + ' overbalance at the top perforation.');
+        var cl = k.climb;
+        if (cl) kv += _warn('The well climbs through its perforations: at ' + _ft2(cl.md) + ' the TVD is ' + _ft2(cl.tvd) + ', ' + ft(cl.up) + ' less than at the top perforation. The kill column there is ' + P(cl.hyd) + ', ' + P(Math.abs(cl.ob)) + (cl.ob < 0 ? ' below' : ' above') + ' the reservoir pressure entered. That one belongs to the top perforation; check the kill weight for the higher ones.');
         h += '<div class="rbox"><div class="rbox-title">Kill Fluid</div>' +
             _row('Balance density', _ppgTriple(k.balance)) +
             _row('Overbalance as density', _metric() ? _den(k.obPpg) : _fixed(k.obPpg, 2) + ' ppg') +
@@ -661,6 +669,7 @@
         if (L.windowStart <= 0) pv += _bad('Shut-in tubing pressure is at or above the maximum surface pressure: bullheading would fracture the formation.');
         else if (L.windowStart < WINDOW_FRAC * L.pFrac) pv += _warn('Narrow bullhead window at the start: ' + P(L.windowStart) + ' between shut-in pressure and the fracture limit.');
         else pv += _ok('Bullhead window at the start is ' + P(L.windowStart) + ' above the shut-in tubing pressure.');
+        if (cl && (cl.start < L.maspStart - 0.5 || cl.end < L.maspEnd - 0.5)) pv += _warn('The limits below are for the top perforation. At ' + _ft2(cl.tvd) + ' TVD, where the open interval is least deep, the same fracture gradient allows ' + P(Math.min(cl.start, L.maspStart)) + ' at start and ' + P(Math.min(cl.end, L.maspEnd)) + ' at end.');
         if (L.maspEnd <= 0 && !L.killFracs) pv += _bad('Maximum surface pressure reaches zero before the kill fluid reaches the perforations.');
         if (b.friction && L.pumpOverStatic) pv += _warn('At this pump rate the pump pressure at the end (' + P(L.pumpEnd) + ') exceeds the static maximum surface pressure; only the friction loss keeps the perforations below fracture pressure. Slow the pump near the end.');
         else if (b.friction) pv += _ok('Pump pressure at the end (' + P(L.pumpEnd) + ', with ' + P(b.friction.total) + ' friction) stays below the static maximum surface pressure.');
@@ -1313,10 +1322,17 @@
         G.calcWellKill();
     }
     function _dkUnpull() {
-        var had = !!_str('wk_dk_src') || !!DK.pulled, m = _byId('wk_dk_pullmsg');
+        // what was typed over the take is named: the fields are used, not the take
+        var had = !!_str('wk_dk_src') || !!DK.pulled, m = _byId('wk_dk_pullmsg'), rec = _dkRec(), was = rec && !rec.bad ? _canon(function () {
+            return [['wk_dk_md', 'path MD', rec.md, 0.02], ['wk_dk_tvd', 'path TVD', rec.tvd, 0.02], ['wk_dk_pres', 'reservoir pressure', rec.pres, 0.5]].map(function (z) { return { name: z[1], now: _num(z[0]), was: z[2], tol: z[3] }; })
+                .filter(function (z) { return z.was !== null && !(_fin(z.now) && Math.abs(z.now - z.was) <= z.tol); });
+        }) : null;
         DK.pulled = null; _dkKeep(null);
         var p = had ? _canon(function () { return _dkInput(null).input.path; }) : null;
-        DK.say = !had ? null : function () { return '<div style="font-size:12px;color:var(--text2)">Manual conduit: ' + _esc((p.kind === 'annulus' ? p.d2_in && p.d1_in : p.d_in) ? _dkSizes(p) : 'the sizes typed on this card') + '. The depths and the pressure stay as they were taken.</div>'; };
+        DK.say = !had ? null : function () { return '<div style="font-size:12px;color:var(--text2)">Manual conduit: ' + _esc((p.kind === 'annulus' ? p.d2_in && p.d1_in : p.d_in) ? _dkSizes(p) : 'the sizes typed on this card') + '. ' + _esc(was && !was.length ? 'The depths and the pressure stay as they were taken.' : 'The depths and the pressure in the fields are used' + (!was ? '.' : ': ' + was.map(function (z) {
+            var d = function (v) { return z.name === 'reservoir pressure' ? _u(v, 'pressure', 0, 'psi') : _u(v, 'length', 2, 'ft', 2); };
+            return z.name + (_fin(z.now) ? ' ' + d(z.now) + ' as typed' : ' blank') + ', the take had ' + d(z.was);
+        }).join('; ') + '.')) + '</div>'; };
         if (m) m.innerHTML = DK.say ? DK.say() : '';
         G.calcWellKill();
     }

@@ -10,6 +10,7 @@
 //   WP5e 500 random drawings against an own reading of the drawing, by catalogue keys: nothing that stands in the way is taken without a refusal, a question or a line
 //   WP5d openings over a length (slotted pipe, screens) that begin beside the tubing; more questions than the page keeps are refused before they are asked
 //   WP6  true vertical depths: those of WTS_schem_take.tvdAt, a survey that ends early or cannot be used; the example path of section 3.1
+//   WP6c a survey that starts deep and inclined; WP6d a well that climbs through its perforations
 //   WP6b the pumping schedule over the survey: 2,930.1 psi in the 40 % row where the straight line reads 3,476.2; survey points at packer and perforations only = the plain input
 //   WP7  a rheology fluid = the sum of direct WTS_hydraulics.pipe calls, one per bore, bit for bit
 //   WP8  a path is read strictly, must fit the depths typed, and nothing that is handed over is changed
@@ -217,6 +218,25 @@ module.exports = [
     const X = plain(E.S.blank()), R = (id, kind, od, idn, len, name) => ({ id, kind, name, len_ft: len, od_in: od, id_in: idn }); X.strings = [{ id: 's1', role: 'casing', kind: 'production', name: 'Production casing', top_ft: 0, pipe: { kind: 'casing', od_in: 7, id_in: 6.184 }, hole_in: null, toc_ft: null, rows: [R('r1', 'casing', 7, 6.184, 10200, 'Casing')] },
       { id: 's2', role: 'tubing', kind: 'tubing', name: 'Tubing', top_ft: 0, pipe: { kind: 'tubing', od_in: 3.5, id_in: 2.992 }, hole_in: null, toc_ft: null, rows: [R('r2', 'tubing', 3.5, 2.992, 4900, 'Tubing'), R('r3', 'tubing', 2.875, 2.441, 4900, 'Tubing')] }]; X.next = 10; X.perfs = [{ id: 'p5', top_ft: 10150, bot_ft: 10180, status: 'open', name: '' }]; X.plugs = [{ id: 'k6', kind: 'pbtd', top_ft: 10200, bot_ft: null, name: 'PBTD', note: '' }];
     const T2 = Object.assign({}, E.T.path(X), { packers: [{ md: 9800, name: 'Production packer', set: true }] }); assert.deepStrictEqual(plain(E.W.fromTake(T2, X, { confirmed: ['vertical'] })).path, plain(F.PATH_EXAMPLE));
+  } },
+  { name: 'WP6c a survey that starts deep and inclined is asked about: above it only an even build from vertical is known', wp: WP, opts: false, run(app, assert) {
+    const E = load(), A = sample(E, 'a1'); row(A, 'sleeve').state = 'closed'; const sv = (rows) => { const r = E.S.op.setSurvey(A, rows); assert.ok(r.ok, JSON.stringify(r)); return plain(r.M); };
+    // 45 deg at 8,000 ft: even build = 8,000 sin(45)/(pi/4) = 7,202.53 ft there, and 45 deg on to 9,850 ft
+    const deep = sv([[8000, 45, 45], [9000, 45, 45], [10600, 45, 45]]), q = take(E, deep), tv = 8000 * Math.SQRT1_2 / (Math.PI / 4) + 1850 * Math.SQRT1_2;
+    assert.deepStrictEqual(q.asks.map((a) => a[0]), ['surveyStart']); near(assert, q.r.path.topTvd, tv, 0.01, 'by hand'); assert.ok(q.asks[0][1].startsWith('The survey starts at 8,000 ft with 45\u00b0: an even build from vertical at surface is taken above it (TVD of the top perforation ' + E.win.WTS_schem_fmt.fmt(tv, 0, 2) + ' ft).'), q.asks[0][1]);
+    assert.ok(q.asks[0][1].length < 290 && q.r.said.includes(q.asks[0][1]) && q.r.rec.confirmed.includes('surveyStart'), 'kept in the record and said'); assert.strictEqual(plain(E.W.fromTake(E.T.path(deep), deep, {})).code, 'ASK', 'nothing is taken before the answer');
+    // both ends open: both asked in one step
+    assert.deepStrictEqual(take(E, sv([[3000, 20, 0], [8000, 20, 0]])).asks.map((a) => a[0]), ['surveyStart', 'surveyEnd']);
+    // from the surface, or not inclined yet: nothing to ask
+    [[[0, 0, 0], [10600, 45, 0]], [[0, 5, 0], [10600, 45, 0]], [[2000, 0, 0], [10600, 45, 0]], [[100, 1, 0], [10600, 45, 0]]].forEach((r) => assert.deepStrictEqual(take(E, sv(r)).asks, [], JSON.stringify(r)));
+  } },
+  { name: 'WP6d a well that climbs through its perforations: the numbers at its shallowest point beside those at the top perforation', wp: WP, opts: false, run(app, assert) {
+    const E = load(), p = { sections: [{ from: 0, to: 9500, id_in: 2.992, od_in: 3.5, name: 'Tubing', kind: 'tubing' }, { from: 9500, to: 13700, id_in: 6.184, od_in: 7, name: 'Casing', kind: 'casing' }], annulus: [{ from: 0, to: 9500, d2_in: 6.184, d1_in: 3.5 }], packer: { md: 9500, tvd: 5796 }, perfs: { top: 10000, bot: 13500 }, pbtd: 13700, topTvd: 5757.3,
+      tvd: { basis: 'survey', pts: [[0, 0], [4000, 4000], [9500, 5796], [10000, 5757.3], [12000, 5583], [13500, 5452.2], [13700, 5434.8]] } };
+    const IN = Object.assign({}, BASE, NOT, { pres: 3500, fg: 16, stvd: '', sfg: '', tvd: 5757.3, tmd: 10000, bmd: 13500, pbtd: 13700, path: p }), r = plain(E.K(IN)), c = r.kill.climb; assert.ok(r.ok, JSON.stringify(r.errors)); assert.strictEqual(r.kill.used, 12.4);
+    assert.deepStrictEqual([c.md, c.tvd], [13500, 5452.2]); near(assert, c.hyd, 0.052 * 12.4 * 5452.2, 1e-6, 'column'); near(assert, c.ob, 15.6, 0.1, 'above the pressure entered'); near(assert, c.start, 3997.6, 0.1, 'limit at start'); near(assert, r.limits.maspStart, 4221.3, 0.1, 'the limit at the top perforation stays'); near(assert, c.end, 0.052 * 3.6 * 5452.2, 1e-6, 'limit at end');
+    // level, or falling: no such line
+    const flat = plain(p); flat.tvd.pts = [[0, 0], [9500, 5756], [10000, 5757.3], [13500, 5756], [13700, 5756]]; const f = plain(E.K(Object.assign({}, IN, { path: flat }))); assert.ok(f.ok && !('climb' in f.kill), JSON.stringify(f.errors));
   } },
   { name: 'WP6b the front of the kill fluid follows the survey: the known schedule, and the straight line to the last bit when only its ends are known', wp: WP, opts: false, run(app, assert) {
     const E = load(), Q = F.WK.schedule, q = Q.input, IN = Object.assign({}, BASE, q, { bmd: 10250, pbtd: 10400, stvd: '', sfg: '', tpmd: '', ob: 200, mu: 2 }), P = oneSize(IN, { id: 2.441, od: 2.875 }, { id: 6.184, od: 7 }), K = (x) => { const r = plain(E.K(x)); assert.ok(r.ok, JSON.stringify(r.errors)); return r; };

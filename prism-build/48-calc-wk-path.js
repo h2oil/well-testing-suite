@@ -222,6 +222,9 @@
             if (!T.survey || typeof T.tvdAt !== 'function' || !nodes.every(function (z) { return _fin(T.tvdAt(z)); })) return _no('SURVEY', 'The survey of the schematic cannot be used: enter it again on the schematic.');
             tv = T.tvdAt;
             pts = T.survey.filter(function (p) { return !nodes.some(function (z) { return Math.abs(z - p[0]) <= 0.01; }); }).map(function (p) { return [p[0], p[1]]; }).concat(_cuts(nodes.slice()).map(function (z) { return [z, tv(z)]; })).sort(function (a, b) { return a[0] - b[0]; });
+            // the first station lies below the surface and is inclined already: the reader takes an even build from vertical above it. The true depths there can be up to z(1 - cos i) too great
+            var s0 = (Array.isArray(rows) ? rows : []).map(function (s) { return Array.isArray(s) ? { md_ft: s[0], inc_deg: s[1] } : s; }).filter(function (s) { return s && _fin(s.md_ft) && _fin(s.inc_deg); }).sort(function (a, b) { return a.md_ft - b.md_ft; })[0];
+            if (s0 && s0.md_ft * (1 - Math.cos(s0.inc_deg * Math.PI / 180)) > 1) ask('surveyStart', 'The survey starts at ' + dep(s0.md_ft) + ' with ' + F.fmt(s0.inc_deg, 0, 2) + '\u00b0: an even build from vertical at surface is taken above it (TVD of the top perforation ' + dep(tv(top)) + '). If the well builds higher up it is less deep than that, and needs a heavier kill fluid.');
             if (_fin(T.surveyTo) && T.surveyTo < top - 0.5) ask('surveyEnd', 'The survey ends at ' + dep(T.surveyTo) + '; the top perforation at ' + dep(top) + ' is reached by carrying its last direction on (TVD ' + dep(tv(top)) + ').');
         } else ask('vertical', 'Is the well vertical to ' + dep(top) + '? The schematic has no survey.', 'The well is taken as vertical to ' + dep(top) + ': the schematic has no survey.');
 

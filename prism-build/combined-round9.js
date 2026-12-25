@@ -16138,6 +16138,7 @@ pipesz: {
 
     // ── the path of a well (6.2) ────────────────────────────────────
     // a path as WTS_wk_path makes it, read strictly → the path with the end of the string added (end), or null
+    var CLIMB = 2;                            // ft: a well that rises less than this between its perforations is taken as level
     var PATH_FIT = 0.02;                      // ft: a depth of the page that differs more no longer fits the path
     function _pathOk(p) {
         var kinds = ['tubing', 'tailpipe', 'casing'], at = 0, k = 0, end = 0;
@@ -16377,6 +16378,10 @@ pipesz: {
             var pFs = HYD * sfg * stvd;
             shoe = { tvd: stvd, fg: sfg, pFrac: pFs, start: pFs - HYD * wf * stvd, end: pFs - grad * stvd };
         }
+        // 6.2: a well that climbs through its perforations is less deep there than at the top one, where the kill weight and the limits are worked out: the numbers at its shallowest point
+        var climb = null;
+        if (P && P.tvd.pts) P.tvd.pts.forEach(function (z) { if (z[0] >= tmd - 1e-6 && z[0] <= bmd + 1e-6 && z[1] < tvd - CLIMB && (!climb || z[1] < climb.tvd)) climb = { md: z[0], tvd: z[1] }; });
+        if (climb) { climb.up = tvd - climb.tvd; climb.hyd = grad * climb.tvd; climb.ob = climb.hyd - pres; climb.start = HYD * (fg - wf) * climb.tvd; climb.end = HYD * (fg - used) * climb.tvd; }
         var maspStart = shoe ? Math.min(perfStart, shoe.start) : perfStart;
         var maspEnd = shoe ? Math.min(perfEnd, shoe.end) : perfEnd;
         var endReq = Math.max(0, pres - hyd);
@@ -16388,6 +16393,7 @@ pipesz: {
             governs: shoe && (shoe.start < perfStart || shoe.end < perfEnd) ? 'shoe' : 'perfs',
             killFracs: used >= fg - 1e-9
         };
+        if (climb) kill.climb = climb;
         if (fric) {
             // While pumping, BHP = p_surface + hydrostatic − friction, so at the pump rate the surface
             // pressure that just reaches the fracture pressure is MASP + friction, and the pressure
@@ -16647,6 +16653,8 @@ pipesz: {
         if (k.belowBalance) kv += _bad('Selected kill fluid is below the balance density; it will not kill the well.');
         else if (k.belowKwf) kv += _warn('Selected kill fluid is below the calculated kill weight; overbalance is ' + P(k.obActual) + '.');
         else kv += _ok('Kill fluid gives ' + P(k.obActual) + ' overbalance at the top perforation.');
+        var cl = k.climb;
+        if (cl) kv += _warn('The well climbs through its perforations: at ' + _ft2(cl.md) + ' the TVD is ' + _ft2(cl.tvd) + ', ' + ft(cl.up) + ' less than at the top perforation. The kill column there is ' + P(cl.hyd) + ', ' + P(Math.abs(cl.ob)) + (cl.ob < 0 ? ' below' : ' above') + ' the reservoir pressure entered. That one belongs to the top perforation; check the kill weight for the higher ones.');
         h += '<div class="rbox"><div class="rbox-title">Kill Fluid</div>' +
             _row('Balance density', _ppgTriple(k.balance)) +
             _row('Overbalance as density', _metric() ? _den(k.obPpg) : _fixed(k.obPpg, 2) + ' ppg') +
@@ -16685,6 +16693,7 @@ pipesz: {
         if (L.windowStart <= 0) pv += _bad('Shut-in tubing pressure is at or above the maximum surface pressure: bullheading would fracture the formation.');
         else if (L.windowStart < WINDOW_FRAC * L.pFrac) pv += _warn('Narrow bullhead window at the start: ' + P(L.windowStart) + ' between shut-in pressure and the fracture limit.');
         else pv += _ok('Bullhead window at the start is ' + P(L.windowStart) + ' above the shut-in tubing pressure.');
+        if (cl && (cl.start < L.maspStart - 0.5 || cl.end < L.maspEnd - 0.5)) pv += _warn('The limits below are for the top perforation. At ' + _ft2(cl.tvd) + ' TVD, where the open interval is least deep, the same fracture gradient allows ' + P(Math.min(cl.start, L.maspStart)) + ' at start and ' + P(Math.min(cl.end, L.maspEnd)) + ' at end.');
         if (L.maspEnd <= 0 && !L.killFracs) pv += _bad('Maximum surface pressure reaches zero before the kill fluid reaches the perforations.');
         if (b.friction && L.pumpOverStatic) pv += _warn('At this pump rate the pump pressure at the end (' + P(L.pumpEnd) + ') exceeds the static maximum surface pressure; only the friction loss keeps the perforations below fracture pressure. Slow the pump near the end.');
         else if (b.friction) pv += _ok('Pump pressure at the end (' + P(L.pumpEnd) + ', with ' + P(b.friction.total) + ' friction) stays below the static maximum surface pressure.');
@@ -17337,10 +17346,17 @@ pipesz: {
         G.calcWellKill();
     }
     function _dkUnpull() {
-        var had = !!_str('wk_dk_src') || !!DK.pulled, m = _byId('wk_dk_pullmsg');
+        // what was typed over the take is named: the fields are used, not the take
+        var had = !!_str('wk_dk_src') || !!DK.pulled, m = _byId('wk_dk_pullmsg'), rec = _dkRec(), was = rec && !rec.bad ? _canon(function () {
+            return [['wk_dk_md', 'path MD', rec.md, 0.02], ['wk_dk_tvd', 'path TVD', rec.tvd, 0.02], ['wk_dk_pres', 'reservoir pressure', rec.pres, 0.5]].map(function (z) { return { name: z[1], now: _num(z[0]), was: z[2], tol: z[3] }; })
+                .filter(function (z) { return z.was !== null && !(_fin(z.now) && Math.abs(z.now - z.was) <= z.tol); });
+        }) : null;
         DK.pulled = null; _dkKeep(null);
         var p = had ? _canon(function () { return _dkInput(null).input.path; }) : null;
-        DK.say = !had ? null : function () { return '<div style="font-size:12px;color:var(--text2)">Manual conduit: ' + _esc((p.kind === 'annulus' ? p.d2_in && p.d1_in : p.d_in) ? _dkSizes(p) : 'the sizes typed on this card') + '. The depths and the pressure stay as they were taken.</div>'; };
+        DK.say = !had ? null : function () { return '<div style="font-size:12px;color:var(--text2)">Manual conduit: ' + _esc((p.kind === 'annulus' ? p.d2_in && p.d1_in : p.d_in) ? _dkSizes(p) : 'the sizes typed on this card') + '. ' + _esc(was && !was.length ? 'The depths and the pressure stay as they were taken.' : 'The depths and the pressure in the fields are used' + (!was ? '.' : ': ' + was.map(function (z) {
+            var d = function (v) { return z.name === 'reservoir pressure' ? _u(v, 'pressure', 0, 'psi') : _u(v, 'length', 2, 'ft', 2); };
+            return z.name + (_fin(z.now) ? ' ' + d(z.now) + ' as typed' : ' blank') + ', the take had ' + d(z.was);
+        }).join('; ') + '.')) + '</div>'; };
         if (m) m.innerHTML = DK.say ? DK.say() : '';
         G.calcWellKill();
     }
@@ -18019,6 +18035,9 @@ pipesz: {
             if (!T.survey || typeof T.tvdAt !== 'function' || !nodes.every(function (z) { return _fin(T.tvdAt(z)); })) return _no('SURVEY', 'The survey of the schematic cannot be used: enter it again on the schematic.');
             tv = T.tvdAt;
             pts = T.survey.filter(function (p) { return !nodes.some(function (z) { return Math.abs(z - p[0]) <= 0.01; }); }).map(function (p) { return [p[0], p[1]]; }).concat(_cuts(nodes.slice()).map(function (z) { return [z, tv(z)]; })).sort(function (a, b) { return a[0] - b[0]; });
+            // the first station lies below the surface and is inclined already: the reader takes an even build from vertical above it. The true depths there can be up to z(1 - cos i) too great
+            var s0 = (Array.isArray(rows) ? rows : []).map(function (s) { return Array.isArray(s) ? { md_ft: s[0], inc_deg: s[1] } : s; }).filter(function (s) { return s && _fin(s.md_ft) && _fin(s.inc_deg); }).sort(function (a, b) { return a.md_ft - b.md_ft; })[0];
+            if (s0 && s0.md_ft * (1 - Math.cos(s0.inc_deg * Math.PI / 180)) > 1) ask('surveyStart', 'The survey starts at ' + dep(s0.md_ft) + ' with ' + F.fmt(s0.inc_deg, 0, 2) + '\u00b0: an even build from vertical at surface is taken above it (TVD of the top perforation ' + dep(tv(top)) + '). If the well builds higher up it is less deep than that, and needs a heavier kill fluid.');
             if (_fin(T.surveyTo) && T.surveyTo < top - 0.5) ask('surveyEnd', 'The survey ends at ' + dep(T.surveyTo) + '; the top perforation at ' + dep(top) + ' is reached by carrying its last direction on (TVD ' + dep(tv(top)) + ').');
         } else ask('vertical', 'Is the well vertical to ' + dep(top) + '? The schematic has no survey.', 'The well is taken as vertical to ' + dep(top) + ': the schematic has no survey.');
 
@@ -67478,7 +67497,7 @@ Object.assign(H,{onShow:fill,renderBook,print,printRun:run,printItems:items,book
 //   says(R, env, text) what the preview says in grey: lines above the headings that were left out, tops that are not given, where cement to surface ends
 //   KEYS, unitsOf(key) the meanings and units a column can be given in the reading table
 //   env = {W: the drawing (its well reference and its strings) | null, metric, unitSet, dc, cols, fmt, ctx, typed}: the unit of the page, and what was chosen in the dialog;
-//                      typed: the text of Describe it, where a line above the table can be an entry of its own ("datum rkb 80 ft")
+//                      typed: the text of Describe it, where every line above the table that reads as an entry is refused ("datum rkb 80 ft"); in the paste dialog those that draw something are
 //
 // CERTAIN   size and shoe with their units; the kind from the words conductor, surface, intermediate, production, liner, tie-back, in one column of names or in two;
 //           weight, grade, hole and cement top under their headings; "17-1/2" hole" in a name or a size cell is the hole; "surface" under Top, or no Top column: the
@@ -67495,7 +67514,7 @@ Object.assign(H,{onShow:fill,renderBook,print,printRun:run,printItems:items,book
 // REFUSED   a liner without its top; no shoe; a shoe at or above the top; a cement top outside its string; an open hole, or a hole without a casing size; true vertical
 //           depths only; two columns, an interval, or a cell with a second size, weight or depth that do not agree; two lines of one kind and size; a tool or tubing;
 //           ditto marks, feet and inches in one cell, two rows of headings; deeper than 60,000 ft; depths from the ground, the seabed or the sea level in a well whose
-//           depth reference stands above it; lines above the table that are entries of their own (typed)
+//           depth reference stands above it; lines above the table that are entries of their own
 // ════════════════════════════════════════════════════════════════════
 (function () {
     'use strict';
@@ -67564,6 +67583,11 @@ Object.assign(H,{onShow:fill,renderBook,print,printRun:run,printItems:items,book
     var WATER = /\b(?:water|sea) ?depths?\b|\bdepths? (?:of (?:the )?(?:water|sea)|to (?:the )?(?:sea ?bed|sea ?floor|mud ?line))\b|\b(?:sea ?bed|sea ?floor|mud ?line) depths?\b|\bwd\b/ig;
     var AWAY = /\b(?:water|elevations?|elev|heights?|altitude|air ?gap|distance|offset|departure|displacement|step ?out|riser|cellar|rat ?hole)\b/i, REFW = /\b(?:sea|bushing|datums?|reference|zero)\b/i;
     var DEPW = /\b(?:depths?|shoes?|setting|set|lengths?|units?|figures|numbers|values|dimensions|measurements|md|mdrt|mdrkb|mdbrt|measured)\b/i, OWN = /(?:^|[\s(,:=~\u00b1])[-+]?\d+(?:[.,]\d+)*(?=$|[\s),;:'"]|m\b|ft\b)/i;
+    // a line above the headings that names a part of the well, and one that is the title of the table
+    var PART = /\b(?:casings?|csg|liners?|lnr|conductor|tubing|tbg|completion|hole|tie ?-?backs?|packers?|plugs?|pbtd|cement(?:ed)?|toc|shoes?|perforat\w*|perfs?|hangers?|nipples?|valves?|sleeves?|sssv|scssv|mandrels?)\b/i, TITLE = /\b(?:program(?:me)?s?|designs?|tables?|schematic|summary|lists?|sketch|report|tally|well (?:no|name|number))\b/i;
+    // what a typed line would draw with a depth
+    var DRAWS = { openHole: 1, place: 1, stringTo: 1, toc: 1, perf: 1, plug: 1 };
+    function _entry(l, met) { var r; try { r = _C().parse(l, { metric: met }); } catch (e) { return false; } return !!r && r.ok && r.cmds.some(function (c) { return DRAWS[c.op] === 1 || (c.op === 'casing' && c.args && _fin(c.args.md)); }); }
     // a line in its parts: what stands in brackets with a number is a remark, and a part without a word of its own ("Water depth, m: 100") belongs to the one before it
     function _parts(l) {
         var out = []; _K().norm(l).replace(/[(\[][^)\]]*\d[^)\]]*[)\]]/g, ' ').split(/;|,(?=\s)|\.(?=\s)|\s[-|]\s/).forEach(function (p) {
@@ -67885,6 +67909,12 @@ Object.assign(H,{onShow:fill,renderBook,print,printRun:run,printItems:items,book
             var own = T.above.map(function (l, i) { return [T.aboveAt[i], l]; }).filter(function (x) { try { return _C().parse(x[1], { metric: met }).ok; } catch (e) { return false; } });
             if (own.length) { no(own[0][0], 'AMBIGUOUS', _cap(_lines(own.map(function (x) { return x[0]; }))) + ' (' + q(own[0][1].trim(), 40) + ') above the table ' + (own.length === 1 ? 'is an entry' : 'are entries') + ' of ' + (own.length === 1 ? 'its' : 'their') + ' own, and a casing programme is read alone. Draw the lines above the table first, then the table with "Start from an empty sheet" switched off.'); return out; }
         }
+        // the same lines in the paste dialog: one that draws a part of the well with a depth (a string, a liner, open hole, a tool, a plug, a cement top) is refused as there, so that it is
+        // never dropped behind a grey line. Titles, dates, units, TD and the depth reference stay lines above the table
+        else {
+            var part = T.above.map(function (l, i) { return [T.aboveAt[i], l]; }).filter(function (x) { return _entry(x[1], met); });
+            if (part.length) { no(part[0][0], 'AMBIGUOUS', _cap(_lines(part.map(function (x) { return x[0]; }))) + ' (' + q(part[0][1].trim(), 40) + ') above the headings ' + (part.length === 1 ? 'is an entry' : 'are entries') + ' of ' + (part.length === 1 ? 'its' : 'their') + ' own, and a casing programme is read alone. Write ' + (part.length === 1 ? 'it' : 'them') + ' into the table, or take ' + (part.length === 1 ? 'it' : 'them') + ' out here and add ' + (part.length === 1 ? 'it' : 'them') + ' to the well afterwards.'); return out; }
+        }
         if (!T.body.length) { no(0, 'EMPTY', 'Only a heading row was found: paste the strings below it, one per line.'); return out; }
         var h2 = T.body[0].cs.filter(function (x) { return _str(x) !== ''; }); if (h2.length > 1 && !h2.some(function (x) { return /\d/.test(x); }) && h2.filter(function (x) { return !!_head(x).key; }).length > 1 && !_spec(_nameCell(T, T.body[0]), false, null).kind) { no(T.body[0].n, 'AMBIGUOUS', 'Lines ' + (T.body[0].n - 1) + ' and ' + T.body[0].n + ' are both headings. Write one row of headings, for example: String, Casing size (in), Weight (lb/ft), Grade, Hole size (in), Top (' + (met ? 'm' : 'ft') + '), Shoe (' + (met ? 'm' : 'ft') + '), Cement top (' + (met ? 'm' : 'ft') + ').'); return out; }
         for (var d0 = 0; d0 < T.body.length; d0++) for (var d1 = 0; d1 < H.length; d1++) if (H[d1].key && DITTO.test(_str(T.body[d0].cs[d1]))) { no(T.body[d0].n, 'AMBIGUOUS', 'Line ' + T.body[d0].n + ' has a ditto mark under ' + q(H[d1].src || 'a column', 30) + '. Write the value, for each string its own.'); return out; }
@@ -68175,6 +68205,9 @@ Object.assign(H,{onShow:fill,renderBook,print,printRun:run,printItems:items,book
         if (numbers.length) ask('names', 'The number ' + q(numbers[0][1], 16) + ' in ' + q(numbers[0][2], 40) + ' (line ' + numbers[0][0] + ') is kept in the name only' + (numbers.length > 1 ? ', and so are the numbers of ' + _lines(numbers.slice(1).map(function (x) { return x[0]; })) : '') + '.', 'the numbers belong to the names');
         var lost = T.above.filter(function (l) { return _parts(l).some(function (p) { var m = OWN.exec(p); return m && /[1-9]/.test(m[0]) && (env.typed || (!(surf0 > EPS) && rows.some(function (r) { return r.tocSurface; }) && (AWAY.test(p) || FLOOR.test(p) || LOW.test(p)))); }); });
         if (lost.length) ask('above', 'The line ' + q(lost[0].trim(), 60) + ' above the table is not read' + (lost.length > 1 ? ', and neither ' + (lost.length === 2 ? 'is one more' : 'are ' + (lost.length - 1) + ' more') : '') + (!env.typed ? ', and this well has no depth reference: cement to surface is stored at ' + dep(0) + '. Enter it under Well data, Depth reference, first, if that is wrong' : '') + '.', env.typed ? 'the lines above the table are not needed' : 'cement to surface is at ' + dep(0));
+        // a line that names a part of the well with a number and is no typed line ("conductor 20" set at 300 ft, driven"): asked, with its words
+        var bits = env.typed ? [] : T.above.filter(function (l) { return !TITLE.test(l) && !(fromLine && fromLine.line === l) && _parts(l).some(function (p) { var m = OWN.exec(p); return m && /[1-9]/.test(m[0]) && PART.test(p) && !AWAY.test(p); }); });
+        if (bits.length) ask('part', 'The line ' + q(bits[0].trim(), 60) + ' above the headings is not read' + (bits.length > 1 ? ', and neither ' + (bits.length === 2 ? 'is one more' : 'are ' + (bits.length - 1) + ' more') : '') + '. If it is a part of the well write it into the table, or add it afterwards.', 'the ' + (bits.length === 1 ? 'line' : 'lines') + ' above the headings ' + (bits.length === 1 ? 'is' : 'are') + ' not needed');
         H.forEach(function (h) { if (!h.key && !h.twin && left.indexOf(h) === -1 && _cells(T, h).length) left.push(h); });
         left = left.filter(function (h) { return !h.mine || h.why; });
         if (left.length || extra.length) {
@@ -68250,7 +68283,12 @@ Object.assign(H,{onShow:fill,renderBook,print,printRun:run,printItems:items,book
     // the grey lines of the preview
     function says(R, env, text) {
         var V = _view(env || {}), T = text ? _table(text, env || {}) : null, na = T && !T.bad ? T.above.length : 0, out = na ? [(na === 1 ? 'One line' : na + ' lines') + ' above the headings ' + (na === 1 ? 'was' : 'were') + ' left out: only a unit is taken from there.'] : [], W = env && _obj(env.W) ? env.W : {}, g = _K().surfDepth(W), off = _obj(W.ref) && (W.ref.offshore === true || W.ref.water_ft > 0), a = (R.rows || []).filter(function (r) { return !r.topStated; }), c = (R.rows || []).filter(function (r) { return r.tocSurface && r.top_ft <= g + EPS; });
-        if (a.length) out.push((a.length === R.rows.length && a.length > 1 ? 'No top is given: every string starts' : _and(a.map(function (r) { return r.name; })) + (a.length === 1 ? ' starts' : ' start')) + ' at ' + V.depth(0) + ', as a typed casing line without "from".');
+        // tops that are not given, and tops that say surface (the cell of the row is not empty)
+        function word(r) { return !!T && !T.bad && T.heads.some(function (hd, j) { return hd.key === 'top' && T.body.some(function (b) { return b.n === r.line && !_none(String(b.cs[j] == null ? '' : b.cs[j]).trim()); }); }); }
+        [[a.filter(function (r) { return !word(r); }), 'No top is given: ', ''], [a.filter(word), 'The tops say surface: ', 'The top says surface: ']].forEach(function (x) {
+            var b = x[0], all = b.length === R.rows.length && b.length > 1; if (!b.length) return;
+            out.push((all ? x[1] + 'every string starts' : (x[2] && b.length > 1 ? x[1] : x[2]) + _and(b.map(function (r) { return r.name; })) + (b.length === 1 ? ' starts' : ' start')) + ' at ' + V.depth(0) + ', as a typed casing line without "from".');
+        });
         if (c.length) out.push('Cement to surface: ' + (g > EPS ? (off ? 'the seabed, ' : 'ground level, ') + V.depth(g) : V.depth(0) + ', as the depth of the ground level or the seabed is not entered') + '.');
         return out;
     }

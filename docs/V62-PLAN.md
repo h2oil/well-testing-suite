@@ -320,6 +320,7 @@ Before hand-over: the injected blocks of the HTML are byte-equal to B0, and the 
 |---|---|---|
 | Test Data Sheet with rows between meter readings | higher cumulatives, and the load-recovered advisory with them; new info findings | L4 |
 | Dynamic Kill with a list that was misread | the list is refused on opening (`1,200`; with the decimal comma off also `9,10`, which 6.1 read as 9.10) | L1 |
+| Dynamic Kill lists typed in one unit system and switched to the other | rewritten with up to 9 figures instead of 6, so they come back as typed: the last shown digit of a table cell can differ (23,940 kPa and 5,159 against 5,158 kPa; the kill rate never differed in 120 cases) | L1 |
 | Dynamic Kill, blowout path "Pipe" with injection down the tubing | the pump rows go; the kill rate stays | L1 |
 | Dynamic Kill with a path from Well Performance, saved before 6.2 | cannot be recognised: 6.1 numbers stay (release note) | L1 |
 | Well Kill, TVD below 0.98 of MD on a leg, or more TVD than MD between packer and perforations (**the page defaults do this**) | one or two more lines under the schedule; numbers equal | L1 |

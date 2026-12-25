@@ -51,6 +51,9 @@ module.exports = [
     // the manual conduit: chosen, named, and it does not come back
     open(b); b.click('wk_dk_unpull'); b.flush(10); assert.strictEqual(b.el('wk_dk_src').value, ''); assert.ok(/^Manual conduit: pipe 2\.441 in\. The depths and the pressure stay as they were taken\.$/.test(msg(b)), msg(b)); near(assert, gpm(b), K.lostPath, 1, 'manual conduit');
     assert.strictEqual(b.el('wk_dk_tvd').value, '8000'); open(b); near(assert, gpm(b), K.lostPath, 1, 'stays manual'); assert.strictEqual(D(b).pulled, null);
+    // W62-1: a depth typed over the take is what is used, and it is named
+    take(b, 'annulus'); set(b, 'wk_dk_tvd', 4000); set(b, 'wk_dk_pres', 3000); b.click('wk_dk_unpull'); b.flush(10); assert.ok(/The depths and the pressure in the fields are used: path TVD 4,000 ft as typed, the take had 8,000 ft; reservoir pressure 3,000 psi as typed, the take had 5,200 psi\.$/.test(msg(b)), msg(b)); assert.strictEqual(D(b).input.path.tvd_ft, 4000);
+    take(b, 'tubing'); set(b, 'wk_dk_md', ''); b.click('wk_dk_unpull'); b.flush(10); assert.ok(/path MD blank, the take had 8,000 ft\.$/.test(msg(b)), msg(b));
     // a record that this page did not write
     take(b, 'tubing'); const good = b.el('wk_dk_src').value, k0 = JSON.parse(good);
     ['{', '[]', '{"v":1}'].concat([{ v: 2 }, { md: 1e6 }, { md: '8000' }, { tvd: 9000 }, { kind: 'hole' }, { inj: 'annulus' }, { hash: 'x' }, { key: 'casing' }, { pres: -1 }].map((x) => JSON.stringify(Object.assign({}, k0, x)))).forEach((t) => {
