@@ -859,10 +859,10 @@ function placing(list, room, C, effort) {
     var K = f.K = [], y, d, k, ox = [-f.w / 2, -12, 12 - f.w, -f.w * 0.28, -f.w * 0.72], oy = [-f.h / 2, -8, 8 - f.h];
     function spot(x, y, way, d) {
       x = Math.round(x); if (x < room.x0 || y < room.y0 || x + f.w > room.x1 || y + f.h > room.y1) return;
-      var b = box(f, x, y), l = lead(f, x, y, way), i, n, s = d * 0.26 + (way === 'h' ? 48 + Math.max(0, d - (f.big ? 50 : 130)) * (f.big ? 6 : 2.2) : (l.y1 > f.py + 0.1) !== (f.at[1] < 1) ? (f.big ? 130 : 46) : 0), far = 9;
+      var b = box(f, x, y), l = lead(f, x, y, way), i, n, s = d * 0.26 + Math.max(0, d - 110) * 0.5 + (way === 'h' ? 48 + Math.max(0, d - (f.big ? 50 : 130)) * (f.big ? 6 : 2.2) : (l.y1 > f.py + 0.1) !== (f.at[1] < 1) ? (f.big ? 130 : 46) : 0), far = 9;
       for (i = 0; i < room.keep.length; i++) if (cut(b, room.keep[i], 4)) return; else if (cut(l, room.keep[i], 1)) s += 150;
       for (i = 0; i < L.length; i++) if (L[i] !== f && L[i].px > b.x0 - 5 && L[i].px < b.x1 + 5 && L[i].py > b.y0 - 5 && L[i].py < b.y1 + 5) s += 260;
-      n = covered(C, x - 3, y - 3, x + f.w + 3, y + f.h + 3); if (n) s += (60 + 2600 * n * CELL * CELL / ((f.w + 6) * (f.h + 6))) * (f.big && f.on && x > f.on.x0 && y > f.on.y0 && x + f.w < f.on.x1 && y + f.h < f.on.y1 ? 0.5 : 1);
+      n = covered(C, x - 3, y - 3, x + f.w + 3, y + f.h + 3); if (n) s += (60 + 3400 * n * CELL * CELL / ((f.w + 6) * (f.h + 6))) * (f.big && f.on && x > f.on.x0 && y > f.on.y0 && x + f.w < f.on.x1 && y + f.h < f.on.y1 ? 0.5 : 1);
       if (way === 'v') n = l.y1 - l.y0 <= far ? 0 : l.y1 >= f.py - 0.1 ? covered(C, l.x0, l.y0, l.x0 + 1, l.y1 - far) : covered(C, l.x0, l.y0 + far, l.x0 + 1, l.y1); else n = l.x1 - l.x0 <= far ? 0 : l.x0 <= f.px + 0.1 && l.x1 > f.px ? covered(C, l.x0 + far, l.y0, l.x1, l.y0 + 1) : covered(C, l.x0, l.y0, l.x1 - far, l.y0 + 1);
       s += n * 11; if (s < most(f) || f.sel) K.push({ x: x, y: y, way: way, s: s, b: b, l: l });
     }
@@ -898,6 +898,8 @@ function placing(list, room, C, effort) {
   function chunk(from, to, f) { todo.push(function () { for (var i = from; i < to; i++) f(i); }); }
   for (i = 0; i < N1; i += 800) chunk(i, Math.min(N1, i + 800), trial);
   todo.push(function () { back(best); total = bc; }); for (i = 0; i < N2; i += 15) chunk(i, Math.min(N2, i + 15), push);
+  // last: from the best places found, each flag in turn to its best one
+  todo.push(function () { back(best); for (var n = 0; n < 4; n++) { L.forEach(function (f) { f.at1 = null; choose(f); }); var now = sum(); if (now < bc - 0.01) { bc = now; best = hold(); } } });
   todo.push(function () { list.cost = bc; list.forEach(function (f) { f.ok = false; }); L.forEach(function (f, i) { var k = best && best[i]; f.K = null; f.at1 = null; if (k) { f.ok = true; f.x = k.x; f.y = k.y; f.way = k.way; f.b = k.b; f.l = k.l; } }); });
   var at = 0; return function (ms) { var t = nowMs(); while (at < todo.length) { todo[at++](); if (at < todo.length && nowMs() - t > ms) return false; } return true; };
 }
