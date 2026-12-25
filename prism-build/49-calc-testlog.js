@@ -916,6 +916,7 @@
 
     // ── calc ──────────────────────────────────────────────────────────
     var FMT = { n: _fmt, vol: function (v, u) { return _uf(v, 'volume', 1, u); } };      // the engine words its cumulative findings in the units and number format of the page
+    G.WTS_testlog_store.fmt = FMT;      // the job report lists the findings of the stored sheet in the same words
     function _wellId() { var W = G.WTS_wells; try { return (W && typeof W.active === 'function') ? W.active() : null; } catch (e) { return null; } }
     G.calcTestLog = function () {
         G.WTS_state = G.WTS_state || {};

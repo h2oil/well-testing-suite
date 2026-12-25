@@ -54,7 +54,8 @@
 // PUBLIC API (window.WTS_testlog)
 //   compute(rows, setup) → {ok, errors, warnings, rows:[row + {oil_stbd, gas_mscfd, water_bwpd, …}]}
 //   periods(rows?, opts) → PERIOD[]          validate(rows?, tol, opts?) → FINDING[]   opts {setup, periods} as for periods(); opts.fmt {n(v, dp),
-//                                            vol(v, 'STB' | 'bbl')} words CUM_GAP / INTERVAL_SPANS in display units (the page); absent = field units
+//                                            vol(v, 'STB' | 'bbl')} words CUM_GAP / INTERVAL_SPANS in display units (the page; without rows, as in the
+//                                            job report, WTS_testlog_store.fmt); absent = field units
 //   cleanup(rows?, criteria) → {ok, advisory, items[], label}
 //   reportModel(opts) → {ok, head, units, rows, sections[]}
 //   toPrism(periodIds, opts) → {ok, events[]}      sendToPrism(periodIds, opts) (writes PRiSM events)
@@ -336,7 +337,7 @@
         return { ok: true, input: inp, Vm: e.Vm, Ve: e.Ve, ratio: e.ratio, E_mpy: e.E, E_mm_y: e.Emm, velOk: e.velOk, sandOk: e.sandOk };
     }
 
-    // ── store (the page sets WTS_testlog_store = {load() → {rows, setup}}) ──
+    // ── store (the page sets WTS_testlog_store = {load() → {rows, setup}, fmt}) ──
     function _stored() {
         var S = G.WTS_testlog_store;
         if (S && typeof S.load === 'function') { try { var v = S.load(); if (v && Array.isArray(v.rows)) return { rows: v.rows, setup: _o(v.setup) }; } catch (e) { /* empty below */ } }
@@ -506,7 +507,11 @@
     }
 
     // ── validate ──────────────────────────────────────────────────────
-    function validate(rows, tolIn, opts) { opts = _o(opts); return _checks(_computed(rows, opts.setup || null), tolIn, opts); }
+    function validate(rows, tolIn, opts) {
+        opts = _o(opts);
+        if (!Array.isArray(rows) && !opts.fmt) { var S = _o(G.WTS_testlog_store); if (S.fmt) opts = { setup: opts.setup, periods: opts.periods, fmt: S.fmt }; }     // the stored sheet (job report): worded as on its page
+        return _checks(_computed(rows, opts.setup || null), tolIn, opts);
+    }
     function _checks(c, tolIn, opts) {
         var R = c.rows, setup = c.setup, tol = _tol(tolIn, setup), out = [];
         function add(code, sev, idx, text, extra) {

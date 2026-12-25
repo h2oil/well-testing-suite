@@ -246,8 +246,10 @@ module.exports = [
     const notes = app.el('tl_res').textContent; assert.ok(/no hour is counted twice/.test(notes) && !/A rate on a row applies from the previous row/.test(notes), 'the Notes say the rule in force');
     // Metric and the decimal comma: 50 STB = 7.95 m³
     const before = stored(); W.WTS_units.setSystem('metric'); W.WTS_a11y.decimalComma(true); W.calcTestLog(); app.flush(20); f = find(); assert.ok(/about 7,9 m³ in 1,00 h/.test(f[1]), f[1]); assert.ok(!f.some((x) => /STB|bbl|\d\.\d/.test(x)), f.join(' | '));
+    const rep = () => Array.from(W.WTS_report.sections(app.toWin({ type: 'quality' }))).reduce((a, x) => a.concat(Array.from(x.items).map((y) => y.text)), []).filter((x) => TWO.some((k) => x.indexOf(k) === 0)); let q = rep(); assert.strictEqual(q.length, 3); assert.ok(/about 7,9 m³ in 1,00 h/.test(q[1]) && !q.some((x) => /STB|bbl|\d\.\d/.test(x)), 'the job report says it as the page does: ' + q.join(' | '));
     W.WTS_units.setSystem('imperial'); W.WTS_a11y.decimalComma(false); W.calcTestLog(); app.flush(20); assert.strictEqual(stored(), before, 'the stored sheet is as it was'); assert.ok(!/span|cls|from/.test(before), 'no new field in it');
-    // off the page (reports, dashboard) the engine reads the same store and says it in field units
+    q = rep(); assert.ok(/about 50\.0 STB in 1\.00 h/.test(q[1]), q[1]);
+    // off the page the engine reads the same store and says the same
     const off = plain(W.WTS_testlog.validate()).filter(isNew); assert.deepStrictEqual(off.map((x) => x.text), plain(W.WTS_state.testlog.findings).filter(isNew).map((x) => x.text)); assert.ok(/50\.0 STB/.test(off[1].text));
     // the frozen 6.1 page opens the same storage: its own numbers, no error
     const old = ctx.loadApp(Object.assign({ fromSources: true, storage: ctx.createStorage({ wts_testlog_rows: before, wts_page_testlog: W.localStorage.getItem('wts_page_testlog') }) }, frozen()));
