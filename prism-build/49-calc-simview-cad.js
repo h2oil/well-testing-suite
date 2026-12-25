@@ -979,7 +979,7 @@ function mount(el, o) {
     var when = new Date(), p = view.page, src = view.src === 'live' ? 'Modbus data' : view.src === 'none' ? 'No data yet' : 'Simulator', bits = [src]; if (view.src === 'sim') { bits.push('test time ' + p.clock, p.running ? 'running' : 'paused'); if (p.invalid) bits.push('inputs not valid, last valid flow'); } bits.push(when.toLocaleDateString('en-GB') + ' ' + when.toTimeString().slice(0, 5));
     inkPaint(x, [['t', 20, 27, 'Surface well test spread', 17, 700, INK, 'start'], ['t', RW - 20, 27, bits.join(' · '), 13.5, 400, SOFT, 'end'], ['p', 'M20 38H' + (RW - 20), '', RULE, 1], ['t', 20, RH - 14, SAYS, 12.5, 400, SOFT, 'start']]);
     var url = null; try { url = cn.toDataURL('image/png'); } catch (e) {}
-    ratio = 0; dView = true; dPaint = true; dFlags = true; dirty = true; if (!paused && W > 1 && H > 1) { size(false); table(true); render(); } return url;
+    ratio = 0; dView = true; dPaint = true; dFlags = true; dirty = true; if (W > 1 && H > 1) { size(false); table(true); render(); } return url;
   }
   function d3(a, b) { return a !== b; }
   // ── the handle ──
