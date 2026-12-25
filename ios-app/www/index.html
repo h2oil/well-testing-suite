@@ -63699,7 +63699,7 @@ _registerPanel(6, {
     [].forEach.call(bar.querySelectorAll('.is-in-more'), function (t) {
       if (t.__seg) { out.push({ head: t.__seg.label }); t.__seg.items.forEach(function (x) { out.push({ label: x.label, checked: x.id === t.__seg.value(), why: x.why, view: true, run: function () { t.__seg.pick(x.id); } }); }); return; }
       var q = t.__menu && t.__menu.rows ? t.__menu.rows() : null; if (q && q.length <= 8) { out.push({ head: t.querySelector('.wts-b').textContent.replace(/\s*▾\s*$/, '') }); out = out.concat(q); return; }      // a short menu stands in More with its heading: no menu inside a menu
-      var b = t.matches('button') ? t : t.querySelector('.wts-b'), l = (b.getAttribute('aria-label') || b.textContent).replace(/\s*▾\s*$/, '').trim(); out.push({ label: l, hint: t.__menu ? '▸' : '', why: b.getAttribute('aria-disabled') === 'true' ? b.title : null, run: function () { if (t.__menu) t.__menu.open(true); else b.click(); } });
+      var b = t.matches('button') ? t : t.querySelector('.wts-b'), l = (b.getAttribute('aria-label') || b.textContent).replace(/\s*▾\s*$/, '').trim(); out.push({ label: l, checked: b.hasAttribute('aria-pressed') ? b.getAttribute('aria-pressed') === 'true' : null, hint: t.__menu ? '▸' : '', why: b.getAttribute('aria-disabled') === 'true' ? b.title : null, run: function () { if (t.__menu) t.__menu.open(true); else b.click(); } });
     });
     if (out.length) out.push({ sep: true }); return out;
   }

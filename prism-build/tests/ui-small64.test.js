@@ -1,5 +1,6 @@
 // Release 6.4 (docs/UI-PLAN.md 3.4 to 3.6): four small things of the page kit that the PRiSM frame asked for.
 //   US1  a strip on a touch screen gives each cell 112 px, with a mouse 99 px
+//   US2  a switch that is on and had to move into More ▾ or Options ▾ shows its ✓ there
 'use strict';
 const F = require('./_ui63-frame');
 const WP = 'V64KIT';
@@ -14,6 +15,18 @@ module.exports = [
         const el = F.mk(app, 'div', 'wts-strip', Array.from({ length: 9 }, (x, i) => '<div class="fg-item"><label for="us1_' + i + '">N' + i + '</label><input type="number" id="us1_' + i + '"></div>').join('')); el.style.width = width + 'px'; app.$('fl_root').appendChild(el);
         const S = W.WTS_ui.strip(el, { keys: ['us1_0'] }); S.layout(); const n = el.style.getPropertyValue('--wts-cols'); el.remove(); return +n; };
       assert.strictEqual(cols(false, 1000), 9); assert.strictEqual(cols(true, 1000), 5, 'two rows of five and four'); assert.strictEqual(cols(true, 1010), 9, '9 x 112 = 1,008 px'); W.matchMedia = was;
+    },
+  },
+  {
+    name: 'US2 a switch that moved into Options ▾ keeps its ✓: on is ticked, off is not, a plain button has no tick',
+    wp: WP,
+    run(app, assert) {
+      app.flush(5); const W = app.win; F.go(app, 'flowline');
+      const row = F.mk(app, 'div', 'wts-row2', '<button type="button" class="wts-b is-in-more" aria-pressed="true" id="us2_a">Regimes</button><button type="button" class="wts-b is-in-more" aria-pressed="false">Model</button><button type="button" class="wts-b is-in-more">Reset view</button><button type="button" class="wts-b wts-more">Options ▾</button>'); app.$('fl_root').appendChild(row);
+      const rows = () => W.WTS_ui.more(row.querySelector('.wts-more')).filter((x) => x.label).map((x) => [x.label, x.checked]);
+      assert.deepStrictEqual(Array.from(rows(), (x) => Array.from(x)), [['Regimes', true], ['Model', false], ['Reset view', null]]);
+      app.$('us2_a').setAttribute('aria-pressed', 'false'); assert.strictEqual(rows()[0][1], false, 'read at every opening');
+      const p = F.mk(app, 'div', 'wts-p'); W.WTS_ui.rows(p, [{ label: 'Regimes', checked: true, run() {} }, { label: 'Reset view', checked: null, run() {} }]); assert.deepStrictEqual(Array.from(p.children, (b) => b.getAttribute('role') + '|' + b.textContent), ['menuitemcheckbox|✓ Regimes', 'menuitem|Reset view']);
     },
   },
 ];
