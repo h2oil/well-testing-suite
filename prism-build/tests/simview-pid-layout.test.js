@@ -57,6 +57,17 @@ module.exports = [
     }
   },
   {
+    name: 'PIL6 Modbus data: all 37 variables good, stale, bad or waiting, each one alone and in 80 mixtures, field units and Metric: nothing touches, on screen and on the sheet', wp: WP, opts: { fromSources: true },
+    run(app, assert) {
+      const R = app.win.WTS_simRig, T = R.TABLE, P = parts(app), U = app.win.WTS_units, Q = ['good', 'stale', 'bad', 'init'], bad = {}, V = { whp: 3000, wht: 180, ann_p: 100, bhp: 5200, bht: 240, esd_open: 1, esd_tripped: 0, choke_bean: 32, choke_dn_p: 158, heater_t: 150, heater_bypass: 0, sep_p: 151, sep_t: 149, sep_liq_lvl: 56, sep_int_lvl: 27, sep_oil_lvl: 34, lcv_oil: 100, lcv_water: 0, pcv_sep: 49, gas_rate: 9.9, oil_rate: 1010, water_rate: 260, flare_rate: 9.8, flare_p: 5, surge_p: 24, surge_t: 140, surge_dp: 12, surge_lvl_a: 38, surge_lvl_b: 50, xv201a: 1, xv201b: 0, pump_running: 1, gauge_lvl_a: 35, gauge_lvl_b: 0, xv301a: 1, xv301b: 0, p201_running: 0 }, K = Object.keys(V);
+      assert.strictEqual(K.length, 37); assert.deepEqual(K.filter((k) => !T.vars[k]), []); let x = 7, most = 0; const rnd = () => { x = x * 16807 % 2147483647; return x / 2147483647; };
+      const look = (what, f, boxes) => { const vars = {}; K.forEach((k) => { vars[k] = { v: V[k], q: f(k), tag: k, ts: 1 }; }); const v = R.view(null, app.toWin({ live: { at: 1, vars, alarms: [] } })), note = (b) => (t) => { t = b + ' ' + t.replace(/ @.*$/, ''); bad[t] = bad[t] || what; };
+        boxes.forEach((b) => { if (b === 'sheet') CL.check(P, T, sheet(app, v)).forEach(note(b)); else { const d = screen(app, v, b[0], b[1]); most = Math.max(most, d.layers.reduce((a, l) => a + l.length, 0)); CL.check(P, T, d).forEach(note(b.join('x'))); } }); }, all = [[1408, 656], [1156, 637], [1386, 638], [1112, 628], [554, 480], [552, 352], 'sheet'];
+      ['imperial', 'metric'].forEach((sys) => { U.setSystem(sys); Q.forEach((q) => look(sys + ' all ' + q, () => q, all)); K.forEach((k) => Q.slice(1).forEach((q) => look(sys + ' ' + k + ' ' + q, (g) => (g === k ? q : 'good'), [[1408, 656], [1156, 637], [552, 352]]))); for (let i = 0; i < 40; i++) look(sys + ' mixture ' + i, () => Q[Math.floor(rnd() * 4)], all); });
+      U.setSystem('imperial'); const l = Object.keys(bad).map((k) => k + '   ' + bad[k]); if (process.env.PID_LIST) console.log(l.join('\n')); assert.strictEqual(l.slice(0, 60).join('\n'), ''); assert.ok(most <= 1000, 'shapes ' + most);
+    }
+  },
+  {
     name: 'PIL4 all 594 spreads: every line has a route at right angles, joints meet, nothing touches, what is out shows its tag and receiver and no number', wp: WP, opts: { fromSources: true },
     run(app, assert) {
       const env = C.open(app), R = app.win.WTS_simRig, T = R.TABLE, P = parts(app), bad = {}, list = C.spreads(env); assert.strictEqual(list.length, 594);

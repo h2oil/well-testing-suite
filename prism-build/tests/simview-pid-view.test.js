@@ -49,7 +49,10 @@ module.exports = [
     run(app, assert) {
       const R = app.win.WTS_simRig, none = words(app, draw(app, R.view(null))); assert.ok(none.includes('No data yet')); assert.deepEqual(none.filter((t) => /\d (psig|psi|°F|%|bbl|BPD|MMSCFD|STB)/.test(t)), []);
       const live = (vars) => R.view(null, app.toWin({ live: { at: 1, vars, alarms: [] } })), w = words(app, draw(app, live({ sep_p: { v: 148, q: 'stale', tag: 'A', ts: 1 }, whp: { v: 2403, q: 'good', tag: 'B', ts: 1 }, wht: { v: 1, q: 'bad', tag: 'C', ts: 1 } })));
-      assert.ok(w.includes('2403 psig') && w.includes('148 psig (stale)') && w.includes('not linked')); assert.deepEqual(w.filter((t) => /\d (psig|psi|°F|%|bbl|BPD|MMSCFD|STB)/.test(t) && !/^(2403 psig|148 psig \(stale\))$/.test(t)), []); assert.ok(!w.some((t) => /^(HH|set|opens|Design)/.test(t)), 'limits are the simulator\'s');
+      assert.ok(w.includes('2403 psig') && w.includes('148 psig') && w.includes('not linked')); assert.deepEqual(w.filter((t) => /\d (psig|psi|°F|%|bbl|BPD|MMSCFD|STB)/.test(t) && !/^(2403|148) psig$/.test(t)), []);
+      // the word stands with every place that shows the reading, in amber or red: three places of V-101, one of the well
+      const q3 = flat(draw(app, live({ sep_p: { v: 148, q: 'stale', tag: 'A', ts: 1 }, whp: { v: 1, q: 'bad', tag: 'B', ts: 1 }, gas_rate: { v: 1, q: 'init', tag: 'C', ts: 1 } }))), n = (c, t) => q3.filter((q) => q[0] === 't' && q[1] === c && q[5] === t).length; assert.strictEqual([n('r-warn', '148 psig'), n('r-warn', '(stale)'), n('r', '148 psig'), n('r-alarm', 'bad'), n('r', '— waiting'), q3.filter((q) => q[1] === 'rb-old').length, q3.filter((q) => q[1] === 'rb-bad').length].join(), '3,3,0,1,1,3,1');
+      assert.ok(!w.some((t) => /^(HH|set|opens|Design)/.test(t)), 'limits are the simulator\'s');
       assert.ok(flat(draw(app, live({}))).some((q) => q[1] === 'unk' && q[2]), 'lines nobody proves are dashed');
     }
   },
