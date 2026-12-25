@@ -114,11 +114,11 @@ function tableState() {
     const ctls = Array.from(t.querySelectorAll('input, select, textarea')).filter((c) => c.getBoundingClientRect().width);
     return {
       id: t.id || '', display: getComputedStyle(t).display,
-      rowsBlock: rows.every((r) => getComputedStyle(r).display === 'block'),
-      cellsFlex: cells.filter((c) => getComputedStyle(c).display !== 'none').every((c) => getComputedStyle(c).display === 'flex'),
+      rowsBlock: rows.every((r) => /^(block|grid)$/.test(getComputedStyle(r).display)),
+      cellsFlex: cells.filter((c) => getComputedStyle(c).display !== 'none').every((c) => getComputedStyle(c).display === 'flex' || getComputedStyle(c.parentNode).display === 'grid'),      // 6.4: the pipes of the simulator stand in a grid of their own
       headHidden: !!hr && hr.width <= 1 && hr.height <= 1,
       headVisible: !!hr && hr.width > 20 && hr.height > 5,
-      labelled: labelled.length, cells: cells.length, beforeOk: before.length, needBefore: labelled.filter((c) => !c.classList.contains('wts-stack-title')).length,
+      labelled: labelled.length, cells: cells.length, beforeOk: before.length, needBefore: labelled.filter((c) => !c.classList.contains('wts-stack-title') && !(getComputedStyle(c.parentNode).display === 'grid' && c.classList.contains('rp-skip'))).length,
       ctlOutside: ctls.filter((c) => { const r = c.getBoundingClientRect(); return r.right > vw + 1 || r.left < -1; }).length,
       tableW: Math.round(t.getBoundingClientRect().width), vw,
     };
