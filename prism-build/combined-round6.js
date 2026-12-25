@@ -324,7 +324,8 @@
     TIDY(); STRIPS.push(S); S.layout(); return S;
   }
   function committed(el) { for (var i = 0; i < STRIPS.length; i++) { var c = STRIPS[i].el.contains(el) && STRIPS[i].committed(el); if (c) return c; } return null; }
-  function settle(leave) { var left = []; STRIPS.forEach(function (s) { if (!here(s.el)) return; s.settle(); if (leave && s.together && s.waiting().length) left = left.concat(s.back()); }); return left.length ? 'Not set: ' + left.join(', ') : null; }      // the caller shows the sentence with done() when the new page or unit stands (a page change clears an older message)
+  // leave: true = the page or the well is left (said to the help panel first: an example it put into the fields goes out), 'units' = the unit system changes
+  function settle(leave) { var left = []; if (leave === true && D && D.dispatchEvent && G.CustomEvent) D.dispatchEvent(new G.CustomEvent('wts:page-leave')); STRIPS.forEach(function (s) { if (!here(s.el)) return; s.settle(); if (leave && s.together && s.waiting().length) left = left.concat(s.back()); }); return left.length ? 'Not set: ' + left.join(', ') : null; }      // the caller shows the sentence with done() when the new page or unit stands (a page change clears an older message)
 
   // ── answers ──────────────────────────────────────────────────────────
   function ANSWERS(host, list, onPick) {                // list: [{label, value, st:'ok'|'warn'|'bad'|null, open, title, old}]

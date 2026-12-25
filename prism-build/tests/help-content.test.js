@@ -29,10 +29,11 @@ const CONTENT_FILES = ['start', 'overview', 'metering', 'welltest', 'simcourse',
   .map((g) => '48-calc-help-' + g + '.js');
 const KB = 1000;
 const CAPS = {
-  '49-calc-help.js': 47.7, '49-calc-help-print.js': 14.92, '48-calc-help-start.js': 30.28, '48-calc-help-overview.js': 10.57,
-  '48-calc-help-metering.js': 27.91, '48-calc-help-welltest.js': 45.41, '48-calc-help-production.js': 92.04, '48-calc-help-livedata.js': 21.51,
-  '48-calc-help-safety.js': 38.36, '48-calc-help-process.js': 20.16, '48-calc-help-flare.js': 12.42, '48-calc-help-utilities.js': 19.96,
+  '49-calc-help.js': 58, '49-calc-help-dock.js': 43.6, '49-calc-help-print.js': 15.9, '48-calc-help-start.js': 24.3, '48-calc-help-overview.js': 11.45,
+  '48-calc-help-metering.js': 19.05, '48-calc-help-welltest.js': 42.6, '48-calc-help-production.js': 86.7, '48-calc-help-livedata.js': 21.51,
+  '48-calc-help-safety.js': 38.36, '48-calc-help-process.js': 18.55, '48-calc-help-flare.js': 12.42, '48-calc-help-utilities.js': 18.8,
   '48-calc-help-simcourse.js': 41.72, '48-calc-help-wpcourse.js': 9.83, '48-calc-help-manifest.js': 8.94,
+  '48-calc-help-t-start.js': 15.8, '48-calc-help-t-metering.js': 29.8, '48-calc-help-t-process.js': 5.35, '48-calc-help-t-wells.js': 6.65,
 };
 // Owner decision (Q13, option 1, 2026-11-06): the v3.3.2 Help allocation is 345 kB raw and 120 kB gzip (was 330 / 90). Every
 // per-file cap rises by about 5 %; welltest (+4 kB) and simcourse (+1 kB) also carry the v3.3.1 DS-101 / T-202 content. The caps
@@ -187,7 +188,13 @@ const CAPS = {
 // 6.2, release step: the line for a well that climbs through its perforations (review fix 764e618) and the guides of the file read again: safety 38.36, wellkill guide
 // 8.36 kB (measured 8,560 B); SUM_CAP 441.52 → 441.62 kB (measured 441,614), GZIP_CAP unchanged.
 // 6.2.1 (fault fixes merged onto 6.2): text caps unchanged; the pictures of both sides together 8.53 -> 8.55 MB (measured 8,541,444 B; help-shots.js), owner sign-off pending.
-const SUM_CAP = 441.62 * KB, GZIP_CAP = 153.95 * KB;
+// 6.3 (docs/UI-PLAN.md 6.4, lane H; raise by the measured need, limit of the plan 650 / 230 kB): the help panel (49-calc-help-dock.js, new), topics in 49-calc-help.js
+// (47.7 → 58) and on paper (print 14.92 → 15.9), Getting started and ten pages of daily work rewritten as topics (four files 48-calc-help-t-*.js; the old
+// chapters and guides left start, metering, production, welltest, process and utilities, their caps went down), the help page's own guide and the new dashboard (overview 10.57 → 11.45).
+// SUM_CAP 441.62 → 521 kB (measured 518,525), GZIP_CAP 153.95 → 179.9 kB (measured 178,729). No new shot.
+// 6.3, repair after the check of the panel (same rule): the values an example replaced are kept per well and page and go back by themselves (dock 37.5 → 43.6), the facts of the old
+// help that were missing and the corrected choke advice (t-start 15.8, t-metering 29.8, t-wells 6.65, t-process 5.35). SUM_CAP 521 → 528.2 kB, GZIP_CAP 179.9 → 182.3 kB. No new shot.
+const SUM_CAP = 528.2 * KB, GZIP_CAP = 182.3 * KB;
 const NOT_ROUTES = ['gaevents', 'dca', 'pta'];
 // 5.0 Wave 0 (docs/V5-PLAN.md §3.9 item 6, §7): routes that may go without a guide until the integrator writes it at Wave 3 (§7 step 2,
 // funded by trimming; L1 owns no help file). The release gate (§5.5) needs this list EMPTY — remove the route when its guide ships.
@@ -277,12 +284,12 @@ function textIssues(s, where, ctx) {
     const rr = r === 'dca' || r === 'pta' ? 'prism' : r;
     if (!ctx.routes.has(rr)) { e('link to unknown route ' + t); return; }
     const g = ctx.guides[rr];
-    if (sec && g && SEC_KEYS.indexOf(sec) === -1 && !(g.parts || []).some((p) => p && p.id === sec)) e('link to unknown section ' + t);
+    if (sec && g && SEC_KEYS.indexOf(sec) === -1 && !(flat(g).parts || []).some((p) => p && (p.id === sec || (p.alias || []).indexOf(sec) !== -1))) e('link to unknown section ' + t);
   });
   return out;
 }
 // Every string of a content object, with its path. Keys holding code (checks, cases, selectors) are skipped.
-const SKIP_KEYS = new Set(['check', 'verdictCases', 'shots', 'reviewedSrc', 'boldExempt', 'match']);
+const SKIP_KEYS = new Set(['set', 'check', 'verdictCases', 'shots', 'reviewedSrc', 'boldExempt', 'match']);
 function strings(v, p, cb) {
   if (typeof v === 'string') { cb(v, p); return; }
   if (Array.isArray(v)) { v.forEach((x, i) => strings(x, p + '[' + i + ']', cb)); return; }
@@ -309,7 +316,41 @@ function bodyIssues(r, g, e, isOverview) {
   } else if (g.example && !isOverview) e('example.check missing');
   A(g.tips).concat(A(g.pitfalls)).forEach((x, i) => { if (len(x) > 300) e('tips/pitfalls[' + i + '] over 300'); });
 }
+// 6.3 (docs/UI-PLAN.md 6.1): a guide made of topics. flat() gives it the shape of a guide with parts, so labels, reverse coverage, verdicts,
+// examples, bold words and glossary links are checked by the same code; topicIssues() holds what the new form asks for.
+function flat(g) {
+  if (!g || !g.topics) return g;
+  const A = (x) => (Array.isArray(x) ? x : []);
+  return Object.assign({}, g, { topics: undefined, parts: g.topics.map((t) => ({ id: t.id, title: t.title, alias: t.alias, steps: t.quick, inputs: t.inputs, outputs: t.outputs, verdicts: t.verdicts, what: A(t.method).concat(A(t.limits)), example: t.example, tips: A(t.problems).map((p) => p.q + ': ' + p.a) })) });
+}
+const shownLen = (s) => String(s).replace(/\{\{([^|}]+)\|[^}]*\}\}/g, '$1 unit').replace(/\[\[[^\]|]*\|([^\]]+)\]\]/g, '$1').replace(/\[\[|\]\]|\*\*/g, '').length;
+function topicIssues(where, t, e, route) {
+  const A = (x) => (Array.isArray(x) ? x : []);
+  if (!t.id || !/^[a-z0-9-]+$/.test(t.id)) e(where + ': id must be [a-z0-9-]'); if (!t.title) e(where + ': title missing');
+  const q = A(t.quick); if (q.length < 3 || q.length > 6) e(where + ': quick start of 3 to 6 lines, has ' + q.length);
+  q.forEach((x, i) => { if (shownLen(x) > 140) e(where + ' quick[' + i + '] is ' + shownLen(x) + ' characters (140)'); });
+  A(t.inputs).forEach((i) => { if (!i.label) e(where + ': input without a label'); if (!i.text) e(where + ': input ' + i.label + ' has no text'); else if (i.text.replace(/[^a-z]/gi, '').toLowerCase() === i.label.replace(/[^a-z]/gi, '').toLowerCase()) e(where + ': the text of ' + i.label + ' repeats the label'); });
+  A(t.outputs).forEach((x) => { if (!x.text) e(where + ': result ' + x.label + ' has no text'); });
+  A(t.verdicts).forEach((v) => { if ('✓⚠✗'.indexOf(v.mark) < 0 || !v.text) e(where + ': verdict without a mark or a text'); });
+  A(t.problems).forEach((p) => { if (!p.q || !p.a) e(where + ': problem without question or answer'); });
+  if (route && t.example && !t.example.set && !t.example.noLoad && t.example.check && t.example.check.kind !== 'manual') e(where + ': example without set (the button Load this example)');
+}
 function limitIssues(r, g, warn) {
+  if (g.topics) {
+    const out = [], e = (m) => out.push(r + ': ' + m), len = (s) => String(s || '').length;
+    if (!g.purpose) e('purpose missing'); else if (len(g.purpose) > 160) e('purpose over 160 characters');
+    if (!g.topics.length) e('no topics');
+    g.topics.forEach((t) => { topicIssues('topic ' + t.id, t, e, r); bodyIssues(r, flat({ topics: [t] }).parts[0], (m) => e('topic ' + t.id + ' ' + m), false); });
+    if (!g.topics[0].example) e('the first topic needs an example');
+    if (!(g.refs || []).length && !g.noRefs) e('refs missing (or noRefs: "<reason>")');
+    if (!(g.related || []).length) e('related: at least one route');
+    if (!/^v\d+\.\d+(\.\d+)?$/.test(String(g.reviewed))) e('reviewed must be a version string like v6.3');
+    if (!/^[0-9a-f]{8}$/.test(String(g.reviewedSrc || ''))) e('reviewedSrc must be 8 hex characters');
+    if (['dual', 'field', 'none'].indexOf(g.units) === -1) e('units must be dual | field | none');
+    const size = Buffer.byteLength(JSON.stringify(g), 'utf8'); if (size > 14 * 1024) e('guide is ' + size + ' bytes serialised (cap 14 kB)');
+    if (warn) g.topics.forEach((t) => [].concat(t.quick || [], (t.inputs || []).map((x) => x.text), (t.verdicts || []).map((x) => x.text), t.method || [], t.limits || [], (t.problems || []).map((x) => x.a)).forEach((x) => sentences(x || '').forEach((q) => { if (words(q) > 25) warn(r + '.' + t.id + ': sentence of ' + words(q) + ' words'); })));
+    return out;
+  }
   const out = [], e = (m) => out.push(r + ': ' + m);
   const A = (x) => (Array.isArray(x) ? x : []);
   const len = (s) => String(s || '').length;
@@ -371,6 +412,7 @@ function limitIssues(r, g, warn) {
 
 // ── glossary first use (§4.5) ─────────────────────────────────────────────
 function glossaryIssues(r, g, glossary) {
+  g = flat(g);
   const out = [];
   const keys = Object.keys(glossary || {});
   if (!keys.length) return out;
@@ -537,6 +579,7 @@ function checkExample(app, r, g, route0) {
 
 // opts.skipSelectors: true for the simulator HMI until Round 7 is in the harness (§7.1)
 function pageIssues(app, r, g) {
+  g = flat(g);
   const out = [], e = (m) => out.push(r + ': ' + m);
   goFresh(app, r);
   const root = pageRoot(app);
@@ -635,7 +678,7 @@ function makeCtx(app, C) {
     cats: app.win.WTS_units ? app.win.WTS_units.CATEGORIES : {},
     routes: liveRoutes(app), guides: C.guides || {}, glossary: C.glossary || {},
     tasks: new Set((C.tasks || []).map((t) => t.id)), fs: new Set((C.scenarios || []).map((t) => t.id)),
-    course: new Set((C.course || []).map((t) => t.id)), start: new Set((C.start || []).map((t) => t.id)),
+    course: new Set((C.course || []).map((t) => t.id)), start: new Set([].concat.apply([], (C.start || []).map((t) => [t.id].concat(t.alias || [])))),
   };
 }
 function guideIssues(app, r, g, ctx, warn) {
@@ -660,6 +703,7 @@ function otherIssues(C, ctx) {
     (t.steps || []).forEach((s, j) => { if (s.route && !ctx.routes.has(s.route)) out.push(w + '.steps[' + j + ']: route ' + s.route + ' is not live'); });
   });
   if ((C.factories || []).some((f) => f && f.group === 'start') && ((C.tasks || []).length < 10 || C.tasks.length > 28)) out.push('tasks: 10–28 "How do I…" tasks expected');   // 6.0: four Well Schematic Builder tasks (23 → 27)   // 5.6.1: the surge tank task (22 → 23, measured need)
+  (C.start || []).filter((t) => t.quick).forEach((t) => topicIssues('start ' + t.id, t, (m) => out.push(m), ''));
   const CK = new Set((C.COURSES || [['sim'], ['wellperf']]).map((c) => c[0]));
   (C.course || []).forEach((x, i) => {
     if (size(x) > 4096) out.push('course[' + i + ']: over 4 kB');
@@ -700,7 +744,7 @@ const clone = (o) => JSON.parse(JSON.stringify(o));
 // A unit token right after the label of an input the page leaves in field units (no units-layer tag) must be {{v|cat|dp|imp}}:
 // Metric mode would otherwise tell the user to type a converted value into a psig-only field (review: Surge Tank Pressure).
 // The clause after the label (to the sentence end, a ';' or the next bold label, ≤ 90 characters) is checked.
-function inputsOf(g) { return [].concat(g.inputs || [], ...(g.parts || []).map((p) => (p && p.inputs) || [])).filter((x) => x && x.id && x.label && x.label.length >= 4); }
+function inputsOf(g) { g = flat(g); return [].concat(g.inputs || [], ...(g.parts || []).map((p) => (p && p.inputs) || [])).filter((x) => x && x.id && x.label && x.label.length >= 4); }
 function untaggedTokenIssues(app, C, only) {
   const W = app.win, U = W.WTS_units, out = [];
   const tagged = (id) => { const el = app.el(id); if (el && el.getAttribute && (el.getAttribute('data-wts-unit-cat') || el.getAttribute('data-wts-unit-cat-out'))) return true;
@@ -732,7 +776,7 @@ function untaggedTokenIssues(app, C, only) {
   }
 }
 
-const LIB = { untaggedTokenIssues, textIssues, limitIssues, guideIssues, pageIssues, otherIssues, glossaryIssues, makeCtx, liveRoutes, srcHash, srcTexts, stripUnit, sizeIssues, verdictLines };
+const LIB = { flat, topicIssues, untaggedTokenIssues, textIssues, limitIssues, guideIssues, pageIssues, otherIssues, glossaryIssues, makeCtx, liveRoutes, srcHash, srcTexts, stripUnit, sizeIssues, verdictLines };
 
 const TESTS = [
   {
@@ -784,7 +828,7 @@ const TESTS = [
       C.factories.forEach((f, i) => {
         if (!f || !f.group) { issues.push('factory ' + i + ': group missing'); return; }
         present.add(f.group);
-        if (!GROUP_LABEL[f.group] && ['start', 'simcourse', 'wpcourse'].indexOf(f.group) === -1) issues.push('factory ' + i + ': unknown group ' + f.group);
+        if (!GROUP_LABEL[f.group] && ['start', 'simcourse', 'wpcourse'].indexOf(f.group) === -1 && !/^t-/.test(f.group)) issues.push('factory ' + i + ': unknown group ' + f.group);
         const built = Object.keys(C.guides).filter((r) => C.guides[r]._group === f.group).sort();
         if (JSON.stringify((f.routes || []).slice().sort()) !== JSON.stringify(built)) issues.push('factory ' + f.group + ': routes [' + (f.routes || []) + '] differ from the guides it builds [' + built + ']');
       });
@@ -811,7 +855,7 @@ const TESTS = [
     },
   },
   {
-    name: 'HELP content: help files within their byte caps (§3.6); sum ≤ 393.2 kB raw and ≤ 136.5 kB gzip',
+    name: 'HELP content: help files within their byte caps (§3.6); sums within SUM_CAP and GZIP_CAP',
     wp: WP,
     opts: false,
     run(app, assert) {

@@ -1,6 +1,7 @@
-// 49-calc-help.js — Help page (route help), WTS_help API, search, renderer; topics replace an old guide
-// (docs/HELP-GUIDE-PLAN.md §2, WP-H). Content: 48-calc-help-<group>.js factories in WTS_helpContent.factories, run by
-// load() (shapes: tests/_help-model.js). Images: WTS_helpManifest.files. H.printMenu(slot), H.onShow(view).
+// 49-calc-help.js — Help page (route help), WTS_help API, search, renderer (docs/HELP-GUIDE-PLAN.md §2; docs/UI-PLAN.md section 6).
+// Content: 48-calc-help-<group>.js factories in WTS_helpContent.factories, run by load() (shapes: tests/_help-model.js). A guide with
+// `topics` (6.3) replaces the old guide of its route; its short rows are read by topicOf(). Images: WTS_helpManifest.files.
+// The panel beside the page is 49-calc-help-dock.js: open() and openCurrent() go there, openPage() shows the Help page.
 (function () {
   'use strict';
   var G = (typeof window !== 'undefined') ? window : globalThis;
@@ -12,6 +13,7 @@
   var ROUTE_RE = /^[a-z][a-z0-9_]{1,31}$/;
   var ALIAS = { dca: 'prism', pta: 'prism' }, NOROW = { releasenotes: 'Overview' };
   var LISTS = ['start', 'tasks', 'course', 'scenarios', 'faq'];
+  var START = ['quick', 'screen', 'dashboard', 'units', 'wells', 'saving', 'reports', 'search', 'settings'];   // the order of Getting started; other chapters after them
   var SECTIONS = [['what', 'What it does'], ['when', 'When to use it'], ['steps', 'Step by step'], ['inputs', 'Inputs'],
     ['results', 'Results and verdicts'], ['example', 'Worked example'], ['tips', 'Tips and pitfalls'],
     ['refs', 'Standards and references'], ['related', 'Related modules']];
@@ -26,6 +28,25 @@
   function exKind(id) { var x = arr(C.course).filter(e => e.id === id)[0]; return cDef(x && x.course || 'sim')[1]; }
   H.COURSES = COURSES; H.exercises = exList; H.exerciseKind = exKind;
   H.SECTIONS = SECTIONS;
+  // The parts of a topic, in this order in the panel, on the Help page and on paper; a part without text is left out.
+  var TSEC = H.TSEC = [['quick', 'Quick start'], ['fields', 'Fields'], ['marks', 'Results and marks'], ['method', 'Method'], ['limits', 'Limits'], ['example', 'Example'], ['problems', 'Problems']];
+  // Short rows: input 'label~id~kind~default~text' (kind = a letter of KINDS_U: the unit of the default), output 'label~text',
+  // verdict 'mark~words on the page~what to do', problem 'question~answer'.
+  var KINDS_U = H.TOPIC_UNITS = { p: 'pressureG', P: 'pressure', A: 'pressureA', b: 'pressureBase', d: 'pressureSmall60', t: 'temperature', L: 'lengthSmall', l: 'length', q: 'gasRateSmall', Q: 'liquidRate',
+    v: 'volume', r: 'volumeReading', '%': 'percent', s: 'sg', a: 'api', g: 'gor', n: 'count', x: 'dimensionless', u: 'viscosity', m: 'timeMin', w: 'liquidRateSmall', D: 'densityLiquid', S: 'tripSpeed' };
+  function topicOf(t) {
+    var sp = (l, f) => arr(l).map(x => typeof x === 'string' ? f(x.split('~')) : x);
+    t.inputs = sp(t.inputs, a => { var c = KINDS_U[a[2]], o = { label: a[0], id: a[1] }; if (!a[1]) delete o.id; if (c) o.cat = c; if (a[3]) o.def = c ? '{{' + a[3] + '|' + c + '}}' : a[3]; if (a[4]) o.text = a[4]; return o; });
+    t.outputs = sp(t.outputs, a => { return { label: a[0], text: a[1] || '' }; });
+    t.verdicts = sp(t.verdicts, a => { return { mark: a[0], match: a[1], text: a[2] || '' }; });
+    t.problems = sp(t.problems, a => { return { q: a[0], a: a[1] || '' }; });
+    ['quick', 'method', 'limits', 'alias', 'related', 'keywords'].forEach(k => { t[k] = arr(t[k]); });
+    return t;
+  }
+  // The same topic in the form of a part of an old guide: search, the standards index and the checks read this one.
+  function topicPart(t) { return { id: t.id, title: t.title, keywords: t.keywords, steps: t.quick, inputs: t.inputs, outputs: t.outputs, verdicts: t.verdicts, what: t.method.concat(t.limits), example: t.example, tips: t.problems.map(p => p.q + ': ' + p.a) }; }
+  H.topicPart = topicPart;
+  function partsOf(g) { return g ? (g.topics ? g.topics.map(topicPart) : arr(g.parts)) : []; }
   H.loadErrors = H.loadErrors || [];
 
   function _doc() { return typeof document !== 'undefined' ? document : null; }
@@ -65,10 +86,16 @@
         var o = C.guides[r], t = o && o.topics, n = g[r].topics;
         if (o && !t === !n) H.loadErrors.push('duplicate guide "' + r + '" (' + o._group + ', ' + f.group + ')');
         if (o && (t || !n)) return;
+        if (n) g[r].topics = n.map(topicOf);
         try { Object.defineProperty(g[r], '_group', { value: f.group, enumerable: false, configurable: true }); } catch (e) { /* frozen */ }
         C.guides[r] = g[r];
       });
-      LISTS.forEach(k => { arr(out[k]).forEach(x => { x._group = f.group; C[k].push(x); }); });
+      LISTS.forEach(k => { arr(out[k]).forEach(x => {
+        x._group = f.group; if (k === 'start' && x.quick) topicOf(x);
+        if (k === 'start' && C[k].some(y => y.id === x.id)) H.loadErrors.push('duplicate chapter "' + x.id + '" (' + f.group + ')');
+        C[k].push(x);
+      }); });
+      if (out.start) { var oi = x => START.indexOf(x.id); C.start.sort((a, b) => (oi(a) < 0 ? 99 : oi(a)) - (oi(b) < 0 ? 99 : oi(b))); }
       var gl = out.glossary || {};
       Object.keys(gl).forEach(k => {
         if (C.glossary[k]) H.loadErrors.push('duplicate glossary term "' + k + '"'); else C.glossary[k] = gl[k];
@@ -149,7 +176,8 @@
     var t = String(target), i = t.indexOf('#'), r = i === -1 ? t : t.slice(0, i), sec = i === -1 ? '' : t.slice(i + 1);
     var lab = label;
     if (!lab) {
-      lab = esc(/^(glossary|fs|task|course|start)$/.test(r) ? sec || r : titleOf(norm(r)));
+      var en = /^(task|course|start)$/.test(r) && arr(C[r === 'task' ? 'tasks' : r]).filter(x => x.id === (r === 'start' ? startId(sec) : sec))[0];
+      lab = en ? md(en.title, o) : esc(r === 'tasks' ? LT.tasks : /^(glossary|fs|task|course|start)$/.test(r) ? sec || r : titleOf(norm(r)));
     }
     return lk(r, lab, 0, sec);
   }
@@ -257,6 +285,35 @@
     h += sec('related', 8, rel.length ? '<p class="help-rel">' + rel.join(' · ') + '</p>' : '');
     return h;
   }
+  // ── topics (6.3): the sections of one topic as [{id, t, h}]; dock = the panel beside the page (names of fields are buttons there) ──
+  function rows(list, o, cls) { return '<dl class="help-f' + (cls ? ' ' + cls : '') + '">' + list.join('') + '</dl>'; }
+  function fieldRow(i, o) {
+    var lab = md(i.label, o), d = i.def ? ' <small>' + md(i.def, o) + '</small>' : '';
+    return '<div' + (i.id ? ' data-help-f="' + esc(i.id) + '"' : '') + '><dt>' + (o.dock && i.id ? '<button type="button" class="help-fb" data-help-field="' + esc(i.id) + '">' + lab + '</button>' : lab) + d + '</dt>' + (i.text ? '<dd>' + md(i.text, o) + '</dd>' : '') + '</div>';
+  }
+  function markRow(v, o) { return '<div><dt>' + vmark(v.mark) + (v.match ? ' “' + md(String(v.match).trim(), o) + '”' : '') + '</dt><dd>' + md(v.text, o) + '</dd></div>'; }
+  function outRow(x, o) { return '<div><dt>' + md(x.label, o) + '</dt>' + (x.text ? '<dd>' + md(x.text, o) + '</dd>' : '') + '</div>'; }
+  function refsHTML(l, o) { return arr(l).length ? '<p class="help-note">' + arr(l).map(x => md(x.std, o) + (x.note ? ' (' + md(x.note, o) + ')' : '')).join('; ') + '.</p>' : ''; }
+  function topicSecs(t, g, o, route) {
+    g = g || {}; var out = [], add = (id, h) => { if (h) out.push({ id: id, t: t.names && t.names[id] || TSEC.filter(x => x[0] === id)[0][1], h: h }); }, ex = t.example;
+    add('quick', t.quick.length ? '<ol class="help-steps">' + t.quick.map(x => li(md(x, o))).join('') + '</ol>' + (o.dock ? '' : arr(t.shots).map(z => typeof z === 'object' ? z : arr(g.shots).filter(s => s.id === z)[0]).filter(Boolean).map(s => shotHTML(route || 'start', s, o)).join('')) : '');
+    add('fields', t.inputs.length ? rows(t.inputs.map(i => fieldRow(i, o)), o) : '');
+    add('marks', (t.outputs.length ? rows(t.outputs.map(x => outRow(x, o)), o) : '') + (t.verdicts.length ? rows(t.verdicts.map(v => markRow(v, o)), o, 'help-verdicts') : ''));
+    add('method', t.method.length || (t === arr(g.topics)[0] && arr(g.refs).length) ? paras(t.method, o) + (t === arr(g.topics)[0] ? refsHTML(g.refs, o) : '') : '');
+    add('limits', ul(t.limits, o));
+    if (ex && (ex.title || arr(ex.setup).length)) {
+      add('example', (ex.title ? '<p><b>' + md(ex.title, o) + '</b></p>' : '') + ul(ex.setup, o) + (arr(ex.result).length ? '<p>Result:</p>' + ul(ex.result, o) : '') +
+        (o.dock && ex.set && Object.keys(ex.set).length ? '<p><button type="button" class="wts-b" data-help-ex="1">Load this example</button></p>' : '') + (g.units === 'dual' ? '<p class="help-note">' + esc(METRIC_LINE) + '</p>' : ''));
+    }
+    add('problems', t.problems.length ? rows(t.problems.map(p => '<div><dt>' + md(p.q, o) + '</dt><dd>' + md(p.a, o) + '</dd></div>'), o) : '');
+    return out;
+  }
+  function relHTML(l, o) { l = arr(l).map(x => linkHTML(x, '', o)); return l.length ? '<p class="help-rel">See also: ' + l.join(' · ') + '</p>' : ''; }
+  function topicHTML(t, g, o, hl, idp, route) {
+    return topicSecs(t, g, o, route).map(s => '<section class="help-sec" id="' + idp + '-' + s.id + '"><h' + hl + '>' + esc(s.t) + '</h' + hl + '>' + s.h + '</section>').join('') + relHTML(t.related, o);
+  }
+  function topicOfKey(g, id) { return g && g.topics && (g.topics.filter(t => t.id === id)[0] || g.topics.filter(t => t.alias.indexOf(id) !== -1)[0]) || null; }
+  H.topicSecs = topicSecs; H.topicOfKey = topicOfKey; H.relHTML = relHTML; H.fieldRow = fieldRow; H.markRow = markRow; H.outRow = outRow; H.refsHTML = refsHTML; H.paras = paras; H.ul = ul; H.rows = rows; H.linkHTML = linkHTML;
   function renderGuide(route, opts) {
     load();
     var r = norm(route), g = C.guides[r];
@@ -270,7 +327,14 @@
       h += '<p class="help-meta">' + (grp ? esc(grp) + ' · ' : '') + (r === 'help' ? '' : '<button type="button" class="help-a" data-help-open="' + esc(r) + '">Open this page →</button>') + '</p>';
     }
     if (o.field) h += '<p class="help-note" role="note">' + md(g.notice || FIELD_NOTE, o) + '</p>';
-    h += guideBody(r, g, o, hl, idp);
+    if (g.topics) {
+      if (g.purpose) h += '<p class="help-purpose">' + md(g.purpose, o) + '</p>';
+      g.topics.forEach((t, i) => {
+        if (!t.shots && !i) t = Object.assign(t, { shots: arr(g.shots).filter(s => !s.hidden).map(s => s.id) });
+        h += '<section class="help-part" id="' + idp + '-' + esc(t.id) + '">' + (g.topics.length > 1 ? '<h' + hl + '>' + md(t.title, o) + '</h' + hl + '>' : '') + topicHTML(t, g, o, g.topics.length > 1 ? hl + 1 : hl, idp + (g.topics.length > 1 ? '-' + esc(t.id) : ''), r) + '</section>';
+      });
+      h += relHTML(g.related, o);
+    } else h += guideBody(r, g, o, hl, idp);
     arr(g.parts).forEach(p => {
       if (!p || !p.id) return;
       h += '<section class="help-part" id="' + idp + '-' + esc(p.id) + '"><h' + hl + '>' + md(p.title || p.id, o) + '</h' + hl + '>' +
@@ -317,16 +381,16 @@
         var g = C.guides[r], t = titleOf(r);
         if (seen[r]) return;
         seen[r] = 1;
-        [g].concat(arr(g.parts)).forEach((x, i) => {
+        (g.topics && g.topics.length === 1 ? [Object.assign(topicPart(g.topics[0]), { purpose: g.purpose, keywords: arr(g.keywords).concat(g.topics[0].keywords), refs: g.refs })] : [g].concat(partsOf(g))).forEach((x, i) => {
           if (!x || (i && !x.id)) return;
           add('guide', r, i ? t + ' — ' + plain(x.title || x.id) : t, gr.label, [['title', i ? x.title || x.id : t], ['kw', J(x.keywords)],
             ['body', (x.purpose || '') + ' ' + J(x.what), 'what'], ['body', J(x.when), 'when'], ['body', J(x.steps, 't'), 'steps'], ['label', J(x.inputs, 'label'), 'inputs'],
-            ['body', J(x.inputs, 'text'), 'inputs'], ['label', J(x.outputs, 'label'), 'results'], ['body', J(x.verdicts, 'text'), 'results'], ['std', J(x.refs, 'std'), 'refs'],
+            ['body', J(x.inputs, 'text'), 'inputs'], ['label', J(x.outputs, 'label'), 'results'], ['body', J(x.verdicts, 'text'), 'results'], ['label', J(x.verdicts, 'match'), 'results'], ['std', J(x.refs, 'std'), 'refs'],
             ['body', J(arr(x.tips).concat(arr(x.pitfalls))), 'tips']], r, i ? x.id : '');
         });
       });
     });
-    arr(C.start).forEach(s => { add('start', s.id, s.title, 'Getting started', [['title', s.title], ['body', blocksText(s.body)]]); });
+    arr(C.start).forEach(s => { var p = s.quick ? topicPart(s) : null; add('start', s.id, s.title, 'Getting started', [['title', s.title], ['kw', J(s.keywords)]].concat(p ? [['body', s.quick.join(' ')], ['label', J(p.inputs, 'label') + ' ' + J(p.outputs, 'label')], ['body', J(p.inputs, 'text') + ' ' + J(p.outputs, 'text') + ' ' + p.what.join(' ') + ' ' + p.tips.join(' ')]] : [['body', blocksText(s.body)]])); });
     var SF = (G.WTS_sim && G.WTS_sim.features) || {};   // the variant shown (afterSim once the feature is in) is the one indexed
     arr(C.scenarios).forEach(s => { add('scenario', s.id, s.id + ' ' + s.title, 'Field scenarios', [['title', s.title], ['kw', J(s.keywords)], ['body', blocksText([].concat(arr(s.intro), arr(s.blocks), arr(s.feature && SF[s.feature] && s.afterSim ? s.afterSim : s.today)))]]); });
     arr(C.course).forEach(x => { add('course', x.id, x.title, cDef(x.course || 'sim')[3], [['title', x.title], ['kw', J(x.keywords)], ['body', [x.goal].concat(arr(x.setup), arr(x.steps), arr(x.observe), arr(x.questions)).join(' ')]]); });
@@ -336,7 +400,7 @@
   }
   // §2.4 weights: phrase / synonym in full, else words (title pro rata; others 60 % all, 30 % pro rata),
   // +2 with every word; under 5 characters whole words only.
-  var W = { task: 8, title: 6, kw: 5, label: 3, std: 3, body: 1 }, STOP = ' the and for how what with from to of in on an is do my ', _re = {};
+  var W = { task: 8, title: 6, kw: 5, label: 3, std: 3, body: 1 }, STOP = ' the and for how what with from to of in on an is do my i a me we can does where when ', _re = {};
   function has(l, t) {
     if (t.length >= 5) return l.indexOf(t) !== -1;
     var re = _re[t] || (_re[t] = new RegExp('(^|[^a-z0-9])' + t.replace(/[.*+?^${}()|[\]\\]/g, '\\$&') + '([^a-z0-9]|$)'));
@@ -351,7 +415,8 @@
     var ql = low(q).replace(/\s+/g, ' ').trim();
     if (!ql) return [];
     if (!_index) _index = buildIndex();
-    var tm = terms(ql), words = ql.split(' ').filter(w => w.length > 1 && STOP.indexOf(' ' + w + ' ') === -1), nw = words.length > 1 ? words.length : 0;
+    var core = ql.split(' ').filter(w => STOP.indexOf(' ' + w + ' ') === -1).join(' ');      // "how do I save" is a question about "save"
+    var tm = terms(ql).concat(core && core !== ql ? terms(core) : []), words = ql.split(' ').filter(w => w.length > 1 && STOP.indexOf(' ' + w + ' ') === -1), nw = words.length > 1 ? words.length : 0;
     var press = PRESS.some(s => has(ql, s));
     var hits = [];
     _index.forEach(e => {
@@ -414,7 +479,7 @@
     '#help_lb{max-width:96vw;max-height:96vh;padding:12px;border:var(--hb);background:var(--bg1);color:var(--text);overflow:auto}#help_lb img{max-width:100%;height:auto}' +
     '#help_lb::backdrop{background:rgba(0,0,0,.7)}#help_lb_x{float:right;min-width:32px;min-height:32px}' +
     '.help-sec,.help-part,.help-h,.help dt[id],.help [id^=help-]{scroll-margin-top:calc(var(--help-bar-h,84px) + 32px)}#help_pm{width:auto;max-width:100%}' +
-    '.help-nw{white-space:nowrap}' +
+    '.help-nw{white-space:nowrap}.help-main ol,.help-main ul{padding-left:1.5em}.help-f{margin:0}.help-f dt{font-weight:600;margin-top:8px}.help-f dt small{font-weight:400;color:var(--text2)}.help-f dd{margin:0;color:var(--text2)}' +
     '@media (max-width:700px){.help-steps{padding-left:1.6em}.help-cols{grid-template-columns:minmax(0,1fr)}.help-toc>summary{display:list-item;font-weight:600}' +
     '.help-bar{position:static;padding:4px 0 6px}.help-sec,.help-part,.help-h,.help dt[id],.help [id^=help-]{scroll-margin-top:8px}}' +
     '@media (max-width:600px){.help-enlarge{display:block}}</style>';
@@ -481,25 +546,27 @@
         pb('A good response', tn.good, o) + sub('Common mistakes', tn.mistakes, o) + sub('Debrief questions', tn.debrief, o) : '')));
   }
   var LT = { start: 'Getting started', tasks: 'How do I…', course: COURSES[0][2], wpcourse: COURSES[1][2], scenarios: 'Field scenarios', glossary: 'Glossary', faq: 'Troubleshooting and FAQ' };
-  function listView(kind, o) {
+  // one entry of a list: [heading, body]
+  function startBody(s, o) { return s.quick ? topicHTML(s, { shots: s.shots, topics: [] }, o, 4, 'help-start-' + esc(s.id)) : renderBlocks(s.body, o, s.shots, 'start'); }
+  function listView(kind, o, only) {
     o = o || {};
-    var h = '<h2 class="help-h" id="help-' + kind + '" tabindex="-1">' + esc(LT[kind]) + '</h2>', F = (G.WTS_sim && G.WTS_sim.features) || {};
-    if (kind === 'start') C.start.forEach(s => { h += secHTML('help-start-' + esc(s.id), md(s.title, o), renderBlocks(s.body, o, s.shots, 'start')); });
-    if (kind === 'tasks') C.tasks.forEach(t => {
+    var h = only ? '' : '<h2 class="help-h" id="help-' + kind + '" tabindex="-1">' + esc(LT[kind]) + '</h2>', F = (G.WTS_sim && G.WTS_sim.features) || {}, mine = l => only ? arr(l).filter(x => x.id === only) : arr(l);
+    if (kind === 'start') mine(C.start).forEach(s => { h += secHTML('help-start-' + esc(s.id), md(s.title, o), startBody(s, o)); });
+    if (kind === 'tasks') mine(C.tasks).forEach(t => {
       h += secHTML('help-task-' + esc(t.id), md(t.title, o), '<p>' + md(t.purpose, o) + '</p><ol>' + arr(t.steps).map(s => {
         return li((s.route ? linkHTML(s.route, '', o) + ': ' : '') + md(s.t || '', o) + (s.carry ? ' <span class="help-note">Carry: ' + md(s.carry, o) + '</span>' : ''));
       }).join('') + '</ol>');
     });
-    if (kind === 'scenarios') C.scenarios.forEach(s => {
+    if (kind === 'scenarios') mine(C.scenarios).forEach(s => {
       var after = s.feature && F[s.feature] && s.afterSim;
       h += secHTML('help-fs-' + esc(s.id), esc(s.id) + ' ' + md(s.title, o), [s.intro, s.blocks, after ? s.afterSim : s.today].map(b => renderBlocks(b, o, s.shots, 'scenarios', s.id)).join(''));
     });
-    if (kind === 'course' || kind === 'wpcourse') exList(kind).forEach((x, i) => { h += exerciseHTML(x, i, o); });
-    if (kind === 'glossary') h += '<dl>' + Object.keys(C.glossary).sort().map(k => {
+    if (kind === 'course' || kind === 'wpcourse') exList(kind).forEach((x, i) => { if (!only || x.id === only) h += exerciseHTML(x, i, o); });
+    if (kind === 'glossary') h += '<dl>' + Object.keys(C.glossary).sort().filter(k => !only || k === only).map(k => {
       var e = C.glossary[k] || {};
       return '<dt id="help-glossary-' + esc(k) + '"><b>' + esc(e.term || k) + '</b></dt><dd>' + md(e.def || '', o) + '</dd>';
     }).join('') + '</dl>';
-    if (kind === 'faq') C.faq.forEach(x => { h += secHTML('help-faq-' + esc(x.id), md(x.q, o), renderBlocks(x.a, o)); });
+    if (kind === 'faq') mine(C.faq).forEach(x => { h += secHTML('help-faq-' + esc(x.id), md(x.q, o), renderBlocks(x.a, o)); });
     return h;
   }
   H.renderList = listView; H.renderExercise = exerciseHTML;
@@ -519,6 +586,8 @@
     var nav = byId('help_toc_nav');
     if (nav) nav.innerHTML = tocHTML(v.kind === 'guide' ? v.route : v.kind);
     var k = KINDS[v.kind];
+    if (v.sec && v.kind === 'guide') v.sec = secId(C.guides[v.route], v.sec);
+    if (v.sec && k === 'start') v.sec = startId(v.sec);
     var target = v.sec ? byId(v.kind === 'guide' ? 'help-' + v.route + '-' + v.sec : 'help-' + (SECP[k] || k) + '-' + v.sec) : null;
     var hd = target ? (target.querySelector('h2,h3,h4,b') || target) : main.querySelector('.help-h');
     if (typeof H.onShow === 'function') { try { H.onShow(v); } catch (e) { /* print menu */ } }
@@ -533,7 +602,17 @@
     if (KINDS[r]) return show({ kind: r, sec: sec || '' });
     return show({ kind: 'guide', route: norm(r), sec: sec || '' });
   }
-  H.show = show; H.goTo = goTo;
+  // a link or a search result still names the section of the old form: the section of the topic that holds it now
+  var OLDSEC = { steps: 'quick', when: 'quick', inputs: 'fields', results: 'marks', what: 'method', refs: 'method', tips: 'problems' };
+  function secId(g, sec) {
+    if (!g || !g.topics || !sec) return sec;
+    var t = topicOfKey(g, sec); if (t) return t.id;
+    return sec.replace(/(^|-)([a-z]+)$/, (m, a, b) => a + (OLDSEC[b] || b));
+  }
+  H.secId = secId;
+  function startId(id) { var s = arr(C.start); return (s.filter(x => x.id === id)[0] || s.filter(x => arr(x.alias).indexOf(id) !== -1)[0] || {}).id || id; }
+  H.show = show; H.goTo = goTo; H.startId = startId;
+  function resultRow(r) { return '<b>' + esc(plain(r.title)) + '</b> <small>' + esc(r.module + (r.secName ? ' · ' + r.secName : '')) + '</small><br><small>' + r.snippet + '</small>'; }
   function renderResults() {
     var box = byId('help_res'), q = byId('help_q');
     if (!box) return;
@@ -541,9 +620,7 @@
       box.innerHTML = q && q.value.trim() ? '<div class="help-note" style="padding:6px 10px">No help topic matches.</div>' : '';
       box.hidden = !(q && q.value.trim());
     } else {
-      box.innerHTML = _results.map((r, i) => {
-        return '<div role="option" id="help_opt_' + i + '" data-i="' + i + '" aria-selected="' + (i === _sel ? 'true' : 'false') + '"><b>' + esc(plain(r.title)) + '</b> <small>' + esc(r.module + (r.secName ? ' · ' + r.secName : '')) + '</small><br><small>' + r.snippet + '</small></div>';
-      }).join('');
+      box.innerHTML = _results.map((r, i) => '<div role="option" id="help_opt_' + i + '" data-i="' + i + '" aria-selected="' + (i === _sel ? 'true' : 'false') + '">' + resultRow(r) + '</div>').join('');
       box.hidden = false;
     }
     if (q) {
@@ -670,13 +747,19 @@
     if (!t) return show({ kind: 'landing' }, true);
     show(viewFor(t));
   }
-  function viewFor(t) { var c = t.ctx || {}; return t.route === 'home' ? { kind: hasStart() ? 'start' : 'landing' } : { kind: 'guide', route: t.route, sec: c.section || c.part || '' }; }
-  function open(route, ctx) {
+  function viewFor(t) { var c = t.ctx || {}; return KINDS[t.route] ? { kind: t.route === 'course' && c.section ? exKind(c.section) : t.route, sec: c.section || '' } : t.route === 'home' ? { kind: hasStart() ? 'start' : 'landing' } : { kind: 'guide', route: t.route, sec: c.section || c.part || '' }; }
+  function openPage(route, ctx) {                    // the Help page
     route = norm(route || _cur);
     _pending = { route: route, ctx: ctx || {}, from: _cur !== 'help' ? _cur : _from };
     if (_cur === 'help' && byId('help_root')) { var t = _pending; _pending = null; return show(viewFor(t)); }
     if (typeof G.WTS_nav === 'function') G.WTS_nav('help');
     else { var b = byId('pgBody'); if (b) mount(b); }
+  }
+  // The panel beside the page; without it (an old page, no document) the Help page.
+  function open(route, ctx) {
+    var d = H.dock; ctx = ctx || {}; route = norm(route || _cur);
+    if (d && _cur !== 'help' && d.open(route + (ctx.section || ctx.part ? ':' + (ctx.section || ctx.part) : ''), ctx)) return;
+    openPage(route, ctx);
   }
   function ctxFor(page) {
     if (norm(page) === 'prism') {
@@ -693,8 +776,9 @@
   }
   function openCurrent() {
     if (_cur === 'help') return;
+    if (H.dock && H.dock.toggle()) return;
     if (_cur === 'home' ? !hasStart() : !hasGuide(_cur)) return;
-    open(_cur, ctxFor(_cur));
+    openPage(_cur, ctxFor(_cur));
   }
   function syncHeader(page) {
     if (page) _cur = String(page);
@@ -706,7 +790,7 @@
     b.setAttribute('aria-label', 'Help: ' + (_cur === 'home' ? 'Getting started' : (t ? txt(t) : titleOf(_cur))));
     return on;
   }
-  Object.assign(H, { load: load, open: open, mount: mount, renderGuide: renderGuide, renderBlocks: renderBlocks, md: md, esc: esc,
+  Object.assign(H, { load: load, open: open, openPage: openPage, openCurrent: openCurrent, mount: mount, norm: norm, plain: plain, byList: listView, KINDS: KINDS, pref: pref, results: resultRow, renderGuide: renderGuide, renderBlocks: renderBlocks, md: md, esc: esc,
     titleOf: titleOf, search: search, terms: terms, syncHeader: syncHeader, hasGuide: hasGuide, sidebarGroups: sidebarGroups,
     current: () => _cur, view: () => _view });
 
@@ -720,8 +804,8 @@
       var t = e.target;
       if (t && t.closest && t.closest('#pgHelpBtn')) { e.preventDefault(); openCurrent(); }
     });
+    d0.addEventListener('keydown', e => { if (e.key === 'F1') { e.preventDefault(); openCurrent(); } }, true);      // also over a dialog that keeps its keys to itself
     d0.addEventListener('keydown', e => {
-      if (e.key === 'F1') { e.preventDefault(); openCurrent(); return; }
       if (e.key === '/' && _cur === 'help' && !e.ctrlKey && !e.metaKey && !e.altKey) {
         var a = d0.activeElement, tag = a && a.tagName ? a.tagName.toLowerCase() : '';
         if (tag === 'input' || tag === 'textarea' || tag === 'select' || (a && a.isContentEditable)) return;

@@ -21,7 +21,7 @@ const MODEL = require('./_help-model');
 const WP = 'HELP';
 const GROUPS = ['Overview', 'Metering & Chokes', 'Well Test & Flowlines', 'Production & Reservoir', 'Live Data', 'Test System Safety',
   'Separation & Process', 'Flare & Relief', 'Fluids & Utilities'];
-const CONTENT = ['start', 'overview', 'metering', 'welltest', 'simcourse', 'wpcourse', 'production', 'livedata', 'safety', 'process', 'flare', 'utilities']
+const CONTENT = ['start', 'overview', 'metering', 'welltest', 'simcourse', 'wpcourse', 'production', 'livedata', 'safety', 'process', 'flare', 'utilities', 't-start', 't-metering', 't-wells', 't-process']
   .map((g) => '48-calc-help-' + g + '.js');
 const ex = (id, title, q) => ({ id, title, goal: 'Goal of ' + id + '.', setup: ['Restore full rig-up.'], steps: ['Select **Reset**.'], observe: ['The HUD.'],
   questions: q, answers: ['Answer of ' + id + '.'], trainer: { duration: '20 min', fault: 'Faults → LCV-101 stuck closed at 10 min.', good: 'Spots the rising level.',
@@ -198,7 +198,7 @@ module.exports = [
       const app = openApp(ctx), W = app.win, H = W.WTS_help, sent = [];
       W.__reportOverride = (t, html) => { sent.push({ t, html }); };
       app.hook.nav('orifice');
-      app.click('pgHelpBtn');
+      W.WTS_help.openPage('orifice');      // 6.3: ? opens the panel; Print ▾ and the pictures stand on the Help page
       const opts = () => app.findAll('#help_pm option').map((o) => [o.textContent, o.getAttribute('value')]);
       assert.deepStrictEqual(opts(), [['Print ▾', ''], ['Quick card', 'card:orifice'], ['This guide', 'orifice'], ['This group: Metering & Chokes', 'Metering & Chokes'], ['Whole user guide', 'all']]);
       H.goTo('course');
@@ -241,7 +241,7 @@ module.exports = [
       assert.ok(M && M.data && typeof M.get === 'function', 'the WP-S module shape');
       assert.strictEqual(JSON.stringify(M.files['orifice/view-d.webp']), JSON.stringify({ w: 1280, h: 800, h8: 'abcdef01' }), 'M.files derived from the rows');
       app.hook.nav('orifice');
-      app.click('pgHelpBtn');
+      W.WTS_help.openPage('orifice');      // 6.3: ? opens the panel; Print ▾ and the pictures stand on the Help page
       const root = app.el('help_root'), h = root ? root.innerHTML : '';
       assert.ok(/<img class="help-img"[^>]* src="help\/img\/orifice\/view-d\.webp\?v=abcdef01"/.test(h), 'the screenshot is an <img>');
       assert.ok(!/data-help-shot="orifice\/view"><div class="help-shot-missing"/.test(h), 'not the missing-image box');

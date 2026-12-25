@@ -4,7 +4,7 @@
 var G = (typeof window !== 'undefined') ? window : globalThis;
 G.WTS_helpContent = G.WTS_helpContent || { guides: {}, factories: [] };
 G.WTS_helpContent.factories = G.WTS_helpContent.factories || [];
-G.WTS_helpContent.factories.push({ group: 'production', routes: ['prism', 'oilgas', 'solgor', 'wellperf', 'welldyn', 'gasdeliv', 'oilipr', 'gaslift', 'buildup', 'schematic'], build: function () {
+G.WTS_helpContent.factories.push({ group: 'production', routes: ['prism', 'wellperf', 'welldyn', 'gasdeliv', 'oilipr', 'gaslift', 'buildup', 'schematic'], build: function () {
 var V = 'v3.3.2', NC = 'the Calculate button';
 function sel(n, s) { return { sel: s, n: n }; }
 function inp(label, id, def, text) { var o = { label: label }; if (id) o.id = id; if (def) o.def = def; if (text) o.text = text; return o; }
@@ -12,7 +12,7 @@ function vd(mark, match, text) { return { mark: mark, match: match, text: text }
 function o(l, t) { return { label: l, text: t }; }
 function rf(s, n) { var r = { std: s }; if (n) r.note = n; return r; }
 function pre(p) { return function (l, id, d, t) { return inp(l, p + id, d, t); }; }
-var O = pre('og_'), L = pre('gl_'), D = pre('gd_'), I = pre('oi_'), S = pre('sg_'), B = pre('bu_');
+var L = pre('gl_'), D = pre('gd_'), I = pre('oi_'), B = pre('bu_');
 function view(alt, co) { return { id: 'view', view: 'both', alt: alt, caption: 'The page as it opens', callouts: co }; }
 function res(target, alt, caption, co, setup) { var o = { id: 'res', view: 'desktop', target: target, alt: alt, caption: caption }; if (co) o.callouts = co; if (setup) o.setup = setup; return o; }
 function crop(id, target, alt, caption, co) { return { id: id, view: 'desktop', target: target, alt: alt, caption: caption, callouts: co }; }
@@ -101,57 +101,6 @@ var prism = {
       'Tab Uncertainty: P10/P50/P90 of each output.', 'Tab What this test can tell (after a fit).'] },
   { id: 'dfit-report', title: 'DFIT ⑤ Report, Tools', what: ['PDF, picks, frac-design CSV; a Quick Report key line; [[wells]] shows the closure gradient.'],
     steps: ['Open in PTA (transient) hands over p_i only if labelled high or medium; with a closure range pick the F1 or F2 chain.', { t: 'Tools: designer, sandbox, replay, water hammer, notes. Designer shut-in fits the expected outcome; radial flow needs longer.', shot: 'dfit-plan' }, 'Spurt is not separable: η is an upper bound.'] }]
-};
-
-var oilgas = {
-  route: 'oilgas', reviewed: V, reviewedSrc: '3f193e40', units: 'dual',
-  keywords: ['GOR', 'CGR', 'meter', 'VCF', 'shrinkage'],
-  purpose: 'Corrected oil rate from two meter readings, orifice gas rate, [[glossary#gor|GOR]] and CGR.',
-  what: ['Oil: meter difference × meter factor × shrinkage × (1 − [[glossary#bsw|BS&W]]) × VCF. Gas: the [[aga3]] engine, flange taps.'],
-  when: ['Every reading during a separator test.', 'To send a rate step to PRiSM.'],
-  steps: [open('Oil & Gas Rate'), 'In **Oil Rate**, enter the interval, both meter readings ①, API, temperatures and factors.',
-  { t: 'In **Gas Rate**, enter run, plate, pressure, differential ②, gravity and temperature.', shot: 'gas' }, { t: 'Select **Calculate** and read the results.', shot: 'res' },
-  'Optional: **Append rate step to PRiSM**.'],
-  inputs: [O('Calc Interval', 'int', '60 min'), O('API Gravity', 'api', '35'), O('Hydrometer Temp', 'ht', '{{80|temperature}}'),
-  O('Previous Meter', 'm0', '{{1000|volume}}'), O('Current Meter', 'm1', '{{1004.5|volume|1}}'), O('Oil Line Temp', 'olt', '{{120|temperature}}'),
-  O('BS&W', 'bsw', '2 %'), O('Meter Factor', 'mf', '1.0', 'From [[proving]].'), O('Shrinkage Factor', 'sf', '0.95'),
-  O('Meter Run', 'run', '{{4|lengthSmall}}', 'Measured bore.'), O('Orifice Plate', 'plate', '{{2|lengthSmall}}'), O('Sep Pressure', 'sp', '{{500|pressureG}}'),
-  O('Diff Pressure', 'dp', '{{50|pressureSmall60}}'), O('Gas Gravity', 'gg', '0.75'), O('Gas Temp', 'gt', '{{100|temperature}}'),
-  O('Rate to send', 'ps_ph', 'Oil rate'), O('Step start, hours on the PRiSM data clock', 'ps_t', null, 'After the last step.'), O('Append rate step to PRiSM', 'ps_go')],
-  outputs: [o('Oil Rate, VCF', 'At standard conditions.'), o('Gas Rate, Cd, Z, Fpv', 'With its AGA-3 terms.'),
-  o('GOR, CGR', 'scf/STB and bbl/MMscf; shows — when the oil or gas rate is zero.'), o('Gas volume basis', 'The header Std setting used.')],
-  verdicts: [vd('⚠', 'outside the Dranchuk', 'Treat the gas rate as approximate.')],
-  example: { title: 'The default inputs', setup: ['{{4.5|volume|1}} in 60 min, API 35, BS&W 2 %; plate {{2|lengthSmall}}, {{500|pressureG}}, {{50|pressureSmall60}}.'],
-  result: ['Oil {{97.7|liquidRate|1}} (VCF 0.9719); gas {{3792.6|gasRateSmall|1}} (Cd 0.60315); GOR {{38809|gor}}.'],
-  check: { kind: 'page', calc: 'calcOilGas', expectState: { 'oilgas.ok': true, 'oilgas.oil_stbd': 97.72, 'oilgas.gas_mscfd': 3792.55, 'oilgas.gor': 38809 }, tol: 0.001 } },
-  tips: ['A high GOR on a short interval is often a small meter difference.', 'The [[start#units|site atmospheric pressure]] turns the separator gauge pressure into absolute, as on [[testlog]]; the result names it. Not set: {{14.696|pressureA|3}}.'],
-  refs: [rf('API MPMS Ch. 11.1', 'API and VCF'), rf('AGA Report No. 3', 'orifice gas rate')],
-  related: ['aga3', 'proving', 'solgor', 'prism'],
-  shots: [view('Oil & Gas Rate page', [sel(1, '#og_m1')]),
-  crop('gas', '#pgBody .cols-2 > div > .card:nth-child(2)', 'Gas Rate card', 'Gas Rate', [sel(2, '#og_dp')]),
-  res('#og_res', 'Combined Results: oil, gas, GOR, CGR', 'Default inputs', null, [{ click: '#pgBody .btn-primary' }, { waitFor: '#og_res .rbox' }])]
-};
-
-var solgor = {
-  route: 'solgor', reviewed: V, reviewedSrc: '46e17935', units: 'dual',
-  keywords: ['Rs', 'solution gas', 'gas-oil ratio'],
-  purpose: 'Estimates the solution [[glossary#gor|GOR]] Rs at a pressure and temperature by Standing and by Vasquez & Beggs.',
-  what: ['Vasquez & Beggs corrects the gas gravity to a {{100|pressureG}} separator first; Standing uses it as entered.'],
-  when: ['To check a separator GOR against Rs.', 'To estimate Rs for PVT inputs.'],
-  steps: [open('Solution GOR'), 'In **Solution GOR Calculator**, enter pressure, temperature, gravity and API ①.',
-  'Enter where the gravity was measured, or leave blank.', { t: 'Select **Calculate** ② and compare the two correlations.', shot: 'res' }],
-  inputs: [S('Separator Pressure', 'p', '{{500|pressureG}}'), S('Oil Line Temperature', 't', '{{150|temperature}}'), S('Gas Gravity', 'gg', '0.75'),
-  S('Oil API Gravity', 'api', '35'), S('Gas-Gravity Separator Pressure', 'psep', null, 'Blank = the pressure above.'),
-  S('Gas-Gravity Separator Temp', 'tsep', null, 'Blank = the temperature above.')],
-  outputs: [o('Rs (Standing), Rs (Vasquez & Beggs)', 'Solution GOR.'), o('Gas Gravity (V&B), API Bracket', 'What Vasquez & Beggs used.')],
-  example: { title: 'The default inputs', setup: ['{{500|pressureG}}, {{150|temperature}}, gravity 0.75, API 35.'],
-  result: ['Standing {{102.7|gor|1}}; Vasquez & Beggs {{104.8|gor|1}} with gravity 0.9018.'],
-  check: { kind: 'page', calc: 'calcSolGOR', expectIds: { sg_res: 102.7 }, expectText: ['104.8 scf/STB', '0.9018'], tol: 0.002 } },
-  tips: ['If they differ by over 15 %, use lab PVT.'],
-  refs: [rf('Standing (1947)'), rf('Vasquez and Beggs (1980)')],
-  related: ['oilgas', 'gaspvt', 'prism'],
-  shots: [view('Solution GOR page', [sel(1, '#sg_p')]),
-  crop('calc', '#pgBody .cols-2 > div > .card:first-child', 'Inputs and Calculate', 'Inputs', [sel(1, '#sg_p'), sel(2, '#pgBody .btn-primary')]), res('#sg_res .rbox', 'Solution GOR Results: Rs by both correlations', 'Default inputs', null, [{ click: '#pgBody .btn-primary' }, { waitFor: '#sg_res .rbox' }])]
 };
 
 function W(l, id, d, t) { return inp(l, 'wp_' + id, d, t); }
@@ -587,7 +536,7 @@ var schematic = {
   sw('rec', 'desktop', '[data-wsb-ext="shop"]', 'Assembly record with serial numbers and measured lengths', 'An assembly record: the items', { sample: 'a1', record: true })]
 };
 
-return { guides: { prism: prism, oilgas: oilgas, solgor: solgor, wellperf: wellperf, welldyn: welldyn, gasdeliv: gasdeliv, oilipr: oilipr, gaslift: gaslift, buildup: buildup, schematic: schematic } };
+return { guides: { prism: prism, wellperf: wellperf, welldyn: welldyn, gasdeliv: gasdeliv, oilipr: oilipr, gaslift: gaslift, buildup: buildup, schematic: schematic } };
 } });
 })();
 
