@@ -2,7 +2,7 @@
 // Round 6, first in the FILES list. No CSS in here: the rules stand at the end of the main style sheet of the host page (UI63:START … END).
 //
 //   WTS_ui        strip · committed · settle · refuse · stale · staleWhy · answers · layout · bar · text · menu · rows · closeMenus · more ·
-//                 seg · slide · fold · room · refit · note · clear · done · say · take · num
+//                 seg · slide · fold · room · refit · note · clear · done · say · take · num · asSet
 //   WTS_panes     tabs and their panes (root, options); .register .changed .reveal .list .open
 //   WTS_sidebar   the left menu shown or hidden: hide show pop hold state (needs #navHideBtn and #navOpenBtn in the page)
 //   WTS_header    items page rows only table saveState (the mark in Save)
@@ -30,6 +30,7 @@
   function fire(e, t) { mine++; try { e.dispatchEvent(new CustomEvent(t, { bubbles: true, detail: { user: true } })); } finally { mine--; } }   // user: a person did it ("taken from" marks)
   // gives a field its value b = {v, memo} back, exact to the last stored digit, with one 'input' (both: also a 'change')
   function giveBack(e, b, both) { var U = units(); mine++; try { if (U) U.entryBack(e, !!both, b); else if (b) { e.value = b.v; e.dispatchEvent(new Event('input', { bubbles: true })); if (both) e.dispatchEvent(new Event('change', { bubbles: true })); } } finally { mine--; } }
+  function quiet(e, b) { put(e, b.v); if (units()) e.__wts_memo = b.memo || null; }                       // the same without an event: the fields for the length of one call (asSet)
   function css(e, k, v) { if (e && e.style && e.style.setProperty) { if (v === null) e.style.removeProperty(k); else e.style.setProperty(k, v); } }
   function mq(q) { try { return !!(G.matchMedia && G.matchMedia(q).matches); } catch (e) { return false; } }
   function cs(e) { return typeof G.getComputedStyle === 'function' ? G.getComputedStyle(e) || {} : {}; }
@@ -261,6 +262,11 @@
     S.set = function (key, x, say) { var c = find(key); if (!c || !isFinite(x)) return; var y = unit(c)(x, true), dp = +c.getAttribute('data-dp'), text = String(+(c.hasAttribute('data-dp') ? y.toFixed(dp) : y.toPrecision(4))); if (shown(c) === text) return; if (!waiting(c)) { var g0 = grab(c); g0.auto = true; wait.push(g0); } put(c, text); var w = waiting(c); if (w.v === text) { wait.splice(wait.indexOf(w), 1); look(c, ''); } else { w.say = say; look(c, 'pending', say); } count(); };      // the page moves another cell (GOR, water cut): it waits too
     S.value = function (key) { var c = find(key); return c ? shown(c) : null; };
     S.clear = function (t) { look(t, ''); };
+    // for the page itself: asSet(fn) = the page calculates while cells wait, for this call the fields hold the values that are set; drop(key) = the page writes this cell now, a typed text goes;
+    // commit(key) = this one waiting cell counts from now on (true), the page calculates by itself, the others go on waiting
+    S.asSet = function (fn) { var l = wait.map(function (w) { return { el: w.el, set: { v: w.v, memo: w.memo }, now: grab(w.el) }; }); l.forEach(function (x) { quiet(x.el, x.set); }); try { return fn(); } finally { l.forEach(function (x) { quiet(x.el, x.now); }); } };
+    S.drop = function (key) { var c = find(key), w = c && waiting(c); if (w) { wait.splice(wait.indexOf(w), 1); look(c, ''); count(); } if (open && open.el === c) open = null; return w ? { v: w.v, memo: w.memo } : null; };
+    S.commit = function (key) { var c = find(key), w = S.drop(key); if (!w) return false; look(c, 'set'); fire(c, 'input'); return true; };
     S.waiting = function () { return wait.map(function (w) { return k(w.el); }); };
     S.committed = function (t) { var b = base(t); return b && shown(t) !== b.v ? { v: b.v, memo: b.memo } : null; };
     function finish(t) { t.blur(); if (open && open.el === t && shown(t) !== open.v) fire(t, 'change'); }                                              // leaving a field sends its 'change'; where it does not (a value the entry box wrote, the test harness) the strip sends it
@@ -279,7 +285,7 @@
     el.addEventListener('input', function (e) { if (e.target.matches('input,select')) { if (!mine) { [].forEach.call(el.querySelectorAll('.is-set'), function (c) { c.classList.remove('is-set'); c.removeAttribute('data-say'); }); paint(e.target); } } e.stopPropagation(); }, true);
     el.addEventListener('change', function (e) {
       var t = e.target; if (!t.matches('input,select')) return;
-      if (o.together) { e.stopPropagation(); if (!busy && !mine) { paint(t); if (o.derive) o.derive(k(t), S); } return; }
+      if (o.together) { e.stopPropagation(); if (busy || mine) return; if (!base(t)) { if (o.onSet) o.onSet([{ key: k(t), el: t, from: null, to: shown(t), auto: false }]); return; } paint(t); if (o.derive) o.derive(k(t), S); return; }      // nobody typed here (a button of the page, an example, a jump from another page wrote it): it counts at once
       open = grab(t); look(t, 'set');
     }, true);
     function step(t, up) {                              // data-inc is in Field units; in Metric the nearest step of 1, 2 or 5
@@ -291,13 +297,14 @@
     el.addEventListener('keydown', function (e) {
       var t = e.target; if (!t.matches('input,select')) return;
       if (e.key === 'Escape') { var b = base(t), w0 = t.closest('.wts-cell.is-open'); if (w0 && !(b && shown(t) !== b.v)) { e.preventDefault(); e.stopPropagation(); S.cell(w0, false); var u0 = w0.querySelector('.wts-u'); if (u0) u0.focus(); return; } if (b && shown(t) !== b.v) { e.preventDefault(); e.stopPropagation(); if (waiting(t)) wait.splice(wait.indexOf(waiting(t)), 1); giveBack(t, b); open = grab(t); look(t, ''); count(); if (t.select) t.select(); } }
-      else if (e.key === 'Enter') { e.preventDefault(); if (o.together) { if (wait.length) { if (o.derive && base(t) && shown(t) !== base(t).v) o.derive(k(t), S); send(); } else { var f = typeof o.after === 'function' ? o.after() : null; if (f && f.focus) f.focus({ preventScroll: true }); } return; }
+      else if (e.key === 'Enter') { e.preventDefault(); if (o.together) { if (wait.length) { S.bad = false; if (o.derive && base(t) && shown(t) !== base(t).v) o.derive(k(t), S); if (S.bad) return; send(); } else { var f = typeof o.after === 'function' ? o.after() : null; if (f && f.focus) f.focus({ preventScroll: true }); } return; }
         var id = t.id; finish(t); if (mq('(pointer:coarse)')) return; var n = t.isConnected ? t : $(id); if (n) { n.focus({ preventScroll: true }); if (n.select) n.select(); } }      // leaving the field gives exactly one 'change'; on touch the keyboard closes
       else if ((e.key === 'ArrowUp' || e.key === 'ArrowDown') && t.tagName === 'INPUT' && t.getAttribute('data-inc')) { e.preventDefault(); step(t, e.key === 'ArrowUp'); }
     });
     TIDY(); STRIPS.push(S); S.layout(); return S;
   }
   function committed(el) { for (var i = 0; i < STRIPS.length; i++) { var c = STRIPS[i].el.contains(el) && STRIPS[i].committed(el); if (c) return c; } return null; }
+  function asSet(fn) { return STRIPS.filter(function (s) { return s.together && here(s.el) && s.waiting().length; }).reduce(function (f, s) { return function () { return s.asSet(f); }; }, fn)(); }      // a calculation that did not come from the strip
   function settle(leave) { var left = []; STRIPS.forEach(function (s) { if (!here(s.el)) return; s.settle(); if (leave && s.together && s.waiting().length) left = left.concat(s.back()); }); return left.length ? 'Not set: ' + left.join(', ') : null; }      // the caller shows the sentence with done() when the new page or unit stands (a page change clears an older message)
 
   // ── answers ──────────────────────────────────────────────────────────
@@ -323,7 +330,7 @@
     o = o || {}; if (!HAS) return; var old = D.querySelector('.wts-msg'); if (old && old.remove) old.remove(); if (!text) return; SAY(text);
     var line = D.querySelector('#pgBody .wts-status:not(.wts-pane-off)'), m = mk('div', 'wts-msg rp-skip', '<span></span>'); m.firstChild.textContent = text; m.firstChild.title = text; m.setAttribute('data-rp-nosnap', '');
     function b(t, f, l) { var x = mk('button', '', t); x.type = 'button'; if (l) x.setAttribute('aria-label', l); x.addEventListener('click', function () { m.remove(); if (f) f(); }); m.appendChild(x); }
-    if (o.undo) b('Undo', o.undo); b('×', null, 'Close'); if (line && line.getClientRects().length) line.appendChild(m); else { m.classList.add('wts-layer'); (D.querySelector('.main') || D.body).appendChild(m); }
+    if (o.undo) b('Undo', o.undo); b('×', null, 'Close'); if (line && line.getClientRects().length && !line.closest('.wts-pane-off')) line.appendChild(m); else { m.classList.add('wts-layer'); (D.querySelector('.main') || D.body).appendChild(m); }
   }
   // render() calls it before the new page draws: message and notes of the old page go, so what the new page writes while it draws stays. Not at 'h2oil:pagechange': that comes after the drawing.
   function CLEAR() { DONE(null); OLD = null; LASTF = null; HEADER.quiet(); if (NOTES.some(function (n) { return !n.keep; })) { NOTES = NOTES.filter(function (n) { return n.keep; }); NOTE({ id: '', gone: true }); } }
@@ -390,8 +397,8 @@
   }
   function grab(t) { return { v: shown(t), memo: memo(t) }; }
   function REFUSE(el, text) {
-    if (!el || refusing) return; var s = STRIPS.filter(function (x) { return x.el.contains(el); })[0], b = s && s.was.filter(function (w) { return w.el === el; })[0] || (LASTF && LASTF.el === el ? LASTF.prev : null);
-    refusing = true; try { giveBack(el, b, true); } finally { refusing = false; } LASTF = { el: el, prev: null, now: grab(el) }; if (s) s.clear(el);
+    if (!el || refusing) return; var s = STRIPS.filter(function (x) { return x.el.contains(el); })[0], b = s && s.together && s.drop(el.id || el.getAttribute('data-k')) || s &&      /* a cell that waits goes back to the value that is set */ s.was.filter(function (w) { return w.el === el; })[0] || (LASTF && LASTF.el === el ? LASTF.prev : null);
+    refusing = true; try { giveBack(el, b, true); } finally { refusing = false; } LASTF = { el: el, prev: null, now: grab(el) }; if (s) { s.clear(el); s.bad = true; }
     if (units()) units().entryNote(el, text); SAY(text);
     var P = SETS.filter(function (x) { return !x.sub && x.mark && x.marked && x.root.contains(el); })[0], id = P && P.paneOf(el);
     if (id) { var was = P.marked(id); REFUSED = { el: el, P: P, id: id, st: was.st, why: was.why }; P.mark(id, 'bad', text); }
@@ -668,7 +675,7 @@
   function start() { HEADER._init(); SIDE._init(); var m = MAIN(); if (m && m.nodeType === 1 && G.ResizeObserver) new G.ResizeObserver(LAYOUT).observe(m); LAYOUT(); }
 
   G.WTS_panes = PANES; G.WTS_sidebar = SIDE; G.WTS_header = HEADER; G.WTS_takeFrom = TAKEFROM;
-  G.WTS_ui = { strip: STRIP, committed: committed, settle: settle, refuse: REFUSE, answers: ANSWERS, stale: STALE, staleWhy: staleWhy, menu: MENU, rows: ROWS, closeMenus: closeMenus, more: moreRows, seg: SEG, bar: BAR, text: TEXT, fold: FOLD, room: room, refit: REFIT, layout: LAYOUT, note: NOTE, done: DONE, clear: CLEAR, say: SAY, take: TAKE, slide: slide, num: num,
+  G.WTS_ui = { strip: STRIP, asSet: asSet, committed: committed, settle: settle, refuse: REFUSE, answers: ANSWERS, stale: STALE, staleWhy: staleWhy, menu: MENU, rows: ROWS, closeMenus: closeMenus, more: moreRows, seg: SEG, bar: BAR, text: TEXT, fold: FOLD, room: room, refit: REFIT, layout: LAYOUT, note: NOTE, done: DONE, clear: CLEAR, say: SAY, take: TAKE, slide: slide, num: num,
     count: function () { return { lists: SETS.length, strips: STRIPS.length, folds: FOLDS.length, menus: MENUS.length }; } };      // for the tests: nothing may grow while the app stays open
   if (HAS) start();
 })();
