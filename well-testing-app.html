@@ -13309,6 +13309,24 @@ window.calcVDrop=function(){
 // so write &amp; for a literal ampersand. Scope: engineering, usability and
 // platform changes only; aim for 3-10 items per release.
 const RELEASE_NOTES = [
+    { ver:'v6.2.2', date:'2026-12-25', title:'PRiSM and well pages corrected',
+      note:'A deviated well whose survey has no azimuth is no longer solved as a vertical one, PRiSM shows flow efficiency and productivity index only when the inputs behind them were entered, and a fit that no longer belongs to its rates and inputs says so.',
+      items:[
+        ['fix', 'Well Performance: survey without azimuth', 'The survey is now used: the well is taken in one plane, and the page says so. Before, the well was solved as vertical without a word. On the gas example the true vertical depth at the perforations goes from 9,950 to 9,018 ft and the rate from 7.60 to 7.56 MMscf/d. Look again at wells whose survey was pasted without azimuth.'],
+        ['fix', 'Well Performance: pasted surveys', 'A pasted survey follows its heading: the columns are taken by their names, and depths in feet or metres are converted. Before, the heading was ignored, so a table with azimuth before inclination, or in metres on a feet page, was stored wrong with a green tick. Thousands commas, 30&deg;15&prime; and an azimuth such as &minus;15 are read right. A paste that is not clear is refused with the reason, and the survey you had stays. The checks warn when a deviated well is solved as vertical.'],
+        ['fix', 'PRiSM: results that rest on default inputs', '&Delta;p skin, flow efficiency and productivity index are shown only when the inputs they need were entered. The page, the report and the XML export name the input that is missing. Typing a default value again confirms it.'],
+        ['fix', 'PRiSM: fits that are out of date', 'When the rates, the well and fluid inputs or the flow period change after a fit, the fit is marked on the page and in every report, and its flow efficiency and productivity index are not shown until it is run again. Well Performance and Well Dynamics warn when they take k and S from such a fit.'],
+        ['fix', 'PRiSM: rate table after a reload', 'A rate table typed by hand counts again after the page is reloaded. Before, the straight line, flow efficiency and productivity index could be wrong until a value was changed.'],
+        ['fix', 'PRiSM: straight line and results rail', 'They follow the flow period you pick and every change of the rate table. The straight-line results are in the report, with p*, flow efficiency and productivity index. In the type-curve match box every value stands beside its own name.'],
+        ['fix', 'PRiSM: exports', 'PDF, PNG, CSV, JSON and Copy results in the page header export the analysis, not the open tab. A decline carries its EUR with its unit. Without data, or in DFIT without a result, they say so.'],
+        ['fix', 'PRiSM: DFIT and rate data', 'The Step-down and Step-rate charts draw every time, the Summary and Preview cards show the demo you loaded, and ? opens the DFIT help. A decline on rates alone shows no pressure warnings. Repeated time stamps are counted and named, and Tools lists only the panels that apply.'],
+        ['fix', 'Well Dynamics', 'The separator, lift gas, pump frequency and bean boxes show the values of the run; after two examples the separator box could show 800 psig while the run used 100. Choosing a preset loads it at once, and the name shown and printed is the one that runs, also for a replay file. Events you entered are replaced only after a question. A gas-lift or ESP event kept from another well is ignored on a well without that lift, and the page says so.'],
+        ['fix', 'Build-up Surveillance', 'Gauge data can be loaded from a workbook (.xlsx): the sheet with a time and a pressure is found by its heading, hidden sheets are left out. Date and time in two columns are joined, also in pasted data; before, such a file gave a few samples on a wrong date. A warning appears when many rows give only a few samples.'],
+        ['fix', 'Test Data Sheet', 'A period with more than one choke size is pointed out in the periods, the checks, the report and the hand-offs. One button starts a new period at each choke change, with Undo.'],
+        ['ux', 'Plots of the well pages', 'The limit plot of Casing &amp; Integrity shows a closed envelope, and the notes of the well sketch can be read in full. Gas Deliverability, Oil Well IPR and Gas Lift have round axis marks, and the legend stands clear of the curve.'],
+        ['ux', 'Known limits', 'The deliverability panel of PRiSM calculates with a flow efficiency of 1.0 unless you type one: the empty field now says so. A straight-line window typed by hand is replaced by the automatic one after a reload. The sheet of a gauge workbook cannot be chosen: the first one with a time and a pressure is read, and the others are named.'],
+        ['ux', 'Version', 'The App Store version is 6.2.2.'],
+      ] },
     { ver:'v6.2.1', date:'2026-12-25', title:'Typed units, safety pages and live data',
       note:'A value can be typed with its unit, a result that no longer fits its inputs says so, and wrong or misleading readings on the safety pages, in Mini WellOS and in the simulator are corrected.',
       items:[
@@ -101806,7 +101824,7 @@ G.PRiSM_report_internal = { fmt: _fmt, skinFromInputs: _skinFromInputs, bourdet:
         } else {
             var pbV = inp && isNum(num(inp.pb)) ? num(inp.pb) : null;
             h += '<label>Bubble point pb (psia)<input id="prism_dl_pbub" type="number" step="any" value="' + (isNum(pbV) ? pbV : '') + '" placeholder="from PVT"></label>' +
-                 '<label>Flow efficiency FE<input id="prism_dl_fe" type="number" step="any" value="' + (inp && isNum(inp.fe) ? inp.fe : '') + '" placeholder="from straight line"></label>';
+                 '<label>Flow efficiency FE<input id="prism_dl_fe" type="number" step="any" value="' + (inp && isNum(inp.fe) ? inp.fe : '') + '" placeholder="1.0 if left empty"></label>';
         }
         h += '</div>';
         h += '<div class="prism-gas-tw"><table><thead><tr><th>#</th><th>q (' + esc(gas ? 'Mscf/d' : 'STB/d') + ')</th><th>pwf (psia)</th>' + (gas ? '<th>pws before (psia)</th><th>Point</th>' : '') + '</tr></thead><tbody>' +

@@ -16500,7 +16500,7 @@ G.PRiSM_report_internal = { fmt: _fmt, skinFromInputs: _skinFromInputs, bourdet:
         } else {
             var pbV = inp && isNum(num(inp.pb)) ? num(inp.pb) : null;
             h += '<label>Bubble point pb (psia)<input id="prism_dl_pbub" type="number" step="any" value="' + (isNum(pbV) ? pbV : '') + '" placeholder="from PVT"></label>' +
-                 '<label>Flow efficiency FE<input id="prism_dl_fe" type="number" step="any" value="' + (inp && isNum(inp.fe) ? inp.fe : '') + '" placeholder="from straight line"></label>';
+                 '<label>Flow efficiency FE<input id="prism_dl_fe" type="number" step="any" value="' + (inp && isNum(inp.fe) ? inp.fe : '') + '" placeholder="1.0 if left empty"></label>';
         }
         h += '</div>';
         h += '<div class="prism-gas-tw"><table><thead><tr><th>#</th><th>q (' + esc(gas ? 'Mscf/d' : 'STB/d') + ')</th><th>pwf (psia)</th>' + (gas ? '<th>pws before (psia)</th><th>Point</th>' : '') + '</tr></thead><tbody>' +

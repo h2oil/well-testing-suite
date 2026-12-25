@@ -198,4 +198,15 @@ module.exports = [
       assert.strictEqual(app.errors.length, 0);
     },
   },
+  {
+    name: 'IG9 the deliverability panel says what an empty flow efficiency means: it calculates with 1.0, not with the straight line, and the result names it',
+    wp: WP,
+    run(app, assert) {
+      const W = app.win; load(app); W.PRiSM_setWell({ q: 1450, B: 1.28, mu: 0.9, h: H, phi: 0.19, ct: 1.4e-5, rw: 0.354, pi: 4350 }, { source: 'user' }); app.flush(300);
+      const r = W.PRiSM_oilDeliverability({ pr: 4350, pb: 2000, points: [{ q: 1450, pwf: 3600 }] });
+      assert.strictEqual(r.ok, true, r.reason); assert.strictEqual(r.input.fe, 1); assert.strictEqual(r.feSource, 'default 1.0');
+      const host = W.document.createElement('div'); W.PRiSM_renderDeliverabilityPanel(host); const h = String(host.innerHTML);
+      assert.match(h, /id="prism_dl_fe"[^>]*placeholder="1\.0 if left empty"/); assert.ok(!/from straight line/.test(h)); assert.strictEqual(app.errors.length, 0);
+    },
+  },
 ];

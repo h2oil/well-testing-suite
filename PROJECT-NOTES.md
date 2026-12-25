@@ -6,6 +6,35 @@ All changes land on `dev`; `master` is the stable tree consumed by the iOS sync 
 ---
 
 
+## 2026-12-25 — v6.2.2 "PRiSM and well pages corrected" (both platforms)
+
+Second half of the fault fixes from the page-by-page audit. Two lanes on 3619d74 (6.2): v62/faults-P (PRiSM) and v62/faults-W (well pages), each reviewed and repaired, merged onto 6.2.1 (v62/r622), checked against 6.2.1 by someone who did not build
+it. Rounds 1+2, 3+4, 2, 3, 6, 8 and 9. No host page change but the release notes, no accounts code, no server change, no DB migration, no new page. No engine method added (D17 does not apply). Same inputs give the same numbers as 6.2.1 but for the
+faults below.
+
+- **PRiSM, inputs behind a result**: `PRiSM_skinNeeds` names the inputs that Δp skin, FE, DR, J and rw' need; while one of them is a default nobody entered they are "—" on the page, in the report, in XML and in the copied text, with the name of the
+  input. Typing the default again confirms it. A value typed with its unit and taken back stays a default (int-faults2 IG1).
+- **PRiSM, fit out of date**: a pressure fit keeps the rate steps, inputs, defaults and flow period it was made with (`lastFit.inputs`); `PRiSM_getLastFit()` returns `stale`, `staleWhy`, `staleText`. pi counts only where Δp is measured from it; tp, shut-in
+  time and pwf only for a build-up or fall-off; setting an input back clears the mark. A fit stored by an earlier release has no `inputs` and reads as "not known". Well Performance and Well Dynamics warn when they import k and S from such a fit.
+- **PRiSM, rates**: the typed rate table is read at page start, before the stored record is committed (a reload gave FE −27.8 and J 105 instead of 0.57 and 1.59 on the lane's record). The straight line and the rail follow the flow period and the rate table.
+- **PRiSM, exports**: `WTS_pageExport.prism` = the analysis, not the open tab; a decline carries its EUR; in DFIT without a result PDF, JSON, Copy and CSV refuse in words. The straight-line block with p*, FE and J is in the report.
+- **PRiSM, smaller**: match box values beside their names; Step-down and Step-rate charts; Summary and Preview of a demo; ? opens the DFIT help; no pressure warnings on rate-only data; repeated time stamps counted.
+- **Well Performance survey**: stations without azimuth are taken in one plane (azimuth filled in and stored as "not given" in the page record `svFill`), thousands commas and spaces, negative azimuth. A paste is refused, and the old survey stays, when a line
+  can be read in two ways, the second column is a TVD, the unusable rows hold the deepest or the only inclined stations or are as many as the usable ones, or the deepest station is less than 1/100 of the perforation depth. Gas example without
+  azimuth: TVD at the perforations 9,950 → 9,018.3 ft, 7.596 → 7.559 MMscf/d. A paste follows its heading row (MD, TVD, Inc, Azi in any order; ft or m in the heading, a units row or behind the number; degrees and minutes): "MD, Azimuth, Inclination"
+  went in crossed and "MD (m)" as feet up to 6.2.1, both with a green tick. An example without artificial lift loads as natural flow, also after the Gas lift example.
+- **Well Dynamics**: the boxes always show the scenario that runs (separator box after the Gas and then the ESP example: 800 → 100 psig, the run was right); a preset loads at once; replay names; time axis in seconds; no bean control without a choke;
+  lift gas and ESP events on a well without that lift are ignored and named; one line per provisional method, so none is too long for the report.
+- **Build-up Surveillance**: workbook gauge files (the sheet whose heading names a time and a pressure, hidden sheets left out, gaps in the first rows allowed); separate Date and Time columns joined (3 samples in 2031 → 60 samples); a warning when many rows give few samples.
+- **Test Data Sheet**: periods with mixed chokes named in periods, checks, report and hand-offs (`CHOKE_MIX`), one button starts a period at each choke change, with Undo.
+- **Casing & Integrity, Gas Deliverability, Oil Well IPR, Gas Lift**: closed limit envelope, numbered notes of the sketch, round axis marks (`WTS_axisFromZero`, `WTS_chartFromZero`), legend clear of the curve.
+- The PRiSM deliverability panel compares two different marks of the data and has therefore never taken p* or FE from the straight line; it calculates with FE 1.0 and says so in its result. The hint in the empty field said "from straight line" and now says
+  what happens. Turning it on changes IPR and AOF numbers: owner decision.
+- Known limits: a straight-line window typed by hand is lost on a reload; 30°15' typed into a survey cell is not read (the paste reads it); the depth unit in a heading is read for the survey only, not for strings or flowline tables; after a lift preset a well without lift keeps the start of
+  that preset until another one is chosen; the sheet of a gauge workbook cannot be chosen; other pages see the filled-in azimuth of the well model; the mark "Inputs changed" in the page header stays until the next fit even when
+  the input is set back; the Workbook button writes a nearly empty workbook on PRiSM without data; the choke Undo is in memory only; checked in Chromium only (no WebKit, Safari, Firefox or device).
+- Pictures: those of the changed routes taken again (234 files, 8,543,654 bytes, cap 8.55 MB unchanged). Text caps unchanged. Counts: 4344 tests in 444 files.
+
 ## 2026-12-25 — v6.2.1 "Typed units, safety pages and live data" (both platforms)
 
 Fault fixes from the page-by-page audit that prepares the new layout. Three lanes on a040e6b (branches v62/f-H units and shell, v62/f-S safety pages, v62/f-L live data and simulator; integration v62/faults), merged onto 6.2
