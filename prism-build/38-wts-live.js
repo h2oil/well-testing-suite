@@ -849,7 +849,7 @@ var CSS = [
 /* 998 px: the row stays one line when a trip puts a number on Live and the longer Reset beside it */
 '.main[data-w=l] #wtsl_tb .wts-tab{padding-inline:10px}',
 '.wts-pin{position:absolute;z-index:2;right:10px;top:16px;width:24px;height:24px;min-height:0;padding:0;border:0;border-radius:4px;background:none;color:var(--text3);cursor:pointer;display:inline-flex;align-items:center;justify-content:center}.wts-pin[aria-pressed=true]{color:var(--accent)}.wts-pin:focus-visible{outline:2px solid var(--focus)}',
-'.wts-strip .fg-item.is-held:not(.is-set):not(.is-pending)>label::after{content:"held";font-size:11px;line-height:13px;color:var(--accent)}',
+'.wts-strip .fg-item.is-held:not(.is-set):not(.is-pending)>label::after{content:"held";font-size:11px;line-height:13px;color:var(--accent)}.main:is([data-w=xl],[data-w=l]) .wts-strip .fg-item.is-gor.is-held:not(.is-set):not(.is-pending)>label::after{content:none}.wts-pin[aria-pressed=true] svg{fill:currentColor}',
 '.wts-strip .wts-cell .wts-u{min-width:34px}.wts-strip .wts-u:focus-visible{outline:2px solid var(--focus)}',
 '.wts-now.is-none{color:var(--text3)}.wtsl-ha{font-size:9px;font-weight:500;color:var(--text2);margin-left:3px}',
 '@media (pointer:coarse){.wts-pin{width:36px;height:36px;top:19px;right:7px}.wts-strip .fg-item.is-calc>input{padding-right:36px}.wts-live :is(.wts-strip,.wts-line,.wts-strip>.wts-cell)>.fg-item>:is(input,select),.wts-live .wts-setup-c .dtable :is(input,select){height:36px}.wts-live .wts-eq-f>.fg-item>input[id=wts_Psurge]{width:100%}.wts-live :is(.wts-sand,.wts-fluid) .fg.wts-line>.fg-item>:is(input,select){height:36px}.wts-live :is(.wtsl-clock,.wts-tabs--sub>.wts-tab,.wts-seg>button,.wtsl-dtabs button,.wtsl-row button,.wts-tabs-n){height:36px}.wts-live .wts-steady-h{min-height:36px}}',
@@ -860,7 +860,7 @@ var CSS = [
 '.wtsl-alarm{display:flex;align-items:center;gap:6px;min-width:0;flex:0 1 auto;color:var(--text);cursor:pointer}.wtsl-alarm .g{flex:none}.wtsl-alarm .eq{display:none}.wtsl-alarm .tg{flex:none;font-weight:600;font-size:0}.wtsl-alarm .tg::before{content:attr(data-tg);font-size:12px}.wtsl-alarm .msg{min-width:0;overflow:hidden;text-overflow:ellipsis}.wtsl-alarm .msg br{display:none}.wtsl-alarm .msg small{font-size:12px;color:var(--text2);margin-left:6px}',
 '.wtsl-alarm[data-sev=alarm] .g,.wtsl-alarm[data-sev=alarm] .tg,.wtsl-alarm.trip :is(.g,b){color:var(--red)}.wtsl-alarm[data-sev=warn] .g,.wtsl-alarm[data-sev=warn] .tg,.wtsl-alarm.manual :is(.g,b){color:var(--yellow)}.wtsl-alarm[data-sev=hyd] .g,.wtsl-alarm[data-sev=hyd] .tg{color:var(--blue)}',
 '.wtsl-alarm.unack .msg{font-weight:600}.wtsl-alarm.isrtn{opacity:.7}.wtsl-alarm .more{flex:none;font-weight:600;color:var(--text2)}.wtsl-alarm .rtn{flex:none;font-size:11px;color:var(--text2)}.wtsl-alarm.banner{cursor:default}',
-'.wtsl-msg{display:flex;align-items:center;gap:8px;min-width:236px;flex:1 1 0;color:var(--text2)}.wtsl-msg>span{min-width:0;overflow:hidden;text-overflow:ellipsis}.wtsl-msg>button{flex:none}',
+'.wtsl-msg{display:flex;align-items:center;gap:8px;min-width:236px;flex:1 1 0;color:var(--text2)}.wtsl-msg>span{min-width:0;overflow:hidden;text-overflow:ellipsis}.wtsl-msg>button{flex:none}.wtsl-msg.is-said{visibility:hidden}',
 '.wtsl-notice{display:flex;align-items:center;gap:8px;min-height:30px;margin:0 0 6px;padding:2px 4px 2px 10px;border:1px solid var(--blue);border-radius:6px;font-size:12px;color:var(--text)}.wtsl-notice>span{flex:1 1 0;min-width:0}.wtsl-notice .wtsl-b{height:24px}',
 /* status line */
 '.wtsl-st{gap:0;padding:0 4px;height:30px;background:var(--bg0)}.wtsl-sg{display:inline-flex;align-items:center;gap:6px;height:26px;min-height:0;padding:0 8px;border:0;border-radius:4px;background:none;color:var(--text2);font:inherit;font-size:12px;font-variant-numeric:tabular-nums;white-space:nowrap;cursor:pointer;flex:0 1 auto;min-width:0;overflow:hidden}.wtsl-sg:first-child{flex:none}.wtsl-sg:hover{color:var(--text);background:var(--bg3)}.wtsl-sg:focus-visible{outline:2px solid var(--focus);outline-offset:-2px}',
@@ -869,8 +869,8 @@ var CSS = [
 '@media not all and (pointer:coarse){.main:not([data-h=min]) :is(.wts-strip--live,.wts-strip--live>.wts-cell:not(.is-open))>.fg-item{row-gap:0;grid-template-rows:13px}.main:not([data-h=min]) :is(.wts-strip--live,.wts-strip--live>.wts-cell:not(.is-open))>.fg-item>:is(input,select){height:24px;position:relative;z-index:1}.main:not([data-h=min]) :is(.wts-strip--live,.wts-strip--live>.wts-cell:not(.is-open))>.fg-item>.wts-now{height:24px;line-height:16px;padding-top:5px;margin:-5px 0 -3px}.main[data-h=min] .wts-strip--live .fg-item>:is(input,select){height:24px}.main .wtsl-al .wtsl-alarm .wtsl-b{height:24px}}',
 '.wtsl-p--rig .wts-row[aria-disabled=true]:not([data-act=rigall]){flex-wrap:wrap;height:auto;padding-block:6px;gap:0 8px}.wtsl-p--rig .wts-row[aria-disabled=true]:not([data-act=rigall])>small{flex:1 0 100%;text-align:left;white-space:normal;max-width:none;margin:0;line-height:15px}',
 '#wts_bean_cell .fg-item>input+:is(.wts-u,.wts-u0){display:none}',      // the unit button of the units layer: here the place belongs to the choke leg, the unit stands in the open cell
-'.wts-bar .wts-p{max-height:calc(100vh - 112px)}.main[data-w=s] .wts-bar .wts-p{max-height:calc(100vh - 212px)}@media (min-height:700px){.main:is([data-w=xl],[data-w=l]) .wtsl-p--view:not([hidden]){column-count:2;column-gap:10px;min-width:460px;max-width:460px}}.wtsl-p--view .wts-row{break-inside:avoid}.wtsl-p--view .wts-h{break-after:avoid}',
-'.is-all #wts_res>.rbox{margin:0 0 8px!important}#wts_res .rrow{align-items:flex-start}',
+'.wts-bar .wts-p{max-height:calc(100vh - 112px)}.main[data-w=s] .wts-bar .wts-p{max-height:calc(100vh - 212px)}@media (min-height:700px){.main:is([data-w=xl],[data-w=l]) .wtsl-p--view:not([hidden]){column-count:2;column-gap:10px;min-width:460px;max-width:460px}}.wtsl-p--view .wts-row{break-inside:avoid}.wtsl-p--view .wts-h{break-after:avoid}.wtsl-p--view .wts-row:is([data-act=overlay],[data-act=labelset],[data-act=quality]){break-before:avoid}',
+'#wts_grid #wts_res>.rbox{margin:0 0 8px!important}#wts_res .rrow{align-items:flex-start}',
 '.wtsl-state{display:inline-flex;align-items:center;gap:6px;font-weight:600;color:var(--green)}.wtsl-state::before{content:"";width:8px;height:8px;border-radius:50%;background:currentColor}.wtsl-state[data-s=paused]{color:var(--text2)}.wtsl-state[data-s=trip]{color:var(--red)}.wtsl-state[data-s=manual]{color:var(--yellow)}',
 '.main:is([data-w=l],[data-w=m]) .x-tot .x-w,.wtsl-st.has-more .x-tot .x-w,.main[data-w=s] .wtsl-st .x-tot,.main[data-w=s] .wtsl-psu,.main[data-w=m] .wtsl-st.has-more .x-tot{display:none}',
 /* a low window: the alarm line is there only while an alarm is; the last message stands in the status line */
@@ -879,6 +879,7 @@ var CSS = [
 '@media (pointer:coarse){.wtsl-al{height:38px}.wtsl-al button,.wtsl-al .wtsl-al-b{height:36px}.wtsl-st,.wts-status.wtsl-st{height:38px}.wtsl-sg{height:36px}.wtsl-b{height:36px;min-width:36px}.wtsl-b.ic{width:36px}.wtsl-al .wtsl-zoom button{height:36px;min-width:40px}}',
 /* zoom over the upper right corner; list and card over the picture */
 '.wtsl-zoom{display:flex;flex:none;gap:4px;margin-left:auto}.wtsl-al .wtsl-zoom button{min-width:26px;border:1px solid var(--border);background:var(--bg3);color:var(--text);font:inherit;font-size:12px;cursor:pointer}.wtsl-al .wtsl-zoom button:hover{border-color:var(--accent);color:var(--accent)}.wtsl-al .wtsl-zoom+.wtsl-al-b{margin-left:0}.main[data-w=s] .wtsl-zoom{display:none}',
+'.wtsl-zoomf{position:absolute;right:8px;bottom:30px;z-index:9;display:none;gap:4px}.wtsl-zoomf button{height:28px;min-width:30px;padding:0 8px;border:1px solid var(--border);border-radius:6px;background:var(--bg3);color:var(--text);font:inherit;font-size:12px;cursor:pointer}.wtsl-zoomf button:hover{border-color:var(--accent);color:var(--accent)}.wtsl-zoomf button:focus-visible{outline:2px solid var(--focus)}.main:is([data-h=low],[data-h=min],[data-w=s]) .wtsl-zoomf{display:flex}.main:is([data-h=low],[data-h=min]) .wtsl-zoom{display:none}.main[data-w=s] .wtsl-zoomf [data-act=zoom]{display:none}@media (pointer:coarse){.wtsl-zoomf button{height:36px;min-width:40px}}',
 '.wtsl-drawer{left:auto;right:8px;top:8px;bottom:8px;transform:none;width:min(360px,calc(100% - 16px));max-height:none;border-radius:8px;background:var(--bg2)}',
 '.wtsl-icard{right:8px;top:8px;bottom:8px;border-radius:8px;background:var(--bg2);animation:none}.wtsl-viz[data-bp=sm] .wtsl-icard{left:0;right:0;bottom:0;height:min(100%,420px);background:var(--bg2)}',
 '.wtsl-legend{background:var(--bg2);max-height:calc(100% - 20px);overflow:auto}.wtsl-toasts{bottom:10px}.wtsl-viz[data-bp=sm] .wtsl-vin{bottom:6px}',
@@ -886,11 +887,11 @@ var CSS = [
 '.wts-live>:is(.wtsl-menu,.wtsl-pop){z-index:60;max-width:calc(100% - 16px);background:var(--bg2);color:var(--text);font-size:12px;box-sizing:border-box}.wts-live>.wtsl-pop .wtsl-b{height:28px}',
 /* tab Trends & log */
 '.wtsl-log{display:grid;grid-template-columns:minmax(0,1fr) 340px;gap:10px;height:var(--wts-room,600px);min-height:360px}.wtsl-log-l{display:flex;flex-direction:column;min-width:0;min-height:0}.wtsl-log-h{display:flex;align-items:center;gap:12px;flex:none;margin:0 0 6px;min-height:26px}.wtsl-log-n{font-size:12px;color:var(--text2);font-variant-numeric:tabular-nums}.wtsl-log-g{flex:1 1 0;min-height:0;display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);grid-auto-rows:minmax(0,1fr);gap:8px}.wtsl-log-g.has7{grid-template-columns:repeat(3,minmax(0,1fr))}',
-'.wtsl-cht{display:flex;flex-direction:column;min-width:0;min-height:0;padding:5px 8px 4px;border:1px solid var(--border);border-radius:8px;background:var(--bg2)}.wtsl-cht .l{display:flex;align-items:baseline;gap:4px 10px;height:17px;overflow:hidden;white-space:nowrap;font-size:11.5px;color:var(--text2)}.wtsl-cht .l b{font-size:12px;font-weight:600;color:var(--text);flex:none}.wtsl-cht .l span{margin-left:auto;min-width:0;overflow:hidden;text-overflow:ellipsis}.wtsl-cht .l i{display:inline-block;width:12px;height:3px;border-radius:1px;margin:0 4px 3px 9px;vertical-align:middle;box-sizing:border-box}.wtsl-cht .l em{font-style:normal;font-weight:600;color:var(--text);font-variant-numeric:tabular-nums}.wtsl-cht canvas{display:block;flex:1 1 0;width:100%;height:0;min-height:0;cursor:crosshair;touch-action:pan-y}.wtsl-log-r button{font-family:inherit}',
+'.wtsl-cht{display:flex;flex-direction:column;min-width:0;min-height:0;padding:5px 8px 4px;border:1px solid var(--border);border-radius:8px;background:var(--bg2)}.wtsl-cht .l{display:flex;align-items:baseline;gap:4px 10px;height:17px;overflow:hidden;white-space:nowrap;font-size:11.5px;color:var(--text2)}.wtsl-cht .l b{font-size:12px;font-weight:600;color:var(--text);flex:none}.wtsl-cht .l span{margin-left:auto;min-width:0;overflow:hidden;text-overflow:ellipsis}.wtsl-cht .l>span>span{white-space:nowrap}.wtsl-cht .l.is-two{height:auto;flex-wrap:wrap;gap:0}.wtsl-cht .l.is-two>span{flex:1 1 100%;margin-left:-9px;white-space:normal;line-height:17px}.wtsl-cht .l i{display:inline-block;width:12px;height:3px;border-radius:1px;margin:0 4px 3px 9px;vertical-align:middle;box-sizing:border-box}.wtsl-cht .l em{font-style:normal;font-weight:600;color:var(--text);font-variant-numeric:tabular-nums}.wtsl-cht canvas{display:block;flex:1 1 0;width:100%;height:0;min-height:0;cursor:crosshair;touch-action:pan-y}.wtsl-log-r button{font-family:inherit}',
 '.wtsl-log-r{display:flex;flex-direction:column;min-height:0;border:1px solid var(--border);border-radius:8px;background:var(--bg2);overflow:hidden}.wtsl-log .wtsl-row{grid-template-columns:auto auto 1fr auto;gap:4px 8px}.wtsl-log .wtsl-row .m{grid-column:1/-1;grid-row:2;white-space:normal}',
 '.wtsl-rl{display:grid;grid-template-columns:82px minmax(0,1fr);gap:8px;padding:5px 6px 5px 8px;border-left:3px solid transparent;border-bottom:1px solid var(--border);font-size:12px;line-height:16px}.wtsl-rl .t{color:var(--text2);font-variant-numeric:tabular-nums;font-size:11.5px}.wtsl-rl .m{min-width:0;overflow-wrap:anywhere}.wtsl-rl .n{display:inline-block;margin-left:6px;padding:0 6px;border-radius:8px;background:var(--bg4);font-size:11px;font-weight:600;white-space:nowrap}.wtsl-rl .n.on{color:var(--yellow)}.wtsl-rl .u{margin-left:6px;color:var(--text2);white-space:nowrap}.wtsl-rl:is([data-s=trip],[data-s=alarm]){border-left-color:var(--red)}.wtsl-rl[data-s=warn]{border-left-color:var(--yellow)}.wtsl-rl[data-s=hyd]{border-left-color:var(--blue)}.wtsl-rl[data-s=trip] .m{font-weight:600}.wtsl-rl[data-over] .m{color:var(--text2)}.wtsl-log-r .wtsl-dbody{font-size:12px}',
 '.wtsl-drawer .wtsl-row{grid-template-columns:auto auto 1fr auto;gap:4px 8px}.wtsl-drawer .wtsl-row .m{grid-column:1/-1;grid-row:2;white-space:normal}',
-'.main[data-w=m] .wtsl-log{grid-template-columns:minmax(0,1fr) 300px}.main[data-w=s] .wtsl-log{display:block;height:auto}.main[data-w=s] .wtsl-log-g,.main[data-w=s] .wtsl-log-g.has7{grid-template-columns:minmax(0,1fr);grid-auto-rows:170px;margin-bottom:10px}.main[data-w=s] .wtsl-log-l{display:block}.main[data-w=s] .wtsl-log-h{flex-wrap:wrap}.main[data-w=m] .wtsl-log-g.has7{grid-template-columns:repeat(2,minmax(0,1fr))}.main[data-w=s] .wtsl-log-r{max-height:420px}',
+'.main[data-w=m] .wtsl-log{grid-template-columns:minmax(0,1fr) 300px}.main[data-w=s] .wtsl-log{display:block;height:auto}.main[data-w=s] .wtsl-log-g,.main[data-w=s] .wtsl-log-g.has7{grid-template-columns:minmax(0,1fr);grid-auto-rows:170px;margin-bottom:10px}.main[data-w=s] .wtsl-log-l{display:block}.main[data-w=s] .wtsl-log-h{flex-wrap:wrap}.main[data-w=m] .wtsl-log-g.has7{grid-template-columns:repeat(2,minmax(0,1fr))}.main[data-h=min] .wtsl-log{height:auto}.main[data-h=min] .wtsl-log-g{grid-auto-rows:minmax(130px,1fr)}.main[data-w=s] .wtsl-log-r{max-height:420px}',
 /* tab Set-up: the cards of today in columns. The columns are on a box inside the pane: a closed pane has height 0, and columns of height 0 never end */
 '.wts-setup-c{display:grid;grid-template-columns:minmax(0,25fr) minmax(0,31fr) minmax(0,44fr);grid-template-rows:auto auto 1fr;gap:0 10px;align-items:start}.wts-setup-c>.card{margin:0 0 8px;padding:8px 12px;min-width:0}.wts-setup-c .card-title{margin-bottom:4px}',
 '.wts-setup-c>#wtsl_rigup{grid-area:1/1/4/2}.wts-eqs{grid-area:1/2/3/3}.wts-sand{grid-area:3/2/4/3}.wts-lines{grid-area:1/3/2/4}.wts-fluid{grid-area:2/3/4/4}.wts-setup-c .wtsl-rig-intro{margin:0 0 4px;height:16px;line-height:16px;font-size:11.5px;color:var(--text3);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}',
@@ -899,19 +900,21 @@ var CSS = [
 /* the data of an item stand at the height of its switch: the two cards read as one table */
 '.wts-eq{display:flex;align-items:center;height:30px;box-sizing:border-box;border-bottom:1px solid var(--border)}.wts-eq:last-child{border-bottom:0}.wts-eq-t{display:none;flex:none;width:58px;font-size:12px;font-weight:600}.wts-eq-f{display:flex;flex:1 1 0;min-width:0;align-items:center;gap:0 12px}.wts-eq-f>.fg-item{flex:1 1 0;min-width:0;column-gap:4px;--wts-uw:24px;--wts-fw:minmax(40px,1fr);grid-template-columns:auto var(--wts-fw) var(--wts-uw);min-height:0}.wts-eq-f>.fg-item.is-sel{grid-template-columns:auto minmax(0,1fr)}.wts-eq-f>.fg-item.is-sel>select{grid-column:2}.wts-eq-f>.fg-item.is-bare{grid-template-columns:minmax(0,1fr) auto}.wts-eq-f>.fg-item.is-bare>:is(input,select){grid-column:1}.wts-eq-f>.fg-item.is-bare>label{position:absolute;width:1px;height:1px;clip-path:inset(50%)}',
 '.wts-eq-f>.fg-item>:is(input,select),.wts-setup-c .dtable :is(input,select){height:24px;padding:1px 6px;font-size:12.5px}.wts-setup-c input[type=number]{-moz-appearance:textfield;appearance:textfield}.wts-setup-c input[type=number]::-webkit-inner-spin-button,.wts-setup-c input[type=number]::-webkit-outer-spin-button{-webkit-appearance:none;margin:0}.wts-setup-c select{padding-right:0}.wts-setup-c .wts-line label[data-short]{font-size:0;line-height:0;display:block;white-space:nowrap;overflow:hidden}.wts-setup-c .wts-line label[data-short]::before{content:attr(data-short) "\\00a0";font-size:12px;line-height:15px}.wts-eq.is-out .fg-item{opacity:.5}.wts-eq.is-out .fg-item.if-out{opacity:1}.wts-eq.is-out .fg-item.if-out.wts-dis{opacity:.5}.wts-eq .wts-pane-off{position:absolute!important;width:1px;flex:none}.wts-eq-n{font-size:11.5px;color:var(--text3)}.wts-eq:not(.is-out)[data-eq=heaterChoke] .wts-eq-n{display:none}',
-'.wts-eq-b{flex:none;height:24px;min-height:0;padding:0 4px;border:0;border-radius:4px;background:none;color:var(--blue);font:inherit;font-size:11.5px;white-space:nowrap;cursor:pointer}.wts-eq-b:hover{background:var(--bg4)}.wts-eq-b:focus-visible{outline:2px solid var(--focus)}.wts-eq[data-eq=choke] .is-sel{flex:1.5 1 0}.wts-eq[data-eq=choke] .fg-item:not(.is-sel){flex:none;--wts-fw:46px;--wts-uw:0px;column-gap:4px}.wts-eq[data-eq=choke] .wts-eq-f{gap:0 6px}.wts-eq[data-eq=heaterChoke] .fg-item:not(.is-sel){flex:.9 1 0}.wts-eq[data-eq=separator] .if-out.is-sel{flex:1.3 1 0}.wts-eq[data-eq=flare] .is-sel:not(.is-bare){flex:none;}.wts-eq[data-eq=flare] .is-sel:not(.is-bare)>select{width:50px}.wts-eq[data-eq=flare] .is-sel.is-bare{flex:none}.wts-eq[data-eq=flare] .is-sel.is-bare>select{width:82px}',
+'.wts-eq-b{flex:none;height:24px;min-height:0;padding:0 4px;border:0;border-radius:4px;background:none;color:var(--blue);font:inherit;font-size:11.5px;white-space:nowrap;cursor:pointer}.wts-eq-b:hover{background:var(--bg4)}.wts-eq-b:focus-visible{outline:2px solid var(--focus)}.wts-eq[data-eq=choke] .is-sel{flex:1.5 1 0}.wts-eq[data-eq=choke] .fg-item:not(.is-sel){flex:none;--wts-fw:46px;--wts-uw:0px;column-gap:4px}.wts-eq[data-eq=choke] .wts-eq-f{gap:0 6px}.wts-eq[data-eq=heaterChoke] .fg-item:not(.is-sel){flex:.9 1 0}.wts-eq[data-eq=separator] .if-out.is-sel{flex:1.3 1 0}.wts-eq[data-eq=flare] .is-sel:not(.is-bare){flex:none;}.wts-eq[data-eq=flare] .is-sel:not(.is-bare)>select{width:50px}.wts-eq[data-eq=flare] .is-sel.is-bare{flex:none}.wts-eq[data-eq=flare] .is-sel.is-bare>select{width:82px}.wts-eq[data-eq=heaterChoke] :is(.wts-u,.wts-u0){font-size:0}.wts-eq[data-eq=heaterChoke] :is(.wts-u,.wts-u0)::before{content:"/64\\2033";font-size:11px}@media (pointer:coarse){.wts-eq[data-eq=flare] .is-sel.is-bare>select{width:98px}.wts-eq[data-eq=flare] .is-sel:not(.is-bare)>select{width:58px}}',
+/* a narrow page column: desander, tank and LP line on two lines, so that no number is cut */
+'.main[data-w=s] .wts-eq:is([data-eq=desander],[data-eq=surge],[data-eq=flare]){height:auto!important}.main[data-w=s] .wts-eq:is([data-eq=desander],[data-eq=surge],[data-eq=flare]) .wts-eq-f{flex-wrap:wrap}.main[data-w=s] .wts-eq:is([data-eq=desander],[data-eq=surge]) .fg-item,.main[data-w=s] .wts-eq[data-eq=flare] .fg-item:last-child{flex:1 1 100%}.main[data-w=s] .wts-eq[data-eq=flare] .fg-item.is-bare:last-child{grid-template-columns:auto minmax(40px,1fr) var(--wts-uw)}.main[data-w=s] .wts-eq[data-eq=flare] .fg-item.is-bare:last-child>label{position:static;width:auto;height:auto;clip-path:none}.main[data-w=s] .wts-eq[data-eq=flare] .fg-item.is-bare:last-child>input{grid-column:2}.main[data-w=s] .wts-eq[data-eq=flare] .fg-item:last-child>label[data-short]::before{content:"Length\\00a0"}',
 '.wts-setup-c .fg.wts-line{--wts-n:2;--wts-fw:minmax(56px,68px);--wts-uw:44px;gap:3px 14px}.wts-setup-c .wts-sand .fg.wts-line{--wts-n:1;--wts-fw:96px;--wts-uw:70px}.wts-setup-c .is-full{grid-column:1/-1;grid-template-columns:auto minmax(0,1fr)}.wts-setup-c .is-full>select{grid-column:2}',
 '.wts-lines .dtable{width:100%}.wts-lines .dtable td,.wts-lines .dtable th{padding:2px 4px}.wts-lines .dtable tr>:first-child{padding-left:0}.wts-lines .dtable td{height:30px;box-sizing:border-box}.wts-lines .dtable :is(select,input){max-width:100%}.wts-lines .dtable :is(td,th):is(.rp-skip){text-align:right;white-space:nowrap;font-variant-numeric:tabular-nums}.wts-lines .dtable :is(td,th):nth-child(n+5){padding-right:0}.wts-lines .dtable th.rp-skip{white-space:normal;max-width:52px;line-height:13px}.wts-lines td>select[id^=wts_sch]{width:80px!important;padding-left:4px!important}.wts-lines td>input{width:58px!important;padding-inline:5px!important}.wts-lines td>select[id^=wts_nps]{width:48px!important;padding-left:4px!important}.wts-lines .wts-seg-p{min-width:38px}.wts-lines th{white-space:nowrap;letter-spacing:0;text-transform:none;font-size:11px}.wts-seg-v,.wts-seg-p{font-size:12px;font-weight:600}.wts-lines .is-ok{color:var(--green)}.wts-lines .is-warn{color:var(--yellow)}.wts-lines .is-bad{color:var(--red)}',
-'.wts-eq-f>.fg-item>input{padding-inline:5px}.wts-eq[data-eq=surge] .fg-item:first-child{flex:0 1 128px}.wts-eq[data-eq=flare] .wts-eq-f{gap:0 6px}@media (pointer:coarse){.wts-eq-f>.fg-item{--wts-uw:30px}.wts-eq-f>.fg-item .wts-u{min-width:28px;padding:0 2px}.wts-eq[data-eq=surge] .fg-item:first-child{flex:0 0 126px;--wts-fw:minmax(32px,1fr)}.wts-eq[data-eq=surge] .fg-item>input{padding-inline:4px}.wts-eq[data-eq=desander] .is-sel{flex:0 1 44%}.wts-eq[data-eq=heater] .fg-item:first-child{flex:1.2 1 0}.wts-setup-c .fg.wts-line{--wts-fw:minmax(72px,84px)}}',
+'.wts-eq-f>.fg-item>input{padding-inline:5px}.wts-eq[data-eq=surge] .fg-item:first-child{flex:0 1 128px}.wts-eq[data-eq=flare] .wts-eq-f{gap:0 6px}@media (pointer:coarse){.wts-eq-f>.fg-item{--wts-uw:30px}.wts-eq-f>.fg-item .wts-u{min-width:28px;padding:0 2px}.wts-eq[data-eq=surge] .fg-item:first-child{flex:0 0 150px;--wts-fw:minmax(56px,1fr)}.wts-eq[data-eq=surge] .fg-item>input{padding-inline:4px}.wts-eq[data-eq=desander] .is-sel{flex:0 1 44%}.wts-eq[data-eq=heater] .fg-item:first-child{flex:1.2 1 0}.wts-setup-c .fg.wts-line{--wts-fw:minmax(72px,84px)}}',
 /* V-101: size, and behind If out the way of the stream */
 '.wts-eq[data-eq=separator]:not(.is-out) .wts-eq-f{gap:0 5px}.wts-eq[data-eq=separator]:not(.is-out) .fg-item{column-gap:3px}.wts-eq[data-eq=separator] .if-in:first-child{flex:.8 1 0}.wts-eq[data-eq=separator] .if-in>input{padding-inline:4px}#wts_sepway{padding:0 2px}.main[data-w=s] .wts-eq.is-ask{height:auto!important}.main[data-w=s] .wts-eq.is-ask .wts-eq-f{flex-wrap:wrap}.main[data-w=s] .wts-eq.is-ask .if-out{flex:1 1 100%}',
 '@media (max-width:359px){.main .wts-setup-c .wts-eq{height:auto!important}.wts-eq .wts-eq-f{flex-wrap:wrap}.wts-eq .wts-eq-f>.fg-item{flex:1 1 100%!important}}',
 '.main[data-h=min] .wts-strip--live.is-short:not(.is-all) .fg-item{padding:2px 4px 2px 7px;column-gap:4px}.main[data-h=min] .wts-strip--live.is-short:not(.is-all) .fg-item>:is(input,select){padding-inline:4px}.main[data-h=min] .wts-strip--live.is-short:not(.is-all)>.wts-strip-all{padding:0 7px}',
 '@media (max-height:800px){.wts-setup-c .wtsl-rig-row.rrow:not(.info),.wts-eq{height:28px}.wts-setup-c .wts-sand .fg.wts-line{gap:0 14px}.wts-setup-c .wts-sand .wts-line>.fg-item{min-height:25px}.wts-setup-c .wts-sand .wts-line>.fg-item>input{height:24px}.wts-setup-c>.card{padding-block:7px}}',
-'.main[data-w=m] .wts-setup-c{grid-template-columns:minmax(0,1fr) minmax(0,1.2fr);grid-template-rows:auto 1fr auto auto}.main[data-w=m] .wts-setup-c>#wtsl_rigup{grid-area:1/1/3/2}.main[data-w=m] .wts-eqs{grid-area:1/2/2/3}.main[data-w=m] .wts-sand{grid-area:2/2/3/3}.main[data-w=m] .wts-lines{grid-area:3/1/4/3}.main[data-w=m] .wts-fluid{grid-area:4/1/5/3}',
+'.main[data-w=m] .wts-setup-c{grid-template-columns:minmax(0,1fr) minmax(0,1.55fr);grid-template-rows:auto 1fr auto auto}.main[data-w=m] .wts-setup-c>#wtsl_rigup{grid-area:1/1/3/2}.main[data-w=m] .wts-eqs{grid-area:1/2/2/3}.main[data-w=m] .wts-sand{grid-area:2/2/3/3}.main[data-w=m] .wts-lines{grid-area:3/1/4/3}.main[data-w=m] .wts-fluid{grid-area:4/1/5/3}',
 '.main[data-w=s] .wts-setup-c{display:block}.main[data-w=s] .wts-eq{height:auto;min-height:40px}.main[data-w=s] .wts-eq-t{display:block;width:52px}.main[data-w=s] .wts-eq:is([data-eq=esd],[data-eq=pump]){display:none}.main[data-w=s] .wts-setup-c .fg.wts-line{--wts-n:1;--wts-fw:110px}.main[data-w=s] :is(.wts-eq[data-eq=choke],.wts-eq[data-eq=heaterChoke],.wts-eq.is-out[data-eq=separator]) .wts-eq-f{flex-wrap:wrap}.main[data-w=s] .wts-eq[data-eq=choke] .is-sel,.main[data-w=s] .wts-eq[data-eq=heaterChoke] .is-sel,.main[data-w=s] .wts-eq.is-out[data-eq=separator] .if-out{flex:1 1 100%}',
 /* a phone: a pipe on two lines, name with velocity and share of the limit, under it size, schedule and length */
-'.main[data-w=s] .wts-lines table.wts-stack tr:not(.wts-stack-head){display:grid;grid-template-columns:1fr 1fr 1fr;gap:4px 10px;padding:6px 0 8px;margin:0;border:0;border-bottom:1px solid var(--border);border-radius:0}.main[data-w=s] .wts-lines table.wts-stack tr>td{display:block;height:auto;padding:0;border:0;text-align:left}.main[data-w=s] .wts-lines table.wts-stack td::before{content:none}.main[data-w=s] .wts-lines table.wts-stack td>:is(select,input){width:100%!important;max-width:100%}.main[data-w=s] .wts-lines table.wts-stack td:nth-child(n+2):nth-child(-n+4){order:1}.main[data-w=s] .wts-lines table.wts-stack td.rp-skip{text-align:right}.main[data-w=s] .wts-lines .wts-seg-p::after{content:" of limit";font-weight:400;color:var(--text2)}.main[data-w=s] .wts-lines .wts-seg-v::after{content:" " attr(data-un);font-weight:400;color:var(--text2)}',
+'.main[data-w=s] .wts-lines table.wts-stack tr:not(.wts-stack-head){display:grid;grid-template-columns:minmax(0,.85fr) minmax(0,1.3fr) minmax(0,1fr);gap:4px 10px;padding:6px 0 8px;margin:0;border:0;border-bottom:1px solid var(--border);border-radius:0}.main[data-w=s] .wts-lines table.wts-stack tr>td{display:block;height:auto;padding:0;border:0;text-align:left}.main[data-w=s] .wts-lines table.wts-stack td::before{content:none}.main[data-w=s] .wts-lines table.wts-stack td>:is(select,input){width:100%!important;max-width:100%}.main[data-w=s] .wts-lines table.wts-stack td:nth-child(n+2):nth-child(-n+4){order:1}.main[data-w=s] .wts-lines table.wts-stack td.rp-skip{text-align:right}.main[data-w=s] .wts-lines .wts-seg-p::after{content:" of limit";font-weight:400;color:var(--text2)}.main[data-w=s] .wts-lines .wts-seg-v::after{content:" " attr(data-un);font-weight:400;color:var(--text2)}',
 '@media (pointer:coarse){.wts-setup-c .wtsl-rig-row.rrow:not(.info),.wts-eq,.wts-lines .dtable td{height:38px}.main[data-w=s] .wts-setup-c .wtsl-rig-row.rrow:not(.info),.main[data-w=s] .wts-eq{min-height:36px;height:36px}.main[data-w=s] :is(.wts-eq[data-eq=choke],.wts-eq[data-eq=heaterChoke],.wts-eq.is-out[data-eq=separator]){height:auto}.wts-eq-f>.fg-item>:is(input,select),.wts-setup-c .dtable :is(input,select){height:34px;font-size:16px}.wts-lines td>select[id^=wts_sch]{width:92px!important}.wts-lines td>select[id^=wts_nps]{width:58px!important}.wts-lines td>input{width:72px!important}.wts-setup-c .wtsl-sw,.wts-setup-c .wtsl-sw[aria-checked=true]{width:46px;height:36px;border:0;background:none}.wts-setup-c .wtsl-sw::before{content:"";position:absolute;inset:4px 0;box-sizing:border-box;border:1px solid var(--border);border-radius:14px;background:var(--bg3)}.wts-setup-c .wtsl-sw[aria-checked=true]::before{border-color:var(--green);background:rgba(63,185,80,.22)}.wts-setup-c .wtsl-sw i{width:20px;height:20px;margin-top:-10px;left:4px}.wts-setup-c .wtsl-sw[aria-checked=true] i{left:22px}.wtsl-rig-all{height:36px}.wts-eq-b{height:36px}}',
 /* tab Steady results */
 '.wts-steady-h{flex-wrap:nowrap;min-height:26px;margin:0 0 6px}.wts-steady-h>.wts-tabs--sub{flex:0 1 auto;order:-1}.wts-steady-n{min-width:0;font-size:12px;line-height:16px;color:var(--text2)}.is-all>.wts-body .wts-steady-h [data-wts-tab=boxes]{display:none}.main[data-w=s] .wts-steady-h{flex-wrap:wrap}.main[data-w=s] .wts-steady-h>.wts-tabs--sub{flex:1 1 100%}.wts-row2>.wts-steady-n{flex:0 1 auto}.main[data-w=s] .wts-row2>.wts-steady-n{flex:1 1 100%}.main[data-w=m]:not([data-h=min]) .wts-steady-h{flex-wrap:wrap}@media (pointer:coarse){#wts_ans>.wts-a>b{white-space:normal}}.wts-ans.is-idle{opacity:.6}.is-all .wts-steady-h{min-height:24px;margin-bottom:4px}.is-all .wts-steady-h .wts-tab{height:24px}',
@@ -1448,7 +1451,7 @@ function createController(vizEl, mopts) {
     var pointerInside = false, loadingVisMs = 0, loadStepT = 0, loadStep = 0;
     var trendBuf = { gas: [], oil: [], water: [], gor: [], bsw: [], gor2: [] };
     var stats = null, lowFpsSince = 0, lowFpsShown = false, lastLowPerf = false;
-    var lastFlowInvalid = false, lastAlarmVersion = -1, lastSpeedLag = false;
+    var lastFlowInvalid = false, lastAlarmVersion = -1;
     var injected = [], orig = null;
     var supported3d = null;
 
@@ -1498,6 +1501,8 @@ function createController(vizEl, mopts) {
             return '<button type="button" data-wts-ui data-act="' + z[0] + '" data-v="' + z[1] + '" aria-label="' + z[3] + '" title="' + z[3] + '">' + z[2] + '</button>'; }).join('')); zm.hidden = true;
         [al, alNo, msgEl, zm, alB].forEach(function (e) { line.appendChild(e); });
         // Stage
+        // on the phone and in a low window the line has no room for them or is not there: then they stand on the lower right corner of the picture
+        var zf = mk('div', 'wtsl-zoomf rp-skip', zm.innerHTML); zf.hidden = true; zf.setAttribute('data-wts-ui', ''); zf.setAttribute('data-rp-nosnap', '');
         var stage = mk('div', 'wtsl-stage'); stage.id = 'wtsl_stage'; stage.setAttribute('aria-describedby', 'wtsl_sr');
         var v3 = mk('div', 'wtsl-view3d'); v3.id = 'wtsl_view3d';
         var sh2 = mk('div', 'wtsl-sheet'); sh2.id = 'wtsl_sheet';                       // the box of a new 2D picture
@@ -1528,10 +1533,10 @@ function createController(vizEl, mopts) {
         var pane = hostCard && hostCard.parentNode;
         if (F && pane) { pane.insertBefore(line, hostCard); pane.insertBefore(notice, hostCard); pane.insertBefore(hud, hostCard.nextSibling); vizEl.appendChild(stage); }
         else [line, notice, stage, hud].forEach(function (e) { vizEl.appendChild(e); });
-        vizEl.appendChild(sr); vizEl.setAttribute('tabindex', '-1');
+        vizEl.appendChild(zf); vizEl.appendChild(sr); vizEl.setAttribute('tabindex', '-1');
         [line, notice, stage, hud, sr].forEach(function (e) { injected.push(e); });
         var keep = E; E = { tb: tb, line: line, alarm: al, alNo: alNo, msg: msgEl, alB: alB, stage: stage, view3d: v3, sheet: sh2, view2d: v2, cv: v2 ? v2.querySelector('canvas') : hostEl('wts_cv'),
-            loading: loadEl, notice: notice, toasts: toasts, card: card, legend: legend, trends: trends, zoom: zm,
+            loading: loadEl, notice: notice, toasts: toasts, card: card, legend: legend, trends: trends, zoom: zm, zoomF: zf,
             drawer: drawer, keys: keys, hud: hud, sr: sr, hostCard: hostCard };
         for (var kk in keep) if (Object.prototype.hasOwnProperty.call(keep, kk)) E[kk] = keep[kk];          // the bar's own parts (buildBar)
         buildTrends();
@@ -1619,7 +1624,7 @@ function createController(vizEl, mopts) {
         if (k === 'sep') return { s: [S('Psep', 'Pressure', OR, 'pressureG'), S('PsepSP', 'Set', G2, 'pressureG', { dash: 1 })], lims: [[sep.psh, '#d29922', 'PAH'], [sep.pshh, '#f85149', 'PSHH'], [sep.psl, '#d29922', 'PAL']], out: rigOut(st, 'separator') ? 'V-101 is out of the spread' : '' };
         if (k === 'rate') return { s: [M('gas', 'Gas', OR, 'gasRate'), M('oil', 'Oil', oilCss(st && st.inputs && st.inputs.API), 'oilRate', { ax: 2 }), M('water', 'Water', palCol('water'), 'liquidRate', { ax: 2 })], min: 0, out: rigOut(st, 'separator') ? 'No meters while V-101 is out' : '' };
         if (k === 'lvl') return { s: [S('bucketFrac', 'Oil bucket', oilCss(st && st.inputs && st.inputs.API), '%'), S('ifaceFrac', 'Water', palCol('water'), '%')], min: 0, max: 0.6, out: rigOut(st, 'separator') ? 'V-101 is out of the spread' : '' };
-        if (k === 'surge') return { s: (rigOut(st, 'surge') ? [] : [S('surgeFracA', 'A', W, '%'), S('surgeFracB', 'B', G2, '%', { dash: 1 })]).concat(u2 ? [S('surge2FracA', 'T-202 A', BL, '%'), S('surge2FracB', 'T-202 B', BL, '%', { dash: 1 })] : []), lims: [[su.lsl, '#d29922', 'LAL'], [su.lsh, '#d29922', 'LAH']], min: 0, max: 1, out: rigOut(st, 'surge') && !u2 ? 'No surge tank in the spread' : '' };
+        if (k === 'surge') return { s: (rigOut(st, 'surge') ? [] : [S('surgeFracA', 'A', W, '%'), S('surgeFracB', 'B', G2, '%', { dash: 1 })]).concat(u2 ? [S('surge2FracA', 'T-202 A', BL, '%'), S('surge2FracB', 'T-202 B', BL, '%', { dash: 1 })] : []), lims: rigOut(st, 'surge') ? [] : [[su.lsl, '#8b949e', 'LCV-201 shuts'], [su.lsh, '#8b949e', 'LCV-201 opens']], min: 0, max: 1, out: rigOut(st, 'surge') && !u2 ? 'No surge tank in the spread' : '' };
         if (k === 'gt') return { s: [S('gaugeFracA', 'A', W, '%'), S('gaugeFracB', 'B', G2, '%', { dash: 1 })], min: 0, max: 1, out: rigOut(st, 'gauge') ? 'T-301 is out of the spread' : '' };
         return { s: [S('dsAccFrac', 'Sand pot', palCol('sand'), '%'), S('dsDP', 'ΔP', G2, 'pressure', { dash: 1, ax: 2 })], min: 0 };
     }
@@ -1628,14 +1633,19 @@ function createController(vizEl, mopts) {
         E.curves.classList.toggle('has7', dIn);
         Array.prototype.forEach.call(E.curves.children, function (c) {
             var k = c.getAttribute('data-k'); if (k === 'ds') { show(c, dIn); if (!dIn) return; }
-            var o = chartSpec(k, st, t0), cv = c.querySelector('canvas'); o.t0 = t0; o.t1 = t1; paintChart(cv, o);
+            var o = chartSpec(k, st, t0), cv = c.querySelector('canvas'); o.t0 = t0; o.t1 = t1;
             setHTML(c.querySelector('.l span'), o.out ? '' : o.s.map(function (s) {
                 var i = s.t.length - 1, v; if (hoverT !== null) { while (i > 0 && s.t[i] > hoverT) i--; } v = i >= 0 ? s.y[i] : NaN;
-                return '<i style="' + (s.dash ? 'background:none;border-top:2px dashed ' + s.c : 'background:' + s.c) + '"></i>' + esc(s.name) + ' <em>' + esc(s.cat === '%' ? pctStr(v) : grp(fmtParts(v, s.cat).v)) + '</em>';
+                return '<span><i style="' + (s.dash ? 'background:none;border-top:2px dashed ' + s.c : 'background:' + s.c) + '"></i>' + esc(s.name) + ' <em>' + esc(s.cat === '%' ? pctStr(v) : grp(fmtParts(v, s.cat).v)) + '</em></span>';
             }).join(''));
-            var hd = c.querySelector('.l span'); if (hd.title !== hd.textContent) hd.title = hd.textContent;
+            legendRoom(c); paintChart(cv, o);
         });
         if (E.logNote) setText(E.logNote, hoverT !== null ? 'T+' + fmtClockLocal(hoverT) : 'Test time in h:mm');
+    }
+    // names and values of the curves stand beside the title; where they do not fit they get lines of their own under it, so none is ever cut
+    function legendRoom(c) {
+        var l = c.querySelector('.l'), s = c.querySelector('.l span'), sig = l.clientWidth + '|' + s.textContent.replace(/\d/g, '0'); if (c.__leg === sig) return; c.__leg = sig;
+        l.classList.remove('is-two'); l.classList.toggle('is-two', s.scrollWidth > s.clientWidth + 1);
     }
     function paintChart(cv, o) {
         var w = cv.clientWidth || cv.width, h = cv.clientHeight || cv.height, r = clamp(num(G.devicePixelRatio, 1), 1, 2), ctx = cv.getContext && cv.getContext('2d'); if (!ctx || w < 60 || h < 40) return;
@@ -1643,7 +1653,7 @@ function createController(vizEl, mopts) {
         ctx.setTransform(r, 0, 0, r, 0, 0); ctx.clearRect(0, 0, w, h); ctx.font = '11px -apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,sans-serif';
         var conv = function (v, cat) { return cat === '%' ? v * 100 : unitsConv(v, cat).value; }, two = o.s.some(function (s) { return s.ax === 2; });
         var axis = function (n) {
-            var ss = o.s.filter(function (s) { return (s.ax || 1) === n; }), lo = Infinity, hi = -Infinity; if (!ss.length) return null; var cat = ss[0].cat;
+            var ss = o.s.filter(function (s) { return (s.ax || 1) === n; }), lo = Infinity, hi = -Infinity; if (!ss.length && n > 1) return null; var cat = ss.length ? ss[0].cat : '%';      // no curve at all (the item is out): an empty 0 to 100 % scale with the sentence in it
             ss.forEach(function (s) { s.y.forEach(function (v) { if (isNum(v)) { v = conv(v, s.cat); if (v < lo) lo = v; if (v > hi) hi = v; } }); });
             if (n === 1) (o.lims || []).forEach(function (l) { if (isNum(l[0])) { var v = conv(l[0], cat); lo = Math.min(lo, v); hi = Math.max(hi, v); } });
             if (!(hi >= lo)) { lo = 0; hi = 1; } if (isNum(o.min)) lo = Math.min(lo, conv(o.min, '%') || 0); if (isNum(o.max) && cat === '%') hi = Math.max(hi, o.max * 100);
@@ -2278,7 +2288,7 @@ function createController(vizEl, mopts) {
             if (E.pic.value() !== mode) E.pic.set(mode);
             E.pic.items.forEach(function (x) { x.why = !on ? OFF : x.id === '3d' && no3 ? no3 : undefined; var b = E.pic.el.querySelector('[data-v="' + x.id + '"]'); if (!b) return; if (x.why) b.setAttribute('aria-disabled', 'true'); else b.removeAttribute('aria-disabled'); setAttr(b, 'title', x.why || x.title); });
         }
-        show(E.zoom, on && !!c.zoom); legendBox();
+        show(E.zoom, on && !!c.zoom); show(E.zoomF, on && !!c.zoom); legendBox();
     }
     function canDo3d() {
         if (supported3d === null) {
@@ -2730,9 +2740,6 @@ function createController(vizEl, mopts) {
             }
             if (st.health && st.health.flowInvalid && !lastFlowInvalid) say('Inputs invalid — simulation holding the last valid flow', 'bad');
             lastFlowInvalid = !!(st.health && st.health.flowInvalid);
-            var lgT = speedLagOf(st);                  // 4.8: one toast when the run starts falling behind the chosen speed
-            if (lgT && !lastSpeedLag) say(lgT.msg, 'bad');
-            lastSpeedLag = !!lgT;
         }
         var dpr = num(G.devicePixelRatio, 1);
         if (flat2() && lastDpr && Math.abs(dpr - lastDpr) > 0.01) size2d();
@@ -2854,10 +2861,14 @@ function createController(vizEl, mopts) {
         readNow('pWh', N.wellhead && N.wellhead.P, FI.Pwh, 'pressureG');
         var ck = N.choke || {};
         var pin = fmtParts(ck.Pin, 'pressureG'), pout = fmtParts(ck.P, 'pressureG');
-        var pio = grp(pin.v) + '→' + grp(pout.v); [E.h.pCk, E.h.pCk2].forEach(function (x) { if (!x) return; setText(x, pio); if (x.parentNode.classList) x.parentNode.classList.toggle('is-long', pio.length > 9); });
+        var pio = grp(pin.v) + '→' + grp(pout.v); [E.h.pCk, E.h.pCk2].forEach(function (x) {
+            if (!x) return; var b = x.parentNode; if (b.classList) b.classList.toggle('is-long', pio.length > 9);
+            var sig = b.clientWidth + '|' + pio.length; if (b.__sig !== sig) { b.__sig = sig; setText(x, pio); b.__slim = b.clientWidth > 0 && b.scrollWidth > b.clientWidth + 1; }      // a narrow cell: the pressure behind the choke alone, WHP stands in its own cell
+            setText(x, b.__slim ? '→' + grp(pout.v) : pio); if (b.__slim && b.classList) b.classList.remove('is-long'); if (b.nodeType === 1) setAttr(b, 'title', 'Before and behind the choke: ' + pio);
+        });
         readNow('tWh', N.wellhead && N.wellhead.T, FI.Twh, 'temperature', 0);
         readNow('tHt', N.heater && N.heater.T, bypH ? NaN : FI.Thtr, 'temperature', 0);
-        readNow('pSep', sep.P, num(sep.SPeff, FI.Psep), 'pressureG', undefined, { bad: isNum(sep.P) && (sep.P >= num(sep.psh, Infinity) || sep.P <= num(sep.psl, -Infinity)) });
+        readNow('pSep', rigOut(st, 'separator') ? NaN : sep.P, num(sep.SPeff, FI.Psep), 'pressureG', undefined, { bad: !rigOut(st, 'separator') && isNum(sep.P) && (sep.P >= num(sep.psh, Infinity) || sep.P <= num(sep.psl, -Infinity)) });
         cellOff('wts_Thtr', rigOut(st, 'heater') ? 'H-101 is out of the rig-up: this value does not count now' : FI.bypass ? 'H-101 is bypassed: this value does not count now' : '');
         cellOff('wts_Psep', rigOut(st, 'separator') ? 'V-101 is out of the rig-up: this value does not count now' : '');
         // release 4.1 chain: with T-201 out and T-202 in, T-202 receives the dumps — the Surge reading follows it
@@ -2976,6 +2987,7 @@ function createController(vizEl, mopts) {
         var el = E.alarm, e = st && st.esd, was = el.hidden;
         updatePill2(st, el, e);
         show(E.alNo, el.hidden); E.line.classList.toggle('is-on', !el.hidden);
+        var cs0 = e && e.tripped && !el.hidden ? String(e.causeMsg || '') : ''; E.msg.classList.toggle('is-said', !!cs0 && E.msg.textContent.indexOf(cs0) >= 0);      // the last message only says the alarm again
         if (was !== el.hidden) { fitPic(); pushInsets(); }                       // in a low window the line is there only while an alarm is
         placeSet();
     }
@@ -4784,6 +4796,11 @@ function createController(vizEl, mopts) {
         // the toast stack goes under an open menu (it is back on top when the menu closes): a toast never covers a menu row
         if (rootEl.setAttribute) rootEl.setAttribute('data-menu', '1');
     }
+    // a question is answered or left: the focus goes back to what had it, else to the picture, so the keys of the running test go on
+    function leaveBox() {
+        var b = menu && menu.back; closeMenu(); if (!b || b === document.body || !b.isConnected || b.disabled || (b.getClientRects && !b.getClientRects().length)) b = live() ? vizEl : E.play;
+        if (b && b.focus) b.focus({ preventScroll: true });
+    }
     // an open Rig-up menu (or More, which lists it) follows the state: written again only when a row changed, the focus stays on its row
     function refreshMenu() {
         var m = E.m && E.m.rig; if (!m || !m.menu || !m.menu.isOpen()) return;
@@ -4811,7 +4828,7 @@ function createController(vizEl, mopts) {
         el.innerHTML = '<div class="wtsl-conf"><p>' + esc(text) + '</p>' + (sub ? '<p class="sub">' + esc(sub) + '</p>' : '') +
             '<div class="row"><button type="button" data-wts-ui class="wtsl-b" data-act="menu-close">Cancel</button>' +
             '<button type="button" data-wts-ui class="wtsl-b pri" data-act="confirm-yes">' + esc(yesLabel) + '</button></div></div>';
-        menu = { el: el, key: key || 'confirm', anchor: anchor, onYes: onYes };
+        menu = { el: el, key: key || 'confirm', anchor: anchor, onYes: onYes, back: document.activeElement };
         placeAt(el, anchor);
         var y = el.querySelector('[data-act=confirm-yes]'); if (y) y.focus();
     }
@@ -4862,9 +4879,14 @@ function createController(vizEl, mopts) {
         Array.prototype.forEach.call(c.views, function (v) { it.push({ act: 'view', v: v[0], label: v[1], key: keys ? v[2] : '' }); });
         if (c.orbit) it.push({ act: 'orbit', label: 'Auto-rotate', check: !!prefs.orbit, key: keys ? 'O' : '' });
         if (c.zoom) it.push({ act: 'zoom', v: '1.25', label: 'Zoom in', key: keys ? '+' : '' }, { act: 'zoom', v: '0.8', label: 'Zoom out', key: keys ? '−' : '' }, { act: 'fit', label: 'Fit the whole spread' });
-        Array.prototype.forEach.call(c.options, function (o) { it.push({ act: 'picopt', v: o[0], label: o[1], check: optOn(o) }); });
+        Array.prototype.forEach.call(c.options, function (o) { var no = o[0] === 'legend' && optOn(o) && !legendDrawn(); it.push({ act: 'picopt', v: o[0], label: o[1], check: optOn(o), disabled: no, tip: no ? 'No room for it in a picture of this size' : '' }); });
         if (P.length) { it.push({ h: 'Picture' }); P.forEach(function (p) { it.push({ act: 'picture', v: p.id, label: p.label, check: p.id === now }); }); }
         return it;
+    }
+    // whether the picture on show has drawn its legend (it leaves it out in a small box); while it is still at work the answer is yes
+    function legendDrawn() {
+        var h = hNow(), p; if (!h || h.compilePending) return true;
+        try { if (typeof h.peek === 'function') { p = h.peek(); return !p.still || !!p.legend; } p = h.window; return !p || p.full || !!p.key; } catch (x) { return true; }
     }
     function cushItem(st) { var c = cushOf(st); return { act: 'cush-open', label: 'With a cushion…', check: !!(c && c.on), tip: CUSH_SCEN }; }
     function closePop() { if (E.pop && E.pop.parentNode) E.pop.parentNode.removeChild(E.pop); E.pop = null; popGroup = null; }
@@ -4945,7 +4967,7 @@ function createController(vizEl, mopts) {
         if (keysOpen) {
             var c = hNow() ? capsNow() : CAPS3;
             var K = [['Space', 'Play / pause'], ['[  ]', 'Speed down / up'], ['R', 'Start again at steady flow'], ['E', 'Trip ESD'], ['1 – 5', 'Camera views'], ['0 / H', 'Overview'],
-                ['V', 'Toggle 3D / 2D'], ['L', 'Cycle labels'], ['O', 'Auto-rotate'], ['F', 'Full screen'], ['A', 'Acknowledge all'], ['Esc', 'Close menu, card, full screen'], ['?', 'This sheet']].filter(function (k) {
+                ['V', 'Toggle 3D / 2D'], ['L', 'Cycle labels'], ['O', 'Auto-rotate'], ['F', 'Full screen'], ['A', 'Acknowledge all'], ['Alt ↓', 'In GOR or Water cut: hold it. In Bean: both chokes'], ['Esc', 'Close menu, card, full screen'], ['?', 'This sheet']].filter(function (k) {
                 return !(k[0] === 'L' && c.labels.length < 2) && !(k[0] === 'O' && !c.orbit);
             });
             if (c.zoom) K.splice(6, 0, ['+  −', 'Zoom in / out']);
@@ -5023,11 +5045,12 @@ function createController(vizEl, mopts) {
         setHTML(d, dvlHtml(st));
     }
     // a trip while another tab is open: one line under the header, spoken once
+    var tripCan = null;
     function tripNote(st) {
-        if (!UI || !UI.note) return; var e = st && st.esd, on = !!(e && e.tripped && !e.manual) && !live();
+        if (!UI || !UI.note) return; var e = st && st.esd, on = !!(e && e.tripped && !e.manual) && !live(), can = !!(e && e.canReset);
         if (!on) { if (UI.note.has && UI.note.has('wtsTrip')) UI.note('wtsTrip'); return; }
-        if (UI.note.has && UI.note.has('wtsTrip')) return;
-        UI.note({ id: 'wtsTrip', bad: true, first: true, text: 'ESD CLOSED — ' + (e.causeMsg || 'trip'), actions: [{ label: 'Open Live', run: function () { UI.note('wtsTrip'); F.panes.open('live'); } }, { label: 'Reset ESD', run: function () { doResetESD(); tripNote(state()); } }] });
+        if (UI.note.has && UI.note.has('wtsTrip') && tripCan === can) return; tripCan = can;
+        UI.note({ id: 'wtsTrip', bad: true, first: true, text: 'ESD CLOSED — ' + (e.causeMsg || 'trip'), actions: [{ label: 'Open Live', run: function () { UI.note('wtsTrip'); F.panes.open('live'); } }, { label: 'Reset ESD', why: can ? '' : 'Active: ' + (e.blocking || []).map(tagOfAlarmId).join(', '), run: function () { doResetESD(); tripNote(state()); } }] });
     }
     function setLabels(m) {
         prefs.labels = m; writePrefs(prefs);
@@ -5117,8 +5140,8 @@ function createController(vizEl, mopts) {
             case 'esd': if (esdState(st) === 'open') askTrip(el); else doResetESD(); break;
             case 'card-trip': askTrip(el); break;
             case 'esd-reset': doResetESD(); break;
-            case 'confirm-yes': { var f = menu && menu.onYes; closeMenu(); if (f) f(); break; }
-            case 'menu-close': closeMenu(); break;
+            case 'confirm-yes': { var f = menu && menu.onYes; leaveBox(); if (f) f(); break; }
+            case 'menu-close': leaveBox(); break;
             case 'fault': if (_sim && st) { var on = !(st.faults && st.faults[v]); try { _sim.setFault(v, on); } catch (e) {} track('wts_fault', { id: v, on: on });
                 poke(); updateToolbar(state()); } break;                    // the menu stays open
             case 'upsets-out': outOpen = !outOpen; break;
@@ -5247,7 +5270,7 @@ function createController(vizEl, mopts) {
         if (!inside) return;
         if (k === 'Escape') {
             if (keysOpen) showKeys(false);
-            else if (menu) closeMenu();
+            else if (menu) leaveBox();
             else if (E.pop) closePop();
             else if (E.vin) closeVin();
             else if (drawerOpen) toggleDrawer(false);

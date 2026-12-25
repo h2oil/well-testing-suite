@@ -144,7 +144,7 @@ function paged(v, w, h) {
   }
   for (var n = 1; n < 5 && !(best && best.k >= 0.995); n++) [false, true].forEach(function (slim) {
     if (best && best.k >= 0.995) return; for (var u = 150, a, b; u < 900; u += 2) { a = pack(top, function (id, first) { return tinyWide(v, id, slim) + (first && id === 'separator' ? ROOM : 0); }, u, slim); b = pack(low, function (id) { return lowWide(id, slim); }, u, slim); if (a && b && Math.max(a.length, b.length) <= n) break; }
-    var th = tiny(v, slim).h + LIFT, k = Math.min(1.3, w / u, Math.max(1, h / th)); if (!best || k > best.k) best = { w: n * w / k, h: Math.max(h / k, th), k: k, small: true, slim: slim, few: true, mid: false, f: 1, ax: n, z: 1, page: { n: n, top: a, low: b } };
+    var th = tiny(v, slim).h + LIFT, k = Math.min(1.3, w / u, Math.max(1, h / th)); if (!best || k > best.k) best = { w: n * w / k, h: Math.max(h / k, th), k: k, small: true, slim: slim, few: true, mid: false, f: 1, ax: n, z: 1, page: { n: n, top: a, low: b, lift: Math.min(8, Math.max(0, (th - h / k) / 2)) } };      // lift: a sheet a little higher than the box is cut at both ends, the foot line stands above the cut
   });
   return best;
 }
@@ -507,7 +507,7 @@ function shapes(v, A, say, o) {
     // the line at the foot of a page: what lies on the other ones, first what is in alarm there, with a small arrow to it
     function foot(i) {
       var far = function (a, b) { var l = []; for (var j = a; j < b; j++) l = l.concat(pg.top[j] || [], pg.low[j] || []); var bad = function (id) { var q = v.items[id].status; return q === 'alarm' ? 2 : q === 'warn' ? 1 : 0; }; l.sort(function (m, k) { return bad(k) - bad(m); }); var o = l.map(function (id) { return v.items[id].tag + ['', ' in warning', ' in alarm'][bad(id)]; }); o.cls = ['n', 'vw', 'va'][l.length ? bad(l[0]) : 0]; return o; }, most = U - 80, x1 = i * U + 8, one = function (l, head, Y, q) { var t = l.length ? head : ''; for (var j = 0; j < l.length; j++) { var z = t + (j ? ', ' : '') + l[j]; if (tw(z, 11, l.cls !== 'n') > most - (j < l.length - 1 ? 14 : 0)) { t += ' …'; break; } t = z; } p(Ly, 'solid', at(S.small, x1 + 5, Y - 4, 1, WAY[q]), !!t); T(x1 + 15, Y, t, l.cls); };
-      var R1 = far(i + 1, pg.n), L1 = far(0, i); one(R1, 'More to the right: ', H - 8, 'r'); one(L1, 'More to the left: ', H - (R1.length ? 22 : 8), 'l'); if (R1.length) pg.feet.push({ x: x1, y: H - 19, w: most, h: 19, to: i + 1 }); if (L1.length) pg.feet.push({ x: x1, y: R1.length ? H - 38 : H - 19, w: most, h: 19, to: i - 1 });
+      var R1 = far(i + 1, pg.n), L1 = far(0, i), Hf = H - (pg.lift || 0); one(R1, 'More to the right: ', Hf - 8, 'r'); one(L1, 'More to the left: ', Hf - (R1.length ? 22 : 8), 'l'); if (R1.length) pg.feet.push({ x: x1, y: Hf - 19, w: most, h: 19, to: i + 1 }); if (L1.length) pg.feet.push({ x: x1, y: R1.length ? Hf - 38 : Hf - 19, w: most, h: 19, to: i - 1 });
     }
   }
 

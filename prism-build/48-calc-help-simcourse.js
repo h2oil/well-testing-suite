@@ -23,7 +23,7 @@
             '**Capacity** on the CK-101 card, and the choke capacity bar, against the gas rate.'],
             blocks: [{ h: 'How the simulator works' },
             'A dynamic replay around a steady calculation: wellhead to choke, the choke outlet worked back from the separator pressure, **Sep P**.',
-            'The rates are inputs. The bean is checked against the gas only; too small, and all rates are cut alike. Values typed on top wait, yellow, until **Enter**. On **Set-up** a value counts as you type it.',
+            'The rates are inputs. The bean is checked against the gas only; too small, and all rates are cut alike. Values typed on top wait, yellow, until **Enter**. On **Set-up** a value counts when you leave its field.',
             'Practise line-ups, levels, alarms, ESD, gauging, upsets, hydrates; it does not predict a well.',
             'On a phone, Start, Rig-up, Upsets and View are in the **More** menu, and seven of the ten values behind **All 10 values ▾**.',
             { details: { summary: 'Using this course with a crew', body: ['Self-paced, or run by a trainer (2D on a projector) with the trainer notes and worksheets. Questions: {{email}}.'] } }],
