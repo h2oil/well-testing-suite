@@ -95,5 +95,14 @@ module.exports = [
       let h = R.sampleState(); delete h.nodes.choke; delete h.nodes.flare; let V = R.view(h); assert.strictEqual(V.valves.ck_adj.st + V.lines.ck_adj.st + V.lines.ck_pos.st, 'unknownunknownunknown'); assert.ok(V.items.choke.words.indexOf('ADJUSTABLE LEG') < 0); assert.strictEqual(V.flames.hpTip + V.items.flare.words.join(), 'none'); h = R.sampleState(); h.surge.comps = null; assert.ok(R.view(h).items.surge.words.indexOf('INLETS SHUT') < 0, 'not known is not shut');
       const s = C.start(env, {}, {}); s.reset('empty'); s.advance(1); V = R.view(s.getState()); assert.strictEqual(R.readText(V.reads['t201.p'], fmt), 'ATM'); ['PSHH-201', 'PAH-201', 'PSV-201'].forEach((t) => assert.strictEqual(R.tripText(V.trips[t], fmt), 'ATM', t)); assert.strictEqual(R.limitText(V.trips['PSHH-201'], fmt), '40.0 psig'); V = R.view(R.sampleState()); ['PSHH-101:sep.p', 'PSHH-201:t201.p'].forEach((x) => { const p = x.split(':'); assert.strictEqual(R.tripText(V.trips[p[0]], fmt), R.readText(V.reads[p[1]], fmt), x); });
     }
+  },
+  {
+    name: 'SRP9 the place of CK-102 is told and is part of the sizes, an alarm that no instrument carries has its reason in words, the temperature scale has no step that could be read as white', wp: WP, opts: O,
+    run(app, assert) {
+      const env = C.open(app), R = app.win.WTS_simRig, of = (id) => R.view(C.play(env, C.CASES.find((c) => c.id === id)).getState());
+      const a = of('R01'), b = of('R26'), c = of('R27'); assert.strictEqual([a, b, c].map((v) => v.items.heaterChoke.draw + ':' + v.items.heaterChoke.pos).join(), 'absent:,in:inlet,in:midcoil'); assert.ok(/\|mid/.test(c.sizes) && !/\|mid/.test(a.sizes + b.sizes));
+      const h = R.sampleState(); h.alarms = app.toWin([{ id: 'SAND_CHOKE', eq: 'choke', tag: '', sev: 'warn', msg: 'x' }, { id: 'LSHH_102', eq: 'separator', tag: 'LSHH-102', sev: 'trip', msg: 'y' }]); const v = R.view(h); assert.strictEqual(v.alarms.map((x) => x.id + ':' + x.why).join(), 'SAND_CHOKE:SAND REACHING THE CHOKE,LSHH_102:');
+      const lum = (s) => [1, 3, 5].map((i) => parseInt(s.slice(i, i + 2), 16)); for (let i = 0; i <= 40; i++) { const q = lum(R.scaleColour('temperature', i / 40)); assert.ok(Math.min(q[0], q[1], q[2]) < 175 && Math.max(q[0], q[1], q[2]) - Math.min(q[0], q[1], q[2]) > 40, i + ' ' + q.join()); }
+    }
   }
 ];
