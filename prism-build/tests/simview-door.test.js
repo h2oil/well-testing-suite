@@ -65,7 +65,7 @@ module.exports = [
       assert.strictEqual(o.fmt(150, 'pressureG'), L.fmtU(150, 'pressureG')); assert.strictEqual(o.units.system, 'imperial'); app.win.WTS_units.setSystem('metric'); assert.strictEqual(o.units.system, 'metric'); assert.strictEqual(o.fmtParts(150, 'pressureG').u, L.fmtParts(150, 'pressureG').u); assert.ok(o.units.conv(150, 'pressureG').value > 1000); app.win.WTS_units.setSystem('imperial');
       assert.ok(seen[1].fmt === fmt && seen[1].onPick === fmt && seen[1].host === 'wellos' && seen[1].quality === 'low' && seen[1].insets.top === 98 && seen[1].insets.bottom === 0);
       const css = app.findAll('style').find((e) => e.id === 'wsv-css').textContent, C = app.win.WTS_simRig.COLOURS; assert.ok(css.indexOf('.one-x') > 0 && css.indexOf('--wsv-alarm:' + C.states.alarm.light.line) > 0 && css.indexOf('--wsv-s-well:' + C.services.well.light) > 0);
-      assert.strictEqual(css.replace(/\/\*.*?\*\//g, '').split('\n').filter((l) => l.trim() && !/^\s*\.wsv[ {:]/.test(l)).join('\n'), '', 'everything under .wsv');
+      assert.strictEqual(css.replace(/\/\*.*?\*\//g, '').split('\n').filter((l) => l.trim() && !/^\s*\.wsv([ {:]|-carrier\{)/.test(l)).join('\n'), '', 'everything under .wsv, but the report canvas, which hangs beside it');
       a.dispose(); assert.strictEqual(styles(app), 1); a.dispose(); assert.strictEqual(a.log.join(), 'dispose', 'the second end does nothing'); b.dispose(); assert.strictEqual(styles(app), 0); const c = await V.mount('one', box(app)); assert.strictEqual(styles(app), 1); c.dispose(); assert.strictEqual(styles(app), 0);
     }
   },
@@ -97,6 +97,7 @@ module.exports = [
   {
     name: 'SVD8 the report canvas: size on the paper, nothing on the screen, the answer of the moment, gone at the end; the page collector takes it once', wp: WP, opts: { fromSources: true },
     run(app, assert) {
+      const own = require('fs').readFileSync(require('path').join(__dirname, '../49-calc-simview.js'), 'utf8'); assert.ok(/'\.wsv-carrier\{position:absolute[^}]*width:1px;height:1px/.test(own), 'the canvas hangs beside .wsv in the box of the page: its rule needs no .wsv around it');
       const V = app.win.WTS_simView, root = box(app); let n = 0; const c = V.carrier(root, () => 'data:image/png;base64,' + (++n)), cv = root.querySelector('canvas');
       assert.strictEqual([cv.getAttribute('width'), cv.getAttribute('height'), cv.getAttribute('aria-hidden'), cv.className].join(), '2400,1500,true,wsv-carrier'); assert.strictEqual(cv.__h2oilSnapshot(), 'data:image/png;base64,1'); assert.strictEqual(c.snapshot(), 'data:image/png;base64,2');
       const page = app.document.createElement('div'), card = app.document.createElement('div'); card.className = 'card'; page.appendChild(card); card.appendChild(root); app.document.body.appendChild(page); const m = app.win.collectPageReport(page, { charts: true }), got = [];

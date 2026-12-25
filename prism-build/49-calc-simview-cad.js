@@ -13,7 +13,12 @@
  *   outlines   each edge knows the directions of its two faces. For a view, a sharp edge is drawn when one of them faces the viewer, a
  *              round one when exactly one does. That is one pass over a flat table, so the outline of a round vessel follows the view
  *   flags      sizes from the letters, places from a map of what is covered on the screen; a leader is upright or level. New places when the
- *              view comes to rest; while it moves the flags go along with their items
+ *              view comes to rest; a shift or a zoom takes the flags along, while the view turns they are out of sight. A flag of an alarm always gets a place. The flag of the selected item opens: the longer list and
+ *              the buttons of what can be worked there, unless a card of the page stands beside the picture
+ *   arrows     beside flowing pipes, at places where they stand nearer to their own pipe than to any other (clearOf)
+ *   hands      a press takes the red ESD button and the valves first, then the item, then the pipe; a finger has 22 px round every valve and
+ *              every flag. The model is one stop of the keyboard, the flags are the second (arrows, Enter), the buttons of the opened flag follow.
+ *              Under the mouse a valve that a click would work is marked and a note says what the click does
  *   drawing    only when something changed. No timer, no loop of its own: frame() is the only drive
  *
  * Scales: metres, x along the spread from the well to the flare, y up, z towards the viewer. The picture is not to scale (contract H17).
@@ -211,7 +216,7 @@ var PLACE = {
 var SMALL_AT = { 'FE-101': [9.45, 3.95, 0], 'PCV-101': [10.9, 4.05, 0], 'LCV-101': [6.3, 0.72, 1.75], 'LCV-102': [8.1, 0.72, 1.75], 'LCV-201': [12.3, 0.55, 4.0], 'FT-201': [13.0, 6.65, 1.7], 'PCV-201': [11.5, 6.72, 4.0] };
 // Arrows beside flowing pipes: line, place on the pipe, direction
 var ARROWS = [['ds_in', [-10.2, 2.35, -1.1], NZ], ['ds_out', [-9.25, 3.5, -0.75], Z], ['ds_dump', [-8.2, 0.75, -2.55], Y], ['wh_esd', [-12.45, 1.2, 0], X], ['ds_run', [-9.6, 1.2, 0], X], ['choke_heater', [-4.75, 1.2, -0.85], Z], ['heater_in', [-4.75, 1.85, 0.5], Y], ['heater_bypass', [-2.4, 1.2, 1.5], X], ['heater_out', [1.4, 2.3, -0.3], Z], ['sep_flare', [8.85, 3.6, 0], X], ['sep_flare sep_bypass', [15.3, 3.6, 0], X], ['sep_flare sep_bypass', [18.6, 3.6, -2.7], NZ],
-  ['sep_water', [6.75, 0.55, 2.4], X], ['sep_oil', [8.1, 0.55, 0.5], Z], ['hdr_t201', [8.1, 1.6, 4.0], Y], ['in_201b', [9.4, 6.0, 3.4], X], ['blanket', [7.8, 4.1, 4.0], Y], ['surge_vent', [10.85, 6.3, 4.0], X], ['psv_sep', [7.4, 4.05, -0.6], X], ['psv_surge', [11.6, 6.62, 4.35], X], ['lp_flare', [13.0, 4.7, 0.6], NY], ['lp_flare', [16.0, 0.35, 0.6], X], ['lp_flare', [19.05, 4.8, -3.5], Y],
+  ['sep_water', [6.75, 0.55, 2.4], X], ['sep_oil', [8.1, 0.55, 0.5], Z], ['hdr_t201', [8.1, 1.6, 4.0], Y], ['in_201b', [9.4, 6.0, 3.4], X], ['blanket', [5.9, 3.3, 1.15], X], ['surge_vent', [10.85, 6.3, 4.0], X], ['psv_sep', [7.4, 4.05, -0.6], X], ['psv_surge', [11.6, 6.62, 4.35], X], ['lp_flare', [13.0, 4.7, 0.6], NY], ['lp_flare', [16.0, 0.35, 0.6], X], ['lp_flare', [19.05, 4.8, -3.5], Y],
   ['surge_gauge', [13.45, 1.35, 4.0], Y], ['surge_gauge', [11.4, 0.38, 4.0], X], ['in_301b', [16.5, 3.65, 3.6], X], ['drain_301a', [16.9, 0.45, 6.3], X], ['drain_301a drain_301b', [18.6, 0.45, 6.3], X], ['pump_export', [21.55, 1.3, 6.3], X]];
 // where the three guy wires of FS-401 are anchored, 5 m from the stack
 var GUY = [60, 180, 300].map(function (a) { return [19.5 + 5 * Math.cos(a * PI / 180), 0.24, -4.5 + 5 * Math.sin(a * PI / 180)]; });
@@ -303,8 +308,30 @@ function arrows(view) {
   var k = Object.keys(view.lines).map(function (l) { return l + view.lines[l].to; }).join() + view.items.flare.draw + view.items.heaterChoke.pos; if (arrowsOf.key === k) return arrowsOf.list;
   var r = routes(view), out = lay(view).arrows.filter(function (q) { return lies(r, q[0], q[1]); });
   r.forEach(function (q) { if (q[2] !== true) return; var a = []; for (var i = 1; i < q[1].length; i++) { var d = sub(q[1][i], q[1][i - 1]), L = len(d); if (L > 1.4) a.push([L, add(q[1][i - 1], d, 0.45), norm(d)]); } a.sort(function (x, y) { return y[0] - x[0]; }); a.slice(0, 3).forEach(function (x) { if (!out.some(function (o) { return o[0].split(' ').indexOf(q[0].split(' ')[0]) >= 0 && len(sub(o[1], x[1])) < 2; })) out.push([q[0], x[1], x[2]]); }); });
-  arrowsOf = { key: k, list: out.slice(0, 40) }; return arrowsOf.list;
+  arrowsOf = { key: k, list: clearOf(view, r, out.slice(0, ARROW_MAX)) }; return arrowsOf.list;
 }
+// An arrow must not be read as that of another pipe: seen from the start view and the views of the menu it stands nearer to its own pipe than to any other. One that does not is moved
+// along its pipe, or to the other side of it (4th value -1), or closer to it (5th value 1). The places are the same for every angle, so nothing jumps while the view turns
+var LOOKS = [[-40, 26], [-35.5, 23], [-31, 20], [-32, 27], [-30, 27], [-34, 22]];
+function clearOf(view, r, list) {
+  var S0 = 40, A = LOOKS.map(function (a) { var b = basis(a[0], a[1]), cam = { az: a[0], el: a[1], s: S0, c: [0, 0, 0] }; return { b: b, cam: cam, segs: [] }; }), T = lay(view), boxes = Object.keys(T.place).filter(function (k) { return view.items[k] && view.items[k].draw !== 'absent'; }).map(function (k) { return T.place[k]; }), done = [];
+  r.forEach(function (q) { var id = q[0].split(' '), rad = pipeR(wideOf(view, q[0])) * S0; if (!id.some(function (l) { return view.lines[l]; })) return; A.forEach(function (a) { var P = q[1].map(function (p) { return [dot(p, a.b.x) * S0, -dot(p, a.b.y) * S0]; }); for (var i = 1; i < P.length; i++) a.segs.push([id, P[i - 1][0], P[i - 1][1], P[i][0], P[i][1], rad, Math.min(P[i - 1][0], P[i][0]), Math.max(P[i - 1][0], P[i][0]), Math.min(P[i - 1][1], P[i][1]), Math.max(P[i - 1][1], P[i][1])]); }); });
+  function kin(x, y) { return x.some(function (a) { return y.some(function (b) { var p = view.lines[a], q = view.lines[b]; return a === b || (p && q && (p.from === q.from || p.to === q.to || p.from === q.to || p.to === q.from)); }); }); }      // the same way, or pipes that meet
+  function off(s, x, y) { var dx = s[3] - s[1], dy = s[4] - s[2], L = dx * dx + dy * dy || 1, t = clamp(((x - s[1]) * dx + (y - s[2]) * dy) / L, 0, 1), u = s[1] + t * dx - x, v = s[2] + t * dy - y; return Math.sqrt(u * u + v * v) - s[5]; }
+  function hidden(p, z) { return boxes.some(function (q) { var a = 0.05, b = 1e9, i; for (i = 0; i < 3; i++) { if (Math.abs(z[i]) < 1e-6) { if (p[i] < q[0][i] || p[i] > q[1][i]) return false; continue; } var u = (q[0][i] - p[i]) / z[i], v = (q[1][i] - p[i]) / z[i]; a = Math.max(a, Math.min(u, v)); b = Math.min(b, Math.max(u, v)); } return b > a + 0.02; }); }
+  function gap(q, plain) {      // how much nearer to its own pipe than to the next one, px at 40 px per m: the worst of the three start angles counts twice, that of the views once
+    var w = [6, 6]; A.forEach(function (a, n) { var s = arrowSpot(view, q, a.cam, 0, 0), g = 6, d, L, k, i, e, x, y, my = (q[4] ? 3.4 : 6.5) * 0.93; if (!s) { g = 2; } else { d = [dot(q[2], a.b.x), -dot(q[2], a.b.y)]; L = Math.sqrt(d[0] * d[0] + d[1] * d[1]); for (k = -1; k < 2; k++) { x = s.x + d[0] / L * 11 * k; y = s.y + d[1] / L * 11 * k; for (i = 0; i < a.others.length; i++) { e = a.others[i]; if (e[6] - x < 20 && x - e[7] < 20 && e[8] - y < 20 && y - e[9] < 20) g = Math.min(g, off(e, x, y) - my); } } if (!plain && hidden(q[1], a.b.z)) g -= 8; } w[n < 3 ? 0 : 1] = Math.min(w[n < 3 ? 0 : 1], g); }); return 2 * w[0] + w[1];
+  }
+  list.forEach(function (q, k0) {
+    var id = q[0].split(' '), far = {}, best = q, m; A.forEach(function (a) { a.others = a.segs.filter(function (e) { var k = e[0].join(); return far[k] === undefined ? (far[k] = !kin(id, e[0])) : far[k]; }); }); m = gap(q, true); if (m >= 2) { done.push(q); return; } m += 1;
+    r.forEach(function (w) { if (!w[0].split(' ').some(function (l) { return id.indexOf(l) >= 0; })) return; for (var i = 1; i < w[1].length; i++) { var d = sub(w[1][i], w[1][i - 1]), L = len(d), t, e = L > 2.2 ? 0.35 + 5 * pipeR(wideOf(view, w[0])) : 0.35; if (L < 0.7) continue; for (t = e; t <= L - e; t += L > 4 ? 0.4 : 0.15) { var p = add(w[1][i - 1], d, t / L); if (T.valves.some(function (v) { return len(sub(v[3], p)) < 0.4; }) || ['FE-101', 'FT-201'].some(function (k) { var u = sub(T.small[k], p); return Math.abs(u[0]) + Math.abs(u[2]) < 0.7; }) || list.some(function (o, n) { o = done[n] || o; return n !== k0 && len(sub(o[1], p)) < 2.4 && o[0].split(' ').some(function (l) { return id.indexOf(l) >= 0; }); })) continue; [[1, 0], [-1, 0], [1, 1], [-1, 1]].forEach(function (side) { var c = [q[0], p, norm(d), side[0], side[1]], g = gap(c) - (side[0] < 0 ? 1.5 : 0) - side[1] - 1.2 * len(sub(p, q[1])); if (g > m) { m = g; best = c; } }); } } });
+    done.push(best);
+  });
+  return done;
+}
+
+// where an arrow stands on the screen (its middle, px): beside its pipe, above it or to the right, the same sums as on the graphics card
+function arrowSpot(view, q, cam, w, h) { var b = basis(cam.az, cam.el), p = project(cam, w, h, q[1], b), dx = dot(q[2], b.x), dy = dot(q[2], b.y), L = Math.sqrt(dx * dx + dy * dy), n, r = pipeR(wideOf(view, q[0])) * cam.s + (q[4] ? 3.4 : 6.5) * clamp(cam.s / 43, 0.78, 1.7); if (L < 0.25) return null; n = [-dy / L, dx / L]; if (n[1] < -0.05 || (Math.abs(n[1]) <= 0.05 && n[0] < 0)) n = [-n[0], -n[1]]; if (q[3] < 0) n = [-n[0], -n[1]]; return { x: p.x + n[0] * r, y: p.y - n[1] * r }; }
 
 // ═══ 4 The shapes ═══════════════════════════════════════════════════════
 // build(view) → list of steps; each adds its items to m. sizes come from the lines of the rig view
@@ -622,9 +649,9 @@ function hull(P, skip, more, from, to) { var o = more ? more.o : [], seen = more
 var VIEWS = { overview: { of: null }, wellhead: { of: ['wellhead', 'esd', 'desander', 'choke'], az: -40, el: 26 }, separator: { of: ['heater', 'separator'], az: -34, el: 22 }, tanks: { of: ['surge', 'surge2', 'gauge', 'pump'], az: -30, el: 27 }, flare: { of: ['flare'], az: -40, el: 16 }, process: { of: ['separator', 'surge', 'surge2', 'gauge', 'pump'], az: -32, el: 27 },
   iso: { of: null, az: -40, el: 26 }, plan: { of: null, az: 0, el: 90 }, front: { of: null, az: 0, el: 0 }, left: { of: null, az: -90, el: 0 }, right: { of: null, az: 90, el: 0 }, back: { of: null, az: 180, el: 0 }, start: { of: ['separator', 'surge', 'surge2', 'gauge'], az: -54, el: 27 } };           // start: for a narrow box, looked at more from the end so that the row fills the height
 var MENU = [['overview', 'Overview', '0'], ['wellhead', 'Wellhead & Choke', '1'], ['separator', 'Separator', '2'], ['tanks', 'Tanks', '3'], ['flare', 'Flare', '4'], ['process', 'Process', '5']];
-// The start angle: the approved one (0), or a flatter one (up to 1) when that makes the spread at least 8 % larger; same side, same order from left to right
+// The start angle: the approved one (0), or a flatter one (up to 1) when that makes the spread clearly larger: 20 %, in a low box 8 %; same side, same order from left to right
 function startAngle(points, w, h, r) {
-  var best = null, t, plain = 0; for (t = 0; t <= 1.001; t += 0.125) { var az = -40 + 9 * t, el = 26 - 6 * t, f = fitTo(points, az, el, w, h, r), g = f.s * (1 - 0.1 * t); if (!t) plain = f.s; if (!best || (g > best.g && f.s > plain * 1.08)) best = { g: g, az: az, el: el }; }
+  var best = null, t, plain = 0, need = h < 560 ? 1.08 : 1.2; for (t = 0; t <= 1.001; t += 0.125) { var az = -40 + 9 * t, el = 26 - 6 * t, f = fitTo(points, az, el, w, h, r), g = f.s * (1 - 0.1 * t); if (!t) plain = f.s; if (!best || (g > best.g && f.s > plain * need)) best = { g: g, az: az, el: el }; }
   return best;
 }
 
@@ -644,9 +671,9 @@ function cover(P, I, cam, w, h) {
   var b = basis(cam.az, cam.el), n = P.length / 3, U = new Float32Array(n * 2), W = Math.ceil(w / CELL), H = Math.ceil(h / CELL), m = new Uint8Array(W * H), i, s = cam.s / CELL, x0 = w / 2 / CELL - (cam.c[0] * b.x[0] + cam.c[2] * b.x[2]) * s, y0 = h / 2 / CELL + (cam.c[0] * b.y[0] + cam.c[1] * b.y[1] + cam.c[2] * b.y[2]) * s;
   for (i = 0; i < n; i++) { var X0 = P[3 * i], Y0 = P[3 * i + 1], Z0 = P[3 * i + 2]; U[2 * i] = x0 + (X0 * b.x[0] + Z0 * b.x[2]) * s; U[2 * i + 1] = y0 - (X0 * b.y[0] + Y0 * b.y[1] + Z0 * b.y[2]) * s; }
   for (i = 0; i < I.length; i += 3) {
-    var a = I[i] * 2, c = I[i + 1] * 2, d = I[i + 2] * 2, ax = U[a], ay = U[a + 1], bx = U[c], by = U[c + 1], cx = U[d], cy = U[d + 1], u0 = Math.floor(Math.min(ax, bx, cx)), u1 = Math.floor(Math.max(ax, bx, cx)), v0 = Math.floor(Math.min(ay, by, cy)), v1 = Math.floor(Math.max(ay, by, cy)), x, y;
-    if (u1 < 0 || v1 < 0 || u0 >= W || v0 >= H) continue;
-    if (u1 - u0 < 2 && v1 - v0 < 2) { x = Math.floor((ax + bx + cx) / 3); y = Math.floor((ay + by + cy) / 3); if (x >= 0 && y >= 0 && x < W && y < H) m[y * W + x] = 1; continue; }
+    var a = I[i] * 2, c = I[i + 1] * 2, d = I[i + 2] * 2, ax = U[a], ay = U[a + 1], bx = U[c], by = U[c + 1], cx = U[d], cy = U[d + 1], u0 = ax < bx ? ax : bx, u1 = ax < bx ? bx : ax, v0 = ay < by ? ay : by, v1 = ay < by ? by : ay, x, y; if (cx < u0) u0 = cx; else if (cx > u1) u1 = cx; if (cy < v0) v0 = cy; else if (cy > v1) v1 = cy;
+    if (u1 < 0 || v1 < 0 || u0 >= W || v0 >= H) continue; u0 = (u0 + 4096 | 0) - 4096; u1 = (u1 + 4096 | 0) - 4096; v0 = (v0 + 4096 | 0) - 4096; v1 = (v1 + 4096 | 0) - 4096;
+    if (u1 - u0 < 2 && v1 - v0 < 2) { x = ((ax + bx + cx) / 3 + 4096 | 0) - 4096; y = ((ay + by + cy) / 3 + 4096 | 0) - 4096; if (x >= 0 && y >= 0 && x < W && y < H) m[y * W + x] = 1; continue; }
     var ar = (bx - ax) * (cy - ay) - (cx - ax) * (by - ay); if (Math.abs(ar) < 1e-6) { x = Math.floor(ax); y = Math.floor(ay); if (x >= 0 && y >= 0 && x < W && y < H) m[y * W + x] = 1; continue; }
     for (y = Math.max(0, v0); y <= Math.min(H - 1, v1); y++) for (x = Math.max(0, u0); x <= Math.min(W - 1, u1); x++) { var px = x + 0.5, py = y + 0.5, e0 = ((bx - ax) * (py - ay) - (by - ay) * (px - ax)) / ar, e1 = ((px - ax) * (cy - ay) - (py - ay) * (cx - ax)) / ar; if (e0 > -0.08 && e1 > -0.08 && e0 + e1 < 1.08) m[y * W + x] = 1; }
   }
@@ -685,9 +712,9 @@ function pipeColour(view, line, mode) {
 // paint(parts, view, o, T, size) writes the table: first row the faces (red, green, blue, shown), second row the lines (red, green, blue, width × 60)
 var WAY = { opening: 1, closing: 1, held: 1 };                                 // states of a valve that is neither at rest open nor at rest shut
 function paint(parts, view, o, T, size) {
-  var C = rigView().COLOURS, S = C.states, sel = o.select, hov = o.hover, at = lay(view).at, k;
+  var C = rigView().COLOURS, S = C.states, sel = o.select === 'lp' ? 'seg:lp_flare' : o.select, hov = o.hover === 'lp' ? 'seg:lp_flare' : o.hover, at = lay(view).at, k;
   for (k = 0; k < parts.length; k++) {
-    var q = parts[k], i = q.id * 4, j = i + size * 4, v = q.valve ? view.valves[q.valve] : null, it = q.eq ? view.items[q.eq] : null, c = null, off = it && ((it.draw !== 'in' && !at[q.valve]) ||   /* a valve that is drawn stands in a line, also when its item is out */ (view.src === 'live' && !it.linked)), role = q.role, line = q.line && (role === 'pipe' || role === 'flange') ? lineOf(view, q.line) : null;
+    var q = parts[k], i = q.id * 4, j = i + size * 4, v = q.valve ? view.valves[q.valve] : null, it = q.eq ? view.items[q.eq] : null, c = null, off = it && ((it.draw !== 'in' && !at[q.valve]) ||   /* a valve that is drawn stands in a line, also when its item is out */ (view.src !== 'sim' && !it.linked)), role = q.role, line = q.line && (role === 'pipe' || role === 'flange') ? lineOf(view, q.line) : null;
     if (line) c = pipeColour(view, q.line, o.overlay);
     else if (role === 'button') c = rgb(C.esdButton.light);
     else if (v && !v.sim && (role === 'valveBody' || role === 'bonnet')) c = rgb(C.valve.notSimulated.light);
@@ -700,9 +727,11 @@ function paint(parts, view, o, T, size) {
     if (off) { lc = '#8b959d'; lw *= 0.8; }
     if (v && WAY[v.st] && MARKED[role]) { lc = S.event.light.line; lw = 1.5; }
     if (role === 'limit') { lc = INK; lw = 1.3; }
-    if (st === 'alarm' || st === 'warn') { lc = S[st].light.line; lw = q.small ? 1.1 : 1.8; }
+    if (st === 'alarm' || st === 'warn') { lc = S[st].light.line; lw = (q.small ? 1.1 : 1.8) * (o.flash && o.flash[q.eq] ? 2.2 : 1); }
     if (marks(q) && q.eq === sel) { lc = C.selected.light; lw = 1.9; } else if (marks(q) && q.eq === hov) { lc = C.selected.light; lw = 1.2; }
+    if (hov && hov.slice(0, 2) === 'v:' && (role === 'button' ? hov === 'v:sdv101' : q.valve === hov.slice(2) && MARKED[role])) { lc = C.selected.light; lw = q.small ? 1.5 : 2.1; }
     if (sel && sel.slice(0, 4) === 'seg:' && q.line && q.line.split(' ').indexOf(sel.slice(4)) >= 0 && role !== 'support') { lc = C.selected.light; lw = 1.9; }
+    else if (hov && hov.slice(0, 4) === 'seg:' && role === 'pipe' && q.line && q.line.split(' ').indexOf(hov.slice(4)) >= 0) { lc = C.selected.light; lw = 1.2; }
     lc = rgb(lc); T[i] = c[0]; T[i + 1] = c[1]; T[i + 2] = c[2]; T[i + 3] = 255; T[j] = lc[0]; T[j + 1] = lc[1]; T[j + 2] = lc[2]; T[j + 3] = Math.round(lw * 60);
   }
 }
@@ -713,8 +742,8 @@ function paint(parts, view, o, T, size) {
 var INK = '#14191d', SOFT = '#3c444b', RULE = '#c9ced2', FRAME = '#3c444b', FONT = '-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,Helvetica,Arial,sans-serif';
 var ORDER = ['separator', 'choke', 'wellhead', 'surge', 'surge2', 'esd', 'desander', 'heaterChoke', 'gauge', 'heater', 'flare', 'pump'];
 // Small flags at valves and meters: tag, item, readings, line that must be there, who gives way first when there are too many (high goes first), only while V-101 is out: to where
-var SMALL = [['FE-101', 'separator', ['FE-101'], 'sep_flare', 11], ['LCV-102', 'separator', ['v:lcv102', 'FT-102'], 'sep_oil', 12], ['LCV-101', 'separator', ['v:lcv101', 'FT-101'], 'sep_water', 13], ['FT-201', 'lp', ['FT-201'], 'lp_flare', 14], ['LCV-201', 'surge', ['v:lcv201', 't201.xfer'], 'surge_gauge', 15], ['LCV-202', 'surge2', ['v:lcv202', 't202.xfer'], 'surge2_gauge', 16],
-  ['PCV-101', 'separator', ['v:pcv101', 'gl.p'], 'sep_flare', 17], ['PSHH-104', 'separator', ['byp.p'], 'sep_bypass', 16], ['PCV-201', 'surge', ['v:pcv201'], 'surge_vent', 17, 'surge'], ['PCV-203', 'surge2', ['v:pcv203'], 'surge2_vent', 17, 'surge'], ['XV-501', 'separator', [], 'sep_bypass', 18, 'line'], ['NRV-501', 'separator', [], 'sep_bypass', 19, 'line']];
+var SMALL = [['FE-101', 'separator', ['FE-101'], 'sep_flare', 6], ['LCV-102', 'separator', ['v:lcv102', 'FT-102'], 'sep_oil', 14], ['LCV-101', 'separator', ['v:lcv101', 'FT-101'], 'sep_water', 15], ['FT-201', 'lp', ['FT-201'], 'lp_flare', 13], ['LCV-201', 'surge', ['v:lcv201', 't201.xfer'], 'surge_gauge', 11], ['LCV-202', 'surge2', ['v:lcv202', 't202.xfer'], 'surge2_gauge', 12],
+  ['PCV-101', 'separator', ['v:pcv101', 'gl.p'], 'sep_flare', 10], ['PSHH-104', 'separator', ['byp.p'], 'sep_bypass', 16], ['PCV-201', 'surge', ['v:pcv201'], 'surge_vent', 17, 'surge'], ['PCV-203', 'surge2', ['v:pcv203'], 'surge2_vent', 17, 'surge'], ['XV-501', 'separator', [], 'sep_bypass', 18, 'line'], ['NRV-501', 'separator', [], 'sep_bypass', 19, 'line']];
 var MOST = 16;                                                            // flags at once; alarms are never left out
 // how many flags and how large: by the room there is
 function tier(w, h) {
@@ -747,14 +776,18 @@ function cause(view, id, o) {
   view.alarms.forEach(function (q) { if (q.item !== id || q.st !== i.status || (q.tag === i.tag && !q.why)) return; var n = /^[A-Z]+(HH|LL)-/.test(q.tag) && view.trips[q.tag] ? 0 : view.trips[q.tag] ? 1 : q.why ? 3 : 2; if (n < best) { best = n; a = q; } }); if (!a) return '';
   if (a.why) return lower(a.why); if (i.words.some(function (w) { return w.indexOf(a.tag) >= 0; })) return '';
   t = view.trips[a.tag]; if (t) return a.tag + (t.from ? ', ' + t.from : '') + (t.v === null ? '' : ' ' + R.tripText(t, o.fmt));
-  for (k in view.valves) if (view.valves[k].tag === a.tag) return a.tag + ' ' + lower(R.valveText(view.valves[k], o.fmt)); return /^XV-\d+$/.test(a.tag) ? '' : a.tag;
+  for (k in view.valves) if (view.valves[k].tag === a.tag) return a.tag + ' ' + lower(R.valveText(view.valves[k], o.fmt)); return /^XV-\d+$/.test(a.tag) ? '' : a.tag + (LEVELS[a.level] ? ' ' + LEVELS[a.level] : '');
 }
+// a second instrument in alarm at the same item, with another reading than the first: PAH-102 beside a CK-102 that limits the rate
+function T2nd(view, id, o, first) { if (id === 'esd' || view.src !== 'sim') return ''; var one = null, R = rigView(), q; view.alarms.forEach(function (a) { var t = view.trips[a.tag]; if (t && t.v !== null && first.indexOf(a.tag + ' ') === 0) one = t; else if (t && t.v !== null && first.indexOf(a.tag + ',') === 0) one = t; }); q = view.alarms.filter(function (a) { var t = view.trips[a.tag]; return a.item === id && (a.st === 'alarm' || a.st === 'warn') && t && t.v !== null && a.tag !== view.items[id].tag && first.indexOf(a.tag) < 0 && !(one && one.v === t.v); })[0]; return q ? q.tag + ' ' + R.tripText(view.trips[q.tag], o.fmt) : ''; }
+var LEVELS = { HIHI: 'high-high', HI: 'high', LO: 'low', LOLO: 'low-low', BAD: 'no good reading', FLAT: 'reading does not move' };      // alarms of Modbus tags
 // inlet valves of a tank on their way, or held until the other one is open
 var SIDES = { surge: '201', surge2: '202', gauge: '301' };
 function moves(view, id, o) { var n = SIDES[id], out = []; if (n) ['a', 'b'].forEach(function (q) { var v = view.valves['xv' + n + q]; if (!v) return; if (v.st === 'held') out.push(v.tag + ' held ' + (v.x > 0 ? 'open' : 'shut') + ' until ' + (q === 'a' ? 'B' : 'A') + ' is open'); else if (v.st === 'opening' || v.st === 'closing') out.push(v.tag + ' ' + lower(rigView().valveText(v, o.fmt))); }); return out; }
 // the word line of an item: first what is wrong, then what moves, then how it stands
 function wordsOf(view, id, o) {
   var i = view.items[id], w = i.words.map(lower), a = cause(view, id, o), out = a ? [a] : [], m = moves(view, id, o);
+  if (T2nd(view, id, o, a)) out.push(T2nd(view, id, o, a));
   function read(ref, before, after) { var c = view.reads[ref] ? cell(view, ref, o) : null; return c && !c.off && c.v !== '—' && !c.bad && view.reads[ref].v !== null ? (before ? before + ' ' : '') + c.v + (c.u ? ' ' + c.u : '') + (after || '') : ''; }
   if (id === 'esd') w = []; else if (id === 'pump') w = w.filter(function (q) { return q === 'booster'; });
   else if (id === 'wellhead') { if (w.length) w.push(read('wh.cushion', '', ' left')); }
@@ -771,21 +804,32 @@ function wordsOf(view, id, o) {
   }
   return capital(out.concat(w).filter(String).join(', '));
 }
+// the one flag of a phone while nothing is selected: the item in alarm (SDV-101 only when no other is: it has a line of its own there), else V-101
+function aim(view) { var a = ORDER.filter(function (id) { return view.items[id].status === 'alarm'; }); return a.filter(function (id) { return id !== 'esd'; })[0] || a[0] || 'separator'; }
+// a pipe by its own name, or by that of its run, as the alarms name it: with V-101 out the run to V-101 is the outlet of H-101
+function pipeOf(view, id) { var k = String(id).slice(4), r = view.runs[k], l = view.lines[k] ? [k] : r ? r.lines.filter(function (q) { return view.lines[q]; }) : []; return l.filter(function (q) { return view.lines[q].st === 'flow'; })[0] || l[0] || ''; }
+// what an opened flag and the list under the pointer hold: every reading that the flag, or with all of them a small flag beside it, does not show yet, and the buttons of what can be worked there
+function listOf(view, id, o, words, all) {
+  var R = rigView(), main = R.TABLE.items[id].main.slice(), none = false, L, w1; if (all) SMALL.forEach(function (q) { if (q[1] === id && view.lines[q[3]] && !q[5]) main = main.concat(q[2], q[2][0].slice(2) + '.q'); });
+  L = R.rows(view, id).filter(function (q) { if (q.q === 'none' || (q.valve && q.valve.q === 'none')) { none = true; return false; } return main.indexOf(q.ref) < 0 && q.label !== 'Taken out' && q.ref !== 'w:'; })
+    .map(function (q) { return [q.label, R.rowText(q, o.fmt).replace(' (average, 10 min)', ' average'), q.status]; }).filter(function (q) { return q[1] && q[1] !== '—'; });
+  if (!words && (w1 = wordsOf(view, id, o))) L.unshift(['State', w1, view.items[id].status]); if (none) L.push(['Other readings', 'not linked', 'off']); return { rows: L, acts: o.acts ? R.actions(view, id) : [] };
+}
 function flags(view, T, o) {
   var R = rigView(), out = [], more = [], names = R.TABLE.items, order = ORDER.slice(), Y0 = lay(view), quiet = o.labels === 'off', bad = function (s) { return s === 'alarm' || s === 'warn'; };
   function rank(id) { var i = view.items[id]; return (id === o.select ? -40 : 0) + (i.status === 'alarm' ? -20 : i.status === 'warn' ? -10 : 0); }
   order = order.filter(function (id) { return view.items[id].draw !== 'absent'; }).map(function (id, i) { return [id, rank(id) + i]; }).sort(function (a, b) { return a[1] - b[1]; }).map(function (a) { return a[0]; });
-  if (T.items === 1 && !o.select && view.items[order[0]].status !== 'alarm') order = ['separator'].concat(order.filter(function (i) { return i !== 'separator'; }));
+  if (T.items === 1 && !o.select) { var first = aim(view); order = [first].concat(order.filter(function (i) { return i !== first; })); }
   order.slice(0, T.items).forEach(function (id) {
     var i = view.items[id], f = { id: id, item: id, at: Y0.place[id][2], tag: i.tag, name: T.name ? i.name : '', status: i.status, cells: [], words: '', sel: id === o.select, big: true, hyd: i.hyd && i.status !== 'hyd' };
     if (quiet && !bad(i.status)) return;
-    if (i.draw === 'out') { f.off = true; f.cells.push({ pre: '', v: 'Taken out', u: '', small: true }); if (i.to) f.cells.push({ pre: 'to', v: i.to, u: '', small: true }); if (T.words) f.words = capital(cause(view, id, o)); }
-    else if (view.src === 'live' && !i.linked) { f.off = true; f.cells.push({ pre: '', v: 'not linked', u: '', small: true }); }
+    if (i.draw === 'out') { f.off = true; f.cells.push({ pre: '', v: 'Taken out', u: '', small: true }); if (i.to) f.cells.push({ pre: i.to === 'gravity' ? '' : 'to', v: i.to === 'gravity' ? 'drains by gravity' : i.to, u: '', small: true }); if (T.words) f.words = capital(cause(view, id, o)); }
+    else if (view.src !== 'sim' && !i.linked) { f.off = true; f.cells.push({ pre: '', v: view.src === 'live' ? 'not linked' : 'no data yet', u: '', small: true }); }
     else {
       var main = names[id].main, lpOnly = id === 'flare' && view.flames.lpTip === 'flame' && view.flames.hpTip !== 'flame';
       if (id === 'gauge') main = ['lvl.t301a', 'lvl.t301b']; else if (id === 'desander') main = T.rows === 1 ? ['ds.dp', 'lvl.ds101'] : ['ds.pin', 'ds.dp', 'lvl.ds101']; else if (lpOnly && T.rows === 1) main = ['flr.lp', 'flr.p'];
       main.forEach(function (q) { var c = cell(view, q, o); if (!c) return; if (q === 'flr.lp') c.pre = 'LP'; else if (q === 'flr.hp' && lpOnly) c.pre = 'HP'; f.cells.push(c); });
-      if (T.words) f.words = wordsOf(view, id, o); else [cause(view, id, o)].concat(moves(view, id, o)).filter(String).slice(0, 1).forEach(function (t) { f.cells.push({ pre: '', v: t, u: '', small: true }); });      // no word line: the reason, or what moves, in a cell of its own
+      if (T.words) f.words = wordsOf(view, id, o); else [cause(view, id, o) || T2nd(view, id, o, '')].concat(moves(view, id, o)).filter(String).slice(0, 1).forEach(function (t) { f.cells.push({ pre: '', v: t, u: '', small: true }); });      // no word line: the reason, or what moves, in a cell of its own
     }
     out.push(f);
   });
@@ -793,31 +837,41 @@ function flags(view, T, o) {
   SMALL.forEach(function (q) {
     if (!view.lines[q[3]]) return; var cells = [], st = view.tags[q[0]] || 'ok', f;
     q[2].forEach(function (r) { if (r.slice(0, 2) !== 'v:') { if (/^F[TE]-1/.test(r) && r !== q[0]) cells.push({ tag: r }); } else st = (view.valves[r.slice(2)] || {}).status || 'ok'; var c = cell(view, r, o); if (c) cells.push(c); });
-    if (q[5] && view.dest !== q[5] && !bad(st)) return; f = small(q[0], q[1], q[0], q[0] === 'PSHH-104' ? ps104(view)[0] : Y0.small[q[0]], st, cells, q[4]); if (view.src === 'live' && cells.length && cells.every(function (c) { return c.tag || c.off || c.v === '—'; })) f.off = true;
+    var ill = view.items[q[1]] && view.items[q[1]].status, no = q[4]; if (q[5] && view.dest !== q[5] && !bad(st) && ill !== 'alarm') return;
+    if (bad(ill)) no = 4; else if (/^LCV-2/.test(q[0]) && view.items[q[1]].words.indexOf('STANDBY') >= 0) no += 10;       // first what belongs to an item in alarm, last what belongs to a tank on standby. Never by how far a valve is open just now: at x600 the flags would come and go
+    f = small(q[0], q[1], q[0], q[0] === 'PSHH-104' ? ps104(view)[0] : Y0.small[q[0]], st, cells, no); if (view.src === 'live' && cells.length && cells.every(function (c) { return c.tag || c.off || c.v === '—'; })) f.off = true;
+    if (q[0] === 'FT-201' && o.select === 'lp') { if (more.indexOf(f) < 0) more.push(f); f.rank = 0; f.sel = true; }
   });
   // valves that failed, tripped, are blocked or lift, where no other flag says it. A valve on its way is told in the word line of its tank: a flag that comes and goes with every change of sides would move all the others
   Y0.valves.forEach(function (q) { var v = view.valves[q[0]], id = q[0]; if (!v || !v.tag || !v.sim || /^(sdv101|ck_|ck102|p201)/.test(id) || (!/^(failed|tripped|blocked|lowdp|lifting)$/.test(v.st) && !bad(v.status)) || more.some(function (f) { return f.id === v.tag; })) return; small('v:' + id, v.item, v.tag, add(q[3], q[5], 0.25), v.status === 'ok' ? 'ok' : v.status, [{ pre: '', v: lower(R.valveText(v, o.fmt)), u: '' }], 3); });
   // a pipe over or near its speed limit, or cold enough for hydrates, says so at a place where it can be seen; one flag for each run, with its name
   Object.keys(view.runs).forEach(function (k) {
     var q = view.runs[k], l = q.lines.filter(function (n) { return view.lines[n].st === 'flow'; })[0] || q.lines[0], at = middle(view, l); if (!at) return;
-    if (bad(q.status) && (k !== 'lp_flare' || q.pct >= 80)) small('seg:' + l, R.TABLE.lines[l].item, R.TABLE.lines[l].name, at, q.status, q.pct === null ? [] : [{ pre: '', v: o.fmt(q.pct, 'percent'), u: 'of the speed limit' }], 1).along = l;
-    if (q.hyd) small('hyd:' + l, R.TABLE.lines[l].item, '', at, 'hyd', [], 3).along = l;
+    if (bad(q.status) && (k !== 'lp_flare' || q.pct >= 80)) small('seg:' + l, R.TABLE.lines[l].item, R.TABLE.lines[l].name, at, q.status, q.pct === null ? [] : [{ pre: '', v: o.fmt(q.pct, 'percent'), u: 'of the speed limit' }], 1).along = [l].concat(q.lines.filter(function (n) { return n !== l && view.lines[n]; }));
+    if (q.hyd) small('hyd:' + l, R.TABLE.lines[l].item, '', at, 'hyd', [], 3).along = [l];
   });
+  // a pipe that is selected: how fast, how close to its limit, how much it costs
+  var sp = o.select && o.select.slice(0, 4) === 'seg:' ? pipeOf(view, o.select) : '', pf = null, spot1 = sp ? middle(view, sp) : null;
+  if (spot1) { var ln = view.lines[sp], cs = [], few = T.items < 9; R.rows(view, 'seg:' + sp).forEach(function (q, i) { if (q.kind === 'read') { if (few && q.cat === 'pressure') return; var p = o.fmtParts(q.v, q.cat); cs.push({ pre: q.cat === 'pressure' ? 'drop' : '', v: String(p.v), u: p.u + (q.cat === 'percent' ? ' of the speed limit' : '') }); } else if (!few && q.label === 'Pipe') cs.push({ pre: '', v: q.word, u: '', small: true }); else if (!i && ln.st !== 'flow') cs.push({ pre: '', v: q.word, u: '', small: true }); });
+    more = more.filter(function (f) { return f.id !== 'seg:' + sp; }); pf = small('seg:' + sp, R.TABLE.lines[sp].item, R.TABLE.lines[sp].name, spot1, ln.status, cs, 0); pf.along = [sp]; pf.sel = true; }
   // where a line leaves the spread
   routes(view).forEach(function (q) { var l = q[0].split(' ').filter(function (n) { return view.lines[n]; })[0], to = l && END[view.lines[l].to] ? view.lines[l].to : '', b = q[1][q[1].length - 1]; if (!to || l === 'pump_export' || l === 'psv_sep' || more.some(function (f) { return f.id === 'end:' + to; })) return; var c = to === 'line' ? cell(view, 'byp.p0', o) : null; small('end:' + to, view.lines[l].item || R.TABLE.lines[l].item, capital(R.TABLE.nodes[to].text), b, 'ok', c ? [c] : [], to === 'line' ? 4 : 13).run = l; });
-  if (T.items === 1) return out;
-  more.forEach(function (f, i) { f.no = i; }); more.sort(function (a, b) { return a.rank - b.rank || a.no - b.no; }); more = more.filter(function (f, i) { return f.rank <= 2 || i < MOST - out.length; }).sort(function (a, b) { return a.no - b.no; });
+  if (T.items === 1) { pf = pf || more.filter(function (f) { return f.sel; })[0]; return pf ? [pf] : out; } if (view.src === 'none') return out;
+  more.forEach(function (f, i) { f.no = i; }); more.sort(function (a, b) { return a.rank - b.rank || a.no - b.no; }); var left = MOST - out.length; more = more.filter(function (f) { if (f.status === 'hyd' && !f.tag) return true; left--; return f.rank <= 2 || left >= 0; }).sort(function (a, b) { return a.no - b.no; });
   return out.concat(more);
 }
 // the middle of the longest straight piece of a line
 function middle(view, line) { var best = null, L0 = 0; routes(view).forEach(function (q) { if (q[0].split(' ').indexOf(line) < 0) return; for (var i = 1; i < q[1].length; i++) { var d = sub(q[1][i], q[1][i - 1]), L = len(d); if (L > L0) { L0 = L; best = add(q[1][i - 1], d, 0.5); } } }); return best; }
 // Sizes from the letters. measure(text, size, weight) → px. Writes f.w, f.h and f.draw (the shapes, from the flag's own corner).
+// a word line that is too long for the box goes on in the next line
+function wrap(t, w, wide) { var L = []; (t ? t.split(', ') : []).forEach(function (q, i, a) { var c = q + (i < a.length - 1 ? ',' : ''), n = L.length - 1; if (n >= 0 && wide(L[n] + ' ' + c) <= w) L[n] += ' ' + c; else L.push(c); }); return L; }
 function shape(f, T, measure, keep) {
+  var wide0 = f.list ? spread(f.list, measure, keep || {}) : 0;
   var C = rigView().COLOURS.states, st = f.status !== 'ok' ? C[f.status] : null, D = [], x = 0, sign = st && f.status !== 'event' ? st.sign + (f.tag ? ' ' : '') : '', dot1 = f.status === 'event' ? C.event : f.hyd ? C.hyd : null, pad = f.big && T.rows === 2 ? 8 : 6, two = f.big && T.rows === 2, line = f.sel ? rigView().COLOURS.selected.light : st && (f.status === 'alarm' || f.status === 'warn') ? st.light.line : f.off ? '#8b959d' : two ? FRAME : '#6d767d', tone = f.off ? '#5a646c' : INK, k = keep || {}, i;
   k.w = k.w || [];
   function put(px, cy, t, size, weight, col) { D.push(['t', px, cy + size * 0.36, t, size, weight, col || tone, 'start']); return measure(t, size, weight); }
   function cells(y, h, val, unit, x0, wide) {
-    var ws = f.cells.map(function (c, i) { var t = c.tag ? measure(c.tag, val, 600) + 2 * pad : 2 * pad + (c.pre ? measure(c.pre, unit, 400) + 5 : 0) + measure(c.v, c.small ? unit : val, 600) + (c.u ? 4 + measure(c.u, unit, 400) : 0); t = Math.ceil(t); if (k.w[i] >= t && k.w[i] < t + 14) t = k.w[i]; k.w[i] = t; return t; }), sum = ws.reduce(function (a, b) { return a + b; }, 0), rest = Math.max(0, (wide || 0) - sum) / Math.max(1, ws.length), px = x0;
+    var ws = f.cells.map(function (c, i) { var t = c.tag ? measure(c.tag, val, 600) + 2 * pad : 2 * pad + (c.pre ? measure(c.pre, unit, 400) + 5 : 0) + measure(c.v, c.small ? unit : val, 600) + (c.u ? 4 + measure(c.u, unit, 400) : 0); t = Math.ceil(t); if (k.w[i] > t) t = k.w[i]; k.w[i] = t; return t; }), sum = ws.reduce(function (a, b) { return a + b; }, 0), rest = Math.max(0, (wide || 0) - sum) / Math.max(1, ws.length), px = x0;
     f.cells.forEach(function (c, i) {
       var w = ws[i] + rest, q = px + pad; if (c.tag) D.push(['r', px, y, w, h, '#eceef0', '', 0]); if (i || x0) D.push(['p', 'M' + r1(px) + ' ' + y + 'V' + (y + h), '', RULE, 1]);
       if (c.tag) put(q, y + h / 2, c.tag, val, 600); else { if (c.pre) q += put(q, y + h / 2, c.pre, unit, 400, SOFT) + 5; var s = c.small || c.off ? unit : val; q += put(q, y + h / 2, c.v, s, c.off ? 400 : 600, c.stale ? C.warn.light.line : c.bad ? C.alarm.light.line : c.off ? '#5a646c' : tone) + 4; if (c.u) put(q, y + h / 2, c.u, unit, 400, c.stale ? C.warn.light.line : SOFT); }
@@ -827,19 +881,33 @@ function shape(f, T, measure, keep) {
   }
   var head = sign + f.tag, tail = dot1 ? measure(' ' + dot1.sign, two ? T.tag : 11, 600) + 2 : 0;
   if (two) {
-    var h1 = Math.round(T.tag * 1.62), h2 = Math.round(T.val * 1.62), h3 = f.words ? Math.round(T.word * 1.55) : 0, tw = measure(head, T.tag, 700), wd = f.words ? Math.ceil(measure(f.words, T.word, 400)) + 2 * pad : 0, btn = f.id === 'esd' && f.esd ? Math.ceil(measure('ESD trip', Math.min(11.5, T.name), 600)) + 20 : 0, wh = Math.ceil(2 * pad + tw + tail + (f.name ? 7 + measure(f.name, T.name, 400) : 0)) + btn;
-    var base = D.length, w = Math.max(wh, wd, k.all || 0); D.push(null); w = Math.ceil(cells(h1, h2, T.val, T.unit, 0, w)); if (k.all && w < k.all) w = k.all; k.all = w;                 // a flag does not shrink while its words change, so the others stay where they are
+    var h1 = Math.round(T.tag * 1.62), h2 = Math.round(T.val * 1.62), WL = wrap(f.words, (f.most || 1e9) - 2 * pad, function (t) { return measure(t, T.word, 400); }), h3 = WL.length ? Math.round(T.word * (0.3 + 1.25 * WL.length)) : 0, tw = measure(head, T.tag, 700), wd = WL.reduce(function (a, t) { return Math.max(a, Math.ceil(measure(t, T.word, 400)) + 2 * pad); }, 0), btn = f.id === 'esd' && f.esd ? Math.ceil(measure(f.esd, Math.min(11.5, T.name), 600)) + 20 : 0, wh = Math.ceil(2 * pad + tw + tail + (f.name ? 7 + measure(f.name, T.name, 400) : 0)) + btn;
+    var base = D.length, w = Math.max(wh, wd, k.all || 0, wide0); D.push(null); w = Math.ceil(cells(h1, h2, T.val, T.unit, 0, w)); if (k.all && w < k.all) w = k.all; k.all = w;                 // a flag does not shrink while its words change, so the others stay where they are
     var fill = st && (f.status === 'alarm' || f.status === 'warn' || f.status === 'hyd') ? st.light.fill : '#ffffff', ink = fill === '#ffffff' ? tone : st.light.ink;
     f.w = w; f.h = h1 + h2 + h3; D[base] = ['r', 0, 0, w, f.h, '#ffffff', line, f.sel ? 2 : 1];
     if (fill !== '#ffffff') D.push(['r', 0.5, 0.5, w - 1, h1 - 0.5, fill, '', 0]); x = pad + put(pad, h1 / 2, head, T.tag, 700, ink) + 7; if (dot1) { put(x - 3, h1 / 2, dot1.sign, T.tag, 600, fill === '#ffffff' ? dot1.light.line : ink); x += tail; } if (f.name) put(x, h1 / 2, f.name, T.name, 400, fill === '#ffffff' ? SOFT : ink);
-    D.push(['p', 'M0 ' + h1 + 'H' + w, '', RULE, 1]); if (h3) { D.push(['p', 'M0 ' + (h1 + h2) + 'H' + w, '', RULE, 1]); put(pad, h1 + h2 + h3 / 2, f.words, T.word, 400, SOFT); }
-    if (btn) { f.btn = [w - btn / 2 - 2, h1 / 2, btn - 8, h1 - 5]; D.push(['b', w - btn + 2, 2.5, btn - 5, h1 - 5, rigView().COLOURS.esdButton.light, 'ESD trip', Math.min(11.5, T.name)]); }
+    D.push(['p', 'M0 ' + h1 + 'H' + w, '', RULE, 1]); if (h3) { D.push(['p', 'M0 ' + (h1 + h2) + 'H' + w, '', RULE, 1]); WL.forEach(function (t, i) { put(pad, h1 + h2 + h3 / 2 + T.word * 1.25 * (i - (WL.length - 1) / 2), t, T.word, 400, SOFT); }); }
+    if (btn) { f.btn = [w - btn / 2 - 2, h1 / 2, btn - 8, h1 - 5]; D.push(['b', w - btn + 2, 2.5, btn - 5, h1 - 5, esdInk(f.esd), f.esd, Math.min(11.5, T.name)]); }
   } else {
     var h = Math.round(Math.max(T.val, T.tag) * (f.big ? 1.62 : 1.55)), s = f.big ? T.tag : Math.max(11, Math.min(T.tag, T.val - 1.5)), v = f.big ? T.val : s, t0 = Math.ceil(measure(head, s, 600) + tail + 2 * pad), f2 = st && f.status !== 'event' ? st.light.fill : f.big ? '#ffffff' : '#eceef0', b2 = D.length;
-    D.push(null, ['r', 0.5, 0.5, t0 - 0.5, h - 1, f2, '', 0]); put(pad, h / 2, head, s, f.big ? 700 : 600, st && f.status !== 'event' ? st.light.ink : tone); if (dot1) put(t0 - pad - tail + 4, h / 2, dot1.sign, 11, 600, st && f.status !== 'event' ? st.light.ink : dot1.light.line); w = Math.ceil(t0 + cells(0, h, v, Math.max(11, Math.min(T.unit, v)), t0, 0)); var b1 = f.esd ? Math.ceil(measure('ESD trip', 11, 600)) + 16 : 0; if (b1) { D.push(['b', w + 2, 2.5, b1 - 5, h - 5, rigView().COLOURS.esdButton.light, 'ESD trip', 11]); w += b1; }
+    D.push(null, ['r', 0.5, 0.5, t0 - 0.5, h - 1, f2, '', 0]); put(pad, h / 2, head, s, f.big ? 700 : 600, st && f.status !== 'event' ? st.light.ink : tone); if (dot1) put(t0 - pad - tail + 4, h / 2, dot1.sign, 11, 600, st && f.status !== 'event' ? st.light.ink : dot1.light.line); w = Math.ceil(t0 + cells(0, h, v, Math.max(11, Math.min(T.unit, v)), t0, wide0 - t0)); var b1 = f.esd ? Math.ceil(measure(f.esd, 11, 600)) + 16 : 0; if (b1) { D.push(['b', w + 2, 2.5, b1 - 5, h - 5, esdInk(f.esd), f.esd, 11]); w += b1; }
     f.w = w; f.h = h; D[b2] = ['r', 0, 0, w, h, '#ffffff', line, f.sel ? 2 : 1];
   }
-  f.draw = D; f.keep = k; return f;
+  f.draw = D; f.keep = k; if (f.list) unfold(f, line); return f;
+}
+function esdInk(t) { var C = rigView().COLOURS; return t === 'Trip ESD' ? C.esdButton.light : C.selected.light; }                       // red is for the trip alone
+// the opened part: the readings in one column, below them the buttons. l = {rows, acts, high, wide: room in px, touch}; gives the width it needs
+function spread(l, measure, k) {
+  var most, n = l.rows.length, w = 0, x, lines; l.rh = l.touch ? 19 : 15.5; l.bh = l.touch ? 44 : 25; l.rows.forEach(function (q) { w = Math.max(w, measure(q[0], 11.5, 400) + measure(q[1], 11.5, 600) + 34); });
+  k.lw = w = Math.min(l.wide, Math.ceil(Math.max(w, k.lw || 0, 200)));
+  function high() { x = 0; lines = l.acts.length ? 1 : 0; l.acts.forEach(function (q) { q.w = Math.ceil(measure(q.label, 12, 600)) + 22; if (x && x + q.w > w - 16) { x = 0; lines++; } x += q.w + 6; }); most = Math.max(2, Math.floor((l.high - (lines ? lines * (l.bh + 6) + 8 : 0) - 11) / l.rh)); }
+  high(); if (n > most) { l.acts.push({ valve: 'more', label: 'More readings' }); high(); var at = (l.page || 0) % Math.ceil(n / most) * most; if (at + most >= n) l.acts[l.acts.length - 1].label = 'First readings'; l.rows = l.rows.slice(at, at + most); } return w;
+}
+function unfold(f, line) {
+  var l = f.list, D = f.more = [null], y0 = f.h, C = rigView().COLOURS, y = y0 + (l.rows.length ? l.rows.length * l.rh + 11 : 0), x = 8; f.tall = y0;
+  l.rows.forEach(function (q, i) { var yy = y0 + 6 + l.rh * (i + 0.5) + 4, off = q[2] === 'off', st = q[2] === 'alarm' || q[2] === 'warn' ? C.states[q[2]].light.line : ''; D.push(['t', 9, yy, q[0], 11.5, 400, off ? '#5a646c' : SOFT, 'start']); if (q[1]) D.push(['t', f.w - 9, yy, q[1], 11.5, st ? 700 : off ? 400 : 600, st || (off ? '#5a646c' : INK), 'end']); });
+  if (l.acts.length) { if (l.rows.length) D.push(['p', 'M0 ' + y + 'H' + f.w, '', RULE, 1]); y += 7; l.acts.forEach(function (q) { if (x > 8 && x + q.w > f.w - 8) { x = 8; y += l.bh + 6; } D.push(['b', x, y, q.w, l.bh, esdInk(q.label), q.label, 12, 'act:' + q.valve]); x += q.w + 6; }); y += l.bh + 7; }
+  f.h = Math.ceil(y); D[0] = ['r', 0, y0, f.w, f.h - y0, '#ffffff', line, 2];
 }
 function r1(v) { return Math.round(v * 10) / 10; }
 // place(list, room, C) puts every flag somewhere with an upright or level leader: not over the drawing, not over another flag, the leader short and clear.
@@ -851,56 +919,66 @@ function lead(f, x, y, way) { if (way === 'v') return y + f.h <= f.py ? { x0: f.
 function place(list, room, C, effort) { placing(list, room, C, effort)(1e9); return list; }
 function placing(list, room, C, effort) {
   var todo = [];
-  var L = list.filter(function (f) { return f.w && !f.shy && f.px > room.x0 - 20 && f.px < room.x1 + 20 && f.py > room.y0 - 30 && f.py < room.y1 + 20; }), step = 6, best = null, bc = 1e12, i;
-  function most(f) { return f.big ? 1300 : f.status === 'alarm' || f.status === 'warn' ? 980 : 640; }      // a flag that would cost more than this is left out
+  var L = list.filter(function (f) { return f.w && !f.shy && f.px > room.x0 - 20 && f.px < room.x1 + 20 && f.py > room.y0 - 30 && f.py < room.y1 + 20; }), step = 6, best = null, bc = 1e12, i, S1 = L.filter(function (f) { return f.sel && f.on; })[0];
+  function most(f) { return f.big ? 3000 : f.status === 'alarm' || f.status === 'warn' ? 2600 : f.rank < 11 ? 980 : 640; }      // a flag that would cost more than this is left out
   // every spot of a flag with the part of its cost that no other flag changes, the cheapest first
   L.forEach(function (f) { todo.push(function () {
     var K = f.K = [], y, d, k, ox = [-f.w / 2, -12, 12 - f.w, -f.w * 0.28, -f.w * 0.72], oy = [-f.h / 2, -8, 8 - f.h];
     function spot(x, y, way, d) {
       x = Math.round(x); if (x < room.x0 || y < room.y0 || x + f.w > room.x1 || y + f.h > room.y1) return;
-      var b = box(f, x, y), l = lead(f, x, y, way), i, n, s = d * 0.26 + (way === 'h' ? 48 + Math.max(0, d - 130) * 2.2 : (l.y1 > f.py + 0.1) !== (f.at[1] < 1) ? (f.big ? 130 : 46) : 0), far = 9;
-      for (i = 0; i < room.keep.length; i++) if (cut(b, room.keep[i], 4)) return; else if (cut(l, room.keep[i], 1)) s += 150;
+      var b = box(f, x, y), l = lead(f, x, y, way), i, n, s = d * 0.26 + Math.max(0, d - 110) * 0.5 + (way === 'h' ? 48 + Math.max(0, d - (f.big ? 50 : 130)) * (f.big ? 6 : 2.2) : (l.y1 > f.py + 0.1) !== (f.at[1] < 1) ? (f.big ? 130 : 46) : 0), far = 9;
+      for (i = 0; i < room.keep.length; i++) if (cut(b, room.keep[i], 4)) { if (!f.list || !room.keep[i].soft) return; s += 200; } else if (cut(l, room.keep[i], 1)) s += 150;
       for (i = 0; i < L.length; i++) if (L[i] !== f && L[i].px > b.x0 - 5 && L[i].px < b.x1 + 5 && L[i].py > b.y0 - 5 && L[i].py < b.y1 + 5) s += 260;
-      n = covered(C, x - 3, y - 3, x + f.w + 3, y + f.h + 3); if (n) s += (60 + 1300 * n * CELL * CELL / ((f.w + 6) * (f.h + 6))) * (f.big && f.on && x > f.on.x0 && y > f.on.y0 && x + f.w < f.on.x1 && y + f.h < f.on.y1 ? 0.5 : 1);
+      for (i = 0; i < (room.mind || []).length; i++) if (cut(b, room.mind[i], 2)) s += room.mind[i].s || 420;
+      // other flags keep off the item that is selected
+      if (S1 && S1 !== f && cut(b, S1.on, 0)) s += 200 + 1500 * (Math.min(b.x1, S1.on.x1) - Math.max(b.x0, S1.on.x0)) * (Math.min(b.y1, S1.on.y1) - Math.max(b.y0, S1.on.y0)) / Math.min(f.w * f.h, (S1.on.x1 - S1.on.x0) * (S1.on.y1 - S1.on.y0));
+      n = covered(C, x - 3, y - 3, x + f.w + 3, y + f.h + 3); if (n) s += (60 + (f.list ? 12000 : 3400) * n * CELL * CELL / ((f.w + 6) * (f.h + 6))) * (f.big && f.on && x > f.on.x0 && y > f.on.y0 && x + f.w < f.on.x1 && y + f.h < f.on.y1 ? 0.5 : 1);
       if (way === 'v') n = l.y1 - l.y0 <= far ? 0 : l.y1 >= f.py - 0.1 ? covered(C, l.x0, l.y0, l.x0 + 1, l.y1 - far) : covered(C, l.x0, l.y0 + far, l.x0 + 1, l.y1); else n = l.x1 - l.x0 <= far ? 0 : l.x0 <= f.px + 0.1 && l.x1 > f.px ? covered(C, l.x0 + far, l.y0, l.x1, l.y0 + 1) : covered(C, l.x0, l.y0, l.x1 - far, l.y0 + 1);
       s += n * 11; if (s < most(f) || f.sel) K.push({ x: x, y: y, way: way, s: s, b: b, l: l });
     }
-    for (y = Math.ceil(room.y0 / step) * step; y + f.h <= room.y1; y += step) { d = y + f.h <= f.py ? f.py - y - f.h : y - f.py; if (d >= 13) for (k = 0; k < 5; k++) spot(f.px + ox[k], y, 'v', d + (k ? 30 : 0)); }
+    for (y = Math.ceil(room.y0 / step) * step; y + f.h <= room.y1; y += step) { d = y + f.h <= f.py ? f.py - y - f.h : y - f.py; if (d >= 13) for (k = 0; k < 5; k++) { var x = f.px + ox[k]; if (f.most || f.list) { x = Math.max(room.x0, Math.min(room.x1 - f.w, x)); if (f.px < x + 5 || f.px > x + f.w - 5) continue; } spot(x, y, 'v', d + (k ? 30 : 0)); } }
     for (d = 14; d < 280; d += 10) for (k = 0; k < 3; k++) { y = Math.round(f.py + oy[k]); spot(f.px + d, y, 'h', d); spot(f.px - d - f.w, y, 'h', d); }
+    // an opened flag is large: where no place with a leader is left it stands at the edge of the picture, and only the dot stays at its item
+    if (f.list) [room.x0, (room.x0 + room.x1 - f.w) / 2, room.x1 - f.w].forEach(function (x) { [room.y0, (room.y0 + room.y1 - f.h) / 2, room.y1 - f.h].forEach(function (y) { if (x < room.x0 - 0.5 || y < room.y0 - 0.5) return; x = Math.round(x); y = Math.round(y); var b = box(f, x, y), on = f.on || b, w1 = Math.min(b.x1, on.x1) - Math.max(b.x0, on.x0), h1 = Math.min(b.y1, on.y1) - Math.max(b.y0, on.y0), n = covered(C, b.x0, b.y0, b.x1, b.y1) * CELL * CELL / (f.w * f.h);
+      K.push({ x: x, y: y, way: 'n', s: 320 + 12000 * n + (w1 > 0 && h1 > 0 ? 9000 * w1 * h1 / ((on.x1 - on.x0) * (on.y1 - on.y0) + 1) : 0) + room.keep.reduce(function (t, q) { return t + (cut(b, q, 4) ? q.soft ? 200 : 4000 : 0); }, 0), b: b, l: { x0: f.px, x1: f.px, y0: f.py, y1: f.py } }); }); });
     K.sort(function (a, b) { return a.s - b.s; });
   }); });
   function choose(f) {
     var c = null, m = f.sel ? 1e8 : most(f) + 20, i, j, q, k, s; f.at1 = null;
     for (i = 0; i < f.K.length; i++) {
       k = f.K[i]; if (k.s - 30 >= m) break; s = k.s;
-      for (j = 0; j < L.length && s < m; j++) { q = L[j].at1; if (!q) continue; if (cut(k.b, q.b, 5)) { s = 1e9; break; } if (cut(k.l, q.b, 3)) s += 420; if (cut(k.b, q.l, 3)) s += 420; if (cut(k.l, q.l, 1)) s += 90; if (Math.abs(q.y - k.y) < 0.5 && Math.abs(q.x - k.x) < 420) s -= 6; }
+      for (j = 0; j < L.length && s < m; j++) { q = L[j].at1; if (!q) continue; if (cut(k.b, q.b, 5)) { s = 1e9; break; } if (cut(k.l, q.b, 3)) s += 1300; if (cut(k.b, q.l, 3)) s += 1300; if (cut(k.l, q.l, 1)) s += 90; if (Math.abs(q.y - k.y) < 0.5 && Math.abs(q.x - k.x) < 420) s -= 6; }
       if (s < m) { m = s; c = k; }
     }
     f.at1 = c; f.cost = c ? m : most(f) + 240;
   }
   // First each flag in turn, then many small trials with a falling readiness to accept a worse one (always the same ones, so the same view gives the same places)
-  function pair(a, b) { if (!a || !b) return 0; if (cut(a.b, b.b, 5)) return 5000; var s = 0; if (cut(a.l, b.b, 3)) s += 420; if (cut(b.l, a.b, 3)) s += 420; if (cut(a.l, b.l, 1)) s += 90; if (Math.abs(a.y - b.y) < 0.5 && Math.abs(a.x - b.x) < 420) s -= 6; return s; }
-  function own(f, k) { return k ? k.s : most(f) + 240 + (f.sel ? 4000 : f.status === 'alarm' ? 300 : 0) - 15 * L.indexOf(f); }
+  function pair(a, b) { if (!a || !b) return 0; if (cut(a.b, b.b, 5)) return 5000; var s = 0; if (cut(a.l, b.b, 3)) s += 1300; if (cut(b.l, a.b, 3)) s += 1300; if (cut(a.l, b.l, 1)) s += 90; if (Math.abs(a.y - b.y) < 0.5 && Math.abs(a.x - b.x) < 420) s -= 6; return s; }
+  function own(f, k) { return k ? k.s : most(f) + 240 + (f.sel ? 1e6 : f.status === 'alarm' ? 300 : 0) - 15 * L.indexOf(f); }
   function around(f, k, j) { var s = own(f, k), n; for (n = 0; n < L.length; n++) if (n !== j) s += pair(k, L[n].at1); return s; }
   function sum() { var t = 0, a, b; for (a = 0; a < L.length; a++) { t += own(L[a], L[a].at1); for (b = 0; b < a; b++) t += pair(L[a].at1, L[b].at1); } return t; }
   function hold() { return L.map(function (f) { return f.at1; }); }
   function back(a) { L.forEach(function (f, n) { f.at1 = a[n]; }); }
-  var total = 0, seed = 7, N1 = L.length > 1 ? (effort || 420) * L.length : 0, N2 = N1 / 16; function rnd() { seed = (seed * 1103515245 + 12345) & 0x7fffffff; return seed / 0x7fffffff; }
+  var total = 0, seed = 7, N1 = L.length > 1 ? (effort || 420) * L.length : 0, N2 = N1 / 5; function rnd() { seed = (seed * 1103515245 + 12345) & 0x7fffffff; return seed / 0x7fffffff; }
   todo.push(function () { L.forEach(function (f) { f.at1 = null; }); for (var n = 0; n < 3; n++) L.forEach(choose); bc = total = sum(); best = hold(); });
   function trial(i) { var j = Math.floor(rnd() * L.length) % L.length, g = L[j], r = rnd(), T = 70 * Math.pow(0.02, i / N1); if (!g.K.length) return; var k = g.K[Math.floor(r * r * r * g.K.length) % g.K.length], was = around(g, g.at1, j), now = around(g, k, j); if (now < was || rnd() < Math.exp((was - now) / T)) { g.at1 = k; total += now - was; if (total < bc - 0.01) { bc = total; best = hold(); } } }
   // a push: one flag takes a good spot, those in its way find new ones
   function push(i) {
     var g = L[Math.floor(rnd() * L.length) % L.length], r = rnd(); if (!g.K.length) return; var k = g.K[Math.floor(r * r * r * Math.min(160, g.K.length)) % g.K.length]; if (k === g.at1) return;
     var old = hold(), out = L.filter(function (f) { return f !== g && f.at1 && pair(k, f.at1) > 400; }); g.at1 = k; out.forEach(function (f) { f.at1 = null; }); out.forEach(choose); var now = sum();
-    if (now < total || rnd() < Math.exp((total - now) / (30 * (1 - i / N2) + 1))) { total = now; if (now < bc - 0.01) { bc = now; best = hold(); } } else back(old);
+    if (now < total || rnd() < Math.exp((total - now) / (120 * (1 - i / N2) + 1))) { total = now; if (now < bc - 0.01) { bc = now; best = hold(); } } else back(old);
   }
   function chunk(from, to, f) { todo.push(function () { for (var i = from; i < to; i++) f(i); }); }
   for (i = 0; i < N1; i += 800) chunk(i, Math.min(N1, i + 800), trial);
-  todo.push(function () { back(best); total = bc; }); for (i = 0; i < N2; i += 25) chunk(i, Math.min(N2, i + 25), push);
+  todo.push(function () { back(best); total = bc; }); for (i = 0; i < N2; i += 15) chunk(i, Math.min(N2, i + 15), push);
+  // last: from the best places found, each flag in turn to its best one
+  todo.push(function () { back(best); for (var n = 0; n < 4; n++) { L.forEach(function (f) { f.at1 = null; choose(f); }); var now = sum(); if (now < bc - 0.01) { bc = now; best = hold(); } } });
   todo.push(function () { list.cost = bc; list.forEach(function (f) { f.ok = false; }); L.forEach(function (f, i) { var k = best && best[i]; f.K = null; f.at1 = null; if (k) { f.ok = true; f.x = k.x; f.y = k.y; f.way = k.way; f.b = k.b; f.l = k.l; } }); });
   var at = 0; return function (ms) { var t = nowMs(); while (at < todo.length) { todo[at++](); if (at < todo.length && nowMs() - t > ms) return false; } return true; };
 }
-function leaders(list) { var a = '', s = ''; list.forEach(function (f) { if (!f.ok) return; var l = f.l, q = 'M' + r1(l.x0) + ' ' + r1(l.y0) + 'L' + r1(l.x1) + ' ' + r1(l.y1) + 'M' + r1(f.px - 2.4) + ' ' + r1(f.py) + 'a2.4 2.4 0 1 0 4.8 0a2.4 2.4 0 1 0 -4.8 0'; if (f.sel) s += q; else a += q; }); return [['p', a || 'M0 0', FRAME, FRAME, 1], ['p', s || 'M0 0', rigView().COLOURS.selected.light, rigView().COLOURS.selected.light, 1.2]]; }
+// an opened flag at the edge of the picture: level from its side, then upright to the dot at its item
+function bent(f) { var x1 = f.x + f.w, y1 = f.y + f.h, x = f.px, y = f.py; if (x > f.x && x < x1 && y > f.y && y < y1) return 'M' + r1(x) + ' ' + r1(y); if (x > f.x + 4 && x < x1 - 4) return 'M' + r1(x) + ' ' + r1(y) + 'V' + r1(y < f.y ? f.y : y1); var yy = 'V' + r1(clamp(y, f.y + 12, y1 - 12)); return 'M' + r1(x) + ' ' + r1(y) + yy + 'H' + r1(x < f.x ? f.x : x1) + 'H' + r1(x) + 'V' + r1(y); }      // there and back, so that nothing between is filled
+function leaders(list) { var a = '', s = ''; list.forEach(function (f) { if (!f.ok) return; var l = f.l, q = (f.way === 'n' ? bent(f) : 'M' + r1(l.x0) + ' ' + r1(l.y0) + 'L' + r1(l.x1) + ' ' + r1(l.y1)) + 'M' + r1(f.px - 2.4) + ' ' + r1(f.py) + 'a2.4 2.4 0 1 0 4.8 0a2.4 2.4 0 1 0 -4.8 0'; if (f.sel) s += q; else a += q; }); return [['p', a || 'M0 0', FRAME, FRAME, 1], ['p', s || 'M0 0', rigView().COLOURS.selected.light, rigView().COLOURS.selected.light, 1.2]]; }
 
 // The cube: which side of the spread faces the viewer. Six faces with their own directions of writing, so no word is ever mirrored
 var FACES = [['TOP', Y, X, Z, 'plan', '#fbfcfc'], ['FRONT', Z, X, NY, 'front', '#e3e7ea'], ['BACK', NZ, NX, NY, 'back', '#e3e7ea'], ['RIGHT', X, NZ, NY, 'right', '#d0d6da'], ['LEFT', NX, Z, NY, 'left', '#d0d6da']];
@@ -915,8 +993,10 @@ function cube(az, el, cx, cy, s, axes) {
 var SAYS = 'Representative equipment, piping enlarged and distances compressed for clarity';
 // What the user must know about the picture: in the spread but without a shape here, else that sizes are not to scale
 function missing(view) { return Object.keys(view.items).filter(function (k) { return view.items[k].draw !== 'absent' && !lay(view).place[k]; }).map(function (k) { return rigView().TABLE.items[k].tag; }); }
-function remark(view) { var m = view ? missing(view) : []; return m.length ? 'Not in this picture: ' + m.join(', ') : SAYS; }
+function remark(view) { var m = view ? missing(view) : []; return m.length ? 'Not in this picture: ' + m.join(', ') : (view && view.src === 'none' ? 'No data yet. ' : '') + SAYS; }
 function services(view) { var S = rigView().COLOURS.services, seen = {}; routes(view).forEach(function (q) { q[0].split(' ').forEach(function (k) { if (view.lines[k]) seen[view.lines[k].service] = 1; }); }); return Object.keys(S).filter(function (k) { return seen[k]; }).map(function (k) { return { label: S[k].label, color: S[k].light }; }); }
+// signs that are explained only where they can be seen: hydrates while they can form, the edge of a moving valve while there are valves that move
+function signsOf(view) { var a = [], hyd = Object.keys(view.runs).some(function (k) { return view.runs[k].hyd; }) || Object.keys(view.items).some(function (k) { return view.items[k].hyd || view.items[k].status === 'hyd'; }); if (view.src === 'sim') a.push({ label: 'Violet edge: valve moving', sign: '▣' }); if (hyd) a.push({ label: 'Hydrates can form', sign: '❄' }); return a; }
 function legendDraw(view, o, x, y, k) {
   var D = [], row = Math.round(17 * k), fs = Math.max(11.2, 11.5 * k), C = rigView().COLOURS, w = 34 * k, yy = y + 8 * k, right = 0, list = services(view), mode = o.overlay && o.overlay !== 'phase' ? o.overlay : '';
   function name(t, bold) { D.push(['t', bold ? x : x + w + 9 * k, yy + fs * 0.36, t, fs, bold ? 600 : 400, INK, 'start']); right = Math.max(right, (bold ? 0 : w + 9 * k) + t.length * fs * 0.55); }
@@ -927,19 +1007,24 @@ function legendDraw(view, o, x, y, k) {
   if (view.src === 'live') { bar('rgb(' + mixW(rgb(C.unknown.light), 0.45) + ')'); name('Grey: not measured'); yy += row; }
   D.push(['p', 'M' + (x + 8 * k) + ' ' + (yy - 5 * k) + 'v' + 10 * k + 'l' + 9 * k + ' ' + -5 * k + 'l' + 9 * k + ' ' + 5 * k + 'v' + -10 * k + 'l' + -9 * k + ' ' + 5 * k + 'Z', C.valve.shut.light, '', 0]); name('Dark valve: shut'); yy += row;
   D.push(['p', 'M' + (x + 5 * k) + ' ' + yy + 'h' + 15 * k, '', INK, 1.6 * k], ['p', 'M' + (x + 28 * k) + ' ' + yy + 'l' + -9 * k + ' ' + -3.6 * k + 'v' + 7.2 * k + 'Z', INK, '', 0]); name('Flow direction'); yy += row;
+  signsOf(view).forEach(function (s) { if (s.sign === '❄') D.push(['t', x + 16 * k, yy + fs * 0.4, '❄', fs * 1.15, 600, C.states.hyd.light.line, 'middle']); else D.push(['r', x + 8 * k, yy - 4.5 * k, 18 * k, 9 * k, '#aab2b8', C.states.event.light.line, 2.6 * k]); name(s.label); yy += row; });
   if (o.section) { D.push(['p', 'M' + (x + 5 * k) + ' ' + yy + 'h' + 24 * k, '', INK, 2 * k]); name('Line in a vessel: trip level'); yy += row; }
   return { draw: D, box: { x0: x - 4, y0: y - 4, x1: x + right + 4, y1: yy - row / 2 + 4 } };
 }
 // the corner for the legend: top left, or, when the drawing stands there, the one of the other two that is freer. r = room of the picture, low = height taken at the bottom right
-function legendSpot(view, o, C, r, k, low) {
-  var a = legendDraw(view, o, r.x0 + 14, r.y0 + 12, k), w = a.box.x1 - a.box.x0, h = a.box.y1 - a.box.y0, n = C ? covered(C, a.box.x0, a.box.y0, a.box.x1, a.box.y1) : 0; if (!n) return a;
-  [[r.x0 + 14, r.y1 - h - 4], [r.x1 - w - 6, r.y1 - h - low]].forEach(function (q) { var m = covered(C, q[0] - 4, q[1] - 4, q[0] + w, q[1] + h); if (m < n * 0.5) { n = m; a = legendDraw(view, o, q[0], q[1], k); } }); a.over = n > 0; return a;
+// mind: what it must not stand on although it is not in C (the flame)
+function legendSpot(view, o, C, r, k, low, mind) {
+  function on(x0, y0, x1, y1) { return covered(C, x0, y0, x1, y1) + ((mind || []).some(function (q) { return cut({ x0: x0, y0: y0, x1: x1, y1: y1 }, q, 0); }) ? 60 : 0); }
+  var a = legendDraw(view, o, r.x0 + 14, r.y0 + 12, k), w = a.box.x1 - a.box.x0, h = a.box.y1 - a.box.y0, n = C ? on(a.box.x0, a.box.y0, a.box.x1, a.box.y1) : 0; if (!n) return a;
+  [[r.x0 + 14, r.y1 - h - 4], [r.x1 - w - 6, r.y1 - h - low]].forEach(function (q) { var m = on(q[0] - 4, q[1] - 4, q[0] + w, q[1] + h); if (m < n * 0.5) { n = m; a = legendDraw(view, o, q[0], q[1], k); } }); a.over = n > 0; return a;
 }
+// min and max are the numbers themselves in the unit of the page (o.units.conv), never read back from a text
 function legend(view, o) {
-  var R = rigView(), mode = o.overlay || 'phase', S = R.COLOURS.scales[mode], out = { mode: mode, min: 0, max: 0, unit: '', stops: [], services: services(view), signs: [{ label: 'Pale: no flow now', sign: 'pale' }, { label: 'Dark valve: shut', sign: 'dark' }, { label: 'Flow direction', sign: '→' }], title: 'Pipe service', minText: '', maxText: '', note: remark(view) };
+  var R = rigView(), mode = o.overlay || 'phase', S = R.COLOURS.scales[mode], out = { mode: mode, min: 0, max: 0, unit: '', stops: [], services: services(view), signs: [{ label: 'Pale: no flow now', sign: 'pale' }, { label: 'Dark valve: shut', sign: 'dark' }, { label: 'Flow direction', sign: '→' }].concat(signsOf(view)), title: 'Pipe service', minText: '', maxText: '', note: remark(view) };
   if (!S) return out; var r = mode === 'pressure' ? view.ranges.P : mode === 'temperature' ? view.ranges.T : [0, 120], cat = mode === 'pressure' ? 'pressureG' : mode === 'temperature' ? 'temperature' : 'percent', a, b;
   out.stops = S.map(function (q) { return { t: q[0], color: q[1] }; }); out.title = mode === 'pressure' ? 'Pressure' : mode === 'temperature' ? 'Temperature' : 'Share of the speed limit';
-  if (r) { a = o.fmtParts(r[0], cat); b = o.fmtParts(r[1], cat); out.min = parseFloat(a.v) || 0; out.max = parseFloat(b.v) || 0; out.unit = b.u; out.minText = o.fmt(r[0], cat); out.maxText = o.fmt(r[1], cat); }
+  function num(v) { var q = o.units && o.units.conv ? o.units.conv(v, cat) : null; return q && isFinite(q.value) ? q.value : v; }
+  if (r) { a = o.fmtParts(r[0], cat); b = o.fmtParts(r[1], cat); out.min = num(r[0]); out.max = num(r[1]); out.unit = b.u; out.minText = o.fmt(r[0], cat); out.maxText = o.fmt(r[1], cat); }
   return out;
 }
 
@@ -956,7 +1041,7 @@ function svgPaint(g, D) {
     else if (d[0] === 't') { put(e, 'x', r1(d[1])); put(e, 'y', r1(d[2])); put(e, 'font-size', r1(d[4])); put(e, 'font-weight', d[5]); put(e, 'fill', d[6]); put(e, 'text-anchor', d[7]); word(e, d[3]); }
     else if (d[0] === 'm') { put(e, 'transform', 'matrix(' + d[1].map(function (v) { return Math.round(v * 1e4) / 1e4; }).join() + ')'); put(e, 'x', d[2]); put(e, 'y', d[3]); put(e, 'font-size', d[5]); put(e, 'font-weight', d[6]); put(e, 'fill', d[7]); put(e, 'text-anchor', 'middle'); put(e, 'data-wsv', d[8]); put(e, 'pointer-events', 'none'); word(e, d[4]); }
     else if (d[0] === 'p') { put(e, 'd', d[1]); put(e, 'fill', d[2] || 'none'); put(e, 'stroke', d[3] || 'none'); if (d[3]) put(e, 'stroke-width', d[4]); if (d[5]) put(e, 'data-wsv', d[5]); }
-    else { var a = e.firstChild, b = e.lastChild; put(e, 'data-wsv', 'esd'); put(a, 'x', r1(d[1])); put(a, 'y', d[2]); put(a, 'width', r1(d[3])); put(a, 'height', r1(d[4])); put(a, 'rx', 3); put(a, 'fill', '#ffffff'); put(a, 'stroke', d[5]); put(a, 'stroke-width', 1.3); put(b, 'x', r1(d[1] + d[3] / 2)); put(b, 'y', r1(d[2] + d[4] / 2 + d[7] * 0.36)); put(b, 'font-size', d[7]); put(b, 'font-weight', 600); put(b, 'fill', d[5]); put(b, 'text-anchor', 'middle'); word(b, d[6]); }
+    else { var a = e.firstChild, b = e.lastChild; put(e, 'data-wsv', d[8] || 'esd'); if (d[8]) { put(e, 'role', 'button'); put(e, 'tabindex', 0); put(e, 'aria-label', d[6]); } put(a, 'x', r1(d[1])); put(a, 'y', d[2]); put(a, 'width', r1(d[3])); put(a, 'height', r1(d[4])); put(a, 'rx', 3); put(a, 'fill', '#ffffff'); put(a, 'stroke', d[5]); put(a, 'stroke-width', 1.3); put(b, 'x', r1(d[1] + d[3] / 2)); put(b, 'y', r1(d[2] + d[4] / 2 + d[7] * 0.36)); put(b, 'font-size', d[7]); put(b, 'font-weight', 600); put(b, 'fill', d[5]); put(b, 'text-anchor', 'middle'); word(b, d[6]); }
   }
   while (N.length > D.length) g.removeChild(N.pop());
 }
@@ -996,7 +1081,7 @@ function Scene(THREE, canvas) {
   var ag = this.arrowGeo = new THREE.InstancedBufferGeometry(); ag.setAttribute('position', new THREE.BufferAttribute(new Float32Array([-13, -0.9, 0, 5, -0.9, 0, 5, 0.9, 0, -13, 0.9, 0, 14, 0, 0, 4, 4.2, 0, 4, -4.2, 0]), 3)); ag.setIndex([0, 1, 2, 0, 2, 3, 4, 5, 6]); ag.instanceCount = 0;
   this.arrowAt = new THREE.InstancedBufferAttribute(new Float32Array(ARROW_MAX * 7), 7); ag.setAttribute('sA', new THREE.InstancedBufferAttribute(new Float32Array(ARROW_MAX * 3), 3)); ag.setAttribute('sB', new THREE.InstancedBufferAttribute(new Float32Array(ARROW_MAX * 3), 3)); ag.setAttribute('aR', new THREE.InstancedBufferAttribute(new Float32Array(ARROW_MAX), 1));
   this.arrow = new THREE.ShaderMaterial({ uniforms: U, depthWrite: false, side: THREE.DoubleSide,
-    vertexShader: 'attribute vec3 sA; attribute vec3 sB; attribute float aR; uniform vec2 uR; uniform float uK, uS; uniform vec3 uX, uY; void main(){ vec2 d = vec2(dot(sB,uX), dot(sB,uY)); float L = length(d); d = L > 0.001 ? d/L : vec2(1.0,0.0); vec2 n = vec2(-d.y,d.x); if (n.y < -0.05 || (abs(n.y) <= 0.05 && n.x < 0.0)) n = -n; vec4 p = projectionMatrix*viewMatrix*vec4(sA,1.0); p.xy += (n*(aR*uS + 6.5*uK) + (d*position.x + vec2(-d.y,d.x)*position.y)*uK*clamp(aR*14.0,0.62,1.0))*2.0/uR; p.z -= aR*0.018; gl_Position = L < 0.25 ? vec4(2.0,2.0,2.0,1.0) : p; }',
+    vertexShader: 'attribute vec3 sA; attribute vec3 sB; attribute float aR; uniform vec2 uR; uniform float uK, uS; uniform vec3 uX, uY; void main(){ float R = abs(aR), Q = step(5.0,R); R -= 10.0*Q; vec2 d = vec2(dot(sB,uX), dot(sB,uY)); float L = length(d); d = L > 0.001 ? d/L : vec2(1.0,0.0); vec2 n = vec2(-d.y,d.x); if (n.y < -0.05 || (abs(n.y) <= 0.05 && n.x < 0.0)) n = -n; if (aR < 0.0) n = -n; vec4 p = projectionMatrix*viewMatrix*vec4(sA,1.0); p.xy += (n*(R*uS + mix(6.5,3.4,Q)*uK) + (d*position.x + vec2(-d.y,d.x)*position.y)*uK*clamp(R*14.0,0.62,1.0))*2.0/uR; p.z -= R*0.018; gl_Position = L < 0.25 ? vec4(2.0,2.0,2.0,1.0) : p; }',
     fragmentShader: 'void main(){ gl_FragColor = vec4(0.078,0.098,0.114,1.0); }' });
   this.arrows = new THREE.Mesh(ag, this.arrow); this.arrows.frustumCulled = false; this.arrows.renderOrder = 7; this.scene.add(this.arrows);
 }
@@ -1029,12 +1114,14 @@ Scene.prototype = {
   moving: function (m) { var T = this.THREE; this.drop('liveMesh'); if (!m.I.length) return; var g = new T.BufferGeometry(); g.setAttribute('position', new T.BufferAttribute(new Float32Array(m.P), 3)); g.setAttribute('normal', new T.BufferAttribute(new Float32Array(m.N), 3)); g.setAttribute('aId', new T.BufferAttribute(new Float32Array(m.D), 1)); g.setIndex(m.I); this.liveMesh = new T.Mesh(g, this.solid); this.liveMesh.frustumCulled = false; this.scene.add(this.liveMesh); },
   room: function (n) { if (this.buf && this.buf.length >= n * 7) return; var T = this.THREE, g = this.lineGeo; this.buf = new Float32Array(n * 7); if (this.ib) g.dispose(); this.ib = new T.InstancedInterleavedBuffer(this.buf, 7, 1); this.ib.setUsage(T.DynamicDrawUsage); g.setAttribute('sA', new T.InterleavedBufferAttribute(this.ib, 3, 0)); g.setAttribute('sB', new T.InterleavedBufferAttribute(this.ib, 3, 3)); g.setAttribute('aId', new T.InterleavedBufferAttribute(this.ib, 1, 6)); },
   outline: function (sets, z, s) { var n = 0, self = this; sets.forEach(function (E) { n += E.length / 14; }); this.room(n); n = 0; sets.forEach(function (E) { n = edges(E, z, self.buf, n, s); }); this.lineGeo.instanceCount = n; this.ib.clearUpdateRanges(); this.ib.addUpdateRange(0, n * 7); this.ib.needsUpdate = true; return n; },
-  flow: function (view) { var g = this.arrowGeo, a = g.attributes.sA, d = g.attributes.sB, r = g.attributes.aR, n = 0; arrows(view).forEach(function (q) { var on = q[0].split(' ').some(function (l) { return view.lines[l] && view.lines[l].st === 'flow'; }); if (!on) return; a.setXYZ(n, q[1][0], q[1][1], q[1][2]); d.setXYZ(n, q[2][0], q[2][1], q[2][2]); r.setX(n, pipeR(wideOf(view, q[0]))); n++; }); g.instanceCount = n; a.needsUpdate = d.needsUpdate = r.needsUpdate = true; },
+  flow: function (view) { var g = this.arrowGeo, a = g.attributes.sA, d = g.attributes.sB, r = g.attributes.aR, n = 0; arrows(view).forEach(function (q) { var on = q[0].split(' ').some(function (l) { return view.lines[l] && view.lines[l].st === 'flow'; }); if (!on) return; a.setXYZ(n, q[1][0], q[1][1], q[1][2]); d.setXYZ(n, q[2][0], q[2][1], q[2][2]); r.setX(n, pipeR(wideOf(view, q[0])) * (q[3] || 1) + (q[4] ? 10 * (q[3] || 1) : 0)); n++; }); g.instanceCount = n; a.needsUpdate = d.needsUpdate = r.needsUpdate = true; },
   look: function (cam, w, h) {
     var b = basis(cam.az, cam.el), k = this.cam, hw = w / cam.s / 2, hh = h / cam.s / 2, p = add(cam.c, b.z, 70), U = this.U, l = basis(cam.az + SUN[0], clamp(SUN[1] + (cam.el - 26) * 0.35, 25, 75)).z;
     k.left = -hw; k.right = hw; k.top = hh; k.bottom = -hh; k.updateProjectionMatrix(); k.matrix.set(b.x[0], b.y[0], b.z[0], p[0], b.x[1], b.y[1], b.z[1], p[1], b.x[2], b.y[2], b.z[2], p[2], 0, 0, 0, 1); k.matrixWorld.copy(k.matrix); k.matrixWorldInverse.copy(k.matrixWorld).invert(); k.matrixWorldAutoUpdate = false;
     U.uL.value.set(l[0], l[1], l[2]); U.uR.value.set(w, h); U.uK.value = clamp(cam.s / 43, 0.78, 1.7); U.uS.value = cam.s; U.uX.value.set(b.x[0], b.x[1], b.x[2]); U.uY.value.set(b.y[0], b.y[1], b.y[2]);
   },
+  // the first use of each kind of shape makes its program: one by one, on a picture of 8 px, so that no step of the mount is long
+  warm: function (k) { var a = this.scene.children, v = a.map(function (m) { return m.visible; }); if (!a[k]) return; a.forEach(function (m, i) { m.visible = i === k; }); this.r.setPixelRatio(1); this.r.setSize(8, 8, false); this._w = 0; this.r.render(this.scene, this.cam); a.forEach(function (m, i) { m.visible = v[i]; }); },
   draw: function () { this.r.info.reset(); this.r.render(this.scene, this.cam); },
   drop: function (k) { var m = this[k]; if (!m) return; this.scene.remove(m); m.geometry.dispose(); if (k !== 'solidMesh' && k !== 'liveMesh') m.material.dispose(); (m._t || []).forEach(function (t) { t.dispose(); }); this[k] = null; },
   end: function () { ['solidMesh', 'liveMesh', 'signs', 'shade'].forEach(this.drop, this); this.lineGeo.dispose(); this.arrowGeo.dispose(); this.solid.dispose(); this.line.dispose(); this.arrow.dispose(); this.table.dispose(); this.r.dispose(); try { this.r.forceContextLoss(); } catch (e) {} }
@@ -1046,15 +1133,17 @@ function mount(el, o) {
   var doc = el.ownerDocument, R = rigView(), W3 = G.WTS_3d;
   if (!R || !W3 || typeof W3.loadThree !== 'function') return Promise.reject(new Error('the rig view or the 3D library loader is missing'));
   var over = false, paused = false, W = Math.max(0, el.clientWidth), H = Math.max(0, el.clientHeight), ins = o.insets, scene = null, mesh = null, first = null, E0 = null, E1 = null, B = null, P32 = null, I32 = null, FIT = null, view = null, waiting = null, building = false, tops = {}, lib = null;
-  var cam = { az: -40, el: 26, s: 20, c: [2, 2, 0] }, fly = null, round = false, moved = false, shown = 'overview', set = { select: null, hover: null, overlay: o.overlay, labels: o.labels, fmt: o.fmt, fmtParts: o.fmtParts, legend: o.options.legend !== false, section: o.options.section === true }, quality = 'high', wanted = o.quality, calm = o.reducedMotion;
-  var tView = -1e9, tText = -1e9, tMove = -1e9, tStats = 0, seen = '', liveSig = '', dirty = true, dView = true, dPaint = true, dFlags = true, dPlace = true, dText = false, bad = 0, max = false, engaged = -1e9, slow = 0, ratio = 0, list = [], T = tier(W, H), L = null, stats = { quality: 'high', drawCalls: 0, triangles: 0, outlines: 0, cpuMs: 0, dpr: 1, lowPerf: false, vsyncCapped: false }, frames = 0, spent = 0, ptr = {}, press = null, lastClick = { t: 0, x: 0, y: 0 }, hintT = 0, keep = {};
+  var cam = { az: -40, el: 26, s: 20, c: [2, 2, 0] }, fly = null, round = false, moved = false, shown = 'overview', set = { select: null, hover: null, overlay: o.overlay, labels: o.labels, fmt: o.fmt, fmtParts: o.fmtParts, units: o.units, legend: o.options.legend !== false, section: o.options.section === true, list: o.options.list !== false }, quality = 'high', wanted = o.quality, calm = o.reducedMotion;
+  var tView = -1e9, tText = -1e9, tMove = -1e9, tStats = 0, seen = '', liveSig = '', dirty = true, dView = true, dPaint = true, dFlags = true, dPlace = true, dText = false, bad = 0, max = false, engaged = -1e9, slow = 0, ratio = 0, list = [], T = tier(W, H), L = null, stats = { quality: 'high', drawCalls: 0, triangles: 0, outlines: 0, cpuMs: 0, dpr: 1, lowPerf: false, vsyncCapped: false }, frames = 0, spent = 0, ptr = {}, press = null, lastClick = { t: 0, x: 0, y: 0 }, hintT = 0, keep = {}, dead = null, stands = false, kind = 'mouse', aimed = '', busyMs = 0, tLast = 0, cubeOff = false, told = null, page = 0, tFlash = 0, foot = false;
+  try { if (G.matchMedia && G.matchMedia('(pointer:coarse)').matches) kind = 'touch'; } catch (e) {}                       // how large buttons are drawn until the first press says it
   // ── elements ──
   var root = doc.createElement('div'); root.className = 'wsv rp-skip'; root.style.background = 'linear-gradient(#e6e9eb 0,#f4f5f6 46%,#fff 100%)'; root.setAttribute('role', 'group'); root.setAttribute('aria-label', 'CAD model of the well test spread');
-  var cv = doc.createElement('canvas'); cv.className = 'wts3d-canvas'; cv.tabIndex = 0; cv.setAttribute('role', 'application'); cv.setAttribute('aria-label', 'CAD model. Arrow keys turn it, plus and minus zoom, 0 to 5 go to the views. Tab goes to the flags of the items.'); root.appendChild(cv);
+  var cv = doc.createElement('canvas'); cv.className = 'wts3d-canvas'; cv.tabIndex = 0; cv.setAttribute('role', 'application'); cv.setAttribute('aria-label', 'CAD model. Arrow keys turn it, plus and minus zoom, 0 to 5 go to the views, P goes from pipe to pipe. Tab goes to the flags of the items, Enter there opens the item.'); root.appendChild(cv);
   var svg = doc.createElementNS(NS, 'svg'); svg.setAttribute('class', 'cad-ov'); svg.setAttribute('role', 'group'); svg.setAttribute('aria-label', 'Flags of the items'); root.appendChild(svg);
   function group(c) { var g = doc.createElementNS(NS, 'g'); g.setAttribute('class', c); svg.appendChild(g); return g; }
-  var gLeg = group('cad-leg'), gLine = group('cad-lead'), gFlag = group('cad-flags'), gCube = group('cad-cube'), gSay = group('cad-say'), gTip = group('cad-tip'); [gLeg, gLine, gCube, gSay, gTip].forEach(function (g) { g.setAttribute('aria-hidden', 'true'); });
-  var hint = doc.createElement('div'); hint.className = 'cad-hint'; hint.textContent = 'Click the picture first, or hold Ctrl, to zoom with the wheel'; root.appendChild(hint); el.appendChild(root);
+  var gLeg = group('cad-leg'), gLine = group('cad-lead'), gFlag = group('cad-flags'), gCube = group('cad-cube'), gSay = group('cad-say'), gOpen = group('cad-open'), gTip = group('cad-tip'); [gLeg, gLine, gCube, gSay, gTip].forEach(function (g) { g.setAttribute('aria-hidden', 'true'); });
+  var hint = doc.createElement('div'); hint.className = 'cad-hint'; hint.textContent = 'Click the picture first, or hold Ctrl, to zoom with the wheel'; root.appendChild(hint);
+  var speak = doc.createElement('div'); speak.className = 'wsv-say'; speak.setAttribute('role', 'status'); root.appendChild(speak); function tell(t) { word(speak, t); } el.appendChild(root);
   var pen = doc.createElement('canvas').getContext('2d'), wide = {}, car = null, sizer = null;
   function measure(t, size, weight) { var f = weight + ' ' + r1(size) + 'px ' + FONT, k = f + t; if (wide[k] === undefined) { if (Object.keys(wide).length > 1500) wide = {}; pen.font = f; var m = pen.measureText(t.replace(/\d/g, '0')); wide[k] = m && m.width > 0 ? m.width : t.length * size * 0.56; } return wide[k]; }
   // ── the view ──
@@ -1066,7 +1155,8 @@ function mount(el, o) {
     var q = VIEWS[name]; if (!q) return null; if (name === 'overview' && narrow()) q = VIEWS.start;
     var a = clear(), big = T.rows === 2 ? 1 : 0; if (q.of) { if (legendHere() && a.x1 - a.x0 > 700) a.x0 = Math.max(a.x0, ins.left + 182); a.y0 += T.items > 1 ? 26 + 20 * big : 50; a.y1 -= 16; a.x0 += 10; a.x1 -= 10; return fitTo(pointsOf(q.of), q.az, q.el, W, H, a); }
     // the whole spread: the room of its flags is in the two empty corners; only the tip of the flare needs a little air above
-    a.y0 += 4; a.y1 -= 2; if (name !== 'overview') { if (name !== 'iso') { a.x0 += 30; a.x1 -= 30; a.y0 += 60; a.y1 -= 50; } return fitTo(FIT, q.az, q.el, W, H, a); }
+    a.y0 += 4; a.y1 -= 2; if (name !== 'overview') { if (name !== 'iso') { a.x0 += name === 'back' && legendHere() ? 205 : 30;      /* from behind the flare is at the left, where the legend stands */ a.x1 -= 30; a.y0 += 60; a.y1 -= 50; } return fitTo(FIT, q.az, q.el, W, H, a); }
+    if (a.x1 - a.x0 > 700) { a.x0 += 12; a.x1 -= 12; }
     var g = startAngle(FIT, W, H, a); return fitTo(FIT, g.az, g.el, W, H, a);
   }
   function go(to, quick) { if (!to) return; if (calm || quick || !view) { cam = to; fly = null; } else { var d = ((to.az - cam.az + 540) % 360) - 180; fly = { a: cam, b: { az: cam.az + d, el: to.el, s: to.s, c: to.c }, t: 0 }; } camera(); }
@@ -1076,49 +1166,72 @@ function mount(el, o) {
   function whole() { return !moved && VIEWS[shown] && (!VIEWS[shown].of && !narrow()); }
   function turn(da, de) { fly = null; if (whole() || round) { round = true; moved = true; cam = fitTo(FIT, cam.az + da, clamp(cam.el + de, 0, 90), W, H, clear(), least()); camera(); return; } var a = clear(), mx = (a.x0 + a.x1) / 2, my = (a.y0 + a.y1) / 2, p = unproject(cam, W, H, mx, my), b = basis(cam.az, cam.el); if (cam.el > 8) p = add(p, b.z, -(p[1] - 1.5) / Math.max(0.15, b.z[1])); cam = { az: cam.az + da, el: clamp(cam.el + de, 0, 90), s: cam.s, c: p }; b = basis(cam.az, cam.el); cam.c = add(add(p, b.x, -(mx - W / 2) / cam.s), b.y, -(H / 2 - my) / cam.s); moved = true; camera(); }
   function shift(dx, dy) { fly = null; round = false; var b = basis(cam.az, cam.el); cam = { az: cam.az, el: cam.el, s: cam.s, c: add(add(cam.c, b.x, -dx / cam.s), b.y, dy / cam.s) }; moved = true; camera(); }
-  function refit() { if (!moved) go(target(shown), true); else if (set.select) bring(set.select); }
+  // the start view again while the user has not moved it; the selected item, or on a phone the one in alarm, comes into sight in it
+  function refit() { if (!moved) go(target(shown), true); if (set.select) bring(set.select); else if (T.items === 1 && !moved) bring(aimed = aim(view)); }
   // an item comes into sight beside an open card, with the smallest shift; a view the user has chosen keeps its angle and size
-  function bring(id) { var k = id.slice(0, 4) === 'seg:' ? null : id, pts, b = basis(cam.az, cam.el), a = clear(), x0 = 1e9, x1 = -1e9, y0 = 1e9, y1 = -1e9, dx = 0, dy = 0; if (k) { if (!lay(view).place[k]) return; pts = corners(k, view); } else { pts = []; routes(view).forEach(function (q) { if (q[0].split(' ').indexOf(id.slice(4)) >= 0) pts = pts.concat(q[1]); }); if (!pts.length) return; } pts.forEach(function (p) { var q = project(cam, W, H, p, b); x0 = Math.min(x0, q.x); x1 = Math.max(x1, q.x); y0 = Math.min(y0, q.y); y1 = Math.max(y1, q.y); }); if (x1 - x0 > a.x1 - a.x0) dx = (a.x0 + a.x1 - x0 - x1) / 2; else dx = x0 < a.x0 ? a.x0 - x0 : x1 > a.x1 ? a.x1 - x1 : 0; if (y1 - y0 > a.y1 - a.y0) dy = (a.y0 + a.y1 - y0 - y1) / 2; else dy = y0 < a.y0 ? a.y0 - y0 : y1 > a.y1 ? a.y1 - y1 : 0; if (dx || dy) go({ az: cam.az, el: cam.el, s: cam.s, c: add(add(cam.c, b.x, -dx / cam.s), b.y, dy / cam.s) }); }
+  function bring(id) { var pipe = id.slice(0, 4) === 'seg:' ? pipeOf(view, id) : '', k = pipe ? null : id, pts, b = basis(cam.az, cam.el), a = clear(), x0 = 1e9, x1 = -1e9, y0 = 1e9, y1 = -1e9, dx = 0, dy = 0; if ((T.items === 1 || (T.items === 6 && narrow())) && k && k === set.select && set.list && !(ins.card && ins.card.w)) a.y1 = a.y0 + (a.y1 - a.y0) * 0.42; if (k) { if (!lay(view).place[k]) return; pts = corners(k, view); } else { pts = []; routes(view).forEach(function (q) { if (q[0].split(' ').indexOf(pipe) >= 0) pts = pts.concat(q[1]); }); if (!pts.length) return; } pts.forEach(function (p) { var q = project(cam, W, H, p, b); x0 = Math.min(x0, q.x); x1 = Math.max(x1, q.x); y0 = Math.min(y0, q.y); y1 = Math.max(y1, q.y); }); if (x1 - x0 > a.x1 - a.x0) dx = (a.x0 + a.x1 - x0 - x1) / 2; else dx = x0 < a.x0 ? a.x0 - x0 : x1 > a.x1 ? a.x1 - x1 : 0; if (y1 - y0 > a.y1 - a.y0) dy = (a.y0 + a.y1 - y0 - y1) / 2; else dy = y0 < a.y0 ? a.y0 - y0 : y1 > a.y1 ? a.y1 - y1 : 0; if (dx || dy) go({ az: cam.az, el: cam.el, s: cam.s, c: add(add(cam.c, b.x, -dx / cam.s), b.y, dy / cam.s) }); }
   // ── a new spread: built in steps while the old picture stays ──
   var fine = false, cutNow = false;
   function make(v) {
     var cut = set.section, s = shapes(v, fine, cut), m = s.mesh, pts = [], no = null, H3 = { o: [], seen: {} }; building = true;
-    return DOOR.steps(s.steps.concat([function () { m.end(); }, function () { E1 = null; m.F = new Float32Array(m.E); }, function () { m.E = null; m.PF = new Float32Array(m.P); m.IF = new Uint32Array(m.I); }, function () { m.B = bounds(m); }, function () { no = m.D.map(function (d) { return m.parts[d].role === 'anchor'; }); }, function () { hull(m.PF, no, H3, 0, 60); }, function () { hull(m.PF, no, H3, 60, 120); }, function () { pts = hull(m.PF, no, H3, 120, 180); pts.push(20.4 + lay(v).D, 9.0, -4.5); },
-      function () { scene.fixed(m, v, doc, cut); }, function () { scene.shadow(); }, function () { first = m; mesh = { P: m.PF, I: m.IF, D: m.D, parts: m.parts }; E0 = m.F; B = m.B; P32 = m.PF; I32 = m.IF; FIT = pts; view = v; cutNow = cut; liveSig = ''; m.P = m.N = m.I = null; building = false; }]), { gone: function () { return over; } });
+    return DOOR.steps(s.steps.concat([function () { m.end(); }, function () { E1 = null; m.F = new Float32Array(m.E); }, function () { m.E = null; m.PF = new Float32Array(m.P); m.IF = new Uint32Array(m.I); }, function () { m.B = bounds(m); }, function () { arrows(v); }, function () { no = m.D.map(function (d) { return m.parts[d].role === 'anchor'; }); }, function () { hull(m.PF, no, H3, 0, 60); }, function () { hull(m.PF, no, H3, 60, 120); }, function () { pts = hull(m.PF, no, H3, 120, 180); pts.push(20.4 + lay(v).D, 9.0, -4.5); },
+      function () { scene.fixed(m, v, doc, cut); }, function () { scene.shadow(); }, function () { first = m; mesh = { P: m.PF, I: m.IF, D: m.D, parts: m.parts }; E0 = m.F; B = m.B; P32 = m.PF; I32 = m.IF; FIT = pts; view = v; cutNow = cut; liveSig = ''; m.P = m.N = m.I = null; building = false; }]), { gone: function () { return over || !!dead; } });
   }
   function moving(force) { var l = liveParts(view, cam.s * (ratio || 1), tops, cutNow), k = JSON.stringify(l); if (k === liveSig && !force) return false; liveSig = k; var m = live(l, first.parts.length, view); E1 = new Float32Array(m.E); scene.moving(m); first.live = m.parts; dView = true; dPaint = true; dirty = true; return true; }
   var was8 = null;                                                       // the table as it was last sent: a change nobody can see sends nothing and draws nothing
   function table(force) { paint(first.parts.concat(first.live || []), view, set, scene.data, TABLE); dPaint = false; var d = scene.data, i, same = was8 && !force; if (same) for (i = 0; i < d.length; i++) if (d[i] !== was8[i]) { same = false; break; } if (same) return; was8 = d.slice(); scene.table.needsUpdate = true; dirty = true; }
-  var flowSig = ''; function flowing() { var k = Object.keys(view.lines).filter(function (q) { return view.lines[q].st === 'flow'; }).join(); if (k === flowSig) return; flowSig = k; scene.flow(view); dirty = true; }
+  var flowSig = null; function flowing() { var k = Object.keys(view.lines).filter(function (q) { return view.lines[q].st === 'flow'; }).join(); if (k === flowSig) return; flowSig = k; scene.flow(view); dirty = true; }
   // close by, round things are divided more finely; the shapes are made again while the view rests
-  function again() { if (building) { waitCut = true; return; } waitCut = false; make(view).then(function () { if (over) return; was8 = null; flowSig = ''; flowing(); dPaint = dFlags = dView = true; dirty = true; seen = ''; }, function (e) { building = false; if (!over && o.onError) o.onError(e, true); }); }
+  function again() { if (building) { waitCut = true; return; } waitCut = false; make(view).then(function () { if (over) return; was8 = null; flowSig = null; flowing(); dPaint = dFlags = dView = true; dirty = true; seen = ''; }, function (e) { building = false; if (!over && !dead && o.onError) o.onError(e, true); }); }
   var waitCut = false;
   function closer() { if (set.section !== cutNow && !building) { again(); return; } var f = quality !== 'low' && cam.s > (fine ? 62 : 78); if (f === fine || building || fly) return; fine = f; again(); }
   // what the state says now → what has to be drawn
   function take(state, livedata) {
     var k = livedata ? 'l' + livedata.at : state ? [state.t, state.flowSeq, state.alarmVersion, state.running, state.rigup && state.rigup.v].join() : 'none'; if (k === seen && !livedata) return;
     var v = R.view(state, livedata ? { live: livedata } : undefined), d = R.diff(view, v); seen = k; if (!d.any) return;
-    if (d.key || d.sizes) { if (building) { waiting = [state, livedata]; return; } make(v).then(function () { if (over) return; was8 = null; flowSig = ''; flowing(); dPaint = dFlags = dPlace = true; dirty = true; tMove = -1e9; if (!moved) refit(); seen = ''; }, function (e) { building = false; if (!over && o.onError) o.onError(e, true); }); return; }
-    if (building) return; view = v;
+    // from the simulator to Modbus data or back: no number of the other source stays while the pipes are drawn anew
+    if (d.key || d.sizes) { if (v.src !== view.src && (d.key || building)) { list = []; pend = work = null; tText = -1e9; write(); } if (building) { waiting = [state, livedata]; return; } if (!d.key) { view = v; was8 = null; flowing(); moving(); dPaint = dFlags = true; } make(v).then(function () { if (over) return; was8 = null; flowSig = null; keep = {}; flowing(); dPaint = dFlags = dPlace = true; dirty = true; tMove = -1e9; if (!moved) refit(); seen = ''; }, function (e) { building = false; if (!over && !dead && o.onError) o.onError(e, true); }); return; }
+    // a new alarm shows its mark twice as wide for half a second, once
+    if (building) return; if (!calm && view.src === v.src) d.items.forEach(function (k) { if (v.items[k].status === 'alarm' && view.items[k].status !== 'alarm') { set.flash = set.flash || {}; set.flash[k] = 1; tFlash = nowMs(); } }); view = v; if (T.items === 1 && !moved && !set.select && aim(v) !== aimed) refit();
+    if (told && v.valves[told.id] && v.valves[told.id].st !== told.st) { told.st = v.valves[told.id].st; tell(R.say(v, 'v:' + told.id, o.fmt)); if (!/^(opening|closing|held)$/.test(told.st)) told = null; }
     if (d.lines.length || d.valves.length || d.items.length || d.ranges) { dPaint = true; if (d.lines.length) flowing(); }
     moving(); if (d.items.length || d.tags) dFlags = true; dText = true;
   }
   // ── flags ──
-  function reserved() { var a = [], c = ins.card; if (L) a.push(L.box); if (cubeAt()) { var q = cubeAt(); a.push({ x0: q.x - q.s * 1.05, y0: q.y - q.s * 1.05, x1: q.x + q.s * 1.05, y1: q.y + q.s * (q.axes ? 3 : 1.05) }); } if (c && c.w) a.push({ x0: c.x, y0: c.y, x1: c.x + c.w, y1: c.y + c.h }); if (says()) a.push({ x0: W - ins.right - 20 - measure(remark(view), 11, 600), y0: H - ins.bottom - 24, x1: W - ins.right, y1: H - ins.bottom }); return a; }
+  function reserved() { var a = [], c = ins.card, tx = strip(); if (tx) a.push({ x0: ins.left + 8, y0: H - ins.bottom - 32, x1: ins.left + 26 + measure(tx, 12.5, 600), y1: H - ins.bottom - 8 }); if (L) { L.box.soft = true; a.push(L.box); } if (cubeAt()) { var q = cubeAt(); a.push({ x0: q.x - q.s * 1.05, y0: q.y - q.s * 1.05, x1: q.x + q.s * 1.05, y1: q.y + q.s * (q.axes ? 3 : 1.05) }); } if (c && c.w) a.push({ x0: c.x, y0: c.y, x1: c.x + c.w, y1: c.y + c.h }); if (says()) a.push({ x0: W - ins.right - 20 - measure(remark(view), 11, 600), y0: H - ins.bottom - 24, x1: W - ins.right, y1: H - ins.bottom }); return a; }
+  // the stack of H-101 is a part of it that stands far above: flags of others keep off it
+  function stackBox(c, w, h) { if (!view || view.items.heater.draw !== 'in') return []; var p = project(c, w, h, [0.62, 3.1, 0.3]), q = project(c, w, h, [0.62, 5.88, 0.3]), r = 0.3 * c.s; return [{ x0: Math.min(p.x, q.x) - r, y0: Math.min(p.y, q.y) - 2, x1: Math.max(p.x, q.x) + r, y1: Math.max(p.y, q.y) }]; }
+  // the arrows beside flowing pipes: a flag may stand on one only when there is no better place
+  function arrowBoxes(c, w, h) { var k = clamp(c.s / 43, 0.78, 1.7) * 12, a = []; arrows(view).forEach(function (q) { if (!q[0].split(' ').some(function (l) { return view.lines[l] && view.lines[l].st === 'flow'; })) return; var p = arrowSpot(view, q, c, w, h); if (p) a.push({ x0: p.x - k, y0: p.y - k, x1: p.x + k, y1: p.y + k, s: 110 }); }); return a; }
   // what no flag may cover: the ESD button and the flame
-  function flameBox() { if (!view) return []; var pb = project(cam, W, H, [-12.87, 1.5, 1.5]), pc = project(cam, W, H, [-12.33, 0.8, 1.6]), pan = { x0: Math.min(pb.x, pc.x), y0: Math.min(pb.y, pc.y), x1: Math.max(pb.x, pc.x), y1: Math.max(pb.y, pc.y) }; if (view.flames.hpTip === 'none' || view.items.flare.draw !== 'in') return [pan]; var L1 = flameLength('hp', view.flames.hp), D = lay(view).D, a = project(cam, W, H, [19.5 + D, 7.8, -4.5]), b = project(cam, W, H, [19.5 + D + 0.5 * L1, 7.86 + 0.86 * L1, -4.5]); return [pan, { x0: Math.min(a.x, b.x) - 6, y0: b.y, x1: Math.max(a.x, b.x) + 4, y1: a.y }]; }
+  function flameBox(c0, w0, h0) { if (!view) return []; if (c0) { var was = [cam, W, H], got; cam = c0; W = w0; H = h0; got = flameBox(); cam = was[0]; W = was[1]; H = was[2]; return got; } var pb = project(cam, W, H, [-12.87, 1.5, 1.5]), pc = project(cam, W, H, [-12.33, 0.8, 1.6]), pan = { x0: Math.min(pb.x, pc.x), y0: Math.min(pb.y, pc.y), x1: Math.max(pb.x, pc.x), y1: Math.max(pb.y, pc.y) }; if (view.flames.hpTip === 'none' || view.items.flare.draw !== 'in') return [pan]; var L1 = flameLength('hp', view.flames.hp), D = lay(view).D, a = project(cam, W, H, [19.5 + D, 7.8, -4.5]), b = project(cam, W, H, [19.5 + D + 0.5 * L1, 7.86 + 0.86 * L1, -4.5]); return [pan, { x0: Math.min(a.x, b.x) - 6, y0: b.y, x1: Math.max(a.x, b.x) + 4, y1: a.y }]; }
   function says() { return T.items > 6 && T.rows === 2 || !!view && missing(view).length > 0; }
-  function cubeAt() { if (T.items === 1) return null; var a = room(0), s = T.rows === 2 ? clamp((a.y1 - a.y0) * 0.075, 48, 62) : 48; return { x: a.x1 - s * 1.15 - 6, y: a.y0 + s * 1.05 + 6, s: s, axes: T.rows === 2 && a.y1 - a.y0 > 540 && !(net && covered(net, a.x1 - s * 2.1, a.y0 + s * 2.2, a.x1, a.y0 + s * 4.1)) }; }
+  function cubeAt() { if (T.items === 1 || cubeOff) return null; var a = room(0), s = T.rows === 2 ? clamp((a.y1 - a.y0) * 0.075, 51, 62) : 54, c = ins.card; if (c && c.w && c.x < a.x1 && c.x + c.w > a.x1 - s * 2.3 && c.y < a.y0 + s * 2.2) return null;      /* under an open card */ return { x: a.x1 - s * 1.15 - 6, y: a.y0 + s * 1.05 + 6, s: s, axes: T.rows === 2 && a.y1 - a.y0 > 540 && !(net && covered(net, a.x1 - s * 2.1, a.y0 + s * 2.2, a.x1, a.y0 + s * 4.1)) }; }
   function legendHere() { return set.legend && T.items > 6 && (T.rows === 2 || W > 1100); }
-  function making(o2, T2, keep2) { return flags(view, T2, o2).map(function (f) { f.at0 = f.at; if (!o2.report && moor[f.id]) f.at = moor[f.id]; f.esd = o.host === 'sim' && !!o.onAction && !o2.report && f.id === 'esd' && view.valves.sdv101 && !!view.valves.sdv101.act; var kk = f.id + f.status; shape(f, T2, measure, keep2[kk] = keep2[kk] || {}); return f; }); }
-  function refresh() { var old = {}; list.forEach(function (f) { old[f.id] = f; }); var n = making(set, T, keep), grown = n.length !== list.length, k2 = null; n.forEach(function (f) { var q = old[f.id]; if (!q || q.sel !== f.sel || q.big !== f.big) { grown = true; if (!q) return; } ['px', 'py', 'x', 'y', 'ok', 'way', 'l', 'b'].forEach(function (k) { f[k] = q[k]; }); if (f.ok && (Math.abs(q.w - f.w) > 0.5 || q.h !== f.h)) f.new1 = true; });
-    n.forEach(function (f) { if (!f.new1) return; if (f.way === 'v' ? f.px > f.x + f.w - 6 : f.x < f.px) f.x += f.way === 'v' ? Math.ceil(f.px - f.x - f.w + 8) : old[f.id].w - f.w; if (f.way === 'v' && f.y < f.py) f.y += old[f.id].h - f.h; f.b = box(f, f.x, f.y); f.l = lead(f, f.x, f.y, f.way); k2 = k2 || reserved().concat(flameBox()); var a = room(4); if (f.b.x0 < a.x0 || f.b.y0 < a.y0 || f.b.x1 > a.x1 || f.b.y1 > a.y1 || k2.some(function (q) { return cut(f.b, q, 2); }) || n.some(function (q) { return q !== f && q.ok && (cut(f.b, q.b, 3) || cut(f.b, q.l, 2) || cut(f.l, q.b, 2)); })) grown = true; });
-    list = n; work = null; L = legendHere() ? legendSpot(view, set, net, room(0), T.rows === 2 ? clamp(H / 760, 0.95, 1.15) : 0.95, 28) : null; plate(); sentence1();  if (grown) dPlace = true; dFlags = false; dText = false; write(); }
-  function anchors(l, c, w, h) { var b = basis(c.az, c.el); l.forEach(function (f) { var p = project(c, w, h, f.at, b); if (f.ok) { var dx = p.x - f.px, dy = p.y - f.py; f.x += dx; f.y += dy; f.l = { x0: f.l.x0 + dx, x1: f.l.x1 + dx, y0: f.l.y0 + dy, y1: f.l.y1 + dy }; } f.px = p.x; f.py = p.y; }); }
-  var work = null;
+  // The flag of the selected item opens: below its figures the longer list and the buttons. While a card of the page stands beside the picture it stays as it is, because the card holds the same.
+  function making(o2, T2, keep2) {
+    var open = !o2.report && set.list && !(ins.card && ins.card.w), a = room(6), works = o.host === 'sim' && !!o.onAction && !o2.report;
+    return flags(view, T2, o2).map(function (f) {
+      f.at0 = f.at; if (!o2.report && moor[f.id]) f.at = moor[f.id]; f.esd = works && f.id === 'esd' ? (R.actions(view, 'esd')[0] || { label: '' }).label : '';
+      if (open && f.sel && (f.big || f.id === 'FT-201')) { var l = listOf(view, f.id === 'FT-201' ? 'lp' : f.id, { fmt: o2.fmt, fmtParts: o2.fmtParts, acts: works }, T2.words && f.big, T2.items > 9 && set.labels === 'all'); if (l.acts.length || l.rows.some(function (q) { return q[2] !== 'off'; })) { f.list = l; l.wide = a.x1 - a.x0 - 6; l.high = T2.items === 1 ? (a.y1 - a.y0) * 0.56 - (strip() ? 108 : 76) : Math.min(310, (a.y1 - a.y0) * 0.55); l.touch = kind === 'touch'; l.page = page; f.esd = ''; } }
+      if (T2.items === 1) f.most = a.x1 - a.x0 - 4;
+      var kk = f.id + f.status + (f.list ? '+' : ''); shape(f, T2, measure, keep2[kk] = keep2[kk] || {}); return f;
+    });
+  }
+  function refresh() { var old = {}; list.forEach(function (f) { old[f.id] = f; }); var n = making(set, T, keep), tx = !!strip(), grown = n.length !== list.length || tx !== foot, k2 = null; foot = tx; n.forEach(function (f) { var q = old[f.id]; if (!q || q.sel !== f.sel || q.big !== f.big) { grown = true; if (!q) return; } ['px', 'py', 'x', 'y', 'ok', 'way', 'l', 'b'].forEach(function (k) { f[k] = q[k]; }); if (f.ok && (Math.abs(q.w - f.w) > 0.5 || q.h !== f.h)) f.new1 = true; if (!f.list !== !q.list) grown = true; });
+    n.forEach(function (f) { if (!f.new1) return; if (f.way === 'v' ? f.px > f.x + f.w - 6 : f.x < f.px) f.x += f.way === 'v' ? Math.ceil(f.px - f.x - f.w + 8) : old[f.id].w - f.w; if (f.way === 'v' && f.y < f.py) f.y += old[f.id].h - f.h; f.b = box(f, f.x, f.y); f.l = lead(f, f.x, f.y, f.way); k2 = k2 || reserved().concat(flameBox()); var a = room(4); if (f.b.x0 < a.x0 || f.b.y0 < a.y0 || f.b.x1 > a.x1 || f.b.y1 > a.y1 || k2.some(function (q) { return cut(f.b, q, 2); }) || n.some(function (q) { return q !== f && q.ok && q.b && (cut(f.b, q.b, 3) || cut(f.b, q.l, 2) || cut(f.l, q.b, 2)); })) grown = true; });
+    if (grown && list.length && list.some(function (f) { return f.ok; })) { pend = n; work = null; dPlace = true; dFlags = dText = false; return; }
+    pend = null; list = n; work = null; L = legendHere() ? legendSpot(view, set, net, room(0), T.rows === 2 ? clamp(H / 760, 0.95, 1.15) : 0.95, 28, flameBox().slice(1)) : null; plate(); sentence1();  if (grown) dPlace = true; dFlags = false; dText = false; write(); }
+  function anchors(l, c, w, h) { var b = basis(c.az, c.el); l.forEach(function (f) { var p = project(c, w, h, f.at, b); if (f.ok && f.way === 'n') f.l = { x0: p.x, x1: p.x, y0: p.y, y1: p.y }; else if (f.ok) { var dx = p.x - f.px, dy = p.y - f.py; f.x += dx; f.y += dy; f.l = { x0: f.l.x0 + dx, x1: f.l.x1 + dx, y0: f.l.y0 + dy, y1: f.l.y1 + dy }; } f.px = p.x; f.py = p.y; }); }
+  function aside(busy) { if (!busy && !dPlace) rest = cam; if (pale !== (cam.az !== rest.az || cam.el !== rest.el)) { pale = !pale; put(svg, 'class', pale ? 'cad-ov cad-turn' : 'cad-ov'); } }
+  var pale = false, rest = cam;                            // while the view turns the flags would slide over each other: they are out of sight until they have their new places. A shift or a zoom keeps them
+  var work = null, pend = null;                             // pend: the flags to come, while their places are being looked for
   function boxes(l, c, w, h) { var b = basis(c.az, c.el); l.forEach(function (f) { f.on = null; if (!f.big && !lay(view).place[f.item]) return; var o = { x0: 1e9, y0: 1e9, x1: -1e9, y1: -1e9 }; corners(f.item, view).forEach(function (p) { var q = project(c, w, h, p, b); o.x0 = Math.min(o.x0, q.x); o.x1 = Math.max(o.x1, q.x); o.y0 = Math.min(o.y0, q.y); o.y1 = Math.max(o.y1, q.y); }); f.on = o; if (!f.big) f.on2 = 1; }); }
-  var plated2 = false; function sentence1(yes) { if (yes !== undefined) plated2 = !!yes; if (T.items === 1) { var sd = view && view.valves.sdv101, st = sd && !/^(open|unknown)$/.test(sd.st) ? R.COLOURS.states[sd.status === 'ok' ? 'event' : sd.status] : null, tx = st ? '◀ SDV-101 ' + lower(R.valveText(sd, o.fmt)) : ''; svgPaint(gSay, st ? [['r', ins.left + 8, H - ins.bottom - 32, measure(tx, 12.5, 600) + 18, 24, '#ffffff', st.light.line, 1.3], ['t', ins.left + 17, H - ins.bottom - 15.5, tx, 12.5, 600, st.light.line, 'start']] : []); return; } var x = W - ins.right - 12, y = H - ins.bottom - 9, w = measure(remark(view), 11, 600); svgPaint(gSay, says() ? [['r', x - w - 6, y - 14, w + 12, 19, plated2 ? 'rgba(255,255,255,0.88)' : '', '', 0], ['t', x, y, remark(view), 11, view && missing(view).length ? 600 : 400, view && missing(view).length ? INK : '#4b555d', 'end']] : []); }
-  var plated = false; function plate(yes) { if (yes !== undefined) plated = !!yes; svgPaint(gLeg, !L ? [] : [['r', L.box.x0 - 2, L.box.y0 - 2, L.box.x1 - L.box.x0 + 4, L.box.y1 - L.box.y0 + 4, plated ? 'rgba(255,255,255,0.9)' : '', plated ? RULE : '', 1]].concat(L.draw)); }
+  // a phone shows the tanks and V-101: a shut SDV-101, far to the left of them, has a line of its own at the foot
+  function esdSeen() { if (set.select) return set.select === 'esd'; if (aim(view) !== 'esd') return false; var a = room(0), p = project(cam, W, H, lay(view).place.esd[2]); return p.x > a.x0 && p.x < a.x1 && p.y > a.y0 && p.y < a.y1; }
+  function strip() { var sd = view && view.valves.sdv101; return T.items === 1 && !esdSeen() && sd && !/^(open|unknown)$/.test(sd.st) ? '◀ SDV-101 ' + lower(R.valveText(sd, o.fmt)) : ''; }
+  var plated2 = false; function sentence1(yes) { if (yes !== undefined) plated2 = !!yes; if (T.items === 1) { var tx = strip(), st = tx ? R.COLOURS.states[view.valves.sdv101.status === 'ok' ? 'event' : view.valves.sdv101.status] : null; svgPaint(gSay, st ? [['r', ins.left + 8, H - ins.bottom - 32, measure(tx, 12.5, 600) + 18, 24, '#ffffff', st.light.line, 1.3], ['t', ins.left + 17, H - ins.bottom - 15.5, tx, 12.5, 600, st.light.line, 'start']] : []); return; } var x = W - ins.right - 12, y = H - ins.bottom - 9, w = measure(remark(view), 11, 600); svgPaint(gSay, says() ? [['r', x - w - 6, y - 14, w + 12, 19, plated2 ? 'rgba(255,255,255,0.88)' : '', '', 0], ['t', x, y, remark(view), 11, view && missing(view).length ? 600 : 400, view && missing(view).length ? INK : '#4b555d', 'end']] : []); }
+  var plated = false; function plate(yes) { if (yes !== undefined) plated = !!yes; svgPaint(gLeg, !L || list.some(function (f) { return f.list && f.ok && f.b && cut(box(f, f.x, f.y), L.box, 2); }) ? [] : [['r', L.box.x0 - 2, L.box.y0 - 2, L.box.x1 - L.box.x0 + 4, L.box.y1 - L.box.y0 + 4, plated ? 'rgba(255,255,255,0.9)' : '', plated ? RULE : '', 1]].concat(L.draw)); }
   // where a leader may point: the usual place, or, when something else stands in front of it, a place of the item that can be seen. A small flag whose valve is hidden is left out
   // the place of a pipe's flag: the middle of the longest piece of the pipe that can be seen
   function seen1(line) {
@@ -1127,22 +1240,33 @@ function mount(el, o) {
     return best;
   }
   function sight(f) {
-    if (f.along) { var s0 = seen1(f.along); if (s0) { f.at = s0; moor[f.id] = s0; var p0 = project(cam, W, H, s0); f.px = p0.x; f.py = p0.y; } f.shy = !s0; return; }
-    var b = basis(cam.az, cam.el), a = dot(f.at, b.z), q = under(mesh, B, cam, W, H, f.px, f.py), i, k, best = null, bd = 1e9; f.shy = false; if (!q || q.d < a + 0.45 || q.part.eq === f.id) return; if (!f.big) { if (q.part.valve && view.valves[q.part.valve] && view.valves[q.part.valve].tag === f.tag) return; f.shy = f.status === 'ok'; if (f.shy || !lay(view).place[f.item]) return; }
-    for (i = 1; i < 8; i++) for (k = 1; k < 6; k++) { var x = f.on.x0 + (f.on.x1 - f.on.x0) * i / 8, y = f.on.y0 + (f.on.y1 - f.on.y0) * k / 6, d = Math.abs(x - (f.on.x0 + f.on.x1) / 2) + 1.5 * (y - f.on.y0); if (d >= bd || x < 0 || y < 0 || x > W || y > H) continue; q = under(mesh, B, cam, W, H, x, y); if (q && q.part.eq === f.item) { bd = d; best = [x, y]; } }
+    if (f.along) { var s0 = null, n0; for (n0 = 0; n0 < f.along.length && !s0; n0++) s0 = seen1(f.along[n0]); if (s0) { f.at = s0; moor[f.id] = s0; var p0 = project(cam, W, H, s0); f.px = p0.x; f.py = p0.y; } f.shy = !s0 && !f.sel && f.status !== 'alarm' && f.status !== 'warn'; return; }      // an alarm is told also where its pipe is hidden
+    var b = basis(cam.az, cam.el), a = dot(f.at, b.z), q = under(mesh, B, cam, W, H, f.px, f.py), i, k, best = null, bd = 1e9; f.shy = false; if (!q || q.d < a + 0.45 || q.part.eq === f.id) return; if (!f.big) { if (q.part.valve && view.valves[q.part.valve] && view.valves[q.part.valve].tag === f.tag) return; f.shy = f.status === 'ok' && !f.sel; if (f.shy || !lay(view).place[f.item]) return; }
+    // the middle of a valve is hidden: another place of the valve that can be seen, else the place of its vessel that is nearest to it
+    if (!f.big) for (i = 1; i < 5 && !best; i++) for (k = 0; k < 12 && !best; k++) { var x1 = f.px + 4 * i * Math.cos(k * Math.PI / 6), y1 = f.py + 4 * i * Math.sin(k * Math.PI / 6); q = under(mesh, B, cam, W, H, x1, y1); if (q && q.part.valve && view.valves[q.part.valve] && view.valves[q.part.valve].tag === f.tag) best = [x1, y1]; }
+    if (!best) for (i = 1; i < 8; i++) for (k = 1; k < 6; k++) { var x = f.on.x0 + (f.on.x1 - f.on.x0) * i / 8, y = f.on.y0 + (f.on.y1 - f.on.y0) * k / 6, d = f.big ? Math.abs(x - (f.on.x0 + f.on.x1) / 2) + 1.5 * (y - f.on.y0) : Math.abs(x - f.px) + Math.abs(y - f.py); if (d >= bd || x < 0 || y < 0 || x > W || y > H) continue; q = under(mesh, B, cam, W, H, x, y); if (q && q.part.eq === f.item) { bd = d; best = [x, y]; } }
     if (best) { var u = unproject(cam, W, H, best[0], best[1], b), z = under(mesh, B, cam, W, H, best[0], best[1]).d; f.at = add(u, b.z, z - dot(u, b.z)); moor[f.id] = f.at; f.px = best[0]; f.py = best[1]; }
+    else if (f.big && !f.sel && f.status === 'ok' && f.px > 0 && f.py > 0 && f.px < W && f.py < H) f.shy = true;       // wholly behind other items: a leader would point at one of them
   }
   var net = null;                                                        // what the drawing covers in the present view, null while it moves
   var moor = {};                                           // places found by sight(), good for this angle only
-  function settle(ms) { if (!work) { list.forEach(function (f) { f.at = f.at0 || f.at; f.at0 = f.at; }); moor = {}; anchors(list, cam, W, H); boxes(list, cam, W, H); list.forEach(sight); var a = room(6), map = net = cover(P32, I32, cam, W, H); if (L) L = legendSpot(view, set, map, room(0), T.rows === 2 ? clamp(H / 760, 0.95, 1.15) : 0.95, 28); if (cubeAt()) { drawCube(); } a.keep = reserved().concat(flameBox()); work = placing(list, a, map); plate(!!L && !!L.over); sentence1(says() && covered(map, W - ins.right - 18 - measure(remark(view), 11, 600), H - ins.bottom - 24, W - ins.right, H - ins.bottom - 4) > 0); if (ms) return; } if (work(ms || 1e9)) { work = null; dPlace = false; write(); } }
+  function settle(ms) { if (!work) work = finding(pend || list); if (work(ms || 1e9)) { work = null; dPlace = false; if (pend) { list = pend; pend = null; } write(); aside(false); } }
+  // the places of all flags, worked out in steps: work(ms) goes on for about that long and is true when done
+  function finding(list) {
+    var a = room(6), map = null, job = null, P = [function () { list.forEach(function (f) { f.at = f.at0 || f.at; f.at0 = f.at; }); moor = {}; anchors(list, cam, W, H); boxes(list, cam, W, H); }].concat(list.map(function (f) { return function () { sight(f); }; }), [function () { map = net = cover(P32, I32, cam, W, H); }, function () {
+      L = legendHere() ? legendSpot(view, set, map, room(0), T.rows === 2 ? clamp(H / 760, 0.95, 1.15) : 0.95, 28, flameBox().slice(1)) : null; cubeOff = false; var c = cubeAt(); cubeOff = !!c && T.rows === 1 && covered(map, c.x - c.s, c.y - c.s, c.x + c.s, c.y + c.s) > 4; drawCube();      // in a small box the cube goes where the drawing needs the room
+      a.keep = reserved().concat(flameBox()); a.mind = stackBox(cam, W, H).concat(arrowBoxes(cam, W, H)); plate(!!L && !!L.over); sentence1(says() && covered(map, W - ins.right - 18 - measure(remark(view), 11, 600), H - ins.bottom - 24, W - ins.right, H - ins.bottom - 4) > 0); job = placing(list, a, map); }]);
+    return function (m) { var t = nowMs(); while (P.length) { P.shift()(); if (nowMs() - t > m) return false; } return job(Math.max(1, m - nowMs() + t)); };
+  }
   // writes the flags into the page; elements stay with their item
   var els = {};
   function write() {
     var used = {}; list.forEach(function (f, i) {
       var g = els[f.id]; if (!g) { g = els[f.id] = doc.createElementNS(NS, 'g'); g._in = doc.createElementNS(NS, 'g'); g.appendChild(g._in); gFlag.appendChild(g); put(g, 'data-wsv', 'flag:' + f.id); put(g, 'role', 'button'); put(g, 'tabindex', -1); }
-      used[f.id] = 1; svgPaint(g._in, f.draw); put(g, 'transform', 'translate(' + r1((f.x || 0) + 0.5) + ' ' + r1((f.y || 0) + 0.5) + ')'); put(g, 'visibility', f.ok ? 'visible' : 'hidden'); put(g, 'aria-label', /^(seg|hyd):/.test(f.id) ? R.say(view, 'line:' + f.id.slice(4), o.fmt) : f.run ? f.tag + ', ' + R.say(view, 'line:' + f.run, o.fmt) : f.big ? R.say(view, f.id, o.fmt) : f.tag + ', ' + R.say(view, f.item, o.fmt)); put(g, 'class', o.onPick || o.host !== 'sim' ? 'cad-f cad-can' : 'cad-f');
+      used[f.id] = 1; svgPaint(g._in, f.draw); put(g, 'transform', 'translate(' + r1((f.x || 0) + 0.5) + ' ' + r1((f.y || 0) + 0.5) + ')'); put(g, 'visibility', f.ok ? 'visible' : 'hidden'); put(g, 'aria-pressed', f.sel ? 'true' : 'false'); put(g, 'aria-label', /^(seg|hyd):/.test(f.id) ? R.say(view, 'line:' + f.id.slice(4), o.fmt) : f.run ? f.tag + ', ' + R.say(view, 'line:' + f.run, o.fmt) : f.big ? R.say(view, f.id, o.fmt) : f.tag + ', ' + R.say(view, f.item, o.fmt)); put(g, 'class', o.onPick || o.host !== 'sim' ? 'cad-f cad-can' : 'cad-f');
     });
-    Object.keys(els).forEach(function (k) { if (!used[k]) { gFlag.removeChild(els[k]); delete els[k]; } }); roving(); svgPaint(gLine, leaders(list));
+    Object.keys(els).forEach(function (k) { if (!used[k]) { gFlag.removeChild(els[k]); delete els[k]; } }); roving(); svgPaint(gLine, leaders(list)); var u = list.filter(function (f) { return f.ok && f.more; })[0]; svgPaint(gOpen, u ? u.more : []); plate();
+    if (u) { put(gOpen, 'transform', 'translate(' + r1(u.x + 0.5) + ' ' + r1(u.y + 0.5) + ')'); put(gOpen, 'role', 'group'); put(gOpen, 'aria-label', 'Readings of ' + u.tag + (u.list.acts.length ? ', and what can be worked there' : '')); }
   }
   function roving() { var f = list.filter(function (q) { return q.ok; }), any = f.some(function (q) { return els[q.id]._tabindex === '0'; }); f.forEach(function (q, i) { if (!any && !i) put(els[q.id], 'tabindex', 0); }); list.forEach(function (q) { if (!q.ok && els[q.id]) put(els[q.id], 'tabindex', -1); }); }
   function drawCube() { var c = cubeAt(), on = c && net && covered(net, c.x - c.s, c.y - c.s, c.x + c.s, c.y + c.s) > 2; svgPaint(gCube, c ? [['r', c.x - c.s * 1.02, c.y - c.s * 1.02, c.s * 2.04, c.s * 2.04, on ? 'rgba(255,255,255,0.9)' : '', on ? RULE : '', 1]].concat(cube(cam.az, cam.el, c.x, c.y, c.s, c.axes)) : []); }
@@ -1150,32 +1274,49 @@ function mount(el, o) {
   function size(moving) { var want = quality === 'low' ? 1 : 1.5; if (moving) want = Math.min(want, quality === 'low' ? 0.8 : 1); if (want === ratio && scene._w === W && scene._h === H) return; ratio = want; scene._w = W; scene._h = H; scene.r.setPixelRatio(want); scene.r.setSize(W, H, false); stats.dpr = want; dirty = true; }
   function render() { if (dView) { scene.look(cam, W, H); stats.outlines = scene.outline(E1 ? [E0, E1] : [E0], basis(cam.az, cam.el).z, cam.s); dView = false; } scene.draw(); stats.drawCalls = scene.r.info.render.calls; stats.triangles = scene.r.info.render.triangles; dirty = false; }
   function frame(state, seconds, livedata) {
-    if (over || paused || !scene || !view || W < 2 || H < 2) return;
+    if (over || paused || dead || !scene || !view || W < 2 || H < 2) return;
     var t = nowMs(), took = false;                                       // reading the state and writing the flags fall on two different calls
     try {
-      if (t - tView >= 100) { tView = t; took = true; take(o.getLive && livedata === undefined ? state : state, livedata || null); if (waiting && !building) { var q = waiting; waiting = null; seen = ''; take(q[0], q[1]); } }
+      if (t - tView >= 120) { tView = t; took = true; take(state, livedata || null); if (waiting && !building) { var q = waiting; waiting = null; seen = ''; take(q[0], q[1]); } }
       if (fly) { fly.t = Math.min(1, fly.t + Math.min(0.1, seconds > 0 ? seconds : 0.016) / 0.35); var k = fly.t * fly.t * (3 - 2 * fly.t), a = fly.a, b = fly.b, z = Math.exp(Math.log(a.s) + (Math.log(b.s) - Math.log(a.s)) * k); cam = { az: a.az + (b.az - a.az) * k, el: a.el + (b.el - a.el) * k, s: z, c: add(a.c, sub(b.c, a.c), k) }; if (fly.t === 1) { cam = b; fly = null; } camera(); }
-      var busy = fly || press && press.drag || t - tMove < 140; if (hintT && t - hintT > 1500) { hintT = 0; hint.classList.remove('on'); }
-      if (!took && (dFlags || (dText && !work && t - tText > 250))) { tText = t; refresh(); }
+      var busy = !!(fly || press && press.drag || t - tMove < 140); aside(busy); if (busy) busyMs += Math.min(500, t - tLast); tLast = t; if (hintT && t - hintT > 1500) { hintT = 0; hint.classList.remove('on'); }
+      if (!took && (dFlags || (dText && !work && t - tText > 340))) { tText = t; refresh(); }
       if (dView) { moving(); if (list.length) { anchors(list, cam, W, H); if (busy) write(); } drawCube(); }
-      if (busy) work = null; else if (dPlace) settle(Math.max(2, 5 - (nowMs() - t))); else closer();
-      if (busy) noTip(); else if (set.hover && t - hovAt > 350) tip();
+      if (busy) work = null; else if (dPlace) settle(Math.max(2, (pend && pend.some(function (f) { return f.list; }) ? 12 : 5) - (nowMs() - t))); else closer();
+      if (hovP && t - hovT >= 60) hover(hovP[0], hovP[1]);
+      if (busy) noTip(); else if (set.hover && t - hovAt > (set.hover.slice(0, 2) === 'v:' ? 60 : 350)) tip();
+      if (set.flash && t - tFlash > 500) { set.flash = null; dPaint = true; }
       if (dPaint) table();
       size(!!busy);
       if (dirty) { render(); frames++; if (busy && seconds > 0.05) slow++; else if (busy) slow = Math.max(0, slow - 1); if (wanted === 'auto' && slow > 25 && quality !== 'low') { quality = 'low'; stats.quality = 'low'; stats.lowPerf = true; } }
       spent += nowMs() - t; bad = 0;
-      if (t - tStats > 1000) { if (frames) { stats.cpuMs = spent / frames; if (frames > 20) stats.fps = Math.round(frames * 1000 / (t - tStats)); else delete stats.fps; if (o.onStats) o.onStats(stats); } tStats = t; frames = 0; spent = 0; }
+      if (t - tStats > 1000) { if (frames) { stats.cpuMs = spent / frames; if (busyMs > 0.8 * (t - tStats)) stats.fps = Math.round(frames * 1000 / (t - tStats)); else delete stats.fps; if (o.onStats) o.onStats(stats); } tStats = t; frames = 0; spent = 0; busyMs = 0; }      // pictures a second only while the view moves all the time: at rest few are drawn on purpose
     } catch (e) { if (++bad >= 3) { bad = 0; if (o.onError) o.onError(e, true); } else if (bad === 1) { try { console.warn('[cad] ' + (e && e.stack || e)); } catch (x) {} } }
   }
   // ── picking and working ──
-  function what(x, y) {
-    if (!view || !mesh) return null; var m = hit(mesh, B, cam, W, H, x, y), k; if (!m || !(m.valve && R.TABLE.valves[m.valve] && R.TABLE.valves[m.valve].act)) for (k = 0; k < 8 && o.onAction; k++) { var q = hit(mesh, B, cam, W, H, x + 5 * Math.cos(k * PI / 4), y + 5 * Math.sin(k * PI / 4)); if (q && (q.role === 'button' || (q.valve && view.valves[q.valve] && view.valves[q.valve].act && !(m && m.eq && m.eq !== q.eq)))) { m = q; break; } }
-    if (m) { if (m.role === 'button') return { item: 'esd', act: view.valves.sdv101 && view.valves.sdv101.act }; if (m.valve === 'sdv101') return { item: 'esd' }; if (m.valve && view.valves[m.valve]) return { item: view.valves[m.valve].item, act: view.valves[m.valve].act, valve: m.valve }; if (m.eq) return { item: m.eq }; if (m.line && m.role !== 'support') return { line: m.line.split(' ')[0], item: null }; }
-    var best = null, d = 1e9; Object.keys(lay(view).place).forEach(function (id) { if (!view.items[id] || view.items[id].draw === 'absent') return; var a = { x0: 1e9, x1: -1e9, y0: 1e9, y1: -1e9 }; corners(id, view).forEach(function (p) { var q = project(cam, W, H, p); a.x0 = Math.min(a.x0, q.x); a.x1 = Math.max(a.x1, q.x); a.y0 = Math.min(a.y0, q.y); a.y1 = Math.max(a.y1, q.y); }); var mx = (a.x0 + a.x1) / 2, my = (a.y0 + a.y1) / 2, e = Math.max(Math.abs(x - mx) / Math.max(10, (a.x1 - a.x0) * 0.3), Math.abs(y - my) / Math.max(10, (a.y1 - a.y0) * 0.3)); if (e < 1 && e < d) { d = e; best = id; } }); return best ? { item: best } : null;
+  // What stands under a point: the ESD button and the valves first, then the item, then the pipe. A finger covers 44 px: it takes the nearest valve within 22 px, but the
+  // middle of an item is always the item, and the small red button on the panel is not worked by a finger (the card and the flag have a large one)
+  function what(x, y, touch) {
+    if (!view || !mesh) return null; var m = hit(mesh, B, cam, W, H, x, y), k, r, q, near = m && m.eq && touch && middleOf(m.eq, x, y), can = function (p) { return p.valve && view.valves[p.valve] && view.valves[p.valve].act; }, line = m && m.line && !m.eq && !m.valve && m.role !== 'support' ? m : null;
+    if (o.onAction && !near && !(m && (can(m) || m.role === 'button'))) { if (touch) { r = 22; lay(view).valves.forEach(function (v) { if (!can({ valve: v[0] })) return; var p = project(cam, W, H, v[3]), d = Math.sqrt((p.x - x) * (p.x - x) + (p.y - y) * (p.y - y)); if (d < r && (q = hit(mesh, B, cam, W, H, p.x, p.y)) && q.valve === v[0]) { r = d; m = q; } }); }
+      else for (k = 0; k < 8; k++) { q = hit(mesh, B, cam, W, H, x + 5 * Math.cos(k * PI / 4), y + 5 * Math.sin(k * PI / 4)); if (q && (q.role === 'button' || (can(q) && !(m && m.eq && m.eq !== q.eq)))) { m = q; break; } } }
+    if (m) { if (m.role === 'button') return touch ? { item: 'esd' } : { item: 'esd', act: view.valves.sdv101 && view.valves.sdv101.act, works: 'sdv101' }; if (m.valve === 'sdv101') return { item: 'esd' }; if (m.valve && view.valves[m.valve]) return { item: view.valves[m.valve].item, act: view.valves[m.valve].act, valve: m.valve, works: m.valve }; if (m.eq) return { item: m.eq }; }
+    function pipe1(p) { var n = p.line.split(' ').filter(function (l) { return view.lines[l]; }); return { line: n.filter(function (l) { return view.lines[l].run === l; })[0] || n[0] || '', item: null }; }
+    if (line) return pipe1(line);
+    var best = null, d = 1e9; Object.keys(lay(view).place).forEach(function (id) { if (!view.items[id] || view.items[id].draw === 'absent') return; var a = { x0: 1e9, x1: -1e9, y0: 1e9, y1: -1e9 }; corners(id, view).forEach(function (p) { var q = project(cam, W, H, p); a.x0 = Math.min(a.x0, q.x); a.x1 = Math.max(a.x1, q.x); a.y0 = Math.min(a.y0, q.y); a.y1 = Math.max(a.y1, q.y); }); var mx = (a.x0 + a.x1) / 2, my = (a.y0 + a.y1) / 2, e = Math.max(Math.abs(x - mx) / Math.max(touch ? 22 : 10, (a.x1 - a.x0) * 0.3), Math.abs(y - my) / Math.max(touch ? 22 : 10, (a.y1 - a.y0) * 0.3)); if (e < 1 && e < d) { d = e; best = id; } }); if (best || m) return best ? { item: best } : null;
+    for (r = touch ? 8 : 4; r < (touch ? 17 : 5) && !line; r += 8) for (k = 0; k < 8 && !line; k++) { q = hit(mesh, B, cam, W, H, x + r * Math.cos(k * PI / 4), y + r * Math.sin(k * PI / 4)); if (q && q.line && !q.eq && !q.valve && q.role !== 'support') line = q; }
+    return line ? pipe1(line) : null;
   }
+  function middleOf(id, x, y) { var f = { item: id, big: true }; if (!lay(view).place[id]) return false; boxes([f], cam, W, H); var b = f.on; return Math.abs(x - (b.x0 + b.x1) / 2) <= (b.x1 - b.x0) / 6 && Math.abs(y - (b.y0 + b.y1) / 2) <= (b.y1 - b.y0) / 6; }
   function act(a, via) { if (!a || !o.onAction) return false; var c = {}, k; for (k in a) c[k] = a[k]; c.via = via; o.onAction(c); return true; }
-  function pick(id, detail) { if (o.onPick) o.onPick(id, detail); else { set.select = id; dPaint = dFlags = true; } }
-  function click(x, y, type) { var t = nowMs(), dbl = t - lastClick.t < 300 && Math.abs(x - lastClick.x) + Math.abs(y - lastClick.y) < 14, w = what(x, y); lastClick = { t: dbl ? 0 : t, x: x, y: y }; if (w && w.act && act(w.act, type === 'touch' ? 'touch' : 'mouse')) return; if (w && w.line && !w.item) w = null; if (dbl) { if (w) H0.focus(w.item); else H0.view('overview'); return; } pick(w ? w.item : null, w && w.valve && view.valves[w.valve].tag ? { tag: view.valves[w.valve].tag } : undefined); }
+  function pick(id, detail) { if (o.onPick) o.onPick(id, detail); else H0.select(id === set.select ? null : id); }
+  // a pipe: the card of the page closes as on the empty ground, and the picture marks the pipe and says how fast it flows. Once more takes the mark away
+  function pipe(l, say) { var id = 'seg:' + l, off = set.select === id; if (o.onPick) o.onPick(null, { line: l }); set.select = off ? null : id; dPaint = dFlags = dPlace = true; if (!off && say) { bring(id); tell(R.say(view, 'line:' + l, o.fmt) + R.rows(view, id).filter(function (q) { return q.kind === 'read'; }).map(function (q) { return ', ' + q.label.toLowerCase() + ' ' + R.rowText(q, o.fmt); }).join('')); } }
+  function work1(k, via) { if (k === 'more') { page++; dFlags = true; return; } R.actions(view, view.valves[k] ? view.valves[k].item : '').forEach(function (q) { if (q.valve !== k) return; if (via === 'key') told = { id: k, st: view.valves[k].st }; act(q.act, via); }); }
+  function click(x, y, type) { noTip(); hovAt = Infinity; var t = nowMs(), dbl = t - lastClick.t < 300 && Math.abs(x - lastClick.x) + Math.abs(y - lastClick.y) < 14, touch = type === 'touch', w = what(x, y, touch), f = touch && !(w && (w.act || w.item) && hit(mesh, B, cam, W, H, x, y)) ? finger(x, y) : null; lastClick = { t: dbl ? -1e9 : t, x: x, y: y }; if (dbl) { if (w) H0.focus(w.item || 'seg:' + w.line); else H0.view('overview'); return; }
+    if (f) { flagClick(f, null, 'touch'); return; } if (w && w.act && act(w.act, touch ? 'touch' : 'mouse')) return; if (w && w.line) { pipe(w.line); return; } pick(w ? w.item : null, w && w.valve && view.valves[w.valve].tag ? { tag: view.valves[w.valve].tag } : undefined); }
+  // a finger beside a flag means the flag: each one is a target of at least 44 px
+  function finger(x, y) { var best = null, d0 = 1e9; list.forEach(function (f) { if (!f.ok) return; var h = f.tall || f.h, dx = Math.max(f.x - x, 0, x - f.x - f.w), dy = Math.max(f.y - y, 0, y - f.y - h), d = dx + dy; if (dx <= Math.max(0, 22 - f.w / 2) && dy <= Math.max(0, 22 - h / 2) && d < d0) { d0 = d; best = f; } }); return best; }
   function rel(e) { var r = root.getBoundingClientRect(); return { x: e.clientX - r.left, y: e.clientY - r.top }; }
   function down(e) { if (over || (e.target !== cv)) return; if (e.pointerType === 'mouse' && e.button > 2) return; var p = rel(e); ptr[e.pointerId] = p; try { cv.setPointerCapture(e.pointerId); } catch (x) {} engaged = nowMs(); var n = Object.keys(ptr).length; press = { x: p.x, y: p.y, x0: p.x, y0: p.y, drag: n > 1, two: n > 1 ? gap() : 0, mid: n > 1 ? middle() : null, pan: e.button === 1 || e.button === 2 || e.shiftKey, touch: e.pointerType === 'touch' }; }
   function gap() { var k = Object.keys(ptr), a = ptr[k[0]], b = ptr[k[1]]; return Math.max(20, Math.sqrt(Math.pow(a.x - b.x, 2) + Math.pow(a.y - b.y, 2))); } function middle() { var k = Object.keys(ptr), a = ptr[k[0]], b = ptr[k[1]]; return { x: (a.x + b.x) / 2, y: (a.y + b.y) / 2 }; }
@@ -1186,13 +1327,20 @@ function mount(el, o) {
   }
   function up(e) { if (!ptr[e.pointerId]) return; var p = rel(e), was = press; delete ptr[e.pointerId]; var n = Object.keys(ptr).length; if (n) { var k = ptr[Object.keys(ptr)[0]]; press = { x: k.x, y: k.y, x0: k.x, y0: k.y, drag: true, touch: true }; return; } press = null; tMove = nowMs(); if (e.type === 'pointerup' && was && !was.drag && !was.pan) click(p.x, p.y, e.pointerType); }
   function letGo() { ptr = {}; press = null; }
-  var hovT = 0, hovAt = 0; function hover(p, at) { var t = nowMs(); if (t - hovT < 60) return; hovT = t; var id = null, can = false; if (at === cv) { var w = what(p.x, p.y); id = w ? w.item : null; can = !!(w && (w.item && (o.onPick || o.host !== 'sim') || (w.act && o.onAction))); } else { var f = flagAt(at); if (f) id = f.item; } cv.style.cursor = can ? 'pointer' : 'grab'; if (id !== set.hover) { set.hover = id; hovAt = t; noTip(); dPaint = true; } }
-  function out() { if (set.hover) { set.hover = null; noTip(); dPaint = true; } }
+  var hovT = 0, hovAt = 0, hovP = null; function hover(p, at) { var t = nowMs(); if (t - hovT < 60) { hovP = [p, at]; return; } hovP = null; hovT = t; var id = null, can = false; if (at === cv) { var w = what(p.x, p.y); id = w ? w.act && o.onAction ? 'v:' + w.works : w.item || 'seg:' + w.line : null; can = !!(w && (w.line || o.onPick || o.host !== 'sim' || (w.act && o.onAction))); } else { var f = flagAt(at); if (f) id = f.item; } cv.style.cursor = can ? 'pointer' : 'grab'; if (id !== set.hover) { set.hover = id; hovAt = t; noTip(); dPaint = true; } }
+  function out() { hovP = null; if (set.hover) { set.hover = null; noTip(); dPaint = true; } }
   // what an item reads in full, beside its flag, once the pointer has rested on it
   var tipOf = null, tipSig = ''; function noTip() { if (tipOf) { tipOf = null; tipSig = ''; svgPaint(gTip, []); } }
+  // a valve that a click would work: which one, how it stands and what the click does
+  function valveTip(k) {
+    var v = view.valves[k], a = v && v.act && R.actions(view, v.item).filter(function (q) { return q.valve === k || (v.act.leg && q.act.leg === v.act.leg); })[0]; if (!a) { noTip(); return; }
+    var does = /^Shut /.test(a.label) ? 'Click shuts it' : /^Open /.test(a.label) ? 'Click opens it' : /ESD/.test(a.label) ? 'Click: ' + a.label : 'Click: ' + a.label.charAt(0).toLowerCase() + a.label.slice(1), head = (v.tag || capital(R.TABLE.valves[k].name)) + ', ' + lower(R.valveText(v, o.fmt)), at = k === 'sdv101' ? [-12.6, 1.02, 1.66] : lay(view).valves.filter(function (q) { return q[0] === k; })[0][3], p = project(cam, W, H, at), a1 = room(6);
+    var w1 = measure(head, 12, 600), w = Math.ceil(w1 + measure(does, 12, 400)) + 30, h = 24, x = clamp(p.x - w / 2, a1.x0, Math.max(a1.x0, a1.x1 - w)), gap1 = Math.max(16, cam.s * 0.42), y = p.y - gap1 - h; if (y < a1.y0) y = Math.min(a1.y1 - h, p.y + gap1); var sig = head + does + Math.round(x) + ',' + Math.round(y); if (sig === tipSig) return; tipSig = sig; tipOf = 'v:' + k;
+    svgPaint(gTip, [['r', x, y, w, h, '#ffffff', R.COLOURS.selected.light, 1.5], ['t', x + 10, y + 16.3, head, 12, 600, INK, 'start'], ['t', x + w - 10, y + 16.3, does, 12, 400, SOFT, 'end']]);
+  }
   function tip() {
-    var id = set.hover, f = list.filter(function (q) { return q.id === id && q.ok; })[0]; if (!id || !view.items[id] || !f || view.items[id].draw !== 'in' || T.items < 9) { noTip(); return; }
-    var on = R.TABLE.items[id].main, L1 = R.rows(view, id).filter(function (q) { return on.indexOf(q.ref) < 0; }).map(function (q) { return [q.label, R.rowText(q, o.fmt)]; }).filter(function (q) { return q[1] && q[1] !== '—'; }), room1 = room(6), most = clamp(Math.floor((room1.y1 - room1.y0 - 16) / 15.5), 4, 13), n = L1.length; if (n > most) L1 = L1.slice(0, most - 1).concat([[(n - most + 1) + ' more ' + (o.onPick ? 'with a click' : 'readings'), '']]); if (!n) { noTip(); return; } var k = id + JSON.stringify(L1) + Math.round(f.x) + ',' + Math.round(f.y); if (k === tipSig) return; tipSig = k; tipOf = id;
+    if (set.hover && set.hover.slice(0, 2) === 'v:') { valveTip(set.hover.slice(2)); return; } var id = set.hover, f = list.filter(function (q) { return q.id === id && q.ok; })[0]; if (!id || !view.items[id] || !f || view.items[id].draw !== 'in' || T.items < 9 || f.list) { noTip(); return; }
+    var L1 = listOf(view, id, o, T.words, set.labels === 'all').rows, room1 = room(6), most = clamp(Math.floor((room1.y1 - room1.y0 - 16) / 15.5), 4, 13), n = L1.length; if (n > most) L1 = L1.slice(0, most - 1).concat([[(n - most + 1) + ' more ' + (o.onPick ? 'with a click' : 'readings'), '']]); if (!n) { noTip(); return; } var k = id + JSON.stringify(L1) + Math.round(f.x) + ',' + Math.round(f.y); if (k === tipSig) return; tipSig = k; tipOf = id;
     var a = 0, b = 0; L1.forEach(function (q) { a = Math.max(a, measure(q[0], 11.5, 400)); b = Math.max(b, measure(q[1], 11.5, 600)); }); var w = Math.ceil(a + b + 36), h = L1.length * 15.5 + 12, x = 0, y = 0, cheap = Infinity; boxes([f], cam, W, H); var trip = list.filter(function (q) { return q.esd && q.ok && q !== f; })[0];
     // beside the flag, on the side where it hides least of the item itself, of the button of the trip and nothing of its own flag
     [[f.x + f.w + 8, f.y], [f.x - w - 8, f.y], [f.x, f.y - h - 5], [f.x + f.w - w, f.y - h - 5], [f.x, f.y + f.h + 8], [f.x + f.w - w, f.y + f.h + 8]].forEach(function (q, i) {
@@ -1201,34 +1349,45 @@ function mount(el, o) {
     });
     var D = [['r', x, y, w, h, '#ffffff', R.COLOURS.selected.light, 1.2]]; L1.forEach(function (q, i) { var yy = y + 6 + 15.5 * (i + 0.5) + 4; D.push(['t', x + 10, yy, q[0], 11.5, 400, SOFT, 'start'], ['t', x + w - 10, yy, q[1], 11.5, 600, INK, 'end']); }); svgPaint(gTip, D);
   }
+  function toFlag(f) { if (f && els[f.id] && els[f.id].focus) els[f.id].focus(); }
   function tagOf(n) { while (n && n !== root) { var v = n.getAttribute && n.getAttribute('data-wsv'); if (v) return v; n = n.parentNode; } return ''; }
   function flagAt(n) { while (n && n !== root) { var v = n.getAttribute && n.getAttribute('data-wsv'); if (v && v.slice(0, 5) === 'flag:') return list.filter(function (f) { return f.id === v.slice(5); })[0]; n = n.parentNode; } return null; }
-  function flagClick(f, e, via) { if (tagOf(e.target) === 'esd' && f.esd && act(view.valves.sdv101.act, via)) return; if (/^(seg|hyd):/.test(f.id)) { H0.select('seg:' + f.id.slice(4)); return; } if (f.run) { pick(f.item); return; } pick(f.item, f.big ? undefined : { tag: f.tag }); }
-  function tap(e) { var v = tagOf(e.target), f = flagAt(e.target); if (f) { flagClick(f, e, e.pointerType === 'touch' ? 'touch' : 'mouse'); return; } if (VIEWS[v]) { e.preventDefault(); H0.view(v === 'front' || v === 'left' || v === 'plan' || v === 'right' || v === 'back' ? (shown === v && !moved ? 'iso' : v) : v); } }
-  function wheel(e) { if (over || !view) return; if (!(nowMs() - engaged < 4000 || max || e.ctrlKey)) { hint.classList.add('on'); hintT = nowMs(); return; } e.preventDefault(); engaged = nowMs(); var d = e.deltaY * (e.deltaMode === 1 ? 16 : e.deltaMode === 2 ? H : 1) * (e.ctrlKey ? 3 : 1), p = rel(e); zoom(Math.exp(-clamp(d, -400, 400) * 0.0012), p.x, p.y); }
+  function flagClick(f, e, via) { if (f.esd && e && tagOf(e.target) === 'esd') { work1('sdv101', via); return; } if (/^(seg|hyd):/.test(f.id)) { pipe(f.id.slice(4)); return; } if (f.run) { pick(f.item); return; } pick(f.item, f.big ? undefined : { tag: f.tag }); }
+  // a second click within 300 ms: go to the item, and do nothing twice
+  function tap(e) {
+    noTip(); hovAt = Infinity; var v = tagOf(e.target), f = flagAt(e.target), via = (e.pointerType || kind) === 'touch' ? 'touch' : 'mouse', t = nowMs(), dbl = t - lastClick.t < 300 && lastClick.v === v; lastClick = { t: dbl ? -1e9 : t, x: -99, y: -99, v: v };
+    if (v.slice(0, 4) === 'act:') { if (!dbl) work1(v.slice(4), via); return; } if (f) { if (dbl) H0.focus(/^(seg|hyd):/.test(f.id) ? 'seg:' + f.id.slice(4) : f.item); else flagClick(f, e, via); return; } if (VIEWS[v]) { e.preventDefault(); H0.view(v === 'front' || v === 'left' || v === 'plan' || v === 'right' || v === 'back' ? (shown === v && !moved ? 'iso' : v) : v); }
+  }
+  // the hint stands where it covers no flag: at the foot, else at the head of the free room
+  function hintAt() { var a = room(12), w = Math.min(a.x1 - a.x0, 350), x = (a.x0 + a.x1 - w) / 2, at = null; [a.y1 - 26, a.y0, a.y1 - 60, a.y1 - 94, a.y0 + 34].forEach(function (y) { [x, a.x1 - w, a.x0, (x + a.x1 - w) / 2, (x + a.x0) / 2].forEach(function (u) { var q = { x0: u, y0: y, x1: u + w, y1: y + 26 }; if (!at && !reserved().some(function (b) { return cut(q, b, 0); }) && !list.some(function (f) { return f.ok && cut(q, box(f, f.x, f.y), 2); })) at = [u, y]; }); }); at = at || [x, a.y1 - 26]; hint.style.top = at[1] + 'px'; hint.style.left = at[0] + w / 2 + 'px'; hint.classList.add('on'); hintT = nowMs(); }
+  function wheel(e) { if (over || !view) return; if (!(nowMs() - engaged < 4000 || max || e.ctrlKey)) { hintAt(); return; } e.preventDefault(); engaged = nowMs(); var d = e.deltaY * (e.deltaMode === 1 ? 16 : e.deltaMode === 2 ? H : 1) * (e.ctrlKey ? 3 : 1), p = rel(e); zoom(Math.exp(-clamp(d, -400, 400) * 0.0012), p.x, p.y); }
   function key(e) {
     var k = e.key, on = true, f = flagAt(e.target), ok, i; if (e.altKey || e.metaKey || (e.ctrlKey && k !== '+' && k !== '-')) return;
-    if (f && /^Arrow|^Home$|^End$/.test(k)) { ok = list.filter(function (q) { return q.ok; }).sort(function (a, b) { return a.x - b.x; }); i = ok.indexOf(f); i = k === 'Home' ? 0 : k === 'End' ? ok.length - 1 : (i + (k === 'ArrowLeft' || k === 'ArrowUp' ? ok.length - 1 : 1)) % ok.length; ok.forEach(function (q) { put(els[q.id], 'tabindex', q === ok[i] ? 0 : -1); }); els[ok[i].id].focus(); }
+    var tg = tagOf(e.target), bs, open; if (tg.slice(0, 4) === 'act:') {      // a button of the opened flag
+      bs = gOpen._n.filter(function (n) { return n._k === 'b'; }); i = bs.indexOf(e.target); if (k === 'Enter' || k === ' ') work1(tg.slice(4), 'key'); else if (/^Arrow/.test(k) && bs.length) bs[(i + (k === 'ArrowLeft' || k === 'ArrowUp' ? bs.length - 1 : 1)) % bs.length].focus(); else if (k === 'Escape') { open = list.filter(function (q) { return q.list; })[0]; toFlag(open); if (!o.onPick) H0.select(null); else on = false; } else on = false; }
+    else if (k === 'Escape' && set.select && (!o.onPick || set.select.slice(0, 4) === 'seg:')) H0.select(null);
+    else if (f && /^Arrow|^Home$|^End$/.test(k)) { ok = list.filter(function (q) { return q.ok; }).sort(function (a, b) { return a.x - b.x; }); i = ok.indexOf(f); i = k === 'Home' ? 0 : k === 'End' ? ok.length - 1 : (i + (k === 'ArrowLeft' || k === 'ArrowUp' ? ok.length - 1 : 1)) % ok.length; ok.forEach(function (q) { put(els[q.id], 'tabindex', q === ok[i] ? 0 : -1); }); els[ok[i].id].focus(); }
     else if (f && (k === 'Enter' || k === ' ')) flagClick(f, e, 'key');
     else if (e.shiftKey && /^Arrow/.test(k)) shift(k === 'ArrowLeft' ? 60 : k === 'ArrowRight' ? -60 : 0, k === 'ArrowUp' ? 60 : k === 'ArrowDown' ? -60 : 0);
     else if (k === 'ArrowLeft') turn(10, 0); else if (k === 'ArrowRight') turn(-10, 0); else if (k === 'ArrowUp') turn(0, 6); else if (k === 'ArrowDown') turn(0, -6);
     else if (k === '+' || k === '=') zoom(1.18); else if (k === '-' || k === '_') zoom(1 / 1.18); else if (k === 'h' || k === 'H') H0.view('overview');
+    else if (k === 'p' || k === 'P') { bs = Object.keys(view.runs).map(function (q) { return pipeOf(view, 'seg:' + q); }).filter(Boolean); i = set.select ? bs.indexOf(set.select.slice(4)) : -1; if (bs.length) pipe(bs[(i + 1) % bs.length], true); }
     else { ok = MENU.filter(function (q) { return q[2] === k; })[0]; if (ok) H0.view(ok[0]); else on = false; }
     if (on) { e.preventDefault(); e.stopPropagation(); engaged = nowMs(); }
   }
-  function lost(e) { e.preventDefault(); if (over) return; var x = new Error('graphics lost'); x.code = 'context-lost'; if (o.onError) o.onError(x, true); }
+  function lost(e) { e.preventDefault(); if (over || dead) return; dead = new Error('graphics lost'); dead.code = 'context-lost'; if (stands && o.onError) o.onError(dead, true); }      // while it is still being built the mount itself fails with this error
   function menuOff(e) { e.preventDefault(); }
-  var EV = [[cv, 'pointerdown', down], [root, 'pointermove', move], [cv, 'pointerup', up], [cv, 'pointercancel', up], [cv, 'contextmenu', menuOff], [root, 'pointerleave', out], [svg, 'click', tap], [root, 'wheel', wheel, { passive: false }], [root, 'keydown', key], [cv, 'webglcontextlost', lost], [doc, 'visibilitychange', letGo], [G, 'blur', letGo]];
+  var EV = [[cv, 'pointerdown', down], [root, 'pointermove', move], [cv, 'pointerup', up], [cv, 'pointercancel', up], [cv, 'contextmenu', menuOff], [root, 'pointerleave', out], [root, 'pointerdown', function (e) { kind = e.pointerType || 'mouse'; }, true], [svg, 'click', tap], [root, 'wheel', wheel, { passive: false }], [root, 'keydown', key], [cv, 'webglcontextlost', lost], [doc, 'visibilitychange', letGo], [G, 'blur', letGo]];
   EV.forEach(function (q) { if (q[0] && q[0].addEventListener) q[0].addEventListener(q[1], q[2], q[3] || false); });
   // ── the picture for reports: 2400 × 1500, the state of the moment of the call, drawn from the same side as on the screen ──
   function report() {
-    if (over || !scene || !view || building) return null; var RW = 1600, RH = 1000, f = 1.5, live2 = o.getLive ? o.getLive() : null, st = live2 ? null : o.getState(), v = R.view(st, live2 ? { live: live2 } : undefined), was = view, T2 = tier(RW, RH), s2 = {}, k; for (k in set) s2[k] = set[k]; s2.report = true; s2.hover = null;
+    if (over || dead || !scene || !view || building) return null; var RW = 1600, RH = 1000, f = 1.5, live2 = o.getLive ? o.getLive() : null, st = live2 ? null : o.getState(), v = R.view(st, live2 ? { live: live2 } : undefined), was = view, T2 = tier(RW, RH), s2 = {}, k; for (k in set) s2[k] = set[k]; s2.report = true; s2.hover = null;
     if (v.key === was.key && v.sizes === was.sizes && v.src === was.src) view = v; if (d3(view, was)) { moving(); scene.flow(view); }
     paint(first.parts.concat(first.live || []), view, s2, scene.data, TABLE); scene.table.needsUpdate = true;
     var area = { x0: 14, y0: 44, x1: RW - 14, y1: RH - 34 }, c; if (!moved && shown === 'overview') c = fitTo(FIT, -40, 26, RW, RH, area); else if (!moved && VIEWS[shown] && !VIEWS[shown].of) c = fitTo(FIT, VIEWS[shown].az, VIEWS[shown].el, RW, RH, { x0: 60, y0: 120, x1: RW - 60, y1: RH - 90 }); else c = { az: cam.az, el: cam.el, s: cam.s * Math.min(RW / W, RH / H), c: cam.c };
     scene.r.setPixelRatio(f); scene.r.setSize(RW, RH, false); scene.look(c, RW, RH); scene.outline(E1 ? [E0, E1] : [E0], basis(c.az, c.el).z, c.s * 1.5); scene.draw();
     var cn = doc.createElement('canvas'), x; cn.width = RW * f; cn.height = RH * f; x = cn.getContext('2d'); x.fillStyle = '#ffffff'; x.fillRect(0, 0, cn.width, cn.height); if (x.createLinearGradient) { var gr = x.createLinearGradient(0, 0, 0, cn.height); gr.addColorStop(0, '#e6e9eb'); gr.addColorStop(0.46, '#f4f5f6'); gr.addColorStop(1, '#ffffff'); x.fillStyle = gr; x.fillRect(0, 0, cn.width, cn.height); } x.drawImage(cv, 0, 0, cn.width, cn.height); x.scale(f, f);
-    var fl = making(s2, T2, {}), mp = cover(P32, I32, c, RW, RH), lg = set.legend ? legendSpot(view, s2, mp, { x0: 6, y0: 50, x1: RW - 14, y1: RH - 30 }, 1.12, 4) : null, cb = { x: RW - 84, y: 104, s: 62 }; anchors(fl, c, RW, RH); boxes(fl, c, RW, RH); place(fl, { x0: 10, y0: 40, x1: RW - 10, y1: RH - 34, keep: (lg ? [lg.box] : []).concat([{ x0: cb.x - 66, y0: cb.y - 66, x1: cb.x + 66, y1: cb.y + 186 }]) }, mp, 220);
+    var fl = making(s2, T2, {}), mp = cover(P32, I32, c, RW, RH), lg = set.legend ? legendSpot(view, s2, mp, { x0: 6, y0: 50, x1: RW - 14, y1: RH - 30 }, 1.12, 4, flameBox(c, RW, RH).slice(1)) : null, cb = { x: RW - 84, y: 104, s: 62 }; anchors(fl, c, RW, RH); boxes(fl, c, RW, RH); place(fl, { x0: 10, y0: 40, x1: RW - 10, y1: RH - 34, keep: (lg ? [lg.box] : []).concat([{ x0: cb.x - 66, y0: cb.y - 66, x1: cb.x + 66, y1: cb.y + 186 }]).concat(flameBox(c, RW, RH)), mind: stackBox(c, RW, RH).concat(arrowBoxes(c, RW, RH)) }, mp, 120);
     inkPaint(x, leaders(fl)); fl.forEach(function (q) { if (q.ok) inkPaint(x, q.draw, Math.round(q.x) + 0.5, Math.round(q.y) + 0.5); }); if (lg) { if (lg.over) inkPaint(x, [['r', lg.box.x0 - 2, lg.box.y0 - 2, lg.box.x1 - lg.box.x0 + 4, lg.box.y1 - lg.box.y0 + 4, 'rgba(255,255,255,0.9)', RULE, 1]]); inkPaint(x, lg.draw); } inkPaint(x, cube(c.az, c.el, cb.x, cb.y, cb.s, true));
     var when = new Date(), p = view.page, src = view.src === 'live' ? 'Modbus data' : view.src === 'none' ? 'No data yet' : 'Simulator', bits = [src]; if (view.src === 'sim') { bits.push('test time ' + p.clock, p.running ? 'running' : 'paused'); if (p.invalid) bits.push('inputs not valid, last valid flow'); } bits.push(when.toLocaleDateString('en-GB') + ' ' + when.toTimeString().slice(0, 5));
     inkPaint(x, [['t', 20, 27, 'Surface well test spread', 17, 700, INK, 'start'], ['t', RW - 20, 27, bits.join(' · '), 13.5, 400, SOFT, 'end'], ['p', 'M20 38H' + (RW - 20), '', RULE, 1], ['t', 20, RH - 14, remark(view), 12.5, 400, SOFT, 'start']]);
@@ -1240,21 +1399,21 @@ function mount(el, o) {
   function live1() { return !over && !!view; }
   var H0 = {
     frame: function (state, seconds, l) { frame(state, seconds, l); },
-    setPaused: function (yes) { paused = !!yes; letGo(); if (!yes) { tView = -1e9; seen = ''; dirty = true; dText = true; if (fly) { cam = fly.b; fly = null; dView = true; } } },
+    setPaused: function (yes) { paused = !!yes; letGo(); noTip(); tLast = nowMs(); if (!yes) { tView = -1e9; seen = ''; dirty = true; dText = true; if (fly) { cam = fly.b; fly = null; dView = true; } } },
     resize: function () { if (over) return; var w = Math.round(el.clientWidth || 0), h = Math.round(el.clientHeight || 0); if (w < 2 || h < 2 || (w === W && h === H)) return; W = w; H = h; T = tier(W, H); put(svg, 'viewBox', '0 0 ' + W + ' ' + H); keep = {}; dFlags = dPlace = dView = dirty = true; tMove = -1e9; if (view) refit(); },
     setInsets: function (i) { if (over || !i) return; var n = { top: +i.top || 0, bottom: +i.bottom || 0, left: +i.left || 0, right: +i.right || 0, card: i.card || null }; if (JSON.stringify(n) === JSON.stringify(ins)) return; ins = n; dFlags = dPlace = true; if (view) refit(); },
     setInteraction: function (i) { max = !!(i && i.max); cv.style.touchAction = max ? 'none' : 'pan-y'; },
-    select: function (id) { if (over) return; set.select = id || null; dPaint = dFlags = dPlace = true; if (id && live1()) bring(id); },
-    focus: function (id) { if (!live1()) return false; var pts, a = clear(); if (String(id).slice(0, 4) === 'seg:') { var ln = view.lines[id.slice(4)]; if (!ln) return false; pts = []; routes(view).forEach(function (q) { if (q[0].split(' ').indexOf(id.slice(4)) >= 0) q[1].forEach(function (p) { pts.push(p[0], p[1], p[2]); }); }); if (!pts.length) return false; } else { if (!lay(view).place[id] || !view.items[id] || view.items[id].draw === 'absent') return false; pts = pointsOf([id]); } var mx = (a.x1 - a.x0) * 0.17, my = (a.y1 - a.y0) * 0.17; a.x0 += mx; a.x1 -= mx; a.y0 += my + 14; a.y1 -= my; var f = fitTo(pts, cam.az, clamp(cam.el, 12, 40), W, H, a); f.s = Math.min(f.s, 150); moved = true; round = false; f = centre(f, pts, a); go(f); return true; },
+    select: function (id) { if (over) return; var p = id && live1() && String(id).slice(0, 4) === 'seg:' ? pipeOf(view, id) : ''; id = p ? 'seg:' + p : id || null; if (id === set.select) return; set.select = id; page = 0; dPaint = dFlags = dPlace = true; if (id && live1()) bring(id); },
+    focus: function (id) { if (!live1()) return false; var pts, a = clear(); if (String(id).slice(0, 4) === 'seg:') { var ln = pipeOf(view, id); if (!ln) return false; pts = []; routes(view).forEach(function (q) { if (q[0].split(' ').indexOf(ln) >= 0) q[1].forEach(function (p) { pts.push(p[0], p[1], p[2]); }); }); if (!pts.length) return false; } else { if (!lay(view).place[id] || !view.items[id] || view.items[id].draw === 'absent') return false; pts = pointsOf([id]); } var mx = (a.x1 - a.x0) * 0.17, my = (a.y1 - a.y0) * 0.17; a.x0 += mx; a.x1 -= mx; a.y0 += my + 14; a.y1 -= my; var f = fitTo(pts, cam.az, clamp(cam.el, 12, 40), W, H, a); f.s = Math.min(f.s, 150); moved = true; round = false; f = centre(f, pts, a); go(f); return true; },
     view: function (name) { if (over || !VIEWS[name]) return false; shown = name; moved = false; round = false; if (view) go(target(name)); return true; },
     fit: function () { return H0.view('overview'); }, zoomBy: function (f) { if (!live1() || !(f > 0)) return false; zoom(f); return true; },
     setOverlay: function (m) { set.overlay = ['phase', 'pressure', 'temperature', 'erosion'].indexOf(m) >= 0 ? m : 'phase'; dPaint = dFlags = dPlace = true; }, setLabels: function (m) { set.labels = m === 'off' || m === 'equip' ? m : 'all'; dFlags = dPlace = true; },
     setQuality: function (q) { wanted = q === 'low' || q === 'high' ? q : q === 'medium' ? 'high' : 'auto'; quality = wanted === 'low' ? 'low' : 'high'; stats.quality = quality; stats.lowPerf = quality === 'low'; slow = 0; dirty = true; }, setAutoOrbit: function () { return false; },
-    setOption: function (n, v) { if (n === 'section') { set.section = v === true; if (live1()) again(); return true; } if (n !== 'legend') return false; set.legend = v !== false; dFlags = dPlace = true; return true; }, setReducedMotion: function (yes) { calm = !!yes; if (calm && fly) go(fly.b, true); }, refreshUnits: function () { keep = {}; wide = {}; dFlags = dPlace = true; },
+    setOption: function (n, v) { if (n === 'section') { set.section = v === true; if (live1()) again(); return true; } if (n !== 'legend' && n !== 'list') return false; set[n] = v !== false; dFlags = dPlace = true; return true; }, setReducedMotion: function (yes) { calm = !!yes; if (calm && fly) go(fly.b, true); }, refreshUnits: function () { keep = {}; wide = {}; dFlags = dPlace = true; },
     legend: function () { return view ? legend(view, set) : { mode: 'phase', min: 0, max: 0, unit: '', stops: [], services: [], signs: [] }; }, snapshot: function () { return over || !car ? null : car.snapshot(); },
     dispose: function () { if (over) return; over = true; EV.forEach(function (q) { if (q[0] && q[0].removeEventListener) q[0].removeEventListener(q[1], q[2], q[3] || false); }); if (sizer) sizer.disconnect(); if (car) car.end(); if (scene) scene.end(); if (root.parentNode) root.parentNode.removeChild(root); scene = mesh = first = E0 = E1 = B = P32 = I32 = FIT = view = null; list = []; els = {}; wide = {}; routesOf = { view: null, out: null }; },
-    stats: stats, caps: { live: true, views: MENU, overlays: ['phase', 'pressure', 'temperature', 'erosion'], labels: ['all', 'equip', 'off'], quality: ['auto', 'high', 'low'], orbit: false, zoom: true, options: [['section', 'Section'], ['legend', 'Legend']], shows: [] },
-    peek: function () { return { cam: cam, flags: list, w: W, h: H, room: room(6), keep: reserved(), parts: first && first.parts, moved: moved }; }      // for tests and tools
+    stats: stats, caps: { live: true, views: MENU, overlays: ['phase', 'pressure', 'temperature', 'erosion'], labels: ['all', 'equip', 'off'], quality: ['auto', 'high', 'low'], orbit: false, zoom: true, options: [['section', 'Section', false], ['legend', 'Legend in the picture', true], ['list', 'Readings at the selected item', true]], shows: [] },                 // third part: on or off at the start
+    peek: function () { return { cam: cam, flags: list, w: W, h: H, room: room(6), keep: reserved(), parts: first && first.parts, arrows: scene ? scene.arrowGeo.instanceCount : 0, legend: L, moved: moved, still: !dPlace && !dFlags && !work && !fly && !building }; }      // for tests and tools
   };
   function centre(f, pts, a) { var b = basis(f.az, f.el), x0 = 1e9, x1 = -1e9, y0 = 1e9, y1 = -1e9, i; for (i = 0; i < pts.length; i += 3) { var q = project(f, W, H, [pts[i], pts[i + 1], pts[i + 2]], b); x0 = Math.min(x0, q.x); x1 = Math.max(x1, q.x); y0 = Math.min(y0, q.y); y1 = Math.max(y1, q.y); } return { az: f.az, el: f.el, s: f.s, c: add(add(f.c, b.x, ((x0 + x1) / 2 - (a.x0 + a.x1) / 2) / f.s), b.y, -((y0 + y1) / 2 - (a.y0 + a.y1) / 2) / f.s) }; }
   Object.defineProperty(H0, 'disposed', { enumerable: true, get: function () { return over; } }); Object.defineProperty(H0, 'compilePending', { enumerable: true, get: function () { return building ? 1 : 0; } });
@@ -1264,17 +1423,17 @@ function mount(el, o) {
     if (over) throw new Error('given up'); lib = THREE; scene = new Scene(THREE, cv); var l = o.getLive(); return make(R.view(l ? null : o.getState(), l ? { live: l } : undefined));
   }).then(function () {
     function shown1(f) { return function () { if (W > 1 && H > 1) f(); }; }
-    return DOOR.steps([function () { car = DOOR.carrier(el, report); scene.flow(view); H0.resize(); }, shown1(function () { cam = target('overview'); dView = true; size(false); }), shown1(function () { refresh(); }), shown1(function () { moving(true); table(); })].concat([1, 2, 3, 4, 5, 6].map(function () { return shown1(function () { if (dPlace) settle(25); }); }), [shown1(function () { if (dPlace) settle(); }), shown1(function () { drawCube(); render(); })]), { gone: function () { return over; } });
-  }).then(function () { tMove = -1e9; return H0; }).catch(function (e) { if (!over) H0.dispose(); throw e; });
+    return DOOR.steps([function () { car = DOOR.carrier(el, report); scene.flow(view); H0.resize(); }, shown1(function () { cam = target('overview'); if (T.items === 1) { bring(aimed = aim(view)); if (fly) { cam = fly.b; fly = null; } } dView = true; }), shown1(function () { refresh(); }), shown1(function () { moving(true); table(); }), shown1(function () { scene.look(cam, W, H); scene.outline(E1 ? [E0, E1] : [E0], basis(cam.az, cam.el).z, cam.s); })].concat([0, 1, 2, 3, 4, 5].map(function (k) { return shown1(function () { scene.warm(k); }); }), [shown1(function () { size(false); })]).concat([1, 2, 3, 4, 5, 6].map(function () { return shown1(function () { if (dPlace) settle(25); }); }), [shown1(function () { if (dPlace) settle(); }), shown1(function () { drawCube(); render(); })]), { gone: function () { return over || !!dead; } });
+  }).then(function () { if (dead) throw dead; tMove = -1e9; stands = true; return H0; }).catch(function (e) { var x = dead; if (!over) H0.dispose(); throw x || e; });
 }
 
 // ═══ 12 For the door ════════════════════════════════════════════════════
 DOOR.register({ id: 'cad', kind: '3d', label: 'CAD model', ready: false, needs: ['webgl2'], mount: mount,
   css: '.wsv .wts3d-canvas{position:absolute;left:0;top:0;width:100%;height:100%;cursor:grab}.wsv .cad-ov{position:absolute;left:0;top:0;width:100%;height:100%;pointer-events:none;overflow:hidden}' +
-    '.wsv .cad-ov text{font-family:inherit}.wsv .cad-can{pointer-events:auto;cursor:pointer}.wsv .cad-cube [data-wsv]{pointer-events:auto;cursor:pointer}.wsv .cad-cube path[data-wsv]:hover{fill:#cfe0f3}.wsv .cad-ov text[data-wsv]{pointer-events:none}.wsv .cad-can:hover>g>rect:first-child{stroke:#1b5fa6}' +
-    '.wsv .cad-hint{position:absolute;left:50%;bottom:18px;transform:translateX(-50%);background:#20262b;color:#fff;padding:5px 10px;font-size:12px;opacity:0;pointer-events:none;white-space:nowrap}.wsv .cad-hint.on{opacity:.92}',
+    '.wsv .cad-flags,.wsv .cad-lead,.wsv .cad-open{transition:opacity .12s}.wsv .cad-turn .cad-flags,.wsv .cad-turn .cad-lead,.wsv .cad-turn .cad-open{opacity:0}.wsv .cad-turn .cad-can,.wsv .cad-turn .cad-open>*{pointer-events:none}.wsv .cad-ov text{font-family:inherit}.wsv .cad-can{pointer-events:auto;cursor:pointer}.wsv .cad-cube [data-wsv]{pointer-events:auto;cursor:pointer}.wsv .cad-cube path[data-wsv]:hover{fill:#cfe0f3}.wsv .cad-ov text[data-wsv]{pointer-events:none}.wsv .cad-can:hover>g>rect:first-child{stroke:#1b5fa6}' +
+    '.wsv .cad-open>*{pointer-events:auto}.wsv .cad-open [role=button]{cursor:pointer}.wsv .cad-open [role=button]:hover>rect{fill:#e8f0f8}.wsv .cad-hint{position:absolute;left:50%;top:18px;transform:translateX(-50%);background:#20262b;color:#fff;padding:5px 10px;font-size:12px;opacity:0;pointer-events:none;white-space:nowrap}.wsv .cad-hint.on{opacity:.92}',
   lib: { build: build, live: live, liveParts: liveParts, Mesh: Mesh, basis: basis, project: project, unproject: unproject, fitTo: fitTo, startAngle: startAngle, hull: hull, edges: edges, cover: cover, covered: covered, bounds: bounds, hit: hit, paint: paint, pipeColour: pipeColour, flags: flags, shape: shape, place: place, placing: placing, leaders: leaders, tier: tier, cube: cube, legend: legend, sentence: sentence, dialTop: dialTop,
-    routes: routes, lay: lay, arrows: arrows, near: near, PIPES: PIPES, VALVES: VALVES, PLACE: PLACE, ARROWS: ARROWS, GLASSES: GLASSES, DIALS: DIALS, NOZZLES: NOZZLES, TEES: TEES, VIEWS: VIEWS, MENU: MENU, SAYS: SAYS, remark: remark, services: services } });
+    routes: routes, lay: lay, arrows: arrows, arrowSpot: arrowSpot, pipeR: pipeR, wideOf: wideOf, signsOf: signsOf, near: near, PIPES: PIPES, VALVES: VALVES, PLACE: PLACE, ARROWS: ARROWS, GLASSES: GLASSES, DIALS: DIALS, NOZZLES: NOZZLES, TEES: TEES, VIEWS: VIEWS, MENU: MENU, SAYS: SAYS, remark: remark, services: services } });
 })();
 
 // === SELF-TEST ===

@@ -159,7 +159,7 @@ function cssText() {
     '.wsv canvas,.wsv svg{display:block;max-width:none}\n' +
     '.wsv [data-wsv-off]{display:none!important}\n' +
     '.wsv :focus{outline:none}\n.wsv :focus-visible{outline:3px solid var(--wsv-sel,#1b5fa6);outline-offset:2px}\n' +
-    '.wsv .wsv-carrier{position:absolute;left:0;bottom:0;width:1px;height:1px;opacity:0;pointer-events:none}\n' +
+    '.wsv-carrier{position:absolute;left:0;bottom:0;width:1px;height:1px;opacity:0;pointer-events:none}\n' +
     '.wsv .wsv-say{position:absolute;width:1px;height:1px;margin:-1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}\n' +       // for screen readers only
     order.map(function (id) { return defs[id].css ? '/* ' + id + ' */\n' + defs[id].css + '\n' : ''; }).join('');
 }

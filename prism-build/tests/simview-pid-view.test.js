@@ -23,7 +23,7 @@ module.exports = [
       const v = at(app, 'R01'), t = (f) => change(app, v, f), has = (r, c, w) => { assert.ok(!/LENGTH/.test(r.cls.join()), r.cls.join()); c.forEach((x) => assert.ok(r.cls.includes(x), x + ' in ' + r.cls.join(' '))); w.forEach((x) => assert.ok(r.txt.includes(x), x + ' in ' + r.txt.join(' | '))); };
       has(t((q) => { q.valves.sdv101.st = 'closing'; q.valves.sdv101.x = 0.4; q.valves.sdv101.why = 'by hand'; }), ['+vs'], ['OPEN>CLOSING 40 %', '>by hand']);
       has(t((q) => { q.valves.sdv101.st = 'shut'; q.valves.sdv101.x = 0; q.valves.sdv101.why = 'tripped'; q.valves.sdv101.cause = 'PSHH-101'; }), ['vo>vs'], ['OPEN>SHUT', '>by PSHH-101']);
-      has(t((q) => { q.valves.xv201a.st = 'held'; q.valves.xv201a.x = 1; }), ['+vs'], ['OPEN>HELD OPEN']);
+      has(t((q) => { q.valves.xv201a.st = 'held'; q.valves.xv201a.x = 1; }), [], ['OPEN>HELD OPEN']); has(t((q) => { q.valves.xv201a.st = 'held'; q.valves.xv201a.x = 0; }), ['vo>vs'], ['OPEN>HELD SHUT']); has(t((q) => { q.valves.xv201a.st = 'held'; q.valves.xv201a.x = 0.5; }), ['+vs'], []);
       has(t((q) => { q.valves.xv201b.st = 'opening'; q.valves.xv201b.x = 0.5; }), ['vs>vo', '+vs'], ['SHUT>OPENING 50 %']);
       has(t((q) => { q.valves.lcv201.st = 'tripped'; q.valves.lcv201.x = 0; q.valves.lcv201.why = 'LSHH-301'; }), ['vo>vt'], ['100 %>TRIPPED by LSHH-301']);
       has(t((q) => { q.valves.lcv201.st = 'failed'; q.valves.lcv201.x = 0; }), ['vo>vt', '+cross'], ['100 %>FAILED']); has(t((q) => { q.valves.lcv201.st = 'blocked'; q.valves.lcv201.x = 0; }), ['vo>vs'], ['100 %>BLOCKED']); has(t((q) => { q.valves.lcv201.st = 'lowdp'; }), [], ['100 %>100 %, too little pressure']);
