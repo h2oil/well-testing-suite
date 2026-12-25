@@ -860,7 +860,7 @@
 .wts-dc{display:grid;grid-template-columns:1fr 1fr;width:calc(100% - 20px);margin:4px 10px 8px;padding:0;border:0;background:none;cursor:pointer}
 .wts-g[hidden]{display:none}.wts-status-m{padding:0 10px 6px;font-size:11px}.wts-status-m:empty{display:none}
 /* a menu a row opens in the panel (cloud) stands in the panel */
-.wts-file-p [data-role=items] [role=menu]{position:static;min-width:0;margin:0 0 0 10px;padding:0;border:0;border-left:1px solid var(--border);border-radius:0;box-shadow:none;background:none}.wts-file-p [data-role=items] [role=menu]>button{width:100%;font-size:13px;min-height:34px}
+.wts-file-p [data-role=items] [role=menu]{position:static;min-width:0;margin:0 0 0 10px;padding:0;border:0;border-left:1px solid var(--border);border-radius:0;box-shadow:none;background:none}.wts-file-p [data-role=items] [role=menu]>button{width:100%;font-size:13px;min-height:34px}@media (pointer:coarse){.wts-file-p [data-role=items] :is(button,[role=menu]>button){min-height:40px}}
 /* the text of these two buttons is written by a host patch and stays byte for byte ("⚲ Search", "⚙"): the word is taken away and added here */
 .v5-hdr-btn{width:32px;height:32px;min-height:0;padding:0;border-radius:6px;background:var(--bg3);color:var(--text);font-size:15px;flex:none}
 .v5-hdr-btn[title^=Search]{font-size:0}.v5-hdr-btn[title^=Search]::before{content:"⚲";font-size:15px}
@@ -921,10 +921,14 @@
   body.nav-off .sidebar{display:none}
   body.nav-off .nav-open-btn{display:inline-flex}
   body.nav-off.nav-pop .sidebar{display:flex;position:fixed;left:0;top:0;bottom:0;width:calc(250px + env(safe-area-inset-left));min-width:calc(250px + env(safe-area-inset-left));z-index:120;box-shadow:16px 0 40px rgba(0,0,0,.6)}
+  /* a clear layer under the open menu takes the press beside it: that press only closes the menu */
+  body.nav-off.nav-pop .sidebar-overlay{display:block;position:fixed;left:0;top:0;right:0;bottom:0;z-index:119;background:transparent}
   body.nav-off.nav-pop .sb-hide-btn{top:6px;height:26px;padding:0 8px;border-color:var(--border);background:var(--bg3);color:var(--text)}
   body.nav-off.nav-pop .sb-hide-btn .sb-keep{display:inline}
 }
 @media (min-width:769px) and (pointer:coarse){.sb-hide-btn{height:40px;min-width:40px;top:4px;right:4px}body.nav-off.nav-pop .sb-hide-btn{height:36px}body.nav-off.nav-pop .sidebar-brand{padding-top:46px}}
+/* the 200 px menu: the words beside the logo end before the icon */
+@media (min-width:769px) and (max-width:1100px) and (pointer:coarse){body:not(.nav-off) .sidebar-brand{padding-left:12px;padding-right:46px;gap:8px}body:not(.nav-off) .sidebar-brand img{width:34px}}
 /* popped menu in a very low window: search and Keep open on one line, no logo, version, links */
 @media (min-width:769px) and (max-height:520px){body.nav-off.nav-pop .sidebar-brand{position:static;padding:0;border:0;min-height:0}body.nav-off.nav-pop .sidebar-brand>:not(.sb-hide-btn){display:none}body.nav-off.nav-pop .sb-search{padding-right:112px}body.nav-off.nav-pop .sb-hide-btn{top:calc(8px + env(safe-area-inset-top));right:8px;height:34px}}
 /* narrow and very low (small phone sideways, 200 % zoom): the logo bar goes, its ☰ stands in the header */
@@ -1085,6 +1089,7 @@ tr.wts-row-off{display:none}   /* a blank table row only: it is not in the repor
 /* ── status line of a picture or drawing (30 px); messages of "done" stand in it ── */
 .wts-status{display:flex;align-items:center;gap:16px;height:30px;padding:0 10px;margin:6px 0 0;border:1px solid var(--border);border-radius:6px;font-size:12px;white-space:nowrap;overflow:hidden}
 .wts-msg{display:flex;align-items:center;gap:8px;min-width:0}.wts-msg>span{min-width:0;overflow:hidden;text-overflow:ellipsis}
+@media (min-width:769px){.main{position:relative}}      /* the message stands in the working area, not behind the left menu */
 .wts-layer{position:absolute;left:12px;bottom:12px;z-index:25;max-width:min(560px,calc(100% - 24px));padding:7px 8px 7px 12px;background:var(--bg2);border:1px solid var(--border-light);border-radius:8px;font-size:12.5px}
 .wts-msg button{height:24px;min-height:0;padding:0 8px;border:1px solid var(--border);border-radius:5px;background:var(--bg3);color:var(--text);font:inherit;font-size:12px;cursor:pointer}
 /* ── a closed pane stays in the page ── */
@@ -1114,7 +1119,11 @@ tr.wts-row-off{display:none}   /* a blank table row only: it is not in the repor
 @media (pointer:coarse){.wts-take-r{min-height:40px}}
 /* ── 6. Ctrl+P ── */
 @media print{:root{--bg0:#fff;--bg1:#fff;--bg2:#fff;--bg3:#fff;--bg4:#eee;--border:#999;--border-light:#777;--text:#111;--text2:#333;--text3:#555;--green:#14692a;--yellow:#7a5200;--red:#b3261e;--blue:#1b4f91}html,body{height:auto;overflow:visible;display:block}.sidebar,.mob-header,.page-actions,.page-header .pg-more,body .nav-open-btn,.pg-help,.pg-hub,.wts-bar,.wts-u,.help-dock,.hub-tabs,.pg-note,.save-flash,.skip-link,.wts-msg,.wts-setbox{display:none}
-.main,.page-body{display:block;overflow:visible;height:auto}.page-header{display:block;padding:0 0 6px;min-height:0}.page-header h2{white-space:normal;overflow:visible}
+.main,.page-body{display:block;overflow:visible;height:auto}.page-header{display:block;padding:0 16px 6px;min-height:0}
+/* paper does not slide: boxes with their own scroll are open to their end, wide tables get small letters and break their words */
+.page-body :is(div,section,.card,.rbox,.dtable):not(.wts-pane-off){overflow:visible!important;max-height:none!important}
+.page-body .dtable{display:table!important;width:100%!important;min-width:0!important;font-size:9px}.page-body .dtable :is(th,td){padding:2px 4px!important;font-size:9px!important;white-space:normal!important;overflow-wrap:break-word;letter-spacing:0;position:static!important}.page-body .dtable :is(input,select){font-size:9px;padding:1px 2px;width:100%;min-width:0}
+.page-header h2{white-space:normal;overflow:visible}
 .wts-top{position:static}.wts-strip,.main[data-w] .wts-strip,.wts-ans,.main[data-w] .wts-ans{display:grid;grid-auto-flow:row;grid-template-columns:repeat(4,minmax(0,1fr))}.card,.rbox,.chart-wrap{break-inside:avoid}
 .wts-strip.is-short>.wts-pane-off{height:auto!important;overflow:visible!important;padding:4px 8px 5px!important;border-bottom-width:1px!important}.wts-strip-all{display:none}}   /* a folded strip prints all its values */
 /* UI63:END */
@@ -1472,10 +1481,12 @@ function __evictOldestReportSnapshot(keepSnap) {
 let __lsFullWarned = false;
 function __lsFullNotice(key, err) {
     try { console.warn('[storage] could not save ' + key, err); } catch(_) {}
-    if(__lsFullWarned || !__isQuotaError(err)) return;
-    __lsFullWarned = true;
-    try { document.dispatchEvent(new CustomEvent('wts:storage-full', { detail: { key } })); } catch(_) {}
+    if(!__isQuotaError(err)) return;
+    const again = __lsFullWarned; __lsFullWarned = true;
+    if(!again) try { document.dispatchEvent(new CustomEvent('wts:storage-full', { detail: { key } })); } catch(_) {}
+    // 6.3: the header says it each time (Save takes the warning away, the next value that cannot be stored brings it back); the flash comes once
     try { if(window.WTS_header && window.WTS_header.failed) { window.WTS_header.failed('Device storage is full: some changes were not saved on this device. Press Save to keep a copy of your work.'); return; } } catch(_) {}
+    if(again) return;
     try {
         const t = document.createElement('div');
         t.className = 'save-flash show';
@@ -1486,6 +1497,20 @@ function __lsFullNotice(key, err) {
         setTimeout(() => t.remove(), 8000);
     } catch(_) {}
 }
+// 6.3: what could not be written. The text of the last failed write of a key is kept for this session: Save, the parked copy of a well and the page
+// itself take it before the older text in the storage, so a project file never holds an old value while the screen shows a new one. A plain write that
+// fails (its caller deals with it) is only named: null. A later write or remove of the key takes the entry away. 'wts:ls-lost' {key} tells the header.
+const __lsLost = new Map();
+function __lsLose(key, text) {
+    if(text !== null || !__lsLost.get(String(key))) __lsLost.set(String(key), text);
+    try { document.dispatchEvent(new CustomEvent('wts:ls-lost', { detail: { key: String(key) } })); } catch(_) {}
+}
+window.WTS_lsLost = {
+    get: key => { const v = __lsLost.get(String(key)); return v === undefined ? null : v; },   // the text, or null
+    keys: named => [...__lsLost.keys()].filter(k => named || __lsLost.get(k) !== null),        // named: also the ones without a text
+    put: (key, text) => __lsLose(key, String(text)),
+    written: () => { [...__lsLost.keys()].forEach(k => { if(__lsLost.get(k) === null) __lsLost.delete(k); }); },   // a project file was written: it read the modules themselves
+};
 // H1 (docs/ACCOUNTS-PLAN.md §5.4): every successful write / remove through these helpers fires document 'wts:ls-write'
 // {key} ({key, removed:true} for a remove) — plain data; nothing listens in the local app.
 function __lsNotify(key, removed) {
@@ -1493,20 +1518,23 @@ function __lsNotify(key, removed) {
 }
 // Plain write: throws like setItem (no eviction, no notice) and fires 'wts:ls-write' on success — for sites that were raw.
 function __lsSetRaw(key, value) {
-    localStorage.setItem(key, value);   /* ls-raw: H1 plain write */
+    try { localStorage.setItem(key, value); } catch(e) { if(__isQuotaError(e)) __lsLose(key, null); throw e; }   /* ls-raw: H1 plain write */
+    __lsLost.delete(String(key));
     __lsNotify(key, false);
     return true;
 }
 function __lsRemove(key) {
+    __lsLost.delete(String(key));
     try { localStorage.removeItem(key); } catch(e) { return false; }   /* ls-raw: H1 */
     __lsNotify(key, true);
     return true;
 }
 function __lsSet(key, value, keepSnap) {
     for(let i = 0; i < 200; i++) {
-        try { localStorage.setItem(key, typeof value === 'function' ? value() : value); __lsNotify(key, false); return true; }   /* ls-raw: H1 */
+        try { localStorage.setItem(key, typeof value === 'function' ? value() : value); __lsLost.delete(String(key)); __lsNotify(key, false); return true; }   /* ls-raw: H1 */
         catch(e) {
             if(__isQuotaError(e) && __evictOldestReportSnapshot(keepSnap)) continue;
+            if(__isQuotaError(e)) __lsLose(key, String(typeof value === 'function' ? value() : value));
             __lsFullNotice(key, e);
             return false;
         }
@@ -1746,7 +1774,7 @@ function __applyCtrlValue(el, v) {
 //   after(body,x)   → run after field values are applied
 //   silent          → don't fire input/change while restoring
 function __readClientInfo() {
-    try { return JSON.parse(localStorage.getItem('h2oil_client_info') || '{}') || {}; } catch(e) { return {}; }
+    try { return JSON.parse(window.WTS_lsLost.get('h2oil_client_info') || localStorage.getItem('h2oil_client_info') || '{}') || {}; } catch(e) { return {}; }
 }
 const __noTags = s => String(s == null ? '' : s).replace(/[<>]/g, '');
 // 4.6.2: the Round-5 safety pages (ESD Hi / Lo-Pilot, Hydrate, Liquid Line) restore
@@ -1929,7 +1957,7 @@ function __loadPageRecord(p) {
     const hook = PAGE_HOOKS[p];
     try {
         if(hook && hook.load) return hook.load() || null;
-        const raw = localStorage.getItem(PAGE_LS_PREFIX + p);
+        const lost = window.WTS_lsLost.get(PAGE_LS_PREFIX + p), raw = lost !== null ? lost : localStorage.getItem(PAGE_LS_PREFIX + p);   // 6.3: values that did not fit into the storage are still those of this session
         return raw ? JSON.parse(raw) : null;
     } catch(e) { return null; }
 }
@@ -2614,6 +2642,9 @@ document.addEventListener('wts:unit-system-changed', (ev) => {
         try { window[fn](); } catch(e) { console.warn('[units] recalc ' + fn + ' failed', e); }
     });
 });
+// 6.3: whatever a change of units, standard conditions, site pressure or number format worked out again by itself is no longer old: the mark
+// "Inputs changed" in the title is looked at once more when every listener has done its work (a result that ends in a message writes no snapshot).
+['wts:unit-system-changed', 'wts:base-conditions-changed', 'wts:site-patm-changed'].forEach(n => document.addEventListener(n, () => setTimeout(__staleChip, 0)));
 // 6.2: host pages whose gauge pressures follow the site atmospheric pressure (_siteAtm): results on screen are worked out
 // again when it changes, and a captured one is captured again. Pages that are not open are marked by the stale list of the
 // shell (v5-shell-host-patch.js). The open page is marked here when it shows no result, or only a refusal: what the Quick
@@ -3059,7 +3090,7 @@ function renderClientInfo(body) {
         </div>
         <div style="background:var(--bg2);border:1px solid var(--border);border-radius:8px;padding:14px">
           <div style="font-weight:700;color:var(--accent);font-size:13px;margin-bottom:6px">4. Export Results</div>
-          <div style="font-size:12px;color:var(--text2);line-height:1.6">Use the <strong>PDF</strong> and <strong>PNG</strong> buttons in the top-right corner of any calculator to export results. PDF reports include your client info cover page, charts, and data tables. PNG exports download chart images directly.</div>
+          <div style="font-size:12px;color:var(--text2);line-height:1.6">Use the <strong>PDF</strong> button in the title line of any calculator to export results. PDF reports include your client info cover page, charts, and data tables. The arrow beside it has the workbook, the charts as pictures, CSV and JSON. On a phone these are behind ⋯.</div>
         </div>
       </div>
     </div>
@@ -3077,7 +3108,7 @@ function renderClientInfo(body) {
         </details>
         <details style="border-bottom:1px solid var(--border);padding:10px 0">
           <summary style="cursor:pointer;font-weight:600;color:var(--text);padding:2px 0">How do I export a report?</summary>
-          <p style="margin:8px 0 4px 16px;line-height:1.7">Every calculator page has <strong>PDF</strong> and <strong>PNG</strong> export buttons in the top-right corner. The PDF report opens a print-friendly page with your client details, charts, and results — use your browser's Print/Save as PDF. PNG exports download chart images directly. Some modules (like Flare Simulation) also have dedicated CSV export options.</p>
+          <p style="margin:8px 0 4px 16px;line-height:1.7">Every calculator page has a <strong>PDF</strong> button in its title line. The PDF report opens a print-friendly page with your client details, charts, and results — use your browser's Print/Save as PDF. The arrow beside the button has the workbook, the charts as pictures, CSV and JSON. On a phone these are behind ⋯. Some modules (like Flare Simulation) also have dedicated CSV export options.</p>
         </details>
         <details style="border-bottom:1px solid var(--border);padding:10px 0">
           <summary style="cursor:pointer;font-weight:600;color:var(--text);padding:2px 0">How does the Flare Simulation work?</summary>
@@ -63622,7 +63653,7 @@ _registerPanel(6, {
 
   // ── the left menu: shown or hidden (3.3) ─────────────────────────────
   var SIDE = (function () {
-    var KEY = 'wts_ui_nav_hidden', held = false, lastW = G.innerWidth || 1280;
+    var KEY = 'wts_ui_nav_hidden', held = false, lastW = G.innerWidth || 1280, wide = lastW > 768;
     function ready() { return HAS && !!($('navHideBtn') && $('navOpenBtn') && $('sidebar')); }
     function want() { var s = ls(KEY); return s === null || s === undefined ? (G.innerWidth || 1280) < 1000 || (G.innerHeight || 800) <= 480 : s === '1'; }      // no choice stored: hidden when the window is under 1,000 px wide or at most 480 px high
     function st() { var c = HAS && D.body.classList; return { off: !!c && c.contains('nav-off'), pop: !!c && c.contains('nav-pop'), held: held }; }
@@ -63631,18 +63662,22 @@ _registerPanel(6, {
     var M = {
       hide: function () { if (!ready()) return; ls(KEY, '1'); set(true); }, show: function () { if (!ready()) return; held = false; ls(KEY, '0'); set(false); },
       hold: function (on) { held = !!on; set(held || want()); },
-      pop: function (on, byKey) { if (!ready() || !st().off) return; D.body.classList.toggle('nav-pop', !!on); paint(); var f = $('sb_search'); if (on && f && (byKey || mq('(pointer:fine)'))) f.focus(); },
-      state: st
+      pop: function (on, byKey) { if (!ready() || !st().off) return; D.body.classList.toggle('nav-pop', !!on); paint(); var f = $('sb_search'), a = D.activeElement; if (!on && a && a.blur && $('sidebar').contains(a)) a.blur(); if (on && f && (byKey || mq('(pointer:fine)'))) f.focus(); },
+      state: st, ready: ready
     };
     M._init = function () {
-      if (!ready() || M._on) return; M._on = true; var h = $('navHideBtn'), o = $('navOpenBtn'), sb = $('sidebar');
+      if (!ready() || M._on) return; M._on = true; var h = $('navHideBtn'), o = $('navOpenBtn'), sb = $('sidebar'), ov = $('sidebarOverlay');
+      if (ov) ov.addEventListener('click', function () { if (st().pop) M.pop(false); });      // the clear layer beside the open menu takes the press: nothing under it is pressed
       h.addEventListener('click', function () { if (st().off) M.show(); else { M.hide(); o.focus({ preventScroll: true }); } });
       o.addEventListener('click', function (e) { e.stopPropagation(); if ((G.innerWidth || 1280) <= 768) { if (G.toggleMobileSidebar) G.toggleMobileSidebar(); return; } M.pop(!st().pop, e.detail === 0); });
       sb.addEventListener('focusout', function (e) { if (st().pop && e.relatedTarget && !sb.contains(e.relatedTarget)) M.pop(false); });      // Tab leaves the menu that lies over the page: it closes
       if (want()) D.body.classList.add('nav-off'); paint();
     };
     M._turn = function () {                            // the device was turned; never when only the height changes (screen keyboard), never while a field has the focus
-      if (!ready() || G.innerWidth === lastW) return; var a = D.activeElement; if (a && /^(INPUT|SELECT|TEXTAREA)$/.test(a.tagName)) return; lastW = G.innerWidth; var s = ls(KEY); if ((s === null || s === undefined) && !held) { var w = want(); if (w !== st().off) set(w); }
+      if (!ready()) return; var big = (G.innerWidth || 1280) > 768, a, ov = $('sidebarOverlay');
+      if (big !== wide) { wide = big; if (wide && ov && ov.classList.contains('show') && G.closeMobileSidebar) G.closeMobileSidebar(); if (!wide) M.pop(false); }      // the drawer of the phone and the menu over the page do not outlive their form
+      if (G.innerWidth === lastW) return;
+      a = D.activeElement; if (a && /^(INPUT|SELECT|TEXTAREA)$/.test(a.tagName)) return; lastW = G.innerWidth; var s = ls(KEY); if ((s === null || s === undefined) && !held) { var w = want(); if (w !== st().off) set(w); }
     };
     M._page = function () { if (!st().pop) return; M.pop(false); var g = $('pgBody'); if (g) g.focus({ preventScroll: true }); };
     return M;
@@ -63650,7 +63685,7 @@ _registerPanel(6, {
 
   // ── the header (3.2): rows of the modules, short title, commands, the mark in Save ──
   var HEADER = (function () {
-    var ITEMS = {}, H = {}, KEY = 'wtspref_file_state', FS = null, pend = {}, all = true, touched = false, timer = 0;
+    var ITEMS = {}, H = {}, KEY = 'wtspref_file_state', FS = null, pend = {}, all = true, touched = false, timer = 0, waits = false;
     H.items = function (r, o) { ITEMS[r] = o || {}; };                                                   // {file, first, export: function () → rows, only}
     H.rows = function (r, which) { var f = ITEMS[r] && ITEMS[r][which]; try { return f ? f() || [] : []; } catch (e) { return []; } };
     H.only = function (r) { return !!(ITEMS[r] && ITEMS[r].only); };
@@ -63681,11 +63716,11 @@ _registerPanel(6, {
       }
     };
     // the word in the button: "Saved" for 4 s, "Not saved" until the next action; the reason stands in the reminder line
-    var failed = null, sT = 0;
+    var failed = null, sT = 0, full = false, FULL = 'Device storage is full: some changes were not saved on this device. Press Save to keep a copy of your work.';
     function word(t) { var b = saveBtn(), s = b && b.querySelector('[data-role="savetxt"]'); if (!s) return; s.textContent = t; b.classList.toggle('is-err', !!failed); }
     function saveBtn() { return HAS ? D.querySelector('[data-wts-project-toolbar] [data-act="save"]') : null; }
     H.saved = function () { H.failed(null); word('Saved'); if (sT) clearTimeout(sT); sT = setTimeout(function () { sT = 0; if (!failed) word('Save'); }, 4000); };
-    H.failed = function (why) { if (!why && !failed) return; failed = why || null; word(failed ? 'Not saved' : 'Save'); NOTE(failed ? { id: 'wtsNotSaved', text: failed, bad: true, first: true, keep: true } : 'wtsNotSaved'); H.saveState(); };
+    H.failed = function (why) { if ((why || null) === failed) return; failed = why || null; word(failed ? 'Not saved' : 'Save'); NOTE(failed ? { id: 'wtsNotSaved', text: failed, bad: true, first: true, keep: true } : 'wtsNotSaved'); H.saveState(); };
 
     // every command of the header; the search box lists exactly these (its present ids stay)
     function press(q) { var b = D.querySelector(q); if (b) b.click(); return !!b; }
@@ -63731,37 +63766,65 @@ _registerPanel(6, {
     function hash(s) { var a = 0xdeadbeef, b = 0x41c6ce57, i, c; for (i = 0; i < s.length; i++) { c = s.charCodeAt(i); a = Math.imul(a ^ c, 2654435761); b = Math.imul(b ^ c, 1597334677); } a = Math.imul(a ^ (a >>> 16), 2246822507) ^ Math.imul(b ^ (b >>> 13), 3266489909); b = Math.imul(b ^ (b >>> 16), 2246822507) ^ Math.imul(a ^ (a >>> 13), 3266489909); return (4294967296 * (2097151 & b) + (a >>> 0)).toString(36); }
     function plain(s) { if (!/^\s*[{[]/.test(s)) return s; try { return JSON.stringify(JSON.parse(s), function (k, v) { return STAMP.test(k) && ((typeof v === 'number' && v > 1e12) || (typeof v === 'string' && /^\d{4}-\d\d-\d\dT/.test(v))) ? undefined : v; }); } catch (e) { return s; } }
     function I() { var P = G.WTS_project; return P && P._internals && P._internals.isProjectKey ? P._internals : null; }
-    function name(k) { return I().isWellsKey(k) ? 'wells' : k; }
-    function sum(k) { var i = I(), v = null; try { v = k === 'wells' ? JSON.stringify((i.modules().wells || { read: function () { return null; } }).read()) : i.ls().getItem(k); } catch (e) { v = null; } return v == null || v === 'null' || twin(k, v) ? '' : hash(plain(String(v))); }
+    // A value of a well is counted under its well ('w2/wts_page_choke'), wherever it is kept: with the pages while the well is open, in its parked copy
+    // else. So looking at another well and coming back is no change. 'wells' = the names, fields and pads.
+    var ACT = null, PARK = null;
+    function act() { if (ACT) return ACT; try { return String(G.WTS_wells.active()); } catch (e) { return 'w1'; } }
+    function ofWell(k) { try { return !!G.WTS_wells._isWellKey(k); } catch (e) { return false; } }
+    function name(k) { return I().isWellsKey(k) ? 'wells' : ofWell(k) ? act() + '/' + k : k; }
+    function wellsNow() { ACT = act(); PARK = null; try { PARK = (I().modules().wells || { read: function () { return null; } }).read() || {}; return true; } catch (e) { PARK = {}; return false; } }      // false: the parked wells are still loading
+    function parked(id) { var w = ((PARK && PARK.wells) || []).filter(function (x) { return x.id === id; })[0]; return (w && w.data && w.data.keys) || {}; }
+    function text(id, k) { return id === null || id === act() ? I().value(k) : parked(id)[k]; }
+    function lost(named) { var i = I(), L = G.WTS_lsLost; return i && L ? L.keys(named).filter(function (k) { return i.isProjectKey(k) && !NOT.test(k); }) : []; }
+    function sum(n) {
+      var p = n.indexOf('/'), id = p > 0 ? n.slice(0, p) : null, k = id === null ? n : n.slice(p + 1), v = null;
+      try { v = k === 'wells' ? (PARK && PARK.wells ? JSON.stringify([PARK.wells.map(function (w) { return [w.id, w.name, w.parent || '']; }), PARK.tree || 0]) : null) : text(id, k); } catch (e) { v = null; }
+      return v == null || v === 'null' || twin(id, k, v) ? '' : hash(plain(String(v)));
+    }
     // the older record of a calculator (wts_choke beside wts_page_choke) is written at the first calculation and only repeats fields of the page: it says nothing new
-    function twin(k, v) {
-      if (!/^wts_[a-z0-9]+$/.test(k) || String(v).charAt(0) !== '{') return false; var f; try { f = JSON.parse(I().ls().getItem('wts_page_' + k.slice(4)) || 'null'); v = JSON.parse(v); } catch (e) { return false; }
+    function twin(id, k, v) {
+      if (!/^wts_[a-z0-9]+$/.test(k) || String(v).charAt(0) !== '{') return false; var f; try { f = JSON.parse(text(id, 'wts_page_' + k.slice(4)) || 'null'); v = JSON.parse(v); } catch (e) { return false; }
       f = f && f.f; var n = Object.keys(v); return !!f && n.length > 0 && n.every(function (i) { return f[i] !== undefined && typeof v[i] !== 'object' && (String(f[i]) === String(v[i]) || (v[i] !== '' && +f[i] === +v[i])); });
     }
-    function keys() { var i = I(), o = {}; if (!i || !i.ls()) return []; i.lsKeys(i.ls()).forEach(function (k) { if (i.isProjectKey(k) && !NOT.test(k)) o[name(k)] = 1; }); o.wells = 1; return Object.keys(o); }
+    function keys() {
+      var i = I(), o = {}; if (!i || !i.ls()) return []; i.lost(i.lsKeys(i.ls())).forEach(function (k) { if (i.isProjectKey(k) && !NOT.test(k)) o[name(k)] = 1; });
+      ((PARK && PARK.wells) || []).forEach(function (w) { Object.keys(parked(w.id)).forEach(function (k) { if (!NOT.test(k)) o[w.id + '/' + k] = 1; }); }); o.wells = 1; return Object.keys(o);
+    }
     function load() { if (FS) return FS; try { FS = JSON.parse(ls(KEY) || 'null'); } catch (e) { FS = null; } if (!FS || typeof FS !== 'object') FS = { name: '', at: null, last: null, sums: null }; FS.changed = {}; return FS; }
-    function store() { ls(KEY, JSON.stringify({ name: FS.name, at: FS.at, last: FS.last, sums: FS.sums })); }
+    function store() {                                 // when it cannot be kept the older note goes too: it would call the older values equal to the file after a reload
+      var s = JSON.stringify({ name: FS.name, at: FS.at, opened: FS.opened, last: FS.last, sums: FS.sums, cloud: FS.cloud }); if (ls(KEY) === s) return; ls(KEY, s); if (ls(KEY) !== s && typeof WTS_lsRemove === 'function') WTS_lsRemove(KEY);
+    }
     function look() {                                  // the keys that were written since the last look; the first time all of them
-      if (!I()) return; load(); if (timer) { clearTimeout(timer); timer = 0; } var p = pend, full = all; pend = {}; all = false; if (!FS.sums) { if (FS.last) store(); return; }
-      var ks = {}; if (full) keys().concat(Object.keys(FS.sums)).forEach(function (k) { ks[k] = 1; }); Object.keys(p).forEach(function (k) { ks[k] = 1; });
-      Object.keys(ks).forEach(function (k) { var s = sum(k); if (s === (FS.sums[k] || '')) delete FS.changed[k]; else if (p[k] === false && !FS.changed[k]) FS.sums[k] = s; else FS.changed[k] = 1; }); store();
+      if (!I()) return; load(); if (timer) { clearTimeout(timer); timer = 0; } var p = pend, every = all; pend = {}; all = false; ACT = PARK = null; if (!FS.sums) { if (FS.last) store(); return; }
+      var ks = {}, there = true; if (every || p.wells !== undefined) { there = wellsNow(); keys().concat(Object.keys(FS.sums), Object.keys(FS.changed)).forEach(function (k) { ks[k] = 1; }); } Object.keys(p).forEach(function (k) { ks[k] = 1; });
+      if (!there) { all = true; Object.keys(ks).forEach(function (k) { if (k === 'wells' || (k.indexOf('/') > 0 && k.indexOf(ACT + '/') !== 0)) delete ks[k]; }); if (G.WTS_store && !waits) { waits = true; G.WTS_store.init().then(function () { waits = false; H.saveState(); }, function () { /* stays as it is */ }); } }      // just started: the parked wells come from the device store
+      Object.keys(ks).forEach(function (k) { if (k.indexOf('/') > 0 && k.indexOf(act() + '/') !== 0 && !PARK) return; var s = sum(k); if (s === (FS.sums[k] || '')) delete FS.changed[k]; else if (p[k] === false && !FS.changed[k]) FS.sums[k] = s; else FS.changed[k] = 1; }); ACT = PARK = null; store();
     }
     H.wrote = function (k) {                           // 'wts:ls-write'
       var i = I(); if (!i || !k || !i.isProjectKey(k) || NOT.test(k)) return; load(); k = name(k); pend[k] = pend[k] || touched; if (touched) FS.last = new Date().toISOString();
       if (!FS.sums || !D.querySelector('[data-wts-project-toolbar] .wts-dot')) return;      // no project file to compare with, or no mark on the page: looked at when somebody asks
       if (timer) clearTimeout(timer); timer = setTimeout(function () { timer = 0; H.saveState(); }, 1000);
     };
-    H.file = function (d) {                            // 'wts:projectfile': {name} after a save or an open, null after New
-      load(); pend = {}; all = false; FS = { name: d && d.name ? String(d.name) : '', at: d && d.name ? new Date().toISOString() : null, last: null, sums: null, changed: {} };
-      if (FS.name && I()) { FS.sums = {}; keys().forEach(function (k) { FS.sums[k] = sum(k); }); } store(); H.saveState();
+    H.lost = function (k) {                            // 'wts:ls-lost': the storage of the device had no room for it
+      var i = I(); if (!i || !k || !i.isProjectKey(k) || NOT.test(k)) return; full = true; load(); pend[name(k)] = true; H.failed(FULL); if (timer) clearTimeout(timer); timer = setTimeout(function () { timer = 0; H.saveState(); }, 1000);
+    };
+    H.cloud = function (d) {                           // 'wts:sync-status' of the web page: the version kept in the account, for the first line of the menu
+      load(); var c = d && d.projectId && d.baseRev ? { rev: +d.baseRev || 0, at: d.lastSyncAt || null, dirty: d.state === 'dirty' } : null; if (JSON.stringify(c) === JSON.stringify(FS.cloud || null)) return; FS.cloud = c; store(); H.saveState();
+    };
+    H.file = function (d) {                            // 'wts:projectfile': {name} after a save, {name, opened, savedAt} after an open, null after New
+      load(); var now = new Date().toISOString(), n = d && d.name ? String(d.name) : '', L = G.WTS_lsLost; pend = {}; all = false; if (timer) { clearTimeout(timer); timer = 0; }
+      FS = { name: n, at: !n ? null : d.opened ? d.savedAt || now : now, opened: !!(n && d.opened && !d.savedAt), last: null, sums: null, cloud: n ? FS.cloud : null, changed: {} };
+      if (n && !d.opened && L) L.written(); if (sT) { clearTimeout(sT); sT = 0; } if (!failed) word('Save');
+      if (n && I()) { FS.sums = {}; wellsNow(); keys().forEach(function (k) { FS.sums[k] = sum(k); }); ACT = PARK = null; } store(); H.saveState();
     };
     H.touch = function () { touched = true; };         // a person did something in the page
     H.quiet = function () { touched = false; };        // a page is drawn: what it stores now it stores by itself
-    function clock(s) { var d = new Date(s); return isNaN(d) ? '' : (Date.now() - d > 72e6 ? d.toLocaleDateString('en-GB', { day: 'numeric', month: 'short' }) + ' ' : '') + d.toTimeString().slice(0, 5); }
+    function clock(s) { var d = new Date(s); return isNaN(d) ? '' : (Math.abs(Date.now() - d) > 72e6 ? d.toLocaleDateString('en-GB', d.getFullYear() === new Date().getFullYear() ? { day: 'numeric', month: 'short' } : { day: 'numeric', month: 'short', year: 'numeric' }) + ' ' : '') + d.toTimeString().slice(0, 5); }
     H.saveState = function () {
-      look(); load(); var n = Object.keys(FS.changed).length, form = !FS.name ? 'browser' : n ? 'changed' : 'equal', W = G.WTS_wells, w = '';
+      look(); load(); var gone = lost(true).length, c = FS.cloud, n = Object.keys(FS.changed).length + gone - lost().length, form = !FS.name ? 'browser' : n ? 'changed' : 'equal', W = G.WTS_wells, w = '';
       try { var a = W && W.active && W.active(), id = a && (a.id || a); w = a && a.name || (W.list().filter(function (x) { return x.id === id; })[0] || {}).name || ''; } catch (e) { w = ''; }
-      var text = (w ? w + ' · ' : '') + (form === 'browser' ? 'No project file yet. Kept in this browser' + (FS.last ? ', last change ' + clock(FS.last) : '') : form === 'equal' ? 'Equal to ' + FS.name + ', saved ' + clock(FS.at) : 'Changed since ' + FS.name + ' of ' + clock(FS.at));
+      if (full && !gone) { full = false; if (failed === FULL) H.failed(null); }      // everything found its place after all
+      var text = (w ? w + ' · ' : '') + (form === 'browser' ? (c ? 'No project file on this device · Cloud version ' + c.rev + (c.at ? ', ' + clock(c.at) : '') + (c.dirty ? ', changed since' : '') : 'No project file yet' + (gone ? '' : '. Kept in this browser' + (FS.last ? ', last change ' + clock(FS.last) : ''))) : form === 'equal' ? 'Equal to ' + FS.name + (FS.opened ? ', opened ' : ', saved ') + clock(FS.at) : 'Changed since ' + FS.name + ' of ' + clock(FS.at)) + (gone ? '. This browser could not keep the last changes: its storage is full' : '');
       var b = HAS && D.querySelector('[data-wts-project-toolbar] [data-act="save"]'), dot = b && b.querySelector('.wts-dot');
       if (dot) { dot.className = 'wts-dot' + (form === 'equal' ? ' is-file' : form === 'changed' ? ' is-changed' : ''); b.setAttribute('aria-label', (failed ? 'Not saved. ' : '') + 'Save, ' + (form === 'browser' ? 'no project file yet' : form === 'equal' ? 'equal to the project file' : 'changed since the last project file')); var l = D.querySelector('[data-wts-project-toolbar] .wts-status-l'); if (l) l.textContent = text; }
       return { form: form, name: FS.name, text: text, changed: Object.keys(FS.changed) };
@@ -63774,7 +63837,7 @@ _registerPanel(6, {
     D.addEventListener('pointerdown', function (e) {   // a tap on plain page area sends no click on some phones
       var t = e.target; if (!t || !t.closest) return;
       MENUS.forEach(function (m) { if (m.isOpen() && !m.panel.contains(t) && !m.btn.contains(t)) m.close(); }); STRIPS.forEach(function (s) { if (here(s.el)) s.outside(t); });
-      if (SIDE.state().pop && !t.closest('#sidebar') && !t.closest('#navOpenBtn')) SIDE.pop(false);
+      if (SIDE.state().pop && !t.closest('#sidebar') && !t.closest('#navOpenBtn') && t.id !== 'sidebarOverlay') SIDE.pop(false);      // on the clear layer the click closes it, or that click would reach the page
     }, true);
     D.addEventListener('keydown', function (e) {
       if (e.key !== 'Escape') return; var m = MENUS.filter(function (x) { return x.isOpen(); })[0]; if (m) { e.preventDefault(); e.stopPropagation(); m.close(); back(m.btn); return; }
@@ -63795,6 +63858,14 @@ _registerPanel(6, {
     D.addEventListener('h2oil:pagechange', function () { TIDY(true); SIDE._page(); });
     D.addEventListener('wts:unit-system-changed', function () { FOLDS.forEach(function (f) { if (here(f.el)) f.sum(); }); });
     D.addEventListener('wts:ls-write', function (e) { HEADER.wrote(e.detail && e.detail.key); });
+    D.addEventListener('wts:ls-lost', function (e) { HEADER.lost(e.detail && e.detail.key); });
+    D.addEventListener('wts:sync-status', function (e) { HEADER.cloud(e.detail); });
+    // a list whose chosen text does not fit shows it as its tooltip (the open list shows it in full)
+    D.addEventListener('pointerover', function (e) {
+      var s = e.target; if (!s || s.tagName !== 'SELECT' || !s.closest('#pgBody') || (s.title && s.title !== s.__cut)) return; var o = s.options[s.selectedIndex], t = o ? o.text.trim() : '', c; if (s.title && s.__cut === t) return;
+      try { c = mk('canvas').getContext('2d'); c.font = G.getComputedStyle(s).font; t = c.measureText(t).width > s.clientWidth - 30 ? t : ''; } catch (x) { t = ''; }
+      if (t) s.title = s.__cut = t; else if (s.__cut) { s.removeAttribute('title'); s.__cut = null; }
+    });
     D.addEventListener('wts:projectfile', function (e) { HEADER.file(e.detail); });
     if (G.addEventListener) G.addEventListener('resize', function () { SIDE._turn(); LAYOUT(); });
   }
@@ -65243,10 +65314,17 @@ _registerPanel(6, {
     function _isWellsKey(k) { return /^wts_wells$|^wts_well_/.test(String(k)); }
 
     function _readClientInfo() {
-        var ls = _ls();
-        try { return JSON.parse((ls && ls.getItem('h2oil_client_info')) || '{}') || {}; }
+        try { return JSON.parse(_value('h2oil_client_info') || '{}') || {}; }
         catch (e) { return {}; }
     }
+
+    // 6.3: the device storage can be full. The host keeps the text of a write that failed (window.WTS_lsLost): it is newer than what the storage holds,
+    // so the file, the parked copy of a well and the mark in Save take it first. _withLost(keys, named): the keys with those added.
+    function _withLost(keys, named) {
+        var L = G.WTS_lsLost, l = L ? L.keys(named) : [];
+        return l.length ? keys.concat(l.filter(function (k) { return keys.indexOf(k) === -1; })) : keys;
+    }
+    function _value(k) { var L = G.WTS_lsLost, v = L ? L.get(k) : null, ls = _ls(); return v !== null ? v : ls ? ls.getItem(k) : null; }
 
     // Remove every project key (keeps preferences + libraries). Keeps the
     // "Report prepared by" part of Client & Well Info.
@@ -65255,7 +65333,7 @@ _registerPanel(6, {
         if (!ls) return [];
         var ci = _readClientInfo();
         var removed = [];
-        var keys = _lsKeys(ls);
+        var keys = _withLost(_lsKeys(ls), true);
         for (var i = 0; i < keys.length; i++) {
             var k = keys[i];
             if (!_isProjectKey(k) || _isLibraryKey(k) || _isWellsKey(k)) continue;
@@ -65760,11 +65838,11 @@ _registerPanel(6, {
                 _flushAutosave();
                 var ls = _ls();
                 if (!ls) return null;
-                var keys = _lsKeys(ls).filter(function (k) { return _isProjectKey(k) && !_isWellsKey(k); }).sort();
+                var keys = _withLost(_lsKeys(ls)).filter(function (k) { return _isProjectKey(k) && !_isWellsKey(k); }).sort();
                 var out = {}, skipped = [], n = 0;
                 for (var i = 0; i < keys.length; i++) {
                     var v = null;
-                    try { v = ls.getItem(keys[i]); } catch (e) { v = null; }
+                    try { v = _value(keys[i]); } catch (e) { v = null; }
                     if (v == null) continue;
                     if (v.length > MAX_KEY_CHARS) {
                         skipped.push({ key: keys[i], chars: v.length });
@@ -65792,7 +65870,7 @@ _registerPanel(6, {
                     if (!_isProjectKey(k) || _isWellsKey(k) || typeof keys[k] !== 'string') continue;
                     if (_isLibraryKey(k) && ls.getItem(k) != null) continue;  // keep local library
                     try { ls.setItem(k, keys[k]); }   /* ls-raw: storage.write (load path; wts:project-loaded follows) */
-                    catch (e) { _warn('[WTS_project] storage: could not write ' + k, e); }
+                    catch (e) { _warn('[WTS_project] storage: could not write ' + k, e); if (G.WTS_lsLost) G.WTS_lsLost.put(k, keys[k]); }
                 }
             }
         });
@@ -66023,16 +66101,18 @@ _registerPanel(6, {
     function _hasOpenPicker() {
         return _hasWin && typeof G.showOpenFilePicker === 'function' && !_isIOSApp();
     }
-    function _notifyFile() {
+    function _notifyFile(opened) {
         try {
             if (_hasDoc && typeof CustomEvent === 'function') {
-                document.dispatchEvent(new CustomEvent('wts:projectfile', { detail: currentFile() }));
+                var d = currentFile();
+                if (d && opened !== undefined) { d.opened = true; d.savedAt = opened || null; }   // 6.3: a file that was opened says when it was saved
+                document.dispatchEvent(new CustomEvent('wts:projectfile', { detail: d }));
             }
         } catch (e) {}
     }
-    function _setCurrent(handle, name) {
+    function _setCurrent(handle, name, opened) {
         _current = { handle: handle || null, name: name || null };
-        _notifyFile();
+        _notifyFile(opened);
     }
     function currentFile() {
         return _current.name ? { name: _current.name, hasHandle: !!_current.handle } : null;
@@ -66142,7 +66222,7 @@ _registerPanel(6, {
             return h.getFile().then(function (file) {
                 return G.Promise.resolve(_guarded('open', function () { return _named(load(file), file.name); })).then(function (r) {
                     if (r && r.cancelled) return r;
-                    if (r && !r.error) _setCurrent(h, file.name);
+                    if (r && !r.error) _setCurrent(h, file.name, r.savedAt || null);
                     if (r) r.filename = file.name;
                     return r;
                 });
@@ -66226,6 +66306,7 @@ _registerPanel(6, {
         var res = _applyPayload(obj, opts);
         var waits = (res && res._waits) || [];
         if (res) delete res._waits;
+        if (res && !res.error && typeof obj.savedAt === 'string' && !isNaN(Date.parse(obj.savedAt))) res.savedAt = obj.savedAt;
         if (res && !res.error && res.loaded.length) {
             var touched = ['prism', 'prism_dataset', 'pvt', 'storage'].some(function (m) { return res.loaded.indexOf(m) !== -1; });
             if (touched) _prismSync('project-load');
@@ -66570,7 +66651,7 @@ _registerPanel(6, {
                     if (res && res.error) {
                         _setStatus('Open failed: ' + res.error, 'err');
                     } else {
-                        _setCurrent(null, f.name);
+                        _setCurrent(null, f.name, res && res.savedAt || null);
                         _setStatus(_loadedMsg(res, f.name), 'ok');
                     }
                     picker.value = '';
@@ -66630,7 +66711,7 @@ _registerPanel(6, {
         _internals: {
             modules: function () { return MODULES; },
             applyPayload: _applyPayload,
-            ls: _ls, lsKeys: _lsKeys,
+            ls: _ls, lsKeys: _lsKeys, value: _value, lost: _withLost,
             isProjectKey: _isProjectKey, isLibraryKey: _isLibraryKey, isWellsKey: _isWellsKey, isPrefKey: _isPrefKey,
             guarded: _guarded, pageKeyMatch: _pageKeyMatch,
             flushAutosave: _flushAutosave, prismSync: _prismSync, emit: _emit, rerender: _rerender,
@@ -66828,7 +66909,7 @@ _registerPanel(6, {
         return String(s == null ? '' : s).replace(/[\u0000-\u001f<>]/g, '').replace(/\s+/g, ' ').trim().substring(0, NAME_MAX);
     }
     function _ciOf(raw) { var o = _parse(raw); return (o && typeof o === 'object' && !Array.isArray(o)) ? o : {}; }
-    function _ciActive() { var ls = _ls(); return ls ? _ciOf(ls.getItem('h2oil_client_info')) : {}; }
+    function _ciActive() { var ls = _ls(), I = _I(); return ls ? _ciOf(I && I.value ? I.value('h2oil_client_info') : ls.getItem('h2oil_client_info')) : {}; }
 
     // ───────────────────────────────────────────────────────────────
     // Well list
@@ -67321,11 +67402,11 @@ _registerPanel(6, {
         if (light && PA && typeof PA.flushIfDirty === 'function') { try { PA.flushIfDirty(); } catch (e) {} } else I.flushAutosave();
         _persistPrism();
         if (!light) _writeResultsCache();
-        var keys = {}, all = _keys(ls);
+        var keys = {}, all = I.lost ? I.lost(_keys(ls)) : _keys(ls);
         for (var i = 0; i < all.length; i++) {
             if (!_isWellKey(all[i])) continue;
             var v = null;
-            try { v = ls.getItem(all[i]); } catch (e) {}
+            try { v = I.value ? I.value(all[i]) : ls.getItem(all[i]); } catch (e) {}   // 6.3: a text that did not fit into the storage is newer than the stored one
             if (v != null) keys[all[i]] = String(v);
         }
         var M = I.modules(), mods = {};
@@ -67337,7 +67418,8 @@ _registerPanel(6, {
         return { v: 1, savedAt: _nowISO(), keys: keys, modules: mods };
     }
     function _clearActive(ls) {
-        _keys(ls).filter(_isWellKey).forEach(function (k) { _del(ls, k); });
+        var I = _I(), all = _keys(ls);
+        (I && I.lost ? I.lost(all, true) : all).filter(_isWellKey).forEach(function (k) { _del(ls, k); });
     }
     // In-memory state back to "no well loaded" (keeps the unit system).
     function _resetMemory() {
@@ -67469,7 +67551,7 @@ _registerPanel(6, {
             // Roll back: the target stays parked, the previous well comes back.
             _clearActive(ls);
             if (targetRaw != null) _writeBlob(id, targetRaw, true);
-            _writeKeys(ls, cur.keys);
+            _writeKeys(ls, cur.keys).forEach(function (k) { if (G.WTS_lsLost) G.WTS_lsLost.put(k, cur.keys[k]); });   // 6.3: kept for this session
             _delBlob(from);
             _resetMemory();
             _applyModules(cur.modules);
@@ -67965,7 +68047,8 @@ _registerPanel(6, {
         '.wts-mw-menu .wts-mw-row{display:flex;gap:4px;align-items:center;padding:4px 10px}.wts-mw-menu .wts-mw-row select{flex:1 1 0;max-width:none;height:32px;padding:0 6px;border-radius:6px}.wts-mw-menu .wts-mw-row button{width:auto;min-height:32px;border:1px solid var(--border,#30363d);border-radius:6px;background:var(--bg3,#1c2128)}' +
         '.wts-mw-menu .wts-mw-h{font-size:11px;color:var(--text3,#6e7681);padding:4px 10px 0}' +
         '.wts-mw-msg{font-size:11px;color:var(--text2,#8b949e);min-height:0;padding:0 10px}.wts-mw-msg:not(:empty){padding:4px 10px}' +
-        '@media (max-width:600px){.wts-mw-menu{width:auto}}';
+        '@media (max-width:600px){.wts-mw-menu{width:auto}}' +
+        '@media (pointer:coarse){.wts-mw-menu .wts-mw-row button{min-height:40px}.wts-mw-menu .wts-mw-row select{height:40px}}';
     function _ensureCss() {
         if (!_hasDoc || document.getElementById('wts-mw-css')) return;
         try {

@@ -195,10 +195,17 @@
     function _isWellsKey(k) { return /^wts_wells$|^wts_well_/.test(String(k)); }
 
     function _readClientInfo() {
-        var ls = _ls();
-        try { return JSON.parse((ls && ls.getItem('h2oil_client_info')) || '{}') || {}; }
+        try { return JSON.parse(_value('h2oil_client_info') || '{}') || {}; }
         catch (e) { return {}; }
     }
+
+    // 6.3: the device storage can be full. The host keeps the text of a write that failed (window.WTS_lsLost): it is newer than what the storage holds,
+    // so the file, the parked copy of a well and the mark in Save take it first. _withLost(keys, named): the keys with those added.
+    function _withLost(keys, named) {
+        var L = G.WTS_lsLost, l = L ? L.keys(named) : [];
+        return l.length ? keys.concat(l.filter(function (k) { return keys.indexOf(k) === -1; })) : keys;
+    }
+    function _value(k) { var L = G.WTS_lsLost, v = L ? L.get(k) : null, ls = _ls(); return v !== null ? v : ls ? ls.getItem(k) : null; }
 
     // Remove every project key (keeps preferences + libraries). Keeps the
     // "Report prepared by" part of Client & Well Info.
@@ -207,7 +214,7 @@
         if (!ls) return [];
         var ci = _readClientInfo();
         var removed = [];
-        var keys = _lsKeys(ls);
+        var keys = _withLost(_lsKeys(ls), true);
         for (var i = 0; i < keys.length; i++) {
             var k = keys[i];
             if (!_isProjectKey(k) || _isLibraryKey(k) || _isWellsKey(k)) continue;
@@ -712,11 +719,11 @@
                 _flushAutosave();
                 var ls = _ls();
                 if (!ls) return null;
-                var keys = _lsKeys(ls).filter(function (k) { return _isProjectKey(k) && !_isWellsKey(k); }).sort();
+                var keys = _withLost(_lsKeys(ls)).filter(function (k) { return _isProjectKey(k) && !_isWellsKey(k); }).sort();
                 var out = {}, skipped = [], n = 0;
                 for (var i = 0; i < keys.length; i++) {
                     var v = null;
-                    try { v = ls.getItem(keys[i]); } catch (e) { v = null; }
+                    try { v = _value(keys[i]); } catch (e) { v = null; }
                     if (v == null) continue;
                     if (v.length > MAX_KEY_CHARS) {
                         skipped.push({ key: keys[i], chars: v.length });
@@ -744,7 +751,7 @@
                     if (!_isProjectKey(k) || _isWellsKey(k) || typeof keys[k] !== 'string') continue;
                     if (_isLibraryKey(k) && ls.getItem(k) != null) continue;  // keep local library
                     try { ls.setItem(k, keys[k]); }   /* ls-raw: storage.write (load path; wts:project-loaded follows) */
-                    catch (e) { _warn('[WTS_project] storage: could not write ' + k, e); }
+                    catch (e) { _warn('[WTS_project] storage: could not write ' + k, e); if (G.WTS_lsLost) G.WTS_lsLost.put(k, keys[k]); }
                 }
             }
         });
@@ -975,16 +982,18 @@
     function _hasOpenPicker() {
         return _hasWin && typeof G.showOpenFilePicker === 'function' && !_isIOSApp();
     }
-    function _notifyFile() {
+    function _notifyFile(opened) {
         try {
             if (_hasDoc && typeof CustomEvent === 'function') {
-                document.dispatchEvent(new CustomEvent('wts:projectfile', { detail: currentFile() }));
+                var d = currentFile();
+                if (d && opened !== undefined) { d.opened = true; d.savedAt = opened || null; }   // 6.3: a file that was opened says when it was saved
+                document.dispatchEvent(new CustomEvent('wts:projectfile', { detail: d }));
             }
         } catch (e) {}
     }
-    function _setCurrent(handle, name) {
+    function _setCurrent(handle, name, opened) {
         _current = { handle: handle || null, name: name || null };
-        _notifyFile();
+        _notifyFile(opened);
     }
     function currentFile() {
         return _current.name ? { name: _current.name, hasHandle: !!_current.handle } : null;
@@ -1094,7 +1103,7 @@
             return h.getFile().then(function (file) {
                 return G.Promise.resolve(_guarded('open', function () { return _named(load(file), file.name); })).then(function (r) {
                     if (r && r.cancelled) return r;
-                    if (r && !r.error) _setCurrent(h, file.name);
+                    if (r && !r.error) _setCurrent(h, file.name, r.savedAt || null);
                     if (r) r.filename = file.name;
                     return r;
                 });
@@ -1178,6 +1187,7 @@
         var res = _applyPayload(obj, opts);
         var waits = (res && res._waits) || [];
         if (res) delete res._waits;
+        if (res && !res.error && typeof obj.savedAt === 'string' && !isNaN(Date.parse(obj.savedAt))) res.savedAt = obj.savedAt;
         if (res && !res.error && res.loaded.length) {
             var touched = ['prism', 'prism_dataset', 'pvt', 'storage'].some(function (m) { return res.loaded.indexOf(m) !== -1; });
             if (touched) _prismSync('project-load');
@@ -1522,7 +1532,7 @@
                     if (res && res.error) {
                         _setStatus('Open failed: ' + res.error, 'err');
                     } else {
-                        _setCurrent(null, f.name);
+                        _setCurrent(null, f.name, res && res.savedAt || null);
                         _setStatus(_loadedMsg(res, f.name), 'ok');
                     }
                     picker.value = '';
@@ -1582,7 +1592,7 @@
         _internals: {
             modules: function () { return MODULES; },
             applyPayload: _applyPayload,
-            ls: _ls, lsKeys: _lsKeys,
+            ls: _ls, lsKeys: _lsKeys, value: _value, lost: _withLost,
             isProjectKey: _isProjectKey, isLibraryKey: _isLibraryKey, isWellsKey: _isWellsKey, isPrefKey: _isPrefKey,
             guarded: _guarded, pageKeyMatch: _pageKeyMatch,
             flushAutosave: _flushAutosave, prismSync: _prismSync, emit: _emit, rerender: _rerender,

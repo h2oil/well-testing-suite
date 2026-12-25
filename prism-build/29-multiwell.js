@@ -160,7 +160,7 @@
         return String(s == null ? '' : s).replace(/[\u0000-\u001f<>]/g, '').replace(/\s+/g, ' ').trim().substring(0, NAME_MAX);
     }
     function _ciOf(raw) { var o = _parse(raw); return (o && typeof o === 'object' && !Array.isArray(o)) ? o : {}; }
-    function _ciActive() { var ls = _ls(); return ls ? _ciOf(ls.getItem('h2oil_client_info')) : {}; }
+    function _ciActive() { var ls = _ls(), I = _I(); return ls ? _ciOf(I && I.value ? I.value('h2oil_client_info') : ls.getItem('h2oil_client_info')) : {}; }
 
     // ───────────────────────────────────────────────────────────────
     // Well list
@@ -653,11 +653,11 @@
         if (light && PA && typeof PA.flushIfDirty === 'function') { try { PA.flushIfDirty(); } catch (e) {} } else I.flushAutosave();
         _persistPrism();
         if (!light) _writeResultsCache();
-        var keys = {}, all = _keys(ls);
+        var keys = {}, all = I.lost ? I.lost(_keys(ls)) : _keys(ls);
         for (var i = 0; i < all.length; i++) {
             if (!_isWellKey(all[i])) continue;
             var v = null;
-            try { v = ls.getItem(all[i]); } catch (e) {}
+            try { v = I.value ? I.value(all[i]) : ls.getItem(all[i]); } catch (e) {}   // 6.3: a text that did not fit into the storage is newer than the stored one
             if (v != null) keys[all[i]] = String(v);
         }
         var M = I.modules(), mods = {};
@@ -669,7 +669,8 @@
         return { v: 1, savedAt: _nowISO(), keys: keys, modules: mods };
     }
     function _clearActive(ls) {
-        _keys(ls).filter(_isWellKey).forEach(function (k) { _del(ls, k); });
+        var I = _I(), all = _keys(ls);
+        (I && I.lost ? I.lost(all, true) : all).filter(_isWellKey).forEach(function (k) { _del(ls, k); });
     }
     // In-memory state back to "no well loaded" (keeps the unit system).
     function _resetMemory() {
@@ -801,7 +802,7 @@
             // Roll back: the target stays parked, the previous well comes back.
             _clearActive(ls);
             if (targetRaw != null) _writeBlob(id, targetRaw, true);
-            _writeKeys(ls, cur.keys);
+            _writeKeys(ls, cur.keys).forEach(function (k) { if (G.WTS_lsLost) G.WTS_lsLost.put(k, cur.keys[k]); });   // 6.3: kept for this session
             _delBlob(from);
             _resetMemory();
             _applyModules(cur.modules);
@@ -1297,7 +1298,8 @@
         '.wts-mw-menu .wts-mw-row{display:flex;gap:4px;align-items:center;padding:4px 10px}.wts-mw-menu .wts-mw-row select{flex:1 1 0;max-width:none;height:32px;padding:0 6px;border-radius:6px}.wts-mw-menu .wts-mw-row button{width:auto;min-height:32px;border:1px solid var(--border,#30363d);border-radius:6px;background:var(--bg3,#1c2128)}' +
         '.wts-mw-menu .wts-mw-h{font-size:11px;color:var(--text3,#6e7681);padding:4px 10px 0}' +
         '.wts-mw-msg{font-size:11px;color:var(--text2,#8b949e);min-height:0;padding:0 10px}.wts-mw-msg:not(:empty){padding:4px 10px}' +
-        '@media (max-width:600px){.wts-mw-menu{width:auto}}';
+        '@media (max-width:600px){.wts-mw-menu{width:auto}}' +
+        '@media (pointer:coarse){.wts-mw-menu .wts-mw-row button{min-height:40px}.wts-mw-menu .wts-mw-row select{height:40px}}';
     function _ensureCss() {
         if (!_hasDoc || document.getElementById('wts-mw-css')) return;
         try {

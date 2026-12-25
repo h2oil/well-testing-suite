@@ -448,7 +448,7 @@
 
   // ── the left menu: shown or hidden (3.3) ─────────────────────────────
   var SIDE = (function () {
-    var KEY = 'wts_ui_nav_hidden', held = false, lastW = G.innerWidth || 1280;
+    var KEY = 'wts_ui_nav_hidden', held = false, lastW = G.innerWidth || 1280, wide = lastW > 768;
     function ready() { return HAS && !!($('navHideBtn') && $('navOpenBtn') && $('sidebar')); }
     function want() { var s = ls(KEY); return s === null || s === undefined ? (G.innerWidth || 1280) < 1000 || (G.innerHeight || 800) <= 480 : s === '1'; }      // no choice stored: hidden when the window is under 1,000 px wide or at most 480 px high
     function st() { var c = HAS && D.body.classList; return { off: !!c && c.contains('nav-off'), pop: !!c && c.contains('nav-pop'), held: held }; }
@@ -457,18 +457,22 @@
     var M = {
       hide: function () { if (!ready()) return; ls(KEY, '1'); set(true); }, show: function () { if (!ready()) return; held = false; ls(KEY, '0'); set(false); },
       hold: function (on) { held = !!on; set(held || want()); },
-      pop: function (on, byKey) { if (!ready() || !st().off) return; D.body.classList.toggle('nav-pop', !!on); paint(); var f = $('sb_search'); if (on && f && (byKey || mq('(pointer:fine)'))) f.focus(); },
-      state: st
+      pop: function (on, byKey) { if (!ready() || !st().off) return; D.body.classList.toggle('nav-pop', !!on); paint(); var f = $('sb_search'), a = D.activeElement; if (!on && a && a.blur && $('sidebar').contains(a)) a.blur(); if (on && f && (byKey || mq('(pointer:fine)'))) f.focus(); },
+      state: st, ready: ready
     };
     M._init = function () {
-      if (!ready() || M._on) return; M._on = true; var h = $('navHideBtn'), o = $('navOpenBtn'), sb = $('sidebar');
+      if (!ready() || M._on) return; M._on = true; var h = $('navHideBtn'), o = $('navOpenBtn'), sb = $('sidebar'), ov = $('sidebarOverlay');
+      if (ov) ov.addEventListener('click', function () { if (st().pop) M.pop(false); });      // the clear layer beside the open menu takes the press: nothing under it is pressed
       h.addEventListener('click', function () { if (st().off) M.show(); else { M.hide(); o.focus({ preventScroll: true }); } });
       o.addEventListener('click', function (e) { e.stopPropagation(); if ((G.innerWidth || 1280) <= 768) { if (G.toggleMobileSidebar) G.toggleMobileSidebar(); return; } M.pop(!st().pop, e.detail === 0); });
       sb.addEventListener('focusout', function (e) { if (st().pop && e.relatedTarget && !sb.contains(e.relatedTarget)) M.pop(false); });      // Tab leaves the menu that lies over the page: it closes
       if (want()) D.body.classList.add('nav-off'); paint();
     };
     M._turn = function () {                            // the device was turned; never when only the height changes (screen keyboard), never while a field has the focus
-      if (!ready() || G.innerWidth === lastW) return; var a = D.activeElement; if (a && /^(INPUT|SELECT|TEXTAREA)$/.test(a.tagName)) return; lastW = G.innerWidth; var s = ls(KEY); if ((s === null || s === undefined) && !held) { var w = want(); if (w !== st().off) set(w); }
+      if (!ready()) return; var big = (G.innerWidth || 1280) > 768, a, ov = $('sidebarOverlay');
+      if (big !== wide) { wide = big; if (wide && ov && ov.classList.contains('show') && G.closeMobileSidebar) G.closeMobileSidebar(); if (!wide) M.pop(false); }      // the drawer of the phone and the menu over the page do not outlive their form
+      if (G.innerWidth === lastW) return;
+      a = D.activeElement; if (a && /^(INPUT|SELECT|TEXTAREA)$/.test(a.tagName)) return; lastW = G.innerWidth; var s = ls(KEY); if ((s === null || s === undefined) && !held) { var w = want(); if (w !== st().off) set(w); }
     };
     M._page = function () { if (!st().pop) return; M.pop(false); var g = $('pgBody'); if (g) g.focus({ preventScroll: true }); };
     return M;
@@ -476,7 +480,7 @@
 
   // ── the header (3.2): rows of the modules, short title, commands, the mark in Save ──
   var HEADER = (function () {
-    var ITEMS = {}, H = {}, KEY = 'wtspref_file_state', FS = null, pend = {}, all = true, touched = false, timer = 0;
+    var ITEMS = {}, H = {}, KEY = 'wtspref_file_state', FS = null, pend = {}, all = true, touched = false, timer = 0, waits = false;
     H.items = function (r, o) { ITEMS[r] = o || {}; };                                                   // {file, first, export: function () → rows, only}
     H.rows = function (r, which) { var f = ITEMS[r] && ITEMS[r][which]; try { return f ? f() || [] : []; } catch (e) { return []; } };
     H.only = function (r) { return !!(ITEMS[r] && ITEMS[r].only); };
@@ -507,11 +511,11 @@
       }
     };
     // the word in the button: "Saved" for 4 s, "Not saved" until the next action; the reason stands in the reminder line
-    var failed = null, sT = 0;
+    var failed = null, sT = 0, full = false, FULL = 'Device storage is full: some changes were not saved on this device. Press Save to keep a copy of your work.';
     function word(t) { var b = saveBtn(), s = b && b.querySelector('[data-role="savetxt"]'); if (!s) return; s.textContent = t; b.classList.toggle('is-err', !!failed); }
     function saveBtn() { return HAS ? D.querySelector('[data-wts-project-toolbar] [data-act="save"]') : null; }
     H.saved = function () { H.failed(null); word('Saved'); if (sT) clearTimeout(sT); sT = setTimeout(function () { sT = 0; if (!failed) word('Save'); }, 4000); };
-    H.failed = function (why) { if (!why && !failed) return; failed = why || null; word(failed ? 'Not saved' : 'Save'); NOTE(failed ? { id: 'wtsNotSaved', text: failed, bad: true, first: true, keep: true } : 'wtsNotSaved'); H.saveState(); };
+    H.failed = function (why) { if ((why || null) === failed) return; failed = why || null; word(failed ? 'Not saved' : 'Save'); NOTE(failed ? { id: 'wtsNotSaved', text: failed, bad: true, first: true, keep: true } : 'wtsNotSaved'); H.saveState(); };
 
     // every command of the header; the search box lists exactly these (its present ids stay)
     function press(q) { var b = D.querySelector(q); if (b) b.click(); return !!b; }
@@ -557,37 +561,65 @@
     function hash(s) { var a = 0xdeadbeef, b = 0x41c6ce57, i, c; for (i = 0; i < s.length; i++) { c = s.charCodeAt(i); a = Math.imul(a ^ c, 2654435761); b = Math.imul(b ^ c, 1597334677); } a = Math.imul(a ^ (a >>> 16), 2246822507) ^ Math.imul(b ^ (b >>> 13), 3266489909); b = Math.imul(b ^ (b >>> 16), 2246822507) ^ Math.imul(a ^ (a >>> 13), 3266489909); return (4294967296 * (2097151 & b) + (a >>> 0)).toString(36); }
     function plain(s) { if (!/^\s*[{[]/.test(s)) return s; try { return JSON.stringify(JSON.parse(s), function (k, v) { return STAMP.test(k) && ((typeof v === 'number' && v > 1e12) || (typeof v === 'string' && /^\d{4}-\d\d-\d\dT/.test(v))) ? undefined : v; }); } catch (e) { return s; } }
     function I() { var P = G.WTS_project; return P && P._internals && P._internals.isProjectKey ? P._internals : null; }
-    function name(k) { return I().isWellsKey(k) ? 'wells' : k; }
-    function sum(k) { var i = I(), v = null; try { v = k === 'wells' ? JSON.stringify((i.modules().wells || { read: function () { return null; } }).read()) : i.ls().getItem(k); } catch (e) { v = null; } return v == null || v === 'null' || twin(k, v) ? '' : hash(plain(String(v))); }
+    // A value of a well is counted under its well ('w2/wts_page_choke'), wherever it is kept: with the pages while the well is open, in its parked copy
+    // else. So looking at another well and coming back is no change. 'wells' = the names, fields and pads.
+    var ACT = null, PARK = null;
+    function act() { if (ACT) return ACT; try { return String(G.WTS_wells.active()); } catch (e) { return 'w1'; } }
+    function ofWell(k) { try { return !!G.WTS_wells._isWellKey(k); } catch (e) { return false; } }
+    function name(k) { return I().isWellsKey(k) ? 'wells' : ofWell(k) ? act() + '/' + k : k; }
+    function wellsNow() { ACT = act(); PARK = null; try { PARK = (I().modules().wells || { read: function () { return null; } }).read() || {}; return true; } catch (e) { PARK = {}; return false; } }      // false: the parked wells are still loading
+    function parked(id) { var w = ((PARK && PARK.wells) || []).filter(function (x) { return x.id === id; })[0]; return (w && w.data && w.data.keys) || {}; }
+    function text(id, k) { return id === null || id === act() ? I().value(k) : parked(id)[k]; }
+    function lost(named) { var i = I(), L = G.WTS_lsLost; return i && L ? L.keys(named).filter(function (k) { return i.isProjectKey(k) && !NOT.test(k); }) : []; }
+    function sum(n) {
+      var p = n.indexOf('/'), id = p > 0 ? n.slice(0, p) : null, k = id === null ? n : n.slice(p + 1), v = null;
+      try { v = k === 'wells' ? (PARK && PARK.wells ? JSON.stringify([PARK.wells.map(function (w) { return [w.id, w.name, w.parent || '']; }), PARK.tree || 0]) : null) : text(id, k); } catch (e) { v = null; }
+      return v == null || v === 'null' || twin(id, k, v) ? '' : hash(plain(String(v)));
+    }
     // the older record of a calculator (wts_choke beside wts_page_choke) is written at the first calculation and only repeats fields of the page: it says nothing new
-    function twin(k, v) {
-      if (!/^wts_[a-z0-9]+$/.test(k) || String(v).charAt(0) !== '{') return false; var f; try { f = JSON.parse(I().ls().getItem('wts_page_' + k.slice(4)) || 'null'); v = JSON.parse(v); } catch (e) { return false; }
+    function twin(id, k, v) {
+      if (!/^wts_[a-z0-9]+$/.test(k) || String(v).charAt(0) !== '{') return false; var f; try { f = JSON.parse(text(id, 'wts_page_' + k.slice(4)) || 'null'); v = JSON.parse(v); } catch (e) { return false; }
       f = f && f.f; var n = Object.keys(v); return !!f && n.length > 0 && n.every(function (i) { return f[i] !== undefined && typeof v[i] !== 'object' && (String(f[i]) === String(v[i]) || (v[i] !== '' && +f[i] === +v[i])); });
     }
-    function keys() { var i = I(), o = {}; if (!i || !i.ls()) return []; i.lsKeys(i.ls()).forEach(function (k) { if (i.isProjectKey(k) && !NOT.test(k)) o[name(k)] = 1; }); o.wells = 1; return Object.keys(o); }
+    function keys() {
+      var i = I(), o = {}; if (!i || !i.ls()) return []; i.lost(i.lsKeys(i.ls())).forEach(function (k) { if (i.isProjectKey(k) && !NOT.test(k)) o[name(k)] = 1; });
+      ((PARK && PARK.wells) || []).forEach(function (w) { Object.keys(parked(w.id)).forEach(function (k) { if (!NOT.test(k)) o[w.id + '/' + k] = 1; }); }); o.wells = 1; return Object.keys(o);
+    }
     function load() { if (FS) return FS; try { FS = JSON.parse(ls(KEY) || 'null'); } catch (e) { FS = null; } if (!FS || typeof FS !== 'object') FS = { name: '', at: null, last: null, sums: null }; FS.changed = {}; return FS; }
-    function store() { ls(KEY, JSON.stringify({ name: FS.name, at: FS.at, last: FS.last, sums: FS.sums })); }
+    function store() {                                 // when it cannot be kept the older note goes too: it would call the older values equal to the file after a reload
+      var s = JSON.stringify({ name: FS.name, at: FS.at, opened: FS.opened, last: FS.last, sums: FS.sums, cloud: FS.cloud }); if (ls(KEY) === s) return; ls(KEY, s); if (ls(KEY) !== s && typeof WTS_lsRemove === 'function') WTS_lsRemove(KEY);
+    }
     function look() {                                  // the keys that were written since the last look; the first time all of them
-      if (!I()) return; load(); if (timer) { clearTimeout(timer); timer = 0; } var p = pend, full = all; pend = {}; all = false; if (!FS.sums) { if (FS.last) store(); return; }
-      var ks = {}; if (full) keys().concat(Object.keys(FS.sums)).forEach(function (k) { ks[k] = 1; }); Object.keys(p).forEach(function (k) { ks[k] = 1; });
-      Object.keys(ks).forEach(function (k) { var s = sum(k); if (s === (FS.sums[k] || '')) delete FS.changed[k]; else if (p[k] === false && !FS.changed[k]) FS.sums[k] = s; else FS.changed[k] = 1; }); store();
+      if (!I()) return; load(); if (timer) { clearTimeout(timer); timer = 0; } var p = pend, every = all; pend = {}; all = false; ACT = PARK = null; if (!FS.sums) { if (FS.last) store(); return; }
+      var ks = {}, there = true; if (every || p.wells !== undefined) { there = wellsNow(); keys().concat(Object.keys(FS.sums), Object.keys(FS.changed)).forEach(function (k) { ks[k] = 1; }); } Object.keys(p).forEach(function (k) { ks[k] = 1; });
+      if (!there) { all = true; Object.keys(ks).forEach(function (k) { if (k === 'wells' || (k.indexOf('/') > 0 && k.indexOf(ACT + '/') !== 0)) delete ks[k]; }); if (G.WTS_store && !waits) { waits = true; G.WTS_store.init().then(function () { waits = false; H.saveState(); }, function () { /* stays as it is */ }); } }      // just started: the parked wells come from the device store
+      Object.keys(ks).forEach(function (k) { if (k.indexOf('/') > 0 && k.indexOf(act() + '/') !== 0 && !PARK) return; var s = sum(k); if (s === (FS.sums[k] || '')) delete FS.changed[k]; else if (p[k] === false && !FS.changed[k]) FS.sums[k] = s; else FS.changed[k] = 1; }); ACT = PARK = null; store();
     }
     H.wrote = function (k) {                           // 'wts:ls-write'
       var i = I(); if (!i || !k || !i.isProjectKey(k) || NOT.test(k)) return; load(); k = name(k); pend[k] = pend[k] || touched; if (touched) FS.last = new Date().toISOString();
       if (!FS.sums || !D.querySelector('[data-wts-project-toolbar] .wts-dot')) return;      // no project file to compare with, or no mark on the page: looked at when somebody asks
       if (timer) clearTimeout(timer); timer = setTimeout(function () { timer = 0; H.saveState(); }, 1000);
     };
-    H.file = function (d) {                            // 'wts:projectfile': {name} after a save or an open, null after New
-      load(); pend = {}; all = false; FS = { name: d && d.name ? String(d.name) : '', at: d && d.name ? new Date().toISOString() : null, last: null, sums: null, changed: {} };
-      if (FS.name && I()) { FS.sums = {}; keys().forEach(function (k) { FS.sums[k] = sum(k); }); } store(); H.saveState();
+    H.lost = function (k) {                            // 'wts:ls-lost': the storage of the device had no room for it
+      var i = I(); if (!i || !k || !i.isProjectKey(k) || NOT.test(k)) return; full = true; load(); pend[name(k)] = true; H.failed(FULL); if (timer) clearTimeout(timer); timer = setTimeout(function () { timer = 0; H.saveState(); }, 1000);
+    };
+    H.cloud = function (d) {                           // 'wts:sync-status' of the web page: the version kept in the account, for the first line of the menu
+      load(); var c = d && d.projectId && d.baseRev ? { rev: +d.baseRev || 0, at: d.lastSyncAt || null, dirty: d.state === 'dirty' } : null; if (JSON.stringify(c) === JSON.stringify(FS.cloud || null)) return; FS.cloud = c; store(); H.saveState();
+    };
+    H.file = function (d) {                            // 'wts:projectfile': {name} after a save, {name, opened, savedAt} after an open, null after New
+      load(); var now = new Date().toISOString(), n = d && d.name ? String(d.name) : '', L = G.WTS_lsLost; pend = {}; all = false; if (timer) { clearTimeout(timer); timer = 0; }
+      FS = { name: n, at: !n ? null : d.opened ? d.savedAt || now : now, opened: !!(n && d.opened && !d.savedAt), last: null, sums: null, cloud: n ? FS.cloud : null, changed: {} };
+      if (n && !d.opened && L) L.written(); if (sT) { clearTimeout(sT); sT = 0; } if (!failed) word('Save');
+      if (n && I()) { FS.sums = {}; wellsNow(); keys().forEach(function (k) { FS.sums[k] = sum(k); }); ACT = PARK = null; } store(); H.saveState();
     };
     H.touch = function () { touched = true; };         // a person did something in the page
     H.quiet = function () { touched = false; };        // a page is drawn: what it stores now it stores by itself
-    function clock(s) { var d = new Date(s); return isNaN(d) ? '' : (Date.now() - d > 72e6 ? d.toLocaleDateString('en-GB', { day: 'numeric', month: 'short' }) + ' ' : '') + d.toTimeString().slice(0, 5); }
+    function clock(s) { var d = new Date(s); return isNaN(d) ? '' : (Math.abs(Date.now() - d) > 72e6 ? d.toLocaleDateString('en-GB', d.getFullYear() === new Date().getFullYear() ? { day: 'numeric', month: 'short' } : { day: 'numeric', month: 'short', year: 'numeric' }) + ' ' : '') + d.toTimeString().slice(0, 5); }
     H.saveState = function () {
-      look(); load(); var n = Object.keys(FS.changed).length, form = !FS.name ? 'browser' : n ? 'changed' : 'equal', W = G.WTS_wells, w = '';
+      look(); load(); var gone = lost(true).length, c = FS.cloud, n = Object.keys(FS.changed).length + gone - lost().length, form = !FS.name ? 'browser' : n ? 'changed' : 'equal', W = G.WTS_wells, w = '';
       try { var a = W && W.active && W.active(), id = a && (a.id || a); w = a && a.name || (W.list().filter(function (x) { return x.id === id; })[0] || {}).name || ''; } catch (e) { w = ''; }
-      var text = (w ? w + ' · ' : '') + (form === 'browser' ? 'No project file yet. Kept in this browser' + (FS.last ? ', last change ' + clock(FS.last) : '') : form === 'equal' ? 'Equal to ' + FS.name + ', saved ' + clock(FS.at) : 'Changed since ' + FS.name + ' of ' + clock(FS.at));
+      if (full && !gone) { full = false; if (failed === FULL) H.failed(null); }      // everything found its place after all
+      var text = (w ? w + ' · ' : '') + (form === 'browser' ? (c ? 'No project file on this device · Cloud version ' + c.rev + (c.at ? ', ' + clock(c.at) : '') + (c.dirty ? ', changed since' : '') : 'No project file yet' + (gone ? '' : '. Kept in this browser' + (FS.last ? ', last change ' + clock(FS.last) : ''))) : form === 'equal' ? 'Equal to ' + FS.name + (FS.opened ? ', opened ' : ', saved ') + clock(FS.at) : 'Changed since ' + FS.name + ' of ' + clock(FS.at)) + (gone ? '. This browser could not keep the last changes: its storage is full' : '');
       var b = HAS && D.querySelector('[data-wts-project-toolbar] [data-act="save"]'), dot = b && b.querySelector('.wts-dot');
       if (dot) { dot.className = 'wts-dot' + (form === 'equal' ? ' is-file' : form === 'changed' ? ' is-changed' : ''); b.setAttribute('aria-label', (failed ? 'Not saved. ' : '') + 'Save, ' + (form === 'browser' ? 'no project file yet' : form === 'equal' ? 'equal to the project file' : 'changed since the last project file')); var l = D.querySelector('[data-wts-project-toolbar] .wts-status-l'); if (l) l.textContent = text; }
       return { form: form, name: FS.name, text: text, changed: Object.keys(FS.changed) };
@@ -600,7 +632,7 @@
     D.addEventListener('pointerdown', function (e) {   // a tap on plain page area sends no click on some phones
       var t = e.target; if (!t || !t.closest) return;
       MENUS.forEach(function (m) { if (m.isOpen() && !m.panel.contains(t) && !m.btn.contains(t)) m.close(); }); STRIPS.forEach(function (s) { if (here(s.el)) s.outside(t); });
-      if (SIDE.state().pop && !t.closest('#sidebar') && !t.closest('#navOpenBtn')) SIDE.pop(false);
+      if (SIDE.state().pop && !t.closest('#sidebar') && !t.closest('#navOpenBtn') && t.id !== 'sidebarOverlay') SIDE.pop(false);      // on the clear layer the click closes it, or that click would reach the page
     }, true);
     D.addEventListener('keydown', function (e) {
       if (e.key !== 'Escape') return; var m = MENUS.filter(function (x) { return x.isOpen(); })[0]; if (m) { e.preventDefault(); e.stopPropagation(); m.close(); back(m.btn); return; }
@@ -621,6 +653,14 @@
     D.addEventListener('h2oil:pagechange', function () { TIDY(true); SIDE._page(); });
     D.addEventListener('wts:unit-system-changed', function () { FOLDS.forEach(function (f) { if (here(f.el)) f.sum(); }); });
     D.addEventListener('wts:ls-write', function (e) { HEADER.wrote(e.detail && e.detail.key); });
+    D.addEventListener('wts:ls-lost', function (e) { HEADER.lost(e.detail && e.detail.key); });
+    D.addEventListener('wts:sync-status', function (e) { HEADER.cloud(e.detail); });
+    // a list whose chosen text does not fit shows it as its tooltip (the open list shows it in full)
+    D.addEventListener('pointerover', function (e) {
+      var s = e.target; if (!s || s.tagName !== 'SELECT' || !s.closest('#pgBody') || (s.title && s.title !== s.__cut)) return; var o = s.options[s.selectedIndex], t = o ? o.text.trim() : '', c; if (s.title && s.__cut === t) return;
+      try { c = mk('canvas').getContext('2d'); c.font = G.getComputedStyle(s).font; t = c.measureText(t).width > s.clientWidth - 30 ? t : ''; } catch (x) { t = ''; }
+      if (t) s.title = s.__cut = t; else if (s.__cut) { s.removeAttribute('title'); s.__cut = null; }
+    });
     D.addEventListener('wts:projectfile', function (e) { HEADER.file(e.detail); });
     if (G.addEventListener) G.addEventListener('resize', function () { SIDE._turn(); LAYOUT(); });
   }

@@ -132,16 +132,20 @@ async function compare() {
   ALLOWED.forEach((x, i) => { if (!used.has(i) && !only) console.log('[note] allowed difference not met: ' + x.route + ' ' + x.at); });
   if (Object.keys(sizeOnly).length) console.log('[note] charts drawn at another width (up to 12 %): ' + Object.keys(sizeOnly).join(' '));
   if (Object.keys(empty).length) console.log('[note] pages without a report in their last state: ' + Object.keys(empty).join(' '));
+  if (FORMS['menu hidden'] < FORMS.pages) bad.push({ route: '(tool)', sys: '', step: 'menu hidden', at: 'not looked at on ' + (FORMS.pages - FORMS['menu hidden']) + ' pages', old: null, new: null });
+  console.log('[note] looked at once more in other forms, in both unit systems together: menu hidden ' + FORMS['menu hidden'] + ' of ' + FORMS.pages + ', help open ' + (FORMS['help open'] ? FORMS['help open'] + ' of ' + FORMS.pages : 'none (this page has no help panel)'));
   console.log(bad.length ? '[FAIL] ' + bad.length + ' differences on ' + Object.keys(by).length + ' of ' + pages + ' pages' : '[ok] ' + pages + ' pages, ' + states + ' states, ' + rows + ' report rows: old and new are equal');
   return bad.length ? 1 : 0;
 }
 // The new page alone in other forms: every tab open in turn, menu hidden, help open. The report must be the one of the old page.
+const FORMS = { pages: 0, 'menu hidden': 0, 'help open': 0 };      // how often each form was really looked at: a form that was left out is said
 async function variants(s, route, sys, A, check, advance) {
+  FORMS.pages++;
   const p = s.page, keep = (o) => { const x = Object.assign({}, o); delete x.state; return x; };
   const tabs = await p.evaluate(() => (window.WTS_panes && window.WTS_panes.list ? window.WTS_panes.list().map((l) => ({ key: l.key, ids: l.ids, now: l.id })) : []));
   for (const l of tabs) for (const id of l.ids) { await p.evaluate(([k, i]) => window.WTS_panes.open(k, i), [l.key, id]); await advance(s, 250); check(route, sys, 'tab ' + l.key + ' ' + id, keep(A), keep(await p.evaluate(readPage, route)), true); }
-  if (await p.evaluate(() => !!(window.WTS_sidebar && window.WTS_sidebar.ready && window.WTS_sidebar.ready()))) { await p.evaluate(() => window.WTS_sidebar.hide()); await advance(s, 250); check(route, sys, 'menu hidden', keep(A), keep(await p.evaluate(readPage, route)), true); await p.evaluate(() => window.WTS_sidebar.show()); await advance(s, 250); }
-  if (await p.evaluate(() => !!(window.WTS_help && window.WTS_help.dock))) { await p.evaluate(() => window.WTS_help.openCurrent()); await advance(s, 500); check(route, sys, 'help open', keep(A), keep(await p.evaluate(readPage, route)), true); await p.evaluate(() => window.WTS_help.dock.close()); await advance(s, 250); }
+  if (await p.evaluate(() => !!(window.WTS_sidebar && window.WTS_sidebar.ready && window.WTS_sidebar.ready()))) { FORMS['menu hidden']++; await p.evaluate(() => window.WTS_sidebar.hide()); await advance(s, 250); check(route, sys, 'menu hidden', keep(A), keep(await p.evaluate(readPage, route)), true); await p.evaluate(() => window.WTS_sidebar.show()); await advance(s, 250); }
+  if (await p.evaluate(() => !!(window.WTS_help && window.WTS_help.dock))) { FORMS['help open']++; await p.evaluate(() => window.WTS_help.openCurrent()); await advance(s, 500); check(route, sys, 'help open', keep(A), keep(await p.evaluate(readPage, route)), true); await p.evaluate(() => window.WTS_help.dock.close()); await advance(s, 250); }
 }
 
 async function writeOrder(route) {
