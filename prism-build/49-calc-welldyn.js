@@ -1109,7 +1109,7 @@
         if (typeof document !== 'undefined' && document.activeElement === e) return;
         e.__wdSim = own; e.__wdVal = v;
         var U = _U(), r = cat && U && typeof U.applyCanonical === 'function' ? U.applyCanonical(e, v) : null;
-        if (r === null) { var t = String(Math.round(v * 100) / 100); if (e.value !== t) e.value = t; }
+        if (r === null) { var t = String(Number(v.toPrecision(12))); if (e.value !== t) e.value = t; }
     }
     // 5.0 (welldyn48-04): the toolbar bean select shows the engine's bean, adding it as an option when the model list lacks it
     function _syncBeanSel() {
