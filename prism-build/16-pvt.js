@@ -1772,9 +1772,20 @@
         if (comp) comp.innerHTML = _renderComputedHTML(ctx.pvt);
     }
 
+    // The browser sends no 'change' when the typed number equals the one that stood there, so typing a default value again
+    // did not confirm it. A field that was typed in is committed when it is left (or on Enter).
+    function _onInput(ev) { var el = ev && ev.target; if (el && el.getAttribute && (el.getAttribute('data-well-key') || el.getAttribute('data-pvt-field'))) el.__prismTyped = true; }
+    function _onLeave(host, ev) {
+        var el = ev && ev.target;
+        if (!el || !el.__prismTyped || (ev.type === 'keydown' && ev.key !== 'Enter')) return;
+        el.__prismTyped = false;
+        if (String(el.value == null ? '' : el.value).trim() !== '') _onChange(host, ev);
+    }
+
     function _onChange(host, ev) {
         var el = ev && ev.target;
         if (!el || !el.getAttribute) return;
+        el.__prismTyped = false;
         if (el.id === 'prism_well_q_fromdata') {
             G.PRiSM_setWell({ qFromData: !!el.checked }, { source: 'user', origin: 'card-structure' });
             return;
@@ -1877,6 +1888,9 @@
         if (!container.__prismWellWired && container.addEventListener) {
             container.__prismWellWired = true;
             container.addEventListener('change', function (ev) { _onChange(container, ev); });
+            container.addEventListener('input', _onInput);
+            container.addEventListener('focusout', function (ev) { _onLeave(container, ev); });
+            container.addEventListener('keydown', function (ev) { _onLeave(container, ev); });
             container.addEventListener('click', function (ev) { _onClick(container, ev); });
         }
     };
