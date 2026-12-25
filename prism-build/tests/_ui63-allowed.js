@@ -5,6 +5,7 @@
 module.exports = [
   // ── wts (lane A) ── against the page of 6.2.2. The first two came with the new pictures; the next four are the same two words seen by hashes and by the
   // CSV. So the page is compared with the page before the frame (8a9a539) as well: there only the state of the running test may differ
+  { route: 'wts', at: /^model\.results\.0\.items\.0\.(w|h)$/, reason: 'the picture in the report is the P&ID, the standard view of 2D since 6.4 (2400 x 1500), not the drawing of before at the size of its box', section: 'lead, remark 7 on the frame' },
   { route: 'wts', at: /^model\.results\.0\.title$/, reason: 'the picture stands under the heading "Process view" instead of "Charts"', section: '2 (R2), 4.1' },
   { route: 'wts', at: /^(model\.results\.1|json\.results\.0)\.items\.2\.label$/, reason: 'H-101 is a line heater, the words "(steam exchanger)" are gone', section: 'decision 8 of the picture lane' },
   { route: 'wts', at: /^(fingerprint|run\.outputs|run\.run|run\.shown|csv@\d+)$/, reason: 'follows from the two words above', section: '2 (R2), 4.1' },
