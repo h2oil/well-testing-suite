@@ -275,7 +275,7 @@ var COLOURS = {
   ink: { light: '#20262b', dark: '#e6edf3' }, live: { light: '#0b4f9e', dark: '#79b8ff' }, selected: { light: '#1b5fa6', dark: '#58a6ff' }, esdButton: { light: '#c62828', dark: '#d8342c' },
   unknown: { light: '#8b959d', dark: '#8b959d' },
   // colour by pressure, temperature and share of the velocity limit: t 0…1 over ranges.P (on a logarithmic scale), ranges.T, 0…120 %
-  scales: { pressure: [[0, '#3f7fbf'], [0.35, '#6b6bc4'], [0.7, '#8a3f74'], [1, '#4d1f45']], temperature: [[0, '#2f6fb5'], [0.4, '#3f9c98'], [0.7, '#c4a63a'], [1, '#a34d00']], erosion: [[0, '#3f8460'], [0.55, '#3f8460'], [0.66, '#d9a300'], [0.8, '#c62828'], [1, '#c62828']] }
+  scales: { pressure: [[0, '#3f7fbf'], [0.35, '#6b6bc4'], [0.7, '#8a3f74'], [1, '#4d1f45']], temperature: [[0, '#2f6fb5'], [0.4, '#3f9c98'], [0.7, '#c4a63a'], [1, '#a34d00']], erosion: [[0, '#3f8460'], [0.6666, '#3f8460'], [0.6666, '#f2a900'], [0.8333, '#f2a900'], [0.8333, '#c62828'], [1, '#c62828']] }      // the share of the speed limit goes in steps: green, amber from 80 %, red from 100 %, as the engine warns
 };
 var RANK = { ok: 0, event: 1, hyd: 2, warn: 3, alarm: 4 };
 var SEV = { trip: 'alarm', alarm: 'alarm', warn: 'warn', hyd: 'hyd', info: 'event' };
@@ -301,6 +301,14 @@ function scaleAt(view, lineId, mode) {
   if (mode === 'temperature') return l.T === null || !R.T ? null : R.T[1] > R.T[0] ? (l.T - R.T[0]) / (R.T[1] - R.T[0]) : 0;
   if (mode === 'pressure') { if (l.P === null || !R.P) return null; var a = Math.log(1 + Math.max(0, R.P[0])), b = Math.log(1 + Math.max(0, R.P[1])); return b > a ? (Math.log(1 + Math.max(0, l.P)) - a) / (b - a) : 0; }
   return null;
+}
+// scaleKey(view, mode, o): the key of a colour mode, the same in every picture: {title, cat, r: [low, high] or null, min, max, marks: [[place 0…1, text]]}. o = the page's fmt, fmtParts, units.
+// Marks: pressure (logarithmic) the round values 10, 100, 1000 of the page's unit; share of the speed limit 80 and 100 %, where the colour changes
+function scaleKey(view, mode, o) {
+  var E = mode === 'erosion', p = mode === 'pressure', cat = p ? 'pressureG' : E ? 'percent' : 'temperature', r = E ? [0, 120] : (p ? view.ranges.P : view.ranges.T) || null, M = [], u = o.units, one, a, b, x, P, k;
+  if (E) M = [[80 / 120, o.fmt(80, 'percent')], [100 / 120, o.fmt(100, 'percent')]];
+  else if (p && r) { one = u && u.conv ? u.conv(1000, cat).value / 1000 : 1; a = Math.log(1 + Math.max(0, r[0])); b = Math.log(1 + Math.max(0, r[1])); if (one > 0 && b > a) for (x = 1; x <= 1e6 && M.length < 6; x *= 10) { P = x / one; k = (Math.log(1 + P) - a) / (b - a); if (P > 5 && k > 0.03 && k < 0.97) M.push([k, String(o.fmtParts(P, cat, 0).v)]); } }
+  return { title: p ? 'Pressure, logarithmic scale' : E ? 'Share of the speed limit' : 'Temperature', cat: cat, r: r, min: r ? o.fmt(r[0], cat) : 'no values', max: r && !E ? o.fmt(r[1], cat) : '', marks: M };      // 120 % is only where the colours end, so it is not printed
 }
 // share of the stack height a flame gets: cube-root-like growth with the gas burned, 25 MMSCFD = 1; one law for both tips
 function flameSize(mmscfd) { return mmscfd > 0 ? Math.max(0.12, Math.min(1, Math.pow(mmscfd / 25, 0.4))) : 0; }
@@ -401,7 +409,7 @@ function simView(s, src) {
   two('ck_adj', a0); two('ck_g1', a0); two('ck_g2', a0); two('ck_pos', a1); two('ck_g3', a1); two('ck_g4', a1);
   (a0 ? ['ck_adj', 'ck_g1', 'ck_g2'] : ['ck_pos', 'ck_g3', 'ck_g4']).forEach(function (q) { valves[q].act = null; });    // the leg in service: a tap would change nothing
   if (ds) { var dm = obj(D.dump), ph = String(dm.phase || 'idle'); two('ds_g1', !dsBy); two('ds_g2', !dsBy); two('hv104', dsBy);
-    valve('xv103', dm.open === true ? 1 : 0, dm.failed === true ? 'failed' : ph === 'held' ? 'held' : dm.open === true ? 'open' : 'shut', ph === 'idle' ? '' : ph); }
+    valve('xv103', dm.open === true ? 1 : 0, dm.failed === true ? 'failed' : ph === 'held' ? 'held' : dm.open === true ? 'open' : 'shut', ph === 'idle' ? '' : ph); if (ph !== 'idle' || E.tripped === true) valves.xv103.act = null; }      // the engine refuses a second dump, and any while the ESD is tripped
   if (c2) valve('ck102', null, byHeater ? 'bypassed' : byHeater === false ? 'open' : 'unknown');
   if (ht) { two('htr_in', notBy); two('htr_out', notBy); } two('htr_byp', byHeater);
   ['lmv', 'umv', 'wing', 'killwing', 'swab'].forEach(fixed);
@@ -714,10 +722,12 @@ var UNIT = { pressureSmall60: 'inH2O' };
 var FLOWCAT = { gasRate: 1, gasRateSmall: 1, liquidRate: 1, oilRate: 1 };
 function small(t) { var m = /^-?(\d+(?:[.,]\d+)?)(\D.*)?$/.exec(t); return m && /^[0.,]+$/.test(m[1]) ? '<' + m[1].slice(0, -1) + '1' + (m[2] || '') : t; }      // "0 BPD" → "<1 BPD"
 function timeText(s) { if (!isNum(s)) return DASH; s = Math.round(s); var h = Math.floor(s / 3600), m = Math.floor(s / 60) % 60, x = s % 60; return h ? h + ' h ' + m + ' min' : m ? m + ' min' + (x ? ' ' + x + ' s' : '') : x + ' s'; }
+// decimals of a number: the page gives fewer from 10 and from 100 on; 9.998 is then written as 10.0 and not as 10.00, so that a steady reading keeps its form
+function steady(v, cat, fmt) { var a = /^-?10*([.,]0+)(?!\d)/.exec(String(fmt(v, cat))), b = a && /^-?[\d.,]*?(?:[.,](\d{1,2}))?(?![\d.,])/.exec(String(fmt(v * 1.004, cat))), n = b && b[1] ? b[1].length : 0; return a && n < a[1].length - 1 ? n : undefined; }
 function numText(v, cat, fmt, digits, on) {
   if (!isNum(v)) return DASH;
   if (cat === 'bean') return String(Math.round(v * 100) / 100) + '/64"'; if (cat === 'time') return timeText(v);
-  var t = String(fmt(v, cat, digits)); if (UNIT[cat] && !/[^\d.,\s-]/.test(t)) t += ' ' + UNIT[cat];                // a page function that does not know this quantity yet gives a bare number
+  var t = String(fmt(v, cat, digits === undefined ? steady(v, cat, fmt) : digits)); if (UNIT[cat] && !/[^\d.,\s-]/.test(t)) t += ' ' + UNIT[cat];                // a page function that does not know this quantity yet gives a bare number
   return on && v > 1e-9 ? small(t) : t;                                       // a flow that is on never reads 0
 }
 // readText(reading, fmt, digits?) → "152 psig", "—", "148 psig (stale)", "bad"
@@ -844,7 +854,7 @@ function sampleState() {
 G.WTS_simRig = {
   version: VERSION, view: view, diff: diff, rows: rows, actions: actions, sampleState: sampleState,
   readText: readText, numText: numText, valveText: valveText, openText: openText, tripText: tripText, limitText: limitText, loopText: loopText, statusText: statusText, rowText: rowText, sizeText: sizeText, timeText: timeText, say: say,
-  scaleAt: scaleAt, scaleColour: scaleColour, flameSize: flameSize,
+  scaleAt: scaleAt, scaleColour: scaleColour, scaleKey: scaleKey, steady: steady, flameSize: flameSize,
   COLOURS: freeze(COLOURS), SHOWN: freeze({ quality: QUALITY, valve: VALVE_WORD, line: LINE_WORD }),
   TABLE: freeze({ items: ITEMS, nodes: NODES, lines: LINES, runs: RUN_IDS.concat('lp_flare'), valves: VALVES, levels: LEVELS, reads: READS, trips: TRIPS, tripAlarms: TRIP_IDS, loops: LOOPS, instruments: INSTRUMENTS, flags: FLAGS, tagOf: TAG_OF, vars: VARS, keyOrder: KEY9 })
 };

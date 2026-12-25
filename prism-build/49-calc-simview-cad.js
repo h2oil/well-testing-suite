@@ -223,15 +223,15 @@ var GUY = [60, 180, 300].map(function (a) { return [19.5 + 5 * Math.cos(a * PI /
 
 var SIGNS = [['separator', 'V-101', [6.35, 2.0, 0.858], [1.08, 0.34]], ['heater', 'H-101', [-1.4, 2.0, 0.808], [1.08, 0.34]], ['surge', 'A', [9.1, 5.12, 4.93], [0.38, 0.38]], ['surge', 'B', [10.36, 5.12, 5.44], [0.38, 0.38]], ['gauge', 'A', [14.67, 2.0, 5.375], [0.38, 0.46]], ['gauge', 'B', [18.13, 2.0, 5.375], [0.38, 0.46]], ['esd', 'ESD', [-12.6, 1.27, 1.603], [0.34, 0.14]]];   // letters on plates: item, text, middle, size
 
-// T-202 is the twin of T-201 and stands beside it. What comes after T-201 (T-301, P-201, FS-401 and the ends of the lines) then stands GAP further along.
+// T-202 is the twin of T-201 and stands beside it. What comes after T-201 (T-301, P-201, FS-401 and the ends of the lines) then stands ROOM further along.
 // lay(view) → all tables of this chapter for the spread: the ones above, or with that move and the parts of T-202
-var SIDE = 4.4, GAP = 4, LAY = {};
+var SIDE = 4.4, ROOM = 4, LAY = {};
 function wide2(view) { return view.items.surge2.draw === 'in'; }
 function midcoil(view) { return view.items.heaterChoke.pos === 'midcoil'; }
 function lay(view) { var k = (wide2(view) ? 1 : 0) + (midcoil(view) ? 2 : 0); return LAY[k] || (LAY[k] = arrange(!!(k & 1), !!(k & 2))); }
 function far(D) { return function (x) { return x > 13.2 ? x + D : x; }; }
 function arrange(two, mid) {
-  var D = two ? GAP : 0, f = far(D), t, k;
+  var D = two ? ROOM : 0, f = far(D), t, k;
   function p(q) { return [f(q[0]), q[1], q[2]]; } function by(l, n) { return l.map(function (q) { q = q.slice(); q[n] = p(q[n]); return q; }); } function side(q) { return [q[0] + SIDE, q[1], q[2]]; }
   // CK-102 stands in the corner of the heater inlet, or on H-101 between the two passes of its coil
   var c2 = mid ? [-1.75, 3.42, 0] : [-4.75, 2.3, 0.5], CK2 = [['ck102', 'choke', 'heater_in', c2, Y, X]], over = mid ? [['heaterChoke', [-1.75, 3.04, 0], Y, 0.26, 'heater_in', 0.04], ['heaterChoke', [-0.72, 3.04, 0], Y, 0.26, 'heater_out', 0.04]] : [];
@@ -718,8 +718,8 @@ function paint(parts, view, o, T, size) {
     if (line) c = pipeColour(view, q.line, o.overlay);
     else if (role === 'button') c = rgb(C.esdButton.light);
     else if (v && !v.sim && (role === 'valveBody' || role === 'bonnet')) c = rgb(C.valve.notSimulated.light);
-    else if (v && (role === 'valveBody' || role === 'bonnet') && (v.st === 'shut' || v.st === 'tripped' || v.st === 'failed' || v.st === 'blocked' || v.x === 0)) c = rgb(C.valve.shut.light);
-    else if (v && WAY[v.st] && MARKED[role]) c = rgb('#717d87');
+    else if (v && (role === 'valveBody' || role === 'bonnet') && (v.st === 'shut' || v.st === 'tripped' || v.st === 'failed' || v.st === 'blocked' || v.st === 'seated' || v.x === 0)) c = rgb(C.valve.shut.light);
+    else if (v && WAY[v.st] && MARKED[role] && !(v.st === 'held' && v.x >= 0.995)) c = rgb('#717d87');      // held open is drawn open, with the edge
     if (!c) c = rgb(STEEL[role] || '#b9bec2');
     if (off && role !== 'button') c = mixW(c, 0.62);
     var lc = BIG[role] ? '#20262b' : '#3a4249', lw = BIG[role] && !q.small ? 0.75 : 0.42, st = line ? line.status : MARKED[role] && v && v.status !== 'ok' ? v.status : it && marks(q) && (!v || q.eq === 'esd' || q.eq === 'pump') ? it.status : 'ok';
@@ -728,7 +728,8 @@ function paint(parts, view, o, T, size) {
     if (v && WAY[v.st] && MARKED[role]) { lc = S.event.light.line; lw = 1.5; }
     if (role === 'limit') { lc = INK; lw = 1.3; }
     if (st === 'alarm' || st === 'warn') { lc = S[st].light.line; lw = (q.small ? 1.1 : 1.8) * (o.flash && o.flash[q.eq] ? 2.2 : 1); }
-    if (marks(q) && q.eq === sel) { lc = C.selected.light; lw = 1.9; } else if (marks(q) && q.eq === hov) { lc = C.selected.light; lw = 1.2; }
+    if (marks(q) && q.eq === sel) { if (st !== 'alarm' && st !== 'warn') lc = C.selected.light; lw = Math.max(lw, 1.9); }      // an item in alarm keeps its colour while it is selected; its flag and leader are blue
+    else if (marks(q) && q.eq === hov) { lc = C.selected.light; lw = 1.2; }
     if (hov && hov.slice(0, 2) === 'v:' && (role === 'button' ? hov === 'v:sdv101' : q.valve === hov.slice(2) && MARKED[role])) { lc = C.selected.light; lw = q.small ? 1.5 : 2.1; }
     if (sel && sel.slice(0, 4) === 'seg:' && q.line && q.line.split(' ').indexOf(sel.slice(4)) >= 0 && role !== 'support') { lc = C.selected.light; lw = 1.9; }
     else if (hov && hov.slice(0, 4) === 'seg:' && role === 'pipe' && q.line && q.line.split(' ').indexOf(hov.slice(4)) >= 0) { lc = C.selected.light; lw = 1.2; }
@@ -756,19 +757,25 @@ function tier(w, h) {
 function lower(t) { return t.split(' ').map(function (w) { return /\d/.test(w) || /^(LP|HP|A|B|A,|B,|ESD|LSHH.*|LSLL.*)$/.test(w) ? w : w.toLowerCase(); }).join(' '); }
 function capital(t) { return t.charAt(0).toUpperCase() + t.slice(1); }
 function sentence(words) { return capital(lower(words.join(', '))); }
-// decimals of a number: the page gives fewer from 10 and from 100 on; 9.998 is then written as 10.0 and not as 10.00, so that a steady reading keeps its form
-function decimals(v, cat, o) { function d(t) { var m = /[.,](\d{1,2})$/.exec(t); return m ? m[1].length : 0; } var a = String(o.fmtParts(v, cat).v), b = String(o.fmtParts(v * 1.004, cat).v); return d(b) < d(a) && /^-?10*([.,]0+)?$/.test(a) ? d(b) : undefined; }
 // one reading as the words of a cell: small word before, number, unit
 function cell(view, ref, o) {
   var R = rigView(), v, r, t, p;
   if (ref.slice(0, 2) === 'v:') { v = view.valves[ref.slice(2)]; if (!v) return null; if (v.q === 'none' && v.st === 'unknown') return { pre: '', v: 'not linked', u: '', off: true }; t = R.valveText(v, o.fmt); if (v.st === 'open' && v.x !== null && ref !== 'v:sdv101') t = R.openText(v, o.fmt); else if (v.st === 'shut' && !v.why && ref !== 'v:sdv101') t = R.openText(v, o.fmt); return { pre: '', v: t.charAt(0) === '—' ? '—' : t, u: '' }; }
-  r = view.reads[ref]; if (!r) return null; var plain = r.cat === 'bean' || r.cat === 'time', dg = plain || r.v === null ? undefined : decimals(r.v, r.cat, o); t = R.readText(r, o.fmt, dg); p = plain ? null : o.fmtParts(r.v === null ? 0 : r.v, r.cat, dg);
+  r = view.reads[ref]; if (!r) return null; var plain = r.cat === 'bean' || r.cat === 'time', dg = plain || r.v === null ? undefined : R.steady(r.v, r.cat, o.fmt); t = R.readText(r, o.fmt, dg); p = plain ? null : o.fmtParts(r.v === null ? 0 : r.v, r.cat, dg);
   var short = R.TABLE.reads[ref].short || '', c = { pre: short === 'now' ? '' : short, v: t, u: '' };
   if (r.v !== null && p && p.u && t.indexOf(p.u) > 0) { c.v = t.slice(0, t.indexOf(p.u)).trim(); c.u = t.slice(t.indexOf(p.u)); }
+  p = !c.u && !plain ? /^(<?-?[\d.,]+) (.+)$/.exec(c.v) : null; if (p) { c.v = p[1]; c.u = p[2]; }                      // a unit that only the text has
   if (r.v !== null && r.note && r.note.slice(0, 7) === 'average') c.u += ' average';
   if (r.q === 'none') { c.v = 'not linked'; c.off = true; }
   if (r.q === 'stale') c.stale = true; if (r.q === 'bad') c.bad = true;
   return c;
+}
+// Modbus data: a flag shows what is linked before what is not. Linked readings that have no cell of their own take the cells that say "not linked"; what is left goes to the word line → its text
+function linkedToo(view, id, f, main, o, most) {
+  var more = rigView().rows(view, id).filter(function (q) { return q.kind === 'read' && q.q !== 'none' && main.indexOf(q.ref) < 0 && !(id === 'separator' && most > 1 && /^lvl\.(iface|bucket)$/.test(q.ref)) && !SMALL.some(function (s) { return s[1] === id && id !== 'lp' && s[2].indexOf(q.ref) >= 0; }); }).map(function (q) { return cell(view, q.ref, o); }), off = f.cells.filter(function (c) { return c.off; }), w = [], before = '', pre;
+  if (!more.length) return ''; pre = off.map(function (c) { return c.pre; }).filter(String); f.cells = f.cells.filter(function (c) { return !c.off; });
+  more.forEach(function (c, i) { if (i < Math.max(off.length, f.cells.length ? 0 : 1) || most === 1 && i < 1) f.cells.push(c); else { w.push((c.pre && c.pre !== before ? c.pre + ' ' : '') + c.v + (c.u ? ' ' + c.u : '')); before = c.pre; } }); if (pre.length && id !== 'lp') w.push((/^[AB]$/.test(pre[0]) ? pre.length > 1 ? 'levels ' : 'level ' : '') + pre.join(' and ') + ' not linked');
+  return w.join(', ');
 }
 // The alarm behind the colour of an item: its instrument and what that reads. '' when the item itself is the instrument, or its words say it already
 function cause(view, id, o) {
@@ -829,7 +836,7 @@ function flags(view, T, o) {
       var main = names[id].main, lpOnly = id === 'flare' && view.flames.lpTip === 'flame' && view.flames.hpTip !== 'flame';
       if (id === 'gauge') main = ['lvl.t301a', 'lvl.t301b']; else if (id === 'desander') main = T.rows === 1 ? ['ds.dp', 'lvl.ds101'] : ['ds.pin', 'ds.dp', 'lvl.ds101']; else if (lpOnly && T.rows === 1) main = ['flr.lp', 'flr.p'];
       main.forEach(function (q) { var c = cell(view, q, o); if (!c) return; if (q === 'flr.lp') c.pre = 'LP'; else if (q === 'flr.hp' && lpOnly) c.pre = 'HP'; f.cells.push(c); });
-      if (T.words) f.words = wordsOf(view, id, o); else [cause(view, id, o) || T2nd(view, id, o, '')].concat(moves(view, id, o)).filter(String).slice(0, 1).forEach(function (t) { f.cells.push({ pre: '', v: t, u: '', small: true }); });      // no word line: the reason, or what moves, in a cell of its own
+      var also = view.src === 'live' ? linkedToo(view, id, f, main, o, T.words ? 9 : 1) : ''; if (T.words) f.words = capital([wordsOf(view, id, o), also].filter(String).join(', ')); else [cause(view, id, o) || T2nd(view, id, o, '')].concat(moves(view, id, o)).filter(String).slice(0, 1).forEach(function (t) { f.cells.push({ pre: '', v: t, u: '', small: true }); });      // no word line: the reason, or what moves, in a cell of its own
     }
     out.push(f);
   });
@@ -839,6 +846,7 @@ function flags(view, T, o) {
     q[2].forEach(function (r) { if (r.slice(0, 2) !== 'v:') { if (/^F[TE]-1/.test(r) && r !== q[0]) cells.push({ tag: r }); } else st = (view.valves[r.slice(2)] || {}).status || 'ok'; var c = cell(view, r, o); if (c) cells.push(c); });
     var ill = view.items[q[1]] && view.items[q[1]].status, no = q[4]; if (q[5] && view.dest !== q[5] && !bad(st) && ill !== 'alarm') return;
     if (bad(ill)) no = 4; else if (/^LCV-2/.test(q[0]) && view.items[q[1]].words.indexOf('STANDBY') >= 0) no += 10;       // first what belongs to an item in alarm, last what belongs to a tank on standby. Never by how far a valve is open just now: at x600 the flags would come and go
+    if (view.src === 'live') { if (q[1] === 'lp') { f = { cells: cells }; linkedToo(view, 'lp', f, ['FT-201'], o, 1); cells = f.cells; } if (cells.length > 1 && cells.every(function (c) { return c.off; })) cells = cells.slice(0, 1); }
     f = small(q[0], q[1], q[0], q[0] === 'PSHH-104' ? ps104(view)[0] : Y0.small[q[0]], st, cells, no); if (view.src === 'live' && cells.length && cells.every(function (c) { return c.tag || c.off || c.v === '—'; })) f.off = true;
     if (q[0] === 'FT-201' && o.select === 'lp') { if (more.indexOf(f) < 0) more.push(f); f.rank = 0; f.sel = true; }
   });
@@ -928,6 +936,7 @@ function placing(list, room, C, effort) {
       x = Math.round(x); if (x < room.x0 || y < room.y0 || x + f.w > room.x1 || y + f.h > room.y1) return;
       var b = box(f, x, y), l = lead(f, x, y, way), i, n, s = d * 0.26 + Math.max(0, d - 110) * 0.5 + (way === 'h' ? 48 + Math.max(0, d - (f.big ? 50 : 130)) * (f.big ? 6 : 2.2) : (l.y1 > f.py + 0.1) !== (f.at[1] < 1) ? (f.big ? 130 : 46) : 0), far = 9;
       for (i = 0; i < room.keep.length; i++) if (cut(b, room.keep[i], 4)) { if (!f.list || !room.keep[i].soft) return; s += 200; } else if (cut(l, room.keep[i], 1)) s += 150;
+      for (i = 0; i < L.length; i++) if (f.big && L[i] !== f && L[i].big && L[i].on && way === 'h' && cut(l, L[i].on, -4)) s += 700;      // a level leader through another item reads as the leader of that one
       for (i = 0; i < L.length; i++) if (L[i] !== f && L[i].px > b.x0 - 5 && L[i].px < b.x1 + 5 && L[i].py > b.y0 - 5 && L[i].py < b.y1 + 5) s += 260;
       for (i = 0; i < (room.mind || []).length; i++) if (cut(b, room.mind[i], 2)) s += room.mind[i].s || 420;
       // other flags keep off the item that is selected
@@ -1001,7 +1010,11 @@ function legendDraw(view, o, x, y, k) {
   var D = [], row = Math.round(17 * k), fs = Math.max(11.2, 11.5 * k), C = rigView().COLOURS, w = 34 * k, yy = y + 8 * k, right = 0, list = services(view), mode = o.overlay && o.overlay !== 'phase' ? o.overlay : '';
   function name(t, bold) { D.push(['t', bold ? x : x + w + 9 * k, yy + fs * 0.36, t, fs, bold ? 600 : 400, INK, 'start']); right = Math.max(right, (bold ? 0 : w + 9 * k) + t.length * fs * 0.55); }
   function bar(c, c2) { D.push(['r', x, yy - 3 * k, w, 6 * k, c, '#20262b', 0.8]); if (c2) D.push(['r', x + w / 2, yy - 3 * k, w / 2, 6 * k, c2, '#20262b', 0.8]); }
-  if (mode) { var l = legend(view, o); name(l.title, true); yy += row; l.stops.slice(0, -1).forEach(function (s, i) { var n = 6, j; for (j = 0; j < n; j++) { var t = s.t + (l.stops[i + 1].t - s.t) * j / n; D.push(['r', x + t * 110 * k, yy - 4 * k, (l.stops[i + 1].t - s.t) / n * 110 * k + 0.6, 8 * k, rigView().scaleColour(mode, t), '', 0]); } }); yy += row; D.push(['t', x, yy + fs * 0.2, l.minText, fs, 400, INK, 'start'], ['t', x + 110 * k, yy + fs * 0.2, l.maxText, fs, 400, INK, 'end']); right = Math.max(right, 120 * k); yy += row; }
+  if (mode) { var l = legend(view, o); name(l.title, true); yy += row; var wide = 225 * Math.max(k, fs / 11.5), half = function (t) { return t.length * fs * 0.27 + 3; }, last = x + 2 * half(l.minText), most = mode === 'erosion' ? '' : l.maxText, end = x + wide - 2 * half(most);      // 120 % is only where the colours end
+   
+    l.stops.slice(0, -1).forEach(function (s, i) { var n = 6, j, d = (l.stops[i + 1].t - s.t) / n; if (d > 0) for (j = 0; j < n; j++) D.push(['r', x + (s.t + d * j) * wide, yy - 4 * k, d * wide + 0.6, 8 * k, rigView().scaleColour(mode, s.t + d * (j + 0.5)), '', 0]); });
+    l.marks.forEach(function (m) { var q = x + m[0] * wide, h = half(m[1]); D.push(['p', 'M' + r1(q) + ' ' + r1(yy - 5.5 * k) + 'v' + r1(11 * k), '', INK, 1.2]); if (q - h > last && q + h < end) { last = q + h; D.push(['t', q, yy + row + fs * 0.2, m[1], fs, 400, INK, 'middle']); } });
+    yy += row; D.push(['t', x, yy + fs * 0.2, l.minText, fs, 400, INK, 'start'], ['t', x + wide, yy + fs * 0.2, most, fs, 400, INK, 'end']); right = Math.max(right, wide + 6); yy += row; }
   else { name('Pipe service', true); yy += row; list.forEach(function (s) { bar(s.color); name(s.label); yy += row; }); }
   if (mode) bar('rgb(' + mixW(rgb(C.unknown.light), 0.5) + ')'); else bar('rgb(' + mixW(rgb(C.services.well.light), 0.56) + ')', 'rgb(' + mixW(rgb(C.services.liquids.light), 0.56) + ')'); name('Pale: no flow now'); yy += row;
   if (view.src === 'live') { bar('rgb(' + mixW(rgb(C.unknown.light), 0.45) + ')'); name('Grey: not measured'); yy += row; }
@@ -1020,16 +1033,16 @@ function legendSpot(view, o, C, r, k, low, mind) {
 }
 // min and max are the numbers themselves in the unit of the page (o.units.conv), never read back from a text
 function legend(view, o) {
-  var R = rigView(), mode = o.overlay || 'phase', S = R.COLOURS.scales[mode], out = { mode: mode, min: 0, max: 0, unit: '', stops: [], services: services(view), signs: [{ label: 'Pale: no flow now', sign: 'pale' }, { label: 'Dark valve: shut', sign: 'dark' }, { label: 'Flow direction', sign: '→' }].concat(signsOf(view)), title: 'Pipe service', minText: '', maxText: '', note: remark(view) };
-  if (!S) return out; var r = mode === 'pressure' ? view.ranges.P : mode === 'temperature' ? view.ranges.T : [0, 120], cat = mode === 'pressure' ? 'pressureG' : mode === 'temperature' ? 'temperature' : 'percent', a, b;
-  out.stops = S.map(function (q) { return { t: q[0], color: q[1] }; }); out.title = mode === 'pressure' ? 'Pressure' : mode === 'temperature' ? 'Temperature' : 'Share of the speed limit';
+  var R = rigView(), mode = o.overlay || 'phase', S = R.COLOURS.scales[mode], out = { mode: mode, min: 0, max: 0, unit: '', stops: [], services: services(view), signs: [{ label: 'Pale: no flow now', sign: 'pale' }, { label: 'Dark valve: shut', sign: 'dark' }, { label: 'Flow direction', sign: '→' }].concat(signsOf(view)), title: 'Pipe service', minText: '', maxText: '', marks: [], note: remark(view) };
+  if (!S) return out; var K = R.scaleKey(view, mode, o), r = K.r, cat = K.cat;
+  out.stops = S.map(function (q) { return { t: q[0], color: q[1] }; }); out.title = K.title; out.marks = K.marks; out.minText = K.min; out.maxText = K.max || (r ? o.fmt(r[1], cat) : '');
   function num(v) { var q = o.units && o.units.conv ? o.units.conv(v, cat) : null; return q && isFinite(q.value) ? q.value : v; }
-  if (r) { a = o.fmtParts(r[0], cat); b = o.fmtParts(r[1], cat); out.min = num(r[0]); out.max = num(r[1]); out.unit = b.u; out.minText = o.fmt(r[0], cat); out.maxText = o.fmt(r[1], cat); }
+  if (r) { out.min = num(r[0]); out.max = num(r[1]); out.unit = o.fmtParts(r[1], cat).u; }
   return out;
 }
 
 // ═══ 9 Two painters for the same shapes ═════════════════════════════════
-var NS = 'http://www.w3.org/2000/svg', KIND = { r: 'rect', t: 'text', p: 'path', m: 'text', b: 'g' };
+var NS = 'http:' + '//www' + '.w3.org/2000/svg', KIND = { r: 'rect', t: 'text', p: 'path', m: 'text', b: 'g' };
 function put(e, k, v) { v = String(v); if (e['_' + k] !== v) { e['_' + k] = v; e.setAttribute(k, v); } }
 function word(e, t) { if (!e.firstChild) e.appendChild(e.ownerDocument.createTextNode(t)); else if (e.firstChild.nodeValue !== t) e.firstChild.nodeValue = t; }
 // on the page: elements are kept and only what differs is written
