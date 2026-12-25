@@ -448,8 +448,8 @@ T.push({
   async run(app, assert) {
     const w = dfitApp(app); if (!ready(w) || !w.PRiSM_dfit_ui || !w.WTS_help) return;
     w.WTS_help.load();
-    const g = w.WTS_helpContent.guides.prism, part = (g.parts || []).find((p) => p.id === 'dfit');
-    assert(part && part.example && part.example.result && part.example.result[0], 'PRiSM help part dfit has a worked example');
+    const g = w.WTS_helpContent.guides.prism, part = (g.topics || []).find((p) => p.id === 'dfit-data');      // 6.4: the guide of PRiSM stands in topics
+    assert(part && part.example && part.example.result && part.example.result[0], 'the DFIT topic of the PRiSM help has a worked example');
     const ex = part.example.result[0], num = (re) => { const m = ex.match(re); assert(m, 'example has ' + re + ': ' + ex); return m ? m.slice(1).map((x) => (/^[\d,.]+$/.test(x) ? Number(x.replace(/,/g, '')) : x)) : []; };
     const run = await analyseDemo(app, 'reference'), s = w.PRiSM_dfit_results(), z = Number(w.PRiSM_dfit_state().tests[0].inputs.datumTvd);
     const r0 = (x) => Math.round(x);

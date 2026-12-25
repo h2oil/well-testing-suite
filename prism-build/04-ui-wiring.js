@@ -387,8 +387,10 @@ var CSS = [
     '.prism-fitt th:last-child,.prism-fitt td:last-child{padding-right:0;text-align:center}.prism-fitt .prism-lim{font-size:11px;color:var(--text3);white-space:nowrap}.main:is([data-w=l],[data-w=m]) .prism-fitt .prism-lim{white-space:normal;font-size:10.5px;line-height:12px}.prism-fitt [data-fit-of]>b{font-weight:600}.prism-fitt .prism-warn{font-size:11px;line-height:12px;color:var(--yellow)}.prism-fitt .wts-old,.prism-fitt .wts-old *{color:var(--text3)}',
     '.prism-other{display:flex;align-items:center;gap:8px;min-height:28px;font-size:12px}.prism-other>span{flex:1 1 0;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.prism-other>small{font-size:11.5px;color:var(--text2);white-space:nowrap}.prism-other .wts-b--s{height:24px}',
     '.prism-match-plot{position:relative;min-width:0}.prism-pad{position:absolute;right:26px;bottom:58px;display:grid;grid-template-columns:repeat(3,34px);gap:4px;opacity:.92}.prism-pad .wts-b{width:34px;height:30px;padding:0;justify-content:center}.prism-pad #prism_match_up{grid-column:2}.prism-pad #prism_match_left{grid-column:1;grid-row:2}.prism-pad #prism_match_down{grid-column:2;grid-row:2}.prism-pad #prism_match_right{grid-column:3;grid-row:2}@media (pointer:coarse){.prism-pad{grid-template-columns:repeat(3,42px)}.prism-pad .wts-b{width:42px;height:40px}}',
+    // on one column the arrows stand in a row under the plot, clear of the points
+    '.main[data-w=s] .prism-pad{position:static;display:flex;justify-content:center;gap:10px;margin-top:8px;opacity:1}.main[data-w=s] .prism-pad #prism_match_left{order:-2}.main[data-w=s] .prism-pad #prism_match_up{order:-1}.main[data-w=s] .prism-pad .wts-b{width:56px}',
     // ④ Models: search and groups, the list in a box of its own, the picked model beside it
-    '.prism-lib{display:grid;grid-template-columns:minmax(0,1fr) 300px;gap:0 8px;align-items:start}.main[data-w=l] .prism-lib{grid-template-columns:minmax(0,1fr) 250px}.main[data-w=s] .prism-lib{grid-template-columns:minmax(0,1fr)}.main[data-w=s] .prism-lib>#prism_model_selected{order:-1}.main[data-w=s] #prism_model_selected svg{max-height:150px!important;height:150px!important}.prism-lib>*{min-width:0}',
+    '.prism-lib{display:grid;grid-template-columns:minmax(0,1fr) 300px;gap:0 8px;align-items:start}.main[data-w=l] .prism-lib{grid-template-columns:minmax(0,1fr) 250px}.main[data-w=s] .prism-lib{grid-template-columns:minmax(0,1fr)}.main[data-w=s] .prism-lib-list{max-height:max(260px,calc(var(--wts-room,560px) - 110px))}.main[data-w=s] .prism-w7 #prism_model_chips{flex-wrap:nowrap;overflow-x:auto}.main[data-w=s] #prism_model_chips>*{flex:none}.main[data-w=s] #prism_model_selected svg{max-height:150px!important;height:150px!important}.prism-lib>*{min-width:0}',
     '.main{--prism-sheet:0px}.main[data-w=m]{--prism-sheet:52px}.main:not([data-w=s]) .prism-lib>.card{height:calc(var(--wts-room,640px) - 90px - var(--prism-sheet));display:flex;flex-direction:column;overflow:hidden}.main:not([data-w=s]) .prism-lib>#prism_model_selected{display:block;overflow:auto}.prism-lib-list{flex:1 1 auto;min-height:0;overflow:auto;padding-right:4px}#prism_model_search{flex:1 1 200px;min-width:0;height:30px}#prism_model_count{font-size:12px}.prism-w7 #prism_model_chips{margin:6px 0 8px;flex:none}.prism-w7 #prism_model_chips .prism-chip{padding:2px 9px;font-size:11.5px}',
     '#prism_schematic_host{background:var(--bg1);border:1px solid var(--border);border-radius:6px;padding:6px}#prism_schematic_host svg{display:block;width:100%;height:auto;max-height:170px}',
     '.prism-hid{display:none}',
@@ -2246,6 +2248,9 @@ function PRiSM_renderModelTab(hostEl, ropts) {
             PRiSM_evalModelCurve(st.model, st.params, {});
         }
         _rerender(3);
+        // on one column the picked model stands under the list: it comes into sight
+        var pk = _el('prism_model_selected'), mn = pk && pk.closest && pk.closest('.main');
+        if (mn && mn.getAttribute('data-w') === 's' && G.WTS_panes && G.WTS_panes.reveal) G.WTS_panes.reveal(pk);
     };
     _forEach(host.querySelectorAll('.prism-model-card[data-prism-model]'), function (card) {
         card.onclick = function () { select(card.getAttribute('data-prism-model')); };
@@ -2864,8 +2869,8 @@ function PRiSM_renderRegressTab(hostEl, ropts) {
             num('prism_reg_tmin', isRate ? 'From' : 'Δt', _fmt(tRange[0], 3), fo.tmin) + num('prism_reg_tmax', 'to', _fmt(tRange[1], 4), fo.tmax) + '<span class="prism-dim">h</span>' +
             (isRate ? '' :
             '<label class="prism-field prism-field--obj"><span>Fit</span><select id="prism_reg_objective" title="What the fit matches: pressure change and derivative on log scale, or the pressure change alone in psi">' +
-              '<option value="dp+deriv"' + (fo.objective !== 'dp' ? ' selected' : '') + '>Δp and Δp′ (log)</option>' +
-              '<option value="dp"' + (fo.objective === 'dp' ? ' selected' : '') + '>Δp only (psi)</option></select></label>') +
+              '<option value="dp+deriv"' + (fo.objective !== 'dp' ? ' selected' : '') + '>Δp + Δp′</option>' +
+              '<option value="dp"' + (fo.objective === 'dp' ? ' selected' : '') + '>Δp only</option></select></label>') +
           '</div>' +
           _fitTableHTML(rows, fitForModel) +
           '<div class="prism-row prism-gap">' +
@@ -3170,14 +3175,29 @@ G.PRiSM_ui04 = {
     ['prism:dataset-loaded', 'prism:dataset-cleared', 'prism:period-changed', 'prism:well-changed'].forEach(function (ev) {
         G.addEventListener(ev, function () { for (var id in G.PRiSM_roomCharts) { var c = _el(id); if (c) c.__room = ''; } PRiSM_fitPlots(); });
     });
-    // Straight line opens on the plot of the method in use; Plot goes back to the plot that was open there
-    var before = null;
-    if (typeof document !== 'undefined' && document.addEventListener) document.addEventListener('wts:pane-changed', function (ev) {
-        var d = ev && ev.detail; if (!d || d.key !== 'prism_3') return;
-        var st = _st(), m = String((st.semilog && st.semilog.method) || ''), want = /horner/i.test(m) ? 'horner' : /super/i.test(m) ? 'superposition' : 'mdh';
-        if (d.id === 'line') { before = st.activePlot; if (st.activePlot !== want && REG[want]) _pickPlot(want); }
-        else if (d.prev === 'line' && before) { var b = before; before = null; if (st.activePlot === want && b !== want) _pickPlot(b); }
-    });
+    // Straight line opens on the plot of the method in use. However it is left (another small tab, a step, Analyse, a reload), the plot
+    // that was open before comes back; one picked there by hand stays. The shell calls this whenever it opens a view.
+    var line = null;                          // {was, own}: the plot of before and the one Straight line put there
+    G.PRiSM_lineView = function (on) {
+        var st = _st(), KEY = 'wtspref_prism_plotwas', keep = function (v) { try { if (v != null) { if (typeof WTS_lsSet === 'function') WTS_lsSet(KEY, v, { raw: true }); } else if (typeof WTS_lsRemove === 'function') WTS_lsRemove(KEY); } catch (e) { /* storage blocked */ } };      // on the device only
+        var set = function (k) {
+            var c = _el('prism_plot_canvas'), p = _el('prism_plot_picker');
+            if (c && c.getClientRects && c.getClientRects().length && p) { _pickPlot(k); return; }
+            st.activePlot = k; if (p) p.value = k;
+            _save(); _emit('prism:plot-changed', { plotKey: k });
+        };
+        if (on && !line) {
+            var m = String((st.semilog && st.semilog.method) || ''), want = /horner/i.test(m) ? 'horner' : /super/i.test(m) ? 'superposition' : 'mdh', was = st.activePlot, old = null;
+            try { old = G.localStorage.getItem(KEY); } catch (e) { old = null; }
+            if (old && REG[old] && was === want) was = old;                 // the page was loaded again while Straight line was open
+            line = { was: was, own: want }; keep(was);
+            if (st.activePlot !== want && REG[want]) set(want);
+        } else if (!on && (line || _hasKey(KEY))) {
+            var b = line ? line.was : G.localStorage.getItem(KEY), own = line ? line.own : null; line = null; keep(null);
+            if (b && REG[b] && b !== st.activePlot && (own ? st.activePlot === own : /^(horner|mdh|superposition)$/.test(st.activePlot || ''))) set(b);
+        }
+    };
+    function _hasKey(k) { try { return G.localStorage.getItem(k) != null; } catch (e) { return false; } }
     G.addEventListener('prism:dataset-loaded', function () {
         var st = _st();
         var ds = G.PRiSM_dataset;

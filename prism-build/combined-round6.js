@@ -16,7 +16,7 @@
 // Round 6, first in the FILES list. No CSS in here: the rules stand at the end of the main style sheet of the host page (UI63:START … END).
 //
 //   WTS_ui        strip · committed · settle · refuse · stale · staleWhy · answers · layout · bar · text · menu · rows · closeMenus · more ·
-//                 seg · slide · fold · room · refit · note · clear · done · say · take · num
+//                 seg · slide · fold · room · refit · note · clear · done · say · take · num · markOnPress
 //   WTS_panes     tabs and their panes (root, options); .register .changed .reveal .list .open
 //   WTS_sidebar   the left menu shown or hidden: hide show pop hold state (needs #navHideBtn and #navOpenBtn in the page)
 //   WTS_header    items page rows only table saveState (the mark in Save) openUnits hint
@@ -244,6 +244,14 @@
   // simple: a finished entry (Enter, Tab, leaving, ↑ ↓, a list) gives the page exactly one 'change'.
   // together: a finished entry only waits; Enter in any cell or the button sends all waiting cells in one go to onSet([{key, el, from, to, auto}]); no 'change' reaches the page.
   var STRIPS = [];
+  // The first click or tap into a number field marks what stands in it, so the next digits take its place ("4350" typed over never becomes
+  // "43504400"); a second one puts the cursor. A press that moved (a part of the number was marked by hand) stays as it is.
+  function MARKPRESS(root) {
+    if (!root || root.__wtsMark || !root.addEventListener) return; root.__wtsMark = true; var p = null, num = function (t) { return t && t.nodeType === 1 && t.matches('input[type=number]') && !t.disabled && !t.readOnly; };
+    root.addEventListener('pointerdown', function (e) { var t = e.target, lb = t.closest && t.closest('label'); if (lb && num(lb.control)) t = lb.control; p = num(t) && D.activeElement !== t ? { el: t, x: e.clientX, y: e.clientY } : null; });
+    root.addEventListener('click', function (e) { var t = e.target, q = p; p = null; if (t !== (q && q.el) && t.closest && t.closest('label')) { p = q; return; }      // a press on the name: the browser presses its field next
+      if (!q || q.el !== t || D.activeElement !== t || Math.abs(e.clientX - q.x) > 4 || Math.abs(e.clientY - q.y) > 4) return; try { t.select(); } catch (x) { /* not markable */ } });
+  }
   function STRIP(el, o) {
     o = o || {}; var S = { el: el, together: !!o.together, all: false, was: [] }, keys = o.keys || [], open = null, wait = [], busy = false;           // open = the entry under the cursor, wait = [{el, v, memo}] with the value that is set
     function cellOf(t) { return t.closest('.fg-item'); }
@@ -298,7 +306,7 @@
       els.forEach(function (t, n) { look(t, 'set', says[n]); fire(t, 'input'); });                                                              // the autosave hears these; the page does not
       [].forEach.call(el.querySelectorAll('.wts-cell.is-open'), function (w) { S.cell(w, false); }); if (o.onSet) o.onSet(l);
     }
-    S.send = send;
+    S.send = send; MARKPRESS(el);
     el.addEventListener('focusin', function (e) { if (e.target.matches('input,select') && !waiting(e.target)) open = grab(e.target); });
     el.addEventListener('wts:entry-undone', function (e) { if (e.target.matches('input') && !waiting(e.target)) open = grab(e.target); });      // the entry box opens (a press on the unit, without the focus in the field): this is the value that is set
     // An unfinished entry goes no further than this: autosave and units layer have heard it (they listen further up), the page has not. The autosave asks WTS_ui.committed(el) and keeps the value that is set.
@@ -721,7 +729,7 @@
   function start() { HEADER._init(); SIDE._init(); var m = MAIN(); if (m && m.nodeType === 1 && G.ResizeObserver) new G.ResizeObserver(LAYOUT).observe(m); LAYOUT(); }
 
   G.WTS_panes = PANES; G.WTS_sidebar = SIDE; G.WTS_header = HEADER; G.WTS_takeFrom = TAKEFROM;
-  G.WTS_ui = { strip: STRIP, committed: committed, settle: settle, refuse: REFUSE, answers: ANSWERS, stale: STALE, staleWhy: staleWhy, menu: MENU, rows: ROWS, closeMenus: closeMenus, more: moreRows, seg: SEG, bar: BAR, text: TEXT, fold: FOLD, room: room, refit: REFIT, layout: LAYOUT, note: NOTE, done: DONE, clear: CLEAR, say: SAY, take: TAKE, slide: slide, num: num,
+  G.WTS_ui = { strip: STRIP, committed: committed, settle: settle, refuse: REFUSE, answers: ANSWERS, stale: STALE, staleWhy: staleWhy, menu: MENU, rows: ROWS, closeMenus: closeMenus, more: moreRows, seg: SEG, bar: BAR, text: TEXT, fold: FOLD, room: room, refit: REFIT, layout: LAYOUT, note: NOTE, done: DONE, clear: CLEAR, say: SAY, take: TAKE, slide: slide, num: num, markOnPress: MARKPRESS,
     count: function () { return { lists: SETS.length, strips: STRIPS.length, folds: FOLDS.length, menus: MENUS.length }; } };      // for the tests: nothing may grow while the app stays open
   if (HAS) start();
 })();

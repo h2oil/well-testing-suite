@@ -30,7 +30,7 @@ function load(app, text) {
   app.openPRiSM(); app.gotoTab(1); app.flush(100);
   app.input('prism_data_paste', text); app.click('prism_data_parse'); app.flush(800);
 }
-const plain = (h) => String(h || '').replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ').trim();
+const plain = (h) => String(h || '').replace(/<sub>([^<]*)<\/sub>/g, '_$1').replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ').trim();
 const text = (app, id) => { const e = app.document.getElementById(id); return e ? plain(e.innerHTML) : ''; };
 const rail = (app) => { app.flush(800); return text(app, 'prism_rail'); };
 const ev = (app, el, type, x) => el.dispatchEvent(Object.assign(new app.win.Event(type, { bubbles: true }), x || {}));

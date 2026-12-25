@@ -313,7 +313,7 @@ module.exports = [
       const rows = app.findAll('#prism_fp_table tbody tr');
       assert.equal(rows.length, 2, 'two periods');
       assert.includes(rows[0].textContent, 'Drawdown');
-      assert.includes(rows[1].textContent, 'Buildup');
+      assert.includes(rows[1].textContent, 'Build-up');
       app.click(rows[1]);
       assert.equal(w.PRiSM_state.activePeriod, 1, 'activePeriod set');
       seen = w.__wp13Period;

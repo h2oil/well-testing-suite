@@ -1489,7 +1489,7 @@
 
     var CARD = { host: null, drawerOpen: false };   // mounted card host + drawer state
 
-    var TT_LABEL = { drawdown: 'Drawdown', buildup: 'Buildup', injection: 'Injection', falloff: 'Falloff', auto: 'Auto-detect' };
+    var TT_LABEL = { drawdown: 'Drawdown', buildup: 'Build-up', injection: 'Injection', falloff: 'Fall-off', auto: 'Auto-detect' };
 
     function _chipHTML(ctx) {
         var set = ctx.pvt.testType || 'auto';
@@ -1520,6 +1520,11 @@
                     ' to review (' + _esc(w.defaulted.join(', ')) + ')</span>' +
                     ' <button type="button" id="prism_well_accept_all" style="' + S_BTN_SM + '">Accept all</button>';
         }
+        // B, μ, ct worked out from fluid data that nobody entered are typical values too
+        var est = Object.keys(w.typicalPvt || {});
+        if (est.length) {
+            extra += ' <span id="prism_well_estimated" title="Not entered: ' + _esc(w.typicalPvt[est[est.length - 1]].join(', ')) + '" style="color:' + PVT_THEME.warn + ';">· ' + est.map(function (k) { return { mu: 'μ', ct: 'ct' }[k] || k; }).join(', ') + ' from typical fluid data</span> <button type="button" data-well-estimates style="' + S_BTN_SM + '" title="Take the estimates as the values of this well">Use estimates</button>';
+        }
         return main + extra;
     }
 
@@ -1538,9 +1543,9 @@
         var ad = ctx.ad;
         if (!ad || !ad.ok) return '';
         var isShut = ad.testType === 'buildup' || ad.testType === 'falloff';
-        if (key === 'tp')    return isShut ? (_isPos(ad.tp) ? 'auto: ' + _fmtSig(ad.tp, 4) + ' h (from data)' : 'needed for buildups') : 'buildups only';
-        if (key === 'tShut') return isShut ? 'auto: ' + _fmtSig(ad.tShut, 4) + ' h (from data)' : 'buildups only';
-        if (key === 'pwf0')  return isShut ? 'auto: ' + _fmtSig(ad.pwf0, 5) + ' psia (from data)' : 'buildups only';
+        if (key === 'tp')    return isShut ? (_isPos(ad.tp) ? 'auto: ' + _fmtSig(ad.tp, 4) + ' h (from data)' : 'needed for build-ups') : 'build-ups only';
+        if (key === 'tShut') return isShut ? 'auto: ' + _fmtSig(ad.tShut, 4) + ' h (from data)' : 'build-ups only';
+        if (key === 'pwf0')  return isShut ? 'auto: ' + _fmtSig(ad.pwf0, 5) + ' psia (from data)' : 'build-ups only';
         return '';
     }
 
@@ -1571,7 +1576,7 @@
 
     function _pvtLine(pvt) {
         var c = pvt._computed;
-        return !c || !c.timestamp ? 'B, μ, c_t from gravity, GOR and temperature' : 'B ' + _fmtSig(c.B, 4) + ' · μ ' + _fmtSig(c.mu, 3) + ' cp · c_t ' + _fmtSig(c.ct, 3) + ' 1/psi';
+        return !c || !c.timestamp ? 'B, μ, c<sub>t</sub> from gravity, GOR and temperature' : 'B ' + _fmtSig(c.B, 4) + ' · μ ' + _fmtSig(c.mu, 3) + ' cp · c<sub>t</sub> ' + _fmtSig(c.ct, 3) + ' 1/psi';
     }
     function _renderDrawerInputsHTML(pvt) {
         var groups = GROUP_ORDER[pvt.fluidType] || GROUP_ORDER.oil;
@@ -1668,8 +1673,8 @@
         // Test and rate at the left, well and fluid at the right.
         html += '<div class="prism-two prism-gap"><div class="fg wts-line">';
         html += _selectField('testType', 'Test type',
-                             [['auto', 'Auto-detect'], ['drawdown', 'Drawdown'], ['buildup', 'Buildup'],
-                              ['injection', 'Injection'], ['falloff', 'Falloff']], pvt.testType || 'auto', null);
+                             [['auto', 'Auto-detect'], ['drawdown', 'Drawdown'], ['buildup', 'Build-up'],
+                              ['injection', 'Injection'], ['falloff', 'Fall-off']], pvt.testType || 'auto', null);
         html += _numField('pi', 'Initial reservoir pressure p<sub>i</sub>', 'psia', pvt.p_res, { prov: prov.pi, step: 1 });
         html += _numField('q', 'Rate q', qUnit, qFromData ? qData : pvt.q,
                             { prov: prov.q, step: 'any', disabled: qFromData, placeholder: qFromData ? '' : 'before shut-in' });
@@ -1751,7 +1756,7 @@
         var comp = host.querySelector('[data-pvt-computed]');
         if (comp) comp.innerHTML = _renderComputedHTML(ctx.pvt);
         var ln = host.querySelector('#prism_well_pvt_fold .wts-fold-v');
-        if (ln) ln.textContent = _pvtLine(ctx.pvt);
+        if (ln) ln.innerHTML = _pvtLine(ctx.pvt);
     }
 
     // The browser sends no 'change' when the typed number equals the one that stood there, so typing a default value again
@@ -1825,7 +1830,7 @@
             }
             return;
         }
-        if (el.closest('#prism_well_pvt_use')) {
+        if (el.closest('#prism_well_pvt_use') || el.closest('[data-well-estimates]')) {
             var c;
             try { c = G.PRiSM_pvt_compute(); } catch (e) { c = null; }
             if (c) {
@@ -1873,6 +1878,7 @@
             container.__prismWellWired = true;
             container.addEventListener('change', function (ev) { _onChange(container, ev); });
             container.addEventListener('input', _onInput);
+            container.addEventListener('wts:entry-undone', function (ev) { if (ev.target) ev.target.__prismTyped = false; });      // the typing was taken back: nothing is confirmed
             container.addEventListener('focusout', function (ev) { _onLeave(container, ev); });
             // typed with a unit and taken back in the box of 22-units.js (Esc, or while the box is open): nobody entered it
             container.addEventListener('wts:entry-undone', function (ev) { if (ev && ev.target) ev.target.__prismTyped = false; });

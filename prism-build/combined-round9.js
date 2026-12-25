@@ -14369,8 +14369,8 @@ inputs: ['Choose file…~prism_data_file~~~CSV, TXT, LAS or workbook (.xlsx) fro
 outputs: ['The picture~Pressure orange, rate blue, one shade per flow period. The pressure must turn where the rate steps. When it does not, the clocks of the two columns differ.',
 'N points, Time (h), Pressure (psia)~Compare with the job notes. A first pressure of zero is a surface reading: trim it.', 'Median Δt~The usual time between two readings.',
 'Gaps~Places where the time step is more than ten times the usual one. Normal for a gauge that records faster after a valve moves.', 'Rate periods (auto)~How many flowing and shut-in periods the rates give.',
-'Rows~The first and last rows as they are used, after units and cleaning.'],
-verdicts: ['⚠~No rate in the file~Press Enter rates and type when the well was opened and shut, with the rates.', '⚠~Rates but no pressure~This is production data. Analyse as rate-only (decline) changes the module over.',
+'Rows~The first and last rows of the whole file, after units and cleaning. A trim does not shorten this list.', 'Trimmed~How many of the points are in use after a trim. The button beside it goes to Clean & trim.'],
+verdicts: ['⚠~The rates typed under Rates are in use~They stay for the next file and for the example. Press Clear them when they belong to another test.', '⚠~No rate in the file~Press Enter rates and type when the well was opened and shut, with the rates.', '⚠~Rates but no pressure~This is production data. Analyse as rate-only (decline) changes the module over.',
 '⚠~The time unit could not be read~Hours are assumed. Pick the unit when the column is in something else.', '⚠~read as absolute~The heading gives no a or g. Press Read as gauge when the gauge was zeroed at surface.', '⚠~gives no unit that is known here~Pick the unit in the table. Until then the record before this one stays in use.'],
 method: ['The columns are read from the headings, a unit in brackets counts. Rows without a number are left out, and rows out of order are sorted by time.'],
 limits: ['One pressure record at a time. Keep more of them under Stored data.', 'The site pressure of the Units menu is not used here: gauge readings get 14.696 psi.'],
@@ -14388,12 +14388,12 @@ inputs: ['Flow period~prism_strip_period~~Automatic~Automatic takes the last shu
 'Porosity φ~prism_strip_phi~~~From the logs, as a fraction: 0.18, not 18. It moves skin a little and the distance seen, not k.', 'Wellbore radius r_w~prism_strip_rw~~0.354 ft~Half the bit size: 0.354 ft is an 8-1/2 inch hole. Typing the diameter reads 0.7 too much skin.',
 'Formation volume factor B~prism_strip_B~~~Reservoir barrels per stock-tank barrel, RB/Mscf for gas. From a PVT report, or from Estimate from PVT under Well & fluid.', 'Viscosity μ~prism_strip_mu~~~At reservoir pressure and temperature. k goes up and down with it: use the live-oil value, not dead oil.',
 'Total compressibility c_t~prism_strip_ct~~~Oil, water, gas and rock together, about 1e-5 1/psi for oil. It moves skin a little and the distance seen.'],
-outputs: ['q data~The rate comes from the file. Typing over it uses yours.', 'c_t 1.4e-5~Short for 0.000014.'],
-verdicts: ['⚠~typical~A usual value that nobody entered. Results that need it are held back until you enter or confirm it.'],
+outputs: ['q data~The rate comes from the file. Typing over it uses yours.', 'q table~The rate comes from the rows typed under ① Data, Rates, not from the file.', 'c_t 1.4e-5~Short for 0.000014.'],
+verdicts: ['⚠~typical~A usual value that nobody entered. B, μ and c_t have it too while the PVT estimate rests on usual fluid data. The results name it, and the confidence stays at medium, until you enter or confirm it.'],
 method: ['The cells show the same values as the card Well & Test. A change in one is a change in the other.', 'B, μ and c_t fall back to the PVT estimate when you empty them.'],
 limits: ['Results stay in field units: psia, STB/d, md, ft.'],
 example: ex('How the inputs move the example', ['Example, ▶ Analyse, then one change and ▶ Analyse again.'], ['As loaded: k 45.0 md, S +2.50.', 'h 42 instead of 35 ft: k 37.5 md, kh stays 1,576 md·ft.', 'p_i 4,250 instead of 4,200 psia: S +2.89.']),
-problems: ['h reads 3,512.8 ft~The new number was typed behind the old one. Come with Tab, or mark the old value first with Ctrl+A.', 'The value jumps back~It was refused: the line at the cell says why. Porosity must be below 1, the rate above 0.', 'A cell is missing on the phone~Press All 9 values.'],
+problems: ['How do I change one digit?~The first click marks the whole number, the second one puts the cursor into it.', 'The value jumps back~It was refused: the line at the cell says why. Porosity must be below 1, the rate above 0.', 'A cell is missing on the phone~Press All 9 values.'],
 related: ['prism:well', 'prism:periods', 'start:units'] };
 
 var well = { id: 'well', title: 'Well & fluid', keywords: ['PVT', 'compressibility', 'viscosity', 'producing time', 'accept defaults'],
@@ -14427,7 +14427,7 @@ quick: ['Type one row per change: the hour it began, and the new rate. A shut-in
 inputs: ['Time and rate rows~prism_mrate_new_t~~~Hours on the clock of the record, and STB/d or Mscf/d. The first row is the start of flow, usually 0.', 'New rate~prism_mrate_new_q~~~A rate with its unit is taken too, such as 135 m³/d.', '+ Add row~prism_mrate_add~~~Same as Enter in the last cell.'],
 outputs: ['The chart~Your steps in blue over the pressure.', 'The line under the table~Says whether the rates of the file or those of the table are in use.'],
 method: ['A build-up remembers how the well flowed before. With the steps PRiSM adds the effect of every rate (superposition). With one average rate the late build-up bends and looks like a fault or a boundary.'],
-limits: ['A row in the table takes the place of the whole rate column of the file.', 'With more than 20 changes the page shows one period, and a flowing record runs on plain Δt. Join small choke changes to one step of the same volume.'],
+limits: ['A row in the table takes the place of the whole rate column of the file. The table stays when another file is opened: empty it with Clear them on Load & check.', 'With more than 20 changes the page shows one period, and a flowing record runs on plain Δt. Join small choke changes to one step of the same volume.'],
 example: ex('A file without rates', ['The pressure drops for 8 hours and then builds up.', 'Rows: 0 and 850, 8 and 0.'], ['② Flow periods shows a drawdown from 0 to 8 h and a build-up after it.']),
 problems: ['How exact must the times be?~The shut-in to the second when you want storage and skin. Earlier changes to a tenth of the time since they happened.', 'I have only daily volumes~Use them for the days before. For the last hours before the shut-in take the measured rate.'],
 related: ['prism:periods', 'testlog', 'oilgas'] };
@@ -14483,7 +14483,7 @@ inputs: ['Shut-in time~prism_fp_tshut~~from the data~Set it when the first secon
 outputs: ['Rate & pressure history~A band per period, the picked one stronger.', 'The line under the preview~Points, first and last Δt, kind of test and the pressure Δp starts from.'],
 method: ['A new period starts wherever the rate changes. For a shut-in Δp is counted from the last flowing pressure, for a drawdown from p_i.', 'The build-up is the period to trust: the rate is zero, so it is known. A drawdown carries every small change of the choke.'],
 limits: ['The list shows up to 20 periods. With more, analyse the whole record.'],
-example: ex('A drawdown and a build-up', ['Rates with the rows 0 and 850, 8 and 0.'], ['Two rows: #1 Drawdown, 0 to 8 h, and #2 Buildup from 8 h on.']),
+example: ex('A drawdown and a build-up', ['Rates with the rows 0 and 850, 8 and 0.'], ['Two rows: #1 Drawdown, 0 to 8 h, and #2 Build-up from 8 h on.']),
 problems: ['Only one period~The file has no rates. Enter them with Edit rates.', 'Several periods within a few minutes~The rate column jumps. Type the steps under Rates instead.', 'The build-up starts too early~The valve was closed slowly. Set Shut-in time to the moment the pressure turns.'],
 related: ['prism:rates', 'prism:plot'] };
 
@@ -14502,7 +14502,7 @@ problems: ['The flat part is missing~The test was too short, or storage too long
 related: ['prism:line', 'prism:pick', 'prism:models'] };
 
 var line = { id: 'line', title: 'Straight line', keywords: ['Horner', 'MDH', 'semilog', 'p*', 'flow efficiency', 'damage ratio'],
-quick: ['Open **Straight line**. The page has already taken the longest flat part of the derivative.', 'Check the two marks on the plot: both must stand inside radial flow. Drag them, or type **Line from Δt** and **Line to Δt**.', 'Read **k (md)** and **Skin S**.', 'Look for ✓ **Derivative plateau**: line and derivative give the same k.', '**Store in report** when you want this line in the report.'],
+quick: ['Open **Straight line**. The page has already taken the longest flat part of the derivative.', 'Check the two marks on the plot: both must stand inside radial flow. Drag one (the other stays), or type **Line from Δt** and **Line to Δt**.', 'Read **k (md)** and **Skin S**.', 'Look for ✓ **Derivative plateau**: line and derivative give the same k.', '**Store in report** when you want this line in the report.'],
 inputs: ['Method~prism_sl_method~~Automatic~MDH for a drawdown, Horner for a build-up after one rate, superposition after several.', 'Line from Δt~prism_sl_t0~~found~After the hump: about one and a half log cycles after slope 1 ends.', 'Line to Δt~prism_sl_t1~~found~Before the derivative leaves the flat part.',
 'Auto window~prism_sl_auto~~~Goes back to the window the page finds.', 'Work out~prism_sl_run~~~Calculates again with your window.', 'Use as start values~prism_sl_seed~~~Gives k, S and C of the line to the fit.', 'Store in report~prism_sl_report~~~Keeps this result for the report.',
 'Net pay h~prism_sl_h~~~This field and those down to Rate q for D·q serve Split the skin only.', 'Perforated interval hp~prism_sl_hp~~~Open length. Less than h gives skin without any damage.', 'Wellbore radius rw~prism_sl_rw~~~From the well values.', 'kv/kh~prism_sl_kvkh~~1~Often 0.1 in layered sand. The lower, the more skin of partial opening.', 'Well deviation θ~prism_sl_theta~~~From vertical. A slant takes skin away.', 'Fracture half-length xf~prism_sl_xf~~~Of a fractured well.', 'Non-Darcy D~prism_sl_D~~~Skin per unit of rate, for gas.', 'Rate q for D·q~prism_sl_q~~~Rate of this period.',
@@ -14574,7 +14574,7 @@ problems: ['The model misses the hump~C or the shut-in time. Fix nothing and che
 related: ['prism:models', 'prism:skin', 'prism:rail'] };
 
 var hand = { id: 'hand', title: 'Match by hand', keywords: ['type curve', 'pressure match', 'time match'],
-quick: ['Drag the model curve until its flat part lies on the green points.', 'Then move it left or right until the hump fits.', 'Read k, C and S above the plot while you move.', 'Press **Use this match**, then **Run fit** on the tab Fit to refine it.'],
+quick: ['Drag the model curve until its flat part lies on the green points.', 'Then move it left or right until the hump fits.', 'Read k, C and S beside the plot (on the phone below it) while you move.', 'Press **Use this match**, then **Run fit** on the tab Fit to refine it.'],
 inputs: ['Align by itself~prism_match_auto~~~Puts the curve on the points. The shape stays.', 'Back to the model~prism_match_reset~~~Where the last fit left it.', 'Use this match~prism_match_apply~~~Makes k, C and S of this position the current result.', '▲ ▼ ◀ ▶~prism_match_up~~~One press moves it 0.05 log cycle: up or down is k, left or right is C and S. The arrow keys do the same.', '◀~prism_match_left~~~To the left.', '▼~prism_match_down~~~Down.', '▶~prism_match_right~~~To the right.'],
 outputs: ['log PM~How far up the curve stands. It gives kh.', 'log TM~How far to the side. With k it gives C, and through it the skin.', 'S (corrected)~Skin of the curve, corrected for the well values.', 'RMSE log Δp, Δp′~Misfit in log cycles. About 0.01 is as good as the eye can do.'],
 method: ['The type curve method of the time before computers. It shows what the fit does, and helps when the fit runs away.'],
@@ -14651,7 +14651,7 @@ related: ['prism:fit', 'prism:line', 'prism:skin'] };
 
 var tools = { id: 'tools', title: 'More tools', keywords: ['drawer', 'find a tool'],
 quick: ['Press **More ▾** in the bar.', 'Type what you look for: the search also finds the tools that stand on the steps, and goes there.', 'Press a tool. **‹ Tools** goes back to the list, ✕ closes it.'],
-inputs: ['Find a tool~prism_tools_search~~~Such as tide, skin, decline.', 'Tools~prism_tools_back~~~Back to the list.', 'Close tools~prism_tools_close~~~Closes the drawer. Esc does the same.'],
+inputs: ['Find a tool~prism_tools_search~~~Such as tide, skin, decline. Enter opens the first find.', 'Tools~prism_tools_back~~~Back to the list.', 'Close tools~prism_tools_close~~~Closes the drawer. Esc does the same.'],
 outputs: ['[[prism#design|Test programme]]~How long to flow and to shut in.', '[[prism#inverse|Rate from pressure]]~The rates that belong to a pressure record.', '[[prism#plt|Layer contributions]]~What each layer gives.', '[[prism#usercurves|User-defined type curves]]~Curves from a table.', '[[prism#mb|Material balance]]~Oil or gas in place from pressures and produced volumes.', 'Leak-off sandbox~For a [[glossary#dfit|DFIT]], see [[prism#dfit|its pages]].'],
 related: ['prism:load', 'prism:fit'] };
 
@@ -14734,7 +14734,7 @@ outputs: ['Designer shut-in~Long enough for the outcome you expect. Radial flow 
 refs: [],
 related: ['prism:dfit-data'] }];
 
-return { guides: { prism: { route: 'prism', reviewed: 'v6.4', reviewedSrc: '796ed780', units: 'field', notice: 'PRiSM works in oilfield units: psia, hours, STB/d or Mscf/d, md, ft, cp. The Metric setting does not convert it. A field with a blue unit takes another unit behind the number, such as 12.8 m.',
+return { guides: { prism: { route: 'prism', reviewed: 'v6.4', reviewedSrc: '6499c963', units: 'field', notice: 'PRiSM works in oilfield units: psia, hours, STB/d or Mscf/d, md, ft, cp. The Metric setting does not convert it. A field with a blue unit takes another unit behind the number, such as 12.8 m.',
 keywords: ['well test analysis', 'pressure transient', 'PTA', 'derivative', 'skin', 'build-up', 'DFIT'],
 purpose: 'Interprets a pressure test: permeability, [[glossary#skin|skin]], reservoir pressure and what lies around the well.',
 refs: [{ std: 'Bourdet (1989, 2002)', note: 'derivative and models' }, { std: 'Agarwal, Al-Hussainy and Ramey (1970)', note: 'storage and skin' }, { std: 'Horner (1951)', note: 'semilog lines' }, { std: 'Standing (1947), Vasquez and Beggs (1980)', note: 'oil properties' }],

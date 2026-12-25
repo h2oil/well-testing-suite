@@ -867,8 +867,8 @@ const PRiSM_SHELL = (function () {
         return STEPS[n].label;
     }
     const TEST_TYPES = ['auto', 'drawdown', 'buildup', 'injection', 'falloff'];
-    const TEST_LABELS = { auto: 'Auto-detect', drawdown: 'Drawdown', buildup: 'Buildup', injection: 'Injection',
-                          falloff: 'Falloff', rate: 'Rate only (decline)', combined: 'Pressure + rate' };
+    const TEST_LABELS = { auto: 'Auto-detect', drawdown: 'Drawdown', buildup: 'Build-up', injection: 'Injection',
+                          falloff: 'Fall-off', rate: 'Rate only (decline)', combined: 'Pressure + rate' };
     const NARROW_MQ = '(max-width: 1023px)';
     const STATE_EVENTS = ['prism:fit-updated', 'prism:well-changed', 'prism:step-changed', 'prism:dataset-loaded',
                           'prism:dataset-cleared', 'prism:period-changed', 'prism:model-changed'];
@@ -953,6 +953,7 @@ const PRiSM_SHELL = (function () {
     function applyView(v) {
         const main = byId('prism_main'), row = byId('prism_row2'), U = kit(), P = state();
         if (!main || !U) return;
+        if (typeof window.PRiSM_lineView === 'function') { try { window.PRiSM_lineView(!!v && v.id === 'line'); } catch (e) { /* the plot stays */ } }
         if (v) main.setAttribute('data-view', v.id); else main.removeAttribute('data-view');
         main.setAttribute('data-help', v ? v.help || v.id : stepHelp(P.step));
         if (v) (v.panels || []).forEach(id => { const L = v.panels.filter(x => panelCard(v.tab, x)), c = panelCard(v.tab, id); if (c) { const solo = L.length === 1 && !v.parts && !(v.body && !v.side); c.classList.toggle('is-solo', solo); if (solo && c.__prismOpen) c.__prismOpen(); } });
@@ -1088,7 +1089,8 @@ const PRiSM_SHELL = (function () {
         '.prism-units-note[hidden]{display:none}',
         // the strip: marks at the name of a cell
         '.wts-strip .is-typical>label::after{content:"⚠ typical";font-size:11px;line-height:14px;color:var(--yellow)}.wts-strip.is-tight .is-typical>label::after{content:"⚠"}',
-        '.wts-strip .is-data>label::after{content:"data";font-size:11px;line-height:14px;color:var(--blue)}',
+        '.wts-strip .fg-item>label.prism-sh::before{content:none}.prism-sh>span{font-size:11px;line-height:14px;color:var(--text2);font-weight:600;margin-right:3px}.prism-sh>span::before{content:attr(data-a)}.prism-sh>span::after{content:attr(data-b);font-size:.78em;line-height:0;vertical-align:-.25em}#prism_rail sub{font-size:.78em;line-height:0;vertical-align:-.25em}',
+        '.wts-strip .is-data>label::after{content:"data";font-size:11px;line-height:14px;color:var(--blue)}.wts-strip .is-table>label::after{content:"table"}',
         '.wts-strip .fg-item.has-back{position:relative}.prism-qback{position:absolute;left:22px;top:2px;height:18px;min-height:0;padding:0 5px;border:1px solid var(--border);border-radius:4px;background:var(--bg3);color:var(--blue);font:inherit;font-size:11px;line-height:1;cursor:pointer}',
         '.wts-strip .fg-item.has-back.is-set>label::after,.wts-strip .fg-item.has-back[data-say]>.prism-qback{content:none;display:none}',
         // work area and rail
@@ -1124,8 +1126,8 @@ const PRiSM_SHELL = (function () {
         '.prism-fname{flex:1 1 60px;min-width:0;font-size:12px;color:var(--text2);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}',
         '#prism_data_paste{min-height:0;height:110px;width:100%;font-family:monospace;font-size:12px}#prism_paste_fold{margin:0 0 6px}#prism_data_msg,#prism_unit_msg,#prism_clean_msg{font-size:12px;line-height:16px;color:var(--text2);overflow-wrap:anywhere}#prism_data_msg{min-height:16px}#prism_unit_msg{margin-top:6px}',
         '#prism_workspace .card-title.prism-row{display:flex}',
-        '.prism-map{overflow:auto;max-height:max(150px,calc(var(--wts-room,600px) - 330px))}.prism-map table{width:100%;border-collapse:collapse;table-layout:fixed;font-size:12px}.prism-map th{position:sticky;top:0;z-index:1;background:var(--bg2);text-align:left;font-size:11px;font-weight:500;color:var(--text3);padding:0 6px 3px 0}.prism-map th:nth-child(2){width:29%}.prism-map th:nth-child(3){width:27%}.prism-map th:nth-child(4){width:18%}',
-        '.prism-map td{padding:2px 6px 2px 0;height:30px;color:var(--text2);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.prism-map td:last-child,.prism-map th:last-child{padding-right:0}.prism-map label{display:block;margin:0;font-size:12px;font-weight:500;color:var(--text);text-transform:none;letter-spacing:0;overflow:hidden;text-overflow:ellipsis}.prism-map select{width:100%;height:26px;padding:1px 4px;font-size:12px;min-width:0}.prism-map select.is-open{border-color:var(--yellow);color:var(--yellow)}',
+        '.prism-map{overflow:auto;max-height:max(150px,calc(var(--wts-room,600px) - 330px))}.prism-map table{width:100%;border-collapse:collapse;table-layout:fixed;font-size:12px}.prism-map th{position:sticky;top:0;z-index:1;background:var(--bg2);text-align:left;font-size:11px;font-weight:500;color:var(--text3);padding:0 6px 3px 0}.prism-map th:nth-child(2){width:27%}.prism-map th:nth-child(3){width:33%}.prism-map th:nth-child(4){width:17%}',
+        '.prism-map td{padding:2px 6px 2px 0;height:30px;color:var(--text2);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.prism-map td:last-child,.prism-map th:last-child{padding-right:0}.prism-map label{display:block;margin:0;font-size:12px;font-weight:500;color:var(--text);text-transform:none;letter-spacing:0;line-height:13px;max-height:26px;white-space:normal;overflow:hidden;overflow-wrap:anywhere}.prism-map select{width:100%;height:26px;padding:1px 4px;font-size:12px;min-width:0}.prism-map select.is-open{border-color:var(--yellow);color:var(--yellow)}',
         '.prism-say{display:flex;flex-wrap:wrap;align-items:center;gap:6px 10px;margin-top:6px;font-size:12px;color:var(--yellow)}',
         '#prism_data_stats .rbox{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:0 20px;margin:8px 0 0;padding:0;border:0;background:none}#prism_data_stats .rrow{padding:2.5px 0;font-size:12px;gap:8px}#prism_data_stats .rv{font-family:inherit;font-weight:600;color:var(--text);white-space:nowrap}.main[data-w=l] #prism_data_stats .rbox{grid-template-columns:minmax(0,1fr)}#prism_record_canvas,#prism_rate_canvas{display:block;width:100%;border-radius:6px}',
         '.prism-rates{display:flex;flex-wrap:wrap;gap:8px 14px;align-items:flex-start}.prism-rates>*{min-width:0}.prism-rates>:first-child{flex:1 1 250px;max-width:300px}.prism-rates>:last-child{flex:3 1 320px}.main[data-w=s] .prism-rates>*{flex:1 1 100%;max-width:none}.prism-rates-t{overflow:auto;max-height:max(150px,calc(var(--wts-room,600px) - 170px))}.prism-rates-t th{position:sticky;top:0;background:var(--bg2);z-index:1}.prism-rates-t td{padding:2px 6px 2px 0}.prism-rates-t input{width:100%;height:26px;padding:2px 7px;font-size:13px}.prism-rates-t button{padding:0;width:26px;height:26px}',
@@ -1155,8 +1157,8 @@ const PRiSM_SHELL = (function () {
         '.prism-note b{color:var(--text)}',
         // a box to tick in a table is pressed anywhere in its cell
         '.prism-hit{display:flex;align-items:center;justify-content:center;min-width:26px;min-height:24px;cursor:pointer}',
-        '#prism_shell .wts-help-icon{opacity:1}.main:is([data-w=s],[data-w=m]) .prism-main :is(input,select,button,textarea,summary,[tabindex]){scroll-margin-bottom:64px}#prism_workspace .prism-crop-controls{--wts-n:2;--wts-fw:112px;--wts-uw:10px;column-gap:10px;margin-top:8px}#prism_workspace .prism-crop-controls>.is-row{--wts-fw:72px}.main[data-w=s] #prism_workspace .prism-crop-controls{--wts-n:1}#prism_workspace [data-well-accept],#prism_well_accept_all,#prism_workspace [data-prism-cat]{min-height:24px}#prism_well_card label[for=prism_well_q_fromdata]{padding:2px 0}',
-        '@media (pointer:coarse){#prism_workspace{--prism-tap:36px}#prism_workspace :is(input[type=number],input[type=text],input[type=search],input:not([type]),select,[data-prism-cat],[data-well-accept],#prism_well_accept_all,.prism-linetools button){min-height:36px}#prism_workspace input[type=checkbox]{min-width:24px;min-height:24px}#prism_workspace .prism-crop-controls{--wts-n:1}#prism_workspace .prism-crop-controls,#prism_workspace .prism-crop-controls>.is-row{--wts-fw:128px}#prism_well_card .wts-line>.fg-item>label{-webkit-line-clamp:3}#prism_well_card label[for=prism_well_q_fromdata]{padding:6px 0;overflow:visible}#prism_well_card #prism_well_q_fromdata{margin-left:12px}#prism_workspace .prism-fp-times{--wts-uw:40px}#prism_workspace :is(.wts-fold-v,.prism-map td,.prism-map label){white-space:normal;overflow:visible;overflow-wrap:anywhere}#prism_workspace :is(.btn,.prism-btn,.prism-ft-btn,.prism-skc-btn,.prism-ws-btn,.prism-gas-btn):not(.prism-panel-head){min-height:36px}#prism_workspace .wts-b{min-height:36px}#prism_workspace :is(.prism-fp-times,.prism-fitopt,.prism-fitt) :is(input[type=number],select){height:36px;font-size:16px}#prism_workspace .prism-fitopt .prism-field input{width:66px}.prism-fitopt{flex-wrap:wrap}.prism-fitopt .prism-field--obj{flex:1 1 112px}#prism_workspace .prism-fitt td>input[type=number]{width:92px;padding:2px 4px}#prism_workspace .prism-fitt .prism-hit{min-width:26px}#prism_rail button{min-height:36px}.prism-hit{min-height:36px;min-width:36px}#prism_workspace .prism-field{min-height:36px}.prism-map td{height:42px}.prism-map select,.prism-rates-t input{height:36px;font-size:16px}.prism-rates-t button{width:36px;height:36px}.wts-b--s{height:36px}.prism-panel-head{min-height:44px}#prism_row2 .wts-b{height:36px}.prism-vt-l input{height:36px;font-size:16px;width:62px}.wts-bar>#prism_testtype{font-size:16px}.prism-qback{height:24px;top:0}}'
+        '#prism_shell .wts-help-icon{opacity:1}.main:is([data-w=s],[data-w=m]) .prism-main :is(input,select,button,textarea,summary,[tabindex]){scroll-margin-bottom:64px}#prism_workspace .prism-crop-controls{--wts-n:2;--wts-fw:112px;--wts-uw:10px;column-gap:10px;margin-top:8px}#prism_workspace .prism-crop-controls>.is-row{--wts-fw:72px}.main[data-w=l] #prism_workspace .prism-crop-controls{--wts-fw:98px}.main[data-w=l] #prism_workspace .prism-crop-controls>.is-row{--wts-fw:72px}.main[data-w=s] #prism_workspace .prism-crop-controls{--wts-n:1}#prism_workspace [data-well-accept],[data-well-estimates],#prism_well_accept_all,#prism_workspace [data-prism-cat]{min-height:24px}#prism_well_card label[for=prism_well_q_fromdata]{padding:2px 0}',
+        '@media (pointer:coarse){#prism_workspace{--prism-tap:36px}#prism_workspace :is(input[type=number],input[type=text],input[type=search],input:not([type]),select,[data-prism-cat],[data-well-accept],[data-well-estimates],#prism_well_accept_all,.prism-linetools button){min-height:36px}#prism_row2 .wts-tabs--sub>.wts-tab,#prism_row2 .wts-tabs>button,#prism_strip .fg-item>:is(input,select){height:36px}#prism_workspace input[type=checkbox]{min-width:24px;min-height:24px}#prism_workspace .prism-crop-controls{--wts-n:1}#prism_workspace .prism-crop-controls,#prism_workspace .prism-crop-controls>.is-row{--wts-fw:128px}.main[data-w=m] #prism_workspace .prism-crop-controls{--wts-n:2;--wts-fw:112px}.main[data-w=m] #prism_workspace .prism-crop-controls>.is-row{--wts-fw:80px}#prism_well_card .wts-line>.fg-item>label{-webkit-line-clamp:3}#prism_well_card label[for=prism_well_q_fromdata]{padding:6px 0;overflow:visible}#prism_well_card #prism_well_q_fromdata{margin-left:12px}#prism_workspace .prism-fp-times{--wts-uw:40px}#prism_workspace :is(.wts-fold-v,.prism-map td,.prism-map label){white-space:normal;overflow:visible;overflow-wrap:anywhere}#prism_workspace :is(.btn,.prism-btn,.prism-ft-btn,.prism-skc-btn,.prism-ws-btn,.prism-gas-btn):not(.prism-panel-head){min-height:36px}#prism_workspace .wts-b{min-height:36px}#prism_workspace :is(.prism-fp-times,.prism-fitopt,.prism-fitt) :is(input[type=number],select){height:36px;font-size:16px}#prism_workspace .prism-fitopt .prism-field input{width:66px}.prism-fitopt{flex-wrap:wrap}.prism-fitopt .prism-field--obj{flex:1 1 112px}#prism_workspace .prism-fitt td>input[type=number]{width:92px;padding:2px 4px}#prism_workspace .prism-fitt .prism-hit{min-width:26px}#prism_rail button{min-height:36px}.prism-hit{min-height:36px;min-width:36px}#prism_workspace .prism-field{min-height:36px}.prism-map td{height:42px}.prism-map select,.prism-rates-t input{height:36px;font-size:16px}.prism-rates-t button{width:36px;height:36px}.wts-b--s{height:36px}.prism-panel-head{min-height:44px}#prism_row2 .wts-b{height:36px}.prism-vt-l input{height:36px;font-size:16px;width:62px}.wts-bar>#prism_testtype{font-size:16px}.prism-qback{height:24px;top:0}}'
     ].join('\n');
 
     function ensureCss() {
@@ -1230,6 +1232,7 @@ const PRiSM_SHELL = (function () {
     }
 
     function wire(root) {
+        if (window.WTS_ui && window.WTS_ui.markOnPress) window.WTS_ui.markOnPress(byId('prism_workspace'));      // the first press into a filled number field marks it
         const q = (sel) => (root && root.querySelector) ? root.querySelector(sel) : null;
         const qa = (sel) => (root && root.querySelectorAll) ? Array.prototype.slice.call(root.querySelectorAll(sel)) : [];
         qa('[data-prism-step]').forEach(b => { b.onclick = () => gotoStep(parseInt(b.getAttribute('data-prism-step'), 10)); });
@@ -1462,7 +1465,7 @@ const PRiSM_SHELL = (function () {
         if (sel) {
             const inf = inferredTestType(snap);
             const autoOpt = sel.querySelector ? sel.querySelector('option[value="auto"]') : null;
-            if (autoOpt) autoOpt.textContent = inf ? 'Auto: ' + TEST_LABELS[inf].toLowerCase().replace('buildup', 'build-up') : 'Auto-detect';
+            if (autoOpt) autoOpt.textContent = inf ? 'Auto: ' + TEST_LABELS[inf].toLowerCase() : 'Auto-detect';
             const v = chipValue(snap);
             if (sel.value !== v) sel.value = v;
         }
@@ -2418,6 +2421,9 @@ if (typeof window !== 'undefined') {
 }
 
 // ── Multi-rate history editor (table of [time, rate] rows) ──
+// What stands in the empty row before both cells are filled: it is still there when the step is opened again ({ds, t, q}).
+var _prismRateDraft = null;
+function PRiSM_rateDraftClear() { _prismRateDraft = null; }      // another well or project (07)
 function PRiSM_renderMultiRateRows() {
     if (typeof document === 'undefined') return;
     const tbody = document.getElementById('prism_mrate_body');
@@ -2437,6 +2443,7 @@ function PRiSM_renderMultiRateRows() {
     // one empty row always stands at the end: it becomes a rate change when time and rate are typed
     html += '<tr>' + ['t', 'q'].map(k => '<td><input type="number" inputmode="decimal" step="any" id="prism_mrate_new_' + k + '" data-wts-entry="' + en[k] + '" placeholder="' + (k === 't' ? 'time' : 'rate') + '" aria-label="' + nm[k] + ', new row"></td>').join('') + '<td></td></tr>';
     tbody.innerHTML = html;
+    if (_prismRateDraft && _prismRateDraft.ds === window.PRiSM_dataset) ['t', 'q'].forEach(k => { const e = document.getElementById('prism_mrate_new_' + k); if (e && _prismRateDraft[k]) e.value = _prismRateDraft[k]; });
     tbody.querySelectorAll('input[data-mrate-i]').forEach(inp => {
         inp.oninput = function() {
             const i = parseInt(inp.dataset.mrateI, 10);
@@ -2455,12 +2462,13 @@ function PRiSM_renderMultiRateRows() {
     let done = false, on = false;      // one entry gives one row: the browser sends 'change' once more while the table is drawn again. on: Enter or Tab finished the entry: the cursor goes on to the next empty row; a press elsewhere keeps its own focus
     [nt, nq].forEach(inp => {
         inp.onkeydown = ev => { on = ev.key === 'Enter' || (ev.key === 'Tab' && !ev.shiftKey); if (ev.key === 'Enter') { if (inp === nt && nt.value !== '') nq.focus(); else add(); } };
-        inp.onchange = () => add();
+        inp.oninput = () => { if (!done) _prismRateDraft = { ds: window.PRiSM_dataset, t: nt.value, q: nq.value }; };
+        inp.onchange = () => { inp.oninput(); add(); };
     });
     const add = () => {
         const t = parseFloat(nt.value), q = parseFloat(nq.value);
         if (done || isNaN(t) || isNaN(q) || !nt.isConnected) return;
-        done = true;
+        done = true; _prismRateDraft = null;
         PRiSM_ratesBefore();
         window.PRiSM.multiRate.push({ t: t, q: q });
         PRiSM_renderMultiRateRows();
@@ -4466,7 +4474,7 @@ function PRiSM_plot_axes(ctx, plot, scaleX, scaleY, opts) {
             axes.scaleY2 = { kind: 'lin', min: s2.min, max: s2.max, label: s2.label };
             axes.toY2 = toY2; axes.fromY2 = fromY2;
         }
-        try { opts.canvas._prismAxes = axes; } catch (_) { /* detached node */ }
+        try { opts.canvas._prismAxes = axes; opts.canvas._prismLegendBox = opts.canvas._prismKeyBox = null; } catch (_) { /* detached node */ }
     }
 
     return { toX: toX, toY: toY, fromX: fromX, fromY: fromY, xLog: xLog, yLog: yLog, toY2: toY2, fromY2: fromY2 };
@@ -4490,6 +4498,7 @@ function PRiSM_plot_legend(ctx, items, plot, opts) {
     const boxH = items.length * lineH + padY * 2 - 4;
     const bx = plot.x + plot.w - boxW - (narrow ? 4 : 8);
     const by = plot.y + (narrow ? 4 : 8);
+    if (ctx.canvas) ctx.canvas._prismLegendBox = { x: bx, y: by, w: boxW, h: boxH };      // the regime labels keep clear of it (15)
     ctx.fillStyle = 'rgba(13,17,23,0.85)';
     ctx.fillRect(bx, by, boxW, boxH);
     ctx.strokeStyle = PRiSM_THEME.border;
@@ -4731,6 +4740,7 @@ function PRiSM_plot_keyPoint(ctx, tr, plot, xv, pv, text, color) {
     const right = px + 8 + w > plot.x + plot.w;
     ctx.textAlign = right ? 'right' : 'left';
     ctx.fillText(text, right ? px - 8 : px + 8, Math.max(plot.y + 12, py - 6));
+    if (ctx.canvas) { const y1 = Math.max(plot.y + 12, py - 6); ctx.canvas._prismKeyBox = { x0: right ? px - 10 - w : px + 6, x1: right ? px - 6 : px + 10 + w, y0: y1 - 13, y1: y1 + 2 }; }      // a mark of the straight line stops at the text (34)
     ctx.restore();
 }
 
@@ -6064,8 +6074,11 @@ function PRiSM_plot_bourdet(canvas, data, opts) {
             ctx.font = '9px sans-serif';
             ctx.textAlign = 'right';
             ctx.textBaseline = 'bottom';
-            const ly = Math.max(plot.y + 2, Math.min(plot.y + plot.h - 2, tr.toY(yRr)));
-            ctx.fillText(s.label, plot.x + plot.w - 4, ly - 2);
+            const on = function (px) { return Math.max(plot.y + 2, Math.min(plot.y + plot.h - 2, tr.toY(s.anchor.y * Math.pow(tr.fromX(px) / s.anchor.x, s.m)))); };
+            let lx = plot.x + plot.w - 4, ly = Math.max(plot.y + 2, Math.min(plot.y + plot.h - 2, tr.toY(yRr)));
+            // under the legend in the upper right corner it cannot be read: the word goes along its line to the left of it
+            if (opts.showLegend !== false && ly < plot.y + 14 + 16 * (modelDp || modelDr ? 4 : 2) + 12) { lx = plot.x + plot.w - (plot.narrow ? 92 : 112); ly = on(lx); }
+            ctx.fillText(s.label, lx, ly - 2);
         });
         // Series
         PRiSM_plot_line(ctx, dpPts, tr.toX, tr.toY, PRiSM_THEME.accent, { width: 2 });

@@ -1293,14 +1293,18 @@
             [w0, w1].forEach(function (xv) {
                 var px = axes.toX(xv);
                 if (!isNum(px)) return;
-                ctx.beginPath(); ctx.moveTo(px + 0.5, pl.y); ctx.lineTo(px + 0.5, pl.y + pl.h); ctx.stroke();
+                var kb = canvas._prismKeyBox, cut = kb && px > kb.x0 && px < kb.x1;      // not through the word for p*
+                ctx.beginPath(); ctx.moveTo(px + 0.5, pl.y); if (cut) { ctx.lineTo(px + 0.5, kb.y0); ctx.moveTo(px + 0.5, kb.y1); } ctx.lineTo(px + 0.5, pl.y + pl.h); ctx.stroke();
             });
             if (ctx.setLineDash) ctx.setLineDash([]);
             var r = _state().semilog;
-            ctx.fillStyle = '#58a6ff'; ctx.font = '11px sans-serif'; ctx.textAlign = 'left';
+            ctx.fillStyle = '#58a6ff'; ctx.font = '11px sans-serif'; ctx.textAlign = 'left'; ctx.textBaseline = 'alphabetic';
             var label = 'm = ' + _fmt(r.m, 4) + ' psi/cycle' + (isNum(r.k) ? '  k = ' + _fmt(r.k, 3) + ' md' : '') +
                 (isNum(r.S) ? '  S = ' + _fmt(r.S, 3) : '');
-            ctx.fillText(label, pl.x + 8, pl.y + pl.h - 8);
+            var sm = pl.w < 420; if (sm) ctx.font = '10px sans-serif';
+            var lw = (ctx.measureText(label) || {}).width || 0;
+            ctx.save(); ctx.fillStyle = 'rgba(13,17,23,0.85)'; ctx.fillRect(pl.x + 4, pl.y + pl.h - 30, lw + 8, 17); ctx.restore();
+            ctx.fillText(label, pl.x + 8, pl.y + pl.h - 18);
             ctx.restore();
         } catch (e) { /* never break a plot */ }
     }
@@ -1322,7 +1326,7 @@
         canvas._prismPointerOwner = function (ev) {
             var d = over(ev);
             if (!d) return false;
-            _drag = d; d.dt = null;
+            _drag = d; d.dt = null; d.was = (_byId(d.id) || {}).value || '';
             try { canvas.setPointerCapture(ev.pointerId); } catch (e) { /* the pointer stays with the plot */ }
             var move = function (e) {
                 var ax = canvas._prismAxes, dt = ax && _dtOf(d.key, ax.fromX(X(e)), d.line);
@@ -1335,7 +1339,7 @@
                 ['pointermove', 'pointerup', 'pointercancel'].forEach(function (t, i) { canvas.removeEventListener(t, i ? end : move); });
                 _drag = null;
                 var f = _byId(d.id);
-                if (f && d.dt != null && e.type === 'pointerup' && f.onchange) f.onchange(); else { if (f && d.dt != null) f.value = ''; _redrawPlot(); }
+                if (f && d.dt != null && e.type === 'pointerup' && f.onchange) f.onchange(); else { if (f && d.dt != null) f.value = d.was; _redrawPlot(); }
             };
             canvas.addEventListener('pointermove', move); canvas.addEventListener('pointerup', end); canvas.addEventListener('pointercancel', end);
             return true;
@@ -1422,7 +1426,7 @@
 
     var SHORT = [[/^Semilog slope m \(psi\/cycle\)/, 'm (psi/cycle)', 'prism_help_m'], [/^Semilog slope m/, 'm'], [/^Flow efficiency FE/, 'FE', 'prism_help_FE'], [/^Damage ratio DR/, 'DR', 'prism_help_DR'], [/^Window Δt/, 'Window'], [/^Permeability k/, 'k'], [/^p at 1 h on the line, p1hr/, 'p at 1 h'], [/^Extrapolated pressure p\*/, 'p*', 'prism_help_pstar'],
         [/^Skin pressure drop ΔpS/, 'ΔpS', 'prism_help_dpS'], [/^Productivity index J/, 'J', 'prism_help_J'], [/^Undamaged J_ideal/, 'J ideal', 'prism_help_Jideal'], [/^Effective wellbore radius rw′/, 'rw′', 'prism_help_rwa'],
-        [/^Radius of investigation at (.*) \(ft\)$/, 'r_inv at $1 (ft)', 'prism_help_rinv'], [/^Storage C from unit slope/, 'C, unit slope', 'prism_help_C'], [/^Dimensionless storage CD/, 'C_D', 'prism_help_Cd'], [/^Line fit R²/, 'R²']];
+        [/^Radius of investigation at (.*) \(ft\)$/, 'r<sub>inv</sub> at $1 (ft)', 'prism_help_rinv'], [/^Storage C from unit slope/, 'C, unit slope', 'prism_help_C'], [/^Dimensionless storage CD/, 'C<sub>D</sub>', 'prism_help_Cd'], [/^Line fit R²/, 'R²']];
     function _resultsHTML(r) {
         if (!r) return '<div class="prism-sl-note">No straight line yet.</div>';
         if (!r.ok) return '<div class="prism-sl-warn">' + _esc(r.reason || 'Analysis not possible') + '</div>';
@@ -1507,9 +1511,9 @@
         var html = '<div id="prism_sl_root" class="prism-sl">' +
             '<div class="prism-one">Line through the radial-flow part. Drag its two marks on the plot, or type them.</div>' +
             '<div class="fg wts-line" style="--wts-fw:96px;--wts-uw:14px">' +
-            '<div class="fg-item"><label for="prism_sl_method">Method</label><select id="prism_sl_method" style="grid-column:2/-1">' +
-            opt('auto', 'Automatic (from test type)') + opt('mdh', 'MDH — Δp vs log Δt') + opt('horner', 'Horner — build-up') +
-            opt('superposition', 'Superposition — multi-rate') + opt('agarwal', 'Agarwal equivalent time') +
+            '<div class="fg-item"><label for="prism_sl_method" title="Automatic takes the method from the test type. MDH: Δp against log Δt. Horner: a build-up after one rate. Superposition: several rates. Agarwal: equivalent time.">Method</label><select id="prism_sl_method" style="grid-column:2/-1">' +
+            opt('auto', 'Automatic') + opt('mdh', 'MDH (Δt)') + opt('horner', 'Horner') +
+            opt('superposition', 'Superposition') + opt('agarwal', 'Agarwal') +
             '</select></div>' +
             win('prism_sl_t0', 'Line from Δt', mw.t0, r && r.ok ? ph(r.window.t0, 3) : 'auto') +
             win('prism_sl_t1', 'Line to Δt', mw.t1, r && r.ok ? ph(r.window.t1, 4) : 'auto') +
@@ -1556,8 +1560,19 @@
         return isNum(v) ? v : null;
     }
 
+    // One end typed or dragged: the other one stays where it stands (the end of the window in use goes into its field). An emptied field
+    // takes the end in use back; "Auto window" empties both.
+    function _bothEnds() {
+        var r = _state().semilog, a = _byId('prism_sl_t0'), b = _byId('prism_sl_t1'), t0 = _readNum('prism_sl_t0'), t1 = _readNum('prism_sl_t1');
+        if (!a || !b || (!isNum(t0) && !isNum(t1))) return;
+        // six figures, outwards: the points at the ends stay in the window
+        var six = function (v, up) { var p = v > 0 ? Math.pow(10, 5 - Math.floor(Math.log(v) / Math.LN10 + 1e-12)) : 1; return +((up ? Math.ceil(v * p - 1e-6) : Math.floor(v * p + 1e-6)) / p).toPrecision(6); };
+        if (r && r.ok && r.window) { if (!isNum(t0) && isNum(r.window.t0)) a.value = t0 = six(r.window.t0, false); if (!isNum(t1) && isNum(r.window.t1)) b.value = t1 = six(r.window.t1, true); }
+        if (isNum(t0) && isNum(t1) && t0 > t1) { a.value = t1; b.value = t0; }      // one mark was drawn past the other
+    }
     function _currentOpts() {
         var o = {};
+        _bothEnds();
         var m = _byId('prism_sl_method');
         if (m && m.value && m.value !== 'auto') o.method = m.value;
         var t0 = _readNum('prism_sl_t0'), t1 = _readNum('prism_sl_t1');

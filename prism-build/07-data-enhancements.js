@@ -112,7 +112,7 @@
         { v: 's',    label: 'seconds', factor: 1 / 3600 },
         { v: 'min',  label: 'minutes', factor: 1 / 60 },
         { v: 'd',    label: 'days',    factor: 24 },
-        { v: 'date', label: 'date / time stamps', factor: null } // special-cased
+        { v: 'date', label: 'date and time', factor: null } // special-cased
     ];
     var PRESSURE_UNITS = [
         { v: 'psi',  label: 'psia',   factor: 1,           offset: 0 },
@@ -132,8 +132,8 @@
     ];
     var GAUGE_TWIN = { psi: 'psig', bar: 'barg', kPa: 'kPag', MPa: 'MPag', 'kg/cm2': 'kg/cm2g', mbar: 'mbarg' };
     var RATE_UNITS_LIQ = [
-        { v: 'bbl/d', label: 'STB/d (bbl/d)', factor: 1 },
-        { v: 'stb/d', label: 'STB/d (bbl/d)', factor: 1, same: 'bbl/d' },     // the same unit under the other spelling: read and stored, listed once
+        { v: 'bbl/d', label: 'STB/d', factor: 1 },
+        { v: 'stb/d', label: 'STB/d', factor: 1, same: 'bbl/d' },     // the same unit under the other spelling: read and stored, listed once
         { v: 'm3/d',  label: 'm³/d',          factor: 6.28981077 },
         { v: 'L/min', label: 'L/min',         factor: 1440 * 0.00628981077 },  // 9.0573 bbl/d
         { v: 'bbl/min', label: 'bbl/min',     factor: 1440 },
@@ -1273,6 +1273,7 @@
     function _otherRecord() {
         var ls = _ls(), o = null, ta = _byId('prism_data_paste');
         _resetState();
+        if (typeof PRiSM_rateDraftClear === 'function') PRiSM_rateDraftClear();
         try { o = ls ? JSON.parse(ls.getItem('wts_prism') || 'null') : null; } catch (e) { o = null; }
         if (ta) ta.value = o && typeof o.prism_data_paste === 'string' ? o.prism_data_paste : '';
     }
@@ -1386,6 +1387,8 @@
             + '    <div class="card" id="prism_stats_card">'
             + '      <div class="card-title">What was read</div>'
             + '      <canvas id="prism_record_canvas" role="img" aria-label="Pressure and rate of the record against time" style="display:none"></canvas>'
+            + '      <div id="prism_use_note" class="prism-say" style="display:none"></div>'
+            + '      <div id="prism_rates_note" class="prism-say" style="display:none"><span>⚠ The rates typed under Rates are in use, not those of the file.</span><button class="wts-b wts-b--s" id="prism_rates_clear" type="button">Clear them</button></div>'
             + '      <div id="prism_data_stats">' + NONE + '</div>'
             + '      <div id="prism_norate" class="prism-say" style="display:none"><span>⚠ No rate in the file.</span><button class="wts-b wts-b--s" id="prism_norate_btn" type="button">Enter rates</button></div>'
             + '      <div id="prism_rateonly_banner" class="prism-say" style="display:none;"><span>⚠ Rates but no pressure: this looks like production data.</span>'
@@ -1417,6 +1420,8 @@
             _renderRateOnlyBanner(W.PRiSM_dataset);
         };
 
+        var rcl = _byId('prism_rates_clear');
+        if (rcl) rcl.onclick = _clearRates;
         var nb = _byId('prism_norate_btn');
         if (nb) nb.onclick = function () { _view(1, 'rates'); var i = _byId('prism_mrate_new_t'); if (i) i.focus(); };
         var go = _byId('prism_load_next');
@@ -1510,8 +1515,38 @@
         if (nr) nr.style.display = has && ds.p && !ds.q && mode !== 'decline' && !((W.PRiSM && W.PRiSM.multiRate) || []).length ? '' : 'none';
         if (nx) nx.style.display = has && mode !== 'decline' ? '' : 'none';
         if (rc) rc.style.display = has ? 'block' : 'none';
+        _useNotes();
         if (typeof W.PRiSM_fitPlots === 'function') W.PRiSM_fitPlots();
     }
+
+    // What is in use when it is not what was read: a trimmed record, and rates typed for a record (they stay when another file is opened).
+    function _useNotes() {
+        var e = _byId('prism_use_note'), r = _byId('prism_rates_note'), ds = W.PRiSM_dataset, c = W.PRiSM_cropState, full = c && c.fullDataset, mr = ((W.PRiSM && W.PRiSM.multiRate) || []).filter(function (x) { return x && isFinite(x.t) && isFinite(x.q); });
+        var has = !!(ds && ds.t && ds.t.length), cut = has && full && full.t && c.owned === ds && ds.t.length < full.t.length;
+        if (e) {
+            e.style.display = cut ? '' : 'none';
+            e.innerHTML = cut ? '<span style="color:var(--text2)">Trimmed: ' + ds.t.length + ' of ' + full.t.length + ' points in use, ' + +(+ds.t[0]).toPrecision(5) + ' to ' + +(+ds.t[ds.t.length - 1]).toPrecision(5) + ' h.</span><button class="wts-b wts-b--s" type="button">Clean &amp; trim</button>' : '';
+            if (cut) e.lastChild.onclick = function () { _view(1, 'clean'); };
+        }
+        if (r) {
+            r.style.display = has && mr.some(function (x) { return x.q; }) ? '' : 'none';
+            r.firstChild.textContent = ds && ds.q ? '⚠ The rates typed under Rates are in use, not those of the file.' : 'The rates typed under Rates are in use.';
+        }
+    }
+    function _setRates(rows) {
+        if (typeof PRiSM_ratesBefore === 'function') PRiSM_ratesBefore();
+        W.PRiSM.multiRate = rows;
+        if (typeof PRiSM_renderMultiRateRows === 'function') PRiSM_renderMultiRateRows();
+        if (typeof PRiSM_persistMultiRate === 'function') PRiSM_persistMultiRate();
+        if (typeof PRiSM_ratesEdited === 'function') PRiSM_ratesEdited();
+        _renderRateOnlyBanner(W.PRiSM_dataset);
+    }
+    function _clearRates() {
+        var was = ((W.PRiSM && W.PRiSM.multiRate) || []).slice();
+        _setRates([]);
+        if (W.WTS_ui && W.WTS_ui.done) W.WTS_ui.done('Rate table cleared.', { undo: function () { _setRates(was); } });
+    }
+    if (typeof W.addEventListener === 'function') ['prism:dataset-loaded', 'prism:dataset-cleared', 'prism:period-changed', 'prism:well-changed'].forEach(function (t) { W.addEventListener(t, function () { if (_byId('prism_use_note')) _useNotes(); }); });
 
     function _loadDemo() {
         var ds = null;

@@ -410,6 +410,14 @@ G.PRiSM_rateHistory = function PRiSM_rateHistory(ds) {
 
 var WELL_KEYS = ['q', 'B', 'mu', 'ct', 'h', 'phi', 'rw'];
 var CORR_INPUTS = ['T_res', 'API', 'SG_g', 'p_res', 'salinity_ppm', 'Rs', 'Pb'];
+// What B, μ and ct of the correlations rest on; 'a|b' = one of them is enough. As long as one of these is a default nobody entered, the
+// worked-out value is a typical one too (w.typicalPvt: {B: [names], mu: […], ct: […]}), also when p_i or another input is entered.
+var CORR_NEEDS = {
+    oil: { B: ['T_res', 'API', 'SG_g', 'Rs|Pb'], ct: ['T_res', 'API', 'SG_g', 'Rs|Pb', 'Sw', 'cf'] },
+    gas: { B: ['T_res', 'SG_g'], ct: ['T_res', 'SG_g', 'Sw', 'cf'] },
+    water: { B: ['T_res', 'salinity_ppm'], ct: ['T_res', 'cf'] }
+};
+var CORR_NAME = { T_res: 'temperature', API: 'oil gravity', SG_g: 'gas gravity', 'Rs|Pb': 'GOR', salinity_ppm: 'salinity', Sw: 'water saturation', cf: 'rock compressibility' };
 
 function _effectiveFluid() {
     if (typeof G.PRiSM_pvt_effective === 'function') {
@@ -498,6 +506,13 @@ function _wellCore(qData, tInfo) {
     for (var d = 0; d < dk.length; d++) if (w.provenance[dk[d]] === 'default') defaulted.push(dk[d]);
     w.missing = missing;
     w.defaulted = defaulted;
+    var typ = {}, need = CORR_NEEDS[fl] || CORR_NEEDS.oil;
+    ['B', 'mu', 'ct'].forEach(function (k) {
+        if (w.provenance[k] !== 'correlation' || (k === 'B' ? eff.overB : k === 'mu' ? eff.overMu : eff.overCt)) return;      // entered, or taken over with "Use estimates"
+        var open = need[k === 'ct' ? 'ct' : 'B'].filter(function (n) { return n.split('|').every(function (x) { return pv(x) === 'default'; }); });
+        if (open.length) typ[k] = open.map(function (n) { return CORR_NAME[n]; });
+    });
+    Object.defineProperty(w, 'typicalPvt', { configurable: true, enumerable: false, value: typ });      // for the screen and the word for the confidence: files and exports keep their keys
     w.complete = missing.length === 0;
     if (tInfo) w.testTypeResolved = tInfo;
     return w;
@@ -1361,12 +1376,18 @@ function _fitInputs(f) {
     o.def = WELL_KEYS.filter(function (k) { return pv[k] === 'default'; });
     return o;
 }
+// The rate in use now: that of the data as long as "Rate from the data" is on and the data hold one, else the typed one.
+function _rateNow(s) {
+    var ds = G.PRiSM_dataset, q = null;
+    if (s.qFromData !== false && ds && _isArr(ds.t) && ds.t.length) { try { q = _rateInfo(ds, (G.PRiSM_state || {}).activePeriod).qFlow; } catch (e) { q = null; } }
+    return _pos(q) ? { q: q, data: true } : { q: _num(s.q) ? s.q : null, data: false };
+}
 // → {changed: [names], text} of a fit against the inputs of now; changed is empty while the fit still holds.
 function _fitChanges(f) {
     var none = { changed: [], def: [], text: '' };
     if (!f || f.kind === 'rate') return none;
     var s = G.PRiSM_pvt || {}, was = f.inputs, ch = [], def;
-    var w = _wellCore(null), now = w.provenance;
+    var w = _wellCore(null), now = w.provenance, qNow = _rateNow(s);
     if (!was) {
         // an earlier release kept only the names of the default inputs: entered since, the old values are not known
         def = _isArr(f.inputsDefaulted) ? Array.prototype.slice.call(f.inputsDefaulted) : [];
@@ -1380,7 +1401,7 @@ function _fitChanges(f) {
             rates = !(S.Q && _sameSteps(was.rates || mr, _stepsFromData(S.T, S.Q)));
         }
         if (rates) ch.push('rates');
-        if (!rates && !(was.qData && s.qFromData !== false) && !_same(was.q, _num(s.q) ? s.q : null)) ch.push('q');
+        if (!rates && !(was.qData && qNow.data) && !_same(was.q, qNow.q)) ch.push('q');
         ['fluid', 'h', 'B', 'mu', 'phi', 'ct', 'rw'].forEach(function (k) { if (!_same(was[k], w[k] == null ? null : w[k])) ch.push(k); });
         // pi counts only where Δp is measured from it (or from the stand-in used while it was missing)
         if (/^(pi|first-sample|extrapolated)$/.test(f.pRefSource || '') && !_same(was.pi, w.pi)) ch.push('pi');
@@ -1393,7 +1414,7 @@ function _fitChanges(f) {
         : ch.map(function (k, i) { return k === 'rates' ? (i ? 'rates' : 'Rates') : FIT_NAME[k]; }).join(', ') + ' changed since this fit: re-run the fit.';
     // what the chip of the page says: each input with its value at the time of the fit and now ("h 42 to 84 ft")
     var vals = was ? ch.map(function (k) {
-        var a = was[k], b = k === 'q' ? s.q : w[k], n = FIT_NAME[k] || k, u = FIT_UNIT[k], show = function (v) { v = +v.toPrecision(5); return v && Math.abs(v) < 1e-3 ? v.toExponential() : String(v); };
+        var a = was[k], b = k === 'q' ? qNow.q : w[k], n = FIT_NAME[k] || k, u = FIT_UNIT[k], show = function (v) { v = +v.toPrecision(5); return v && Math.abs(v) < 1e-3 ? v.toExponential() : String(v); };
         return k !== 'rates' && _num(a) && _num(b) ? n + ' ' + show(a) + ' to ' + show(b) + (u ? ' ' + u : '') : n;
     }).join(', ') : '';
     return { changed: ch, def: def, text: text, vals: vals };

@@ -467,6 +467,8 @@ function _confidenceLimits(fitMeta) {
     var out = [], and = function (l) { return l.length > 1 ? l.slice(0, -1).join(', ') + ' and ' + l[l.length - 1] : l[0]; };
     var def = fitMeta && fitMeta.mode !== 'scale' && Array.isArray(fitMeta.inputsDefaulted) ? fitMeta.inputsDefaulted.filter(function (k) { return K_S_INPUTS[k]; }).map(function (k) { return K_S_INPUTS[k]; }) : [];
     if (def.length) out.push(and(def) + (def.length > 1 ? ' are typical values' : ' is a typical value') + ' that nobody entered');
+    var est = fitMeta && fitMeta.mode !== 'scale' && fitMeta.inputsEstimated ? Object.keys(fitMeta.inputsEstimated).filter(function (k) { return K_S_INPUTS[k] && def.indexOf(K_S_INPUTS[k]) < 0; }).map(function (k) { return K_S_INPUTS[k]; }) : [];
+    if (est.length) out.push(and(est) + (est.length > 1 ? ' come' : ' comes') + ' from PVT estimates with typical fluid data that nobody entered');
     var id = (fitMeta && fitMeta.identifiable) || {}, open = Object.keys(id).filter(function (k) { return id[k] === false && k.slice(0, 2) !== '__'; });
     if (open.length) out.push('the data do not determine ' + and(open));
     return out;
@@ -840,7 +842,7 @@ G.PRiSM_interpretCurrentFit = function PRiSM_interpretCurrentFit() {
             pwf: _pwfFor(testType, well, lf),
             pRefSource: lf.pRefSource, source: lf.source, stale: !!lf.stale, staleText: lf.staleText || '', mode: lf.mode, warnings: lf.warnings,
             hold: lf.staleWhy === 'inputs' || lf.staleWhy === 'data' || !!(lf.inputs && _num(lf.inputs.q) && _num(well.q) && Math.abs(lf.inputs.q - well.q) > 1e-6 * Math.abs(well.q)),
-            inputsDefaulted: lf.inputsDefaulted,
+            inputsDefaulted: lf.inputsDefaulted, inputsEstimated: well.typicalPvt || null,
             geom: (st && (st.skinGeom || (st.semilog && st.semilog.geom))) || null,
             D: (st && st.semilog && _num(st.semilog.D)) ? st.semilog.D : undefined
         };

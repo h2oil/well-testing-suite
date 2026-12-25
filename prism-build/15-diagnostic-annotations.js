@@ -612,7 +612,9 @@
                 var tw = ctx.measureText(text).width || 0;
                 var off = (k % 2 === 0) ? -4 : 12;
                 ctx.save();
-                ctx.translate(x + off, plot.y + 6);
+                // the legend stands in the upper right corner: a label under it starts below it
+                var lb = canvas._prismLegendBox, top = lb && x + off + 8 > lb.x && x + off - 8 < lb.x + lb.w && lb.y < plot.y + 6 + tw ? lb.y + lb.h - plot.y + 6 : 6;
+                ctx.translate(x + off, plot.y + top);
                 ctx.rotate(-Math.PI / 2);
                 ctx.textAlign = 'right';
                 ctx.textBaseline = 'middle';

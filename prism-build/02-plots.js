@@ -604,7 +604,7 @@ function PRiSM_plot_axes(ctx, plot, scaleX, scaleY, opts) {
             axes.scaleY2 = { kind: 'lin', min: s2.min, max: s2.max, label: s2.label };
             axes.toY2 = toY2; axes.fromY2 = fromY2;
         }
-        try { opts.canvas._prismAxes = axes; } catch (_) { /* detached node */ }
+        try { opts.canvas._prismAxes = axes; opts.canvas._prismLegendBox = opts.canvas._prismKeyBox = null; } catch (_) { /* detached node */ }
     }
 
     return { toX: toX, toY: toY, fromX: fromX, fromY: fromY, xLog: xLog, yLog: yLog, toY2: toY2, fromY2: fromY2 };
@@ -628,6 +628,7 @@ function PRiSM_plot_legend(ctx, items, plot, opts) {
     const boxH = items.length * lineH + padY * 2 - 4;
     const bx = plot.x + plot.w - boxW - (narrow ? 4 : 8);
     const by = plot.y + (narrow ? 4 : 8);
+    if (ctx.canvas) ctx.canvas._prismLegendBox = { x: bx, y: by, w: boxW, h: boxH };      // the regime labels keep clear of it (15)
     ctx.fillStyle = 'rgba(13,17,23,0.85)';
     ctx.fillRect(bx, by, boxW, boxH);
     ctx.strokeStyle = PRiSM_THEME.border;
@@ -869,6 +870,7 @@ function PRiSM_plot_keyPoint(ctx, tr, plot, xv, pv, text, color) {
     const right = px + 8 + w > plot.x + plot.w;
     ctx.textAlign = right ? 'right' : 'left';
     ctx.fillText(text, right ? px - 8 : px + 8, Math.max(plot.y + 12, py - 6));
+    if (ctx.canvas) { const y1 = Math.max(plot.y + 12, py - 6); ctx.canvas._prismKeyBox = { x0: right ? px - 10 - w : px + 6, x1: right ? px - 6 : px + 10 + w, y0: y1 - 13, y1: y1 + 2 }; }      // a mark of the straight line stops at the text (34)
     ctx.restore();
 }
 
@@ -2202,8 +2204,11 @@ function PRiSM_plot_bourdet(canvas, data, opts) {
             ctx.font = '9px sans-serif';
             ctx.textAlign = 'right';
             ctx.textBaseline = 'bottom';
-            const ly = Math.max(plot.y + 2, Math.min(plot.y + plot.h - 2, tr.toY(yRr)));
-            ctx.fillText(s.label, plot.x + plot.w - 4, ly - 2);
+            const on = function (px) { return Math.max(plot.y + 2, Math.min(plot.y + plot.h - 2, tr.toY(s.anchor.y * Math.pow(tr.fromX(px) / s.anchor.x, s.m)))); };
+            let lx = plot.x + plot.w - 4, ly = Math.max(plot.y + 2, Math.min(plot.y + plot.h - 2, tr.toY(yRr)));
+            // under the legend in the upper right corner it cannot be read: the word goes along its line to the left of it
+            if (opts.showLegend !== false && ly < plot.y + 14 + 16 * (modelDp || modelDr ? 4 : 2) + 12) { lx = plot.x + plot.w - (plot.narrow ? 92 : 112); ly = on(lx); }
+            ctx.fillText(s.label, lx, ly - 2);
         });
         // Series
         PRiSM_plot_line(ctx, dpPts, tr.toX, tr.toY, PRiSM_THEME.accent, { width: 2 });
