@@ -47,8 +47,8 @@ jobs:
         run: node --max-old-space-size=4096 prism-build/perf-budget.js --runs 3
 
       - name: Help screenshots and manifest (no browser)
-        # --check needs a 6144 MB heap (it runs out at 4096)
-        run: node --max-old-space-size=8192 prism-build/help-shots.js --check   # 5.0: ≈ 6.5 GB measured (harness apps retain ≈ 35 MB each)
+        # 6.3: the pages are read in child processes, ten folders each (measured: 0.4 GB here, at most 1.5 GB in a child)
+        run: node --max-old-space-size=4096 prism-build/help-shots.js --check
 
       - name: User guide is up to date
         run: node prism-build/build-user-guide.js --check
@@ -86,5 +86,6 @@ jobs:
           node-version: '22'
       - name: accept-test --html --integration (one file per worker process)
         env:
-          NODE_OPTIONS: --max-old-space-size=8192   # 5.0: help-shots.test.js spawns help-shots --check (≈ 6.5 GB)
+          # was needed for help-shots.test.js, which passes at 4096 since 6.3 (1.5 GB); kept until a full run at 4096 has shown that no other file needs it
+          NODE_OPTIONS: --max-old-space-size=8192
         run: node prism-build/accept-test.js --html --integration --shard ${{ matrix.shard }}/4 --workers 1

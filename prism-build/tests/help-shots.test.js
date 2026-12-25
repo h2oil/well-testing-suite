@@ -83,7 +83,8 @@ module.exports = [
     name: 'help-shots --check passes on the committed tree (content ↔ manifest ↔ files ↔ 48-calc-help-manifest.js)',
     wp: WP, opts: false,
     run(app, assert) {
-      const r = HS.check({});
+      // files, caps, manifest and module here; the pages (fingerprints) are read once, by the command below
+      const r = HS.check({ fingerprints: false });
       assert.ok(r.ok, 'check errors:\n  ' + r.errors.join('\n  '));
       const man = JSON.parse(fs.readFileSync(path.join(REPO, 'help', 'img', 'manifest.json'), 'utf8'));
       const mod = fs.readFileSync(path.join(BUILD, '48-calc-help-manifest.js'), 'utf8');
@@ -92,8 +93,8 @@ module.exports = [
       assert.ok(Buffer.byteLength(mod) <= HS.CAPS.moduleBytes, 'module within its cap (' + HS.CAPS.moduleBytes + ' bytes)');
       assert.strictEqual(man.platform, 'linux-container');
       assert.ok(r.files <= HS.CAPS.files && r.totalBytes <= HS.CAPS.totalBytes, 'total caps');
-      // the CLI agrees (exit 0, no browser needed)
-      const p = spawnSync(process.execPath, [path.join(BUILD, 'help-shots.js'), '--check'], { encoding: 'utf8', timeout: 120000 });
+      // the whole check as CI runs it (exit 0, no browser needed), with the fingerprints of all pages
+      const p = spawnSync(process.execPath, [path.join(BUILD, 'help-shots.js'), '--check'], { encoding: 'utf8', timeout: 300000 });
       assert.strictEqual(p.status, 0, 'help-shots --check exit code\n' + p.stdout + p.stderr);
       assert.ok(/\bok\b/.test(p.stdout), p.stdout);
     },
@@ -138,6 +139,36 @@ module.exports = [
       assert.ok(has(r, /res-d\.webp is 90001 bytes, over its 90000-byte cap/), r.errors.join('\n'));
       assert.strictEqual(HS.capFor('desktop', undefined), 150000); assert.strictEqual(HS.capFor('phone', 'viewport'), 110000);
       assert.strictEqual(HS.capFor('phone', '#x'), 70000); assert.strictEqual(HS.CAPS.totalBytes, 8550000); assert.strictEqual(HS.CAPS.files, 300);
+    },
+  },
+  {
+    name: 'the pages are read in child processes: the same fingerprints and messages as in this process, in the order of the recipes; a child that dies is a tool error',
+    wp: WP, opts: false,
+    run(app, assert) {
+      const fx = fixtureFolder('child');
+      // a page of its own folder that cannot be brought into its state, between two good ones
+      const bad = { folder: 'units', stem: 'bad', route: 'units', where: 'guide units', recipe: { id: 'bad', alt: 'a', caption: 'c', setup: [{ click: '#no_such_id' }] } };
+      const jobs = fx.shots.filter((s) => s.folder === 'orifice').concat(bad, Object.assign({}, bad, { folder: 'arc', route: 'arc', recipe: { id: 'view', alt: 'a', caption: 'c' } }))
+        .reduce((a, s) => a.concat(HS.viewsOf(s.recipe).map((view) => ({ shot: s, view }))), []);
+      const here = jobs.map((j) => { try { return HS.fingerprint(j.shot, j.view, { html: fx.html }); } catch (e) { return { error: e.message }; } });
+      const got = HS.fingerprintAll(jobs, { html: fx.html, foldersPerChild: 1 });   // three folders, three children
+      assert.strictEqual(jobs.length, 5);
+      jobs.forEach((j, i) => assert.deepStrictEqual(got.get(j), JSON.parse(JSON.stringify(here[i])), j.shot.folder + '/' + j.shot.stem + ' ' + j.view));
+      assert.ok(/#no_such_id/.test(here[3].error), 'the fourth page has an error: ' + JSON.stringify(here[3]));
+      // check(): the error and the stale pages stand in the order of the recipes, not of the children
+      const content = { guides: { arc: { shots: [{ id: 'a', alt: 'a', caption: 'c' }] }, orifice: fx.content.guides.orifice, units: { shots: [bad.recipe] } } };
+      const list = [].concat(...HS.collectShots(content).map((s) => HS.viewsOf(s.recipe).map((v) => ({ s, v, file: HS.fileOf(s, v) }))));
+      const man = Object.assign(HS.emptyManifest(), { files: list.map((x) => {
+        const buf = fakeWebp(1280, 800, 2000, 1); fs.mkdirSync(path.join(fx.dir, x.s.folder), { recursive: true }); fs.writeFileSync(path.join(fx.dir, x.file), buf);
+        return { file: x.file, route: x.s.folder, shot: x.s.stem, view: x.v, w: 1280, h: 800, bytes: buf.length, sha256: require('crypto').createHash('sha256').update(buf).digest('hex'), recipeHash: HS.recipeHash(x.s), fp: 'old', fpBox: null };
+      }) });
+      rewrite(fx, man); fs.rmSync(path.join(fx.dir, 'wts'), { recursive: true });
+      const r = HS.check({ imgDir: fx.dir, moduleFile: fx.module, html: fx.html, content, foldersPerChild: 2 });
+      const changed = (f) => 'shot ' + f + ' is stale (page changed (structural fingerprint)): run help-shots --changed';
+      assert.deepStrictEqual(r.errors, ['shot units/bad (desktop): ' + here[3].error, changed('arc/a'), changed('orifice/view'), changed('orifice/view'), changed('orifice/res')]);
+      assert.deepStrictEqual(r.stale.map((x) => x.file), ['arc/a-d.webp', 'orifice/view-d.webp', 'orifice/view-p.webp', 'orifice/res-d.webp']);
+      // a child without memory dies: an error that names its folders, no report that looks complete
+      assert.throws(() => HS.fingerprintAll(jobs, { html: fx.html, childHeapMb: 20 }), /the child process for orifice, units, arc ended without a result \((signal|exit code) /);
     },
   },
   {

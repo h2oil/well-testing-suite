@@ -11,6 +11,7 @@
 //   node prism-build/help-shots.js --route orifice,wts      # some folders (a guide route, or course / scenarios / start)
 //   node prism-build/help-shots.js --changed                # only shots whose recipeHash or fingerprint differs
 //   node prism-build/help-shots.js --check                  # no browser: content ↔ manifest ↔ files ↔ module, caps, fingerprints
+//                                                            (the pages are opened in child processes, ten folders each)
 //     options: --phone-only, --desktop-only, --workers 4, --verbose, --keep-png <dir>, --prune (delete orphan files),
 //              --strict (a [warn], e.g. a crop target taller than the viewport, fails the shot)
 //              --out <dir> (image folder, default help/img), --module <file> (default prism-build/48-calc-help-manifest.js,
@@ -28,7 +29,7 @@ const fs = require('fs');
 const path = require('path');
 const os = require('os');
 const crypto = require('crypto');
-const { execFileSync } = require('child_process');
+const { execFileSync, spawnSync } = require('child_process');
 
 const BUILD = __dirname;
 const ROOT = path.resolve(BUILD, '..');
@@ -559,6 +560,51 @@ function fingerprint(s, view, opts) {
   } finally { try { app.dispose(); } catch (e) { /* ignore */ } }
 }
 
+// ── Fingerprints of many shots: child processes, one after another ───────
+// A harness app gives its memory (45 MB and more) back only after the event loop has turned. check() returns its report at once, so
+// nothing turned between two pages, and the 180 pages of a full check needed more than 8 GB in one process. Now each group of ten folders
+// is read by a child of its own; the child waits a turn between two pages and ends after its group. Measured at 6.3 (7 children, 47 s):
+// 0.4 GB in this process, at most 1.5 GB in a child.
+const FP_FOLDERS = 10;      // folders (routes) per child
+const FP_HEAP_MB = 2048;    // a child never takes more than this
+// jobs: [{ shot, view }] → Map(job → { fp, fpBox } or { error: message }); throws when a child ends without a result
+// opts: { html, foldersPerChild, childHeapMb } (the last two for the tests)
+function fingerprintAll(jobs, opts) {
+  const out = new Map();
+  if (!jobs.length) return out;
+  const html = (opts && opts.html) || harness().buildFromSources({ silent: true }).html;
+  const folders = Array.from(new Set(jobs.map((j) => j.shot.folder))), per = (opts && opts.foldersPerChild) || FP_FOLDERS;
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'wts-help-fp-'));
+  try {
+    const page = path.join(dir, 'page.html'), inFile = path.join(dir, 'in.json'), outFile = path.join(dir, 'out.json');
+    fs.writeFileSync(page, html);
+    for (let i = 0; i < folders.length; i += per) {
+      const names = folders.slice(i, i + per), group = jobs.filter((j) => names.indexOf(j.shot.folder) >= 0);
+      fs.rmSync(outFile, { force: true });
+      fs.writeFileSync(inFile, JSON.stringify({ page, out: outFile, jobs: group.map((j) => ({ shot: j.shot, view: j.view })) }));
+      const p = spawnSync(process.execPath, ['--max-old-space-size=' + ((opts && opts.childHeapMb) || FP_HEAP_MB), __filename, '--fp-child', inFile],
+        { encoding: 'utf8', stdio: ['ignore', 'ignore', 'pipe'], maxBuffer: 64 * 1024 * 1024 });
+      const res = p.status === 0 && fs.existsSync(outFile) ? JSON.parse(fs.readFileSync(outFile, 'utf8')) : null;
+      if (!res || res.length !== group.length) {
+        throw new Error('the child process for ' + names.join(', ') + ' ended without a result (' + (p.error ? p.error.message : p.signal ? 'signal ' + p.signal : 'exit code ' + p.status) + ')' +
+          (p.stderr ? '\n' + p.stderr.trim().split('\n').slice(-12).join('\n') : ''));
+      }
+      group.forEach((j, k) => out.set(j, res[k]));
+    }
+  } finally { fs.rmSync(dir, { recursive: true, force: true }); }
+  return out;
+}
+// The child: reads its group and writes one result per job, in the order of the jobs.
+async function fpChild(inFile) {
+  const job = JSON.parse(fs.readFileSync(inFile, 'utf8')), html = fs.readFileSync(job.page, 'utf8'), res = [];
+  for (const j of job.jobs) {
+    try { res.push(fingerprint(j.shot, j.view, { html })); } catch (err) { res.push({ error: String(err && err.message) }); }
+    await new Promise((r) => setImmediate(r));   // the turn that frees the page just read
+  }
+  fs.writeFileSync(job.out, JSON.stringify(res));
+  return 0;
+}
+
 // ── Manifest ↔ module ────────────────────────────────────────────────────
 function emptyManifest() { return { schema: SCHEMA, platform: 'linux-container', chromium: null, fonts: [], files: [] }; }
 function readManifest(dir) {
@@ -632,7 +678,8 @@ function moduleSource(m) {
 }
 
 // ── --check (no browser) ─────────────────────────────────────────────────
-// opts: { imgDir, moduleFile, sourceOverrides, fingerprints (default true), content (pre-loaded) }
+// opts: { imgDir, moduleFile, sourceOverrides, fingerprints (default true), content (pre-loaded), foldersPerChild and childHeapMb (tests) }
+// The pages are opened in child processes (fingerprintAll); everything that needs all folders at once — caps, manifest, module, orphans — stays here.
 // → { ok, errors[], warnings[], stale[], orphans[], expected[], manifest }
 function check(opts) {
   opts = opts || {};
@@ -668,6 +715,9 @@ function check(opts) {
   onDisk.forEach((f) => { if (!want.has(f)) { orphans.push(f); errors.push('orphan file help/img/' + f + ' (in no recipe; delete it with --prune)'); } });
   byFile.forEach((e, f) => { if (!want.has(f)) errors.push('manifest entry ' + f + ' matches no recipe'); });
   let total = 0, count = 0;
+  // the shots whose page has to be read: in the manifest with a fingerprint, the file there, the recipe unchanged
+  const readPage = (x) => { const e = byFile.get(x.file); return !!e && e.fp !== 'browser' && e.recipeHash === recipeHash(x.shot) && fs.existsSync(path.join(imgDir, x.file)); };
+  const fps = opts.fingerprints === false ? null : fingerprintAll(expected.filter(readPage), opts);
   for (const x of expected) {
     const e = byFile.get(x.file), p = path.join(imgDir, x.file);
     if (!e) { errors.push('shot ' + x.file + ' has no manifest entry (run help-shots.js --route ' + x.shot.folder + ')'); continue; }
@@ -683,9 +733,9 @@ function check(opts) {
     const cap = capFor(x.view, x.shot.recipe.target);
     if (buf.length > cap) errors.push(x.file + ' is ' + buf.length + ' bytes, over its ' + cap + '-byte cap');
     if (e.recipeHash !== recipeHash(x.shot)) stale.push({ file: x.file, why: 'recipe changed' });
-    else if (opts.fingerprints !== false && e.fp !== 'browser') {
-      let f = null;
-      try { f = fingerprint(x.shot, x.view, opts); } catch (err) { errors.push('shot ' + x.shot.folder + '/' + x.shot.recipe.id + ' (' + x.view + '): ' + err.message); continue; }
+    else if (fps && e.fp !== 'browser') {
+      const f = fps.get(x);
+      if (f.error != null) { errors.push('shot ' + x.shot.folder + '/' + x.shot.recipe.id + ' (' + x.view + '): ' + f.error); continue; }
       if (f.fp === 'browser') stale.push({ file: x.file, why: 'recipe now needs a browser' });
       else if (f.fp !== e.fp || stableJSON(f.fpBox) !== stableJSON(e.fpBox)) stale.push({ file: x.file, why: 'page changed (structural fingerprint)' });
     }
@@ -1030,6 +1080,7 @@ async function capture(o) {
 }
 
 async function main(argv) {
+  if (argv[0] === '--fp-child') return fpChild(argv[1]);   // internal: one group of fingerprintAll
   const o = parseArgs(argv);
   if (o.check) {
     const r = check({ imgDir: o.imgDir, moduleFile: o.moduleFile, sourceOverrides: overridesFor(o.content) || undefined });
@@ -1046,7 +1097,7 @@ async function main(argv) {
 }
 
 module.exports = { VIEWS, CAPS, SEED, TIME, OPS, ACTIONS, INSTALL_ROUTES, RECIPE_SCHEMA, IMG_DIR, MODULE_FILE,
-  loadContent, collectShots, validateShots, recipeHash, clockOf, browserOnly, fingerprint, serialise, webpSize,
+  loadContent, collectShots, validateShots, recipeHash, clockOf, browserOnly, fingerprint, fingerprintAll, serialise, webpSize,
   emptyManifest, readManifest, manifestText, moduleSource, check, capFor, fileOf, viewsOf, parseArgs, main,
   appVerOf, cropFor, harnessGlobals, DEFAULT_MASK };
 
