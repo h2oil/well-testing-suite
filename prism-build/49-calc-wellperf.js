@@ -628,7 +628,7 @@
     };
     function _tableRows(M, t) {
         if (!M) return [];
-        if (t === 'survey') { var dr = _svDraft(M); return (dr || M.well.survey || []).map(function (r) { return r.slice(); }); }
+        if (t === 'survey') { var dr = _svDraft(M); return dr ? dr.map(function (r) { return r.slice(); }) : _svShown(M); }
         if (t === 'strings') return _withInvalid(M, t, (M.well.strings || []).map(function (r) { return Object.assign({}, r); }));
         if (t === 'restrictions') return (M.well.restrictions || []).map(function (r) { return Object.assign({}, r); });
         if (t === 'geo') return ((M.well.geo && M.well.geo.points) || []).map(function (r) { return r.slice(); });
@@ -661,21 +661,66 @@
         if (d.live || (M && M.well && JSON.stringify(M.well.survey || []) === d.key)) return d.rows;
         ST.svDraft = null; return null;
     }
-    function _svWhole(M) { var n = _surveyMode(M) === 'mdtvd' ? 2 : 3; return function (r) { for (var i = 0; i < n; i++) if (!_fin(r[i])) return false; return true; }; }
+    // a station is whole with its depth and its inclination (or TVD). A missing azimuth is filled (_svAzi), never a reason to lose the station
+    function _svWhole() { return function (r) { return _fin(r[0]) && _fin(r[1]); }; }
+    // stations without an azimuth take the one of the station above (0 at the top, or the first one given when the hole is already inclined before it):
+    // the well then keeps its direction and the TVD is right for a well drilled in one plane. An azimuth from −360 to 0 is the same direction + 360.
+    // → {rows, none: no azimuth at all, at: [row numbers of the inclined ones filled], md: [depths of every one filled]}
+    function _svAzi(M, rows) {
+        if (_surveyMode(M) === 'mdtvd') return { rows: rows.map(function (r) { return [r[0], r[1]]; }), none: false, at: [], md: [] };
+        var turn = function (v) { return v < 0 && v >= -360 ? v + 360 : v; };
+        var given = rows.filter(function (r) { return _fin(r[2]); }), prev = null, at = [], md = [];
+        var out = rows.map(function (r, i) {
+            if (_fin(r[2])) { prev = turn(r[2]); return [r[0], r[1], prev]; }
+            md.push(r[0]);
+            if (r[1] > 0) at.push(i + 1);                 // the direction of a vertical station does not matter
+            return [r[0], r[1], prev != null ? prev : (r[1] > 0 && given.length ? turn(given[0][2]) : 0)];
+        });
+        return { rows: out, none: !given.length, at: at, md: md };
+    }
+    // which azimuths of the stored survey were filled in and not given: ST.svFill = {well, k: the survey they belong to, at: [indices]}. It travels in the
+    // page record of the well. Those cells are shown empty, so an azimuth entered above runs down through them, and the line under the table stays
+    function _svKey(L) { var t = JSON.stringify(L || []), h = 2166136261; for (var i = 0; i < t.length; i++) h = Math.imul(h ^ t.charCodeAt(i), 16777619) >>> 0; return t.length + '-' + h.toString(16); }
+    function _svFillSet(M, md) {
+        var L = (M && M.well && M.well.survey) || [], at = [];
+        if (md.length && L.length && L[0].length > 2) L.forEach(function (r, i) { if (md.indexOf(r[0]) !== -1) at.push(i); });
+        ST.svFill = at.length ? { well: _svWell(), k: _svKey(L), at: at } : null;
+    }
+    function _svShown(M) {
+        var L = ((M && M.well && M.well.survey) || []).map(function (r) { return r.slice(); }), F = ST.svFill;
+        if (F && L.length && F.well === _svWell() && F.k === _svKey(L)) F.at.forEach(function (i) { if (L[i] && L[i].length > 2) L[i][2] = null; });
+        return L;
+    }
+    function _svAziMsg(a) {
+        if (!a || !a.at.length) return '';
+        return a.none ? 'The direction (azimuth) is not given: the well is taken in one plane. The TVD is right for a well that keeps its direction.'
+            : 'No azimuth in ' + (a.at.length === 1 ? 'row ' : 'rows ') + a.at.slice(0, 6).join(', ') + (a.at.length > 6 ? ' …' : '') + ': the direction of the station above is taken there.';
+    }
+    // why a pasted station cannot be used; '' = usable (the rules of WTS_wp_model.validate, said per row)
+    function _svWhyNot(r, last, two) {
+        if (!_fin(r[0])) return 'no measured depth';
+        if (!_fin(r[1])) return two ? 'no TVD' : 'no inclination';
+        if (r[0] < 0) return 'negative depth';
+        if (!(r[0] > last)) return 'not deeper than the row above';
+        if (two) return r[1] > r[0] + 1e-6 ? 'TVD deeper than the measured depth' : '';
+        if (r[1] < 0 || r[1] > 180) return 'inclination ' + _fmt(r[1], 1) + '° is not between 0 and 180°';
+        return _fin(r[2]) && (r[2] < -360 || r[2] > 360) ? 'azimuth ' + _fmt(r[2], 1) + '° is not between 0 and 360°' : '';
+    }
     function _surveyEdit() {
-        var M = ST.M || _read(), rows = _collectTable('survey'), whole = rows.filter(_svWhole(M)), same = JSON.stringify(whole) === JSON.stringify((M && M.well.survey) || []), r = null;
+        var M = ST.M || _read(), rows = _collectTable('survey'), azi = _svAzi(M, rows.filter(_svWhole())), whole = azi.rows, same = JSON.stringify(whole) === JSON.stringify((M && M.well.survey) || []), r = null;
         ST.svDraft = { rows: rows, live: true, well: _svWell() };
         if (!same) r = _writeTable('survey', whole, true); else { ST.tblWarn = ST.tblWarn || {}; ST.tblWarn.survey = []; }
         M = ST.M || M;
         var kept = (M && M.well.survey) || [];
         ST.svDraft = kept.length === rows.length ? null : { rows: rows, key: JSON.stringify(kept), well: _svWell() };
         if (ST.svDraft && ST.tblWarn && ST.tblWarn.survey) ST.tblWarn.survey = ST.tblWarn.survey.filter(function (w) { return w && w.code !== 'ROWS_DROPPED'; });      // each row says it itself
+        _svFillSet(M, azi.md);
         _refreshTableWarn('survey');
         return r;
     }
     function _svDraftWarn(M) {
         var rows = _svDraft(M); if (!rows) return [];
-        var ok = _svWhole(M), kept = (M && M.well.survey) || [], two = _surveyMode(M) === 'mdtvd', names = two ? ['the measured depth', 'the TVD'] : ['the measured depth', 'the inclination', 'the azimuth'], L = [];
+        var ok = _svWhole(), kept = (M && M.well.survey) || [], two = _surveyMode(M) === 'mdtvd', names = two ? ['the measured depth', 'the TVD'] : ['the measured depth', 'the inclination'], L = [];
         rows.forEach(function (r, i) {
             if (!ok(r)) { var miss = names.filter(function (x, k) { return !_fin(r[k]); }); L.push('⚠ Row ' + (i + 1) + ': ' + (miss.length > 1 ? miss.slice(0, -1).join(', ') + ' and ' + miss[miss.length - 1] + ' are' : miss[0] + ' is') + ' missing — not used until it is complete.'); }
             else if (!kept.some(function (k) { return Math.abs(k[0] - r[0]) < 1e-9 && k[1] === r[1]; })) L.push('⚠ Row ' + (i + 1) + ': the measured depth must be deeper than the row above' + (two ? ', and the TVD not deeper than the measured depth' : ', the inclination 0 to 180° and the azimuth 0 to 360°') + ' — not used until it is corrected.');
@@ -687,6 +732,7 @@
         var L = t === 'survey' && ST.svDraft && !ST.svDraft.live ? _svDraftWarn(ST.M || _read()) : [];
         (rows || []).forEach(function (r, i) { if (r && r.__bad) L.push('⚠ Row ' + (i + 1) + ': ' + r.__bad + ' — not used until it is corrected.'); });
         ((ST.tblWarn && ST.tblWarn[t]) || []).forEach(function (w) { var m = w && (w.msg || w); if (m && !/ is not used until it is corrected$/.test(m)) L.push('⚠ ' + m); });
+        var am = t === 'survey' && rows && rows.length ? _svAziMsg(_svAzi(ST.M || _read(), rows)) : ''; if (am) L.unshift('⚠ ' + am);
         return L.slice(0, 8).map(function (x) { return '<div class="wp-v warn" style="color:var(--yellow)">' + _esc(x.slice(0, 290)) + '</div>'; }).join('');
     }
     function _refreshTableWarn(t) {
@@ -1987,10 +2033,25 @@
     }
 
     // Verdicts (report-captured ✓ / ⚠ / ✗ lines) + validity
+    // no usable station below the surface although something says that the well is deviated: the reason in words, '' = nothing to say
+    function _verticalWhy(M) {
+        var S = (M.well && M.well.survey) || [], two = _surveyMode(M) === 'mdtvd', slant = function (r) { return !!r && _fin(r[1]) && (two ? r[1] < r[0] - 1e-6 : r[1] > 0); };
+        if (S.some(function (r) { return r && r[0] > 0; })) {
+            if (S.some(slant)) return '';
+            var ns = (_svDraft(M) || []).filter(slant).length;
+            return ns ? 'the ' + ns + ' inclined station(s) in the table cannot be used as they stand; correct them in step ③.' : '';
+        }
+        var d = _svDraft(M), n = (d || []).filter(function (r) { return r && r.some(_fin); }).length, pl = M.plan;
+        if (n) return n + ' station(s) were typed but are not used yet; complete them in step ③.';
+        if (pl && ((pl.targets || []).length || (pl.legs || []).length)) return 'the survey is empty but the well path plan has a target. Use the plan as the survey, or enter the stations in step ③.';
+        if (M.res && /^(joshi|babuOdeh)$/.test(String(M.res.model || ''))) return 'the survey is empty but the inflow is for a horizontal well. Enter the stations in step ③.';
+        return '';
+    }
     function _verdicts() {
         var R = ST.R, M = ST.M, out = [], ok = !!(R && R.ok);
         var add = function (st, t) { t = String(t); if (/^[✓⚠✗ℹ]?\s?ESP[: ]/.test(t)) t = _msgU(t); out.push({ st: st, t: t.slice(0, 290) }); };   // ESP engine lines in display units (review fix v4.5)
         if (!M) return out;
+        var vw = _verticalWhy(M); if (vw) add('warn', '⚠ solved as a vertical well: ' + vw);
         if (!ok) { if (R && !_isStub(R)) add('fail', '✗ No operating point: ' + (((R.errors || [])[0]) || 'the outflow curve lies above the inflow curve.')); return out; }
         var gasW = _isGasType(M.fluid.type), qv = function (q) { return gasW ? _u(q / 1000, 'gasRate', 3, 'MMscf/d') : _u(q, 'liquidRate', 0, 'STB/d'); };
         if (R.injector) {
@@ -3578,6 +3639,7 @@
     }
     function _pasteApply(t) {
         var ta = _byId('wp_pastet_' + t), M = ST.M || _read(), cols = TABLES[t](M); if (!ta) return;
+        if (t === 'survey') { _pasteSurvey(ta, cols.length); return; }
         var lines = String(ta.value || '').split(/\r?\n/), rows = [], odd = 0;
         var dc = !!(G.WTS_a11y && typeof G.WTS_a11y.decimalComma === 'function' && G.WTS_a11y.decimalComma());
         lines.forEach(function (ln) {
@@ -3595,11 +3657,103 @@
         var p = _byId('wp_paste_' + t); if (p && p.classList) p.classList.remove('on');
         _renderTable(t);
     }
+    // one pasted survey line → its cells, or {two: true} when the commas can be read in two ways. Tabs and semicolons are the columns when there are any
+    // (an empty cell stays empty, so the azimuth never slides into the inclination). A comma is a thousands mark or a column mark: every way to read the
+    // line is tried, and only a station that can exist counts (depth to 60,000 ft or m, inclination 0 to 180°, TVD not deeper than MD)
+    function _svCells(ln, dc, two, nCols) {
+        var s = String(ln || '').trim() ? String(ln).replace(/[\u00a0\u2007\u2009\u202f]/g, ' ').replace(/\u2212/g, '-') : ''; if (!s) return [];
+        if (/[\t;]/.test(s)) return s.split(/\t/.test(s) ? '\t' : ';').map(function (x) { x = x.trim(); return /^[-+]?\d{1,3}( \d{3})+([.,]\d+)?$/.test(x) ? x.replace(/ /g, '') : x; });
+        s = s.trim().replace(/(\d)\s*[a-z°'"]+\.?(?=[\s,]|$)/gi, '$1');                       // a unit behind the number
+        var ws = s.split(/\s+/), odd000 = function (c) { return /^[1-9]\d{0,2}$/.test(c[0] || '') && /^0\d\d$/.test(c[1] || ''); };
+        if (dc || !/,/.test(s)) return odd000(ws) ? { two: true } : ws;                       // "2 000 0": thousands with a space
+        var THOU = /^[-+]?[1-9]\d{0,2}(,\d{3})+(\.\d+)?$/;
+        if (ws.length > 1 && !/\s,|,\s/.test(s)) {                                             // spaces are the columns: a comma can only be a thousands mark
+            return /^[-+]?[.,]?\d/.test(ws[0]) && ws.some(function (x) { return /,/.test(x) && /^[-+\d.,]+$/.test(x) && !THOU.test(x); }) ? { two: true } : ws;
+        }
+        var parts = [];                                                                       // [text, may be joined to the one before it]
+        s.split(/\s*,\s+|\s+,\s*|\s+/).forEach(function (p) { if (p !== '') p.split(',').forEach(function (x, i) { parts.push([x, i > 0]); }); });
+        var all = [[]];
+        parts.slice(0, 14).forEach(function (p) {
+            var next = [];
+            all.forEach(function (c) {
+                next.push(c.concat([p[0]]));
+                var l = c[c.length - 1];
+                if (p[1] && l != null && THOU.test(l + ',' + p[0])) next.push(c.slice(0, -1).concat([l + ',' + p[0]]));
+            });
+            all = next.slice(0, 256);
+        });
+        var num = function (x) { return _pasteNum(x, false); };
+        var can = all.filter(function (c) {
+            var md = num(c[0]), v = num(c[1]), az = num(c[2]);
+            if (!_fin(md) || !_fin(v) || md < 0 || md > 60000 || odd000(c)) return false;
+            if (two) return v <= md + 1e-6;
+            return v >= 0 && v <= 180 && !(/^[1-9]\d{0,2}$/.test(c[0]) && /^\d{3}$/.test(c[1])) && !(_fin(az) && Math.abs(az) > 360);
+        });
+        var exact = can.filter(function (c) { return c.length === nCols; }); if (exact.length) can = exact;
+        var diff = {}; can.forEach(function (c) { diff[c.slice(0, nCols).map(num).join('|')] = c; });
+        var L = Object.keys(diff);
+        if (L.length > 1) return { two: true };
+        if (L.length) return diff[L[0]];
+        // no reading makes a station: the one that keeps most numbers whole is named as unusable
+        return all.filter(function (c) { return c.length > 1 && !odd000(c); }).sort(function (x, y) { return x.length - y.length; })[0] || all[0];
+    }
+    // pasted stations: the usable ones replace the survey, the others are named. The survey in the table stays, and the message says why, when a line can be
+    // read in two ways, when the second column is a TVD, and when the rows left out carry the well (the deepest or the only inclined ones, or as many as are left)
+    function _pasteSurvey(ta, nCols) {
+        var M = ST.M || _read(), two = _surveyMode(M) === 'mdtvd', msg = _byId('wp_pastemsg_survey'), bad = [], good = [], last = -Infinity, cells = [], unsure = [];
+        var dc = !!(G.WTS_a11y && typeof G.WTS_a11y.decimalComma === 'function' && G.WTS_a11y.decimalComma());
+        var ft = function (v) { return _u(v, 'length', 0, 'ft'); };
+        String(ta.value || '').split(/\r?\n/).forEach(function (ln) {
+            var c = _svCells(ln, dc, two, nCols);
+            if (c.two) { cells.push([]); unsure.push('row ' + cells.length + ' ("' + ln.trim().slice(0, 40) + '")'); return; }
+            if (c.some(function (x) { return /^[-+]?[.,]?\d/.test(x); })) cells.push(c);                    // header lines are skipped
+        });
+        while (cells.length && cells.every(function (c) { return c.length > 1 && c[0] === ''; })) cells.forEach(function (c) { c.shift(); });      // an empty column on the left
+        cells.forEach(function (c) { while (c.length && c[c.length - 1] === '') c.pop(); });
+        var rows = cells.map(function (c) { return TABLES.survey(M).map(function (col, i) { var v = _pasteNum(c[i], dc); return _fin(v) ? _fromDisp(v, _cCat(col, null)) : null; }); });
+        var odd = cells.filter(function (c) { return c.length !== nCols; }).length; if (cells.every(function (c) { return c.length === 2; })) odd = 0;      // MD and inclination only
+        rows.forEach(function (r, i) {
+            var why = _svWhyNot(r, last, two);
+            if (why) bad.push({ r: r, t: 'row ' + (i + 1) + (_fin(r[0]) ? ' (' + ft(r[0]) + ')' : '') + ': ' + why }); else { good.push(r); last = r[0]; }
+        });
+        var named = bad.slice(0, 4).map(function (b) { return b.t; }).join('; ') + (bad.length > 4 ? '; and ' + (bad.length - 4) + ' more' : '');
+        var slant = function (r) { return _fin(r[1]) && (two ? r[1] < r[0] - 1e-6 : r[1] > 0); }, W = M.well || {};
+        var perf = _fin(W.midPerfMd) ? W.midPerfMd : _fin(W.perfTopMd) && _fin(W.perfBotMd) ? (W.perfTopMd + W.perfBotMd) / 2 : null;
+        var no = unsure.length ? 'The commas or spaces can be read in two ways in ' + unsure.slice(0, 3).join(', ') + (unsure.length > 3 ? ' and more' : '') + '. Paste with tabs between the columns, or without thousands marks.'
+            : !rows.length ? 'No row with numbers was found.'
+            : !two && _svIsTvd(rows) ? 'The second column looks like a TVD, not an inclination: with MD and TVD choose "MD · TVD" first.'
+            : !good.some(function (r) { return r[0] > 0; }) ? (named ? 'Not usable: ' + named + '.' : 'No station below the surface.')
+            : bad.some(function (b) { return _fin(b.r[0]) && b.r[0] > last; }) ? 'The deepest station cannot be used: ' + named + '.'
+            : bad.some(function (b) { return slant(b.r); }) && !good.some(slant) ? 'The inclined stations cannot be used: ' + named + '.'
+            : bad.length >= good.length ? 'Too many rows cannot be used: ' + named + '.'
+            : _fin(perf) && last * 100 < perf ? 'The deepest station is at ' + ft(last) + ' and the perforations are at ' + ft(perf) + ': check the thousands marks of the depths.' : '';
+        var a = _svAzi(M, good), r = no ? null : _writeTable('survey', a.rows), ok = !!(r && r.ok);
+        if (!ok) {
+            if (msg) msg.innerHTML = _vHtml({ st: 'warn', t: '⚠ Nothing was pasted' + ((W.survey || []).length ? '; the survey in the table stays' : '') + '. ' + (no || ((r && r.errors) || []).join(' ')) });
+            return;                                                                                                       // the pasted text stays in its box to be corrected
+        }
+        _svFillSet(ST.M, a.md);
+        var T = [], warn = bad.length || odd || (r.warnings || []).length;
+        T.push((warn ? '⚠ ' : '✓ ') + a.rows.length + ' station(s) pasted.');
+        if (bad.length) T.push('⚠ ' + bad.length + ' row(s) not used: ' + named + '.');
+        if (odd) T.push('⚠ ' + odd + ' row(s) had a different number of cells than the ' + nCols + ' columns: check the columns.');
+        (r.warnings || []).forEach(function (w) { if (w && w.msg) T.push('⚠ ' + w.msg); });
+        if (msg) msg.innerHTML = T.map(function (t) { return _vHtml({ st: /^⚠/.test(t) ? 'warn' : 'ok', t: t }); }).join('');
+        ta.value = '';
+        var p = _byId('wp_paste_survey'); if (p && p.classList) p.classList.remove('on');
+        _renderTable('survey');
+    }
+    // the second column is a TVD: it never decreases, is never deeper than the MD nor a small part of it, and goes past 180, or past 90 while it stays close to the MD (a short piece of a well)
+    function _svIsTvd(rows) {
+        var L = rows.filter(function (r) { return _fin(r[0]) && _fin(r[1]) && r[0] > 0; }), mx = L.reduce(function (m, r) { return Math.max(m, r[1]); }, 0);
+        return L.length > 0 && L.every(function (r, i) { return r[1] <= r[0] + 1e-6 && r[1] >= 0.1 * r[0] && (!i || r[1] >= L[i - 1][1]); }) && (mx > 180 || (mx > 90 && L.every(function (r) { return r[1] >= 0.7 * r[0]; })));
+    }
     // switching the survey form converts the stations (no rows are lost): MD·Inc·Azi → MD·TVD from the minimum-curvature stations;
     // MD·TVD → MD·Inc·Azi with the inclination of each straight segment and the last known azimuth. The previous rows stay one click
     // away (Undo) in the message under the table — no browser confirm.
     // one pasted line → cells. A row with tabs or semicolons is split on those only (so "30,5" stays one decimal-comma cell);
     // otherwise commas between numbers split cells unless the app's decimal-comma setting is on, and runs of spaces split cells.
+    // (a survey has its own reader: _svCells)
     function _pasteCells(ln, dc) {
         ln = String(ln || '').trim(); if (!ln) return [];
         var parts;
@@ -4329,7 +4483,9 @@
         badge: 'Production',
         bc: 'dc-b-green',
         desc: 'Nodal analysis of a well: inflow, vertical lift with deviation, choke and flowline to the separator; operating point and stability, choke sizing, shut-in pressure and liquid loading.',
-        hooks: { silent: true, after: function () { var cv = _listSysSync(); _syncUi(); _renderAllTables(); _sensFit(); if (cv) _listSave(); G.calcWellPerf(); } },
+        hooks: { silent: true, collect: function () { if (ST.svFill) { ST.svHad = true; return { svFill: ST.svFill }; } return ST.svHad ? null : undefined; },
+            after: function (body, x) { var fl = x && x.svFill; ST.svHad = !!fl; ST.svFill = fl && Array.isArray(fl.at) && typeof fl.k === 'string' ? { well: _svWell(), k: fl.k, at: fl.at.filter(function (i) { return i >= 0 && i === Math.floor(i); }) } : null;
+                var cv = _listSysSync(); _syncUi(); _renderAllTables(); _sensFit(); if (cv) _listSave(); G.calcWellPerf(); } },
         render: function (body) { return G.renderWellPerf(body); }
     };
 

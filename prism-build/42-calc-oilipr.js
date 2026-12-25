@@ -570,10 +570,9 @@
         var tp = r.points.slice().sort(function (a, b) { return a.q - b.q; }).map(xy);
         if (tp.length) ds.push({ label: 'Test points', color: '#3fb950', data: tp, points: true, width: 0.001 });
         try {
-            draw(cv, ds, {
-                xLabel: 'Rate q (' + _lab('liquidRate', 'BPD') + ')', yLabel: 'pwf (' + _lab('pressureA', 'psia') + ')',
-                xMin: 0, yMin: 0, xDec: 0, yDec: 0
-            });
+            draw(cv, ds, Object.assign(typeof G.WTS_chartFromZero === 'function' ? G.WTS_chartFromZero(cv, ds) : { xMin: 0, yMin: 0, xDec: 0, yDec: 0 }, {
+                xLabel: 'Rate q (' + _lab('liquidRate', 'BPD') + ')', yLabel: 'pwf (' + _lab('pressureA', 'psia') + ')'
+            }));
         } catch (e) { /* chart is decorative; results stay valid */ }
     }
 

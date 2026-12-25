@@ -576,13 +576,23 @@
             var toY = function (d) { return pad.t + d / dMax * ph; };
             ctx.fillStyle = '#0d1117'; ctx.fillRect(0, 0, W, H);
             ctx.strokeStyle = '#21262d'; ctx.lineWidth = 1; ctx.fillStyle = '#6e7681'; ctx.font = '11px sans-serif';
-            for (var i = 0; i <= 5; i++) {
-                var y = pad.t + ph * i / 5, x = pad.l + pw * i / 5;
+            // round marks in the units shown
+            var marks = function (top) {
+                var raw = top / 6, p10 = Math.pow(10, Math.floor(Math.log(raw) / Math.LN10)), m = raw / p10, st = (m <= 1 ? 1 : m <= 2 ? 2 : m <= 5 ? 5 : 10) * p10, out = [];
+                for (var v = 0; v <= top * (1 + 1e-9); v += st) out.push(v);
+                return out;
+            };
+            var dTop = _dv(dMax, 'length'), pTop = _dv(pMax, 'pressureG');
+            marks(dTop).forEach(function (v) {
+                var y = pad.t + ph * v / dTop;
                 ctx.beginPath(); ctx.moveTo(pad.l, y); ctx.lineTo(W - pad.r, y); ctx.stroke();
+                ctx.textAlign = 'right'; ctx.fillText(_fmt(v, 0), pad.l - 6, y + 4);
+            });
+            marks(pTop).forEach(function (v) {
+                var x = pad.l + pw * v / pTop;
                 ctx.beginPath(); ctx.moveTo(x, pad.t); ctx.lineTo(x, pad.t + ph); ctx.stroke();
-                ctx.textAlign = 'right'; ctx.fillText(_fmt(_dv(dMax * i / 5, 'length'), 0), pad.l - 6, y + 4);
-                ctx.textAlign = 'center'; ctx.fillText(_fmt(_dv(pMax * i / 5, 'pressureG'), 0), x, pad.t - 8);
-            }
+                ctx.textAlign = 'center'; ctx.fillText(_fmt(v, 0), x, pad.t - 8);
+            });
             ctx.fillStyle = '#8b949e'; ctx.font = '12px sans-serif'; ctx.textAlign = 'center';
             ctx.fillText('Pressure (' + _lab('pressureG', 'psig') + ')', pad.l + pw / 2, 14);
             ctx.save(); ctx.translate(14, pad.t + ph / 2); ctx.rotate(-Math.PI / 2); ctx.fillText('Depth (' + _lab('length', 'ft') + ')', 0, 0); ctx.restore();

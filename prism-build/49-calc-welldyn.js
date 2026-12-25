@@ -127,12 +127,17 @@
     }
     function _hash(o) { var R = _REC(); if (R && R.hash) return R.hash(o); var E = _E(); if (E && E.hash) return E.hash(o); return JSON.stringify(o).length + ':' + JSON.stringify(o).slice(0, 64); }
     function _modelHash(M) { if (!M) return null; var c = _clone(M); delete c.dyn; delete c.meta; return _hash(c); }
+    // the mid-perforation depth the engines use: the entered one, else the middle of the perforations (WTS_wp_well.build)
+    function _midPerf(M) { var w = (M && M.well) || {}; return _fin(w.midPerfMd) ? w.midPerfMd : (_fin(w.perfTopMd) && _fin(w.perfBotMd) ? (w.perfTopMd + w.perfBotMd) / 2 : null); }
+    function _hasChoke(M) { return !!(M && M.surface && M.surface.choke && M.surface.choke.present !== false); }
+    function _iprLabel(k) { var m = G.WTS_wp_ipr && G.WTS_wp_ipr.models && G.WTS_wp_ipr.models[k]; return (m && m.label) || k || '—'; }
+    function _methodLabel(k) { var E = _E(), m = E && E.METHODS && E.METHODS[k]; return (m && m.label) || String(k).replace(/_/g, ' '); }
     function _modelStatus(M) {
         var notes = [], ok = true;
         if (!M) return { ok: false, notes: ['the Well Performance model is not available'] };
         if (!_fin(M.res.pr)) { ok = false; notes.push('average reservoir pressure p̄r needed'); }
         if (!M.well.strings || !M.well.strings.length) notes.push('no strings: the default tubing is used');
-        if (!_fin(M.well.midPerfMd)) notes.push('mid-perforation depth not set');
+        if (!_fin(_midPerf(M))) notes.push('mid-perforation depth not set');
         if (M.fluid.type === 'waterinj' || M.fluid.type === 'gasinj') { ok = false; notes.push('injection wells are not simulated in time'); }
         if (M.fluid.rv && M.fluid.rv.mode && M.fluid.rv.mode !== 'none') { ok = false; notes.push('a vaporised-condensate (Rv) fluid is not simulated in time'); }
         return { ok: ok, notes: notes };
@@ -142,7 +147,7 @@
         var ft = { oil: 'Oil', gas: 'Gas', condensate: 'Gas-condensate', water: 'Water', gasinj: 'Gas injector', waterinj: 'Water injector' }[M.fluid.type] || M.fluid.type;
         var sv = M.well.survey || [], td = sv.length ? sv[sv.length - 1][0] : null;
         var lift = { none: 'natural flow', gaslift: 'gas lift', esp: 'ESP' }[M.lift.type] || M.lift.type;
-        return ft + ' · inflow ' + (M.res.model || '—') + ' · ' + (_fin(M.well.midPerfMd) ? 'mid-perf ' + _u(M.well.midPerfMd, 'length', 0, 'ft') + ' MD' : (td ? 'TD ' + _u(td, 'length', 0, 'ft') : 'well —')) +
+        return ft + ' · inflow ' + _iprLabel(M.res.model) + ' · ' + (_fin(_midPerf(M)) ? 'mid-perf ' + _u(_midPerf(M), 'length', 0, 'ft') + ' MD' : (td ? 'TD ' + _u(td, 'length', 0, 'ft') : 'well —')) +
             ' · ' + (sv.length ? sv.length + ' survey stations' : 'vertical') + ' · ' + lift;
     }
     function _wellName() {
@@ -212,6 +217,8 @@
         o.events = _clone(ST.events) || [];
         return o;
     }
+    // the state of the scenario as two marks, the settings and the events: an event the simulator already follows never hides or causes a changed setting
+    function _optsKey(set) { var o = _optsOf(set || _settings()), ev = o.events; delete o.events; return _hash(o) + '|' + _hash(ev); }
     // the parameters the transient reservoir still lacks, resolved as WTS_wd_res resolves them: the Scenario → Reservoir entries, then the
     // well's dyn.res, then the IPR parameters (μ comes from the fluid at p̄r when not entered; B is not used by the line source)
     function _resComplete(r) {
@@ -238,7 +245,7 @@
         ST.M = _read(); ST.mHash = _modelHash(ST.M);
         var set = _settings(), E = _E(), RC = _REC();
         ST.endT = set.duration_s;
-        ST.optsHash = _hash(_optsOf(set));
+        ST.optsHash = _optsKey(set);
         ST.modelStale = false; ST.settingsStale = false;
         if (!ST.M) { ST.err = { code: 'NO_MODEL', msg: 'The Well Performance model is not available.' }; return false; }
         if (!E) { ST.err = { code: 'MISSING_ENGINE', msg: 'The Well Dynamics engine is not available in this build.' }; return false; }
@@ -566,7 +573,8 @@
         var refused = null;
         if (F && F.ev && sn.t <= F.ev.t + 1e-9 && !_logHas(ST.sim.log, F.ev)) {
             ST.sim.refuse(F.ev, 'refused: the time step failed ' + _hms(Math.max(0, F.t - F.ev.t)) + ' after it (Continue from here)');
-            ST.events = ST.events.filter(function (e) { return !_sameEv(e, F.ev); });
+            var step = _evInStep(), n0 = ST.events.length;
+            if (ST.run) ST.runEv = ST.runEv.filter(function (e) { return !_sameEv(e, F.ev); }); else ST.events = ST.events.filter(function (e) { return !_sameEv(e, F.ev); }); if (ST.events.length !== n0) { _evMark(); _evFollowed(step); }
             // a replay file of this run must not schedule it again (its settings carry the create options' scenario events)
             if (ST.createOpts && Array.isArray(ST.createOpts.events)) ST.createOpts.events = ST.createOpts.events.filter(function (e) { return !_sameEv(e, F.ev); });
             refused = F.ev;
@@ -596,6 +604,54 @@
         var e = _byId(id); if (!e) return;
         if (e.type === 'checkbox') e.checked = !!v; else e.value = String(v == null ? '' : v);
     }
+    // the preset select always names the schedule that runs (it is printed in the report): the loaded preset, "(events edited)" after a change by
+    // hand, "Own events" for a stored schedule that is no preset
+    function _presetName(k) { return k === 'replay' ? _replayName() : k === 'own' ? 'Own events' : (PRESETS.filter(function (p) { return p[0] === k; })[0] || ['', k])[1]; }
+    // the run of a replay file: "Replay file", with the preset whose events it had
+    function _replayName() {
+        var ev = ST.runEv0 || [], hit = ev.length ? PRESETS.filter(function (p) { return _evSame(ev, _presetDef(p[0]).ev); })[0] : null;
+        return 'Replay file' + (hit ? ' (' + hit[1] + ')' : '');
+    }
+    // while a replay is open the scenario fields stay the page's own: they are left out of the report, and a line says so
+    function _syncReplay() {
+        var c = _byId('wd_scen'), on = !!ST.run, h = _byId('wd_scen_rp'); if (h) h.style.display = on ? '' : 'none';
+        if (c && c.querySelectorAll) Array.prototype.forEach.call(c.querySelectorAll('[data-own]'), function (e) { if (e.classList) e.classList.toggle('rp-skip', on); });
+    }
+    function _syncPresetSel() {
+        _syncReplay();
+        var sel = _byId('wd_preset'), k = ST.run ? 'replay' : ST.presetKey || 'steady'; if (!sel || !sel.querySelectorAll) return;
+        var has = false;
+        Array.prototype.forEach.call(sel.querySelectorAll('option'), function (o) {
+            var v = o.getAttribute('value'), t = _presetName(v) + (v === k && ST.evEdited && k !== 'own' && k !== 'replay' ? ' (events edited)' : '');
+            if ((v === 'own' || v === 'replay') && k !== v) { o.parentNode.removeChild(o); return; }
+            if (v === k) has = true;
+            if (o.textContent !== t) o.textContent = t;
+        });
+        if (!has && document.createElement) { var n = document.createElement('option'); n.setAttribute('value', k); n.textContent = _presetName(k); sel.appendChild(n); }
+        if (sel.value !== k) sel.value = k;
+    }
+    // choosing a preset loads it at once; events changed by hand and a recorded run are only replaced after a question
+    function _presetPick(key) {
+        if (key === 'own' || key === 'replay') { _syncPresetSel(); return null; }
+        var ask = [ST.evEdited || ST.presetKey === 'own' ? 'the events you entered are replaced' : '', _hasData() ? 'the recorded run is discarded' : ''].filter(Boolean).join(' and ');
+        if (ask && typeof G.confirm === 'function' && !G.confirm('Load the preset "' + _presetName(key) + '"? ' + ask.charAt(0).toUpperCase() + ask.slice(1) + '.')) { _syncPresetSel(); return { ok: false, code: 'CANCELLED' }; }
+        return _preset(key);
+    }
+    // which preset a stored schedule belongs to: the one named with it, else (records before this release) the one whose events it holds
+    function _evSame(a, b) { return a.length === b.length && _evHolds(a, b); }
+    function _evHolds(a, b) { return b.every(function (y) { return a.some(function (x) { return _sameEv(x, y); }); }); }
+    function _adoptEvents(named, sel) {
+        var ev = ST.events || [], known = function (k) { return PRESETS.some(function (p) { return p[0] === k; }); };
+        if (named && (named.key === 'own' || known(named.key))) { ST.presetKey = named.key; ST.evEdited = !!named.edited; return; }
+        var cand = [known(sel) ? sel : 'steady'].concat(PRESETS.map(function (p) { return p[0]; })), hit = null;
+        cand.forEach(function (k) { var pe = _presetDef(k).ev; if (!hit && (pe.length || !ev.length) && _evHolds(ev, pe)) hit = { k: k, same: _evSame(ev, pe) }; });
+        if (hit) { ST.presetKey = hit.k; ST.evEdited = !hit.same; } else { ST.presetKey = sel === 'steady' ? 'steady' : 'own'; ST.evEdited = true; }
+    }
+    // the schedule was changed while the simulator already follows the change: no "settings changed" for it
+    function _evFollowed(was) { if (was && _hasData()) ST.optsHash = String(ST.optsHash).split('|')[0] + '|' + _optsKey().split('|')[1]; }
+    // edited by hand = not (or no longer) the events of the preset
+    function _evMark() { ST.evEdited = ST.presetKey === 'own' || !_evSame(ST.events, _presetDef(ST.presetKey || 'steady').ev); }
+    function _evInStep() { return !!ST.sim && String(ST.optsHash).split('|')[1] === _optsKey().split('|')[1]; }
     function _preset(key) {
         var P = _presetDef(key);
         key = P.key;
@@ -605,9 +661,9 @@
             var pe = P.ev[pi], pv = pe.type === 'esp' ? (pe.args && pe.args.freq) : (pe.type === 'gl' ? (pe.args && pe.args.qinj_Mscfd) : (pe.type === 'bean' ? (pe.args && pe.args.bean64) : null));
             if (pe.type !== 'esp' && pe.type !== 'gl' && pe.type !== 'bean') continue;
             var pc = _evCheck(pe.type, pv, Mp, true);
-            if (!pc.ok) { ST.note = 'Preset not applied: ' + pc.msg; _renderNote(); var ps = _byId('wd_preset'); if (ps && ST.presetKey) ps.value = ST.presetKey; return { ok: false, code: 'RANGE', msg: pc.msg }; }
+            if (!pc.ok) { ST.note = 'Preset not applied: ' + pc.msg; _renderNote(); _syncPresetSel(); return { ok: false, code: 'RANGE', msg: pc.msg }; }
         }
-        ST.presetKey = key;
+        ST.presetKey = key; ST.evEdited = false;
         Object.keys(P.set).forEach(function (id) { _setCtl(id, P.set[id]); });
         _setCtl('wd_preset', key);
         ST.events = P.ev;
@@ -688,10 +744,11 @@
     // after the silent restore (the controls hold their stored values): the stored schedule, else (a 4.6.1 record) the preset's events
     function _eventsAfterRestore() {
         var ev = ST.evRestored; ST.evRestored = null;
-        if (ev) { ST.events = ev; return; }
-        if (ST.events && ST.events.length) return;
-        var key = _val('wd_preset');
+        var named = ST.evNamed, key = _val('wd_preset'); ST.evNamed = null;
+        if (ev) { ST.events = ev; _adoptEvents(named, key); return; }
+        if (ST.events && ST.events.length) { if (!ST.presetKey) _adoptEvents(null, key); return; }
         ST.events = key && key !== 'steady' ? _presetDef(key).ev : [];
+        _adoptEvents(null, key);
     }
     function _storedEvents() {
         try {
@@ -744,12 +801,12 @@
         var r = RC.fromFile(src);
         if (!r.ok) { ST.note = 'The replay file could not be opened: ' + (r.errors && r.errors[0] || r.code) + '.'; _renderAll(); return r; }
         _dispose();
-        ST.run = r.run; ST.rec = r.rec; ST.err = null; ST.note = ''; ST.fail = null;   // 5.0 (welldyn48-05): a successful load clears an earlier error note
+        ST.run = r.run; ST.runEv = _cleanEvents(r.run.settings && r.run.settings.events) || []; ST.rec = r.rec; ST.err = null; ST.note = ''; ST.fail = null;   // 5.0 (welldyn48-05): a successful load clears an earlier error note
         var sp = r.rec.span(); ST.scrubT = sp[1];
         ST.endT = Math.max(sp[1], r.run.duration_s || 0);
         ST.runNote = 'Replay of "' + r.run.well.name + '" (' + _hmin(sp[1] - sp[0]) + ', recorded ' + String(r.run.created || '').slice(0, 10) + '). The stored well model is not changed.' +
             (r.warnings.length ? ' ' + r.warnings.map(function (w) { return w.msg; }).join(' ') : '');
-        ST.runWarnings = r.warnings;
+        ST.runWarnings = r.warnings; ST.runEv0 = _clone(ST.runEv);
         // the grid for the wellbore comes from a simulator of the file's model (no run); without an engine the recording still plays
         var M = _modelFromFile(r.run.model), E = _E();
         if (M && E) {
@@ -790,9 +847,9 @@
     function _caseSave(name) {
         var C = G.WTS_wd_cases; if (!C) return { ok: false, code: 'MISSING_ENGINE' };
         var set = _settings(), raw = {};
-        Object.keys(DEFS).forEach(function (id) { raw[id] = _val(id); });
+        Object.keys(DEFS).forEach(function (id) { raw[id] = _val(id); }); if (ST.run) raw.wd_preset = ST.presetKey || 'steady';
         var c = C.make({ name: name != null ? name : _val('wd_case_name'), settings: { opts: _optsOf(set), controls: raw }, events: _clone(ST.events) || [], duration_s: set.duration_s,
-            summary: _hasData() ? _summary() : null, note: '' });
+            summary: _hasData() && !ST.run ? _summary() : null, note: '' });       // a replay is not a run of this scenario
         var r = C.save(c);
         if (r && r.ok) { ST.note = 'Case "' + (c.name || 'unnamed') + '" saved with this well' + (r.dropped && r.dropped.length ? ' (' + r.dropped.length + ' older case(s) dropped to stay within 20 cases / 24 kB)' : '') + '.'; _setCtl('wd_case_name', ''); }
         else ST.note = 'The case was not saved: ' + ((r && r.errors && r.errors[0]) || (r && r.code) || 'unknown') + '.';
@@ -804,6 +861,7 @@
         var ctl = c.settings && c.settings.controls;
         if (_isObj(ctl)) Object.keys(ctl).forEach(function (k) { if (k in DEFS) _setCtl(k, ctl[k]); });
         ST.events = _clone(c.events) || [];
+        _adoptEvents(null, _isObj(ctl) ? String(ctl.wd_preset || 'steady') : 'steady');
         _syncScenario();
         _build('case');
         ST.note = 'Case "' + (c.name || 'unnamed') + '" loaded: press Play.';
@@ -927,7 +985,7 @@
     function _markers(s) {
         var g = s && s.grid, M = s && s.M, out = [];
         if (!g) return out;
-        if (M && _fin(M.well.midPerfMd)) out.push({ md: M.well.midPerfMd, kind: 'perf', label: 'perforations' });
+        if (M && _fin(_midPerf(M))) out.push({ md: _midPerf(M), kind: 'perf', label: 'perforations' });
         if (g.cells && g.cells[g.eotCell]) out.push({ md: g.cells[g.eotCell].md0, kind: 'eot', label: 'end of tubing' });
         (g.valveCells || []).forEach(function (v) { out.push({ md: v.md, kind: 'valve', label: 'valve ' + v.n }); });
         if (g.pumpFace >= 0 && g.faces && g.faces[g.pumpFace]) out.push({ md: g.faces[g.pumpFace].md, kind: 'pump', label: 'pump' });
@@ -995,7 +1053,7 @@
     }
     function _kpis() {
         var M = _vsim() ? (_vsim().M || ST.M) : ST.M, v = _vals(), gas = _isGas(M), out = [], rc = _rateCat(M);
-        if (!v) return [{ l: 'Well state', v: ST.err ? 'Not running' : 'Paused', s: ST.err ? ST.err.code : 'press Play', st: ST.err ? 'fail' : 'none' }];
+        if (!v) return [{ l: 'Well state', v: ST.err ? 'Not running' : 'Paused', s: ST.err ? 'see the message above' : 'press Play', st: ST.err ? 'fail' : 'none' }];
         var sk = _stateKey(v), si = _stateInfo(sk);
         var chk0 = !!(M && M.surface && M.surface.choke && M.surface.choke.present !== false);
         // review fix: no 'bean 0/64' on a well with no surface choke (gas lift / ESP examples)
@@ -1039,7 +1097,34 @@
         var fo = _byId('wd_foam_w'); if (fo) fo.style.display = _isGas(M) ? '' : 'none';
         ['wd_ramp_w', 'wd_ramp_w0'].forEach(function (id) { var r = _byId(id); if (r) r.style.display = lift === 'esp' ? '' : 'none'; });
         var tp = _byId('wd_toprism'); if (tp) tp.style.display = (!ST.playing && _buData().code !== 'NONE') ? '' : 'none';   // 4.8: a shut-in at the end
-        _syncBeanSel();
+        _syncChoke(); _syncBeanSel(); _syncRunVals(); _syncPresetSel();
+    }
+    // a well without a surface choke has no bean to set: the control is off and says so
+    function _syncChoke() {
+        var sel = _byId('wd_bean'), go = _byId('wd_bean_go'), M = (ST.sim && ST.sim.M) || ST.M; if (!sel || !M) return;
+        var none = !_hasChoke(M), why = 'This well has no surface choke: use Shut in / Open.', op = sel.querySelector ? sel.querySelector('option[value="none"]') : null;
+        sel.disabled = none; sel.title = none ? why : ''; if (go) { go.disabled = none; go.title = none ? why : 'Change the bean now'; }
+        if (none && !op && document.createElement) { op = document.createElement('option'); op.setAttribute('value', 'none'); op.textContent = 'no choke'; sel.appendChild(op); }
+        if (none) sel.value = 'none';
+        else if (op) { op.parentNode.removeChild(op); sel.__wdBeanSynced = null; if (_fin(M.surface.choke.bean64)) sel.value = String(M.surface.choke.bean64); }
+    }
+    // the value boxes of the toolbar (separator, lift gas, Hz, foamer) show what the run has: written when the simulator is new or its value changed
+    // (so an autosave or another well never leaves an old number there), not over the box in use; a number typed but not Set survives Play / Pause
+    function _syncRunVals() {
+        var sim = ST.sim, S = sim && sim.state, M = (sim && sim.M) || ST.M; if (!M || (ST.run && !sim)) return;
+        var lf = M.lift || {}, L = (S && S.lift) || {}, cq = L.glCmd && _fin(L.glCmd.qinj_Mscfd) ? L.glCmd.qinj_Mscfd : null, F = S && S.foamer;
+        var own = sim || M.surface;
+        _syncVal('wd_psep', own, S ? S.psep_psig : M.surface.psep_psig, 'pressureG');
+        if (lf.type === 'gaslift') _syncVal('wd_glq', own, cq !== null ? cq : (lf.gl && _fin(lf.gl.qinj_Mscfd) ? lf.gl.qinj_Mscfd : null), 'gasRateSmall');
+        if (lf.type === 'esp') _syncVal('wd_hz', own, L.esp && L.esp.fCmd > 0 ? L.esp.fCmd : (lf.esp && _fin(lf.esp.freq) ? lf.esp.freq : null), null);
+        if (F && F.on && _fin(F.ppm)) _syncVal('wd_foam', own, F.ppm, null);
+    }
+    function _syncVal(id, own, v, cat) {
+        var e = _byId(id); if (!e || !_fin(v) || (e.__wdSim === own && e.__wdVal === v)) return;
+        if (typeof document !== 'undefined' && document.activeElement === e) return;
+        e.__wdSim = own; e.__wdVal = v;
+        var U = _U(), r = cat && U && typeof U.applyCanonical === 'function' ? U.applyCanonical(e, v) : null;
+        if (r === null) { var t = String(Number(v.toPrecision(12))); if (e.value !== t) e.value = t; }
     }
     // 5.0 (welldyn48-04): the toolbar bean select shows the engine's bean, adding it as an option when the model list lacks it
     function _syncBeanSel() {
@@ -1141,9 +1226,10 @@
         var t = ST.sim ? ST.sim.state.t : 0, rows = [];
         var log = ST.rec ? ST.rec.events() : [];
         log.forEach(function (e) { rows.push('<tr class="ro"><td>' + _hms(e.t) + '</td><td>' + _esc(_evLabel(e)) + '</td><td>' + _esc(e.src || '') + '</td><td>' + (e.ignored ? (/^refused/.test(String(e.ignored)) ? '' : 'ignored: ') + _esc(String(e.ignored).slice(0, 80)) : 'applied') + '</td></tr>'); });
-        ST.events.forEach(function (e, i) {
+        // a replay lists what its run had, and, once it is continued, what is still to come; never the page's own schedule
+        (ST.run ? (ST.sim ? ST.runEv.filter(function (e) { return !_logHas(log, e); }) : []) : ST.events).forEach(function (e, i) {
             if (e.t < t - 1e-9 && ST.sim && t > 0) return;
-            rows.push('<tr><td>' + _hms(e.t) + '</td><td>' + _esc(_evLabel(e)) + '</td><td>' + _esc(e.src || 'scenario') + '</td><td><button type="button" class="btn btn-secondary wd-x" data-act="evdel" data-i="' + i + '" aria-label="Delete event">&#10005;</button></td></tr>');
+            rows.push('<tr><td>' + _hms(e.t) + '</td><td>' + _esc(_evLabel(e)) + '</td><td>' + _esc(e.src || 'scenario') + '</td><td>' + (ST.run ? '' : '<button type="button" class="btn btn-secondary wd-x" data-act="evdel" data-i="' + i + '" aria-label="Delete event">&#10005;</button>') + '</td></tr>');
         });
         tb.innerHTML = rows.length ? rows.join('') : '<tr><td colspan="4" class="wd-hint">No events: the well runs at its settings. Add events below or pick a preset.</td></tr>';
     }
@@ -1164,6 +1250,7 @@
         }
     }
     function _evAdd() {
+        if (ST.run && !ST.sim) { ST.note = 'A replay file is open: go to a moment and press Continue from here, or close the replay to edit your own events.'; _renderNote(); return null; }
         var th = _numv('wd_ev_t'), ty = _val('wd_ev_type'), v = _evValue(ty, _canon(function () { return _numv('wd_ev_v'); }));
         if (!_fin(th) || th < 0) { ST.note = 'Enter the event time in hours (0 or more).'; _renderNote(); return null; }
         var t = th * 3600, now = ST.sim ? ST.sim.state.t : 0;
@@ -1175,10 +1262,11 @@
         if (!chk.ok) { ST.note = 'Event not added: ' + chk.msg; _renderNote(); return null; }
         var args = chk.args;
         var e = { t: t, type: ty, args: args, src: 'user' };
-        ST.events.push(e); ST.events.sort(function (a, b) { return a.t - b.t; });
-        if (ST.sim) ST.sim.schedule([e]);
+        var step = _evInStep(), L = ST.run ? ST.runEv : ST.events;       // the page's own schedule stays as it is while a replay is open
+        L.push(e); L.sort(function (a, b) { return a.t - b.t; }); if (!ST.run) _evMark();
+        if (ST.sim) { ST.sim.schedule([e]); if (!ST.run) _evFollowed(step); }
         ST.note = '';
-        _renderEvents(); _renderNote();
+        _renderEvents(); _renderNote(); _syncPresetSel();
         return e;
     }
     function _renderCases() {
@@ -1255,8 +1343,9 @@
             var res = set.reservoir || {}, inp = [];
             var ir = function (l, v) { inp.push('<div class="rrow"><span class="rl">' + _esc(l) + '</span><span class="rv wd-rvt">' + _esc(v) + '</span></div>'); };
             ir('Well', (ST.run ? ST.run.well.name : _wellName()) + ' — ' + _modelSummary(M));
+            if (ST.run) ir('Preset', _replayName());
             ir('Start', set.start === 'static' ? 'static well (' + ((set.static && set.static.kind) || 'liquid') + ')' : 'steady flow at the nodal operating point');
-            ir('Reservoir', res.mode === 'transient' ? 'transient (radial, superposition; prior ' + ((res.prior && res.prior.kind) || '—') + ')' : 'steady inflow (IPR)');
+            ir('Reservoir', res.mode === 'transient' ? 'transient (radial, superposition; prior ' + ({ steady: 'steady', none: 'none', shutin: 'shut in' }[res.prior && res.prior.kind] || '—') + ')' : 'steady inflow (IPR)');
             ir('Closure / cells', (set.closure === 'driftflux' ? 'drift flux everywhere' : 'gradient correlation, drift flux at low velocity') + ' · ' + (set.cells || 60) + ' cells');
             ir('Options', [set.fallback ? 'liquid fallback' : null, set.loading && set.loading.belfroid ? 'Belfroid inclination correction' : null, set.temperature === 'relax' ? 'temperature relaxation' : 'frozen temperature', res.backflow === false ? 'no back-flow' : 'back-flow into the formation'].filter(Boolean).join(' · '));
             if (s && s.R0 && s.R0.op) ir('Nodal operating point', _u(s.R0.op.q, rc[0], 0, rc[1]) + ' at ' + _u(s.R0.op.p, 'pressureA', 0, 'psia'));
@@ -1290,7 +1379,7 @@
         var pv = _byId('wd_rprov');
         if (pv) {
             var pl = (sum && sum.provisional && sum.provisional.length) ? sum.provisional : (s && s.state && s.state.provisional) || [];
-            pv.innerHTML = '<div class="rbox-title">Provisional methods in this run</div>' + (pl.length ? _vOpen('info') + '⚠ ' + _esc(pl.join(', ')) + ': ' + PROVISIONAL_TXT + '.</div>' : _vOpen('ok') + '✓ None active so far.</div>');
+            pv.innerHTML = '<div class="rbox-title">Provisional methods in this run</div>' + (pl.length ? _vOpen('info') + '⚠ ' + _esc(pl.map(_methodLabel).join('; ')) + ': ' + PROVISIONAL_TXT + '.</div>' : _vOpen('ok') + '✓ None active so far.</div>');
         }
         var vd = _byId('wd_rverd'); if (vd) { var vs = _verdicts(sum); vd.innerHTML = '<div class="rbox-title">Checks</div>' + (vs.length ? vs.map(function (v) { return _vOpen(v.st) + _esc(v.t) + '</div>'; }).join('') : '<div class="wd-hint">The checks appear once the run has data.</div>'); }
         var nb = _byId('wd_notesbox');
@@ -1447,7 +1536,7 @@
             '<button type="button" class="btn btn-secondary" id="wd_cont" style="display:none">Continue from here</button>' +
             '<canvas class="wd-strip" id="wd_cv_strip" aria-label="Well state along the run"></canvas>' +
             '<span class="wd-trange" id="wd_trange"></span><div class="wd-marks" id="wd_marks"></div></div>' +
-            '<div class="wd-kpis" id="wd_kpis"></div>' +
+            '<div class="wd-kpis rp-skip" id="wd_kpis"></div>' +
             '<div class="sr-only" id="wd_live" aria-live="polite" style="position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0)"></div>';
         var main = '<div class="wd-main rp-skip">' +
             _card('Wellbore', '<div class="fg" style="margin-bottom:8px">' + _fg('wd_layer', 'Colour by', { options: LAYERS, def: ST.layer }) + '</div>' +
@@ -1465,7 +1554,7 @@
                 '<div class="chart-wrap"><canvas id="wd_cv_rtrend" role="img" aria-label="Run trend: rate and pressures against time"></canvas></div></div>') +
             '<div class="wd-rgrid"><div class="rbox" id="wd_rstates"></div><div><div class="rbox" id="wd_rverd"></div><div class="rbox" id="wd_rprov"></div></div></div>' +
             '<div class="wd-notes" id="wd_notesbox" style="margin:var(--wd-gap) 0"></div></div>';
-        var scen = _card('Scenario', '<div class="fg">' +
+        var scen = _card('Scenario', '<div class="wd-hint rp-skip" id="wd_scen_rp" style="display:none">A replay file is open. The fields below are your own scenario; the settings of the replay stand under Inputs.</div><div class="fg" data-own>' +
                 _fg('wd_preset', 'Preset', { options: PRESETS }) +
                 '<div class="fg-item rp-skip"><label>&nbsp;</label><button type="button" class="btn btn-secondary" data-act="preset">Apply preset</button></div>' +
                 _fg('wd_start', 'Start', { options: [['steady', 'Steady flow (nodal point)'], ['static', 'Static well']] }) +
@@ -1478,12 +1567,12 @@
                 _fg('wd_fallback', 'Liquid fallback (provisional)', { check: true }) +
                 _fg('wd_belfroid', 'Belfroid correction (provisional)', { check: true }) +
                 _fg('wd_backflow', 'Back-flow to the formation (provisional)', { check: true }) +
-                '</div><div class="wd-sub">Reservoir</div><div class="fg">' +
+                '</div><div class="wd-sub" data-own>Reservoir</div><div class="fg" data-own>' +
                 _fg('wd_resmode', 'Inflow in time', { options: [['ipr', 'Steady inflow (IPR, default)'], ['transient', 'Transient radial (superposition)']] }) +
                 _fg('wd_prior', 'Prior history', { options: [['auto', 'From the start'], ['steady', 'Steady'], ['none', 'None'], ['shutin', 'Shut in']] }) +
                 _fg('wd_prior_h', 'Prior time', { unit: 'h' }) +
                 '<div class="fg-item rp-skip"><label>&nbsp;</label><button type="button" class="btn btn-secondary" data-act="prism">Import from PRiSM</button></div></div>' +
-                '<div class="fg" id="wd_res_t">' + _fg('wd_k', 'Permeability k', { unit: 'md', ph: '—' }) + _fg('wd_h', 'Net thickness h', { unit: 'ft', ph: '—' }) + _fg('wd_phi', 'Porosity φ', { unit: 'fraction', ph: '—' }) +
+                '<div class="fg" id="wd_res_t" data-own>' + _fg('wd_k', 'Permeability k', { unit: 'md', ph: '—' }) + _fg('wd_h', 'Net thickness h', { unit: 'ft', ph: '—' }) + _fg('wd_phi', 'Porosity φ', { unit: 'fraction', ph: '—' }) +
                 _fg('wd_ct', 'Total compressibility c_t', { unit: '1/psi', ph: '—' }) + _fg('wd_mu', 'Viscosity μ', { unit: 'cp', ph: '—' }) + _fg('wd_B', 'Formation volume factor B', { unit: 'rb/STB', ph: '—' }) +
                 _fg('wd_rw', 'Wellbore radius r_w', { unit: 'ft', ph: '—' }) + _fg('wd_re', 'Drainage radius r_e', { unit: 'ft', ph: '—' }) + _fg('wd_S', 'Skin S', { ph: '—' }) +
                 '<div class="wd-hint" id="wd_res_miss" style="grid-column:1/-1"></div></div>' +
@@ -1509,11 +1598,11 @@
     // ── events on #wd_root ───────────────────────────────────────────────────
     function _onSettings() {
         _syncScenario();
-        var h = _hash(_optsOf(_settings()));
+        var h = _optsKey();
         if (h !== ST.optsHash) {
             if (_hasData() || ST.run) ST.settingsStale = true;
             else _build('settings');
-        }
+        } else ST.settingsStale = false;                 // set back to what the run has
         ST.endT = Math.max(ST.sim ? ST.sim.state.t : 0, _settings().duration_s);
         _renderAll(); _publish();
     }
@@ -1538,7 +1627,7 @@
             if (b.hasAttribute('data-tab')) { _setTab(b.getAttribute('data-tab')); return; }
             var ex = _byId('wd_export');
             switch (act) {
-                case 'preset': _preset(_val('wd_preset')); break;
+                case 'preset': _presetPick(_val('wd_preset')); break;
                 case 'static': _setCtl('wd_start', 'static'); _onSettings(); break;
                 case 'gowp': _nav('wellperf'); break;
                 case 'rebuild': _build('rebuild'); _renderAll(); _publish(); break;
@@ -1557,7 +1646,7 @@
                 case 'evadd': _evAdd(); break;
                 case 'cycgo': _cycleApply(false); break;
                 case 'cycoff': _cycleApply(true); break;
-                case 'evdel': var i = +b.getAttribute('data-i'); if (ST.events[i]) { ST.events.splice(i, 1); if (!_hasData()) _build('events'); else ST.note = 'The event is removed from the scenario; the running simulator keeps the events already scheduled (Reset to apply).'; _renderAll(); } break;
+                case 'evdel': var i = +b.getAttribute('data-i'); if (ST.events[i]) { ST.events.splice(i, 1); _evMark(); if (!_hasData()) _build('events'); else ST.note = 'The event is removed from the scenario; the running simulator keeps the events already scheduled (Reset to apply).'; _renderAll(); } break;
                 case 'casesave': _caseSave(); break;
                 case 'caseload': _caseLoad(b.getAttribute('data-id')); break;
                 case 'casedel': _caseRemove(b.getAttribute('data-id')); break;
@@ -1576,7 +1665,8 @@
                 t.value = ''; return;
             }
             if (/^wd_(k|h|phi|ct|mu|B|rw|re|S)$/.test(id)) _resWrite('user');
-            if (id in DEFS && id !== 'wd_preset') _onSettings();
+            if (id === 'wd_preset') { _presetPick(t.value); return; }
+            if (id in DEFS) _onSettings();
         });
         root.addEventListener('input', function (e) {
             var t = e.target; if (!t || t.id !== 'wd_scrub') return;
@@ -1639,12 +1729,12 @@
         var M = _read(), h = _modelHash(M);
         _syncScenario();
         if (ST.run) { _renderAll(); _publish(); return; }
-        var oh = _hash(_optsOf(_settings()));
+        var oh = _optsKey();
         if (!ST.sim || h !== ST.mHash || oh !== ST.optsHash) {
             if (ST.sim && _hasData() && h !== ST.mHash) ST.modelStale = true;
             else if (ST.sim && _hasData() && oh !== ST.optsHash) ST.settingsStale = true;
             else _build('calc');
-        }
+        } else { ST.modelStale = false; ST.settingsStale = false; }
         if (!ST.sim) ST.M = M;
         if (ST.sim && !ST.wb) _mountViews();
         _renderAll();
@@ -1696,8 +1786,8 @@
         bc: 'dc-b-green',
         desc: 'Play a Well Performance well in time: start-up, choke changes, shut-in and build-up, gas-well loading and unloading, foamer, intermittent production, gas-lift unloading and ESP start-up, with a recorder, replay files and cases.',
         hooks: { silent: true, after: function () { _eventsAfterRestore(); G.calcWellDyn(); },
-            collect: function () { return { events: _clone(ST.events) || [] }; },
-            restore: function (body, x) { ST.evRestored = x ? _cleanEvents(x.events) : null; } },
+            collect: function () { return { events: _clone(ST.events) || [], preset: { key: ST.presetKey || 'steady', edited: !!ST.evEdited } }; },
+            restore: function (body, x) { ST.evRestored = x ? _cleanEvents(x.events) : null; ST.evNamed = x && _isObj(x.preset) ? { key: String(x.preset.key), edited: !!x.preset.edited } : null; } },
         render: function (body) { return G.renderWellDyn(body); }
     };
     if (Array.isArray(G.__WD_STUBS)) G.__WD_STUBS = G.__WD_STUBS.filter(function (s) { return !/^(renderWellDyn|calcWellDyn|WTS_welldyn_page|welldyn)\b/.test(String(s)); });
