@@ -12172,7 +12172,7 @@ var CSS = [
 '.wtsl-toasts{position:absolute;z-index:30;left:10px;bottom:10px;display:flex;flex-direction:column;align-items:flex-start;gap:6px;pointer-events:none;max-width:calc(100% - 20px)}',
 '.wtsl-viz[data-mode="3d"]:not([data-bp=sm]) .wtsl-toasts{bottom:76px}',
 // an open menu lies above every message
-'.wtsl-viz[data-menu] .wtsl-toasts,.wtsl-viz[data-menu] .wtsl-notice{z-index:19}',
+'.wtsl-viz[data-menu] .wtsl-toasts{z-index:19}.wtsl-viz[data-menu] .wtsl-notice{z-index:19}',
 '.wtsl-toast{pointer-events:auto;max-width:380px;padding:7px 11px;border-radius:8px;background:var(--hmi-solid);border:1px solid var(--hmi-line);',
 ' font-size:12px;color:#e6edf3;box-shadow:0 8px 22px rgba(0,0,0,.45);animation:wtsl-in .18s ease-out;display:flex;gap:8px;align-items:center;flex-wrap:wrap}',
 '.wtsl-toast.bad{border-color:rgba(248,81,73,.6)}.wtsl-toast.ok{border-color:rgba(63,185,80,.5)}',
@@ -12279,8 +12279,9 @@ var CSS = [
 '.wtsl-viz[data-pic]:not([data-pic^=classic]):not([data-bp=sm]) .wtsl-legend{max-height:calc(100% - 144px - var(--tbx,0px));overflow:auto}.wtsl-viz[data-bp=sm][data-pic]:not([data-pic^=classic]) .wtsl-legend{max-height:calc(100% - 64px);overflow:auto}',
 '.wtsl-viz[data-pic]:not([data-pic^=classic]) .wtsl-alarm[data-sev=alarm]{background:#3a1113}.wtsl-viz[data-pic]:not([data-pic^=classic]) .wtsl-alarm[data-sev=warn]{background:#342708}.wtsl-viz[data-pic]:not([data-pic^=classic]) .wtsl-alarm[data-sev=hyd]{background:#0c213c}',
 '.wtsl-viz[data-pic]:not([data-pic^=classic]) .wtsl-alarm.banner.trip{background:#461012}.wtsl-viz[data-pic]:not([data-pic^=classic]) .wtsl-alarm.banner.manual{background:#3a2b06}.wtsl-viz[data-pic]:not([data-pic^=classic]) .wtsl-alarm.isrtn{opacity:1;filter:saturate(.45)}',
-/* the trends on a phone: one row at the foot, and the picture keeps its height above it (--trh: pushInsets) */
-'.wtsl-viz[data-bp=sm][data-pic]:not([data-pic^=classic]) .wtsl-trends{grid-template-columns:repeat(4,minmax(0,1fr))}.wtsl-viz[data-bp=sm][data-pic]:not([data-pic^=classic]) .wtsl-trends.has5{grid-template-columns:repeat(5,minmax(0,1fr))}.wtsl-viz[data-bp=sm][data-pic]:not([data-pic^=classic]):not(.is-max) .wtsl-stage{height:calc(clamp(320px,58vh,480px) + var(--trh,0px))}',
+/* the trends on a phone: two beside each other at the foot, low ones, the name on a line of its own above the value (nothing is cut, and the height stays the same);
+   the picture keeps its height above them (--trh: pushInsets) */
+'.wtsl-viz[data-pic]:not([data-pic^=classic]) .wtsl-tr .l b{line-height:1.3}.wtsl-viz[data-bp=sm][data-pic]:not([data-pic^=classic]) .wtsl-trends{grid-template-columns:repeat(2,minmax(0,1fr))}.wtsl-viz[data-bp=sm][data-pic]:not([data-pic^=classic]) .wtsl-tr .l span{display:block}.wtsl-viz[data-bp=sm][data-pic]:not([data-pic^=classic]) .wtsl-tr canvas{height:28px}.wtsl-viz[data-bp=sm][data-pic]:not([data-pic^=classic]):not(.is-max) .wtsl-stage{height:calc(clamp(320px,58vh,480px) + var(--trh,0px))}',
 /* …and they get the height of the window below the header (--wts-it and --wts-ib: the insets of the app on a phone or tablet). A phone keeps its heights */
 '@media (min-width:769px){.wtsl-viz[data-pic]:not([data-pic^=classic]):not(.is-max){height:clamp(560px,calc(100vh - 84px - var(--wts-it,0px) - var(--wts-ib,0px)),900px)}',
 ' .wtsl-viz[data-bp=sm][data-pic]:not([data-pic^=classic]):not(.is-max) .wtsl-stage{flex:1 1 0;height:auto;min-height:0}}',
