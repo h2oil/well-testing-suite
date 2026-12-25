@@ -338,7 +338,7 @@ const ACTIONS = {
       if (o.view) P.view(o.view);
     }, x);
     await s.advance(300);
-    if (x.trueView) await mustClick(s, '#pgBody [data-act="mode"][data-v="true"]', 'True view');
+    if (x.trueView) await s.page.evaluate(() => { const P = window.WTS_schem_page; P.commit(window.WTS_schem.op.setView(P.model(), { mode: 'true' }), 'True view'); });      // the switch stands in a menu on a narrow bar
     if (x.record) await mustClick(s, '[data-wsb-ext="shop"] [data-act="sh-open"]', 'the record');
     if (x.view === 'tally' || x.view === 'sheet' || x.record || x.trueView) await s.advance(500);
     await settle(s, 30000);

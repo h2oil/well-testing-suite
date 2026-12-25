@@ -12358,7 +12358,7 @@ callouts: [{ sel: '#hist_demo_btn', n: 1 }, { sel: '#hist_root [data-seg="Time r
     "releasenotes": "view-d 1280 800 f54025ca,view-p 780 1688 2afae7cf",
     "scale": "card-d 431 267 52db40a0,card-p 756 508 32793a29,view-d 1280 800 45f67592,view-p 780 1688 9e133296",
     "scenarios": "fs-1-cushion-d 980 481 a7a20e11,fs-1-rigup-d 982 525 f96404d3,fs-3-rigup-d 982 479 9b8d7a4e",
-    "schematic": "phone-p 780 1688 e58baf0f,rec-d 982 584 03c1d847,sheet-d 1272 800 35d3ea15,tally-d 675 548 e3a2b678,true-d 675 532 5b6de0bc,view-d 1280 800 a58c94c3",
+    "schematic": "rec-d 1014 566 b4bbe377,sheet-d 704 580 4c1955a3,tally-d 1014 433 d1ad4bc1,true-d 706 587 8b0cada4,view-d 1280 800 e31a5154",
     "sep": "view-d 1280 800 69685597,view-p 780 1688 b418d7a1",
     "sephand": "res-d 491 165 10c3539c,view-d 1280 800 7bc93501,view-p 780 1688 fc67fe49",
     "sepqc": "res-d 491 239 58385532,view-d 1280 800 c876eb6e,view-p 780 1688 38ebee13",
@@ -12378,8 +12378,8 @@ callouts: [{ sel: '#hist_demo_btn', n: 1 }, { sel: '#hist_root [data-seg="Time r
     "wts": "card-d 296 349 825eccbb,card-p 752 872 c80317ff,rigup-d 982 525 15ebecaf,tb-d 980 481 fb028775,view-d 1280 800 d5af232a,view-p 780 1688 5c0b7148"
   };
   var M = G.WTS_helpManifest = G.WTS_helpManifest || {};
-  M.count = 234;
-  M.bytes = 8548046;   // total size of the image files (the offline download label)
+  M.count = 233;
+  M.bytes = 8473624;   // total size of the image files (the offline download label)
   M.data = D;
   M.base = 'help/img/';
   // get(folder, shot, view) → {file, src, w, h, v} or null; view "desktop" | "phone"; base overrides M.base
@@ -14353,7 +14353,6 @@ var G = (typeof window !== 'undefined') ? window : globalThis;
 G.WTS_helpContent = G.WTS_helpContent || { guides: {}, factories: [] };
 G.WTS_helpContent.factories = G.WTS_helpContent.factories || [];
 G.WTS_helpContent.factories.push({ group: 't-schematic', routes: ['schematic'], build: function () {
-function rt(n, s) { return { sel: s, n: n, at: 'right' }; }
 function sw(id, target, alt, caption, args, more, co, mask) { var o = { id: id, view: 'desktop', target: target, alt: alt, caption: caption, setup: [{ action: 'schemWell', args: args }].concat(more || []) }; if (co) o.callouts = co; if (mask) o.mask = mask; return o; }
 function F(p, l) { return l.map(function (r) { var a = r.split('~'); return [a[1], p + a[0], '', a[2], a[3]].join('~'); }); }      // rows 'id~label~default~text'
 function flow(n) { return { kind: 'flow', name: n }; }      // done on the page by tests/_help63-keys.js
@@ -14450,7 +14449,7 @@ outputs: ['Build, Hold, turn~In the True view: straight legs read from the surve
 verdicts: ['⚠~No survey yet~The well is drawn vertical. Add the survey, or go on with Simple.'],
 method: ['The Simple view keeps every depth label right and shortens long pipe at the break marks.', 'The True view has one scale for vertical depth and displacement. Only diameters are enlarged.', 'Both views draw one record. You can edit in both.'],
 limits: ['The True view shows one vertical section, along the closure.', 'Neither view is a load or clearance drawing.'],
-example: { title: 'Example well D-4 along its path', noLoad: 1, setup: ['Load example well D-4 and press **True**.'], result: ['The bottom stands at {{11811.02|length|2}} along the hole and {{9164.25|length|2}} vertical. The closure is {{6281|length}} at 49.5°.', 'The well builds to 48° and holds it.'], check: flow('views') },
+example: { title: 'Example well D-4 along its path', noLoad: 1, setup: ['Load example well D-4 and press **True**.'], result: ['The bottom stands at {{11811.02|length|2}} along the hole and {{9164.25|length|2}} vertical. The closure is {{6281|length}} at 49.5°.', 'The well builds to 48°, holds it, then builds slowly to 55°.'], check: flow('views') },
 problems: ['The labels are too many~Set **Labels** to Tools, or zoom in.', 'The tools look too wide~That is the diameter factor. Choose a smaller one.', 'My choice is gone on another device~The settings go with the schematic, not with the device: open the project file.'] },
 
 { id: 'row', title: 'The panel Row', keywords: ['length', 'OD', 'ID', 'fit', 'drift', 'move to depth', 'serial number', 'grade', 'rating', 'seal bore', 'barrier', 'group', 'measured joints'],
@@ -14537,7 +14536,7 @@ method: ['The tables hold the same numbers as the drawing and the tally.', '[[we
 limits: ['The report of the page is not the drawing sheet: it has no title block and no revision.', 'Weights and volumes are screening values.'],
 example: { title: 'Send example well A-1 to Nodal Analysis', noLoad: 1, setup: ['**Send to ▾**, Nodal Analysis. Press **Send the strings**, then the same button again.'], result: ['5 pipe intervals are sent: the tubing to {{7600|length}}, the liner and three casings. Tools stay here.'], check: flow('report') },
 problems: ['PDF gives the drawing, not the tables~Open the tab **Report** first, or take Page report as PDF under ▾.'], related: ['wellperf', 'wellkill'] }],
-shots: [sw('view', 'viewport', 'Example well A-1: tabs, typed line, list of equipment, drawing with labels, checks', 'The tab Drawing with example well A-1', { sample: 'a1' }, null, [{ sel: '#wsb_cmd', n: 1 }, rt(2, '[data-wsb-ext="lib"] .wsb-l-at'), rt(3, '#wsb_side [role="tab"]')]),
+shots: [sw('view', 'viewport', 'Example well A-1: tabs, typed line (1), Add for equipment (2), drawing with labels, side panel (3)', 'The tab Drawing with example well A-1', { sample: 'a1' }, null, [{ sel: '#wsb_cmd', n: 1 }, { sel: '#wsb_railb', n: 2 }, { sel: '#wsb_side [data-wts-tab="checks"]', n: 3 }]),
 sw('true', '#wsb_draw', 'True view of example well D-4: the curved well with vertical depth, displacement, build and hold, and tool labels', 'True view: example well D-4 along its survey', { sample: 'd4', trueView: true }),
 sw('tally', '[data-wsb-ext="tally"]', 'Tally of example well A-1 with codes, lengths, tops, bottoms, joints and sizes', 'The tally of example well A-1', { sample: 'a1', view: 'tally' }),
 sw('sheet', '.wsh-p', 'Drawing sheet with frame, schematic, revision block and title block', 'The first drawing sheet', { sample: 'a1', type: 'paper a4 landscape', view: 'sheet' }),

@@ -6,7 +6,6 @@ var G = (typeof window !== 'undefined') ? window : globalThis;
 G.WTS_helpContent = G.WTS_helpContent || { guides: {}, factories: [] };
 G.WTS_helpContent.factories = G.WTS_helpContent.factories || [];
 G.WTS_helpContent.factories.push({ group: 't-schematic', routes: ['schematic'], build: function () {
-function rt(n, s) { return { sel: s, n: n, at: 'right' }; }
 function sw(id, target, alt, caption, args, more, co, mask) { var o = { id: id, view: 'desktop', target: target, alt: alt, caption: caption, setup: [{ action: 'schemWell', args: args }].concat(more || []) }; if (co) o.callouts = co; if (mask) o.mask = mask; return o; }
 function F(p, l) { return l.map(function (r) { var a = r.split('~'); return [a[1], p + a[0], '', a[2], a[3]].join('~'); }); }      // rows 'id~label~default~text'
 function flow(n) { return { kind: 'flow', name: n }; }      // done on the page by tests/_help63-keys.js
@@ -103,7 +102,7 @@ outputs: ['Build, Hold, turn~In the True view: straight legs read from the surve
 verdicts: ['⚠~No survey yet~The well is drawn vertical. Add the survey, or go on with Simple.'],
 method: ['The Simple view keeps every depth label right and shortens long pipe at the break marks.', 'The True view has one scale for vertical depth and displacement. Only diameters are enlarged.', 'Both views draw one record. You can edit in both.'],
 limits: ['The True view shows one vertical section, along the closure.', 'Neither view is a load or clearance drawing.'],
-example: { title: 'Example well D-4 along its path', noLoad: 1, setup: ['Load example well D-4 and press **True**.'], result: ['The bottom stands at {{11811.02|length|2}} along the hole and {{9164.25|length|2}} vertical. The closure is {{6281|length}} at 49.5°.', 'The well builds to 48° and holds it.'], check: flow('views') },
+example: { title: 'Example well D-4 along its path', noLoad: 1, setup: ['Load example well D-4 and press **True**.'], result: ['The bottom stands at {{11811.02|length|2}} along the hole and {{9164.25|length|2}} vertical. The closure is {{6281|length}} at 49.5°.', 'The well builds to 48°, holds it, then builds slowly to 55°.'], check: flow('views') },
 problems: ['The labels are too many~Set **Labels** to Tools, or zoom in.', 'The tools look too wide~That is the diameter factor. Choose a smaller one.', 'My choice is gone on another device~The settings go with the schematic, not with the device: open the project file.'] },
 
 { id: 'row', title: 'The panel Row', keywords: ['length', 'OD', 'ID', 'fit', 'drift', 'move to depth', 'serial number', 'grade', 'rating', 'seal bore', 'barrier', 'group', 'measured joints'],
@@ -190,7 +189,7 @@ method: ['The tables hold the same numbers as the drawing and the tally.', '[[we
 limits: ['The report of the page is not the drawing sheet: it has no title block and no revision.', 'Weights and volumes are screening values.'],
 example: { title: 'Send example well A-1 to Nodal Analysis', noLoad: 1, setup: ['**Send to ▾**, Nodal Analysis. Press **Send the strings**, then the same button again.'], result: ['5 pipe intervals are sent: the tubing to {{7600|length}}, the liner and three casings. Tools stay here.'], check: flow('report') },
 problems: ['PDF gives the drawing, not the tables~Open the tab **Report** first, or take Page report as PDF under ▾.'], related: ['wellperf', 'wellkill'] }],
-shots: [sw('view', 'viewport', 'Example well A-1: tabs, typed line, list of equipment, drawing with labels, checks', 'The tab Drawing with example well A-1', { sample: 'a1' }, null, [{ sel: '#wsb_cmd', n: 1 }, rt(2, '[data-wsb-ext="lib"] .wsb-l-at'), rt(3, '#wsb_side [role="tab"]')]),
+shots: [sw('view', 'viewport', 'Example well A-1: tabs, typed line (1), Add for equipment (2), drawing with labels, side panel (3)', 'The tab Drawing with example well A-1', { sample: 'a1' }, null, [{ sel: '#wsb_cmd', n: 1 }, { sel: '#wsb_railb', n: 2 }, { sel: '#wsb_side [data-wts-tab="checks"]', n: 3 }]),
 sw('true', '#wsb_draw', 'True view of example well D-4: the curved well with vertical depth, displacement, build and hold, and tool labels', 'True view: example well D-4 along its survey', { sample: 'd4', trueView: true }),
 sw('tally', '[data-wsb-ext="tally"]', 'Tally of example well A-1 with codes, lengths, tops, bottoms, joints and sizes', 'The tally of example well A-1', { sample: 'a1', view: 'tally' }),
 sw('sheet', '.wsh-p', 'Drawing sheet with frame, schematic, revision block and title block', 'The first drawing sheet', { sample: 'a1', type: 'paper a4 landscape', view: 'sheet' }),
