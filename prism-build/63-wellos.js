@@ -189,7 +189,7 @@ function injectCss() {
         '.wos-stage{position:relative;background:var(--wos-panel);border:1px solid var(--wos-line);border-radius:8px;overflow:hidden}',
         '.wos-3d{width:100%;height:420px;position:relative}',
         '@media (max-width:700px){.wos-3d{height:300px}}',
-        '.wos-stage canvas.wos-cv{width:100%;display:block}',
+        '.wos-stage canvas.wos-cv{width:100%;display:block}.wos-stage canvas.wos-cv.wos-off{display:none}',
         // 2D schematic on a phone (4.8): drawn 900 px wide in its own horizontal scroller, as on the simulator page
         '@media (max-width:600px){.wos-grid{grid-template-columns:minmax(0,1fr)}#wos_stage{overflow-x:auto;-webkit-overflow-scrolling:touch}#wos_stage canvas#wts_cv{width:900px;max-width:none}}',
         '.wos-note{position:absolute;left:10px;top:8px;font-size:11px;color:var(--text2);background:rgba(11,17,26,.8);padding:3px 8px;border-radius:6px;z-index:2}',
@@ -267,7 +267,9 @@ function createController(root) {
     var u = readUi(), C = { root: root }, disposed = false;
     var model = M.makeFormModel({ seed: 5 }), formHist = {}, formAlarms = M.createAlarmManager(), formPrev = {};
     var station = null, boundStation = null, modbusState = null, baseSnap = null, liveNow = null, liveAl = [];
-    var h3 = null, h3tok = 0, h3failed = false, raf = 0, last = 0, tUi = 0, tSlow = 0, tSample = 0, dirty = true;
+    // the two pictures: h = handle, busy = the mount that runs (0 = none), failed since (ms, 0 = not), lost = last loss of the graphics
+    var P3 = { kind: '3d', h: null, busy: 0, failed: 0, lost: 0 }, P2 = { kind: '2d', h: null, busy: 0, failed: 0, lost: 0 }, mounts = 0, pics = { '3d': 'classic3d', '2d': 'classic2d' }, forced = {};
+    var block = null, blockOld = true, lastPoll = 0, mqR = null, raf = 0, last = 0, tUi = 0, tSlow = 0, tSample = 0, dirty = true;
     var logger = LOG, alSig = '', evSig = '', initing = true;
     M.VARS.forEach(function (V) { formHist[V.key] = M.makeHistory(); });
     function q(sel) { return root.querySelector(sel); }
@@ -290,7 +292,8 @@ function createController(root) {
         try { return X && typeof X.plain === 'function' && typeof X.drawPlain === 'function' && !SX() && X.plain(u.source, station) ? X : null; } catch (e) { return null; }
     }
     // the 2D stage is in view: the 2D view, or the 3D view where WebGL failed (it shows the 2D stage then)
-    function on2d() { return vw() === '2d' || (vw() === '3d' && h3failed); }
+    function on2d() { return vw() === '2d' || (vw() === '3d' && !!P3.failed); }
+    function new2d() { return on2d() && !P2.failed && pics['2d'] !== 'classic2d' && !pon(); }     // a new 2D picture is on show
     function pon() { return on2d() && !!PX() && readP2d() !== 'generic'; }
     var pMounted = false;
     function plainFirst() { if (!u.plainSeen && PX()) { u.plainSeen = true; if (u.view !== 'spread') u.view = '2d'; writeUi(u); renderHead(); } }
@@ -315,10 +318,10 @@ function createController(root) {
         if (pc) pc.style.display = on ? '' : 'none';
         // in 3D (WebGL working) the hidden #wts_cv still shows as a strip under the view (CSS display:block wins over [hidden]) with the
         // generic separator diagram; with the plain spread (Spread preference) it stays out of sight
-        var d3on = vw() === '3d' && !h3failed && readP2d() !== 'generic';
+        var d3on = vw() === '3d' && !P3.failed && readP2d() !== 'generic';
         if (cv && vw() !== 'spread') cv.style.display = on || d3on ? 'none' : '';
         if (lv && lv.parentNode) lv.parentNode.style.display = on ? 'none' : '';
-        var nt = vw() === '3d' && !h3failed ? 'Representative spread with your linked readings — 2D → Spread shows your set-up.' : '';
+        var nt = vw() === '3d' && !P3.failed ? 'Representative spread with your linked readings — 2D → Spread shows your set-up.' : '';
         if (pn) { pn.textContent = nt; pn.style.display = nt ? '' : 'none'; }
         return on;
     }
@@ -378,6 +381,23 @@ function createController(root) {
         return st;
     }
     C.displayState = displayState;
+    // Modbus data for a new picture (caps.live): the linked readings as they are, good, stale, bad or waiting, and the alarms of the station.
+    // A missing key = not linked. No number of the form model goes with it. Built after a poll and once a second (stale marks), not per frame
+    function liveBlock() {
+        if (u.source !== 'modbus') return null;
+        if (block && !blockOld) return block;
+        var s = station, vars = {}, al = [];
+        if (s) {
+            M.VARS.forEach(function (V) { var x = s.getVar(V.key); if (x) vars[V.key] = { v: x.value, q: x.q, tag: x.tag, ts: x.ts }; });
+            al = s.alarms.list().map(function (a) {
+                var t = s.tag(a.tagId || String(a.id).replace(/:flat$/, ''));
+                return { key: (t && t.link) || '', level: a.level, tag: a.tag, msg: a.msg, active: a.active, acked: a.state === 'ACK' };
+            });
+        }
+        block = { at: lastPoll, vars: vars, alarms: al }; blockOld = false;
+        return block;
+    }
+    C.liveBlock = liveBlock;
     function bindStation() {
         var s = u.source === 'modbus' ? M.station() : null;
         if (s === boundStation) return;
@@ -392,12 +412,12 @@ function createController(root) {
         modbusState = M.applyVarsToState(baseSnap || model.state(), lv);
         var XV = viewerExt(); if (XV && XV.isOpen()) XV.update(station);
         if (logger.on) logRow();
-        dirty = true;
+        dirty = blockOld = true; lastPoll = Date.now();
     }
-    function onStatus() { dirty = true; }
+    function onStatus() { dirty = blockOld = true; }
     function setSource(src) {
         if (src === u.source && (src === 'form' || station)) return;
-        u.source = src; writeUi(u);
+        u.source = src; writeUi(u); block = null; lastPoll = 0;
         clear2d();                          // never the picture of the other source (in 3D the canvas stays in sight under the view)
         if (src === 'modbus') {
             baseSnap = JSON.parse(JSON.stringify(model.state() || {}));
@@ -711,6 +731,7 @@ function createController(root) {
     function draw2d(st) {
         var Lv = G.WTS_live, cv = q('#wts_cv');
         if (pon()) { var XP = PX(); if (XP) XP.drawPlain(q('#wos_psp'), station); return; }
+        if (new2d()) return;                 // the new picture is fed by frame()
         if (u.source === 'modbus') { if (on2d()) drawLive2d((st && st.live) || {}); return; }
         if (cv && on2d() && Lv && typeof Lv.liveNodes === 'function' && typeof Lv.liveSegs === 'function' && typeof G.wtsDrawDiag === 'function' && st) {
             try { G.wtsDrawDiag(Lv.liveNodes(st), Lv.liveSegs(st)); } catch (e) {}
@@ -854,36 +875,74 @@ function createController(root) {
     // ── 3D ──
     function show3dNote(t) { var n = q('#wos_note'); if (n) { n.textContent = t || ''; n.style.display = t ? '' : 'none'; } }
     function applyView() {
-        plainFirst();
-        var d3 = q('#wos_3d'), cv = q('#wts_cv'), want3d = vw() === '3d' && !h3failed, spv = vw() === 'spread';
+        plainFirst(); choosePics(); forgive();
+        var d3 = q('#wos_3d'), cv = q('#wts_cv'), sh = q('#wos_sheet'), want3d = vw() === '3d' && !P3.failed, want2 = P2.on = new2d(), spv = vw() === 'spread';
         if (d3) d3.style.display = want3d ? '' : 'none';
+        // the box of a new 2D picture (today's is painted on #wts_cv): made when it is needed for the first time
+        if (want2 && !sh && d3) { sh = document.createElement('div'); sh.className = 'wos-3d'; sh.id = 'wos_sheet'; d3.parentNode.insertBefore(sh, d3.nextSibling); }
+        if (sh) sh.style.display = want2 ? '' : 'none';
+        if (cv) cv.classList.toggle('wos-off', want2 || (want3d && pics['3d'] !== 'classic3d'));
         if (cv) { cv.hidden = want3d || spv; if (spMounted || spv) cv.style.display = spv ? 'none' : ''; }
         if (spMounted || spv) { var lvs = q('#wos_lv'); if (lvs && lvs.parentNode) lvs.parentNode.style.display = spv ? 'none' : ''; spreadSync(); }
-        if (want3d) mount3d(); else { if (h3) { try { h3.setPaused(true); } catch (e) {} } }
+        if (want3d) mountPic(P3); else hush(P3, true);
+        if (want2) mountPic(P2); else hush(P2, true);
         if (want3d && u.source === 'modbus') clear2d();     // the live 2D picture would freeze under the 3D view
-        if (vw() === '3d' && h3failed) show3dNote('3D view unavailable on this device — showing the 2D schematic');
+        if (vw() === '3d' && P3.failed) show3dNote('3D view unavailable on this device — showing the 2D schematic');
         else if (!want3d) show3dNote('');
-        if (h3 && want3d) { try { h3.setPaused(false); } catch (e) {} }
+        if (want3d) hush(P3, false); if (want2) hush(P2, false);
         if (pMounted || PX()) plainSync();
     }
-    function mount3d() {
-        if (h3 || h3tok || h3failed) return;
-        var W = G.WTS_3d, el = q('#wos_3d');
-        var ok = false; try { ok = !!(W && typeof W.mount === 'function' && W.isSupported()); } catch (e) { ok = false; }
-        if (!ok || !el) { h3failed = true; applyView(); return; }
-        var tok = ++h3tok, L = G.WTS_live || {};
-        show3dNote('Loading 3D view…');
-        var o = { quality: 'auto', labels: 'all', overlay: 'phase', orbit: false, intro: false,
-            onError: function (err, fatal) { if (fatal && !disposed) { try { if (h3) h3.dispose(); } catch (e) {} h3 = null; h3failed = true; applyView(); } } };
+    // The pictures follow the choice made on the simulator page (WTS_live.picture); read when the view is set up, not per frame
+    function choosePics() {
+        var L = G.WTS_live;
+        ['3d', '2d'].forEach(function (k) { var id = ''; try { id = G.WTS_simView && L && typeof L.picture === 'function' ? L.picture(k) : ''; } catch (e) {} pics[k] = forced[k] || id || 'classic' + k; });
+    }
+    // a failed mount is forgotten when the view is chosen again, or the next time the view is set up after 60 s
+    function forgive(now) { [P3, P2].forEach(function (P) { if (P.failed && (now || Date.now() - P.failed > 60000)) P.failed = 0; }); }
+    function hush(P, yes) { if (P.h) { try { P.h.setPaused(yes); } catch (e) {} } }
+    function endPic(P) { var h = P.h; P.h = null; if (h) { try { h.dispose(); } catch (e) {} } }
+    function calm() { return !!(mqR && mqR.matches); }
+    function onCalm() { [P3, P2].forEach(function (P) { if (P.h) { try { P.h.setReducedMotion(calm()); } catch (e) {} } }); }
+    function mountPic(P) {
+        if (P.h || P.busy || P.failed || disposed) return;
+        var d3 = P.kind === '3d', id = pics[P.kind], V = G.WTS_simView, W = G.WTS_3d, el = q(d3 ? '#wos_3d' : '#wos_sheet'), ok = true;
+        function fail() { P.failed = Date.now(); applyView(); dirty = true; if (!d3) draw2d(displayState()); }
+        if (d3) try { ok = V ? !!(W && typeof W.mount === 'function') && V.isSupported(id) : !!(W && typeof W.mount === 'function' && W.isSupported()); } catch (e) { ok = false; }
+        if (!ok || !el) { P.failed = Date.now(); applyView(); return; }
+        var tok = P.busy = ++mounts, L = G.WTS_live || {};
+        if (d3) show3dNote('Loading 3D view…');
+        // no onPick and no onAction: a picture marks the item itself, and nothing in it looks operable
+        var o = { host: 'wellos', quality: 'auto', labels: 'all', overlay: 'phase', orbit: false, intro: false, reducedMotion: calm(),
+            getState: function () { return u.source === 'form' ? model.state() : null; }, getLive: liveBlock,
+            onError: function (err, fatal) {
+                if (!fatal || disposed || (P.busy !== tok && P.tok !== tok)) return;
+                endPic(P); P.busy = 0;
+                // graphics lost: once more by itself, the second time within 60 s the 2D picture. In a hidden page the way back does it (onVis)
+                var again = d3 && Date.now() - P.lost > 60000; P.lost = Date.now();
+                if (again && document.hidden) return;
+                if (!again) P.failed = Date.now();
+                applyView(); dirty = true;
+            } };
         if (typeof L.fmtU === 'function') o.fmt = L.fmtU;
         if (typeof L.fmtParts === 'function') o.fmtParts = L.fmtParts;
-        if (typeof L.unitsConv === 'function') o.units = { system: (G.WTS_units && G.WTS_units.getSystem && G.WTS_units.getSystem()) || 'imperial', conv: L.unitsConv };
-        var p; try { p = W.mount(el, o); } catch (e) { p = Promise.reject(e); }
+        if (typeof L.unitsConv === 'function') o.units = { get system() { return (G.WTS_units && G.WTS_units.getSystem && G.WTS_units.getSystem()) || 'imperial'; }, conv: L.unitsConv };     // asked at each use: dials follow a change
+        var p; try { p = V ? V.mount(id, el, o) : W.mount(el, o); } catch (e) { p = Promise.reject(e); }
         Promise.resolve(p).then(function (h) {
-            if (disposed || tok !== h3tok) { try { h.dispose(); } catch (e) {} return; }
-            h3 = h; h3tok = 0; show3dNote('');
-            try { h3.setPaused(vw() !== '3d'); } catch (e) {}
-        }, function () { if (disposed || tok !== h3tok) return; h3tok = 0; h3failed = true; applyView(); });
+            if (disposed || tok !== P.busy) { try { h.dispose(); } catch (e) {} return; }
+            P.h = h; P.tok = tok; P.busy = 0; if (d3) show3dNote('');
+            hush(P, !(d3 ? vw() === '3d' : new2d()));
+        }, function (e) {
+            if (disposed || tok !== P.busy) return;
+            P.busy = 0;
+            if (e && e.code === 'contract' && id !== 'classic' + P.kind) { forced[P.kind] = 'classic' + P.kind; applyView(); dirty = true; if (!d3) draw2d(displayState()); return; }     // an incomplete picture: today's one
+            fail();
+        });
+    }
+    // one frame: Form data = the state of the model; Modbus data = the live block alone. Today's 3D view has no live block and gets the state with .live
+    function feed(P, st, dt) {
+        if (!P.h) return;
+        if (P.h.disposed) { P.h = null; return; }
+        try { if (u.source === 'modbus' && P.h.caps && P.h.caps.live) P.h.frame(null, dt, liveBlock()); else P.h.frame(st, dt, null); } catch (e) {}
     }
 
     // 5.6.6: the orifice card — mounted in Modbus data while wanted, removed otherwise (Form data markup unchanged)
@@ -919,11 +978,11 @@ function createController(root) {
         bindStation();
         if (u.source === 'form') { model.step(dt * u.speed); dirty = true; }
         var st = displayState();
-        if (h3 && vw() === '3d') { try { h3.frame(st, dt); } catch (e) {} }
+        if (vw() === '3d' && !P3.failed) feed(P3, st, dt); else if (P2.on) feed(P2, st, dt);
         var wall = Date.now();
         if (u.source === 'form' && wall - tSample >= 1000) { tSample = wall; formSample(wall); }
-        if (ts - tUi >= 250 && dirty) { tUi = ts; dirty = u.source === 'form'; updateUi(false); if (vw() === '2d' || (h3failed && vw() !== 'spread')) draw2d(st); }
-        if (ts - tSlow >= 1000) { tSlow = ts; drawTrends(); renderTotals(); if (logger.on) renderLog(); if (u.source === 'modbus') dirty = true; var XV = viewerExt(); if (XV && XV.isOpen()) XV.tick(station); }   // Modbus data: once a second in every view, so values turn stale when polls stop
+        if (ts - tUi >= 250 && dirty) { tUi = ts; dirty = u.source === 'form'; updateUi(false); if (on2d()) draw2d(st); }
+        if (ts - tSlow >= 1000) { tSlow = ts; drawTrends(); renderTotals(); if (logger.on) renderLog(); if (u.source === 'modbus') dirty = blockOld = true; var XV = viewerExt(); if (XV && XV.isOpen()) XV.tick(station); }   // Modbus data: once a second in every view, so values turn stale when polls stop
     }
     function reqFrame(fn) { return typeof G.requestAnimationFrame === 'function' ? G.requestAnimationFrame(fn) : G.setTimeout(function () { fn(nowMs()); }, 50); }
     function cancelFrame() { if (!raf) return; if (typeof G.cancelAnimationFrame === 'function') G.cancelAnimationFrame(raf); else G.clearTimeout(raf); raf = 0; }
@@ -961,7 +1020,7 @@ function createController(root) {
         var act = b.getAttribute('data-act');
         switch (act) {
             case 'src': setSource(b.getAttribute('data-src')); break;
-            case 'view': { var nv = b.getAttribute('data-view'); u.view = nv === '2d' ? '2d' : nv === 'spread' && SX() ? 'spread' : '3d'; writeUi(u); renderHead(); applyView(); dirty = true; updateUi(); draw2d(displayState()); drawTrends(); break; }
+            case 'view': { var nv = b.getAttribute('data-view'); u.view = nv === '2d' ? '2d' : nv === 'spread' && SX() ? 'spread' : '3d'; writeUi(u); forgive(true); renderHead(); applyView(); dirty = true; updateUi(); draw2d(displayState()); drawTrends(); break; }
             case 'p2d': { writeP2d(b.getAttribute('data-mode') === 'generic' ? 'generic' : 'spread'); u.view = '2d'; writeUi(u); renderHead(); applyView(); dirty = true; updateUi(); draw2d(displayState()); break; }
             case 'tpl': G.WTS_modbusPageOpen = 'template'; gotoPage('modbus'); break;
             case 'speed': u.speed = +b.getAttribute('data-speed') || 1; writeUi(u); renderHead(); break;
@@ -1023,9 +1082,9 @@ function createController(root) {
         }
     }
     function onPage(e) { if (!root.isConnected || (e && e.detail && e.detail.page && e.detail.page !== 'wellos')) C.dispose(); }
-    function onVis() { if (typeof document !== 'undefined' && !document.hidden) start(); }
-    function onUnits() { if (h3) { try { h3.refreshUnits(); } catch (e) {} } dirty = true; updateUi(true); drawTrends(); renderTotals(); }
-    function onCfg() { if (!disposed) { bindStation(); var had = spMounted; spreadSync(); renderBanner(); renderHead(); if (had || spMounted || pMounted || PX()) applyView(); dirty = true; var XV = viewerExt(); if (XV && XV.isOpen()) XV.refresh(station); } }
+    function onVis() { if (typeof document !== 'undefined' && !document.hidden) { if (vw() === '3d' && !P3.h && !P3.busy && !P3.failed) applyView(); start(); } }
+    function onUnits() { [P3, P2].forEach(function (P) { if (P.h) { try { P.h.refreshUnits(); } catch (e) {} } }); dirty = true; updateUi(true); drawTrends(); renderTotals(); }
+    function onCfg() { if (!disposed) { blockOld = true; bindStation(); var had = spMounted; spreadSync(); renderBanner(); renderHead(); if (had || spMounted || pMounted || PX()) applyView(); dirty = true; var XV = viewerExt(); if (XV && XV.isOpen()) XV.refresh(station); } }
     root.addEventListener('click', onClick);
     root.addEventListener('change', onChange);
     document.addEventListener('h2oil:pagechange', onPage);
@@ -1033,6 +1092,7 @@ function createController(root) {
     document.addEventListener('wts:unit-system-changed', onUnits);
     document.addEventListener('wts:modbus-config-changed', onCfg);
     document.addEventListener('wts:live-spread-changed', onCfg);
+    try { mqR = G.matchMedia ? G.matchMedia('(prefers-reduced-motion: reduce)') : null; if (mqR && mqR.addEventListener) mqR.addEventListener('change', onCalm); } catch (e) { mqR = null; }
     C.dispose = function () {
         if (disposed) return; disposed = true;
         var XV = viewerExt(); if (XV && XV.isOpen()) XV.close(true);
@@ -1047,15 +1107,15 @@ function createController(root) {
         if (boundStation) { boundStation.off('poll', onPoll); boundStation.off('status', onStatus); }
         boundStation = null; station = null;
         M.release(OWNER);
-        h3tok++;
-        if (h3) { try { h3.dispose(); } catch (e) {} h3 = null; }
+        P3.busy = P2.busy = 0; endPic(P3); endPic(P2);
+        try { if (mqR && mqR.removeEventListener) mqR.removeEventListener('change', onCalm); } catch (e) {}
         try { model.dispose(); } catch (e) {}
         if (ctl === C) ctl = null;
     };
     C.ui = function () { return u; };
     C.view = vw; C.station = function () { return station; }; C.renderHead = function () { renderHead(); };
     C.isRunning = function () { return !!raf; };
-    C.handle3d = function () { return h3; };
+    C.handle3d = function () { return P3.h; }; C.handle2d = function () { return P2.h; };
 
     // init
     renderHead(); renderBanner(); renderLog(); renderHist();
