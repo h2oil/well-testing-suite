@@ -11,6 +11,10 @@
 //   HS7  PRV and Fluid Properties: inputs and results of the other tabs stay; the report holds every tab that was calculated, with its name
 //   HS8  PRV print report of a tab prints that tab's own result; the record of a tab survives a quick switch and a reload
 //   HS9  Dual Choke: "Critical?" is neutral, the API gravity field changes no result, says so and marks nothing
+//   HS10 Quick Report on every Calculate page: after an edit the last calculation stays with its inputs, a table of limits is no key result
+//   HS11 an edit right after Calculate: the calculation is in the report       HS12 Generator Sizing: a motor more or less marks the result
+//   HS13 the 1,5 button keeps the results of all tabs     HS14 Choke Flow Rates follows the Std selector     HS15 print reports: 6 digits
+//   HS16 Flare: the headings name the view that is drawn; drag and zoom in Plan view draw the Plan view
 'use strict';
 
 const WP = 'V62FH';
@@ -221,6 +225,105 @@ module.exports = [
       const res = app.el('c_res').textContent; assert.ok(/no result on this page depends on it/.test(app.el('c_API').parentNode.textContent));
       app.input('c_API', '20'); assert.ok(!app.find('#c_res .wts-stale')); calcAll(app); assert.strictEqual(app.el('c_res').textContent, res);
       app.select('c_ft', 'multi'); calcAll(app); const r2 = app.el('c_res').textContent; app.input('c_API', '45'); calcAll(app); assert.strictEqual(app.el('c_res').textContent, r2, 'multiphase neither');
+    },
+  },
+  {
+    name: 'HS10 Quick Report, every page with a Calculate button: after an edit the last calculation is still there with its own inputs, and the summary has its value and the words; one calculator edited, the other current: no words on the current value',
+    wp: WP,
+    run(app, assert) {
+      const w = app.win; app.flush(5); const bad = [];
+      const key = (r) => { let h = null; w.__reportOverride = (t, x) => { h = x; }; w.WTS_exportJobReport({ template: 'all' }); w.__reportOverride = undefined; return h; };
+      const rows = () => { const m = w.WTS_reportModel.job({ template: 'all' }); return JSON.stringify(m); };
+      const L = [['vdrop', 'vd_i'], ['seprate', null], ['sephand', null], ['sep', null], ['heater', null], ['pumpsz', null], ['prv', null], ['gensz', 'gs_nm'], ['pipesz', 'pp_ql'], ['aga3', 'a_dP'], ['tank', null], ['casing', 'ct_cl'], ['turbmeter', null]];
+      for (const [r, id] of L) {
+        go(app, r); calcAll(app); app.flush(1000);
+        const snap = () => JSON.parse(app.storage.getItem('wts_report_snapshots') || '{}')[r], a = snap(); if (!a) { bad.push(r + ': nothing captured'); continue; }
+        const sum = () => { const h = key(r), t = String(a.title).replace(/&/g, '&amp;'), k = h.indexOf('>' + t + '<'); return h.slice(k, k + 600).replace(/<[^>]*>/g, '|').replace(/\|+/g, '|').split('|').slice(1, 4).join(' ~ '); };
+        const s0 = sum(); let n = 0;
+        const el = id ? app.el(id) : app.findAll('#pgBody .fg-item input[type="number"]').filter((e) => !e.readOnly && !e.disabled && String(e.value) !== '')[0];
+        app.input(el.id, String(+el.value * 1.1 + 1), { allowErrors: true }); app.flush(1500);
+        const old = app.findAll('#pgBody .wts-stale').length, b = snap(), s1 = sum();
+        const vals = (x) => x.results.filter((q) => !q.stale).map((q) => q.items.length).join(); if (!old) { bad.push(r + ': nothing marked by ' + el.id); continue; }
+        const all = !b.results.some((q) => q.stale && !q.kept);
+        if (all && (vals(a) !== vals(b) || JSON.stringify(a.inputs) !== JSON.stringify(b.inputs))) bad.push(r + ': the calculation or its inputs changed');
+        if (all && s1 !== s0.replace(/$/, '') && s1.indexOf(s0) === -1 && s1.replace(' (inputs changed since)', '') !== s0) bad.push(r + ': summary ' + s0 + ' → ' + s1);
+        if (all && !/inputs changed since/.test(s1)) bad.push(r + ': no words: ' + s1);
+        n++;
+      }
+      assert.deepStrictEqual(bad, []);
+      go(app, 'vdrop'); calcAll(app); app.flush(1000); app.input('vd_i', '77'); app.flush(1500); assert.ok(/Voltage Drop: [\d.]+ V[^<]*\(inputs changed since\)/.test(rows()), 'the voltage drop itself'); assert.ok(!/Motor \/ Power: 5%/.test(key()), 'no limit table as the key result');
+      // gas edited, oil current
+      go(app, 'chokeflow'); calcAll(app); app.flush(1000); app.input('cf_whp', '900'); app.flush(1500);
+      const m = JSON.parse(app.storage.getItem('wts_report_snapshots')).chokeflow; const gas = app.findAll('#cf_gres .wts-stale').length, oil = app.findAll('#cf_ores .wts-stale').length;
+      if (gas && !oil) { assert.ok(!m.results.some((x) => x.stale && x.none)); assert.ok(/Gilbert Equation/.test(key())); assert.ok(!/Gilbert Equation: [^<]*\(inputs changed since\)/.test(key()), 'the oil result is current'); }
+      else assert.ok(gas && oil, 'both share the input');
+    },
+  },
+  {
+    name: 'HS11 an input edited right after Calculate: the calculation is captured before the mark, with its own inputs; a result that was never captured puts the page in the report with the words',
+    wp: WP,
+    run(app, assert) {
+      const w = app.win; app.flush(5); go(app, 'choke'); calcAll(app); app.flush(1000); go(app, 'aga3'); calcAll(app); app.flush(1);          // no time but the next turn of the event loop
+      app.input('a_dP', '55'); app.flush(1500);
+      const s = JSON.parse(app.storage.getItem('wts_report_snapshots')); assert.ok(s.choke && s.aga3, 'both pages'); assert.ok(s.aga3.results.some((x) => x.kept)); const t = text(s.aga3); assert.ok(/170,9\d\d/.test(t), 'the rate at 50 inH2O'); assert.ok(/"value":"50"/.test(t) && !/"value":"55"/.test(t), 'with 50');
+      const b = app.reload(); b.flush(5); b.storage.removeItem('wts_report_snapshots'); b.document.dispatchEvent(new b.win.CustomEvent('wts:project-loaded')); b.hook.nav('home'); b.flush(20); go(b, 'casing'); b.win.calcCasing(); b.input('ct_cl', '7000'); b.flush(1500);
+      const c = JSON.parse(b.storage.getItem('wts_report_snapshots') || '{}').casing; assert.ok(c, 'the page is there'); assert.ok(/Not in this export/.test(text(c)), 'with the words'); let h = null; b.win.__reportOverride = (x, y) => { h = y; }; b.win.WTS_exportJobReport({ template: 'all' }); assert.ok(/Out of date: inputs changed, press Calculate/.test(h));
+      b.win.calcCasing(); b.input('ct_cl', '7100'); b.flush(1500); assert.ok(/7,?100/.test(text(JSON.parse(b.storage.getItem('wts_report_snapshots')).casing.inputs)), 'the words go with the inputs on screen');
+    },
+  },
+  {
+    name: 'HS12 Generator Sizing: + Add Motor and × mark the result; 110 kW with two, 120 kW with three motors, 90 kW without the first',
+    wp: WP,
+    run(app, assert) {
+      app.flush(5); go(app, 'gensz'); const run = () => /Running Load([\d.,]+) kW/.exec(app.el('gs_res').textContent.replace(/\s+/g, ' ').replace('Running Load ', 'Running Load'))[1], old = () => app.findAll('#gs_res .wts-stale').length;
+      assert.strictEqual(old(), 0); calcAll(app); assert.strictEqual(run(), '110'); assert.strictEqual(old(), 0);
+      app.win.addGenMotor(); assert.ok(old() > 0, 'added'); assert.match(shell(app), OUT); calcAll(app); assert.strictEqual(run(), '120'); assert.strictEqual(old(), 0);
+      app.findAll('#gs_motors button')[0].click(); assert.ok(old() > 0, 'removed'); calcAll(app); assert.strictEqual(run(), '90');
+    },
+  },
+  {
+    name: 'HS13 the 1,5 button: every tab of PRV and Fluid Properties that was calculated keeps its result, the open tab stays open, a tab without a result stays without; MCF & Shrinkage too',
+    wp: WP,
+    run(app, assert) {
+      app.flush(5); const A = app.win.WTS_a11y, open = () => app.find('#pgBody .tab-btn.active').id, full = (id) => !!(app.el(id) && app.el(id).textContent.trim().length > 40);
+      go(app, 'prv'); ['prvt1', 'prvt2', 'prvt3', 'prvt4'].forEach((t) => { app.click(t); app.flush(20); }); app.win.calcPRVgas(); app.win.calcPRVsteam(); app.win.calcPRVinlet(); app.click('prvt2'); app.input('ps_ps', '615'); app.win.calcPRVsteam(); app.flush(20);
+      A.decimalComma(true); app.flush(50); assert.strictEqual(open(), 'prvt2'); assert.deepStrictEqual(['pg_res', 'ps_res', 'pi_res'].map(full), [true, true, true]); assert.ok(!full('pl_res'), 'never calculated'); assert.strictEqual(String(app.el('ps_ps').value), '615'); assert.ok(/\d,\d/.test(app.el('pg_res').textContent), 'in the new format');
+      go(app, 'fluid'); ['flt1', 'flt2', 'flt3'].forEach((t) => { app.click(t); app.flush(20); }); app.win.calcAPIcorr(); app.win.calcBubblePoint(); app.win.calcShrinkage(); app.flush(20); A.decimalComma(false); app.flush(50);
+      assert.strictEqual(open(), 'flt3'); assert.deepStrictEqual(['fp_res', 'bp_res', 'sf_res'].map(full), [true, true, true]);
+      go(app, 'mcfshr'); app.win.calcMCFShr(); app.flush(1000); A.decimalComma(true); app.flush(50); assert.ok(full('ms_res'), 'MCF & Shrinkage'); A.decimalComma(false); app.flush(20); assert.deepStrictEqual(app.consoleErrors(), []);
+    },
+  },
+  {
+    name: 'HS14 Choke Flow Rates: a choice in the Std selector brings the gas rate to the new base at once (the reviewer read 16,044.5 and 16,094.9 MSCF/D)',
+    wp: WP,
+    run(app, assert) {
+      app.flush(5); go(app, 'chokeflow'); app.win.calcChokeGas(); const t = () => app.el('cf_gres').textContent; assert.ok(/16,044\.5/.test(t()), t().slice(0, 200)); app.win.WTS_baseConditions.set('60F_14.65'); app.flush(20);
+      assert.ok(/16,094\.9/.test(t()), t().slice(0, 200)); assert.ok(/14\.65/.test(t()), 'the note names it');
+    },
+  },
+  {
+    name: 'HS15 the pages\' own print reports: a value entered with a unit is printed with 6 digits, a typed one as typed; the rates are the same',
+    wp: WP,
+    run(app, assert) {
+      const w = app.win, U = w.WTS_units; app.flush(5); const print = (f) => { let h = ''; w.__reportOverride = (t, x) => { h = x; }; w[f](); w.__reportOverride = undefined; return h.replace(/<[^>]*>/g, ' ').replace(/ +/g, ' '); };
+      const put = (id, t) => { U.openEntry(app.el(id), t); app.key(app.find('.wts-ue input'), 'Enter'); };
+      go(app, 'choke'); put('c_P1', '150 bar'); calcAll(app); let p = print('chokeExportPDF'); assert.ok(/Upstream Pressure 2175\.57 psig/.test(p), p.slice(0, 200)); assert.ok(!/\d\.\d{8,}/.test(p));
+      go(app, 'aga3'); put('a_pD', '102.26 mm'); put('a_Ps', '35 bar'); put('a_dP', '125 mbar'); calcAll(app); p = print('agaExportPDF'); assert.ok(/Pipe ID 4\.02598 in/.test(p) && /Static Pressure 507\.632 psig/.test(p) && /Diff Pressure 50\.23\d+ inH2O/.test(p), p.slice(0, 400)); assert.ok(!/\d\.\d{8,}/.test(p));
+      app.input('a_Ps', '500.25'); calcAll(app); assert.ok(/Static Pressure 500\.25 psig/.test(print('agaExportPDF')));
+    },
+  },
+  {
+    name: 'HS16 Flare: both headings say 3D View on opening; in Plan View a drag, Ctrl + wheel and a pinch draw the Plan view again, not the elevation',
+    wp: WP,
+    run(app, assert) {
+      app.flush(5); go(app, 'flare'); const W = app.win, lab = (id) => app.el(id).textContent; assert.deepStrictEqual([lab('fl_heat_lbl'), lab('fl_noise_lbl')], ['Thermal Radiation — 3D View', 'Noise Contour — 3D View']);
+      app.click('fl_t2'); app.flush(50); const c = app.el('fl_canvas'), said = (f) => { const n = app.canvasTexts('fl_canvas').length; f(); app.flush(30); return app.canvasTexts('fl_canvas').slice(n).join('|'); };
+      const drag = () => { c.dispatchEvent(new W.MouseEvent('mousedown', { bubbles: true, clientX: 50, clientY: 50 })); c.dispatchEvent(new W.MouseEvent('mousemove', { bubbles: true, clientX: 50, clientY: 50 })); c.dispatchEvent(new W.MouseEvent('mouseup', { bubbles: true })); };
+      const elev = said(drag), plan = said(() => app.click('fl_hp')); assert.ok(elev.length > 20 && plan.length > 20 && elev !== plan, 'two views'); assert.strictEqual(lab('fl_heat_lbl'), 'Thermal Radiation — Plan View');
+      const same = (a, m) => assert.strictEqual(a.replace(/[\d.,-]+/g, '#').split('|').slice(-3).join('|'), plan.replace(/[\d.,-]+/g, '#').split('|').slice(-3).join('|'), m);
+      assert.strictEqual(said(drag), plan, 'drag'); same(said(() => { c.dispatchEvent(new W.WheelEvent('wheel', { bubbles: true, cancelable: true, ctrlKey: true, deltaY: 100 })); }), 'wheel');
+      const touch = (t, pts) => { const e = new W.Event(t, { bubbles: true, cancelable: true }); e.touches = pts.map(([x, y]) => ({ clientX: x, clientY: y })); e.changedTouches = e.touches; c.dispatchEvent(e); };
+      same(said(() => { touch('touchstart', [[100, 100], [200, 100]]); touch('touchmove', [[90, 100], [220, 100]]); touch('touchend', []); }), 'pinch');
     },
   },
 ];

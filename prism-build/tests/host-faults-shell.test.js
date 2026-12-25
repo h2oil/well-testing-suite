@@ -5,6 +5,7 @@
 //   HF4 "New" is not a save: the reminder is not stamped
 //   HF5 Settings says that each calculator keeps its own standard conditions while the Std selector is on "calculator default"
 //   HF6 the question about 15 °C goes away with Imperial and with a choice in the Std selector; unanswered it is asked again with the next Metric
+//   HF7 iPhone app: a share sheet closed without a choice is a cancelled save: one sheet, no "Downloaded", no stamp, the reminder stays
 'use strict';
 
 const WP = 'V62FH';
@@ -109,6 +110,20 @@ module.exports = [
       B.set('calc'); U.setSystem('imperial'); U.setSystem('metric');
       assert.ok(!app.el('wtsB9'), 'once per visit after an answer');
       U.setSystem('imperial');
+    },
+  },
+  {
+    name: 'HF7 iPhone app, the bridge\'s own share function: a cancelled share sheet is a cancelled save (one sheet, nothing stamped, the reminder stays); a failure still falls back; sharing saves',
+    wp: WP,
+    async run(app, assert) {
+      withResult(app); const w = app.win, src = require('fs').readFileSync(require('path').join(__dirname, '..', '..', 'ios-app', 'ios-additions', 'ios-bridge.js'), 'utf8');
+      const a = src.indexOf('async function writeAndShare('), fn = src.slice(a, src.indexOf('\n  }\n', a) + 4); let sheets = 0, mode = 'Share canceled';
+      const share = new Function('Filesystem', 'Share', 'console', fn + '; return writeAndShare;')({ writeFile: async (o) => ({ uri: 'file:///' + o.path }) }, { share: async () => { sheets++; if (mode) throw new Error(mode); return {}; } }, { warn() {} });
+      w.__projectSaveOverride = (n, t) => share(n, t, false); const n0 = app.downloads.length, S = w.WTS_shell;
+      S.nudge(); app.click('wtsNudgeSave'); await app.flushAsync(20);
+      assert.strictEqual(sheets, 1); assert.strictEqual(app.downloads.length, n0, 'no second way'); assert.ok(app.el('wtsNudge'), 'the reminder stays'); assert.strictEqual(app.storage.getItem(KEY), null); assert.ok(!/Downloaded|Saved/.test(msgOf(app)), msgOf(app));
+      mode = ''; app.click('wtsNudgeSave'); await app.flushAsync(20); assert.strictEqual(sheets, 2); assert.ok(/^Saved /.test(msgOf(app)), msgOf(app)); assert.ok(!app.el('wtsNudge') && app.storage.getItem(KEY));
+      mode = 'No space left'; app.click(app.find('[data-wts-project-toolbar="1"] [data-act="save"]')); await app.flushAsync(20); assert.strictEqual(app.downloads.length, n0 + 1, 'a failure falls back to the download');
     },
   },
 ];
