@@ -398,7 +398,7 @@
         if (ex.truncated) h += '<p class="wx-note">' + ex.truncated + ' more line(s) not shown.</p>';
         if (ex.methodsMore) h += '<p class="wx-note">' + ex.methodsMore + ' more method entries for this page are in Settings → Methods register.</p>';
         h += '<p class="wx-note">' + _esc(ex.note) + '</p></div>' +
-            '<div class="wx-ft">' + (guide ? '<button type="button" class="btn btn-secondary" data-wx-guide>Open the guide</button>' : '') +
+            '<div class="wx-ft">' + (guide ? '<button type="button" class="btn btn-secondary" data-wx-guide>Help for this page</button>' : '') +
             '<button type="button" class="btn btn-secondary" data-wx-copy>Copy as text</button>' +
             '<button type="button" class="btn btn-primary" data-wx-close>Close</button></div></div>';
         return h;
@@ -436,7 +436,7 @@
             var route = _lastBuild && _lastBuild.route;
             close(true);
             var H = G.WTS_help;
-            try { if (H && typeof H.open === 'function') H.open(route); } catch (er2) { /* help optional */ }
+            try { if (H && H.dock && H.dock.open(null, { section: 'results' })) return; if (H && typeof H.open === 'function') H.open(route); } catch (er2) { /* help optional */ }
         }
     }
     function _onCancel(e) { if (e && e.preventDefault) e.preventDefault(); close(); }
