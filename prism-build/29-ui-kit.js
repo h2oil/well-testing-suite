@@ -576,7 +576,7 @@
         { id: 'menu', label: 'Hide or show the menu', keywords: ['sidebar', 'navigation', 'full width'], run: function () { if ((G.innerWidth || 1280) <= 768) return press('#mobBurger'); if (SIDE.state().off) SIDE.show(); else SIDE.hide(); } },
         { id: 'analyse', label: 'Analyse (PRiSM)', keywords: ['prism', 'interpret', 'build-up', 'pta'], run: function () { N('prism'); if (typeof G.PRiSM_analyse === 'function') { try { G.PRiSM_analyse(); } catch (e) { /* no data yet */ } } } },
         { id: 'settings', label: 'Settings', keywords: ['preferences', 'storage', 'offline', 'methods', 'analytics', 'cloud'], run: function () { if (G.WTS_shell && G.WTS_shell.openSettings) G.WTS_shell.openSettings(); else press('#wtsSetBtn'); } },
-        { id: 'helpPage', label: 'Help for this page', keywords: ['guide', 'f1', 'explain'], run: function () { if (G.WTS_help && G.WTS_help.openCurrent) return G.WTS_help.openCurrent(); return press('#pgHelpBtn'); } },
+        { id: 'helpPage', label: 'Help for this page', keywords: ['guide', 'f1', 'explain'], run: function () { var h = G.WTS_help; if (h && h.dock && h.dock.isOpen()) return h.dock.open(null); if (h && h.openCurrent) return h.openCurrent(); return press('#pgHelpBtn'); } },
         { id: 'help', label: 'Help', keywords: ['guide', 'manual'], run: function () { N('help'); } }
       ];
     };
