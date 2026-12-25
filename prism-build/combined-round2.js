@@ -8130,7 +8130,8 @@ if (typeof G.PRiSM_setModel !== 'function') {
             +     'No dataset loaded yet.'
             +   '</pre></div></section>'
             + '</div>';
-        if (G.WTS_ui && G.WTS_ui.fold) cropState.fold = G.WTS_ui.fold(container.querySelector('#prism_crop_fold'), { sum: _keepText, onOpen: function () { if (G.PRiSM_fitPlots) G.PRiSM_fitPlots(); } });
+        var foldEl = container.querySelector('#prism_crop_fold');
+        if (foldEl && foldEl.querySelector('.wts-fold-b') && G.WTS_ui && G.WTS_ui.fold) cropState.fold = G.WTS_ui.fold(foldEl, { sum: _keepText, onOpen: function () { if (G.PRiSM_fitPlots) G.PRiSM_fitPlots(); } });
         G.PRiSM_roomCharts = G.PRiSM_roomCharts || {};
         G.PRiSM_roomCharts.prism_crop_canvas = { box: 'prism_tab_1_panels', min: 150, max: 460, draw: function (c, w, h) { if (c === cropState.canvas) { cropState.roomH = h; _drawCropChart(); } } };
 

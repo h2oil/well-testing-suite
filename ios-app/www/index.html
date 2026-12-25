@@ -39159,7 +39159,8 @@ if (typeof G.PRiSM_setModel !== 'function') {
             +     'No dataset loaded yet.'
             +   '</pre></div></section>'
             + '</div>';
-        if (G.WTS_ui && G.WTS_ui.fold) cropState.fold = G.WTS_ui.fold(container.querySelector('#prism_crop_fold'), { sum: _keepText, onOpen: function () { if (G.PRiSM_fitPlots) G.PRiSM_fitPlots(); } });
+        var foldEl = container.querySelector('#prism_crop_fold');
+        if (foldEl && foldEl.querySelector('.wts-fold-b') && G.WTS_ui && G.WTS_ui.fold) cropState.fold = G.WTS_ui.fold(foldEl, { sum: _keepText, onOpen: function () { if (G.PRiSM_fitPlots) G.PRiSM_fitPlots(); } });
         G.PRiSM_roomCharts = G.PRiSM_roomCharts || {};
         G.PRiSM_roomCharts.prism_crop_canvas = { box: 'prism_tab_1_panels', min: 150, max: 460, draw: function (c, w, h) { if (c === cropState.canvas) { cropState.roomH = h; _drawCropChart(); } } };
 
@@ -45213,13 +45214,6 @@ G.PRiSM_formatWithCI = PRiSM_formatWithCI;
         deconvolution: { label: 'deconv.',  color: PVT_THEME.accent }
     };
 
-    var S_INPUT  = 'width:100%; box-sizing:border-box; min-width:0; padding:6px 8px; background:' + PVT_THEME.bg + '; color:' + PVT_THEME.text +
-                   '; border:1px solid ' + PVT_THEME.border + '; border-radius:4px; font-family:monospace; font-size:13px;';
-    var S_LABEL  = 'display:flex; flex-direction:column; gap:3px; min-width:0; font-size:11px; color:' + PVT_THEME.muted + ';';
-    var S_GRID   = 'display:grid; grid-template-columns:repeat(auto-fill, minmax(140px, 1fr)); gap:10px;';
-    var S_SECT   = 'font-weight:600; font-size:11px; color:' + PVT_THEME.accent + '; margin:12px 0 6px; text-transform:uppercase; letter-spacing:0.5px;';
-    var S_BTN    = 'padding:6px 12px; background:' + PVT_THEME.panel + '; color:' + PVT_THEME.text + '; border:1px solid ' + PVT_THEME.border +
-                   '; border-radius:4px; cursor:pointer; font-size:12px; min-height:32px;';
     var S_BTN_SM = 'padding:1px 7px; background:transparent; color:' + PVT_THEME.warn + '; border:1px solid ' + PVT_THEME.warn +
                    '; border-radius:10px; cursor:pointer; font-size:10px; line-height:16px;';
 
@@ -90477,7 +90471,7 @@ try {
         host.innerHTML = _panelHTML();
         _wirePanel();
         var fd = _byId('prism_sl_decomp');
-        if (fd && G.WTS_ui && G.WTS_ui.fold) G.WTS_ui.fold(fd, {});
+        if (fd && fd.querySelector && fd.querySelector('.wts-fold-b') && G.WTS_ui && G.WTS_ui.fold) G.WTS_ui.fold(fd, {});
     }
 
     // ═══════════════════════════════════════════════════════════════
@@ -100662,7 +100656,7 @@ G.PRiSM_report_internal = { fmt: _fmt, skinFromInputs: _skinFromInputs, bourdet:
     function pickField(id, label, opts) { return '<div class="fg-item"><label for="' + id + '">' + esc(label) + '</label><select id="' + id + '">' + opts + '</select></div>'; }
     // the form behind a table: a fold, open while the table is empty
     function foldHTML(id, title, body) { return '<section class="wts-fold" id="' + id + '" style="margin:0"><button type="button" class="wts-fold-b" data-rp-nosnap><span class="wts-fold-t">' + title + '</span><span class="wts-fold-v"></span></button><div class="wts-fold-p prism-ft">' + body + '</div></section>'; }
-    function fold(id, open) { var e = $(id); if (e && G.WTS_ui && G.WTS_ui.fold) G.WTS_ui.fold(e, { open: open }); }
+    function fold(id, open) { var e = $(id); if (e && e.querySelector && e.querySelector('.wts-fold-b') && G.WTS_ui && G.WTS_ui.fold) G.WTS_ui.fold(e, { open: open }); }
     function rerender(rootId, fn) {
         var root = $(rootId);
         if (root && root.parentNode) { try { fn(root.parentNode); } catch (e) { /* ignore */ } }

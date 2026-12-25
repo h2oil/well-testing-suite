@@ -3481,7 +3481,7 @@ try {
         host.innerHTML = _panelHTML();
         _wirePanel();
         var fd = _byId('prism_sl_decomp');
-        if (fd && G.WTS_ui && G.WTS_ui.fold) G.WTS_ui.fold(fd, {});
+        if (fd && fd.querySelector && fd.querySelector('.wts-fold-b') && G.WTS_ui && G.WTS_ui.fold) G.WTS_ui.fold(fd, {});
     }
 
     // ═══════════════════════════════════════════════════════════════
@@ -13666,7 +13666,7 @@ G.PRiSM_report_internal = { fmt: _fmt, skinFromInputs: _skinFromInputs, bourdet:
     function pickField(id, label, opts) { return '<div class="fg-item"><label for="' + id + '">' + esc(label) + '</label><select id="' + id + '">' + opts + '</select></div>'; }
     // the form behind a table: a fold, open while the table is empty
     function foldHTML(id, title, body) { return '<section class="wts-fold" id="' + id + '" style="margin:0"><button type="button" class="wts-fold-b" data-rp-nosnap><span class="wts-fold-t">' + title + '</span><span class="wts-fold-v"></span></button><div class="wts-fold-p prism-ft">' + body + '</div></section>'; }
-    function fold(id, open) { var e = $(id); if (e && G.WTS_ui && G.WTS_ui.fold) G.WTS_ui.fold(e, { open: open }); }
+    function fold(id, open) { var e = $(id); if (e && e.querySelector && e.querySelector('.wts-fold-b') && G.WTS_ui && G.WTS_ui.fold) G.WTS_ui.fold(e, { open: open }); }
     function rerender(rootId, fn) {
         var root = $(rootId);
         if (root && root.parentNode) { try { fn(root.parentNode); } catch (e) { /* ignore */ } }

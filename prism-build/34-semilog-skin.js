@@ -1713,7 +1713,7 @@
         host.innerHTML = _panelHTML();
         _wirePanel();
         var fd = _byId('prism_sl_decomp');
-        if (fd && G.WTS_ui && G.WTS_ui.fold) G.WTS_ui.fold(fd, {});
+        if (fd && fd.querySelector && fd.querySelector('.wts-fold-b') && G.WTS_ui && G.WTS_ui.fold) G.WTS_ui.fold(fd, {});
     }
 
     // ═══════════════════════════════════════════════════════════════

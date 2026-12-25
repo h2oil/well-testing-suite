@@ -1443,13 +1443,6 @@
         deconvolution: { label: 'deconv.',  color: PVT_THEME.accent }
     };
 
-    var S_INPUT  = 'width:100%; box-sizing:border-box; min-width:0; padding:6px 8px; background:' + PVT_THEME.bg + '; color:' + PVT_THEME.text +
-                   '; border:1px solid ' + PVT_THEME.border + '; border-radius:4px; font-family:monospace; font-size:13px;';
-    var S_LABEL  = 'display:flex; flex-direction:column; gap:3px; min-width:0; font-size:11px; color:' + PVT_THEME.muted + ';';
-    var S_GRID   = 'display:grid; grid-template-columns:repeat(auto-fill, minmax(140px, 1fr)); gap:10px;';
-    var S_SECT   = 'font-weight:600; font-size:11px; color:' + PVT_THEME.accent + '; margin:12px 0 6px; text-transform:uppercase; letter-spacing:0.5px;';
-    var S_BTN    = 'padding:6px 12px; background:' + PVT_THEME.panel + '; color:' + PVT_THEME.text + '; border:1px solid ' + PVT_THEME.border +
-                   '; border-radius:4px; cursor:pointer; font-size:12px; min-height:32px;';
     var S_BTN_SM = 'padding:1px 7px; background:transparent; color:' + PVT_THEME.warn + '; border:1px solid ' + PVT_THEME.warn +
                    '; border-radius:10px; cursor:pointer; font-size:10px; line-height:16px;';
 
