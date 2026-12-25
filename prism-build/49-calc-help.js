@@ -678,10 +678,9 @@
   }
   function ctxFor(page) {
     if (norm(page) === 'prism') {
-      var s = 0;
-      try { s = typeof G.PRiSM_currentStep === 'function' ? G.PRiSM_currentStep() : 0; } catch (e) { s = 0; }
-      if (G.PRiSM && G.PRiSM.mode === 'dfit') return { section: byId('prism_tools_drawer') ? 'dfit-report' : ['dfit', 'dfit', 'dfit-closure', 'dfit-closure', 'dfit-aca', 'dfit-report'][s] || 'dfit' };
-      return byId('prism_tools_drawer') ? { section: 'tools' } : s ? { section: 'step-' + s } : {};
+      var s = 1, m, d = byId('prism_tools_drawer');
+      try { s = G.PRiSM_currentStep(); m = G.PRiSM_activeModeExt().help; } catch (e) {}
+      return { section: m ? m[d ? 5 : s] : d ? 'tools' : 'step-' + s };
     }
     if (page === 'wts') return { part: 'reference' };
     return {};

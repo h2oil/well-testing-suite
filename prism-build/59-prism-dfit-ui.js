@@ -3458,6 +3458,7 @@
     function onLeave(next) { cancelAnalyse(); if (_lkJob) _lkJob.cancelled = true; _closeOverride(); return next; }
     var EXT = {
         label: 'DFIT (fracture injection)', testType: 'falloff', stateKey: 'dfit',
+        help: { 1: 'dfit', 2: 'dfit-closure', 3: 'dfit-closure', 4: 'dfit-aca', 5: 'dfit-report' },      // guide section per step for the ? button (5 also for Tools)
         steps: { 1: 'Data & events', 2: 'ISIP & friction', 3: 'Pre-closure', 4: 'After-closure & model', 5: 'Report' },
         tabs: { 1: 1, 3: 2, 5: 7 },
         stepView: { 2: function (host) { return G.PRiSM_dfit_renderStep2(host); }, 4: function (host) { return G.PRiSM_dfit_renderStep4(host); } },
