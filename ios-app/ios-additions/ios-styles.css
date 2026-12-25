@@ -23,9 +23,6 @@
         .main {
             padding-right: env(safe-area-inset-right);
         }
-        .page-body {
-            padding-bottom: calc(40px + env(safe-area-inset-bottom));
-        }
 
         /* Mobile: body stacks column, mob-header is the top bar.
            Header absorbs the status-bar inset; main absorbs side insets. */
@@ -44,10 +41,6 @@
             .main {
                 padding-left: env(safe-area-inset-left);
                 padding-right: env(safe-area-inset-right);
-                padding-bottom: env(safe-area-inset-bottom);
-            }
-            .page-body {
-                padding-bottom: calc(30px + env(safe-area-inset-bottom));
             }
         }
 
@@ -118,9 +111,6 @@
             font-size: 16px !important;
         }
         html.ios-app { touch-action: manipulation; }
-        /* The header standard-conditions picker is capped at 124 px inline for 11 px text; at 16 px
-           its label would be cut ("Std: calc de…"). */
-        html.ios-app #wts_base_select, html.ios-app #wts_gasbasis_select { max-width: 180px !important; }   /* 4.7: the metric Sm³ basis picker too */
 
         /* 2. Grid and flex children may shrink to the screen instead of pushing it wider. */
         html.ios-app .cols-2 > *, html.ios-app .cols-3 > *,
@@ -158,8 +148,8 @@
               own sideways scroller (rule 3), and its cells lose the narrow-table side padding.
               Sidebar group headings (tap to collapse) get the 44 pt touch target. */
         html.ios-app .nav-group-label { min-height: 44px; padding-top: 0; padding-bottom: 0; }
-        /* v3.1: the sidebar "What's new" link and the hub tab strip (Chokes, Separators…) too. */
-        html.ios-app .sb-relnotes, html.ios-app .hub-tab { min-height: 44px; }
+        /* v3.1: the sidebar "What's new" link too (the hub tabs: section 17). */
+        html.ios-app .sb-relnotes { min-height: 44px; }
         @media (max-width: 600px) {
             html.ios-app #pgBody table.wts-stack { display: block; max-width: 100%; overflow: visible; }
             html.ios-app #pgBody table.wts-stack tr > td, html.ios-app #pgBody table.wts-stack tr > th { padding-left: 0; padding-right: 0; }
@@ -445,3 +435,34 @@
         html.ios-app .wts-ue input { font-size: 16px; min-height: 44px; -webkit-user-select: text; user-select: text; }
         html.ios-app .wts-ue button { min-height: 44px; min-width: 44px; font-size: 14px; }
         /* end of section 16 */
+
+        /* 17. Release 6.3: header, left menu, top of a module, help panel (docs/UI-PLAN.md 3.15). The rules of the page read --wts-it (top inset) and
+              --wts-ib (bottom inset); only here they get a value. The page body ends above the home indicator; the header or the logo bar carries the status bar. */
+        html.ios-app .main { --wts-ib: env(safe-area-inset-bottom); }
+        html.ios-app .page-body { padding-bottom: calc(12px + env(safe-area-inset-bottom)); }
+        html.ios-app .hub-tab { min-height: 32px; }
+        @media (min-width: 769px) {
+            html.ios-app .main { --wts-it: env(safe-area-inset-top); }                      /* no logo bar there: the header carries the status bar */
+            html.ios-app body.nav-off .main { padding-left: env(safe-area-inset-left); }    /* the hidden menu no longer carries the notch */
+            html.ios-app .sb-hide-btn, html.ios-app body.nav-off.nav-pop .sb-hide-btn { top: calc(6px + env(safe-area-inset-top)); }
+        }
+        @media (max-width: 768px) and (max-height: 480px) { html.ios-app .main { --wts-it: env(safe-area-inset-top); } }
+        html.ios-app .help-dock { --wts-ib: env(safe-area-inset-bottom); padding-right: env(safe-area-inset-right); }
+        @media (min-width: 760px) { html.ios-app .help-dock { --wts-it: env(safe-area-inset-top); } }
+        html.ios-app .main .pg-rest, html.ios-app .main .pg-rest2 { max-height: calc(100vh - 130px - env(safe-area-inset-top) - env(safe-area-inset-bottom)); max-height: calc(100dvh - 130px - env(safe-area-inset-top) - env(safe-area-inset-bottom)); }
+        /* the box "Take 9 values" stands outside .main: its own insets */
+        html.ios-app .wts-take-ov { --wts-it: env(safe-area-inset-top); --wts-ib: env(safe-area-inset-bottom); padding-left: max(16px, calc(8px + env(safe-area-inset-left))); padding-right: max(16px, calc(8px + env(safe-area-inset-right))); }
+        /* One block per module that gets the new layout. A lane writes only into its own block and names the older rules it takes out. */
+        /* 6.3 wts:START */
+        /* 6.3 wts:END */
+        /* 6.3 schematic:START */
+        /* 6.3 schematic:END */
+        /* 6.3 prism:START */
+        /* 6.3 prism:END */
+        /* 6.3 wellperf:START */
+        /* 6.3 wellperf:END */
+        /* 6.3 welldyn:START */
+        /* 6.3 welldyn:END */
+        /* 6.3 buildup:START */
+        /* 6.3 buildup:END */
+        /* end of section 17 */

@@ -62,9 +62,9 @@ module.exports = [
     run(app, assert) {
       app.hook.nav('home');
       const groups = sidebarGroups(app).filter((g) => g.label.toLowerCase() !== 'overview');
-      // v3.3.2: the Help & User Guide tile (registry, group Overview) is the dashboard's only Overview tile
+      // 6.3: no Help row, the Help page stands in the header and the menu
       const ov = app.findAll('.dash-sec[data-group="Overview"] .dash-card').map((c) => c.getAttribute('data-id'));
-      assert.deepStrictEqual(ov, app.win.WTS_calcRegistry.help ? ['help'] : [], 'Overview tiles: Help only');
+      assert.deepStrictEqual(ov, [], 'no Overview box: Help stands in the header');
       const secs = app.findAll('.dash-sec[data-group]').filter((s) => s.getAttribute('data-group') !== 'Overview');
       assert.deepStrictEqual(secs.map((s) => s.getAttribute('data-group')), groups.map((g) => g.label), 'section order = sidebar group order');
       secs.forEach((s, i) => {

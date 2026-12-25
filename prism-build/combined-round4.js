@@ -2030,6 +2030,7 @@
         _wireToggleButtons();
         _refreshToggleVisuals();
         _renderBaseSelect(wrap);
+        _renderPatm(container.parentNode && container.id === 'wts_unit_toggle_host' ? container.parentNode : null);
         return wrap;
     }
 
@@ -2243,7 +2244,7 @@
     function baseMolarVolume(b) { return 10.73159 * (b.Tb_F + 459.67) / b.Pb_psia; }
     function baseNote(b) {
         return 'Standard volumes (scf' + (_state.system === 'metric' && gasBasisGet() !== '15C' ? ', Sm³' : '') + ') are at ' + baseText(b) +
-            (b && b.fromSetting ? ' (app setting)' : ' (this calculator\'s default; change it with the "Std" selector in the header)') + '.' +
+            (b && b.fromSetting ? ' (app setting)' : ' (this calculator\'s default; change it in the Units menu at the top)') + '.' +
             (_state.system === 'metric' && gasBasisGet() === '15C' ? ' Sm³ are at 15 °C / 101.325 kPa(a), referred from scf at ' + baseText(_gasFrom()) + '.' : '');
     }
 
@@ -2544,6 +2545,25 @@
         } catch (e) {}
         return { ok: true, psia: patmGet() };
     }
+    // The row of the Units menu (6.3; it stood in Settings before): a finished entry sets it at once, a blank field clears it. It shows the unit on
+    // the screen like every field; what cannot be is refused at the field and the value from before comes back.
+    function _renderPatm(host) {
+        if (!_hasDoc || !host || _byId('wtsSetPatm')) return;
+        var box = document.createElement('div'); box.className = 'fg-item wts-patm';
+        box.innerHTML = '<label for="wtsSetPatm">Site atmospheric pressure (psia)</label><input type="number" id="wtsSetPatm" min="4" max="16" step="0.001" placeholder="each page’s own" title="Kept in this project. It turns gauge into absolute pressure on the metering, choke, separator and relief pages. Blank: each page uses its own default.">';
+        host.appendChild(box);
+        var el = _byId('wtsSetPatm'); if (!el || !el.addEventListener) return; _refreshPatm(); tagInput('wtsSetPatm', 'pressureA');
+        el.addEventListener('change', function () {
+            var v = String(runCanonical(function () { return el.value; }) || '').trim(), r = patmSet(v === '' ? null : Number(v));
+            if (!r.ok) { _refreshPatm(true); _ueNote(el, 'Site atmospheric pressure goes from ' + (_state.system === 'metric' ? '27.6 to 110.3 kPa(a)' : PATM_MIN + ' to ' + PATM_MAX + ' psia') + '. Nothing was changed.'); }
+        });
+        try { ['wts:site-patm-changed', 'h2oil:pagechange'].forEach(function (t) { document.addEventListener(t, _refreshPatm); }); } catch (e) { /* no events */ }
+    }
+    function _refreshPatm(force) {
+        var el = _byId('wtsSetPatm'), v = patmGet(); if (!el || (el === document.activeElement && force !== true)) return;
+        _nset(el, v == null ? '' : String(v)); el.__wts_memo = null;
+        if (el.__wts_flipped && v != null && _state.system !== 'imperial') _convertInputEl(el, 'pressureA', 'imperial', _state.system);
+    }
     function patmResolve(defPsia) {
         var v = patmGet();
         return v === null ? { psia: defPsia, fromSetting: false } : { psia: v, fromSetting: true };
@@ -2683,7 +2703,7 @@
         cablesz: { cs_l: ['length', 'm'], cs_amb: ['temperature', '°C'] },
         vdrop: { vd_l: ['length', 'm'] },
         wts: { wts_Psurge: ['pressureG', 'psig'] },
-        '*': { wtsSetPatm: ['pressureA', 'psia'] }   // the Settings view
+        '*': {}
     };
     ENTRY_FIELDS.dca = ENTRY_FIELDS.pta = ENTRY_FIELDS.prism;
 
