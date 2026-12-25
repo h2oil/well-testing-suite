@@ -1,0 +1,30 @@
+// ui-check.js --compare: what is entered on each page besides its defaults (docs/UI-PLAN.md 8.1).
+// Every page gets the same steps without an entry here:
+//   open      as it opens                                  calc    its Calculate buttons pressed
+//   example   its own "Load example / demo" button         second  every number x 1.1, one entry (input + change) each, then Calculate
+//   edge      the first number of the page empty, the first list on its last choice, then Calculate
+// An entry of a route: skip: [steps left out], free: [ids that `second` and `edge` leave alone], wait: ms of page time after a step,
+//   demo: a selector for the example button, own: [[name, function body run in the page], …] extra steps after `calc`.
+// One marked block per route (7.4): a lane changes only the blocks of its own routes.
+'use strict';
+module.exports = {
+  // ── shared ──
+  home: { skip: ['calc', 'example', 'second', 'edge'] },
+  help: { skip: ['calc', 'example', 'second', 'edge'] },
+  releasenotes: { skip: ['calc', 'example', 'second', 'edge'] },
+  privacy: { skip: ['calc', 'example', 'second', 'edge'] },
+  gaevents: { skip: ['calc', 'example', 'second', 'edge'] },
+  wells: { skip: ['example', 'second', 'edge'] },
+  // ── wts (lane A) ──
+  wts: { wait: 1500 },
+  // ── prism (lanes B1, B2): its report does not read the page; the sample data give it a fit ──
+  prism: { skip: ['calc', 'example', 'second', 'edge'], wait: 1500, own: [['data', 'window.PRiSM_loadDemoData ? window.PRiSM_loadDemoData() : (document.querySelector("#prism_load_demo, [data-act=demo]") || {click:function(){}}).click();'], ['fit', 'if (window.PRiSM_analyse) window.PRiSM_analyse();']] },
+  // ── buildup (lane E2) ──
+  buildup: { wait: 4000 },
+  // ── wellperf (lane C1) ──
+  wellperf: { wait: 1500 },
+  // ── live data: nothing is entered, no device is asked ──
+  modbus: { skip: ['example', 'second', 'edge'] },
+  historian: { skip: ['example', 'second', 'edge'] },
+  wellos: { skip: ['example', 'second', 'edge'] },
+};

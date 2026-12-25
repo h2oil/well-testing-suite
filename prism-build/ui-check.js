@@ -1,0 +1,170 @@
+#!/usr/bin/env node
+// prism-build/ui-check.js — gates of the page layout (release 6.3, docs/UI-PLAN.md section 8). Every part ends with 0 or 1.
+//
+//   node prism-build/ui-check.js --compare --old <old html> [--new <html>] [--route a,b] [--size 1440x900] [--sys imperial,metric]
+//                                [--no-project] [--out <json>] [--verbose]
+//     Opens every page of the old and of the new build side by side, does the same on both (tests/_ui63-cases.js) and compares: report model
+//     (headings, rows, order, label, value, unit, texts, number of charts), fingerprint and run hashes, page state, CSV, JSON, project file; then
+//     with every tab of the kit opened, the menu hidden and the help open (when the new page has them); then the new project file in both.
+//     Wanted differences stand in tests/_ui63-allowed.js with their reason. The old build of 6.3 is the page of release 6.2.1 (45ba272).
+//   node prism-build/ui-check.js --write-order <route> --old <old html>
+//     Prints the table for moved fields, WTS_rpOrder[route], from the old page (3.15).
+//   node prism-build/ui-check.js --list            the pages
+//
+// Not here yet (W0b): --layout, --keys, --tasks, --access, --app.
+// Playwright and Chromium must be installed; nothing is ever installed. The page clock is paused, so both sides see the same timers and dates.
+'use strict';
+const fs = require('fs');
+const path = require('path');
+const P = require('./pw-session');
+
+const argv = process.argv.slice(2);
+const flag = (n) => argv.includes(n);
+const arg = (n, d) => { const i = argv.indexOf(n); return i >= 0 && argv[i + 1] !== undefined ? argv[i + 1] : d; };
+const CLOCK = { mode: 'install', time: '2026-12-25T08:00:00Z' };
+const SEED = { h2viz3d_prefs: { mode: '2d', speed: 1, labels: 'equip' }, wts_ui_nav_hidden: '0', wtspref_ui63_hint: '1' };
+const STEPS = ['open', 'calc', 'example', 'own', 'second', 'edge'];
+
+// ── in the page ───────────────────────────────────────────────────────────
+// Everything that leaves the page, without times. Runs unchanged in the old and in the new build.
+function readPage(route) {
+  const out = { errors: [] }, t = (n, f) => { try { out[n] = f(); } catch (e) { out.errors.push(n + ': ' + e.message); } };
+  const lean = (m) => m && ({ title: m.title, subtitle: m.subtitle, client: m.client, notes: m.notes, inputs: m.inputs, results: m.results });
+  const pic = (k, v) => (v && typeof v === 'object' && v.type === 'chart' ? { type: 'chart', svg: !!v.svg, w: Math.round(v.w), h: Math.round(v.h), series: v.series ? v.series.length || Object.keys(v.series).length : 0, drawn: String(v.src || v.png || '').length > 400 } : k === 'ctx' ? undefined : v);
+  t('model', () => { const m = window.WTS_reportModel && window.WTS_reportModel.page({}); return JSON.parse(JSON.stringify(lean(m) || null, pic)); });
+  t('fingerprint', () => { const R = window.WTS_report; return R && R.canonicalModel(route) ? R.fingerprintSync().hex16 : null; });
+  t('run', () => { const m = window.WTS_reportModel && window.WTS_reportModel.page({}), s = m && window.WTS_runSnap && window.WTS_runSnap.build(m, { route }); return s && s.hashes ? s.hashes : null; });
+  t('csv', () => window.WTS_resultsToCSV(window.WTS_pageResults()));
+  t('json', () => { const d = window.WTS_pageResults(); return { inputs: d.inputs, results: d.results, unitSystem: d.unitSystem }; });
+  t('state', () => { if (window.WTS_pageAutosave) window.WTS_pageAutosave.flush(); const s = JSON.parse(localStorage.getItem('wts_page_' + route) || 'null'); if (s) { delete s.t; delete s.ts; delete s.at; } return s; });
+  return out;
+}
+function doStep(o) {
+  const g = document.getElementById('pgBody'), vis = (e) => e.getClientRects().length > 0;
+  const calc = () => { [...g.querySelectorAll('button[onclick]')].filter((b) => /^\s*(window\.)?calc[A-Z]/.test(b.getAttribute('onclick')) && vis(b)).slice(0, 8).forEach((b) => b.click()); };
+  const put = (e, v) => { e.value = v; e.dispatchEvent(new Event('input', { bubbles: true })); e.dispatchEvent(new Event('change', { bubbles: true })); };
+  const free = o.free || [], nums = () => [...g.querySelectorAll('input[type=number]')].filter((e) => e.id && free.indexOf(e.id) < 0 && vis(e) && !e.disabled && !e.readOnly && !e.closest('[data-no-persist]')).map((e) => e.id);
+  if (o.step === 'calc') { if (!g.querySelector('button[onclick*=calc]')) return false; calc(); return true; }
+  if (o.step === 'example') { const b = o.demo ? g.querySelector(o.demo) : [...g.querySelectorAll('button')].filter((x) => vis(x) && /^(load\s+(an?\s+|the\s+)?)?(example|demo|sample)\b/i.test(x.textContent.trim()))[0]; if (!b) return false; b.click(); return true; }
+  if (o.step === 'second') { const ids = nums(); if (!ids.length) return false; ids.forEach((id) => { const e = document.getElementById(id), x = e ? parseFloat(e.value) : NaN; if (e && isFinite(x) && x) put(e, String(+(x * 1.1).toPrecision(5))); }); calc(); return true; }
+  if (o.step === 'edge') { const ids = nums(), s = [...g.querySelectorAll('select')].filter((e) => e.id && free.indexOf(e.id) < 0 && vis(e) && !e.disabled && !e.multiple && e.options.length > 1 && !e.closest('[data-no-persist]'))[0]; if (!ids.length && !s) return false; if (s) { s.selectedIndex = s.options.length - 1; s.dispatchEvent(new Event('change', { bubbles: true })); } const e = ids.length && document.getElementById(ids[0]); if (e) put(e, ''); calc(); return true; }
+  if (o.js) { (0, eval)('(function(){' + o.js + '\n})()'); return true; }
+  return false;
+}
+const routesOf = (p) => p.evaluate(() => [...new Set([...document.querySelectorAll('#sidebar .nav-btn[data-p]')].map((b) => b.dataset.p))].filter((r) => !/^(account|admin)$/.test(r)));
+
+// ── comparing ─────────────────────────────────────────────────────────────
+function diff(a, b, at, out) {
+  if (out.length > 60 || a === b) return out;
+  if (a && b && typeof a === 'object' && typeof b === 'object' && Array.isArray(a) === Array.isArray(b)) {
+    if (Array.isArray(a) && a.length !== b.length) out.push({ at: at + '.length', old: a.length, new: b.length });
+    [...new Set(Object.keys(a).concat(Object.keys(b)))].forEach((k) => diff(a[k], b[k], at + '.' + k, out));
+    return out;
+  }
+  if (typeof a === 'string' && typeof b === 'string' && a.length + b.length > 400) { let i = 0; while (a[i] === b[i]) i++; out.push({ at: at + '@' + i, old: a.slice(Math.max(0, i - 60), i + 90), new: b.slice(Math.max(0, i - 60), i + 90) }); return out; }
+  out.push({ at, old: a, new: b }); return out;
+}
+// Charts follow the width of their box (R2): a size may differ by at most 12 %, both sides must be drawn. Everything else must be equal.
+function sizes(list, anySize) { return list.filter((d) => !(/^model\..*\.(w|h)$/.test(d.at) && d.old > 0 && d.new > 0 && (anySize || Math.abs(d.new / d.old - 1) <= 0.12))); }
+function allowedList() {
+  const L = require('./tests/_ui63-allowed.js');
+  L.forEach((x, i) => { if (!x.reason || !x.section || !x.route || !(x.at instanceof RegExp)) throw new Error('tests/_ui63-allowed.js entry ' + (i + 1) + ' needs route, at, reason and section'); });
+  return L;
+}
+
+async function compare() {
+  const oldFile = arg('--old'), newFile = arg('--new', path.join(P.ROOT, P.PAGE)); if (!oldFile) throw new Error('--old <old html> is missing');
+  const size = arg('--size', '1440x900').split('x').map(Number), systems = arg('--sys', 'imperial,metric').split(','), only = arg('--route') ? arg('--route').split(',') : null;
+  const CASES = require('./tests/_ui63-cases.js'), ALLOWED = allowedList(), used = new Set();
+  const pw = P.loadPlaywright(); if (!pw) throw new Error('Playwright is not installed');
+  const srv = [await P.startServer({ pageHtml: fs.readFileSync(oldFile, 'utf8') }), await P.startServer({ pageHtml: fs.readFileSync(newFile, 'utf8') })];
+  const browser = await P.launch(pw), t0 = Date.now(), bad = [], sizeOnly = {}; let states = 0, pages = 0;
+  const both = (S, f) => Promise.all(S.map(f));
+  const advance = async (s, ms) => { for (let t = 0; t < ms; t += 250) { await s.advance(250); await P.sleep(4); } if (s.render) await s.render(); };
+  const check = (route, sys, step, A, B, anySize) => {
+    states++;
+    const all = []; Object.keys(A).concat(Object.keys(B)).filter((k, i, a) => a.indexOf(k) === i).forEach((k) => diff(A[k], B[k], k, all));
+    const left = sizes(all, anySize); if (left.length < all.length) sizeOnly[route] = 1;
+    left.forEach((d) => { const k = ALLOWED.findIndex((x) => (x.route === '*' || x.route === route) && x.at.test(d.at)); if (k >= 0) { used.add(k); return; } bad.push(Object.assign({ route, sys, step }, d)); });
+    if (flag('--verbose')) console.log('   ' + route + ' ' + sys + ' ' + step + (left.length ? '  ' + left.length + ' differences' : ''));
+  };
+  try {
+    for (const sys of systems) {
+      const S = await both(srv, (x) => P.freshSession(browser, { base: x.base, viewport: { width: size[0], height: size[1] }, clock: CLOCK, seed: Object.assign({}, SEED, { wts_unit_system: sys }, sys === 'metric' ? { wtspref_decimal_comma: '1' } : {}) }));
+      await both(S, (s) => s.page.evaluate((y) => { if (window.WTS_units.getSystem() !== y) window.WTS_units.setSystem(y); }, sys));
+      const R = await both(S, (s) => routesOf(s.page)); if (JSON.stringify(R[0]) !== JSON.stringify(R[1])) bad.push({ route: '*', sys, step: 'pages', at: 'routes', old: R[0].join(' '), new: R[1].join(' ') });
+      const routes = R[0].filter((r) => !only || only.includes(r)); pages = Math.max(pages, routes.length);
+      for (const r of routes) {
+        const C = CASES[r] || {}, wait = C.wait || 600, e0 = S.map((s) => s.errors.length);
+        await both(S, async (s) => { await P.navTo(s, r); await advance(s, 250); });
+        for (const st of STEPS) {
+          const jobs = st === 'open' ? [['open']] : st === 'own' ? (C.own || []) : (C.skip || []).includes(st) ? [] : [[st]];
+          for (const [name, js] of jobs) {
+            if (st !== 'open') { const did = await both(S, (s) => s.page.evaluate(doStep, { step: js ? null : st, js, free: C.free, demo: C.demo })); if (!did[0] && !did[1]) continue; if (did[0] !== did[1]) bad.push({ route: r, sys, step: name, at: 'step', old: did[0], new: did[1] }); await both(S, (s) => advance(s, wait)); }
+            const [A, B] = await both(S, (s) => s.page.evaluate(readPage, r)); check(r, sys, name, A, B);
+            if (st === 'edge' || (st === 'open' && (C.skip || []).includes('edge') && !(C.own || []).length) || (js && (C.skip || []).includes('edge') && name === C.own[C.own.length - 1][0])) await variants(S[1], r, sys, A, check, advance);
+          }
+        }
+        S.forEach((s, i) => { if (s.errors.length > e0[i] && i) bad.push({ route: r, sys, step: 'errors', at: 'pageerror', old: null, new: s.errors.slice(e0[i]).map((x) => x.message).join(' | ').slice(0, 300) }); });
+      }
+      if (!flag('--no-project')) {
+        // the project file: same content; then the file of the new page opened in both
+        const file = await both(S, (s) => s.page.evaluate(() => { window.WTS_nav('home'); const p = JSON.parse(JSON.stringify(window.WTS_project.payload())); return p; }));
+        const strip = (p) => JSON.parse(JSON.stringify(p, (k, v) => (/^(savedAt|at|t|ts|updated|savedMs|modified)$/.test(k) || k === 'meta' ? undefined : typeof v === 'string' && v[0] === '{' ? (() => { try { return JSON.parse(v); } catch (e) { return v; } })() : v)));
+        const a = strip(file[0]).modules, b = strip(file[1]).modules; delete a.runs; delete b.runs;
+        check('project', sys, 'file', { project: a }, { project: b });
+        await both(S, async (s) => { await s.page.evaluate((f) => { window.WTS_project.loadFromObject(f); }, file[1]); await advance(s, 1500); });
+        for (const r of routes) {
+          await both(S, async (s) => { await P.navTo(s, r); await advance(s, CASES[r] && CASES[r].wait || 250); });
+          const [A, B] = await both(S, (s) => s.page.evaluate(readPage, r)); check(r, sys, 'file opened', A, B);
+        }
+      }
+      await both(S, (s) => s.close());
+      console.log('[ui-check] ' + sys + ': ' + routes.length + ' pages, ' + states + ' states compared so far, ' + bad.length + ' differences, ' + Math.round((Date.now() - t0) / 1000) + ' s');
+    }
+  } finally { await browser.close(); await Promise.all(srv.map((x) => x.close())); }
+  if (arg('--out')) fs.writeFileSync(arg('--out'), JSON.stringify({ bad, sizeOnly: Object.keys(sizeOnly) }, null, 1));
+  const by = {}; bad.forEach((d) => { (by[d.route] = by[d.route] || []).push(d); });
+  Object.keys(by).forEach((r) => { console.log('FAIL ' + r + ' (' + by[r].length + ')'); by[r].slice(0, flag('--verbose') ? 40 : 4).forEach((d) => console.log('     ' + d.sys + ', ' + d.step + ', ' + d.at + '\n       old ' + JSON.stringify(d.old) + '\n       new ' + JSON.stringify(d.new))); });
+  ALLOWED.forEach((x, i) => { if (!used.has(i) && !only) console.log('[note] allowed difference not met: ' + x.route + ' ' + x.at); });
+  if (Object.keys(sizeOnly).length) console.log('[note] charts drawn at another width (up to 12 %): ' + Object.keys(sizeOnly).join(' '));
+  console.log(bad.length ? '[FAIL] ' + bad.length + ' differences on ' + Object.keys(by).length + ' of ' + pages + ' pages' : '[ok] ' + pages + ' pages, ' + states + ' states: old and new are equal');
+  return bad.length ? 1 : 0;
+}
+// The new page alone in other forms: every tab open in turn, menu hidden, help open. The report must be the one of the old page.
+async function variants(s, route, sys, A, check, advance) {
+  const p = s.page, keep = (o) => { const x = Object.assign({}, o); delete x.state; return x; };
+  const tabs = await p.evaluate(() => (window.WTS_panes && window.WTS_panes.list ? window.WTS_panes.list().map((l) => ({ key: l.key, ids: l.ids, now: l.id })) : []));
+  for (const l of tabs) for (const id of l.ids) { await p.evaluate(([k, i]) => window.WTS_panes.open(k, i), [l.key, id]); await advance(s, 250); check(route, sys, 'tab ' + l.key + ' ' + id, keep(A), keep(await p.evaluate(readPage, route)), true); }
+  if (await p.evaluate(() => !!(window.WTS_sidebar && window.WTS_sidebar.ready && window.WTS_sidebar.ready()))) { await p.evaluate(() => window.WTS_sidebar.hide()); await advance(s, 250); check(route, sys, 'menu hidden', keep(A), keep(await p.evaluate(readPage, route)), true); await p.evaluate(() => window.WTS_sidebar.show()); await advance(s, 250); }
+  if (await p.evaluate(() => !!(window.WTS_help && window.WTS_help.dock))) { await p.evaluate(() => window.WTS_help.openCurrent()); await advance(s, 500); check(route, sys, 'help open', keep(A), keep(await p.evaluate(readPage, route)), true); await p.evaluate(() => window.WTS_help.dock.close()); await advance(s, 250); }
+}
+
+async function writeOrder(route) {
+  const pw = P.loadPlaywright(), srv = await P.startServer({ pageHtml: fs.readFileSync(arg('--old'), 'utf8') }), b = await P.launch(pw);
+  try {
+    const s = await P.freshSession(b, { base: srv.base, viewport: { width: 1440, height: 900 }, clock: CLOCK, seed: SEED }); await P.navTo(s, route);
+    const T = await s.page.evaluate(() => {
+      const root = document.getElementById('pgBody'), out = [], by = new Map(), title = (b) => { const e = b && b.querySelector('.card-title,.rbox-title'); return e && e.closest('.card,.rbox') === b ? e : null; };
+      root.querySelectorAll('.fg-item,table').forEach((f) => {
+        if (f.closest('.rp-skip') || f.closest('[id$="_res"]') || (!f.matches('table') && f.closest('table'))) return;
+        const c = f.querySelector('input,select,textarea'); let b = f.closest('.card,.rbox'); while (b && root.contains(b) && !title(b)) b = b.parentElement && b.parentElement.closest('.card,.rbox');
+        if (!c || !b || !title(b)) return;
+        if (!by.has(b)) { const x = title(b).cloneNode(true); x.querySelectorAll('button,input,select,textarea,script,style,.wts-help-icon').forEach((n) => n.remove()); const o = { title: x.textContent.replace(/\s+/g, ' ').trim(), ids: [] }; by.set(b, o); out.push(o); }
+        if (!f.matches('table') && c.id) by.get(b).ids.push(c.id);
+      });
+      return out;
+    });
+    console.log('(window.WTS_rpOrder = window.WTS_rpOrder || {}).' + route + ' = ' + JSON.stringify(T).replace(/"(title|ids)":/g, '$1:').replace(/'/g, '\\u0027').replace(/"/g, "'") + ';'); await s.close();
+  } finally { await b.close(); await srv.close(); }
+  return 0;
+}
+
+(async () => {
+  let code = 0;
+  if (flag('--list')) { const h = fs.readFileSync(path.join(P.ROOT, P.PAGE), 'utf8'); console.log((h.match(/data-p="[a-z0-9_]+"/g) || []).length + ' buttons in the markup; the plug-in pages come at run time'); }
+  else if (arg('--write-order')) code = await writeOrder(arg('--write-order'));
+  else if (flag('--compare')) code = await compare();
+  else { console.log('usage: node prism-build/ui-check.js --compare --old <old html> [--route a,b] | --write-order <route> --old <old html>'); code = 2; }
+  process.exit(code);
+})().catch((e) => { console.error('[ui-check] ' + (e.stack || e)); process.exit(1); });

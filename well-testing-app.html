@@ -3037,6 +3037,9 @@ function _blockTitleEl(b) {
 // such field is empty, every select still shows its default option, and its
 // plain cells hold at most a row number or a dash (e.g. unused test points 4-6
 // whose only content is a "Transient" dropdown). Checkboxes/radios count as content.
+// 6.3: a cell with .rp-skip in a table of inputs (a live velocity beside a pipe size) stays out of heading and rows. A table of results keeps
+// every cell as before (Well Performance marks its action column so, and "in use" stands in its report).
+const _rpCells = (tr, all) => all ? [...tr.cells] : [...tr.cells].filter(c => !c.classList.contains('rp-skip'));
 function _blankCtlRow(tr) {
     const ctls = [...tr.querySelectorAll('input, select, textarea')].filter(_reportableCtl);
     if(!ctls.some(c => c.tagName !== 'SELECT' && c.type !== 'checkbox' && c.type !== 'radio')) return false;
@@ -3049,7 +3052,7 @@ function _blankCtlRow(tr) {
             if(i !== (d === -1 ? 0 : d)) return false;
         } else if(String(c.value || '').trim() !== '') return false;
     }
-    for(const td of tr.cells) {
+    for(const td of _rpCells(tr)) {
         if(td.querySelector('input, select, textarea')) continue;
         if(!/^(#?\d+\.?|[—–-])?$/.test(_cleanText(td))) return false;
     }
@@ -3059,16 +3062,16 @@ function _tableItem(tbl) {
     const rows = [...tbl.rows].filter(_isShown);
     if(!rows.length) return null;
     let head = null, body = rows;
+    const hasCtl = !!tbl.querySelector('input, select, textarea');
     if(tbl.tHead && tbl.tHead.rows.length) {
-        head = [...tbl.tHead.rows[tbl.tHead.rows.length-1].cells].map(_thText);
+        head = _rpCells(tbl.tHead.rows[tbl.tHead.rows.length-1], !hasCtl).map(_thText);
         body = rows.filter(r => r.parentElement !== tbl.tHead);
     } else if([...rows[0].cells].every(c => c.tagName === 'TH')) {
-        head = [...rows[0].cells].map(_thText);
+        head = _rpCells(rows[0], !hasCtl).map(_thText);
         body = rows.slice(1);
     }
-    const hasCtl = !!tbl.querySelector('input, select, textarea');
     if(hasCtl) body = body.filter(tr => !_blankCtlRow(tr));
-    const data = body.map(tr => [...tr.cells].map(td => {
+    const data = body.map(tr => _rpCells(tr, !hasCtl).map(td => {
         const ctls = [...td.querySelectorAll('input, select, textarea')].filter(_reportableCtl);
         if(ctls.length) return { t: ctls.map(_ctlValue).filter(Boolean).join(' '), span: td.colSpan || 1 };
         const colorEl = (td.children.length === 1 && td.firstElementChild.style && td.firstElementChild.style.color) ? td.firstElementChild : td;
@@ -3185,6 +3188,10 @@ function collectPageReport(root, opts) {
     };
     // Tabs with kept panes (__tabDraw): the open tab, and every other one that was calculated. With more than one, a section carries its tab's name.
     const panes = [...root.querySelectorAll('[data-pane]')].filter(p => !p.hasAttribute('data-pane-off') || p.querySelector('[id$="_res"] .rrow, [id$="_res2"] .rrow, [id$="_res"] .rbox, [id$="_res2"] .rbox'));
+    // 6.3: a field that moved on the screen is printed under its old heading, in the old order: WTS_rpOrder[route] = [{title, ids:[…]}, …]
+    // (a heading with an empty ids only keeps its place). ui-check.js --write-order prints the table from the old page.
+    const order = window.WTS_rpOrder && window.WTS_rpOrder[page], home = order ? Object.create(null) : null, moved = [];
+    if(order) order.forEach((s, i) => s.ids.forEach((id, k) => { home[id] = { s: i, k }; }));
     const loose = new Map();
     const VERDICT = /^(✓|✗|✔|✘|⚠|PASS\b|FAIL\b)/;
     const NOTE_HEAD = /^(rationale|notes?|recommendations?|interpretation|assessment|conclusions?)$/i;
@@ -3207,6 +3214,7 @@ function collectPageReport(root, opts) {
             if(!vals.length || !label) return;
             const it = { type:'kv', label, value: vals.join(' '), kind:'input' };
             if(withUnits && vals.length === 1) { const u = _ctlUnit(ctls[0], label); if(u) it.unit = u; const n = _selNum(ctls[0]); if(n !== null) it.num = n; }
+            if(home && home[ctls[0].id]) { moved.push({ it, h: home[ctls[0].id] }); return; }
             sec(el).items.push(it);
         } else if(el.matches('.rrow')) {
             const vEl = el.querySelector('.rv'), l = _cleanText(el.querySelector('.rl')), v = _cleanText(vEl);
@@ -3266,6 +3274,17 @@ function collectPageReport(root, opts) {
         if(!s.title) s.title = isInput ? 'Inputs' : s.items.every(i => i.type === 'chart') ? 'Charts' : 'Results';
         (isInput ? model.inputs : model.results).push(s);
     });
+    if(order) {
+        const by = order.map(s => ({ title: s.title, inRes: false, items: [] }));
+        moved.sort((a, b) => a.h.s - b.h.s || a.h.k - b.h.k).forEach(m => by[m.h.s].items.push(m.it));
+        const rest = model.inputs; model.inputs = [];
+        by.forEach(s => {
+            const i = rest.findIndex(r => r.title === s.title);
+            if(i >= 0) { s.items = s.items.concat(rest[i].items); rest.splice(i, 1); }
+            if(s.items.length) model.inputs.push(s);
+        });
+        rest.forEach(r => model.inputs.push(r));
+    }
     const old = _staleSec(root, false);   // results left out because an input was changed since: said in words
     if(old) {
         // refs = the sections that are no result (a table of limits, a guide): what is calculated stands in a result box
