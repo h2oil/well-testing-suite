@@ -64,7 +64,8 @@ module.exports = [
     wp: WP, opts: OPTS,
     run(app, assert) {
       const S = app.win.WTS_shell;
-      assert.deepStrictEqual(Array.from(S.ACTIONS), ['save', 'open', 'quickReport', 'switchWell', 'units', 'decimalComma', 'analyse', 'settings', 'help'], 'fixture ACTIONS (analyse = PRiSM)');
+      assert.deepStrictEqual(Array.from(S.ACTIONS), Array.from(FIX.ACTIONS), 'fixture ACTIONS');
+      assert.deepStrictEqual(Array.from(S.ACTIONS), Array.from(app.win.WTS_header.table(), (x) => x.id), '6.3: the commands are those of the header');
       app.hook.nav('aga3'); app.flush(3); app.hook.nav('home'); app.flush(3);
       const empty = S.search('');
       assert.strictEqual(empty[0].route, 'aga3', 'recent page first');
@@ -74,7 +75,7 @@ module.exports = [
     },
   },
   {
-    name: 'SH4 Settings: units / decimal comma / site atmospheric pressure act through the shared APIs; each control says "this device" or "this project" (KEY_CLASS); Esc closes',
+    name: 'SH4 Units menu (6.3: units, decimal comma and site atmospheric pressure stand there, Settings has one line with a button) and Settings; each control says "this device" or "this project" (KEY_CLASS); Esc closes',
     wp: WP, opts: OPTS,
     run(app, assert) {
       const w = app.win, S = w.WTS_shell;
@@ -85,15 +86,17 @@ module.exports = [
         const want = /^job/.test(FIX.KEY_CLASS[k]) ? 'job' : FIX.KEY_CLASS[k].split(' ')[0];
         assert.strictEqual(S.KEY_CLASS[k], want, k);
       });
-      app.change('wtsSetUnits', 'metric');
-      assert.strictEqual(w.WTS_units.getSystem(), 'metric', 'units switched');
-      app.el('wtsSetDc').checked = true; app.change('wtsSetDc');
-      assert.strictEqual(!!w.WTS_a11y.decimalComma(), true, 'decimal comma on');
-      app.el('wtsSetPatm').value = '12.2'; app.click('wtsSetPatmOk');
-      assert.strictEqual(w.WTS_baseConditions.patm.get(), 12.2, 'site atmosphere set (job key)');
-      assert.ok(/12\.2 psia/.test(app.el('wtsSetMsg').textContent));
-      app.el('wtsSetPatm').value = ''; app.click('wtsSetPatmOk');
-      assert.strictEqual(w.WTS_baseConditions.patm.get(), null, 'cleared');
+      assert.ok(!app.el('wtsSet').querySelector('#wtsSetPatm') && !app.el('wtsSetUnits') && !app.el('wtsSetDc'), 'nothing twice');
+      app.click('wtsSetUnitsGo'); assert.ok(!app.el('wtsSet'), 'Settings closes'); const menu = app.el('pgUnitsPanel'); assert.strictEqual(menu.hidden, false, 'the Units menu opens');
+      ['wts_units_imperial', 'wts_units_metric', 'wts_base_select', 'wts_dec_comma', 'wtsSetPatm'].forEach((id) => assert.ok(menu.contains(app.el(id)), id + ' stands in the menu'));
+      const P = w.WTS_baseConditions.patm, el = app.el('wtsSetPatm'), set = (v) => { el.value = v; app.change('wtsSetPatm'); };
+      set('12.2'); assert.strictEqual(P.get(), 12.2, 'site atmosphere set (job key)');
+      set('99'); assert.strictEqual(P.get(), 12.2, 'refused'); assert.strictEqual(el.value, '12.2', 'the value from before is back'); assert.ok(/4 to 16 psia/.test(app.find('.wts-ue[role=alert]').textContent), 'and says why');
+      app.click('wts_units_metric'); assert.strictEqual(w.WTS_units.getSystem(), 'metric', 'units switched'); assert.strictEqual(menu.hidden, false, 'the menu stays open');
+      assert.ok(Math.abs(parseFloat(el.value) - 84.1) < 0.1, 'the field shows kPa(a): ' + el.value); set('100'); assert.ok(Math.abs(P.get() - 14.504) < 0.001, 'typed in kPa(a), kept in psia: ' + P.get());
+      app.click('wts_dec_comma'); assert.strictEqual(!!w.WTS_a11y.decimalComma(), true, 'decimal comma on');
+      set(''); assert.strictEqual(P.get(), null, 'cleared'); P.set(13); assert.ok(Math.abs(parseFloat(el.value) - 89.6) < 0.1, 'set elsewhere: the field follows'); P.set(null); assert.strictEqual(el.value, '');
+      S.openSettings();
       // the cloud switch (web, ACCT block) writes the same device key as ?cloud=0 / ?cloud=1
       const cl = app.el('wtsSetCloud');
       assert.ok(cl, 'cloud row (web build)');

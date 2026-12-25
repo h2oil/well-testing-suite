@@ -10123,7 +10123,7 @@ var CSS = [
     '.hist .btn-sm{padding:7px 12px;font-size:12px;min-height:34px}',
     '.hist .hist-seg{display:inline-flex;flex-wrap:wrap;gap:2px;background:var(--bg1);border:1px solid var(--border);border-radius:8px;padding:2px}',
     '.hist .hist-seg button{background:transparent;border:0;color:var(--text2);font-size:12px;font-weight:600;padding:7px 10px;border-radius:6px;cursor:pointer;min-height:32px}',
-    '.hist .hist-seg button.on{background:var(--accent);color:#fff}',
+    '.hist .hist-seg button.on{background:var(--accent);color:var(--on-accent)}',
     '.hist .hist-chips{display:flex;flex-wrap:wrap;gap:6px;margin:10px 0 0}',
     '.hist .hist-chip{display:inline-flex;align-items:center;gap:6px;border:1px solid var(--border);border-radius:999px;padding:5px 10px;font-size:12px;cursor:pointer;background:var(--bg1);color:var(--text2);min-height:30px}',
     '.hist .hist-chip.on{color:var(--text);border-color:var(--border-light);background:var(--bg4)}',
@@ -10406,6 +10406,7 @@ function cvSize(cv) {
     var narrow = w < 560, h = narrow ? 260 : 340;
     if (cv.width !== Math.round(w * dpr)) cv.width = Math.round(w * dpr);
     if (cv.height !== Math.round(h * dpr)) cv.height = Math.round(h * dpr);
+    if (cv.style && cv.style.height !== h + 'px') cv.style.height = h + 'px';      // 6.3: the box follows the drawing (it hangs on the page column now, not on the window)
     return { w: w, h: h, dpr: dpr, narrow: narrow };
 }
 function trendSeries() {
@@ -11061,7 +11062,7 @@ return o;
 function N(p, w) { return { pattern: p, why: w || 'label and default on the page' }; }
 return { guides: {
 
-flare: Q('flare', '1b089f48', 'radiation, exclusion zone, noise', 'API Standard 521', 'flareghg dispersion', {
+flare: Q('flare', '793614a3', 'radiation, exclusion zone, noise', 'API Standard 521', 'flareghg dispersion', {
 notDocumented: [N('^fl_(t1|t2|he|hp|np|ns|mw|eff|nhv|F|V|tau|clbl|ambN)$|^fl_bg', 'tabs, drawing settings, or label and default on the page')],
 purpose: 'Flame length, radiation distances and noise around a flare or burner.',
 what: ['API 521 point-source method. Inputs stay in MMSCFD, BTU/SCF, m, m/s, Celsius.'],
@@ -11350,7 +11351,7 @@ setup: [{ action: 'modbusSimDemo' }], callouts: [{ sel: '#mbc_res .rbox-title', 
 },
 
 historian: {
-route: 'historian', reviewed: 'v6.1.1', reviewedSrc: '4cea1a0d', units: 'field',
+route: 'historian', reviewed: 'v6.1.1', reviewedSrc: 'ab535e82', units: 'field',
 notice: 'Values are stored in the unit they were recorded in. “Values in: app units” shows the trend, table and export in the app units (Field units or Metric).',
 keywords: ['history', 'database', 'backup', 'restore', 'retention', 'rollup', 'xlsx'],
 notDocumented: nd('button, in the steps', 'demo_btn demohist_btn refresh_btn modbus_btn modbus_btn2 custom_apply live_btn reset_btn png_btn prev_btn next_btn copy_btn sort_btn export_btn import_btn ret_btn engine_btn persist_btn purge_btn clear_btn'),
@@ -11726,7 +11727,7 @@ G.WTS_helpContent.factories.push({ group: 'overview', routes: ['home', 'help', '
 var R = 'v3.3.2', N = 'none';
 function v(alt, cap, co) { return [{ id: 'view', view: 'both', alt: alt, caption: cap, callouts: co }]; }
 return { guides: {
-home: { route: 'home', reviewed: 'v6.3', reviewedSrc: '6f6525b4', units: N, keywords: ['dashboard', 'start page', 'favourites', 'recent', 'job', 'search'],
+home: { route: 'home', reviewed: 'v6.3', reviewedSrc: '2fd0604e', units: N, keywords: ['dashboard', 'start page', 'favourites', 'recent', 'job', 'search'],
 notDocumented: [{ id: 'dash_search', why: 'the search box of step 2 (it has a placeholder, not a label)' }],
 purpose: 'The start page: the job at a glance, and every module in one list.',
 what: ['The first line is the job of the active well: its flow periods, the pages with results and the last report.', 'Below stands one box for each group of the menu, with one row for each module. The tooltip of a row says what the module does.'],
@@ -11743,7 +11744,7 @@ pitfalls: ['Favourites and Recent belong to this device. They are not in project
 noRefs: 'A start page; no calculation.', related: ['help', 'clientinfo'],
 shots: v('Dashboard with the job line, the search box and the list of modules', 'The Dashboard as it opens',
 [{ sel: '#dash_search', n: 1 }, { sel: '#dash_quick', n: 2 }, { sel: '.dash-sec[data-group] .dash-card', n: 3 }]) },
-help: { route: 'help', reviewed: 'v6.3', reviewedSrc: 'c2afe969', units: N, keywords: ['help', 'guide', 'user guide', 'manual', 'training', 'how to'],
+help: { route: 'help', reviewed: 'v6.3', reviewedSrc: 'a1cee95c', units: N, keywords: ['help', 'guide', 'user guide', 'manual', 'training', 'how to'],
 notDocumented: [{ id: 'help_q', why: 'search (step 4)' }, { id: 'help_back', why: 'Back (step 7)' }, { id: 'help_lb_x', why: 'closes a screenshot' },
 { id: 'help_offline', why: 'offline screenshots' }, { pattern: '^help_(print_|pm)', why: 'print (step 8)' }],
 purpose: 'Help beside every page, and here a guide for every module, with search, "How do I…" tasks, two training courses and field scenarios.',
@@ -12620,7 +12621,7 @@ related: ['esdhi', 'pipelife'],
 shots: [Sh('view', 'both', 'ESD Lo-Pilot inputs', '', ['#wts_esdlo_location~1', '#wts_esdlo_qleak~2']),
 Sh('res', 'desktop', 'Status card', RES, [], { target: '#wts_esdlo_status', setup: CL('#wts_esdlo_calc_btn', '#wts_esdlo_results .dtable') })]
 }),
-hydrate: Gd('hydrate', '689ff28e', '', {
+hydrate: Gd('hydrate', '6492c5e8', '', {
 keywords: ['methanol', 'glycol'],
 notDocumented: ['wts_hydrate_run~step 4', 'wts_hydrate_gocj~opens [[cheminj]]', '^wts_hydrate_set(all|_[0-3])$~refill', '^(hy_(up|dn|tgt)|wts_hydrate_inj)_~as listed'],
 purpose: 'Hydrate temperature at four points of the spread, and the methanol or glycol rate that keeps each out of hydrates.',
@@ -13405,7 +13406,7 @@ problems: ['The rate differs from the flow computer~Compare base pressure, gravi
 refs: [{ std: 'AGA Report No. 3 / API MPMS Ch. 14.3', note: 'orifice flow equation' }], related: ['orifice', 'gaspvt', 'sepqc'],
 shots: [view('AGA-3 page as it opens', ['#a_pD', '#a_dP']), res('#a_res > .cols-2', '#a_res .rbox', 'Flow Results and Intermediate Values', { sel: '#a_res .rbox:nth-child(1)', n: 3 })] },
 
-oilgas: { route: 'oilgas', reviewed: V, reviewedSrc: '3f193e40', units: 'dual', keywords: ['GOR', 'CGR', 'meter', 'VCF', 'shrinkage', 'separator reading'],
+oilgas: { route: 'oilgas', reviewed: V, reviewedSrc: '4c59ce87', units: 'dual', keywords: ['GOR', 'CGR', 'meter', 'VCF', 'shrinkage', 'separator reading'],
 purpose: 'Oil rate from two meter readings, orifice gas rate and their ratio ([[glossary#gor|GOR]]), for one reading at the separator.',
 topics: [{ id: 'page', title: 'Oil and gas rate',
 quick: ['In **Oil Rate** type the minutes between the two readings and both meter readings.', 'Type the hydrometer reading as **API Gravity**, its temperature, and the **Oil Line Temp** at the meter.',
@@ -13424,7 +13425,7 @@ outputs: ['Oil Rate~Stock-tank barrels per day, after meter factor, shrinkage, B
 'GOR, CGR~Gas over oil and oil over gas. A dash means that one of the two is zero.', 'Gas volume basis~The standard conditions of the gas. Change them in the Units menu of the header.'],
 verdicts: ['⚠~outside the Dranchuk~Pressure or temperature is outside the range of Z. Take the gas rate as approximate, or use a Z from an analysis on [[aga3]].', '⚠~is above 0.2~The differential is too high for the line pressure: a larger plate.', '⚠~is below 4,000~Too little gas for this run: do not report the gas rate.'],
 method: ['Oil: meter difference × meter factor × shrinkage × (1 − BS&W) × VCF, scaled to a day. The tables are the 1980 crude oil tables 5A and 6A.', 'Gas: the orifice method of the AGA-3 page. This page has no CO2, H2S or N2: for sour or rich gas use [[aga3]].'],
-limits: ['One reading at a time. For a whole test use [[testlog]].', 'The gas volume is at {{14.73|pressureBase}} unless you choose other standard conditions; the AGA-3 page opens with {{14.696|pressureBase}}.'],
+limits: ['One reading at a time. For a whole test use [[testlog]].', 'The gas volume is at {{14.73|pressureBase}} unless you choose other standard conditions; the AGA-3 page opens with {{14.696|pressureBase}}.', 'Without a [[start#units|site pressure]] the atmosphere is taken as {{14.696|pressureA|3}}. The result names it.'],
 example: { title: 'The values the page opens with', set: { og_int: 60, og_api: 35, og_ht: 80, og_m0: 1000, og_m1: 1004.5, og_olt: 120, og_bsw: 2, og_mf: 1, og_sf: 0.95, og_run: 4, og_plate: 2, og_sp: 500, og_dp: 50, og_gg: 0.75, og_gt: 100 }, calc: 'calcOilGas',
 setup: ['{{4.5|volume|1}} in 60 min, API 35, BS&W 2 %. Plate {{2|lengthSmall}}, {{500|pressureG}}, {{50|pressureSmall60}}.'],
 result: ['Oil {{97.7|liquidRate|1}} (VCF 0.9719), gas {{3792.6|gasRateSmall|1}} (Cd 0.60315), GOR {{38809|gor}}.'],
@@ -13482,20 +13483,20 @@ boldExempt: ['Controlling Choke'],
 purpose: 'Two chokes in line: the pressure between them, which one controls the well, and the rate they pass.',
 topics: [{ id: 'page', title: 'Dual choke',
 quick: ['Type **Upstream Pressure** and **Downstream Pressure** of the pair, and the temperature.', 'Choose the **Fluid Type**. For oil wells choose Multiphase and type [[glossary#gor|GOR]] and **Water Cut**.',
-'Type **Choke 1 Size** (first in the flow) and **Choke 2 Size** in 64ths of an inch.', 'Press **Calculate**.', 'Read the pressure between the chokes and the **Controlling Choke**: only a change on that one moves the well.'],
+'Type **Choke 1 Size** (first in the flow) and **Choke 2 Size** in 64ths of an inch.', 'Press **Calculate**.', 'Read the pressure between the chokes and the **Controlling Choke**. It has the larger effect on the rate; the other one has a smaller one.'],
 inputs: ['Upstream Pressure~c_P1~p~1500~Before the first choke.', 'Downstream Pressure~c_P3~p~500~Behind the second choke. It must be below the first.', 'Local Atmospheric Pressure~c_patm~A~14.696~' + ATM,
 'Fluid Type~c_ft~~Gas Only~Gas Only for dry gas. Multiphase for oil with its gas and water: another formula is used.', 'Flowing Temp~c_T~t~150~Upstream of the first choke. Used for gas.',
 'Choke 1 Size~c_s1~n~32~Bore of the first choke in 64ths of an inch.', 'Choke 1 Cd~c_cd1~x~0.85~Discharge coefficient, up to 1. Counts for gas only.', 'Choke 2 Size~c_s2~n~24~Bore of the second choke. The smaller one takes most of the pressure drop.', 'Choke 2 Cd~c_cd2~x~0.85~As above. Gas only.',
 'Gas Specific Gravity~c_SG~s~0.65~Air = 1. Used for gas.', 'Oil Gravity~c_API~a~35~For the record only: no result depends on it.', 'GOR~c_GOR~g~800~Multiphase only. The page takes the water off to get gas over liquid.', 'Water Cut~c_WC~%~10~Multiphase only, 0 to 99 %.'],
 outputs: ['Intermediate Pressure (P2)~Between the chokes. Compare it with the rating of the pipe and the equipment there.', 'Equivalent Choke Size~The one [[glossary#bean|bean]] that would do what the two do together.', 'Choke 1 Critical?, Choke 2 Critical?~YES: what happens behind that choke does not reach the well.',
-'Controlling Choke~The one that sets the rate.', 'Gas Rate~Through both, at the standard conditions named under the result.', 'Liquid Rate, Oil Rate (Gilbert)~Multiphase: all liquid, and the oil in it.'],
+'Controlling Choke~The one with the larger effect on the rate. A change on the other one moves P2, and through it the rate, but less.', 'Gas Rate~Through both, at the standard conditions named under the result.', 'Liquid Rate, Oil Rate (Gilbert)~Multiphase: all liquid, and the oil in it.'],
 verdicts: ['⚠~Z upstream of~Pressure or temperature is outside the range of Z. Take P2 and the rate as approximate.'],
 method: ['Gas: the nozzle equation on both chokes; P2 is moved until both pass the same rate. Z comes from Gas PVT.', 'Multiphase: Gilbert on both chokes in the same way. Above a pressure ratio of 0.588 an extension is used that is provisional: not checked against a published example.'],
 limits: ['The multiphase rate is an estimate for the choice of a bean, not a measurement.', 'No pressure loss in the pipe between the chokes.'],
 example: { title: 'Gas, 32/64 then 24/64', set: { c_P1: 1500, c_P3: 500, c_patm: 14.696, c_ft: 'gas', c_T: 150, c_s1: 32, c_cd1: 0.85, c_s2: 24, c_cd2: 0.85, c_SG: 0.65 }, calc: 'calcChoke',
 setup: ['{{1500|pressureG}} to {{500|pressureG}}, {{150|temperature}}, gravity 0.65.'], result: ['P2 {{1400.8|pressureG|1}}. The 24/64 choke takes 90 % of the drop, is critical and controls the well.', 'Equivalent bean 22.4/64, {{4155.3|gasRateSmall|1}}.'],
 check: { kind: 'page', calc: 'calcChoke', set: { c_P1: '1500', c_P3: '500' }, expectText: ['Intermediate Pressure (P2)1,400.8 psig', 'Equivalent Choke Size22.4/64', 'Gas Rate4,155.3 MSCF/D'] } },
-problems: ['I changed choke 1 and nothing happened~Choke 2 controls. Change that one, or make choke 1 the smaller of the two.', 'The line between the chokes is not rated for P2~Take more drop on the first choke: make it smaller or the second one larger.'] }],
+problems: ['I changed the other choke and the rate moved too~It does: it moves P2. In the example choke 1 from 32/64 to 40/64 gives 4 % more, to 28/64 gives 5 % less, to 22/64 gives 20 % less.', 'When does choke 1 control?~When it is critical, not when it is the smaller one. With 22/64 before 24/64 choke 2 still controls. As long as neither is critical, the one that takes the larger share of the drop controls.', 'The line between the chokes is not rated for P2~Take more drop on the first choke: make it smaller or the second one larger.'] }],
 verdictCases: [{ set: { c_P1: '14000', c_P3: '8000' }, calc: 'calcChoke' }],
 refs: [{ std: 'API 14B', note: 'gas choke equation' }, { std: 'Gilbert (1954)', note: 'bean formula' }], related: ['chokeperf', 'chokeflow', 'chokecnv', 'wts'],
 shots: [view('Dual Choke page', ['#c_P1', '#c_P3']), res('#c_res > .cols-2', '#c_res .rbox', 'Choke Results and Flow Estimate', { sel: '#c_res .rbox:nth-child(1) .rrow:nth-child(2)', n: 3 })] },
@@ -13503,7 +13504,7 @@ shots: [view('Dual Choke page', ['#c_P1', '#c_P3']), res('#c_res > .cols-2', '#c
 chokecnv: { route: 'chokecnv', reviewed: V, reviewedSrc: '5fd92255', units: 'none', keywords: ['64ths', 'mm', 'inches', 'bean size'],
 purpose: 'A choke size in 64ths of an inch, decimal inches and millimetres.',
 topics: [{ id: 'page', title: 'Choke size',
-quick: ['Type the size you know in one of the three boxes under **Enter Any One Value**.', 'Read the other two. They change as you type.', 'Look in **Common Sizes** for the [[glossary#bean|beans]] that are usually in the box.'],
+quick: ['Type the size you know in one of the three boxes under **Enter Any One Value**.', 'Read the other two. They change as you type; clearing one box clears all three.', 'Look in **Common Sizes** for the [[glossary#bean|beans]] that are usually in the box.'],
 inputs: ['Size~cc_64~~~The number stamped on most beans: 32 means 32/64, half an inch.', 'Decimal Inches~cc_in~~~As measured with a caliper.', 'Millimeters~cc_mm~~~For a bean stamped in mm. 1 mm is about 2.5 sixty-fourths.'],
 outputs: ['Common Sizes~8/64 to 64/64 in inches and mm.'],
 limits: ['Only the bore. A worn bean flows like a larger one: measure it, or tune the Cd on [[chokeperf]].', 'The units setting of the app does not change this page.'],
@@ -13568,7 +13569,7 @@ inputs: ['From~uc_val~~~A number, or a number with its unit. A unit of another k
 outputs: ['Quick Reference~The value in every other unit of the kind. A dash means that the value makes no sense there, for example below absolute zero.'],
 method: ['Fixed factors. Under the table stands the basis where one is needed, for example of standard gas volumes.'],
 limits: ['Pressure is converted as a number: gauge stays gauge and absolute stays absolute. The atmosphere is not added.', 'The units setting of the app does not change this page.'],
-example: { title: 'A gas rate', set: { uc_val: 1000 }, setup: ['1000 SCF/D.'], result: ['28.316847 Sm3/d.'], check: { kind: 'page', set: { uc_val: '1000' }, expectText: ['Sm3/d28.316847'] } },
+example: { title: 'A gas rate', noLoad: 'the unit lists beside the field belong to the open kind: on Pressure 1000 would be psi', setup: ['1000 SCF/D.'], result: ['28.316847 Sm3/d.'], check: { kind: 'page', set: { uc_val: '1000' }, expectText: ['Sm3/d28.316847'] } },
 problems: ['Do I need this page at all?~In most number fields you can type another unit at once, for example 150 bar in a psig field: see [[start#units|Units]].'] }],
 noRefs: 'Fixed factors.', related: ['analogsig', 'gaspvt', 'chokecnv'],
 shots: [{ id: 'view', view: 'both', alt: 'Unit Conversions', caption: 'The page as it opens', callouts: [{ sel: '#pgBody .tabs', n: 1 }, { sel: '#uc_val', n: 2 }] }] }
@@ -13613,32 +13614,32 @@ callouts: [{ sel: '#sb_search', n: 1 }, { sel: '#wts_well_host', n: 2 }, { sel: 
 { id: 'header', view: 'desktop', target: '.page-actions', alt: 'Header tools: well, Save, units, PDF, Quick Report, search and settings', caption: 'The tools in the header' }] },
 
 { id: 'dashboard', title: 'Dashboard', keywords: ['home', 'favourites', 'recent', 'job'],
-quick: ['Look at the job in the first line: the well, its flow periods, the pages with results and the last report. Press a page there to open it.', 'Pick a page from the list: the boxes and their order are those of the menu on the left. The tooltip of a row says what the page does.', 'Or type in the search field: a name, a method or a standard. Pages that do not match go away.', 'Press ☆ at the end of a row to keep the page beside the search field, ★ to take it off again. The pages you opened last stand there too.'],
+quick: ['Look at the job in the first line: the well, its flow periods, the pages with results and the last report. Press a page there to open it.', 'Pick a page from the list: the boxes and their order are those of the menu on the left. The tooltip of a row says what the page does.', 'Or type in the search field: a name, a method or a standard. Pages that do not match go away. On a phone press a heading to open its group.', 'Press ☆ at the end of a row to keep the page beside the search field, ★ to take it off again. The pages you opened last stand there too.'],
 verdicts: ['✓~~The page has a result that fits its inputs.', '⚠~~The page has a warning, or its result is older than an input (these stand under Inputs changed). Open it and look, or calculate again.'],
 problems: ['The job says no results yet~No page has a result yet for this well.', 'It shows another well~The job follows the active well: change it in the header.'], related: ['start#quick', 'wells', 'testlog'] },
 
 { id: 'units', title: 'Units and standard conditions', names: { fields: 'The units panel' }, keywords: ['metric', 'imperial', 'field units', 'psi', 'bar', 'decimal comma', 'Sm3', 'atmospheric pressure', 'typed unit', 'another unit'],
 quick: ['Press **Field units** in the header (it reads **Metric** when metric is on) and choose the system.', 'To type a value in another unit, type both: **150 bar**, **2,500 kPa**, **12 mm**. Enter sets it, Esc leaves it as it was.', 'The page shows the converted value in the unit of the field. The number you typed is not rounded inside.', 'On a touch screen press the unit in the field: a small box takes the number and the unit.', 'Choose the standard conditions of the gas once for the job, before you compare gas rates.'],
 inputs: ['Units~~~Field units~Field units or Metric, for inputs and results. The calculation is the same: only the numbers you see are converted.', 'Standard conditions of gas~~~calc default~The base of gas volumes. With calc default each page keeps its own basis and names it under the result. The others: 60 °F at 14.696, 14.65 or 14.73 psia, 15 °C or 0 °C at 101.325 kPa.',
-'Sm³ basis~~~Sm³ = scf base~Shown in Metric only: what one Sm³ means, the base above or 15 °C and 101.325 kPa. It is saved with the project.', 'Numbers~~~1,234.5~With 1234,5 results have a decimal comma and no thousands separator, and 12,5 typed is read as 12.5.',
+'Sm³ basis~~~Sm³ = scf base~Shown in Metric only: what one Sm³ means, the base above (1 Sm³ = 35.3147 scf) or 15 °C and 101.325 kPa. It is saved with the project.', 'Numbers~~~1,234.5~With 1234,5 results have a decimal comma and no thousands separator, and 12,5 typed is read as 12.5.',
 'Site atmospheric pressure~~~blank~Turns gauge into absolute pressure on the meter, choke, separator and relief pages and in [[testlog]]. Blank: each page takes its own default. It matters at altitude and at low line pressure.'],
-limits: ['[[prism]] works in oilfield units only and says so on top of the page in Metric.', 'A few pages have fields in one fixed unit. The label names it.', 'Standard conditions change volumes, not the flowing pressures.'],
+limits: ['[[prism]] works in oilfield units only and says so on top of the page in Metric.', 'A few pages have fields in one fixed unit. The label names it.', 'Standard conditions change volumes, not the flowing pressures. They do not follow the site pressure.', 'After a change of the site pressure the result on the screen is worked out again, on [[orifice]] when you next change an input. Results of other pages in the Quick Report are marked out of date.'],
 problems: ['A value changed when I chose Metric~It is the same value converted. Go back and the old number stands there again.', 'What does 1,500 mean?~In field style one thousand five hundred. Where it could mean 1.5 the box asks.', 'Two pages give gas rates 0.2 % apart~They stand on different standard conditions. Set them in the units panel.'], related: ['units', 'start#settings'] },
 
-{ id: 'wells', title: 'Several wells', names: { marks: 'More in the list' }, keywords: ['multi-well', 'new well', 'copy inputs', 'compare'],
+{ id: 'wells', title: 'Several wells', names: { marks: 'More in the list' }, keywords: ['multi-well', 'new well', 'add well', 'copy inputs', 'compare'],
 quick: ['Press the three dots beside the well name and choose **New well…**.', 'Switch between wells with the list in the header. Every page then shows the inputs and results of that well.', 'To start from another well choose **Duplicate this well…**, or copy only the page you are on with **Copy this page’s inputs from**.', '**Compare wells** puts the results of all wells side by side ([[wells]]).'],
 outputs: ['Rename…, Delete this well…~A project has at least one well. A deleted well is gone, unless a project file still holds it.', 'Share read-only snapshot~An HTML file to look at: this page, the job report of the well, or the comparison of all wells.'],
 method: ['Each well has its own inputs, results and test sheet. The project file holds all of them.'],
 problems: ['My inputs are gone~You are probably in another well. Look at the name in the header.', 'I want an empty page~A new well starts with empty pages.'], related: ['wells', 'start#saving'] },
 
-{ id: 'saving', title: 'Saving your work', names: { marks: 'The mark in Save' }, keywords: ['project file', 'autosave', 'backup', 'open', 'new project', 'another device'],
+{ id: 'saving', title: 'Saving your work', names: { marks: 'The mark in Save' }, keywords: ['save', 'project file', 'autosave', 'backup', 'open', 'new project', 'another device'],
 quick: ['You do not have to save while you work: every page keeps its values on this device.', 'Press **Save** to write all wells and all pages into one project file. Do it at the end of a shift.', 'To go on with it, press the arrow beside Save and choose **Open…**, on this or any other device with the app.', '**Save as…** in the same list writes a copy under a new name.', 'Look at the mark in the button before you close the browser.'],
 outputs: ['Empty ring~Your work is only in this browser. No project file has been written yet.', 'Green~The project file holds what you see.', 'Yellow, half filled~Something changed since the file was written. Save again.', 'Not saved, in red~The storage of the device is full or the file could not be written. The line under the header gives the reason.', 'First line of the list beside Save~Says the same in words, with the name and the time of the file.'],
 method: ['The file (.h2oilproj) holds every page of every well, the client data, the PRiSM data and the report snapshots. Settings of the device are not in it: units, number style, favourites, open tabs, menu.', '**New project** clears every page for a new job and keeps the settings and your own name for reports.'],
 limits: ['Clearing the site data of the browser removes everything that is not in a file.'],
 problems: ['How do I move to another device?~Save here, then Open… there.', 'I want to start again~Save, then New project in the list beside Save.', 'Can I share a project?~Yes, send the file. The other person opens it in the app.'], related: ['clientinfo', 'start#wells'] },
 
-{ id: 'reports', title: 'Reports and exports', names: { marks: 'The forms' }, keywords: ['pdf', 'workbook', 'xlsx', 'csv', 'png', 'template', 'daily report', 'check report'],
+{ id: 'reports', title: 'Reports and exports', names: { marks: 'The forms' }, keywords: ['pdf', 'print', 'workbook', 'xlsx', 'csv', 'png', 'template', 'daily report', 'check report'],
 quick: ['Fill in [[clientinfo]] first and press Save Information there: these details go on every report.', 'Press **PDF** for the page you are on. A print-ready page opens: save it as a PDF file.', 'The arrow beside PDF has the other forms: **Workbook**, **Charts**, **CSV table**, **JSON data** and **Copy results**.', 'Press **Quick Report** for one PDF of every page that has a result.', 'The arrow beside Quick Report picks a template: daily, final, or your own.'],
 outputs: ['Workbook .xlsx~A sheet per table, charts you can edit, and a record of inputs and results that can be checked later.', 'Charts .png~The drawings and plots as a picture.', 'CSV table, JSON data~For another program.', 'Copy results~The numbers as text for a mail or a sheet.', 'Templates~All captured pages, daily or final well-test report, or your own choice of pages and blocks. A template can also build the report when a run ends.',
 'Check report…~In the template list. Give it a report file: it says whether the values were changed since the export. It finds edits; it is not a signature.'],
@@ -13646,8 +13647,8 @@ limits: ['A result that is older than its inputs is left out, or marked, until y
 problems: ['A page is missing in the Quick Report~It has no result yet for this well. Open it and calculate.', 'The client name is missing~Press Save Information on Client & Well Info: reports use the saved details.', 'I need one report for all wells~Compare wells on [[wells]], or a job report per well.'], related: ['task#daily', 'task#workbook'] },
 
 { id: 'search', title: 'Search', names: { marks: 'What it finds' }, keywords: ['ctrl+k', 'find', 'command'],
-quick: ['Press **Ctrl+K**, or the magnifier in the header.', 'Type part of a page name, a command, a method or an input of this page: gas, save, nodal, roughness.', 'Choose with ↑ and ↓ and press Enter. Esc closes the box.', 'The search field in the menu on the left finds pages only.'],
-outputs: ['Pages~Every module of the app.', 'Commands~Everything the header can do: save, open, PDF, workbook, wells, units, hide the menu, help.', 'Fields of this page~The inputs of the page that is open, with their tab or heading: Enter goes to the field, also on another tab.'],
+quick: ['Press **Ctrl+K**, or the magnifier in the header.', 'Type part of a page name or of a command, for example gas, nodal or save.', 'Choose with ↑ and ↓ and press Enter. Esc closes the box.', 'The search field in the menu on the left finds pages only.'],
+outputs: ['Pages~Every module of the app.', 'Commands~Everything the header can do: save, open, PDF, workbook, wells, units, hide the menu, help.', 'Fields of this page~Only the inputs of the page that is open, with their tab or heading: Enter goes to the field, also on another tab.', 'Methods and standards~The search field of the Dashboard finds the pages that use one.'],
 problems: ['I look for an explanation, not for a page~Press Search in this panel: it looks through all help texts.'], related: ['start#keyboard', 'tasks'] },
 
 { id: 'settings', title: 'Settings', names: { marks: 'What stands there' }, keywords: ['storage', 'offline', 'install', 'methods register', 'analytics'],
@@ -13698,7 +13699,7 @@ outputs: ['Pump pressure, BHP~What the pump and the formation see at this rate.'
 verdicts: ['✗~above the fracture EMW~Losses are likely: pump or trip slower, take back pressure off, or lighten the fluid.', '✗~below the pore-pressure EMW~Pulling this fast can swab the well in. Trip slower.', '⚠~has no survey~Type the TVD, or say that the well is vertical.'],
 method: ['Friction in the pipe and in the annulus for the fluid you choose, section by section. Surge and swab with the clinging constant.'],
 limits: ['Provisional: not checked against a published example.', 'No tool joints, bit nozzles, cuttings or heave. The annulus is taken as concentric.', 'Down an inner string and back up around it is not worked out. An injection string is named, not taken.'],
-problems: ['A string stands inside the tubing~The page asks which way the flow goes: through it, or in the tubing alone.', 'The verdict line is missing~Type the fracture or the pore-pressure value: they are optional.'], related: ['wellkill', 'schematic'] }],
+problems: ['Do I have to type the strings?~No. One button takes them from the schematic, another takes strings and survey from [[wellperf]].', 'A string stands inside the tubing~The page asks which way the flow goes: through it, or in the tubing alone.', 'The verdict line is missing~Type the fracture or the pore-pressure value: they are optional.'], related: ['wellkill', 'schematic'] }],
 boldExempt: ['Open'],
 noRefs: 'Volume ÷ rate. The circulation card is provisional.', related: ['casing', 'wts', 'complfluids'],
 shots: [{ id: 'view', view: 'both', alt: 'Bottoms Up Time page', caption: 'The page as it opens', callouts: [{ sel: '#bu_q', n: 1 }, { sel: '#bu_vol', n: 2 }, { sel: '#pgBody .btn-primary', n: 3 }] }] }
@@ -47353,7 +47354,7 @@ pipesz: {
   // ── where the user is ────────────────────────────────────────────────
   // Dialogs, drawers, open menus: [selector, key]; the first one that can be seen counts. '' = the page behind it.
   var OVER = [['#wts_explain_dlg', ''], ['#wtsPal', 'start:search'], ['#wtsSet', 'start:settings'], ['.wts-rt-ov', 'start:reports'], ['#wos_viewer', 'wellos~full screen'], ['.wts-take-ov', 'start:screen'],
-    ['#pgUnitsPanel', 'start:units'], ['#pgExportPanel', 'start:reports'], ['#wts_quick_report_host .wts-p', 'start:reports'], ['.wts-file-p', 'start:saving'], ['#wts_well_host .wts-p', 'start:wells'],
+    ['#pgUnitsPanel', 'start:units'], ['#pgExportPanel', 'start:reports'], ['#wts_quick_report_host .wts-p', 'start:reports'], ['.wts-file-p', 'start:saving'], ['#wts_well_menu', 'start:wells'],
     ['#prism_tools_drawer', 'prism:tools'], ['#wtsl_cush_dlg', 'wts:toolbar'], ['#wtsl_drawer', 'wts:alarms'], ['.cj-dlg-ov', 'cheminj']];
   var SOLID = '#wts_explain_dlg,#wtsPal,#wtsSet,.wts-rt-ov,#wos_viewer,#prism_tools_drawer,.wts-take-ov,.cj-dlg-ov,[role=dialog][aria-modal=true]';      // these lie over the page: the panel lies over them
   // Heading of the box (or name of the tab) used last → part of the old guide.
@@ -47370,11 +47371,13 @@ pipesz: {
   var WHERE = {
     schematic: [['#wsb_vt_tally[aria-selected=true]', 'tally', 'open'], ['#wsb_vt_sheet[aria-selected=true]', 'sheet', 'open'], ['#wsb_vt_assemblies[aria-selected=true]', 'assemblies', 'open'], ['.wsb-cmdin,.wsb-cmdx,#wsb_cmd_pv,#wsb_help', 'typing'], ['#wsb_rail,#wsb_railb', 'library'], ['#wsb_vm', 'views']],
     wts: [['#wtsl_tb [data-act=rigmenu]', 'rigup'], ['#wtsl_tb [data-act=alarms],#wtsl_tb [data-act=esd],#wtsl_alarm', 'alarms'], ['#wtsl_tb', 'toolbar'], ['#wtsl_hud', 'hud'], ['#wtsl_card', 'cards'], ['#wtsl_rigup', 'rigup'], ['#wtsl_stage,#wtsl_trends', 'views']],
+    bottomsup: [['#circ_root', 'circ']],
     modbus: [['#mbc_tpl', 'template'], ['#mbc_guide', 'setup']],
     welldyn: [['#wd_tab_lift', 'lift'], ['#wd_liftcard', 'lift']]
   };
   var CARD3 = [[/DS-101/, 'desander'], [/T-202/, 'surge2'], [/CK-102/, 'ck2'], [/FT-201|LP flare/i, 'lp']];      // equipment card of the simulator
-  var STEP = { wellperf: ['', 'pvt', 'inflow', '', 'gaslift', 'design', 'match', 'tables'] };
+  // Step of the page → part. Only parts that are the step; a part on one card of a step (PVT correlations, more inflow models) comes with that card (BYNAME).
+  var STEP = { wellperf: ['', '', '', '', 'gaslift', 'design', 'match', ''] };
   // Lines of a quick start by a word in them, where the guide has no part of its own.
   var LINE = { wellos: [['#wos_spcard,[data-view=spread].on', 'Spread'], ['#wos_orfcard', 'orifice card'], ['#wos_head', 'Set the speed'], ['#wos_stage', 'the view'], ['#wos_kpis,#wos_chips', 'Read the tiles']] };
 
@@ -47385,8 +47388,9 @@ pipesz: {
   function boxOf(e) { var b = e.closest('.card,.rbox,.wtsl-card,details'); return b ? txt(q('.card-title,.rbox-title,summary', b)) : ''; }
   var last = null;                                   // the place in the page used last (a field, a button, a tab)
   function resolve() {
-    var r = route(), root = $('pgBody'), out = { route: r, key: r === 'home' ? 'start:dashboard' : r, field: null, lit: null, over: null }, i, a, e, k;
+    var r = route(), root = $('pgBody'), out = { route: r, key: r === 'home' ? 'start:dashboard' : r, field: null, lit: null, over: null, at: '' }, i, a, e, k;
     if (!HAS) return out;
+    out.at = root ? [].filter.call(root.querySelectorAll('[role=tab][aria-selected=true],[aria-current=step]'), vis).map(function (x) { return x.id || txt(x); }).join('|') : '';
     var dl = [].filter.call(D.querySelectorAll('[role=dialog][data-help],dialog[data-help],.wts-p[data-help]'), vis).pop();
     if (dl) { out.over = dl; k = full(r, dl.getAttribute('data-help')); if (good(k)) { out.key = k; return out; } }
     for (i = 0; i < OVER.length; i++) {
@@ -47440,9 +47444,8 @@ pipesz: {
     function mark(x) { return rows(x.outputs, H.outRow) + rows(arr(x.verdicts).map(function (v) { return { mark: v.mark, text: v.text, match: '' }; }), H.markRow); }
     function add(id, a, b) { var h = (a || '') + (a && b ? '<p class="hd-all">The whole page</p>' : '') + (b || ''); if (h) out.push(sec(id, h)); }
     p = p || {};
-    if (p.what && !arr(p.steps).length) out.push(sec('this', H.paras(p.what.map(cl), o) + H.ul(p.when, o), 'This part'));
     add('quick', steps(p.steps), steps(g.steps, 1));
-    if (p.what && arr(p.steps).length) out.push(sec('this', H.paras(p.what.map(cl), o) + H.ul(p.when, o), 'This part'));
+    if (p.what) out.push(sec('this', H.paras(p.what.map(cl), o) + H.ul(p.when, o), 'This part'));
     add('fields', rows(p.inputs, H.fieldRow), rows(g.inputs, H.fieldRow));
     add('marks', p.outputs || p.verdicts ? mark(p) : '', mark(g));
     add('problems', tips(p), tips(g)); if (out.length && out[out.length - 1].id === 'problems') out[out.length - 1].t = 'Tips';
@@ -47476,17 +47479,17 @@ pipesz: {
   var CSS = '@media (min-width:760px){.help-dock{flex-basis:clamp(320px,calc(100vw - 700px),400px)}}.main.is-helped .cols-2,.main.is-helped .wtsl-rig-list{grid-template-columns:minmax(0,1fr)}' +      // a page column under 760 px beside the panel: one column of boxes, so nothing is squeezed or cut
     '.help-dock{color:var(--text)}.help-dock-h{flex:0 0 46px;display:flex;align-items:center;gap:6px;padding:0 10px 0 14px;border-bottom:1px solid var(--border)}.help-dock-h h2{flex:1 1 0;min-width:0;margin:0;font-size:15px;line-height:1.2;outline-offset:2px;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}' +
     '.help-dock-n{flex:0 0 auto;display:flex;gap:4px;padding:6px 10px;border-bottom:1px solid var(--border);overflow-x:auto;scrollbar-width:none}.help-dock-n::-webkit-scrollbar{display:none}.help-dock-n button{flex:0 0 auto;height:26px;padding:0 9px;border:1px solid transparent;border-radius:6px;background:none;color:var(--text2);font:inherit;font-size:12px;cursor:pointer;white-space:nowrap}.help-dock-n [aria-current]{border-color:var(--accent);color:var(--text)}' +
-    '.help-dock-f{flex:0 0 auto;display:flex;align-items:center;gap:6px;padding:5px 10px;border-top:1px solid var(--border)}.help-dock-f .wts-b{height:28px;font-size:12px}.help-dock-f [data-dock=up]{margin-right:auto;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}' +
+    '.help-dock-f{flex:0 0 auto;display:flex;align-items:center;gap:6px;padding:5px 10px;border-top:1px solid var(--border)}.help-dock-f .wts-b{height:28px;font-size:12px}.help-dock-f [data-dock=up]{margin-right:auto;min-width:0;justify-content:flex-start}.help-dock-f [data-dock=up] span{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.help-dock-f [data-dock=page],.help-dock-f [data-dock=print]{flex:0 0 auto}' +
     '.help-dock .help-dock-b{position:relative;font-size:13px;line-height:1.5;padding-bottom:12px;scroll-behavior:auto}.help-dock .help-dock-f{padding-bottom:calc(5px + var(--wts-ib,0px))}.help-dock [hidden]{display:none}' +
     '.help-dock h3{margin:16px 0 6px;font-size:13px;color:var(--accent)}.help-dock section:first-of-type>h3{margin-top:0}.help-dock h4{margin:10px 0 4px;font-size:13px}.help-dock p{margin:0 0 8px}.help-dock ol,.help-dock ul{margin:0 0 8px;padding-left:20px}.help-dock li{margin:0 0 5px}.help-dock dl{margin:0 0 8px}.help-dock dt{font-weight:600;margin-top:7px}.help-dock dt small{font-weight:400;color:var(--text2);font-size:12px}.help-dock dd{margin:0;color:var(--text2)}' +
     '.help-dock .help-a,.help-dock .help-fb{background:none;border:0;padding:0;font:inherit;text-align:left;cursor:pointer}.help-dock .help-a{color:var(--accent);text-decoration:underline}.help-dock .help-fb{font-weight:600;color:var(--text);border-bottom:1px dotted var(--text2)}.help-dock .help-tbl{overflow-x:auto;margin:0 0 8px}.help-dock .help-tbl table{border-collapse:collapse;width:100%;font-size:12px}.help-dock .help-tbl th,.help-dock .help-tbl td{border:1px solid var(--border);padding:4px 6px;text-align:left;vertical-align:top}' +
     '.help-dock .is-lit{background:var(--bg4);outline:1px solid var(--accent);border-radius:6px;padding:4px 6px;margin-left:-6px;margin-right:-6px}.help-dock ol .is-lit{margin-left:0}.help-dock .help-v{font-weight:700}.help-dock .help-v-ok{color:var(--green)}.help-dock .help-v-warn{color:var(--yellow)}.help-dock .help-v-bad{color:var(--red)}.help-dock .help-note,.hd-all{color:var(--text2);font-size:12px}.hd-all{border-top:1px solid var(--border);margin-top:10px!important;padding-top:8px}.help-dock .help-nw{white-space:nowrap}.help-dock .hd-more{list-style:none;padding:0}.help-dock mark{background:#f0b42966;color:inherit}.help-dock .help-co{display:inline-block;min-width:15px;padding:0 1px;border:1px solid currentColor;border-radius:50%;font-size:10.5px;line-height:14px;text-align:center}' +
     '.help-dock-w{flex:0 0 auto;max-height:104px;overflow:auto;padding:7px 14px;border-bottom:1px solid var(--border);background:var(--bg3);font-size:12.5px;line-height:1.45}.help-dock-s{flex:0 0 auto;padding:8px 10px;border-bottom:1px solid var(--border)}.help-dock-s input{width:100%;box-sizing:border-box;height:32px;padding:0 10px;background:var(--bg0);color:var(--text);border:1px solid var(--border);border-radius:6px;font:inherit;font-size:13px}.help-dock-r{max-height:46vh;overflow:auto}.help-dock-r button{display:block;width:100%;text-align:left;background:none;border:0;border-bottom:1px solid var(--border);color:var(--text);font:inherit;font-size:12.5px;padding:7px 4px;cursor:pointer}.help-dock-r small{color:var(--text2)}' +
     '.help-dock-g{display:none}.help-dock.is-sheet .help-dock-g{display:block;flex:0 0 30px;border:0;border-bottom:1px solid var(--border);background:none;color:var(--text2);font:inherit;font-size:12px;cursor:pointer}' +
-    '.help-dock.is-over{position:fixed;top:0;right:0;bottom:0;width:clamp(320px,calc(100vw - 480px),400px);z-index:100001}.help-dock.is-over.is-left{right:auto;left:max(0px,calc(100vw - 1000px));border-right:1px solid var(--border)}@media (max-width:759px){.help-dock.is-over,.help-dock.is-over.is-left{width:auto;left:0;right:0;top:auto}}' +
+    '.help-dock.is-over{position:fixed;top:0;right:0;bottom:0;width:clamp(320px,calc(100vw - 480px),400px);z-index:100001}.help-dock.is-over.is-left{right:auto;left:max(0px,calc(100vw - 1000px));border-right:1px solid var(--border)}.help-dock.is-over.is-sheet{width:auto;left:0;right:0;top:auto;height:62%;border-left:0;border-right:0;border-top:2px solid var(--accent);border-radius:14px 14px 0 0;padding-top:0}.help-dock.is-over.is-sheet.is-full{height:calc(100% - 48px)}' +
     '#help_dock_dlg{border:0;padding:0;margin:0;background:none;max-width:none;max-height:none;width:100%;height:100%;inset:0;overflow:hidden}#help_dock_dlg::backdrop{background:none}' +
     '@media (hover:hover){.help-dock-n button:hover,.help-dock-r button:hover{background:var(--bg4)}}@media (pointer:coarse){.help-dock-n button{height:36px;padding:0 11px}.help-dock-f .wts-b,.help-dock-h .wts-b{height:36px}.help-dock-s input{height:38px;font-size:16px}.help-dock .help-a,.help-dock .help-fb{padding:3px 0}.help-dock-r button{padding:10px 4px}.help-dock.is-sheet .help-dock-g{flex-basis:36px}}';
-  var box = null, on = false, cur = null, pin = false, opener = null, ex = null, sheet = false, fullH = false, res = [];
+  var box = null, on = false, cur = null, pin = null, opener = null, sheet = false, fullH = false, res = [];
   function el(s) { return box && q('[data-r=' + s + ']', box); }
   function make() {
     if (box) return box;
@@ -47514,10 +47517,15 @@ pipesz: {
     b.innerHTML = (c.route !== 'start' && !H.KINDS[c.route] && c.route !== route() ? '<p><button type="button" class="help-a" data-help-open="' + H.esc(c.route) + '">Open this page →</button></p>' : '') +
       c.secs.map(function (s) { return '<section data-sec="' + s.id + '"><h3>' + H.esc(s.t) + '</h3>' + s.h + '</section>'; }).join('') + (c.rel || '');
     n.innerHTML = c.secs.length > 1 ? c.secs.map(function (s, i) { return '<button type="button" data-dock="sec" data-v="' + s.id + '"' + (i ? '' : ' aria-current="true"') + '>' + H.esc(s.t) + '</button>'; }).join('') : ''; n.hidden = c.secs.length < 2;
-    var u = q('[data-dock=up]', box); u.textContent = '← ' + c.up[1]; u.setAttribute('data-v', c.up[0]);
+    var u = q('[data-dock=up]', box); u.innerHTML = '<span>← ' + H.esc(c.up[1]) + '</span>'; u.title = c.up[1]; u.setAttribute('data-v', c.up[0]);
     exBtn(); if (top !== false) b.scrollTop = 0;
   }
-  function exBtn() { var x = box && q('[data-help-ex]', box); if (!x) return; var mine = cur.route === route(); x.disabled = !mine; x.textContent = ex && ex.key === cur.key ? 'Put my values back' : 'Load this example'; }
+  function exBtn() {
+    var x = box && cur && q('[data-help-ex]', box); if (!x) return; var mine = cur.route === route(), k = mine && kept()[place0()]; x.disabled = !mine; x.textContent = k ? 'Put my values back' : 'Load this example';
+    var p = q('.hd-ex', box); if (!p) { p = D.createElement('p'); p.className = 'hd-ex help-note'; x.parentNode.parentNode.insertBefore(p, x.parentNode.nextSibling); }
+    p.textContent = !mine ? '' : !k ? 'Your own values are kept and come back when you leave the page.' : asLoaded(k) ? 'The example stands in the fields of this page. Your own values come back with this button, or when you leave the page. Until then Save and reports take the example.' :
+      'You changed the example, so it stays. The values you had before are still kept: this button brings them back.';
+  }
   function light(o) {                                 // the line of the field, the line of the view
     [].forEach.call(box.querySelectorAll('.is-lit'), function (x) { x.classList.remove('is-lit'); });
     var b = el('b'), w = el('w'), f = null, id = o && o.field, li = null; w.hidden = true; w.innerHTML = '';
@@ -47530,12 +47538,12 @@ pipesz: {
   // where it stands: beside the page; under 760 px a sheet; over a dialog on top of it (a modal <dialog>: as a second one)
   function place(over) {
     var w = G.innerWidth || 1280, fs = D.fullscreenElement, lies = !!fs || !!(over && over.matches && over.matches(SOLID)), m = on && (fs ? !fs.contains(box) || !!$('help_dock_dlg') : lies && over.localName === 'dialog'), dl = $('help_dock_dlg'), g = $('pgBody');
-    sheet = w < 760; box.classList.toggle('is-sheet', sheet); box.classList.toggle('is-full', sheet && fullH); box.classList.toggle('is-over', lies); box.classList.toggle('is-left', lies && !!over && over.id === 'prism_tools_drawer');      // the drawer stands at the right: the panel beside it
+    sheet = w < 760 || lies && !fs && w < 1000;      /* no room beside a drawer or a dialog: from the bottom, so that what the text names stays in sight */ box.classList.toggle('is-sheet', sheet); box.classList.toggle('is-full', sheet && fullH); box.classList.toggle('is-over', lies); box.classList.toggle('is-left', lies && !!over && over.id === 'prism_tools_drawer');      // the drawer stands at the right: the panel beside it
     var fb = q('[data-dock=full]', box); fb.setAttribute('aria-expanded', sheet && fullH ? 'true' : 'false'); fb.textContent = fullH ? 'Half height' : 'Full height';
     if (m && !dl) { dl = D.createElement('dialog'); dl.id = 'help_dock_dlg'; dl.className = 'rp-skip'; dl.setAttribute('aria-label', 'Help'); dl.setAttribute('data-rp-nosnap', ''); D.body.appendChild(dl); dl.appendChild(box); try { dl.showModal(); } catch (x) { dl.setAttribute('open', ''); } dl.addEventListener('cancel', function (e) { e.preventDefault(); close(); }); dl.addEventListener('click', function (e) { if (e.target === dl) close(); }); }
     else if (!m && dl) home(dl);
     var mn = q('.main'); if (mn) mn.classList.toggle('is-helped', on && !sheet && !lies && w - Math.max(320, Math.min(400, w - 700)) < 760);
-    if (G.WTS_sidebar && G.WTS_sidebar.hold) { var h = on && w >= 760 && w < 1600 && !lies; if (h !== held) { held = h; G.WTS_sidebar.hold(h); } }
+    if (G.WTS_sidebar && G.WTS_sidebar.hold) { var h = on && !sheet && w < 1600 && !lies; if (h !== held) { held = h; G.WTS_sidebar.hold(h); } }
     if (g && g.style) { var p = on && sheet && !lies ? box.offsetHeight + 'px' : ''; g.style.paddingBottom = p; g.style.scrollPaddingBottom = p; }
   }
   var held = false;
@@ -47545,7 +47553,7 @@ pipesz: {
 
   function open(key, o) {
     if (!HAS) return false; o = o || {}; var r = o.auto || resolve(), want = key || r.key, c = card(want); if (!c && !key) c = card(want.split(':')[0]); if (!c) return false;
-    make(); var was = on; pin = !!key && c.key !== (card(r.key) || {}).key; on = true;
+    make(); var was = on; pin = key && c.key !== (card(r.key) || {}).key ? r : null; on = true;
     if (!was) { opener = D.activeElement && D.activeElement !== D.body && !box.contains(D.activeElement) ? D.activeElement : last || $('pgHelpBtn'); fullH = false; }
     box.hidden = false; place(r.over); show(c); if (!pin) light(r); sync(); if (H.pref) H.pref('wtspref_help_last', H.KINDS[c.route] ? '' : c.route);
     if (o.section && !H.topicOfKey(C().guides[c.route], o.section)) jump({ inputs: 'fields', results: 'marks', steps: 'quick', tips: 'problems', what: 'about', when: 'about', refs: 'std' }[o.section] || o.section);
@@ -47562,15 +47570,17 @@ pipesz: {
   function toggle() {                                 // ? and F1
     if (!HAS || route() === 'help') return false;
     if (on && !pin) return close();
-    if (on) { pin = false; var r = resolve(), c = card(r.key); if (c) { place(r.over); show(c); light(r); } return true; }
+    if (on) { pin = null; var r = resolve(), c = card(r.key); if (c) { place(r.over); show(c); light(r); } return true; }
     return open();
   }
+  // A topic the user opened himself (a link, a search result, one level up) stays until he goes to another step, tab or field of the page. A menu of the header does not count.
+  function moved(r) { return r.over !== pin.over ? !r.over : r.key !== pin.key || r.at !== pin.at || !!r.field && r.field !== pin.field; }
   var due = 0;
   function follow() {                                 // after a press, a focus or a change of the page: once, in the next frame
     if (!on || due) return; due = 1;
     (G.requestAnimationFrame || function (f) { f(); })(function () {
-      due = 0; if (!on) return; var r = resolve(); place(r.over); if (pin) return;
-      var c = card(r.key); if (c && (!cur || c.key !== cur.key)) show(c); if (c) light(r); else close();
+      due = 0; if (!on) return; var r = resolve(); place(r.over); if (pin && !moved(r)) return; pin = null;
+      var c = card(r.key); if (c && (!cur || c.key !== cur.key)) show(c); if (c) { light(r); exBtn(); } else close();
     });
   }
   function find(s) { if (!box) return; var h = el('s'); h.hidden = !s; q('[data-dock=search]', box).setAttribute('aria-expanded', s ? 'true' : 'false'); if (s) { el('q').value = ''; results(); el('q').focus(); } }
@@ -47580,35 +47590,82 @@ pipesz: {
   }
   function go(key, section) {                         // a link, a search result, one level up
     var k = key.split(':'); if (key === 'landing' || !card(key)) { close(true); H.openPage(k[0], { section: k[1] || section }); return; }
-    open(key, { section: section }); pin = cur.key !== (card(resolve().key) || {}).key;
+    open(key, { section: section });
   }
 
   // ── the example ──────────────────────────────────────────────────────
+  // What the example replaced is kept per well and page, on the device: {"<well>|<route>": {calc, had, l: [{id, v, b, c}], n: {id: value}}}.
+  //   v, b, sys   the shown value and the exact one behind it (WTS_units.entryNow), in the unit system of then; c the value in field units; n the example, in field units
+  //   had         the page had a result in the Quick Report before the example. Without one none is left behind
+  // The page or the well is left with the example untouched → the values of before go back first ('wts:page-leave', 'pagehide'), so autosave, Quick Report and
+  // the parked well never hold it. An example that was changed is the user's own work: it stays, and the button still has the values of before.
+  // A record that is still there when a page opens (the app was stopped) is put back then.
+  var KEEP = 'wtspref_help_ex', mem = null, here = '', busy = false, was = null, drop = '';
+  function kept() { if (!mem) { try { mem = JSON.parse(H.pref(KEEP) || '{}') || {}; } catch (x) { mem = {}; } } return mem; }
+  function keep(k, r) { var m = kept(); if (r) m[k] = r; else delete m[k]; if (H.pref) H.pref(KEEP, JSON.stringify(m)); }
+  function wells() { return G.WTS_wells || {}; }
+  function place0() { var w = ''; try { w = wells().active ? wells().active() : ''; } catch (x) { w = ''; } return (w || '') + '|' + route(); }
+  function sys() { var U = G.WTS_units; return U && U.getSystem ? U.getSystem() : ''; }
+  function val(e) { return e.type === 'checkbox' ? e.checked : e.value; }
+  function canon(fn) { var U = G.WTS_units; return U && U.runCanonical ? U.runCanonical(fn) : fn(); }
+  function nowOf(ids) { return canon(function () { var o = {}; ids.forEach(function (id) { var e = $(id); if (e) o[id] = val(e); }); return o; }); }
+  function asLoaded(r) { var ids = Object.keys(r.n), o = nowOf(ids); return ids.every(function (id) { return o[id] === r.n[id]; }); }
   function fire(e, both) { e.dispatchEvent(new G.Event('input', { bubbles: true })); if (both) e.dispatchEvent(new G.Event('change', { bubbles: true })); }
+  function calc(n) { if (!n) return; var b = [].filter.call(D.querySelectorAll('#pgBody button[onclick]'), function (y) { return y.getAttribute('onclick').indexOf(n + '(') === 0; })[0]; if (b) b.click(); else if (typeof G[n] === 'function') G[n](); }      // the page's own button: it also takes the mark of an old result away
+  function snaps() { try { return JSON.parse(G.localStorage.getItem('wts_report_snapshots') || '{}') || {}; } catch (x) { return {}; } }
+  function unsnap(r) {                                // the Quick Report had no result of this page
+    var s = snaps(); if (!s[r]) return; delete s[r]; (G.WTS_lsSet || function (a, b) { G.localStorage.setItem(a, b); })('wts_report_snapshots', JSON.stringify(s)); //ls-raw: fallback
+    D.dispatchEvent(new G.CustomEvent('wts:project-changed', { detail: { source: 'help', keys: ['wts_report_snapshots'] } }));
+  }
+  function putBack(k, r) {                            // the values of before, exact in both unit systems
+    var U = G.WTS_units; busy = true;
+    try {
+      r.l.forEach(function (v) {
+        var e = $(v.id); if (!e) return; if (e.type === 'checkbox') { e.checked = v.v; fire(e, true); return; }
+        if (r.sys === sys()) { if (v.b && U && U.entryBack) { U.entryBack(e, true, v.b); return; } e.value = v.v; }
+        else if (v.c === '' || !(U && U.applyCanonical) || U.applyCanonical(e, +v.c) === null) e.value = v.c;
+        fire(e, true);
+      });
+    } finally { busy = false; }
+    keep(k, null);
+  }
+  function leave(e) {                                 // with the page of the example still standing
+    var k = place0(), r = kept()[k], S = G.WTS_state; if (!r || busy || !asLoaded(r)) return false;
+    putBack(k, r);
+    if (r.had || e === true) calc(r.calc);
+    if (r.had) { if (G.WTS_snapshotNow) G.WTS_snapshotNow(); }
+    else { unsnap(route()); drop = k; if (was && was.k === k && S) was.n.forEach(function (n) { if (n in was.s) S[n] = was.s[n]; else delete S[n]; }); }
+    was = null; return true;
+  }
+  function opened() {                                 // a page stands: another one, or the same drawn again
+    var k = place0(), d = drop, r; drop = ''; if (d && d.split('|')[0] === k.split('|')[0]) unsnap(d.split('|')[1]);
+    if (k === here) return; here = k; r = kept()[k]; if (r && !mine[k]) leave(true);
+  }
+  var mine = {};                                      // loaded in this visit
   function example() {
-    var U = G.WTS_units, x = cur && cur.ex, l;
-    function run() { var b = x && x.calc && [].filter.call(D.querySelectorAll('#pgBody button[onclick]'), function (y) { return y.getAttribute('onclick').indexOf(x.calc + '(') === 0; })[0]; if (b) b.click(); else if (x && x.calc && typeof G[x.calc] === 'function') G[x.calc](); }      // the page's own button: it also takes the mark of an old result away
-    if (ex && ex.key === cur.key) {                   // the values of before, exact in both unit systems
-      ex.l.forEach(function (v) { var e = $(v.id); if (!e) return; if (e.type === 'checkbox') { e.checked = v.v; fire(e, true); } else if (v.b && U && U.entryBack) U.entryBack(e, true, v.b); else { e.value = v.v; fire(e, true); } });
-      ex = null; run(); exBtn(); if (G.WTS_ui && G.WTS_ui.say) G.WTS_ui.say('Your values are back'); return;
-    }
-    l = Object.keys(x.set).map(function (id) { var e = $(id); return e ? { id: id, v: e.type === 'checkbox' ? e.checked : e.value, b: e.localName === 'input' && e.type !== 'checkbox' && U && U.entryNow ? U.entryNow(e) : null } : null; }).filter(Boolean); if (!l.length) return;
-    l.forEach(function (v) { var e = $(v.id), n = x.set[v.id]; if (e.type === 'checkbox') { e.checked = !!n; fire(e, true); return; } if (e.localName !== 'input' || !(U && U.applyCanonical && typeof n === 'number' && U.applyCanonical(e, n) !== null)) e.value = String(n); fire(e, true); });
-    ex = { key: cur.key, l: l }; run(); exBtn(); if (G.WTS_ui && G.WTS_ui.say) G.WTS_ui.say('The example is loaded');
+    var U = G.WTS_units, x = cur && cur.ex, k = place0(), r = kept()[k], l, S = G.WTS_state || {}, say = G.WTS_ui && G.WTS_ui.say ? G.WTS_ui.say : function () {};
+    if (cur.route !== route()) return;
+    if (r) { putBack(k, r); calc(r.calc); exBtn(); say('Your values are back'); return; }
+    l = Object.keys(x.set).map(function (id) { var e = $(id); return e ? { id: id, v: val(e), b: e.localName === 'input' && e.type !== 'checkbox' && U && U.entryNow ? U.entryNow(e) : null } : null; }).filter(Boolean); if (!l.length) return;
+    var c = nowOf(l.map(function (v) { return v.id; })); l.forEach(function (v) { v.c = c[v.id]; });
+    was = { k: k, s: {} }; Object.keys(S).forEach(function (n) { was.s[n] = S[n]; }); mine[k] = 1; r = { sys: sys(), calc: x.calc || '', had: !!snaps()[cur.route], l: l, n: {} }; busy = true;
+    try { l.forEach(function (v) { var e = $(v.id), n = x.set[v.id]; if (e.type === 'checkbox') { e.checked = !!n; fire(e, true); return; } if (e.localName !== 'input' || !(U && U.applyCanonical && typeof n === 'number' && U.applyCanonical(e, n) !== null)) e.value = String(n); fire(e, true); }); }
+    finally { busy = false; }
+    r.n = nowOf(l.map(function (v) { return v.id; })); keep(k, r); calc(x.calc); was.n = Object.keys(S).filter(function (n) { return S[n] !== was.s[n] && n !== 'units'; }); exBtn(); say('The example is loaded');
   }
 
   function click(e) {
     var t = e.target; if (!t || !t.closest) return; var b = t.closest('button'); if (!b || !box.contains(b)) return; e.stopPropagation();
     var a = b.getAttribute('data-dock'), v = b.getAttribute('data-v'), r;
     if (a === 'close') close(); else if (a === 'search') find(el('s').hidden); else if (a === 'sec') jump(v); else if (a === 'up') go(v);
-    else if (a === 'full') { fullH = !fullH; place(null); }
+    else if (a === 'full') { fullH = !fullH; place(resolve().over); }
     else if (a === 'page') { r = { s: cur.route, id: cur.key.indexOf(':') < 0 ? '' : cur.id }; close(true); H.openPage(r.s, { section: r.id }); }
     else if (a === 'print') { if (H.print) H.print('card:' + cur.key, { images: false }); }
     else if (a === 'hit') { r = res[+v]; find(false); if (r.kind === 'guide') { var s = String(r.sec || '').replace(/^([^-]+)-?/, '$1-').split('-'), g = C().guides[r.route], pt = arr(g.topics || g.parts).filter(function (x) { return x && (r.sec === x.id || String(r.sec).indexOf(x.id + '-') === 0); })[0]; go(r.route + (pt ? ':' + pt.id : ''), pt ? String(r.sec).slice(pt.id.length + 1) : s[0]); } else go({ scenario: 'fs' }[r.kind] ? 'fs:' + r.id : r.kind + ':' + r.id); }
     else if (b.hasAttribute('data-help-go')) { var h = b.getAttribute('data-help-go'), z = b.getAttribute('data-help-sec'); go(h + (z ? ':' + z : ''), z); }
     else if (b.hasAttribute('data-help-open')) { if (G.WTS_nav) G.WTS_nav(b.getAttribute('data-help-open')); }
     else if (b.hasAttribute('data-help-ex')) example();
-    else if (b.hasAttribute('data-help-field')) { var f = $(b.getAttribute('data-help-field')); if (f && G.WTS_panes) { if (sheet && fullH) { fullH = false; place(null); } G.WTS_panes.reveal(f, { ring: true }); light({ field: f.id }); } else if (!f && G.WTS_ui && G.WTS_ui.say) G.WTS_ui.say('This field is not on the page now'); }
+    else if (b.hasAttribute('data-help-field')) { var f = $(b.getAttribute('data-help-field')); if (f && G.WTS_panes) { if (sheet && fullH) { fullH = false; place(resolve().over); } G.WTS_panes.reveal(f, { ring: true }); if (pin) pin = resolve(); light({ field: f.id }); } else if (!f && G.WTS_ui && G.WTS_ui.say) G.WTS_ui.say('This field is not on the page now'); }
   }
 
   H.resolve = resolve;
@@ -47616,10 +47673,15 @@ pipesz: {
   if (!HAS) return;
   D.addEventListener('focusin', function (e) { var b = $('pgBody'); if (b && e.target && b.contains(e.target)) { last = e.target; follow(); } });
   D.addEventListener('click', function (e) { var b = $('pgBody'), t = e.target; if (on && t && t.closest && t.closest('#wts_dec_comma')) again(); if (b && t && t.closest && b.contains(t)) last = t.closest('input,select,textarea,button,[role=tab],summary,label,canvas,.card,.rbox') || t; follow(); });
-  D.addEventListener('wts:pane-changed', follow); D.addEventListener('fullscreenchange', follow);
-  D.addEventListener('h2oil:pagechange', function (e) { last = null; ex = null; if (route() !== 'prism' && $('prism_tools_drawer') && G.PRiSM_closeTools) G.PRiSM_closeTools(); if (!on) return; if (((e && e.detail && e.detail.page) || route()) === 'help') close(true); else { pin = false; find(false); follow(); } });
+  ['wts:pane-changed', 'fullscreenchange'].forEach(function (t) { D.addEventListener(t, follow); });
+  if (G.addEventListener) ['prism:step-changed', 'prism:tab-open'].forEach(function (t) { G.addEventListener(t, follow); });      // a page also changes its step by itself: ▶ Analyse goes to the fit
+  D.addEventListener('h2oil:pagechange', function (e) { last = null; opened(); if (route() !== 'prism' && $('prism_tools_drawer') && G.PRiSM_closeTools) G.PRiSM_closeTools(); if (!on) return; if (((e && e.detail && e.detail.page) || route()) === 'help') close(true); else { pin = null; find(false); follow(); } });
   function again() { if (on && cur) { var c = card(cur.key), t = el('b').scrollTop; if (c) { show(c, false); el('b').scrollTop = t; if (!pin) light(resolve()); } } }
   D.addEventListener('wts:unit-system-changed', again);
+  D.addEventListener('wts:page-leave', leave);
+  D.addEventListener('wts:well-changed', function (e) { var l = e && e.detail && e.detail.list, m = kept(); if (Array.isArray(l) && l.length) Object.keys(m).forEach(function (k) { if (!l.some(function (w) { return w.id === k.split('|')[0]; })) keep(k, null); }); });      // a number of a deleted well is used again
+  ['wts:project-new', 'wts:project-loaded'].forEach(function (t) { D.addEventListener(t, function (e) { if (!(e && e.detail && e.detail.source === 'well') && Object.keys(kept()).length) { mem = {}; if (H.pref) H.pref(KEEP, '{}'); } }); });      // another project: other values
+  if (G.addEventListener) G.addEventListener('pagehide', function () { if (leave() && G.WTS_pageAutosave) G.WTS_pageAutosave.flush(); });
   if (G.addEventListener) G.addEventListener('resize', function () { if (on && !box.classList.contains('is-over')) place(null); });
 })();
 
@@ -48234,7 +48296,7 @@ Object.assign(H,{onShow:fill,renderBook,print,printRun:run,printItems:items,book
   }
   // §2.4 weights: phrase / synonym in full, else words (title pro rata; others 60 % all, 30 % pro rata),
   // +2 with every word; under 5 characters whole words only.
-  var W = { task: 8, title: 6, kw: 5, label: 3, std: 3, body: 1 }, STOP = ' the and for how what with from to of in on an is do my ', _re = {};
+  var W = { task: 8, title: 6, kw: 5, label: 3, std: 3, body: 1 }, STOP = ' the and for how what with from to of in on an is do my i a me we can does where when ', _re = {};
   function has(l, t) {
     if (t.length >= 5) return l.indexOf(t) !== -1;
     var re = _re[t] || (_re[t] = new RegExp('(^|[^a-z0-9])' + t.replace(/[.*+?^${}()|[\]\\]/g, '\\$&') + '([^a-z0-9]|$)'));
@@ -48249,7 +48311,8 @@ Object.assign(H,{onShow:fill,renderBook,print,printRun:run,printItems:items,book
     var ql = low(q).replace(/\s+/g, ' ').trim();
     if (!ql) return [];
     if (!_index) _index = buildIndex();
-    var tm = terms(ql), words = ql.split(' ').filter(w => w.length > 1 && STOP.indexOf(' ' + w + ' ') === -1), nw = words.length > 1 ? words.length : 0;
+    var core = ql.split(' ').filter(w => STOP.indexOf(' ' + w + ' ') === -1).join(' ');      // "how do I save" is a question about "save"
+    var tm = terms(ql).concat(core && core !== ql ? terms(core) : []), words = ql.split(' ').filter(w => w.length > 1 && STOP.indexOf(' ' + w + ' ') === -1), nw = words.length > 1 ? words.length : 0;
     var press = PRESS.some(s => has(ql, s));
     var hits = [];
     _index.forEach(e => {

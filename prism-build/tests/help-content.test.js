@@ -29,11 +29,11 @@ const CONTENT_FILES = ['start', 'overview', 'metering', 'welltest', 'simcourse',
   .map((g) => '48-calc-help-' + g + '.js');
 const KB = 1000;
 const CAPS = {
-  '49-calc-help.js': 58, '49-calc-help-dock.js': 37.5, '49-calc-help-print.js': 15.9, '48-calc-help-start.js': 24.3, '48-calc-help-overview.js': 11.45,
+  '49-calc-help.js': 58, '49-calc-help-dock.js': 43.6, '49-calc-help-print.js': 15.9, '48-calc-help-start.js': 24.3, '48-calc-help-overview.js': 11.45,
   '48-calc-help-metering.js': 19.05, '48-calc-help-welltest.js': 42.6, '48-calc-help-production.js': 86.7, '48-calc-help-livedata.js': 21.51,
   '48-calc-help-safety.js': 38.36, '48-calc-help-process.js': 18.55, '48-calc-help-flare.js': 12.42, '48-calc-help-utilities.js': 18.8,
   '48-calc-help-simcourse.js': 41.72, '48-calc-help-wpcourse.js': 9.83, '48-calc-help-manifest.js': 8.94,
-  '48-calc-help-t-start.js': 15.4, '48-calc-help-t-metering.js': 29.3, '48-calc-help-t-process.js': 5.25, '48-calc-help-t-wells.js': 6.6,
+  '48-calc-help-t-start.js': 15.8, '48-calc-help-t-metering.js': 29.8, '48-calc-help-t-process.js': 5.35, '48-calc-help-t-wells.js': 6.65,
 };
 // Owner decision (Q13, option 1, 2026-11-06): the v3.3.2 Help allocation is 345 kB raw and 120 kB gzip (was 330 / 90). Every
 // per-file cap rises by about 5 %; welltest (+4 kB) and simcourse (+1 kB) also carry the v3.3.1 DS-101 / T-202 content. The caps
@@ -192,7 +192,9 @@ const CAPS = {
 // (47.7 → 58) and on paper (print 14.92 → 15.9), Getting started and ten pages of daily work rewritten as topics (four files 48-calc-help-t-*.js; the old
 // chapters and guides left start, metering, production, welltest, process and utilities, their caps went down), the help page's own guide and the new dashboard (overview 10.57 → 11.45).
 // SUM_CAP 441.62 → 521 kB (measured 518,525), GZIP_CAP 153.95 → 179.9 kB (measured 178,729). No new shot.
-const SUM_CAP = 521 * KB, GZIP_CAP = 179.9 * KB;
+// 6.3, repair after the check of the panel (same rule): the values an example replaced are kept per well and page and go back by themselves (dock 37.5 → 43.6), the facts of the old
+// help that were missing and the corrected choke advice (t-start 15.8, t-metering 29.8, t-wells 6.65, t-process 5.35). SUM_CAP 521 → 528.2 kB, GZIP_CAP 179.9 → 182.3 kB. No new shot.
+const SUM_CAP = 528.2 * KB, GZIP_CAP = 182.3 * KB;
 const NOT_ROUTES = ['gaevents', 'dca', 'pta'];
 // 5.0 Wave 0 (docs/V5-PLAN.md §3.9 item 6, §7): routes that may go without a guide until the integrator writes it at Wave 3 (§7 step 2,
 // funded by trimming; L1 owns no help file). The release gate (§5.5) needs this list EMPTY — remove the route when its guide ships.
@@ -331,7 +333,7 @@ function topicIssues(where, t, e, route) {
   A(t.outputs).forEach((x) => { if (!x.text) e(where + ': result ' + x.label + ' has no text'); });
   A(t.verdicts).forEach((v) => { if ('✓⚠✗'.indexOf(v.mark) < 0 || !v.text) e(where + ': verdict without a mark or a text'); });
   A(t.problems).forEach((p) => { if (!p.q || !p.a) e(where + ': problem without question or answer'); });
-  if (route && t.example && !t.example.set && t.example.check && t.example.check.kind !== 'manual') e(where + ': example without set (the button Load this example)');
+  if (route && t.example && !t.example.set && !t.example.noLoad && t.example.check && t.example.check.kind !== 'manual') e(where + ': example without set (the button Load this example)');
 }
 function limitIssues(r, g, warn) {
   if (g.topics) {

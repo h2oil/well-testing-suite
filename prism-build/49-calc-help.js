@@ -400,7 +400,7 @@
   }
   // §2.4 weights: phrase / synonym in full, else words (title pro rata; others 60 % all, 30 % pro rata),
   // +2 with every word; under 5 characters whole words only.
-  var W = { task: 8, title: 6, kw: 5, label: 3, std: 3, body: 1 }, STOP = ' the and for how what with from to of in on an is do my ', _re = {};
+  var W = { task: 8, title: 6, kw: 5, label: 3, std: 3, body: 1 }, STOP = ' the and for how what with from to of in on an is do my i a me we can does where when ', _re = {};
   function has(l, t) {
     if (t.length >= 5) return l.indexOf(t) !== -1;
     var re = _re[t] || (_re[t] = new RegExp('(^|[^a-z0-9])' + t.replace(/[.*+?^${}()|[\]\\]/g, '\\$&') + '([^a-z0-9]|$)'));
@@ -415,7 +415,8 @@
     var ql = low(q).replace(/\s+/g, ' ').trim();
     if (!ql) return [];
     if (!_index) _index = buildIndex();
-    var tm = terms(ql), words = ql.split(' ').filter(w => w.length > 1 && STOP.indexOf(' ' + w + ' ') === -1), nw = words.length > 1 ? words.length : 0;
+    var core = ql.split(' ').filter(w => STOP.indexOf(' ' + w + ' ') === -1).join(' ');      // "how do I save" is a question about "save"
+    var tm = terms(ql).concat(core && core !== ql ? terms(core) : []), words = ql.split(' ').filter(w => w.length > 1 && STOP.indexOf(' ' + w + ' ') === -1), nw = words.length > 1 ? words.length : 0;
     var press = PRESS.some(s => has(ql, s));
     var hits = [];
     _index.forEach(e => {

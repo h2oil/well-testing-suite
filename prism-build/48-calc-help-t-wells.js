@@ -32,7 +32,7 @@ outputs: ['Pump pressure, BHP~What the pump and the formation see at this rate.'
 verdicts: ['✗~above the fracture EMW~Losses are likely: pump or trip slower, take back pressure off, or lighten the fluid.', '✗~below the pore-pressure EMW~Pulling this fast can swab the well in. Trip slower.', '⚠~has no survey~Type the TVD, or say that the well is vertical.'],
 method: ['Friction in the pipe and in the annulus for the fluid you choose, section by section. Surge and swab with the clinging constant.'],
 limits: ['Provisional: not checked against a published example.', 'No tool joints, bit nozzles, cuttings or heave. The annulus is taken as concentric.', 'Down an inner string and back up around it is not worked out. An injection string is named, not taken.'],
-problems: ['A string stands inside the tubing~The page asks which way the flow goes: through it, or in the tubing alone.', 'The verdict line is missing~Type the fracture or the pore-pressure value: they are optional.'], related: ['wellkill', 'schematic'] }],
+problems: ['Do I have to type the strings?~No. One button takes them from the schematic, another takes strings and survey from [[wellperf]].', 'A string stands inside the tubing~The page asks which way the flow goes: through it, or in the tubing alone.', 'The verdict line is missing~Type the fracture or the pore-pressure value: they are optional.'], related: ['wellkill', 'schematic'] }],
 boldExempt: ['Open'],
 noRefs: 'Volume ÷ rate. The circulation card is provisional.', related: ['casing', 'wts', 'complfluids'],
 shots: [{ id: 'view', view: 'both', alt: 'Bottoms Up Time page', caption: 'The page as it opens', callouts: [{ sel: '#bu_q', n: 1 }, { sel: '#bu_vol', n: 2 }, { sel: '#pgBody .btn-primary', n: 3 }] }] }

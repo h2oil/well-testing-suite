@@ -24,7 +24,7 @@
   // ── where the user is ────────────────────────────────────────────────
   // Dialogs, drawers, open menus: [selector, key]; the first one that can be seen counts. '' = the page behind it.
   var OVER = [['#wts_explain_dlg', ''], ['#wtsPal', 'start:search'], ['#wtsSet', 'start:settings'], ['.wts-rt-ov', 'start:reports'], ['#wos_viewer', 'wellos~full screen'], ['.wts-take-ov', 'start:screen'],
-    ['#pgUnitsPanel', 'start:units'], ['#pgExportPanel', 'start:reports'], ['#wts_quick_report_host .wts-p', 'start:reports'], ['.wts-file-p', 'start:saving'], ['#wts_well_host .wts-p', 'start:wells'],
+    ['#pgUnitsPanel', 'start:units'], ['#pgExportPanel', 'start:reports'], ['#wts_quick_report_host .wts-p', 'start:reports'], ['.wts-file-p', 'start:saving'], ['#wts_well_menu', 'start:wells'],
     ['#prism_tools_drawer', 'prism:tools'], ['#wtsl_cush_dlg', 'wts:toolbar'], ['#wtsl_drawer', 'wts:alarms'], ['.cj-dlg-ov', 'cheminj']];
   var SOLID = '#wts_explain_dlg,#wtsPal,#wtsSet,.wts-rt-ov,#wos_viewer,#prism_tools_drawer,.wts-take-ov,.cj-dlg-ov,[role=dialog][aria-modal=true]';      // these lie over the page: the panel lies over them
   // Heading of the box (or name of the tab) used last → part of the old guide.
@@ -41,11 +41,13 @@
   var WHERE = {
     schematic: [['#wsb_vt_tally[aria-selected=true]', 'tally', 'open'], ['#wsb_vt_sheet[aria-selected=true]', 'sheet', 'open'], ['#wsb_vt_assemblies[aria-selected=true]', 'assemblies', 'open'], ['.wsb-cmdin,.wsb-cmdx,#wsb_cmd_pv,#wsb_help', 'typing'], ['#wsb_rail,#wsb_railb', 'library'], ['#wsb_vm', 'views']],
     wts: [['#wtsl_tb [data-act=rigmenu]', 'rigup'], ['#wtsl_tb [data-act=alarms],#wtsl_tb [data-act=esd],#wtsl_alarm', 'alarms'], ['#wtsl_tb', 'toolbar'], ['#wtsl_hud', 'hud'], ['#wtsl_card', 'cards'], ['#wtsl_rigup', 'rigup'], ['#wtsl_stage,#wtsl_trends', 'views']],
+    bottomsup: [['#circ_root', 'circ']],
     modbus: [['#mbc_tpl', 'template'], ['#mbc_guide', 'setup']],
     welldyn: [['#wd_tab_lift', 'lift'], ['#wd_liftcard', 'lift']]
   };
   var CARD3 = [[/DS-101/, 'desander'], [/T-202/, 'surge2'], [/CK-102/, 'ck2'], [/FT-201|LP flare/i, 'lp']];      // equipment card of the simulator
-  var STEP = { wellperf: ['', 'pvt', 'inflow', '', 'gaslift', 'design', 'match', 'tables'] };
+  // Step of the page → part. Only parts that are the step; a part on one card of a step (PVT correlations, more inflow models) comes with that card (BYNAME).
+  var STEP = { wellperf: ['', '', '', '', 'gaslift', 'design', 'match', ''] };
   // Lines of a quick start by a word in them, where the guide has no part of its own.
   var LINE = { wellos: [['#wos_spcard,[data-view=spread].on', 'Spread'], ['#wos_orfcard', 'orifice card'], ['#wos_head', 'Set the speed'], ['#wos_stage', 'the view'], ['#wos_kpis,#wos_chips', 'Read the tiles']] };
 
@@ -56,8 +58,9 @@
   function boxOf(e) { var b = e.closest('.card,.rbox,.wtsl-card,details'); return b ? txt(q('.card-title,.rbox-title,summary', b)) : ''; }
   var last = null;                                   // the place in the page used last (a field, a button, a tab)
   function resolve() {
-    var r = route(), root = $('pgBody'), out = { route: r, key: r === 'home' ? 'start:dashboard' : r, field: null, lit: null, over: null }, i, a, e, k;
+    var r = route(), root = $('pgBody'), out = { route: r, key: r === 'home' ? 'start:dashboard' : r, field: null, lit: null, over: null, at: '' }, i, a, e, k;
     if (!HAS) return out;
+    out.at = root ? [].filter.call(root.querySelectorAll('[role=tab][aria-selected=true],[aria-current=step]'), vis).map(function (x) { return x.id || txt(x); }).join('|') : '';
     var dl = [].filter.call(D.querySelectorAll('[role=dialog][data-help],dialog[data-help],.wts-p[data-help]'), vis).pop();
     if (dl) { out.over = dl; k = full(r, dl.getAttribute('data-help')); if (good(k)) { out.key = k; return out; } }
     for (i = 0; i < OVER.length; i++) {
@@ -111,9 +114,8 @@
     function mark(x) { return rows(x.outputs, H.outRow) + rows(arr(x.verdicts).map(function (v) { return { mark: v.mark, text: v.text, match: '' }; }), H.markRow); }
     function add(id, a, b) { var h = (a || '') + (a && b ? '<p class="hd-all">The whole page</p>' : '') + (b || ''); if (h) out.push(sec(id, h)); }
     p = p || {};
-    if (p.what && !arr(p.steps).length) out.push(sec('this', H.paras(p.what.map(cl), o) + H.ul(p.when, o), 'This part'));
     add('quick', steps(p.steps), steps(g.steps, 1));
-    if (p.what && arr(p.steps).length) out.push(sec('this', H.paras(p.what.map(cl), o) + H.ul(p.when, o), 'This part'));
+    if (p.what) out.push(sec('this', H.paras(p.what.map(cl), o) + H.ul(p.when, o), 'This part'));
     add('fields', rows(p.inputs, H.fieldRow), rows(g.inputs, H.fieldRow));
     add('marks', p.outputs || p.verdicts ? mark(p) : '', mark(g));
     add('problems', tips(p), tips(g)); if (out.length && out[out.length - 1].id === 'problems') out[out.length - 1].t = 'Tips';
@@ -147,17 +149,17 @@
   var CSS = '@media (min-width:760px){.help-dock{flex-basis:clamp(320px,calc(100vw - 700px),400px)}}.main.is-helped .cols-2,.main.is-helped .wtsl-rig-list{grid-template-columns:minmax(0,1fr)}' +      // a page column under 760 px beside the panel: one column of boxes, so nothing is squeezed or cut
     '.help-dock{color:var(--text)}.help-dock-h{flex:0 0 46px;display:flex;align-items:center;gap:6px;padding:0 10px 0 14px;border-bottom:1px solid var(--border)}.help-dock-h h2{flex:1 1 0;min-width:0;margin:0;font-size:15px;line-height:1.2;outline-offset:2px;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}' +
     '.help-dock-n{flex:0 0 auto;display:flex;gap:4px;padding:6px 10px;border-bottom:1px solid var(--border);overflow-x:auto;scrollbar-width:none}.help-dock-n::-webkit-scrollbar{display:none}.help-dock-n button{flex:0 0 auto;height:26px;padding:0 9px;border:1px solid transparent;border-radius:6px;background:none;color:var(--text2);font:inherit;font-size:12px;cursor:pointer;white-space:nowrap}.help-dock-n [aria-current]{border-color:var(--accent);color:var(--text)}' +
-    '.help-dock-f{flex:0 0 auto;display:flex;align-items:center;gap:6px;padding:5px 10px;border-top:1px solid var(--border)}.help-dock-f .wts-b{height:28px;font-size:12px}.help-dock-f [data-dock=up]{margin-right:auto;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}' +
+    '.help-dock-f{flex:0 0 auto;display:flex;align-items:center;gap:6px;padding:5px 10px;border-top:1px solid var(--border)}.help-dock-f .wts-b{height:28px;font-size:12px}.help-dock-f [data-dock=up]{margin-right:auto;min-width:0;justify-content:flex-start}.help-dock-f [data-dock=up] span{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.help-dock-f [data-dock=page],.help-dock-f [data-dock=print]{flex:0 0 auto}' +
     '.help-dock .help-dock-b{position:relative;font-size:13px;line-height:1.5;padding-bottom:12px;scroll-behavior:auto}.help-dock .help-dock-f{padding-bottom:calc(5px + var(--wts-ib,0px))}.help-dock [hidden]{display:none}' +
     '.help-dock h3{margin:16px 0 6px;font-size:13px;color:var(--accent)}.help-dock section:first-of-type>h3{margin-top:0}.help-dock h4{margin:10px 0 4px;font-size:13px}.help-dock p{margin:0 0 8px}.help-dock ol,.help-dock ul{margin:0 0 8px;padding-left:20px}.help-dock li{margin:0 0 5px}.help-dock dl{margin:0 0 8px}.help-dock dt{font-weight:600;margin-top:7px}.help-dock dt small{font-weight:400;color:var(--text2);font-size:12px}.help-dock dd{margin:0;color:var(--text2)}' +
     '.help-dock .help-a,.help-dock .help-fb{background:none;border:0;padding:0;font:inherit;text-align:left;cursor:pointer}.help-dock .help-a{color:var(--accent);text-decoration:underline}.help-dock .help-fb{font-weight:600;color:var(--text);border-bottom:1px dotted var(--text2)}.help-dock .help-tbl{overflow-x:auto;margin:0 0 8px}.help-dock .help-tbl table{border-collapse:collapse;width:100%;font-size:12px}.help-dock .help-tbl th,.help-dock .help-tbl td{border:1px solid var(--border);padding:4px 6px;text-align:left;vertical-align:top}' +
     '.help-dock .is-lit{background:var(--bg4);outline:1px solid var(--accent);border-radius:6px;padding:4px 6px;margin-left:-6px;margin-right:-6px}.help-dock ol .is-lit{margin-left:0}.help-dock .help-v{font-weight:700}.help-dock .help-v-ok{color:var(--green)}.help-dock .help-v-warn{color:var(--yellow)}.help-dock .help-v-bad{color:var(--red)}.help-dock .help-note,.hd-all{color:var(--text2);font-size:12px}.hd-all{border-top:1px solid var(--border);margin-top:10px!important;padding-top:8px}.help-dock .help-nw{white-space:nowrap}.help-dock .hd-more{list-style:none;padding:0}.help-dock mark{background:#f0b42966;color:inherit}.help-dock .help-co{display:inline-block;min-width:15px;padding:0 1px;border:1px solid currentColor;border-radius:50%;font-size:10.5px;line-height:14px;text-align:center}' +
     '.help-dock-w{flex:0 0 auto;max-height:104px;overflow:auto;padding:7px 14px;border-bottom:1px solid var(--border);background:var(--bg3);font-size:12.5px;line-height:1.45}.help-dock-s{flex:0 0 auto;padding:8px 10px;border-bottom:1px solid var(--border)}.help-dock-s input{width:100%;box-sizing:border-box;height:32px;padding:0 10px;background:var(--bg0);color:var(--text);border:1px solid var(--border);border-radius:6px;font:inherit;font-size:13px}.help-dock-r{max-height:46vh;overflow:auto}.help-dock-r button{display:block;width:100%;text-align:left;background:none;border:0;border-bottom:1px solid var(--border);color:var(--text);font:inherit;font-size:12.5px;padding:7px 4px;cursor:pointer}.help-dock-r small{color:var(--text2)}' +
     '.help-dock-g{display:none}.help-dock.is-sheet .help-dock-g{display:block;flex:0 0 30px;border:0;border-bottom:1px solid var(--border);background:none;color:var(--text2);font:inherit;font-size:12px;cursor:pointer}' +
-    '.help-dock.is-over{position:fixed;top:0;right:0;bottom:0;width:clamp(320px,calc(100vw - 480px),400px);z-index:100001}.help-dock.is-over.is-left{right:auto;left:max(0px,calc(100vw - 1000px));border-right:1px solid var(--border)}@media (max-width:759px){.help-dock.is-over,.help-dock.is-over.is-left{width:auto;left:0;right:0;top:auto}}' +
+    '.help-dock.is-over{position:fixed;top:0;right:0;bottom:0;width:clamp(320px,calc(100vw - 480px),400px);z-index:100001}.help-dock.is-over.is-left{right:auto;left:max(0px,calc(100vw - 1000px));border-right:1px solid var(--border)}.help-dock.is-over.is-sheet{width:auto;left:0;right:0;top:auto;height:62%;border-left:0;border-right:0;border-top:2px solid var(--accent);border-radius:14px 14px 0 0;padding-top:0}.help-dock.is-over.is-sheet.is-full{height:calc(100% - 48px)}' +
     '#help_dock_dlg{border:0;padding:0;margin:0;background:none;max-width:none;max-height:none;width:100%;height:100%;inset:0;overflow:hidden}#help_dock_dlg::backdrop{background:none}' +
     '@media (hover:hover){.help-dock-n button:hover,.help-dock-r button:hover{background:var(--bg4)}}@media (pointer:coarse){.help-dock-n button{height:36px;padding:0 11px}.help-dock-f .wts-b,.help-dock-h .wts-b{height:36px}.help-dock-s input{height:38px;font-size:16px}.help-dock .help-a,.help-dock .help-fb{padding:3px 0}.help-dock-r button{padding:10px 4px}.help-dock.is-sheet .help-dock-g{flex-basis:36px}}';
-  var box = null, on = false, cur = null, pin = false, opener = null, ex = null, sheet = false, fullH = false, res = [];
+  var box = null, on = false, cur = null, pin = null, opener = null, sheet = false, fullH = false, res = [];
   function el(s) { return box && q('[data-r=' + s + ']', box); }
   function make() {
     if (box) return box;
@@ -185,10 +187,15 @@
     b.innerHTML = (c.route !== 'start' && !H.KINDS[c.route] && c.route !== route() ? '<p><button type="button" class="help-a" data-help-open="' + H.esc(c.route) + '">Open this page →</button></p>' : '') +
       c.secs.map(function (s) { return '<section data-sec="' + s.id + '"><h3>' + H.esc(s.t) + '</h3>' + s.h + '</section>'; }).join('') + (c.rel || '');
     n.innerHTML = c.secs.length > 1 ? c.secs.map(function (s, i) { return '<button type="button" data-dock="sec" data-v="' + s.id + '"' + (i ? '' : ' aria-current="true"') + '>' + H.esc(s.t) + '</button>'; }).join('') : ''; n.hidden = c.secs.length < 2;
-    var u = q('[data-dock=up]', box); u.textContent = '← ' + c.up[1]; u.setAttribute('data-v', c.up[0]);
+    var u = q('[data-dock=up]', box); u.innerHTML = '<span>← ' + H.esc(c.up[1]) + '</span>'; u.title = c.up[1]; u.setAttribute('data-v', c.up[0]);
     exBtn(); if (top !== false) b.scrollTop = 0;
   }
-  function exBtn() { var x = box && q('[data-help-ex]', box); if (!x) return; var mine = cur.route === route(); x.disabled = !mine; x.textContent = ex && ex.key === cur.key ? 'Put my values back' : 'Load this example'; }
+  function exBtn() {
+    var x = box && cur && q('[data-help-ex]', box); if (!x) return; var mine = cur.route === route(), k = mine && kept()[place0()]; x.disabled = !mine; x.textContent = k ? 'Put my values back' : 'Load this example';
+    var p = q('.hd-ex', box); if (!p) { p = D.createElement('p'); p.className = 'hd-ex help-note'; x.parentNode.parentNode.insertBefore(p, x.parentNode.nextSibling); }
+    p.textContent = !mine ? '' : !k ? 'Your own values are kept and come back when you leave the page.' : asLoaded(k) ? 'The example stands in the fields of this page. Your own values come back with this button, or when you leave the page. Until then Save and reports take the example.' :
+      'You changed the example, so it stays. The values you had before are still kept: this button brings them back.';
+  }
   function light(o) {                                 // the line of the field, the line of the view
     [].forEach.call(box.querySelectorAll('.is-lit'), function (x) { x.classList.remove('is-lit'); });
     var b = el('b'), w = el('w'), f = null, id = o && o.field, li = null; w.hidden = true; w.innerHTML = '';
@@ -201,12 +208,12 @@
   // where it stands: beside the page; under 760 px a sheet; over a dialog on top of it (a modal <dialog>: as a second one)
   function place(over) {
     var w = G.innerWidth || 1280, fs = D.fullscreenElement, lies = !!fs || !!(over && over.matches && over.matches(SOLID)), m = on && (fs ? !fs.contains(box) || !!$('help_dock_dlg') : lies && over.localName === 'dialog'), dl = $('help_dock_dlg'), g = $('pgBody');
-    sheet = w < 760; box.classList.toggle('is-sheet', sheet); box.classList.toggle('is-full', sheet && fullH); box.classList.toggle('is-over', lies); box.classList.toggle('is-left', lies && !!over && over.id === 'prism_tools_drawer');      // the drawer stands at the right: the panel beside it
+    sheet = w < 760 || lies && !fs && w < 1000;      /* no room beside a drawer or a dialog: from the bottom, so that what the text names stays in sight */ box.classList.toggle('is-sheet', sheet); box.classList.toggle('is-full', sheet && fullH); box.classList.toggle('is-over', lies); box.classList.toggle('is-left', lies && !!over && over.id === 'prism_tools_drawer');      // the drawer stands at the right: the panel beside it
     var fb = q('[data-dock=full]', box); fb.setAttribute('aria-expanded', sheet && fullH ? 'true' : 'false'); fb.textContent = fullH ? 'Half height' : 'Full height';
     if (m && !dl) { dl = D.createElement('dialog'); dl.id = 'help_dock_dlg'; dl.className = 'rp-skip'; dl.setAttribute('aria-label', 'Help'); dl.setAttribute('data-rp-nosnap', ''); D.body.appendChild(dl); dl.appendChild(box); try { dl.showModal(); } catch (x) { dl.setAttribute('open', ''); } dl.addEventListener('cancel', function (e) { e.preventDefault(); close(); }); dl.addEventListener('click', function (e) { if (e.target === dl) close(); }); }
     else if (!m && dl) home(dl);
     var mn = q('.main'); if (mn) mn.classList.toggle('is-helped', on && !sheet && !lies && w - Math.max(320, Math.min(400, w - 700)) < 760);
-    if (G.WTS_sidebar && G.WTS_sidebar.hold) { var h = on && w >= 760 && w < 1600 && !lies; if (h !== held) { held = h; G.WTS_sidebar.hold(h); } }
+    if (G.WTS_sidebar && G.WTS_sidebar.hold) { var h = on && !sheet && w < 1600 && !lies; if (h !== held) { held = h; G.WTS_sidebar.hold(h); } }
     if (g && g.style) { var p = on && sheet && !lies ? box.offsetHeight + 'px' : ''; g.style.paddingBottom = p; g.style.scrollPaddingBottom = p; }
   }
   var held = false;
@@ -216,7 +223,7 @@
 
   function open(key, o) {
     if (!HAS) return false; o = o || {}; var r = o.auto || resolve(), want = key || r.key, c = card(want); if (!c && !key) c = card(want.split(':')[0]); if (!c) return false;
-    make(); var was = on; pin = !!key && c.key !== (card(r.key) || {}).key; on = true;
+    make(); var was = on; pin = key && c.key !== (card(r.key) || {}).key ? r : null; on = true;
     if (!was) { opener = D.activeElement && D.activeElement !== D.body && !box.contains(D.activeElement) ? D.activeElement : last || $('pgHelpBtn'); fullH = false; }
     box.hidden = false; place(r.over); show(c); if (!pin) light(r); sync(); if (H.pref) H.pref('wtspref_help_last', H.KINDS[c.route] ? '' : c.route);
     if (o.section && !H.topicOfKey(C().guides[c.route], o.section)) jump({ inputs: 'fields', results: 'marks', steps: 'quick', tips: 'problems', what: 'about', when: 'about', refs: 'std' }[o.section] || o.section);
@@ -233,15 +240,17 @@
   function toggle() {                                 // ? and F1
     if (!HAS || route() === 'help') return false;
     if (on && !pin) return close();
-    if (on) { pin = false; var r = resolve(), c = card(r.key); if (c) { place(r.over); show(c); light(r); } return true; }
+    if (on) { pin = null; var r = resolve(), c = card(r.key); if (c) { place(r.over); show(c); light(r); } return true; }
     return open();
   }
+  // A topic the user opened himself (a link, a search result, one level up) stays until he goes to another step, tab or field of the page. A menu of the header does not count.
+  function moved(r) { return r.over !== pin.over ? !r.over : r.key !== pin.key || r.at !== pin.at || !!r.field && r.field !== pin.field; }
   var due = 0;
   function follow() {                                 // after a press, a focus or a change of the page: once, in the next frame
     if (!on || due) return; due = 1;
     (G.requestAnimationFrame || function (f) { f(); })(function () {
-      due = 0; if (!on) return; var r = resolve(); place(r.over); if (pin) return;
-      var c = card(r.key); if (c && (!cur || c.key !== cur.key)) show(c); if (c) light(r); else close();
+      due = 0; if (!on) return; var r = resolve(); place(r.over); if (pin && !moved(r)) return; pin = null;
+      var c = card(r.key); if (c && (!cur || c.key !== cur.key)) show(c); if (c) { light(r); exBtn(); } else close();
     });
   }
   function find(s) { if (!box) return; var h = el('s'); h.hidden = !s; q('[data-dock=search]', box).setAttribute('aria-expanded', s ? 'true' : 'false'); if (s) { el('q').value = ''; results(); el('q').focus(); } }
@@ -251,35 +260,82 @@
   }
   function go(key, section) {                         // a link, a search result, one level up
     var k = key.split(':'); if (key === 'landing' || !card(key)) { close(true); H.openPage(k[0], { section: k[1] || section }); return; }
-    open(key, { section: section }); pin = cur.key !== (card(resolve().key) || {}).key;
+    open(key, { section: section });
   }
 
   // ── the example ──────────────────────────────────────────────────────
+  // What the example replaced is kept per well and page, on the device: {"<well>|<route>": {calc, had, l: [{id, v, b, c}], n: {id: value}}}.
+  //   v, b, sys   the shown value and the exact one behind it (WTS_units.entryNow), in the unit system of then; c the value in field units; n the example, in field units
+  //   had         the page had a result in the Quick Report before the example. Without one none is left behind
+  // The page or the well is left with the example untouched → the values of before go back first ('wts:page-leave', 'pagehide'), so autosave, Quick Report and
+  // the parked well never hold it. An example that was changed is the user's own work: it stays, and the button still has the values of before.
+  // A record that is still there when a page opens (the app was stopped) is put back then.
+  var KEEP = 'wtspref_help_ex', mem = null, here = '', busy = false, was = null, drop = '';
+  function kept() { if (!mem) { try { mem = JSON.parse(H.pref(KEEP) || '{}') || {}; } catch (x) { mem = {}; } } return mem; }
+  function keep(k, r) { var m = kept(); if (r) m[k] = r; else delete m[k]; if (H.pref) H.pref(KEEP, JSON.stringify(m)); }
+  function wells() { return G.WTS_wells || {}; }
+  function place0() { var w = ''; try { w = wells().active ? wells().active() : ''; } catch (x) { w = ''; } return (w || '') + '|' + route(); }
+  function sys() { var U = G.WTS_units; return U && U.getSystem ? U.getSystem() : ''; }
+  function val(e) { return e.type === 'checkbox' ? e.checked : e.value; }
+  function canon(fn) { var U = G.WTS_units; return U && U.runCanonical ? U.runCanonical(fn) : fn(); }
+  function nowOf(ids) { return canon(function () { var o = {}; ids.forEach(function (id) { var e = $(id); if (e) o[id] = val(e); }); return o; }); }
+  function asLoaded(r) { var ids = Object.keys(r.n), o = nowOf(ids); return ids.every(function (id) { return o[id] === r.n[id]; }); }
   function fire(e, both) { e.dispatchEvent(new G.Event('input', { bubbles: true })); if (both) e.dispatchEvent(new G.Event('change', { bubbles: true })); }
+  function calc(n) { if (!n) return; var b = [].filter.call(D.querySelectorAll('#pgBody button[onclick]'), function (y) { return y.getAttribute('onclick').indexOf(n + '(') === 0; })[0]; if (b) b.click(); else if (typeof G[n] === 'function') G[n](); }      // the page's own button: it also takes the mark of an old result away
+  function snaps() { try { return JSON.parse(G.localStorage.getItem('wts_report_snapshots') || '{}') || {}; } catch (x) { return {}; } }
+  function unsnap(r) {                                // the Quick Report had no result of this page
+    var s = snaps(); if (!s[r]) return; delete s[r]; (G.WTS_lsSet || function (a, b) { G.localStorage.setItem(a, b); })('wts_report_snapshots', JSON.stringify(s)); //ls-raw: fallback
+    D.dispatchEvent(new G.CustomEvent('wts:project-changed', { detail: { source: 'help', keys: ['wts_report_snapshots'] } }));
+  }
+  function putBack(k, r) {                            // the values of before, exact in both unit systems
+    var U = G.WTS_units; busy = true;
+    try {
+      r.l.forEach(function (v) {
+        var e = $(v.id); if (!e) return; if (e.type === 'checkbox') { e.checked = v.v; fire(e, true); return; }
+        if (r.sys === sys()) { if (v.b && U && U.entryBack) { U.entryBack(e, true, v.b); return; } e.value = v.v; }
+        else if (v.c === '' || !(U && U.applyCanonical) || U.applyCanonical(e, +v.c) === null) e.value = v.c;
+        fire(e, true);
+      });
+    } finally { busy = false; }
+    keep(k, null);
+  }
+  function leave(e) {                                 // with the page of the example still standing
+    var k = place0(), r = kept()[k], S = G.WTS_state; if (!r || busy || !asLoaded(r)) return false;
+    putBack(k, r);
+    if (r.had || e === true) calc(r.calc);
+    if (r.had) { if (G.WTS_snapshotNow) G.WTS_snapshotNow(); }
+    else { unsnap(route()); drop = k; if (was && was.k === k && S) was.n.forEach(function (n) { if (n in was.s) S[n] = was.s[n]; else delete S[n]; }); }
+    was = null; return true;
+  }
+  function opened() {                                 // a page stands: another one, or the same drawn again
+    var k = place0(), d = drop, r; drop = ''; if (d && d.split('|')[0] === k.split('|')[0]) unsnap(d.split('|')[1]);
+    if (k === here) return; here = k; r = kept()[k]; if (r && !mine[k]) leave(true);
+  }
+  var mine = {};                                      // loaded in this visit
   function example() {
-    var U = G.WTS_units, x = cur && cur.ex, l;
-    function run() { var b = x && x.calc && [].filter.call(D.querySelectorAll('#pgBody button[onclick]'), function (y) { return y.getAttribute('onclick').indexOf(x.calc + '(') === 0; })[0]; if (b) b.click(); else if (x && x.calc && typeof G[x.calc] === 'function') G[x.calc](); }      // the page's own button: it also takes the mark of an old result away
-    if (ex && ex.key === cur.key) {                   // the values of before, exact in both unit systems
-      ex.l.forEach(function (v) { var e = $(v.id); if (!e) return; if (e.type === 'checkbox') { e.checked = v.v; fire(e, true); } else if (v.b && U && U.entryBack) U.entryBack(e, true, v.b); else { e.value = v.v; fire(e, true); } });
-      ex = null; run(); exBtn(); if (G.WTS_ui && G.WTS_ui.say) G.WTS_ui.say('Your values are back'); return;
-    }
-    l = Object.keys(x.set).map(function (id) { var e = $(id); return e ? { id: id, v: e.type === 'checkbox' ? e.checked : e.value, b: e.localName === 'input' && e.type !== 'checkbox' && U && U.entryNow ? U.entryNow(e) : null } : null; }).filter(Boolean); if (!l.length) return;
-    l.forEach(function (v) { var e = $(v.id), n = x.set[v.id]; if (e.type === 'checkbox') { e.checked = !!n; fire(e, true); return; } if (e.localName !== 'input' || !(U && U.applyCanonical && typeof n === 'number' && U.applyCanonical(e, n) !== null)) e.value = String(n); fire(e, true); });
-    ex = { key: cur.key, l: l }; run(); exBtn(); if (G.WTS_ui && G.WTS_ui.say) G.WTS_ui.say('The example is loaded');
+    var U = G.WTS_units, x = cur && cur.ex, k = place0(), r = kept()[k], l, S = G.WTS_state || {}, say = G.WTS_ui && G.WTS_ui.say ? G.WTS_ui.say : function () {};
+    if (cur.route !== route()) return;
+    if (r) { putBack(k, r); calc(r.calc); exBtn(); say('Your values are back'); return; }
+    l = Object.keys(x.set).map(function (id) { var e = $(id); return e ? { id: id, v: val(e), b: e.localName === 'input' && e.type !== 'checkbox' && U && U.entryNow ? U.entryNow(e) : null } : null; }).filter(Boolean); if (!l.length) return;
+    var c = nowOf(l.map(function (v) { return v.id; })); l.forEach(function (v) { v.c = c[v.id]; });
+    was = { k: k, s: {} }; Object.keys(S).forEach(function (n) { was.s[n] = S[n]; }); mine[k] = 1; r = { sys: sys(), calc: x.calc || '', had: !!snaps()[cur.route], l: l, n: {} }; busy = true;
+    try { l.forEach(function (v) { var e = $(v.id), n = x.set[v.id]; if (e.type === 'checkbox') { e.checked = !!n; fire(e, true); return; } if (e.localName !== 'input' || !(U && U.applyCanonical && typeof n === 'number' && U.applyCanonical(e, n) !== null)) e.value = String(n); fire(e, true); }); }
+    finally { busy = false; }
+    r.n = nowOf(l.map(function (v) { return v.id; })); keep(k, r); calc(x.calc); was.n = Object.keys(S).filter(function (n) { return S[n] !== was.s[n] && n !== 'units'; }); exBtn(); say('The example is loaded');
   }
 
   function click(e) {
     var t = e.target; if (!t || !t.closest) return; var b = t.closest('button'); if (!b || !box.contains(b)) return; e.stopPropagation();
     var a = b.getAttribute('data-dock'), v = b.getAttribute('data-v'), r;
     if (a === 'close') close(); else if (a === 'search') find(el('s').hidden); else if (a === 'sec') jump(v); else if (a === 'up') go(v);
-    else if (a === 'full') { fullH = !fullH; place(null); }
+    else if (a === 'full') { fullH = !fullH; place(resolve().over); }
     else if (a === 'page') { r = { s: cur.route, id: cur.key.indexOf(':') < 0 ? '' : cur.id }; close(true); H.openPage(r.s, { section: r.id }); }
     else if (a === 'print') { if (H.print) H.print('card:' + cur.key, { images: false }); }
     else if (a === 'hit') { r = res[+v]; find(false); if (r.kind === 'guide') { var s = String(r.sec || '').replace(/^([^-]+)-?/, '$1-').split('-'), g = C().guides[r.route], pt = arr(g.topics || g.parts).filter(function (x) { return x && (r.sec === x.id || String(r.sec).indexOf(x.id + '-') === 0); })[0]; go(r.route + (pt ? ':' + pt.id : ''), pt ? String(r.sec).slice(pt.id.length + 1) : s[0]); } else go({ scenario: 'fs' }[r.kind] ? 'fs:' + r.id : r.kind + ':' + r.id); }
     else if (b.hasAttribute('data-help-go')) { var h = b.getAttribute('data-help-go'), z = b.getAttribute('data-help-sec'); go(h + (z ? ':' + z : ''), z); }
     else if (b.hasAttribute('data-help-open')) { if (G.WTS_nav) G.WTS_nav(b.getAttribute('data-help-open')); }
     else if (b.hasAttribute('data-help-ex')) example();
-    else if (b.hasAttribute('data-help-field')) { var f = $(b.getAttribute('data-help-field')); if (f && G.WTS_panes) { if (sheet && fullH) { fullH = false; place(null); } G.WTS_panes.reveal(f, { ring: true }); light({ field: f.id }); } else if (!f && G.WTS_ui && G.WTS_ui.say) G.WTS_ui.say('This field is not on the page now'); }
+    else if (b.hasAttribute('data-help-field')) { var f = $(b.getAttribute('data-help-field')); if (f && G.WTS_panes) { if (sheet && fullH) { fullH = false; place(resolve().over); } G.WTS_panes.reveal(f, { ring: true }); if (pin) pin = resolve(); light({ field: f.id }); } else if (!f && G.WTS_ui && G.WTS_ui.say) G.WTS_ui.say('This field is not on the page now'); }
   }
 
   H.resolve = resolve;
@@ -287,10 +343,15 @@
   if (!HAS) return;
   D.addEventListener('focusin', function (e) { var b = $('pgBody'); if (b && e.target && b.contains(e.target)) { last = e.target; follow(); } });
   D.addEventListener('click', function (e) { var b = $('pgBody'), t = e.target; if (on && t && t.closest && t.closest('#wts_dec_comma')) again(); if (b && t && t.closest && b.contains(t)) last = t.closest('input,select,textarea,button,[role=tab],summary,label,canvas,.card,.rbox') || t; follow(); });
-  D.addEventListener('wts:pane-changed', follow); D.addEventListener('fullscreenchange', follow);
-  D.addEventListener('h2oil:pagechange', function (e) { last = null; ex = null; if (route() !== 'prism' && $('prism_tools_drawer') && G.PRiSM_closeTools) G.PRiSM_closeTools(); if (!on) return; if (((e && e.detail && e.detail.page) || route()) === 'help') close(true); else { pin = false; find(false); follow(); } });
+  ['wts:pane-changed', 'fullscreenchange'].forEach(function (t) { D.addEventListener(t, follow); });
+  if (G.addEventListener) ['prism:step-changed', 'prism:tab-open'].forEach(function (t) { G.addEventListener(t, follow); });      // a page also changes its step by itself: ▶ Analyse goes to the fit
+  D.addEventListener('h2oil:pagechange', function (e) { last = null; opened(); if (route() !== 'prism' && $('prism_tools_drawer') && G.PRiSM_closeTools) G.PRiSM_closeTools(); if (!on) return; if (((e && e.detail && e.detail.page) || route()) === 'help') close(true); else { pin = null; find(false); follow(); } });
   function again() { if (on && cur) { var c = card(cur.key), t = el('b').scrollTop; if (c) { show(c, false); el('b').scrollTop = t; if (!pin) light(resolve()); } } }
   D.addEventListener('wts:unit-system-changed', again);
+  D.addEventListener('wts:page-leave', leave);
+  D.addEventListener('wts:well-changed', function (e) { var l = e && e.detail && e.detail.list, m = kept(); if (Array.isArray(l) && l.length) Object.keys(m).forEach(function (k) { if (!l.some(function (w) { return w.id === k.split('|')[0]; })) keep(k, null); }); });      // a number of a deleted well is used again
+  ['wts:project-new', 'wts:project-loaded'].forEach(function (t) { D.addEventListener(t, function (e) { if (!(e && e.detail && e.detail.source === 'well') && Object.keys(kept()).length) { mem = {}; if (H.pref) H.pref(KEEP, '{}'); } }); });      // another project: other values
+  if (G.addEventListener) G.addEventListener('pagehide', function () { if (leave() && G.WTS_pageAutosave) G.WTS_pageAutosave.flush(); });
   if (G.addEventListener) G.addEventListener('resize', function () { if (on && !box.classList.contains('is-over')) place(null); });
 })();
 

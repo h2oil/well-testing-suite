@@ -180,7 +180,7 @@ module.exports = [
     run(app, assert) {
       app.hook.nav('oilgas'); app.flush(40);
       const info = String(app.el('pgBody').textContent);
-      assert.includes(info, 'the header "Std" setting');
+      assert.includes(info, 'the standard conditions chosen in the Units menu');      // 6.3: the selector stands in that menu now
       app.win.calcOilGas();
       const row = app.findAll('#og_res .rrow').find((x) => String(x.querySelector('.rl').textContent).trim() === 'Gas Rate');
       const q = parseFloat(String(row.querySelector('.rv').textContent).replace(/,/g, ''));

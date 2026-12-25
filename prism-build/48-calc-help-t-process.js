@@ -30,7 +30,7 @@ inputs: ['From~uc_val~~~A number, or a number with its unit. A unit of another k
 outputs: ['Quick Reference~The value in every other unit of the kind. A dash means that the value makes no sense there, for example below absolute zero.'],
 method: ['Fixed factors. Under the table stands the basis where one is needed, for example of standard gas volumes.'],
 limits: ['Pressure is converted as a number: gauge stays gauge and absolute stays absolute. The atmosphere is not added.', 'The units setting of the app does not change this page.'],
-example: { title: 'A gas rate', set: { uc_val: 1000 }, setup: ['1000 SCF/D.'], result: ['28.316847 Sm3/d.'], check: { kind: 'page', set: { uc_val: '1000' }, expectText: ['Sm3/d28.316847'] } },
+example: { title: 'A gas rate', noLoad: 'the unit lists beside the field belong to the open kind: on Pressure 1000 would be psi', setup: ['1000 SCF/D.'], result: ['28.316847 Sm3/d.'], check: { kind: 'page', set: { uc_val: '1000' }, expectText: ['Sm3/d28.316847'] } },
 problems: ['Do I need this page at all?~In most number fields you can type another unit at once, for example 150 bar in a psig field: see [[start#units|Units]].'] }],
 noRefs: 'Fixed factors.', related: ['analogsig', 'gaspvt', 'chokecnv'],
 shots: [{ id: 'view', view: 'both', alt: 'Unit Conversions', caption: 'The page as it opens', callouts: [{ sel: '#pgBody .tabs', n: 1 }, { sel: '#uc_val', n: 2 }] }] }

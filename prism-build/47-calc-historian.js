@@ -2593,7 +2593,7 @@ var CSS = [
     '.hist .btn-sm{padding:7px 12px;font-size:12px;min-height:34px}',
     '.hist .hist-seg{display:inline-flex;flex-wrap:wrap;gap:2px;background:var(--bg1);border:1px solid var(--border);border-radius:8px;padding:2px}',
     '.hist .hist-seg button{background:transparent;border:0;color:var(--text2);font-size:12px;font-weight:600;padding:7px 10px;border-radius:6px;cursor:pointer;min-height:32px}',
-    '.hist .hist-seg button.on{background:var(--accent);color:#fff}',
+    '.hist .hist-seg button.on{background:var(--accent);color:var(--on-accent)}',
     '.hist .hist-chips{display:flex;flex-wrap:wrap;gap:6px;margin:10px 0 0}',
     '.hist .hist-chip{display:inline-flex;align-items:center;gap:6px;border:1px solid var(--border);border-radius:999px;padding:5px 10px;font-size:12px;cursor:pointer;background:var(--bg1);color:var(--text2);min-height:30px}',
     '.hist .hist-chip.on{color:var(--text);border-color:var(--border-light);background:var(--bg4)}',
@@ -2876,6 +2876,7 @@ function cvSize(cv) {
     var narrow = w < 560, h = narrow ? 260 : 340;
     if (cv.width !== Math.round(w * dpr)) cv.width = Math.round(w * dpr);
     if (cv.height !== Math.round(h * dpr)) cv.height = Math.round(h * dpr);
+    if (cv.style && cv.style.height !== h + 'px') cv.style.height = h + 'px';      // 6.3: the box follows the drawing (it hangs on the page column now, not on the window)
     return { w: w, h: h, dpr: dpr, narrow: narrow };
 }
 function trendSeries() {

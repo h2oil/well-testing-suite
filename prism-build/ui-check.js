@@ -11,7 +11,11 @@
 //     Prints the table for moved fields, WTS_rpOrder[route], from the old page (3.15).
 //   node prism-build/ui-check.js --list            the pages
 //
-// Not here yet (W0b): --layout, --keys, --tasks, --access, --app.
+//   node prism-build/ui-check.js --layout | --keys | --tasks | --access | --app   [--route a,b] [--size 1440x900,…] [--sys imperial] [--shots <dir>] [--out <json>] [--verbose]
+//     The new page alone (ui-check-forms.js; limits in tests/_ui63-limits.js). --layout: every page and tab in 13 sizes, menu shown and hidden, help open, both unit
+//     systems. --keys: Tab through every page, menus, left menu, help; a value typed and the page left at once. --tasks: clicks on the way to a thing.
+//     --access: names, contrast, nothing spoken while a test runs, paper. --app: the page of the iPhone app with its insets as numbers.
+//     --layout --screens <json> writes the length of every page, the source of the limits.
 // Playwright and Chromium must be installed; nothing is ever installed. The page clock is paused, so both sides see the same timers and dates.
 'use strict';
 const fs = require('fs');
@@ -176,6 +180,7 @@ async function writeOrder(route) {
   if (flag('--list')) { const h = fs.readFileSync(path.join(P.ROOT, P.PAGE), 'utf8'); console.log((h.match(/data-p="[a-z0-9_]+"/g) || []).length + ' buttons in the markup; the plug-in pages come at run time'); }
   else if (arg('--write-order')) code = await writeOrder(arg('--write-order'));
   else if (flag('--compare')) code = await compare();
-  else { console.log('usage: node prism-build/ui-check.js --compare --old <old html> [--route a,b] | --write-order <route> --old <old html>'); code = 2; }
+  else if (['--layout', '--keys', '--tasks', '--access', '--app'].some(flag)) { const F = require('./ui-check-forms.js')({ arg, flag, SEED, doStep, routesOf }); for (const k of ['layout', 'keys', 'tasks', 'access', 'app']) if (flag('--' + k)) code = (await F[k]()) || code; }
+  else { console.log('usage: node prism-build/ui-check.js --layout | --keys | --tasks | --access | --app | --compare --old <old html> [--route a,b] | --write-order <route> --old <old html>'); code = 2; }
   process.exit(code);
 })().catch((e) => { console.error('[ui-check] ' + (e.stack || e)); process.exit(1); });
