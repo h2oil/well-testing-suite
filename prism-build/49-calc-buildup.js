@@ -379,6 +379,7 @@
     var CSS = '<style>' +
         '#bu_root .bu-jump{display:flex;flex-wrap:wrap;gap:6px;margin:0 0 14px}' +
         '#bu_root .bu-jump a{font-size:12px;font-weight:600;padding:5px 11px;border-radius:14px;border:1px solid var(--border);background:var(--bg3);color:var(--text2);text-decoration:none}' +
+        '#bu_root .bu-jump a[aria-disabled]{opacity:.45;cursor:not-allowed}' +
         '#bu_root .bu-jump a:hover,#bu_root .bu-jump a:focus{border-color:var(--accent);color:var(--accent)}' +
         '#bu_root .bu-sub{margin:14px 0 6px;font-size:11.5px;font-weight:700;color:var(--text3);text-transform:uppercase;letter-spacing:.4px}' +
         '#bu_root .bu-btns{display:flex;flex-wrap:wrap;gap:8px;margin-top:10px}' +
@@ -423,7 +424,7 @@
         var nd = ' data-no-decimal-comma', np = ' data-no-persist';
         return '<div id="bu_root">' + CSS +
             '<nav class="bu-jump rp-skip" aria-label="Jump to a section of this page">' +
-            jump.map(function (a) { return '<a href="#' + a[0] + '">' + _esc(a[1]) + '</a>'; }).join('') + '</nav>' +
+            jump.map(function (a) { return '<a href="#' + a[0] + '" data-to="' + a[0] + '">' + _esc(a[1]) + '</a>'; }).join('') + '</nav>' +
             '<div class="cols-2">' +
             // ── Data sources ──
             '<div class="card" id="bu_card_data"><div class="card-title">Data sources</div><div class="fg">' +
@@ -1151,7 +1152,17 @@
         } else w.S4.push('bu_ch_ll', 'bu_ch_sl');
         return w;
     }
-    function _renderResults(opts) {
+    // a pill whose section is not there yet (before the first analysis) is off and says when it comes
+    function _syncJump() {
+        var r = _root(); if (!r || !r.querySelectorAll) return;
+        Array.prototype.forEach.call(r.querySelectorAll('.bu-jump a[data-to]'), function (a) {
+            var id = a.getAttribute('data-to'), e = _byId(id), on = !!e && (id !== 'bu_res' || !!e.innerHTML);
+            if (on) { a.setAttribute('href', '#' + id); a.removeAttribute('aria-disabled'); a.removeAttribute('title'); }
+            else { a.removeAttribute('href'); a.setAttribute('aria-disabled', 'true'); a.setAttribute('title', 'Appears after the analysis'); }
+        });
+    }
+    function _renderResults(opts) { _renderResults0(opts); _syncJump(); }
+    function _renderResults0(opts) {
         opts = opts || {};
         var res = _byId('bu_res');
         if (!res) return;
@@ -1930,11 +1941,37 @@
             return null;
         });
     }
+    // a workbook (.xlsx): the first sheet with a table of numbers, as text through the same reader as a CSV file (dates are serial days there).
+    // A workbook that counts its days from 1904 is refused: its dates would be read four years off
+    function _sheetText(rows) {
+        return rows.map(function (r) { return (Array.isArray(r) ? Array.from(r) : []).map(function (v) { return v == null ? '' : typeof v === 'number' ? String(v) : String(v).replace(/[\t\r\n]+/g, ' '); }).join('\t'); }).join('\n');
+    }
+    function _sheetNums(rows) { return (rows || []).filter(function (r) { return Array.isArray(r) && r.filter(function (v) { return typeof v === 'number' && isFinite(v); }).length >= 2; }).length; }
+    function _loadWorkbook(f) {
+        var bad = function (t) { _status('bu_g_status', 'bad', t); return null; }, X = G.WTS_xlsx, Z = G.WTS_zip;
+        if (!X || typeof X.read !== 'function' || !Z || typeof Z.read !== 'function' || typeof f.arrayBuffer !== 'function') return G.Promise.resolve(bad('This workbook cannot be read here: save the sheet as CSV.'));
+        _status('bu_g_status', '', 'Reading the workbook…');
+        return f.arrayBuffer().then(function (ab) {
+            var b = new Uint8Array(ab);
+            return G.Promise.all([X.read(b), Z.read(b)]).then(function (a) {
+                var r = a[0], wb = ((a[1] && a[1].entries) || []).filter(function (e) { return e.name === 'xl/workbook.xml'; })[0], raw = '';
+                if (!r || !r.ok) return bad('The workbook could not be read' + (r && r.code === 'NOT_A_WORKBOOK' ? ' (not an .xlsx file)' : '') + ': save the sheet as CSV.');
+                if (!wb || !wb.data) return bad('The date system of this workbook could not be checked: save the sheet as CSV.');
+                for (var i = 0; i < wb.data.length; i++) raw += String.fromCharCode(wb.data[i]);
+                if (/date1904\s*=\s*["'](1|true)["']/i.test(raw)) return bad('This workbook counts its dates from 1904: save the sheet as CSV with the dates as text.');
+                var names = Object.keys(r.sheets || {}), num = names.filter(function (n) { return _sheetNums(r.sheets[n]) >= 5; });
+                // times stored as text have one number (the pressure) per row
+                if (!num.length) num = names.filter(function (n) { return (r.sheets[n] || []).filter(function (x) { return Array.isArray(x) && x.some(function (v) { return typeof v === 'number'; }); }).length >= 5; });
+                if (!num.length) return bad('No sheet of this workbook holds a table with numbers.');
+                return _parseGauge(_sheetText(r.sheets[num[0]]), f.name + ', sheet "' + num[0] + '"' + (num.length > 1 ? ' (not read: ' + num.slice(1, 4).join(', ') + (num.length > 4 ? ' …' : '') + ')' : ''), 'csv');
+            });
+        }).then(null, function () { return bad('The workbook could not be read: save the sheet as CSV.'); });
+    }
     function _loadGauge() {
         var src = _val('bu_src');
         if (src === 'paste') return _parseGauge(_val('bu_g_paste'), 'pasted data', 'paste');
         var inp = _byId('bu_g_file'), f = inp && inp.files && inp.files[0];
-        if (f && /\.xlsx$/i.test(f.name || '')) { _status('bu_g_status', 'warn', 'Spreadsheets need the online spreadsheet reader; save the sheet as CSV (CSV works offline).'); return G.Promise.resolve(null); }
+        if (f && /\.xlsx$/i.test(f.name || '')) return _loadWorkbook(f);
         return _readFile(inp).then(function (r) {
             if (!r) { _status('bu_g_status', 'bad', 'Choose a gauge file first.'); return null; }
             return _parseGauge(r.text, r.name, 'csv');
@@ -2618,6 +2655,7 @@
         var S0 = _store();
         if (S0 && typeof S0.init === 'function') { try { S0.init(); } catch (e) { /* memory engine */ } }   // opens IndexedDB, warms the mirrors
         body.innerHTML = _markup();
+        _syncJump();
         var U = G.WTS_units;
         if (U && typeof U.tagInput === 'function') for (var k in TAGS) if (_own(TAGS, k)) U.tagInput(k, TAGS[k]);
         var root = _byId('bu_root');

@@ -415,6 +415,7 @@ module.exports = [
       const res = app.el('bu_res');
       assert.strictEqual(res.getAttribute('data-done'), '1');
       assert.ok(app.findAll('#bu_res .rbox').length >= 10, 'report sections rendered');
+      assert.strictEqual(app.findAll('#bu_root .bu-jump a[aria-disabled]').length, 0, 'every section pill has its target now');
       const a = P(app).state().analysis;
       assert.ok(a && a.tests.length >= 1, 'analysis kept');
       assert.ok(checkShape('Analysis', JSON.parse(JSON.stringify(a))).ok || app.win.__BU_STUBS.indexOf('WTS_buildup.run') !== -1, 'Analysis shape (real run)');
