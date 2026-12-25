@@ -1371,8 +1371,9 @@
         var C = G.WTS_schem_cmd, M = a.M(), t = String(A.text).trim(), F = a.fmt;
         if (!t) return null;
         if (_has(M) && A.fresh) M = null;
-        // the whole text is a casing programme (docs/V62-PLAN.md section 8): the reader of the paste dialog
-        try { var pg = K().prog.read(t, { W: M, metric: F.metric(), cols: A.cols, fmt: F, ctx: M ? a.ctx() : null }); if (pg) return pg.ok ? Object.assign({}, pg.B, { pg: pg, ask: false }) : { ok: false, M2: null, lines: [], pg: pg, ask: false }; } catch (e) { return null; }
+        // the whole text is a casing programme (docs/V62-PLAN.md section 8): the reader of the paste dialog. It gets the text as it was pasted: a tab in front is an empty first heading.
+        // typed: lines above the table that read as entries of their own are not titles here
+        try { var pg = K().prog.read(A.text, { W: M, metric: F.metric(), cols: A.cols, fmt: F, ctx: M ? a.ctx() : null, typed: true }); if (pg) return pg.ok ? Object.assign({}, pg.B, { pg: pg, ask: false }) : { ok: false, M2: null, lines: [], pg: pg, ask: false }; } catch (e) { return null; }
         try { return C.plan(M, t, { metric: F.metric(), sid: M ? a.sid() : null, sel: [], ctx: M ? a.ctx() : null, fmt: F, mode: _mode(M) }); } catch (e) { return null; }
     }
     function _okKey(pg) { return pg.doubts.map(function (d) { return d.text; }).join('|') + '|' + A.text; }

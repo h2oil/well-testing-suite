@@ -9,6 +9,11 @@
 //   PP6  a tally is a tally as before
 //   PP7  the table generator through the dialogs: nothing is stored wrong in silence, what has to be refused is refused
 //   PP8  Describe it: typed lines as before; an empty sheet replaces what is drawn only after its own press
+//   From the review of the lane:
+//   PP9  a line of open hole, a hole size and a seabed without its depth, through both dialogs, in every page setting
+//   PP10 Describe it: typed lines above the table are never dropped; a table whose first heading is empty; no words about a list that is not there
+//   PP11 a casing tally that 6.1 read is stored as in 6.1; a table that looks like a programme can be read as a tally by hand, and back
+//   PP12 a top and a shoe in one cell: the reason names the choice that reads it, and that choice is there; a rounded size stands on the button
 'use strict';
 
 const env = require('./_schem-env.js');
@@ -38,6 +43,7 @@ const cells = (app) => Array.from(dlg(app).querySelectorAll('.wsb-pg tbody tr'))
 const paste = { go: 'ptgo', open(app, t) { P(app).api().open('tallypaste', {}); app.flush(5); app.input(field(app, 'p.text'), t); app.flush(10); } };
 const describe = { go: 'stgo', open(app, t) { P(app).api().open('start', { path: 'describe' }); app.flush(5); const f = field(app, 's.fresh'); if (f && f.checked) { f.checked = false; app.change(f); app.flush(5); } app.input(field(app, 's.text'), t); app.flush(10); } };
 const press = (app, w) => { app.click(btn(app, w.go).b); app.flush(10); };
+const T = (t) => t.split('\n').map((l) => l.split(' | ').map((c) => (c === '~' ? '' : c.trim())).join('\t')).join('\n');      // a table written with upright lines, for reading
 const WAYS = [['paste', paste, 'tally'], ['describe', describe, 'describe']];      // the third word: the route of the table generator
 
 module.exports = [
@@ -109,5 +115,46 @@ module.exports = [
     const have = '13-3/8" 61 lb/ft J55 surface casing to 2400 ft\ntubing 3-1/2" to 7000 ft';
     start(app, have); describe.open(app, T1); const f = field(app, 's.fresh'); f.checked = true; app.change(f); app.flush(10); assert.strictEqual(cells(app).length, 3, 'an empty sheet has no string of that size'); assert.strictEqual(btn(app, 'stgo').label, 'Draw this well'); press(app, describe); assert.strictEqual(cas(app).length, 1); assert.ok(/Press again to replace/.test(btn(app, 'stgo').label)); press(app, describe); assert.deepStrictEqual(cas(app).map(say), W1); assert.strictEqual(plain(P(app).model()).strings.length, 3);
     start(app, null); describe.open(app, '9-5/8" casing to 8000 ft\n7" liner from 7700 ft to 10200 ft'); assert.ok(dlg(app).querySelector('.wsb-pv-l') && !dlg(app).querySelector('.wsb-pg')); press(app, describe); assert.deepStrictEqual(cas(app).map((s) => s.kind), ['production', 'liner']);
+  } },
+  { name: 'PP9 an open hole, the size of a hole and a seabed without its depth: nothing is stored from them in either dialog, whatever the page', wp: WP, run(app, assert) {
+    const ft = T('String | Size (in) | Shoe (ft)\nSurface casing | 13-3/8 | 2500\nProduction casing | 9-5/8 | 8000\nProduction open hole | 8-1/2 | 12000'), mm = T('String | Size (in) | Shoe (m)\nSurface casing | 13,375 | 762\nProduction casing | 9,625 | 2.438,4\nProduction open hole | 8,5 | 3.657,6');
+    [[false, false, ft, 'open hole 8-1/2" to 12000 ft'], [true, false, ft, 'open hole 8-1/2" to 12000 ft'], [true, true, mm, 'open hole 8-1/2" to 3657.6 m']].forEach(([m, dc, t, line]) => {
+      app.win.WTS_a11y.decimalComma(dc); app.win.WTS_units.setSystem(m ? 'metric' : 'imperial'); app.flush(30);
+      WAYS.forEach(([w, W]) => { start(app, null); W.open(app, t); assert.ok(btn(app, W.go).off, w); assert.ok(lines(app, 'bad').some((x) => x.includes('Line 4 has a hole and no casing') && x.includes(line)), w + ' ' + lines(app).join('|')); press(app, W); assert.strictEqual(cas(app).length, 0, w); });
+    });
+    app.win.WTS_a11y.decimalComma(false); app.win.WTS_units.setSystem('imperial'); app.flush(30);
+    WAYS.forEach(([w, W]) => {
+      start(app, null); W.open(app, T('String | Size (hole) | Shoe (ft)\nSurface | 17-1/2" | 2500')); assert.ok(btn(app, W.go).off && lines(app, 'bad').some((x) => /No column gives the casing sizes/.test(x)), w + ' ' + lines(app).join('|')); app.input(field(app, W === paste ? 'p.text' : 's.text'), T('String | Size (hole) | Size (casing) | Shoe (ft)\nSurface | 17-1/2" | 13-3/8 | 2500')); app.flush(10); assert.strictEqual(lines(app, 'warn').length, 0, lines(app).join('|')); press(app, W); assert.deepStrictEqual(cas(app).map((x) => [x.pipe.od_in, x.hole_in]), [[13.375, 17.5]], w);
+      start(app, null); W.open(app, T('String | OD (in) | Shoe (m) | TOC (m)\nSurface | 20 | 600 | Mudline')); assert.ok(/^No cement top on line 2: correct$/.test(btn(app, W.go).label), w + ' ' + btn(app, W.go).label); assert.strictEqual(cells(app)[0][8], '\u2014'); press(app, W); assert.strictEqual(cas(app).length, 0); press(app, W); assert.deepStrictEqual(cas(app).map((x) => x.toc_ft), [null], w);
+    });
+  } },
+  { name: 'PP10 Describe it: typed lines above the table refuse it, with the way out; other lines with a number are asked; the first heading may be empty', wp: WP, run(app, assert) {
+    const tab = T('String | OD (in) | Hole (in) | Shoe (ft) | TOC (ft)\nSurface | 13-3/8 | 17-1/2 | 2,500 | surface\nProduction | 9-5/8 | 12-1/4 | 8,000 | 2,000'), b = () => btn(app, 'stgo');
+    [['datum rkb 80 ft\nwater depth 300 ft', /^\u2717 Lines 1 and 2 \("datum rkb 80 ft"\) above the table are entries of their own/], ['tubing 3-1/2" to 7900 ft\npacker at 7800 ft', /^\u2717 Lines 1 and 2 /], ['Casing programme\n\ntd 9000 ft', /^\u2717 Line \d \("td 9000 ft"\) above the table is an entry of its own/], ['Water depth: 100 m', /is an entry of its own/]].forEach(([l, re]) => { start(app, null); describe.open(app, l + '\n' + tab); assert.ok(b().off, l); assert.ok(lines(app, 'bad').some((x) => re.test(x) && /Draw the lines above the table first, then the table with "Start from an empty sheet" switched off/.test(x)), l + ' ' + lines(app).join('|')); press(app, describe); assert.strictEqual(P(app).model() && plain(P(app).model()).strings.length || 0, 0, l); });
+    // the way out: the two lines first, then the table into that well; the cement of the surface casing ends at the seabed, 80 + 300 ft
+    start(app, null); describe.open(app, 'datum rkb 80 ft\nwater depth 300 ft'); press(app, describe); describe.open(app, tab); assert.strictEqual(lines(app, 'bad').length + lines(app, 'warn').length, 0, lines(app).join('|')); press(app, describe); const c = cas(app); assert.deepStrictEqual(c.map((x) => [x.pipe.od_in, Math.round(x.toc_ft * 1e6) / 1e6]), [[13.375, 380], [9.625, 2000]]); assert.ok(near(P(app).model().ref.elev_ft, 80));
+    // a title says nothing; a height that no typed line has is named
+    ['Casing programme, Example well', 'Well A-12, depths in feet'].forEach((l) => { start(app, null); describe.open(app, l + '\n' + tab); assert.strictEqual(lines(app, 'warn').length, 0, l + ' ' + lines(app).join('|')); assert.ok(!b().off); }); start(app, null); describe.open(app, 'RKB 30 ft above ground level\n' + tab); assert.ok(lines(app, 'warn').some((x) => /The line "RKB 30 ft above ground level" above the table is not read/.test(x)), lines(app).join('|')); press(app, describe); assert.strictEqual(cas(app).length, 0); press(app, describe); assert.strictEqual(cas(app).length, 2);
+    // a tab in front is an empty first heading, in both dialogs
+    WAYS.forEach(([w, W]) => { start(app, null); W.open(app, '\tOD (in)\tShoe (ft)\tTOC (ft)\nSurface casing\t13-3/8\t2500\t500\nProduction casing\t9-5/8\t8000\t2000\n'); assert.strictEqual(lines(app, 'warn').length + lines(app, 'bad').length, 0, w + ' ' + lines(app).join('|')); press(app, W); assert.deepStrictEqual(cas(app).map((x) => [x.kind, x.pipe.od_in, bot(x), x.toc_ft]), [['surface', 13.375, 2500, 500], ['production', 9.625, 8000, 2000]], w); });
+    // Describe it has no list for the decimal mark, and does not speak of one
+    app.win.WTS_a11y.decimalComma(true); app.flush(20); WAYS.forEach(([w, W]) => { start(app, null); W.open(app, T('String | OD (in) | Shoe (ft)\nSurface | 13-3/8 | 2,500')); const t = lines(app, 'warn')[0]; assert.ok(/mark for the thousands, as 2500/.test(t), w + ' ' + t); assert.strictEqual(/choose the decimal mark/.test(t), W === paste, w + ' ' + t); }); app.win.WTS_a11y.decimalComma(false); app.flush(20);
+  } },
+  { name: 'PP11 runs of one casing are stored as in 6.1; What to do with it holds the ways of a tally beside One string per line, and switches both ways', wp: WP, run(app, assert) {
+    start(app, null); paste.open(app, T('Item | Casing OD (in) | Weight (lb/ft) | Top (ft) | Bottom (ft)\nCasing | 9-5/8 | 47 | 0 | 2000\nCasing | 9-5/8 | 53.5 | 2000 | 8000')); assert.strictEqual(field(app, 'p.mode').value, 'newcas'); assert.ok(!/One string per line/.test(field(app, 'p.mode').textContent)); assert.ok(lines(app, 'ok').some((x) => /2 rows ready\. The string will end at 8,000\.00 ft/.test(x)), lines(app).join('|')); press(app, paste); let c = cas(app); assert.strictEqual(c.length, 1); assert.deepStrictEqual(c[0].rows.map((r) => [r.wt_ppf, r.len_ft]), [[47, 2000], [53.5, 6000]]);
+    start(app, null); paste.open(app, T('Item | OD (in) | Hole (in) | Top (ft) | Bottom (ft)\nLiner hanger | 8.3 | 8.5 | 7800 | 7812\nLiner 7" 29# | 7 | 8.5 | 7812 | 9980\nFloat shoe | 7.6 | 8.5 | 9980 | 9982')); assert.strictEqual(field(app, 'p.mode').value, 'newcas'); assert.ok(/^The column "Hole \(in\)" is not needed: correct$/.test(btn(app, 'ptgo').label), btn(app, 'ptgo').label); press(app, paste); press(app, paste); c = cas(app); assert.deepStrictEqual([c.length, c[0].kind, c[0].top_ft, Math.round(bot(c[0]))], [1, 'liner', 7800, 9982]);
+    // two lines of one casing under String: read as strings, and refused; by hand they are a tally once String is named Item
+    start(app, null); paste.open(app, T('String | OD (in) | Weight (lb/ft) | Top (ft) | Bottom (ft)\nProduction casing | 9-5/8 | 47 | 0 | 2000\nProduction casing | 9-5/8 | 53.5 | 2000 | 8000')); const m = field(app, 'p.mode'); assert.strictEqual(m.value, 'prog'); assert.ok(btn(app, 'ptgo').off); assert.deepStrictEqual(Array.from(m.querySelectorAll('option')).map((o) => o.value), ['prog', 'new', 'newcas']);
+    app.select(field(app, 'p.mode'), 'newcas'); app.flush(10); assert.strictEqual(field(app, 'p.mode').value, 'newcas'); assert.ok(lines(app, 'note').some((x) => /choose "One string per line" above/.test(x)), lines(app).join('|')); assert.ok(field(app, 'p.order'), 'the lists of a tally are there'); app.select(field(app, 'p.mode'), 'prog'); app.flush(10); assert.strictEqual(field(app, 'p.mode').value, 'prog'); assert.ok(!field(app, 'p.order'));
+    app.select(field(app, 'p.mode'), 'newcas'); app.flush(10); app.input(field(app, 'p.text'), T('Item | Casing size (in) | OD (in) | Weight (lb/ft) | Shoe (ft) | Length (ft)\nCasing | 9-5/8 | 9-5/8 | 47 | 2000 | 2000\nCasing | 9-5/8 | 9-5/8 | 53.5 | 8000 | 6000')); app.flush(10); assert.strictEqual(field(app, 'p.mode').value, 'newcas', 'another text is read afresh, and this is a tally');
+    // a programme that is read as a tally by hand: the tally reader says why it cannot, and the way back is offered
+    app.input(field(app, 'p.text'), T1); app.flush(10); assert.strictEqual(field(app, 'p.mode').value, 'prog'); app.select(field(app, 'p.mode'), 'new'); app.flush(10); assert.ok(btn(app, 'ptgo') === null || btn(app, 'ptgo').off); assert.ok(lines(app, 'note').some((x) => /choose "One string per line" above/.test(x))); app.select(field(app, 'p.mode'), 'prog'); app.flush(10); press(app, paste); assert.deepStrictEqual(cas(app).map(say), W1);
+  } },
+  { name: 'PP12 a top and a shoe in one cell are read once Top and shoe is chosen for the column, as the reason says; a rounded casing size is asked on the button', wp: WP, run(app, assert) {
+    WAYS.forEach(([w, W]) => {
+      const pre = W === paste ? 'p' : 's'; start(app, null); W.open(app, T('Casing | Casing size (in) | Setting depth (ft)\nSurface | 8-5/8 | 0-1900\nProduction liner | 5-1/2 | 1800-9800')); assert.ok(btn(app, W.go).off); assert.ok(lines(app, 'bad').some((x) => /"0-1900" under "Setting depth \(ft\)" is a range\. For a top and a bottom in one cell choose Top and shoe/.test(x)), w + lines(app).join('|'));
+      const f = field(app, pre + '.col.3'); assert.ok(Array.from(f.querySelectorAll('option')).some((o) => o.value === 'range' && o.textContent === 'Top and shoe'), w); app.select(f, 'range'); app.flush(10); assert.ok(!btn(app, W.go).off && !/: correct$/.test(btn(app, W.go).label), w + lines(app).join('|')); press(app, W); assert.deepStrictEqual(cas(app).map((s) => [s.kind, s.pipe.od_in, s.top_ft, Math.round(bot(s))]), [['surface', 8.625, 0, 1900], ['liner', 5.5, 1800, 9800]], w);
+      start(app, null); W.open(app, T('String | Casing size (in) | Shoe (ft)\nSurface | 13.4 | 2500\nProduction | 9-5/8 | 8000')); assert.strictEqual(btn(app, W.go).label, 'The nearest casing size is meant: correct', w); assert.ok(lines(app, 'warn').some((x) => /"13\.4" \(line 2\) is read as 13-3\/8"/.test(x)), w); press(app, W); assert.strictEqual(cas(app).length, 0, w); press(app, W); assert.deepStrictEqual(cas(app).map((s) => s.pipe.od_in), [13.375, 9.625], w);
+    });
   } },
 ];
