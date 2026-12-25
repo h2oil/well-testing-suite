@@ -915,6 +915,8 @@
     }
 
     // ── calc ──────────────────────────────────────────────────────────
+    var FMT = { n: _fmt, vol: function (v, u) { return _uf(v, 'volume', 1, u); } };      // the engine words its cumulative findings in the units and number format of the page
+    G.WTS_testlog_store.fmt = FMT;      // the job report lists the findings of the stored sheet in the same words
     function _wellId() { var W = G.WTS_wells; try { return (W && typeof W.active === 'function') ? W.active() : null; } catch (e) { return null; } }
     G.calcTestLog = function () {
         G.WTS_state = G.WTS_state || {};
@@ -925,7 +927,7 @@
         if (!T || typeof T.compute !== 'function' || T.NOT_BUILT) { if (res) res.innerHTML = '<div class="val-error">The Test Data Sheet engine is not loaded.</div>'; return; }
         var c = T.compute(ST.rows, ST.setup);
         ST.last = c;
-        var P = T.periods(c.rows, { setup: ST.setup }), Fd = T.validate(c.rows, ST.setup.tol), cu = T.cleanup(c.rows, ST.setup.criteria);
+        var P = T.periods(c.rows, { setup: ST.setup }), Fd = T.validate(c.rows, ST.setup.tol, { fmt: FMT }), cu = T.cleanup(c.rows, ST.setup.criteria);
         G.WTS_state.testlog = { ok: c.ok, periods: P, findings: Fd, cleanup: cu, ts: Date.now() };
         if (!$('tl_grid')) _renderGrid();
         else {   // refresh the computed cells in place (keeps the focus in the grid)
@@ -967,12 +969,19 @@
                     '<div class="rrow"><span class="rl">WGR</span><span class="rv">' + _uf(lastFlow.wgr_bbl_mmscf, 'cgr', 1, 'bbl/MMscf') + '</span></div>' +
                     '<div class="rrow"><span class="rl">CGR</span><span class="rv">' + _uf(lastFlow.cgr_bbl_mmscf, 'cgr', 1, 'bbl/MMscf') + '</span></div>';
                 if (lastFlow.sepAtSample) h += '<div class="rrow"><span class="rl">Separator at sample ' + _esc(lastFlow.sepAtSample.id || '') + '</span><span class="rv">' + _uf(lastFlow.sepAtSample.sep_psig, 'pressureG', 0, 'psig') + ', ' + _uf(lastFlow.sepAtSample.sep_F, 'temperature', 0, '°F') + '</span></div>';
-                var ero = lastFlow.rows.map(function (i) { return c.rows[i] && c.rows[i].erosion; }).filter(function (e) { return e && e.ok; });
+                var eroAll = lastFlow.rows.map(function (i) { return c.rows[i] && c.rows[i].erosion; }).filter(Boolean), ero = eroAll.filter(function (e) { return e.ok; });
                 if (ero.length) {
                     var worst = ero.reduce(function (a, e) { return (e.E_mm_y > a.E_mm_y) ? e : a; }, ero[0]), vr = ero.reduce(function (a, e) { return Math.max(a, e.ratio); }, 0);
                     h += '<div class="rrow"><span class="rl">Sand erosion (largest, Erosional Velocity engine)</span><span class="rv">' + _fmt(worst.E_mm_y, 3) + ' mm/y</span></div>' +
                         '<div class="rrow"><span class="rl">Flowline velocity / erosional velocity (largest)</span><span class="rv">' + _fmt(vr, 2) + '</span></div>';
                     if (ero.some(function (e) { return e.sandOk === false || e.velOk === false; })) h += '<div class="verdict-warn" style="color:var(--yellow)">⚠ Sand erosion above 0.1 mm/y or flowline velocity above the erosional velocity on a row of ' + _esc(lastFlow.id) + ' (Erosional Velocity page rules).</div>';
+                }
+                // 6.2: a check the engine refused is said, with its reason: rows and warning that only stay away would read as "no erosion"
+                if (eroAll.length > ero.length) {
+                    var pa = _patmSheet(), refused = eroAll.filter(function (e) { return !e.ok; });
+                    var whyE = (pa >= 4 && pa <= 16) ? _esc((refused[0].errors || [])[0] || 'the Erosional Velocity engine refused the inputs') :
+                        'the atmospheric pressure of the sheet, ' + _uf(pa, 'pressureA', 2, 'psia', 2) + ', must be between ' + _uf(4, 'pressureA', 2, 'psia', 2) + ' and ' + _uf(16, 'pressureA', 2, 'psia', 2);
+                    h += '<div class="verdict-warn" style="color:var(--yellow)">⚠ Sand erosion not worked out on ' + refused.length + ' of ' + eroAll.length + ' row' + (eroAll.length === 1 ? '' : 's') + ' of ' + _esc(lastFlow.id) + ': ' + whyE.replace(/\.$/, '') + '.</div>';
                 }
                 var st = lastFlow.stability;
                 if (lastFlow.stable === true) h += '<div class="verdict-ok" style="color:var(--green)">✓ ' + _esc(lastFlow.id) + ' is stable: the last ' + st.window_rows + ' rated rows are within ±' + _fmt(st.tol_pct, 1) + ' % of their mean (worst ' + _fmt(st.worst_pct, 2) + ' %, ' + _esc(st.channel) + ').</div>';
@@ -1001,9 +1010,10 @@
         (c.errors || []).forEach(function (e) { h += '<div class="val-error">' + _esc(e) + '</div>'; });
         h += '</div>';
         h += '<div class="info-bar" style="margin-top:8px"><b>Notes</b> Oil: (m1 − m0) × meter factor × CTL (API MPMS 11.1 Table 6A, as the Oil &amp; Gas Rate page) × (1 − BS&amp;W) × shrinkage × 1440 / interval. Gas: the AGA-3 engine of the AGA-3 page (flange taps). ' +
-            'A rate on a row applies from the previous row; the row that opens a period adds no volume. A period is stable when its last rated rows are within the tolerance of their mean — your criteria, not a standard. ' +
+            'Cumulatives: a rate from two meter readings counts from the earlier reading, a typed or orifice rate from the previous row; no hour is counted twice, the row that opens a period adds no volume, ' +
+            'and hours without a rate are left out and named under ⑤. A period is stable when its last rated rows are within the tolerance of their mean — your criteria, not a standard. ' +
             'The rate-vs-bean check uses the Choke Performance engine and is provisional — not verified against a published example. Shut-in periods have no stability verdict. ' +
-            'Sand erosion (with a flowline ID): the Erosional Velocity page engine at the downstream-of-choke (else separator) pressure and temperature, liquid SG 0.85, Z 0.9, 250 µm sand, bend R/D 1.5, continuous service — its page defaults. ' +
+            'Sand erosion (with a flowline ID): the Erosional Velocity page engine at the downstream-of-choke (else separator) pressure and temperature and the atmospheric pressure of this sheet, liquid SG 0.85, Z 0.9, 250 µm sand, bend R/D 1.5, continuous service — its page defaults. ' +
             'U95 (when shown): screening estimate — input uncertainties are your judgement (provisional).</div>';
         return h;
     }
@@ -1035,6 +1045,13 @@
     }
     if (typeof document !== 'undefined' && document.addEventListener) {
         document.addEventListener('wts:unit-system-changed', function () { if ($('tl_root') && Array.isArray(ST.rows)) { G.calcTestLog(); _renderGrid(); } });
+        // 6.2: a change of the site atmospheric pressure (Settings) works the open sheet out again: orifice gas and sand check follow it when the
+        // sheet has no pressure of its own. A sheet the Quick Report has captured is captured again, so that both say the same.
+        document.addEventListener('wts:site-patm-changed', function () {
+            if (!$('tl_root') || !Array.isArray(ST.rows)) return;
+            G.calcTestLog();
+            try { if (typeof G.WTS_snapshotNow === 'function' && (JSON.parse(G.localStorage.getItem('wts_report_snapshots') || '{}') || {}).testlog) G.WTS_snapshotNow(); } catch (e) { /* the page is right; the capture follows with the next click */ }
+        });
         document.addEventListener('wts:number-format-changed', function () { if ($('tl_root') && Array.isArray(ST.rows)) _renderGrid(); });
         // another well or project: the rows are read again from storage on the next calc / store read
         ['wts:project-loaded', 'wts:project-new', 'wts:well-changed'].forEach(function (t) { document.addEventListener(t, function () { ST.rows = $('tl_root') ? _rowsLoad() : null; _pvClose(); ST.histAsk = null; ST.last = null; ST.setup = null; if (G.WTS_state) G.WTS_state.testlog = null; }); });

@@ -25,10 +25,21 @@
 //   water 'meter' / 'rate' as oil without corrections; no water reading and an oil meter with a
 //                  BS&W reading → water = (m1 − m0)·MF·BS&W/100·1440/interval (source 'bsw').
 //   sand  sand_lbd, else sand_pptb × (oil + water)/1000; with a flowline ID in the set-up, the Erosional Velocity
-//                  page engine (WTS_pipeErosion_compute, DNV bend default) gives velocity / erosion per row (row.erosion).
+//                  page engine (WTS_pipeErosion_compute, DNV bend default) gives velocity / erosion per row (row.erosion), at the atmosphere of the sheet.
 //
 // FROZEN RULES (fixture): R-CUM, R-STAB, R-MEAN, R-NET, R-SIM (never an instantaneous simulator
 //   meter: only typed / imported readings).
+//
+// CUMULATIVES — RULE R-CUM-2 (6.2, docs/V62-PLAN.md 3.4, known answers tests/_v62-shapes.js CUM; refines R-CUM, whose cases keep their values):
+//   a metered rate stands for the time it was measured over, and no hour is counted twice. For each channel, over the rated rows of a period in
+//   order of time, with `last` = the time of the last row counted in that channel (at first t0 of the period):
+//     implied row (its opening reading is an earlier row's and its interval was worked out from the two times): start = max(time of that row, t0, last)
+//     every other row (typed rate, orifice, typed interval, own opening reading):                    start = time of the row before it in the period (R-CUM)
+//     cum = Σ q_i·(t_i − start_i)/24
+//   compute() writes the class and the time of the earlier reading on the row, row.span.{oil, water} = {cls 'implied' | 'typed' (interval) | 'own'
+//   (opening reading) | 'rate', from (h), row, iv (min)}; water from BS&W takes those of its oil row. The rates do not change, and where every row
+//   has a rate the sums are those of R-CUM bit for bit. The clean-up advisory (load fluid recovered) is the same sum over the whole sheet.
+//   What the sum cannot give is said and never filled in: findings CUM_GAP and INTERVAL_SPANS (info).
 //
 // PERIODS (lane rule, plan §10.1): explicit opts.periods [{id, kind, t0, t1}] (row t in [t0, t1]),
 //   else a row whose `period` id changes, or an event row (open / choke → flow, close → shut-in)
@@ -37,11 +48,14 @@
 //
 // CHECKS: TIME_GAP, FROZEN, DUAL_GAUGE (whp_psig vs the optional second WHP gauge whp2_psig),
 //   CLOCK, MASS (oil meter on a two-phase separator's liquid outlet, setup.oil.gross: water from its
-//   BS&W vs a water meter), CHOKE_RATE (Choke Performance engine, provisional), RANGE.
+//   BS&W vs a water meter), CHOKE_RATE (Choke Performance engine, provisional), RANGE; 6.2 (info): CUM_GAP (hours of a period without a rate; what the
+//   meter moved between the last reading of a period and the start of the next), INTERVAL_SPANS (a rate that is an average over more than its period).
 //
 // PUBLIC API (window.WTS_testlog)
 //   compute(rows, setup) → {ok, errors, warnings, rows:[row + {oil_stbd, gas_mscfd, water_bwpd, …}]}
-//   periods(rows?, opts) → PERIOD[]          validate(rows?, tol) → FINDING[]
+//   periods(rows?, opts) → PERIOD[]          validate(rows?, tol, opts?) → FINDING[]   opts {setup, periods} as for periods(); opts.fmt {n(v, dp),
+//                                            vol(v, 'STB' | 'bbl')} words CUM_GAP / INTERVAL_SPANS in display units (the page; without rows, as in the
+//                                            job report, WTS_testlog_store.fmt); absent = field units
 //   cleanup(rows?, criteria) → {ok, advisory, items[], label}
 //   reportModel(opts) → {ok, head, units, rows, sections[]}
 //   toPrism(periodIds, opts) → {ok, events[]}      sendToPrism(periodIds, opts) (writes PRiSM events)
@@ -60,13 +74,16 @@
     var CHOKE_BAND = 0.30;
     var CHOKE_CD = 0.85;              // the Choke Performance page default Cd (gas branch)
     var GILBERT_CRIT = 0.588;         // critical-flow ratio of the bean correlations (absolute pressures)
+    var GAP_MIN_H = 0.005;            // CUM_GAP: hours that would print as 0.00 are not named
+    var SPAN_MIN = 0.6;               // INTERVAL_SPANS: a typed interval within 0.6 min of the readings agrees with them (two times typed to 0.01 h)
     var AGA3_MAP = { D_in: 'D', d_in: 'd', hw_inH2O: 'hw', ps_psig: 'Ps', tf_F: 'TfF', sg: 'SG', sgBasis: 'sgBasis', co2_pct: 'co2', h2s_pct: 'h2s', n2_pct: 'n2',
         tap: 'tap', TbF: 'TbF', Pb_psia: 'Pb', patm_psia: 'Patm', mu_cp: 'mu', k: 'k', pc: 'pc', z: 'Z' };
     var EVENT_TYPES = ['open', 'close', 'choke', 'rate', 'sampling', 'gauge-in', 'gauge-out', 'note'];
     var FROZEN_CH = [['whp_psig', 'WHP'], ['csg_psig', 'casing pressure'], ['sep_psig', 'separator pressure'], ['dsc_psig', 'downstream-of-choke pressure'],
         ['wht_F', 'WHT'], ['sep_F', 'separator temperature']];
 
-    function _fin(x) { return typeof x === 'number' && isFinite(x); }
+    var _isF = isFinite, MATH = Math;      // local bindings: read once, not on every row
+    function _fin(x) { return typeof x === 'number' && _isF(x); }
     function _n(x) { if (x === null || x === undefined || x === '') return null; var v = Number(x); return isFinite(v) ? v : null; }
     function _o(x) { return (x && typeof x === 'object' && !Array.isArray(x)) ? x : {}; }
     function _pick() { for (var i = 0; i < arguments.length; i++) { var v = _n(arguments[i]); if (v !== null) return v; } return null; }
@@ -208,6 +225,18 @@
         return { ok: true, oil_stbd: corrVol * Z7, vcf: VCF, api60: api60, gross_bpd: meterDiff * p.mf * Z7 };
     }
 
+    // The opening reading and the interval of a meter row, and the class of the rate for R-CUM-2 (span): a blank opening reading is that of the
+    // earlier row, a blank interval the time since it. m0 / iv stay null where nothing is known: no rate.
+    function _open(m, last, t) {
+        var m0 = m.m0_bbl, iv = m.interval_min, sp = { cls: 'own', from: null, row: null, iv: iv };
+        if (!_fin(m0) && last) {
+            m0 = last.m1; sp.cls = 'typed'; sp.from = _fin(last.t) ? last.t : null; sp.row = last.i;
+            if (!_fin(iv) && _fin(t) && _fin(last.t)) { sp.iv = (t - last.t) * 60; sp.cls = 'implied'; }
+        }
+        return { m0: m0, span: sp };
+    }
+    function _typedSpan() { return { cls: 'rate', from: null, row: null, iv: null }; }
+
     // ── compute ───────────────────────────────────────────────────────
     function compute(rows, setup) {
         setup = _o(setup);
@@ -224,13 +253,12 @@
             var r = out[i];
             if (!_fin(r.t)) warn('NO_TIME', 'Row ' + (i + 1) + ': no time (t or clock) — left out of periods.', i);
             var oil = r.oil, mode = oil && oil.mode ? oil.mode : (so.mode || null);
-            r.oil_stbd = null; r.gas_mscfd = null; r.water_bwpd = null; r.liq_gross_bpd = null; r.src = { oil: null, gas: null, water: null };
+            r.oil_stbd = null; r.gas_mscfd = null; r.water_bwpd = null; r.liq_gross_bpd = null; r.src = { oil: null, gas: null, water: null }; r.span = { oil: null, water: null };
             if (oil) {
                 if (!mode) mode = _fin(oil.m1_bbl) ? 'meter' : (_fin(oil.rate_stbd) ? 'rate' : null);
                 if (mode === 'tank') { warn('TANK_REFUSED', 'Row ' + (i + 1) + ': oil tank mode is not available (no tank strapping engine) — enter a meter reading or a rate.', i); }
                 else if (mode === 'meter' && _fin(oil.m1_bbl)) {
-                    var m0 = oil.m0_bbl, iv = oil.interval_min;
-                    if (!_fin(m0) && lastOil) { m0 = lastOil.m1; if (!_fin(iv) && _fin(r.t) && _fin(lastOil.t)) iv = (r.t - lastOil.t) * 60; }
+                    var os = _open(oil, lastOil, r.t), m0 = os.m0, iv = os.span.iv;
                     if (_fin(m0) && _fin(iv) && iv > 0) {
                         if (oil.m1_bbl < m0) warn('METER_BACK', 'Row ' + (i + 1) + ': oil meter reading is below the previous reading.', i);
                         else {
@@ -238,12 +266,12 @@
                                 api_obs: _pick(oil.api_obs, so.api_obs), t_hyd_F: _pick(oil.t_hyd_F, so.t_hyd_F, 60), t_line_F: _pick(oil.t_line_F, so.t_line_F, 60),
                                 bsw_pct: _pick(r.bsw_pct, 0), group: _crude(setup) };
                             var no = netOil(nin);
-                            if (no.ok) { r.oil_stbd = no.oil_stbd; r.liq_gross_bpd = no.gross_bpd; r.vcf = no.vcf; r.src.oil = 'meter'; r._iv = iv; r._m0 = m0; r.net_in = nin; }
+                            if (no.ok) { r.oil_stbd = no.oil_stbd; r.liq_gross_bpd = no.gross_bpd; r.vcf = no.vcf; r.src.oil = 'meter'; r._iv = iv; r._m0 = m0; r.net_in = nin; r.span.oil = os.span; }
                             else errors.push(no.errors[0]);
                         }
                     }
-                    lastOil = { m1: oil.m1_bbl, t: r.t };
-                } else if (mode === 'rate' && _fin(oil.rate_stbd)) { r.oil_stbd = oil.rate_stbd; r.src.oil = 'rate'; }
+                    lastOil = { m1: oil.m1_bbl, t: r.t, i: i };
+                } else if (mode === 'rate' && _fin(oil.rate_stbd)) { r.oil_stbd = oil.rate_stbd; r.src.oil = 'rate'; r.span.oil = _typedSpan(); }
             }
             var gas = r.gas, gm = gas && gas.mode ? gas.mode : (sg.mode || null);
             if (gas) {
@@ -263,17 +291,16 @@
             if (wat) {
                 if (!wm) wm = _fin(wat.m1_bbl) ? 'meter' : (_fin(wat.rate_bwpd) ? 'rate' : null);
                 if (wm === 'meter' && _fin(wat.m1_bbl)) {
-                    var w0 = wat.m0_bbl, wiv = wat.interval_min;
-                    if (!_fin(w0) && lastWat) { w0 = lastWat.m1; if (!_fin(wiv) && _fin(r.t) && _fin(lastWat.t)) wiv = (r.t - lastWat.t) * 60; }
+                    var ws = _open(wat, lastWat, r.t), w0 = ws.m0, wiv = ws.span.iv;
                     if (_fin(w0) && _fin(wiv) && wiv > 0) {
                         if (wat.m1_bbl < w0) warn('METER_BACK', 'Row ' + (i + 1) + ': water meter reading is below the previous reading.', i);
-                        else { r.water_bwpd = (wat.m1_bbl - w0) * (1440 / wiv); r.src.water = 'meter'; }
+                        else { r.water_bwpd = (wat.m1_bbl - w0) * (1440 / wiv); r.src.water = 'meter'; r.span.water = ws.span; }
                     }
-                    lastWat = { m1: wat.m1_bbl, t: r.t };
-                } else if (wm === 'rate' && _fin(wat.rate_bwpd)) { r.water_bwpd = wat.rate_bwpd; r.src.water = 'rate'; }
+                    lastWat = { m1: wat.m1_bbl, t: r.t, i: i };
+                } else if (wm === 'rate' && _fin(wat.rate_bwpd)) { r.water_bwpd = wat.rate_bwpd; r.src.water = 'rate'; r.span.water = _typedSpan(); }
             }
             if (r.water_bwpd === null && r.src.oil === 'meter' && _fin(r.bsw_pct)) {
-                r.water_bwpd = r.liq_gross_bpd * r.bsw_pct / 100; r.src.water = 'bsw';
+                r.water_bwpd = r.liq_gross_bpd * r.bsw_pct / 100; r.src.water = 'bsw'; r.span.water = r.span.oil;
             } else if (r.src.water !== null && r.src.oil === 'meter' && _fin(r.bsw_pct)) {
                 r.water_bsw_bwpd = r.liq_gross_bpd * r.bsw_pct / 100;     // for the MASS check
             }
@@ -292,6 +319,8 @@
     // Sand: the Erosional Velocity page engine (WTS_pipeErosion_compute: API RP 14E velocity + the DNV bend erosion of WTS_sandErosion_compute,
     // the page default) at the row's flowline conditions — only when the set-up names the flowline ID (setup.sand.id_in). Pressure / temperature
     // downstream of the choke, else the separator; the sand rate as lb/MMscf of the row's gas (the page's input). No new method (V5-D2).
+    // 6.2: the atmosphere of the sheet (its own value, else the site setting), as for the orifice and the choke check; 14.696 psia, the engine's own
+    // value, is not handed over: without a setting the input is that of 6.1.
     function sandCheck(r, setup) {
         var sd = _o(setup.sand), f = G.WTS_pipeErosion_compute;
         var id = _n(sd.id_in);
@@ -301,12 +330,14 @@
         if (!(ql > 0) || !(qg > 0) || p === null || t === null) return null;
         var inp = { svc: sd.svc === 'int' ? 'int' : 'cont', sol: 'sand', p: p, t: t, ql: ql, glr: qg * 1e6 / ql, sl: _pick(sd.sl, 0.85),
             sg: _pick(r.gas && r.gas.sg, _o(setup.gas).sg, 0.65), z: _pick(sd.z, 0.9), id: id, sand: r.sand_lbd_c / qg, dp: _pick(sd.dp_um, 250), rd: _pick(sd.rd, 1.5) };
+        var pa = _patm(setup);
+        if (pa !== 14.696) inp.patm = pa;
         var e = f(inp);
         if (!e || !e.ok) return { ok: false, input: inp, errors: (e && e.errors) || [] };
         return { ok: true, input: inp, Vm: e.Vm, Ve: e.Ve, ratio: e.ratio, E_mpy: e.E, E_mm_y: e.Emm, velOk: e.velOk, sandOk: e.sandOk };
     }
 
-    // ── store (the page sets WTS_testlog_store = {load() → {rows, setup}}) ──
+    // ── store (the page sets WTS_testlog_store = {load() → {rows, setup}, fmt}) ──
     function _stored() {
         var S = G.WTS_testlog_store;
         if (S && typeof S.load === 'function') { try { var v = S.load(); if (v && Array.isArray(v.rows)) return { rows: v.rows, setup: _o(v.setup) }; } catch (e) { /* empty below */ } }
@@ -413,6 +444,22 @@
         return (out.gas_pct === null && out.oil_pct === null) ? null : out;
     }
 
+    // R-CUM-2 (file header): what the rows idx of a period that starts at t0 add up to in one channel. spans = the hours counted, in the order of the
+    // rows: {k (place in idx), start, end, before (place of the row counted before it, else null)}. An implied row can only reach back from the row
+    // before it: where the times go back (RANGE) every row counts from the row before it, as by R-CUM.
+    function _cumOf(R, idx, t0, key, ph) {
+        var o = { sum: 0, any: false, spans: [] }, last = t0, prev = null;
+        for (var k = 1; k < idx.length; k++) {
+            var a = R[idx[k - 1]], b = R[idx[k]], sp = b.span ? b.span[ph] : null, start = a.t;
+            if (!_fin(b[key])) continue;
+            if (sp && sp.cls === 'implied') { var s0 = MATH.max(sp.from, t0, last); if (s0 < a.t && s0 <= b.t) start = s0; }
+            o.sum += b[key] * (b.t - start) / 24; o.any = true;
+            o.spans.push({ k: k, start: start, end: b.t, before: prev });
+            last = b.t; prev = k;
+        }
+        return o;
+    }
+
     function periods(rows, opts) {
         opts = _o(opts);
         var c = _computed(rows, opts.setup), R = c.rows, setup = c.setup, tol = _tol(opts, setup);
@@ -430,12 +477,8 @@
                     if (st.stable === null) anyNull = true; else if (!st.stable) allStable = false;
                     if (st.worst_pct !== null && (stab.worst_pct === null || st.worst_pct > stab.worst_pct)) { stab.worst_pct = st.worst_pct; stab.channel = ch[0]; }
                 }
-                var sum = 0, any = false;
-                for (var k = 1; k < s.rows.length; k++) {
-                    var a = R[s.rows[k - 1]], b = R[s.rows[k]];
-                    if (_fin(b[ch[1]])) { sum += b[ch[1]] * (b.t - a.t) / 24; any = true; }
-                }
-                cum[ch[0]] = any ? sum : (present ? 0 : null);
+                var c2 = _cumOf(R, s.rows, s.t0, ch[1], ch[0]);
+                cum[ch[0]] = c2.any ? c2.sum : (present ? 0 : null);
             });
             if (anyCh) stable = anyNull ? null : allStable;
             var q = rates;
@@ -464,8 +507,13 @@
     }
 
     // ── validate ──────────────────────────────────────────────────────
-    function validate(rows, tolIn) {
-        var c = _computed(rows, null), R = c.rows, setup = c.setup, tol = _tol(tolIn, setup), out = [];
+    function validate(rows, tolIn, opts) {
+        opts = _o(opts);
+        if (!Array.isArray(rows) && !opts.fmt) { var S = _o(G.WTS_testlog_store); if (S.fmt) opts = { setup: opts.setup, periods: opts.periods, fmt: S.fmt }; }     // the stored sheet (job report): worded as on its page
+        return _checks(_computed(rows, opts.setup || null), tolIn, opts);
+    }
+    function _checks(c, tolIn, opts) {
+        var R = c.rows, setup = c.setup, tol = _tol(tolIn, setup), out = [];
         function add(code, sev, idx, text, extra) {
             var f = { code: code, severity: sev, rows: idx, text: _str(text, 200), provisional: code === 'CHOKE_RATE' };
             if (extra) Object.keys(extra).forEach(function (k) { f[k] = extra[k]; });
@@ -534,7 +582,139 @@
             if (r.oil && _fin(r.oil.m1_bbl) && _fin(r._m0) && r.oil.m1_bbl < r._m0) rr('oil.m1_bbl', j);
         });
         Object.keys(rng).forEach(function (k) { add('RANGE', 'warn', rng[k], 'Value of ' + k + ' out of range on row' + (rng[k].length > 1 ? 's ' : ' ') + rng[k].map(function (x) { return x + 1; }).join(', ') + '.', { field: k }); });
+        // CUM_GAP / INTERVAL_SPANS (R-CUM-2)
+        cumFindings(R, _segment(R, opts, opts.setup || setup), _o(opts.fmt)).forEach(function (f) { add(f.code, 'info', f.rows, f.text, f.extra); });
         return out;
+    }
+
+    // What the cumulatives leave out, and the rates that are an average over more than their own period (R-CUM-2). Nothing is changed or filled in.
+    //   CUM_GAP 'inside'    hours of a period that no rate covers, for a channel that has a cumulative there (a shut-in only when it has a volume)
+    //   CUM_GAP 'between'   what a meter moved from its last reading in a period (or from what a rate of another kind counted there after it) to the start
+    //                       of the period of its next reading, net, by the rate of that reading: it stands in no period's cumulative, because the row that
+    //                       opens a period adds no volume
+    //   INTERVAL_SPANS why  'shutin' | 'period' (the average began before its period) | 'counted' (a row of another kind took part of its time) |
+    //                       'interval' (typed interval against the time between the readings). A rate of 0 is 0 over every part: not named. The row
+    //                       that opens a period is never in its mean or cumulative: only 'interval' is looked at there.
+    // Channels with the same rows and hours share a line. Where the times go back, inside a period or between two readings, RANGE speaks alone.
+    var EPS_H = 1e-9;
+    function _rowList(idx, max) {   // [1, 2, 3, 6] → 'rows 2–4, 7'; at most max entries, then 'and n more'
+        var runs = [], shown = 0;
+        for (var i = 0, j; i < idx.length; i = j) {
+            j = i + 1;
+            while (j < idx.length && idx[j] === idx[j - 1] + 1) j++;
+            if (j - i > 2) runs.push([j - i, (idx[i] + 1) + '–' + (idx[j - 1] + 1)]);
+            else for (var k = i; k < j; k++) runs.push([1, String(idx[k] + 1)]);
+        }
+        var few = runs.slice(0, max);
+        few.forEach(function (x) { shown += x[0]; });
+        return 'row' + (idx.length > 1 ? 's ' : ' ') + few.map(function (x) { return x[1]; }).join(', ') + (shown < idx.length ? ' and ' + (idx.length - shown) + ' more' : '');
+    }
+    function _and(a) { return a.length < 2 ? a.join('') : a.slice(0, -1).join(', ') + ' and ' + a[a.length - 1]; }
+    // a finding holds 200 characters: the sentence with the most row numbers (8, 5, 3 or 1 entries) that is still whole
+    function _whole(make) { var t = ''; [8, 5, 3, 1].some(function (m) { t = make(m); return t.length <= 200; }); return t; }
+    function _fit(head, items) {    // as many items as leave the sentence whole, then 'and n more'
+        var t = head, k = 0;
+        while (k < items.length && t.length + items[k].length + 2 <= 185) { t += (k ? ', ' : '') + items[k]; k++; }
+        return t + (k < items.length ? ' and ' + (items.length - k) + ' more' : '') + '.';
+    }
+
+    // the facts of one sheet: [{kind, ch, rows, h, …}] per channel, before the wording
+    function _cumFacts(R, segs) {
+        var home = {}, turn = [], facts = [], shut = [], back = 0, t = null;      // home: the first period that holds the row; turn: how often the times went back so far
+        R.forEach(function (r, i) { if (_fin(r.t)) { if (t !== null && r.t < t) back++; t = r.t; } turn[i] = back; });
+        var ok = segs.map(function (s) { return s.rows.length > 0 && turn[s.rows[0]] === turn[s.rows[s.rows.length - 1]]; });
+        segs.forEach(function (s, j) {
+            s.rows.forEach(function (i) { if (home[i] === undefined) home[i] = j; });
+            if (s.kind !== 'shutin' || !ok[j]) return;
+            var nx = segs[j + 1], w = turn[s.rows[0]];               // a shut-in lasts until the next period opens
+            shut.push({ j: j, id: s.id, turn: w, t0: s.t0, t1: (nx && nx.rows.length && turn[nx.rows[0]] === w && nx.t0 > s.t1) ? nx.t0 : s.t1 });
+        });
+        CH.forEach(function (ch) {
+            var ph = ch[0], key = ch[1], used = {}, last = [], gap = { h: 0, rows: [], per: [] }, bt = { h: 0, v: 0, rows: [], ends: [], part: false };
+            var why = { shutin: [], period: [], counted: [], interval: [] };
+            segs.forEach(function (s, j) {
+                if (!ok[j]) return;
+                var c = _cumOf(R, s.rows, s.t0, key, ph), say = c.any && !(s.kind === 'shutin' && !(c.sum > 0)), end = s.t0, done = -1, h0 = gap.h;
+                function hole(to, k1) {                              // the hours end → to and the rows in them
+                    if (!say || !(to - end > EPS_H)) return;
+                    gap.h += to - end;
+                    for (var k = done + 1; k < k1; k++) { var t = R[s.rows[k]].t; if (t > end + EPS_H && t <= to + EPS_H) gap.rows.push(s.rows[k]); }
+                }
+                c.spans.forEach(function (x) {
+                    var i = s.rows[x.k], r = R[i], sp = r.span ? r.span[ph] : null, over = null;
+                    hole(x.start, x.k);
+                    if (used[i] === undefined || s.t0 < segs[used[i]].t0) used[i] = j;
+                    if (sp && sp.cls === 'implied' && r[key] !== 0 && turn[sp.row] === turn[i]) {
+                        shut.forEach(function (q) { if (!over && q.j !== j && q.turn === turn[i] && MATH.min(r.t, q.t1) - MATH.max(sp.from, q.t0) > EPS_H) over = q; });
+                        if (over) why.shutin.push({ i: i, sp: sp, id: over.id });
+                        else if (sp.from < s.t0 - EPS_H) why.period.push({ i: i, sp: sp, id: s.id, t0: s.t0 });
+                        var lo = MATH.max(sp.from, s.t0), took = [];
+                        if (x.start > lo + EPS_H) for (var b = x.before; b > 0 && R[s.rows[b]].t > lo + EPS_H; b--) if (_fin(R[s.rows[b]][key])) took.push(s.rows[b]);
+                        if (took.length) why.counted.push({ i: i, sp: sp, by: took.reverse() });
+                    }
+                    end = x.end; done = x.k; last[j] = { t: x.end, i: i };
+                });
+                hole(s.t1, s.rows.length);
+                if (gap.h > h0) gap.per.push([s.id, gap.h - h0]);
+            });
+            if (gap.h > GAP_MIN_H) facts.push({ kind: 'inside', ch: ph, rows: gap.rows, h: gap.h, per: gap.per });
+            if (ph === 'gas') return;                               // no gas meter reading on the sheet
+            R.forEach(function (r, i) {
+                var sp = r.span ? r.span[ph] : null, j = used[i] !== undefined ? used[i] : home[i];
+                if (j === undefined || !ok[j] || !sp || sp.from === null || turn[sp.row] !== turn[i] || !(r[key] > 0) || !(r.t > sp.from)) return;
+                if (sp.cls === 'typed' && MATH.abs(sp.iv - (r.t - sp.from) * 60) > SPAN_MIN + EPS_H) why.interval.push({ i: i, sp: sp });
+                var to = used[i] !== undefined ? segs[j].t0 : r.t, fr = { t: sp.from, i: sp.row };
+                if (home[sp.row] === undefined) return;             // the earlier reading stands in none of the given periods
+                last.forEach(function (q) { if (turn[q.i] === turn[i] && q.t > fr.t && q.t <= to + EPS_H) fr = q; });
+                if (!(to - fr.t > EPS_H)) return;
+                bt.h += to - fr.t; bt.v += r[key] * sp.iv / 1440 * (to - fr.t) / (r.t - sp.from);
+                bt.rows.push(fr.i, segs[j].rows[0]); bt.ends.push([segs[home[fr.i]].id, segs[j].id]);
+                if (used[i] !== undefined || fr.i !== sp.row) bt.part = true;      // a part of the movement, by its average rate
+            });
+            if (bt.v >= 0.05) facts.push({ kind: 'between', ch: ph, rows: bt.rows, h: bt.h, v: bt.v, ends: bt.ends, part: bt.part });
+            Object.keys(why).forEach(function (w) { if (why[w].length) facts.push({ kind: w, ch: ph, rows: why[w].map(function (x) { return x.i; }), h: 0, list: why[w] }); });
+        });
+        return facts;
+    }
+    var CUM_ORDER = ['inside', 'between', 'shutin', 'period', 'counted', 'interval'];
+    function cumFindings(R, segs, fmt) {
+        var n = typeof fmt.n === 'function' ? fmt.n : _f, vol = typeof fmt.vol === 'function' ? fmt.vol : function (v, u) { return _f(v, 1) + ' ' + u; };
+        function hr(x) { return n(x, 2) + ' h'; }
+        function at(i) { return 'row ' + (i + 1); }
+        var groups = [], by = {};
+        _cumFacts(R, segs).forEach(function (x) {
+            var key = [x.kind, x.rows.join(), Math.round(x.h * 1e6), (x.list || []).map(function (y) { return y.sp.row + ':' + (y.by || []).join('+'); }).join()].join('|'), g = by[key];
+            if (!g) { g = by[key] = { kind: x.kind, x: x, chs: [], vols: [] }; groups.push(g); }
+            g.chs.push(x.ch); if (x.kind === 'between') g.vols.push(x.v);
+        });
+        groups.sort(function (a, b) { return CUM_ORDER.indexOf(a.kind) - CUM_ORDER.indexOf(b.kind); });
+        return groups.map(function (g) {
+            var x = g.x, names = _and(g.chs), Names = names.charAt(0).toUpperCase() + names.slice(1), two = g.chs.length > 1, text;
+            if (g.kind === 'inside') {
+                var several = x.per.length > 1, pl = two || several;
+                var head = Names + ' cumulative' + (pl ? 's' : '') + (segs.length > 1 && !several ? ' of ' + x.per[0][0] : '') + (pl ? ' leave' : ' leaves') + ' out ' + hr(x.h) + ' without a rate';
+                var gaps = function (m) { return head + (x.rows.length ? ' (' + _rowList(x.rows, m) + ')' : ''); };
+                text = several ? _fit(gaps(5) + ': ', x.per.map(function (p) { return p[0] + ' ' + hr(p[1]); })) : _whole(function (m) { return gaps(m) + '.'; });
+                return { code: 'CUM_GAP', rows: x.rows, text: text, extra: { where: 'inside', channels: g.chs, hours: x.h } };
+            }
+            if (g.kind === 'between') {
+                var pairs = [], what = ', ' + (x.part ? 'about ' : '') + _and(g.chs.map(function (c, k) { return vol(g.vols[k], c === 'oil' ? 'STB' : 'bbl'); })) + ' in ' + hr(x.h) + ', ' + (two ? 'are' : 'is') + ' in no period\'s cumulative';
+                for (var q = 0; q < x.rows.length; q += 2) pairs.push((x.rows[q] + 1) + ' to ' + (x.rows[q + 1] + 1));
+                text = Names + ' metered between ' + at(x.rows[0]) + ' (' + x.ends[0][0] + ') and the start of ' + x.ends[0][1] + ' (' + at(x.rows[1]) + ')' + what + '.';
+                if (x.ends.length > 1 || text.length > 200) text = _fit(Names + ' metered between periods' + what + ': rows ', pairs);
+                return { code: 'CUM_GAP', rows: x.rows, text: text, extra: { where: 'between', channels: g.chs, hours: x.h, vol: g.vols } };
+            }
+            var y = x.list[0], one = x.list.length === 1, many = two || !one, from = 'from ' + hr(y.sp.from) + ' (' + at(y.sp.row) + ')';
+            text = _whole(function (m) {
+                var t = 'The ' + names + ' rate' + (many ? 's' : '') + ' on ' + _rowList(x.rows, m) + (many ? ' are ' : ' is ');
+                if (g.kind === 'interval') return t + 'worked out over ' + (one ? 'the typed ' + n(y.sp.iv, 0) + ' min; the readings are ' + n((R[y.i].t - y.sp.from) * 60, 0) + ' min apart (from ' + at(y.sp.row) + ').' : 'a typed interval that differs from the time between the readings.');
+                t += many ? 'averages ' : 'an average ';
+                if (g.kind === 'shutin') return t + (one ? from + ' over the shut-in ' + y.id : 'that run over a shut-in') + '.';
+                if (g.kind === 'period') return t + (one ? from + ', before ' + y.id + ' began at ' + hr(y.t0) : 'that began before their period') + '.';
+                return t + (one ? from + '; ' + (many ? 'their' : 'its') + ' time up to ' + hr(R[y.by[y.by.length - 1]].t) + ' was counted already with ' + _rowList(y.by, m) : 'over time that was counted already, in part, with rates of another kind') + '.';
+            });
+            return { code: 'INTERVAL_SPANS', rows: x.rows, text: text, extra: { why: g.kind, channels: g.chs } };
+        });
     }
 
     // CHOKE_RATE: each row with a bean, a WHP and rates against WTS_chokeperf_compute at its default correlation (Gilbert for liquids;
@@ -603,9 +783,8 @@
             item('cl', 'Chlorides ' + cr.cl_ppm_trend + ' on the last ' + n + ' rows', cl.length ? cl[cl.length - 1] : null, cr.cl_ppm_trend, pass);
         }
         if (_n(cr.loadRecovered_pct_min) !== null && _n(cr.load_bbl) !== null && cr.load_bbl > 0) {
-            var wcum = 0, any = false;
-            for (var i = 1; i < reading.length; i++) if (_fin(reading[i].water_bwpd) && _fin(reading[i - 1].t)) { wcum += reading[i].water_bwpd * (reading[i].t - reading[i - 1].t) / 24; any = true; }
-            var pct = any ? 100 * wcum / cr.load_bbl : null;
+            var wc = _cumOf(reading, reading.map(function (r, i) { return i; }), reading.length ? reading[0].t : 0, 'water_bwpd', 'water');
+            var pct = wc.any ? 100 * wc.sum / cr.load_bbl : null;
             item('load', 'Load fluid recovered (water, % of ' + _f(cr.load_bbl, 0) + ' bbl)', pct, cr.loadRecovered_pct_min, pct === null ? null : pct >= cr.loadRecovered_pct_min);
         }
         if (_n(cr.whp_trend_tol_pct) !== null) {
@@ -635,7 +814,8 @@
         opts = _o(opts);
         var c = _computed(opts.rows, opts.setup), R = c.rows;
         var P = periods(R, { setup: c.setup, periods: opts.periods });
-        var F = validate(R, opts.tol);
+        // the checks of 5.0 go on reading the stored set-up, as in 6.1; the periods of CUM_GAP / INTERVAL_SPANS are those of this report
+        var F = _checks({ rows: R, setup: _stored().setup }, opts.tol, { setup: c.setup, periods: opts.periods });
         var pid = {};
         P.forEach(function (p) { p.rows.forEach(function (i) { pid[i] = p.id; }); });
         var pick = [];
@@ -655,7 +835,7 @@
             samples.push([r.sample.id, r.sample.kind, txt(r.t, 2), p ? p.id : '', txt(_pick(r.sep_psig, p && p.sepAtSample && p.sepAtSample.sep_psig), 0), txt(_pick(r.sep_F, p && p.sepAtSample && p.sepAtSample.sep_F), 0),
                 txt(_pick(r.gor_scf_stb, p && p.gor_scf_stb), 0), p && p.stable !== null ? (p.stable ? 'yes' : 'no') : '—']);
         });
-        var quality = F.map(function (f) { return [f.code, f.severity, f.rows.map(function (x) { return x + 1; }).join(', '), f.text]; });
+        var quality = F.map(function (f) { return [f.code, f.severity, (f.where || f.why) ? _rowList(f.rows, 12).replace(/^rows? /, '') : f.rows.map(function (x) { return x + 1; }).join(', '), f.text]; });
         var sections = [
             { type: 'readings', title: 'Test data sheet (readings)', items: [{ type: 'table', kind: 'readings', head: head.map(function (h, k) { return units[k] ? h + ' (' + units[k] + ')' : h; }),
                 rows: rows.map(function (rw) { return rw.map(function (v, k) { return (typeof v === 'number') ? Number(v).toFixed(READ_COLS[k][3]) : (v == null ? '—' : v); }); }) }] },
