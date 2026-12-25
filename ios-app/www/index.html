@@ -54422,6 +54422,7 @@ _registerPanel(6, {
 //     .entryUnits(category)                   — [{unit, own}] units a value may be typed in
 //     .parseEntry(category, text, opts)       — '150 bar' → {value, unit, basisNote} | {error}
 //     .openEntry(element, text)               — the entry box on a number field
+//     .entryNow / entryBack / entryNote / typeInto — the same box for the page kit (6.3): read, take back, note, write
 //     .CATEGORIES                             — read-only reference
 //     .MANIFEST                               — read-only reference
 //
@@ -57262,14 +57263,15 @@ _registerPanel(6, {
         if (_ukey(r.unit) === _ukey(r.shown.unit)) { r.plain = true; r.shown = { text: String(r.n), v: r.n, unit: r.shown.unit }; }
         return r;
     }
-    function _fieldEvents(el) {
-        ['input', 'change'].forEach(function (t) { try { el.dispatchEvent(new Event(t, { bubbles: true })); } catch (e) { /* no Event */ } });
+    // user = a person entered it (the entry box): detail {user: true}, so a page takes its "taken from …" mark away as for the browser's own event (6.3)
+    function _fieldEvents(el, user) {
+        ['input', 'change'].forEach(function (t) { try { el.dispatchEvent(user && typeof CustomEvent === 'function' ? new CustomEvent(t, { bubbles: true, detail: { user: true } }) : new Event(t, { bubbles: true })); } catch (e) { /* no Event */ } });
     }
     function _entryStore(el, spec, r) {
         if (spec.set) { spec.set(r); return; }
         _nset(el, r.shown.text);
         if (spec.tagged) { var c = String(r.value); if (r.plain) el.__wts_memo = null; else _setMemo(el, spec.cat, 'imperial', c, c); }
-        _fieldEvents(el);
+        _fieldEvents(el, true);
         if (r.unit && r.unit !== r.shown.unit && !el.getAttribute('title') && el.closest && el.closest('.fg-item')) {
             var tip = 'entered as ' + _n6(r.n) + ' ' + r.unit;
             el.setAttribute('title', tip); el.__wtsUeTip = String(_nget(el));
@@ -57290,8 +57292,10 @@ _registerPanel(6, {
     // Said to a page that keeps "typed by somebody" for a field (Pipe Service Life, Hydrate Management): the typing was taken back, so nobody typed.
     function _undone(el) { try { el.dispatchEvent(new Event('wts:entry-undone', { bubbles: true })); } catch (e) { /* no Event */ } }
     // The value from before the edit. Up to here the field fired 'input' only (its digits before the unit), so 'input' takes them back.
-    function _entryBack(el, both) {
+    // before = {v, memo} (from entryNow): the value to go back to when no edit is open any more (a cell of a strip that was left and still waits).
+    function _entryBack(el, both, before) {
         var b = _entryBefore(el);
+        if (before) { b = { v: String(before.v), memo: before.memo || null, unmark: b.unmark }; if (_ueT) _ueT['delete'](el); }
         if (String(_nget(el)) === b.v && !both) { el.__wts_memo = b.memo; _undone(el); return; }
         _nset(el, b.v); el.__wts_memo = b.memo;
         _ueQuiet = true;
@@ -57700,6 +57704,15 @@ _registerPanel(6, {
         entryUnits: entryUnits,
         parseEntry: parseEntry,
         openEntry: openEntry,
+        // 6.3, for the page kit (29-ui-kit.js); all four work on the text on the screen, in any context (`.value` inside a page event is the stored unit):
+        //   entryNow(el) → {v, memo}     the shown text and the exact stored value behind it
+        //   entryBack(el, both, before)  the value from before the edit, or `before`, exact; one 'input', with `both` also a 'change'
+        //   entryNote(el, text)          the small note at the field: goes with the next click, key or page
+        //   typeInto(el, text)           writes the shown text and forgets the exact stored value; no event
+        entryNow: function (el) { return { v: String(_nget(el)), memo: el.__wts_memo || null }; },
+        entryBack: _entryBack,
+        entryNote: _ueNote,
+        typeInto: function (el, text) { _nset(el, String(text)); el.__wts_memo = null; },
         readQuantity: readQuantity,
         ENTRY_FIELDS: ENTRY_FIELDS,
         // 4.7 metric gas basis (units-07): get() 'scf' | '15C', set(key),
