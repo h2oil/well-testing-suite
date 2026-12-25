@@ -641,6 +641,9 @@
 .cols-2,.cols-3{gap:0 12px}:is(.cols-2,.cols-3)>.rbox,:is(.cols-2,.cols-3)>*>.rbox:first-child,:is(.cols-2,.cols-3)>*>*>.rbox:first-child{margin-top:0}:is(.cols-2,.cols-3)>.rbox,:is(.cols-2,.cols-3)>*>.rbox:last-child,:is(.cols-2,.cols-3)>*>*>.rbox:last-child{margin-bottom:10px}   /* boxes side by side start at one height; under each other they stand 10 px apart */
 .cols-2>*,.cols-3>*{min-width:0}
 .btn{padding:7px 14px;font-size:12.5px}.btn-row{margin-top:10px}
+.acct-btns+.fg-item{margin-top:12px}
+.rrow+.fg-item:has(+.acct-btns){margin-top:10px}
+#acct_projects_empty{margin-top:10px;font-size:13px}   /* the account page (web): a label or a line of text does not touch the button above it */
 .tabs{max-width:100%;overflow-x:auto}:is([id=fl_htabs],[id=fl_ntabs]){flex:1 1 0;width:0}   /* views of the flare drawings: they take the room beside their heading and never widen the page (320 px) */
 .card,.rbox{min-width:0}#wts_res>.rbox{overflow-x:auto}   /* its table of the pipes is wider than half a laptop page: it slides in its own box */
 .chart-wrap>canvas:is([width="560"],[width="600"],[width="640"],[width="720"]){max-width:900px;margin:0 auto}   /* drawn at a fixed width and stretched to the box: on the full width it was taller than the screen */
@@ -3236,8 +3239,8 @@ function renderClientInfo(body) {
           <div style="font-size:12px;color:var(--text2);line-height:1.6">Complete the fields above with your client, well, and engineer details. This information is automatically included on all PDF report exports as a professional cover page.</div>
         </div>
         <div style="background:var(--bg2);border:1px solid var(--border);border-radius:8px;padding:14px">
-          <div style="font-weight:700;color:var(--accent);font-size:13px;margin-bottom:6px">2. Select a Calculator</div>
-          <div style="font-size:12px;color:var(--text2);line-height:1.6">Use the sidebar navigation to choose from 30+ engineering modules. Calculators are grouped by category: Well Testing, Production Analysis, Safety &amp; Process, Engineering, and Field Calculations.</div>
+          <div style="font-weight:700;color:var(--accent);font-size:13px;margin-bottom:6px">2. Open a Page</div>
+          <div style="font-size:12px;color:var(--text2);line-height:1.6">Pick a page in the menu on the left; on a phone it is behind &#9776;. The menu has nine groups, from Overview to Fluids &amp; Utilities, and the Dashboard lists every page. The search &#9906; at the top finds pages by name; on a phone it is behind &#8943;.</div>
         </div>
         <div style="background:var(--bg2);border:1px solid var(--border);border-radius:8px;padding:14px">
           <div style="font-weight:700;color:var(--accent);font-size:13px;margin-bottom:6px">3. Enter Parameters &amp; Calculate</div>
@@ -3259,7 +3262,7 @@ function renderClientInfo(body) {
         </details>
         <details style="border-bottom:1px solid var(--border);padding:10px 0">
           <summary style="cursor:pointer;font-weight:600;color:var(--text);padding:2px 0">Is my data saved?</summary>
-          <p style="margin:8px 0 4px 16px;line-height:1.7">Yes. All calculator inputs and client information are automatically saved to your browser's local storage. Your data stays on your device and is never sent to any server. Clearing your browser data will reset all saved inputs.</p>
+          <p style="margin:8px 0 4px 16px;line-height:1.7">Yes. All calculator inputs and client information are automatically saved to your browser's local storage. Your inputs and results leave this device only when you save, export or share them yourself. Clearing your browser data will reset all saved inputs: the <strong>Save</strong> button at the top writes everything into a project file.</p>
         </details>
         <details style="border-bottom:1px solid var(--border);padding:10px 0">
           <summary style="cursor:pointer;font-weight:600;color:var(--text);padding:2px 0">How do I export a report?</summary>
@@ -51065,7 +51068,7 @@ G.PRiSM_renderProjectToolbar = function (container) {
     var note = document.createElement('div');
     note.style.cssText = 'flex-basis:100%; font-size:11px; color:' + T.text2 + ';';
     note.textContent = '.prism files carry the gauge / analysis sets and the PRiSM state. '
-        + 'New / Save / Open of the whole project are in the page header.';
+        + 'The whole project: Save in the page header, New project and Open… under the arrow beside it.';
 
     var bImp = _mkBtn('Import .prism', null, function () {
         var inp = document.createElement('input');
@@ -63855,6 +63858,16 @@ _registerPanel(6, {
     function b(t, f, l) { var x = mk('button', '', t); x.type = 'button'; if (l) x.setAttribute('aria-label', l); x.addEventListener('click', function () { m.remove(); if (f) f(); }); m.appendChild(x); }
     if (o.undo) b('Undo', o.undo); b('×', null, 'Close'); if (line && line.getClientRects().length) line.appendChild(m); else { m.classList.add('wts-layer'); (D.querySelector('.main') || D.body).appendChild(m); }
   }
+  // Web page: the cloud part writes its messages ("Saved to the cloud (version 3).") into a box of its own at the upper right, where the tools of the header stand
+  // now, and never takes it away. So they are told where every message stands: a finished action by DONE, a failure in the reminder line; the box itself is not shown.
+  function cloudSays() {
+    if (!G.MutationObserver || !D.body) return; var box = null;
+    function tell() { var t = String(box.textContent || '').trim(); if (!t) return; if (box.getAttribute('data-kind') === 'err') NOTE({ id: 'cloud', text: t, bad: true, first: true }); else { if (NOTE.has('cloud')) NOTE('cloud'); DONE(t); } }
+    var look = new G.MutationObserver(function (l) { l.forEach(function (m) { [].forEach.call(m.addedNodes || [], function (e) {
+      if (box || e.nodeType !== 1 || !e.classList.contains('acct-toast')) return; box = e; look.disconnect(); e.style.display = 'none'; tell(); new G.MutationObserver(tell).observe(e, { childList: true, characterData: true, subtree: true });
+    }); }); });
+    look.observe(D.body, { childList: true });
+  }
   // render() calls it before the new page draws: message and notes of the old page go, so what the new page writes while it draws stays. Not at 'h2oil:pagechange': that comes after the drawing.
   function CLEAR() { DONE(null); OLD = null; LASTF = null; HEADER.quiet(); if (NOTES.some(function (n) { return !n.keep; })) { NOTES = NOTES.filter(function (n) { return n.keep; }); NOTE({ id: '', gone: true }); } }
   var NOTES = [];
@@ -64151,7 +64164,11 @@ _registerPanel(6, {
       var i = I(); if (!i || !k || !i.isProjectKey(k) || NOT.test(k)) return; full = true; load(); pend[name(k)] = true; H.failed(FULL); if (timer) clearTimeout(timer); timer = setTimeout(function () { timer = 0; H.saveState(); }, 1000);
     };
     H.cloud = function (d) {                           // 'wts:sync-status' of the web page: the version kept in the account, for the first line of the menu
-      load(); var c = d && d.projectId && d.baseRev ? { rev: +d.baseRev || 0, at: d.lastSyncAt || null, dirty: d.state === 'dirty' } : null; if (JSON.stringify(c) === JSON.stringify(FS.cloud || null)) return; FS.cloud = c; store(); H.saveState();
+      load(); var c = d && d.projectId && d.baseRev ? { rev: +d.baseRev || 0, at: d.lastSyncAt || null, dirty: d.state === 'dirty' || (d.state !== 'idle' && !!(FS.cloud && FS.cloud.dirty)) } : null; if (c && d.state === 'signedOut') c.out = true;      // signed out, offline …: nobody compares then, what was known last stays
+      if (JSON.stringify(c) === JSON.stringify(FS.cloud || null)) return; FS.cloud = c; store(); H.saveState();
+    };
+    H.signed = function (st) {                         // 'wts:account-changed' of the web page: the last status of the cloud comes before the sign-out, none after it
+      load(); var c = FS.cloud, out = st === 'signedOut'; if (!c || !(out || st === 'signedIn') || !!c.out === out) return; if (out) c.out = true; else delete c.out; store(); H.saveState();
     };
     H.file = function (d) {                            // 'wts:projectfile': {name} after a save, {name, opened, savedAt} after an open, null after New
       load(); var now = new Date().toISOString(), n = d && d.name ? String(d.name) : '', L = G.WTS_lsLost; pend = {}; all = false; if (timer) { clearTimeout(timer); timer = 0; }
@@ -64166,7 +64183,7 @@ _registerPanel(6, {
       look(); load(); var gone = lost(true).length, c = FS.cloud, n = Object.keys(FS.changed).length + gone - lost().length, form = !FS.name ? 'browser' : n ? 'changed' : 'equal', W = G.WTS_wells, w = '';
       try { var a = W && W.active && W.active(), id = a && (a.id || a); w = a && a.name || (W.list().filter(function (x) { return x.id === id; })[0] || {}).name || ''; } catch (e) { w = ''; }
       if (full && !gone) { full = false; if (failed === FULL) H.failed(null); }      // everything found its place after all
-      var text = (w ? w + ' · ' : '') + (form === 'browser' ? (c ? 'No project file on this device · Cloud version ' + c.rev + (c.at ? ', ' + clock(c.at) : '') + (c.dirty ? ', changed since' : '') : 'No project file yet' + (gone ? '' : '. Kept in this browser' + (FS.last ? ', last change ' + clock(FS.last) : ''))) : form === 'equal' ? 'Equal to ' + FS.name + (FS.opened ? ', opened ' : ', saved ') + clock(FS.at) : 'Changed since ' + FS.name + ' of ' + clock(FS.at)) + (gone ? '. This browser could not keep the last changes: its storage is full' : '');
+      var text = (w ? w + ' · ' : '') + (form === 'browser' ? (c ? 'No project file on this device · Cloud version ' + c.rev + (c.at ? ', ' + clock(c.at) : '') + (c.dirty ? ', changed since' : '') + (c.out ? ', signed out' : '') : 'No project file yet' + (gone ? '' : '. Kept in this browser' + (FS.last ? ', last change ' + clock(FS.last) : ''))) : form === 'equal' ? 'Equal to ' + FS.name + (FS.opened ? ', opened ' : ', saved ') + clock(FS.at) : 'Changed since ' + FS.name + ' of ' + clock(FS.at)) + (gone ? '. This browser could not keep the last changes: its storage is full' : '');
       var b = HAS && D.querySelector('[data-wts-project-toolbar] [data-act="save"]'), dot = b && b.querySelector('.wts-dot');
       if (dot) { dot.className = 'wts-dot' + (form === 'equal' ? ' is-file' : form === 'changed' ? ' is-changed' : ''); b.setAttribute('aria-label', (failed ? 'Not saved. ' : '') + 'Save, ' + (form === 'browser' ? 'no project file yet' : form === 'equal' ? 'equal to the project file' : 'changed since the last project file')); var l = D.querySelector('[data-wts-project-toolbar] .wts-status-l'); if (l) l.textContent = text; }
       return { form: form, name: FS.name, text: text, changed: Object.keys(FS.changed) };
@@ -64179,6 +64196,7 @@ _registerPanel(6, {
     D.addEventListener('pointerdown', function (e) {   // a tap on plain page area sends no click on some phones
       var t = e.target, ue = t && t.closest ? t.closest('.wts-ue') : null; if (!t || !t.closest) return; if (ue && ue.__wtsFor) t = ue.__wtsFor;      // the entry box stands outside the menu its field is in: a press in it is a press at the field
       MENUS.forEach(function (m) { if (m.isOpen() && !m.panel.contains(t) && !m.btn.contains(t)) m.close(); }); STRIPS.forEach(function (s) { if (here(s.el)) s.outside(t); });
+      var am = D.querySelector('.acct-menu'), ab = am && am.parentNode && am.parentNode.querySelector('button[aria-haspopup=menu]'); if (ab && !am.parentNode.contains(t)) ab.click();      // the menu of the account (web page) has no such rule of its own: its button closes it
       if (SIDE.state().pop && !t.closest('#sidebar') && !t.closest('#navOpenBtn') && t.id !== 'sidebarOverlay') SIDE.pop(false);      // on the clear layer the click closes it, or that click would reach the page
     }, true);
     D.addEventListener('keydown', function (e) {
@@ -64204,6 +64222,7 @@ _registerPanel(6, {
     D.addEventListener('wts:ls-write', function (e) { HEADER.wrote(e.detail && e.detail.key); });
     D.addEventListener('wts:ls-lost', function (e) { HEADER.lost(e.detail && e.detail.key); });
     D.addEventListener('wts:sync-status', function (e) { HEADER.cloud(e.detail); });
+    D.addEventListener('wts:account-changed', function (e) { HEADER.signed(e.detail && e.detail.status); });
     // a text that is cut shows itself in full as its tooltip, when it has none; so does a list whose chosen text does not fit (the open list shows it in full)
     D.addEventListener('pointerover', function (e) {
       var s = e.target; if (s && s.nodeType === 1 && s.tagName !== 'SELECT' && s.closest('.main') && [].some.call(s.childNodes, function (n) { return n.nodeType === 3 && n.nodeValue.trim(); })) {
@@ -64225,7 +64244,7 @@ _registerPanel(6, {
     if (G.addEventListener) G.addEventListener('resize', function () { SIDE._turn(); LAYOUT(); });
   }
   function person(e) { return !!(e.isTrusted || (e.detail && e.detail.user)) && !!(e.target && e.target.closest && !e.target.closest('[data-rp-nosnap],#sidebar')); }
-  function start() { HEADER._init(); SIDE._init(); var m = MAIN(); if (m && m.nodeType === 1 && G.ResizeObserver) new G.ResizeObserver(LAYOUT).observe(m); LAYOUT(); }
+  function start() { HEADER._init(); SIDE._init(); cloudSays(); var m = MAIN(); if (m && m.nodeType === 1 && G.ResizeObserver) new G.ResizeObserver(LAYOUT).observe(m); LAYOUT(); }
 
   G.WTS_panes = PANES; G.WTS_sidebar = SIDE; G.WTS_header = HEADER; G.WTS_takeFrom = TAKEFROM;
   G.WTS_ui = { strip: STRIP, committed: committed, settle: settle, refuse: REFUSE, answers: ANSWERS, stale: STALE, staleWhy: staleWhy, menu: MENU, rows: ROWS, closeMenus: closeMenus, more: moreRows, seg: SEG, bar: BAR, text: TEXT, fold: FOLD, room: room, refit: REFIT, layout: LAYOUT, note: NOTE, done: DONE, clear: CLEAR, say: SAY, take: TAKE, slide: slide, num: num,
@@ -66897,11 +66916,14 @@ _registerPanel(6, {
             var show = true;
             if (it.when) { try { show = it.when() !== false; } catch (e) { show = false; } }
             if (!show) return;
-            var b = document.createElement('button');
+            var b = document.createElement('button'), list = /▾\s*$/.test(it.label);
             b.type = 'button';
             b.setAttribute('data-item', it.id);
             b.className = 'wts-row';
-            b.textContent = /[a-z]/i.test(it.label) || !it.title ? it.label : it.title;   // a row needs words: a symbol alone gives way to its title
+            // a row needs words: a symbol alone gives way to its title. A label that ends with ▾ is a list of its own (the cloud): the row
+            // has the name of the list ("Cloud projects"), what is in it ("save, open, import") stands in the tooltip
+            b.textContent = /[a-z]/i.test(it.label) || !it.title ? it.label : list ? it.title.replace(/:.*$/, '') : it.title;
+            if (list) { b.setAttribute('data-list', ''); var ar = document.createElement('small'); ar.setAttribute('aria-hidden', 'true'); ar.textContent = '▾'; b.appendChild(ar); }
             if (it.title) b.title = it.title;
             if (!n++) { var hr = document.createElement('hr'); hr.className = 'wts-sep'; box.appendChild(hr); }
             b.addEventListener('click', function (ev) {
@@ -66941,7 +66963,9 @@ _registerPanel(6, {
         _renderToolbarItems(wrap);
 
         var HD = G.WTS_header, UI = G.WTS_ui, fileBtn = wrap.querySelector('[data-role="filebtn"]'), panel = wrap.querySelector('.wts-file-p');
-        if (UI && UI.menu && HD) UI.menu(fileBtn, panel, { pick: '.wts-file-p>.wts-row,[data-role=file] .wts-row,[data-role=items] [role=menu] button', onOpen: HD.fill });
+        // the list of the cloud lies open when the menu opens: two presses to its rows, as before the new header. In the narrow panel it waits for a press
+        function openLists() { Array.prototype.forEach.call(panel.querySelectorAll('[data-role=items]>[data-list]'), function (b) { if (!b.parentNode.querySelector('[role=menu]')) b.click(); }); }
+        if (UI && UI.menu && HD) UI.menu(fileBtn, panel, { pick: '.wts-file-p>.wts-row,[data-role=file] .wts-row,[data-role=items] [role=menu] button', onOpen: function () { HD.fill(); openLists(); } });
         var msgEl  = wrap.querySelector('[data-role="msg"]');
         var msgTimer = null;
 
@@ -133541,7 +133565,7 @@ function pageHtml() {
         '<div id="hist_legend" class="hist-legend"></div>' +
         '<div class="hist-row rp-skip"><button type="button" class="btn btn-secondary btn-sm" id="hist_reset_btn">Reset zoom</button>' +
         '<button type="button" class="btn btn-secondary btn-sm" id="hist_png_btn">Export PNG</button>' +
-        '<label class="hist-chk">Values in <select data-h="units" aria-label="Values in">' + opts([['tag', 'tag units (as recorded)'], ['app', 'app units (Imperial / Metric)']], dispMode()) + '</select></label><span class="hist-muted" id="hist_trend_info"></span></div>' +
+        '<label class="hist-chk">Values in <select data-h="units" aria-label="Values in">' + opts([['tag', 'tag units (as recorded)'], ['app', 'app units (Field units / Metric)']], dispMode()) + '</select></label><span class="hist-muted" id="hist_trend_info"></span></div>' +
         '<div class="hist-muted rp-skip">Drag to pan, mouse wheel or pinch to zoom, double-click to reset. Keyboard on the chart: &#8592; &#8594; pan, + &#8722; zoom, 0 reset.</div></div>' +
 
         '<div class="card"><div class="card-title">Data table</div>' +
@@ -135110,7 +135134,7 @@ tips: ['Select a screenshot to enlarge it.', 'Each guide ends with the version i
 noRefs: 'Help pages only.', related: ['home'],
 shots: v('Help page with the search box, the contents list and the landing view', 'Help as it opens',
 [{ sel: '#help_q', n: 1 }, { sel: '#help_toc', n: 2 }, { sel: '#help_root .help-links [data-help-go="start"]', n: 3 }]) },
-clientinfo: { route: 'clientinfo', reviewed: R, reviewedSrc: 'dace9a7a', units: N, keywords: ['client', 'well name', 'report header', 'cover page', 'logo', 'engineer'],
+clientinfo: { route: 'clientinfo', reviewed: R, reviewedSrc: '7c998f55', units: N, keywords: ['client', 'well name', 'report header', 'cover page', 'logo', 'engineer'],
 notDocumented: [{ pattern: '^ci_(contact|email|ref|country|rig|position|company|eng_email)$', why: 'printed in the header as typed' }, { id: 'ci_notes', why: 'free notes (Notes card)' }],
 purpose: 'Client, well and engineer details for the cover and header of every PDF, PNG and Quick Report.',
 what: ['Each well keeps its own details, and they travel in project files. The optional client logo goes on the report cover.'],
@@ -135149,7 +135173,7 @@ privacy: { route: 'privacy', reviewed: R, reviewedSrc: '81a6adac', units: N, key
 purpose: 'How the app handles your data: every calculation runs on your device.',
 what: ['No account needed: inputs stay on this device. Optional web accounts (web version only) keep encrypted projects in the US and EU.'],
 when: ['Before you enter client data.', 'When a client asks where the data goes.'],
-steps: [{ t: 'Select **Privacy** in **Overview**, or the privacy line under the sidebar.', shot: 'view' },
+steps: [{ t: 'Select **Privacy** in **Overview**, or the privacy line at the foot of the menu.', shot: 'view' },
 { t: 'Read **Where your data is stored** ① and **Other network requests**.' },
 { t: 'On the web, the Cookie settings link changes your analytics choice.' }],
 outputs: [{ label: 'This build', text: 'Says whether analytics are active. The web runs them only if you accept (a cookie identifier, page views, time on a page, button events); no inputs, names, files or results. The iOS app has none.' }],
@@ -135160,7 +135184,7 @@ releasenotes: { route: 'releasenotes', title: 'Release Notes', reviewed: R, revi
 purpose: 'The engineering changes in each version, newest first.',
 what: ['The version under the logo is the newest entry here.'],
 when: ['After an update.', 'To check when a calculation changed.'],
-steps: [{ t: 'Select What’s new under the version label in the sidebar.', shot: 'view' },
+steps: [{ t: 'Select What’s new under the version number in the menu.', shot: 'view' },
 { t: 'Select a category ① to show only those changes; **All** shows every change.' },
 { t: 'Read the newest release, marked **Latest**.' }],
 outputs: [{ label: 'Release', text: 'Version, title, date and the changes by category.' }],
@@ -135452,7 +135476,7 @@ function wj(id, t, alt, ex, n, click, done, pre, view, sc) {
   o.mask = ['#wp_steps']; o.padTop = 0; if (view) o.view = view; return o;
 }
 var wellperf = {
-  route: 'wellperf', reviewed: 'v6.1', reviewedSrc: '04020c15', units: 'dual',
+  route: 'wellperf', reviewed: 'v6.1', reviewedSrc: '5ceaed87', units: 'dual',
   keywords: ['nodal analysis', 'VLP', 'IPR', 'operating point', 'liquid loading', 'deviation survey', 'ESP pump', 'gas-lift design', 'lift curve tables', 'heat-transfer U layers', 'lift screening'],
   purpose: 'Nodal analysis: the rate where the inflow meets the lift through the tubing, choke and flowline to the separator.',
   what: ['The crossing of the inflow (IPR) and the outflow is the operating point. The lift marches on the inclination of each segment: gravity on TVD, friction on MD.',
@@ -135562,7 +135586,7 @@ var welldyn = {
   what: ['A 1-D transient model of the well on the same model as [[wellperf]]: no re-entry. Mass of gas, oil and water per cell along MD; pressure from the gradient correlation of the well, and a [[glossary#driftflux|drift flux]] model at low velocity. A steady run settles on the nodal operating point.',
   'The reservoir is the steady IPR, or a transient radial model with superposition for shut-ins and [[glossary#afterflow|afterflow]]. Methods without a verified published example are labelled ' + PV + ' and are never a default.'],
   when: ['How does the well start up, and where does it settle?', 'Does a gas well load up after a [[glossary#bean|bean]] change, with [[glossary#fallback|liquid fallback]], and does it recover?', 'Shut-in: afterflow, phase segregation and the build-up.', 'Foamer, [[glossary#intermittent|intermittent production]], gas-lift unloading valve by valve, ESP start-up.'],
-  steps: ['Set the well up in [[wellperf]] or load an example there. Then select **▶ Play in time (Well Dynamics)** in its step ⑤, or **Well Dynamics** in the sidebar.',
+  steps: ['Set the well up in [[wellperf]] or load an example there. Then select **▶ Play in time (Well Dynamics)** in its step ⑤, or **Well Dynamics** in the menu.',
   'Check the model line at the top: ✓ from Well Performance. **◀ Back to nodal analysis** edits the well; the page rebuilds.',
   { t: '**Scenario**: pick a **Preset** (it loads at once), or set **Start**, **Duration**, **Inflow in time** and the events yourself.', shot: 'gl' },
   { t: '**▶ Play**, **Step** or Space; **Speed** ×1 to ×1000. The wellbore, the KPI strip and the **Charts** follow the run.', shot: 'run' },
@@ -135713,7 +135737,7 @@ var gaslift = {
 };
 
 var buildup = {
-  route: 'buildup', reviewed: 'v5.1', reviewedSrc: 'f1536757', units: 'dual',
+  route: 'buildup', reviewed: 'v5.1', reviewedSrc: '12772576', units: 'dual',
   keywords: ['build-up', 'shut-in', 'permanent gauge', 'skin trend', 'sign-off'],
   purpose: 'Finds the shut-ins in permanent-gauge data, interprets each build-up and trends [[glossary#skin|skin]], k, [[glossary#pstar|p*]] and PI.',
   what: ['Each build-up gets an [[glossary#iarf|IARF]] window, semilog line, model match, S_err and confidence label. Alerts flag a skin change.',
@@ -136497,8 +136521,8 @@ var start = [
 ['Esc', 'menu over the page, help', 'Closes it and goes back to where you were'],
 ['a letter', 'number field', 'Opens the box for a number with its unit'],
 ['↑ ↓, Enter, Esc', 'Help search', 'Move through the results, open one, clear the search'],
-['Tab', 'everywhere', 'Next control; the sidebar is one Tab stop'],
-['↑ ↓ Home End, Enter', 'sidebar', 'Move between pages, open one'],
+['Tab', 'everywhere', 'Next control; the menu is one Tab stop'],
+['↑ ↓ Home End, Enter', 'menu on the left', 'Move between pages, open one'],
 ['← → Home End', 'tab strips', 'Move between tabs'],
 ['Enter, Esc', 'Dashboard search', 'Open the first match, clear the search'],
 ['?', 'Well Test Simulator', 'Its own key list: Space play or pause, R reset, E trip the ESD, V 2D or 3D, A acknowledge all']] } },
@@ -154909,7 +154933,7 @@ pipesz: {
             touched: _st.touched || {}, ovSeq: _st.ovSeq || 0, detailMissing: !!_st.missingTests };
         var r = { ok: false };
         try { r = S.saveState(st, { wellId: _wellId() }); } catch (e) { r = { ok: false }; }
-        if (!r.ok) _status('bu_progress', 'warn', 'Device storage is full: this analysis could not be saved on the device. Use File → Save to keep it.');
+        if (!r.ok) _status('bu_progress', 'warn', 'Device storage is full: this analysis could not be saved on the device. Press Save to keep it in a project file.');
         // An overflowed state keeps only per-test summaries in localStorage: say so when the parked detail did not reach
         // the browser database (none, private mode, storage full), since it is then missing after a reload.
         var tok = ++_saveTok, wid = _wellId();
@@ -154921,9 +154945,9 @@ pipesz: {
         } else _status('bu_store_note', '', '');
         return r;
     }
-    var STORE_NOTE = 'The per-test detail could not be stored in this browser\'s database (not available, private mode or storage full): it will be missing after a reload. Use File → Save to keep it.';
+    var STORE_NOTE = 'The per-test detail could not be stored in this browser\'s database (not available, private mode or storage full): it will be missing after a reload. Press Save to keep it in a project file.';
     var _saveTok = 0;
-    var AUDIT_FAIL = 'The audit trail could not be saved (device storage full) — nothing was changed. Free space or use File → Save.';
+    var AUDIT_FAIL = 'The audit trail could not be saved (device storage full) — nothing was changed. Free space, or press Save to keep your work in a project file.';
     function _auditStatus() {
         var S = _store();
         try { return (S && S.audit && typeof S.audit.status === 'function') ? S.audit.status() : null; } catch (e) { return null; }
@@ -212168,7 +212192,7 @@ Array.prototype.forEach.call(waiting, register);
     }
     function _rowsSave(rows) {
         var s = JSON.stringify({ v: 1, rows: rows.map(_clean) });
-        if (s.length > CAP) { ST.msg = 'The sheet is ' + Math.round(s.length / 1024) + ' kB: more than the ' + Math.round(CAP / 1000) + ' kB this device keeps for it — the last changes were NOT saved. Save the project to a file (File → Save) or remove rows.'; return false; }
+        if (s.length > CAP) { ST.msg = 'The sheet is ' + Math.round(s.length / 1024) + ' kB: more than the ' + Math.round(CAP / 1000) + ' kB this device keeps for it — the last changes were NOT saved. Press Save to write the project to a file, or remove rows.'; return false; }
         var ok = false;
         try { ok = (typeof G.WTS_lsSet === 'function') ? G.WTS_lsSet(ROWS_KEY, s) !== false : (_ls() ? (_ls().setItem(ROWS_KEY, s), true) : false); } catch (e) { ok = false; }   /* ls-raw: no host (smoke stub) */
         if (!ok) ST.msg = 'The readings could not be saved on this device (storage full or unavailable).';
@@ -224471,7 +224495,7 @@ Array.prototype.forEach.call(waiting, register);
                 '<div class="wp-hint">Levenberg-Marquardt fits the holdup multiplier (H_L\' = clamp(m_h·H_L, λ_L, 1)) and, when the tests span at least 2:1 in rate, the friction multiplier to the gauge pressures of the used tests; density, friction and acceleration are rebuilt inside the march on the surveyed path. Apply sends the multipliers into every solve.</div>' +
                 '<div id="wp_tunebox" class="rp-skip"></div><div class="rbox wp-tune" id="wp_tuneres" style="margin-top:10px"></div>') + '</section>';
         var s7 = '<section id="wp_step_7" class="wp-sec" style="display:none"><div class="wp-sec-h">⑦ Report <span>what the page report and the Quick Report carry</span></div>' +
-            _card('Report', '<div class="wp-notes">The page report (PDF / PNG from the page export bar) and the Quick Report carry the block at the top of this page: the KPI strip, the well schematic, the system plot, the operating point, the pressure-loss breakdown, the checks, the traverse card, the correlation validity, the case summary, the studies and tuning summary (PVT family, the PVT lab match, the condensate and emulsion models, temperature model and fitted U, gas-lift injection point, optimum, economic point and gain, VLP tuning m_h / m_f and RMS, the sensitivity grid), the last lift-curve table and the Notes. ' +
+            _card('Report', '<div class="wp-notes">The page report (PDF at the top of the page, workbook and charts under the arrow beside it) and the Quick Report carry the block at the top of this page: the KPI strip, the well schematic, the system plot, the operating point, the pressure-loss breakdown, the checks, the traverse card, the correlation validity, the case summary, the studies and tuning summary (PVT family, the PVT lab match, the condensate and emulsion models, temperature model and fitted U, gas-lift injection point, optimum, economic point and gain, VLP tuning m_h / m_f and RMS, the sensitivity grid), the last lift-curve table and the Notes. ' +
                 'Full tables (traverse, curves, sensitivity, bean schedule) are in the CSV.</div>' +
                 '<div class="fg" style="margin-top:12px">' + _fg('wp_notes', 'Engineer notes (printed in the Notes)', { area: true, rows: 4, def: '', ph: 'Assumptions, data sources, decisions…' }) + '</div>' +
                 '<div class="wp-btns rp-skip"><button type="button" class="btn btn-secondary" data-act="csv">Export CSV bundle</button></div>') +
@@ -250038,7 +250062,7 @@ function tagsHtml(c, tagErrors) {
             '<td style="text-align:center">' + chk('tag', t.id, 'log', t.log !== false, ' title="Log this tag to the historian"') + '</td>' +
             '<td>' + inp('tag', t.id, 'logDeadband', t.logDeadband, 'number', 'mb-w-s', ' min="0" step="any" title="Historian log deadband (engineering units)"') + '</td>' +
             '<td>' + inp('tag', t.id, 'logMinMs', t.logMinMs, 'number', 'mb-w-s', ' min="0" step="100" title="Minimum historian log interval (ms)"') + '</td>' +
-            '<td>' + sel('tag', t.id, 'gasBase', opt('', 'Not named', t.gasBase) + Object.keys(M.GAS_BASES || {}).map(function (k) { return opt(k, M.GAS_BASES[k].label, t.gasBase); }).join(''), ' title="Standard conditions of a gas volume / rate tag: the value is referred to the app scf base (Std)"') + '</td>' +
+            '<td>' + sel('tag', t.id, 'gasBase', opt('', 'Not named', t.gasBase) + Object.keys(M.GAS_BASES || {}).map(function (k) { return opt(k, M.GAS_BASES[k].label, t.gasBase); }).join(''), ' title="Standard conditions of a gas volume / rate tag: the value is referred to the standard conditions of the app (Units menu)"') + '</td>' +
             '<td>' + (t.type === 'bool' ? '<span class="mb-q-init">—</span>' : inp('tag', t.id, 'flatS', t.flatS || 0, 'number', 'mb-w-s', ' min="0" max="86400" step="1" title="Flat-line alarm window (s); 0 = off"') +
                 inp('tag', t.id, 'flatBand', t.flatBand || 0, 'number', 'mb-w-s', ' min="0" step="any" title="Flat-line band (engineering units): the alarm is raised when the readings stay within it for the whole window"')) + '</td>' +
             '<td>' + inp('tag', t.id, 'desc', t.desc, 'text', 'mb-w-l') + '</td>' +
@@ -250771,7 +250795,7 @@ function createController(root, n0) {
         b.innerHTML = '<button class="btn ' + (monitor ? 'btn-secondary' : 'btn-primary') + ' mb-btn-s" data-act="monitor">' + (monitor ? '■ Stop live monitor' : '▶ Start live monitor') + '</button>' +
             '<button class="btn btn-secondary mb-btn-s" data-act="pause">' + (paused ? '▶ Resume polling' : '❚❚ Pause polling') + '</button>' +
             (monitor ? '<button class="btn btn-secondary mb-btn-s" data-act="pollnow">Poll now</button>' : '') +
-            (monitor ? '<button class="btn btn-secondary mb-btn-s" data-act="liveunits" title="Live values as recorded (tag units) or converted to the app units (Imperial / Metric)">Live values: ' + (M.displayMode && M.displayMode() === 'app' ? 'app units' : 'tag units') + '</button>' +
+            (monitor ? '<button class="btn btn-secondary mb-btn-s" data-act="liveunits" title="Live values as recorded (tag units) or converted to the app units (Field units / Metric)">Live values: ' + (M.displayMode && M.displayMode() === 'app' ? 'app units' : 'tag units') + '</button>' +
                 (s && s.totals && s.totals().length ? '<button class="btn btn-secondary mb-btn-s" data-act="totreset" title="Cumulative volumes of the rate tags back to zero">Reset totals</button>' : '') : '') +
             devs.map(function (d) { return '<span class="mb-pill"><span class="mb-dot ' + esc(d.status) + '"></span>' + esc(d.name) + ' · ' + esc(d.status) + (d.lastOk ? ' · ' + fmtTime(d.lastOk) : '') + '</span>'; }).join('') +
             (paused ? '<span class="mb-pill"><span class="mb-dot paused"></span>Polling paused</span>' : '');
@@ -250924,7 +250948,7 @@ function unitRow(act) {
     return '<div class="btn-row wos-orf-units" role="group" aria-label="Gas rate unit" style="margin-top:6px"><span style="font-size:12px;color:var(--text2);align-self:center">Gas rate in</span>' +
         [['scfd', 'scf/d'], ['mscfd', 'Mscf/d'], ['mmscfd', 'MMscf/d']].map(function (x) {
             return '<button type="button" class="btn ' + (x[0] === cur ? 'btn-primary' : 'btn-secondary') + ' wos-btn" data-act="' + (act || 'orf-unit') + '" data-u="' + x[0] + '" aria-pressed="' + (x[0] === cur) + '">' + x[1] + '</button>';
-        }).join('') + '<span style="font-size:11px;color:var(--text2);align-self:center">(Imperial; Metric shows the app gas unit)</span></div>';
+        }).join('') + '<span style="font-size:11px;color:var(--text2);align-self:center">(Field units; Metric shows the app gas unit)</span></div>';
 }
 // pickUnit(root, key) → the gas unit chosen; the buttons of both cards follow
 function pickUnit(root, k) {
@@ -250945,7 +250969,7 @@ function cardHtml() {
         '<div class="btn-row"><button class="btn btn-primary wos-btn" data-act="orf-save">Save orifice entry</button><button class="btn btn-secondary wos-btn" data-act="orf-reset">Reset gas total</button></div>' +
         unitRow() +
         '<div class="wos-msg" id="wos_orf_msg"></div><div id="wos_orf_res"></div>' +
-        '<div style="font-size:12px;color:var(--text2);margin-top:8px"><div><b>Notes</b> Surge tank gas rate by the app’s AGA-3 engine — the same path as the low gas skid (flange taps, k 1.3, viscosity 0.011 cP, ideal SG with Sutton + DAK) — from the linked STD (differential, inH2O), STP (static pressure, psig) and STT (temperature) with the bore, pipe ID and SG entered here (SG 0.65 when empty). Base conditions follow the job’s Std setting; the atmosphere is the value entered, else the site setting, else 14.696 psia. A beta outside 0.10–0.75 is outside the AGA-3 range: the rate is shown with ⚠. STP and STT are read from the device of the STD tag (another device only with ⚠, never the simulator). An entry applies from the time it is saved and restarts the cumulative (also on a well switch: the total is kept per device, for the entry in force); earlier rates are not recalculated. Save with every field empty to remove the entry. The rate also fills the Tank gas KPI and, when the gas and oil rates are linked too, the total GOR. Kept per well in project files. Screening estimate — not a custody-transfer measurement.</div></div></div>';
+        '<div style="font-size:12px;color:var(--text2);margin-top:8px"><div><b>Notes</b> Surge tank gas rate by the app’s AGA-3 engine — the same path as the low gas skid (flange taps, k 1.3, viscosity 0.011 cP, ideal SG with Sutton + DAK) — from the linked STD (differential, inH2O), STP (static pressure, psig) and STT (temperature) with the bore, pipe ID and SG entered here (SG 0.65 when empty). Base conditions follow the standard conditions in the Units menu; the atmosphere is the value entered, else the site setting, else 14.696 psia. A beta outside 0.10–0.75 is outside the AGA-3 range: the rate is shown with ⚠. STP and STT are read from the device of the STD tag (another device only with ⚠, never the simulator). An entry applies from the time it is saved and restarts the cumulative (also on a well switch: the total is kept per device, for the entry in force); earlier rates are not recalculated. Save with every field empty to remove the entry. The rate also fills the Tank gas KPI and, when the gas and oil rates are linked too, the total GOR. Kept per well in project files. Screening estimate — not a custody-transfer measurement.</div></div></div>';
 }
 function row(lab, v) { return '<div class="rrow"><span class="rl">' + esc(lab) + '</span><span class="rv">' + esc(v) + '</span></div>'; }
 function resHtml(S) {
@@ -251482,8 +251506,8 @@ function cardHtml() {
         fld('sp_bore', 'Orifice bore (in)', k.bore_in) + fld('sp_pipe', 'Meter pipe ID (in)', k.pipeId_in) + fld('sp_sg', 'Gas SG (air = 1)', k.sg) +
         '<div class="fg-item"><label for="sp_sgb">SG basis</label><select id="sp_sgb">' + optH('ideal', 'Ideal (M ÷ 28.9625)', k.sgBasis) + optH('real', 'Real gravity', k.sgBasis) + '</select></div>' +
         '<div class="fg-item"><label for="sp_pc">Pseudo-criticals</label><select id="sp_pc">' + optH('sutton', 'Sutton + DAK', k.pc) + optH('standing', 'Standing + DAK', k.pc) + '</select></div>' +
-        fld('sp_tb', 'Base temperature (°F)', isNum(k.TbF) ? k.TbF : '', { attr: ' step="any" placeholder="Std setting"' }) +
-        fld('sp_pb', 'Base pressure (psia)', isNum(k.Pb_psia) ? k.Pb_psia : '', { attr: ' step="any" placeholder="Std setting"' }) +
+        fld('sp_tb', 'Base temperature (°F)', isNum(k.TbF) ? k.TbF : '', { attr: ' step="any" placeholder="Units menu"' }) +
+        fld('sp_pb', 'Base pressure (psia)', isNum(k.Pb_psia) ? k.Pb_psia : '', { attr: ' step="any" placeholder="Units menu"' }) +
         fld('sp_patm', 'Atmosphere override (psia)', isNum(k.patm_psia) ? k.patm_psia : '', { attr: ' step="any" placeholder="site setting"' }) +
         fld('sp_note', 'Note (optional)', '', { type: 'text', attr: ' maxlength="120"' }) + '</div>' +
         '<div class="btn-row"><button class="btn btn-primary wos-btn" data-act="sp-save">Save meter entry</button><button class="btn btn-secondary wos-btn" data-act="sp-reset">Reset gas total</button></div>' + unitRow() +
@@ -251491,7 +251515,7 @@ function cardHtml() {
         '<div class="wos-grp">Gauge tank</div><div class="fg">' + fld('sp_fa', 'Compartment A factor (bbl/in)', g.factorA) + fld('sp_fb', 'Compartment B factor (bbl/in)', g.factorB) + fld('sp_h', 'Tank height (in)', g.heightIn) + '</div>' +
         '<div id="wos_sp_fm" style="font-size:11px;color:var(--text3)"></div>' +
         '<div class="btn-row"><button class="btn btn-secondary wos-btn" data-act="sp-gauge">Save gauge tank</button></div>' +
-        '<div style="font-size:12px;color:var(--text2);margin-top:8px"><div><b>Notes</b> Gas rate by the app’s AGA-3 engine (flange taps, k 1.3, viscosity 0.011 cP) from the skid DP, static pressure and temperature with the bore, pipe ID and SG entered here; the base conditions follow the job’s Std setting (60 °F / 14.73 psia when it is the calculator default) and the atmosphere the site setting. It has no plate thermal-expansion term and computes the base Z, so it can differ by a few tenths of a percent from a meter that assumes them. A meter entry applies from now; earlier rates are not recalculated. Gauge tank volume = level × factor (linear, capacity ÷ height); the fill rate is the least-squares slope of the last 5 min, shown only when the level rises by more than its scatter. Cumulative gas: trapezoids between good rates, a gap over 30 s is not bridged; like the other totals it is kept on this device, not in project files. Screening estimates, not a custody-transfer measurement.</div></div></div>';
+        '<div style="font-size:12px;color:var(--text2);margin-top:8px"><div><b>Notes</b> Gas rate by the app’s AGA-3 engine (flange taps, k 1.3, viscosity 0.011 cP) from the skid DP, static pressure and temperature with the bore, pipe ID and SG entered here; the base conditions follow the standard conditions in the Units menu (60 °F / 14.73 psia while that says calc default) and the atmosphere the site setting. It has no plate thermal-expansion term and computes the base Z, so it can differ by a few tenths of a percent from a meter that assumes them. A meter entry applies from now; earlier rates are not recalculated. Gauge tank volume = level × factor (linear, capacity ÷ height); the fill rate is the least-squares slope of the last 5 min, shown only when the level rises by more than its scatter. Cumulative gas: trapezoids between good rates, a gap over 30 s is not bridged; like the other totals it is kept on this device, not in project files. Screening estimates, not a custody-transfer measurement.</div></div></div>';
 }
 function logHtml(sp) {
     var lg = (sp.log || []).slice(-10).reverse();

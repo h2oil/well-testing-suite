@@ -4,6 +4,7 @@
 //   UM3  PDF ▾: five rows in a fixed order, rows of the module before and behind them or in their place; the PDF button names what it gives
 //   UM4  one menu in the whole app: well, Save, Units, PDF, ⋯; Esc, a press outside and a page change close it
 //   UM5  the list of the well: full name in the tooltip and on the phone, two names that differ only at the end can be told apart
+//   UM6  the messages of the cloud part of the web page stand where every message stands, not over the tools of the header
 'use strict';
 
 const F = require('./_ui63-frame');
@@ -14,7 +15,7 @@ const down = (app, el) => el.dispatchEvent(new app.win.PointerEvent('pointerdown
 
 module.exports = [
   {
-    name: 'UM1 Save ▾: the state of the project, the rows of the module, New, Open, Save as; a pressed row closes it; the cloud row opens its menu in the panel',
+    name: 'UM1 Save ▾: the state of the project, the rows of the module, New, Open, Save as; a pressed row closes it; the list of the cloud lies open in the panel, in the narrow panel after a press',
     wp: WP,
     run(app, assert) {
       app.flush(5); const W = app.win, hit = [], tb = app.find('[data-wts-project-toolbar]'), ar = tb.querySelector('[data-role=filebtn]'), p = tb.querySelector('.wts-file-p'); F.go(app, 'aga3');
@@ -22,10 +23,11 @@ module.exports = [
       assert.match(p.firstElementChild.textContent, /^Well 1 · No project file yet\. Kept in this browser/); app.click(ar); assert.ok(p.hidden);
       W.WTS_header.items('aga3', { file: () => [{ label: 'Open plate list…', run: () => hit.push('list') }] }); app.click(ar); assert.deepStrictEqual(words(p), ['# AGA-3 Gas Metering', 'Open plate list…', 'New project', 'Open…', 'Save as…']); app.click(p.querySelector('[data-role=file] .wts-row')); assert.deepStrictEqual(hit, ['list']); assert.ok(p.hidden, 'closed by its row');
       F.go(app, 'choke'); app.click(ar); assert.deepStrictEqual(words(p), ['New project', 'Open…', 'Save as…'], 'the rows of another page are gone'); W.confirm = () => false; app.click(p.querySelector('[data-act=new]')); assert.ok(p.hidden, 'closed before the question');
-      // a registered row whose label is only a symbol shows its title; the menu it opens stands in the panel, which stays open until something is picked
+      // a registered row whose label is only a symbol shows its title; a label that ends with ▾ is a list of its own: the row has the name of the list, the list lies open when the menu opens (two presses, as before 6.3), and the panel stays until something is picked
       W.WTS_project.registerToolbarItems([{ id: 'tst_cloud', label: '☁ ▾', title: 'Cloud projects: save, open', run: (e, b) => { const m = F.mk(app, 'div', '', '<button type="button">Save to cloud</button>'); m.setAttribute('role', 'menu'); m.firstChild.addEventListener('click', () => hit.push('cloud')); b.parentNode.appendChild(m); } }]);
-      app.click(ar); const c = p.querySelector('[data-item=tst_cloud]'); assert.strictEqual(c.textContent, 'Cloud projects: save, open'); app.click(c); assert.ok(!p.hidden, 'stays open'); app.click(p.querySelector('[data-role=items] [role=menu] button')); assert.deepStrictEqual(hit, ['list', 'cloud']); assert.ok(p.hidden);
-      const more = () => app.find('.page-header').classList.contains('ph-more'); app.click(app.$('pgMoreBtn')); app.click(p.querySelector('[data-item=tst_cloud]')); assert.ok(more(), 'the narrow panel stays open too'); app.click(p.querySelector('[data-role=items] [role=menu] button')); assert.ok(!more()); W.WTS_project.unregisterToolbarItem('tst_cloud');
+      const c = p.querySelector('[data-item=tst_cloud]'), lists = () => p.querySelectorAll('[data-role=items] [role=menu]'); assert.strictEqual(c.textContent.replace('▾', ''), 'Cloud projects'); assert.strictEqual(c.title, 'Cloud projects: save, open'); assert.strictEqual(lists().length, 0);
+      app.click(ar); assert.ok(!p.hidden, 'the panel is open'); assert.strictEqual(lists().length, 1, 'and the list in it'); app.click(ar); assert.ok(p.hidden); app.click(ar); assert.strictEqual(lists().length, 1, 'once, also the second time'); app.click(lists()[0].querySelector('button')); assert.deepStrictEqual(hit, ['list', 'cloud']); assert.ok(p.hidden);
+      const more = () => app.find('.page-header').classList.contains('ph-more'); lists()[0].remove(); app.click(app.$('pgMoreBtn')); assert.strictEqual(lists().length, 0, 'the narrow panel holds everything: here the list waits for a press'); app.click(c); assert.ok(more(), 'the narrow panel stays open too'); app.click(p.querySelector('[data-role=items] [role=menu] button')); assert.ok(!more()); W.WTS_project.unregisterToolbarItem('tst_cloud');
     },
   },
   {
@@ -70,6 +72,24 @@ module.exports = [
     run(app, assert) {
       app.flush(5); const W = app.win, long = 'Jebel Hafeet appraisal, sidetrack number '; F.go(app, 'aga3'); W.WTS_wells.create(long + '7'); app.flush(50); const read = () => { app.click(app.find('[data-role=filebtn]')); const s = app.find('.wts-status-l').textContent; app.click(app.find('[data-role=filebtn]')); return [app.$('wts_well_select').title, app.find('.mob-well').textContent, s].join('|'); };
       const a = read(); W.WTS_wells.create(long + '8'); app.flush(50); const b = read(); a.split('|').forEach((t) => assert.ok(t.indexOf(long + '7') >= 0, t)); b.split('|').forEach((t) => assert.ok(t.indexOf(long + '8') >= 0, t)); assert.strictEqual(app.$('wts_well_select').getAttribute('aria-label'), 'Well');
+    },
+  },
+  {
+    name: 'UM6 "Saved to the cloud" is told like any finished action and goes with the next message or page, a failure stands in the reminder line; the box of its own over the header is not shown',
+    wp: WP, opts: false,
+    run(app0, assert, ctx) {
+      const made = []; function MO(cb) { this.cb = cb; made.push(this); } MO.prototype = { observe(t) { this.t = t; }, disconnect() { this.t = null; }, takeRecords() { return []; } };
+      const app = ctx.loadApp({ globals: { MutationObserver: MO } }), D = app.win.document, seen = (t, nodes) => made.filter((m) => m.t === t).forEach((m) => m.cb([{ type: 'childList', target: t, addedNodes: nodes, removedNodes: [] }], m));
+      try {
+        app.flush(5); F.go(app, 'aga3'); const box = D.createElement('div'), msg = () => (D.querySelector('.wts-msg span') || {}).textContent || '', note = () => (D.querySelector('#pgNote .pg-note-t') || {}).textContent || '';
+        box.className = 'acct-toast rp-skip'; box.setAttribute('role', 'status'); D.body.appendChild(box); const say = (t, kind) => { box.textContent = t; box.setAttribute('data-kind', kind || ''); };      // as 66-account.js toast() does it
+        say('Saved to the cloud (version 1).'); seen(D.body, [box]); assert.strictEqual(box.style.display, 'none'); assert.strictEqual(msg(), 'Saved to the cloud (version 1).');
+        say('Saved to the cloud (version 2).'); seen(box, []); assert.strictEqual(msg(), 'Saved to the cloud (version 2).'); assert.strictEqual(D.querySelectorAll('.wts-msg').length, 1);
+        say('You are offline: save this project to a file first.', 'err'); seen(box, []); assert.strictEqual(note(), 'You are offline: save this project to a file first.'); assert.strictEqual(D.querySelector('#pgNote').getAttribute('role'), 'alert');
+        say('Saved to the cloud (version 3).'); seen(box, []); assert.strictEqual(note(), '', 'the failure is over'); assert.strictEqual(msg(), 'Saved to the cloud (version 3).'); F.go(app, 'choke'); assert.strictEqual(msg(), '', 'gone with the page'); assert.ok(box.isConnected !== false, 'the box itself stays, its owner writes into it');
+        // another box with a role of its own is left alone
+        const other = D.createElement('div'); other.setAttribute('role', 'status'); other.textContent = 'x'; D.body.appendChild(other); seen(D.body, [other]); assert.notStrictEqual(other.style.display, 'none');
+      } finally { app.dispose(); }
     },
   },
 ];
