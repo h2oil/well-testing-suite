@@ -124,7 +124,7 @@ module.exports = {
       seprate: { small: 3 },
       units: { small: 1 },
       vdrop: { small: 4 },
-      welldyn: { small: 33, stretched: 20 },
+      welldyn: { small: 34, stretched: 20 },
       wellos: { small: 11 },
       wellperf: { small: 67 },
       wells: { small: 1 },
