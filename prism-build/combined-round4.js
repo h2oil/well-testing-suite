@@ -1156,11 +1156,13 @@
     // imperial always returns the user's original numbers).
     // Machine-precision text (a stored canonical such as 1450.37680789,
     // produced by a metric -> imperial conversion) is shown to 7
-    // significant digits. Human-typed numbers never reach 8 decimals,
-    // so they — and small legitimate values like 0.00015 — are untouched.
+    // significant digits. Human-typed numbers never reach 8 decimals or ten
+    // digits (21755.6521184), so they — and small legitimate values like
+    // 0.00015 — are untouched.
     function _tidyText(s) {
         s = String(s);
-        return /^-?\d+\.\d{8,}$/.test(s) ? String(Number(parseFloat(s).toPrecision(7))) : s;
+        var m = /^-?(\d+)\.(\d+)$/.exec(s);
+        return m && (m[2].length >= 8 || (m[1] + m[2]).replace(/^0+/, '').length >= 10) ? String(Number(parseFloat(s).toPrecision(7))) : s;
     }
 
     // NB: __wts_memo = { cat, sys, orig, shown, canon, k } is also read by the
