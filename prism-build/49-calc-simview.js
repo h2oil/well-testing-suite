@@ -7,14 +7,16 @@
  *   register(def)                 a picture: {id, kind '3d'|'2d', label, ready, needs, mount(element, options)}, and when it wants its own answer
  *                                 isSupported(), hasLocalCopy(); css = its own rules, all under .wsv (they join the shared style sheet).
  *                                 The first of an id wins; a part that is missing refuses it, with a warning that names the part
- *   list(kind)                    [{id, kind, label, ready}], today's picture last
+ *   list(kind)                    [{id, kind, label, ready, standard}], the standard of this release first, then as registered. label = the name for a menu:
+ *                                 a new picture that is not the standard yet has "(preview)" behind its name
  *   def(id)                       the definition or null
- *   pick(kind, wanted, test)      the id to show: wanted, else the default of the kind, else today's picture. test = also pictures that are not ready
+ *   pick(kind, wanted)            the id to show: wanted when it is ready and works here, else the standard of this release, else today's picture.
+ *                                 wanted '' = the user has not chosen
  *   isSupported(id)               3D asks WTS_3d.isSupported(), 2D always works
  *   hasLocalCopy(id)              Promise: can it start without network
  *   mount(id, element, options)   Promise of a handle (METHODS and caps complete), or an Error with a code of CODES
  *   check(handle)                 names of what is missing in a handle ([] = complete)
- *   METHODS, CAPS, CODES, DEFAULTS, version
+ *   METHODS, CAPS, CODES, DEFAULTS (the standard of this release per kind), version
  * For the pictures themselves:
  *   steps(list, options)          builds in steps with a pause between them; Promise; gives up after 15 s of visible time ('timeout')
  *   carrier(root, draw, w, h)     the canvas through which a report gets its picture; draw() gives the PNG address at the moment of the call
@@ -34,7 +36,9 @@ var METHODS = ['frame', 'setPaused', 'resize', 'setInsets', 'setInteraction', 's
   'setQuality', 'setAutoOrbit', 'setOption', 'setReducedMotion', 'refreshUnits', 'legend', 'snapshot', 'dispose'];
 var CAPS = { live: 'yes or no', views: 'list', overlays: 'list', labels: 'list', quality: 'list', orbit: 'yes or no', zoom: 'yes or no', options: 'list', shows: 'list' };
 var CODES = ['no-webgl', 'offline', 'integrity', 'csp', 'timeout', 'build', 'contract', 'context-lost'];
-var DEFAULTS = { '3d': 'cad', '2d': 'pid' }, CLASSIC = { '3d': 'classic3d', '2d': 'classic2d' };
+// The standard of this release: what stands behind 3D and 2D as long as the user has not chosen. In 6.3 today's views; for the new pictures
+// write 'cad' and 'pid' here, the names in the menus follow by themselves.
+var DEFAULTS = { '3d': 'classic3d', '2d': 'classic2d' }, CLASSIC = { '3d': 'classic3d', '2d': 'classic2d' };
 var defs = {}, order = [];
 
 function warn(t) { try { console.warn('[WTS_simView] ' + t); } catch (e) {} }
@@ -63,10 +67,11 @@ function register(d) {
   return true;
 }
 function def(id) { return Object.prototype.hasOwnProperty.call(defs, id) ? defs[id] : null; }
+function standard(d) { return DEFAULTS[d.kind] === d.id; }
 function list(kind) {
-  var a = order.filter(function (id) { return !kind || defs[id].kind === kind; });
-  a = a.filter(function (id) { return !defs[id].classic; }).concat(a.filter(function (id) { return defs[id].classic; }));
-  return a.map(function (id) { var d = defs[id]; return { id: id, kind: d.kind, label: d.label, ready: d.ready }; });
+  var a = order.filter(function (id) { return !kind || defs[id].kind === kind; }), rank = function (id) { var d = defs[id]; return standard(d) ? 0 : d.classic ? 2 : 1; }, out = [];
+  [0, 1, 2].forEach(function (r) { out = out.concat(a.filter(function (id) { return rank(id) === r; })); });
+  return out.map(function (id) { var d = defs[id], st = standard(d); return { id: id, kind: d.kind, label: d.classic ? (st ? d.today : d.label) : d.label + (st ? '' : ' (preview)'), ready: d.ready, standard: st }; });
 }
 function isSupported(id) {
   var d = def(id); if (!d) return false;
@@ -83,8 +88,8 @@ function hasLocalCopy(id) {
 }
 // a stand-in or an old copy of the 3D module without this question: say yes, so that the host tries, as it does today
 function libraryStored() { var W = G.WTS_3d; return W && typeof W.hasLocalCopy === 'function' ? W.hasLocalCopy() : true; }
-function pick(kind, wanted, test) {
-  function usable(id) { var d = def(id); return !!d && d.kind === kind && (d.ready || !!test) && isSupported(id); }
+function pick(kind, wanted) {
+  function usable(id) { var d = def(id); return !!d && d.kind === kind && d.ready && isSupported(id); }
   return usable(wanted) ? wanted : usable(DEFAULTS[kind]) ? DEFAULTS[kind] : CLASSIC[kind] || null;
 }
 
@@ -114,7 +119,7 @@ function complete(o) {
   if (typeof p.getLive !== 'function') p.getLive = function () { return null; };
   p.quality = p.quality || 'auto'; p.labels = p.labels || 'all'; p.overlay = p.overlay || 'phase';
   p.orbit = p.orbit === true; p.reducedMotion = p.reducedMotion === true; p.options = p.options || {};
-  var i = p.insets || {}; p.insets = { top: +i.top || 0, bottom: +i.bottom || 0, left: +i.left || 0, right: +i.right || 0, card: i.card || null };
+  var i = p.insets || {}; p.insets = { top: +i.top || 0, bottom: +i.bottom || 0, left: +i.left || 0, right: +i.right || 0, card: i.card || null }; if (+i.band > 0) p.insets.band = +i.band;      // band: px above the picture that are free but for messages; the P&ID puts its signs there
   return p;
 }
 function mount(id, el, options) {
@@ -240,18 +245,18 @@ function wrap3d(h, el) {
   Object.defineProperty(w, 'stats', { enumerable: true, get: function () { return h.stats || {}; } });
   return w;
 }
-register({ id: 'classic3d', kind: '3d', label: 'Classic 3D', ready: true, needs: ['webgl2'], classic: true,
+register({ id: 'classic3d', kind: '3d', label: 'Classic 3D view', today: 'Today\'s 3D view', ready: true, needs: ['webgl2'], classic: true,
   mount: function (el, o) {
     var W = G.WTS_3d;
     if (!W || typeof W.mount !== 'function') throw fail('no-webgl', '3D view unavailable');
     return Promise.resolve(W.mount(el, o)).then(function (h) { return h ? wrap3d(h, el) : h; });
   } });
 // classic2d: the page and Mini WellOS go on drawing it themselves; it stands here so that it can be chosen
-register({ id: 'classic2d', kind: '2d', label: 'Classic 2D', ready: true, needs: [], classic: true, byHost: true,
+register({ id: 'classic2d', kind: '2d', label: 'Classic drawing', today: 'Today\'s drawing', ready: true, needs: [], classic: true, byHost: true,
   mount: function () { return Promise.reject(fail('contract', 'drawn by the page itself')); } });
 
 // ═══ 6 The door itself ══════════════════════════════════════════════════
-var api = { version: '1.0.0', METHODS: METHODS.slice(), CAPS: Object.keys(CAPS), CODES: CODES.slice(), DEFAULTS: { '3d': 'cad', '2d': 'pid' }, register: register, list: list, def: def, pick: pick,
+var api = { version: '1.0.0', METHODS: METHODS.slice(), CAPS: Object.keys(CAPS), CODES: CODES.slice(), DEFAULTS: { '3d': DEFAULTS['3d'], '2d': DEFAULTS['2d'] }, register: register, list: list, def: def, pick: pick,
   isSupported: isSupported, hasLocalCopy: hasLocalCopy, mount: mount, check: check, steps: steps, carrier: carrier };
 var waiting = V._q || []; delete V._q;
 Object.keys(api).forEach(function (k) { V[k] = api[k]; });                // the same object: the files before this one hold it

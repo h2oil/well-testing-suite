@@ -2,7 +2,7 @@
 'use strict';
 const METHODS = 'frame setPaused resize setInsets setInteraction select focus view fit zoomBy setOverlay setLabels setQuality setAutoOrbit setOption setReducedMotion refreshUnits legend snapshot dispose'.split(' ');
 const plain = (x) => (x && typeof x === 'object' ? 'obj' : String(x));
-// stand(app, id, kind, {caps, mount(el, o, handle) → handle | throw, legend, focus}) → {opts[], handles[], calls() of the last handle}
+// stand(app, id, kind, {caps, ready (yes unless false), mount(el, o, handle) → handle | throw, legend, focus}) → {opts[], handles[], calls() of the last handle}
 function stand(app, id, kind, more) {
   more = more || {}; const S = { opts: [], handles: [], els: [] };
   const caps = Object.assign({ live: true, views: [['overview', 'Overview', '0'], ['tanks', 'Tank side', '3']], overlays: ['phase', 'pressure'], labels: ['all', 'off'], quality: ['auto', 'low'], orbit: false, zoom: true, options: [['section', 'Section']], shows: [] }, more.caps || {});
@@ -14,7 +14,7 @@ function stand(app, id, kind, more) {
     h.dispose = () => { h.log.push('dispose()'); h.disposed = true; if (h.root && h.root.parentNode) h.root.parentNode.removeChild(h.root); };
     const r = app.document.createElement('div'); r.className = 'wsv stand-' + id; el.appendChild(r); h.root = r; S.handles.push(h); return h;
   }
-  app.win.WTS_simView.register({ id, kind, label: more.label || id, ready: !!more.ready, needs: [], mount(el, o) { S.opts.push(o); S.els.push(el.id); return more.mount ? more.mount(el, o, handle) : app.win.Promise.resolve(handle(el)); } });
+  app.win.WTS_simView.register({ id, kind, label: more.label || id, ready: more.ready !== false, needs: [], mount(el, o) { S.opts.push(o); S.els.push(el.id); return more.mount ? more.mount(el, o, handle) : app.win.Promise.resolve(handle(el)); } });
   S.last = () => S.handles[S.handles.length - 1]; S.log = () => (S.last() ? S.last().log.splice(0).join(' ') : ''); S.frame = () => { const f = S.last().frames; return f[f.length - 1]; };
   return S;
 }

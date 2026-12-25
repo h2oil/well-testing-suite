@@ -23,7 +23,7 @@ module.exports = [
     name: 'PIL1 loading alone: no page, timer, storage, page listener, address or product name; it waits in the queue of the door; letter widths by hand', wp: WP, opts: false,
     run(app, assert) {
       assert.ok(!/localStorage|sessionStorage|setInterval|setTimeout|requestAnimationFrame|window\.addEventListener|document\.addEventListener|https?:\/\/(?!www\.w3\.org)|innerHTML|textContent|data-act|normalize\(|fakeSnapshot|sampleState/.test(BODY)); assert.ok(/WTS_calcRegistry/.test(BODY));
-      const c = vm.createContext({ console: { log() {}, warn() {}, error() {} } }); vm.runInContext(BODY, c); const q = c.WTS_simView._q; assert.strictEqual(q.length, 1); assert.strictEqual([q[0].id, q[0].kind, q[0].ready].join(), 'pid,2d,false');
+      const c = vm.createContext({ console: { log() {}, warn() {}, error() {} } }); vm.runInContext(BODY, c); const q = c.WTS_simView._q; assert.strictEqual(q.length, 1); assert.strictEqual([q[0].id, q[0].kind, q[0].ready].join(), 'pid,2d,true');
       const tw = q[0].parts.tw; assert.ok(Math.abs(tw('PSHH', 11) - 30.558) < 1e-9, 'P 667 S 667 H 722 H 722'); assert.ok(Math.abs(tw('20 °F', 10, true) - (556 + 556 + 278 + 400 + 611) / 100) < 1e-9, 'bold'); assert.ok(tw('PSHH', 11) < 34.2, 'fits the circle');
       assert.ok(Object.keys(q[0].parts.TYPE).every((k) => q[0].parts.TYPE[k][0] >= 11), 'no letter under 11 units');
     }
