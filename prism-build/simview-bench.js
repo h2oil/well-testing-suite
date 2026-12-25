@@ -172,6 +172,7 @@ async function main(argv) {
   let o; try { o = options(argv); } catch (e) { console.error('simview-bench: ' + e.message + '\n' + USE); return 2; }
   if (o.help || !o.pics.length) { console.log(USE); return o.help ? 0 : 2; }
   const pw = P.loadPlaywright(); if (!pw) { console.log('[skip] Playwright is not installed'); return 0; }
+  for (const f of fs.readdirSync(__dirname).filter((x) => /^4\d-calc-(simrig|simview[\w-]*)\.js$/.test(x))) { try { new (require('vm').Script)(fs.readFileSync(path.join(__dirname, f), 'utf8'), { filename: f }); } catch (e) { console.error('does not load: ' + String(e.stack).split('\n').slice(0, 5).join('\n')); return 2; } }
   const out = path.resolve(o.out || fs.mkdtempSync(path.join(os.tmpdir(), 'simview-'))); fs.mkdirSync(out, { recursive: true });
   const t0 = Date.now(), html = require('./tests/_harness.js').buildFromSources({ silent: true }).html, say = (t) => console.log(t);
   const srv = await P.startServer({ pageHtml: html }), br = await P.launch(pw), res = { options: o, runs: [] }; let bad = 0, over = 0;
