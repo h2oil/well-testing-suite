@@ -271,4 +271,15 @@ module.exports = [
     } finally { W.WTS_pipeErosion_compute = real; W.WTS_baseConditions.patm.set(null); }
     assert.deepStrictEqual(plain(run({})), base, 'the setting cleared: as before');
   } },
+  { name: 'CU10 the open sheet follows a change of the site pressure: orifice gas and a captured sheet; its own pressure goes before the site; no rows, no error', wp: WP, run(app, assert) {
+    const W = app.win, site = (v) => { W.WTS_baseConditions.patm.set(v); app.flush(10); }, gas = () => W.WTS_state.testlog.periods[0].rates.gas_mscfd, snap = () => (JSON.parse(W.localStorage.getItem('wts_report_snapshots') || '{}')).testlog;
+    const box = () => app.findAll('#tl_res .rrow').filter((r) => r.querySelector('.rl').textContent === 'Gas rate')[0].querySelector('.rv').textContent;
+    app.hook.nav('testlog'); app.flush(50); site(12.2); site(null);      // an empty sheet
+    const rows = [0, 1].map((t) => ({ t, gas: { mode: 'orifice', D_in: 4.026, d_in: 2, hw_inH2O: 50, ps_psig: 10, tf_F: 80, sg: 0.65 } })); W.WTS_testlog_store.save(app.toWin(rows)); app.hook.nav('home'); app.hook.nav('testlog'); app.flush(50);
+    const q0 = gas(), b0 = box(); near(assert, q0, 845.9064, 1e-3, 'at 14.696 psia');
+    site(12.2); near(assert, gas(), 799.7198, 1e-3, 'at 12.2 psia, no press on the page'); assert.strictEqual(box(), '799.7 Mscf/d'); assert.strictEqual(app.find('#tl_grid tr[data-r="1"] .tl-c[data-c="gas"]').textContent, '799.7', 'the grid'); assert.strictEqual(snap(), undefined, 'a sheet that was not captured is not captured now');
+    W.WTS_snapshotNow(); assert.ok(/799\.7/.test(JSON.stringify(snap().results))); site(null); assert.strictEqual(gas(), q0); assert.strictEqual(box(), b0); assert.ok(/845\.9/.test(JSON.stringify(snap().results)) && !/799\.7/.test(JSON.stringify(snap().results)), 'the captured sheet says what the page says');
+    app.input('tl_patm', '13'); W.calcTestLog(); const q13 = gas(); assert.ok(q13 < q0); site(12.2); assert.strictEqual(gas(), q13, 'typed on the sheet'); site(null);
+    app.hook.nav('home'); app.flush(10); site(12.2); app.hook.nav('testlog'); app.flush(50); assert.strictEqual(gas(), q13); site(null); assert.strictEqual(app.errors.length, 0, app.errors.map((x) => x.message).join('; '));
+  } },
 ];

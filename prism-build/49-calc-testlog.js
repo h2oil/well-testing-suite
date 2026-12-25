@@ -1038,6 +1038,13 @@
     }
     if (typeof document !== 'undefined' && document.addEventListener) {
         document.addEventListener('wts:unit-system-changed', function () { if ($('tl_root') && Array.isArray(ST.rows)) { G.calcTestLog(); _renderGrid(); } });
+        // 6.2: a change of the site atmospheric pressure (Settings) works the open sheet out again: orifice gas and sand check follow it when the
+        // sheet has no pressure of its own. A sheet the Quick Report has captured is captured again, so that both say the same.
+        document.addEventListener('wts:site-patm-changed', function () {
+            if (!$('tl_root') || !Array.isArray(ST.rows)) return;
+            G.calcTestLog();
+            try { if (typeof G.WTS_snapshotNow === 'function' && (JSON.parse(G.localStorage.getItem('wts_report_snapshots') || '{}') || {}).testlog) G.WTS_snapshotNow(); } catch (e) { /* the page is right; the capture follows with the next click */ }
+        });
         document.addEventListener('wts:number-format-changed', function () { if ($('tl_root') && Array.isArray(ST.rows)) _renderGrid(); });
         // another well or project: the rows are read again from storage on the next calc / store read
         ['wts:project-loaded', 'wts:project-new', 'wts:well-changed'].forEach(function (t) { document.addEventListener(t, function () { ST.rows = $('tl_root') ? _rowsLoad() : null; _pvClose(); ST.histAsk = null; ST.last = null; ST.setup = null; if (G.WTS_state) G.WTS_state.testlog = null; }); });
