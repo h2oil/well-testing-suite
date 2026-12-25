@@ -69,7 +69,7 @@ problems: ['I look for an explanation, not for a page~Press Search in this panel
 { id: 'settings', title: 'Settings', names: { marks: 'What stands there' }, keywords: ['storage', 'offline', 'install', 'methods register', 'analytics'],
 quick: ['Press the gear in the header.', 'On a device you use every day press **Keep data on this device**, so that the browser does not clear it when space runs low.', 'What you change for a job, the units, stands in the units panel of the header.'],
 outputs: ['Units and numbers~What is in force now. The button beside it opens the units panel of the header.', 'Storage~Where your work is kept and how much room it takes.', 'Methods register~Every method and assumption of the app. Verified: checked against a published example. Provisional: not yet; read such results as a screening.', 'Offline~Whether the app can be opened without a network. On a computer it can also be installed as an app of its own.'],
-limits: ['Settings belong to the device. They are not in a project file.'], related: ['privacy', 'start#units'] }
+limits: ['Settings belong to the device and are not in a project file. Standard conditions and site pressure belong to the project.'], related: ['privacy', 'start#units'] }
 ] };
 } });
 })();

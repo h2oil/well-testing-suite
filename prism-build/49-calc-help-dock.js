@@ -273,7 +273,7 @@
     var a = b.getAttribute('data-dock'), v = b.getAttribute('data-v'), r;
     if (a === 'close') close(); else if (a === 'search') find(el('s').hidden); else if (a === 'sec') jump(v); else if (a === 'up') go(v);
     else if (a === 'full') { fullH = !fullH; place(null); }
-    else if (a === 'page') { r = { s: cur.route, id: cur.id }; close(true); H.openPage(r.s, { section: r.id }); }
+    else if (a === 'page') { r = { s: cur.route, id: cur.key.indexOf(':') < 0 ? '' : cur.id }; close(true); H.openPage(r.s, { section: r.id }); }
     else if (a === 'print') { if (H.print) H.print('card:' + cur.key, { images: false }); }
     else if (a === 'hit') { r = res[+v]; find(false); if (r.kind === 'guide') { var s = String(r.sec || '').replace(/^([^-]+)-?/, '$1-').split('-'), g = C().guides[r.route], pt = arr(g.topics || g.parts).filter(function (x) { return x && (r.sec === x.id || String(r.sec).indexOf(x.id + '-') === 0); })[0]; go(r.route + (pt ? ':' + pt.id : ''), pt ? String(r.sec).slice(pt.id.length + 1) : s[0]); } else go({ scenario: 'fs' }[r.kind] ? 'fs:' + r.id : r.kind + ':' + r.id); }
     else if (b.hasAttribute('data-help-go')) { var h = b.getAttribute('data-help-go'), z = b.getAttribute('data-help-sec'); go(h + (z ? ':' + z : ''), z); }
