@@ -630,13 +630,16 @@
 .rrow{padding:3.5px 0;max-width:560px}.rrow .rv{font-size:13px}
 .rbox>div:not([class]),.wts-v{max-width:900px;font-size:13px;line-height:1.45}   /* verdicts and notes: the letters of the rows around them */
 .page-body table input[type=number]{-moz-appearance:textfield;appearance:textfield}.page-body table input[type=number]::-webkit-inner-spin-button,.page-body table input[type=number]::-webkit-outer-spin-button{-webkit-appearance:none;margin:0}   /* no small arrows in a table: they took 15 px from the number; the keys ↑ ↓ still step */
+#wp_root .wp-ed input[type=number]{min-width:76px}#wp_root .wp-ed input[type=text]{min-width:84px}   /* Nodal Analysis: 159.4104 and 2026-11-01 were cut; its tables slide in their own box. The id is needed against its own rule, until the page has its new form */
+@media (pointer:coarse){#wp_root .wp-ed input[type=number]{min-width:92px}#wp_root .wp-ed input[type=text]{min-width:112px}.page-body .prism-w7 .dtable input[type=number]{min-width:92px}}
 .dtable th{padding:4px 8px;font-size:11px;line-height:1.25;letter-spacing:0}.dtable td{padding:4px 8px}
 .fg-item{min-width:0}.fg-item>:is(input,select,textarea),.fg-grid>:is(input,select){min-width:0;max-width:100%;box-sizing:border-box}
 @media (max-width:340px){.main[data-w=s] .page-body{padding-left:6px;padding-right:6px}.page-body .card{padding-left:10px;padding-right:10px}}
 .cols-2,.cols-3{gap:0 12px}:is(.cols-2,.cols-3)>.rbox,:is(.cols-2,.cols-3)>*>.rbox:first-child,:is(.cols-2,.cols-3)>*>*>.rbox:first-child{margin-top:0}:is(.cols-2,.cols-3)>.rbox,:is(.cols-2,.cols-3)>*>.rbox:last-child,:is(.cols-2,.cols-3)>*>*>.rbox:last-child{margin-bottom:10px}   /* boxes side by side start at one height; under each other they stand 10 px apart */
 .cols-2>*,.cols-3>*{min-width:0}
 .btn{padding:7px 14px;font-size:12.5px}.btn-row{margin-top:10px}
-.tabs{max-width:100%;overflow-x:auto}.card,.rbox{min-width:0}#wts_res>.rbox{overflow-x:auto}   /* its table of the pipes is wider than half a laptop page: it slides in its own box */
+.tabs{max-width:100%;overflow-x:auto}:is([id=fl_htabs],[id=fl_ntabs]){flex:1 1 0;width:0}   /* views of the flare drawings: they take the room beside their heading and never widen the page (320 px) */
+.card,.rbox{min-width:0}#wts_res>.rbox{overflow-x:auto}   /* its table of the pipes is wider than half a laptop page: it slides in its own box */
 .chart-wrap>canvas:is([width="560"],[width="600"],[width="640"],[width="720"]){max-width:900px;margin:0 auto}   /* drawn at a fixed width and stretched to the box: on the full width it was taller than the screen */
 @media (pointer:coarse){.page-body .dtable :is(th,td){padding-left:3px;padding-right:3px}.page-body .dtable :is(input,select){padding-left:4px;padding-right:4px}.btn,.tabs>.tab-btn{min-height:36px}.page-header .pg-more,.main:is([data-w=m],[data-w=s]) .page-header .pg-more{height:36px;min-width:40px}.fg-item input:where(:not([type=checkbox]):not([type=radio]):not([type=range]):not([type=file])),.fg-item select,.page-body .dtable :is(input,select){height:36px;font-size:16px}}
 @media (max-width:768px){.fg,.fg-grid,.cols-2,.cols-3{grid-template-columns:minmax(0,1fr)}}
@@ -64651,7 +64654,7 @@ _registerPanel(6, {
     }, true);
     D.addEventListener('click', function (e) {         // fingers have no tooltip: a press on a title or message that is cut shows it in full (3.18)
       var t = e.target; if (!t || !t.closest || !mq('(pointer:coarse)')) return; if (t.closest('.main button,.main a,.main input,.main select,.main textarea,.main label,.main canvas')) return;
-      for (var n = 0; t && n < 3 && t.closest('.main'); n++, t = t.parentElement) if (t.classList.contains('is-short') || (t.scrollWidth > t.clientWidth + 1 && t.clientWidth && /hidden|clip/.test(cs(t).overflowX))) { var tip = t.closest('[title]'); if (tip && tip.title) NOTE({ id: 'wtsFull', text: tip.title }); return; }
+      for (var n = 0; t && n < 3 && t.closest('.main'); n++, t = t.parentElement) if (t.classList.contains('is-short') || (t.scrollWidth > t.clientWidth + 1 && t.clientWidth && /hidden|clip/.test(cs(t).overflowX))) { var tip = t.closest('[title]'); NOTE({ id: 'wtsFull', text: tip && tip.title || t.textContent.trim() }); return; }
     });
     D.addEventListener('focusin', function (e) {
       var t = e.target; if (!t || !t.closest) return; track(e, false);
@@ -64668,12 +64671,23 @@ _registerPanel(6, {
     D.addEventListener('wts:ls-write', function (e) { HEADER.wrote(e.detail && e.detail.key); });
     D.addEventListener('wts:ls-lost', function (e) { HEADER.lost(e.detail && e.detail.key); });
     D.addEventListener('wts:sync-status', function (e) { HEADER.cloud(e.detail); });
-    // a list whose chosen text does not fit shows it as its tooltip (the open list shows it in full)
+    // a text that is cut shows itself in full as its tooltip, when it has none; so does a list whose chosen text does not fit (the open list shows it in full)
     D.addEventListener('pointerover', function (e) {
-      var s = e.target; if (!s || s.tagName !== 'SELECT' || !s.closest('#pgBody') || (s.title && s.title !== s.__cut)) return; var o = s.options[s.selectedIndex], t = o ? o.text.trim() : '', c; if (s.title && s.__cut === t) return;
+      var s = e.target; if (s && s.nodeType === 1 && s.tagName !== 'SELECT' && s.closest('.main') && [].some.call(s.childNodes, function (n) { return n.nodeType === 3 && n.nodeValue.trim(); })) {
+        var cut = s.clientWidth > 3 && s.scrollWidth > s.clientWidth + 1 && /hidden|clip/.test(cs(s).overflowX), full = s.textContent.replace(/\s+/g, ' ').trim();
+        if (s.__cut && s.title === s.__cut) { if (!cut) { s.removeAttribute('title'); s.__cut = null; } else if (s.__cut !== full) s.title = s.__cut = full; } else if (cut && !s.closest('[title]')) s.title = s.__cut = full;
+        return;
+      }
+      if (!s || s.tagName !== 'SELECT' || !s.closest('#pgBody') || (s.title && s.title !== s.__cut)) return; var o = s.options[s.selectedIndex], t = o ? o.text.trim() : '', c; if (s.title && s.__cut === t) return;
       try { c = mk('canvas').getContext('2d'); c.font = G.getComputedStyle(s).font; t = c.measureText(t).width > s.clientWidth - 30 ? t : ''; } catch (x) { t = ''; }
       if (t) s.title = s.__cut = t; else if (s.__cut) { s.removeAttribute('title'); s.__cut = null; }
     });
+    // a menu a page makes as a fold hangs under the right end of its button: where the tools stand at the left edge of the page it is moved back into sight
+    D.addEventListener('toggle', function (e) {
+      var d = e.target; if (!d || d.localName !== 'details' || !d.hasAttribute('open') || !d.closest('#pgBody')) return; var p = [].filter.call(d.children, function (c) { return c.localName !== 'summary' && cs(c).position === 'absolute'; })[0]; if (!p) return;
+      p.style.left = p.style.right = ''; var g = $('pgBody').getBoundingClientRect(), q = p.getBoundingClientRect(), o = (p.offsetParent || d).getBoundingClientRect(), x = q.left < g.left + 4 ? g.left + 8 : q.right > g.right - 4 ? Math.max(g.left + 8, g.right - 8 - q.width) : null;
+      if (x !== null) { p.style.right = 'auto'; p.style.left = Math.round(x - o.left) + 'px'; }
+    }, true);
     D.addEventListener('wts:projectfile', function (e) { HEADER.file(e.detail); });
     if (G.addEventListener) G.addEventListener('resize', function () { SIDE._turn(); LAYOUT(); });
   }

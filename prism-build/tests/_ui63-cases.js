@@ -6,7 +6,8 @@
 // An entry of a route: skip: [steps left out], free: [ids that `second` and `edge` leave alone], wait: ms of page time after a step,
 //   demo: a selector for the example button, own: [[name, function body run in the page], …] extra steps after `calc`;
 //   lists: selector of steps that are no [role=tablist] and no .tabs, tabs: how many tabs the page draws itself besides the open one (ui-check-tabs.js
-//   opens them all; fewer = the run fails), tabWait: ms after a tab.
+//   opens them all; fewer = the run fails), tabWait: ms after a tab,
+//   tabsFrom: the window width from which the tabs are there (Well Dynamics has a list in their place on the phone).
 // One marked block per route (7.4): a lane changes only the blocks of its own routes.
 'use strict';
 const BUILDUP = `var o = ["Time (h),Pressure (psia),Oil rate (STB/d)", "0,4350,1450"], T = [], M = 162.6 * 1450 * 1.28 * 0.9 / 3570;
@@ -37,8 +38,8 @@ module.exports = {
   // ── wellperf (lane C1) ──
   wellperf: { wait: 1500, lists: '#wp_steps', tabs: 20, own: [['well', 'var b = document.querySelector(".wp-exs button"); if (b) b.click();']] },
   // ── pages with tabs of their own ──
-  prv: { tabs: 3 }, fluid: { tabs: 2 }, units: { tabs: 9 }, integrity: { tabs: 5 }, welldyn: { tabs: 6 }, schematic: { tabs: 3 },
-  bottomsup: { tabs: 1, own: [['circulation', 'var b = document.getElementById("circ_on"); if (b && !b.checked) b.click();']] },
+  prv: { tabs: 3 }, fluid: { tabs: 2 }, units: { tabs: 9 }, integrity: { tabs: 5 }, welldyn: { tabs: 6, tabsFrom: 601 }, schematic: { tabs: 3 },
+  bottomsup: { tabs: 1 },
   // ── live data: nothing is entered, no device is asked ──
   modbus: { skip: ['example', 'second', 'edge'] },
   historian: { skip: ['example', 'second', 'edge'] },
