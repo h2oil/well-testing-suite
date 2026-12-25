@@ -1418,11 +1418,14 @@
             var show = true;
             if (it.when) { try { show = it.when() !== false; } catch (e) { show = false; } }
             if (!show) return;
-            var b = document.createElement('button');
+            var b = document.createElement('button'), list = /▾\s*$/.test(it.label);
             b.type = 'button';
             b.setAttribute('data-item', it.id);
             b.className = 'wts-row';
-            b.textContent = /[a-z]/i.test(it.label) || !it.title ? it.label : it.title;   // a row needs words: a symbol alone gives way to its title
+            // a row needs words: a symbol alone gives way to its title. A label that ends with ▾ is a list of its own (the cloud): the row
+            // has the name of the list ("Cloud projects"), what is in it ("save, open, import") stands in the tooltip
+            b.textContent = /[a-z]/i.test(it.label) || !it.title ? it.label : list ? it.title.replace(/:.*$/, '') : it.title;
+            if (list) { b.setAttribute('data-list', ''); var ar = document.createElement('small'); ar.setAttribute('aria-hidden', 'true'); ar.textContent = '▾'; b.appendChild(ar); }
             if (it.title) b.title = it.title;
             if (!n++) { var hr = document.createElement('hr'); hr.className = 'wts-sep'; box.appendChild(hr); }
             b.addEventListener('click', function (ev) {
@@ -1462,7 +1465,9 @@
         _renderToolbarItems(wrap);
 
         var HD = G.WTS_header, UI = G.WTS_ui, fileBtn = wrap.querySelector('[data-role="filebtn"]'), panel = wrap.querySelector('.wts-file-p');
-        if (UI && UI.menu && HD) UI.menu(fileBtn, panel, { pick: '.wts-file-p>.wts-row,[data-role=file] .wts-row,[data-role=items] [role=menu] button', onOpen: HD.fill });
+        // the list of the cloud lies open when the menu opens: two presses to its rows, as before the new header. In the narrow panel it waits for a press
+        function openLists() { Array.prototype.forEach.call(panel.querySelectorAll('[data-role=items]>[data-list]'), function (b) { if (!b.parentNode.querySelector('[role=menu]')) b.click(); }); }
+        if (UI && UI.menu && HD) UI.menu(fileBtn, panel, { pick: '.wts-file-p>.wts-row,[data-role=file] .wts-row,[data-role=items] [role=menu] button', onOpen: function () { HD.fill(); openLists(); } });
         var msgEl  = wrap.querySelector('[data-role="msg"]');
         var msgTimer = null;
 

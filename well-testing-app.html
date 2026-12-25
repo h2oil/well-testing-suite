@@ -954,6 +954,9 @@
 .cols-2,.cols-3{gap:0 12px}:is(.cols-2,.cols-3)>.rbox,:is(.cols-2,.cols-3)>*>.rbox:first-child,:is(.cols-2,.cols-3)>*>*>.rbox:first-child{margin-top:0}:is(.cols-2,.cols-3)>.rbox,:is(.cols-2,.cols-3)>*>.rbox:last-child,:is(.cols-2,.cols-3)>*>*>.rbox:last-child{margin-bottom:10px}   /* boxes side by side start at one height; under each other they stand 10 px apart */
 .cols-2>*,.cols-3>*{min-width:0}
 .btn{padding:7px 14px;font-size:12.5px}.btn-row{margin-top:10px}
+.acct-btns+.fg-item{margin-top:12px}
+.rrow+.fg-item:has(+.acct-btns){margin-top:10px}
+#acct_projects_empty{margin-top:10px;font-size:13px}   /* the account page (web): a label or a line of text does not touch the button above it */
 .tabs{max-width:100%;overflow-x:auto}:is([id=fl_htabs],[id=fl_ntabs]){flex:1 1 0;width:0}   /* views of the flare drawings: they take the room beside their heading and never widen the page (320 px) */
 .card,.rbox{min-width:0}#wts_res>.rbox{overflow-x:auto}   /* its table of the pipes is wider than half a laptop page: it slides in its own box */
 .chart-wrap>canvas:is([width="560"],[width="600"],[width="640"],[width="720"]){max-width:900px;margin:0 auto}   /* drawn at a fixed width and stretched to the box: on the full width it was taller than the screen */
@@ -3127,8 +3130,8 @@ function renderClientInfo(body) {
           <div style="font-size:12px;color:var(--text2);line-height:1.6">Complete the fields above with your client, well, and engineer details. This information is automatically included on all PDF report exports as a professional cover page.</div>
         </div>
         <div style="background:var(--bg2);border:1px solid var(--border);border-radius:8px;padding:14px">
-          <div style="font-weight:700;color:var(--accent);font-size:13px;margin-bottom:6px">2. Select a Calculator</div>
-          <div style="font-size:12px;color:var(--text2);line-height:1.6">Use the sidebar navigation to choose from 30+ engineering modules. Calculators are grouped by category: Well Testing, Production Analysis, Safety &amp; Process, Engineering, and Field Calculations.</div>
+          <div style="font-weight:700;color:var(--accent);font-size:13px;margin-bottom:6px">2. Open a Page</div>
+          <div style="font-size:12px;color:var(--text2);line-height:1.6">Pick a page in the menu on the left; on a phone it is behind &#9776;. The menu has nine groups, from Overview to Fluids &amp; Utilities, and the Dashboard lists every page. The search &#9906; at the top finds pages by name; on a phone it is behind &#8943;.</div>
         </div>
         <div style="background:var(--bg2);border:1px solid var(--border);border-radius:8px;padding:14px">
           <div style="font-weight:700;color:var(--accent);font-size:13px;margin-bottom:6px">3. Enter Parameters &amp; Calculate</div>
@@ -3150,7 +3153,7 @@ function renderClientInfo(body) {
         </details>
         <details style="border-bottom:1px solid var(--border);padding:10px 0">
           <summary style="cursor:pointer;font-weight:600;color:var(--text);padding:2px 0">Is my data saved?</summary>
-          <p style="margin:8px 0 4px 16px;line-height:1.7">Yes. All calculator inputs and client information are automatically saved to your browser's local storage. Your data stays on your device and is never sent to any server. Clearing your browser data will reset all saved inputs.</p>
+          <p style="margin:8px 0 4px 16px;line-height:1.7">Yes. All calculator inputs and client information are automatically saved to your browser's local storage. Your inputs and results leave this device only when you save, export or share them yourself. Clearing your browser data will reset all saved inputs: the <strong>Save</strong> button at the top writes everything into a project file.</p>
         </details>
         <details style="border-bottom:1px solid var(--border);padding:10px 0">
           <summary style="cursor:pointer;font-weight:600;color:var(--text);padding:2px 0">How do I export a report?</summary>
@@ -63884,6 +63887,16 @@ _registerPanel(6, {
     function b(t, f, l) { var x = mk('button', '', t); x.type = 'button'; if (l) x.setAttribute('aria-label', l); x.addEventListener('click', function () { m.remove(); if (f) f(); }); m.appendChild(x); }
     if (o.undo) b('Undo', o.undo); b('×', null, 'Close'); if (line && line.getClientRects().length) line.appendChild(m); else { m.classList.add('wts-layer'); (D.querySelector('.main') || D.body).appendChild(m); }
   }
+  // Web page: the cloud part writes its messages ("Saved to the cloud (version 3).") into a box of its own at the upper right, where the tools of the header stand
+  // now, and never takes it away. So they are told where every message stands: a finished action by DONE, a failure in the reminder line; the box itself is not shown.
+  function cloudSays() {
+    if (!G.MutationObserver || !D.body) return; var box = null;
+    function tell() { var t = String(box.textContent || '').trim(); if (!t) return; if (box.getAttribute('data-kind') === 'err') NOTE({ id: 'cloud', text: t, bad: true, first: true }); else { if (NOTE.has('cloud')) NOTE('cloud'); DONE(t); } }
+    var look = new G.MutationObserver(function (l) { l.forEach(function (m) { [].forEach.call(m.addedNodes || [], function (e) {
+      if (box || e.nodeType !== 1 || !e.classList.contains('acct-toast')) return; box = e; look.disconnect(); e.style.display = 'none'; tell(); new G.MutationObserver(tell).observe(e, { childList: true, characterData: true, subtree: true });
+    }); }); });
+    look.observe(D.body, { childList: true });
+  }
   // render() calls it before the new page draws: message and notes of the old page go, so what the new page writes while it draws stays. Not at 'h2oil:pagechange': that comes after the drawing.
   function CLEAR() { DONE(null); OLD = null; LASTF = null; HEADER.quiet(); if (NOTES.some(function (n) { return !n.keep; })) { NOTES = NOTES.filter(function (n) { return n.keep; }); NOTE({ id: '', gone: true }); } }
   var NOTES = [];
@@ -64176,7 +64189,8 @@ _registerPanel(6, {
       var i = I(); if (!i || !k || !i.isProjectKey(k) || NOT.test(k)) return; full = true; load(); pend[name(k)] = true; H.failed(FULL); if (timer) clearTimeout(timer); timer = setTimeout(function () { timer = 0; H.saveState(); }, 1000);
     };
     H.cloud = function (d) {                           // 'wts:sync-status' of the web page: the version kept in the account, for the first line of the menu
-      load(); var c = d && d.projectId && d.baseRev ? { rev: +d.baseRev || 0, at: d.lastSyncAt || null, dirty: d.state === 'dirty' } : null; if (JSON.stringify(c) === JSON.stringify(FS.cloud || null)) return; FS.cloud = c; store(); H.saveState();
+      load(); var c = d && d.projectId && d.baseRev ? { rev: +d.baseRev || 0, at: d.lastSyncAt || null, dirty: d.state === 'dirty' || (d.state !== 'idle' && !!(FS.cloud && FS.cloud.dirty)) } : null; if (c && d.state === 'signedOut') c.out = true;      // signed out, offline …: nobody compares then, what was known last stays
+      if (JSON.stringify(c) === JSON.stringify(FS.cloud || null)) return; FS.cloud = c; store(); H.saveState();
     };
     H.file = function (d) {                            // 'wts:projectfile': {name} after a save, {name, opened, savedAt} after an open, null after New
       load(); var now = new Date().toISOString(), n = d && d.name ? String(d.name) : '', L = G.WTS_lsLost; pend = {}; all = false; if (timer) { clearTimeout(timer); timer = 0; }
@@ -64191,7 +64205,7 @@ _registerPanel(6, {
       look(); load(); var gone = lost(true).length, c = FS.cloud, n = Object.keys(FS.changed).length + gone - lost().length, form = !FS.name ? 'browser' : n ? 'changed' : 'equal', W = G.WTS_wells, w = '';
       try { var a = W && W.active && W.active(), id = a && (a.id || a); w = a && a.name || (W.list().filter(function (x) { return x.id === id; })[0] || {}).name || ''; } catch (e) { w = ''; }
       if (full && !gone) { full = false; if (failed === FULL) H.failed(null); }      // everything found its place after all
-      var text = (w ? w + ' · ' : '') + (form === 'browser' ? (c ? 'No project file on this device · Cloud version ' + c.rev + (c.at ? ', ' + clock(c.at) : '') + (c.dirty ? ', changed since' : '') : 'No project file yet' + (gone ? '' : '. Kept in this browser' + (FS.last ? ', last change ' + clock(FS.last) : ''))) : form === 'equal' ? 'Equal to ' + FS.name + (FS.opened ? ', opened ' : ', saved ') + clock(FS.at) : 'Changed since ' + FS.name + ' of ' + clock(FS.at)) + (gone ? '. This browser could not keep the last changes: its storage is full' : '');
+      var text = (w ? w + ' · ' : '') + (form === 'browser' ? (c ? 'No project file on this device · Cloud version ' + c.rev + (c.at ? ', ' + clock(c.at) : '') + (c.dirty ? ', changed since' : '') + (c.out ? ', signed out' : '') : 'No project file yet' + (gone ? '' : '. Kept in this browser' + (FS.last ? ', last change ' + clock(FS.last) : ''))) : form === 'equal' ? 'Equal to ' + FS.name + (FS.opened ? ', opened ' : ', saved ') + clock(FS.at) : 'Changed since ' + FS.name + ' of ' + clock(FS.at)) + (gone ? '. This browser could not keep the last changes: its storage is full' : '');
       var b = HAS && D.querySelector('[data-wts-project-toolbar] [data-act="save"]'), dot = b && b.querySelector('.wts-dot');
       if (dot) { dot.className = 'wts-dot' + (form === 'equal' ? ' is-file' : form === 'changed' ? ' is-changed' : ''); b.setAttribute('aria-label', (failed ? 'Not saved. ' : '') + 'Save, ' + (form === 'browser' ? 'no project file yet' : form === 'equal' ? 'equal to the project file' : 'changed since the last project file')); var l = D.querySelector('[data-wts-project-toolbar] .wts-status-l'); if (l) l.textContent = text; }
       return { form: form, name: FS.name, text: text, changed: Object.keys(FS.changed) };
@@ -64204,6 +64218,7 @@ _registerPanel(6, {
     D.addEventListener('pointerdown', function (e) {   // a tap on plain page area sends no click on some phones
       var t = e.target, ue = t && t.closest ? t.closest('.wts-ue') : null; if (!t || !t.closest) return; if (ue && ue.__wtsFor) t = ue.__wtsFor;      // the entry box stands outside the menu its field is in: a press in it is a press at the field
       MENUS.forEach(function (m) { if (m.isOpen() && !m.panel.contains(t) && !m.btn.contains(t)) m.close(); }); STRIPS.forEach(function (s) { if (here(s.el)) s.outside(t); });
+      var am = D.querySelector('.acct-menu'), ab = am && am.parentNode && am.parentNode.querySelector('button[aria-haspopup=menu]'); if (ab && !am.parentNode.contains(t)) ab.click();      // the menu of the account (web page) has no such rule of its own: its button closes it
       if (SIDE.state().pop && !t.closest('#sidebar') && !t.closest('#navOpenBtn') && t.id !== 'sidebarOverlay') SIDE.pop(false);      // on the clear layer the click closes it, or that click would reach the page
     }, true);
     D.addEventListener('keydown', function (e) {
@@ -64250,7 +64265,7 @@ _registerPanel(6, {
     if (G.addEventListener) G.addEventListener('resize', function () { SIDE._turn(); LAYOUT(); });
   }
   function person(e) { return !!(e.isTrusted || (e.detail && e.detail.user)) && !!(e.target && e.target.closest && !e.target.closest('[data-rp-nosnap],#sidebar')); }
-  function start() { HEADER._init(); SIDE._init(); var m = MAIN(); if (m && m.nodeType === 1 && G.ResizeObserver) new G.ResizeObserver(LAYOUT).observe(m); LAYOUT(); }
+  function start() { HEADER._init(); SIDE._init(); cloudSays(); var m = MAIN(); if (m && m.nodeType === 1 && G.ResizeObserver) new G.ResizeObserver(LAYOUT).observe(m); LAYOUT(); }
 
   G.WTS_panes = PANES; G.WTS_sidebar = SIDE; G.WTS_header = HEADER; G.WTS_takeFrom = TAKEFROM;
   G.WTS_ui = { strip: STRIP, committed: committed, settle: settle, refuse: REFUSE, answers: ANSWERS, stale: STALE, staleWhy: staleWhy, menu: MENU, rows: ROWS, closeMenus: closeMenus, more: moreRows, seg: SEG, bar: BAR, text: TEXT, fold: FOLD, room: room, refit: REFIT, layout: LAYOUT, note: NOTE, done: DONE, clear: CLEAR, say: SAY, take: TAKE, slide: slide, num: num,
@@ -66922,11 +66937,14 @@ _registerPanel(6, {
             var show = true;
             if (it.when) { try { show = it.when() !== false; } catch (e) { show = false; } }
             if (!show) return;
-            var b = document.createElement('button');
+            var b = document.createElement('button'), list = /▾\s*$/.test(it.label);
             b.type = 'button';
             b.setAttribute('data-item', it.id);
             b.className = 'wts-row';
-            b.textContent = /[a-z]/i.test(it.label) || !it.title ? it.label : it.title;   // a row needs words: a symbol alone gives way to its title
+            // a row needs words: a symbol alone gives way to its title. A label that ends with ▾ is a list of its own (the cloud): the row
+            // has the name of the list ("Cloud projects"), what is in it ("save, open, import") stands in the tooltip
+            b.textContent = /[a-z]/i.test(it.label) || !it.title ? it.label : list ? it.title.replace(/:.*$/, '') : it.title;
+            if (list) { b.setAttribute('data-list', ''); var ar = document.createElement('small'); ar.setAttribute('aria-hidden', 'true'); ar.textContent = '▾'; b.appendChild(ar); }
             if (it.title) b.title = it.title;
             if (!n++) { var hr = document.createElement('hr'); hr.className = 'wts-sep'; box.appendChild(hr); }
             b.addEventListener('click', function (ev) {
@@ -66966,7 +66984,9 @@ _registerPanel(6, {
         _renderToolbarItems(wrap);
 
         var HD = G.WTS_header, UI = G.WTS_ui, fileBtn = wrap.querySelector('[data-role="filebtn"]'), panel = wrap.querySelector('.wts-file-p');
-        if (UI && UI.menu && HD) UI.menu(fileBtn, panel, { pick: '.wts-file-p>.wts-row,[data-role=file] .wts-row,[data-role=items] [role=menu] button', onOpen: HD.fill });
+        // the list of the cloud lies open when the menu opens: two presses to its rows, as before the new header. In the narrow panel it waits for a press
+        function openLists() { Array.prototype.forEach.call(panel.querySelectorAll('[data-role=items]>[data-list]'), function (b) { if (!b.parentNode.querySelector('[role=menu]')) b.click(); }); }
+        if (UI && UI.menu && HD) UI.menu(fileBtn, panel, { pick: '.wts-file-p>.wts-row,[data-role=file] .wts-row,[data-role=items] [role=menu] button', onOpen: function () { HD.fill(); openLists(); } });
         var msgEl  = wrap.querySelector('[data-role="msg"]');
         var msgTimer = null;
 
@@ -135134,7 +135154,7 @@ tips: ['Select a screenshot to enlarge it.', 'Each guide ends with the version i
 noRefs: 'Help pages only.', related: ['home'],
 shots: v('Help page with the search box, the contents list and the landing view', 'Help as it opens',
 [{ sel: '#help_q', n: 1 }, { sel: '#help_toc', n: 2 }, { sel: '#help_root .help-links [data-help-go="start"]', n: 3 }]) },
-clientinfo: { route: 'clientinfo', reviewed: R, reviewedSrc: 'dace9a7a', units: N, keywords: ['client', 'well name', 'report header', 'cover page', 'logo', 'engineer'],
+clientinfo: { route: 'clientinfo', reviewed: R, reviewedSrc: '7c998f55', units: N, keywords: ['client', 'well name', 'report header', 'cover page', 'logo', 'engineer'],
 notDocumented: [{ pattern: '^ci_(contact|email|ref|country|rig|position|company|eng_email)$', why: 'printed in the header as typed' }, { id: 'ci_notes', why: 'free notes (Notes card)' }],
 purpose: 'Client, well and engineer details for the cover and header of every PDF, PNG and Quick Report.',
 what: ['Each well keeps its own details, and they travel in project files. The optional client logo goes on the report cover.'],
