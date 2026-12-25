@@ -452,12 +452,14 @@ function project(cam, w, h, p, b) { b = b || basis(cam.az, cam.el); var d = sub(
 function unproject(cam, w, h, x, y, b) { b = b || basis(cam.az, cam.el); return add(add(cam.c, b.x, (x - w / 2) / cam.s), b.y, (h / 2 - y) / cam.s); }
 function corners(id) { var q = PLACE[id], o = [], k; for (k = 0; k < 8; k++) o.push([q[k & 1][0], q[(k >> 1) & 1][1], q[(k >> 2) & 1][2]]); return o; }
 // the largest view from this side with all points inside the rectangle r (px of the box w × h)
-function fitTo(points, az, el, w, h, r) {
+function fitTo(points, az, el, w, h, r, most) {
   var b = basis(az, el), x0 = 1e9, x1 = -1e9, y0 = 1e9, y1 = -1e9, zz = 0, n = points.length / 3, i;
   for (i = 0; i < n; i++) { var X0 = points[3 * i], Y0 = points[3 * i + 1], Z0 = points[3 * i + 2], u = X0 * b.x[0] + Z0 * b.x[2], v = X0 * b.y[0] + Y0 * b.y[1] + Z0 * b.y[2]; zz += X0 * b.z[0] + Y0 * b.z[1] + Z0 * b.z[2]; if (u < x0) x0 = u; if (u > x1) x1 = u; if (v < y0) y0 = v; if (v > y1) y1 = v; }
-  var s = Math.max(1, Math.min((r.x1 - r.x0) / Math.max(0.5, x1 - x0), (r.y1 - r.y0) / Math.max(0.5, y1 - y0))), cx = (x0 + x1) / 2 - ((r.x0 + r.x1) / 2 - w / 2) / s, cy = (y0 + y1) / 2 + ((r.y0 + r.y1) / 2 - h / 2) / s;
+  var s = Math.max(1, Math.min((r.x1 - r.x0) / Math.max(0.5, x1 - x0), (r.y1 - r.y0) / Math.max(0.5, y1 - y0), most || 1e9)), cx = (x0 + x1) / 2 - ((r.x0 + r.x1) / 2 - w / 2) / s, cy = (y0 + y1) / 2 + ((r.y0 + r.y1) / 2 - h / 2) / s;
   return { az: az, el: el, s: s, c: add(add(mul(b.x, cx), b.y, cy), b.z, zz / n) };
 }
+// the outermost corners of the shapes in 180 directions: enough for a fit from any side
+function hull(P, skip) { var o = [], seen = {}, k, i, n = P.length / 3; for (k = 0; k < 180; k++) { var y = 1 - (k + 0.5) / 90, r = Math.sqrt(1 - y * y), a = k * 2.399963, dx = r * Math.cos(a), dz = r * Math.sin(a), b = -1e9, j = 0; for (i = 0; i < n; i++) { if (skip && skip[i]) continue; var d = P[3 * i] * dx + P[3 * i + 1] * y + P[3 * i + 2] * dz; if (d > b) { b = d; j = i; } } if (!seen[j]) { seen[j] = 1; o.push(P[3 * j], P[3 * j + 1], P[3 * j + 2]); } } return o; }
 // The six views of the menu, the three plain sides and the angle of the approved picture. of: the items to fill the box with, null = the whole spread
 var VIEWS = { overview: { of: null }, wellhead: { of: ['wellhead', 'esd', 'choke'], az: -40, el: 26 }, separator: { of: ['heater', 'separator'], az: -34, el: 22 }, tanks: { of: ['surge', 'gauge', 'pump'], az: -30, el: 27 }, flare: { of: ['flare'], az: -40, el: 16 }, process: { of: ['separator', 'surge', 'gauge', 'pump'], az: -32, el: 27 },
   iso: { of: null, az: -40, el: 26 }, plan: { of: null, az: 0, el: 90 }, front: { of: null, az: 0, el: 0 }, left: { of: null, az: -90, el: 0 }, right: { of: null, az: 90, el: 0 }, back: { of: null, az: 180, el: 0 }, start: { of: ['separator', 'surge', 'gauge'], az: -32, el: 27 } };
@@ -496,14 +498,15 @@ function cover(P, I, cam, w, h) {
 function covered(C, x0, y0, x1, y1) { var W = C.W + 1, a = clamp(Math.floor(x0 / CELL), 0, C.W), b = clamp(Math.floor(y0 / CELL), 0, C.H), c = clamp(Math.ceil(x1 / CELL), 0, C.W), d = clamp(Math.ceil(y1 / CELL), 0, C.H); return c <= a || d <= b ? 0 : C.S[d * W + c] - C.S[b * W + c] - C.S[d * W + a] + C.S[b * W + a]; }
 // hit(mesh, bounds, cam, …) → the part nearest to the viewer under a point of the box
 function bounds(m) { return m.parts.map(function (q) { var a = [1e9, 1e9, 1e9], b = [-1e9, -1e9, -1e9], i, k; for (i = q.i0; i < q.i1; i++) for (k = 0; k < 3; k++) { var v = m.P[m.I[i] * 3 + k]; if (v < a[k]) a[k] = v; if (v > b[k]) b[k] = v; } return q.i1 > q.i0 ? { c: mul(add(a, b), 0.5), r: len(sub(b, a)) / 2 } : null; }); }
-function hit(m, B, cam, w, h, x, y) {
+function hit(m, B, cam, w, h, x, y) { var q = under(m, B, cam, w, h, x, y); return q ? q.part : null; }
+function under(m, B, cam, w, h, x, y) {
   var b = basis(cam.az, cam.el), q = unproject(cam, w, h, x, y, b), qu = dot(q, b.x), qv = dot(q, b.y), best = -1e9, part = null, k, i, P = m.P;
   function U(j) { return P[j * 3] * b.x[0] + P[j * 3 + 2] * b.x[2]; } function V(j) { return P[j * 3] * b.y[0] + P[j * 3 + 1] * b.y[1] + P[j * 3 + 2] * b.y[2]; } function D(j) { return P[j * 3] * b.z[0] + P[j * 3 + 1] * b.z[1] + P[j * 3 + 2] * b.z[2]; }
   for (k = 0; k < B.length; k++) {
     var o = B[k]; if (!o) continue; var du = dot(o.c, b.x) - qu, dv = dot(o.c, b.y) - qv; if (du * du + dv * dv > o.r * o.r || dot(o.c, b.z) + o.r < best) continue;
     for (i = m.parts[k].i0; i < m.parts[k].i1; i += 3) { var j0 = m.I[i], j1 = m.I[i + 1], j2 = m.I[i + 2], ax = U(j0), ay = V(j0), bx = U(j1) - ax, by = V(j1) - ay, cx = U(j2) - ax, cy = V(j2) - ay, ar = bx * cy - cx * by; if (ar < 1e-12) continue; var e = ((qu - ax) * cy - (qv - ay) * cx) / ar, f = (bx * (qv - ay) - by * (qu - ax)) / ar; if (e < 0 || f < 0 || e + f > 1) continue; var z = D(j0) * (1 - e - f) + D(j1) * e + D(j2) * f; if (z > best) { best = z; part = m.parts[k]; } }
   }
-  return part;
+  return part ? { part: part, d: best } : null;
 }
 
 // ═══ 7 Colours ══════════════════════════════════════════════════════════
@@ -575,7 +578,7 @@ function flags(view, T, o) {
   order = order.filter(function (id) { return view.items[id].draw !== 'absent'; }).map(function (id, i) { return [id, rank(id) + i]; }).sort(function (a, b) { return a[1] - b[1]; }).map(function (a) { return a[0]; });
   if (T.items === 1 && !o.select && view.items[order[0]].status !== 'alarm') order = ['separator'].concat(order.filter(function (i) { return i !== 'separator'; }));
   order.slice(0, T.items).forEach(function (id) {
-    var i = view.items[id], f = { id: id, item: id, at: PLACE[id][2], tag: i.tag, name: T.name ? names[id].name : '', status: i.status, cells: [], words: '', sel: id === o.select, big: true, alarms: i.alarms };
+    var i = view.items[id], f = { id: id, item: id, at: PLACE[id][2], tag: i.tag, name: T.name ? names[id].name : '', status: i.status, cells: [], words: '', sel: id === o.select, big: true, hyd: i.hyd && i.status !== 'hyd' };
     if (o.labels === 'off' && i.status !== 'alarm' && i.status !== 'warn') return;
     if (i.draw === 'out') { f.off = true; f.cells.push({ pre: '', v: 'Taken out', u: '', small: true }); if (i.to) f.cells.push({ pre: 'to', v: i.to, u: '', small: true }); }
     else if (view.src === 'live' && !i.linked) { f.off = true; f.cells.push({ pre: '', v: 'not linked', u: '', small: true }); }
@@ -597,11 +600,12 @@ function flags(view, T, o) {
   });
   // a pipe over or near its speed limit, or cold enough for hydrates, says so at the pipe
   if (T.items > 1) ARROWS.forEach(function (q) { var id = q[0].split(' ')[0], l = view.lines[id]; if (!l || !l.run || (l.status !== 'alarm' && l.status !== 'warn') || out.some(function (f) { return f.run === l.run; })) return; out.push({ id: 'seg:' + id, run: l.run, item: R.TABLE.lines[id].item, at: q[1], tag: 'Line speed', name: '', status: l.status, cells: l.pct === null ? [] : [{ pre: '', v: o.fmt(l.pct, 'percent'), u: 'of the limit' }], words: '', sel: false, big: false }); });
+  if (T.items > 1) ARROWS.forEach(function (q) { var id = q[0].split(' ')[0], l = view.lines[id]; if (!l || !l.hyd || out.some(function (f) { return f.cold === (l.run || id); })) return; out.push({ id: 'hyd:' + id, cold: l.run || id, item: R.TABLE.lines[id].item, at: q[1], tag: '', name: '', status: 'hyd', cells: [], words: '', sel: false, big: false }); });
   return out;
 }
 // Sizes from the letters. measure(text, size, weight) → px. Writes f.w, f.h and f.draw (the shapes, from the flag's own corner).
 function shape(f, T, measure, keep) {
-  var C = rigView().COLOURS.states, st = f.status !== 'ok' ? C[f.status] : null, D = [], x = 0, sign = st && f.status !== 'event' ? st.sign + ' ' : '', pad = f.big && T.rows === 2 ? 8 : 6, two = f.big && T.rows === 2, line = f.sel ? rigView().COLOURS.selected.light : st && (f.status === 'alarm' || f.status === 'warn') ? st.light.line : f.off ? '#8b959d' : two ? FRAME : '#6d767d', tone = f.off ? '#5a646c' : INK, k = keep || {}, i;
+  var C = rigView().COLOURS.states, st = f.status !== 'ok' ? C[f.status] : null, D = [], x = 0, sign = st && f.status !== 'event' ? st.sign + (f.tag ? ' ' : '') : '', dot1 = f.status === 'event' ? C.event : f.hyd ? C.hyd : null, pad = f.big && T.rows === 2 ? 8 : 6, two = f.big && T.rows === 2, line = f.sel ? rigView().COLOURS.selected.light : st && (f.status === 'alarm' || f.status === 'warn') ? st.light.line : f.off ? '#8b959d' : two ? FRAME : '#6d767d', tone = f.off ? '#5a646c' : INK, k = keep || {}, i;
   k.w = k.w || [];
   function put(px, cy, t, size, weight, col) { D.push(['t', px, cy + size * 0.36, t, size, weight, col || tone, 'start']); return measure(t, size, weight); }
   function cells(y, h, val, unit, x0, wide) {
@@ -613,18 +617,18 @@ function shape(f, T, measure, keep) {
     });
     return Math.max(sum, wide || 0);
   }
-  var head = sign + f.tag;
+  var head = sign + f.tag, tail = dot1 ? measure(' ' + dot1.sign, two ? T.tag : 11, 600) + 2 : 0;
   if (two) {
-    var h1 = Math.round(T.tag * 1.62), h2 = Math.round(T.val * 1.62), h3 = f.words ? Math.round(T.word * 1.55) : 0, tw = measure(head, T.tag, 700), wd = f.words ? Math.ceil(measure(f.words, T.word, 400)) + 2 * pad : 0, btn = f.id === 'esd' && f.esd ? h1 + 22 : 0, wh = Math.ceil(2 * pad + tw + (f.name ? 7 + measure(f.name, T.name, 400) : 0)) + btn;
+    var h1 = Math.round(T.tag * 1.62), h2 = Math.round(T.val * 1.62), h3 = f.words ? Math.round(T.word * 1.55) : 0, tw = measure(head, T.tag, 700), wd = f.words ? Math.ceil(measure(f.words, T.word, 400)) + 2 * pad : 0, btn = f.id === 'esd' && f.esd ? h1 + 22 : 0, wh = Math.ceil(2 * pad + tw + tail + (f.name ? 7 + measure(f.name, T.name, 400) : 0)) + btn;
     var base = D.length, w = Math.max(wh, wd, k.all || 0); D.push(null); w = Math.ceil(cells(h1, h2, T.val, T.unit, 0, w)); if (k.all && w < k.all && w > k.all - 14) w = k.all; k.all = w;
     var fill = st && (f.status === 'alarm' || f.status === 'warn' || f.status === 'hyd') ? st.light.fill : '#ffffff', ink = fill === '#ffffff' ? tone : st.light.ink;
     f.w = w; f.h = h1 + h2 + h3; D[base] = ['r', 0, 0, w, f.h, '#ffffff', line, f.sel ? 2 : 1];
-    if (fill !== '#ffffff') D.push(['r', 0.5, 0.5, w - 1, h1 - 0.5, fill, '', 0]); x = pad + put(pad, h1 / 2, head, T.tag, 700, ink) + 7; if (f.name) put(x, h1 / 2, f.name, T.name, 400, fill === '#ffffff' ? SOFT : ink);
+    if (fill !== '#ffffff') D.push(['r', 0.5, 0.5, w - 1, h1 - 0.5, fill, '', 0]); x = pad + put(pad, h1 / 2, head, T.tag, 700, ink) + 7; if (dot1) { put(x - 3, h1 / 2, dot1.sign, T.tag, 600, fill === '#ffffff' ? dot1.light.line : ink); x += tail; } if (f.name) put(x, h1 / 2, f.name, T.name, 400, fill === '#ffffff' ? SOFT : ink);
     D.push(['p', 'M0 ' + h1 + 'H' + w, '', RULE, 1]); if (h3) { D.push(['p', 'M0 ' + (h1 + h2) + 'H' + w, '', RULE, 1]); put(pad, h1 + h2 + h3 / 2, f.words, T.word, 400, SOFT); }
     if (btn) { f.btn = [w - btn / 2 - 2, h1 / 2, btn - 8, h1 - 5]; D.push(['b', w - btn + 2, 2.5, btn - 5, h1 - 5, rigView().COLOURS.esdButton.light, 'ESD', Math.min(11.5, T.name)]); }
   } else {
-    var h = Math.round(Math.max(T.val, T.tag) * (f.big ? 1.62 : 1.55)), s = f.big ? T.tag : Math.max(11, Math.min(T.tag, T.val - 1.5)), v = f.big ? T.val : s, t0 = Math.ceil(measure(head, s, 600) + 2 * pad), f2 = st && f.status !== 'event' ? st.light.fill : f.big ? '#ffffff' : '#eceef0', b2 = D.length;
-    D.push(null, ['r', 0.5, 0.5, t0 - 0.5, h - 1, f2, '', 0]); put(pad, h / 2, head, s, f.big ? 700 : 600, st && f.status !== 'event' ? st.light.ink : tone); w = Math.ceil(t0 + cells(0, h, v, Math.max(11, Math.min(T.unit, v)), t0, 0));
+    var h = Math.round(Math.max(T.val, T.tag) * (f.big ? 1.62 : 1.55)), s = f.big ? T.tag : Math.max(11, Math.min(T.tag, T.val - 1.5)), v = f.big ? T.val : s, t0 = Math.ceil(measure(head, s, 600) + tail + 2 * pad), f2 = st && f.status !== 'event' ? st.light.fill : f.big ? '#ffffff' : '#eceef0', b2 = D.length;
+    D.push(null, ['r', 0.5, 0.5, t0 - 0.5, h - 1, f2, '', 0]); put(pad, h / 2, head, s, f.big ? 700 : 600, st && f.status !== 'event' ? st.light.ink : tone); if (dot1) put(t0 - pad - tail + 4, h / 2, dot1.sign, 11, 600, st && f.status !== 'event' ? st.light.ink : dot1.light.line); w = Math.ceil(t0 + cells(0, h, v, Math.max(11, Math.min(T.unit, v)), t0, 0));
     f.w = w; f.h = h; D[b2] = ['r', 0, 0, w, h, '#ffffff', line, f.sel ? 2 : 1];
   }
   f.draw = D; f.keep = k; return f;
@@ -639,7 +643,7 @@ function lead(f, x, y, way) { if (way === 'v') return y + f.h <= f.py ? { x0: f.
 function place(list, room, C, effort) { placing(list, room, C, effort)(1e9); return list; }
 function placing(list, room, C, effort) {
   var todo = [];
-  var L = list.filter(function (f) { return f.w && f.px > room.x0 - 20 && f.px < room.x1 + 20 && f.py > room.y0 - 30 && f.py < room.y1 + 20; }), step = 6, best = null, bc = 1e12, i;
+  var L = list.filter(function (f) { return f.w && !f.shy && f.px > room.x0 - 20 && f.px < room.x1 + 20 && f.py > room.y0 - 30 && f.py < room.y1 + 20; }), step = 6, best = null, bc = 1e12, i;
   function most(f) { return f.big ? 1300 : f.status === 'alarm' || f.status === 'warn' ? 980 : 640; }      // a flag that would cost more than this is left out
   // every spot of a flag with the part of its cost that no other flag changes, the cheapest first
   L.forEach(function (f) { todo.push(function () {
@@ -713,6 +717,11 @@ function legendDraw(view, o, x, y, k) {
   D.push(['p', 'M' + (x + 8 * k) + ' ' + (yy - 5 * k) + 'v' + 10 * k + 'l' + 9 * k + ' ' + -5 * k + 'l' + 9 * k + ' ' + 5 * k + 'v' + -10 * k + 'l' + -9 * k + ' ' + 5 * k + 'Z', C.valve.shut.light, '', 0]); name('Dark valve: shut'); yy += row;
   D.push(['p', 'M' + (x + 5 * k) + ' ' + yy + 'h' + 15 * k, '', INK, 1.6 * k], ['p', 'M' + (x + 28 * k) + ' ' + yy + 'l' + -9 * k + ' ' + -3.6 * k + 'v' + 7.2 * k + 'Z', INK, '', 0]); name('Flow direction'); yy += row;
   return { draw: D, box: { x0: x - 4, y0: y - 4, x1: x + right + 4, y1: yy - row / 2 + 4 } };
+}
+// the corner for the legend: top left, or, when the drawing stands there, the one of the other two that is freer. r = room of the picture, low = height taken at the bottom right
+function legendSpot(view, o, C, r, k, low) {
+  var a = legendDraw(view, o, r.x0 + 14, r.y0 + 12, k), w = a.box.x1 - a.box.x0, h = a.box.y1 - a.box.y0, n = C ? covered(C, a.box.x0, a.box.y0, a.box.x1, a.box.y1) : 0; if (!n) return a;
+  [[r.x0 + 14, r.y1 - h - 4], [r.x1 - w - 6, r.y1 - h - low]].forEach(function (q) { var m = covered(C, q[0] - 4, q[1] - 4, q[0] + w, q[1] + h); if (m < n * 0.5) { n = m; a = legendDraw(view, o, q[0], q[1], k); } }); a.over = n > 0; return a;
 }
 function legend(view, o) {
   var R = rigView(), mode = o.overlay || 'phase', S = R.COLOURS.scales[mode], out = { mode: mode, min: 0, max: 0, unit: '', stops: [], services: services(view), signs: [{ label: 'Pale: no flow now', sign: 'pale' }, { label: 'Dark valve: shut', sign: 'dark' }, { label: 'Flow direction', sign: '→' }], title: 'Pipe service', minText: '', maxText: '', note: SAYS };
@@ -825,7 +834,7 @@ function mount(el, o) {
   var doc = el.ownerDocument, R = rigView(), W3 = G.WTS_3d;
   if (!R || !W3 || typeof W3.loadThree !== 'function') return Promise.reject(new Error('the rig view or the 3D library loader is missing'));
   var over = false, paused = false, W = Math.max(0, el.clientWidth), H = Math.max(0, el.clientHeight), ins = o.insets, scene = null, mesh = null, first = null, E0 = null, E1 = null, B = null, P32 = null, I32 = null, FIT = null, view = null, waiting = null, building = false, tops = {}, lib = null;
-  var cam = { az: -40, el: 26, s: 20, c: [2, 2, 0] }, fly = null, moved = false, shown = 'overview', set = { select: null, hover: null, overlay: o.overlay, labels: o.labels, fmt: o.fmt, fmtParts: o.fmtParts, legend: o.options.legend !== false }, quality = 'high', wanted = o.quality, calm = o.reducedMotion;
+  var cam = { az: -40, el: 26, s: 20, c: [2, 2, 0] }, fly = null, round = false, moved = false, shown = 'overview', set = { select: null, hover: null, overlay: o.overlay, labels: o.labels, fmt: o.fmt, fmtParts: o.fmtParts, legend: o.options.legend !== false }, quality = 'high', wanted = o.quality, calm = o.reducedMotion;
   var tView = -1e9, tText = -1e9, tMove = -1e9, tStats = 0, seen = '', liveSig = '', dirty = true, dView = true, dPaint = true, dFlags = true, dPlace = true, dText = false, bad = 0, max = false, engaged = -1e9, slow = 0, ratio = 0, list = [], T = tier(W, H), L = null, stats = { quality: 'high', drawCalls: 0, triangles: 0, outlines: 0, cpuMs: 0, dpr: 1, lowPerf: false, vsyncCapped: false }, frames = 0, spent = 0, ptr = {}, press = null, lastClick = { t: 0, x: 0, y: 0 }, hintT = 0, keep = {};
   // ── elements ──
   var root = doc.createElement('div'); root.className = 'wsv rp-skip cad'; root.setAttribute('role', 'group'); root.setAttribute('aria-label', 'CAD model of the well test spread');
@@ -843,17 +852,18 @@ function mount(el, o) {
   function narrow() { var a = room(0); return a.x1 - a.x0 < 1.2 * (a.y1 - a.y0); }
   function target(name) {
     var q = VIEWS[name]; if (!q) return null; if (name === 'overview' && narrow()) q = VIEWS.start;
-    var a = clear(), big = T.rows === 2 ? 1 : 0; if (q.of) { a.y0 += T.items > 1 ? 26 + 20 * big : 50; a.y1 -= 16; a.x0 += 10; a.x1 -= 10; return fitTo(pointsOf(q.of), q.az, q.el, W, H, a); }
+    var a = clear(), big = T.rows === 2 ? 1 : 0; if (q.of) { if (legendHere() && a.x1 - a.x0 > 700) a.x0 = Math.max(a.x0, ins.left + 182); a.y0 += T.items > 1 ? 26 + 20 * big : 50; a.y1 -= 16; a.x0 += 10; a.x1 -= 10; return fitTo(pointsOf(q.of), q.az, q.el, W, H, a); }
     // the whole spread: the room of its flags is in the two empty corners; only the tip of the flare needs a little air above
     a.y0 += 4; a.y1 -= 2; if (name !== 'overview') { if (name !== 'iso') { a.x0 += 30; a.x1 -= 30; a.y0 += 60; a.y1 -= 50; } return fitTo(FIT, q.az, q.el, W, H, a); }
     var g = startAngle(FIT, W, H, a); return fitTo(FIT, g.az, g.el, W, H, a);
   }
   function go(to, quick) { if (!to) return; if (calm || quick || !view) { cam = to; fly = null; } else { var d = ((to.az - cam.az + 540) % 360) - 180; fly = { a: cam, b: { az: cam.az + d, el: to.el, s: to.s, c: to.c }, t: 0 }; } camera(); }
-  function camera() { dView = true; dirty = true; tMove = nowMs(); dPlace = true; }
+  function camera() { net = null; dView = true; dirty = true; tMove = nowMs(); dPlace = true; }
   function least() { var t = target('overview'); return t ? t.s : 10; }
-  function zoom(f, x, y) { fly = null; if (x === undefined) { var a = clear(); x = (a.x0 + a.x1) / 2; y = (a.y0 + a.y1) / 2; } var p = unproject(cam, W, H, x, y), s = clamp(cam.s * f, Math.min(cam.s, least() * 0.7), 420), b = basis(cam.az, cam.el); cam = { az: cam.az, el: cam.el, s: s, c: add(add(p, b.x, -(x - W / 2) / s), b.y, -(H / 2 - y) / s) }; moved = true; camera(); }
-  function turn(da, de) { fly = null; var a = clear(), mx = (a.x0 + a.x1) / 2, my = (a.y0 + a.y1) / 2, p = unproject(cam, W, H, mx, my), b = basis(cam.az, cam.el); if (cam.el > 8) p = add(p, b.z, -(p[1] - 1.5) / Math.max(0.15, b.z[1])); cam = { az: cam.az + da, el: clamp(cam.el + de, 0, 90), s: cam.s, c: p }; b = basis(cam.az, cam.el); cam.c = add(add(p, b.x, -(mx - W / 2) / cam.s), b.y, -(H / 2 - my) / cam.s); moved = true; camera(); }
-  function shift(dx, dy) { fly = null; var b = basis(cam.az, cam.el); cam = { az: cam.az, el: cam.el, s: cam.s, c: add(add(cam.c, b.x, -dx / cam.s), b.y, dy / cam.s) }; moved = true; camera(); }
+  function zoom(f, x, y) { fly = null; round = false; if (x === undefined) { var a = clear(); x = (a.x0 + a.x1) / 2; y = (a.y0 + a.y1) / 2; } var p = unproject(cam, W, H, x, y), s = clamp(cam.s * f, Math.min(cam.s, least() * 0.7), 420), b = basis(cam.az, cam.el); cam = { az: cam.az, el: cam.el, s: s, c: add(add(p, b.x, -(x - W / 2) / s), b.y, -(H / 2 - y) / s) }; moved = true; camera(); }
+  function whole() { return !moved && VIEWS[shown] && (!VIEWS[shown].of && !narrow()); }
+  function turn(da, de) { fly = null; if (whole() || round) { round = true; moved = true; cam = fitTo(FIT, cam.az + da, clamp(cam.el + de, 0, 90), W, H, clear(), least()); camera(); return; } var a = clear(), mx = (a.x0 + a.x1) / 2, my = (a.y0 + a.y1) / 2, p = unproject(cam, W, H, mx, my), b = basis(cam.az, cam.el); if (cam.el > 8) p = add(p, b.z, -(p[1] - 1.5) / Math.max(0.15, b.z[1])); cam = { az: cam.az + da, el: clamp(cam.el + de, 0, 90), s: cam.s, c: p }; b = basis(cam.az, cam.el); cam.c = add(add(p, b.x, -(mx - W / 2) / cam.s), b.y, -(H / 2 - my) / cam.s); moved = true; camera(); }
+  function shift(dx, dy) { fly = null; round = false; var b = basis(cam.az, cam.el); cam = { az: cam.az, el: cam.el, s: cam.s, c: add(add(cam.c, b.x, -dx / cam.s), b.y, dy / cam.s) }; moved = true; camera(); }
   function refit() { if (!moved) go(target(shown), true); else if (set.select) bring(set.select); }
   // an item comes into sight beside an open card, with the smallest shift; a view the user has chosen keeps its angle and size
   function bring(id) { var k = id.slice(0, 4) === 'seg:' ? null : id, pts, b = basis(cam.az, cam.el), a = clear(), x0 = 1e9, x1 = -1e9, y0 = 1e9, y1 = -1e9, dx = 0, dy = 0; if (k) { if (!PLACE[k]) return; pts = corners(k); } else { pts = []; PIPES.forEach(function (q) { if (q[0].split(' ').indexOf(id.slice(4)) >= 0) pts = pts.concat(q[1]); }); if (!pts.length) return; } pts.forEach(function (p) { var q = project(cam, W, H, p, b); x0 = Math.min(x0, q.x); x1 = Math.max(x1, q.x); y0 = Math.min(y0, q.y); y1 = Math.max(y1, q.y); }); if (x1 - x0 > a.x1 - a.x0) dx = (a.x0 + a.x1 - x0 - x1) / 2; else dx = x0 < a.x0 ? a.x0 - x0 : x1 > a.x1 ? a.x1 - x1 : 0; if (y1 - y0 > a.y1 - a.y0) dy = (a.y0 + a.y1 - y0 - y1) / 2; else dy = y0 < a.y0 ? a.y0 - y0 : y1 > a.y1 ? a.y1 - y1 : 0; if (dx || dy) go({ az: cam.az, el: cam.el, s: cam.s, c: add(add(cam.c, b.x, -dx / cam.s), b.y, dy / cam.s) }); }
@@ -861,7 +871,7 @@ function mount(el, o) {
   var fine = false;
   function make(v) {
     var s = shapes(v, fine), m = s.mesh, pts = []; building = true;
-    return DOOR.steps(s.steps.concat([function () { m.end(); }, function () { E1 = null; m.F = new Float32Array(m.E); }, function () { m.E = null; m.PF = new Float32Array(m.P); m.IF = new Uint32Array(m.I); }, function () { m.B = bounds(m); m.parts.forEach(function (q) { if (q.role === 'anchor') return; for (var i = q.i0; i < q.i1; i += 6) { var j = m.IF[i] * 3; pts.push(m.PF[j], m.PF[j + 1], m.PF[j + 2]); } }); pts.push(20.4, 9.0, -4.5); },
+    return DOOR.steps(s.steps.concat([function () { m.end(); }, function () { E1 = null; m.F = new Float32Array(m.E); }, function () { m.E = null; m.PF = new Float32Array(m.P); m.IF = new Uint32Array(m.I); }, function () { m.B = bounds(m); }, function () { var no = m.D.map(function (d) { return m.parts[d].role === 'anchor'; }); pts = hull(m.PF, no); pts.push(20.4, 9.0, -4.5); },
       function () { scene.fixed(m, v, doc); }, function () { scene.shadow(); }, function () { first = m; mesh = { P: m.PF, I: m.IF, D: m.D, parts: m.parts }; E0 = m.F; B = m.B; P32 = m.PF; I32 = m.IF; FIT = pts; view = v; liveSig = ''; m.P = m.N = m.I = null; building = false; }]), { gone: function () { return over; } });
   }
   function moving(force) { var l = liveParts(view, cam.s * (ratio || 1), tops), k = JSON.stringify(l); if (k === liveSig && !force) return false; liveSig = k; var m = live(l, first.parts.length, view); E1 = new Float32Array(m.E); scene.moving(m); first.live = m.parts; dView = true; dPaint = true; dirty = true; return true; }
@@ -884,23 +894,32 @@ function mount(el, o) {
   function reserved() { var a = [], c = ins.card; if (L) a.push(L.box); if (cubeAt()) { var q = cubeAt(); a.push({ x0: q.x - q.s * 1.05, y0: q.y - q.s * 1.05, x1: q.x + q.s * 1.05, y1: q.y + q.s * (q.axes ? 3 : 1.05) }); } if (c && c.w) a.push({ x0: c.x, y0: c.y, x1: c.x + c.w, y1: c.y + c.h }); if (says()) a.push({ x0: W - ins.right - 20 - measure(SAYS, 11, 400), y0: H - ins.bottom - 24, x1: W - ins.right, y1: H - ins.bottom }); return a; }
   function flameBox() { if (!view || view.flames.hpTip === 'none' || view.items.flare.draw !== 'in') return []; var L1 = 0.3 + 1.15 * view.flames.hp, a = project(cam, W, H, [19.5, 7.8, -4.5]), b = project(cam, W, H, [19.5 + 0.5 * L1, 7.86 + 0.86 * L1, -4.5]); return [{ x0: Math.min(a.x, b.x) - 6, y0: b.y, x1: Math.max(a.x, b.x) + 4, y1: a.y }]; }
   function says() { return T.items > 6 && T.rows === 2; }
-  function cubeAt() { if (T.items === 1) return null; var a = room(0), s = T.rows === 2 ? clamp((a.y1 - a.y0) * 0.075, 40, 62) : 34; return { x: a.x1 - s * 1.15 - 6, y: a.y0 + s * 1.05 + 6, s: s, axes: T.rows === 2 && a.y1 - a.y0 > 540 }; }
+  function cubeAt() { if (T.items === 1) return null; var a = room(0), s = T.rows === 2 ? clamp((a.y1 - a.y0) * 0.075, 40, 62) : 38; return { x: a.x1 - s * 1.15 - 6, y: a.y0 + s * 1.05 + 6, s: s, axes: T.rows === 2 && a.y1 - a.y0 > 540 && !(net && covered(net, a.x1 - s * 2.1, a.y0 + s * 2.2, a.x1, a.y0 + s * 4.1)) }; }
   function legendHere() { return set.legend && T.items > 6 && (T.rows === 2 || W > 1100); }
-  function making(o2, T2, keep2) { return flags(view, T2, o2).map(function (f) { f.esd = o.host === 'sim' && !!o.onAction && !o2.report && f.id === 'esd' && view.valves.sdv101 && !!view.valves.sdv101.act; shape(f, T2, measure, keep2[f.id] = keep2[f.id] || {}); return f; }); }
+  function making(o2, T2, keep2) { return flags(view, T2, o2).map(function (f) { f.at0 = f.at; if (!o2.report && moor[f.id]) f.at = moor[f.id]; f.esd = o.host === 'sim' && !!o.onAction && !o2.report && f.id === 'esd' && view.valves.sdv101 && !!view.valves.sdv101.act; shape(f, T2, measure, keep2[f.id] = keep2[f.id] || {}); return f; }); }
   function refresh() { var old = {}; list.forEach(function (f) { old[f.id] = f; }); var n = making(set, T, keep), grown = n.length !== list.length, k2 = null; n.forEach(function (f) { var q = old[f.id]; if (!q || q.sel !== f.sel || q.big !== f.big) { grown = true; if (!q) return; } ['px', 'py', 'x', 'y', 'ok', 'way', 'l', 'b'].forEach(function (k) { f[k] = q[k]; }); if (f.ok && (Math.abs(q.w - f.w) > 0.5 || q.h !== f.h)) f.new1 = true; });
     n.forEach(function (f) { if (!f.new1) return; if (f.way === 'v' ? f.px > f.x + f.w - 6 : f.x < f.px) f.x += f.way === 'v' ? Math.ceil(f.px - f.x - f.w + 8) : old[f.id].w - f.w; if (f.way === 'v' && f.y < f.py) f.y += old[f.id].h - f.h; f.b = box(f, f.x, f.y); f.l = lead(f, f.x, f.y, f.way); k2 = k2 || reserved().concat(flameBox()); var a = room(4); if (f.b.x0 < a.x0 || f.b.y0 < a.y0 || f.b.x1 > a.x1 || f.b.y1 > a.y1 || k2.some(function (q) { return cut(f.b, q, 2); }) || n.some(function (q) { return q !== f && q.ok && (cut(f.b, q.b, 3) || cut(f.b, q.l, 2) || cut(f.l, q.b, 2)); })) grown = true; });
-    list = n; work = null; L = legendHere() ? legendDraw(view, set, ins.left + 14, ins.top + 12, T.rows === 2 ? clamp(H / 760, 0.95, 1.15) : 0.95) : null; plate(); svgPaint(gSay, says() ? [['t', W - ins.right - 12, H - ins.bottom - 9, SAYS, 11, 400, '#5a646c', 'end']] : view.src === 'none' ? [] : []); if (grown) dPlace = true; dFlags = false; dText = false; write(); }
+    list = n; work = null; L = legendHere() ? legendSpot(view, set, net, room(0), T.rows === 2 ? clamp(H / 760, 0.95, 1.15) : 0.95, 28) : null; plate(); sentence1();  if (grown) dPlace = true; dFlags = false; dText = false; write(); }
   function anchors(l, c, w, h) { var b = basis(c.az, c.el); l.forEach(function (f) { var p = project(c, w, h, f.at, b); if (f.ok) { var dx = p.x - f.px, dy = p.y - f.py; f.x += dx; f.y += dy; f.l = { x0: f.l.x0 + dx, x1: f.l.x1 + dx, y0: f.l.y0 + dy, y1: f.l.y1 + dy }; } f.px = p.x; f.py = p.y; }); }
   var work = null;
   function boxes(l, c, w, h) { var b = basis(c.az, c.el); l.forEach(function (f) { f.on = null; if (!f.big) return; var o = { x0: 1e9, y0: 1e9, x1: -1e9, y1: -1e9 }; corners(f.id).forEach(function (p) { var q = project(c, w, h, p, b); o.x0 = Math.min(o.x0, q.x); o.x1 = Math.max(o.x1, q.x); o.y0 = Math.min(o.y0, q.y); o.y1 = Math.max(o.y1, q.y); }); f.on = o; }); }
+  var plated2 = false; function sentence1(yes) { if (yes !== undefined) plated2 = !!yes; var x = W - ins.right - 12, y = H - ins.bottom - 9, w = measure(SAYS, 11, 400); svgPaint(gSay, says() ? [['r', x - w - 6, y - 14, w + 12, 19, plated2 ? 'rgba(255,255,255,0.88)' : '', '', 0], ['t', x, y, SAYS, 11, 400, '#4b555d', 'end']] : []); }
   var plated = false; function plate(yes) { if (yes !== undefined) plated = !!yes; svgPaint(gLeg, !L ? [] : [['r', L.box.x0 - 2, L.box.y0 - 2, L.box.x1 - L.box.x0 + 4, L.box.y1 - L.box.y0 + 4, plated ? 'rgba(255,255,255,0.9)' : '', plated ? RULE : '', 1]].concat(L.draw)); }
-  function settle(ms) { if (!work) { anchors(list, cam, W, H); boxes(list, cam, W, H); var a = room(6); a.keep = reserved().concat(flameBox()); var under = cover(P32, I32, cam, W, H); work = placing(list, a, under); plate(L && covered(under, L.box.x0, L.box.y0, L.box.x1, L.box.y1) > 0); if (ms) return; } if (work(ms || 1e9)) { work = null; dPlace = false; write(); } }
+  // where a leader may point: the usual place, or, when something else stands in front of it, a place of the item that can be seen. A small flag whose valve is hidden is left out
+  function sight(f) {
+    var b = basis(cam.az, cam.el), a = dot(f.at, b.z), q = under(mesh, B, cam, W, H, f.px, f.py), i, k, best = null, bd = 1e9; f.shy = false; if (!q || q.d < a + 0.45 || q.part.eq === f.id) return; if (!f.big) { f.shy = f.status === 'ok'; return; }
+    for (i = 1; i < 8; i++) for (k = 1; k < 6; k++) { var x = f.on.x0 + (f.on.x1 - f.on.x0) * i / 8, y = f.on.y0 + (f.on.y1 - f.on.y0) * k / 6, d = Math.abs(x - (f.on.x0 + f.on.x1) / 2) + 1.5 * (y - f.on.y0); if (d >= bd || x < 0 || y < 0 || x > W || y > H) continue; q = under(mesh, B, cam, W, H, x, y); if (q && q.part.eq === f.id) { bd = d; best = [x, y]; } }
+    if (best) { var u = unproject(cam, W, H, best[0], best[1], b), z = under(mesh, B, cam, W, H, best[0], best[1]).d; f.at = add(u, b.z, z - dot(u, b.z)); moor[f.id] = f.at; f.px = best[0]; f.py = best[1]; }
+  }
+  var net = null;                                                        // what the drawing covers in the present view, null while it moves
+  var moor = {};                                           // places found by sight(), good for this angle only
+  function settle(ms) { if (!work) { list.forEach(function (f) { f.at = f.at0 || f.at; f.at0 = f.at; }); moor = {}; anchors(list, cam, W, H); boxes(list, cam, W, H); list.forEach(sight); var a = room(6), map = net = cover(P32, I32, cam, W, H); if (L) L = legendSpot(view, set, map, room(0), T.rows === 2 ? clamp(H / 760, 0.95, 1.15) : 0.95, 28); if (cubeAt()) { drawCube(); } a.keep = reserved().concat(flameBox()); work = placing(list, a, map); plate(!!L && !!L.over); sentence1(says() && covered(map, W - ins.right - 18 - measure(SAYS, 11, 400), H - ins.bottom - 24, W - ins.right, H - ins.bottom - 4) > 0); if (ms) return; } if (work(ms || 1e9)) { work = null; dPlace = false; write(); } }
   // writes the flags into the page; elements stay with their item
   var els = {};
   function write() {
     var used = {}; list.forEach(function (f, i) {
       var g = els[f.id]; if (!g) { g = els[f.id] = doc.createElementNS(NS, 'g'); g._in = doc.createElementNS(NS, 'g'); g.appendChild(g._in); gFlag.appendChild(g); put(g, 'data-wsv', 'flag:' + f.id); put(g, 'role', 'button'); put(g, 'tabindex', -1); }
-      used[f.id] = 1; svgPaint(g._in, f.draw); put(g, 'transform', 'translate(' + r1((f.x || 0) + 0.5) + ' ' + r1((f.y || 0) + 0.5) + ')'); put(g, 'visibility', f.ok ? 'visible' : 'hidden'); put(g, 'aria-label', f.id.slice(0, 4) === 'seg:' ? R.say(view, 'line:' + f.id.slice(4), o.fmt) : f.big ? R.say(view, f.id, o.fmt) : f.tag + ', ' + R.say(view, f.item, o.fmt)); put(g, 'class', o.onPick || o.host !== 'sim' ? 'cad-f cad-can' : 'cad-f');
+      used[f.id] = 1; svgPaint(g._in, f.draw); put(g, 'transform', 'translate(' + r1((f.x || 0) + 0.5) + ' ' + r1((f.y || 0) + 0.5) + ')'); put(g, 'visibility', f.ok ? 'visible' : 'hidden'); put(g, 'aria-label', /^(seg|hyd):/.test(f.id) ? R.say(view, 'line:' + f.id.slice(4), o.fmt) : f.big ? R.say(view, f.id, o.fmt) : f.tag + ', ' + R.say(view, f.item, o.fmt)); put(g, 'class', o.onPick || o.host !== 'sim' ? 'cad-f cad-can' : 'cad-f');
     });
     Object.keys(els).forEach(function (k) { if (!used[k]) { gFlag.removeChild(els[k]); delete els[k]; } }); roving(); svgPaint(gLine, leaders(list));
   }
@@ -949,7 +968,7 @@ function mount(el, o) {
   function out() { if (set.hover) { set.hover = null; dPaint = true; } }
   function tagOf(n) { while (n && n !== root) { var v = n.getAttribute && n.getAttribute('data-wsv'); if (v) return v; n = n.parentNode; } return ''; }
   function flagAt(n) { while (n && n !== root) { var v = n.getAttribute && n.getAttribute('data-wsv'); if (v && v.slice(0, 5) === 'flag:') return list.filter(function (f) { return f.id === v.slice(5); })[0]; n = n.parentNode; } return null; }
-  function flagClick(f, e, via) { if (tagOf(e.target) === 'esd' && f.esd && act(view.valves.sdv101.act, via)) return; if (f.id.slice(0, 4) === 'seg:') { H0.select(f.id); return; } pick(f.item, f.big ? undefined : { tag: f.tag }); }
+  function flagClick(f, e, via) { if (tagOf(e.target) === 'esd' && f.esd && act(view.valves.sdv101.act, via)) return; if (/^(seg|hyd):/.test(f.id)) { H0.select('seg:' + f.id.slice(4)); return; } pick(f.item, f.big ? undefined : { tag: f.tag }); }
   function tap(e) { var v = tagOf(e.target), f = flagAt(e.target); if (f) { flagClick(f, e, e.pointerType === 'touch' ? 'touch' : 'mouse'); return; } if (VIEWS[v]) { e.preventDefault(); H0.view(v === 'front' || v === 'left' || v === 'plan' || v === 'right' || v === 'back' ? (shown === v && !moved ? 'iso' : v) : v); } }
   function wheel(e) { if (over || !view) return; if (!(nowMs() - engaged < 4000 || max || e.ctrlKey)) { hint.classList.add('on'); hintT = nowMs(); return; } e.preventDefault(); engaged = nowMs(); var d = e.deltaY * (e.deltaMode === 1 ? 16 : e.deltaMode === 2 ? H : 1) * (e.ctrlKey ? 3 : 1), p = rel(e); zoom(Math.exp(-clamp(d, -400, 400) * 0.0012), p.x, p.y); }
   function key(e) {
@@ -974,8 +993,8 @@ function mount(el, o) {
     var area = { x0: 14, y0: 44, x1: RW - 14, y1: RH - 34 }, c; if (!moved && shown === 'overview') c = fitTo(FIT, -40, 26, RW, RH, area); else if (!moved && VIEWS[shown] && !VIEWS[shown].of) c = fitTo(FIT, VIEWS[shown].az, VIEWS[shown].el, RW, RH, { x0: 60, y0: 120, x1: RW - 60, y1: RH - 90 }); else c = { az: cam.az, el: cam.el, s: cam.s * Math.min(RW / W, RH / H), c: cam.c };
     scene.r.setPixelRatio(f); scene.r.setSize(RW, RH, false); scene.look(c, RW, RH); scene.outline(E1 ? [E0, E1] : [E0], basis(c.az, c.el).z, c.s * 1.5); scene.draw();
     var cn = doc.createElement('canvas'), x; cn.width = RW * f; cn.height = RH * f; x = cn.getContext('2d'); x.fillStyle = '#ffffff'; x.fillRect(0, 0, cn.width, cn.height); if (x.createLinearGradient) { var gr = x.createLinearGradient(0, 0, 0, cn.height); gr.addColorStop(0, '#e6e9eb'); gr.addColorStop(0.46, '#f4f5f6'); gr.addColorStop(1, '#ffffff'); x.fillStyle = gr; x.fillRect(0, 0, cn.width, cn.height); } x.drawImage(cv, 0, 0, cn.width, cn.height); x.scale(f, f);
-    var fl = making(s2, T2, {}), lg = set.legend ? legendDraw(view, s2, 20, 62, 1.12) : null, cb = { x: RW - 84, y: 104, s: 62 }; anchors(fl, c, RW, RH); boxes(fl, c, RW, RH); place(fl, { x0: 10, y0: 40, x1: RW - 10, y1: RH - 34, keep: (lg ? [lg.box] : []).concat([{ x0: cb.x - 66, y0: cb.y - 66, x1: cb.x + 66, y1: cb.y + 186 }]) }, cover(P32, I32, c, RW, RH));
-    inkPaint(x, leaders(fl)); fl.forEach(function (q) { if (q.ok) inkPaint(x, q.draw, Math.round(q.x) + 0.5, Math.round(q.y) + 0.5); }); if (lg) inkPaint(x, lg.draw); inkPaint(x, cube(c.az, c.el, cb.x, cb.y, cb.s, true));
+    var fl = making(s2, T2, {}), mp = cover(P32, I32, c, RW, RH), lg = set.legend ? legendSpot(view, s2, mp, { x0: 6, y0: 50, x1: RW - 14, y1: RH - 30 }, 1.12, 4) : null, cb = { x: RW - 84, y: 104, s: 62 }; anchors(fl, c, RW, RH); boxes(fl, c, RW, RH); place(fl, { x0: 10, y0: 40, x1: RW - 10, y1: RH - 34, keep: (lg ? [lg.box] : []).concat([{ x0: cb.x - 66, y0: cb.y - 66, x1: cb.x + 66, y1: cb.y + 186 }]) }, mp);
+    inkPaint(x, leaders(fl)); fl.forEach(function (q) { if (q.ok) inkPaint(x, q.draw, Math.round(q.x) + 0.5, Math.round(q.y) + 0.5); }); if (lg) { if (lg.over) inkPaint(x, [['r', lg.box.x0 - 2, lg.box.y0 - 2, lg.box.x1 - lg.box.x0 + 4, lg.box.y1 - lg.box.y0 + 4, 'rgba(255,255,255,0.9)', RULE, 1]]); inkPaint(x, lg.draw); } inkPaint(x, cube(c.az, c.el, cb.x, cb.y, cb.s, true));
     var when = new Date(), p = view.page, src = view.src === 'live' ? 'Modbus data' : view.src === 'none' ? 'No data yet' : 'Simulator', bits = [src]; if (view.src === 'sim') { bits.push('test time ' + p.clock, p.running ? 'running' : 'paused'); if (p.invalid) bits.push('inputs not valid, last valid flow'); } bits.push(when.toLocaleDateString('en-GB') + ' ' + when.toTimeString().slice(0, 5));
     inkPaint(x, [['t', 20, 27, 'Surface well test spread', 17, 700, INK, 'start'], ['t', RW - 20, 27, bits.join(' · '), 13.5, 400, SOFT, 'end'], ['p', 'M20 38H' + (RW - 20), '', RULE, 1], ['t', 20, RH - 14, SAYS, 12.5, 400, SOFT, 'start']]);
     var url = null; try { url = cn.toDataURL('image/png'); } catch (e) {}
@@ -991,8 +1010,8 @@ function mount(el, o) {
     setInsets: function (i) { if (over || !i) return; var n = { top: +i.top || 0, bottom: +i.bottom || 0, left: +i.left || 0, right: +i.right || 0, card: i.card || null }; if (JSON.stringify(n) === JSON.stringify(ins)) return; ins = n; dFlags = dPlace = true; if (view) refit(); },
     setInteraction: function (i) { max = !!(i && i.max); cv.style.touchAction = max ? 'none' : 'pan-y'; },
     select: function (id) { if (over) return; set.select = id || null; dPaint = dFlags = dPlace = true; if (id && live1()) bring(id); },
-    focus: function (id) { if (!live1()) return false; var pts, a = clear(); if (String(id).slice(0, 4) === 'seg:') { var ln = view.lines[id.slice(4)]; if (!ln) return false; pts = []; PIPES.forEach(function (q) { if (q[0].split(' ').indexOf(id.slice(4)) >= 0) q[1].forEach(function (p) { pts.push(p[0], p[1], p[2]); }); }); if (!pts.length) return false; } else { if (!PLACE[id] || !view.items[id] || view.items[id].draw === 'absent') return false; pts = pointsOf([id]); } var mx = (a.x1 - a.x0) * 0.17, my = (a.y1 - a.y0) * 0.17; a.x0 += mx; a.x1 -= mx; a.y0 += my + 14; a.y1 -= my; var f = fitTo(pts, cam.az, clamp(cam.el, 12, 40), W, H, a); f.s = Math.min(f.s, 150); moved = true; f = centre(f, pts, a); go(f); return true; },
-    view: function (name) { if (over || !VIEWS[name]) return false; shown = name; moved = false; if (view) go(target(name)); return true; },
+    focus: function (id) { if (!live1()) return false; var pts, a = clear(); if (String(id).slice(0, 4) === 'seg:') { var ln = view.lines[id.slice(4)]; if (!ln) return false; pts = []; PIPES.forEach(function (q) { if (q[0].split(' ').indexOf(id.slice(4)) >= 0) q[1].forEach(function (p) { pts.push(p[0], p[1], p[2]); }); }); if (!pts.length) return false; } else { if (!PLACE[id] || !view.items[id] || view.items[id].draw === 'absent') return false; pts = pointsOf([id]); } var mx = (a.x1 - a.x0) * 0.17, my = (a.y1 - a.y0) * 0.17; a.x0 += mx; a.x1 -= mx; a.y0 += my + 14; a.y1 -= my; var f = fitTo(pts, cam.az, clamp(cam.el, 12, 40), W, H, a); f.s = Math.min(f.s, 150); moved = true; round = false; f = centre(f, pts, a); go(f); return true; },
+    view: function (name) { if (over || !VIEWS[name]) return false; shown = name; moved = false; round = false; if (view) go(target(name)); return true; },
     fit: function () { return H0.view('overview'); }, zoomBy: function (f) { if (!live1() || !(f > 0)) return false; zoom(f); return true; },
     setOverlay: function (m) { set.overlay = ['phase', 'pressure', 'temperature', 'erosion'].indexOf(m) >= 0 ? m : 'phase'; dPaint = dFlags = dPlace = true; }, setLabels: function (m) { set.labels = m === 'off' || m === 'equip' ? m : 'all'; dFlags = dPlace = true; },
     setQuality: function (q) { wanted = q === 'low' || q === 'high' ? q : q === 'medium' ? 'high' : 'auto'; quality = wanted === 'low' ? 'low' : 'high'; stats.quality = quality; stats.lowPerf = quality === 'low'; slow = 0; dirty = true; }, setAutoOrbit: function () { return false; },
@@ -1010,7 +1029,7 @@ function mount(el, o) {
     if (over) throw new Error('given up'); lib = THREE; scene = new Scene(THREE, cv); var l = o.getLive(); return make(R.view(l ? null : o.getState(), l ? { live: l } : undefined));
   }).then(function () {
     function shown1(f) { return function () { if (W > 1 && H > 1) f(); }; }
-    return DOOR.steps([function () { car = DOOR.carrier(el, report); scene.flow(view); H0.resize(); }, shown1(function () { cam = target('overview'); dView = true; size(false); refresh(); moving(true); table(); }), shown1(function () { settle(); }), shown1(function () { drawCube(); render(); })], { gone: function () { return over; } });
+    return DOOR.steps([function () { car = DOOR.carrier(el, report); scene.flow(view); H0.resize(); }, shown1(function () { cam = target('overview'); dView = true; size(false); refresh(); moving(true); table(); }), ].concat([1, 2, 3, 4, 5, 6].map(function () { return shown1(function () { if (dPlace) settle(25); }); }), [shown1(function () { if (dPlace) settle(); }), shown1(function () { drawCube(); render(); })]), { gone: function () { return over; } });
   }).then(function () { tMove = -1e9; return H0; }).catch(function (e) { if (!over) H0.dispose(); throw e; });
 }
 
@@ -1019,7 +1038,7 @@ DOOR.register({ id: 'cad', kind: '3d', label: 'CAD model', ready: false, needs: 
   css: '.wsv.cad{background:linear-gradient(#e6e9eb 0,#f4f5f6 46%,#fff 100%)}.wsv .wts3d-canvas{position:absolute;left:0;top:0;width:100%;height:100%;cursor:grab}.wsv .cad-ov{position:absolute;left:0;top:0;width:100%;height:100%;pointer-events:none;overflow:hidden}' +
     '.wsv .cad-ov text{font-family:inherit}.wsv .cad-can{pointer-events:auto;cursor:pointer}.wsv .cad-cube [data-wsv]{pointer-events:auto;cursor:pointer}.wsv .cad-cube path[data-wsv]:hover{fill:#cfe0f3}.wsv .cad-ov text[data-wsv]{pointer-events:none}.wsv .cad-can:hover>g>rect:first-child{stroke:#1b5fa6}' +
     '.wsv .cad-hint{position:absolute;left:50%;bottom:18px;transform:translateX(-50%);background:#20262b;color:#fff;padding:5px 10px;font-size:12px;opacity:0;pointer-events:none;white-space:nowrap}.wsv .cad-hint.on{opacity:.92}',
-  lib: { build: build, live: live, liveParts: liveParts, Mesh: Mesh, basis: basis, project: project, unproject: unproject, fitTo: fitTo, startAngle: startAngle, edges: edges, cover: cover, covered: covered, bounds: bounds, hit: hit, paint: paint, pipeColour: pipeColour, flags: flags, shape: shape, place: place, placing: placing, leaders: leaders, tier: tier, cube: cube, legend: legend, sentence: sentence, dialTop: dialTop,
+  lib: { build: build, live: live, liveParts: liveParts, Mesh: Mesh, basis: basis, project: project, unproject: unproject, fitTo: fitTo, startAngle: startAngle, hull: hull, edges: edges, cover: cover, covered: covered, bounds: bounds, hit: hit, paint: paint, pipeColour: pipeColour, flags: flags, shape: shape, place: place, placing: placing, leaders: leaders, tier: tier, cube: cube, legend: legend, sentence: sentence, dialTop: dialTop,
     PIPES: PIPES, VALVES: VALVES, PLACE: PLACE, ARROWS: ARROWS, GLASSES: GLASSES, DIALS: DIALS, NOZZLES: NOZZLES, TEES: TEES, VIEWS: VIEWS, MENU: MENU, SAYS: SAYS } });
 })();
 
