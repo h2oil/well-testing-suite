@@ -229,7 +229,7 @@
         ctx.lineWidth = 1; ctx.strokeStyle = T.grid; ctx.font = font(11); ctx.fillStyle = T.text2;
         var xt = (xa.ticks || _ticks)(xr[0], xr[1], narrow ? 4 : 7, xa.log), yt = _ticks(yr[0], yr[1], narrow ? 5 : 7, ya.log);
         ctx.textAlign = 'center'; ctx.textBaseline = 'top';
-        xt.forEach(function (v) { var x = toX(v); ctx.beginPath(); ctx.moveTo(x, P.y); ctx.lineTo(x, P.y + P.h); ctx.stroke(); ctx.fillText((xa.fmt || _fmtTick)(v), x, P.y + P.h + 5); });
+        xt.forEach(function (v) { var x = toX(v); ctx.beginPath(); ctx.moveTo(x, P.y); ctx.lineTo(x, P.y + P.h); ctx.stroke(); var tx = (xa.fmt || _fmtTick)(v), xl = x; if (xa.ticks && ctx.measureText) xl = Math.min(x, cw - ctx.measureText(tx).width / 2 - 2); ctx.fillText(tx, xl, P.y + P.h + 5); });
         ctx.textAlign = 'right'; ctx.textBaseline = 'middle';
         yt.forEach(function (v) { var y = toY(v); ctx.beginPath(); ctx.moveTo(P.x, y); ctx.lineTo(P.x + P.w, y); ctx.stroke(); ctx.fillText((ya.fmt || _fmtTick)(v), P.x - 6, y); });
         if (x2r) {
