@@ -60706,7 +60706,7 @@ _registerPanel(6, {
     function _riskBg(risk) {
         if (risk === 'green')  return 'rgba(46,160,67,0.12)';
         if (risk === 'yellow') return 'rgba(210,153,34,0.16)';
-        if (risk === 'red')    return 'rgba(248,81,73,0.08)';      // 6.3: the red words read at 4.5 to 1
+        if (risk === 'red')    return 'linear-gradient(rgba(248,81,73,0.14), rgba(248,81,73,0.14)), var(--bg0)';      // 6.3: on the darkest ground, so the red words read at more than 4.5 to 1
         return 'rgba(140,150,160,0.10)';
     }
 
