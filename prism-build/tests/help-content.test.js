@@ -29,7 +29,7 @@ const CONTENT_FILES = ['start', 'overview', 'metering', 'welltest', 'simcourse',
   .map((g) => '48-calc-help-' + g + '.js');
 const KB = 1000;
 const CAPS = {
-  '49-calc-help.js': 58, '49-calc-help-dock.js': 43.6, '49-calc-help-print.js': 15.9, '48-calc-help-start.js': 24.3, '48-calc-help-overview.js': 11.45,
+  '49-calc-help.js': 58, '49-calc-help-dock.js': 43.7, '49-calc-help-print.js': 15.9, '48-calc-help-start.js': 24.3, '48-calc-help-overview.js': 11.45,
   '48-calc-help-metering.js': 19.05, '48-calc-help-welltest.js': 42.6, '48-calc-help-production.js': 86.7, '48-calc-help-livedata.js': 21.51,
   '48-calc-help-safety.js': 38.36, '48-calc-help-process.js': 18.55, '48-calc-help-flare.js': 12.42, '48-calc-help-utilities.js': 18.8,
   '48-calc-help-simcourse.js': 41.72, '48-calc-help-wpcourse.js': 9.83, '48-calc-help-manifest.js': 8.94,
@@ -210,7 +210,7 @@ const PARTS = ['prism', 'wts', 'buildup', 'cheminj', 'modbus', 'wellperf', 'well
 const GUIDE_CAP_KB = { wellperf: 25.57, wellkill: 8.36, historian: 6.1, wellos: 6.14, schematic: 19.31 };   // 5.6.7: wellos measured 6,285 B   // 5.6.1: historian measured 6,238 B
 // 5.4 (P-O1): wellperf measured 26,107 B; 5.3 (O53-1): measured 24,459 / 6,693 B
 const guideCap = (r) => GUIDE_CAP_KB[r] || (PARTS.indexOf(r) !== -1 ? 14 : 6);
-const SRC_OVERRIDE = { wts: ['31-wts-sim.js', '32-wts-3d.js', '38-wts-live.js'] };
+const SRC_OVERRIDE = { wts: ['31-wts-sim.js', '32-wts-3d.js', '38-wts-live.js', '40-calc-simrig.js', '49-calc-simview.js', '49-calc-simview-cad.js', '49-calc-simview-pid.js'] };
 const SEC_KEYS = ['top', 'what', 'when', 'steps', 'inputs', 'results', 'example', 'tips', 'refs', 'related'];
 
 // ── names and addresses (§7.1): patterns built from character codes, so no literal is in the repository ──

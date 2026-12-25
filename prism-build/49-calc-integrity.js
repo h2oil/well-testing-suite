@@ -192,9 +192,12 @@
             var marks = [], at = {};
             if (L.packer && _fin(L.packer.md)) marks.push({ md: L.packer.md, kind: 'packer', label: 'packer' });
             L.cases.forEach(function (c) { var g = c.governing; if (!g) return; var k = Math.round(g.md); (at[k] = at[k] || []).push(CASE_LAB[c.id] + ' ' + KIND_LAB[g.kind].split(' ')[0] + (g.sf == null ? ' (rating needed)' : ' SF ' + _fmt(g.sf, 2))); });
-            Object.keys(at).forEach(function (k) { marks.push({ md: +k, kind: 'tick', label: at[k].join('; ').slice(0, 80) }); });
+            // a number at each depth; what governs there is listed under the sketch (the texts were longer than the sketch is wide)
+            var keys = Object.keys(at).sort(function (a, b) { return a - b; });
+            keys.forEach(function (k, i) { marks.push({ md: +k, kind: 'tick', label: String(i + 1) }); });
             var out = V.schematic(S, { prop: 'none', width: 420, height: 520, marks: marks, deviation: true, fmt: { md: function (v) { return _u(v, 'length', 0) + ' ' + _lab('length', 'ft'); } } });
-            return out && out.svg ? '<div class="rp-skip" id="ig_sch" style="max-width:440px">' + out.svg + '<div class="info-bar">Governing depth of each load case marked on the strings of the well model.</div></div>' : '';
+            return out && out.svg ? '<div class="rp-skip" id="ig_sch" style="max-width:440px">' + out.svg + '<div class="info-bar">Governing depth of each load case marked on the strings of the well model' + (keys.length ? ':' : '.') +
+                keys.map(function (k, i) { return '<div><b>' + (i + 1) + '</b> ' + _esc(_u(+k, 'length', 0) + ' ' + _lab('length', 'ft') + ' MD: ' + at[k].join('; ')) + '</div>'; }).join('') + '</div></div>' : '';
         } catch (e) { return ''; }
     }
     function _pane3(L) {
@@ -363,6 +366,18 @@
         if (cur) boxes.push(cur);
         return boxes.map(function (b) { return '<div class="ig-notes"><b>Notes</b> ' + _esc(b) + '</div>'; }).join('');
     }
+    // the whole von Mises envelope as one closed line. The engine gives its burst and collapse halves at 181 forces, which end just before the two
+    // tips where the halves meet; the same ellipse, a² + a·p·(1 − k) + p²·A = Y² with A = k² + k + 1, is walked round here by its angle
+    function _envLoop(T, R) {
+        var Y = T && T.limit_psi, As = R && R.As_in2; if (!(Y > 0 && As > 0 && R.od_in > R.id_in && R.id_in > 0)) return null;
+        var o2 = R.od_in * R.od_in, i2 = R.id_in * R.id_in, k = (o2 + i2) / (o2 - i2), A = k * k + k + 1, am = 2 * Y * Math.sqrt(A / 3) / (k + 1), x = [], y = [];
+        for (var j = 0; j <= 360; j++) {
+            var th = j * Math.PI / 180, a = am * Math.cos(th);
+            x.push(a * As); y.push((-a * (1 - k) + Math.sqrt(3) * (k + 1) * am * Math.sin(th)) / (2 * A));
+        }
+        return { x: x, y: y };
+    }
+    G.WTS_integrity_page._envLoop = _envLoop;            // read by the tests
     function _drawTri(T, P) {
         var cv = _byId('ig_tri_cv'); if (!cv || !T || !T.ok || typeof cv.getContext !== 'function') return;
         var ctx = null; try { ctx = cv.getContext('2d'); } catch (e) { ctx = null; }
@@ -375,7 +390,8 @@
         if (typeof ctx.setTransform === 'function') ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
         var narrow = Wd < 420, fpx = narrow ? 10 : 11, m = { l: narrow ? 50 : 64, r: 12, t: 16, b: narrow ? 34 : 38 };
         var fx = function (v) { return _dv(v, 'force'); }, fy = function (v) { return _dv(v, 'pressure'); };
-        var xs = T.envelope.x.map(fx), yv = [];
+        var xs = T.envelope.x.map(fx), yv = [], loop = _envLoop(T, P && P.rating);
+        if (loop) { xs = xs.concat(loop.x.map(fx)); yv = loop.y.map(fy); }
         T.envelope.yBurst.concat(T.envelope.yColl).forEach(function (y) { if (_fin(y)) yv.push(fy(y)); });
         T.points.forEach(function (p) { xs.push(fx(p.x)); yv.push(fy(p.y)); });
         var x0 = Math.min.apply(null, xs), x1 = Math.max.apply(null, xs), y0 = Math.min.apply(null, yv), y1 = Math.max.apply(null, yv);
@@ -390,8 +406,8 @@
             for (var i = 0; i < X.length; i++) { if (!_fin(Y[i])) { on = false; continue; } var a = px(fx(X[i])), b = py(fy(Y[i])); if (on) ctx.lineTo(a, b); else { ctx.moveTo(a, b); on = true; } }
             ctx.stroke(); ctx.setLineDash && ctx.setLineDash([]);
         }
-        line(T.envelope.x, T.envelope.yBurst, css('--accent', '#2a7de1'));
-        line(T.envelope.x, T.envelope.yColl, css('--accent', '#2a7de1'));
+        if (loop) { line(loop.x, loop.y, css('--accent', '#2a7de1')); if (ctx.closePath) { ctx.closePath(); ctx.stroke(); } }
+        else { line(T.envelope.x, T.envelope.yBurst, css('--accent', '#2a7de1')); line(T.envelope.x, T.envelope.yColl, css('--accent', '#2a7de1')); }
         if (T.ellipse && T.ellipse.collapse) line(T.ellipse.x, T.ellipse.collapse, css('--text-dim', '#999'), [4, 4]);
         var B = T.box, xa = -B.tension, xb = B.tension;
         ctx.strokeStyle = css('--yellow', '#c90'); ctx.beginPath();

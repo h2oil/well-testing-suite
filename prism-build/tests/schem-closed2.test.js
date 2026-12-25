@@ -116,7 +116,8 @@ module.exports = [
   { name: 'HO8 Well Performance step 3: a station typed cell by cell stays in the table and goes to the model when it is whole', wp: WP, run(app, assert) {
     const W = app.win; app.click(app.find('#sidebar .nav-btn[data-p="wellperf"]')); app.flush(600);
     const cells = () => Array.from(app.el('wp_tbl_survey').querySelectorAll('input')), vals = () => cells().map((e) => e.value), type = (i, v) => { const e = cells()[i]; e.value = v; app.fire(e, 'change'); app.flush(400); }, model = () => plain(W.WTS_wp_model.read().well.survey), warn = () => app.el('wp_tblw_survey').textContent;
-    type(0, '9600'); assert.deepStrictEqual(vals(), ['9600', '', '']); assert.ok(/Row 1: the inclination and the azimuth are missing/.test(warn()), warn()); assert.deepStrictEqual(model(), []);
+    type(0, '9600'); assert.deepStrictEqual(vals(), ['9600', '', '']); assert.ok(/Row 1: the inclination is missing/.test(warn()), warn());                    // 6.2.2: a station without azimuth is used (the well is taken in one plane), so only the inclination is asked for
+    assert.deepStrictEqual(model(), []);
     type(1, '0'); type(2, '45'); assert.deepStrictEqual(model(), [[9600, 0, 45]]); assert.strictEqual(warn(), '');
     app.click(app.findAll('#wp_root [data-act="add"][data-t="survey"]')[0]); app.flush(20); type(3, '9700'); assert.deepStrictEqual(vals().slice(3), ['9700', '', '']); W.calcWellPerf(); app.flush(50); assert.deepStrictEqual(vals().slice(3), ['9700', '', ''], 'a new solve keeps it');
     type(4, '3'); type(5, '45'); assert.deepStrictEqual(model(), [[9600, 0, 45], [9700, 3, 45]]);

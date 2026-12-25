@@ -294,8 +294,8 @@ function _plotH(kind) {
 // =========================================================================
 var CSS = [
     '.prism-w7 .prism-toolbar{display:flex;flex-wrap:wrap;gap:8px 12px;align-items:center;margin-bottom:10px}',
-    '.prism-w7 .prism-field{display:inline-flex;align-items:center;gap:6px;font-size:12px;color:var(--text2);max-width:100%}',
-    '.prism-w7 .prism-field select,.prism-w7 .prism-field input{max-width:100%}',
+    '.prism-w7 .prism-field{display:inline-flex;flex-direction:row;flex:0 1 auto;align-items:center;gap:6px;font-size:12px;color:var(--text2);max-width:100%}',
+    '.prism-w7 .prism-field select,.prism-w7 .prism-field input{width:auto;max-width:100%}',
     '.prism-w7 .prism-btn-sm{padding:6px 12px;font-size:12px}',
     '.prism-w7 .prism-msg{margin-top:8px;font-size:12px;color:var(--text2);min-height:16px;overflow-wrap:anywhere}',
     '.prism-w7 .prism-notes{margin-top:4px;font-size:11px;color:var(--text3);overflow-wrap:anywhere}',

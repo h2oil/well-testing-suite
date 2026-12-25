@@ -1734,6 +1734,11 @@
             var inputs = p.querySelectorAll('input,select,textarea');
             if (labels.length === 1 && inputs.length <= 1 && labels[0].parentNode === p) return labels[0];
         }
+        // a value shown beside its name (<span>kh</span><span id=…>45</span>): the icon goes into the name. A third
+        // element between the pairs would shift every later value of a two-column grid to the wrong name.
+        var prev = inputEl.previousElementSibling;
+        if (p && p.classList && p.classList.contains('prism-kv') && inputEl.tagName === 'SPAN' && prev && prev.tagName === 'SPAN' && !prev.id && !(prev.classList && prev.classList.contains(ICON_CLASS)) &&
+            prev.textContent && !(prev.querySelector && prev.querySelector('input,select,textarea,button'))) return prev;
         return null;
     }
 
@@ -2412,11 +2417,6 @@
         st.match = { timeShift: 0, pressShift: 0 };     // legacy field: never holds a fit
         if ('modelCurve' in st) st.modelCurve = null;   // derived; rebuilt by the UI
         st.lastFit = state.lastFit ? _clone(state.lastFit) : null;
-        st.interp = null;
-        if (st.lastFit && typeof G.PRiSM_interpretCurrentFit === 'function') {
-            try { st.interp = G.PRiSM_interpretCurrentFit() || null; } catch (e) { st.interp = null; }
-        }
-        if (!st.interp && state.interp) st.interp = _clone(state.interp);
         // Shell state
         if (!G.PRiSM || typeof G.PRiSM !== 'object') G.PRiSM = { mode: 'transient', tab: 1, multiRate: [] };
         // a built-in mode, or a registered workspace-mode extension (DFIT): entering an extension goes through PRiSM.setMode so
@@ -2433,6 +2433,12 @@
         var step = parseInt(state.step, 10);
         if (step >= 1 && step <= 5) G.PRiSM.step = step;
         if (Array.isArray(state.multiRate)) G.PRiSM.multiRate = _clone(state.multiRate) || [];
+        // the reading of the fit after the rate table: it is worked out with the rates of the project
+        st.interp = null;
+        if (st.lastFit && typeof G.PRiSM_interpretCurrentFit === 'function') {
+            try { st.interp = G.PRiSM_interpretCurrentFit() || null; } catch (e) { st.interp = null; }
+        }
+        if (!st.interp && state.interp) st.interp = _clone(state.interp);
         var cs = G.PRiSM_cropState;
         if (cs && typeof cs === 'object') {
             var cr = (state.crop && typeof state.crop === 'object' && 't_start' in state.crop) ? state.crop : null;
@@ -5347,7 +5353,7 @@
             source: f.source || '', kind: f.kind || 'pressure',
             r2: _num(f.r2, f.R2), rmse: _num(f.rmse, f.RMSE), aic: _num(f.aic, f.AIC),
             ci95: f.ci95 || f.CI95 || {}, params: f.params || {}, phys: f.phys || {},
-            converged: f.converged, iterations: f.iterations, stale: !!f.stale
+            converged: f.converged, iterations: f.iterations, stale: !!f.stale, staleText: f.staleText || ''
         };
     }
     function _prismModelLabel(key) {
@@ -5690,7 +5696,7 @@
             rows += _row('Pressure drop due to skin ΔpS', _sig(res.dpS, 3), 'psi');
             rows += _row('Flow efficiency FE', _sig(res.FE, 3));
         }
-        if (fit.stale) rows += _row('Note', 'The fit was made on different data or a different model — re-run it.');
+        if (fit.stale) rows += _row('Note', fit.staleText || 'The fit was made on different data or a different model — re-run it.');
         var params = fit.params || {};
         var paramRows = '';
         var paramKeys = [];

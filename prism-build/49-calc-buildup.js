@@ -379,6 +379,7 @@
     var CSS = '<style>' +
         '#bu_root .bu-jump{display:flex;flex-wrap:wrap;gap:6px;margin:0 0 14px}' +
         '#bu_root .bu-jump a{font-size:12px;font-weight:600;padding:5px 11px;border-radius:14px;border:1px solid var(--border);background:var(--bg3);color:var(--text2);text-decoration:none}' +
+        '#bu_root .bu-jump a[aria-disabled]{opacity:.45;cursor:not-allowed}' +
         '#bu_root .bu-jump a:hover,#bu_root .bu-jump a:focus{border-color:var(--accent);color:var(--accent)}' +
         '#bu_root .bu-sub{margin:14px 0 6px;font-size:11.5px;font-weight:700;color:var(--text3);text-transform:uppercase;letter-spacing:.4px}' +
         '#bu_root .bu-btns{display:flex;flex-wrap:wrap;gap:8px;margin-top:10px}' +
@@ -423,7 +424,7 @@
         var nd = ' data-no-decimal-comma', np = ' data-no-persist';
         return '<div id="bu_root">' + CSS +
             '<nav class="bu-jump rp-skip" aria-label="Jump to a section of this page">' +
-            jump.map(function (a) { return '<a href="#' + a[0] + '">' + _esc(a[1]) + '</a>'; }).join('') + '</nav>' +
+            jump.map(function (a) { return '<a href="#' + a[0] + '" data-to="' + a[0] + '">' + _esc(a[1]) + '</a>'; }).join('') + '</nav>' +
             '<div class="cols-2">' +
             // ── Data sources ──
             '<div class="card" id="bu_card_data"><div class="card-title">Data sources</div><div class="fg">' +
@@ -1151,7 +1152,17 @@
         } else w.S4.push('bu_ch_ll', 'bu_ch_sl');
         return w;
     }
-    function _renderResults(opts) {
+    // a pill whose section is not there yet (before the first analysis) is off and says when it comes
+    function _syncJump() {
+        var r = _root(); if (!r || !r.querySelectorAll) return;
+        Array.prototype.forEach.call(r.querySelectorAll('.bu-jump a[data-to]'), function (a) {
+            var id = a.getAttribute('data-to'), e = _byId(id), on = !!e && (id !== 'bu_res' || !!e.innerHTML);
+            if (on) { a.setAttribute('href', '#' + id); a.removeAttribute('aria-disabled'); a.removeAttribute('title'); }
+            else { a.removeAttribute('href'); a.setAttribute('aria-disabled', 'true'); a.setAttribute('title', 'Appears after the analysis'); }
+        });
+    }
+    function _renderResults(opts) { _renderResults0(opts); _syncJump(); }
+    function _renderResults0(opts) {
         opts = opts || {};
         var res = _byId('bu_res');
         if (!res) return;
@@ -1886,12 +1897,58 @@
         _syncUi();
         _checkStale();
     }
-    function _parseGauge(text, name, source) {
+    // a date column and a time-of-day column beside it are one time: they are joined before the text is read (the reader takes one time column; with the
+    // date alone all rows of a day would become one averaged sample). → {text, note} or {bad: why}
+    var RE_D = /^(\d{4}-\d{1,2}-\d{1,2}|\d{1,2}[\/.\-]\d{1,2}[\/.\-]\d{2,4})$/, RE_T = /^(\d{1,2}):(\d{2})(?::(\d{2})(?:[.,](\d+))?)?\s*([AaPp][Mm])?$/;
+    function _joinDateTime(text, sn) {
+        if (!sn || !sn.sep || sn.sep === ' ') return { text: text };
+        var sep = sn.sep, clean = function (x) { return String(x == null ? '' : x).trim().replace(/^"(.*)"$/, '$1'); }, num = function (x) { return /^\d*[.,]?\d+([eE][-+]?\d+)?$/.test(x) ? +x.replace(',', '.') : NaN; };
+        var L = String(text).slice(0, 65536).split(/\r\n|\n|\r/).filter(function (l) { return l.trim() && l.trim()[0] !== '#'; }).slice(sn.headerRow ? 1 : 0, 400).map(function (l) { return l.split(sep).map(clean); });
+        if (L.length < 3) return { text: text };
+        var H = (sn.headers || []).map(function (h) { return String(h).toLowerCase(); }), n = L[0].length, col = function (c) { return L.map(function (r) { return r[c] == null ? '' : r[c]; }).filter(function (v) { return v !== ''; }); };
+        var all = function (c, fn) { var v = col(c); return v.length >= 0.9 * L.length && v.every(fn); }, day = function (v) { return v > 20000 && v < 80000; };
+        var cd = -1, ct = -1, cf = -1, c;
+        for (c = 0; c < n && cd < 0; c++) if (all(c, function (v) { return RE_D.test(v); }) || ((c === sn.cols.t || /date|day/.test(H[c] || '')) && !/elapsed|hour|\bh(rs?)?\b/.test(H[c] || '') && all(c, function (v) { var x = num(v); return day(x) && x % 1 === 0; }))) cd = c;
+        if (cd < 0) return { text: text };
+        for (c = 0; c < n; c++) {
+            if (c === cd || c === sn.cols.p) continue;
+            if (cf < 0 && (all(c, function (v) { return v.length > 10 && RE_D.test(v.split(/[ T]/)[0]) && /:/.test(v); }) || (/time|date|stamp/.test(H[c] || '') && all(c, function (v) { return day(num(v)); }) && col(c).some(function (v) { return num(v) % 1 !== 0; })))) cf = c;
+            if (ct < 0 && (all(c, function (v) { return RE_T.test(v); }) || (/time|hour|clock/.test(H[c] || '') && all(c, function (v) { var x = num(v); return x >= 0 && x < 1; })))) ct = c;
+        }
+        if (cf < 0 && ct < 0) {
+            var v0 = col(cd), same = v0.filter(function (v, i) { return i && v === v0[i - 1]; }).length;
+            return same >= 0.5 * v0.length ? { bad: 'Several rows have the same date and no time column was found. Put date and time in one column (CSV), or name the time column "Time".' } : { text: text };
+        }
+        var p2 = function (v) { return (v < 10 ? '0' : '') + v; }, head = !!sn.headerRow, src = cf >= 0 ? cf : cd;
+        var out = String(text).split(/\r\n|\n|\r/).map(function (l) {
+            if (!l.trim() || l.trim()[0] === '#') return l;
+            var r = l.split(sep), d = clean(r[src]), t = cf >= 0 ? '' : clean(r[ct]), v;
+            if (head) { head = false; v = 'Date time'; }
+            else if (cf >= 0) v = d;
+            else {
+                var m = RE_T.exec(t), x = num(t), fr = NaN;
+                if (m) { var h = +m[1]; if (m[5]) h = h % 12 + (/p/i.test(m[5]) ? 12 : 0); fr = (h * 3600 + +m[2] * 60 + +(m[3] || 0) + +('0.' + (m[4] || 0))) / 86400; } else if (x >= 0 && x < 1) fr = x;
+                if (!d || !_fin(fr)) v = '';                                        // a row without a time is skipped by the reader, never put at midnight
+                else if (_fin(num(d))) v = String(num(d) + fr);
+                else { var ms = Math.min(86399999, Math.round(fr * 86400000)), se = Math.floor(ms / 1000), k = ms % 1000; v = d + ' ' + p2(Math.floor(se / 3600)) + ':' + p2(Math.floor(se / 60) % 60) + ':' + p2(se % 60) + (k ? '.' + ('00' + k).slice(-3) : ''); }
+            }
+            r[cd] = v; if (cf >= 0) r.splice(cf, 1); else r.splice(ct, 1);
+            return r.join(sep);
+        });
+        return { text: out.join('\n') };
+    }
+    PG._joinDateTime = _joinDateTime;
+    function _parseGauge(text, name, source, warn) {
         var D = _D();
         if (!D || !(typeof D.parseJob === 'function' || typeof D.parse === 'function')) { _status('bu_g_status', 'bad', 'The data reader is not loaded in this version.'); return G.Promise.resolve(null); }
         if (!text || !String(text).trim()) { _status('bu_g_status', 'bad', 'No gauge data: choose a file or paste the data first.'); return G.Promise.resolve(null); }
         var sn = null, sameText = _mem.recordText === text;
         try { sn = (typeof D.sniff === 'function') ? D.sniff(String(text).slice(0, 65536)) : null; } catch (e) { sn = null; }
+        if (sn && !/^elapsed/.test(_val('bu_g_tfmt') || '')) {
+            var dj = _joinDateTime(text, sn);
+            if (dj.bad) { _status('bu_g_status', 'bad', dj.bad); return G.Promise.resolve(null); }
+            if (dj.text !== text) { text = dj.text; sameText = _mem.recordText === text; try { sn = D.sniff(text.slice(0, 65536)); } catch (e2) { sn = null; } }
+        }
         if (sn && !sameText) _fillMap('bu_g_map', GMAP, sn.headers, sn.cols);
         var cols = sameText ? (_mapCols(GMAP) || (sn && sn.cols)) : (sn && sn.cols) || _mapCols(GMAP);
         var tf = _val('bu_g_tfmt');
@@ -1922,6 +1979,10 @@
             }
             if (!rec.source) rec.source = source || 'csv';
             if (!rec.name) rec.name = name || '';
+            if (warn) pu = { level: 'warn', note: warn + ' ' + pu.note };
+            // many rows and few samples: the time column is probably not the right one. Said, never a ✓
+            var nl = (String(text).match(/[^\s][^\n]*(\n|$)/g) || []).length - (sn && sn.headerRow ? 1 : 0), ns = rec.n || rec.t.length;
+            if (nl >= 6 && ns < 0.5 * nl) pu = { level: 'warn', note: 'Only ' + _nf(ns, 0) + ' samples came out of ' + _nf(nl, 0) + ' rows (rows with the same time are averaged, rows without a valid time or pressure are left out): check the time column. ' + pu.note };
             _setRecord(rec, r.rateTable || null, name, !!(sn && sn.hasRate), pu);
             return rec;
         }, function (e) {
@@ -1930,11 +1991,73 @@
             return null;
         });
     }
+    // a workbook (.xlsx): the first sheet with a table of time and pressure (hidden sheets are left out), as text through the same reader as a CSV file (dates are serial days there).
+    // A workbook that counts its days from 1904 is refused: its dates would be read four years off
+    function _sheetText(rows) {
+        var w = rows.reduce(function (m, r) { return Math.max(m, Array.isArray(r) ? r.length : 0); }, 0);                    // every row gets all columns: an empty cell at its end is not stored in the workbook
+        return rows.map(function (r) { var c = Array.isArray(r) ? Array.from(r) : []; while (c.length < w) c.push(''); return c.map(function (v) { return v == null ? '' : typeof v === 'number' ? String(v) : String(v).replace(/[\t\r\n]+/g, ' '); }).join('\t'); }).join('\n');
+    }
+    // the table of a sheet: the header row directly above the numbers (a row of units under it joins it: "Pressure (psig)"), title rows left out
+    var RE_UNIT = /^[\[(]?\s*(psi[ga]?|bar[ga]?|[kM]?pa([ga]|\([ga]\))?|kg\/cm.{0,3}|°?\s*[fc]|deg\.?\s*[fc]|h|hrs?|hours?|min|s|sec|days?|date|time|[dmyh]{1,4}([\/:.\- ][dmyhs]{1,4})+|(m?m?scf|stb|bbls?|sm.|m.)\/d(ay)?|-|—)\s*[\])]?$/i;
+    function _sheetTable(rows) {
+        var R = (rows || []).map(function (r) { return Array.isArray(r) ? Array.from(r) : []; }), has = function (v) { return v != null && String(v).trim() !== ''; };
+        var sig = R.map(function (r) { var k = r.map(function (v, i) { return typeof v === 'number' ? i : -1; }).filter(function (i) { return i >= 0; }); return k.length && r.filter(has).length >= 2 ? k.join(',') : ''; });
+        var len = [], best = -1, i; for (i = R.length - 1; i >= 0; i--) { len[i] = sig[i] ? (sig[i + 1] === sig[i] ? len[i + 1] : 0) + 1 : 0; if (best < 0 || len[i] >= len[best]) best = i; }
+        if (best < 0 || len[best] < 5) return R;
+        for (i = 0; i < best; i++) if (sig[i] === sig[best] && len[i] >= 5) { best = i; break; }
+        // up from there while the rows still belong to the table: an empty or "n/a" cell, or an empty row, among the first rows is a gap, not the header
+        var isVal = function (v) { return typeof v === 'number' || /^[-+]?\d+([.,]\d+)*$|^\d{1,4}[\/.\-: ](\d{1,2}|jan|feb|mar|apr|may|jun|jul|aug|sep|oct|nov|dec)[a-z]*([\/.\-: T,]|$)/i.test(String(v == null ? '' : v).trim()); };
+        var gap = function (v) { return !has(v) || /^(#?n\/?a|nan|null|none|-+|—|\?+|\*+)$/i.test(String(v).trim()); }, cols = [];
+        R[best].forEach(function (v, k) { if (isVal(v)) cols.push(k); });
+        var isRow = function (r, k) { return (sig[k] && sig[k].split(',').length > 1) || isVal(r[cols[0]]) || (gap(r[cols[0]]) && cols.some(function (c) { return isVal(r[c]); })); };
+        for (i = best - 1; i >= 0; i--) if (R[i].some(has)) { if (!isRow(R[i], i)) break; best = i; }
+        var up = []; for (i = best - 1; i >= 0 && up.length < 2; i--) if (R[i].some(has)) up.push(R[i]);
+        var texts = function (r) { return r ? r.filter(has).length : 0; }, units = up.length && up[0].filter(has).every(function (v) { return RE_UNIT.test(String(v).trim()); });
+        var head = null;
+        if (units && texts(up[1]) >= 2) head = up[1].map(function (h, k) { var u = up[0][k]; u = has(u) ? String(u).trim().replace(/^[\[(]\s*|\s*[\])]$/g, '') : ''; return !u || /^[-—]$/.test(u) ? h : (has(h) ? String(h) : '') + ' (' + u + ')'; });
+        else if (texts(up[0]) >= 2) head = up[0];
+        return (head ? [head] : []).concat(R.slice(best));
+    }
+    function _sheetNums(rows) { return (rows || []).filter(function (r) { return Array.isArray(r) && r.filter(function (v) { return typeof v === 'number' && isFinite(v); }).length >= 2; }).length; }
+    // the sheet names a workbook hides (its own part lists them), in plain text
+    function _hiddenSheets(raw) {
+        var out = {}, un = function (s) { return s.replace(/&#x([0-9a-f]+);/gi, function (m, h) { return String.fromCodePoint(parseInt(h, 16)); }).replace(/&#(\d+);/g, function (m, d) { return String.fromCodePoint(+d); }).replace(/&lt;/g, '<').replace(/&gt;/g, '>').replace(/&quot;/g, '"').replace(/&apos;/g, "'").replace(/&amp;/g, '&'); };
+        try { raw = decodeURIComponent(escape(raw)); } catch (e) { /* not UTF-8: the names as they are */ }
+        (raw.match(/<(?:\w+:)?sheet\s[^>]*>/g) || []).forEach(function (t) { var n = /\sname\s*=\s*("([^"]*)"|'([^']*)')/.exec(t); if (n && /\sstate\s*=\s*["'](hidden|veryHidden)["']/.test(t)) out['$' + un(n[2] != null ? n[2] : n[3])] = 1; });
+        return out;
+    }
+    // a gauge table: its header names a time or date and a pressure
+    function _sheetIsGauge(rows) {
+        var h = (_sheetTable(rows)[0] || []).map(function (v) { return typeof v === 'string' ? v.toLowerCase() : ''; });
+        return h.some(function (x) { return /time|date|elapsed|stamp|hour|^hrs?\b|^t$|^t[ _(]/.test(x); }) && h.some(function (x) { return /press|^p$|^p[ _(]|psi|\bbar|kpa|mpa|bhp|whp|pdg|gauge/.test(x); });
+    }
+    function _loadWorkbook(f) {
+        var bad = function (t) { _status('bu_g_status', 'bad', t); return null; }, X = G.WTS_xlsx, Z = G.WTS_zip;
+        if (!X || typeof X.read !== 'function' || !Z || typeof Z.read !== 'function' || typeof f.arrayBuffer !== 'function') return G.Promise.resolve(bad('This workbook cannot be read here: save the sheet as CSV.'));
+        _status('bu_g_status', '', 'Reading the workbook…');
+        return f.arrayBuffer().then(function (ab) {
+            var b = new Uint8Array(ab);
+            return G.Promise.all([X.read(b), Z.read(b)]).then(function (a) {
+                var r = a[0], wb = ((a[1] && a[1].entries) || []).filter(function (e) { return e.name === 'xl/workbook.xml'; })[0], raw = '';
+                if (!r || !r.ok) return bad('The workbook could not be read' + (r && r.code === 'NOT_A_WORKBOOK' ? ' (not an .xlsx file)' : '') + ': save the sheet as CSV.');
+                if (!wb || !wb.data) return bad('The date system of this workbook could not be checked: save the sheet as CSV.');
+                for (var i = 0; i < wb.data.length; i++) raw += String.fromCharCode(wb.data[i]);
+                if (/date1904\s*=\s*["'](1|true)["']/i.test(raw)) return bad('This workbook counts its dates from 1904: save the sheet as CSV with the dates as text.');
+                var hid = _hiddenSheets(raw), all = Object.keys(r.sheets || {}), names = all.filter(function (n) { return !hid['$' + n]; }), left = all.filter(function (n) { return hid['$' + n]; }), num = names.filter(function (n) { return _sheetNums(r.sheets[n]) >= 5; });
+                // times stored as text have one number (the pressure) per row
+                if (!num.length) num = names.filter(function (n) { return (r.sheets[n] || []).filter(function (x) { return Array.isArray(x) && x.some(function (v) { return typeof v === 'number'; }); }).length >= 5; });
+                if (!num.length) return bad('No sheet of this workbook holds a table with numbers.' + (left.length ? ' Hidden sheets are not read: ' + left.slice(0, 3).join(', ') + (left.length > 3 ? ' …' : '') + '.' : ''));
+                var gs = num.filter(function (n) { return _sheetIsGauge(r.sheets[n]); }), use = gs[0] || num[0], rest = num.filter(function (n) { return n !== use; }).concat(left.map(function (n) { return n + ' (hidden)'; }));
+                return _parseGauge(_sheetText(_sheetTable(r.sheets[use])), f.name + ', sheet "' + use + '"' + (rest.length ? ' (not read: ' + rest.slice(0, 3).join(', ') + (rest.length > 3 ? ' …' : '') + ')' : ''), 'csv',
+                    gs.length ? '' : 'The header of sheet "' + use + '" does not name a time and a pressure: check that this is the gauge table and that the columns are right.');
+            });
+        }).then(null, function () { return bad('The workbook could not be read: save the sheet as CSV.'); });
+    }
     function _loadGauge() {
         var src = _val('bu_src');
         if (src === 'paste') return _parseGauge(_val('bu_g_paste'), 'pasted data', 'paste');
         var inp = _byId('bu_g_file'), f = inp && inp.files && inp.files[0];
-        if (f && /\.xlsx$/i.test(f.name || '')) { _status('bu_g_status', 'warn', 'Spreadsheets need the online spreadsheet reader; save the sheet as CSV (CSV works offline).'); return G.Promise.resolve(null); }
+        if (f && /\.xlsx$/i.test(f.name || '')) return _loadWorkbook(f);
         return _readFile(inp).then(function (r) {
             if (!r) { _status('bu_g_status', 'bad', 'Choose a gauge file first.'); return null; }
             return _parseGauge(r.text, r.name, 'csv');
@@ -2618,6 +2741,7 @@
         var S0 = _store();
         if (S0 && typeof S0.init === 'function') { try { S0.init(); } catch (e) { /* memory engine */ } }   // opens IndexedDB, warms the mirrors
         body.innerHTML = _markup();
+        _syncJump();
         var U = G.WTS_units;
         if (U && typeof U.tagInput === 'function') for (var k in TAGS) if (_own(TAGS, k)) U.tagInput(k, TAGS[k]);
         var root = _byId('bu_root');

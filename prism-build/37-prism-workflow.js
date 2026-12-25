@@ -869,7 +869,7 @@
                 source: lf.source || 'regression', modelKey: lf.modelKey, phys: phys, kind: lf.kind || 'pressure',
                 params: lf.params || null, eur: rateEUR(lf),
                 ci95: lf.ci95 || {}, r2: lf.r2, rmse: lf.rmse, aic: lf.aic, dAIC: lf.dAIC,
-                converged: lf.converged, stale: !!lf.stale, pRefSource: lf.pRefSource,
+                converged: lf.converged, stale: !!lf.stale, staleWhy: lf.staleWhy || '', pRefSource: lf.pRefSource,
                 identifiable: lf.identifiable || null, frozen: isArr(lf.frozen) ? toArr(lf.frozen) : [],
                 held: isArr(lf.heldFixed) ? toArr(lf.heldFixed) : []
             };
@@ -912,6 +912,10 @@
             };
             info.semilog.indicative = sl.indicative === true || info.semilog.warnings.some(function (w) {   // 5.0 integration: file 34's res.indicative too
                  return /indicative|disagree|storage|decreases|not a fraction|fewer than|biased/i.test(w); });
+            // Δp_skin, FE, DR and J are not results while an input they need is still a default value
+            var nd = typeof G.PRiSM_skinNeeds === 'function' ? G.PRiSM_skinNeeds(well, sl) : null;
+            info.semilog.needs = nd ? nd.keys : [];
+            if (info.semilog.needs.length) info.semilog.dpS = info.semilog.FE = info.semilog.DR = info.semilog.J = null;
             if (info.semilog.k == null && info.semilog.kh == null && info.semilog.S == null) info.semilog = null;
         }
         // Only a real fit gets a headline: st.interp can hold a 'manual' reading of the
@@ -925,14 +929,16 @@
         // (p* is computed), so a defaulted p_i is not reported there
         var prs0 = (ad && ad.ok && ad.pRefSource) || (lf && lf.pRefSource);
         var shutRef = (info.testType === 'buildup' || info.testType === 'falloff') && prs0 && prs0 !== 'pi' && prs0 !== 'first-sample' && prs0 !== 'extrapolated';
+        // A decline on rates alone uses neither the pressure nor the well and fluid inputs: no checks on them there
+        var rateOnly = hasData && !(isArr(ds.p) && ds.p.length) && !!(G.PRiSM && G.PRiSM.mode === 'decline');
         var defl = (well.defaulted || []).filter(function (k) { return !(shutRef && k === 'pi'); });
-        if (hasData && defl.length) {
+        if (hasData && defl.length && !rateOnly) {
             W.push({
                 id: 'defaulted', level: 'warn', action: 'accept',
                 text: 'Defaulted inputs: ' + defl.map(function (k) { return WELL_LABEL[k] || k; }).join(', ') + '.'
             });
         }
-        if (hasData && well.missing && well.missing.length) {
+        if (hasData && well.missing && well.missing.length && !rateOnly) {
             W.push({
                 id: 'missing', level: 'bad', action: 'data',
                 text: 'Missing inputs: ' + well.missing.map(function (k) { return WELL_LABEL[k] || k; }).join(', ') + ' — results stay in scale mode.'
@@ -945,8 +951,11 @@
             W.push({ id: 'pref', level: 'warn', action: 'data', text: 'Reference pressure extrapolated to t = 0 — skin may be biased. Enter pi to confirm.' });
         }
         if (lf && lf.stale) {
-            W.push({ id: 'stale', level: 'warn', action: 'analyse', text: 'Fit is out of date (data, period or model changed).' });
+            W.push({ id: 'stale', level: 'warn', action: 'analyse', text: lf.staleText || 'Fit is out of date (data, period or model changed).' });
         }
+        // the fit belongs to the other kind of period (a build-up fit beside a chosen drawdown)
+        var perNote = typeof G.PRiSM_fitPeriodNote === 'function' ? G.PRiSM_fitPeriodNote(lf, ad) : '';
+        if (perNote) W.push({ id: 'stale', level: 'warn', action: 'analyse', text: perNote });
         if (lf && lf.converged === false) {
             W.push({ id: 'noconv', level: 'warn', text: 'Fit did not converge — treat it as a starting point and refine.' });
         }
@@ -956,7 +965,7 @@
                 W.push({ id: 'ad' + i, level: 'info', text: String(m) });
             });
         }
-        if (ad && !ad.ok && hasData) W.push({ id: 'adfail', level: 'bad', text: ad.reason || 'Data cannot be analysed yet.' });
+        if (ad && !ad.ok && hasData && !rateOnly) W.push({ id: 'adfail', level: 'bad', text: ad.reason || 'Data cannot be analysed yet.' });
         if (info.semilog && info.semilog.warnings.length) {
             info.semilog.warnings.slice(0, 3).forEach(function (m, i) {
                 if (W.some(function (x) { return x.text === m; })) return;
@@ -964,7 +973,7 @@
             });
         }
         // line k against the model k: more than 10 % apart is worth a look (one of them is not reading radial flow)
-        if (info.semilog && info.fit && isNum(info.semilog.k) && isNum(info.fit.phys && info.fit.phys.k) && info.fit.phys.k > 0 &&
+        if (info.semilog && info.fit && info.fit.staleWhy !== 'inputs' && info.fit.staleWhy !== 'data' && isNum(info.semilog.k) && isNum(info.fit.phys && info.fit.phys.k) && info.fit.phys.k > 0 &&
             Math.abs(info.semilog.k / info.fit.phys.k - 1) > 0.10 && !(info.fit.modelKey === 'radialComposite')) {
             W.push({ id: 'slvsmodel', level: 'warn', text: 'Straight-line k ' + fmt(info.semilog.k) + ' md and model k ' + fmt(info.fit.phys.k) + ' md differ by ' +
                 fmtFixed(100 * Math.abs(info.semilog.k / info.fit.phys.k - 1), 0) + ' %: check the radial-flow window and the model.' });
@@ -1086,7 +1095,7 @@
                 if (isNum(rp.qi)) rows.push(kvRow('q_i', fmt(rp.qi) + (info.fluid === 'gas' ? ' Mscf/d' : ' STB/d')));
                 if (isNum(rp.Di)) rows.push(kvRow('D_i', fmt(rp.Di) + ' 1/d'));
                 if (isNum(rp.b)) rows.push(kvRow('b', fmtFixed(rp.b, 2)));
-                if (isNum(f.eur)) rows.push(kvRow('EUR', fmt(f.eur)));
+                if (isNum(f.eur)) rows.push(kvRow('EUR', fmt(f.eur) + (info.fluid === 'gas' ? ' Mscf' : ' STB')));
             }
             h.push(rows.length ? '<div class="prism-rail-kv">' + rows.join('') + '</div>'
                 : '<div class="prism-rail-line">The fit has no field-unit results (well inputs incomplete).</div>');
@@ -1110,6 +1119,7 @@
                 else if (isNum(sl.DR)) srows.push(kvRow('DR', fmtFixed(sl.DR, 2)));
                 if (isNum(sl.J)) srows.push(kvRow('J', fmt(sl.J) + (info.fluid === 'gas' ? ' Mscf/d/psi' : ' STB/d/psi')));
             } else srows.push(kvRow('Note', 'indicative — see the checks; Δp_skin, FE and J are not shown'));
+            if (sl.needs && sl.needs.length && !sl.indicative) srows.push(kvRow('Δp_skin, FE, J', '—', 'enter ' + sl.needs.map(function (k) { return WELL_LABEL[k] || k; }).join(', ') + ' (default now; k and S use them too)'));
             if (isNum(sl.pStar)) srows.push(kvRow('p*', fmt(sl.pStar, 5) + ' psia'));
             h.push('<div class="prism-rail-sec" id="prism_rail_semilog"><div class="prism-rail-h"><span>Straight line' +
                 (sl.method ? ' · ' + esc(String(sl.method).toUpperCase()) : '') + (sl.indicative ? ' · indicative' : '') + '</span>' + sourceChip('semilog') + '</div>' +
@@ -2409,13 +2419,12 @@
         return out;
     }
 
-    // C7 panel filter for the drawer: spec.modes in every mode; when() too in
-    // an ext mode (built-in modes list every panel as before).
+    // C7 panel filter for the drawer: spec.modes and when(), as on the step tabs (a panel that does not apply now is not listed).
     function panelAllowedNow(n, spec) {
         if (typeof G.PRiSM_panelModeAllows === 'function') {
             try { if (!G.PRiSM_panelModeAllows(parseInt(n, 10), spec)) return false; } catch (e) { return false; }
         } else if (isArr(spec.modes) && toArr(spec.modes).indexOf(curModeKey()) === -1) return false;
-        if (curModeExt() && typeof spec.when === 'function') {
+        if (typeof spec.when === 'function') {
             try { return !!spec.when(); } catch (e) { return false; }
         }
         return true;

@@ -598,6 +598,18 @@
         return 'Rates (and the AOF) are standard volumes at ' + B.text(b) + ' (app setting) — enter the test rates on that basis.';
     }
 
+    // Axis from zero with round marks for the host line chart (it adds a margin of pad × range on both sides and divides the axis by six): the
+    // min / max to pass and the decimals of the marks. room = share of the axis kept free above the data (the legend). Also used by the Oil Well IPR page.
+    G.WTS_axisFromZero = function (vMax, pad, room) {
+        var need = (vMax > 0 ? vMax : 1) / (1 - (room || 0)) / 6 * (1 - 1e-9), p10 = Math.pow(10, Math.floor(Math.log(need) / Math.LN10)), m = need / p10;
+        var st = [1, 1.5, 2, 2.5, 3, 4, 5, 6, 8, 10].filter(function (x) { return x >= m && (x % 1 === 0 || p10 >= 10); })[0] * p10, hi = 6 * st, r = hi / (1 + 2 * pad);
+        return { min: pad * r, max: hi - pad * r, dec: st >= 1 ? 0 : Math.min(4, Math.ceil(-Math.log(st) / Math.LN10 - 1e-9)) };
+    };
+    G.WTS_chartFromZero = function (cv, ds) {
+        var mx = function (k) { return ds.reduce(function (a, s) { return s.data.reduce(function (b, p) { return p && p[k] > b ? p[k] : b; }, a); }, 0); }, h = (cv.height || 340) - 80;
+        var X = G.WTS_axisFromZero(mx('x'), 0.05, 0), Y = G.WTS_axisFromZero(mx('y'), 0.08, ds.length > 1 ? Math.min(0.5, (16 * ds.length + 12) / h) : 0);
+        return { xMin: X.min, xMax: X.max, xDec: X.dec, yMin: Y.min, yMax: Y.max, yDec: Y.dec };
+    };
     function _drawChart(r) {
         var cv = _byId('gd_chart');
         if (!cv || typeof drawLineChart !== 'function') return;   // host-scope helper when injected
@@ -612,10 +624,10 @@
         if (litPts.length) ds.push({ label: 'LIT', color: '#58a6ff', data: litPts, points: false, dash: [6, 4], width: 2 });
         ds.push({ label: 'Test points', color: '#3fb950', data: testPts, points: true, width: 0.001 });
         try {
-            drawLineChart(cv, ds, {
+            drawLineChart(cv, ds, Object.assign(G.WTS_chartFromZero(cv, ds), {
                 xLabel: 'Gas rate (' + _lab('gasRateSmall', 'MSCFD') + ')',
-                yLabel: 'pwf (' + _lab('pressureA', 'psia') + ')', xMin: 0, yMin: 0, xDec: 0, yDec: 0
-            });
+                yLabel: 'pwf (' + _lab('pressureA', 'psia') + ')'
+            }));
         } catch (e) { /* chart is cosmetic */ }
     }
 

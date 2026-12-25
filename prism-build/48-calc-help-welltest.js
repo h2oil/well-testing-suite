@@ -115,7 +115,7 @@ wts: {
 },
 
 testlog: {
-  route: 'testlog', reviewed: 'v6.1', reviewedSrc: '773d982b', units: 'dual',
+  route: 'testlog', reviewed: 'v6.1', reviewedSrc: 'de751450', units: 'dual',
   keywords: ['readings', 'data sheet', 'flow period', 'clean-up', 'stability', 'cost', 'P50'],
   notDocumented: [{ pattern: '^tl_', why: 'set-up, tolerances, grid and hand-offs: on-page labels and Notes' }, { pattern: '^tc_', why: 'cost card: on-page labels and Notes' }],
   purpose: 'Test readings turned into net rates, [[glossary#gor|GOR]] and cumulatives per flow period, with stability and data checks.',
@@ -131,9 +131,10 @@ testlog: {
     { t: 'Open **Programme & cost** ⑦: From the test design or From the rule set fills the steps. Enter low / most-likely / high hours, resources with day rates, then Estimate.' },
   ],
   inputs: [{ label: 'Readings', text: 'Time, choke, pressures, meter readings or rates, [[glossary#bsw|BS&W]], sand.' },
-    { label: 'Tolerances', text: 'Your stability and clean-up criteria, not a standard.' }],
+    { label: 'Tolerances', text: 'Your stability and clean-up criteria: advice, not a standard.' }],
   outputs: [{ label: 'Periods', text: 'Net rates, GOR, cumulatives, stable or not, ±U95 (provisional). A rate from two meter readings counts from the earlier reading, so rows with only pressures between them lose no hours; any other rate counts from the row before.' },
     { label: 'CUM_GAP, INTERVAL_SPANS', text: 'Information: hours that no rate covers and what a meter moved between two periods; a rate averaged over more than its period, or over a shut-in. Nothing is filled in.' },
+    { label: 'CHOKE_MIX', text: 'Several choke sizes in one flow period: **Start a period at each choke change** splits it (Undo).' },
     { label: 'Sand erosion', text: 'With a flowline ID: at the atmospheric pressure of the sheet, else the site setting, else {{14.696|pressureA|3}}.' },
     { label: 'Programme & cost', text: 'Most-likely, mean and P10 / P50 / P90 time and cost, per step and resource; up to four concepts ranked by P50; cost to date from finished periods.' }],
   verdicts: [{ mark: '✓', match: 'No data-check', text: 'No gap, frozen gauge or gauge disagreement found.' }],
@@ -142,8 +143,8 @@ testlog: {
     result: ['**1,117.2 STB/d** net oil.'],
     check: { kind: 'compute', fn: 'WTS_testlog.compute', tol: 1e-6, input: [{ t: 0, bsw_pct: 2, oil: { mode: 'meter', m0_bbl: 1000, m1_bbl: 1050, interval_min: 60, mf: 1, api_obs: 35, t_hyd_F: 60, t_line_F: 60, shrink: 0.95 } }],
       expect: { 'rows.0.oil_stbd': 1117.2 } } },
-  tips: ['Log the separator conditions on the sample row: the report lists them.', 'No rates ship: the estimate is from your rates and durations, not a quotation.'],
-  pitfalls: ['Stable means within your tolerance: advice, not a criterion.', 'Independent durations understate P90 when delays are linked: compare with Fully correlated.', 'Sheets with rows between the meter readings show higher cumulatives than before release 6.2.'],
+  tips: ['Log the separator conditions on the sample row.', 'No rates ship: the estimate is from your rates and durations, not a quotation.'],
+  pitfalls: ['Linked delays: compare the P90 with Fully correlated.', 'Rows between meter readings: cumulatives are higher than before 6.2.'],
   noRefs: 'Rate chain of [[oilgas]]; tolerances are yours.',
   related: ['oilgas', 'aga3', 'prism'],
 },
@@ -180,7 +181,7 @@ casing: {
 },
 
 integrity: {
-  route: 'integrity', reviewed: 'v6.1', reviewedSrc: 'd966227d', units: 'dual',
+  route: 'integrity', reviewed: 'v6.1', reviewedSrc: '53d78c29', units: 'dual',
   keywords: ['burst', 'collapse', 'triaxial', 'von Mises', 'packer force', 'tubing movement', 'space-out', 'APB', 'MAASP', 'coiled tubing', 'stretch', 'free point'],
   notDocumented: [{ pattern: '^ig_', why: 'model-backed inputs on tabs ① to ⑤, labelled on the page and in the Notes' }],
   purpose: 'Screening checks of the casing and the test string for the well of [[wellperf]]: load cases, packer forces and annulus pressure.',

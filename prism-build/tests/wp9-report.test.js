@@ -240,11 +240,12 @@ module.exports = [
       st.params = app.toWin({ Cd: 50, S: 1.2, M: 3, F: 0.5, R: 400 });
       st.paramFreeze = app.toWin({ Cd: true, M: false });
       st.tcMatch = app.toWin({ logPM: -2.02, logTM: 4.6, source: 'match' });
+      // before the fit: a change of pi after a drawdown fit puts the fit out of date
+      if (typeof w.PRiSM_setWell === 'function') w.PRiSM_setWell(app.toWin({ pi: 4321 }), app.toWin({ source: 'user' }));
+      else { w.PRiSM_pvt.p_res = 4321; w.PRiSM_pvt.provenance.p_res = 'user'; }
       setFit(app, Object.assign({}, FIT, { modelKey: 'radialComposite', params: { Cd: 50, S: 1.2, M: 3, F: 0.5, R: 400 } }));
       st.model = 'radialComposite';
       w.PRiSM.mode = 'combined';
-      if (typeof w.PRiSM_setWell === 'function') w.PRiSM_setWell(app.toWin({ pi: 4321 }), app.toWin({ source: 'user' }));
-      else { w.PRiSM_pvt.p_res = 4321; w.PRiSM_pvt.provenance.p_res = 'user'; }
       const json = JSON.stringify(w.WTS_project._buildPayload());
       const mods = JSON.parse(json).modules;
       assert.ok(mods.prism && mods.prism.model === 'radialComposite', 'prism module saved');

@@ -747,7 +747,7 @@ function viewsFor(route) {
         if (m) m.setAttribute('data-sweep-scope', '1'); else window.__sweep.markNewOverlay(b);
       }, before); } });
     const v = [{ name: '2d', scope: '#pgBody', setup: mode('2d') }, { name: '3d', scope: '#pgBody', setup: mode('3d') }];
-    for (const m of ['2d', '3d']) for (const a of (m === '2d' ? ['scen', 'resetmenu', 'alarms'] : ['scen', 'resetmenu', 'alarms', 'viewmenu', 'colour', 'labels', 'quality'])) v.push(menuView(m, a));
+    for (const m of ['2d', '3d']) for (const a of (m === '2d' ? ['scen', 'resetmenu', 'alarms', 'viewmenu'] : ['scen', 'resetmenu', 'alarms', 'viewmenu', 'colour', 'labels', 'quality'])) v.push(menuView(m, a));
     v.push(exp);
     return v;
   }

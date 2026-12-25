@@ -56,6 +56,8 @@
 //   periods(rows?, opts) → PERIOD[]          validate(rows?, tol, opts?) → FINDING[]   opts {setup, periods} as for periods(); opts.fmt {n(v, dp),
 //                                            vol(v, 'STB' | 'bbl')} words CUM_GAP / INTERVAL_SPANS in display units (the page; without rows, as in the
 //                                            job report, WTS_testlog_store.fmt); absent = field units
+//   mixedChokes(rows?, opts) → [{id, sizes [1/64 in], inMean, meanSizes, changes [row], rows, text}] flow periods that hold more than one choke
+//                                            size without a stated reason (clean-up is one): said, never split by itself; also the finding CHOKE_MIX
 //   cleanup(rows?, criteria) → {ok, advisory, items[], label}
 //   reportModel(opts) → {ok, head, units, rows, sections[]}
 //   toPrism(periodIds, opts) → {ok, events[]}      sendToPrism(periodIds, opts) (writes PRiSM events)
@@ -506,6 +508,40 @@
         return out;
     }
 
+    // ── more than one choke size in a flow period ─────────────────────
+    // A choke typed in the Choke column without the event 'choke' starts no period. The periods of a stored sheet stay as they are; what is mixed is
+    // said here: the sizes in order, the rows where the size changes, and whether the rows of the mean (R-MEAN) hold more than one size.
+    function _mixed(R, segs, tol) {
+        var out = [];
+        segs.forEach(function (s) {
+            if (s.kind === 'shutin' || s.kind === 'cleanup') return;
+            var sizes = [], ch = [], last = null, bean = {};
+            s.rows.forEach(function (i) {
+                var c = R[i].choke_64;
+                if (_fin(c) && c > 0) { if (last !== null && c !== last) ch.push(i); if (sizes.indexOf(c) === -1) sizes.push(c); last = c; }
+                bean[i] = last;
+            });
+            if (sizes.length < 2) return;
+            var body = s.rows.slice(1).filter(function (i) { return R[i].rated; }), win = body.length >= tol.window_rows ? body.slice(body.length - tol.window_rows) : body, ms = [];
+            win.forEach(function (i) { if (bean[i] !== null && ms.indexOf(bean[i]) === -1) ms.push(bean[i]); });
+            var sz = function (a) { return (a.length > 6 ? a.slice(0, 5).map(String).concat('…', String(a[a.length - 1])) : a.map(String)).join(', '); };
+            out.push({ id: s.id, sizes: sizes, changes: ch, inMean: ms.length > 1, meanSizes: ms, rows: s.rows.slice(),
+                text: s.id + ' holds ' + sizes.length + ' choke sizes (' + sz(sizes) + ' /64 in): ' + (ms.length > 1 ? 'its averages mix them.' :
+                    ms.length ? 'its rates are the average of its last ' + win.length + ' rated row' + (win.length > 1 ? 's' : '') + ' (' + ms[0] + ' /64 in), its volumes are of all of them.' : 'its volumes mix them.') });
+        });
+        return out;
+    }
+    function mixedChokes(rows, opts) {
+        opts = _o(opts);
+        var c = _computed(rows, opts.setup);
+        return _mixed(c.rows, _segment(c.rows, opts, opts.setup || c.setup), _tol(opts.tol || opts, c.setup));
+    }
+    // the same words for a hand-off of the periods P
+    function _mixOf(P, c, opts) {
+        var ids = P.map(function (p) { return p.id; });
+        return _mixed(c.rows, _segment(c.rows, _o(opts), c.setup), _tol(_o(opts).tol, c.setup)).filter(function (m) { return ids.indexOf(m.id) !== -1; });
+    }
+
     // ── validate ──────────────────────────────────────────────────────
     function validate(rows, tolIn, opts) {
         opts = _o(opts);
@@ -570,6 +606,8 @@
         if (ck.flagged.length) add('CHOKE_RATE', 'info', ck.flagged.map(function (d) { return d.row; }),
             'Measured rate differs from the Choke Performance bean equation by more than ' + _f(CHOKE_BAND * 100, 0) + ' % on ' + ck.flagged.length + ' row' + (ck.flagged.length > 1 ? 's' : '') + ' (' + LABEL_PROV + ').',
             { detail: ck.flagged, checked: ck.checked });
+        // CHOKE_MIX: the choke changes inside a flow period
+        _mixed(R, _segment(R, opts, opts.setup || setup), tol).forEach(function (m) { add('CHOKE_MIX', 'warn', m.changes, m.text, { period: m.id, sizes: m.sizes }); });
         // RANGE
         var rng = {};
         function rr(field, j) { (rng[field] = rng[field] || []).push(j); }
@@ -840,6 +878,7 @@
             { type: 'readings', title: 'Test data sheet (readings)', items: [{ type: 'table', kind: 'readings', head: head.map(function (h, k) { return units[k] ? h + ' (' + units[k] + ')' : h; }),
                 rows: rows.map(function (rw) { return rw.map(function (v, k) { return (typeof v === 'number') ? Number(v).toFixed(READ_COLS[k][3]) : (v == null ? '—' : v); }); }) }] },
             { type: 'periods', title: 'Flow periods and stabilised rates', items: [perTable, { type: 'note', kind: 'criteria', text: 'Stable: the last ' + _tol(opts.tol, c.setup).window_rows + ' rated rows within ±' + _tol(opts.tol, c.setup).tol_pct + ' % of their mean — ' + LABEL_CRITERIA + '.' +
+                _mixOf(P, c, { periods: opts.periods, tol: opts.tol }).map(function (m) { return ' ⚠ ' + m.text; }).join('') +
                 (P.some(function (p) { return p.u95; }) ? ' U95: screening estimate — input uncertainties are your judgement (provisional).' : '') }] },
             { type: 'samples', title: 'Samples', items: samples.length ? [{ type: 'table', kind: 'samples', head: ['Bottle', 'Kind', 't (h)', 'Period', 'Sep P (psig)', 'Sep T (°F)', 'GOR (scf/STB)', 'Period stable'], rows: samples }]
                 : [{ type: 'note', kind: 'samples', text: 'No sampling rows.' }] },
@@ -882,6 +921,7 @@
                 if (r.sample || (r.event && r.event.type === 'sampling')) ev.push({ id: 'tl_' + p.id + '_s' + i, type: 'sampling', t: r.t, q: null, choke: null, label: r.sample ? r.sample.id : 'sample', note: r.sample ? r.sample.kind : '', source: 'testlog' });
             });
         });
+        _mixOf(s.sel, c, opts).forEach(function (m) { if (s.sel.some(function (p) { return p.id === m.id; })) warnings.push(m.text); });
         return { ok: ev.length > 0, events: ev, fluid: fl, warnings: warnings, errors: ev.length ? [] : ['No periods to send.'] };
     }
     function sendToPrism(periodIds, opts) {
@@ -913,31 +953,33 @@
             for (var j = k - 1; j >= 0; j--) if (s.all[j].kind === 'shutin') { var sr = s.all[j].rows, lw = null; for (var m = sr.length - 1; m >= 0 && lw === null; m--) if (_fin(R[sr[m]].whp_psig)) lw = R[sr[m]].whp_psig; if (lw !== null) pws = lw + pa; break; }
             out.push({ kind: p.stable === true ? 'stab' : 'trans', q: p.rates.gas_mscfd, pwf: whp + pa, pws: pws, row: out.length + 1, basis: 'wellhead', period: p.id });
         });
+        _mixOf(s.sel, { rows: R, setup: c.setup }, opts).forEach(function (m) { if (out.some(function (x) { return x.period === m.id; })) warnings.push(m.text); });
         if (out.length) warnings.push('Pressures are wellhead pressures + ' + _f(pa, 3) + ' psia (no bottom-hole gauge readings on the sheet): enter sandface values for a sandface deliverability.');
         return { ok: out.length > 0, rows: out, points: out, basis: 'wellhead', patm_psia: pa, warnings: warnings, errors: out.length ? [] : ['No flowing gas period with a WHP.'] };
     }
     function toWpTests(periodIds, opts) {
         opts = _o(opts);
         var c = _computed(opts.rows, opts.setup), R = c.rows, tol = _tol(opts.tol, c.setup);
-        var s = _selected(periodIds, Object.assign({}, opts, { rows: R, setup: c.setup })), out = [];
+        var s = _selected(periodIds, Object.assign({}, opts, { rows: R, setup: c.setup })), out = [], mix = _mixOf(s.sel, { rows: R, setup: c.setup }, opts);
         s.sel.forEach(function (p) {
             if (p.kind === 'shutin' || out.length >= 50) return;
+            var mx = mix.filter(function (m) { return m.id === p.id; })[0];
             var idx = _meanRows(R, p, tol.window_rows), last = R[p.rows[p.rows.length - 1]] || {};
             var id = String(p.id).replace(/[^A-Za-z0-9_-]/g, '').slice(0, 24) || ('T' + (out.length + 1));
             var dt = last.clock ? String(last.clock).slice(0, 24) : '';
-            out.push({ id: id, date: dt, use: true, note: ('Test Data Sheet period ' + p.id + (p.stable === true ? ' (stable)' : (p.stable === false ? ' (not stable)' : ''))).slice(0, 200),
+            out.push({ id: id, date: dt, use: true, note: ('Test Data Sheet period ' + p.id + (p.stable === true ? ' (stable)' : (p.stable === false ? ' (not stable)' : '')) + (mx ? '; choke sizes ' + mx.sizes.join(', ') + ' /64 in in this period' : '')).slice(0, 200),
                 q_o: _fin(p.rates.oil_stbd) ? p.rates.oil_stbd : null, q_w: _fin(p.rates.water_bwpd) ? p.rates.water_bwpd : null, q_g: _fin(p.rates.gas_mscfd) ? p.rates.gas_mscfd : null,
                 thp_psig: _meanOf(R, idx, 'whp_psig'), tht_F: _meanOf(R, idx, 'wht_F'), bean64: _fin(last.choke_64) ? last.choke_64 : null,
                 gaugeMd: null, gauge_psia: null, chp_psig: _meanOf(R, idx, 'csg_psig'), qinj_Mscfd: null });
         });
-        return { ok: out.length > 0, rows: out, warnings: [], errors: out.length ? [] : ['No flowing period to copy.'] };
+        return { ok: out.length > 0, rows: out, warnings: mix.map(function (m) { return m.text; }), errors: out.length ? [] : ['No flowing period to copy.'] };
     }
 
     G.WTS_testlog = {
         VERSION: VERSION, TOL: TOL, LABEL_CRITERIA: LABEL_CRITERIA, LABEL_PROV: LABEL_PROV, AGA3_MAP: AGA3_MAP, CHOKE_BAND: CHOKE_BAND,
         compute: compute, periods: periods, validate: validate, cleanup: cleanup, reportModel: reportModel,
         toPrism: toPrism, sendToPrism: sendToPrism, toGasdeliv: toGasdeliv, toWpTests: toWpTests,
-        stability: stability, aga3Input: aga3Input, netOil: netOil, sandCheck: sandCheck, chokeCheck: function (rows, setup) { var c = _computed(rows, setup); return chokeCheck(c.rows, c.setup, _patm(c.setup)); },
+        mixedChokes: mixedChokes, stability: stability, aga3Input: aga3Input, netOil: netOil, sandCheck: sandCheck, chokeCheck: function (rows, setup) { var c = _computed(rows, setup); return chokeCheck(c.rows, c.setup, _patm(c.setup)); },
         rows: function () { return _clone(_stored().rows); }, setup: function () { return _clone(_stored().setup); }
     };
     if (Array.isArray(G.__V5_STUBS)) { var ix = G.__V5_STUBS.indexOf('WTS_testlog'); if (ix !== -1) G.__V5_STUBS.splice(ix, 1); }

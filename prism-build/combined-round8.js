@@ -880,7 +880,10 @@ G.PRiSM_getAnalysisData = function PRiSM_getAnalysisData(ds, opts) {
     var mono = true;
     for (var z = 1; z < tv.lnx.length; z++) if (!(tv.lnx[z] > tv.lnx[z - 1])) { mono = false; break; }
     if (!mono && tf !== 'dt') {
-        warnings.push('The ' + tf + ' time function is not monotonic for this period: Δt is used for the derivative.');
+        var rep = 0;
+        for (var zr = 1; zr < t.length; zr++) if (!(t[zr] > t[zr - 1])) rep++;
+        warnings.push(rep ? rep + ' repeated time stamp' + (rep > 1 ? 's' : '') + ' in this period: ' + (tf === 'agarwal' ? 'Agarwal' : tf) + ' time needs increasing times, so Δt is used for the derivative.'
+            : 'The ' + tf + ' time function is not monotonic for this period: Δt is used for the derivative.');
         spec = { kind: 'dt', tp: tp, terms: [] };
         tf = 'dt';
         tv = _timeFnValues(spec, t);
@@ -1352,6 +1355,74 @@ function _normaliseFit(fit) {
     return f;
 }
 
+// What a pressure fit rests on, kept with it (fit.inputs): the rate steps, the well and fluid inputs, which of them were
+// default values, and the flow period. A change of any of them puts the fit out of date: its k and S belong to the old
+// inputs, and Δp_skin, FE or J worked out from the old kh and the new rate would be neither. The rate column of the record
+// itself is covered by the dataset mark. inputs: null = not known (a fit stored by an earlier release).
+var FIT_NAME = { q: 'q', B: 'B', mu: 'μ', ct: 'ct', h: 'h', phi: 'φ', rw: 'rw', pi: 'pi', tp: 'tp', tShut: 'shut-in time', pwf0: 'pwf at shut-in', fluid: 'fluid' };
+function _same(a, b) {
+    if (a == null || b == null) return a == null && b == null;
+    if (_num(a) && _num(b)) return Math.abs(a - b) <= 1e-9 * Math.max(Math.abs(a), Math.abs(b));
+    return a === b;
+}
+function _sameSteps(a, b) {
+    if (!a || !b || a.length !== b.length) return !a && !b;
+    for (var i = 0; i < a.length; i++) if (!_same(a[i].t, b[i].t) || !_same(a[i].q, b[i].q)) return false;
+    return true;
+}
+function _fitInputs(f) {
+    var ds = G.PRiSM_dataset, st = G.PRiSM_state || {};
+    if (!ds || !_isArr(ds.t) || !ds.t.length) return null;
+    var ri = _rateInfo(ds, st.activePeriod), w = _wellCore(ri.qFlow), pv = w.provenance, o = {};
+    ['q', 'B', 'mu', 'ct', 'h', 'phi', 'rw', 'pi', 'tp', 'tShut', 'pwf0', 'fluid'].forEach(function (k) { o[k] = w[k] == null ? null : w[k]; });
+    o.qData = pv.q === 'dataset';
+    o.rates = _multiRateSteps();
+    // the period of the fit is the one shown now, unless the fit says it is of the other kind (picked while a job ran)
+    var shut = !!(ri.period && ri.period.type === 'shut-in');
+    o.period = !f.testType || shut === (f.testType === 'buildup' || f.testType === 'falloff') ? ri.periodIndex : null;
+    o.def = WELL_KEYS.filter(function (k) { return pv[k] === 'default'; });
+    return o;
+}
+// → {changed: [names], text} of a fit against the inputs of now; changed is empty while the fit still holds.
+function _fitChanges(f) {
+    var none = { changed: [], def: [], text: '' };
+    if (!f || f.kind === 'rate') return none;
+    var s = G.PRiSM_pvt || {}, was = f.inputs, ch = [], def;
+    var w = _wellCore(null), now = w.provenance;
+    if (!was) {
+        // an earlier release kept only the names of the default inputs: entered since, the old values are not known
+        def = _isArr(f.inputsDefaulted) ? Array.prototype.slice.call(f.inputsDefaulted) : [];
+        ch = def.filter(function (k) { return now[k] !== 'default'; });
+        if (!ch.length) return { changed: [], def: def, text: '' };
+    } else {
+        def = _isArr(was.def) ? Array.prototype.slice.call(was.def) : [];
+        var mr = _multiRateSteps(), rates = !_sameSteps(was.rates, mr);
+        if (rates && !(was.rates && mr) && f.datasetHash === _dsHash(G.PRiSM_dataset)) {      // table against rate column: the same steps are the same rates
+            var S = _cleanSeries(G.PRiSM_dataset);
+            rates = !(S.Q && _sameSteps(was.rates || mr, _stepsFromData(S.T, S.Q)));
+        }
+        if (rates) ch.push('rates');
+        if (!rates && !(was.qData && s.qFromData !== false) && !_same(was.q, _num(s.q) ? s.q : null)) ch.push('q');
+        ['fluid', 'h', 'B', 'mu', 'phi', 'ct', 'rw'].forEach(function (k) { if (!_same(was[k], w[k] == null ? null : w[k])) ch.push(k); });
+        // pi counts only where Δp is measured from it (or from the stand-in used while it was missing)
+        if (/^(pi|first-sample|extrapolated)$/.test(f.pRefSource || '') && !_same(was.pi, w.pi)) ch.push('pi');
+        if (f.testType === 'buildup' || f.testType === 'falloff') ['tp', 'tShut', 'pwf0'].forEach(function (k) { if (!_same(was[k], w[k])) ch.push(k); });
+        // a default that was confirmed as it stands is an entered value: the fit holds
+        if (!ch.length) return { changed: [], def: def.filter(function (k) { return now[k] === 'default'; }), text: '' };
+    }
+    var text = ch.every(function (k) { return def.indexOf(k) >= 0; })
+        ? 'This fit was made with the default ' + def.map(function (k) { return FIT_NAME[k]; }).join(', ') + ': re-run the fit with the entered inputs.'
+        : ch.map(function (k, i) { return k === 'rates' ? (i ? 'rates' : 'Rates') : FIT_NAME[k]; }).join(', ') + ' changed since this fit: re-run the fit.';
+    return { changed: ch, def: def, text: text };
+}
+// The sentence for a fit shown beside another flow period than the one it was made on ('' when it is the same).
+G.PRiSM_fitPeriodNote = function PRiSM_fitPeriodNote(f, ad) {
+    if (!f || f.stale || f.kind === 'rate' || !ad || ad.ok === false || !f.testType || !ad.testType) return '';
+    if (f.testType !== ad.testType) return 'The fit was made on the ' + f.testType + ', not on the period shown.';
+    var p = f.inputs && f.inputs.period;
+    return _num(p) && _num(ad.periodIndex) && p !== ad.periodIndex ? 'The fit was made on period ' + (p + 1) + ' (' + f.testType + '), not on the period shown.' : '';
+};
+
 G.PRiSM_setLastFit = function PRiSM_setLastFit(fit) {
     if (!fit || typeof fit !== 'object') return null;
     var st = G.PRiSM_state = G.PRiSM_state || {};
@@ -1362,6 +1433,8 @@ G.PRiSM_setLastFit = function PRiSM_setLastFit(fit) {
     if (!_isArr(f.warnings)) f.warnings = [];
     if (f.timestamp == null) f.timestamp = _now();
     if (!f.datasetHash) f.datasetHash = _dsHash(G.PRiSM_dataset);
+    delete f.staleWhy; delete f.staleText; delete f.defaultsUsed;      // worked out on each read
+    if (f.inputs === undefined && f.kind !== 'rate') { try { f.inputs = _fitInputs(f); } catch (e0) { f.inputs = null; } }
     // Legacy mirrors so existing readers (Tab 6 results, interpretation) keep working.
     f.model = f.modelKey;
     f.R2 = f.r2; f.RMSE = f.rmse; f.AIC = f.aic; f.CI95 = f.ci95;
@@ -1382,6 +1455,15 @@ G.PRiSM_getLastFit = function PRiSM_getLastFit() {
     var h = _dsHash(G.PRiSM_dataset);
     c.stale = !!((c.datasetHash && h && c.datasetHash !== h) ||
                  (st.model && c.modelKey && st.model !== c.modelKey));
+    var other = !!(c.datasetHash && h && c.datasetHash !== h), chg = null;
+    try { chg = _fitChanges(c); } catch (e) { chg = null; }
+    c.staleWhy = other ? 'data' : (chg && chg.changed.length ? 'inputs' : (c.stale ? 'model' : ''));
+    c.staleText = c.staleWhy === 'inputs' ? chg.text : '';
+    if (c.staleWhy === 'inputs') c.stale = true;
+    if (chg) {
+        c.defaultsUsed = chg.def;
+        if (_isArr(c.inputsDefaulted) && c.inputs) c.inputsDefaulted = Array.prototype.filter.call(c.inputsDefaulted, function (k) { return chg.def.indexOf(k) >= 0; });
+    }
     if (st.semilog) c.semilog = _clone(st.semilog);
     return c;
 };
@@ -1652,8 +1734,16 @@ if (typeof G.addEventListener === 'function' && !G.__PRiSM_ptaCoreListeners) {
     });
 }
 
-// Restore on load (04 has already created PRiSM_state).
+// Restore on load (04 has already created PRiSM_state). The typed rate table comes back with it: the stored record is
+// committed at page start (19), before the PRiSM page opens, and its flow periods and straight line need the rates.
 try { if (G.PRiSM_state || _storage()) G.PRiSM_restoreState(); } catch (e) { /* ignore */ }
+try {
+    var _rates0 = typeof G.PRiSM_storedRates === 'function' ? G.PRiSM_storedRates() : [];
+    if (_rates0.length && !(G.PRiSM && _isArr(G.PRiSM.multiRate) && G.PRiSM.multiRate.length)) {
+        if (!G.PRiSM) G.PRiSM = { mode: 'transient', tab: 1, multiRate: [] };
+        G.PRiSM.multiRate = _rates0;
+    }
+} catch (e) { /* ignore */ }
 
 
 // ═══════════════════════════════════════════════════════════════
@@ -2405,6 +2495,24 @@ try { if (G.PRiSM_state || _storage()) G.PRiSM_restoreState(); } catch (e) { /* 
         return -Math.log(xf / (2 * rw));     // infinite-conductivity: rw′ = xf/2
     }
 
+    // Inputs still at their default value that Δp_skin, FE, DR, J and rw′ of this result need: those numbers are not shown
+    // until the inputs are entered (or accepted). pi is not needed by a build-up / fall-off measured from its own shut-in
+    // pressure (p* takes its place) nor by a fit that estimated pi; gas on m(p) does not use B.
+    // o: {testType, pRefSource, pseudo, piFitted}. → {keys, text: 'h, μ, rw'}
+    var NEED_KEYS = ['pi', 'q', 'h', 'B', 'mu', 'phi', 'ct', 'rw'];
+    var NEED_NAME = { pi: 'pi', q: 'q', h: 'h', B: 'B', mu: 'μ', phi: 'φ', ct: 'ct', rw: 'rw' };
+    function skinNeeds(well, o) {
+        o = o || {};
+        var pv = (well && well.provenance) || {}, src = o.pRefSource;
+        var ownRef = (o.testType === 'buildup' || o.testType === 'falloff') && src && src !== 'pi' && src !== 'first-sample' && src !== 'extrapolated';
+        var keys = NEED_KEYS.filter(function (k) {
+            if (pv[k] !== 'default') return false;
+            if (k === 'pi') return !(ownRef || o.piFitted);
+            return !(k === 'B' && o.pseudo);
+        });
+        return { keys: keys, text: keys.map(function (k) { return NEED_NAME[k]; }).join(', ') };
+    }
+
     function skinDecomposition(o) {
         o = o || {};
         var params = o.params || {};
@@ -3049,12 +3157,13 @@ try { if (G.PRiSM_state || _storage()) G.PRiSM_restoreState(); } catch (e) { /* 
         ];
         if (isNum(r.pStar)) rows.push(['Extrapolated pressure p* (psia)' + (gas ? ' — from m*' : ''), _fmt(r.pStar, 5)]);
         if (gas && isNum(r.dmS)) rows.push(['Skin Δm(p)S (psi²/cp)', _fmt(r.dmS, 4)]);
-        rows.push(['Skin pressure drop ΔpS (psi)', _fmt(r.dpS, 4)]);
-        rows.push(['Flow efficiency FE', _fmt(r.FE, 3)]);
-        rows.push(['Damage ratio DR', _fmt(r.DR, 3)]);
-        rows.push(['Productivity index J (per psi)', _fmt(r.J, 3)]);
-        rows.push(['Undamaged J_ideal (per psi)', _fmt(r.J_ideal, 3)]);
-        rows.push(['Effective wellbore radius rw′ (ft)', _fmt(r.rwEff, 3)]);
+        var need = skinNeeds(getWell(G.PRiSM_dataset), r), nd = need.keys.length ? '—' : null;
+        rows.push(['Skin pressure drop ΔpS (psi)', nd || _fmt(r.dpS, 4)]);
+        rows.push(['Flow efficiency FE', nd || _fmt(r.FE, 3)]);
+        rows.push(['Damage ratio DR', nd || _fmt(r.DR, 3)]);
+        rows.push(['Productivity index J (per psi)', nd || _fmt(r.J, 3)]);
+        rows.push(['Undamaged J_ideal (per psi)', nd || _fmt(r.J_ideal, 3)]);
+        rows.push(['Effective wellbore radius rw′ (ft)', nd || _fmt(r.rwEff, 3)]);
         rows.push(['Radius of investigation at ' + _fmt(r.tEnd, 3) + ' h (ft)', _fmt(r.rinv, 4)]);
         rows.push(['Storage C from unit slope (bbl/psi)', r.unitSlope && r.unitSlope.found ? _fmt(r.C, 3) : 'not seen']);
         rows.push(['Dimensionless storage CD', r.unitSlope && r.unitSlope.found ? _fmt(r.CD, 3) : '—']);
@@ -3064,6 +3173,7 @@ try { if (G.PRiSM_state || _storage()) G.PRiSM_restoreState(); } catch (e) { /* 
             html += '<tr><td class="prism-sl-l">' + row[0] + '</td><td class="prism-sl-v">' + row[1] + '</td></tr>';
         });
         html += '</table></div>';
+        if (nd) html += '<div class="prism-sl-warn" id="prism_sl_need">⚠ ΔpS, FE, DR, J and rw′ are not shown: enter ' + _esc(need.text) + ' (default values now, also used for k and S).</div>';
         var c = r.crossCheck || {};
         if (isNum(c.dpPrime_r)) {
             var okCls = c.pass ? 'prism-sl-ok' : (c.pass === null ? '' : 'prism-sl-bad');
@@ -3373,8 +3483,20 @@ try { if (G.PRiSM_state || _storage()) G.PRiSM_restoreState(); } catch (e) { /* 
             runAndStore(o);
             if (_byId('prism_sl_root')) _refreshPanel();
         }
+        // Another period or another rate history: the line, its window and its rate belong to the old one. A Horner / Agarwal
+        // choice does not carry over to a flowing period.
+        function periodChanged(ev) {
+            ['prism_sl_t0', 'prism_sl_t1', 'prism_sl_q'].forEach(function (id) { var e = _byId(id); if (e) e.value = ''; });
+            var sl = _state().semilog, o = sl && sl.opts;
+            if (o && (o.method === 'horner' || o.method === 'agarwal')) {
+                var ad = getAnalysisData(G.PRiSM_dataset, getWell(G.PRiSM_dataset), {});
+                if (ad && ad.testType !== 'buildup' && ad.testType !== 'falloff') o.method = 'auto';
+            }
+            recompute(ev);
+        }
         G.addEventListener('prism:dataset-loaded', recompute);
-        G.addEventListener('prism:well-changed', recompute);
+        G.addEventListener('prism:well-changed', function (ev) { if (!(ev && ev.detail && ev.detail.source === 'rates')) recompute(ev); });   // 'rates': its period-changed ran just before
+        G.addEventListener('prism:period-changed', periodChanged);
         G.addEventListener('prism:mode-changed', function () { if (pending && !(G.PRiSM && G.PRiSM.mode === 'dfit')) recompute(); });
     }
 
@@ -3390,6 +3512,7 @@ try { if (G.PRiSM_state || _storage()) G.PRiSM_restoreState(); } catch (e) { /* 
         return r;
     };
     G.PRiSM_skinSummary = skinSummary;
+    G.PRiSM_skinNeeds = skinNeeds;
     G.PRiSM_skinDecomposition = skinDecomposition;
     G.PRiSM_rateDependentSkin = rateDependentSkin;
     G.PRiSM_renderSemilogPanel = renderSemilogPanel;
@@ -3397,6 +3520,7 @@ try { if (G.PRiSM_state || _storage()) G.PRiSM_restoreState(); } catch (e) { /* 
     G.PRiSM_semilog_plot_mdh = plotMdhFallback;
     G.PRiSM_semilog = {
         version: 1,
+        dsHash: dsHash,
         analyse: semilogAnalysis,
         run: runAndStore,
         useAsSeed: useAsSeed,
@@ -7545,6 +7669,27 @@ function _skinFromInputs(inp) {
 }
 
 function _skinBlock(c, res) {
+    return _skinGate(c, res, _skinBlockAll(c, res));
+}
+// ΔpS, FE, DR, J and rw′ are not results while an input they need is still a default value (34 PRiSM_skinNeeds): they are
+// left out and the block says which inputs to enter. The same for a fit made on other inputs or another record: the old kh
+// with the rate and pressures of now is no result.
+function _skinNeedText(c, res) {
+    if (typeof G.PRiSM_skinNeeds !== 'function') return '';
+    var a = c.adata || {}, w = c.well || {}, nd = null;
+    try { nd = G.PRiSM_skinNeeds(w, { testType: a.testType || w.testType, pRefSource: a.pRefSource, pseudo: a.pseudo, piFitted: _isNum(res && res.pi) }); } catch (e) { nd = null; }
+    return nd && nd.keys.length ? nd.text : '';
+}
+function _skinGate(c, res, s) {
+    var f = c.fit, old = f && (f.staleWhy === 'inputs' || f.staleWhy === 'data');
+    var need = s ? _skinNeedText(c, res) : '';
+    if (!s || !(need || old)) return s;
+    ['dpS', 'FE', 'DR', 'J', 'J_ideal', 'rwa', 'CDe2S', 'dmS'].forEach(function (k) { s[k] = NaN; });
+    s.need = need;
+    s.why = old ? 're-run the fit, its ' + (f.staleWhy === 'inputs' ? 'inputs' : 'data') + ' have changed' : 'enter ' + need;
+    return s;
+}
+function _skinBlockAll(c, res) {
     var S = res.S, kh = res.kh, k = res.k, w = c.well || {};
     var sl = c.semilog;
     if (!_isNum(S)) return null;
@@ -7785,7 +7930,10 @@ function _ctx() {
     if (kind !== 'rate' && sl && typeof sl === 'object' && sl.ok !== false) {
         var same = true;
         if (sl.datasetHash && typeof G.PRiSM_datasetHash === 'function') {
-            try { same = sl.datasetHash === G.PRiSM_datasetHash(ds); } catch (e) { same = true; }
+            // 34 marks its result with its own record mark (not the C8 hash): compared with the wrong one, the straight line
+            // never reached the report, and a build-up had no p*, FE and J there
+            var own = G.PRiSM_semilog && G.PRiSM_semilog.dsHash;
+            try { same = sl.datasetHash === G.PRiSM_datasetHash(ds) || (typeof own === 'function' && sl.datasetHash === own(ds)); } catch (e) { same = true; }
         }
         if (same) c.semilog = sl;
     }
@@ -7891,6 +8039,9 @@ function reportData() {
         fit: fit, stale: !!(fit && fit.stale), units: _units(w.fluid),
         warnings: [], well: w
     };
+    // one sentence for every output: the fit does not belong to what is shown
+    model.check = model.stale ? (fit.staleText || 'The fit was made on different data or a different model. Re-run the fit before relying on these numbers.')
+        : (fit && typeof G.PRiSM_fitPeriodNote === 'function' ? G.PRiSM_fitPeriodNote(fit, a) : '');
     if (fit && Array.isArray(fit.warnings)) model.warnings = model.warnings.concat(fit.warnings);
     if (a && Array.isArray(a.warnings)) model.warnings = model.warnings.concat(a.warnings);
     model.warnings = model.warnings.filter(function (x, i, arr) { return x && arr.indexOf(x) === i; }).map(String);
@@ -8102,7 +8253,7 @@ function _paramRows(c) {
         if (v == null) return;
         var num = _isNum(v);
         rows.push({
-            key: key, label: label || key, unit: unit && unit !== '-' ? unit : '',
+            key: key, label: label || key, unit: unit === 'rate' ? _units((c.well || {}).fluid).q : (unit && unit !== '-' ? unit : ''),
             value: num ? v : (Array.isArray(v) ? '(' + v.length + ' items)' : String(v)),
             lo: Array.isArray(ci[key]) ? ci[key][0] : NaN, hi: Array.isArray(ci[key]) ? ci[key][1] : NaN,
             frozen: !!(st.paramFreeze && st.paramFreeze[key]),
@@ -8188,12 +8339,25 @@ function _resultRows(m, c) {
     }
     var ci = r.ci || {};
     var idf = (m.fit && m.fit.identifiable) || {};
-    function note(k) { return idf[k] === false ? 'not resolved by the data' : ''; }
+    // inputs a result rests on that are still default values are named beside it
+    var USES = { k: ['q', 'h', 'B', 'mu'], kh: ['q', 'B', 'mu'], C: ['q', 'B'], S: ['q', 'h', 'B', 'mu', 'phi', 'ct', 'rw'], rinv: ['q', 'h', 'B', 'mu', 'phi', 'ct'] };
+    USES.Cd = USES.S; USES.xf = USES.Lh = USES.rinv;
+    var gasM = !!(c.adata && c.adata.pseudo);
+    function dflt(k) {
+        var pv = (c.well && c.well.provenance) || {};
+        var d = (USES[k] || []).filter(function (x) { return pv[x] === 'default' && !(x === 'B' && gasM && k !== 'C'); });
+        // a fit keeps the defaults it was made with until it is run again
+        var fd = (m.fit && Array.isArray(m.fit.defaultsUsed) && m.fit.defaultsUsed) || [];
+        fd.forEach(function (x) { if (d.indexOf(x) < 0 && (USES[k] || []).indexOf(x) >= 0 && !(x === 'B' && gasM && k !== 'C')) d.push(x); });
+        d = (USES[k] || []).filter(function (x) { return d.indexOf(x) >= 0; });
+        return d.length ? 'uses default ' + d.map(function (x) { return x === 'mu' ? 'μ' : x === 'phi' ? 'φ' : x; }).join(', ') : '';
+    }
+    function note(k) { return [idf[k] === false ? 'not resolved by the data' : '', dflt(k)].filter(Boolean).join('; '); }
     if (c.kind === 'rate') return rows;
     add('k', 'Permeability k', r.k, 'md', 3, ci.k && ci.k[0], ci.k && ci.k[1], src, note('k'));
-    add('kh', 'Permeability-thickness kh', r.kh, 'md·ft', 4, ci.kh && ci.kh[0], ci.kh && ci.kh[1], src);
+    add('kh', 'Permeability-thickness kh', r.kh, 'md·ft', 4, ci.kh && ci.kh[0], ci.kh && ci.kh[1], src, dflt('kh'));
     add('C', 'Wellbore storage C', r.C, 'bbl/psi', 3, ci.C && ci.C[0], ci.C && ci.C[1], src, note('C'));
-    add('Cd', 'Dimensionless storage CD', r.Cd, '', 3, ci.Cd && ci.Cd[0], ci.Cd && ci.Cd[1], src);
+    add('Cd', 'Dimensionless storage CD', r.Cd, '', 3, ci.Cd && ci.Cd[0], ci.Cd && ci.Cd[1], src, dflt('Cd'));
     add('S', 'Skin S', r.S, '', 3, ci.S && ci.S[0], ci.S && ci.S[1], src, note('S'));
     if (!_isNum(r.S) && r.scaleMode) {
         rows.push({ key: 'S', label: 'Skin S', value: NaN, text: 'not identifiable (enter φ, ct, rw)', unit: '', sig: 3,
@@ -8213,8 +8377,13 @@ function _resultRows(m, c) {
         if (Array.isArray(d)) d.forEach(function (v, i) { add('dist' + i, 'Distance to boundary ' + (i + 1), v, 'ft', 3); });
         else for (var dk in d) if (_own(d, dk)) add('dist_' + dk, 'Distance to boundary (' + (labels[dk] || dk) + ')', d[dk], 'ft', 3);
     }
-    add('rinv', 'Radius of investigation (end of data)', r.rinv, 'ft', 4, NaN, NaN, 'derived');
+    add('rinv', 'Radius of investigation (end of data)', r.rinv, 'ft', 4, NaN, NaN, 'derived', dflt('rinv'));
     var s = m.skin;
+    if (s && s.why) {
+        [['dpS', 'Pressure drop due to skin ΔpS'], ['FE', 'Flow efficiency FE'], ['J', 'Productivity index J']].forEach(function (x) {
+            rows.push({ key: x[0], label: x[1], value: NaN, text: 'not shown: ' + s.why, unit: '', sig: 3, lo: NaN, hi: NaN, source: 'derived', note: '' });
+        });
+    }
     if (s) {
         add('dpS', 'Pressure drop due to skin ΔpS', s.dpS, 'psi', 3, NaN, NaN, 'derived');
         add('FE', 'Flow efficiency FE', s.FE, '', 3, NaN, NaN, 'derived');
@@ -8240,7 +8409,7 @@ function reportResults() {
         stale: m.stale, converged: f ? f.converged : undefined, iterations: f ? _num(f.iterations) : NaN,
         r2: f ? f.r2 : NaN, rmse: f ? f.rmse : NaN, rmseUnit: m.kind === 'rate' ? m.units.q : 'psi', aic: f ? f.aic : NaN,
         k: r.k, kh: r.kh, C: r.C, Cd: r.Cd, S: r.S, pi: _num(r.pi, r.piInput), xf: r.xf, Lh: r.Lh, rinv: r.rinv,
-        dpS: s.dpS, FE: s.FE, DR: s.DR, J: s.J, J_ideal: s.J_ideal, rwa: s.rwa, ci: r.ci || {},
+        check: m.check, skinNeed: s.need || '', dpS: s.dpS, FE: s.FE, DR: s.DR, J: s.J, J_ideal: s.J_ideal, rwa: s.rwa, ci: r.ci || {},
         narrative: m.interp ? m.interp.narrative : '', semilog: m.semilog, decline: m.decline,
         testType: m.header.testType, units: m.units
     };
@@ -8589,7 +8758,7 @@ function buildReportHTML(opts) {
         h += '<div class="rp-note n-amber"><b>No data.</b>Load pressure or rate data in PRiSM before issuing a report.</div>';
         return h;
     }
-    if (m.stale) h += '<div class="rp-note n-amber"><b>Check:</b>The fit was made on different data or a different model. Re-run the fit before relying on these numbers.</div>';
+    if (m.check) h += '<div class="rp-note n-amber"><b>Check:</b>' + _esc(m.check) + '</div>';
     if (!m.fit) h += '<div class="rp-note n-blue"><b>No model fit yet.</b>Results below come from the straight-line analysis and inputs only.</div>';
 
     // Key results
@@ -8694,8 +8863,8 @@ function _vol(v, u, bare) {
     var s = Math.round(v).toString(); if (!_f47dc()) s = s.replace(/\B(?=(\d{3})+(?!\d))/g, ',');
     return bare ? s : s + ' ' + ((u && u.vol) || 'STB');
 }
-function _declineHTML(d, u, pdf) {
-    var pairs = [
+function _declinePairs(d, u) {
+    return [
         ['Initial rate qi', _fmt(d.qi, 4) + ' ' + u.q], ['Initial decline Di', _fmt(d.Di, 3) + ' 1/d'],
         ['Annual nominal decline', _isNum(d.Di_yr) ? _fmt(d.Di_yr, 3) + ' 1/yr' : ''],
         ['Effective annual decline', _isNum(d.De) ? _fmt(100 * d.De, 3) + ' %' : ''], ['b-factor', _fmt(d.b, 3)],
@@ -8704,6 +8873,9 @@ function _declineHTML(d, u, pdf) {
         ['Produced to date', _vol(d.Np_hist, u)], [d.eurLabel, _vol(d.EUR, u)], ['Remaining', _vol(d.remaining, u)],
         ['Low / mid / high (P90 / P50 / P10)', _isNum(d.P50) ? _vol(d.P90, u, true) + ' / ' + _vol(d.P50, u, true) + ' / ' + _vol(d.P10, u) : '']
     ];
+}
+function _declineHTML(d, u, pdf) {
+    var pairs = _declinePairs(d, u);
     if (pdf) {
         return '<section class="rp-sec rp-out"><h2>Decline results</h2>' + _rpKV(pairs) +
             d.warnings.map(function (x) { return '<div class="rp-note n-amber">' + _esc(x) + '</div>'; }).join('') + '</section>';
@@ -8745,7 +8917,8 @@ function _skinHTML(m, pdf) {
     var s = m.skin || {}, pairs = [];
     if (m.skin) {
         pairs = [
-            ['Skin S', _fixed(s.S, 2)], ['Pressure drop due to skin ΔpS', _isNum(s.dpS) ? _fmt(s.dpS, 3) + ' psi' : ''],
+            ['Skin S', _fixed(s.S, 2)], ['ΔpS, FE, DR and J', s.why ? 'not shown: ' + s.why + (/^enter/.test(s.why) ? ' (default values now)' : '') : ''],
+            ['Pressure drop due to skin ΔpS', _isNum(s.dpS) ? _fmt(s.dpS, 3) + ' psi' : ''],
             ['Flow efficiency FE', _fmt(s.FE, 3)], ['Damage ratio DR', _fmt(s.DR, 3)],
             ['Productivity index J', _isNum(s.J) ? _fmt(s.J, 3) + ' ' + m.units.J : ''],
             ['J without skin', _isNum(s.J_ideal) ? _fmt(s.J_ideal, 3) + ' ' + m.units.J : ''],
@@ -8865,7 +9038,7 @@ function _tabHTML(m) {
             '<div class="prism-rpt-actions"><button type="button" class="btn btn-secondary" id="prism_report_goto_data">Go to Data</button></div>');
         return h + '</div>';
     }
-    if (m.stale) h += _warnHTML('This fit was made on different data or a different model. Re-run the fit before issuing the report.');
+    if (m.check) h += _warnHTML(m.check);
     if (!m.fit) {
         h += _card('No model fit yet', '<div class="prism-rpt-note">Run a fit on step ④ (Model &amp; fit) to add field-unit results with confidence intervals.</div>' +
             '<div class="prism-rpt-actions"><button type="button" class="btn btn-secondary" id="prism_report_goto_fit">Go to Model &amp; fit</button></div>');
@@ -9126,8 +9299,10 @@ function hostExportReport(title, html, subtitle) {
 // header, inputs, result rows with their numbers, straight-line block, warnings, extra sections), through the host WTS_report (read at call
 // time; absent → no line). Edit detection only ("Check report"), never a signature; a 'report' journal entry records it.
 function _fingerprintModel(m, title) {
-    return { format: 'prism', title: String(title || ''), header: m.header, model: m.model ? m.model.key : null, inputs: m.inputs, results: m.results,
+    var o = { format: 'prism', title: String(title || ''), header: m.header, model: m.model ? m.model.key : null, inputs: m.inputs, results: m.results,
         semilog: m.semilog, warnings: m.warnings, extra: m.extra, stale: !!m.stale };
+    if (m.check && !m.stale) o.check = m.check;
+    return o;
 }
 function _fingerprintHTML(m, title) {
     var R = G.WTS_report;
@@ -9147,7 +9322,8 @@ function exportReportPDF(opts) {
     var sub = [m.header.well, m.header.testLabel, m.header.periodLabel].filter(Boolean).join(' · ');
     try { if (typeof G.gtag === 'function') G.gtag('event', 'prism_report_pdf', { event_category: 'PRiSM', model: m.model ? m.model.key : 'none' }); } catch (e) {}
     html += _fingerprintHTML(m, title);
-    return hostExportReport(title, html, sub);
+    var hx = _extHeader(_modeExt(), m);       // a mode with its own report (DFIT) has its own name on the cover; the fingerprint keeps the text it always had
+    return hostExportReport(hx ? hx.title : title, html, sub);
 }
 
 // 5.1 (docs/V5X-PLAN.md 51-D7, §5.1-2): the PRiSM report as a report model for .xlsx workbooks, run snapshots and the auto-report —
@@ -9210,9 +9386,10 @@ function reportModel(opts) {
     if (!m.hasData) secs.push({ title: 'No data', items: [{ type: 'note', sem: 'amber', text: '⚠ Load pressure or rate data in PRiSM before issuing a report.', kind: 'result' }] });
     else {
         if (legacy) {
-            if (m.stale) secs.push({ title: 'Check', items: [{ type: 'note', sem: 'amber', text: '⚠ The fit was made on different data or a different model. Re-run the fit before relying on these numbers.', kind: 'result' }] });
+            if (m.check) secs.push({ title: 'Check', items: [{ type: 'note', sem: 'amber', text: '⚠ ' + m.check, kind: 'result' }] });
             if (m.results.length) secs.push({ title: 'Key results (field units)', items: [{ type: 'table', kind: 'result', head: ['Quantity', 'Value ± 95 % CI', 'Unit', 'Source'],
                 rows: m.results.map(function (r) { var v = _valueStr(r); return [{ t: r.label }, { t: v.full }, { t: r.unit || '–' }, { t: _sourceLabel(r.source) + (r.note ? ' (' + r.note + ')' : '') }]; }) }] });
+            if (m.decline) secs.push({ title: 'Decline results', items: _rmKV(_declinePairs(m.decline, u)).concat(m.decline.warnings.map(function (x) { return { type: 'note', sem: 'amber', text: '⚠ ' + x, kind: 'result' }; })) });
             if (m.stats || m.tc) secs.push({ title: 'Fit quality', items: _rmKV(_statsPairs(m)) });
             if (m.interp && (m.interp.narrative || m.interp.actions.length)) {
                 secs.push({ title: 'Interpretation', items: (m.interp.narrative ? [{ type: 'note', title: 'Interpretation', text: m.interp.narrative, kind: 'result' }] : [])
@@ -9303,6 +9480,80 @@ G.PRiSM_reportReady = reportReady;
 G.PRiSM_exportReport = exportReportPDF;
 G.PRiSM_reportFingerprintModel = function (opts) { var m = reportData(); return _fingerprintModel(m, 'Well Test Analysis' + (m.model ? ' — ' + m.model.label : '')); };   // 5.0 R-FP
 G.PRiSM_hostExportReport = hostExportReport;
+
+// The header buttons PDF, PNG, CSV, JSON and Copy results on the PRiSM page (window.WTS_pageExport[route][kind], called by the
+// host): the analysis, not the controls of the open tab. Without data each says so in the PRiSM status line and does nothing.
+function _hdrStatus(text, bad) {
+    var el = _hasDoc ? document.getElementById('prism_status') : null;
+    if (el) { el.textContent = text; if (el.style) el.style.color = bad ? 'var(--red)' : ''; }
+}
+function _hdrExport(run, own) {          // own: the export is the result of the mode (DFIT), so there has to be one
+    return function () {
+        var ds = G.PRiSM_dataset;
+        if (!ds || !ds.t || !ds.t.length) { _hdrStatus('No data loaded: load data on step ① first, then export.', true); return false; }
+        _hdrStatus('');
+        if (own && _modeExt() && !reportReady()) { _hdrStatus('Nothing to export yet: load a record for this mode and press ▶ Analyse first.', true); return false; }
+        try { return run(); } catch (e) { _hdrStatus('Export failed: ' + (e && e.message ? e.message : e), true); return false; }
+    };
+}
+function _hdrCSV() {
+    // a workspace mode with its own results (DFIT) exports its own data file, as its Export menu does
+    var ext = _modeExt(), it = ext && Array.isArray(ext.exportItems) ? ext.exportItems.filter(function (x) { return x && typeof x.fn === 'function'; })[0] : null;
+    if (!ext) return exportCSV();
+    if (!it) { _hdrStatus('This mode has no CSV export.', true); return false; }
+    var r = it.fn();
+    if (r && r.ok !== false) return r;
+    _hdrStatus('Nothing to export yet: ' + ((r && (r.reason || (r.errors && r.errors[0]))) || 'load a record for this mode and press ▶ Analyse first.'), true);
+    return false;
+}
+function _hdrJSON() {
+    var m = reportModel(), name = 'PRiSM_' + _slug(m.title || 'report') + '_' + _today().slice(0, 10) + '.json', text = JSON.stringify(m, null, 2);
+    if (typeof saveBlobWithDialog === 'function' && typeof Blob === 'function') {      // host scope: file dialog / share sheet
+        return saveBlobWithDialog(new Blob([text], { type: 'application/json' }), name, [{ description: 'JSON file', accept: { 'application/json': ['.json'] } }]);
+    }
+    return _download(name, text, 'application/json');
+}
+// The report model as text: "label: value" lines, tables tab-separated (as Copy results of the other pages).
+function reportText(m) {
+    m = m || reportModel({ plots: false });
+    var out = [m.title + (m.subtitle ? ' — ' + m.subtitle : '')];
+    m.sections.forEach(function (s) {
+        out.push('', s.title);
+        s.items.forEach(function (it) {
+            if (it.type === 'kv') out.push(it.label + ': ' + it.value);
+            else if (it.type === 'table') { if (it.head) out.push(it.head.join('\t')); it.rows.forEach(function (r) { out.push(r.map(function (c) { return c.t; }).join('\t')); }); }
+            else if (it.type === 'note') out.push((it.title && it.title !== s.title ? it.title + ': ' : '') + it.text);
+        });
+    });
+    return out.join('\n') + '\n';
+}
+function _hdrCopy() {
+    var text = reportText();
+    function old() {
+        try {
+            var ta = document.createElement('textarea');
+            ta.value = text; ta.setAttribute('readonly', ''); ta.style.position = 'fixed'; ta.style.left = '-9999px';
+            document.body.appendChild(ta); ta.select();
+            var ok = !!(document.execCommand && document.execCommand('copy'));
+            document.body.removeChild(ta);
+            return ok;
+        } catch (e) { return false; }
+    }
+    function done(ok) { _hdrStatus(ok ? 'Results copied.' : 'Copy failed: the browser gives no access to the clipboard.', !ok); return ok; }
+    var nav = G.navigator || (typeof navigator !== 'undefined' ? navigator : null), cb = nav && nav.clipboard;
+    if (cb && typeof cb.writeText === 'function') return Promise.resolve(cb.writeText(text)).then(function () { return done(true); }, function () { return done(old()); });
+    return Promise.resolve(done(old()));
+}
+G.PRiSM_reportText = reportText;
+G.WTS_pageExport = G.WTS_pageExport || {};          // merge, never replace
+G.WTS_pageExport.prism = Object.assign(G.WTS_pageExport.prism || {}, {
+    pdf: _hdrExport(function () { return exportReportPDF(); }, true),
+    png: _hdrExport(function () {
+        if (typeof G.PRiSM_exportPlotPNG !== 'function') { _hdrStatus('The plot export is not available.', true); return false; }
+        return G.PRiSM_exportPlotPNG(_state().activePlot || 'bourdet');
+    }),
+    csv: _hdrExport(_hdrCSV), json: _hdrExport(_hdrJSON, true), copy: _hdrExport(_hdrCopy, true)
+});
 G.PRiSM_report_internal = { fmt: _fmt, skinFromInputs: _skinFromInputs, bourdet: _bourdet, normFit: _normFit };
 
 // ───────────────────────────────────────────────────────────────────
@@ -10186,7 +10437,7 @@ G.PRiSM_report_internal = { fmt: _fmt, skinFromInputs: _skinFromInputs, bourdet:
                 source: lf.source || 'regression', modelKey: lf.modelKey, phys: phys, kind: lf.kind || 'pressure',
                 params: lf.params || null, eur: rateEUR(lf),
                 ci95: lf.ci95 || {}, r2: lf.r2, rmse: lf.rmse, aic: lf.aic, dAIC: lf.dAIC,
-                converged: lf.converged, stale: !!lf.stale, pRefSource: lf.pRefSource,
+                converged: lf.converged, stale: !!lf.stale, staleWhy: lf.staleWhy || '', pRefSource: lf.pRefSource,
                 identifiable: lf.identifiable || null, frozen: isArr(lf.frozen) ? toArr(lf.frozen) : [],
                 held: isArr(lf.heldFixed) ? toArr(lf.heldFixed) : []
             };
@@ -10229,6 +10480,10 @@ G.PRiSM_report_internal = { fmt: _fmt, skinFromInputs: _skinFromInputs, bourdet:
             };
             info.semilog.indicative = sl.indicative === true || info.semilog.warnings.some(function (w) {   // 5.0 integration: file 34's res.indicative too
                  return /indicative|disagree|storage|decreases|not a fraction|fewer than|biased/i.test(w); });
+            // Δp_skin, FE, DR and J are not results while an input they need is still a default value
+            var nd = typeof G.PRiSM_skinNeeds === 'function' ? G.PRiSM_skinNeeds(well, sl) : null;
+            info.semilog.needs = nd ? nd.keys : [];
+            if (info.semilog.needs.length) info.semilog.dpS = info.semilog.FE = info.semilog.DR = info.semilog.J = null;
             if (info.semilog.k == null && info.semilog.kh == null && info.semilog.S == null) info.semilog = null;
         }
         // Only a real fit gets a headline: st.interp can hold a 'manual' reading of the
@@ -10242,14 +10497,16 @@ G.PRiSM_report_internal = { fmt: _fmt, skinFromInputs: _skinFromInputs, bourdet:
         // (p* is computed), so a defaulted p_i is not reported there
         var prs0 = (ad && ad.ok && ad.pRefSource) || (lf && lf.pRefSource);
         var shutRef = (info.testType === 'buildup' || info.testType === 'falloff') && prs0 && prs0 !== 'pi' && prs0 !== 'first-sample' && prs0 !== 'extrapolated';
+        // A decline on rates alone uses neither the pressure nor the well and fluid inputs: no checks on them there
+        var rateOnly = hasData && !(isArr(ds.p) && ds.p.length) && !!(G.PRiSM && G.PRiSM.mode === 'decline');
         var defl = (well.defaulted || []).filter(function (k) { return !(shutRef && k === 'pi'); });
-        if (hasData && defl.length) {
+        if (hasData && defl.length && !rateOnly) {
             W.push({
                 id: 'defaulted', level: 'warn', action: 'accept',
                 text: 'Defaulted inputs: ' + defl.map(function (k) { return WELL_LABEL[k] || k; }).join(', ') + '.'
             });
         }
-        if (hasData && well.missing && well.missing.length) {
+        if (hasData && well.missing && well.missing.length && !rateOnly) {
             W.push({
                 id: 'missing', level: 'bad', action: 'data',
                 text: 'Missing inputs: ' + well.missing.map(function (k) { return WELL_LABEL[k] || k; }).join(', ') + ' — results stay in scale mode.'
@@ -10262,8 +10519,11 @@ G.PRiSM_report_internal = { fmt: _fmt, skinFromInputs: _skinFromInputs, bourdet:
             W.push({ id: 'pref', level: 'warn', action: 'data', text: 'Reference pressure extrapolated to t = 0 — skin may be biased. Enter pi to confirm.' });
         }
         if (lf && lf.stale) {
-            W.push({ id: 'stale', level: 'warn', action: 'analyse', text: 'Fit is out of date (data, period or model changed).' });
+            W.push({ id: 'stale', level: 'warn', action: 'analyse', text: lf.staleText || 'Fit is out of date (data, period or model changed).' });
         }
+        // the fit belongs to the other kind of period (a build-up fit beside a chosen drawdown)
+        var perNote = typeof G.PRiSM_fitPeriodNote === 'function' ? G.PRiSM_fitPeriodNote(lf, ad) : '';
+        if (perNote) W.push({ id: 'stale', level: 'warn', action: 'analyse', text: perNote });
         if (lf && lf.converged === false) {
             W.push({ id: 'noconv', level: 'warn', text: 'Fit did not converge — treat it as a starting point and refine.' });
         }
@@ -10273,7 +10533,7 @@ G.PRiSM_report_internal = { fmt: _fmt, skinFromInputs: _skinFromInputs, bourdet:
                 W.push({ id: 'ad' + i, level: 'info', text: String(m) });
             });
         }
-        if (ad && !ad.ok && hasData) W.push({ id: 'adfail', level: 'bad', text: ad.reason || 'Data cannot be analysed yet.' });
+        if (ad && !ad.ok && hasData && !rateOnly) W.push({ id: 'adfail', level: 'bad', text: ad.reason || 'Data cannot be analysed yet.' });
         if (info.semilog && info.semilog.warnings.length) {
             info.semilog.warnings.slice(0, 3).forEach(function (m, i) {
                 if (W.some(function (x) { return x.text === m; })) return;
@@ -10281,7 +10541,7 @@ G.PRiSM_report_internal = { fmt: _fmt, skinFromInputs: _skinFromInputs, bourdet:
             });
         }
         // line k against the model k: more than 10 % apart is worth a look (one of them is not reading radial flow)
-        if (info.semilog && info.fit && isNum(info.semilog.k) && isNum(info.fit.phys && info.fit.phys.k) && info.fit.phys.k > 0 &&
+        if (info.semilog && info.fit && info.fit.staleWhy !== 'inputs' && info.fit.staleWhy !== 'data' && isNum(info.semilog.k) && isNum(info.fit.phys && info.fit.phys.k) && info.fit.phys.k > 0 &&
             Math.abs(info.semilog.k / info.fit.phys.k - 1) > 0.10 && !(info.fit.modelKey === 'radialComposite')) {
             W.push({ id: 'slvsmodel', level: 'warn', text: 'Straight-line k ' + fmt(info.semilog.k) + ' md and model k ' + fmt(info.fit.phys.k) + ' md differ by ' +
                 fmtFixed(100 * Math.abs(info.semilog.k / info.fit.phys.k - 1), 0) + ' %: check the radial-flow window and the model.' });
@@ -10403,7 +10663,7 @@ G.PRiSM_report_internal = { fmt: _fmt, skinFromInputs: _skinFromInputs, bourdet:
                 if (isNum(rp.qi)) rows.push(kvRow('q_i', fmt(rp.qi) + (info.fluid === 'gas' ? ' Mscf/d' : ' STB/d')));
                 if (isNum(rp.Di)) rows.push(kvRow('D_i', fmt(rp.Di) + ' 1/d'));
                 if (isNum(rp.b)) rows.push(kvRow('b', fmtFixed(rp.b, 2)));
-                if (isNum(f.eur)) rows.push(kvRow('EUR', fmt(f.eur)));
+                if (isNum(f.eur)) rows.push(kvRow('EUR', fmt(f.eur) + (info.fluid === 'gas' ? ' Mscf' : ' STB')));
             }
             h.push(rows.length ? '<div class="prism-rail-kv">' + rows.join('') + '</div>'
                 : '<div class="prism-rail-line">The fit has no field-unit results (well inputs incomplete).</div>');
@@ -10427,6 +10687,7 @@ G.PRiSM_report_internal = { fmt: _fmt, skinFromInputs: _skinFromInputs, bourdet:
                 else if (isNum(sl.DR)) srows.push(kvRow('DR', fmtFixed(sl.DR, 2)));
                 if (isNum(sl.J)) srows.push(kvRow('J', fmt(sl.J) + (info.fluid === 'gas' ? ' Mscf/d/psi' : ' STB/d/psi')));
             } else srows.push(kvRow('Note', 'indicative — see the checks; Δp_skin, FE and J are not shown'));
+            if (sl.needs && sl.needs.length && !sl.indicative) srows.push(kvRow('Δp_skin, FE, J', '—', 'enter ' + sl.needs.map(function (k) { return WELL_LABEL[k] || k; }).join(', ') + ' (default now; k and S use them too)'));
             if (isNum(sl.pStar)) srows.push(kvRow('p*', fmt(sl.pStar, 5) + ' psia'));
             h.push('<div class="prism-rail-sec" id="prism_rail_semilog"><div class="prism-rail-h"><span>Straight line' +
                 (sl.method ? ' · ' + esc(String(sl.method).toUpperCase()) : '') + (sl.indicative ? ' · indicative' : '') + '</span>' + sourceChip('semilog') + '</div>' +
@@ -11726,13 +11987,12 @@ G.PRiSM_report_internal = { fmt: _fmt, skinFromInputs: _skinFromInputs, bourdet:
         return out;
     }
 
-    // C7 panel filter for the drawer: spec.modes in every mode; when() too in
-    // an ext mode (built-in modes list every panel as before).
+    // C7 panel filter for the drawer: spec.modes and when(), as on the step tabs (a panel that does not apply now is not listed).
     function panelAllowedNow(n, spec) {
         if (typeof G.PRiSM_panelModeAllows === 'function') {
             try { if (!G.PRiSM_panelModeAllows(parseInt(n, 10), spec)) return false; } catch (e) { return false; }
         } else if (isArr(spec.modes) && toArr(spec.modes).indexOf(curModeKey()) === -1) return false;
-        if (curModeExt() && typeof spec.when === 'function') {
+        if (typeof spec.when === 'function') {
             try { return !!spec.when(); } catch (e) { return false; }
         }
         return true;
@@ -14571,7 +14831,7 @@ G.PRiSM_report_internal = { fmt: _fmt, skinFromInputs: _skinFromInputs, bourdet:
         var nSame = arr.filter(function (r) { return isRecord(r) && r.datasetHash === hash; }).length;
         var nm = str(name, 60) || ('Fit ' + (nSame + 1) + ' — ' + modelName(f.modelKey));
         var fit = clone(f);
-        delete fit.stale; delete fit.semilog;
+        delete fit.stale; delete fit.staleWhy; delete fit.staleText; delete fit.defaultsUsed; delete fit.semilog;
         if (fit.bootstrap) fit.bootstrap = { n: fit.bootstrap.n, failures: fit.bootstrap.failures, ci: fit.bootstrap.ci };
         var well = null, ad = null;
         if (fit.kind !== 'rate') {
@@ -14639,6 +14899,7 @@ G.PRiSM_report_internal = { fmt: _fmt, skinFromInputs: _skinFromInputs, bourdet:
         var f = clone(r.fit);
         delete f.modelName;
         f.source = f.source || 'saved';
+        if (f.inputs === undefined) f.inputs = null;      // saved by an earlier release: its inputs are not known
         if (typeof G.PRiSM_setLastFit === 'function') G.PRiSM_setLastFit(f);
         else { s.lastFit = f; dispatch('prism:fit-updated', { source: 'workspace' }); }
         rerenderAll();
@@ -16239,7 +16500,7 @@ G.PRiSM_report_internal = { fmt: _fmt, skinFromInputs: _skinFromInputs, bourdet:
         } else {
             var pbV = inp && isNum(num(inp.pb)) ? num(inp.pb) : null;
             h += '<label>Bubble point pb (psia)<input id="prism_dl_pbub" type="number" step="any" value="' + (isNum(pbV) ? pbV : '') + '" placeholder="from PVT"></label>' +
-                 '<label>Flow efficiency FE<input id="prism_dl_fe" type="number" step="any" value="' + (inp && isNum(inp.fe) ? inp.fe : '') + '" placeholder="from straight line"></label>';
+                 '<label>Flow efficiency FE<input id="prism_dl_fe" type="number" step="any" value="' + (inp && isNum(inp.fe) ? inp.fe : '') + '" placeholder="1.0 if left empty"></label>';
         }
         h += '</div>';
         h += '<div class="prism-gas-tw"><table><thead><tr><th>#</th><th>q (' + esc(gas ? 'Mscf/d' : 'STB/d') + ')</th><th>pwf (psia)</th>' + (gas ? '<th>pws before (psia)</th><th>Point</th>' : '') + '</tr></thead><tbody>' +
@@ -21475,10 +21736,12 @@ G.PRiSM_report_internal = { fmt: _fmt, skinFromInputs: _skinFromInputs, bourdet:
             return m;
         }
         m.ok = true;
-        var match = matchFromFit(fit, 'homogeneous');
+        // a fit of other inputs or another record is no match for this line
+        var old = !!(fit && (fit.staleWhy === 'inputs' || fit.staleWhy === 'data'));
+        var match = old ? null : matchFromFit(fit, 'homogeneous');
         m.matchAvailable = !!match;
-        if (fit && !match) m.warnings.push(warning('noPhys', 'info', 'The current fit has no physical k and S: line vs match not checked.'));
-        if (fit && fit.stale) m.warnings.push(warning('stale', 'warn', 'The fit is for another dataset or model: re-run the fit.'));
+        if (fit && !match && !old) m.warnings.push(warning('noPhys', 'info', 'The current fit has no physical k and S: line vs match not checked.'));
+        if (fit && fit.stale) m.warnings.push(warning('stale', 'warn', fit.staleText || 'The fit is for another dataset or model: re-run the fit.'));
         if (sp.tpUnknown) {
             m.warnings.push(warning('tpUnknown', 'warn', 'Producing time unknown: the checks assume ' + sig(spec.history.tPrepend_h) +
                 ' h at the entered rate (30 days or 10 × the shut-in, the longer). p* is not shown and the flow efficiency uses pi. Enter tp or the rate history in Well & Test.'));
@@ -21646,6 +21909,12 @@ G.PRiSM_report_internal = { fmt: _fmt, skinFromInputs: _skinFromInputs, bourdet:
                 m.notes.push('Gas: Δp skin and flow efficiency need the m(p) table (gas gravity and temperature in Well & Test); not shown.');
             } else if (gas) {
                 m.notes.push('Gas: Δp skin is Δm_S = 0.8686·m·S′ converted to psi through the m(p) table at pwf; S′ includes D·q.');
+            }
+            // not results while an input they need is still a default value (34 PRiSM_skinNeeds)
+            var need = typeof G.PRiSM_skinNeeds === 'function' ? G.PRiSM_skinNeeds(well, { testType: adata.testType, pRefSource: adata.pRefSource, pseudo: gas }) : null;
+            if (need && need.keys.length) {
+                m.products.dpSkin_psi = m.products.FE = m.products.DR = m.products.piRatio = null; m.products.guard = false;
+                m.notes.push('Δp skin, flow efficiency and PI ratio are not shown: enter ' + need.text + ' (default values now).');
             }
             m.rinv_ft = fin(re);
         }
@@ -32866,13 +33135,12 @@ G.PRiSM_report_internal = { fmt: _fmt, skinFromInputs: _skinFromInputs, bourdet:
         var dir = kind === 'down' ? 'down' : 'up';
         var steps = ev.steps.filter(function (s) { return s.dir === dir; });
         if (steps.length < 2) return null;
-        if (run['_' + kind]) return run['_' + kind];
-        var r = null;
-        try {
+        var r = run['_' + kind] || null;
+        if (!r) try {
             if (kind === 'down' && W && typeof W.stepDown === 'function') r = W.stepDown(steps.map(function (s) { return { q: s.q, p: s.pSettled, n: s.n, t: s.t1 }; }), { beta: 0.5 });
             if (kind === 'up' && W && typeof W.stepRate === 'function') r = W.stepRate(steps.map(function (s) { return { q: s.q, t0: s.t0, t1: s.t1 }; }), { stabFrac: 0.3, seed: 1 });
         } catch (e) { r = null; }
-        try { Object.defineProperty(run, '_' + kind, { value: r, enumerable: false, configurable: true, writable: true }); } catch (e) { /* frozen */ }
+        if (r) try { Object.defineProperty(run, '_' + kind, { value: r, enumerable: false, configurable: true, writable: true }); } catch (e) { /* frozen */ }
         return { steps: steps, res: (r && r.ok) ? r : null };
     }
     B.dfitStepDown = function (run) {
@@ -35116,6 +35384,7 @@ G.PRiSM_report_internal = { fmt: _fmt, skinFromInputs: _skinFromInputs, bourdet:
     function onLeave(next) { cancelAnalyse(); if (_lkJob) _lkJob.cancelled = true; _closeOverride(); return next; }
     var EXT = {
         label: 'DFIT (fracture injection)', testType: 'falloff', stateKey: 'dfit',
+        help: { 1: 'dfit', 2: 'dfit-closure', 3: 'dfit-closure', 4: 'dfit-aca', 5: 'dfit-report' },      // guide section per step for the ? button (5 also for Tools)
         steps: { 1: 'Data & events', 2: 'ISIP & friction', 3: 'Pre-closure', 4: 'After-closure & model', 5: 'Report' },
         tabs: { 1: 1, 3: 2, 5: 7 },
         stepView: { 2: function (host) { return G.PRiSM_dfit_renderStep2(host); }, 4: function (host) { return G.PRiSM_dfit_renderStep4(host); } },

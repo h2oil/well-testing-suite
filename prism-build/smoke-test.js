@@ -224,6 +224,9 @@ checks.push(['PRiSM_MODELS count >= 45', modelCount >= 45]);
   ['WTS_3d.isSupported() false in node', !!win.WTS_3d && win.WTS_3d.isSupported() === false],
   ['window.WTS_live',                typeof win.WTS_live === 'object'],
   ['WTS_live.mount',                 typeof (win.WTS_live||{}).mount === 'function'],
+  // 6.3: the rig view and the door to the pictures of the simulator
+  ['WTS_simRig view / diff / TABLE', !!win.WTS_simRig && typeof win.WTS_simRig.view === 'function' && typeof win.WTS_simRig.diff === 'function' && !!win.WTS_simRig.TABLE],
+  ['WTS_simView door (20 methods, both classic pictures)', (() => { const V = win.WTS_simView; if (!V || V.METHODS.length !== 20) return false; const l = Array.from(V.list()).map((x) => x.id); return l.includes('classic3d') && l.includes('classic2d'); })()],
   ['window.wtsDrawDiag bridge',      typeof win.wtsDrawDiag === 'function'],
   ['window.WTS_DIAG_LAYOUT',         !!(win.WTS_DIAG_LAYOUT && win.WTS_DIAG_LAYOUT.tx && win.WTS_DIAG_LAYOUT.tx.length === 6 && win.WTS_DIAG_LAYOUT.W === 1200)],
 ].forEach((c) => checks.push(c));
