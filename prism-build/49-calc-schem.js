@@ -633,7 +633,7 @@
     function _viewTo(name) {      // the tab is open: the page follows
         // a small panel (add a string) stays with what was typed in it while the drawing and the tally are looked at; a large one would cover the tab that was asked for
         if (ST.dlg && !(_dlgSmall(ST.dlg.key) && /^(?:drawing|tally)$/.test(name))) _close(true);
-        ST.helpOn = false; ST.side = false; ST.rail = null; ST.view = name; ST.seen = true;
+        ST.helpOn = false; ST.side = false; ST.sideHelp = false; ST.rail = null; ST.view = name; ST.seen = true;
         _paint('view');
         _pdfTip();
     }
@@ -885,7 +885,7 @@
     function _segs() {
         var d = _doc(), UIK = G.WTS_ui, put = function (at, act, view, o) {
             var tmp = d.createElement('div'), e = $(at), s; if (!e || !e.parentNode) return null;
-            s = UIK.seg(tmp, o); s.el.setAttribute('data-wsb-for', view); s.el.setAttribute('data-wsb-more', ''); s.el.id = at;
+            s = UIK.seg(tmp, o); s.el.setAttribute('data-wsb-for', view); s.el.setAttribute('data-wsb-more', ''); s.el.setAttribute('data-help', view === 'sheet' ? 'sheet' : 'views'); s.el.id = at;
             Array.prototype.slice.call(s.el.querySelectorAll('[role="radio"]')).forEach(function (b) { b.setAttribute('data-act', act); if (view === 'sheet') b.setAttribute('data-wsb-to', 'sheet'); });
             e.parentNode.replaceChild(s.el, e); return s; };
         SEG.mode = put('wsb_sg_mode', 'mode', 'drawing', { label: 'Drawing', short: true, value: 'simple', items: [{ id: 'simple', label: 'Simple', title: 'The schematic: long pipe intervals are shortened' }, { id: 'true', label: 'True', title: 'The well along its real path, lengths to scale' }],
@@ -940,7 +940,7 @@
         if (!_hasLine(ST.view)) _setView('drawing');
         _close(true);
         var x = { key: key, m: m, slot: 'dialog', name: null, arg: arg }, title = String((typeof m.titleOf === 'function' && m.titleOf(api(), arg)) || m.title || '');
-        box.innerHTML = '<section class="wsb-ext" data-wsb-ext="' + key + '"><div class="wsb-dlg-h"><div class="wsb-ext-t">' + esc(title) + '</div>' +
+        box.innerHTML = '<section class="wsb-ext" data-wsb-ext="' + key + '" data-help="' + _dlgHelp(key, arg) + '"><div class="wsb-dlg-h"><div class="wsb-ext-t">' + esc(title) + '</div>' +
             '<button type="button" class="wsb-btn" data-act="dlgclose" aria-label="Close ' + esc(title || 'the panel') + '">Close</button></div><div class="wsb-ext-b"></div></section>';
         box.setAttribute('aria-label', title || 'Panel');
         box.style.display = '';
@@ -951,6 +951,7 @@
         _syncToolbar(_M()); _frame(); box.scrollTop = 0;
         try { if (typeof m.render === 'function') m.render(api(), 'open', arg); } catch (e) { _log('module "' + key + '" render', e); }
         var first = x.el ? x.el.querySelector('input, select, textarea') : null;
+        if (first) box.removeAttribute('data-help'); else box.setAttribute('data-help', _dlgHelp(key, arg));      // without a field the box itself has the focus
         try { (first || box).focus({ preventScroll: true }); } catch (e2) { /* focus is a convenience */ }
         return true;
     }
@@ -1169,7 +1170,7 @@
         if (ss) {
             _morph(ss, strs.map(function (s, i) {
                 var on = s.id === sid;
-                return '<button type="button" role="tab" id="wsb_st_' + esc(s.id) + '" class="wts-tab wsb-tab" data-act="sid" data-v="' + esc(s.id) + '" aria-selected="' + on + '" tabindex="' + ((on || (!sid && i === 0)) ? 0 : -1) + '">' + esc(s.name) + '</button>';
+                return '<button type="button" role="tab" id="wsb_st_' + esc(s.id) + '" class="wts-tab wsb-tab" data-act="sid" data-v="' + esc(s.id) + '" data-help="' + (ST.view === 'tally' ? 'tally' : 'drawing') + '" aria-selected="' + on + '" tabindex="' + ((on || (!sid && i === 0)) ? 0 : -1) + '">' + esc(s.name) + '</button>';
             }).join(''));
             ss.style.display = strs.length ? '' : 'none';
             var tabs = sid + '|' + strs.map(function (s) { return s.id + s.name; }).join('|');      // another well with the same ids counts too; a strip that is not shown yet is looked at again
@@ -1594,6 +1595,49 @@
         if (d) d.style.display = ST.view === 'drawing' ? '' : 'none';
         if (v) Array.prototype.slice.call(v.children || []).forEach(function (p) { p.style.display = p.getAttribute('data-wsb-view') === ST.view ? '' : 'none'; });
     }
+    // ── what the help beside the page reads (docs/UI-PLAN.md 3.13) ──
+    // A field of this page has a data mark instead of an id. The help knows fields by their id, so each gets one from its place and its mark; the repeated fields of
+    // a table or a list are counted: wsb_w_c_shoe_2 is the shoe of the second string. The painters drop an id again, so it is set when a field is used or looked for.
+    var ZONES = [['#wsb_side', 'r'], ['#wsb_rail', 'l'], ['#wsb_dlg', 'd'], ['#wsb_facts', 'b'], ['[data-wsb-view="well"]', 'w'], ['[data-wsb-view="tally"]', 't'], ['[data-wsb-view="sheet"]', 's'], ['[data-wsb-view="assemblies"]', 'a'], ['#wsb_vm', 'v']];
+    var NEW_IDS = { ck: 'c.kind', kind: 'c.kind', size: 'c.size', pipe: 'c.size', wt: 'c.wt', grade: 'c.grade', top: 'c.top', shoe: 'c.shoe', bot: 'c.shoe', hole: 'c.hole', toc: 'c.toc', dia: 'oh.dia', td: 'oh.td' };
+    function _names() {
+        var root = $('wsb_root'), n = {}, plain = ST.dlg && ST.dlg.key === 'addstring' && $('wsb_dlg') && !$('wsb_dlg').querySelector('[data-k="what"]') ? $('wsb_dlg') : null;
+        if (!root || typeof root.querySelectorAll !== 'function') return;
+        Array.prototype.slice.call(root.querySelectorAll('[data-k],[data-at],[data-vw]')).forEach(function (e) {
+            if (!/^(?:input|select|textarea)$/i.test(e.tagName) || (e.id && !/^wsb_[a-z]_/.test(e.id))) return;
+            var z = ZONES.filter(function (x) { return e.closest(x[0]); })[0], k = e.getAttribute('data-k'), at = (e.getAttribute('data-at') || '').split('|'), many = false, id;
+            if (!z) return;
+            if (k === null) { k = e.getAttribute('data-vw') || at[0] + (at[2] ? '.' + at[2] : ''); many = /^(?:row|conn|test|func|pic|sign)$/.test(at[0]); }
+            // a form for one more string, line or interval: its fields go with those of the table, which stand in the help
+            if (z[1] === 'w') k = k.replace(/^n\./, function () { many = true; return 'l.'; }).replace(/^nl\./, function () { many = true; return 'ln.'; }).replace(/^a\.(\w+)$/, function (m, w) { return NEW_IDS.hasOwnProperty(w) ? NEW_IDS[w] : m; });
+            else if (z[1] === 'd' && plain) k = k === 'bot' && plain.querySelector('[data-k="dia"]') ? 'oh.td' : (NEW_IDS.hasOwnProperty(k) ? NEW_IDS[k] : k);
+            if (/^(?:c|oh)\./.test(k) && !/^c\.s\d/.test(k)) { z = ['', 'w']; if (/^c/.test(k)) { many = true; n['wsb_w_' + k.replace('.', '_')] = n['wsb_w_' + k.replace('.', '_')] || 1; } }
+            id = 'wsb_' + z[1] + '_' + k.split(/[.:]/).filter(function (p) { var i = /^(?:[a-z]{1,2})?\d+$/.test(p); if (i) many = true; return !i; }).join('_').replace(/[^\w]+/g, '_');
+            n[id] = (n[id] || 0) + 1;
+            if (many || n[id] > 1) id += '_' + n[id];
+            if (e.id !== id) e.id = id;
+        });
+        _dlgMark();
+    }
+    // the form for a string inside the tubing also makes the injection string, which has its own help
+    function _dlgMark() {
+        var dlg = $('wsb_dlg'), what = dlg && ST.dlg && ST.dlg.key === 'addstring' ? dlg.querySelector('[data-k="what"]') : null;
+        if (what && dlg.firstChild) dlg.firstChild.setAttribute('data-help', what.value === 'inj' ? 'injection' : 'inside');
+    }
+    // The page opens the list of checks beside the drawing by itself: until the side panel is used, ? means the drawing
+    function _helpMarks(own) {
+        if (own !== undefined) ST.sideHelp = own;
+        var side = $('wsb_side'), strs = $('wsb_strs'), dt = $('wsb_vt_drawing'), at = ST.view === 'tally' ? 'tally' : 'drawing';
+        if (dt) dt.setAttribute('data-help', _hasContent(_M()) ? 'drawing' : 'quick');      // an empty well: the first steps
+        if (strs) strs.setAttribute('data-help', at);
+        if (side) Array.prototype.slice.call(side.querySelectorAll('[role="tab"]')).forEach(function (b) { b.setAttribute('data-help', ST.sideHelp ? b.getAttribute('data-wts-tab') : at); });
+    }
+    function _dlgHelp(key, arg) {
+        var e = key === 'addstring' && arg && arg.edit ? _str(_M(), arg.edit) : null;
+        if (e) return e.inject ? 'injection' : (e.in ? 'inside' : 'well');
+        return key === 'addstring' ? (arg === 'inner' || (arg && arg.inner) ? 'inside' : 'well') : ({ start: 'quick', describe: 'quick', startcasing: 'quick', tallypaste: 'tally', asmsave: 'add' })[key] || 'well';
+    }
+
     function _paint(why) {
         var root = $('wsb_root');
         if (!root || !_ready() || !$('wsb_tb')) return;
@@ -1610,7 +1654,7 @@
         } catch (e) { _log('paint', e); ST.msg = { text: 'The schematic could not be drawn. Nothing was lost: the stored schematic is unchanged.', kind: 'error' }; }
         _extRender(why);
         ST.why = '';
-        _showMsg();
+        _showMsg(); _helpMarks();
         _refocus(root, sig);
     }
 
@@ -1908,7 +1952,7 @@
         z = (L.sizes('tubing') || []).filter(function (x) { return lim === null || x.od_in < lim - 1e-6; }).map(function (x) { return x.weights.map(function (q) { var k = x.od_in + '|' + q; return _opt(k, x.name + ', ' + _num(F, q, 'linearMass', 1, 2) + ' ' + F.lab('linearMass', 'lb/ft'), k === o.size); }).join(''); }).join('');
         if (o.inj) z = _caps().filter(function (c) { return lim === null || c.od < lim - 1e-6; }).map(function (c) { return _opt('cap:' + c.key, F.sizeName(c.od) + ' x ' + _bore3(F, c.wall) + ', ID ' + _bore3(F, c.id), 'cap:' + c.key === o.size); }).join('');
         return '<div class="wsb-form" data-wsb-form data-what="inner" data-wsb-key="inner:' + esc(o.what + o.size.replace(/^.*\|.*$|^cap:.*$/, 'list') + o.hang) + '">' +
-            _selF('What', 'what', _opt('vel', 'Velocity string (permanent)', !o.job) + _opt('ct', 'Coiled tubing (a job)', o.job) + (_canInject() ? _opt('inj', 'Injection string (small bore)', o.inj) : '')) +
+            _selF('What', 'what', _opt('vel', 'Velocity string (permanent)', !o.job && !o.inj) + _opt('ct', 'Coiled tubing (a job)', o.job) + (_canInject() ? _opt('inj', 'Injection string (small bore)', o.inj) : '')) +
             _selF('Inside', 'host', _hosts(M).map(function (h) { return _opt(h.id, h.name, h.id === o.H.id); }).join('')) +
             _selF('Size', 'size', _opt('', 'Pick a size\u2026', o.size === '') + (o.job && _ct() ? _opt('ctp', 'Coiled tubing: pick OD and wall', o.size === 'ctp') : '') + z + _opt('other', 'Other size: type OD and ID', o.size === 'other') + _opt('none', 'Not known yet', o.size === 'none')) +
             (o.size === 'ctp' ? _selF('OD', 'cod', _opt('', 'Pick\u2026', o.cod === '') + _ct().ODS.filter(function (d) { return lim === null || d < lim - 1e-6; }).map(function (d) { return _opt(String(d), F.sizeName(d), String(d) === o.cod); }).join('')) +
@@ -3148,7 +3192,7 @@
                 men('wsb_moreb', 'More').replace('"wts-b"', '"wts-b wts-more"') +
                 // the main button of the open tab
                 '<span class="wts-m" data-wsb-for="well" data-wsb-main><button type="button" class="wts-b wts-b--main" id="wsb_mw" data-brief="Add \u25be">Add a string \u25be</button><div class="wts-p"></div></span>' +
-                '<button type="button" class="wts-b wts-b--main" id="wsb_railb" data-wsb-for="drawing" data-wsb-main data-act="rail" data-brief="Add" aria-controls="wsb_rail" aria-expanded="false" title="The list of equipment to add">Add equipment</button>' +
+                '<button type="button" class="wts-b wts-b--main" id="wsb_railb" data-help="add" data-wsb-for="drawing" data-wsb-main data-act="rail" data-brief="Add" aria-controls="wsb_rail" aria-expanded="false" title="The list of equipment to add">Add equipment</button>' +
                 '<button type="button" class="wts-b wts-b--main" data-wsb-for="tally" data-wsb-main data-wsb-to="tally" data-act="paste" data-brief="Paste\u2026">Paste a tally\u2026</button>' +
                 '<button type="button" class="wts-b wts-b--main" data-wsb-for="sheet" data-wsb-main data-wsb-to="sheet" data-act="sh-pdf" data-brief="Save PDF" title="A PDF with one picture per sheet and its text, which you can search and copy">Save the sheet as PDF</button>' +
                 '<button type="button" class="wts-b wts-b--main" data-wsb-for="assemblies" data-wsb-main data-wsb-to="shop" data-act="sh-new" data-brief="New">New record</button>' +
@@ -3157,7 +3201,7 @@
             '<div class="wsb-l2" id="wsb_l2" data-help="typing">' +
                 '<div class="wsb-strs" id="wsb_strs"><div class="wts-tabs wts-tabs--sub" id="wsb_tb_strs" role="tablist" aria-label="Active string" style="display:none"></div>' +
                     '<span class="wts-m" id="wsb_strm"><button type="button" class="wts-b" id="wsb_strb">Strings \u25be</button><div class="wts-p wts-p--l"></div></span>' +
-                    '<span class="wts-m" id="wsb_tb_add" data-wsb-menu="add"><button type="button" class="wts-b wts-b--ic" id="wsb_addb" aria-label="Add a string" title="Add, change or remove a string">+</button><div class="wts-p wts-p--l" id="wsb_addp"></div></span>' +
+                    '<span class="wts-m" id="wsb_tb_add" data-wsb-menu="add"><button type="button" class="wts-b wts-b--ic" id="wsb_addb" aria-label="Add a string" title="Add, change or remove a string">+</button><div class="wts-p wts-p--l" id="wsb_addp" data-help="well"></div></span>' +
                     // where the row panel has no column of its own it opens over the drawing with this button
                     '<button type="button" class="wts-b wsb-edit" id="wsb_sideb" data-act="side" style="display:none">Edit row</button></div>' +
                 '<div class="wsb-cmd"><label class="wsb-lab" for="wsb_cmd">Type what to add or change</label>' +
@@ -3216,6 +3260,12 @@
             root.addEventListener('pointerdown', _pDown);
             root.addEventListener('pointermove', _pMove);
             ['pointerup', 'pointercancel', 'lostpointercapture'].forEach(function (t) { root.addEventListener(t, _pUp); });
+            root.addEventListener('change', _dlgMark, true);      // a form keeps its change to itself
+            // after the page's own handlers: the field in use has its id for the help, and the side panel its own help once it is used
+            ['focusin', 'change', 'click'].forEach(function (t) { root.addEventListener(t, function (ev) {
+                var e = ev.target; if (e && typeof e.closest === 'function' && t !== 'change') { if (e.closest('#wsb_side,[data-act="gochecks"],[data-act="side"]')) _helpMarks(true); else if (e.closest('#wsb_draw,#wsb_rail,.wts-tabs')) _helpMarks(false); }
+                _names();
+            }); });
         }
         if (box && typeof box.addEventListener === 'function') {
             box.addEventListener('touchmove', _tMove, { passive: false });
@@ -3300,6 +3350,7 @@
         });
         // a press released outside the page, or with another button, gets no click from it: the repaint held during the press (_changed)
         // runs now; a primary release inside the page is followed by its click, which runs it first thing (after reading its target)
+        document.addEventListener('click', function (ev) { var t = ev.target; if (t && typeof t.closest === 'function' && t.closest('[data-help-field^="wsb_"]')) _names(); }, true);      // a field name pressed in the help: the field can be found
         document.addEventListener('mouseup', function (ev) {
             if (!_held()) return;
             var root = $('wsb_root'), t = ev && ev.target;

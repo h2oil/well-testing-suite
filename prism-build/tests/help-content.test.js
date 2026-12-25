@@ -30,10 +30,10 @@ const CONTENT_FILES = ['start', 'overview', 'metering', 'welltest', 'simcourse',
 const KB = 1000;
 const CAPS = {
   '49-calc-help.js': 58, '49-calc-help-dock.js': 43.6, '49-calc-help-print.js': 15.9, '48-calc-help-start.js': 24.3, '48-calc-help-overview.js': 11.45,
-  '48-calc-help-metering.js': 19.05, '48-calc-help-welltest.js': 42.6, '48-calc-help-production.js': 86.7, '48-calc-help-livedata.js': 21.51,
+  '48-calc-help-metering.js': 19.05, '48-calc-help-welltest.js': 42.6, '48-calc-help-production.js': 66.8, '48-calc-help-livedata.js': 21.51,
   '48-calc-help-safety.js': 38.36, '48-calc-help-process.js': 18.55, '48-calc-help-flare.js': 12.42, '48-calc-help-utilities.js': 18.8,
   '48-calc-help-simcourse.js': 41.72, '48-calc-help-wpcourse.js': 9.83, '48-calc-help-manifest.js': 8.94,
-  '48-calc-help-t-start.js': 15.8, '48-calc-help-t-metering.js': 29.8, '48-calc-help-t-process.js': 5.35, '48-calc-help-t-wells.js': 6.65,
+  '48-calc-help-t-start.js': 15.8, '48-calc-help-t-metering.js': 29.8, '48-calc-help-t-process.js': 5.35, '48-calc-help-t-wells.js': 6.65, '48-calc-help-t-schematic.js': 57.3,
 };
 // Owner decision (Q13, option 1, 2026-11-06): the v3.3.2 Help allocation is 345 kB raw and 120 kB gzip (was 330 / 90). Every
 // per-file cap rises by about 5 %; welltest (+4 kB) and simcourse (+1 kB) also carry the v3.3.1 DS-101 / T-202 content. The caps
@@ -194,8 +194,13 @@ const CAPS = {
 // SUM_CAP 441.62 → 521 kB (measured 518,525), GZIP_CAP 153.95 → 179.9 kB (measured 178,729). No new shot.
 // 6.3, repair after the check of the panel (same rule): the values an example replaced are kept per well and page and go back by themselves (dock 37.5 → 43.6), the facts of the old
 // help that were missing and the corrected choke advice (t-start 15.8, t-metering 29.8, t-wells 6.65, t-process 5.35). SUM_CAP 521 → 528.2 kB, GZIP_CAP 179.9 → 182.3 kB. No new shot.
-const SUM_CAP = 528.2 * KB, GZIP_CAP = 182.3 * KB;
+// 6.4, lane D (docs/UI-PLAN.md 6.2, 6.4): the Well Schematic Builder in 15 topics, one per tab and panel (new file 48-calc-help-t-schematic.js, measured 57,098 B; the old guide left
+// production, 86.7 → 66.8, measured 66,591 B). Raised by the measured need: SUM_CAP 528.2 → 565.2 kB, GZIP_CAP 182.3 → 194.6 kB. The file is over the 45 kB of 6.4 for one module: the lead's word is asked for.
+const SUM_CAP = 565.2 * KB, GZIP_CAP = 194.6 * KB;
 const NOT_ROUTES = ['gaevents', 'dca', 'pta'];
+// 6.4: modules whose topics belong to their tabs. tests/help-topics.test.js opens every tab of them and checks labels, fields, bold words, marks and examples; here they
+// are read as texts only (their page opens empty, without the fields).
+const BYTAB = require('./_help63-keys.js');
 // 5.0 Wave 0 (docs/V5-PLAN.md §3.9 item 6, §7): routes that may go without a guide until the integrator writes it at Wave 3 (§7 step 2,
 // funded by trimming; L1 owns no help file). The release gate (§5.5) needs this list EMPTY — remove the route when its guide ships.
 // 5.2 Wave 0 (docs/V5X-PLAN.md §5.2.9 item 6, §5.2.14 W0-8): the integrity route ships its guide at the 5.2 integration (owner decision O52-1:
@@ -207,8 +212,9 @@ const OVERVIEW = ['home', 'help', 'clientinfo', 'wells', 'privacy', 'releasenote
 const MANUAL_OK = ['wts', 'prism', 'wellos', 'modbus', 'historian'].concat(OVERVIEW);
 const PARTS = ['prism', 'wts', 'buildup', 'cheminj', 'modbus', 'wellperf', 'welldyn', 'schematic'];
 // serialised guide cap in kB (1024 bytes): 14 for a parts route, 6 otherwise; wellperf 23.5 since Q21 (owner, 2026-11-13)
-const GUIDE_CAP_KB = { wellperf: 25.57, wellkill: 8.36, historian: 6.1, wellos: 6.14, schematic: 19.31 };   // 5.6.7: wellos measured 6,285 B   // 5.6.1: historian measured 6,238 B
+const GUIDE_CAP_KB = { wellperf: 25.57, wellkill: 8.36, historian: 6.1, wellos: 6.14 };   // 5.6.7: wellos measured 6,285 B   // 5.6.1: historian measured 6,238 B
 // 5.4 (P-O1): wellperf measured 26,107 B; 5.3 (O53-1): measured 24,459 / 6,693 B
+const TOPIC_CAP_KB = { schematic: 65 };   // 15 topics by tab, about 64.5 kB (1024) once loaded
 const guideCap = (r) => GUIDE_CAP_KB[r] || (PARTS.indexOf(r) !== -1 ? 14 : 6);
 const SRC_OVERRIDE = { wts: ['31-wts-sim.js', '32-wts-3d.js', '38-wts-live.js', '40-calc-simrig.js', '49-calc-simview.js', '49-calc-simview-cad.js', '49-calc-simview-pid.js'] };
 const SEC_KEYS = ['top', 'what', 'when', 'steps', 'inputs', 'results', 'example', 'tips', 'refs', 'related'];
@@ -310,7 +316,7 @@ function bodyIssues(r, g, e, isOverview) {
   });
   if (g.example && g.example.check) {
     const k = g.example.check.kind;
-    if (['compute', 'page', 'manual'].indexOf(k) === -1) e('example.check.kind must be compute | page | manual');
+    if (['compute', 'page', 'manual'].indexOf(k) === -1 && !(k === 'flow' && BYTAB[r] && BYTAB[r].flows[g.example.check.name])) e('example.check.kind must be compute | page | manual, or flow with a name of tests/_help63-keys.js');
     if (k === 'manual' && MANUAL_OK.indexOf(r) === -1) e('example.check manual is allowed only for the simulator, PRiSM, Live Data and Overview pages');
     if (k === 'manual' && !g.example.check.reason) e('example.check manual needs a reason');
   } else if (g.example && !isOverview) e('example.check missing');
@@ -347,7 +353,7 @@ function limitIssues(r, g, warn) {
     if (!/^v\d+\.\d+(\.\d+)?$/.test(String(g.reviewed))) e('reviewed must be a version string like v6.3');
     if (!/^[0-9a-f]{8}$/.test(String(g.reviewedSrc || ''))) e('reviewedSrc must be 8 hex characters');
     if (['dual', 'field', 'none'].indexOf(g.units) === -1) e('units must be dual | field | none');
-    const size = Buffer.byteLength(JSON.stringify(g), 'utf8'); if (size > 14 * 1024) e('guide is ' + size + ' bytes serialised (cap 14 kB)');
+    const cap = TOPIC_CAP_KB[r] || 14, size = Buffer.byteLength(JSON.stringify(g), 'utf8'); if (size > cap * 1024) e('guide is ' + size + ' bytes serialised (cap ' + cap + ' kB)');
     if (warn) g.topics.forEach((t) => [].concat(t.quick || [], (t.inputs || []).map((x) => x.text), (t.verdicts || []).map((x) => x.text), t.method || [], t.limits || [], (t.problems || []).map((x) => x.a)).forEach((x) => sentences(x || '').forEach((q) => { if (words(q) > 25) warn(r + '.' + t.id + ': sentence of ' + words(q) + ' words'); })));
     return out;
   }
@@ -542,7 +548,7 @@ function firstNum(s) { const m = /-?\d[\d,]*(?:\.\d+)?/.exec(String(s)); return 
 // g: the guide or one of its parts; r: the label in messages (route, or route.parts[id]); route: the guide's route.
 function checkExample(app, r, g, route0) {
   const out = [], ck = g.example && g.example.check;
-  if (!ck || ck.kind === 'manual') return out;
+  if (!ck || ck.kind === 'manual' || ck.kind === 'flow') return out;
   const tol = ck.tol == null ? 0.005 : ck.tol, W = app.win;
   if (ck.kind === 'compute') {
     // fn may be a dotted path to a namespace method ('WTS_wp_system.solve'): called with its namespace as `this`
@@ -691,7 +697,7 @@ function guideIssues(app, r, g, ctx, warn) {
   const h = srcHash(r);
   if (!h) out.push(r + ': no source file found for reviewedSrc');
   else if (g.reviewedSrc !== h) out.push('guide ' + r + ' not re-reviewed since its page changed (reviewedSrc ' + g.reviewedSrc + ', page source now ' + h + ')');
-  return out.concat(pageIssues(app, r, g));
+  return BYTAB[r] ? out : out.concat(pageIssues(app, r, g));
 }
 function otherIssues(C, ctx) {
   let out = [];
@@ -776,7 +782,7 @@ function untaggedTokenIssues(app, C, only) {
   }
 }
 
-const LIB = { flat, topicIssues, untaggedTokenIssues, textIssues, limitIssues, guideIssues, pageIssues, otherIssues, glossaryIssues, makeCtx, liveRoutes, srcHash, srcTexts, stripUnit, sizeIssues, verdictLines };
+const LIB = { checkExample, flat, topicIssues, untaggedTokenIssues, textIssues, limitIssues, guideIssues, pageIssues, otherIssues, glossaryIssues, makeCtx, liveRoutes, srcHash, srcTexts, stripUnit, sizeIssues, verdictLines };
 
 const TESTS = [
   {

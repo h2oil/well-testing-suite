@@ -295,7 +295,7 @@
         else if (ro) h += '<div class="wsa-ban">Released as Rev ' + esc(cur.rev) + ' and locked. ' + _btn('Start Rev ' + N.nextRev(cur), 'sh-rev') + '</div>';
         h += '<div class="wsa-tabs" role="tablist" aria-label="Parts of the record">' + PANES.map(function (p) {
             var on = p[0] === ST.pane, st = _isStep(p[0]) && !old ? (done[p[0]] ? '<span class="wsa-dot wsa-ok" title="complete">\u2713</span>' : (p[0] !== 'released' ? '<span class="wsa-dot" title="open points">' + left[p[0]] + '</span>' : '')) : '';
-            return '<button type="button" role="tab" id="wsb_sh_' + p[0] + '" class="wsb-tab" data-act="sh-pane" data-v="' + p[0] + '" aria-selected="' + on + '" aria-label="' + esc(p[1] + (st ? (done[p[0]] ? ', complete' : ', ' + _plural(left[p[0]], 'open point', 'open points')) : '')) + '">' + esc(p[1]) + st + '</button>';
+            return '<button type="button" role="tab" id="wsb_sh_' + p[0] + '" class="wsb-tab" data-act="sh-pane" data-v="' + p[0] + '" data-help="assemblies" aria-selected="' + on + '" aria-label="' + esc(p[1] + (st ? (done[p[0]] ? ', complete' : ', ' + _plural(left[p[0]], 'open point', 'open points')) : '')) + '">' + esc(p[1]) + st + '</button>';
         }).join('') + '</div>';
         var step = T.filter(function (s) { return s.key === ST.pane && s.key !== 'released'; })[0];
         h += '<div class="wsa-pane" role="tabpanel" data-wsb-key="pane:' + cur.id + ':' + ST.pane + ':' + (ST.rel === null ? '' : ST.rel) + ':' + (ro ? 'r' : 'e') + '" aria-label="' + esc(PANES.filter(function (p) { return p[0] === ST.pane; })[0][1]) + '">' +

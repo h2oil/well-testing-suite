@@ -136,17 +136,17 @@ S('integrity', 'Read the load cases: the doglegs add bending.', 'bending stress'
 { id: 'drawwell', title: 'Draw a well and issue the drawing', purpose: 'A schematic to depth from a few typed lines.', steps: [
 S('clientinfo', 'Well, field, client and rig for the title block.'),
 S('schematic', 'Type the casing, tubing and tools with their depths, for example “packer at 2500 m”. Enter twice: preview, then change ([[schematic#typing|typing]]).', 'depths, sizes'),
-S('schematic', 'Enter the real lengths, clear the checks, then Sheet: title block, Issue revision, Save PDF ([[schematic#sheet|Sheet]]).', 'drawing, revision')] },
+S('schematic', 'Enter the real lengths, clear the checks, then Sheet: title block, Issue revision, Save the sheet as PDF ([[schematic#sheet|Sheet]]).', 'drawing, revision')] },
 { id: 'velstring', title: 'Add a velocity string', purpose: 'A small string inside the tubing, on example well I-9.', steps: [
-S('schematic', 'File menu, Example wells: load I-9; it has a velocity string. To add your own, type “pull the velocity string” and press Enter twice.'),
+S('schematic', 'Save ▾, Start…, Example wells: load I-9; it has a velocity string. To add your own, type “pull the velocity string” and press Enter twice.'),
 S('schematic', 'Type “velocity string 1.9 from 400 to 9080 ft”: the preview says what holds it and where. Enter again ([[schematic#inside|the form]]).', 'size, hang-off, end'),
 S('schematic', 'Read the fit, the volumes and the notes under Checks. In your own well enter the bores of the valve and the nipples first.', 'fit, volumes'),
-S('schematic', 'Well menu, Well Performance model: Send the strings.', 'both strings'),
+S('schematic', 'Send to ▾, Nodal Analysis: Send the strings.', 'both strings'),
 S('wellperf', 'Enter the reservoir, survey and perforations, solve, then open Liquid loading. Read the depth of the limit: it may be in the tubing above or below the string.', 'rate, loading margin')] },
 { id: 'pastetally', title: 'Turn a tally into a well drawing', purpose: 'From spreadsheet rows to a string.', steps: [
 S('schematic', 'Draw or import the casing first, or paste a casing programme ([[schematic#programme|steps]]).', 'casing'),
 S('schematic', 'Tally, Paste a tally…: check the columns and the names, keep New tubing string, make it ([[schematic#tally|steps]]).', 'string tally'),
-S('schematic', 'Well menu, Well Performance model: Send the strings.', 'tubing and casing'),
+S('schematic', 'Send to ▾, Nodal Analysis: Send the strings.', 'tubing and casing'),
 S('wellperf', 'Step ③ now has the strings; enter the survey and the perforations there.')] },
 { id: 'asmrecord', title: 'Record an assembly with a QR code', purpose: 'Serial numbers, lengths, torque, drift and tests on one sheet.', steps: [
 S('schematic', 'Select the rows of the assembly, then Assemblies, From selected rows ([[schematic#assemblies|records]]).', 'record number'),
