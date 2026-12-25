@@ -1579,7 +1579,7 @@ Host functions of `casing`, `bottomsup`, `chem`, `clientinfo` are written by thi
 
 > **Record, lane D (release 6.4), help of the Well Schematic Builder.** Built: `48-calc-help-t-schematic.js`, the 15 topics of 6.2; the old guide left `48-calc-help-production.js`, its part names live on as aliases. `data-help` stands on every tab, panel, dialog and on the buttons that open one.
 > The fields of this page have data marks instead of ids. `_names()` in `49-calc-schem.js` gives each an id from its place and its mark while it is used (`wsb_r_od_in`, `wsb_w_c_shoe_2`), so the panel lights the field in use and a name pressed in the help finds it.
-> Different from the plan: (a) the list of checks opens beside the drawing by itself, so the two side tabs name `drawing` until the side panel is used; (b) an empty well names `quick` on the tab Drawing; (c) worked examples are done on the page by a test (`check.kind: 'flow'`), there is no button that loads them: the page has its own example wells.
+> Different from the plan: (a) the list of checks opens beside the drawing by itself, so the two side tabs name `drawing` until the side panel is used; when a row is picked in the drawing and its panel stands beside it, the help goes on with `row`; (b) an empty well names `quick` on the tab Drawing; (c) worked examples are done on the page by a test (`check.kind: 'flow'`), there is no button that loads them: the page has its own example wells.
 > Tests 1 to 5, 7 and 8 of 6.5: `tests/help-topics.test.js` with `tests/_help63-keys.js` (what to open per route, the examples) and `tests/_help63-open.js` (all other pages; it only gets shorter). A lane adds its block to the first and takes its routes out of the second.
 
 ### 6.1 Form of a topic

@@ -41,7 +41,7 @@ const schematic = {
     ['assemblies', (app) => { part('released')(app); type(app, '#wsb_views [data-at^="form||by"]', 'AB'); type(app, '#wsb_views [data-at^="form||role"]', 'supervisor'); press(app, '#wsb_views [data-act="sh-rel"]'); }],
     ['inside', form('')], ['injection', form('inj')], ['injection', sec('lines', 'a1'), 'read'], ['report', (app) => { load(app, 'a1'); app.click('wsb_vt_report'); flush(app); }]],
   fields: { quick: /^wsb_d_s_/, well: /^wsb_(w_|d_(kind|pipe|top|bot|jt|tpl|dia|td))/, drawing: /^wsb_b_/, add: /^wsb_l_/, typing: /^wsb_cmd$/, views: /^wsb_v_/, row: /^wsb_r_/, tally: /^wsb_(t|d_p)_/, sheet: /^wsb_s_/, assemblies: /^wsb_(a_|sh_cmd$)/, inside: /^wsb_d_(?![ps]_)/, injection: /^wsb_d_(?![ps]_)/ },
-  menus: ['Save \u25be', 'PDF \u25be', 'Send to \u25be', 'Start\u2026', 'Print the sheet\u2026'],
+  menus: ['Edit row', 'Save \u25be', 'PDF \u25be', 'Send to \u25be', 'Start\u2026', 'Print the sheet\u2026'],
   after: (app) => { app.find('#wsb_root').dispatchEvent(new app.win.Event('focusin', { bubbles: false })); },      // a field gets its id when the page is used
   said: '.wsb-steps, .wsb-ckh',      // marks that need no line of their own: the build checklist and the headings of the list of checks, explained as results of the topic      // of the header or the bar, named in the texts
   flows: {

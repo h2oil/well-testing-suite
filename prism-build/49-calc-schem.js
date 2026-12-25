@@ -327,9 +327,22 @@
     function redo() { return _step2(ST.redo, ST.undo, 'redo', 'Done again'); }
 
     // commit(result, label): an operation result ({ok, M, sel, notes}) or a dry run of the command box ({ok, M2, sel, lines})
-    function commit(res, label) { return _commit(res, label, null); }
+    function commit(res, label) { return _commit(res, label, null, _belowTd(res)); }
+    // a change that takes a string below the total depth of the well says so, in the words of the typed line (its preview has the sentence already)
+    function _belowTd(res) {
+        var S = _S(), F = _F(), M = _M(), M2 = res && res.ok !== false ? res.M : null, out = [], a, b;
+        if (!M2 || !M || !S || !Array.isArray(M2.strings)) return '';
+        try { a = S.depths(M, null).byString; b = S.depths(M2, null); } catch (e) { return ''; }
+        if (!_fin(b.td)) return '';
+        M2.strings.forEach(function (s) {
+            var n = b.byString[s.id], o = a[s.id];
+            if (s.role === 'tubing' && s.rows.length && n && n.bot > b.td + 0.005 && !(o && o.bot >= n.bot - 0.005)) out.push(s.name + ' now ends at ' + F.depth(n.bot) + ', below the total depth of the well (' + F.depth(b.td) + ').');
+        });
+        return out.join(' ');
+    }
     // said: the message shown after the change (the command box passes its full "do" lines; the label is cut for the undo title)
-    function _commit(res, label, said) {
+    // deep: the sentence about the total depth, on the first line in the colour of a warning
+    function _commit(res, label, said, deep) {
         if (!res || typeof res !== 'object' || !_S()) return false;
         var M2 = res.M || res.M2;
         if (res.ok === false || !M2) {
@@ -340,9 +353,9 @@
         if (res.page) return false;         // undo and redo are page commands: the command box runs them, nothing is committed
         var notes = Array.isArray(res.notes) ? res.notes.map(function (n) { return n && n.text; })
             : (Array.isArray(res.lines) ? res.lines.filter(function (l) { return l && l.kind === 'note'; }).map(function (l) { return l.text; }) : []);
-        var lab = String(label || res.label || 'Edit'), first = (typeof said === 'string' && said) ? said : lab, text = first + (/[.!?\u2026]$/.test(first) ? '' : '.');
+        var lab = String(label || res.label || 'Edit'), first = (typeof said === 'string' && said) ? said : lab, text = first + (/[.!?\u2026]$/.test(first) ? '' : '.') + (deep ? ' ' + deep : '');
         // every note, one line each: the rows that moved are all named (plan v2; schem-3, 2026-12-21: was the first three, 600 characters)
-        return _adopt(M2, { label: lab, sel: res.sel, reason: 'edit', msg: text, more: notes.filter(function (n) { return typeof n === 'string' && n !== ''; }), kind: 'ok' });
+        return _adopt(M2, { label: lab, sel: res.sel, reason: 'edit', msg: text, more: notes.filter(function (n) { return typeof n === 'string' && n !== ''; }), kind: deep ? 'warn' : 'ok' });
     }
     // a message: its first line (at most 600 characters) and the engine's notes, one line each; text = all of it, for state() and a field note
     function _msgOf(first, kind, more) {
@@ -534,12 +547,18 @@
         if (!s || c.raw !== ST.raw) { _paintAsk(); return; }
         commit(_S().op.removeString(M, s.id, { inner: inner, fmt: _F() }), 'Remove ' + s.name + (inner === 'remove' ? ' and what hangs in it' : ''));
     }
+    // the rows are kept: the question goes, and the field shows again where the string ends
+    function _cutNo() {
+        var i = $('wsb_fit') ? $('wsb_fit').querySelector('[data-k="bottom"]') : null;
+        ST.cut = null; ST.landed = null; _paintAsk();
+        if (i && i.value !== (i.getAttribute('value') || '')) { i.value = i.getAttribute('value') || ''; i.removeAttribute('aria-invalid'); _noteAt(i, ''); }
+    }
     function _cutGo() {
         var c = ST.cut, F = _F(), M = _M(), s = c ? _str(M, c.sid) : null;
         ST.cut = null;
         if (!s || c.inner || c.raw !== ST.raw) { _paintAsk(); return false; }
         var b = _cutDry(M, c);
-        if (!b.ok) { _paintAsk(); _flash(b.error.text, 'error'); return false; }
+        if (!b.ok) { _cutNo(); _flash(b.error.text, 'error'); return false; }
         var inp = $('wsb_cmd'); if (inp) inp.value = '';
         var lab = 'Remove ' + _plural(c.ids.length, 'row', 'rows') + ' and land ' + s.name + ' at ' + F.depth(c.md);
         return commit(b, lab);
@@ -898,7 +917,7 @@
         var F = _F(), M = _M(), sid = _sid(M), s = sid ? _str(M, sid) : null, b = s && s.rows.length ? _S().depths(M, _ctx()).byString[sid].bot : null, inp = $('wsb_fit') ? $('wsb_fit').querySelector('[data-k="bottom"]') : null;
         return [['ft', 1], ['m', 0.3048]].map(function (u) {
             var own = (F.metric() ? 'm' : 'ft') === u[0], t = _fin(b) ? F.cellText(Math.round(b * u[1] * 100) / 100, 'none') : '';
-            return { label: u[0] === 'ft' ? 'Feet' : 'Metres', hint: t ? t + ' ' + u[0] : '', checked: own, view: true, run: function () { if (!inp) return; inp.value = own ? inp.getAttribute('value') || '' : t + ' ' + u[0]; try { inp.focus(); inp.setSelectionRange(0, t.length); } catch (e) { /* a convenience */ } } };
+            return { label: u[0] === 'ft' ? 'Feet' : 'Metres', hint: t ? t + ' ' + u[0] : '', checked: own, view: true, run: function () { if (!inp) return; inp.value = own ? inp.getAttribute('value') || '' : t + ' ' + u[0]; ST.other = { t: inp.value, was: inp.getAttribute('value') || '' }; ST.landed = null; try { inp.focus(); inp.setSelectionRange(0, t.length); } catch (e) { /* a convenience */ } } };
         });
     }
     function _sendRows() {
@@ -945,6 +964,7 @@
         box.setAttribute('aria-label', title || 'Panel');
         box.style.display = '';
         x.el = box.querySelector('.wsb-ext-b'); ST.sv = null; ST.add = {};
+        ST.sideHelp = false;
         ST.dlg = { key: key, arg: arg, back: (d && d.activeElement && d.activeElement !== d.body) ? d.activeElement : null };
         _fill(x, x.el, arg); _bind(x, x.el, arg);
         ST.mounted.push(x);
@@ -952,8 +972,15 @@
         try { if (typeof m.render === 'function') m.render(api(), 'open', arg); } catch (e) { _log('module "' + key + '" render', e); }
         var first = x.el ? x.el.querySelector('input, select, textarea') : null;
         if (first) box.removeAttribute('data-help'); else box.setAttribute('data-help', _dlgHelp(key, arg));      // without a field the box itself has the focus
+        _tellHelp(first || box);
         try { (first || box).focus({ preventScroll: true }); } catch (e2) { /* focus is a convenience */ }
         return true;
+    }
+    // the form was opened by a press somewhere else, and the help goes by the last press: once that press is over, the field that has the focus is named again
+    function _tellHelp(el) {
+        var d = _doc(), h = $('help_dock');
+        if (!h || h.hidden || typeof G.requestAnimationFrame !== 'function' || typeof G.Event !== 'function') return;
+        G.requestAnimationFrame(function () { if (d.activeElement === el && el.isConnected !== false) el.dispatchEvent(new G.Event('focusin', { bubbles: true })); });
     }
     // redraw: nothing is painted after this call, and the drawing was covered
     function _close(quiet, redraw) {
@@ -1079,6 +1106,13 @@
     function _press(sel, on) { var root = $('wsb_root'), b = root ? root.querySelector(sel) : null; if (b) b.setAttribute('aria-pressed', on ? 'true' : 'false'); }
     // ── the frame: what stands where, by the width of the page column (docs/UI-PLAN.md 4.0, 4.2) ──
     // the same four forms as the page kit; in full screen the width is the window's
+    // the full screen ends where the help panel stands (beside it, on a phone above it), so both are in sight
+    function _fullBox(ed) {
+        var h = $('help_dock'), r = null, sh = false;
+        if (ST.full && h && !h.hidden && h.classList && !h.classList.contains('is-over')) { sh = h.classList.contains('is-sheet'); try { r = h.getBoundingClientRect(); } catch (e) { r = null; } }
+        ed.style.right = r && !sh && r.width > 0 ? _px(r.width) : '';
+        ed.style.bottom = r && sh && r.height > 0 ? _px(r.height) : '';
+    }
     function _form() {
         var d = _doc(), m = d ? d.querySelector('.main') : null, ed = ST.full && $('wsb_root') ? $('wsb_root').querySelector('.wsb-ed') : null, w = ed ? ed.clientWidth || 0 : 0;
         if (w > 0) return w >= 1160 ? 'xl' : (w >= 1000 ? 'l' : (w >= 600 ? 'm' : 's'));
@@ -1095,13 +1129,14 @@
         return ST.view === 'drawing' ? (f === 'xl' || f === 'l' || ST.side) : (ST.view === 'tally' && ST.side);
     }
     function _syncMain(M) {
-        var root = $('wsb_root'), ed = root ? root.querySelector('.wsb-ed') : null, main = $('wsb_main'), eR = $('wsb_rail'), eS = $('wsb_side'), f = _form(), r = _railIs(M), s = _sideIs(M), rDock = f === 'xl', sDock = f === 'xl' || f === 'l', big = !!ST.dlg && !_dlgSmall(ST.dlg.key);
+        var root = $('wsb_root'), ed = root ? root.querySelector('.wsb-ed') : null, main = $('wsb_main'), eR = $('wsb_rail'), eS = $('wsb_side'), f, r, s, rDock, sDock, big = !!ST.dlg && !_dlgSmall(ST.dlg.key);
         if (!ed || !main) return;
+        _fullBox(ed); f = _form(); r = _railIs(M); s = _sideIs(M); rDock = f === 'xl'; sDock = f === 'xl' || f === 'l';
         main.className = 'wsb-main' + (r && rDock ? ' wsb-has-rail' : '') + (s && sDock ? ' wsb-has-side' : '');
         if (eR) { eR.style.display = r ? '' : 'none'; eR.classList[rDock ? 'remove' : 'add']('wsb-over'); }
         if (eS) { eS.style.display = s ? '' : 'none'; eS.classList[sDock ? 'remove' : 'add']('wsb-over'); eS.classList[ST.view === 'tally' ? 'add' : 'remove']('wsb-canx'); }
         ed.setAttribute('data-view', ST.view); ed.setAttribute('data-form', f);
-        [['wsb-nar', f === 'm' && (main.clientWidth || 999) < 760], ['wsb-full', ST.full],      // a tablet with the left menu beside the page
+        [['wsb-nar', f === 'm' && (ed.clientWidth || 999) < 760], ['wsb-full', ST.full],      // a tablet with the left menu beside the page
             ['wsb-rail-on', r], ['wsb-side-on', s], ['wsb-tv', _isTrue(M) && _hasContent(M) && ST.view === 'drawing'], ['wsb-none', !_hasContent(M)], ['wsb-dlg-on', big], ['wsb-dlg-s', !!ST.dlg && !big],
             ['wsb-solo', _mods().some(function (x) { return x.slot === 'view' && x.name === ST.view && x.m.solo === true; })]].forEach(function (c) { ed.classList[c[1] ? 'add' : 'remove'](c[0]); });
         var rb = $('wsb_railb'); if (rb) { rb.setAttribute('aria-expanded', r ? 'true' : 'false'); rb.style.display = ''; }
@@ -1110,7 +1145,7 @@
     }
     // the tools of the open tab; one that is not of this tab is not there, and never in More either
     function _syncBar(M) {
-        var root = $('wsb_root'), bar = $('wsb_tb'), start = !!ST.dlg && ST.dlg.key === 'start', has = _hasContent(M), X = _X().sheet;
+        var root = $('wsb_root'), bar = $('wsb_tb'), start = !!ST.dlg && !!DLG_GO[ST.dlg.key], has = _hasContent(M), X = _X().sheet;
         if (!root || !bar) return;
         Array.prototype.slice.call(root.querySelectorAll('[data-wsb-for]')).forEach(function (e) {
             var on = (' ' + e.getAttribute('data-wsb-for') + ' ').indexOf(' ' + ST.view + ' ') !== -1 && !(start && e.hasAttribute('data-wsb-main'));
@@ -1127,20 +1162,22 @@
         var tk = $('wsb_takeb'); if (tk && tk.parentNode) tk.parentNode.style.display = G.WTS_takeFrom ? '' : 'none';
         _syncDlg();
     }
-    // while the start form is open its last button stands in the bar, where it is always in sight
+    // while a long form is open (Start, Paste a tally) its last button stands in the bar, where it is always in sight
+    var DLG_GO = { start: 'stgo', tallypaste: 'ptgo' };
+    function _dlgGoB() { var a = ST.dlg ? DLG_GO[ST.dlg.key] : null, x = $('wsb_dlg'); return a && x ? x.querySelector('[data-act="' + a + '"]') : null; }
     function _syncDlg() {
-        var b = $('wsb_dlgb'), on = !!ST.dlg && ST.dlg.key === 'start', go = on && $('wsb_dlg') ? $('wsb_dlg').querySelector('[data-act="stgo"]') : null, UIK = G.WTS_ui;
+        var b = $('wsb_dlgb'), on = !!ST.dlg && !!DLG_GO[ST.dlg.key], paste = on && ST.dlg.key !== 'start', go = on ? _dlgGoB() : null, UIK = G.WTS_ui;
         if (!b) return;
         b.style.display = on ? '' : 'none';
         if (!on) return;
-        var t = go ? go.textContent : 'Draw this well', off = !go || go.getAttribute('aria-disabled') === 'true';
-        if (UIK && typeof UIK.text === 'function') UIK.text(b, t, t.length > 18 ? (/^Press again/.test(t) ? 'Press again' : 'Draw it') : 'Draw'); else b.textContent = t;
+        var t = go ? go.textContent : (paste ? 'Use the rows' : 'Draw this well'), off = !go || go.getAttribute('aria-disabled') === 'true';
+        if (UIK && typeof UIK.text === 'function') UIK.text(b, t, /^Press again/.test(t) ? 'Press again' : paste ? (/: correct$/.test(t) ? 'Correct' : t.replace(/ (?:the|in the) .*$/, '')) : (t.length > 18 ? 'Draw it' : 'Draw')); else b.textContent = t;
         b.setAttribute('aria-disabled', off ? 'true' : 'false');
     }
     function _dlgGo() {
-        var box = $('wsb_dlg'), go = box ? box.querySelector('[data-act="stgo"]') : null, bad = box ? box.querySelector('.wsb-v-bad, .wsb-pv-error, .wsb-pv-ask') : null, m = ST.dlg ? _X()[ST.dlg.key] : null;
-        if (go && go.getAttribute('aria-disabled') !== 'true') { if (m && typeof m.act === 'function') m.act('stgo', go, api()); }
-        else _flash(go ? (bad ? bad.textContent.replace(/^\u2717\s*/, '') : 'Fill in the form first.') : 'Pick a way to start first.', 'info');
+        var box = $('wsb_dlg'), go = _dlgGoB(), paste = !!ST.dlg && ST.dlg.key !== 'start', bad = box ? box.querySelector('.wsb-v-bad, .wsb-pv-error, .wsb-pv-ask') : null, m = ST.dlg ? _X()[ST.dlg.key] : null;
+        if (go && go.getAttribute('aria-disabled') !== 'true') { if (m && typeof m.act === 'function') m.act(DLG_GO[ST.dlg.key], go, api()); }
+        else _flash(go ? (bad ? bad.textContent.replace(/^\u2717\s*/, '') : 'Fill in the form first.') : (paste ? 'Paste the tally into the box first.' : 'Pick a way to start first.'), 'info');
         _syncDlg();
     }
     // the string tabs fold into one button when they need more than half of the line, and on a narrow page
@@ -1362,6 +1399,7 @@
         var h = _fin(G.innerHeight) ? G.innerHeight : 800;
         return Math.max(320, Math.min(900, Math.round(h * 0.72) - 8));
     }
+    function _coarse() { try { return typeof G.matchMedia === 'function' && !!G.matchMedia('(pointer:coarse)').matches; } catch (e) { return false; } }
     function _drawOpts(M) {
         var o = { theme: _theme(M), sel: ST.sel.slice(), fmt: _F(), uid: 'wsbe-', sid: _sid(M) }, w = _availW(), ex = _exag(M);
         if (_fin(ex)) o.exag = ex;
@@ -1369,7 +1407,9 @@
         if (w) o.width = w;
         // where the zoom buttons would lie on a title or a label (the True view of a phone, a narrow drawing between two panels) they get a strip of their own
         var strip = _form() === 's' ? _isTrue(M) : (w > 0 && w < 440), rt = $('wsb_root') ? $('wsb_root').querySelector('.wsb-ed') : null; if (rt) rt.classList[strip ? 'add' : 'remove']('wsb-zpad');
-        if (ST.fit) o.height = _availH() - (strip ? 44 : 0); else o.zoom = ST.zoom;
+        // the buttons are larger for a finger: a little head room, or they lie on the label of the first tool
+        var tall = !strip && (_coarse() || _form() === 's'); if (rt) rt.classList[tall ? 'add' : 'remove']('wsb-zpt');
+        if (ST.fit) o.height = _availH() - (strip ? 44 : (tall ? 20 : 0)); else o.zoom = ST.zoom;
         return o;
     }
     function _emptyHtml() {
@@ -1627,9 +1667,13 @@
     // The page opens the list of checks beside the drawing by itself: until the side panel is used, ? means the drawing
     function _helpMarks(own) {
         if (own !== undefined) ST.sideHelp = own;
-        var side = $('wsb_side'), strs = $('wsb_strs'), dt = $('wsb_vt_drawing'), at = ST.view;
+        var side = $('wsb_side'), strs = $('wsb_strs'), dt = $('wsb_vt_drawing'), dv = $('wsb_view_drawing'), at = ST.view, M = _M();
+        // a row was picked in the drawing and its panel stands beside it: that panel is what the user goes on with
+        var row = at === 'drawing' && !ST.dlg && SP && SP.id() === 'row' && _selRows(M, _sid(M)).length > 0 && _sideIs(M);
+        if (dv) dv.setAttribute('data-help', row ? 'row' : 'drawing');
         if (dt) dt.setAttribute('data-help', _hasContent(_M()) ? 'drawing' : 'quick');      // an empty well: the first steps
         if (strs) strs.setAttribute('data-help', at);
+        if (row) at = 'row';
         if (side) Array.prototype.slice.call(side.querySelectorAll('[role="tab"]')).forEach(function (b) { b.setAttribute('data-help', ST.sideHelp ? b.getAttribute('data-wts-tab') : at); });
     }
     function _dlgHelp(key, arg) {
@@ -2811,7 +2855,7 @@
         else if (name === 'fill') _fillCmd(v);
         else if (name === 'msgclose') { ST.msg = null; _showMsg(); }
         else if (name === 'cutgo') _cutGo();
-        else if (name === 'cutno') { ST.cut = null; _paintAsk(); }
+        else if (name === 'cutno') _cutNo();
         else if (name === 'land') _landGo(b);
         else if (name === 'goto') { var gid = b.getAttribute('data-id'); _setView('drawing'); _select([gid]); _show(gid); }
         else if (name === 'gochecks') {
@@ -2929,7 +2973,8 @@
         if (!inp || inp.value === ST.landed) return;      // dealt with at Enter: leaving the field afterwards says nothing new
         was = inp.getAttribute('value') || '';
         // the text the page wrote itself: the string ends there already, and reading the rounded text back would move it by its rounding
-        if (inp.value !== '' && inp.value === was) { if (ST.cut) { ST.cut = null; _paintAsk(); } inp.removeAttribute('aria-invalid'); _noteAt(inp, ''); if (enter) _flash('The string ends at this depth already.', 'info'); return; }
+        // (also the text the unit button wrote: the same bottom in the other unit)
+        if (inp.value !== '' && (inp.value === was || (ST.other && ST.other.was === was && ST.other.t === inp.value))) { inp.value = was; if (ST.cut) { ST.cut = null; _paintAsk(); } inp.removeAttribute('aria-invalid'); _noteAt(inp, ''); if (enter) _flash('The string ends at this depth already.', 'info'); return; }
         bad = _land(_sid(_M()), inp.value);
         if (bad) { inp.setAttribute('aria-invalid', 'true'); _refuse(inp, bad); inp.value = inp.getAttribute('value') || ''; }
         else { inp.removeAttribute('aria-invalid'); _noteAt(inp, ''); if (!ST.cut) inp.value = inp.getAttribute('value') || ''; }
@@ -3022,7 +3067,7 @@
         if (t && typeof t.getAttribute === 'function' && t.getAttribute('data-k') === 'bottom') ST.landed = null;
         if (!t || t.id !== 'wsb_cmd') return;
         ST.histAt = -1;
-        if (ST.cut) { ST.cut = null; _paintAsk(); }
+        if (ST.cut) _cutNo();
         if (ST.pend || ST.pv) { ST.pend = null; _clearPreview(); }     // the entry changed: the preview no longer describes it
         if (ST.msg) { ST.msg = null; _showMsg(); }
         _paintChips(_M());
@@ -3155,7 +3200,7 @@
         // full screen: one fixed layer over the page (the safe areas of the iPhone app are in ios-styles.css, section 15)
         '#wsb_root .wsb-ed.wsb-full{position:fixed;inset:0;z-index:1000;overflow:auto;background:var(--bg1);padding:10px 12px 8px;box-sizing:border-box}',
         // a phone: the string button, + and Keep depths on one line, the typed line under them; only the bar stays in view (page kit), the panels come up from below
-        '#wsb_root .wsb-ed[data-form="s"] .wsb-l2{flex-wrap:wrap}#wsb_root .wsb-ed[data-form="s"] .wsb-cmd{order:3;flex:1 1 100%}#wsb_root .wsb-ed[data-form="s"] .wsb-keep{margin-left:auto}#wsb_root .wsb-ed[data-form="s"] .wsb-facts{justify-content:space-between;gap:0 6px;padding:0 8px}#wsb_root .wsb-ed[data-form="s"] .wsb-kpis{gap:0 8px}#wsb_root .wsb-ed[data-form="s"] .wsb-land .wsb-f{gap:5px}#wsb_root .wsb-ed[data-form="s"] .wsb-land .wsb-in{width:84px;padding:1px 4px;letter-spacing:-.4px}#wsb_root .wsb-ed[data-form="s"] .wsb-facts{position:relative;margin-bottom:6px}#wsb_root .wsb-ed.wsb-zpad .wsb-draw{padding-top:44px;box-sizing:border-box}#wsb_root .wsb-ed[data-form="s"] :is([data-wsb-menu="view"],.wsb-kpis>.wts-m){position:static}#wsb_root .wsb-ed[data-form="s"] :is([data-wsb-menu="view"],.wsb-kpis>.wts-m)>.wts-p{left:0;right:0;width:auto;max-width:none}#wsb_root .wsb-ed[data-form="s"] :is(#wsb_sg_zoom,#wsb_pgt),#wsb_root .wsb-ed[data-form="s"]:is([data-view="well"],[data-view="sheet"]) .wsb-keep{display:none!important}#wsb_root .wsb-ed[data-form="s"] .wsb-cmdin .wsb-in{font-size:16px}#wsb_root .wsb-ed[data-form="s"] .wsb-chips{flex-wrap:nowrap;overflow-x:auto}#wsb_root .wsb-ed[data-form="s"] .wsb-chip{flex:0 0 auto}',
+        '#wsb_root .wsb-ed[data-form="s"] .wsb-l2{flex-wrap:wrap}#wsb_root .wsb-ed[data-form="s"] .wsb-cmd{order:3;flex:1 1 100%}#wsb_root .wsb-ed[data-form="s"] .wsb-keep{margin-left:auto}#wsb_root .wsb-ed[data-form="s"] .wsb-facts{justify-content:space-between;gap:0 6px;padding:0 8px}#wsb_root .wsb-ed[data-form="s"] .wsb-kpis{gap:0 8px}#wsb_root .wsb-ed[data-form="s"] .wsb-land .wsb-f{gap:5px}#wsb_root .wsb-ed[data-form="s"] .wsb-land .wsb-in{width:84px;padding:1px 4px;letter-spacing:-.4px}#wsb_root .wsb-ed[data-form="s"] .wsb-facts{position:relative;margin-bottom:6px}#wsb_root .wsb-ed.wsb-zpad .wsb-draw{padding-top:44px;box-sizing:border-box}#wsb_root .wsb-zpt .wsb-draw{padding-top:20px;box-sizing:border-box}#wsb_root .wsb-ed[data-form="s"] :is([data-wsb-menu="view"],.wsb-kpis>.wts-m){position:static}#wsb_root .wsb-ed[data-form="s"] :is([data-wsb-menu="view"],.wsb-kpis>.wts-m)>.wts-p{left:0;right:0;width:auto;max-width:none}#wsb_root .wsb-ed[data-form="s"] :is(#wsb_sg_zoom,#wsb_pgt),#wsb_root .wsb-ed[data-form="s"]:is([data-view="well"],[data-view="sheet"]) .wsb-keep{display:none!important}#wsb_root .wsb-ed[data-form="s"] .wsb-cmdin .wsb-in{font-size:16px}#wsb_root .wsb-ed[data-form="s"] .wsb-chips{flex-wrap:nowrap;overflow-x:auto}#wsb_root .wsb-ed[data-form="s"] .wsb-chip{flex:0 0 auto}',
         // fingers: controls of 40 px (review phone-10); the zoom steps go on a phone (two fingers zoom the drawing)
         '#wsb_root .dtable th{font-size:11px}@media (max-width:359px){#wsb_root#wsb_root .wsb-ed[data-form="s"] .wsb-facts{height:auto;flex-wrap:wrap;padding-top:2px;padding-bottom:2px}}' +
         '@media (pointer:coarse){#wsb_root .wsb-in{font-size:16px}#wsb_root .wsb-btn,#wsb_root .wsb-chip,#wsb_root .wsb-lnk,#wsb_root .wsb-exp{min-height:40px;box-sizing:border-box}#wsb_root .wsb-lnk{min-width:40px}#wsb_root .wsb-hbtn.wsb-hbtn{min-width:36px;min-height:36px}#wsb_root .wsb-handle{gap:0;padding:1px}#wsb_root .wsb-chip{border-radius:20px}#wsb_root .wsb-det>summary,#wsb_root .wsb-fold>summary{padding:13px 0}#wsb_root .wsb-fits .wsb-lk,#wsb_root .wsb-ck .wsb-lk{padding:13px 0;min-width:40px}#wsb_root .wsb-ck .wsb-lk+.wsb-dis,#wsb_root .wsb-ck .wsb-dis{margin:0}#wsb_root .wsb-strs .wsb-tab,#wsb_root .wsb-cmdin .wsb-in{height:36px}#wsb_root .wsb-facts{height:40px}#wsb_root .wsb-land .wsb-in{height:34px;font-size:16px}#wsb_root button.wsb-kpi{height:36px}#wsb_root .wsb-status{height:40px}#wsb_root .wsb-msg .wsb-btn{height:36px;min-height:36px}#wsb_root .wsb-zoom .wts-b{height:36px}#wsb_root .wsb-zoom .wts-b--ic,#wsb_root .wsb-ovx{width:36px;height:36px}}',
@@ -3215,11 +3260,11 @@
                         '<div class="wsb-cmdx"><div class="wsb-cmd-on" id="wsb_cmd_on"></div><div class="wsb-chips" id="wsb_chips" role="group" aria-label="Examples to try"></div></div></div></div>' +
                 '<button type="button" class="wts-b wsb-keep" data-act="keep" data-help="keep" aria-pressed="true" aria-disabled="true" title="Nothing is drawn yet">Keep depths</button>' +
             '</div>' +
-            '<div class="wsb-facts" id="wsb_facts" role="group" aria-label="This well"><div class="wsb-fit" id="wsb_fit" style="display:none"></div>' +
+            '<div class="wsb-facts" id="wsb_facts" role="group" aria-label="This well"><div class="wsb-fit" id="wsb_fit" data-help="drawing" style="display:none"></div>' +
                 '<span class="wts-m wsb-um"><button type="button" class="wts-u" id="wsb_ub" tabindex="-1" aria-label="Another unit for the bottom of the string" title="Type the depth in feet or metres">ft</button><div class="wts-p wts-p--l"></div></span>' +
                 '<div class="wsb-kpis" id="wsb_kpis"><span class="wsb-kv" id="wsb_kv"></span>' +
-                    '<button type="button" class="kpi wsb-kpi" id="wsb_ckb" data-act="gochecks" title="Show the list of checks"><span class="kpi-l">Checks</span><span class="kpi-v"></span></button>' +
-                    '<span class="wts-m"><button type="button" class="kpi wsb-kpi" id="wsb_pkb" title="How each packer sits in its casing"><span class="kpi-l">Packers</span><span class="kpi-v"></span></button><div class="wts-p wts-p--l wsb-pkp"><ul class="wsb-fits" id="wsb_pkl"></ul></div></span></div></div>' +
+                    '<button type="button" class="kpi wsb-kpi" id="wsb_ckb" data-act="gochecks" data-help="checks" title="Show the list of checks"><span class="kpi-l">Checks</span><span class="kpi-v"></span></button>' +
+                    '<span class="wts-m" data-help="drawing"><button type="button" class="kpi wsb-kpi" id="wsb_pkb" title="How each packer sits in its casing"><span class="kpi-l">Packers</span><span class="kpi-v"></span></button><div class="wts-p wts-p--l wsb-pkp"><ul class="wsb-fits" id="wsb_pkl"></ul></div></span></div></div>' +
             '</div>' +
             '<div class="wts-body" id="wsb_body"><div class="wsb-work rp-skip" data-rp-nosnap>' +
             '<div id="wsb_dlg" class="wsb-dlg" role="dialog" aria-modal="false" tabindex="-1" style="display:none"></div>' +
@@ -3380,6 +3425,7 @@
         G.addEventListener('resize', function () {       // the drawing is laid out for the width it has
             if (!$('wsb_draw') || ST.drag) return;
             var f0 = $('wsb_root').querySelector('.wsb-ed').getAttribute('data-form'), M = _M();
+            _fullBox($('wsb_root').querySelector('.wsb-ed'));                 // the help came or went
             if (f0 !== _form()) _syncToolbar(M);                             // another form: the panels take their other place
             _frame();
             if (ST.figW && _hasContent(M) && ST.figW !== _figW()) G.calcSchematic();

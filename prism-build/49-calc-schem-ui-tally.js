@@ -1101,7 +1101,7 @@
             (X.askTop ? lab('Top of the liner (' + F.lab('length', 'ft') + ')', cell('p.top', _fin(P.top) ? short(F, P.top, 'length') : '', { num: true, aria: 'Depth of the liner top', ph: F.metric() ? '2500' : '8200', err: FP.err['p.top'] })) : '') + '</div>';
         if (X.pg) {
             var psure = !X.doubts.length || P.okay === _sureKey(X);
-            return h + progHtml(X.pg, F, 'p', psure) + '<div class="wsb-foot">' + ui.btn(!psure && X.res && !X.err ? progSure(X.doubts) : (X.pg.R.rows.length === 1 ? 'Make the string' : 'Make the strings'), 'ptgo', { pri: true, disabled: !X.res || !!X.err }) + '<span class="wsb-sub">One undo step.</span></div></div>';
+            return h + progHtml(X.pg, F, 'p', psure) + '<div class="wsb-foot wsb-foot-s">' + ui.btn(!psure && X.res && !X.err ? progSure(X.doubts) : (X.pg.R.rows.length === 1 ? 'Make the string' : 'Make the strings'), 'ptgo', { pri: true, disabled: !X.res || !!X.err }) + '<span class="wsb-sub">One undo step.</span></div></div>';
         }
         if (X.mode !== 'fill') h += '<div class="wsb-bar" style="margin-top:6px">' + tick('p.join', P.join, 'Single joints of the same pipe become one run with measured joints') + '</div>';
         if (!X.R) return h + '</div>';
@@ -1150,7 +1150,7 @@
             if (!X.wrong && (X.mode === 'new' || X.mode === 'newcas') && s) h += verdict('note', 'A new string is made; ' + s.name + ' stays as it is.');
             if (X.mode === 'replace' && X.rows.some(function (y) { return y.old; })) h += verdict('note', 'Rows that match a row there is now keep its notes, ratings, barrier marks, end connections, group and lines.');
         }
-        return h + '<div class="wsb-foot">' + ui.btn(!sure && X.res && !X.open && !X.err ? sureText(X.doubts) : (X.wrong || X.size) && P.sure && P.sure === _sureKey(X) ? (X.mode === 'replace' ? 'Press again to replace ' + s.name : 'Press again to insert them into ' + s.name) : X.mode === 'new' || X.mode === 'newcas' ? 'Make the string' : (X.mode === 'replace' ? (s.rows.length ? 'Replace the rows' : 'Add the rows') : (X.mode === 'below' ? 'Insert the rows' : 'Fill in the numbers')), 'ptgo', { pri: true, disabled: !!(X.open || X.err) }) +
+        return h + '<div class="wsb-foot wsb-foot-s">' + ui.btn(!sure && X.res && !X.open && !X.err ? sureText(X.doubts) : (X.wrong || X.size) && P.sure && P.sure === _sureKey(X) ? (X.mode === 'replace' ? 'Press again to replace ' + s.name : 'Press again to insert them into ' + s.name) : X.mode === 'new' || X.mode === 'newcas' ? 'Make the string' : (X.mode === 'replace' ? (s.rows.length ? 'Replace the rows' : 'Add the rows') : (X.mode === 'below' ? 'Insert the rows' : 'Fill in the numbers')), 'ptgo', { pri: true, disabled: !!(X.open || X.err) }) +
             '<span class="wsb-sub">One undo step.</span></div></div>';
     }
     var FP = Fields({

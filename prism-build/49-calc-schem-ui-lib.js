@@ -505,9 +505,20 @@
         for (var i = 0; i < all.length && !el; i++) if (sig.k ? all[i].getAttribute('data-k') === sig.k : (all[i].getAttribute('data-act') === sig.act && all[i].getAttribute('data-v') === sig.v)) el = all[i];
         if (el) { try { el.focus(); } catch (e) { /* a convenience */ } }
     }
+    // what is typed and not used yet stays true when the unit system or the decimal mark changes: the text is written anew, as on the tab Well data
+    var TYPED = { p_len: 'depth', p_jt: 'depth', s_bot: 'depth', s_jt: 'depth', t_bot: 'depth', at: 'depth', libmd: 'depth', ln_od: 'bore', ln_id: 'bore', ln_set: 'psi' };
+    function _units(a) {
+        var F = a.fmt, was = L0.sys, X = G.WTS_schem_ext && G.WTS_schem_ext.well, re = X && X.util ? X.util.retype : null;
+        L0.sys = { met: F.metric(), dc: F.dc() };
+        if (was && was.met === L0.sys.met && was.dc === L0.sys.dc) return;
+        Object.keys(TYPED).forEach(function (k) { if (L0.f[k] == null) return; if (re && was) L0.f[k] = re(F, TYPED[k], L0.f[k], was); else delete L0.f[k]; });
+        if (L0.f.libmd == null) return;
+        L0.at = L0.f.libmd;
+        var e = L0.root ? L0.root.querySelector('[data-k="libmd"]') : null; if (e && e.value !== L0.at) e.value = L0.at;      // also while the cursor stands in it: the other painters leave that field alone
+    }
     function render(a, why) {
         if (why === 'zoom') { _ghost(a); return; }
-        if (why === 'model' || why === 'units') { L0.ask = L0.ask && L0.ask.t === 'edit' ? L0.ask : null; if (why === 'units') { ['p_len', 'p_jt', 's_bot', 's_jt', 't_bot', 'at', 'libmd', 'ln_od', 'ln_id', 'ln_set'].forEach(function (k) { delete L0.f[k]; }); } }
+        if (why === 'model' || why === 'units') { L0.ask = L0.ask && L0.ask.t === 'edit' ? L0.ask : null; if (why === 'units') { _units(a); } }
         if (why === 'model' || why === 'select') { delete L0.f.t_bot; }
         _paint(a);
     }
@@ -575,7 +586,7 @@
         if (!src) return;
         if (_atText(a) !== '') {      // a depth stands in the field on top: one press and one number
             md = _depthOf(a, _atText(a));
-            if (md === null || md > MAX_FT) { a.flash(_badDepth(a), 'error'); _paint(a, ['where']); _focusAt(); return; }
+            if (md === null || md > MAX_FT) { L0.bad = _badDepth(a); a.flash(L0.bad, 'error'); _paint(a, ['where']); _focusAt(); return; }
             L0.pick = null; delete L0.f.libmd;
             var r = _placeAt(a, src, md, null);
             if (!r || r.ok === false) L0.f.libmd = L0.at;      // refused: the reason stands in the status line, the depth stays
@@ -584,6 +595,14 @@
         }
         if (touch) { L0.pick = { src: e ? 'e:' + key : v }; _paint(a); _show(); return; }
         _insert(a, src, false);
+    }
+    // the depth reads now, or the field is empty: the red line about it under the drawing goes too
+    function _atOk(a) {
+        var t = _atText(a), md = t === '' ? 0 : _depthOf(a, t), P = G.WTS_schem_page, m;
+        if (!L0.bad || md === null || md > MAX_FT) return;
+        m = P && P.state ? P.state().message : null;
+        if (m && m.text === L0.bad) a.flash('', 'info');
+        L0.bad = '';
     }
     function _focusAt() { var f = L0.root ? L0.root.querySelector('[data-k="libmd"]') : null; if (f) { try { f.focus(); f.select(); } catch (e) { /* a convenience */ } } }
     // into view inside the box of the library (it has its own scroll)
@@ -773,7 +792,7 @@
     }
 
     function bind(root, a) {
-        L0.root = root; L0.a = a; delete L0.f.libmd;
+        L0.root = root; L0.a = a; delete L0.f.libmd; L0.bad = ''; L0.sys = { met: a.fmt.metric(), dc: a.fmt.dc() };
         _css();
         if (!root || typeof root.addEventListener !== 'function') return;
         root.addEventListener('input', function (ev) {
@@ -782,7 +801,7 @@
             if (k === 'libq') { L0.q = String(t.value || ''); L0.cache.search = _searchHtml(); _paint(a, ['list']); return; }
             if (k === 'libfile') return;
             L0.f[k] = String(t.value == null ? '' : t.value);
-            if (k === 'libmd') { L0.at = L0.f[k]; _paint(a, ['where']); return; }
+            if (k === 'libmd') { L0.at = L0.f[k]; _atOk(a); _paint(a, ['where']); return; }
             _paint(a, ['pane'], true);
         });
         root.addEventListener('change', function (ev) {
@@ -798,7 +817,7 @@
             var t = ev.target, k = t && t.getAttribute ? t.getAttribute('data-k') : null;
             if (ev.key === 'Escape') {
                 if (L0.drag) { _dragEnd(); ev.preventDefault(); ev.stopPropagation(); }
-                else if (k === 'libmd' && t.value) { t.value = ''; delete L0.f.libmd; _paint(a, ['where']); ev.preventDefault(); ev.stopPropagation(); }
+                else if (k === 'libmd' && t.value) { t.value = ''; delete L0.f.libmd; _atOk(a); _paint(a, ['where']); ev.preventDefault(); ev.stopPropagation(); }
                 else if (k === 'libq' && L0.q) { L0.q = ''; t.value = ''; L0.cache.search = _searchHtml(); _paint(a, ['list']); ev.preventDefault(); ev.stopPropagation(); }
                 else if (L0.pick || L0.ask || L0.pane) { L0.pick = null; L0.ask = null; L0.pane = ''; L0.note = null; _paint(a); ev.preventDefault(); ev.stopPropagation(); }
                 return;

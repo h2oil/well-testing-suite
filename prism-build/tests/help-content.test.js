@@ -33,7 +33,7 @@ const CAPS = {
   '48-calc-help-metering.js': 19.05, '48-calc-help-welltest.js': 42.6, '48-calc-help-production.js': 66.8, '48-calc-help-livedata.js': 21.51,
   '48-calc-help-safety.js': 38.36, '48-calc-help-process.js': 18.55, '48-calc-help-flare.js': 12.42, '48-calc-help-utilities.js': 18.8,
   '48-calc-help-simcourse.js': 41.72, '48-calc-help-wpcourse.js': 9.83, '48-calc-help-manifest.js': 8.94,
-  '48-calc-help-t-start.js': 15.8, '48-calc-help-t-metering.js': 29.8, '48-calc-help-t-process.js': 5.35, '48-calc-help-t-wells.js': 6.65, '48-calc-help-t-schematic.js': 57.3,
+  '48-calc-help-t-start.js': 15.8, '48-calc-help-t-metering.js': 29.8, '48-calc-help-t-process.js': 5.35, '48-calc-help-t-wells.js': 6.65, '48-calc-help-t-schematic.js': 57.7,
 };
 // Owner decision (Q13, option 1, 2026-11-06): the v3.3.2 Help allocation is 345 kB raw and 120 kB gzip (was 330 / 90). Every
 // per-file cap rises by about 5 %; welltest (+4 kB) and simcourse (+1 kB) also carry the v3.3.1 DS-101 / T-202 content. The caps
@@ -196,7 +196,8 @@ const CAPS = {
 // help that were missing and the corrected choke advice (t-start 15.8, t-metering 29.8, t-wells 6.65, t-process 5.35). SUM_CAP 521 → 528.2 kB, GZIP_CAP 179.9 → 182.3 kB. No new shot.
 // 6.4, lane D (docs/UI-PLAN.md 6.2, 6.4): the Well Schematic Builder in 15 topics, one per tab and panel (new file 48-calc-help-t-schematic.js, measured 57,098 B; the old guide left
 // production, 86.7 → 66.8, measured 66,591 B). Raised by the measured need: SUM_CAP 528.2 → 565.2 kB, GZIP_CAP 182.3 → 194.6 kB. The file is over the 45 kB of 6.4 for one module: the lead's word is asked for.
-const SUM_CAP = 565.2 * KB, GZIP_CAP = 194.6 * KB;
+// Repair after the check: steps for a narrow page, the survey and the release (schematic 57.3 → 57.7, SUM_CAP 565.2 → 565.6 kB).
+const SUM_CAP = 565.6 * KB, GZIP_CAP = 194.6 * KB;
 const NOT_ROUTES = ['gaevents', 'dca', 'pta'];
 // 6.4: modules whose topics belong to their tabs. tests/help-topics.test.js opens every tab of them and checks labels, fields, bold words, marks and examples; here they
 // are read as texts only (their page opens empty, without the fields).
