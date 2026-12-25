@@ -828,6 +828,8 @@ Every lane takes pictures of every tab at 820x1180 and 1180x820 with touch. The 
 
 ### 4.1 Well Test Simulator (`wts`) · lane A · L · audit `wts.md`
 
+> **Record, lane A, repair after the two checks (release 6.4).** *Kit*: `WTS_ui.mark(el)` marks a number at the first press (a drag is told by the way of the pointer, not by the selection of the page) and again after a refused entry; Enter on a small button of a strip that sets together sends what waits, the space bar presses the button; `committed()` says `waits`; "Not set" names typed values only; an action of a reminder line takes `why` (grey, with the reason). *Strip*: pins and *Adj* are out of the Tab order, **Alt ↓** in GOR, Water cut and Bean does the same. *Set-up*: fields mark, give back with Esc and refuse outside the limits the calculation works between (`WTS_SETUP` in the host); it took the nearest limit without a word before. *Pictures*: Overview and *Fit* show the whole spread in every box; only a phone opens on the separator and names what lies outside. −, + and *Fit* stand on the lower right corner of the picture in a low window, *Fit* alone on the phone. The slow-device message stands in the status line only. `ui-check --layout` also measures the names of the curves, the readings and lists with a number in them.
+
 Today 5.5 screens at 1440x900, 7.0 at 1280x720, 12.4 on the phone. No input or result is in sight when the page opens; the picture gets 446 px, 306 at 1280.
 
 **Tabs** (`WTS_panes` key `wts`)
