@@ -15,5 +15,18 @@ module.exports = [
       await app.flushAsync(3000); const t2 = +own()[0][2].split('-').pop(); assert.ok(t2 > t1, 'the state of the call'); assert.ok(!charts(app).some((x) => x[0] === 'Process view' && !/wtsl_/.test(x[2])), 'nothing else under this title');
       const sn = app.win.WTS_live && app.el('wts_viz').hasAttribute('data-rp-nosnap'); assert.ok(sn, 'no picture in the Quick Report'); const h = A.last(); app.hook.nav('home'); app.flush(3000); assert.strictEqual(h.snapshot(), null, 'gone at the end'); assert.strictEqual(app.consoleErrors().length, 0);
     }
+  },
+  {
+    name: 'SVR2 today\'s views: the page is printed as in release 6.2.2, the drawing under "Charts" and H-101 with its old words; a new picture is printed under "Process view", with the same inputs, results and tables; back again', wp: WP, opts: { fromSources: true, console: 'capture' },
+    async run(app, assert) {
+      classic3d(app); const V = app.win.WTS_simView, A = stand(app, 'fa', '2d', { mount: (el, o, h) => { const x = h(el), car = V.carrier(x.root, () => 'data:image/png;base64,NEW'), end = x.dispose; x.snapshot = car.snapshot; x.dispose = () => { car.end(); end(); }; return app.win.Promise.resolve(x); } });
+      app.storage.setItem('h2viz3d_prefs', JSON.stringify({ mode: '2d', speed: 1 })); app.click(app.find('.nav-btn[data-p="wts"]')); await app.flushAsync(600); app.win.WTS_live.getSim().pause(); await app.flushAsync(600);
+      const model = () => app.win.collectPageReport(app.el('pgBody'), { charts: true }), view = (m) => [].concat(m.inputs, m.results).map((s) => ({ title: s.title, items: s.items.filter((i) => i.type !== 'chart') })).filter((s) => s.items.length), heads = (m) => [].concat(m.inputs, m.results).filter((s) => s.items.some((i) => i.type === 'chart' && /NEW/.test(i.src))).map((s) => s.title), title = () => app.find('.wtsl-card .card-title').textContent;      // the canvas of the test page gives no picture of today's drawing
+      const pick = async (id) => { app.click(app.el('wtsl_tb').querySelector('[data-act="viewmenu"]')); app.click(app.findAll('.wtsl-menu [data-act="picture"]').find((b) => b.getAttribute('data-v') === id)); await app.flushAsync(600); };
+      const m0 = model(), old = view(m0); eq(assert, [title(), heads(m0)], ['', []], 'without a heading the collector prints "Charts"'); const rig = old.find((s) => s.title === 'Rig-up'); assert.ok(rig.items.some((i) => i.label === 'H-101 · Line heater (steam exchanger)'), JSON.stringify(rig));
+      const row = app.find('.wtsl-rig-row[data-k="heater"] .rl'); assert.strictEqual(row.childNodes[0].nodeValue || row.childNodes[0].textContent, 'H-101 · Line heater', 'on the screen it is a line heater'); assert.ok(row.querySelector('.wts-vh'));
+      await pick('fa'); const m1 = model(); assert.strictEqual(A.handles.length, 1); eq(assert, [title(), heads(m1)], ['Process view', ['Process view']]); assert.strictEqual(JSON.stringify(view(m1)), JSON.stringify(old), 'nothing but the picture and its heading is different');
+      await pick('classic2d'); assert.strictEqual(title(), ''); assert.strictEqual(JSON.stringify(view(model())), JSON.stringify(old)); assert.strictEqual(app.consoleErrors().length, 0);
+    }
   }
 ];

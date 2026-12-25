@@ -85695,8 +85695,9 @@ function wordsOf(view, id, o) {
   }
   return capital(out.concat(w).filter(String).join(', '));
 }
-// the one flag of a phone while nothing is selected: the item in alarm (SDV-101 only when no other is: it has a line of its own there), else V-101
-function aim(view) { var a = ORDER.filter(function (id) { return view.items[id].status === 'alarm'; }); return a.filter(function (id) { return id !== 'esd'; })[0] || a[0] || 'separator'; }
+// the one flag of a phone while nothing is selected: the item in alarm (SDV-101 only when no other is: it has a line of its own there), else V-101,
+// with Modbus data the first of V-101, T-201 and the others that has a reading
+function aim(view) { var a = ORDER.filter(function (id) { return view.items[id].status === 'alarm'; }), on = view.src === 'live' ? ['separator', 'surge'].concat(ORDER).filter(function (id) { return view.items[id].linked; }) : []; return a.filter(function (id) { return id !== 'esd'; })[0] || a[0] || on[0] || 'separator'; }
 // a pipe by its own name, or by that of its run, as the alarms name it: with V-101 out the run to V-101 is the outlet of H-101
 function pipeOf(view, id) { var k = String(id).slice(4), r = view.runs[k], l = view.lines[k] ? [k] : r ? r.lines.filter(function (q) { return view.lines[q]; }) : []; return l.filter(function (q) { return view.lines[q].st === 'flow'; })[0] || l[0] || ''; }
 // what an opened flag and the list under the pointer hold: every reading that the flag, or with all of them a small flag beside it, does not show yet, and the buttons of what can be worked there
@@ -86095,7 +86096,7 @@ function mount(el, o) {
     moving(); if (d.items.length || d.tags) dFlags = true; dText = true;
   }
   // ── flags ──
-  function reserved() { var a = [], c = ins.card, tx = strip(); if (tx) a.push({ x0: ins.left + 8, y0: H - ins.bottom - 32, x1: ins.left + 26 + measure(tx, 12.5, 600), y1: H - ins.bottom - 8 }); if (L) { L.box.soft = true; a.push(L.box); } if (cubeAt()) { var q = cubeAt(); a.push({ x0: q.x - q.s * 1.05, y0: q.y - q.s * 1.05, x1: q.x + q.s * 1.05, y1: q.y + q.s * (q.axes ? 3 : 1.05) }); } if (c && c.w) a.push({ x0: c.x, y0: c.y, x1: c.x + c.w, y1: c.y + c.h }); if (says()) a.push({ x0: W - ins.right - 20 - measure(remark(view), 11, 600), y0: H - ins.bottom - 24, x1: W - ins.right, y1: H - ins.bottom }); return a; }
+  function reserved() { var a = [], c = ins.card, tx = strip(); if (T.items === 1) a.push({ x0: W - 56, y0: H - 56, x1: W, y1: H });      /* a phone: the round full screen button of the page */ if (tx) a.push({ x0: ins.left + 8, y0: H - ins.bottom - 32, x1: ins.left + 26 + measure(tx, 12.5, 600), y1: H - ins.bottom - 8 }); if (L) { L.box.soft = true; a.push(L.box); } if (cubeAt()) { var q = cubeAt(); a.push({ x0: q.x - q.s * 1.05, y0: q.y - q.s * 1.05, x1: q.x + q.s * 1.05, y1: q.y + q.s * (q.axes ? 3 : 1.05) }); } if (c && c.w) a.push({ x0: c.x, y0: c.y, x1: c.x + c.w, y1: c.y + c.h }); if (says()) a.push({ x0: W - ins.right - 20 - measure(remark(view), 11, 600), y0: H - ins.bottom - 24, x1: W - ins.right, y1: H - ins.bottom }); return a; }
   // the stack of H-101 is a part of it that stands far above: flags of others keep off it
   function stackBox(c, w, h) { if (!view || view.items.heater.draw !== 'in') return []; var p = project(c, w, h, [0.62, 3.1, 0.3]), q = project(c, w, h, [0.62, 5.88, 0.3]), r = 0.3 * c.s; return [{ x0: Math.min(p.x, q.x) - r, y0: Math.min(p.y, q.y) - 2, x1: Math.max(p.x, q.x) + r, y1: Math.max(p.y, q.y) }]; }
   // the arrows beside flowing pipes: a flag may stand on one only when there is no better place
