@@ -619,7 +619,8 @@ function shapes(v, A, say, o) {
     if (!few) { tap([[xp, vt], [xp, tb]]); inst(['PI'], xp, tb, rd('sep.p')); } valve('psv101', xr, A.psv[1], 'h'); noz(xr, vt - 5, 1); T(xr + 15, y.head + 1, 'PSV-101', 'b', 'r'); if (!few) T(xr + 15, y.head + 14, lim('PSV-101') ? 'set ' + lim('PSV-101') : '', 'n', 'r'); T(xr + 15, y.head + (few ? 14 : 27), sgn('psv101') + word('psv101'), wc('psv101') === 'v' && v.valves.psv101.st === 'lifting' ? 'va' : wc('psv101'), 'r'); if (!few) T(A.reljoin - 120, y.head + 27, sz('psv_sep'), 'n', 'm');
     tap([[xc, vt], [xc, tb]]); inst(['PIC-101'], xc, tb, rd('sep.p')); var sp = v.loops['PIC-101'], sq = sp && sp.sp !== null ? say.parts(sp.sp, 'pressureG') : null; if (!few) { T(xc + 33, tb - 3, sq ? 'set ' + sq.v : ''); T(xc + 33, tb + 10, sq ? sq.u : ''); }
     // gas line
-    var gy = y.gas, xf = X1 + (few ? 38 : 43), xg = few ? xf : xf + 88, xv = few ? xf + 72 : xg + 58, el = v.lines.sep_flare; arrow('psv_sep', Math.abs(A.reljoin - 60 - xv) < 16 ? xv + 24 : A.reljoin - 60, y.head + 32, 'r'); noz(A.gx, vt - 5, 1); arrow('sep_flare', X1 + 4, gy, 'r'); if (el.to === 'flare') arrow('sep_flare', x.hp, (gy + A.stk) / 2, 'd'); else { arrow('sep_flare', x.hp + 14, gy, 'r'); T(x.hp + 2, gy - 8, Rg.TABLE.nodes[el.to].text, 'n', 'm'); }
+    var gy = y.gas, xf = X1 + (few ? 38 : 43), xg = few ? xf : xf + 88, xv = few ? xf + 72 : xg + 58, el = v.lines.sep_flare; arrow('psv_sep', A.reljoin - xv > 30 ? (A.reljoin + xv) / 2 : Math.abs(A.reljoin - 60 - xv) < 16 ? xv + 24 : A.reljoin - 60, y.head + 32, 'r');      // clear of the strokes of the signal line under it
+    noz(A.gx, vt - 5, 1); arrow('sep_flare', X1 + 4, gy, 'r'); if (el.to === 'flare') arrow('sep_flare', x.hp, (gy + A.stk) / 2, 'd'); else { arrow('sep_flare', x.hp + 14, gy, 'r'); T(x.hp + 2, gy - 8, Rg.TABLE.nodes[el.to].text, 'n', 'm'); }
     p(Ly, 'thick', poly([[xf - 2, gy - 9], [xf - 2, gy + 9]]) + poly([[xf + 2, gy - 9], [xf + 2, gy + 9]])); tap([[xf, gy - 9], [xf, tb]]); inst(['FE-101'], xf, tb, rd('FE-101'), null, 0, 1); T(xf, gy + 22, v.reads['FE-101'].note ? 'average' : '', 'n', 'm'); num('sep_flare', few ? x.hp - 27 : (xf + xg) / 2 + 1, few ? gy + 17 : gy, '', few ? 'c' : 'd'); if (!few) { T((xf + xg) / 2 + 1, gy + 22, sz('sep_flare'), 'n', 'm'); tap([[xg, gy], [xg, tb]]); inst(['PI'], xg, tb, rd('gl.p')); }
     valve('pcv101', xv, gy, 'h', 'u'); named('pcv101', xv, gy + 21, 'm'); pneu([[xc + R0, tb], [xc + 28, tb], [xc + 28, tb - 27], [xv, tb - 27], [xv, gy - 23]]);
     // bucket end
@@ -1036,7 +1037,7 @@ function mount(el, o) {
     centre(ids); keepGeo(); if (sel && ids.indexOf(sel) >= 0) clear(); else setBox(); mark(); return true;
   }
   var h = {
-    stats: stats, caps: { live: true, views: MENU, overlays: ['phase'].concat(Object.keys(MODES)), labels: ['all', 'equip', 'off'], quality: ['auto'], orbit: false, zoom: true, options: [['sheet', 'Sheet'], ['fluids', 'Fluids in colour'], ['legend', 'Legend']], shows: [] },
+    stats: stats, caps: { live: true, views: MENU, overlays: ['phase'].concat(Object.keys(MODES)), labels: ['all', 'equip', 'off'], quality: ['auto'], orbit: false, zoom: true, options: [['sheet', 'Sheet', false], ['fluids', 'Fluids in colour', false], ['legend', 'Legend in the picture', true]], shows: [] },
     frame: function (state, seconds, live) {
       if (over || paused) return; var t = now(); if (glide !== null) slide(); quietHint(); if (rest && !shown1 && !press && t - rest.t >= 120) showPop(rest.q); if (flash && t > flash.t) { flash = null; mark(); } if (keyDue && t - tKey > 250) putKey(t); if (!dirty && t - tV < 100) return; tV = t;
       var v = R.view(live ? null : state, live ? { live: live } : undefined), d = last ? R.diff(last, v) : null; if (d && !d.any && !dirty) return;
