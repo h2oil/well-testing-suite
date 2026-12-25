@@ -62,7 +62,7 @@ module.exports = [
       h.sep.psv.lifting = true; h.lines.psv_sep.active = true; h.alarms = [al('PSV_SEP', 'alarm', 'PSV-101', 'separator', 1440)]; V = R.view(h); assert.strictEqual(V.valves.psv101.st, 'lifting'); assert.strictEqual(V.lines.psv_sep.st, 'flow'); assert.strictEqual(V.trips['PSV-101'].on, true); assert.strictEqual(V.valves.psv101.status, 'alarm');
       // interlocks follow the spread
       const rows = (v) => v.interlocks.map((x) => x.no + ' ' + x.id + ':' + x.acts.join('+')).join(' '); V = R.view(copy(s.getState()));
-      assert.strictEqual(rows(V), '1 esd:sdv101 2 swap201:xv201a+xv201b+sv201a+sv201b 3 hh201:xv201a+xv201b 4 ll201:lcv201 5 hh301:lcv201+xv301a+xv301b'); assert.strictEqual(V.interlocks[0].causes.join(), 'PSHH-101,LSHH-102,PSHH-201,LSHH-201'); near(V.interlocks[1].limit, 80, 'swap');
+      assert.strictEqual(rows(V), '1 esd:sdv101 2 swap201:xv201a+xv201b+sv201a+sv201b 3 hh201:xv201a+xv201b 4 ll201:lcv201 5 swap301:xv301a+xv301b 6 hh301:lcv201+xv301a+xv301b'); assert.strictEqual(V.interlocks[0].causes.join(), 'PSHH-101,LSHH-102,PSHH-201,LSHH-201'); near(V.interlocks[1].limit, 80, 'swap');
       const o = C.start(env, { wts_sepByDest: 'flare' }, { separator: false, surge: false, gauge: false }); C.adv(o, 5); V = R.view(o.getState()); assert.strictEqual(rows(V), '1 esd:sdv101'); assert.strictEqual(V.interlocks[0].causes.join(), 'PSHH-104');
     }
   }

@@ -37,8 +37,8 @@ module.exports = [
     run(app, assert) {
       const env = C.open(app), R = app.win.WTS_simRig, s = C.start(env, {}, {}), cp = () => JSON.parse(JSON.stringify(s.getState())); C.adv(s, 30); const a = R.view(s.getState()); s.advance(0); let d = R.diff(a, R.view(s.getState()));
       assert.strictEqual(d.any, false, 'standing still'); assert.strictEqual(d.reads.length + d.lines.length + d.valves.length, 0);
-      const g = cp(); g.sep.oilDump.x = 1; g.lines.sep_oil.active = true; g.sep.P += 1; const b = R.view(cp()), c = R.view(g); d = R.diff(b, c);
-      assert.strictEqual(d.valves.join(), 'lcv102'); assert.strictEqual(d.reads.join(), 'sep.p'); assert.strictEqual(d.lines.filter((l) => c.lines[l].st !== b.lines[l].st).join(), 'sep_oil,hdr_t201'); assert.strictEqual(d.loops.join(), 'PIC-101'); assert.strictEqual(d.trips.join(), 'PSHH-101,PAH-101,PAL-101,PSV-101'); assert.strictEqual(d.key + ' ' + d.sizes + ' ' + d.page, 'false false false');
+      const g = cp(); g.sep.oilDump.x = 1; g.lines.sep_oil.active = true; g.surge.comps[0].fill_bpd = 900; g.sep.P += 1; const b = R.view(cp()), c = R.view(g); d = R.diff(b, c);
+      assert.strictEqual(d.valves.join(), 'lcv102'); assert.strictEqual(d.reads.join(), 'sep.p'); assert.strictEqual(d.lines.filter((l) => c.lines[l].st !== b.lines[l].st).join(), 'sep_oil,hdr_t201,in_201a'); assert.strictEqual(d.loops.join(), 'PIC-101'); assert.strictEqual(d.trips.join(), 'PSHH-101,PAH-101,PAL-101,PSV-101'); assert.strictEqual(d.key + ' ' + d.sizes + ' ' + d.page, 'false false false');
       g.segs[2].nps = '4'; d = R.diff(c, R.view(g)); assert.strictEqual(d.sizes + ' ' + d.key, 'true false', 'a pipe size is not a new spread'); g.rigup.pump = false; d = R.diff(c, R.view(g)); assert.strictEqual(d.key, true); assert.ok(d.valves.indexOf('p201') >= 0 && d.lines.indexOf('pump_export') >= 0, 'what is gone is named');
       d = R.diff(null, b); assert.strictEqual(d.key, true); assert.strictEqual(d.items.length, 13, 'without a view before: everything');
     }

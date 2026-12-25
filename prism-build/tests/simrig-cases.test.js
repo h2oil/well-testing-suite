@@ -16,6 +16,9 @@ function spell(c) {
   Object.keys(outs).forEach((k) => words(C.VALVES_OF[k]).forEach((v) => { gone[v] = 1; }));
   const valves = {}; Object.keys(C.BASE.valves).forEach((v) => { if (!gone[v]) valves[v] = C.BASE.valves[v]; }); Object.assign(valves, e.valves || {});
   const w = {}; ITEMS.concat('lp').forEach((k) => { if (outs[k] !== undefined) w[k] = 'OUT'; else if (e.words && e.words[k] !== undefined) w[k] = e.words[k]; else if (C.BASE.words[k] && !(k === 'lp' && lines.indexOf('lp_flare') < 0)) w[k] = C.BASE.words[k]; else w[k] = ''; });
+  // the case list names the sides a tank is lined up to; "into" and "out of" are said only of the sides whose pipe is in the hand list of flowing pipes, else the valve is just open
+  const flow = words(e.flow), sides = (t, n, pipe, say, open) => t.replace(new RegExp(say + ' SIDES? (A AND B|A|B)'), (x, l) => { const on = l.split(' AND ').filter((q) => flow.indexOf(pipe + n + q.toLowerCase()) >= 0), two = (k, a) => k + (a.length > 1 ? 'S ' : ' ') + a.join(' AND '); return on.length ? two(say + ' SIDE', on) : two(open, l.split(' AND ')) + ' OPEN'; });
+  ['surge', 'surge2'].forEach((k, i) => { const n = 201 + i; w[k] = sides(sides(w[k], n, 'in_', 'INTO', 'INLET'), n, 'out_', 'OUT OF', 'OUTLET'); });
   return { e, outs, lines, valves, words: w };
 }
 function compare(app, assert, c, st, V) {

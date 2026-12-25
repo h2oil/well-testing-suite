@@ -28,7 +28,10 @@ function inspect(g, V, T, note, drawn, spread, deep) {
     if (x.blind) note('flow in a blind pipe', l);
     (THROUGH[l] || []).forEach((v) => { if (V.valves[v] && !PASSES.test(V.valves[v].st)) note('flow through a valve that is not open', l + ' ' + v + ' ' + V.valves[v].st); });
     [x.from, x.to].forEach((e) => { const it = T.nodes[e].item; if (it && V.items[it].draw !== 'in') note('flow at an item that is not there', l + ' ' + e); });
-    if (T.nodes[x.from].joint && !Object.keys(L).some((k) => L[k].to === x.from && L[k].st === 'flow')) note('flow out of a joint nothing flows into', l); });
+    if (T.nodes[x.from].joint && !Object.keys(L).some((k) => L[k].to === x.from && L[k].st === 'flow')) note('flow out of a joint nothing flows into', l);
+    if ((T.nodes[x.to].joint || x.to === 'heater' || x.to === 'desander' || x.to === 'choke' || x.to === 'esd' || x.to === 'pump') && !Object.keys(L).some((k) => L[k].from === x.to && L[k].st === 'flow')) note('flow into a joint nothing leaves', l); });
+  Object.keys(V.valves).forEach((v) => { const x = V.valves[v]; if (x.x === 0 && /^(open|lowdp|running)$/.test(x.st)) note('open without an opening', v); if (x.x > 0 && /^(shut|tripped|failed|blocked)$/.test(x.st)) note('shut with an opening', v); });
+  if ((V.flames.hpTip === 'flame') !== Object.keys(L).some((l) => L[l].to === 'flare' && L[l].st === 'flow')) note('HP flame and the pipes to the stack differ', V.flames.hpTip);
   // every pipe has a beginning and an end
   if (spread) Object.keys(L).forEach((l) => { const x = L[l]; if (T.nodes[x.to].joint && !Object.keys(L).some((k) => L[k].from === x.to)) note('a pipe ends in the air', l); if (T.nodes[x.from].joint && !x.blind && !Object.keys(L).some((k) => L[k].to === x.from)) note('a pipe starts in the air', l); });
   // numbers, levels, what is out
@@ -99,3 +102,4 @@ module.exports = [
     }
   }
 ];
+module.exports.inspect = inspect;                                                   // the same rules for the states after an action while paused (simrig-fixes)

@@ -9,25 +9,27 @@
  *                             view(null) = the default spread without any number ("no data yet")
  *   diff(before, now)         the ids that changed: {any, key, sizes, items, valves, lines, levels, reads, trips, loops, runs, …}
  *   rows(view, id)            the longer list of an item (or 'seg:<line>'): for an opened flag, a properties table, screen readers
- *   text helpers              readText, limitText, valveText, statusText, rowText, say: words and numbers, numbers only through the
+ *   text helpers              readText, tripText, limitText, valveText, statusText, rowText, say: words and numbers, numbers only through the
  *                             fmt(value, category, digits) of the page
  *   TABLE, COLOURS, SHOWN, sampleState()
  *
  * view = { src: 'sim' | 'live' | 'none', key, sizes, dest, items, lines, runs, valves, levels, reads, trips, loops, interlocks,
  *          flames, tags, alarms, ranges, page }
  *   items[id]   {tag, name, draw: 'in'|'out'|'absent', to, status, words[], alarms[], hyd, linked}
- *   lines[id]   {from, to, st: 'flow'|'still'|'unknown', service, status, hyd, run, vel, pct, P, T, nps, via, blind}   from / to = TABLE.nodes ids; blind = nothing feeds this pipe in this spread
+ *   lines[id]   {from, to, st: 'flow'|'still'|'unknown', service, status, hyd, run, vel, pct, P, T, nps, wide, via, blind}   from / to = TABLE.nodes ids; blind = nothing feeds this pipe in this spread;
+ *               nps = the pipe size in inches as the state gives it, null = not known, never print one then; wide = inches for the drawn width alone, never printed
  *   runs[id]    the six calculated runs and the tank gas line: {no, lines[], nps, sch, vel, limit, pct, dP, status, hyd}
  *   valves[id]  {tag, item, x: 0…1|null, st, why, status, sim, act}
  *               st: open shut opening closing held tripped failed blocked lowdp lifting seated running standby bypassed unknown
  *   levels[id]  {liquid, water, vol, cap, marks: [{tag, at, does}], weir, filling, emptying, side, word, status}   fractions 0…1
  *   reads[id]   {v, cat, note, q}      note says when a number is not simply "now" (the four meters are averages); q: '' | good | stale | bad | init | none | nodata ; v null = "—"
- *   trips[tag]  {v, limit, cat, from, on, latched, cause, does, acts[]}   levels in percent
+ *   trips[tag]  {v, limit, cat, vcat, from, on, latched, cause, does, acts[]}   levels in percent; cat = quantity of the limit, vcat = of the reading (tripText)
  *   loops[tag]  {v, cat, sp, opens, shuts, from, valve}
  *   flames      {hp, lp: 0…1 (size), hpTip, lpTip: 'flame'|'pilot'|'none', pilot}
  *
  * Rules: contract of the new pictures, chapters 2 and 5. A missing number stays null and is never filled in; what is out of the
- * spread has no number at all; "flows" comes from the engine, never from an open valve or a meter; an alarm comes only from the
+ * spread has no number at all; "flows" comes from the engine, never from an open valve or a meter,
+ * and it stands still behind a shut valve and where the pipe before or after it stands still (the engine keeps the flows of the last step while paused); an alarm comes only from the
  * engine's alarm list; a limit the engine does not publish is null until its alarm brings it. Field units, never written to.
  * ═══════════════════════════════════════ */
 (function () {
@@ -77,6 +79,8 @@ var ITEMS = {
   lp: { tag: 'FT-201', name: 'LP flare line', kind: 'line', main: ['FT-201'], rows: ['w:', 'FT-201', 'lp.now', 'lp.p', 'lp.dp', 't:FT-201', 'r:lp_flare'] }
 };
 var ITEM_IDS = Object.keys(ITEMS);
+var THROUGH = { esd: 1, desander: 1, choke: 1, heater: 1, pump: 1 };              // items a stream only passes: what goes in comes out
+var STOPS = { shut: 1, tripped: 1, failed: 1, blocked: 1, seated: 1, standby: 1, bypassed: 1 };   // states of a valve or pump nothing passes
 var OPTIONAL = { desander: 1, surge2: 1, heaterChoke: 1 };
 var KEY9 = ['heater', 'separator', 'surge', 'gauge', 'pump', 'flare', 'desander', 'surge2', 'heaterChoke'];
 var POS2 = { inlet: 'Heater inlet choke', midcoil: 'Heater choke, between the coil passes' };
@@ -310,7 +314,7 @@ function npsOf(l) { var d = l ? l.ID_in : null; return !(d > 0) ? null : d < 1.2
 function view(state, o) {
   var live = o && o.live ? o.live : null;
   if (live) return liveView(live);
-  return state && typeof state === 'object' ? simView(state, 'sim') : quiet(simView(NONE, 'none'), 'nodata');
+  return state && typeof state === 'object' && (obj(state.nodes) !== NONE || obj(state.lines) !== NONE) ? simView(state, 'sim') : quiet(simView(NONE, 'none'), 'nodata');
 }
 function simView(s, src) {
   var R = obj(s.rigup), L = obj(s.lines), N = obj(s.nodes), S = arr(s.segs), E = obj(s.esd), A = obj(s.sep), U1 = obj(s.surge), U2 = obj(s.surge2), GT = obj(s.gauge), LP = obj(s.lp), SB = obj(s.sepBy), Q = obj(s.rates), D = obj(s.desander),
@@ -327,14 +331,15 @@ function simView(s, src) {
   function on(id) { var l = L[id]; return l ? l.active === true : null; }                            // null: this state does not say
   function and(a, b) { return a === false || b === false ? false : a === null || b === null ? null : true; }
   function or(a, b) { return a === true || b === true ? true : a === null || b === null ? null : false; }
-  function rate(v) { return isNum(v) ? v > 0.5 : null; }
-  function line(id, from, to, flows, P, T, nps, via) {
+  function rate(v) { return isNum(v) ? v > 1e-6 : null; }                                              // the engine's own limit for a line that flows, so a side and its header agree
+  function line(id, from, to, flows, P, T, nps, via, wide) {
     var d = LINES[id], l = L[id];
-    lines[id] = { from: from, to: to, st: flows === null ? 'unknown' : flows ? 'flow' : 'still', service: cushion && WELL_LINES[id] ? 'cushion' : d.service, status: 'ok', hyd: false, run: d.run, vel: null, pct: null, P: num(P), T: num(T), nps: nps === undefined ? npsOf(l) : nps, via: via || null, blind: false };
+    lines[id] = { from: from, to: to, st: flows === null ? 'unknown' : flows ? 'flow' : 'still', service: cushion && WELL_LINES[id] ? 'cushion' : d.service, status: 'ok', hyd: false, run: d.run, vel: null, pct: null, P: num(P), T: num(T), nps: nps === undefined ? npsOf(l) : nps, wide: 0, via: via || null, blind: false };
+    lines[id].wide = lines[id].nps || wide || 3;
     if (flows && !d.run && l && isNum(l.vel)) lines[id].vel = l.vel;
   }
   var seg = function (n) { return obj(S[n]); }, n0 = sizeOf(seg(0)), n1 = sizeOf(seg(1)), n2 = sizeOf(seg(2)), n3 = sizeOf(seg(3)), n4 = sizeOf(seg(4)), n5 = sizeOf(seg(5));
-  var leg = nC.leg === 'fixed' ? 'fixed' : nC.leg === undefined && !real ? '' : 'adj';
+  var leg = nC === NONE ? '' : nC.leg === 'fixed' ? 'fixed' : 'adj';          // a state from before the two legs has one, the adjustable
   var byHeater = !ht ? true : typeof nH.bypass === 'boolean' ? nH.bypass : null, notBy = byHeater === null ? null : !byHeater, dsBy = ds ? D.bypass === true : false;
   var well = on('esd_choke'), toHeater = on('choke_heater'), offHeater = on('heater_sep');
   // trap: the engine keeps this line active for minutes behind a shut SDV-101
@@ -342,7 +347,7 @@ function simView(s, src) {
   line('esd_choke', 'esd', 'j_ds', well, seg(1).P0, seg(1).T0, n1);
   if (ds) { line('ds_in', 'j_ds', 'desander', and(well, !dsBy), D.Pin, D.T, n1); line('ds_out', 'desander', 'choke', and(well, !dsBy), D.Pout, D.Tout, n1); line('ds_dump', 'desander', 'skip', on('ds_dump'), null, null); }
   line('ds_run', 'j_ds', 'choke', and(well, !ds || dsBy), seg(1).P0, seg(1).T0, n1);                  // with DS-101 in this is its bypass, with HV-104
-  line('ck_adj', 'choke', 'j_ck', leg === '' ? null : and(well, leg === 'adj'), nC.Pin, nE.T, n1); line('ck_pos', 'choke', 'j_ck', leg === '' ? null : and(well, leg === 'fixed'), nC.Pin, nE.T, n1);
+  line('ck_adj', 'choke', 'j_ck', leg === '' ? null : and(well, leg === 'adj'), nC.Pin, nE.T, null, null, n1); line('ck_pos', 'choke', 'j_ck', leg === '' ? null : and(well, leg === 'fixed'), nC.Pin, nE.T, null, null, n1);
   line('choke_heater', 'j_ck', 'j_htr_in', toHeater, seg(2).P0, seg(2).T0, n2);
   if (ht) line('heater_in', 'j_htr_in', 'heater', and(toHeater, notBy), seg(2).P0, seg(2).T0, n2, c2 ? 'heaterChoke' : null);
   line('heater_bypass', 'j_htr_in', 'j_htr_out', and(toHeater, byHeater), seg(2).P0, seg(2).T0, n2);
@@ -355,17 +360,15 @@ function simView(s, src) {
   var dump = sep ? or(on('sep_water'), on('sep_oil')) : dest === 'surge' ? on('sepby_surge') : false, feeds = sep || dest === 'surge', whole = !sep, hdrT = sep ? A.T : seg(4).T0;
   function mix(id) { if (whole) lines[id].service = cushion ? 'cushion' : 'well'; }
   var fill = gt ? 'j_t301_in' : pu ? 'pump' : 'export';
-  if (feeds && t1) { line('hdr_t201', 'j_header', 'j_t201_in', and(dump, !(t2 && U2.route === 'surge2')), U1.P, hdrT, 3); mix('hdr_t201'); }
-  if (feeds && t2) { line('hdr_t202', 'j_header', 'j_t202_in', and(dump, on('sep_surge2')), U2.P, hdrT, 3); mix('hdr_t202'); }
-  if (sep && !t1 && !t2) line('hdr_next', 'j_header', gt ? 'j_t301_in' : 'export', dump, null, hdrT, 3);
+  if (feeds && t1) { line('hdr_t201', 'j_header', 'j_t201_in', and(dump, !(t2 && U2.route === 'surge2')), U1.P, hdrT, null); mix('hdr_t201'); }
+  if (feeds && t2) { line('hdr_t202', 'j_header', 'j_t202_in', and(dump, on('sep_surge2')), U2.P, hdrT, null); mix('hdr_t202'); }
+  if (sep && !t1 && !t2) line('hdr_next', 'j_header', gt ? 'j_t301_in' : 'export', dump, null, hdrT, null);
   var comps1 = sides(U1, 'comps', '201'), comps2 = sides(U2, 'comps', '202');
   function tank(T, comps, n, id, blk, vent, rel, xf) {
     var gasTo = lp ? 'j_lp' : fl ? 'flare' : 'vent';                     // without its own LP line the tank gas goes to the HP header, or to the vent
     if (sep) line(blk, 'separator', id, on(blk), A.P, A.T);
     line(vent, id, gasTo, on(vent), T.P, T.T); line(rel, id, gasTo, on(rel), T.P, T.T);
-    // the fill of a side is the last step's: in the moment a dump valve shuts it still shows a rate, so the header has to flow as well
-    var hd = lines['hdr_t' + n], fed = function (f) { return hd && hd.st === 'still' ? false : f; };
-    comps.forEach(function (c, i) { var q = 'ab'.charAt(i); line('in_' + n + q, 'j_t' + n + '_in', 't' + n + q, fed(rate(c.fill_bpd)), T.P, hdrT, 3); if (feeds) mix('in_' + n + q); else lines['in_' + n + q].blind = true; line('out_' + n + q, 't' + n + q, 'j_t' + n + '_out', rate(c.draw_bpd), T.P, c.T, 3); });
+    comps.forEach(function (c, i) { var q = 'ab'.charAt(i); line('in_' + n + q, 'j_t' + n + '_in', 't' + n + q, rate(c.fill_bpd), T.P, hdrT, null); if (feeds) mix('in_' + n + q); else lines['in_' + n + q].blind = true; line('out_' + n + q, 't' + n + q, 'j_t' + n + '_out', rate(c.draw_bpd), T.P, c.T, null); });
     line(xf, 'j_t' + n + '_out', fill, on(xf), T.P, obj(T.transfer).T, n5);
   }
   if (t1) tank(U1, comps1, '201', 'surge', 'blanket', 'surge_vent', 'psv_surge', 'surge_gauge');
@@ -373,49 +376,15 @@ function simView(s, src) {
   if (lp) line('lp_flare', 'j_lp', lpTo === 'vent' ? 'vent' : 'flare_lp', on('lp_flare'), LP.P_in_psig, t1 ? U1.T : U2.T, isNum(LP.nps) ? LP.nps : null);
   var tanks = sides(GT, 'tanks', '301');
   if (gt) {
-    tanks.forEach(function (c, i) { var q = 'ab'.charAt(i); line('in_301' + q, 'j_t301_in', 't301' + q, rate(c.fill_bpd), 0, obj(N.gauge).T, 3); if (!t1 && !t2 && !sep) lines['in_301' + q].blind = true; line('drain_301' + q, 't301' + q, pu ? 'pump' : 'export', rate(c.drain_bpd), 0, c.T, 3); });
+    tanks.forEach(function (c, i) { var q = 'ab'.charAt(i); line('in_301' + q, 'j_t301_in', 't301' + q, rate(c.fill_bpd), 0, obj(N.gauge).T, null); if (!t1 && !t2 && !sep) lines['in_301' + q].blind = true; line('drain_301' + q, 't301' + q, pu ? 'pump' : 'export', rate(c.drain_bpd), 0, c.T, null); });
     line('gauge_vent', 'gauge', 'air', on('gauge_vent'), 0, obj(N.gauge).T, null);
   }
-  if (pu) line('pump_export', 'pump', 'export', gt ? on('gauge_drain') : or(t1 ? on('surge_gauge') : false, t2 ? on('surge2_gauge') : false), null, obj(N.gauge).T, 3);
-  // ── the calculated runs: which pipes carry their marks and numbers ──
-  var x1 = t1 && on('surge_gauge') === true, x2 = t2 && on('surge2_gauge') === true;
-  function pipesOf(id) {
-    if (id === 'heater_sep') return sep ? ['heater_sep'] : [byHeater ? 'heater_bypass' : 'heater_out'];         // V-101 out: that pipe is not drawn, the one before it takes over
-    if (id === 'sep_flare') return [sep ? 'sep_flare' : 'sep_bypass'];
-    if (id === 'surge_gauge') return x1 && x2 ? ['surge_gauge', 'surge2_gauge'] : x2 ? ['surge2_gauge'] : x1 ? ['surge_gauge'] : t1 && t2 ? ['surge_gauge', 'surge2_gauge'] : t1 ? ['surge_gauge'] : t2 ? ['surge2_gauge'] : [];   // the engine counts both transfer valves together
-    return [id];
-  }
-  var runs = {}, flowing = function (l) { return lines[l] && lines[l].st === 'flow'; };
-  function run(id, g, lim, vPct, vSt, dP) {
-    var ls = pipesOf(id).filter(function (l) { return lines[l]; }); if (!ls.length) return;
-    var f = ls.some(flowing), st = !f ? 'ok' : vSt === 'EXCEED' ? 'alarm' : vSt === 'WARNING' ? 'warn' : 'ok';
-    runs[id] = { no: RUN_NO[id], lines: ls, nps: g.nps === undefined || g.nps === '' ? null : g.nps, sch: g.sch === undefined || g.sch === '' ? null : g.sch, vel: f ? num(g.vel === undefined ? g.vel_fts : g.vel) : null, limit: f ? num(lim) : null, pct: f ? num(vPct) : null, dP: f ? num(dP) : null, status: st, hyd: g.hydR === true };
-    // every flowing pipe of the run takes its speed (arrows, colours); the mark stands at the pipes above
-    Object.keys(lines).forEach(function (l) { var x = lines[l]; if (x.run === id || ls.indexOf(l) >= 0) { if (x.st === 'flow') { x.vel = runs[id].vel; x.pct = runs[id].pct; } } });
-    ls.forEach(function (l) { lines[l].status = worse(lines[l].status, st); if (g.hydR === true) lines[l].hyd = true; });
-  }
-  RUN_IDS.forEach(function (id, n) { var g = seg(n); run(id, g, g.ve, g.vPct, g.vSt, g.dP); });
-  if (lp) run('lp_flare', LP, LP.ve_fts, LP.vPct, LP.vSt, LP.dP_psi);
-  if (leg && well) { var kv = lines[leg === 'adj' ? 'ck_adj' : 'ck_pos']; kv.vel = lines.esd_choke.vel; kv.pct = lines.esd_choke.pct; }
-  // ── items ──
-  var items = {}, alarms = [], tags = {}, byId = {};
-  ITEM_IDS.forEach(function (q) {
-    var d = ITEMS[q], inn = d.kind === 'always' || (q === 'lp' ? lp : isIn[q]);
-    items[q] = { tag: d.tag, name: d.name, draw: inn ? 'in' : d.kind === 'core' ? 'out' : 'absent', to: inn || d.kind !== 'core' ? '' : String(routes[q] || ''), status: 'ok', words: [], alarms: [], hyd: false, linked: true };
-  });
-  if (c2 && nC2.pos === 'midcoil') items.heaterChoke.name = POS2.midcoil;
-  arr(s.alarms).forEach(function (a) {
-    if (!a || !a.id) return; var st = sevOf(a), eq = String(a.eq || ''), tag = String(a.tag || ''), rec = { id: a.id, tag: tag, st: st, item: null, line: null, msg: String(a.msg || '') };
-    if (eq.slice(0, 4) === 'seg:') { var ls = pipesOf(eq.slice(4)).filter(function (l) { return lines[l]; }); ls.forEach(function (l) { lines[l].status = worse(lines[l].status, st); }); rec.line = ls[0] || null; if (runs[eq.slice(4)]) runs[eq.slice(4)].status = worse(runs[eq.slice(4)].status, st); }
-    else if (items[eq]) { rec.item = eq; items[eq].status = worse(items[eq].status, st); items[eq].alarms.push(a.id); if (st === 'hyd') items[eq].hyd = true; if (eq === 'lp' && lines.lp_flare) lines.lp_flare.status = worse(lines.lp_flare.status, st); }
-    tags[tag] = tags[tag] ? worse(tags[tag], st) : st; byId[a.id] = a; alarms.push(rec);
-  });
+  if (pu) line('pump_export', 'pump', 'export', gt ? on('gauge_drain') : or(t1 ? on('surge_gauge') : false, t2 ? on('surge2_gauge') : false), null, obj(N.gauge).T, null);
   // ── valves ──
   var valves = {};
   function valve(id, x, st, why, tag) {
     var d = VALVES[id], t = tag === undefined ? d.tag : tag;
     valves[id] = { tag: t, item: d.item, x: x === null ? null : num(x), st: st, why: why || '', q: '', status: 'ok', sim: d.sim, act: d.act && st !== 'unknown' ? d.act : null };
-    if (t && tags[t]) valves[id].status = tags[t];
   }
   function ctl(id, x) { valve(id, x, !isNum(x) ? 'unknown' : x > 0 ? 'open' : 'shut'); }                  // open from the first opening: the line flows from there on
   function two(id, open, why) { valve(id, open === null ? null : open ? 1 : 0, open === null ? 'unknown' : open ? 'open' : 'shut', why); }
@@ -438,7 +407,8 @@ function simView(s, src) {
   function tankValves(T, comps, n, lcv, bpv, blk, psv) {
     comps.forEach(function (c, i) { var q = 'ab'.charAt(i); valve('xv' + n + q, c.pos, inlet(c), '', c.valveTag); two('sv' + n + q, typeof c.suction === 'boolean' ? c.suction : null); });
     var t = obj(T.transfer || T.pump);
-    valve(lcv, t.x, t.tripped ? 'tripped' : t.failed ? 'failed' : t.blocked ? 'blocked' : t.on === true ? (t.lowDP ? 'lowdp' : 'open') : t.on === false ? 'shut' : 'unknown', t.tripped ? (t.trip === 'LSHH_GT' ? 'LSHH-301' : t.trip ? 'LSLL-' + n : '') : '');
+    // a valve that has tripped or failed stands shut, although the engine's opening is still that of the last step while paused; asked to open without opening yet = shut
+    valve(lcv, t.tripped || t.failed || t.blocked ? 0 : t.x, t.tripped ? 'tripped' : t.failed ? 'failed' : t.blocked ? 'blocked' : t.on === true ? (!(t.x > 0) ? 'shut' : t.lowDP ? 'lowdp' : 'open') : t.on === false ? 'shut' : 'unknown', t.tripped ? (t.trip === 'LSHH_GT' ? 'LSHH-301' : t.trip ? 'LSLL-' + n : '') : '');
     ctl(bpv, obj(T.bpv).u); ctl(blk, obj(T.blanket).u); relief(psv, obj(T.psv).lifting);
   }
   if (t1) tankValves(U1, comps1, '201', 'lcv201', 'pcv201', 'pcv202', 'psv201'); if (t2) tankValves(U2, comps2, '202', 'lcv202', 'pcv203', 'pcv204', 'psv202');
@@ -446,10 +416,56 @@ function simView(s, src) {
   if (gt) tanks.forEach(function (c, i) { var q = 'ab'.charAt(i); valve('xv301' + q, c.pos, inlet(c), '', c.valveTag); two('drain_' + q, c.state === undefined ? null : c.state === 'draining'); });
   var P = obj(GT.pump);
   if (pu) { valve('p201', null, P.failed === true ? 'failed' : P.on === true ? 'running' : P.on === false ? 'standby' : 'unknown', P.mode === 'booster' ? 'booster' : ''); fixed('pump_chk'); }
+  // ── a pipe stands still behind a shut valve, and where nothing flows into its beginning or out of its end ──
+  // The engine refreshes its state after every action but keeps the flows of the last step: one step while running, as long as it lasts while paused.
+  function stop(id) { lines[id].st = 'still'; lines[id].vel = null; }
+  for (k in valves) { var vl = VALVES[k].line; if (valves[k].sim && lines[vl] && lines[vl].st === 'flow' && (STOPS[valves[k].st] || valves[k].x === 0)) stop(vl); }
+  (function () {
+    var ids = Object.keys(lines), again = true, moves = function (end, node) { return ids.some(function (l) { return lines[l][end] === node && lines[l].st !== 'still'; }); };
+    while (again) { again = false; ids.forEach(function (l) { var x = lines[l]; if (x.st === 'flow' && ((passes(x.from) && !moves('to', x.from)) || (passes(x.to) && !moves('from', x.to)))) { stop(l); again = true; } }); }
+  })();
+  if (pu && P.mode === 'booster' && valves.p201.st === 'running' && lines.pump_export.st === 'still') valves.p201.st = 'standby';      // the booster runs only while a transfer valve feeds it
+  function passes(n) { return NODES[n].joint || THROUGH[n]; }
+  // ── the calculated runs: which pipes carry their marks and numbers ──
+  var flowing = function (l) { return !!lines[l] && lines[l].st === 'flow'; }, x1 = flowing('surge_gauge'), x2 = flowing('surge2_gauge');
+  function pipesOf(id) {
+    if (id === 'heater_sep') return sep ? ['heater_sep'] : [byHeater ? 'heater_bypass' : 'heater_out'];         // V-101 out: that pipe is not drawn, the one before it takes over
+    if (id === 'sep_flare') return [sep ? 'sep_flare' : 'sep_bypass'];
+    if (id === 'surge_gauge') return x1 && x2 ? ['surge_gauge', 'surge2_gauge'] : x2 ? ['surge2_gauge'] : x1 ? ['surge_gauge'] : t1 && t2 ? ['surge_gauge', 'surge2_gauge'] : t1 ? ['surge_gauge'] : t2 ? ['surge2_gauge'] : [];   // the engine counts both transfer valves together
+    return [id];
+  }
+  var runs = {};
+  function run(id, g, lim, vPct, vSt, dP) {
+    var ls = pipesOf(id).filter(function (l) { return lines[l]; }); if (!ls.length) return;
+    var f = ls.some(flowing), st = !f ? 'ok' : vSt === 'EXCEED' ? 'alarm' : vSt === 'WARNING' ? 'warn' : 'ok';
+    runs[id] = { no: RUN_NO[id], lines: ls, nps: g.nps === undefined || g.nps === '' ? null : g.nps, sch: g.sch === undefined || g.sch === '' ? null : g.sch, vel: f ? num(g.vel === undefined ? g.vel_fts : g.vel) : null, limit: f ? num(lim) : null, pct: f ? num(vPct) : null, dP: f ? num(dP) : null, status: st, hyd: g.hydR === true };
+    // every flowing pipe of the run takes its speed (arrows, colours); the mark stands at the pipes above
+    Object.keys(lines).forEach(function (l) { var x = lines[l]; if (x.run === id || ls.indexOf(l) >= 0) { if (x.st === 'flow') { x.vel = runs[id].vel; x.pct = runs[id].pct; } } });
+    ls.forEach(function (l) { lines[l].status = worse(lines[l].status, st); if (g.hydR === true) lines[l].hyd = true; });
+  }
+  RUN_IDS.forEach(function (id, n) { var g = seg(n); run(id, g, g.ve, g.vPct, g.vSt, g.dP); });
+  if (lp) run('lp_flare', LP, LP.ve_fts, LP.vPct, LP.vSt, LP.dP_psi);
+  if (leg && flowing(leg === 'adj' ? 'ck_adj' : 'ck_pos')) { var kv = lines[leg === 'adj' ? 'ck_adj' : 'ck_pos']; kv.vel = lines.esd_choke.vel; kv.pct = lines.esd_choke.pct; }
+  // ── items ──
+  var items = {}, alarms = [], tags = {}, byId = {};
+  ITEM_IDS.forEach(function (q) {
+    var d = ITEMS[q], inn = d.kind === 'always' || (q === 'lp' ? lp : isIn[q]);
+    items[q] = { tag: d.tag, name: d.name, draw: inn ? 'in' : d.kind === 'core' ? 'out' : 'absent', to: inn || d.kind !== 'core' ? '' : String(routes[q] || ''), status: 'ok', words: [], alarms: [], hyd: false, linked: true };
+  });
+  if (c2 && nC2.pos === 'midcoil') items.heaterChoke.name = POS2.midcoil;
+  arr(s.alarms).forEach(function (a) {
+    if (!a || !a.id) return; var st = sevOf(a), eq = String(a.eq || ''), tag = String(a.tag || ''), rec = { id: a.id, tag: tag, st: st, item: null, line: null, msg: String(a.msg || '') };
+    if (eq.slice(0, 4) === 'seg:') { var ls = pipesOf(eq.slice(4)).filter(function (l) { return lines[l]; }); ls.forEach(function (l) { lines[l].status = worse(lines[l].status, st); }); rec.line = ls[0] || null; if (runs[eq.slice(4)]) runs[eq.slice(4)].status = worse(runs[eq.slice(4)].status, st); }
+    else if (items[eq]) { rec.item = eq; items[eq].status = worse(items[eq].status, st); items[eq].alarms.push(a.id); if (st === 'hyd') items[eq].hyd = true; if (eq === 'lp' && lines.lp_flare) lines.lp_flare.status = worse(lines.lp_flare.status, st); }
+    tags[tag] = tags[tag] ? worse(tags[tag], st) : st; byId[a.id] = a; alarms.push(rec);
+  });
+  // ── the marks of the valves ──
+  for (k in valves) if (valves[k].tag && tags[valves[k].tag]) valves[k].status = tags[valves[k].tag];
   Object.keys(TAG_OF).forEach(function (t) { if (!tags[t]) return; TAG_OF[t].forEach(function (id) { if (valves[id]) valves[id].status = worse(valves[id].status, tags[t]); }); });
   // ── readings; what is out of the spread has none ──
   var reads = {};
   function r(id, v, note) { reads[id] = { v: num(v), cat: READS[id].cat, note: note || '', q: '' }; }
+  function flow(id, v, line, note) { r(id, v > 1e-6 && lines[line] && lines[line].st === 'still' ? null : v, note); }      // the rate of a pipe that stands still is not the one of the last step
   r('wh.p', nWH.P); r('wh.t', nWH.T); r('wh.th', nWH.th); if (cushion) r('wh.cushion', C.Vleft_bbl);
   r('tot.gas', CU.gasIn_mmscf); r('tot.oil', CU.oilIn_stb); r('tot.water', CU.waterIn_bbl);
   r('esd.p', nE.P); r('esd.t', nE.T); r('esd.th', nE.th);
@@ -461,16 +477,17 @@ function simView(s, src) {
   if (sep) {
     var oD = obj(A.oilDump), wD = obj(A.waterDump), c1 = obj(A.c1), bk = obj(A.bucket);
     r('sep.p', A.P); r('sep.sp', A.SPeff); r('sep.t', A.T); r('sep.mawp', A.mawp); r('sep.tres', isNum(A.tRes_min) && A.tRes_min < 9999 ? A.tRes_min * 60 : null); r('sep.over', A.overWeir_bpd);
-    r('lvl.v101', pct(c1.fracL)); r('lvl.iface', pct(c1.fracW)); r('lvl.bucket', pct(bk.frac)); r('lcv101.q', wD.q_bpd); r('lcv102.q', oD.q_bpd); r('gl.p', nF.Pline);
+    r('lvl.v101', pct(c1.fracL)); r('lvl.iface', pct(c1.fracW)); r('lvl.bucket', pct(bk.frac)); flow('lcv101.q', wD.q_bpd, 'sep_water'); flow('lcv102.q', oD.q_bpd, 'sep_oil'); r('gl.p', nF.Pline);
     r('FE-101', Q.gas_mmscfd, AVG); r('FT-102', Q.oil_stbd, AVG); r('FT-101', Q.water_bpd, AVG); r('gor', Q.gorTot_scf_stb === undefined ? Q.gor_scf_stb : Q.gorTot_scf_stb, AVG); r('gor1', Q.gor1_scf_stb, AVG); r('gor2', Q.gor2_scf_stb, AVG); r('bsw', Q.bsw_pct, AVG);
   } else { r('byp.p', nH.P); r('byp.p0', SB.P0_psig); }
-  function tankReads(T, comps, n, node) { var t = 't' + n, x = obj(T.transfer || T.pump); r(t + '.p', T.P); r(t + '.sp', T.SPeff); r(t + '.t', obj(node).T); r(t + '.mawp', T.mawp); r(t + '.cap', T.cap_bbl); r(t + '.xfer', x.q_bpd); r(t + '.dp', x.dP_psi);
+  function tankReads(T, comps, n, node) { var t = 't' + n, x = obj(T.transfer || T.pump); r(t + '.p', T.P); r(t + '.sp', T.SPeff); r(t + '.t', obj(node).T); r(t + '.mawp', T.mawp); r(t + '.cap', T.cap_bbl); flow(t + '.xfer', x.q_bpd, n === '201' ? 'surge_gauge' : 'surge2_gauge'); r(t + '.dp', x.dP_psi);
     comps.forEach(function (c, i) { var q = 'ab'.charAt(i); r('lvl.' + t + q, pct(c.frac)); r(t + q + '.vol', add2(c.Vo_bbl, c.Vw_bbl)); }); }
   if (t1) tankReads(U1, comps1, '201', N.surge); if (t2) tankReads(U2, comps2, '202', N.surge2);
-  if (lp) { r('FT-201', LP.meter_mscfd, AVG); r('lp.now', LP.q_mscfd); r('lp.p', LP.P_in_psig); if (!real) r('lp.dp', null); }
+  if (lp) { r('FT-201', LP.meter_mscfd, AVG); flow('lp.now', LP.q_mscfd, 'lp_flare'); r('lp.p', LP.P_in_psig); if (!real) r('lp.dp', null); }
   if (gt) { tanks.forEach(function (c, i) { var q = 'ab'.charAt(i); r('lvl.t301' + q, pct(c.frac)); r('t301' + q + '.vol', add2(c.Vo_bbl, c.Vw_bbl)); r('t301' + q + '.cap', c.cap_bbl); }); r('t301.t', obj(N.gauge).T); }
-  if (pu) r('p201.q', P.q_bpd);
-  if (fl) { r('flr.hp', nF.qHP_mmscfd === undefined ? nF.qMMscfd : nF.qHP_mmscfd); if (lp && lpTo === 'lp') r('flr.lp', isNum(nF.qLP_mmscfd) ? nF.qLP_mmscfd * 1000 : null); r('flr.p', nF.P); r('flr.t', nF.T); r('tot.flare', CU.flare_mmscf); }
+  if (pu) flow('p201.q', P.q_bpd, 'pump_export');
+  var toHP = Object.keys(lines).some(function (l) { return lines[l].to === 'flare' && lines[l].st !== 'still'; }), qHP = nF.qHP_mmscfd === undefined ? nF.qMMscfd : nF.qHP_mmscfd;
+  if (fl) { r('flr.hp', qHP > 0.01 && !toHP ? null : qHP); if (lp && lpTo === 'lp') flow('flr.lp', isNum(nF.qLP_mmscfd) ? nF.qLP_mmscfd * 1000 : null, 'lp_flare'); r('flr.p', nF.P); r('flr.t', nF.T); r('tot.flare', CU.flare_mmscf); }
   if (!real) { r('wh.ann', null); r('wh.bhp', null); r('wh.bht', null); }
   // ── levels with their marks ──
   var levels = {};
@@ -485,17 +502,18 @@ function simView(s, src) {
   }
   function tankLevels(T, comps, n, lcv, auto) { comps.forEach(function (c, i) { var q = 'ab'.charAt(i);
     lvl('t' + n + q, c.frac, c.fracW, [m('LSHH-' + n, T.lshh, 'trip'), m('LAH-' + n, auto.on === true ? auto.sp : null, 'swap'), m(lcv, c.suction === true ? T.lsh : null, 'opens'), m(lcv, c.suction === true ? T.lsl : null, 'shuts'), m('LSLL-' + n, T.lsll, 'trip')],
-      { side: comps.length > 1 ? q.toUpperCase() : '', vol: add2(c.Vo_bbl, c.Vw_bbl), cap: num(c.cap_bbl), filling: c.fill_bpd > 0.5, emptying: c.draw_bpd > 0.5 }); }); }
+      { side: comps.length > 1 ? q.toUpperCase() : '', vol: add2(c.Vo_bbl, c.Vw_bbl), cap: num(c.cap_bbl), filling: flowing('in_' + n + q), emptying: flowing('out_' + n + q) }); }); }
   if (t1) tankLevels(U1, comps1, '201', 'LCV-201', obj(U1.auto)); if (t2) tankLevels(U2, comps2, '202', 'LCV-202', obj(U2.divert));
   var autoG = obj(GT.auto);
+  // T-301 changes sides at this mark with auto-divert off as well, as long as the other side is ready; LAH-301 sounds only when it is not
   if (gt) tanks.forEach(function (c, i) { var q = 'ab'.charAt(i), sw = autoG.on === true ? autoG.sp : c.switchFrac;
-    lvl('t301' + q, c.frac, c.fracW, [m('LSHH-301', c.lahh, 'trip'), m('LAH-301', sw, autoG.on === true ? 'swap' : 'alarm')], { side: q.toUpperCase(), vol: add2(c.Vo_bbl, c.Vw_bbl), cap: num(c.cap_bbl), filling: c.fill_bpd > 0.5, emptying: c.drain_bpd > 0.5, word: String(c.state || '').toUpperCase(), latched: c.hh === true }); });
+    lvl('t301' + q, c.frac, c.fracW, [m('LSHH-301', c.lahh, 'trip'), m('LAH-301', sw, 'swap')], { side: q.toUpperCase(), vol: add2(c.Vo_bbl, c.Vw_bbl), cap: num(c.cap_bbl), filling: flowing('in_301' + q), emptying: flowing('drain_301' + q), word: String(c.state || '').toUpperCase(), latched: c.hh === true }); });
   if (ds) lvl('ds101', obj(D.sand).acc_frac, null, [m('LAH-103', obj(D.sand).lah, 'alarm'), m('LAHH-103', obj(D.sand).lahh, 'alarm')]);
   if (levels.ds101 && tags['DS-101A']) levels.ds101.status = tags['DS-101A'];
   // ── switches ──
   var trips = {};
   function trip(tag, v, limit, cat, from, more) {
-    var d = TRIPS[tag], o = { v: num(v), limit: num(limit), cat: cat, from: from || '', on: TRIP_IDS[tag].some(function (q) { return !!byId[q]; }), latched: false, cause: E.tripped === true && !E.manual && E.cause === TAG_CAUSE[tag] && !!TAG_CAUSE[tag], does: d.does, acts: d.acts.filter(function (q) { return !!valves[q]; }) };
+    var d = TRIPS[tag], o = { v: num(v), limit: num(limit), cat: cat, vcat: cat, from: from || '', on: TRIP_IDS[tag].some(function (q) { return !!byId[q]; }), latched: false, cause: E.tripped === true && !E.manual && E.cause === TAG_CAUSE[tag] && !!TAG_CAUSE[tag], does: d.does, acts: d.acts.filter(function (q) { return !!valves[q]; }) };
     for (var q in more) o[q] = more[q]; trips[tag] = o;
   }
   if (real) {
@@ -515,7 +533,8 @@ function simView(s, src) {
   function fuller(cs) { return cs.reduce(function (a, b) { return a === null || b.frac > a.frac ? b : a; }, null); }
   function tankTrips(T, comps, n, au, dry, both) {
     var hi = fuller(comps) || NONE, suc = comps.filter(function (c) { return c.suction === true; }), low = suc.length ? suc.reduce(function (p, c) { return p + c.frac; }, 0) / suc.length : null;
-    trip('PSHH-' + n, T.P, T.pshh, 'pressureG'); trip('PAH-' + n, T.P, T.psh, 'pressureG'); trip('PSV-' + n, T.P, T.mawp, 'pressureG'); trip('LSHH-' + n, pct(hi.frac), pct(T.lshh), 'percent', hi.tag);
+    ['PSHH-', 'PAH-', 'PSV-'].forEach(function (q, i) { trip(q + n, T.P, [T.pshh, T.psh, T.mawp][i], 'pressureG', '', { vcat: READS['t' + n + '.p'].cat }); });      // the reading in the words of the tank's own gauge
+    trip('LSHH-' + n, pct(hi.frac), pct(T.lshh), 'percent', hi.tag);
     trip('LSLL-' + n, pct(low), pct(T.lsll), 'percent', suc.map(function (c) { return c.tag; }).join(' and '), { latched: obj(T.transfer || T.pump).trip === (n === '201' ? 'PUMP_DRYRUN' : 'XFER2_DRYRUN') });
     // auto-divert on: both sides high, read on the fuller one; off: the side being filled that the transfer valve does not draw from
     var un = au.on === true ? hi : comps.filter(function (c) { return c.inlet === true && c.suction === false; })[0] || NONE, lim = au.sp, v = un.frac, from = un.tag;
@@ -536,8 +555,8 @@ function simView(s, src) {
     loop(lc, suc.length ? pct(suc.reduce(function (p, c) { return p + c.frac; }, 0) / suc.length) : null, 'percent', null, pct(T.lsh), pct(T.lsl), suc.map(function (c) { return c.tag; }).join(' and ')); }
   if (t1) tankLoops(U1, comps1, 'PIC-201', 'PIC-202', 'LIC-201'); if (t2) tankLoops(U2, comps2, 'PIC-203', 'PIC-204', 'LIC-202');
   // ── flames ──
-  var hpOn = fl && nF.qHP_mmscfd > 0.01, lpOnTip = fl && lp && lpTo === 'lp' && nF.qLP_mmscfd > 0 && flowing('lp_flare');
-  var flames = !real ? { hp: 0, lp: 0, hpTip: 'none', lpTip: 'none', pilot: false } : { hp: hpOn ? flameSize(nF.qHP_mmscfd) : 0, lp: lpOnTip ? flameSize(nF.qLP_mmscfd) : 0, hpTip: !fl ? 'none' : hpOn ? 'flame' : 'pilot', lpTip: !fl || !lp || lpTo !== 'lp' ? 'none' : lpOnTip ? 'flame' : 'pilot', pilot: fl };
+  var hpOn = fl && nF.qHP_mmscfd > 0.01 && toHP, lpOnTip = fl && lp && lpTo === 'lp' && nF.qLP_mmscfd > 0 && flowing('lp_flare');
+  var flames = !real ? { hp: 0, lp: 0, hpTip: 'none', lpTip: 'none', pilot: false } : { hp: hpOn ? flameSize(nF.qHP_mmscfd) : 0, lp: lpOnTip ? flameSize(nF.qLP_mmscfd) : 0, hpTip: !fl || nF === NONE ? 'none' : hpOn ? 'flame' : 'pilot', lpTip: !fl || nF === NONE || !lp || lpTo !== 'lp' ? 'none' : lpOnTip ? 'flame' : 'pilot', pilot: fl && nF !== NONE };
   // ── words at the items ──
   words();
   function words() {
@@ -547,15 +566,17 @@ function simView(s, src) {
     if (cushion) w('wellhead', { stalled: 'CUSHION STALLED', breakthrough: 'CUSHION, GAS BREAKING THROUGH', tail: 'LAST OF THE CUSHION', done: 'CUSHION OUT' }[C.phase] || 'CUSHION UNLOADING');
     var v = valves.sdv101; w('esd', VALVE_WORD[v.st]); w('esd', v.why.toUpperCase());
     if (ds) { if (dsBy) w('desander', 'BYPASSED'); w('desander', DUMP_WORD[obj(D.dump).phase]); if (obj(D.dump).failed) w('desander', 'DUMP FAILED'); }
-    w('choke', leg === 'fixed' ? 'POSITIVE LEG' : 'ADJUSTABLE LEG'); w('choke', String(nC.regime || '').toUpperCase()); if (nC.flowLimited && !(c2 && nC2.limiter === 'CK-102')) w('choke', 'LIMITED');   // the engine flags the pair; the word stands at the choke that limits
+    w('choke', { fixed: 'POSITIVE LEG', adj: 'ADJUSTABLE LEG' }[leg]); w('choke', String(nC.regime || '').toUpperCase()); if (nC.flowLimited && !(c2 && nC2.limiter === 'CK-102')) w('choke', 'LIMITED');   // the engine flags the pair; the word stands at the choke that limits
     if (c2) { if (byHeater) w('heaterChoke', 'BYPASSED'); else { w('heaterChoke', String(nC2.regime || '').toUpperCase()); if (nC2.flowLimited && (nC2.limiter === 'CK-102' || nC2.limiter === 'both')) w('heaterChoke', 'LIMITED'); } }
     if (ht && byHeater) w('heater', 'BYPASSED');
     if (sep) { if (A.carryOver) w('separator', 'WATER OVER THE WEIR'); if (A.blowby) w('separator', 'GAS THROUGH LCV-102'); }
     if (flames.hpTip === 'pilot' && flames.lpTip !== 'flame') w('flare', 'PILOT');
-    function side(id, T, comps, standby, auto) { var inl = comps.filter(function (c) { return c.inlet === true || c.pos > 0; }), out = comps.filter(function (c) { return c.suction === true; }), AB = function (l) { return l.length > 1 ? 'SIDES A AND B' : 'SIDE ' + String(l[0].tag || '').slice(-1); };
+    // "into" and "out of" only while liquid moves there, else how the valves stand
+    function side(id, T, comps, standby, auto) { var n = id === 'surge' ? '201' : '202', by = function (pipe) { return comps.filter(function (c, i) { return flowing(pipe + n + 'ab'.charAt(i)); }); }, into = by('in_'), from = by('out_'),
+      inl = comps.filter(function (c) { return c.inlet === true || c.pos > 0; }), out = comps.filter(function (c) { return c.suction === true; }), AB = function (l, one, two) { return l.length > 1 ? two + ' A AND B' : one + ' ' + String(l[0].tag || '').slice(-1); };
       if (T.wellStream) w(id, 'WHOLE WELL STREAM');
-      if (!inl.length) { w(id, standby ? 'STANDBY' : 'INLETS SHUT'); } else if (comps.length > 1) w(id, 'INTO ' + AB(inl));
-      if (out.length && comps.length > 1) w(id, 'OUT OF ' + AB(out)); if (auto) w(id, 'AUTO'); }
+      if (!inl.length) { if (standby) w(id, 'STANDBY'); else if (comps.every(function (c) { return c.inlet === false; })) w(id, 'INLETS SHUT'); } else if (comps.length > 1) w(id, into.length ? AB(into, 'INTO SIDE', 'INTO SIDES') : AB(inl, 'INLET', 'INLETS') + ' OPEN');
+      if (out.length && comps.length > 1) w(id, from.length ? AB(from, 'OUT OF SIDE', 'OUT OF SIDES') : AB(out, 'OUTLET', 'OUTLETS') + ' OPEN'); if (auto) w(id, 'AUTO'); }
     if (t1) side('surge', U1, comps1, t2 && U2.route === 'surge2', obj(U1.auto).on === true); if (t2) { side('surge2', U2, comps2, U2.route === 'surge', obj(U2.divert).on === true); if (obj(U2.auto).on) w('surge2', 'AUTO ROUTE'); }
     if (gt) { tanks.forEach(function (c, i) { w('gauge', 'AB'.charAt(i) + ' ' + String(c.state || '').toUpperCase()); if (c.hh) w('gauge', 'AB'.charAt(i) + ' HIGH-HIGH'); }); if (GT.blocked) w('gauge', 'INLETS SHUT'); if (autoG.on === true) w('gauge', 'AUTO'); }
     if (pu) { w('pump', VALVE_WORD[valves.p201.st]); if (P.mode === 'booster') w('pump', 'BOOSTER'); }
@@ -577,7 +598,7 @@ function simView(s, src) {
     row('esd', esd, ['sdv101'], 'shut', { button: true });
     if (t1) { if (obj(U1.auto).on === true) row('swap201', [], ['xv201a', 'xv201b', 'sv201a', 'sv201b'], 'swap', { side: 'T-201', limit: pct(U1.auto.sp) }); row('hh201', ['LSHH-201'], ['xv201a', 'xv201b'], 'shut'); row('ll201', ['LSLL-201'], ['lcv201'], 'shut'); }
     if (t2) { if (obj(U2.divert).on === true) row('swap202', [], ['xv202a', 'xv202b', 'sv202a', 'sv202b'], 'swap', { side: 'T-202', limit: pct(U2.divert.sp) }); row('hh202', ['PSHH-202', 'LSHH-202'], ['xv202a', 'xv202b'], 'shut'); row('ll202', ['LSLL-202'], ['lcv202'], 'shut'); }
-    if (gt) { if (autoG.on === true) row('swap301', [], ['xv301a', 'xv301b'], 'swap', { side: 'T-301', limit: pct(autoG.sp) }); row('hh301', ['LSHH-301'], ['lcv201', 'lcv202', 'xv301a', 'xv301b'], 'shut'); }
+    if (gt) { row('swap301', [], ['xv301a', 'xv301b'], 'swap', { side: 'T-301', limit: pct(autoG.on === true ? autoG.sp : obj(tanks[0]).switchFrac) }); row('hh301', ['LSHH-301'], ['lcv201', 'lcv202', 'xv301a', 'xv301b'], 'shut'); }
     return out;
   }
 }
@@ -604,12 +625,13 @@ var VARS = {
 };
 Object.keys(VARS).forEach(function (k) { var a = VARS[k]; VARS[k] = { item: a[0], read: a[1] || null, level: a[2] || null, part: a[3] || null, valve: a[4] || null }; });
 VARS.esd_open.valve = VARS.esd_tripped.valve = 'sdv101'; VARS.heater_bypass.valve = 'htr_byp';
+var SWITCH = { esd_open: 1, esd_tripped: 1, heater_bypass: 1, xv201a: 1, xv201b: 1, xv301a: 1, xv301b: 1, pump_running: 1, p201_running: 1 };      // on or off: true and false count too
 var PERCENT_VALVE = { lcv102: 1, lcv101: 1, pcv101: 1 };
 function liveView(live) {
   var v = quiet(simView(NONE, 'live'), 'none'), X = obj(live.vars), k;
   v.page.at = num(live.at);
-  function q(key) { var x = X[key]; return !x ? 'none' : x.q === 'good' && isNum(+x.v) && x.v !== null ? 'good' : x.q === 'stale' ? 'stale' : x.q === 'init' ? 'init' : 'bad'; }
-  function shown(key) { var s = q(key); return s === 'good' || s === 'stale' ? num(+X[key].v) : null; }   // the last value of a stale reading stays, and says so
+  function q(key) { var x = X[key]; return !x ? 'none' : x.q === 'good' && (isNum(x.v) || (typeof x.v === 'boolean' && SWITCH[key])) ? 'good' : x.q === 'stale' ? 'stale' : x.q === 'init' ? 'init' : 'bad'; }
+  function shown(key) { var s = q(key); return s === 'good' || (s === 'stale' && (isNum(X[key].v) || (typeof X[key].v === 'boolean' && SWITCH[key]))) ? +X[key].v : null; }   // the last value of a stale reading stays, and says so
   function known(key) { return q(key) === 'good' ? +X[key].v : null; }                                     // only a good reading proves anything
   for (k in VARS) {
     if (!X[k]) continue; var d = VARS[k], s = q(k), val = shown(k); v.items[d.item].linked = true;
@@ -643,14 +665,15 @@ function liveView(live) {
   var g1 = through('pcv_sep', 'gas_rate'), w1 = through('lcv_water', 'water_rate'), o1 = through('lcv_oil', 'oil_rate');
   put('sep_flare', g1); put('sep_water', w1); put('sep_oil', o1);
   var hdr = w1 || o1 ? true : w1 === false && o1 === false ? false : null, xf = yes('pump_running'), pump = yes('p201_running');
-  put('hdr_t201', hdr); inlets('in_201', yes('xv201a'), yes('xv201b'), hdr); put('surge_gauge', xf); inlets('in_301', yes('xv301a'), yes('xv301b'), xf); put('pump_export', pump);
+  put('hdr_t201', hdr); inlets('hdr_t201', 'in_201', yes('xv201a'), yes('xv201b'), hdr); put('surge_gauge', xf); inlets('surge_gauge', 'in_301', yes('xv301a'), yes('xv301b'), xf); put('pump_export', pump);
   ['out_201a', 'out_201b'].forEach(function (id) { put(id, xf === false ? false : null); }); ['drain_301a', 'drain_301b'].forEach(function (id) { put(id, pump === false ? false : null); });
-  function inlets(id, a, b, f) { var none = f && a === false && b === false; put(id + 'a', f === false || (a === false && !none) ? false : a && f ? true : null); put(id + 'b', f === false || (b === false && !none) ? false : b && f ? true : null); }
+  function inlets(line, id, a, b, f) { var none = f && a === false && b === false; if (none) put(line, null); put(id + 'a', f === false || (a === false && !none) ? false : a && f ? true : null); put(id + 'b', f === false || (b === false && !none) ? false : b && f ? true : null); }
   // ── flame ──
   var qf = known('flare_rate'); v.flames = { hp: qf > 0.01 ? flameSize(qf) : 0, lp: 0, hpTip: qf > 0.01 ? 'flame' : 'none', lpTip: 'none', pilot: false };
   // ── words: only what a reading says ──
-  if (sdv.st !== 'unknown') v.items.esd.words.push(VALVE_WORD[sdv.st]); if (sdv.why) v.items.esd.words.push('TRIPPED');
-  if (hb) v.items.heater.words.push('BYPASSED'); if (v.valves.p201.st !== 'unknown') v.items.pump.words.push(VALVE_WORD[v.valves.p201.st]);
+  function says(id, word, key) { v.items[id].words.push(word + (q(key) === 'stale' ? ' ' + QUALITY.stale : '')); }
+  if (sdv.st !== 'unknown') says('esd', VALVE_WORD[sdv.st], X.esd_open ? 'esd_open' : 'esd_tripped'); if (sdv.why) says('esd', 'TRIPPED', 'esd_tripped');
+  if (hb) says('heater', 'BYPASSED', 'heater_bypass'); if (v.valves.p201.st !== 'unknown') says('pump', VALVE_WORD[v.valves.p201.st], 'p201_running');
   // ── alarms of the live data mark the item of their variable ──
   arr(live.alarms).forEach(function (a, i) {
     if (!a || a.active === false) return; var d = VARS[a.key], st = LEVEL[a.level] || 'warn', tag = String(a.tag || ''), rec = { id: 'live' + i, tag: tag, st: st, item: d ? d.item : null, line: null, msg: String(a.msg || ''), level: String(a.level || ''), read: d ? d.read : null, valve: d ? d.valve : null };
@@ -704,17 +727,20 @@ function valveText(v, fmt) {
   return w + (v.why === 'by hand' ? ', by hand' : v.why === 'tripped' && v.st !== 'tripped' ? ', tripped' + (v.cause ? ' by ' + v.cause : '') : v.st === 'tripped' && v.why ? ' by ' + v.why : '');
 }
 function limitText(t, fmt) { return !t || t.limit === null ? '' : numText(t.limit, t.cat, fmt); }
+function tripText(t, fmt) { return t ? numText(t.v, t.vcat, fmt) : ''; }                          // the reading a switch looks at, in the same words as its gauge
 function statusText(st) { return COLOURS.states[st] ? COLOURS.states[st].label : ''; }
 // loopText(loop, fmt) → "set 150 psig" | "opens 45 %, shuts 20 %" | "opens below the set point"
 function loopText(tag, l, fmt) { if (!l) return ''; var d = LOOPS[tag]; if (d.rule === 'below') return l.sp === null ? '' : 'opens below the set point'; if (d.rule === 'snap') return l.opens === null || l.shuts === null ? '' : 'opens ' + fmt(l.opens, 'percent') + ', shuts ' + fmt(l.shuts, 'percent'); return l.sp === null ? '' : 'set ' + fmt(l.sp, 'pressureG'); }
 
 // rows(view, id): the longer list of an item, or of a pipe ('seg:<line>'). Every row {ref, kind, label, v, cat, note, q, …}; rowText gives its text.
-function row(view, ref) {
+var XFER = { surge: 'surge_gauge', surge2: 'surge2_gauge' };                     // the engine has one run for both transfer lines: each tank tells of its own
+function row(view, ref, item) {
   var p = ref.slice(0, 2), id = ref.slice(2), x, d;
   if (p === 'v:') { x = view.valves[id]; d = VALVES[id]; return x ? { ref: ref, kind: 'valve', label: (x.tag || (d.name.charAt(0).toUpperCase() + d.name.slice(1))), valve: x, status: x.status } : null; }
   if (p === 't:') { x = view.trips[id]; return x && x.limit !== null ? { ref: ref, kind: 'limit', label: id + (x.does === 'trip' ? ' trip' : x.does === 'relief' ? ' relief' : ' alarm'), v: x.limit, cat: x.cat, note: x.from, q: '', status: view.tags[id] || 'ok' } : null; }
   if (p === 'c:') { x = view.loops[id]; return x ? { ref: ref, kind: 'loop', label: id, loop: x, tag: id, status: 'ok' } : null; }
-  if (p === 'r:') { x = view.runs[id]; return x ? { ref: ref, kind: 'run', label: 'Line speed', run: x, status: x.status } : null; }
+  if (p === 'r:') { x = view.runs[id]; if (x && XFER[item] && view.lines[XFER[item]].st !== 'flow') x = { no: x.no, lines: [XFER[item]], nps: x.nps, sch: x.sch, vel: null, limit: null, pct: null, dP: null, status: 'ok', hyd: false };
+    return x ? { ref: ref, kind: 'run', label: 'Line speed', run: x, status: x.status } : null; }
   if (ref === 'w:') return null;
   x = view.reads[ref]; return x ? { ref: ref, kind: 'read', label: x.label || READS[ref].label, v: x.v, cat: x.cat, note: x.note, q: x.q, status: 'ok' } : null;
 }
@@ -724,13 +750,13 @@ function rows(view, id) {
     var l = view.lines[id.slice(4)], r = l && l.run ? view.runs[l.run] : null; if (!l) return out;
     out.push({ ref: id, kind: 'word', label: COLOURS.services[l.service].label, word: LINE_WORD[l.st], status: l.status });
     if (l.vel !== null) out.push({ ref: id, kind: 'read', label: 'Speed', v: l.vel, cat: 'velocity', note: '', q: '', status: l.status });
-    if (r) { if (r.pct !== null) out.push({ ref: id, kind: 'read', label: 'Share of the speed limit', v: r.pct, cat: 'percent', note: '', q: '', status: l.status }); if (r.dP !== null) out.push({ ref: id, kind: 'read', label: 'Pressure drop', v: r.dP, cat: 'pressure', note: '', q: '', status: 'ok' }); if (r.nps !== null) out.push({ ref: id, kind: 'word', label: 'Pipe', word: sizeText(r), status: 'ok' }); }
+    if (r) { var on = l.st === 'flow'; if (on && r.pct !== null) out.push({ ref: id, kind: 'read', label: 'Share of the speed limit', v: r.pct, cat: 'percent', note: '', q: '', status: l.status }); if (on && r.dP !== null) out.push({ ref: id, kind: 'read', label: 'Pressure drop', v: r.dP, cat: 'pressure', note: '', q: '', status: 'ok' }); if (r.nps !== null) out.push({ ref: id, kind: 'word', label: 'Pipe', word: sizeText(r), status: 'ok' }); }
     if (l.hyd) out.push({ ref: id, kind: 'word', label: 'Hydrates', word: 'can form here', status: 'hyd' });
     return out;
   }
   var it = view.items[id], d = ITEMS[id]; if (!it || it.draw === 'absent') return out;
-  if (it.draw === 'out') { out.push({ ref: id, kind: 'word', label: 'Taken out', word: it.to ? 'flow goes to: ' + it.to : 'nothing arrives here', status: it.status }); if (id === 'separator') d.rows.forEach(function (q) { var x = row(view, q); if (x) out.push(x); }); return out; }
-  d.rows.forEach(function (q) { if (q === 'w:') it.words.forEach(function (w) { out.push({ ref: q, kind: 'word', label: 'State', word: w, status: it.status }); }); else { var x = row(view, q); if (x) out.push(x); } });
+  if (it.draw === 'out') { out.push({ ref: id, kind: 'word', label: 'Taken out', word: it.to ? 'flow goes to: ' + it.to : 'nothing arrives here', status: it.status }); if (id === 'separator') d.rows.forEach(function (q) { var x = row(view, q, id); if (x) out.push(x); }); return out; }
+  d.rows.forEach(function (q) { if (q === 'w:') it.words.forEach(function (w) { out.push({ ref: q, kind: 'word', label: 'State', word: w, status: it.status }); }); else { var x = row(view, q, id); if (x) out.push(x); } });
   return out;
 }
 function sizeText(r) { return r && r.nps !== null ? r.nps + '"' + (r.sch !== null ? ' Sch ' + r.sch : '') : ''; }
@@ -747,7 +773,7 @@ function say(view, ref, fmt) {
   if (ref.slice(0, 4) === 'lvl:') { id = ref.slice(4); x = view.levels[id]; return x ? LEVELS[id].name + ', ' + readText(view.reads[LEVELS[id].read], fmt) : ''; }
   x = view.items[ref]; if (!x || x.draw === 'absent') return '';
   var p = [x.tag, x.name]; if (x.draw === 'out') p.push(x.to ? 'taken out, flow goes to ' + x.to : 'taken out');
-  else { ITEMS[ref].main.forEach(function (q) { var r = row(view, q); if (r) p.push(r.kind === 'valve' ? rowText(r, fmt).toLowerCase() : r.label.charAt(0).toLowerCase() + r.label.slice(1) + ' ' + rowText(r, fmt)); }); if (view.src !== 'sim' && !x.linked) p.push(view.src === 'none' ? 'no data yet' : 'not linked'); }
+  else { ITEMS[ref].main.forEach(function (q) { var r = row(view, q, ref); if (r) p.push(r.kind === 'valve' ? rowText(r, fmt).toLowerCase() : r.label.charAt(0).toLowerCase() + r.label.slice(1) + ' ' + rowText(r, fmt)); }); if (view.src !== 'sim' && !x.linked) p.push(view.src === 'none' ? 'no data yet' : 'not linked'); }
   if (x.status !== 'ok') p.push(statusText(x.status).toLowerCase());
   return p.join(', ');
 }
@@ -800,7 +826,7 @@ function sampleState() {
 
 G.WTS_simRig = {
   version: VERSION, view: view, diff: diff, rows: rows, sampleState: sampleState,
-  readText: readText, numText: numText, valveText: valveText, openText: openText, limitText: limitText, loopText: loopText, statusText: statusText, rowText: rowText, sizeText: sizeText, timeText: timeText, say: say,
+  readText: readText, numText: numText, valveText: valveText, openText: openText, tripText: tripText, limitText: limitText, loopText: loopText, statusText: statusText, rowText: rowText, sizeText: sizeText, timeText: timeText, say: say,
   scaleAt: scaleAt, scaleColour: scaleColour, flameSize: flameSize,
   COLOURS: freeze(COLOURS), SHOWN: freeze({ quality: QUALITY, valve: VALVE_WORD, line: LINE_WORD }),
   TABLE: freeze({ items: ITEMS, nodes: NODES, lines: LINES, runs: RUN_IDS.concat('lp_flare'), valves: VALVES, levels: LEVELS, reads: READS, trips: TRIPS, tripAlarms: TRIP_IDS, loops: LOOPS, instruments: INSTRUMENTS, flags: FLAGS, tagOf: TAG_OF, vars: VARS, keyOrder: KEY9 })
