@@ -638,7 +638,8 @@
 .cols-2,.cols-3{gap:0 12px}:is(.cols-2,.cols-3)>.rbox,:is(.cols-2,.cols-3)>*>.rbox:first-child,:is(.cols-2,.cols-3)>*>*>.rbox:first-child{margin-top:0}:is(.cols-2,.cols-3)>.rbox,:is(.cols-2,.cols-3)>*>.rbox:last-child,:is(.cols-2,.cols-3)>*>*>.rbox:last-child{margin-bottom:10px}   /* boxes side by side start at one height; under each other they stand 10 px apart */
 .cols-2>*,.cols-3>*{min-width:0}
 .btn{padding:7px 14px;font-size:12.5px}.btn-row{margin-top:10px}
-.tabs{max-width:100%;overflow-x:auto}.card,.rbox{min-width:0}#wts_res>.rbox{overflow-x:auto}   /* its table of the pipes is wider than half a laptop page: it slides in its own box */
+.tabs{max-width:100%;overflow-x:auto}:is([id=fl_htabs],[id=fl_ntabs]){flex:1 1 0;width:0}   /* views of the flare drawings: they take the room beside their heading and never widen the page (320 px) */
+.card,.rbox{min-width:0}#wts_res>.rbox{overflow-x:auto}   /* its table of the pipes is wider than half a laptop page: it slides in its own box */
 .chart-wrap>canvas:is([width="560"],[width="600"],[width="640"],[width="720"]){max-width:900px;margin:0 auto}   /* drawn at a fixed width and stretched to the box: on the full width it was taller than the screen */
 @media (pointer:coarse){.page-body .dtable :is(th,td){padding-left:3px;padding-right:3px}.page-body .dtable :is(input,select){padding-left:4px;padding-right:4px}.btn,.tabs>.tab-btn{min-height:36px}.page-header .pg-more,.main:is([data-w=m],[data-w=s]) .page-header .pg-more{height:36px;min-width:40px}.fg-item input:where(:not([type=checkbox]):not([type=radio]):not([type=range]):not([type=file])),.fg-item select,.page-body .dtable :is(input,select){height:36px;font-size:16px}}
 @media (max-width:768px){.fg,.fg-grid,.cols-2,.cols-3{grid-template-columns:minmax(0,1fr)}}
@@ -7761,7 +7762,7 @@ function renderFlare(body) {
       </div>
       <!-- RIGHT PANEL: Canvases -->
       <div style="flex:1;min-width:0">
-        <div style="display:flex;flex-wrap:wrap;align-items:center;gap:6px 12px;margin-bottom:6px">
+        <div style="display:flex;align-items:center;gap:12px;margin-bottom:6px">
           <div style="font-size:12px;font-weight:700;color:var(--accent);text-transform:uppercase;letter-spacing:.5px" id="fl_heat_lbl">Thermal Radiation — 3D View</div>
           <div class="tabs" id="fl_htabs" style="max-width:240px;margin:0;display:none">
             <button class="tab-btn active" id="fl_he">Elevation (Side)</button>
@@ -7770,7 +7771,7 @@ function renderFlare(body) {
         </div>
         <div class="flare-canvas-wrap" id="fl_wrap"><canvas id="fl_canvas"></canvas></div>
         <div class="info-bar" style="margin-top:6px" id="fl_hint">&#8635; Drag to rotate &nbsp;|&nbsp; Ctrl + scroll or two fingers to zoom &nbsp;|&nbsp; Switch tab for 2D view</div>
-        <div style="display:flex;flex-wrap:wrap;align-items:center;gap:6px 12px;margin:16px 0 6px">
+        <div style="display:flex;align-items:center;gap:12px;margin:16px 0 6px">
           <div style="font-size:12px;font-weight:700;color:var(--blue);text-transform:uppercase;letter-spacing:.5px" id="fl_noise_lbl">Noise Contour — 3D View</div>
           <div class="tabs" id="fl_ntabs" style="max-width:240px;margin:0;display:none">
             <button class="tab-btn active" id="fl_np">Plan (Bird&rsquo;s Eye)</button>
