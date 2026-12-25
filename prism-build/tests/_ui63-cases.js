@@ -39,7 +39,7 @@ module.exports = {
   // ── wellperf (lane C1) ──
   wellperf: { wait: 1500, lists: '#wp_steps', tabs: 20, own: [['well', 'var b = document.querySelector(".wp-exs button"); if (b) b.click();']] },
   // ── pages with tabs of their own ──
-  prv: { tabs: 3 }, fluid: { tabs: 2 }, units: { tabs: 9 }, integrity: { tabs: 5 }, welldyn: { tabs: 6 }, schematic: { tabs: 3 },
+  prv: { tabs: 3 }, fluid: { tabs: 2 }, units: { tabs: 9 }, integrity: { tabs: 5 }, welldyn: { tabs: 6 },
   bottomsup: { tabs: 1, own: [['circulation', 'var b = document.getElementById("circ_on"); if (b && !b.checked) b.click();']] },
   // ── live data: nothing is entered, no device is asked ──
   modbus: { skip: ['example', 'second', 'edge'] },

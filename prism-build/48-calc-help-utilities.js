@@ -4,7 +4,7 @@
 var G = (typeof window !== 'undefined') ? window : globalThis;
 G.WTS_helpContent = G.WTS_helpContent || { guides: {}, factories: [] };
 G.WTS_helpContent.factories = G.WTS_helpContent.factories || [];
-G.WTS_helpContent.factories.push({ group: 'utilities', routes: ['gascalc', 'fluid', 'gaspvt', 'chem', 'scale', 'gensz', 'cablesz', 'vdrop', 'elec', 'units', 'analogsig'], build: function () {
+G.WTS_helpContent.factories.push({ group: 'utilities', routes: ['gascalc', 'fluid', 'gaspvt', 'chem', 'scale', 'gensz', 'cablesz', 'vdrop', 'elec', 'analogsig'], build: function () {
 var FU = ' in **Fluids & Utilities**.', AT = 'Absolute temperature, not °F.', EL = ['gensz', 'cablesz', 'vdrop', 'elec'];
 function I(l, id, t) { var o = { label: l }; if (id) o.id = id; if (t) o.text = t; return o; }
 function O(l, t) { return { label: l, text: t }; }
@@ -163,19 +163,6 @@ outputs: [O('Full Load Current', 'Amps.'), O('Pump Output', 'Per stroke, total.'
 example: { title: 'Defaults', setup: ['100 kW, 440 V, pf 0.875.'], result: ['150 A.'], check: P('calcElec', {}, ['Full Load Current150 Amps']) },
 pitfalls: ['Triplex only.'], noRefs: 'Standard formulas.', related: rel('elec', ['pumpsz']),
 shots: S('Electrical & Pumps', ['#el_v']) }),
-units: G0('units', '6aacf35f', ['convert', 'psi to bar'], { units: 'none',
-purpose: 'Converts oilfield units: rates, pressure, temperature, length, density, viscosity, volume, energy and mass.',
-what: ['**Quick Reference** lists the value in every other unit of the group. The Metric setting does not change this page.'],
-when: ['A sheet uses other units.', 'Checking a reading.'],
-steps: [{ t: sel('Unit Conversions'), shot: 'view' },
-{ t: 'Select a group tab ①, for example **Pressure**.' },
-{ t: 'Type in **From** ② (150 bar works), or choose the units; ⇄ swaps.' }],
-inputs: L('uc_val=From;uc_swap=⇄|Swaps units.;uc_res=To|The result.'),
-notDocumented: N('^uc_(from|to)$', 'the unlabelled unit lists beside From and To'),
-outputs: [O('Quick Reference', 'A dash: not physical.')],
-example: { title: 'Gas rate', setup: ['1000 SCF/D.'], result: ['28.316847 Sm3/d.'], check: P(null, { uc_val: '1000' }, ['Sm3/d28.316847']) },
-pitfalls: ['Pressure is converted as a number only: atmospheric pressure is not added or removed (gauge or absolute).'], noRefs: 'Fixed factors.', related: ['analogsig', 'gaspvt'],
-shots: S('Unit Conversions', ['#pgBody .tabs', '#uc_val']) }),
 analogsig: G0('analogsig', 'fbec1fee', ['4-20 mA', 'NAMUR'], { units: 'none',
 purpose: 'Converts between a 4–20 mA signal, a 0–10 V signal and the scaled process value.',
 what: ['A mA value outside the NAMUR NE 43 range, or in its fault band, gets a message.'],

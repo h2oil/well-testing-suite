@@ -14,7 +14,7 @@ const { patch } = require('../help-host-patch');
 const MODEL = require('./_help-model');
 
 const WP = 'HELP';
-const CONTENT = ['start', 'overview', 'metering', 'welltest', 'simcourse', 'wpcourse', 'production', 'livedata', 'safety', 'process', 'flare', 'utilities', 'manifest']
+const CONTENT = ['start', 'overview', 'metering', 'welltest', 'simcourse', 'wpcourse', 'production', 'livedata', 'safety', 'process', 'flare', 'utilities', 'manifest', 't-start', 't-metering', 't-wells', 't-process']
   .map((g) => '48-calc-help-' + g + '.js');
 const FIX = {
   guides: {
@@ -93,8 +93,10 @@ module.exports = [
       assert.ok(!shown(b()));
       app.hook.nav('home');
       assert.ok(shown(b()) && b().getAttribute('aria-label') === 'Help: Getting started');
-      app.click(b());
-      assert.strictEqual(app.hook.page(), 'help');
+      app.click(b());      // 6.3: the panel beside the page; this fixture has no topic for the dashboard, so the first chapter there is
+      assert.strictEqual(app.hook.page(), 'home', 'the page stays');
+      assert.strictEqual(app.win.WTS_help.dock.topic(), 'start:screen');
+      app.win.WTS_help.openPage('home');
       assert.strictEqual(app.win.WTS_help.view().kind, 'start');
       assert.ok(/The screen/.test(txt(app.el('help_main'))));
       const css = require('fs').readFileSync(require('path').join(harness.REPO, 'ios-app', 'ios-additions', 'ios-styles.css'), 'utf8');
@@ -104,13 +106,16 @@ module.exports = [
     },
   },
   {
-    name: 'HELP page: ? opens the guide with focus on its heading; Back returns to the page and focus to #pgHelpBtn; F1 and WTS_help.open',
+    name: 'HELP page: “Open as a page” opens the guide with focus on its heading; Back returns to the page and focus to #pgHelpBtn; openPage and WTS_help.open on the Help page',
     wp: WP, opts: false,
     run(_, assert, ctx) {
       const app = open(ctx), W = app.win;
       app.hook.nav('orifice');
       app.click('pgHelpBtn');
+      assert.strictEqual(app.hook.page(), 'orifice', '6.3: ? opens the panel, the page stays');
+      app.click(app.find('#help_dock [data-dock=page]'));
       assert.strictEqual(app.hook.page(), 'help');
+      assert.ok(!W.WTS_help.dock.isOpen(), 'the panel is not kept over the Help page');
       assert.deepStrictEqual([W.WTS_help.view().kind, W.WTS_help.view().route], ['guide', 'orifice']);
       assert.strictEqual(app.document.activeElement.id, 'help-orifice-top', 'focus on the guide heading');
       assert.strictEqual(txt(app.el('help-orifice-top')), 'Orifice Plate Selection');
@@ -120,7 +125,7 @@ module.exports = [
       assert.strictEqual(app.hook.page(), 'orifice');
       assert.strictEqual(app.document.activeElement.id, 'pgHelpBtn', 'focus back on the opener');
       app.hook.nav('flare');
-      app.key(app.el('pgBody'), 'F1');
+      W.WTS_help.openPage('flare');
       assert.strictEqual(app.hook.page(), 'help');
       assert.strictEqual(W.WTS_help.view().route, 'flare');
       W.WTS_help.open('orifice');
@@ -134,7 +139,7 @@ module.exports = [
     },
   },
   {
-    name: 'HELP page: PRiSM context opens the current step’s part; the simulator opens its reference part',
+    name: 'HELP page: F1 in PRiSM opens the current step’s part, DFIT its own parts, the Tools drawer its own; the simulator follows the card that was used',
     wp: WP, opts: false,
     run(_, assert, ctx) {
       const app = open(ctx), W = app.win;
@@ -143,21 +148,25 @@ module.exports = [
       if (typeof W.PRiSM_gotoStep === 'function') W.PRiSM_gotoStep(3);
       const step = W.PRiSM_currentStep();
       assert.ok(step >= 1, 'PRiSM_currentStep');
+      const D = W.WTS_help.dock;
       app.key(app.el('pgBody'), 'F1');
-      assert.deepStrictEqual([W.WTS_help.view().route, W.WTS_help.view().sec], ['prism', 'step-' + step]);
-      assert.ok(app.el('help-prism-step-' + step), 'the part is rendered with its id');
-      assert.ok(/PRiSM works in oilfield units/.test(txt(app.el('help_main'))), 'field-units notice');
+      assert.strictEqual(D.topic(), 'prism:step-' + step);
+      assert.ok(/in oilfield units/.test(txt(app.el('help_dock'))), 'field-units notice');
+      W.WTS_help.openPage('prism', { section: 'step-' + step });
+      assert.ok(app.el('help-prism-step-' + step), 'the part is rendered with its id on the Help page');
+      assert.ok(/PRiSM works in oilfield units/.test(txt(app.el('help_main'))), 'field-units notice there');
       app.hook.nav('prism');
       app.flush(300);
       assert.ok(W.PRiSM_openTools() !== null && app.el('prism_tools_drawer'), 'Tools drawer open');
       app.key(app.el('pgBody'), 'F1');
-      assert.deepStrictEqual([W.WTS_help.view().route, W.WTS_help.view().sec], ['prism', 'tools'], 'the Tools drawer has its own part (§2.7)');
-      assert.ok(app.el('help-prism-tools'));
-      W.PRiSM_closeTools();
+      assert.strictEqual(D.topic(), 'prism:tools', 'the Tools drawer has its own part (§2.7)');
       app.hook.nav('wts');
       app.flush(200);
-      app.key(app.el('pgBody'), 'F1');
-      assert.deepStrictEqual([W.WTS_help.view().route, W.WTS_help.view().sec], ['wts', 'reference']);
+      assert.ok(!app.el('prism_tools_drawer'), 'the drawer does not stay over another page');
+      assert.strictEqual(D.topic(), 'wts', 'the open panel follows the page');
+      app.click('wts_Pwh');
+      app.flush(50);
+      assert.strictEqual(D.topic(), 'wts:inputs', 'a press into the form: the part of the form');
     },
   },
   {
@@ -271,7 +280,7 @@ module.exports = [
     run(_, assert, ctx) {
       const app = open(ctx), W = app.win, H = W.WTS_help;
       app.hook.nav('orifice');
-      app.click('pgHelpBtn');
+      W.WTS_help.openPage('orifice');
       assert.ok(/500 psig/.test(txt(app.el('help_main'))), 'imperial first');
       W.WTS_units.setSystem('metric');   // fires wts:unit-system-changed
       assert.ok(/kPa\(g\)/.test(txt(app.el('help_main'))) && !/500 psig/.test(txt(app.el('help_main'))), 'the open guide follows Metric mode without navigating away');
@@ -334,7 +343,7 @@ module.exports = [
     run(_, assert, ctx) {
       const app = open(ctx), W = app.win;
       app.hook.nav('orifice');
-      app.click('pgHelpBtn');
+      W.WTS_help.openPage('orifice');      // 6.3: pictures stand on the Help page, not in the panel
       assert.ok(app.findAll('#help_main .help-shot-missing').length === 2, 'both shots shown as caption boxes');
       assert.ok(/Orifice Plate Selection with the default inputs/.test(txt(app.find('#help_main .help-shot-missing'))), 'the box shows the alt text');
       assert.ok(!/The page as it opens/.test(txt(app.find('#help_main .help-shot-missing'))), 'the caption is not repeated in the box');
