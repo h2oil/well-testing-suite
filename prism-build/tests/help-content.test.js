@@ -29,11 +29,11 @@ const CONTENT_FILES = ['start', 'overview', 'metering', 'welltest', 'simcourse',
   .map((g) => '48-calc-help-' + g + '.js');
 const KB = 1000;
 const CAPS = {
-  '49-calc-help.js': 58, '49-calc-help-dock.js': 37.5, '49-calc-help-print.js': 15.9, '48-calc-help-start.js': 24.3, '48-calc-help-overview.js': 11.1,
+  '49-calc-help.js': 58, '49-calc-help-dock.js': 37.5, '49-calc-help-print.js': 15.9, '48-calc-help-start.js': 24.3, '48-calc-help-overview.js': 11.45,
   '48-calc-help-metering.js': 19.05, '48-calc-help-welltest.js': 42.6, '48-calc-help-production.js': 86.7, '48-calc-help-livedata.js': 21.51,
   '48-calc-help-safety.js': 38.36, '48-calc-help-process.js': 18.55, '48-calc-help-flare.js': 12.42, '48-calc-help-utilities.js': 18.8,
   '48-calc-help-simcourse.js': 41.72, '48-calc-help-wpcourse.js': 9.83, '48-calc-help-manifest.js': 8.94,
-  '48-calc-help-t-start.js': 15.1, '48-calc-help-t-metering.js': 29.3, '48-calc-help-t-process.js': 5.25, '48-calc-help-t-wells.js': 6.4,
+  '48-calc-help-t-start.js': 15.4, '48-calc-help-t-metering.js': 29.3, '48-calc-help-t-process.js': 5.25, '48-calc-help-t-wells.js': 6.6,
 };
 // Owner decision (Q13, option 1, 2026-11-06): the v3.3.2 Help allocation is 345 kB raw and 120 kB gzip (was 330 / 90). Every
 // per-file cap rises by about 5 %; welltest (+4 kB) and simcourse (+1 kB) also carry the v3.3.1 DS-101 / T-202 content. The caps
@@ -190,7 +190,7 @@ const CAPS = {
 // 6.2.1 (fault fixes merged onto 6.2): text caps unchanged; the pictures of both sides together 8.53 -> 8.55 MB (measured 8,541,444 B; help-shots.js), owner sign-off pending.
 // 6.3 (docs/UI-PLAN.md 6.4, lane H; raise by the measured need, limit of the plan 650 / 230 kB): the help panel (49-calc-help-dock.js, new), topics in 49-calc-help.js
 // (47.7 → 58) and on paper (print 14.92 → 15.9), Getting started and ten pages of daily work rewritten as topics (four files 48-calc-help-t-*.js; the old
-// chapters and guides left start, metering, production, welltest, process and utilities, their caps went down), the help page's own guide (overview 10.57 → 11.1).
+// chapters and guides left start, metering, production, welltest, process and utilities, their caps went down), the help page's own guide and the new dashboard (overview 10.57 → 11.45).
 // SUM_CAP 441.62 → 521 kB (measured 518,525), GZIP_CAP 153.95 → 179.9 kB (measured 178,729). No new shot.
 const SUM_CAP = 521 * KB, GZIP_CAP = 179.9 * KB;
 const NOT_ROUTES = ['gaevents', 'dca', 'pta'];

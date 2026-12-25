@@ -29,9 +29,9 @@ callouts: [{ sel: '#sb_search', n: 1 }, { sel: '#wts_well_host', n: 2 }, { sel: 
 { id: 'header', view: 'desktop', target: '.page-actions', alt: 'Header tools: well, Save, units, PDF, Quick Report, search and settings', caption: 'The tools in the header' }] },
 
 { id: 'dashboard', title: 'Dashboard', keywords: ['home', 'favourites', 'recent', 'job'],
-quick: ['Look at the job on top: the well, its flow periods, the pages with results and the last report. Press a page there to open it.', 'Type in the search field: a name, a method or a standard. Pages that do not match go away.', 'Press ☆ on a page to keep it with the favourites on top, ★ to take it off again.', 'The pages you open stand under recently used.'],
-verdicts: ['✓~~The page has a result that fits its inputs.', '⚠~~The page has a warning, or its result is older than an input. Open it and calculate again.'],
-problems: ['The list of pages in the job is empty~No page has a result yet for this well.', 'It shows another well~The job follows the active well: change it in the header.'], related: ['start#quick', 'wells', 'testlog'] },
+quick: ['Look at the job in the first line: the well, its flow periods, the pages with results and the last report. Press a page there to open it.', 'Pick a page from the list: the boxes and their order are those of the menu on the left. The tooltip of a row says what the page does.', 'Or type in the search field: a name, a method or a standard. Pages that do not match go away.', 'Press ☆ at the end of a row to keep the page beside the search field, ★ to take it off again. The pages you opened last stand there too.'],
+verdicts: ['✓~~The page has a result that fits its inputs.', '⚠~~The page has a warning, or its result is older than an input (these stand under Inputs changed). Open it and look, or calculate again.'],
+problems: ['The job says no results yet~No page has a result yet for this well.', 'It shows another well~The job follows the active well: change it in the header.'], related: ['start#quick', 'wells', 'testlog'] },
 
 { id: 'units', title: 'Units and standard conditions', names: { fields: 'The units panel' }, keywords: ['metric', 'imperial', 'field units', 'psi', 'bar', 'decimal comma', 'Sm3', 'atmospheric pressure', 'typed unit', 'another unit'],
 quick: ['Press **Field units** in the header (it reads **Metric** when metric is on) and choose the system.', 'To type a value in another unit, type both: **150 bar**, **2,500 kPa**, **12 mm**. Enter sets it, Esc leaves it as it was.', 'The page shows the converted value in the unit of the field. The number you typed is not rounded inside.', 'On a touch screen press the unit in the field: a small box takes the number and the unit.', 'Choose the standard conditions of the gas once for the job, before you compare gas rates.'],
@@ -63,12 +63,12 @@ problems: ['A page is missing in the Quick Report~It has no result yet for this 
 
 { id: 'search', title: 'Search', names: { marks: 'What it finds' }, keywords: ['ctrl+k', 'find', 'command'],
 quick: ['Press **Ctrl+K**, or the magnifier in the header.', 'Type part of a page name, a command, a method or an input of this page: gas, save, nodal, roughness.', 'Choose with ↑ and ↓ and press Enter. Esc closes the box.', 'The search field in the menu on the left finds pages only.'],
-outputs: ['Pages~Every module of the app.', 'Commands~Everything the header can do: save, open, PDF, workbook, wells, units, hide the menu, help.', 'Fields of this page~The inputs of the page that is open: Enter goes to the field.'],
+outputs: ['Pages~Every module of the app.', 'Commands~Everything the header can do: save, open, PDF, workbook, wells, units, hide the menu, help.', 'Fields of this page~The inputs of the page that is open, with their tab or heading: Enter goes to the field, also on another tab.'],
 problems: ['I look for an explanation, not for a page~Press Search in this panel: it looks through all help texts.'], related: ['start#keyboard', 'tasks'] },
 
 { id: 'settings', title: 'Settings', names: { marks: 'What stands there' }, keywords: ['storage', 'offline', 'install', 'methods register', 'analytics'],
 quick: ['Press the gear in the header.', 'On a device you use every day press **Keep data on this device**, so that the browser does not clear it when space runs low.', 'What you change for a job, the units, stands in the units panel of the header.'],
-outputs: ['Storage~Where your work is kept and how much room it takes.', 'Methods register~Every method and assumption of the app. Verified: checked against a published example. Provisional: not yet; read such results as a screening.', 'Offline~Whether the app can be opened without a network. On a computer it can also be installed as an app of its own.'],
+outputs: ['Units and numbers~What is in force now. The button beside it opens the units panel of the header.', 'Storage~Where your work is kept and how much room it takes.', 'Methods register~Every method and assumption of the app. Verified: checked against a published example. Provisional: not yet; read such results as a screening.', 'Offline~Whether the app can be opened without a network. On a computer it can also be installed as an app of its own.'],
 limits: ['Settings belong to the device. They are not in a project file.'], related: ['privacy', 'start#units'] }
 ] };
 } });

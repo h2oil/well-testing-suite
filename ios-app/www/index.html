@@ -133298,22 +133298,22 @@ G.WTS_helpContent.factories.push({ group: 'overview', routes: ['home', 'help', '
 var R = 'v3.3.2', N = 'none';
 function v(alt, cap, co) { return [{ id: 'view', view: 'both', alt: alt, caption: cap, callouts: co }]; }
 return { guides: {
-home: { route: 'home', reviewed: R, reviewedSrc: '6f6525b4', units: N, keywords: ['dashboard', 'start page', 'favourites', 'tiles', 'search'],
+home: { route: 'home', reviewed: 'v6.3', reviewedSrc: '6f6525b4', units: N, keywords: ['dashboard', 'start page', 'favourites', 'recent', 'job', 'search'],
 notDocumented: [{ id: 'dash_search', why: 'the search box of step 2 (it has a placeholder, not a label)' }],
-purpose: 'The start page: search every calculator, pin favourites and open any module from its tile.',
-what: ['Tiles sit under the sidebar group headings. Each has a group badge and one line on what the module does.'],
+purpose: 'The start page: the job at a glance, and every module in one list.',
+what: ['The first line is the job of the active well: its flow periods, the pages with results and the last report.', 'Below stands one box for each group of the menu, with one row for each module. The tooltip of a row says what the module does.'],
 when: ['To find a calculator by name, method or standard.', 'To get back to the pages you use most.'],
 steps: [{ t: 'Select **Dashboard** in **Overview**.', shot: 'view' },
-{ t: 'Type in the search box ①: a name, a method or a standard. Tiles that do not match are hidden.' },
-{ t: 'Select ☆ on a tile to pin it to the favourites row ②. Select ★ to unpin it.' },
-{ t: 'Select a tile ③ to open its module. The pages you open are listed under Recently used.' }],
-inputs: [{ label: 'Search calculators', text: 'Words in a tile title, description or group.' }],
-outputs: [{ label: 'Favourites', text: 'Your pinned tiles.' }, { label: 'Recently used', text: 'The last pages you opened.' }],
-verdicts: [{ mark: '✓', match: '✓', text: 'Job overview: page calculated, inputs unchanged.' }],
-tips: ['Search for a standard, for example "API 521", to find every page that uses it.', 'The ⚠ on the ESD Hi-Pilot tile is its icon, not a warning.'],
-pitfalls: ['Favourites and Recently used belong to this device. They are not in project files.'],
+{ t: 'Type in the search box ①: a name, a method or a standard. Rows that do not match are hidden.' },
+{ t: 'Select ☆ at the end of a row to pin the module beside the search box ②. Select ★ to unpin it.' },
+{ t: 'Select a row ③ to open its module. The last pages you opened stand beside the search box.' }],
+inputs: [{ label: 'Search calculators', text: 'Words in the name, the description or the group of a module.' }],
+outputs: [{ label: 'Favourites', text: 'Your pinned modules, with ★.' }, { label: 'Recent', text: 'The last pages you opened.' }, { label: 'Inputs changed', text: 'In the job line: pages whose result is older than an input. Select one to open it.' }],
+verdicts: [{ mark: '✓', match: '✓', text: 'Job line: page calculated, inputs unchanged.' }, { mark: '⚠', match: '⚠', text: 'Job line: the page has a warning or its inputs changed.' }],
+tips: ['Search for a standard, for example "API 521", to find every page that uses it.', 'The ⚠ in the ESD Hi-Pilot row is its symbol, not a warning.'],
+pitfalls: ['Favourites and Recent belong to this device. They are not in project files.'],
 noRefs: 'A start page; no calculation.', related: ['help', 'clientinfo'],
-shots: v('Dashboard with the search box, the favourites hint and the first tiles', 'The Dashboard as it opens',
+shots: v('Dashboard with the job line, the search box and the list of modules', 'The Dashboard as it opens',
 [{ sel: '#dash_search', n: 1 }, { sel: '#dash_quick', n: 2 }, { sel: '.dash-sec[data-group] .dash-card', n: 3 }]) },
 help: { route: 'help', reviewed: 'v6.3', reviewedSrc: 'c2afe969', units: N, keywords: ['help', 'guide', 'user guide', 'manual', 'training', 'how to'],
 notDocumented: [{ id: 'help_q', why: 'search (step 4)' }, { id: 'help_back', why: 'Back (step 7)' }, { id: 'help_lb_x', why: 'closes a screenshot' },
@@ -135185,9 +135185,9 @@ callouts: [{ sel: '#sb_search', n: 1 }, { sel: '#wts_well_host', n: 2 }, { sel: 
 { id: 'header', view: 'desktop', target: '.page-actions', alt: 'Header tools: well, Save, units, PDF, Quick Report, search and settings', caption: 'The tools in the header' }] },
 
 { id: 'dashboard', title: 'Dashboard', keywords: ['home', 'favourites', 'recent', 'job'],
-quick: ['Look at the job on top: the well, its flow periods, the pages with results and the last report. Press a page there to open it.', 'Type in the search field: a name, a method or a standard. Pages that do not match go away.', 'Press ☆ on a page to keep it with the favourites on top, ★ to take it off again.', 'The pages you open stand under recently used.'],
-verdicts: ['✓~~The page has a result that fits its inputs.', '⚠~~The page has a warning, or its result is older than an input. Open it and calculate again.'],
-problems: ['The list of pages in the job is empty~No page has a result yet for this well.', 'It shows another well~The job follows the active well: change it in the header.'], related: ['start#quick', 'wells', 'testlog'] },
+quick: ['Look at the job in the first line: the well, its flow periods, the pages with results and the last report. Press a page there to open it.', 'Pick a page from the list: the boxes and their order are those of the menu on the left. The tooltip of a row says what the page does.', 'Or type in the search field: a name, a method or a standard. Pages that do not match go away.', 'Press ☆ at the end of a row to keep the page beside the search field, ★ to take it off again. The pages you opened last stand there too.'],
+verdicts: ['✓~~The page has a result that fits its inputs.', '⚠~~The page has a warning, or its result is older than an input (these stand under Inputs changed). Open it and look, or calculate again.'],
+problems: ['The job says no results yet~No page has a result yet for this well.', 'It shows another well~The job follows the active well: change it in the header.'], related: ['start#quick', 'wells', 'testlog'] },
 
 { id: 'units', title: 'Units and standard conditions', names: { fields: 'The units panel' }, keywords: ['metric', 'imperial', 'field units', 'psi', 'bar', 'decimal comma', 'Sm3', 'atmospheric pressure', 'typed unit', 'another unit'],
 quick: ['Press **Field units** in the header (it reads **Metric** when metric is on) and choose the system.', 'To type a value in another unit, type both: **150 bar**, **2,500 kPa**, **12 mm**. Enter sets it, Esc leaves it as it was.', 'The page shows the converted value in the unit of the field. The number you typed is not rounded inside.', 'On a touch screen press the unit in the field: a small box takes the number and the unit.', 'Choose the standard conditions of the gas once for the job, before you compare gas rates.'],
@@ -135219,12 +135219,12 @@ problems: ['A page is missing in the Quick Report~It has no result yet for this 
 
 { id: 'search', title: 'Search', names: { marks: 'What it finds' }, keywords: ['ctrl+k', 'find', 'command'],
 quick: ['Press **Ctrl+K**, or the magnifier in the header.', 'Type part of a page name, a command, a method or an input of this page: gas, save, nodal, roughness.', 'Choose with ↑ and ↓ and press Enter. Esc closes the box.', 'The search field in the menu on the left finds pages only.'],
-outputs: ['Pages~Every module of the app.', 'Commands~Everything the header can do: save, open, PDF, workbook, wells, units, hide the menu, help.', 'Fields of this page~The inputs of the page that is open: Enter goes to the field.'],
+outputs: ['Pages~Every module of the app.', 'Commands~Everything the header can do: save, open, PDF, workbook, wells, units, hide the menu, help.', 'Fields of this page~The inputs of the page that is open, with their tab or heading: Enter goes to the field, also on another tab.'],
 problems: ['I look for an explanation, not for a page~Press Search in this panel: it looks through all help texts.'], related: ['start#keyboard', 'tasks'] },
 
 { id: 'settings', title: 'Settings', names: { marks: 'What stands there' }, keywords: ['storage', 'offline', 'install', 'methods register', 'analytics'],
 quick: ['Press the gear in the header.', 'On a device you use every day press **Keep data on this device**, so that the browser does not clear it when space runs low.', 'What you change for a job, the units, stands in the units panel of the header.'],
-outputs: ['Storage~Where your work is kept and how much room it takes.', 'Methods register~Every method and assumption of the app. Verified: checked against a published example. Provisional: not yet; read such results as a screening.', 'Offline~Whether the app can be opened without a network. On a computer it can also be installed as an app of its own.'],
+outputs: ['Units and numbers~What is in force now. The button beside it opens the units panel of the header.', 'Storage~Where your work is kept and how much room it takes.', 'Methods register~Every method and assumption of the app. Verified: checked against a published example. Provisional: not yet; read such results as a screening.', 'Offline~Whether the app can be opened without a network. On a computer it can also be installed as an app of its own.'],
 limits: ['Settings belong to the device. They are not in a project file.'], related: ['privacy', 'start#units'] }
 ] };
 } });
