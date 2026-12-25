@@ -1,0 +1,19 @@
+// Release 6.4 (docs/UI-PLAN.md 3.4 to 3.6): four small things of the page kit that the PRiSM frame asked for.
+//   US1  a strip on a touch screen gives each cell 112 px, with a mouse 99 px
+'use strict';
+const F = require('./_ui63-frame');
+const WP = 'V64KIT';
+const CELLS = ['fl_pwh', 'fl_twh', 'fl_qg', 'fl_qo', 'fl_qw'].map((id, i) => [id, 'C' + i, 1]);
+module.exports = [
+  {
+    name: 'US1 a strip cell is at least 112 px wide on a touch screen: nine cells of 1,000 px stand in two rows there, in one row with a mouse',
+    wp: WP,
+    run(app, assert) {
+      app.flush(5); const W = app.win, was = W.matchMedia; F.go(app, 'flowline');
+      const cols = (coarse, width) => { W.matchMedia = (q) => (/pointer:coarse/.test(q) ? { matches: coarse, addEventListener() {} } : was.call(W, q));
+        const el = F.mk(app, 'div', 'wts-strip', Array.from({ length: 9 }, (x, i) => '<div class="fg-item"><label for="us1_' + i + '">N' + i + '</label><input type="number" id="us1_' + i + '"></div>').join('')); el.style.width = width + 'px'; app.$('fl_root').appendChild(el);
+        const S = W.WTS_ui.strip(el, { keys: ['us1_0'] }); S.layout(); const n = el.style.getPropertyValue('--wts-cols'); el.remove(); return +n; };
+      assert.strictEqual(cols(false, 1000), 9); assert.strictEqual(cols(true, 1000), 5, 'two rows of five and four'); assert.strictEqual(cols(true, 1010), 9, '9 x 112 = 1,008 px'); W.matchMedia = was;
+    },
+  },
+];
