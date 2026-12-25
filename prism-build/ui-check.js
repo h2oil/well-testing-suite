@@ -78,13 +78,16 @@ async function compare() {
   const CASES = require('./tests/_ui63-cases.js'), ALLOWED = allowedList(), used = new Set();
   const pw = P.loadPlaywright(); if (!pw) throw new Error('Playwright is not installed');
   const srv = [await P.startServer({ pageHtml: fs.readFileSync(oldFile, 'utf8') }), await P.startServer({ pageHtml: fs.readFileSync(newFile, 'utf8') })];
-  const browser = await P.launch(pw), t0 = Date.now(), bad = [], sizeOnly = {}; let states = 0, pages = 0;
+  const browser = await P.launch(pw), t0 = Date.now(), bad = [], sizeOnly = {}, empty = {}; let states = 0, pages = 0, rows = 0;
+  const count = (m) => m.inputs.concat(m.results).reduce((n, s) => n + s.items.reduce((k, i) => k + (i.rows ? i.rows.length : 1), 0), 0);
   const both = (S, f) => Promise.all(S.map(f));
   const advance = async (s, ms) => { for (let t = 0; t < ms; t += 250) { await s.advance(250); await P.sleep(4); } if (s.render) await s.render(); };
   const check = (route, sys, step, A, B, anySize) => {
     states++;
+    if (A.model && B.model) { rows += count(A.model); if (!count(A.model)) empty[route] = 1; else delete empty[route]; }
     const all = []; Object.keys(A).concat(Object.keys(B)).filter((k, i, a) => a.indexOf(k) === i).forEach((k) => diff(A[k], B[k], k, all));
-    const left = sizes(all, anySize); if (left.length < all.length) sizeOnly[route] = 1;
+    let left = sizes(all, anySize); if (left.length < all.length) { sizeOnly[route] = 1; left = left.filter((d) => d.at !== 'run.shown'); }      // `shown` is the hash of the embedded text with the size of the charts in it
+
     left.forEach((d) => { const k = ALLOWED.findIndex((x) => (x.route === '*' || x.route === route) && x.at.test(d.at)); if (k >= 0) { used.add(k); return; } bad.push(Object.assign({ route, sys, step }, d)); });
     if (flag('--verbose')) console.log('   ' + route + ' ' + sys + ' ' + step + (left.length ? '  ' + left.length + ' differences' : ''));
   };
@@ -128,7 +131,8 @@ async function compare() {
   Object.keys(by).forEach((r) => { console.log('FAIL ' + r + ' (' + by[r].length + ')'); by[r].slice(0, flag('--verbose') ? 40 : 4).forEach((d) => console.log('     ' + d.sys + ', ' + d.step + ', ' + d.at + '\n       old ' + JSON.stringify(d.old) + '\n       new ' + JSON.stringify(d.new))); });
   ALLOWED.forEach((x, i) => { if (!used.has(i) && !only) console.log('[note] allowed difference not met: ' + x.route + ' ' + x.at); });
   if (Object.keys(sizeOnly).length) console.log('[note] charts drawn at another width (up to 12 %): ' + Object.keys(sizeOnly).join(' '));
-  console.log(bad.length ? '[FAIL] ' + bad.length + ' differences on ' + Object.keys(by).length + ' of ' + pages + ' pages' : '[ok] ' + pages + ' pages, ' + states + ' states: old and new are equal');
+  if (Object.keys(empty).length) console.log('[note] pages without a report in their last state: ' + Object.keys(empty).join(' '));
+  console.log(bad.length ? '[FAIL] ' + bad.length + ' differences on ' + Object.keys(by).length + ' of ' + pages + ' pages' : '[ok] ' + pages + ' pages, ' + states + ' states, ' + rows + ' report rows: old and new are equal');
   return bad.length ? 1 : 0;
 }
 // The new page alone in other forms: every tab open in turn, menu hidden, help open. The report must be the one of the old page.

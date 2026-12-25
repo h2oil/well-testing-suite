@@ -15,6 +15,9 @@ module.exports = {
   privacy: { skip: ['calc', 'example', 'second', 'edge'] },
   gaevents: { skip: ['calc', 'example', 'second', 'edge'] },
   wells: { skip: ['example', 'second', 'edge'] },
+  // efficiency and transmissivity x 1.1 are refused; the page then draws a picture with that sentence only, and whether the report takes such a
+  // nearly empty picture hangs on its width (in 6.2.1 too)
+  flare: { free: ['fl_eff', 'fl_tau'] },
   // ── wts (lane A) ──
   wts: { wait: 1500 },
   // ── prism (lanes B1, B2): its report does not read the page; the sample data give it a fit ──
