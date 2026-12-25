@@ -133,9 +133,9 @@ function tiny(v, slim) {
 // the step between: the items with their valves and tags
 var MID = { wellhead: 92, esd: 92, desander: 96, choke: 112, heaterChoke: 84, heater: 106, separator: 200, flare: 230 };
 function midWide(v, id) { return id === 'flare' && pair2(v) && isIn(v, 'separator') ? MID.flare + 68 : id === 'heaterChoke' && mid2(v) ? 98 : MID[id]; }
-// a phone: the items in pages side by side, each as wide as the box, with whole items only. LIFT = units under the lowest line for the line at the foot and the page's round button in the
+// a phone: the items in pages side by side, each as wide as the box, with whole items only. LIFT = units under the lowest line for the key of a colour mode, the line at the foot and the round button of the page in the
 // corner; ROOM = more room for V-101 where it comes first on its page, for the rates left of its valves
-var LIFT = 42, ROOM = 50;
+var LIFT = 56, ROOM = 50;
 function paged(v, w, h) {
   var top = Object.keys(SMALL).filter(function (id) { return shown(v, id); }), low = ['surge2', 'surge', 'gauge'].filter(function (id) { return id !== 'surge2' || shown(v, id); }), best = null;
   function pack(l, wide, u, slim) {
