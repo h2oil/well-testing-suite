@@ -747,8 +747,9 @@ function cause(view, id, o) {
   view.alarms.forEach(function (q) { if (q.item !== id || q.st !== i.status || (q.tag === i.tag && !q.why)) return; var n = /^[A-Z]+(HH|LL)-/.test(q.tag) && view.trips[q.tag] ? 0 : view.trips[q.tag] ? 1 : q.why ? 3 : 2; if (n < best) { best = n; a = q; } }); if (!a) return '';
   if (a.why) return lower(a.why); if (i.words.some(function (w) { return w.indexOf(a.tag) >= 0; })) return '';
   t = view.trips[a.tag]; if (t) return a.tag + (t.from ? ', ' + t.from : '') + (t.v === null ? '' : ' ' + R.tripText(t, o.fmt));
-  for (k in view.valves) if (view.valves[k].tag === a.tag) return a.tag + ' ' + lower(R.valveText(view.valves[k], o.fmt)); return /^XV-\d+$/.test(a.tag) ? '' : a.tag;
+  for (k in view.valves) if (view.valves[k].tag === a.tag) return a.tag + ' ' + lower(R.valveText(view.valves[k], o.fmt)); return /^XV-\d+$/.test(a.tag) ? '' : a.tag + (LEVELS[a.level] ? ' ' + LEVELS[a.level] : '');
 }
+var LEVELS = { HIHI: 'high-high', HI: 'high', LO: 'low', LOLO: 'low-low', BAD: 'no good reading', FLAT: 'reading does not move' };      // alarms of Modbus tags
 // inlet valves of a tank on their way, or held until the other one is open
 var SIDES = { surge: '201', surge2: '202', gauge: '301' };
 function moves(view, id, o) { var n = SIDES[id], out = []; if (n) ['a', 'b'].forEach(function (q) { var v = view.valves['xv' + n + q]; if (!v) return; if (v.st === 'held') out.push(v.tag + ' held ' + (v.x > 0 ? 'open' : 'shut') + ' until ' + (q === 'a' ? 'B' : 'A') + ' is open'); else if (v.st === 'opening' || v.st === 'closing') out.push(v.tag + ' ' + lower(rigView().valveText(v, o.fmt))); }); return out; }
@@ -885,18 +886,18 @@ function placing(list, room, C, effort) {
   function sum() { var t = 0, a, b; for (a = 0; a < L.length; a++) { t += own(L[a], L[a].at1); for (b = 0; b < a; b++) t += pair(L[a].at1, L[b].at1); } return t; }
   function hold() { return L.map(function (f) { return f.at1; }); }
   function back(a) { L.forEach(function (f, n) { f.at1 = a[n]; }); }
-  var total = 0, seed = 7, N1 = L.length > 1 ? (effort || 420) * L.length : 0, N2 = N1 / 16; function rnd() { seed = (seed * 1103515245 + 12345) & 0x7fffffff; return seed / 0x7fffffff; }
+  var total = 0, seed = 7, N1 = L.length > 1 ? (effort || 420) * L.length : 0, N2 = N1 / 5; function rnd() { seed = (seed * 1103515245 + 12345) & 0x7fffffff; return seed / 0x7fffffff; }
   todo.push(function () { L.forEach(function (f) { f.at1 = null; }); for (var n = 0; n < 3; n++) L.forEach(choose); bc = total = sum(); best = hold(); });
   function trial(i) { var j = Math.floor(rnd() * L.length) % L.length, g = L[j], r = rnd(), T = 70 * Math.pow(0.02, i / N1); if (!g.K.length) return; var k = g.K[Math.floor(r * r * r * g.K.length) % g.K.length], was = around(g, g.at1, j), now = around(g, k, j); if (now < was || rnd() < Math.exp((was - now) / T)) { g.at1 = k; total += now - was; if (total < bc - 0.01) { bc = total; best = hold(); } } }
   // a push: one flag takes a good spot, those in its way find new ones
   function push(i) {
     var g = L[Math.floor(rnd() * L.length) % L.length], r = rnd(); if (!g.K.length) return; var k = g.K[Math.floor(r * r * r * Math.min(160, g.K.length)) % g.K.length]; if (k === g.at1) return;
     var old = hold(), out = L.filter(function (f) { return f !== g && f.at1 && pair(k, f.at1) > 400; }); g.at1 = k; out.forEach(function (f) { f.at1 = null; }); out.forEach(choose); var now = sum();
-    if (now < total || rnd() < Math.exp((total - now) / (30 * (1 - i / N2) + 1))) { total = now; if (now < bc - 0.01) { bc = now; best = hold(); } } else back(old);
+    if (now < total || rnd() < Math.exp((total - now) / (120 * (1 - i / N2) + 1))) { total = now; if (now < bc - 0.01) { bc = now; best = hold(); } } else back(old);
   }
   function chunk(from, to, f) { todo.push(function () { for (var i = from; i < to; i++) f(i); }); }
   for (i = 0; i < N1; i += 800) chunk(i, Math.min(N1, i + 800), trial);
-  todo.push(function () { back(best); total = bc; }); for (i = 0; i < N2; i += 25) chunk(i, Math.min(N2, i + 25), push);
+  todo.push(function () { back(best); total = bc; }); for (i = 0; i < N2; i += 15) chunk(i, Math.min(N2, i + 15), push);
   todo.push(function () { list.cost = bc; list.forEach(function (f) { f.ok = false; }); L.forEach(function (f, i) { var k = best && best[i]; f.K = null; f.at1 = null; if (k) { f.ok = true; f.x = k.x; f.y = k.y; f.way = k.way; f.b = k.b; f.l = k.l; } }); });
   var at = 0; return function (ms) { var t = nowMs(); while (at < todo.length) { todo[at++](); if (at < todo.length && nowMs() - t > ms) return false; } return true; };
 }
@@ -1108,7 +1109,7 @@ function mount(el, o) {
   // what no flag may cover: the ESD button and the flame
   function flameBox() { if (!view) return []; var pb = project(cam, W, H, [-12.87, 1.5, 1.5]), pc = project(cam, W, H, [-12.33, 0.8, 1.6]), pan = { x0: Math.min(pb.x, pc.x), y0: Math.min(pb.y, pc.y), x1: Math.max(pb.x, pc.x), y1: Math.max(pb.y, pc.y) }; if (view.flames.hpTip === 'none' || view.items.flare.draw !== 'in') return [pan]; var L1 = flameLength('hp', view.flames.hp), D = lay(view).D, a = project(cam, W, H, [19.5 + D, 7.8, -4.5]), b = project(cam, W, H, [19.5 + D + 0.5 * L1, 7.86 + 0.86 * L1, -4.5]); return [pan, { x0: Math.min(a.x, b.x) - 6, y0: b.y, x1: Math.max(a.x, b.x) + 4, y1: a.y }]; }
   function says() { return T.items > 6 && T.rows === 2 || !!view && missing(view).length > 0; }
-  function cubeAt() { if (T.items === 1) return null; var a = room(0), s = T.rows === 2 ? clamp((a.y1 - a.y0) * 0.075, 49, 62) : 49; return { x: a.x1 - s * 1.15 - 6, y: a.y0 + s * 1.05 + 6, s: s, axes: T.rows === 2 && a.y1 - a.y0 > 540 && !(net && covered(net, a.x1 - s * 2.1, a.y0 + s * 2.2, a.x1, a.y0 + s * 4.1)) }; }
+  function cubeAt() { if (T.items === 1) return null; var a = room(0), s = T.rows === 2 ? clamp((a.y1 - a.y0) * 0.075, 51, 62) : 54; return { x: a.x1 - s * 1.15 - 6, y: a.y0 + s * 1.05 + 6, s: s, axes: T.rows === 2 && a.y1 - a.y0 > 540 && !(net && covered(net, a.x1 - s * 2.1, a.y0 + s * 2.2, a.x1, a.y0 + s * 4.1)) }; }
   function legendHere() { return set.legend && T.items > 6 && (T.rows === 2 || W > 1100); }
   function making(o2, T2, keep2) { return flags(view, T2, o2).map(function (f) { f.at0 = f.at; if (!o2.report && moor[f.id]) f.at = moor[f.id]; f.esd = o.host === 'sim' && !!o.onAction && !o2.report && f.id === 'esd' && view.valves.sdv101 && !!view.valves.sdv101.act; var kk = f.id + f.status; shape(f, T2, measure, keep2[kk] = keep2[kk] || {}); return f; }); }
   function refresh() { var old = {}; list.forEach(function (f) { old[f.id] = f; }); var n = making(set, T, keep), grown = n.length !== list.length, k2 = null; n.forEach(function (f) { var q = old[f.id]; if (!q || q.sel !== f.sel || q.big !== f.big) { grown = true; if (!q) return; } ['px', 'py', 'x', 'y', 'ok', 'way', 'l', 'b'].forEach(function (k) { f[k] = q[k]; }); if (f.ok && (Math.abs(q.w - f.w) > 0.5 || q.h !== f.h)) f.new1 = true; });
@@ -1128,8 +1129,10 @@ function mount(el, o) {
   }
   function sight(f) {
     if (f.along) { var s0 = seen1(f.along); if (s0) { f.at = s0; moor[f.id] = s0; var p0 = project(cam, W, H, s0); f.px = p0.x; f.py = p0.y; } f.shy = !s0; return; }
-    var b = basis(cam.az, cam.el), a = dot(f.at, b.z), q = under(mesh, B, cam, W, H, f.px, f.py), i, k, best = null, bd = 1e9; f.shy = false; if (!q || q.d < a + 0.45 || q.part.eq === f.id) return; if (!f.big) { if (q.part.valve && view.valves[q.part.valve] && view.valves[q.part.valve].tag === f.tag) return; f.shy = f.status === 'ok'; if (f.shy || !lay(view).place[f.item]) return; }
-    for (i = 1; i < 8; i++) for (k = 1; k < 6; k++) { var x = f.on.x0 + (f.on.x1 - f.on.x0) * i / 8, y = f.on.y0 + (f.on.y1 - f.on.y0) * k / 6, d = Math.abs(x - (f.on.x0 + f.on.x1) / 2) + 1.5 * (y - f.on.y0); if (d >= bd || x < 0 || y < 0 || x > W || y > H) continue; q = under(mesh, B, cam, W, H, x, y); if (q && q.part.eq === f.item) { bd = d; best = [x, y]; } }
+    var b = basis(cam.az, cam.el), a = dot(f.at, b.z), q = under(mesh, B, cam, W, H, f.px, f.py), i, k, best = null, bd = 1e9; f.shy = false; if (!q || q.d < a + 0.45 || q.part.eq === f.id) return; if (!f.big) { if (q.part.valve && view.valves[q.part.valve] && view.valves[q.part.valve].tag === f.tag) return; f.shy = f.status === 'ok' && !f.sel; if (f.shy || !lay(view).place[f.item]) return; }
+    // the middle of a valve is hidden: another place of the valve that can be seen, else the place of its vessel that is nearest to it
+    if (!f.big) for (i = 1; i < 5 && !best; i++) for (k = 0; k < 12 && !best; k++) { var x1 = f.px + 4 * i * Math.cos(k * Math.PI / 6), y1 = f.py + 4 * i * Math.sin(k * Math.PI / 6); q = under(mesh, B, cam, W, H, x1, y1); if (q && q.part.valve && view.valves[q.part.valve] && view.valves[q.part.valve].tag === f.tag) best = [x1, y1]; }
+    if (!best) for (i = 1; i < 8; i++) for (k = 1; k < 6; k++) { var x = f.on.x0 + (f.on.x1 - f.on.x0) * i / 8, y = f.on.y0 + (f.on.y1 - f.on.y0) * k / 6, d = f.big ? Math.abs(x - (f.on.x0 + f.on.x1) / 2) + 1.5 * (y - f.on.y0) : Math.abs(x - f.px) + Math.abs(y - f.py); if (d >= bd || x < 0 || y < 0 || x > W || y > H) continue; q = under(mesh, B, cam, W, H, x, y); if (q && q.part.eq === f.item) { bd = d; best = [x, y]; } }
     if (best) { var u = unproject(cam, W, H, best[0], best[1], b), z = under(mesh, B, cam, W, H, best[0], best[1]).d; f.at = add(u, b.z, z - dot(u, b.z)); moor[f.id] = f.at; f.px = best[0]; f.py = best[1]; }
   }
   var net = null;                                                        // what the drawing covers in the present view, null while it moves
