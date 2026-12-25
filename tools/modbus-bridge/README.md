@@ -54,10 +54,10 @@ https://github.com/h2oil/well-testing-suite/releases/latest/download/WTS-Modbus-
   (`HKCU\Software\Microsoft\Windows\CurrentVersion\Run`, value "WTS Modbus Bridge"), adds the
   Start-menu shortcuts **WTS Modbus Bridge — status** and **Uninstall WTS Modbus Bridge** and an
   entry in Settings → Apps, starts the bridge and opens its status page `http://127.0.0.1:8502/`.
-- The exe is **code-signed** by H2Oil Engineering (release workflow; see the signing secrets at the
-  top of `.github/workflows/modbus-bridge-release.yml`). While a new certificate builds reputation,
-  SmartScreen may still say "Windows protected your PC": click **More info**, check the publisher,
-  then **Run anyway**.
+- The exe is **not code-signed** until a signing certificate is set up (see the signing secrets at the
+  top of `.github/workflows/modbus-bridge-release.yml`). SmartScreen then says "Windows protected your
+  PC" the first time: click **More info**, then **Run anyway**. A signed release shows H2Oil Engineering
+  as the publisher.
 - Uninstall: Settings → Apps → Installed apps → **WTS Modbus Bridge** → Uninstall (or the
   Start-menu shortcut).
 - Command line (`WTS-Modbus-Bridge.exe` in the install folder, or the setup exe): `--run` (what the

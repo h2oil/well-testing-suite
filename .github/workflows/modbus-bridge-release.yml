@@ -15,7 +15,8 @@ name: Modbus bridge release
 # Without them the exe is built unsigned (a warning is shown). A published release refuses an
 # unsigned exe unless the dispatch input allow_unsigned is ticked.
 # workflow_dispatch builds and tests only (the assets are kept as workflow artifacts); dispatched on master
-# with publish = true it also creates the modbus-bridge-v<BRIDGE_VERSION> tag and the release.
+# with publish = true it also creates the modbus-bridge-v<BRIDGE_VERSION> tag and the release. While no signing secret is set, tick BOTH
+# publish and allow_unsigned; the release text then says that the exe is not signed.
 
 on:
   push:
@@ -49,6 +50,8 @@ jobs:
       HAS_PFX: ${{ secrets.WINDOWS_CERT_PFX_BASE64 != '' }}
       PUBLISHING: ${{ startsWith(github.ref, 'refs/tags/modbus-bridge-v') || (github.event_name == 'workflow_dispatch' && inputs.publish) }}
       ALLOW_UNSIGNED: ${{ github.event_name == 'workflow_dispatch' && inputs.allow_unsigned }}
+    outputs:
+      signed: ${{ steps.sig.outputs.signed }}
     steps:
       - uses: actions/checkout@v4
 
@@ -102,10 +105,12 @@ jobs:
           if ($code -ne 0) { throw "signtool failed ($code)" }
 
       - name: Verify the signature
+        id: sig
         shell: pwsh
         run: |
           $sig = Get-AuthenticodeSignature dist\WTS-Modbus-Bridge-Setup.exe
           Write-Host "Signature: $($sig.Status) — $($sig.SignerCertificate.Subject)"
+          "signed=$(if ($sig.Status -eq 'Valid') { 'true' } else { 'false' })" | Out-File -FilePath $env:GITHUB_OUTPUT -Append -Encoding utf8
           if ($sig.Status -eq 'Valid') { exit 0 }
           if ($env:HAS_TRUSTED_SIGNING -eq 'true' -or $env:HAS_PFX -eq 'true') { throw "the exe was signed but the signature is $($sig.Status)" }
           if ($env:PUBLISHING -eq 'true' -and $env:ALLOW_UNSIGNED -ne 'true') { throw 'refusing to publish an unsigned exe: set the signing secrets (see the top of this workflow) or tick allow_unsigned' }
@@ -194,7 +199,7 @@ jobs:
           body: |
             One-click installers of the WTS Modbus bridge (WebSocket to Modbus TCP) for the Well Testing Suite web app.
 
-            **Windows:** download `WTS-Modbus-Bridge-Setup.exe` and double-click it. No administrator rights and no Node.js needed. It installs for the current user, starts the bridge now and at every login, and opens its status page. The exe is code-signed by H2Oil Engineering. While a new certificate builds reputation, SmartScreen may still say "Windows protected your PC" for a while: click **More info**, check the publisher, then **Run anyway**.
+            **Windows:** download `WTS-Modbus-Bridge-Setup.exe` and double-click it. No administrator rights and no Node.js needed. It installs for the current user, starts the bridge now and at every login, and opens its status page. ${{ needs.windows-exe.outputs.signed == 'true' && 'The exe is code-signed by H2Oil Engineering. While a new certificate builds reputation, SmartScreen may still say "Windows protected your PC" for a while: click **More info**, check the publisher, then **Run anyway**.' || 'The exe is not code-signed yet: if SmartScreen says "Windows protected your PC", click **More info**, then **Run anyway**.' }}
 
             **macOS / Linux:** in a Terminal run
             ```

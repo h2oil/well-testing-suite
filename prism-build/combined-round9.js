@@ -11230,7 +11230,7 @@ callouts: [{ sel: '#wos_head [data-src="modbus"]', n: 1 }, { sel: '#wos_head [da
 },
 
 modbus: {
-route: 'modbus', reviewed: 'v5.6.5', reviewedSrc: '2a9873b9', units: 'field', notDocumented: [],
+route: 'modbus', reviewed: 'v6.1.1', reviewedSrc: 'a2ca9413', units: 'field', notDocumented: [],
 notice: 'Each tag reads in its own units; a linked tag is converted to field units (psig, °F, MMSCFD, bbl/d). The live monitor’s “Live values” button shows the live column as recorded or in the app units (Imperial or Metric); limits and stored data stay in tag units.',
 keywords: ['PLC', 'RTU', 'register', 'tag', 'bridge', 'RS-485', 'gateway', 'polling', 'scaling', 'word order', 'gas base', 'flat-line', 'totals'],
 boldExempt: ['Test read', 'Live values', 'Reset totals', 'Connection', 'Add to configuration', 'Undo template', 'Trip ESD (demo)', 'Reset ESD (demo)'],
@@ -11449,7 +11449,7 @@ callouts: [{ sel: '#hist_demo_btn', n: 1 }, { sel: '#hist_root [data-seg="Time r
     "lineheat": "res-d 987 416 7e6d3aaa,view-d 1280 800 afd8cd76,view-p 780 1688 8fe28506",
     "liquidline": "res-d 454 206 3bc50baa,view-d 1280 800 a6457a7e,view-p 780 1688 5ab76d07",
     "mcfshr": "view-d 1280 800 bb6bcffd,view-p 780 1688 da371b4e",
-    "modbus": "devs-d 945 82 f148fc08,sum-d 982 255 f7d69f9e,view-d 1280 800 34d56039,view-p 780 1688 96ea5cb2",
+    "modbus": "devs-d 945 82 f148fc08,sum-d 982 255 b307378b,view-d 1280 800 0e9f4a29,view-p 780 1688 96ea5cb2",
     "oilgas": "gas-d 491 492 c67003c7,res-d 491 395 eaced952,view-d 1280 800 7b5e57a7,view-p 780 1688 ef3b2bfc",
     "oilipr": "points-d 491 416 6270bf57,res-d 491 576 72056cac,view-d 1280 800 03494351,view-p 780 1688 7e148a8c",
     "orifice": "res-d 491 325 bc63aa00,tbl-d 456 306 aec54993,view-d 1280 800 a6fc7dd8,view-p 780 1688 9b9521a4",
@@ -11460,7 +11460,7 @@ callouts: [{ sel: '#hist_demo_btn', n: 1 }, { sel: '#hist_root [data-seg="Time r
     "proving": "res-d 491 520 9fd5cf32,view-d 1280 800 66c53102,view-p 780 1688 493db76f",
     "prv": "inlet-d 449 394 c76ae598,load-d 491 341 f6f0f4d8,res-d 449 441 4a49637e,view-d 1280 800 596c7610,view-p 780 1688 9142ceb8",
     "pumpsz": "view-d 1280 800 d55e44c5,view-p 780 1688 645279aa",
-    "releasenotes": "view-d 1280 800 38a43420,view-p 780 1688 c7eba67a",
+    "releasenotes": "view-d 1280 800 5bc4e9e0,view-p 780 1688 d41c6417",
     "scale": "card-d 431 267 52db40a0,card-p 756 508 32793a29,view-d 1280 800 45f67592,view-p 780 1688 9e133296",
     "scenarios": "fs-1-cushion-d 980 481 7a212886,fs-1-rigup-d 982 525 625e975c,fs-3-rigup-d 982 479 d5f30ae0",
     "schematic": "phone-p 780 1688 e58baf0f,rec-d 982 584 03c1d847,sheet-d 1272 800 35d3ea15,tally-d 675 548 e3a2b678,true-d 675 532 5b6de0bc,view-d 1280 800 a58c94c3",
@@ -11484,7 +11484,7 @@ callouts: [{ sel: '#hist_demo_btn', n: 1 }, { sel: '#hist_root [data-seg="Time r
   };
   var M = G.WTS_helpManifest = G.WTS_helpManifest || {};
   M.count = 234;
-  M.bytes = 8501610;   // total size of the image files (the offline download label)
+  M.bytes = 8490248;   // total size of the image files (the offline download label)
   M.data = D;
   M.base = 'help/img/';
   // get(folder, shot, view) → {file, src, w, h, v} or null; view "desktop" | "phone"; base overrides M.base
@@ -12557,7 +12557,7 @@ var buildup = {
 function rt(n, s) { return { sel: s, n: n, at: 'right' }; }
 function sw(id, view, target, alt, caption, args, more, co, mask) { var o = { id: id, view: view, target: target, alt: alt, caption: caption, setup: [{ action: 'schemWell', args: args }].concat(more || []) }; if (co) o.callouts = co; if (mask) o.mask = mask; return o; }
 var schematic = {
-  route: 'schematic', reviewed: 'v6.1', reviewedSrc: 'fa663c4e', units: 'dual',
+  route: 'schematic', reviewed: 'v6.1.1', reviewedSrc: '7f21f031', units: 'dual',
   keywords: ['well schematic', 'wellbore diagram', 'completion', 'casing', 'tubing', 'tally', 'packer', 'nipple', 'test string', 'assembly', 'serial number', 'QR code',
   'velocity string', 'siphon string', 'coiled tubing', 'inner string', 'hang-off', 'capillary', 'injection string', 'compare revisions'],
   purpose: 'Draws a well to depth from its casing, strings and tools, with a [[glossary#tally|tally]], checks, a drawing sheet and assembly records.',
@@ -12618,18 +12618,18 @@ var schematic = {
     'Select the text to go to the row. Some checks have a button that makes the change. **Dismiss** hides a check until its values change.'],
     pitfalls: ['The fit uses the pipe body and the sizes you entered; couplings are not checked. A tool without an OD is not checked.',
       'A no-go nipple with a seal bore and no ID: the seal bore is only the upper limit. Enter the ID of the no-go.'] },
-  { id: 'sheet', title: 'Sheet, exports and revisions', what: ['The sheet has a frame, a title block, the drawing and the tables you tick. Well, field, client and rig come from [[clientinfo]]. **Drawing** chooses the Simple view, the True view or both.',
-    'Save it as PDF or PNG, or print it. The **File** menu also has the drawing alone, the tally workbook, CSV, and a schematic file.',
+  { id: 'sheet', title: 'Sheet, exports and revisions', what: ['The sheet has the H2Oil logo, a frame, a title block, the drawing and the tables you tick. Well, field, client and rig come from [[clientinfo]]. **Drawing** chooses Simple view, True view or both.',
+    'Save it as PDF or PNG, or print it. The **File** menu also has the drawing alone, the tally workbook, CSV and a schematic file.',
     '**Issue revision** under **Revisions** keeps a copy as Rev A, B and so on. Later changes are listed; sheet and reports say “A + changes”. **Bring back** restores a revision.'],
     tips: ['Compare: under **Revisions** pick two revisions, or one and the drawing now, and select **Show**. You get before, after and a numbered list; the numbers stand on the drawings. Save PDF, Print and PNG then save the comparison. Only the last 3 issues keep a copy.',
-      'The words of a PDF sheet can be searched and copied; the drawing itself is a picture. Use Print for sharp lines.'],
+      'The words of a PDF sheet can be searched and copied; the drawing is a picture. Use Print for sharp lines.'],
     pitfalls: [ 'The header Quick Report has the tables of this page, not the drawing.'] },
   { id: 'assemblies', title: 'Assembly records and QR', what: ['A record is what was built in the workshop: items with serial numbers and measured lengths, [[glossary#makeup|make-up torque]], drift, tests, up to 6 pictures and sign-off. Torque ranges are entered from the data sheet; the page does not look them up.'],
     steps: ['Select the rows of the assembly, without a gap, open **Assemblies** and select **From selected rows**, or **New record** and type the items from the top down.',
       { t: 'Fill in **Items**, **Make-up**, **Drift** and **Tests**. The number on a tab counts its open points.', shot: 'rec' },
       '**In the well** puts the assembly into the string or shows where it is.', 'In **Release** enter who releases it and the role, then select **Release as Rev A**. The record is locked; **Start Rev B** opens the next one.',
       '**Print sheet** gives an A4 sheet with a QR code: record number, revision and fingerprint.'],
-    tips: ['The fingerprint shows whether a release was changed afterwards. It is not a signature.', 'Serial numbers stay on the record, not in the tally of the string.'] },
+    tips: ['The fingerprint shows if a release was changed afterwards. It is not a signature.', 'Serial numbers stay on the record, not in the tally of the string.'] },
   { id: 'inside', title: 'A string inside the tubing', what: ['A velocity string, or coiled tubing for a job, inside the tubing. It has its own colour, row numbers and tally. Example well I-9 has one.',
     'Type “velocity string 1.9 from 400 to 9000 ft”, or select **String inside the tubing** in the + menu beside the strings.',
     'The summary gives its fit and end, the liquid in it, around it, above and below it, the flow areas, and its weight.'],
@@ -66950,10 +66950,10 @@ Object.assign(H,{onShow:fill,renderBook,print,printRun:run,printItems:items,book
     // the heading of a sheet (two lines at the left, in the 40 px above the drawing) and the maker's mark at the right. A long line gives way in size or runs over
     // two lines before it is cut
     function _heading(bx, bw, title, conv) {
-        var y = MARGIN + ZONE, mw = Math.ceil(textW(MAKER, SFS, false)), w = bw - mw - 14, fs = 14, L;
+        var y = MARGIN + ZONE, mw = Math.ceil(textW(MAKER, SFS, false)), w = bw - mw - 14, fs = 14, cf = 9, L;
         while (fs > 10 && textW(_clean(title), fs, true) > w) fs -= 0.5;
-        L = _wrap(conv, w, 9, false, 9); if (L.length > 1) L = _wrap(conv, w, SFS, false, 2);
-        return _t(bx, y + (L.length > 1 ? 14 : 17), title, { fs: fs, b: true, w: w }) + L.map(function (t, i) { return _t(bx, y + (L.length > 1 ? 25 + i * 9.5 : 30), t, { fs: L.length > 1 ? SFS : 9, fill: DIM, w: w }); }).join('') +
+        L = _wrap(conv, w, 9, false, 9); if (L.length > 1) { cf = SFS; L = _wrap(conv, w, SFS, false, 2); }
+        return _t(bx, y + (L.length > 1 ? 14 : 17), title, { fs: fs, b: true, w: w }) + L.map(function (t, i) { return _t(bx, y + (L.length > 1 ? 25 + i * 9.5 : 30), t, { fs: cf, fill: DIM, w: w }); }).join('') +
             '<g data-part="maker">' + _logo(bx + bw - 24 * LOGO_W / LOGO_H, y + 4, 24) + _t(bx + bw, y + 37, MAKER, { fs: SFS, a: 'e' }) + '</g>';
     }
     function _titleBlock(K, I, x, y, w, h, no, N, uid) {
@@ -68012,8 +68012,8 @@ Object.assign(H,{onShow:fill,renderBook,print,printRun:run,printItems:items,book
         var kv = function (l) { return '<div class="wsa-kv rrow">' + l.map(function (x) { return '<div><span>' + esc(x[0]) + '</span> <b>' + esc(x[1] == null || x[1] === '' ? DASH : x[1]) + '</b></div>'; }).join('') + '</div>'; };
         var sec = function (t, body) { return '<h2>' + esc(t) + '</h2>' + body; };
         var tag = code(b) + (X.r ? ' Rev ' + X.r.rev : ' draft') + ', ' + b.name, txt = qrText(X.a, X.i == null ? undefined : X.i), m = Q ? Q.encode(txt, { ec: 'M' }) : null;
-        var SH = G.WTS_schem_sheet;      // the maker's mark, the same as on the drawing sheets
-        h += '<div class="wsa-mk">' + (SH && SH.logo ? SH.logo(0, 0, 30).replace('<svg ', '<svg xmlns="http://www.w3.org/2000/svg" role="img" aria-label="H2Oil" ') : '') + '<span>Generated by H2Oil Well Schematic Builder</span></div>';
+        var SH = G.WTS_schem_sheet;      // the maker's mark, the same as on the drawing sheets; the app's report (o.app) has the logo in its header and the line in its footer
+        if (!o.app) h += '<div class="wsa-mk">' + (SH && SH.logo ? SH.logo(0, 0, 30).replace('<svg ', '<svg role="img" aria-label="H2Oil" ') : '') + '<span>Generated by H2Oil Well Schematic Builder</span></div>';
         h += '<div class="wsa-hd rp-sec"><div><span class="wsa-no">' + esc(code(b)) + '</span><span class="wsa-st">' + esc(X.r ? 'Rev ' + X.r.rev : 'DRAFT') + '</span><div class="wsa-nm">' + esc(b.name) + '</div>' +
             kv([['Well', o.well], ['Pipe', _pipeText(b.pipe)], ['Items', String(S.items)], ['Length', F.len(S.len_ft) + (S.nom ? ' \u2248' : '')], ['Measured length', S.meas_ft === null ? NOT : F.len(S.meas_ft)], ['Largest OD', sizeText(S.maxOd, S.noOd, 'OD', F)], ['Smallest bore', sizeText(S.minId, S.noId, 'ID', F)],
                 ['Drift', D.size_in ? F.dia(D.size_in) : DASH], [X.r ? 'Released' : 'State', X.r ? X.r.date + ', ' + X.r.by + ' (' + X.r.role + ')' : 'Draft, not released']]) + '</div>' +
@@ -68042,7 +68042,7 @@ Object.assign(H,{onShow:fill,renderBook,print,printRun:run,printItems:items,book
         if (b.pics.length) h += '<div class="wsa-pg"></div>' + sec('Pictures and certificates \u2014 ' + tag, '<div class="wsa-pics">' + b.pics.map(function (p) {
             var d = pics.get(p.id); return '<figure>' + (d ? '<img src="' + d + '" alt="' + esc(p.name || 'Picture') + '">' : '<div>This picture is not on this device.</div>') + '<figcaption>' + esc(PIC_KINDS.filter(function (k) { return k[0] === p.kind; })[0][1] + (p.name ? ': ' + p.name : '')) + '</figcaption></figure>';
         }).join('') + '</div>');
-        return { title: code(b) + (X.r ? ' Rev ' + X.r.rev : ' draft') + ' ' + b.name, html: '<style>' + SHEET_CSS + '</style><div class="wsa-sh">' + h + '</div>' };
+        return { title: code(b) + (X.r ? ' Rev ' + X.r.rev : ' draft') + ' ' + b.name, html: '<style>' + SHEET_CSS + '</style><div class="wsa-sh"' + (o.app ? ' style="margin-top:12px"' : '') + '>' + h + '</div>' };
     }
     function book(M, id, o) {
         o = o || {};
@@ -74586,7 +74586,7 @@ Object.assign(H,{onShow:fill,renderBook,print,printRun:run,printItems:items,book
         try { c = _doc().createElement('canvas'); c.width = c.height = (m.length + 2 * q) * k; g = c.getContext('2d'); g.fillStyle = '#ffffff'; g.fillRect(0, 0, c.width, c.height); g.fillStyle = '#000000'; m.forEach(function (row, r) { row.forEach(function (on, z) { if (on) g.fillRect((z + q) * k, (r + q) * k, k, k); }); }); return c.toDataURL('image/png'); } catch (e) { return ''; }
     }
     function _print(a, cur, v) {
-        var N = _N(), d = _doc(), i = (v === '' || v == null) ? null : +v, over = typeof G.__reportOverride === 'function', X = N.sheet(a.M(), cur.id, { i: i === null ? undefined : i, well: _wellOf(a), qrPng: over ? _qrPng(cur, i === null ? undefined : i) : '' }), w = null;
+        var N = _N(), d = _doc(), i = (v === '' || v == null) ? null : +v, over = typeof G.__reportOverride === 'function', X = N.sheet(a.M(), cur.id, { i: i === null ? undefined : i, well: _wellOf(a), app: over, qrPng: over ? _qrPng(cur, i === null ? undefined : i) : '' }), w = null;
         if (!X) return;
         if (over) { G.__reportKicker = 'Assembly record'; try { G.__reportOverride(X.title, X.html, ''); } finally { G.__reportKicker = undefined; } return; }
         var page = '<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>' + esc(_file(a, cur, i)) + '</title><style>body{margin:0 auto;max-width:186mm;background:#fff}@media screen{body{padding:14px}}</style></head>';
