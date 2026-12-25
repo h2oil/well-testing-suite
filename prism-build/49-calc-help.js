@@ -763,9 +763,8 @@
   }
   function ctxFor(page) {
     if (norm(page) === 'prism') {
-      var s = 1, m, d = byId('prism_tools_drawer');
-      try { s = G.PRiSM_currentStep(); m = G.PRiSM_activeModeExt().help; } catch (e) {}
-      return { section: m ? m[d ? 5 : s] : d ? 'tools' : 'step-' + s };
+      var d = byId('prism_tools_drawer') || byId('prism_main');      // the topic of the open tool or view stands on it (01, 37)
+      return { section: (d && d.getAttribute && d.getAttribute('data-help')) || '' };
     }
     if (page === 'wts') return { part: 'reference' };
     if (page === 'schematic' && G.WTS_schem_page) {

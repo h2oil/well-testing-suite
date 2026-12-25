@@ -847,6 +847,11 @@ const PRiSM_SHELL = (function () {
         const v = ext && ext.steps ? ext.steps[n] : null;
         return (v && typeof v === 'object' && typeof v.short === 'string' && v.short) || stepLabel(n, ext);
     }
+    // the help topic of a step, for the ? button: ext.help[n] in a workspace mode (the small tabs carry the topic of their view)
+    function stepHelp(n) {
+        const ext = curExt();
+        return (ext && ext.help && ext.help[n]) || { 1: 'load', 2: 'periods', 3: 'plot', 4: 'fit', 5: 'report' }[n];
+    }
     function stepLabel(n, ext) {
         ext = ext === undefined ? curExt() : ext;
         const v = ext && ext.steps ? ext.steps[n] : null;
@@ -942,7 +947,7 @@ const PRiSM_SHELL = (function () {
         const main = byId('prism_main'), row = byId('prism_row2'), U = kit(), P = state();
         if (!main || !U) return;
         if (v) main.setAttribute('data-view', v.id); else main.removeAttribute('data-view');
-        main.setAttribute('data-help', v ? v.help || v.id : { 1: 'load', 2: 'periods', 3: 'plot', 4: 'fit', 5: 'report' }[P.step]);
+        main.setAttribute('data-help', v ? v.help || v.id : stepHelp(P.step));
         if (v) (v.panels || []).forEach(id => { const L = v.panels.filter(x => panelCard(v.tab, x)), c = panelCard(v.tab, id); if (c) { const solo = L.length === 1 && !v.parts && !(v.body && !v.side); c.classList.toggle('is-solo', solo); if (solo && c.__prismOpen) c.__prismOpen(); } });
         oneOpen(v && v.tab, null, v);
         side(v);
@@ -1159,7 +1164,7 @@ const PRiSM_SHELL = (function () {
         const steps = [1, 2, 3, 4, 5].map(n => {
             const s = STEPS[n], lbl = stepLabel(n), on = n === P.step;
             return '<button type="button" class="wts-tab prism-step" role="tab" id="prism_step_btn_' + n + '" data-prism-step="' + n + '" aria-selected="' + on + '" tabindex="' + (on ? 0 : -1) + '"' +
-                   ' data-help="' + ({ 1: 'load', 2: 'periods', 3: 'plot', 4: 'fit', 5: 'report' }[n]) + '" title="' + PRiSM_escHTML(lbl) + '">' +
+                   ' data-help="' + stepHelp(n) + '" title="' + PRiSM_escHTML(lbl) + '">' +
                    '<span class="wts-mk prism-step-tick" id="prism_step_tick_' + n + '" aria-hidden="true"></span>' +
                    '<span class="prism-step-num" aria-hidden="true">' + s.num + '</span>' +
                    '<span class="prism-step-label">' + PRiSM_escHTML(stepShort(n)) + '</span></button>';
@@ -1209,7 +1214,7 @@ const PRiSM_SHELL = (function () {
                 tabs +
               '</div>' +
             '</div>' +
-            '<div class="prism-railwrap" id="prism_railwrap">' +
+            '<div class="prism-railwrap" id="prism_railwrap" data-help="rail">' +
               '<aside class="prism-rail" id="prism_rail" aria-label="Results"></aside>' +
             '</div>' +
           '</div>' +
@@ -1489,6 +1494,7 @@ const PRiSM_SHELL = (function () {
             if (active) b.setAttribute('aria-current', 'step'); else b.removeAttribute('aria-current');
             const tick = byId('prism_step_tick_' + n);
             if (tick) { tick.textContent = (n < 5 && done[n]) ? '✓' : warn ? '⚠' : ''; tick.classList.toggle('is-warn', warn); }
+            b.setAttribute('data-help', stepHelp(n));
             b.title = stepLabel(n) + (n < 5 ? (done[n] ? ' — done' : warn ? ' — inputs changed after the fit' : ' — to do') : '');
             b.setAttribute('aria-label', b.title.replace(' — ', ', '));
             if (n === 1 && snap.has) b.title += ' · ' + datasetLabel(snap.ds);      // which file is loaded

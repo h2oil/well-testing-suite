@@ -209,6 +209,9 @@ const PARTS = ['prism', 'wts', 'buildup', 'cheminj', 'modbus', 'wellperf', 'well
 // serialised guide cap in kB (1024 bytes): 14 for a parts route, 6 otherwise; wellperf 23.5 since Q21 (owner, 2026-11-13)
 const GUIDE_CAP_KB = { wellperf: 25.57, wellkill: 8.36, historian: 6.1, wellos: 6.14, schematic: 19.31 };   // 5.6.7: wellos measured 6,285 B   // 5.6.1: historian measured 6,238 B
 // 5.4 (P-O1): wellperf measured 26,107 B; 5.3 (O53-1): measured 24,459 / 6,693 B
+// 6.4: PRiSM has one topic per small tab, and its fields stand on different tabs: labels, coverage, marks and examples are compared view by view in
+// the test file named here; this file keeps texts, links, sizes and pictures.
+const OWN_PAGE_TEST = { prism: 'help-prism.test.js' };
 const guideCap = (r) => GUIDE_CAP_KB[r] || (PARTS.indexOf(r) !== -1 ? 14 : 6);
 const SRC_OVERRIDE = { wts: ['31-wts-sim.js', '32-wts-3d.js', '38-wts-live.js', '40-calc-simrig.js', '49-calc-simview.js', '49-calc-simview-cad.js', '49-calc-simview-pid.js'] };
 const SEC_KEYS = ['top', 'what', 'when', 'steps', 'inputs', 'results', 'example', 'tips', 'refs', 'related'];
@@ -347,7 +350,7 @@ function limitIssues(r, g, warn) {
     if (!/^v\d+\.\d+(\.\d+)?$/.test(String(g.reviewed))) e('reviewed must be a version string like v6.3');
     if (!/^[0-9a-f]{8}$/.test(String(g.reviewedSrc || ''))) e('reviewedSrc must be 8 hex characters');
     if (['dual', 'field', 'none'].indexOf(g.units) === -1) e('units must be dual | field | none');
-    const size = Buffer.byteLength(JSON.stringify(g), 'utf8'); if (size > 14 * 1024) e('guide is ' + size + ' bytes serialised (cap 14 kB)');
+    const size = Buffer.byteLength(JSON.stringify(g), 'utf8'); const cap = Math.max(14, guideCap(r)); if (size > cap * 1024) e('guide is ' + size + ' bytes serialised (cap ' + cap + ' kB)');
     if (warn) g.topics.forEach((t) => [].concat(t.quick || [], (t.inputs || []).map((x) => x.text), (t.verdicts || []).map((x) => x.text), t.method || [], t.limits || [], (t.problems || []).map((x) => x.a)).forEach((x) => sentences(x || '').forEach((q) => { if (words(q) > 25) warn(r + '.' + t.id + ': sentence of ' + words(q) + ' words'); })));
     return out;
   }
@@ -584,6 +587,7 @@ function pageIssues(app, r, g) {
   goFresh(app, r);
   const root = pageRoot(app);
   if (!root) return [r + ': page did not render'];
+  if (OWN_PAGE_TEST[r] && fs.existsSync(path.join(__dirname, OWN_PAGE_TEST[r]))) return out;
   const A = (x) => (Array.isArray(x) ? x : []);
   const all = A(g.inputs).concat([].concat.apply([], A(g.parts).map((p) => A(p && p.inputs))));
   const ids = new Set(all.filter((i) => i.id).map((i) => i.id));

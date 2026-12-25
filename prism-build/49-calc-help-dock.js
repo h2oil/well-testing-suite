@@ -80,10 +80,6 @@
     return out;
   }
   function old(r, L, tabs) {                          // pages without data-help
-    if (r === 'prism') {
-      var m = G.PRiSM && G.PRiSM.mode, s = 0; try { s = G.PRiSM_currentStep ? G.PRiSM_currentStep() : 0; } catch (x) { s = 0; }
-      return m === 'dfit' ? ['dfit', 'dfit', 'dfit-closure', 'dfit-closure', 'dfit-aca', 'dfit-report'][s] || 'dfit' : s ? 'step-' + s : '';
-    }
     var W = WHERE[r] || [], N = BYNAME[r] || [], i, n = L ? L.closest('[role=tab],#wp_trtabs button,#wpb_tabs button') : null;
     for (i = 0; i < W.length; i++) if (W[i][2] === 'open' ? vis(q(W[i][0])) : L && L.closest(W[i][0])) {
       if (W[i][1] === 'cards') { var c = txt($('wtsl_card')), h = CARD3.filter(function (x) { return x[0].test(c.slice(0, 60)); })[0]; return h ? h[1] : 'cards'; }

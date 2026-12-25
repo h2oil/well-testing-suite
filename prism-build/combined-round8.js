@@ -12315,6 +12315,7 @@ G.PRiSM_report_internal = { fmt: _fmt, skinFromInputs: _skinFromInputs, bourdet:
         dispatch('prism:tool-opened', { id: item.id });
     }
 
+    var HELP_OF = { matbal: 'mb', decline: 'forecast' };
     function PRiSM_openTools(toolId) {
         if (!D || !D.createElement || !D.body) return null;
         ensureStyle();
@@ -12334,6 +12335,7 @@ G.PRiSM_report_internal = { fmt: _fmt, skinFromInputs: _skinFromInputs, bourdet:
         dr.setAttribute('role', 'dialog');
         dr.setAttribute('aria-modal', 'true');
         dr.setAttribute('aria-labelledby', 'prism_tools_title');
+        dr.setAttribute('data-help', 'tools');           // the open tool has a topic of its own: HELP_OF, else its id
         var groups = [], byGroup = {};
         tools.filter(function (t) { return !t.view; }).forEach(function (t) {
             if (!byGroup[t.group]) { byGroup[t.group] = []; groups.push(t.group); }
@@ -12377,6 +12379,7 @@ G.PRiSM_report_internal = { fmt: _fmt, skinFromInputs: _skinFromInputs, bourdet:
             listWrap.style.display = '';
             backBtn.style.display = 'none';
             titleEl.textContent = 'Tools';
+            dr.setAttribute('data-help', 'tools');
         }
         function showTool(id) {
             var item = null;
@@ -12386,6 +12389,7 @@ G.PRiSM_report_internal = { fmt: _fmt, skinFromInputs: _skinFromInputs, bourdet:
             listWrap.style.display = 'none';
             host.style.display = '';
             backBtn.style.display = '';
+            dr.setAttribute('data-help', HELP_OF[item.id] || item.id);
             openToolIn(item, host, titleEl);
             return true;
         }
