@@ -13,10 +13,12 @@
  *   outlines   each edge knows the directions of its two faces. For a view, a sharp edge is drawn when one of them faces the viewer, a
  *              round one when exactly one does. That is one pass over a flat table, so the outline of a round vessel follows the view
  *   flags      sizes from the letters, places from a map of what is covered on the screen; a leader is upright or level. New places when the
- *              view comes to rest; while it moves the flags go along with their items. The flag of the selected item opens: the longer list and
+ *              view comes to rest; a shift or a zoom takes the flags along, while the view turns they are out of sight. A flag of an alarm always gets a place. The flag of the selected item opens: the longer list and
  *              the buttons of what can be worked there, unless a card of the page stands beside the picture
+ *   arrows     beside flowing pipes, at places where they stand nearer to their own pipe than to any other (clearOf)
  *   hands      a press takes the red ESD button and the valves first, then the item, then the pipe; a finger has 22 px round every valve and
- *              every flag. The model is one stop of the keyboard, the flags are the second (arrows, Enter), the buttons of the opened flag follow
+ *              every flag. The model is one stop of the keyboard, the flags are the second (arrows, Enter), the buttons of the opened flag follow.
+ *              Under the mouse a valve that a click would work is marked and a note says what the click does
  *   drawing    only when something changed. No timer, no loop of its own: frame() is the only drive
  *
  * Scales: metres, x along the spread from the well to the flare, y up, z towards the viewer. The picture is not to scale (contract H17).
@@ -835,8 +837,8 @@ function flags(view, T, o) {
   SMALL.forEach(function (q) {
     if (!view.lines[q[3]]) return; var cells = [], st = view.tags[q[0]] || 'ok', f;
     q[2].forEach(function (r) { if (r.slice(0, 2) !== 'v:') { if (/^F[TE]-1/.test(r) && r !== q[0]) cells.push({ tag: r }); } else st = (view.valves[r.slice(2)] || {}).status || 'ok'; var c = cell(view, r, o); if (c) cells.push(c); });
-    var ill = view.items[q[1]] && view.items[q[1]].status, no = q[4], x1 = q[2].length && q[2][0].slice(0, 2) === 'v:' ? view.valves[q[2][0].slice(2)] : null; if (q[5] && view.dest !== q[5] && !bad(st) && ill !== 'alarm') return;
-    if (ill === 'alarm') no = 4; else if (/^(PCV|LCV-2)/.test(q[0]) && x1 && !(x1.x > 0)) no += 10;       // first what belongs to an item in alarm, last a valve that passes nothing (the dump valves snap open and shut all the time: they keep their place)
+    var ill = view.items[q[1]] && view.items[q[1]].status, no = q[4]; if (q[5] && view.dest !== q[5] && !bad(st) && ill !== 'alarm') return;
+    if (bad(ill)) no = 4; else if (/^LCV-2/.test(q[0]) && view.items[q[1]].words.indexOf('STANDBY') >= 0) no += 10;       // first what belongs to an item in alarm, last what belongs to a tank on standby. Never by how far a valve is open just now: at x600 the flags would come and go
     f = small(q[0], q[1], q[0], q[0] === 'PSHH-104' ? ps104(view)[0] : Y0.small[q[0]], st, cells, no); if (view.src === 'live' && cells.length && cells.every(function (c) { return c.tag || c.off || c.v === '—'; })) f.off = true;
     if (q[0] === 'FT-201' && o.select === 'lp') { if (more.indexOf(f) < 0) more.push(f); f.rank = 0; f.sel = true; }
   });
@@ -918,7 +920,7 @@ function place(list, room, C, effort) { placing(list, room, C, effort)(1e9); ret
 function placing(list, room, C, effort) {
   var todo = [];
   var L = list.filter(function (f) { return f.w && !f.shy && f.px > room.x0 - 20 && f.px < room.x1 + 20 && f.py > room.y0 - 30 && f.py < room.y1 + 20; }), step = 6, best = null, bc = 1e12, i, S1 = L.filter(function (f) { return f.sel && f.on; })[0];
-  function most(f) { return f.big ? 3000 : f.status === 'alarm' || f.status === 'warn' ? 2600 : f.rank < 7 ? 980 : 640; }      // a flag that would cost more than this is left out
+  function most(f) { return f.big ? 3000 : f.status === 'alarm' || f.status === 'warn' ? 2600 : f.rank < 11 ? 980 : 640; }      // a flag that would cost more than this is left out
   // every spot of a flag with the part of its cost that no other flag changes, the cheapest first
   L.forEach(function (f) { todo.push(function () {
     var K = f.K = [], y, d, k, ox = [-f.w / 2, -12, 12 - f.w, -f.w * 0.28, -f.w * 0.72], oy = [-f.h / 2, -8, 8 - f.h];
@@ -994,7 +996,7 @@ function missing(view) { return Object.keys(view.items).filter(function (k) { re
 function remark(view) { var m = view ? missing(view) : []; return m.length ? 'Not in this picture: ' + m.join(', ') : (view && view.src === 'none' ? 'No data yet. ' : '') + SAYS; }
 function services(view) { var S = rigView().COLOURS.services, seen = {}; routes(view).forEach(function (q) { q[0].split(' ').forEach(function (k) { if (view.lines[k]) seen[view.lines[k].service] = 1; }); }); return Object.keys(S).filter(function (k) { return seen[k]; }).map(function (k) { return { label: S[k].label, color: S[k].light }; }); }
 // signs that are explained only where they can be seen: hydrates while they can form, the edge of a moving valve while there are valves that move
-function signsOf(view) { var a = [], hyd = Object.keys(view.runs).some(function (k) { return view.runs[k].hyd; }) || Object.keys(view.items).some(function (k) { return view.items[k].hyd || view.items[k].status === 'hyd'; }); if (view.src === 'sim') a.push({ label: 'Violet edge: valve moving', sign: 'moving' }); if (hyd) a.push({ label: 'Hydrates can form', sign: '❄' }); return a; }
+function signsOf(view) { var a = [], hyd = Object.keys(view.runs).some(function (k) { return view.runs[k].hyd; }) || Object.keys(view.items).some(function (k) { return view.items[k].hyd || view.items[k].status === 'hyd'; }); if (view.src === 'sim') a.push({ label: 'Violet edge: valve moving', sign: '▣' }); if (hyd) a.push({ label: 'Hydrates can form', sign: '❄' }); return a; }
 function legendDraw(view, o, x, y, k) {
   var D = [], row = Math.round(17 * k), fs = Math.max(11.2, 11.5 * k), C = rigView().COLOURS, w = 34 * k, yy = y + 8 * k, right = 0, list = services(view), mode = o.overlay && o.overlay !== 'phase' ? o.overlay : '';
   function name(t, bold) { D.push(['t', bold ? x : x + w + 9 * k, yy + fs * 0.36, t, fs, bold ? 600 : 400, INK, 'start']); right = Math.max(right, (bold ? 0 : w + 9 * k) + t.length * fs * 0.55); }
@@ -1221,7 +1223,8 @@ function mount(el, o) {
     if (grown && list.length && list.some(function (f) { return f.ok; })) { pend = n; work = null; dPlace = true; dFlags = dText = false; return; }
     pend = null; list = n; work = null; L = legendHere() ? legendSpot(view, set, net, room(0), T.rows === 2 ? clamp(H / 760, 0.95, 1.15) : 0.95, 28, flameBox().slice(1)) : null; plate(); sentence1();  if (grown) dPlace = true; dFlags = false; dText = false; write(); }
   function anchors(l, c, w, h) { var b = basis(c.az, c.el); l.forEach(function (f) { var p = project(c, w, h, f.at, b); if (f.ok && f.way === 'n') f.l = { x0: p.x, x1: p.x, y0: p.y, y1: p.y }; else if (f.ok) { var dx = p.x - f.px, dy = p.y - f.py; f.x += dx; f.y += dy; f.l = { x0: f.l.x0 + dx, x1: f.l.x1 + dx, y0: f.l.y0 + dy, y1: f.l.y1 + dy }; } f.px = p.x; f.py = p.y; }); }
-  var pale = false;                                        // while the view turns the flags cross each other: they stand back until it rests
+  function aside(busy) { if (!busy && !dPlace) rest = cam; if (pale !== (cam.az !== rest.az || cam.el !== rest.el)) { pale = !pale; put(svg, 'class', pale ? 'cad-ov cad-turn' : 'cad-ov'); } }
+  var pale = false, rest = cam;                            // while the view turns the flags would slide over each other: they are out of sight until they have their new places. A shift or a zoom keeps them
   var work = null, pend = null;                             // pend: the flags to come, while their places are being looked for
   function boxes(l, c, w, h) { var b = basis(c.az, c.el); l.forEach(function (f) { f.on = null; if (!f.big && !lay(view).place[f.item]) return; var o = { x0: 1e9, y0: 1e9, x1: -1e9, y1: -1e9 }; corners(f.item, view).forEach(function (p) { var q = project(c, w, h, p, b); o.x0 = Math.min(o.x0, q.x); o.x1 = Math.max(o.x1, q.x); o.y0 = Math.min(o.y0, q.y); o.y1 = Math.max(o.y1, q.y); }); f.on = o; if (!f.big) f.on2 = 1; }); }
   // a phone shows the tanks and V-101: a shut SDV-101, far to the left of them, has a line of its own at the foot
@@ -1243,10 +1246,11 @@ function mount(el, o) {
     if (!f.big) for (i = 1; i < 5 && !best; i++) for (k = 0; k < 12 && !best; k++) { var x1 = f.px + 4 * i * Math.cos(k * Math.PI / 6), y1 = f.py + 4 * i * Math.sin(k * Math.PI / 6); q = under(mesh, B, cam, W, H, x1, y1); if (q && q.part.valve && view.valves[q.part.valve] && view.valves[q.part.valve].tag === f.tag) best = [x1, y1]; }
     if (!best) for (i = 1; i < 8; i++) for (k = 1; k < 6; k++) { var x = f.on.x0 + (f.on.x1 - f.on.x0) * i / 8, y = f.on.y0 + (f.on.y1 - f.on.y0) * k / 6, d = f.big ? Math.abs(x - (f.on.x0 + f.on.x1) / 2) + 1.5 * (y - f.on.y0) : Math.abs(x - f.px) + Math.abs(y - f.py); if (d >= bd || x < 0 || y < 0 || x > W || y > H) continue; q = under(mesh, B, cam, W, H, x, y); if (q && q.part.eq === f.item) { bd = d; best = [x, y]; } }
     if (best) { var u = unproject(cam, W, H, best[0], best[1], b), z = under(mesh, B, cam, W, H, best[0], best[1]).d; f.at = add(u, b.z, z - dot(u, b.z)); moor[f.id] = f.at; f.px = best[0]; f.py = best[1]; }
+    else if (f.big && !f.sel && f.status === 'ok' && f.px > 0 && f.py > 0 && f.px < W && f.py < H) f.shy = true;       // wholly behind other items: a leader would point at one of them
   }
   var net = null;                                                        // what the drawing covers in the present view, null while it moves
   var moor = {};                                           // places found by sight(), good for this angle only
-  function settle(ms) { if (!work) work = finding(pend || list); if (work(ms || 1e9)) { work = null; dPlace = false; if (pend) { list = pend; pend = null; } write(); } }
+  function settle(ms) { if (!work) work = finding(pend || list); if (work(ms || 1e9)) { work = null; dPlace = false; if (pend) { list = pend; pend = null; } write(); aside(false); } }
   // the places of all flags, worked out in steps: work(ms) goes on for about that long and is true when done
   function finding(list) {
     var a = room(6), map = null, job = null, P = [function () { list.forEach(function (f) { f.at = f.at0 || f.at; f.at0 = f.at; }); moor = {}; anchors(list, cam, W, H); boxes(list, cam, W, H); }].concat(list.map(function (f) { return function () { sight(f); }; }), [function () { map = net = cover(P32, I32, cam, W, H); }, function () {
@@ -1275,7 +1279,7 @@ function mount(el, o) {
     try {
       if (t - tView >= 120) { tView = t; took = true; take(state, livedata || null); if (waiting && !building) { var q = waiting; waiting = null; seen = ''; take(q[0], q[1]); } }
       if (fly) { fly.t = Math.min(1, fly.t + Math.min(0.1, seconds > 0 ? seconds : 0.016) / 0.35); var k = fly.t * fly.t * (3 - 2 * fly.t), a = fly.a, b = fly.b, z = Math.exp(Math.log(a.s) + (Math.log(b.s) - Math.log(a.s)) * k); cam = { az: a.az + (b.az - a.az) * k, el: a.el + (b.el - a.el) * k, s: z, c: add(a.c, sub(b.c, a.c), k) }; if (fly.t === 1) { cam = b; fly = null; } camera(); }
-      var busy = !!(fly || press && press.drag || t - tMove < 140); if (busy !== pale) { pale = busy; put(svg, 'class', busy ? 'cad-ov cad-turn' : 'cad-ov'); } if (busy) busyMs += Math.min(500, t - tLast); tLast = t; if (hintT && t - hintT > 1500) { hintT = 0; hint.classList.remove('on'); }
+      var busy = !!(fly || press && press.drag || t - tMove < 140); aside(busy); if (busy) busyMs += Math.min(500, t - tLast); tLast = t; if (hintT && t - hintT > 1500) { hintT = 0; hint.classList.remove('on'); }
       if (!took && (dFlags || (dText && !work && t - tText > 340))) { tText = t; refresh(); }
       if (dView) { moving(); if (list.length) { anchors(list, cam, W, H); if (busy) write(); } drawCube(); }
       if (busy) work = null; else if (dPlace) settle(Math.max(2, (pend && pend.some(function (f) { return f.list; }) ? 12 : 5) - (nowMs() - t))); else closer();
@@ -1426,7 +1430,7 @@ function mount(el, o) {
 // ═══ 12 For the door ════════════════════════════════════════════════════
 DOOR.register({ id: 'cad', kind: '3d', label: 'CAD model', ready: false, needs: ['webgl2'], mount: mount,
   css: '.wsv .wts3d-canvas{position:absolute;left:0;top:0;width:100%;height:100%;cursor:grab}.wsv .cad-ov{position:absolute;left:0;top:0;width:100%;height:100%;pointer-events:none;overflow:hidden}' +
-    '.wsv .cad-turn .cad-flags,.wsv .cad-turn .cad-lead,.wsv .cad-turn .cad-open{opacity:.38}.wsv .cad-ov text{font-family:inherit}.wsv .cad-can{pointer-events:auto;cursor:pointer}.wsv .cad-cube [data-wsv]{pointer-events:auto;cursor:pointer}.wsv .cad-cube path[data-wsv]:hover{fill:#cfe0f3}.wsv .cad-ov text[data-wsv]{pointer-events:none}.wsv .cad-can:hover>g>rect:first-child{stroke:#1b5fa6}' +
+    '.wsv .cad-flags,.wsv .cad-lead,.wsv .cad-open{transition:opacity .12s}.wsv .cad-turn .cad-flags,.wsv .cad-turn .cad-lead,.wsv .cad-turn .cad-open{opacity:0}.wsv .cad-turn .cad-can,.wsv .cad-turn .cad-open>*{pointer-events:none}.wsv .cad-ov text{font-family:inherit}.wsv .cad-can{pointer-events:auto;cursor:pointer}.wsv .cad-cube [data-wsv]{pointer-events:auto;cursor:pointer}.wsv .cad-cube path[data-wsv]:hover{fill:#cfe0f3}.wsv .cad-ov text[data-wsv]{pointer-events:none}.wsv .cad-can:hover>g>rect:first-child{stroke:#1b5fa6}' +
     '.wsv .cad-open>*{pointer-events:auto}.wsv .cad-open [role=button]{cursor:pointer}.wsv .cad-open [role=button]:hover>rect{fill:#e8f0f8}.wsv .cad-hint{position:absolute;left:50%;top:18px;transform:translateX(-50%);background:#20262b;color:#fff;padding:5px 10px;font-size:12px;opacity:0;pointer-events:none;white-space:nowrap}.wsv .cad-hint.on{opacity:.92}',
   lib: { build: build, live: live, liveParts: liveParts, Mesh: Mesh, basis: basis, project: project, unproject: unproject, fitTo: fitTo, startAngle: startAngle, hull: hull, edges: edges, cover: cover, covered: covered, bounds: bounds, hit: hit, paint: paint, pipeColour: pipeColour, flags: flags, shape: shape, place: place, placing: placing, leaders: leaders, tier: tier, cube: cube, legend: legend, sentence: sentence, dialTop: dialTop,
     routes: routes, lay: lay, arrows: arrows, arrowSpot: arrowSpot, pipeR: pipeR, wideOf: wideOf, signsOf: signsOf, near: near, PIPES: PIPES, VALVES: VALVES, PLACE: PLACE, ARROWS: ARROWS, GLASSES: GLASSES, DIALS: DIALS, NOZZLES: NOZZLES, TEES: TEES, VIEWS: VIEWS, MENU: MENU, SAYS: SAYS, remark: remark, services: services } });

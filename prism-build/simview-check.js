@@ -1,7 +1,8 @@
 #!/usr/bin/env node
 // simview-check.js — works the CAD model of the simulator like a user, in Chromium: mouse, finger, keys, names for screen readers, wheel, graphics lost,
 // box gone and back, less motion, no data. Prints one line for each check and exits (1 = a check failed). Not part of the page; nothing in the tree is written.
-//   node prism-build/simview-check.js [--case R01] [--out DIR]          on the shared machine always through slot.sh
+//   node prism-build/simview-check.js [--case R01] [--out DIR] [--scan]   --scan: only looks through all alarm cases in four boxes for a flag of an alarm that found no place
+//           on the shared machine always through slot.sh
 // Numbers and picture sheets come from simview-bench.js; this tool uses its page and its cases.
 'use strict';
 const fs = require('fs'), path = require('path'), os = require('os'), P = require('./pw-session.js'), B = require('./simview-bench.js');
@@ -32,6 +33,13 @@ function host() {
     return { s, pg, ev, run: (ms) => ev(async (m) => { await __ck.run(m); await __ck.rest(); }, ms), take: () => ev(() => __ck.take()), flags: () => ev(() => __ck.flags()), shot: (n) => pg.screenshot({ path: path.join(out, n + '.png') }) }; };
   const same = (a, b) => JSON.stringify(a) === JSON.stringify(b);
   try {
+    if (process.argv.includes('--scan')) {
+      const L = 'R05,R06,R10,R20,R25,R29,R30,S02,S05,S06,S09,S11,S12,S13,S14,S17,S19,S22,F01,F02,F03,F04,F05,F06,F07,F08,F09,F10,F11,F12,F13,F14,F15,F16,P10'.split(','); let n = 0;
+      for (const [w, h] of [[1408, 656], [1158, 656], [1248, 476], [864, 476]]) { const t = await open(w, h), lost = [], cut1 = []; await t.ev((l) => __sb.flows(l, {}), L);
+        for (const c of L) { await t.ev((i) => { __sb.load(i); }, c); await t.ev(() => __ck.mount()); const r = await t.ev(() => __ck.h.peek().flags.map((f) => [f.id, f.ok, f.status, f.rank || 0])); r.forEach((f) => { const a = f[2] === 'alarm' || f[2] === 'warn'; if (a) n++; if (!f[1]) (a ? lost : cut1).push(c + ' ' + f[0]); }); await t.ev(() => __ck.h.dispose()); }
+        ok(!lost.length, w + 'x' + h + ': every alarm and warning has its flag', lost.join('; ')); console.log('      left out without an alarm: ' + (cut1.join('; ') || 'none')); await t.s.close(); }
+      console.log(n + ' flags with an alarm or a warning looked at'); return bad ? 1 : 0;
+    }
     // ── a desktop: mouse, keys, wheel ──
     let d = await open(1156, 637), F, a, b; await d.ev(() => __ck.mount()); F = await d.flags(); const items = F.filter((f) => f.big).map((f) => f.id), miss = [];
     for (const i of items) { let f = (await d.flags()).find((q) => q.id === i); await d.pg.mouse.click(f.x + 14, f.y + 9); await d.run(450); a = await d.take(); f = (await d.flags()).find((q) => q.id === i); if (!same(a, [['pick', i, null]]) || !f || !f.sel || (!f.open && i !== 'pump')) miss.push(i + ' ' + JSON.stringify(a)); if (f) { await d.pg.mouse.click(f.x + 14, f.y + 9); await d.run(450); await d.take(); } }
@@ -60,6 +68,8 @@ function host() {
     const lose = () => { const g = document.querySelector('#sb_box canvas.wts3d-canvas').getContext('webgl2'); g.getExtension('WEBGL_lose_context').loseContext(); }; await d.ev(() => { __ck.h.dispose(); return __ck.mount({}); }); await d.ev(lose); await d.run(500); b = await d.ev(() => [__ck.errors, __ck.h.snapshot()]); ok(same(b, [[['context-lost', true]], null]), 'graphics lost: told once, no report picture', b); await d.ev(() => { __ck.h.dispose(); return __ck.mount({}); }); b = await d.ev(() => [__ck.errors.length, __ck.h.stats.drawCalls, document.querySelectorAll('#sb_box .wsv').length]); ok(b[0] === 0 && b[1] > 0 && b[2] === 1, 'mounted again it draws', b);
     b = await d.ev(async (f) => { __ck.h.dispose(); try { await __ck.mount({}, () => setTimeout(() => { (0, eval)('(' + f + ')()'); }, 250)); return 'mounted'; } catch (e) { return [e.code, document.querySelectorAll('#sb_box .wsv').length, __ck.errors.length]; } }, lose.toString()); ok(same(b, ['context-lost', 0, 0]), 'graphics lost while it is being built: the mount fails with that reason and leaves nothing', b);
     ok(!d.s.errors.length, 'no error in the page', d.s.errors.map((e) => e.message || e).join(' | ')); await d.s.close();
+    // ── one item after the other in boxes of another step ──
+    for (const [w, h] of [[1248, 476], [844, 390]]) { const t = await open(w, h); await t.ev(() => __ck.mount({ onPick: null })); const wrong = await t.ev(async () => { const r = [], v = WTS_simRig.view(__sb.state()), I = Object.keys(v.items).filter((k) => v.items[k].draw === 'in'); for (const i of I.concat(I.slice(0, 2))) { __ck.h.select(i); await __ck.run(250); await __ck.rest(); const f = __ck.h.peek().flags.filter((q) => q.sel), n = document.querySelectorAll('#sb_box .cad-open').length; if (f.length !== 1 || f[0].item !== i || !f[0].ok || n !== 1) r.push(i + ' ' + f.map((q) => q.id + q.ok)); } return r.concat(__ck.errors.map(String)); }); ok(!wrong.length && !t.s.errors.length, w + 'x' + h + ': each item in turn, the open flag is its own', wrong.join('; ')); await t.s.close(); }
     // ── a tablet and a phone: finger ──
     for (const [n, w, h] of [['tablet', 864, 476], ['phone', 364, 480]]) {
       const t = await open(w, h, true); await t.ev(() => __ck.mount()); const tap = async (x, y) => { await t.pg.touchscreen.tap(x, y); await t.run(500); return t.take(); }; F = await t.flags(); ok(F.filter((f) => f.big).length <= (n === 'phone' ? 1 : 6), n + ': ' + F.length + ' flags'); const f0 = F.find((f) => f.id === 'separator'); a = await tap(f0.x + 20, n === 'phone' ? f0.y + 10 : f0.y - 8); ok(a.length === 1 && a[0][1] === 'separator', n + ': a finger on or just beside a flag opens it', a); await t.shot(n + '-open');

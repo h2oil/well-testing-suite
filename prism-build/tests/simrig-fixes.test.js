@@ -122,5 +122,12 @@ module.exports = [
       s.tripESD('manual'); s.advance(1); const v = R.view(s.getState()); assert.strictEqual(of('esd', v), 'sdv101 Reset ESD esd-reset'); assert.strictEqual(v.valves.sdv101.act, null, 'a tap on the valve itself does nothing');
       s.setRigup(app.toWin({ surge: false })); s.advance(1); assert.strictEqual(of('surge'), ''); const l = R.view(null, app.toWin({ live: { at: 1, vars: { esd_open: { v: 0, q: 'good' }, esd_tripped: { v: 1, q: 'good' }, xv201a: { v: 1, q: 'good' } }, alarms: [] } })); assert.strictEqual(of('esd', l) + of('surge', l), '');
     }
+  },
+  {
+    name: 'SRP12 a dump that is held has no time left, a dump that runs has; P-201 out: the list says drains by gravity', wp: WP, opts: O,
+    run(app, assert) {
+      const env = C.open(app), R = app.win.WTS_simRig, at = (id) => R.view(C.play(env, C.CASES.find((c) => c.id === id)).getState()), h = at('S19'); assert.ok(h.items.desander.words.indexOf('DUMP HELD') >= 0); assert.ok(!h.reads['ds.left'] || h.reads['ds.left'].v === null); assert.ok(!R.rows(h, 'desander').some((r) => r.ref === 'ds.left' && r.v !== null));
+      const s = C.start(env, { wts_sandPptb: '10' }, { desander: true }); C.adv(s, 3600, 10); s.dumpDesander('start'); C.adv(s, 30); const v = R.view(s.getState()); assert.ok(v.reads['ds.left'].v > 0, 'a dump that runs'); assert.strictEqual(R.rows(at('R19'), 'pump')[0].word, 'drains by gravity');
+    }
   }
 ];
