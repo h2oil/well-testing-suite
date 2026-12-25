@@ -53,7 +53,7 @@ module.exports = [
     assert.strictEqual(X.openText('{"format":"wts-schematic","version":1,"model":{"v":1}}x', p.api()), false); assert.strictEqual(JSON.stringify(p.model()), a1); assert.strictEqual(X.openText(txt, p.api()), true); assert.strictEqual(JSON.stringify(p.model()), full); p.undo(); assert.strictEqual(JSON.stringify(p.model()), a1);
     const n = app.opened.length; X.exportAs('print', p.api()); assert.strictEqual(app.opened.length, n + 1); assert.ok(/@page\{size:210mm 297mm/.test(app.opened[n].html()));
     app.win.document.querySelectorAll('[data-wsb-ext="sheet"] button,[data-wsb-ext="sheetfile"] button').forEach((b) => assert.ok(!/^(calculate|calc|compute|run|solve)/i.test(b.textContent.trim())));
-    app.win.document.querySelectorAll(V + 'input,' + V + 'select,' + V + 'textarea').forEach((e) => assert.ok(!e.id && e.closest('[data-no-persist]') && e.closest('.rp-skip') && (e.getAttribute('aria-label') || e.closest('label'))));
+    app.win.document.querySelectorAll(V + 'input,' + V + 'select,' + V + 'textarea').forEach((e) => assert.ok(/^(?:wsb_[a-z]_\w+)?$/.test(e.id) && e.closest('[data-no-persist]') && e.closest('.rp-skip') && (e.getAttribute('aria-label') || e.closest('label'))));
   } },
   { name: 'PP6 fields and the revision draft keep their place', wp: 'WSB', async run(app, assert) {
     open(app); load(app); const p = P(app); p.view('sheet'); const f = (k) => q(app, V + '[data-k="' + k + '"]'), type = (k, v) => { f(k).value = v; f(k).dispatchEvent(new app.win.Event('input', { bubbles: true })); }, form = () => ['label', 'status', 'desc', 'by'].map((k) => f('rev-' + k).value);

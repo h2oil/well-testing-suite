@@ -14,7 +14,7 @@ const { patch } = require('../help-host-patch');
 const MODEL = require('./_help-model');
 
 const WP = 'HELP';
-const CONTENT = ['start', 'overview', 'metering', 'welltest', 'simcourse', 'wpcourse', 'production', 'livedata', 'safety', 'process', 'flare', 'utilities', 'manifest', 't-start', 't-metering', 't-wells', 't-process']
+const CONTENT = ['start', 'overview', 'metering', 'welltest', 'simcourse', 'wpcourse', 'production', 'livedata', 'safety', 'process', 'flare', 'utilities', 'manifest', ...require('fs').readdirSync(require('path').join(__dirname, '..')).map((f) => (/^48-calc-help-(t-\w+)\.js$/.exec(f) || [])[1]).filter(Boolean)]
   .map((g) => '48-calc-help-' + g + '.js');
 const FIX = {
   guides: {

@@ -1170,7 +1170,7 @@
         if (ss) {
             _morph(ss, strs.map(function (s, i) {
                 var on = s.id === sid;
-                return '<button type="button" role="tab" id="wsb_st_' + esc(s.id) + '" class="wts-tab wsb-tab" data-act="sid" data-v="' + esc(s.id) + '" data-help="' + (ST.view === 'tally' ? 'tally' : 'drawing') + '" aria-selected="' + on + '" tabindex="' + ((on || (!sid && i === 0)) ? 0 : -1) + '">' + esc(s.name) + '</button>';
+                return '<button type="button" role="tab" id="wsb_st_' + esc(s.id) + '" class="wts-tab wsb-tab" data-act="sid" data-v="' + esc(s.id) + '" data-help="' + ST.view + '" aria-selected="' + on + '" tabindex="' + ((on || (!sid && i === 0)) ? 0 : -1) + '">' + esc(s.name) + '</button>';
             }).join(''));
             ss.style.display = strs.length ? '' : 'none';
             var tabs = sid + '|' + strs.map(function (s) { return s.id + s.name; }).join('|');      // another well with the same ids counts too; a strip that is not shown yet is looked at again
@@ -1627,7 +1627,7 @@
     // The page opens the list of checks beside the drawing by itself: until the side panel is used, ? means the drawing
     function _helpMarks(own) {
         if (own !== undefined) ST.sideHelp = own;
-        var side = $('wsb_side'), strs = $('wsb_strs'), dt = $('wsb_vt_drawing'), at = ST.view === 'tally' ? 'tally' : 'drawing';
+        var side = $('wsb_side'), strs = $('wsb_strs'), dt = $('wsb_vt_drawing'), at = ST.view;
         if (dt) dt.setAttribute('data-help', _hasContent(_M()) ? 'drawing' : 'quick');      // an empty well: the first steps
         if (strs) strs.setAttribute('data-help', at);
         if (side) Array.prototype.slice.call(side.querySelectorAll('[role="tab"]')).forEach(function (b) { b.setAttribute('data-help', ST.sideHelp ? b.getAttribute('data-wts-tab') : at); });

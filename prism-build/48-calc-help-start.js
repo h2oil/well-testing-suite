@@ -167,7 +167,7 @@ psv: { term: 'PSV', def: 'Pressure safety (relief) valve: opens at its set press
 dfit: { term: 'DFIT', variants: ['minifrac'], def: 'Diagnostic fracture injection test: a small injection that opens a fracture, then a falloff.' },
 isip: { term: 'ISIP', def: 'Instantaneous shut-in pressure, without friction.' },
 gfunction: { term: 'G-function', def: 'Dimensionless shut-in time for closure plots.' },
-closure: { term: 'closure', variants: ['closure stress', 'closure pressure'], def: 'The pressure at which the fracture closes: the minimum stress.' },
+closure: { term: 'closure', variants: ['closure stress', 'closure pressure'], def: 'DFIT: the pressure at which the fracture closes, the minimum stress. Survey: distance and direction from the wellhead to the end.' },
 netp: { term: 'net pressure', def: 'ISIP minus closure.' },
 fluideff: { term: 'fluid efficiency', def: 'Fracture volume over injected volume at shut-in (η).' },
 family: { term: 'families', variants: ['closure family'], def: 'Closure methods grouped by what they read, F0 to F4; one vote each.' },

@@ -5,6 +5,7 @@
 //   CP4 refusals: a revision without a copy, an unknown label, the same revision twice; a missing client record is said, never "no change"
 //   CP5 the sheet: before left, after right, one sheet in landscape, two in portrait with the list on the second; every number on a drawing is the number of
 //       the list, "Marked on" is what the drawings hold; removed items; sizes, ids, no NaN; feet and metres; the true view; a long list runs on
+//   CP6 (since 6.4 a used field carries an id for the help panel, never one that is saved)
 //   CP6 the page: Show, the list, the sheet, file names, print; the File menu still saves the drawing sheets; Back; another well; nothing stored
 'use strict';
 const UI = require('./_schem-ui.js');      // where the tools stand since 6.4
@@ -125,7 +126,7 @@ module.exports = [
     // a label with quotes and brackets is text in the lists, on the sheet and in the file name
     const L = 'A"<b x="'; q(app, V + '[data-k="rev-label"]').value = L; q(app, V + '[data-k="rev-label"]').dispatchEvent(new W.Event('input', { bubbles: true })); iss(); assert.strictEqual(p.model().revs[p.model().revs.length - 1].rev, L); const o = Array.from(q(app, V + '[data-k="cmp-from"]').children).map((e) => e.getAttribute('value')); assert.ok(o.includes(L), o.join('|')); assert.ok(!q(app, V + '.wsh-cmp b'));
     pick(app, 'cmp-from', L); pick(app, 'cmp-to', ''); click(app, q(app, V + '[data-act="sh-compare"]')); assert.ok(q(app, V + '.wsh-cmpl').textContent.includes('Revision ' + L + ' compared with the drawing now'), q(app, V + '.wsh-cmpl').textContent); assert.ok(!q(app, V + '.wsh-pages b')); click(app, q(app, V + '[data-act="sh-cmpback"]'));
-    p.load(W.WTS_schem_lib.SAMPLES.d4.build(), 't'); assert.ok(!/compared with/.test(pages()) && cmp().style.display === 'none', 'another well'); assert.ok(app.findAll(V + '.wsh-cmp select').every((e) => !e.id && e.closest('[data-no-persist]')));
+    p.load(W.WTS_schem_lib.SAMPLES.d4.build(), 't'); assert.ok(!/compared with/.test(pages()) && cmp().style.display === 'none', 'another well'); assert.ok(app.findAll(V + '.wsh-cmp select').every((e) => /^(?:wsb_[a-z]_\w+)?$/.test(e.id) && e.closest('[data-no-persist]')));
   } },
   { name: 'CP7 a sized line without a name is listed by kind, size and end; a line of 6.0 as before (review of 6.1, GUI61-7)', wp: 'WSB-CMP', opts: false, run(app, assert) {
     const E = mk(), S = E.S, SH = E.win.WTS_schem_sheet; let M = issue(E, model(E, 'a1'), 'A', C1); const t = tub(M), row = t.rows[4].id, say = (N, f, to) => E.win.WTS_schem_compare.diff(N, { from: f, to, client: C1 }).items.map((i) => SH.changeText(i, E.F));
