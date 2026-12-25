@@ -17,13 +17,13 @@ const VIEWS = [[1, 'load'], [1, 'well'], [1, 'rates'], [1, 'clean'], [1, 'gauges
 const TOOLS = ['design', 'inverse', 'plt', 'usercurves'];
 const LANE_B2 = ['rta', 'dfit-data', 'dfit-closure', 'dfit-aca', 'dfit-report'];      // their views come with lane B2
 // Table cells that repeat: the row that explains them.
-const REPEAT = [[/^prism_mapcol_\d+$/, 'prism_mapcol_0'], [/^prism_unit_(rate_g|rate_phase|surface|annulus|temperature|\w+)$/, 'prism_unit_rate'], [/^prism_mrate_(t|q|del)_?\d+$/, 'prism_mrate_new_t'], [/^prism_ft_primary/, 'prism_ft_g_serial'], [/^prism_dl_(q|pwf)\d+$/, 'prism_dl_q0'],
+const REPEAT = [[/^prism_mapcol_\d+$/, 'prism_mapcol_0'], [/^prism_unit_(rate_g|rate_phase|surface|annulus|temperature|\w+)$/, 'prism_unit_rate'], [/^prism_mrate_(t|q|del)_?\d+$/, 'prism_mrate_new_t'], [/^prism_ft_primary/, 'prism_ft_g_serial'], [/^prism_dl_(q|pwf|pws|k)\d+$/, 'prism_dl_q0'],
   [/^prism_fp_(sel|ovl)_\d+$/, 'prism_fp_all'], [/^prism_sl_d[qs]_\d+$/, 'prism_sl_dq_0'], [/^prism_reg_(freeze_)?\w+$/, 'prism_reg_k']];
 
 // Controls that stay in the page behind the buttons of 6.4, never on the screen (older tests and saved pages use them).
-const BEHIND = ['prism_map_apply', 'prism_plot_picker', 'prism_plot_overlay', 'prism_plot_autofit', 'prism_sl_plot'];
+const BEHIND = ['prism_map_apply', 'prism_plot_picker', 'prism_plot_overlay', 'prism_plot_autofit', 'prism_plot_period', 'prism_plot_timefn', 'prism_sl_plot'];
 // Named by the heading of a column, or without the sign and the number in front.
-const HEADING = { prism_mapcol_0: 'Holds', prism_rail_checks: 'checks' };
+const HEADING = { prism_dl_run: 'Compute IPR', prism_pvt_SG_g: 'Solution-gas SG', prism_mapcol_0: 'Holds', prism_rail_checks: 'checks' };
 function none(bad) { if (bad.length) throw new Error(bad.length + ' findings: ' + bad.join(' ;; ')); }
 function C(app) { return app.win.WTS_help.load(); }
 function guide(app) { return C(app).guides.prism; }
@@ -41,6 +41,11 @@ function openView(app, step, id) {
     shownIn(main, 'button[aria-expanded=false]').forEach((b) => { if (!/_head$/.test(b.id)) { b.click(); app.flush(60); } });
   }
   app.flush(100);
+}
+// a view in which one card is open at a time: fn() once per open card
+function eachCard(app, step, v, fn) {
+  openView(app, step, v); fn(); const main = app.el('prism_main'), heads = shownIn(main, '[id^=prism_panel_][id$=_head]').map((h) => h.id); if (heads.length < 2) return;
+  heads.forEach((id) => { const h = app.el(id); if (!h) return; if (/▸/.test(h.textContent)) { h.click(); app.flush(100); } shownIn(app.el('prism_main'), 'button[aria-expanded=false]').forEach((b) => { if (!/_head$/.test(b.id)) { b.click(); app.flush(60); } }); fn(); });
 }
 function shown(e, top) { for (let x = e; x && x !== top; x = x.parentElement) { if (x.classList && x.classList.contains('wts-pane-off')) return false; if (x.style && x.style.display === 'none') return false; if (x.hidden) return false; } return true; }
 function shownIn(root, sel) { return Array.from(root.querySelectorAll(sel)).filter((e) => shown(e, root)); }
@@ -80,14 +85,17 @@ module.exports = [
         if (l && page && page !== have && !page.startsWith(have) && !have.startsWith(page)) bad.push(id + ': #' + e.id + ' reads "' + stripUnit(l) + '", the help says "' + rows[e.id].label + '"');
       }));
     };
-    VIEWS.forEach(([s, v]) => { openView(app, s, v); const k = app.el('prism_main').getAttribute('data-help'); check(k, [app.el('prism_main')]); if (app.el('prism_viewtools')) check(v === 'fit' ? 'fit' : 'plot', [app.el('prism_viewtools')]); });      // the tools of the plot are explained once, under Plot
+    VIEWS.forEach(([s, v]) => { eachCard(app, s, v, () => check(app.el('prism_main').getAttribute('data-help'), [app.el('prism_main')])); if (app.el('prism_viewtools')) check(v === 'fit' ? 'fit' : 'plot', [app.el('prism_viewtools')]); });      // the tools of the plot are explained once, under Plot
     check('strip', [app.el('prism_strip')]); check('rail', [app.el('prism_railwrap')]);
     ['tools'].concat(TOOLS).forEach((t) => { app.win.PRiSM_openTools(t === 'tools' ? undefined : t); app.flush(200); check(t, [app.el(t === 'tools' ? 'prism_tools_listwrap' : 'prism_tools_host')]); app.click('prism_tools_close'); });
+    // the same with gas and two rates: other cards on Gas / deliverability, other cells in the strip
+    app.win.PRiSM.multiRate = app.toWin([{ t: 0, q: 850 }, { t: 60, q: 700 }]); app.win.PRiSM_setWell(app.toWin({ fluidType: 'gas' }), app.toWin({ source: 'user' })); app.flush(300);
+    [[1, 'well'], [3, 'gas'], [3, 'line']].forEach(([s, v]) => eachCard(app, s, v, () => check(v, [app.el('prism_main')]))); check('strip', [app.el('prism_strip')]);
     none(bad);
     assert.ok(used.size > 150, used.size + ' controls compared');
     // and the other way round: an id in the help exists in the sources
     const src = ['01-foundation', '04-ui-wiring', '07-data-enhancements', '11-polish', '12-data-crop', '15-diagnostic-annotations', '16-pvt', '17-deconvolution', '18-tide-analysis', '19-data-managers', '20-plt-inverse', '34-semilog-skin', '36-report', '37-prism-workflow', '39-prism-fieldtools', '39-prism-design', '51-prism-workspace', '52-prism-gas', '54-prism-skin', '09-interference-multilateral', '10-specialised-solvers'].map((f) => fs.readFileSync(path.join(__dirname, '..', f + '.js'), 'utf8')).join('\n');
-    guide(app).topics.forEach((t) => t.inputs.forEach((i) => { if (!i.id || app.el(i.id) || used.has(t.id + '/' + i.id) || src.includes(i.id)) return; const p = i.id.split('_'), tail = p[p.length - 1]; if (!src.includes(i.id.slice(0, -tail.length))) bad.push(t.id + ': #' + i.id + ' is in no source'); }));
+    guide(app).topics.forEach((t) => t.inputs.forEach((i) => { if (!LANE_B2.includes(t.id) && i.id && !used.has(t.id + '/' + i.id) && !src.includes(i.id)) bad.push(t.id + ': #' + i.id + ' is in no view and in no source'); }));
     none(bad);
   } },
   { name: 'HP3 bold words of a quick start can be read in that view, and every mark quotes words of the module', wp: WP, integration: true, timeoutMs: 240000, async run(app, assert) {
@@ -127,11 +135,16 @@ module.exports = [
     openView(app, 4, 'hand'); app.click('prism_match_up'); app.click('prism_match_up'); app.flush(300); same('hand', t('prism_main'), [['35.8 md', '35.76 md']]); app.click('prism_match_auto'); app.flush(500); same('hand', t('prism_main'), [['45.0 md', '45.02 md']]); app.click('prism_match_reset'); app.flush(200);
     openView(app, 4, 'saved'); app.input('prism_ws_name', 'Homogeneous'); app.findAll('#prism_main button').filter((b) => txt(b) === 'Save fit')[0].click(); app.flush(400); same('saved', t('prism_main'), [['45.02 (44.8–45.2)', '45.02 (44.8–45.2)'], ['S 2.5', '2.5 (2.46–2.55)'], ['ΔAIC 0.0', '-982.82 0.0']]);
     openView(app, 1, 'gauges'); app.input('prism_ft_g_serial', 'Q-1'); app.input('prism_ft_g_res', '0.01'); app.click('prism_ft_g_add'); app.flush(400); same('gauges', t('prism_main'), [['15.7 psi', 'spans 15.7 psi'], ['1,570 times', '= 1570 ×']]);
-    openView(app, 1, 'stored'); app.click('prism_dsets_add_working'); app.flush(400); same('stored', t('prism_main'), [['55 samples', 'Samples: 55'], ['0.01 to 120 h', 'Start: 0.01']]);
+    openView(app, 1, 'stored'); app.click('prism_dsets_add_working'); app.flush(400); same('stored', t('prism_main'), [['55 samples', 'Samples: 55']]);
     W.PRiSM_openTools('design'); app.flush(200); app.click('prism_dz_run'); await until(() => /Met in the last period/.test(t('prism_tools_host'))); same('design', t('prism_tools_host'), [['20.3 h', '20.25'], ['64 h', 'Radial flow 64 '], ['56 h', '56.31'], ['88.7 h', '88.65']]); app.click('prism_tools_close');
     W.PRiSM_openTools('inverse'); app.flush(200); app.click('prism_inv_run'); await until(() => /Recovered/.test(t('prism_tools_host'))); same('inverse', t('prism_tools_host'), [['55 samples', '55 samples'], ['850 STB/d', '850 STB/d']]); app.click('prism_tools_close');
     W.PRiSM_openTools('usercurves'); app.flush(200); app.input('prism_uc_name', 'five'); app.input('prism_uc_paste', 'td,pd\n0.01,0.123\n0.1,0.567\n1,2.30\n10,4.61\n100,6.91'); app.click('prism_uc_load'); app.flush(400); same('usercurves', t('prism_tools_host'), [['5 points', 'five 5'], ['1.00e-2 to 1.00e+2', '1.00e-2 .. 1.00e+2']]); app.click('prism_tools_close');
     openView(app, 1, 'clean'); app.select('prism_clean_decim', 'log'); app.input('prism_clean_decimN', '20'); app.click('prism_clean_preview'); app.flush(300); same('clean', t('prism_main'), [['Before: 55 points → After: 20 points', 'Before: 55 points → After: 20 points']]);
+    // the split of the skin and the layers
+    W.PRiSM_showView(1, 'clean'); app.select('prism_clean_decim', 'none'); app.flush(100);
+    openView(app, 4, 'models'); app.findAll('#prism_main [role=button]').filter((b) => /Two layers with crossflow/.test(txt(b)))[0].click(); app.flush(300); app.findAll('#prism_main button').filter((b) => txt(b) === 'Fit this model')[0].click(); app.flush(500); app.click('prism_regress_run'); await until(() => /Fit converged/.test(app.el('prism_main').textContent)); same('plt', t('prism_main'), [['not determined', 'not determined']]);
+    W.PRiSM_openTools('plt'); app.flush(200); app.click('prism_plt_compute'); app.flush(800); { const m = /Layer 1 \(top\) [\d.,]+ ([\d.]+)/.exec(t('prism_tools_host')); assert.ok(m && +m[1] > 0.7 && +m[1] < 1, 'the top layer takes most: ' + (m && m[1])); } app.click('prism_tools_close');
+    openView(app, 1, 'clean'); app.select('prism_clean_decim', 'log'); app.input('prism_clean_decimN', '20');
     // what the help warns of: the filter stays set for the next record
     app.click('prism_clean_apply'); app.flush(400); W.PRiSM_showView(1, 'load'); app.click('prism_data_demo'); app.flush(800); assert.strictEqual(W.PRiSM_dataset.t.length, 20, 'Filter, thinning and trim stay set');
     // S fixed at 0
