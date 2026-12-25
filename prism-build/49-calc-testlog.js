@@ -254,7 +254,7 @@
         if (U && typeof U.tagInput === 'function') {
             [['tl_thyd', 'temperature'], ['tl_tline', 'temperature'], ['tl_D', 'lengthSmall'], ['tl_d', 'lengthSmall'], ['tl_patm', 'pressureA'], ['tl_sand_id', 'lengthSmall'], ['tl_dual', 'pressure'], ['tl_c_loadbbl', 'volume']].forEach(function (x) { try { U.tagInput(x[0], x[1]); } catch (e) { /* ignore */ } });
         }
-        ST.rows = _rowsLoad(); ST.page = Math.max(0, Math.ceil(ST.rows.length / VIEW) - 1); ST.msg = ''; ST.pv = null; ST.histAsk = null;
+        ST.rows = _rowsLoad(); ST.page = Math.max(0, Math.ceil(ST.rows.length / VIEW) - 1); ST.msg = ''; ST.pv = null; ST.histAsk = null; ST.ckUndo = null;
         var root = $('tl_root');
         if (root && typeof root.addEventListener === 'function') {
             root.addEventListener('input', _onCell);
@@ -292,14 +292,43 @@
     function _onChange(ev) {
         var t = ev && ev.target;
         if (!t) return;
-        if (t.classList && t.classList.contains('tl-cell')) { _onCell(ev); _rowsSave(ST.rows); G.calcTestLog(); return; }
+        if (t.classList && t.classList.contains('tl-cell')) { _onCell(ev); if (t.getAttribute('data-k') === 'choke_64') _chokeTyped(+t.getAttribute('data-r')); _rowsSave(ST.rows); G.calcTestLog(); return; }
         if (t.classList && t.classList.contains('tl-sel')) return;
         if (t.id && /^tl_(oilmode|gasmode|watmode)$/.test(t.id)) { G.calcTestLog(); _renderGrid(); _histBoxes(); return; }
         if (t.id && /^tl_(?!paste|h_)/.test(t.id)) G.calcTestLog();
     }
+    // a choke typed into a row added in this visit: a size other than the one in the row above sets its Event to "choke" (shown in the grid, can be
+    // set back). Stored, pasted and imported rows are never touched here: the button under ③ does that when it is pressed
+    function _chokeTyped(i) {
+        var r = ST.rows[i]; if (!r || (ST.fresh || []).indexOf(r) === -1) return;
+        var auto = (ST.autoEv || []).indexOf(r) !== -1; if (r.event && !(auto && r.event.type === 'choke')) return;
+        var before = ST.rows.slice(0, i).reverse(), a = before.filter(function (q) { return _fin(q.choke_64); })[0], e = before.filter(function (q) { return q.event && /^(open|choke|close)$/.test(q.event.type); })[0];
+        var above = a ? a.choke_64 : null, shut = !!e && e.event.type === 'close';       // after a shut-in the well is opened: that is the user's own event
+        var want = !shut && above > 0 && r.choke_64 > 0 && r.choke_64 !== above;
+        if (want === !!r.event) return;
+        _set(r, 'event.type', want ? 'choke' : null);
+        ST.autoEv = (ST.autoEv || []).filter(function (x) { return x !== r; }); if (want) ST.autoEv.push(r);
+        var d = _doc(), s = d && d.querySelector('#tl_grid select[data-r="' + i + '"][data-k="event.type"]'); if (s) s.value = want ? 'choke' : '';
+        _note(want ? 'Row ' + (i + 1) + ': the choke changed from ' + above + ' to ' + r.choke_64 + ' /64 in, so Event is set to "choke" and a new period starts here. Set Event back to — if it does not.' : '');
+    }
+    // "Start a period at each choke change": the event "choke" goes into the rows where the size changes inside a flow period, with Undo. A row that has
+    // another event keeps it and is named (a row holds one event)
+    function _chokeSplit() {
+        var T = G.WTS_testlog, done = [], kept = [];
+        T.mixedChokes(ST.rows, { setup: ST.setup }).forEach(function (m) { m.changes.forEach(function (i) { var r = ST.rows[i]; if (r.event && r.event.type) kept.push(i + 1); else { _set(r, 'event.type', 'choke'); done.push({ t: r.t, choke: r.choke_64, i: i }); } }); });
+        ST.ckUndo = done.length ? done : null;
+        _note((done.length ? 'Event "choke" set in row' + (done.length > 1 ? 's ' : ' ') + done.map(function (x) { return x.i + 1; }).join(', ') + '.' : '') +
+            (kept.length ? ' Row' + (kept.length > 1 ? 's ' : ' ') + kept.join(', ') + ' already ha' + (kept.length > 1 ? 've' : 's') + ' another event: set "choke" there by hand if the period starts there.' : ''));
+        _commit(true);
+    }
+    function _chokeUndo() {
+        (ST.ckUndo || []).forEach(function (x) { var r = ST.rows[x.i]; if (r && r.t === x.t && r.choke_64 === x.choke && r.event && r.event.type === 'choke') _set(r, 'event.type', null); });
+        ST.ckUndo = null; _note('The events are taken out again.'); _commit(true);
+    }
     function _selected() { var d = _doc(); if (!d) return []; return Array.prototype.slice.call(d.querySelectorAll('#tl_grid .tl-sel')).filter(function (c) { return c.checked; }).map(function (c) { return +c.getAttribute('data-r'); }); }
+    function _fresh(r) { ST.fresh = (ST.fresh || []).filter(function (x) { return ST.rows.indexOf(x) !== -1; }); ST.fresh.push(r); return r; }
     function _newRow() {
-        var last = ST.rows[ST.rows.length - 1], r = {};
+        var last = ST.rows[ST.rows.length - 1], r = _fresh({});
         if (last && _fin(last.t)) r.t = Math.round((last.t + 1) * 1e6) / 1e6; else if (!last) r.t = 0;
         if (last && _fin(last.choke_64)) r.choke_64 = last.choke_64;
         return r;
@@ -308,12 +337,14 @@
         var t = ev && ev.target; if (!t || !t.id) return;
         var id = t.id;
         if (id === 'tl_add') { if (ST.rows.length >= MAXROWS) return _note('The sheet holds at most ' + MAXROWS + ' rows.'); ST.rows.push(_newRow()); ST.page = Math.ceil(ST.rows.length / VIEW) - 1; _commit(true); }
-        else if (id === 'tl_ins') { var s = _selected(); if (!s.length) return _note('Tick a row first.'); var r0 = ST.rows[s[0]] || {}, prev = ST.rows[s[0] - 1]; var nr = {}; if (_fin(r0.t)) nr.t = prev && _fin(prev.t) ? (prev.t + r0.t) / 2 : r0.t; ST.rows.splice(s[0], 0, nr); _commit(true); }
+        else if (id === 'tl_ins') { var s = _selected(); if (!s.length) return _note('Tick a row first.'); var r0 = ST.rows[s[0]] || {}, prev = ST.rows[s[0] - 1]; var nr = {}; if (_fin(r0.t)) nr.t = prev && _fin(prev.t) ? (prev.t + r0.t) / 2 : r0.t; _fresh(nr); ST.rows.splice(s[0], 0, nr); _commit(true); }
         else if (id === 'tl_del') { var sd = _selected(); if (!sd.length) return _note('Tick the rows to delete.'); sd.sort(function (a, b) { return b - a; }).forEach(function (i) { ST.rows.splice(i, 1); }); _commit(true); }
         else if (id === 'tl_clear') { if (typeof G.confirm === 'function' && !G.confirm('Clear every reading of this well\'s test data sheet?')) return; ST.rows = []; _commit(true); }
         else if (id === 'tl_paste_go') { var ta = $('tl_paste'); var n = _pasteBlock(ta ? ta.value : '', ST.rows.length, 0, true); if (ta && n > 0) ta.value = ST.pasteLeft; }
         else if (id === 'tl_pv_ok') _pvStore();
         else if (id === 'tl_pv_no') { _pvClose(); _note('Nothing was stored.'); }
+        else if (id === 'tl_ck_split') _chokeSplit();
+        else if (id === 'tl_ck_undo') _chokeUndo();
         else if (id === 'tl_csv') _exportCsv();
         else if (id === 'tl_import') _import();
         else if (id === 'tl_h_go') _fillHistorian();
@@ -911,7 +942,7 @@
         var cur = (M.read().tests || []).filter(function (x) { return !r.rows.some(function (y) { return y.id === x.id; }); });
         var all = cur.concat(r.rows).slice(0, 50);
         var w = M.write({ tests: JSON.parse(JSON.stringify(all)) });
-        _hand(w && w.ok ? '&#10003; ' + r.rows.length + ' test' + (r.rows.length === 1 ? '' : 's') + ' written to Well Performance (tests with the same id are replaced).' : '&#10007; ' + _esc((w && w.errors && w.errors[0]) || 'not written'));
+        _hand(w && w.ok ? '&#10003; ' + r.rows.length + ' test' + (r.rows.length === 1 ? '' : 's') + ' written to Well Performance (tests with the same id are replaced).' + (r.warnings || []).map(function (x) { return '<br>&#9888; ' + _esc(x); }).join('') : '&#10007; ' + _esc((w && w.errors && w.errors[0]) || 'not written'));
     }
 
     // ── calc ──────────────────────────────────────────────────────────
@@ -959,6 +990,11 @@
                     (anyU ? '<td>' + (p.u95 && _fin(p.u95.oil_pct) ? '±' + _fmt(p.u95.oil_pct, 2) : '—') + '</td><td>' + (p.u95 && _fin(p.u95.gas_pct) ? '±' + _fmt(p.u95.gas_pct, 2) : '—') + '</td>' : '') + '</tr>';
             });
             h += '</tbody></table></div>';
+            // a period with more than one choke size, said at the periods; the periods change only with the button
+            var mix = Fd.filter(function (f) { return f.code === 'CHOKE_MIX'; });
+            mix.forEach(function (f) { h += '<div class="verdict-warn" style="color:var(--yellow)">⚠ ' + _esc(f.text) + '</div>'; });
+            if (mix.length || ST.ckUndo) h += '<div class="btn-row rp-skip">' + (mix.length ? '<button type="button" class="btn btn-secondary" id="tl_ck_split">Start a period at each choke change</button>' : '') +
+                (ST.ckUndo ? '<button type="button" class="btn btn-secondary" id="tl_ck_undo">Undo the choke events</button>' : '') + '</div>';
             var lastFlow = P.filter(function (p) { return p.kind !== 'shutin'; }).pop();
             if (lastFlow) {
                 h += '<div class="rrow"><span class="rl">Last flow period</span><span class="rv">' + _esc(lastFlow.id) + '</span></div>' +
@@ -1054,7 +1090,7 @@
         });
         document.addEventListener('wts:number-format-changed', function () { if ($('tl_root') && Array.isArray(ST.rows)) _renderGrid(); });
         // another well or project: the rows are read again from storage on the next calc / store read
-        ['wts:project-loaded', 'wts:project-new', 'wts:well-changed'].forEach(function (t) { document.addEventListener(t, function () { ST.rows = $('tl_root') ? _rowsLoad() : null; _pvClose(); ST.histAsk = null; ST.last = null; ST.setup = null; if (G.WTS_state) G.WTS_state.testlog = null; }); });
+        ['wts:project-loaded', 'wts:project-new', 'wts:well-changed'].forEach(function (t) { document.addEventListener(t, function () { ST.rows = $('tl_root') ? _rowsLoad() : null; ST.ckUndo = null; _pvClose(); ST.histAsk = null; ST.last = null; ST.setup = null; if (G.WTS_state) G.WTS_state.testlog = null; }); });
     }
     // test hook
     G.WTS_testlog_page = { state: function () { return ST; }, paste: function (text, row, col) { return _pasteBlock(text, row == null ? ST.rows.length : row, col || 0); }, csv: function () { return _exportCsv(); }, imported: function (res) { var n = _addImported(res); _commit(true); return n; }, importText: function (text) { return _importText(text); }, cols: function () { return _cols(ST.setup || _setupDom()); } };
