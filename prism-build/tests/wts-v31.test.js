@@ -179,15 +179,15 @@ module.exports = [
     wp: WP, integration: true, opts: { confirm: true },
     run(app, assert) {
       const s = openWts(app);
-      const root = app.el('wts_viz');
-      assert.ok(root, 'live view root');
+      const root = app.el('wts_live');
+      assert.ok(root, 'page root');
       const seen = new Set(), done = [];
       const sig = (b) => b.getAttribute('data-act') + '|' + (b.getAttribute('data-v') || '');
       const visible = (b) => { const r = b.getBoundingClientRect(); return r.width > 0 && !b.disabled && b.isConnected; };
       const skip = new Set(['max|']);            // full-screen toggle: pressed separately (twice) below
       for (let pass = 0; pass < 400; pass++) {
         // an open menu first (its items), then the page
-        const inMenu = Array.from(app.document.querySelectorAll('.wtsl-menu [data-act]')).filter(visible);
+        const inMenu = Array.from(app.document.querySelectorAll('.wtsl-menu [data-act],#wtsl_tb .wts-p:not([hidden]) [data-act]')).filter(visible);
         const all = inMenu.concat(Array.from(root.querySelectorAll('[data-act]')).filter(visible));
         const next = all.find((b) => !seen.has(sig(b)) && !skip.has(sig(b)));
         if (!next) break;
@@ -199,9 +199,9 @@ module.exports = [
       }
       const confirmIf = () => { const yes = app.find('[data-act="confirm-yes"]'); if (yes && visible(yes)) { app.click(yes); app.flush(120); } };
       // every item of every toolbar menu (a menu closes after an item: reopen it for the next one)
-      ['resetmenu', 'scen', 'viewmenu', 'colour', 'more'].forEach((op) => {
-        const opener = () => root.querySelector('[data-act="' + op + '"]');
-        const items = () => Array.from(app.document.querySelectorAll('.wtsl-menu [data-act]')).filter(visible);
+      ['resetmenu', 'scen', 'viewmenu', 'rigmenu'].forEach((op) => {
+        const opener = () => { if (app.el('wts_live').__frame.panes.id() !== 'live') app.el('wts_live').__frame.panes.open('live'); return root.querySelector('[data-act="' + op + '"]'); };
+        const items = () => Array.from(app.document.querySelectorAll('.wtsl-menu [data-act],#wtsl_tb .wts-p:not([hidden]) [data-act]')).filter(visible);
         if (!opener()) return;
         app.click(opener()); app.flush(60);
         const sigs = items().map(sig);
@@ -242,8 +242,9 @@ module.exports = [
       const mx = app.find('[data-act="max"]');
       if (mx) { app.click(mx); app.flush(100); app.click(mx); app.flush(100); done.push('max|'); }
       if (process.env.WTS_SWEEP_VERBOSE) console.log('pressed ' + done.length + ': ' + done.join(' '));
-      ['play', 'speed', 'esd', 'resetmenu', 'alarms', 'mode2d', 'fault', 'dtab', 'ackall', 'view', 'gauge:valve', 'surge:suction', 'surge:auto', 'choke:bean', 'separator:sp', 'heater:bypass',
+      ['play', 'esd', 'resetmenu', 'reset', 'cush-open', 'rigmenu', 'rig', 'scen', 'fault', 'viewmenu', 'tile', 'legend', 'keys', 'dvl', 'alarms', 'dtab', 'ackall', 'gauge:valve', 'surge:suction', 'surge:auto', 'choke:bean', 'separator:sp', 'heater:bypass',
         'desander:ds-dump', 'desander:ds-bypass', 'desander:ds-auto', 'surge2:s2route', 'surge2:valve', 'surge2:auto'].forEach((a) => assert.ok(done.some((d) => d.indexOf(a + '|') === 0), 'pressed ' + a + ' (' + done.length + ' buttons)'));
+      const K = require('./_wts-frame'); app.el('wts_live').__frame.panes.open('live'); K.speed(app, '60'); app.flush(60); assert.strictEqual(s.getState().speed, 60, 'speed switch'); K.pic(app, '3d'); app.flush(100); K.pic(app, '2d'); app.flush(100);
       assert.ok(done.length >= 80, 'buttons pressed: ' + done.length);
       // rig-up switches: each one out and back in
       const rig = app.el('wtsl_rigup');

@@ -12,6 +12,8 @@
 //   • live 2D with T-202 standing in: no T-201 'AUTO' tag, the T-301 line labelled from LCV-202, T-202 inside filled [12].
 'use strict';
 
+const K = require('./_wts-frame');
+
 const WP = 'WTSLR2';
 const J = (o) => JSON.parse(JSON.stringify(o));
 const text = (el) => String(el ? el.textContent : '').trim();
@@ -124,26 +126,19 @@ module.exports = [
     }
   },
   {
-    name: 'WTSLR2 HUD: groups never narrower than their values, the GOR split on its own line under the rates group, T-202 tank cell with T-201 out',
+    name: 'WTSLR2 readings: every value of the old value strip has its place once; the GOR split behind the GOR reading; the tanks of the status line with T-201 out',
     wp: WP, integration: true,
     run(app, assert) {
       openWts(app);
-      const c = css(app);
-      // review round 2: the GOR cell no longer refuses to shrink (it cut Gas / Oil / BS&W at 1366 – 1600 px)
-      assert.ok(!/\.wtsl-hi\.h-gor\{flex-shrink:0\}/.test(c), 'no flex-shrink:0 GOR cell');
-      assert.ok(/\.wtsl-hgrid\{display:grid;grid-template-columns:minmax\(150px,176px\) minmax\(min-content,1\.2fr\) minmax\(min-content,1\.55fr\) minmax\(min-content,\.85fr\) minmax\(158px,172px\)/.test(c), 'lg grid: value groups at least min-content');
-      assert.ok(/data-bp=md\] \.wtsl-hgrid\{grid-template-columns:150px minmax\(min-content,1\.35fr\) minmax\(min-content,1fr\) 158px\}/.test(c), 'md grid');
-      assert.ok(/\.wtsl-hi\{display:flex;flex-direction:column;flex:1 1 auto\}/.test(c) && /\.wtsl-hi>\.wtsl-hl\{width:0;min-width:100%\}/.test(c), 'a cell is as wide as its value (labels do not widen it, min-width auto)');
-      assert.ok(/\.wtsl-hsub\{[^}]*width:0;min-width:100%\}/.test(c), 'the sub-line takes the group width and does not widen it');
-      const hud = app.el('wtsl_hud'), sub = hud.querySelector('[data-h="rRs"]');
-      assert.ok(sub && sub.parentNode.classList.contains('wtsl-hg'), 'sub-line is a child of the rates group');
-      assert.ok(!hud.querySelector('.h-gor [data-h="rRs"]'), 'not inside the GOR cell');
-      assert.ok(sub.parentNode.querySelector('[data-h="rG"]') && sub.parentNode.querySelector('[data-h="rR"]'), 'the rates group');
+      const hud = app.el('wtsl_hud'), strip = app.el('wts_strip'), one = (k) => app.el('wts_live').querySelectorAll('[data-h="' + k + '"]').length;
+      const keys = (e) => Array.from(e.querySelectorAll('[data-h]')).map((x) => x.getAttribute('data-h'));
+      ['pWh', 'tWh', 'rG', 'rO', 'rW', 'rR', 'rB', 'pCk', 'tHt', 'pSep'].forEach((k) => assert.ok(keys(strip).indexOf(k) >= 0 && one(k) === 1, 'in the strip, once: ' + k));
+      ['state', 'tSu', 'pSu', 'tGt', 'cO', 'cW', 'cG', 'cF'].forEach((k) => assert.ok(keys(hud).indexOf(k) >= 0 && one(k) === 1, 'in the status line, once: ' + k));
+      const tip = () => K.h(app, 'rR').closest('.wts-now').getAttribute('title');
       const t = installStub(app, { lp: true });
       try {
         app.flush(600);
-        assert.ok(!sub.hidden && text(sub) === 'GOR1 sep 9,500 · GOR2 tank 42', 'sub-line: ' + text(sub));
-        assert.ok(/GOR1 separator/.test(sub.getAttribute('title')), 'sub-line tooltip');
+        assert.ok(tip().indexOf('GOR1 sep 9,500 · GOR2 tank 42 — ') === 0 && /GOR1 separator/.test(tip()), 'split: ' + tip());
         // [12] T-201 out, T-202 in (chain): the HUD tank cell and the Surge pressure cell follow T-202
         t.set({ rig: { surge: false, surge2: true }, routes: { surge: 'T-202' }, lp: true }); app.flush(800);
         assert.strictEqual(text(hud.querySelector('[data-h="pSuL"]')), 'T-202', 'pressure cell label');

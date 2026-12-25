@@ -95,7 +95,7 @@ function openWts(app) {
 }
 function vizState(app) {
   const v = app.document.getElementById('wts_viz');
-  const n = v && v.querySelector('.wtsl-notice');
+  const n = app.find('#wts_live .wtsl-notice');      // a line over the picture since 6.4
   return { mode: v && v.getAttribute('data-mode'), notice: n ? String(n.textContent || '') : '' };
 }
 const lost = () => Object.assign(new Error('context-lost'), { code: 'context-lost' });

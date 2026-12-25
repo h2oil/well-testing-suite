@@ -2,17 +2,19 @@
 // it can do, both handles told, every way to fail, the finger rule and the questions, today's drawing never under a new sheet.
 'use strict';
 const { stand, coded, classic3d } = require('./_simview-stand.js');
+const K = require('./_wts-frame.js');
 const WP = 'SIMVIEW', eq = (a, x, y, m) => a.strictEqual(JSON.stringify(x), JSON.stringify(y), m);
 const vis = (e) => !!e && !e.hidden && e.getAttribute('style') !== 'display:none';
 function open(app, prefs) {
   app.storage.setItem('h2viz3d_prefs', JSON.stringify(Object.assign({ mode: '2d', speed: 1, picTest: true, pic2d: 'fa', pic3d: 'ga' }, prefs || {})));
   app.click(app.find('.nav-btn[data-p="wts"]')); app.flush(500);
   const c = app.win.WTS_live._internals.ctl(); return { c, D: c._debug, viz: app.el('wts_viz'), tb: (a) => app.el('wtsl_tb').querySelector('[data-act="' + a + '"]'), S: app.win.WTS_live.getSim(),
-    menu: () => app.findAll('.wtsl-menu button').map((b) => b.querySelector('span:nth-child(2)') ? b.querySelectorAll('span')[1].textContent + (b.getAttribute('aria-checked') === 'true' ? '*' : '') : b.textContent),
-    item: (a, v) => app.findAll('.wtsl-menu [data-act="' + a + '"]').find((b) => v === undefined || b.getAttribute('data-v') === v), toast: () => { const t = app.findAll('.wtsl-toast span'); return t.length ? t[t.length - 1].textContent : ''; },
+    // the rows of View ▾: the picture's own part, up to "Readings"; a tick as *
+    menu: () => { const p = K.panel(app, 'view'), out = []; for (const e of p.children) { if (e.classList.contains('wts-h')) { if (e.textContent === 'Readings') break; continue; } out.push(e.firstChild.textContent.replace(/^✓ /, '') + (e.getAttribute('aria-checked') === 'true' ? '*' : '')); } return out; },
+    heads: () => Array.from(K.panel(app, 'view').querySelectorAll('.wts-h')).map((e) => e.textContent),
+    item: (a, v) => K.row(app, 'view', a, v), toast: () => K.refused(app) || K.said(app),
     key: (k) => app.key ? app.key(app.document, k) : app.document.dispatchEvent(new app.win.KeyboardEvent('keydown', { key: k, bubbles: true, cancelable: true })), prefs: () => JSON.parse(app.storage.getItem('h2viz3d_prefs')) };
 }
-const off = (e) => e.classList.contains('wtsl-nocap');
 module.exports = [
   {
     name: 'SVH1 nobody sees a picture that is not ready: today\'s views, no Picture rows, the same menus; its choice and switches survive reading and writing', wp: WP, opts: { fromSources: true, console: 'capture' },
@@ -20,8 +22,8 @@ module.exports = [
       const log = []; classic3d(app, log); const A = stand(app, 'fa', '2d'); stand(app, 'ga', '3d'); const L = app.win.WTS_live;
       const x = open(app, { mode: '3d', picTest: false, picOpt: { section: true, n: 2, bad: { a: 1 }, 'no-key': 1, long: 'x'.repeat(50) }, pic2d: 'fa' }); await app.flushAsync(600);
       eq(assert, [x.D.pic('3d'), x.D.pic('2d'), log, L.picture('3d'), L.picture('2d'), x.viz.getAttribute('data-pic')], ['classic3d', 'classic2d', ['classic3d'], 'classic3d', 'classic2d', 'classic3d']);
-      app.click(x.tb('viewmenu')); eq(assert, x.menu(), ['Overview', 'Wellhead & Choke', 'Separator', 'Tanks', 'Flare', 'Process', 'Auto-rotate']); app.click(x.tb('viewmenu'));
-      app.click(x.tb('mode2d')); await app.flushAsync(300); eq(assert, [x.viz.hasAttribute('data-sheet'), ['viewmenu', 'colour', 'labels', 'quality'].map((a) => off(x.tb(a))).join(), A.opts.length, x.D.handle2()], [false, 'true,true,true,true', 0, null]);
+      app.click(x.tb('viewmenu')); eq(assert, x.menu(), ['Overview', 'Wellhead & Choke', 'Separator', 'Tanks', 'Flare', 'Process', 'Auto-rotate', 'Phase*', 'Pressure', 'Temperature', 'Erosion', 'All*', 'Equipment', 'Off', 'Auto*', 'High', 'Medium', 'Low']); app.click(x.tb('viewmenu'));
+      K.pic(app, '2d'); await app.flushAsync(300); K.open(app, 'view'); eq(assert, [x.viz.hasAttribute('data-sheet'), x.menu(), x.heads(), A.opts.length, x.D.handle2()], [false, [], ['Readings', 'More'], 0, null]); app.click(x.tb('viewmenu'));
       const p = x.prefs(); eq(assert, [p.pic2d, p.pic3d, p.picTest, p.picOpt], ['fa', 'ga', false, { section: true, n: 2 }]);
       app.storage.setItem('h2viz3d_prefs', '{"pic3d":"No Good","pic2d":7,"picTest":"yes","picOpt":[1]}'); const q = L._internals.readPrefs(); eq(assert, [q.pic3d, q.pic2d, q.picTest, q.picOpt], ['cad', 'pid', false, null]);
       assert.strictEqual(app.consoleErrors().length, 0);
@@ -32,8 +34,8 @@ module.exports = [
     async run(app, assert) {
       classic3d(app); const A = stand(app, 'fa', '2d'), B = stand(app, 'ga', '3d'), x = open(app, { picOpt: { section: true } }); await app.flushAsync(400); const o = A.opts[0], W = app.win;
       eq(assert, [A.els, o.host, typeof o.onPick, typeof o.onAction, o.options, o.getState() === x.D.state(), o.units.system, x.viz.hasAttribute('data-sheet'), x.viz.getAttribute('data-pic')], [['wtsl_sheet'], 'sim', 'function', 'function', { section: true }, true, 'imperial', true, 'fa']);
-      const n = app.canvasTexts('wts_cv').length; await app.flushAsync(1500); assert.strictEqual(app.canvasTexts('wts_cv').length, n, 'nothing painted on the hidden canvas'); assert.ok(A.last().frames.length > 5 && A.frame()[0] === x.D.state() && A.frame()[2] === null); assert.ok(!app.el('wtsl_trends').classList.contains('inflow'));
-      assert.ok(/setInteraction\(obj\) setPaused\(false\)/.test(A.log())); app.click(x.tb('mode3d')); await app.flushAsync(500); assert.ok(/setPaused\(true\)/.test(A.log())); assert.strictEqual(A.last().disposed, false, 'kept'); assert.ok(B.last() && B.els[0] === 'wtsl_view3d');
+      const n = app.canvasTexts('wts_cv').length; await app.flushAsync(1500); assert.strictEqual(app.canvasTexts('wts_cv').length, n, 'nothing painted on the hidden canvas'); assert.ok(A.last().frames.length > 5 && A.frame()[0] === x.D.state() && A.frame()[2] === null); assert.ok(app.el('wtsl_trends').hidden, 'no strip under a new sheet');
+      assert.ok(/setInteraction\(obj\) setPaused\(false\)/.test(A.log())); K.pic(app, '3d'); await app.flushAsync(500); assert.ok(/setPaused\(true\)/.test(A.log())); assert.strictEqual(A.last().disposed, false, 'kept'); assert.ok(B.last() && B.els[0] === 'wtsl_view3d');
       const f = A.last().frames.length; await app.flushAsync(400); assert.strictEqual(A.last().frames.length, f, 'the hidden one gets no frames'); A.log(); B.log();
       x.D.openCard('separator'); assert.ok(/select\(separator\)/.test(A.log()) && /select\(separator\)/.test(B.log())); x.D.closeCard(); assert.ok(/select\(null\)/.test(A.log()) && /select\(null\)/.test(B.log()));
       W.WTS_units.setSystem('metric'); app.flush(50); assert.ok(/refreshUnits/.test(A.log()) && /refreshUnits/.test(B.log())); W.WTS_units.setSystem('imperial'); app.flush(50); A.log(); B.log();
@@ -45,10 +47,9 @@ module.exports = [
     name: 'SVH3 menus and keys come from the picture: views by their keys, zoom, fit, its switches, no entry for an empty list; the choice of the picture is stored and used at once', wp: WP, opts: { fromSources: true, console: 'capture' },
     async run(app, assert) {
       classic3d(app); const A = stand(app, 'fa', '2d', { label: 'Sheet A', caps: { overlays: ['phase'], quality: ['auto'] } }), x = open(app); await app.flushAsync(400); A.log(); app.click(x.tb('max')); app.flush(100); A.log();
-      eq(assert, ['viewmenu', 'colour', 'labels', 'quality'].map((a) => off(x.tb(a))), [false, true, false, true]);
-      app.click(x.tb('viewmenu')); eq(assert, x.menu().filter((t) => t !== 'P&ID'), ['Overview', 'Tank side', 'Zoom in', 'Zoom out', 'Fit the whole spread', 'Section', 'Sheet A*', 'Classic 2D']);
-      app.click(x.item('zoom', '1.25')); app.click(x.item('zoom', '1.25')); app.click(x.item('fit')); app.click(x.tb('viewmenu')); app.click(x.item('picopt', 'section')); assert.strictEqual(A.log(), 'zoomBy(1.25) zoomBy(1.25) fit() setOption(section,true)'); assert.strictEqual(x.prefs().picOpt.section, true);
-      app.click(x.tb('viewmenu')); assert.ok(x.menu().indexOf('Section*') > 0); app.click(x.tb('viewmenu')); ['3', '1', 'h', '+', '-', 'l', 'o'].forEach((k) => x.key(k)); assert.strictEqual(A.log(), 'view(tanks) view(overview) zoomBy(1.25) zoomBy(0.8) setLabels(off)', 'key 1 and O: the picture has no such view and does not turn');
+      app.click(x.tb('viewmenu')); eq(assert, x.menu().filter((t) => t !== 'P&ID'), ['Overview', 'Tank side', 'Zoom in', 'Zoom out', 'Fit the whole spread', 'Section', 'Sheet A*', 'Classic 2D', 'All*', 'Off']); eq(assert, x.heads(), ['Picture', 'Drawn as', 'Labels', 'Readings', 'More'], 'no Colour by, no Quality: one entry each');
+      app.click(x.item('zoom', '1.25')); app.click(x.item('zoom', '1.25')); app.click(x.item('fit')); if (!K.isOpen(app, 'view')) app.click(x.tb('viewmenu')); app.click(x.item('picopt', 'section')); assert.strictEqual(A.log(), 'zoomBy(1.25) zoomBy(1.25) fit() setOption(section,true)'); assert.strictEqual(x.prefs().picOpt.section, true);
+      assert.ok(x.menu().indexOf('Section*') > 0, 'stays open, ticked'); app.click(x.tb('viewmenu')); ['3', '1', 'h', '+', '-', 'l', 'o'].forEach((k) => x.key(k)); assert.strictEqual(A.log(), 'view(tanks) view(overview) zoomBy(1.25) zoomBy(0.8) setLabels(off)', 'key 1 and O: the picture has no such view and does not turn');
       app.click(x.tb('viewmenu')); app.click(x.item('picture', 'classic2d')); await app.flushAsync(300); eq(assert, [A.last().disposed, x.D.pic('2d'), x.prefs().pic2d, x.viz.hasAttribute('data-sheet'), app.canvasTexts('wts_cv').length > 0], [true, 'classic2d', 'classic2d', false, true]);
       app.click(x.tb('viewmenu')); eq(assert, x.menu().filter((t) => t !== 'P&ID'), ['Sheet A', 'Classic 2D*']); app.click(x.item('picture', 'fa')); await app.flushAsync(300); eq(assert, [A.handles.length, x.viz.getAttribute('data-pic'), app.win.WTS_live.picture('2d')], [2, 'fa', 'fa']); assert.strictEqual(app.consoleErrors().length, 0);
     }
@@ -70,7 +71,7 @@ module.exports = [
       app.hook.nav('home'); app.flush(500); how = 'build'; x = open(app); await app.flushAsync(400); eq(assert, [x.D.pic('2d'), x.D.handle2(), vis(app.el('wtsl_notice')), x.prefs().pic2d], ['classic2d', null, false, 'fa']); assert.ok(app.canvasTexts('wts_cv').length > 0);
       app.hook.nav('home'); app.flush(500); how = 'ok'; x = open(app); await app.flushAsync(400); assert.strictEqual(x.D.pic('2d'), 'fa', 'forgotten with the page'); A.opts[A.opts.length - 1].onError(coded('build'), true); app.flush(100); eq(assert, [A.last().disposed, x.D.pic('2d'), x.viz.hasAttribute('data-sheet')], [true, 'classic2d', false]);
       for (const c of ['offline', 'no-webgl']) { app.hook.nav('home'); app.flush(500); how = c; x = open(app, { mode: '3d' }); await app.flushAsync(600); eq(assert, [x.D.loop().mode, x.D.pic('2d'), !!x.D.handle2(), vis(app.el('wtsl_notice')), !!app.el('wtsl_notice').querySelector('[data-act="retry"]')], ['2d', 'fa', true, true, c === 'offline'], c); }
-      how = 'ok'; app.hook.nav('home'); app.flush(500); x = open(app, { mode: '3d' }); await app.flushAsync(600); B.opts[B.opts.length - 1].onStats({ quality: 'low' }); app.flush(6000); B.opts[B.opts.length - 1].onStats({ quality: 'low' }); assert.ok(!app.findAll('.wtsl-toast').some((t) => /running slowly/.test(t.textContent)), 'no frame rate = nothing to say');
+      how = 'ok'; app.hook.nav('home'); app.flush(500); x = open(app, { mode: '3d' }); await app.flushAsync(600); B.opts[B.opts.length - 1].onStats({ quality: 'low' }); app.flush(6000); B.opts[B.opts.length - 1].onStats({ quality: 'low' }); assert.ok(!app.findAll('.wtsl-toast,.wtsl-msg').some((t) => /running slowly/.test(t.textContent)), 'no frame rate = nothing to say');
     }
   },
   {
@@ -107,17 +108,17 @@ module.exports = [
     name: 'SVH9 2D pressed while 3D is loading: the 2D picture runs on at once and shows the ESD; the loading card stays out of its way; 3D is there when it is chosen again', wp: WP, opts: { fromSources: true, console: 'capture' },
     async run(app, assert) {
       classic3d(app); let go; const A = stand(app, 'fa', '2d'), B = stand(app, 'ga', '3d', { mount: (el, o, h) => new app.win.Promise((r) => { go = () => r(h(el)); }) }), x = open(app, { mode: '3d' }); await app.flushAsync(400); assert.strictEqual(x.D.loop().loading, true); assert.ok(vis(app.el('wtsl_loading')));
-      app.click(x.tb('mode2d')); await app.flushAsync(400); const n = A.last().frames.length; await app.flushAsync(400); eq(assert, [x.D.loop().loading, A.last().frames.length > n && n > 0, x.viz.hasAttribute('data-sheet')], [true, true, true]); x.S.tripESD('manual'); await app.flushAsync(300); assert.strictEqual(A.frame()[0].esd.tripped, true);
+      K.pic(app, '2d'); await app.flushAsync(400); const n = A.last().frames.length; await app.flushAsync(400); eq(assert, [x.D.loop().loading, A.last().frames.length > n && n > 0, x.viz.hasAttribute('data-sheet')], [true, true, true]); x.S.tripESD('manual'); await app.flushAsync(300); assert.strictEqual(A.frame()[0].esd.tripped, true);
       assert.ok(require('fs').readFileSync(require('path').join(__dirname, '..', '38-wts-live.js'), 'utf8').indexOf('.wtsl-viz[data-sheet] .wtsl-loading{display:none}') > 0);
-      go(); await app.flushAsync(400); assert.ok(/setPaused\(true\)/.test(B.log())); eq(assert, [B.last().frames.length, x.D.loop().mode], [0, '2d']); app.click(x.tb('mode3d')); await app.flushAsync(400); assert.ok(B.last().frames.length > 0 && B.opts.length === 1); assert.strictEqual(app.consoleErrors().length, 0);
+      go(); await app.flushAsync(400); assert.ok(/setPaused\(true\)/.test(B.log())); eq(assert, [B.last().frames.length, x.D.loop().mode], [0, '2d']); K.pic(app, '3d'); await app.flushAsync(400); assert.ok(B.last().frames.length > 0 && B.opts.length === 1); assert.strictEqual(app.consoleErrors().length, 0);
     }
   },
   {
-    name: 'SVH10 a card and a tank box are never open together, whichever way the card is opened; the tiles of the status line and today\'s drawing have names of their own', wp: WP, opts: { fromSources: true, console: 'capture' },
+    name: 'SVH10 a card and a tank box are never open together, whichever way the card is opened; the readings and today\'s drawing have names of their own', wp: WP, opts: { fromSources: true, console: 'capture' },
     async run(app, assert) {
       classic3d(app); const A = stand(app, 'fa', '2d'), x = open(app); await app.flushAsync(400); const act = (a) => { A.opts[0].onAction(app.toWin(a)); app.flush(30); }, both = () => [!!app.el('wtsl_vin'), !app.el('wtsl_card').hidden];
       act({ type: 'valve', eq: 'surge', idx: 0, via: 'touch' }); eq(assert, both(), [true, false]); act({ type: 'ckleg', eq: 'choke', leg: 'fixed', via: 'touch' }); eq(assert, both(), [false, true]); assert.ok(isFinite(app.el('wtsl_card').querySelector('.wtsl-cb').scrollTop)); act({ type: 'valve', eq: 'surge', idx: 0, via: 'touch' }); eq(assert, both(), [true, false]); A.opts[0].onPick('separator'); app.flush(30); eq(assert, both(), [false, true]);
-      eq(assert, app.findAll('.wtsl-tile').map((t) => t.getAttribute('aria-label')), ['Time and speed', 'Pressures', 'Rates', 'Water', 'Tanks', 'Alarms'].map((t) => t + ': details')); assert.strictEqual(app.el('wts_cv').getAttribute('aria-label'), 'Drawing of the well test spread'); assert.strictEqual(app.consoleErrors().length, 0);
+      const names = app.findAll('#wtsl_hud [data-act="tile"]').map((t) => t.getAttribute('aria-label')); assert.ok(names.length >= 5 && names.every((t) => t && t.length > 3), names.join('|')); assert.ok(app.findAll('#wts_strip .wts-now').every((t) => t.getAttribute('aria-hidden') === 'true' && t.tabIndex === -1), 'readings of the strip: View ▾ Readings and the status line are the way by key'); assert.strictEqual(app.el('wts_cv').getAttribute('aria-label'), 'Drawing of the well test spread'); assert.strictEqual(app.consoleErrors().length, 0);
     }
   }
 ];

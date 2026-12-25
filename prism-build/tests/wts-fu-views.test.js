@@ -13,6 +13,8 @@
 // from the code under test.
 'use strict';
 
+const K = require('./_wts-frame');
+
 const X = require('./_wts-fu-shapes');
 
 const WP = 'WTSFUV';
@@ -275,22 +277,21 @@ const L = [
     }
   },
   {
-    name: 'WTSFUV L Scenarios: "Cushion unload (clean-up)" after the fault entries opens a modal form (ids wtsl_cush_*, rp-skip, not autosaved or reported); Start sanitises → startCushion, warn shown; Stop; Esc closes; prefs round trip',
+    name: 'WTSFUV L Start ▾: "With a cushion…" as the last entry opens a modal form (ids wtsl_cush_*, rp-skip, not autosaved or reported); Start sanitises → startCushion, warn shown; Stop; Esc closes; prefs round trip',
     wp: WP, integration: true,
     run(app, assert) {
       openWts(app);
       const t = installStub(app, { start: { ok: true, msg: X.EVENT_CUSHION_EXAMPLE.msg, warn: 'V-101 water dump passes 800 bbl/d: reduce the unload rate or route to the line' } });
       try {
         app.flush(600);
-        app.click(app.find('[data-act="scen"]')); app.flush(50);
-        const items = app.findAll('.wtsl-menu .wtsl-mi');
+        const items = Array.from(K.open(app, 'start').querySelectorAll('.wts-row'));
         const last = items[items.length - 1];
-        assert.ok(last && last.getAttribute('data-act') === 'cush-open' && text(last) === X.LABELS.scenario, 'last Scenarios entry: ' + text(last));
-        assert.strictEqual(items.filter((b) => b.getAttribute('data-act') === 'fault').length, app.win.WTS_sim.FAULTS.length, 'every fault still listed (FAULT_IDS unchanged)');
+        assert.ok(last && last.getAttribute('data-act') === 'cush-open' && text(last.querySelector('span')) === 'With a cushion…' && last.title === X.LABELS.scenario, 'last entry of Start: ' + text(last));
+        assert.deepStrictEqual(items.map((b) => b.getAttribute('data-act') + ':' + (b.getAttribute('data-v') || '')), ['reset:steady', 'reset:empty', 'cush-open:'], 'the three ways to start');
         app.click(last); app.flush(50);
         const dlg = app.el('wtsl_cush_dlg');
         assert.ok(dlg && dlg.tagName.toLowerCase() === 'dialog' && dlg.classList.contains('rp-skip') && dlg.hasAttribute('data-rp-nosnap') && dlg.hasAttribute('data-no-persist'), 'modal dialog, rp-skip, nosnap, no-persist');
-        assert.ok(!app.find('.wtsl-menu'), 'menu closed');
+        assert.ok(!K.isOpen(app, 'start'), 'menu closed');
         const ids = Array.from(dlg.querySelectorAll('[id]')).map((e) => e.id);
         assert.ok(ids.length >= 8 && ids.every((id) => /^wtsl_cush_/.test(id)), 'ids share the prefix: ' + ids.join(','));
         ['wtsl_cush_V', 'wtsl_cush_SG', 'wtsl_cush_q', 'wtsl_cush_tbg', 'wtsl_cush_depth', 'wtsl_cush_start', 'wtsl_cush_stop'].forEach((id) => assert.ok(app.el(id), id));
@@ -353,22 +354,22 @@ const L = [
       const t = installStub(app, {});
       try {
         app.flush(600);
-        const wrap = (k) => { const e = hudOf(app, k); return e && e.closest('.wtsl-hi'); };
+        const wrap = (k) => { const e = hudOf(app, k); return e && (k === 'tCu' ? e.closest('.wtsl-sg') : e.closest('.h-line,.h-vent')); };
         assert.ok(hudOf(app, 'tCu').hidden && wrap('cL').hidden && wrap('cV').hidden, 'nothing new by default');
-        assert.ok(!app.el('wtsl_hud').classList.contains('ds4'), 'three tank lines by default');
+        assert.ok(!app.el('wtsl_hud').classList.contains('has-more'), 'three tank lines by default');
         t.set({ cushion: 'unloading' }); app.flush(600);
         const cu = hudOf(app, 'tCu');
         assert.ok(!cu.hidden && /^Cushion: unloading · recovered 15\.0 \/ 50\.0 bbl · 1,?500 (bbl\/d|BPD)$/.test(text(cu)), 'cushion line: ' + text(cu));
-        assert.ok(app.el('wtsl_hud').classList.contains('ds4'), 'four lines → compact');
+        assert.ok(app.el('wtsl_hud').classList.contains('has-more'), 'marked');
         t.set({ cushion: 'stalled' }); app.flush(600);
         assert.ok(/^Cushion: STALLED \(no lift\) · recovered 5\.0 \/ 50\.0 bbl · 0 /.test(text(cu)), 'stalled: ' + text(cu));
         t.set({ cushion: 'done' }); app.flush(600);
         assert.ok(/^Cushion: recovered · recovered 50\.0 \/ 50\.0 bbl/.test(text(cu)), 'done: ' + text(cu));
         t.set({ cushion: false, sepOut: true, dest: 'line', P: 300 }); app.flush(600);
         assert.ok(cu.hidden && !wrap('cL').hidden && wrap('cV').hidden, 'to production line only');
-        assert.strictEqual(text(wrap('cL').querySelector('[data-h="cLL"]')), X.LABELS.hudToLine, 'label');
+        assert.ok(/^to line /.test(text(wrap('cL'))) && wrap('cL').title.indexOf(X.LABELS.hudToLine) === 0, 'label: ' + wrap('cL').title);
         t.set({ flareOut: true }); app.flush(600);
-        assert.ok(!wrap('cL').hidden && !wrap('cV').hidden && text(wrap('cV').querySelector('[data-h="cVL"]')) === X.LABELS.hudToVent, 'to vent');
+        assert.ok(!wrap('cL').hidden && !wrap('cV').hidden && /^to vent /.test(text(wrap('cV'))), 'to vent');
         t.set({ dest: 'flare', flareOut: false }); app.flush(600);
         assert.ok(wrap('cL').hidden && wrap('cV').hidden, 'burner line: no line / vent totals');
         assert.ok(!/NaN|undefined|Infinity/.test(app.el('wtsl_hud').textContent), 'no bad tokens');
@@ -455,7 +456,7 @@ const L = [
     }
   },
   {
-    name: 'WTSFUV L review fixes: focus returns to Scenarios after the form closes; field-units note in Metric only; CK-102 Note row hidden while bypassed; Flare card hides Header P / Line vel with a production line',
+    name: 'WTSFUV L review fixes: focus returns to Start after the form closes; field-units note in Metric only; CK-102 Note row hidden while bypassed; Flare card hides Header P / Line vel with a production line',
     wp: WP, integration: true,
     run(app, assert) {
       openWts(app);
@@ -465,19 +466,18 @@ const L = [
       t.stub.getState = function () { const s = g.call(t.stub); if (noteOn && s && s.nodes && s.nodes.heaterChoke) s.nodes.heaterChoke.note = 'Gas only through CK-102'; return s; };
       try {
         app.flush(600);
-        // focus back to the toolbar Scenarios button (the menu item is removed with the menu)
-        const scen = app.find('[data-act="scen"]');
+        // focus back to the Start button (the menu item is removed with the menu)
+        const scen = K.btn(app, 'start');
         let focused = 0; scen.focus = function () { focused++; };
         app.click(scen); app.flush(50);
-        const items = app.findAll('.wtsl-menu .wtsl-mi');
-        app.click(items[items.length - 1]); app.flush(50);
+        app.click(K.row(app, 'start', 'cush-open')); app.flush(50);
         assert.ok(app.el('wtsl_cush_dlg'), 'form open');
         assert.ok(app.el('wtsl_cush_units') && app.el('wtsl_cush_units').hidden, 'no units note in field units');
         app.key('wtsl_cush_V', 'Escape'); app.flush(50);
-        assert.ok(!app.el('wtsl_cush_dlg') && focused === 1, 'Esc: focus back on Scenarios (' + focused + ')');
+        assert.ok(!app.el('wtsl_cush_dlg') && focused >= 1, 'Esc: focus back on Start (' + focused + ')'); focused = 0;
         ctlOf(app)._debug.openCushion(null); app.flush(50);
         app.click('wtsl_cush_x'); app.flush(50);
-        assert.strictEqual(focused, 2, '× with no opener: falls back to the Scenarios button');
+        assert.strictEqual(focused, 1, '× with no opener: falls back to the Start button');
         // Metric: the inputs stay in field units and say so
         app.win.WTS_units.setSystem('metric'); app.flush(50);
         ctlOf(app)._debug.openCushion(null); app.flush(600);

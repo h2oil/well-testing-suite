@@ -2402,7 +2402,7 @@ function createController(vizEl, mopts) {
     function size2d() {
         var cv = E.cv, L = G.WTS_DIAG_LAYOUT;
         // the report asks for the drawing also while another tab is open, where nobody draws it: a fresh one when it is asked for
-        if (cv && !cv.__h2oilSnapshot) cv.__h2oilSnapshot = function () { try { size2d(); if (_sim && L) draw2dLive(state(), 0); else drawStatic2d(); return cv.toDataURL('image/png'); } catch (e) { return null; } };
+        if (cv && !cv.__h2oilSnapshot) cv.__h2oilSnapshot = function () { if (!flat2()) return null; try { size2d(); if (_sim && L) draw2dLive(state(), 0); else drawStatic2d(); return cv.toDataURL('image/png'); } catch (e) { return null; } };
         if (!cv || !L) return;                     // unpatched host: keep the fixed 1200×340 store
         var cssW = cv.clientWidth;
         if (cssW < 2) return;
@@ -4394,8 +4394,8 @@ function createController(vizEl, mopts) {
         if (!ov) return false;
         if (E.cushModal && ov.open && typeof ov.close === 'function') { try { ov.close(); } catch (e) {} }
         if (ov.parentNode) ov.parentNode.removeChild(ov);
-        // focus goes back to the opener (the Scenarios button or the overflow anchor); if it is gone, to the toolbar Scenarios button
-        if (!op || op.isConnected === false) op = q('[data-act="scen"]', vizEl);
+        // focus goes back to the opener ; if it is gone, to Start ▾ in the bar
+        if (!op || op.isConnected === false) op = q('[data-act="resetmenu"]', E.tb);
         if (op && op.isConnected !== false && typeof op.focus === 'function') { try { op.focus(); } catch (e) {} }
         return true;
     }
@@ -5071,7 +5071,7 @@ function createController(vizEl, mopts) {
         unitsOpt();
         both(function (h) { h.refreshUnits(); });
         if (E.alarm) E.alarm.__sig = '';
-        renderDrawer(state(), true); renderDvl(state());
+        renderDrawer(state(), true); renderDvl(state()); renderRig(state(), true);
         if (E.legend) E.legend.__sig = '';
         drawerSig = '';
         if (cardId) openCard(cardId);
