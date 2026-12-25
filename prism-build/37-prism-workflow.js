@@ -1198,6 +1198,7 @@
         syncUndoExtras();
         var ext = curModeExt();
         if (ext && typeof ext.rail === 'function') {
+            ensureStyle();
             try { ext.rail(railEl); }
             catch (e) { railEl.innerHTML = '<div class="prism-rail-body"><div class="prism-rail-warn prism-rail-warn--bad"><span>Results unavailable: ' + esc(e && e.message) + '</span></div></div>'; }
             return null;
@@ -1314,7 +1315,7 @@
     // =========================================================================
     // A second view of the C1 store: it reads PRiSM_getWell() and writes PRiSM_setWell(…, {source: 'user'}), as the card Well & test does. The
     // period is a list. Rate data has its own cells; a workspace mode brings its cells as ext.strip = [{key, short, label, entry, unit, inc, get(),
-    // set(v)}]; without them it has no strip. entry = 'category|unit|word of the page' (22-units.js): any unit can be typed.
+    // set(v), ro (worked out from the data, not typed), note() (words in the empty field), title(), mark() (a word behind the name)}]; without them it has no strip. entry = 'category|unit|word of the page' (22-units.js): any unit can be typed.
     var LIQ = 'liquidRate|BPD|STB/d', GASQ = 'gasRateSmall|MSCFD|Mscf/d';
     var CELLS = [
         { key: 'pi', short: 'pᵢ', label: 'Initial reservoir pressure p_i (psia)', entry: 'pressureA|psia', inc: 5 },
@@ -1366,12 +1367,12 @@
             el.style.display = cells.length ? '' : 'none';
             if (!cells.length) return null;
             el.innerHTML = '<div class="card-title wts-vh">Well and test</div>' + cells.map(function (c) {
-                var id = 'prism_strip_' + c.key, u = cellUnit(c, gas), en = cellEntry(c, gas), many = en && G.WTS_units && G.WTS_units.entryUnits && (G.WTS_units.entryUnits(en.split('|')[0]) || []).length > 1;
+                var id = 'prism_strip_' + c.key, u = cellUnit(c, gas), en = cellEntry(c, gas), many = en && !c.ro && G.WTS_units && G.WTS_units.entryUnits && (G.WTS_units.entryUnits(en.split('|')[0]) || []).length > 1;
                 if (c.key === 'period') return '<div class="fg-item"><label for="' + id + '" data-short="Period">Flow period</label><select id="' + id + '"></select></div>';
                 if (c.list) return '<div class="fg-item"><label for="' + id + '" data-short="' + esc(c.short) + '">' + esc(c.label) + '</label><select id="' + id + '">' + c.list.map(function (x) { return '<option value="' + esc(x[0]) + '">' + esc(x[1]) + '</option>'; }).join('') + '</select></div>';
                 var sh = /^(.+)_(.+)$/.exec(c.short === 'pᵢ' ? 'p_i' : c.short);       // a real subscript in place of the short name of the kit
                 return '<div class="fg-item"><label for="' + id + '" data-short="' + esc(c.short) + '"' + (sh ? ' class="prism-sh"' : '') + '>' + (sh ? '<span aria-hidden="true" data-a="' + esc(sh[1]) + '" data-b="' + esc(sh[2]) + '"></span>' : '') + esc(c.label) + '</label>' +
-                    '<input type="number" inputmode="decimal" step="any" id="' + id + '"' + (en ? ' data-wts-entry="' + en + '"' : '') + ' data-inc="' + (c.inc || 1) + '">' +
+                    '<input type="number" inputmode="decimal" step="any" id="' + id + '"' + (en ? ' data-wts-entry="' + en + '"' : '') + ' data-inc="' + (c.inc || 1) + '"' + (c.ro ? ' readonly' : '') + '>' +
                     (many ? '<button type="button" class="wts-u" tabindex="-1" aria-label="Unit ' + esc(u) + ', press to type another unit" data-rp-nosnap>' + esc(u) + '</button>' : u ? '<span class="wts-u0">' + esc(u) + '</span>' : '') +
                     (c.key === 'q' ? '<button type="button" class="prism-qback" id="prism_strip_qback" style="display:none" title="Take the rate of the file again" data-rp-nosnap>↺ data</button>' : '') + '</div>';
             }).join('');
@@ -1453,7 +1454,13 @@
             text = v == null || v === '' ? '' : isNum(v) ? (v !== 0 && Math.abs(v) < 1e-3 ? (+v.toPrecision(4)).toExponential() : String(+v.toPrecision(6))) : String(v);      // c_t reads 1.4e-5: short enough for every width
             // the cell being worked in stays as typed, an entry that waits too
             if (all || !(D.activeElement === t && ((t.value !== '' && t.__prismShown === t.value && +t.value === +text) || G.WTS_ui.committed(t)))) { if (t.value !== text) { if (c.list) t.value = text; else if (G.WTS_units && G.WTS_units.typeInto) G.WTS_units.typeInto(t, text); else t.value = text; } t.__prismShown = text; }
-            if (c.get) return;
+            if (c.get) {
+                if (c.note) t.placeholder = c.note() || '';
+                if (c.title) f.title = c.title() || '';
+                if (c.mark) { var w = c.mark() || ''; if (f.getAttribute('data-mark') !== w) { cooked = true; if (w) f.setAttribute('data-mark', w); else f.removeAttribute('data-mark'); } }
+                f.classList.toggle('is-calc', !!c.ro);
+                return;
+            }
             var typ = typicalKey(well, c.key) && text !== '', dat = c.key === 'q' && pv.q === 'dataset', tab = c.key === 'q' && typedRates(), pvt = typ && pv[c.key] !== 'default' ? well.typicalPvt[c.key] : null;
             var back = c.key === 'q' && !dat && G.PRiSM_pvt && G.PRiSM_pvt.qFromData === false && isNum(well.qData);
             if (f.classList.contains('is-typical') !== typ || f.classList.contains('is-data') !== dat || f.classList.contains('has-back') !== back || f.classList.contains('is-table') !== (dat && tab)) cooked = true;
@@ -1654,11 +1661,11 @@
         var i = PROGRESS_STEPS.map(function (x) { return x[0]; }).indexOf(key), b = $('prism_status');
         if (b) { b.className = 'is-soft'; b.textContent = b.title = i < 0 ? '' : PROGRESS_STEPS[i][1] + ', ' + (i + 1) + ' of ' + PROGRESS_STEPS.length; }
     }
-    function setAnalyseBusy(busy) {
+    function setAnalyseBusy(busy, keep) {      // keep: the mode wrote its own last words
         var b = $('prism_analyse_btn');
         if (!b) return;
         if (G.WTS_ui && G.WTS_ui.text) G.WTS_ui.text(b, busy ? 'Cancel' : '▶ Analyse');
-        if (busy) { b.setAttribute('aria-busy', 'true'); b.classList.remove('wts-b--main'); } else { b.removeAttribute('aria-busy'); analyseText(''); }
+        if (busy) { b.setAttribute('aria-busy', 'true'); b.classList.remove('wts-b--main'); } else { b.removeAttribute('aria-busy'); if (!keep) analyseText(''); }
     }
     // Another well, project or file came in while a run goes on: what it works out belongs to the record of before and is not stored.
     function dropAnalyse(why) {
@@ -1666,7 +1673,8 @@
         _analyseGone = why; _analyseCancel = true;
     }
     function cancelAnalyse() {
-        if (!_analyseRun) return false;
+        var ext = curModeExt();
+        if (!_analyseRun) return !!(ext && typeof ext.cancel === 'function' && ext.cancel());
         _analyseCancel = true;
         var c = $('prism_analyse_cancel'); if (c) { c.disabled = true; c.textContent = 'Cancelling…'; }
         return true;
@@ -1911,9 +1919,11 @@
         var pend = typeof G.PRiSM_importPending === 'function' ? G.PRiSM_importPending() : '';
         var ext = curModeExt();
         if (!pend && ext && typeof ext.analyse === 'function') {
-            var r;
-            try { r = ext.analyse(opts || {}); } catch (e) { return Promise.reject(e); }
-            return (r && typeof r.then === 'function') ? r : Promise.resolve(r);
+            var r, free = function () { setAnalyseBusy(false, true); };
+            setAnalyseBusy(true);
+            try { r = ext.analyse(opts || {}); } catch (e) { free(); return Promise.reject(e); }
+            if (!r || typeof r.then !== 'function') { free(); return Promise.resolve(r); }
+            return r.then(function (v) { free(); return v; }, function (e) { free(); throw e; });
         }
         if (_analyseRun) return _analyseRun;
         opts = opts || {};

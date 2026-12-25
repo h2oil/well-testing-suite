@@ -319,7 +319,9 @@ function PRiSM_fitPlots() {
     [['prism_plot_canvas', 2], ['prism_params_canvas', 4], ['prism_match_canvas', 5]].forEach(function (x) {
         var c = _el(x[0]), box = _el('prism_tab_' + x[1]); if (!open(c) || !box) return;
         var foot = x[1] === 2 ? document.querySelector('[data-panel-id=prism_gauge_resolution]:not(.wts-pane-off)') : null;      // its closed line stands under the plot
-        set(c, U.room(c, { min: 260, max: 900, below: _under(c, box) + sheet + (foot && foot.closest('#prism_main[data-view=plot]') ? 42 : 0) }));
+        var low = 0, pn = x[1] === 2 ? document.querySelector('#prism_main.is-under>#prism_tab_2_panels') : null;      // a view whose panels stand under the plot: their height goes off the plot
+        if (pn && !M_S()) low = pn.offsetHeight;
+        set(c, U.room(c, { min: low ? 180 : 260, max: 900, below: _under(c, box) + sheet + low + (foot && foot.closest('#prism_main[data-view=plot]') ? 42 : 0) }));
         if (x[1] === 2) { var m = _el('prism_main'); if (m) m.style.setProperty('--prism-body-h', (box.offsetHeight - 8) + 'px'); }
     });
     if (open(_el('prism_regress_plot')) && _fitHeights()) _drawRegressPlots();
@@ -1887,9 +1889,10 @@ function _plotTools(host, o) {
     box.style.display = had && slot ? had.style.display : 'contents';
     var tg = function (id, text, on, title, more) { return '<button type="button" class="wts-b" id="' + id + '" aria-pressed="' + (on ? 'true' : 'false') + '" title="' + title + '"' + (more ? ' data-more' : '') + ' data-rp-nosnap>' + text + '</button>'; };
     box.innerHTML = '<span id="prism_plot_group" style="display:contents"></span>' +
-        '<span class="prism-vt-l" title="Bourdet derivative smoothing window, in natural-log cycles"><label for="prism_plot_L">L</label>' +
+        (o.noL ? '' : '<span class="prism-vt-l" title="Bourdet derivative smoothing window, in natural-log cycles"><label for="prism_plot_L">L</label>' +
           '<input type="number" id="prism_plot_L" aria-label="Derivative smoothing L" min="0" max="0.5" step="0.01" value="' + _esc(String(st.bourdetL)) + '" data-no-persist></span>' +
-        '<button type="button" class="wts-b" id="prism_plot_autoL" title="Smoothing L chosen from the noise of the data" aria-label="Auto L" data-more>Auto</button>' +
+        '<button type="button" class="wts-b" id="prism_plot_autoL" title="Smoothing L chosen from the noise of the data" aria-label="Auto L" data-more>Auto</button>') +
+        (o.ticks || []).map(function (x) { return tg(x.id, x.label, x.get(), x.title || ''); }).join('') +
         (o.overlay ? tg('prism_plot_model', 'Model', st.showOverlay !== false, 'Show the model curve on the plot') : '') +
         (o.regimes ? tg('prism_plot_regimes', 'Regimes', G.PRiSM_annotationsEnabled !== false, 'Show the flow regimes found on the derivative', true) : '') +
         '<button type="button" class="wts-b" id="prism_plot_reset" disabled title="' + RESET_VIEW_IDLE + '" data-more data-rp-nosnap>Reset view</button>' +
@@ -1898,11 +1901,13 @@ function _plotTools(host, o) {
     else { var r = document.createElement('div'); r.className = 'wts-row2'; r.appendChild(box); host.insertBefore(r, host.firstChild); }
     _seg = null;
     _syncPlotGroup();
+    (o.ticks || []).forEach(function (x) { var b = _el(x.id); if (b) b.onclick = function () { x.set(!x.get()); b.setAttribute('aria-pressed', x.get() ? 'true' : 'false'); _redraw(); }; });
     var ob = _el('prism_plot_options'), press = function (id) { var b = _el(id); if (b) b.click(); };
     if (ob && U && U.menu) U.menu(ob, ob.nextElementSibling, { rows: function () {
         var group = _plotGroup(_mode()).map(function (x) { return x[0]; }), rest = _plotKeys(_mode()).filter(function (k) { return group.indexOf(k) === -1; }), R = [], tf = _el('prism_plot_timefn');
         if (rest.length) { R.push({ head: 'Other plots' }); rest.forEach(function (k) { R.push({ label: _plotName(k), title: REG[k].label, view: true, run: function () { _pickPlot(k); } }); }); }
         if (tf) { R.push({ head: 'Time function' }); _forEach(tf.options, function (x) { R.push({ label: x.text, checked: x.value === st.timeFn || (x.value === 'auto' && !st.timeFn), run: function () { tf.value = x.value; tf.onchange(); } }); }); }
+        if (typeof o.rows === 'function') R = R.concat(o.rows());
         if (_el('prism_plot_autofit')) R.push({ sep: true }, { label: 'Align the model with the data', hint: 'least squares', run: function () { press('prism_plot_autofit'); } });
         return R;
     } });
@@ -1932,7 +1937,8 @@ function PRiSM_renderPlotsTab(hostEl, ropts) {
     if (st.activePeriod != null && !(st.activePeriod >= 0 && st.activePeriod < periods.length && showPeriods)) st.activePeriod = null;
     var tt = ad ? String(ad.testType || '') : '';
     var showTimeFn = !!ad && (/buildup|falloff/.test(tt) || periods.length > 1 || (ad.periods && ad.periods.length > 1));
-    // ext.plotsTab.hide: ['period', 'timeFn', 'overlay'] hides those controls
+    // ext.plotsTab.hide: ['period', 'timeFn', 'overlay', 'L'] hides those controls; .ticks = [{id, label, title, get(), set(on)}] switches beside the
+    // group of plots; .rows() = more rows of Options ▾
     var tabExt = _modeExt(mode);
     var hideList = (tabExt && tabExt.plotsTab && Array.isArray(tabExt.plotsTab.hide)) ? tabExt.plotsTab.hide : [];
     var hideOverlay = hideList.indexOf('overlay') !== -1;
@@ -1978,7 +1984,8 @@ function PRiSM_renderPlotsTab(hostEl, ropts) {
         '</div>';
     _mount(host, html, ropts);
     _wireGotoData(host);
-    _plotTools(host, { overlay: !hideOverlay, regimes: typeof G.PRiSM_enableAutoAnnotations === 'function' && !tabExt && mode !== 'decline' });
+    _plotTools(host, { overlay: !hideOverlay, regimes: typeof G.PRiSM_enableAutoAnnotations === 'function' && !tabExt && mode !== 'decline',
+        noL: hideList.indexOf('L') !== -1, ticks: tabExt && tabExt.plotsTab && tabExt.plotsTab.ticks, rows: tabExt && tabExt.plotsTab && tabExt.plotsTab.rows });
     _plotNotes();
 
     var msg = function (h) { var m = _el('prism_plot_msg'); if (m) m.innerHTML = h; };

@@ -576,7 +576,8 @@ function PRiSM_panelModeAllows(n, spec) {
 // view of its tab · side: panels beside the body, 'right' 300 px, 'left' 200 px, 'half' (under it when the work area is narrow) · modes:
 // kinds of data in which the view always stands in the list (missing = all); in another kind it comes in as soon as one of its panels
 // applies (its own when()) · needs: the view is greyed with the reason `why` unless this panel applies · tools: entries of the drawer that
-// open this view. A closed view stays in the page with height 0 (kit rule), so a panel is drawn when it was drawn before 6.4.
+// open this view · look: the arrangement of another view it uses (its CSS) · under:true: its panels stand under the plot, which gives them the
+// height · when(): of a workspace mode, false = the view is greyed with the reason `why`. A closed view stays in the page with height 0 (kit rule), so a panel is drawn when it was drawn before 6.4.
 const PRiSM_VIEWS = [
     { step: 1, id: 'load', label: 'Load & check', tab: 1, panels: ['prism_ds_notrestored'],
       parts: ['prism_load_card', 'prism_sheet_card', 'prism_map_card', 'prism_units_card', 'prism_stats_card', 'prism_preview_card'] },
@@ -625,6 +626,7 @@ function PRiSM_viewRows(step) {
     return o ? L.sort((a, b) => o.indexOf(a.id) - o.indexOf(b.id)) : L;
 }
 function PRiSM_viewUsable(v) {
+    if (typeof v.when === 'function') { try { return !!v.when(); } catch (e) { return false; } }
     if (v.needs) return PRiSM_panelApplies(v.tab, v.needs);
     return !!(v.body || (v.parts && v.parts.length)) || !(v.panels || []).length || v.panels.some(id => PRiSM_panelApplies(v.tab, id));
 }
@@ -947,7 +949,8 @@ const PRiSM_SHELL = (function () {
         const main = byId('prism_main'), row = byId('prism_row2'), U = kit(), P = state();
         if (!main || !U) return;
         if (typeof window.PRiSM_lineView === 'function') { try { window.PRiSM_lineView(!!v && v.id === 'line'); } catch (e) { /* the plot stays */ } }
-        if (v) main.setAttribute('data-view', v.id); else main.removeAttribute('data-view');
+        if (v) main.setAttribute('data-view', v.look || v.id); else main.removeAttribute('data-view');
+        main.classList.toggle('is-under', !!(v && v.under));
         main.setAttribute('data-help', v ? v.help || v.id : stepHelp(P.step));
         if (v) (v.panels || []).forEach(id => { const L = v.panels.filter(x => panelCard(v.tab, x)), c = panelCard(v.tab, id); if (c) { const solo = L.length === 1 && !v.parts && !(v.body && !v.side); c.classList.toggle('is-solo', solo); if (solo && c.__prismOpen) c.__prismOpen(); } });
         oneOpen(v && v.tab, null, v);
@@ -1083,6 +1086,7 @@ const PRiSM_SHELL = (function () {
         // the strip: marks at the name of a cell
         '.wts-strip .is-typical>label::after{content:"⚠ typical";font-size:11px;line-height:14px;color:var(--yellow)}.wts-strip.is-tight .is-typical>label::after{content:"⚠"}',
         '.wts-strip .fg-item>label.prism-sh::before{content:none}.prism-sh>span{font-size:11px;line-height:14px;color:var(--text2);font-weight:600;margin-right:3px}.prism-sh>span::before{content:attr(data-a)}.prism-sh>span::after{content:attr(data-b);font-size:.78em;line-height:0;vertical-align:-.25em}#prism_rail sub{font-size:.78em;line-height:0;vertical-align:-.25em}',
+        '.wts-strip .fg-item[data-mark]>label::after{content:attr(data-mark);font-size:11px;line-height:14px;color:var(--blue)}',
         '.wts-strip .is-data>label::after{content:"data";font-size:11px;line-height:14px;color:var(--blue)}.wts-strip .is-table>label::after{content:"table"}',
         '.wts-strip .fg-item.has-back{position:relative}.prism-qback{position:absolute;left:22px;top:2px;height:18px;min-height:0;padding:0 5px;border:1px solid var(--border);border-radius:4px;background:var(--bg3);color:var(--blue);font:inherit;font-size:11px;line-height:1;cursor:pointer}',
         '.wts-strip .fg-item.has-back.is-set>label::after,.wts-strip .fg-item.has-back[data-say]>.prism-qback{content:none;display:none}',
@@ -1199,6 +1203,7 @@ const PRiSM_SHELL = (function () {
               '<button type="button" class="wts-b wts-b--ic" id="prism_redo" title="Redo" aria-label="Redo" data-more>↷</button>' +
               '<span class="wts-sp"></span>' +
               '<span class="is-soft" id="prism_status"></span>' +
+              (curExt() && typeof curExt().sendTo === 'function' ? '<span class="wts-m" id="prism_sendto_m" data-more="rare"><button type="button" class="wts-b" id="prism_sendto" data-rp-nosnap>Send to ▾</button><div class="wts-p"></div></span>' : '') +
               '<button type="button" class="wts-b wts-more" id="prism_tools_btn" aria-haspopup="dialog" aria-expanded="false" title="More tools, and a search over all of them" data-rp-nosnap>More ▾</button>' +
               '<button type="button" class="wts-b" id="prism_analyse_btn" data-end title="Run the automatic analysis on the current data">▶ Analyse</button>' +
             '</div>' +
@@ -1238,6 +1243,8 @@ const PRiSM_SHELL = (function () {
         if (un) un.onclick = () => callHistory('PRiSM_undo');
         const re = q('#prism_redo');
         if (re) re.onclick = () => callHistory('PRiSM_redo');
+        const to = q('#prism_sendto');
+        if (to && window.WTS_ui && window.WTS_ui.menu) window.WTS_ui.menu(to, to.nextElementSibling, { rows: () => { const x = curExt(); return x && typeof x.sendTo === 'function' ? x.sendTo() : []; } });
         const tb = q('#prism_tools_btn');
         if (tb) tb.onclick = openTools;
     }
@@ -1478,9 +1485,14 @@ const PRiSM_SHELL = (function () {
         if (!U || !run) return;
         let why = f && f.stale ? f.staleVals || f.staleText || 'The data or the model changed after the fit' : '';
         if (!why && f && typeof window.PRiSM_fitPeriodNote === 'function') { try { why = window.PRiSM_fitPeriodNote(f, snap.adata) || ''; } catch (e) { why = ''; } }
-        if (curExt()) why = '';
+        // a workspace mode answers for itself: ext.runState() = {done, why}
+        const ext = curExt();
+        let xs = null;
+        if (ext) { try { xs = typeof ext.runState === 'function' ? ext.runState() : null; } catch (e) { xs = null; } why = (xs && xs.why) || ''; }
         if ((U.staleWhy() || '') !== why) U.stale(!!why, { why: why, run: run });
-        run.classList.toggle('wts-b--main', snap.has && (!f || !!why) && !curExt());
+        run.classList.toggle('wts-b--main', snap.has && run.getAttribute('aria-busy') !== 'true' && (ext ? !!xs && (!xs.done || !!why) : !f || !!why));
+        const to = byId('prism_sendto');
+        if (to) to.disabled = !snap.has;
     }
 
     function refreshSteps(snap) {
