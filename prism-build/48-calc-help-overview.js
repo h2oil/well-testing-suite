@@ -42,7 +42,7 @@ tips: ['Select a screenshot to enlarge it.', 'Each guide ends with the version i
 noRefs: 'Help pages only.', related: ['home'],
 shots: v('Help page with the search box, the contents list and the landing view', 'Help as it opens',
 [{ sel: '#help_q', n: 1 }, { sel: '#help_toc', n: 2 }, { sel: '#help_root .help-links [data-help-go="start"]', n: 3 }]) },
-clientinfo: { route: 'clientinfo', reviewed: R, reviewedSrc: 'c6d99fd1', units: N, keywords: ['client', 'well name', 'report header', 'cover page', 'logo', 'engineer'],
+clientinfo: { route: 'clientinfo', reviewed: R, reviewedSrc: 'dace9a7a', units: N, keywords: ['client', 'well name', 'report header', 'cover page', 'logo', 'engineer'],
 notDocumented: [{ pattern: '^ci_(contact|email|ref|country|rig|position|company|eng_email)$', why: 'printed in the header as typed' }, { id: 'ci_notes', why: 'free notes (Notes card)' }],
 purpose: 'Client, well and engineer details for the cover and header of every PDF, PNG and Quick Report.',
 what: ['Each well keeps its own details, and they travel in project files. The optional client logo goes on the report cover.'],
