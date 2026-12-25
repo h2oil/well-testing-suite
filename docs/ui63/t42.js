@@ -1,0 +1,7 @@
+// print to PDF: the text holds the title and every value of the strip. node t42.js
+const L = require('./lib.js'), cp = require('child_process'); const F = L.fs.readFileSync(__dirname + '/frame-flow.js', 'utf8'), W = L.fs.readFileSync(__dirname + '/frame-wts.js', 'utf8');
+L.run(async (b, base) => {
+  for (const [r, f] of [['flowline', F], ['wts', W]]) for (const z of ['d', 'p']) { const s = await L.session(b, base, z, { seed: { h2viz3d_prefs: { mode: '2d', speed: 10, labels: 'equip' } } }), p = s.page; await L.P.navTo(s, r); await p.waitForTimeout(700); await L.apply(p); await p.evaluate(src => (0, eval)(src), f); await p.waitForTimeout(600);
+    const want = await p.evaluate(() => [...document.querySelectorAll('.wts-strip .fg-item')].map(c => { const i = c.querySelector('input,select'); return i.tagName === 'SELECT' ? i.options[i.selectedIndex].text : i.value; })), file = L.OUT + 'proto/print-' + r + '-' + z + '.pdf'; await p.pdf({ path: file, format: 'A4' }); const t = cp.execFileSync('pdftotext', ['-layout', file, '-']).toString(), pages = t.split('\f').length - 1, title = await p.evaluate(() => document.getElementById('pgTitle').textContent);
+    console.log(r, z, 'pages', pages, 'title', t.includes(title), 'values', want.length, 'missing', want.filter(v => v && !t.replace(/,/g, '').includes(v)).join(' ')); if (z === 'd') cp.execFileSync('pdftoppm', ['-r', '60', '-png', '-f', '1', '-l', '1', file, L.OUT + 'proto/print-' + r]); await s.close(); }
+}, 150000);

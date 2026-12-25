@@ -1,0 +1,12 @@
+// AGA-3 with the final kit: node t41.js sizes [metric]
+const L = require('./lib.js'); const F = L.fs.readFileSync(__dirname + '/frame-aga3.js', 'utf8'), MET = process.argv[3] === 'metric';
+const rowsOf = `(m => { const o = []; ['inputs','results'].forEach(k => m[k].forEach(s => s.items.forEach(i => { if (i.type === 'chart') o.push(k + '|' + s.title + '|chart'); else o.push(k + '|' + (k === 'results' ? s.title : '') + '|' + JSON.stringify(i)); }))); return o; })`;
+L.run(async (b, base) => {
+  for (const z of (process.argv[2] || 'd,l,a,t,T,p,s,n').split(',')) {
+    const q = L.SIZES[z], N = q.width + 'x' + q.height + (MET ? '-metric' : ''), s = await L.session(b, base, z), p = s.page; await L.P.navTo(s, 'aga3'); if (MET) await p.evaluate(() => WTS_units.setSystem('metric')); await p.evaluate(() => calcAGA3()); await p.waitForTimeout(300);
+    const model = () => p.evaluate(f => (0, eval)(f)(collectPageReport(document.getElementById('pgBody'))), rowsOf); const M0 = await model(); await L.apply(p); await p.evaluate(src => (0, eval)(src), F); await p.waitForTimeout(400); const M = await model(), a = new Set(M0), a2 = new Set(M);
+    console.log(N, JSON.stringify(await p.evaluate(() => { const g = document.getElementById('pgBody'), io = document.querySelector('.wts-io'); return { screens: +(g.scrollHeight / g.clientHeight).toFixed(2), content: io.offsetHeight, room: g.style.getPropertyValue('--wts-room'), x: g.scrollWidth - g.clientWidth, left: document.querySelector('.wts-in').offsetWidth, right: document.querySelector('.wts-out').offsetWidth, threeLines: [...document.querySelectorAll('.wts-line label')].filter(l => l.scrollHeight > l.clientHeight + 2).map(l => l.textContent), cutUnits: [...document.querySelectorAll('.wts-line .wts-u')].filter(l => l.scrollWidth > l.clientWidth + 1).map(l => l.textContent) }; })), 'report', M0.length, M.length, 'missing', M0.filter(x => !a2.has(x)).length, 'new', M.filter(x => !a.has(x)).length);
+    await p.screenshot({ path: L.OUT + 'kit-aga3-' + N + '.png' }); if (z === 'd') { await p.emulateMedia({ media: 'print' }); await p.waitForTimeout(200); await p.screenshot({ path: L.OUT + 'proto/print-aga3.png', fullPage: true }); const pdf = await p.pdf({ format: 'A4' }); console.log('   print pages', (pdf.toString('latin1').match(/\/Type\s*\/Page\b/g) || []).length); await p.emulateMedia({ media: 'screen' }); }
+    console.log('   errors', JSON.stringify(s.errors.slice(0, 3))); await s.close();
+  }
+}, 280000);

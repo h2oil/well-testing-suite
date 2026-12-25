@@ -1,0 +1,10 @@
+// free height of a tab for every form of the top, hub page or not. node t37.js
+const L = require('./lib.js');
+L.run(async (b, base) => {
+  const F = { nothing: '', bar: 'b', 'bar, answers': 'ba', 'bar, strip': 'bs', 'bar, strip, answers': 'bsa', 'bar, live strip': 'bl' };
+  for (const z of ['d', 'b', 'a', 'l', 'w', 'T', 't', 'n', 'p', 's']) for (const r of ['prism', 'wellperf']) {
+    const s = await L.session(b, base, z, {}), p = s.page; await L.P.navTo(s, r); await p.waitForTimeout(300); await L.apply(p); await p.waitForTimeout(150);
+    console.log(L.SIZES[z].width + 'x' + L.SIZES[z].height, r === 'prism' ? 'page' : 'hub ', JSON.stringify(await p.evaluate(F => { const B = document.getElementById('pgBody'), mk = (t, c, h) => { const e = document.createElement(t); if (c) e.className = c; if (h != null) e.innerHTML = h; return e; }, out = {}; const wrap = B; 
+      Object.keys(F).forEach(k => { const f = F[k]; [...B.children].forEach(e => e.remove()); const root = mk('div'), body = mk('div', 'wts-body'); if (f) { const top = mk('div', 'wts-top'), bar = mk('div', 'wts-bar', '<button class="wts-b">x</button><span class="wts-sp"></span>'); top.appendChild(bar); if (/[sl]/.test(f)) { const st = mk('div', 'card wts-strip' + (/l/.test(f) ? ' wts-strip--live' : ''), '<div class="card-title wts-vh">x</div>' + 'a b c d e f g'.split(' ').map((x, i) => '<div class="fg-item"><label data-short="' + x + '">' + x + '</label><input type="number" id="zz' + i + '" value="1"><button class="wts-u">psig</button>' + (/l/.test(f) ? '<span class="wts-now">live 1</span>' : '') + '</div>').join('')); top.appendChild(st); root.append(top, body); B.appendChild(root); WTS_ui.strip(st, { keys: ['zz0', 'zz1', 'zz2'] }); } if (/a/.test(f)) { const an = mk('div', 'wts-ans'); top.appendChild(an); WTS_ui.answers(an, 'a b c d e f g'.split(' ').map(x => ({ label: x, value: '1' }))); } root.append(top, body); }
+        else root.append(body); if (!root.isConnected) B.appendChild(root); WTS_ui.layout(); out[k] = WTS_ui.room(); });
+      return out; }, F)).replace(/"/g, '')); await s.close(); } }, 280000);

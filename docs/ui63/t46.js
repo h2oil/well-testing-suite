@@ -1,0 +1,5 @@
+// the dashboard as rows with the final CSS. node t46.js sizes
+const L = require('./lib.js');
+L.run(async (b, base) => { for (const z of (process.argv[2] || 'd,l,a,t,p').split(',')) { const s = await L.session(b, base, z, {}), p = s.page; await L.P.navTo(s, 'home'); await p.waitForTimeout(500); await L.apply(p);
+  const r = await p.evaluate(() => { const g = document.getElementById('pgBody'), S = [...g.querySelectorAll('section.dash-sec')], list = document.createElement('div'); list.className = 'dash-list'; S[0].before(list); S.forEach(x => list.appendChild(x)); WTS_ui.layout(); return { groups: S.length, job: document.getElementById('wtsJobDash').offsetHeight, list: list.offsetHeight, above: Math.round(list.getBoundingClientRect().top - g.getBoundingClientRect().top), screens: +(g.scrollHeight / g.clientHeight).toFixed(2), x: g.scrollWidth - g.clientWidth, w: document.querySelector('.main').getAttribute('data-w') }; });
+  console.log(z, JSON.stringify(r)); await p.screenshot({ path: L.OUT + 'shell-dashboard-' + L.SIZES[z].width + 'x' + L.SIZES[z].height + '.png' }); await s.close(); } }, 170000);

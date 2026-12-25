@@ -1,0 +1,15 @@
+        /* 15. Release 6.3: header, top of a module, help panel. The web rules read --wts-it (top inset) and --wts-ib (bottom inset); only here they get a value.
+              Wave 0 takes out of the rules above: padding-bottom of .page-body (three places), padding-bottom of .main at 768 px and below, min-height of .hub-tab. */
+        html.ios-app .main { --wts-ib: env(safe-area-inset-bottom); }
+        html.ios-app .page-body { padding-bottom: calc(12px + env(safe-area-inset-bottom)); }
+        html.ios-app .hub-tab { min-height: 32px; }
+        @media (min-width: 769px) {
+            html.ios-app .main { --wts-it: env(safe-area-inset-top); }                      /* no logo bar there: the header carries the status bar */
+            html.ios-app body.nav-off .main { padding-left: env(safe-area-inset-left); }    /* the hidden menu no longer carries the notch */
+            html.ios-app .sb-hide-btn, html.ios-app body.nav-off.nav-pop .sb-hide-btn { top: calc(6px + env(safe-area-inset-top)); }
+        }
+        @media (max-width: 768px) { html.ios-app .main { padding-bottom: 0; } }
+        @media (max-width: 768px) and (max-height: 480px) { html.ios-app .main { --wts-it: env(safe-area-inset-top); } }
+        html.ios-app .help-dock { --wts-ib: env(safe-area-inset-bottom); padding-right: env(safe-area-inset-right); }
+        @media (min-width: 760px) { html.ios-app .help-dock { --wts-it: env(safe-area-inset-top); } }
+        html.ios-app .main .pg-rest, html.ios-app .main .pg-rest2 { max-height: calc(100vh - 130px - env(safe-area-inset-top) - env(safe-area-inset-bottom)); max-height: calc(100dvh - 130px - env(safe-area-inset-top) - env(safe-area-inset-bottom)); }
