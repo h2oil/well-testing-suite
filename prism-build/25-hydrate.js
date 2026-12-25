@@ -815,7 +815,10 @@
             +   '<button type="button" class="btn btn-secondary" id="wts_hydrate_gocj" style="padding:6px 12px">Chemical Injection &rarr;</button>'
             + '</div>';
 
-        body.innerHTML = '<div id="wts_hydrate_root">' + cjLink + instr + segGrid + systemCard + summaryCard + '</div>';
+        // Not shown: which target fields were typed (the numbers of their ids), saved with the page (see _openOldTargets).
+        var marks = '<div class="rp-skip" style="display:none"><input type="text" id="hy_tgt_typed" value="" aria-hidden="true" tabindex="-1"></div>';
+
+        body.innerHTML = '<div id="wts_hydrate_root">' + cjLink + instr + segGrid + systemCard + summaryCard + marks + '</div>';
         _autoFill = [true, true, true, true];
 
         var goCj = _byId('wts_hydrate_gocj');
@@ -856,6 +859,8 @@
                 var id = (e && e.target && e.target.id) || '';
                 var m = /^wts_hydrate_inj_(\d)$/.exec(id);
                 if (m) { _autoFill[+m[1]] = false; _runHydrateUI({ fill: false }); return; }
+                var g = /^hy_tgt_(\d)$/.exec(id);
+                if (g) _markTarget(+g[1], isFinite(_readNum(id, NaN)));
                 if (/^(hy_|wts_hydrate_)/.test(id)) _runHydrateUI();
             };
             root.addEventListener('input', onEdit);
@@ -1127,12 +1132,21 @@
     // Host page-restore hook (PAGE_HOOKS.hydrate.after, canonical context): one
     // recompute from the restored inputs after a reload / project open (4.6.2).
     // Pages saved up to 6.1.1 hold a target for every segment, because the field opened filled with the outlet temperature.
-    // A stored target equal to the stored outlet temperature of its row is opened as empty (= follows the outlet); any other
-    // stored target stays as typed.
+    // A stored target equal to the stored outlet temperature of its row is opened as empty (= follows the outlet), unless it
+    // carries the mark of a typed one: that is a wish to protect down to this temperature and stays when the outlet changes.
+    // Any other stored target stays as typed.
+    function _typedTargets() { var e = _byId('hy_tgt_typed'); return e ? String(e.value).split(' ').filter(function (x) { return /^\d$/.test(x); }) : []; }
+    function _markTarget(i, on) {
+        var e = _byId('hy_tgt_typed'), a = _typedTargets().filter(function (x) { return x !== String(i); });
+        if (e) e.value = (on ? a.concat(String(i)) : a).sort().join(' ');
+    }
     function _openOldTargets() {
+        var typed = _typedTargets();
         for (var i = 0; i < DEFAULT_NODES.length; i++) {
             var t = _byId('hy_tgt_' + i), T = _readNum('hy_tgt_' + i, NaN), O = _readNum('hy_dn_T_' + i, NaN);
-            if (t && isFinite(T) && isFinite(O) && Math.abs(T - O) <= 1e-6 * Math.max(1, Math.abs(O))) t.value = '';
+            if (!t || !isFinite(T) || typed.indexOf(String(i)) !== -1) continue;
+            if (isFinite(O) && Math.abs(T - O) <= 1e-6 * Math.max(1, Math.abs(O))) t.value = '';
+            else _markTarget(i, true);
         }
     }
     G.WTS_pageRecalc = G.WTS_pageRecalc || {};

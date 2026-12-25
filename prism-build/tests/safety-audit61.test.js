@@ -24,21 +24,37 @@
 //     Hose → SSV against a Barlow-type MAWP of 3,186 psig, 10,000 psig on SSV → Choke against 7,567 psig — both figures from the 6.1.1
 //     page). They are now ⚠ CHECK DESIGN P and the message names the pressure and where it comes from; a typed one is ✗ INSPECT NOW as
 //     before. Life and wall checks are untouched (Choke → Heater keeps 9.7 days INSPECT NOW, the page Status ATTENTION).
-// SA7 Pipe Service Life table: all twelve input columns fit the page at 1440 and 1280 px (measured in Chromium: 1,084 of 1,084 and 924 of
-//     924 px). Here: the sum of the declared minimum widths plus the cell padding of both segment tables is inside 924 px, and Design P / T
-//     are the last two columns.
+// SA7 Pipe Service Life table: a number is never wider than its field, in no unit system (34473.8 kPa(g) read 3447 at 1280 px in an earlier
+//     cut of this fix), the lists hold their names, the captions are whole, and all twelve columns are in view at 1440 px: 1,042 px of the
+//     1,077 a window with a scrollbar has (6.1.1: 1,268 px). Below that the table scrolls. Text widths: a digit = 1 ch, a point = 0.46 ch,
+//     7.57 px per ch at the 12 px of the page (measured in Chromium with the widest font at hand).
 // SA8 Units in labels: .fg-item label is shown in capitals, which turned (µm) into MM and (mL) into ML. The unit now stands in its own
 //     span with text-transform:none, and the label text (textContent, reports, help drift checks) is unchanged.
 // SA9 Chemical Injection, the audit case (25 MMscf/d, SG 0.68, 20 BPD water, SITHP 5,200, FWHP 4,200, FWHT 125 °F, 900 psig after the
 //     choke, separator 850): the air-driven liquid pump cannot deliver 1,137.38 gal/d at 5,250 psig. The verdict cell printed the 999 %
 //     placeholder and the advice named an air-driven liquid pump again. Now: "not reachable at this rate", and the advice says that no
-//     pump of the list reaches it, not even two in parallel. Where two in parallel DO reach it (2,000 gal/d at 1,200 psig: two electric
+//     pump of the list suits it, not even two in parallel. Where two in parallel DO suit it (2,000 gal/d at 1,200 psig: two electric
 //     plunger pumps, 1-1/4 × 1 in, 2 heads, 1,000 gal/d each), the engine checks that before naming them.
 // SA10 ESD Hi-Pilot: the page says where the gas rate, temperature and gravity come from (typical worksheet values 39.28 MMscf/d, 23 °F,
-//      SG 0.78, or the Well Test Simulator's 10 MMscf/d, 180 °F, SG 0.65) while they are untouched, and the line goes on the first edit of
-//      one of them. The heading no longer claims ideal gas, and the name of a third party's workbook is gone from the page and the sources.
+//      SG 0.78, or the Well Test Simulator's 10 MMscf/d, 180 °F, SG 0.65). The line is made from what is in the fields: a saved record put
+//      back over other opening values, an edit, a preset or a switch of units never leaves a line that names other numbers. The heading says
+//      what the page shows (real gas, with the ideal-gas time beside it: 0.66 s and 0.61 s on the page as it opens, so not the shorter of
+//      the two), and the name of a third party's workbook is gone from the page and the sources.
 // SA11 Drawings: the Liquid Line vent stack (x 615-645) no longer stands over "ATM TANK", and the ESD Lo-Pilot PSL tags are above their
 //      taps, not in the band of the equipment names (boxes y 110-150, names at y 134).
+// SA12 Pipe Service Life headline: never OK while a row says CHECK DESIGN P (the stock sand of 50 lb/MMscf hides it behind the 9.7 days of
+//      Choke → Heater; at 15, 5 and 0 lb/MMscf 6.1.1 said ATTENTION for the same two rows). And a design pressure is entered when somebody
+//      entered it, not when it differs from the default of its row: 5,000 typed over 5,000, 3,000 and 5,000 again, 1,440 on Heater →
+//      Separator with a 0.12 in wall (MAWP 2·20,000·0.12/(4.5 − 0.8·0.12) = 1,090 psig) are ✗ INSPECT NOW. Kept over a reload; a record of
+//      6.1.1 does not say who entered it and keeps its ✗; blank or 0 is no design pressure.
+// SA13 Hydrate: a target typed equal to the outlet temperature is a wish to protect down to it. It carries a mark in the page record and
+//      stays when the page is opened again; raising the outlet to 75 °F then keeps 27,620.5 cc/min and RED (the figures of SA3).
+// SA14 Chemical Injection advice: only the limit that is there. (a) 10 ppm v in 2,000 bbl/d of water = 2000·42·10⁻⁵ = 0.84 gal/d at SITHP
+//      10,000 psig (circuit rating 1.1·10,050 = 11,055 psig): the only pumps that hold it, the electric plungers up to 1/2 in (2,500 lb rod
+//      load), run at 0.84/8.05 = 10 % of their smallest stroke and 5 % at the minimum rate, below the 10 % turndown — not "limited by rate".
+//      (b) SITHP 13,700: rating 1.1·13,750 = 15,125 psig, above the 15,000 psig of the largest pump, which does hold the 13,750 psig quoted
+//      before. (c) 400 generated cases: every sentence true for the candidate list, never empty, short enough for the report (< 300).
+// SA15 Dispersion chart: a range past the fitted 10 km carries a line at 32,808 ft that says so; none on the page as it opens.
 'use strict';
 
 const WP = 'SAUD';
@@ -91,6 +107,8 @@ const REC611 = () => ({ hy_up_P_0: '2000', hy_up_T_0: '105', hy_dn_P_0: '2000', 
   hy_up_P_3: '426', hy_up_T_3: '100', hy_dn_P_3: '197', hy_dn_T_3: '-13', hy_tgt_3: '-13', wts_hydrate_inj_3: '66222.1',
   wts_hydrate_inhib: 'methanol', wts_hydrate_q: '25', wts_hydrate_qw: '400', wts_hydrate_sg: '0.78', wts_hydrate_safety: '5' });
 const putRec = (app, f) => app.storage.setItem('wts_page_hydrate', JSON.stringify({ v: 1, t: 1, f, tabs: [] }));
+// Pipe Service Life with nothing stored: leave the page first (leaving writes its record), then drop the records and the copy in memory
+function plFresh(app) { app.hook.nav('home'); app.flush(400); ['wts_pipelife', 'wts_page_pipelife'].forEach((k) => app.storage.removeItem(k)); if (app.win.WTS_state) delete app.win.WTS_state.pipelife; }
 
 const AUDIT = { src: 'flare', so2: 2549, h2s: 4, heat: 1054, frad: 55, hs: 65, u10: 20, cls: 'D', ta: 68 };
 
@@ -356,33 +374,48 @@ module.exports = [
     },
   },
   {
-    name: 'SA7 pipe service life table: the twelve input columns fit 1280 px (measured 924 of 924 in Chromium); Design P and Design T are the last two columns',
+    name: 'SA7 pipe service life table: every field holds the longest number of its column in both unit systems, the lists hold their names, the captions are whole; the twelve columns take 1,042 px (1440 px window), Design P and Design T last',
     wp: WP,
     run(_a, assert, ctx) {
-      const app = app0(ctx);
-      app.hook.nav('home'); app.flush(20); app.hook.nav('pipelife'); app.flush(400);
-      const tbls = app.findAll('#pgBody table.pl-tbl');
-      assert.strictEqual(tbls.length, 2, 'both segment tables carry the class');
-      const px = (s, k) => { const m = new RegExp(k + ':\\s*(\\d+(?:\\.\\d+)?)px').exec(String(s || '')); return m ? parseFloat(m[1]) : 0; };
-      // the input table: declared minimum width of every control + 2 x 4 px cell padding (10 px on the first column, as the page's style block sets it)
-      let sum = 0;
-      const inRow = tbls[0].querySelectorAll('tbody tr')[0];
-      Array.from(inRow.cells).forEach((cell, i) => {
-        const ctl = cell.querySelector('input,select');
-        const minW = i === 0 ? 88 : px(ctl && ctl.getAttribute('style'), 'min-width');
-        assert.ok(minW > 0, 'column ' + (i + 1) + ' has a declared minimum width');
-        sum += minW + (i === 0 ? 14 : 8);
+      const app = app0(ctx), U = app.win.WTS_units, CH = 7.57, EM = 12;
+      plFresh(app); app.hook.nav('pipelife'); app.flush(400);
+      const tbl = app.find('#pgBody table.pl-tbl'), rowsOf = () => Array.from(tbl.querySelectorAll('tbody tr'));
+      // declared minimum width: calc(<n>ch + <px>px) on the numbers, calc(<n>em + <px>px) on the lists
+      const decl = (el) => { const m = /min-width:\s*calc\(([\d.]+)(ch|em)\s*\+\s*([\d.]+)px\)/.exec(el.getAttribute('style') || ''); assert.ok(m, el.id + ' has no declared width'); return { n: +m[1], u: m[2], px: +m[3] }; };
+      const need = (s) => String(s).replace(/[^\d]/g, '').length + 0.46 * (String(s).split('.').length - 1) + 0.6 * (String(s).split('-').length - 1);
+      const longest = { len: '30.7848', pseg: '103421.4', dp: '103421.4', tseg: '121.11', dt: '-28.89', meas: '17.1196', minspec: '17.1196', fail: '17.1196' };
+      const seen = {};
+      ['imperial', 'metric'].forEach((sys) => {
+        U.setSystem(sys); app.flush(400);
+        rowsOf().forEach((tr) => Array.from(tr.querySelectorAll('input')).forEach((e) => {
+          const d = decl(e), k = e.id.replace(/^wts_pl_seg\d_/, ''); assert.strictEqual(d.u, 'ch');
+          assert.ok(d.px >= 27, e.id + ': 5 + 5 padding, 1 + 1 border, 15 for the step arrows');
+          [String(e.value), longest[k]].forEach((v) => assert.ok(need(v) <= d.n, e.id + ' ' + sys + ': "' + v + '" needs ' + need(v).toFixed(2) + ' ch, the field has ' + d.n));
+          (seen[sys] = seen[sys] || {})[e.id] = String(e.value);
+        }));
       });
-      assert.ok(sum <= 924, 'declared minimum ' + sum + ' px fits the 924 px of a 1280 px window');
-      tbls.forEach((t, n) => assert.ok(px(t.getAttribute('style'), 'min-width') <= 924, 'table ' + (n + 1) + ' min-width inside 924 px'));
-      // the style block that makes the cells narrow
+      U.setSystem('imperial'); app.flush(400);
+      assert.strictEqual(seen.metric.wts_pl_seg1_dp, '34473.8', 'the number that read 3447'); assert.strictEqual(seen.imperial.wts_pl_seg2_dp, '10000', 'the number that read 1000');
+      // the lists: "Flexible hose" 74.4 px, 4" 13.3 px, "SCH 160" 48.7 px at 12 px, plus 32.6 px for padding, border and arrow
+      const tr0 = rowsOf()[0], lists = Array.from(tr0.querySelectorAll('select')).map(decl);
+      [74.4, 13.3, 48.7].forEach((w, i) => assert.ok(lists[i].u === 'em' && lists[i].n * EM + lists[i].px >= w + 32.6, 'list ' + (i + 1)));
+      // the page as a whole: controls + 2 x 4 px per cell, 94 px for the names, 81.4 px of caption over "Measured WT"
+      let sum = 94;
+      Array.from(tr0.querySelectorAll('input,select')).forEach((e) => { const d = decl(e), w = d.n * (d.u === 'ch' ? CH : EM) + d.px; sum += 8 + (/_meas$/.test(e.id) ? Math.max(w, 81.4) : w); });
+      assert.near(sum, 1042, 1.5, 'as measured in Chromium'); assert.ok(sum <= 1077, 'in view at 1440 px, scrollbar included');
       const css = Array.from(app.findAll('#pgBody style')).map((s) => norm(s.textContent)).join(' ');
-      assert.match(css, /\.pl-tbl td,#pgBody \.pl-tbl th\{padding-left:4px;padding-right:4px\}/);
-      const heads = Array.from(tbls[0].querySelectorAll('tr')[0].querySelectorAll('th')).map((th) => norm(th.textContent));
+      assert.match(css, /@media \(min-width:601px\)\{#pgBody \.pl-tbl td,#pgBody \.pl-tbl th\{padding-left:4px;padding-right:4px\}/, 'not on the phone cards'); assert.match(css, /first-child\{padding-left:10px;min-width:94px\}/);
+      assert.match(tbl.parentElement.getAttribute('style'), /overflow-x:\s*auto/, 'scrolls below that');
+      const heads = Array.from(tbl.querySelectorAll('tr')[0].querySelectorAll('th')).map((th) => norm(th.textContent));
+      assert.deepStrictEqual(heads.slice(7), ['Measured WTin', 'Min-spec WTin', 'Failure WTin', 'Design Ppsig', 'Design T°F'], 'captions whole (caption + unit line), Design P and T last');
       assert.strictEqual(heads.length, 12);
-      assert.strictEqual(heads[10], 'Design Ppsig'); assert.strictEqual(heads[11], 'Design T°F');
-      assert.deepStrictEqual(heads.slice(7, 10), ['Measuredin', 'Min-specin', 'Failurein'], 'the three wall columns (caption + unit line)');
-      assert.match(norm(app.el('pgBody').textContent), /Measured, Min-spec and Failure are wall thicknesses/);
+      // the phone card and the report say what the three columns measure
+      app.win.WTS_stackTables(); const lab = (id) => app.el(id).closest('td').getAttribute('data-label');
+      ['meas', 'minspec', 'fail'].forEach((k, i) => assert.ok(lab('wts_pl_seg1_' + k).indexOf(['Measured WT', 'Min-spec WT', 'Failure WT'][i]) === 0, 'phone label ' + lab('wts_pl_seg1_' + k)));
+      assert.match(JSON.stringify(app.win.collectPageReport(app.el('pgBody'), { charts: false })), /Measured WT \(in\)/, 'report heading');
+      // the results table is the 6.1.1 one
+      const res = app.find('#wts_pl_res table'); assert.strictEqual(res.className, 'dtable'); assert.match(res.getAttribute('style'), /min-width:\s*820px/);
+      plFresh(app);
     },
   },
   {
@@ -436,7 +469,7 @@ module.exports = [
       assert.ok(/✗ not reachable at this rate/.test(tbl), tbl.slice(-200));
       assert.ok(!/999/.test(norm(app.el('cj_res').textContent)), 'the 999 placeholder is gone from the page');
       const advice = app.findAll('#cj_res div').map((d) => norm(d.textContent)).filter((t) => /^⚠ No feasible pump option/.test(t)).pop();
-      assert.strictEqual(advice, '⚠ No feasible pump option (rate-limited: no pump in this list reaches this rate at this pressure, not even two in parallel: lower the dose, the peak factor or the pressure, or use a pump outside this list).');
+      assert.strictEqual(advice, '⚠ No feasible pump option (rate-limited: no pump in this list suits this rate at this pressure, not even two in parallel: lower the dose, the peak factor or the pressure, or use a pump outside this list).');
       assert.ok(!/air-driven/i.test(advice), 'the pump that cannot do it is not named as the remedy');
       // the engine: where two in parallel work, they are named only after the engine has checked them
       const base = { chem: 'meoh', haz: 'no', psup: 100, pReq: 1200, pReqPeak: 1200, pRating: 1500, peakF: 1.2, minF: 0.5, pump: 'plunger_mech' };
@@ -447,7 +480,7 @@ module.exports = [
       assert.ok(half.ranked.length > 0 && half.ranked.some((o) => o.name === 'Electric plunger metering pump' && o.heads === 2), 'the named option really is feasible at half: ' + JSON.stringify(half.ranked.map((o) => o.name + '/' + o.heads)));
       // a pressure-limited case names no pump of the list
       const pr = C.pumpOptions(app.toWin(Object.assign({}, base, { pReq: 30000, pReqPeak: 30000, pRating: 30000, rate_gal_d: 20 })));
-      assert.strictEqual(pr.reason, 'No feasible pump option (pressure-limited: no pump in this list holds 30,000 psig: stage the injection pressure or use a pump outside this list).');
+      assert.strictEqual(pr.reason, 'No feasible pump option (pressure-limited: no pump in this list reaches 30,000 psig, the minimum discharge-circuit rating (the highest: 15,000 psig): stage the injection pressure or use a pump outside this list).');
       // below turndown keeps its 6.1.1 wording (cheminj-review R15 pins it)
       const lo = C.pumpOptions(app.toWin(Object.assign({}, base, { pReq: 500, pReqPeak: 500, pRating: 500, rate_gal_d: 0.0005 })));
       assert.ok(/below turndown: dilute in a compatible carrier/.test(lo.reason) && !/parallel/.test(lo.reason), lo.reason);
@@ -456,44 +489,52 @@ module.exports = [
     },
   },
   {
-    name: 'SA10 ESD Hi-Pilot: the line under the inputs names where the gas rate, temperature and gravity come from and goes on the first edit; no ideal-gas claim, no third-party workbook name',
+    name: 'SA10 ESD Hi-Pilot: the line under the inputs names the source of the gas rate, temperature and gravity that are in the fields, also after a record is put back, an edit, a preset or a switch of units; the heading says real gas; no third-party workbook name',
     wp: WP,
     run(_a, assert, ctx) {
-      // (a) no simulator values in the shared state
+      const line = (a) => norm(a.el('wts_esdhi_src').textContent), three = (a) => ['q', 'temp', 'sg'].map((k) => String(a.el('wts_esdhi_' + k).value));
+      const at = (a, key) => { a.hook.nav('home'); a.flush(20); a.hook.nav(key); a.flush(key === 'wts' ? 1500 : 400); };
+      const SHEET = 'Gas rate, temperature and gravity are the values of a typical worksheet: 39.28 MMscfd, 23 °F, SG 0.78. Type your own values if they differ.';
+      const SIM = 'Gas rate, temperature and gravity taken from the Well Test Simulator: 10.00 MMscfd, 180 °F, SG 0.65. Type your own values if they differ.';
+      // (a) the page first
       let app = ctx.loadApp({});
       try {
-        app.hook.nav('esdhi'); app.flush(300);
-        assert.strictEqual(norm(app.el('wts_esdhi_src').textContent),
-          'Gas rate, temperature and gravity are the values of a typical worksheet: 39.28 MMscfd, 23 °F, SG 0.78. Open the Well Test Simulator to take its flowing values instead.');
-        assert.deepStrictEqual([app.el('wts_esdhi_q').value, app.el('wts_esdhi_temp').value, app.el('wts_esdhi_sg').value], ['39.28', '23', '0.78'], 'the values it names');
+        at(app, 'esdhi');
+        assert.strictEqual(line(app), SHEET); assert.deepStrictEqual(three(app), ['39.28', '23', '0.78'], 'the values it names');
         const intro = norm(app.find('#wts_esdhi_root .info-bar').textContent);
-        assert.ok(!/assumes ideal gas/.test(intro), intro);
-        assert.match(intro, /the time shown is the shorter of the real-gas \(DAK Z\) and the ideal-gas fill/);
-        app.click('wts_esdhi_calc'); app.flush(50);
-        const rows = app.findAll('#wts_esdhi_results tr').map((r) => norm(r.textContent));
-        assert.ok(rows.some((r) => /^Time to reach RV, ideal gas \(Z = 1\)/.test(r)), 'the ideal-gas time stands beside it: ' + JSON.stringify(rows.slice(0, 14)));
+        assert.match(intro, /the time shown is for real gas \(Z by DAK\), with the ideal-gas time beside it\.$/); assert.ok(!/assumes ideal gas|shorter/.test(intro), intro);
+        app.click('wts_esdhi_calc'); app.flush(600);
+        const sec = (re) => { const r = app.findAll('#wts_esdhi_results tr').map((x) => norm(x.textContent)).find((x) => re.test(x)); return r ? parseFloat(r.replace(re, '')) : NaN; };
+        assert.near(sec(/^Time to reach RV(?=\d)/), 0.66, 0.005, 'real gas'); assert.near(sec(/^Time to reach RV, ideal gas \(Z = 1\)/), 0.61, 0.005, 'ideal gas beside it: the shorter one');
         assert.ok(!/CATS/.test(String(app.el('pgBody').textContent)), 'no workbook name on the page');
         assert.match(norm(app.el('wts_esdhi_loc').closest('.fg-item').textContent), /Picks typical worksheet values/);
-        // the line goes with the first edit of one of the three
-        app.input('wts_esdhi_q', '12'); app.flush(300);
-        assert.strictEqual(norm(app.el('wts_esdhi_src').textContent), '', 'gone after the edit');
+        // the simulator is opened afterwards: the saved record is put back over its values, and the line names what is in the fields
+        at(app, 'wts'); const st = app.win.WTS_state; assert.deepStrictEqual([st.gasRate, st.gasTemp_F, st.gasSG], [10, 180, 0.65], 'the simulator has published');
+        at(app, 'esdhi'); assert.deepStrictEqual(three(app), ['39.28', '23', '0.78']); assert.strictEqual(line(app), SHEET, 'not the simulator');
+        // one of the three typed: no line, and none when the page is opened again
+        app.input('wts_esdhi_q', '12'); app.flush(600); assert.strictEqual(line(app), '', 'gone after the edit');
+        at(app, 'esdhi'); assert.deepStrictEqual(three(app), ['12', '23', '0.78']); assert.strictEqual(line(app), '', 'not back when the page is opened again');
+        const b = app.reload(); try { at(b, 'esdhi'); assert.strictEqual(line(b), '', 'nor after a reload'); } finally { b.dispose(); }
+        // a preset brings its own temperature (100 °F at the separator inlet); Reset to the heater shell with the worksheet rate
+        app.input('wts_esdhi_q', '39.28'); app.flush(300); assert.strictEqual(line(app), SHEET);
+        app.select('wts_esdhi_loc', 'separator_inlet'); app.flush(300); assert.strictEqual(app.el('wts_esdhi_temp').value, '100'); assert.strictEqual(line(app), '', 'another temperature');
+        app.select('wts_esdhi_loc', 'heater_shell'); app.flush(300); assert.strictEqual(line(app), SHEET);
       } finally { app.dispose(); }
-      // (b) with the simulator's values
+      // (b) the simulator first, nothing saved on this page
       app = ctx.loadApp({});
+      const U = app.win.WTS_units;
       try {
-        app.win.WTS_state = app.win.WTS_state || {};
-        Object.assign(app.win.WTS_state, app.toWin({ gasSG: 0.65, gasRate: 10, gasTemp_F: 180 }));
-        app.hook.nav('esdhi'); app.flush(300);
-        assert.strictEqual(norm(app.el('wts_esdhi_src').textContent),
-          'Gas rate, temperature and gravity taken from the Well Test Simulator: 10.00 MMscfd, 180 °F, SG 0.65. Type in one of those fields to use your own value.');
-        assert.deepStrictEqual([app.el('wts_esdhi_q').value, app.el('wts_esdhi_temp').value, app.el('wts_esdhi_sg').value], ['10', '180', '0.65']);
-        // in Metric the line is in metric units
-        const U = app.win.WTS_units; U.setSystem('metric');
-        try {
-          app.hook.nav('home'); app.flush(20); app.hook.nav('esdhi'); app.flush(300);
-          assert.match(norm(app.el('wts_esdhi_src').textContent), /^Gas rate, temperature and gravity taken from the Well Test Simulator: 283\.17 10³ Sm³\/d, 82 °C, SG 0\.65\./);
-        } finally { U.setSystem('imperial'); }
-      } finally { app.dispose(); }
+        at(app, 'wts'); at(app, 'esdhi');
+        assert.deepStrictEqual(three(app), ['10', '180', '0.65']); assert.strictEqual(line(app), SIM);
+        // switched to Metric on the page: the line follows, and back
+        U.setSystem('metric'); app.flush(400);
+        assert.strictEqual(line(app), 'Gas rate, temperature and gravity taken from the Well Test Simulator: 283.17 10³ Sm³/d, 82 °C, SG 0.65. Type your own values if they differ.');
+        at(app, 'esdhi'); assert.match(line(app), /Simulator: 283\.17 10³ Sm³\/d, 82 °C, SG 0\.65\./, 'opened in Metric');
+        U.setSystem('imperial'); app.flush(400); assert.strictEqual(line(app), SIM);
+        app.click('wts_esdhi_calc'); app.flush(600); at(app, 'esdhi'); assert.strictEqual(line(app), SIM, 'saved with the simulator values: still theirs');
+        // the simulator runs on with another rate: the stored 10 MMscf/d is no longer its value
+        app.win.WTS_state.gasRate = 14; at(app, 'esdhi'); assert.deepStrictEqual(three(app), ['10', '180', '0.65']); assert.strictEqual(line(app), '');
+      } finally { U.setSystem('imperial'); app.dispose(); }
     },
   },
   {
@@ -523,6 +564,158 @@ module.exports = [
       const band = names[0].y;
       psl.forEach((p) => assert.ok(p.y <= band - 20, p.t + ' at y ' + p.y + ' is well above the names at y ' + band));
       names.forEach((n) => assert.strictEqual(n.y, band, 'one band of names'));
+    },
+  },
+  {
+    name: 'SA12 pipe service life: the headline is never OK while a row says CHECK DESIGN P; a design pressure is entered when somebody typed it, also the same number as the default; kept over a reload; a 6.1.1 record keeps its ✗; blank or 0 is none',
+    wp: WP,
+    run(_a, assert, ctx) {
+      const RED = /f85149/, YEL = /d29922/, GRN = /3fb950/;
+      const at = (a) => { a.hook.nav('home'); a.flush(20); a.hook.nav('pipelife'); a.flush(400); };
+      const stat = (a, i) => norm(a.el('wts_pl_seg' + i + '_stat').textContent), head = (a) => norm(a.el('wts_pl_status').textContent), col = (a) => String(a.el('wts_pl_status').style.color);
+      const warn = (a, re) => a.findAll('#wts_pl_warns > div').map((d) => norm(d.textContent)).filter((t) => re.test(t) && /design pressure/.test(t));
+      const seg = (a, i) => a.win.WTS_pipelife_lastReport.segments[i];
+      [false, true].forEach((metric) => {
+        const app = ctx.loadApp({}), U = app.win.WTS_units, w = metric ? 'metric: ' : 'imperial: ', P = (psi) => (metric ? String(Math.round(psi * 6.894757 * 10) / 10) : String(psi));
+        try {
+          if (metric) U.setSystem('metric');
+          at(app);
+          // S-1: as it opens the 9.7 days decide; with less sand the two open questions must not read OK
+          assert.strictEqual(head(app), 'ATTENTION', w + 'as it opens'); assert.match(col(app), RED);
+          ['15', '5', '0'].forEach((sand) => {
+            app.input('wts_pl_sand', metric ? String(parseFloat(sand) * 16.0185) : sand); app.flush(400);
+            assert.deepStrictEqual([stat(app, 1), stat(app, 2)], ['CHECK DESIGN P', 'CHECK DESIGN P'], w + 'sand ' + sand);
+            assert.strictEqual(head(app), 'CHECK DESIGN P', w + 'headline at sand ' + sand + ' (was OK, 6.1.1 ATTENTION)'); assert.match(col(app), YEL);
+          });
+          // both answered below the MAWP: no open question left, as 6.1.1
+          set(app, { wts_pl_seg1_dp: P(3000), wts_pl_seg2_dp: P(7000) }); app.flush(400);
+          assert.deepStrictEqual([stat(app, 1), stat(app, 2), head(app)], ['OK', 'OK', 'OK'], w + 'answered'); assert.match(col(app), GRN);
+          // S-3 b: the number of the default typed again is an entry
+          set(app, { wts_pl_seg1_dp: P(5000) }); app.flush(400);
+          assert.strictEqual(stat(app, 1), 'INSPECT NOW', w + '3000, then 5000 typed'); assert.strictEqual(head(app), 'ATTENTION'); assert.match(col(app), RED);
+          assert.match(warn(app, /^Hose → SSV/)[0], metric ? /is below the design pressure 34474 kPa\(g\) entered in the column Design P\.$/ : /^Hose → SSV: Max allowable pressure \(3186 psig\) is below the design pressure 5000 psig entered in the column Design P\.$/);
+          // S-3 c: the default of Heater → Separator typed over itself, wall 0.12 in
+          const mawp = 2 * 20000 * 0.12 / (4.5 - 0.8 * 0.12); assert.near(mawp, 1089.9, 0.05, 'B31.3 by hand');
+          const mm = (inch) => (metric ? String(inch * 25.4) : String(inch));
+          set(app, { wts_pl_seg4_meas: mm(0.12), wts_pl_seg4_minspec: mm(0.1), wts_pl_seg4_fail: mm(0.05) }); app.flush(400);
+          assert.rel(seg(app, 4).max_allowable_pressure_psig, mawp, 1e-9, w + 'MAWP'); assert.strictEqual(stat(app, 4), 'CHECK DESIGN P', w + 'untouched 1440');
+          app.input('wts_pl_seg4_dp', app.el('wts_pl_seg4_dp').value); app.flush(400);
+          assert.strictEqual(stat(app, 4), 'INSPECT NOW', w + '1440 typed over 1440'); assert.ok(seg(app, 4).design_p_entered === true && seg(app, 4).ok_to_operate === false);
+          // kept: opened again and after a reload, typed rows ✗ and the untouched row ⚠
+          set(app, { wts_pl_seg2_dp: '' }); app.flush(400);
+          assert.strictEqual(stat(app, 2), 'CHECK DESIGN P', w + 'cleared: nobody entered the 10,000 it falls back to');
+          assert.match(warn(app, /^SSV → Choke/)[0], metric ? /design pressure 68948 kPa\(g\), the default of this row/ : /design pressure 10000 psig, the default of this row/);
+          set(app, { wts_pl_seg2_dp: '0' }); app.flush(400); assert.strictEqual(stat(app, 2), 'CHECK DESIGN P', w + '0 is no design pressure either');
+          assert.match(warn(app, /^SSV → Choke/)[0], metric ? /68948 kPa/ : /10000 psig, the default of this row/, w + 'the default of its own row');
+          at(app); assert.deepStrictEqual([stat(app, 1), stat(app, 4), stat(app, 2)], ['INSPECT NOW', 'INSPECT NOW', 'CHECK DESIGN P'], w + 'opened again');
+          app.win.WTS_pageAutosave.flush();
+          const b = app.reload(); try { at(b); assert.deepStrictEqual([stat(b, 1), stat(b, 4), stat(b, 2)], ['INSPECT NOW', 'INSPECT NOW', 'CHECK DESIGN P'], w + 'after a reload'); } finally { b.dispose(); }
+          // an untouched page, opened again: still nobody entered anything
+          plFresh(app); at(app); at(app);
+          assert.deepStrictEqual([stat(app, 1), stat(app, 2)], ['CHECK DESIGN P', 'CHECK DESIGN P'], w + 'untouched, opened twice');
+          // a record of 6.1.1 (no mark): ✗ as before, and the message says that the number is also the default; what it wrote stays readable for 6.1.1
+          const rec = JSON.parse(app.storage.getItem('wts_pipelife')); assert.strictEqual(rec.wts_pl_seg1_dp, '5000', w + 'canonical'); assert.strictEqual(rec.wts_pl_dp_src, 'default,default,default,default,default,default');
+          delete rec.wts_pl_dp_src; app.storage.setItem('wts_pipelife', JSON.stringify(rec)); at(app);
+          assert.deepStrictEqual([stat(app, 1), stat(app, 2), head(app)], ['INSPECT NOW', 'INSPECT NOW', 'ATTENTION'], w + '6.1.1 record');
+          assert.match(warn(app, /^Hose → SSV/)[0], /in the column Design P\. This is also the default of the row: check that it is the design pressure of this segment\.$/);
+          at(app); assert.strictEqual(stat(app, 1), 'INSPECT NOW', w + 'and when opened again');
+          app.input('wts_pl_seg1_dp', app.el('wts_pl_seg1_dp').value); app.flush(400); assert.match(warn(app, /^Hose → SSV/)[0], /entered in the column Design P\.$/, w + 'confirmed by typing it');
+          noBad(assert, app, w + 'pipelife');
+        } finally { if (metric) U.setSystem('imperial'); app.dispose(); }
+      });
+    },
+  },
+  {
+    name: 'SA13 hydrate: a target typed equal to the outlet temperature stays when the page is opened again and after a reload, with its rate and colour; the mark is in the page record, not in the report; imperial and metric',
+    wp: WP,
+    run(_a, assert, ctx) {
+      [false, true].forEach((metric) => {
+        const app = ctx.loadApp({}), U = app.win.WTS_units, w = metric ? 'metric: ' : 'imperial: ', t = (f, c) => (metric ? c : f);
+        const f = () => JSON.parse(app.storage.getItem('wts_page_hydrate')).f;
+        try {
+          if (metric) U.setSystem('metric');
+          app.storage.removeItem('wts_page_hydrate'); hyOpen(app);
+          set(app, { hy_tgt_1: t('41', '5') }); app.flush(600);
+          assert.strictEqual(hyRow(app, SEG2)[5], '27125.1', w + 'target = outlet: the rate of the page as it opens');
+          assert.strictEqual(f().hy_tgt_typed, '1', w + 'marked in the record');
+          hyOpen(app);
+          assert.near(parseFloat(app.el('hy_tgt_1').value), t(41, 5), 1e-9, w + 'still there (was dropped)'); assert.strictEqual(app.el('hy_tgt_0').value, '');
+          set(app, { hy_dn_T_1: t('75', '23.8889') }); app.flush(600);
+          assert.deepStrictEqual([hyRow(app, SEG2)[5], hyRow(app, SEG2)[7]], ['27620.5', 'RED'], w + 'protected down to 41 °F (was 0.0 and GREEN)');
+          // the outlet goes back to the target: both equal again, still a typed target after a reload
+          set(app, { hy_dn_T_1: t('41', '5') }); app.flush(600); app.win.WTS_pageAutosave.flush();
+          const b = app.reload(); try { b.hook.nav('hydrate'); b.flush(400); assert.near(parseFloat(b.el('hy_tgt_1').value), t(41, 5), 1e-9, w + 'after a reload'); } finally { b.dispose(); }
+          // cleared: follows the outlet, and stays cleared
+          set(app, { hy_tgt_1: '' }); app.flush(600); assert.strictEqual(f().hy_tgt_typed, '', w + 'mark gone'); hyOpen(app); assert.strictEqual(app.el('hy_tgt_1').value, '');
+          // a 6.1.1 record: the target that differs from its outlet is kept and marked, so a later outlet equal to it does not drop it
+          putRec(app, Object.assign(REC611(), { hy_dn_T_1: '75' })); app.win.WTS_rerender({ discardPending: true }); app.flush(30);
+          assert.near(parseFloat(app.el('hy_tgt_1').value), t(41, 5), 1e-9, w + 'kept'); assert.strictEqual(app.el('hy_tgt_3').value, '', w + 'filled by 6.1.1: empty');
+          set(app, { hy_dn_T_1: t('41', '5') }); app.flush(600); hyOpen(app); assert.near(parseFloat(app.el('hy_tgt_1').value), t(41, 5), 1e-9, w + 'kept when the outlet meets it');
+          // the control that carries the marks is not seen and not reported
+          const m = app.el('hy_tgt_typed'); assert.ok(m.closest('.rp-skip') && /display:\s*none/.test(m.parentElement.getAttribute('style')), 'not shown');
+          assert.ok(!/hy_tgt_typed/.test(JSON.stringify(app.win.collectPageReport(app.el('pgBody'), { charts: false }))), 'not in the report');
+        } finally { if (metric) U.setSystem('imperial'); app.dispose(); }
+      });
+    },
+  },
+  {
+    name: 'SA14 Chemical Injection advice names the limit that is there: below turndown is not called limited by rate, the pressure is judged against the circuit rating the test uses; 400 generated cases true, never empty, under 300 characters',
+    wp: WP,
+    run(_a, assert, ctx) {
+      const advice = (app) => app.findAll('#cj_res div').map((d) => norm(d.textContent)).filter((t) => /^⚠ No feasible pump option/.test(t)).pop();
+      const page = (vals, then) => {
+        const app = ctx.loadApp({});
+        try {
+          app.hook.nav('cheminj'); app.flush(900); set(app, vals); app.flush(900); if (then) { set(app, then); app.flush(900); }
+          noBad(assert, app, 'cheminj'); return { ln: app.win.WTS_state.cheminj.lines[0].gal_d, a: advice(app) };
+        } finally { app.dispose(); }
+      };
+      // (a) 10 ppm v in 2,000 bbl/d of water, SITHP 10,000 psig
+      let r = page({ cj_sithp: 10000, cj_fwhp: 8000, cj_whclass: '15000', cj_qw: 2000, cj_chem_1: 'si_phosphonate' }, { cj_basis_1: 'ppmv_water', cj_dose_1: 10 });
+      assert.near(r.ln, 2000 * 42 * 10e-6, 1e-9, '0.84 gal/d');
+      assert.strictEqual(r.a, '⚠ No feasible pump option (below turndown: dilute in a compatible carrier or use a smaller metering pump or head; pressure-limited: the pumps that hold the pressure with its margin are below their turndown).');
+      // (b) SITHP 13,700 psig
+      r = page({ cj_sithp: 13700, cj_fwhp: 11000, cj_whclass: '15000', cj_qw: 5, cj_qg: 25 });
+      assert.near(r.ln, 447.99, 0.01, 'the rate of the finding'); assert.near(1.1 * (13700 + 50), 15125, 1e-9, 'the rating by hand');
+      assert.strictEqual(r.a, '⚠ No feasible pump option (pressure-limited: no pump in this list reaches 15,125 psig, the minimum discharge-circuit rating (the highest: 15,000 psig): stage the injection pressure or use a pump outside this list).');
+      // (c) generated cases against the candidate list
+      const app = app0(ctx), C = app.win.WTS_cheminj; let s = 777; const rnd = () => { s = (s * 1103515245 + 12345) % 2147483648; return s / 2147483648; };
+      const lg = (a, b) => a * Math.pow(b / a, rnd()), pick = (a) => a[Math.floor(rnd() * a.length)], has = (c, x) => c.why.indexOf(x) !== -1;
+      const kinds = {};
+      for (let k = 0; k < 400; k++) {
+        const p = lg(20, 18000), i = { chem: 'meoh', haz: pick(['yes', 'no']), psup: pick([40, 60, 80, 100, 120]), pReq: p, pReqPeak: p, pRating: p + Math.max(100, 0.1 * p), peakF: pick([1, 1.25, 1.5]), minF: 0.5,
+          pump: pick(['pneu_plunger', 'air_liquid', 'elec_plunger', 'elec_hyd_diaph', 'air_diaph']), rate_gal_d: lg(0.002, 20000), all: true };
+        const o = C.pumpOptions(app.toWin(i)); if (!o.ok || o.ranked.length) continue;
+        const why = o.reason, c = Array.from(o.candidates), holds = c.filter((x) => !has(x, 'pressure') && !has(x, 'drivegas')), hi = (x) => has(x, 'rate') || has(x, 'peak'), at = JSON.stringify([why, i]);
+        assert.ok(why.length < 298 && !/check the inputs/.test(why), 'short and not empty: ' + at);
+        if (/are limited by rate/.test(why)) assert.ok(holds.length && holds.every(hi), 'every pump that holds the pressure is limited by rate: ' + at);
+        if (/are below their turndown/.test(why)) assert.ok(holds.length && holds.every((x) => !hi(x) && has(x, 'turndown')), 'every one below its turndown: ' + at);
+        const m = /no pump in this list reaches ([\d,]+) psig, the minimum discharge-circuit rating \(the highest: ([\d,]+) psig\)/.exec(why);
+        assert.strictEqual(!!m, !holds.length, 'said exactly when none holds it: ' + at);
+        if (m) { const top = Math.max.apply(null, c.map((x) => x.pMax)); assert.near(+m[1].replace(/,/g, ''), i.pRating, 0.51); assert.near(+m[2].replace(/,/g, ''), top, 0.51); assert.ok(top < i.pRating, at); }
+        if (/two of the/.test(why) || /not even two in parallel/.test(why)) {
+          const h = C.pumpOptions(app.toWin(Object.assign({}, i, { rate_gal_d: i.rate_gal_d / 2 }))); assert.strictEqual(h.ranked.length > 0, /two of the/.test(why), 'checked at half the rate: ' + at);
+        }
+        const kind = why.replace(/two of the .*? would do it/, 'two').replace(/[\d,.]+ psig/g, '#'); kinds[kind] = (kinds[kind] || 0) + 1;
+      }
+      assert.ok(Object.keys(kinds).length >= 5, 'the forms of the advice are met: ' + JSON.stringify(kinds));
+    },
+  },
+  {
+    name: 'SA15 dispersion chart: a range past the fitted 10 km is marked at 32,808 ft (10,000 m in Metric); the page as it opens has no such line',
+    wp: WP,
+    run(_a, assert, ctx) {
+      const app = app0(ctx), U = app.win.WTS_units, ser = () => Array.from(app.el('ds_chart').__wtsSeries.datasets), mark = () => ser().find((d) => /extrapolated/.test(d.label));
+      open(app, 'dispersion', 'ds_root');
+      set(app, { ds_src: 'flare', ds_so2: 400, ds_h2s: 4, ds_heat: 200, ds_frad: 55, ds_hs: 30, ds_u10: 20, ds_cls: 'D', ds_ta: 68 }); app.click('ds_calc');
+      assert.ok(!mark(), 'maximum at 10,068 ft: no extrapolation in the picture'); assert.strictEqual(ser().length, 5);
+      set(app, { ds_so2: 2549, ds_heat: 1054, ds_hs: 65 }); app.click('ds_calc');
+      let m = mark(); assert.ok(m, 'marked'); assert.strictEqual(m.label, 'beyond 32,808 ft: curves extrapolated');
+      assert.ok(m.data.length === 2 && m.data[0].x === m.data[1].x && m.data[0].y < m.data[1].y, 'a line across the chart'); assert.near(m.data[0].x, 10000 / FT, 1e-6);
+      const so2 = ser().find((d) => d.label === 'SO2'), far = Math.max.apply(null, Array.from(so2.data).map((p) => p.x)); assert.ok(far > 54385 && far > m.data[0].x, 'the maximum at 54,385 ft is in the picture: ' + far);
+      U.setSystem('metric');
+      try { app.flush(100); app.click('ds_calc'); m = mark(); assert.strictEqual(m.label, 'beyond 10,000 m: curves extrapolated'); assert.near(m.data[0].x, 10000, 1e-6); } finally { U.setSystem('imperial'); }
+      set(app, { ds_so2: 400, ds_heat: 200, ds_hs: 30 }); app.click('ds_calc');
     },
   },
 ];

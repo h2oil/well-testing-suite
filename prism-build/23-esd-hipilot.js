@@ -94,8 +94,6 @@
     // Tiny env / formatting helpers
     // ───────────────────────────────────────────────────────────────
     function _isNum(v) { return (typeof v === 'number') && isFinite(v); }
-    // the "where the gas rate, temperature and gravity came from" line (page, reports); emptied on the first edit of those fields
-    var _sharedNote = '';
     function _esc(s) {
         if (s == null) return '';
         return String(s)
@@ -594,18 +592,9 @@
 
         var shared = _sharedDefaults();
         var defaultPreset = LOCATIONS.heater_shell;
-        var sgDefault    = _isNum(shared.gasSG)     ? shared.gasSG     : 0.78;
-        var qDefault     = _isNum(shared.gasRate)   ? shared.gasRate   : 39.28;
+        var sgDefault    = _isNum(shared.gasSG)     ? shared.gasSG     : SHEET.sg;
+        var qDefault     = _isNum(shared.gasRate)   ? shared.gasRate   : SHEET.q;
         var tempDefault  = _isNum(shared.gasTemp_F) ? shared.gasTemp_F : defaultPreset.temp_F;
-        // After 6.1.1 (UI audit): the three fields the Well Test Simulator fills are named with their values, so the page
-        // does not open with two different sets of numbers without a word. The line goes as soon as one of them is edited.
-        _sharedNote = (_isNum(shared.gasSG) || _isNum(shared.gasRate) || _isNum(shared.gasTemp_F))
-            ? 'Gas rate, temperature and gravity taken from the Well Test Simulator: '
-              + _u(qDefault, 'gasRate', 2, 'MMscfd') + ', ' + _u(tempDefault, 'temperature', 0, '°F') + ', SG ' + _fmt(sgDefault, 2)
-              + '. Type in one of those fields to use your own value.'
-            : 'Gas rate, temperature and gravity are the values of a typical worksheet: '
-              + _u(qDefault, 'gasRate', 2, 'MMscfd') + ', ' + _u(tempDefault, 'temperature', 0, '°F') + ', SG ' + _fmt(sgDefault, 2)
-              + '. Open the Well Test Simulator to take its flowing values instead.';
 
         // Build location <option> tags.
         var locKeys = ['choke_us', 'choke_ds', 'heater_tubes', 'heater_shell',
@@ -624,8 +613,8 @@
           + '    Hi-Pilot (PSH) sizing for ESD protection. Computes the time the section '
           + '    takes to reach the RV setting under catastrophic backflow, and compares '
           + '    that against the ESD response window. Screening calc at constant section '
-          + '    temperature; the time shown is the shorter of the real-gas (DAK Z) and the '
-          + '    ideal-gas fill, with the ideal-gas time beside it.'
+          + '    temperature: the time shown is for real gas (Z by DAK), with the ideal-gas '
+          + '    time beside it.'
           + '  </div>'
           + '  <div class="cols-2">'
           + '    <div>'
@@ -680,7 +669,7 @@
           +              'step="0.1" min="0.1">'
           + '          </div>'
           + '        </div>'
-          + '        <div id="wts_esdhi_src" style="font-size:11px;color:var(--text3);margin-top:6px">' + _esc(_sharedNote) + '</div>'
+          + '        <div id="wts_esdhi_src" style="font-size:11px;color:var(--text3);margin-top:6px"></div>'
           + '        <div class="btn-row">'
           + '          <button class="btn btn-primary" id="wts_esdhi_calc">'
           + '            ▶ Calculate'
@@ -752,20 +741,33 @@
         if (root && typeof root.addEventListener === 'function') {
             var onEdit = function (e) {
                 var id = (e && e.target && e.target.id) || '';
-                // the "where these three came from" line stands only while they are untouched
-                if (id === 'wts_esdhi_q' || id === 'wts_esdhi_sg' || id === 'wts_esdhi_temp') {
-                    var sb = document.getElementById('wts_esdhi_src');
-                    if (sb) { sb.textContent = ''; _sharedNote = ''; }
-                }
-                if (id.indexOf('wts_esdhi_') === 0) _onCalculate();
+                if (id.indexOf('wts_esdhi_') === 0) { _srcLine(); _onCalculate(); }
             };
             root.addEventListener('input', onEdit);
             root.addEventListener('change', onEdit);
         }
+        _srcLine();
     }
     G.renderESDHiPilot = renderESDHiPilot;
     G.WTS_pageRecalc = G.WTS_pageRecalc || {};
-    G.WTS_pageRecalc.esdhi = function () { if (document.getElementById('wts_esdhi_root')) _onCalculate(); };
+    G.WTS_pageRecalc.esdhi = function () { if (document.getElementById('wts_esdhi_root')) { _srcLine(); _onCalculate(); } };
+
+    // Where the gas rate, temperature and gravity come from (after 6.1.1, UI audit): the page opens with those of the Well Test
+    // Simulator when it has run, else with those of a typical worksheet. The line is made from what is in the three fields now — a
+    // saved record is put back after the page is painted — and stands only while all three are of one source.
+    var SHEET = { q: 39.28, tF: LOCATIONS.heater_shell.temp_F, sg: 0.78 };
+    function _srcLine() {
+        var box = document.getElementById('wts_esdhi_src');
+        if (!box) return;
+        var q = _readNum('wts_esdhi_q'), t = _readNum('wts_esdhi_temp'), sg = _readNum('wts_esdhi_sg'), s = _sharedDefaults();
+        var is = function (a, b, c) {
+            return [[q, a], [t, b], [sg, c]].every(function (x) { return _isNum(x[0]) && _isNum(x[1]) && Math.abs(x[0] - x[1]) <= 1e-6 * Math.max(1, Math.abs(x[1])); });
+        };
+        var vals = _u(q, 'gasRate', 2, 'MMscfd') + ', ' + _u(t, 'temperature', 0, '°F') + ', SG ' + _fmt(sg, 2) + '. Type your own values if they differ.';
+        box.textContent = is(s.gasRate, s.gasTemp_F, s.gasSG) ? 'Gas rate, temperature and gravity taken from the Well Test Simulator: ' + vals
+            : is(SHEET.q, SHEET.tF, SHEET.sg) ? 'Gas rate, temperature and gravity are the values of a typical worksheet: ' + vals
+            : '';
+    }
 
     // Unit flip / standard-conditions change: repaint in the active system
     // (canonical context → tagged inputs read imperial).
@@ -775,7 +777,8 @@
         if (!box) return;
         var U = G.WTS_units;
         var fn = (box.querySelector && box.querySelector('table, .val-error')) ? _onCalculate : _redrawSVG;
-        if (U && U.runCanonical) U.runCanonical(fn); else fn();
+        var all = function () { _srcLine(); fn(); };
+        if (U && U.runCanonical) U.runCanonical(all); else all();
     }
     if (_hasDoc && typeof document.addEventListener === 'function') {
         document.addEventListener('wts:unit-system-changed', _rerun);
@@ -807,6 +810,7 @@
         _writeNum('wts_esdhi_hp',     P.hp_psig);
         _writeNum('wts_esdhi_rd',     P.rd_psig);
         _writeNum('wts_esdhi_mawp',   P.mawp_psig);
+        _srcLine();      // a preset brings its own temperature
     }
 
     function _redrawSVG() {

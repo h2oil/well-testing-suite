@@ -1049,12 +1049,14 @@
         var feas = ranked.filter(function (c) { return c.feasible; });
         var reason = '';
         if (!feas.length) {
-            // Too much flow (rate / peak), too little (below turndown only) or too much pressure.
+            // Too much flow (rate / peak), too little (below turndown only) or too much pressure. The pumps that hold the pressure
+            // (rating with its margin, stall fraction, drive gas) are looked at first: only their limit is the limit of the case.
             var has = function (c, w) { return c.why.indexOf(w) !== -1; };
             var pres = function (c) { return has(c, 'pressure') || has(c, 'drivegas'); };
-            var highLim = cands.some(function (c) { return !pres(c) && (has(c, 'rate') || has(c, 'peak')); });
-            var lowLim = cands.some(function (c) { return !pres(c) && has(c, 'turndown') && !has(c, 'rate') && !has(c, 'peak'); });
-            var presLim = cands.some(function (c) { return pres(c) && !has(c, 'rate') && !has(c, 'peak') && !has(c, 'turndown'); });
+            var high = function (c) { return has(c, 'rate') || has(c, 'peak'); };
+            var holds = cands.filter(function (c) { return !pres(c); });
+            var highLim = holds.some(high), lowLim = holds.some(function (c) { return has(c, 'turndown') && !high(c); });
+            var presLim = cands.some(function (c) { return pres(c) && !high(c) && !has(c, 'turndown'); });
             // After 6.1.1 (UI audit): the advice may only name a pump this engine has found to work, so the rate-limited
             // remedy is checked — the same candidates at half the rate (two pumps in parallel; the pressure is unchanged).
             // Every candidate is already tried with up to the maximum number of heads, so "more heads" needs no extra run.
@@ -1065,14 +1067,19 @@
                 if (hr && hr.ok && hr.ranked.length) split = hr.ranked[0];
             }
             var parts = [];
-            var pPkTxt = F.pG(_opt(i.pReqPeak, _opt(i.pReq, 0)));
             if (highLim) parts.push('rate-limited: ' + (split
                 ? 'two of the ' + split.name + (split.label && split.label !== split.name ? ' (' + split.label + ')' : '') + ' in parallel, each at ' + F.galD(rate0 / 2) + ', would do it'
-                : 'no pump in this list reaches this rate at this pressure, not even two in parallel: lower the dose, the peak factor or the pressure, or use a pump outside this list'));
+                : 'no pump in this list suits this rate at this pressure, not even two in parallel: lower the dose, the peak factor or the pressure, or use a pump outside this list'));
             if (lowLim) parts.push('below turndown: dilute in a compatible carrier or use a smaller metering pump or head');
-            if (presLim) parts.push('pressure-limited: ' + (cands.some(function (c) { return !pres(c); })
-                ? 'the pumps that hold ' + pPkTxt + ' are the ones limited by rate'
-                : 'no pump in this list holds ' + pPkTxt + ': stage the injection pressure or use a pump outside this list'));
+            if (!holds.length) {
+                // the number the test uses: the rating of the discharge circuit, not the pressure the pump works at
+                var pr = _opt(i.pRating, _opt(i.pReq, 0)), top = Math.max.apply(null, cands.map(function (c) { return c.pMax; }));
+                parts.push('pressure-limited: ' + (top < pr - 1e-9
+                    ? 'no pump in this list reaches ' + F.pG(pr) + ', the minimum discharge-circuit rating (the highest: ' + F.pG(top) + '): stage the injection pressure or use a pump outside this list'
+                    : 'no pump in this list holds the pressure with this drive gas: raise the drive-gas pressure or use a pump outside this list'));
+            } else if (presLim && highLim !== lowLim) {
+                parts.push('pressure-limited: the pumps that hold the pressure with its margin are ' + (highLim ? 'limited by rate' : 'below their turndown'));
+            }
             reason = 'No feasible pump option (' + (parts.join('; ') || 'check the inputs') + ').';
         }
         var cur = null;

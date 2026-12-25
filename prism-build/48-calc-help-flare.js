@@ -65,7 +65,7 @@ shots: [S('view', 'Flare Emissions page', 0, ['#fe_qg@1', '#fe_ce@2']),
 S('res', 'Emissions box', '#fe_res .rbox:nth-child(2)')]
 }),
 
-dispersion: Q('dispersion', '52742aaf', 'H2S, SO2, plume, IDLH', 'NIOSH; ACGIH', 'flareghg h2sroe', {
+dispersion: Q('dispersion', 'c104b709', 'H2S, SO2, plume, IDLH', 'NIOSH; ACGIH', 'flareghg h2sroe', {
 notDocumented: [N('^ds_(l|h2s|heat|frad|ta|calc|hs|useh2s)')],
 purpose: 'Ground-level SO2 and H2S downwind of a flare or vent against IDLH, STEL and TWA.',
 what: ['Gaussian plume with plume rise. Screening only.'],
@@ -83,8 +83,8 @@ outputs: O(['Plume Rise & Effective Height|The plume spreads from **Effective he
 verdicts: V(['⚠|Screening only|Always shown; design needs a site study.', '✓|stays below|No zone; not in calm air.',
 '⚠|exceeds the|Control access and monitor in the band.', '✗|exceeds IDLH|Keep people out; cut the release.',
 '⚠|normally|A needs wind below {{6.7|windSpeed|1}}; B, E, F below {{11|windSpeed|0}}.', '⚠|outside|Peak beyond the curves: rough only.',
-'⚠|Calm wind|Below about {{4.47|windSpeed|0}} the plume model does not hold (provisional limit).', '⚠|model floor|The release-height wind is taken as the floor.',
-'⚠|mixing height|Height capped at an assumed lid (provisional).', '⚠|not assessed|Below the TWA but calm or capped: not shown as safe.']),
+'⚠|Calm wind|Below about {{4.47|windSpeed|0}} the plume model does not hold (provisional).', '⚠|model floor|The release-height wind is set to the floor.',
+'⚠|mixing height|Height capped at an assumed lid (provisional).', '⚠|not assessed|Below the TWA but calm, capped or still rising: not shown as safe.']),
 verdictCases: [{ set: { ds_cls: 'E', ds_heat: '5000' } }, { set: { ds_u10: '2' } }, { set: { ds_src: 'vent', ds_so2: '0', ds_h2s: '100', ds_hs: '0', ds_u10: '5', ds_cls: 'F' } }],
 example: { setup: ['H2S vent: SO2 0, H2S {{100|massRate}}, {{10|length}} high, {{5|windSpeed}}, D.'],
 result: ['Peak 74.6 ppm; STEL exceeded {{56|length}} to {{555|length}}.'],
