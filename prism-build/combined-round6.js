@@ -143,7 +143,7 @@
     M.open = function (kb) { closeMenus(M); if (o.rows || btn.classList.contains('wts-more')) ROWS(panel, moreRows(btn).concat(o.rows ? o.rows() : []), M); show(true); if (o.onOpen) o.onOpen(); if (kb) { var f = items()[0]; if (f) f.focus(); } };
     btn.addEventListener('click', function (e) { e.stopPropagation(); if (isOpen()) M.close(); else M.open(e.detail === 0); });
     btn.addEventListener('keydown', function (e) { if (e.key === 'ArrowDown' && !isOpen()) { e.preventDefault(); M.open(true); } });
-    if (o.pick) panel.addEventListener('click', function (e) { var r = e.target && e.target.closest ? e.target.closest(o.pick) : null; if (r && !r.hasAttribute('data-stay') && r.getAttribute('aria-disabled') !== 'true') M.close(); }, true);      // rows that stand in the page: the menu goes first, then the row does its work
+    if (o.pick) panel.addEventListener('click', function (e) { var r = e.target && e.target.closest ? e.target.closest(o.pick) : null; if (r && !r.hasAttribute('data-stay') && r.getAttribute('aria-disabled') !== 'true' && r.parentNode.getAttribute('data-role') !== 'items') M.close(); }, true);      // 'items' (cloud): such a row opens its own list in the panel      // rows that stand in the page: the menu goes first, then the row does its work
     panel.addEventListener('keydown', function (e) {
       if (e.defaultPrevented || !isOpen()) return;      // a panel that lies open inside the narrow header: that one answers
       if (e.key === 'Escape') { e.preventDefault(); e.stopPropagation(); M.close(); back(btn); return; }
@@ -503,13 +503,13 @@
     };
     // The menus of the header. Their markup stands in the page (PDF, units, ⋯) or comes from its module (Save, well, Quick Report).
     function groups(panel, r, list) {                  // the module's rows, asked again at every opening: {role: which}
-      Object.keys(list).forEach(function (k) { var g = panel.querySelector('[data-role="' + k + '"]'); if (!g) return; var l = H.rows(r, list[k]); ROWS(g, l.length ? (k === 'export' ? [{ sep: true }] : []).concat(l[0].head ? l : k === 'file' ? [{ head: pageName(r) }].concat(l) : l, k === 'export' ? [] : [{ sep: true }]) : [], { close: closeMenus, open: function () { groups(panel, r, list); } }); g.hidden = !l.length; });
+      Object.keys(list).forEach(function (k) { var g = panel.querySelector('[data-role="' + k + '"]'); if (!g) return; var l = H.rows(r, list[k]); ROWS(g, l.length ? [].concat(l[0].head ? l : k === 'file' ? [{ head: pageName(r) }].concat(l) : l, k === 'export' ? [] : [{ sep: true }]) : [], { close: closeMenus, open: function () { groups(panel, r, list); } }); if (l.length && k === 'export') g.insertBefore(mk('hr', 'wts-sep'), g.firstChild); g.hidden = !l.length; });
       var c = panel.querySelector('[data-role="common"]'); if (c) c.hidden = H.only(r);
     }
     function pageName(r) { return typeof __hubLabel === 'function' ? __hubLabel(r) : r; }
     H.fill = function () { var r = route(), p = $('pgExportPanel'), f = D.querySelector('[data-wts-project-toolbar] .wts-file-p'); if (p) groups(p, r, { first: 'first', export: 'export' }); if (f) groups(f, r, { file: 'file' }); H.saveState(); };
     H._init = function () {
-      var ub = $('pgUnitsBtn'), eb = $('pgExportBtn'), mb = $('pgMoreBtn'), rest = $('pgRest'), ph = D.querySelector('.page-header'), wb = $('pgWellBtn'), q = $('pgHelpBtn'), PICK = '.wts-row,.wts-b--l,.v5-hdr-btn,[data-wts-qr-tpl]';
+      var ub = $('pgUnitsBtn'), eb = $('pgExportBtn'), mb = $('pgMoreBtn'), rest = $('pgRest'), ph = D.querySelector('.page-header'), wb = $('pgWellBtn'), q = $('pgHelpBtn'), PICK = '.wts-row,.wts-b--l,.v5-hdr-btn,[data-wts-qr-tpl],[data-role=items] [role=menu] button';
       if (ub && $('pgUnitsPanel')) MENU(ub, $('pgUnitsPanel'), { group: true });
       if (eb && $('pgExportPanel')) MENU(eb, $('pgExportPanel'), { pick: '.wts-row', onOpen: H.fill });
       if (mb && rest && ph) { MENU(mb, rest, { group: true, isOpen: function () { return ph.classList.contains('ph-more'); }, show: function (on) { ph.classList.toggle('ph-more', on); }, onOpen: H.fill, pick: PICK.split(',').map(function (s) { return s + ':not([data-act=save])'; }).join(',') }); }

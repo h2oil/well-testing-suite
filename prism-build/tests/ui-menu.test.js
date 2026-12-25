@@ -24,7 +24,8 @@ module.exports = [
       F.go(app, 'choke'); app.click(ar); assert.deepStrictEqual(words(p), ['New project', 'Open…', 'Save as…'], 'the rows of another page are gone'); W.confirm = () => false; app.click(p.querySelector('[data-act=new]')); assert.ok(p.hidden, 'closed before the question');
       // a registered row whose label is only a symbol shows its title; the menu it opens stands in the panel, which stays open until something is picked
       W.WTS_project.registerToolbarItems([{ id: 'tst_cloud', label: '☁ ▾', title: 'Cloud projects: save, open', run: (e, b) => { const m = F.mk(app, 'div', '', '<button type="button">Save to cloud</button>'); m.setAttribute('role', 'menu'); m.firstChild.addEventListener('click', () => hit.push('cloud')); b.parentNode.appendChild(m); } }]);
-      app.click(ar); const c = p.querySelector('[data-item=tst_cloud]'); assert.strictEqual(c.textContent, 'Cloud projects: save, open'); app.click(c); assert.ok(!p.hidden, 'stays open'); app.click(p.querySelector('[data-role=items] [role=menu] button')); assert.deepStrictEqual(hit, ['list', 'cloud']); assert.ok(p.hidden); W.WTS_project.unregisterToolbarItem('tst_cloud');
+      app.click(ar); const c = p.querySelector('[data-item=tst_cloud]'); assert.strictEqual(c.textContent, 'Cloud projects: save, open'); app.click(c); assert.ok(!p.hidden, 'stays open'); app.click(p.querySelector('[data-role=items] [role=menu] button')); assert.deepStrictEqual(hit, ['list', 'cloud']); assert.ok(p.hidden);
+      const more = () => app.find('.page-header').classList.contains('ph-more'); app.click(app.$('pgMoreBtn')); app.click(p.querySelector('[data-item=tst_cloud]')); assert.ok(more(), 'the narrow panel stays open too'); app.click(p.querySelector('[data-role=items] [role=menu] button')); assert.ok(!more()); W.WTS_project.unregisterToolbarItem('tst_cloud');
     },
   },
   {
