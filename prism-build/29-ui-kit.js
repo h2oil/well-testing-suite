@@ -534,7 +534,7 @@
     // Once per device: where the buttons of the header went. A new line in the reminder line; it goes with × or "Show me".
     H.hint = function () {
       if (ls('wtspref_ui63_hint') || !$('pgBody')) return false; ls('wtspref_ui63_hint', '1'); var small = (G.innerWidth || 1280) <= 768;
-      NOTE({ id: 'ui63', keep: true, text: small ? 'Save, units, PDF and reports now stand behind ⋯ at the top. The search there finds every page and every field.' : 'Save, units, PDF and reports now stand in one line at the top. ' + (SIDE.ready() && SIDE.state().off ? 'The menu is behind ☰.' : 'The small icon beside the logo hides the menu.') + ' Ctrl+K finds every page and every field.',
+      NOTE({ id: 'ui63', keep: true, text: small ? 'Save, units, PDF and reports now stand behind ⋯ at the top. The search there finds every page and every field.' : 'Save, units, PDF and reports now stand in one line at the top. ' + (SIDE.ready() && SIDE.state().off ? 'The menu is behind ☰.' : 'The small icon beside the logo hides the menu.') + (mq('(pointer:coarse)') ? ' The search behind ⚲ finds every page and every field.' : ' Ctrl+K finds every page and every field.'),
         actions: [{ label: 'Show me', run: function () { NOTE('ui63'); var W = G.WTS_help; if (W && W.open) W.open('start', { section: 'screen' }); } }] }); return true;
     };
 
