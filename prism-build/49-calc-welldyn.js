@@ -217,6 +217,8 @@
         o.events = _clone(ST.events) || [];
         return o;
     }
+    // the state of the scenario as two marks, the settings and the events: an event the simulator already follows never hides or causes a changed setting
+    function _optsKey(set) { var o = _optsOf(set || _settings()), ev = o.events; delete o.events; return _hash(o) + '|' + _hash(ev); }
     // the parameters the transient reservoir still lacks, resolved as WTS_wd_res resolves them: the Scenario → Reservoir entries, then the
     // well's dyn.res, then the IPR parameters (μ comes from the fluid at p̄r when not entered; B is not used by the line source)
     function _resComplete(r) {
@@ -243,7 +245,7 @@
         ST.M = _read(); ST.mHash = _modelHash(ST.M);
         var set = _settings(), E = _E(), RC = _REC();
         ST.endT = set.duration_s;
-        ST.optsHash = _hash(_optsOf(set));
+        ST.optsHash = _optsKey(set);
         ST.modelStale = false; ST.settingsStale = false;
         if (!ST.M) { ST.err = { code: 'NO_MODEL', msg: 'The Well Performance model is not available.' }; return false; }
         if (!E) { ST.err = { code: 'MISSING_ENGINE', msg: 'The Well Dynamics engine is not available in this build.' }; return false; }
@@ -572,7 +574,7 @@
         if (F && F.ev && sn.t <= F.ev.t + 1e-9 && !_logHas(ST.sim.log, F.ev)) {
             ST.sim.refuse(F.ev, 'refused: the time step failed ' + _hms(Math.max(0, F.t - F.ev.t)) + ' after it (Continue from here)');
             var step = _evInStep(), n0 = ST.events.length;
-            ST.events = ST.events.filter(function (e) { return !_sameEv(e, F.ev); }); if (ST.events.length !== n0) { ST.evEdited = true; _evFollowed(step); }
+            if (ST.run) ST.runEv = ST.runEv.filter(function (e) { return !_sameEv(e, F.ev); }); else ST.events = ST.events.filter(function (e) { return !_sameEv(e, F.ev); }); if (ST.events.length !== n0) { _evMark(); _evFollowed(step); }
             // a replay file of this run must not schedule it again (its settings carry the create options' scenario events)
             if (ST.createOpts && Array.isArray(ST.createOpts.events)) ST.createOpts.events = ST.createOpts.events.filter(function (e) { return !_sameEv(e, F.ev); });
             refused = F.ev;
@@ -604,13 +606,24 @@
     }
     // the preset select always names the schedule that runs (it is printed in the report): the loaded preset, "(events edited)" after a change by
     // hand, "Own events" for a stored schedule that is no preset
-    function _presetName(k) { return k === 'own' ? 'Own events' : (PRESETS.filter(function (p) { return p[0] === k; })[0] || ['', k])[1]; }
+    function _presetName(k) { return k === 'replay' ? _replayName() : k === 'own' ? 'Own events' : (PRESETS.filter(function (p) { return p[0] === k; })[0] || ['', k])[1]; }
+    // the run of a replay file: "Replay file", with the preset whose events it had
+    function _replayName() {
+        var ev = ST.runEv0 || [], hit = ev.length ? PRESETS.filter(function (p) { return _evSame(ev, _presetDef(p[0]).ev); })[0] : null;
+        return 'Replay file' + (hit ? ' (' + hit[1] + ')' : '');
+    }
+    // while a replay is open the scenario fields stay the page's own: they are left out of the report, and a line says so
+    function _syncReplay() {
+        var c = _byId('wd_scen'), on = !!ST.run, h = _byId('wd_scen_rp'); if (h) h.style.display = on ? '' : 'none';
+        if (c && c.querySelectorAll) Array.prototype.forEach.call(c.querySelectorAll('[data-own]'), function (e) { if (e.classList) e.classList.toggle('rp-skip', on); });
+    }
     function _syncPresetSel() {
-        var sel = _byId('wd_preset'), k = ST.presetKey || 'steady'; if (!sel || !sel.querySelectorAll) return;
+        _syncReplay();
+        var sel = _byId('wd_preset'), k = ST.run ? 'replay' : ST.presetKey || 'steady'; if (!sel || !sel.querySelectorAll) return;
         var has = false;
         Array.prototype.forEach.call(sel.querySelectorAll('option'), function (o) {
-            var v = o.getAttribute('value'), t = _presetName(v) + (v === k && ST.evEdited && k !== 'own' ? ' (events edited)' : '');
-            if (v === 'own' && k !== 'own') { o.parentNode.removeChild(o); return; }
+            var v = o.getAttribute('value'), t = _presetName(v) + (v === k && ST.evEdited && k !== 'own' && k !== 'replay' ? ' (events edited)' : '');
+            if ((v === 'own' || v === 'replay') && k !== v) { o.parentNode.removeChild(o); return; }
             if (v === k) has = true;
             if (o.textContent !== t) o.textContent = t;
         });
@@ -619,7 +632,7 @@
     }
     // choosing a preset loads it at once; events changed by hand and a recorded run are only replaced after a question
     function _presetPick(key) {
-        if (key === 'own') { _syncPresetSel(); return null; }
+        if (key === 'own' || key === 'replay') { _syncPresetSel(); return null; }
         var ask = [ST.evEdited || ST.presetKey === 'own' ? 'the events you entered are replaced' : '', _hasData() ? 'the recorded run is discarded' : ''].filter(Boolean).join(' and ');
         if (ask && typeof G.confirm === 'function' && !G.confirm('Load the preset "' + _presetName(key) + '"? ' + ask.charAt(0).toUpperCase() + ask.slice(1) + '.')) { _syncPresetSel(); return { ok: false, code: 'CANCELLED' }; }
         return _preset(key);
@@ -635,8 +648,10 @@
         if (hit) { ST.presetKey = hit.k; ST.evEdited = !hit.same; } else { ST.presetKey = sel === 'steady' ? 'steady' : 'own'; ST.evEdited = true; }
     }
     // the schedule was changed while the simulator already follows the change: no "settings changed" for it
-    function _evFollowed(was) { if (was && _hasData()) ST.optsHash = _hash(_optsOf(_settings())); }
-    function _evInStep() { return !!ST.sim && ST.optsHash === _hash(_optsOf(_settings())); }
+    function _evFollowed(was) { if (was && _hasData()) ST.optsHash = String(ST.optsHash).split('|')[0] + '|' + _optsKey().split('|')[1]; }
+    // edited by hand = not (or no longer) the events of the preset
+    function _evMark() { ST.evEdited = ST.presetKey === 'own' || !_evSame(ST.events, _presetDef(ST.presetKey || 'steady').ev); }
+    function _evInStep() { return !!ST.sim && String(ST.optsHash).split('|')[1] === _optsKey().split('|')[1]; }
     function _preset(key) {
         var P = _presetDef(key);
         key = P.key;
@@ -786,12 +801,12 @@
         var r = RC.fromFile(src);
         if (!r.ok) { ST.note = 'The replay file could not be opened: ' + (r.errors && r.errors[0] || r.code) + '.'; _renderAll(); return r; }
         _dispose();
-        ST.run = r.run; ST.rec = r.rec; ST.err = null; ST.note = ''; ST.fail = null;   // 5.0 (welldyn48-05): a successful load clears an earlier error note
+        ST.run = r.run; ST.runEv = _cleanEvents(r.run.settings && r.run.settings.events) || []; ST.rec = r.rec; ST.err = null; ST.note = ''; ST.fail = null;   // 5.0 (welldyn48-05): a successful load clears an earlier error note
         var sp = r.rec.span(); ST.scrubT = sp[1];
         ST.endT = Math.max(sp[1], r.run.duration_s || 0);
         ST.runNote = 'Replay of "' + r.run.well.name + '" (' + _hmin(sp[1] - sp[0]) + ', recorded ' + String(r.run.created || '').slice(0, 10) + '). The stored well model is not changed.' +
             (r.warnings.length ? ' ' + r.warnings.map(function (w) { return w.msg; }).join(' ') : '');
-        ST.runWarnings = r.warnings;
+        ST.runWarnings = r.warnings; ST.runEv0 = _clone(ST.runEv);
         // the grid for the wellbore comes from a simulator of the file's model (no run); without an engine the recording still plays
         var M = _modelFromFile(r.run.model), E = _E();
         if (M && E) {
@@ -832,9 +847,9 @@
     function _caseSave(name) {
         var C = G.WTS_wd_cases; if (!C) return { ok: false, code: 'MISSING_ENGINE' };
         var set = _settings(), raw = {};
-        Object.keys(DEFS).forEach(function (id) { raw[id] = _val(id); });
+        Object.keys(DEFS).forEach(function (id) { raw[id] = _val(id); }); if (ST.run) raw.wd_preset = ST.presetKey || 'steady';
         var c = C.make({ name: name != null ? name : _val('wd_case_name'), settings: { opts: _optsOf(set), controls: raw }, events: _clone(ST.events) || [], duration_s: set.duration_s,
-            summary: _hasData() ? _summary() : null, note: '' });
+            summary: _hasData() && !ST.run ? _summary() : null, note: '' });       // a replay is not a run of this scenario
         var r = C.save(c);
         if (r && r.ok) { ST.note = 'Case "' + (c.name || 'unnamed') + '" saved with this well' + (r.dropped && r.dropped.length ? ' (' + r.dropped.length + ' older case(s) dropped to stay within 20 cases / 24 kB)' : '') + '.'; _setCtl('wd_case_name', ''); }
         else ST.note = 'The case was not saved: ' + ((r && r.errors && r.errors[0]) || (r && r.code) || 'unknown') + '.';
@@ -1211,9 +1226,10 @@
         var t = ST.sim ? ST.sim.state.t : 0, rows = [];
         var log = ST.rec ? ST.rec.events() : [];
         log.forEach(function (e) { rows.push('<tr class="ro"><td>' + _hms(e.t) + '</td><td>' + _esc(_evLabel(e)) + '</td><td>' + _esc(e.src || '') + '</td><td>' + (e.ignored ? (/^refused/.test(String(e.ignored)) ? '' : 'ignored: ') + _esc(String(e.ignored).slice(0, 80)) : 'applied') + '</td></tr>'); });
-        ST.events.forEach(function (e, i) {
+        // a replay lists what its run had, and, once it is continued, what is still to come; never the page's own schedule
+        (ST.run ? (ST.sim ? ST.runEv.filter(function (e) { return !_logHas(log, e); }) : []) : ST.events).forEach(function (e, i) {
             if (e.t < t - 1e-9 && ST.sim && t > 0) return;
-            rows.push('<tr><td>' + _hms(e.t) + '</td><td>' + _esc(_evLabel(e)) + '</td><td>' + _esc(e.src || 'scenario') + '</td><td><button type="button" class="btn btn-secondary wd-x" data-act="evdel" data-i="' + i + '" aria-label="Delete event">&#10005;</button></td></tr>');
+            rows.push('<tr><td>' + _hms(e.t) + '</td><td>' + _esc(_evLabel(e)) + '</td><td>' + _esc(e.src || 'scenario') + '</td><td>' + (ST.run ? '' : '<button type="button" class="btn btn-secondary wd-x" data-act="evdel" data-i="' + i + '" aria-label="Delete event">&#10005;</button>') + '</td></tr>');
         });
         tb.innerHTML = rows.length ? rows.join('') : '<tr><td colspan="4" class="wd-hint">No events: the well runs at its settings. Add events below or pick a preset.</td></tr>';
     }
@@ -1234,6 +1250,7 @@
         }
     }
     function _evAdd() {
+        if (ST.run && !ST.sim) { ST.note = 'A replay file is open: go to a moment and press Continue from here, or close the replay to edit your own events.'; _renderNote(); return null; }
         var th = _numv('wd_ev_t'), ty = _val('wd_ev_type'), v = _evValue(ty, _canon(function () { return _numv('wd_ev_v'); }));
         if (!_fin(th) || th < 0) { ST.note = 'Enter the event time in hours (0 or more).'; _renderNote(); return null; }
         var t = th * 3600, now = ST.sim ? ST.sim.state.t : 0;
@@ -1245,9 +1262,9 @@
         if (!chk.ok) { ST.note = 'Event not added: ' + chk.msg; _renderNote(); return null; }
         var args = chk.args;
         var e = { t: t, type: ty, args: args, src: 'user' };
-        var step = _evInStep();
-        ST.events.push(e); ST.events.sort(function (a, b) { return a.t - b.t; }); ST.evEdited = true;
-        if (ST.sim) { ST.sim.schedule([e]); _evFollowed(step); }
+        var step = _evInStep(), L = ST.run ? ST.runEv : ST.events;       // the page's own schedule stays as it is while a replay is open
+        L.push(e); L.sort(function (a, b) { return a.t - b.t; }); if (!ST.run) _evMark();
+        if (ST.sim) { ST.sim.schedule([e]); if (!ST.run) _evFollowed(step); }
         ST.note = '';
         _renderEvents(); _renderNote(); _syncPresetSel();
         return e;
@@ -1326,6 +1343,7 @@
             var res = set.reservoir || {}, inp = [];
             var ir = function (l, v) { inp.push('<div class="rrow"><span class="rl">' + _esc(l) + '</span><span class="rv wd-rvt">' + _esc(v) + '</span></div>'); };
             ir('Well', (ST.run ? ST.run.well.name : _wellName()) + ' — ' + _modelSummary(M));
+            if (ST.run) ir('Preset', _replayName());
             ir('Start', set.start === 'static' ? 'static well (' + ((set.static && set.static.kind) || 'liquid') + ')' : 'steady flow at the nodal operating point');
             ir('Reservoir', res.mode === 'transient' ? 'transient (radial, superposition; prior ' + ({ steady: 'steady', none: 'none', shutin: 'shut in' }[res.prior && res.prior.kind] || '—') + ')' : 'steady inflow (IPR)');
             ir('Closure / cells', (set.closure === 'driftflux' ? 'drift flux everywhere' : 'gradient correlation, drift flux at low velocity') + ' · ' + (set.cells || 60) + ' cells');
@@ -1536,7 +1554,7 @@
                 '<div class="chart-wrap"><canvas id="wd_cv_rtrend" role="img" aria-label="Run trend: rate and pressures against time"></canvas></div></div>') +
             '<div class="wd-rgrid"><div class="rbox" id="wd_rstates"></div><div><div class="rbox" id="wd_rverd"></div><div class="rbox" id="wd_rprov"></div></div></div>' +
             '<div class="wd-notes" id="wd_notesbox" style="margin:var(--wd-gap) 0"></div></div>';
-        var scen = _card('Scenario', '<div class="fg">' +
+        var scen = _card('Scenario', '<div class="wd-hint rp-skip" id="wd_scen_rp" style="display:none">A replay file is open. The fields below are your own scenario; the settings of the replay stand under Inputs.</div><div class="fg" data-own>' +
                 _fg('wd_preset', 'Preset', { options: PRESETS }) +
                 '<div class="fg-item rp-skip"><label>&nbsp;</label><button type="button" class="btn btn-secondary" data-act="preset">Apply preset</button></div>' +
                 _fg('wd_start', 'Start', { options: [['steady', 'Steady flow (nodal point)'], ['static', 'Static well']] }) +
@@ -1549,12 +1567,12 @@
                 _fg('wd_fallback', 'Liquid fallback (provisional)', { check: true }) +
                 _fg('wd_belfroid', 'Belfroid correction (provisional)', { check: true }) +
                 _fg('wd_backflow', 'Back-flow to the formation (provisional)', { check: true }) +
-                '</div><div class="wd-sub">Reservoir</div><div class="fg">' +
+                '</div><div class="wd-sub" data-own>Reservoir</div><div class="fg" data-own>' +
                 _fg('wd_resmode', 'Inflow in time', { options: [['ipr', 'Steady inflow (IPR, default)'], ['transient', 'Transient radial (superposition)']] }) +
                 _fg('wd_prior', 'Prior history', { options: [['auto', 'From the start'], ['steady', 'Steady'], ['none', 'None'], ['shutin', 'Shut in']] }) +
                 _fg('wd_prior_h', 'Prior time', { unit: 'h' }) +
                 '<div class="fg-item rp-skip"><label>&nbsp;</label><button type="button" class="btn btn-secondary" data-act="prism">Import from PRiSM</button></div></div>' +
-                '<div class="fg" id="wd_res_t">' + _fg('wd_k', 'Permeability k', { unit: 'md', ph: '—' }) + _fg('wd_h', 'Net thickness h', { unit: 'ft', ph: '—' }) + _fg('wd_phi', 'Porosity φ', { unit: 'fraction', ph: '—' }) +
+                '<div class="fg" id="wd_res_t" data-own>' + _fg('wd_k', 'Permeability k', { unit: 'md', ph: '—' }) + _fg('wd_h', 'Net thickness h', { unit: 'ft', ph: '—' }) + _fg('wd_phi', 'Porosity φ', { unit: 'fraction', ph: '—' }) +
                 _fg('wd_ct', 'Total compressibility c_t', { unit: '1/psi', ph: '—' }) + _fg('wd_mu', 'Viscosity μ', { unit: 'cp', ph: '—' }) + _fg('wd_B', 'Formation volume factor B', { unit: 'rb/STB', ph: '—' }) +
                 _fg('wd_rw', 'Wellbore radius r_w', { unit: 'ft', ph: '—' }) + _fg('wd_re', 'Drainage radius r_e', { unit: 'ft', ph: '—' }) + _fg('wd_S', 'Skin S', { ph: '—' }) +
                 '<div class="wd-hint" id="wd_res_miss" style="grid-column:1/-1"></div></div>' +
@@ -1580,7 +1598,7 @@
     // ── events on #wd_root ───────────────────────────────────────────────────
     function _onSettings() {
         _syncScenario();
-        var h = _hash(_optsOf(_settings()));
+        var h = _optsKey();
         if (h !== ST.optsHash) {
             if (_hasData() || ST.run) ST.settingsStale = true;
             else _build('settings');
@@ -1628,7 +1646,7 @@
                 case 'evadd': _evAdd(); break;
                 case 'cycgo': _cycleApply(false); break;
                 case 'cycoff': _cycleApply(true); break;
-                case 'evdel': var i = +b.getAttribute('data-i'); if (ST.events[i]) { ST.events.splice(i, 1); ST.evEdited = true; if (!_hasData()) _build('events'); else ST.note = 'The event is removed from the scenario; the running simulator keeps the events already scheduled (Reset to apply).'; _renderAll(); } break;
+                case 'evdel': var i = +b.getAttribute('data-i'); if (ST.events[i]) { ST.events.splice(i, 1); _evMark(); if (!_hasData()) _build('events'); else ST.note = 'The event is removed from the scenario; the running simulator keeps the events already scheduled (Reset to apply).'; _renderAll(); } break;
                 case 'casesave': _caseSave(); break;
                 case 'caseload': _caseLoad(b.getAttribute('data-id')); break;
                 case 'casedel': _caseRemove(b.getAttribute('data-id')); break;
@@ -1711,7 +1729,7 @@
         var M = _read(), h = _modelHash(M);
         _syncScenario();
         if (ST.run) { _renderAll(); _publish(); return; }
-        var oh = _hash(_optsOf(_settings()));
+        var oh = _optsKey();
         if (!ST.sim || h !== ST.mHash || oh !== ST.optsHash) {
             if (ST.sim && _hasData() && h !== ST.mHash) ST.modelStale = true;
             else if (ST.sim && _hasData() && oh !== ST.optsHash) ST.settingsStale = true;

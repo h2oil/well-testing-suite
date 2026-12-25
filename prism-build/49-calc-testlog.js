@@ -315,15 +315,19 @@
     // another event keeps it and is named (a row holds one event)
     function _chokeSplit() {
         var T = G.WTS_testlog, done = [], kept = [];
-        T.mixedChokes(ST.rows, { setup: ST.setup }).forEach(function (m) { m.changes.forEach(function (i) { var r = ST.rows[i]; if (r.event && r.event.type) kept.push(i + 1); else { _set(r, 'event.type', 'choke'); done.push({ t: r.t, choke: r.choke_64, i: i }); } }); });
+        T.mixedChokes(ST.rows, { setup: ST.setup }).forEach(function (m) { m.changes.forEach(function (i) { var r = ST.rows[i]; if (r.event && r.event.type) kept.push(i + 1); else { _set(r, 'event.type', 'choke'); done.push({ r: r, i: i }); } }); });
         ST.ckUndo = done.length ? done : null;
         _note((done.length ? 'Event "choke" set in row' + (done.length > 1 ? 's ' : ' ') + done.map(function (x) { return x.i + 1; }).join(', ') + '.' : '') +
             (kept.length ? ' Row' + (kept.length > 1 ? 's ' : ' ') + kept.join(', ') + ' already ha' + (kept.length > 1 ? 've' : 's') + ' another event: set "choke" there by hand if the period starts there.' : ''));
         _commit(true);
     }
     function _chokeUndo() {
-        (ST.ckUndo || []).forEach(function (x) { var r = ST.rows[x.i]; if (r && r.t === x.t && r.choke_64 === x.choke && r.event && r.event.type === 'choke') _set(r, 'event.type', null); });
-        ST.ckUndo = null; _note('The events are taken out again.'); _commit(true);
+        // the rows themselves, not their numbers: rows may have been inserted, deleted or sorted since
+        var L = ST.ckUndo || [], n = 0;
+        L.forEach(function (x) { if (ST.rows.indexOf(x.r) !== -1 && x.r.event && x.r.event.type === 'choke') { _set(x.r, 'event.type', null); n++; } });
+        ST.ckUndo = null;
+        _note(n === L.length ? 'The events are taken out again.' : n ? n + ' of the ' + L.length + ' events are taken out; the other rows were changed or deleted.' : 'Nothing to take out: those rows were changed or deleted.');
+        _commit(true);
     }
     function _selected() { var d = _doc(); if (!d) return []; return Array.prototype.slice.call(d.querySelectorAll('#tl_grid .tl-sel')).filter(function (c) { return c.checked; }).map(function (c) { return +c.getAttribute('data-r'); }); }
     function _fresh(r) { ST.fresh = (ST.fresh || []).filter(function (x) { return ST.rows.indexOf(x) !== -1; }); ST.fresh.push(r); return r; }

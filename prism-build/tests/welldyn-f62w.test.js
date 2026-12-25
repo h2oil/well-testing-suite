@@ -114,4 +114,39 @@ module.exports = [
       assert.ok(app.el('wd_kpis').classList.contains('rp-skip') && app.el('wd_rkpi').children.length >= 5);
     },
   },
+  // ── repair round ──
+  {
+    name: 'F62R-19 a replay file: the report names the run of the file and lists only its events; the page keeps its own scenario for afterwards',
+    wp: WP,
+    run(app, assert) {
+      const W = app.win; example(app, 'gas'); go(app, 'welldyn'); pick(app, 'beanup'); run(app, 4000); app.click(app.el('wd_step')); const file = JSON.stringify(P(app).runFile(false));
+      W.confirm = () => true; pick(app, 'shutin'); assert.strictEqual(selText(app), 'Shut-in build-up');
+      P(app).load(file); app.flush(30);
+      const evTxt = () => txt(app.el('wd_evbody')), rep = () => JSON.stringify(W.WTS_reportModel.page());
+      assert.strictEqual(selText(app), 'Replay file (Bean-up steps)'); assert.ok(!/Shut in/.test(evTxt()) && (evTxt().match(/Bean/g) || []).length === 2, evTxt());
+      assert.ok(/Replay file \(Bean-up steps\)/.test(rep()) && !/Shut-in build-up/.test(rep()) && !/"Preset","Shut/.test(rep()));
+      app.input(app.el('wd_ev_t'), '9'); app.el('wd_ev_type').value = 'open'; app.click(app.find('[data-act="evadd"]')); assert.ok(/A replay file is open/.test(txt(app.el('wd_note'))), txt(app.el('wd_note')));
+      app.flush(1000); go(app, 'home'); go(app, 'welldyn'); assert.strictEqual(selText(app), 'Replay file (Bean-up steps)');
+      app.click(app.find('[data-act="closerun"]')); app.flush(30);
+      assert.strictEqual(selText(app), 'Shut-in build-up'); assert.deepStrictEqual(evs(app).map((e) => [e[0], e[1]]), [[2, 'shutin']]); assert.ok(/Shut-in build-up/.test(rep()));
+      assert.strictEqual(app.errors.length, 0, app.errors.map((x) => x.message).join('; '));
+    },
+  },
+  {
+    name: 'F62R-20 an event added between two setting changes: set back, the message goes away; an event taken out again leaves the plain preset',
+    wp: WP,
+    run(app, assert) {
+      example(app, 'gas'); go(app, 'welldyn');
+      const add = (h, type, v) => { app.input(app.el('wd_ev_t'), h); app.el('wd_ev_type').value = type; app.input(app.el('wd_ev_v'), v || ''); app.click(app.find('[data-act="evadd"]')); };
+      let asked = 0; app.win.confirm = () => { asked++; return true; };
+      pick(app, 'shutin'); add('5', 'open'); assert.strictEqual(selText(app), 'Shut-in build-up (events edited)');
+      app.click(app.findAll('[data-act="evdel"]')[1]); assert.deepStrictEqual(evs(app).map((e) => [e[0], e[1]]), [[2, 'shutin']]); assert.strictEqual(selText(app), 'Shut-in build-up');
+      app.click(app.el('wd_reset')); app.flush(30); asked = 0; pick(app, 'cycle'); assert.strictEqual(asked, 0, 'nothing of yours is lost: no question');
+      pick(app, 'steady'); run(app, 60); app.click(app.el('wd_step'));
+      const cells = (v) => { app.input(app.el('wd_cells'), v); app.fire(app.el('wd_cells'), 'change'); app.flush(20); }, ban = () => txt(app.el('wd_banner'));
+      cells('80'); assert.ok(/settings changed/.test(ban())); add('5', 'bean', '16'); assert.ok(/settings changed/.test(ban()), 'the event does not hide the changed setting');
+      cells('60'); assert.strictEqual(P(app).state().settingsStale, false); assert.ok(!/settings changed/.test(ban()), ban());
+      go(app, 'home'); go(app, 'welldyn'); assert.ok(!/settings changed/.test(ban()), ban());
+    },
+  },
 ];

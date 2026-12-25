@@ -39,4 +39,16 @@ module.exports = [
       const li = app.findAll('#ig_sch .info-bar div').map((d) => d.textContent); assert.ok(li.length >= 2 && /^1 .* ft MD: .* SF \d/.test(li[0]), JSON.stringify(li));
     },
   },
+  {
+    name: 'F62R-25 the numbers of the sketch stand clear of the string and of the packer, also at the crowded bottom of the hole',
+    wp: WP,
+    run(app, assert) {
+      open(app); const h = app.el('ig_sch').innerHTML, num = [], tick = [], box = [];
+      h.replace(/<text x="([\d.]+)" y="([\d.]+)"[^>]*font-size="10" font-weight="700">(\d)<\/text>/g, (m, x, y, n) => { num.push([+x, +y, n]); return m; });
+      h.replace(/<g aria-label="(\d)"><line x1="([\d.]+)" y1="([\d.]+)" x2="([\d.]+)" y2="([\d.]+)"/g, (m, n, x1, y1, x2) => { tick.push([n, Math.min(+x1, +x2), Math.max(+x1, +x2)]); return m; });
+      h.replace(/<rect x="([\d.]+)" y="([\d.]+)" width="8" height="8"/g, (m, x, y) => { box.push([+x, +y]); return m; });
+      assert.ok(num.length >= 2 && tick.length === num.length && box.length === 2, JSON.stringify([num, tick, box]));
+      num.forEach(([x, y, n]) => { const t = tick.find((q) => q[0] === n); assert.ok(x > t[2] || x + 8 < t[1], n + ' at ' + x + ' beside the marker ' + t); box.forEach(([bx, by]) => assert.ok(x > bx + 8 || x + 8 < bx || y < by || y - 8 > by + 8, n + ' over the packer')); });
+    },
+  },
 ];

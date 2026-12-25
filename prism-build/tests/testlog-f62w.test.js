@@ -77,4 +77,19 @@ module.exports = [
       assert.ok(!plain(app.win.WTS_testlog_page.state().rows).slice(6).some((r) => r.event), 'pasted'); assert.strictEqual(app.errors.length, 0);
     },
   },
+  {
+    name: 'F62R-24 Undo of the choke events finds its rows after a row was inserted or deleted above, and says what it took out',
+    wp: WP,
+    run(app, assert) {
+      seed(app, TEN); open(app); const ev = () => plain(app.win.WTS_testlog_page.state().rows).filter((r) => r.event).length;
+      const tick = (r) => { app.findAll('#tl_grid .tl-sel')[r].checked = true; };
+      app.click(app.el('tl_ck_split')); app.flush(30); assert.strictEqual(ev(), 2);
+      tick(1); app.click(app.el('tl_ins')); app.flush(30); app.click(app.el('tl_ck_undo')); app.flush(30);
+      assert.strictEqual(ev(), 0); assert.strictEqual(txt(app.el('tl_msg')), 'The events are taken out again.'); assert.strictEqual(st(app).periods.length, 1);
+      app.click(app.el('tl_ck_split')); app.flush(30); tick(0); app.click(app.el('tl_del')); app.flush(30); app.click(app.el('tl_ck_undo')); app.flush(30); assert.strictEqual(ev(), 0);
+      // one of the two rows deleted: the other is undone and the message says so
+      app.click(app.el('tl_ck_split')); app.flush(30); const k = plain(app.win.WTS_testlog_page.state().rows).findIndex((r) => r.event); tick(k); app.click(app.el('tl_del')); app.flush(30); app.click(app.el('tl_ck_undo')); app.flush(30);
+      assert.strictEqual(ev(), 0); assert.match(txt(app.el('tl_msg')), /^1 of the 2 events/);
+    },
+  },
 ];

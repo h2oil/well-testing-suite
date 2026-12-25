@@ -84,4 +84,87 @@ module.exports = [
       assert.ok(S(app).chk.items.some((i) => i.code === 'MIDPERF'), 'without both depths it is still asked for');
     },
   },
+  // ── repair round: the reading of a pasted survey, what may replace a good one, filled-in directions ──
+  {
+    name: 'F62R-13 thousands commas with spaces or commas between the columns: 2,000 is two thousand feet, never two',
+    wp: WP,
+    run(app, assert) {
+      go(app, 'wellperf'); example(app, 'gas');
+      const E2 = [[2000, 0, 0], [3000, 20, 0], [10000, 30, 0]], E3 = [[2000, 0, 90], [3000, 20, 90], [10000, 30, 90]];
+      paste(app, '2000\t0\n3000\t20\n10000\t30'); const tvd = S(app).W.nodes.midPerfTvd, q = app.win.WTS_state.wellperf.op.q; assert.near(tvd, 9272.6, 0.1);
+      [['2,000 0\n3,000 20\n10,000 30', E2], ['2,000 0 90\n3,000 20 90\n10,000 30 90', E3], ['2,000, 0, 90\n3,000, 20, 90\n10,000, 30, 90', E3], ['2,000,0,90\n3,000,20,90\n10,000,30,90', E3],
+        ['2,000,0\n3,000,20\n10,000,30', E2], ['2,000 ft 0°\n3,000 ft 20°\n10,000 ft 30°', E2], ['2000,0,090\n3000,20,090\n10000,30,090', E3], ['2 000\t0\t90\n3 000\t20\t90\n10 000\t30\t90', E3],
+      ].forEach(([t, want]) => { example(app, 'gas'); const m = paste(app, t); assert.deepStrictEqual(survey(app), want, t + ' → ' + m); assert.ok(/^✓ 3 station/.test(m), t + ' → ' + m); });
+      example(app, 'gas'); paste(app, '2,000 0\n3,000 20\n10,000 30'); assert.near(S(app).W.nodes.midPerfTvd, tvd, 1e-9); assert.strictEqual(app.win.WTS_state.wellperf.op.q, q);
+      paste(app, '2,000 0\n3,000 20\n3,500 30\n10,000 30'); assert.deepStrictEqual(survey(app).map((r) => r[0]), [2000, 3000, 3500, 10000]);
+    },
+  },
+  {
+    name: 'F62R-14 a paste that can be read in two ways, or with depths a thousand times too small, is refused and the survey stays',
+    wp: WP,
+    run(app, assert) {
+      go(app, 'wellperf'); example(app, 'gas'); const sv = survey(app), q = app.win.WTS_state.wellperf.op.q;
+      [['2000 30,5 90\n10000 30,5 90', /two ways in row 1 \("2000 30,5 90"\), row 2/], ['2 000 0 90\n10 000 30 90', /two ways/], ['2\t0\t0\n3\t20\t0\n10\t30\t0', /deepest station is at 10 ft and the perforations are at 9,950 ft/]].forEach(([t, re]) => {
+        const m = paste(app, t); assert.ok(/^⚠ Nothing was pasted; the survey in the table stays/.test(m) && re.test(m), m);
+        assert.deepStrictEqual(survey(app), sv); assert.strictEqual(app.win.WTS_state.wellperf.op.q, q); assert.strictEqual(app.el('wp_pastet_survey').value, t, 'the pasted text stays');
+      });
+    },
+  },
+  {
+    name: 'F62R-15 MD and TVD pasted into MD · Inc · Azi, or the deepest / only inclined / most rows unusable: the good survey stays; an azimuth of −15 is 345',
+    wp: WP,
+    run(app, assert) {
+      go(app, 'wellperf'); example(app, 'gas'); const sv = survey(app), q = app.win.WTS_state.wellperf.op.q, tvd = S(app).W.nodes.midPerfTvd;
+      [['0 0\n100 100\n5000 4800\n9000 8100', /looks like a TVD.*choose "MD · TVD" first/], ['0 0\n50 50\n100 100\n150 150\n170 170\n1000 980\n5000 4800\n9950 8500', /looks like a TVD/], ['0 0\n50 50\n100 100\n150 150', /looks like a TVD/],
+        ['0 0 0\n2000 0 0\n3000 20 90\n10000 300 90', /deepest station cannot be used: row 4 \(10,000 ft\): inclination 300° is not between/],
+        ['0 0 0\n2000 0 0\n3000 20 400\n4000 0 0\n10000 0 0', /inclined stations cannot be used: row 3 \(3,000 ft\): azimuth 400°/],
+        ['0 0 0\n30000 20 90\n3500 30 90\n4000 30 90\n10000 30 90', /Too many rows cannot be used/]].forEach(([t, re]) => {
+        const m = paste(app, t); assert.ok(/^⚠ Nothing was pasted; the survey in the table stays/.test(m) && re.test(m), m);
+        assert.deepStrictEqual(survey(app), sv, t); assert.strictEqual(app.win.WTS_state.wellperf.op.q, q); assert.strictEqual(S(app).W.nodes.midPerfTvd, tvd);
+      });
+      paste(app, '0 0 0\n2000 0 0\n3000 20 -15\n10000 30 -15'); assert.deepStrictEqual(survey(app), [[0, 0, 0], [2000, 0, 0], [3000, 20, 345], [10000, 30, 345]]);
+      assert.near(S(app).W.nodes.midPerfTvd, 2000 + arc(1000, 0, 20) + (arc(7000, 20, 30)) - (() => { const i = (20 + 10 * 6950 / 7000); return arc(7000, 20, 30) - arc(6950, 20, i); })(), 1e-6);
+      // rows with an empty first column (cells copied with the column on the left)
+      paste(app, '\t2000\t0\t0\n\t3000\t20\t90\n\t10000\t30\t90'); assert.deepStrictEqual(survey(app), [[2000, 0, 0], [3000, 20, 90], [10000, 30, 90]]);
+    },
+  },
+  {
+    name: 'F62R-16 an azimuth entered afterwards runs down through the stations that had none (also after a reload); a given one stays',
+    wp: WP,
+    run(app, assert) {
+      go(app, 'wellperf'); example(app, 'gas'); paste(app, '0 0\n2000 0\n3000 20\n3500 30\n10000 30'); const tvd = S(app).W.nodes.midPerfTvd; assert.near(tvd, 9018.258, 0.001);
+      const cell = (r, c) => app.findAll('#wp_tbl_survey tbody tr')[r].querySelector('[data-c="' + c + '"]');
+      const type = (r, v) => { app.input(cell(r, 2), v); app.fire(cell(r, 2), 'change'); app.flush(400); };
+      assert.strictEqual(cell(3, 2).value, '', 'a direction that was not given is not shown as 0');
+      go(app, 'home'); go(app, 'wellperf'); assert.strictEqual(cell(3, 2).value, ''); assert.ok(/direction \(azimuth\) is not given/.test(txt(app.el('wp_tblw_survey'))));
+      type(2, '135'); assert.deepStrictEqual(survey(app), [[0, 0, 0], [2000, 0, 0], [3000, 20, 135], [3500, 30, 135], [10000, 30, 135]]);
+      assert.near(S(app).W.nodes.midPerfTvd, tvd, 1e-9); assert.ok(/No azimuth in rows 4, 5/.test(txt(app.el('wp_tblw_survey'))));
+      type(2, '45'); assert.deepStrictEqual(survey(app).map((r) => r[2]), [0, 0, 45, 45, 45]); assert.near(S(app).W.nodes.midPerfTvd, tvd, 1e-9);
+      go(app, 'home'); go(app, 'wellperf'); type(3, '45'); type(4, '60'); assert.strictEqual(txt(app.el('wp_tblw_survey')), ''); type(2, '50'); assert.deepStrictEqual(survey(app).map((r) => r[2]), [0, 0, 50, 45, 60]);
+    },
+  },
+  {
+    name: 'F62R-17 the line "direction is not given" belongs to its survey and its well: gone on an example, on a new well; back on the first well',
+    wp: WP,
+    run(app, assert) {
+      const W = app.win, L = () => txt(app.el('wp_tblw_survey')); go(app, 'wellperf'); example(app, 'gas'); paste(app, '0 0\n2000 0\n3000 20\n10000 30'); assert.ok(/not given/.test(L()));
+      example(app, 'oil'); assert.strictEqual(L(), '');
+      example(app, 'gas'); paste(app, '0 0\n2000 0\n3000 20\n10000 30'); app.flush(400); const w1 = W.WTS_wells.active();
+      W.WTS_wells.create('Well 2'); app.flush(400); go(app, 'home'); go(app, 'wellperf'); assert.notStrictEqual(W.WTS_wells.active(), w1); assert.deepStrictEqual(survey(app), []); assert.strictEqual(L(), '');
+      W.WTS_wells.switchTo(w1); app.flush(400); go(app, 'home'); go(app, 'wellperf'); assert.strictEqual(survey(app).length, 4); assert.ok(/not given/.test(L()));
+      assert.strictEqual(app.errors.length, 0);
+    },
+  },
+  {
+    name: 'F62R-18 inclined stations typed but not usable beside a vertical survey: Checks says that the well is solved as vertical',
+    wp: WP,
+    run(app, assert) {
+      const W = app.win; go(app, 'wellperf'); example(app, 'gas'); W.WTS_wp_model.write(app.toWin({ survey: [[0, 0, 0], [2000, 0, 0]] })); go(app, 'home'); go(app, 'wellperf');
+      assert.ok(!/vertical well/.test(txt(app.el('wp_verd'))));
+      app.click(app.find('[data-act="add"][data-t="survey"]'));
+      const cell = (r, c) => app.findAll('#wp_tbl_survey tbody tr')[r].querySelector('[data-c="' + c + '"]');
+      app.input(cell(2, 0), '1500'); app.input(cell(2, 1), '20'); app.fire(cell(2, 1), 'change'); W.calcWellPerf(); app.flush(100);
+      assert.ok(/⚠ solved as a vertical well: the 1 inclined station\(s\)/.test(txt(app.el('wp_verd'))), txt(app.el('wp_verd')).slice(0, 200));
+    },
+  },
 ];

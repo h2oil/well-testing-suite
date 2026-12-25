@@ -1073,7 +1073,7 @@
                 var tcol = mk.color || T.yellow;
                 g.push('<g aria-label="' + _esc(mk.label || 'marker') + '"><line x1="' + (q.x + nx * 16).toFixed(1) + '" y1="' + (q.y + ny * 16).toFixed(1) + '" x2="' + (q.x - nx * 16).toFixed(1) + '" y2="' + (q.y - ny * 16).toFixed(1) + '" stroke="' + tcol + '" stroke-width="3" stroke-linecap="round"/>' +
                     '<circle cx="' + q.x.toFixed(1) + '" cy="' + q.y.toFixed(1) + '" r="4" fill="' + tcol + '" stroke="' + T.bg + '" stroke-width="1.5"/></g>');
-                labs.push({ side: 1, x: q.x + 20, y: q.y, t: mk.label || '', c: tcol });
+                labs.push({ side: 1, x: q.x + 20, xo: q.x - 20, y: q.y, t: mk.label || '', c: tcol });      // xo: where a label on the other side starts, outside the string
             } else if (mk.kind === 'packer') {
                 [-1, 1].forEach(function (sd) { g.push('<rect x="' + (q.x + sd * nx * 13 - 4).toFixed(1) + '" y="' + (q.y + sd * ny * 13 - 4).toFixed(1) + '" width="8" height="8" fill="' + (mk.color || '#9ca3af') + '" stroke="' + T.bg + '"/>'); });
                 labs.push({ side: 1, x: q.x + 20, y: q.y, t: mk.label || 'packer', c: mk.color || '#9ca3af' });
@@ -1143,7 +1143,7 @@
         for (var kp = 0; kp <= 160; kp++) { var qp = interp(path, mdMax * kp / 160); if (qp) pathPts.push(qp); }
         var placedL = [], fx0 = mL + 2, fx1 = secW - 4, fy0 = mT + 8, fy1 = mT + ah - 4;
         var boxOf = function (l, sd, ty) {
-            var tw = String(l.t).length * 6 + 2, tx = l.x + sd * 8, lx = sd > 0 ? tx : tx - tw;
+            var tw = String(l.t).length * 6 + 2, tx = (sd !== l.side && l.xo != null ? l.xo : l.x) + sd * 8, lx = sd > 0 ? tx : tx - tw;
             if (lx < fx0) lx = fx0; if (lx + tw > fx1) lx = fx1 - tw;
             return { x0: lx, x1: lx + tw, y0: ty - 8, y1: ty + 4 };
         };
@@ -1162,7 +1162,7 @@
             if (!pick) pick = soft || { sd: l.side, ty: _clamp(l.y, fy0, fy1), b: boxOf(l, l.side, _clamp(l.y, fy0, fy1)) };
             placedL.push(pick.b);
             var ax = pick.sd > 0 ? pick.b.x0 : pick.b.x1;
-            if (Math.abs(pick.ty - l.y) > 2 || pick.sd !== l.side) g.push('<line x1="' + l.x.toFixed(1) + '" y1="' + l.y.toFixed(1) + '" x2="' + (ax - pick.sd * 2).toFixed(1) + '" y2="' + (pick.ty - 2).toFixed(1) + '" stroke="' + l.c + '" stroke-opacity="0.6"/>');
+            if (Math.abs(pick.ty - l.y) > 2 || pick.sd !== l.side) g.push('<line x1="' + (pick.sd !== l.side && l.xo != null ? l.xo : l.x).toFixed(1) + '" y1="' + l.y.toFixed(1) + '" x2="' + (ax - pick.sd * 2).toFixed(1) + '" y2="' + (pick.ty - 2).toFixed(1) + '" stroke="' + l.c + '" stroke-opacity="0.6"/>');
             g.push('<text x="' + pick.b.x0.toFixed(1) + '" y="' + (pick.ty + 3.5).toFixed(1) + '" fill="' + l.c + '" font-size="10" font-weight="700">' + _esc(l.t) + '</text>');
         });
         // wellhead + choke
