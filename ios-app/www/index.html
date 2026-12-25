@@ -541,7 +541,7 @@
 .wts-units>.btn:first-of-type,.wts-dc>span:first-child{border-radius:6px 0 0 6px}.wts-units>.btn:last-of-type,.wts-dc>span:last-child{border-radius:0 6px 6px 0;border-left:0}
 .wts-units>.btn[aria-pressed=true],.wts-dc[aria-pressed=false]>span:first-child,.wts-dc[aria-pressed=true]>span:last-child{background:var(--accent);border-color:var(--accent);color:var(--on-accent)}
 .wts-units>.wts-h{grid-column:1/-1;padding:4px 0 0}.wts-units>select{grid-column:1/-1;width:100%;max-width:none;height:32px;margin:0;padding:0 8px;border:1px solid var(--border);border-radius:6px;background:var(--bg3);color:var(--text);font-family:inherit;font-size:12px}
-.wts-dc{display:grid;grid-template-columns:1fr 1fr;width:calc(100% - 20px);margin:4px 10px 8px;padding:0;border:0;background:none;cursor:pointer}
+.wts-dc{display:grid;grid-template-columns:1fr 1fr;width:calc(100% - 20px);margin:4px 10px 8px;padding:0;border:0;background:none;font-family:inherit;cursor:pointer}
 .wts-g[hidden]{display:none}.wts-status-m{padding:0 10px 6px;font-size:11px}.wts-status-m:empty{display:none}
 /* a menu a row opens in the panel (cloud) stands in the panel */
 .wts-file-p [data-role=items] [role=menu]{position:static;min-width:0;margin:0 0 0 10px;padding:0;border:0;border-left:1px solid var(--border);border-radius:0;box-shadow:none;background:none}.wts-file-p [data-role=items] [role=menu]>button{width:100%;font-size:13px;min-height:34px}@media (pointer:coarse){.wts-file-p [data-role=items] :is(button,[role=menu]>button){min-height:40px}}
@@ -611,6 +611,8 @@
   body.nav-off.nav-pop .sb-hide-btn .sb-keep{display:inline}
 }
 @media (min-width:769px) and (pointer:coarse){.sb-hide-btn{height:40px;min-width:40px;top:4px;right:4px}body.nav-off.nav-pop .sb-hide-btn{height:36px}body.nav-off.nav-pop .sidebar-brand{padding-top:46px}}
+/* the last row of the Units menu */
+.wts-patm{margin:0 10px 8px}.wts-patm>label{font-size:11px;font-weight:400;margin:4px 0 4px;color:var(--text3);text-transform:none;letter-spacing:0}.wts-patm>input{height:32px;padding:0 8px;border:1px solid var(--border);border-radius:6px;background:var(--bg3);color:var(--text);font-family:inherit;font-size:13px;width:100%;box-sizing:border-box}.wts-patm>.wts-u--in{height:30px;margin-top:-31px}@media (pointer:coarse){.wts-patm>input{height:40px;font-size:16px}.wts-patm>.wts-u--in{height:38px;margin-top:-39px}}
 /* the 200 px menu: the words beside the logo end before the icon */
 @media (min-width:769px) and (max-width:1100px) and (pointer:coarse){body:not(.nav-off) .sidebar-brand{padding-left:12px;padding-right:46px;gap:8px}body:not(.nav-off) .sidebar-brand img{width:34px}}
 /* popped menu in a very low window: search and Keep open on one line, no logo, version, links */
@@ -626,12 +628,17 @@
 .rbox{padding:10px 14px;margin-top:10px}
 .rbox-title{font-size:13px;margin-bottom:6px}
 .rrow{padding:3.5px 0;max-width:560px}.rrow .rv{font-size:13px}
-.rbox>div:not([class]),.wts-v{max-width:900px}
-.dtable th{padding:4px 8px}.dtable td{padding:4px 8px}
-.cols-2,.cols-3{gap:12px}.cols-2>*,.cols-3>*{min-width:0}
+.rbox>div:not([class]),.wts-v{max-width:900px;font-size:13px;line-height:1.45}   /* verdicts and notes: the letters of the rows around them */
+.page-body table input[type=number]{-moz-appearance:textfield;appearance:textfield}.page-body table input[type=number]::-webkit-inner-spin-button,.page-body table input[type=number]::-webkit-outer-spin-button{-webkit-appearance:none;margin:0}   /* no small arrows in a table: they took 15 px from the number; the keys ↑ ↓ still step */
+.dtable th{padding:4px 8px;font-size:11px;line-height:1.25;letter-spacing:0}.dtable td{padding:4px 8px}
+.fg-item{min-width:0}.fg-item>:is(input,select,textarea),.fg-grid>:is(input,select){min-width:0;max-width:100%;box-sizing:border-box}
+@media (max-width:340px){.main[data-w=s] .page-body{padding-left:6px;padding-right:6px}.page-body .card{padding-left:10px;padding-right:10px}}
+.cols-2,.cols-3{gap:0 12px}:is(.cols-2,.cols-3)>.rbox,:is(.cols-2,.cols-3)>*>.rbox:first-child,:is(.cols-2,.cols-3)>*>*>.rbox:first-child{margin-top:0}:is(.cols-2,.cols-3)>.rbox,:is(.cols-2,.cols-3)>*>.rbox:last-child,:is(.cols-2,.cols-3)>*>*>.rbox:last-child{margin-bottom:10px}   /* boxes side by side start at one height; under each other they stand 10 px apart */
+.cols-2>*,.cols-3>*{min-width:0}
 .btn{padding:7px 14px;font-size:12.5px}.btn-row{margin-top:10px}
 .tabs{max-width:100%;overflow-x:auto}.card,.rbox{min-width:0}#wts_res>.rbox{overflow-x:auto}   /* its table of the pipes is wider than half a laptop page: it slides in its own box */
-@media (pointer:coarse){.fg-item input:where(:not([type=checkbox]):not([type=radio]):not([type=range]):not([type=file])),.fg-item select,.page-body .dtable :is(input,select){height:36px;font-size:16px}}
+.chart-wrap>canvas:is([width="560"],[width="600"],[width="640"],[width="720"]){max-width:900px;margin:0 auto}   /* drawn at a fixed width and stretched to the box: on the full width it was taller than the screen */
+@media (pointer:coarse){.page-body .dtable :is(th,td){padding-left:3px;padding-right:3px}.page-body .dtable :is(input,select){padding-left:4px;padding-right:4px}.btn,.tabs>.tab-btn{min-height:36px}.page-header .pg-more,.main:is([data-w=m],[data-w=s]) .page-header .pg-more{height:36px;min-width:40px}.fg-item input:where(:not([type=checkbox]):not([type=radio]):not([type=range]):not([type=file])),.fg-item select,.page-body .dtable :is(input,select){height:36px;font-size:16px}}
 @media (max-width:768px){.fg,.fg-grid,.cols-2,.cols-3{grid-template-columns:minmax(0,1fr)}}
 /* ── 4. dashboard: the same tiles as rows ── */
 .dash-list{columns:4;column-gap:12px}.main[data-w=l] .dash-list{columns:3}.main[data-w=m] .dash-list{columns:2}.main[data-w=s] .dash-list{columns:1}
@@ -639,11 +646,18 @@
 .dash-list .dash-group-h{margin:0 8px 4px;font-size:11px}.dash-list .dash-grid{display:block}
 .dash-list .dash-card{display:flex;align-items:center;gap:8px;padding:0 34px 0 8px;height:29px;margin:0;border:0;background:none;border-radius:5px}
 .dash-list .dash-card>*{margin:0}.dash-list .dc-icon{font-size:14px;width:18px;text-align:center;flex:none}.dash-list .dash-card p,.dash-list .dash-card .dc-badge{display:none}
-.dash-list .dash-card h3{margin:0;font-size:13px;font-weight:500;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.dash-list .dash-card .dc-fav{top:0;right:4px;width:28px;height:28px;font-size:14px}
-.dash-tools{margin-bottom:10px}.dash-hint{display:none}
-.v5-dash{display:flex;flex-wrap:wrap;align-items:center;gap:4px 18px;padding:6px 12px}.v5-dash>.card-title{margin:0;padding:0;border:0}.v5-dash .v5-dash-row{display:flex;align-items:center;gap:6px;margin:0;padding:0;border:0}.v5-dash .v5-dash-k{width:auto;min-width:0}
+.dash-list .dash-card h3{margin:0;font-size:13px;font-weight:500;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.dash-list .dash-card .dc-fav{top:0;right:4px;width:28px;height:28px;min-height:0;font-size:14px}
+.dash-group-b{display:flex;align-items:center;gap:8px;min-height:0;padding:0;border:0;background:none;color:inherit;font:inherit;letter-spacing:inherit;text-transform:inherit;text-align:left;pointer-events:none}
+.dash-tools{gap:8px 12px;margin-bottom:8px;align-items:flex-start}.dash-tools input{flex:0 1 320px;height:36px;padding:0 12px;font-size:13px}.dash-count{line-height:36px}.dash-count.is-off{display:none}.dash-hint{display:none}
+.dash-quick{display:flex;flex-wrap:wrap;gap:6px 14px;flex:1 1 300px;min-width:0;padding-top:4px;box-sizing:border-box}.dash-quick .dash-sec{display:flex;align-items:flex-start;gap:8px;margin:0;min-width:0}.dash-quick .dash-group-h{flex:none;height:28px;margin:0;font-size:11px;font-weight:600;letter-spacing:0;text-transform:none;color:var(--text3)}.dash-quick .dash-minis{gap:6px}
+.dash-mini{height:28px;min-height:0;padding:0 10px;gap:6px;border-radius:14px;font-size:12px}.dash-mini .dc-icon{font-size:13px}
+.v5-dash{display:flex;flex-wrap:wrap;align-items:center;gap:4px 18px;padding:3px 12px;min-height:34px;box-sizing:border-box;margin-bottom:8px}.v5-dash .v5-dash-row{display:flex;align-items:center;gap:6px;margin:0;padding:0;border:0;min-width:0}.v5-dash .v5-dash-k{flex:none;width:auto;min-width:0;padding:0;white-space:nowrap}.v5-dash .v5-chip{min-height:24px;padding:2px 9px;font-family:inherit}.v5-dash .v5-chips{align-items:center}.v5-dash .v5-chips[hidden]{display:none}
+/* the phone: favourites, recent, then the groups closed */
+.main[data-w=s] .v5-dash{padding:6px 12px}.main[data-w=s] .v5-dash .v5-dash-row{flex-wrap:wrap}.main[data-w=s] .dash-sec[data-sec=recent] .dash-mini:nth-child(n+4){display:none}
+.main[data-w=s] .dash-group-b{pointer-events:auto;width:100%;min-height:36px;cursor:pointer}.main[data-w=s] .dash-group-b::after{content:"▸";margin-left:auto;padding-right:4px;font-size:13px}.main[data-w=s] .dash-sec.is-open .dash-group-b::after{content:"▾"}
+.main[data-w=s] .dash-list:not(.is-search) .dash-sec:not(.is-open)>.dash-grid{display:none}.main[data-w=s] .dash-list .dash-sec{padding:2px 6px}.main[data-w=s] .dash-list .dash-group-h{margin:0 8px}.main[data-w=s] .dash-tools input{flex:1 1 100%;max-width:none;font-size:16px}.main:is([data-w=m],[data-w=s]) .dash-quick{flex:1 1 100%;padding:0}.main[data-w=m] .dash-tools input{flex:1 1 0;max-width:none}.main:is([data-w=m],[data-w=s]) .dash-quick .dash-sec{flex:1 1 100%}.main:is([data-w=m],[data-w=s]) .dash-quick .dash-group-h{width:76px}
 @media (hover:hover){.dash-list .dash-card:hover{background:var(--bg4);transform:none;box-shadow:none}}
-@media (pointer:coarse){.dash-list .dash-card{height:36px}.dash-list .dash-card .dc-fav{height:36px;width:36px}}
+@media (pointer:coarse){.dash-quick .dash-group-h{height:36px}.dash-mini,.v5-dash .v5-chip{height:36px;min-height:36px;border-radius:18px}.dash-list .dash-card{height:36px}.dash-list .dash-card .dc-fav{height:36px;width:36px}}
 /* ── 5. help beside the page from 760 px on, a sheet below ── */
 .help-dock{flex:0 0 clamp(320px,calc(100vw - 480px),400px);min-width:0;display:flex;flex-direction:column;background:var(--bg2);border-left:1px solid var(--border);overflow:hidden;padding-top:var(--wts-it,0px)}
 .help-dock[hidden]{display:none}.help-dock-b{flex:1 1 0;overflow:auto;padding:12px 14px calc(12px + var(--wts-ib,0px))}
@@ -669,7 +683,7 @@
 .wts-b[aria-pressed=true],.wts-b[aria-checked=true]{border-color:var(--accent);color:var(--accent)}.wts-b[aria-pressed=true]::after,.wts-b[aria-checked=true]::after{content:"✓"}
 /* ── tabs: first level orange, second level (--sub) small with an accent border ── */
 .wts-tabs{display:inline-flex;align-items:stretch;min-width:0;border:1px solid var(--border);border-radius:7px;background:var(--bg2);overflow-x:auto;overflow-y:hidden;scrollbar-width:none}
-.wts-tabs::-webkit-scrollbar{display:none}
+.wts-tabs::-webkit-scrollbar{display:none}.wts-tabs,.hub-tabs{scroll-padding:0 36px}   /* a tab that gets the focus does not stop under the ‹ › of the list */
 .wts-tab{height:30px;min-height:0;padding:0 12px;border:0;background:none;color:var(--text2);font:inherit;font-size:12.5px;font-weight:600;line-height:1;white-space:nowrap;cursor:pointer;display:inline-flex;align-items:center;gap:5px;flex:none}
 .wts-tab[aria-selected=true]{background:var(--accent);color:var(--on-accent)}
 .wts-tab[aria-disabled=true]{opacity:.5;cursor:default}
@@ -733,6 +747,11 @@
 .wts-u{height:24px;min-width:28px;min-height:0;margin:-5px -4px;padding:0 4px;border:0;border-radius:4px;background:none;color:var(--blue);font-family:inherit;text-align:right;cursor:pointer}.wts-u::after{content:" ▾"}
 .is-tight .wts-u::after,.wts-line .wts-u::after{content:none}
 .wts-u0{color:var(--text3)}
+label.has-u .wts-lu{display:none}                                                                                          /* the unit stands on the button; the text of the label is what it was */
+/* today's field: the button stands inside its right end and takes no height of its own */
+.fg-item>.wts-u--in{align-self:flex-end;position:relative;height:28px;min-width:34px;margin:-29px 1px 1px 0;padding:0 7px;border-left:1px solid var(--border);border-radius:0 5px 5px 0;background:var(--bg3);font-size:11.5px;text-align:center}.fg-item>.wts-u--in::after{content:none}
+.fg-item>input.has-u{padding-right:var(--wts-ub,54px);-moz-appearance:textfield;appearance:textfield}.fg-item>input.has-u::-webkit-inner-spin-button,.fg-item>input.has-u::-webkit-outer-spin-button{-webkit-appearance:none;margin:0}
+.fg-item>.wts-u.is-off{visibility:hidden}.fg-item>input:disabled+.wts-u,.fg-item>input:read-only+.wts-u{color:var(--text3);pointer-events:none}
 /* ── answers: read only, 45 px ── */
 .wts-ans{display:grid;grid-auto-flow:column;grid-auto-columns:minmax(0,1fr);gap:6px;margin:0 0 6px}
 .wts-a{min-width:0;min-height:0;padding:3px 9px 4px;border:1px solid var(--border);border-left:3px solid var(--border-light);border-radius:6px;background:var(--bg2);text-align:left;font:inherit;color:var(--text)}
@@ -791,7 +810,7 @@ tr.wts-row-off{display:none}   /* a blank table row only: it is not in the repor
 .main[data-h=min] .wts-strip.is-short:not(.is-all){display:flex}.main[data-h=min] .is-short:not(.is-all)>.is-key{flex:1 1 0}.main[data-h=min] .is-short:not(.is-all) .wts-pane-off{flex:0 0 0;width:0;border:0}
 .main[data-h=min] .is-short:not(.is-all) .fg-item{grid-template-columns:auto minmax(54px,1fr) auto;column-gap:7px;padding:4px 6px 4px 9px}.main[data-h=min] .is-short:not(.is-all) .fg-item>label{grid-row:1}.main[data-h=min] .is-short:not(.is-all) .fg-item>:is(.wts-u,.wts-u0){grid-column:3}.main[data-h=min] .is-short:not(.is-all) .fg-item>:is(input,select){grid-column:2;grid-row:1}.main[data-h=min] .is-short:not(.is-all) .wts-now{display:none}.main[data-h=min] .is-short:not(.is-all)>.wts-strip-all{flex:none;border-top:0;padding:0 10px;height:auto}
 /* ── fingers ── */
-@media (pointer:coarse){.wts-tab,.wts-seg>button{height:36px}.wts-tabs--sub>.wts-tab,.wts-seg--in>button{height:34px}.wts-u{height:36px;min-width:40px;margin:-11px -8px;padding:0 8px}.wts-line .wts-u{margin:0}.wts-line>.fg-item{min-height:38px}.wts-line>.fg-item>:is(input,select){height:34px;font-size:16px}.wts-strip .fg-item>:is(input,select){height:32px;font-size:16px}.wts-fold-b{min-height:40px}.wts-a{min-height:45px}.wts-now{height:24px;line-height:24px}.is-short>.wts-strip-all{height:36px}.wts-msg button{height:34px}}
+@media (pointer:coarse){.wts-tab,.wts-seg>button{height:36px}.wts-tabs--sub>.wts-tab,.wts-seg--in>button{height:34px}.wts-u{height:36px;min-width:40px;margin:-11px -8px;padding:0 8px}.wts-line .wts-u{margin:0}.fg-item>.wts-u--in{height:34px;min-width:44px;margin:-35px 1px 1px 0;font-size:12.5px}.wts-line>.fg-item{min-height:38px}.wts-line>.fg-item>:is(input,select){height:34px;font-size:16px}.wts-strip .fg-item>:is(input,select){height:32px;font-size:16px}.wts-fold-b{min-height:40px}.wts-a{min-height:45px}.wts-now{height:24px;line-height:24px}.is-short>.wts-strip-all{height:36px}.wts-msg button{height:34px}}
 /* ── contrast theme of the computer ── */
 @media (forced-colors:active){.wts-tab[aria-selected=true],.wts-seg>button[aria-checked=true]{forced-color-adjust:none;background:Highlight;color:HighlightText}}
 /* ── take values of another page: a box in the middle of the window ── */
@@ -802,14 +821,14 @@ tr.wts-row-off{display:none}   /* a blank table row only: it is not in the repor
 .wts-take-r.is-off{cursor:default;color:var(--text2)}.wts-take-r.is-off>b{font-weight:400}.wts-take-f{display:flex;justify-content:flex-end;gap:8px;margin-top:12px}
 @media (pointer:coarse){.wts-take-r{min-height:40px}}
 /* ── 6. Ctrl+P ── */
-@media print{:root{--bg0:#fff;--bg1:#fff;--bg2:#fff;--bg3:#fff;--bg4:#eee;--border:#999;--border-light:#777;--text:#111;--text2:#333;--text3:#555;--green:#14692a;--yellow:#7a5200;--red:#b3261e;--blue:#1b4f91}html,body{height:auto;overflow:visible;display:block}.sidebar,.mob-header,.page-actions,.page-header .pg-more,body .nav-open-btn,.pg-help,.pg-hub,.wts-bar,.wts-u,.help-dock,.hub-tabs,.pg-note,.save-flash,.skip-link,.wts-msg,.wts-setbox{display:none}
+@media print{:root{--bg0:#fff;--bg1:#fff;--bg2:#fff;--bg3:#fff;--bg4:#eee;--border:#999;--border-light:#777;--text:#111;--text2:#333;--text3:#555;--green:#14692a;--yellow:#7a5200;--red:#b3261e;--blue:#1b4f91}html,body{height:auto;overflow:visible;display:block}.sidebar,.mob-header,.page-actions,.page-header .pg-more,body .nav-open-btn,.pg-help,.pg-hub,.wts-bar,.fg-item>.wts-u,.help-dock,.hub-tabs,.pg-note,.save-flash,.skip-link,.wts-msg,.wts-setbox{display:none}
 .main,.page-body{display:block;overflow:visible;height:auto}.page-header{display:block;padding:0 16px 6px;min-height:0}
 /* paper does not slide: boxes with their own scroll are open to their end, wide tables get small letters and break their words */
 .page-body :is(div,section,.card,.rbox,.dtable):not(.wts-pane-off){overflow:visible!important;max-height:none!important}
 .page-body .dtable{display:table!important;width:100%!important;min-width:0!important;font-size:9px}.page-body .dtable :is(th,td){padding:2px 4px!important;font-size:9px!important;white-space:normal!important;overflow-wrap:break-word;letter-spacing:0;position:static!important}.page-body .dtable :is(input,select){font-size:9px;padding:1px 2px;width:100%;min-width:0}
 .page-header h2{white-space:normal;overflow:visible}
 .wts-top{position:static}.wts-strip,.main[data-w] .wts-strip,.wts-ans,.main[data-w] .wts-ans{display:grid;grid-auto-flow:row;grid-template-columns:repeat(4,minmax(0,1fr))}.card,.rbox,.chart-wrap{break-inside:avoid}
-.wts-strip.is-short>.wts-pane-off{height:auto!important;overflow:visible!important;padding:4px 8px 5px!important;border-bottom-width:1px!important}.wts-strip-all{display:none}}   /* a folded strip prints all its values */
+.wts-strip.is-short>.wts-pane-off{height:auto!important;overflow:visible!important;padding:4px 8px 5px!important;border-bottom-width:1px!important}.wts-strip-all{display:none}label.has-u .wts-lu{display:inline}.fg-item>input.has-u{padding-right:9px}}   /* a folded strip prints all its values */
 /* UI63:END */
         /* ── iOS additions ── */
         /* ══════════════════════════════════════════════════════════
@@ -837,9 +856,6 @@ tr.wts-row-off{display:none}   /* a blank table row only: it is not in the repor
         .main {
             padding-right: env(safe-area-inset-right);
         }
-        .page-body {
-            padding-bottom: calc(40px + env(safe-area-inset-bottom));
-        }
 
         /* Mobile: body stacks column, mob-header is the top bar.
            Header absorbs the status-bar inset; main absorbs side insets. */
@@ -858,10 +874,6 @@ tr.wts-row-off{display:none}   /* a blank table row only: it is not in the repor
             .main {
                 padding-left: env(safe-area-inset-left);
                 padding-right: env(safe-area-inset-right);
-                padding-bottom: env(safe-area-inset-bottom);
-            }
-            .page-body {
-                padding-bottom: calc(30px + env(safe-area-inset-bottom));
             }
         }
 
@@ -932,9 +944,6 @@ tr.wts-row-off{display:none}   /* a blank table row only: it is not in the repor
             font-size: 16px !important;
         }
         html.ios-app { touch-action: manipulation; }
-        /* The header standard-conditions picker is capped at 124 px inline for 11 px text; at 16 px
-           its label would be cut ("Std: calc de…"). */
-        html.ios-app #wts_base_select, html.ios-app #wts_gasbasis_select { max-width: 180px !important; }   /* 4.7: the metric Sm³ basis picker too */
 
         /* 2. Grid and flex children may shrink to the screen instead of pushing it wider. */
         html.ios-app .cols-2 > *, html.ios-app .cols-3 > *,
@@ -972,8 +981,8 @@ tr.wts-row-off{display:none}   /* a blank table row only: it is not in the repor
               own sideways scroller (rule 3), and its cells lose the narrow-table side padding.
               Sidebar group headings (tap to collapse) get the 44 pt touch target. */
         html.ios-app .nav-group-label { min-height: 44px; padding-top: 0; padding-bottom: 0; }
-        /* v3.1: the sidebar "What's new" link and the hub tab strip (Chokes, Separators…) too. */
-        html.ios-app .sb-relnotes, html.ios-app .hub-tab { min-height: 44px; }
+        /* v3.1: the sidebar "What's new" link too (the hub tabs: section 17). */
+        html.ios-app .sb-relnotes { min-height: 44px; }
         @media (max-width: 600px) {
             html.ios-app #pgBody table.wts-stack { display: block; max-width: 100%; overflow: visible; }
             html.ios-app #pgBody table.wts-stack tr > td, html.ios-app #pgBody table.wts-stack tr > th { padding-left: 0; padding-right: 0; }
@@ -1259,6 +1268,39 @@ tr.wts-row-off{display:none}   /* a blank table row only: it is not in the repor
         html.ios-app .wts-ue input { font-size: 16px; min-height: 44px; -webkit-user-select: text; user-select: text; }
         html.ios-app .wts-ue button { min-height: 44px; min-width: 44px; font-size: 14px; }
         /* end of section 16 */
+
+        /* 17. Release 6.3: header, left menu, top of a module, help panel (docs/UI-PLAN.md 3.15). The rules of the page read --wts-it (top inset) and
+              --wts-ib (bottom inset); only here they get a value. The page body ends above the home indicator; the header or the logo bar carries the status bar. */
+        html.ios-app .main { --wts-ib: env(safe-area-inset-bottom); }
+        html.ios-app .page-body { padding-bottom: calc(12px + env(safe-area-inset-bottom)); }
+        html.ios-app .hub-tab { min-height: 32px; }
+        @media (min-width: 769px) {
+            html.ios-app .main { --wts-it: env(safe-area-inset-top); }                      /* no logo bar there: the header carries the status bar */
+            html.ios-app body.nav-off .main { padding-left: env(safe-area-inset-left); }    /* the hidden menu no longer carries the notch */
+            html.ios-app .sb-hide-btn, html.ios-app body.nav-off.nav-pop .sb-hide-btn { top: calc(6px + env(safe-area-inset-top)); }
+        }
+        @media (max-width: 768px) and (max-height: 480px) { html.ios-app .main { --wts-it: env(safe-area-inset-top); } }
+        html.ios-app .help-dock { --wts-ib: env(safe-area-inset-bottom); padding-right: env(safe-area-inset-right); }
+        @media (min-width: 760px) { html.ios-app .help-dock { --wts-it: env(safe-area-inset-top); } }
+        html.ios-app .main .pg-rest, html.ios-app .main .pg-rest2 { max-height: calc(100vh - 130px - env(safe-area-inset-top) - env(safe-area-inset-bottom)); max-height: calc(100dvh - 130px - env(safe-area-inset-top) - env(safe-area-inset-bottom)); }
+        /* the box "Take 9 values" stands outside .main: its own insets */
+        html.ios-app .wts-take-ov { --wts-it: env(safe-area-inset-top); --wts-ib: env(safe-area-inset-bottom); padding-left: max(16px, calc(8px + env(safe-area-inset-left))); padding-right: max(16px, calc(8px + env(safe-area-inset-right))); }
+        /* the progress box of PRiSM stays open over other pages: its × clear of the notch side */
+        html.ios-app .prism-progress { right: calc(16px + env(safe-area-inset-right)); bottom: calc(16px + env(safe-area-inset-bottom)); }
+        /* One block per module that gets the new layout. A lane writes only into its own block and names the older rules it takes out. */
+        /* 6.3 wts:START */
+        /* 6.3 wts:END */
+        /* 6.3 schematic:START */
+        /* 6.3 schematic:END */
+        /* 6.3 prism:START */
+        /* 6.3 prism:END */
+        /* 6.3 wellperf:START */
+        /* 6.3 wellperf:END */
+        /* 6.3 welldyn:START */
+        /* 6.3 welldyn:END */
+        /* 6.3 buildup:START */
+        /* 6.3 buildup:END */
+        /* end of section 17 */
 
     </style>
 </head>
@@ -2489,16 +2531,18 @@ function __homeGroups(mods) {
     if(rest.length) out.push({ label: 'More', ids: rest });
     return { tiles, groups: out };
 }
+// The name of a row: its title, or, where that is long and would be cut, the name of the menu row.
+function __homeName(m) { const s = __hubLabel(m.id), t = String(m.title); return t.length > 26 && s && s !== m.id && s.length < t.length ? __calcEsc(s) : m.title; }
 function __homeQuick(tiles) {
     const q = $('dash_quick');
     if(!q) return;
     const favs = __uiList(__UI_FAV).filter(id => tiles[id]);
     const rec = __uiList(__UI_RECENT).filter(id => tiles[id]).slice(0, __UI_RECENT_SHOW);
-    const chip = id => '<button type="button" class="dash-mini" data-go="' + id + '"><span class="dc-icon">' + tiles[id].icon + '</span><span>' + tiles[id].title + '</span></button>';
+    const chip = id => '<button type="button" class="dash-mini" data-go="' + id + '"><span class="dc-icon">' + tiles[id].icon + '</span><span>' + __homeName(tiles[id]) + '</span></button>';
     q.innerHTML =
         (favs.length ? '<section class="dash-sec" data-sec="fav"><h3 class="dash-group-h">&#9733; Favourites</h3><div class="dash-minis">' + favs.map(chip).join('') + '</div></section>'
                      : '<div class="dash-hint">Tap &#9734; on a calculator to pin it here.</div>') +
-        (rec.length ? '<section class="dash-sec" data-sec="recent"><h3 class="dash-group-h">Recently used</h3><div class="dash-minis">' + rec.map(chip).join('') + '</div></section>' : '');
+        (rec.length ? '<section class="dash-sec" data-sec="recent"><h3 class="dash-group-h">Recent</h3><div class="dash-minis">' + rec.map(chip).join('') + '</div></section>' : '');
 }
 function __homeFilter() {
     const body = $('pgBody'), inp = $('dash_search');
@@ -2519,10 +2563,24 @@ function __homeFilter() {
     });
     const quick = $('dash_quick'), cnt = $('dash_count'), empty = $('dash_empty');
     if(quick && quick.classList) quick.classList.toggle('hidden', q.length > 0);
+    const box = body.querySelector('.dash-list'); if(box) { box.classList.toggle('is-search', q.length > 0); __homeForm(); }
+    if(cnt && cnt.classList) cnt.classList.toggle('is-off', !q.length);      // how many match: only while something is searched
     if(cnt) cnt.textContent = q.length ? (n + ' of ' + total + ' calculators') : (total + ' calculators');
     if(empty && empty.classList) empty.classList.toggle('hidden', !(q.length && !n));
     return n;
 }
+// On the phone the groups are closed until one is pressed (a search opens all): the heading is a button there, elsewhere it is only a heading.
+function __homeNarrow() { const m = document.querySelector('.main'); return !!m && m.getAttribute('data-w') === 's'; }
+function __homeForm() {
+    const body = $('pgBody'), n = __homeNarrow(), q = $('dash_search');
+    if(!body || typeof body.querySelectorAll !== 'function') return;
+    Array.from(body.querySelectorAll('.dash-sec[data-group]')).forEach(sec => {
+        const b = sec.querySelector('.dash-group-b'); if(!b) return;
+        if(n) { b.removeAttribute('tabindex'); b.setAttribute('aria-expanded', sec.classList.contains('is-open') || (q && q.value.trim()) ? 'true' : 'false'); }
+        else { b.setAttribute('tabindex', '-1'); b.removeAttribute('aria-expanded'); }
+    });
+}
+if(typeof window.addEventListener === 'function') window.addEventListener('resize', () => { if(page === 'home') setTimeout(__homeForm, 0); });
 function __homeSetFavState(id, on) {
     const body = $('pgBody');
     if(!body || typeof body.querySelectorAll !== 'function') return;
@@ -3027,16 +3085,21 @@ function renderHome(body) {
     __calcHomeTiles(mods);   // + plug-in calculators (window.WTS_calcRegistry), in sidebar order
     // v3.0: search box, favourites + recently used (compact chips, so every tile
     // appears once in the grids below), then one heading + grid per sidebar group.
-    const { tiles, groups } = __homeGroups(mods);
+    // 6.3: one row per page (symbol, name, star) in a box per menu group; the description is the tooltip. The Help page stands in the header and the menu.
+    const { tiles, groups } = __homeGroups(mods.filter(m => m.id !== 'help'));
     const favs = __uiList(__UI_FAV);
     const tools = el('div', 'dash-tools', '<input type="search" id="dash_search" placeholder="Search calculators" title="Search by name, method or standard" aria-label="Search calculators" autocomplete="off" spellcheck="false" data-no-persist><span class="dash-count" id="dash_count"></span>');
     body.appendChild(tools);
     const quick = el('div', 'dash-quick'); quick.id = 'dash_quick';
-    body.appendChild(quick);
+    tools.appendChild(quick);
+    const list = el('div', 'dash-list');
+    body.appendChild(list);
     const card = m => {
         const on = favs.indexOf(m.id) !== -1;
-        const c = el('div','dash-card',`<button type="button" class="dc-fav" data-fav="${m.id}" aria-pressed="${on}" title="${on ? 'Remove from favourites' : 'Add to favourites'}">${on ? '&#9733;' : '&#9734;'}</button><div class="dc-icon">${m.icon}</div><span class="dc-badge ${m.bc}">${m.badge}</span><h3>${m.title}</h3><p>${m.desc}</p>`);
-        const name = String(c.querySelector('h3').textContent || m.id).trim();
+        const c = el('div','dash-card',`<button type="button" class="dc-fav" data-fav="${m.id}" aria-pressed="${on}" title="${on ? 'Remove from favourites' : 'Add to favourites'}">${on ? '&#9733;' : '&#9734;'}</button><div class="dc-icon">${m.icon}</div><span class="dc-badge ${m.bc}">${m.badge}</span><h3>${__homeName(m)}</h3><p>${m.desc}</p>`);
+        const plain = h => { const x = document.createElement('div'); x.innerHTML = h; return String(x.textContent || '').trim(); };
+        const name = plain(m.title) || m.id;
+        c.title = name + ': ' + plain(m.desc);
         c.setAttribute('data-id', m.id);
         c.setAttribute('tabindex', '0');
         c.setAttribute('role', 'link');
@@ -3046,19 +3109,22 @@ function renderHome(body) {
         c.addEventListener('keydown', e => { if(e.target === c && (e.key === 'Enter' || e.key === ' ')) { e.preventDefault(); nav(m.id); } });
         return c;
     };
+    const name0 = c => c.getAttribute('aria-label') || '';
     groups.forEach(g => {
         const sec = el('section', 'dash-sec');
         sec.setAttribute('data-group', g.label);
-        sec.innerHTML = '<h3 class="dash-group-h">' + __calcEsc(g.label) + ' <span class="dash-group-n">' + g.ids.length + '</span></h3>';
+        sec.innerHTML = '<h3 class="dash-group-h"><button type="button" class="dash-group-b">' + __calcEsc(g.label) + ' <span class="dash-group-n">' + g.ids.length + '</span></button></h3>';
+        sec.querySelector('.dash-group-b').addEventListener('click', () => { if(!__homeNarrow()) return; sec.classList.toggle('is-open'); __homeForm(); });      // the phone opens a group; elsewhere all are open
         const grid = el('div','dash-grid');
         g.ids.forEach(id => {
             const c = card(tiles[id]);
-            c.setAttribute('data-search', (g.label + ' ' + id + ' ' + c.textContent).replace(/[★☆]/g, ' ').replace(/\s+/g, ' ').toLowerCase());
+            c.setAttribute('data-search', (g.label + ' ' + id + ' ' + name0(c) + ' ' + c.textContent).replace(/[★☆]/g, ' ').replace(/\s+/g, ' ').toLowerCase());
             grid.appendChild(c);
         });
         sec.appendChild(grid);
-        body.appendChild(sec);
+        list.appendChild(sec);
     });
+    __homeForm();
     const empty = el('div', 'dash-empty hidden', 'No calculator matches the search. Try fewer or shorter words.');
     empty.id = 'dash_empty';
     body.appendChild(empty);
@@ -6135,8 +6201,24 @@ const WTS_shell = (function () {
     const esc = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
     const snapOf = r => { try { return (_reportSnaps && _reportSnaps[r]) || null; } catch (e) { return null; } };
     const titleOf = r => { const t = __hubLabel(r); if (t && t !== r) return t; const e = (window.WTS_calcRegistry || {})[r]; return e && e.title ? String(e.title) : r; };
+    // What the kept results of a page say: inputs changed after them (the note _staleSec put in front), or a limit that is not met - shown in red on the
+    // page as "FAIL", "✗ …" or a red value. Red cells of a table are left out: a list of sizes always has some that do not fit.
+    function verdict(sn) {
+        const L = Array.isArray(sn.results) ? sn.results : [];
+        if (L.some(s => s && s.stale)) return { state: 'stale', text: 'Inputs changed: press Calculate for new results' };
+        for (const s of L) {
+            for (const i of (s && s.items) || []) {
+                if (!i || i.sem !== 'red') continue;
+                if (i.type === 'kv') return { state: 'warn', text: i.label + ': ' + i.value };
+                if (i.type === 'note' && /^\s*✗|\bFAIL/.test(i.text || '')) return { state: 'warn', text: String(i.text) };
+            }
+        }
+        const t = L.map(s => String(s && s.title || '')).find(x => /\bFAIL|✗/.test(x));
+        return t ? { state: 'warn', text: t } : null;
+    }
     // ── page status (STATUS_FIELDS): a registry status() wins; host routes from their report snapshot time; stale over both ──
-    function status(route) {
+    // open = for the chip of the page that is open: its results are on the screen, the kept ones say nothing about them
+    function status(route, open) {
         let st = null;
         const e = (window.WTS_calcRegistry || {})[route];
         if (e && typeof e.status === 'function') { try { st = e.status(); } catch (x) { st = null; } }
@@ -6145,7 +6227,10 @@ const WTS_shell = (function () {
             let f = null; try { f = typeof window.PRiSM_getLastFit === 'function' ? window.PRiSM_getLastFit() : null; } catch (x) { f = null; }
             if (f && f.stale) return { state: 'stale', at: at, text: ('Inputs changed: ' + (f.staleWhy || 'the data or the model after the fit')).slice(0, 80), next: { route: route, label: 'Recalculate' } };
         }
-        if (!st || typeof st !== 'object') st = at ? { state: 'result', at: at, text: 'Result captured', next: null } : { state: 'empty', at: null, text: 'No result yet', next: null };
+        if (!st || typeof st !== 'object') {
+            const v = at && open !== true ? verdict(sn) : null;
+            st = v ? { state: v.state, at: at, text: v.text.slice(0, 80), next: { route: route, label: v.state === 'stale' ? 'Recalculate' : 'Open' } } : at ? { state: 'result', at: at, text: 'Result captured', next: null } : { state: 'empty', at: null, text: 'No result yet', next: null };
+        }
         const s = stale[route];
         if (s) {
             const tSnap = at ? Date.parse(at) : NaN;
@@ -6166,7 +6251,7 @@ const WTS_shell = (function () {
         const head = $('pgTitle'), host = head && head.parentNode;
         if (!host) return;
         let c = $('pgStaleChip'), why = null;
-        const st = (typeof page === 'string' && page !== 'home') ? status(page) : null, body = $('pgBody');
+        const st = (typeof page === 'string' && page !== 'home') ? status(page, true) : null, body = $('pgBody');
         try { why = window.WTS_ui && window.WTS_ui.staleWhy ? window.WTS_ui.staleWhy() : null; } catch (e) { why = null; }
         if (why == null && st && st.state === 'stale') why = String(st.text || '').replace(/^Inputs changed:?\s*/, '');
         if (why == null && body && body.querySelector && body.querySelector('.wts-stale')) why = 'press Calculate for new results';
@@ -6197,26 +6282,27 @@ const WTS_shell = (function () {
     function renderDash(body) {
         if (!body || !body.insertBefore) return null;
         const m = dashModel();
-        const ch = p => '<button type="button" class="v5-chip v5-chip--' + esc(p.status.state) + '" data-v5nav="' + esc(p.route) + '" title="' + esc(p.status.text) + '">' +
-            (p.status.state === 'stale' ? '⚠ ' : p.status.state === 'warn' ? '⚠ ' : p.status.state === 'result' ? '✓ ' : '') + esc(p.title) + '</button>';
-        const ph = m.phases.length ? m.phases.slice(0, 12).map(x => '<span class="v5-chip">' + esc(x.id || '') + ' ' + esc(x.kind || '') + (x.stable ? ' ✓' : '') + '</span>').join('') : '<span class="v5-muted">No flow periods yet (Test Data Sheet).</span>';
-        const rp = m.report.lastExport ? 'Last export ' + esc(String(m.report.lastExport).replace('T', ' ').slice(0, 16)) + (m.report.fingerprint ? ' · fingerprint ' + esc(String(m.report.fingerprint).slice(0, 16)) : '') : 'No report exported yet.';
+        const mark = s => s === 'stale' || s === 'warn' ? '⚠ ' : s === 'result' ? '✓ ' : '';
+        const ch = p => '<button type="button" class="v5-chip v5-chip--' + esc(p.status.state) + '" data-v5nav="' + esc(p.route) + '" title="' + esc(p.status.text) + '">' + mark(p.status.state) + esc(p.title) + '</button>';
+        const row = (k, h) => '<div class="v5-dash-row">' + (k ? '<span class="v5-dash-k">' + k + '</span>' : '') + h + '</div>';
+        // what needs a look stands first; the rest of a long list behind one press
+        const old1 = m.pages.filter(p => p.status.state === 'stale'), pg = m.pages.filter(p => p.status.state === 'warn').concat(m.pages.filter(p => !/^(stale|warn)$/.test(p.status.state)));
+        const chips = (l, n) => '<span class="v5-chips">' + l.slice(0, n).map(ch).join('') + (l.length > n ? '<button type="button" class="v5-chip" data-v5act="pages" aria-expanded="false">' + (l.length - n) + ' more ▾</button><span class="v5-chips" hidden>' + l.slice(n).map(ch).join('') + '</span>' : '') + '</span>';
+        let at = ''; try { const d = new Date(m.report.lastExport), now = new Date(); if (m.report.lastExport && !isNaN(d)) at = (d.toDateString() === now.toDateString() ? '' : d.toLocaleDateString('en-GB', { day: 'numeric', month: 'short' }) + ' ') + d.toTimeString().slice(0, 5); } catch (e) { at = ''; }
         const d = document.createElement('div');
-        d.id = 'wtsJobDash'; d.className = 'card v5-dash';
-        d.innerHTML = '<div class="card-title">Job</div>' +
-            '<div class="v5-dash-row"><span class="v5-dash-k">Well</span><span>' + (m.well.name ? esc(m.well.name) : '<span class="v5-muted">Single well</span>') + '</span></div>' +
-            '<div class="v5-dash-row"><span class="v5-dash-k">Phases</span><span class="v5-chips">' + ph + '</span></div>' +
-            '<div class="v5-dash-row"><span class="v5-dash-k">Pages</span><span class="v5-chips">' + (m.pages.length ? m.pages.slice(0, 16).map(ch).join('') : '<span class="v5-muted">No results yet: pick a calculator below.</span>') + '</span></div>' +
-            '<div class="v5-dash-row"><span class="v5-dash-k">Report</span><span>' + rp + '</span></div>' +
-            '<div class="v5-dash-row"><span class="v5-dash-k"></span><span class="v5-chips"><button type="button" class="btn btn-secondary" data-v5act="palette">Search pages and commands (Ctrl+K)</button>' +
-            '<button type="button" class="btn btn-secondary" data-v5act="settings">Settings</button></span></div>';
+        d.id = 'wtsJobDash'; d.className = 'card v5-dash'; d.setAttribute('role', 'region'); d.setAttribute('aria-label', 'Job');
+        d.innerHTML = row('', '<b>' + esc(m.well.name || 'Single well') + '</b>') +
+            (m.phases.length ? row('Phases', '<span class="v5-chips">' + m.phases.slice(0, 12).map(x => '<span class="v5-chip">' + esc(x.id || '') + ' ' + esc(x.kind || '') + (x.stable ? ' ✓' : '') + '</span>').join('') + '</span>') : '') +
+            (old1.length ? row('Inputs changed', chips(old1, 4)) : '') +
+            (pg.length || !old1.length ? row('Pages', pg.length ? chips(pg, 4) : '<span class="v5-muted">no results yet</span>') : '') +
+            row('Last report', '<span' + (m.report.fingerprint ? ' title="Fingerprint ' + esc(String(m.report.fingerprint).slice(0, 16)) + '"' : '') + '>' + (at ? esc(at) : '<span class="v5-muted">none yet</span>') + '</span>');
         const old = $('wtsJobDash'); if (old && old.parentNode) old.parentNode.removeChild(old);
         body.insertBefore(d, body.firstChild);
         d.addEventListener('click', ev => {
             const t = ev.target && ev.target.closest ? ev.target.closest('[data-v5nav],[data-v5act]') : null;
             if (!t) return;
             const r = t.getAttribute('data-v5nav'), a = t.getAttribute('data-v5act');
-            if (r) nav(r); else if (a === 'palette') openPalette(); else if (a === 'settings') openSettings();
+            if (r) nav(r); else if (a === 'pages') { t.nextSibling.hidden = false; t.parentNode.removeChild(t); }
         });
         return m;
     }
@@ -6230,17 +6316,30 @@ const WTS_shell = (function () {
         Promise.resolve(P.saveCurrent()).then(null, () => {});
         return true;
     }
-    const ACTIONS = [
-        { id: 'save', label: 'Save project', keywords: ['file', 'download'], run: () => headerFile('save') },
-        { id: 'open', label: 'Open project', keywords: ['file', 'load'], run: () => headerFile('open') },
-        { id: 'quickReport', label: 'Quick Report', keywords: ['report', 'pdf', 'export'], run: () => { const b = document.querySelector && document.querySelector('#wts_quick_report_host button'); if (b && b.click) b.click(); } },
-        { id: 'switchWell', label: 'Switch well', keywords: ['well', 'multi-well'], run: () => nav('wells') },
-        { id: 'units', label: 'Switch units (Imperial / Metric)', keywords: ['metric', 'imperial', 'si', 'units'], run: () => { const U = window.WTS_units; if (U && U.setSystem && U.getSystem) U.setSystem(U.getSystem() === 'metric' ? 'imperial' : 'metric'); } },
-        { id: 'decimalComma', label: 'Decimal comma on / off', keywords: ['1,5', 'number format', 'comma'], run: () => { const A = window.WTS_a11y; if (A && A.decimalComma) A.decimalComma(!A.decimalComma()); } },
-        { id: 'analyse', label: 'Analyse (PRiSM)', keywords: ['prism', 'interpret', 'build-up', 'pta'], run: () => { nav('prism'); if (typeof window.PRiSM_analyse === 'function') { try { window.PRiSM_analyse(); } catch (e) {} } } },
-        { id: 'settings', label: 'Settings', keywords: ['preferences', 'storage', 'offline', 'base conditions', 'atmospheric'], run: () => openSettings() },
-        { id: 'help', label: 'Help', keywords: ['guide', 'manual'], run: () => nav('help') }
-    ];
+    // The commands are those of the header (WTS_header.table), so the two never differ.
+    const commands = () => { try { return window.WTS_header && window.WTS_header.table ? window.WTS_header.table() : []; } catch (e) { return []; } };
+    // Can the search box go there? In sight, or in a closed tab or fold that WTS_panes.reveal opens; not a field that is off or that the page hides itself.
+    function within(c, b) {
+        if (c.disabled || (c.matches && c.matches(':disabled'))) return false;
+        const fold = c.closest('details:not([open])'), pane = c.closest('.wts-pane-off,[data-pane-off]');
+        if (!c.getClientRects().length && !fold && !pane) return false;
+        for (let e = c; e && e !== b; e = e.parentElement) if (getComputedStyle(e).display === 'none') return false;
+        return pane || getComputedStyle(c).visibility !== 'hidden';
+    }
+    // The fields of the open page: "Pipe roughness · Fluid and heat" (its label without the unit, and its tab, or the heading it stands under).
+    function fields() {
+        const b = $('pgBody'), out = []; if (!b || !b.querySelectorAll || (typeof page === 'string' && page === 'home')) return out;
+        const clean = l => { const c = l.cloneNode(true); Array.from(c.querySelectorAll('button,input,select,textarea,.wts-lu,.wts-help-icon,[class*="chip"],[data-badge-for]')).forEach(n => n.remove()); return String(c.textContent || '').replace(/\s+/g, ' ').replace(/\s+([,;:])/g, '$1').trim(); };
+        Array.from(b.querySelectorAll('.fg-item')).forEach(f => {
+            const l = f.querySelector('label'), c = f.querySelector('input,select,textarea'); if (!l || !c || c.type === 'hidden') return;
+            if (!within(c, b)) return;
+            const t = clean(l); if (!t) return;
+            let w = ''; try { w = window.WTS_panes && window.WTS_panes.where ? window.WTS_panes.where(f) : ''; } catch (e) { w = ''; }
+            if (!w) { const box = f.closest('.card,.rbox'), h = box && box.querySelector('.card-title,.rbox-title'); w = h ? clean(h) : ''; }
+            out.push({ id: 'field:' + (c.id || out.length), kind: 'field', label: t + (w && w !== t ? ' · ' + w : ''), keywords: ['field', c.id || ''], run: () => { if (window.WTS_panes && window.WTS_panes.reveal) window.WTS_panes.reveal(c, { focus: true, ring: true }); else c.focus(); } });
+        });
+        return out;
+    }
     function buildIndex() {
         const out = [], seen = {}, sb = $('sidebar');
         Array.from((sb && sb.querySelectorAll) ? sb.querySelectorAll('.nav-btn[data-p]') : []).forEach(b => {
@@ -6248,9 +6347,9 @@ const WTS_shell = (function () {
             const h = __hubOf(p);
             out.push({ id: 'page:' + p, kind: 'page', label: __hubLabel(p), keywords: [(h ? __NAV_HUBS[h].title : ''), b.textContent, p, __uiRegText(p)].join(' ').replace(/\s+/g, ' ').trim().split(' '), route: p, run: () => nav(p) });
         });
-        ACTIONS.forEach(a => out.push({ id: 'action:' + a.id, kind: 'action', label: a.label, keywords: a.keywords.slice(), run: a.run }));
+        commands().forEach(a => out.push({ id: 'action:' + a.id, kind: 'action', label: a.label, keywords: a.keywords.slice(), run: a.run }));
         try { const W = window.WTS_wells, l = W && W.list ? W.list() : []; if (l.length > 1) l.forEach(w => out.push({ id: 'well:' + w.id, kind: 'well', label: 'Well: ' + (w.name || w.id), keywords: ['well', String(w.name || '')], run: () => W.switchTo(w.id) })); } catch (e) {}
-        return out;
+        return out.concat(fields());
     }
     function search(q) {
         const toks = __uiTokens(q);
@@ -6263,7 +6362,7 @@ const WTS_shell = (function () {
         palIdx.forEach((x, i) => {
             const lab = x.label.toLowerCase();
             const score = __uiMatch(toks, lab) ? 0 : (__uiMatch(toks, x.label + ' ' + x.keywords.join(' ')) ? 1 : -1);
-            if (score >= 0) hits.push({ x: x, s: score + (x.kind === 'page' ? 0 : 0.5), i: i });
+            if (score >= 0) hits.push({ x: x, s: score + (x.kind === 'page' ? 0 : x.kind === 'field' ? 0.3 : 0.5), i: i });
         });
         return hits.sort((a, b) => a.s - b.s || a.i - b.i).map(h => h.x);
     }
@@ -6289,8 +6388,8 @@ const WTS_shell = (function () {
         let ov = $('wtsPal');
         if (!ov) {
             ov = document.createElement('div'); ov.id = 'wtsPal'; ov.className = 'v5-ov';
-            ov.innerHTML = '<div class="v5-pal" role="dialog" aria-modal="true" aria-label="Search pages and commands">' +
-                '<input id="wtsPalIn" type="text" role="combobox" aria-autocomplete="list" aria-expanded="false" aria-controls="wtsPalList" aria-label="Search pages and commands" placeholder="Search pages and commands…" autocomplete="off" spellcheck="false">' +
+            ov.innerHTML = '<div class="v5-pal" role="dialog" aria-modal="true" aria-label="Search pages, commands and the fields of this page">' +
+                '<input id="wtsPalIn" type="text" role="combobox" aria-autocomplete="list" aria-expanded="false" aria-controls="wtsPalList" aria-label="Search pages, commands and the fields of this page" placeholder="Page, command or field of this page…" autocomplete="off" spellcheck="false">' +
                 '<ul id="wtsPalList" role="listbox" aria-label="Results"></ul><div class="v5-muted v5-pal-hint">↑ ↓ to move · Enter to open · Esc to close</div></div>';
             document.body.appendChild(ov);
             ov.addEventListener('mousedown', e => { if (e.target === ov) closePalette(); });
@@ -6340,14 +6439,9 @@ const WTS_shell = (function () {
         const A = window.WTS_a11y, dc = !!(A && A.decimalComma && A.decimalComma());
         const BC = window.WTS_baseConditions;   // 'calculator default' = every page keeps its own base: no single value to show
         let bc = ''; try { bc = (BC && typeof BC.isSet === 'function' && BC.isSet()) ? _baseCond(60, 14.696).label || '' : ''; } catch (e) {}
-        let gb = ''; try { gb = localStorage.getItem('wts_metric_gas_basis') || ''; } catch (e) {}
         const P = window.WTS_baseConditions && window.WTS_baseConditions.patm, patm = P && P.get ? P.get() : null;
         let h = '<div class="v5-set" role="dialog" aria-modal="true" aria-labelledby="wtsSetT"><div class="v5-set-h"><h3 id="wtsSetT">Settings</h3><button type="button" class="btn btn-secondary" id="wtsSetX" aria-label="Close settings">&#215;</button></div>' +
-            '<div class="v5-set-row"><label for="wtsSetUnits">Units</label><select id="wtsSetUnits"><option value="imperial"' + (sys !== 'metric' ? ' selected' : '') + '>Imperial (field)</option><option value="metric"' + (sys === 'metric' ? ' selected' : '') + '>Metric</option></select>' + clsTag('wts_unit_system') + '</div>' +
-            '<div class="v5-set-row"><label for="wtsSetDc">Decimal comma (1,5)</label><input type="checkbox" id="wtsSetDc"' + (dc ? ' checked' : '') + '>' + clsTag('wtspref_decimal_comma') + '</div>' +
-            '<div class="v5-set-row"><span class="v5-set-l">Standard conditions</span><span id="wtsSetStd">' + esc(bc || 'each calculator’s own') + ' <span class="v5-muted">(the Std selector in the header)</span></span>' + clsTag('wts_base_conditions') + '</div>' +
-            '<div class="v5-set-row"><span class="v5-set-l">Metric gas basis (Sm³)</span><span>' + esc(gb === '15' || gb === '15C' ? '15 °C' : (gb || 'calculator default')) + '</span>' + clsTag('wts_metric_gas_basis') + '</div>' +
-            '<div class="v5-set-row"><label for="wtsSetPatm">Site atmospheric pressure (psia)</label><input type="number" id="wtsSetPatm" min="4" max="16" step="0.001" value="' + (patm == null ? '' : esc(patm)) + '" placeholder="blank = each page’s default"><button type="button" class="btn btn-secondary" id="wtsSetPatmOk">Apply</button>' + clsTag('wts_site_patm') + '</div>' +
+            '<div class="v5-set-row"><span class="v5-set-l">Units and numbers</span><span style="flex:1 1 220px">' + (sys === 'metric' ? 'Metric' : 'Field units') + ' · ' + (dc ? '1234,5' : '1,234.5') + ' <span class="v5-muted">(this device)</span><br>Standard conditions: <span id="wtsSetStd">' + esc(bc || 'each calculator’s own') + '</span> · Site pressure: ' + esc(patm == null ? 'each page’s own' : _uMetric() ? _uFmt(patm, 'pressureA', 1) : fmt(patm, 3) + ' psia') + ' <span class="v5-muted">(this project)</span></span><button type="button" class="btn btn-secondary" id="wtsSetUnitsGo">Units menu</button></div>' +
             '<div class="v5-set-row"><span class="v5-set-l">Storage</span><span id="wtsSetStore">…</span><button type="button" class="btn btn-secondary" id="wtsSetPersist">Keep data on this device</button></div>' +
             '<div class="v5-set-row"><span class="v5-set-l">Methods register</span><span class="v5-muted">every method and assumption, verified or provisional</span><button type="button" class="btn btn-secondary" id="wtsSetMethods" aria-expanded="false" aria-controls="wtsSetMethodsBox">Show</button><div id="wtsSetMethodsBox" style="width:100%"></div></div>' +
             '<div class="v5-set-row"><span class="v5-set-l">Offline</span><span id="wtsSetOffline">' + esc(offlineText()) + '</span>' + (installEvt ? '<button type="button" class="btn btn-secondary" id="wtsSetInstall">Install app</button>' : '') + '</div>';
@@ -6363,13 +6457,7 @@ const WTS_shell = (function () {
         ov.addEventListener('mousedown', e => { if (e.target === ov) closeSettings(); });
         $('wtsSetX').addEventListener('click', () => closeSettings());
         $('wtsSetMethods').addEventListener('click', e => { const box = $('wtsSetMethodsBox'), M = window.WTS_methods; if (!box) return; const open = !box.firstChild; box.innerHTML = ''; if (open && M && typeof M.render === 'function') { try { M.render(box); } catch (er) { box.textContent = 'The methods register could not be shown.'; } } e.target.textContent = open ? 'Hide' : 'Show'; e.target.setAttribute('aria-expanded', open ? 'true' : 'false'); });
-        $('wtsSetUnits').addEventListener('change', e => { if (U && U.setSystem) U.setSystem(e.target.value === 'metric' ? 'metric' : 'imperial'); });
-        $('wtsSetDc').addEventListener('change', e => { if (A && A.decimalComma) A.decimalComma(!!e.target.checked); });
-        $('wtsSetPatmOk').addEventListener('click', () => {
-            const v = String($('wtsSetPatm').value).trim();
-            const r = P && P.set ? P.set(v === '' ? null : Number(v)) : { ok: false, error: 'not available' };
-            msg(r && r.ok ? (r.psia == null ? 'Site atmospheric pressure cleared: each page uses its own default.' : 'Site atmospheric pressure set to ' + r.psia + ' psia.') : (r && r.error) || 'Not set.');
-        });
+        $('wtsSetUnitsGo').addEventListener('click', () => { closeSettings(); if (window.WTS_header && window.WTS_header.openUnits) window.WTS_header.openUnits(); });
         $('wtsSetPersist').addEventListener('click', () => {
             const st = navigator.storage;
             if (!st || typeof st.persist !== 'function') { msg('This browser cannot keep site data from being cleared automatically.'); return; }
@@ -6378,7 +6466,7 @@ const WTS_shell = (function () {
         const ins = $('wtsSetInstall'); if (ins) ins.addEventListener('click', () => { const e = installEvt; installEvt = null; try { e.prompt(); } catch (x) {} ins.disabled = true; });
 // (web only — stripped from the iOS bundle)
 // (accounts and cloud sync: web only — stripped from the iOS bundle)
-        try { $('wtsSetUnits').focus(); } catch (e) {}
+        try { $('wtsSetUnitsGo').focus(); } catch (e) {}
         return ov;
     }
     function closeSettings() {
@@ -6508,7 +6596,7 @@ const WTS_shell = (function () {
         } catch (e) {}
     }
     return { init, status, markStale, stale: () => JSON.parse(JSON.stringify(stale)), dashModel, renderDash, search, buildIndex, openPalette, closePalette, runSel,
-        openSettings, closeSettings, launchFile, nudge, offerMetricBase, KEY_CLASS, ACTIONS: ACTIONS.map(a => a.id), chip };
+        openSettings, closeSettings, launchFile, nudge, offerMetricBase, KEY_CLASS, get ACTIONS() { return commands().map(a => a.id); }, chip };
 })();
 window.WTS_shell = WTS_shell;
 WTS_shell.init();
@@ -9597,6 +9685,16 @@ function renderFlare(body) {
         else drawHeatCurrent();
         drawNoiseCurrent();
     }
+    // The drawings follow the width of the page (left menu, help, window). One listener; it goes when the page is gone.
+    if(typeof window.addEventListener === 'function') {
+        if(window.__flResize) window.removeEventListener('resize', window.__flResize);
+        window.__flResize = () => {
+            const c=$('fl_canvas2'), w=$('fl_wrap2');
+            if(!c || !w){ window.removeEventListener('resize', window.__flResize); window.__flResize=null; return; }
+            if(w.clientWidth>0 && c.width!==w.clientWidth){ if(flView!=='3d') drawHeatCurrent(); drawNoiseCurrent(); }
+        };
+        window.addEventListener('resize', window.__flResize);
+    }
 
     // ── Custom threshold management ────────────────────
     const CUSTOM_COLORS=['#a371f7','#79c0ff','#56d364','#ff7b72','#ffa657'];
@@ -11622,7 +11720,7 @@ function renderOilGas(body){
       <div id="og_prism_host"></div>
     </div><div>
       <div class="card"><div class="card-title">How It Works</div>
-        <div class="info-bar">Oil rate: the hydrometer API is corrected to 60°F at the hydrometer temperature (API MPMS 11.1 / ASTM D1250 Table 5A) and the meter volume is corrected from oil line temperature to 60°F with the Table 6A VCF. Gas rate uses the same AGA-3 engine as the AGA-3 and Orifice Plate Selection pages: the AGA-3 / API MPMS 14.3.1 flange-tap discharge coefficient (iterated on Reynolds number), the expansion factor, and supercompressibility Fpv = &radic;(Zb/Zf) (AGA-3 Part 3; the gas gravity is taken as a real gravity) from the Dranchuk &amp; Abou-Kassem (1975) Z-factor with Standing (1977) pseudo-critical properties (valid 1.0 &lt; Tpr &le; 3.0, 0.2 &le; Ppr &lt; 30; a note is shown outside that range). Base conditions: the header &quot;Std&quot; setting, or 60°F / 14.73 psia while it is on &quot;calculator default&quot; (the Gas volume basis row shows the one used). Differential pressure is inH2O at 60°F (27.707 inH2O per psi). GOR = Gas Rate / Oil Rate; CGR = Oil Rate / Gas Rate; either shows — when its denominator is zero.</div>
+        <div class="info-bar">Oil rate: the hydrometer API is corrected to 60°F at the hydrometer temperature (API MPMS 11.1 / ASTM D1250 Table 5A) and the meter volume is corrected from oil line temperature to 60°F with the Table 6A VCF. Gas rate uses the same AGA-3 engine as the AGA-3 and Orifice Plate Selection pages: the AGA-3 / API MPMS 14.3.1 flange-tap discharge coefficient (iterated on Reynolds number), the expansion factor, and supercompressibility Fpv = &radic;(Zb/Zf) (AGA-3 Part 3; the gas gravity is taken as a real gravity) from the Dranchuk &amp; Abou-Kassem (1975) Z-factor with Standing (1977) pseudo-critical properties (valid 1.0 &lt; Tpr &le; 3.0, 0.2 &le; Ppr &lt; 30; a note is shown outside that range). Base conditions: the standard conditions chosen in the Units menu, or 60°F / 14.73 psia while it is on &quot;calculator default&quot; (the Gas volume basis row shows the one used). Differential pressure is inH2O at 60°F (27.707 inH2O per psi). GOR = Gas Rate / Oil Rate; CGR = Oil Rate / Gas Rate; either shows — when its denominator is zero.</div>
       </div>
     </div></div>`;
     loadInputs('oilgas',['og_int','og_api','og_ht','og_m0','og_m1','og_olt','og_bsw','og_mf','og_sf','og_run','og_plate','og_sp','og_dp','og_gg','og_gt']);
@@ -54858,6 +54956,7 @@ _registerPanel(6, {
 //     .entryUnits(category)                   — [{unit, own}] units a value may be typed in
 //     .parseEntry(category, text, opts)       — '150 bar' → {value, unit, basisNote} | {error}
 //     .openEntry(element, text)               — the entry box on a number field
+//     .unitButtons(root)                      — the unit buttons at the number fields of root (6.3), after a page drew fields without a tag
 //     .entryNow / entryBack / entryNote / typeInto — the same box for the page kit (6.3): read, take back, note, write
 //     .CATEGORIES                             — read-only reference
 //     .MANIFEST                               — read-only reference
@@ -56261,7 +56360,8 @@ _registerPanel(6, {
         if (!lbl) return; // dimensionless / count / sg etc.
         var current = labelEl.textContent || labelEl.innerText || '';
         // Skip if label already shows the active unit.
-        if (current.indexOf('(' + lbl + ')') !== -1) return;
+        var same = current.indexOf('(' + lbl + ')');
+        if (same !== -1) { _labelSpan(labelEl, category, { at: same, len: lbl.length + 2 }, current, null); return; }
         var next, g = _unitParenGroup(current, category);
         if (g) {
             next = current.slice(0, g.at) + '(' + lbl + ')' + current.slice(g.at + g.len);
@@ -56269,6 +56369,7 @@ _registerPanel(6, {
             // Append with a single leading space.
             next = current.replace(/\s+$/, '') + ' (' + lbl + ')';
         }
+        if (_labelSpan(labelEl, category, g, current, lbl)) return;
         try {
             // Form labels are shown in capitals: "mPa·s" would read as megapascal and "mbar" as megabar. These two keep their case, and so
             // does every unit on a page that wraps them itself (span.u, Chemical Injection): the switch took the wrapper away.
@@ -56280,6 +56381,112 @@ _registerPanel(6, {
                 labelEl.appendChild(sp); labelEl.appendChild(document.createTextNode(next.slice(at + 1 + lbl.length)));
             }
         } catch (e) {}
+    }
+
+    // 6.3: the label of a field is its text plus <span class="wts-lu"> (psig)</span>. textContent stays what it was, so reports, CSV and the
+    // help checks read the same; the span is not shown while the unit button stands at the field (label.has-u, UI63 block of the page).
+    // The other parts of the label (help marks, the source of a value) keep their place. g = {at, len} of the unit in the text, null = append;
+    // lbl = the unit to write, null = it is there already. false = no <label>, or the unit runs over the edge of another part: the old way.
+    function _labelSpan(lab, category, g, text, lbl) {
+        if (String(lab.tagName || '').toUpperCase() !== 'LABEL' || !lab.childNodes || typeof document.createTextNode !== 'function') return false;
+        var s = lab.querySelector('.wts-lu'), own = !!lab.querySelector('span.u'), i, n;
+        if (!s) {
+            if (!g) {
+                n = lab.lastChild;
+                if (n && n.nodeType === 3) n.nodeValue = n.nodeValue.replace(/\s+$/, '');
+                s = document.createElement('span'); s.className = 'wts-lu'; lab.appendChild(s);
+            } else {
+                var pos = 0, a = null, b = null, ao = 0, bo = 0, kids = [].slice.call(lab.childNodes);
+                for (i = 0; i < kids.length; i++) {
+                    n = kids[i]; var L = String(n.textContent == null ? n.nodeValue || '' : n.textContent).length;
+                    if (a === null && g.at < pos + L) { a = n; ao = g.at - pos; }
+                    if (b === null && g.at + g.len <= pos + L) { b = n; bo = g.at + g.len - pos; break; }
+                    pos += L;
+                }
+                if (a && a === b && a.nodeType === 1 && a.classList && !a.childElementCount && a.textContent.trim() === text.slice(g.at, g.at + g.len)) { a.classList.add('wts-lu'); s = a; }      // the page has its own element around it
+                else if (!a || !b || a.nodeType !== 3 || b.nodeType !== 3) return false;
+                else {
+                var ta = a.nodeValue, tb = b.nodeValue; while (!g.in && ao > 0 && /\s/.test(ta.charAt(ao - 1))) ao--;
+                s = document.createElement('span'); s.className = 'wts-lu';
+                if (a === b) {
+                    a.nodeValue = ta.slice(0, ao); s.textContent = ta.slice(ao, bo); lab.insertBefore(s, a.nextSibling);
+                    if (bo < ta.length) lab.insertBefore(document.createTextNode(ta.slice(bo)), s.nextSibling);
+                } else {
+                    lab.insertBefore(s, a.nextSibling); a.nodeValue = ta.slice(0, ao); s.appendChild(document.createTextNode(ta.slice(ao)));
+                    while (s.nextSibling && s.nextSibling !== b) s.appendChild(s.nextSibling);
+                    b.nodeValue = tb.slice(bo); s.appendChild(document.createTextNode(tb.slice(0, bo)));
+                }
+                }
+            }
+        } else if (lbl !== null && g && s.textContent.trim() !== text.slice(g.at, g.at + g.len)) return false;
+        if (lbl !== null) {
+            var pre = s.previousSibling && s.previousSibling.nodeType === 3 && /\s$/.test(s.previousSibling.nodeValue) ? '(' : ' (';
+            if (own || /^(mPa·s|mbar)$/.test(lbl)) {
+                s.textContent = pre; n = document.createElement('span'); if (own) n.className = 'u'; n.style.textTransform = 'none'; n.textContent = lbl;
+                s.appendChild(n); s.appendChild(document.createTextNode(')'));
+            } else s.textContent = pre + lbl + ')';
+        }
+        return true;
+    }
+
+    // ───────────────────────────────────────────────────────────────
+    // THE UNIT BUTTON (6.3): <button class="wts-u">psig</button> right after a number field that takes more than one unit. A press opens the
+    // entry box; with fingers it is the way to another unit, the number pad has no letters. Not a Tab stop (the keyboard way is to type the
+    // unit). A field with one unit only shows it as grey text, but only in a strip or a one-line field: elsewhere the label says it.
+    //   unitButtons(root) — after a drawing: every .fg-item field of root (tagged, data-wts-entry="category|unit|word of the page", ENTRY_FIELDS)
+    // ───────────────────────────────────────────────────────────────
+    var _many = {}, _ubSize = null, UB_MIN = 110;      // a field narrower than 110 px has no room for number and unit: typed units work there too
+    function _hasMore(cat) { if (!Object.prototype.hasOwnProperty.call(_many, cat)) _many[cat] = entryUnits(cat).length > 1; return _many[cat]; }
+    function _ubFit(input, w) {                        // the button stands inside the field: room for it at the right, or no button at all (78 px: the padding and a number of six digits)
+        var u = input.nextElementSibling; if (!u || !u.classList || !u.classList.contains('wts-u') || !(w > 0)) return;
+        input.__ubW = w; var kit = !!input.closest('.wts-strip, .wts-line, .wts-cell'), off = !kit && (w < UB_MIN || w - (u.__ubW || 0) < 78), lab = _findLabelFor(input);
+        if (off !== u.classList.contains('is-off')) u.classList.toggle('is-off', off);
+        input.classList.toggle('has-u', !off && !kit); if (lab) lab.classList.toggle('has-u', !off && !!lab.querySelector('.wts-lu'));
+    }
+    function _ubWatch(input, u) {
+        if (_ubSize === null) _ubSize = typeof G.ResizeObserver === 'function' ? new G.ResizeObserver(function (L) {
+            L.forEach(function (x) {
+                var t = x.target, b = x.borderBoxSize, w = b ? (b.length ? b[0].inlineSize : b.inlineSize) : t.offsetWidth;
+                if (t.classList.contains('wts-u')) { var i = t.previousElementSibling; if (i && w > 0) { t.__ubW = w; i.style.setProperty('--wts-ub', Math.ceil(w) + 6 + 'px'); if (i.__ubW) _ubFit(i, i.__ubW); } } else _ubFit(t, w);
+            });
+        }) : false;
+        if (_ubSize) { try { _ubSize.observe(input, { box: 'border-box' }); _ubSize.observe(u, { box: 'border-box' }); } catch (e) { _ubSize.observe(input); _ubSize.observe(u); } }
+    }
+    function _unitButton(el, spec) {
+        var p = el && el.parentNode, more, word, u, next, kit;
+        if (!_isNumEl(el) || !p || !p.classList || !p.classList.contains('fg-item') || !el.insertAdjacentElement && !p.insertBefore) return null;
+        spec = spec || _entrySpec(el); next = el.nextElementSibling; u = next && next.classList && (next.classList.contains('wts-u') || next.classList.contains('wts-u0')) ? next : null;
+        more = !!spec.cat && _hasMore(spec.cat); kit = !!el.closest('.wts-strip, .wts-line, .wts-cell');
+        word = spec.tagged ? _label(spec.cat) || spec.unit || '' : spec.word || spec.unit || '';
+        if (!word || (!more && !kit)) { if (u) p.removeChild(u); el.classList.remove('has-u'); return null; }
+        if (u && u.classList.contains('wts-u') !== more) { p.removeChild(u); u = null; }
+        if (!u) {
+            u = document.createElement(more ? 'button' : 'span'); u.className = (more ? 'wts-u' : 'wts-u0') + ' rp-skip'; u.setAttribute('data-rp-nosnap', '');
+            if (more) { u.setAttribute('type', 'button'); u.setAttribute('tabindex', '-1'); }
+            p.insertBefore(u, el.nextSibling);
+            if (more) _ubWatch(el, u);
+        }
+        if (more) { el.classList.toggle('has-u', !kit && !u.classList.contains('is-off')); u.classList.toggle('wts-u--in', !kit); if (kit) u.classList.remove('is-off'); }      // a field that moved into a strip changes its look
+        if (u.textContent !== word) { u.textContent = word; if (more) { u.setAttribute('aria-label', 'Unit ' + word + ', press to type another unit'); u.title = 'Type or pick another unit'; } }
+        var lab = _findLabelFor(el);
+        if (lab && lab.classList) {
+            if (!spec.tagged && !lab.querySelector('.wts-lu')) {      // the unit words of a label nobody tagged: "Total liquid rate (BPD)"
+                var t = lab.textContent || '', m = /\(([^()]*(?:\([^()]*\))?[^()]*)\)/g, x;
+                while ((x = m.exec(t))) if (_ukey(x[1]) === _ukey(spec.unit) || (spec.cat && _entryDef(spec.cat, x[1]) && _entryDef(spec.cat, x[1]).u === (_entryDef(spec.cat, spec.unit) || {}).u)) { _labelSpan(lab, spec.cat, { at: x.index, len: x[0].length }, t, null); break; }
+                    else if (x[1].indexOf(spec.unit + ', ') === 0) { _labelSpan(lab, spec.cat, { at: x.index + 1, len: spec.unit.length + 2, in: true }, t, null); break; }      // "(psig, 0–30)" keeps its range
+            }
+            lab.classList.toggle('has-u', !!lab.querySelector('.wts-lu') && !u.classList.contains('is-off'));
+        }
+        return u;
+    }
+    function _ubAll() {                                // after a page was drawn: every button is watched anew
+        unitButtons(); var b = _byId('pgBody');
+        if (_ubSize && b && b.querySelectorAll) [].forEach.call(b.querySelectorAll('.fg-item > .wts-u'), function (u) { if (u.previousElementSibling) _ubWatch(u.previousElementSibling, u); });
+    }
+    function unitButtons(root) {
+        if (!_hasDoc) return 0; root = root || _byId('pgBody'); if (!root || !root.querySelectorAll) return 0; var n = 0;
+        [].forEach.call(root.querySelectorAll('.fg-item > input[type="number"]'), function (el) { try { if (_unitButton(el)) n++; } catch (e) { _warn('[WTS_units] unit button', e); } });
+        return n;
     }
 
     // ───────────────────────────────────────────────────────────────
@@ -56316,6 +56523,7 @@ _registerPanel(6, {
             }
         }
         _installAccessor(el);
+        try { _unitButton(el); } catch (e) { _warn('[WTS_units] unit button', e); }
         return true;
     }
 
@@ -56528,6 +56736,7 @@ _registerPanel(6, {
             if (relabel) {
                 var lab = _findLabelFor(el);
                 if (lab) _updateLabelText(lab, cat);
+                try { _unitButton(el); } catch (e) { /* the unit is in the label */ }
             }
         }
     }
@@ -56722,6 +56931,7 @@ _registerPanel(6, {
         _wireToggleButtons();
         _refreshToggleVisuals();
         _renderBaseSelect(wrap);
+        _renderPatm(container.parentNode && container.id === 'wts_unit_toggle_host' ? container.parentNode : null);
         return wrap;
     }
 
@@ -56797,12 +57007,13 @@ _registerPanel(6, {
                 // has restored its values) — tag the fresh inputs of THIS
                 // route now, and once more after any deferred rendering.
                 _installCalculateWrapper();
-                _applyForCurrentPage();
+                if (_ubSize) _ubSize.disconnect();      // nothing of the page before is kept
+                _applyForCurrentPage(); _ubAll();
                 _applyBaseFields(_currentRoute, true);
                 if (typeof setTimeout === 'function') {
                     setTimeout(function () {
                         _installCalculateWrapper();
-                        _applyForCurrentPage();
+                        _applyForCurrentPage(); unitButtons();
                         _applyBaseFields(_currentRoute, true);
                     }, 30);
                 }
@@ -56934,7 +57145,7 @@ _registerPanel(6, {
     function baseMolarVolume(b) { return 10.73159 * (b.Tb_F + 459.67) / b.Pb_psia; }
     function baseNote(b) {
         return 'Standard volumes (scf' + (_state.system === 'metric' && gasBasisGet() !== '15C' ? ', Sm³' : '') + ') are at ' + baseText(b) +
-            (b && b.fromSetting ? ' (app setting)' : ' (this calculator\'s default; change it with the "Std" selector in the header)') + '.' +
+            (b && b.fromSetting ? ' (app setting)' : ' (this calculator\'s default; change it in the Units menu at the top)') + '.' +
             (_state.system === 'metric' && gasBasisGet() === '15C' ? ' Sm³ are at 15 °C / 101.325 kPa(a), referred from scf at ' + baseText(_gasFrom()) + '.' : '');
     }
 
@@ -57235,6 +57446,26 @@ _registerPanel(6, {
         } catch (e) {}
         return { ok: true, psia: patmGet() };
     }
+    // The row of the Units menu (6.3; it stood in Settings before): a finished entry sets it at once, a blank field clears it. It shows the unit on
+    // the screen like every field; what cannot be is refused at the field and the value from before comes back.
+    function _renderPatm(host) {
+        if (!_hasDoc || !host || _byId('wtsSetPatm')) return;
+        var box = document.createElement('div'); box.className = 'fg-item wts-patm';
+        box.innerHTML = '<label for="wtsSetPatm">Site atmospheric pressure (psia)</label><input type="number" id="wtsSetPatm" min="4" max="16" step="0.001" placeholder="each page’s own" title="Kept in this project. It turns gauge into absolute pressure on the metering, choke, separator and relief pages. Blank: each page uses its own default.">';
+        host.appendChild(box);
+        var el = _byId('wtsSetPatm'); if (!el || !el.addEventListener) return; _refreshPatm(); tagInput('wtsSetPatm', 'pressureA');
+        el.addEventListener('change', function () {
+            var v = String(runCanonical(function () { return el.value; }) || '').trim(), r = patmSet(v === '' ? null : Number(v));
+            if (!r.ok) { _refreshPatm(true); _ueNote(el, 'Site atmospheric pressure goes from ' + (_state.system === 'metric' ? '27.6 to 110.3 kPa(a)' : PATM_MIN + ' to ' + PATM_MAX + ' psia') + '. Nothing was changed.'); }
+        });
+        try { ['wts:site-patm-changed', 'h2oil:pagechange'].forEach(function (t) { document.addEventListener(t, _refreshPatm); }); } catch (e) { /* no events */ }
+    }
+    function _refreshPatm(force) {
+        var el = _byId('wtsSetPatm'), v = patmGet(); if (!el || (el === document.activeElement && force !== true)) return;
+        _nset(el, v == null ? '' : String(Number(v.toFixed(3)))); el.__wts_memo = null;
+        if (v != null && String(_nget(el)) !== String(v)) _setMemo(el, 'pressureA', 'imperial', String(_nget(el)), String(v));      // 0.95 bar reads 13.779 psia, 13.778579675 is kept
+        if (el.__wts_flipped && v != null && _state.system !== 'imperial') _convertInputEl(el, 'pressureA', 'imperial', _state.system);
+    }
     function patmResolve(defPsia) {
         var v = patmGet();
         return v === null ? { psia: defPsia, fromSetting: false } : { psia: v, fromSetting: true };
@@ -57374,7 +57605,7 @@ _registerPanel(6, {
         cablesz: { cs_l: ['length', 'm'], cs_amb: ['temperature', '°C'] },
         vdrop: { vd_l: ['length', 'm'] },
         wts: { wts_Psurge: ['pressureG', 'psig'] },
-        '*': { wtsSetPatm: ['pressureA', 'psia'] }   // the Settings view
+        '*': {}
     };
     ENTRY_FIELDS.dca = ENTRY_FIELDS.pta = ENTRY_FIELDS.prism;
 
@@ -57412,7 +57643,10 @@ _registerPanel(6, {
             return T;
         } else {
             var gas = /^gas(Volume|Rate|RateSmall|VolumeStd)$/.exec(cat), I = C.imperial, M = C.metric;
-            [I, M].forEach(function (s) { put({ u: s.label || s.unit, f: s.factor, o: s.offset || 0, own: true, hide: !s.label, gas: !!gas || !!_gasSign(cat) }, [s.label, gas ? '' : s.unit]); });
+            // both labels first, then their other spellings: mPa·s is another spelling of cp and still a unit of its own on the screen
+            var own = [I, M].map(function (s) { return { u: s.label || s.unit, f: s.factor, o: s.offset || 0, own: true, hide: !s.label, gas: !!gas || !!_gasSign(cat) }; });
+            own.forEach(function (d) { var k = _ukey(d.u); if (k && !d.hide && !Object.prototype.hasOwnProperty.call(T.by, k)) T.by[k] = d; });
+            [I, M].forEach(function (s, i) { put(own[i], [s.label, gas ? '' : s.unit]); });
             if (gas) {
                 var per = /^gasRate/.test(cat) ? '/d' : '', big = cat === 'gasRate' || cat === 'gasVolume';
                 var scf = I.factor / (big ? 1e6 : cat === 'gasRateSmall' ? 1e3 : 1), sm = M.factor / (big ? 1e3 : 1), nm3 = baseVolumeFactor({ Tb_F: 32, Pb_psia: ATM_PSIA }, _gasFrom());
@@ -57639,9 +57873,9 @@ _registerPanel(6, {
         if (cat && CATEGORIES[cat]) return { cat: cat, tagged: true, label: lab };
         var F = ENTRY_FIELDS[_currentRoute || _detectRoute()] || {}, f = null;
         [F, ENTRY_FIELDS['*']].forEach(function (x) { if (f === null && el.id && Object.prototype.hasOwnProperty.call(x, el.id)) f = x[el.id]; });
-        if (a && a.indexOf('|') > 0) f = a.split('|');
+        if (a && a.indexOf('|') > 0) f = a.split('|');      // category | unit | the word the page uses for it
         if (f === '') { var q = _labelUnitOf(lab); f = /^(stb|bbl)\/d$|^bpd$/i.test(q) ? ['liquidRate', 'bbl/d'] : /^mscf\/d$|^mscfd$/i.test(q) ? ['gasRateSmall', 'MSCFD'] : null; }
-        if (f && CATEGORIES[f[0]]) return { cat: f[0], unit: f[1], label: lab };
+        if (f && CATEGORIES[f[0]]) return { cat: f[0], unit: f[1], word: f[2] || '', label: lab };
         return { cat: null, unit: _labelUnitOf(lab), label: lab };
     }
     function _entryDef(cat, unit) { var T = _entryTable(cat); return (T && T.by[_ukey(unit)]) || null; }
@@ -57768,7 +58002,12 @@ _registerPanel(6, {
     function _ueAt(b, x, y) { b.style.setProperty('--ue-x', Math.round(x) + 'px'); b.style.setProperty('--ue-y', Math.round(y) + 'px'); }
     function _ueShow() {
         if (!_ue) return null;
-        var U = _ue, r = _entryRead(U.el, U.spec, U.inp.value), q = U.res;
+        var U = _ue, t = U.inp.value.trim(), as = U.unit && (isFinite(_entryNum(t)) || (U.unit === 'in' && isFinite(_entryFrac(t)))) ? U.unit : '';      // a bare number is read in the unit that is marked
+        var r = _entryRead(U.el, U.spec, as ? t + ' ' + as : U.inp.value), q = U.res;
+        if (as && !r.error) { r.num = t; r.basisNote = 'read as ' + as + (r.basisNote ? '; ' + r.basisNote : ''); }
+        else if (!t) { r.partial = true; if (U.unit) r.error = 'Type a number in ' + U.unit + '.'; }
+        else if (!r.error && r.unit !== U.unit) U.unit = null;                    // another unit was typed: the pressed one no longer counts
+        var on = r.error ? (t ? '' : U.unit || U.own) : r.unit;
         while (q.firstChild) q.removeChild(q.firstChild);
         q.className = 'wts-ue-r' + (r.error ? (r.partial ? ' part' : ' bad') : '');
         q.appendChild(document.createTextNode(r.error || '= ' + _n6(r.shown.v, _dpOf(r.shown.text)) + (r.shown.unit === '64ths' ? '/64 in' : r.shown.unit ? ' ' + r.shown.unit : '')));
@@ -57777,7 +58016,7 @@ _registerPanel(6, {
         while (U.units.firstChild) U.units.removeChild(U.units.firstChild);
         var L = r.choices ? r.choices.map(function (c) { return c.unit; }) : (U.spec.units ? U.spec.units(r) : U.spec.cat ? entryUnits(U.spec.cat).map(function (x) { return x.unit; }) : []);
         if (L.length > 1 || r.choices) L.forEach(function (u) {
-            var b = document.createElement('button'); b.type = 'button'; b.textContent = u; if (u === r.unit) b.className = 'on';
+            var b = document.createElement('button'); b.type = 'button'; b.textContent = u; if (u === on) b.className = 'on'; b.setAttribute('aria-pressed', u === on ? 'true' : 'false');
             b.addEventListener('click', function () { _uePick(u); }); U.units.appendChild(b);
         });
         U.units.style.display = U.units.firstChild ? '' : 'none';
@@ -57786,21 +58025,24 @@ _registerPanel(6, {
         return r;
     }
     function _dpOf(t) { var m = /\.(\d+)$/.exec(t); return m ? m[1].length : /e/i.test(t) ? null : 0; }
-    // a unit button: the number stays and takes that unit; a value the box itself filled in is converted instead
+    // a unit button: the number stays and takes that unit; a value the box itself filled in is converted instead. The unit stays the one a bare
+    // number is read in, so it can be picked first and the number typed after it.
     function _uePick(u) {
         var U = _ue; if (!U) return;
         var c = U.last && U.last.choices ? U.last.choices.filter(function (x) { return x.unit === u; })[0] : null;
         if (c && c.take) { U.inp.value = c.text; _ueSet(true); return; }         // "Take it as 1.5": says what it does, and does it
-        if (U.filled !== null && U.inp.value === U.filled) { U.filled = U.inp.value = _ueText(U, u); }
+        var n = 0, sel = 0; U.unit = u === U.own ? null : u;
+        if (!U.inp.value.trim()) { /* the number comes next */ }
+        else if (U.filled !== null && U.inp.value === U.filled) { U.filled = U.inp.value = _ueText(U, u); n = U.inp.value.indexOf(' '); sel = 1; }
         else {
             var m = /^\s*([-+−]?[\d.,\s\u00a0\u202f\/]*\d(?:[eE][-+]?\d+)?)/.exec(U.inp.value), k = m ? m[1].trim() : '';
             // the unit in the box can start with digits itself (283 10³ Sm³/d): the number is the one that was read, else the first one
             if (U.last && !U.last.error && U.last.num != null) k = U.last.num;
             else if (k && !isFinite(_entryNum(k)) && !isFinite(_entryFrac(k)) && k.indexOf(',') === -1) { k = k.split(/[\s\u00a0\u202f]+/)[0]; }
-            U.inp.value = k ? k + ' ' + u : u;
+            U.inp.value = k ? k + ' ' + u : ''; n = k.length;
         }
         _ueShow();
-        try { U.inp.focus(); } catch (e) {}
+        try { U.inp.focus(); if (n > 0 && U.inp.setSelectionRange) U.inp.setSelectionRange(sel ? 0 : n, n); } catch (e) {}      // typed next: over the converted number, or on at the end of the own one
     }
     // the present value of the field in a unit (openEntry without text)
     function _ueText(U, u) {
@@ -57916,10 +58158,15 @@ _registerPanel(6, {
         ok.addEventListener('click', function () { _ueSet(true); });
         [ht, no, ok].forEach(function (x) { ft.appendChild(x); }); ht.style.flex = '1';
         [lab, inp, res, un, ft].forEach(function (x) { ov.appendChild(x); });
-        _ue = { el: el, spec: spec, ov: ov, inp: inp, res: res, units: un, filled: null, last: null, busy: false, hold: false, refused: null };
+        _ue = { el: el, spec: spec, ov: ov, inp: inp, res: res, units: un, filled: null, last: null, busy: false, hold: false, refused: null, unit: null, own: '' };      // unit = what a bare number is read in (null = the field's own)
+        ov.__wtsFor = el;                // for the page kit: a press in the box is a press at its field
         _ueEdit(el);
         if (text != null) inp.value = String(text).replace(/\s+/g, ' ');
         else _ue.filled = inp.value = _ueText(_ue, (spec.cat && _ueLast(spec.cat)) || (spec.tagged ? _label(spec.cat) : spec.unit) || '');
+        if (spec.cat) {                  // the value is shown in the last unit used: a number typed over it is in that unit too, and the box says so
+            var d0 = _entryDef(spec.cat, spec.tagged ? _label(spec.cat) : spec.unit), i0 = inp.value.indexOf(' '), u0 = text == null && i0 > 0 ? inp.value.slice(i0 + 1) : ''; _ue.own = d0 ? d0.u : '';
+            if (u0 && u0 !== _ue.own) _ue.unit = u0;
+        }
         inp.addEventListener('input', _ueShow);
         ov.addEventListener('keydown', _ueKey);
         _ueHost(el).appendChild(ov);
@@ -57935,7 +58182,7 @@ _registerPanel(6, {
     }
     // A note at a field, without taking the focus: goes with the next click, key or page.
     function _ueNote(el, text) {
-        var n = document.createElement('div'); n.className = 'wts-ue rp-skip'; n.setAttribute('role', 'alert'); n.setAttribute('data-rp-nosnap', ''); n.textContent = text;
+        var n = document.createElement('div'); n.className = 'wts-ue rp-skip'; n.setAttribute('role', 'alert'); n.setAttribute('data-rp-nosnap', ''); n.textContent = text; n.__wtsFor = el;
         _ueStyle(); _ueHost(el).appendChild(n);
         if (el.classList) el.classList.add('input-err');
         var r = el.getBoundingClientRect(), nh = n.getBoundingClientRect().height || 60; _ueAt(n, Math.max(8, Math.min(r.left, (G.innerWidth || 1280) - 308)), Math.max(8, Math.min(r.bottom + 4, (G.innerHeight || 800) - nh - 8)));
@@ -58024,6 +58271,10 @@ _registerPanel(6, {
         if (!_hasDoc || typeof document.addEventListener !== 'function' || G.__wtsEntryWired) return;
         G.__wtsEntryWired = true;
         document.addEventListener('beforeinput', _onBeforeInput, true);
+        document.addEventListener('click', function (ev) {      // the unit button
+            var u = ev.target && ev.target.closest ? ev.target.closest('.wts-u') : null, i = u && u.previousElementSibling;
+            if (i && _isNumEl(i)) { ev.preventDefault(); openEntry(i); }
+        });
         document.addEventListener('keydown', _onNumComma, true);          // before 50-a11y.js, which turns the comma into a point
         document.addEventListener('input', _onNumChange, true);
         document.addEventListener('change', _onNumChange, true);
@@ -58078,6 +58329,9 @@ _registerPanel(6, {
         // persisted system).
         _autoMount();
         _applyForCurrentPage();
+        unitButtons();
+        // parts of a page that are drawn later: the steps of PRiSM (their events go to window), another tab of a module
+        try { if (G.addEventListener) ['prism:tab-open', 'prism:step-changed'].forEach(function (t) { G.addEventListener(t, function () { unitButtons(); }); }); document.addEventListener('wts:pane-changed', function () { unitButtons(); }); } catch (e) { /* no events */ }
     }
 
     _installEntry();   // typed units and the wheel on number fields: from the start, on every page
@@ -58142,6 +58396,7 @@ _registerPanel(6, {
         typeInto: function (el, text) { _nset(el, String(text)); el.__wts_memo = null; },
         readQuantity: readQuantity,
         ENTRY_FIELDS: ENTRY_FIELDS,
+        unitButtons: unitButtons,
         // 4.7 metric gas basis (units-07): get() 'scf' | '15C', set(key),
         // k() = m³ at the scf base per Sm³, sm3PerScf(from?), text().
         gasBasis: { get: gasBasisGet, set: gasBasisSet, k: function (from) { return from ? _gasKFor(from) : _gasK; },
@@ -60602,7 +60857,7 @@ _registerPanel(6, {
     function _riskBg(risk) {
         if (risk === 'green')  return 'rgba(46,160,67,0.12)';
         if (risk === 'yellow') return 'rgba(210,153,34,0.16)';
-        if (risk === 'red')    return 'rgba(248,81,73,0.18)';
+        if (risk === 'red')    return 'linear-gradient(rgba(248,81,73,0.14), rgba(248,81,73,0.14)), var(--bg0)';      // 6.3: on the darkest ground, so the red words read at more than 4.5 to 1
         return 'rgba(140,150,160,0.10)';
     }
 
@@ -63261,7 +63516,7 @@ _registerPanel(6, {
 //                 seg · slide · fold · room · refit · note · clear · done · say · take · num
 //   WTS_panes     tabs and their panes (root, options); .register .changed .reveal .list .open
 //   WTS_sidebar   the left menu shown or hidden: hide show pop hold state (needs #navHideBtn and #navOpenBtn in the page)
-//   WTS_header    items page rows only table saveState (the mark in Save)
+//   WTS_header    items page rows only table saveState (the mark in Save) openUnits hint
 //   WTS_takeFrom  register menu
 //
 // Rules: a closed pane stays in the page with height 0 (class wts-pane-off, inert, aria-hidden), so the report and the autosave read it as before.
@@ -63307,6 +63562,10 @@ _registerPanel(6, {
     if (el.classList.contains('wts-pane-off') !== any) el.classList.toggle('wts-pane-off', any);
     if (any) { if (!el.hasAttribute('inert')) { el.setAttribute('inert', ''); el.setAttribute('aria-hidden', 'true'); } } else if (el.hasAttribute('inert')) { el.removeAttribute('inert'); el.removeAttribute('aria-hidden'); }
   }
+  function inList(list, tab) {                       // a tab that gets the focus, or is the open one, does not stand under the ‹ › of its list
+    var a = tab.getBoundingClientRect(), b = list.getBoundingClientRect(); if (!a.width || list.scrollWidth <= list.clientWidth + 1) return;
+    if (a.right > b.right - 36) list.scrollLeft += a.right - b.right + 36; else if (a.left < b.left + 36) list.scrollLeft -= b.left + 36 - a.left; list.__slide();
+  }
   function slide(list) {                              // a list longer than its box: ‹ › slide it by one box, out of the Tab order
     if (!list.querySelector('.wts-tabs-n')) [['is-prev', '‹', -1], ['', '›', 1]].forEach(function (x) {
       var b = mk('button', 'wts-tabs-n ' + x[0], x[1]); b.type = 'button'; b.tabIndex = -1; b.setAttribute('aria-hidden', 'true'); b.setAttribute('aria-label', x[2] < 0 ? 'Show the tabs before' : 'Show the next tabs'); b.setAttribute('data-rp-nosnap', '');
@@ -63343,6 +63602,7 @@ _registerPanel(6, {
     P.mark = function (id, st, why) { tabs.forEach(function (t) { if (t.id !== id || t.mk === (st || '') + (why || '')) return; t.mk = (st || '') + (why || ''); t.mkS = st || null; t.mkW = why || ''; var d = t.el.querySelector('.wts-mk'), h = t.el.querySelector('.wts-vh'); if (d) d.remove(); if (h) h.remove(); if (!st) return; d = mk('span', 'wts-mk is-' + st, { ok: '✓', warn: '⚠', bad: '✗' }[st]); d.setAttribute('aria-hidden', 'true'); t.el.insertBefore(d, t.el.firstChild); h = mk('span', 'wts-vh'); h.textContent = ', ' + (why || { ok: 'done', warn: 'needs a look', bad: 'not right' }[st]); t.el.appendChild(h); }); fit(list); };
     P.marked = function (id) { var t = tabs.filter(function (x) { return x.id === id; })[0] || {}; return { st: t.mkS || null, why: t.mkW || '' }; };
     P.badge = function (id, n) { tabs.forEach(function (t) { if (t.id !== id || (t.n || 0) === (n || 0)) return; t.n = n; var d = t.el.querySelector('.wts-n'); if (!n) { if (d) d.remove(); return; } if (!d) { d = mk('span', 'wts-n'); t.el.insertBefore(d, t.el.querySelector('.wts-vh')); } d.textContent = n; }); fit(list); };       // things that need a look; none = no number
+    P.name = function (id) { var t = tabs.filter(function (x) { return x.id === id; })[0]; return t ? t.label || t.el.textContent.trim() : ''; };
     P.paneOf = function (el) { var e = el.closest('[' + attr + ']'); while (e && !root.contains(e)) e = null; return e ? P.idOf(e)[0] : null; };
     list.addEventListener('click', function (e) { var b = e.target.closest('.wts-tab'); if (!b || !list.contains(b)) return; if (b.getAttribute('aria-disabled') === 'true') { NOTE({ id: 'why', text: b.title }); return; } P.open(b.getAttribute('data-wts-tab')); });
     if (G.MutationObserver) { P._mo = new G.MutationObserver(function () { P.refresh(); }); P._mo.observe(root, { childList: true, subtree: true }); }
@@ -63358,6 +63618,8 @@ _registerPanel(6, {
     chain.forEach(function (e) {
       SETS.forEach(function (s) { if (!s.root.contains(e) || (s.attr && !e.hasAttribute(s.attr))) return; var ids = s.idOf(e); if (ids && ids.length && ids.indexOf(s.id()) < 0) s.open(ids[0]); });
       if (e.classList.contains('wts-fold-p') && e.__fold) e.__fold.open(true);
+      if (e.localName === 'details' && !e.hasAttribute('open')) { var sm = e.querySelector('summary'); if (!sm || !sm.contains(el)) e.setAttribute('open', ''); }
+      if (e.hasAttribute('data-pane-off')) { var st = e.parentElement.previousElementSibling, tb = st && st.querySelectorAll('.tab-btn')[+e.getAttribute('data-pane')]; if (tb) tb.click(); }      // a tab the host draws itself (__tabOpen)
     });
     place(el);
     if (opt.focus && el.focus) { el.focus({ preventScroll: true }); if (el.select) try { el.select(); } catch (x) {} }
@@ -63365,6 +63627,10 @@ _registerPanel(6, {
   };
   // for the search box, ui-check and jumps from outside: the lists on the page now, and one of them opened by its key
   PANES.list = function () { TIDY(); return SETS.filter(function (s) { return here(s.root); }).map(function (s) { return { key: s.key, id: s.id(), sub: !!s.sub, ids: s.ids ? (typeof s.ids === 'function' ? s.ids() : s.ids) : [] }; }); };
+  PANES.where = function (el) {                        // the name of the tab an element stands in, for the search box; '' = on every tab, or the page has none
+    var own = el.closest('[data-pane-label]'); if (own) return own.getAttribute('data-pane-label');
+    var s = SETS.filter(function (x) { return !x.sub && x.name && x.attr && here(x.root) && x.root.contains(el); })[0], e = s && el.closest('[' + s.attr + ']'); return e && s.root.contains(e) ? s.name(s.idOf(e)[0]) : '';
+  };
   PANES.open = function (key, id) { var s = SETS.filter(function (x) { return x.key === key && here(x.root); })[0]; return s ? s.open(id) : false; };
   function place(el) {                                 // brings el into the free area: between the top that stays in view and the lower edge of the page or the help sheet
     var b = $('pgBody'), B = b.getBoundingClientRect(), f = fixed(b), sh = D.querySelector('.is-sheet'), top = B.top + (f ? f.offsetHeight : 0), low = sh && sh.getClientRects().length ? sh.getBoundingClientRect().top : B.bottom, r = el.getBoundingClientRect();
@@ -63484,6 +63750,7 @@ _registerPanel(6, {
     function waiting(t) { return wait.filter(function (w) { return w.el === t; })[0] || null; }
     function base(t) { return waiting(t) || (open && open.el === t ? open : null); }
     var btn = mk('button', 'wts-strip-all'); btn.type = 'button'; btn.setAttribute('data-rp-nosnap', ''); el.appendChild(btn);
+    if (G.WTS_units && G.WTS_units.unitButtons) G.WTS_units.unitButtons(el);      // the unit of every cell: blue = can be pressed, grey = there is only one
     [].forEach.call(el.querySelectorAll('.fg-item'), function (c) { var i = inp(c); if (i && keys.indexOf(k(i)) >= 0) top(c).classList.add('is-key'); if (i && i.tagName === 'SELECT' && !c.querySelector('.wts-u,.wts-u0')) c.classList.add('is-list'); });
     S.layout = function () {
       var m = MAIN(), short = keys.length && (m.getAttribute('data-w') === 's' || m.getAttribute('data-h') === 'min'); el.classList.toggle('is-short', !!short); el.classList.toggle('is-all', S.all); var n = 0;
@@ -63743,7 +64010,7 @@ _registerPanel(6, {
     H.page = function (r) {                            // called when the page has written its title
       var h = $('pgTitle'), s = $('pgSub'), m = MAIN(), hub = $('hubTabs'); if (!h || !h.setAttribute || !m) return;
       var short = typeof __hubLabel === 'function' ? __hubLabel(r) : ''; if (short && short !== r && short.length < h.textContent.length) h.setAttribute('data-short', short); else h.removeAttribute('data-short');
-      h.title = h.textContent + (s && s.textContent ? ' — ' + s.textContent : ''); var on = !!(hub && !hub.classList.contains('hidden')); m.classList.toggle('has-hub', on); if (on) slide(hub);
+      h.title = h.textContent + (s && s.textContent ? ' — ' + s.textContent : ''); var on = !!(hub && !hub.classList.contains('hidden')); m.classList.toggle('has-hub', on); if (on) { slide(hub); var now = hub.querySelector('.hub-tab.active'); if (now) inList(hub, now); }
       var p = D.querySelector('#exportBtns [data-pdf]'); if (p) { var f = H.rows(r, 'first')[0]; p.title = f && /pdf/i.test(f.label) ? f.label : 'Report as PDF'; }
       H.saveState();
     };
@@ -63773,6 +64040,18 @@ _registerPanel(6, {
     H.saved = function () { H.failed(null); word('Saved'); if (sT) clearTimeout(sT); sT = setTimeout(function () { sT = 0; if (!failed) word('Save'); }, 4000); };
     H.failed = function (why) { if ((why || null) === failed) return; failed = why || null; word(failed ? 'Not saved' : 'Save'); NOTE(failed ? { id: 'wtsNotSaved', text: failed, bad: true, first: true, keep: true } : 'wtsNotSaved'); H.saveState(); };
 
+    // The Units menu, wherever it stands now: under its own button, or open inside the ⋯ panel of a narrow page
+    H.openUnits = function (id) {
+      var b = $('pgUnitsBtn'), m = $('pgMoreBtn'), e = $(id || 'wts_units_imperial'); if (b && b.getClientRects().length || !m || !m.getClientRects().length) { if (b && b.getAttribute('aria-expanded') !== 'true') b.click(); } else if (m.getAttribute('aria-expanded') !== 'true') m.click();
+      if (e) e.focus(); return !!e;
+    };
+    // Once per device: where the buttons of the header went. A new line in the reminder line; it goes with × or "Show me".
+    H.hint = function () {
+      if (ls('wtspref_ui63_hint') || !$('pgBody')) return false; ls('wtspref_ui63_hint', '1'); var small = (G.innerWidth || 1280) <= 768;
+      NOTE({ id: 'ui63', keep: true, text: small ? 'Save, units, PDF and reports now stand behind ⋯ at the top. The search there finds every page and every field.' : 'Save, units, PDF and reports now stand in one line at the top. ' + (SIDE.ready() && SIDE.state().off ? 'The menu is behind ☰.' : 'The small icon beside the logo hides the menu.') + (mq('(pointer:coarse)') ? ' The search behind ⚲ finds every page and every field.' : ' Ctrl+K finds every page and every field.'),
+        actions: [{ label: 'Show me', run: function () { NOTE('ui63'); var W = G.WTS_help; if (W && W.open) W.open('start', { section: 'screen' }); } }] }); return true;
+    };
+
     // every command of the header; the search box lists exactly these (its present ids stay)
     function press(q) { var b = D.querySelector(q); if (b) b.click(); return !!b; }
     function file(a) { return function () { return press('[data-wts-project-toolbar] [data-act="' + a + '"]'); }; }
@@ -63801,12 +64080,13 @@ _registerPanel(6, {
         { id: 'fieldUnits', label: 'Field units', keywords: ['imperial', 'psi', 'units'], run: sys('imperial') },
         { id: 'metric', label: 'Metric units', keywords: ['si', 'kpa', 'units'], run: sys('metric') },
         { id: 'units', label: 'Switch units (Field units / Metric)', keywords: ['metric', 'imperial', 'si', 'units'], run: function () { var U = G.WTS_units; if (U) U.setSystem(U.getSystem() === 'metric' ? 'imperial' : 'metric'); } },
-        { id: 'standard', label: 'Standard conditions of gas', keywords: ['base', '60', '14.696', '15', 'units'], run: function () { var b = $('pgUnitsBtn'), s = $('wts_base_select'); if (b && b.getAttribute('aria-expanded') !== 'true') b.click(); if (s) s.focus(); } },
+        { id: 'standard', label: 'Standard conditions of gas', keywords: ['base', '60', '14.696', '15', 'units'], run: function () { H.openUnits('wts_base_select'); } },
+        { id: 'patm', label: 'Site atmospheric pressure', keywords: ['psia', 'barometer', 'altitude', 'absolute', 'units'], run: function () { H.openUnits('wtsSetPatm'); } },
         { id: 'decimalComma', label: 'Decimal comma on / off', keywords: ['1,5', 'number format', 'comma'], run: function () { var A = G.WTS_a11y; if (A && A.decimalComma) A.decimalComma(!A.decimalComma()); } },
-        { id: 'menu', label: 'Hide or show the menu', keywords: ['sidebar', 'navigation', 'full width'], run: function () { if (SIDE.state().off) SIDE.show(); else SIDE.hide(); } },
+        { id: 'menu', label: 'Hide or show the menu', keywords: ['sidebar', 'navigation', 'full width'], run: function () { if ((G.innerWidth || 1280) <= 768) return press('#mobBurger'); if (SIDE.state().off) SIDE.show(); else SIDE.hide(); } },
         { id: 'analyse', label: 'Analyse (PRiSM)', keywords: ['prism', 'interpret', 'build-up', 'pta'], run: function () { N('prism'); if (typeof G.PRiSM_analyse === 'function') { try { G.PRiSM_analyse(); } catch (e) { /* no data yet */ } } } },
-        { id: 'settings', label: 'Settings', keywords: ['preferences', 'storage', 'offline', 'base conditions', 'atmospheric'], run: function () { if (G.WTS_shell && G.WTS_shell.openSettings) G.WTS_shell.openSettings(); else press('#wtsSetBtn'); } },
-        { id: 'helpPage', label: 'Help for this page', keywords: ['guide', 'f1', 'explain'], run: function () { if (G.WTS_help && G.WTS_help.openCurrent) G.WTS_help.openCurrent(); } },
+        { id: 'settings', label: 'Settings', keywords: ['preferences', 'storage', 'offline', 'methods', 'analytics', 'cloud'], run: function () { if (G.WTS_shell && G.WTS_shell.openSettings) G.WTS_shell.openSettings(); else press('#wtsSetBtn'); } },
+        { id: 'helpPage', label: 'Help for this page', keywords: ['guide', 'f1', 'explain'], run: function () { if (G.WTS_help && G.WTS_help.openCurrent) return G.WTS_help.openCurrent(); return press('#pgHelpBtn'); } },
         { id: 'help', label: 'Help', keywords: ['guide', 'manual'], run: function () { N('help'); } }
       ];
     };
@@ -63886,7 +64166,7 @@ _registerPanel(6, {
   // ── one listener per event for the whole kit ─────────────────────────
   if (HAS) {
     D.addEventListener('pointerdown', function (e) {   // a tap on plain page area sends no click on some phones
-      var t = e.target; if (!t || !t.closest) return;
+      var t = e.target, ue = t && t.closest ? t.closest('.wts-ue') : null; if (!t || !t.closest) return; if (ue && ue.__wtsFor) t = ue.__wtsFor;      // the entry box stands outside the menu its field is in: a press in it is a press at the field
       MENUS.forEach(function (m) { if (m.isOpen() && !m.panel.contains(t) && !m.btn.contains(t)) m.close(); }); STRIPS.forEach(function (s) { if (here(s.el)) s.outside(t); });
       if (SIDE.state().pop && !t.closest('#sidebar') && !t.closest('#navOpenBtn') && t.id !== 'sidebarOverlay') SIDE.pop(false);      // on the clear layer the click closes it, or that click would reach the page
     }, true);
@@ -63895,18 +64175,20 @@ _registerPanel(6, {
       if (SIDE.state().pop) { SIDE.pop(false); $('navOpenBtn').focus(); }
     }, true);
     D.addEventListener('click', function (e) {         // fingers have no tooltip: a press on a title or message that is cut shows it in full (3.18)
-      var t = e.target; if (!t || !t.closest || !mq('(pointer:coarse)')) return; t = t.closest('#pgTitle,#pgSub,.wts-msg>span'); if (t && t.title && (t.classList.contains('is-short') || t.scrollWidth > t.clientWidth + 1)) NOTE({ id: 'wtsFull', text: t.title });
+      var t = e.target; if (!t || !t.closest || !mq('(pointer:coarse)')) return; if (t.closest('.main button,.main a,.main input,.main select,.main textarea,.main label,.main canvas')) return;
+      for (var n = 0; t && n < 3 && t.closest('.main'); n++, t = t.parentElement) if (t.classList.contains('is-short') || (t.scrollWidth > t.clientWidth + 1 && t.clientWidth && /hidden|clip/.test(cs(t).overflowX))) { var tip = t.closest('[title]'); if (tip && tip.title) NOTE({ id: 'wtsFull', text: tip.title }); return; }
     });
     D.addEventListener('focusin', function (e) {
       var t = e.target; if (!t || !t.closest) return; track(e, false);
       if (t.closest('.wts-pane-off') && !('inert' in G.HTMLElement.prototype)) PANES.reveal(t);      // a system without `inert`: the pane of the focused control opens
+      var li = t.closest('.wts-tabs,.hub-tabs'); if (li && li.__slide && !t.classList.contains('wts-tabs-n')) inList(li, t);
       var sh = D.querySelector('.is-sheet'); if (sh && sh.getClientRects().length && t.closest('#pgBody')) place(t);      // the browser does not always bring a focused control above the sheet
     });
     D.addEventListener('focusout', function () { if (mq('(pointer:coarse)')) setTimeout(LAYOUT, 0); });      // the screen keyboard goes
     D.addEventListener('change', function (e) { track(e, true); if (person(e)) HEADER.touch(); }, true);
     D.addEventListener('input', function (e) { if (person(e)) HEADER.touch(); }, true);
     D.addEventListener('click', function (e) { if (person(e)) HEADER.touch(); }, true);
-    D.addEventListener('h2oil:pagechange', function () { TIDY(true); SIDE._page(); });
+    D.addEventListener('h2oil:pagechange', function () { TIDY(true); SIDE._page(); if (real(MAIN())) HEADER.hint(); });
     D.addEventListener('wts:unit-system-changed', function () { FOLDS.forEach(function (f) { if (here(f.el)) f.sum(); }); });
     D.addEventListener('wts:ls-write', function (e) { HEADER.wrote(e.detail && e.detail.key); });
     D.addEventListener('wts:ls-lost', function (e) { HEADER.lost(e.detail && e.detail.key); });
@@ -69461,9 +69743,10 @@ _registerPanel(6, {
         return out;
     }
     function _syncTablist(list) {
+        if (list.getAttribute('role') === 'tablist' && !list.getAttribute('aria-label') && !list.getAttribute('aria-labelledby')) list.setAttribute('aria-label', 'Views');      // a screen reader names the list before the tab
         var tabs = _tabsOf(list);
         if (tabs.length < 2) return;
-        if (!list.getAttribute('role')) list.setAttribute('role', 'tablist');
+        if (!list.getAttribute('role')) { list.setAttribute('role', 'tablist'); if (!list.getAttribute('aria-label')) list.setAttribute('aria-label', 'Views'); }
         var sel = null, byClass = false;
         for (var a = 0; a < tabs.length; a++) if (tabs[a].classList && tabs[a].classList.contains('active')) byClass = true;
         for (var i = 0; i < tabs.length; i++) {
@@ -133149,7 +133432,7 @@ var CSS = [
     '.hist .btn-sm{padding:7px 12px;font-size:12px;min-height:34px}',
     '.hist .hist-seg{display:inline-flex;flex-wrap:wrap;gap:2px;background:var(--bg1);border:1px solid var(--border);border-radius:8px;padding:2px}',
     '.hist .hist-seg button{background:transparent;border:0;color:var(--text2);font-size:12px;font-weight:600;padding:7px 10px;border-radius:6px;cursor:pointer;min-height:32px}',
-    '.hist .hist-seg button.on{background:var(--accent);color:#fff}',
+    '.hist .hist-seg button.on{background:var(--accent);color:var(--on-accent)}',
     '.hist .hist-chips{display:flex;flex-wrap:wrap;gap:6px;margin:10px 0 0}',
     '.hist .hist-chip{display:inline-flex;align-items:center;gap:6px;border:1px solid var(--border);border-radius:999px;padding:5px 10px;font-size:12px;cursor:pointer;background:var(--bg1);color:var(--text2);min-height:30px}',
     '.hist .hist-chip.on{color:var(--text);border-color:var(--border-light);background:var(--bg4)}',
@@ -133432,6 +133715,7 @@ function cvSize(cv) {
     var narrow = w < 560, h = narrow ? 260 : 340;
     if (cv.width !== Math.round(w * dpr)) cv.width = Math.round(w * dpr);
     if (cv.height !== Math.round(h * dpr)) cv.height = Math.round(h * dpr);
+    if (cv.style && cv.style.height !== h + 'px') cv.style.height = h + 'px';      // 6.3: the box follows the drawing (it hangs on the page column now, not on the window)
     return { w: w, h: h, dpr: dpr, narrow: narrow };
 }
 function trendSeries() {

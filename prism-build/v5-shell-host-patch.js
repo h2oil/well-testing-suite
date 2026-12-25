@@ -40,8 +40,24 @@ const WTS_shell = (function () {
     const esc = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
     const snapOf = r => { try { return (_reportSnaps && _reportSnaps[r]) || null; } catch (e) { return null; } };
     const titleOf = r => { const t = __hubLabel(r); if (t && t !== r) return t; const e = (window.WTS_calcRegistry || {})[r]; return e && e.title ? String(e.title) : r; };
+    // What the kept results of a page say: inputs changed after them (the note _staleSec put in front), or a limit that is not met - shown in red on the
+    // page as "FAIL", "✗ …" or a red value. Red cells of a table are left out: a list of sizes always has some that do not fit.
+    function verdict(sn) {
+        const L = Array.isArray(sn.results) ? sn.results : [];
+        if (L.some(s => s && s.stale)) return { state: 'stale', text: 'Inputs changed: press Calculate for new results' };
+        for (const s of L) {
+            for (const i of (s && s.items) || []) {
+                if (!i || i.sem !== 'red') continue;
+                if (i.type === 'kv') return { state: 'warn', text: i.label + ': ' + i.value };
+                if (i.type === 'note' && /^\s*✗|\bFAIL/.test(i.text || '')) return { state: 'warn', text: String(i.text) };
+            }
+        }
+        const t = L.map(s => String(s && s.title || '')).find(x => /\bFAIL|✗/.test(x));
+        return t ? { state: 'warn', text: t } : null;
+    }
     // ── page status (STATUS_FIELDS): a registry status() wins; host routes from their report snapshot time; stale over both ──
-    function status(route) {
+    // open = for the chip of the page that is open: its results are on the screen, the kept ones say nothing about them
+    function status(route, open) {
         let st = null;
         const e = (window.WTS_calcRegistry || {})[route];
         if (e && typeof e.status === 'function') { try { st = e.status(); } catch (x) { st = null; } }
@@ -50,7 +66,10 @@ const WTS_shell = (function () {
             let f = null; try { f = typeof window.PRiSM_getLastFit === 'function' ? window.PRiSM_getLastFit() : null; } catch (x) { f = null; }
             if (f && f.stale) return { state: 'stale', at: at, text: ('Inputs changed: ' + (f.staleWhy || 'the data or the model after the fit')).slice(0, 80), next: { route: route, label: 'Recalculate' } };
         }
-        if (!st || typeof st !== 'object') st = at ? { state: 'result', at: at, text: 'Result captured', next: null } : { state: 'empty', at: null, text: 'No result yet', next: null };
+        if (!st || typeof st !== 'object') {
+            const v = at && open !== true ? verdict(sn) : null;
+            st = v ? { state: v.state, at: at, text: v.text.slice(0, 80), next: { route: route, label: v.state === 'stale' ? 'Recalculate' : 'Open' } } : at ? { state: 'result', at: at, text: 'Result captured', next: null } : { state: 'empty', at: null, text: 'No result yet', next: null };
+        }
         const s = stale[route];
         if (s) {
             const tSnap = at ? Date.parse(at) : NaN;
@@ -71,7 +90,7 @@ const WTS_shell = (function () {
         const head = $('pgTitle'), host = head && head.parentNode;
         if (!host) return;
         let c = $('pgStaleChip'), why = null;
-        const st = (typeof page === 'string' && page !== 'home') ? status(page) : null, body = $('pgBody');
+        const st = (typeof page === 'string' && page !== 'home') ? status(page, true) : null, body = $('pgBody');
         try { why = window.WTS_ui && window.WTS_ui.staleWhy ? window.WTS_ui.staleWhy() : null; } catch (e) { why = null; }
         if (why == null && st && st.state === 'stale') why = String(st.text || '').replace(/^Inputs changed:?\s*/, '');
         if (why == null && body && body.querySelector && body.querySelector('.wts-stale')) why = 'press Calculate for new results';
@@ -102,26 +121,27 @@ const WTS_shell = (function () {
     function renderDash(body) {
         if (!body || !body.insertBefore) return null;
         const m = dashModel();
-        const ch = p => '<button type="button" class="v5-chip v5-chip--' + esc(p.status.state) + '" data-v5nav="' + esc(p.route) + '" title="' + esc(p.status.text) + '">' +
-            (p.status.state === 'stale' ? '⚠ ' : p.status.state === 'warn' ? '⚠ ' : p.status.state === 'result' ? '✓ ' : '') + esc(p.title) + '</button>';
-        const ph = m.phases.length ? m.phases.slice(0, 12).map(x => '<span class="v5-chip">' + esc(x.id || '') + ' ' + esc(x.kind || '') + (x.stable ? ' ✓' : '') + '</span>').join('') : '<span class="v5-muted">No flow periods yet (Test Data Sheet).</span>';
-        const rp = m.report.lastExport ? 'Last export ' + esc(String(m.report.lastExport).replace('T', ' ').slice(0, 16)) + (m.report.fingerprint ? ' · fingerprint ' + esc(String(m.report.fingerprint).slice(0, 16)) : '') : 'No report exported yet.';
+        const mark = s => s === 'stale' || s === 'warn' ? '⚠ ' : s === 'result' ? '✓ ' : '';
+        const ch = p => '<button type="button" class="v5-chip v5-chip--' + esc(p.status.state) + '" data-v5nav="' + esc(p.route) + '" title="' + esc(p.status.text) + '">' + mark(p.status.state) + esc(p.title) + '</button>';
+        const row = (k, h) => '<div class="v5-dash-row">' + (k ? '<span class="v5-dash-k">' + k + '</span>' : '') + h + '</div>';
+        // what needs a look stands first; the rest of a long list behind one press
+        const old1 = m.pages.filter(p => p.status.state === 'stale'), pg = m.pages.filter(p => p.status.state === 'warn').concat(m.pages.filter(p => !/^(stale|warn)$/.test(p.status.state)));
+        const chips = (l, n) => '<span class="v5-chips">' + l.slice(0, n).map(ch).join('') + (l.length > n ? '<button type="button" class="v5-chip" data-v5act="pages" aria-expanded="false">' + (l.length - n) + ' more ▾</button><span class="v5-chips" hidden>' + l.slice(n).map(ch).join('') + '</span>' : '') + '</span>';
+        let at = ''; try { const d = new Date(m.report.lastExport), now = new Date(); if (m.report.lastExport && !isNaN(d)) at = (d.toDateString() === now.toDateString() ? '' : d.toLocaleDateString('en-GB', { day: 'numeric', month: 'short' }) + ' ') + d.toTimeString().slice(0, 5); } catch (e) { at = ''; }
         const d = document.createElement('div');
-        d.id = 'wtsJobDash'; d.className = 'card v5-dash';
-        d.innerHTML = '<div class="card-title">Job</div>' +
-            '<div class="v5-dash-row"><span class="v5-dash-k">Well</span><span>' + (m.well.name ? esc(m.well.name) : '<span class="v5-muted">Single well</span>') + '</span></div>' +
-            '<div class="v5-dash-row"><span class="v5-dash-k">Phases</span><span class="v5-chips">' + ph + '</span></div>' +
-            '<div class="v5-dash-row"><span class="v5-dash-k">Pages</span><span class="v5-chips">' + (m.pages.length ? m.pages.slice(0, 16).map(ch).join('') : '<span class="v5-muted">No results yet: pick a calculator below.</span>') + '</span></div>' +
-            '<div class="v5-dash-row"><span class="v5-dash-k">Report</span><span>' + rp + '</span></div>' +
-            '<div class="v5-dash-row"><span class="v5-dash-k"></span><span class="v5-chips"><button type="button" class="btn btn-secondary" data-v5act="palette">Search pages and commands (Ctrl+K)</button>' +
-            '<button type="button" class="btn btn-secondary" data-v5act="settings">Settings</button></span></div>';
+        d.id = 'wtsJobDash'; d.className = 'card v5-dash'; d.setAttribute('role', 'region'); d.setAttribute('aria-label', 'Job');
+        d.innerHTML = row('', '<b>' + esc(m.well.name || 'Single well') + '</b>') +
+            (m.phases.length ? row('Phases', '<span class="v5-chips">' + m.phases.slice(0, 12).map(x => '<span class="v5-chip">' + esc(x.id || '') + ' ' + esc(x.kind || '') + (x.stable ? ' ✓' : '') + '</span>').join('') + '</span>') : '') +
+            (old1.length ? row('Inputs changed', chips(old1, 4)) : '') +
+            (pg.length || !old1.length ? row('Pages', pg.length ? chips(pg, 4) : '<span class="v5-muted">no results yet</span>') : '') +
+            row('Last report', '<span' + (m.report.fingerprint ? ' title="Fingerprint ' + esc(String(m.report.fingerprint).slice(0, 16)) + '"' : '') + '>' + (at ? esc(at) : '<span class="v5-muted">none yet</span>') + '</span>');
         const old = $('wtsJobDash'); if (old && old.parentNode) old.parentNode.removeChild(old);
         body.insertBefore(d, body.firstChild);
         d.addEventListener('click', ev => {
             const t = ev.target && ev.target.closest ? ev.target.closest('[data-v5nav],[data-v5act]') : null;
             if (!t) return;
             const r = t.getAttribute('data-v5nav'), a = t.getAttribute('data-v5act');
-            if (r) nav(r); else if (a === 'palette') openPalette(); else if (a === 'settings') openSettings();
+            if (r) nav(r); else if (a === 'pages') { t.nextSibling.hidden = false; t.parentNode.removeChild(t); }
         });
         return m;
     }
@@ -135,17 +155,30 @@ const WTS_shell = (function () {
         Promise.resolve(P.saveCurrent()).then(null, () => {});
         return true;
     }
-    const ACTIONS = [
-        { id: 'save', label: 'Save project', keywords: ['file', 'download'], run: () => headerFile('save') },
-        { id: 'open', label: 'Open project', keywords: ['file', 'load'], run: () => headerFile('open') },
-        { id: 'quickReport', label: 'Quick Report', keywords: ['report', 'pdf', 'export'], run: () => { const b = document.querySelector && document.querySelector('#wts_quick_report_host button'); if (b && b.click) b.click(); } },
-        { id: 'switchWell', label: 'Switch well', keywords: ['well', 'multi-well'], run: () => nav('wells') },
-        { id: 'units', label: 'Switch units (Imperial / Metric)', keywords: ['metric', 'imperial', 'si', 'units'], run: () => { const U = window.WTS_units; if (U && U.setSystem && U.getSystem) U.setSystem(U.getSystem() === 'metric' ? 'imperial' : 'metric'); } },
-        { id: 'decimalComma', label: 'Decimal comma on / off', keywords: ['1,5', 'number format', 'comma'], run: () => { const A = window.WTS_a11y; if (A && A.decimalComma) A.decimalComma(!A.decimalComma()); } },
-        { id: 'analyse', label: 'Analyse (PRiSM)', keywords: ['prism', 'interpret', 'build-up', 'pta'], run: () => { nav('prism'); if (typeof window.PRiSM_analyse === 'function') { try { window.PRiSM_analyse(); } catch (e) {} } } },
-        { id: 'settings', label: 'Settings', keywords: ['preferences', 'storage', 'offline', 'base conditions', 'atmospheric'], run: () => openSettings() },
-        { id: 'help', label: 'Help', keywords: ['guide', 'manual'], run: () => nav('help') }
-    ];
+    // The commands are those of the header (WTS_header.table), so the two never differ.
+    const commands = () => { try { return window.WTS_header && window.WTS_header.table ? window.WTS_header.table() : []; } catch (e) { return []; } };
+    // Can the search box go there? In sight, or in a closed tab or fold that WTS_panes.reveal opens; not a field that is off or that the page hides itself.
+    function within(c, b) {
+        if (c.disabled || (c.matches && c.matches(':disabled'))) return false;
+        const fold = c.closest('details:not([open])'), pane = c.closest('.wts-pane-off,[data-pane-off]');
+        if (!c.getClientRects().length && !fold && !pane) return false;
+        for (let e = c; e && e !== b; e = e.parentElement) if (getComputedStyle(e).display === 'none') return false;
+        return pane || getComputedStyle(c).visibility !== 'hidden';
+    }
+    // The fields of the open page: "Pipe roughness · Fluid and heat" (its label without the unit, and its tab, or the heading it stands under).
+    function fields() {
+        const b = $('pgBody'), out = []; if (!b || !b.querySelectorAll || (typeof page === 'string' && page === 'home')) return out;
+        const clean = l => { const c = l.cloneNode(true); Array.from(c.querySelectorAll('button,input,select,textarea,.wts-lu,.wts-help-icon,[class*="chip"],[data-badge-for]')).forEach(n => n.remove()); return String(c.textContent || '').replace(/\s+/g, ' ').replace(/\s+([,;:])/g, '$1').trim(); };
+        Array.from(b.querySelectorAll('.fg-item')).forEach(f => {
+            const l = f.querySelector('label'), c = f.querySelector('input,select,textarea'); if (!l || !c || c.type === 'hidden') return;
+            if (!within(c, b)) return;
+            const t = clean(l); if (!t) return;
+            let w = ''; try { w = window.WTS_panes && window.WTS_panes.where ? window.WTS_panes.where(f) : ''; } catch (e) { w = ''; }
+            if (!w) { const box = f.closest('.card,.rbox'), h = box && box.querySelector('.card-title,.rbox-title'); w = h ? clean(h) : ''; }
+            out.push({ id: 'field:' + (c.id || out.length), kind: 'field', label: t + (w && w !== t ? ' · ' + w : ''), keywords: ['field', c.id || ''], run: () => { if (window.WTS_panes && window.WTS_panes.reveal) window.WTS_panes.reveal(c, { focus: true, ring: true }); else c.focus(); } });
+        });
+        return out;
+    }
     function buildIndex() {
         const out = [], seen = {}, sb = $('sidebar');
         Array.from((sb && sb.querySelectorAll) ? sb.querySelectorAll('.nav-btn[data-p]') : []).forEach(b => {
@@ -153,9 +186,9 @@ const WTS_shell = (function () {
             const h = __hubOf(p);
             out.push({ id: 'page:' + p, kind: 'page', label: __hubLabel(p), keywords: [(h ? __NAV_HUBS[h].title : ''), b.textContent, p, __uiRegText(p)].join(' ').replace(/\s+/g, ' ').trim().split(' '), route: p, run: () => nav(p) });
         });
-        ACTIONS.forEach(a => out.push({ id: 'action:' + a.id, kind: 'action', label: a.label, keywords: a.keywords.slice(), run: a.run }));
+        commands().forEach(a => out.push({ id: 'action:' + a.id, kind: 'action', label: a.label, keywords: a.keywords.slice(), run: a.run }));
         try { const W = window.WTS_wells, l = W && W.list ? W.list() : []; if (l.length > 1) l.forEach(w => out.push({ id: 'well:' + w.id, kind: 'well', label: 'Well: ' + (w.name || w.id), keywords: ['well', String(w.name || '')], run: () => W.switchTo(w.id) })); } catch (e) {}
-        return out;
+        return out.concat(fields());
     }
     function search(q) {
         const toks = __uiTokens(q);
@@ -168,7 +201,7 @@ const WTS_shell = (function () {
         palIdx.forEach((x, i) => {
             const lab = x.label.toLowerCase();
             const score = __uiMatch(toks, lab) ? 0 : (__uiMatch(toks, x.label + ' ' + x.keywords.join(' ')) ? 1 : -1);
-            if (score >= 0) hits.push({ x: x, s: score + (x.kind === 'page' ? 0 : 0.5), i: i });
+            if (score >= 0) hits.push({ x: x, s: score + (x.kind === 'page' ? 0 : x.kind === 'field' ? 0.3 : 0.5), i: i });
         });
         return hits.sort((a, b) => a.s - b.s || a.i - b.i).map(h => h.x);
     }
@@ -194,8 +227,8 @@ const WTS_shell = (function () {
         let ov = $('wtsPal');
         if (!ov) {
             ov = document.createElement('div'); ov.id = 'wtsPal'; ov.className = 'v5-ov';
-            ov.innerHTML = '<div class="v5-pal" role="dialog" aria-modal="true" aria-label="Search pages and commands">' +
-                '<input id="wtsPalIn" type="text" role="combobox" aria-autocomplete="list" aria-expanded="false" aria-controls="wtsPalList" aria-label="Search pages and commands" placeholder="Search pages and commands…" autocomplete="off" spellcheck="false">' +
+            ov.innerHTML = '<div class="v5-pal" role="dialog" aria-modal="true" aria-label="Search pages, commands and the fields of this page">' +
+                '<input id="wtsPalIn" type="text" role="combobox" aria-autocomplete="list" aria-expanded="false" aria-controls="wtsPalList" aria-label="Search pages, commands and the fields of this page" placeholder="Page, command or field of this page…" autocomplete="off" spellcheck="false">' +
                 '<ul id="wtsPalList" role="listbox" aria-label="Results"></ul><div class="v5-muted v5-pal-hint">↑ ↓ to move · Enter to open · Esc to close</div></div>';
             document.body.appendChild(ov);
             ov.addEventListener('mousedown', e => { if (e.target === ov) closePalette(); });
@@ -245,14 +278,9 @@ const WTS_shell = (function () {
         const A = window.WTS_a11y, dc = !!(A && A.decimalComma && A.decimalComma());
         const BC = window.WTS_baseConditions;   // 'calculator default' = every page keeps its own base: no single value to show
         let bc = ''; try { bc = (BC && typeof BC.isSet === 'function' && BC.isSet()) ? _baseCond(60, 14.696).label || '' : ''; } catch (e) {}
-        let gb = ''; try { gb = localStorage.getItem('wts_metric_gas_basis') || ''; } catch (e) {}
         const P = window.WTS_baseConditions && window.WTS_baseConditions.patm, patm = P && P.get ? P.get() : null;
         let h = '<div class="v5-set" role="dialog" aria-modal="true" aria-labelledby="wtsSetT"><div class="v5-set-h"><h3 id="wtsSetT">Settings</h3><button type="button" class="btn btn-secondary" id="wtsSetX" aria-label="Close settings">&#215;</button></div>' +
-            '<div class="v5-set-row"><label for="wtsSetUnits">Units</label><select id="wtsSetUnits"><option value="imperial"' + (sys !== 'metric' ? ' selected' : '') + '>Imperial (field)</option><option value="metric"' + (sys === 'metric' ? ' selected' : '') + '>Metric</option></select>' + clsTag('wts_unit_system') + '</div>' +
-            '<div class="v5-set-row"><label for="wtsSetDc">Decimal comma (1,5)</label><input type="checkbox" id="wtsSetDc"' + (dc ? ' checked' : '') + '>' + clsTag('wtspref_decimal_comma') + '</div>' +
-            '<div class="v5-set-row"><span class="v5-set-l">Standard conditions</span><span id="wtsSetStd">' + esc(bc || 'each calculator’s own') + ' <span class="v5-muted">(the Std selector in the header)</span></span>' + clsTag('wts_base_conditions') + '</div>' +
-            '<div class="v5-set-row"><span class="v5-set-l">Metric gas basis (Sm³)</span><span>' + esc(gb === '15' || gb === '15C' ? '15 °C' : (gb || 'calculator default')) + '</span>' + clsTag('wts_metric_gas_basis') + '</div>' +
-            '<div class="v5-set-row"><label for="wtsSetPatm">Site atmospheric pressure (psia)</label><input type="number" id="wtsSetPatm" min="4" max="16" step="0.001" value="' + (patm == null ? '' : esc(patm)) + '" placeholder="blank = each page’s default"><button type="button" class="btn btn-secondary" id="wtsSetPatmOk">Apply</button>' + clsTag('wts_site_patm') + '</div>' +
+            '<div class="v5-set-row"><span class="v5-set-l">Units and numbers</span><span style="flex:1 1 220px">' + (sys === 'metric' ? 'Metric' : 'Field units') + ' · ' + (dc ? '1234,5' : '1,234.5') + ' <span class="v5-muted">(this device)</span><br>Standard conditions: <span id="wtsSetStd">' + esc(bc || 'each calculator’s own') + '</span> · Site pressure: ' + esc(patm == null ? 'each page’s own' : _uMetric() ? _uFmt(patm, 'pressureA', 1) : fmt(patm, 3) + ' psia') + ' <span class="v5-muted">(this project)</span></span><button type="button" class="btn btn-secondary" id="wtsSetUnitsGo">Units menu</button></div>' +
             '<div class="v5-set-row"><span class="v5-set-l">Storage</span><span id="wtsSetStore">…</span><button type="button" class="btn btn-secondary" id="wtsSetPersist">Keep data on this device</button></div>' +
             '<div class="v5-set-row"><span class="v5-set-l">Methods register</span><span class="v5-muted">every method and assumption, verified or provisional</span><button type="button" class="btn btn-secondary" id="wtsSetMethods" aria-expanded="false" aria-controls="wtsSetMethodsBox">Show</button><div id="wtsSetMethodsBox" style="width:100%"></div></div>' +
             '<div class="v5-set-row"><span class="v5-set-l">Offline</span><span id="wtsSetOffline">' + esc(offlineText()) + '</span>' + (installEvt ? '<button type="button" class="btn btn-secondary" id="wtsSetInstall">Install app</button>' : '') + '</div>';
@@ -273,13 +301,7 @@ const WTS_shell = (function () {
         ov.addEventListener('mousedown', e => { if (e.target === ov) closeSettings(); });
         $('wtsSetX').addEventListener('click', () => closeSettings());
         $('wtsSetMethods').addEventListener('click', e => { const box = $('wtsSetMethodsBox'), M = window.WTS_methods; if (!box) return; const open = !box.firstChild; box.innerHTML = ''; if (open && M && typeof M.render === 'function') { try { M.render(box); } catch (er) { box.textContent = 'The methods register could not be shown.'; } } e.target.textContent = open ? 'Hide' : 'Show'; e.target.setAttribute('aria-expanded', open ? 'true' : 'false'); });
-        $('wtsSetUnits').addEventListener('change', e => { if (U && U.setSystem) U.setSystem(e.target.value === 'metric' ? 'metric' : 'imperial'); });
-        $('wtsSetDc').addEventListener('change', e => { if (A && A.decimalComma) A.decimalComma(!!e.target.checked); });
-        $('wtsSetPatmOk').addEventListener('click', () => {
-            const v = String($('wtsSetPatm').value).trim();
-            const r = P && P.set ? P.set(v === '' ? null : Number(v)) : { ok: false, error: 'not available' };
-            msg(r && r.ok ? (r.psia == null ? 'Site atmospheric pressure cleared: each page uses its own default.' : 'Site atmospheric pressure set to ' + r.psia + ' psia.') : (r && r.error) || 'Not set.');
-        });
+        $('wtsSetUnitsGo').addEventListener('click', () => { closeSettings(); if (window.WTS_header && window.WTS_header.openUnits) window.WTS_header.openUnits(); });
         $('wtsSetPersist').addEventListener('click', () => {
             const st = navigator.storage;
             if (!st || typeof st.persist !== 'function') { msg('This browser cannot keep site data from being cleared automatically.'); return; }
@@ -292,7 +314,7 @@ const WTS_shell = (function () {
 // ── ACCT:START — Settings: the cloud switch writes the same device key as ?cloud=0 / ?cloud=1 ──
         const cl = $('wtsSetCloud'); if (cl) cl.addEventListener('change', e => { try { if (e.target.checked) window.WTS_lsRemove('wtspref_cloud_off'); else window.WTS_lsSet('wtspref_cloud_off', '1', { raw: true }); } catch (x) {} msg('Cloud accounts ' + (e.target.checked ? 'on' : 'off') + ' on this device from the next load.'); });
 // ── ACCT:END ──
-        try { $('wtsSetUnits').focus(); } catch (e) {}
+        try { $('wtsSetUnitsGo').focus(); } catch (e) {}
         return ov;
     }
     function closeSettings() {
@@ -431,7 +453,7 @@ const WTS_shell = (function () {
         } catch (e) {}
     }
     return { init, status, markStale, stale: () => JSON.parse(JSON.stringify(stale)), dashModel, renderDash, search, buildIndex, openPalette, closePalette, runSel,
-        openSettings, closeSettings, launchFile, nudge, offerMetricBase, KEY_CLASS, ACTIONS: ACTIONS.map(a => a.id), chip };
+        openSettings, closeSettings, launchFile, nudge, offerMetricBase, KEY_CLASS, get ACTIONS() { return commands().map(a => a.id); }, chip };
 })();
 window.WTS_shell = WTS_shell;
 WTS_shell.init();

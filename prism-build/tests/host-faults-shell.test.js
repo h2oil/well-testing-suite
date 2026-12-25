@@ -88,12 +88,12 @@ module.exports = [
     run(app, assert) {
       app.flush(5);
       const w = app.win, txt = () => { w.WTS_shell.openSettings(); const t = app.el('wtsSetStd').textContent; w.WTS_shell.closeSettings(); return t; };
-      assert.ok(/^each calculator’s own /.test(txt()), txt());
+      assert.ok(/^each calculator’s own$/.test(txt()), txt());
       assert.ok(!/60 °F/.test(txt()), 'no single base is named');
       w.WTS_baseConditions.set('60F_14.73');
-      assert.ok(/^60 °F \/ 14\.73 psia /.test(txt()), txt());
+      assert.ok(/^60 °F \/ 14\.73 psia/.test(txt()), txt());
       w.WTS_baseConditions.set('calc');
-      assert.ok(/^each calculator’s own /.test(txt()), 'back');
+      assert.ok(/^each calculator’s own$/.test(txt()), 'back');
     },
   },
   {

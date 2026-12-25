@@ -3,7 +3,7 @@
 // use tol 0. Thresholds marked "target" are set from the lane's own measurement and recorded in docs/V5-PLAN.md §10 before they are frozen.
 'use strict';
 
-const VERSION = 'v5-l8-2';   // v5-l8-2 (Wave 0, plan §10.0): settings-key classes pinned, site atmospheric pressure in the Settings view
+const VERSION = 'v5-l8-3';   // v5-l8-3 (6.3, docs/UI-PLAN.md 3.2): the commands are those of the header (WTS_header.table), fields of the open page in the palette, units / numbers / site pressure in the Units menu. Before: v5-l8-2 (Wave 0, plan §10.0): settings-key classes pinned, site atmospheric pressure in the Settings view
 
 // Page status (registry flag, optional, read by the job dashboard and the palette). Plug-in entries add status(); host routes get a
 // generic status from the report snapshot time (wts_report_snapshots) through the shell patch.
@@ -11,8 +11,8 @@ const STATUS_FIELDS = { state: "'empty' | 'inputs' | 'result' | 'stale' | 'warn'
 // Job dashboard model (renderHome patch): active well (WTS_wells.active()), job phase timeline from WTS_testlog.periods(), page chips.
 const DASH_FIELDS = { well: '{id, name}', phases: '[{id, kind, t0, t1, stable}] (testlog periods; empty without L1)', pages: '[{route, title, status: STATUS}]', report: '{lastExport: ISO|null, fingerprint: hex16|null}' };
 // Command palette (Ctrl/Cmd+K; a header button on touch). One index with the sidebar search (critic A5): pages, hub members, actions.
-const PALETTE_ITEM = { id: 'text', kind: "'page' | 'action' | 'well'", label: 'text', keywords: '[text]', run: 'fn() — nav(route) or the action' };
-const ACTIONS = ['save', 'open', 'quickReport', 'switchWell', 'units', 'decimalComma', 'analyse (PRiSM)', 'settings', 'help'];
+const PALETTE_ITEM = { id: 'text', kind: "'page' | 'action' | 'well' | 'field' (a field of the open page: its label without the unit, and its tab or heading)", label: 'text', keywords: '[text]', run: 'fn() — nav(route) or the action' };
+const ACTIONS = ['save', 'saveAs', 'open', 'new', 'pdf', 'workbook', 'charts', 'csv', 'json', 'copy', 'quickReport', 'templates', 'switchWell', 'newWell', 'renameWell', 'compareWells', 'fieldUnits', 'metric', 'units', 'standard', 'patm', 'decimalComma', 'menu', 'analyse', 'settings', 'helpPage', 'help'];
 const KEY_RULES = ['Ctrl/Cmd+K opens; Esc closes; it never takes Ctrl+Z / Ctrl+Y (PRiSM undo) or Ctrl+S (save)', 'combobox ARIA pattern (role=combobox, listbox, aria-activedescendant)', 'html.ios-app safe-area padding rule in ios-styles.css'];
 // Settings view (header overlay, no sidebar row): units, base conditions, decimal comma, storage use (WTS_store.usage()), persist()
 // on a button press, consent, cloud on / off (web only, inside ACCT markers), delete all data (two-step confirm).
