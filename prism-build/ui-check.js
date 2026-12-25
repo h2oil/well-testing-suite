@@ -105,9 +105,9 @@ async function compare() {
           for (const [name, js] of jobs) {
             if (st !== 'open') { const did = await both(S, (s) => s.page.evaluate(doStep, { step: js ? null : st, js, free: C.free, demo: C.demo })); if (!did[0] && !did[1]) continue; if (did[0] !== did[1]) bad.push({ route: r, sys, step: name, at: 'step', old: did[0], new: did[1] }); await both(S, (s) => advance(s, wait)); }
             const [A, B] = await both(S, (s) => s.page.evaluate(readPage, r)); check(r, sys, name, A, B);
-            if (st === 'edge' || (st === 'open' && (C.skip || []).includes('edge') && !(C.own || []).length) || (js && (C.skip || []).includes('edge') && name === C.own[C.own.length - 1][0])) await variants(S[1], r, sys, A, check, advance);
           }
         }
+        await variants(S, r, sys, check, advance);      // in its last state
         S.forEach((s, i) => { if (s.errors.length > e0[i] && i) bad.push({ route: r, sys, step: 'errors', at: 'pageerror', old: null, new: s.errors.slice(e0[i]).map((x) => x.message).join(' | ').slice(0, 300) }); });
       }
       if (!flag('--no-project')) {
@@ -139,13 +139,16 @@ async function compare() {
 }
 // The new page alone in other forms: every tab open in turn, menu hidden, help open. The report must be the one of the old page.
 const FORMS = { pages: 0, 'menu hidden': 0, 'help open': 0 };      // how often each form was really looked at: a form that was left out is said
-async function variants(s, route, sys, A, check, advance) {
-  FORMS.pages++;
-  const p = s.page, keep = (o) => { const x = Object.assign({}, o); delete x.state; return x; };
+// Both clocks go on together and the old page is read again each time: a report carries its time, and a running test goes on.
+async function variants(S, route, sys, check, advance) {
+  FORMS.pages++; const s = S[1], both = (L, f) => Promise.all(L.map(f)), p = s.page, W = p.viewportSize(), on = async (ms) => { await both(S, (x) => advance(x, ms)); };
+  const look = async (name) => { await on(250); const [A, B] = await both(S, (x) => x.page.evaluate(readPage, route)); delete A.state; delete B.state; check(route, sys, name, A, B, true); };
   const tabs = await p.evaluate(() => (window.WTS_panes && window.WTS_panes.list ? window.WTS_panes.list().map((l) => ({ key: l.key, ids: l.ids, now: l.id })) : []));
-  for (const l of tabs) for (const id of l.ids) { await p.evaluate(([k, i]) => window.WTS_panes.open(k, i), [l.key, id]); await advance(s, 250); check(route, sys, 'tab ' + l.key + ' ' + id, keep(A), keep(await p.evaluate(readPage, route)), true); }
-  if (await p.evaluate(() => !!(window.WTS_sidebar && window.WTS_sidebar.ready && window.WTS_sidebar.ready()))) { FORMS['menu hidden']++; await p.evaluate(() => window.WTS_sidebar.hide()); await advance(s, 250); check(route, sys, 'menu hidden', keep(A), keep(await p.evaluate(readPage, route)), true); await p.evaluate(() => window.WTS_sidebar.show()); await advance(s, 250); }
-  if (await p.evaluate(() => !!(window.WTS_help && window.WTS_help.dock))) { FORMS['help open']++; await p.evaluate(() => window.WTS_help.openCurrent()); await advance(s, 500); check(route, sys, 'help open', keep(A), keep(await p.evaluate(readPage, route)), true); await p.evaluate(() => window.WTS_help.dock.close()); await advance(s, 250); }
+  for (const l of tabs) for (const id of l.ids) { await p.evaluate(([k, i]) => window.WTS_panes.open(k, i), [l.key, id]); await look('tab ' + l.key + ' ' + id); }
+  // the menu hidden: the window is made narrower by the menu, so the page column has the width of the old page and the charts can be compared
+  const menu = await p.evaluate(() => (window.WTS_sidebar && window.WTS_sidebar.ready && window.WTS_sidebar.ready() ? document.getElementById('sidebar').offsetWidth : 0));
+  if (menu) { FORMS['menu hidden']++; await p.evaluate(() => window.WTS_sidebar.hide()); await p.setViewportSize({ width: W.width - menu, height: W.height }); await look('menu hidden'); await p.setViewportSize(W); await p.evaluate(() => window.WTS_sidebar.show()); await on(250); }
+  if (await p.evaluate(() => !!(window.WTS_help && window.WTS_help.dock))) { FORMS['help open']++; await p.evaluate(() => window.WTS_help.openCurrent()); await on(250); await look('help open'); await p.evaluate(() => window.WTS_help.dock.close()); await on(250); }
 }
 
 async function writeOrder(route) {
