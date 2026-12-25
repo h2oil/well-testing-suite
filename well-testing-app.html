@@ -15793,7 +15793,15 @@ const PRiSM_SHELL = (function () {
         if (on) main.setAttribute('data-side', now); else main.removeAttribute('data-side');
         const U = kit(); if (U) U.refit();      // the charts of the panels have another width now: they draw again on 'resize'
     }
-    function fitPlots() { if (typeof window.PRiSM_fitPlots === 'function') { try { window.PRiSM_fitPlots(); } catch (e) { if (typeof console !== 'undefined') console.warn('PRiSM plot height failed:', e); } } }
+    // on a narrow page a short view still reaches the lower edge, so the sheet with the results always lies there
+    function footer() {
+        const b = byId('prism_body'), pg = byId('pgBody');
+        if (!b || !pg || !b.style || typeof b.getBoundingClientRect !== 'function' || !(pg.clientHeight > 0)) return;
+        const foot = parseFloat((window.getComputedStyle(pg) || {}).paddingBottom) || 0;
+        const h = b.classList.contains('prism-body--narrow') ? Math.floor(pg.clientHeight - foot - (b.getBoundingClientRect().top - pg.getBoundingClientRect().top + pg.scrollTop)) : 0;
+        b.style.minHeight = h > 200 ? h + 'px' : '';
+    }
+    function fitPlots() { footer(); if (typeof window.PRiSM_fitPlots === 'function') { try { window.PRiSM_fitPlots(); } catch (e) { if (typeof console !== 'undefined') console.warn('PRiSM plot height failed:', e); } } }
     // the panels of a tab were mounted again (a new fit, other data): their places, and the list when a view came or went
     function panelsMounted(n) {
         if (making || !VP || !shellPresent()) return;
@@ -15890,7 +15898,7 @@ const PRiSM_SHELL = (function () {
         '.wts-strip .fg-item.has-back.is-set>label::after,.wts-strip .fg-item.has-back[data-say]>.prism-qback{content:none;display:none}',
         // work area and rail
         '.prism-body{display:grid;grid-template-columns:minmax(0,1fr) 288px;gap:10px;align-items:start;min-width:0}',
-        '.prism-body--narrow{display:block}',
+        '.prism-body--narrow{display:flex;flex-direction:column}.prism-body--narrow>*{min-width:0}.prism-body--narrow>#prism_workspace{margin-bottom:8px}.prism-body--narrow>.prism-railwrap{margin-top:auto}',
         '.prism-workspace{min-width:0}',
         '#prism_workspace .card{padding:10px 12px;margin:0 0 8px}#prism_workspace .prism-panel{padding:0}',
         // the old sub-tabs of step ④: in the page for the modules that ask for them, never on the screen

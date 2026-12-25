@@ -439,7 +439,7 @@ module.exports = [
       names.forEach((n) => assert(x.indexOf('name="' + n + '">' + W.PRiSM_state.semilog[n] + '<') > 0, n)); assert(!/needs/.test(x));
       load(app, record(false)); W.PRiSM_pvt = W.PRiSM_pvt_defaults(); W.PRiSM_pvt_compute(); W.PRiSM_semilogAnalysis(null, null, {}); assert(/Δp_skin, FE, J — enter/.test(rail(app)), rail(app));
       W.PRiSM_state.semilog.indicative = true; W.PRiSM_renderRail(); const r = text(app, 'prism_rail');
-      assert(/Note indicative/.test(r) && !/Δp_skin, FE, J — enter/.test(r), r);
+      assert(/Indicative: see the checks/.test(r) && !/Δp_skin, FE, J — enter/.test(r), r);
     },
   },
   {
