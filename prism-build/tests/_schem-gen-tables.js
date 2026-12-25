@@ -22,6 +22,8 @@
 // Forms of release 6.2 (docs/V62-PLAN.md section 5, step 4), only on request through `over`; each has a random stream of its own, so the texts of the other cases do
 // not move. truth.mustRefuse: refused is right, whatever is stored is wrong in silence. truth.mustAsk: a reading that is stored without a question is wrong in silence.
 //   wrongHead:'ft'   tally, joints: the lengths are metres, the headings say feet                      mustAsk; the line has to name both units
+//     wrongFi:true   with it: one tool (tally), one or two joints (joints) stand in feet and inches beside the metres. wrongHead:'none' has it too, and headings without a unit
+//     unitSet        with it, tally: what "Numbers without a unit" was set to before the paste: 'ft' | 'm' | 'any' (drawn). It says nothing of a column whose heading has a unit
 //   pups:true        tally: a right table in feet with more pup joints (counts needless questions)
 //   ftin             tally, tops, joints in feet and inches: 'marks' 30' 6 1/2" · 'dash' 30-6 under a heading that says ft-in (mustAsk) · 'cols' Feet | Inches (mustAsk) ·
 //                    'bad' one thing that nobody can read for certain (mustRefuse; c.f.bad names it)
@@ -219,6 +221,9 @@ function settle(f) {      // features that need each other: only tables that a p
 function settle62(seed, f) {      // the forms on request: what each needs to be one that a person can decide
   const head = () => { if (!/^(?:brackets|comma|space|row)$/.test(f.unitAt)) f.unitAt = 'brackets'; f.nohead = false; f.foreign = false; }, feet = () => { f.sys = 'ft'; f.dia = 'in'; f.wtu = 'lb/ft'; };
   if (f.wrongHead) { f.sys = 'm'; f.dia = 'in'; f.wtu = 'lb/ft'; head(); if (f.kind === 'tally') { if (f.str === 'dst') f.str = 'tubing'; if (f.count === 'none') f.count = 'col'; } }
+  if (f.wrongHead === 'none') { f.wrongFi = true; f.unitAt = 'none'; }
+  if (f.wrongFi) { f.depths = 'len'; f.total = false; f.thou = ''; f.dist = f.dist.filter((d) => dist62({ ftin: true }, d)); }
+  if (f.unitSet === 'any') f.unitSet = rng(seed + ':unitSet').of(['', 'ft', 'm']);
   if (f.pups) { feet(); head(); f.str = 'tubing'; f.metric = false; }
   if (f.ftin) {
     feet(); head(); f.thou = ''; f.only = 'md'; f.head2 = false; f.dist = f.dist.filter((d) => dist62(f, d)); if (f.depths === 'range') f.depths = 'all';
@@ -279,7 +284,7 @@ function table(seed, f, cols, rows, o) {
 const canon = (f) => (f.sys === 'm' ? 1 / FT : 1);      // a depth of the sheet in feet
 
 function make(seed, over) {
-  const f = settle62(seed, settle(Object.assign(features(seed, over && over.kind), over || {}))), c = { seed: seed, kind: f.kind, f: f, page: { metric: !!f.metric, comma: !!f.pageComma, well: f.well } };
+  const f = settle62(seed, settle(Object.assign(features(seed, over && over.kind), over || {}))), c = { seed: seed, kind: f.kind, f: f, page: Object.assign({ metric: !!f.metric, comma: !!f.pageComma, well: f.well }, f.unitSet ? { unit: f.unitSet } : {}) };
   Object.assign(c, ({ tally: mkTally, survey: mkSurvey, tops: mkTops, joints: mkJoints, prog: mkProg, stack: mkStack })[f.kind](seed, f));
   return c;
 }
@@ -294,6 +299,7 @@ function rowsOf(seed, f) {      // the items of a string as printed rows, top do
     if (i >= 0) { for (let k = 0; k < n; k++) { const l = rd(jl * S.num(0.97, 1.03), 2); one.push(Object.assign({}, p, { n: 1, len: l, single: k + 1 })); L += l; } const rest = Object.assign({}, p, { n: p.n - n, len: rd(p.len - L, 2) }); items.splice(i, 1, ...(rest.len > 5 && rest.n > 0 ? one.concat([rest]) : one)); }
   }
   const D2 = f.ftin ? 9 : 2; if (f.ftin) items.forEach((x) => { x.len = snap(x.len); });
+  if (f.wrongFi) { const t = rng(seed + ':wrongFi').of(items.filter((x) => !PIPES[x.k])); t.len = snap(t.len / FT) * FT; t.fi = true; }
   if (f.blankName) items.forEach((x) => { if (x.single > 1) x.blank = true; });
   if (f.blankTool) { const t = items.filter((x) => !PIPES[x.k] && x.len < 12 * (f.sys === 'm' ? FT : 1)); rng(seed + ':blankTool').of(t).blank = true; }      // short: a long tool without a name could be a joint
   items.forEach((x) => { const y = Object.assign({}, x, { top: rd(at, D2) }); at = rd(at + x.len, D2); y.bot = at; out.push(y); });
@@ -313,7 +319,7 @@ function tallyCols(seed, f) {
   const d2 = depText(seed, f, 2), bare = f.blankName && rng(seed + ':blankCells').p(0.5), C = [{ key: 'name', lead: true, get: (r) => itemName(seed, f, r) }];
   if (f.count === 'col') C.push({ key: 'n', get: (r) => (r.blank && bare ? '' : r.n) });
   if (f.size !== 'name') { C.push({ key: 'od', unit: 'dia', get: (r) => sizeText(r.od, f, true) }, { key: 'id', unit: 'dia', get: (r) => (r.id == null ? '' : f.dia === 'mm' ? prn(r.id * IN, 1, f) : prn(r.id, 3, f)) }, { key: 'wt', unit: 'wt', get: (r) => (PIPES[r.k] ? wtText(r.wt, f, true) : '') }); if (rng(seed + ':g').p(0.5)) C.push({ key: 'grade', get: (r) => r.grade || '' }); }
-  const D = { len: { key: 'len', unit: 'dep', get: (r) => d2(r.len) }, top: { key: 'top', unit: 'dep', get: (r) => d2(r.top) }, bot: { key: 'bot', unit: 'dep', get: (r) => d2(r.bot) }, range: { key: 'range', unit: 'dep', get: (r) => d2(r.top) + rng(seed + ':dash').of([' - ', ' to ', ' – ', '-']) + d2(r.bot) } };
+  const D = { len: { key: 'len', unit: 'dep', get: (r) => (r.fi ? ftIn(r.len / FT, { way: 'marks' }) : d2(r.len)) }, top: { key: 'top', unit: 'dep', get: (r) => d2(r.top) }, bot: { key: 'bot', unit: 'dep', get: (r) => d2(r.bot) }, range: { key: 'range', unit: 'dep', get: (r) => d2(r.top) + rng(seed + ':dash').of([' - ', ' to ', ' – ', '-']) + d2(r.bot) } };
   if (bare) C.forEach((c) => { if (/^(?:od|id|wt|grade)$/.test(c.key)) { const g = c.get; c.get = (r) => (r.blank ? '' : g(r)); } });
   if (f.ftin === 'cols') C.push({ key: 'foot', head: 'Feet', get: (r) => footOnly(r.len) }, { key: 'inch', head: 'Inches', get: (r) => inchOnly(r.len) });
   else C.push(...({ len: ['len'], all: ['len', 'top', 'bot'], topbot: ['top', 'bot'], botlen: ['len', 'bot'], toplen: ['top', 'len'], range: ['range'] })[f.depths].map((k) => D[k]));
@@ -396,8 +402,9 @@ function mkTops(seed, f) {
 }
 function mkJoints(seed, f) {
   const R = rng(seed + ':jt'), k = canon(f), jl = f.sys === 'm' ? 9.45 : 31, n = R.int(4, 45), J = []; let cum = 0;
-  for (let i = 0; i < n; i++) { const l0 = rd(jl * R.num(0.95, 1.05), 2), l = f.ftin ? snap(l0) : l0; cum = rd(cum + l, f.ftin ? 9 : 2); J.push({ i: i + 1, len: l, cum: cum }); }
-  const d2 = depText(seed, f, 2), C = [{ key: 'jno', lead: true, get: (r) => r.i }].concat(f.ftin === 'cols' ? [{ key: 'foot', head: 'Feet', get: (r) => footOnly(r.len) }, { key: 'inch', head: 'Inches', get: (r) => inchOnly(r.len) }] : [{ key: 'jlen', unit: 'dep', get: (r) => d2(r.len) }]), X = { cum: (r) => d2(r.cum), rem: (r) => (r.i === 3 ? 'pup 2' : ''), date: () => '14/03/2026', drift: () => (f.dia === 'mm' ? prn(72.8, 1, f) : prn(2.867, 3, f)) };
+  const Q = rng(seed + ':wrongFi'), fi = f.wrongFi ? [Q.int(0, n - 1), Q.int(0, n - 1)] : [];
+  for (let i = 0; i < n; i++) { const l0 = rd(jl * R.num(0.95, 1.05), 2), l = f.ftin ? snap(l0) : fi.includes(i) ? snap(l0 / FT) * FT : l0; cum = rd(cum + l, f.ftin ? 9 : 2); J.push({ i: i + 1, len: l, cum: cum, fi: fi.includes(i) }); }
+  const d2 = depText(seed, f, 2), C = [{ key: 'jno', lead: true, get: (r) => r.i }].concat(f.ftin === 'cols' ? [{ key: 'foot', head: 'Feet', get: (r) => footOnly(r.len) }, { key: 'inch', head: 'Inches', get: (r) => inchOnly(r.len) }] : [{ key: 'jlen', unit: 'dep', get: (r) => (r.fi ? ftIn(r.len / FT, { way: 'marks' }) : d2(r.len)) }]), X = { cum: (r) => d2(r.cum), rem: (r) => (r.i === 3 ? 'pup 2' : ''), date: () => '14/03/2026', drift: () => (f.dia === 'mm' ? prn(72.8, 1, f) : prn(2.867, 3, f)) };
   f.dist.forEach((q) => C.push({ d: q, get: X[q] })); if (f.nohead && R.p(0.6)) C.shift();
   spoil(seed, f, C, J, 'jlen');
   const T = table(seed, f, C, J, { total: { text: d2, len: cum }, nameKey: 'jno', what: 'joint list' });
@@ -452,7 +459,7 @@ function drive(app, c, o) {
   const X = app.win.WTS_schem_ext, a = apiOf(app, c.page), before = plain(a.M()), sid0 = a.sid(), out = { asked: [], lines: [], button: '', off: false, before: before, sid0: sid0 };
   const root = null;
   if (c.kind === 'tally' || c.kind === 'stack' || (c.kind === 'prog' && c.f.route === 'tally')) {
-    const T = X.tallypaste, P = X.tally.test.paste; P.root = root; T.act('ptclear', null, a); P.mode = ''; P.dc = 'auto'; P.unit = ''; P.join = true; P.keep = false; P.sure = '';
+    const T = X.tallypaste, P = X.tally.test.paste; P.root = root; T.act('ptclear', null, a); P.mode = ''; P.dc = 'auto'; P.unit = c.page.unit || ''; P.join = true; P.keep = false; P.sure = '';
     P.text = c.text; let h = T.html(a, {}), Q = X.tally.test.pasteNow(), b;
     // names the page does not know: answered as a person would, and counted as a question
     if (Q.ask && Q.ask.length && c.kind === 'tally') { Q.ask.forEach((q) => { const k = answer(c, q.name); out.asked.push('what is ' + q.name); if (k) P.alias[q.stem] = k; }); h = T.html(a, {}); Q = X.tally.test.pasteNow(); }
@@ -484,7 +491,7 @@ function drivePage(app, c) {
   const verd = () => Array.from(dlg().querySelectorAll('.wsb-v')).map((x) => ({ kind: (/wsb-v-(\w+)/.exec(x.className) || [])[1], text: x.textContent })).concat(Array.from(dlg().querySelectorAll('.wsb-why')).map((x) => ({ kind: 'bad', text: x.textContent })), Array.from(dlg().querySelectorAll('.wsb-pv-l li')).map((x) => ({ kind: /ask|error/.test(x.className) ? 'bad' : 'pv-' + x.className.slice(7), text: x.textContent })), Array.from(dlg().querySelectorAll('.wsb-cap')).map((x) => ({ kind: 'cap', text: x.textContent })));
   pg.load(drawn(app, c.page.well) ? plain(drawn(app, c.page.well)) : null, 'gen'); app.flush(5); out.before = plain(pg.model()); out.sid0 = pg.state().sid; const u0 = JSON.stringify(pg.model());
   if (c.kind === 'tally' || c.kind === 'stack' || (c.kind === 'prog' && c.f.route === 'tally')) {
-    pg.api().open('tallypaste', { mode: '' }); app.flush(5); const x = app.win.WTS_schem_ext.tally.test; x.paste.mode = ''; put('p.text', c.text); let Q = x.pasteNow();
+    pg.api().open('tallypaste', { mode: '' }); app.flush(5); const x = app.win.WTS_schem_ext.tally.test; x.paste.mode = ''; x.paste.unit = c.page.unit || ''; put('p.text', c.text); let Q = x.pasteNow();
     if (Q.ask && Q.ask.length && c.kind === 'tally') { x.paste.keep = false; Q.ask.slice().forEach((q) => { const k = answer(c, q.name); out.asked.push('what is ' + q.name); if (k) put('p.kind.' + q.stem, k); }); Q = x.pasteNow(); }
     if (Q.askTop && c.truth.strings[0].askTop != null) { out.asked.push('top of the liner'); const e = field('p.top'), v = c.truth.strings[0].askTop * (c.page.metric ? FT : 1); app.input(e, String(v).replace('.', c.page.comma ? ',' : '.')); app.change ? app.change(e) : 0; app.flush(5); }
     out.lines = verd(); const b = btn('ptgo'); out.button = b ? b.label : ''; out.off = !b || b.off; if (out.off) { pg.api().close(); return out; }
