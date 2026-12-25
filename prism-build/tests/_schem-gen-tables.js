@@ -22,6 +22,8 @@
 // Forms of release 6.2 (docs/V62-PLAN.md section 5, step 4), only on request through `over`; each has a random stream of its own, so the texts of the other cases do
 // not move. truth.mustRefuse: refused is right, whatever is stored is wrong in silence. truth.mustAsk: a reading that is stored without a question is wrong in silence.
 //   wrongHead:'ft'   tally, joints: the lengths are metres, the headings say feet                      mustAsk; the line has to name both units
+//     wrongFi:true   with it: one tool (tally), one or two joints (joints) stand in feet and inches beside the metres. wrongHead:'none' has it too, and headings without a unit
+//     unitSet        with it, tally: what "Numbers without a unit" was set to before the paste: 'ft' | 'm' | 'any' (drawn). It says nothing of a column whose heading has a unit
 //   pups:true        tally: a right table in feet with more pup joints (counts needless questions)
 //   ftin             tally, tops, joints in feet and inches: 'marks' 30' 6 1/2" · 'dash' 30-6 under a heading that says ft-in (mustAsk) · 'cols' Feet | Inches (mustAsk) ·
 //                    'bad' one thing that nobody can read for certain (mustRefuse; c.f.bad names it)
@@ -219,6 +221,9 @@ function settle(f) {      // features that need each other: only tables that a p
 function settle62(seed, f) {      // the forms on request: what each needs to be one that a person can decide
   const head = () => { if (!/^(?:brackets|comma|space|row)$/.test(f.unitAt)) f.unitAt = 'brackets'; f.nohead = false; f.foreign = false; }, feet = () => { f.sys = 'ft'; f.dia = 'in'; f.wtu = 'lb/ft'; };
   if (f.wrongHead) { f.sys = 'm'; f.dia = 'in'; f.wtu = 'lb/ft'; head(); if (f.kind === 'tally') { if (f.str === 'dst') f.str = 'tubing'; if (f.count === 'none') f.count = 'col'; } }
+  if (f.wrongHead === 'none') { f.wrongFi = true; f.unitAt = 'none'; }
+  if (f.wrongFi) { f.depths = 'len'; f.total = false; f.thou = ''; f.dist = f.dist.filter((d) => dist62({ ftin: true }, d)); }
+  if (f.unitSet === 'any') f.unitSet = rng(seed + ':unitSet').of(['', 'ft', 'm']);
   if (f.pups) { feet(); head(); f.str = 'tubing'; f.metric = false; }
   if (f.ftin) {
     feet(); head(); f.thou = ''; f.only = 'md'; f.head2 = false; f.dist = f.dist.filter((d) => dist62(f, d)); if (f.depths === 'range') f.depths = 'all';
@@ -279,7 +284,7 @@ function table(seed, f, cols, rows, o) {
 const canon = (f) => (f.sys === 'm' ? 1 / FT : 1);      // a depth of the sheet in feet
 
 function make(seed, over) {
-  const f = settle62(seed, settle(Object.assign(features(seed, over && over.kind), over || {}))), c = { seed: seed, kind: f.kind, f: f, page: { metric: !!f.metric, comma: !!f.pageComma, well: f.well } };
+  const f = settle62(seed, settle(Object.assign(features(seed, over && over.kind), over || {}))), c = { seed: seed, kind: f.kind, f: f, page: Object.assign({ metric: !!f.metric, comma: !!f.pageComma, well: f.well }, f.unitSet ? { unit: f.unitSet } : {}) };
   Object.assign(c, ({ tally: mkTally, survey: mkSurvey, tops: mkTops, joints: mkJoints, prog: mkProg, stack: mkStack })[f.kind](seed, f));
   return c;
 }
@@ -294,6 +299,7 @@ function rowsOf(seed, f) {      // the items of a string as printed rows, top do
     if (i >= 0) { for (let k = 0; k < n; k++) { const l = rd(jl * S.num(0.97, 1.03), 2); one.push(Object.assign({}, p, { n: 1, len: l, single: k + 1 })); L += l; } const rest = Object.assign({}, p, { n: p.n - n, len: rd(p.len - L, 2) }); items.splice(i, 1, ...(rest.len > 5 && rest.n > 0 ? one.concat([rest]) : one)); }
   }
   const D2 = f.ftin ? 9 : 2; if (f.ftin) items.forEach((x) => { x.len = snap(x.len); });
+  if (f.wrongFi) { const t = rng(seed + ':wrongFi').of(items.filter((x) => !PIPES[x.k])); t.len = snap(t.len / FT) * FT; t.fi = true; }
   if (f.blankName) items.forEach((x) => { if (x.single > 1) x.blank = true; });
   if (f.blankTool) { const t = items.filter((x) => !PIPES[x.k] && x.len < 12 * (f.sys === 'm' ? FT : 1)); rng(seed + ':blankTool').of(t).blank = true; }      // short: a long tool without a name could be a joint
   items.forEach((x) => { const y = Object.assign({}, x, { top: rd(at, D2) }); at = rd(at + x.len, D2); y.bot = at; out.push(y); });
@@ -313,7 +319,7 @@ function tallyCols(seed, f) {
   const d2 = depText(seed, f, 2), bare = f.blankName && rng(seed + ':blankCells').p(0.5), C = [{ key: 'name', lead: true, get: (r) => itemName(seed, f, r) }];
   if (f.count === 'col') C.push({ key: 'n', get: (r) => (r.blank && bare ? '' : r.n) });
   if (f.size !== 'name') { C.push({ key: 'od', unit: 'dia', get: (r) => sizeText(r.od, f, true) }, { key: 'id', unit: 'dia', get: (r) => (r.id == null ? '' : f.dia === 'mm' ? prn(r.id * IN, 1, f) : prn(r.id, 3, f)) }, { key: 'wt', unit: 'wt', get: (r) => (PIPES[r.k] ? wtText(r.wt, f, true) : '') }); if (rng(seed + ':g').p(0.5)) C.push({ key: 'grade', get: (r) => r.grade || '' }); }
-  const D = { len: { key: 'len', unit: 'dep', get: (r) => d2(r.len) }, top: { key: 'top', unit: 'dep', get: (r) => d2(r.top) }, bot: { key: 'bot', unit: 'dep', get: (r) => d2(r.bot) }, range: { key: 'range', unit: 'dep', get: (r) => d2(r.top) + rng(seed + ':dash').of([' - ', ' to ', ' – ', '-']) + d2(r.bot) } };
+  const D = { len: { key: 'len', unit: 'dep', get: (r) => (r.fi ? ftIn(r.len / FT, { way: 'marks' }) : d2(r.len)) }, top: { key: 'top', unit: 'dep', get: (r) => d2(r.top) }, bot: { key: 'bot', unit: 'dep', get: (r) => d2(r.bot) }, range: { key: 'range', unit: 'dep', get: (r) => d2(r.top) + rng(seed + ':dash').of([' - ', ' to ', ' – ', '-']) + d2(r.bot) } };
   if (bare) C.forEach((c) => { if (/^(?:od|id|wt|grade)$/.test(c.key)) { const g = c.get; c.get = (r) => (r.blank ? '' : g(r)); } });
   if (f.ftin === 'cols') C.push({ key: 'foot', head: 'Feet', get: (r) => footOnly(r.len) }, { key: 'inch', head: 'Inches', get: (r) => inchOnly(r.len) });
   else C.push(...({ len: ['len'], all: ['len', 'top', 'bot'], topbot: ['top', 'bot'], botlen: ['len', 'bot'], toplen: ['top', 'len'], range: ['range'] })[f.depths].map((k) => D[k]));
@@ -396,8 +402,9 @@ function mkTops(seed, f) {
 }
 function mkJoints(seed, f) {
   const R = rng(seed + ':jt'), k = canon(f), jl = f.sys === 'm' ? 9.45 : 31, n = R.int(4, 45), J = []; let cum = 0;
-  for (let i = 0; i < n; i++) { const l0 = rd(jl * R.num(0.95, 1.05), 2), l = f.ftin ? snap(l0) : l0; cum = rd(cum + l, f.ftin ? 9 : 2); J.push({ i: i + 1, len: l, cum: cum }); }
-  const d2 = depText(seed, f, 2), C = [{ key: 'jno', lead: true, get: (r) => r.i }].concat(f.ftin === 'cols' ? [{ key: 'foot', head: 'Feet', get: (r) => footOnly(r.len) }, { key: 'inch', head: 'Inches', get: (r) => inchOnly(r.len) }] : [{ key: 'jlen', unit: 'dep', get: (r) => d2(r.len) }]), X = { cum: (r) => d2(r.cum), rem: (r) => (r.i === 3 ? 'pup 2' : ''), date: () => '14/03/2026', drift: () => (f.dia === 'mm' ? prn(72.8, 1, f) : prn(2.867, 3, f)) };
+  const Q = rng(seed + ':wrongFi'), fi = f.wrongFi ? [Q.int(0, n - 1), Q.int(0, n - 1)] : [];
+  for (let i = 0; i < n; i++) { const l0 = rd(jl * R.num(0.95, 1.05), 2), l = f.ftin ? snap(l0) : fi.includes(i) ? snap(l0 / FT) * FT : l0; cum = rd(cum + l, f.ftin ? 9 : 2); J.push({ i: i + 1, len: l, cum: cum, fi: fi.includes(i) }); }
+  const d2 = depText(seed, f, 2), C = [{ key: 'jno', lead: true, get: (r) => r.i }].concat(f.ftin === 'cols' ? [{ key: 'foot', head: 'Feet', get: (r) => footOnly(r.len) }, { key: 'inch', head: 'Inches', get: (r) => inchOnly(r.len) }] : [{ key: 'jlen', unit: 'dep', get: (r) => (r.fi ? ftIn(r.len / FT, { way: 'marks' }) : d2(r.len)) }]), X = { cum: (r) => d2(r.cum), rem: (r) => (r.i === 3 ? 'pup 2' : ''), date: () => '14/03/2026', drift: () => (f.dia === 'mm' ? prn(72.8, 1, f) : prn(2.867, 3, f)) };
   f.dist.forEach((q) => C.push({ d: q, get: X[q] })); if (f.nohead && R.p(0.6)) C.shift();
   spoil(seed, f, C, J, 'jlen');
   const T = table(seed, f, C, J, { total: { text: d2, len: cum }, nameKey: 'jno', what: 'joint list' });
@@ -452,7 +459,7 @@ function drive(app, c, o) {
   const X = app.win.WTS_schem_ext, a = apiOf(app, c.page), before = plain(a.M()), sid0 = a.sid(), out = { asked: [], lines: [], button: '', off: false, before: before, sid0: sid0 };
   const root = null;
   if (c.kind === 'tally' || c.kind === 'stack' || (c.kind === 'prog' && c.f.route === 'tally')) {
-    const T = X.tallypaste, P = X.tally.test.paste; P.root = root; T.act('ptclear', null, a); P.mode = ''; P.dc = 'auto'; P.unit = ''; P.join = true; P.keep = false; P.sure = '';
+    const T = X.tallypaste, P = X.tally.test.paste; P.root = root; T.act('ptclear', null, a); P.mode = ''; P.dc = 'auto'; P.unit = c.page.unit || ''; P.join = true; P.keep = false; P.sure = '';
     P.text = c.text; let h = T.html(a, {}), Q = X.tally.test.pasteNow(), b;
     // names the page does not know: answered as a person would, and counted as a question
     if (Q.ask && Q.ask.length && c.kind === 'tally') { Q.ask.forEach((q) => { const k = answer(c, q.name); out.asked.push('what is ' + q.name); if (k) P.alias[q.stem] = k; }); h = T.html(a, {}); Q = X.tally.test.pasteNow(); }
@@ -484,7 +491,7 @@ function drivePage(app, c) {
   const verd = () => Array.from(dlg().querySelectorAll('.wsb-v')).map((x) => ({ kind: (/wsb-v-(\w+)/.exec(x.className) || [])[1], text: x.textContent })).concat(Array.from(dlg().querySelectorAll('.wsb-why')).map((x) => ({ kind: 'bad', text: x.textContent })), Array.from(dlg().querySelectorAll('.wsb-pv-l li')).map((x) => ({ kind: /ask|error/.test(x.className) ? 'bad' : 'pv-' + x.className.slice(7), text: x.textContent })), Array.from(dlg().querySelectorAll('.wsb-cap')).map((x) => ({ kind: 'cap', text: x.textContent })));
   pg.load(drawn(app, c.page.well) ? plain(drawn(app, c.page.well)) : null, 'gen'); app.flush(5); out.before = plain(pg.model()); out.sid0 = pg.state().sid; const u0 = JSON.stringify(pg.model());
   if (c.kind === 'tally' || c.kind === 'stack' || (c.kind === 'prog' && c.f.route === 'tally')) {
-    pg.api().open('tallypaste', { mode: '' }); app.flush(5); const x = app.win.WTS_schem_ext.tally.test; x.paste.mode = ''; put('p.text', c.text); let Q = x.pasteNow();
+    pg.api().open('tallypaste', { mode: '' }); app.flush(5); const x = app.win.WTS_schem_ext.tally.test; x.paste.mode = ''; x.paste.unit = c.page.unit || ''; put('p.text', c.text); let Q = x.pasteNow();
     if (Q.ask && Q.ask.length && c.kind === 'tally') { x.paste.keep = false; Q.ask.slice().forEach((q) => { const k = answer(c, q.name); out.asked.push('what is ' + q.name); if (k) put('p.kind.' + q.stem, k); }); Q = x.pasteNow(); }
     if (Q.askTop && c.truth.strings[0].askTop != null) { out.asked.push('top of the liner'); const e = field('p.top'), v = c.truth.strings[0].askTop * (c.page.metric ? FT : 1); app.input(e, String(v).replace('.', c.page.comma ? ',' : '.')); app.change ? app.change(e) : 0; app.flush(5); }
     out.lines = verd(); const b = btn('ptgo'); out.button = b ? b.label : ''; out.off = !b || b.off; if (out.off) { pg.api().close(); return out; }
@@ -503,6 +510,7 @@ function drivePage(app, c) {
 
 // ── comparing ────────────────────────────────────────────────────────────────────────────────────────────────
 let DEP = T_DEP;      // the tolerance of a depth in the case at hand: 0.001 ft where feet and inches are printed
+let ALLOFF = false;      // wrongHead: every length is off by the unit and is asked, so a run is compared with the stored run of its name that is most like it, not with the first one
 const fin = (v) => typeof v === 'number' && isFinite(v), low = (s) => String(s || '').toLowerCase().replace(/[^a-z0-9]+/g, ' ').trim();
 const n2 = (v) => (fin(v) ? String(rd(v, 3)) : 'blank');
 function cmpString(add, s, t) {      // a stored string against a string of the truth
@@ -514,7 +522,7 @@ function cmpString(add, s, t) {      // a stored string against a string of the 
   // runs of one pipe that follow each other may be one row
   const near = (a, b) => (a == null && b == null) || (a != null && b != null && Math.abs(a - b) < 1e-6), like = (p, q) => p.x.pipe && q.x.pipe && (p.x.k === q.x.k || p.x.k === 'pup' || q.x.k === 'pup') && near(p.x.od0, q.x.od0) && near(p.x.wt0, q.x.wt0);
   // where the lengths do not fit, a row is found by its place in the list or by its name, so one wrong length is one difference
-  const off = Math.abs((end - top0) - (d - t.top)) > DEP, nameOf = (x) => have.filter((q) => low(q.r.name).includes(low(x.name)) && (x.pipe ? !!PIPES[q.r.kind] : (SAME[x.k] || [x.k]).includes(q.r.kind)))[0];
+  const off = Math.abs((end - top0) - (d - t.top)) > DEP, nameOf = (x) => { const l = have.filter((q) => low(q.r.name).includes(low(x.name)) && (x.pipe ? !!PIPES[q.r.kind] : (SAME[x.k] || [x.k]).includes(q.r.kind))), bad = (q) => (fin(q.r.od_in) && x.od0 != null && Math.abs(q.r.od_in - x.od0) > T_SIZE ? 1 : 0) + (fin(q.r.id_in) && x.id0 != null && Math.abs(q.r.id_in - x.id0) > T_SIZE ? 1 : 0) + (fin(q.r.wt_ppf) && x.wt0 != null && Math.abs(q.r.wt_ppf - x.wt0) > x.wt0 * T_WT ? 1 : 0); return ALLOFF ? l.sort((p, q) => bad(p) - bad(q))[0] : l[0]; };
   if (off) once('depth', 'the lengths', n2(end - top0) + ' in all', n2(d - t.top) + ' in all');
   want.forEach((w, i) => {
     const mid = (w.top + w.bot) / 2 + sh, x = w.x, h = off ? (have.length === want.length ? have[i] : nameOf(x)) : have.filter((q) => q.top <= mid && q.bot > mid)[0]; if (!h && off) return; if (!h) { once('depth', 'nothing at ' + x.name, 'nothing', n2(w.top)); return; }
@@ -532,7 +540,7 @@ function cmpString(add, s, t) {      // a stored string against a string of the 
   if (t.hole != null && !(fin(s.hole_in) && Math.abs(s.hole_in - t.hole) <= T_SIZE)) add(fin(s.hole_in) ? 'hole' : 'hole-lost', 'hole size', n2(s.hole_in), n2(t.hole));
 }
 function compare(app, c, D) {
-  DEP = c.f && c.f.ftin ? 0.001 : T_DEP;
+  DEP = c.f && c.f.ftin ? 0.001 : T_DEP; ALLOFF = !!(c.f && c.f.wrongHead);
   const out = [], add = (topic, what, stored, truth) => out.push({ topic: topic, what: what, stored: stored, truth: truth }), M = D.model, B = D.before || { strings: [], forms: [] }, T = c.truth;
   const same = (k) => JSON.stringify(plain(M)[k] || null) === JSON.stringify(plain(B)[k] || null);
   if (T.strings) {
@@ -570,6 +578,7 @@ const COLS = { od: ['od'], id: ['id'], wt: ['wt'], count: ['n'], depth: ['len', 
 function excuses(text, d, c) {
   const topic = d.topic.replace(/-(lost|made)$/, ''), lost = /-lost$/.test(d.topic), re = SPEAKS[topic], a = parseFloat(d.stored), b = parseFloat(d.truth), t = text.replace(/^\W+/, ''), ratio = (l, tol) => l.some((k) => [k, 1 / k].some((q) => Math.abs(a / b / q - 1) < (tol || 0.02)));
   if (/^(?:The pasted pipe is|Press again)/.test(t)) return topic === 'strings';
+  if (c.f.wrongHead && topic === 'depth') return /\b(?:ft|feet)\b/i.test(t) && /\bmet(?:re|er)s?\b/i.test(t);      // the question about metres under a heading in feet, whatever else stands in the same line
   if (/read with a decimal (?:point|comma)/.test(t)) return !lost && ratio([1000]);
   if (/^(?:No (?:depth )?unit|The (?:lengths|sizes|depths|weights) are read in)/.test(t)) return !lost && re.test(t.replace(/^The depths|^No depth/, 'depth')) && ratio(RATIOS[topic] || []);
   // what was left out is named by its heading: it covers the values of that very column and no others
@@ -579,7 +588,6 @@ function excuses(text, d, c) {
   if (/^(?:Every pasted depth is|The first depth of the tally)/.test(t)) return d.what === 'top of the string';
   // the order of the rows says nothing of a length
   if (/turned round/.test(t)) return topic === 'depth' && /^place of/.test(d.what);
-  if (c.f.wrongHead && topic === 'depth') return /\b(?:ft|feet)\b/i.test(t) && /\bmet(?:re|er)s?\b/i.test(t);      // the question about metres under a heading in feet
   if (topic === 'depth' && c.truth.strings) return /do(?:es)? not fit|differs? from the sum/.test(t);
   if (/^There is no azimuth|have no azimuth/.test(t)) return topic === 'azi';
   if (/true vertical depths/.test(t)) return false;
