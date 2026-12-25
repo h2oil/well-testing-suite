@@ -188,7 +188,9 @@ function injectCss() {
         '@media (max-width:1100px){.wos-grid{grid-template-columns:1fr}}',
         '.wos-stage{position:relative;background:var(--wos-panel);border:1px solid var(--wos-line);border-radius:8px;overflow:hidden}',
         '.wos-3d{width:100%;height:420px;position:relative}',
-        '@media (max-width:700px){.wos-3d{height:300px}}',
+        '@media (max-width:700px){.wos-3d{height:300px}.wos-new .wos-3d{height:440px}}',
+        // a new picture reaches into every corner: the data source and the note stand in a line above it, not on it
+        '.wos-new .wos-src,.wos-new .wos-note{position:static;border-radius:0;max-width:none!important}.wos-new .wos-src{text-align:right}',
         '.wos-stage canvas.wos-cv{width:100%;display:block}.wos-stage canvas.wos-cv.wos-off{display:none}',
         // 2D schematic on a phone (4.8): drawn 900 px wide in its own horizontal scroller, as on the simulator page
         '@media (max-width:600px){.wos-grid{grid-template-columns:minmax(0,1fr)}#wos_stage{overflow-x:auto;-webkit-overflow-scrolling:touch}#wos_stage canvas#wts_cv{width:900px;max-width:none}}',
@@ -881,7 +883,9 @@ function createController(root) {
         // the box of a new 2D picture (today's is painted on #wts_cv): made when it is needed for the first time
         if (want2 && !sh && d3) { sh = document.createElement('div'); sh.className = 'wos-3d'; sh.id = 'wos_sheet'; d3.parentNode.insertBefore(sh, d3.nextSibling); }
         if (sh) sh.style.display = want2 ? '' : 'none';
-        if (cv) cv.classList.toggle('wos-off', want2 || (want3d && pics['3d'] !== 'classic3d'));
+        var fresh = want2 || (want3d && pics['3d'] !== 'classic3d');
+        if (cv) cv.classList.toggle('wos-off', fresh);
+        if (d3) d3.parentNode.classList.toggle('wos-new', fresh);
         if (cv) { cv.hidden = want3d || spv; if (spMounted || spv) cv.style.display = spv ? 'none' : ''; }
         if (spMounted || spv) { var lvs = q('#wos_lv'); if (lvs && lvs.parentNode) lvs.parentNode.style.display = spv ? 'none' : ''; spreadSync(); }
         if (want3d) mountPic(P3); else hush(P3, true);
