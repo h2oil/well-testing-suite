@@ -303,7 +303,7 @@ module.exports = [
       const order = Array.from(card.querySelectorAll('[data-rig]')).map((b) => b.getAttribute('data-rig'));
       assert.deepStrictEqual(order, FU.RIG_ORDER, 'process order');
       // 6.4: the introduction of the card is one line; how the tanks transfer (own vessel pressure, no pump) is told by its help topic
-      const guide = (app.win.WTS_help.load(), JSON.stringify(app.win.WTS_helpContent.guides.wts.parts.filter((p) => p.id === 'rigup')));
+      const guide = (app.win.WTS_help.load(), JSON.stringify(app.win.WTS_helpContent.guides.wts.topics.filter((p) => p.id === 'rigup')));
       assert.ok(/LCV-201/.test(guide) && /LCV-202/.test(guide), 'both surge tanks transfer on their own vessel pressure');
       assert.ok(sw('esd').disabled && sw('choke').disabled, 'ESD / choke locked');
       assert.ok(!sw('heater').disabled && sw('heater').getAttribute('aria-checked') === 'true', 'heater on by default');
