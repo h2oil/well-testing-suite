@@ -21,7 +21,7 @@
  *   valves[id]  {tag, item, x: 0…1|null, st, why, status, sim, act}
  *               st: open shut opening closing held tripped failed blocked lowdp lifting seated running standby bypassed unknown
  *   levels[id]  {liquid, water, vol, cap, marks: [{tag, at, does}], weir, filling, emptying, side, word, status}   fractions 0…1
- *   reads[id]   {v, cat, note, q}      q: '' | good | stale | bad | init | none | nodata ; v null = "—"
+ *   reads[id]   {v, cat, note, q}      note says when a number is not simply "now" (the four meters are averages); q: '' | good | stale | bad | init | none | nodata ; v null = "—"
  *   trips[tag]  {v, limit, cat, from, on, latched, cause, does, acts[]}   levels in percent
  *   loops[tag]  {v, cat, sp, opens, shuts, from, valve}
  *   flames      {hp, lp: 0…1 (size), hpTip, lpTip: 'flame'|'pilot'|'none', pilot}
@@ -73,7 +73,7 @@ var ITEMS = {
       'v:pcv203', 'v:pcv204', 'v:psv202', 't:PAH-202', 't:PSHH-202', 't:LAH-202', 't:LSHH-202', 't:LSLL-202', 't:PSV-202', 'r:surge_gauge'] },
   gauge: { tag: 'T-301', name: 'Gauge Tank', kind: 'core', main: ['lvl.t301a', 't301a.vol', 'lvl.t301b', 't301b.vol'],
     rows: ['w:', 'lvl.t301a', 't301a.vol', 'lvl.t301b', 't301b.vol', 't301.t', 'v:xv301a', 'v:xv301b', 'v:drain_a', 'v:drain_b', 't:LAH-301', 't:LSHH-301'] },
-  pump: { tag: 'P-201', name: 'Transfer Pump', kind: 'core', main: ['v:p201', 'p201.q'], rows: ['v:p201', 'w:', 'p201.q'] },
+  pump: { tag: 'P-201', name: 'Transfer Pump', kind: 'core', main: ['v:p201', 'p201.q'], rows: ['w:', 'p201.q'] },
   lp: { tag: 'FT-201', name: 'LP flare line', kind: 'line', main: ['FT-201'], rows: ['w:', 'FT-201', 'lp.now', 'lp.p', 'lp.dp', 't:FT-201', 'r:lp_flare'] }
 };
 var ITEM_IDS = Object.keys(ITEMS);
@@ -187,11 +187,11 @@ var READS = {
   'sep.p': ['Pressure', 'separator', 'pressureG'], 'sep.sp': ['Pressure set point', 'separator', 'pressureG', 'set'], 'sep.t': ['Temperature', 'separator', 'temperature'], 'sep.mawp': ['Design pressure', 'separator', 'pressureG', 'design'],
   'lvl.v101': ['Liquid level, LG-101A', 'separator', 'percent', 'level'], 'lvl.iface': ['Oil-water interface, LG-101B', 'separator', 'percent', 'interface'], 'lvl.bucket': ['Oil bucket level, LG-101C', 'separator', 'percent', 'bucket'],
   'sep.tres': ['Residence time', 'separator', 'time'], 'sep.over': ['Liquid over the weir', 'separator', 'liquidRate'],
-  'FE-101': ['Gas rate, FE-101', 'separator', 'gasRate', 'average'], 'FT-102': ['Oil rate, FT-102', 'separator', 'oilRate', 'average'], 'FT-101': ['Water rate, FT-101', 'separator', 'liquidRate', 'average'],
+  'FE-101': ['Gas rate, FE-101', 'separator', 'gasRate'], 'FT-102': ['Oil rate, FT-102', 'separator', 'oilRate'], 'FT-101': ['Water rate, FT-101', 'separator', 'liquidRate'],
   gor: ['Gas-oil ratio', 'separator', 'gor'], gor1: ['Gas-oil ratio, separator', 'separator', 'gor'], gor2: ['Gas-oil ratio, tank gas', 'separator', 'gor'], bsw: ['BS&W', 'separator', 'percent'],
   'lcv101.q': ['Flow through LCV-101', 'separator', 'liquidRate', 'now'], 'lcv102.q': ['Flow through LCV-102', 'separator', 'liquidRate', 'now'], 'gl.p': ['Gas line pressure before PCV-101', 'separator', 'pressureG'],
   'byp.p': ['Pressure at the bypass inlet', 'separator', 'pressureG'], 'byp.p0': ['Pressure at the end of the bypass', 'separator', 'pressureG'],
-  'lp.now': ['Tank gas to the tip', 'lp', 'gasRateSmall', 'now'], 'FT-201': ['Tank gas, FT-201', 'lp', 'gasRateSmall', 'average'], 'lp.p': ['Line pressure', 'lp', 'pressureG'], 'lp.dp': ['Differential at the tank gas meter', 'lp', 'pressureSmall60'],
+  'lp.now': ['Tank gas to the tip', 'lp', 'gasRateSmall', 'now'], 'FT-201': ['Tank gas, FT-201', 'lp', 'gasRateSmall'], 'lp.p': ['Line pressure', 'lp', 'pressureG'], 'lp.dp': ['Differential at the tank gas meter', 'lp', 'pressureSmall60'],
   't301.t': ['Temperature', 'gauge', 'temperature'], 'p201.q': ['Rate', 'pump', 'liquidRate'],
   'flr.hp': ['Gas to the HP tip', 'flare', 'gasRate', 'now'], 'flr.lp': ['Tank gas to the LP tip', 'flare', 'gasRateSmall', 'now'], 'flr.p': ['Header pressure', 'flare', 'pressureG', 'header'], 'flr.t': ['Temperature', 'flare', 'temperature'],
   'tot.gas': ['Gas since the start', 'wellhead', 'gasVolume', 'total'], 'tot.oil': ['Oil since the start', 'wellhead', 'oilVolume', 'total'], 'tot.water': ['Water since the start', 'wellhead', 'volume', 'total'], 'tot.flare': ['Gas flared since the start', 'flare', 'gasVolume', 'total']
@@ -618,6 +618,7 @@ function liveView(live) {
     if (d.valve && k !== 'esd_open' && k !== 'esd_tripped' && k !== 'heater_bypass') { var w = v.valves[d.valve], pcv = PERCENT_VALVE[d.valve]; w.q = s;
       if (val !== null) { w.x = pcv ? Math.max(0, Math.min(1, val / 100)) : d.valve === 'p201' ? null : val ? 1 : 0; w.st = d.valve === 'p201' ? (val ? 'running' : 'standby') : val > 0 ? 'open' : 'shut'; } }
   }
+  v.reads['flr.hp'].label = 'Flare gas';                                                                  // the variable is the gas at the flare, not at one tip
   // loops read what their instrument reads; set points are the simulator's and are not shown
   [['PIC-101', 'sep.p'], ['LIC-101', 'lvl.iface'], ['LIC-102', 'lvl.bucket'], ['PIC-201', 't201.p'], ['PIC-202', 't201.p']].forEach(function (a) { v.loops[a[0]].v = v.reads[a[1]].v; v.loops[a[0]].q = v.reads[a[1]].q; });
   // SDV-101: the open contact counts; "tripped" is told beside it and stands alone only while the contact is not linked
@@ -681,13 +682,15 @@ var QUALITY = { good: '', '': '', stale: '(stale)', bad: 'bad', init: 'waiting',
 var VALVE_WORD = { open: 'OPEN', shut: 'SHUT', opening: 'OPENING', closing: 'CLOSING', held: 'HELD', tripped: 'TRIPPED', failed: 'FAILED', blocked: 'BLOCKED', lowdp: 'TOO LITTLE PRESSURE', lifting: 'LIFTING', seated: 'SEATED', running: 'RUNNING', standby: 'STANDBY', bypassed: 'BYPASSED', unknown: 'NOT MEASURED' };
 var DUMP_WORD = { isolate: 'DUMP: CLOSING OFF', bleed: 'DUMP: BLEEDING DOWN', flush: 'DUMP: FLUSHING', equalise: 'DUMP: EQUALISING', reopen: 'DUMP: OPENING UP', held: 'DUMP HELD' };
 var LINE_WORD = { flow: 'flowing', still: 'no flow', unknown: 'not measured' };
+var UNIT = { pressureSmall60: 'inH2O' };
 var FLOWCAT = { gasRate: 1, gasRateSmall: 1, liquidRate: 1, oilRate: 1 };
 function small(t) { var m = /^-?(\d+(?:[.,]\d+)?)(\D.*)?$/.exec(t); return m && /^[0.,]+$/.test(m[1]) ? '<' + m[1].slice(0, -1) + '1' + (m[2] || '') : t; }      // "0 BPD" → "<1 BPD"
 function timeText(s) { if (!isNum(s)) return DASH; s = Math.round(s); var h = Math.floor(s / 3600), m = Math.floor(s / 60) % 60, x = s % 60; return h ? h + ' h ' + m + ' min' : m ? m + ' min' + (x ? ' ' + x + ' s' : '') : x + ' s'; }
 function numText(v, cat, fmt, digits, on) {
   if (!isNum(v)) return DASH;
   if (cat === 'bean') return String(Math.round(v * 100) / 100) + '/64"'; if (cat === 'time') return timeText(v);
-  var t = fmt(v, cat, digits); return on && v > 1e-9 ? small(t) : t;                                       // a flow that is on never reads 0
+  var t = String(fmt(v, cat, digits)); if (UNIT[cat] && !/[^\d.,\s-]/.test(t)) t += ' ' + UNIT[cat];                // a page function that does not know this quantity yet gives a bare number
+  return on && v > 1e-9 ? small(t) : t;                                       // a flow that is on never reads 0
 }
 // readText(reading, fmt, digits?) → "152 psig", "—", "148 psig (stale)", "bad"
 function readText(r, fmt, digits) { if (!r) return ''; var q = QUALITY[r.q] || ''; return r.v === null ? (r.q === 'init' || r.q === 'bad' ? DASH + ' ' + q : DASH) : numText(r.v, r.cat, fmt, digits, FLOWCAT[r.cat] && r.note !== AVG) + (q ? ' ' + q : ''); }
@@ -713,7 +716,7 @@ function row(view, ref) {
   if (p === 'c:') { x = view.loops[id]; return x ? { ref: ref, kind: 'loop', label: id, loop: x, tag: id, status: 'ok' } : null; }
   if (p === 'r:') { x = view.runs[id]; return x ? { ref: ref, kind: 'run', label: 'Line speed', run: x, status: x.status } : null; }
   if (ref === 'w:') return null;
-  x = view.reads[ref]; return x ? { ref: ref, kind: 'read', label: READS[ref].label, v: x.v, cat: x.cat, note: x.note, q: x.q, status: 'ok' } : null;
+  x = view.reads[ref]; return x ? { ref: ref, kind: 'read', label: x.label || READS[ref].label, v: x.v, cat: x.cat, note: x.note, q: x.q, status: 'ok' } : null;
 }
 function rows(view, id) {
   var out = [];
@@ -761,7 +764,7 @@ function sampleState() {
     bpv: { tag: bpv, u: 0 }, blanket: { tag: blk, u: inRig && n === 1 ? 0.14 : 0, held: false }, psv: { tag: 'PSV-20' + n, lifting: false }, lsll: 0.05, lsl: 0.25, lsh: 0.7, lshh: 0.9, comps: [a, b], suction: 'B', blocked: false, auto: { on: n === 1, sp: 0.8, hyst: 0.1 }, strokeS: 6, wellStream: false, transfer: t }; return o; }
   var t201 = xfer('LCV-201', true, 3650, 'B'), s1 = tank('T-201', 1, true, 23.7, side('T-201A', 'XV-201A', 50, 0.38, 0.06, true, false, 0, 0), side('T-201B', 'XV-201B', 50, 0.5, 0.08, false, true, 0, 3650), t201, 'PCV-201', 'PCV-202'),
     s2 = tank('T-202', 2, false, 25, side('T-202A', 'XV-202A', 50, 0, 0, false, false, 0, 0), side('T-202B', 'XV-202B', 50, 0, 0, false, true, 0, 0), xfer('LCV-202', false, 0, 'B'), 'PCV-203', 'PCV-204');
-  s1.pump = t201; s2.route = 'surge'; s2.share = 0; s2.compartments = 2; s2.divert = { on: true, sp: 0.8, hyst: 0.1 }; s2.fill = [true, false]; s2.valveTag = 'XV-202A/B'; s2.inlet = false; s2.pos = 0;
+  s1.pump = t201; s2.route = 'surge'; s2.share = 0; s2.compartments = 2; s2.divert = { on: true, sp: 0.8, hyst: 0.1 }; s2.fill = [true, false]; s2.valveTag = 'XV-202A/B'; s2.inlet = false; s2.pos = 0; s2.moving = false; s2.fill_bpd = 0; s2.Ph = 25; s2.psv.Cv = 0;
   var off = { heater: '', separator: '', surge: '', gauge: '', pump: '', flare: '', esd: '', choke: '', desander: 'CK-101', surge2: 'T-201', heaterChoke: 'H-101' };
   function dv(tag, lsll, lsl, lsh, lshh) { return { tag: tag, mode: 'snap', cmd: 0, x: 0, q_bpd: 0, Cv: 20, lsll: lsll, lsl: lsl, lsh: lsh, lshh: lshh }; }
   return { v: 1, t: 120, clock: '00:02:00', speed: 10, running: true, mode: 'steady', flowSeq: 1, flowTs: 0, geomVersion: 1, alarmVersion: 0, f: 1, fInst: 1,
@@ -779,7 +782,7 @@ function sampleState() {
       c1: { hW: 0.8, hL: 1.7, fracW: 0.27, fracL: 0.56, Vw_bbl: 2, Vo_bbl: 3, Vo_stb: 2.9 }, bucket: { hW: 0, h: 1, fracW: 0, frac: 0.34, Vw_bbl: 0, Vo_bbl: 1, Vo_stb: 0.9 }, overWeir_bpd: 1290, weirHead_in: 0.5, carryOver: false, blowby: false, gasVol_ft3: 40, gas_scf: 400,
       oilDump: dv('LCV-102', 0.08, 0.2, 0.45, 0.52), waterDump: dv('LCV-101', 0.05, 0.15, 0.35, 0.5), gasIn_mmscfd: 10, gasOut_mmscfd: 10, liqIn_bpd: 1250, tRes_min: 8 },
     surge: s1, surge2: s2,
-    gauge: { tag: 'T-301', active: 0, count: 2, tanks: [tk('T-301A', 'XV-301A', 0.35, 0.07, 'filling', true, 3650), tk('T-301B', 'XV-301B', 0, 0, 'ready', false, 0)], batches: [], blocked: false, auto: { on: false, sp: 0.9, hyst: 0.1 }, strokeS: 6, mf: { n: 0, tankOil_stb: 0, meterOil_stb: 0, hours: 0, factor: null, twaRate_stbd: null, last: null }, allowInterrupt: false, lshhReset: 0.9,
+    gauge: { tag: 'T-301', active: 0, count: 2, tanks: [tk('T-301A', 'XV-301A', 0.35, 0.07, 'filling', true, 3650), tk('T-301B', 'XV-301B', 0, 0, 'ready', false, 0)], batches: [], blocked: false, auto: { on: false, sp: 0.9, hyst: 0.1 }, strokeS: 6, mf: { v: 0, n: 0, tankOil_stb: 0, meterOil_stb: 0, hours: 0, factor: null, twaRate_stbd: null, last: null }, allowInterrupt: false, lshhReset: 0.9,
       pump: { tag: 'P-201', inRig: true, mode: 'pump', on: false, failed: false, q_bpd: 0, design_bpd: 7500, dest: 'export', suction: 'gauge' } },
     rigup: { esd: true, choke: true, heater: true, separator: true, surge: true, gauge: true, pump: true, flare: true, desander: false, surge2: false, heaterChoke: false, full: true, sig: '11111111000', notes: [], extras: [], refused: '', v: 1, routing: 'chain', dest: 'surge', routes: off },
     cum: { oilIn_stb: 1.4, waterIn_bbl: 0.3, gasIn_mmscf: 0.014, flare_mmscf: 0.014, flash_mscf: 0, gaugeFlash_mscf: 0, gaugeVent_mscf: 0, vacBreak_scf: 0, gaugeOil_stb: 0, gaugeWater_bbl: 0, drainedOil_stb: 0, drainedWater_bbl: 0, liquidToFlareOil_stb: 0, liquidToFlareWater_bbl: 0, spillOil_stb: 0, spillWater_bbl: 0,
