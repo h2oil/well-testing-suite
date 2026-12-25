@@ -27,10 +27,10 @@ window.WTS_rtBuiltin = RT_BUILTIN;   ` + M('T1') + ` // 5.1: 49-calc-reptpl.js p
 // template, no page default, no snapshot section: the 5.0 bytes)
 function __v51T() { const T = window.WTS_reportTpl; return (T && !T.NOT_BUILT && T.VERSION) ? T : null; }
 function __v51R() { const R = window.WTS_runSnap; return (R && !R.NOT_BUILT && R.VERSION) ? R : null; }
-function __v51Blk(list, blk) { const T = __v51T(); return (blk && T) ? T.applyBlocks(list, blk) : list; }
+function __v51Blk(list, blk) { const T = __v51T(); if(!blk || !T) return list; const k = T.applyBlocks(list, blk); return (list || []).filter(s => s && s.stale && k.indexOf(s) === -1).concat(k); }
 function __v51Snap(s, blk) { if(!blk || !s || !__v51T()) return s; return Object.assign({}, s, { inputs: __v51Blk(s.inputs, blk), results: __v51Blk(s.results, blk) }); }
 function __v51RunSnapSecs(tpl) { const R = __v51R(); try { return (R && typeof R.section === 'function') ? (R.section(tpl) || []) : []; } catch(e) { return []; } }
-function __v51PageTpl(model) { const T = __v51T(); if(!T || !model) return model; let pt = null; try { pt = T.pageTemplate(page); } catch(e) { pt = null; } return (pt && pt.blocks) ? T.applyToModel(model, pt.blocks) : model; }
+function __v51PageTpl(model) { const T = __v51T(); if(!T || !model) return model; let pt = null; try { pt = T.pageTemplate(page); } catch(e) { pt = null; } if(!pt || !pt.blocks) return model; const o = T.applyToModel(model, pt.blocks); return o !== model && Array.isArray(model.results) ? Object.assign({}, o, { results: __v51Blk(model.results, pt.blocks) }) : o; }
 function __v51SecX(s, o, t) { const T = __v51T(); if(T) T.sanitizeSection(s, o, t); }
 function __v51TplX(src, out) { const T = __v51T(); return T ? T.sanitizeExtra(src, out) : out; }
 function __v51PickHTML(cur) { const T = __v51T(); return T ? T.pickerHTML(cur) : ''; }

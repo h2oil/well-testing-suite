@@ -936,6 +936,7 @@
             return G.Promise.resolve()
                 .then(function () { return G.__projectSaveOverride(res.filename, res.json); })
                 .then(function (ok) {
+                    if (ok === 'cancelled') { res.cancelled = true; return res; }   // the share sheet was closed: nothing saved
                     if (ok === false) { _download(res); res.method = 'download'; }
                     else res.method = 'override';
                     return res;
@@ -1014,6 +1015,7 @@
         }
         res.filename = name;
         return _deliver(res).then(function (r) {
+            if (r && r.cancelled) return { cancelled: true };
             _setCurrent(null, name);
             return { saved: true, filename: name, method: r.method };
         });
