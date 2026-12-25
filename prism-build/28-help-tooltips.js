@@ -1000,6 +1000,11 @@
             var inputs = p.querySelectorAll('input,select,textarea');
             if (labels.length === 1 && inputs.length <= 1 && labels[0].parentNode === p) return labels[0];
         }
+        // a value shown beside its name (<span>kh</span><span id=…>45</span>): the icon goes into the name. A third
+        // element between the pairs would shift every later value of a two-column grid to the wrong name.
+        var prev = inputEl.previousElementSibling;
+        if (inputEl.tagName === 'SPAN' && prev && prev.tagName === 'SPAN' && !prev.id && !(prev.classList && prev.classList.contains(ICON_CLASS)) &&
+            prev.textContent && !(prev.querySelector && prev.querySelector('input,select,textarea,button'))) return prev;
         return null;
     }
 
