@@ -421,7 +421,7 @@ function derive(ctx) {
     put('GAS_CUM', cum, tot ? 'good' : 'bad', '', { coveredMs: covered, spanMs: span, gaps: tot ? tot.gaps : 0, since: tot ? tot.since : null });
     // ESD: alarm while the coil reads 0 with good quality; cleared when it reads open
     var esd = q.esd === 'good' || q.esd === 'stale' ? M.boolText('esd_open', val.esd) : null;
-    if (ctx.alarms && q.esd === 'good') ctx.alarms.update('calc:esd', val.esd ? null : 'ALARM', { t: t, tag: sp.names.esd || 'ESD_OPEN', device: ctx.dev.name, value: val.esd, limit: null, unit: '', msg: val.esd ? '' : 'ESD valve closed' });
+    if (ctx.alarms && q.esd === 'good') ctx.alarms.update('calc:esd', val.esd ? null : 'ALARM', { t: t, tag: sp.names.esd || 'ESD_OPEN', tagId: tags.esd.id, device: ctx.dev.name, value: val.esd, limit: null, unit: '', msg: val.esd ? '' : 'ESD valve closed' });
     // samples for the historian / 'wts:modbus-samples' (inputs never read yet → nothing logged)
     var samples = [];
     CALC.forEach(function (c) {

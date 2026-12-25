@@ -26,22 +26,28 @@ function fmt(x) { return M.fmtLive ? M.fmtLive(x) : (isNum(x) ? String(x) : '—
 function metric() { var U = G.WTS_units; try { return !!(U && U.getSystem && U.getSystem() === 'metric'); } catch (e) { return false; } }
 function pad(x) { return x < 10 ? '0' + x : '' + x; }
 function hm(t) { if (!isNum(t)) return '—'; var d = new Date(t); return pad(d.getHours()) + ':' + pad(d.getMinutes()); }
-// uv(v, WTS_units category | null, imperial unit) → {t, u}; the metric value through WTS_units.format
+// uv(v, WTS_units category | null, imperial unit) → {t, u, n}: the text, the unit and the number shown; the metric value through WTS_units.format
 function uv(v, cat, imp) {
     // 5.6.8: the gas rate in imperial follows the owner's display unit (scf/d by default; WTS_liveSpread.gasRateDisp)
     var GL = G.WTS_liveSpread;
-    if (cat === 'gasRateSmall' && imp === 'Mscf/d' && !metric() && GL && typeof GL.gasRateDisp === 'function') { var gd = GL.gasRateDisp(v); return { t: gd.t, u: gd.u }; }
+    if (cat === 'gasRateSmall' && imp === 'Mscf/d' && !metric() && GL && typeof GL.gasRateDisp === 'function') { var gd = GL.gasRateDisp(v); return { t: gd.t, u: gd.u, n: gd.v }; }
     var U = G.WTS_units;
     if (cat && metric() && U && U.CATEGORIES && U.CATEGORIES[cat] && typeof U.format === 'function') {
         var lab = U.CATEGORIES[cat].metric.label;
-        if (!isNum(v)) return { t: '—', u: lab };
-        try { var f = U.format(v, cat); if (f && isNum(+f.value)) return { t: fmt(+f.value), u: f.label || lab }; } catch (e) {}
+        if (!isNum(v)) return { t: '—', u: lab, n: null };
+        try { var f = U.format(v, cat); if (f && isNum(+f.value)) return { t: fmt(+f.value), u: f.label || lab, n: +f.value }; } catch (e) {}
     }
-    return { t: isNum(v) ? fmt(v) : '—', u: imp };
+    return { t: isNum(v) ? fmt(v) : '—', u: imp, n: isNum(v) ? v : null };
 }
 function uvs(v, cat, imp) { var x = uv(v, cat, imp); return x.t + (x.u && x.t !== '—' ? ' ' + x.u : ''); }
 // cumulative gas: Mscf, metric 10³ Sm³ (gasVolume of WTS_units is MMSCF-based)
-function cumTxt(mscf) { var GL = G.WTS_liveSpread; if (!metric() && GL && typeof GL.gasCumDisp === 'function') { var gd = GL.gasCumDisp(mscf); return isNum(mscf) ? gd.t + ' ' + gd.u : '—'; } return metric() ? uvs(isNum(mscf) ? mscf / 1000 : null, 'gasVolume', 'MMscf') : (isNum(mscf) ? fmt(mscf) + ' Mscf' : '—'); }
+function cumUv(mscf) {
+    var GL = G.WTS_liveSpread, ok = isNum(mscf);
+    if (metric()) return uv(ok ? mscf / 1000 : null, 'gasVolume', 'MMscf');
+    if (GL && typeof GL.gasCumDisp === 'function') { var gd = GL.gasCumDisp(mscf); return { t: gd.t, u: gd.u, n: gd.v }; }
+    return { t: ok ? fmt(mscf) : '—', u: 'Mscf', n: ok ? mscf : null };
+}
+function cumTxt(mscf) { var x = cumUv(mscf); return x.t === '—' ? '—' : x.t + ' ' + x.u; }
 function durTxt(ms) { var m = Math.max(0, Math.round((ms || 0) / 60000)); return m >= 60 ? (m / 60).toFixed(1).replace('.', M.fmtLive && M.fmtLive(1.5).indexOf(',') >= 0 ? ',' : '.') + ' h' : m + ' min'; }
 
 // ─── per-session series of the calculated values (filled on each poll of 63) ───
@@ -161,10 +167,12 @@ function draw(cv, station) {
     function val(r, cat, imp, x, y) { var ok = good(r); txt(ok ? uvs(v[r], cat, imp) + (q[r] === 'stale' ? ' (stale)' : '') : '—', x, y, ok ? (q[r] === 'stale' ? COL.amber : COL.text) : COL.grey); }
     function group(i, fn) { var t = LAY.g[i]; ctx.save(); ctx.translate(t[0], t[1]); try { fn(); } finally { ctx.restore(); } }
     // the stream colours follow the WellOS drawing's flowing states: the well stream while the ESD valve is not closed and a reading
-    // arrives (no device / every value bad → grey), gas while the rate (else the skid DP) is above 0, liquid while the gauge tank fills
-    var esdOpen = good('esd') ? !!v.esd : null, live = Object.keys(q).some(good), flow = esdOpen !== false && live;
-    var gq = c.GAS_RATE.q, gv = c.GAS_RATE.v, rOk = isNum(gv) && (gq === 'good' || gq === 'stale');
-    var gasOn = flow && (rOk ? gv > 0 : good('dp') && v.dp > 0), tr0 = c.GT_RATE, liqOn = flow && isNum(tr0.v) && tr0.v > 0;
+    // arrives (no device / every value bad → grey), gas while the rate (else the skid DP) is above 0, liquid while the gauge tank fills.
+    // Fresh readings only: a stale one keeps its value, in amber, but no line is drawn as flowing on it (as WTS_3d.liveFlow)
+    function fresh(r) { return q[r] === 'good' && v[r] != null; }
+    var esdOpen = good('esd') ? !!v.esd : null, live = Object.keys(q).some(fresh), flow = esdOpen !== false && live;
+    var gq = c.GAS_RATE.q, gv = c.GAS_RATE.v, rOk = isNum(gv) && (gq === 'good' || gq === 'stale'), rOn = isNum(gv) && gq === 'good' && gv > 0;
+    var gasOn = flow && (rOk ? rOn : fresh('dp') && v.dp > 0), tr0 = c.GT_RATE, liqOn = flow && isNum(tr0.v) && tr0.q === 'good' && tr0.v > 0;
     var cWell = flow ? COL.well : COL.grey, cGas = gasOn ? COL.gas : COL.grey, cLiq = liqOn ? COL.liq : COL.grey;
     group(0, function () {
         // well
@@ -214,7 +222,7 @@ function draw(cv, station) {
             txt(s.skid.complete ? '⚠ ' + s.skid.errors[0].slice(0, 44) : '⚠ No orifice plate / gas SG entered', x0 + 10, y0 + h - 9, '#111', 'bold 11px sans-serif');
         }
         P.flow(R.gasOut, cGas);
-        P.flare(R.flareX, R.flareTop, 160, rOk && gv > 0);
+        P.flare(R.flareX, R.flareTop, 160, rOn);
         txt('Flare', 892, 178, COL.text, 'bold 11px sans-serif');
     });
     group(2, function () {
@@ -223,7 +231,7 @@ function draw(cv, station) {
         txt('Gauge tank A | B', 930, 206, COL.text, 'bold 12px sans-serif');
         ['A', 'B'].forEach(function (k, i) {
             var r = 'gt' + k, x0 = 580 + i * 170, y0 = 206, w = 150, h = 110, ok = good(r), lv = v[r], cr = c['GT_' + k + '_RATE'];
-            P.flow(i ? R.dropB : R.dropA, flow && isNum(cr.v) && cr.v > 0 ? COL.liq : COL.grey, true);
+            P.flow(i ? R.dropB : R.dropA, flow && isNum(cr.v) && cr.q === 'good' && cr.v > 0 ? COL.liq : COL.grey, true);
             ctx.strokeStyle = q[r] === 'bad' ? COL.bad : COL.line; ctx.lineWidth = 2; ctx.strokeRect(x0, y0, w, h);
             if (ok && g.heightIn > 0) { var hl = Math.max(0, Math.min(1.05, lv / g.heightIn)) * (h - 4); ctx.fillStyle = COL.liq; ctx.fillRect(x0 + 2, y0 + h - 2 - hl, w - 4, Math.min(hl, h - 4)); }
             txt(k, x0 + 6, y0 + 16, COL.text, 'bold 12px sans-serif');
@@ -292,12 +300,13 @@ function drawPlain(cv, station) {
     }
     function group(i, fn) { var t = LAY.g[i]; ctx.save(); ctx.translate(t[0], t[1]); try { fn(); } finally { ctx.restore(); } }
     // flowing states as the WellOS drawing: the well stream while the ESD valve (when linked) is not closed and a linked reading is
-    // good or stale (no device, offline or every value bad → grey); gas while STD is above 0 and the AGA-3 rate (when computed) is
-    // above 0; the liquid line and each fill drop only while a gauge tank level is linked and read (the plain template has none:
-    // "liquid outlet — not measured", drawn grey)
-    var esdOpen = good('esd_open') ? !!v.esd_open : null, live = PLAIN_KEYS.some(good), flow = esdOpen !== false && live;
+    // fresh (no device, offline, polls stopped or every value bad → grey); gas while STD is above 0 and the AGA-3 rate (when computed)
+    // is above 0; the liquid line and each fill drop only while a gauge tank level is linked and read (the plain template has none:
+    // "liquid outlet — not measured", drawn grey). A stale reading keeps its value, in amber, but draws no line as flowing
+    function fresh(k) { return q[k] === 'good' && v[k] != null; }
+    var esdOpen = good('esd_open') ? !!v.esd_open : null, live = PLAIN_KEYS.some(fresh), flow = esdOpen !== false && live;
     var o = s.orf, r = o && o.r ? o.r : null, rv = r && isNum(r.v) ? r.v : null, rOk = rv != null && (r.q === 'good' || r.q === 'stale');
-    var gasOn = flow && good('surge_dp') && v.surge_dp > 0 && !(rOk && rv <= 0), fillA = flow && good('gauge_lvl_a'), fillB = flow && good('gauge_lvl_b');
+    var gasOn = flow && fresh('surge_dp') && v.surge_dp > 0 && !(rOk && rv <= 0), fillA = flow && fresh('gauge_lvl_a'), fillB = flow && fresh('gauge_lvl_b');
     var cWell = flow ? COL.well : COL.grey, cGas = gasOn ? COL.gas : COL.grey, cLiq = fillA || fillB ? COL.liq : COL.grey;
     group(0, function () {
         ctx.strokeStyle = COL.line; ctx.lineWidth = 2; ctx.strokeRect(36, 150, 40, 120); ctx.strokeRect(46, 120, 20, 30);
@@ -338,7 +347,7 @@ function drawPlain(cv, station) {
         var warn = !o ? '' : !o.entry ? '⚠ No orifice entry — enter it on the orifice card' : r && !isNum(r.v) && r.note ? '⚠ ' + String(r.note).slice(0, 44) : '';
         if (warn) { ctx.fillStyle = 'rgba(210,153,34,.9)'; ctx.fillRect(x0 + 6, y0 + h - 22, w - 12, 18); txt(warn.slice(0, 52), x0 + 10, y0 + h - 9, '#111', 'bold 11px sans-serif'); }
         P.flow(R.gasOut, cGas);
-        P.flare(R.flareX, R.flareTop, 160, rOk && rv > 0);
+        P.flare(R.flareX, R.flareTop, 160, rOk && r.q === 'good' && rv > 0);
         txt('Flare', 892, 178, COL.text, 'bold 11px sans-serif');
     });
     group(2, function () {
@@ -371,20 +380,27 @@ function drawPlain(cv, station) {
 // lv = the active alarm level of the tag behind the tile (station.alarmOf), shown as on the other Mini WellOS tiles
 function kpi(label, t, u, qq, lv) { var w = M.wellos; return '<div class="kpi q-' + esc(qq || 'good') + (lv && w ? w.alCls(lv) : '') + '"><div class="kpi-l">' + esc(label) + (lv && w ? w.alTag(lv) : '') + '</div><div class="kpi-v">' + esc(t) + (u && t !== '—' ? ' <span class="kpi-u">' + esc(u) + '</span>' : '') + '</div></div>'; }
 function kq(qq) { return qq === 'init' ? 'stale' : qq === 'nosetup' ? 'unmapped' : qq; }
+// CALC_ROLE: the tag whose alarm a calculated tile shows — the level of its gauge tank compartment. calcQ(name, calculated value) → the
+// quality of its tile, here and in the Viewer: grey ('unmapped') while there is nothing to show and nothing is wrong (no meter entry
+// yet, the tank is not filling, no total)
+var CALC_ROLE = { GT_A_VOL: 'gtA', GT_B_VOL: 'gtB' };
+function calcQ(name, x) { return isNum(x.v) ? kq(x.q) : name === 'GAS_CUM' || x.q === 'good' ? 'unmapped' : kq(x.q); }
+// lvOf(station, snapshot, role) → the active alarm level of the tag behind a role ('' = none)
+function lvOf(station, s, role) { return role && s.tags[role] && typeof station.alarmOf === 'function' ? station.alarmOf(s.tags[role].id) : ''; }
 function kpisHtml(station) {
     var s = snap(station); if (!s) return '';
     var v = s.val, q = s.q, c = s.c;
-    function al(role) { return s.tags[role] && typeof station.alarmOf === 'function' ? station.alarmOf(s.tags[role].id) : ''; }
+    function al(role) { return lvOf(station, s, role); }
     function r(role, label, cat, imp) { var ok = (q[role] === 'good' || q[role] === 'stale') && v[role] != null, x = ok ? uv(v[role], cat, imp) : { t: '—', u: '' }; return kpi(label, x.t, x.u, kq(q[role]), al(role)); }
-    function cl(name, label, cat, imp, role) { var x = c[name], ok = isNum(x.v), y = ok ? uv(x.v, cat, imp) : { t: '—', u: '' }; return kpi(label, y.t, y.u, kq(ok ? x.q : x.q === 'good' ? 'unmapped' : x.q), role ? al(role) : ''); }
+    function cl(name, label, cat, imp) { var x = c[name], y = isNum(x.v) ? uv(x.v, cat, imp) : { t: '—', u: '' }; return kpi(label, y.t, y.u, calcQ(name, x), al(CALC_ROLE[name])); }
     var cm = c.GAS_CUM, cmt = cumTxt(cm.v).split(' ');
     return r('whp', 'WHP', 'pressureG', 'psig') +
         kpi('Choke', (q.choke === 'good' || q.choke === 'stale') && v.choke != null ? fmt(v.choke) : '—', '/64 in', kq(q.choke), al('choke')) +
         r('surgeP', 'Surge tank P', 'pressureG', 'psig') + r('surgeL', 'Surge tank level', null, '%') +
-        cl('GT_A_VOL', 'Gauge tank A', 'volume', 'bbl', 'gtA') + cl('GT_B_VOL', 'Gauge tank B', 'volume', 'bbl', 'gtB') + cl('GT_VOL', 'Gauge tank total', 'volume', 'bbl') +
+        cl('GT_A_VOL', 'Gauge tank A', 'volume', 'bbl') + cl('GT_B_VOL', 'Gauge tank B', 'volume', 'bbl') + cl('GT_VOL', 'Gauge tank total', 'volume', 'bbl') +
         cl('GT_RATE', 'Fill rate', 'liquidRate', 'bbl/d') + cl('GAS_RATE', 'Gas rate (skid)', 'gasRateSmall', 'Mscf/d') +
-        kpi('Cumulative gas', cmt[0], cmt.slice(1).join(' '), isNum(cm.v) ? kq(cm.q) : 'unmapped') +
-        kpi('ESD valve', q.esd === 'good' || q.esd === 'stale' ? M.boolText('esd_open', v.esd) : '—', '', q.esd === 'good' && v.esd === 0 ? 'bad' : kq(q.esd));
+        kpi('Cumulative gas', cmt[0], cmt.slice(1).join(' '), calcQ('GAS_CUM', cm)) +
+        kpi('ESD valve', q.esd === 'good' || q.esd === 'stale' ? M.boolText('esd_open', v.esd) : '—', '', q.esd === 'good' && v.esd === 0 ? 'bad' : kq(q.esd), al('esd'));
 }
 
 // ─── card (right column) ────────────────────────────────────────────────────
@@ -528,16 +544,17 @@ function onAct(act, el, station) {
     return false;
 }
 
-// viewerTiles(S) → [{id, name, desc, v, u, q, ft}] — the calculated values of the template for the full-screen Viewer: default tiles
-// and entries of its value list ("computed"), as the tiles of this view
+// viewerTiles(S) → [{id, name, desc, v, u, n, q, al, ft}] — the calculated values of the template for the full-screen Viewer: default
+// tiles and entries of its value list ("computed"), in the state of the tiles of this view: n = the number shown (gauge bar), q = the
+// quality (calcQ), al = the alarm level of the tag behind it (CALC_ROLE)
 var VTILES = [['GAS_RATE', 'Gas rate (skid)', 'Low gas skid, AGA-3 — screening estimate', 'gasRateSmall', 'Mscf/d'], ['GAS_CUM', 'Cumulative gas', 'Low gas skid, since the last reset', '', ''],
     ['GT_A_VOL', 'Gauge tank A', 'Volume from the level', 'volume', 'bbl'], ['GT_B_VOL', 'Gauge tank B', 'Volume from the level', 'volume', 'bbl'], ['GT_VOL', 'Gauge tank total', 'Volume, A + B', 'volume', 'bbl'],
     ['GT_RATE', 'Fill rate', 'Gauge tank, last 5 min', 'liquidRate', 'bbl/d']];
 function viewerTiles(S) {
     var l = L(), s = l && l.active() ? snap(S) : null; if (!s) return [];
     return VTILES.map(function (t) {
-        var x = s.c[t[0]] || {}, ok = isNum(x.v), ct = cumTxt(ok ? x.v : null).split(' '), y = t[0] === 'GAS_CUM' ? { t: ct[0], u: ct.slice(1).join(' ') } : uv(ok ? x.v : null, t[3], t[4]);
-        return { id: 'calc:' + l.calcName(s.sp.prefix, t[0]), name: t[1], desc: t[2], v: y.t, u: y.u, q: ok ? kq(x.q) : x.q === 'good' || x.q === 'init' ? 'init' : 'bad',
+        var x = s.c[t[0]] || {}, ok = isNum(x.v), y = t[0] === 'GAS_CUM' ? cumUv(ok ? x.v : null) : uv(ok ? x.v : null, t[3], t[4]);
+        return { id: 'calc:' + l.calcName(s.sp.prefix, t[0]), name: t[1], desc: t[2], v: y.t, u: y.u, n: y.n, q: calcQ(t[0], x), al: lvOf(S, s, CALC_ROLE[t[0]]),
             ft: ['calculated', ok ? '' : x.note || x.reason || (t[0] === 'GT_RATE' ? 'not rising' : ''), ok && x.q !== 'good' ? x.q : ''].filter(Boolean).join(' · ') };
     });
 }

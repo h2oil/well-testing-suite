@@ -1064,18 +1064,21 @@ function normalize(state, out) {
 var LIVE_VEL = 20;                       // ft/s, drawing speed of a line known to flow: its velocity is not measured, so all move alike
 function liveNum(live, k) { var x = live ? live[k] : null; return x && typeof x.v === 'number' && isFinite(x.v) ? x.v : null; }
 function liveVal(N, k) { return liveNum(N.live, k); }
+function liveOld(live, k) { var x = live ? live[k] : null; return !!x && x.q === 'stale'; }
 // liveFlow(live) → which lines are known to flow (also used by the 2D drawing of Mini WellOS): the well stream from a linked rate
 // while the ESD valve is not known to be shut, the separator outlets from their rates or dump valves, the transfer and the drain
-// from their valve / pump states
+// from their valve / pump states. Only a fresh reading makes a line flow: once it is stale (polls stopped) the line is grey and still;
+// a valve last read as shut keeps its line shut
 function liveFlow(live) {
-  var g = function (k) { return liveNum(live, k); }, on = function (k) { return g(k) > 0; };
+  var g = function (k) { return liveNum(live, k); }, on = function (k) { return g(k) > 0 && !liveOld(live, k); };
   return {
-    well: g('esd_open') !== 0 && !on('esd_tripped') && (on('gas_rate') || on('oil_rate') || on('water_rate')),
+    well: g('esd_open') !== 0 && !(g('esd_tripped') > 0) && (on('gas_rate') || on('oil_rate') || on('water_rate')),
     gas: g('flare_rate') != null ? on('flare_rate') : on('gas_rate'),
     oil: g('lcv_oil') != null ? on('lcv_oil') : on('oil_rate'), water: g('lcv_water') != null ? on('lcv_water') : on('water_rate'),
     xfer: on('pump_running'), drain: on('p201_running')
   };
 }
+function liveMoves(F) { return !!F && (F.well || F.gas || F.oil || F.water || F.xfer || F.drain); }
 function liveOnly(N, S) {
   var g = function (k) { return liveVal(N, k); }, z = function (k) { var x = g(k); return x == null ? 0 : x; };
   var fr = function (k) { return clamp(z(k) / 100, 0, 1); }, on = function (k) { return z(k) > 0; };
@@ -1090,7 +1093,8 @@ function liveOnly(N, S) {
   ip.Pwh = n.wellhead.P = z('whp'); ip.Twh = n.wellhead.T = z('wht'); ip.Psep = z('sep_p'); ip.Qg = z('gas_rate'); ip.Qo = z('oil_rate'); ip.Qw = z('water_rate'); ip.API = 35; ip.SGg = 0.65;
   n.choke.P = z('choke_dn_p'); ip.bean = n.choke.bean = n.choke.beanAdj = z('choke_bean'); n.choke.leg = 'adj'; n.choke.beanFix = null;
   n.heater.T = z('heater_t'); ip.bypass = n.heater.bypass = on('heater_bypass');
-  n.separator.P = z('sep_p'); n.separator.T = z('sep_t'); n.flare.P = z('flare_p'); n.flare.qMMscfd = z('flare_rate'); n.surge.P = z('surge_p'); n.surge.T = z('surge_t');
+  var fq = F.gas ? z(g('flare_rate') != null ? 'flare_rate' : 'gas_rate') : 0;            // the flame burns while the flare line is known to flow
+  n.separator.P = z('sep_p'); n.separator.T = z('sep_t'); n.flare.P = z('flare_p'); n.flare.qMMscfd = fq; n.surge.P = z('surge_p'); n.surge.T = z('surge_t');
   var E = N.esd, eo = g('esd_open'); E.travel = eo == null ? 0.5 : eo > 0 ? 1 : 0; E.open = eo > 0; E.moving = false; E.tripped = on('esd_tripped'); E.manual = false; E.causeMsg = '';
   for (i = 0; i < 6; i++) { d = N.segs[i]; d.flowing = i < 4 ? F.well : i === 4 ? F.gas : F.xfer; d.vel = d.flowing ? LIVE_VEL : 0; d.ve = 100; d.vPct = d.P0 = d.Pout = d.T0 = d.Tout = d.dP = 0; d.vSt = 'OK'; d.hydR = false; }
   for (i = 0; i < LINE_NAMES.length; i++) {
@@ -1098,7 +1102,7 @@ function liveOnly(N, S) {
     d.active = i < 4 ? F.well : k === 'sep_flare' ? F.gas : k === 'sep_oil' ? F.oil : k === 'sep_water' ? F.water : k === 'surge_gauge' ? F.xfer : k === 'gauge_drain' ? F.drain : false;
     d.vel = d.active ? LIVE_VEL : 0; d.q = d.active ? 1 : 0; d.frac = 0; d.tank = k === 'surge_gauge' && on('xv301b') && !on('xv301a') ? 1 : 0;
   }
-  var lp = N.lp; lp.active = false; lp.vel = lp.q = lp.qLP = lp.P_in = 0; lp.vSt = 'OK'; lp.qHP = z('flare_rate');
+  var lp = N.lp; lp.active = false; lp.vel = lp.q = lp.qLP = lp.P_in = 0; lp.vSt = 'OK'; lp.qHP = fq;
   N.sepBy.qAct = false; N.sepBy.qVel = 0;
   var sp = N.sep; sp.P = z('sep_p'); sp.T = z('sep_t'); sp.SP = sp.SPeff = sp.overWeir_bpd = sp.tRes_min = sp.gasIn_mmscfd = sp.gasOut_mmscfd = sp.liqIn_bpd = 0; sp.carryOver = sp.blowby = sp.psvLifting = false;
   sp.c1fracL = fr('sep_liq_lvl'); sp.c1fracW = fr('sep_int_lvl'); sp.bfrac = fr('sep_oil_lvl'); sp.bfracW = 0; sp.pcvU = fr('pcv_sep');
@@ -1120,7 +1124,7 @@ function liveSlot(N, i) { var F = N.lf; return i <= 3 ? F.well : i === 4 ? F.gas
 // (NaN prints "—"), ar, rg / rgc = the state tag, rows = [label, value, category …] of further linked readings, stale = a shown
 // reading is stale. No app variable exists for the pressure at SDV-101, upstream of CK-101 and at H-101, nor for the P-201 rate: "—"
 function liveChipModel(id, N) {
-  var stale = false, g = function (k) { var x = liveVal(N, k); if (x != null && N.live[k].q === 'stale') stale = true; return x; };
+  var stale = false, g = function (k) { var x = liveVal(N, k); if (x != null && liveOld(N.live, k)) stale = true; return x; };
   var nn = function (x) { return x == null ? NaN : x; }, yn = function (k, a, b) { var x = g(k); return x == null ? '—' : x > 0 ? a : b; };
   var ab = function (k1, k2) { var a = g(k1), b = g(k2); return a == null && b == null ? '' : a > 0 && b > 0 ? 'A+B' : a > 0 ? 'A' : b > 0 ? 'B' : a != null && b != null ? 'SHUT' : ''; };
   var m = { a:null, b:null, ar:'', rg:'', rgc:'s', rows:[], stale:false }, more = [], x;
@@ -4593,7 +4597,8 @@ function createHandle(THREE, container, opts) {
     else if (e.moving || (e.travel > 0.02 && e.travel < 0.98)) { bc = K.warn; bOn = phases.beacon % 1 < 0.5 ? 1 : 0.2; }
     else if (e.manual) bc = K.warn; else bc = K.ok;
     var eKnown = !n.live || liveVal(n, 'esd_open') != null; ed.rod.visible = eKnown;        // live data: valve state not linked → grey beacon, no indicator rod
-    if (n.live && !e.tripped) { bc = !eKnown ? K.phaseSeg[12] : e.open ? K.ok : K.alarm; bOn = eKnown ? 1 : 0.15; }
+    if (n.live && !e.tripped) { bc = !eKnown ? K.phaseSeg[12] : liveOld(n.live, 'esd_open') ? K.warn : e.open ? K.ok : K.alarm; bOn = eKnown ? 1 : 0.15; }
+    else if (n.live && liveOld(n.live, 'esd_tripped')) bOn = 1;                             // a stale trip stays red, without the flash
     ed.beaconMat.color.copy(bc).multiplyScalar(0.3 + 1.5 * bOn); ed.glow.material.color.copy(bc); ed.glow.material.opacity = 0.9 * bOn;
     if (e.tripped && !prevTripped && !reducedMotion) { nudge = 0.25; for (var vq = 0; vq < S.vessels.length; vq++) S.vessels[vq].slosh.om += 0.12; }
     prevTripped = e.tripped;
@@ -4648,11 +4653,11 @@ function createHandle(THREE, container, opts) {
       (gt[0].moving ? 64 : 0) + (gt[1].moving ? 128 : 0) + (uc[0].moving ? 256 : 0) + (uc[1].moving ? 512 : 0) +
       (D2 ? (u2s.comps[0].inlet ? 1024 : 0) + (u2s.comps[0].moving ? 2048 : 0) : 0) + (DS ? (dss.open ? 4096 : 0) + (dss.phase === 'held' ? 8192 : 0) + (dss.bypass ? 16384 : 0) : 0) +
       (D2 ? (u2s.comps[1].inlet ? 32768 : 0) + (u2s.comps[1].moving ? 65536 : 0) + (u2s.comps[0].suction ? 131072 : 0) + (u2s.comps[1].suction ? 262144 : 0) : 0);
-    if (n.live) {                                       // live data: green open / red shut only for a linked valve, else dark
-      lsig = 'L'; for (i = 0; i < 4; i++) { var lx = liveVal(n, LIVE_LAMP[i]); lsig += lx == null ? '-' : lx > 0 ? '1' : '0'; }
+    if (n.live) {                                       // live data: green open / red shut only for a linked valve, amber once stale, else dark
+      lsig = 'L'; for (i = 0; i < 4; i++) { var lx = liveVal(n, LIVE_LAMP[i]); lsig += lx == null ? '-' : liveOld(n.live, LIVE_LAMP[i]) ? 's' : lx > 0 ? '1' : '0'; }
       if (gv.lampSig !== lsig) {
         gv.lampSig = lsig;
-        for (i = 0; i < 6; i++) { var lc = lsig.charAt(i + 1); gv.lamps.setColorAt(i, lc === '1' ? K.lampOn : lc === '0' ? K.lampF : K.lampOff); }
+        for (i = 0; i < 6; i++) { var lc = lsig.charAt(i + 1); gv.lamps.setColorAt(i, lc === '1' ? K.lampOn : lc === '0' ? K.lampF : lc === 's' ? K.lampT : K.lampOff); }
         if (gv.lamps.instanceColor) gv.lamps.instanceColor.needsUpdate = true;
       }
     } else if (gv.lampSig !== lsig) {
@@ -5211,7 +5216,7 @@ function createHandle(THREE, container, opts) {
       su.col.value[LP_SLOT].copy(su.col.value[10]); su.alert.value[LP_SLOT] = overlay !== 'temperature' && N.lp.on ? (N.lp.vSt === 'EXCEED' ? 2 : N.lp.vSt === 'WARNING' ? 1 : 0) : 0;
       su.ph.value[LP_SLOT] = (su.ph.value[LP_SLOT] + (N.lp.active ? 0.6 : 0) * dt * flowGain) % 256;
       edgeState();
-      updateVessels(dt, snap, anim);
+      updateVessels(dt, snap, N.live && !liveMoves(N.lf) ? 0 : anim);                          // live data: no ripple in the vessels while nothing is known to flow
       updateTracers(dt); updateJetEmbersFrost(dt, t0); updateVesselParticles(dt);
       updateParts(dt, snap, t0, anim); updateFlame(dt, t0, anim);
       if (hoverDirty && (frameNo % 3 === 0)) { hoverDirty = false; onHover(); }

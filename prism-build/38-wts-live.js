@@ -681,7 +681,7 @@ var CSS = [
 '.wtsl-viz[data-bp=sm] .wtsl-only-sm{display:inline-flex!important}',
 '.wtsl-viz[data-bp=sm] .wtsl-hide-sm{display:none!important}',
 '.wtsl-viz[data-bp=md] .wtsl-hide-md{display:none!important}',
-'.wtsl-viz[data-bp=md] .wtsl-txt-md{display:none}',
+'.wtsl-viz[data-bp=md] .wtsl-txt-md,.wtsl-viz[data-tight] .wtsl-txt-md{display:none}',      // data-tight: fitBar()
 // v3.3.4 review: the Rig-up button keeps its text at md (the icon alone reads as a chart control); at sm the button is hidden and
 // the More menu carries Rig-up
 
@@ -2046,14 +2046,22 @@ function createController(vizEl, mopts) {
     // disturbed it (vessel blown down, velocity and surge tank alarms). The steady results on the page still follow the typing; the
     // running simulator takes the value when the entry is finished: the change event (Enter, Tab, leaving the field, a spinner step, a
     // select). typing = the page input with an unfinished entry; held = a flow was calculated meanwhile and not used.
+    // When the window or the tab loses the focus in the middle of an entry, the browser sends change and focusout as if the field had been
+    // left. It is still the active element then and the user comes back to it: the entry stays open (windowLeft).
     var typing = null, held = false;
     function isPageInput(t) { return !!(t && /^(INPUT|SELECT|TEXTAREA)$/.test(t.tagName || '') && t.closest && t.closest('#pgBody') && !t.hasAttribute('data-wts-ui')); }
     function onEntryInput(e) { if (isPageInput(e.target) && document.activeElement === e.target) typing = e.target; }
-    function onEntryDone(e) { if (isPageInput(e.target)) typing = null; }          // capture phase: before the page's own change listener recalculates
-    function onEntryLeave(e) {                                                      // left without a change event: the value is back to what it was
-        if (!typing || e.target !== typing) return;
-        typing = null;
-        if (held && e.target.isConnected && typeof G.calcWTS === 'function') { try { G.calcWTS(); } catch (err) { console.warn('[WTS] live flow', err); } }
+    function windowLeft(t) { return document.activeElement === t && typeof document.hasFocus === 'function' && !document.hasFocus(); }
+    function onEntryDone(e) { if (isPageInput(e.target) && !windowLeft(e.target)) typing = null; }          // capture phase: before the page's own change listener recalculates
+    function onEntryLeave(e) { if (typing && e.target === typing && !windowLeft(typing)) endEntry(); }
+    function onEntryKey(e) {                                                        // Enter: normally the change event has ended the entry by the time this runs
+        var t = typing;
+        if (t && e.target === t && e.key === 'Enter' && t.tagName === 'INPUT') later(function () { if (typing === t) endEntry(); }, 0);
+    }
+    // finished without a change event: the value is back to what it was, or the browser has sent the event already when the window lost the focus
+    function endEntry() {
+        var t = typing; typing = null;
+        if (held && t.isConnected && typeof G.calcWTS === 'function') { try { G.calcWTS(); } catch (err) { console.warn('[WTS] live flow', err); } }
     }
     function onCalc(e) {
         var L = e && e.detail;
@@ -2085,7 +2093,7 @@ function createController(vizEl, mopts) {
         setText(E.brandT, mode === '3d' ? 'LIVE 3D' : 'LIVE 2D');
         if (mode === '2d') { show(E.trends, prefs.trends2d); E.trends.classList.add('inflow'); }
         else { E.trends.classList.remove('inflow'); show(E.trends, prefs.trends); }
-        layout2dTrends();
+        fitBar(); layout2dTrends();
         pushInsets();
     }
     function setMode(m, why) {
@@ -2303,14 +2311,19 @@ function createController(vizEl, mopts) {
     }
 
     // The toolbar wraps to a second row where its buttons do not fit (3D view at 1280–1440 px: Labels, Legend, Trends, Quality and
-    // Max were cut off). The overlays below it and the free area of the 3D view move down by that row (--tbx).
+    // Max were cut off). The overlays below it and the free area of the 3D view move down by that row (--tbx). In the 2D view that row
+    // would take the place of the trend strip under the drawing: there the buttons drop their words first (data-tight; the icons and
+    // their titles stay, as in a narrower window).
     var tbx = 0;
+    function barExtra() {
+        var mh = 0; try { mh = parseFloat(G.getComputedStyle(E.tb).minHeight) || 0; } catch (e) { mh = 0; }
+        return mh > 0 ? Math.max(0, Math.round(num(E.tb.offsetHeight, 0) - mh)) : 0;
+    }
     function fitBar() {
-        var x = 0;
-        if (mode === '3d' && bp !== 'sm' && E.tb) {
-            var mh = 0; try { mh = parseFloat(G.getComputedStyle(E.tb).minHeight) || 0; } catch (e) { mh = 0; }
-            x = mh > 0 ? Math.max(0, Math.round(num(E.tb.offsetHeight, 0) - mh)) : 0;
-        }
+        if (!E.tb) return;
+        if (vizEl.hasAttribute('data-tight')) vizEl.removeAttribute('data-tight');       // measured with its words
+        if (mode === '2d' && bp === 'lg' && barExtra() > 0) vizEl.setAttribute('data-tight', '1');
+        var x = mode === '3d' && bp !== 'sm' ? barExtra() : 0;
         if (x !== tbx) { tbx = x; try { vizEl.style.setProperty('--tbx', x + 'px'); } catch (e2) {} }
     }
     // ── insets for 32 (D23) ──────────────────────────────────────────
@@ -2333,7 +2346,7 @@ function createController(vizEl, mopts) {
             var nb = bpOf(w);
             if (nb !== bp) { bp = nb; vizEl.setAttribute('data-bp', bp); closeMenu(); closePop(); }
         }
-        size2d(); layout2dTrends(); pushInsets();
+        size2d(); fitBar(); layout2dTrends(); pushInsets();
         dirty2d = true;
     }
     function size2d() {
@@ -2346,7 +2359,7 @@ function createController(vizEl, mopts) {
         var w = Math.round(cssW * dpr), h = Math.round(cssW * dpr * L.H / L.W);
         if (cv.width !== w || cv.height !== h) { cv.width = w; cv.height = h; dirty2d = true; if (!_sim) drawStatic2d(); }
     }
-    var room2d = true;         // the trend strip fits under the 2D drawing
+    var room2d = true, NO_ROOM = 'Trends: no room under the drawing in this window';         // the trend strip fits under the 2D drawing
     function layout2dTrends() {
         if (mode !== '2d' || !E.trends) return;
         var sh = E.stage.clientHeight, ch = E.view2d ? E.view2d.offsetHeight : 0, lh = E.legend && !E.legend.hidden ? E.legend.offsetHeight + 6 : 0;
@@ -2505,7 +2518,7 @@ function createController(vizEl, mopts) {
         // the button says what is on screen: the strip under the drawing in 2D, the panel in 3D
         var trOn = mode === '2d' ? prefs.trends2d && room2d : prefs.trends, trOff = mode === '2d' && !room2d;
         E.trendsB.classList.toggle('on', !!trOn); setAttr(E.trendsB, 'aria-pressed', trOn ? 'true' : 'false');
-        E.trendsB.disabled = trOff; setAttr(E.trendsB, 'title', trOff ? 'Trends: no room under the drawing in this window — use Max' : 'Trends');
+        E.trendsB.disabled = trOff; setAttr(E.trendsB, 'title', trOff ? NO_ROOM + ' — use Max' : 'Trends');
         setHTML(E.maxB, isMax ? ICON.min + '<span class="wtsl-txt-md">Done</span>' : ICON.max + '<span class="wtsl-txt-md">Max</span>');
         setAttr(E.maxB, 'aria-label', isMax ? 'Done' : 'Max');
     }
@@ -4499,7 +4512,7 @@ function createController(vizEl, mopts) {
                     '<small>' + esc(m.dis && m.why ? m.why : m.txt) + '</small></span><span class="wtsl-msw" aria-hidden="true"><i></i></span></button>';
             }
             return '<button type="button" data-wts-ui role="' + (it.check != null ? 'menuitemcheckbox' : 'menuitem') + '" class="wtsl-mi' + (it.danger ? ' dng' : '') + '" data-act="' + it.act + '"' +
-                (it.v != null ? ' data-v="' + esc(it.v) + '"' : '') + (it.check != null ? ' aria-checked="' + (!!it.check) + '"' : '') + (it.disabled ? ' disabled' : '') + '>' +
+                (it.v != null ? ' data-v="' + esc(it.v) + '"' : '') + (it.check != null ? ' aria-checked="' + (!!it.check) + '"' : '') + (it.disabled ? ' disabled' : '') + (it.tip ? ' title="' + esc(it.tip) + '"' : '') + '>' +
                 '<span class="ck">' + (it.check ? ICON.check : '') + '</span><span>' + esc(it.label) + '</span>' + (it.key ? '<span class="k">' + esc(it.key) + '</span>' : '') + '</button>';
         }).join('');
     }
@@ -4576,7 +4589,8 @@ function createController(vizEl, mopts) {
                 it.push({ h: 'Labels' });
                 LABEL_MODES.forEach(function (o) { it.push({ act: 'labelset', v: o[0], label: o[1], check: prefs.labels === o[0] }); });
             }
-            it.push({ h: 'Display' }, { act: 'legend', label: 'Legend', check: !!prefs.legend }, { act: 'trends', label: 'Trends', check: !!(mode === '2d' ? prefs.trends2d : prefs.trends) },
+            var tNo = mode === '2d' && !room2d;                        // no room for the strip, as on the toolbar button (a phone has no Max button in 2D; upright it fits)
+            it.push({ h: 'Display' }, { act: 'legend', label: 'Legend', check: !!prefs.legend }, { act: 'trends', label: 'Trends' + (tNo ? ' (no room here)' : ''), check: !!(mode === '2d' ? prefs.trends2d && room2d : prefs.trends), disabled: tNo, tip: tNo ? NO_ROOM : '' },
                 { act: 'dvl', label: 'Design vs live' });
             if (mode === '3d') { it.push({ h: 'Quality' }); QUALS.forEach(function (o) { it.push({ act: 'quality', v: o[0], label: o[1], check: prefs.quality === o[0] }); }); }
             it.push({ h: 'Help' }, { act: 'keys', label: 'Keyboard shortcuts', key: '?' });
@@ -5049,6 +5063,7 @@ function createController(vizEl, mopts) {
         on(document, 'input', onEntryInput, true);
         on(document, 'change', onEntryDone, true);
         on(document, 'focusout', onEntryLeave, true);
+        on(document, 'keydown', onEntryKey, true);
         on(document, 'wts:calc', onCalc);
         on(document, 'wts:unit-system-changed', onUnits);
         on(document, 'h2oil:pagechange', onPageChange);

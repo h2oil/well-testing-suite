@@ -16,6 +16,16 @@
 //   LX10 full template: tile, card, trend and Viewer show the skid gas rate in one unit, chosen on the card; stored samples stay Mscf/d
 //   LX11 two-state tags read OPEN / SHUT (TRIPPED / NORMAL, RUNNING / STOPPED) on every page; no alarm limits are offered for them
 //   LX12 SURGE_T of the full template is linked; an older configuration gets the one-click offer, never a silent change
+//   Review of these fixes (LR-1 to LR-11):
+//   LX13 the ESD valve of the full template found shut: the calculated alarm shows on its chip, page tile, Viewer tile, alarm module and 3D
+//        label (red, ALARM), and is gone when the valve is open again
+//   LX14 a reading whose unit does not fit says bad (red), with no alarm level beside it, though the alarm list names the limit
+//   LX15 a line is drawn as flowing (2D, 3D, Spread view, plain spread) and the flame burns only while the reading behind it is fresh; a
+//        valve last read as shut keeps the line shut
+//   LX16 the calculated tiles of the Viewer are in the state of the page tiles of the same name: level alarm, grey while not set up or not
+//        rising, stale, bad; the same for the surge tank orifice tile
+//   LX17 a gauge on a calculated value fills its bar, and its Min / Max follow the unit shown (scf/d, Mscf/d, Sm³/d)
+//   LX18 the digits of a Viewer tile get smaller where the number would be cut off (known sizes), in every module type
 'use strict';
 
 const WP = 'LX62';
@@ -135,7 +145,7 @@ module.exports = [
       assert.ok(!/ft\/s|Critical|Sub-critical|MMBtu|ΔP|SCH|HYDRATE/.test(t), 'nothing of the simulator: ' + t);
       const reads = one.filter((s) => /\d/.test(s) && !/^(Flows|T-)/.test(s));
       deq(assert, Array.from(new Set(reads)).sort(), ['150.0 psig', '180.0 psig', '24/64"', '849.0 psig', '95.0 °F'], 'these numbers and no other');
-      // polls stop: every reading and state says stale, and no line is drawn as flowing
+      // polls stop: every reading and state says stale (the flowing lines: LX15)
       M.setPaused(true); await pump(app, 6); n0 = len(); app.flush(1300); t = from('wts_cv', n0);
       ['849.0 psig (stale)', '180.0 psig (stale)', '24/64" (stale)', 'OPEN (stale)'].forEach((s) => assert.ok(t.indexOf(s) >= 0, 'stale: ' + s + ' in ' + t.slice(-45).join('|')));
       M.setPaused(false); await pump(app, 2);
@@ -233,7 +243,8 @@ module.exports = [
       const W = app.win;
       app.hook.nav('historian'); app.flush(50);
       const nt = app.el('hist_root').textContent;
-      assert.match(nt, /The average is the time-weighted mean \(a value counts until the next one, for 1 h at most\) or the sample mean, as chosen under Values; Auto takes the time-weighted mean, and the sample mean above 20,000 rows per tag\./);
+      assert.match(nt, /The average is the time-weighted mean \(a value counts until the next one, for 1 h at most\) or the sample mean, as chosen under Values; Auto takes the time-weighted mean, and the sample mean above 20 thousand rows per tag\./);
+      assert.ok(!/\d,\d{3}/.test(/<b>Notes<\/b>[\s\S]*?<\/div>/.exec(app.el('hist_root').innerHTML)[0]), 'no grouped number in the Notes: it would read as a decimal with the 1,5 option');
       assert.ok(!/not time-weighted/.test(nt)); assert.strictEqual(W.WTS_historian.TWA_HOLD_MS, 3600000, 'the 1 h of the text');
       const r = W.WTS_liveSpread.apply({ mode: 'new', transport: 'sim' }); assert.ok(r.ok);
       for (const view of ['2d', 'spread']) {
@@ -324,6 +335,7 @@ module.exports = [
     name: 'LX11 two-state tags: OPEN / SHUT on the Modbus page, the tiles, the drawings and the Viewer; alarm limits are not offered for them',
     wp: WP, timeoutMs: 120000, opts: { console: 'capture' },
     async run(app, assert) {
+      app.storage.setItem('wts_historian_settings', JSON.stringify({ engine: 'memory' }));
       const W = app.win, x = setup(app), M = x.M;
       const c0 = M.getConfig(); c0.tags.push({ id: 'trip', name: 'ESD_TRIP', device: 'd1', table: 'coil', address: 2, type: 'bool', link: 'esd_tripped' }, { id: 'p201', name: 'P201', device: 'd1', table: 'coil', address: 3, type: 'bool', link: 'p201_running' },
         { id: 'xv', name: 'XV301A', device: 'd1', table: 'coil', address: 4, type: 'bool', link: 'xv301a' }, { id: 'free', name: 'LAMP', device: 'd1', table: 'coil', address: 5, type: 'bool', link: '', alarm: { hi: 1 } }); M.saveConfig(c0);
@@ -340,6 +352,20 @@ module.exports = [
         const V = W.WTS_wellosExt.viewer; V.open(c); await pump(app, 1);
         deq(assert, ids.concat('free').map((i) => app.find('.wosv-tile[data-tag="' + i + '"] .wosv-num').textContent), want.concat(open ? 'ON' : 'OFF'), 'Viewer'); V.close();
       }
+      // the settings of a Viewer module offer no decimals for such a tag, and decimals stored earlier do not turn the word into 1.0
+      const mod = (id, type, src, more) => Object.assign({ id, type, size: 's', hidden: false, src }, more || {});
+      app.storage.setItem('wts_wos_viewer_layout', JSON.stringify({ v: 1, mods: [mod('m1', 'value', 'tag:esd', { dec: 1 }), mod('m2', 'pair', 'tag:esd', { src2: 'tag:t1', dec: 0 }), mod('m3', 'value', 'tag:t1', { dec: 0 })] }));
+      const cv = wellos(app, { source: 'modbus', view: '2d', plainSeen: true }); await pump(app, 3);
+      const V2 = W.WTS_wellosExt.viewer; V2.open(cv); await pump(app, 1); const m = (id, sel) => V2.element().querySelector('[data-mod="' + id + '"] ' + sel);
+      deq(assert, [m('m1', '.wosv-num').textContent, m('m2', '.wosv-p1').textContent, m('m2', '.wosv-p2').textContent, m('m3', '.wosv-num').textContent], ['SHUT', 'SHUT', '849', '849'], 'decimals');
+      V2.layout.edit(true); const dec = (id) => { app.click(m(id, '[data-wosv="set"]')); const e = !!V2.element().querySelector('#wosv_p_dec'); app.click(V2.element().querySelector('[data-wosv="popx"]')); return e; };
+      deq(assert, ['m1', 'm2', 'm3'].map(dec), [false, true, true], 'Decimals offered'); V2.close(); app.storage.removeItem('wts_wos_viewer_layout');
+      // the Historian: the last value in the legend and in the tag list; the data table keeps the recorded number
+      const H = W.WTS_historian; await H.flush();
+      app.storage.setItem('wts_historian_view', JSON.stringify({ preset: '5m', tags: ['ESD_OPEN', 'P201', 'WHP'], live: true }));
+      app.hook.nav('historian'); await pump(app, 6, 500);
+      const lg = app.el('hist_legend').textContent; assert.match(lg, /ESD_OPEN — SHUT/); assert.match(lg, /P201 — STOPPED/); assert.match(lg, /WHP \(psig\) — 849\.0/);
+      const row = Array.from(app.el('hist_tags_table').querySelectorAll('tr')).find((r) => /^ESD_OPEN/.test(r.textContent)); assert.strictEqual(row.querySelectorAll('td')[5].textContent, 'SHUT', 'tag list');
       // the limit fields: none for a two-state tag; a limit stored earlier stays, works and can be cleared
       app.hook.nav('modbus'); app.flush(10);
       const lim = (id) => app.findAll('#mbc_tagtable input[data-id="' + id + '"]').map((e) => e.getAttribute('data-f')).filter((f) => /^alarm/.test(f)).join(' ');
@@ -362,13 +388,191 @@ module.exports = [
       const c = M.getConfig(); c.tags.find((t) => t.name === 'SURGE_T').link = ''; M.saveConfig(c); const stored = app.storage.getItem('wts_modbus_config');
       wellos(app, { source: 'modbus', view: '2d', spreadSeen: true }); await pump(app, 3);
       assert.strictEqual(app.storage.getItem('wts_modbus_config'), stored, 'opening the page changes nothing');
-      assert.match(app.el('wos_banner').textContent, /^SURGE_T is not linked to an app variable yet, so it does not show here\. Link it to Mini WellOS$/); assert.strictEqual(app.find('.wos-chip[data-var="surge_t"]'), null, 'not shown');
+      assert.match(app.el('wos_banner').textContent, /^SURGE_T is not linked to an app variable yet, so it has no tile and is not in the 3D and 2D views\. Link it to Mini WellOS$/); assert.strictEqual(app.find('.wos-chip[data-var="surge_t"]'), null, 'not shown');
       app.click(app.find('[data-act="linklive"]')); await pump(app, 3);
       assert.strictEqual(tag().link, 'surge_t'); assert.strictEqual(app.el('wos_banner').textContent, '');
       near(assert, M.station().getVar('surge_t').value, 85, 2, 'the demo device reads about 85 °F'); assert.match(app.find('.wos-chip[data-var="surge_t"] .v').textContent, /^8\d\.\d °F/);
       // held by another tag: no offer
       deq(assert, L.liveLinks({ tags: [{ id: 'a', name: 'STT', unit: '°F', type: 'float32', link: 'surge_t' }, { id: 'b', name: 'SURGE_T', unit: '°F', type: 'float32', link: '' }] }), [], 'already linked elsewhere');
       app.hook.nav('home'); app.flush(5000); assert.strictEqual(app.pendingTimers(), 0); assert.strictEqual(app.consoleErrors().length, 0);
+    },
+  },
+  // ── review of the fixes ──
+  {
+    name: 'LX13 the ESD valve of the full template found shut: ALARM in red on its chip, page tile, Viewer tile, alarm module and 3D label; gone when it is open again',
+    wp: WP, timeoutMs: 120000, opts: { console: 'capture' },
+    async run(app, assert) {
+      const W = app.win, M = W.WTS_modbus, L = W.WTS_liveSpread, V = W.WTS_wellosExt.viewer; let last = null;
+      W.WTS_3d.isSupported = () => true; W.WTS_3d.mount = () => Promise.resolve({ frame: (st) => { last = st; }, setPaused() {}, dispose() {}, refreshUnits() {} });
+      assert.ok(L.apply({ mode: 'new', transport: 'sim' }).ok);
+      const id = M.getConfig().tags.find((t) => t.name === 'ESD_OPEN').id, go = (v) => { app.click(app.find('[data-act="view"][data-view="' + v + '"]')); };
+      const c = wellos(app, { source: 'modbus', view: '3d', spreadSeen: true }); await pump(app, 4); V.open(c); await pump(app, 1);
+      const lv = (e) => (e.querySelector('.wos-lv, .wosv-al') || { textContent: '' }).textContent;
+      const chip = () => { const e = app.find('.wos-chip[data-var="esd_open"]'); return [e.className, lv(e), e.querySelector('.v').textContent.trim()]; };
+      const tile = () => { const e = V.element().querySelector('.wosv-tile[data-tag="' + id + '"]'); return [e.className, lv(e), e.querySelector('.wosv-num').textContent]; };
+      const page = async () => { go('spread'); await pump(app, 1); const e = app.findAll('#wos_kpis .kpi').find((k) => /^ESD valve/.test(k.textContent)), r = [e.className, lv(e), e.querySelector('.kpi-v').textContent.trim()]; go('3d'); await pump(app, 1); return r; };
+      const pill = () => app.find('#wos_alpill .wos-pill').className;
+      const all = async (want) => { deq(assert, [chip(), tile(), last.liveAlarms, await page()], want, 'chip, Viewer, 3D label, page tile'); };
+      const OPEN = [['wos-chip q-good', '', 'OPEN'], ['wosv-tile q-good', '', 'OPEN'], [], ['kpi q-good', '', 'OPEN']], SHUT = [['wos-chip q-good al-hihi', 'ALARM', 'SHUT'], ['wosv-tile q-good al-hihi', 'ALARM', 'SHUT'], [{ id: 'esd_open', sev: 'alarm', eq: 'esd' }], ['kpi q-bad al-hihi', 'ALARM', 'SHUT']];
+      await all(OPEN);
+      L.demoSlave().driver.esdOpen = false; await pump(app, 3); assert.match(pill(), /alarm/, 'the pill is red'); await all(SHUT);
+      app.click(app.find('[data-act="ackall"]')); await pump(app, 1); await all(SHUT);                     // acknowledged, still active
+      // the alarm list module of the Viewer: red as well
+      app.storage.setItem('wts_wos_viewer_layout', JSON.stringify({ v: 1, mods: [{ id: 'm1', type: 'alarms', size: 'm', hidden: false }] })); await pump(app, 1);
+      const m = () => V.element().querySelector('[data-mod="m1"]'); assert.match(m().className, / q-bad/); assert.strictEqual(m().querySelector('.wosv-arow').className, 'wosv-arow lv-alarm');
+      app.storage.removeItem('wts_wos_viewer_layout'); await pump(app, 1);
+      L.demoSlave().driver.esdOpen = true; await pump(app, 3); await all(OPEN);
+      // the valve reading lost: bad, no level beside it
+      const S = L.demoSlave(), h = S.handlePdu; S.driver.esdOpen = false; await pump(app, 3); S.handlePdu = () => new Uint8Array([0x83, 4]); await pump(app, 8);
+      deq(assert, [chip()[0], chip()[1], tile()[0], tile()[1], last.liveAlarms], ['wos-chip q-bad', '', 'wosv-tile q-bad', '', []], 'bad');
+      S.handlePdu = h; S.driver.esdOpen = true; V.close(); app.hook.nav('home'); app.flush(5000); assert.strictEqual(app.pendingTimers(), 0); assert.strictEqual(app.consoleErrors().length, 0);
+    },
+  },
+  {
+    name: 'LX14 a reading whose unit does not fit the variable is bad (red) and shows no alarm level, though the alarm list names the limit',
+    wp: WP, timeoutMs: 120000, opts: { console: 'capture' },
+    async run(app, assert) {
+      const W = app.win, x = setup(app), M = x.M, V = W.WTS_wellosExt.viewer; let last = null;
+      W.WTS_3d.isSupported = () => true; W.WTS_3d.mount = () => Promise.resolve({ frame: (st) => { last = st; }, setPaused() {}, dispose() {}, refreshUnits() {} });
+      const unit = async (u) => { const c = M.getConfig(), t = c.tags.find((q) => q.name === 'WHP'); t.unit = u; t.alarm = { lolo: null, lo: null, hi: 800, hihi: null }; M.saveConfig(c); await pump(app, 3); };
+      const c = wellos(app, { source: 'modbus', view: '3d', plainSeen: true }); V.open(c); await pump(app, 2);
+      const see = () => { const k = app.findAll('#wos_kpis .kpi')[0], ch = app.find('.wos-chip[data-var="whp"]'), t = V.element().querySelector('.wosv-tile[data-tag="t1"]'); return [k.className, k.querySelector('.kpi-l').textContent, ch.className, t.className, t.querySelector('.wosv-al').textContent, last.liveAlarms.length, last.live.whp ? last.live.whp.v : null]; };
+      await unit('xyz');
+      deq(assert, see(), ['kpi q-bad', 'Wellhead pressure', 'wos-chip q-bad', 'wosv-tile q-bad', '', 0, null], 'unit xyz');
+      assert.match(app.el('wos_alarms').textContent, /^HIWHP/, 'the list still names it');
+      await unit('psig');
+      deq(assert, see().slice(0, 6), ['kpi q-good al-hi', 'Wellhead pressure HI', 'wos-chip q-good al-hi', 'wosv-tile q-good al-hi', 'HI', 1], 'unit psig');
+      V.close(); app.hook.nav('home'); app.flush(5000); assert.strictEqual(app.pendingTimers(), 0); assert.strictEqual(app.consoleErrors().length, 0);
+    },
+  },
+  {
+    name: 'LX15 a line is drawn as flowing, and the flame burns, only on a fresh reading: 2D, 3D, Spread view and plain spread are grey and still once polls stop',
+    wp: WP, timeoutMs: 120000, opts: { console: 'capture' },
+    async run(app, assert) {
+      const W = app.win, I = W.WTS_3d._internals, L = W.WTS_liveSpread;
+      // the rule: [value, quality]
+      const live = (o) => { const r = {}; Object.keys(o).forEach((k) => { r[k] = { v: o[k][0], q: o[k][1] }; }); return r; };
+      const F = (o) => { const f = W.WTS_3d.liveFlow(live(o)); return ['well', 'gas', 'oil', 'water', 'xfer', 'drain'].filter((k) => f[k]).join(','); };
+      assert.strictEqual(F({ gas_rate: [5, 'good'], pump_running: [1, 'good'], p201_running: [1, 'good'] }), 'well,gas,xfer,drain');
+      assert.strictEqual(F({ gas_rate: [5, 'stale'], pump_running: [1, 'stale'], p201_running: [1, 'stale'] }), '', 'stale: nothing flows');
+      assert.strictEqual(F({ gas_rate: [5, 'good'], esd_open: [0, 'stale'] }), 'gas', 'a valve last read shut keeps the well line shut'); assert.strictEqual(F({ gas_rate: [5, 'good'], esd_open: [1, 'stale'] }), 'well,gas');
+      assert.strictEqual(F({ gas_rate: [5, 'good'], flare_rate: [5, 'stale'], oil_rate: [800, 'good'], lcv_oil: [40, 'stale'] }), 'well', 'an outlet with its own stale reading is not known to flow');
+      // the 3D scene: lines, pumps and flame
+      const m = W.WTS_modbus.makeFormModel({ seed: 5 }); const N = (o) => { const n = I.normalize(Object.assign(JSON.parse(JSON.stringify(m.state())), { live: live(o) }), I.makeNorm()); return [n.segs.filter((q) => q.flowing || q.vel > 0).length, Object.keys(n.lines).filter((k) => n.lines[k].active).length, n.surge.pumpOn, I.flareQ(n)]; };
+      deq(assert, N({ gas_rate: [5, 'good'], flare_rate: [4, 'good'], pump_running: [1, 'good'] }), [6, 6, true, 4], 'fresh'); deq(assert, N({ gas_rate: [5, 'stale'], flare_rate: [4, 'stale'], pump_running: [1, 'stale'] }), [0, 0, false, 0], 'stale');
+      deq(assert, N({ gas_rate: [5, 'good'] })[3], 5, 'no flare meter: the flame follows the gas rate that makes the line flow'); m.dispose();
+      // the drawings: colours of the pipes (strokes of one width) and the flame of the last picture
+      const seen = (id, wide, n) => {
+        const log = app.canvasLog(id).slice(n); let col = '', w = 0, fill = '', flame = false; const out = {};
+        log.forEach((o) => { if (o.op === 'set') { if (o.prop === 'strokeStyle') col = o.value; if (o.prop === 'lineWidth') w = o.value; if (o.prop === 'fillStyle') fill = o.value; } else if (o.op === 'stroke' && w === wide) out[col] = 1; else if (o.op === 'fill' && fill === '#f0883e') flame = true; });
+        return [Object.keys(out).sort().join(' '), flame];
+      };
+      const M = W.WTS_modbus, look = async (id, wide) => { const n = app.canvasLog(id).length; await pump(app, 2); return seen(id, wide, n); };
+      const run = async (id, wide, fresh, stale) => { await pump(app, 3); deq(assert, await look(id, wide), [fresh, true], id + ' fresh'); M.setPaused(true); await pump(app, 8); deq(assert, await look(id, wide), [stale, false], id + ' stale'); M.setPaused(false); await pump(app, 3); deq(assert, await look(id, wide), [fresh, true], id + ' again'); };
+      setup(app, [['GAS', 40011, 'gas_rate', 'MMSCFD', 5], ['FLARE', 40013, 'flare_rate', 'MMSCFD', 5]]);
+      wellos(app, { source: 'modbus', view: '2d', plainSeen: true }); await run('wts_cv', 6, '#3fb950 #484f58', '#484f58'); app.hook.nav('home'); app.flush(3000);
+      // the plain spread: STP and STD linked, an orifice entry stored
+      setup(app, [['STD', 40011, 'surge_dp', 'inH2O', 38], ['STT', 40013, 'surge_t', '°F', 85]]); assert.ok(L.orifice.save({ bore_in: 1.5, pipeId_in: 2.9, sg: 0.7 }).ok);
+      wellos(app, { source: 'modbus', view: '2d', plainSeen: true }); await run('wos_psp', 3, '#3a4a5e #6e7681 #79c0ff #e3b341', '#3a4a5e #6e7681'); app.hook.nav('home'); app.flush(3000);
+      assert.strictEqual(app.pendingTimers(), 0); assert.strictEqual(app.consoleErrors().length, 0);
+    },
+  },
+  {
+    name: 'LX15b the Spread view of the full template: the same rule on the demo device',
+    wp: WP, timeoutMs: 120000, opts: { console: 'capture' },
+    async run(app, assert) {
+      const W = app.win, M = W.WTS_modbus, L = W.WTS_liveSpread; assert.ok(L.apply({ mode: 'new', transport: 'sim' }).ok); assert.ok(L.saveSkid({ bore_in: 1.5, pipeId_in: 2.9, sg: 0.7 }).ok);
+      wellos(app, { source: 'modbus', view: 'spread', spreadSeen: true }); await pump(app, 4);
+      const look = async () => { const n = app.canvasLog('wos_sp').length; await pump(app, 2); let col = '', w = 0, fill = '', flame = false; const out = {}; app.canvasLog('wos_sp').slice(n).forEach((o) => { if (o.op === 'set') { if (o.prop === 'strokeStyle') col = o.value; if (o.prop === 'lineWidth') w = o.value; if (o.prop === 'fillStyle') fill = o.value; } else if (o.op === 'stroke' && w === 3) out[col] = 1; else if (o.op === 'fill' && fill === '#f0883e') flame = true; }); return [!!out['#79c0ff'], !!out['#e3b341'], flame]; };
+      deq(assert, await look(), [true, true, true], 'fresh: well stream, gas, flame'); M.setPaused(true); await pump(app, 8); deq(assert, await look(), [false, false, false], 'stale'); assert.ok(app.canvasTexts('wos_sp').some((t) => /psig \(stale\)$/.test(t)), 'the values stay, marked');
+      M.setPaused(false); await pump(app, 3); deq(assert, await look(), [true, true, true], 'polls again');
+      app.hook.nav('home'); app.flush(5000); assert.strictEqual(app.pendingTimers(), 0); assert.strictEqual(app.consoleErrors().length, 0);
+    },
+  },
+  {
+    name: 'LX16 the calculated tiles of the Viewer are in the state of the page tiles of the same name: level alarm, not set up, not rising, stale, bad',
+    wp: WP, timeoutMs: 120000, opts: { console: 'capture' },
+    async run(app, assert) {
+      const W = app.win, M = W.WTS_modbus, L = W.WTS_liveSpread, V = W.WTS_wellosExt.viewer; assert.ok(L.apply({ mode: 'new', transport: 'sim' }).ok);
+      const cf = M.getConfig(); cf.tags.find((t) => t.name === 'GT_A_LVL').alarm = { lolo: null, lo: null, hi: 15, hihi: 18 }; M.saveConfig(cf);      // the demo tank starts at 20 in
+      const c = wellos(app, { source: 'modbus', view: 'spread', spreadSeen: true }); await pump(app, 4); V.open(c); await pump(app, 1);
+      const NAMES = ['Gas rate (skid)', 'Cumulative gas', 'Gauge tank A', 'Gauge tank B', 'Gauge tank total', 'Fill rate'], st = (e, box, name, lv) => { const l = e.querySelector(lv), t = l ? l.textContent : '', n = e.querySelector(name).textContent; return [name === '.kpi-l' && t ? n.slice(0, -t.length).trim() : n, e.className.replace(box, '').trim() + (t ? ' ' + t : '')]; };
+      const both = (what) => {
+        c.updateUi(true); V.update(M.station());
+        const P = {}, T = {}; app.findAll('#wos_kpis .kpi').map((e) => st(e, 'kpi', '.kpi-l', '.wos-lv')).forEach((x) => { P[x[0]] = x[1]; }); Array.from(V.element().querySelectorAll('.wosv-tile[data-calc]')).map((e) => st(e, 'wosv-tile', '.wosv-tn b', '.wosv-al')).forEach((x) => { T[x[0]] = x[1]; });
+        NAMES.forEach((n) => assert.strictEqual(T[n], P[n], what + ': ' + n)); return NAMES.map((n) => T[n]);
+      };
+      deq(assert, both('no meter entry'), ['q-unmapped', 'q-good', 'q-good al-hihi HIHI', 'q-good', 'q-good', 'q-unmapped'], 'no meter entry, tank not rising yet');
+      assert.match(V.element().querySelector('[data-calc="calc:CALC_GAS_RATE"] .wosv-ft').textContent, /No orifice plate \/ gas SG entered/);
+      assert.ok(L.saveSkid({ bore_in: 1.5, pipeId_in: 2.9, sg: 0.7 }).ok); await pump(app, 2); deq(assert, both('meter entry')[0], 'q-good', 'rate');
+      M.setPaused(true); await pump(app, 6); deq(assert, both('stale'), ['q-stale', 'q-stale', 'q-stale al-hihi HIHI', 'q-stale', 'q-stale', both('stale')[5]], 'stale');
+      M.setPaused(false); await pump(app, 2); const S = L.demoSlave(), h = S.handlePdu; S.handlePdu = () => new Uint8Array([0x83, 4]); await pump(app, 8);
+      const bad = both('device lost'); assert.strictEqual(bad[0], 'q-bad', 'rate'); assert.strictEqual(bad[2], 'q-bad', 'no level beside a lost reading'); assert.strictEqual(bad[1], 'q-stale', 'the total keeps its value');
+      S.handlePdu = h; V.close(); app.hook.nav('home'); app.flush(3000);
+      // the surge tank orifice tile: an entry without the pipe ID is not set up (grey), with it good
+      L.unbind(); setup(app, [['STD', 40011, 'surge_dp', 'inH2O', 38], ['STT', 40013, 'surge_t', '°F', 85]]); assert.ok(L.orifice.save({ bore_in: 1.5 }).ok);
+      const c2 = wellos(app, { source: 'modbus', view: '2d', plainSeen: true }); await pump(app, 3); V.open(c2); await pump(app, 1);
+      const orf = () => [c2.current().q.tank_gas, V.element().querySelector('[data-calc="calc:CALC_ORF_GAS_RATE"]').className]; deq(assert, orf(), ['unmapped', 'wosv-tile q-unmapped'], 'no pipe ID');
+      assert.ok(L.orifice.save({ bore_in: 1.5, pipeId_in: 2.9, sg: 0.7 }).ok); await pump(app, 2); deq(assert, orf(), ['good', 'wosv-tile q-good'], 'complete');
+      V.close(); app.hook.nav('home'); app.flush(5000); assert.strictEqual(app.pendingTimers(), 0); assert.strictEqual(app.consoleErrors().length, 0);
+    },
+  },
+  {
+    name: 'LX17 a gauge on a calculated value fills its bar; its Min / Max keep the unit they were entered in and follow the unit shown',
+    wp: WP, timeoutMs: 120000, opts: { console: 'capture' },
+    async run(app, assert) {
+      const W = app.win, M = W.WTS_modbus, L = W.WTS_liveSpread, V = W.WTS_wellosExt.viewer, KEY = 'wts_wos_viewer_layout'; assert.ok(L.apply({ mode: 'new', transport: 'sim' }).ok); assert.ok(L.saveSkid({ bore_in: 1.5, pipeId_in: 2.9, sg: 0.7 }).ok);
+      const g = (id, src, more) => Object.assign({ id, type: 'gauge', size: 's', hidden: false, src }, more || {});
+      app.storage.setItem(KEY, JSON.stringify({ v: 1, mods: [g('g1', 'calc:CALC_GT_VOL', { min: 0, max: 100 }), g('g2', 'calc:CALC_GAS_RATE'), g('g3', 'calc:CALC_GAS_RATE', { min: 0, max: 2000000 })] }));      // g3: a layout stored by 6.1.1 has no unit
+      const c = wellos(app, { source: 'modbus', view: 'spread', spreadSeen: true }); await pump(app, 5); V.open(c); await pump(app, 1);
+      const q = (id, s) => V.element().querySelector('[data-mod="' + id + '"] ' + s), num = (id) => parseFloat(q(id, '.wosv-num').textContent.replace(/,/g, '')), bar = (id) => parseFloat(q(id, '.wosv-bfill').style.width), ft = (id) => q(id, '.wosv-ft').textContent, of = (id, lo, hi) => (num(id) - lo) / (hi - lo) * 100;
+      near(assert, num('g1'), 83.5, 0.3, '20.0 in and 30.0 in × 1.67 bbl/in'); near(assert, bar('g1'), num('g1'), 0.06, 'bar of 0 … 100 bbl'); assert.strictEqual(ft('g1'), 'scale 0 … 100.0 bbl');
+      assert.ok(num('g2') > 1.1e6 && num('g2') < 1.2e6, 'scf/d: ' + num('g2')); near(assert, bar('g2'), of('g2', 0, 2e6), 0.06, 'automatic scale'); assert.strictEqual(ft('g2'), 'scale 0 … 2,000,000 scf/d'); near(assert, bar('g3'), bar('g2'), 0.01, 'as shown');
+      // Min / Max entered in scf/d
+      V.layout.edit(true); app.flush(5);
+      const pop = (id) => { app.click(q(id, '[data-wosv="set"]')); app.flush(5); return ['#wosv_p_min', '#wosv_p_max'].map((s) => V.element().querySelector(s).value).concat(V.element().querySelector('.wosv-gu').textContent); }, val = (s, v) => { V.element().querySelector(s).value = v; }, ok = async () => { app.click(V.element().querySelector('[data-wosv="popok"]')); await pump(app, 1); };
+      deq(assert, pop('g2'), ['', '', 'as shown, scf/d'], 'settings'); val('#wosv_p_min', '500000'); val('#wosv_p_max', '1500000'); await ok();
+      const st = (id) => { const m = JSON.parse(app.storage.getItem(KEY)).mods.find((x) => x.id === id); return [m.min, m.max, m.mu]; };
+      deq(assert, st('g2'), [500000, 1500000, 'scf/d'], 'stored with the unit'); near(assert, bar('g2'), of('g2', 5e5, 1.5e6), 0.06, '0.5 … 1.5 million scf/d');
+      L.setGasUnit('mscfd'); await pump(app, 1); assert.strictEqual(ft('g2'), 'scale 500.0 … 1500.0 Mscf/d'); near(assert, bar('g2'), of('g2', 500, 1500), 0.06, 'the same limits in Mscf/d');
+      W.WTS_units.setSystem('metric'); await pump(app, 1); assert.strictEqual(ft('g2'), 'scale 14,158 … 42,475 Sm³/d', '500,000 and 1,500,000 × 0.0283168'); near(assert, bar('g2'), of('g2', 14158.4, 42475.3), 0.06, 'metric'); assert.strictEqual(ft('g1'), 'scale 0 … 100.0 m³', 'no stored unit: as shown');
+      deq(assert, pop('g2'), ['14158.4', '42475.3', 'as shown, Sm³/d'], 'the settings show them in the unit shown'); app.click(V.element().querySelector('[data-wosv="popx"]'));
+      W.WTS_units.setSystem('imperial'); L.setGasUnit('scfd'); await pump(app, 1); assert.strictEqual(ft('g2'), 'scale 500,000 … 1,500,000 scf/d'); deq(assert, st('g2'), [500000, 1500000, 'scf/d'], 'never rewritten by a unit switch');
+      // the source changed to a tag: the limits are in the tag unit again, no stored unit
+      pop('g2'); const src = V.element().querySelector('#wosv_p_src'); app.select(src, 'tag:' + M.getConfig().tags.find((t) => t.name === 'WHP').id); assert.strictEqual(V.element().querySelector('.wosv-gu').textContent, 'in the tag unit, psig'); val('#wosv_p_min', '0'); val('#wosv_p_max', '1000'); await ok();
+      deq(assert, st('g2'), [0, 1000, undefined], 'a tag'); near(assert, bar('g2'), num('g2') / 10, 0.06, 'WHP of 0 … 1000 psig');
+      V.close(); app.hook.nav('home'); app.flush(5000); assert.strictEqual(app.pendingTimers(), 0); assert.strictEqual(app.consoleErrors().length, 0);
+    },
+  },
+  {
+    name: 'LX18 the digits of a Viewer tile shrink where the number would be cut off at its edge (1,144,936 read 1,144,93), in the tiles and in every module type',
+    wp: WP, timeoutMs: 120000, opts: { console: 'capture' },
+    async run(app, assert) {
+      const W = app.win, t0 = app.win.Date.now();
+      app.storage.setItem('wtspref_live_totals', JSON.stringify({ 'calc:CALC_GAS_RATE': { name: 'CALC_GAS_RATE', cat: 'gasRate', vol: 11.4, since: t0 - 864e6, lastT: t0 - 1000, gaps: 0, gapMs: 0, n: 1000, mode: 'trap' } }));
+      const M = W.WTS_modbus, L = W.WTS_liveSpread, V = W.WTS_wellosExt.viewer; assert.ok(L.apply({ mode: 'new', transport: 'sim' }).ok); assert.ok(L.saveSkid({ bore_in: 1.5, pipeId_in: 2.9, sg: 0.7 }).ok);
+      const c = wellos(app, { source: 'modbus', view: 'spread', spreadSeen: true }); await pump(app, 4); V.open(c); await pump(app, 1);
+      const body = () => V.element().querySelector('.wosv-body'), dim = (w, h) => { Object.defineProperty(body(), 'clientWidth', { value: w, configurable: true }); Object.defineProperty(body(), 'clientHeight', { value: h, configurable: true }); return V.fit(); };
+      const own = (name) => { const e = Array.from(V.element().querySelectorAll('.wosv-tile')).find((q) => q.querySelector('.wosv-tn b').textContent === name), n = e.querySelector('.wosv-num'); return [n.textContent.length, n.style.getPropertyValue('--wosv-fs') || '']; };
+      // 1408 × 800 with 19 tiles: 5 columns of 272 px, digits 53 px. Room 272 − 30 px of padding and border = 242 px. One character = 0.62 em − 1 px:
+      // 9 characters → (242 / 9 + 1) / 0.62 = 44.9 px, 10 characters → 40.6 px, 5 characters fit at 53 px
+      let r = dim(1408, 800); deq(assert, [r.cols, r.fontPx], [5, 53], 'grid'); await pump(app, 1);
+      deq(assert, [own('Gas rate (skid)'), own('Cumulative gas'), own('WHP')], [[9, '44.9px'], [10, '40.6px'], [5, '']], 'desktop');
+      // a phone, 358 px: 2 columns of 173 px, digits 32 px, room 143 px → 27.2 and 24.6 px
+      r = dim(358, 700); deq(assert, [r.cols, r.fontPx], [2, 32], 'phone grid'); deq(assert, [own('Gas rate (skid)'), own('Cumulative gas'), own('WHP')], [[9, '27.2px'], [10, '24.6px'], [5, '']], 'phone');
+      // shorter text again: the size of the grid is back
+      dim(1408, 800); L.setGasUnit('mscfd'); await pump(app, 1); deq(assert, [own('Gas rate (skid)'), own('Cumulative gas')], [[6, ''], [7, '']], 'Mscf/d'); L.setGasUnit('scfd');
+      // modules of every size: characters × (0.62 em − 1 px) never exceeds the room of the number
+      const mod = (id, type, size, src, src2) => Object.assign({ id, type, size, hidden: false }, src ? { src } : {}, src2 ? { src2 } : {}), R = 'calc:CALC_GAS_RATE', C = 'calc:CALC_GAS_CUM';
+      app.storage.setItem('wts_wos_viewer_layout', JSON.stringify({ v: 1, mods: [mod('a', 'pair', 's', R, C), mod('b', 'pair', 'm', C, R), mod('d', 'gauge', 's', R), mod('e', 'value', 's', C), mod('f', 'value', 'l', C), mod('g', 'clock', 's'), mod('h', 'value', 'm', R)] })); await pump(app, 1);
+      const px = (e, k) => parseFloat(e.style.getPropertyValue(k)) || 0; let n = 0, small = 0;
+      for (const [w, h] of [[1408, 800], [1248, 620], [736, 900], [358, 700]]) {
+        const f = dim(w, h), tw = (w - 12 * (f.cols - 1)) / f.cols, grid = V.element().querySelector('.wosv-grid');
+        ['a', 'b', 'd', 'e', 'f', 'g', 'h'].forEach((id) => { const e = V.element().querySelector('[data-mod="' + id + '"]'), span = Math.min({ a: 1, b: 2, d: 1, e: 1, f: 2, g: 1, h: 2 }[id], f.cols), room = span * tw + (span - 1) * 12 - 30, cell = /^[ab]$/.test(id) ? (room - 10) / 2 : room;
+          Array.from(e.querySelectorAll('.wosv-num')).forEach((q) => { const fs = px(q, '--wosv-fs') || px(e, '--wosv-fs') || px(grid, '--wosv-fs'); n++; if (px(q, '--wosv-fs')) small++; assert.ok(fs > 8 && q.textContent.length * (0.62 * fs - 1) <= cell + 0.5, w + ' px, module ' + id + ': ' + q.textContent + ' at ' + fs + ' px in ' + cell.toFixed(0) + ' px'); }); });
+      }
+      assert.strictEqual(n, 36, 'nine numbers in four windows'); assert.ok(small >= 8, 'and many needed it: ' + small);
+      V.close(); app.hook.nav('home'); app.flush(5000); assert.strictEqual(app.pendingTimers(), 0); assert.strictEqual(app.consoleErrors().length, 0);
     },
   },
 ];

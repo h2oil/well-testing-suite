@@ -179,7 +179,7 @@ function injectCss() {
         '.wos-kpis{display:grid;grid-template-columns:repeat(auto-fill,minmax(130px,1fr));gap:8px;margin-bottom:12px}',
         '.wos .kpi{background:var(--wos-panel);border:1px solid var(--wos-line);border-radius:8px;padding:8px 10px;border-left:3px solid var(--green)}',
         '.wos .kpi.q-stale{border-left-color:var(--orange,#d29922)}.wos .kpi.q-bad{border-left-color:var(--red)}.wos .kpi.q-unmapped{border-left-color:var(--text3);opacity:.7}',
-        // a reading in alarm (tag limits, flat line) wins over the green of a good one: amber HI / LO / FLAT, red HIHI / LOLO, as in the Viewer
+        // a reading in alarm (tag limits, flat line, ESD valve shut) wins over the green of a good one: amber HI / LO / FLAT, red HIHI / LOLO / ALARM, as in the Viewer
         '.wos .kpi.al-hi,.wos-chip.al-hi{border-left-color:var(--orange,#d29922)!important}.wos .kpi.al-hihi,.wos-chip.al-hihi{border-left-color:var(--red)!important}',
         '.wos .kpi.al-hi .kpi-v,.wos-chip.al-hi .v,.wos .al-hi .wos-lv{color:var(--orange,#d29922)}.wos .kpi.al-hihi .kpi-v,.wos-chip.al-hihi .v,.wos .al-hihi .wos-lv{color:var(--red)}.wos-lv{font-weight:800}',
         '.wos .kpi-l{font-size:10px;text-transform:uppercase;letter-spacing:.5px;color:var(--text3)}',
@@ -215,8 +215,8 @@ function injectCss() {
     (document.head || document.documentElement).appendChild(s);
 }
 
-// alCls(level) / alTag(level): the class and the short text of a tile in alarm ('' = no alarm)
-function alCls(lv) { return /^(HIHI|LOLO)$/.test(lv) ? ' al-hihi' : /^(HI|LO|FLAT)$/.test(lv) ? ' al-hi' : ''; }
+// alCls(level) / alTag(level): the class and the short text of a tile in alarm ('' = no alarm); the one rule for the page, the Spread view and the Viewer
+function alCls(lv) { return /^(HIHI|LOLO|ALARM)$/.test(lv) ? ' al-hihi' : /^(HI|LO|FLAT)$/.test(lv) ? ' al-hi' : ''; }
 function alTag(lv) { return lv ? ' <span class="wos-lv">' + esc(lv) + '</span>' : ''; }
 
 // ─── markup ─────────────────────────────────────────────────────────────────
@@ -318,7 +318,7 @@ function createController(root) {
         var d3on = vw() === '3d' && !h3failed && readP2d() !== 'generic';
         if (cv && vw() !== 'spread') cv.style.display = on || d3on ? 'none' : '';
         if (lv && lv.parentNode) lv.parentNode.style.display = on ? 'none' : '';
-        var nt = vw() === '3d' && !h3failed ? '3D is the simulator spread — 2D → Spread shows yours.' : '';
+        var nt = vw() === '3d' && !h3failed ? 'Representative spread with your linked readings — 2D → Spread shows your set-up.' : '';
         if (pn) { pn.textContent = nt; pn.style.display = nt ? '' : 'none'; }
         return on;
     }
@@ -518,7 +518,7 @@ function createController(root) {
         } else {
             // 5.6.3: tags of the 5.6.2 plain Surge tank template (STT / STD / ANNP) that can now be linked — offered, never silent
             var LL = u.source === 'modbus' && G.WTS_liveSpread && typeof G.WTS_liveSpread.liveLinks === 'function' ? G.WTS_liveSpread.liveLinks(cfg) : [];
-            b.innerHTML = LL.length ? '<div class="wos-banner">' + esc(LL.map(function (x) { return x.name; }).join(', ')) + (LL.length > 1 ? ' are' : ' is') + ' not linked to an app variable yet, so ' + (LL.length > 1 ? 'they do' : 'it does') + ' not show here. <button class="btn btn-primary wos-btn" data-act="linklive">Link ' + (LL.length > 1 ? 'them' : 'it') + ' to Mini WellOS</button></div>' : '';
+            b.innerHTML = LL.length ? '<div class="wos-banner">' + esc(LL.map(function (x) { return x.name; }).join(', ')) + (LL.length > 1 ? ' are' : ' is') + ' not linked to an app variable yet, so ' + (LL.length > 1 ? 'they have no tile and are' : 'it has no tile and is') + ' not in the 3D and 2D views. <button class="btn btn-primary wos-btn" data-act="linklive">Link ' + (LL.length > 1 ? 'them' : 'it') + ' to Mini WellOS</button></div>' : '';
         }
     }
     function renderComms() {
