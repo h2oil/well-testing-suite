@@ -813,15 +813,7 @@ const PRiSM_SHELL = (function () {
         // layer may already have created window.PRiSM with an empty table).
         if (!mrateLoaded) {
             mrateLoaded = true;
-            if (!P.multiRate.length) try {
-                const raw = localStorage.getItem('wts_prism_mrate');
-                const arr = raw ? JSON.parse(raw) : null;
-                if (Array.isArray(arr)) {
-                    const rows = arr.filter(r => r && isFinite(r.t) && isFinite(r.q)).map(r => ({ t: +r.t, q: +r.q }));
-                    // A lone {t:0, q:0} row is the old editor's placeholder, not a schedule.
-                    P.multiRate = (rows.length === 1 && rows[0].t === 0 && rows[0].q === 0) ? [] : rows;
-                }
-            } catch (e) { /* ignore */ }
+            if (!P.multiRate.length) P.multiRate = PRiSM_storedRates();
         }
         if (typeof P.setTab !== 'function')   P.setTab   = function (n) { return setTab(n); };
         if (typeof P.setMode !== 'function')  P.setMode  = function (m) { return setMode(m); };
@@ -895,7 +887,8 @@ const PRiSM_SHELL = (function () {
         '.prism-body--narrow{display:block}',
         '.prism-workspace{min-width:0}',
         '.prism-subtabs{flex-wrap:wrap;margin-bottom:12px}',
-        '.prism-subtabs .tab-btn{min-width:0;white-space:normal}',
+        '.prism-subtabs .tab-btn{min-width:min-content;white-space:normal}',      // never narrower than its longest word
+        '@media (max-width:767px){.prism-subtabs .tab-btn{padding:8px 5px}}',
         '.prism-railwrap{position:sticky;top:12px;min-width:0}',
         '.prism-rail{background:var(--bg2);border:1px solid var(--border);border-radius:8px;padding:12px;max-height:calc(100vh - 40px);overflow:auto;font-size:12px;color:var(--text);min-width:0}',
         '.prism-railwrap--sheet{position:sticky;top:auto;bottom:0;z-index:30;margin-top:12px}',
@@ -2082,9 +2075,11 @@ function PRiSM_renderTabData(host) {
         PRiSM_emit('prism:dataset-cleared', { source: 'clear' });
     };
     $('prism_mrate_add').onclick = function() {
+        PRiSM_ratesBefore();
         window.PRiSM.multiRate.push({ t: 0, q: 0 });
         PRiSM_renderMultiRateRows();
         PRiSM_persistMultiRate();
+        PRiSM_ratesEdited();
     };
 
     // Show what is already there; commit only when nothing is active.
@@ -2265,19 +2260,60 @@ function PRiSM_renderMultiRateRows() {
             const k = inp.dataset.mrateK;
             const v = parseFloat(inp.value);
             if (!isNaN(v) && window.PRiSM.multiRate[i]) {
+                PRiSM_ratesBefore();
                 window.PRiSM.multiRate[i][k] = v;
                 PRiSM_persistMultiRate();
             }
         };
+        inp.onchange = PRiSM_ratesEdited;      // once per entry (Tab / Enter), not per keystroke
     });
     tbody.querySelectorAll('button[data-mrate-rm]').forEach(btn => {
         btn.onclick = function() {
             const i = parseInt(btn.dataset.mrateRm, 10);
+            PRiSM_ratesBefore();
             window.PRiSM.multiRate.splice(i, 1);
             PRiSM_renderMultiRateRows();
             PRiSM_persistMultiRate();
+            PRiSM_ratesEdited();
         };
     });
+}
+
+// The stored rate table ('wts_prism_mrate') as rows [{t, q}]; [] when there is none.
+function PRiSM_storedRates() {
+    try {
+        const raw = localStorage.getItem('wts_prism_mrate');
+        const arr = raw ? JSON.parse(raw) : null;
+        if (!Array.isArray(arr)) return [];
+        const rows = arr.filter(r => r && isFinite(r.t) && isFinite(r.q)).map(r => ({ t: +r.t, q: +r.q }));
+        // A lone {t:0, q:0} row is the old editor's placeholder, not a schedule.
+        return (rows.length === 1 && rows[0].t === 0 && rows[0].q === 0) ? [] : rows;
+    } catch (e) { return []; }
+}
+if (typeof window !== 'undefined') window.PRiSM_storedRates = PRiSM_storedRates;
+
+// The user edits the rate table: the flow periods, the rate q and the test type of every result can change.
+// PRiSM_ratesBefore() keeps the steps in use before the first keystroke; PRiSM_ratesEdited() compares and tells the
+// other cards once. When the number of periods changes, the chosen period number would mean another period: back to the
+// automatic choice. Nothing is sent when the steps stay the same (a new empty row).
+var _prismRatesWas = null;
+function PRiSM_ratesBefore() {
+    const ds = window.PRiSM_dataset;
+    if (_prismRatesWas && _prismRatesWas.ds === ds) return;
+    let rh = null;
+    try { rh = (ds && ds.t && ds.t.length && typeof window.PRiSM_rateHistory === 'function') ? window.PRiSM_rateHistory(ds) : null; } catch (e) { rh = null; }
+    _prismRatesWas = rh ? { ds: ds, sig: JSON.stringify(rh.steps), n: rh.periods.length } : null;
+}
+function PRiSM_ratesEdited() {
+    const was = _prismRatesWas, st = window.PRiSM_state || (window.PRiSM_state = {});
+    _prismRatesWas = null;
+    PRiSM_ratesBefore();
+    const now = _prismRatesWas;
+    _prismRatesWas = null;
+    if (!now || (was && was.ds === now.ds && was.sig === now.sig)) return;
+    if (!was || was.ds !== now.ds || was.n !== now.n) st.activePeriod = null;
+    PRiSM_emit('prism:period-changed', { source: 'rates', period: st.activePeriod == null ? null : st.activePeriod });
+    PRiSM_emit('prism:well-changed', { source: 'rates', keys: ['multiRate'] });
 }
 
 function PRiSM_persistMultiRate() {

@@ -1429,7 +1429,15 @@
                             lfChildren.length ? lfChildren : null, 2));
         }
         if (st.semilog && typeof st.semilog === 'object') {
-            children.push(b('Semilog', { method: st.semilog.method || null }, _kvChildren(b, st.semilog, 3, 'Value'), 2));
+            // Δp_skin, FE, DR, J and rw′ wait for the inputs they need, as on the rail and in the report (34 PRiSM_skinNeeds)
+            var sl = st.semilog, need = '';
+            try { need = typeof G.PRiSM_skinNeeds === 'function' ? G.PRiSM_skinNeeds(typeof G.PRiSM_getWell === 'function' ? G.PRiSM_getWell() : null, sl).text : ''; } catch (e) { need = ''; }
+            if (need) {
+                sl = {};
+                for (var sk in st.semilog) if (Object.prototype.hasOwnProperty.call(st.semilog, sk) && ['dpS', 'dmS', 'FE', 'DR', 'J', 'J_ideal', 'rwEff', 'CDe2S'].indexOf(sk) < 0) sl[sk] = st.semilog[sk];
+                sl.needs = need;
+            }
+            children.push(b('Semilog', { method: sl.method || null }, _kvChildren(b, sl, 3, 'Value'), 2));
         }
         if (includeFitHistory) {
             var hist = st.history || st.fitHistory || {}, histChildren = [];

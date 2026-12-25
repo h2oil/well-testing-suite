@@ -1209,13 +1209,12 @@
         var dir = kind === 'down' ? 'down' : 'up';
         var steps = ev.steps.filter(function (s) { return s.dir === dir; });
         if (steps.length < 2) return null;
-        if (run['_' + kind]) return run['_' + kind];
-        var r = null;
-        try {
+        var r = run['_' + kind] || null;
+        if (!r) try {
             if (kind === 'down' && W && typeof W.stepDown === 'function') r = W.stepDown(steps.map(function (s) { return { q: s.q, p: s.pSettled, n: s.n, t: s.t1 }; }), { beta: 0.5 });
             if (kind === 'up' && W && typeof W.stepRate === 'function') r = W.stepRate(steps.map(function (s) { return { q: s.q, t0: s.t0, t1: s.t1 }; }), { stabFrac: 0.3, seed: 1 });
         } catch (e) { r = null; }
-        try { Object.defineProperty(run, '_' + kind, { value: r, enumerable: false, configurable: true, writable: true }); } catch (e) { /* frozen */ }
+        if (r) try { Object.defineProperty(run, '_' + kind, { value: r, enumerable: false, configurable: true, writable: true }); } catch (e) { /* frozen */ }
         return { steps: steps, res: (r && r.ok) ? r : null };
     }
     B.dfitStepDown = function (run) {
@@ -3459,6 +3458,7 @@
     function onLeave(next) { cancelAnalyse(); if (_lkJob) _lkJob.cancelled = true; _closeOverride(); return next; }
     var EXT = {
         label: 'DFIT (fracture injection)', testType: 'falloff', stateKey: 'dfit',
+        help: { 1: 'dfit', 2: 'dfit-closure', 3: 'dfit-closure', 4: 'dfit-aca', 5: 'dfit-report' },      // guide section per step for the ? button (5 also for Tools)
         steps: { 1: 'Data & events', 2: 'ISIP & friction', 3: 'Pre-closure', 4: 'After-closure & model', 5: 'Report' },
         tabs: { 1: 1, 3: 2, 5: 7 },
         stepView: { 2: function (host) { return G.PRiSM_dfit_renderStep2(host); }, 4: function (host) { return G.PRiSM_dfit_renderStep4(host); } },

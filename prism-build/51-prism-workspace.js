@@ -283,7 +283,7 @@
         var nSame = arr.filter(function (r) { return isRecord(r) && r.datasetHash === hash; }).length;
         var nm = str(name, 60) || ('Fit ' + (nSame + 1) + ' — ' + modelName(f.modelKey));
         var fit = clone(f);
-        delete fit.stale; delete fit.semilog;
+        delete fit.stale; delete fit.staleWhy; delete fit.staleText; delete fit.defaultsUsed; delete fit.semilog;
         if (fit.bootstrap) fit.bootstrap = { n: fit.bootstrap.n, failures: fit.bootstrap.failures, ci: fit.bootstrap.ci };
         var well = null, ad = null;
         if (fit.kind !== 'rate') {
@@ -351,6 +351,7 @@
         var f = clone(r.fit);
         delete f.modelName;
         f.source = f.source || 'saved';
+        if (f.inputs === undefined) f.inputs = null;      // saved by an earlier release: its inputs are not known
         if (typeof G.PRiSM_setLastFit === 'function') G.PRiSM_setLastFit(f);
         else { s.lastFit = f; dispatch('prism:fit-updated', { source: 'workspace' }); }
         rerenderAll();

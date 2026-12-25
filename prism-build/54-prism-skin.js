@@ -1003,10 +1003,12 @@
             return m;
         }
         m.ok = true;
-        var match = matchFromFit(fit, 'homogeneous');
+        // a fit of other inputs or another record is no match for this line
+        var old = !!(fit && (fit.staleWhy === 'inputs' || fit.staleWhy === 'data'));
+        var match = old ? null : matchFromFit(fit, 'homogeneous');
         m.matchAvailable = !!match;
-        if (fit && !match) m.warnings.push(warning('noPhys', 'info', 'The current fit has no physical k and S: line vs match not checked.'));
-        if (fit && fit.stale) m.warnings.push(warning('stale', 'warn', 'The fit is for another dataset or model: re-run the fit.'));
+        if (fit && !match && !old) m.warnings.push(warning('noPhys', 'info', 'The current fit has no physical k and S: line vs match not checked.'));
+        if (fit && fit.stale) m.warnings.push(warning('stale', 'warn', fit.staleText || 'The fit is for another dataset or model: re-run the fit.'));
         if (sp.tpUnknown) {
             m.warnings.push(warning('tpUnknown', 'warn', 'Producing time unknown: the checks assume ' + sig(spec.history.tPrepend_h) +
                 ' h at the entered rate (30 days or 10 × the shut-in, the longer). p* is not shown and the flow efficiency uses pi. Enter tp or the rate history in Well & Test.'));
@@ -1174,6 +1176,12 @@
                 m.notes.push('Gas: Δp skin and flow efficiency need the m(p) table (gas gravity and temperature in Well & Test); not shown.');
             } else if (gas) {
                 m.notes.push('Gas: Δp skin is Δm_S = 0.8686·m·S′ converted to psi through the m(p) table at pwf; S′ includes D·q.');
+            }
+            // not results while an input they need is still a default value (34 PRiSM_skinNeeds)
+            var need = typeof G.PRiSM_skinNeeds === 'function' ? G.PRiSM_skinNeeds(well, { testType: adata.testType, pRefSource: adata.pRefSource, pseudo: gas }) : null;
+            if (need && need.keys.length) {
+                m.products.dpSkin_psi = m.products.FE = m.products.DR = m.products.piRatio = null; m.products.guard = false;
+                m.notes.push('Δp skin, flow efficiency and PI ratio are not shown: enter ' + need.text + ' (default values now).');
             }
             m.rinv_ft = fin(re);
         }
