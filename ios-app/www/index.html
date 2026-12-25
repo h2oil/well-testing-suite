@@ -169421,7 +169421,7 @@ pipesz: {
   function calc(n) { if (!n) return; var b = [].filter.call(D.querySelectorAll('#pgBody button[onclick]'), function (y) { return y.getAttribute('onclick').indexOf(n + '(') === 0; })[0]; if (b) b.click(); else if (typeof G[n] === 'function') G[n](); }      // the page's own button: it also takes the mark of an old result away
   function snaps() { try { return JSON.parse(G.localStorage.getItem('wts_report_snapshots') || '{}') || {}; } catch (x) { return {}; } }
   function unsnap(r) {                                // the Quick Report had no result of this page
-    var s = snaps(); if (!s[r]) return; delete s[r]; (G.WTS_lsSet || function (a, b) { G.localStorage.setItem(a, b); })('wts_report_snapshots', JSON.stringify(s)); //ls-raw: fallback
+    var s = snaps(); if (!s[r] || !G.WTS_lsSet) return; delete s[r]; G.WTS_lsSet('wts_report_snapshots', JSON.stringify(s));
     D.dispatchEvent(new G.CustomEvent('wts:project-changed', { detail: { source: 'help', keys: ['wts_report_snapshots'] } }));
   }
   function putBack(k, r) {                            // the values of before, exact in both unit systems
