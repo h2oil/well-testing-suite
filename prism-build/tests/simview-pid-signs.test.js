@@ -32,10 +32,10 @@ module.exports = [
     }
   },
   {
-    name: 'PIF4 the smallest step keeps what must be told: the share of the speed limit at the pipe, where the flow goes when an item is out, LIMITED and PAH-102 at CK-102', wp: WP, opts,
+    name: 'PIF4 the smallest step keeps what must be told: the share of the speed limit at the pipe, where the flow goes when an item is out, LIMITED and, as a warning, PAH-102 at CK-102', wp: WP, opts,
     run(app, assert) {
       const r = at(app, 'R06'), w = words(draw(app, r, 844, 390)), F = app.win.WTS_live.fmtU; ['choke_heater', 'heater_sep', 'sep_flare'].forEach((id) => assert.ok(w.includes(F(r.runs[id].pct, 'percent')), id + ' ' + r.runs[id].pct + ' in ' + w.join(' | '))); assert.ok(w.includes('flow goes to') && w.includes(r.items.separator.to), r.items.separator.to); const e = at(app, 'R05'); assert.ok(words(draw(app, e, 844, 390)).includes(e.items.separator.to));
-      const s = words(draw(app, at(app, 'S14'), 844, 390)); assert.ok(s.includes('LIMITED') && s.includes('PAH-102'), s.join(' | '));
+      const s = words(draw(app, at(app, 'S14'), 844, 390)); assert.ok(s.includes('LIMITED') && s.includes('▲ PAH-102'), s.join(' | '));
     }
   },
   {
@@ -63,6 +63,17 @@ module.exports = [
     async run(app, assert) {
       for (const id of ['flare', 'wellhead', 'esd', 'separator', 'surge', 'gauge', 'pump', 'heater', 'choke']) { const s = await start(app, 'R01', 390, 480); assert.strictEqual(s.h.focus(id), true); s.h.select(id); const h = s.h.plan.heads[id], p = s.h.plan.picks.find((q) => q.id === id), b = s.h.window.box, x0 = Math.min(h.x, p.x), y0 = Math.min(h.y, p.y), x1 = Math.max(h.x + h.w, p.x + p.w), y1 = Math.max(h.y + h.h, p.y + p.h); assert.ok(x0 >= b[0] - 0.5 && y0 >= b[1] - 0.5 && x1 <= b[0] + b[2] + 0.5 && y1 <= b[1] + b[3] + 0.5, id + ' ' + [x0, y0, x1, y1].map(Math.round) + ' in ' + b.map(Math.round)); }
       const s = await start(app, 'R01', 390, 480); s.h.select('gauge'); s.key('ArrowRight'); assert.strictEqual(s.pop()[0], 'T-301'); s.h.select('esd'); assert.strictEqual(s.pop(), null, 'select'); s.h.select('gauge'); s.root.dispatchEvent(new app.win.Event('blur')); s.key('ArrowRight'); assert.ok(s.pop()); s.h.focus('flare'); assert.strictEqual(s.pop(), null, 'focus');
+    }
+  },
+  {
+    name: 'PIF8 a phone: after a swipe the sheet settles on a whole page, a short push goes back, a tap on the line at the foot goes to that page; reduced motion goes there at once', wp: WP, opts,
+    async run(app, assert) {
+      for (const calm of [false, true]) {
+        const s = await start(app, 'R01', 390, 480, { reducedMotion: calm }), n = s.h.plan.page.n, U = s.h.plan.w / n, at = () => Math.round(s.h.window.box[0] / U * 100) / 100, T = { pointerType: 'touch' }; assert.ok(n >= 2, n + ' pages'); assert.strictEqual(at(), 0);
+        const swipe = (dx) => { s.ev('pointerdown', [200, 300], T); for (let i = 1; i <= 5; i++) s.ev('pointermove', [200 + dx * i / 5, 300], T); const mid = at(); s.ev('pointerup', [200 + dx, 300], T); return mid; }, rest = () => { for (let i = 0; i < 30; i++) s.tick(16); return at(); };
+        const mid = swipe(-170); assert.ok(mid > 0.2 && mid < 0.8, 'the finger moves the sheet: ' + mid); if (calm) assert.strictEqual(at(), 1, 'at once'); assert.strictEqual(rest(), 1, 'the next page'); swipe(30); assert.strictEqual(rest(), 1, 'a short push goes back'); swipe(120); assert.strictEqual(rest(), 0);
+        const q = s.h.plan.page.feet[0]; assert.strictEqual(q.to, 1); assert.deepEqual(s.click(s.px(q.x + 60, q.y + 10), T), [], 'nothing is picked'); assert.strictEqual(rest(), 1); s.h.dispose();
+      }
     }
   }
 ];
