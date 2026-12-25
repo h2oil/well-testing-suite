@@ -915,6 +915,7 @@
     }
 
     // ── calc ──────────────────────────────────────────────────────────
+    var FMT = { n: _fmt, vol: function (v, u) { return _uf(v, 'volume', 1, u); } };      // the engine words its cumulative findings in the units and number format of the page
     function _wellId() { var W = G.WTS_wells; try { return (W && typeof W.active === 'function') ? W.active() : null; } catch (e) { return null; } }
     G.calcTestLog = function () {
         G.WTS_state = G.WTS_state || {};
@@ -925,7 +926,7 @@
         if (!T || typeof T.compute !== 'function' || T.NOT_BUILT) { if (res) res.innerHTML = '<div class="val-error">The Test Data Sheet engine is not loaded.</div>'; return; }
         var c = T.compute(ST.rows, ST.setup);
         ST.last = c;
-        var P = T.periods(c.rows, { setup: ST.setup }), Fd = T.validate(c.rows, ST.setup.tol), cu = T.cleanup(c.rows, ST.setup.criteria);
+        var P = T.periods(c.rows, { setup: ST.setup }), Fd = T.validate(c.rows, ST.setup.tol, { fmt: FMT }), cu = T.cleanup(c.rows, ST.setup.criteria);
         G.WTS_state.testlog = { ok: c.ok, periods: P, findings: Fd, cleanup: cu, ts: Date.now() };
         if (!$('tl_grid')) _renderGrid();
         else {   // refresh the computed cells in place (keeps the focus in the grid)
@@ -1001,7 +1002,8 @@
         (c.errors || []).forEach(function (e) { h += '<div class="val-error">' + _esc(e) + '</div>'; });
         h += '</div>';
         h += '<div class="info-bar" style="margin-top:8px"><b>Notes</b> Oil: (m1 − m0) × meter factor × CTL (API MPMS 11.1 Table 6A, as the Oil &amp; Gas Rate page) × (1 − BS&amp;W) × shrinkage × 1440 / interval. Gas: the AGA-3 engine of the AGA-3 page (flange taps). ' +
-            'A rate on a row applies from the previous row; the row that opens a period adds no volume. A period is stable when its last rated rows are within the tolerance of their mean — your criteria, not a standard. ' +
+            'Cumulatives: a rate from two meter readings counts from the earlier reading, a typed or orifice rate from the previous row; no hour is counted twice, the row that opens a period adds no volume, ' +
+            'and hours without a rate are left out and named under ⑤. A period is stable when its last rated rows are within the tolerance of their mean — your criteria, not a standard. ' +
             'The rate-vs-bean check uses the Choke Performance engine and is provisional — not verified against a published example. Shut-in periods have no stability verdict. ' +
             'Sand erosion (with a flowline ID): the Erosional Velocity page engine at the downstream-of-choke (else separator) pressure and temperature, liquid SG 0.85, Z 0.9, 250 µm sand, bend R/D 1.5, continuous service — its page defaults. ' +
             'U95 (when shown): screening estimate — input uncertainties are your judgement (provisional).</div>';
