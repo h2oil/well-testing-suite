@@ -1175,6 +1175,12 @@
             } else if (gas) {
                 m.notes.push('Gas: Δp skin is Δm_S = 0.8686·m·S′ converted to psi through the m(p) table at pwf; S′ includes D·q.');
             }
+            // not results while an input they need is still a default value (34 PRiSM_skinNeeds)
+            var need = typeof G.PRiSM_skinNeeds === 'function' ? G.PRiSM_skinNeeds(well, { testType: adata.testType, pRefSource: adata.pRefSource, pseudo: gas }) : null;
+            if (need && need.keys.length) {
+                m.products.dpSkin_psi = m.products.FE = m.products.DR = m.products.piRatio = null; m.products.guard = false;
+                m.notes.push('Δp skin, flow efficiency and PI ratio are not shown: enter ' + need.text + ' (default values now).');
+            }
             m.rinv_ft = fin(re);
         }
         // Mechanical skin (both bases) with the kv/kh range.

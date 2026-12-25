@@ -356,6 +356,11 @@ function _skinAnalysis(modelKey, params, meta) {
         }
     }
     if (!_num(out.DR) && _num(out.FE) && out.FE !== 0) out.DR = 1 / out.FE;
+    // not results while an input they need is still a default value (34 PRiSM_skinNeeds)
+    if (typeof G.PRiSM_skinNeeds === 'function' &&
+        G.PRiSM_skinNeeds(well, { testType: meta.testType, pRefSource: meta.pRefSource, pseudo: well.fluid === 'gas', piFitted: _num(phys.pi) }).keys.length) {
+        out.FE = out.DR = out.dpS = out.J = out.J_ideal = out.rwEff = NaN;
+    }
     return out;
 }
 
@@ -817,7 +822,7 @@ G.PRiSM_interpretCurrentFit = function PRiSM_interpretCurrentFit() {
             well: well, testType: testType,
             pbar: (lf.phys && _num(lf.phys.pi)) ? lf.phys.pi : (_num(lf.pRef) && (lf.pRefSource === 'pi' || lf.pRefSource === 'floated') ? lf.pRef : well.pi),
             pwf: _pwfFor(testType, well, lf),
-            source: lf.source, stale: !!lf.stale, mode: lf.mode, warnings: lf.warnings,
+            pRefSource: lf.pRefSource, source: lf.source, stale: !!lf.stale, mode: lf.mode, warnings: lf.warnings,
             inputsDefaulted: lf.inputsDefaulted,
             geom: (st && (st.skinGeom || (st.semilog && st.semilog.geom))) || null,
             D: (st && st.semilog && _num(st.semilog.D)) ? st.semilog.D : undefined

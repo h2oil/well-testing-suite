@@ -587,6 +587,24 @@ function _skinFromInputs(inp) {
 }
 
 function _skinBlock(c, res) {
+    return _skinGate(c, res, _skinBlockAll(c, res));
+}
+// ΔpS, FE, DR, J and rw′ are not results while an input they need is still a default value (34 PRiSM_skinNeeds): they are
+// left out and the block says which inputs to enter.
+function _skinNeedText(c, res) {
+    if (typeof G.PRiSM_skinNeeds !== 'function') return '';
+    var a = c.adata || {}, w = c.well || {}, nd = null;
+    try { nd = G.PRiSM_skinNeeds(w, { testType: a.testType || w.testType, pRefSource: a.pRefSource, pseudo: a.pseudo, piFitted: _isNum(res && res.pi) }); } catch (e) { nd = null; }
+    return nd && nd.keys.length ? nd.text : '';
+}
+function _skinGate(c, res, s) {
+    var need = s ? _skinNeedText(c, res) : '';
+    if (!need) return s;
+    ['dpS', 'FE', 'DR', 'J', 'J_ideal', 'rwa', 'CDe2S', 'dmS'].forEach(function (k) { s[k] = NaN; });
+    s.need = need;
+    return s;
+}
+function _skinBlockAll(c, res) {
     var S = res.S, kh = res.kh, k = res.k, w = c.well || {};
     var sl = c.semilog;
     if (!_isNum(S)) return null;
@@ -827,7 +845,10 @@ function _ctx() {
     if (kind !== 'rate' && sl && typeof sl === 'object' && sl.ok !== false) {
         var same = true;
         if (sl.datasetHash && typeof G.PRiSM_datasetHash === 'function') {
-            try { same = sl.datasetHash === G.PRiSM_datasetHash(ds); } catch (e) { same = true; }
+            // 34 marks its result with its own record mark (not the C8 hash): compared with the wrong one, the straight line
+            // never reached the report, and a build-up had no p*, FE and J there
+            var own = G.PRiSM_semilog && G.PRiSM_semilog.dsHash;
+            try { same = sl.datasetHash === G.PRiSM_datasetHash(ds) || (typeof own === 'function' && sl.datasetHash === own(ds)); } catch (e) { same = true; }
         }
         if (same) c.semilog = sl;
     }
@@ -1230,12 +1251,21 @@ function _resultRows(m, c) {
     }
     var ci = r.ci || {};
     var idf = (m.fit && m.fit.identifiable) || {};
-    function note(k) { return idf[k] === false ? 'not resolved by the data' : ''; }
+    // inputs a result rests on that are still default values are named beside it
+    var USES = { k: ['q', 'h', 'B', 'mu'], kh: ['q', 'B', 'mu'], C: ['q', 'B'], S: ['q', 'h', 'B', 'mu', 'phi', 'ct', 'rw'], rinv: ['q', 'h', 'B', 'mu', 'phi', 'ct'] };
+    USES.Cd = USES.S; USES.xf = USES.Lh = USES.rinv;
+    var gasM = !!(c.adata && c.adata.pseudo);
+    function dflt(k) {
+        var pv = (c.well && c.well.provenance) || {};
+        var d = (USES[k] || []).filter(function (x) { return pv[x] === 'default' && !(x === 'B' && gasM && k !== 'C'); });
+        return d.length ? 'uses default ' + d.map(function (x) { return x === 'mu' ? 'μ' : x === 'phi' ? 'φ' : x; }).join(', ') : '';
+    }
+    function note(k) { return [idf[k] === false ? 'not resolved by the data' : '', dflt(k)].filter(Boolean).join('; '); }
     if (c.kind === 'rate') return rows;
     add('k', 'Permeability k', r.k, 'md', 3, ci.k && ci.k[0], ci.k && ci.k[1], src, note('k'));
-    add('kh', 'Permeability-thickness kh', r.kh, 'md·ft', 4, ci.kh && ci.kh[0], ci.kh && ci.kh[1], src);
+    add('kh', 'Permeability-thickness kh', r.kh, 'md·ft', 4, ci.kh && ci.kh[0], ci.kh && ci.kh[1], src, dflt('kh'));
     add('C', 'Wellbore storage C', r.C, 'bbl/psi', 3, ci.C && ci.C[0], ci.C && ci.C[1], src, note('C'));
-    add('Cd', 'Dimensionless storage CD', r.Cd, '', 3, ci.Cd && ci.Cd[0], ci.Cd && ci.Cd[1], src);
+    add('Cd', 'Dimensionless storage CD', r.Cd, '', 3, ci.Cd && ci.Cd[0], ci.Cd && ci.Cd[1], src, dflt('Cd'));
     add('S', 'Skin S', r.S, '', 3, ci.S && ci.S[0], ci.S && ci.S[1], src, note('S'));
     if (!_isNum(r.S) && r.scaleMode) {
         rows.push({ key: 'S', label: 'Skin S', value: NaN, text: 'not identifiable (enter φ, ct, rw)', unit: '', sig: 3,
@@ -1255,8 +1285,13 @@ function _resultRows(m, c) {
         if (Array.isArray(d)) d.forEach(function (v, i) { add('dist' + i, 'Distance to boundary ' + (i + 1), v, 'ft', 3); });
         else for (var dk in d) if (_own(d, dk)) add('dist_' + dk, 'Distance to boundary (' + (labels[dk] || dk) + ')', d[dk], 'ft', 3);
     }
-    add('rinv', 'Radius of investigation (end of data)', r.rinv, 'ft', 4, NaN, NaN, 'derived');
+    add('rinv', 'Radius of investigation (end of data)', r.rinv, 'ft', 4, NaN, NaN, 'derived', dflt('rinv'));
     var s = m.skin;
+    if (s && s.need) {
+        [['dpS', 'Pressure drop due to skin ΔpS'], ['FE', 'Flow efficiency FE'], ['J', 'Productivity index J']].forEach(function (x) {
+            rows.push({ key: x[0], label: x[1], value: NaN, text: 'not shown: enter ' + s.need, unit: '', sig: 3, lo: NaN, hi: NaN, source: 'derived', note: '' });
+        });
+    }
     if (s) {
         add('dpS', 'Pressure drop due to skin ΔpS', s.dpS, 'psi', 3, NaN, NaN, 'derived');
         add('FE', 'Flow efficiency FE', s.FE, '', 3, NaN, NaN, 'derived');
@@ -1282,7 +1317,7 @@ function reportResults() {
         stale: m.stale, converged: f ? f.converged : undefined, iterations: f ? _num(f.iterations) : NaN,
         r2: f ? f.r2 : NaN, rmse: f ? f.rmse : NaN, rmseUnit: m.kind === 'rate' ? m.units.q : 'psi', aic: f ? f.aic : NaN,
         k: r.k, kh: r.kh, C: r.C, Cd: r.Cd, S: r.S, pi: _num(r.pi, r.piInput), xf: r.xf, Lh: r.Lh, rinv: r.rinv,
-        dpS: s.dpS, FE: s.FE, DR: s.DR, J: s.J, J_ideal: s.J_ideal, rwa: s.rwa, ci: r.ci || {},
+        skinNeed: s.need || '', dpS: s.dpS, FE: s.FE, DR: s.DR, J: s.J, J_ideal: s.J_ideal, rwa: s.rwa, ci: r.ci || {},
         narrative: m.interp ? m.interp.narrative : '', semilog: m.semilog, decline: m.decline,
         testType: m.header.testType, units: m.units
     };
@@ -1787,7 +1822,8 @@ function _skinHTML(m, pdf) {
     var s = m.skin || {}, pairs = [];
     if (m.skin) {
         pairs = [
-            ['Skin S', _fixed(s.S, 2)], ['Pressure drop due to skin ΔpS', _isNum(s.dpS) ? _fmt(s.dpS, 3) + ' psi' : ''],
+            ['Skin S', _fixed(s.S, 2)], ['ΔpS, FE, DR and J', s.need ? 'not shown: enter ' + s.need + ' (default values now)' : ''],
+            ['Pressure drop due to skin ΔpS', _isNum(s.dpS) ? _fmt(s.dpS, 3) + ' psi' : ''],
             ['Flow efficiency FE', _fmt(s.FE, 3)], ['Damage ratio DR', _fmt(s.DR, 3)],
             ['Productivity index J', _isNum(s.J) ? _fmt(s.J, 3) + ' ' + m.units.J : ''],
             ['J without skin', _isNum(s.J_ideal) ? _fmt(s.J_ideal, 3) + ' ' + m.units.J : ''],
@@ -2345,6 +2381,74 @@ G.PRiSM_reportReady = reportReady;
 G.PRiSM_exportReport = exportReportPDF;
 G.PRiSM_reportFingerprintModel = function (opts) { var m = reportData(); return _fingerprintModel(m, 'Well Test Analysis' + (m.model ? ' — ' + m.model.label : '')); };   // 5.0 R-FP
 G.PRiSM_hostExportReport = hostExportReport;
+
+// The header buttons PDF, PNG, CSV, JSON and Copy results on the PRiSM page (window.WTS_pageExport[route][kind], called by the
+// host): the analysis, not the controls of the open tab. Without data each says so in the PRiSM status line and does nothing.
+function _hdrStatus(text, bad) {
+    var el = _hasDoc ? document.getElementById('prism_status') : null;
+    if (el) { el.textContent = text; if (el.style) el.style.color = bad ? 'var(--red)' : ''; }
+}
+function _hdrExport(run) {
+    return function () {
+        var ds = G.PRiSM_dataset;
+        if (!ds || !ds.t || !ds.t.length) { _hdrStatus('No data loaded: load data on step ① first, then export.', true); return false; }
+        _hdrStatus('');
+        try { return run(); } catch (e) { _hdrStatus('Export failed: ' + (e && e.message ? e.message : e), true); return false; }
+    };
+}
+function _hdrCSV() {
+    // a workspace mode with its own results (DFIT) exports its own data file, as its Export menu does
+    var ext = _modeExt(), it = ext && Array.isArray(ext.exportItems) ? ext.exportItems.filter(function (x) { return x && typeof x.fn === 'function'; })[0] : null;
+    return ext ? (it ? it.fn() : (_hdrStatus('This mode has no CSV export.', true), false)) : exportCSV();
+}
+function _hdrJSON() {
+    var m = reportModel(), name = 'PRiSM_' + _slug(m.title || 'report') + '_' + _today().slice(0, 10) + '.json', text = JSON.stringify(m, null, 2);
+    if (typeof saveBlobWithDialog === 'function' && typeof Blob === 'function') {      // host scope: file dialog / share sheet
+        return saveBlobWithDialog(new Blob([text], { type: 'application/json' }), name, [{ description: 'JSON file', accept: { 'application/json': ['.json'] } }]);
+    }
+    return _download(name, text, 'application/json');
+}
+// The report model as text: "label: value" lines, tables tab-separated (as Copy results of the other pages).
+function reportText(m) {
+    m = m || reportModel({ plots: false });
+    var out = [m.title + (m.subtitle ? ' — ' + m.subtitle : '')];
+    m.sections.forEach(function (s) {
+        out.push('', s.title);
+        s.items.forEach(function (it) {
+            if (it.type === 'kv') out.push(it.label + ': ' + it.value);
+            else if (it.type === 'table') { if (it.head) out.push(it.head.join('\t')); it.rows.forEach(function (r) { out.push(r.map(function (c) { return c.t; }).join('\t')); }); }
+            else if (it.type === 'note') out.push((it.title && it.title !== s.title ? it.title + ': ' : '') + it.text);
+        });
+    });
+    return out.join('\n') + '\n';
+}
+function _hdrCopy() {
+    var text = reportText();
+    function old() {
+        try {
+            var ta = document.createElement('textarea');
+            ta.value = text; ta.setAttribute('readonly', ''); ta.style.position = 'fixed'; ta.style.left = '-9999px';
+            document.body.appendChild(ta); ta.select();
+            var ok = !!(document.execCommand && document.execCommand('copy'));
+            document.body.removeChild(ta);
+            return ok;
+        } catch (e) { return false; }
+    }
+    function done(ok) { _hdrStatus(ok ? 'Results copied.' : 'Copy failed: the browser gives no access to the clipboard.', !ok); return ok; }
+    var nav = G.navigator || (typeof navigator !== 'undefined' ? navigator : null), cb = nav && nav.clipboard;
+    if (cb && typeof cb.writeText === 'function') return Promise.resolve(cb.writeText(text)).then(function () { return done(true); }, function () { return done(old()); });
+    return Promise.resolve(done(old()));
+}
+G.PRiSM_reportText = reportText;
+G.WTS_pageExport = G.WTS_pageExport || {};          // merge, never replace
+G.WTS_pageExport.prism = Object.assign(G.WTS_pageExport.prism || {}, {
+    pdf: _hdrExport(function () { return exportReportPDF(); }),
+    png: _hdrExport(function () {
+        if (typeof G.PRiSM_exportPlotPNG !== 'function') { _hdrStatus('The plot export is not available.', true); return false; }
+        return G.PRiSM_exportPlotPNG(_state().activePlot || 'bourdet');
+    }),
+    csv: _hdrExport(_hdrCSV), json: _hdrExport(_hdrJSON), copy: _hdrExport(_hdrCopy)
+});
 G.PRiSM_report_internal = { fmt: _fmt, skinFromInputs: _skinFromInputs, bourdet: _bourdet, normFit: _normFit };
 
 // ───────────────────────────────────────────────────────────────────
