@@ -243,7 +243,7 @@ function shapes(v, A, say, o) {
   function some(id) { var s = rd(id); return s === '—' && !real ? '' : s; }          // a free text: no lonely dash where nothing is linked
   function wcls(it) { return it.status === 'alarm' ? 'va' : it.status === 'warn' ? 'vw' : 'v'; }      // words are blue; amber and red belong to warning and alarm
   // the tag behind the mark of an item: with Modbus data the alarm (level and tag), in the smaller steps the switch that is in alarm or that shut the well in
-  function said(id) { var a = v.alarms.filter(function (q) { return q.item === id && (q.st === 'alarm' || q.st === 'warn'); }).sort(function (m, n) { return (n.st === 'alarm') - (m.st === 'alarm'); })[0], s = a && (!real || a.tag !== v.items[id].tag) ? (real ? '' : a.level + ' ') + a.tag : ''; return s.length > 16 ? s.slice(0, 15) + '…' : s; }
+  function said(id) { var TR = Rg.TABLE.trips || {}, by = v.items[id].status === 'alarm' ? Object.keys(v.trips).filter(function (g) { return v.trips[g].cause && TR[g] && TR[g].item === id; })[0] : ''; if (by) return by; var a = v.alarms.filter(function (q) { return q.item === id && (q.st === 'alarm' || q.st === 'warn'); }).sort(function (m, n) { return (n.st === 'alarm') - (m.st === 'alarm'); })[0], s = a && (!real || a.tag !== v.items[id].tag) ? (real ? '' : a.level + ' ') + a.tag : ''; return s.length > 16 ? s.slice(0, 15) + '…' : s; }
   // why an item is in warning or alarm, where its tag alone does not say it
   function why(id) { var a = real && v.alarms.filter(function (q) { return q.item === id && q.why; })[0]; return a ? a.why.charAt(0) + a.why.slice(1).toLowerCase() : ''; }
   function box(id, X, Y, w, h) { boxes.push({ id: id, x: X, y: Y, w: w, h: h }); }
