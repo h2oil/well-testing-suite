@@ -263,8 +263,9 @@ module.exports = [
     const run = (setup) => T.compute(app.toWin([row]), app.toWin(Object.assign({ gas: { sg: 0.7 }, sand: { id_in: 3.068 } }, setup))).rows[0].erosion;
     const base = plain(run({})); assert.ok(base.ok && !(S.key in base.input), 'no setting: the input of 6.1'); near(assert, base.Vm, vm(150 + S.erosionDefault), 1e-9, 'at 14.696 psia');
     assert.deepStrictEqual(plain(run({ patm_psia: S.erosionDefault })), base, '14.696 typed on the sheet is the same');
-    try {      // an engine that knows patm: gauge pressure counted from it
-      W.WTS_pipeErosion_compute = (i) => { seen.push(plain(i)); return real(app.toWin(Object.assign({}, plain(i), { p: i.p + (i[S.key] == null ? 0 : i[S.key] - S.erosionDefault) }))); };
+    const knows = !real(app.toWin(Object.assign({}, base.input, { [S.key]: 29.92 }))).ok;      // 10.0 of the host is in: the real engine; else a stand-in, gauge pressure counted from patm
+    try {
+      W.WTS_pipeErosion_compute = (i) => { seen.push(plain(i)); return real(knows ? i : app.toWin(Object.assign({}, plain(i), { p: i.p + (i[S.key] == null ? 0 : i[S.key] - S.erosionDefault) }))); };
       let e = run({ patm_psia: S.site }); assert.strictEqual(seen.pop()[S.key], S.site, 'typed on the sheet'); near(assert, e.Vm, vm(150 + S.site), 1e-9, 'velocity at 12.2 psia'); assert.ok(e.Vm / base.Vm > 1.01 && e.E_mm_y > base.E_mm_y, 'faster, more erosion');
       W.WTS_baseConditions.patm.set(S.site); run({}); assert.strictEqual(seen.pop()[S.key], S.site, 'the site setting'); run({ patm_psia: 13 }); assert.strictEqual(seen.pop()[S.key], 13, 'the sheet goes before the site');
       e = run({ patm_psia: S.erosionDefault }); assert.ok(!(S.key in seen.pop())); assert.strictEqual(e.Vm, base.Vm);
@@ -281,5 +282,23 @@ module.exports = [
     W.WTS_snapshotNow(); assert.ok(/799\.7/.test(JSON.stringify(snap().results))); site(null); assert.strictEqual(gas(), q0); assert.strictEqual(box(), b0); assert.ok(/845\.9/.test(JSON.stringify(snap().results)) && !/799\.7/.test(JSON.stringify(snap().results)), 'the captured sheet says what the page says');
     app.input('tl_patm', '13'); W.calcTestLog(); const q13 = gas(); assert.ok(q13 < q0); site(12.2); assert.strictEqual(gas(), q13, 'typed on the sheet'); site(null);
     app.hook.nav('home'); app.flush(10); site(12.2); app.hook.nav('testlog'); app.flush(50); assert.strictEqual(gas(), q13); site(null); assert.strictEqual(app.errors.length, 0, app.errors.map((x) => x.message).join('; '));
+  } },
+  { name: 'CU11 sand check with an atmosphere outside 4 to 16 psia: the page says that and why it was not worked out, also in Metric; back in range the rows return', wp: WP, run(app, assert) {
+    const W = app.win, real = W.WTS_pipeErosion_compute, text = () => String(app.el('tl_res').textContent), ero = () => app.findAll('#tl_res .rrow').filter((r) => /erosion/i.test(r.querySelector('.rl').textContent)).length;
+    // the real engine once it knows patm (10.0); before that a stand-in with its refusal
+    const probe = real(app.toWin({ svc: 'cont', sol: 'sand', p: 10, t: 100, ql: 3000, glr: 1000, sl: 0.85, sg: 0.65, z: 0.9, id: 4, sand: 1, dp: 250, rd: 1.5, patm: 29.92 }));
+    if (probe.ok) W.WTS_pipeErosion_compute = (i) => (i.patm != null && !(i.patm >= 4 && i.patm <= 16) ? app.toWin({ ok: false, errors: ['Atmospheric pressure must be between 4 and 16 psia (or blank).'] }) : real(i));
+    try {
+      app.hook.nav('testlog'); app.flush(50); W.WTS_testlog_store.save(app.toWin([0, 1, 2, 3].map((t) => ({ t, sep_psig: 10, sep_F: 100, oil: { mode: 'rate', rate_stbd: 3000 }, gas: { mode: 'rate', rate_mscfd: 3000 }, sand_lbd: 5 })))); app.input('tl_sand_id', '4'); W.calcTestLog();
+      assert.strictEqual(ero(), 2); assert.ok(/⚠ Sand erosion above 0\.1 mm\/y/.test(text()) && !/not worked out/.test(text()));
+      app.input('tl_patm', '29.92'); W.calcTestLog(); assert.strictEqual(ero(), 0);
+      const say = '⚠ Sand erosion not worked out on 4 of 4 rows of P1: the atmospheric pressure of the sheet, 29.92 psia, must be between 4.00 psia and 16.00 psia.'; assert.ok(text().indexOf(say) !== -1, text().slice(0, 900));
+      W.WTS_units.setSystem('metric'); app.flush(20); assert.ok(/Sand erosion not worked out on 4 of 4 rows of P1: the atmospheric pressure of the sheet, 206\.\d+ kPa[^,]*, must be between 27\.\d+ kPa[^,]* and 110\.\d+ kPa/.test(text()), text().slice(0, 900)); W.WTS_units.setSystem('imperial'); app.flush(20);
+      app.input('tl_patm', '14.696'); W.calcTestLog(); assert.strictEqual(ero(), 2); assert.ok(!/not worked out/.test(text()));
+      // another refusal of the engine is said in its own words
+      W.WTS_pipeErosion_compute = () => app.toWin({ ok: false, errors: ['Pressure below full vacuum.'] }); W.calcTestLog(); assert.ok(/not worked out on 4 of 4 rows of P1: Pressure below full vacuum\.(?!\.)/.test(text()));
+      app.input('tl_sand_id', ''); W.calcTestLog(); assert.ok(!/not worked out/.test(text()), 'no flowline ID: no check, nothing to say');
+    } finally { W.WTS_pipeErosion_compute = real; }
+    assert.strictEqual(app.errors.length, 0, app.errors.map((x) => x.message).join('; '));
   } },
 ];
