@@ -8,7 +8,7 @@
 //
 //   WTS_wp_view.chart(canvas, spec)      draw (and keep) a plot on a canvas; returns the canvas state
 //       spec = {key, aspect, minH, maxH, w (fallback width when the canvas is not laid out),
-//               x:{label, log, min, max, fmt}, y:{label, log, invert, min, max, fmt}, x2:{label, min, max, fmt} (top axis),
+//               x:{label, log, min, max, fmt, ticks(a, b, n)}, y:{label, log, invert, min, max, fmt}, x2:{label, min, max, fmt} (top axis),
 //               series:[{key, label, color, pts:[[x, y]], width, dash, kind:'line'|'points'|'area'|'poly', axis:'x2', legend:false, fill}],
 //               ('poly' (B, WP27): a closed polygon filled at s.alpha (default 0.16), outlined only when s.width > 0 — e.g. the operating
 //               window between the wellhead deliverability and the flowline back-pressure curves)
@@ -227,7 +227,7 @@
         // panel + grid
         ctx.fillStyle = T.panel; ctx.fillRect(P.x, P.y, P.w, P.h);
         ctx.lineWidth = 1; ctx.strokeStyle = T.grid; ctx.font = font(11); ctx.fillStyle = T.text2;
-        var xt = _ticks(xr[0], xr[1], narrow ? 4 : 7, xa.log), yt = _ticks(yr[0], yr[1], narrow ? 5 : 7, ya.log);
+        var xt = (xa.ticks || _ticks)(xr[0], xr[1], narrow ? 4 : 7, xa.log), yt = _ticks(yr[0], yr[1], narrow ? 5 : 7, ya.log);
         ctx.textAlign = 'center'; ctx.textBaseline = 'top';
         xt.forEach(function (v) { var x = toX(v); ctx.beginPath(); ctx.moveTo(x, P.y); ctx.lineTo(x, P.y + P.h); ctx.stroke(); ctx.fillText((xa.fmt || _fmtTick)(v), x, P.y + P.h + 5); });
         ctx.textAlign = 'right'; ctx.textBaseline = 'middle';
