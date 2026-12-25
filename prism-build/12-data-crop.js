@@ -785,14 +785,14 @@
         if (!container) return;
         cropState.container = container;
 
-        var field = function (id, label, step, unit) { return '<div class="fg-item"><label for="' + id + '">' + label + '</label><input type="number" id="' + id + '" step="' + step + '"' + (step === '1' ? ' min="0"' : '') + '><span class="wts-u0">' + unit + '</span></div>'; };
+        var field = function (id, label, step, unit) { return '<div class="fg-item' + (step === '1' ? ' is-row' : '') + '"><label for="' + id + '">' + label + '</label><input type="number" id="' + id + '" step="' + step + '"' + (step === '1' ? ' min="0"' : '') + '><span class="wts-u0">' + unit + '</span></div>'; };
         container.innerHTML =
               '<div class="prism-crop-card">'
             +   '<div class="prism-one">Drag the two marks, or type the limits. <b>Trim</b> uses that part, <b>Whole record</b> brings all of it back.</div>'
             +   '<canvas id="prism_crop_canvas" width="800" height="300" aria-label="Crop chart: drag to select the time window" '
             +     'style="display:block; width:100%; max-width:100%; background:var(--bg1, #0d1117); border:1px solid var(--border, #30363d); '
             +     'border-radius:6px; touch-action:none;"></canvas>'
-            +   '<div class="fg wts-line prism-crop-controls" style="--wts-n:2;--wts-fw:92px;--wts-uw:10px;column-gap:10px;margin-top:8px">'
+            +   '<div class="fg wts-line prism-crop-controls">'
             +     field('prism_crop_tstart', 'From', '0.001', 'h') + field('prism_crop_istart', 'Row from', '1', '')
             +     field('prism_crop_tend', 'To', '0.001', 'h') + field('prism_crop_iend', 'Up to row', '1', '')
             +   '</div>'

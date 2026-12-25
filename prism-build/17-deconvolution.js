@@ -1783,7 +1783,7 @@
         var primary = (kind === 'primary');
         return '<button type="button" id="' + id + '" class="btn ' + (primary ? 'btn-primary' : 'btn-secondary') + '"'
             + (disabled ? ' disabled' : '') + (title ? ' title="' + _esc(title) + '"' : '')
-            + ' style="padding:6px 12px; min-height:32px; border-radius:4px; font-size:12px; font-weight:600; cursor:pointer;'
+            + ' style="padding:6px 12px; min-height:var(--prism-tap,32px); border-radius:4px; font-size:12px; font-weight:600; cursor:pointer;'
             + ' border:1px solid ' + (primary ? C.accent : C.border) + '; background:' + (primary ? C.accent : C.panel)
             + '; color:' + (primary ? '#0d1117' : C.text) + ';' + (disabled ? ' opacity:.55; cursor:default;' : '') + '">'
             + _esc(label) + '</button>';

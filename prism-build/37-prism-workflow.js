@@ -182,7 +182,7 @@
         '.prism-rail-m { display:flex; flex-wrap:wrap; align-items:center; gap:3px 7px; line-height:18px; }',
         '.prism-rail-m > b { overflow-wrap:anywhere; }',
         '.prism-rail-checks { height:24px; min-height:0; padding:0 8px; border:1px solid var(--yellow); border-radius:12px; background:none; color:var(--yellow); font:inherit; font-size:11.5px; font-weight:600; cursor:pointer; } .prism-rail-checks.is-bad { border-color:var(--red); color:var(--red); }',
-        '.prism-rail-typ { display:block; width:100%; padding:0; border:0; background:none; color:var(--yellow); font:inherit; font-size:12px; line-height:16px; text-align:left; cursor:pointer; }',
+        '.prism-rail-typ { display:block; width:100%; min-height:24px; padding:0; border:0; background:none; color:var(--yellow); font:inherit; font-size:12px; line-height:16px; text-align:left; cursor:pointer; }',
         '@media (pointer:coarse) { .prism-rail-checks { height:36px; border-radius:18px; } .prism-rail-typ { min-height:36px; } }',
         '.prism-rail-sec { background:var(--bg2); border:1px solid var(--border); border-radius:8px; padding:10px 12px; min-width:0; }',
         '.prism-rail-h { display:flex; align-items:center; justify-content:space-between; gap:6px; font-size:11px; font-weight:700; letter-spacing:.5px; text-transform:uppercase; color:var(--text2); margin-bottom:6px; }',

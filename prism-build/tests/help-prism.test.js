@@ -5,7 +5,8 @@
 //   HP3  what is bold in a quick start can be read in that view; every mark quotes words that the module prints (6.5 test 3)
 //   HP4  the worked examples: the buttons are pressed as written and the numbers of the help are read from the page (6.5 test 4)
 //   HP5  the panel shows the topic of the open view, step, strip cell, results column and tool (6.5 test 6), and leaves no trace in state or report (test 5)
-//   HP6  no sentence over 20 words but a few, no step number of another module (6.5 test 7)
+//   HP7  three quick starts that need a fold opened or a field emptied first, done as written
+//   HP6  no sentence over 20 words, no step number of another module (6.5 test 7)
 'use strict';
 const fs = require('fs'), path = require('path');
 const { stripUnit } = require('./help-content.test.js').lib;
@@ -174,6 +175,21 @@ module.exports = [
       String(x).split(/(?<=[.!?:])\s+/).forEach((q) => { n++; const w = q.replace(/\[\[[^\]|]*\|([^\]]+)\]\]/g, '$1').split(/\s+/).length; if (w > 20) long.push(t.id + ' (' + w + '): ' + q); });
     }));
     none(bad); none(long);
+  } },
+  { name: 'HP7 three quick starts done as written: PVT estimate into emptied fields, the split of the skin, the parts of the report', wp: WP, integration: true, timeoutMs: 240000, async run(app, assert) {
+    await demo(app); const W = app.win, val = (id) => W.PRiSM_getWell()[id], put = (id, v) => { app.input(id, v); app.change(id, v); app.flush(200); };
+    // Well & fluid: a value that stands in a field is kept, an emptied one takes the estimate
+    W.PRiSM_showView(1, 'well'); app.flush(300); app.click('prism_well_pvt_btn'); app.flush(100); put('prism_pvt_API', '30'); put('prism_pvt_SG_g', '0.7'); put('prism_pvt_Rs', '600');
+    app.click('prism_well_pvt_use'); app.flush(200); assert.deepStrictEqual([val('B'), val('mu'), val('ct')], [1.25, 1.1, 0.000012], 'kept');
+    ['B', 'mu', 'ct'].forEach((k) => put('prism_well_' + k, '')); assert.match(app.el('prism_well_B').placeholder, /1\.311 \(PVT\)/, 'an empty field shows the estimate');
+    assert.ok(Math.abs(val('B') - 1.311) < 0.001 && Math.abs(val('mu') - 0.828) < 0.001 && Math.abs(val('ct') - 1.263e-5) < 1e-8, [val('B'), val('mu'), val('ct')].join(' '));
+    assert.strictEqual(W.PRiSM_pvt.provenance.ct, 'default'); app.click('prism_well_pvt_use'); app.flush(300); assert.strictEqual(W.PRiSM_pvt.provenance.ct, 'correlation', 'accepted');
+    // Skin check: Mechanical skin is a closed fold, the box to tick stands in it
+    await demo(app); W.PRiSM_showView(4, 'skin'); app.flush(400);
+    const fold = shownIn(app.el('prism_main'), 'button.wts-fold-b').filter((b) => /^Mechanical skin/.test(txt(b)))[0]; assert.strictEqual(fold.getAttribute('aria-expanded'), 'false'); fold.click(); app.flush(100); assert.ok(shown(app.el('prism_skc_cmp_on'), app.el('prism_main')));
+    app.check('prism_skc_cmp_on', true); app.flush(200); put('prism_skc_hp', '12'); app.flush(400); assert.match(txt(app.el('prism_main')), /partial penetration ?7\.07/);
+    // Report: a line under In the report shows a part, it takes none away
+    W.PRiSM_gotoStep(5); app.flush(300); const parts = () => app.findAll('#prism_main .prism-rpt-card').length, n = parts(), b = Array.from(app.el('prism_report_toc').querySelectorAll('button')); assert.ok(b.length >= 10); b.forEach((x) => x.click()); app.flush(100); assert.strictEqual(parts(), n);
   } },
 ];
 // the text a reader sees; all = with closed cards and folds

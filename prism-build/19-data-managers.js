@@ -2091,7 +2091,7 @@ G.PRiSM_renderDatasetsPanel = function (container, opts) {
         }).catch(function (err) { say('Save failed: ' + (err && err.message || err), 'err'); });
     });
     bExp.id = 'prism_dsets_export';
-    [bAdd, bImp, bExp].forEach(function (b) { b.style.marginRight = '0'; b.style.minHeight = '32px'; actions.appendChild(b); });
+    [bAdd, bImp, bExp].forEach(function (b) { b.style.marginRight = '0'; b.style.minHeight = 'var(--prism-tap,32px)'; actions.appendChild(b); });
     wrap.appendChild(actions);
     wrap.appendChild(msg);
     wrap.appendChild(gHost);

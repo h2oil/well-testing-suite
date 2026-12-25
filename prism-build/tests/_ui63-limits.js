@@ -10,7 +10,7 @@
 //   tasks       clicks on the way to a thing
 'use strict';
 module.exports = {
-  firstField: 14,
+  firstField: 14,      // two more on a page with a bar of its own (8.3: at most 16 with bar and strip)
   screens: {
     home: { '1440x900': 1, '1280x720': 1.5, '1366x768': 1.5, '1366x633': 1.7 },
     help: { '1440x900': 6, '1280x720': 8.3, '1366x768': 8.3, '1366x633': 3.9 },
@@ -36,7 +36,8 @@ module.exports = {
     flowline: { '1440x900': 5.1, '1280x720': 6.4, '1366x768': 6.4, '1366x633': 7.1 },
     lineheat: { '1440x900': 2.4, '1280x720': 3, '1366x768': 3, '1366x633': 3.4 },
     pipesz: { '1440x900': 1.2, '1280x720': 1.5, '1366x768': 1.5, '1366x633': 1.8 },
-    prism: { '1440x900': 7.2, '1280x720': 10.6, '1366x768': 8.6, '1366x633': 10.5 },
+    prism: { '1440x900': 1, '1280x720': 1, '1366x768': 1, '1366x633': 1.1 },      // 6.4: every small tab of a pressure test
+    'prism/*': { '1440x900': 1, '1280x720': 1, '1366x768': 1, '1366x633': 1.1 },
     oilgas: { '1440x900': 1.3, '1280x720': 1.7, '1366x768': 1.7, '1366x633': 2 },
     solgor: { '1440x900': 1, '1280x720': 1, '1366x768': 1, '1366x633': 1 },
     wellperf: { '1440x900': 8.4, '1280x720': 10.5, '1366x768': 9.8, '1366x633': 11.3 },
@@ -115,7 +116,7 @@ module.exports = {
       integrity: { small: 137 },
       modbus: { small: 141 },
       oilipr: { small: 4 },
-      prism: { small: 345, stretched: 17, 'cut-touch': 1 },
+      prism: { small: 70 },      // only parts of the kit on touch: strip cells 32 px, small tabs, switch and arrows 34 px
       proving: { small: 16 },
       prv: { small: 3 },
       schematic: { small: 11 },
@@ -136,7 +137,6 @@ module.exports = {
       help: { covered: 14 },
       integrity: { 'far first field': 1 },
       modbus: { 'far first field': 1 },
-      prism: { covered: 28 },
       welldyn: { 'far first field': 1 },
       wellos: { 'far first field': 1 },
       wellperf: { 'far first field': 1, covered: 22 },
@@ -145,7 +145,6 @@ module.exports = {
     },
     access: {
       integrity: { contrast: 6 },
-      prism: { contrast: 43 },
       testlog: { contrast: 14 },
       wellos: { contrast: 11 },
       wellperf: { contrast: 1 },

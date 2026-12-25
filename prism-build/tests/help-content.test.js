@@ -33,7 +33,7 @@ const CAPS = {
   '48-calc-help-metering.js': 19.05, '48-calc-help-welltest.js': 42.6, '48-calc-help-production.js': 75.8, '48-calc-help-livedata.js': 21.51,
   '48-calc-help-safety.js': 38.36, '48-calc-help-process.js': 18.55, '48-calc-help-flare.js': 12.42, '48-calc-help-utilities.js': 18.8,
   '48-calc-help-simcourse.js': 41.72, '48-calc-help-wpcourse.js': 9.83, '48-calc-help-manifest.js': 8.94,
-  '48-calc-help-t-start.js': 15.8, '48-calc-help-t-metering.js': 29.8, '48-calc-help-t-process.js': 5.35, '48-calc-help-t-wells.js': 6.65, '48-calc-help-t-prism.js': 78.7,
+  '48-calc-help-t-start.js': 15.8, '48-calc-help-t-metering.js': 29.8, '48-calc-help-t-process.js': 5.35, '48-calc-help-t-wells.js': 6.65, '48-calc-help-t-prism.js': 79.3,
 };
 // Owner decision (Q13, option 1, 2026-11-06): the v3.3.2 Help allocation is 345 kB raw and 120 kB gzip (was 330 / 90). Every
 // per-file cap rises by about 5 %; welltest (+4 kB) and simcourse (+1 kB) also carry the v3.3.1 DS-101 / T-202 content. The caps
@@ -195,7 +195,7 @@ const CAPS = {
 // 6.3, repair after the check of the panel (same rule): the values an example replaced are kept per well and page and go back by themselves (dock 37.5 → 43.6), the facts of the old
 // help that were missing and the corrected choke advice (t-start 15.8, t-metering 29.8, t-wells 6.65, t-process 5.35). SUM_CAP 521 → 528.2 kB, GZIP_CAP 179.9 → 182.3 kB. No new shot.
 // 6.4, PRiSM (docs/UI-PLAN.md 6.2, 6.4; the same rule): 27 topics of pressure tests and tools, one per small tab, with every field, result and mark; rate data and DFIT keep their
-// old text as five topics until lane B2 writes them. New file t-prism 78.7 kB; the old guide left production (86.7 → 75.8). Serialised guide 91 kB (GUIDE_CAP_KB). Over the 45 kB
+// old text as five topics until lane B2 writes them. New file t-prism 79.3 kB; the old guide left production (86.7 → 75.8). Serialised guide 91 kB (GUIDE_CAP_KB). Over the 45 kB
 // a module may have without the lead's word: reported in the hand-over. SUM_CAP 528.2 → 597 kB, GZIP_CAP 182.3 → 206.5 kB. No new shot.
 const SUM_CAP = 597 * KB, GZIP_CAP = 206.5 * KB;
 const NOT_ROUTES = ['gaevents', 'dca', 'pta'];

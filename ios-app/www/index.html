@@ -16028,7 +16028,8 @@ const PRiSM_SHELL = (function () {
         '.prism-note b{color:var(--text)}',
         // a box to tick in a table is pressed anywhere in its cell
         '.prism-hit{display:flex;align-items:center;justify-content:center;min-width:26px;min-height:24px;cursor:pointer}',
-        '@media (pointer:coarse){#prism_workspace .prism-fp-times{--wts-uw:40px}#prism_workspace :is(.wts-fold-v,.prism-map td,.prism-map label){white-space:normal;overflow:visible;overflow-wrap:anywhere}#prism_workspace :is(.btn,.prism-btn,.prism-ft-btn,.prism-skc-btn,.prism-ws-btn,.prism-gas-btn):not(.prism-panel-head){min-height:36px}#prism_workspace .wts-b{min-height:36px}#prism_workspace :is(.prism-fp-times,.prism-fitopt,.prism-fitt) :is(input[type=number],select){height:36px;font-size:16px}#prism_workspace .prism-fitopt .prism-field input{width:66px}.prism-fitopt{flex-wrap:wrap}.prism-fitopt .prism-field--obj{flex:1 1 112px}#prism_workspace .prism-fitt td>input[type=number]{width:92px;padding:2px 4px}#prism_workspace .prism-fitt .prism-hit{min-width:26px}#prism_rail button{min-height:36px}.prism-hit{min-height:36px;min-width:36px}#prism_workspace .prism-field{min-height:36px}.prism-map td{height:42px}.prism-map select,.prism-rates-t input{height:36px;font-size:16px}.prism-rates-t button{width:36px;height:36px}.wts-b--s{height:36px}.prism-panel-head{min-height:44px}#prism_row2 .wts-b{height:36px}.prism-vt-l input{height:36px;font-size:16px;width:62px}.wts-bar>#prism_testtype{font-size:16px}.prism-qback{height:24px;top:0}}'
+        '#prism_shell .wts-help-icon{opacity:1}.main:is([data-w=s],[data-w=m]) .prism-main :is(input,select,button,textarea,summary,[tabindex]){scroll-margin-bottom:64px}#prism_workspace .prism-crop-controls{--wts-n:2;--wts-fw:112px;--wts-uw:10px;column-gap:10px;margin-top:8px}#prism_workspace .prism-crop-controls>.is-row{--wts-fw:72px}.main[data-w=s] #prism_workspace .prism-crop-controls{--wts-n:1}#prism_workspace [data-well-accept],#prism_well_accept_all,#prism_workspace [data-prism-cat]{min-height:24px}#prism_well_card label[for=prism_well_q_fromdata]{padding:2px 0}',
+        '@media (pointer:coarse){#prism_workspace{--prism-tap:36px}#prism_workspace :is(input[type=number],input[type=text],input[type=search],input:not([type]),select,[data-prism-cat],[data-well-accept],#prism_well_accept_all,.prism-linetools button){min-height:36px}#prism_workspace input[type=checkbox]{min-width:24px;min-height:24px}#prism_workspace .prism-crop-controls{--wts-n:1}#prism_workspace .prism-crop-controls,#prism_workspace .prism-crop-controls>.is-row{--wts-fw:128px}#prism_well_card .wts-line>.fg-item>label{-webkit-line-clamp:3}#prism_well_card label[for=prism_well_q_fromdata]{padding:6px 0;overflow:visible}#prism_well_card #prism_well_q_fromdata{margin-left:12px}#prism_workspace .prism-fp-times{--wts-uw:40px}#prism_workspace :is(.wts-fold-v,.prism-map td,.prism-map label){white-space:normal;overflow:visible;overflow-wrap:anywhere}#prism_workspace :is(.btn,.prism-btn,.prism-ft-btn,.prism-skc-btn,.prism-ws-btn,.prism-gas-btn):not(.prism-panel-head){min-height:36px}#prism_workspace .wts-b{min-height:36px}#prism_workspace :is(.prism-fp-times,.prism-fitopt,.prism-fitt) :is(input[type=number],select){height:36px;font-size:16px}#prism_workspace .prism-fitopt .prism-field input{width:66px}.prism-fitopt{flex-wrap:wrap}.prism-fitopt .prism-field--obj{flex:1 1 112px}#prism_workspace .prism-fitt td>input[type=number]{width:92px;padding:2px 4px}#prism_workspace .prism-fitt .prism-hit{min-width:26px}#prism_rail button{min-height:36px}.prism-hit{min-height:36px;min-width:36px}#prism_workspace .prism-field{min-height:36px}.prism-map td{height:42px}.prism-map select,.prism-rates-t input{height:36px;font-size:16px}.prism-rates-t button{width:36px;height:36px}.wts-b--s{height:36px}.prism-panel-head{min-height:44px}#prism_row2 .wts-b{height:36px}.prism-vt-l input{height:36px;font-size:16px;width:62px}.wts-bar>#prism_testtype{font-size:16px}.prism-qback{height:24px;top:0}}'
     ].join('\n');
 
     function ensureCss() {
@@ -39242,14 +39243,14 @@ if (typeof G.PRiSM_setModel !== 'function') {
         if (!container) return;
         cropState.container = container;
 
-        var field = function (id, label, step, unit) { return '<div class="fg-item"><label for="' + id + '">' + label + '</label><input type="number" id="' + id + '" step="' + step + '"' + (step === '1' ? ' min="0"' : '') + '><span class="wts-u0">' + unit + '</span></div>'; };
+        var field = function (id, label, step, unit) { return '<div class="fg-item' + (step === '1' ? ' is-row' : '') + '"><label for="' + id + '">' + label + '</label><input type="number" id="' + id + '" step="' + step + '"' + (step === '1' ? ' min="0"' : '') + '><span class="wts-u0">' + unit + '</span></div>'; };
         container.innerHTML =
               '<div class="prism-crop-card">'
             +   '<div class="prism-one">Drag the two marks, or type the limits. <b>Trim</b> uses that part, <b>Whole record</b> brings all of it back.</div>'
             +   '<canvas id="prism_crop_canvas" width="800" height="300" aria-label="Crop chart: drag to select the time window" '
             +     'style="display:block; width:100%; max-width:100%; background:var(--bg1, #0d1117); border:1px solid var(--border, #30363d); '
             +     'border-radius:6px; touch-action:none;"></canvas>'
-            +   '<div class="fg wts-line prism-crop-controls" style="--wts-n:2;--wts-fw:92px;--wts-uw:10px;column-gap:10px;margin-top:8px">'
+            +   '<div class="fg wts-line prism-crop-controls">'
             +     field('prism_crop_tstart', 'From', '0.001', 'h') + field('prism_crop_istart', 'Row from', '1', '')
             +     field('prism_crop_tend', 'To', '0.001', 'h') + field('prism_crop_iend', 'Up to row', '1', '')
             +   '</div>'
@@ -47692,7 +47693,7 @@ G.PRiSM_formatWithCI = PRiSM_formatWithCI;
         var primary = (kind === 'primary');
         return '<button type="button" id="' + id + '" class="btn ' + (primary ? 'btn-primary' : 'btn-secondary') + '"'
             + (disabled ? ' disabled' : '') + (title ? ' title="' + _esc(title) + '"' : '')
-            + ' style="padding:6px 12px; min-height:32px; border-radius:4px; font-size:12px; font-weight:600; cursor:pointer;'
+            + ' style="padding:6px 12px; min-height:var(--prism-tap,32px); border-radius:4px; font-size:12px; font-weight:600; cursor:pointer;'
             + ' border:1px solid ' + (primary ? C.accent : C.border) + '; background:' + (primary ? C.accent : C.panel)
             + '; color:' + (primary ? '#0d1117' : C.text) + ';' + (disabled ? ' opacity:.55; cursor:default;' : '') + '">'
             + _esc(label) + '</button>';
@@ -51515,7 +51516,7 @@ G.PRiSM_renderDatasetsPanel = function (container, opts) {
         }).catch(function (err) { say('Save failed: ' + (err && err.message || err), 'err'); });
     });
     bExp.id = 'prism_dsets_export';
-    [bAdd, bImp, bExp].forEach(function (b) { b.style.marginRight = '0'; b.style.minHeight = '32px'; actions.appendChild(b); });
+    [bAdd, bImp, bExp].forEach(function (b) { b.style.marginRight = '0'; b.style.minHeight = 'var(--prism-tap,32px)'; actions.appendChild(b); });
     wrap.appendChild(actions);
     wrap.appendChild(msg);
     wrap.appendChild(gHost);
@@ -97120,7 +97121,7 @@ G.PRiSM_report_internal = { fmt: _fmt, skinFromInputs: _skinFromInputs, bourdet:
         '.prism-rail-m { display:flex; flex-wrap:wrap; align-items:center; gap:3px 7px; line-height:18px; }',
         '.prism-rail-m > b { overflow-wrap:anywhere; }',
         '.prism-rail-checks { height:24px; min-height:0; padding:0 8px; border:1px solid var(--yellow); border-radius:12px; background:none; color:var(--yellow); font:inherit; font-size:11.5px; font-weight:600; cursor:pointer; } .prism-rail-checks.is-bad { border-color:var(--red); color:var(--red); }',
-        '.prism-rail-typ { display:block; width:100%; padding:0; border:0; background:none; color:var(--yellow); font:inherit; font-size:12px; line-height:16px; text-align:left; cursor:pointer; }',
+        '.prism-rail-typ { display:block; width:100%; min-height:24px; padding:0; border:0; background:none; color:var(--yellow); font:inherit; font-size:12px; line-height:16px; text-align:left; cursor:pointer; }',
         '@media (pointer:coarse) { .prism-rail-checks { height:36px; border-radius:18px; } .prism-rail-typ { min-height:36px; } }',
         '.prism-rail-sec { background:var(--bg2); border:1px solid var(--border); border-radius:8px; padding:10px 12px; min-width:0; }',
         '.prism-rail-h { display:flex; align-items:center; justify-content:space-between; gap:6px; font-size:11px; font-weight:700; letter-spacing:.5px; text-transform:uppercase; color:var(--text2); margin-bottom:6px; }',
@@ -100929,7 +100930,7 @@ G.PRiSM_report_internal = { fmt: _fmt, skinFromInputs: _skinFromInputs, bourdet:
     var STYLE_ID = 'prism_ft_style';
     var CSS = [
         '.prism-ft { display:flex; flex-direction:column; gap:10px; font-size:12.5px; color:var(--text); min-width:0; }',
-        '.prism-ft-grid.fg.wts-line { --wts-n:3; --wts-fw:104px; --wts-uw:0px; } .main[data-w=l] .prism-ft-grid.fg.wts-line { --wts-n:2; }',
+        '.prism-ft-grid.fg.wts-line { --wts-n:3; --wts-fw:104px; --wts-uw:0px; } .main[data-w=l] .prism-ft-grid.fg.wts-line { --wts-n:2; } @media (pointer:coarse) { .prism-ft-grid.fg.wts-line { --wts-n:2; } .main[data-w=s] .prism-ft-grid.fg.wts-line { --wts-n:1; } }',
         '.prism-ft input, .prism-ft select { width:100%; min-width:0; background:var(--bg1); border:1px solid var(--border); color:var(--text); border-radius:6px; padding:6px 7px; font:inherit; font-size:12.5px; }',
         '.prism-ft-tw { overflow-x:auto; max-width:100%; -webkit-overflow-scrolling:touch; }',
         '.prism-ft table { width:100%; border-collapse:collapse; font-size:12px; }',
@@ -135876,7 +135877,7 @@ pitfalls: ['Favourites and Recent belong to this device. They are not in project
 noRefs: 'A start page; no calculation.', related: ['help', 'clientinfo'],
 shots: v('Dashboard with the job line, the search box and the list of modules', 'The Dashboard as it opens',
 [{ sel: '#dash_search', n: 1 }, { sel: '#dash_quick', n: 2 }, { sel: '.dash-sec[data-group] .dash-card', n: 3 }]) },
-help: { route: 'help', reviewed: 'v6.3', reviewedSrc: '595f9314', units: N, keywords: ['help', 'guide', 'user guide', 'manual', 'training', 'how to'],
+help: { route: 'help', reviewed: 'v6.3', reviewedSrc: '9bbcd7ef', units: N, keywords: ['help', 'guide', 'user guide', 'manual', 'training', 'how to'],
 notDocumented: [{ id: 'help_q', why: 'search (step 4)' }, { id: 'help_back', why: 'Back (step 7)' }, { id: 'help_lb_x', why: 'closes a screenshot' },
 { id: 'help_offline', why: 'offline screenshots' }, { pattern: '^help_(print_|pm)', why: 'print (step 8)' }],
 purpose: 'Help beside every page, and here a guide for every module, with search, "How do I…" tasks, two training courses and field scenarios.',
@@ -137646,7 +137647,7 @@ related: ['prism:well', 'prism:periods', 'start:units'] };
 
 var well = { id: 'well', title: 'Well & fluid', keywords: ['PVT', 'compressibility', 'viscosity', 'producing time', 'accept defaults'],
 quick: ['Look at the first line of **Well & Test**: the kind of test found, and whether a value is missing or still a default.', 'Type **Net pay h**, **Porosity φ** and **Wellbore radius rw** as you have them from logs and hole size.',
-'No PVT report? Open **Estimate from PVT…**, type oil gravity, gas gravity, [[glossary#gor|GOR]] and temperature, then **Use estimates for B, μ, ct**.', 'For a build-up check **Producing time tp** and **Shut-in time**: they come from the rates unless you type them.'],
+'No PVT report? Empty **Formation volume factor B**, μ and c_t: an empty field takes the PVT estimate.', 'Then open **Estimate from PVT…** and type gravities, [[glossary#gor|GOR]] and temperature. The three values follow at once.', 'For a build-up check **Producing time tp** and **Shut-in time**: they come from the rates unless you type them.'],
 inputs: ['Test type~prism_well_testType~~Auto-detect~Auto-detect reads it from the rates. Set it when the file has none, or for an injection test: a wrong type turns the sign of Δp.',
 'Initial reservoir pressure pi~prism_well_pi~~~Before the test, at gauge depth, absolute. A drawdown needs it for the skin.', 'Rate q~prism_well_q~~~Surface rate of the period, for a build-up the last rate before shut-in.',
 'Rate from the data~prism_well_q_fromdata~~on~Off: the rate you type counts for the whole test.', 'Producing time tp~prism_well_tp~~from the data~Hours of flow before the shut-in. When the rate changed: produced volume divided by the last rate. Too long a time makes [[glossary#pstar|p*]] too high, too short too low.',
@@ -137657,7 +137658,7 @@ inputs: ['Test type~prism_well_testType~~Auto-detect~Auto-detect reads it from t
 'Reservoir temperature~prism_pvt_T_res~~180 °F~From the gauge at the end of the shut-in.', 'Rock compressibility cf~prism_pvt_cf~~4e-6 1/psi~From core, or from the builder below.', 'Oil gravity~prism_pvt_API~~35 °API~Of the stock-tank oil.',
 'Solution-gas SG~prism_pvt_SG_g~~0.65~Air = 1, from the separator gas.', 'Solution GOR Rs~prism_pvt_Rs~~~Total GOR of a well above the bubble point. Blank: 500.', 'Bubble point Pb~prism_pvt_Pb~~~Blank: worked out from GOR, gravities and temperature.', 'Oil compressibility co~prism_pvt_co~~~Blank: worked out.', 'Z-factor~prism_pvt_Z~~~Gas. Blank: worked out from gravity, pressure and temperature.', 'Gas compressibility cg~prism_pvt_cg~~~Gas. Blank: worked out.',
 'Water saturation Sw~prism_pvt_Sw~~0.2~From the logs.', 'Water compressibility cw~prism_pvt_cw~~3e-6 1/psi~Leave it unless you have a measured one.', 'Salinity~prism_pvt_salinity_ppm~~50,000 ppm~Of the formation water.',
-'Use estimates for B, μ, ct~prism_well_pvt_use~~~Copies the three results into the fields above.',
+'Use estimates for B, μ, ct~prism_well_pvt_use~~~Accepts the three estimates, so they no longer count as typical. A value that stands in a field is kept: empty the field first.',
 'So~prism_ft_ct_So~~~Saturations of the compressibility builder. Blank ones come from the PVT card. Together they must be 1.', 'Sw~prism_ft_ct_Sw~~~Water saturation.', 'Sg~prism_ft_ct_Sg~~~Free gas in the pores. A few percent of it rule c_t.',
 'co~prism_ft_ct_co~~~Blank: from the correlation.', 'cw~prism_ft_ct_cw~~~Blank: from the correlation.', 'cg~prism_ft_ct_cg~~~Blank: from the gas at reservoir pressure.', 'Rock compressibility~prism_ft_ct_method~~Hall (1953)~Which chart gives the rock part. Entered value takes your own.',
 'φ~prism_ft_ct_phi~~~For the rock chart. Blank: from Well & Test.', 'cf~prism_ft_ct_cf~~~Only with Entered value.', 'Calculate~prism_ft_ct_calc~~~Fills the table of terms.', 'Write ct to Well & Test~prism_ft_ct_apply~~~Puts the sum into the field above.'],
@@ -137675,7 +137676,7 @@ quick: ['Type one row per change: the hour it began, and the new rate. A shut-in
 inputs: ['Time and rate rows~prism_mrate_new_t~~~Hours on the clock of the record, and STB/d or Mscf/d. The first row is the start of flow, usually 0.', 'New rate~prism_mrate_new_q~~~A rate with its unit is taken too, such as 135 m³/d.', '+ Add row~prism_mrate_add~~~Same as Enter in the last cell.'],
 outputs: ['The chart~Your steps in blue over the pressure.', 'The line under the table~Says whether the rates of the file or those of the table are in use.'],
 method: ['A build-up remembers how the well flowed before. With the steps PRiSM adds the effect of every rate (superposition). With one average rate the late build-up bends and looks like a fault or a boundary.'],
-limits: ['A row in the table takes the place of the whole rate column of the file.', 'Above 20 changes the derivative runs on plain Δt. Join small choke changes to one step of the same volume.'],
+limits: ['A row in the table takes the place of the whole rate column of the file.', 'With more than 20 changes the page shows one period, and a flowing record runs on plain Δt. Join small choke changes to one step of the same volume.'],
 example: ex('A file without rates', ['The pressure drops for 8 hours and then builds up.', 'Rows: 0 and 850, 8 and 0.'], ['② Flow periods shows a drawdown from 0 to 8 h and a build-up after it.']),
 problems: ['How exact must the times be?~The shut-in to the second when you want storage and skin. Earlier changes to a tenth of the time since they happened.', 'I have only daily volumes~Use them for the days before. For the last hours before the shut-in take the measured rate.'],
 related: ['prism:periods', 'testlog', 'oilgas'] };
@@ -137842,10 +137843,10 @@ problems: ['Two models fit the same~Report the simpler one and name the other. A
 related: ['prism:fit', 'prism:usercurves', 'prism:design'] };
 
 var skin = { id: 'skin', title: 'Skin check', keywords: ['confidence', 'IARF window', 'mechanical skin', 'uncertainty', 'line against match'],
-quick: ['Read **Confidence** on top: how often k and [[glossary#skin|skin]] were right in calibration tests with this label.', '**Line vs match**: agree means the straight line and the model tell the same.', '**Skin uncertainty S_err** is the ± to write behind the skin.', 'Low? Open **Reasons for the confidence**: each line names what is missing.', 'Tick **Completion data** to see how much of the skin is real damage.'],
+quick: ['Read **Confidence** on top: how often k and [[glossary#skin|skin]] were right in calibration tests with this label.', '**Line vs match**: agree means the straight line and the model tell the same.', '**Skin uncertainty S_err** is the ± to write behind the skin.', 'Low? Open **Reasons for the confidence**: each line names what is missing.', 'Open **Mechanical skin** and tick **Completion data** to see how much of the skin is real damage.'],
 inputs: ['Use this window for the straight line~prism_skc_usewin~~~Takes the window found here for the line on ③ Diagnose.', 'Completion data~prism_skc_cmp_on~~off~Tick it to split the skin.', 'Open interval h_w~prism_skc_hp~~blank = h~Perforated length.', 'Top of layer to interval~prism_skc_htop~~0 ft~From the top of the pay to the first perforation.', 'Deviation θ~prism_skc_theta~~0°~Through the pay, up to 75°.', 'kv/kh low~prism_skc_kvlo~~0.1~Lowest value you can believe.', 'kv/kh high~prism_skc_kvhi~~1~Highest value. The result is a range between the two.',
 'Run C-held refits~prism_skc_cheld~~~Fits again with other storage, to see whether the skin moves.', 'Cancel~prism_skc_cheld_cancel~~~Stops them.'],
-outputs: ['Confidence~High or medium: use k and S. Low: write estimate behind them, or test longer.', 'agree, disagree~Disagree: line or model does not read radial flow. Check window and period, then the model.', 'Grade~Good: a log cycle or more of flat derivative, safely after storage. Fair: half a cycle, or a doubt about the start.', 'S_err~From the scatter, the window, the closing time and the difference between line and match.', 'Input sensitivity~What 20 % on h, φ, c_t, r_w, B or μ does. It shows which input to check.', 'Δp skin, Flow efficiency, PI ratio~What the skin costs, from the model.', 'Expected IARF reach~Hours the test needs for a fair and for a good window.', 'Mechanical skin~Total less the parts of opening and slant.'],
+outputs: ['Confidence~High or medium: use k and S. Low: write estimate behind them, or test longer.', 'agree, disagree~Disagree: line or model does not read radial flow. Check window and period, then the model.', 'Grade~Good: a log cycle or more of flat derivative, safely after storage. Fair: half a cycle, or a doubt about the start.', 'S_err~From the scatter, the window, the closing time and the difference between line and match.', 'Input sensitivity~What 20 % on h, φ, c_t, r_w, B or μ and 10 % on the rate do. It shows which input to check.', 'Δp skin, Flow efficiency, PI ratio~What the skin costs, from the model.', 'Expected IARF reach~Hours the test needs for a fair and for a good window.', 'Mechanical skin~Total less the parts of opening and slant.'],
 verdicts: ['⚠~Drawdown or injection period~The rules were made for build-ups. Take the label as a hint.'],
 method: ['The page finds the earliest flat window by itself and draws a line. It compares the line with the model and adds up what can move the skin. The labels were calibrated on made-up build-ups with known answers.'],
 limits: ['It knows nothing about a wrong h, B or rate.', 'The skin of the perforations themselves is not split off.', 'Injection and drawdown periods: indicative only.'],
@@ -137866,7 +137867,7 @@ related: ['prism:fit', 'prism:compare', 'prism:report'] };
 var interp = { id: 'interp', title: 'Interpretation', keywords: ['summary', 'findings', 'actions', 'damage'],
 quick: ['Read the headline, then the text. It is made from the numbers of the fit.', 'Check the word behind the text: high, medium or low, and the reason.', 'Take the **Suggested actions** as a list to discuss, not as an order.', 'Write your own view under **Analyst comments** on ⑤ Report.'],
 inputs: ['Compute~prism_plt_compute~~~Layer contributions, see [[prism#plt|its own page]].', 'Export CSV~prism_plt_export~~~Rates per layer as a table.', 'Run~prism_inv_run~~~Rate from pressure, see [[prism#inverse|its own page]].', 'Save as analysis set~prism_inv_save~~~Keeps the record with the rates found.'],
-outputs: ['Findings~Storage, skin and flow capacity in words. Skin up to 5 is mild damage, up to 10 moderate, above it severe.', 'Suggested actions~What the numbers usually lead to.', 'Cautions & fit notes~What makes the result weaker. Read them before you send it.'],
+outputs: ['Findings~Storage, skin and flow capacity in words. Skin up to 2 counts as clean, up to 5 as mild damage, up to 10 as moderate.', 'Suggested actions~What the numbers usually lead to.', 'Cautions & fit notes~What makes the result weaker. Read them before you send it.'],
 verdicts: ['⚠~Confidence is medium~A typical value is in use, or the data leave a result open. The same line names it.'],
 method: ['Fixed rules turn the values into sentences. No text leaves your device.'],
 limits: ['It knows only this test. Offset wells, logs and the completion are for you to add.'],
@@ -137876,8 +137877,8 @@ related: ['prism:skin', 'prism:report'] };
 
 // ── ⑤ Report, the results beside the page, the tools ────────────────────
 var report = { id: 'report', title: 'Report', alias: ['step-5'], keywords: ['PDF', 'workbook', 'comments', 'Quick Report'],
-quick: ['Untick what you do not need under **In the report**.', 'Write your **Analyst comments**. They are printed with the report.', 'Read the page at the right from top to bottom: it is what will be printed.', 'Press **PDF** in the header. ▾ beside it has the report with all plots, the document, the workbook and the table.', 'Client and well names come from Client & Well Info.'],
-inputs: ['Analyst comments~prism_report_notes~~~What happened during the test, and why you trust the result or not.', 'In the report~~~all on~Each line adds or takes one part.', 'Edit inputs~prism_report_goto_inputs~~~Goes back to the well values.'],
+quick: ['Read the page at the right from top to bottom: it is what will be printed. A line under **In the report** takes you to that part.', 'Write your **Analyst comments**. They are printed with the report.', 'Press **PDF** in the header. ▾ beside it has the report with all plots, the document, the workbook and the table.', 'Client and well names come from Client & Well Info.'],
+inputs: ['Analyst comments~prism_report_notes~~~What happened during the test, and why you trust the result or not.', 'In the report~~~~The list of the parts. Press a line to see that part in the preview.', 'Edit inputs~prism_report_goto_inputs~~~Goes back to the well values.'],
 outputs: ['Key results~Value, 95 % range, unit, and where it comes from: regression, derived or typed.', 'Inputs and where they came from~Entered, from the file, or default. A reader looks here first.', 'Skin check~Why the confidence is what it is.'],
 verdicts: ['⚠~Inputs changed after this fit~The numbers belong to other inputs. Press Analyse before you send it.', '⚠~default — not confirmed~Enter the value or accept it under Well & fluid.', '⚠~not shown: enter~A typical value stands behind this result, so it is held back.'],
 method: ['The report reads the last fit and the last line. Quick Report takes one line of it into the job report.'],
@@ -137906,7 +137907,7 @@ related: ['prism:load', 'prism:fit'] };
 var design = { id: 'design', title: 'Test programme', keywords: ['test design', 'duration', 'how long to shut in', 'radius of investigation', 'flaring'],
 quick: ['Type **k (md)**, **Skin S** and **Storage C** as you expect them, from offset wells or logs. Take the lowest k you can believe.', 'Fill the **Schedule**: hours and rate of each flow, hours of each shut-in.', 'Tick what the last period has to show under **Objectives**.', 'Press **Run plan** and read **Met in the last period**.', 'Change hours until every line you need has ✓ at P90, then **Keep for the report**.'],
 inputs: ['Run plan~prism_dz_run~~~Runs the schedule, then again with h, φ, c_t and μ varied.', 'Cancel~prism_dz_cancel~~~Stops the run.', 'Keep for the report~prism_dz_keep~~~Prints the programme with the report.', 'Clear~prism_dz_clear~~~Empties the result.', 'Cost this programme~prism_dz_cost~~~Sends the periods to Programme & cost of [[testlog]].',
-'Model, k, S, C~~~homogeneous, 10 md, 0, 0.01~Storage of a well shut at surface is about 0.01 bbl/psi, with a downhole valve about 100 times less.', 'x_f or L_h~~~~Half-length of a fracture, or length of a horizontal well.', 'r_inv target, Boundary distance~~~500 ft~How far you want to see. Four times the hours see twice as far.', 'Gauge resolution, Gauge drift~~~0.01 psi~Of the gauge you will run.', 'Uncertainty sweep~~~±20 %, 16 samples~How unsure h, φ, c_t and μ are. The same seed gives the same answer.', 'GOR for flaring~~~~For the gas to burn and its CO2.'],
+'Model, k, S, C~~~homogeneous, 10 md, 0, 0.01~Storage of a well shut at surface is about 0.01 bbl/psi, with a downhole valve about 100 times less.', 'x_f or L_h~~~~Half-length of a fracture, or length of a horizontal well.', 'r_inv target, Boundary distance~~~500 ft, blank~How far you want to see. Four times the hours see twice as far.', 'Gauge resolution, Gauge drift~~~0.01 psi~Of the gauge you will run.', 'Uncertainty sweep~~~±20 %, 16 samples~How unsure h, φ, c_t and μ are. The same seed gives the same answer.', 'GOR for flaring~~~~For the gas to burn and its CO2.'],
 outputs: ['Base (h), P10, P50, P90~Hours into the last period until the aim is reached. P90 is the careful one.', 'Met in the last period~Whether the base case gets there in the hours you gave.', 'r_inv at end~How far each period sees.', 'Flared gas, oil produced~Volumes of the programme.'],
 verdicts: ['✓~yes~Long enough in the base case. Check P90 too.', '✗~no~Too short. Lengthen the period, or use a downhole shut-in to cut the storage.', '⚠~without a GOR~No flared gas is counted. Type the GOR.', '⚠~No gauge in the register~Add the gauge under ① Data, Gauges & events, to check memory, battery and range.'],
 method: ['The page runs the model over your schedule. Storage is over when the derivative is within 10 % of a well without storage. Radial flow needs half a log cycle of flat derivative.'],
@@ -137939,7 +137940,7 @@ var usercurves = { id: 'usercurves', title: 'Own type curves', keywords: ['user-
 quick: ['Copy a table with the columns td and pd, a third one pd_prime when you have it.', 'Type a **Curve name**, paste the table and press **Load**.', 'Check the row in the list: number of points and range of td.'],
 inputs: ['Curve name~prism_uc_name~~~How it shows in the list.', 'Table~prism_uc_paste~~~td, pd and pd_prime, one row per time, from small to large times. A heading row is allowed.', 'Load~prism_uc_load~~~Checks the table and stores the curve.'],
 outputs: ['Curve list~Name, points and range of td. delete takes it away.'],
-method: ['Between two rows the page draws a straight line on log-log paper. Without pd_prime it works the derivative out itself.'],
+method: ['Between two rows the page draws a straight line, with td on a log scale and pd as it is. Without pd_prime it works the derivative out itself.'],
 limits: ['td and pd have no unit. Use the usual definitions, or k comes out wrong.', 'The curves are kept and listed. The model User-defined type curve has no field yet to choose one, so it cannot be fitted on the page.', 'Outside the table the last slope is carried on: give at least five log cycles.', 'The curves stay on this device.'],
 example: ex('Five rows', ['td 0.01, 0.1, 1, 10, 100 with pd 0.123, 0.567, 2.30, 4.61, 6.91.'], ['The list shows 5 points, td 1.00e-2 to 1.00e+2.']),
 related: ['prism:models', 'prism:hand'] };
@@ -137982,7 +137983,7 @@ outputs: ['Designer shut-in~Long enough for the outcome you expect. Radial flow 
 refs: [],
 related: ['prism:dfit-data'] }];
 
-return { guides: { prism: { route: 'prism', reviewed: 'v6.4', reviewedSrc: 'c5581a9f', units: 'field',
+return { guides: { prism: { route: 'prism', reviewed: 'v6.4', reviewedSrc: '796ed780', units: 'field', notice: 'PRiSM works in oilfield units: psia, hours, STB/d or Mscf/d, md, ft, cp. The Metric setting does not convert it. A field with a blue unit takes another unit behind the number, such as 12.8 m.',
 keywords: ['well test analysis', 'pressure transient', 'PTA', 'derivative', 'skin', 'build-up', 'DFIT'],
 purpose: 'Interprets a pressure test: permeability, [[glossary#skin|skin]], reservoir pressure and what lies around the well.',
 refs: [{ std: 'Bourdet (1989, 2002)', note: 'derivative and models' }, { std: 'Agarwal, Al-Hussainy and Ramey (1970)', note: 'storage and skin' }, { std: 'Horner (1951)', note: 'semilog lines' }, { std: 'Standing (1947), Vasquez and Beggs (1980)', note: 'oil properties' }],
@@ -172793,7 +172794,7 @@ Object.assign(H,{onShow:fill,renderBook,print,printRun:run,printItems:items,book
     add('fields', t.inputs.length ? rows(t.inputs.map(i => fieldRow(i, o)), o) : '');
     add('marks', (t.outputs.length ? rows(t.outputs.map(x => outRow(x, o)), o) : '') + (t.verdicts.length ? rows(t.verdicts.map(v => markRow(v, o)), o, 'help-verdicts') : ''));
     add('method', t.method.length || (t === arr(g.topics)[0] && arr(g.refs).length) ? paras(t.method, o) + (t === arr(g.topics)[0] ? refsHTML(g.refs, o) : '') : '');
-    add('limits', ul(t.limits, o));
+    add('limits', ul(t.limits, o) + (o.dock && g.units === 'field' ? '<p class="help-note">' + md(g.notice || FIELD_NOTE, o) + '</p>' : ''));
     if (ex && (ex.title || arr(ex.setup).length)) {
       add('example', (ex.title ? '<p><b>' + md(ex.title, o) + '</b></p>' : '') + ul(ex.setup, o) + (arr(ex.result).length ? '<p>Result:</p>' + ul(ex.result, o) : '') +
         (o.dock && ex.set && Object.keys(ex.set).length ? '<p><button type="button" class="wts-b" data-help-ex="1">Load this example</button></p>' : '') + (g.units === 'dual' ? '<p class="help-note">' + esc(METRIC_LINE) + '</p>' : ''));

@@ -300,7 +300,7 @@
     add('fields', t.inputs.length ? rows(t.inputs.map(i => fieldRow(i, o)), o) : '');
     add('marks', (t.outputs.length ? rows(t.outputs.map(x => outRow(x, o)), o) : '') + (t.verdicts.length ? rows(t.verdicts.map(v => markRow(v, o)), o, 'help-verdicts') : ''));
     add('method', t.method.length || (t === arr(g.topics)[0] && arr(g.refs).length) ? paras(t.method, o) + (t === arr(g.topics)[0] ? refsHTML(g.refs, o) : '') : '');
-    add('limits', ul(t.limits, o));
+    add('limits', ul(t.limits, o) + (o.dock && g.units === 'field' ? '<p class="help-note">' + md(g.notice || FIELD_NOTE, o) + '</p>' : ''));
     if (ex && (ex.title || arr(ex.setup).length)) {
       add('example', (ex.title ? '<p><b>' + md(ex.title, o) + '</b></p>' : '') + ul(ex.setup, o) + (arr(ex.result).length ? '<p>Result:</p>' + ul(ex.result, o) : '') +
         (o.dock && ex.set && Object.keys(ex.set).length ? '<p><button type="button" class="wts-b" data-help-ex="1">Load this example</button></p>' : '') + (g.units === 'dual' ? '<p class="help-note">' + esc(METRIC_LINE) + '</p>' : ''));

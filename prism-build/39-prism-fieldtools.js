@@ -901,7 +901,7 @@
     var STYLE_ID = 'prism_ft_style';
     var CSS = [
         '.prism-ft { display:flex; flex-direction:column; gap:10px; font-size:12.5px; color:var(--text); min-width:0; }',
-        '.prism-ft-grid.fg.wts-line { --wts-n:3; --wts-fw:104px; --wts-uw:0px; } .main[data-w=l] .prism-ft-grid.fg.wts-line { --wts-n:2; }',
+        '.prism-ft-grid.fg.wts-line { --wts-n:3; --wts-fw:104px; --wts-uw:0px; } .main[data-w=l] .prism-ft-grid.fg.wts-line { --wts-n:2; } @media (pointer:coarse) { .prism-ft-grid.fg.wts-line { --wts-n:2; } .main[data-w=s] .prism-ft-grid.fg.wts-line { --wts-n:1; } }',
         '.prism-ft input, .prism-ft select { width:100%; min-width:0; background:var(--bg1); border:1px solid var(--border); color:var(--text); border-radius:6px; padding:6px 7px; font:inherit; font-size:12.5px; }',
         '.prism-ft-tw { overflow-x:auto; max-width:100%; -webkit-overflow-scrolling:touch; }',
         '.prism-ft table { width:100%; border-collapse:collapse; font-size:12px; }',

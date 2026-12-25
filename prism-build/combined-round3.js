@@ -3828,7 +3828,7 @@
         var primary = (kind === 'primary');
         return '<button type="button" id="' + id + '" class="btn ' + (primary ? 'btn-primary' : 'btn-secondary') + '"'
             + (disabled ? ' disabled' : '') + (title ? ' title="' + _esc(title) + '"' : '')
-            + ' style="padding:6px 12px; min-height:32px; border-radius:4px; font-size:12px; font-weight:600; cursor:pointer;'
+            + ' style="padding:6px 12px; min-height:var(--prism-tap,32px); border-radius:4px; font-size:12px; font-weight:600; cursor:pointer;'
             + ' border:1px solid ' + (primary ? C.accent : C.border) + '; background:' + (primary ? C.accent : C.panel)
             + '; color:' + (primary ? '#0d1117' : C.text) + ';' + (disabled ? ' opacity:.55; cursor:default;' : '') + '">'
             + _esc(label) + '</button>';
@@ -7651,7 +7651,7 @@ G.PRiSM_renderDatasetsPanel = function (container, opts) {
         }).catch(function (err) { say('Save failed: ' + (err && err.message || err), 'err'); });
     });
     bExp.id = 'prism_dsets_export';
-    [bAdd, bImp, bExp].forEach(function (b) { b.style.marginRight = '0'; b.style.minHeight = '32px'; actions.appendChild(b); });
+    [bAdd, bImp, bExp].forEach(function (b) { b.style.marginRight = '0'; b.style.minHeight = 'var(--prism-tap,32px)'; actions.appendChild(b); });
     wrap.appendChild(actions);
     wrap.appendChild(msg);
     wrap.appendChild(gHost);

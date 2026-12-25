@@ -14,7 +14,7 @@ const { patch } = require('../help-host-patch');
 const MODEL = require('./_help-model');
 
 const WP = 'HELP';
-const CONTENT = ['start', 'overview', 'metering', 'welltest', 'simcourse', 'wpcourse', 'production', 'livedata', 'safety', 'process', 'flare', 'utilities', 'manifest', 't-start', 't-metering', 't-wells', 't-process']
+const CONTENT = ['start', 'overview', 'metering', 'welltest', 'simcourse', 'wpcourse', 'production', 'livedata', 'safety', 'process', 'flare', 'utilities', 'manifest', 't-start', 't-metering', 't-wells', 't-process', 't-prism']
   .map((g) => '48-calc-help-' + g + '.js');
 const FIX = {
   guides: {
@@ -22,7 +22,7 @@ const FIX = {
     flare: { route: 'flare', reviewed: 'v3.3.2', units: 'dual', keywords: ['burner boom'], purpose: 'Radiation and noise from the flare or burner boom.',
       what: ['Fixture guide. Amp & volt readings; see the orifice notes on plate selection by category.'], when: ['a', 'b'], steps: ['one', 'two', 'three'], related: ['prv'] },
     prism: { route: 'prism', reviewed: 'v3.3.2', units: 'field', purpose: 'Pressure-transient analysis at {{150|pressureG}}.', what: ['Fixture.'],
-      parts: [1, 2, 3, 4, 5].map((n) => ({ id: 'step-' + n, title: 'Step ' + n, what: ['Part ' + n + '.'] })).concat([{ id: 'tools', title: 'Tools', what: ['The drawer.'] }]) },
+      parts: ['load', 'periods', 'plot', 'fit', 'report'].map((n) => ({ id: n, title: 'Step ' + n, what: ['Part ' + n + '.'] })).concat([{ id: 'tools', title: 'Tools', what: ['The drawer.'] }]) },
     releasenotes: { route: 'releasenotes', title: 'Release Notes', reviewed: 'v3.3.2', units: 'none', purpose: 'What changed in each version.', what: ['Fixture.'] },
     wts: { route: 'wts', reviewed: 'v3.3.2', units: 'dual', purpose: 'Dynamic replay around a steady design calculation.', what: ['Fixture.'],
       parts: [{ id: 'reference', title: 'Reference', what: ['The reference.'] }, { id: 'inputs', title: 'Inputs', what: ['Which pressure goes where.'] }] },
@@ -150,10 +150,10 @@ module.exports = [
       assert.ok(step >= 1, 'PRiSM_currentStep');
       const D = W.WTS_help.dock;
       app.key(app.el('pgBody'), 'F1');
-      assert.strictEqual(D.topic(), 'prism:step-' + step);
+      assert.strictEqual(D.topic(), 'prism:plot');      // 6.4: the view that is open names its topic
       assert.ok(/in oilfield units/.test(txt(app.el('help_dock'))), 'field-units notice');
-      W.WTS_help.openPage('prism', { section: 'step-' + step });
-      assert.ok(app.el('help-prism-step-' + step), 'the part is rendered with its id on the Help page');
+      W.WTS_help.openPage('prism', { section: 'plot' });
+      assert.ok(app.el('help-prism-plot'), 'the part is rendered with its id on the Help page');
       assert.ok(/PRiSM works in oilfield units/.test(txt(app.el('help_main'))), 'field-units notice there');
       app.hook.nav('prism');
       app.flush(300);
