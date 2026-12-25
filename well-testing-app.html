@@ -1384,12 +1384,20 @@ function _baseNote(b) {
 function __unitCat(el) {
     return (el.dataset && el.dataset.wtsUnitCat) || (el.getAttribute && el.getAttribute('data-wts-unit-cat')) || null;
 }
+// 6.3: a field as it stands on the screen {v, memo}. Inside an event of the page body `.value` of a tagged field is the STORED unit: read as a
+// shown value it was converted twice (a metric entry followed at once by a link to another page was saved in the wrong unit). While an entry of
+// a strip is open, the last finished value counts (WTS_ui.committed).
+function __fieldNow(el) {
+    const o = window.WTS_ui && typeof window.WTS_ui.committed === 'function' ? window.WTS_ui.committed(el) : null, U = window.WTS_units;
+    if(o) return o;
+    return { v: el.tagName === 'INPUT' && U && typeof U.displayValue === 'function' ? U.displayValue(el) : String(el.value), memo: el.__wts_memo };
+}
 function __ctrlValue(el) {
     const t = __ctrlType(el);
     if(t === 'checkbox' || t === 'radio') return !!el.checked;
     if(el.tagName === 'SELECT' && el.multiple) return Array.from(el.options).filter(o => o.selected).map(o => o.value);
-    const v = String(el.value);
-    const cat = __unitCat(el), U = __unitsApi(), memo = el.__wts_memo;
+    const now = __fieldNow(el), v = now.v;
+    const cat = __unitCat(el), U = __unitsApi(), memo = now.memo;
     // the exact canonical text while the field still shows what the units layer wrote, in both unit systems
     if(cat && U && memo && memo.cat === cat && memo.shown === v && memo.canon != null) return String(memo.canon);
     if(cat && U && U.getSystem() === 'metric') {
@@ -2965,7 +2973,7 @@ function _ctlValue(c) {
     if(c.type === 'checkbox') return c.checked ? 'Yes' : 'No';
     if(c.type === 'radio') return _cleanText(c.closest('label')) || c.value;
     if(c.tagName === 'SELECT') { const o = c.options[c.selectedIndex]; return o ? o.text.trim() : String(c.value||''); }
-    const v = String(c.value || '').trim();
+    const v = String((c.tagName === 'INPUT' ? __fieldNow(c).v : c.value) || '').trim();
     // Tidy binary-float artefacts from unit conversions (16.695999999999998 → 16.696).
     return /^-?\d*\.\d{9,}$/.test(v) ? String(Number(parseFloat(v).toPrecision(10))) : v;
 }
