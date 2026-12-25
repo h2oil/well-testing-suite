@@ -217,12 +217,13 @@ module.exports = [
       run.events.steps = [1, 2, 3, 4, 5].map((q, i) => ({ dir: 'up', q: q, t0: i * 0.1, t1: i * 0.1 + 0.1, pSettled: 5000 + 300 * q, n: 20 }));
       const u = x('dfitStepRate'); assert.strictEqual(x('dfitStepRate'), u, 'step-rate, second call'); assert(!/Cannot read/.test(u), u);
       const want = ['', 'dfit', 'dfit-closure', 'dfit-closure', 'dfit-aca', 'dfit-report'];
+      const D = W.WTS_help.dock;                       // 6.3: the ? button opens the panel beside the page; it follows the step and the mode
       for (let s = 1; s <= 5; s++) {
-        W.PRiSM_gotoStep(s); app.flush(100); app.click('pgHelpBtn'); app.flush(100);
-        assert.strictEqual(W.WTS_help.view().sec, want[s], 'step ' + s); app.openPRiSM(); app.flush(50);
+        W.PRiSM_gotoStep(s); app.flush(100); if (s === 1) app.click('pgHelpBtn'); app.flush(100);
+        assert.strictEqual(D.isOpen() && D.topic(), 'prism:' + want[s], 'step ' + s);
       }
-      W.PRiSM.setMode('transient'); W.PRiSM_gotoStep(2); app.flush(100); app.click('pgHelpBtn'); app.flush(100);
-      assert.strictEqual(W.WTS_help.view().sec, 'step-2');
+      D.close(); W.PRiSM.setMode('transient'); W.PRiSM_gotoStep(2); app.flush(100); app.click('pgHelpBtn'); app.flush(100);
+      assert.strictEqual(D.topic(), 'prism:step-2');
     },
   },
   {

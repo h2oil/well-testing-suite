@@ -70,7 +70,7 @@ module.exports = [
       const W = app.win;
       seed50(app);
       app.hook.nav('wellperf'); app.flush(300);
-      assert.strictEqual(h(app.el('wpv_int_res').innerHTML), BASE.wpCardRes, 'card results');
+      assert.strictEqual(h(app.el('wpv_int_res').innerHTML.replace(/ (role="heading"|aria-level="\d")/g, '')), BASE.wpCardRes, 'card results');      // 6.3: the titles of result boxes are headings for screen readers
       const rep = W.collectPageReport(app.el('pgBody'), { charts: false }); rep.date = '';
       assert.strictEqual(h(J(rep)), BASE.wpReport, 'Well Performance report model');
       assert.ok(app.el('wpv_int_link') && app.el('wpv_int_link').classList.contains('rp-skip'), 'the 5.2 link box exists and is rp-skip');

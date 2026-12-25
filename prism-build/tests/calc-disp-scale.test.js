@@ -494,7 +494,7 @@ module.exports = [
         open(app2, 'complfluids', 'cmf_root');
         assert.rel(app2.win.WTS_state.complfluids.sacks, imp.sacks, 1e-9, 'restored and recalculated');
         app2.hook.nav('home');
-        const tiles = app2.findAll('.dash-card').map((c) => String(c.querySelector('h3').textContent).trim());
+        const tiles = app2.findAll('.dash-card').map((c) => c.title.split(': ')[0]);      // 6.3: a long name gives way to the name of the menu row, the full one stands in the tooltip
         ['SO2 / H2S Dispersion Screening', 'Scale & Water Analysis', 'Cement & Completion Fluids'].forEach((x) => assert.ok(tiles.indexOf(x) !== -1, 'tile ' + x));
         ['dispersion', 'scale', 'complfluids'].forEach((k) => {
           const e = app2.win.WTS_calcRegistry[k];
