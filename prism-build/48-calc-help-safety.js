@@ -47,7 +47,7 @@ example: { title: DEF, setup: ['Heater shell: {{292|volumeFt3}} at {{23|temperat
 result: ['✗ FAIL: relief in 0.66 s, {{1971|gasVolumeStd}} vented. A pass needs {{24|pressureG}} or less.'],
 check: { kind: 'compute', fn: 'WTS_esdHiPilot_compute', tol: 0.002, input: { sectionVolume_ft3: 292, sectionGasTemp_F: 23, gasFlowRate_MMscfd: 39.28, gasSG: 0.78, esdResponseTime_s: 5, hiPilotSetting_psig: 112, rdSetting_psig: 125, mawp_psig: 125, gasModel: 'real' },
 expect: { pass: false, timeToReachRV_s: 0.6637 } } },
-pitfalls: ['Treat a small margin as a fail.', 'Act on each caution in the notes: a hi-pilot less than 10 % below the MAWP or within {{5|pressure}} of the RV, an RV above the MAWP, gas below {{-40|temperature}}, a gas SG outside 0.55–1.20.'],
+pitfalls: ['Treat a small margin as a fail.', 'Act on each caution in the notes: a hi-pilot less than 10 % below the MAWP or within {{5|pressure}} of the RV. Also an RV above the MAWP, gas below {{-40|temperature}}, a gas SG outside 0.55–1.20.'],
 refs: [{ std: 'ASME BPVC VIII-1 UG-134; API 520 Part I', note: 'relief set pressure' }, { std: 'API RP 14C', note: 'safety devices' }],
 related: ['esdlo', 'prv', 'liquidline'],
 shots: [Sh('view', 'both', 'ESD Hi-Pilot inputs', '', ['#wts_esdhi_loc~1']),
