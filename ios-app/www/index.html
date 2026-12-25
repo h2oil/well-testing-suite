@@ -253512,7 +253512,7 @@ function renderWTS(body){
         ${cell('wts_Qg','Gas Rate (MMSCFD)','Gas',0.5,10,' step="0.1"',now('rG','rates',1,1))}
         ${cell('wts_Qo','Condensate / Oil (BPD)','Oil',50,1000,'',now('rO','rates',1,1))}
         ${cell('wts_Qw','Water Rate (BPD)','Water',50,200,'',now('rW','water',1,1))}
-        ${calc('gor','Gas-oil ratio (scf/STB)','GOR',100,0,'Hold GOR: gas and oil then follow each other',now('rR','rates',1,1))}
+        ${calc('gor','Gas-oil ratio','GOR',100,0,'Hold GOR: gas and oil then follow each other',now('rR','rates',1,1))}
         ${calc('wc','Water cut (%)','Water cut',1,1,'Hold water cut: water then follows the oil',now('rB','water',1,1))}
         <div class="wts-cell" id="wts_bean_cell">
         ${leg('wts_bean','Adjustable choke bean (64ths)','Adjustable, /64&Prime;',32,'adj')}

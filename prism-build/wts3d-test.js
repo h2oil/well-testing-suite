@@ -1387,8 +1387,8 @@ const SECTION_C = (G, src) => {
       } finally { G.localStorage = keep; }
     }],
     ['38: CSS carries the iOS min-height neutraliser, z-stack and the blur budget', () =>
-      /\.wtsl-viz button\{min-height:0/.test(I.CSS) && /\.wtsl-viz\.is-max\{position:fixed;inset:0;z-index:1000/.test(I.CSS) &&
-      (I.CSS.match(/[^-]backdrop-filter:blur/g) || []).length === 1 && /@media \(pointer:fine\)/.test(I.CSS) || 'css'],
+      /\.wtsl-viz button\{min-height:0/.test(I.CSS) && /\.wts-live--max\{position:fixed;inset:0;z-index:1000/.test(I.CSS) &&
+      (I.CSS.match(/[^-]backdrop-filter:blur/g) || []).length === 0 && /@media \(pointer:coarse\)/.test(I.CSS) || 'css'],   // 6.4: nothing lies over the picture, so nothing blurs it
     // ── host patch + build scripts (Engineer C) ──
     ['host patch: every anchor applicable once against the current well-testing-app.html (--check)', () => {
       const r = require('./wts-host-patch.js').patch(fs.readFileSync(HOST, 'utf8'), { dryRun: true });
