@@ -5,7 +5,9 @@
  * screen, canvas for the report. Every fact comes from the rig view (WTS_simRig); this file only decides where it stands and how it looks.
  *
  *   arrange(view, box)        where everything stands: columns, heights, the route of every line. box = {w, h, left}; left = where the lower row may start
- *   need(view)                the smallest sheet in units on which nothing touches {w, h}
+ *   need(view, few)           the smallest sheet in units on which nothing touches {w, h}; few = with fewer texts; tiny(view) = the same for the smallest step
+ *   fitBox(view, w, h)        the step of detail for a box in px: all texts | fewer texts (one circle for a group of switches, no set points, sizes, line
+ *                             numbers) | the items with their main numbers. Zoom gives more room and so more texts
  *   shapes(view, A, say, o)   the list: layers of ['p', class, path] and ['t', class, anchor, x, y, text]. The same spread always gives the same number of
  *                             shapes in the same order (what is not there now has an empty path or text), so a painter only writes what differs
  *   sheet(view, say)          the full sheet with frame, tables, legend and title block, 1.6 to 1
