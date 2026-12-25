@@ -13968,7 +13968,7 @@ function createController(vizEl, mopts) {
         hv('rW', wat, 'liquidRate'); reading('rW', wat, Qw); setText(E.h.rWA, trendArrow('water', wat, 1.5 * Qw));
         // release 4.1: the headline is the total GOR; the sub-line 'G1 n · G2 n' (GOR1 separator · GOR2 tank) while the LP line is in service
         var gT = gorOf(st, 'tot'), gSpan = Qo > 0 ? 1.5 * Qg * 1e6 / Qo : 0;
-        hv('rR', gT, 'gor'); reading('rR', gT, Qo > 0 ? Qg * 1e6 / Qo : NaN); setText(E.h.rRA, trendArrow('gor', gT, gSpan));
+        hv('rR', gT, 'gor'); if (E.h.rR && E.h.rR.closest) E.h.rR.closest('.wts-now').classList.toggle('is-long', E.h.rR.textContent.length > 5); reading('rR', gT, Qo > 0 ? Qg * 1e6 / Qo : NaN); setText(E.h.rRA, trendArrow('gor', gT, gSpan));
         var g2v = gorOf(st, 2), subOn = lpOn(st) && !(st.rates && st.rates.separated === false);
         trendArrow('gor2', g2v, gSpan);
         if (E.h.rR && E.h.rR.closest) setAttr(E.h.rR.closest('.wts-now'), 'title', subOn ? gorSub(st) + ' — ' + HUD_GOR_TIP : HUD_GOR_TIP);

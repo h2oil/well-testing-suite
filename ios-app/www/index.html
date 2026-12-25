@@ -83805,7 +83805,7 @@ function createController(vizEl, mopts) {
         hv('rW', wat, 'liquidRate'); reading('rW', wat, Qw); setText(E.h.rWA, trendArrow('water', wat, 1.5 * Qw));
         // release 4.1: the headline is the total GOR; the sub-line 'G1 n · G2 n' (GOR1 separator · GOR2 tank) while the LP line is in service
         var gT = gorOf(st, 'tot'), gSpan = Qo > 0 ? 1.5 * Qg * 1e6 / Qo : 0;
-        hv('rR', gT, 'gor'); reading('rR', gT, Qo > 0 ? Qg * 1e6 / Qo : NaN); setText(E.h.rRA, trendArrow('gor', gT, gSpan));
+        hv('rR', gT, 'gor'); if (E.h.rR && E.h.rR.closest) E.h.rR.closest('.wts-now').classList.toggle('is-long', E.h.rR.textContent.length > 5); reading('rR', gT, Qo > 0 ? Qg * 1e6 / Qo : NaN); setText(E.h.rRA, trendArrow('gor', gT, gSpan));
         var g2v = gorOf(st, 2), subOn = lpOn(st) && !(st.rates && st.rates.separated === false);
         trendArrow('gor2', g2v, gSpan);
         if (E.h.rR && E.h.rR.closest) setAttr(E.h.rR.closest('.wts-now'), 'title', subOn ? gorSub(st) + ' — ' + HUD_GOR_TIP : HUD_GOR_TIP);
@@ -253699,7 +253699,7 @@ function wtsFrame(root){
         const box=p=>[...res.children].find(b=>{const t=q('.rbox-title',b);return t&&t.textContent.indexOf(p)===0&&(p!=='Heater'||t.textContent.indexOf('Heater choke')!==0);}),row=(b,p)=>{const x=b&&[...b.querySelectorAll('.rrow')].find(r=>q('.rl',r)&&q('.rl',r).textContent.trim().indexOf(p)===0);return x?q('.rv',x).textContent.trim():'';};
         const rows=b=>b?[...b.querySelectorAll('tr')].map(r=>[...r.children].map(c=>c.textContent.trim())):[],st=x=>/^(EXCEED|FAIL|HYDRATE|✗)/i.test(x)?'bad':/^(OK|✓)/i.test(x)?'ok':'warn',L=[];
         // a window that is low has one line per answer: shorter names. The remark in brackets behind the name of a node stands in the table
-        const low=(document.querySelector('.main')||root).getAttribute('data-h')!=='ok',at=s=>String(s).replace(/\s*\([^)]*\)\s*$/,'');
+        const mn=document.querySelector('.main')||root,low=mn.getAttribute('data-h')!=='ok'||mn.getAttribute('data-w')==='m',at=s=>String(s).replace(/\s*\([^)]*\)\s*$/,'');
         const ck=box('Choke'),reg=row(ck,'Flow Regime'),pr=row(ck,'P Ratio');
         L.push({label:'Choke',value:reg?reg+(pr?', '+pr:''):'—',st:!reg?null:/limit/i.test(reg+row(ck,'Max Rate'))?'bad':'ok',open:'choke'});
         const sg=rows(box('Pipe Seg')),pc=(sg[0]||[]).findIndex(h=>/%/.test(h));let v=null;if(pc>0)sg.slice(1).forEach(r=>{const x=pn(String(r[pc]).replace('%',''));if(isFinite(x)&&(!v||x>v.x))v={x,n:r[0],s:r[r.length-1]};});
