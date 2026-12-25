@@ -12316,6 +12316,8 @@ function renderPipeSz(body){
         <div class="fg-item"><label>Gas Rate (MMSCFD)</label><input type="number" id="pp_qg" value="5" step="0.1"></div>
         <div class="fg-item"><label>API Gravity (&gt;10) or Liquid SG (&le;3) / Gas SG</label><input type="number" id="pp_sg" value="35" step="0.1"></div>
         <div class="fg-item"><label>Gas Max &Delta;P (% of inlet P)</label><input type="number" id="pp_dpmax" value="10" step="1" min="1" max="100"></div>
+        <div class="fg-item"><label>Temperature (&deg;F)</label><input type="number" id="pp_t" value="" step="any" placeholder="gas only, optional"></div>
+        <div class="fg-item"><label>Z-factor</label><input type="number" id="pp_z" value="" step="0.01" min="0.2" max="2" placeholder="gas only, optional"></div>
       </div>
       <div class="btn-row"><button class="btn btn-primary" onclick="calcPipeSz()">Calculate</button></div>
       <div id="pp_res"></div>
@@ -12345,11 +12347,11 @@ function renderPipeSz(body){
       <div class="btn-row"><button class="btn btn-primary" onclick="calcPipeErosion()">Check</button></div>
       <div id="ev_res"></div>
     </div></div></div>`;
-    loadInputs('pipesz',['pp_fluid','pp_p','pp_l','pp_ql','pp_qg','pp_sg','pp_dpmax']);
-    // The erosional card's inputs are tagged here (a host page; same categories the
+    loadInputs('pipesz',['pp_fluid','pp_p','pp_l','pp_ql','pp_qg','pp_sg','pp_dpmax','pp_t','pp_z']);
+    // The erosional card's inputs and the gas line temperature (6.2) are tagged here (a host page; same categories the
     // units manifest would use) — after loadInputs, so restored imperial values flip once.
     const U=window.WTS_units;
-    if(U&&U.tagInput){ const m={ev_p:'pressureG',ev_t:'temperature',ev_ql:'liquidRate',ev_glr:'gor',ev_id:'lengthSmall',ev_sand:'sandLoading'}; for(const id in m) U.tagInput(id,m[id]); }
+    if(U&&U.tagInput){ const m={pp_t:'temperature',ev_p:'pressureG',ev_t:'temperature',ev_ql:'liquidRate',ev_glr:'gor',ev_id:'lengthSmall',ev_sand:'sandLoading'}; for(const id in m) U.tagInput(id,m[id]); }
 }
 // Erosional velocity & sand quick check (roadmap #15), a card on Pipe Sizing.
 //   API RP 14E (5th ed., 1991) §2.5: Ve = C/√ρm [ft/s];
@@ -12428,11 +12430,11 @@ window.calcPipeErosion=function(){
     return r;
 };
 window.calcPipeSz=function(){
-    saveInputs('pipesz',['pp_fluid','pp_p','pp_l','pp_ql','pp_qg','pp_sg','pp_dpmax']);
+    saveInputs('pipesz',['pp_fluid','pp_p','pp_l','pp_ql','pp_qg','pp_sg','pp_dpmax','pp_t','pp_z']);
     const fluid=$('pp_fluid').value,P=parseFloat($('pp_p').value),L=parseFloat($('pp_l').value)*0.3048;
     const Ql=parseFloat($('pp_ql').value),Qg=parseFloat($('pp_qg').value),sgVal=parseFloat($('pp_sg').value);
     const pipes=[{nps:'1"',id:0.02664},{nps:'1.5"',id:0.04089},{nps:'2"',id:0.05250},{nps:'3"',id:0.07793},{nps:'4"',id:0.10226},{nps:'6"',id:0.15405},{nps:'8"',id:0.20272},{nps:'10"',id:0.25450},{nps:'12"',id:0.30480}];
-    let Q_m3s,rho,mu,vMin,vMax,Ve=null,dpLim=null,dpPct=null;
+    let Q_m3s,rho,mu,vMin,vMax,Ve=null,dpLim=null,dpPct=null,tzRows='',zWarn='';
     const ppErr=m=>{$('pp_res').innerHTML='<div class="val-error">'+m+'</div>';};
     if(!(L>=0)) return ppErr('Enter a line length &ge; 0.');
     // G5 fix: pressure drives the schedule label (and gas density) in BOTH modes — a blank
@@ -12450,15 +12452,30 @@ window.calcPipeSz=function(){
         if(!(sgVal>=0.3&&sgVal<=3)) return ppErr('Gas mode: enter the gas SG (air = 1, typically 0.55–1.5), not an API gravity.');
         dpPct=parseFloat($('pp_dpmax').value);
         if(!(dpPct>0&&dpPct<=100)) return ppErr('Enter a gas max &Delta;P between 0 and 100 % of inlet pressure.');
-        rho=(P+14.7)*sgVal*28.97/(0.9*10.7316*(80+460))*16.018;mu=0.000015;
+        // 6.2: line temperature and Z. Both blank = 80 °F and Z 0.9, as this page always assumed (now said); temperature alone =
+        // Z of the Gas PVT engine (Sutton + DAK) at the line pressure; a typed Z is used as typed.
+        const opt=id=>{ const el=$(id), bad=!!(el.validity&&el.validity.badInput), t=String(el.value).trim(); return bad?NaN:t===''?null:Number(t); };
+        const tIn=opt('pp_t'), zIn=opt('pp_z');
+        if(tIn!==null&&!(tIn>-459.67&&tIn<=1000)) return ppErr('Temperature must be above absolute zero and no more than '+_uFmt(1000,'temperature',0)+' (or blank).');
+        if(zIn!==null&&!(zIn>=0.2&&zIn<=2)) return ppErr('Z-factor must be between 0.2 and 2 (or blank).');
+        const T=tIn===null?80:tIn; let Z=zIn===null?0.9:zIn, zSrc='entered';
+        if(tIn!==null&&zIn===null){
+            const zr=typeof window.WTS_gaspvt_z==='function'?window.WTS_gaspvt_z({sg:sgVal,p:P+14.7,t:T}):null;
+            if(!zr||!zr.ok||!(zr.z>0)) return ppErr('Z could not be worked out'+(zr&&zr.errors&&zr.errors.length?' ('+_sepEsc(zr.errors[0])+')':'')+': enter the Z-factor.');
+            Z=zr.z; zSrc='Sutton + DAK'; zWarn=(zr.warnings||[]).map(x=>`<div style="color:var(--yellow);margin-top:8px">&#9888; Z-factor: ${_sepEsc(x)}</div>`).join('');
+        }
+        const tTxt=_uFmt(T,'temperature',1,'°F',1), rr=(l,v)=>`<div class="rrow"><span class="rl">${l}</span><span class="rv">${v}</span></div>`;
+        tzRows=tIn===null&&zIn===null ? rr('Assumed',tTxt+', Z '+__numFmt(3,3).format(Z)+'. Enter the line temperature.')
+            : rr('Line temperature',tTxt+(tIn===null?' (assumed)':' (entered)'))+rr('Z-factor',__numFmt(4,4).format(Z)+' ('+zSrc+')');
+        rho=(P+14.7)*sgVal*28.97/(Z*10.7316*(T+460))*16.018;mu=0.000015;
         // G5 fix: API RP 14E erosional velocity Ve = C/√ρ (C = 100 continuous, ρ lb/ft³, Ve ft/s).
         // The fixed 10–20 m/s band passed sizes above Ve once ρ > ~37 kg/m³.
         Ve=100/Math.sqrt(rho/16.018463)*0.3048;
         dpLim=dpPct/100*(P+14.7);
-        // Actual rate: Q = Qsc·(Psc/P)·(T/Tsc)·(Z/Zsc), Z = 0.9 (real-gas law, same Z as
+        // Actual rate: Q = Qsc·(Psc/P)·(T/Tsc)·(Z/Zsc), Psc = 14.7 psia, the standard base (real-gas law, same T and Z as
         // the density above so ρ·Q = ρsc·Qsc). The old code divided by Z, overstating
         // actual flow, velocity by 1/Z² ≈ 1.23× and ΔP by ~1.5×.
-        Q_m3s=Qg*1e6*14.7/(P+14.7)*(80+460)/520*0.9/86400*0.0283168;
+        Q_m3s=Qg*1e6*14.7/(P+14.7)*(T+460)/520*Z/86400*0.0283168;
         vMax=Math.min(20,Ve);vMin=vMax>10?10:0.5*vMax;   // band collapses only when Ve ≤ 10 m/s
     }
     const sch=P<=300?'SCH 40':P<=1000?'SCH 80':'SCH 160';
@@ -12484,7 +12501,7 @@ window.calcPipeSz=function(){
     // If no size sits inside the velocity band, fall back to the smallest size that meets
     // the hard limits (Ve, ΔP) — the gas/liquid minimum velocity is an economic guide only.
     const recUsed=rec||recHard;
-    const gasRows=Ve!=null?`<div class="rrow"><span class="rl">Gas Density</span><span class="rv">${fmt(rho,1)} kg/m&sup3; (${fmt(rho/16.018463,3)} lb/ft&sup3;)</span></div>
+    const gasRows=Ve!=null?`${tzRows}<div class="rrow"><span class="rl">Gas Density</span><span class="rv">${fmt(rho,1)} kg/m&sup3; (${fmt(rho/16.018463,3)} lb/ft&sup3;)</span></div>
       <div class="rrow"><span class="rl">Erosional Velocity V<sub>e</sub> (API RP 14E, C = 100)</span><span class="rv">${fmt(Ve,2)} m/s (${fmt(Ve/0.3048,1)} ft/s)</span></div>
       <div class="rrow"><span class="rl">Velocity Band Used</span><span class="rv">${fmt(vMin,2)} – ${fmt(vMax,2)} m/s</span></div>
       <div class="rrow"><span class="rl">Max &Delta;P (${fmt(dpPct,0)} % of inlet)</span><span class="rv">${_uFmt(dpLim,'pressure',1,'psi')}</span></div>`:'';
@@ -12493,7 +12510,7 @@ window.calcPipeSz=function(){
     $('pp_res').innerHTML=`<div class="rbox" style="margin-top:12px"><div class="rbox-title">Recommended: ${recUsed||'None'} (${sch})</div>
       ${gasRows}
       <table class="dtable"><tr><th>Size</th><th>Velocity (m/s)</th><th>Status</th><th data-wts-unit-label="pressure">&Delta;P (${_uMetric()?'kPa':'psi'})</th></tr>${rows}</table>
-      ${recNote}
+      ${zWarn}${recNote}
       <div style="font-size:11px;color:var(--text3);margin-top:6px">Velocity and &Delta;P use Sch 40 / STD bores; the schedule shown is a pressure-class guide only.${Ve!=null?' Gas &Delta;P is incompressible Darcy at inlet density — valid only while &Delta;P is a small fraction of inlet pressure.':''}</div></div>`;
 };
 
