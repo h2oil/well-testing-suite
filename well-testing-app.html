@@ -2290,7 +2290,9 @@ document.addEventListener('wts:unit-system-changed', (ev) => {
     });
 });
 // 6.2: host pages whose gauge pressures follow the site atmospheric pressure (_siteAtm): results on screen are worked out
-// again when it changes. Pages that are not open are marked by the stale list of the shell (v5-shell-host-patch.js).
+// again when it changes, and a captured one is captured again. Pages that are not open are marked by the stale list of the
+// shell (v5-shell-host-patch.js). The open page is marked here when it shows no result, or only a refusal: what the Quick
+// Report holds is then of the old pressure.
 const __PATM_RECALC = {
     oilgas:    [['calcOilGas','og_res']],
     seprate:   [['calcSepRate','sr_res']],
@@ -2298,11 +2300,17 @@ const __PATM_RECALC = {
     prv:       [['calcPRVgas','pg_res'], ['calcPRVsteam','ps_res']],   // the liquid equation and the inlet line use gauge differences only
 };
 document.addEventListener('wts:site-patm-changed', () => {
-    (__PATM_RECALC[page] || []).forEach(([fn, resId]) => {
+    if(!__PATM_RECALC[page]) return;
+    let ran = false;
+    __PATM_RECALC[page].forEach(([fn, resId]) => {
         const res = $(resId);
         if(!res || !res.querySelector || !(res.querySelector('.rrow') || res.querySelector('.val-error')) || typeof window[fn] !== 'function') return;
+        ran = true;
         try { window[fn](); } catch(e) { console.warn('[site pressure] recalc ' + fn + ' failed', e); }
     });
+    if(!_reportSnaps[page]) return;
+    if(!$('pgBody').querySelector('.rrow')) { if(window.WTS_shell && window.WTS_shell.markStale) window.WTS_shell.markStale([page], 'site atmospheric pressure'); }
+    else if(ran) window.WTS_snapshotNow();
 });
 // 4.7 (crosscut-02): the decimal-comma option changes the number format of every result. 50-a11y fires
 // 'wts:number-format-changed' and then a same-system 'wts:unit-system-changed', so the plug-in calculators, the Test
@@ -5986,7 +5994,7 @@ const WTS_shell = (function () {
         }
         document.addEventListener('wts:wellperf-model-changed', () => markStale(['welldyn'], 'the Well Performance model'));
         document.addEventListener('wts:base-conditions-changed', () => markStale(Object.keys(_reportSnaps || {}).filter(r => r !== page), 'standard conditions'));
-        document.addEventListener('wts:site-patm-changed', () => markStale(['aga3', 'choke', 'chokeflow', 'chokeperf', 'turbmeter', 'orifice', 'oilgas', 'seprate', 'sephand', 'prv'].filter(r => r !== page), 'site atmospheric pressure'));
+        document.addEventListener('wts:site-patm-changed', () => markStale(['aga3', 'choke', 'chokeflow', 'chokeperf', 'turbmeter', 'orifice', 'oilgas', 'seprate', 'sephand', 'prv', 'testlog'].filter(r => r !== page), 'site atmospheric pressure'));
         document.addEventListener('wts:ls-write', ev => {
             const k = ev && ev.detail && ev.detail.key;
             if (k === 'h2oil_client_info') markStale(Object.keys(_reportSnaps || {}).filter(r => r !== 'clientinfo' && r !== page), 'Client & Well Info');

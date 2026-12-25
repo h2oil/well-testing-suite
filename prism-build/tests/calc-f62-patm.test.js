@@ -101,6 +101,35 @@ module.exports = [
     },
   },
   {
+    name: 'F62 10.1 / 10.3 captured, left, returned, then the site pressure changes: with no result on screen (or only a refusal) the captured result is marked stale; a result on screen is worked out and captured again; Test Data Sheet in the stale list',
+    wp: WP, opts: { hostPatches: ['v5-shell'] },
+    run(app, assert) {
+      const w = app.win, state = (r) => w.WTS_shell.status(r).state, snaps = () => JSON.parse(w.localStorage.getItem('wts_report_snapshots') || '{}');
+      const wait = () => app.flush(2000), shown = (id) => !!app.el(id).querySelector('.rrow');
+      const open = (p, fn) => { go(app, p); const tab = { calcPRVsteam: 'prvt2', calcPRVliquid: 'prvt3' }[fn]; if (tab) { app.el(tab).click(); app.flush(5); } };
+      for (const [p, fn, res, v] of [['oilgas', 'calcOilGas', 'og_res', { og_sp: 10 }], ['seprate', 'calcSepRate', 'sr_res', {}], ['sephand', 'calcSepHandling', 'sh_res', { sh_p: 10, sh_pd: 0 }], ['prv', 'calcPRVgas', 'pg_res', {}], ['prv', 'calcPRVsteam', 'ps_res', {}]]) {
+        const what = p + ' ' + fn; site(app, null); open(p, fn); set(app, v); w[fn](); w.WTS_snapshotNow(); wait(); const old = JSON.stringify(snaps()[p].results);
+        go(app, 'home'); assert.strictEqual(state(p), 'result', what); open(p, fn); assert.ok(!shown(res), what + ': no result after the return');
+        site(app, 12.2); wait(); assert.ok(!shown(res), what + ': none is put there'); assert.strictEqual(state(p), 'stale', what + ', open'); assert.match(w.WTS_shell.status(p).text, /site atmospheric pressure/);
+        go(app, 'home'); assert.strictEqual(state(p), 'stale', what + ', left'); assert.strictEqual(JSON.stringify(snaps()[p].results), old);
+        // worked out on screen: the mark is gone; the next change is captured with it, not left behind in the report
+        open(p, fn); w[fn](); w.WTS_snapshotNow(); wait(); assert.strictEqual(state(p), 'result', what + ', recalculated'); assert.match(JSON.stringify(snaps()[p].results), /12\.200 psia \(site setting\)/);
+        site(app, 13); wait(); assert.strictEqual(state(p), 'result', what); assert.match(JSON.stringify(snaps()[p].results), /13\.000 psia \(site setting\)/, what + ': captured again');
+      }
+      // a refusal on screen: the captured rate is of the old pressure
+      site(app, null); go(app, 'oilgas'); set(app, { og_sp: -13, og_dp: 5 }); w.calcOilGas(); w.WTS_snapshotNow(); wait(); assert.strictEqual(state('oilgas'), 'result');
+      site(app, 12.2); wait(); assert.ok(app.el('og_res').querySelector('.val-error')); assert.strictEqual(state('oilgas'), 'stale', 'refused');
+      // the liquid equation of Pressure Relief does not use it: its result is not marked
+      site(app, null); go(app, 'home'); open('prv', 'calcPRVliquid'); w.calcPRVliquid(); w.WTS_snapshotNow(); wait(); site(app, 12.2); wait(); assert.strictEqual(state('prv'), 'result', 'liquid');
+      // a page that was never captured is not marked
+      site(app, null); go(app, 'pipesz'); site(app, 12.2); wait(); assert.strictEqual(state('pipesz'), 'empty');
+      // Test Data Sheet: captured, away, changed
+      site(app, null); go(app, 'testlog'); w.WTS_testlog_store.save(app.toWin([0, 1].map((t) => ({ t, gas: { mode: 'orifice', D_in: 4.026, d_in: 2, hw_inH2O: 50, ps_psig: 10, tf_F: 80, sg: 0.65 } })))); w.calcTestLog(); w.WTS_snapshotNow(); go(app, 'home'); assert.notStrictEqual(state('testlog'), 'stale');
+      site(app, 12.2); assert.strictEqual(state('testlog'), 'stale');
+      assert.deepEqual(app.consoleErrors(), []);
+    },
+  },
+  {
     name: 'F62 10.3 WTS_separator.capacity: patm absent = 14.7 bit for bit; 12.2 psia turns the pinned vessel from pass to fail; the standard base does not follow; bad values refused',
     wp: WP,
     run(app, assert) {
