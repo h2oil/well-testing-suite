@@ -136,7 +136,7 @@ module.exports = {
       help: { covered: 14 },
       integrity: { 'far first field': 1 },
       modbus: { 'far first field': 1 },
-      prism: { covered: 28 },
+      prism: { covered: 29 },
       welldyn: { 'far first field': 1 },
       wellos: { 'far first field': 1 },
       wellperf: { 'far first field': 1, covered: 22 },

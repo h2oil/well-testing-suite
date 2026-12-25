@@ -13747,6 +13747,30 @@ window.calcVDrop=function(){
 // so write &amp; for a literal ampersand. Scope: engineering, usability and
 // platform changes only; aim for 3-10 items per release.
 const RELEASE_NOTES = [
+    { ver:'v6.3', date:'2026-12-25', title:'New header, a left menu that hides, units in the fields, help beside the page',
+      note:'Every page has one line at the top with everything you need, the left menu can be hidden for a bigger page, a press on the unit in a field converts what you type, and the help opens beside your work at the step you are in.',
+      items:[
+        ['new', 'One line at the top of every page', 'Well, Save, units, PDF, Quick Report, search and settings always stand in the same place. The arrow beside Save holds New, Open and Save as; the arrow beside PDF holds workbook, charts, CSV, JSON and Copy results. On the phone all of it is behind the three dots, and the well list stands beside the logo.'],
+        ['new', 'Hide the left menu', 'Press the small icon beside the logo: the menu goes and the page takes the full width. The button at the left end of the title line opens it over the page, and Keep open docks it again. The device remembers your choice.'],
+        ['new', 'Press the unit in a field', 'The unit in a field is a button. Press it, pick another unit and type the number: 10 with MPa picked goes into a psig field as 1,450 psig, and you see that before you press Enter. Typing 10 MPa straight into the field works as before.'],
+        ['new', 'Help beside the page', '? or F1 opens the help next to your work, at the step or tab you are in: a quick start first, then fields, results and marks, method and limits. On the pages with new texts it follows the field you are in, and a press on the name of a field in the help shows you that field. An example can be loaded from the help; your own values come back with one press or when you leave the page. On a phone the help is a sheet over the lower part of the page.'],
+        ['new', 'New help texts', 'Getting started is rewritten: first steps, the screen, units, several wells, saving, reports, search. AGA-3, Oil &amp; Gas Rate, MCF &amp; Shrinkage, the choke pages, Solution GOR, Bottoms Up Time, Separator Retention and Unit Conversions have new guides. All other pages show their present guide in the panel until their turn comes.'],
+        ['new', 'Two new simulator pictures to try', 'View, Picture, on the simulator page and in Mini WellOS: a CAD model of the spread (3D) and a live P&amp;ID with instruments, interlocks and alarms (2D). Today&rsquo;s views still open first.'],
+        ['ux', 'Dashboard', 'One list of all pages on one screen. What needs a look stands on top: pages whose inputs changed after the calculation, and pages whose result does not pass.'],
+        ['ux', 'More on one screen', 'Cards, fields, results and tables are more compact on every page.'],
+        ['ux', 'Save shows where you stand', 'Green: equal to your project file. Half yellow: changed since. Empty ring: no file yet. The mark follows each well. When the storage of the device is full, Save still writes the values on the screen, and the page says so until they are safe.'],
+        ['ux', 'Units menu', 'Field units or Metric, standard conditions of gas, the number format and the site atmospheric pressure stand together in one menu.'],
+        ['ux', 'Search', 'Ctrl+K also finds the fields of the open page and every command of the header.'],
+        ['ux', 'Old results and reminders', 'When an input changed after a calculation, the title line says so and the old result turns grey. Reminders (backup, new version) stand in a line under the title and no longer cover the page.'],
+        ['fix', 'Metric values typed just before leaving', 'A value typed in Metric and followed at once by a link to another page is saved as typed. Before, 15,168 kPa could be stored as 319 psig.'],
+        ['fix', 'Printing and drawings', 'Printing a page from the browser shows wide tables whole. Charts and the flare drawings keep their shape when the width changes. An opened project shows when its file was saved, not when it was opened.'],
+        // ── ACCT:START — web only; sync-from-main.js strips this block ──
+        ['platform', 'Cloud rows in the Save menu', 'The first line of the Save menu shows your cloud version, whether something changed since, and whether you are signed out. &ldquo;Saved to the cloud&rdquo; stands at the lower left like every other message and no longer covers the header.', { platform:'web' }],
+        // ── ACCT:END ──
+        ['ux', 'Where things went', 'File: the arrow beside Save. Imperial, Metric, Std and 1,5: the units menu. PNG: Charts, under the arrow beside PDF. Tools on the phone: the three dots. H-101 is called line heater everywhere.'],
+        ['ux', 'Known limits', 'Inside the page every module keeps its present layout: the Well Test Simulator, the Well Schematic Builder and PRiSM get their new one next. The new layout was checked in a test browser at computer, tablet and phone size, not yet on a real iPhone or iPad.'],
+        ['ux', 'Version', 'The App Store version is 6.3.'],
+      ] },
     { ver:'v6.2.2', date:'2026-12-25', title:'PRiSM and well pages corrected',
       note:'A deviated well whose survey has no azimuth is no longer solved as a vertical one, PRiSM shows flow efficiency and productivity index only when the inputs behind them were entered, and a fit that no longer belongs to its rates and inputs says so.',
       items:[
