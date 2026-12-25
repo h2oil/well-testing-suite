@@ -857,7 +857,10 @@ G.PRiSM_getAnalysisData = function PRiSM_getAnalysisData(ds, opts) {
     var mono = true;
     for (var z = 1; z < tv.lnx.length; z++) if (!(tv.lnx[z] > tv.lnx[z - 1])) { mono = false; break; }
     if (!mono && tf !== 'dt') {
-        warnings.push('The ' + tf + ' time function is not monotonic for this period: Δt is used for the derivative.');
+        var rep = 0;
+        for (var zr = 1; zr < t.length; zr++) if (!(t[zr] > t[zr - 1])) rep++;
+        warnings.push(rep ? rep + ' repeated time stamp' + (rep > 1 ? 's' : '') + ' in this period: ' + (tf === 'agarwal' ? 'Agarwal' : tf) + ' time needs increasing times, so Δt is used for the derivative.'
+            : 'The ' + tf + ' time function is not monotonic for this period: Δt is used for the derivative.');
         spec = { kind: 'dt', tp: tp, terms: [] };
         tf = 'dt';
         tv = _timeFnValues(spec, t);
