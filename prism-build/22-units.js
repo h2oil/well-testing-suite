@@ -1839,7 +1839,7 @@
         var oldSystem = _state.system;
         if (oldSystem === newSystem) return;
         var K = G.WTS_ui, left = null;   // 6.3: an open entry is finished in its own unit first; waiting cells are taken back
-        try { left = K && K.settle ? K.settle(true) : null; } catch (e) { /* the kit is optional */ }
+        try { left = K && K.settle ? K.settle('units') : null; } catch (e) { /* the kit is optional */ }
         _state.system = newSystem;
         _writePersisted(newSystem);
 

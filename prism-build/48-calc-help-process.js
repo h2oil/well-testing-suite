@@ -4,7 +4,7 @@
 var G = (typeof window !== 'undefined') ? window : globalThis;
 G.WTS_helpContent = G.WTS_helpContent || { guides: {}, factories: [] };
 G.WTS_helpContent.factories = G.WTS_helpContent.factories || [];
-G.WTS_helpContent.factories.push({ group: 'process', routes: ['sep', 'seprate', 'sephand', 'heater', 'vessel', 'tank', 'pumpsz', 'arc', 'aircomp'], build: function () {
+G.WTS_helpContent.factories.push({ group: 'process', routes: ['seprate', 'sephand', 'heater', 'vessel', 'tank', 'pumpsz', 'arc', 'aircomp'], build: function () {
 function I(l, id, d, t) { var o = { label: l, id: id }, m; if (d) { o.def = d; m = /\{\{[^|]+\|(\w+)/.exec(d); if (m) o.cat = m[1]; } if (t) o.text = t; return o; }
 function O(l, t) { return { label: l, text: t }; }
 function V(n, cs) { return [{ id: 'view', view: 'both', alt: n + ' page with the default inputs', caption: 'The page as it opens', callouts: cs.map(function (s, i) { return { sel: s, n: i + 1 }; }) }]; }
@@ -17,20 +17,6 @@ function C(set) { return { set: set, calc: 'calcSepHandling' }; }
 var NU = 'Not used in the calculation.', CALC = 'Select **Calculate**. Read ', DC = 'Degrees Celsius.', DEF = 'The default inputs';
 var J12 = { std: 'API Spec 12J', note: 'oil and gas separators' }, P610 = { std: 'API 610 / ISO 13709', note: 'centrifugal pumps, minimum flow' };
 var g = {};
-
-g.sep = A(S('sep', 'a8436816', ['retention', 'residence time']), {
-purpose: 'Estimates how long liquid stays in the separator from its capacity, the liquid level and the flow rate.',
-what: ['Retention time = liquid held ÷ liquid rate. A horizontal gauge reads height; the page can convert % of the ID to % of volume.'],
-when: ['Before a test, at the expected liquid rate.', 'When the rate or the level set point changes.'],
-steps: [H('Separator Retention'), 'Enter the **Separator Capacity** ① and the **Fluid Level** ②; choose the **Level Basis** ③.',
-'Enter the liquid **Flow Rate** ④: oil plus water.', CALC + 'the time and status; compare them with the **Guidelines**.'],
-inputs: [I('Separator Capacity', 'sp_cap', '{{17.4|volume}}'), I('Fluid Level', 'sp_lvl', '50 %'), I('Level Basis', 'sp_basis', 0, '% of ID height (horizontal gauge).'), I('Flow Rate', 'sp_q', '{{6600|liquidRate}}')],
-outputs: [O('Retention Time', 'In mm:ss and minutes.'), O('Status', 'ADEQUATE from 3 minutes, LOW from 1, CRITICALLY LOW below: raise the level or cut the rate.')],
-example: { title: DEF, setup: ['{{17.4|volume}} at 50 %, {{6600|liquidRate}}.'], result: ['{{8.7|volume|1}} held; 1.9 minutes: LOW — May be insufficient.'],
-check: P('calcSepRetention', 0, { expectIds: { sp_res: 8.7 }, expectText: ['1.9 minutes', 'LOW — May be insufficient'] }) },
-tips: ['More level or less rate gives more time; then check the gas on [[seprate]].'], pitfalls: ['A 25 % level by height is 19.6 % of a horizontal vessel.'],
-refs: [J12], related: ['seprate', 'sephand', 'sepqc'],
-shots: V('Separator Retention', ['#sp_cap', '#sp_lvl', '#sp_basis', '#sp_q']) });
 
 g.seprate = A(S('seprate', '3164a67f', ['Souders-Brown', 'gas capacity']), {
 purpose: 'Rates a separator: Souders-Brown gas capacity and liquid retention against a target, with one PASS or FAIL.',
@@ -88,7 +74,7 @@ I('Gas Rate', 'ih_qg'), I('Gas SG', 'ih_gsg'), I('Coil Pressure', 'ih_p'), I('Do
 outputs: [O('Fired Duty', 'Duty divided by the efficiency.'), O('Diesel Consumption', 'Per hour.'), O('Category', 'By fired duty.')],
 example: { title: DEF, setup: ['{{5000|liquidRate}}, 30 % water, 20 to 65 degrees Celsius.'], result: ['Fired 4.376 MMBtu/hr, diesel 31.71 gal/hr: Large.'],
 check: P('calcHeater', 0, { expectText: ['4.376 MMBtu/hr', '31.71 gal/hr', 'Large'] }) },
-pitfalls: ['The temperatures stay in degrees Celsius in Imperial mode.'],
+pitfalls: ['The temperatures stay in degrees Celsius with Field units chosen.'],
 refs: [{ std: 'API Spec 12K', note: 'indirect heaters' }], related: ['hydrate', 'lineheat', 'fluid'],
 shots: V('Indirect Heater', ['#ih_q', '#ih_ti']) });
 
