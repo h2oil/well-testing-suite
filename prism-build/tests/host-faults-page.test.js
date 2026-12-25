@@ -70,7 +70,7 @@ module.exports = [
     wp: WP,
     run(app, assert) {
       app.flush(5); const w = app.win, U = w.WTS_units; go(app, 'pipesz');
-      const lab = (id) => app.el(id).parentNode.querySelector('label'), keep = (id) => { const s = lab(id).querySelector('span'); return s && s.style.textTransform === 'none' ? s.textContent : null; };
+      const lab = (id) => app.el(id).parentNode.querySelector('label'), keep = (id) => { const s = Array.from(lab(id).querySelectorAll('span')).filter((x) => x.style.textTransform === 'none')[0]; return s ? s.textContent : null; };      // 6.3: inside span.wts-lu, the unit that the button takes over
       assert.strictEqual(lab('ev_dp').textContent, 'Sand particle size (µm)'); assert.strictEqual(keep('ev_dp'), 'µm');
       go(app, 'pumpsz'); assert.strictEqual(lab('ps_mu').textContent, 'Viscosity (cp)'); assert.strictEqual(keep('ps_mu'), null);
       U.setSystem('metric'); app.flush(500); assert.strictEqual(lab('ps_mu').textContent, 'Viscosity (mPa·s)'); assert.strictEqual(keep('ps_mu'), 'mPa·s');

@@ -357,7 +357,7 @@ module.exports = [
           if (!n) return;
           if (n.nodeType === 3) { parts.push(n.textContent); return; }
           const tn = String(n.tagName || '').toUpperCase();
-          if (tn === 'STYLE' || tn === 'SCRIPT') return;
+          if (tn === 'STYLE' || tn === 'SCRIPT' || (n.classList && n.classList.contains('wts-u'))) return;      // 6.3: the unit button repeats the unit of its label, which is counted
           (n.childNodes || []).forEach(walk);
         })(root);
         return parts.join(' ').replace(/\s+/g, ' ');

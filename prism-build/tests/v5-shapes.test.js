@@ -36,7 +36,7 @@ const PINS = {
   '_v5-l5-shapes.js': { version: 'v5-l5-2', sha256: '902f768aab974d6d50326d8154c03c0feff8edee4919ece488b85341d7ec8f20' },
   '_v5-l6-shapes.js': { version: 'v5-l6-2', sha256: '81a89c06fbf2b2c476169a3528a83ceb0d4d1707c902e5179e8138686d3e53bb' },
   '_v5-l7-shapes.js': { version: 'v5-l7-3', sha256: '440402e606da5d95d6ac71c373dce7f6baa79ed795bcc5c7a46d8e760c0a8018' },
-  '_v5-l8-shapes.js': { version: 'v5-l8-2', sha256: 'acec021dadad7c4b6f94c8c526a9c85fe2197a4c1aa53b6958f089133ad09d1a' },
+  '_v5-l8-shapes.js': { version: 'v5-l8-3', sha256: '75900d5371c3722f8b038126d0f1dbf2f3eb289352f8b8cd9f4896ac25f0962e' },
 };
 // The namespaces each lane delivers (stubbed at Wave 0 by the lead; the lane replaces the file).
 const NAMESPACES = {
