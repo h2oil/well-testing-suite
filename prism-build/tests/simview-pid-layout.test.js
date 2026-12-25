@@ -70,11 +70,11 @@ module.exports = [
     }
   },
   {
-    name: 'PIL4 all 594 spreads: every line has a route at right angles, joints meet, nothing touches, what is out shows its tag and receiver and no number', wp: WP, opts: { fromSources: true },
+    name: 'PIL4 all 594 spreads at the four steps of detail, on a phone and as the full sheet: every line has a route at right angles, joints meet, nothing touches, what is out shows its tag and receiver and no number', wp: WP, opts: { fromSources: true },
     run(app, assert) {
       const env = C.open(app), R = app.win.WTS_simRig, T = R.TABLE, P = parts(app), bad = {}, list = C.spreads(env); assert.strictEqual(list.length, 594);
       list.forEach((q) => { const s = C.start(env, { wts_sepByDest: q.dest }, q.rig); s.advance(1); const v = R.view(s.getState()), n = P.need(v), d = screen(app, v, Math.max(1408, n.w), Math.max(656, n.h)), note = (t) => { t = t.replace(/ @.*$/, ''); bad[t] = bad[t] || v.key; };
-        joints(T, v, d.A, note); CL.check(P, T, d).forEach(note); const f = P.need(v, true); [[f.w, f.h, 1], [P.midNeed(v).w, P.midNeed(v).h, 3], [P.tiny(v).w, P.tiny(v).h, 2]].forEach((b) => { const e = screen(app, v, b[0], b[1]); if (e.step !== b[2]) note('step ' + e.step + ' for ' + b[2]); CL.check(P, T, e).forEach((t) => note('step ' + b[2] + ': ' + t)); }); const w = CL.texts(P, d).map((t) => t.s);
+        joints(T, v, d.A, note); CL.check(P, T, d).forEach(note); const f = P.need(v, true); [[f.w, f.h, 1], [P.midNeed(v).w, P.midNeed(v).h, 3], [P.tiny(v).w, P.tiny(v).h, 2]].forEach((b) => { const e = screen(app, v, b[0], b[1]); if (e.step !== b[2]) note('step ' + e.step + ' for ' + b[2]); CL.check(P, T, e).forEach((t) => note('step ' + b[2] + ': ' + t)); }); CL.check(P, T, screen(app, v, 364, 480)).forEach((t) => note('phone: ' + t)); CL.check(P, T, sheet(app, v)).forEach((t) => note('sheet: ' + t)); const w = CL.texts(P, d).map((t) => t.s);
         ['heater', 'separator', 'surge', 'gauge', 'pump', 'flare'].forEach((id) => { const it = v.items[id]; if (it.draw === 'out' && (!w.includes(it.tag + ' taken out') || (it.to && !w.includes(it.to === 'gravity' ? 'drains by gravity' : 'flow goes to ' + it.to)))) note('no word of the item that is out: ' + id); });
         ['desander', 'surge2', 'heaterChoke'].forEach((id) => { if (v.items[id].draw === 'absent' && w.some((t) => t.indexOf(v.items[id].tag) === 0)) note('trace of an absent item: ' + id); }); });
       if (process.env.PID_LIST) console.log(Object.keys(bad).map((k) => k + '   ' + bad[k]).join('\n'));
