@@ -1324,7 +1324,8 @@
             if (three && !(+r[1] >= 0 && +r[1] <= 180)) { add('SURVEY_INC', 'error', 'wp_survey', 'Inclination must be 0–180° (row ' + (i + 1) + ').'); break; }
         }
         var td = sv.length ? +sv[sv.length - 1][0] : null;
-        var mid = _n(well.midPerfMd);
+        var mid = _n(well.midPerfMd), pT = _n(well.perfTopMd), pB = _n(well.perfBotMd);
+        if (!_fin(mid) && _fin(pT) && _fin(pB)) mid = (pT + pB) / 2;                 // the solve does the same (WTS_wp_well.build)
         if (!_fin(mid)) add('MIDPERF', 'error', 'wp_midPerf', 'The mid-perforation depth is needed.');
         else if (_fin(td) && mid > td + 1e-6) add('MIDPERF_TD', 'error', 'wp_midPerf', 'The mid-perforation MD ' + _f(mid, 0) + ' ft is below the survey TD ' + _f(td, 0) + ' ft.');
         // strings
@@ -1437,7 +1438,7 @@
             if (gas) add('GL_NOT_APPLICABLE', 'error', 'wp_lift', 'Gas lift is a quick look for oil wells; choose natural flow for a ' + fl.type + ' well.');
             else if (_hasInner(M)) add('GL_INNER', 'error', 'wp_lift', GL_INNER);
             else if (_n(glc.qinj_Mscfd) > 0 && !(_n(glc.pinj_psig) > 0)) add('GL_PINJ', 'error', 'wp_gl_pinj', 'Gas lift: enter the surface injection (casing) pressure.');
-            if (_n(glc.packerMd) > 0 && _n(well.midPerfMd) > 0 && _n(glc.packerMd) > _n(well.midPerfMd)) add('GL_PACKER', 'warn', 'wp_gl_packer', 'Gas lift: the packer is below the mid-perforations; the injection point is limited to the end of the tubing.');
+            if (_n(glc.packerMd) > 0 && mid > 0 && _n(glc.packerMd) > mid) add('GL_PACKER', 'warn', 'wp_gl_packer', 'Gas lift: the packer is below the mid-perforations; the injection point is limited to the end of the tubing.');
         }
         // B (WP26): the ESP — oil / water producers, a pump curve, stages, 30–90 Hz, set above the perforations; the provisional methods
         if (lfc.type === 'esp') {
