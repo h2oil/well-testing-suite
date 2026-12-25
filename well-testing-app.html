@@ -1353,10 +1353,13 @@ function _siteAtmSet() {
 }
 function _siteAtm(def) { const v = _siteAtmSet(); return v === null ? def : v; }
 // The result row that names it, only when a site pressure is set (a report without the setting stays as it was).
-function _siteAtmRow() {
-    const v = _siteAtmSet(); if(v === null) return '';
+function _siteAtmTxt(v) {
     const m = _uMetric() ? window.WTS_units.format(v, 'pressureA') : null;   // fixed decimals: 12.200 psia, 84.12 kPa(a)
-    return `<div class="rrow"><span class="rl">Atmospheric pressure</span><span class="rv">${m ? __numFmt(2,2).format(m.value) + ' ' + m.label : __numFmt(3,3).format(v) + ' psia'} (site setting)</span></div>`;
+    return (m ? __numFmt(2,2).format(m.value) + ' ' + m.label : __numFmt(3,3).format(v) + ' psia') + ' (site setting)';
+}
+function _siteAtmRow() {
+    const v = _siteAtmSet();
+    return v === null ? '' : `<div class="rrow"><span class="rl">Atmospheric pressure</span><span class="rv">${_siteAtmTxt(v)}</span></div>`;
 }
 function _baseCond(defTbF, defPb) {
     const B = window.WTS_baseConditions;
@@ -2292,6 +2295,7 @@ const __PATM_RECALC = {
     oilgas:    [['calcOilGas','og_res']],
     seprate:   [['calcSepRate','sr_res']],
     sephand:   [['calcSepHandling','sh_res']],
+    prv:       [['calcPRVgas','pg_res'], ['calcPRVsteam','ps_res']],   // the liquid equation and the inlet line use gauge differences only
 };
 document.addEventListener('wts:site-patm-changed', () => {
     (__PATM_RECALC[page] || []).forEach(([fn, resId]) => {
@@ -5982,7 +5986,7 @@ const WTS_shell = (function () {
         }
         document.addEventListener('wts:wellperf-model-changed', () => markStale(['welldyn'], 'the Well Performance model'));
         document.addEventListener('wts:base-conditions-changed', () => markStale(Object.keys(_reportSnaps || {}).filter(r => r !== page), 'standard conditions'));
-        document.addEventListener('wts:site-patm-changed', () => markStale(['aga3', 'choke', 'chokeflow', 'chokeperf', 'turbmeter', 'orifice', 'oilgas', 'seprate', 'sephand'].filter(r => r !== page), 'site atmospheric pressure'));
+        document.addEventListener('wts:site-patm-changed', () => markStale(['aga3', 'choke', 'chokeflow', 'chokeperf', 'turbmeter', 'orifice', 'oilgas', 'seprate', 'sephand', 'prv'].filter(r => r !== page), 'site atmospheric pressure'));
         document.addEventListener('wts:ls-write', ev => {
             const k = ev && ev.detail && ev.detail.key;
             if (k === 'h2oil_client_info') markStale(Object.keys(_reportSnaps || {}).filter(r => r !== 'clientinfo' && r !== page), 'Client & Well Info');
@@ -9663,8 +9667,9 @@ window.calcPRVgas = function() {
     const vtype = $('pg_vtype').value;
     const rd = $('pg_rd').value;
 
-    const P1 = Ps*(1+op) + 14.7;  // psia relieving pressure
-    const P2 = Pb_g + 14.7;         // psia backpressure
+    const Pa = _siteAtm(14.7);      // 6.2: one atmosphere (site setting) for the relieving pressure, the back pressure and so the critical-flow test
+    const P1 = Ps*(1+op) + Pa;    // psia relieving pressure
+    const P2 = Pb_g + Pa;           // psia backpressure
     const T  = T_F + 460;            // °R
 
     const Kd = 0.975;
@@ -9699,7 +9704,7 @@ window.calcPRVgas = function() {
     <div class="rbox"><div class="rbox-title">Gas / Vapour PRV Sizing Results</div>
       <div class="rrow"><span class="rl">Relieving Pressure P₁</span><span class="rv">${_prvP(P1)}</span></div>
       <div class="rrow"><span class="rl">Back Pressure P₂</span><span class="rv">${_prvP(P2)}</span></div>
-      <div class="rrow"><span class="rl">Critical Flow Pressure Pcf</span><span class="rv">${_prvP(Pcf)}</span></div>
+      <div class="rrow"><span class="rl">Critical Flow Pressure Pcf</span><span class="rv">${_prvP(Pcf)}</span></div>${_siteAtmRow()}
       <div class="rrow"><span class="rl">Flow Regime</span><span class="rv" style="color:${isCritical?'var(--green)':'var(--yellow)'}">${flowNote}</span></div>
       <div class="rrow"><span class="rl">Gas Coefficient C</span><span class="rv">${fmt(C,1)}</span></div>
       <div class="rrow"><span class="rl">Kd</span><span class="rv">${Kd}</span></div>
@@ -9712,7 +9717,7 @@ window.calcPRVgas = function() {
     </div>
     <div class="export-bar"><button class="btn-export" onclick="prvExportPDF('gas')">&#128424; Print Report</button></div>`;
 
-    window._prvLast = {type:'gas', P1, P2, Pcf, isCritical, C, Kd, Kb, Kc, A_in2, orifice, W, M, k, Z, T, Ps, flowNote};
+    window._prvLast = {type:'gas', P1, P2, Pcf, isCritical, C, Kd, Kb, Kc, A_in2, orifice, W, M, k, Z, T, Ps, flowNote, siteAtm:_siteAtmSet()};
 };
 
 window.calcPRVsteam = function() {
@@ -9734,7 +9739,7 @@ window.calcPRVsteam = function() {
     const vtype = $('ps_vtype').value;
     const rd = $('ps_rd').value;
 
-    const P1 = Ps*(1+op) + 14.7;
+    const P1 = Ps*(1+op) + _siteAtm(14.7);   // 6.2: site atmospheric pressure
     const Kd = 0.975;
     const Kc = rd==='no'?1.0 : rd==='yes_cert'?0.95 : 0.9;
     const Kb = vtype==='balanced' ? prvKbBellows(Pb_g, Ps) : 1.0; // API 520: bellows only
@@ -9749,7 +9754,7 @@ window.calcPRVsteam = function() {
 
     $('ps_res').innerHTML = `
     <div class="rbox"><div class="rbox-title">Steam PRV Sizing Results</div>
-      <div class="rrow"><span class="rl">Relieving Pressure P₁</span><span class="rv">${_prvP(P1)}</span></div>
+      <div class="rrow"><span class="rl">Relieving Pressure P₁</span><span class="rv">${_prvP(P1)}</span></div>${_siteAtmRow()}
       <div class="rrow"><span class="rl">Steam Condition</span><span class="rv">${stype==='sat'?'Saturated':'Superheated at '+T_F+'°F'}</span></div>
       <div class="rrow"><span class="rl">KSH (superheat factor)</span><span class="rv">${fmt(KSH,4)}</span></div>
       <div class="rrow"><span class="rl">KN (Napier correction)</span><span class="rv">${fmt(KN,4)}${P1<=1500?' (not applicable, P₁ ≤ 1500 psia)':''}</span></div>
@@ -9762,7 +9767,7 @@ window.calcPRVsteam = function() {
     </div>
     <div class="export-bar"><button class="btn-export" onclick="prvExportPDF('steam')">&#128424; Print Report</button></div>`;
 
-    window._prvLast = {type:'steam', P1, Kd, Kb, Kc, KSH, KN, A_in2, orifice, W, Ps, stype, T_F};
+    window._prvLast = {type:'steam', P1, Kd, Kb, Kc, KSH, KN, A_in2, orifice, W, Ps, stype, T_F, siteAtm:_siteAtmSet()};
 };
 
 window.calcPRVliquid = function() {
@@ -9899,12 +9904,13 @@ window.prvExportPDF = function(type) {
     if (!window._prvLast) return;
     const r = window._prvLast;
     const pair = (l,v) => `<div class="pair"><span class="lbl">${l}</span><span class="val">${v}</span></div>`;
+    const atm = r.siteAtm==null ? '' : pair('Atmospheric pressure', _siteAtmTxt(r.siteAtm));
     let content = '<h2>Sizing Inputs & Factors</h2>';
     if (type==='gas') {
         content += `
             ${pair('Set Pressure', _prvP(r.Ps,true))}
             ${pair('Relieving Pressure P₁', _prvP(r.P1,false))}
-            ${pair('Back Pressure P₂', _prvP(r.P2,false))}
+            ${pair('Back Pressure P₂', _prvP(r.P2,false))}${atm}
             ${pair('Molecular Weight', r.M)}${pair('k (Cp/Cv)', r.k)}${pair('Z-factor', r.Z)}
             ${pair('Relieving Temperature', _uFmt(r.T-460,'temperature',1,'°F'))}
             ${pair('Mass Flow Required', _uFmt(r.W,'massRate',0,'lb/h'))}
@@ -9918,7 +9924,7 @@ window.prvExportPDF = function(type) {
     } else if (type==='steam') {
         content += `
             ${pair('Set Pressure', _prvP(r.Ps,true))}
-            ${pair('Relieving Pressure P₁', _prvP(r.P1,false))}
+            ${pair('Relieving Pressure P₁', _prvP(r.P1,false))}${atm}
             ${pair('Steam Condition', r.stype==='sat'?'Saturated':'Superheated at '+_uFmt(r.T_F,'temperature',1,'°F'))}
             ${pair('Mass Flow Required', _uFmt(r.W,'massRate',0,'lb/h'))}
             <h2>Correction Factors</h2>
