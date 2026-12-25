@@ -12148,6 +12148,7 @@ var CSS = [
 '.wtsl-viz[data-mode="3d"]:not([data-bp=sm]) .wtsl-paused{top:calc(60px + var(--tbx,0px))}',
 '.wtsl-loading{position:absolute;inset:0;z-index:25;display:flex;align-items:center;justify-content:center;transition:opacity .5s ease}',
 '.wtsl-loading.out{opacity:0;pointer-events:none}',
+'.wtsl-viz[data-sheet] .wtsl-loading{display:none}',   // 3D goes on loading behind a new 2D picture
 '.wtsl-lcard{width:240px;padding:16px 16px 12px;border-radius:12px;background:var(--hmi-solid);border:1px solid var(--hmi-line);text-align:center;box-shadow:0 14px 40px rgba(0,0,0,.5)}',
 '.wtsl-lcard .ttl{font:700 10px/1 system-ui;letter-spacing:1.4px;color:#8b949e;text-transform:uppercase}',
 '.wtsl-lcard .st{margin-top:4px;font-size:12.5px;color:#e6edf3;min-height:17px}',
@@ -12862,6 +12863,7 @@ function createController(vizEl, mopts) {
             alarms: q('[data-act=alarms]', tb), badge: q('.wtsl-badge', tb), labels: q('[data-act=labels] small', tb),
             legendB: q('[data-act=legend]', tb), trendsB: q('[data-act=trends]', tb), maxB: q('.wtsl-maxb', tb) };
         E.speedBtns = Array.prototype.slice.call(tb.querySelectorAll('.wtsl-speeds [data-act=speed]'));
+        if (E.cv && (!E.cv.getAttribute('aria-label') || E.cv.hasAttribute('data-a11y-auto'))) { E.cv.setAttribute('aria-label', 'Drawing of the well test spread'); E.cv.removeAttribute('data-a11y-auto'); }
         E.h = {};
         Array.prototype.forEach.call(hud.querySelectorAll('[data-h]'), function (e) { E.h[e.getAttribute('data-h')] = e; });
         buildRig(hostCard);
@@ -13020,8 +13022,9 @@ function createController(vizEl, mopts) {
                 tile('clock') + tile('press') + tile('rates') + tile('water') + tile('tanks') + tile('alarm') +
             '</div>';
     }
+    var TILE_ARIA = { clock: 'Time and speed', press: 'Pressures', rates: 'Rates', water: 'Water', tanks: 'Tanks', alarm: 'Alarms' };
     function tile(g) {
-        return '<div class="wtsl-tile" role="button" tabindex="0" data-act="tile" data-v="' + g + '"><span class="wtsl-hl" data-h="t_' + g + 'L"></span>' +
+        return '<div class="wtsl-tile" role="button" tabindex="0" data-act="tile" data-v="' + g + '" aria-label="' + TILE_ARIA[g] + ': details"><span class="wtsl-hl" data-h="t_' + g + 'L"></span>' +
             '<span class="v" data-h="t_' + g + '">—</span><span class="v2" data-h="t_' + g + '2"></span></div>';
     }
 
@@ -13639,7 +13642,11 @@ function createController(vizEl, mopts) {
     function touchBox(eq) {
         if (EQ_IDS.indexOf(eq) < 0) return;
         if (eqOut(state(), eq)) { toast(outTxt(eq), 'bad'); return; }
-        if (VIN_EQ[eq]) openVin(eq); else openCard(eq);
+        if (VIN_EQ[eq]) { openVin(eq); return; }
+        openCard(eq);
+        // the finger asked for the buttons: on a phone they stand below the readings of the card, out of sight
+        var act = cardRefs && cardRefs.act, body = act && q('.wtsl-cb', E.card);
+        if (body) body.scrollTop += act.getBoundingClientRect().top - body.getBoundingClientRect().top;
     }
     function outTxt(eq) { return (TAG[eq] || eq) + ' is not in the rig-up'; }
     function askLeg(leg) {
@@ -13861,7 +13868,7 @@ function createController(vizEl, mopts) {
         var st = state();
         if (h3 && h3.disposed) h3 = null;
         if (h2 && h2.disposed) h2 = null;
-        var hn = loading ? null : hNow();
+        var hn = hNow();     // while 3D loads there is no handle for it yet; a new 2D picture goes on
         if (hn) {
             if (onScreen) { try { hn.frame(st, dt, null); } catch (e) { console.warn('[WTS] picture frame', e); } }
         } else if (onScreen && (mode === '2d' || loading) && isClassic2d()) {     // today's drawing; also dim behind the loading card of 3D
@@ -14632,7 +14639,7 @@ function createController(vizEl, mopts) {
         if (id && EQ_IDS.indexOf(id) >= 0) openCard(id); else closeCard();
     }
     function openCard(id) {
-        closeMenu(); closePop();
+        closeMenu(); closePop(); closeVin();          // a card and a tank box never stand on top of each other
         cardId = id;
         var spec = cardSpec(id), st = state();
         var h = '<div class="wtsl-grab"></div><div class="wtsl-ch"><span class="n">' + (stepMap(st)[id] || STEP[id] || '') + '</span><div class="tt"><b>' + TAG[id] + '</b><span>' + esc(NAME[id]) + '</span></div>' +

@@ -80868,6 +80868,7 @@ var CSS = [
 '.wtsl-viz[data-mode="3d"]:not([data-bp=sm]) .wtsl-paused{top:calc(60px + var(--tbx,0px))}',
 '.wtsl-loading{position:absolute;inset:0;z-index:25;display:flex;align-items:center;justify-content:center;transition:opacity .5s ease}',
 '.wtsl-loading.out{opacity:0;pointer-events:none}',
+'.wtsl-viz[data-sheet] .wtsl-loading{display:none}',   // 3D goes on loading behind a new 2D picture
 '.wtsl-lcard{width:240px;padding:16px 16px 12px;border-radius:12px;background:var(--hmi-solid);border:1px solid var(--hmi-line);text-align:center;box-shadow:0 14px 40px rgba(0,0,0,.5)}',
 '.wtsl-lcard .ttl{font:700 10px/1 system-ui;letter-spacing:1.4px;color:#8b949e;text-transform:uppercase}',
 '.wtsl-lcard .st{margin-top:4px;font-size:12.5px;color:#e6edf3;min-height:17px}',
@@ -81582,6 +81583,7 @@ function createController(vizEl, mopts) {
             alarms: q('[data-act=alarms]', tb), badge: q('.wtsl-badge', tb), labels: q('[data-act=labels] small', tb),
             legendB: q('[data-act=legend]', tb), trendsB: q('[data-act=trends]', tb), maxB: q('.wtsl-maxb', tb) };
         E.speedBtns = Array.prototype.slice.call(tb.querySelectorAll('.wtsl-speeds [data-act=speed]'));
+        if (E.cv && (!E.cv.getAttribute('aria-label') || E.cv.hasAttribute('data-a11y-auto'))) { E.cv.setAttribute('aria-label', 'Drawing of the well test spread'); E.cv.removeAttribute('data-a11y-auto'); }
         E.h = {};
         Array.prototype.forEach.call(hud.querySelectorAll('[data-h]'), function (e) { E.h[e.getAttribute('data-h')] = e; });
         buildRig(hostCard);
@@ -81740,8 +81742,9 @@ function createController(vizEl, mopts) {
                 tile('clock') + tile('press') + tile('rates') + tile('water') + tile('tanks') + tile('alarm') +
             '</div>';
     }
+    var TILE_ARIA = { clock: 'Time and speed', press: 'Pressures', rates: 'Rates', water: 'Water', tanks: 'Tanks', alarm: 'Alarms' };
     function tile(g) {
-        return '<div class="wtsl-tile" role="button" tabindex="0" data-act="tile" data-v="' + g + '"><span class="wtsl-hl" data-h="t_' + g + 'L"></span>' +
+        return '<div class="wtsl-tile" role="button" tabindex="0" data-act="tile" data-v="' + g + '" aria-label="' + TILE_ARIA[g] + ': details"><span class="wtsl-hl" data-h="t_' + g + 'L"></span>' +
             '<span class="v" data-h="t_' + g + '">—</span><span class="v2" data-h="t_' + g + '2"></span></div>';
     }
 
@@ -82359,7 +82362,11 @@ function createController(vizEl, mopts) {
     function touchBox(eq) {
         if (EQ_IDS.indexOf(eq) < 0) return;
         if (eqOut(state(), eq)) { toast(outTxt(eq), 'bad'); return; }
-        if (VIN_EQ[eq]) openVin(eq); else openCard(eq);
+        if (VIN_EQ[eq]) { openVin(eq); return; }
+        openCard(eq);
+        // the finger asked for the buttons: on a phone they stand below the readings of the card, out of sight
+        var act = cardRefs && cardRefs.act, body = act && q('.wtsl-cb', E.card);
+        if (body) body.scrollTop += act.getBoundingClientRect().top - body.getBoundingClientRect().top;
     }
     function outTxt(eq) { return (TAG[eq] || eq) + ' is not in the rig-up'; }
     function askLeg(leg) {
@@ -82581,7 +82588,7 @@ function createController(vizEl, mopts) {
         var st = state();
         if (h3 && h3.disposed) h3 = null;
         if (h2 && h2.disposed) h2 = null;
-        var hn = loading ? null : hNow();
+        var hn = hNow();     // while 3D loads there is no handle for it yet; a new 2D picture goes on
         if (hn) {
             if (onScreen) { try { hn.frame(st, dt, null); } catch (e) { console.warn('[WTS] picture frame', e); } }
         } else if (onScreen && (mode === '2d' || loading) && isClassic2d()) {     // today's drawing; also dim behind the loading card of 3D
@@ -83352,7 +83359,7 @@ function createController(vizEl, mopts) {
         if (id && EQ_IDS.indexOf(id) >= 0) openCard(id); else closeCard();
     }
     function openCard(id) {
-        closeMenu(); closePop();
+        closeMenu(); closePop(); closeVin();          // a card and a tank box never stand on top of each other
         cardId = id;
         var spec = cardSpec(id), st = state();
         var h = '<div class="wtsl-grab"></div><div class="wtsl-ch"><span class="n">' + (stepMap(st)[id] || STEP[id] || '') + '</span><div class="tt"><b>' + TAG[id] + '</b><span>' + esc(NAME[id]) + '</span></div>' +
@@ -249547,10 +249554,12 @@ function injectCss() {
         '.wos .kpi-l{font-size:10px;text-transform:uppercase;letter-spacing:.5px;color:var(--text3)}',
         '.wos .kpi-v{font-family:"Courier New",monospace;font-size:20px;font-weight:700;color:var(--text)}.wos .kpi-u{font-size:11px;color:var(--text2);margin-left:1px}',
         '.wos-grid{display:grid;grid-template-columns:minmax(0,2.2fr) minmax(260px,1fr);gap:12px}',
-        '@media (max-width:1100px){.wos-grid{grid-template-columns:1fr}}',
+        '@media (max-width:1100px){.wos-grid{grid-template-columns:minmax(0,1fr)}}',
         '.wos-stage{position:relative;background:var(--wos-panel);border:1px solid var(--wos-line);border-radius:8px;overflow:hidden}',
         '.wos-3d{width:100%;height:420px;position:relative}',
         '@media (max-width:700px){.wos-3d{height:300px}.wos-new .wos-3d{height:440px}}',
+        // nothing of a new picture may widen the page or make the stage scroll
+        '.wos-new .wos-3d{overflow:hidden}',
         // a new picture reaches into every corner: the data source and the note stand in a line above it, not on it
         '.wos-new .wos-src,.wos-new .wos-note{position:static;border-radius:0;max-width:none!important}.wos-new .wos-src{text-align:right}',
         '.wos-stage canvas.wos-cv{width:100%;display:block}.wos-stage canvas.wos-cv.wos-off{display:none}',
@@ -250250,8 +250259,9 @@ function createController(root) {
         if (d3) d3.parentNode.classList.toggle('wos-new', fresh);
         if (cv) { cv.hidden = want3d || spv; if (spMounted || spv) cv.style.display = spv ? 'none' : ''; }
         if (spMounted || spv) { var lvs = q('#wos_lv'); if (lvs && lvs.parentNode) lvs.parentNode.style.display = spv ? 'none' : ''; spreadSync(); }
-        if (want3d) mountPic(P3); else hush(P3, true);
-        if (want2) mountPic(P2); else hush(P2, true);
+        // a mount that fails at once (no WebGL) has set up the view again by itself: nothing of this pass may be done after it
+        if (want3d) { mountPic(P3); if (P3.failed) return; } else hush(P3, true);
+        if (want2) { mountPic(P2); if (P2.failed) return; } else hush(P2, true);
         if (want3d && u.source === 'modbus') clear2d();     // the live 2D picture would freeze under the 3D view
         if (vw() === '3d' && P3.failed) show3dNote('3D view unavailable on this device — showing the 2D schematic');
         else if (!want3d) show3dNote('');
