@@ -3026,6 +3026,9 @@
         _ueClose(focus);
         return true;
     }
+    // Enter or Set in the box: the value is in the field, and the page kit hears that the person is done (a strip that sets together then sends all that
+    // waits, WTS_ui.strip). Tab and a press elsewhere only put the value into the field.
+    function _ueDone() { var U = _ue; if (!U || !_ueSet(true)) return; try { _ueLive(U).dispatchEvent(new Event('wts:entry-enter', { bubbles: true })); } catch (e) { /* no Event */ } }
     // Esc, Cancel, or a second click elsewhere: the field holds the value from before the edit since the box opened, and the marks go back with it
     function _ueCancel(focus) {
         if (!_ue) return;
@@ -3061,7 +3064,7 @@
     function _ueKey(ev) {
         if (!_ue) return;
         var k = ev.key, el = _ue.el;
-        if (k === 'Enter' && String(ev.target && ev.target.localName) !== 'button') { ev.preventDefault(); ev.stopPropagation(); _ueSet(true); }
+        if (k === 'Enter' && String(ev.target && ev.target.localName) !== 'button') { ev.preventDefault(); ev.stopPropagation(); _ueDone(); }
         else if (k === 'Escape' || k === 'Esc') { ev.preventDefault(); ev.stopPropagation(); _ueCancel(true); }
         else if (k === 'Tab' && ev.target === _ue.inp) { ev.preventDefault(); ev.stopPropagation(); if (_ueSet(false)) _ueNext(el, ev.shiftKey); }
         else ev.stopPropagation();
@@ -3101,7 +3104,7 @@
         var no = document.createElement('button'); no.type = 'button'; no.textContent = 'Cancel'; no.setAttribute('title', 'Keep the value from before');
         no.addEventListener('click', function () { _ueCancel(true); });
         var ok = document.createElement('button'); ok.type = 'button'; ok.textContent = 'Set';
-        ok.addEventListener('click', function () { _ueSet(true); });
+        ok.addEventListener('click', _ueDone);
         [ht, no, ok].forEach(function (x) { ft.appendChild(x); }); ht.style.flex = '1';
         [lab, inp, res, un, ft].forEach(function (x) { ov.appendChild(x); });
         _ue = { el: el, spec: spec, ov: ov, inp: inp, res: res, units: un, filled: null, last: null, busy: false, hold: false, refused: null };

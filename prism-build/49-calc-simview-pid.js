@@ -1082,7 +1082,7 @@ function mount(el, o) {
       if (typeof G.ResizeObserver === 'function') { ro = new G.ResizeObserver(function () { h.resize(); }); ro.observe(el); } }
   ], { gone: function () { return over; } }).then(function () { return h; });
 }
-var def = { id: 'pid', kind: '2d', label: 'P&ID', ready: false, needs: [], mount: mount, parts: { need: need, tiny: tiny, midNeed: midNeed, fitBox: fitBox, openBox: openBox, paged: paged, whole: whole, arrange: arrange, shapes: shapes, sheet: sheet, paper: paper, quiet: quiet, keyBox: keyBox, tw: tw, LOOK: LOOK, TYPE: TYPE, layers: LAY } };
+var def = { id: 'pid', kind: '2d', label: 'P&ID', ready: true, needs: [], mount: mount, parts: { need: need, tiny: tiny, midNeed: midNeed, fitBox: fitBox, openBox: openBox, paged: paged, whole: whole, arrange: arrange, shapes: shapes, sheet: sheet, paper: paper, quiet: quiet, keyBox: keyBox, tw: tw, LOOK: LOOK, TYPE: TYPE, layers: LAY } };
 Object.defineProperty(def, 'css', { enumerable: true, get: css });
 V.register(def);
 })();

@@ -85753,7 +85753,7 @@ function mount(el, o) {
 }
 
 // ═══ 12 For the door ════════════════════════════════════════════════════
-DOOR.register({ id: 'cad', kind: '3d', label: 'CAD model', ready: false, needs: ['webgl2'], mount: mount,
+DOOR.register({ id: 'cad', kind: '3d', label: 'CAD model', ready: true, needs: ['webgl2'], mount: mount,
   css: '.wsv .wts3d-canvas{position:absolute;left:0;top:0;width:100%;height:100%;cursor:grab}.wsv .cad-ov{position:absolute;left:0;top:0;width:100%;height:100%;pointer-events:none;overflow:hidden}' +
     '.wsv .cad-flags,.wsv .cad-lead,.wsv .cad-open{transition:opacity .12s}.wsv .cad-turn .cad-flags,.wsv .cad-turn .cad-lead,.wsv .cad-turn .cad-open{opacity:0}.wsv .cad-turn .cad-can,.wsv .cad-turn .cad-open>*{pointer-events:none}.wsv .cad-ov text{font-family:inherit}.wsv .cad-can{pointer-events:auto;cursor:pointer}.wsv .cad-cube [data-wsv]{pointer-events:auto;cursor:pointer}.wsv .cad-cube path[data-wsv]:hover{fill:#cfe0f3}.wsv .cad-ov text[data-wsv]{pointer-events:none}.wsv .cad-can:hover>g>rect:first-child{stroke:#1b5fa6}' +
     '.wsv .cad-open>*{pointer-events:auto}.wsv .cad-open [role=button]{cursor:pointer}.wsv .cad-open [role=button]:hover>rect{fill:#e8f0f8}.wsv .cad-hint{position:absolute;left:50%;top:18px;transform:translateX(-50%);background:#20262b;color:#fff;padding:5px 10px;font-size:12px;opacity:0;pointer-events:none;white-space:nowrap}.wsv .cad-hint.on{opacity:.92}',
@@ -86851,7 +86851,7 @@ function mount(el, o) {
       if (typeof G.ResizeObserver === 'function') { ro = new G.ResizeObserver(function () { h.resize(); }); ro.observe(el); } }
   ], { gone: function () { return over; } }).then(function () { return h; });
 }
-var def = { id: 'pid', kind: '2d', label: 'P&ID', ready: false, needs: [], mount: mount, parts: { need: need, tiny: tiny, midNeed: midNeed, fitBox: fitBox, openBox: openBox, paged: paged, whole: whole, arrange: arrange, shapes: shapes, sheet: sheet, paper: paper, quiet: quiet, keyBox: keyBox, tw: tw, LOOK: LOOK, TYPE: TYPE, layers: LAY } };
+var def = { id: 'pid', kind: '2d', label: 'P&ID', ready: true, needs: [], mount: mount, parts: { need: need, tiny: tiny, midNeed: midNeed, fitBox: fitBox, openBox: openBox, paged: paged, whole: whole, arrange: arrange, shapes: shapes, sheet: sheet, paper: paper, quiet: quiet, keyBox: keyBox, tw: tw, LOOK: LOOK, TYPE: TYPE, layers: LAY } };
 Object.defineProperty(def, 'css', { enumerable: true, get: css });
 V.register(def);
 })();

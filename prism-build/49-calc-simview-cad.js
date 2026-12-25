@@ -1441,7 +1441,7 @@ function mount(el, o) {
 }
 
 // ═══ 12 For the door ════════════════════════════════════════════════════
-DOOR.register({ id: 'cad', kind: '3d', label: 'CAD model', ready: false, needs: ['webgl2'], mount: mount,
+DOOR.register({ id: 'cad', kind: '3d', label: 'CAD model', ready: true, needs: ['webgl2'], mount: mount,
   css: '.wsv .wts3d-canvas{position:absolute;left:0;top:0;width:100%;height:100%;cursor:grab}.wsv .cad-ov{position:absolute;left:0;top:0;width:100%;height:100%;pointer-events:none;overflow:hidden}' +
     '.wsv .cad-flags,.wsv .cad-lead,.wsv .cad-open{transition:opacity .12s}.wsv .cad-turn .cad-flags,.wsv .cad-turn .cad-lead,.wsv .cad-turn .cad-open{opacity:0}.wsv .cad-turn .cad-can,.wsv .cad-turn .cad-open>*{pointer-events:none}.wsv .cad-ov text{font-family:inherit}.wsv .cad-can{pointer-events:auto;cursor:pointer}.wsv .cad-cube [data-wsv]{pointer-events:auto;cursor:pointer}.wsv .cad-cube path[data-wsv]:hover{fill:#cfe0f3}.wsv .cad-ov text[data-wsv]{pointer-events:none}.wsv .cad-can:hover>g>rect:first-child{stroke:#1b5fa6}' +
     '.wsv .cad-open>*{pointer-events:auto}.wsv .cad-open [role=button]{cursor:pointer}.wsv .cad-open [role=button]:hover>rect{fill:#e8f0f8}.wsv .cad-hint{position:absolute;left:50%;top:18px;transform:translateX(-50%);background:#20262b;color:#fff;padding:5px 10px;font-size:12px;opacity:0;pointer-events:none;white-space:nowrap}.wsv .cad-hint.on{opacity:.92}',
@@ -1453,7 +1453,7 @@ DOOR.register({ id: 'cad', kind: '3d', label: 'CAD model', ready: false, needs: 
 (function () {
   var G = (typeof window !== 'undefined') ? window : globalThis, V = G.WTS_simView, d = V && (V.def ? V.def('cad') : (V._q || []).filter(function (q) { return q.id === 'cad'; })[0]), bad = [];
   function ok(c, t) { if (!c) bad.push(t); }
-  ok(d && d.kind === '3d' && d.ready === false, 'registered');
+  ok(d && d.kind === '3d' && d.ready === true, 'registered');
   if (d) { var L = d.lib, m = new L.Mesh(); m.part({}).box([0, 0, 0], [1, 1, 1]); ok(m.I.length === 36 && L.edges(m.E, L.basis(-40, 26).z, [], 0, 50) === 9, 'a box shows nine edges'); ok(L.dialTop(3000) === 5000, 'dial'); }
   if (bad.length) console.error('[49-calc-simview-cad] self-test failed: ' + bad.join('; ')); else console.log('[49-calc-simview-cad] self-test ok');
 })();

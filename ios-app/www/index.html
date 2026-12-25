@@ -666,7 +666,8 @@
 .wts-b--main{background:var(--accent);border-color:var(--accent);color:var(--on-accent);font-weight:600}
 .wts-b--stop{background:rgba(248,81,73,.14);border-color:var(--red);color:var(--red);font-weight:700}
 .wts-b:disabled,.wts-b[aria-disabled=true],.wts-row[aria-disabled=true]{opacity:.55;cursor:default}
-.wts-b[aria-pressed=true],.wts-b[aria-checked=true]{border-color:var(--accent);color:var(--accent)}.wts-b[aria-pressed=true]::after,.wts-b[aria-checked=true]::after{content:"✓"}
+.wts-b[aria-pressed=true],.wts-b[aria-checked=true]{border-color:var(--accent);color:var(--accent)}.wts-b[aria-pressed=true]::after,.wts-b[aria-checked=true]::after{content:"✓"}.wts-b--ic:is([aria-pressed=true],[aria-checked=true])::after{content:none}
+.wts-b--main:is([aria-expanded=true],[aria-pressed=true],[aria-checked=true]){background:var(--accent2);border-color:var(--accent2);color:var(--on-accent)}   /* open or on: dark letters on the orange ground, as when closed */
 /* ── tabs: first level orange, second level (--sub) small with an accent border ── */
 .wts-tabs{display:inline-flex;align-items:stretch;min-width:0;border:1px solid var(--border);border-radius:7px;background:var(--bg2);overflow-x:auto;overflow-y:hidden;scrollbar-width:none}
 .wts-tabs::-webkit-scrollbar{display:none}
@@ -722,12 +723,12 @@
 .wts-strip>.wts-cell.is-open>.fg-item>:is(input,select){grid-column:2;grid-row:1;height:28px}.wts-strip>.wts-cell.is-open>.fg-item>:is(.wts-u,.wts-u0,.wts-now),.wts-strip>.wts-cell.is-open>.fg-item[data-say]::after{display:none}
 .wts-strip>.wts-cell.is-open .is-set>label::after{content:none}.wts-strip>.wts-cell.is-open .wts-cell-x{display:inline-flex;grid-column:3;grid-row:1;justify-content:center;align-items:center;font-size:12px;color:var(--text2)}
 /* running models: the reading stands under the field and is the big number */
-.wts-strip--live .fg-item{padding:3px 8px 2px;row-gap:1px}.wts-strip--live .fg-item>label::before{line-height:13px}
+.wts-strip--live .fg-item{padding:3px 8px 2px;row-gap:1px}.wts-strip--live .fg-item>label::before,.wts-strip--live .fg-item.is-set>label::after,.wts-strip--live .fg-item[data-say]::after{line-height:13px}
 .wts-strip--live .fg-item>:is(input,select){height:20px;font-size:12.5px;font-weight:500}
 .wts-now{grid-column:1/-1;display:block;width:100%;min-height:0;height:18px;padding:0;border:0;background:none;text-align:left;font:inherit;font-size:14px;line-height:18px;font-weight:700;color:var(--green);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;font-variant-numeric:tabular-nums;cursor:pointer}
 .wts-now.is-warn{color:var(--yellow)}.wts-now.is-bad{color:var(--red)}
 .wts-strip.is-shut .fg-item>:is(input,select){opacity:.55}
-.wts-setbox{position:relative;height:0;z-index:31}.wts-setbox>div{position:absolute;right:0;top:-3px;display:flex;align-items:center;gap:8px;padding:5px 5px 5px 10px;background:var(--bg2);border:1px solid var(--yellow);border-radius:0 0 8px 8px;font-size:12px;color:var(--text)}.wts-setbox>div[hidden]{display:none}
+.wts-setbox{position:relative;height:0;z-index:31}.wts-setbox>div{position:absolute;left:var(--wts-set-x,0);top:-3px;display:flex;align-items:center;gap:8px;padding:5px 5px 5px 10px;background:var(--bg2);border:1px solid var(--yellow);border-radius:0 0 8px 8px;font-size:12px;color:var(--text)}.wts-setbox>div[hidden]{display:none}
 /* units: blue can be pressed, grey cannot */
 .wts-u,.wts-u0{font-size:11px;font-weight:500;line-height:1;text-transform:none;letter-spacing:0;white-space:nowrap}
 .wts-u{height:24px;min-width:28px;min-height:0;margin:-5px -4px;padding:0 4px;border:0;border-radius:4px;background:none;color:var(--blue);font-family:inherit;text-align:right;cursor:pointer}.wts-u::after{content:" ▾"}
@@ -784,6 +785,7 @@ tr.wts-row-off{display:none}   /* a blank table row only: it is not in the repor
 .wts-b--main:hover{background:var(--accent2);border-color:var(--accent2);color:var(--on-accent)}.wts-b--stop:hover{background:var(--red);color:var(--on-accent)}.wts-u:hover{background:var(--bg4);color:var(--text)}button.wts-a:hover{border-color:var(--accent)}.wts-fold-b:hover{color:var(--accent)}}
 /* ── narrow page column, low window ── */
 .main[data-w=s] .wts-strip{grid-template-columns:repeat(3,minmax(0,1fr))}.main[data-w=s] .wts-strip>.is-wide:not(.is-key){grid-column:span 2}
+.main[data-w=s] .is-short>.wts-strip-all{text-align:left;padding-left:12px}.main[data-w=s] .is-short~.wts-setbox>div{left:auto;right:1px;top:-43px;padding:2px;border-width:0 0 0 1px;border-radius:0 0 7px 0}.main[data-w=s] .is-short~.wts-setbox>div>span{display:none}   /* a phone: beside the row that shows all values */
 .main[data-w=m] .wts-ans{grid-auto-flow:row;grid-template-columns:repeat(auto-fit,minmax(120px,1fr))}.main[data-w=s] .wts-ans{grid-auto-flow:row;grid-template-columns:repeat(2,minmax(0,1fr))}
 .wts-strip-all{display:none}.wts-strip .is-key{order:-1}.wts-strip:not(.is-short) .is-key{order:0}
 .is-short>.wts-strip-all{display:block;grid-column:1/-1;height:28px;min-height:0;border:0;border-top:1px solid var(--border);background:none;color:var(--text2);font:inherit;font-size:12px;cursor:pointer}
@@ -57838,6 +57840,9 @@ _registerPanel(6, {
         _ueClose(focus);
         return true;
     }
+    // Enter or Set in the box: the value is in the field, and the page kit hears that the person is done (a strip that sets together then sends all that
+    // waits, WTS_ui.strip). Tab and a press elsewhere only put the value into the field.
+    function _ueDone() { var U = _ue; if (!U || !_ueSet(true)) return; try { _ueLive(U).dispatchEvent(new Event('wts:entry-enter', { bubbles: true })); } catch (e) { /* no Event */ } }
     // Esc, Cancel, or a second click elsewhere: the field holds the value from before the edit since the box opened, and the marks go back with it
     function _ueCancel(focus) {
         if (!_ue) return;
@@ -57873,7 +57878,7 @@ _registerPanel(6, {
     function _ueKey(ev) {
         if (!_ue) return;
         var k = ev.key, el = _ue.el;
-        if (k === 'Enter' && String(ev.target && ev.target.localName) !== 'button') { ev.preventDefault(); ev.stopPropagation(); _ueSet(true); }
+        if (k === 'Enter' && String(ev.target && ev.target.localName) !== 'button') { ev.preventDefault(); ev.stopPropagation(); _ueDone(); }
         else if (k === 'Escape' || k === 'Esc') { ev.preventDefault(); ev.stopPropagation(); _ueCancel(true); }
         else if (k === 'Tab' && ev.target === _ue.inp) { ev.preventDefault(); ev.stopPropagation(); if (_ueSet(false)) _ueNext(el, ev.shiftKey); }
         else ev.stopPropagation();
@@ -57913,7 +57918,7 @@ _registerPanel(6, {
         var no = document.createElement('button'); no.type = 'button'; no.textContent = 'Cancel'; no.setAttribute('title', 'Keep the value from before');
         no.addEventListener('click', function () { _ueCancel(true); });
         var ok = document.createElement('button'); ok.type = 'button'; ok.textContent = 'Set';
-        ok.addEventListener('click', function () { _ueSet(true); });
+        ok.addEventListener('click', _ueDone);
         [ht, no, ok].forEach(function (x) { ft.appendChild(x); }); ht.style.flex = '1';
         [lab, inp, res, un, ft].forEach(function (x) { ov.appendChild(x); });
         _ue = { el: el, spec: spec, ov: ov, inp: inp, res: res, units: un, filled: null, last: null, busy: false, hold: false, refused: null };
@@ -63311,7 +63316,7 @@ _registerPanel(6, {
   function slide(list) {                              // a list longer than its box: ‹ › slide it by one box, out of the Tab order
     if (!list.querySelector('.wts-tabs-n')) [['is-prev', '‹', -1], ['', '›', 1]].forEach(function (x) {
       var b = mk('button', 'wts-tabs-n ' + x[0], x[1]); b.type = 'button'; b.tabIndex = -1; b.setAttribute('aria-hidden', 'true'); b.setAttribute('aria-label', x[2] < 0 ? 'Show the tabs before' : 'Show the next tabs'); b.setAttribute('data-rp-nosnap', '');
-      b.addEventListener('click', function (e) { e.stopPropagation(); list.scrollLeft += x[2] * (list.clientWidth - 70); }); if (x[2] < 0) list.insertBefore(b, list.firstChild); else list.appendChild(b); });
+      b.addEventListener('click', function () { list.scrollLeft += x[2] * (list.clientWidth - 70); }); if (x[2] < 0) list.insertBefore(b, list.firstChild); else list.appendChild(b); });
     function see() { var r = list.scrollWidth - list.clientWidth; list.classList.toggle('has-prev', r > 4 && list.scrollLeft > 4); list.classList.toggle('has-next', r > 4 && r - list.scrollLeft > 4); }
     if (!list.__slide) { list.__slide = see; list.addEventListener('scroll', see, { passive: true }); } see();
   }
@@ -63376,6 +63381,8 @@ _registerPanel(6, {
   var MENUS = [];
   function closeMenus(but) { MENUS.forEach(function (m) { if (m !== but) m.close(); }); }
   function back(btn) { var b = btn.getClientRects().length || !$('pgMoreBtn') || !$('pgMoreBtn').getClientRects().length ? btn : $('pgMoreBtn'); b.focus({ preventScroll: true }); }      // the button is not on the screen in the narrow header: the focus goes to its ⋯
+  // a panel never leaves the window at its sides, whichever edge it hangs on (a list that opens to the right on a phone)
+  function inside(p) { if (!p.style) return; p.style.marginLeft = p.style.marginRight = ''; if (/^(static|relative)$/.test(cs(p).position || '')) return; var r = p.getBoundingClientRect(), W = (D.documentElement && D.documentElement.clientWidth) || G.innerWidth || 0; if (!r.width || !W) return; var d = r.right > W - 8 ? r.right - W + 8 : r.left < 8 ? r.left - 8 : 0; if (r.left - d < 8) d = r.left - 8; if (!d) return; if (cs(p).left !== 'auto' && p.classList.contains('wts-p--l')) p.style.marginLeft = -d + 'px'; else p.style.marginRight = d + 'px'; }
   function MENU(btn, panel, o) {
     o = o || {}; var M = { btn: btn, panel: panel };
     function isOpen() { return o.isOpen ? o.isOpen() : !panel.hidden; }
@@ -63383,8 +63390,8 @@ _registerPanel(6, {
     btn.setAttribute('aria-haspopup', o.group ? 'dialog' : 'menu'); btn.setAttribute('aria-expanded', 'false'); if (!o.show) panel.hidden = true; if (!o.group) panel.setAttribute('role', 'menu'); if (btn.parentNode) btn.parentNode.__menu = M; M.isOpen = isOpen; M.rows = o.rows;
     function items() { return [].filter.call(panel.querySelectorAll('button:not(:disabled),select,input,a[href]'), function (x) { return x.getClientRects().length; }); }
     M.close = function () { if (!isOpen()) return; var inside = panel.contains(D.activeElement); show(false); if (inside) back(btn); if (o.onClose) o.onClose(); };
-    M.open = function (kb) { closeMenus(M); if (o.rows || btn.classList.contains('wts-more')) ROWS(panel, moreRows(btn).concat(o.rows ? o.rows() : []), M); show(true); if (o.onOpen) o.onOpen(); if (kb) { var f = items()[0]; if (f) f.focus(); } };
-    btn.addEventListener('click', function (e) { e.stopPropagation(); if (isOpen()) M.close(); else M.open(e.detail === 0); });
+    M.open = function (kb) { closeMenus(M); if (o.rows || btn.classList.contains('wts-more')) ROWS(panel, moreRows(btn).concat(o.rows ? o.rows() : []), M); show(true); if (o.onOpen) o.onOpen(); inside(panel); if (kb) { var f = items()[0]; if (f) f.focus(); } };
+    btn.addEventListener('click', function (e) { if (isOpen()) M.close(); else M.open(e.detail === 0); });      // the press goes on up: a page that waits for its end (a held repaint, a drag) hears it
     btn.addEventListener('keydown', function (e) { if (e.key === 'ArrowDown' && !isOpen()) { e.preventDefault(); M.open(true); } });
     if (o.pick) panel.addEventListener('click', function (e) { var r = e.target && e.target.closest ? e.target.closest(o.pick) : null; if (r && !r.hasAttribute('data-stay') && r.getAttribute('aria-disabled') !== 'true' && r.parentNode.getAttribute('data-role') !== 'items') M.close(); }, true);      // 'items' (cloud): such a row opens its own list in the panel      // rows that stand in the page: the menu goes first, then the row does its work
     panel.addEventListener('keydown', function (e) {
@@ -63536,6 +63543,8 @@ _registerPanel(6, {
     }
     S.send = send; S.units = function () { if (open && !waiting(open.el)) open = D.activeElement === open.el ? grab(open.el) : null; };      // the unit system changed: the value remembered for the field under the cursor was in the old unit
     el.addEventListener('focusin', function (e) { if (e.target.matches('input,select') && !waiting(e.target)) open = grab(e.target); });
+    // Enter in the entry box (a value typed with its unit): the box has shown the converted value before the press, so that one Enter sets all that waits. A refused value stays in question.
+    el.addEventListener('wts:entry-enter', function (e) { if (o.together && e.target.matches('input') && !S.bad && wait.length) send(); });
     el.addEventListener('wts:entry-undone', function (e) { if (e.target.matches('input') && !waiting(e.target)) open = grab(e.target); });      // the entry box opens (a press on the unit, without the focus in the field): this is the value that is set
     // An unfinished entry goes no further than this: autosave and units layer have heard it (they listen further up), the page has not. The autosave asks WTS_ui.committed(el) and keeps the value that is set.
     function quietly(t) { return !!o.together && !mine && !busy && t.matches('input,select') && !base(t); }                  // nobody typed here: a button of the page, an example, a jump from another page or the autosave wrote it. It counts at once, and the event goes on its way
@@ -63543,7 +63552,7 @@ _registerPanel(6, {
     el.addEventListener('change', function (e) {
       var t = e.target; if (!t.matches('input,select')) return;
       if (quietly(t)) { if (o.onSet) o.onSet([{ key: k(t), el: t, from: null, to: shown(t), auto: false }]); return; }
-      if (o.together) { e.stopPropagation(); if (busy || mine) return; paint(t); if (o.derive) o.derive(k(t), S); return; }
+      if (o.together) { e.stopPropagation(); if (busy || mine) return; S.bad = false; paint(t); if (o.derive) o.derive(k(t), S); return; }
       open = grab(t); look(t, 'set');
     }, true);
     function step(t, up) {                              // data-inc is in Field units; in Metric the nearest step of 1, 2 or 5
@@ -82006,7 +82015,7 @@ var CSS = [
 '.wts-pin{position:absolute;right:10px;top:20px;width:20px;height:18px;min-height:0;padding:0;border:0;border-radius:4px;background:none;color:var(--text3);cursor:pointer;display:inline-flex;align-items:center;justify-content:center}.wts-pin[aria-pressed=true]{color:var(--accent)}.wts-pin:focus-visible{outline:2px solid var(--focus)}',
 '.wts-strip .fg-item.is-held:not(.is-set):not(.is-pending)>label::after{content:"held";font-size:11px;line-height:13px;color:var(--accent)}',
 '.wts-strip .wts-cell .wts-u{min-width:34px}.wts-strip .wts-u:focus-visible{outline:2px solid var(--focus)}',
-'.wtsl-ha{font-size:9px;font-weight:500;color:var(--text2);margin-left:3px}',
+'.wts-now.is-none{color:var(--text3)}.wtsl-ha{font-size:9px;font-weight:500;color:var(--text2);margin-left:3px}',
 '@media (pointer:coarse){.wts-pin{width:28px;height:28px;top:22px;right:9px}.wts-strip .fg-item.is-calc>input{padding-right:32px}}',
 /* alarm line: a fixed place, so the picture never jumps */
 '.wtsl-al{display:flex;align-items:center;gap:10px;height:26px;margin:0 0 6px;padding:0 0 0 10px;border:1px solid var(--border);border-radius:6px;background:var(--bg0);font-size:12px;color:var(--text2);white-space:nowrap;overflow:hidden}',
@@ -82015,7 +82024,7 @@ var CSS = [
 '.wtsl-alarm{display:flex;align-items:center;gap:6px;min-width:0;flex:0 1 auto;color:var(--text);cursor:pointer}.wtsl-alarm .g{flex:none}.wtsl-alarm .eq{display:none}.wtsl-alarm .tg{flex:none;font-weight:600;font-size:0}.wtsl-alarm .tg::before{content:attr(data-tg);font-size:12px}.wtsl-alarm .msg{min-width:0;overflow:hidden;text-overflow:ellipsis}.wtsl-alarm .msg br{display:none}.wtsl-alarm .msg small{font-size:12px;color:var(--text2);margin-left:6px}',
 '.wtsl-alarm[data-sev=alarm] .g,.wtsl-alarm[data-sev=alarm] .tg,.wtsl-alarm.trip :is(.g,b){color:var(--red)}.wtsl-alarm[data-sev=warn] .g,.wtsl-alarm[data-sev=warn] .tg,.wtsl-alarm.manual :is(.g,b){color:var(--yellow)}.wtsl-alarm[data-sev=hyd] .g,.wtsl-alarm[data-sev=hyd] .tg{color:var(--blue)}',
 '.wtsl-alarm.unack .msg{font-weight:600}.wtsl-alarm.isrtn{opacity:.7}.wtsl-alarm .more{flex:none;font-weight:600;color:var(--text2)}.wtsl-alarm .rtn{flex:none;font-size:11px;color:var(--text2)}.wtsl-alarm.banner{cursor:default}',
-'.wtsl-msg{display:flex;align-items:center;gap:8px;min-width:0;flex:1 1 0;color:var(--text2)}.wtsl-msg>span{min-width:0;overflow:hidden;text-overflow:ellipsis}.wtsl-msg>button{flex:none}',
+'.wtsl-msg{display:flex;align-items:center;gap:8px;min-width:236px;flex:1 1 0;color:var(--text2)}.wtsl-msg>span{min-width:0;overflow:hidden;text-overflow:ellipsis}.wtsl-msg>button{flex:none}',
 '.wtsl-notice{display:flex;align-items:center;gap:8px;min-height:30px;margin:0 0 6px;padding:2px 4px 2px 10px;border:1px solid var(--blue);border-radius:6px;font-size:12px;color:var(--text)}.wtsl-notice>span{flex:1 1 0;min-width:0}.wtsl-notice .wtsl-b{height:24px}',
 /* status line */
 '.wtsl-st{gap:0;padding:0 4px;height:30px;background:var(--bg0)}.wtsl-sg{display:inline-flex;align-items:center;gap:6px;height:26px;min-height:0;padding:0 8px;border:0;border-radius:4px;background:none;color:var(--text2);font:inherit;font-size:12px;font-variant-numeric:tabular-nums;white-space:nowrap;cursor:pointer;flex:0 1 auto;min-width:0;overflow:hidden}.wtsl-sg:first-child{flex:none}.wtsl-sg:hover{color:var(--text);background:var(--bg3)}.wtsl-sg:focus-visible{outline:2px solid var(--focus);outline-offset:-2px}',
@@ -82027,7 +82036,8 @@ var CSS = [
 '.wtsl-state{display:inline-flex;align-items:center;gap:6px;font-weight:600;color:var(--green)}.wtsl-state::before{content:"";width:8px;height:8px;border-radius:50%;background:currentColor}.wtsl-state[data-s=paused]{color:var(--text2)}.wtsl-state[data-s=trip]{color:var(--red)}.wtsl-state[data-s=manual]{color:var(--yellow)}',
 '.main:is([data-w=l],[data-w=m]) .x-tot .x-w,.wtsl-st.has-more .x-tot .x-w,.main[data-w=s] .wtsl-st .x-tot,.main[data-w=s] .wtsl-psu,.main[data-w=m] .wtsl-st.has-more .x-tot{display:none}',
 /* a low window: the alarm line is there only while an alarm is; the last message stands in the status line */
-'.main:is([data-h=low],[data-h=min]) .wtsl-sg,.main:is([data-w=s],[data-w=m]) .wtsl-sg{flex:none}.main:is([data-w=s],[data-w=m]) .wtsl-st{overflow-x:auto;scrollbar-width:none}.main:is([data-h=low],[data-h=min]) .wtsl-st.has-more .x-tot{display:none}.main:is([data-h=low],[data-h=min]) .wtsl-al:not(.is-on){display:none}.main:is([data-h=low],[data-h=min]) .wtsl-al-in{display:block;min-width:0;flex:1 1 0;overflow:hidden;text-overflow:ellipsis;color:var(--text2);padding:0 8px}.main:is([data-h=low],[data-h=min]) .wtsl-al-in:empty{display:none}',
+'.main:is([data-h=low],[data-h=min]) .wtsl-sg,.main:is([data-w=s],[data-w=m]) .wtsl-sg{flex:none}.main:is([data-w=s],[data-w=m]) .wtsl-st{overflow-x:auto;scrollbar-width:none}.main:is([data-h=low],[data-h=min]) .wtsl-st.has-more .x-tot{display:none}.main:is([data-h=low],[data-h=min]) .wtsl-al:not(.is-on){display:none}.main:is([data-h=low],[data-h=min]) .wtsl-al-in{display:block;min-width:0;flex:1 1 0;overflow:hidden;text-overflow:ellipsis;color:var(--text2);padding:0 8px}.main:is([data-h=low],[data-h=min]) .wtsl-al-in:empty{display:none}.main[data-w=s] .wtsl-msg{min-width:0}.main[data-w=s] .wtsl-alarm.banner>.wtsl-b{display:none}',
+'.is-flat .wtsl-st{display:none}.is-flat{margin-bottom:-11px}#wts_pane_live{position:relative}.is-flat .wtsl-al{position:absolute;left:0;right:0;top:0;z-index:14;margin:0;border-radius:8px 8px 0 0}.main .is-flat .wtsl-al:not(.is-on):not(.is-msg){display:none}.is-flat .wtsl-al.is-msg{display:flex}',
 '@media (pointer:coarse){.wtsl-al{height:36px}.wtsl-al button,.wtsl-al .wtsl-al-b{height:32px}.wtsl-st,.wts-status.wtsl-st{height:36px}.wtsl-sg{height:34px}.wtsl-b{height:36px;min-width:36px}.wtsl-b.ic{width:36px}.wtsl-al .wtsl-zoom button{height:32px;min-width:40px}}',
 /* zoom over the upper right corner; list and card over the picture */
 '.wtsl-zoom{display:flex;flex:none;gap:4px;margin-left:auto}.wtsl-al .wtsl-zoom button{height:20px;min-width:26px;border:1px solid var(--border);background:var(--bg3);color:var(--text);font:inherit;font-size:12px;cursor:pointer}.wtsl-al .wtsl-zoom button:hover{border-color:var(--accent);color:var(--accent)}.wtsl-al .wtsl-zoom+.wtsl-al-b{margin-left:0}.main[data-w=s] .wtsl-zoom{display:none}',
@@ -82037,12 +82047,29 @@ var CSS = [
 /* menu layers of this file (questions, pop-ups) stand over bar, strip and lines */
 '.wts-live>:is(.wtsl-menu,.wtsl-pop){z-index:60;max-width:calc(100% - 16px);background:var(--bg2);color:var(--text);font-size:12px;box-sizing:border-box}.wts-live>.wtsl-pop .wtsl-b{height:28px}',
 /* tab Trends & log */
-'.wtsl-log{display:grid;grid-template-columns:minmax(0,1fr) 340px;gap:10px;height:var(--wts-room,600px);min-height:360px}.wtsl-log-l{display:grid;grid-template-columns:1fr 1fr;grid-auto-rows:minmax(0,1fr);gap:8px;min-height:0}.wtsl-log .wtsl-tr{display:flex;flex-direction:column;min-width:0;min-height:0;padding:8px 10px;border:1px solid var(--border);border-radius:8px;background:var(--bg2)}.wtsl-log .wtsl-tr .l{margin-bottom:6px;font-size:12px;letter-spacing:0;text-transform:none;color:var(--text2)}.wtsl-log .wtsl-tr .l b{font-size:12.5px;color:var(--text)}.wtsl-log .wtsl-tr canvas{flex:1 1 0;min-height:0;height:0;border-radius:4px}',
+'.wtsl-log{display:grid;grid-template-columns:minmax(0,1fr) 340px;gap:10px;height:var(--wts-room,600px);min-height:360px}.wtsl-log-l{display:flex;flex-direction:column;min-width:0;min-height:0}.wtsl-log-h{display:flex;align-items:center;gap:12px;flex:none;margin:0 0 6px;min-height:26px}.wtsl-log-n{font-size:12px;color:var(--text2);font-variant-numeric:tabular-nums}.wtsl-log-g{flex:1 1 0;min-height:0;display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);grid-auto-rows:minmax(0,1fr);gap:8px}.wtsl-log-g.has7{grid-template-columns:repeat(3,minmax(0,1fr))}',
+'.wtsl-cht{display:flex;flex-direction:column;min-width:0;min-height:0;padding:5px 8px 4px;border:1px solid var(--border);border-radius:8px;background:var(--bg2)}.wtsl-cht .l{display:flex;align-items:baseline;gap:4px 10px;height:17px;overflow:hidden;white-space:nowrap;font-size:11.5px;color:var(--text2)}.wtsl-cht .l b{font-size:12px;font-weight:600;color:var(--text);flex:none}.wtsl-cht .l span{margin-left:auto;min-width:0;overflow:hidden;text-overflow:ellipsis}.wtsl-cht .l i{display:inline-block;width:12px;height:3px;border-radius:1px;margin:0 4px 3px 9px;vertical-align:middle;box-sizing:border-box}.wtsl-cht .l em{font-style:normal;font-weight:600;color:var(--text);font-variant-numeric:tabular-nums}.wtsl-cht canvas{display:block;flex:1 1 0;width:100%;height:0;min-height:0;cursor:crosshair;touch-action:pan-y}.wtsl-log-r button{font-family:inherit}',
 '.wtsl-log-r{display:flex;flex-direction:column;min-height:0;border:1px solid var(--border);border-radius:8px;background:var(--bg2);overflow:hidden}.wtsl-log .wtsl-row{grid-template-columns:auto auto 1fr auto;gap:4px 8px}.wtsl-log .wtsl-row .m{grid-column:1/-1;grid-row:2;white-space:normal}',
+'.wtsl-rl{display:grid;grid-template-columns:82px minmax(0,1fr);gap:8px;padding:5px 6px 5px 8px;border-left:3px solid transparent;border-bottom:1px solid var(--border);font-size:12px;line-height:16px}.wtsl-rl .t{color:var(--text2);font-variant-numeric:tabular-nums;font-size:11.5px}.wtsl-rl .m{min-width:0;overflow-wrap:anywhere}.wtsl-rl .n{display:inline-block;margin-left:6px;padding:0 6px;border-radius:8px;background:var(--bg4);font-size:11px;font-weight:600;white-space:nowrap}.wtsl-rl .n.on{color:var(--yellow)}.wtsl-rl .u{margin-left:6px;color:var(--text2);white-space:nowrap}.wtsl-rl:is([data-s=trip],[data-s=alarm]){border-left-color:var(--red)}.wtsl-rl[data-s=warn]{border-left-color:var(--yellow)}.wtsl-rl[data-s=hyd]{border-left-color:var(--blue)}.wtsl-rl[data-s=trip] .m{font-weight:600}.wtsl-rl[data-over] .m{color:var(--text2)}.wtsl-log-r .wtsl-dbody{font-size:12px}',
 '.wtsl-drawer .wtsl-row{grid-template-columns:auto auto 1fr auto;gap:4px 8px}.wtsl-drawer .wtsl-row .m{grid-column:1/-1;grid-row:2;white-space:normal}',
-'.main[data-w=m] .wtsl-log{grid-template-columns:minmax(0,1fr) 300px}.main[data-w=s] .wtsl-log{display:block;height:auto}.main[data-w=s] .wtsl-log-l{grid-template-columns:minmax(0,1fr);grid-auto-rows:150px;margin-bottom:10px}.main[data-w=s] .wtsl-log-r{max-height:420px}',
+'.main[data-w=m] .wtsl-log{grid-template-columns:minmax(0,1fr) 300px}.main[data-w=s] .wtsl-log{display:block;height:auto}.main[data-w=s] .wtsl-log-g,.main[data-w=s] .wtsl-log-g.has7{grid-template-columns:minmax(0,1fr);grid-auto-rows:170px;margin-bottom:10px}.main[data-w=s] .wtsl-log-l{display:block}.main[data-w=s] .wtsl-log-h{flex-wrap:wrap}.main[data-w=m] .wtsl-log-g.has7{grid-template-columns:repeat(2,minmax(0,1fr))}.main[data-w=s] .wtsl-log-r{max-height:420px}',
 /* tab Set-up: the cards of today in columns. The columns are on a box inside the pane: a closed pane has height 0, and columns of height 0 never end */
-'.wts-setup-c .wtsl-rig-row.rrow{padding:1px 0}.wts-setup-c .wtsl-rig-row .rl{font-size:12.5px}.wts-setup-c{columns:420px 2;column-gap:10px}.wts-setup-c>*{break-inside:avoid}.wts-setup-c .card{margin:0 0 8px;padding:8px 12px}.wts-setup-c .wtsl-rig-row{padding:2px 0;min-height:28px}.wts-setup-c .fg{grid-template-columns:repeat(auto-fill,minmax(150px,1fr))}.wts-setup-c .dtable td{padding:2px 8px}.main[data-w=s] .wts-setup-c{columns:auto}',
+'.wts-setup-c{display:grid;grid-template-columns:minmax(0,25fr) minmax(0,31fr) minmax(0,44fr);grid-template-rows:auto auto 1fr;gap:0 10px;align-items:start}.wts-setup-c>.card{margin:0 0 8px;padding:8px 12px;min-width:0}.wts-setup-c .card-title{margin-bottom:4px}',
+'.wts-setup-c>#wtsl_rigup{grid-area:1/1/4/2}.wts-eqs{grid-area:1/2/3/3}.wts-sand{grid-area:3/2/4/3}.wts-lines{grid-area:1/3/2/4}.wts-fluid{grid-area:2/3/4/4}.wts-setup-c .wtsl-rig-intro{margin:0 0 4px;height:16px;line-height:16px;font-size:11.5px;color:var(--text3);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}',
+'.wts-setup-c .wtsl-rig-row.rrow{height:30px;padding:0;gap:8px;align-items:center;box-sizing:border-box;border-bottom:1px solid var(--border)}.wts-setup-c .wtsl-rig-row .rl{font-size:12px;line-height:15px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.wts-setup-c .wtsl-rig-row .rl b{color:var(--text);font-weight:600}.wts-setup-c .wtsl-rig-row .rv{font:600 11.5px/14px inherit;font-family:inherit;font-size:11.5px;text-align:right;white-space:normal;max-width:60%}',
+'.wts-setup-c .wtsl-rig-row .rv.is-plain{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}.wts-setup-c .wtsl-rig-row{position:relative}.wts-setup-c .wtsl-rig-row.info.rrow{height:auto;min-height:26px;padding:4px 0}.wts-setup-c .wtsl-rig-row.info .rl{flex:none;max-width:60%}.wts-setup-c .wtsl-rig-row.info .rv{max-width:none;font-weight:500}.wts-setup-c .wtsl-rig-foot{margin-top:8px}.wts-setup-c .wtsl-sw{width:38px;height:20px}.wts-setup-c .wtsl-sw i{width:14px;height:14px;margin-top:-7px;left:2px}.wts-setup-c .wtsl-sw[aria-checked=true] i{left:20px}',
+/* the data of an item stand at the height of its switch: the two cards read as one table */
+'.wts-eq{display:flex;align-items:center;height:30px;box-sizing:border-box;border-bottom:1px solid var(--border)}.wts-eq:last-child{border-bottom:0}.wts-eq-t{display:none;flex:none;width:58px;font-size:12px;font-weight:600}.wts-eq-f{display:flex;flex:1 1 0;min-width:0;align-items:center;gap:0 12px}.wts-eq-f>.fg-item{flex:1 1 0;min-width:0;column-gap:4px;--wts-uw:24px;--wts-fw:minmax(44px,1fr);grid-template-columns:auto var(--wts-fw) var(--wts-uw);min-height:0}.wts-eq-f>.fg-item.is-sel{grid-template-columns:auto minmax(0,1fr)}.wts-eq-f>.fg-item.is-sel>select{grid-column:2}.wts-eq-f>.fg-item.is-bare{grid-template-columns:minmax(0,1fr) auto}.wts-eq-f>.fg-item.is-bare>:is(input,select){grid-column:1}.wts-eq-f>.fg-item.is-bare>label{position:absolute;width:1px;height:1px;clip-path:inset(50%)}',
+'.wts-eq-f>.fg-item>:is(input,select),.wts-setup-c .dtable :is(input,select){height:24px;padding:1px 6px;font-size:12.5px}.wts-setup-c input[type=number]{-moz-appearance:textfield;appearance:textfield}.wts-setup-c input[type=number]::-webkit-inner-spin-button,.wts-setup-c input[type=number]::-webkit-outer-spin-button{-webkit-appearance:none;margin:0}.wts-setup-c select{padding-right:0}.wts-setup-c .wts-line label[data-short]{font-size:0;line-height:0;display:block;white-space:nowrap;overflow:hidden}.wts-setup-c .wts-line label[data-short]::before{content:attr(data-short) "\\00a0";font-size:12px;line-height:15px}.wts-eq.is-out .fg-item{opacity:.5}.wts-eq.is-out .fg-item.if-out{opacity:1}.wts-eq.is-out .fg-item.if-out.wts-dis{opacity:.5}.wts-eq .wts-pane-off{position:absolute!important;width:1px;flex:none}.wts-eq-n{font-size:11.5px;color:var(--text3)}.wts-eq:not(.is-out)[data-eq=heaterChoke] .wts-eq-n{display:none}',
+'.wts-eq-b{flex:none;height:24px;min-height:0;padding:0 4px;border:0;border-radius:4px;background:none;color:var(--blue);font:inherit;font-size:11.5px;white-space:nowrap;cursor:pointer}.wts-eq-b:hover{background:var(--bg4)}.wts-eq-b:focus-visible{outline:2px solid var(--focus)}.wts-eq[data-eq=choke] .is-sel{flex:1.5 1 0}.wts-eq[data-eq=choke] .fg-item:not(.is-sel){flex:none;--wts-fw:46px;--wts-uw:0px;column-gap:4px}.wts-eq[data-eq=choke] .wts-eq-f{gap:0 6px}.wts-eq[data-eq=heaterChoke] .fg-item:not(.is-sel){flex:.9 1 0}.wts-eq[data-eq=separator] .if-out.is-sel{flex:1.3 1 0}.wts-eq[data-eq=flare] .is-sel:not(.is-bare){flex:none;}.wts-eq[data-eq=flare] .is-sel:not(.is-bare)>select{width:50px}.wts-eq[data-eq=flare] .is-sel.is-bare{flex:none}.wts-eq[data-eq=flare] .is-sel.is-bare>select{width:82px}',
+'.wts-setup-c .fg.wts-line{--wts-n:2;--wts-fw:minmax(56px,68px);--wts-uw:44px;gap:3px 14px}.wts-setup-c .wts-sand .fg.wts-line{--wts-n:1;--wts-fw:96px;--wts-uw:70px}.wts-setup-c .is-full{grid-column:1/-1;grid-template-columns:auto minmax(0,1fr)}.wts-setup-c .is-full>select{grid-column:2}',
+'.wts-lines .dtable{width:100%}.wts-lines .dtable td,.wts-lines .dtable th{padding:2px 4px}.wts-lines .dtable tr>:first-child{padding-left:0}.wts-lines .dtable td{height:30px;box-sizing:border-box}.wts-lines .dtable :is(select,input){max-width:100%}.wts-lines .dtable :is(td,th):is(.rp-skip){text-align:right;white-space:nowrap;font-variant-numeric:tabular-nums}.wts-lines .dtable :is(td,th):nth-child(n+5){padding-right:0}.wts-lines .dtable th.rp-skip{white-space:normal;max-width:52px;line-height:13px}.wts-lines td>select[id^=wts_sch]{width:80px!important;padding-left:4px!important}.wts-lines td>input{width:54px!important}.wts-lines td>select[id^=wts_nps]{width:48px!important;padding-left:4px!important}.wts-lines .wts-seg-p{min-width:38px}.wts-lines th{white-space:nowrap;letter-spacing:0;text-transform:none;font-size:11px}.wts-seg-v,.wts-seg-p{font-size:12px;font-weight:600}.wts-lines .is-ok{color:var(--green)}.wts-lines .is-warn{color:var(--yellow)}.wts-lines .is-bad{color:var(--red)}',
+'@media (max-height:800px){.wts-setup-c .wtsl-rig-row.rrow:not(.info),.wts-eq{height:28px}.wts-setup-c .wts-sand .fg.wts-line{gap:0 14px}.wts-setup-c .wts-sand .wts-line>.fg-item{min-height:25px}.wts-setup-c .wts-sand .wts-line>.fg-item>input{height:23px}.wts-setup-c>.card{padding-block:7px}}',
+'.main[data-w=m] .wts-setup-c{grid-template-columns:minmax(0,1fr) minmax(0,1.2fr);grid-template-rows:auto 1fr auto auto}.main[data-w=m] .wts-setup-c>#wtsl_rigup{grid-area:1/1/3/2}.main[data-w=m] .wts-eqs{grid-area:1/2/2/3}.main[data-w=m] .wts-sand{grid-area:2/2/3/3}.main[data-w=m] .wts-lines{grid-area:3/1/4/3}.main[data-w=m] .wts-fluid{grid-area:4/1/5/3}',
+'.main[data-w=s] .wts-setup-c{display:block}.main[data-w=s] .wts-eq{height:auto;min-height:40px}.main[data-w=s] .wts-eq-t{display:block}.main[data-w=s] .wts-eq:is([data-eq=esd],[data-eq=pump]){display:none}.main[data-w=s] .wts-setup-c .fg.wts-line{--wts-n:1;--wts-fw:110px}.main[data-w=s] :is(.wts-eq[data-eq=choke],.wts-eq[data-eq=heaterChoke],.wts-eq.is-out[data-eq=separator]) .wts-eq-f{flex-wrap:wrap}.main[data-w=s] .wts-eq[data-eq=choke] .is-sel,.main[data-w=s] .wts-eq[data-eq=heaterChoke] .is-sel,.main[data-w=s] .wts-eq.is-out[data-eq=separator] .if-out{flex:1 1 100%}.main[data-w=s] .wts-setup-c .wtsl-rig-row .rv.is-plain{position:static;width:auto;height:auto;clip-path:none}',
+/* a phone: a pipe on two lines, name with velocity and share of the limit, under it size, schedule and length */
+'.page-body .wts-lines table.wts-stack tr:not(.wts-stack-head){display:grid;grid-template-columns:1fr 1fr 1fr;gap:4px 10px;padding:6px 0 8px;margin:0;border:0;border-bottom:1px solid var(--border);border-radius:0}.page-body .wts-lines table.wts-stack tr>td{display:block;height:auto;padding:0;border:0;text-align:left}.page-body .wts-lines table.wts-stack td::before{content:none}.page-body .wts-lines table.wts-stack td>:is(select,input){width:100%!important;max-width:100%}.page-body .wts-lines table.wts-stack td:nth-child(n+2):nth-child(-n+4){order:1}.page-body .wts-lines table.wts-stack td.rp-skip{text-align:right}.main[data-w=s] .wts-lines .wts-seg-p::after{content:" of limit";font-weight:400;color:var(--text2)}.main[data-w=s] .wts-lines .wts-seg-v::after{content:" " attr(data-un);font-weight:400;color:var(--text2)}',
+'@media (pointer:coarse){.wts-setup-c .wtsl-rig-row.rrow:not(.info),.wts-eq,.wts-lines .dtable td{height:38px}.main[data-w=s] .wts-setup-c .wtsl-rig-row.rrow:not(.info),.main[data-w=s] .wts-eq{min-height:36px;height:36px}.main[data-w=s] :is(.wts-eq[data-eq=choke],.wts-eq[data-eq=heaterChoke],.wts-eq.is-out[data-eq=separator]){height:auto}.wts-eq-f>.fg-item>:is(input,select),.wts-setup-c .dtable :is(input,select){height:34px;font-size:16px}.wts-lines td>select[id^=wts_sch]{width:92px!important}.wts-lines td>select[id^=wts_nps]{width:58px!important}.wts-lines td>input{width:64px!important}.wts-setup-c .wtsl-sw,.wts-setup-c .wtsl-sw[aria-checked=true]{width:46px;height:36px;border:0;background:none}.wts-setup-c .wtsl-sw::before{content:"";position:absolute;inset:4px 0;box-sizing:border-box;border:1px solid var(--border);border-radius:14px;background:var(--bg3)}.wts-setup-c .wtsl-sw[aria-checked=true]::before{border-color:var(--green);background:rgba(63,185,80,.22)}.wts-setup-c .wtsl-sw i{width:20px;height:20px;margin-top:-10px;left:4px}.wts-setup-c .wtsl-sw[aria-checked=true] i{left:22px}.wtsl-rig-all{height:36px}.wts-eq-b{height:36px}}',
 /* tab Steady results */
 '.wts-steady-h{flex-wrap:nowrap;min-height:26px;margin:0 0 6px}.wts-steady-h>.wts-tabs--sub{flex:0 1 auto;order:-1}.wts-steady-n{min-width:0;font-size:12px;line-height:16px;color:var(--text2)}.is-all>.wts-body .wts-steady-h [data-wts-tab=boxes]{display:none}.main[data-w=s] .wts-steady-h{flex-wrap:wrap}.main[data-w=s] .wts-steady-h>.wts-tabs--sub{flex:1 1 100%}.wts-ans.is-idle{opacity:.6}.is-all .wts-steady-h{min-height:24px;margin-bottom:4px}.is-all .wts-steady-h .wts-tab{height:24px}',
 '#wts_grid{display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:0 10px;align-items:start;grid-template-rows:auto auto auto auto 1fr}#wts_res{display:contents}#wts_warn{grid-area:2/3/3/5}.k-node{grid-area:1/1/2/4}.k-seg{grid-area:1/4/2/7}.k-choke{grid-area:2/1/4/3}.k-heat{grid-area:4/1/6/3}.k-more{grid-column:span 2}#wts_res:has(>.k-ck2)>.k-heat{grid-area:4/1/5/3}.k-ck2{grid-area:5/1/6/3}.k-lp{grid-area:3/3/6/5}.k-flare{grid-area:2/5/5/7}.k-gas{grid-area:5/5/6/7}',
@@ -82160,6 +82187,86 @@ function cushionPrefs(o) {
     return out;
 }
 function cushionCap(tbg) { for (var i = 0; i < CUSH_TBG.length; i++) if (CUSH_TBG[i][0] === tbg) return CUSH_TBG[i][1]; return 0.00870; }
+// ── 6.4 the record of the test (docs/UI-PLAN.md 4.1, Trends & log): every line of the engine's log since T+0 (it keeps 50 itself), one point a minute of its
+// curves for 48 h (it keeps 4 h) and the readings of the meters. Lives with the page, is not saved, begins again with each Start.
+var REC_EV = 5000, REC_H = 48 * 3600, REC_KEYS = ['Pwh', 'Pchoke', 'Pck2', 'Psep', 'PsepSP', 'bucketFrac', 'ifaceFrac', 'surgeFracA', 'surgeFracB', 'surge2FracA', 'surge2FracB', 'gaugeFracA', 'gaugeFracB', 'dsAccFrac', 'dsDP'];
+function recNew() { return { ev: [], last: null, log: null, miss: [], cut: 0, t: [], k: {}, mt: [], m: { gas: [], oil: [], water: [] }, tEnd: 0 }; }
+var _rec = recNew();
+// the lines of the log that are new since the last look. More than 50 between two looks: the engine's own messages (miss) fill the gap
+function recEvents(rec, st) {
+    if (!st || !Array.isArray(st.alarmLog)) return rec;
+    if (num(st.t, 0) < rec.tEnd - 1e-6) { var m0 = rec.miss; rec = recNew(); rec.miss = m0.filter(function (e) { return e.t <= num(st.t, 0); }); }
+    rec.tEnd = num(st.t, 0); if (st.alarmLog === rec.log) return rec;
+    var L = st.alarmLog, i = rec.last ? L.indexOf(rec.last) : -1, add = L.slice(i + 1); rec.log = L;
+    if (i < 0 && L.length) { var from = rec.last ? rec.last.t : -1, to = L[0].t; add = rec.miss.filter(function (e) { return e.t > from && e.t < to; }).concat(add); }
+    rec.miss = []; if (!add.length) return rec;
+    add.forEach(function (e) { rec.ev.push(e); }); rec.last = L[L.length - 1];
+    if (rec.ev.length > REC_EV) { rec.cut += rec.ev.length - REC_EV; rec.ev = rec.ev.slice(-REC_EV); }
+    return rec;
+}
+function recMeters(rec, st) {
+    var R = (st && st.rates) || {}, t = st ? num(st.t, 0) : 0, n = rec.mt.length, off = R.separated === false; if (!st || (n && t - rec.mt[n - 1] < 5)) return;
+    if (n && t - rec.mt[n - 1] > 1200) { rec.mt.push(rec.mt[n - 1] + 1); ['gas', 'oil', 'water'].forEach(function (k) { rec.m[k].push(NaN); }); }      // nobody looked: a gap, no straight line
+    rec.mt.push(t); rec.m.gas.push(off ? NaN : num(R.gas_mmscfd, NaN)); rec.m.oil.push(off ? NaN : num(R.oilMeter_stbd, num(R.oil_stbd, NaN))); rec.m.water.push(off ? NaN : num(R.waterMeter_bpd, num(R.water_bpd, NaN)));
+    if (rec.mt.length > 6000) {                          // older than 4 h: one point a minute is enough
+        var keep = [], p = -1e9; rec.mt.forEach(function (x, i) { if (x >= t - REC_H && (x > t - 14400 || x - p >= 60)) { keep.push(i); p = x; } });
+        ['gas', 'oil', 'water'].forEach(function (k) { rec.m[k] = keep.map(function (i) { return rec.m[k][i]; }); }); rec.mt = keep.map(function (i) { return rec.mt[i]; });
+    }
+}
+function recCurves(rec, sim) {
+    if (!sim || typeof sim.getHistory !== 'function') return;
+    var h = sim.getHistory(REC_KEYS[0]), p = rec.t.length ? rec.t[rec.t.length - 1] : -1e9, idx = [];
+    h.t.forEach(function (x, i) { if (x - p >= 60 - 1e-6) { idx.push(i); p = x; } }); if (!idx.length) return;
+    REC_KEYS.forEach(function (k, j) { var y = j ? sim.getHistory(k).y : h.y, a = rec.k[k] || (rec.k[k] = []); idx.forEach(function (i) { a.push(y.length ? y[i] : NaN); }); });
+    idx.forEach(function (i) { rec.t.push(h.t[i]); });
+    var n = 0; while (n < rec.t.length && rec.t[n] < rec.t[rec.t.length - 1] - REC_H) n++; if (n) { rec.t.splice(0, n); REC_KEYS.forEach(function (k) { rec.k[k].splice(0, n); }); }
+}
+// one curve from t0 on: the record for what the engine has forgotten, then its own points every 5 s
+function recSeries(rec, sim, key, t0) {
+    var h = sim.getHistory(key), first = h.t.length ? h.t[0] : Infinity, t = [], y = [], a = rec.k[key] || [];
+    rec.t.forEach(function (x, i) { if (x >= t0 && x < first) { t.push(x); y.push(a[i]); } }); h.t.forEach(function (x, i) { if (x >= t0) { t.push(x); y.push(h.y[i]); } });
+    return { t: t, y: y };
+}
+// the lines as they are read afterwards, the newest first: an alarm that comes and goes, or a tank that switches on and on, is one line with a count. The
+// next one an hour or more later begins a new line
+function recGroups(ev) {
+    var out = [], open = {};
+    ev.forEach(function (e) {
+        if (e.type === 'raise' && /^ESD_(TRIPPED|MANUAL)$/.test(e.id)) return;                     // the trip line says it
+        var al = e.type === 'raise' || e.type === 'clear', sw = e.type === 'switch', key = al ? 'a|' + e.id : sw ? 's|' + e.id + '|' + (e.id === 'SWITCH' ? '' : e.tag) : null, g = key && open[key];
+        if (e.type === 'clear' && /^ESD_(TRIPPED|MANUAL)$/.test(e.id)) return;
+        if (g && e.t - g.t1 <= 3600) { g.t1 = e.t; if (e.type !== 'clear') { g.n++; g.msgs.push(e.msg); g.on = al; } else g.on = false; return; }
+        if (e.type === 'clear') { out.push({ t0: e.t, t1: e.t, n: 1, type: 'clear', sev: e.sev, tag: e.tag, msgs: [e.msg], on: false }); return; }
+        g = { t0: e.t, t1: e.t, n: 1, type: e.type, id: e.id, sev: e.sev, tag: e.tag, msgs: [e.msg], on: al }; out.push(g); if (key) open[key] = g;
+    });
+    var at = function (g) { return g.n > 1 ? g.t1 : g.t0; };
+    out.forEach(function (g, i) { g.i = i; }); out.sort(function (a, b) { return at(a) - at(b) || a.i - b.i; }); return out.reverse();
+}
+function recText(g) {
+    var m = String(g.msgs[g.msgs.length - 1]), tag = String(g.tag || ''), cutTag = function (s) { s = String(s); return tag && s.indexOf(tag) === 0 ? s.slice(tag.length).replace(/^[ ·:]+/, '') : s; };
+    if (g.n > 1 && g.type === 'switch') m = g.id === 'SWITCH' ? 'Gauge tank switched between A and B' : m.split(':')[0] + (/auto-divert/.test(m) ? ' between A and B' : '');
+    else if (g.n > 1) {                                                                           // "surge A 80 to 86 % ≥ 80 %"
+        var v = g.msgs.map(function (s) { var x = /-?\d[\d,]*(\.\d+)?/.exec(cutTag(s)); return x ? parseFloat(x[0].replace(/,/g, '')) : NaN; }).filter(isNum), lo = Math.min.apply(null, v), hi = Math.max.apply(null, v);
+        if (v.length > 1 && hi > lo) { var b = cutTag(m), x0 = /-?\d[\d,]*(\.\d+)?/.exec(b); m = (tag ? tag + ' ' : '') + b.slice(0, x0.index) + lo + ' to ' + hi + b.slice(x0.index + x0[0].length); }
+    }
+    if (tag && m.indexOf(tag) < 0) m = tag + ' · ' + m;
+    return recUnits(m);
+}
+// the engine writes its lines in Field units
+function recUnits(m) {
+    if (unitsSys() !== 'metric') return m;
+    var C = { psig: 'pressureG', psi: 'pressure', '°F': 'temperature', 'ft/s': 'velocity' };
+    return String(m).replace(/(-?\d[\d,]*(?:\.\d+)?)( to (-?\d[\d,]*(?:\.\d+)?))? ?(psig|psi|°F|ft\/s)(?![a-z])/g, function (a, x, b, y, u) { var f = function (s) { return parseFloat(String(s).replace(/,/g, '')); }; return (y ? fmtParts(f(x), C[u]).v + ' to ' : '') + fmtU(f(y || x), C[u]); });
+}
+function recTime(g) { var h = function (t) { return Math.floor(t / 3600) + ':' + ('0' + Math.floor(t / 60) % 60).slice(-2); }; return g.n > 1 ? h(g.t0) + ' to ' + h(g.t1) : fmtClockLocal(g.t0); }
+// every single line, for the workbook program: test time as a clock and in hours, kind, severity, tag, words
+function recCsv(rec) {
+    var q = function (s) { s = String(s == null ? '' : s); return /[",\n]/.test(s) ? '"' + s.replace(/"/g, '""') + '"' : s; };
+    return [['Test time', 'Hours', 'Kind', 'Severity', 'Tag', 'Text']].concat(rec.ev.map(function (e) { return [fmtClockLocal(e.t), (e.t / 3600).toFixed(4), e.type, e.sev || '', e.tag || '', recUnits(e.msg)]; })).map(function (l) { return l.map(q).join(','); }).join('\r\n') + '\r\n';
+}
+// steps of an axis: 1, 2, 2.5 or 5 times a power of ten; of time: minutes and hours
+function niceStep(span, n) { var r = span / Math.max(1, n), p = Math.pow(10, Math.floor(Math.log(r) / Math.LN10 + 1e-9)), m = r / p; return (m <= 1 ? 1 : m <= 2 ? 2 : m <= 2.5 ? 2.5 : m <= 5 ? 5 : 10) * p; }
+function timeStep(span, n) { var S = [60, 120, 300, 600, 900, 1800, 3600, 7200, 10800, 14400, 21600, 43200, 86400]; for (var i = 0; i < S.length; i++) if (span / S[i] <= n) return S[i]; return 86400 * Math.ceil(span / 86400 / n); }
 // ── v1.5.0 HMI (WP-L, docs/SIM-FOLLOWUP-PLAN.md §8.3): CK-102 card, bypass destination, cushion unload ──
 var CUSH_SCEN = 'Cushion unload (clean-up)';                       // Scenarios menu entry (_wts-fu-shapes LABELS.scenario)
 var CK2_BYP = 'Bypassed with H-101';                                // CK-102 in the rig-up, heater bypassed or H-101 out
@@ -82309,7 +82416,6 @@ function hostResults(rig) {
 var CK_LEGS = { adj: 'Adjustable choke', fixed: 'Positive (fixed) choke' };
 // final pass: the HUD Gas / Oil / Water figures are the separator meters (smoothed), so a bean or leg change moves them slowly
 var SETTLE_TXT = ' — metered rates settle over a few minutes';
-var HUD_GAS_TIP = 'separator gas meter (smoothed); the choke rate is on the CK-101 card';
 var HUD_GOR_TIP = 'Total GOR = GOR1 separator (FE-101) + GOR2 tank (FT-201) ÷ oil meter';
 function ckLegs(st) {
     var c = (st && st.nodes && st.nodes.choke) || {}, hasN = typeof c.leg === 'string';
@@ -82585,6 +82691,7 @@ function createController(vizEl, mopts) {
             drawer: drawer, keys: keys, hud: hud, sr: sr, hostCard: hostCard };
         for (var kk in keep) if (Object.prototype.hasOwnProperty.call(keep, kk)) E[kk] = keep[kk];          // the bar's own parts (buildBar)
         buildTrends();
+        if (G.WTS_header && G.WTS_header.items) G.WTS_header.items('wts', { export: function () { recLook(state()); var n = _rec.ev.length; return [{ label: 'Alarm list as CSV', hint: n ? n + (n === 1 ? ' line' : ' lines') : '', why: n ? null : 'Nothing has happened yet', run: saveLog }]; } });
         if (E.cv && (!E.cv.getAttribute('aria-label') || E.cv.hasAttribute('data-a11y-auto'))) { E.cv.setAttribute('aria-label', 'Drawing of the well test spread'); E.cv.removeAttribute('data-a11y-auto'); }
         E.h = {};
         Array.prototype.forEach.call((rootEl === vizEl ? hud : rootEl).querySelectorAll('[data-h]'), function (e) { E.h[e.getAttribute('data-h')] = e; });
@@ -82639,17 +82746,103 @@ function createController(vizEl, mopts) {
         p.__sig = sigRows(rows);
     }
     function sigRows(rows) { return JSON.stringify(rows.filter(function (x) { return x && !x.head; }).map(function (x) { return [x.id, x.v, x.label, x.hint, x.checked, x.why]; })); }
-    // ── Trends & log: today's curves in a larger size and today's list of alarms and events, both live ──
+    // The strip under the classic 2D drawing
     var TR = [['sep', 'Sep P vs SP'], ['lvl', 'Bucket · interface'], ['surge', 'Surge A · B'], ['gt', 'Gauge A · B'], ['ds', 'Desander sand · ΔP']];
     function trendCells(w, h) {
         // the 'ds' cell (DS-101 accumulator sand · ΔP) is shown only while DS-101 is in the rig-up
         return TR.map(function (t) { return '<div class="wtsl-tr" data-k="' + t[0] + '"' + (t[0] === 'ds' ? ' hidden' : '') + '><div class="l"><span>' + t[1] + '</span><b></b></div><canvas class="wtsl-cvs" width="' + w + '" height="' + h + '"></canvas></div>'; }).join('');
     }
+    // ── Trends & log: six charts of the record (seven with DS-101) and the list of alarms and events ──
+    var CH = [['wh', 'Wellhead and choke'], ['sep', 'Separator pressure'], ['rate', 'Meters'], ['lvl', 'V-101 levels'], ['surge', 'Surge tank levels'], ['gt', 'Gauge tank levels'], ['ds', 'Desander']];
+    var WIN = [['900', '15 min', 900], ['3600', '1 h', 3600], ['14400', '4 h', 14400], ['all', 'Whole test', 0]], win = '3600', hoverT = null, logTab = 'record', logSig = '', logAt = -1e9;
     function buildTrends() {
         var p = hostEl('wts_pane_trends'); if (!p || !rootEl.contains(p)) return;
-        var w = mk('div', 'wtsl-log'), L = mk('div', 'wtsl-log-l', trendCells(520, 200)), R = mk('div', 'wtsl-log-r'); L.id = 'wtsl_curves'; R.id = 'wtsl_log'; R.setAttribute('data-wts-ui', ''); R.setAttribute('aria-label', 'Alarms and events');
-        w.appendChild(L); w.appendChild(R); p.appendChild(w); injected.push(w); E.curves = L; E.log = R;
+        var w = mk('div', 'wtsl-log'), L = mk('div', 'wtsl-log-l'), R = mk('div', 'wtsl-log-r'), h = mk('div', 'wtsl-log-h'), g = mk('div', 'wtsl-log-g'); g.id = 'wtsl_curves'; R.id = 'wtsl_log'; R.setAttribute('data-wts-ui', ''); R.setAttribute('role', 'region'); R.setAttribute('aria-label', 'Alarms and events of the test');
+        g.innerHTML = CH.map(function (c) { return '<div class="wtsl-cht" data-k="' + c[0] + '"' + (c[0] === 'ds' ? ' hidden' : '') + '><div class="l"><b>' + c[1] + '</b><span></span></div><canvas width="520" height="200" role="img" aria-label="' + c[1] + ' against test time"></canvas></div>'; }).join('');
+        h.setAttribute('data-wts-ui', ''); h.setAttribute('data-rp-nosnap', '');
+        if (UI && UI.seg) UI.seg(h, { label: 'Time window', small: true, value: win, items: WIN.map(function (x) { return { id: x[0], label: x[1] }; }), onPick: function (v) { win = v; drawCharts(state()); } });
+        E.logNote = mk('span', 'wtsl-log-n'); h.appendChild(E.logNote); L.appendChild(h); L.appendChild(g);
+        w.appendChild(L); w.appendChild(R); p.appendChild(w); injected.push(w); E.curves = g; E.log = R;
+        on(g, 'pointermove', function (ev) { var c = ev.target && ev.target.tagName === 'CANVAS' ? ev.target : null, x = c && c.__x; if (!x) return; var r = c.getBoundingClientRect(), f = (ev.clientX - r.left - x.l) / Math.max(1, x.w); hoverT = f >= 0 && f <= 1 ? x.t0 + f * (x.t1 - x.t0) : null; drawCharts(state()); });
+        on(g, 'pointerleave', function () { if (hoverT === null) return; hoverT = null; drawCharts(state()); });
     }
+    // what a chart shows: its curves with their unit, the alarm limits, the scale
+    function chartSpec(k, st, t0) {
+        var S = function (key, name, c, cat, o) { var s = recSeries(_rec, _sim, key, t0); return Object.assign({ t: s.t, y: s.y, name: name, c: c, cat: cat }, o || {}); };
+        var M = function (key, name, c, cat, o) { var t = [], y = []; _rec.mt.forEach(function (x, i) { if (x >= t0) { t.push(x); y.push(_rec.m[key][i]); } }); return Object.assign({ t: t, y: y, name: name, c: c, cat: cat }, o || {}); };
+        var sep = (st && st.sep) || {}, su = (st && st.surge) || {}, W = 'rgba(230,237,243,.95)', G2 = '#8b949e', OR = '#f0883e', BL = '#58a6ff', u2 = rigIn(st, 'surge2');
+        if (k === 'wh') return { s: [S('Pwh', 'WHP', OR, 'pressureG'), S('Pchoke', 'Choke out', BL, 'pressureG')].concat(ck2Active(st) ? [S('Pck2', 'CK-102 in', G2, 'pressureG', { dash: 1 })] : []), min: 0 };
+        if (k === 'sep') return { s: [S('Psep', 'Pressure', OR, 'pressureG'), S('PsepSP', 'Set', G2, 'pressureG', { dash: 1 })], lims: [[sep.psh, '#d29922', 'PAH'], [sep.pshh, '#f85149', 'PSHH'], [sep.psl, '#d29922', 'PAL']], out: rigOut(st, 'separator') ? 'V-101 is out of the spread' : '' };
+        if (k === 'rate') return { s: [M('gas', 'Gas', OR, 'gasRate'), M('oil', 'Oil', oilCss(st && st.inputs && st.inputs.API), 'oilRate', { ax: 2 }), M('water', 'Water', palCol('water'), 'liquidRate', { ax: 2 })], min: 0, out: rigOut(st, 'separator') ? 'No meters while V-101 is out' : '' };
+        if (k === 'lvl') return { s: [S('bucketFrac', 'Oil bucket', oilCss(st && st.inputs && st.inputs.API), '%'), S('ifaceFrac', 'Water', palCol('water'), '%')], min: 0, max: 0.6, out: rigOut(st, 'separator') ? 'V-101 is out of the spread' : '' };
+        if (k === 'surge') return { s: (rigOut(st, 'surge') ? [] : [S('surgeFracA', 'A', W, '%'), S('surgeFracB', 'B', G2, '%', { dash: 1 })]).concat(u2 ? [S('surge2FracA', 'T-202 A', BL, '%'), S('surge2FracB', 'T-202 B', BL, '%', { dash: 1 })] : []), lims: [[su.lsl, '#d29922', 'LAL'], [su.lsh, '#d29922', 'LAH']], min: 0, max: 1, out: rigOut(st, 'surge') && !u2 ? 'No surge tank in the spread' : '' };
+        if (k === 'gt') return { s: [S('gaugeFracA', 'A', W, '%'), S('gaugeFracB', 'B', G2, '%', { dash: 1 })], min: 0, max: 1, out: rigOut(st, 'gauge') ? 'T-301 is out of the spread' : '' };
+        return { s: [S('dsAccFrac', 'Sand pot', palCol('sand'), '%'), S('dsDP', 'ΔP', G2, 'pressure', { dash: 1, ax: 2 })], min: 0 };
+    }
+    function drawCharts(st) {
+        if (!E.curves || !_sim || !st) return; var span = WIN.filter(function (x) { return x[0] === win; })[0][2], t1 = Math.max(num(st.t, 0), 60), t0 = span ? Math.max(0, t1 - span) : 0, dIn = rigIn(st, 'desander');
+        E.curves.classList.toggle('has7', dIn);
+        Array.prototype.forEach.call(E.curves.children, function (c) {
+            var k = c.getAttribute('data-k'); if (k === 'ds') { show(c, dIn); if (!dIn) return; }
+            var o = chartSpec(k, st, t0), cv = c.querySelector('canvas'); o.t0 = t0; o.t1 = t1; paintChart(cv, o);
+            setHTML(c.querySelector('.l span'), o.out ? '' : o.s.map(function (s) {
+                var i = s.t.length - 1, v; if (hoverT !== null) { while (i > 0 && s.t[i] > hoverT) i--; } v = i >= 0 ? s.y[i] : NaN;
+                return '<i style="' + (s.dash ? 'background:none;border-top:2px dashed ' + s.c : 'background:' + s.c) + '"></i>' + esc(s.name) + ' <em>' + esc(s.cat === '%' ? pctStr(v) : grp(fmtParts(v, s.cat).v)) + '</em>';
+            }).join(''));
+        });
+        if (E.logNote) setText(E.logNote, hoverT !== null ? 'T+' + fmtClockLocal(hoverT) : 'Test time in h:mm');
+    }
+    function paintChart(cv, o) {
+        var w = cv.clientWidth || cv.width, h = cv.clientHeight || cv.height, r = clamp(num(G.devicePixelRatio, 1), 1, 2), ctx = cv.getContext && cv.getContext('2d'); if (!ctx || w < 60 || h < 40) return;
+        if (cv.width !== Math.round(w * r) || cv.height !== Math.round(h * r)) { cv.width = Math.round(w * r); cv.height = Math.round(h * r); }
+        ctx.setTransform(r, 0, 0, r, 0, 0); ctx.clearRect(0, 0, w, h); ctx.font = '11px -apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,sans-serif';
+        var conv = function (v, cat) { return cat === '%' ? v * 100 : unitsConv(v, cat).value; }, two = o.s.some(function (s) { return s.ax === 2; });
+        var axis = function (n) {
+            var ss = o.s.filter(function (s) { return (s.ax || 1) === n; }), lo = Infinity, hi = -Infinity; if (!ss.length) return null; var cat = ss[0].cat;
+            ss.forEach(function (s) { s.y.forEach(function (v) { if (isNum(v)) { v = conv(v, s.cat); if (v < lo) lo = v; if (v > hi) hi = v; } }); });
+            if (n === 1) (o.lims || []).forEach(function (l) { if (isNum(l[0])) { var v = conv(l[0], cat); lo = Math.min(lo, v); hi = Math.max(hi, v); } });
+            if (!(hi >= lo)) { lo = 0; hi = 1; } if (isNum(o.min)) lo = Math.min(lo, conv(o.min, '%') || 0); if (isNum(o.max) && cat === '%') hi = Math.max(hi, o.max * 100);
+            if (hi - lo < 1e-6 * Math.max(1, Math.abs(hi))) { hi += Math.max(1, Math.abs(hi) * 0.05); if (lo > 0) lo -= Math.max(1, Math.abs(lo) * 0.05); }
+            var st0 = niceStep(hi - lo, Math.max(2, Math.floor((h - 34) / 34))); lo = Math.floor(lo / st0 + 1e-9) * st0; hi = Math.ceil(hi / st0 - 1e-9) * st0;
+            return { lo: lo, hi: hi, step: st0, dp: Math.max(0, Math.min(3, -Math.floor(Math.log(st0) / Math.LN10 + 1e-9) + (/^2.5/.test(String(st0 / Math.pow(10, Math.floor(Math.log(st0) / Math.LN10 + 1e-9)))) ? 1 : 0))), u: cat === '%' ? '%' : unitsConv(1, cat).unit };
+        };
+        var A = axis(1), B = two ? axis(2) : null, lab = function (a, v) { return grp(numStr(v, a.dp, true)); }, wide = function (a) { return a ? Math.max(ctx.measureText(lab(a, a.lo)).width, ctx.measureText(lab(a, a.hi)).width) : 0; };
+        var l = Math.ceil(wide(A)) + 12, R = B ? Math.ceil(wide(B)) + 12 : 10, t = 18, b = 20, pw = w - l - R, ph = h - t - b, X = function (x) { return l + (x - o.t0) / (o.t1 - o.t0) * pw; }, Y = function (a) { return function (v) { return t + ph - (v - a.lo) / (a.hi - a.lo) * ph; }; };
+        cv.__x = { l: l, w: pw, t0: o.t0, t1: o.t1 }; if (pw < 40 || ph < 20) return;
+        ctx.textBaseline = 'middle'; ctx.lineWidth = 1; var ya = Y(A);
+        for (var v = A.lo; v <= A.hi + A.step * 1e-6; v += A.step) { var y = Math.round(ya(v)) + 0.5; ctx.strokeStyle = '#21262d'; ctx.beginPath(); ctx.moveTo(l, y); ctx.lineTo(l + pw, y); ctx.stroke(); ctx.fillStyle = '#8b949e'; ctx.textAlign = 'right'; ctx.fillText(lab(A, Math.abs(v) < A.step * 1e-6 ? 0 : v), l - 6, y); }
+        if (B) { var yb = Y(B); ctx.textAlign = 'left'; for (v = B.lo; v <= B.hi + B.step * 1e-6; v += B.step) ctx.fillText(lab(B, Math.abs(v) < B.step * 1e-6 ? 0 : v), l + pw + 6, Math.round(yb(v)) + 0.5); }
+        ctx.textAlign = 'left'; ctx.fillText(A.u, 2, 7); if (B) { ctx.textAlign = 'right'; ctx.fillText(B.u, w - 2, 7); }
+        var ts = timeStep(o.t1 - o.t0, Math.max(2, Math.floor(pw / 62))); ctx.textAlign = 'center';
+        for (v = Math.ceil(o.t0 / ts - 1e-9) * ts; v <= o.t1 + 1; v += ts) { var x = Math.round(X(v)) + 0.5; ctx.strokeStyle = '#21262d'; ctx.beginPath(); ctx.moveTo(x, t); ctx.lineTo(x, t + ph); ctx.stroke(); if (x > l + 8 && x < l + pw - 8 || v === o.t0) ctx.fillText(Math.floor(v / 3600) + ':' + ('0' + Math.floor(v / 60) % 60).slice(-2) + (v === 0 || x < l + 8 ? ' h' : ''), Math.max(x, l + 10), t + ph + 11); }
+        if (o.out) { ctx.fillStyle = '#8b949e'; ctx.font = '12px -apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,sans-serif'; ctx.fillText(o.out, l + pw / 2, t + ph / 2); return; }
+        var said = []; (o.lims || []).slice().sort(function (a, c) { return (c[1] === '#f85149') - (a[1] === '#f85149'); }).forEach(function (q) { if (!isNum(q[0])) return; var yl = ya(conv(q[0], o.s[0] ? o.s[0].cat : '%')); ctx.strokeStyle = q[1]; ctx.globalAlpha = 0.8; ctx.setLineDash([3, 3]); ctx.beginPath(); ctx.moveTo(l, yl); ctx.lineTo(l + pw, yl); ctx.stroke(); ctx.setLineDash([]); ctx.globalAlpha = 1; var yn = yl - 7 < t + 4 ? yl + 8 : yl - 7; if (said.some(function (z) { return Math.abs(z - yn) < 11; })) return; said.push(yn); ctx.fillStyle = q[1]; ctx.textAlign = 'right'; ctx.fillText(q[2], l + pw - 3, yn); });
+        ctx.save(); ctx.beginPath(); ctx.rect(l, t - 1, pw, ph + 2); ctx.clip();
+        o.s.forEach(function (s) {
+            var yy = Y(s.ax === 2 ? B : A), up = false; ctx.strokeStyle = s.c; ctx.lineWidth = 1.6; ctx.setLineDash(s.dash ? [5, 4] : []); ctx.beginPath();
+            for (var i = 0; i < s.t.length; i++) { if (!isNum(s.y[i])) { up = false; continue; } var px = X(s.t[i]), py = yy(conv(s.y[i], s.cat)); if (up) ctx.lineTo(px, py); else ctx.moveTo(px, py); up = true; } ctx.stroke();
+        });
+        ctx.setLineDash([]); if (hoverT !== null) { ctx.strokeStyle = 'rgba(230,237,243,.6)'; ctx.lineWidth = 1; ctx.beginPath(); ctx.moveTo(X(hoverT), t); ctx.lineTo(X(hoverT), t + ph); ctx.stroke(); } ctx.restore();
+    }
+    // the list at the right: the record (newest first), or the alarms that are active or wait for Ack with the design warnings, as in the list over the picture
+    function renderLog(st, force) {
+        if (!E.log) return; if (logTab === 'alarms') { renderDrawer(st, force, true); return; }
+        var ev = _rec.ev, sig = ev.length + '|' + _rec.cut + '|' + (ev.length ? ev[ev.length - 1].t : 0) + '|' + unitsSys() + '|' + Object.keys(_alarmMap).map(function (i) { return i + _alarmMap[i].state; }).join(',') + '|' + alarmCount(st && st.alarms).n; if (!force && sig === logSig) return; logSig = sig;
+        var L = recGroups(ev), h = logHead('record') + '<div class="wtsl-dbody">' + (L.length ? '' : '<div class="wtsl-empty">Nothing yet. Every alarm, trip and change from T+0 on comes here</div>');
+        L.slice(0, 400).forEach(function (g) {
+            var s = g.type === 'trip' ? 'trip' : g.type === 'raise' ? STATUS_MAP_LOCAL[g.sev] === 'alarm' ? 'alarm' : g.sev || 'warn' : g.type;
+            h += '<div class="wtsl-rl" data-s="' + esc(s) + '"' + (g.type === 'clear' ? ' data-over="1"' : '') + '><span class="t">' + esc(recTime(g)) + '</span><span class="m">' + (g.type === 'clear' ? 'Over: ' : '') + esc(recText(g)) + (g.n > 1 ? '<span class="n">' + g.n + ' times</span>' : '') + (g.on ? '<span class="n on">active</span>' : g.type === 'raise' && g.n === 1 && g.t1 > g.t0 ? '<span class="u">until ' + esc(fmtClockLocal(g.t1)) + '</span>' : '') + '</span></div>'; });
+        if (L.length > 400) h += '<div class="wtsl-empty">' + (L.length - 400) + ' older lines are in the alarm list under PDF ▾</div>';
+        var sc = q('.wtsl-dbody', E.log), top = sc ? sc.scrollTop : 0; E.log.innerHTML = h + '</div><div class="wtsl-dfoot"><button type="button" data-wts-ui class="wtsl-b" data-act="logcsv"' + (ev.length ? '' : ' disabled') + '>Save the list (CSV)</button><button type="button" data-wts-ui class="wtsl-b" data-act="ackall"' + (Object.keys(_alarmMap).some(function (i) { return _alarmMap[i].state !== 'ACK'; }) ? '' : ' disabled') + '>Ack all</button></div>';
+        var s2 = q('.wtsl-dbody', E.log); if (s2) s2.scrollTop = top;
+    }
+    function logHead(on) { var n = Object.keys(_alarmMap).length; return '<div class="wtsl-dtabs" role="tablist" aria-label="List">' + [['record', 'Record'], ['alarms', 'Alarms (' + n + ')']].map(function (x) { return '<button type="button" data-wts-ui role="tab" data-act="logtab" data-v="' + x[0] + '" class="' + (x[0] === on ? 'on' : '') + '" aria-selected="' + (x[0] === on) + '">' + x[1] + '</button>'; }).join('') + '</div>'; }
+    function saveLog() {
+        var name = 'Alarm_list_' + new Date().toISOString().slice(0, 10) + '.csv', b = new Blob(['\ufeff' + recCsv(_rec)], { type: 'text/csv;charset=utf-8' });
+        if (typeof saveBlobWithDialog === 'function') saveBlobWithDialog(b, name, [{ description: 'CSV', accept: { 'text/csv': ['.csv'] } }]);
+        track('wts_alarm_list', {});
+    }
+    function recLook(st) { _rec = recEvents(_rec, st); if (st) { recMeters(_rec, st); if (!_rec.t.length || num(st.t, 0) - _rec.t[_rec.t.length - 1] >= 60) recCurves(_rec, _sim); } }
     // ── Rig-up card: a page card right below the live view (outside the HMI) with one switch per item ──
     function buildRig(hostCard) {
         var parent = hostCard && hostCard.parentNode;
@@ -82657,9 +82850,7 @@ function createController(vizEl, mopts) {
         var old = hostEl('wtsl_rigup'); if (old && old.parentNode) old.parentNode.removeChild(old);
         var c = mk('div', 'card wtsl-rig'); c.id = 'wtsl_rigup'; c.setAttribute('data-wts-ui', '');
         c.innerHTML = '<div class="card-title">Rig-up</div>' +
-            '<div class="wtsl-rig-intro">Switch equipment in or out of the surface well-test spread. The flow path, pressures, temperatures, levels, rates, alarms and trips, ' +
-            'the 2D schematic and the 3D view all follow. There is no pump between the surge tank and the gauge tank: the surge tanks transfer to the gauge tank on their own vessel pressure (LCV-201, LCV-202). ' +
-            'Optional items (switched off by default) are added with their own switch.</div>' +
+            '<div class="wtsl-rig-intro">In or out, also while the test runs.</div>' +
             '<div class="wtsl-rig-list"></div><div class="wtsl-rig-notes"></div>' +
             '<div class="wtsl-rig-foot"><button type="button" class="wtsl-rig-all" data-rig-act="all">Restore full rig-up</button></div>';
         var su = rootEl.querySelector('.wts-setup-c'); if (su) su.insertBefore(c, su.firstChild); else parent.insertBefore(c, hostCard.nextSibling);
@@ -82751,12 +82942,12 @@ function createController(vizEl, mopts) {
             var it = m.it;
             if (it.optional) {
                 // out → rp-skip (not 'off'): a default page report keeps exactly the v3.3 rows
-                return '<div class="rrow wtsl-rig-row opt' + (m.inRig ? '' : ' rp-skip') + '" data-k="' + esc(it.key) + '"><span class="rl">' + esc(it.tag) + ' · ' + esc(it.name) + '</span>' +
-                    '<span class="rv">' + esc(m.txt) + '</span><button type="button" class="wtsl-sw" role="switch" data-rig="' + esc(it.key) + '" aria-checked="' + m.checked + '"' +
+                return '<div class="rrow wtsl-rig-row opt' + (m.inRig ? '' : ' rp-skip') + '" data-k="' + esc(it.key) + '"><span class="rl">' + '<b>' + esc(it.tag) + '</b> · ' + esc(it.name) + '</span>' +
+                    '<span class="rv' + (/^(In service( \(required\))?|Not in the spread)$/.test(m.txt) ? ' is-plain' : '') + '">' + esc(m.txt) + '</span><button type="button" class="wtsl-sw" role="switch" data-rig="' + esc(it.key) + '" aria-checked="' + m.checked + '"' +
                     ' aria-label="' + esc(it.tag + ' ' + it.name + ' in the rig-up') + '" title="' + esc(m.tip) + '"' + (m.dis ? ' disabled' : '') + '><i></i></button></div>';
             }
-            return '<div class="rrow wtsl-rig-row' + (m.inRig ? '' : ' off') + '" data-k="' + esc(it.key) + '"><span class="rl">' + esc(it.tag) + ' · ' + esc(it.name) + '</span>' +
-                '<span class="rv">' + esc(m.txt) + '</span><button type="button" class="wtsl-sw" role="switch" data-rig="' + esc(it.key) + '" aria-checked="' + m.checked + '"' +
+            return '<div class="rrow wtsl-rig-row' + (m.inRig ? '' : ' off') + '" data-k="' + esc(it.key) + '"><span class="rl">' + '<b>' + esc(it.tag) + '</b> · ' + esc(it.name) + '</span>' +
+                '<span class="rv' + (/^(In service( \(required\))?|Not in the spread)$/.test(m.txt) ? ' is-plain' : '') + '">' + esc(m.txt) + '</span><button type="button" class="wtsl-sw" role="switch" data-rig="' + esc(it.key) + '" aria-checked="' + m.checked + '"' +
                 ' aria-label="' + esc(it.tag + ' ' + it.name + ' in the rig-up') + '" title="' + esc(m.tip) + '"' + (m.dis ? ' disabled' : '') + '><i></i></button></div>';
         });
         rows.push('<div class="rrow wtsl-rig-row info"><span class="rl">Configuration</span><span class="rv">' + (nOut ? nOut + ' item' + (nOut > 1 ? 's' : '') + ' out of the rig-up' : 'Full rig-up') +
@@ -82770,6 +82961,7 @@ function createController(vizEl, mopts) {
         if (stDs) rows.push('<div class="rrow wtsl-rig-row info" data-k="ds-status"><span class="rl">DS-101</span><span class="rv">' + esc(stDs) + '</span></div>');
         if (stU2) rows.push('<div class="rrow wtsl-rig-row info" data-k="t202-status"><span class="rl">T-202</span><span class="rv">' + esc(stU2) + '</span></div>');
         setHTML(q('.wtsl-rig-list', c), rows.join(''));
+        if (F && F.equip) F.equip(ru);                          // the data beside the switches
         var notes = ((ru && ru.notes) || []).slice();
         if (refused && notes.indexOf(refused) < 0) notes.push(refused);
         setHTML(q('.wtsl-rig-notes', c), notes.map(function (n) { return '<div class="wtsl-rig-note"><b>Note</b>' + esc(n) + '</div>'; }).join(''));
@@ -82812,6 +83004,7 @@ function createController(vizEl, mopts) {
         if (!_sim || simHooks.length) return;
         lastU2 = rigIn(state(), 'surge2');
         function h(evt, fn) { try { _sim.on(evt, fn); simHooks.push([evt, fn]); } catch (e) {} }
+        [['alarm', 'raise'], ['clear', 'clear'], ['trip', 'trip'], ['event', 'event'], ['switch', 'switch'], ['divert', 'switch'], ['batch', 'batch'], ['fault', 'fault']].forEach(function (x) { h(x[0], function (p) { if (!p || _rec.miss.length > 4000) return; _rec.miss.push({ t: num(p.t, 0), id: p.id || x[0].toUpperCase(), type: x[1], sev: p.sev || null, tag: p.tag || '', msg: p.msg || (x[1] === 'batch' ? 'Batch ' + p.n + ' ' + (p.tag || '') : x[1] === 'fault' ? faultLabel(p.id) + (p.on ? ' ON' : ' OFF') : x[1] === 'switch' ? 'Gauge tank switched to ' + (p.tag || '') : '') }); }); });
         h('alarm', function (p, s) {
             var list = (s && s.alarms) ? s.alarms.slice() : [];
             var present = false;
@@ -82852,7 +83045,7 @@ function createController(vizEl, mopts) {
             if (p && p.msg && (bad || p.phase === 'idle' || /dump (started|resumed|aborted)/.test(p.msg))) say(p.msg, bad ? 'bad' : p.phase === 'idle' ? 'ok' : '');
             poke(); resig();
         });
-        h('reset', function (p) { _alarmMap = {}; say('Test reset (' + (p && p.mode ? p.mode : 'steady') + ')'); poke(); });
+        h('reset', function (p) { _alarmMap = {}; _rec = recNew(); readingClear(!!(p && p.mode === 'empty')); say('Test reset (' + (p && p.mode ? p.mode : 'steady') + ')'); poke(); });
         // v1.5.0 cushion unload (start, stall, un-stall, breakthrough, tail, done)
         h('cushion', function (p) { if (p && p.msg) say(p.msg, p.phase === 'stalled' ? 'bad' : p.phase === 'done' ? 'ok' : ''); poke(); if (E.cush) E.cush.__sig = ''; });
         // lineup changes (manual or automatic) persist in the prefs; automatic diverts are announced
@@ -83507,13 +83700,14 @@ function createController(vizEl, mopts) {
     }
     function hideNotice() { show(E.notice, false); }
     // what happened: the last message stands as text in the alarm line, in a low window in the status line
-    var sayT = 0;
+    var sayT = 0, msgT = 0;
     function say(msg, kind, actions, ms) {
         if (!E.msg) return;
         E.msg.className = 'wtsl-msg' + (kind ? ' ' + kind : '');
         E.msg.innerHTML = '<span title="' + esc(msg) + '">' + esc(msg) + '</span>' + actBtns(actions);
         if (E.h && E.h.tMsg) { E.h.tMsg.__t = null; setText(E.h.tMsg, msg); setAttr(E.h.tMsg, 'title', msg); }
         if (sayT) clearTimeout(sayT); sayT = 0;
+        if (rootEl.classList.contains('is-flat')) { E.line.classList.add('is-msg'); pushInsets(); if (msgT) clearTimeout(msgT); msgT = later(function () { msgT = 0; E.line.classList.remove('is-msg'); pushInsets(); }, 6000); }
         if (actions && actions.length) sayT = later(function () { sayT = 0; Array.prototype.forEach.call(E.msg.querySelectorAll('button'), function (b) { b.parentNode.removeChild(b); }); }, ms || 12000);
     }
     function actBtns(actions) {
@@ -83533,15 +83727,19 @@ function createController(vizEl, mopts) {
     // The picture takes the height that is left between the alarm line and the status line, in px, so it is the same whichever tab is open
     function fitPic() {
         if (!F || !UI || !UI.room) return;
-        var low = (G.innerHeight || 900) <= 520, min = low ? 150 : 260, h;
-        if (isMax) { var a = rootEl.getBoundingClientRect(), v = vizEl.getBoundingClientRect(); h = a.height - (v.top - a.top) - (E.hud.offsetHeight || 30) - 14; }
-        else h = UI.room(E.hostCard || vizEl, { below: (E.hud.offsetHeight || 30) + 6 });
+        var H = G.innerHeight || 900, min = H <= 520 ? 150 : 260, h, edge = E.hostCard ? clamp(E.hostCard.offsetHeight - vizEl.offsetHeight, 0, 4) : 0;
+        // a window up to 480 px high (a phone held sideways): the status line goes, the alarm line lies over the picture while it says something, so the
+        // picture gets 240 px. State, tanks and totals are rows of View
+        rootEl.classList.toggle('is-flat', H <= 480);
+        if (isMax) { var a = rootEl.getBoundingClientRect(), v = vizEl.getBoundingClientRect(); h = a.height - (v.top - a.top) - (H <= 480 ? 6 : (E.hud.offsetHeight || 30) + 14); }
+        else h = UI.room(E.hostCard || vizEl, { below: H <= 480 ? -11 : (E.hud.offsetHeight || 30) + 6 }) - edge;
         h = Math.max(min, Math.round(num(h, min)));
         if (vizEl.__h !== h) { vizEl.__h = h; vizEl.style.height = h + 'px'; }
     }
     // ── insets for 32 (D23) ──────────────────────────────────────────
     function computeInsets() {
         var ins = { top: 0, bottom: 0, left: 0, right: 0, card: null };          // bar, strip and lines stand outside the picture: only the open card or list takes room
+        if (rootEl.classList.contains('is-flat') && E.line) ins.top = E.line.offsetHeight || 0;      // but in a flat window the alarm line lies over it
         var pbox = mode === '2d' && !isClassic2d() ? E.sheet : E.view3d, side = cardId && E.card && !E.card.hidden ? E.card : drawerOpen && E.drawer && !E.drawer.hidden ? E.drawer : null;
         if (side && pbox) {
             var r = side.getBoundingClientRect(), s = pbox.getBoundingClientRect();
@@ -83559,7 +83757,7 @@ function createController(vizEl, mopts) {
             if (nb !== bp) { bp = nb; vizEl.setAttribute('data-bp', bp); closeMenu(); closePop(); }
         }
         fitPic(); size2d(); layout2dTrends(); pushInsets();
-        if (!live()) { if (E.curves && tabNow() === 'trends') drawTrends(state(), E.curves); }
+        if (tabNow() === 'trends') drawCharts(state());
         dirty2d = true;
     }
     function size2d() {
@@ -83629,6 +83827,7 @@ function createController(vizEl, mopts) {
         var hid = typeof document !== 'undefined' && !!document.hidden;   // a hidden page is not "falling behind"
         if (_sim) { try { _sim.step(dtRaw > 1 || hid ? dt : dtRaw); } catch (e) { if (!ctl.__simErr) { ctl.__simErr = 1; console.warn('[WTS] sim step', e); } } }
         var st = state();
+        if (st && st.alarmLog !== _rec.log) _rec = recEvents(_rec, st);
         if (h3 && h3.disposed) h3 = null;
         if (h2 && h2.disposed) h2 = null;
         var hn = hNow();     // while 3D loads there is no handle for it yet; a new 2D picture goes on
@@ -83689,14 +83888,17 @@ function createController(vizEl, mopts) {
         if (flat2() && lastDpr && Math.abs(dpr - lastDpr) > 0.01) size2d();
         updateToolbar(st); updateHud(st); updatePill(st); updateCard(st, false); if (E.vin) renderVin(st); if (E.cush) renderCushion(st, false);
         if (popGroup) updatePop(st);
+        if (st) recMeters(_rec, st);
     }
     function updateSlow(st) {
+        recLook(st);
         renderRig(st, false);
         refreshMenu();                                      // a refused change / a rule that changed with the state (no rigup event)
         var tb0 = tabNow();
-        if (drawerOpen || tb0 === 'trends') renderDrawer(st, false);
+        if (drawerOpen) renderDrawer(st, false);
+        if (tb0 === 'trends') renderLog(st, false);
         if (!E.trends.hidden && live()) drawTrends(st);
-        if (tb0 === 'trends') drawTrends(st, E.curves);
+        if (tb0 === 'trends') drawCharts(st);
         if (tb0 === 'results') steadyNote(st);
         if (cardId) updateCard(st, true);
         if (!E.legend.hidden) renderLegend(st);
@@ -83725,7 +83927,7 @@ function createController(vizEl, mopts) {
             btnText(E.esd, 'ESD'); E.esd.classList.remove('rst'); E.esd.disabled = !_sim;
             setAttr(E.esd, 'title', 'Trip the ESD valve SDV-101 (E)'); setAttr(E.esd, 'aria-label', 'ESD');
         } else {
-            btnText(E.esd, 'Reset ESD'); E.esd.classList.add('rst');
+            btnText(E.esd, 'Reset ESD', 'Reset'); E.esd.classList.add('rst');
             var e = st.esd, can = !!e.canReset;
             E.esd.disabled = !can;
             setAttr(E.esd, 'title', can ? 'Reset the ESD and reopen SDV-101' : 'Active: ' + (e.blocking || []).map(tagOfAlarmId).join(', '));
@@ -83740,23 +83942,44 @@ function createController(vizEl, mopts) {
         setText(E.maxB, isMax ? '⤡' : '⤢'); setAttr(E.maxB, 'aria-label', isMax ? 'Leave the full screen' : 'Full screen'); setAttr(E.maxB, 'title', isMax ? 'Leave the full screen (F, Esc)' : 'Full screen (F)');
     }
     // the bar fits itself again when a text changes, so only a real change is written
-    function btnText(b, t) { if (b.__bt === t) return; b.__bt = t; if (UI && UI.text) UI.text(b, t); else b.textContent = t; }
+    function btnText(b, t, brief) { if (b.__bt === t) return; b.__bt = t; if (UI && UI.text) UI.text(b, t, brief); else b.textContent = t; }
     function tagOfAlarmId(id) {
         var S = _sim && _sim.getState();
         var A = S && S.alarms || [];
         for (var i = 0; i < A.length; i++) if (A[i].id === id) return A[i].tag || id;
         return id;
     }
-    function grp(t) { return decComma() ? t : String(t).replace(/^(-?\d)(\d{3})(?=\.|$)/, '$1,$2'); }      // 2,999 as in the results; larger numbers have their groups already
+    function grp(t) { return decComma() || String(t).indexOf(',') >= 0 ? t : String(t).replace(/^-?\d+/, function (n) { return n.replace(/(\d)(?=(\d{3})+$)/g, '$1,'); }); }      // 2,999 and 20,793 as in the results
     function hv(k, v, cat, dp) {
         var p = fmtParts(v, cat, dp);
         setText(E.h[k], grp(p.v)); setText(E.h[k + 'U'], p.u);
     }
-    // the reading under a set value: green within 5 % of it, yellow outside, red beyond an alarm limit (bad)
-    function reading(k, v, set, bad) {
-        var e = E.h[k]; if (!e) return; var b = e.__now !== undefined ? e.__now : (e.__now = e.closest ? e.closest('.wts-now') : null); if (!b) return;
-        var off = isNum(v) && isNum(set) && Math.abs(v - set) > 0.05 * Math.max(Math.abs(set), 1e-9);
-        b.classList.toggle('is-bad', !!bad); b.classList.toggle('is-warn', !bad && (off || !isNum(v)));
+    // The reading under a set value. Green, until it has been off by more than 5 % (water, water cut and GOR 10 %) for 60 s of test time, then yellow; green
+    // again under 3 % (6 %). After a new set value it is yellow while it is on its way, and says where it goes: 2,812→2,400. Red beyond an alarm limit, at once.
+    // The oil and water meters swing with the dump valves also at steady flow (at the defaults the water meter goes from 77 to 375 BPD in 27 min): while the gas
+    // meter reads right they are off only when they stay off for longer than one swing (dumpWait).
+    var RD = {}, rdT = -1;
+    function readingClear(moving) { RD = {}; if (moving) RD.__mv = 1; rdT = -1; }
+    function dumpWait(I) { var w = num(I.Qw, 0), m = (_lastFlowObj && _lastFlowObj.sim) || {}, S = m.sepID_in > 0 && m.sepLss_ft > 0 ? m.sepID_in * m.sepID_in * m.sepLss_ft / 12960 : 1; return clamp(900 * S * (w > 0 ? 200 / w : 1), 900, 5400); }
+    function reading(k, v, set, bad, tol, wait) {
+        var e = E.h[k]; if (!e) return false; var b = e.__now !== undefined ? e.__now : (e.__now = e.closest ? e.closest('.wts-now') : null); if (!b) return false;
+        var s = RD[k] || (RD[k] = { set: set, mv: !!RD.__mv, off: false, since: -1 }), t = rdT, lim = tol || 0.05;
+        if (isNum(set) && (!isNum(s.set) || Math.abs(set - s.set) > 0.005 * Math.max(Math.abs(set), Math.abs(s.set)))) { if (isNum(s.set)) s.mv = true; s.set = set; }
+        var d = isNum(v) && isNum(set) ? Math.abs(v - set) / Math.max(Math.abs(set), 1e-9) : 0;
+        if (d < 0.6 * lim) { s.mv = s.off = false; s.since = -1; }
+        else if (d > lim) { if (s.since < 0 || t < s.since || t - s.at > Math.max(300, wait || 0)) { s.since = t; s.n = 0; } s.at = t; s.n++; if (t - s.since >= (wait || 60) && s.n >= (wait > 60 ? 12 : 2)) s.off = true; }      // at x600 a look comes every 150 s only
+        else s.since = -1;
+        var mv = s.mv && isNum(v) && isNum(set);
+        b.classList.toggle('is-bad', !!bad); b.classList.toggle('is-warn', !bad && (mv || s.off)); b.classList.toggle('is-none', !bad && !isNum(v));
+        return mv;
+    }
+    // number and colour of one reading; on its way: "reading→set value" in the place of the word live and the small arrow
+    function readNow(k, v, set, cat, dp, o) {
+        o = o || {}; if (!E.h[k]) return; var mv = reading(k, o.now !== undefined ? o.now : v, set, o.bad, o.tol, o.wait), a = grp(fmtParts(v, cat, dp).v), to = o.to !== undefined ? o.to : mv ? set : null;
+        if (isNum(to)) { var z = grp(fmtParts(to, cat, dp).v); if (z !== a) a += '→' + z; else to = null; }
+        setText(E.h[k], a); setText(E.h[k + 'U'], fmtParts(v, cat, dp).u); var b = E.h[k].__now;
+        if (b) { b.classList.toggle('no-live', isNum(to)); b.classList.toggle('is-long', a.length > (isNum(to) ? 9 : 5)); }
+        if (E.h[k + 'A']) setText(E.h[k + 'A'], isNum(to) ? '' : o.arr || '');
     }
     function trendArrow(key, v, span) {
         var b = trendBuf[key];
@@ -83775,17 +83998,16 @@ function createController(vizEl, mopts) {
         setAttr(E.h.state, 'data-s', s);
         setText(E.h.state, !st ? 'WAITING' : s === 'trip' ? 'ESD TRIPPED' : s === 'manual' ? 'ESD CLOSED' : s === 'run' ? 'RUNNING' : 'PAUSED');
         // the set values the run works with (what waits in the strip does not count)
-        var FI = _lastFlowObj && _lastFlowObj.inputs ? _lastFlowObj.inputs : I, bypH = rigOut(st, 'heater') || !!FI.bypass;
+        var FI = _lastFlowObj && _lastFlowObj.inputs ? _lastFlowObj.inputs : I, bypH = rigOut(st, 'heater') || !!FI.bypass, t0 = st ? num(st.t, 0) : 0;
+        if (t0 < rdT) readingClear(false); rdT = t0;
         // Pressures
-        hv('pWh', N.wellhead && N.wellhead.P, 'pressureG');
+        readNow('pWh', N.wellhead && N.wellhead.P, FI.Pwh, 'pressureG');
         var ck = N.choke || {};
         var pin = fmtParts(ck.Pin, 'pressureG'), pout = fmtParts(ck.P, 'pressureG');
         var pio = grp(pin.v) + '→' + grp(pout.v); [E.h.pCk, E.h.pCk2].forEach(function (x) { if (!x) return; setText(x, pio); if (x.parentNode.classList) x.parentNode.classList.toggle('is-long', pio.length > 9); });
-        reading('pWh', N.wellhead && N.wellhead.P, FI.Pwh); reading('pCk', 0, 0); reading('pCk2', 0, 0);
-        hv('tWh', N.wellhead && N.wellhead.T, 'temperature', 0); reading('tWh', N.wellhead && N.wellhead.T, FI.Twh);
-        hv('tHt', N.heater && N.heater.T, 'temperature', 0); reading('tHt', N.heater && N.heater.T, bypH ? NaN : FI.Thtr);
-        hv('pSep', sep.P, 'pressureG');
-        reading('pSep', sep.P, num(sep.SPeff, FI.Psep), isNum(sep.P) && (sep.P >= num(sep.psh, Infinity) || sep.P <= num(sep.psl, -Infinity)));
+        readNow('tWh', N.wellhead && N.wellhead.T, FI.Twh, 'temperature', 0);
+        readNow('tHt', N.heater && N.heater.T, bypH ? NaN : FI.Thtr, 'temperature', 0);
+        readNow('pSep', sep.P, num(sep.SPeff, FI.Psep), 'pressureG', undefined, { bad: isNum(sep.P) && (sep.P >= num(sep.psh, Infinity) || sep.P <= num(sep.psl, -Infinity)) });
         cellOff('wts_Thtr', rigOut(st, 'heater') ? 'H-101 is out of the rig-up: this value does not count now' : FI.bypass ? 'H-101 is bypassed: this value does not count now' : '');
         cellOff('wts_Psep', rigOut(st, 'separator') ? 'V-101 is out of the rig-up: this value does not count now' : '');
         // release 4.1 chain: with T-201 out and T-202 in, T-202 receives the dumps — the Surge reading follows it
@@ -83797,19 +84019,18 @@ function createController(vizEl, mopts) {
         if (R.separated === false) R = { gas_mmscfd: NaN, oilMeter_stbd: NaN, waterMeter_bpd: NaN, gor_scf_stb: null, bsw_pct: null };   // V-101 bypassed: no meters
         // the gas meter averages 10 min: while it lags more than 5 % behind, the present gas stands behind it
         var gNow = st && st.sep ? st.sep.gasOut_mmscfd : NaN, lagG = R.separated !== false && isNum(gNow) && isNum(R.gas_mmscfd) && Math.abs(gNow - R.gas_mmscfd) > 0.05 * Math.max(gNow, 0.05);
-        hv('rG', R.gas_mmscfd, 'gasRate'); if (lagG && E.h.rG) setText(E.h.rG, fmtParts(R.gas_mmscfd, 'gasRate').v + '→' + fmtParts(gNow, 'gasRate').v);
-        if (E.h.rG && E.h.rG.closest) { var gb = E.h.rG.closest('.wts-now'); if (gb) { gb.classList.toggle('no-live', lagG); setAttr(gb, 'title', lagG ? 'The meter averages 10 min; behind the arrow the gas now' : 'Gas meter, average of 10 min'); } }
-        reading('rG', lagG ? gNow : R.gas_mmscfd, Qg); setText(E.h.rGA, trendArrow('gas', R.gas_mmscfd, 1.5 * Qg));
-        var oil = num(R.oilMeter_stbd, R.oil_stbd), wat = num(R.waterMeter_bpd, R.water_bpd);
-        hv('rO', oil, 'oilRate'); reading('rO', oil, Qo); setText(E.h.rOA, trendArrow('oil', oil, 1.5 * Qo));
-        hv('rW', wat, 'liquidRate'); reading('rW', wat, Qw); setText(E.h.rWA, trendArrow('water', wat, 1.5 * Qw));
+        readNow('rG', R.gas_mmscfd, Qg, 'gasRate', undefined, { now: lagG ? gNow : R.gas_mmscfd, to: lagG ? gNow : null, arr: trendArrow('gas', R.gas_mmscfd, 1.5 * Qg) });
+        if (E.h.rG && E.h.rG.closest) setAttr(E.h.rG.closest('.wts-now'), 'title', lagG ? 'The meter averages 10 min; behind the arrow the gas now' : 'Gas meter, average of 10 min');
+        var oil = num(R.oilMeter_stbd, R.oil_stbd), wat = num(R.waterMeter_bpd, R.water_bpd), W = RD.rG && (RD.rG.mv || RD.rG.off) ? 60 : dumpWait(I);
+        readNow('rO', oil, Qo, 'oilRate', undefined, { wait: W, arr: trendArrow('oil', oil, 1.5 * Qo) });
+        readNow('rW', wat, Qw, 'liquidRate', undefined, { tol: 0.1, wait: W, arr: trendArrow('water', wat, 1.5 * Qw) });
         // release 4.1: the headline is the total GOR; the sub-line 'G1 n · G2 n' (GOR1 separator · GOR2 tank) while the LP line is in service
         var gT = gorOf(st, 'tot'), gSpan = Qo > 0 ? 1.5 * Qg * 1e6 / Qo : 0;
-        hv('rR', gT, 'gor'); if (E.h.rR && E.h.rR.closest) E.h.rR.closest('.wts-now').classList.toggle('is-long', E.h.rR.textContent.length > 5); reading('rR', gT, Qo > 0 ? Qg * 1e6 / Qo : NaN); setText(E.h.rRA, trendArrow('gor', gT, gSpan));
+        readNow('rR', gT, Qo > 0 ? Qg * 1e6 / Qo : NaN, 'gor', undefined, { tol: 0.1, wait: W, arr: trendArrow('gor', gT, gSpan) });
         var g2v = gorOf(st, 2), subOn = lpOn(st) && !(st.rates && st.rates.separated === false);
         trendArrow('gor2', g2v, gSpan);
         if (E.h.rR && E.h.rR.closest) setAttr(E.h.rR.closest('.wts-now'), 'title', subOn ? gorSub(st) + ' — ' + HUD_GOR_TIP : HUD_GOR_TIP);
-        hv('rB', R.bsw_pct, 'percent', 1); reading('rB', R.bsw_pct, Qo + Qw > 0 ? 100 * Qw / (Qo + Qw) : NaN); setText(E.h.rBA, trendArrow('bsw', R.bsw_pct, 100));
+        readNow('rB', R.bsw_pct, Qo + Qw > 0 ? 100 * Qw / (Qo + Qw) : NaN, 'percent', 1, { tol: 0.1, wait: W, arr: trendArrow('bsw', R.bsw_pct, 100) });
         // Cumulative
         hv('cO', C.oilIn_stb, 'oilVolume'); hv('cW', C.waterIn_bbl, 'volume'); hv('cG', C.gasIn_mmscf, 'gasVolume'); hv('cF', C.flare_mmscf, 'gasVolume');
         // v1.5.0: totals to the production line (V-101 out, destination line) and to vent (FS-401 out as well)
@@ -83904,7 +84125,13 @@ function createController(vizEl, mopts) {
         var el = E.alarm, e = st && st.esd, was = el.hidden;
         updatePill2(st, el, e);
         show(E.alNo, el.hidden); E.line.classList.toggle('is-on', !el.hidden);
-        if (was !== el.hidden) fitPic();                       // in a low window the line is there only while an alarm is
+        if (was !== el.hidden) { fitPic(); pushInsets(); }                       // in a low window the line is there only while an alarm is
+        placeSet();
+    }
+    // "Set 2 values" hangs over the message part of the line: never over the alarm with its Ack, the zoom or the way to the list
+    function placeSet() {
+        var b = E.setbox || (E.setbox = rootEl.querySelector ? rootEl.querySelector('.wts-setbox') : null); if (!b || !E.msg || !b.style || !b.style.setProperty) return;
+        var x = E.line.offsetHeight ? E.msg.offsetLeft : 0; if (b.__x === x) return; b.__x = x; b.style.setProperty('--wts-set-x', x + 'px');
     }
     function updatePill2(st, el, e) {
         if (e && e.tripped) {
@@ -83960,7 +84187,8 @@ function createController(vizEl, mopts) {
         track('wts_alarm_ack', {});   // no payload: how many alarms were acknowledged is simulation data
         if (E.alarm) E.alarm.__sig = '';
         updatePill(st);
-        if (drawerOpen || tabNow() === 'trends') renderDrawer(st, true);
+        if (drawerOpen) renderDrawer(st, true);
+        if (tabNow() === 'trends') renderLog(st, true);
     }
     function ackAll() {
         var ids = [];
@@ -83978,22 +84206,22 @@ function createController(vizEl, mopts) {
         if (drawerOpen) renderDrawer(state(), true);
         updateToolbar(state()); pushInsets();
     }
-    function renderDrawer(st, force) {
+    function renderDrawer(st, force, inLog) {                 // inLog: the alarms on the tab Trends & log, without the second small tab
         var ids = Object.keys(_alarmMap).sort(function (a, b) {
             var x = _alarmMap[a], y = _alarmMap[b];
             return (SEV_RANK[y.sev] || 0) - (SEV_RANK[x.sev] || 0) || num(y.tOn, 0) - num(x.tOn, 0);
         });
         var log = (st && st.alarmLog) || [];
         var W = designWarnings(st);
-        var sig = drawerTab + '|' + ids.map(function (i) { return i + _alarmMap[i].state + alarmText(almShow(_alarmMap[i], st)); }).join(',') + '|' + log.length + '|' +
+        var tabD = inLog ? 'alarms' : drawerTab, sig = (inLog ? 'log' : tabD) + '|' + ids.map(function (i) { return i + _alarmMap[i].state + alarmText(almShow(_alarmMap[i], st)); }).join(',') + '|' + log.length + '|' +
             (log.length ? log[log.length - 1].t : 0) + '|' + W.length + unitsSys();
-        if (!force && sig === drawerSig) return;
-        drawerSig = sig;
+        if (!force && sig === (inLog ? logSig : drawerSig)) return;
+        if (inLog) logSig = sig; else drawerSig = sig;
         var nAl = ids.length;
-        var h = '<div class="wtsl-dtabs" role="tablist"><button type="button" data-wts-ui role="tab" data-act="dtab" data-v="alarms" class="' + (drawerTab === 'alarms' ? 'on' : '') +
-            '" aria-selected="' + (drawerTab === 'alarms') + '">Alarms (' + nAl + ')</button><button type="button" data-wts-ui role="tab" data-act="dtab" data-v="events" class="' +
-            (drawerTab === 'events' ? 'on' : '') + '" aria-selected="' + (drawerTab === 'events') + '">Events</button></div><div class="wtsl-dbody">';
-        if (drawerTab === 'alarms') {
+        var h = (inLog ? logHead('alarms') : '<div class="wtsl-dtabs" role="tablist"><button type="button" data-wts-ui role="tab" data-act="dtab" data-v="alarms" class="' + (tabD === 'alarms' ? 'on' : '') +
+            '" aria-selected="' + (tabD === 'alarms') + '">Alarms (' + nAl + ')</button><button type="button" data-wts-ui role="tab" data-act="dtab" data-v="events" class="' +
+            (tabD === 'events' ? 'on' : '') + '" aria-selected="' + (tabD === 'events') + '">Events</button></div>') + '<div class="wtsl-dbody">';
+        if (tabD === 'alarms') {
             if (!nAl) h += '<div class="wtsl-empty">No active or unacknowledged alarms</div>';
             ids.forEach(function (id) {
                 var a = almShow(_alarmMap[id], st);
@@ -84017,7 +84245,7 @@ function createController(vizEl, mopts) {
             }
         }
         h += '</div><div class="wtsl-dfoot"><button type="button" data-wts-ui class="wtsl-b" data-act="ackall">Ack all</button>';
-        [drawerOpen ? E.drawer : null, tabNow() === 'trends' ? E.log : null].forEach(function (box) {
+        [inLog ? E.log : drawerOpen ? E.drawer : null].forEach(function (box) {
             if (!box) return; var sc = q('.wtsl-dbody', box), top = sc ? sc.scrollTop : 0;
             box.innerHTML = h + (box === E.drawer ? '<button type="button" data-wts-ui class="wtsl-b" data-act="drawer-close">Close</button>' : '') + '</div>';
             var sc2 = q('.wtsl-dbody', box); if (sc2) sc2.scrollTop = top;
@@ -85927,7 +86155,7 @@ function createController(vizEl, mopts) {
         closeMenu(); closePop(); if (UI && UI.closeMenus) UI.closeMenus(); barTools(); onShow(); tripNote(state());
         if (id === 'live') { onResize(); both(function (h) { h.resize(); }); if (E.cv && flat2()) dirty2d = true; }
         else { closeVin(); if (keysOpen) showKeys(false); }
-        if (id === 'trends') { drawTrends(state(), E.curves); renderDrawer(state(), true); }
+        if (id === 'trends') { recLook(state()); drawCharts(state()); renderLog(state(), true); }
         if (id === 'results') steadyNote(state());
         updateAll(state());
     }
@@ -86066,6 +86294,8 @@ function createController(vizEl, mopts) {
             case 'ack': if (ev) ev.stopPropagation(); ack([v]); break;
             case 'ackall': ackAll(); break;
             case 'dtab': drawerTab = v; renderDrawer(st, true); break;
+            case 'logtab': logTab = v; renderLog(st, true); break;
+            case 'logcsv': saveLog(); break;
             case 'drawer-close': toggleDrawer(false); break;
             case 'focus': if (v && EQ_IDS.indexOf(v) >= 0) { closeVin(); focusOn(v); openCard(v); } break;
             case 'card-close': closeCard(); break;
@@ -86380,7 +86610,8 @@ G.WTS_live = {
     alarmReduce: alarmReduce,
     pillPick: pillPick,
     statusOf: statusOf,
-    _internals: { ctl: function () { return _ctl; }, alarmCount: alarmCount, alarmText: alarmText, inputsDiff: inputsDiff, summaryOf: summaryOf, flowValid: flowValid,
+    _internals: { rec: function () { return _rec; }, recNew: recNew, recEvents: recEvents, recMeters: recMeters, recCurves: recCurves, recSeries: recSeries, recGroups: recGroups, recText: recText, recTime: recTime, recCsv: recCsv, niceStep: niceStep, timeStep: timeStep,
+        ctl: function () { return _ctl; }, alarmCount: alarmCount, alarmText: alarmText, inputsDiff: inputsDiff, summaryOf: summaryOf, flowValid: flowValid,
         bpOf: bpOf, dpFor: dpFor, readPrefs: readPrefs, PREFS_KEY: PREFS_KEY, CSS: CSS, miniSnapshot: miniSnapshot,
         setHostInput: setHostInput, readHost: readHost, fmtClock: fmtClockLocal,
         RIG_KEY: RIG_KEY, readRig: readRig, writeRig: writeRig, rigItems: rigItems, rigOut: rigOut, xferShort: xferShort, pumpShort: pumpShort,
@@ -207801,7 +208032,7 @@ function mount(el, o) {
 }
 
 // ═══ 12 For the door ════════════════════════════════════════════════════
-DOOR.register({ id: 'cad', kind: '3d', label: 'CAD model', ready: false, needs: ['webgl2'], mount: mount,
+DOOR.register({ id: 'cad', kind: '3d', label: 'CAD model', ready: true, needs: ['webgl2'], mount: mount,
   css: '.wsv .wts3d-canvas{position:absolute;left:0;top:0;width:100%;height:100%;cursor:grab}.wsv .cad-ov{position:absolute;left:0;top:0;width:100%;height:100%;pointer-events:none;overflow:hidden}' +
     '.wsv .cad-flags,.wsv .cad-lead,.wsv .cad-open{transition:opacity .12s}.wsv .cad-turn .cad-flags,.wsv .cad-turn .cad-lead,.wsv .cad-turn .cad-open{opacity:0}.wsv .cad-turn .cad-can,.wsv .cad-turn .cad-open>*{pointer-events:none}.wsv .cad-ov text{font-family:inherit}.wsv .cad-can{pointer-events:auto;cursor:pointer}.wsv .cad-cube [data-wsv]{pointer-events:auto;cursor:pointer}.wsv .cad-cube path[data-wsv]:hover{fill:#cfe0f3}.wsv .cad-ov text[data-wsv]{pointer-events:none}.wsv .cad-can:hover>g>rect:first-child{stroke:#1b5fa6}' +
     '.wsv .cad-open>*{pointer-events:auto}.wsv .cad-open [role=button]{cursor:pointer}.wsv .cad-open [role=button]:hover>rect{fill:#e8f0f8}.wsv .cad-hint{position:absolute;left:50%;top:18px;transform:translateX(-50%);background:#20262b;color:#fff;padding:5px 10px;font-size:12px;opacity:0;pointer-events:none;white-space:nowrap}.wsv .cad-hint.on{opacity:.92}',
@@ -208899,7 +209130,7 @@ function mount(el, o) {
       if (typeof G.ResizeObserver === 'function') { ro = new G.ResizeObserver(function () { h.resize(); }); ro.observe(el); } }
   ], { gone: function () { return over; } }).then(function () { return h; });
 }
-var def = { id: 'pid', kind: '2d', label: 'P&ID', ready: false, needs: [], mount: mount, parts: { need: need, tiny: tiny, midNeed: midNeed, fitBox: fitBox, openBox: openBox, paged: paged, whole: whole, arrange: arrange, shapes: shapes, sheet: sheet, paper: paper, quiet: quiet, keyBox: keyBox, tw: tw, LOOK: LOOK, TYPE: TYPE, layers: LAY } };
+var def = { id: 'pid', kind: '2d', label: 'P&ID', ready: true, needs: [], mount: mount, parts: { need: need, tiny: tiny, midNeed: midNeed, fitBox: fitBox, openBox: openBox, paged: paged, whole: whole, arrange: arrange, shapes: shapes, sheet: sheet, paper: paper, quiet: quiet, keyBox: keyBox, tw: tw, LOOK: LOOK, TYPE: TYPE, layers: LAY } };
 Object.defineProperty(def, 'css', { enumerable: true, get: css });
 V.register(def);
 })();
@@ -253524,7 +253755,11 @@ function renderWTS(body){
     $('pgSub').textContent='Live 3D process simulation — P, T, levels & velocity from wellhead to gauge tank (API RP 14E)';
     const nO=d=>['2','3','4','6','8','10'].map(n=>`<option value="${n}"${n===d?' selected':''}>${n}"</option>`).join('');
     const sO='<option value="40">SCH 40</option><option value="80">SCH 80</option><option value="160">SCH 160</option>';
-    const sR=(n,l,np,ln)=>`<tr><td style="white-space:nowrap;font-weight:600;font-size:11px">${l}</td><td><select id="wts_nps${n}" style="width:56px">${nO(np)}</select></td><td><select id="wts_sch${n}" style="width:82px">${sO}</select></td><td><input type="number" id="wts_len${n}" value="${ln}" style="width:70px" min="0"></td></tr>`;
+    const sR=(n,l,np,ln)=>`<tr><td style="white-space:nowrap;font-weight:600;font-size:11px">${l}</td><td><select id="wts_nps${n}" style="width:56px">${nO(np)}</select></td><td><select id="wts_sch${n}" style="width:82px">${sO}</select></td><td><input type="number" id="wts_len${n}" value="${ln}" style="width:70px" min="0"></td><td class="rp-skip wts-seg-v"></td><td class="rp-skip wts-seg-p"></td></tr>`;
+    // Set-up: one field on one line, short name (data-short) in front, unit behind; the label keeps its full text for the report
+    const fi=(id,label,short,val,extra,unit,cls)=>`<div class="fg-item${cls||''}"><label for="${id}" data-short="${short}"${unit?` data-u="${unit}"`:''}>${label}</label><input type="number" id="${id}" value="${val}"${extra||''}></div>`;
+    const fs=(id,label,short,opts,cls,st)=>`<div class="fg-item is-sel${cls||''}"${st||''}><label for="${id}" data-short="${short}">${label}</label><select id="${id}">${opts}</select></div>`;
+    const eq=(k,tag,inner)=>`<div class="wts-eq" data-eq="${k}"><span class="wts-eq-t rp-skip">${tag}</span><div class="wts-line wts-eq-f">${inner}</div></div>`;
     // 6.4 the frame (docs/UI-PLAN.md 4.1): bar and strip on top, four tabs. 38-wts-live.js fills the bar, the readings under the set values, the
     // alarm line, the status line and the tab Trends & log. A cell of the strip is the page's own field, moved here; the table WTS_rpOrder.wts keeps
     // its place in the report. GOR and water cut are worked out (no id, never stored).
@@ -253562,42 +253797,21 @@ function renderWTS(body){
     </div>
     </div>
     <div data-wts-pane="setup" data-help="setup" id="wts_pane_setup"><div class="wts-setup-c">
-      <div class="card"><div class="card-title">Well Parameters</div><div class="fg">
-        <div class="fg-item"><label>Gas SG (air=1)</label><input type="number" id="wts_SGg" value="0.65" step="0.01"></div>
-        <div class="fg-item"><label>Oil API Gravity</label><input type="number" id="wts_API" value="35" step="0.1"></div>
-      </div></div>
-      <div class="card"><div class="card-title">Choke</div><div class="fg">
-        <div class="fg-item"><label>Choke in service</label><select id="wts_ckLeg"><option value="adj">Adjustable choke</option><option value="fixed">Positive (fixed) choke</option></select></div>
-        <div class="fg-item"><label>Discharge Coef (Cd)</label><input type="number" id="wts_Cd" value="0.85" step="0.01" min="0.5" max="1.0"></div>
-        <div class="fg-item"><label>Regime</label><span id="wts_regime" style="font-size:12px;color:var(--text2)">auto</span></div>
-      </div></div>
-      <div class="card"><div class="card-title">Heater</div><div class="fg">
-        <div class="fg-item"><label>Efficiency (%)</label><input type="number" id="wts_htrEff" value="80" min="50" max="95"></div>
-        <div class="fg-item"><label>Bypass</label><select id="wts_bypass"><option value="0">No</option><option value="1">Yes &mdash; Full Bypass</option></select></div>
-        <div class="fg-item rp-skip" style="display:none"><label>Heater choke CK-102 bean (64ths)</label><input type="number" id="wts_bean2" value="48" min="4" max="128"></div>
-        <div class="fg-item rp-skip" style="display:none"><label>CK-102 position</label><select id="wts_ck2Pos"><option value="inlet">On the heater inlet</option><option value="midcoil">Between the coil passes</option></select></div>
-      </div></div>
-      <div class="card"><div class="card-title">Dynamic Simulation</div><div class="fg">
-        <div class="fg-item"><label>Separator ID (in)</label><input type="number" id="wts_sepID" value="36"></div>
-        <div class="fg-item"><label>Separator Length S/S (ft)</label><input type="number" id="wts_sepL" value="10"></div>
-        <div class="fg-item"><label>Surge Tank Pressure (psig, 0&ndash;30)</label><input type="number" id="wts_Psurge" value="25" min="0" max="30"></div>
-        <div class="fg-item"><label>Surge Tank Capacity (bbl)</label><input type="number" id="wts_surgeCap" value="100"></div>
-        <div class="fg-item"><label>Gauge Tank Compartment (bbl)</label><input type="number" id="wts_gtCap" value="100"></div>
-        <div class="fg-item"><label>Sand rate, liquid (lb/1000 bbl)</label><input type="number" id="wts_sandPptb" value="0" min="0" max="500" step="1"></div>
-        <div class="fg-item"><label>Sand rate, gas (lb/MMscf)</label><input type="number" id="wts_sandGas" value="0" min="0" step="0.5"></div>
-        <div class="fg-item"><label>Sand median size (<span style="text-transform:none">&micro;m</span>)</label><input type="number" id="wts_sandD50" value="150" min="20" max="1000" step="10"></div>
-        <div class="fg-item"><label>Desander rating (psi)</label><select id="wts_dsRating"><option value="5000">5,000</option><option value="10000" selected>10,000</option><option value="15000">15,000</option></select></div>
-        <div class="fg-item"><label>Desander accumulator (gal)</label><input type="number" id="wts_dsAcc" value="50"></div>
-        <div class="fg-item"><label>Max shut-in wellhead pressure (psig)</label><input type="number" id="wts_SITHP" value="" placeholder="blank = 1.2 &times; WHP (estimated)"></div>
-        <div class="fg-item"><label>Surge tank 2 capacity (bbl)</label><input type="number" id="wts_surge2Cap" value="100"></div>
-        <div class="fg-item"><label>With V-101 out, well stream to</label><select id="wts_sepByDest"><option value="surge" selected>Surge tank T-201</option><option value="flare">Burner / flare line</option><option value="line">Production line</option></select></div>
-        <div class="fg-item rp-skip wts-dis"><label>Production line pressure (psig)</label><input type="number" id="wts_sepByP" value="150" min="0" disabled></div>
-        <div class="fg-item"><label>LP flare line size (FT-201)</label><select id="wts_lpNps"><option value="2">2"</option><option value="3" selected>3"</option><option value="4">4"</option></select></div>
-        <div class="fg-item"><label>LP flare line schedule</label><select id="wts_lpSch"><option value="40">SCH 40</option><option value="80">SCH 80</option></select></div>
-        <div class="fg-item"><label>LP flare line length (ft)</label><input type="number" id="wts_lpLen" value="150"></div>
-      </div></div>
-      <div class="card"><div class="card-title">Pipe Segments</div>
-        <table class="dtable" style="font-size:12px"><tr><th>Segment</th><th>NPS</th><th>Schedule</th><th data-wts-unit-label="length">Length (ft)</th></tr>
+      <div class="card wts-eqs" id="wts_eqs" data-help="setup"><div class="card-title">Equipment data</div><div class="wtsl-rig-intro">Grey: the item is out, its values wait.</div>
+        ${eq('esd','SDV-101','<span class="wts-eq-n rp-skip">nothing to enter</span>')}
+        ${eq('desander','DS-101',fs('wts_dsRating','Desander rating (psi)','Rating','<option value="5000">5,000</option><option value="10000" selected>10,000</option><option value="15000">15,000</option>')+fi('wts_dsAcc','Desander accumulator (gal)','Sand pot',50))}
+        ${eq('choke','CK-101',fs('wts_ckLeg','Choke in service','','<option value="adj">Adjustable choke</option><option value="fixed">Positive (fixed) choke</option>',' is-bare')+fi('wts_Cd','Discharge Coef (Cd)','Cd',0.85,' step="0.01" min="0.5" max="1.0"',' ')+'<button type="button" class="wts-eq-b rp-skip" data-wts-ui data-rp-nosnap id="wts_stby"></button><div class="fg-item wts-vh"><label>Regime</label><span id="wts_regime">auto</span></div>')}
+        ${eq('heaterChoke','CK-102',fi('wts_bean2','Heater choke CK-102 bean (64ths)','Bean',48,' min="4" max="128"','/64&Prime;',' rp-skip').replace('<div ','<div style="display:none" ')+fs('wts_ck2Pos','CK-102 position','','<option value="inlet">On the heater inlet</option><option value="midcoil">Between the coil passes</option>',' rp-skip is-bare',' style="display:none"')+'<span class="wts-eq-n rp-skip">not in the spread</span>')}
+        ${eq('heater','H-101',fi('wts_htrEff','Efficiency (%)','Efficiency',80,' min="50" max="95"')+fs('wts_bypass','Bypass','Bypass','<option value="0">No</option><option value="1">Yes &mdash; Full Bypass</option>'))}
+        ${eq('separator','V-101',fi('wts_sepID','Separator ID (in)','ID',36,'','',' if-in')+fi('wts_sepL','Separator Length S/S (ft)','Length',10,'','',' if-in')+fs('wts_sepByDest','With V-101 out, well stream to','To','<option value="surge" selected>Surge tank T-201</option><option value="flare">Burner / flare line</option><option value="line">Production line</option>',' if-out')+fi('wts_sepByP','Production line pressure (psig)','Line P',150,' min="0" disabled','',' if-out rp-skip wts-dis'))}
+        ${eq('surge','T-201',fi('wts_Psurge','Surge Tank Pressure (psig, 0&ndash;30)','Pressure',25,' min="0" max="30"')+fi('wts_surgeCap','Surge Tank Capacity (bbl)','Capacity',100))}
+        ${eq('surge2','T-202',fi('wts_surge2Cap','Surge tank 2 capacity (bbl)','Capacity',100))}
+        ${eq('gauge','T-301',fi('wts_gtCap','Gauge Tank Compartment (bbl)','Each side',100))}
+        ${eq('pump','P-201','<span class="wts-eq-n rp-skip">nothing to enter</span>')}
+        ${eq('flare','FS-401',fs('wts_lpNps','LP flare line size (FT-201)','LP line','<option value="2">2"</option><option value="3" selected>3"</option><option value="4">4"</option>')+fs('wts_lpSch','LP flare line schedule','','<option value="40">SCH 40</option><option value="80">SCH 80</option>',' is-bare')+fi('wts_lpLen','LP flare line length (ft)','',150,'','',' is-bare'))}
+      </div>
+      <div class="card wts-lines" data-help="setup"><div class="card-title">Pipe Segments</div>
+        <table class="dtable" style="font-size:12px"><tr><th>Segment</th><th>NPS</th><th>Schedule</th><th data-wts-unit-label="length">Length (ft)</th><th class="rp-skip" id="wts_seg_u">Velocity</th><th class="rp-skip">Of limit</th></tr>
         ${sR(1,'WH &rarr; ESD','4','50')}
         ${sR(2,'ESD &rarr; Choke','4','100')}
         ${sR(3,'Choke &rarr; Heater','6','200')}
@@ -253605,12 +253819,19 @@ function renderWTS(body){
         ${sR(5,'Sep &rarr; Flare','6','300')}
         ${sR(6,'Surge &rarr; Gauge Tank','3','80')}
         </table></div>
-      <div class="card"><div class="card-title">API RP 14E Settings</div><div class="fg">
-        <div class="fg-item"><label>C-Factor</label><input type="number" id="wts_Cfac" value="100" min="50" max="300">
-          <span style="font-size:10px;color:var(--text3)">Clean:100 | Inhibited:125&ndash;150</span></div>
-        <div class="fg-item"><label>Pipe Roughness (in)</label><input type="number" id="wts_eps" value="0.0018" step="0.0001"></div>
-        <div class="fg-item"><label>Line &Delta;P law</label><select id="wts_lineLaw"><option value="homog" selected>Homogeneous (default)</option><option value="bb">Beggs &amp; Brill with Payne corrections</option></select></div>
-        <div class="fg-item"><label>CK-101 law</label><select id="wts_ckLaw"><option value="gas" selected>API 14B gas nozzle (default)</option><option value="sachdeva">Sachdeva two-phase (provisional)</option></select></div>
+      <div class="card wts-fluid" data-help="setup"><div class="card-title">Fluid and limits</div><div class="fg wts-line">
+        ${fi('wts_SGg','Gas SG (air=1)','Gas SG',0.65,' step="0.01"','air = 1')}
+        ${fi('wts_API','Oil API Gravity','Oil gravity',35,' step="0.1"')}
+        ${fi('wts_Cfac','C-Factor','C-factor',100,' min="50" max="300" title="API RP 14E: clean service 100, corrosion inhibited 125 to 150"',' ')}
+        ${fi('wts_eps','Pipe Roughness (in)','Roughness',0.0018,' step="0.0001"')}
+        ${fs('wts_lineLaw','Line &Delta;P law','Line pressure drop','<option value="homog" selected>Homogeneous (default)</option><option value="bb">Beggs &amp; Brill with Payne corrections</option>',' is-full')}
+        ${fs('wts_ckLaw','CK-101 law','CK-101 flow','<option value="gas" selected>API 14B gas nozzle (default)</option><option value="sachdeva">Sachdeva two-phase (provisional)</option>',' is-full')}
+      </div></div>
+      <div class="card wts-sand" data-help="setup"><div class="card-title">Sand and shut-in</div><div class="fg wts-line">
+        ${fi('wts_sandPptb','Sand rate, liquid (lb/1000 bbl)','In the liquid',0,' min="0" max="500" step="1"')}
+        ${fi('wts_sandGas','Sand rate, gas (lb/MMscf)','In the gas',0,' min="0" step="0.5"')}
+        ${fi('wts_sandD50','Sand median size (<span style="text-transform:none">&micro;m</span>)','Median size',150,' min="20" max="1000" step="10"')}
+        ${fi('wts_SITHP','Max shut-in wellhead pressure (psig)','Highest SITHP','',' placeholder="1.2 &times; WHP" title="Blank: 1.2 times the wellhead pressure (estimated)"')}
       </div></div>
     </div></div>
     <div data-wts-pane="results" data-help="results" id="wts_pane_results">
@@ -253685,6 +253906,7 @@ function wtsFrame(root){
         o=rate('wts_Qo',S);if(o>0){if(k!=='gor')S.set('gor',rate('wts_Qg',S)*1e6/o);if(k!=='wc')S.set('wc',100*rate('wts_Qw',S)/(o+rate('wts_Qw',S)));}
     };
     root.addEventListener('click',e=>{
+        if(e.target&&e.target.id==='wts_stby'&&F.strip&&F.strip.cell){F.strip.cell($('wts_bean_cell'),true);const i=$($('wts_ckLeg').value==='fixed'?'wts_bean':'wts_beanFix');i.focus({preventScroll:true});if(i.select)i.select();return;}
         const p=e.target&&e.target.closest?e.target.closest('.wts-pin'):null,l=e.target&&e.target.closest?e.target.closest('[data-leg]'):null;
         if(l&&strip.contains(l)){F.leg(l.getAttribute('data-leg'));return;}
         if(!p||!F.strip)return;const k=p.getAttribute('data-pin'),S=F.strip,on=held[k]===null,g=rate('wts_Qg',S),o=rate('wts_Qo',S),w=rate('wts_Qw',S);
@@ -253693,13 +253915,13 @@ function wtsFrame(root){
     F.held=()=>({gor:held.gor!==null,wc:held.wc!==null});
     // ── the bean: the leg in service stands in the closed cell; both beans and the change-over in the open one
     F.leg=lg=>{const e=$('wts_ckLeg');if(!e||e.value===lg)return;if(F.strip&&F.strip.commit)F.strip.commit(lg==='fixed'?'wts_beanFix':'wts_bean');e.value=lg;e.dispatchEvent(new Event('change',{bubbles:true}));};
-    F.legShow=()=>{const e=$('wts_ckLeg'),lg=e&&e.value==='fixed'?'fixed':'adj',c=$('wts_bean_cell');if(!c||!F.strip)return;
+    F.legShow=()=>{if(F.standby)F.standby();const e=$('wts_ckLeg'),lg=e&&e.value==='fixed'?'fixed':'adj',c=$('wts_bean_cell');if(!c||!F.strip)return;
         ['adj','fixed'].forEach(x=>{q('[data-leg-in="'+x+'"]',c).hidden=x!==lg;q('[data-leg="'+x+'"]',c).hidden=x===lg;});
         c.querySelectorAll('.wts-u').forEach(b=>{b.setAttribute('aria-label',(lg==='adj'?'Adjustable':'Positive')+' choke in service, open both beans');b.title='Both choke legs';});F.strip.pick(c,lg==='adj'?'wts_bean':'wts_beanFix');};
     if(UI&&UI.strip){
         F.strip=UI.strip(strip,{together:true,keys:['wts_Pwh','wts_bean','wts_Psep'],derive,
             after:()=>F.after?F.after():null,
-            onSet:l=>{if(!F.ready)return;F.ratios();F.calc();if(F.onSet)F.onSet(l);}});
+            onSet:l=>{if(!F.ready)return;F.ratios();F.standby();F.calc();if(F.onSet)F.onSet(l);}});
         const lg=$('wts_ckLeg');if(lg)lg.addEventListener('change',F.legShow);
         F.legShow();F.ratios();
     }
@@ -253719,8 +253941,22 @@ function wtsFrame(root){
         root.classList.toggle('is-all',all);warn.setAttribute('data-wts-sub',all?'tables boxes':'boxes');
         [...res.children].forEach(b=>{const t=q('.rbox-title',b),n=t?t.textContent:'',k=BOX.find(x=>n.indexOf(x[0])===0);b.classList.add('k-'+(k?k[1]:'more'));b.setAttribute('data-wts-sub',all?'tables boxes':k?k[2]:'boxes');});
         if(F.sub){const l=q('[data-wts-tab="tables"] .wts-tab-l');if(l)l.textContent=all?'All results':'Nodes and pipes';if(all&&F.sub.id()==='boxes')F.sub.open('tables');F.sub.refresh();}
-        F.answers();
+        F.answers();F.lines();
     };
+    // Set-up: velocity and share of the limit of the last calculation beside each pipe, from the painted table (so for the rig-up in line, in the unit shown)
+    F.lines=()=>{
+        const t=[...res.children].find(b=>{const x=q('.rbox-title',b);return x&&x.textContent.indexOf('Pipe Seg')===0;}),rs=t?[...t.querySelectorAll('tr')]:[];if(!rs.length)return;
+        const hd=[...rs[0].children].map(c=>c.textContent.trim()),iv=hd.findIndex(h=>/^Vel/i.test(h)),ip=hd.findIndex(h=>/%/.test(h)),un=(/\(([^)]*)\)/.exec(hd[iv]||'')||[])[1]||'',h=$('wts_seg_u'),W='Velocity'+(un?' ('+un+')':'');if(h&&h.textContent!==W)h.textContent=W;
+        const own=[...$('wts_pane_setup').querySelectorAll('.wts-lines tr')].slice(1);own.forEach((o,i)=>{const c=rs[i+1]?[...rs[i+1].children]:[],on=c.length>ip,v=q('.wts-seg-v',o),p=q('.wts-seg-p',o);v.textContent=on?c[iv].textContent.trim():'—';p.textContent=on?c[ip].textContent.trim():'—';v.title=p.title=on?'':c.length?c[c.length-1].textContent.trim():'';
+            const x=parseFloat(p.textContent.replace(',','.')),st=!on||!isFinite(x)?'':x>100?'is-bad':x>80?'is-warn':'is-ok';v.setAttribute('data-un',on?un:'');v.className='rp-skip wts-seg-v '+st;p.className='rp-skip wts-seg-p '+st;});
+    };
+    // Set-up: which items are out (38 calls it with the rig-up of the running test): their data are pale and can still be edited; with V-101 out its row asks where the stream goes
+    F.equip=rig=>{
+        const out=k=>rig?(/^(desander|surge2|heaterChoke)$/.test(k)?rig[k]!==true:rig[k]===false):/^(desander|surge2|heaterChoke)$/.test(k);
+        root.querySelectorAll('.wts-eq').forEach(e=>{const k=e.getAttribute('data-eq'),o=out(k);e.classList.toggle('is-out',o);
+            if(k==='separator')e.querySelectorAll('.if-in,.if-out').forEach(f=>{const shut=f.classList.contains('if-in')===o;f.classList.toggle('wts-pane-off',shut);if(shut){f.setAttribute('inert','');f.setAttribute('aria-hidden','true');}else{f.removeAttribute('inert');f.removeAttribute('aria-hidden');}});});
+    };
+    F.standby=()=>{const b=$('wts_stby'),lg=$('wts_ckLeg');if(!b||!lg)return;const x=lg.value==='fixed'?['wts_bean','adjustable']:['wts_beanFix','positive'],t='Standby '+$(x[0]).value+'/64″';if(b.textContent!==t){b.textContent=t;b.title='Bean of the '+x[1]+' choke, which stands by. Press to change it';}};
     // five answers, read from the painted results: so they always say what the tables say, in the unit shown, for the rig-up in line
     F.answers=()=>{
         if(!UI||!UI.answers)return;const pn=s=>{const x=typeof window.WTS_parseNumber==='function'?window.WTS_parseNumber(String(s)):parseFloat(String(s).replace(/,/g,''));return isFinite(x)?x:NaN;};
@@ -253744,11 +253980,15 @@ function wtsFrame(root){
     F.note=(t,off)=>{const n=$('wts_steady_n');if(n&&n.textContent!==t)n.textContent=t;$('wts_ans').classList.toggle('is-idle',!!off);};
     F.note('Steady flow at the set values. What the test does now is on Live.',false);
     // the unit of a cell stands beside its name; the page's own unit buttons take this place when they are there
-    const unitText=()=>{const X=U();if(!X||X.unitButtons||!X.label)return;strip.querySelectorAll('.fg-item>input').forEach(i=>{const c=i.getAttribute('data-wts-unit-cat'),t=i.getAttribute('data-k')==='wc'?'%':c&&c!=='count'?X.label(c):'';if(!t)return;let u=q('.wts-u0',i.parentNode);if(!u){u=document.createElement('span');u.className='wts-u0 rp-skip';i.after(u);}if(u.textContent!==t)u.textContent=t;});};
+    // Set-up: the unit of a field stands behind it, taken from its label (so it follows the unit system); the page's own unit buttons take this place when they are there
+    const setupUnits=()=>{$('wts_pane_setup').querySelectorAll('.wts-line>.fg-item>input').forEach(i=>{const c=i.parentNode,own=q('.wts-eu',c),l=q('label',c);if(q('.wts-u,.wts-u0:not(.wts-eu)',c)){if(own)own.remove();return;}
+        const m=/\(([^()]*(?:\([^()]*\))?[^()]*)\)\s*$/.exec(l.textContent),t=l.hasAttribute('data-u')?l.getAttribute('data-u').trim():m?m[1].split(',')[0].trim():'';let u=own;if(!u){u=document.createElement('span');u.className='wts-u0 wts-eu rp-skip';i.after(u);}if(u.textContent!==t)u.textContent=t;});};
+    const unitText=()=>{setupUnits();const X=U();if(!X||X.unitButtons||!X.label)return;strip.querySelectorAll('.fg-item>input').forEach(i=>{const c=i.getAttribute('data-wts-unit-cat'),t=i.getAttribute('data-k')==='wc'?'%':c&&c!=='count'?X.label(c):'';if(!t)return;let u=q('.wts-u0',i.parentNode);if(!u){u=document.createElement('span');u.className='wts-u0 rp-skip';i.after(u);}if(u.textContent!==t)u.textContent=t;});};
     const on=(t,f)=>{const g=e=>{if(!root.isConnected){document.removeEventListener(t,g);return;}f(e);};document.addEventListener(t,g);};
     on('wts:unit-system-changed',()=>{if(U()&&U().unitButtons)U().unitButtons(strip);unitText();F.ratios();F.place();});
     on('h2oil:pagechange',unitText);
     const size=()=>{if(!root.isConnected){window.removeEventListener('resize',size);return;}F.place();};window.addEventListener('resize',size);
+    F.equip(null);
     F.start=()=>{unitText();F.legShow();F.ratios();F.ready=true;F.calc();F.place();};
     return F;
 }
