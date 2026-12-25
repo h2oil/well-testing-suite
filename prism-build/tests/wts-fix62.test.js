@@ -5,6 +5,9 @@
 //   WX2  the toolbar wraps where its buttons do not fit (nothing cut off), the overlays under it and the 3D insets move down by the row
 //   WX3  the Trends button in the 2D view shows and hides the strip under the drawing (kept per device), its highlight says what is on
 //        screen, and it is disabled with the reason where the strip has no room; the 3D panel keeps its own setting
+//   WX4  a half-typed value stays out of the running test when the window or the tab loses the focus (the browser sends change and focusout
+//        then, with the field still the active element); it goes in on Enter, or when the field is really left
+//   WX5  2D toolbar: the words go before the bar takes a second row, so the trend strip keeps its place; the More menu says why Trends is off
 'use strict';
 
 const WP = 'WX62';
@@ -89,6 +92,46 @@ module.exports = [
       app.click(b()); app.flush(400); assert.deepStrictEqual(go(), [true, true, 'true', false], 'on again');
       sh = 380; assert.deepStrictEqual(go(), [false, false, 'false', true], 'no room'); assert.match(b().getAttribute('title'), /^Trends: no room under the drawing in this window — use Max$/);
       sh = 560; assert.deepStrictEqual(go(), [true, true, 'true', false], 'room again'); assert.strictEqual(b().getAttribute('title'), 'Trends');
+      app.hook.nav('home'); app.flush(5000); assert.strictEqual(app.pendingTimers(), 0); assert.strictEqual(app.consoleErrors().length, 0);
+    },
+  },
+  {
+    name: 'WX4 a half-typed value stays out of the running simulator while another window or tab is in front; in on Enter or when the field is left',
+    wp: WP, integration: true, opts: { console: 'capture' },
+    run(app, assert) {
+      const s = openWts(app), R = recorder(s), W = app.win, D = app.document, el = app.el('wts_Psep'), sp = () => s.getState().sep.SP, got = () => R.take().map((i) => i.Psep);
+      let front = true; D.hasFocus = () => front;
+      const ev = (t) => { el.dispatchEvent(new W.Event(t, { bubbles: true })); };
+      const away = () => { front = false; ev('change'); ev('focusout'); app.flush(400); assert.strictEqual(D.activeElement, el, 'still the active field'); };
+      el.focus(); typeIn(app, el, '2'); away();
+      assert.deepStrictEqual(got(), [], 'nothing sent when the window is left'); assert.strictEqual(sp(), 150); assert.strictEqual(W.WTS_state.flow.inputs.Psep, 2, 'the steady results follow, as before');
+      front = true; typeIn(app, el, '20'); typeIn(app, el, '200'); assert.deepStrictEqual(got(), [], 'back, still typing');
+      app.key(el, 'Enter'); app.change(el); app.flush(400); let g = got(); assert.ok(g.length && g.every((v) => v === 200), 'Enter: ' + g); assert.strictEqual(sp(), 200);
+      // the browser has sent its change event already: Enter alone, without another one, ends the entry too
+      typeIn(app, el, '180'); away(); front = true; assert.deepStrictEqual(got(), []); app.key(el, 'Enter'); app.flush(400); g = got(); assert.ok(g.length && g.every((v) => v === 180), 'Enter after coming back: ' + g); assert.strictEqual(sp(), 180);
+      // the same when the field is left (Tab, a click elsewhere) without a change event
+      typeIn(app, el, '160'); away(); front = true; el.blur(); app.flush(400); g = got(); assert.ok(g.length && g.every((v) => v === 160), 'field left: ' + g); assert.strictEqual(sp(), 160);
+      app.hook.nav('home'); app.flush(5000); assert.strictEqual(app.pendingTimers(), 0); assert.strictEqual(app.consoleErrors().length, 0);
+    },
+  },
+  {
+    name: 'WX5 2D toolbar: the buttons drop their words before the bar takes a second row and the place of the trends; More menu: Trends disabled with the reason',
+    wp: WP, integration: true, opts: { console: 'capture' },
+    run(app, assert) {
+      app.storage.setItem('h2viz3d_prefs', JSON.stringify({ mode: '2d' }));
+      const ro = observers(app); openWts(app); const W = app.win, viz = app.el('wts_viz'), tb = app.el('wtsl_tb'), stage = app.el('wtsl_stage'), v2 = app.find('.wtsl-view2d'), gcs = W.getComputedStyle;
+      const css = Array.from(app.document.querySelectorAll('style')).map((e) => e.textContent).join('\n'); assert.match(css, /\.wtsl-viz\[data-tight\] \.wtsl-txt-md\{display:none\}/);
+      let wide = true, h = 0; W.getComputedStyle = (e) => (e === tb ? { minHeight: '40px', getPropertyValue: () => '' } : gcs(e));
+      // with its words the bar takes 76 px in this window, without them 40 px; the stage is what is left of 490 px, the drawing 330 px
+      Object.defineProperty(tb, 'offsetHeight', { configurable: true, get: () => (wide || viz.hasAttribute('data-tight') ? 40 : 76) });
+      Object.defineProperty(stage, 'clientHeight', { configurable: true, get: () => 490 - tb.offsetHeight - h }); Object.defineProperty(v2, 'offsetHeight', { configurable: true, get: () => 330 });
+      Object.defineProperty(viz, 'clientWidth', { configurable: true, get: () => 1100 });
+      const go = () => { ro.fire(); return [viz.hasAttribute('data-tight'), !app.el('wtsl_trends').hidden]; };
+      assert.deepStrictEqual(go(), [false, true], 'room for the words'); wide = false; assert.deepStrictEqual(go(), [true, true], 'words dropped, strip kept (76 px of bar would leave no room)'); wide = true; assert.deepStrictEqual(go(), [false, true], 'words back');
+      // a phone on its side: no room at all
+      const item = () => { const b = app.find('#wtsl_tb [data-act="more"]'); assert.ok(b, 'More button'); app.click(b); app.flush(50); const m = app.findAll('.wtsl-mi').find((e) => e.getAttribute('data-act') === 'trends'), r = [text(m), m.getAttribute('aria-checked'), !!m.disabled, m.getAttribute('title') || '']; app.click(b); app.flush(50); return r; };
+      assert.deepStrictEqual(item(), ['Trends', 'true', false, '']); h = 200; assert.deepStrictEqual(go(), [false, false]);
+      assert.deepStrictEqual(item(), ['Trends (no room here)', 'false', true, 'Trends: no room under the drawing in this window']);
       app.hook.nav('home'); app.flush(5000); assert.strictEqual(app.pendingTimers(), 0); assert.strictEqual(app.consoleErrors().length, 0);
     },
   },

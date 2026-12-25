@@ -712,7 +712,7 @@ function createController(root) {
         var Lv = G.WTS_live, cv = q('#wts_cv');
         if (pon()) { var XP = PX(); if (XP) XP.drawPlain(q('#wos_psp'), station); return; }
         if (u.source === 'modbus') { if (on2d()) drawLive2d((st && st.live) || {}); return; }
-        if (cv && vw() === '2d' && Lv && typeof Lv.liveNodes === 'function' && typeof Lv.liveSegs === 'function' && typeof G.wtsDrawDiag === 'function' && st) {
+        if (cv && on2d() && Lv && typeof Lv.liveNodes === 'function' && typeof Lv.liveSegs === 'function' && typeof G.wtsDrawDiag === 'function' && st) {
             try { G.wtsDrawDiag(Lv.liveNodes(st), Lv.liveSegs(st)); } catch (e) {}
         }
     }

@@ -26,6 +26,7 @@
 //        rising, stale, bad; the same for the surge tank orifice tile
 //   LX17 a gauge on a calculated value fills its bar, and its Min / Max follow the unit shown (scf/d, Mscf/d, Sm³/d)
 //   LX18 the digits of a Viewer tile get smaller where the number would be cut off (known sizes), in every module type
+//   LX19 a device without WebGL (or a 3D view that fails to start): the 3D mode draws the 2D schematic it announces, in Form data too
 'use strict';
 
 const WP = 'LX62';
@@ -573,6 +574,30 @@ module.exports = [
       }
       assert.strictEqual(n, 36, 'nine numbers in four windows'); assert.ok(small >= 8, 'and many needed it: ' + small);
       V.close(); app.hook.nav('home'); app.flush(5000); assert.strictEqual(app.pendingTimers(), 0); assert.strictEqual(app.consoleErrors().length, 0);
+    },
+  },
+  {
+    name: 'LX19 a device without WebGL: Mini WellOS in 3D mode draws the 2D schematic it announces, in Form data as in Modbus data',
+    wp: WP, timeoutMs: 120000, opts: { console: 'capture' },
+    async run(app, assert) {
+      const W = app.win, x = setup(app); assert.ok(x);
+      const words = (n) => Array.from(new Set(app.canvasTexts('wts_cv').slice(n).filter((t) => !/\d/.test(t)))).sort(), len = () => app.canvasTexts('wts_cv').length;
+      const pic = async () => { const n = len(); await pump(app, 2); return words(n); };
+      wellos(app, { source: 'form', view: '2d', plainSeen: true }); await pump(app, 2); const want = await pic();
+      assert.ok(want.length > 10 && want.some((t) => /WELLHEAD/i.test(t)), 'the 2D view: ' + want.slice(0, 12).join('|')); app.hook.nav('home'); app.flush(3000);
+      const note = /^3D view unavailable on this device — showing the 2D schematic$/;
+      for (const how of ['no WebGL', 'the 3D view fails to start']) {
+        W.WTS_3d.isSupported = () => how !== 'no WebGL'; W.WTS_3d.mount = () => Promise.reject(new Error('no context'));
+        const c = wellos(app, { source: 'form', view: '3d', plainSeen: true }); await pump(app, 2);
+        assert.match(app.el('wos_note').textContent, note, how); assert.strictEqual(app.el('wts_cv').hidden, false, how + ': the drawing is on screen');
+        deq(assert, await pic(), want, how + ': the same drawing as in the 2D view');
+        c.setSource('modbus'); await pump(app, 3); const n = len(); await pump(app, 2); const t = app.canvasTexts('wts_cv').slice(n); assert.ok(t.indexOf('849.0 psig') >= 0 && !t.some((q) => /ft\/s/.test(q)), how + ': Modbus data as before');
+        c.setSource('form'); await pump(app, 1); deq(assert, await pic(), want, how + ': Form data again'); app.hook.nav('home'); app.flush(3000);
+      }
+      // with a 3D view nothing is drawn under it
+      W.WTS_3d.isSupported = () => true; W.WTS_3d.mount = () => Promise.resolve({ frame() {}, setPaused() {}, dispose() {}, refreshUnits() {} });
+      wellos(app, { source: 'form', view: '3d', plainSeen: true }); await pump(app, 2); deq(assert, await pic(), [], '3D works: no 2D picture');
+      app.hook.nav('home'); app.flush(5000); assert.strictEqual(app.pendingTimers(), 0); assert.strictEqual(app.consoleErrors().length, 0);
     },
   },
 ];
