@@ -70,7 +70,7 @@ function course(o,k){
 }
 function appx(P,o,only){
   var c=C(),S={},out='';
-  Object.keys(c.guides).sort().forEach(r=>[c.guides[r]].concat(arr(c.guides[r].parts)).forEach(p=>arr(p&&p.refs).forEach(x=>{
+  Object.keys(c.guides).sort().forEach(r=>[c.guides[r]].concat(arr(c.guides[r].parts),arr(c.guides[r].topics)).forEach(p=>arr(p&&p.refs).forEach(x=>{
     String(x&&x.std||'').split(/\s+\/\s+|\s*;\s*/).forEach(k=>{k=k.trim();if(k&&(S[k]=S[k]||[]).indexOf(r)<0)S[k].push(r);});
   })));
   var st=Object.keys(S).sort(),B=[st.length?tb(['Standard','Used in'],st.map(k=>[md(k,o),S[k].map(r=>go(r,esc(H.titleOf(r)))).join('; ')])):note('Standards are'),
@@ -86,8 +86,14 @@ function front(P){
     P.app.map(x=>a('bk-app-'+x[0].toLowerCase(),AP+x[0]+' '+x[1])+'</li>\n').join('')+'</ol></nav></section>\n';
 }
 function card(r,o){
-  var c=C(),g=c.guides[r],cs=g&&g.cardShot;
+  var c=C(),k=String(r).split(':'),g=c.guides[r=nr(k[0])],cs=g&&g.cardShot,K='<section class="bk-card"><p class="bk-k">Quick card</p>',T;
+  if(H.KINDS[r])return K+H.renderList(H.KINDS[r],o,k[1])+'</section>';
   if(!g)return '';
+  if(g.topics){                                       // quick start, fields and marks of the topics (or of the one named)
+    T=g.topics;g.topics=(k[1]?T.filter(t=>t.id===k[1]):T).map(t=>Object.assign({},t,{method:[],limits:[],problems:[],example:null,shots:[]}));
+    try{return K+H.renderGuide(r,o)+'</section>';}finally{g.topics=T;}
+  }
+  if(k[1]){var p=arr(g.parts).filter(x=>x.id===k[1])[0];if(p){c.guides[r]=Object.assign({},p,{route:r,title:H.titleOf(r)+': '+pt(p.title),units:g.units,notice:g.notice,shots:[],parts:[],reviewed:g.reviewed});try{return K+H.renderGuide(r,o)+'</section>';}finally{c.guides[r]=g;}}}
   var st=l=>arr(l).map(s=>typeof s==='string'?s:{t:s.t,shot:cs&&s.shot===cs?cs:undefined});
   c.guides[r]={route:r,title:g.title,units:g.units,notice:g.notice,purpose:g.purpose,steps:st(g.steps),inputs:g.inputs,verdicts:g.verdicts,reviewed:g.reviewed,
     shots:arr(g.shots).filter(s=>cs&&s.id===cs),parts:arr(g.parts).map(p=>({id:p.id,title:p.title,steps:st(p.steps),verdicts:p.verdicts,shots:[]}))};
@@ -127,8 +133,9 @@ var uri=u=>G.fetch(u).then(r=>r&&r.ok?r.blob():null).then(b=>!b||!G.FileReader?n
 })).then(null,()=>null);
 function title(s){
   var m=SC.exec(s),e=m&&C().course.filter(x=>x.id===m[2])[0];
-  return s==='all'?BOOK:!m?H.titleOf(s):m[1]==='card'?'Quick card — '+H.titleOf(m[2]):'Worksheet — '+pt(e?e.title:m[2]);
+  return s==='all'?BOOK:!m?H.titleOf(s):m[1]==='card'?'Quick card — '+H.cardTitle(m[2]):'Worksheet — '+pt(e?e.title:m[2]);
 }
+H.cardTitle=k=>{var d=H.dock&&H.dock.card(k);return d?pt(d.title):H.titleOf(String(k).split(':')[0]);};
 function send(t,h,sub){
   if(typeof exportReport==='function')return exportReport(t,h,sub); // host scope (→ __reportOverride on iOS)
   var f=G.PRiSM_hostExportReport||G.__reportOverride;

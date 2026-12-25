@@ -330,7 +330,7 @@ module.exports = [
       nav(app, 'wellkill');
       app.key(app.document.body, 'F1');
       app.flush(50);
-      assert.strictEqual(app.win.WTS_help.current ? app.win.WTS_help.current() : 'help', 'help', 'F1 opens Help (help page)');
+      assert.strictEqual(app.win.WTS_help.dock.topic(), 'wellkill', 'F1 opens Help (6.3: the panel beside the page)');
       assert.ok(!app.win.WTS_explain.isOpen(), 'F1 does not open Explain');
       const ios = fs.readFileSync(path.join(DIR, '..', 'ios-app', 'ios-additions', 'ios-styles.css'), 'utf8');
       assert.ok(/html\.ios-app #wts_explain_dlg[^{]*\{[^}]*env\(safe-area-inset-top\)[^}]*env\(safe-area-inset-bottom\)/.test(ios), 'html.ios-app #wts_explain_dlg safe-area rule');

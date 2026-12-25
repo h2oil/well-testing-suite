@@ -4,7 +4,7 @@
 var G = (typeof window !== 'undefined') ? window : globalThis;
 G.WTS_helpContent = G.WTS_helpContent || { guides: {}, factories: [] };
 G.WTS_helpContent.factories = G.WTS_helpContent.factories || [];
-G.WTS_helpContent.factories.push({ group: 'welltest', routes: ['wts', 'testlog', 'bottomsup', 'casing', 'integrity', 'flowline', 'lineheat', 'pipesz'], build: function () {
+G.WTS_helpContent.factories.push({ group: 'welltest', routes: ['wts', 'testlog', 'casing', 'integrity', 'flowline', 'lineheat', 'pipesz'], build: function () {
 var V = 'v3.3.2', CALC = 'The page also updates on every change.';
 return { guides: {
 
@@ -147,39 +147,6 @@ testlog: {
   pitfalls: ['Linked delays: compare the P90 with Fully correlated.', 'Rows between meter readings: cumulatives are higher than before 6.2.'],
   noRefs: 'Rate chain of [[oilgas]]; tolerances are yours.',
   related: ['oilgas', 'aga3', 'prism'],
-},
-
-bottomsup: {
-  route: 'bottomsup', reviewed: 'v6.1', reviewedSrc: 'b65cf945', units: 'dual',
-  keywords: ['lag time', 'returns', 'sample arrival'],
-  purpose: 'Time for fluid at the bottom of the tubing to reach surface at a given rate.',
-  what: ['Tubing volume ÷ rate: when a sample, a [[glossary#cushion|cushion]] tail or a pill reaches surface.'],
-  when: ['Before sampling: when does formation fluid arrive?', 'Clean-up or circulation: when should returns change?'],
-  steps: [
-    { t: 'Select **Bottoms Up Time** in **Well Test & Flowlines**.', shot: 'view' },
-    { t: 'Enter the **Flow Rate** ①.' },
-    { t: 'Enter the **Tubing Volume** ②, from [[casing]].' },
-    { t: 'Select **Calculate** ③: minutes and HH:MM:SS.' },
-    { t: 'Open **Circulation hydraulics**. **① Circulate**: strings, hole, fluid, rate: pump pressure, BHP, [[glossary#ecd|ECD]], EMW at bottom with back pressure, bottoms-up forward and reverse.' },
-    { t: '**Take the strings from the schematic** fills up to five sections and the survey from [[schematic]]. Without a survey, enter the TVD or confirm that the well is vertical. With a string inside the tubing, choose which way the flow goes.' },
-    { t: '**② Trip (surge / swab)**: surge and swab EMW, the fastest safe trip (clinging constant 0.45, assumed). Provisional.' },
-  ],
-  notDocumented: [{ pattern: '^circ_\\w+$', why: 'Circulation hydraulics card (the steps)' }],
-  inputs: [
-    { label: 'Flow Rate', id: 'bu_q', def: '{{5000|liquidRate}}', text: 'Displacement rate; above zero.' },
-    { label: 'Tubing Volume', id: 'bu_vol', def: '{{25|volume}}', text: 'Bottom to surface; above zero.' },
-  ],
-  outputs: [{ label: 'Bottoms Up Time', text: 'Minutes and HH:MM:SS; also the rate per minute.' }],
-  example: { title: 'About {{10000|length}} of 2-7/8 tubing at {{2400|liquidRate}}',
-    setup: ['**Flow Rate** {{2400|liquidRate}}, **Tubing Volume** {{58|volume}}.'],
-    result: ['**34.8 minutes** (0:34:48).'],
-    check: { kind: 'page', calc: 'calcBottomsUp', set: { bu_q: '2400', bu_vol: '58' }, expectText: ['34.8 minutes', '0:34:48'] } },
-  tips: ['Add the surface line volume for arrival at the separator.', 'The card also takes the strings from [[wellperf]]; its string volume can fill **Tubing Volume**.'],
-  pitfalls: ['A gassy stream arrives sooner: the time is a guide.', 'Where one tubing stands inside another, the bore is that of the inner pipe and the annulus is around the outer one.', 'Down an inner string and back up around it is not worked out. An injection string is named, not taken.'],
-  noRefs: 'Volume ÷ rate; no standard applies.',
-  related: ['casing', 'wts'],
-  shots: [{ id: 'view', view: 'both', alt: 'Bottoms Up Time page', caption: 'The page as it opens',
-    callouts: [{ sel: '#bu_q', n: 1 }, { sel: '#bu_vol', n: 2 }, { sel: '#pgBody .btn-primary', n: 3 }] }],
 },
 
 casing: {
