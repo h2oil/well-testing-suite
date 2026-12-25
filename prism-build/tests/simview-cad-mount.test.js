@@ -1,27 +1,7 @@
 // The CAD model in its box (49-calc-simview-cad.js) through the door, with a stand-in for the graphics library that counts: the handle, drawing only on change,
 // what a click, a key and a finger send, an open card, a new spread while running, the report picture, a clean end.
 'use strict';
-const C = require('./_simview-cases.js'), WP = 'SIMVIEW';
-// the few classes the picture uses, without graphics. log: how often something was drawn, made and thrown away
-function library(log) {
-  const made = (n) => { log.made[n] = (log.made[n] || 0) + 1; }, gone = (n) => { log.gone[n] = (log.gone[n] || 0) + 1; }, V = function (x, y, z) { this.x = x; this.y = y; this.z = z; }; V.prototype.set = function (x, y, z) { this.x = x; this.y = y; this.z = z; return this; };
-  const M4 = function () { this.set = () => this; this.copy = () => this; this.invert = () => this; }, disp = (n) => function () { gone(n); };
-  function Geo() { made('geo'); this.attributes = {}; this.instanceCount = 0; } Geo.prototype = { setAttribute(k, a) { this.attributes[k] = a; return this; }, setIndex(i) { this.index = i; }, dispose: disp('geo'), rotateX() { return this; }, translate() { return this; } };
-  function Attr(a, n) { this.array = a; this.itemSize = n; this.count = a.length / n; } Attr.prototype = { setXYZ() {}, setX() {}, setUsage() {}, clearUpdateRanges() {}, addUpdateRange(a, n) { log.lines = n / 7; } };
-  function Mat(o) { made('mat'); Object.assign(this, o); } Mat.prototype.dispose = disp('mat'); function Tex() { made('tex'); } Tex.prototype.dispose = disp('tex'); function Target() { made('target'); this.texture = {}; } Target.prototype.dispose = disp('target');
-  function Mesh(g, m) { this.geometry = g; this.material = m; } function Scene() { this.children = []; } Scene.prototype = { add(x) { this.children.push(x); }, remove(x) { this.children = this.children.filter((y) => y !== x); } };
-  function Cam() { this.position = new V(); this.up = new V(); this.matrix = new M4(); this.matrixWorld = new M4(); this.matrixWorldInverse = new M4(); } Cam.prototype = { lookAt() {}, updateMatrixWorld() {}, updateProjectionMatrix() {} };
-  function Renderer() { made('renderer'); this.info = { reset() {}, render: { calls: 6, triangles: 1000 } }; } Renderer.prototype = { setClearColor() {}, setClearAlpha() {}, getClearAlpha: () => 0, setPixelRatio(r) { log.ratio = r; }, setSize(w, h) { log.size = w + 'x' + h; }, setRenderTarget() {}, clear() {}, render() { log.drawn++; }, dispose: disp('renderer'), forceContextLoss() { log.lost = true; } };
-  return { Vector2: V, Vector3: V, BufferGeometry: Geo, InstancedBufferGeometry: Geo, PlaneGeometry: Geo, BufferAttribute: Attr, InstancedBufferAttribute: Attr, InstancedInterleavedBuffer: Attr, InterleavedBufferAttribute: function () {}, ShaderMaterial: Mat, DataTexture: Tex, CanvasTexture: Tex, WebGLRenderTarget: Target, Mesh, Scene, Camera: Cam, OrthographicCamera: Cam, WebGLRenderer: Renderer };
-}
-async function start(app, id, more) {
-  const log = { made: {}, gone: {}, drawn: 0 }, w = app.win, say = [], V = w.WTS_simView; w.WTS_3d = { isSupported: () => true, loadThree: () => w.Promise.resolve(library(log)) };
-  const make = app.document.createElement.bind(app.document), ctx = () => new Proxy({ measureText: (t) => ({ width: t.length * 6.5 }), createLinearGradient: () => ({ addColorStop() {} }) }, { get: (o, k) => (k in o ? o[k] : () => {}), set: (o, k, v) => { o[k] = v; return true; } }); app.document.createElement = (n) => { const e = make(n); if (n === 'canvas') { const c = ctx(); e.getContext = () => c; e.toDataURL = () => 'data:image/png;base64,AAAA'; } return e; };
-  const el = app.document.createElement('div'); app.document.body.appendChild(el); let size = [1156, 637]; Object.defineProperty(el, 'clientWidth', { configurable: true, get: () => size[0] }); Object.defineProperty(el, 'clientHeight', { configurable: true, get: () => size[1] });
-  const sim = id ? C.play(C.open(app), C.CASES.find((c) => c.id === id)) : null, st = () => (sim ? sim.getState() : null), o = app.toWin(Object.assign({ host: 'sim' }, more || {})); o.getState = st; o.onPick = (i, d) => say.push(['pick', i, d]); o.onAction = (a) => say.push(['do', a]); o.onError = (e, f) => say.push(['error', e.message, f]); if (more && more.host === 'wellos') { delete o.onPick; delete o.onAction; }
-  let done = null, fail = null; V.mount('cad', el, o).then((h) => { done = h; }, (e) => { fail = e; }); for (let i = 0; i < 80 && !done && !fail; i++) { app.flush(60); await new Promise((r) => setImmediate(r)); } if (fail) throw fail; if (!done) throw new Error('did not mount');
-  const run = (n, s) => { for (let i = 0; i < n; i++) { app.flush(50); done.frame(s === undefined ? st() : s, 0.05, null); } }; return { h: done, el, log, say, sim, run, st, set: (w1, h1) => { size = [w1, h1]; }, more: async (n) => { for (let i = 0; i < (n || 40); i++) { run(1); app.flush(60); await new Promise((r) => setImmediate(r)); } } };
-}
+const { start } = require('./_simview-cad-box.js'), WP = 'SIMVIEW';
 module.exports = [
   {
     name: 'CAM1 through the door: the whole handle, six views with their keys, one canvas and one report canvas; rest = no drawing, paused = no drawing, a change = a drawing', wp: WP, opts: { fromSources: true },
