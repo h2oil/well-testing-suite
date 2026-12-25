@@ -772,9 +772,9 @@ function cell(view, ref, o) {
 }
 // Modbus data: a flag shows what is linked before what is not. Linked readings that have no cell of their own take the cells that say "not linked"; what is left goes to the word line → its text
 function linkedToo(view, id, f, main, o, most) {
-  var more = rigView().rows(view, id).filter(function (q) { return q.kind === 'read' && q.q !== 'none' && q.ref !== id && main.indexOf(q.ref) < 0 && !SMALL.some(function (s) { return s[1] === id && id !== 'lp' && s[2].indexOf(q.ref) >= 0; }); }).map(function (q) { return cell(view, q.ref, o); }), off = f.cells.filter(function (c) { return c.off; }), w = [], pre;
+  var more = rigView().rows(view, id).filter(function (q) { return q.kind === 'read' && q.q !== 'none' && main.indexOf(q.ref) < 0 && !(id === 'separator' && most > 1 && /^lvl\.(iface|bucket)$/.test(q.ref)) && !SMALL.some(function (s) { return s[1] === id && id !== 'lp' && s[2].indexOf(q.ref) >= 0; }); }).map(function (q) { return cell(view, q.ref, o); }), off = f.cells.filter(function (c) { return c.off; }), w = [], before = '', pre;
   if (!more.length) return ''; pre = off.map(function (c) { return c.pre; }).filter(String); f.cells = f.cells.filter(function (c) { return !c.off; });
-  more.forEach(function (c, i) { if (i < Math.max(off.length, f.cells.length ? 0 : 1) || most === 1 && i < 1) f.cells.push(c); else w.push(capital((c.pre ? c.pre + ' ' : '') + c.v + (c.u ? ' ' + c.u : ''))); }); if (pre.length && id !== 'lp') w.push((/^[AB]$/.test(pre[0]) ? pre.length > 1 ? 'Levels ' : 'Level ' : '') + pre.join(' and ') + ' not linked');
+  more.forEach(function (c, i) { if (i < Math.max(off.length, f.cells.length ? 0 : 1) || most === 1 && i < 1) f.cells.push(c); else { w.push((c.pre && c.pre !== before ? c.pre + ' ' : '') + c.v + (c.u ? ' ' + c.u : '')); before = c.pre; } }); if (pre.length && id !== 'lp') w.push((/^[AB]$/.test(pre[0]) ? pre.length > 1 ? 'levels ' : 'level ' : '') + pre.join(' and ') + ' not linked');
   return w.join(', ');
 }
 // The alarm behind the colour of an item: its instrument and what that reads. '' when the item itself is the instrument, or its words say it already
@@ -836,7 +836,7 @@ function flags(view, T, o) {
       var main = names[id].main, lpOnly = id === 'flare' && view.flames.lpTip === 'flame' && view.flames.hpTip !== 'flame';
       if (id === 'gauge') main = ['lvl.t301a', 'lvl.t301b']; else if (id === 'desander') main = T.rows === 1 ? ['ds.dp', 'lvl.ds101'] : ['ds.pin', 'ds.dp', 'lvl.ds101']; else if (lpOnly && T.rows === 1) main = ['flr.lp', 'flr.p'];
       main.forEach(function (q) { var c = cell(view, q, o); if (!c) return; if (q === 'flr.lp') c.pre = 'LP'; else if (q === 'flr.hp' && lpOnly) c.pre = 'HP'; f.cells.push(c); });
-      var also = view.src === 'live' ? linkedToo(view, id, f, main, o, T.words ? 9 : 1) : ''; if (T.words) f.words = [wordsOf(view, id, o), also].filter(String).join(', '); else [cause(view, id, o) || T2nd(view, id, o, '')].concat(moves(view, id, o)).filter(String).slice(0, 1).forEach(function (t) { f.cells.push({ pre: '', v: t, u: '', small: true }); });      // no word line: the reason, or what moves, in a cell of its own
+      var also = view.src === 'live' ? linkedToo(view, id, f, main, o, T.words ? 9 : 1) : ''; if (T.words) f.words = capital([wordsOf(view, id, o), also].filter(String).join(', ')); else [cause(view, id, o) || T2nd(view, id, o, '')].concat(moves(view, id, o)).filter(String).slice(0, 1).forEach(function (t) { f.cells.push({ pre: '', v: t, u: '', small: true }); });      // no word line: the reason, or what moves, in a cell of its own
     }
     out.push(f);
   });
