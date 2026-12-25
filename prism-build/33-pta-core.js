@@ -1416,7 +1416,7 @@ G.PRiSM_setLastFit = function PRiSM_setLastFit(fit) {
     if (!_isArr(f.warnings)) f.warnings = [];
     if (f.timestamp == null) f.timestamp = _now();
     if (!f.datasetHash) f.datasetHash = _dsHash(G.PRiSM_dataset);
-    delete f.staleWhy; delete f.staleText; delete f.staleVals; delete f.defaultsUsed;      // worked out on each read
+    delete f.staleWhy; delete f.staleText; delete f.defaultsUsed;      // worked out on each read
     if (f.inputs === undefined && f.kind !== 'rate') { try { f.inputs = _fitInputs(f); } catch (e0) { f.inputs = null; } }
     // Legacy mirrors so existing readers (Tab 6 results, interpretation) keep working.
     f.model = f.modelKey;
@@ -1442,7 +1442,8 @@ G.PRiSM_getLastFit = function PRiSM_getLastFit() {
     try { chg = _fitChanges(c); } catch (e) { chg = null; }
     c.staleWhy = other ? 'data' : (chg && chg.changed.length ? 'inputs' : (c.stale ? 'model' : ''));
     c.staleText = c.staleWhy === 'inputs' ? chg.text : '';
-    c.staleVals = c.staleWhy === 'inputs' ? chg.vals || '' : c.staleWhy === 'data' ? 'other data' : c.staleWhy === 'model' ? 'another model' : '';
+    // for the screen only: files and exports carry the same keys as before
+    Object.defineProperty(c, 'staleVals', { configurable: true, enumerable: false, value: c.staleWhy === 'inputs' ? chg.vals || '' : c.staleWhy === 'data' ? 'other data' : c.staleWhy === 'model' ? 'another model' : '' });
     if (c.staleWhy === 'inputs') c.stale = true;
     if (chg) {
         c.defaultsUsed = chg.def;

@@ -712,14 +712,15 @@ G.PRiSM_interpretFit = function PRiSM_interpretFit(modelKey, params, CI95, fitMe
         }
     }
 
-    return {
+    // confidenceWhy stands beside the word on the page; the saved interpretation and the exports keep their keys (the sentence carries the reason)
+    return Object.defineProperty({
         tags: tags, narrative: narrative, headline: _headline(skin, tags, modelKey, fitMeta),
-        actions: actions, confidence: confidence, confidenceWhy: why, cautions: cautions,
+        actions: actions, confidence: confidence, cautions: cautions,
         skin: { S_total: skin.S_total, S_pseudo: skin.S_pseudo, S_mech: skin.S_mech, Sf: skin.Sf,
                 FE: skin.FE, DR: skin.DR, dpS: skin.dpS, J: skin.J, J_ideal: skin.J_ideal, rwEff: skin.rwEff },
         modelKey: modelKey, modelName: _plainName(modelKey), source: fitMeta.source || null,
         timestamp: new Date().toISOString()
-    };
+    }, 'confidenceWhy', { value: why, configurable: true });
 };
 
 function _buildCautions(tags, fitMeta, modelKnown, modelKey, skin) {
