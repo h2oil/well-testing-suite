@@ -84,7 +84,7 @@
     }
     function _rowsSave(rows) {
         var s = JSON.stringify({ v: 1, rows: rows.map(_clean) });
-        if (s.length > CAP) { ST.msg = 'The sheet is ' + Math.round(s.length / 1024) + ' kB: more than the ' + Math.round(CAP / 1000) + ' kB this device keeps for it — the last changes were NOT saved. Save the project to a file (File → Save) or remove rows.'; return false; }
+        if (s.length > CAP) { ST.msg = 'The sheet is ' + Math.round(s.length / 1024) + ' kB: more than the ' + Math.round(CAP / 1000) + ' kB this device keeps for it — the last changes were NOT saved. Press Save to write the project to a file, or remove rows.'; return false; }
         var ok = false;
         try { ok = (typeof G.WTS_lsSet === 'function') ? G.WTS_lsSet(ROWS_KEY, s) !== false : (_ls() ? (_ls().setItem(ROWS_KEY, s), true) : false); } catch (e) { ok = false; }   /* ls-raw: no host (smoke stub) */
         if (!ok) ST.msg = 'The readings could not be saved on this device (storage full or unavailable).';

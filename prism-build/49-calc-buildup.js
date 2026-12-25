@@ -277,7 +277,7 @@
             touched: _st.touched || {}, ovSeq: _st.ovSeq || 0, detailMissing: !!_st.missingTests };
         var r = { ok: false };
         try { r = S.saveState(st, { wellId: _wellId() }); } catch (e) { r = { ok: false }; }
-        if (!r.ok) _status('bu_progress', 'warn', 'Device storage is full: this analysis could not be saved on the device. Use File → Save to keep it.');
+        if (!r.ok) _status('bu_progress', 'warn', 'Device storage is full: this analysis could not be saved on the device. Press Save to keep it in a project file.');
         // An overflowed state keeps only per-test summaries in localStorage: say so when the parked detail did not reach
         // the browser database (none, private mode, storage full), since it is then missing after a reload.
         var tok = ++_saveTok, wid = _wellId();
@@ -289,9 +289,9 @@
         } else _status('bu_store_note', '', '');
         return r;
     }
-    var STORE_NOTE = 'The per-test detail could not be stored in this browser\'s database (not available, private mode or storage full): it will be missing after a reload. Use File → Save to keep it.';
+    var STORE_NOTE = 'The per-test detail could not be stored in this browser\'s database (not available, private mode or storage full): it will be missing after a reload. Press Save to keep it in a project file.';
     var _saveTok = 0;
-    var AUDIT_FAIL = 'The audit trail could not be saved (device storage full) — nothing was changed. Free space or use File → Save.';
+    var AUDIT_FAIL = 'The audit trail could not be saved (device storage full) — nothing was changed. Free space, or press Save to keep your work in a project file.';
     function _auditStatus() {
         var S = _store();
         try { return (S && S.audit && typeof S.audit.status === 'function') ? S.audit.status() : null; } catch (e) { return null; }
