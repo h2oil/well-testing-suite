@@ -140,6 +140,7 @@ module.exports = {
       wellos: { 'far first field': 1 },
       wellperf: { 'far first field': 1, covered: 22 },
       wells: { 'far first field': 1 },
+      wts: { 'far first field': 1 },      // the bar of a running test stands before the values
     },
     access: {
       integrity: { contrast: 6 },
