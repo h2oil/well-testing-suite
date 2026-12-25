@@ -635,8 +635,9 @@ var CSS = [
 '.wtsl-view3d{position:absolute;inset:0;touch-action:pan-y}',
 '.wtsl-viz[data-mode="2d"] .wtsl-view3d{display:none}',
 '.wtsl-viz[data-mode="3d"] .wtsl-view2d{display:none}',
-'.wtsl-viz.loading3d[data-mode="3d"] .wtsl-view2d{display:flex!important;position:absolute;inset:0;align-items:center;justify-content:center;opacity:.3;pointer-events:none;padding:0 12px}',
+'.wtsl-viz.loading3d.back2d .wtsl-view2d{display:flex!important;position:absolute;inset:0;align-items:center;justify-content:center;opacity:.3;pointer-events:none;padding:0 12px}',
 '.wtsl-viz[data-mode="2d"] .wtsl-stage{display:flex;flex-direction:column;justify-content:center;gap:6px;padding:4px 8px}',
+'.wtsl-sheet{position:absolute;inset:0;display:none}.wtsl-viz[data-sheet] .wtsl-sheet{display:block}',
 '.wtsl-view2d{position:relative;flex:none;min-width:0}',
 '.wtsl-view2d canvas{display:block;cursor:default}',
 '.wtsl-viz[data-bp=sm] .wtsl-view2d{overflow-x:auto;overflow-y:hidden;-webkit-overflow-scrolling:touch}',
@@ -1000,6 +1001,11 @@ var CSS = [
 '@keyframes wtsl-sheet{from{transform:translateY(40px);opacity:.4}to{transform:none;opacity:1}}',
 '@media (prefers-reduced-motion:reduce){.wtsl-viz *,.wtsl-viz *::before,.wtsl-viz *::after{animation:none!important;transition:none!important}}'
 ].join('\n');
+// 6.3 a new 2D picture stands on the sheet box like a 3D picture stands in its own: the toolbar, readings and panels lie over it. While it is
+// on show #wts_viz has data-sheet: the 3D rules hold for it as well, the rules for today's 2D drawing (a column with its own height) do not
+CSS = CSS.replace(/([^{}\n]*\[data-mode="3d"\][^{}\n]*)\{/g, function (all, sel) {
+    return sel.split(',').filter(function (x) { return x.indexOf('[data-mode="3d"]') >= 0; }).map(function (x) { return x.replace('[data-mode="3d"]', '[data-sheet]'); }).join(',') + ',' + all;
+}).replace(/\[data-mode="2d"\](?! \.wtsl-view3d\{)/g, '[data-mode="2d"]:not(:where([data-sheet]))');
 
 // ═══════════════════════════════════════════════════════════════════
 // §D SESSION STATE (survives navigation within the page session, D10)
@@ -1480,7 +1486,8 @@ function createController(vizEl, mopts) {
         // Stage
         var stage = mk('div', 'wtsl-stage'); stage.id = 'wtsl_stage'; stage.setAttribute('aria-describedby', 'wtsl_sr');
         var v3 = mk('div', 'wtsl-view3d'); v3.id = 'wtsl_view3d';
-        stage.appendChild(v3);
+        var sh2 = mk('div', 'wtsl-sheet'); sh2.id = 'wtsl_sheet';                       // the box of a new 2D picture
+        stage.appendChild(v3); stage.appendChild(sh2);
         if (v2) { v2.classList.add('wtsl-view2d'); stage.appendChild(v2); }
         var paused = mk('div', 'wtsl-paused rp-skip', 'PAUSED'); paused.hidden = true;
         var loadEl = mk('div', 'wtsl-loading rp-skip',
@@ -1511,7 +1518,7 @@ function createController(vizEl, mopts) {
 
         // Order: toolbar, pill, stage, HUD, sr (the host canvas wrapper now lives in the stage)
         [tb, al, stage, hud, sr].forEach(function (e) { vizEl.appendChild(e); injected.push(e); });
-        E = { tb: tb, alarm: al, stage: stage, view3d: v3, view2d: v2, cv: v2 ? v2.querySelector('canvas') : hostEl('wts_cv'),
+        E = { tb: tb, alarm: al, stage: stage, view3d: v3, sheet: sh2, view2d: v2, cv: v2 ? v2.querySelector('canvas') : hostEl('wts_cv'),
             paused: paused, loading: loadEl, notice: notice, toasts: toasts, card: card, legend: legend, trends: trends,
             drawer: drawer, fsb: fsb, keys: keys, hud: hud, sr: sr,
             brand: q('.wtsl-brand', tb), brandT: q('.wtsl-brand .bt', tb), m3: q('[data-act=mode3d]', tb), m2: q('[data-act=mode2d]', tb),
@@ -2137,12 +2144,13 @@ function createController(vizEl, mopts) {
     function applyModeDom() {
         vizEl.setAttribute('data-mode', mode);
         vizEl.setAttribute('data-pic', picId(mode));
+        if (mode === '2d' && !flat2()) vizEl.setAttribute('data-sheet', ''); else vizEl.removeAttribute('data-sheet');
         E.m3.classList.toggle('on', mode === '3d'); E.m3.setAttribute('aria-pressed', mode === '3d' ? 'true' : 'false');
         E.m2.classList.toggle('on', mode === '2d'); E.m2.setAttribute('aria-pressed', mode === '2d' ? 'true' : 'false');
         E.m3.disabled = !canDo3d() || failed;
         E.m3.title = !canDo3d() ? noThreeMsg() : failed ? '3D unavailable — use Retry' : '3D view (V)';
         setText(E.brandT, mode === '3d' ? 'LIVE 3D' : 'LIVE 2D');
-        if (mode === '2d') { show(E.trends, prefs.trends2d); E.trends.classList.add('inflow'); }
+        if (flat2()) { show(E.trends, prefs.trends2d); E.trends.classList.add('inflow'); }
         else { E.trends.classList.remove('inflow'); show(E.trends, prefs.trends); }
         applyCaps();
         fitBar(); layout2dTrends();
@@ -2370,7 +2378,7 @@ function createController(vizEl, mopts) {
 
     // ── loading / notice / toasts ────────────────────────────────────
     function showLoading(text) {
-        vizEl.classList.add('loading3d');
+        vizEl.classList.add('loading3d'); vizEl.classList.toggle('back2d', isClassic2d());     // today's 2D drawing stands dim behind the card, a new one does not
         E.loading.classList.remove('out');
         show(E.loading, true);
         setLoadingText(text);
@@ -2421,8 +2429,8 @@ function createController(vizEl, mopts) {
     function fitBar() {
         if (!E.tb) return;
         if (vizEl.hasAttribute('data-tight')) vizEl.removeAttribute('data-tight');       // measured with its words
-        if (mode === '2d' && bp === 'lg' && barExtra() > 0) vizEl.setAttribute('data-tight', '1');
-        var x = mode === '3d' && bp !== 'sm' ? barExtra() : 0;
+        if (flat2() && bp === 'lg' && barExtra() > 0) vizEl.setAttribute('data-tight', '1');
+        var x = !flat2() && bp !== 'sm' ? barExtra() : 0;
         if (x !== tbx) { tbx = x; try { vizEl.style.setProperty('--tbx', x + 'px'); } catch (e2) {} }
     }
     // ── insets for 32 (D23) ──────────────────────────────────────────
@@ -2461,7 +2469,7 @@ function createController(vizEl, mopts) {
     }
     var room2d = true, NO_ROOM = 'Trends: no room under the drawing in this window';         // the trend strip fits under the 2D drawing
     function layout2dTrends() {
-        if (mode !== '2d' || !E.trends) return;
+        if (!flat2() || !E.trends) return;
         var sh = E.stage.clientHeight, ch = E.view2d ? E.view2d.offsetHeight : 0, lh = E.legend && !E.legend.hidden ? E.legend.offsetHeight + 6 : 0;
         room2d = sh - ch - lh - 12 >= 90;
         show(E.trends, room2d && prefs.trends2d);
@@ -2571,7 +2579,7 @@ function createController(vizEl, mopts) {
             lastSpeedLag = !!lgT;
         }
         var dpr = num(G.devicePixelRatio, 1);
-        if (mode === '2d' && lastDpr && Math.abs(dpr - lastDpr) > 0.01) size2d();
+        if (flat2() && lastDpr && Math.abs(dpr - lastDpr) > 0.01) size2d();
         updateToolbar(st); updateHud(st); updatePill(st); updateCard(st, false); if (E.vin) renderVin(st); if (E.cush) renderCushion(st, false);
         if (popGroup) updatePop(st);
         show(E.paused, !!(st && !st.running));
@@ -2632,7 +2640,7 @@ function createController(vizEl, mopts) {
         setText(E.labels, lm ? lm[1] : 'All');
         E.legendB.classList.toggle('on', !!prefs.legend); setAttr(E.legendB, 'aria-pressed', prefs.legend ? 'true' : 'false');
         // the button says what is on screen: the strip under the drawing in 2D, the panel in 3D
-        var trOn = mode === '2d' ? prefs.trends2d && room2d : prefs.trends, trOff = mode === '2d' && !room2d;
+        var fl = flat2(), trOn = fl ? prefs.trends2d && room2d : prefs.trends, trOff = fl && !room2d;
         E.trendsB.classList.toggle('on', !!trOn); setAttr(E.trendsB, 'aria-pressed', trOn ? 'true' : 'false');
         E.trendsB.disabled = trOff; setAttr(E.trendsB, 'title', trOff ? NO_ROOM + ' — use Max' : 'Trends');
         setHTML(E.maxB, isMax ? ICON.min + '<span class="wtsl-txt-md">Done</span>' : ICON.max + '<span class="wtsl-txt-md">Max</span>');
@@ -3344,7 +3352,7 @@ function createController(vizEl, mopts) {
                     return '<button type="button" data-wts-ui class="wtsl-b' + (on ? ' on' : '') + '" data-act="ckleg" data-v="' + lg + '" aria-pressed="' + on + '"' +
                         (dLeg ? bAttr(dLeg) : ' title="' + esc((on ? 'In service: ' : 'Put in service: ') + CK_LEGS[lg]) + '"') + '>' + (lg === 'adj' ? 'Adjustable' : 'Positive') + '</button>';
                 }).join('') + '</div>' +
-                (mode === '3d' && !dLeg ? '<div class="wtsl-note" data-k="ckleg-hint">or tap a leg in the 3D view</div>' : '') +   // final pass
+                ((mode === '3d' || hNow()) && !dLeg ? '<div class="wtsl-note" data-k="ckleg-hint">or tap a leg in the ' + (mode === '3d' ? '3D view' : 'P&amp;ID') + '</div>' : '') +   // final pass
                 '<div class="wtsl-actr"><span class="wtsl-hl">Adjustable' + (K1.leg === 'adj' ? ' ▸' : '') + '</span>' +
                 '<button type="button" data-wts-ui class="wtsl-b" data-act="bean" data-v="-4" aria-label="Smaller adjustable bean" title="Adjustable bean − 4/64″">−</button>' +
                 '<span class="val">' + (isNum(b) ? b + '/64″' : '—') + '</span>' +
@@ -4710,8 +4718,8 @@ function createController(vizEl, mopts) {
             if (vi.length) it = it.concat(vi[0].h ? [] : [{ h: 'View' }], vi);
             if (c.overlays.length > 1) it = it.concat([{ h: 'Colour' }], menuItems('colour', st));
             if (c.labels.length > 1) it = it.concat([{ h: 'Labels' }], menuItems('labels', st));
-            var tNo = mode === '2d' && !room2d;                        // no room for the strip, as on the toolbar button (a phone has no Max button in 2D; upright it fits)
-            it.push({ h: 'Display' }, { act: 'legend', label: 'Legend', check: !!prefs.legend }, { act: 'trends', label: 'Trends' + (tNo ? ' (no room here)' : ''), check: !!(mode === '2d' ? prefs.trends2d && room2d : prefs.trends), disabled: tNo, tip: tNo ? NO_ROOM : '' },
+            var tNo = flat2() && !room2d;                        // no room for the strip, as on the toolbar button (a phone has no Max button in 2D; upright it fits)
+            it.push({ h: 'Display' }, { act: 'legend', label: 'Legend', check: !!prefs.legend }, { act: 'trends', label: 'Trends' + (tNo ? ' (no room here)' : ''), check: !!(flat2() ? prefs.trends2d && room2d : prefs.trends), disabled: tNo, tip: tNo ? NO_ROOM : '' },
                 { act: 'dvl', label: 'Design vs live' });
             if (c.quality.length > 1) it = it.concat([{ h: 'Quality' }], menuItems('quality', st));
             it.push({ h: 'Help' }, { act: 'keys', label: 'Keyboard shortcuts', key: '?' });
@@ -4922,10 +4930,10 @@ function createController(vizEl, mopts) {
         updateToolbar(state());
     }
     function setBool(k) {
-        if (k === 'trends' && mode === '2d') { prefs.trends2d = !prefs.trends2d; writePrefs(prefs); layout2dTrends(); updateToolbar(state()); return; }
+        if (k === 'trends' && flat2()) { prefs.trends2d = !prefs.trends2d; writePrefs(prefs); layout2dTrends(); updateToolbar(state()); return; }
         prefs[k] = !prefs[k]; writePrefs(prefs);
         if (k === 'legend') { show(E.legend, prefs.legend); E.legend.__sig = ''; if (prefs.legend) renderLegend(state()); layout2dTrends(); }
-        if (k === 'trends' && mode === '3d') { show(E.trends, prefs.trends); if (prefs.trends) drawTrends(state()); }
+        if (k === 'trends') { show(E.trends, prefs.trends); if (prefs.trends) drawTrends(state()); }
         updateToolbar(state());
     }
     function doAct(act, el, ev) {
@@ -5054,7 +5062,7 @@ function createController(vizEl, mopts) {
             doAct(el.getAttribute('data-act'), el, ev);
             return;
         }
-        if (mode === '2d' && E.cv && (t === E.cv)) {
+        if (flat2() && E.cv && (t === E.cv)) {
             var vq = coarse2d() ? nearValve(ev) : null;
             if (vq) { if (VIN_EQ[vq]) openVin(vq); else openCard(vq); return; }   // phone / touch: ≥ 44 px target → zoomed inset (44 px buttons) or the card
             var id = hit2d(ev), vm2 = /^(valve|suction):(surge|surge2|gauge):([01])$/.exec(id || '');
@@ -5134,7 +5142,7 @@ function createController(vizEl, mopts) {
         var n = bs[(i + dir + bs.length) % bs.length]; if (n) n.focus();
     }
     function onCanvasMove(ev) {
-        if (mode !== '2d' || !E.cv) return;
+        if (!flat2() || !E.cv) return;
         var id = hit2d(ev);
         E.cv.style.cursor = id ? 'pointer' : 'default';
     }
