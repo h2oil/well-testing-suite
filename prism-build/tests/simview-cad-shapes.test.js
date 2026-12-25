@@ -37,7 +37,7 @@ module.exports = [
       const L = lib(app), ends = [], ok = [].concat(L.NOZZLES.map((q) => q[1]), L.TEES.map((q) => q[0]), L.VALVES.map((q) => q[3]), [[-14.14, 1.2, 0], [22.3, 0.35, 6.3], [19.05, 7.35, -4.05], [-7.8, 1.2, 0.75], [-6.3, 1.2, -0.75], [-10.2, 1.2, 0]]);
       L.PIPES.forEach((q) => { [q[1][0], q[1][q[1].length - 1]].forEach((p) => { if (Math.min.apply(null, ok.map((o) => dist(o, p))) > 0.32) ends.push(q[0] + ' at ' + p.join()); }); for (let i = 1; i < q[1].length; i++) { const d = [0, 1, 2].filter((k) => Math.abs(q[1][i][k] - q[1][i - 1][k]) > 1e-9).length; assert.ok(d === 1 || q[0] === 'ds_run' || q[0] === 'choke_heater', q[0] + ' runs along the axes'); } });
       assert.strictEqual(ends.join('; '), ''); const have = {}; L.PIPES.forEach((q) => q[0].split(' ').forEach((l) => { have[l] = 1; })); assert.strictEqual(Object.keys(sample(app).lines).filter((l) => !have[l]).join(), 'gauge_vent', 'the vents of T-301 are part of the tank');
-      const on = (p, line) => L.PIPES.some((q) => q[0] === line && q[1].some((b, i) => { if (!i) return false; const a = q[1][i - 1]; return Math.abs(dist(a, p) + dist(p, b) - dist(a, b)) < 0.02; })); L.VALVES.forEach((q) => { if (q[1] !== 'choke' && q[1] !== 'relief') assert.ok(on(q[3], q[2]), q[0] + ' sits on ' + q[2]); }); L.ARROWS.forEach((q) => assert.ok(on(q[1], q[0]), 'arrow of ' + q[0]));
+      const on = (p, line) => L.PIPES.some((q) => line.split(' ').indexOf(q[0]) + 1 + (q[0] === line) > 0 && q[1].some((b, i) => { if (!i) return false; const a = q[1][i - 1]; return Math.abs(dist(a, p) + dist(p, b) - dist(a, b)) < 0.02; })); L.VALVES.forEach((q) => { if (q[1] !== 'choke' && q[1] !== 'relief') assert.ok(on(q[3], q[2]), q[0] + ' sits on ' + q[2]); }); L.ARROWS.forEach((q) => assert.ok(on(q[1], q[0]), 'arrow of ' + q[0]));
     }
   },
   {
@@ -49,6 +49,21 @@ module.exports = [
         const lv = L.liveParts(v, 30, {}); if (k === 'separator') assert.ok(!lv.some((q) => /lg101|pi_sep/.test(q[1])), 'no level and no needle on a vessel that is out'); if (k === 'flare') assert.ok(!lv.some((q) => q[0] === 'flame'), 'no flame without the stack');
       });
       assert.ok(!L.build(sample(app)).parts.some((q) => /desander|surge2|heaterChoke/.test(q.eq || '')));
+    }
+  },
+  {
+    name: 'CAD4b the ways of the other spreads: every pipe the rig view names is drawn, starts and ends at something, and carries its arrow where it flows', wp: WP, opts: { fromSources: true },
+    run(app, assert) {
+      const L = lib(app), bad = [], ids = 'R01 R02 R03 R04 R05 R06 R07 R08 R09 R10 R11 R14 R15 R18 R19 R20 R31'.split(' '), T = app.toWin; let flows = 0;
+      ids.forEach((id) => {
+        const v = at(app, id), way = Array.from(L.routes(v)), have = {}; way.forEach((q) => q[0].split(' ').forEach((l) => { have[l] = 1; })); Object.keys(v.lines).forEach((l) => { if (!have[l] && l !== 'gauge_vent') bad.push(id + ' ' + l + ' is not drawn'); });
+        way.forEach((q, n) => { [q[1][0], q[1][q[1].length - 1]].forEach((p, end) => {
+          const l = v.lines[q[0].split(' ').find((x) => v.lines[x])]; if (end === 0 && l.blind) return; if (end === 1 && (p[0] > 22 || l.to === 'vent')) return; if (dist(p, [-14.14, 1.2, 0]) < 0.01 || dist(p, [19.05, 7.35, -4.05]) < 0.01) return;
+          const to = way.some((w, m) => m !== n && L.near(w[1], p, 0.06)) || L.NOZZLES.some((z) => dist(z[1], p) < 0.08) || L.VALVES.some((z) => (z[1] === 'choke' || z[1] === 'relief' || z[1] === 'esd') && dist(z[3], p) < 0.32) || [[-7.8, 1.2, 0.75], [-6.3, 1.2, -0.75]].some((z) => dist(z, p) < 0.3); if (!to) bad.push(id + ' ' + q[0] + (end ? ' ends' : ' starts') + ' in the air at ' + p.map((x) => x.toFixed(2)).join()); }); });
+        const A = Array.from(L.arrows(v)); A.forEach((q) => { if (!way.some((w) => L.near(w[1], q[1], 0.05))) bad.push(id + ' arrow of ' + q[0] + ' beside no pipe'); }); Object.keys(v.lines).forEach((l) => { if (v.lines[l].st === 'flow' && !/^(gauge_vent|ck_|in_|out_|heater_sep|esd_choke|psv|surge_vent|drain_301b)/.test(l)) { flows++; if (!A.some((q) => q[0].split(' ').indexOf(l) >= 0)) bad.push(id + ' no arrow for ' + l); } });
+        const m = L.build(v); if (!m.P.every(isFinite) || m.I.length / 3 > 60000 || m.parts.length > 940) bad.push(id + ' shapes');
+      });
+      assert.strictEqual(bad.join('\n'), ''); assert.ok(flows > 100, flows + ' flowing pipes looked at');
     }
   },
   {
