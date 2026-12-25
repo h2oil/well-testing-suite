@@ -716,7 +716,7 @@ var CSS = [
 /* info card */
 '.wtsl-icard{position:absolute;z-index:12;right:10px;top:10px;bottom:10px;width:320px;border-radius:12px;background:var(--hmi-glass-strong);',
 ' border:1px solid var(--hmi-line);display:flex;flex-direction:column;overflow:hidden;box-shadow:0 16px 40px rgba(0,0,0,.5);animation:wtsl-cardin .18s ease-out}',
-'.wtsl-viz[data-bp=md] .wtsl-icard{width:280px}',
+'.wtsl-viz[data-bp=md] .wtsl-icard{width:280px}@media (pointer:coarse){.wtsl-viz:not([data-bp=sm]) .wtsl-icard{width:330px}}',
 '.wtsl-viz[data-bp=sm] .wtsl-icard{left:0;right:0;bottom:0;top:auto;width:auto;height:min(52vh,420px);max-height:100%;border-radius:14px 14px 0 0;background:rgba(13,17,23,.97);animation:wtsl-sheet .2s ease-out}',
 '.wtsl-grab{display:none;width:36px;height:4px;border-radius:2px;background:#484f58;margin:7px auto 0;flex:none}',
 '.wtsl-viz[data-bp=sm] .wtsl-grab{display:block}',
@@ -860,11 +860,14 @@ var CSS = [
 '.wtsl-notice{display:flex;align-items:center;gap:8px;min-height:30px;margin:0 0 6px;padding:2px 4px 2px 10px;border:1px solid var(--blue);border-radius:6px;font-size:12px;color:var(--text)}.wtsl-notice>span{flex:1 1 0;min-width:0}.wtsl-notice .wtsl-b{height:24px}',
 /* status line */
 '.wtsl-st{gap:0;padding:0 4px;height:30px;background:var(--bg0)}.wtsl-sg{display:inline-flex;align-items:center;gap:6px;height:26px;min-height:0;padding:0 8px;border:0;border-radius:4px;background:none;color:var(--text2);font:inherit;font-size:12px;font-variant-numeric:tabular-nums;white-space:nowrap;cursor:pointer;flex:0 1 auto;min-width:0;overflow:hidden}.wtsl-sg:first-child{flex:none}.wtsl-sg:hover{color:var(--text);background:var(--bg3)}.wtsl-sg:focus-visible{outline:2px solid var(--focus);outline-offset:-2px}',
-'.wtsl-sg b{font-weight:600;color:var(--text)}.wtsl-sg i{font-style:normal}.wtsl-sg .a{color:var(--accent)}.wtsl-sg .x{color:var(--green);margin-left:1px}.wtsl-sg.x-tot{gap:10px;margin-left:auto}.wtsl-lag{color:var(--yellow)}.wtsl-al-in{display:none}.wtsl-psu{color:var(--text2)}',
+'.wtsl-sg b{font-weight:600;color:var(--text)}.wtsl-sg i{font-style:normal}.wtsl-sg .a{color:var(--accent)}.wtsl-sg .x{color:var(--green);margin-left:1px}.wtsl-sg.x-tot{gap:10px;margin-left:auto}.wtsl-lag{color:var(--yellow)}.wtsl-al-in{display:none}.wtsl-psu{color:var(--text2)}.wtsl-lv{font-style:normal}.no-live .wtsl-lv{display:none}.wts-now.is-long{font-size:12px;letter-spacing:-.1px}.wts-strip--live>.wts-cell:not(.is-open) .wts-u{margin-block:-6px}@media (pointer:coarse){.wts-strip--live>.wts-cell:not(.is-open) .wts-u{margin-block:-12px}}',
+'.wtsl-p--rig .wts-row[aria-disabled=true]:not([data-act=rigall]){flex-wrap:wrap;height:auto;padding-block:6px;gap:0 8px}.wtsl-p--rig .wts-row[aria-disabled=true]:not([data-act=rigall])>small{flex:1 0 100%;text-align:left;white-space:normal;max-width:none;margin:0;line-height:15px}',
+'.wts-bar .wts-p{max-height:calc(100vh - 112px)}.main[data-w=s] .wts-bar .wts-p{max-height:calc(100vh - 212px)}@media (min-height:700px){.main:is([data-w=xl],[data-w=l]) .wtsl-p--view:not([hidden]){column-count:2;column-gap:10px;min-width:460px;max-width:460px}}.wtsl-p--view .wts-row{break-inside:avoid}.wtsl-p--view .wts-h{break-after:avoid}',
+'.is-all #wts_res>.rbox{margin:0 0 8px!important}',
 '.wtsl-state{display:inline-flex;align-items:center;gap:6px;font-weight:600;color:var(--green)}.wtsl-state::before{content:"";width:8px;height:8px;border-radius:50%;background:currentColor}.wtsl-state[data-s=paused]{color:var(--text2)}.wtsl-state[data-s=trip]{color:var(--red)}.wtsl-state[data-s=manual]{color:var(--yellow)}',
 '.main:is([data-w=l],[data-w=m]) .x-tot .x-w,.wtsl-st.has-more .x-tot .x-w,.main[data-w=s] .wtsl-st .x-tot,.main[data-w=s] .wtsl-psu,.main[data-w=m] .wtsl-st.has-more .x-tot{display:none}',
 /* a low window: the alarm line is there only while an alarm is; the last message stands in the status line */
-'.main:is([data-h=low],[data-h=min]) .wtsl-al:not(.is-on){display:none}.main:is([data-h=low],[data-h=min]) .wtsl-al-in{display:block;min-width:0;flex:0 1 auto;overflow:hidden;text-overflow:ellipsis;color:var(--text2);padding:0 8px}.main:is([data-h=low],[data-h=min]) .wtsl-al-in:empty{display:none}',
+'.main:is([data-h=low],[data-h=min]) .wtsl-sg,.main[data-w=s] .wtsl-sg{flex:none}.main[data-w=s] .wtsl-st{overflow-x:auto;scrollbar-width:none}.main:is([data-h=low],[data-h=min]) .wtsl-st.has-more .x-tot{display:none}.main:is([data-h=low],[data-h=min]) .wtsl-al:not(.is-on){display:none}.main:is([data-h=low],[data-h=min]) .wtsl-al-in{display:block;min-width:0;flex:1 1 0;overflow:hidden;text-overflow:ellipsis;color:var(--text2);padding:0 8px}.main:is([data-h=low],[data-h=min]) .wtsl-al-in:empty{display:none}',
 '@media (pointer:coarse){.wtsl-al{height:36px}.wtsl-al button,.wtsl-al .wtsl-al-b{height:32px}.wtsl-st,.wts-status.wtsl-st{height:36px}.wtsl-sg{height:34px}.wtsl-b{height:36px;min-width:36px}.wtsl-b.ic{width:36px}.wtsl-al .wtsl-zoom button{height:32px;min-width:40px}}',
 /* zoom over the upper right corner; list and card over the picture */
 '.wtsl-zoom{display:flex;flex:none;gap:4px;margin-left:auto}.wtsl-al .wtsl-zoom button{height:20px;min-width:26px;border:1px solid var(--border);background:var(--bg3);color:var(--text);font:inherit;font-size:12px;cursor:pointer}.wtsl-al .wtsl-zoom button:hover{border-color:var(--accent);color:var(--accent)}.wtsl-al .wtsl-zoom+.wtsl-al-b{margin-left:0}.main[data-w=s] .wtsl-zoom{display:none}',
@@ -882,7 +885,7 @@ var CSS = [
 '.wts-setup-c .wtsl-rig-row.rrow{padding:1px 0}.wts-setup-c .wtsl-rig-row .rl{font-size:12.5px}.wts-setup-c{columns:420px 2;column-gap:10px}.wts-setup-c>*{break-inside:avoid}.wts-setup-c .card{margin:0 0 8px;padding:8px 12px}.wts-setup-c .wtsl-rig-row{padding:2px 0;min-height:28px}.wts-setup-c .fg{grid-template-columns:repeat(auto-fill,minmax(150px,1fr))}.wts-setup-c .dtable td{padding:2px 8px}.main[data-w=s] .wts-setup-c{columns:auto}',
 /* tab Steady results */
 '.wts-steady-h{flex-wrap:nowrap;min-height:26px;margin:0 0 6px}.wts-steady-h>.wts-tabs--sub{flex:0 1 auto;order:-1}.wts-steady-n{min-width:0;font-size:12px;line-height:16px;color:var(--text2)}.is-all>.wts-body .wts-steady-h [data-wts-tab=boxes]{display:none}.main[data-w=s] .wts-steady-h{flex-wrap:wrap}.main[data-w=s] .wts-steady-h>.wts-tabs--sub{flex:1 1 100%}.wts-ans.is-idle{opacity:.6}.is-all .wts-steady-h{min-height:24px;margin-bottom:4px}.is-all .wts-steady-h .wts-tab{height:24px}',
-'#wts_grid{display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:0 10px;align-items:start;grid-template-rows:auto auto auto auto 1fr}#wts_res{display:contents}#wts_warn{grid-area:2/3/3/5}.k-node{grid-area:1/1/2/4}.k-seg{grid-area:1/4/2/7}.k-choke{grid-area:2/1/4/3}.k-heat{grid-area:4/1/6/3}.k-lp{grid-area:3/3/6/5}.k-flare{grid-area:2/5/5/7}.k-gas{grid-area:5/5/6/7}',
+'#wts_grid{display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:0 10px;align-items:start;grid-template-rows:auto auto auto auto 1fr}#wts_res{display:contents}#wts_warn{grid-area:2/3/3/5}.k-node{grid-area:1/1/2/4}.k-seg{grid-area:1/4/2/7}.k-choke{grid-area:2/1/4/3}.k-heat{grid-area:4/1/6/3}.k-more{grid-column:span 2}#wts_res:has(>.k-ck2)>.k-heat{grid-area:4/1/5/3}.k-ck2{grid-area:5/1/6/3}.k-lp{grid-area:3/3/6/5}.k-flare{grid-area:2/5/5/7}.k-gas{grid-area:5/5/6/7}',
 '#wts_warn{margin:0 0 8px}#wts_warn>div{margin:0 0 6px!important;padding:5px 9px!important;line-height:16px}#wts_warn>div:last-child{margin:0!important}#wts_grid #wts_res>.rbox{min-width:0;overflow-x:auto;padding:5px 11px 6px;margin:0 0 8px}#wts_dvl{margin:0}',
 '#wts_res .rrow{padding:1px 0;max-width:none}#wts_res .rrow .rl,#wts_res .rrow .rv{font-size:12px;line-height:15px}#wts_res .rbox-title{font-size:12.5px;margin-bottom:3px}#wts_res .dtable th{padding:1px 5px 2px}#wts_res .dtable td{padding:2px 5px;line-height:15px}',
 '.main:is([data-w=m],[data-w=s]) #wts_grid{display:block;columns:330px auto;column-gap:10px}.main:is([data-w=m],[data-w=s]) #wts_res{display:block}.main:is([data-w=m],[data-w=s]) #wts_res>.rbox{break-inside:avoid}.main:is([data-w=m],[data-w=s]) :is(.k-node,.k-seg,#wts_warn){column-span:all}',
@@ -2617,7 +2620,7 @@ function createController(vizEl, mopts) {
         hv('pWh', N.wellhead && N.wellhead.P, 'pressureG');
         var ck = N.choke || {};
         var pin = fmtParts(ck.Pin, 'pressureG'), pout = fmtParts(ck.P, 'pressureG');
-        var pio = grp(pin.v) + '→' + grp(pout.v); setText(E.h.pCk, pio); setText(E.h.pCk2, pio);
+        var pio = grp(pin.v) + '→' + grp(pout.v); [E.h.pCk, E.h.pCk2].forEach(function (x) { if (!x) return; setText(x, pio); if (x.parentNode.classList) x.parentNode.classList.toggle('is-long', pio.length > 10); });
         reading('pWh', N.wellhead && N.wellhead.P, FI.Pwh); reading('pCk', 0, 0); reading('pCk2', 0, 0);
         hv('tWh', N.wellhead && N.wellhead.T, 'temperature', 0); reading('tWh', N.wellhead && N.wellhead.T, FI.Twh);
         hv('tHt', N.heater && N.heater.T, 'temperature', 0); reading('tHt', N.heater && N.heater.T, bypH ? NaN : FI.Thtr);
@@ -2634,7 +2637,7 @@ function createController(vizEl, mopts) {
         if (R.separated === false) R = { gas_mmscfd: NaN, oilMeter_stbd: NaN, waterMeter_bpd: NaN, gor_scf_stb: null, bsw_pct: null };   // V-101 bypassed: no meters
         // the gas meter averages 10 min: while it lags more than 5 % behind, the present gas stands behind it
         var gNow = st && st.sep ? st.sep.gasOut_mmscfd : NaN, lagG = R.separated !== false && isNum(gNow) && isNum(R.gas_mmscfd) && Math.abs(gNow - R.gas_mmscfd) > 0.05 * Math.max(gNow, 0.05);
-        hv('rG', R.gas_mmscfd, 'gasRate'); if (lagG && E.h.rG) setText(E.h.rG, fmtParts(R.gas_mmscfd, 'gasRate').v + ' → ' + fmtParts(gNow, 'gasRate').v);
+        hv('rG', R.gas_mmscfd, 'gasRate'); if (lagG && E.h.rG) setText(E.h.rG, fmtParts(R.gas_mmscfd, 'gasRate').v + '→' + fmtParts(gNow, 'gasRate').v);
         if (E.h.rG && E.h.rG.closest) { var gb = E.h.rG.closest('.wts-now'); if (gb) { gb.classList.toggle('no-live', lagG); setAttr(gb, 'title', lagG ? 'The meter averages 10 min; behind the arrow the gas now' : 'Gas meter, average of 10 min'); } }
         reading('rG', lagG ? gNow : R.gas_mmscfd, Qg); setText(E.h.rGA, trendArrow('gas', R.gas_mmscfd, 1.5 * Qg));
         var oil = num(R.oilMeter_stbd, R.oil_stbd), wat = num(R.waterMeter_bpd, R.water_bpd);
@@ -4632,7 +4635,7 @@ function createController(vizEl, mopts) {
         if (popGroup === group) { closePop(); return; }
         // 4.8: the Design vs live button sits inside the pop it replaces — anchor the new pop where the old one was
         var inPop = !!(E.pop && anchor && E.pop.contains && E.pop.contains(anchor)), oldR = inPop ? E.pop.getBoundingClientRect() : null;
-        closeMenu(); closePop();
+        closeMenu(); closePop(); if (UI && UI.closeMenus) UI.closeMenus();
         if (group === 'alarm') { toggleDrawer(true); return; }
         var el = mk('div', 'wtsl-pop rp-skip'); el.setAttribute('data-wts-ui', '');
         E.pop = el; popGroup = group;
@@ -4761,7 +4764,7 @@ function createController(vizEl, mopts) {
     function onShow() { each([h3], function (h) { h.setPaused(mode !== '3d' || !live()); }); each([h2], function (h) { h.setPaused(mode !== '2d' || !live()); }); }
     // another tab opened
     function onTab(id) {
-        closeMenu(); closePop(); barTools(); onShow(); tripNote(state());
+        closeMenu(); closePop(); if (UI && UI.closeMenus) UI.closeMenus(); barTools(); onShow(); tripNote(state());
         if (id === 'live') { onResize(); both(function (h) { h.resize(); }); if (E.cv && flat2()) dirty2d = true; }
         else { closeVin(); if (keysOpen) showKeys(false); }
         if (id === 'trends') { drawTrends(state(), E.curves); renderDrawer(state(), true); }

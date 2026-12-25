@@ -375,7 +375,7 @@ function engineVocab(app) {
   // aDef('<ID>', …) and (4.1 engine, cached lookups) aDefC(<n>, '<ID>', …)
   (src.match(/aDefC?\((?:\d+,\s*)?'([A-Z0-9_]+)/g) || []).forEach((m) => alarms.add(m.replace(/^aDefC?\((?:\d+,\s*)?'/, '')));
   if (/aDef\('HYD_' \+/.test(src)) ['wellhead', 'esd', 'choke', 'heater', 'separator'].forEach((n) => alarms.add('HYD_' + n));
-  // Scenarios menu labels as 38 builds them (faultList): its own descriptive label for the ids it knows, else the engine label
+  // Upsets menu labels (6.4; until then "Scenarios") as 38 builds them (faultList): its own descriptive label for the ids it knows, else the engine label
   const local = new Map(), m = /var FAULTS = \[([\s\S]*?)\]\];/.exec(readSrc('38-wts-live.js'));
   ((m && m[1] + ']') || '').replace(/\['([A-Za-z0-9]+)', '([^']+)'\]/g, (x, id, l) => { local.set(id, l); return x; });
   const faults = new Map(A(S.FAULTS).map((f) => [local.get(f.id) || f.label, f.id]));
@@ -395,7 +395,7 @@ function refIssues(items, V) {
     if (/\.afterSim/.test(p) && !shown(V.features, x)) return;   // a variant for a feature the engine does not have (WTS_sim.features)
     (s.match(TAG_RE) || []).forEach((t) => { if (!V.tags.has(t)) out.push(p + ': tag ' + t + ' is not in the engine'); });
     (s.match(ALARM_RE) || []).forEach((t) => { if (!V.alarms.has(t)) out.push(p + ': alarm id ' + t + ' is not in the engine'); });
-    (s.match(/\*\*Scenarios → ([^*]+)\*\*/g) || []).forEach((b) => { const l = b.slice(14, -2); if (!V.faults.has(l)) out.push(p + ': fault "' + l + '" is not in WTS_sim.FAULTS'); });
+    (s.match(/\*\*Upsets → ([^*]+)\*\*/g) || []).forEach((b) => { const l = b.slice(11, -2); if (!V.faults.has(l)) out.push(p + ': fault "' + l + '" is not in WTS_sim.FAULTS'); });
   }));
   return out;
 }
@@ -541,7 +541,7 @@ module.exports = [
       fail(assert, refIssues(items, V).concat(boldIssues(app, items), simCheckShape(V)), 'references');
       // every fault the course injects is a real menu item
       const used = new Set();
-      items.forEach((x) => strings(x, x.id, (s) => (s.match(/\*\*Scenarios → ([^*]+)\*\*/g) || []).forEach((b) => used.add(V.faults.get(b.slice(14, -2))))));
+      items.forEach((x) => strings(x, x.id, (s) => (s.match(/\*\*Upsets → ([^*]+)\*\*/g) || []).forEach((b) => used.add(V.faults.get(b.slice(11, -2))))));
       ['oilDumpStuckClosed', 'surgePumpFail', 'xferStuckClosed'].forEach((f) => assert.ok(used.has(f), 'course injects ' + f));
     },
   },
@@ -612,7 +612,7 @@ module.exports = [
       const { course, scenarios } = content(app);
       const V = engineVocab(app);
       const c = JSON.parse(JSON.stringify(course[3]));
-      c.steps.push('Watch LSHH-999 and FAKE_ALARM.', 'Then **Scenarios → LCV-999 stuck**.');
+      c.steps.push('Watch LSHH-999 and FAKE_ALARM.', 'Then **Upsets → LCV-999 stuck**.');
       const r = refIssues([c], V).join(' | ');
       assert.ok(/tag LSHH-999/.test(r) && /alarm id FAKE_ALARM/.test(r) && /fault "LCV-999 stuck"/.test(r), r);
       assert.ok(/bold "no such button"/.test(boldIssues(app, [{ id: 'x', steps: ['Select **No such button**.'] }]).join(' ')), 'bold check');

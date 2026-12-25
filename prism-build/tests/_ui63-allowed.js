@@ -9,5 +9,7 @@ module.exports = [
   { route: 'wts', at: /^(model\.results\.1|json\.results\.0)\.items\.2\.label$/, reason: 'H-101 is a line heater, the words "(steam exchanger)" are gone', section: 'decision 8 of the picture lane' },
   { route: 'wts', at: /^(fingerprint|run\.outputs|run\.run|run\.shown|csv@\d+)$/, reason: 'follows from the two words above', section: '2 (R2), 4.1' },
   { route: 'project', at: /^project\.storage\.keys\.wts_report_snapshots\.wts\.results\.0\.items\.2\.label$/, reason: 'the same word in the stored report', section: 'decision 8 of the picture lane' },
+  { route: 'wts', at: /^(model\.results\.1|json\.results\.0)\.items\.9\.value$/, reason: 'with 1,5 on the line T-201 to T-301 of the Rig-up card has a decimal comma like every other number (it had a point); the number is the same', section: '2 (R2)' },
+  { route: 'project', at: /^project\.storage\.keys\.wts_report_snapshots\.wts\.results\.0\.items\.9\.value$/, reason: 'the same line in the stored report', section: '2 (R2)' },
   { route: 'project', at: /^project\.wts\.(flow\.seq|sim\.(cum|rates|designVsLive|levels|nodes|sep|t|clock)\b.*)$/, reason: 'the state of the running test at the moment of saving; the number of calculations before it', section: '4.1' },
 ];

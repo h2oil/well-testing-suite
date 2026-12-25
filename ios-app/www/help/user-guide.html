@@ -3512,9 +3512,9 @@
 <section class="help-sec" id="help-course-ex1"><h3>1 Normal test: line up, stabilise and read the spread</h3>
 <p><b>Goal:</b> Find every reading of a normal test and explain why the choke is in critical flow.</p>
 <h4>Set-up</h4>
-<ul><li>Base set-up: <b>Restore full rig-up</b> in the <b>Rig-up</b> card, form defaults, <b>Reset → Reset to steady</b>, then <b>Alarms → Ack all</b>.</li><li>Select <b>2D</b>: the clearest view on a projector.</li></ul>
+<ul><li>Base set-up: <b>Restore full rig-up</b> in the <b>Rig-up</b> card, form defaults, <b>Start → At steady flow</b>, then <b>Alarms → Ack all</b>.</li><li>Select <b>2D</b>: the clearest view on a projector.</li></ul>
 <h4>Steps</h4>
-<ol><li>Check the clock runs (<b>Play</b>) at speed <b>×10</b>.</li><li>Read the HUD: <b>WHP</b>, <b>Choke in→out</b>, <b>Sep</b>, <b>Surge</b>, then <b>Gas</b>, <b>Oil</b>, <b>Water</b>, <b>GOR</b> and <b>BS&amp;W</b>.</li><li>Open the CK-101 card: <b>Regime</b>, <b>Downstream P</b>, <b>Capacity</b>, <b>J-T ΔT</b>.</li><li>On the V-101 card select <b>+</b> twice next to <b>PCV-101 SP</b> (160 psig (1103 kPa(g))); watch <b>Setpoint</b> ramp.</li><li>Follow the trends strip (in 3D: <b>Trends</b>) for 10 minutes of sim time, then set the SP back to 150 psig (1034 kPa(g)).</li></ol>
+<ol><li>Check the clock runs (<b>Play</b>) at speed <b>×10</b>.</li><li>Read the live values under the strip and in the status line: <b>WHP</b>, <b>Bean</b> (in and out), <b>Sep P</b>, <b>Surge</b>, then <b>Gas</b>, <b>Oil</b>, <b>Water</b>, <b>GOR</b> and <b>Water cut</b>.</li><li>Open the CK-101 card: <b>Regime</b>, <b>Downstream P</b>, <b>Capacity</b>, <b>J-T ΔT</b>.</li><li>On the V-101 card select <b>+</b> twice next to <b>PCV-101 SP</b> (160 psig (1103 kPa(g))); watch <b>Setpoint</b> ramp.</li><li>Follow the trends strip (in 3D: <b>Trends</b>) for 10 minutes of sim time, then set the SP back to 150 psig (1034 kPa(g)).</li></ol>
 <h4>What to observe</h4>
 <ul><li>Choke outlet about 158 psig (1089 kPa(g)) against 2999 psig (20677 kPa(g)) at the inlet: P2/P1 0.057, far below 0.55: <b>Critical</b>.</li><li>Capacity 15.14 MMSCFD (429 10³ Sm³/d) for 10 MMSCFD (283 10³ Sm³/d) asked: the bean is not limiting.</li><li>J-T cooling about 54 °F (30 °C): choke outlet about 126 °F (52.2 °C), heater outlet 150 °F (65.6 °C).</li><li>The set point ramps at about 2 psi (13.8 kPa) per second and the separator pressure follows it.</li></ul>
 <h4>Questions</h4>
@@ -3523,14 +3523,14 @@
 <p>A dynamic replay around a steady calculation: wellhead to choke, the choke outlet back-walked from the separator <b>Operating Pressure</b>.</p>
 <p>The rates are inputs. The bean is checked against the gas only; too small, and all rates are cut alike. A typed value applies on Enter or on leaving the field (see Events).</p>
 <p>Practise line-ups, levels, alarms, ESD, gauging, upsets, hydrates; it does not predict a well.</p>
-<p>On a phone, Reset, Scenarios, Colour, View and Trends are in the <b>More</b> menu.</p>
+<p>On a phone, Start, Rig-up, Upsets and View are in the <b>More</b> menu.</p>
 <details class="help-det" open><summary>Using this course with a crew</summary><p>Self-paced, or run by a trainer (2D on a projector) with the trainer notes and worksheets. Questions: software@h2oil.co.uk.</p>
 </details><figure class="help-fig" data-help-shot="course/ex1-view"><picture><source media="(max-width: 600px)" srcset="img/course/ex1-view-p.webp?v=8bf5f9e8" width="780" height="1688"><img class="help-img" src="img/course/ex1-view-d.webp?v=c165bd76" width="1280" height="800" alt="The 2D view at steady flow: HUD and the levels and pressures strip"></picture><figcaption>The simulator at steady flow (2D view)</figcaption></figure>
 </section>
 <section class="help-sec" id="help-course-ex2"><h3>2 Choke capacity and bean selection</h3>
 <p><b>Goal:</b> See what happens when the bean is too small for the gas rate, and size it back.</p>
 <h4>Set-up</h4>
-<ul><li>Base set-up: <b>Restore full rig-up</b> in the <b>Rig-up</b> card, form defaults, <b>Reset → Reset to steady</b>, then <b>Alarms → Ack all</b>.</li></ul>
+<ul><li>Base set-up: <b>Restore full rig-up</b> in the <b>Rig-up</b> card, form defaults, <b>Start → At steady flow</b>, then <b>Alarms → Ack all</b>.</li></ul>
 <h4>Steps</h4>
 <ol><li>Set <b>Gas Rate</b> to 14 MMSCFD (396 10³ Sm³/d); open the CK-101 card.</li><li>Select <b>−</b> once: the bean goes to 30/64.</li><li>Open <b>Alarms</b>. Watch CHOKE_LIMIT and the HUD <b>Gas</b>, <b>Oil</b> and <b>Water</b>.</li><li>Select <b>−</b> again (28/64) and read <b>Capacity</b>.</li><li>Select <b>+</b> until the alarm clears (32/64), then once more (34/64): it stays clear.</li></ol>
 <h4>What to observe</h4>
@@ -3545,7 +3545,7 @@
 <h4>Set-up</h4>
 <ul><li>Base set-up as in exercise 1.</li></ul>
 <h4>Steps</h4>
-<ol><li>Follow FS-1 (see <a class="bk-x" href="#help-fs-FS-1">Chapter 12</a>): V-101 out to the <b>Burner / flare line</b>, <b>Cushion unload (clean-up)</b> from <b>Scenarios</b>, <b>×60</b>.</li><li>Variant: V-101 in, start the cushion again. Variant 2: <b>Surge tank T-201</b> (FS-5 (see <a class="bk-x" href="#help-fs-FS-5">Chapter 12</a>)).</li></ol>
+<ol><li>Follow FS-1 (see <a class="bk-x" href="#help-fs-FS-1">Chapter 12</a>): V-101 out to the <b>Burner / flare line</b>, <b>Cushion unload (clean-up)</b> from <b>Start</b> (With a cushion), <b>×60</b>.</li><li>Variant: V-101 in, start the cushion again. Variant 2: <b>Surge tank T-201</b> (FS-5 (see <a class="bk-x" href="#help-fs-FS-5">Chapter 12</a>)).</li></ol>
 <h4>What to observe</h4>
 <ul><li>WHP rises by itself as the column unloads; the choke outlet stays near 5 psig (34.5 kPa(g)).</li><li>CUSH_BURNER while cushion liquid goes to the burner.</li><li>Breakthrough about 41 minutes after the start, then the tail; done after about 3.2 hours with 50 bbl (7.95 m³) recovered.</li><li>Variant: CUSH_DUMP, LAHH-101 and carry-over within 5 minutes. Variant 2: the water goes on to T-301; PSHH-201 after breakthrough.</li></ul>
 <h4>Questions</h4>
@@ -3554,9 +3554,9 @@
 <section class="help-sec" id="help-course-ex4"><h3>4 Separator upset: dump valve failure</h3>
 <p><b>Goal:</b> Recognise a dump valve that does not open, act before the trip, and restart after it.</p>
 <h4>Set-up</h4>
-<ul><li>Base set-up: <b>Restore full rig-up</b> in the <b>Rig-up</b> card, form defaults, <b>Reset → Reset to steady</b>, then <b>Alarms → Ack all</b>.</li></ul>
+<ul><li>Base set-up: <b>Restore full rig-up</b> in the <b>Rig-up</b> card, form defaults, <b>Start → At steady flow</b>, then <b>Alarms → Ack all</b>.</li></ul>
 <h4>Steps</h4>
-<ol><li>Run at <b>×10</b> for about 10 minutes of sim time.</li><li>The trainer sets <b>Scenarios → LCV-102 stuck closed</b>.</li><li>Watch the V-101 card: <b>Oil bucket</b> rises, <b>Oil dump</b> stays at 0.</li><li>At LAH-102 decide: cut the rate or shut in with <b>ESD</b> before LSHH-102.</li><li>After the trip select <b>Reset ESD</b>. It is refused while LSHH-102 is active.</li><li>Clear the fault (select it again), wait for the bucket to fall, <b>Ack all</b>, then <b>Reset ESD</b>.</li></ol>
+<ol><li>Run at <b>×10</b> for about 10 minutes of sim time.</li><li>The trainer sets <b>Upsets → LCV-102 stuck closed</b>.</li><li>Watch the V-101 card: <b>Oil bucket</b> rises, <b>Oil dump</b> stays at 0.</li><li>At LAH-102 decide: cut the rate or shut in with <b>ESD</b> before LSHH-102.</li><li>After the trip select <b>Reset ESD</b>. It is refused while LSHH-102 is active.</li><li>Clear the fault (select it again), wait for the bucket to fall, <b>Ack all</b>, then <b>Reset ESD</b>.</li></ol>
 <h4>What to observe</h4>
 <ul><li>LAH-102 about 3 minutes after the fault; LSHH-102 trips the ESD less than a minute later.</li><li>The ESD button tooltip lists the active trips that block the reset.</li><li>Events records the fault, the alarms, the trip and the reset.</li></ul>
 <h4>Questions</h4>
@@ -3568,7 +3568,7 @@
 <section class="help-sec" id="help-course-ex5"><h3>5 ESD and restart</h3>
 <p><b>Goal:</b> Shut in with the ESD, watch the wellhead pressure build and bring the well back.</p>
 <h4>Set-up</h4>
-<ul><li>Base set-up: <b>Restore full rig-up</b> in the <b>Rig-up</b> card, form defaults, <b>Reset → Reset to steady</b>, then <b>Alarms → Ack all</b>.</li></ul>
+<ul><li>Base set-up: <b>Restore full rig-up</b> in the <b>Rig-up</b> card, form defaults, <b>Start → At steady flow</b>, then <b>Alarms → Ack all</b>.</li></ul>
 <h4>Steps</h4>
 <ol><li>At steady flow select <b>ESD</b> in the toolbar.</li><li>Open the SDV-101 card and watch <b>Travel</b>.</li><li>Watch <b>WHP</b> on the HUD for 5 minutes of sim time.</li><li>Select <b>Reset ESD</b>.</li><li>Watch the flow return and the alarms during the start-up.</li></ol>
 <h4>What to observe</h4>
@@ -3583,9 +3583,9 @@
 <section class="help-sec" id="help-course-ex6"><h3>6 Tank gauging and batch rates</h3>
 <p><b>Goal:</b> Read a gauge tank batch and compare it with the separator meter.</p>
 <h4>Set-up</h4>
-<ul><li>Base set-up: <b>Restore full rig-up</b> in the <b>Rig-up</b> card, form defaults, <b>Reset → Reset to steady</b>, then <b>Alarms → Ack all</b>.</li></ul>
+<ul><li>Base set-up: <b>Restore full rig-up</b> in the <b>Rig-up</b> card, form defaults, <b>Start → At steady flow</b>, then <b>Alarms → Ack all</b>.</li></ul>
 <h4>Steps</h4>
-<ol><li>Run at <b>×60</b> for about 2 hours of sim time.</li><li>Open the T-301 card. Watch T-301A fill to 90 %, then the inlet change to B.</li><li>Watch A go to SETTLING, then DRAINING through P-201.</li><li>Read <b>Last batch</b>, <b>BS&amp;W</b> and <b>Shrinkage</b>, and the batch entry in <b>Events</b>.</li><li>Variant: the trainer sets <b>Scenarios → P-201 failed (gauge tank pump)</b>; run on to LAH-301 and LSHH-301.</li></ol>
+<ol><li>Run at <b>×60</b> for about 2 hours of sim time.</li><li>Open the T-301 card. Watch T-301A fill to 90 %, then the inlet change to B.</li><li>Watch A go to SETTLING, then DRAINING through P-201.</li><li>Read <b>Last batch</b>, <b>BS&amp;W</b> and <b>Shrinkage</b>, and the batch entry in <b>Events</b>.</li><li>Variant: the trainer sets <b>Upsets → P-201 failed (gauge tank pump)</b>; run on to LAH-301 and LSHH-301.</li></ol>
 <h4>What to observe</h4>
 <ul><li>The first batch closes after about 1.1 hours at the default rates and settles for 10 minutes.</li><li>Gas flashes off in the tanks (shrinkage), but LCV-201 transfers in bursts: a batch can read above the meter.</li><li>LSHH-301 shuts the LCV-201 transfer but does not trip the ESD.</li></ul>
 <h4>Questions</h4>
@@ -3596,9 +3596,9 @@
 <section class="help-sec" id="help-course-ex7"><h3>7 Surge tank operation</h3>
 <p><b>Goal:</b> Run the surge tank transfer, change compartments safely and spot a transfer problem.</p>
 <h4>Set-up</h4>
-<ul><li>Base set-up: <b>Restore full rig-up</b> in the <b>Rig-up</b> card, form defaults, <b>Reset → Reset to steady</b>, then <b>Alarms → Ack all</b>.</li></ul>
+<ul><li>Base set-up: <b>Restore full rig-up</b> in the <b>Rig-up</b> card, form defaults, <b>Start → At steady flow</b>, then <b>Alarms → Ack all</b>.</li></ul>
 <h4>Steps</h4>
-<ol><li>Open the T-201 card. Read <b>Level (A+B)</b>, <b>Pressure</b>, <b>Transfer</b> and <b>Transfer ΔP</b>.</li><li>Under <b>Inlet</b> A fills while LCV-201 draws B down; auto-divert swaps at 80 %. By hand select B, then A at once: A stays open until B is open (open new, then close old).</li><li>The trainer sets <b>Scenarios → LCV-201 stuck closed (surge transfer)</b>; watch the level and <b>Time to HH</b>.</li><li>Clear the fault before LSHH-201, or watch it trip the ESD.</li><li>Pause, <b>Surge Tank Pressure</b> 2 psig, <b>Reset → Reset to steady</b>, play, watch <b>Transfer ΔP</b> (lowering it by 23 psi while running trips PSHH-201).</li></ol>
+<ol><li>Open the T-201 card. Read <b>Level (A+B)</b>, <b>Pressure</b>, <b>Transfer</b> and <b>Transfer ΔP</b>.</li><li>Under <b>Inlet</b> A fills while LCV-201 draws B down; auto-divert swaps at 80 %. By hand select B, then A at once: A stays open until B is open (open new, then close old).</li><li>The trainer sets <b>Upsets → LCV-201 stuck closed (surge transfer)</b>; watch the level and <b>Time to HH</b>.</li><li>Clear the fault before LSHH-201, or watch it trip the ESD.</li><li>Pause, <b>Surge Tank Pressure</b> 2 psig, <b>Start → At steady flow</b>, play, watch <b>Transfer ΔP</b> (lowering it by 23 psi while running trips PSHH-201).</li></ol>
 <h4>What to observe</h4>
 <ul><li>LCV-201 has no pump: it transfers on the surge tank pressure plus the liquid head.</li><li>With LCV-201 stuck closed, LSHH-201 trips the ESD about an hour later at the default rates.</li><li>At 2 psig the transfer ΔP falls to about 1 psi (6.89 kPa) and LCV-201 raises a low ΔP warning.</li></ul>
 <h4>Questions</h4>
@@ -3608,7 +3608,7 @@
 <section class="help-sec" id="help-course-ex8"><h3>8 Hydrates and the heater</h3>
 <p><b>Goal:</b> See where hydrates can form, and what the heater does about it.</p>
 <h4>Set-up</h4>
-<ul><li>Base set-up: <b>Restore full rig-up</b> in the <b>Rig-up</b> card, form defaults, <b>Reset → Reset to steady</b>, then <b>Alarms → Ack all</b>.</li></ul>
+<ul><li>Base set-up: <b>Restore full rig-up</b> in the <b>Rig-up</b> card, form defaults, <b>Start → At steady flow</b>, then <b>Alarms → Ack all</b>.</li></ul>
 <h4>Steps</h4>
 <ol><li>In the form set <b>Wellhead Temp</b> to 60 °F (15.6 °C) (live, no Reset).</li><li>Watch the choke outlet temperature and the hydrate alarms in <b>Alarms</b>.</li><li>Open the H-101 card and select <b>Bypass</b> (ON). See how far the hydrate risk spreads.</li><li>Select <b>Bypass</b> again (OFF). Watch the heater outlet warm back up.</li><li>In 3D select <b>Colour → Temperature</b>.</li></ol>
 <h4>What to observe</h4>
@@ -3620,9 +3620,9 @@
 <section class="help-sec" id="help-course-ex9"><h3>9 Sand and the desander DS-101</h3>
 <p><b>Goal:</b> Catch flow-back sand upstream of the choke, dump the accumulator safely and see what a bypass does to the bean.</p>
 <h4>Set-up</h4>
-<ul><li>Base set-up: <b>Restore full rig-up</b> in the <b>Rig-up</b> card, form defaults, <b>Reset → Reset to steady</b>, then <b>Alarms → Ack all</b>.</li><li>In the <b>Rig-up</b> card switch <b>Cyclonic desander (upstream of the choke)</b> in. DS-101 sits between SDV-101 and CK-101.</li></ul>
+<ul><li>Base set-up: <b>Restore full rig-up</b> in the <b>Rig-up</b> card, form defaults, <b>Start → At steady flow</b>, then <b>Alarms → Ack all</b>.</li><li>In the <b>Rig-up</b> card switch <b>Cyclonic desander (upstream of the choke)</b> in. DS-101 sits between SDV-101 and CK-101.</li></ul>
 <h4>Steps</h4>
-<ol><li>Open the DS-101 card. Read <b>ΔP</b>, <b>Cut size</b>, <b>Capture</b> and <b>Rating</b>.</li><li>Start <b>Scenarios → Sand / proppant flow-back (clean-up)</b> and run at <b>×60</b>. Watch <b>Accumulator</b> and the HUD line DS-101 sand.</li><li>At LAH-103 select <b>Dump sand</b> and confirm. Follow <b>Dump</b>: ISOLATING, BLEEDING, FLUSHING, EQUALISING, REOPENING.</li><li>After the dump set <b>Bypass</b> ON for 2 minutes and watch <b>To choke</b> and <b>Choke erosion</b>. Then set it OFF.</li><li>Variant: select <b>ESD</b> during a dump: it is HELD. After <b>Reset ESD</b> select <b>Resume dump</b> or <b>Abort dump</b>.</li><li>Finally switch <b>Cyclonic desander (upstream of the choke)</b> out in <b>Rig-up</b>: <b>Restore full rig-up</b> does not remove it.</li></ol>
+<ol><li>Open the DS-101 card. Read <b>ΔP</b>, <b>Cut size</b>, <b>Capture</b> and <b>Rating</b>.</li><li>Start <b>Upsets → Sand / proppant flow-back (clean-up)</b> and run at <b>×60</b>. Watch <b>Accumulator</b> and the HUD line DS-101 sand.</li><li>At LAH-103 select <b>Dump sand</b> and confirm. Follow <b>Dump</b>: ISOLATING, BLEEDING, FLUSHING, EQUALISING, REOPENING.</li><li>After the dump set <b>Bypass</b> ON for 2 minutes and watch <b>To choke</b> and <b>Choke erosion</b>. Then set it OFF.</li><li>Variant: select <b>ESD</b> during a dump: it is HELD. After <b>Reset ESD</b> select <b>Resume dump</b> or <b>Abort dump</b>.</li><li>Finally switch <b>Cyclonic desander (upstream of the choke)</b> out in <b>Rig-up</b>: <b>Restore full rig-up</b> does not remove it.</li></ol>
 <h4>What to observe</h4>
 <ul><li>Clean ΔP about 3.9 psi (26.9 kPa), cut size about 40 µm, about 95 % of the formation sand caught; the choke inlet is lower by the ΔP.</li><li>LAH-103 about 3.5 hours after the flow-back starts, at 80 % of the 663 lb (301 kg) accumulator (about 530 lb (240 kg)).</li><li>The dump takes about 17 minutes; the well keeps flowing. XV-103 opens below 50 psig (345 kPa(g)) in the accumulator; the isolation reopens within 75 psi (517 kPa) of the desander.</li><li>Bypassed, all the sand reaches the bean: a CK-101 sand alarm, <b>Choke erosion</b> HIGH. In line again: OK.</li></ul>
 <h4>Questions</h4>
@@ -3632,9 +3632,9 @@
 <section class="help-sec" id="help-course-ex10"><h3>10 Second surge tank T-202</h3>
 <p><b>Goal:</b> Route the separator dumps to the two compartments of T-202 and learn which T-202 trips shut the well in.</p>
 <h4>Set-up</h4>
-<ul><li>Base set-up: <b>Restore full rig-up</b> in the <b>Rig-up</b> card, form defaults, <b>Reset → Reset to steady</b>, then <b>Alarms → Ack all</b>.</li><li>In the <b>Rig-up</b> card switch <b>Second surge tank</b> in. T-202 starts empty, XV-202A / B shut: A to fill, B to transfer.</li></ul>
+<ul><li>Base set-up: <b>Restore full rig-up</b> in the <b>Rig-up</b> card, form defaults, <b>Start → At steady flow</b>, then <b>Alarms → Ack all</b>.</li><li>In the <b>Rig-up</b> card switch <b>Second surge tank</b> in. T-202 starts empty, XV-202A / B shut: A to fill, B to transfer.</li></ul>
 <h4>Steps</h4>
-<ol><li>Open the T-202 card: level, line-up, T-202A, T-202B, <b>Route</b>, LCV-202.</li><li>Under <b>Route</b> select <b>Both</b>. Watch <b>Share of dumps</b> and both tank pressures.</li><li>Select <b>T-202</b>: XV-202A opens, then XV-201A closes (open new, then close old). Run at <b>×60</b>.</li><li>The trainer sets <b>Scenarios → LCV-202 stuck closed (T-202 transfer)</b>: run to LSHH-202 on T-202 only, then on <b>Both</b>.</li><li>Reset, route to T-202 and let the trainer set <b>Scenarios → PCV-203 stuck closed (T-202 back-pressure)</b>.</li><li>Finally switch <b>Second surge tank</b> out in <b>Rig-up</b>: <b>Restore full rig-up</b> does not remove it.</li></ol>
+<ol><li>Open the T-202 card: level, line-up, T-202A, T-202B, <b>Route</b>, LCV-202.</li><li>Under <b>Route</b> select <b>Both</b>. Watch <b>Share of dumps</b> and both tank pressures.</li><li>Select <b>T-202</b>: XV-202A opens, then XV-201A closes (open new, then close old). Run at <b>×60</b>.</li><li>The trainer sets <b>Upsets → LCV-202 stuck closed (T-202 transfer)</b>: run to LSHH-202 on T-202 only, then on <b>Both</b>.</li><li>Reset, route to T-202 and let the trainer set <b>Upsets → PCV-203 stuck closed (T-202 back-pressure)</b>.</li><li>Finally switch <b>Second surge tank</b> out in <b>Rig-up</b>: <b>Restore full rig-up</b> does not remove it.</li></ol>
 <h4>What to observe</h4>
 <ul><li>At equal pressures the dumps split evenly.</li><li>T-202 only: A reaches 80 % about 46 minutes after the route; auto-divert to B, LCV-202 empties A to 25 % in about 11 minutes (tank pressure, no pump).</li><li>LCV-202 stuck, T-202 only: XFER2_FAIL at the divert, LAH-202 both high (about 93 minutes), LSHH-202 shuts B (about 100), then LSHH-102 trips the ESD within a minute. On <b>Both</b> the dumps go on into T-201: no trip.</li><li>PCV-203 stuck closed: PAH-202 after about 5 minutes; PSHH-202 shuts the inlets and PCV-204 and trips the ESD about 14 minutes after the fault.</li></ul>
 <h4>Questions</h4>
@@ -3644,7 +3644,7 @@
 <section class="help-sec" id="help-course-ex11"><h3>11 Staging the drop with the heater choke CK-102</h3>
 <p><b>Goal:</b> Split the pressure drop between CK-101 and CK-102 and find which choke limits the rate.</p>
 <h4>Set-up</h4>
-<ul><li>Base set-up: <b>Restore full rig-up</b> in the <b>Rig-up</b> card, form defaults, <b>Reset → Reset to steady</b>, then <b>Alarms → Ack all</b>.</li><li>In the <b>Rig-up</b> card switch <b>Heater inlet choke</b> in (it needs H-101). CK-102 starts on 48/64, <b>On the heater inlet</b>.</li></ul>
+<ul><li>Base set-up: <b>Restore full rig-up</b> in the <b>Rig-up</b> card, form defaults, <b>Start → At steady flow</b>, then <b>Alarms → Ack all</b>.</li><li>In the <b>Rig-up</b> card switch <b>Heater inlet choke</b> in (it needs H-101). CK-102 starts on 48/64, <b>On the heater inlet</b>.</li></ul>
 <h4>Steps</h4>
 <ol><li>Open the CK-102 card. Read <b>Upstream P</b> (between the chokes), <b>Regime</b>, <b>Pair capacity</b> and <b>Limiter</b>.</li><li>Open the CK-101 card and read its regime.</li><li>In the form set <b>Heater choke CK-102 bean</b> to 26. Watch the alarms and both cards.</li><li>Set it to 64, then back to 48.</li><li>On the H-101 card select <b>Bypass</b>: CK-102 goes out of line with it. Select it again.</li><li>Finally switch <b>Heater inlet choke</b> out in <b>Rig-up</b>: <b>Restore full rig-up</b> does not remove it.</li></ol>
 <h4>What to observe</h4>
@@ -3704,7 +3704,7 @@
 <ul><li>What is the real back pressure of your burner line?</li><li>What tells you the cushion is out?</li><li>When is it time to go through the separator?</li></ul>
 <h4>4 Separator upset: dump valve failure</h4>
 <p><b>Duration:</b> 20 minutes.</p>
-<p><b>Fault to inject:</b> At about 10 minutes of sim time: <b>Scenarios → LCV-102 stuck closed</b>, with the projector blanked.</p>
+<p><b>Fault to inject:</b> At about 10 minutes of sim time: <b>Upsets → LCV-102 stuck closed</b>, with the projector blanked.</p>
 <p><b>A good response:</b> Spots Oil dump at 0, names LCV-102, shuts in under control and resets in the right order.</p>
 <p><b>Common mistakes:</b></p>
 <ul><li>Acknowledging alarms without reading them.</li><li>Trying Reset ESD again and again.</li></ul>
@@ -3720,7 +3720,7 @@
 <ul><li>What would the build-up tell a reservoir engineer?</li><li>Which trips should never be reset from the panel?</li><li>What is the order of a restart on your spread?</li></ul>
 <h4>6 Tank gauging and batch rates</h4>
 <p><b>Duration:</b> 30 minutes.</p>
-<p><b>Fault to inject:</b> Variant: after the first batch, <b>Scenarios → P-201 failed (gauge tank pump)</b>.</p>
+<p><b>Fault to inject:</b> Variant: after the first batch, <b>Upsets → P-201 failed (gauge tank pump)</b>.</p>
 <p><b>A good response:</b> Reads the batch and explains shrinkage; with P-201 failed, plans the next tank before LSHH-301.</p>
 <p><b>Common mistakes:</b></p>
 <ul><li>Gauging a tank that is still settling.</li><li>Reporting the meter rate as the tank rate.</li></ul>
@@ -3728,7 +3728,7 @@
 <ul><li>How do you correct a tank batch to standard conditions?</li><li>What makes the meter factor drift?</li><li>What do you do with no pump?</li></ul>
 <h4>7 Surge tank operation</h4>
 <p><b>Duration:</b> 25 minutes.</p>
-<p><b>Fault to inject:</b> At about 10 minutes of sim time: <b>Scenarios → LCV-201 stuck closed (surge transfer)</b>.</p>
+<p><b>Fault to inject:</b> At about 10 minutes of sim time: <b>Upsets → LCV-201 stuck closed (surge transfer)</b>.</p>
 <p><b>A good response:</b> Reads Time to HH, reacts before LSHH-201 and changes compartments in the right order.</p>
 <p><b>Common mistakes:</b></p>
 <ul><li>Shutting both inlets.</li><li>Ignoring the low ΔP warning.</li></ul>
@@ -3744,7 +3744,7 @@
 <ul><li>Where would you inject inhibitor on your spread?</li><li>How does the choke outlet temperature change with the bean?</li><li>What is your hydrate margin rule?</li></ul>
 <h4>9 Sand and the desander DS-101</h4>
 <p><b>Duration:</b> 30–40 minutes.</p>
-<p><b>Fault to inject:</b> After the first dump: <b>Scenarios → XV-103 stuck closed (desander dump)</b>, then ask for another dump.</p>
+<p><b>Fault to inject:</b> After the first dump: <b>Upsets → XV-103 stuck closed (desander dump)</b>, then ask for another dump.</p>
 <p><b>A good response:</b> Dumps at LAH-103, reads the dump-fail alarm and does not bypass to get rid of it.</p>
 <p><b>Common mistakes:</b></p>
 <ul><li>Bypassing DS-101 during the flow-back.</li><li>Expecting a shut-in for every dump.</li></ul>
@@ -3752,7 +3752,7 @@
 <ul><li>How would you spot a washed-out liner?</li><li>What would a passing upper isolation do to the dump?</li><li>How often would you dump on this well?</li></ul>
 <h4>10 Second surge tank T-202</h4>
 <p><b>Duration:</b> 30 minutes.</p>
-<p><b>Fault to inject:</b> At about 10 minutes on T-202 only: <b>Scenarios → LCV-202 stuck closed (T-202 transfer)</b>.</p>
+<p><b>Fault to inject:</b> At about 10 minutes on T-202 only: <b>Upsets → LCV-202 stuck closed (T-202 transfer)</b>.</p>
 <p><b>A good response:</b> Watches Time to HH, routes to <b>Both</b> or T-201 before LSHH-202 and keeps the dumps open.</p>
 <p><b>Common mistakes:</b></p>
 <ul><li>Routing to T-202 only and walking away.</li><li>Shutting every inlet.</li></ul>
@@ -3776,7 +3776,7 @@
 </div><div class="help-tbl"><table><thead><tr><th>What Operating Pressure controls</th><th>V-101 in</th><th>V-101 out</th></tr></thead><tbody><tr><td>Live model: <span class="help-nw">PCV-101</span> set point and separator pressure</td><td>yes</td><td>no (<span class="help-nw">PCV-101</span> held shut)</td></tr><tr><td>Live model: separator alarms and relief (PAH, PSHH, PAL, PSV)</td><td>set from it</td><td>live on the trapped vessel: lowering it trips <span class="help-nw">PSHH-101</span></td></tr><tr><td>Choke outlet: steady check and live model</td><td>separator pressure + line losses</td><td>no: the destination pressure + the whole-stream line loss</td></tr><tr><td>Surge Tank Pressure limit (Operating Pressure − 10 psi)</td><td>yes</td><td>no (at most 30 psig only)</td></tr></tbody></table>
 </div><figure class="help-fig" data-help-shot="scenarios/fs-1-rigup"><picture><img class="help-img" src="img/scenarios/fs-1-rigup-d.webp?v=f96404d3" width="982" height="525" alt="Rig-up card with V-101 out and its note"></picture><figcaption>Rig-up: V-101 out for the burner</figcaption></figure>
 <figure class="help-fig" data-help-shot="scenarios/fs-1-cushion"><picture><img class="help-img" src="img/scenarios/fs-1-cushion-d.webp?v=a7a20e11" width="980" height="481" alt="Live view while the cushion unloads to the burner: WHP rising, CUSH_BURNER"></picture><figcaption>Cushion unload to the burner line</figcaption></figure>
-<ol><li>In <b>Dynamic Simulation</b> set <b>With V-101 out, well stream to</b> → <b>Burner / flare line</b>; switch V-101 (<b>Test separator</b>) out. Leave Operating and Surge Tank Pressure.</li><li>Form: the flowing WHP in <b>Wellhead Pressure</b>, the expected rates. Keep H-101 in and warm.</li><li><b>Scenarios</b>, <b>Cushion unload (clean-up)</b>: <b>Cushion volume</b>, <b>Cushion SG</b>, <b>Unload rate</b>, <b>Tubing</b>, <b>Tubing depth</b> (50 bbl (7.95 m³), SG 1.03, 1500 BPD (238 m³/d), 3-1/2″ to 10000 ft (3048 m)), <b>Start</b>.</li><li>Run at <b>×60</b>. The WHP target drops to about 1700 psig (11721 kPa(g)) (the gauge bottoms near 1840 psig (12686 kPa(g)) after about 3 minutes) and rises as the column unloads; the choke outlet stays near 5 psig (34.5 kPa(g)).</li><li>CUSH_BURNER: cushion liquid at the burner (water or brine: flame-out; oil or diesel: burning fallout).</li><li>Breakthrough about 41 minutes after the start: gas returns, WHP peaks near 3460 psig (23856 kPa(g)), then settles while the tail comes out. Done after about 3.2 hours, 50 bbl (7.95 m³) recovered.</li><li>At the full gas rate the choke outlet rises to about 35 psig (241 kPa(g)) and the velocity alarms (Choke→Heater, Heater→Sep, Sep→Flare) show the burner line is too small: cut the bean, or go through the separator once returns are clean.</li></ol>
+<ol><li>In <b>Dynamic Simulation</b> set <b>With V-101 out, well stream to</b> → <b>Burner / flare line</b>; switch V-101 (<b>Test separator</b>) out. Leave Operating and Surge Tank Pressure.</li><li>Form: the flowing WHP in <b>Wellhead Pressure</b>, the expected rates. Keep H-101 in and warm.</li><li><b>Start</b>, With a cushion opens <b>Cushion unload (clean-up)</b>: <b>Cushion volume</b>, <b>Cushion SG</b>, <b>Unload rate</b>, <b>Tubing</b>, <b>Tubing depth</b> (50 bbl (7.95 m³), SG 1.03, 1500 BPD (238 m³/d), 3-1/2″ to 10000 ft (3048 m)), <b>Start</b>.</li><li>Run at <b>×60</b>. The WHP target drops to about 1700 psig (11721 kPa(g)) (the gauge bottoms near 1840 psig (12686 kPa(g)) after about 3 minutes) and rises as the column unloads; the choke outlet stays near 5 psig (34.5 kPa(g)).</li><li>CUSH_BURNER: cushion liquid at the burner (water or brine: flame-out; oil or diesel: burning fallout).</li><li>Breakthrough about 41 minutes after the start: gas returns, WHP peaks near 3460 psig (23856 kPa(g)), then settles while the tail comes out. Done after about 3.2 hours, 50 bbl (7.95 m³) recovered.</li><li>At the full gas rate the choke outlet rises to about 35 psig (241 kPa(g)) and the velocity alarms (Choke→Heater, Heater→Sep, Sep→Flare) show the burner line is too small: cut the bean, or go through the separator once returns are clean.</li></ol>
 <p>The bean can limit the liquid: CUSH_LIMIT (12/64 at 1 MMSCFD (28.3 10³ Sm³/d): about 1200 BPD (191 m³/d)). A well that cannot lift the cushion: CUSH_NOLIFT. H-101 at its limit: HTR_FULL.</p>
 <p>Through V-101 the water dump passes about 790 BPD (126 m³/d): <b>Start</b> warns, CUSH_DUMP stays up, LAHH-101 within 5 minutes.</p>
 <h4>Limits</h4>
@@ -3793,7 +3793,7 @@
 <section class="help-sec" id="help-fs-FS-3"><h3>FS-3 Clean-up with sand: the desander upstream of the choke</h3>
 <p>A clean-up after a frac or gravel pack brings back proppant; DS-101 catches it upstream of the choke (exercise 9 (see <a class="bk-x" href="#help-course-ex9">Chapter 11</a>)).</p>
 <figure class="help-fig" data-help-shot="scenarios/fs-3-rigup"><picture><img class="help-img" src="img/scenarios/fs-3-rigup-d.webp?v=9b8d7a4e" width="982" height="479" alt="Rig-up card with DS-101 in"></picture><figcaption>Rig-up with DS-101 in</figcaption></figure>
-<ol><li>Rig-up: switch <b>Cyclonic desander (upstream of the choke)</b> in; keep your clean-up line-up (through V-101, or to the burner as in FS-1 (see <a class="bk-x" href="#help-fs-FS-1">Chapter 12</a>)).</li><li>Rating: set <b>Desander rating (psi)</b> and <b>Max shut-in wellhead pressure (psig)</b> (blank: 1.2 × WHP, 3600 psig (24821 kPa(g)) here). A rating below it is ✗ on the DS-101 card: no relief valve, not fit for this well.</li><li>Sand (imperial-only inputs): set <b>Sand rate, liquid (lb/1000 bbl)</b> and <b>Sand median size (µm)</b>, or start <b>Scenarios → Sand / proppant flow-back (clean-up)</b> (LAH-103 about 3.5 hours later).</li><li>Dump at LAH-103 (<b>Dump sand</b>, about 17 minutes; the well keeps flowing). Rising ΔP: plugged liner or packed accumulator (PDAH-103). Low ΔP: washed-out liner (PDAL-103).</li><li>Keep DS-101 in line while sand comes back: at 10 lb per 1,000 bbl it cuts the choke erosion rate about 68 times (WARN without, OK with).</li></ol>
+<ol><li>Rig-up: switch <b>Cyclonic desander (upstream of the choke)</b> in; keep your clean-up line-up (through V-101, or to the burner as in FS-1 (see <a class="bk-x" href="#help-fs-FS-1">Chapter 12</a>)).</li><li>Rating: set <b>Desander rating (psi)</b> and <b>Max shut-in wellhead pressure (psig)</b> (blank: 1.2 × WHP, 3600 psig (24821 kPa(g)) here). A rating below it is ✗ on the DS-101 card: no relief valve, not fit for this well.</li><li>Sand (imperial-only inputs): set <b>Sand rate, liquid (lb/1000 bbl)</b> and <b>Sand median size (µm)</b>, or start <b>Upsets → Sand / proppant flow-back (clean-up)</b> (LAH-103 about 3.5 hours later).</li><li>Dump at LAH-103 (<b>Dump sand</b>, about 17 minutes; the well keeps flowing). Rising ΔP: plugged liner or packed accumulator (PDAH-103). Low ΔP: washed-out liner (PDAL-103).</li><li>Keep DS-101 in line while sand comes back: at 10 lb per 1,000 bbl it cuts the choke erosion rate about 68 times (WARN without, OK with).</li></ol>
 <h4>Limits</h4>
 <p><b>Choke erosion</b> is a steel-equivalent screening figure for comparing cases. Sand at V-101 is counted, not settled. The steady check leaves out the desander ΔP.</p>
 </section>
@@ -3808,7 +3808,7 @@
 </section>
 <section class="help-sec" id="help-fs-FS-5"><h3>FS-5 Clean-up to the tanks: V-101 out to the surge tank</h3>
 <p>A low-gas clean-up can skip the separator: T-201 takes the whole stream, PCV-201 vents its gas to the LP flare line, LCV-201 sends the liquid on to T-301.</p>
-<ol><li>In <b>Dynamic Simulation</b> keep the V-101-out destination <b>Surge tank T-201</b>. Set <b>Gas Rate</b> to 1 MMSCFD (28.3 10³ Sm³/d).</li><li>Start <b>Cushion unload (clean-up)</b> from <b>Scenarios</b>, then at once switch V-101 (<b>Test separator</b>) out: the column holds the gas back (before the start PSHH-201 trips in seconds).</li><li>SEPBY_SURGE_CAP: PCV-201 takes about 0.15 MMSCFD (4.25 10³ Sm³/d) below PSHH-201; the steady result warns: PSHH-201 TRIP. At <b>×60</b> about 26 bbl (4.13 m³) of water reaches T-301 by breakthrough.</li><li>Breakthrough after about 41 minutes: the gas returns at the well rate, PAH-201, then PSHH-201 shuts the well in 4 minutes later, unless V-101 went back in first.</li></ol>
+<ol><li>In <b>Dynamic Simulation</b> keep the V-101-out destination <b>Surge tank T-201</b>. Set <b>Gas Rate</b> to 1 MMSCFD (28.3 10³ Sm³/d).</li><li>Start <b>Cushion unload (clean-up)</b> from the <b>Start</b> menu, then at once switch V-101 (<b>Test separator</b>) out: the column holds the gas back (before the start PSHH-201 trips in seconds).</li><li>SEPBY_SURGE_CAP: PCV-201 takes about 0.15 MMSCFD (4.25 10³ Sm³/d) below PSHH-201; the steady result warns: PSHH-201 TRIP. At <b>×60</b> about 26 bbl (4.13 m³) of water reaches T-301 by breakthrough.</li><li>Breakthrough after about 41 minutes: the gas returns at the well rate, PAH-201, then PSHH-201 shuts the well in 4 minutes later, unless V-101 went back in first.</li></ol>
 <h4>Limits</h4>
 <p>PCV-201 is not resized; no foam or slugs.</p>
 </section>
