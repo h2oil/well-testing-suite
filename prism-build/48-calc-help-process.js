@@ -32,7 +32,7 @@ tips: ['More level or less rate gives more time; then check the gas on [[seprate
 refs: [J12], related: ['seprate', 'sephand', 'sepqc'],
 shots: V('Separator Retention', ['#sp_cap', '#sp_lvl', '#sp_basis', '#sp_q']) });
 
-g.seprate = A(S('seprate', 'dab88cd2', ['Souders-Brown', 'gas capacity']), {
+g.seprate = A(S('seprate', '3164a67f', ['Souders-Brown', 'gas capacity']), {
 purpose: 'Rates a separator: Souders-Brown gas capacity and liquid retention against a target, with one PASS or FAIL.',
 what: ['One engine with [[sephand]]: K by orientation, foaming and mist pad; gas above the liquid (horizontal) or the full bore (vertical); water from the [[glossary#bsw|BS&W]]; target 3, 5 or 10 minutes by foaming. Z: [[gaspvt]], or typed.'],
 when: ['Before a test, at the expected gas and oil rates.', 'When the rates rise or the fluid foams.'],
@@ -44,11 +44,11 @@ outputs: [O('Actual Gas Velocity', 'EXCEEDS LIMIT: larger ID or less gas.'), O('
 example: { title: 'Defaults, then a longer vessel', setup: ['{{36|lengthSmall}} × {{10|length}}, {{500|pressureG}}, {{3000|liquidRate}}, {{5|gasRate}}; then {{15|length}}.'],
 result: ['Gas OK, but retention short of 3 minutes: FAIL.', 'At {{15|length}}: 3.11 minutes, PASS.'],
 check: P('calcSepRate', { sr_len: '15' }, { expectText: ['Separator Rating — PASS', '3.11 min'] }) },
-tips: ['Low pressure tends to fail the gas check; high liquid rates fail retention.'], pitfalls: ['For the outlets, use [[sephand]].'],
+tips: ['Low pressure tends to fail the gas check; high liquid rates fail retention.'], pitfalls: ['For the outlets, use [[sephand]].', 'A low pressure at a high site: set the [[start#units|site atmospheric pressure]]; the gas moves faster than at sea level.'],
 refs: [J12], related: ['sep', 'sephand', 'gascalc'],
 shots: V('Separator Rating', ['#sr_orient']) });
 
-g.sephand = A(S('sephand', '92809698', ['outlet velocity', 'Cv', 'slug', 'PCV']), {
+g.sephand = A(S('sephand', '9b527e61', ['outlet velocity', 'Cv', 'slug', 'PCV']), {
 purpose: 'Screens a separator and its outlets: gas capacity, retention, slug volume, outlet velocities and valve Cv.',
 what: ['K is ×1.5 with a mesh pad; retention is split between oil and water by the [[glossary#bsw|BS&W]]. Each outlet valve, line and bore is checked against your limit and the API RP 14E erosional velocity.',
 'Temperature is in degrees Celsius and the limits in m/s on both unit settings.'],
@@ -72,7 +72,7 @@ verdictCases: [C({}), C({ sh_qg: '60' }), C({ sh_qg: '5', sh_qo: '6000', sh_bsw:
 example: { title: 'Fixing the defaults', setup: ['{{500|pressureG}} to {{100|pressureG}}, {{3000|liquidRate}}, {{5|gasRate}}; then PCV and Line size {{6|lengthSmall}}, length {{17|length}}.'],
 result: ['Defaults: FAIL: oil retention, gas PCV and line.', 'Then: PASS.'],
 check: P('calcSepHandling', { sh_service: '3', sh_qo: '3000', sh_bsw: '20', sh_hhll: '80', sh_vlimt: '6', sh_vlimg: '20', sh_gpcv: '6', sh_gline: '6', sh_len: '17' }, { expectText: ['Verdict — PASS'], absentText: ['PASS WITH WARNINGS'] }) },
-tips: ['A PASS that fails at +20 % has little margin.'], pitfalls: ['A screening check: confirm the design with the supplier.'],
+tips: ['A PASS that fails at +20 % has little margin.'], pitfalls: ['A screening check: confirm the design with the supplier.', 'Vessel and downstream side follow the [[start#units|site atmospheric pressure]].'],
 refs: [J12, { std: 'API RP 14E', note: 'erosional velocity' }], related: ['seprate', 'sep', 'turbmeter'],
 shots: V('Separator Handling', ['#sh_service']).concat([{ id: 'res', view: 'desktop', target: '#sh_res > .rbox:first-child', setup: [{ click: '#pgBody .btn-primary' }],
 alt: 'Verdict box for the default inputs', caption: 'The verdict', callouts: [{ sel: '#sh_res .rbox-title', n: 2 }] }]) });

@@ -115,7 +115,7 @@ wts: {
 },
 
 testlog: {
-  route: 'testlog', reviewed: 'v6.1', reviewedSrc: '0ca9d78e', units: 'dual',
+  route: 'testlog', reviewed: 'v6.1', reviewedSrc: '773d982b', units: 'dual',
   keywords: ['readings', 'data sheet', 'flow period', 'clean-up', 'stability', 'cost', 'P50'],
   notDocumented: [{ pattern: '^tl_', why: 'set-up, tolerances, grid and hand-offs: on-page labels and Notes' }, { pattern: '^tc_', why: 'cost card: on-page labels and Notes' }],
   purpose: 'Test readings turned into net rates, [[glossary#gor|GOR]] and cumulatives per flow period, with stability and data checks.',
@@ -132,7 +132,9 @@ testlog: {
   ],
   inputs: [{ label: 'Readings', text: 'Time, choke, pressures, meter readings or rates, [[glossary#bsw|BS&W]], sand.' },
     { label: 'Tolerances', text: 'Your stability and clean-up criteria, not a standard.' }],
-  outputs: [{ label: 'Periods', text: 'Net rates, GOR, cumulatives, stable or not, ±U95 (provisional).' },
+  outputs: [{ label: 'Periods', text: 'Net rates, GOR, cumulatives, stable or not, ±U95 (provisional). A rate from two meter readings counts from the earlier reading, so rows with only pressures between them lose no hours; any other rate counts from the row before.' },
+    { label: 'CUM_GAP, INTERVAL_SPANS', text: 'Information: hours that no rate covers and what a meter moved between two periods; a rate averaged over more than its period, or over a shut-in. Nothing is filled in.' },
+    { label: 'Sand erosion', text: 'With a flowline ID: at the atmospheric pressure of the sheet, else the site setting, else {{14.696|pressureA|3}}.' },
     { label: 'Programme & cost', text: 'Most-likely, mean and P10 / P50 / P90 time and cost, per step and resource; up to four concepts ranked by P50; cost to date from finished periods.' }],
   verdicts: [{ mark: '✓', match: 'No data-check', text: 'No gap, frozen gauge or gauge disagreement found.' }],
   example: { title: 'One hour on the oil meter',
@@ -141,7 +143,7 @@ testlog: {
     check: { kind: 'compute', fn: 'WTS_testlog.compute', tol: 1e-6, input: [{ t: 0, bsw_pct: 2, oil: { mode: 'meter', m0_bbl: 1000, m1_bbl: 1050, interval_min: 60, mf: 1, api_obs: 35, t_hyd_F: 60, t_line_F: 60, shrink: 0.95 } }],
       expect: { 'rows.0.oil_stbd': 1117.2 } } },
   tips: ['Log the separator conditions on the sample row: the report lists them.', 'No rates ship: the estimate is from your rates and durations, not a quotation.'],
-  pitfalls: ['Stable means within your tolerance: advice, not a criterion.', 'Independent durations understate P90 when delays are linked: compare with Fully correlated.'],
+  pitfalls: ['Stable means within your tolerance: advice, not a criterion.', 'Independent durations understate P90 when delays are linked: compare with Fully correlated.', 'Sheets with rows between the meter readings show higher cumulatives than before release 6.2.'],
   noRefs: 'Rate chain of [[oilgas]]; tolerances are yours.',
   related: ['oilgas', 'aga3', 'prism'],
 },
@@ -180,7 +182,7 @@ bottomsup: {
 },
 
 casing: {
-  route: 'casing', reviewed: V, reviewedSrc: '83712897', units: 'dual',
+  route: 'casing', reviewed: V, reviewedSrc: 'bd0c8905', units: 'dual',
   keywords: ['annulus', 'capacity', 'drift', 'tubular'],
   purpose: 'Capacity and volume of casing, tubing and the annulus, from the shared tubular table.',
   what: ['Pick each string by OD and weight. The page gives ID, drift, capacity per foot and total volume, and the annulus.'],
@@ -388,7 +390,7 @@ lineheat: {
 },
 
 pipesz: {
-  route: 'pipesz', reviewed: V, reviewedSrc: '0e39f615', units: 'dual',
+  route: 'pipesz', reviewed: V, reviewedSrc: '08c6ed33', units: 'dual',
   keywords: ['line size', 'velocity', 'erosional', 'sand'],
   notDocumented: [{ id: 'pp_sg', why: 'inputs row Gravity (its label holds a greater-than sign)' }],
   purpose: 'Picks a line size from velocity limits and pressure drop, and checks one line for erosional velocity and sand erosion.',
@@ -396,7 +398,7 @@ pipesz: {
   when: ['Choose a line for a liquid or gas rate.', 'Check a multiphase line for erosion, with or without sand.'],
   steps: [
     { t: 'Select **Pipe Sizing** in **Well Test & Flowlines**.', shot: 'view' },
-    { t: 'Choose the **Fluid Type** ①; enter pressure, length, rate and gravity.' },
+    { t: 'Choose the **Fluid Type** ①; enter pressure, length, rate and gravity; for gas also the temperature.' },
     { t: 'Select **Calculate**: the recommended size and the size table.' },
     { t: 'In **Erosional Velocity & Sand Quick Check** enter the line and select **Check**. Read the verdict ②.', shot: 'ero' },
   ],
@@ -404,6 +406,8 @@ pipesz: {
     { label: 'Fluid Type', id: 'pp_fluid' }, { label: 'Operating Pressure', id: 'pp_p' }, { label: 'Line Length', id: 'pp_l' },
     { label: 'Liquid Rate', id: 'pp_ql' }, { label: 'Gas Rate', id: 'pp_qg' },
     { label: 'Gravity', text: 'Liquid: °API above 10 or SG up to 3. Gas: gas SG.' },
+    { label: 'Temperature', id: 'pp_t', text: 'Gas only. Blank: {{80|temperature}} is assumed and named. A hot line needs a larger size.' },
+    { label: 'Z-factor', id: 'pp_z', text: 'Gas only. Blank: worked out from gravity, pressure and temperature (Sutton + DAK); 0.900 when the temperature is blank too.' },
     { label: 'Gas Max ΔP', id: 'pp_dpmax', def: '10 %' },
     { label: 'Service', id: 'ev_svc' },
     { label: 'Solids', id: 'ev_sol', text: 'C-factor 100 / 125 solids-free, 70 / 100 with sand.' },

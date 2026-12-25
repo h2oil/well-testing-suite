@@ -477,6 +477,21 @@ checks.push(['5.4 WTS_wp_plan3d.mount present (built, or a Wave-0 stub answering
     try { const p = win.WTS_schem_cmd.parse('packer at 2500 m', { metric: true }); return p.ok === true && p.cmds[0].op === 'place' && p.cmds[0].args.key === 'packer' && p.cmds[0].args.mds[0] === 2500 / 0.3048; } catch (e) { return false; }
   })()]);
   checks.push(['6.0 nothing stored for the schematic at load (wts_schematic, wts_page_schematic)', ctx.localStorage.getItem('wts_schematic') === null && ctx.localStorage.getItem('wts_page_schematic') === null]);
+  // 6.2 (docs/V62-PLAN.md section 12 step 3): the path of a well for the bullhead, and the casing programme as a table
+  checks.push(['6.2 WTS_wk_path takes the example well from the schematic: asked first, then tubing, tailpipe and casing with one bore each; WTS_wellkill_lists', (() => {
+    try {
+      const W = win.WTS_wk_path, M = win.WTS_schem_lib.SAMPLES.a1.build(), T = win.WTS_schem_take.path(M), one = W.fromTake(T, M, { packer: null, confirmed: [] });
+      const r = W.fromTake(T, M, { packer: null, confirmed: one.asks.map((x) => x.key) }), L = win.WTS_wellkill_lists;
+      return typeof W.ports === 'function' && one.code === 'ASK' && r.ok && r.path.sections.length === 4 && r.path.sections.every((s) => s.id_in > 0) && r.path.packer.md === 7510 && typeof L.read === 'function' && typeof L.write === 'function';
+    } catch (e) { console.error('6.2 kill path check threw: ' + e.message); return false; }
+  })()]);
+  checks.push(['6.2 WTS_schem_prog reads a casing programme and refuses a liner without its top', (() => {
+    try {
+      const P = win.WTS_schem_prog, H = 'String\tOD (in)\tWeight (lb/ft)\tGrade\tHole (in)\tTop (ft)\tShoe (ft)\n', a = 'Surface\t13-3/8\t68\tK-55\t17-1/2\t0\t2500\n';
+      const t = H + a + 'Liner\t7\t29\tL-80\t8-1/2\t2400\t5000', r = P.read(t, {}), bad = P.read(t.replace('2400', ''), {});
+      return ['is', 'read', 'build', 'says'].every((k) => typeof P[k] === 'function') && P.is(t, {}) === true && r.ok && r.rows.length === 2 && r.rows[0].od_in === 13.375 && r.rows[1].shoe_ft === 5000 && !bad.ok;
+    } catch (e) { console.error('6.2 casing programme check threw: ' + e.message); return false; }
+  })()]);
   // 6.1 (docs/V61-PLAN.md section 14.3): the new functions of the lanes
   checks.push(['6.1 schematic: injection, flowRuns, the texts of L2, compare, the PDF text runs and the reader for calculations', (() => {
     const S = win.WTS_schem || {}, miss = [[S, 'WTS_schem', ['injection', 'flowRuns', 'sizeText', 'hungText', 'nogoText']], [win.WTS_schem_compare, 'WTS_schem_compare', ['diff', 'sheet', 'title', 'choices']], [win.WTS_schem_io, 'WTS_schem_io', ['textRuns', 'injected', 'smallestId']], [win.WTS_schem_take, 'WTS_schem_take', ['path', 'through', 'merge', 'volume']]]

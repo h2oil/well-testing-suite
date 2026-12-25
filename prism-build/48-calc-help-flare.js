@@ -113,7 +113,7 @@ outputs: O(['Sizing Results|**Flow Regime**, K factors, **Required Area A**, **S
 verdicts: V(['✓|PASS|No chatter risk.', '✗|FAIL|Chatter risk: use a larger or shorter line, fewer fittings, or a remote-sensing pilot.']),
 example: { setup: ['{{250|pressureG}}, air, {{50000|massRate}}.'], result: ['Critical flow; orifice “L (2.853 in²)”.'],
 check: { kind: 'page', calc: 'calcPRVgas', set: {}, expectText: ['Critical (choked)', '2.5464 in²', 'L (2.853 in²)'] } },
-pitfalls: ['A red note: above orifice T, use more valves.'],
+pitfalls: ['A red note: above orifice T, use more valves.', 'Gas and steam follow the [[start#units|site atmospheric pressure]], and the result names it.'],
 shots: [S('view', 'PRV sizing page', 0, ['#prvt1@1', '#pg_ps@2']), S('load', 'Relief load card', '#prv_body' + LC + ':nth-child(3)', ['#pg_w@3']),
 S('res', 'Gas results', '#pg_res', 0, [{ click: B('calcPRVgas') }]),
 S('inlet', 'Inlet line check', '#pi_res .rbox', 0, [{ click: '#prvt4' }, { click: B('calcPRVinlet') }, { scroll: '#pi_res' }])]

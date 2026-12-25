@@ -56,6 +56,8 @@ L(['**Well menu** (⋯ next to the well name): New well…, Duplicate this well�
 L(['**Std** sets the base (standard) conditions for gas volumes. “calc default” keeps each page’s own basis; the other choices are 60 °F at 14.696, 14.65 or 14.73 psia, and 15 °C or 0 °C at 101.325 kPa.',
 'In Metric mode a select next to it sets the Sm³ basis: “Sm³ = scf base” (1 Sm³ = 35.3147 scf at the Std base) or “Sm³ at 15 °C” (15 °C and 101.325 kPa, referred from the Std base). It is saved with the project.',
 '**1,5** turns on the decimal comma: results read 1234,5 (no thousands separator) and 12,5 typed is read as 12.5.',
+'**Site atmospheric pressure** (dashboard, Settings) turns gauge into absolute pressure on the metering and choke pages, [[testlog]], [[oilgas]], [[seprate]], [[sephand]] and [[prv]] (gas, steam). Blank: each page’s default.',
+'A result on screen is worked out again (on [[orifice]] after you change an input). Captured results of other pages are marked out of date. The base conditions do not follow it.',
 'PRiSM works in oilfield units only, and says so at the top of the page in Metric mode.'])] },
 { id: 'reports', title: 'Reports', body: [
 L(['**Export buttons** on each calculator page: **Copy results** (text; tables tab-separated), **PDF**, **PNG** (charts), **CSV** and **JSON** of the inputs and results.',
@@ -173,6 +175,9 @@ S('integrity', 'Steps from the Test Data Sheet on ②: seal length on ④; heati
 { id: 'dkill', title: 'Find a kill rate for an open flow', purpose: 'Worst-case rate, then the kill density or pump rate.', steps: [
 S('wellperf', 'Run worst-case discharge in step ⑤.', 'rate per path'),
 S('wellkill', 'Open Dynamic Kill, Take the Well Performance worst case, Calculate.', 'kill density, kill rate')] },
+{ id: 'bullhead', title: 'Bullhead a well with a tapered tubing', purpose: 'Volumes by section from the drawing.', steps: [
+S('schematic', 'Draw or paste the casing and the tubing; add packer, perforations, PBTD and survey.', 'sections'),
+S('wellkill', 'Take from the schematic; answer what it asks. Enter pressures, densities and pump data.', 'volume, strokes, pressure limits')] },
 { id: 'wplan', title: 'Plan a deviated well', purpose: 'Design the path to a target and use it as the survey.', steps: [
 S('wellperf', 'In ③ open Well path plan, Build-hold: kick-off, build rate, target; check the doglegs.', 'planned path'),
 S('wellperf', 'Use the plan as the survey; the solve and Well Dynamics follow.', 'survey'),
@@ -188,7 +193,7 @@ S('schematic', 'Read the fit, the volumes and the notes under Checks. In your ow
 S('schematic', 'Well menu, Well Performance model: Send the strings.', 'both strings'),
 S('wellperf', 'Enter the reservoir, survey and perforations, solve, then open Liquid loading. Read the depth of the limit: it may be in the tubing above or below the string.', 'rate, loading margin')] },
 { id: 'pastetally', title: 'Turn a tally into a well drawing', purpose: 'From spreadsheet rows to a string.', steps: [
-S('schematic', 'Draw or import the casing first.', 'casing'),
+S('schematic', 'Draw or import the casing first, or paste a casing programme ([[schematic#programme|steps]]).', 'casing'),
 S('schematic', 'Tally, Paste a tally…: check the columns and the names, keep New tubing string, make it ([[schematic#tally|steps]]).', 'string tally'),
 S('schematic', 'Well menu, Well Performance model: Send the strings.', 'tubing and casing'),
 S('wellperf', 'Step ③ now has the strings; enter the survey and the perforations there.')] },

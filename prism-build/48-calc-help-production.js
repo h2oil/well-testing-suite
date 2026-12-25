@@ -104,7 +104,7 @@ var prism = {
 };
 
 var oilgas = {
-  route: 'oilgas', reviewed: V, reviewedSrc: 'b66e4988', units: 'dual',
+  route: 'oilgas', reviewed: V, reviewedSrc: '3f193e40', units: 'dual',
   keywords: ['GOR', 'CGR', 'meter', 'VCF', 'shrinkage'],
   purpose: 'Corrected oil rate from two meter readings, orifice gas rate, [[glossary#gor|GOR]] and CGR.',
   what: ['Oil: meter difference × meter factor × shrinkage × (1 − [[glossary#bsw|BS&W]]) × VCF. Gas: the [[aga3]] engine, flange taps.'],
@@ -124,7 +124,7 @@ var oilgas = {
   example: { title: 'The default inputs', setup: ['{{4.5|volume|1}} in 60 min, API 35, BS&W 2 %; plate {{2|lengthSmall}}, {{500|pressureG}}, {{50|pressureSmall60}}.'],
   result: ['Oil {{97.7|liquidRate|1}} (VCF 0.9719); gas {{3792.6|gasRateSmall|1}} (Cd 0.60315); GOR {{38809|gor}}.'],
   check: { kind: 'page', calc: 'calcOilGas', expectState: { 'oilgas.ok': true, 'oilgas.oil_stbd': 97.72, 'oilgas.gas_mscfd': 3792.55, 'oilgas.gor': 38809 }, tol: 0.001 } },
-  tips: ['A high GOR on a short interval is often a small meter difference.'],
+  tips: ['A high GOR on a short interval is often a small meter difference.', 'The [[start#units|site atmospheric pressure]] turns the separator gauge pressure into absolute, as on [[testlog]]; the result names it. Not set: {{14.696|pressureA|3}}.'],
   refs: [rf('API MPMS Ch. 11.1', 'API and VCF'), rf('AGA Report No. 3', 'orifice gas rate')],
   related: ['aga3', 'proving', 'solgor', 'prism'],
   shots: [view('Oil & Gas Rate page', [sel(1, '#og_m1')]),
@@ -478,7 +478,7 @@ var buildup = {
 function rt(n, s) { return { sel: s, n: n, at: 'right' }; }
 function sw(id, view, target, alt, caption, args, more, co, mask) { var o = { id: id, view: view, target: target, alt: alt, caption: caption, setup: [{ action: 'schemWell', args: args }].concat(more || []) }; if (co) o.callouts = co; if (mask) o.mask = mask; return o; }
 var schematic = {
-  route: 'schematic', reviewed: 'v6.1.1', reviewedSrc: '7f21f031', units: 'dual',
+  route: 'schematic', reviewed: 'v6.1.1', reviewedSrc: '914f1051', units: 'dual',
   keywords: ['well schematic', 'wellbore diagram', 'completion', 'casing', 'tubing', 'tally', 'packer', 'nipple', 'test string', 'assembly', 'serial number', 'QR code',
   'velocity string', 'siphon string', 'coiled tubing', 'inner string', 'hang-off', 'capillary', 'injection string', 'compare revisions'],
   purpose: 'Draws a well to depth from its casing, strings and tools, with a [[glossary#tally|tally]], checks, a drawing sheet and assembly records.',
@@ -521,13 +521,19 @@ var schematic = {
     tips: ['Part entries on one line with a semicolon.', 'Nipples: “XN nipple at 7000 ft, seal bore 2.75 in, id 2.65 in”. XN and RN are no-go nipples: the first use is asked, and so is a no-go bore that is missing or not smaller than the seal bore.', 'One entry is one Undo, as long as the page stays open.'] },
   { id: 'library', title: 'Build from the library', what: ['**Add to the string** has buttons for the common tools and a full list below. The line under the buttons says where it goes. On a phone, select ⊕ to open the library.',
     'Drag a tool onto the drawing to choose its depth, or select a row first: the tool goes below it. In the drawing, drag a tool to move it (by finger: select it first). **Template…** places a whole string; **Assembly…** holds the rows you kept.'] },
-  { id: 'tally', title: 'Paste a tally', what: ['Copy the rows with their heading row, units in the headings. Each row needs a name and a length, or a top and a bottom. Single joints of one pipe become one run.'],
+  { id: 'tally', title: 'Paste a tally', what: ['Copy the rows with their heading row, units in the headings. Each row needs a name and a length, or a top and a bottom. Single joints of one pipe become one run.',
+    'Feet and inches in one cell (“30 ft 6 in”) are read; with one mark, as 30-6 or in two columns, the page asks. Lines without a name under a pipe are asked: joints of that pipe?',
+    'Joints that come out too short for feet are asked: are they metres? Then choose Metres for that column. Nothing is converted without you.'],
     steps: ['Open **Tally** and select **Paste a tally…**.', 'Paste the rows. A table shows the meaning and unit of each column. Correct them there.', 'What the page assumed stands on a button: “Lengths are in feet: correct”. Press it only if true.',
       'Choose: a new tubing or casing string, replace, insert, or only fill in maker, part and serial numbers.', 'Then select **Make the string** or **Replace the rows**. One Undo takes it back.'],
     tips: ['**Copy the table** puts the tally on the clipboard.',
       'Ditto marks (a quote mark, ditto, do) take the cell above, for names, sizes, weight, grade and the like. The preview shows the values and a note counts them.',
       'Only filling in serial numbers: each goes to the row whose depth or length stands in its line. If that is not certain, or a number would be replaced, the page names the row and asks.'],
-    pitfalls: ['A casing programme, or two strings in one table, is refused: write one line per string in **Describe it**.'] },
+    pitfalls: ['Two strings in one table are refused: paste each one alone, or write one line per string in **Describe it**.', 'Two numbers in one cell (30 6), and feet and inches in a typed line, are refused: write “30.5 ft”.'] },
+  { id: 'programme', title: 'Paste a casing programme', what: ['A table with one string per line: String, OD, Weight, Grade, Hole, Top, Shoe and Cement top, in feet or metres. **Paste a tally…** and **Describe it** both read it and show each column and the strings.'],
+    steps: ['Copy the table with its headings and paste it.', 'What was taken for granted stands on the button: press it if it is right.', 'Select Make the strings: all of them, or none, in one Undo.'],
+    tips: ['Surface under the cement top is the ground level or the seabed of the well: enter the depth reference first.', 'Rows of one string: choose **New casing string** instead.'],
+    pitfalls: ['A liner needs its top. Tubing, tools, open hole, vertical depths alone and a cement top outside its string are refused, and nothing is stored.', 'A connection, a drift or an ID column is named and not stored.'] },
   { id: 'keep', title: 'The Keep depths rule', what: ['**Keep depths on** (the default): when a tool goes in, the nearest run of pipe below it that has no measured joints gives the length. The rows below that pipe keep their depths. When a tool goes out, such a run takes the length back.',
     '**Keep depths off**: a plain tally. A sleeve of {{4|length}} put in at {{5000|length}} moves every row below it down by {{4|length}}.',
     'A message names the pipe that gave the length and the rows that moved. With no such pipe, the rows below move too. Pipe with measured joints is only parted between two joints, so a tool may land a little off; the message gives both depths.'] },
