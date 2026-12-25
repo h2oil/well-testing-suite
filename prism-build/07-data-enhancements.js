@@ -133,7 +133,7 @@
     var GAUGE_TWIN = { psi: 'psig', bar: 'barg', kPa: 'kPag', MPa: 'MPag', 'kg/cm2': 'kg/cm2g', mbar: 'mbarg' };
     var RATE_UNITS_LIQ = [
         { v: 'bbl/d', label: 'STB/d (bbl/d)', factor: 1 },
-        { v: 'stb/d', label: 'stb/d',         factor: 1 },
+        { v: 'stb/d', label: 'STB/d (bbl/d)', factor: 1, same: 'bbl/d' },     // the same unit under the other spelling: read and stored, listed once
         { v: 'm3/d',  label: 'm³/d',          factor: 6.28981077 },
         { v: 'L/min', label: 'L/min',         factor: 1440 * 0.00628981077 },  // 9.0573 bbl/d
         { v: 'bbl/min', label: 'bbl/min',     factor: 1440 },
@@ -1203,6 +1203,7 @@
         var res = PRiSM_parseTextEnhanced(String(text == null ? '' : text));
         if (!res.rows.length) { st.parseErrors = res.errors; return false; }
         st.source = 'paste';
+        st.textHash = _fnv(String(text));
         st.workbook = null;
         st.sheetIdx = 0;
         st.sep = res.sep;
@@ -1243,14 +1244,29 @@
     }
     // A dataset committed from elsewhere (e.g. a DFIT demo) refreshes the Load Data card's active-dataset line; this tab's
     // own commits set their message after the commit, so theirs wins.
+    // views of the record in use, and that record coming back after a reload: a file that waits for its unit still waits
+    var KEEP_ASK = { restored: 1, crop: 1, tide: 1, 'tide-correction': 1, 'tide-reset': 1, deconvolution: 1, 'deconvolution-restore': 1, filter: 1, period: 1 };
     if (typeof W.addEventListener === 'function') {
-        // views of the record in use, and that record coming back after a reload: a file that waits for its unit still waits
-        var KEEP_ASK = { restored: 1, crop: 1, tide: 1, 'tide-correction': 1, 'tide-reset': 1, deconvolution: 1, 'deconvolution-restore': 1, filter: 1, period: 1 };
         W.addEventListener('prism:dataset-loaded', function (e) {
             if (!KEEP_ASK[String((e && e.detail && e.detail.source) || '')]) _markAsk(false);
+            _followExternal(String((e && e.detail && e.detail.source) || ''));
             if (_byId('prism_data_msg')) _setMsg(_askKeys(_getState()).length && W.PRiSM_importPending() ? _askHTML(_getState()) : _activeStatusHTML());
         });
         W.addEventListener('prism:dataset-cleared', function () { _markAsk(false); });
+    }
+    // A record committed from elsewhere (a DFIT demo, a build-up hand-off, a gauge record): the Summary and Preview cards show
+    // it, and the mapping cards follow the text that came with it. A project (its page is drawn again) and the views of the
+    // record in use keep their own way.
+    function _followExternal(src) {
+        var ds = W.PRiSM_dataset, st = _getState();
+        if (!ds || !ds.t || !ds.t.length || st.lastApplied === ds || KEEP_ASK[src] || src === 'project') return;
+        var withText = src === 'dfit-demo' || src === 'buildup' || src === 'sample';      // these put their own text in the box
+        if (!_byId('prism_data_preview')) { if (withText && st.rawRows) _resetState(); return; }     // read when the page is drawn
+        var ta = _byId('prism_data_paste'), text = ta ? ta.value : '';
+        if (withText && text.trim() && _fnv(text) !== st.textHash && _adoptText(text, false)) { st.fileName = _nameForText(text); _paintAll(); }
+        st.lastApplied = ds; st.sorted = false; st.errors = [];
+        if (st.fileName && ds.name && st.fileName !== ds.name) st.fileName = ds.name;
+        _renderPreview();
     }
     // Another well or another project was opened: the table that was read, its open unit and the box belong to the one before. All of it goes before the page is
     // drawn again, and the box takes the stored text of what was opened, so that no unit pick and no late save can carry the old numbers over (review of 6.1, GUI3-1, GUI3-2)
@@ -1433,9 +1449,11 @@
         if (mra) mra.onclick = function () {
             if (!W.PRiSM) W.PRiSM = {};
             if (!Array.isArray(W.PRiSM.multiRate)) W.PRiSM.multiRate = [];
+            if (typeof PRiSM_ratesBefore === 'function') PRiSM_ratesBefore();
             W.PRiSM.multiRate.push({ t: 0, q: 0 });
             if (typeof PRiSM_renderMultiRateRows === 'function') PRiSM_renderMultiRateRows();
             if (typeof PRiSM_persistMultiRate === 'function') PRiSM_persistMultiRate();
+            if (typeof PRiSM_ratesEdited === 'function') PRiSM_ratesEdited();
         };
 
         var fnl = _byId('prism_data_filename');
@@ -1953,7 +1971,9 @@
             var s = _byId(selId);
             if (!s) return;
             var open = !!(st.unknown && st.unknown[key]);
-            s.innerHTML = (open ? '<option value="" selected>— pick the unit —</option>' : '') + list.map(function (u) {
+            s.innerHTML = (open ? '<option value="" selected>— pick the unit —</option>' : '') + list.filter(function (u) {
+                return !open && list.some(function (x) { return x.v === current && x.same; }) ? u.v === current || !list.some(function (x) { return x.v === current && x.same === u.v; }) : !u.same;
+            }).map(function (u) {
                 return '<option value="' + u.v + '"' + (!open && u.v === current ? ' selected' : '') + '>' + u.label + '</option>';
             }).join('');
             s.onchange = function () {
