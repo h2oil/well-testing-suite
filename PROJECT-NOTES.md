@@ -33,7 +33,7 @@ faults below.
 - Known limits: a straight-line window typed by hand is lost on a reload; 30°15' typed into a survey cell is not read (the paste reads it); the depth unit in a heading is read for the survey only, not for strings or flowline tables; after a lift preset a well without lift keeps the start of
   that preset until another one is chosen; the sheet of a gauge workbook cannot be chosen; other pages see the filled-in azimuth of the well model; the mark "Inputs changed" in the page header stays until the next fit even when
   the input is set back; the Workbook button writes a nearly empty workbook on PRiSM without data; the choke Undo is in memory only; checked in Chromium only (no WebKit, Safari, Firefox or device).
-- Pictures: those of the changed routes taken again (234 files, 8,543,654 bytes, cap 8.55 MB unchanged). Text caps unchanged. Counts: 4344 tests in 444 files.
+- Pictures: those of the changed routes taken again (234 files, 8,548,058 bytes, cap 8.55 MB unchanged). Text caps unchanged. Counts: 4344 tests in 444 files.
 
 ## 2026-12-25 — v6.2.1 "Typed units, safety pages and live data" (both platforms)
 
