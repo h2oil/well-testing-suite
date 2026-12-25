@@ -19,6 +19,7 @@ module.exports = [
   {
     name: 'SVH1 nobody sees a picture that is not ready: today\'s views, no Picture rows, the same menus; its choice and switches survive reading and writing', wp: WP, opts: { fromSources: true, console: 'capture' },
     async run(app, assert) {
+      ['cad', 'pid'].forEach((id) => { app.win.WTS_simView.def(id).ready = false; });                      // both are ready since 6.4
       const log = []; classic3d(app, log); const A = stand(app, 'fa', '2d'); stand(app, 'ga', '3d'); const L = app.win.WTS_live;
       const x = open(app, { mode: '3d', picTest: false, picOpt: { section: true, n: 2, bad: { a: 1 }, 'no-key': 1, long: 'x'.repeat(50) }, pic2d: 'fa' }); await app.flushAsync(600);
       eq(assert, [x.D.pic('3d'), x.D.pic('2d'), log, L.picture('3d'), L.picture('2d'), x.viz.getAttribute('data-pic')], ['classic3d', 'classic2d', ['classic3d'], 'classic3d', 'classic2d', 'classic3d']);
@@ -47,7 +48,7 @@ module.exports = [
     name: 'SVH3 menus and keys come from the picture: views by their keys, zoom, fit, its switches, no entry for an empty list; the choice of the picture is stored and used at once', wp: WP, opts: { fromSources: true, console: 'capture' },
     async run(app, assert) {
       classic3d(app); const A = stand(app, 'fa', '2d', { label: 'Sheet A', caps: { overlays: ['phase'], quality: ['auto'] } }), x = open(app); await app.flushAsync(400); A.log(); app.click(x.tb('max')); app.flush(100); A.log();
-      app.click(x.tb('viewmenu')); eq(assert, x.menu().filter((t) => t !== 'P&ID'), ['Overview', 'Tank side', 'Zoom in', 'Zoom out', 'Fit the whole spread', 'Section', 'Sheet A*', 'Classic 2D', 'All*', 'Off']); eq(assert, x.heads(), ['Picture', 'Drawn as', 'Labels', 'Readings', 'More'], 'no Colour by, no Quality: one entry each');
+      app.click(x.tb('viewmenu')); eq(assert, x.menu().filter((t) => t !== 'P&ID'), ['Overview', 'Tank side', 'Zoom in', 'Zoom out', 'Fit the whole spread', 'Section', 'Sheet A*', 'Classic 2D', 'All*', 'Off']); eq(assert, x.heads(), ['Views', 'Picture', 'Labels', 'Readings', 'More'], 'no Colour by, no Quality: one entry each');
       app.click(x.item('zoom', '1.25')); app.click(x.item('zoom', '1.25')); app.click(x.item('fit')); if (!K.isOpen(app, 'view')) app.click(x.tb('viewmenu')); app.click(x.item('picopt', 'section')); assert.strictEqual(A.log(), 'zoomBy(1.25) zoomBy(1.25) fit() setOption(section,true)'); assert.strictEqual(x.prefs().picOpt.section, true);
       assert.ok(x.menu().indexOf('Section*') > 0, 'stays open, ticked'); app.click(x.tb('viewmenu')); ['3', '1', 'h', '+', '-', 'l', 'o'].forEach((k) => x.key(k)); assert.strictEqual(A.log(), 'view(tanks) view(overview) zoomBy(1.25) zoomBy(0.8) setLabels(off)', 'key 1 and O: the picture has no such view and does not turn');
       app.click(x.tb('viewmenu')); app.click(x.item('picture', 'classic2d')); await app.flushAsync(300); eq(assert, [A.last().disposed, x.D.pic('2d'), x.prefs().pic2d, x.viz.hasAttribute('data-sheet'), app.canvasTexts('wts_cv').length > 0], [true, 'classic2d', 'classic2d', false, true]);

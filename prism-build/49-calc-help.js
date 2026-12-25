@@ -684,7 +684,7 @@
       try { s = G.PRiSM_currentStep(); m = G.PRiSM_activeModeExt().help; } catch (e) {}
       return { section: m ? m[d ? 5 : s] : d ? 'tools' : 'step-' + s };
     }
-    if (page === 'wts') return { part: 'reference' };
+    if (page === 'wts') { var w = byId('wts_live'), F = w && w.__frame; return { part: (F && F.panes && F.panes.id()) || 'live' }; }      // the topic of the open tab
     if (page === 'schematic' && G.WTS_schem_page) {
       var v = G.WTS_schem_page.view();
       if (/^(tally|sheet|assemblies)$/.test(v)) return { part: v };

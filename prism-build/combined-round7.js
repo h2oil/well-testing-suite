@@ -11423,6 +11423,8 @@ var VIEWS = [['overview', 'Overview', '0'], ['wellhead', 'Wellhead & Choke', '1'
 var OVERLAYS = [['phase', 'Phase'], ['pressure', 'Pressure'], ['temperature', 'Temperature'], ['erosion', 'Erosion']];
 var QUALS = [['auto', 'Auto'], ['high', 'High'], ['medium', 'Medium'], ['low', 'Low']];
 var LABEL_MODES = [['all', 'All'], ['equip', 'Equipment'], ['off', 'Off']];
+// the part of the help that explains an item (docs/UI-PLAN.md 6.2)
+var HELP_OF = { wellhead: 'live', esd: 'live', choke: 'choke', heater: 'heater', separator: 'separator', flare: 'lp', surge: 'surge', pump: 'gauge', gauge: 'gauge', desander: 'desander', surge2: 'surge2', heaterChoke: 'ck2', lp: 'lp' };
 var INPUT_FOR = { wellhead: 'wts_Pwh', esd: 'wts_Pwh', choke: 'wts_bean', heater: 'wts_Thtr', separator: 'wts_Psep',
     surge: 'wts_Psurge', pump: 'wts_nps6', gauge: 'wts_gtCap', flare: 'wts_nps5', desander: 'wts_sandPptb', surge2: 'wts_surge2Cap',
     heaterChoke: 'wts_bean2', lp: 'wts_lpNps' };
@@ -12043,7 +12045,7 @@ var CSS = [
 '.wtsl-grab{display:none;width:36px;height:4px;border-radius:2px;background:#484f58;margin:7px auto 0;flex:none}',
 '.wtsl-viz[data-bp=sm] .wtsl-grab{display:block}',
 '.wtsl-ch{display:flex;align-items:center;gap:8px;height:48px;padding:0 6px 0 12px;border-bottom:1px solid var(--hmi-line);flex:none}',
-'.wtsl-ch .n{font-size:17px;color:var(--hmi-sel)}',
+'.wtsl-ch-q{font-weight:700;margin-right:-4px}.wtsl-ch .n{font-size:17px;color:var(--hmi-sel)}',
 '.wtsl-ch .tt{min-width:0;flex:1 1 auto}.wtsl-ch .tt b{display:block;font:700 12px/1.2 var(--hmi-mono)}.wtsl-ch .tt span{display:block;font-size:11px;color:#8b949e;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}',
 '.wtsl-chip{font:700 9.5px/1 system-ui;letter-spacing:.7px;padding:4px 7px;border-radius:10px;background:rgba(63,185,80,.14);color:#56d364;text-transform:uppercase}',
 '.wtsl-chip[data-s=alarm]{background:rgba(248,81,73,.18);color:#ff7b72}.wtsl-chip[data-s=warn]{background:rgba(210,153,34,.18);color:#e3b341}',
@@ -12186,7 +12188,7 @@ var CSS = [
 '.wtsl-p--rig .wts-row[aria-disabled=true]:not([data-act=rigall]){flex-wrap:wrap;height:auto;padding-block:6px;gap:0 8px}.wtsl-p--rig .wts-row[aria-disabled=true]:not([data-act=rigall])>small{flex:1 0 100%;text-align:left;white-space:normal;max-width:none;margin:0;line-height:15px}',
 '#wts_bean_cell .fg-item>input+:is(.wts-u,.wts-u0){display:none}',      // the unit button of the units layer: here the place belongs to the choke leg, the unit stands in the open cell
 '.wts-bar .wts-p{max-height:calc(100vh - 112px)}.main[data-w=s] .wts-bar .wts-p{max-height:calc(100vh - 212px)}@media (min-height:700px){.main:is([data-w=xl],[data-w=l]) .wtsl-p--view:not([hidden]){column-count:2;column-gap:10px;min-width:460px;max-width:460px}}.wtsl-p--view .wts-row{break-inside:avoid}.wtsl-p--view .wts-h{break-after:avoid}',
-'.is-all #wts_res>.rbox{margin:0 0 8px!important}',
+'.is-all #wts_res>.rbox{margin:0 0 8px!important}#wts_res .rrow{align-items:flex-start}',
 '.wtsl-state{display:inline-flex;align-items:center;gap:6px;font-weight:600;color:var(--green)}.wtsl-state::before{content:"";width:8px;height:8px;border-radius:50%;background:currentColor}.wtsl-state[data-s=paused]{color:var(--text2)}.wtsl-state[data-s=trip]{color:var(--red)}.wtsl-state[data-s=manual]{color:var(--yellow)}',
 '.main:is([data-w=l],[data-w=m]) .x-tot .x-w,.wtsl-st.has-more .x-tot .x-w,.main[data-w=s] .wtsl-st .x-tot,.main[data-w=s] .wtsl-psu,.main[data-w=m] .wtsl-st.has-more .x-tot{display:none}',
 /* a low window: the alarm line is there only while an alarm is; the last message stands in the status line */
@@ -14762,7 +14764,7 @@ function createController(vizEl, mopts) {
         cardId = id;
         var spec = cardSpec(id), st = state();
         var h = '<div class="wtsl-grab"></div><div class="wtsl-ch"><span class="n">' + (stepMap(st)[id] || STEP[id] || '') + '</span><div class="tt"><b>' + TAG[id] + '</b><span>' + esc(NAME[id]) + '</span></div>' +
-            '<span class="wtsl-chip" data-cref="chip">OK</span><button type="button" data-wts-ui class="wtsl-b ic" data-act="card-close" aria-label="Close" title="Close (Esc)">' + ICON.x + '</button></div>' +
+            '<span class="wtsl-chip" data-cref="chip">OK</span><button type="button" data-wts-ui class="wtsl-b ic wtsl-ch-q" data-act="card-help" aria-label="Help about ' + esc(TAG[id]) + '" title="Help about ' + esc(TAG[id]) + '">?</button><button type="button" data-wts-ui class="wtsl-b ic" data-act="card-close" aria-label="Close" title="Close (Esc)">' + ICON.x + '</button></div>' +
             '<div class="wtsl-cb">' + (spec.actions ? '<div class="wtsl-act" data-cref="act"></div>' : '') + '<div class="wtsl-rigout" data-cref="rigout" hidden></div><div class="wtsl-kv">';
         spec.rows.forEach(function (r, i) {
             var vis = true; if (r[4]) { try { vis = !!r[4](st); } catch (e) { vis = false; } }
@@ -14776,7 +14778,7 @@ function createController(vizEl, mopts) {
         if (spec.widget) h += '<div data-cref="wg"></div>';
         if (spec.note) h += '<div class="wtsl-note">' + esc(spec.note) + '</div>';
         h += '</div><div class="wtsl-cf"><button type="button" data-wts-ui class="wtsl-link" data-act="card-edit">Set-up →</button></div>';
-        E.card.innerHTML = h;
+        E.card.innerHTML = h; E.card.setAttribute('data-help', HELP_OF[id] || 'live');
         cardRefs = { spec: spec };
         Array.prototype.forEach.call(E.card.querySelectorAll('[data-cref]'), function (e) { cardRefs[e.getAttribute('data-cref')] = e; });
         renderCardActions(st);
@@ -16453,6 +16455,7 @@ function createController(vizEl, mopts) {
             case 'drawer-close': toggleDrawer(false); break;
             case 'focus': if (v && EQ_IDS.indexOf(v) >= 0) { closeVin(); focusOn(v); openCard(v); } break;
             case 'card-close': closeCard(); break;
+            case 'card-help': { var H = G.WTS_help, hk = HELP_OF[cardId] || 'live'; if (H && typeof H.open === 'function') H.open('wts', { section: hk, part: hk }); break; }
             case 'card-edit': editInputs(cardId); break;
             case 'bean': { var b = readHost('wts_bean'); if (isNum(b)) { var nb = clamp(b + (+v), 4, 128); setHostInput('wts_bean', nb, null, 'change'); toast('CK-101 adjustable bean ' + nb + '/64″' + SETTLE_TXT); } later(function () { renderCardActions(state()); }, 0); break; }
             case 'ckleg': setLeg(v); break;

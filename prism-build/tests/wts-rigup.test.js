@@ -38,6 +38,7 @@ function inv(st) {
     gO: st.gauge.tanks[0].Vo_stb + st.gauge.tanks[1].Vo_stb, gW: st.gauge.tanks[0].Vw_bbl + st.gauge.tanks[1].Vw_bbl };
 }
 function openWts(app) {
+  require('./_harness.js').classicPictures(app);   // the classic pictures are the subject here
   const b = app.find('.nav-btn[data-p="wts"]');
   if (!b) throw new Error('no Well Test Simulator sidebar button');
   app.click(b); app.flush(500);
@@ -301,10 +302,12 @@ module.exports = [
       assert.ok(['desander', 'surge2', 'heaterChoke'].every((k) => sw(k).getAttribute('aria-checked') === 'false'), 'optional items off');
       const order = Array.from(card.querySelectorAll('[data-rig]')).map((b) => b.getAttribute('data-rig'));
       assert.deepStrictEqual(order, FU.RIG_ORDER, 'process order');
-      assert.ok(/LCV-201, LCV-202/.test(card.textContent), 'intro: both surge tanks transfer on their own vessel pressure');
+      // 6.4: the introduction of the card is one line; how the tanks transfer (own vessel pressure, no pump) is told by its help topic
+      const guide = (app.win.WTS_help.load(), JSON.stringify(app.win.WTS_helpContent.guides.wts.parts.filter((p) => p.id === 'rigup')));
+      assert.ok(/LCV-201/.test(guide) && /LCV-202/.test(guide), 'both surge tanks transfer on their own vessel pressure');
       assert.ok(sw('esd').disabled && sw('choke').disabled, 'ESD / choke locked');
       assert.ok(!sw('heater').disabled && sw('heater').getAttribute('aria-checked') === 'true', 'heater on by default');
-      assert.ok(/no pump between the surge tank and the gauge tank/i.test(card.textContent), 'transfer explained');
+      assert.ok(/no pump/i.test(guide), 'transfer explained');
       // heater and surge tank out from the card
       app.click(sw('heater')); app.click(card.querySelector('[data-rig="surge"]'));
       let st = live.getState();

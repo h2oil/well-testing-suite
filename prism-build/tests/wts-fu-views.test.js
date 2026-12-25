@@ -22,6 +22,7 @@ const J = (o) => JSON.parse(JSON.stringify(o));
 const text = (el) => String(el ? el.textContent : '').trim();
 
 function openWts(app) {
+  require('./_harness.js').classicPictures(app);   // the classic pictures are the subject here
   const b = app.find('.nav-btn[data-p="wts"]');
   if (!b) throw new Error('no Well Test Simulator sidebar button');
   app.click(b); app.flush(500);

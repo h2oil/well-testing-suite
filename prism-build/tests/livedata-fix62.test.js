@@ -54,7 +54,7 @@ function setup(app, extra) {
   M.saveConfig(cfg);
   return { M, S, set, cfg: () => M.getConfig() };
 }
-const wellos = (app, ui) => { app.storage.setItem('wts_wellos_ui', JSON.stringify(ui)); app.hook.nav('wellos'); app.flush(10); return app.win.WTS_modbus.wellos.controller(); };
+const wellos = (app, ui) => { require('./_harness.js').classicPictures(app); app.storage.setItem('wts_wellos_ui', JSON.stringify(ui)); app.hook.nav('wellos'); app.flush(10); return app.win.WTS_modbus.wellos.controller(); };
 const LIVE = { whp: { v: 849, q: 'good' }, wht: { v: 95, q: 'good' }, choke_dn_p: { v: 180, q: 'good' }, choke_bean: { v: 24, q: 'good' }, esd_open: { v: 1, q: 'good' }, surge_p: { v: 150, q: 'stale' } };
 
 module.exports = [

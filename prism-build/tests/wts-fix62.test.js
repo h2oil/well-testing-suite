@@ -14,6 +14,7 @@ const K = require('./_wts-frame');
 const WP = 'WX62';
 const text = (el) => String(el ? el.textContent : '').trim();
 function openWts(app) {
+  require('./_harness.js').classicPictures(app);   // the classic pictures are the subject here
   app.click(app.find('.nav-btn[data-p="wts"]')); app.flush(500);
   const s = app.win.WTS_live && app.win.WTS_live.getSim && app.win.WTS_live.getSim();
   if (!s) throw new Error('live simulator did not start');

@@ -5,16 +5,16 @@
     G.WTS_helpContent = G.WTS_helpContent || { guides: {}, factories: [] };
     G.WTS_helpContent.factories = G.WTS_helpContent.factories || [];
     G.WTS_helpContent.factories.push({ group: 'simcourse', routes: [], build: function () {
-    var BASE = 'Base set-up: **Restore full rig-up** in the **Rig-up** card, form defaults, **Start → At steady flow**, then **Alarms → Ack all**.';
+    var BASE = 'Base set-up: **Restore full rig-up** on **Set-up**, default values, **Start → At steady flow**, then **Alarms → Ack all**.';
     var DEF = { wts_Pwh: 3000, wts_Twh: 180, wts_Qg: 10, wts_Qo: 1000, wts_Qw: 200, wts_bean: 32, wts_bypass: '0', wts_Psep: 150, wts_Psurge: 25 };
     var course = [
         { id: 'ex1', title: 'Normal test: line up, stabilise and read the spread', keywords: ['HUD', 'critical flow', 'set point', 'reading'],
             goal: 'Find every reading of a normal test and explain why the choke is in critical flow.',
-            setup: [BASE, 'Select **2D**: the clearest view on a projector.'],
+            setup: [BASE, 'Select **2D**: the P&ID is the clearest view on a projector.'],
             steps: ['Check the clock runs (**Play**) at speed **×10**.', 'Read the live values under the strip and in the status line: **WHP**, **Bean** (in and out), **Sep P**, **Surge**, then **Gas**, **Oil**, **Water**, **GOR** and **Water cut**.',
             'Open the CK-101 card: **Regime**, **Downstream P**, **Capacity**, **J-T ΔT**.',
             'On the V-101 card select **+** twice next to **PCV-101 SP** ({{160|pressureG}}); watch **Setpoint** ramp.',
-            'Follow the trends strip (in 3D: **Trends**) for 10 minutes of sim time, then set the SP back to {{150|pressureG}}.'],
+            'Follow the tab **Trends & log** for 10 minutes of sim time, then set the SP back to {{150|pressureG}}.'],
             observe: ['Choke outlet about {{158|pressureG}} against {{2999|pressureG}} at the inlet: P2/P1 0.057, far below 0.55: **Critical**.',
             'Capacity {{15.14|gasRate}} for {{10|gasRate}} asked: the bean is not limiting.', 'J-T cooling about {{54|tempDelta}}: choke outlet about {{126|temperature}}, heater outlet {{150|temperature}}.',
             'The set point ramps at about {{2|pressure}} per second and the separator pressure follows it.'],
@@ -33,7 +33,7 @@
             debrief: ['What would make this choke go subcritical?', 'Which readings would you log every 15 minutes?', 'Where would you look first if GOR jumped?'] } },
         { id: 'ex2', title: 'Choke capacity and bean selection', keywords: ['bean', 'CHOKE_LIMIT', 'capacity', 'flow-limited'],
             goal: 'See what happens when the bean is too small for the gas rate, and size it back.', setup: [BASE],
-            steps: ['Set **Gas Rate** to {{14|gasRate}}; open the CK-101 card.', 'Select **−** once: the bean goes to 30/64.', 'Open **Alarms**. Watch CHOKE_LIMIT and the HUD **Gas**, **Oil** and **Water**.',
+            steps: ['Set **Gas Rate** to {{14|gasRate}}; open the CK-101 card.', 'Select **−** once: the bean goes to 30/64.', 'Open **Alarms**. Watch CHOKE_LIMIT and the readings of **Gas**, **Oil** and **Water** on top.',
             'Select **−** again (28/64) and read **Capacity**.', 'Select **+** until the alarm clears (32/64), then once more (34/64): it stays clear.'],
             observe: ['On 30/64 the capacity is {{13.3|gasRate}}: CK-101 raises CHOKE_LIMIT and gas, oil and water are all cut by about 5 %.',
             'Capacity follows the bean area: 15.14 × (30/32)² ≈ 13.3.', 'The design warnings in **Alarms** say “Choke is flow-limited — bean 30/64”.'],
@@ -71,7 +71,7 @@
             debrief: ['What would you check on a real LCV-102?', 'How long did you have between LAH and LSHH?', 'What does a trip cost the test?'] } },
         { id: 'ex5', title: 'ESD and restart', keywords: ['ESD', 'SDV-101', 'shut-in', 'restart', 'build-up'],
             goal: 'Shut in with the ESD, watch the wellhead pressure build and bring the well back.', setup: [BASE],
-            steps: ['At steady flow select **ESD** in the toolbar.', 'Open the SDV-101 card and watch **Travel**.', 'Watch **WHP** on the HUD for 5 minutes of sim time.',
+            steps: ['At steady flow select **ESD** in the toolbar.', 'Open the SDV-101 card and watch **Travel**.', 'Watch the reading of **WHP** for 5 minutes of sim time.',
             'Select **Reset ESD**.', 'Watch the flow return and the alarms during the start-up.'],
             observe: ['SDV-101 closes in 5 seconds and opens in 15 seconds.', 'WHP builds toward 1.2 × the flowing WHP (time constant 300 seconds): about {{3300|pressureG}} after 5 minutes.',
             'After the reset, low alarms are held off for a 180-second start-up grace.'],
@@ -115,9 +115,9 @@
         { id: 'ex8', title: 'Hydrates and the heater', keywords: ['hydrate', 'J-T', 'heater', 'bypass', 'cold'],
             goal: 'See where hydrates can form, and what the heater does about it.',
             setup: [BASE],
-            steps: ['In the form set **Wellhead Temp** to {{60|temperature}} (live, no Reset).', 'Watch the choke outlet temperature and the hydrate alarms in **Alarms**.',
+            steps: ['In the line on top set **Wellhead Temp** to {{60|temperature}} (live, no Reset).', 'Watch the choke outlet temperature and the hydrate alarms in **Alarms**.',
             'Open the H-101 card and select **Bypass** (ON). See how far the hydrate risk spreads.', 'Select **Bypass** again (OFF). Watch the heater outlet warm back up.',
-            'In 3D select **Colour → Temperature**.'],
+            'In **View** select **Temperature** under Colour by.'],
             observe: ['J-T cooling of at least {{78|tempDelta}} takes the choke outlet below {{-18|temperature}}; hydrate point about {{38|temperature}}.',
             'Even upstream of the choke, {{60|temperature}} is below the {{79|temperature}} hydrate point at {{3000|pressureG}}.', 'With the heater in, the risk ends at the heater; bypassed, it reaches the separator and the flare line.',
             'At {{180|temperature}} wellhead temperature the outlet is about {{126|temperature}}: about {{88|tempDelta}} of margin.'],
@@ -144,7 +144,7 @@
             keywords: ['cushion', 'burner', 'boom', 'clean-up', 'unload', 'production pressure', 'separator pressure', 'bypass'],
             intro: [{ h: 'Which pressure goes where' }, 'Well testers use “production pressure” for two different things, so check which one you have.', PRESS, CTRL],
             today: ['Without the bypass destination (an older simulator): with V-101 in lower **Surge Tank Pressure** in steps of {{10|pressure||imp}} at most, then **Operating Pressure** to about {{15|pressureG}}; then switch V-101 out (lowering it after that trips PSHH-101). Raise both before V-101 goes back in.'],
-            afterSim: [{ list: ['In **Dynamic Simulation** set **With V-101 out, well stream to** → **Burner / flare line**; switch V-101 (**Test separator**) out. Leave Operating and Surge Tank Pressure.',
+            afterSim: [{ list: ['On **Set-up** set **With V-101 out, well stream to** → **Burner / flare line**; switch V-101 (**Test separator**) out. Leave Operating and Surge Tank Pressure.',
             'Form: the flowing WHP in **Wellhead Pressure**, the expected rates. Keep H-101 in and warm.',
             '**Start**, With a cushion opens **Cushion unload (clean-up)**: **Cushion volume**, **Cushion SG**, **Unload rate**, **Tubing**, **Tubing depth** ({{50|volume}}, SG 1.03, {{1500|liquidRate}}, 3-1/2″ to {{10000|length}}), **Start**.',
             'Run at **×60**. The WHP target drops to about {{1700|pressureG}} (the gauge bottoms near {{1840|pressureG}} after about 3 minutes) and rises as the column unloads; the choke outlet stays near {{5|pressureG}}.',
@@ -158,8 +158,8 @@
             keywords: ['production line', 'export line', 'header', 'production pressure', 'line pressure', 'back pressure'],
             intro: [{ h: 'Which pressure goes where' }, 'The flowing WHP goes in **Wellhead Pressure**; the production-line pressure in **Operating Pressure** with V-101 in.', PRESS],
             today: ['Without the bypass destination (an older simulator): V-101 in, **Operating Pressure** = the line pressure plus the header line loss.'],
-            afterSim: [{ list: ['In **Dynamic Simulation**: **With V-101 out, well stream to** → **Production line**, **Production line pressure** = the tie-in pressure (0 to {{1440|pressureG}}).',
-            'Rig-up: switch V-101 out. FS-401 may be out too: tank relief then goes to vent (HUD **To vent**).',
+            afterSim: [{ list: ['On **Set-up**: **With V-101 out, well stream to** → **Production line**, **Production line pressure** = the tie-in pressure (0 to {{1440|pressureG}}).',
+            'Rig-up: switch V-101 out. FS-401 may be out too: tank relief then goes to vent (FS-401 card, **To vent**).',
             'At {{300|pressureG}} the choke outlet is about {{308|pressureG}}, P2/P1 0.107, **Critical**; totals in **To production line**.',
             'Tie-in NRV-501 / XV-501; shut in, NRV-501 holds the spread at line pressure. PSHH-104 (H-101 outlet) trips SDV-101 at 90 % of the {{1440|pressureG}} bypass-path rating: a line above about {{1290|pressureG}} shuts the well in (the page warns), the ESD resets only below it. SEPBY_RATING: choke outlet above the rating.',
             'A line pressure near the choke inlet makes CK-101 subcritical (WHP {{1000|pressureG}} into {{600|pressureG}}: P2/P1 0.61); a real rate would then follow the line.'], ordered: true },
@@ -177,7 +177,7 @@
     var S = G.WTS_sim, O = (S && S.RIG_OPTIONAL) || [], EQ = O.indexOf('desander') >= 0 && O.indexOf('surge2') >= 0;
     scenarios.push({ id: 'FS-5', title: 'Clean-up to the tanks: V-101 out to the surge tank', keywords: ['clean-up', 'flow-back', 'surge tank', 'tanks', 'cushion', 'PSHH-201'],
         intro: ['A low-gas clean-up can skip the separator: T-201 takes the whole stream, PCV-201 vents its gas to the LP flare line, LCV-201 sends the liquid on to T-301.'],
-        today: [{ list: ['In **Dynamic Simulation** keep the V-101-out destination **Surge tank T-201**. Set **Gas Rate** to {{1|gasRate}}.',
+        today: [{ list: ['On **Set-up** keep the V-101-out destination **Surge tank T-201**. Set **Gas Rate** to {{1|gasRate}}.',
             'Start **Cushion unload (clean-up)** from the **Start** menu, then at once switch V-101 (**Test separator**) out: the column holds the gas back (before the start PSHH-201 trips in seconds).',
             'SEPBY_SURGE_CAP: PCV-201 takes about {{0.15|gasRate|2}} below PSHH-201; the steady result warns: PSHH-201 TRIP. At **×60** about {{26|volume}} of water reaches T-301 by breakthrough.',
             'Breakthrough after about 41 minutes: the gas returns at the well rate, PAH-201, then PSHH-201 shuts the well in 4 minutes later, unless V-101 went back in first.'], ordered: true },
@@ -186,8 +186,8 @@
     var DS = '**Upsets → Sand / proppant flow-back (clean-up)**', OUT = function (n) { return 'Finally switch **' + n + '** out in **Rig-up**: **Restore full rig-up** does not remove it.'; };
     course.push({ id: 'ex9', title: 'Sand and the desander DS-101', keywords: ['sand', 'desander', 'DS-101', 'proppant', 'dump', 'erosion'],
         goal: 'Catch flow-back sand upstream of the choke, dump the accumulator safely and see what a bypass does to the bean.',
-        setup: [BASE, 'In the **Rig-up** card switch **Cyclonic desander (upstream of the choke)** in. DS-101 sits between SDV-101 and CK-101.'],
-        steps: ['Open the DS-101 card. Read **ΔP**, **Cut size**, **Capture** and **Rating**.', 'Start ' + DS + ' and run at **×60**. Watch **Accumulator** and the HUD line DS-101 sand.',
+        setup: [BASE, 'On **Set-up** switch **Cyclonic desander (upstream of the choke)** in. DS-101 sits between SDV-101 and CK-101.'],
+        steps: ['Open the DS-101 card. Read **ΔP**, **Cut size**, **Capture** and **Rating**.', 'Start ' + DS + ' and run at **×60**. Watch **Accumulator** and the sand part of the status line.',
             'At LAH-103 select **Dump sand** and confirm. Follow **Dump**: ISOLATING, BLEEDING, FLUSHING, EQUALISING, REOPENING.',
             'After the dump set **Bypass** ON for 2 minutes and watch **To choke** and **Choke erosion**. Then set it OFF.', 'Variant: select **ESD** during a dump: it is HELD. After **Reset ESD** select **Resume dump** or **Abort dump**.', OUT('Cyclonic desander (upstream of the choke)')],
         observe: ['Clean ΔP about {{3.9|pressure|1}}, cut size about 40 µm, about 95 % of the formation sand caught; the choke inlet is lower by the ΔP.',
@@ -202,7 +202,7 @@
             debrief: ['How would you spot a washed-out liner?', 'What would a passing upper isolation do to the dump?', 'How often would you dump on this well?'] } });
     course.push({ id: 'ex10', title: 'Second surge tank T-202', keywords: ['T-202', 'second surge tank', 'XV-202', 'LCV-202', 'route'],
         goal: 'Route the separator dumps to the two compartments of T-202 and learn which T-202 trips shut the well in.',
-        setup: [BASE, 'In the **Rig-up** card switch **Second surge tank** in. T-202 starts empty, XV-202A / B shut: A to fill, B to transfer.'],
+        setup: [BASE, 'On **Set-up** switch **Second surge tank** in. T-202 starts empty, XV-202A / B shut: A to fill, B to transfer.'],
         steps: ['Open the T-202 card: level, line-up, T-202A, T-202B, **Route**, LCV-202.', 'Under **Route** select **Both**. Watch **Share of dumps** and both tank pressures.',
             'Select **T-202**: XV-202A opens, then XV-201A closes (open new, then close old). Run at **×60**.', 'The trainer sets **Upsets → LCV-202 stuck closed (T-202 transfer)**: run to LSHH-202 on T-202 only, then on **Both**.',
             'Reset, route to T-202 and let the trainer set **Upsets → PCV-203 stuck closed (T-202 back-pressure)**.', OUT('Second surge tank')],
@@ -228,9 +228,9 @@
     if (HC) {
     course.push({ id: 'ex11', title: 'Staging the drop with the heater choke CK-102', keywords: ['CK-102', 'heater choke', 'staging', 'CHOKE2_LIMIT', 'CK1_SUBCRIT'],
         goal: 'Split the pressure drop between CK-101 and CK-102 and find which choke limits the rate.',
-        setup: [BASE, 'In the **Rig-up** card switch **Heater inlet choke** in (it needs H-101). CK-102 starts on 48/64, **On the heater inlet**.'],
+        setup: [BASE, 'On **Set-up** switch **Heater inlet choke** in (it needs H-101). CK-102 starts on 48/64, **On the heater inlet**.'],
         steps: ['Open the CK-102 card. Read **Upstream P** (between the chokes), **Regime**, **Pair capacity** and **Limiter**.', 'Open the CK-101 card and read its regime.',
-            'In the form set **Heater choke CK-102 bean** to 26. Watch the alarms and both cards.', 'Set it to 64, then back to 48.', 'On the H-101 card select **Bypass**: CK-102 goes out of line with it. Select it again.', OUT('Heater inlet choke')],
+            'On **Set-up** set **Heater choke CK-102 bean** to 26. Watch the alarms and both cards.', 'Set it to 64, then back to 48.', 'On the H-101 card select **Bypass**: CK-102 goes out of line with it. Select it again.', OUT('Heater inlet choke')],
         observe: ['On 48/64 about {{850|pressureG}} between the chokes: CK-101 P2/P1 0.29, **Critical**, and CK-101 limits the pair ({{15.14|gasRate}}).',
             'On 26/64 CK-102 limits: {{9.16|gasRate}} for {{10|gasRate}} asked (CHOKE2_LIMIT), CK-101 subcritical (CK1_SUBCRIT); about {{2730|pressureG}} between the chokes at that rate (page and live).',
             'On 64/64 about {{475|pressureG}} between the chokes.', 'Expected: the page warns that SITHP ({{3600|pressureG}}, estimated) is above the assumed {{1440|pressureG}} rating between the chokes; PAH-102 from 38/64 down ({{1296|pressureG}}).'],
@@ -247,30 +247,30 @@
         if (tgt) s.target = tgt;
         x.shots = (x.shots || []).concat([s]); x.blocks = (x.blocks || []).concat([{ shot: id }]);
     };
-    var C = function (n) { return course[n - 1]; }, F = function (id) { return scenarios.filter(function (s) { return s.id === id; })[0]; }, K = '.wtsl-icard', MN = '.wtsl-menu';
+    var C = function (n) { return course[n - 1]; }, F = function (id) { return scenarios.filter(function (s) { return s.id === id; })[0]; }, K = '.wtsl-icard', MN = '#wtsl_tb .wts-p:not([hidden])';
     add(C(1), 'view', 'The 2D view at steady flow: HUD and the levels and pressures strip', 'The simulator at steady flow (2D view)', [RUN(10, 60)], '', 'both');
-    add(C(2), 'ck101', 'CK-101 card on a 30/64 bean with the choke limit alarm', 'CK-101 on 30/64: capacity below the gas rate', [{ set: { '#wts_Qg': '14', '#wts_bean': '30' } }, RUN(10, 60), A('simCard', 'choke')], K);
+    add(C(2), 'ck101', 'CK-101 card on a 30/64 bean with the choke limit alarm', 'CK-101 on 30/64: capacity below the gas rate', [{ set: { '#wts_Qg': '14', '#wts_bean': '30' } }, A('simEnter'), RUN(10, 60), A('simCard', 'choke')], K);
     add(C(4), 'scen', 'Scenarios menu open with the fault list', 'The Scenarios menu', [A('simMenu', 'scen')], MN);
     add(C(4), 'v101', 'V-101 card with LCV-102 stuck closed', 'V-101 after LCV-102 sticks closed', [A('simFault', 'oilDumpStuckClosed'), RUN(10, 180), A('simCard', 'separator')], K);
     add(C(4), 'alarms', 'Alarm drawer: alarms and events', 'Alarms and Events', [A('simFault', 'oilDumpStuckClosed'), RUN(10, 300), A('simMenu', 'alarms')], '.wtsl-drawer');
     add(C(5), 'reset', 'Reset menu open', 'The Reset menu', [A('simMenu', 'resetmenu')], MN);
-    add(C(5), 'more', 'Phone toolbar with the More menu open', 'The More menu on a phone', [A('simMenu', 'more')], '', 'phone');
-    add(C(5), 'viewmenu', '3D view with the View menu (camera views) open', 'The View menu (3D only)', [V3, A('simMenu', 'viewmenu')], MN);
-    add(C(5), 'trends', 'Trends of pressures and levels in the 3D view', 'Trends', [V3, RUN(60, 600), A('simMenu', 'trends')], '#wts_viz');
+    add(C(5), 'more', 'Phone tool row with the More menu open', 'The More menu on a phone', [A('simMenu', 'more')], '', 'phone');
+    add(C(5), 'viewmenu', '3D view with the View menu open: views, colour, labels, picture', 'The View menu', [V3, A('simMenu', 'viewmenu')], MN);
+    add(C(5), 'trends', 'Tab Trends and log: charts of pressures, rates and levels, and the record', 'Trends & log', [RUN(60, 600), A('simTab', 'trends')], '#wts_pane_trends');
     add(C(6), 't301', 'T-301 card after the first batch', 'T-301 and its last batch', [RUN(600, 5400), A('simCard', 'gauge')], K);
     add(C(7), 't201', 'T-201 card: levels, pressure, LCV-201', 'The T-201 surge tank card', [RUN(10, 120), A('simCard', 'surge')], K);
-    add(C(8), 'temp3d', '3D view coloured by temperature', 'The 3D view with Colour → Temperature', [V3, A('simMenu', 'colour'), { click: MN + ' [data-v="temperature"]' }], '#wts_viz');
+    add(C(8), 'temp3d', '3D view coloured by temperature', 'The 3D view, colour by temperature', [V3, A('simMenu', 'viewmenu'), { click: MN + ' [data-act="overlay"][data-v="temperature"]' }], '#wtsl_stage');
     add(C(6), 'events', 'Events tab with the first batch entry', 'The batch entry in Events', [RUN(600, 5400), A('simMenu', 'alarms'), { click: '.wtsl-dtabs [data-v="events"]' }], '.wtsl-drawer');
     add(C(9), 'ds101', 'DS-101 card during sand flow-back', 'DS-101: ΔP, capture, accumulator and Dump sand', [A('simRigup', { desander: 'on' }), A('simFault', 'sandFlowback'), RUN(600, 3600), A('simCard', 'desander')], K);
     add(C(10), 't202', 'T-202 card: level, pressure, inlet, route', 'T-202: route, XV-202 and LCV-202', [A('simRigup', { surge2: 'on' }), RUN(10, 60), A('simCard', 'surge2')], K);
     var FL = { set: { '#wts_sepByDest': 'flare' } };
-    add(F('FS-1'), 'rigup', 'Rig-up card with V-101 out and its note', 'Rig-up: V-101 out for the burner', [FL, A('simRigup', { separator: 'off' })], '.wtsl-rig');
-    if (G.WTS_3d && +String(G.WTS_3d.version).split('.')[1] >= 5) add(C(2), 'ck3d', '3D Wellhead & Choke view: the CK-101 square manifold, adjustable leg in service', 'The CK-101 manifold in 3D', [V3, A('simMenu', 'viewmenu'), { click: MN + ' [data-act="view"][data-v="wellhead"]' }, A('simMenu', 'labels'), { click: MN + ' [data-act="labelset"][data-v="off"]' }, RUN(1, 2)], '#wts_viz');
+    add(F('FS-1'), 'rigup', 'Rig-up card with V-101 out and its note', 'Rig-up: V-101 out for the burner', [FL, A('simRigup', { separator: 'off' }), A('simTab', 'setup')], '#wtsl_rigup');
+    if (G.WTS_3d && +String(G.WTS_3d.version).split('.')[1] >= 5) add(C(2), 'ck3d', '3D Wellhead & Choke view: the CK-101 square manifold, adjustable leg in service', 'The CK-101 manifold in 3D', [V3, A('simMenu', 'viewmenu'), { click: MN + ' [data-act="view"][data-v="wellhead"]' }, A('simMenu', 'viewmenu'), { click: MN + ' [data-act="labelset"][data-v="off"]' }, RUN(1, 2)], '#wtsl_stage');
     if (HC) add(C(11), 'ck102', 'CK-102 card on 48/64: pressure between the chokes, pair capacity, limiter', 'The CK-102 heater inlet choke card', [A('simRigup', { heaterChoke: 'on' }), RUN(10, 60), A('simCard', 'heaterChoke')], K);
-    if (HC) add(C(11), 'ck2d', '2D view with CK-101 and CK-102 in series, CK-102 on 26/64', 'Two chokes in series in the live 2D view', [A('simRigup', { heaterChoke: 'on' }), { set: { '#wts_bean2': '26' } }, RUN(10, 60)], '#wts_viz');
-    add(F('FS-1'), 'cushion', 'Live view while the cushion unloads to the burner: WHP rising, CUSH_BURNER', 'Cushion unload to the burner line', [FL, A('simRigup', { separator: 'off' }), A('simMenu', 'scen'),
-        { click: MN + ' [data-act="cush-open"]' }, { click: '#wtsl_cush_start' }, { click: '#wtsl_cush_x' }, RUN(60, 1200)], '#wts_viz');
-    add(F('FS-3'), 'rigup', 'Rig-up card with DS-101 in', 'Rig-up with DS-101 in', [A('simRigup', { desander: 'on' })], '.wtsl-rig');
+    if (HC) add(C(11), 'ck2d', '2D view with CK-101 and CK-102 in series, CK-102 on 26/64', 'Two chokes in series in the live 2D view', [A('simRigup', { heaterChoke: 'on' }), { set: { '#wts_bean2': '26' } }, RUN(10, 60)], '#wtsl_stage');
+    add(F('FS-1'), 'cushion', 'Live view while the cushion unloads to the burner: WHP rising, CUSH_BURNER', 'Cushion unload to the burner line', [FL, A('simRigup', { separator: 'off' }), A('simMenu', 'resetmenu'),
+        { click: MN + ' [data-act="cush-open"]' }, { click: '#wtsl_cush_start' }, { click: '#wtsl_cush_x' }, RUN(60, 1200)], '#wtsl_stage');
+    add(F('FS-3'), 'rigup', 'Rig-up card with DS-101 in', 'Rig-up with DS-101 in', [A('simRigup', { desander: 'on' }), A('simTab', 'setup')], '#wtsl_rigup');
     return { guides: {}, course: course, scenarios: scenarios };
     } });
 })();

@@ -134,7 +134,7 @@ module.exports = [
     },
   },
   {
-    name: 'HELP page: PRiSM context opens the current step’s part; the simulator opens its reference part',
+    name: 'HELP page: PRiSM context opens the current step’s part; the simulator the topic of the open tab (6.4)',
     wp: WP, opts: false,
     run(_, assert, ctx) {
       const app = open(ctx), W = app.win;
@@ -157,7 +157,9 @@ module.exports = [
       app.hook.nav('wts');
       app.flush(200);
       app.key(app.el('pgBody'), 'F1');
-      assert.deepStrictEqual([W.WTS_help.view().route, W.WTS_help.view().sec], ['wts', 'reference']);
+      assert.deepStrictEqual([W.WTS_help.view().route, W.WTS_help.view().sec], ['wts', 'live']);
+      app.hook.nav('wts'); app.flush(200); app.el('wts_live').__frame.panes.open('setup'); app.flush(50); app.key(app.el('pgBody'), 'F1');
+      assert.deepStrictEqual([W.WTS_help.view().route, W.WTS_help.view().sec], ['wts', 'setup']);
     },
   },
   {
