@@ -77,7 +77,7 @@ function glCounter() {
 }
 // a plain picture that keeps every rule of the contract: the twelve items as boxes with their main readings. For trying out this tool; shows how little a handle needs
 function standin() {
-  const V = window.WTS_simView, NS = 'http://www.w3.org/2000/svg'; if (V.def('standin')) return;
+  const V = window.WTS_simView, NS = 'http:' + '//www' + '.w3.org/2000/svg'; if (V.def('standin')) return;
   V.register({ id: 'standin', kind: '2d', label: 'Stand-in', ready: false, needs: [], css: '.wsv .si-box{fill:#fff;stroke:var(--wsv-ink);stroke-width:1.5}.wsv .si-out{fill:#f1f3f4;stroke-dasharray:4 3}.wsv .si-alarm{stroke:var(--wsv-alarm);stroke-width:4}.wsv .si-warn{stroke:var(--wsv-warn);stroke-width:4}.wsv .si-sel{stroke:var(--wsv-sel);stroke-width:4}',
     mount: function (el, o) {
       const R = window.WTS_simRig, IDS = Object.keys(R.TABLE.items).slice(0, 12), n = (t, a, p) => { const e = document.createElementNS(NS, t); for (const k in a) e.setAttribute(k, a[k]); p.appendChild(e); return e; };

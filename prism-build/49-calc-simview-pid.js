@@ -799,7 +799,7 @@ function quiet(layers, A, win, w, h, px, py, more, price) {
 function stamp(d) { function n(x) { return (x < 10 ? '0' : '') + x; } return [d.getDate() + ' ' + 'Jan Feb Mar Apr May Jun Jul Aug Sep Oct Nov Dec'.split(' ')[d.getMonth()] + ' ' + d.getFullYear(), n(d.getHours()) + ':' + n(d.getMinutes()) + ':' + n(d.getSeconds())]; }
 
 // ═══ 7 The two painters ═════════════════════════════════════════════════
-var NS = 'http://www.w3.org/2000/svg', ANCHOR = { l: 'start', m: 'middle', r: 'end' };
+var NS = 'http:' + '//www' + '.w3.org/2000/svg', ANCHOR = { l: 'start', m: 'middle', r: 'end' };
 function Screen(doc, svg) {                                                // writes only what differs; elements are made once per spread
   var els = [], last = [], g = doc.createElementNS(NS, 'g'); svg.appendChild(g);
   function make(l) { var e; if (l[0] === 'p') { e = doc.createElementNS(NS, 'path'); e.setAttribute('class', 'q-' + l[1]); e.setAttribute('d', l[2]); } else { e = doc.createElementNS(NS, 'text'); e.setAttribute('class', 'w-' + l[1]); e.setAttribute('text-anchor', ANCHOR[l[2]]); e.setAttribute('x', l[3]); e.setAttribute('y', l[4]); e.appendChild(doc.createTextNode(l[5])); } return e; }

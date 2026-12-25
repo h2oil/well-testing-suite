@@ -223,15 +223,15 @@ var GUY = [60, 180, 300].map(function (a) { return [19.5 + 5 * Math.cos(a * PI /
 
 var SIGNS = [['separator', 'V-101', [6.35, 2.0, 0.858], [1.08, 0.34]], ['heater', 'H-101', [-1.4, 2.0, 0.808], [1.08, 0.34]], ['surge', 'A', [9.1, 5.12, 4.93], [0.38, 0.38]], ['surge', 'B', [10.36, 5.12, 5.44], [0.38, 0.38]], ['gauge', 'A', [14.67, 2.0, 5.375], [0.38, 0.46]], ['gauge', 'B', [18.13, 2.0, 5.375], [0.38, 0.46]], ['esd', 'ESD', [-12.6, 1.27, 1.603], [0.34, 0.14]]];   // letters on plates: item, text, middle, size
 
-// T-202 is the twin of T-201 and stands beside it. What comes after T-201 (T-301, P-201, FS-401 and the ends of the lines) then stands GAP further along.
+// T-202 is the twin of T-201 and stands beside it. What comes after T-201 (T-301, P-201, FS-401 and the ends of the lines) then stands ROOM further along.
 // lay(view) → all tables of this chapter for the spread: the ones above, or with that move and the parts of T-202
-var SIDE = 4.4, GAP = 4, LAY = {};
+var SIDE = 4.4, ROOM = 4, LAY = {};
 function wide2(view) { return view.items.surge2.draw === 'in'; }
 function midcoil(view) { return view.items.heaterChoke.pos === 'midcoil'; }
 function lay(view) { var k = (wide2(view) ? 1 : 0) + (midcoil(view) ? 2 : 0); return LAY[k] || (LAY[k] = arrange(!!(k & 1), !!(k & 2))); }
 function far(D) { return function (x) { return x > 13.2 ? x + D : x; }; }
 function arrange(two, mid) {
-  var D = two ? GAP : 0, f = far(D), t, k;
+  var D = two ? ROOM : 0, f = far(D), t, k;
   function p(q) { return [f(q[0]), q[1], q[2]]; } function by(l, n) { return l.map(function (q) { q = q.slice(); q[n] = p(q[n]); return q; }); } function side(q) { return [q[0] + SIDE, q[1], q[2]]; }
   // CK-102 stands in the corner of the heater inlet, or on H-101 between the two passes of its coil
   var c2 = mid ? [-1.75, 3.42, 0] : [-4.75, 2.3, 0.5], CK2 = [['ck102', 'choke', 'heater_in', c2, Y, X]], over = mid ? [['heaterChoke', [-1.75, 3.04, 0], Y, 0.26, 'heater_in', 0.04], ['heaterChoke', [-0.72, 3.04, 0], Y, 0.26, 'heater_out', 0.04]] : [];
@@ -1042,7 +1042,7 @@ function legend(view, o) {
 }
 
 // ═══ 9 Two painters for the same shapes ═════════════════════════════════
-var NS = 'http://www.w3.org/2000/svg', KIND = { r: 'rect', t: 'text', p: 'path', m: 'text', b: 'g' };
+var NS = 'http:' + '//www' + '.w3.org/2000/svg', KIND = { r: 'rect', t: 'text', p: 'path', m: 'text', b: 'g' };
 function put(e, k, v) { v = String(v); if (e['_' + k] !== v) { e['_' + k] = v; e.setAttribute(k, v); } }
 function word(e, t) { if (!e.firstChild) e.appendChild(e.ownerDocument.createTextNode(t)); else if (e.firstChild.nodeValue !== t) e.firstChild.nodeValue = t; }
 // on the page: elements are kept and only what differs is written

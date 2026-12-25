@@ -88,5 +88,15 @@ module.exports = [
       }
       const A = app.win.WTS_simView.def('cad').lib.MENU, p = await pid(app, 'R01', 1408, 656), q = await cad(app, 'R01'); assert.deepEqual(Array.from(q.h.caps.overlays), Array.from(p.h.caps.overlays)); assert.deepEqual(Array.from(q.h.caps.labels), Array.from(p.h.caps.labels)); const names = (h) => Array.from(h.caps.views, (x) => x[1]), both = names(q.h).filter((x) => names(p.h).includes(x)); assert.ok(both.length >= 5, names(q.h) + ' / ' + names(p.h)); q.h.dispose(); p.h.dispose();
     }
+  },
+  {
+    name: 'SVB6 names: no company or product name and no web address in the files of the pictures, their tools and tests; found by name, so a new file is looked at too', wp: WP, opts: false,
+    run(app, assert) {
+      const fs = require('fs'), path = require('path'), dir = path.join(__dirname, '..'), src = fs.readFileSync(path.join(__dirname, 'wellperf-names.test.js'), 'utf8');       // the one list of names, in character codes
+      const list = (n) => JSON.parse(src.match(new RegExp('const ' + n + ' = (\\[[\\s\\S]*?\\]);\\n'))[1].replace(/\s+/g, '').replace(/,\]/g, ']')).map((a) => String.fromCharCode(...a).replace(/[.*+?^${}()|[\]\\]/g, '\\$&').replace(/ /g, '\\s+'));
+      const A = new RegExp('\\b(' + list('CI').join('|') + ')\\b', 'i'), B = new RegExp('\\b(' + list('CS').join('|') + ')\\b'), U = /\b(?:https?:\/\/|www\.)[^\s'"`)<>\]]+/i, bad = [];
+      const files = fs.readdirSync(dir).filter((n) => /^(\d\d-calc-sim(rig|view)|simview-)/.test(n)).concat(fs.readdirSync(__dirname).filter((n) => /^_?sim(rig|view)-/.test(n)).map((n) => 'tests/' + n)); assert.ok(files.length >= 25, files.join());
+      files.forEach((n) => fs.readFileSync(path.join(dir, n), 'utf8').split('\n').forEach((l, i) => { const h = l.match(A) || l.match(B) || l.match(U); if (h) bad.push(n + ':' + (i + 1) + ' ' + h[0]); })); assert.deepEqual(bad, []);
+    }
   }
 ];
