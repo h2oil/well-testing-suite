@@ -13723,6 +13723,8 @@ function createController(vizEl, mopts) {
     }
     function size2d() {
         var cv = E.cv, L = G.WTS_DIAG_LAYOUT;
+        // the report asks for the drawing also while another tab is open, where nobody draws it: a fresh one when it is asked for
+        if (cv && !cv.__h2oilSnapshot) cv.__h2oilSnapshot = function () { try { size2d(); if (_sim && L) draw2dLive(state(), 0); else drawStatic2d(); return cv.toDataURL('image/png'); } catch (e) { return null; } };
         if (!cv || !L) return;                     // unpatched host: keep the fixed 1200×340 store
         var cssW = cv.clientWidth;
         if (cssW < 2) return;
@@ -16417,6 +16419,7 @@ function createController(vizEl, mopts) {
         closeMenu(); closePop(); closeCushion();
         if (isMax) { rootEl.classList.remove('is-max', 'wts-live--max'); if (document.body) document.body.classList.remove('wtsl-max'); isMax = false; }
         if (F) { F.after = F.onTab = F.onSub = null; }
+        if (E.cv && E.cv.__h2oilSnapshot) { try { delete E.cv.__h2oilSnapshot; } catch (e) {} }
         publishSummary(state());
         if (_ctl === api) _ctl = null;
     }

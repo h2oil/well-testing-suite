@@ -3,4 +3,11 @@
 // One marked block per route (7.4): a lane changes only the blocks of its own routes.
 'use strict';
 module.exports = [
+  // ── wts (lane A) ── against the page of 6.2.2. The first two came with the new pictures; the next four are the same two words seen by hashes and by the
+  // CSV. So the page is compared with the page before the frame (8a9a539) as well: there only the state of the running test may differ
+  { route: 'wts', at: /^model\.results\.0\.title$/, reason: 'the picture stands under the heading "Process view" instead of "Charts"', section: '2 (R2), 4.1' },
+  { route: 'wts', at: /^(model\.results\.1|json\.results\.0)\.items\.2\.label$/, reason: 'H-101 is a line heater, the words "(steam exchanger)" are gone', section: 'decision 8 of the picture lane' },
+  { route: 'wts', at: /^(fingerprint|run\.outputs|run\.run|run\.shown|csv@\d+)$/, reason: 'follows from the two words above', section: '2 (R2), 4.1' },
+  { route: 'project', at: /^project\.storage\.keys\.wts_report_snapshots\.wts\.results\.0\.items\.2\.label$/, reason: 'the same word in the stored report', section: 'decision 8 of the picture lane' },
+  { route: 'project', at: /^project\.wts\.(flow\.seq|sim\.(cum|rates|designVsLive|levels|nodes|sep|t|clock)\b.*)$/, reason: 'the state of the running test at the moment of saving; the number of calculations before it', section: '4.1' },
 ];

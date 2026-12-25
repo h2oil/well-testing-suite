@@ -296,10 +296,12 @@
     el.addEventListener('focusin', function (e) { if (e.target.matches('input,select') && !waiting(e.target)) open = grab(e.target); });
     el.addEventListener('wts:entry-undone', function (e) { if (e.target.matches('input') && !waiting(e.target)) open = grab(e.target); });      // the entry box opens (a press on the unit, without the focus in the field): this is the value that is set
     // An unfinished entry goes no further than this: autosave and units layer have heard it (they listen further up), the page has not. The autosave asks WTS_ui.committed(el) and keeps the value that is set.
-    el.addEventListener('input', function (e) { if (e.target.matches('input,select')) { if (!mine) { [].forEach.call(el.querySelectorAll('.is-set'), function (c) { c.classList.remove('is-set'); c.removeAttribute('data-say'); }); paint(e.target); } } e.stopPropagation(); }, true);
+    function quietly(t) { return !!o.together && !mine && !busy && t.matches('input,select') && !base(t); }                  // nobody typed here: a button of the page, an example, a jump from another page or the autosave wrote it. It counts at once, and the event goes on its way
+    el.addEventListener('input', function (e) { if (quietly(e.target)) return; if (e.target.matches('input,select')) { if (!mine) { [].forEach.call(el.querySelectorAll('.is-set'), function (c) { c.classList.remove('is-set'); c.removeAttribute('data-say'); }); paint(e.target); } } e.stopPropagation(); }, true);
     el.addEventListener('change', function (e) {
       var t = e.target; if (!t.matches('input,select')) return;
-      if (o.together) { e.stopPropagation(); if (busy || mine) return; if (!base(t)) { if (o.onSet) o.onSet([{ key: k(t), el: t, from: null, to: shown(t), auto: false }]); return; } paint(t); if (o.derive) o.derive(k(t), S); return; }      // nobody typed here (a button of the page, an example, a jump from another page wrote it): it counts at once
+      if (quietly(t)) { if (o.onSet) o.onSet([{ key: k(t), el: t, from: null, to: shown(t), auto: false }]); return; }
+      if (o.together) { e.stopPropagation(); if (busy || mine) return; paint(t); if (o.derive) o.derive(k(t), S); return; }
       open = grab(t); look(t, 'set');
     }, true);
     function step(t, up) {                              // data-inc is in Field units; in Metric the nearest step of 1, 2 or 5
