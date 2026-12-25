@@ -133370,7 +133370,7 @@ pitfalls: ['Favourites and Recently used belong to this device. They are not in 
 noRefs: 'A start page; no calculation.', related: ['help', 'clientinfo'],
 shots: v('Dashboard with the search box, the favourites hint and the first tiles', 'The Dashboard as it opens',
 [{ sel: '#dash_search', n: 1 }, { sel: '#dash_quick', n: 2 }, { sel: '.dash-sec[data-group] .dash-card', n: 3 }]) },
-help: { route: 'help', reviewed: 'v6.3', reviewedSrc: '1e7c3032', units: N, keywords: ['help', 'guide', 'user guide', 'manual', 'training', 'how to'],
+help: { route: 'help', reviewed: 'v6.3', reviewedSrc: 'c2afe969', units: N, keywords: ['help', 'guide', 'user guide', 'manual', 'training', 'how to'],
 notDocumented: [{ id: 'help_q', why: 'search (step 4)' }, { id: 'help_back', why: 'Back (step 7)' }, { id: 'help_lb_x', why: 'closes a screenshot' },
 { id: 'help_offline', why: 'offline screenshots' }, { pattern: '^help_(print_|pm)', why: 'print (step 8)' }],
 purpose: 'Help beside every page, and here a guide for every module, with search, "How do I…" tasks, two training courses and field scenarios.',
@@ -135145,7 +135145,7 @@ topics: [{ id: 'page', title: 'Gas left in the oil',
 quick: ['Type **Separator Pressure** and **Oil Line Temperature**, where the oil leaves the separator.', 'Type **Gas Gravity** and **Oil API Gravity**.', 'Was the gas gravity measured at another separator? Type its pressure and temperature, else leave them blank.', 'Press **Calculate** and compare the two results.'],
 inputs: ['Separator Pressure~sg_p~p~500~Twice the pressure leaves more than twice the gas in the oil.', 'Oil Line Temperature~sg_t~t~150~Colder oil holds more gas.', 'Gas Gravity~sg_gg~~0.75~Of the separator gas, air = 1.', 'Oil API Gravity~sg_api~~35~At {{60|temperature}}. Lighter oil holds more gas.',
 'Gas-Gravity Separator Pressure~sg_psep~p~~Where the gravity was measured. Blank: the separator pressure above.', 'Gas-Gravity Separator Temp~sg_tsep~t~~Where the gravity was measured. Blank: the oil line temperature above.'],
-outputs: ['Rs (Standing), Rs (Vasquez & Beggs)~Gas dissolved per barrel of stock-tank oil. Add it to the separator [[glossary#gor|GOR]] to get the total.', 'Gas Gravity (V&B, 100 psig)~The gravity that Vasquez and Beggs use, brought to a {{100|pressureG}} separator.', 'API Bracket~They have one set of numbers up to 30 °API and one above.'],
+outputs: ['Rs (Standing), Rs (Vasquez & Beggs)~Gas dissolved per barrel of stock-tank oil. Add it to the separator [[glossary#gor|GOR]] to get the total.', 'Gas Gravity (V&B)~The gravity that Vasquez and Beggs use, brought to a {{100|pressureG}} separator.', 'API Bracket~They have one set of numbers up to 30 °API and one above.'],
 method: ['Standing (1947) with the gravity as typed. Vasquez and Beggs (1980) with the gravity corrected to {{100|pressureG}}.'],
 limits: ['A correlation, not a measurement. If the two differ by more than 15 % use a laboratory value.', 'For oil in balance with its gas. An oil that is far from it, for example after a short stay in the separator, holds more.'],
 example: { title: 'The values the page opens with', set: { sg_p: 500, sg_t: 150, sg_gg: 0.75, sg_api: 35, sg_psep: '', sg_tsep: '' }, calc: 'calcSolGOR', setup: ['{{500|pressureG}}, {{150|temperature}}, gravity 0.75, API 35.'], result: ['Standing {{102.7|gor|1}}, Vasquez and Beggs {{104.8|gor|1}} with gravity 0.9018.'],
@@ -135300,7 +135300,7 @@ G.WTS_helpContent.factories = G.WTS_helpContent.factories || [];
 G.WTS_helpContent.factories.push({ group: 't-wells', routes: ['bottomsup'], build: function () {
 return { guides: {
 bottomsup: { route: 'bottomsup', reviewed: 'v6.3', reviewedSrc: 'b65cf945', units: 'dual', keywords: ['lag time', 'returns', 'sample arrival'],
-notDocumented: [{ pattern: '^circ_(s|h)[1-5]_(tub|cas|md|id|od|rough)$', why: 'the rows of the string and hole tables: explained as String and Hole rows' }, { pattern: '^circ_(inner|schem|open|go|calc|take|use|scalc|flow|pv|yp)\\w*$', why: 'buttons and fields that show only when they apply' }],
+notDocumented: [{ pattern: '^circ_(s|h)[1-5]_(tub|cas|md|id|od|rough)$', why: 'the rows of the string and hole tables: explained as String and Hole rows' }, { pattern: '^circ_(inner|schem|open|go|calc|take|use|scalc|flow|pv|yp|tab|geom)\\w*$', why: 'tabs, buttons and fields that show only when they apply (quick start)' }],
 purpose: 'When fluid from the bottom of the tubing reaches the surface, and what circulating it takes.',
 topics: [
 { id: 'time', title: 'Bottoms up time', alias: ['page'],
@@ -135315,10 +135315,10 @@ problems: ['Where do I get the volume?~[[casing]] for one size. The card Circula
 { id: 'circ', title: 'Circulation hydraulics', keywords: ['pump pressure', 'ECD', 'reverse circulation', 'surge', 'swab', 'trip speed'],
 quick: ['Tick **Open** in the title of **Circulation hydraulics**.', 'Fill in the string and the hole, or press **Take the strings from the schematic**.', 'Choose the fluid and type its density, the string bottom TVD and the back pressure at the outlet.',
 'On **① Circulate** choose the direction and the rate, and calculate.', '**② Trip (surge / swab)** gives the pressure while the string moves, and the fastest safe trip.'],
-inputs: ['Fluid~circ_fluid~~Newtonian~Newtonian for water and brine. PV / YP or a fluid saved on [[complfluids]] for mud.', 'Fluid density~circ_rho~~10 ppg~At surface conditions.', 'MD to TVD~circ_tvdsrc~~Linear~Take a survey when the well is deviated, or the hydrostatic pressure is too high.',
+inputs: ['Open~circ_on~~off~Opens the card. While it is closed it is not in the report.', 'Fluid~circ_fluid~~Newtonian~Newtonian for water and brine. PV / [[glossary#yp|YP]] or a fluid saved on [[complfluids]] for mud.', 'Fluid density~circ_rho~D~10~At surface conditions.', 'Viscosity~circ_mu~u~1.5~For Newtonian: about 1 cp for water, more for a heavy brine.', 'MD to TVD~circ_tvdsrc~~Linear~Take a survey when the well is deviated, or the hydrostatic pressure is too high.',
 'String bottom TVD~circ_tvd~l~10000~Leave it blank with a survey. Without one the page asks whether the well is vertical.', 'Back pressure at the outlet~circ_back~P~0~On the choke at the return side. It adds to the pressure on the formation.',
-'Direction~circ_mode~~Forward~Forward: down the string, up the annulus. Reverse: the other way.', 'Circulation rate~circ_q~~84 gpm~Of the pump.', 'Surface-line Δp~circ_surf~P~0~Loss in the lines between pump and well, at this rate.', 'Tool Δp~circ_tools~P~0~Loss through tools in the string, from their data sheet.',
-'Fracture EMW at bottom, optional~circ_frac~~~Type it to get a verdict on losses.', 'Trip speed~circ_vp~~90 ft/min~Speed of the string while running in or pulling.', 'String end~circ_end~~Closed end~Closed pushes all the fluid up the annulus: the worse case.',
+'Direction~circ_mode~~Forward~Forward: down the string, up the annulus. Reverse: the other way.', 'Circulation rate~circ_q~w~84~Of the pump.', 'Surface-line Δp~circ_surf~P~0~Loss in the lines between pump and well, at this rate.', 'Tool Δp~circ_tools~P~0~Loss through tools in the string, from their data sheet.',
+'Fracture EMW at bottom, optional~circ_frac~~~Type it to get a verdict on losses.', 'Trip speed~circ_vp~S~90~Speed of the string while running in or pulling.', 'String end~circ_end~~Closed end~Closed pushes all the fluid up the annulus: the worse case.',
 'Clinging constant K_c~circ_kc~~0.45~How much fluid moves with the pipe. The value is assumed.', 'Pore-pressure EMW, optional~circ_pore~~~To get a verdict on swabbing the well in.', 'Fracture EMW, optional~circ_tfrac~~~To get a verdict on surging.',
 'String and Hole rows~~~~From the top down: size, bottom depth, inside and outside diameter, roughness. Rows you leave blank do not count.'],
 outputs: ['Pump pressure, BHP~What the pump and the formation see at this rate.', '[[glossary#ecd|ECD]]~The bottom-hole pressure of the column and the annulus friction as a density. EMW at bottom also holds the back pressure.', 'Volumes and bottoms-up~Both ways. The string volume can be written into Tubing Volume above.'],
@@ -169494,7 +169494,7 @@ Object.assign(H,{onShow:fill,renderBook,print,printRun:run,printItems:items,book
   // Short rows: input 'label~id~kind~default~text' (kind = a letter of KINDS_U: the unit of the default), output 'label~text',
   // verdict 'mark~words on the page~what to do', problem 'question~answer'.
   var KINDS_U = H.TOPIC_UNITS = { p: 'pressureG', P: 'pressure', A: 'pressureA', b: 'pressureBase', d: 'pressureSmall60', t: 'temperature', L: 'lengthSmall', l: 'length', q: 'gasRateSmall', Q: 'liquidRate',
-    v: 'volume', r: 'volumeReading', '%': 'percent', s: 'sg', a: 'api', g: 'gor', n: 'count', x: 'dimensionless', u: 'viscosity', m: 'timeMin' };
+    v: 'volume', r: 'volumeReading', '%': 'percent', s: 'sg', a: 'api', g: 'gor', n: 'count', x: 'dimensionless', u: 'viscosity', m: 'timeMin', w: 'liquidRateSmall', D: 'densityLiquid', S: 'tripSpeed' };
   function topicOf(t) {
     var sp = (l, f) => arr(l).map(x => typeof x === 'string' ? f(x.split('~')) : x);
     t.inputs = sp(t.inputs, a => { var c = KINDS_U[a[2]], o = { label: a[0], id: a[1] }; if (!a[1]) delete o.id; if (c) o.cat = c; if (a[3]) o.def = c ? '{{' + a[3] + '|' + c + '}}' : a[3]; if (a[4]) o.text = a[4]; return o; });

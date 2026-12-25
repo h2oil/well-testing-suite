@@ -33,7 +33,7 @@
   // Short rows: input 'label~id~kind~default~text' (kind = a letter of KINDS_U: the unit of the default), output 'label~text',
   // verdict 'mark~words on the page~what to do', problem 'question~answer'.
   var KINDS_U = H.TOPIC_UNITS = { p: 'pressureG', P: 'pressure', A: 'pressureA', b: 'pressureBase', d: 'pressureSmall60', t: 'temperature', L: 'lengthSmall', l: 'length', q: 'gasRateSmall', Q: 'liquidRate',
-    v: 'volume', r: 'volumeReading', '%': 'percent', s: 'sg', a: 'api', g: 'gor', n: 'count', x: 'dimensionless', u: 'viscosity', m: 'timeMin' };
+    v: 'volume', r: 'volumeReading', '%': 'percent', s: 'sg', a: 'api', g: 'gor', n: 'count', x: 'dimensionless', u: 'viscosity', m: 'timeMin', w: 'liquidRateSmall', D: 'densityLiquid', S: 'tripSpeed' };
   function topicOf(t) {
     var sp = (l, f) => arr(l).map(x => typeof x === 'string' ? f(x.split('~')) : x);
     t.inputs = sp(t.inputs, a => { var c = KINDS_U[a[2]], o = { label: a[0], id: a[1] }; if (!a[1]) delete o.id; if (c) o.cat = c; if (a[3]) o.def = c ? '{{' + a[3] + '|' + c + '}}' : a[3]; if (a[4]) o.text = a[4]; return o; });
