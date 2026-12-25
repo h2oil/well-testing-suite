@@ -29,7 +29,7 @@ const STEPS = ['open', 'calc', 'example', 'own', 'second', 'edge'];
 // Everything that leaves the page, without times. Runs unchanged in the old and in the new build.
 function readPage(route) {
   const out = { errors: [] }, t = (n, f) => { try { out[n] = f(); } catch (e) { out.errors.push(n + ': ' + e.message); } };
-  const lean = (m) => m && ({ title: m.title, subtitle: m.subtitle, client: m.client, notes: m.notes, inputs: m.inputs, results: m.results });
+  const lean = (m) => { if (!m) return m; const o = Object.assign({}, m); ['ctx', 'date', 'at', 'data', 'generated'].forEach((k) => delete o[k]); return o; };      // PRiSM and jobs have a model of their own form
   const pic = (k, v) => (v && typeof v === 'object' && v.type === 'chart' ? { type: 'chart', svg: !!v.svg, w: Math.round(v.w), h: Math.round(v.h), series: v.series ? v.series.length || Object.keys(v.series).length : 0, drawn: String(v.src || v.png || '').length > 400 } : k === 'ctx' ? undefined : v);
   t('model', () => { const m = window.WTS_reportModel && window.WTS_reportModel.page({}); return JSON.parse(JSON.stringify(lean(m) || null, pic)); });
   t('fingerprint', () => { const R = window.WTS_report; return R && R.canonicalModel(route) ? R.fingerprintSync().hex16 : null; });
@@ -79,7 +79,7 @@ async function compare() {
   const pw = P.loadPlaywright(); if (!pw) throw new Error('Playwright is not installed');
   const srv = [await P.startServer({ pageHtml: fs.readFileSync(oldFile, 'utf8') }), await P.startServer({ pageHtml: fs.readFileSync(newFile, 'utf8') })];
   const browser = await P.launch(pw), t0 = Date.now(), bad = [], sizeOnly = {}, empty = {}; let states = 0, pages = 0, rows = 0;
-  const count = (m) => m.inputs.concat(m.results).reduce((n, s) => n + s.items.reduce((k, i) => k + (i.rows ? i.rows.length : 1), 0), 0);
+  const count = (m) => { let n = 0; (function walk(x) { if (Array.isArray(x)) x.forEach(walk); else if (x && typeof x === 'object') { if (x.label !== undefined || x.text !== undefined || x.type === 'chart') n++; if (Array.isArray(x.rows)) n += x.rows.length; Object.keys(x).forEach((k) => { if (k !== 'rows') walk(x[k]); }); } })(m); return n; };
   const both = (S, f) => Promise.all(S.map(f));
   const advance = async (s, ms) => { for (let t = 0; t < ms; t += 250) { await s.advance(250); await P.sleep(4); } if (s.render) await s.render(); };
   const check = (route, sys, step, A, B, anySize) => {
