@@ -87,45 +87,50 @@ function logo(x, y, k) { var m = LOGO.match(/[A-Za-z]|-?\d+(?:\.\d+)?/g), o = ''
 
 // ═══ 4 Where everything stands ══════════════════════════════════════════
 var R0 = 20, TANK = 128;                                                   // radius of a circle, width of a surge tank
-var W_DS = 176, W_CK2 = 96, W_BLK2 = 132, W_TK = 510, W_GT = 372;
+// natural widths, all texts (0) and fewer texts (1): sand item, second choke, second blanket line, surge tank block, gauge tank block, the well stream without them, height, more with two surge tanks
+var WIDE = { ds: 176, ck2: 96, blk2: 132, tk: 510, gt: 372, top: 1362, h: 638, h2: 44 }, FEW = { ds: 164, ck2: 106, blk2: 84, tk: 384, gt: 290, top: 1100, h: 628, h2: 38 };
 function shown(v, id) { return v.items[id].draw !== 'absent'; }
 function isIn(v, id) { return v.items[id].draw === 'in'; }
+// the smallest step: the items with their main numbers, no instruments
+var SMALL = { wellhead: 80, esd: 78, desander: 78, choke: 72, heaterChoke: 72, heater: 78, separator: 150, flare: 78 };
+function tiny(v) { var w = 0; Object.keys(SMALL).forEach(function (id) { if (shown(v, id)) w += SMALL[id]; }); return { w: Math.max(w + 16, 16 + (shown(v, 'surge2') ? 2 : 1) * 150 + 272), h: 352 }; }
+function pair2(v) { return isIn(v, 'surge') && isIn(v, 'surge2'); }                      // both surge tanks in: only then their lines pass each other
 function mid2(v) { return isIn(v, 'heaterChoke') && /coil/.test(v.items.heaterChoke.name); }
-function need(v) {
-  var t2 = shown(v, 'surge2');
-  var top = 1362 + (shown(v, 'desander') ? W_DS : 0) + (shown(v, 'heaterChoke') && !mid2(v) ? W_CK2 : 0) + (t2 && isIn(v, 'separator') ? W_BLK2 : 0), low = (t2 ? 2 : 1) * W_TK + W_GT + 130;
-  return { w: Math.max(top, low), low: low, h: 656 + (t2 ? 44 : 0) };
+function need(v, few) {
+  var t2 = shown(v, 'surge2'), M = few ? FEW : WIDE;
+  var top = M.top + (shown(v, 'desander') ? M.ds : 0) + (shown(v, 'heaterChoke') && !mid2(v) ? M.ck2 : 0) + (pair2(v) && isIn(v, 'separator') ? M.blk2 : 0), low = (t2 ? 2 : 1) * M.tk + M.gt + 150;
+  return { w: Math.max(top, low), low: low, h: M.h + (pair2(v) ? M.h2 : 0) };
 }
 function arrange(v, b) {
-  var n = need(v), A = { w: b.w, h: b.h, x: {}, y: {}, route: {}, t2: shown(v, 'surge2'), t2in: isIn(v, 'surge2'), sep: isIn(v, 'separator'), n: n }, x = A.x, y = A.y;
+  if (b.small) return { small: true, few: true, lanes: pair2(v), w: b.w, h: b.h, x: {}, y: { my: 0 }, route: {}, sep: isIn(v, 'separator') };
+  var few = !!b.few, M = few ? FEW : WIDE, n = need(v, few), A = { few: few, w: b.w, h: b.h, x: {}, y: {}, route: {}, t2: shown(v, 'surge2'), lanes: pair2(v), sep: isIn(v, 'separator'), n: n }, x = A.x, y = A.y;
   var x0 = b.x0 === undefined ? 8 : b.x0, x1 = b.w - x0, y0 = b.y0 === undefined ? 8 : b.y0, y1 = b.y1 === undefined ? b.h - y0 : b.y1, left = b.left === undefined ? x0 : b.left;
   // ── heights ──
-  var E = Math.max(0, y1 - y0 - n.h), two = A.t2;
-  A.E = E; y.head = y0 + 12; y.bub = y0 + 76 + E * 0.05; y.gas = y.bub + 51 + E * 0.05; y.vt = y.gas + 27 + E * 0.05; y.vb = y.vt + 112 + E * 0.12; y.my = y.vt + (y.vb - y.vt) * 0.37; y.meter = y.vb + 24 + E * 0.02; y.lcv = y.meter + 42 + E * 0.07;
+  var E = Math.max(0, y1 - y0 - n.h), two = A.lanes;
+  A.E = E; y.head = y0 + 12; y.bub = y0 + (few ? 66 : 76) + E * 0.05; y.gas = y.bub + 51 + E * 0.05; y.vt = y.gas + 27 + E * 0.05; y.vb = y.vt + 112 + E * 0.12; y.my = y.vt + (y.vb - y.vt) * 0.37; y.meter = y.vb + 24 + E * 0.02; y.lcv = y.meter + 42 + E * 0.07;
   y.hdr = y.lcv + 38 + E * 0.03; y.blk = y.hdr + 16 + E * 0.02; y.blk2 = y.blk; y.psvD = 29 + E * 0.03;
   if (two) { y.blk = y.blk2 + 13; y.lp2 = y.blk + 14; } y.psv = (two ? y.lp2 : y.blk) + (two ? 27 : 29) + E * 0.03; y.lp = y.psv + 20 + E * 0.03; y.tt = y.lp + 6;
-  y.xv = two ? (y.lp2 + y.tt) / 2 - 7 : (y.blk + y.tt) / 2 - 10; y.xfer = y1 - 16 - (two ? 14 : 0); y.xfer2 = y.xfer + 20; y.tb = y.xfer - 43 - E * 0.04; y.sv = (y.tb + y.xfer) / 2 + 2;
-  y.fill = y.lp + 27 + E * 0.18; y.g1 = y.fill + 53 + E * 0.05; y.dr = y1 - 21; y.g2 = y.dr - 36 - E * 0.04; y.base = y.hdr + 14; y.low = y1 - (two ? 24 : 0);
+  y.xv = two ? (y.lp2 + y.tt) / 2 - 7 : (y.blk + y.tt) / 2 - 10; y.xfer = y1 - 16 - (two ? 14 : 0); y.xfer2 = y.xfer + (few ? 18 : 20); y.tb = y.xfer - 43 - E * 0.04; y.sv = (y.tb + y.xfer) / 2 + 2;
+  y.fill = y.lp + 27 + E * 0.18; y.g1 = y.fill + 53 + E * 0.05; y.dr = y1 - 21; y.g2 = y.dr - 36 - E * 0.04; y.base = y.hdr + 14; y.low = y1 - (two ? (few ? 15 : 13) : 0);
   // ── top band ──
   var g = Math.max(0, x1 - x0 - n.w) / 7, q = x0 + 46;
-  x.wh = q; x.wing = q + 30; x.no1 = q + 66 + g * 0.5; x.sdv = q + 107 + g; q = x.sdv; x.no2 = q + 28; q += 44 + g * 0.6;
-  if (shown(v, 'desander')) { x.ds0 = q; x.ds1 = q + W_DS - 14; q += W_DS; }
-  x.ckb = q; x.ckb1 = q + 182; x.cki = q + 15; x.cko = q + 167; q += 182 + g * 0.6; x.no3 = q + 14; x.tee3 = q + 30; q = x.tee3;
-  if (shown(v, 'heaterChoke') && !mid2(v)) { x.ck2 = q + 54; q += W_CK2; }
-  x.hin = q + 26; x.hn0 = q + 44; x.h0 = q + 50 + g * 0.2; x.h1 = x.h0 + 136 + g * 0.5; q = x.h1; x.hn1 = q + 6; x.hout = q + 25 + g * 0.2; x.tee4 = q + 53 + g * 0.3; x.no4 = x.tee4 + 21; x.vn = x.tee4 + 45 + g * 0.5; x.v0 = x.vn + 24; x.v1 = x.v0 + 264 + g * 1.2; x.weir = x.v0 + 0.75 * (x.v1 - x.v0);
-  q = x.v1 + 182 + g; x.blk = q; x.blk2 = q; if (two && A.sep) { x.blk = q + W_BLK2; x.blk2 = q + 42; } x.pic2 = x.blk + 50; x.hp = x.blk + 90 + g * 0.5; x.fs = x.hp + 29; x.lp = x.fs + 33;
-  if (!A.sep && two) { x.hp = q + 90 + g; x.fs = x.hp + 29; x.lp = x.fs + 33; }
+  x.wh = q; x.wing = q + 30; x.no1 = q + (few ? 58 : 66) + g * 0.5; x.sdv = q + (few ? 94 : 107) + g; q = x.sdv; x.no2 = q + 28; q += (few ? 34 : 44) + g * 0.6;
+  if (shown(v, 'desander')) { x.ds0 = q; x.ds1 = q + M.ds - 14; q += M.ds; }
+  x.ckb = q; x.ckb1 = q + (few ? 150 : 182); x.cki = q + (few ? 13 : 15); x.cko = x.ckb1 - x.cki + q; q = x.ckb1 + g * 0.6; x.no3 = q + 14; x.tee3 = q + (few ? 24 : 30); q = x.tee3;
+  if (shown(v, 'heaterChoke') && !mid2(v)) { x.ck2 = q + (few ? 60 : 54); q += M.ck2; }
+  x.hin = q + (few ? 20 : 26); x.hn0 = q + (few ? 36 : 44); x.h0 = q + (few ? 42 : 50) + g * 0.2; x.h1 = x.h0 + (few ? 112 : 136) + g * 0.5; q = x.h1; x.hn1 = q + 6; x.hout = q + 25 + g * 0.2; x.tee4 = q + (few ? 42 : 53) + g * 0.3; x.no4 = x.tee4 + (few ? 12 : 21); x.vn = x.tee4 + (few ? 26 : 45) + g * 0.5; x.v0 = x.vn + 24; x.v1 = x.v0 + (few ? 226 : 264) + g * 1.2; x.weir = x.v0 + (few ? 0.71 : 0.75) * (x.v1 - x.v0);
+  q = x.v1 + (few ? 112 : 182) + g; x.blk = q; x.blk2 = q; if (two && A.sep) { x.blk = q + M.blk2; x.blk2 = q + (few ? 20 : 42); } x.hp = x.blk + (few ? 62 : 90) + g * 0.5; x.fs = x.hp + 29; x.lp = x.fs + 33;
   x.lp = Math.min(x.lp + g * 0.5, x1 - 16);
   // ── bottom band ──
-  var low = (two ? 2 : 1) * W_TK + W_GT, end = Math.min(x1, x.lp + 20, b.right || 1e9), s = Math.max(0, end - left - low - 150);
-  q = left + (left > x0 ? 0 : s * 0.3); if (two) { x.t202 = q; q += W_TK + s * 0.12; } x.t201 = q; q += W_TK + s * 0.2; x.fill = q; x.gt = q + 30 + Math.min(20, s * 0.1); x.gt1 = x.gt + 200 + Math.min(60, s * 0.2); x.pump = x.gt1 + 36;
-  x.ft = Math.max(x.gt1 + 175, (x.gt1 + x.lp) / 2 + 60);
+  var pairs = A.t2, low = (pairs ? 2 : 1) * M.tk + M.gt, end = Math.min(x1, x.lp + 20, b.right || 1e9), s = Math.max(0, end - left - low - 150);
+  q = left + (left > x0 ? 0 : s * 0.3) + (few ? 8 : 0); if (pairs) { x.t202 = q; q += M.tk + s * 0.12; } x.t201 = q; q += M.tk + s * 0.2; x.fill = q; x.gt = q + 30 + Math.min(20, s * 0.1); x.gt1 = x.gt + (few ? 176 : 200) + Math.min(60, s * 0.2); x.pump = x.gt1 + 36;
+  x.ft = Math.max(x.gt1 + (few ? 130 : 175), (x.gt1 + x.lp) / 2 + 60);
   routes(v, A);
   return A;
 }
 function tank(A, n) {                                                       // the inner places of a surge tank block
-  var b = n === '201' ? A.x.t201 : A.x.t202, y = A.y, s0 = b + 136, s1 = s0 + TANK, m = s0 + TANK / 2;
-  return { b: b, s0: s0, s1: s1, m: m, lock: b + 13, pair: b + 74, da: s0 - 15, db: m + 13, blk: m + 27, psv: m + 42, vent: m + 57, pi: s1 + 47, pc: s1 + 154, ya: y.tt + 27 + (y.tb - y.tt - 140) * 0.12, sa: s0 + 20, sb: s1 - 22, in_: y.tt + 17 };
+  var b = n === '201' ? A.x.t201 : A.x.t202, y = A.y, s0 = b + (A.few ? 96 : 136), s1 = s0 + TANK, m = s0 + TANK / 2;
+  return { b: b, s0: s0, s1: s1, m: m, lock: b + 13, pair: b + (A.few ? 54 : 74), da: s0 - 15, db: m + 13, blk: m + 27, psv: m + 42, vent: m + 57, pi: s1 + 47, pc: s1 + (A.few ? 58 : 154), ya: y.tt + 27 + (y.tb - y.tt - 140) * 0.12, sa: s0 + 20, sb: s1 - 22, in_: y.tt + 17 };
 }
 // The route of every line of the spread, from the table of rig-view lines. Right angles only.
 function routes(v, A) {
@@ -146,7 +151,7 @@ function routes(v, A) {
   // V-101 and its lines
   var fl = L.sep_flare ? L.sep_flare.to === 'flare' : isIn(v, 'flare'), gx = x.v1 - 20, stk = y.hdr - 22; A.gx = gx; A.stk = stk; A.wo = x.weir - 22; A.oo = x.weir + 44;
   set('sep_flare', fl ? [[gx, y.vt], [gx, y.gas], [x.hp, y.gas], [x.hp, stk], [x.fs - 5, stk]] : [[gx, y.vt], [gx, y.gas], [x.hp + 10, y.gas]]);
-  A.psv = [x.v0 + 150 + (x.v1 - x.v0 - 264) * 0.55, y.gas - 3]; A.reljoin = x.blk + 40;
+  A.psv = [x.v0 + (A.few ? 92 : 150) + (x.v1 - x.v0 - (A.few ? 226 : 264)) * 0.55, y.gas - 3]; A.reljoin = x.blk + 40;
   set('psv_sep', [[A.psv[0], y.vt], [A.psv[0], A.psv[1]], [A.psv[0] + 14, A.psv[1]], [A.psv[0] + 14, y.head + 32]].concat(fl ? [[A.reljoin, y.head + 32], [A.reljoin, y.gas]] : [[A.reljoin, y.head + 32]]));
   set('sep_water', [[A.wo, y.vb], [A.wo, y.hdr]]); set('sep_oil', [[A.oo, y.vb], [A.oo, y.hdr], [A.wo, y.hdr]]);
   // where the dump header starts: under the water valve; with V-101 out at the end of its bypass
@@ -160,11 +165,11 @@ function routes(v, A) {
     if (!t) return; var lx = xe, one = !L['in_' + n + 'b'], hd = 'hdr_t' + n;
     set(hd, [H, [t.db, y.hdr]]); set('in_' + n + 'b', [[t.db, y.hdr], [t.db, y.tt + 2]]);
     set('in_' + n + 'a', one ? [[t.db, y.hdr], [t.da, y.hdr], [t.da, t.in_], [t.s0, t.in_]] : [[t.db, y.hdr], [t.da, y.hdr], [t.da, t.in_], [t.s0, t.in_]]);
-    var sec = n === '202' && A.t2, bl = sec ? y.blk2 : y.blk, bx = sec ? x.blk2 : x.blk, vlane = sec ? y.lp2 : y.lp, by0 = y.vt + 22;
-    set(sec ? 'blanket2' : 'blanket', [[x.v1 + 15, by0], [bx, by0], [bx, bl], [t.blk, bl], [t.blk, y.tt + 3]]);
+    var sec = n === '202' && A.lanes, bl = sec ? y.blk2 : y.blk, bx = sec ? x.blk2 : x.blk, vlane = sec ? y.lp2 : y.lp, by0 = y.vt + 22;
+    var t2 = n === '202'; set(t2 ? 'blanket2' : 'blanket', [[x.v1 + 15, by0], [bx, by0], [bx, bl], [t.blk, bl], [t.blk, y.tt + 3]]);
     var join = t.pc + 58, px = sec ? join : lx;
-    set(sec ? 'surge2_vent' : 'surge_vent', sec ? [[t.vent, y.tt + 9], [t.vent, y.lp2], [A.j2, y.lp2], [A.j2, y.lp]] : [[t.vent, y.tt + 9], [t.vent, y.lp], [px, y.lp]]);
-    set(sec ? 'psv_surge2' : 'psv_surge', [[t.psv, y.tt + 5], [t.psv, y.psv], [join, y.psv], [join, sec ? y.lp2 : y.lp]]);
+    set(t2 ? 'surge2_vent' : 'surge_vent', sec ? [[t.vent, y.tt + 9], [t.vent, y.lp2], [A.j2, y.lp2], [A.j2, y.lp]] : [[t.vent, y.tt + 9], [t.vent, y.lp], [px, y.lp]]);
+    set(t2 ? 'psv_surge2' : 'psv_surge', [[t.psv, y.tt + 5], [t.psv, y.psv], [join, y.psv], [join, sec ? y.lp2 : y.lp]]);
     var tx = sec ? y.xfer2 : y.xfer;
     set('out_' + n + 'b', [[t.sb, y.tb - 3], [t.sb, tx]]); set('out_' + n + 'a', [[t.sa, y.tb - 3], [t.sa, tx], [t.sb, tx]]);
     var gt = L[xf] ? L[xf].to : '';
@@ -178,7 +183,7 @@ function routes(v, A) {
   if (L.lp_flare) { var vnt = L.lp_flare.to === 'vent'; set('lp_flare', vnt ? [[lpj, y.lp], [x.lp, y.lp]] : [[lpj, y.lp], [x.lp, y.lp], [x.lp, A.lptop]]); }
   set('hdr_next', L.hdr_next && L.hdr_next.to === 'j_t301_in' ? [H, [x.fill, y.hdr], [x.fill, y.fill], [x.gt + 48, y.fill]] : [H, [x.fill, y.hdr], [x.fill, y.fill], [x.gt + 30, y.fill]]);
   // T-301 and P-201
-  A.ga = x.gt + 48; A.gm = (x.gt + x.gt1) / 2; A.gb = A.gm + 48 + (x.gt1 - x.gt - 200) / 4;
+  A.ga = x.gt + 48; A.gm = (x.gt + x.gt1) / 2; A.gb = A.gm + (A.few ? 40 : 48) + (x.gt1 - x.gt - (A.few ? 176 : 200)) / 4;
   set('in_301a', [[A.ga, y.fill], [A.ga, y.g1]]); set('in_301b', [[A.ga, y.fill], [A.gb, y.fill], [A.gb, y.g1]]);
   var pe = isIn(v, 'pump') ? [x.pump - 13, y.dr] : [x.pump - 14, y.dr];
   set('drain_301a', [[A.ga, y.g2], [A.ga, y.dr], [A.gb, y.dr], pe]); set('drain_301b', [[A.gb, y.g2], [A.gb, y.dr], pe]);
@@ -190,7 +195,7 @@ function routes(v, A) {
 var LAY = ['tint', 'under', 'still', 'flow', 'sig', 'sym', 'inst', 'text'], Lt = 0, Lu = 1, Ls = 2, Lf = 3, Lg = 4, Ly = 5, Li = 6, Lx = 7;
 // say = {fmt, parts}: the page's number functions
 function shapes(v, A, say, o) {
-  o = o || {}; var Rg = rig(), out = LAY.map(function () { return []; }), x = A.x, y = A.y, my = y.my, fmt = say.fmt, boxes = A.boxes = [], picks = A.picks = [], real = v.src === 'sim';
+  o = o || {}; var Rg = rig(), out = LAY.map(function () { return []; }), x = A.x, y = A.y, my = y.my, fmt = say.fmt, boxes = A.boxes = [], picks = A.picks = [], real = v.src === 'sim', few = A.few;
   function p(l, c, d, on) { out[l].push(['p', c, on === false ? '' : d]); }
   function t(l, c, a, X, Y, s) { out[l].push(['t', c, a, r1(X), r1(Y), s === null || s === undefined ? '' : String(s)]); }
   function T(X, Y, s, c, a) { t(Lx, c || 'n', a || 'l', X, Y, s); }
@@ -206,16 +211,17 @@ function shapes(v, A, say, o) {
   }
   function ghost(id, X, Y, w, h) { var it = v.items[id]; p(Ly, 'ghost', rect(X, Y, w, h)); T(X + w / 2, Y + h / 2 - 3, it.tag + ' taken out', 'ga', 'm'); T(X + w / 2, Y + h / 2 + 12, it.to === 'gravity' ? 'drains by gravity' : it.to ? 'flow goes to ' + it.to : 'nothing arrives here', 'g', 'm'); mark(X + w / 2, Y + h / 2 - 24, it.status); box('out:' + id, X, Y, w, h); pick(id, X, Y, w, h); }
   function pick(id, X, Y, w, h) { picks.push({ id: id, x: X, y: Y, w: w, h: h }); }
-  // ── lines ──
-  Object.keys(A.route).forEach(function (id) {
+  if (A.small) return overview();
+  lines();
+  function lines() { Object.keys(A.route).forEach(function (id) {
     var l = v.lines[id], d = poly(A.route[id]), big = l.wide >= 4 && l.run !== null || id === 'ck_adj' || id === 'ck_pos' || (l.service === 'well' && l.wide > 3);
     p(Lu, l.status === 'alarm' ? 'pw-alarm' : 'pw-warn', d, l.st === 'flow' && (l.status === 'alarm' || l.status === 'warn')); p(Ls, l.st === 'unknown' ? 'unk' : 'still', d, l.st !== 'flow'); p(Lf, big ? 'flow' : 'minor', d, l.st === 'flow');
-  });
+  }); }
   function arrow(id, X, Y, q) { var l = v.lines[id]; p(Ly, 'solid', at(l && l.st === 'flow' ? S.arrow : S.small, X, Y, l && l.st === 'flow' ? 0.95 : 0.7, WAY[q]), !!l && l.st !== 'unknown'); }
   function num(run, X, Y, lab, dir) {                                       // number of the line with its size; speed warning and hydrate sign beside it
     var r = v.runs[run]; if (!r) return; var s = r.status !== 'ok' ? r.status : r.hyd ? 'hyd' : 'ok';
-    p(Li, 'medw', at(S.hex, X, Y, K)); t(Li, 'x', 'm', X, Y + 3.9, r.no); box('no' + r.no, X - 10, Y - 9, 20, 18); T(X, Y - 13, lab === undefined ? (r.nps === null ? '' : r.nps + '"') : lab, 'n', 'm');
-    var none = dir === 'b' ? 22 : 0, pc = (r.status === 'alarm' || r.status === 'warn') && r.pct !== null ? fmt(r.pct, 'percent') : '', dy = none || (dir === 'd') ? none || 36 : dir === 'r' ? 0 : lab === '' ? -20 : -31, dx = dir === 'r' ? 20 : pc ? -tw(pc, 11, true) / 2 - 1 : 0;
+    if (!few) { p(Li, 'medw', at(S.hex, X, Y, K)); t(Li, 'x', 'm', X, Y + 3.9, r.no); box('no' + r.no, X - 10, Y - 9, 20, 18); } if (!few) T(X, Y - 13, lab === undefined ? (r.nps === null ? '' : r.nps + '"') : lab, 'n', 'm');
+    var none = dir === 'b' ? 22 : 0, pc = (r.status === 'alarm' || r.status === 'warn') && r.pct !== null ? fmt(r.pct, 'percent') : '', dy = none || (dir === 'd') ? none || 36 : dir === 'r' || dir === 'c' ? 0 : lab === '' ? -20 : -31, dx = dir === 'r' ? 20 : pc ? -tw(pc, 11, true) / 2 - 1 : 0;
     if (dir === 'b') dx -= 9; mark(X + dx, Y + dy, s); T(X + dx + 10, Y + dy + 4, pc, r.status === 'alarm' ? 'va' : 'vw');
   }
   function noz(X, Y, h) { p(Ly, 'med', at(h ? S.nozH : S.nozV, X, Y, K)); }
@@ -250,7 +256,8 @@ function shapes(v, A, say, o) {
     var s = tag ? st(tag) : 'ok', tr = tag ? v.trips[tag] : null, c = s === 'ok' ? (tr && (tr.cause || tr.latched) ? 'bu-cause' : 'bu') : 'bu-' + s, w = s === 'alarm' ? 'c-alarm' : 'c'; p(Li, c, ring(X, Y, R0)); p(Li, s === 'alarm' ? 'bl-alarm' : 'bl', poly([[X - R0, Y], [X + R0, Y]]), !!panel);
     t(Li, b ? w : s === 'alarm' ? w : 'c3', 'm', X, b ? Y - 3 : Y + 4, a); t(Li, w, 'm', X, Y + 11.5, b || ''); box(tag || a, X - R0, Y - R0, 2 * R0, 2 * R0);
   }
-  function inst(tags, X, Y, text, state, dx) {                              // touching circles with one reading under them
+  function inst(tags, X, Y, text, state, dx) {                              // touching circles with one reading under them; with fewer texts one circle for all: it names the switch that is in alarm
+    if (few && tags.length > 1) { var rk = { ok: 0, event: 1, hyd: 1, warn: 2, alarm: 3 }, top = tags.slice().sort(function (a, b) { return rk[st(b)] - rk[st(a)] || tags.indexOf(a) - tags.indexOf(b); }); tags = [st(top[0]) !== 'ok' ? top[0] : tags.filter(function (g) { return /SHH/.test(g); })[0] || tags[0]]; }
     var worst = 'ok'; tags.forEach(function (g, i) { var m = /^([A-Z]+)(?:-(\w+))?$/.exec(g); circle(X + (i - (tags.length - 1) / 2) * 2 * R0, Y, m[1], m[2], /^[PL]A/.test(m[1]), m[2] ? g : null); var s = m[2] ? st(g) : 'ok'; if (s === 'alarm' || (s === 'warn' && worst === 'ok')) worst = s; });
     var bw = text === null ? 0 : Math.max(38, Math.ceil(tw(text || '—', 11, true)) + 9); if (text !== null) read(X + (dx || 0), Y + R0 + 1, text, state || worst); mark(text === null ? X - 15 : X + (dx || 0) - bw / 2 - 10, text === null ? Y - 17 : Y + R0 + 9, worst, Li);
   }
@@ -258,26 +265,26 @@ function shapes(v, A, say, o) {
   function locks(ids, X, Y) { var id = ids.filter(function (q) { return v.interlocks.some(function (k) { return k.id === q; }); })[0] || ''; return lock(id, X, Y); }
   // ── WH-101 and SDV-101 ──
   var tr = my - 56, foot = my + 100;
-  head('wellhead', x.wh - 40, y.head, [[rd('wh.t')], [v.items.wellhead.words[0] ? v.items.wellhead.words[0] + (v.reads['wh.cushion'] ? ', ' + rd('wh.cushion') + ' left' : '') : '', 'vw']]);
+  head('wellhead', x.wh - 40, y.head, few && v.items.wellhead.words[0] ? [['cushion' + (v.reads['wh.cushion'] ? ', ' + rd('wh.cushion') + ' left' : ''), 'vw'], ['']] : [[rd('wh.t')], [v.items.wellhead.words[0] ? v.items.wellhead.words[0] + (v.reads['wh.cushion'] ? ', ' + rd('wh.cushion') + ' left' : '') : '', 'vw']]);
   p(Ly, 'vline', poly([[x.wh, foot], [x.wh, tr]])); p(Ly, 'thin', poly([[x.wh, my], [x.wh - 45, my]])); p(Ly, 'thick', poly([[x.wh - 14, foot], [x.wh + 14, foot]]) + poly([[x.wh - 14, tr], [x.wh + 14, tr]]) + poly([[x.wh - 45, my - 8], [x.wh - 45, my + 8]]));
   p(Ly, 'thin', 'M' + (x.wh - 20) + ' ' + r1(foot + 6) + 'H' + (x.wh + 20) + [-16, -7, 2, 11].map(function (d) { return poly([[x.wh + d, foot + 11], [x.wh + d + 5, foot + 6]]); }).join(''));
   gate('lmv', x.wh, foot - 24, 'v'); gate('umv', x.wh, foot - 59, 'v'); gate('swab', x.wh, my - 32, 'v'); gate('killwing', x.wh - 26, my, 'h'); gate('wing', x.wing, my, 'h'); p(Ly, 'medw', at(S.blk, x.wh, my, K));
-  T(x.wh + 12, foot - 20, 'Master valves'); T(x.wh + 12, my - 28, 'Swab'); T(x.wh - 27, my + 20, 'Kill', 'n', 'm'); T(x.wing, my + 20, 'Wing', 'n', 'm');
+  T(x.wh + 12, foot - 20, 'Master valves'); if (!few) T(x.wh + 12, my - 28, 'Swab'); T(x.wh - 27, my + 20, 'Kill', 'n', 'm'); T(x.wing, my + 20, 'Wing', 'n', 'm');
   tap([[x.wh, tr], [x.wh, y.bub]]); inst(['PI'], x.wh, y.bub, rd('wh.p')); num('wh_esd', x.no1, my, undefined, 'b'); num('esd_choke', x.no2, my); box('wellhead', x.wh - 46, tr, 60, foot - tr); pick('wellhead', x.wh - 46, y.bub - 22, 92, foot - y.bub + 34);
-  head('esd', x.sdv - 48, y.head, []); valve('sdv101', x.sdv, my, 'h', 'u'); T(x.sdv, my + 21, 'SDV-101', 'b', 'm'); T(x.sdv, my + 34, word('sdv101').split(',')[0], wc('sdv101'), 'm'); T(x.sdv, my + 47, (word('sdv101').split(', ')[1] || '').replace('tripped by', 'by'), wc('sdv101'), 'm');
-  T(x.sdv - 12, my - 21, 'FC', 'n', 'r'); var yl = my - 72, hs = x.sdv - 47; if (lock('esd', x.sdv, yl)) { elec([[x.sdv, yl + 13], [x.sdv, my - 41]]); elec([[hs + R0, yl], [x.sdv - 13, yl]]); } else { elec([]); elec([]); }
-  circle(hs, yl, 'HS', '', false, null); T(hs, yl + 32, 'ESD station', 'n', 'm'); pick('esd', x.sdv - 24, my - 42, 48, 84);
+  head('esd', x.sdv - (few ? 54 : 48), y.head, []); valve('sdv101', x.sdv, my, 'h', 'u'); T(x.sdv, my + 21, 'SDV-101', 'b', 'm'); T(x.sdv, my + 34, word('sdv101').split(',')[0], wc('sdv101'), 'm'); T(x.sdv, my + 47, (word('sdv101').split(', ')[1] || '').replace('tripped by', 'by'), wc('sdv101'), 'm');
+  T(x.sdv - 12, my - 21, 'FC', 'n', 'r'); var yl = my - (few ? 61 : 72), hs = x.sdv - (few ? 44 : 47); if (lock('esd', x.sdv, yl)) { elec([[x.sdv, yl + 13], [x.sdv, my - 41]]); elec([[hs + R0, yl], [x.sdv - 13, yl]]); } else { elec([]); elec([]); }
+  circle(hs, yl, 'HS', '', false, null); T(hs, yl + 32, few ? 'ESD' : 'ESD station', 'n', 'm'); pick('esd', x.sdv - 24, my - 42, 48, 84);
   // ── DS-101 ──
   if (isIn(v, 'desander')) {
-    var dm = A.dsm, dt = A.dst, db = A.dsb, yy = (dt + db) / 2, lv = v.levels.ds101; head('desander', x.ds0 + 2, y.head, [['Drop ' + rd('ds.dp')], [v.items.desander.words.join(', '), 'vw']]);
+    var dm = A.dsm, dt = A.dst, db = A.dsb, yy = (dt + db) / 2, lv = v.levels.ds101; head('desander', x.ds0 + 2, y.head, few && v.items.desander.words.length ? [[v.items.desander.words.join(', '), 'vw'], ['']] : [['Drop ' + rd('ds.dp')], [v.items.desander.words.join(', '), 'vw']]);
     var sf = lv && lv.liquid !== null ? lv.liquid : 0; p(Lt, 'sand', rect(dm - 9, db - 22 * sf, 18, 22 * sf), sf > 0);
     p(Ly, 'med', 'M' + (dm - 14) + ' ' + dt + 'H' + (dm + 14) + 'V' + (yy - 6) + 'L' + (dm + 5) + ' ' + (db - 26) + 'H' + (dm - 5) + 'L' + (dm - 14) + ' ' + (yy - 6) + 'Z'); p(Ly, 'med', 'M' + (dm - 5) + ' ' + (db - 26) + 'H' + (dm + 9) + 'V' + db + 'H' + (dm - 9) + 'V' + (db - 26) + 'Z');
     valve('ds_g1', x.ds0, my + 28, 'v'); valve('ds_g2', (dm + x.ds1) / 2 + 6, my + 16, 'h'); valve('hv104', dm, my, 'h'); T(dm, my - 11, 'HV-104 ' + word('hv104'), 'n', 'm'); valve('xv103', dm, db + 18, 'v', 'l'); T(dm + 13, db + 16, 'XV-103', 'b'); T(dm + 13, db + 29, word('xv103'), wc('xv103')); T(dm, db + 52, 'sand skip', 'n', 'm');
-    inst(['PSHH-103'], x.ds0 + 16, y.bub, rd('ds.pin')); tap([[x.ds0 + 16, y.bub + 37], [x.ds0 + 16, my]]); inst(['PDAH-103', 'PDAL-103'], dm + 34, y.bub, rd('ds.dp')); tap([[dm + 34, y.bub + 37], [dm + 34, my + 16]]); T(dm + 20, db - 8, 'sand ' + rd('lvl.ds101'), st('LAHH-103') === 'alarm' ? 'va' : st('LAH-103') === 'warn' ? 'vw' : 'v'); box('desander', dm - 14, dt, 28, db - dt); pick('desander', x.ds0, dt, W_DS - 14, db - dt + 40);
+    inst(['PSHH-103'], x.ds0 + 16, y.bub, rd('ds.pin')); tap([[x.ds0 + 16, y.bub + 37], [x.ds0 + 16, my]]); inst(['PDAH-103', 'PDAL-103'], dm + 34, y.bub, rd('ds.dp')); tap([[dm + 34, y.bub + 37], [dm + 34, my + 16]]); T(dm + 20, db - 8, 'sand ' + rd('lvl.ds101'), st('LAHH-103') === 'alarm' ? 'va' : st('LAH-103') === 'warn' ? 'vw' : 'v'); box('desander', dm - 14, dt, 28, db - dt); pick('desander', x.ds0, dt, x.ds1 - x.ds0, db - dt + 40);
   }
   // ── CK-101 ──
   var wd = v.items.choke.words, reg = wd.filter(function (w) { return /CRITICAL|NO FLOW/.test(w); })[0] || '', ltd = wd.indexOf('LIMITED') >= 0, ru = A.ckU, rdn = A.ckD, cm = (x.cki + x.cko) / 2;
-  head('choke', x.ckb + 3, y.head, [[reg ? (reg.charAt(0) + reg.slice(1).toLowerCase() + (/NO/.test(reg) ? '' : ' flow') + (v.reads['ck.dp'].v !== null && !/NO/.test(reg) ? ', drop ' + rd('ck.dp') : '')) : ''], [ltd ? 'LIMITED to ' + rd('ck.max') : '', 'va']]);
+  head('choke', x.ckb + 3, y.head, [[reg ? (reg.charAt(0) + reg.slice(1).toLowerCase() + (/NO/.test(reg) ? '' : ' flow') + (v.reads['ck.dp'].v !== null && !/NO/.test(reg) ? ', drop ' + rd('ck.dp') : '')) : ''], [ltd ? 'LIMITED to ' + rd('ck.max') : '', 'va']].slice(few && ltd ? 1 : 0).concat(few && ltd ? [['']] : []));
   p(Ly, 'box', rect(x.ckb, ru - 24, x.ckb1 - x.ckb, rdn - ru + 58)); box('choke', x.cki, ru, x.cko - x.cki, 2);
   [['ck_g1', x.cki + 28, ru], ['ck_g2', x.cko - 28, ru], ['ck_g3', x.cki + 28, rdn], ['ck_g4', x.cko - 28, rdn]].forEach(function (g) { gate(g[0], g[1], g[2], 'h'); });
   valve('ck_adj', cm, ru, 'h', null, function () { p(Ly, 'med', at(S.adj, cm, ru, K)); p(Ly, 'solid', at(S.adjA, cm, ru, K)); }); valve('ck_pos', cm, rdn, 'h', null, function () { p(Ly, 'thick', at(S.pos, cm, rdn, K)); });
@@ -293,20 +300,61 @@ function shapes(v, A, say, o) {
   var h0 = x.h0, h1 = x.h1, ht = my - 28, hb = Math.max(my + 63, my + 63 + (y.vb - y.vt - 112) * 0.3), hm = h0 + (h1 - h0) * 0.55, by = A.byp;
   T((x.tee3 + x.tee4) / 2, by + 20, 'Heater bypass', 'n', 'm'); gate('htr_byp', (x.tee3 + x.tee4) / 2, by, 'h');
   if (isIn(v, 'heater')) {
-    head('heater', h0 - 20, y.head, [[rd('htr.duty') === '' ? (v.items.heater.words[0] || '') : rd('htr.duty')], [v.reads['htr.sp'] ? 'Outlet set at ' + rd('htr.sp') : '', 'n']]); var sh = 'M' + r1(h0 + 11) + ' ' + r1(ht) + 'H' + r1(h1 - 11) + 'Q' + r1(h1) + ' ' + r1(ht + 11) + ' ' + r1(h1) + ' ' + r1((ht + hb) / 2) + 'T' + r1(h1 - 11) + ' ' + r1(hb) + 'H' + r1(h0 + 11) + 'Q' + r1(h0) + ' ' + r1(hb - 11) + ' ' + r1(h0) + ' ' + r1((ht + hb) / 2) + 'T' + r1(h0 + 11) + ' ' + r1(ht) + 'Z';
+    head('heater', h0 - 20, y.head, [[rd('htr.duty') === '' ? (v.items.heater.words[0] || '') : rd('htr.duty')], [v.reads['htr.sp'] && !few ? 'Outlet set at ' + rd('htr.sp') : '', 'n']]); var sh = 'M' + r1(h0 + 11) + ' ' + r1(ht) + 'H' + r1(h1 - 11) + 'Q' + r1(h1) + ' ' + r1(ht + 11) + ' ' + r1(h1) + ' ' + r1((ht + hb) / 2) + 'T' + r1(h1 - 11) + ' ' + r1(hb) + 'H' + r1(h0 + 11) + 'Q' + r1(h0) + ' ' + r1(hb - 11) + ' ' + r1(h0) + ' ' + r1((ht + hb) / 2) + 'T' + r1(h0 + 11) + ' ' + r1(ht) + 'Z';
     p(Lt, 'bath', 'M' + r1(h0 + 3) + ' ' + r1(my - 11) + 'H' + r1(h1 - 3) + 'Q' + r1(h1) + ' ' + r1(my) + ' ' + r1(h1) + ' ' + r1((ht + hb) / 2) + 'T' + r1(h1 - 11) + ' ' + r1(hb) + 'H' + r1(h0 + 11) + 'Q' + r1(h0) + ' ' + r1(hb - 11) + ' ' + r1(h0) + ' ' + r1((ht + hb) / 2) + 'T' + r1(h0 + 3) + ' ' + r1(my - 11) + 'Z');
     p(Ly, 'thin', poly([[h0 + 3, my - 11], [h1 - 3, my - 11]])); p(Ly, 'vline', sh);
     var fy = hb - 14, fx = h1 - 28, sk = h0 + 21; p(Ly, 'med', 'M' + r1(h0 - 11) + ' ' + r1(fy) + 'H' + r1(fx) + 'Q' + r1(fx + 9) + ' ' + r1(fy) + ' ' + r1(fx + 9) + ' ' + r1(fy - 8) + 'T' + r1(fx) + ' ' + r1(fy - 16) + 'H' + r1(sk + 11)); p(Ly, 'medw', rect(sk, ht - 47, 11, fy - 12 - ht + 47)); p(Ly, 'med', poly([[sk - 3, ht - 47], [sk + 14, ht - 47]]));
     var flowC = v.lines.heater_in && v.lines.heater_in.st === 'flow', co = [[h0, my], [h0 + 20, my]], n = 6, c0 = h0 + 31, c1 = h1 - 24; for (var i = 0; i <= n; i++) co.push([c0 + (c1 - c0) * i / n, my + (i % 2 ? 9 : -9)]); co.push([h1 - 16, my], [h1, my]);
     p(Ly, 'white', rect(sk - 1.5, my - 8, 14, 15)); p(Ly, flowC ? 'flow' : 'still', poly(co));
     var fire = v.reads['htr.fire'], burn = !!fire && fire.v > 0; p(Ly, 'medw', rect(h0 - 20, fy - 5, 9, 10)); p(Ly, burn ? 'solid' : 'medw', 'M' + r1(h0 - 11) + ' ' + r1(fy - 4) + 'L' + r1(h0 + 3) + ' ' + r1(fy) + 'L' + r1(h0 - 11) + ' ' + r1(fy + 4) + 'Z'); T(h0 - 1, fy + 19, 'Burner', 'n', 'r'); T(h0 + 15, fy + 24, '', 'v');
-    tap([[hm, my - 1], [hm, y.bub]]); circle(hm, y.bub, 'TI', '', false, null); T(hm + 23, y.bub - 2, 'Bath,'); T(hm + 23, y.bub + 11, 'local dial');
-    gate('htr_in', x.hin, my, 'h'); gate('htr_out', x.hout, my, 'h'); noz(x.hn0, my); noz(x.hn1, my); T(x.hin - 20, my + 25, rd('htr.tin'), 'v'); T(A.sep ? x.no4 + 2 : x.vn - 7, my + 24, rd('htr.t'), 'v', A.sep ? 'm' : 'r'); T(A.sep ? x.no4 + 2 : x.vn - 7, my + 37, rd('htr.p'), 'v', A.sep ? 'm' : 'r');
-    if (isIn(v, 'heaterChoke')) { var mc = mid2(v), xp = mc ? h1 + 34 : x.ck2 - 22, yp = mc ? ht - 20 : y.bub; if (mc) { p(Ly, 'medw', rect(h1 - 62, ht - 20, 56, 20)); choke2(h1 - 34, ht - 20); tap([[xp, yp], [h1 - 24, yp]]); } else { choke2(x.ck2, my); tap([[xp, y.bub], [xp, my]]); } inst(['PAH-102'], xp, yp, v.reads['ck2.pin'] ? rd('ck2.pin') : '—'); T(xp - 12, yp - 25, lim('PAH-102') ? 'H ' + lim('PAH-102') : '', 'n'); } box('heater', h0, ht, h1 - h0, hb - ht); pick('heater', h0, ht, h1 - h0, hb - ht);
+    if (!few) { tap([[hm, my - 1], [hm, y.bub]]); circle(hm, y.bub, 'TI', '', false, null); T(hm + 23, y.bub - 2, 'Bath,'); T(hm + 23, y.bub + 11, 'local dial'); }
+    gate('htr_in', x.hin, my, 'h'); gate('htr_out', x.hout, my, 'h'); noz(x.hn0, my); noz(x.hn1, my); T(x.hin - 20, my + 25, rd('htr.tin'), 'v'); T(few ? x.hout - 14 : A.sep ? x.no4 + 2 : x.vn - 7, my + (few ? 20 : 24), rd('htr.t'), 'v', few ? 'l' : A.sep ? 'm' : 'r'); if (!few) T(A.sep ? x.no4 + 2 : x.vn - 7, my + 37, rd('htr.p'), 'v', A.sep ? 'm' : 'r');
+    if (isIn(v, 'heaterChoke')) { var mc = mid2(v), xp = mc ? h1 + 34 : x.ck2 - (few ? 14 : 22), yp = mc ? ht - 20 : y.bub; if (mc) { p(Ly, 'medw', rect(h1 - 62, ht - 20, 56, 20)); choke2(h1 - 34, ht - 20); tap([[xp, yp], [h1 - 24, yp]]); } else { choke2(x.ck2, my); tap([[xp, y.bub], [xp, my]]); } inst(['PAH-102'], xp, yp, v.reads['ck2.pin'] ? rd('ck2.pin') : '—'); T(xp - 12, yp - 25, lim('PAH-102') ? 'H ' + lim('PAH-102') : '', 'n'); } box('heater', h0, ht, h1 - h0, hb - ht); pick('heater', h0, ht, h1 - h0, hb - ht);
   } else ghost('heater', h0 - 6, ht, h1 - h0 + 12, hb - ht);
   T((x.cko + x.tee4) / 2, by + 48, v.src === 'none' ? 'No data yet' : '', 'h', 'm'); num('heater_sep', x.no4, my); separator(); flare(); lp();
   if (A.k1) tankBlock('201', 'surge', A.k1); if (A.k2) tankBlock('202', 'surge2', A.k2);
   gauge(); return { layers: out, boxes: boxes, picks: picks };
+
+  // ── the smallest step ──
+  function overview() {
+    var W = A.w, H = A.h, n = tiny(v), E = Math.max(0, H - n.h), ids = Object.keys(SMALL).filter(function (id) { return shown(v, id); }), sum = 16, X = {}, R = A.route = {}, i; ids.forEach(function (id) { sum += SMALL[id]; }); var g = (W - sum) / ids.length, q = 8; ids.forEach(function (id) { X[id] = q + g * 0.3; q += SMALL[id] + g; });
+    var c = 106 + E * 0.16, hdr = c + 78 + E * 0.12, lpy = hdr + 16 + E * 0.05, tt = lpy + 14 + E * 0.05, tb = H - 60 - E * 0.1, xf = H - 26, wx = X.wellhead + 26, ex = X.esd + 22, kx = X.choke + 22, h0 = X.heater + 6, h1 = h0 + 62 + g * 0.2, s0 = X.separator + 12, s1 = s0 + 122 + g * 0.5, we = s0 + (s1 - s0) * 0.68, vt = c - 24 - E * 0.04, vb = c + 38 + E * 0.05, fx = X.flare + 40, lx = fx + 24, gy = vt - 15, wo = we - 14, oo = we + 20, dx = X.desander + 26, k2 = X.heaterChoke + 22, by = c + 40;
+    var two = shown(v, 'surge2'), low = (two ? 2 : 1) * 150 + 272, gl = Math.max(0, W - 16 - low) / (two ? 4 : 3), ta = {}, tq = 8 + gl * 0.4; if (two) { ta.surge2 = tq; tq += 150 + gl; } ta.surge = tq; tq += 150 + gl; var gx = tq + 28, gx1 = gx + 116 + gl * 0.2, px = gx1 + 34, L = v.lines;
+    function set(id, pts) { if (L[id]) R[id] = pts; } function lab(id, x0, l2, l3, c2, c3) { var it = v.items[id], o = it.draw === 'out'; T(x0, 20, it.tag, o ? 'ga' : 'h'); mark(x0 + tw(it.tag, 13.2, true) + 10, 15, it.status); T(x0, 34, o ? 'out' : v.src === 'live' && !it.linked ? 'not linked' : l2, o ? 'g' : c2 || 'v'); T(x0, 47, o ? '' : l3, c3 || 'v'); }
+    // lines
+    var ds = isIn(v, 'desander'), hin = shown(v, 'heaterChoke') && !mid2(v) ? X.heaterChoke : X.heater, hj = h1 + 12, sp = isIn(v, 'separator'); set('wh_esd', [[wx, c], [ex, c]]); set('esd_choke', [[ex, c], [ds ? dx - 20 : ex + 14, c]]); set('ds_run', [[ds ? dx - 20 : ex + 14, c], [kx, c]]); set('ds_in', [[dx - 20, c], [dx - 20, c + 26], [dx - 8, c + 26]]); set('ds_out', [[dx, c + 18], [dx, c + 11], [dx + 20, c + 11], [dx + 20, c]]);
+    set('choke_heater', [[kx, c], [hin - 6, c]]); set('heater_in', [[hin - 6, c], [h0, c]]); set('heater_out', [[h1, c], [hj, c]]); set('heater_bypass', [[hin - 6, c], [hin - 6, by], [hj, by], [hj, c]]); set('heater_sep', [[hj, c], [s0, c]]);
+    var ff = isIn(v, 'flare'); set('sep_flare', [[s1 - 14, vt], [s1 - 14, gy], ff ? [fx - 16, gy] : [fx + 10, gy]].concat(ff ? [[fx - 16, c + 44], [fx - 5, c + 44]] : [])); set('sep_water', [[wo, vb], [wo, hdr]]); set('sep_oil', [[oo, vb], [oo, hdr], [wo, hdr]]); var hx = sp ? wo : hj + 10;
+    if (L.sep_bypass) { var to = L.sep_bypass.to; set('sep_bypass', to === 'j_header' ? [[hj, c], [hx, c], [hx, hdr]] : to === 'line' ? [[hj, c], [hx, c], [hx, vb + 14], [fx - 60, vb + 14]] : [[hj, c], [hx, c], [hx, vb + 14], [fx - 16, vb + 14], [fx - 16, c + 44], [fx - 5, c + 44]]); }
+    var lpj = lx; ['surge', 'surge2'].forEach(function (id) { var x0 = ta[id]; if (x0 === undefined || !isIn(v, id)) return; var s2 = id === 'surge2', n1 = s2 ? '202' : '201', a = x0 + 62, b = a + 84, m = a + 42, xl = id === 'surge2' && isIn(v, 'surge') ? xf + 13 : xf; set('hdr_t' + n1, [[hx, hdr], [m + 14, hdr]]); set('in_' + n1 + 'b', [[m + 14, hdr], [m + 14, tt]]); set('in_' + n1 + 'a', [[m + 14, hdr], [a + 14, hdr], [a + 14, tt]]);
+      if (L.lp_flare) { var j1 = ta.surge + 180; set(s2 ? 'surge2_vent' : 'surge_vent', s2 && A.lanes ? [[b - 10, tt], [b - 10, hdr - 10], [j1, hdr - 10], [j1, lpy]] : [[b - 10, tt], [b - 10, lpy], [b + 34, lpy]]); if (!R.lp_flare) set('lp_flare', L.lp_flare.to === 'vent' ? [[b + 34, lpy], [lx, lpy]] : [[b + 34, lpy], [lx, lpy], [lx, c - 34]]); }
+      set('out_' + n1 + 'a', [[a + 16, tb], [a + 16, xl], [b - 16, xl]]); set('out_' + n1 + 'b', [[b - 16, tb], [b - 16, xl]]); var xid = s2 ? 'surge2_gauge' : 'surge_gauge'; if (L[xid]) { var end = L[xid].to; set(xid, end === 'j_t301_in' ? [[b - 16, xl], [gx - 14, xl], [gx - 14, tt - 2], [gx + 26, tt - 2]] : [[b - 16, xl], [end === 'pump' ? px - 12 : gx + 40, xl]]); } });
+    set('hdr_next', [[hx, hdr], [gx - 14, hdr], [gx - 14, tt - 2], [gx + 26, tt - 2]]); set('in_301a', [[gx + 26, tt - 2], [gx + 26, tt + 26]]); set('in_301b', [[gx + 26, tt - 2], [gx1 - 26, tt - 2], [gx1 - 26, tt + 26]]); var pe = isIn(v, 'pump') ? px - 12 : px; set('drain_301a', [[gx + 26, tb], [gx + 26, xf], [gx1 - 26, xf], [pe, xf]]); set('drain_301b', [[gx1 - 26, tb], [gx1 - 26, xf], [pe, xf]]); set('pump_export', [[px, xf - 12], [px, xf - 26], [px + 40, xf - 26]]);
+    lines();
+    // well stream
+    lab('wellhead', X.wellhead, rd('wh.p'), v.items.wellhead.words[0] ? 'cushion' : rd('wh.t'), 'v', v.items.wellhead.words[0] ? 'vw' : 'v'); p(Ly, 'vline', poly([[wx, c - 26], [wx, c + 42]])); p(Ly, 'thick', poly([[wx - 10, c + 42], [wx + 10, c + 42]]) + poly([[wx - 9, c - 26], [wx + 9, c - 26]])); gate('lmv', wx, c + 24, 'v'); gate('wing', wx + 20, c, 'h'); p(Ly, 'medw', at(S.blk, wx, c, K)); pick('wellhead', wx - 22, c - 30, 46, 76);
+    var wq = word('sdv101').split(', '); lab('esd', X.esd, wq[0].replace(/^(OPEN|CLOS)ING/, function (z) { return z.charAt(0) + z.slice(1).toLowerCase(); }), (wq[1] || '').replace('tripped by', 'by'), wc('sdv101'), wc('sdv101')); valve('sdv101', ex, c, 'h', 'u'); pick('esd', ex - 22, c - 42, 44, 56);
+    if (shown(v, 'desander')) { lab('desander', X.desander, v.items.desander.words[0] ? (/^DUMP:/.test(v.items.desander.words[0]) ? 'dumping' : v.items.desander.words[0].toLowerCase()) : 'drop ' + rd('ds.dp'), 'sand ' + rd('lvl.ds101'), v.items.desander.words[0] ? 'vw' : 'v'); p(Ly, 'medw', poly([[dx - 8, c + 18], [dx + 8, c + 18], [dx + 8, c + 34], [dx + 3, c + 48], [dx - 3, c + 48], [dx - 8, c + 34]]) + 'Z'); valve('hv104', dx, c, 'h'); pick('desander', dx - 22, c + 12, 44, 44); }
+    var fixed = v.valves.ck_pos.st === 'open', cw = v.items.choke.words; lab('choke', X.choke, rd('ck.bean'), rd('ck.pout')); p(Ly, 'medw', at(S.bow, kx, c, K)); p(Ly, fixed ? 'thick' : 'med', at(fixed ? S.pos : S.adj, kx, c, K)); p(Ly, 'solid', at(S.adjA, kx, c, K), !fixed); T(kx, c + 22, cw.indexOf('LIMITED') >= 0 ? 'LIMITED' : cw.indexOf('NO FLOW') >= 0 ? 'no flow' : fixed ? 'positive' : '', cw.indexOf('LIMITED') >= 0 ? 'va' : 'n', 'm'); box('choke', kx - 10, c - 7, 20, 14); pick('choke', kx - 22, c - 22, 44, 44);
+    if (shown(v, 'heaterChoke')) { lab('heaterChoke', X.heaterChoke, rd('ck2.bean'), v.reads['ck2.pout'] ? rd('ck2.pout') : 'BYPASSED'); if (!mid2(v)) { valve('ck102', k2, c, 'h', null, function () { p(Ly, 'med', at(S.adj, k2, c, K)); p(Ly, 'solid', at(S.adjA, k2, c, K)); }); } pick('heaterChoke', k2 - 22, c - 22, 44, 44); }
+    lab('heater', X.heater, rd('htr.t'), v.items.heater.words[0] || ''); if (isIn(v, 'heater')) { p(Lt, 'bath', rect(h0, c - 14, h1 - h0, 40)); p(Ly, 'vline', round(h0, c - 20, h1, c + 27, 9)); var cc = []; for (i = 0; i <= 5; i++) cc.push([h0 + 12 + (h1 - h0 - 24) * i / 5, c + (i % 2 ? 7 : -7)]); p(Ly, L.heater_in.st === 'flow' ? 'flow' : 'still', poly([[h0, c], [h0 + 7, c]].concat(cc, [[h1 - 7, c], [h1, c]]))); if (isIn(v, 'heaterChoke') && mid2(v)) { valve('ck102', (h0 + h1) / 2, c - 20, 'h'); } } else p(Ly, 'ghost', rect(h0, c - 20, h1 - h0, 47)); pick('heater', h0, c - 20, h1 - h0, 47); valve('htr_byp', (h0 + h1) / 2, by, 'h');
+    // V-101
+    lab('separator', s0 - 4, sp ? rd('sep.p') : 'to ' + v.items.separator.to, sp ? (v.items.separator.words[0] ? v.items.separator.words[0].toLowerCase().replace('lcv', 'LCV') : rd('sep.t')) : '', 'v', v.items.separator.words[0] && sp ? 'vw' : 'v'); if (sp) { var la = v.levels.v101, lb = v.levels.bucket; pot(s0, we, vt, vb, la.liquid, 'oil'); pot(s0, we, vt, vb, la.water, 'water'); pot(we, s1, vt, vb, lb.liquid, 'oil'); p(Ly, 'vline', round(s0, vt, s1, vb, 12)); p(Ly, 'thick', poly([[we, vb - (vb - vt) * (la.weir === null ? 0.55 : la.weir)], [we, vb]])); T((s0 + we) / 2, vt + 16, rd('lvl.v101'), 'vn', 'm'); T((we + s1) / 2, vt + 16, rd('lvl.bucket'), 'vn', 'm');
+      valve('pcv101', (s1 + fx - 16) / 2, gy, 'h'); T((s1 + fx - 16) / 2 - 12, gy - 8, rd('FE-101'), 'v', 'r'); valve('lcv101', wo, vb + 16, 'v'); valve('lcv102', oo, vb + 16, 'v'); T(wo - 11, vb + 20, rd('FT-101'), 'v', 'r'); T(oo + 11, vb + 20, rd('FT-102'), 'v'); if (L.sep_flare.to !== 'flare') T(fx + 10, gy + 14, 'export', 'n', 'm'); } else { p(Ly, 'ghost', rect(s0 + 14, vt, s1 - s0 - 14, vb - vt)); if (L.sep_bypass && L.sep_bypass.to === 'line') { T(fx - 56, vb + 18, 'production line'); } } pick('separator', s0, vt, s1 - s0, vb - vt);
+    // FS-401
+    var top = c - 26, fl = v.flames; lab('flare', X.flare, rd('flr.hp'), v.reads['flr.lp'] ? rd('flr.lp') : ''); if (ff) { p(Ly, 'medw', rect(fx - 5, top, 10, c + 56 - top)); p(Ly, 'thick', poly([[fx - 13, c + 56], [fx + 13, c + 56]])); p(Ly, 'medw', at(S.flame, fx, top - 2, fl.hpTip === 'flame' ? 0.6 + 0.35 * fl.hp : 0.3), fl.hpTip !== 'none'); p(Ly, 'medw', at(S.flame, lx, c - 35, fl.lpTip === 'flame' ? 0.45 + 0.35 * fl.lp : 0.28), fl.lpTip !== 'none'); } else p(Ly, 'ghost', rect(fx - 8, top, 16, c + 56 - top)); pick('flare', fx - 14, top - 24, 28, c + 80 - top);
+    // tanks
+    ['surge', 'surge2'].forEach(function (id) { var x0 = ta[id]; if (x0 === undefined) return; var it = v.items[id], n1 = id === 'surge2' ? '202' : '201', a = x0 + 62, b = a + 84, m = a + 42, o = it.draw !== 'in'; T(x0, tt + 12, it.tag, o ? 'ga' : 'h'); mark(x0 + 48, tt + 7, it.status); T(x0, tt + 26, o ? 'out, to' : rd('t' + n1 + '.p'), o ? 'g' : 'v'); T(x0, tt + 39, o ? it.to : rd('t' + n1 + '.t'), o ? 'g' : 'v'); if (o) { p(Ly, 'ghost', rect(a, tt, 84, tb - tt)); pick(id, a, tt, 84, tb - tt); return; }
+      ['a', 'b'].forEach(function (s, j) { var l = v.levels['t' + n1 + s]; if (!l) return; var xa = j ? m : a, xb = j || !v.levels['t' + n1 + 'b'] ? b : m; pot(xa, xb, tt, tb, l.liquid, 'oil'); pot(xa, xb, tt, tb, l.water, 'water'); var cy = room([tt + 4, tb - (tb - tt) * (l.liquid || 0), tb]); T((xa + xb) / 2, cy - 3, s.toUpperCase(), 'bn', 'm'); T((xa + xb) / 2, cy + 10, rd('lvl.t' + n1 + s), 'vn', 'm'); valve('xv' + n1 + s, j ? m + 14 : a + 14, (lpy + hdr) / 2, 'v'); }); p(Ly, 'vline', round(a, tt, b, tb, 10) + poly([[m, tt + 8], [m, tb]]));
+      var xl = id === 'surge2' && isIn(v, 'surge') ? xf + 13 : xf, lc = id === 'surge2' ? 'lcv202' : 'lcv201', lxv = b + 4 + gl * 0.35; valve(lc, lxv, xl, 'h'); T(lxv + 14, xl - 9, word(lc).split(/ by |,/)[0], wc(lc), 'm'); valve(id === 'surge2' ? 'pcv203' : 'pcv201', b + 20, id === 'surge2' && A.lanes ? hdr - 10 : lpy, 'h', null); pick(id, a, tt, 84, tb - tt); });
+    if (L.lp_flare) { var lm = Math.max(R.lp_flare[0][0] + 90, W * 0.6); p(Ly, 'medw', ring(lm, lpy, 5)); T(lm + 10, lpy - 5, rd('FT-201'), 'v'); pick('lp', lm - 22, lpy - 14, 110, 28); if (L.lp_flare.to === 'vent') T(lx, lpy - 5, 'vent', 'n', 'r'); }
+    var Q = v.items.gauge, o3 = Q.draw !== 'in', g1 = tt + 26, gm = (gx + gx1) / 2; T(gx1 + 8, g1 + 12, Q.tag, o3 ? 'ga' : 'h'); mark(gx1 + 56, g1 + 7, Q.status); T(gx1 + 8, g1 + 26, o3 ? 'out' : Q.words[0] ? Q.words[0].toLowerCase().replace(/^./, function (z) { return z.toUpperCase(); }) : '', o3 ? 'g' : 'v'); T(gx1 + 8, g1 + 39, !o3 && Q.words[1] ? Q.words[1].toLowerCase().replace(/^./, function (z) { return z.toUpperCase(); }) : '', /HIGH/.test(Q.words[1]) ? 'va' : 'v'); if (o3) { p(Ly, 'ghost', rect(gx, g1, gx1 - gx, tb - g1)); } else { [['a', gx, gm], ['b', gm, gx1]].forEach(function (z) { var l = v.levels['t301' + z[0]], h = tb - g1; p(Lt, 'oil', rect(z[1], tb - h * (l.liquid || 0), z[2] - z[1], h * (l.liquid || 0)), l.liquid > 0); p(Lt, 'water', rect(z[1], tb - h * (l.water || 0), z[2] - z[1], h * (l.water || 0)), l.water > 0); p(Ly, 'thin', poly([[z[1], tb - h * (l.liquid || 0)], [z[2], tb - h * (l.liquid || 0)]]), l.liquid > 0); T((z[1] + z[2]) / 2, room([g1, tb - h * (l.liquid || 0), tb]) + 4, z[0].toUpperCase() + ' ' + rd('lvl.t301' + z[0]), l.latched ? 'r-alarm' : 'vn', 'm'); valve('xv301' + z[0], z[0] === 'a' ? gx + 26 : gx1 - 26, tt + 12, 'v'); gate('drain_' + z[0], z[0] === 'a' ? gx + 26 : gx1 - 26, (tb + xf) / 2, 'v'); }); p(Ly, 'vline', rect(gx, g1, gx1 - gx, tb - g1) + poly([[gm, g1], [gm, tb]])); } pick('gauge', gx, g1, gx1 - gx, tb - g1);
+    var P = v.items.pump, on = v.valves.p201 ? v.valves.p201.st : ''; T(px + 18, xf - 4, P.tag, P.draw === 'in' ? 'h' : 'ga'); mark(px + 66, xf - 9, P.status); T(px + 18, xf + 10, P.draw === 'in' ? word('p201') : 'out', P.draw === 'in' ? wc('p201') : 'g'); if (P.draw === 'in') { p(Ly, 'medw', ring(px, xf, 12)); p(Ly, on === 'running' ? 'solid' : 'med', poly([[px - 6, xf - 10], [px + 12, xf], [px - 6, xf + 10]]) + 'Z'); p(Ly, 'cross', at(S.cross, px, xf, 1.1), on === 'failed'); T(px + 46, xf - 22, 'export'); arrow('pump_export', px + 38, xf - 26, 'r'); box('pump', px - 12, xf - 12, 24, 24); } pick('pump', px - 14, xf - 14, 30, 28);
+    T(W / 2, H - 6, v.src === 'none' ? 'No data yet' : '', 'h', 'm'); arrow(sp ? 'sep_flare' : 'sep_bypass', sp ? s1 + 6 : hx + 40, sp ? gy : L.sep_bypass && L.sep_bypass.to !== 'j_header' ? vb + 14 : -50, 'r'); if (L.hdr_t201) arrow('hdr_t201', (hx + ta.surge + 118) / 2, hdr, 'l'); if (L.lp_flare) arrow('lp_flare', lx, c + 60, 'u'); if (L.surge_gauge && L.surge_gauge.to === 'j_t301_in') arrow('surge_gauge', gx - 14, (tt + xf) / 2, 'u');
+    return { layers: out, boxes: boxes, picks: picks };
+    function round(xa, ya, xb, yb, r) { return 'M' + r1(xa + r) + ' ' + r1(ya) + 'H' + r1(xb - r) + 'Q' + r1(xb) + ' ' + r1(ya) + ' ' + r1(xb) + ' ' + r1(ya + r) + 'V' + r1(yb - r) + 'Q' + r1(xb) + ' ' + r1(yb) + ' ' + r1(xb - r) + ' ' + r1(yb) + 'H' + r1(xa + r) + 'Q' + r1(xa) + ' ' + r1(yb) + ' ' + r1(xa) + ' ' + r1(yb - r) + 'V' + r1(ya + r) + 'Q' + r1(xa) + ' ' + r1(ya) + ' ' + r1(xa + r) + ' ' + r1(ya) + 'Z'; }
+    function pot(xa, xb, ya, yb, f, c1) { var Y0 = yb - (yb - ya) * (f || 0), e = Math.min(6, Math.max(0, yb - Y0)); p(Lt, c1, poly([[xa, Y0], [xb, Y0], [xb, yb - e], [xb - e, yb], [xa + e, yb], [xa, yb - e]]) + 'Z', f > 0.01); p(Ly, 'thin', poly([[xa, Y0], [xb, Y0]]), f > 0.01); }
+  }
 
   // ── V-101 ──
   function separator() {
@@ -318,29 +366,29 @@ function shapes(v, A, say, o) {
     p(Ly, 'vline', poly([[wx, Y(a.weir === null ? 0.55 : a.weir)], [wx, vb]])); p(Ly, 'med', poly([[X0 + 7, my - 17], [X0 - 2, my - 12], [X0 - 2, my + 12], [X0 + 7, my + 17]])); var mx = A.gx - 14; p(Ly, 'thin', 'M' + r1(mx) + ' ' + r1(vt + 3) + 'V' + r1(vt + 18) + 'H' + r1(mx + 28) + 'V' + r1(vt + 3) + 'M' + r1(mx) + ' ' + r1(vt + 18) + 'L' + r1(mx + 15) + ' ' + r1(vt + 3) + 'M' + r1(mx + 9) + ' ' + r1(vt + 18) + 'L' + r1(mx + 24) + ' ' + r1(vt + 3) + 'M' + r1(mx + 19) + ' ' + r1(vt + 18) + 'L' + r1(mx + 28) + ' ' + r1(vt + 9));
     marks(a.marks, X0, wx, Y, X0 + 1); marks(b.marks, wx, X1, Y, X1 - 7); var cx = X0 + (wx - X0) * 0.4, zone = function (hi, lo) { return (hi - lo) * H; };
     T(cx, Y(1) + 38, 'Gas', 'nn', 'm'); T(cx, (Y(a.liquid || 0) + Y(a.water || 0)) / 2 + 4, zone(a.liquid || 0, a.water || 0) > 13 ? 'Oil' : '', 'nn', 'm'); T(cx, (Y(a.water || 0) + vb) / 2 + 4, zone(a.water || 0, 0) > 13 ? 'Water' : '', 'nn', 'm'); T(wx - 5, Y(0.55) + 13, 'Weir', 'nn', 'r'); T((wx + X1) / 2 - 2, room([vt + 30, Y(b.liquid || 0), vb]) + 4, 'Oil bucket', 'nn', 'm');
-    var it = v.items.separator; var hx = X0 - 50; head('separator', hx, y.head, [[v.reads['sep.mawp'].v === null ? '' : 'Design ' + rd('sep.mawp'), 'n']]); T(hx + tw(it.name, 11) + 7, y.head + 13, rd('sep.t'), 'v'); T(X0 + (X1 - X0) * 0.42, vt + 14, it.words.join(', ').toLowerCase().replace('lcv', 'LCV'), 'vw', 'm'); noz(x.vn, my);
+    var it = v.items.separator; var hx = X0 - 50; head('separator', hx, y.head, few ? [[rd('sep.t')]] : [[v.reads['sep.mawp'].v === null ? '' : 'Design ' + rd('sep.mawp'), 'n']]); if (!few) T(hx + tw(it.name, 11) + 7, y.head + 13, rd('sep.t'), 'v'); T(X0 + (X1 - X0) * 0.42, vt + 14, it.words.join(', ').toLowerCase().replace('lcv', 'LCV'), 'vw', 'm'); noz(x.vn, my);
     // above the vessel: switches, dial, relief, controller
-    var tb = y.bub, xa = X0 + 24, xp = xa + 82, xr = A.psv[0], xc = xr + 56; tap([[xa, vt], [xa, tb]]); if (lock('esd', xa - 78, tb)) elec([[xa - 65, tb], [xa - 60, tb]]); else elec([]); inst(['PSHH-101', 'PAH-101', 'PAL-101'], xa, tb, rd('sep.p')); if (real) { var l0 = lim('PSHH-101', 1), l1 = lim('PAH-101', 1), l2 = lim('PAL-101'); T(xa, tb - 25, l0 ? 'HH ' + l0 + ', H ' + l1 + ', L ' + l2 : '', 'n', 'm'); }
-    tap([[xp, vt], [xp, tb]]); inst(['PI'], xp, tb, rd('sep.p')); valve('psv101', xr, A.psv[1], 'h'); noz(xr, vt - 5, 1); T(xr + 15, y.head + 1, 'PSV-101', 'b', 'r'); T(xr + 15, y.head + 14, lim('PSV-101') ? 'set ' + lim('PSV-101') : '', 'n', 'r'); T(xr + 15, y.head + 27, word('psv101'), wc('psv101') === 'v' && v.valves.psv101.st === 'lifting' ? 'va' : wc('psv101'), 'r'); arrow('psv_sep', A.reljoin - 60, y.head + 32, 'r'); T(A.reljoin - 120, y.head + 27, sz('psv_sep'), 'n', 'm');
-    tap([[xc, vt], [xc, tb]]); inst(['PIC-101'], xc, tb, rd('sep.p')); var sp = v.loops['PIC-101'], sq = sp && sp.sp !== null ? say.parts(sp.sp, 'pressureG') : null; T(xc + 33, tb - 3, sq ? 'set ' + sq.v : ''); T(xc + 33, tb + 10, sq ? sq.u : '');
+    var tb = y.bub, xa = X0 + (few ? 32 : 24), xl0 = few ? 38 : 78, xp = xa + 82, xr = A.psv[0], xc = xr + (few ? 52 : 56); tap([[xa, vt], [xa, tb]]); if (lock('esd', xa - xl0, tb)) elec([[xa - xl0 + 13, tb], [xa - xl0 + 18, tb]]); else elec([]); inst(['PSHH-101', 'PAH-101', 'PAL-101'], xa, tb, rd('sep.p')); if (real) { var l0 = lim('PSHH-101', 1), l1 = lim('PAH-101', 1), l2 = lim('PAL-101'); if (!few) T(xa, tb - 25, l0 ? 'HH ' + l0 + ', H ' + l1 + ', L ' + l2 : '', 'n', 'm'); }
+    if (!few) { tap([[xp, vt], [xp, tb]]); inst(['PI'], xp, tb, rd('sep.p')); } valve('psv101', xr, A.psv[1], 'h'); noz(xr, vt - 5, 1); T(xr + 15, y.head + 1, 'PSV-101', 'b', 'r'); if (!few) T(xr + 15, y.head + 14, lim('PSV-101') ? 'set ' + lim('PSV-101') : '', 'n', 'r'); T(xr + 15, y.head + (few ? 14 : 27), word('psv101'), wc('psv101') === 'v' && v.valves.psv101.st === 'lifting' ? 'va' : wc('psv101'), 'r'); arrow('psv_sep', A.reljoin - 60, y.head + 32, 'r'); if (!few) T(A.reljoin - 120, y.head + 27, sz('psv_sep'), 'n', 'm');
+    tap([[xc, vt], [xc, tb]]); inst(['PIC-101'], xc, tb, rd('sep.p')); var sp = v.loops['PIC-101'], sq = sp && sp.sp !== null ? say.parts(sp.sp, 'pressureG') : null; if (!few) { T(xc + 33, tb - 3, sq ? 'set ' + sq.v : ''); T(xc + 33, tb + 10, sq ? sq.u : ''); }
     // gas line
-    var gy = y.gas, xf = X1 + 43, xg = xf + 88, xv = xg + 58, el = v.lines.sep_flare; noz(A.gx, vt - 5, 1); arrow('sep_flare', X1 + 4, gy, 'r'); if (el.to === 'flare') arrow('sep_flare', x.hp, (gy + A.stk) / 2, 'd'); else { arrow('sep_flare', x.hp + 14, gy, 'r'); T(x.hp + 2, gy - 8, Rg.TABLE.nodes[el.to].text, 'n', 'm'); }
-    p(Ly, 'thick', poly([[xf - 2, gy - 9], [xf - 2, gy + 9]]) + poly([[xf + 2, gy - 9], [xf + 2, gy + 9]])); tap([[xf, gy - 9], [xf, tb]]); inst(['FE-101'], xf, tb, rd('FE-101')); T(xf, gy + 22, v.reads['FE-101'].note ? 'average' : '', 'n', 'm'); num('sep_flare', (xf + xg) / 2 + 1, gy, '', 'd'); T((xf + xg) / 2 + 1, gy + 22, sz('sep_flare'), 'n', 'm'); tap([[xg, gy], [xg, tb]]); inst(['PI'], xg, tb, rd('gl.p'));
+    var gy = y.gas, xf = X1 + 43, xg = few ? xf : xf + 88, xv = few ? xf + 64 : xg + 58, el = v.lines.sep_flare; noz(A.gx, vt - 5, 1); arrow('sep_flare', X1 + 4, gy, 'r'); if (el.to === 'flare') arrow('sep_flare', x.hp, (gy + A.stk) / 2, 'd'); else { arrow('sep_flare', x.hp + 14, gy, 'r'); T(x.hp + 2, gy - 8, Rg.TABLE.nodes[el.to].text, 'n', 'm'); }
+    p(Ly, 'thick', poly([[xf - 2, gy - 9], [xf - 2, gy + 9]]) + poly([[xf + 2, gy - 9], [xf + 2, gy + 9]])); tap([[xf, gy - 9], [xf, tb]]); inst(['FE-101'], xf, tb, rd('FE-101')); T(xf, gy + 22, v.reads['FE-101'].note ? 'average' : '', 'n', 'm'); num('sep_flare', few ? x.hp - 22 : (xf + xg) / 2 + 1, few ? gy + 17 : gy, '', few ? 'c' : 'd'); if (!few) { T((xf + xg) / 2 + 1, gy + 22, sz('sep_flare'), 'n', 'm'); tap([[xg, gy], [xg, tb]]); inst(['PI'], xg, tb, rd('gl.p')); }
     valve('pcv101', xv, gy, 'h', 'u'); named('pcv101', xv, gy + 21, 'm'); pneu([[xc + R0, tb], [xc + 28, tb], [xc + 28, tb - 27], [xv, tb - 27], [xv, gy - 23]]);
     // bucket end
-    var bx = X1 + 82, yq = y.my + 22, bxs = bx; tap([[X1 + 17, yq], [bx, yq]]); inst(['LAH-102', 'LSHH-102', 'LALL-102'], bxs, yq, Rg.tripText(v.trips['LSHH-102'], fmt) || rd('lvl.bucket')); if (lock('esd', bx + 78, yq)) elec([[bx + 60, yq], [bx + 65, yq]]); else elec([]); T(bx, yq - 25, lim('LSHH-102') ? 'HH ' + lim('LSHH-102') + ', LL ' + lim('LALL-102') : '', 'n', 'm'); T(bx + 28, yq + 33, v.trips['LSHH-102'] ? v.trips['LSHH-102'].from : '', 'n');
+    var bx = X1 + (few ? 46 : 82), lq = few ? 38 : 78, yq = y.my + 22, bxs = bx; tap([[X1 + 17, yq], [bx, yq]]); inst(['LAH-102', 'LSHH-102', 'LALL-102'], bxs, yq, Rg.tripText(v.trips['LSHH-102'], fmt) || rd('lvl.bucket')); if (lock('esd', bx + lq, yq)) elec([[bx + lq - 18, yq], [bx + lq - 13, yq]]); else elec([]); if (!few) { T(bx, yq - 25, lim('LSHH-102') ? 'HH ' + lim('LSHH-102') + ', LL ' + lim('LALL-102') : '', 'n', 'm'); T(bx + 28, yq + 33, v.trips['LSHH-102'] ? v.trips['LSHH-102'].from : '', 'n'); }
     // below the vessel
-    var yl = y.lcv, ym2 = y.meter, wo = A.wo, oo = A.oo, xb = X0 + 2, li = wo - 91, y2 = ym2 + 20; tap([[X0 - 53, y2], [X0 - 53, vb - 18], [X0 - 12, vb - 18]]); inst(['LG-101A'], X0 - 53, y2, rd('lvl.v101')); tap([[xb, vb], [xb, y2]]); inst(['LG-101B'], xb, y2, rd('lvl.iface'));
-    tap([[li, vb], [li, yl]]); inst(['LIC-101'], li, yl, rd('lvl.iface')); snap('LIC-101', li + 23, yl + 24); inst(['LAHH-101'], li - 40, yl, null); T(li - 23, yl + 32, lim('LAHH-101') ? 'HH ' + lim('LAHH-101') : '', 'n', 'r');
+    var yl = y.lcv, ym2 = y.meter, wo = A.wo, oo = A.oo, xb = X0 + 2, li = wo - 91, y2 = ym2 + 20; var lx = few ? X0 + 4 : X0 - 53; tap(few ? [[lx, vb], [lx, y2]] : [[lx, y2], [lx, vb - 18], [X0 - 12, vb - 18]]); inst(['LG-101A'], lx, y2, rd('lvl.v101')); if (!few) { tap([[xb, vb], [xb, y2]]); inst(['LG-101B'], xb, y2, rd('lvl.iface')); }
+    tap([[li, vb], [li, yl]]); inst(few ? ['LIC-101', 'LAHH-101'] : ['LIC-101'], li, yl, rd('lvl.iface')); if (!few) { snap('LIC-101', li + 23, yl + 24); inst(['LAHH-101'], li - 40, yl, null); T(li - 23, yl + 32, lim('LAHH-101') ? 'HH ' + lim('LAHH-101') : '', 'n', 'r'); }
     function meter(X) { p(Ly, 'medw', at(S.meter, X, ym2, K, 1)); p(Ly, 'med', at(S.meterA, X, ym2, K, 1)); box('meter', X - 6, ym2 - 8, 12, 16); }
-    meter(wo); tap([[wo - 40, ym2], [wo - 6, ym2]]); inst(['FT-101'], wo - 40, ym2, rd('FT-101')); valve('lcv101', wo, yl, 'v', 'l'); pneu([[li + R0, yl], [wo - 23, yl]], 34); named('lcv101', wo + 11, yl - 1); T(wo + 7, yl - 17, sz('sep_water')); noz(wo, vb + 5, 1); arrow('sep_water', wo, yl + 22, 'd');
-    meter(oo); tap([[oo + 6, ym2], [oo + 37, ym2]]); inst(['FT-102'], oo + 40, ym2, rd('FT-102'), null, 5); valve('lcv102', oo, yl, 'v', 'r'); named('lcv102', oo + 8, yl + 20); T(oo - 6, yl - 17, sz('sep_oil'), 'n', 'r'); noz(oo, vb + 5, 1);
-    var c2 = X1 + 77, g2 = c2 + 58, yt = vb - 5; tap([[X1 + 8, yt], [g2, yt], [g2, yl]]); tap([[c2, yt], [c2, yl]]); inst(['LIC-102'], c2, yl, rd('lvl.bucket')); inst(['LG-101C'], g2, yl, rd('lvl.bucket')); pneu([[c2 - R0, yl], [oo + 23, yl]], 34); T((c2 + g2) / 2 + 4, yl + 49, Rg.loopText('LIC-102', v.loops['LIC-102'], fmt), 'n', 'm');
+    meter(wo); tap([[wo - 40, ym2], [wo - 6, ym2]]); inst(['FT-101'], wo - 40, ym2, rd('FT-101')); valve('lcv101', wo, yl, 'v', 'l'); pneu([[li + R0, yl], [wo - 23, yl]], 34); named('lcv101', wo + 11, yl - 1); T(wo + 7, yl - 17, few ? '' : sz('sep_water')); noz(wo, vb + 5, 1); arrow('sep_water', wo, yl + 22, 'd');
+    meter(oo); tap([[oo + 6, ym2], [oo + 37, ym2]]); inst(['FT-102'], oo + 40, ym2, rd('FT-102'), null, 5); valve('lcv102', oo, yl, 'v', 'r'); named('lcv102', oo + 8, yl + 20); T(oo - 6, yl - 17, few ? '' : sz('sep_oil'), 'n', 'r'); noz(oo, vb + 5, 1);
+    var c2 = oo + 118 - (few ? 6 : 0), g2 = few ? c2 : c2 + 58, yt = vb - 5; tap([[X1 + 8, yt], [g2, yt], [g2, yl]]); tap([[c2, yt], [c2, yl]]); inst(['LIC-102'], c2, yl, rd('lvl.bucket')); if (!few) inst(['LG-101C'], g2, yl, rd('lvl.bucket')); pneu([[c2 - R0, yl], [oo + 23, yl]], 34); if (!few) T((c2 + g2) / 2 + 4, yl + 49, Rg.loopText('LIC-102', v.loops['LIC-102'], fmt), 'n', 'm');
     box('separator', X0 - hd, vt, X1 - X0 + 2 * hd, H); pick('separator', X0 - hd, vt, X1 - X0 + 2 * hd, H);
     // blanket gas
-    [['blanket', 'pcv202', 'PIC-202', x.blk, 'T-201', 't201.p'], ['blanket2', 'pcv204', 'PIC-204', x.blk2, 'T-202', 't202.p']].forEach(function (q) { if (!v.valves[q[1]] || !A.route[q[0]]) return; var X = q[3], yb = (vb + y.lcv) / 2 - 6 - (q[0] === 'blanket2' && A.route.blanket ? 92 : 0); valve(q[1], X, yb, 'v', 'r'); T(X - 11, yb - 4, v.valves[q[1]].tag, 'b', 'r'); T(X - 11, yb + 9, word(q[1]), wc(q[1]), 'r'); pneu([[X + 23, yb], [X + 32, yb]]); inst([q[2]], X + 52, yb, rd(q[5]));
-      var sl = v.loops[q[2]] && v.loops[q[2]].sp !== null; T(X + 9, yb + 49, sl ? q[4] + ' pressure,' : ''); T(X + 9, yb + 61, sl ? 'opens below' : ''); T(X + 9, yb + 73, sl ? 'the set point' : ''); noz(X1 + 22, y.vt + 22); });
-    var lb = A.route.blanket || A.route.blanket2; if (lb) { var ln = lb[2], q = v.lines.blanket ? 'blanket' : 'blanket2', bxm = (A.hx + lb[3][0]) / 2; T(bxm, ln[1] - 4, sz(q) + ' blanket gas', 'n', 'm'); arrow(q, bxm + 70, ln[1], 'l'); }
+    [['blanket', 'pcv202', 'PIC-202', x.blk, 'T-201', 't201.p'], ['blanket2', 'pcv204', 'PIC-204', x.blk2, 'T-202', 't202.p']].forEach(function (q) { if (!v.valves[q[1]] || !A.route[q[0]]) return; var X = q[3], yb = (vb + y.lcv) / 2 - 6 - (q[0] === 'blanket2' && A.route.blanket && !few ? 92 : 0); valve(q[1], X, yb, 'v', 'r'); T(X - 11, yb - 4, v.valves[q[1]].tag, 'b', 'r'); T(X - 11, yb + 9, word(q[1]), wc(q[1]), 'r'); if (few) return; pneu([[X + 23, yb], [X + 32, yb]]); inst([q[2]], X + 52, yb, rd(q[5]));
+      var sl = v.loops[q[2]] && v.loops[q[2]].sp !== null; T(X + 9, yb + 49, sl ? q[4] + ' pressure,' : ''); T(X + 9, yb + 61, sl ? 'opens below' : ''); T(X + 9, yb + 73, sl ? 'the set point' : ''); }); noz(X1 + 22, y.vt + 22);
+    var lb = A.route.blanket || A.route.blanket2; if (lb) { var ln = lb[2], q = v.lines.blanket ? 'blanket' : 'blanket2', bxm = (A.hx + lb[3][0]) / 2; T(bxm, ln[1] - 4, (few ? '' : sz(q) + ' ') + 'blanket gas', 'n', 'm'); arrow(q, bxm + 70, ln[1], 'l'); }
   }
   function bypass() {
     var hx = x.vn, l = v.lines.sep_bypass, to = l.to; ghost('separator', x.v0, y.vt, x.v1 - x.v0, y.vb - y.vt); num('sep_flare', hx, (y.my + A.bylow) / 2 + 6, '', 'r');
@@ -363,7 +411,7 @@ function shapes(v, A, say, o) {
   }
   // ── tank gas line ──
   function lp() {
-    var l = v.lines.lp_flare; if (!l) return; var X = Math.max(A.lpj + 40, x.ft), ly = y.lp; num('lp_flare', (A.lpj + X) / 2 - 30, ly, ''); T((A.lpj + X) / 2 + 20, ly - 5, sz('lp_flare'), 'n', 'm'); arrow('lp_flare', (A.lpj + X) / 2 - 75, ly, 'r'); p(Ly, 'medw', ring(X, ly, 7)); p(Ly, 'med', poly([[X, ly - 7], [X, ly + 3]]));
+    var l = v.lines.lp_flare; if (!l) return; var X = Math.max(A.lpj + 40, x.ft), ly = y.lp; num('lp_flare', (A.lpj + X) / 2 - 30, ly, ''); if (!few) T((A.lpj + X) / 2 + 20, ly - 5, sz('lp_flare'), 'n', 'm'); arrow('lp_flare', (A.lpj + X) / 2 - 75, ly, 'r'); p(Ly, 'medw', ring(X, ly, 7)); p(Ly, 'med', poly([[X, ly - 7], [X, ly + 3]]));
     tap([[X, ly + 7], [X, ly + 20]]); inst(['FT-201'], X, ly + 33, rd('FT-201')); T(X - 24, ly + 37, v.reads['FT-201'].note ? 'average' : '', 'n', 'r'); pick('lp', X - 22, ly - 8, 44, 80); mark(X + 30, ly + 22, v.items.lp.status === 'event' ? 'event' : 'ok'); if (l.to === 'vent') { arrow('lp_flare', x.lp + 2, ly, 'r'); T(x.lp - 4, ly - 9, 'vent', 'n', 'm'); } else arrow('lp_flare', x.lp, (ly + A.lptop) / 2 + 20, 'u');
   }
   // ── T-201, T-202 ──
@@ -376,37 +424,37 @@ function shapes(v, A, say, o) {
       var cx = (xa + xb) / 2, cy = room([tt + 4, Y(l.liquid || 0), Y(Math.min(l.water || 0, l.liquid || 0)), tb - 4]) - 16; T(cx, cy, T0 + q.toUpperCase(), 'bn', 'm'); T(cx, cy + 14, rd('lvl.' + t + q), 'vn', 'm'); T(cx, cy + 27, rd(t + q + '.vol'), 'vn', 'm'); T(cx, cy + 40, l.filling ? 'filling' : l.emptying ? 'emptying' : '', 'nn', 'm'); });
     var e = sh * 4 / 3; p(Ly, 'vline', 'M' + r1(s0) + ' ' + r1(tt + sh) + 'C' + r1(s0) + ' ' + r1(tt + sh - e) + ' ' + r1(s1) + ' ' + r1(tt + sh - e) + ' ' + r1(s1) + ' ' + r1(tt + sh) + 'V' + r1(tb - sh) + 'C' + r1(s1) + ' ' + r1(tb - sh + e) + ' ' + r1(s0) + ' ' + r1(tb - sh + e) + ' ' + r1(s0) + ' ' + r1(tb - sh) + 'Z'); p(Ly, 'vline', poly([[m, Y(0.86)], [m, tb]]), !one);
     // tag beside the inlet, left of the tank
-    var hy = k.ya - 52, hxx = k.b - 5 + Math.min(41, A.E * 0.5), wh = it.words.filter(function (w) { return /WHOLE|STANDBY|INLETS SHUT|AUTO ROUTE/.test(w); }).join(', ').toLowerCase(); T(hxx, hy, T0, 'h'); mark(hxx + tw(T0, 13.2, true) + 11, hy - 5, it.status); T(hxx, hy + 13, it.name); T(hxx, hy + 26, rd(t + '.cap')); T(hxx + tw(rd(t + '.cap'), 11) + 6, hy + 26, rd(t + '.t'), 'v'); T(hxx, y.xv - 17, wh, 'vw');
+    var hy = k.ya - (few ? 39 : 52), hxx = k.b - 5 + Math.min(41, A.E * 0.5), wh = it.words.filter(function (w) { return /WHOLE|STANDBY|INLETS SHUT|AUTO ROUTE/.test(w); }).join(', ').toLowerCase(); T(hxx, hy, T0, 'h'); mark(hxx + tw(T0, 13.2, true) + 11, hy - 5, it.status); T(hxx, hy + 13, few ? rd(t + '.t') : it.name, few ? 'v' : 'n'); if (!few) { T(hxx, hy + 26, rd(t + '.cap')); T(hxx + tw(rd(t + '.cap'), 11) + 6, hy + 26, rd(t + '.t'), 'v'); } T(hxx, y.xv - 17, wh, 'vw');
     // inlets
-    var yx = y.xv, hd = 'hdr_t' + n; valve('xv' + n + 'a', k.da, yx, 'v', 'r'); named('xv' + n + 'a', k.da - 12, yx - 2, 'r'); if (!one) { valve('xv' + n + 'b', k.db, yx, 'v', 'l'); T(k.db - 8, yx + 20, v.valves['xv' + n + 'b'].tag, 'b', 'r'); T(k.db - 8, yx + 32, word('xv' + n + 'b'), wc('xv' + n + 'b'), 'r'); var lm = (k.da + k.db) / 2, ok = locks(['swap' + n, 'hh' + n], lm, yx); elec([[k.da + 25, yx], [lm - 13, yx]], ok); elec([[lm + 13, yx], [k.db - 25, yx]], ok); }
-    if (v.lines[hd]) { arrow(hd, (A.hx + k.db) / 2 + 40, y.hdr, 'l'); if (!two || !A.k1 || !isIn(v, 'surge')) T((A.hx + k.db) / 2 - 20, y.hdr - 5, sz(hd), 'n', 'm'); } arrow('in_' + n + 'a', k.da, (yx + k.in_) / 2 + 6, 'd'); noz(s0 - 6, k.in_); [k.db, k.blk, k.psv].forEach(function (X, i) { if (i !== 1 || A.route[two ? 'blanket2' : 'blanket']) noz(X, tt - 5 + (i === 2 ? 3 : i), 1); });
+    var yx = y.xv, hd = 'hdr_t' + n; valve('xv' + n + 'a', k.da, yx, 'v', 'r'); named('xv' + n + 'a', k.da - 12, yx - (few ? 9 : 2), 'r'); if (!one) { valve('xv' + n + 'b', k.db, yx, 'v', 'l'); T(k.db - 8, yx + 20, v.valves['xv' + n + 'b'].tag, 'b', 'r'); T(k.db - 8, yx + 32, word('xv' + n + 'b'), wc('xv' + n + 'b'), 'r'); var lm = (k.da + k.db) / 2, ok = locks(['swap' + n, 'hh' + n], lm, yx); elec([[k.da + 25, yx], [lm - 13, yx]], ok); elec([[lm + 13, yx], [k.db - 25, yx]], ok); }
+    if (v.lines[hd]) { arrow(hd, (A.hx + k.db) / 2 + 40, y.hdr, 'l'); if (!two || !A.lanes) T((A.hx + k.db) / 2 - 20, y.hdr - 5, sz(hd), 'n', 'm'); } arrow('in_' + n + 'a', k.da, (yx + k.in_) / 2 + 6, 'd'); noz(s0 - 6, k.in_); [k.db, k.blk, k.psv].forEach(function (X, i) { if (i !== 1 || A.route[two ? 'blanket2' : 'blanket']) noz(X, tt - 5 + (i === 2 ? 3 : i), 1); });
     // switches, left
     var ya = k.ya, yc = A.y.low - 38, yb = (ya + yc) / 2, trip = function (g) { return Rg.tripText(v.trips[g], fmt); }, hi = v.trips['LSHH-' + n], lo = v.trips['LSLL-' + n];
-    function row(tags, Y0, text, il, from) { var X = tags.length > 1 ? k.pair : k.pair - R0, yt = Math.min(Y0, tb - 9); tap(Y0 - yt > R0 - 3 ? [[X, Y0], [X, yt], [s0 + (yt > tb - sh ? 4 : 0), yt]] : [[X, yt], [s0 + (yt > tb - sh ? 4 : 0), yt]]); inst(tags, X, Y0, text); T(X + 23, Y0 + 33, from || '', 'n'); if (lock(il, k.lock, Y0)) elec([[k.lock + 13, Y0], [X - tags.length * R0, Y0]]); else elec([]); }
+    function row(tags, Y0, text, il, from) { var X = tags.length > 1 || few ? k.pair : k.pair - R0, nt = few ? 1 : tags.length, yt = Math.min(Y0, tb - 9); tap(Y0 - yt > R0 - 3 ? [[X, Y0], [X, yt], [s0 + (yt > tb - sh ? 4 : 0), yt]] : [[X, yt], [s0 + (yt > tb - sh ? 4 : 0), yt]]); inst(tags, X, Y0, text); if (!few) T(X + 23, Y0 + 33, from || '', 'n'); if (lock(il, k.lock, Y0)) elec([[k.lock + 13, Y0], [X - nt * R0, Y0]]); else elec([]); }
     row(['PSHH-' + n, 'PAH-' + n], ya, trip('PSHH-' + n) || rd(t + '.p'), 'esd'); row(['LSHH-' + n, 'LAH-' + n], yb, hi ? trip('LSHH-' + n) : null || rd('lvl.' + t + 'a'), two ? 'hh202' : 'esd', hi && !one ? hi.from : ''); row(['LSLL-' + n], yc, lo ? trip('LSLL-' + n) : '', 'll' + n, lo && !one ? lo.from : '');
     // relief, tank gas, pressure control
-    var yv = two && A.k1 && isIn(v, 'surge') && A.t2in ? y.lp2 : y.lp, pc = k.pc; valve(ids[1], k.psv, y.psv, 'h'); arrow(ids[6], pc + 20, y.psv, 'r'); named(ids[1], k.psv + 15, y.psv - 6, 'l', true); var wd1 = tw(v.valves[ids[1]].tag, 11, true) + tw(word(ids[1]), 11, true); var over = yv < y.psv; T(over ? k.psv + 15 : k.psv + 27 + wd1, over ? y.psv + 13 : y.psv - 6, lim('PSV-' + n) ? 'set ' + lim('PSV-' + n) : '');
-    valve(ids[0], pc, yv, 'h', 'd'); named(ids[0], pc + 14, yv + 17, 'l', true); T(pc - 62, over ? yv - 5 : yv + 13, sz(ids[5]), 'n', 'm'); var yp = Math.max(ya, yv + 52); tap([[s1, yp], [pc, yp]]); inst(['PI'], k.pi, yp, rd(t + '.p')); inst([ids[3]], pc, yp, rd(t + '.p')); pneu([[pc, yp - R0], [pc, yv + 23]], 12); setAt(ids[3], pc + 24, yp - 2);
+    var sec = two && A.lanes, yv = sec ? y.lp2 : y.lp, pc = k.pc; valve(ids[1], k.psv, y.psv, 'h'); arrow(ids[6], pc + 20, y.psv, 'r'); named(ids[1], k.psv + 15, y.psv - 6, 'l', true); var wd1 = tw(v.valves[ids[1]].tag, 11, true) + tw(word(ids[1]), 11, true); var over = yv < y.psv; if (!few) T(over ? k.psv + 15 : k.psv + 27 + wd1, over ? y.psv + 13 : y.psv - 6, lim('PSV-' + n) ? 'set ' + lim('PSV-' + n) : '');
+    valve(ids[0], pc, yv, 'h', 'd'); named(ids[0], pc + 14, yv + (few && sec ? -5 : 17), 'l', true); if (!few) T(pc - 62, over ? yv - 5 : yv + 13, sz(ids[5]), 'n', 'm'); var yp = Math.max(ya, y.lp + 49); tap([[s1, yp], [pc, yp]]); if (!few) inst(['PI'], k.pi, yp, rd(t + '.p')); inst([ids[3]], pc, yp, rd(t + '.p')); pneu([[pc, yp - R0], [pc, yv + 23]], 12); if (!few) setAt(ids[3], pc + 24, yp - 2);
     // levels and transfer
-    var yd = Math.min(yp + 60 + (tb - tt - 140) * 0.6, y.xfer - 66), xl = two ? y.xfer2 : y.xfer, lp0 = v.loops[ids[4]]; if (!A.t2) xl = y.xfer; tap([[s1, yd], [pc, yd]]); inst(['LG-' + n], k.pi, yd, one ? rd('lvl.' + t + 'a') : 'A ' + rd('lvl.' + t + 'a') + ', B ' + rd('lvl.' + t + 'b')); inst([ids[4]], pc, yd, lp0 && lp0.v !== null ? fmt(lp0.v, 'percent') : '—');
-    T(pc + 24, yd - 10, lp0 && !one ? lp0.from : ''); snap(ids[4], pc + 24, yd + 3);
-    var ys = y.sv; valve('sv' + n + 'a', k.sa, ys, 'v', one ? 'l' : 'r'); named('sv' + n + 'a', k.sa - (one ? 27 : 11), ys + 3, 'r'); if (!one) { valve('sv' + n + 'b', k.sb, ys, 'v', 'l'); named('sv' + n + 'b', k.sb + 11, ys + 3); var l2 = (k.sa + k.sb) / 2, ok2 = lock('swap' + n, l2, ys); elec([[k.sa + 25, ys], [l2 - 13, ys]], ok2); elec([[l2 + 13, ys], [k.sb - 25, ys]], ok2); noz(k.sb, tb + 4, 1); } noz(k.sa, tb + 4, 1);
-    valve(ids[2], pc, xl, 'h', 'u'); pneu([[pc, yd + R0 + 17], [pc, xl - 23]], 44); T(pc + 56, xl - 12, '', 'n'); var lt = pc + 44; if (lock('ll' + n, lt, xl - 26)) elec([[lt - 11, xl - 24], [pc + 11, xl - 17]]); else elec([]); if (lock('hh301', pc - 44, xl - 26)) elec([[pc - 33, xl - 24], [pc - 11, xl - 17]]); else elec([]);
-    if (two && A.k1) named(ids[2], pc + 62, xl - 6, 'l', true); else named(ids[2], pc - 43, xl + 15, 'l', true); num('surge_gauge', k.sb + 78, xl, ''); T(k.sb + 98, xl - 5, sz(ids[7]), 'n'); arrow(ids[7], two && A.k1 ? pc + 175 : Math.min(pc + 100, (pc + x.fill) / 2 + 8), xl, 'r'); box(id, s0, tt, TANK, tb - tt); pick(id, s0, tt, TANK, tb - tt);
+    var yd = Math.min(yp + 59 + Math.max(0, tb - tt - 140) * 0.6, y.xfer - 62), xl = sec ? y.xfer2 : y.xfer, lp0 = v.loops[ids[4]]; tap([[s1, yd], [pc, yd]]); if (!few) inst(['LG-' + n], k.pi, yd, one ? rd('lvl.' + t + 'a') : 'A ' + rd('lvl.' + t + 'a') + ', B ' + rd('lvl.' + t + 'b')); inst([ids[4]], pc, yd, lp0 && lp0.v !== null ? fmt(lp0.v, 'percent') : '—');
+    if (!few) { T(pc + 24, yd - 10, lp0 && !one ? lp0.from : ''); snap(ids[4], pc + 24, yd + 3); }
+    var ys = y.sv; valve('sv' + n + 'a', k.sa, ys, 'v', one ? 'l' : 'r'); if (few) named('sv' + n + 'a', k.sa - 4, xl + 12, 'l', true); else named('sv' + n + 'a', k.sa - (one ? 27 : 11), ys + 3, 'r'); if (!one) { valve('sv' + n + 'b', k.sb, ys, 'v', 'l'); named('sv' + n + 'b', k.sb + 11, ys + 3); var l2 = (k.sa + k.sb) / 2, ok2 = lock('swap' + n, l2, ys); elec([[k.sa + 25, ys], [l2 - 13, ys]], ok2); elec([[l2 + 13, ys], [k.sb - 25, ys]], ok2); noz(k.sb, tb + 4, 1); } noz(k.sa, tb + 4, 1);
+    valve(ids[2], pc, xl, 'h', 'u'); pneu([[pc, yd + R0 + 17], [pc, xl - 23]], 44); T(pc + 56, xl - 12, '', 'n'); var lt = pc + 44; if (lock('ll' + n, lt, xl - 26)) elec([[lt - 11, xl - 24], [pc + 11, xl - 17]]); else elec([]); if (!few) { if (lock('hh301', pc - 44, xl - 26)) elec([[pc - 33, xl - 24], [pc - 11, xl - 17]]); else elec([]); }
+    named(ids[2], pc - 43, xl + (few ? 14.6 : 15), 'l', true); num('surge_gauge', k.sb + 78, xl, ''); if (!few) T(k.sb + 98, xl - 5, sz(ids[7]), 'n'); arrow(ids[7], few && !A.lanes ? pc + 70 : sec ? pc + 75 : Math.min(pc + 100, (pc + x.fill) / 2 + 8), xl, 'r'); box(id, s0, tt, TANK, tb - tt); pick(id, s0, tt, TANK, tb - tt);
   }
   // ── T-301 and P-201 ──
   function gauge() {
     var g0 = x.gt, g1 = x.gt1, gm = A.gm, yt = y.g1, yb = y.g2, it = v.items.gauge, X = x.pump, dr = y.dr;
     if (it.draw === 'in') {
-      T(g0 - 18, y.fill - 9, 'T-301', 'h'); mark(g0 - 29, y.fill - 14, it.status); var cap = v.reads['t301a.cap'], s = it.name + (cap && cap.v !== null ? ', 2 × ' + rd('t301a.cap') : '') + ', atmospheric'; T(g0 + 28, y.fill - 9, s); T(g0 + 34 + tw(s, 11), y.fill - 9, rd('t301.t'), 'v');
+      T(g0 - 18, y.fill - 9, 'T-301', 'h'); mark(g0 - 29, y.fill - 14, it.status); var cap = v.reads['t301a.cap'], s = it.name + (few ? '' : (cap && cap.v !== null ? ', 2 × ' + rd('t301a.cap') : '') + ', atmospheric'); T(g0 + 28, y.fill - 9, s); T(g0 + 34 + tw(s, 11), y.fill - 9, rd('t301.t'), 'v');
       [['a', g0, gm], ['b', gm, g1]].forEach(function (q) { var l = v.levels['t301' + q[0]], Y = function (f) { return yb - f * (yb - yt); }, c = (q[1] + q[2]) / 2, m = room([yt, Y(l.liquid || 0), Y(l.water || 0), yb]), w = l.word || (l.filling ? 'FILLING' : ''); p(Lt, 'oil', rect(q[1], Y(l.liquid || 0), q[2] - q[1], yb - Y(l.liquid || 0)), l.liquid > 0); p(Lt, 'water', rect(q[1], Y(l.water || 0), q[2] - q[1], yb - Y(l.water || 0)), l.water > 0); p(Ly, 'thin', poly([[q[1], Y(l.liquid || 0)], [q[2], Y(l.liquid || 0)]]) + poly([[q[1], Y(l.water || 0)], [q[2], Y(l.water || 0)]]), l.liquid > 0); marks(l.marks, q[1], q[2], Y, q[0] === 'a' ? q[1] + 2 : q[2] - 8);
         var tg = 'T-301' + q[0].toUpperCase(), ww = w; m -= l.latched ? 6 : 0; T(c, m + 25, l.latched ? 'HIGH-HIGH' : '', 'r-alarm', 'm'); var wl = c - (tw(tg, 11, true) + 6 + tw(ww, 11, true)) / 2; T(ww ? wl : c, m - 3, tg, 'bn', ww ? 'l' : 'm'); T(wl + tw(tg, 11, true) + 6, m - 3, ww, 'vn'); T(c, m + 11, rd('lvl.t301' + q[0]) + (v.reads['t301' + q[0] + '.vol'] && v.reads['t301' + q[0] + '.vol'].v !== null ? ', ' + rd('t301' + q[0] + '.vol') : ''), 'vn', 'm'); });
       p(Ly, 'vline', rect(g0, yt, g1 - g0, yb - yt) + poly([[gm, yt], [gm, yb]])); var yx = (y.fill + yt) / 2; valve('xv301a', A.ga, yx, 'v', 'r'); valve('xv301b', A.gb, yx, 'v', 'l'); named('xv301a', A.ga - 11, yx - 2, 'r'); named('xv301b', A.gb + 11, yx - 2); var lm = (A.ga + A.gb) / 2, ok = locks(['swap301', 'hh301'], lm, yx); elec([[A.ga + 25, yx], [lm - 13, yx]], ok); elec([[lm + 13, yx], [A.gb - 25, yx]], ok); noz(A.ga, yt - 5, 1); noz(A.gb, yt - 5, 1);
-      var hh = v.trips['LSHH-301'], yq = yt + 4 + (yb - yt - 60) * 0.3, xq = g1 + 62; tap([[g1, yq], [xq, yq]]); inst(['LAH-301', 'LSHH-301'], xq, yq, hh ? Rg.tripText(hh, fmt) : ''); T(xq + 26, yq + 33, hh ? hh.from : ''); if (lock('hh301', xq + 20, yq - 40)) elec([[xq + 20, yq - 27], [xq + 20, yq - R0]]); else elec([]); T(xq - 4, yq - 26, hh ? 'HH ' + lim('LSHH-301') : '', 'n', 'r');
-      var yv = (yb + dr) / 2 + 1; gate('drain_a', A.ga, yv, 'v'); gate('drain_b', A.gb, yv, 'v'); T(A.ga + 12, yv + 4, 'Drain A'); T(A.gb - 12, yv + 4, 'Drain B', 'n', 'r'); noz(A.ga, yb + 5, 1); noz(A.gb, yb + 5, 1); if (v.lines.surge_gauge || v.lines.surge2_gauge) arrow(v.lines.surge_gauge && v.lines.surge_gauge.st === 'flow' || !v.lines.surge2_gauge ? 'surge_gauge' : 'surge2_gauge', x.fill, y.fill + (y.xfer - y.fill) * 0.3, 'u'); box('gauge', g0, yt, g1 - g0, yb - yt); pick('gauge', g0, yt, g1 - g0, yb - yt);
+      var hh = v.trips['LSHH-301'], yq = yt + 4 + (yb - yt - 60) * 0.3, xq = g1 + (few ? 40 : 62), xk = few ? xq : xq + 20; tap([[g1, yq], [xq, yq]]); inst(['LAH-301', 'LSHH-301'], xq, yq, hh ? Rg.tripText(hh, fmt) : ''); T(xq + 26, yq + 33, hh ? hh.from : ''); if (lock('hh301', xk, yq - 40)) elec([[xk, yq - 27], [xk, yq - R0]]); else elec([]); if (!few) T(xq - 4, yq - 26, hh ? 'HH ' + lim('LSHH-301') : '', 'n', 'r');
+      var yv = (yb + dr) / 2 + 1; gate('drain_a', A.ga, yv, 'v'); gate('drain_b', A.gb, yv, 'v'); T(A.ga + 12, yv + 4, few ? 'A' : 'Drain A'); T(A.gb - 12, yv + 4, few ? 'B' : 'Drain B', 'n', 'r'); noz(A.ga, yb + 5, 1); noz(A.gb, yb + 5, 1); if (v.lines.surge_gauge || v.lines.surge2_gauge) arrow(v.lines.surge_gauge && v.lines.surge_gauge.st === 'flow' || !v.lines.surge2_gauge ? 'surge_gauge' : 'surge2_gauge', x.fill, y.fill + (y.xfer - y.fill) * 0.3, 'u'); box('gauge', g0, yt, g1 - g0, yb - yt); pick('gauge', g0, yt, g1 - g0, yb - yt);
     } else ghost('gauge', g0, yt - 10, g1 - g0, yb - yt + 10);
     var P = v.items.pump, ey = A.ey; if (P.draw === 'in') {
-      var on = v.valves.p201.st; p(Ly, 'medw', poly([[X - 10, dr + 9], [X - 14, dr + 17], [X + 14, dr + 17], [X + 10, dr + 9]]) + 'Z'); p(Ly, 'medw', ring(X, dr, 12)); p(Ly, on === 'running' ? 'solid' : 'med', poly([[X - 6, dr - 10], [X + 12, dr], [X - 6, dr + 10]]) + 'Z'); p(Ly, 'cross', at(S.cross, X, dr, 1.1), on === 'failed'); valve('pump_chk', X + 44, ey, 'h', null, function () { p(Ly, 'ncheck', at(S.checkA, X + 44, ey, K)); }); arrow('pump_export', X + 80, ey, 'r'); T(X + 90, ey + 4, Rg.TABLE.nodes.export.text);
+      var on = v.valves.p201.st; p(Ly, 'medw', poly([[X - 10, dr + 9], [X - 14, dr + 17], [X + 14, dr + 17], [X + 10, dr + 9]]) + 'Z'); p(Ly, 'medw', ring(X, dr, 12)); p(Ly, on === 'running' ? 'solid' : 'med', poly([[X - 6, dr - 10], [X + 12, dr], [X - 6, dr + 10]]) + 'Z'); p(Ly, 'cross', at(S.cross, X, dr, 1.1), on === 'failed'); valve('pump_chk', X + 44, ey, 'h', null, function () { p(Ly, 'ncheck', at(S.checkA, X + 44, ey, K)); }); arrow('pump_export', X + 80, ey, 'r'); T(X + 90, ey + 4, few ? 'export' : Rg.TABLE.nodes.export.text);
       var pt = P.words.join(', ') + (on === 'running' ? '  ' + rd('p201.q') : ''), pr = X - 20 - tw(pt, 11, true), pn = pr - 7 - tw(P.name, 11); T(pr, dr + 17, pt, on === 'failed' ? 'va' : wc('p201')); T(pn, dr + 17, P.name); T(pn - 7 - tw('P-201', 13.2, true), dr + 17, 'P-201', 'h'); mark(pn - 19 - tw('P-201', 13.2, true), dr + 12, P.status); box('pump', X - 13, dr - 13, 26, 30); pick('pump', X - 14, dr - 16, 32, 34);
     } else { ghost('pump', X - 4, dr - 34, 170, 40); }
     ['surge_gauge', 'surge2_gauge'].forEach(function (q) { var l = v.lines[q]; if (l && l.to === 'export') { arrow(q, x.gt + 42, A.route[q][1][1], 'r'); T(x.gt + 52, A.route[q][1][1] + 4, Rg.TABLE.nodes.export.text); } }); if (v.lines.drain_301a && v.lines.drain_301a.to === 'export') arrow('drain_301a', X - 12, dr, 'r'); if (v.lines.hdr_next) { arrow('hdr_next', x.fill, (y.hdr + y.fill) / 2, 'd'); if (v.lines.hdr_next.to === 'export') { arrow('hdr_next', x.gt + 32, y.fill, 'r'); T(x.gt + 42, y.fill + 4, Rg.TABLE.nodes.export.text); } }
@@ -417,8 +465,8 @@ function shapes(v, A, say, o) {
 function sheet(v, say, o) {
   o = o || {}; var Rg = rig(), n = need(v), fmt = say.fmt, W = 1440, F0 = 27, nLock = v.interlocks.length;
   // lower left corner: the tables; the lower band starts beside them. Not enough room = more units on the same paper
-  var tabW = 326, low = 288 + n.low - 130 + 226; W = Math.max(W, n.w + 2 * F0 + 24, low + 2 * F0 + 26); var H = Math.max(W * 0.625, n.h + 2 * F0 + 60); W = H / 0.625;
-  var A = arrange(v, { w: W, h: H, x0: F0 + 14, y0: F0 + 12, y1: H - F0 - 46, left: F0 + 14 + 288, right: W - F0 - 224 }), g = shapes(v, A, say, o), out = g.layers, fr = [], X, i;
+  var tabW = 326, low = 288 + n.low - 150 + 226; W = Math.max(W, n.w + 2 * F0 + 24, low + 2 * F0 + 26); var H = Math.max(W * 0.625, n.h + 2 * F0 + 60); W = H / 0.625;
+  var A = arrange(v, { w: W, h: H, x0: F0 + 14, y0: F0 + 12, y1: H - F0 - 51, left: F0 + 14 + 288, right: W - F0 - 224 }), g = shapes(v, A, say, o), out = g.layers, fr = [], X, i;
   function p(l, c, d, on) { out[l].push(['p', c, on === false ? '' : d]); }
   function T(x, y, s, c, a) { out[Lx].push(['t', c || 'z', a || 'l', r1(x), r1(y), s === null || s === undefined ? '' : String(s)]); }
   void fr;
@@ -492,21 +540,31 @@ function toCanvas(c, sh, k) {                                             // the
 
 // ═══ 8 The picture ══════════════════════════════════════════════════════
 var RW = 2400, RH = 1500;
+// the sheet in units for a box of w x h px: all texts where they fit with letters of 11 px, else fewer; never letters over 1.3 times
+function fitBox(v, w, h) {
+  var n = need(v), k = Math.min(w / n.w, h / n.h), few = false; if (k < 1) { n = need(v, true); few = true; k = Math.min(w / n.w, h / n.h); }
+  var small = false; if (k < 0.92) { n = tiny(v); small = true; k = Math.min(w / n.w, h / n.h); }
+  k = Math.min(1.3, k); return { w: w / k, h: h / k, k: k, few: few, small: small };
+}
 function mount(el, o) {
-  var doc = el.ownerDocument || G.document, D = G.WTS_simView, over = false, paused = false, W = 0, H = 0, ins = o.insets, root, svg, scr, car, A = null, view = null, last = null, tV = -1e9, tN = -1e9, dirty = true, z = 1, px = 0, py = 0, sel = null, full = !!(o.options && o.options.sheet), vb = null, ro = null, words = {}, selEl, geo = '';
+  var doc = el.ownerDocument || G.document, D = G.WTS_simView, over = false, paused = false, W = 0, H = 0, ins = o.insets, root, svg, scr, car, A = null, view = null, last = null, tV = -1e9, tN = -1e9, dirty = true, z = 1, cx = 0.5, cy = 0.5, own = false, sel = null, full = !!(o.options && o.options.sheet), vb = null, ro = null, words = {}, selEl, geo = '';
   var say = { fmt: o.fmt, parts: o.fmtParts }, stats = { quality: 'high', drawCalls: 0, triangles: 0, dpr: 1, lowPerf: false, cpuMs: 0, writes: 0 };
   // numbers are written at most 4 times a second, states at most 10: between two passes of numbers a text of the same place keeps its number
   var now = function () { return G.performance && G.performance.now ? G.performance.now() : 0; };
-  function setBox() {
-    if (!svg || !vb) return; var s = 1 / z, w = vb[0] * s, h = vb[1] * s; px = Math.max(0, Math.min(vb[0] - w, px)); py = Math.max(0, Math.min(vb[1] - h, py)); svg.setAttribute('viewBox', [r1(px), r1(py), r1(w), r1(h)].join(' '));
+  // z = zoom, cx, cy = the middle of what is in sight as shares of the sheet, own = the user has moved it
+  function win() { var w = vb[0] / z, h = vb[1] / z; return [Math.max(0, Math.min(vb[0] - w, cx * vb[0] - w / 2)), Math.max(0, Math.min(vb[1] - h, cy * vb[1] - h / 2)), w, h]; }
+  function setBox() { if (!svg || !vb) return; svg.setAttribute('viewBox', win().map(r1).join(' ')); }
+  function room() { return [Math.max(60, W - ins.left - ins.right), Math.max(60, H - ins.top - ins.bottom)]; }
+  // more zoom = more room = more texts. Where even the smallest step has letters under 11 px (a phone) the sheet opens on a part of it
+  function plan(v) { var b = room(), q = fitBox(v, b[0] * z, b[1] * z); if (!own && q.small && q.k < 1) { z = Math.min(3, 1 / fitBox(v, b[0], b[1]).k); q = fitBox(v, b[0] * z, b[1] * z); aim = true; } return q;
   }
-  function plan(v) {                                                        // the sheet in units for this box: at least what the spread needs, never letters over 1.3 times
-    var w = Math.max(60, W - ins.left - ins.right), h = Math.max(60, H - ins.top - ins.bottom), n = need(v), k = Math.min(w / n.w, h / n.h); k = Math.min(1.3, k); return { w: w / k, h: h / k, k: k };
-  }
+  var aim = false;
+  function goal(v) { if (sel && v.items[sel] && v.items[sel].draw !== 'absent') return sel; var bad = Object.keys(v.items).filter(function (id) { return v.items[id].status === 'alarm' && v.items[id].draw !== 'absent'; }); return bad[0] || 'separator'; }
+  function centre(id) { var q = A.picks.filter(function (p) { return p.id === id; })[0]; if (!q) return false; cx = (q.x + q.w / 2) / vb[0]; cy = (q.y + q.h / 2) / vb[1]; return true; }
   function draw() {
-    var t = now(), v = last; if (!v || !W || !H) return; var id = [v.key, v.src, v.sizes, W, H, ins.top, ins.bottom, ins.left, ins.right, full].join(), s;
-    if (full) { s = sheet(v, say, { at: clock() }); A = s.A; vb = [s.w, s.h]; } else { if (!A || geo !== id) { var q = plan(v); A = arrange(v, { w: q.w, h: q.h }); vb = [q.w, q.h]; stats.scale = q.k; } s = shapes(v, A, say, {}); }
-    stats.writes = scr.write(s.layers); if (geo !== id) { geo = id; setBox(); } mark(); dirty = false; stats.cpuMs = now() - t; stats.shapes = scr.count();
+    var t = now(), v = last; if (!v || !W || !H) return; var id = [v.key, v.src, v.sizes, W, H, ins.top, ins.bottom, ins.left, ins.right, full, z].join(), s;
+    if (full) { s = sheet(v, say, { at: clock() }); A = s.A; vb = [s.w, s.h]; } else { if (!A || geo !== id) { var q = plan(v); A = arrange(v, q); vb = [q.w, q.h]; stats.scale = q.k; } s = shapes(v, A, say, {}); }
+    stats.writes = scr.write(s.layers); if (geo !== id) { geo = id; if (aim) { aim = false; centre(goal(v)); cy = 0.55; } setBox(); } mark(); dirty = false; stats.cpuMs = now() - t; stats.shapes = scr.count();
   }
   function clock() { var l = o.getLive && o.getLive(); return l && l.at ? new Date(l.at).toLocaleString() : ''; }
   function mark() { var q = A && sel ? A.picks.filter(function (p) { return p.id === sel; })[0] : null; selEl.setAttribute('d', q ? rect(q.x - 5, q.y - 5, q.w + 10, q.h + 10) : ''); }
@@ -523,9 +581,9 @@ function mount(el, o) {
     },
     setPaused: function (b) { paused = !!b; if (!b) { tV = -1e9; dirty = true; } }, resize: function () { if (over || !el.clientWidth || !el.clientHeight) return; if (el.clientWidth === W && el.clientHeight === H) return; W = el.clientWidth; H = el.clientHeight; place(); },
     setInsets: function (i) { if (over || !i) return; ins = i; place(); }, setInteraction: function () {}, select: function (id) { if (over) return; sel = id || null; if (A) mark(); },
-    focus: function (id) { if (over || !A) return false; var q = A.picks.filter(function (p) { return p.id === id; })[0]; if (!q) return false; z = Math.max(z, 1.8); px = q.x + q.w / 2 - vb[0] / z / 2; py = q.y + q.h / 2 - vb[1] / z / 2; setBox(); return true; },
-    view: function () { return h.fit(); }, fit: function () { if (over) return false; z = 1; px = py = 0; setBox(); return true; }, zoomBy: function (f) { if (over || !vb || !(f > 0)) return false; var w = vb[0] / z, hh = vb[1] / z, cx = px + w / 2, cy = py + hh / 2; z = Math.max(1, Math.min(8, z * f)); px = cx - vb[0] / z / 2; py = cy - vb[1] / z / 2; setBox(); return true; },
-    setOverlay: function () { return false; }, setLabels: function () { return false; }, setQuality: function () { return false; }, setAutoOrbit: function () { return false; }, setOption: function (n, x) { if (over || n !== 'sheet') return false; full = !!x; A = null; z = 1; place(); return true; }, setReducedMotion: function () {},
+    focus: function (id) { if (over || !A) return false; var q = A.picks.filter(function (p) { return p.id === id; })[0]; if (!q) return false; own = true; if (!full) { var b = room(), n = need(last, true); z = Math.max(z, Math.min(6, Math.max(1.4, Math.max(n.w / b[0], n.h / b[1])))); A = null; draw(); } else z = Math.max(z, 1.8); centre(id); setBox(); return true; },
+    view: function () { return h.fit(); }, fit: function () { if (over) return false; z = 1; cx = cy = 0.5; own = true; A = null; if (last) draw(); setBox(); return true; }, zoomBy: function (f) { if (over || !vb || !(f > 0)) return false; own = true; z = Math.max(1, Math.min(8, z * f)); if (!full) A = null; if (last) draw(); setBox(); return true; },
+    setOverlay: function () { return false; }, setLabels: function () { return false; }, setQuality: function () { return false; }, setAutoOrbit: function () { return false; }, setOption: function (n, x) { if (over || n !== 'sheet') return false; full = !!x; A = null; z = 1; own = false; place(); return true; }, setReducedMotion: function () {},
     refreshUnits: function () { if (over) return; dirty = true; if (last) draw(); }, snapshot: function () { return over ? null : car.snapshot(); },
     legend: function () { return { mode: 'phase', min: 0, max: 0, unit: '', stops: [], services: [], signs: [{ label: 'Heavy line with arrow: flowing', sign: '➤' }, { label: 'Thin line: no flow now', sign: '─' }, { label: 'White valve: open', sign: '▷◁' }, { label: 'Dark valve: shut', sign: '▶◀' }, { label: 'Grey valve: not simulated', sign: '▷◁' }] }; },
     dispose: function () { if (over) return; over = true; if (ro) ro.disconnect(); if (car) car.end(); if (root && root.parentNode) root.parentNode.removeChild(root); root = svg = scr = last = view = A = null; }
@@ -538,9 +596,9 @@ function mount(el, o) {
       if (o.onPick) svg.addEventListener('click', function (e) { var q = hit(e); o.onPick(q); }); },
     function () { car = D.carrier(el, report, RW, RH); W = el.clientWidth || 0; H = el.clientHeight || 0; place(); var live = o.getLive ? o.getLive() : null; last = rig().view(live ? null : o.getState(), live ? { live: live } : undefined); draw(); if (typeof G.ResizeObserver === 'function') { ro = new G.ResizeObserver(function () { h.resize(); }); ro.observe(el); } }
   ], { gone: function () { return over; } }).then(function () { return h; });
-  function hit(e) { if (!A) return null; var b = svg.getBoundingClientRect(), s = Math.min(b.width / (vb[0] / z), b.height / (vb[1] / z)), X = px + (e.clientX - b.left - (b.width - vb[0] / z * s) / 2) / s, Y = py + (e.clientY - b.top - (b.height - vb[1] / z * s) / 2) / s, best = null; A.picks.forEach(function (p) { if (X >= p.x && X <= p.x + p.w && Y >= p.y && Y <= p.y + p.h && (!best || p.w * p.h < best.w * best.h)) best = p; }); return best ? best.id : null; }
+  function hit(e) { if (!A) return null; var b = svg.getBoundingClientRect(), o0 = win(), s = Math.min(b.width / o0[2], b.height / o0[3]), X = o0[0] + (e.clientX - b.left - (b.width - o0[2] * s) / 2) / s, Y = o0[1] + (e.clientY - b.top - (b.height - o0[3] * s) / 2) / s, best = null; A.picks.forEach(function (p) { if (X >= p.x && X <= p.x + p.w && Y >= p.y && Y <= p.y + p.h && (!best || p.w * p.h < best.w * best.h)) best = p; }); return best ? best.id : null; }
 }
-var def = { id: 'pid', kind: '2d', label: 'P&ID', ready: false, needs: [], mount: mount, parts: { need: need, arrange: arrange, shapes: shapes, sheet: sheet, tw: tw, LOOK: LOOK, TYPE: TYPE, layers: LAY } };
+var def = { id: 'pid', kind: '2d', label: 'P&ID', ready: false, needs: [], mount: mount, parts: { need: need, tiny: tiny, fitBox: fitBox, arrange: arrange, shapes: shapes, sheet: sheet, tw: tw, LOOK: LOOK, TYPE: TYPE, layers: LAY } };
 Object.defineProperty(def, 'css', { enumerable: true, get: css });
 V.register(def);
 })();
