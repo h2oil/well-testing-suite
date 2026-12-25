@@ -204110,7 +204110,7 @@ Object.assign(H,{onShow:fill,renderBook,print,printRun:run,printItems:items,book
             nosv.style.display = noPath ? '' : 'none';
             nosv.innerHTML = noPath ? '<span>No survey yet, so the well is drawn vertical.</span> ' + UI.btn('Add a survey', 'survey') + (_wpSurvey() ? ' ' + UI.btn('Import it from Well Performance', 'svimport') : '') : '';
         }
-        if ($('wsb_probe')) { $('wsb_probe').style.display = _hasContent(M) ? '' : 'none'; if (/^(?:Press|Move over|$)/.test($('wsb_probe').textContent)) _probeSay(_probeHint(), true); }
+        if ($('wsb_probe')) { $('wsb_probe').style.display = _hasContent(M) ? '' : 'none'; if (/^(?:Press|Move over|Not to scale|Depth to scale|$)/.test($('wsb_probe').textContent)) _probeSay(_probeHint(), true); }
         if (!_hasContent(M)) {
             box.innerHTML = ''; box.style.display = 'none'; ST.lay = null;
             empty.innerHTML = _emptyHtml(); empty.style.display = '';
@@ -204125,9 +204125,10 @@ Object.assign(H,{onShow:fill,renderBook,print,printRun:run,printItems:items,book
         box.innerHTML = '<div class="wsb-canvas" id="wsb_canvas" style="position:relative;width:' + _px(r.width) + ';height:' + _px(r.height) + '">' + r.svg +
             '<div id="wsb_marks" aria-hidden="true"></div><div id="wsb_hair" class="wsb-ghost wsb-hair" aria-hidden="true" style="display:none"><i></i><span></span></div>' +
             '<div id="wsb_ghost" class="wsb-ghost" aria-hidden="true" style="display:none"><span></span><i></i></div>' + _handleHtml(M) + '</div>';
-        // the words "Not to scale" of the drawing stand beside the zoom buttons, which would cover them
-        var sc = $('wsb_sct'), sh = r.svg.match(/<text[^>]*data-head="1"[^>]*>([^<]*)</);
-        if (sc) { sc.style.display = sh ? '' : 'none'; sc.textContent = sh ? (/^Not/.test(sh[1]) ? 'Not to scale' : sh[1]) : ''; sc.title = sh ? sh[1] : ''; }
+        // the words "Not to scale" of the drawing would lie under the zoom buttons: they open the line under the drawing
+        var sh = r.svg.match(/<text[^>]*data-head="1"[^>]*>([^<]*)</);
+        ST.lay.head = sh ? (/^Not/.test(sh[1]) ? 'Not to scale' : sh[1]) : '';
+        if ($('wsb_probe') && /^(?:Press|Move over|Not to scale|Depth to scale|$)/.test($('wsb_probe').textContent)) _probeSay(_probeHint(), true);
         _placeHandle(M);
         _paintMarks();
         // a selected tool can be dragged along its string: only that part takes the touch away from scrolling
@@ -204249,7 +204250,7 @@ Object.assign(H,{onShow:fill,renderBook,print,printRun:run,printItems:items,book
     // ── the depth probe: what is at the depth under the pointer (a hover, or a tap in probe mode) ──
     var NO_HOVER = (function () { try { return typeof G.matchMedia === 'function' && G.matchMedia('(hover: none)').matches; } catch (e) { return false; } })();
     function _probeSay(t, hint) { var e = $('wsb_probe'); if (!e) return; e.textContent = t; e.title = t; if (e.classList) e.classList[hint ? 'add' : 'remove']('is-hint'); }      // hint: how to use it, not a reading
-    function _probeHint() { return NO_HOVER ? 'Press More and then Probe, then tap the drawing to read the depth and what is there.' : 'Move over the drawing to read the depth and what is there.'; }
+    function _probeHint() { return (ST.lay && ST.lay.head ? ST.lay.head + '. ' : '') + (NO_HOVER ? 'Press More and then Probe, then tap the drawing to read the depth and what is there.' : 'Move over the drawing to read the depth and what is there.'); }
     var PROBE_TOUCH = 'Probe is on: tap the drawing to read the depth and what is there.', PROBE_NONE = 'No depth here: tap nearer to the well.';
     function _probeText(md) {
         var D = _D(), F = _F(), p = (D && typeof D.probe === 'function') ? D.probe(_M(), _ctx(), md) : null, out = [], inner, cas;
@@ -205770,7 +205771,7 @@ Object.assign(H,{onShow:fill,renderBook,print,printRun:run,printItems:items,book
         '#wsb_root .is-open .wsb-msg{align-items:flex-end}#wsb_root .is-open .wsb-msg-b{position:absolute;left:-1px;right:-1px;bottom:calc(100% - 1px);max-height:min(46vh,380px);overflow:auto;white-space:normal;background:var(--bg2);border:1px solid var(--border-light);border-radius:8px;padding:8px 12px;font-size:12.5px;line-height:1.45;box-shadow:0 -8px 24px rgba(0,0,0,.45)}#wsb_root .is-open .wsb-msg-b>div,#wsb_root .is-open .wsb-msg-b>details{display:block;margin-top:2px}#wsb_root .is-open .wsb-msg-b{order:-1}#wsb_root .is-open .wsb-msg-a{margin-left:auto}',
         '#wsb_root .wsb-probe{flex:1 1 0;min-width:0;overflow:hidden;text-overflow:ellipsis;font-size:12px;color:var(--text2);font-variant-numeric:tabular-nums}#wsb_root .has-msg .wsb-probe{flex:0 1 44%;text-align:right}#wsb_root .has-msg .wsb-probe.is-hint{display:none}#wsb_root .wsb-ed:not([data-view="drawing"]) .wsb-probe{display:none!important}#wsb_root .wsb-ed:not([data-view="drawing"]) .wsb-status:not(.has-msg){visibility:hidden}#wsb_root .wsb-ed[data-view="report"] .wsb-work{display:none}',
         // zoom in the corner of the drawing
-        '#wsb_tb .wts-b--ic[aria-pressed="true"]::after{content:none}#wsb_root .wsb-dbox{position:relative}#wsb_root .wsb-zoom{position:absolute;right:8px;top:8px;z-index:4;display:flex;gap:4px}#wsb_root .wsb-zoom .wts-b{height:28px;padding:0 8px;background:var(--bg2)}#wsb_root .wsb-zoom .wts-b--ic{width:28px;padding:0}#wsb_root .wsb-zm{min-width:54px;font-variant-numeric:tabular-nums}#wsb_root .wsb-none .wsb-zoom{display:none}#wsb_root .wsb-sct{align-self:center;padding:2px 6px;border-radius:4px;background:var(--bg1);color:var(--text2);font-size:11.5px;white-space:nowrap}#wsb_root .wsb-ed[data-form="s"] .wsb-sct{display:none}#wsb_draw text[data-head="1"]{visibility:hidden}#wsb_root .wsb-ed[data-form="s"] #wsb_draw text[data-head="1"]{visibility:visible}#wsb_root .wsb-edit{position:absolute;right:8px;bottom:8px;z-index:4}',
+        '#wsb_tb .wts-b--ic[aria-pressed="true"]::after{content:none}#wsb_root .wsb-dbox{position:relative}#wsb_root .wsb-zoom{position:absolute;right:8px;top:8px;z-index:4;display:flex;gap:4px}#wsb_root .wsb-zoom .wts-b{height:28px;padding:0 8px;background:var(--bg2)}#wsb_root .wsb-zoom .wts-b--ic{width:28px;padding:0}#wsb_root .wsb-zm{min-width:54px;font-variant-numeric:tabular-nums}#wsb_root .wsb-none .wsb-zoom{display:none}#wsb_draw text[data-head="1"]{visibility:hidden}#wsb_root .wsb-edit{position:absolute;right:8px;bottom:8px;z-index:4}',
         '#wsb_root .wts-b--main:is([aria-expanded="true"],[aria-pressed="true"]){color:var(--on-accent)}#wsb_root .wsb-pgt{min-width:46px;text-align:center;font-size:12px;color:var(--text2);font-variant-numeric:tabular-nums}',
         // ── what stands in the tabs and panels ──
         '#wsb_root .wsb-seg{display:inline-flex;flex-wrap:wrap;gap:4px;align-items:center;background:var(--bg0);border:1px solid var(--border);border-radius:8px;padding:2px}',
@@ -205892,7 +205893,7 @@ Object.assign(H,{onShow:fill,renderBook,print,printRun:run,printItems:items,book
             '<div id="wsb_dlg" class="wsb-dlg" role="dialog" aria-modal="false" tabindex="-1" style="display:none"></div>' +
             '<div class="wsb-main" id="wsb_main"><div id="wsb_rail" class="wsb-rail" data-help="add" style="display:none"></div>' +
                 '<div id="wsb_stage" class="wsb-stage"><div id="wsb_view_drawing" class="wsb-view" data-wts-pane="drawing" data-help="drawing"><div id="wsb_nosv" class="wsb-nosv" style="display:none"></div>' +
- '<div class="wsb-dbox"><div class="wsb-zoom" role="group" aria-label="Zoom"><span class="wsb-sct" id="wsb_sct"></span>' + ic('zoomout', '&#8722;', 'Zoom out', ' title="Zoom out"') + '<button type="button" class="wts-b wsb-zm" id="wsb_zoom" data-act="zoom100" title="Zoom to 100 %">100 %</button>' + ic('zoomin', '+', 'Zoom in', ' title="Zoom in"') +
+ '<div class="wsb-dbox"><div class="wsb-zoom" role="group" aria-label="Zoom">' + ic('zoomout', '&#8722;', 'Zoom out', ' title="Zoom out"') + '<button type="button" class="wts-b wsb-zm" id="wsb_zoom" data-act="zoom100" title="Zoom to 100 %">100 %</button>' + ic('zoomin', '+', 'Zoom in', ' title="Zoom in"') +
                         '<button type="button" class="wts-b" data-act="fit" aria-pressed="false" title="Fit the whole well in the window">Whole well</button></div>' +
                     '<div id="wsb_draw" class="wsb-draw rp-skip" role="application" tabindex="0" aria-label="Well schematic" style="display:none"></div>' +
                     '<button type="button" class="wts-b wsb-edit" id="wsb_sideb" data-act="side" style="display:none">Edit this row</button></div>' +
