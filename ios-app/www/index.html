@@ -525,7 +525,8 @@
 .wts-b--l{border-radius:6px 0 0 6px}.wts-b--r{min-width:28px;border-radius:0 6px 6px 0;border-left:0;padding:0 8px}
 .wts-b--ic{width:32px;padding:0;font-size:15px;flex:none}
 .wts-dot{width:9px;height:9px;border-radius:50%;box-sizing:border-box;flex:none;border:1.5px solid var(--text2);background:none}.wts-dot.is-file{border-color:var(--green);background:var(--green)}.wts-dot.is-changed{border-color:var(--yellow);background:linear-gradient(90deg,var(--yellow) 50%,transparent 50%)}
-.wts-b.is-err{border-color:var(--red);color:var(--red);font-weight:600}
+.wts-b.is-err{border-color:var(--red);color:var(--red);font-weight:600}.wts-b.is-err>.wts-dot{display:none}
+.v5-set :is(select,input[type=number]){height:30px;padding:0 8px;border:1px solid var(--border);border-radius:6px;background:var(--bg3);color:var(--text);font-family:inherit;font-size:13px}
 .wts-p{position:absolute;top:calc(100% + 6px);right:0;min-width:236px;max-width:min(360px,calc(100vw - 32px));max-height:calc(100vh - 72px);overflow:auto;background:var(--bg2);border:1px solid var(--border);border-radius:8px;box-shadow:0 12px 32px rgba(0,0,0,.5);padding:6px;z-index:300;font-size:13px;color:var(--text)}
 .wts-p[hidden]{display:none}
 .wts-row{display:flex;align-items:center;justify-content:space-between;gap:16px;width:100%;min-height:34px;padding:0 10px;border:0;border-radius:5px;background:none;color:var(--text);font:inherit;font-size:13px;font-weight:400;text-align:left;cursor:pointer;box-sizing:border-box}
@@ -593,7 +594,7 @@
 .main[data-w=s] .pg-note{height:auto;min-height:34px;padding:4px 12px}.main[data-w=s] :is(.pg-note-t,.pg-note-in>span){white-space:normal}
 @media (hover:hover){.wts-b:hover,.v5-hdr-btn:hover{border-color:var(--accent);color:var(--accent)}.wts-b--qr:hover{color:#fff}.wts-row:hover{background:var(--bg4)}}
 @media (pointer:coarse){.wts-b,.wts-well,.v5-hdr-btn{height:36px}.wts-well{font-size:16px}.wts-b--r{min-width:40px}.wts-b--ic,.v5-hdr-btn{width:40px}.main[data-w=s] .page-header .pg-help{width:36px;height:36px}.wts-row{min-height:40px}.wts-units>.btn,.wts-units>select,.wts-dc>span{height:40px}.wts-units>select{font-size:16px}.pg-note{height:42px}.main[data-w=s] .pg-note{min-height:42px}.pg-note .wts-b,.pg-note .btn{height:36px}}
-.page-header h2.is-short{font-size:0}.page-header h2.is-short::before{content:attr(data-short);font-size:18px}.main[data-w=l] .page-header h2.is-short::before{font-size:17px}.main[data-w=s] .page-header h2.is-short::before{font-size:15px}
+.main[data-w] .page-header h2.is-short{font-size:0}.page-header h2.is-short::before{content:attr(data-short);font-size:18px}.main[data-w=l] .page-header h2.is-short::before{font-size:17px}.main[data-w=s] .page-header h2.is-short::before{font-size:15px}
 /* ── 2. the left menu: shown | hidden ── */
 .sb-hide-btn,.nav-open-btn{display:none}
 @media (min-width:769px){
@@ -625,7 +626,7 @@
 .dtable th{padding:4px 8px}.dtable td{padding:4px 8px}
 .cols-2,.cols-3{gap:12px}.cols-2>*,.cols-3>*{min-width:0}
 .btn{padding:7px 14px;font-size:12.5px}.btn-row{margin-top:10px}
-.tabs{max-width:100%;overflow-x:auto}.card,.rbox{min-width:0}
+.tabs{max-width:100%;overflow-x:auto}.card,.rbox{min-width:0}#wts_res>.rbox{overflow-x:auto}   /* its table of the pipes is wider than half a laptop page: it slides in its own box */
 @media (pointer:coarse){.fg-item input:where(:not([type=checkbox]):not([type=radio]):not([type=range]):not([type=file])),.fg-item select,.page-body .dtable :is(input,select){height:36px;font-size:16px}}
 @media (max-width:768px){.fg,.fg-grid,.cols-2,.cols-3{grid-template-columns:minmax(0,1fr)}}
 /* ── 4. dashboard: the same tiles as rows ── */
@@ -63672,7 +63673,12 @@ _registerPanel(6, {
     function plain(s) { if (!/^\s*[{[]/.test(s)) return s; try { return JSON.stringify(JSON.parse(s), function (k, v) { return STAMP.test(k) && ((typeof v === 'number' && v > 1e12) || (typeof v === 'string' && /^\d{4}-\d\d-\d\dT/.test(v))) ? undefined : v; }); } catch (e) { return s; } }
     function I() { var P = G.WTS_project; return P && P._internals && P._internals.isProjectKey ? P._internals : null; }
     function name(k) { return I().isWellsKey(k) ? 'wells' : k; }
-    function sum(k) { var i = I(), v = null; try { v = k === 'wells' ? JSON.stringify((i.modules().wells || { read: function () { return null; } }).read()) : i.ls().getItem(k); } catch (e) { v = null; } return v == null || v === 'null' ? '' : hash(plain(String(v))); }
+    function sum(k) { var i = I(), v = null; try { v = k === 'wells' ? JSON.stringify((i.modules().wells || { read: function () { return null; } }).read()) : i.ls().getItem(k); } catch (e) { v = null; } return v == null || v === 'null' || twin(k, v) ? '' : hash(plain(String(v))); }
+    // the older record of a calculator (wts_choke beside wts_page_choke) is written at the first calculation and only repeats fields of the page: it says nothing new
+    function twin(k, v) {
+      if (!/^wts_[a-z0-9]+$/.test(k) || String(v).charAt(0) !== '{') return false; var f; try { f = JSON.parse(I().ls().getItem('wts_page_' + k.slice(4)) || 'null'); v = JSON.parse(v); } catch (e) { return false; }
+      f = f && f.f; var n = Object.keys(v); return !!f && n.length > 0 && n.every(function (i) { return f[i] !== undefined && typeof v[i] !== 'object' && (String(f[i]) === String(v[i]) || (v[i] !== '' && +f[i] === +v[i])); });
+    }
     function keys() { var i = I(), o = {}; if (!i || !i.ls()) return []; i.lsKeys(i.ls()).forEach(function (k) { if (i.isProjectKey(k) && !NOT.test(k)) o[name(k)] = 1; }); o.wells = 1; return Object.keys(o); }
     function load() { if (FS) return FS; try { FS = JSON.parse(ls(KEY) || 'null'); } catch (e) { FS = null; } if (!FS || typeof FS !== 'object') FS = { name: '', at: null, last: null, sums: null }; FS.changed = {}; return FS; }
     function store() { ls(KEY, JSON.stringify({ name: FS.name, at: FS.at, last: FS.last, sums: FS.sums })); }
@@ -63715,6 +63721,9 @@ _registerPanel(6, {
       if (e.key !== 'Escape') return; var m = MENUS.filter(function (x) { return x.isOpen(); })[0]; if (m) { e.preventDefault(); e.stopPropagation(); m.close(); back(m.btn); return; }
       if (SIDE.state().pop) { SIDE.pop(false); $('navOpenBtn').focus(); }
     }, true);
+    D.addEventListener('click', function (e) {         // fingers have no tooltip: a press on a title or message that is cut shows it in full (3.18)
+      var t = e.target; if (!t || !t.closest || !mq('(pointer:coarse)')) return; t = t.closest('#pgTitle,#pgSub,.wts-msg>span'); if (t && t.title && (t.classList.contains('is-short') || t.scrollWidth > t.clientWidth + 1)) NOTE({ id: 'wtsFull', text: t.title });
+    });
     D.addEventListener('focusin', function (e) {
       var t = e.target; if (!t || !t.closest) return; track(e, false);
       if (t.closest('.wts-pane-off') && !('inert' in G.HTMLElement.prototype)) PANES.reveal(t);      // a system without `inert`: the pane of the focused control opens

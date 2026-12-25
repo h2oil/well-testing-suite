@@ -557,7 +557,12 @@
     function plain(s) { if (!/^\s*[{[]/.test(s)) return s; try { return JSON.stringify(JSON.parse(s), function (k, v) { return STAMP.test(k) && ((typeof v === 'number' && v > 1e12) || (typeof v === 'string' && /^\d{4}-\d\d-\d\dT/.test(v))) ? undefined : v; }); } catch (e) { return s; } }
     function I() { var P = G.WTS_project; return P && P._internals && P._internals.isProjectKey ? P._internals : null; }
     function name(k) { return I().isWellsKey(k) ? 'wells' : k; }
-    function sum(k) { var i = I(), v = null; try { v = k === 'wells' ? JSON.stringify((i.modules().wells || { read: function () { return null; } }).read()) : i.ls().getItem(k); } catch (e) { v = null; } return v == null || v === 'null' ? '' : hash(plain(String(v))); }
+    function sum(k) { var i = I(), v = null; try { v = k === 'wells' ? JSON.stringify((i.modules().wells || { read: function () { return null; } }).read()) : i.ls().getItem(k); } catch (e) { v = null; } return v == null || v === 'null' || twin(k, v) ? '' : hash(plain(String(v))); }
+    // the older record of a calculator (wts_choke beside wts_page_choke) is written at the first calculation and only repeats fields of the page: it says nothing new
+    function twin(k, v) {
+      if (!/^wts_[a-z0-9]+$/.test(k) || String(v).charAt(0) !== '{') return false; var f; try { f = JSON.parse(I().ls().getItem('wts_page_' + k.slice(4)) || 'null'); v = JSON.parse(v); } catch (e) { return false; }
+      f = f && f.f; var n = Object.keys(v); return !!f && n.length > 0 && n.every(function (i) { return f[i] !== undefined && typeof v[i] !== 'object' && (String(f[i]) === String(v[i]) || (v[i] !== '' && +f[i] === +v[i])); });
+    }
     function keys() { var i = I(), o = {}; if (!i || !i.ls()) return []; i.lsKeys(i.ls()).forEach(function (k) { if (i.isProjectKey(k) && !NOT.test(k)) o[name(k)] = 1; }); o.wells = 1; return Object.keys(o); }
     function load() { if (FS) return FS; try { FS = JSON.parse(ls(KEY) || 'null'); } catch (e) { FS = null; } if (!FS || typeof FS !== 'object') FS = { name: '', at: null, last: null, sums: null }; FS.changed = {}; return FS; }
     function store() { ls(KEY, JSON.stringify({ name: FS.name, at: FS.at, last: FS.last, sums: FS.sums })); }
@@ -600,6 +605,9 @@
       if (e.key !== 'Escape') return; var m = MENUS.filter(function (x) { return x.isOpen(); })[0]; if (m) { e.preventDefault(); e.stopPropagation(); m.close(); back(m.btn); return; }
       if (SIDE.state().pop) { SIDE.pop(false); $('navOpenBtn').focus(); }
     }, true);
+    D.addEventListener('click', function (e) {         // fingers have no tooltip: a press on a title or message that is cut shows it in full (3.18)
+      var t = e.target; if (!t || !t.closest || !mq('(pointer:coarse)')) return; t = t.closest('#pgTitle,#pgSub,.wts-msg>span'); if (t && t.title && (t.classList.contains('is-short') || t.scrollWidth > t.clientWidth + 1)) NOTE({ id: 'wtsFull', text: t.title });
+    });
     D.addEventListener('focusin', function (e) {
       var t = e.target; if (!t || !t.closest) return; track(e, false);
       if (t.closest('.wts-pane-off') && !('inert' in G.HTMLElement.prototype)) PANES.reveal(t);      // a system without `inert`: the pane of the focused control opens
