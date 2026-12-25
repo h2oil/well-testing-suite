@@ -88,12 +88,12 @@ const TESTS = [
       D.close();
     }); quiet(app, assert);
   } },
-  { name: 'HT6 Load this example puts its values into the fields of the page, Put my values back restores every one', wp: WP, opts: { console: 'capture' }, timeoutMs: 300000, run(app, assert) {
+  { name: 'HT6 Load this example puts its values into the fields of the page, Put my values back restores every one; a field that was only looked at before does not wait', wp: WP, opts: { console: 'capture' }, timeoutMs: 300000, run(app, assert) {
     const D = app.win.WTS_help.dock, C = app.win.WTS_help.load();
     ROUTES.forEach((r) => C.guides[r].topics.filter((t) => t.example && t.example.set && Object.keys(t.example.set).length).forEach((t) => {
       go(app, r); const ids = Object.keys(t.example.set), val = () => J(fields(app).map((e) => e.id + '=' + (e.type === 'checkbox' ? e.checked : e.value)).sort()), a = val(), dock = () => app.el('help_dock');
-      assert.ok(ids.every((id) => app.el(id)), r + ':' + t.id + ' names fields of the page'); assert.ok(D.open(r + ':' + t.id)); app.flush(50); const b = () => dock().querySelector('[data-help-ex]'); assert.strictEqual(T(b()), 'Load this example');
-      app.click(b()); app.flush(400); ids.forEach((id) => assert.strictEqual(String(app.el(id).value), String(t.example.set[id]), r + ':' + t.id + ' ' + id)); assert.strictEqual(T(b()), 'Put my values back'); app.click(b()); app.flush(400); assert.deepStrictEqual(val(), a, r + ':' + t.id + ': every field as before'); D.close();
+      assert.ok(ids.every((id) => app.el(id)), r + ':' + t.id + ' names fields of the page'); const first = app.el(ids[0]); if (shown(first) && !first.disabled) { first.focus(); first.blur(); } assert.ok(D.open(r + ':' + t.id)); app.flush(50); const b = () => dock().querySelector('[data-help-ex]'); assert.strictEqual(T(b()), 'Load this example');
+      app.click(b()); app.flush(400); ids.forEach((id) => assert.strictEqual(String(app.el(id).value), String(t.example.set[id]), r + ':' + t.id + ' ' + id)); assert.ok(!app.findAll('.wts-setbox > div').filter((e) => !e.hidden).length, r + ':' + t.id + ': the example counts at once, no value waits for Enter'); assert.strictEqual(T(b()), 'Put my values back'); app.click(b()); app.flush(400); assert.deepStrictEqual(val(), a, r + ':' + t.id + ': every field as before'); D.close();
     })); quiet(app, assert);
   } },
   { name: 'HT7 no help text of a rebuilt module names the step of another module; quick starts, texts and old links are in the form of 6.1', wp: WP, run(app, assert) {

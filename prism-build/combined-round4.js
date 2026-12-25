@@ -1557,8 +1557,8 @@
         spec = spec || _entrySpec(el); next = el.nextElementSibling; u = next && next.classList && (next.classList.contains('wts-u') || next.classList.contains('wts-u0')) ? next : null;
         more = !!spec.cat && _hasMore(spec.cat); kit = !!el.closest('.wts-strip, .wts-line, .wts-cell');
         word = spec.tagged ? _label(spec.cat) || spec.unit || '' : spec.word || spec.unit || '';
-        if (!word || (!more && !kit)) { if (u) p.removeChild(u); el.classList.remove('has-u'); return null; }
-        if (u && u.classList.contains('wts-u') !== more) { p.removeChild(u); u = null; }
+        if (!word || (!more && !kit)) { if (u && !u.classList.contains('wts-eu')) p.removeChild(u); el.classList.remove('has-u'); return null; }
+        if (u && u.classList.contains('wts-u') !== more) { p.removeChild(u); u = null; }      // wts-eu = a unit the page wrote itself because this layer has no word for it (lb/1000 bbl): it stays
         if (!u) {
             u = document.createElement(more ? 'button' : 'span'); u.className = (more ? 'wts-u' : 'wts-u0') + ' rp-skip'; u.setAttribute('data-rp-nosnap', '');
             if (more) { u.setAttribute('type', 'button'); u.setAttribute('tabindex', '-1'); }

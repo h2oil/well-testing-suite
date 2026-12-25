@@ -298,6 +298,7 @@
     }
     S.send = send; S.units = function () { if (open && !waiting(open.el)) open = D.activeElement === open.el ? grab(open.el) : null; };      // the unit system changed: the value remembered for the field under the cursor was in the old unit
     el.addEventListener('focusin', function (e) { if (e.target.matches('input,select') && !waiting(e.target)) open = grab(e.target); });
+    el.addEventListener('focusout', function (e) { if (o.together && !mine && open && open.el === e.target && shown(e.target) === open.v && !(e.relatedTarget && e.relatedTarget.closest && e.relatedTarget.closest('.wts-ue'))) open = null; });      // left as it was (not for its entry box): what the page or an example of the help writes there later is not the entry of the user
     // Enter in the entry box (a value typed with its unit): the box has shown the converted value before the press, so that one Enter sets all that waits. A refused value stays in question.
     el.addEventListener('wts:entry-enter', function (e) { if (o.together && e.target.matches('input') && !S.bad && wait.length) send(); });
     el.addEventListener('wts:entry-undone', function (e) { if (e.target.matches('input') && !waiting(e.target)) open = grab(e.target); });      // the entry box opens (a press on the unit, without the focus in the field): this is the value that is set
@@ -318,7 +319,7 @@
     }
     el.addEventListener('keydown', function (e) {
       var t = e.target; if (!t.matches('input,select')) return;
-      if (e.key === 'Escape') { var b = base(t), w0 = t.closest('.wts-cell.is-open'); if (w0 && !(b && shown(t) !== b.v)) { e.preventDefault(); e.stopPropagation(); S.cell(w0, false); var u0 = w0.querySelector('.wts-u'); if (u0) u0.focus(); return; } if (b && shown(t) !== b.v) { e.preventDefault(); e.stopPropagation(); if (waiting(t)) wait.splice(wait.indexOf(waiting(t)), 1); giveBack(t, b); open = grab(t); look(t, ''); count(); if (t.select) t.select(); } }
+      if (e.key === 'Escape') { var b = base(t), w0 = t.closest('.wts-cell.is-open'); if (w0 && !(b && shown(t) !== b.v)) { e.preventDefault(); e.stopPropagation(); S.cell(w0, false); var u0 = [].slice.call(w0.querySelectorAll('.fg-item:not(.wts-pane-off) .wts-u')).pop(); if (u0) u0.focus(); /* the button of the field in sight */ return; } if (b && shown(t) !== b.v) { e.preventDefault(); e.stopPropagation(); if (waiting(t)) wait.splice(wait.indexOf(waiting(t)), 1); giveBack(t, b); open = grab(t); look(t, ''); count(); if (t.select) t.select(); } }
       else if (e.key === 'Enter') { e.preventDefault(); if (o.together) { if (wait.length) { S.bad = false; if (o.derive && base(t) && shown(t) !== base(t).v) o.derive(k(t), S); if (S.bad) return; send(); } else { var f = typeof o.after === 'function' ? o.after() : null; if (f && f.focus) f.focus({ preventScroll: true }); } return; }
         var id = t.id; finish(t); if (mq('(pointer:coarse)')) return; var n = t.isConnected ? t : $(id); if (n) { n.focus({ preventScroll: true }); if (n.select) n.select(); } }      // leaving the field gives exactly one 'change'; on touch the keyboard closes
       else if ((e.key === 'ArrowUp' || e.key === 'ArrowDown') && t.tagName === 'INPUT' && t.getAttribute('data-inc')) { e.preventDefault(); step(t, e.key === 'ArrowUp'); }

@@ -113,9 +113,9 @@ module.exports = [
       const V = () => app.findAll('.wts-lines tr').slice(1).map((r) => [text(r.querySelector('.wts-seg-v')), text(r.querySelector('.wts-seg-p'))]), T = () => { const t = Array.from($('wts_res').children).filter((b) => /^Pipe Seg/.test(text(b.querySelector('.rbox-title'))))[0]; return Array.from(t.querySelectorAll('tr')).slice(1).map((r) => (r.children.length > 6 ? [text(r.children[3]), text(r.children[5])] : ['—', '—'])); };
       assert.strictEqual(V().length, 6); assert.deepStrictEqual(V(), T()); assert.match(V()[2][1], /^52 ?%$/, 'choke to heater at the defaults'); assert.strictEqual(text($('wts_seg_u')), 'Velocity (ft/s)');
       assert.strictEqual(text($('wts_stby')), 'Standby 24/64″'); app.click($('wts_stby')); app.flush(20); assert.ok($('wts_bean_cell').classList.contains('is-open')); assert.strictEqual(app.document.activeElement, $('wts_beanFix')); app.key($('wts_beanFix'), 'Escape'); K.enter(app, $('wts_beanFix'), 28); app.flush(400); assert.strictEqual(text($('wts_stby')), 'Standby 28/64″');
-      sim.setRigup({ separator: false, desander: true, gauge: false }); app.flush(1200); assert.strictEqual(out(), 'heaterChoke,separator,surge2,gauge'); assert.ok(!off('wts_sepByDest') && !off('wts_sepByP') && off('wts_sepID') && off('wts_sepL'), 'V-101 out: where its stream goes'); assert.deepStrictEqual(V(), T());
+      sim.setRigup({ separator: false, desander: true, gauge: false }); app.flush(1200); assert.strictEqual(out(), 'heaterChoke,separator,surge2,gauge'); assert.ok(!off('wts_sepByDest') && !off('wts_sepByP') && off('wts_sepID') && off('wts_sepL'), 'V-101 out: where its stream goes'); const W = () => { const g = app.win.WTS_lastCalc.flow.sepBy.segs; return V().slice(2, 5).map((v, i) => [v, T()[2 + i], g[i]]); }; assert.deepStrictEqual(V().slice(0, 2), T().slice(0, 2)); W().forEach(([v, t, g], i) => { assert.ok(parseFloat(v[0]) > parseFloat(t[0]) * 1.5, 'the whole well stream in line ' + (i + 3)); assert.ok(Math.abs(parseFloat(v[1]) - g.vPct) <= 0.5, v[1] + ' ' + g.vPct); }); assert.strictEqual(V()[5][0], '—');
       assert.ok(!$('wts_gtCap').disabled, 'the data of an item that is out can still be typed'); assert.ok($('wts_sepByP').disabled); const d = $('wts_sepByDest'); d.value = 'line'; app.fire(d, 'change'); app.flush(400); assert.ok(!$('wts_sepByP').disabled);
-      app.win.WTS_units.setSystem('metric'); app.flush(1200); assert.deepStrictEqual(['wts_sepID', 'wts_sepL', 'wts_dsAcc', 'wts_eps', 'wts_lpLen'].map(unit), ['mm', 'm', 'L', 'mm', 'm']); assert.strictEqual(text($('wts_seg_u')), 'Velocity (m/s)'); assert.deepStrictEqual(V(), T()); app.win.WTS_units.setSystem('imperial'); clean(app, assert);
+      app.win.WTS_units.setSystem('metric'); app.flush(1200); assert.deepStrictEqual(['wts_sepID', 'wts_sepL', 'wts_dsAcc', 'wts_eps', 'wts_lpLen'].map(unit), ['mm', 'm', 'L', 'mm', 'm']); assert.strictEqual(text($('wts_seg_u')), 'Velocity (m/s)'); assert.ok(Math.abs(parseFloat(V()[2][0]) - app.win.WTS_lastCalc.flow.sepBy.segs[0].vel * 0.3048) < 0.01, 'the whole stream in m/s'); app.win.WTS_units.setSystem('imperial'); clean(app, assert);
     },
   },
   {
@@ -159,7 +159,7 @@ module.exports = [
     run(app, assert) {
       [['surge', 'surge'], ['choke', 'choke'], ['pump', 'gauge'], ['flare', 'lp'], ['wellhead', 'live']].forEach(([eq, part]) => {
         const { I } = openWts(app); I.ctl()._debug.openCard(eq); app.flush(200); app.click(app.el('wtsl_card').querySelector('[data-act="card-help"]')); app.flush(100);
-        const v = app.win.WTS_help.view(); assert.deepStrictEqual([v.route, v.sec], ['wts', part], eq); assert.ok(app.el('help-wts-' + part), 'the part is there');
+        const D = app.win.WTS_help.dock; assert.ok(D.isOpen(), eq + ': the panel beside the page'); assert.strictEqual(D.topic(), 'wts:' + part, eq); D.close();
       });
       clean(app, assert);
     },
