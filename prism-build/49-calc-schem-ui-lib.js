@@ -360,7 +360,7 @@
     function _tplName(id) { var L = _L(), t = /^t:/.test(id) ? L.TEMPLATES[id.slice(2)] : L.userLib.get(id); return t ? t.name : ''; }
     function _tplHtml(a) {
         var L = _L(), F = a.fmt, ui = a.ui, M = a.M(), s = _active(a), h = _head('String templates');
-        if (s.role === 'casing') return h + '<p class="wsb-l-n">Templates are for tubing and work strings: pick one in the toolbar.</p>';
+        if (s.role === 'casing') return h + '<p class="wsb-l-n">Templates are for tubing and work strings: pick one above the drawing.</p>';
         var bot = _tplBottom(a, s), S = _S(), ask = L0.ask && L0.ask.t === 'tpl' ? L0.ask : null;
         h += ui.field('Bottom of ' + s.name + ' (' + F.lab('length', 'ft') + ')', _f('t_bot', s.rows.length ? F.cellDepth(S.depths(M, null).byString[s.id].bot) : ''), { k: 't_bot', maxlength: 24, note: bot === null ? 'Give the depth the string reaches.' : (bot !== bot ? 'That is not a depth.' : 'The pipe between the tools is fitted to this depth.') });
         if (ask) {
@@ -551,7 +551,7 @@
             a.commit(_S().op.setSurface(M, { kind: e.surface }), e.name + ' at the surface');
             return;
         }
-        if (!s) { a.flash('No string is active: start one, or pick a string in the toolbar.', 'info'); _paint(a); return; }
+        if (!s) { a.flash('No string is active: start one, or pick a string above the drawing.', 'info'); _paint(a); return; }
         if (e && e.line) { L0.pane = 'line'; L0.pick = null; L0.f.ln_kind = e.line; delete L0.f.ln_to; _used(e); _paint(a); _show(); return; }
         if (e && e.pipe) { L0.pane = 'pipe'; L0.pick = null; L0.f.p_kind = e.key; delete L0.f.p_size; if (_fin(L0.size) && e.table) { var z = L.sizes(e.table).filter(function (x) { return Math.abs(x.od_in - L0.size) <= 0.002; })[0]; if (z) L0.f.p_size = z.od_in + '|' + z.weights[0]; } _paint(a); _show(); return; }
         var src = _source(e ? 'e:' + key : v);
@@ -559,11 +559,9 @@
         if (touch) { L0.pick = { src: e ? 'e:' + key : v }; _paint(a); _show(); return; }
         _insert(a, src, false);
     }
-    // into view, below the sticky toolbar as high as it is now
+    // into view inside the box of the library (it has its own scroll)
     function _into(el, block) {
-        var d = _doc(), tb = d ? d.getElementById('wsb_tb') : null;
         if (!el || typeof el.scrollIntoView !== 'function') return;
-        if (el.style) el.style.scrollMarginTop = ((tb && tb.offsetHeight) || 0) + 12 + 'px';
         try { el.scrollIntoView({ block: block || 'nearest' }); } catch (e) { /* a convenience */ }
     }
     function _show(q) { _into(L0.root ? (q && L0.root.querySelector(q)) || L0.root.querySelector('[data-b="pane"]') : null, q ? 'start' : 'nearest'); }

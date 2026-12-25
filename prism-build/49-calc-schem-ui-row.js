@@ -6,7 +6,7 @@
 // PURPOSE
 //   Edit what is selected: a row (name, length, sizes, fit in the casing, make-up, the entry's own fields, state, barrier, label and note,
 //   lines passing it and their protectors, measured joints, group), several rows (order, group, barrier, keep as an assembly) or a line.
-//   The row menu (copy, paste below, insert below…, move, keep, group, barrier, delete) sits in the toolbar as "Row" and is offered to the
+//   The row menu (copy, paste below, insert below…, move, keep, group, barrier, delete) opens from the button with the dots in the panel and is offered to the
 //   context menu of the shell through rowmenu.items(api).
 //
 // RULES
@@ -79,13 +79,15 @@
         var F = a.fmt, S = _S(), o = I.f.obj, e = _entry(a, o.kind), d = I.d[I.f.i], ctx = a.ctx(), n = I.s.rows.length, code = S.codes(I.M)[o.id] || '';
         var tvd = ctx && ctx.path && ctx.path.kind !== 'vertical' && _fin(d.tvdTop) ? '; TVD ' + F.depth(d.tvdTop) + ' to ' + F.depth(d.tvdBot) : '';
         return '<div class="wsb-r-top"><div class="wsb-rowh">Row ' + (I.f.i + 1) + ' of ' + esc(I.s.name) + ': ' + esc((e && e.name) || o.kind) + ' <span class="wsb-r-code">' + esc(code) + '</span></div><span class="wsb-r-nav">' +
-            _btn('\u2191', 'rowprev', { aria: 'Select the row above', off: I.f.i === 0 }) + _btn('\u2193', 'rownext', { aria: 'Select the row below', off: I.f.i === n - 1 }) + '</span></div>' +
+            _btn('\u2191', 'rowprev', { aria: 'Select the row above', off: I.f.i === 0 }) + _btn('\u2193', 'rownext', { aria: 'Select the row below', off: I.f.i === n - 1 }) + _dots(o.id) + '</span></div>' +
             '<div class="wsb-rowd">' + esc(F.depth(d.top)) + ' to ' + esc(F.depth(d.bot)) + esc(tvd) + '</div>';
     }
+    // the menu of the row: every entry of it, also those that are no button here (paste below, the barrier marks); the same as a right press on the row
+    function _dots(id) { return _btn('\u22ef', 'rowmenu', { aria: 'Menu for this row' }).replace('data-act', 'aria-haspopup="menu" data-id="' + esc(id) + '" data-act'); }
     function _actsHtml(a, ids, s) {
         var first = ids.length && s.rows[0].id === ids[0], last = ids.length && s.rows[s.rows.length - 1].id === ids[ids.length - 1], tags = _tags(s, ids);
         return '<div class="wsb-btns wsb-r-acts">' + _btn('Move up', 'rowup', { off: first && ids.length === 1 }) + _btn('Move down', 'rowdown', { off: last && ids.length === 1 }) + _btn('Duplicate', 'rowdup') + _btn('Copy', 'rowcopy') +
-            _btn('Insert below\u2026', 'rowins') + (tags.length ? _btn('Ungroup', 'rowungroup') : _btn('Group', 'rowgroup', { off: ids.length < 2 && !tags.length })) + _btn('Save as assembly\u2026', 'rowasm') + _btn('Delete', 'rowdel', { cls: 'wsb-r-del' }) + '</div>';
+            _btn('Insert below\u2026', 'rowins') + (tags.length ? _btn('Ungroup', 'rowungroup') : _btn('Group', 'rowgroup', { off: ids.length < 2 && !tags.length })) + _btn('Save as assembly\u2026', 'rowasm') + _btn('Delete', 'rowdel', { cls: 'wsb-r-del' }) + (ids.length > 1 ? _dots(ids[ids.length - 1]) : '') + '</div>';
     }
     function _tags(s, ids) { var t = []; s.rows.forEach(function (r) { if (r.grp && ids.indexOf(r.id) !== -1 && t.indexOf(r.grp) === -1) t.push(r.grp); }); return t; }
 
@@ -482,7 +484,7 @@
     function _paste(a) {
         var L = _lib(), M = a.M(), sid = a.sid(), s = _str(M, sid), F = a.fmt;
         if (!P0.clip) return a.flash('Nothing is copied yet: select rows and use Copy.', 'info');
-        if (!s) return a.flash('No string is active: pick one in the toolbar.', 'info');
+        if (!s) return a.flash('No string is active: pick one above the drawing.', 'info');
         // below the last selected row, literally; with nothing selected as the library adds
         var i = -1; s.rows.forEach(function (r, k) { if (a.sel().indexOf(r.id) !== -1) i = k; });
         i = i >= 0 ? i + 1 : L.util.target(M, sid, [], null).i;
@@ -491,6 +493,7 @@
     function _act(a, name, el) {
         var S = _S(), F = a.fmt, I = _info(a), o = { fmt: F };
         if (!S) return true;
+        if (name === 'rowmenu') return false;      // the page opens it
         if (name === 'rowpaste') { _paste(a); return true; }
         if (name === 'rowlndel') { var id = el.getAttribute('data-v'), rl = S.op.removeLine(a.M(), id); a.commit(rl.ok ? { ok: true, M: rl.M, sel: a.sel(), notes: rl.notes } : rl, 'Remove a line'); return true; }
         if (name === 'rowwell') { a.open('well', { id: el.getAttribute('data-v') }); return true; }

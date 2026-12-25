@@ -10,9 +10,10 @@
 //   Loads BEFORE 49-calc-schem.js: it only registers itself; the field handling comes from WTS_schem_ext.tally.kit at call time.
 //
 // REGISTERS (window.WTS_schem_ext)
-//   wellmenu    slot menu:well     the toolbar menu "Well": one item per section
+//   wellview    slot view:well     the tab Well data (release 6.4): the panel `well` as a view; api.open('well', …) opens this tab at the section asked for
+//   wellmenu    slot menu:well     one item per section, for a host that shows it as a menu (the page has the tab)
 //   well        slot dialog        api.open('well', {sec, id})   sec: ref casing perfs plugs forms marks lines survey surface wp
-//   startmenu   slot menu:file     "Start …" items of the File menu
+//   startmenu   slot menu:file     "Start …" items; the header has one row, Start…, that opens the choice
 //   start       slot dialog        api.open('start', {path})     path: casing string test describe wp examples ('' = the choice)
 //
 // SURVEY EDITOR
@@ -33,7 +34,7 @@
     var G = (typeof window !== 'undefined') ? window : globalThis;
     var EPS = 1e-6, PAGE = 100, DLS_LOOK = 10;       // DLS_LOOK: °/100 ft above which a station is worth a second look (ASSUMED, a typing check)
     var SECS = [['ref', 'Depth reference'], ['casing', 'Casing and open hole'], ['perfs', 'Perforations'], ['plugs', 'Plugs'], ['forms', 'Formations'], ['marks', 'Reference depths'],
-                ['lines', 'Control lines'], ['survey', 'Survey'], ['surface', 'Surface equipment'], ['wp', 'Well Performance model']];
+                ['lines', 'Control lines'], ['survey', 'Survey'], ['surface', 'Surface equipment'], ['wp', 'Nodal Analysis']];
 
     function _fin(v) { return typeof v === 'number' && isFinite(v); }
     function _S() { return G.WTS_schem; }
@@ -1104,17 +1105,31 @@
     }
 
     // ── the dialog "Well data" ─────────────────────────────────────────────────────────────────────────────
-    function _wellHtml(a) {
-        W.a = a; _sys(a);
-        var M = a.M(), n = { perfs: 1, plugs: 1, forms: 1, marks: 1, lines: 1 }, h, sec = W.sec;
-        h = '<div class="wsb-p3 wsb-wd"><div class="wsb-seg wsb-secs" role="tablist" aria-label="Well data">' + SECS.map(function (x) {
-            var c = n[x[0]] && M && M[x[0]] ? M[x[0]].length : 0;
-            return '<button type="button" role="tab" class="wsb-tab" data-act="sec" data-v="' + x[0] + '" aria-selected="' + (x[0] === sec) + '" tabindex="' + (x[0] === sec ? 0 : -1) + '">' + esc(x[1]) + (c ? ' <span class="wsb-cnt">' + a.fmt.fmt(c, 0, 0) + '</span>' : '') + '</button>';
-        }).join('') + '</div><div class="wsb-secb" data-wsb-key="sec:' + sec + '">';
-        h += sec === 'ref' ? _refHtml(a) : (sec === 'casing' ? _casingHtml(a) : (sec === 'lines' ? _linesHtml(a) : (sec === 'survey' ? _svHtml(a) : (sec === 'surface' ? _surfHtml(a) : (sec === 'wp' ? _wpHtml(a) : _listHtml(a, sec))))));
-        return h + '</div></div>';
+    function _secN(a, k) { var M = a.M(); return /^(?:perfs|plugs|forms|marks|lines)$/.test(k) && M && M[k] ? M[k].length : 0; }
+    function _secsHtml(a) {
+        return SECS.map(function (x) {
+            var c = _secN(a, x[0]), on = x[0] === W.sec;
+            return '<button type="button" role="tab" class="wsb-tab' + (W.view ? ' wts-tab' : '') + '" data-act="sec" data-v="' + x[0] + '" aria-selected="' + on + '" tabindex="' + (on ? 0 : -1) + '">' + esc(x[1]) + (c ? ' <span class="wsb-cnt">' + a.fmt.fmt(c, 0, 0) + '</span>' : '') + '</button>';
+        }).join('');
     }
-    function _paint(a) { if (W.root) K().morph(W.root, _wellHtml(a)); }
+    function _secHtml(a) {
+        var sec = W.sec;
+        W.a = a; _sys(a);
+        return '<div class="wsb-secb" data-wsb-key="sec:' + sec + '">' + (sec === 'ref' ? _refHtml(a) : (sec === 'casing' ? _casingHtml(a) : (sec === 'lines' ? _linesHtml(a) : (sec === 'survey' ? _svHtml(a) : (sec === 'surface' ? _surfHtml(a) : (sec === 'wp' ? _wpHtml(a) : _listHtml(a, sec))))))) + '</div>';
+    }
+    function _wellHtml(a) { return '<div class="wsb-p3 wsb-wd"><div class="wsb-seg wsb-secs" role="tablist" aria-label="Well data">' + _secsHtml(a) + '</div>' + _secHtml(a) + '</div>'; }
+    // the tab: its list of sections is a list of small tabs of the kit and slides where it is too long, so its buttons stay and only their state is written again
+    function _paint(a) {
+        if (!W.root) return;
+        if (!W.view) { K().morph(W.root, _wellHtml(a)); return; }
+        SECS.forEach(function (x) {
+            var b = W.tabs.querySelector('[data-v="' + x[0] + '"]'), on = x[0] === W.sec, c = _secN(a, x[0]), h = esc(x[1]) + (c ? ' <span class="wsb-cnt">' + a.fmt.fmt(c, 0, 0) + '</span>' : '');
+            if (!b) return;
+            b.setAttribute('aria-selected', on ? 'true' : 'false'); b.setAttribute('tabindex', on ? '0' : '-1');
+            if (b.__h !== h) { b.innerHTML = h; b.__h = h; }
+        });
+        K().morph(W.view, _secHtml(a));
+    }
     function _secOf(M, id) {
         var f = M && id ? _S().find(M, id) : null;
         return f ? ({ perf: 'perfs', plug: 'plugs', form: 'forms', mark: 'marks', line: 'lines', string: 'casing' })[f.type] : null;
@@ -1122,11 +1137,14 @@
     function _goSec(a, sec) {
         if (!SECS.some(function (x) { return x[0] === sec; })) return;
         if (sec !== W.sec) { W.rm = null; W.wpSend = null; W.id = null; }
+        var was = W.sec;
         W.sec = sec; _paint(a); _secShow();
+        if (was !== sec && G.WTS_panes && typeof G.WTS_panes.changed === 'function') G.WTS_panes.changed('schematic_well', sec, was);
     }
     function _secShow() {      // the tab of the open section stands in the strip, which scrolls sideways on a phone
         var t = W.root ? W.root.querySelector('.wsb-secs [aria-selected="true"]') : null, box = W.root ? W.root.querySelector('.wsb-secs') : null;
         if (t && box && box.scrollWidth > box.clientWidth) box.scrollLeft = Math.max(0, t.offsetLeft - box.offsetLeft - 40);
+        if (box && box.__slide) box.__slide();
     }
     function _act(name, el, a) {
         var S = _S(), F = a.fmt, v = _attr(el, 'data-v'), M = a.M() || S.blank(), D, p, r, x;
@@ -1215,7 +1233,7 @@
     }
     var CSS = [
         '#wsb_root .wsb-pop .wsb-ext-b{display:flex;flex-direction:column;gap:4px}',
-        '#wsb_root .wsb-secs{display:flex;flex-wrap:wrap;margin-bottom:12px}#wsb_root .wsb-cnt{font-size:10.5px;margin-left:2px}#wsb_root .wsb-secs .wsb-tab .wsb-cnt{color:inherit}',
+        '#wsb_root .wsb-secs.wsb-seg{display:flex;flex-wrap:wrap;margin-bottom:12px}#wsb_root .wsb-secs.wts-tabs{margin:0 0 8px}#wsb_root .wsb-cnt{font-size:10.5px;margin-left:2px}#wsb_root .wsb-secs .wsb-tab .wsb-cnt{color:inherit}',
         '#wsb_root .wsb-full{grid-column:1/-1}#wsb_root .wsb-ro{min-height:30px;display:flex;align-items:center;font-variant-numeric:tabular-nums;color:var(--text2);white-space:nowrap}',
         '#wsb_root .wsb-cg{display:grid;grid-template-columns:repeat(auto-fill,minmax(132px,1fr));gap:6px;padding:8px;border:1px solid var(--border);border-radius:8px;background:var(--bg3);margin-bottom:8px;align-items:end}#wsb_root .wsb-cg-on{border-color:var(--accent)}',
         '#wsb_root .wsb-cg-n{display:flex;flex-wrap:wrap;gap:2px 16px;font-size:12px;color:var(--text2);line-height:1.4}#wsb_root .wsb-cg-b{display:flex;gap:4px;align-items:center;justify-content:flex-end}',
@@ -1229,7 +1247,7 @@
         '#wsb_root .wsb-two{display:grid;grid-template-columns:minmax(0,1fr) 260px;gap:14px;align-items:start}#wsb_root .wsb-prev{position:sticky;top:84px}#wsb_root .wsb-step{font-size:13px;font-weight:700;margin:14px 0 6px}#wsb_root .wsb-step:first-child{margin-top:0}',
         '@media (min-width:1240px){#wsb_root .wsb-cg{grid-template-columns:minmax(0,1.7fr) minmax(0,1.45fr) minmax(0,1fr) minmax(0,.9fr) minmax(0,1.15fr) minmax(0,.75fr) minmax(0,.85fr) minmax(0,1fr) minmax(0,1fr) minmax(0,.8fr) minmax(0,1fr) auto;gap:4px 5px}#wsb_root .wsb-cg .wsb-ci{padding:5px 5px}}',
         '@media (max-width:480px){#wsb_root .wsb-wpt :is(td,th){padding-left:5px;padding-right:5px}#wsb_root .wsb-wpt th{white-space:normal;letter-spacing:0}}',      // a phone: the depths of the last column are whole
-        '@media (max-width:760px){#wsb_root .wsb-secs{flex-wrap:nowrap;overflow-x:auto;-webkit-overflow-scrolling:touch;overscroll-behavior-x:contain}#wsb_root .wsb-secs .wsb-tab{flex:0 0 auto;white-space:nowrap;min-height:40px}#wsb_root .wsb-cg{grid-template-columns:repeat(2,minmax(0,1fr))}#wsb_root .wsb-lg{grid-template-columns:minmax(0,1fr)}#wsb_root .wsb-ro{min-height:40px}' +
+        '@media (max-width:760px){#wsb_root .wsb-secs.wsb-seg{flex-wrap:nowrap;overflow-x:auto;-webkit-overflow-scrolling:touch;overscroll-behavior-x:contain}#wsb_root .wsb-secs .wsb-tab{flex:0 0 auto;white-space:nowrap;min-height:40px}#wsb_root .wsb-cg{grid-template-columns:repeat(2,minmax(0,1fr))}#wsb_root .wsb-lg{grid-template-columns:minmax(0,1fr)}#wsb_root .wsb-ro{min-height:40px}' +
             '#wsb_root .wsb-two{grid-template-columns:minmax(0,1fr)}#wsb_root .wsb-prev{position:static}#wsb_root .wsb-cards{grid-template-columns:repeat(2,minmax(0,1fr))}}'
     ].join('\n');
     function _css() {
@@ -1455,24 +1473,40 @@
     X.wellmenu = {
         key: 'wellmenu', order: 10, slot: 'menu:well', title: 'Well',
         html: function () { return SECS.map(function (x) { return _item('wellsec', x[0], x[1]); }).join(''); },
-        bind: function () { K().css(); _css(); _clear(); A.path = ''; A.text = ''; A.cols = {}; A.okay = ''; A.d = {}; A.bot = ''; A.size = null; },     // a new page: the drafts of the other one go
         act: function (name, el, a) { if (name !== 'wellsec') return false; _shut(el); a.open('well', { sec: _attr(el, 'data-v') }); return true; }
     };
     X.startmenu = {
         key: 'startmenu', order: 5, slot: 'menu:file', title: 'Start',
         html: function () { return PATHS.map(function (p) { return _item('startpath', p[0], 'Start: ' + p[1].charAt(0).toLowerCase() + p[1].slice(1) + '\u2026'); }).join(''); },
+        rows: function () { return []; },
         act: function (name, el, a) { if (name !== 'startpath') return false; _shut(el); a.open('start', { path: _attr(el, 'data-v') }); return true; }
     };
+    function _arg(a, arg) { if (arg && arg !== W.arg) { W.arg = arg; W.id = arg.id || null; var s = arg.sec || _secOf(a.M(), arg.id) || (typeof arg === 'string' ? arg : null); if (SECS.some(function (x) { return x[0] === s; })) W.sec = s; } }
     X.well = {
         key: 'well', order: 10, slot: 'dialog', title: 'Well data',
         html: function (a, arg) {
-            if (arg && arg !== W.arg) { W.arg = arg; W.id = arg.id || null; var s = arg.sec || _secOf(a.M(), arg.id) || (typeof arg === 'string' ? arg : null); if (SECS.some(function (x) { return x[0] === s; })) W.sec = s; }
+            _arg(a, arg);
             return _wellHtml(a);
         },
-        bind: _bindWell,
+        bind: function (root, a) { W.view = null; W.tabs = null; _bindWell(root, a); },
         render: function (a, why) { if (why === 'open') _secShow(); if (why === 'units') FL().reset(); if (!/^(open|select|zoom|view)$/.test(why)) _paint(a); },
         act: _act,
         test: { state: W, readSurvey: readSurvey, checkSurvey: checkSurvey, nextSize: _nextSize, calc: _svCalc }
+    };
+    X.wellview = {
+        key: 'wellview', order: 5, slot: 'view:well', title: 'Well data',
+        html: function (a) { W.view = true; var h = '<div class="wsb-p3 wsb-wd"><div class="wts-tabs wts-tabs--sub wsb-secs" role="tablist" aria-label="Well data">' + _secsHtml(a) + '</div><div class="wsb-wdb">' + _secHtml(a) + '</div></div>'; W.view = null; return h; },
+        bind: function (root, a) {      // a new page: the drafts of the other one go
+            _clear(); A.path = ''; A.text = ''; A.cols = {}; A.okay = ''; A.d = {}; A.bot = ''; A.size = null;
+            _bindWell(root, a);
+            W.tabs = root.querySelector('.wsb-secs'); W.view = root.querySelector('.wsb-wdb');
+            if (W.tabs && G.WTS_ui && typeof G.WTS_ui.slide === 'function') G.WTS_ui.slide(W.tabs);
+            // its sections are known to the search box and the help like every list of tabs
+            if (G.WTS_panes && typeof G.WTS_panes.register === 'function') G.WTS_panes.register({ key: 'schematic_well', root: root, sub: true, ids: SECS.map(function (x) { return x[0]; }), id: function () { return W.sec; }, idOf: function () { return null; }, open: function (id) { _goSec(a, id); return true; } });
+        },
+        render: function (a, why) { if (why === 'units') FL().reset(); if (!/^(?:mount|select|zoom)$/.test(why)) { _paint(a); if (why === 'view') _secShow(); } },
+        openAt: function (a, arg) { _arg(a, arg); _paint(a); _secShow(); },
+        act: _act
     };
     X.start = {
         key: 'start', order: 10, slot: 'dialog', title: 'Start a schematic',

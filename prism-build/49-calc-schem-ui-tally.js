@@ -424,19 +424,18 @@
         var S = _S(), F = a.fmt, ui = a.ui, M = a.M(), sid = a.sid(), s = sid ? _str(M, sid) : null, sel = a.sel(), h;
         if (!s) {
             var any = M && M.strings.length;
-            return '<div class="wsb-p3"><p class="wsb-hint">' + esc(any ? 'Pick a string in the toolbar to see its tally, or paste a tally to start a new string.' : 'The tally lists the rows of the active string once there is one.') + '</p>' +
-                '<div class="wsb-bar">' + ui.btn('Paste a tally\u2026', 'paste') + '</div></div>';
+            return '<div class="wsb-p3"><p class="wsb-hint">' + esc(any ? 'Pick a string above to see its tally, or paste a tally to start a new string.' : 'The tally lists the rows of the active string once there is one.') + '</p></div>';
         }
         var rows = S.tally(M, sid, { joints: false }), codes = S.codes(M), cols = _cols(a), ctx = a.ctx() || {}, one = null, picked = s.rows.filter(function (r) { return sel.indexOf(r.id) !== -1; });
         if (picked.length === 1 && sel.length === 1 && !T.many) one = picked[0].id;
         var last = rows.length ? rows[rows.length - 1].bot : s.top_ft, host = s.in ? _str(M, s.in) : null;
-        h = '<div class="wsb-p3"><div class="wsb-bar"><div><div class="wsb-h">' + esc(s.name + (host ? ', inside ' + host.name : '')) + '</div><div class="wsb-sub">' + esc(_plural(F, rows.length, 'row', 'rows') + ', ' + F.depth(s.top_ft) + ' to ' + F.depth(last)) + '</div></div><span class="wsb-sp"></span>' +
-            ui.btn('Paste a tally\u2026', 'paste') + ui.btn('Copy the table', 'copy', { disabled: !rows.length }) + '</div>';
-        if (!rows.length) return h + '<p class="wsb-hint">This string has no rows yet. Paste a tally, or type what to add in the box above.</p></div>';
+        h = '<div class="wsb-p3"><div class="wsb-bar"><div><div class="wsb-h">' + esc(s.name + (host ? ', inside ' + host.name : '')) + '</div><div class="wsb-sub">' + esc(_plural(F, rows.length, 'row', 'rows') + ', ' + F.depth(s.top_ft) + ' to ' + F.depth(last)) + '</div></div>';
+        if (!rows.length) return h + '</div><p class="wsb-hint">This string has no rows yet. Paste a tally, or type what to add in the box above.</p></div>';
         var off = !picked.length;
-        h += '<div class="wsb-bar">' + ui.btn('Move up', 'up', { disabled: off }) + ui.btn('Move down', 'down', { disabled: off }) + ui.btn('Duplicate', 'dup', { disabled: off }) + ui.btn('Delete', 'del', { disabled: off }) +
-            '<span class="wsb-sub">' + esc(off ? 'Pick a row to edit it.' : (picked.length === 1 ? '1 row picked' : _plural(F, picked.length, 'row', 'rows') + ' picked')) + '</span><span class="wsb-sp"></span>' +
-            tick('many', T.many, 'Select several') + tick('parts', T.parts, 'Maker, part and serial numbers') + '</div>';
+        h += '<span class="wsb-sp"></span>' + ui.btn('Move up', 'up', { disabled: off }) + ui.btn('Move down', 'down', { disabled: off }) + ui.btn('Duplicate', 'dup', { disabled: off }) + ui.btn('Delete', 'del', { disabled: off }) +
+            '<span class="wsb-sub">' + esc(off ? 'Pick a row to edit it.' : (picked.length === 1 ? '1 row picked' : _plural(F, picked.length, 'row', 'rows') + ' picked')) + '</span>' +
+            // what the row panel holds, and the menu of the row: the panel lies closed here, so the table has the whole width
+            ui.btn('Details', 'side', { disabled: off, title: 'Grade, connection, serial number, label, lines and joints of the row' }) + ui.btn('\u22ef', 'rowmenu', { disabled: off, aria: 'Menu for the picked row', title: 'More for the picked row' }).replace('data-act', 'data-id="' + esc(picked.length ? picked[picked.length - 1].id : '') + '" data-act') + '</div>';
         h += '<div class="wsb-tw" data-no-stack><table class="dtable wsb-tally wsb-grid"><thead><tr><th>' + (T.many ? 'Pick' : '#') + '</th><th>Code</th>' +
             cols.map(function (c) { return '<th class="' + (c[0] === 'name' ? 'wsb-stick' : (c[2] ? 'wsb-n' : '')) + '">' + esc(_head(F, c)) + '</th>'; }).join('') + '</tr></thead><tbody data-wsb-skip="1">' + ROWS_AT + '</tbody></table></div>';
         var out = [];
@@ -469,7 +468,7 @@
         });
         T.rows = out;
         if (s.rows.some(function (r) { return r.lenNom; })) h += '<div class="wsb-cap">' + NEAR + ' marks a placeholder length: enter the real one, or press Enter in the field when it is right.</div>';
-        if (!ctx.tvdAt) h += '<div class="wsb-cap">No survey: true vertical depth equals measured depth. Add one under Well, Survey.</div>';
+        if (!ctx.tvdAt) h += '<div class="wsb-cap">No survey: true vertical depth equals measured depth. Add one under Well data, Survey.</div>';
         h += _totals(a, F, M, s);
         if (T.out !== null) h += '<div data-wsb-key="copyout"><div class="wsb-cap">The browser does not allow copying here. Select this text and copy it.</div>' + area('copyout', T.out, { rows: 6, aria: 'The table as text' }) + '</div>';
         return h + '</div>';
@@ -513,7 +512,8 @@
     function _tallyAct(name, el, a) {
         var S = _S(), M = a.M(), sid = a.sid(), s = sid ? _str(M, sid) : null, id = _attr(el, 'data-id'), sel = a.sel();
         if (name === 'paste') { a.open('tallypaste', {}); return true; }
-        if (!s) return false;
+        if (!s) { if (name === 'copy') a.flash('There is no string to copy yet.', 'info'); return name === 'copy'; }
+        if (name === 'copy' && !s.rows.length) { a.flash(s.name + ' has no rows to copy yet.', 'info'); return true; }
         var ids = s.rows.filter(function (r) { return sel.indexOf(r.id) !== -1; }).map(function (r) { return r.id; }), o = { fmt: a.fmt, mode: _mode(M) };
         if (name === 'pick') {
             if (T.eat) { T.eat = false; return true; }                                      // the click that ends a grip drag picks nothing
@@ -1200,6 +1200,9 @@
         bind: function (root, a) { css(); T.root = root; T.exp = {}; T.out = null; T.anchor = null; if (root && typeof root.addEventListener === 'function') root.addEventListener('scroll', _edges, true); P.text = ''; P.order = ''; P.skip = _bag(); P.cols = {}; P.tally = false; P.alias = _bag(); FL.reset(); FL.bind(root, a); _gripBind(root, a); },
         render: function (a, why) { if (why !== 'mount') { if (why === 'units') FL.reset(); if (why === 'model' || why === 'units') T.out = null; _paint(a); } },
         act: _tallyAct,
+        // the menu Columns of the bar, and "Select several" of its More
+        columns: function (a) { return [{ label: 'Maker, part and serial numbers', checked: T.parts, stay: true, view: true, run: function () { T.parts = !T.parts; _paint(a); } }]; },
+        many: function (a) { T.many = !T.many; _paint(a); },
         kit: { esc: esc, morph: morph, cell: cell, pick: pick, tick: tick, lab: lab, area: area, size: size, qty: qty, short: short, Fields: Fields, copy: copy, readClip: readClip, focus: _focus, reading: reading, readPick: readPick, sureText: sureText, prog: { read: progRead, html: progHtml, sure: progSure }, top: top, css: css, verdict: verdict, plural: _plural, tile: _tile },
         test: { tsv: _tsv, state: T, paste: P, pasteNow: function () { return P.api ? _paste() : null; } }
     };
