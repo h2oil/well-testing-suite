@@ -130,6 +130,12 @@
         var h = Math.floor(s / 3600), m = Math.floor((s % 3600) / 60), x = s % 60;
         return (neg ? '−' : '') + h + ':' + (m < 10 ? '0' : '') + m + ':' + (x < 10 ? '0' : '') + x;
     }
+    // time ticks of a short run (hours in, whole seconds / minutes apart): the 1-2-5 steps in decimal hours fall between the minutes there
+    function _timeTicks(a, b, n) {
+        var raw = (b - a) * 3600 / Math.max(1, n), st = [1, 2, 5, 10, 15, 30, 60, 120, 300].filter(function (s) { return s >= raw * 0.75; })[0] || 300, out = [];
+        for (var v = Math.ceil(a * 3600 / st - 1e-6) * st; v <= b * 3600 + 1e-6 && out.length < 40; v += st) out.push(v / 3600);
+        return out;
+    }
     function _defaultFmt(U) {
         return { p: function (v) { return _ufmt(U.p, v); }, md: function (v) { return _ufmt(U.md, v); }, v: function (v) { return _ufmt(U.v, v); },
                  T: function (v) { return _ufmt(U.T, v); }, t: _fmtT };
@@ -799,10 +805,11 @@
             handles.push({ key: 'cursor', kind: 'lineX', value: spec.cursor / 3600, min: hx0, max: Math.max(hx1, hx0 + 1e-6), step: Math.max(1e-6, (hx1 - hx0) / 200),
                            label: 'now', color: T.text, fmt: function (v) { return _fmtT(v * 3600); } });
         }
-        var multi = Object.keys(cats).length > 1;
+        var multi = Object.keys(cats).length > 1, p0 = series[0] && series[0].pts, span = win ? (win[1] - win[0]) / 3600 : (p0 && p0.length ? p0[p0.length - 1][0] - p0[0][0] : 1), short = span < 0.34;
         return _chart(cv, {
             key: spec.key || ('wd-trend:' + keys.join(',')), aspect: spec.aspect || 0.34, minH: spec.minH || 200, maxH: spec.maxH || 320, w: spec.w || 640,
-            x: { label: 'time (h)', min: win ? win[0] / 3600 : undefined, max: win ? win[1] / 3600 : undefined, fmt: function (v) { return _fmtT(v * 3600).replace(/:\d\d$/, ''); } },
+            x: { label: 'time (h)', min: win ? win[0] / 3600 : undefined, max: win ? win[1] / 3600 : undefined, ticks: short ? _timeTicks : undefined, fmtR: function (v) { return _fmtT(v * 3600); },
+                 fmt: function (v) { var s = _fmtT(v * 3600); return short ? s : s.replace(/:\d\d$/, ''); } },
             // 5.0 (welldyn48-11, partly): a mixed-unit chart titles its axis with the units only (the series names are in the legend) — the old
             // title listed every series and was clipped; a second y axis is not available in the shared chart
             y: { label: spec.yLabel || (multi ? Object.keys(cats).filter(Boolean).join(' · ') : ylab || ''), min: spec.yMin },

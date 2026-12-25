@@ -1225,8 +1225,9 @@
             case 'foamer':
                 S.foamer.on = !!a.on; S.foamer.ppm = _fin(+a.ppm) ? +a.ppm : S.foamer.ppm; S.foamer.injMd = _fin(+a.injMd) ? +a.injMd : null;
                 break;
-            case 'gl': S.lift.glCmd = { qinj_Mscfd: _n(a.qinj_Mscfd), mode: a.mode || null }; break;
-            case 'esp': S.lift.espCmd = { on: a.on !== false, freq: _n(a.freq), ramp_Hz_s: _n(a.ramp_Hz_s) }; break;
+            // a lift event on a well without that lift (a schedule kept from another well) does nothing
+            case 'gl': if (!this.M || !this.M.lift || this.M.lift.type !== 'gaslift') { ign = 'the well has no gas lift'; break; } S.lift.glCmd = { qinj_Mscfd: _n(a.qinj_Mscfd), mode: a.mode || null }; break;
+            case 'esp': if (!this.M || !this.M.lift || this.M.lift.type !== 'esp') { ign = 'the well has no ESP'; break; } S.lift.espCmd = { on: a.on !== false, freq: _n(a.freq), ramp_Hz_s: _n(a.ramp_Hz_s) }; break;
             case 'cycle': S.cycle = JSON.parse(JSON.stringify(a)); break;
             case 'end': ctl.ended = true; break;
             default: break;

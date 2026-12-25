@@ -162,7 +162,7 @@
             source: f.source || '', kind: f.kind || 'pressure',
             r2: _num(f.r2, f.R2), rmse: _num(f.rmse, f.RMSE), aic: _num(f.aic, f.AIC),
             ci95: f.ci95 || f.CI95 || {}, params: f.params || {}, phys: f.phys || {},
-            converged: f.converged, iterations: f.iterations, stale: !!f.stale
+            converged: f.converged, iterations: f.iterations, stale: !!f.stale, staleText: f.staleText || ''
         };
     }
     function _prismModelLabel(key) {
@@ -505,7 +505,7 @@
             rows += _row('Pressure drop due to skin ΔpS', _sig(res.dpS, 3), 'psi');
             rows += _row('Flow efficiency FE', _sig(res.FE, 3));
         }
-        if (fit.stale) rows += _row('Note', 'The fit was made on different data or a different model — re-run it.');
+        if (fit.stale) rows += _row('Note', fit.staleText || 'The fit was made on different data or a different model — re-run it.');
         var params = fit.params || {};
         var paramRows = '';
         var paramKeys = [];

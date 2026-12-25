@@ -111,11 +111,11 @@
                 v = '<input type="text" inputmode="decimal" id="ig_apb_v_' + i + '" value="' + _esc(_inVal(typeof val === 'number' ? val : null, cat)) + '" aria-label="Chain step ' + (i + 1) + ' value"> <span class="wp-u">' + _esc(_lab(cat, k === 'heat' ? '°F' : 'psig')) + '</span>';
             }
             return '<tr><td class="num">' + (i + 1) + '</td><td>' + _sel('ig_apb_k_' + i, KINDS, k, 'Chain step ' + (i + 1) + ' kind') + '</td><td>' + v + '</td>' +
-                '<td><button type="button" class="btn btn-sm" data-act="apb-del" data-i="' + i + '" aria-label="Remove chain step ' + (i + 1) + '">&#10005;</button></td></tr>';
+                '<td><button type="button" class="btn btn-secondary" data-act="apb-del" data-i="' + i + '" aria-label="Remove chain step ' + (i + 1) + '">&#10005;</button></td></tr>';
         }).join('');
         return '<div class="wp-tw"><table class="dtable" id="ig_apb_chain"><thead><tr><th>#</th><th>Step</th><th>Value</th><th></th></tr></thead><tbody>' +
             (rows || '<tr><td colspan="4">No step yet — add a heating step.</td></tr>') + '</tbody></table></div>' +
-            '<div class="btn-row"><button type="button" class="btn btn-sm" data-act="apb-add"' + (ch.length >= MAXCH ? ' disabled' : '') + '>+ Add step</button></div>';
+            '<div class="btn-row"><button type="button" class="btn btn-secondary" data-act="apb-add"' + (ch.length >= MAXCH ? ' disabled' : '') + '>+ Add step</button></div>';
     }
     function tabHtml(n) {
         if (n !== 5) return null;

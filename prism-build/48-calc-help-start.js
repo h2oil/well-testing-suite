@@ -25,7 +25,7 @@ L(['**Sidebar**: nine groups. Select a group heading to open it; one group is op
 '**File** ③: New, Open…, Save and Save As… for project files ([[start#saving|Saving work]]).',
 '**Units** ④: Imperial or Metric, the decimal comma 1,5 and the Std base conditions ([[start#units|Units]]).',
 '**Quick Report** ⑤: one PDF of every page you have run ([[start#reports|Reports]]).',
-'**Export buttons**: Copy results, PDF, PNG, CSV and JSON for the page on screen.',
+'**Export buttons**: Copy results, PDF, PNG, CSV and JSON of the page; in PRiSM, of the analysis.',
 '**Why?** next to ? lists the verdicts, notes, checks and provisional methods behind the result, each with its source.']),
 { shot: 'header' }] },
 { id: 'first', title: 'Your first calculation', shots: [
@@ -161,11 +161,11 @@ S('wellperf', 'Steps ① to ③, then ④ Lift. Gas lift: design inputs, Design 
 S('wellperf', 'ESP: pump curve and setting depth, Target liquid rate, Size the stages; check the range, gas, motor and cable ([[wellperf#esp|ESP]]).', 'stages, frequency, motor load')] },
 { id: 'wdload', title: 'See when my gas well loads up', purpose: 'In time: when the well loads after a choke-back, and what unloads it.', steps: [
 S('wellperf', 'Set up the gas well (or load the Gas example) and check it solves.', 'operating point'),
-S('welldyn', 'Preset Gas-well loading, Apply preset, Play at ×1000 (bean halved at 1 h). Watch the state and Rate / critical rate ([[welldyn#loading|loading]]).', 'time to loading, critical rate'),
+S('welldyn', 'Preset Gas-well loading, Play at ×1000 (bean halved at 1 h). Watch the state and Rate / critical rate ([[welldyn#loading|loading]]).', 'time to loading, critical rate'),
 S('welldyn', 'Bean up on the toolbar, or Foamer ppm On, and watch it unload; Mark the window and export the CSV.')] },
 { id: 'wdgl', title: 'Unload a gas-lift well step by step', purpose: 'Valve by valve from a killed well to lifting.', steps: [
 S('wellperf', 'Load the Gas lift example; when its valve design is done, Use this design in step ④ installs the valves.', 'installed valves'),
-S('welldyn', 'Preset Gas-lift unloading, Apply preset, Play; the Lift chart shows the casing pressure and the operating valve stepping down ([[welldyn#lift|Gas lift and ESP]]).', 'operating valve, casing pressure'),
+S('welldyn', 'Preset Gas-lift unloading, Play; the Lift chart shows the casing pressure and the operating valve stepping down ([[welldyn#lift|Gas lift and ESP]]).', 'operating valve, casing pressure'),
 S('welldyn', 'Checks gives the distance from the nodal point; it closes as deeper valves take over (run longer to unload fully). Export or save a case.')] },
 { id: 'integ', title: 'Check the casing and tubing for a test', purpose: 'Burst, collapse and triaxial checks for the test pressures.', steps: [
 S('wellperf', 'Describe the well in step ③: survey, tubing, casing.', 'strings'),

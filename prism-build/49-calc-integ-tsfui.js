@@ -116,7 +116,7 @@
                 if (c[0] === 'q') return '<td><input id="' + id + '" type="number" step="any" inputmode="decimal" value="' + _esc(_inVal(s.q, _qCat(M, s))) + '"' + aria + '> <span class="ig-u" id="' + id + '_u">' + _esc(_qLab(M, s)) + '</span></td>';
                 return '<td><input id="' + id + '" type="number" step="any" inputmode="decimal" value="' + _esc(_inVal(s[c[0]], c[2])) + '"' + aria + '></td>';
             }).join('');
-            return '<tr>' + cells + '<td>' + _esc(s.source || 'user') + '</td><td><button type="button" class="btn-sm" data-act="tsf-del" data-tsf-i="' + i + '" aria-label="Remove step ' + (i + 1) + '">✕</button></td></tr>';
+            return '<tr>' + cells + '<td>' + _esc(s.source || 'user') + '</td><td><button type="button" class="btn btn-secondary" data-act="tsf-del" data-tsf-i="' + i + '" aria-label="Remove step ' + (i + 1) + '">✕</button></td></tr>';
         }).join('');
     }
     function tabHtml(n) {
@@ -132,11 +132,11 @@
         return '<div class="card" id="ig_tsf_steps_card" data-no-persist><div class="card-title">Test string — operating steps</div>' +
             '<div class="info-bar">Each step is computed relative to the <b>set</b> step (the packer set). Pressures at the surface plus the fluid gradients; a flow step takes the shape of the Well Performance traverse when the well is solved. Packer type, seal bore and slack-off are on tab ①.</div>' +
             '<div class="wp-tw"><table class="dtable" id="ig_tsf_steps"><thead><tr>' + head + '</tr></thead><tbody>' + _stepRows(M) + '</tbody></table></div>' +
-            '<div class="btn-row"><button type="button" class="btn-sm" data-act="tsf-add">Add step</button> <button type="button" class="btn-sm" data-act="tsf-defaults">Default steps</button></div></div>' +
+            '<div class="btn-row"><button type="button" class="btn btn-secondary" data-act="tsf-add">Add step</button> <button type="button" class="btn btn-secondary" data-act="tsf-defaults">Default steps</button></div></div>' +
             '<div class="card" id="ig_tsf_annt_card" data-no-persist><div class="card-title">Annulus temperatures — completion conductivities</div>' +
             '<div class="fg">' + kin + '<div class="fg-item"><label for="ig_tsf_conv">Annulus convection</label><select id="ig_tsf_conv"><option value="0"' + (a.convection ? '' : ' selected') + '>Conduction only (assumption)</option><option value="1"' + (a.convection ? ' selected' : '') + '>Convection (not modelled — warning)</option></select></div>' +
             '<div class="fg-item"><label for="ig_tsf_annstep">Step</label>' + sel + '</div></div>' +
-            '<div class="btn-row"><button type="button" class="btn-sm" data-act="tsf-layers">Use these U values on Well Performance</button></div></div>' +
+            '<div class="btn-row"><button type="button" class="btn btn-secondary" data-act="tsf-layers">Use these U values on Well Performance</button></div></div>' +
             '<div id="ig_tsf_res">' + (state.last ? state.last : '') + '</div>';
     }
 

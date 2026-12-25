@@ -735,6 +735,24 @@
         return -Math.log(xf / (2 * rw));     // infinite-conductivity: rw′ = xf/2
     }
 
+    // Inputs still at their default value that Δp_skin, FE, DR, J and rw′ of this result need: those numbers are not shown
+    // until the inputs are entered (or accepted). pi is not needed by a build-up / fall-off measured from its own shut-in
+    // pressure (p* takes its place) nor by a fit that estimated pi; gas on m(p) does not use B.
+    // o: {testType, pRefSource, pseudo, piFitted}. → {keys, text: 'h, μ, rw'}
+    var NEED_KEYS = ['pi', 'q', 'h', 'B', 'mu', 'phi', 'ct', 'rw'];
+    var NEED_NAME = { pi: 'pi', q: 'q', h: 'h', B: 'B', mu: 'μ', phi: 'φ', ct: 'ct', rw: 'rw' };
+    function skinNeeds(well, o) {
+        o = o || {};
+        var pv = (well && well.provenance) || {}, src = o.pRefSource;
+        var ownRef = (o.testType === 'buildup' || o.testType === 'falloff') && src && src !== 'pi' && src !== 'first-sample' && src !== 'extrapolated';
+        var keys = NEED_KEYS.filter(function (k) {
+            if (pv[k] !== 'default') return false;
+            if (k === 'pi') return !(ownRef || o.piFitted);
+            return !(k === 'B' && o.pseudo);
+        });
+        return { keys: keys, text: keys.map(function (k) { return NEED_NAME[k]; }).join(', ') };
+    }
+
     function skinDecomposition(o) {
         o = o || {};
         var params = o.params || {};
@@ -1379,12 +1397,13 @@
         ];
         if (isNum(r.pStar)) rows.push(['Extrapolated pressure p* (psia)' + (gas ? ' — from m*' : ''), _fmt(r.pStar, 5)]);
         if (gas && isNum(r.dmS)) rows.push(['Skin Δm(p)S (psi²/cp)', _fmt(r.dmS, 4)]);
-        rows.push(['Skin pressure drop ΔpS (psi)', _fmt(r.dpS, 4)]);
-        rows.push(['Flow efficiency FE', _fmt(r.FE, 3)]);
-        rows.push(['Damage ratio DR', _fmt(r.DR, 3)]);
-        rows.push(['Productivity index J (per psi)', _fmt(r.J, 3)]);
-        rows.push(['Undamaged J_ideal (per psi)', _fmt(r.J_ideal, 3)]);
-        rows.push(['Effective wellbore radius rw′ (ft)', _fmt(r.rwEff, 3)]);
+        var need = skinNeeds(getWell(G.PRiSM_dataset), r), nd = need.keys.length ? '—' : null;
+        rows.push(['Skin pressure drop ΔpS (psi)', nd || _fmt(r.dpS, 4)]);
+        rows.push(['Flow efficiency FE', nd || _fmt(r.FE, 3)]);
+        rows.push(['Damage ratio DR', nd || _fmt(r.DR, 3)]);
+        rows.push(['Productivity index J (per psi)', nd || _fmt(r.J, 3)]);
+        rows.push(['Undamaged J_ideal (per psi)', nd || _fmt(r.J_ideal, 3)]);
+        rows.push(['Effective wellbore radius rw′ (ft)', nd || _fmt(r.rwEff, 3)]);
         rows.push(['Radius of investigation at ' + _fmt(r.tEnd, 3) + ' h (ft)', _fmt(r.rinv, 4)]);
         rows.push(['Storage C from unit slope (bbl/psi)', r.unitSlope && r.unitSlope.found ? _fmt(r.C, 3) : 'not seen']);
         rows.push(['Dimensionless storage CD', r.unitSlope && r.unitSlope.found ? _fmt(r.CD, 3) : '—']);
@@ -1394,6 +1413,7 @@
             html += '<tr><td class="prism-sl-l">' + row[0] + '</td><td class="prism-sl-v">' + row[1] + '</td></tr>';
         });
         html += '</table></div>';
+        if (nd) html += '<div class="prism-sl-warn" id="prism_sl_need">⚠ ΔpS, FE, DR, J and rw′ are not shown: enter ' + _esc(need.text) + ' (default values now, also used for k and S).</div>';
         var c = r.crossCheck || {};
         if (isNum(c.dpPrime_r)) {
             var okCls = c.pass ? 'prism-sl-ok' : (c.pass === null ? '' : 'prism-sl-bad');
@@ -1703,8 +1723,20 @@
             runAndStore(o);
             if (_byId('prism_sl_root')) _refreshPanel();
         }
+        // Another period or another rate history: the line, its window and its rate belong to the old one. A Horner / Agarwal
+        // choice does not carry over to a flowing period.
+        function periodChanged(ev) {
+            ['prism_sl_t0', 'prism_sl_t1', 'prism_sl_q'].forEach(function (id) { var e = _byId(id); if (e) e.value = ''; });
+            var sl = _state().semilog, o = sl && sl.opts;
+            if (o && (o.method === 'horner' || o.method === 'agarwal')) {
+                var ad = getAnalysisData(G.PRiSM_dataset, getWell(G.PRiSM_dataset), {});
+                if (ad && ad.testType !== 'buildup' && ad.testType !== 'falloff') o.method = 'auto';
+            }
+            recompute(ev);
+        }
         G.addEventListener('prism:dataset-loaded', recompute);
-        G.addEventListener('prism:well-changed', recompute);
+        G.addEventListener('prism:well-changed', function (ev) { if (!(ev && ev.detail && ev.detail.source === 'rates')) recompute(ev); });   // 'rates': its period-changed ran just before
+        G.addEventListener('prism:period-changed', periodChanged);
         G.addEventListener('prism:mode-changed', function () { if (pending && !(G.PRiSM && G.PRiSM.mode === 'dfit')) recompute(); });
     }
 
@@ -1720,6 +1752,7 @@
         return r;
     };
     G.PRiSM_skinSummary = skinSummary;
+    G.PRiSM_skinNeeds = skinNeeds;
     G.PRiSM_skinDecomposition = skinDecomposition;
     G.PRiSM_rateDependentSkin = rateDependentSkin;
     G.PRiSM_renderSemilogPanel = renderSemilogPanel;
@@ -1727,6 +1760,7 @@
     G.PRiSM_semilog_plot_mdh = plotMdhFallback;
     G.PRiSM_semilog = {
         version: 1,
+        dsHash: dsHash,
         analyse: semilogAnalysis,
         run: runAndStore,
         useAsSeed: useAsSeed,

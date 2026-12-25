@@ -445,11 +445,6 @@
         st.match = { timeShift: 0, pressShift: 0 };     // legacy field: never holds a fit
         if ('modelCurve' in st) st.modelCurve = null;   // derived; rebuilt by the UI
         st.lastFit = state.lastFit ? _clone(state.lastFit) : null;
-        st.interp = null;
-        if (st.lastFit && typeof G.PRiSM_interpretCurrentFit === 'function') {
-            try { st.interp = G.PRiSM_interpretCurrentFit() || null; } catch (e) { st.interp = null; }
-        }
-        if (!st.interp && state.interp) st.interp = _clone(state.interp);
         // Shell state
         if (!G.PRiSM || typeof G.PRiSM !== 'object') G.PRiSM = { mode: 'transient', tab: 1, multiRate: [] };
         // a built-in mode, or a registered workspace-mode extension (DFIT): entering an extension goes through PRiSM.setMode so
@@ -466,6 +461,12 @@
         var step = parseInt(state.step, 10);
         if (step >= 1 && step <= 5) G.PRiSM.step = step;
         if (Array.isArray(state.multiRate)) G.PRiSM.multiRate = _clone(state.multiRate) || [];
+        // the reading of the fit after the rate table: it is worked out with the rates of the project
+        st.interp = null;
+        if (st.lastFit && typeof G.PRiSM_interpretCurrentFit === 'function') {
+            try { st.interp = G.PRiSM_interpretCurrentFit() || null; } catch (e) { st.interp = null; }
+        }
+        if (!st.interp && state.interp) st.interp = _clone(state.interp);
         var cs = G.PRiSM_cropState;
         if (cs && typeof cs === 'object') {
             var cr = (state.crop && typeof state.crop === 'object' && 't_start' in state.crop) ? state.crop : null;
