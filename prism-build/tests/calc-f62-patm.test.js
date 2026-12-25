@@ -104,7 +104,8 @@ module.exports = [
     name: 'F62 10.1 / 10.3 captured, left, returned, then the site pressure changes: with no result on screen (or only a refusal) the captured result is marked stale; a result on screen is worked out and captured again; Test Data Sheet in the stale list',
     wp: WP, opts: { hostPatches: ['v5-shell'] },
     run(app, assert) {
-      const w = app.win, state = (r) => w.WTS_shell.status(r).state, snaps = () => JSON.parse(w.localStorage.getItem('wts_report_snapshots') || '{}');
+      const w = app.win, state = (r) => w.WTS_shell.status(r).state.replace('warn', 'result'), snaps = () => JSON.parse(w.localStorage.getItem('wts_report_snapshots') || '{}');
+      // 6.3: a kept result that says FAIL (Separator Rating at its defaults) is 'warn' on the dashboard; here it only counts that it is not out of date
       const wait = () => app.flush(2000), shown = (id) => !!app.el(id).querySelector('.rrow');
       const open = (p, fn) => { go(app, p); const tab = { calcPRVsteam: 'prvt2', calcPRVliquid: 'prvt3' }[fn]; if (tab) { app.el(tab).click(); app.flush(5); } };
       for (const [p, fn, res, v] of [['oilgas', 'calcOilGas', 'og_res', { og_sp: 10 }], ['seprate', 'calcSepRate', 'sr_res', {}], ['sephand', 'calcSepHandling', 'sh_res', { sh_p: 10, sh_pd: 0 }], ['prv', 'calcPRVgas', 'pg_res', {}], ['prv', 'calcPRVsteam', 'ps_res', {}]]) {

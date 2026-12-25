@@ -679,7 +679,7 @@
     }, true);
     D.addEventListener('click', function (e) {         // fingers have no tooltip: a press on a title or message that is cut shows it in full (3.18)
       var t = e.target; if (!t || !t.closest || !mq('(pointer:coarse)')) return; if (t.closest('.main button,.main a,.main input,.main select,.main textarea,.main label,.main canvas')) return;
-      for (var n = 0; t && n < 3 && t.closest('.main'); n++, t = t.parentElement) if (t.classList.contains('is-short') || (t.scrollWidth > t.clientWidth + 1 && t.clientWidth && /hidden|clip/.test(cs(t).overflowX))) { var tip = t.closest('[title]'); if (tip && tip.title) NOTE({ id: 'wtsFull', text: tip.title }); return; }
+      for (var n = 0; t && n < 3 && t.closest('.main'); n++, t = t.parentElement) if (t.classList.contains('is-short') || (t.scrollWidth > t.clientWidth + 1 && t.clientWidth && /hidden|clip/.test(cs(t).overflowX))) { var tip = t.closest('[title]'); NOTE({ id: 'wtsFull', text: tip && tip.title || t.textContent.trim() }); return; }
     });
     D.addEventListener('focusin', function (e) {
       var t = e.target; if (!t || !t.closest) return; track(e, false);
@@ -696,12 +696,23 @@
     D.addEventListener('wts:ls-write', function (e) { HEADER.wrote(e.detail && e.detail.key); });
     D.addEventListener('wts:ls-lost', function (e) { HEADER.lost(e.detail && e.detail.key); });
     D.addEventListener('wts:sync-status', function (e) { HEADER.cloud(e.detail); });
-    // a list whose chosen text does not fit shows it as its tooltip (the open list shows it in full)
+    // a text that is cut shows itself in full as its tooltip, when it has none; so does a list whose chosen text does not fit (the open list shows it in full)
     D.addEventListener('pointerover', function (e) {
-      var s = e.target; if (!s || s.tagName !== 'SELECT' || !s.closest('#pgBody') || (s.title && s.title !== s.__cut)) return; var o = s.options[s.selectedIndex], t = o ? o.text.trim() : '', c; if (s.title && s.__cut === t) return;
+      var s = e.target; if (s && s.nodeType === 1 && s.tagName !== 'SELECT' && s.closest('.main') && [].some.call(s.childNodes, function (n) { return n.nodeType === 3 && n.nodeValue.trim(); })) {
+        var cut = s.clientWidth > 3 && s.scrollWidth > s.clientWidth + 1 && /hidden|clip/.test(cs(s).overflowX), full = s.textContent.replace(/\s+/g, ' ').trim();
+        if (s.__cut && s.title === s.__cut) { if (!cut) { s.removeAttribute('title'); s.__cut = null; } else if (s.__cut !== full) s.title = s.__cut = full; } else if (cut && !s.closest('[title]')) s.title = s.__cut = full;
+        return;
+      }
+      if (!s || s.tagName !== 'SELECT' || !s.closest('#pgBody') || (s.title && s.title !== s.__cut)) return; var o = s.options[s.selectedIndex], t = o ? o.text.trim() : '', c; if (s.title && s.__cut === t) return;
       try { c = mk('canvas').getContext('2d'); c.font = G.getComputedStyle(s).font; t = c.measureText(t).width > s.clientWidth - 30 ? t : ''; } catch (x) { t = ''; }
       if (t) s.title = s.__cut = t; else if (s.__cut) { s.removeAttribute('title'); s.__cut = null; }
     });
+    // a menu a page makes as a fold hangs under the right end of its button: where the tools stand at the left edge of the page it is moved back into sight
+    D.addEventListener('toggle', function (e) {
+      var d = e.target; if (!d || d.localName !== 'details' || !d.hasAttribute('open') || !d.closest('#pgBody')) return; var p = [].filter.call(d.children, function (c) { return c.localName !== 'summary' && cs(c).position === 'absolute'; })[0]; if (!p) return;
+      p.style.left = p.style.right = ''; var g = $('pgBody').getBoundingClientRect(), q = p.getBoundingClientRect(), o = (p.offsetParent || d).getBoundingClientRect(), x = q.left < g.left + 4 ? g.left + 8 : q.right > g.right - 4 ? Math.max(g.left + 8, g.right - 8 - q.width) : null;
+      if (x !== null) { p.style.right = 'auto'; p.style.left = Math.round(x - o.left) + 'px'; }
+    }, true);
     D.addEventListener('wts:projectfile', function (e) { HEADER.file(e.detail); });
     if (G.addEventListener) G.addEventListener('resize', function () { SIDE._turn(); LAYOUT(); });
   }

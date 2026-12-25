@@ -12,7 +12,8 @@ function lists(o) {
   const L = [...g.querySelectorAll('[role=tablist],.tabs' + (o.extra ? ',' + o.extra : ''))].filter((l) => vis(l) && !l.matches('.wts-tabs') && !l.querySelector('[data-wts-tab]'));
   for (const l of L) {
     if (L.some((x) => x !== l && l.contains(x))) continue;
-    const b = [...l.querySelectorAll('button,[role=tab]')].filter(vis), own = b.filter((x) => x.matches('[role=tab],.tab-btn')), t = own.length ? own : o.extra && l.matches(o.extra) ? b : []; if (t.length < 2) continue;
+    const b = [...l.querySelectorAll('button,[role=tab]')].filter(vis), own = b.filter((x) => x.matches('[role=tab],.tab-btn')), step = b.filter((x) => x.matches('[data-step],[aria-current]')), t = own.length ? own : step.length > 1 ? step : b;      // steps: without the example buttons that stand in the same line
+    if (t.length < 2) continue;
     let key = l.id || text(t[0]); used[key] = (used[key] || 0) + 1; if (used[key] > 1) key += ' ' + used[key];
     const off = (x) => !!x.disabled || x.getAttribute('aria-disabled') === 'true';
     if (o.press) { if (key !== o.press[0]) continue; const x = t[o.press[1]]; if (!x || off(x)) return false; x.click(); return true; }
@@ -44,9 +45,10 @@ async function walk(pages, route, wait, visit) {
       if (l.now >= 0) { await press(l.key, l.now); await wait(60); }
     }
   };
-  await level('', 1); if (out.n < (C.tabs || 0)) out.bad.push('only ' + out.n + ' tabs of the page were opened, it has ' + C.tabs);
+  await level('', 1);
   const F = await all(folds, true); if (F.length > 1 && F[0] !== F[1]) out.bad.push('folds: the old page has ' + F[0] + ', the new one ' + F[1]);
-  if (F[F.length - 1]) { out.folds = F[F.length - 1]; await wait(120); await visit('folds open'); } await all(folds, false); if (out.folds) await wait(60);
+  if (F[F.length - 1]) { out.folds = F[F.length - 1]; await wait(120); await visit('folds open'); await level('folds open', 2); } await all(folds, false); if (out.folds) await wait(60);
+  if (out.n < (C.tabs || 0) && (pages[0].viewportSize ? pages[0].viewportSize().width : 1440) >= (C.tabsFrom || 0)) out.bad.push('only ' + out.n + ' tabs of the page were opened, it has ' + C.tabs);
   return out;
 }
 const sum = (N) => { const k = Object.keys(N).filter((r) => N[r]); return k.length ? 'tabs the pages draw themselves, opened: ' + k.map((r) => r + ' ' + N[r]).join(', ') : 'no page of this run has tabs of its own'; };
