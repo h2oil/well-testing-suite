@@ -16,7 +16,13 @@
  *   A unit is one px at scale 1; small letters are 11 units, so "at least 11 px" means "scale at least 1".
  *
  * In the hand: drag shifts, the wheel zooms to the pointer (after a press, with Ctrl, in full screen), two fingers do both, double click goes close and back; arrow keys go from
- * item to item and to the valves that can be worked, Enter opens or works. Targets come with the shapes: A.acts (valves), A.insts (circles), A.picks (items).
+ * item to item and to the valves that can be worked, Enter opens or works. Targets come with the shapes: A.acts (valves), A.insts (circles), A.picks (items); a finger gets the
+ * nearest one within 44 px. A click on a pipe marks it with its figures and tells the page onPick(null, {line}). What the pointer rests on, or the keyboard has reached, shows a
+ * short list (about(), read only: set points and valves are worked on the page's cards or by onAction). Without onPick the picture marks items itself and keeps their list open.
+ *   setOverlay  phase = the plain sheet; pressure, temperature, erosion = a band under every line that flows, with a key in the quietest place (keyPlace, quiet)
+ *   setLabels   all | equip (the items with their main numbers, whatever the room) | off (drawing, signs and the words of an alarm)
+ *   setOption   sheet (the full sheet; in full screen it comes by itself when its letters keep 11 px) | fluids (lines in the colour of their fluid) | legend (the key)
+ * For screen readers one part per item and valve lies over the sheet, named by WTS_simRig.say; the root points at the one the keyboard is on.
  *
  * Rules: contract of the new pictures, chapters 1, 2, 5 and 6; design note: three bands (well stream, lanes, tanks); a core item keeps its place
  * when it is out, an optional item that is absent takes no room; right angles only; the higher a lane, the further left it ends.
@@ -82,17 +88,18 @@ function css() {
 function poor(s) { return s.indexOf('(stale)') >= 0 ? 1 : /(^|— )bad$/.test(s) ? 2 : 0; }                  // the words of the rig view for a reading that is not good
 function r1(n) { return Math.round(n * 10) / 10; }
 function poly(a) { return a.length ? 'M' + a.map(function (p) { return r1(p[0]) + ' ' + r1(p[1]); }).join('L') : ''; }
-function rect(x, y, w, h) { return 'M' + r1(x) + ' ' + r1(y) + 'H' + r1(x + w) + 'V' + r1(y + h) + 'H' + r1(x) + 'Z'; }
-function ring(x, y, r) { return 'M' + r1(x - r) + ' ' + r1(y) + 'A' + r + ' ' + r + ' 0 0 1 ' + r1(x + r) + ' ' + r1(y) + 'A' + r + ' ' + r + ' 0 0 1 ' + r1(x - r) + ' ' + r1(y) + 'Z'; }
+function oblong(x, y, w, h) { return 'M' + r1(x) + ' ' + r1(y) + 'H' + r1(x + w) + 'V' + r1(y + h) + 'H' + r1(x) + 'Z'; }
+function circ(x, y, r) { return 'M' + r1(x - r) + ' ' + r1(y) + 'A' + r + ' ' + r + ' 0 0 1 ' + r1(x + r) + ' ' + r1(y) + 'A' + r + ' ' + r + ' 0 0 1 ' + r1(x - r) + ' ' + r1(y) + 'Z'; }
 // a symbol (letters M L C Z only) at x, y, size k, turned by q quarter turns to the right
 var memo = {}, nMemo = 0;
-function at(d, x, y, k, q) {
+function symbol(d, x, y, k, q) {
   var id = d + '|' + x + '|' + y + '|' + k + '|' + (q || 0); if (memo[id]) return memo[id];
   if (nMemo++ > 4000) { memo = {}; nMemo = 0; }
   var m = d.match(/[MLCZ]|-?\d+(?:\.\d+)?/g), o = '', i = 0;
   while (i < m.length) { if (/[MLCZ]/.test(m[i])) { o += m[i++]; continue; } var a = +m[i++] * k, b = +m[i++] * k, X = a, Y = b; if (q === 1) { X = -b; Y = a; } else if (q === 2) { X = -a; Y = -b; } else if (q === 3) { X = b; Y = -a; } if (/\d$/.test(o)) o += ' '; o += r1(x + X) + ' ' + r1(y + Y); }
   return (memo[id] = o);
 }
+var rect = oblong, ring = circ, at = symbol;                               // shapes() has its own three, which remember
 var K = 0.88, TURN = { u: 0, r: 1, d: 2, l: 3 }, WAY = { r: 0, d: 1, l: 2, u: 3 };
 var S = {
   bow: 'M-11 -7.5L-11 7.5L11 -7.5L11 7.5Z', half: 'M11 -7.5L11 7.5L0 0Z', bar: 'M0 -7.5L0 7.5', cross: 'M-9 -9L9 9M9 -9L-9 9', arrow: 'M7 0L-5 -5L-5 5Z', small: 'M6 0L-4 -4L-4 4Z',
@@ -231,7 +238,9 @@ var LAY = ['tint', 'under', 'still', 'flow', 'sig', 'sym', 'inst', 'text'], Lt =
 function shapes(v, A, say, o) {
   o = o || {}; var Rg = rig(), out = LAY.map(function () { return []; }), x = A.x, y = A.y, my = y.my, fmt = say.fmt, boxes = A.boxes = [], picks = A.picks = [], acts = A.acts = [], insts = A.insts = [], here = '', real = v.src === 'sim', few = A.few;
   // the paths of routes and taps stay as long as the arrangement stands: worked out once, found again by their order
-  var store = A.store || (A.store = []), nth = 0;
+  var store = A.store || (A.store = []), nth = 0, slots = A.slots || (A.slots = []), ns = 0, at = again(symbol), ring = again(circ), rect = again(oblong);
+  // a path of the last picture is taken again when nothing of it has moved: found by its order, compared by its numbers (no text is put together for that)
+  function again(f) { return function (a, b, c, d, e) { var q = slots[ns++]; if (q && q[0] === f && q[1] === a && q[2] === b && q[3] === c && q[4] === d && q[5] === e) return q[6]; q = f(a, b, c, d, e); slots[ns - 1] = [f, a, b, c, d, e, q]; return q; }; }
   var pale = false, lastId = '', lastText = '', red = {};
   function of(id) { here = id; pale = !real && !v.items[id].linked; }                 // from here on this item is drawn, pale while nothing of it is linked
   function nl() { return pale && v.src === 'live' ? 'not linked' : ''; }
@@ -440,7 +449,7 @@ function shapes(v, A, say, o) {
     lab('separator', s0 - 4, sp ? rd('sep.p') : 'to ' + v.items.separator.to, sp ? (v.items.separator.words[0] ? v.items.separator.words[0].toLowerCase().replace('lcv', 'LCV') : rd('sep.t')) : '', 'v', sp && v.items.separator.words[0] ? wcls(v.items.separator) : 'v'); if (sp) { var la = v.levels.v101, lb = v.levels.bucket; pot(s0, we, vt, vb, la.liquid, 'oil'); pot(s0, we, vt, vb, la.water, 'water'); pot(we, s1, vt, vb, lb.liquid, 'oil'); p(Ly, 'vline', round(s0, vt, s1, vb, 12)); p(Ly, 'thick', poly([[we, vb - (vb - vt) * (la.weir === null ? 0.55 : la.weir)], [we, vb]])); stack((s0 + we) / 2, vt + 16, rd('lvl.v101'), 'm'); stack((we + s1) / 2, vt + 16, rd('lvl.bucket'), 'm');
       valve('pcv101', (s1 + fx - 16) / 2, gy, 'h'); var fq = parted(rd('FE-101')), fxr = (s1 + fx - 16) / 2 - 12; T(fxr, gy - 8, av('FE-101') + (slim ? rd('FE-101') : fq[0]), fq[2] || 'v', 'r'); if (!real) T(fxr, gy - 21, slim ? '' : fq[1], fq[2] || 'v', 'r'); valve('lcv101', wo, vb + 16, 'v'); valve('lcv102', oo, vb + 16, 'v'); T(wo - 11, vb + 17, 'water ' + av('FT-101') + rd('FT-101'), 'v', 'r'); T(wo - 11, vb + 30, 'oil ' + av('FT-102') + rd('FT-102'), 'v', 'r'); if (R.blanket) valve('pcv202', R.blanket[1][0], c + (A.lanes ? 33 : 14), 'v'); if (R.blanket2) valve('pcv204', R.blanket2[1][0], c + 8, 'v'); if (L.blanket || L.blanket2) arrow(L.blanket ? 'blanket' : 'blanket2', oo, L.blanket ? b1 : A.lanes ? b2 : b1, 'l'); if (L.sep_flare.to !== 'flare') T(fx + 10, gy + 14, 'export', 'n', 'm'); } else { p(Ly, 'ghost', rect(s0 + 14, vt, s1 - s0 - 14, vb - vt)); if (L.sep_bypass && L.sep_bypass.to === 'line') { T(fx - 56, vb + 18, 'production line'); } } pick('separator', s0, vt, s1 - s0, vb - vt);
     // FS-401
-    var top = c - 26, fl = v.flames; lab('flare', X.flare, rd('flr.hp'), v.reads['flr.lp'] ? rd('flr.lp') : ''); T(X.flare, 60 + up, real && ff ? 'gas now' : ''); T(fx + 8, top + 7, ff ? 'HP' : '', 'b'); T(lx + 5, c - 24, ff && L.lp_flare && L.lp_flare.to === 'flare_lp' ? 'LP' : '', 'b'); if (ff) { p(Ly, 'medw', rect(fx - 5, top, 10, c + 56 - top)); p(Ly, 'thick', poly([[fx - 9, c + 56], [fx + 9, c + 56]])); p(Ly, 'medw', at(S.flame, fx, top - 2, fl.hpTip === 'flame' ? 0.6 + 0.35 * fl.hp : 0.3), fl.hpTip !== 'none'); p(Ly, 'medw', at(S.flame, lx, c - 35, fl.lpTip === 'flame' ? 0.45 + 0.35 * fl.lp : 0.28), !!L.lp_flare && fl.lpTip !== 'none'); } else p(Ly, 'ghost', rect(fx - 8, top, 16, c + 56 - top)); pick('flare', fx - 14, top - 24, 28, c + 80 - top);
+    var top = c - 18, fl = v.flames; lab('flare', X.flare, rd('flr.hp'), v.reads['flr.lp'] ? rd('flr.lp') : ''); T(X.flare, 60 + up, real && ff ? 'gas now' : ''); T(fx + 8, top + 7, ff ? 'HP' : '', 'b'); T(lx + 5, c - 24, ff && L.lp_flare && L.lp_flare.to === 'flare_lp' ? 'LP' : '', 'b'); if (ff) { p(Ly, 'medw', rect(fx - 5, top, 10, c + 56 - top)); p(Ly, 'thick', poly([[fx - 9, c + 56], [fx + 9, c + 56]])); p(Ly, 'medw', at(S.flame, fx, top - 2, fl.hpTip === 'flame' ? 0.6 + 0.35 * fl.hp : 0.3), fl.hpTip !== 'none'); p(Ly, 'medw', at(S.flame, lx, c - 35, fl.lpTip === 'flame' ? 0.45 + 0.35 * fl.lp : 0.28), !!L.lp_flare && fl.lpTip !== 'none'); } else p(Ly, 'ghost', rect(fx - 8, top, 16, c + 56 - top)); pick('flare', fx - 14, top - 24, 28, c + 80 - top);
     // tanks
     ['surge', 'surge2'].forEach(function (id) { var x0 = ta[id]; if (x0 === undefined) return; of(id); var it = v.items[id], n1 = id === 'surge2' ? '202' : '201', a = x0 + TL, b = a + TW, m = a + TW / 2, o = it.draw !== 'in'; T(x0, tt + 12, it.tag, hc(it, o)); mark(x0 + 48, tt + 7, it.status); T(x0, tt + 52, o ? '' : said(id), wcls(it)); trio(x0, tt + 26, o ? 'out, to' : nl() || rd('t' + n1 + '.p'), o ? it.to.split(' /')[0] : nl() ? '' : rd('t' + n1 + '.t'), o || nl() ? 'g' : 'v', o ? 'g' : 'v'); if (o) { p(Ly, 'ghost', rect(a, tt, TW, tb - tt)); pick(id, a, tt, TW, tb - tt); return; }
       halves(n1, a, m, b, tt, tb); ['a', 'b'].forEach(function (s, j) { valve('xv' + n1 + s, j ? m + 10 : a + 12, xvy, 'v'); });
@@ -709,7 +718,7 @@ function sheet(v, say, o) {
 }
 
 // The key of a colour mode: title, scale with the range that is there now, or the fluids of the spread. draw(x, y) gives the same number of shapes every time
-function range(v, mode, say) { var q = MODES[mode], r = mode === 'erosion' ? [0, 120] : mode === 'pressure' ? v.ranges.P : v.ranges.T; return { title: q[1], cat: q[2], r: r || null, min: r ? say.fmt(r[0], q[2]) : '—', max: r ? say.fmt(r[1], q[2]) : '—' }; }
+function range(v, mode, say) { var q = MODES[mode], r = mode === 'erosion' ? [0, 120] : mode === 'pressure' ? v.ranges.P : v.ranges.T; return { title: q[1], cat: q[2], r: r || null, min: r ? say.fmt(r[0], q[2]) : 'no values', max: r ? say.fmt(r[1], q[2]) : '' }; }
 function fluidsOf(v, A, seen) { var S = rig().COLOURS.services, has = seen || {}; Object.keys(v.lines).forEach(function (id) { if ((!A || A.route[id]) && v.lines[id].st === 'flow') has[v.lines[id].service] = 1; }); return FLUIDS.filter(function (k) { return has[k]; }).map(function (k) { return [k, S[k].label]; }); }
 function keyBox(v, mode, say, A, cols, seen) {
   if (mode === 'fluid') { var l = fluidsOf(v, A, seen); if (!l.length) l = [['', 'nothing flows now']]; var head = 'Fluids, where they flow now', n = Math.ceil(l.length / (cols || 1)), cw = [0]; l.forEach(function (q, i) { var c = Math.floor(i / n); cw[c + 1] = Math.max(cw[c + 1] || 0, cw[c] + 48 + tw(q[1], 11)); });
@@ -722,7 +731,7 @@ function keyPlace(v, mode, say, A, layers, win, px, py, more, k, seen) {
   return best;
 }
 // The quietest place for something of w x h units in the window [x, y, w, h]: nothing of the drawing under it, else as little as can be, and near to px, py. Raster of 6 units. → [x, y, fields covered]
-function quiet(layers, A, win, w, h, px, py, more) {
+function quiet(layers, A, win, w, h, px, py, more, price) {
   var q = 6, nx = Math.max(1, Math.floor(win[2] / q)), ny = Math.max(1, Math.floor(win[3] / q)), m = new Uint8Array(nx * ny), S = new Int32Array((nx + 1) * (ny + 1)), i, j;
   function block(a, b, c, d, z) { var i0 = Math.max(0, Math.floor((a - win[0]) / q)), i1 = Math.min(nx - 1, Math.floor((c - win[0]) / q)), j1 = Math.min(ny - 1, Math.floor((d - win[1]) / q)); for (var y = Math.max(0, Math.floor((b - win[1]) / q)); y <= j1; y++) for (var x = i0; x <= i1; x++) if (m[y * nx + x] < z) m[y * nx + x] = z; }
   layers.forEach(function (l) { l.forEach(function (s) {
@@ -730,7 +739,7 @@ function quiet(layers, A, win, w, h, px, py, more) {
     if (!s[2] || /^(oil|water|bath|sand|white|hair|tk-|h[pte]\d|hs-)/.test(s[1]) || /[CQAT]/.test(s[2])) return; var a = null, z = /^(med|thick|solid|vline)/.test(s[1]) ? 3 : 1, re = /([MLHV])(-?[\d.]+)(?: (-?[\d.]+))?/g, k; while ((k = re.exec(s[2]))) { var b = k[1] === 'H' ? [+k[2], a[1]] : k[1] === 'V' ? [a[0], +k[2]] : [+k[2], +k[3]]; if (a && k[1] !== 'M') block(Math.min(a[0], b[0]) - 3, Math.min(a[1], b[1]) - 3, Math.max(a[0], b[0]) + 3, Math.max(a[1], b[1]) + 3, z); a = b; } }); });
   A.picks.concat(A.boxes, more || []).forEach(function (b) { block(b.x - 2, b.y - 2, b.x + b.w + 2, b.y + b.h + 2, 3); });
   for (j = 0; j < ny; j++) for (i = 0; i < nx; i++) S[(j + 1) * (nx + 1) + i + 1] = m[j * nx + i] + S[j * (nx + 1) + i + 1] + S[(j + 1) * (nx + 1) + i] - S[j * (nx + 1) + i];
-  var kw = Math.min(nx, Math.ceil(w / q)), kh = Math.min(ny, Math.ceil(h / q)), best = null, bc = 1e12; for (j = 0; j + kh <= ny; j++) for (i = 0; i + kw <= nx; i++) { var n = S[(j + kh) * (nx + 1) + i + kw] - S[j * (nx + 1) + i + kw] - S[(j + kh) * (nx + 1) + i] + S[j * (nx + 1) + i], X = win[0] + i * q, Y = win[1] + j * q, c = n * 1e5 + Math.abs(X - px) + Math.abs(Y - py); if (c < bc) { bc = c; best = [X, Y, n]; } }
+  var kw = Math.min(nx, Math.ceil(w / q)), kh = Math.min(ny, Math.ceil(h / q)), best = null, bc = 1e12; for (j = 0; j + kh <= ny; j++) for (i = 0; i + kw <= nx; i++) { var n = S[(j + kh) * (nx + 1) + i + kw] - S[j * (nx + 1) + i + kw] - S[(j + kh) * (nx + 1) + i] + S[j * (nx + 1) + i], X = win[0] + i * q, Y = win[1] + j * q, c = n * (price || 1e5) + Math.abs(X - px) + Math.abs(Y - py); if (c < bc) { bc = c; best = [X, Y, n]; } }
   return best || [win[0], win[1], 0];
 }
 
@@ -832,7 +841,7 @@ function mount(el, o) {
     else { if (!A || geo !== id) { var q = plan(v); A = arrange(v, q); vb = [q.w, q.h]; stats.scale = q.k; letters = q.f; } s = shapes(v, A, say, op); }
     layers = s.layers; stats.writes = scr.write(s.layers); dress(); if (geo !== id) { geo = id; if (aim) { aim = false; var g = goal(v); centre(g ? [g] : null); } clear(); keyDue = true; } mark(); name(t); if (shown1) showPop(shown1); if (keyDue && !tKey) putKey(t); else if (keyBx) putKey(t, true); dirty = false; stats.cpuMs = now() - t; stats.shapes = scr.count();
   }
-  var layers = null;
+  var layers = null, spotAt = '', spotXY = [0, 0];
   function clock() { var l = o.getLive && o.getLive(); return l && l.at ? stamp(new Date(l.at)) : null; }
   // what lies over the sheet: the selected item or pipe with its figures, the target under the pointer, the stop of the keyboard. Always the same shapes; the mark of a pipe lies under the sheet
   function mark() {
@@ -840,13 +849,14 @@ function mount(el, o) {
     var on = pipe || (sel && sel.slice(0, 4) === 'seg:' ? sel : ''); if (on) { pipes(on).forEach(function (l) { d += poly(A.route[l]); });
       var ln = on.slice(4), run = last.runs[ln] || (last.lines[ln] && last.runs[last.lines[ln].run]), l0 = last.lines[pipes(on)[0]]; long = 0; pipes(on).forEach(function (l) { var p = A.route[l]; for (var i = 1; i < p.length; i++) { var n = Math.abs(p[i][0] - p[i - 1][0]); if (n > long) { long = n; X = (p[i][0] + p[i - 1][0]) / 2; Y = p[i][1]; } } });
       if (d && l0) t = (run && last.src === 'sim' ? 'Line ' + run.no : R.TABLE.lines[last.lines[ln] ? ln : pipes(on)[0]].name) + (!run || run.vel === null || l0.st !== 'flow' ? ': ' + { flow: 'flowing', still: 'no flow now', unknown: 'not measured' }[l0.st] : ': ' + [fmtOf(run.vel, 'velocity'), run.pct === null ? '' : fmtOf(run.pct, 'percent') + ' of limit', run.dP === null ? '' : 'drop ' + fmtOf(run.dP, 'pressure')].filter(Boolean).join(', ')); }
-    var tl = tw(t, 11, true) + 14; if (t && long < tl + 30 && A.byp) Y = A.byp + 22; X = clamp(X, tl / 2 + 4, Math.max(tl / 2 + 4, vb[0] - tl / 2 - 4)); q = sel && sel.slice(0, 4) !== 'seg:' ? spot(sel) : null;
+    var tl = tw(t, 11, true) + 14; if (t) { var at1 = [geo, on, l0.st, Math.round(tl / 8), off.join()].join(); if (at1 !== spotAt) { spotAt = at1; var wn = win(), pl = quiet(layers, A, wn, tl + 4, 22, X - tl / 2, Y + 8, cardAt(wn, scale()), 8); spotXY = [pl[0] + 2 + tl / 2, pl[1] - 7]; } X = spotXY[0]; Y = spotXY[1]; } q = sel && sel.slice(0, 4) !== 'seg:' ? spot(sel) : null;
     low.write([[['p', 'pipe', d]]]); L.push(['p', 'fla', flash ? flash.ids.map(function (i) { return r(spot(i), 8); }).join('') : ''], ['p', 'sel', r(q, 5)], ['p', 'hov', hov ? r(hov, 2) : ''], ['p', 'cur', cur ? r(stop1(cur), 3) : ''], ['p', 'lab', t ? rect(X - tl / 2, Y + 9, tl, 18) : ''], ['t', 'lb', 'm', r1(X), r1(Y + 22), t]); top.write([L]);
   }
   // ── the key of a colour mode: over the quietest corner of what is in sight ──
+  function cardAt(x, k) { var c = ins.card, i, l = []; if (c) for (i = 0; i < 9; i++) l.push({ x: x[0] + (c.x - ins.left) / k, y: x[1] + (c.y - ins.top) / k, w: c.w / k, h: c.h / k }); return l; }      // an open card, as something nothing may stand under
   function putKey(t, same) {
     if (!same) { tKey = t; keyDue = false; } var m = mode(), v = last; if (!m || !keyOn || full || !vb || !layers) { if (keyBx) { keyBx = null; cor.write([[]]); corner.setAttribute('style', 'display:none'); } return; }
-    var q, w, h1; if (!same || !keyBx) { var b = room(), k = scale(), x = win(), g = keyPlace(v, m, say, A, layers, [x[0] + 4 / k, x[1] + 4 / k, b[0] / k - 8 / k, b[1] / k - 8 / k], x[0], x[1] + b[1] / k, null, k, seenF), p; if (!g) return; q = g.q; p = g.p; w = q.w + 16; h1 = q.h + 14; keyBx = { x: Math.round(ins.left + (p[0] - x[0]) * k + 3), y: Math.round(ins.top + (p[1] - x[1]) * k + 3), w: w, h: h1, over: p[2], q: q }; corner.setAttribute('viewBox', '0 0 ' + r1(w) + ' ' + r1(h1)); corner.setAttribute('style', 'left:' + keyBx.x + 'px;top:' + keyBx.y + 'px;width:' + r1(w) + 'px;height:' + r1(h1) + 'px'); }
+    var q, w, h1; if (!same || !keyBx) { var b = room(), k = scale(), x = win(), g = keyPlace(v, m, say, A, layers, [x[0] + 4 / k, x[1] + 4 / k, b[0] / k - 8 / k, b[1] / k - 8 / k], x[0], x[1] + b[1] / k, cardAt(x, k), k, seenF), p; if (!g) return; q = g.q; p = g.p; w = q.w + 16; h1 = q.h + 14; keyBx = { x: Math.round(ins.left + (p[0] - x[0]) * k + 3), y: Math.round(ins.top + (p[1] - x[1]) * k + 3), w: w, h: h1, over: p[2], q: q }; corner.setAttribute('viewBox', '0 0 ' + r1(w) + ' ' + r1(h1)); corner.setAttribute('style', 'left:' + keyBx.x + 'px;top:' + keyBx.y + 'px;width:' + r1(w) + 'px;height:' + r1(h1) + 'px'); }
     else { w = keyBx.w; h1 = keyBx.h; q = m === 'fluid' ? keyBx.q : keyBox(v, m, say, A, w - 16); if (keyBx.m !== m || q.w > w - 15 || (m === 'fluid' && fluidsOf(v, A, seenF).length > q.n)) { keyDue = true; tKey = 0; } } keyBx.m = m;
     cor.write([[['p', 'lab', rect(0.6, 0.6, w - 1.2, h1 - 1.2)]].concat(q.draw(8, 7))]);
   }
@@ -854,7 +864,7 @@ function mount(el, o) {
   // → {tag, name, rows: [label, text, status], foot}
   function about(q, key) {
     var v = last, T = R.TABLE, fmt = o.fmt, out = { tag: '', name: '', rows: [], foot: '' }, x, d, ref = ''; function row(l, t, s) { if (t !== '' && t !== null && t !== undefined) out.rows.push([l, t, s || 'ok', ref]); }
-    function lists(l, from) { l.forEach(function (r) { if (r.kind === 'limit' && r.status === 'ok') return; if (from && (r.kind === 'valve' || r.kind === 'run' || r.label === 'Taken out') && r.kind !== 'word') return; if (r.v === null && r.q === 'none') return; ref = r.ref || ''; row(r.label, R.rowText(r, fmt).replace('average, 10 min', 'average'), r.status); }); }
+    function lists(l, from) { l.forEach(function (r) { if (r.kind === 'limit' && r.status === 'ok') return; if (from && (r.kind === 'valve' || r.kind === 'run' || r.label === 'Taken out') && r.kind !== 'word') return; if (r.v === null && r.q === 'none') return; ref = r.ref || ''; row(r.label, R.rowText(r, fmt).replace('average, 10 min', 'average'), r.q === 'stale' ? 'warn' : r.q === 'bad' ? 'alarm' : r.status); }); }
     if (q.line) { var id = q.line, l = v.lines[id], u = l && l.run ? v.runs[l.run] : null; if (!l) return null; out.tag = u && v.src === 'sim' ? 'Line ' + u.no : 'Line'; out.name = T.lines[id].name; lists(R.rows(v, 'seg:' + id)); if (l.st === 'flow' || l.st === 'still') { row('Pressure', l.P === null ? '' : R.numText(l.P, 'pressureG', fmt)); row('Temperature', l.T === null ? '' : R.numText(l.T, 'temperature', fmt)); } return out; }
     if (q.valve) { x = v.valves[q.valve]; d = T.valves[q.valve]; if (!x) return null; out.tag = x.tag || d.name.charAt(0).toUpperCase() + d.name.slice(1); out.name = x.tag ? d.name : ''; row('State', x.sim ? R.valveText(x, fmt).replace(/^(.)(.*)$/, function (m, a, b) { return a + b.toLowerCase(); }) : 'not simulated', x.status); if (d.line && v.lines[d.line]) row('Line', R.SHOWN.line[v.lines[d.line].st]);
       if (q.act && o.onAction) out.foot = (key ? 'Enter: ' : 'Click: ') + { 'esd-trip': 'trip ESD, asks first', valve: /^(open|opening|held)$/.test(x.st) ? 'shut' : 'open', suction: /^(open|opening)$/.test(x.st) ? 'shut' : 'draw from this side', dump: 'sand dump, asks first', bypass: x.st === 'open' ? 'shut the bypass' : 'open the bypass', ckleg: 'put this leg in service, asks first' }[q.act.type]; return out; }
@@ -891,7 +901,7 @@ function mount(el, o) {
   function report() {
     var live = o.getLive ? o.getLive() : null, v = R.view(live ? null : o.getState(), live ? { live: live } : undefined), s = sheet(v, say, { at: clock(), mode: mode() }), c = doc.createElement('canvas'); c.width = RW; c.height = RH; toCanvas(c, s, RW / s.w); return c.toDataURL('image/png');
   }
-  function tell(t, ms) { if (!hint) return; if (hint.firstChild.nodeValue !== t || !hintT) { var w = tw(t, 12) + 22, b = room(), k = vb ? scale() : 1, x = vb ? win() : [0, 0], p = vb && layers ? quiet(layers, A, [x[0], x[1], b[0] / k, b[1] / k], w / k, 28 / k, x[0] + (b[0] - w) / 2 / k, x[1] + (b[1] - 40) / k) : null; hint.setAttribute('style', p ? 'left:' + Math.round(ins.left + (p[0] - x[0]) * k) + 'px;bottom:auto;top:' + Math.round(ins.top + (p[1] - x[1]) * k) + 'px' : ''); } if (hint.firstChild.nodeValue !== t) hint.firstChild.nodeValue = t; hint.setAttribute('class', 'pid-hint on'); hintT = now() + (ms || 1500); }
+  function tell(t, ms) { if (!hint) return; if (hint.firstChild.nodeValue !== t || !hintT) { var w = tw(t, 12) + 22, b = room(), k = vb ? scale() : 1, x = vb ? win() : [0, 0], p = vb && layers ? quiet(layers, A, [x[0], x[1], b[0] / k, b[1] / k], w / k, 28 / k, x[0] + (b[0] - w) / 2 / k, x[1] + (b[1] - 40) / k, cardAt(x, k)) : null; hint.setAttribute('style', p ? 'left:' + Math.round(ins.left + (p[0] - x[0]) * k) + 'px;bottom:auto;top:' + Math.round(ins.top + (p[1] - x[1]) * k) + 'px' : ''); } if (hint.firstChild.nodeValue !== t) hint.firstChild.nodeValue = t; hint.setAttribute('class', 'pid-hint on'); hintT = now() + (ms || 1500); }
   function quietHint() { if (hintT && now() > hintT) { hintT = 0; hint.setAttribute('class', 'pid-hint'); } }
   // ── what is under the pointer: valves that can be worked before instruments, instruments before items, the smaller first ──
   function unit(e) { var b = svg.getBoundingClientRect(), w = win(), s = scale(); return [w[0] + (e.clientX - b.left) / s, w[1] + (e.clientY - b.top) / s, e.clientX - b.left, e.clientY - b.top]; }
@@ -968,7 +978,7 @@ function mount(el, o) {
       if (o.onStats && t - tStat >= 1000) { tStat = t; o.onStats(stats); }
     },
     setPaused: function (b) { paused = !!b; letGo(); if (b && pop) { hidePop(); flash = null; } if (!b) { tV = -1e9; dirty = true; } }, resize: function () { if (over || !el.clientWidth || !el.clientHeight) return; if (el.clientWidth === W && el.clientHeight === H) return; W = el.clientWidth; H = el.clientHeight; place(); },
-    setInsets: function (i) { if (over || !i) return; ins = { top: +i.top || 0, bottom: +i.bottom || 0, left: +i.left || 0, right: +i.right || 0, card: i.card || null }; place(); if (A) clear(); }, setInteraction: function (i) { var m = !!(i && i.max); if (m === max) return; max = m; if (!m) refused = false; if (svg) { dress(); if (last) draw(); } },
+    setInsets: function (i) { if (over || !i) return; ins = { top: +i.top || 0, bottom: +i.bottom || 0, left: +i.left || 0, right: +i.right || 0, card: i.card || null }; keyDue = true; place(); if (A) clear(); }, setInteraction: function (i) { var m = !!(i && i.max); if (m === max) return; max = m; if (!m) refused = false; if (svg) { dress(); if (last) draw(); } },
     select: function (id) { if (over) return; sel = id || null; if (id) pipe = null; if (A) { clear(); mark(); if (o.onPick ? shown1 && !shown1.key : !sel) hidePop(); pinned(); } },
     focus: function (id) { return near([String(id)]); },
     view: function (n) { if (over) return false; if (VIEWS[n]) return near(VIEWS[n]); if (n !== 'overview') return false; own = false; z = ax = 1; cx = cy = 0.5; off = [0, 0]; geo = ''; if (last) draw(); return true; },
