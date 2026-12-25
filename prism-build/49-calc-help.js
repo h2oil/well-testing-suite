@@ -1,6 +1,6 @@
-// 49-calc-help.js — Help & User Guide page (route help), WTS_help API, search and the guide renderer for screen and print
-// (docs/HELP-GUIDE-PLAN.md §2, WP-H). Content: 48-calc-help-<group>.js factories in WTS_helpContent.factories, run once by
-// load() (shapes: tests/_help-model.js). Images: WTS_helpManifest.files. Hooks H.printMenu(slot), H.onShow(view). No timers.
+// 49-calc-help.js — Help page (route help), WTS_help API, search, renderer; topics replace an old guide
+// (docs/HELP-GUIDE-PLAN.md §2, WP-H). Content: 48-calc-help-<group>.js factories in WTS_helpContent.factories, run by
+// load() (shapes: tests/_help-model.js). Images: WTS_helpManifest.files. H.printMenu(slot), H.onShow(view).
 (function () {
   'use strict';
   var G = (typeof window !== 'undefined') ? window : globalThis;
@@ -62,10 +62,9 @@
       var g = out.guides || {};
       Object.keys(g).forEach(r => {
         if (!g[r] || typeof g[r] !== 'object') { H.loadErrors.push(f.group + ': guide "' + r + '" is not an object'); return; }
-        // 6.3 (docs/UI-PLAN.md 6.1): a guide by topics takes the place of the old guide of its page, whichever file comes first; two of one kind are refused
-        var have = C.guides[r], oldT = !!(have && have.topics), newT = !!g[r].topics;
-        if (have && oldT === newT) { H.loadErrors.push('duplicate guide "' + r + '" (' + have._group + ', ' + f.group + ')'); return; }
-        if (have && oldT) return;
+        var o = C.guides[r], t = o && o.topics, n = g[r].topics;
+        if (o && !t === !n) H.loadErrors.push('duplicate guide "' + r + '" (' + o._group + ', ' + f.group + ')');
+        if (o && (t || !n)) return;
         try { Object.defineProperty(g[r], '_group', { value: f.group, enumerable: false, configurable: true }); } catch (e) { /* frozen */ }
         C.guides[r] = g[r];
       });
@@ -335,7 +334,7 @@
     Object.keys(C.glossary || {}).forEach(k => { var e = C.glossary[k] || {}; add('glossary', k, e.term || k, 'Glossary', [['title', e.term || k], ['kw', J(e.variants)], ['body', e.def]]); });
     return out;
   }
-  // §2.4 weights per field class: phrase / synonym in full, else words (title pro rata; others 60 % all, 30 % pro rata),
+  // §2.4 weights: phrase / synonym in full, else words (title pro rata; others 60 % all, 30 % pro rata),
   // +2 with every word; under 5 characters whole words only.
   var W = { task: 8, title: 6, kw: 5, label: 3, std: 3, body: 1 }, STOP = ' the and for how what with from to of in on an is do my ', _re = {};
   function has(l, t) {
@@ -524,7 +523,7 @@
     var hd = target ? (target.querySelector('h2,h3,h4,b') || target) : main.querySelector('.help-h');
     if (typeof H.onShow === 'function') { try { H.onShow(v); } catch (e) { /* print menu */ } }
     var bar = byId('help_root') && byId('help_root').querySelector('.help-bar'), root = byId('help_root');
-    if (bar && root && root.style && root.style.setProperty && bar.offsetHeight > 0) root.style.setProperty('--help-bar-h', bar.offsetHeight + 'px');   // scroll-margin-top
+    if (bar && root && root.style && root.style.setProperty && bar.offsetHeight > 0) root.style.setProperty('--help-bar-h', bar.offsetHeight + 'px');
     if (target && target.scrollIntoView) { try { target.scrollIntoView({ block: 'start' }); } catch (e) { /* layout-free */ } }
     if (hd && !noFocus) { if (!hd.hasAttribute('tabindex')) hd.setAttribute('tabindex', '-1'); if (hd.focus) hd.focus(); }
   }
