@@ -1,6 +1,7 @@
 // Release 6.4 (docs/UI-PLAN.md 3.4 to 3.6): four small things of the page kit that the PRiSM frame asked for.
 //   US1  a strip on a touch screen gives each cell 112 px, with a mouse 99 px
 //   US2  a switch that is on and had to move into More ▾ or Options ▾ shows its ✓ there
+//   US3  PDF ▾: a line between the five common rows and the rows of the module, none above the first row of a module that brings only its own
 'use strict';
 const F = require('./_ui63-frame');
 const WP = 'V64KIT';
@@ -27,6 +28,16 @@ module.exports = [
       assert.deepStrictEqual(Array.from(rows(), (x) => Array.from(x)), [['Regimes', true], ['Model', false], ['Reset view', null]]);
       app.$('us2_a').setAttribute('aria-pressed', 'false'); assert.strictEqual(rows()[0][1], false, 'read at every opening');
       const p = F.mk(app, 'div', 'wts-p'); W.WTS_ui.rows(p, [{ label: 'Regimes', checked: true, run() {} }, { label: 'Reset view', checked: null, run() {} }]); assert.deepStrictEqual(Array.from(p.children, (b) => b.getAttribute('role') + '|' + b.textContent), ['menuitemcheckbox|✓ Regimes', 'menuitem|Reset view']);
+    },
+  },
+  {
+    name: 'US3 PDF ▾ begins with its first row: no line above the rows of a module that brings only its own, a line below the common rows elsewhere',
+    wp: WP,
+    run(app, assert) {
+      app.flush(5); const W = app.win, g = () => app.$('pgExportPanel').querySelector('[data-role=export]'), row = () => [{ label: 'Own row', run() {} }];
+      W.WTS_header.items('choke', { only: true, export: row }); W.WTS_header.items('aga3', { export: row });
+      F.go(app, 'choke'); app.click(app.$('pgExportBtn')); assert.strictEqual(g().querySelectorAll('hr').length, 0); assert.strictEqual(g().firstElementChild.textContent, 'Own row'); app.click(app.$('pgExportBtn'));
+      F.go(app, 'aga3'); app.click(app.$('pgExportBtn')); assert.strictEqual(g().querySelectorAll('hr').length, 1); assert.strictEqual(g().firstElementChild.tagName, 'HR');
     },
   },
 ];

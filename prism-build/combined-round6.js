@@ -507,7 +507,7 @@
     };
     // The menus of the header. Their markup stands in the page (PDF, units, ⋯) or comes from its module (Save, well, Quick Report).
     function groups(panel, r, list) {                  // the module's rows, asked again at every opening: {role: which}
-      Object.keys(list).forEach(function (k) { var g = panel.querySelector('[data-role="' + k + '"]'); if (!g) return; var l = H.rows(r, list[k]); ROWS(g, l.length ? [].concat(l[0].head ? l : k === 'file' ? [{ head: pageName(r) }].concat(l) : l, k === 'export' ? [] : [{ sep: true }]) : [], { close: closeMenus, open: function () { groups(panel, r, list); } }); if (l.length && k === 'export') g.insertBefore(mk('hr', 'wts-sep'), g.firstChild); g.hidden = !l.length; });
+      Object.keys(list).forEach(function (k) { var g = panel.querySelector('[data-role="' + k + '"]'); if (!g) return; var l = H.rows(r, list[k]); ROWS(g, l.length ? [].concat(l[0].head ? l : k === 'file' ? [{ head: pageName(r) }].concat(l) : l, k === 'export' ? [] : [{ sep: true }]) : [], { close: closeMenus, open: function () { groups(panel, r, list); } }); if (l.length && k === 'export' && !H.only(r)) g.insertBefore(mk('hr', 'wts-sep'), g.firstChild);      /* rows that stand in place of the common ones need no line above them */ g.hidden = !l.length; });
       var c = panel.querySelector('[data-role="common"]'); if (c) c.hidden = H.only(r);
     }
     function pageName(r) { return typeof __hubLabel === 'function' ? __hubLabel(r) : r; }
