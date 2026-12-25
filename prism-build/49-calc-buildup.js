@@ -1938,7 +1938,7 @@
         return { text: out.join('\n') };
     }
     PG._joinDateTime = _joinDateTime;
-    function _parseGauge(text, name, source) {
+    function _parseGauge(text, name, source, warn) {
         var D = _D();
         if (!D || !(typeof D.parseJob === 'function' || typeof D.parse === 'function')) { _status('bu_g_status', 'bad', 'The data reader is not loaded in this version.'); return G.Promise.resolve(null); }
         if (!text || !String(text).trim()) { _status('bu_g_status', 'bad', 'No gauge data: choose a file or paste the data first.'); return G.Promise.resolve(null); }
@@ -1979,6 +1979,7 @@
             }
             if (!rec.source) rec.source = source || 'csv';
             if (!rec.name) rec.name = name || '';
+            if (warn) pu = { level: 'warn', note: warn + ' ' + pu.note };
             // many rows and few samples: the time column is probably not the right one. Said, never a ✓
             var nl = (String(text).match(/[^\s][^\n]*(\n|$)/g) || []).length - (sn && sn.headerRow ? 1 : 0), ns = rec.n || rec.t.length;
             if (nl >= 6 && ns < 0.5 * nl) pu = { level: 'warn', note: 'Only ' + _nf(ns, 0) + ' samples came out of ' + _nf(nl, 0) + ' rows (rows with the same time are averaged, rows without a valid time or pressure are left out): check the time column. ' + pu.note };
@@ -1990,10 +1991,11 @@
             return null;
         });
     }
-    // a workbook (.xlsx): the first sheet with a table of numbers, as text through the same reader as a CSV file (dates are serial days there).
+    // a workbook (.xlsx): the first sheet with a table of time and pressure (hidden sheets are left out), as text through the same reader as a CSV file (dates are serial days there).
     // A workbook that counts its days from 1904 is refused: its dates would be read four years off
     function _sheetText(rows) {
-        return rows.map(function (r) { return (Array.isArray(r) ? Array.from(r) : []).map(function (v) { return v == null ? '' : typeof v === 'number' ? String(v) : String(v).replace(/[\t\r\n]+/g, ' '); }).join('\t'); }).join('\n');
+        var w = rows.reduce(function (m, r) { return Math.max(m, Array.isArray(r) ? r.length : 0); }, 0);                    // every row gets all columns: an empty cell at its end is not stored in the workbook
+        return rows.map(function (r) { var c = Array.isArray(r) ? Array.from(r) : []; while (c.length < w) c.push(''); return c.map(function (v) { return v == null ? '' : typeof v === 'number' ? String(v) : String(v).replace(/[\t\r\n]+/g, ' '); }).join('\t'); }).join('\n');
     }
     // the table of a sheet: the header row directly above the numbers (a row of units under it joins it: "Pressure (psig)"), title rows left out
     var RE_UNIT = /^[\[(]?\s*(psi[ga]?|bar[ga]?|[kM]?pa([ga]|\([ga]\))?|kg\/cm.{0,3}|°?\s*[fc]|deg\.?\s*[fc]|h|hrs?|hours?|min|s|sec|days?|date|time|[dmyh]{1,4}([\/:.\- ][dmyhs]{1,4})+|(m?m?scf|stb|bbls?|sm.|m.)\/d(ay)?|-|—)\s*[\])]?$/i;
@@ -2003,8 +2005,12 @@
         var len = [], best = -1, i; for (i = R.length - 1; i >= 0; i--) { len[i] = sig[i] ? (sig[i + 1] === sig[i] ? len[i + 1] : 0) + 1 : 0; if (best < 0 || len[i] >= len[best]) best = i; }
         if (best < 0 || len[best] < 5) return R;
         for (i = 0; i < best; i++) if (sig[i] === sig[best] && len[i] >= 5) { best = i; break; }
-        // up from there while the rows still hold the numbers of the table (an empty cell in the first rows)
-        while (best > 0 && sig[best - 1] && sig[best - 1].split(',').length > 1) best--;
+        // up from there while the rows still belong to the table: an empty or "n/a" cell, or an empty row, among the first rows is a gap, not the header
+        var isVal = function (v) { return typeof v === 'number' || /^[-+]?\d+([.,]\d+)*$|^\d{1,4}[\/.\-: ](\d{1,2}|jan|feb|mar|apr|may|jun|jul|aug|sep|oct|nov|dec)[a-z]*([\/.\-: T,]|$)/i.test(String(v == null ? '' : v).trim()); };
+        var gap = function (v) { return !has(v) || /^(#?n\/?a|nan|null|none|-+|—|\?+|\*+)$/i.test(String(v).trim()); }, cols = [];
+        R[best].forEach(function (v, k) { if (isVal(v)) cols.push(k); });
+        var isRow = function (r, k) { return (sig[k] && sig[k].split(',').length > 1) || isVal(r[cols[0]]) || (gap(r[cols[0]]) && cols.some(function (c) { return isVal(r[c]); })); };
+        for (i = best - 1; i >= 0; i--) if (R[i].some(has)) { if (!isRow(R[i], i)) break; best = i; }
         var up = []; for (i = best - 1; i >= 0 && up.length < 2; i--) if (R[i].some(has)) up.push(R[i]);
         var texts = function (r) { return r ? r.filter(has).length : 0; }, units = up.length && up[0].filter(has).every(function (v) { return RE_UNIT.test(String(v).trim()); });
         var head = null;
@@ -2013,6 +2019,18 @@
         return (head ? [head] : []).concat(R.slice(best));
     }
     function _sheetNums(rows) { return (rows || []).filter(function (r) { return Array.isArray(r) && r.filter(function (v) { return typeof v === 'number' && isFinite(v); }).length >= 2; }).length; }
+    // the sheet names a workbook hides (its own part lists them), in plain text
+    function _hiddenSheets(raw) {
+        var out = {}, un = function (s) { return s.replace(/&#x([0-9a-f]+);/gi, function (m, h) { return String.fromCodePoint(parseInt(h, 16)); }).replace(/&#(\d+);/g, function (m, d) { return String.fromCodePoint(+d); }).replace(/&lt;/g, '<').replace(/&gt;/g, '>').replace(/&quot;/g, '"').replace(/&apos;/g, "'").replace(/&amp;/g, '&'); };
+        try { raw = decodeURIComponent(escape(raw)); } catch (e) { /* not UTF-8: the names as they are */ }
+        (raw.match(/<(?:\w+:)?sheet\s[^>]*>/g) || []).forEach(function (t) { var n = /\sname\s*=\s*("([^"]*)"|'([^']*)')/.exec(t); if (n && /\sstate\s*=\s*["'](hidden|veryHidden)["']/.test(t)) out['$' + un(n[2] != null ? n[2] : n[3])] = 1; });
+        return out;
+    }
+    // a gauge table: its header names a time or date and a pressure
+    function _sheetIsGauge(rows) {
+        var h = (_sheetTable(rows)[0] || []).map(function (v) { return typeof v === 'string' ? v.toLowerCase() : ''; });
+        return h.some(function (x) { return /time|date|elapsed|stamp|hour|^hrs?\b|^t$|^t[ _(]/.test(x); }) && h.some(function (x) { return /press|^p$|^p[ _(]|psi|\bbar|kpa|mpa|bhp|whp|pdg|gauge/.test(x); });
+    }
     function _loadWorkbook(f) {
         var bad = function (t) { _status('bu_g_status', 'bad', t); return null; }, X = G.WTS_xlsx, Z = G.WTS_zip;
         if (!X || typeof X.read !== 'function' || !Z || typeof Z.read !== 'function' || typeof f.arrayBuffer !== 'function') return G.Promise.resolve(bad('This workbook cannot be read here: save the sheet as CSV.'));
@@ -2025,11 +2043,13 @@
                 if (!wb || !wb.data) return bad('The date system of this workbook could not be checked: save the sheet as CSV.');
                 for (var i = 0; i < wb.data.length; i++) raw += String.fromCharCode(wb.data[i]);
                 if (/date1904\s*=\s*["'](1|true)["']/i.test(raw)) return bad('This workbook counts its dates from 1904: save the sheet as CSV with the dates as text.');
-                var names = Object.keys(r.sheets || {}), num = names.filter(function (n) { return _sheetNums(r.sheets[n]) >= 5; });
+                var hid = _hiddenSheets(raw), all = Object.keys(r.sheets || {}), names = all.filter(function (n) { return !hid['$' + n]; }), left = all.filter(function (n) { return hid['$' + n]; }), num = names.filter(function (n) { return _sheetNums(r.sheets[n]) >= 5; });
                 // times stored as text have one number (the pressure) per row
                 if (!num.length) num = names.filter(function (n) { return (r.sheets[n] || []).filter(function (x) { return Array.isArray(x) && x.some(function (v) { return typeof v === 'number'; }); }).length >= 5; });
-                if (!num.length) return bad('No sheet of this workbook holds a table with numbers.');
-                return _parseGauge(_sheetText(_sheetTable(r.sheets[num[0]])), f.name + ', sheet "' + num[0] + '"' + (num.length > 1 ? ' (not read: ' + num.slice(1, 4).join(', ') + (num.length > 4 ? ' …' : '') + ')' : ''), 'csv');
+                if (!num.length) return bad('No sheet of this workbook holds a table with numbers.' + (left.length ? ' Hidden sheets are not read: ' + left.slice(0, 3).join(', ') + (left.length > 3 ? ' …' : '') + '.' : ''));
+                var gs = num.filter(function (n) { return _sheetIsGauge(r.sheets[n]); }), use = gs[0] || num[0], rest = num.filter(function (n) { return n !== use; }).concat(left.map(function (n) { return n + ' (hidden)'; }));
+                return _parseGauge(_sheetText(_sheetTable(r.sheets[use])), f.name + ', sheet "' + use + '"' + (rest.length ? ' (not read: ' + rest.slice(0, 3).join(', ') + (rest.length > 3 ? ' …' : '') + ')' : ''), 'csv',
+                    gs.length ? '' : 'The header of sheet "' + use + '" does not name a time and a pressure: check that this is the gauge table and that the columns are right.');
             });
         }).then(null, function () { return bad('The workbook could not be read: save the sheet as CSV.'); });
     }

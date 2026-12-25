@@ -3605,8 +3605,8 @@
         if (tb.pump === 'example') tb.pump = G.WTS_wp_esp && typeof G.WTS_wp_esp.example === 'function' ? G.WTS_wp_esp.example() : null;   // B (WP26): the generic example pump
         try { Mm.write(tb); } finally { ST.batch--; }
         ST.M = _read() || ST.M;
-        // B (WP26): an example without a lift type leaves an ESP selection behind it (its pump belongs to the ESP example)
-        if (!('wp_lift' in ex.scalars) && (_byId('wp_lift') || {}).value === 'esp') _setCtrl('wp_lift', 'none', false);
+        // B (WP26): an example without a lift type is a well on natural flow: an ESP or gas lift of the example before it does not stay
+        if (!('wp_lift' in ex.scalars) && (_byId('wp_lift') || {}).value !== 'none') _setCtrl('wp_lift', 'none', false);
         // B (WPI3): a control that another example sets but this one does not goes back to its page default, so an example
         // loads the same state whatever was loaded before it (e.g. the injector's THP after the Oil example); wp_lift keeps the rule above
         var dflt = {};
@@ -3698,20 +3698,97 @@
         // no reading makes a station: the one that keeps most numbers whole is named as unusable
         return all.filter(function (c) { return c.length > 1 && !odd000(c); }).sort(function (x, y) { return x.length - y.length; })[0] || all[0];
     }
+    // 30°15' (degrees, minutes and seconds) → 30.25, written with the decimal mark the page reads
+    function _svDms(ln, dc) {
+        var N = dc ? '(\\d+(?:[.,]\\d+)?)' : '(\\d+(?:\\.\\d+)?)', re = new RegExp('([-+]?)(\\d+)[ ]*°(?:[ ]*' + N + '[ ]*\'(?:[ ]*' + N + '[ ]*")?|' + N + '(?=\\s|$|[;,]))', 'g');
+        return String(ln || '').replace(/[º˚]/g, '°').replace(/[′’]/g, "'").replace(/″|''/g, '"').replace(re, function (all, sg, d, m, s, m2) {
+            var mi = +String(m != null ? m : m2).replace(',', '.'), se = s != null ? +s.replace(',', '.') : 0;
+            if (!(mi < 60 && se < 60)) return all;
+            var t = sg + String(+(+d + mi / 60 + se / 3600).toFixed(6));
+            return dc ? t.replace('.', ',') : t;
+        });
+    }
+    // a second number in one angle cell (30°75', 30 15, 30-15) is not read as its first number alone
+    function _svTwoNums(x) { return /\d[^\d.,]+\d/.test(String(x || '').replace(/(\d)[eE][-+]?\d+$/, '$1')); }
+    function _svUnitOf(t) { t = String(t || '').trim(); return /^(ft|feet|foot)(\b|_|kb|rkb|rt|brt|md|tvd|ah|gl)/i.test(t) ? 'ft' : /^(m|mt|mtrs?|met(er|re)s?)(\b|_|kb|rkb|rt|brt|md|tvd|ah|gl)/i.test(t) ? 'm' : ''; }
+    // what the header line of a pasted survey says: which column is which, and the unit of the depths. null = no such line
+    function _svHeader(lines) {
+        var kind = function (t) {
+            t = t.replace(/^[^a-z]+/i, '');
+            if (/^(tvd|t\.v\.d)[\s_]*(ss|msl|sub)/i.test(t)) return '';
+            return /^(tvd|t\.v\.d|true[\s_]*vert|vertical[\s_]*depth|depth.*(tvd|vertical))/i.test(t) ? 'tvd' : /^(md|m\.d|measured|along|depth)/i.test(t) ? 'md' :
+                /^(incl?|incl?in\w*|angle|dev(iation)?|drift)(\b|_)/i.test(t) ? 'inc' : /^(azi?|azim\w*|azm|direction|bearing)(\b|_)/i.test(t) ? 'azi' : '';
+        };
+        var U1 = /^[(\[]?\s*(ft|feet|m|met(er|re)s?|deg\w*\.?|°|rad(ians?)?|grads?|gons?)(\s*(kb|rkb|rt|brt|md|tvd))?\s*[)\]]?$/i;
+        var cut = function (ln) {
+            var s = String(ln).replace(/measured\s+depth/gi, 'Measured_depth').replace(/(true\s+)?vertical\s+depth/gi, 'TVD').replace(/hole\s+angle/gi, 'Angle').replace(/hole\s+dir\w*/gi, 'Direction');
+            var sep = /\t/.test(s) ? '\t' : /;/.test(s) ? ';' : /,/.test(s) ? ',' : '', P = sep ? s.split(sep).map(function (x) { return x.trim(); }) : s.match(/[^\s(\[]+|[(\[][^)\]]*[)\]]/g) || [];
+            while (P.length && P[P.length - 1] === '') P.pop();
+            if ((sep && sep !== ',') || !P.length || U1.test(P[0])) return P;
+            var T = []; P.forEach(function (w) { if (T.length && (U1.test(w) || (!sep && /^[(\[]/.test(w)))) T[T.length - 1] += ' ' + w; else T.push(w); });      // "MD ft" is one column
+            return T;
+        };
+        var best = null, C = lines.map(cut);
+        C.forEach(function (T, i) {
+            var col = {}, n = 0; T.forEach(function (t, k) { var d = /\d/.test(t) ? '' : kind(t); if (d && col[d] == null) { col[d] = k; n++; } });
+            if (T.length > 1 && (n > 1 || col.md != null) && (!best || n > best.k)) best = { at: i, col: col, k: n, n: T.length, unit: {}, bad: '' };
+        });
+        if (!best) return null;
+        var H = C[best.at], next = C[best.at + 1] || [], un = next.length && next.every(function (t) { return t === '' || U1.test(t); }) ? next : null, RAD = /\b(rad(ians?)?|grads?|gons?)\b/i;
+        best.first = best.at + (un ? 2 : 1);
+        ['md', 'tvd', 'inc', 'azi'].forEach(function (k) {
+            var i = best.col[k]; if (i == null) return;
+            var t = H[i], p = /[(\[]\s*([^)\]]*)/.exec(t), w = /[\s_,.\/]+([a-z]+)\.?$/i.exec(t.replace(/[(\[].*$/, '').trim()), u = un ? String(un[i] || '').replace(/^[(\[]\s*/, '') : '';
+            if (k === 'md' || k === 'tvd') best.unit[k] = (p && _svUnitOf(p[1])) || (w && _svUnitOf(w[1])) || _svUnitOf(u);
+            else if (RAD.test(t.replace(/_/g, ' ')) || RAD.test(u)) best.bad = 'The header gives the ' + (k === 'inc' ? 'inclination' : 'azimuth') + ' in another unit than degrees.';
+        });
+        return best;
+    }
+    // a line cut into exactly the n columns its header has; null when that is not possible in one way
+    function _svCut(ln, n, dc) {
+        var s = String(ln).replace(/[\u00a0\u2007\u2009\u202f]/g, ' ').replace(/\u2212/g, '-');
+        if (/[\t;]/.test(s)) { var c = s.split(/\t/.test(s) ? '\t' : ';').map(function (x) { return x.trim(); }); while (c.length > n && c[c.length - 1] === '') c.pop(); return c.length <= n ? c : null; }
+        s = s.trim().replace(/(\d)\s*[a-z°'"]+\.?(?=[\s,]|$)/gi, '$1');
+        var out = {}; (dc ? [/\s+/] : [/\s+/, /\s*,\s*/, /\s*,\s*|\s+/]).forEach(function (re) { var c = s.split(re); if (c.length === n && c.every(function (x) { return !/^,|,$/.test(x); })) out[c.join('|')] = c; });
+        var L = Object.keys(out); return L.length === 1 ? out[L[0]] : null;
+    }
     // pasted stations: the usable ones replace the survey, the others are named. The survey in the table stays, and the message says why, when a line can be
     // read in two ways, when the second column is a TVD, and when the rows left out carry the well (the deepest or the only inclined ones, or as many as are left)
     function _pasteSurvey(ta, nCols) {
         var M = ST.M || _read(), two = _surveyMode(M) === 'mdtvd', msg = _byId('wp_pastemsg_survey'), bad = [], good = [], last = -Infinity, cells = [], unsure = [];
         var dc = !!(G.WTS_a11y && typeof G.WTS_a11y.decimalComma === 'function' && G.WTS_a11y.decimalComma());
         var ft = function (v) { return _u(v, 'length', 0, 'ft'); };
-        String(ta.value || '').split(/\r?\n/).forEach(function (ln) {
+        var hx = '', all = String(ta.value || '').split(/\r?\n/).filter(function (ln) { return ln.trim(); }).map(function (ln) { return _svDms(ln, dc); });
+        var H = _svHeader(all), want = two ? ['md', 'tvd'] : ['md', 'inc', 'azi'], order = null, full = false;
+        if (H) {
+            var hc = H.col, at = function (k, i) { return hc[k] == null || hc[k] === i; };
+            if (H.bad) hx = H.bad;
+            else if (two && hc.tvd == null) hx = hc.inc != null || hc.azi != null ? 'The header names no TVD: with MD, inclination and azimuth choose "MD · Inc · Azi" first.' : '';
+            else if (!two && hc.inc == null && hc.tvd != null) hx = 'The header names a TVD and no inclination: with MD and TVD choose "MD · TVD" first.';
+            else if (hc.md == null) hx = !two && hc.tvd == null && at('inc', 1) && at('azi', 2) ? '' : 'The header does not name the measured depth: name the columns MD, Inc and Azi.';
+            else if (!want.every(at)) { if (hc[want[1]] == null) hx = 'The header names no inclination: name the columns MD, Inc and Azi.'; else order = want.map(function (k) { return hc[k]; }); }
+        }
+        all.forEach(function (ln, li) {
+            if (order) {                                                                                     // the columns stand in another order than in the table: taken by their names
+                if (li < H.first || !/\d/.test(ln)) return;
+                var cut = _svCut(ln, H.n, dc);
+                if (!cut) { cells.push([]); if (!hx) hx = 'Row ' + cells.length + ' ("' + ln.trim().slice(0, 40) + '") does not have the ' + H.n + ' columns of the header.'; return; }
+                if (cut.length === H.n) full = true;
+                cells.push(order.map(function (k) { return k == null || cut[k] == null ? '' : cut[k]; })); return;
+            }
             var c = _svCells(ln, dc, two, nCols);
             if (c.two) { cells.push([]); unsure.push('row ' + cells.length + ' ("' + ln.trim().slice(0, 40) + '")'); return; }
             if (c.some(function (x) { return /^[-+]?[.,]?\d/.test(x); })) cells.push(c);                    // header lines are skipped
         });
-        while (cells.length && cells.every(function (c) { return c.length > 1 && c[0] === ''; })) cells.forEach(function (c) { c.shift(); });      // an empty column on the left
+        while (!order && cells.length && cells.every(function (c) { return c.length > 1 && c[0] === ''; })) cells.forEach(function (c) { c.shift(); });      // an empty column on the left
         cells.forEach(function (c) { while (c.length && c[c.length - 1] === '') c.pop(); });
-        var rows = cells.map(function (c) { return TABLES.survey(M).map(function (col, i) { var v = _pasteNum(c[i], dc); return _fin(v) ? _fromDisp(v, _cCat(col, null)) : null; }); });
+        if (order && cells.length && !full && !hx) hx = 'No row has the ' + H.n + ' columns of the header.';
+        // the unit of the depths: the one the header or the first column of the rows names, else the page's
+        var page = _metric() ? 'm' : 'ft', said = {}; if (H) ['md', 'tvd'].forEach(function (k) { if (H.unit[k]) said[H.unit[k]] = 1; });
+        all.forEach(function (ln, li) { var u = /^[ \t]*[-+]?\d[\d.,]*(?: \d{3})*[ ]*([a-z]+)/i.exec(ln); u = u && _svUnitOf(u[1]); if (order && order[0]) { u = /\d ?(ft|feet|m|met(?:er|re)s?)\b/i.exec(ln); u = u && li >= H.first && _svUnitOf(u[1]); } if (u) said[u] = 1; });
+        if (said.ft && said.m && !hx) hx = 'The depths are named in ft and in m: paste them in one unit.';
+        var du = said.m ? 'm' : said.ft ? 'ft' : page, toFt = function (v, cat) { return du === page || cat !== 'length' ? _fromDisp(v, cat) : du === 'm' ? v / 0.3048 : v; };
+        var rows = cells.map(function (c) { return TABLES.survey(M).map(function (col, i) { var v = _cCat(col, null) !== 'length' && _svTwoNums(c[i]) ? NaN : _pasteNum(c[i], dc); return _fin(v) ? toFt(v, _cCat(col, null)) : null; }); });
         var odd = cells.filter(function (c) { return c.length !== nCols; }).length; if (cells.every(function (c) { return c.length === 2; })) odd = 0;      // MD and inclination only
         rows.forEach(function (r, i) {
             var why = _svWhyNot(r, last, two);
@@ -3720,7 +3797,7 @@
         var named = bad.slice(0, 4).map(function (b) { return b.t; }).join('; ') + (bad.length > 4 ? '; and ' + (bad.length - 4) + ' more' : '');
         var slant = function (r) { return _fin(r[1]) && (two ? r[1] < r[0] - 1e-6 : r[1] > 0); }, W = M.well || {};
         var perf = _fin(W.midPerfMd) ? W.midPerfMd : _fin(W.perfTopMd) && _fin(W.perfBotMd) ? (W.perfTopMd + W.perfBotMd) / 2 : null;
-        var no = unsure.length ? 'The commas or spaces can be read in two ways in ' + unsure.slice(0, 3).join(', ') + (unsure.length > 3 ? ' and more' : '') + '. Paste with tabs between the columns, or without thousands marks.'
+        var no = hx ? hx : unsure.length ? 'The commas or spaces can be read in two ways in ' + unsure.slice(0, 3).join(', ') + (unsure.length > 3 ? ' and more' : '') + '. Paste with tabs between the columns, or without thousands marks.'
             : !rows.length ? 'No row with numbers was found.'
             : !two && _svIsTvd(rows) ? 'The second column looks like a TVD, not an inclination: with MD and TVD choose "MD · TVD" first.'
             : !good.some(function (r) { return r[0] > 0; }) ? (named ? 'Not usable: ' + named + '.' : 'No station below the surface.')
@@ -3736,10 +3813,12 @@
         _svFillSet(ST.M, a.md);
         var T = [], warn = bad.length || odd || (r.warnings || []).length;
         T.push((warn ? '⚠ ' : '✓ ') + a.rows.length + ' station(s) pasted.');
+        if (order) T.push('ℹ The columns are taken by their names in the header (' + want.filter(function (k) { return H.col[k] != null; }).map(function (k) { return { md: 'MD', tvd: 'TVD', inc: 'Inc', azi: 'Azi' }[k] + ' = column ' + (H.col[k] + 1); }).join(', ') + ').');
+        if (du !== page) T.push('ℹ The depths were pasted in ' + du + ' and are shown in ' + page + '.');
         if (bad.length) T.push('⚠ ' + bad.length + ' row(s) not used: ' + named + '.');
         if (odd) T.push('⚠ ' + odd + ' row(s) had a different number of cells than the ' + nCols + ' columns: check the columns.');
         (r.warnings || []).forEach(function (w) { if (w && w.msg) T.push('⚠ ' + w.msg); });
-        if (msg) msg.innerHTML = T.map(function (t) { return _vHtml({ st: /^⚠/.test(t) ? 'warn' : 'ok', t: t }); }).join('');
+        if (msg) msg.innerHTML = T.map(function (t) { return _vHtml({ st: /^⚠/.test(t) ? 'warn' : /^ℹ/.test(t) ? 'info' : 'ok', t: t }); }).join('');
         ta.value = '';
         var p = _byId('wp_paste_survey'); if (p && p.classList) p.classList.remove('on');
         _renderTable('survey');

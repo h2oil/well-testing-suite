@@ -133150,7 +133150,7 @@ function wj(id, t, alt, ex, n, click, done, pre, view, sc) {
   o.mask = ['#wp_steps']; o.padTop = 0; if (view) o.view = view; return o;
 }
 var wellperf = {
-  route: 'wellperf', reviewed: 'v6.1', reviewedSrc: '3e7e38f1', units: 'dual',
+  route: 'wellperf', reviewed: 'v6.1', reviewedSrc: '04020c15', units: 'dual',
   keywords: ['nodal analysis', 'VLP', 'IPR', 'operating point', 'liquid loading', 'deviation survey', 'ESP pump', 'gas-lift design', 'lift curve tables', 'heat-transfer U layers', 'lift screening'],
   purpose: 'Nodal analysis: the rate where the inflow meets the lift through the tubing, choke and flowline to the separator.',
   what: ['The crossing of the inflow (IPR) and the outflow is the operating point. The lift marches on the inclination of each segment: gravity on TVD, friction on MD.',
@@ -133168,7 +133168,7 @@ var wellperf = {
   { t: '⑦ **Report**: notes, **Export CSV bundle**, **Lift-curve tables**, **PVT table export** ([[wellperf#tables|Tables]]). **Run all wells** solves every well of the project, each from its own saved inputs; no well is changed.', shot: 'wells' }],
   inputs: [W('Fluid type', 'ftype', 'Oil'), W('Oil / condensate gravity', 'api', '35'), W('Gas specific gravity', 'sgg', '0.65'), W('Producing GOR', 'gor', '{{500|gor}}'),
   W('Water cut', 'wc', '0 %'), W('Inflow model', 'ipr', 'PI'), W('Average reservoir pressure p̄r', 'pr', null, 'Absolute; never defaulted.'),
-  W('Productivity index J', 'ip_J', null, 'Each model shows its own parameters.'), inp('Survey stations', null, null, 'MD, inclination, azimuth (or MD, TVD); minimum curvature. Empty azimuth: that of the station above. No inclination: marked, not used, lost on reload. An unclear paste is refused; the old survey stays.'),
+  W('Productivity index J', 'ip_J', null, 'Each model shows its own parameters.'), inp('Survey stations', null, null, 'MD, inclination, azimuth (or MD, TVD); minimum curvature. Empty azimuth: as above. No inclination: marked, not used, lost on reload. Paste: the header names columns and unit; an unclear paste is refused.'),
   inp('Tubing, casing and liners', null, null, 'OD, ID, top and bottom MD; tapered allowed.'), W('Mid-perforation (MD) — the bottom node', 'midPerf'),
   W('Flowing wellhead temperature', 'tht', null, 'Estimated unless measured.'), W('Overall heat-transfer coefficient U', 'Uto', '2'), W('Solve for', 'mode', 'Rate at these settings'), W('Solution node', 'node', 'Bottom hole (mid-perf)'),
   W('Surface choke in line', 'choke', 'On'), W('Choke bean', 'bean', '32'), W('Wellhead pressure (fixed)', 'thp', null, 'No choke in line.'),
@@ -133254,7 +133254,7 @@ function Y(l, id, d, t) { return inp(l, 'wd_' + id, d, t); }
 function ds(id, view, t, alt, a, sc) { return { id: id, view: view, target: t, alt: alt, caption: alt, setup: [{ action: 'welldynRun', args: a }, { scroll: sc }] }; }
 var PV = 'provisional — not verified against a published example';
 var welldyn = {
-  route: 'welldyn', reviewed: 'v5.1', reviewedSrc: '33d2438c', units: 'dual',
+  route: 'welldyn', reviewed: 'v5.1', reviewedSrc: '9ca8b7b5', units: 'dual',
   keywords: ['transient', 'liquid loading', 'unloading', 'shut-in', 'start-up', 'gas lift', 'ESP', 'replay'],
   purpose: 'Plays a Well Performance well in time: start-up, choke changes, shut-in and build-up, loading and unloading, foamer, cycles, gas lift and ESP.',
   what: ['A 1-D transient model of the well on the same model as [[wellperf]]: no re-entry. Mass of gas, oil and water per cell along MD; pressure from the gradient correlation of the well, and a [[glossary#driftflux|drift flux]] model at low velocity. A steady run settles on the nodal operating point.',
@@ -133411,7 +133411,7 @@ var gaslift = {
 };
 
 var buildup = {
-  route: 'buildup', reviewed: 'v5.1', reviewedSrc: '0cb777ba', units: 'dual',
+  route: 'buildup', reviewed: 'v5.1', reviewedSrc: 'f1536757', units: 'dual',
   keywords: ['build-up', 'shut-in', 'permanent gauge', 'skin trend', 'sign-off'],
   purpose: 'Finds the shut-ins in permanent-gauge data, interprets each build-up and trends [[glossary#skin|skin]], k, [[glossary#pstar|p*]] and PI.',
   what: ['Each build-up gets an [[glossary#iarf|IARF]] window, semilog line, model match, S_err and confidence label. Alerts flag a skin change.',
@@ -133421,7 +133421,7 @@ var buildup = {
   'In **Rates**, load the daily allocation or a rate table.', { t: 'Fill **Well and fluid** ② (gas: gravity, temperature, impurities).', shot: 'well' },
   { t: 'Select **Analyse**; read the Summary, tests, trend and review.', shot: 'res' }, 'Decide the findings (Actions…), then sign off under **Sign-off**.'],
   inputs: [B('Engineer', 'eng', null, 'For overrides and sign-off.'), B('Gauge data source', 'src', 'File (CSV or text)'), B('Demo', 'demo_kind', 'Oil producer'),
-  B('Gauge file', 'g_file', null, 'Time (or date, time) and pressure. .xlsx: the first sheet with numbers.'), B('Historian tag', 'h_tag', null, 'From [[historian]].'), B('Time format', 'g_tfmt', 'Detect automatically'),
+  B('Gauge file', 'g_file', null, 'Time (or date, time) and pressure. .xlsx: first sheet with time and pressure.'), B('Historian tag', 'h_tag', null, 'From [[historian]].'), B('Time format', 'g_tfmt', 'Detect automatically'),
   B('Gauge time zone', 'g_tz'), B('Pressure unit in the file', 'g_punit', 'From the header'), B('Rate source', 'rate_mode', 'Daily allocation'),
   B('Allocation file', 'a_file', null, 'Date, oil, gas, water, hours.'), B('History before the data', 'hist_mode', 'Unknown', 'Unknown: p* range.'), B('Well type', 'fluid', 'Oil producer'),
   B('Net pay h', 'h', '{{50|length}}'), B('Porosity', 'phi', '0.15'), B('Viscosity', 'mu', '{{1|viscosity}}'), B('Formation volume factor', 'B', '1.2'),
@@ -153999,7 +153999,7 @@ pipesz: {
         return { text: out.join('\n') };
     }
     PG._joinDateTime = _joinDateTime;
-    function _parseGauge(text, name, source) {
+    function _parseGauge(text, name, source, warn) {
         var D = _D();
         if (!D || !(typeof D.parseJob === 'function' || typeof D.parse === 'function')) { _status('bu_g_status', 'bad', 'The data reader is not loaded in this version.'); return G.Promise.resolve(null); }
         if (!text || !String(text).trim()) { _status('bu_g_status', 'bad', 'No gauge data: choose a file or paste the data first.'); return G.Promise.resolve(null); }
@@ -154040,6 +154040,7 @@ pipesz: {
             }
             if (!rec.source) rec.source = source || 'csv';
             if (!rec.name) rec.name = name || '';
+            if (warn) pu = { level: 'warn', note: warn + ' ' + pu.note };
             // many rows and few samples: the time column is probably not the right one. Said, never a ✓
             var nl = (String(text).match(/[^\s][^\n]*(\n|$)/g) || []).length - (sn && sn.headerRow ? 1 : 0), ns = rec.n || rec.t.length;
             if (nl >= 6 && ns < 0.5 * nl) pu = { level: 'warn', note: 'Only ' + _nf(ns, 0) + ' samples came out of ' + _nf(nl, 0) + ' rows (rows with the same time are averaged, rows without a valid time or pressure are left out): check the time column. ' + pu.note };
@@ -154051,10 +154052,11 @@ pipesz: {
             return null;
         });
     }
-    // a workbook (.xlsx): the first sheet with a table of numbers, as text through the same reader as a CSV file (dates are serial days there).
+    // a workbook (.xlsx): the first sheet with a table of time and pressure (hidden sheets are left out), as text through the same reader as a CSV file (dates are serial days there).
     // A workbook that counts its days from 1904 is refused: its dates would be read four years off
     function _sheetText(rows) {
-        return rows.map(function (r) { return (Array.isArray(r) ? Array.from(r) : []).map(function (v) { return v == null ? '' : typeof v === 'number' ? String(v) : String(v).replace(/[\t\r\n]+/g, ' '); }).join('\t'); }).join('\n');
+        var w = rows.reduce(function (m, r) { return Math.max(m, Array.isArray(r) ? r.length : 0); }, 0);                    // every row gets all columns: an empty cell at its end is not stored in the workbook
+        return rows.map(function (r) { var c = Array.isArray(r) ? Array.from(r) : []; while (c.length < w) c.push(''); return c.map(function (v) { return v == null ? '' : typeof v === 'number' ? String(v) : String(v).replace(/[\t\r\n]+/g, ' '); }).join('\t'); }).join('\n');
     }
     // the table of a sheet: the header row directly above the numbers (a row of units under it joins it: "Pressure (psig)"), title rows left out
     var RE_UNIT = /^[\[(]?\s*(psi[ga]?|bar[ga]?|[kM]?pa([ga]|\([ga]\))?|kg\/cm.{0,3}|°?\s*[fc]|deg\.?\s*[fc]|h|hrs?|hours?|min|s|sec|days?|date|time|[dmyh]{1,4}([\/:.\- ][dmyhs]{1,4})+|(m?m?scf|stb|bbls?|sm.|m.)\/d(ay)?|-|—)\s*[\])]?$/i;
@@ -154064,8 +154066,12 @@ pipesz: {
         var len = [], best = -1, i; for (i = R.length - 1; i >= 0; i--) { len[i] = sig[i] ? (sig[i + 1] === sig[i] ? len[i + 1] : 0) + 1 : 0; if (best < 0 || len[i] >= len[best]) best = i; }
         if (best < 0 || len[best] < 5) return R;
         for (i = 0; i < best; i++) if (sig[i] === sig[best] && len[i] >= 5) { best = i; break; }
-        // up from there while the rows still hold the numbers of the table (an empty cell in the first rows)
-        while (best > 0 && sig[best - 1] && sig[best - 1].split(',').length > 1) best--;
+        // up from there while the rows still belong to the table: an empty or "n/a" cell, or an empty row, among the first rows is a gap, not the header
+        var isVal = function (v) { return typeof v === 'number' || /^[-+]?\d+([.,]\d+)*$|^\d{1,4}[\/.\-: ](\d{1,2}|jan|feb|mar|apr|may|jun|jul|aug|sep|oct|nov|dec)[a-z]*([\/.\-: T,]|$)/i.test(String(v == null ? '' : v).trim()); };
+        var gap = function (v) { return !has(v) || /^(#?n\/?a|nan|null|none|-+|—|\?+|\*+)$/i.test(String(v).trim()); }, cols = [];
+        R[best].forEach(function (v, k) { if (isVal(v)) cols.push(k); });
+        var isRow = function (r, k) { return (sig[k] && sig[k].split(',').length > 1) || isVal(r[cols[0]]) || (gap(r[cols[0]]) && cols.some(function (c) { return isVal(r[c]); })); };
+        for (i = best - 1; i >= 0; i--) if (R[i].some(has)) { if (!isRow(R[i], i)) break; best = i; }
         var up = []; for (i = best - 1; i >= 0 && up.length < 2; i--) if (R[i].some(has)) up.push(R[i]);
         var texts = function (r) { return r ? r.filter(has).length : 0; }, units = up.length && up[0].filter(has).every(function (v) { return RE_UNIT.test(String(v).trim()); });
         var head = null;
@@ -154074,6 +154080,18 @@ pipesz: {
         return (head ? [head] : []).concat(R.slice(best));
     }
     function _sheetNums(rows) { return (rows || []).filter(function (r) { return Array.isArray(r) && r.filter(function (v) { return typeof v === 'number' && isFinite(v); }).length >= 2; }).length; }
+    // the sheet names a workbook hides (its own part lists them), in plain text
+    function _hiddenSheets(raw) {
+        var out = {}, un = function (s) { return s.replace(/&#x([0-9a-f]+);/gi, function (m, h) { return String.fromCodePoint(parseInt(h, 16)); }).replace(/&#(\d+);/g, function (m, d) { return String.fromCodePoint(+d); }).replace(/&lt;/g, '<').replace(/&gt;/g, '>').replace(/&quot;/g, '"').replace(/&apos;/g, "'").replace(/&amp;/g, '&'); };
+        try { raw = decodeURIComponent(escape(raw)); } catch (e) { /* not UTF-8: the names as they are */ }
+        (raw.match(/<(?:\w+:)?sheet\s[^>]*>/g) || []).forEach(function (t) { var n = /\sname\s*=\s*("([^"]*)"|'([^']*)')/.exec(t); if (n && /\sstate\s*=\s*["'](hidden|veryHidden)["']/.test(t)) out['$' + un(n[2] != null ? n[2] : n[3])] = 1; });
+        return out;
+    }
+    // a gauge table: its header names a time or date and a pressure
+    function _sheetIsGauge(rows) {
+        var h = (_sheetTable(rows)[0] || []).map(function (v) { return typeof v === 'string' ? v.toLowerCase() : ''; });
+        return h.some(function (x) { return /time|date|elapsed|stamp|hour|^hrs?\b|^t$|^t[ _(]/.test(x); }) && h.some(function (x) { return /press|^p$|^p[ _(]|psi|\bbar|kpa|mpa|bhp|whp|pdg|gauge/.test(x); });
+    }
     function _loadWorkbook(f) {
         var bad = function (t) { _status('bu_g_status', 'bad', t); return null; }, X = G.WTS_xlsx, Z = G.WTS_zip;
         if (!X || typeof X.read !== 'function' || !Z || typeof Z.read !== 'function' || typeof f.arrayBuffer !== 'function') return G.Promise.resolve(bad('This workbook cannot be read here: save the sheet as CSV.'));
@@ -154086,11 +154104,13 @@ pipesz: {
                 if (!wb || !wb.data) return bad('The date system of this workbook could not be checked: save the sheet as CSV.');
                 for (var i = 0; i < wb.data.length; i++) raw += String.fromCharCode(wb.data[i]);
                 if (/date1904\s*=\s*["'](1|true)["']/i.test(raw)) return bad('This workbook counts its dates from 1904: save the sheet as CSV with the dates as text.');
-                var names = Object.keys(r.sheets || {}), num = names.filter(function (n) { return _sheetNums(r.sheets[n]) >= 5; });
+                var hid = _hiddenSheets(raw), all = Object.keys(r.sheets || {}), names = all.filter(function (n) { return !hid['$' + n]; }), left = all.filter(function (n) { return hid['$' + n]; }), num = names.filter(function (n) { return _sheetNums(r.sheets[n]) >= 5; });
                 // times stored as text have one number (the pressure) per row
                 if (!num.length) num = names.filter(function (n) { return (r.sheets[n] || []).filter(function (x) { return Array.isArray(x) && x.some(function (v) { return typeof v === 'number'; }); }).length >= 5; });
-                if (!num.length) return bad('No sheet of this workbook holds a table with numbers.');
-                return _parseGauge(_sheetText(_sheetTable(r.sheets[num[0]])), f.name + ', sheet "' + num[0] + '"' + (num.length > 1 ? ' (not read: ' + num.slice(1, 4).join(', ') + (num.length > 4 ? ' …' : '') + ')' : ''), 'csv');
+                if (!num.length) return bad('No sheet of this workbook holds a table with numbers.' + (left.length ? ' Hidden sheets are not read: ' + left.slice(0, 3).join(', ') + (left.length > 3 ? ' …' : '') + '.' : ''));
+                var gs = num.filter(function (n) { return _sheetIsGauge(r.sheets[n]); }), use = gs[0] || num[0], rest = num.filter(function (n) { return n !== use; }).concat(left.map(function (n) { return n + ' (hidden)'; }));
+                return _parseGauge(_sheetText(_sheetTable(r.sheets[use])), f.name + ', sheet "' + use + '"' + (rest.length ? ' (not read: ' + rest.slice(0, 3).join(', ') + (rest.length > 3 ? ' …' : '') + ')' : ''), 'csv',
+                    gs.length ? '' : 'The header of sheet "' + use + '" does not name a time and a pressure: check that this is the gauge table and that the columns are right.');
             });
         }).then(null, function () { return bad('The workbook could not be read: save the sheet as CSV.'); });
     }
@@ -208903,8 +208923,9 @@ Object.assign(H,{onShow:fill,renderBook,print,printRun:run,printItems:items,book
             case 'foamer':
                 S.foamer.on = !!a.on; S.foamer.ppm = _fin(+a.ppm) ? +a.ppm : S.foamer.ppm; S.foamer.injMd = _fin(+a.injMd) ? +a.injMd : null;
                 break;
-            case 'gl': S.lift.glCmd = { qinj_Mscfd: _n(a.qinj_Mscfd), mode: a.mode || null }; break;
-            case 'esp': S.lift.espCmd = { on: a.on !== false, freq: _n(a.freq), ramp_Hz_s: _n(a.ramp_Hz_s) }; break;
+            // a lift event on a well without that lift (a schedule kept from another well) does nothing
+            case 'gl': if (!this.M || !this.M.lift || this.M.lift.type !== 'gaslift') { ign = 'the well has no gas lift'; break; } S.lift.glCmd = { qinj_Mscfd: _n(a.qinj_Mscfd), mode: a.mode || null }; break;
+            case 'esp': if (!this.M || !this.M.lift || this.M.lift.type !== 'esp') { ign = 'the well has no ESP'; break; } S.lift.espCmd = { on: a.on !== false, freq: _n(a.freq), ramp_Hz_s: _n(a.ramp_Hz_s) }; break;
             case 'cycle': S.cycle = JSON.parse(JSON.stringify(a)); break;
             case 'end': ctl.ended = true; break;
             default: break;
@@ -212858,6 +212879,20 @@ Object.assign(H,{onShow:fill,renderBook,print,printRun:run,printItems:items,book
             default: return { ok: true, args: {} };
         }
     }
+    // a scheduled event this well cannot follow (a schedule kept from another well): the engine logs it as ignored, the page says so before the run
+    function _evIgnored(e, M) {
+        var lift = M && M.lift ? M.lift.type : null;
+        if (!e || !M) return '';
+        if (e.type === 'gl' && lift !== 'gaslift') return 'the well has no gas lift';
+        if (e.type === 'esp' && lift !== 'esp') return 'the well has no ESP';
+        if (e.type === 'bean' && M.surface && M.surface.choke && M.surface.choke.present === false) return 'the well has no surface choke';
+        return '';
+    }
+    function _ignoredTxt() {
+        var s = _vsim(), M = ST.run ? s && s.M : ST.M, L = (ST.run ? ST.runEv : ST.events) || [], T = [];
+        L.forEach(function (e) { var w = _evIgnored(e, M); if (w) T.push(_evLabel(e) + ' at ' + _hms(e.t) + ' (' + w + ')'); });
+        return T.length ? '⚠ Not used in this run: ' + T.slice(0, 3).join('; ') + (T.length > 3 ? '; and ' + (T.length - 3) + ' more events' : '') + '.' : '';
+    }
     function _refuse(msg) { ST.note = msg; _renderNote(); return { ok: false, code: 'RANGE', msg: msg }; }
     function _beanApply() { var b = parseFloat(_val('wd_bean')); if (!_fin(b)) return null; var c = _evCheck('bean', b); if (!c.ok) return _refuse(c.msg); return _act(function (sim) { return sim.setChoke(b); }); }
     function _psepApply() { var p = _canon(function () { return _numv('wd_psep'); }); if (!_fin(p)) return null; var c = _evCheck('psep', p); if (!c.ok) return _refuse(c.msg); return _act(function (sim) { return sim.setSeparator(p); }); }
@@ -213610,6 +213645,7 @@ Object.assign(H,{onShow:fill,renderBook,print,printRun:run,printItems:items,book
             (ST.err.code === 'MODEL' || ST.err.code === 'NO_MODEL' ? ' <button type="button" class="btn btn-secondary" data-act="gowp">Open Well Performance</button>' : '') + '</div>');
         if (ST.modelStale) h.push(_vOpen('warn') + '⚠ The well model changed in Well Performance. <button type="button" class="btn btn-secondary" data-act="rebuild">Rebuild</button> (the recorded run is discarded)</div>');
         if (ST.settingsStale) h.push(_vOpen('warn') + '⚠ The scenario settings changed. <button type="button" class="btn btn-secondary" data-act="rebuild">Reset to apply</button> (the recorded run is discarded)</div>');
+        var ig = ST.run ? '' : _ignoredTxt(); if (ig) h.push(_vOpen('warn') + _esc(ig) + ' Choose a preset for this well.</div>');
         if (ST.runNote) h.push(_vOpen('info') + 'ℹ ' + _esc(ST.runNote) + (ST.run ? ' <button type="button" class="btn btn-secondary" data-act="rerun">Re-run and compare</button> <button type="button" class="btn btn-secondary" data-act="closerun">Close the replay</button>' : '') + '</div>');
         b.innerHTML = h.join('');
     }
@@ -213630,7 +213666,7 @@ Object.assign(H,{onShow:fill,renderBook,print,printRun:run,printItems:items,book
         // a replay lists what its run had, and, once it is continued, what is still to come; never the page's own schedule
         (ST.run ? (ST.sim ? ST.runEv.filter(function (e) { return !_logHas(log, e); }) : []) : ST.events).forEach(function (e, i) {
             if (e.t < t - 1e-9 && ST.sim && t > 0) return;
-            rows.push('<tr><td>' + _hms(e.t) + '</td><td>' + _esc(_evLabel(e)) + '</td><td>' + _esc(e.src || 'scenario') + '</td><td>' + (ST.run ? '' : '<button type="button" class="btn btn-secondary wd-x" data-act="evdel" data-i="' + i + '" aria-label="Delete event">&#10005;</button>') + '</td></tr>');
+            rows.push('<tr><td>' + _hms(e.t) + '</td><td>' + _esc(_evLabel(e)) + '</td><td>' + _esc(e.src || 'scenario') + '</td><td>' + (_evIgnored(e, ST.run ? _vsim() && _vsim().M : ST.M) ? 'ignored: ' + _esc(_evIgnored(e, ST.run ? _vsim().M : ST.M)) + ' ' : '') + (ST.run ? '' : '<button type="button" class="btn btn-secondary wd-x" data-act="evdel" data-i="' + i + '" aria-label="Delete event">&#10005;</button>') + '</td></tr>');
         });
         tb.innerHTML = rows.length ? rows.join('') : '<tr><td colspan="4" class="wd-hint">No events: the well runs at its settings. Add events below or pick a preset.</td></tr>';
     }
@@ -213704,6 +213740,7 @@ Object.assign(H,{onShow:fill,renderBook,print,printRun:run,printItems:items,book
         var out = [], s = _vsim();
         if (ST.err) out.push({ st: 'fail', t: '✗ ' + ST.err.msg });
         if (ST.fail) out.push({ st: 'fail', t: _failLine(ST.fail) });
+        var Ig = _ignoredTxt(); if (Ig) out.push({ st: 'warn', t: Ig });
         var Ks = _killStart(); if (Ks) out.push({ st: 'warn', t: '⚠ ' + _killStartTxt(Ks) });
         var gt = sum && sum.gate;
         if (gt && gt.nodal && _fin(gt.nodal.dq) && _fin(gt.nodal.dp)) {
@@ -213777,10 +213814,10 @@ Object.assign(H,{onShow:fill,renderBook,print,printRun:run,printItems:items,book
             stl.innerHTML = '<div class="rbox-title">State timeline</div>' + (states.length ? '<table class="dtable"><thead><tr><th>From</th><th>To</th><th>State</th></tr></thead><tbody>' +
                 states.slice(-12).map(function (x) { return '<tr><td>' + _hms(x.from) + '</td><td>' + _hms(x.to) + '</td><td>' + _esc(_stateInfo(x.key).label) + '</td></tr>'; }).join('') + '</tbody></table>' : '<div class="wd-hint">—</div>');
         }
-        var pv = _byId('wd_rprov');
+        var pv = _byId('wd_rprov');                                      // one line per method: the report collector leaves out a line of 300 characters or more
         if (pv) {
             var pl = (sum && sum.provisional && sum.provisional.length) ? sum.provisional : (s && s.state && s.state.provisional) || [];
-            pv.innerHTML = '<div class="rbox-title">Provisional methods in this run</div>' + (pl.length ? _vOpen('info') + '⚠ ' + _esc(pl.map(_methodLabel).join('; ')) + ': ' + PROVISIONAL_TXT + '.</div>' : _vOpen('ok') + '✓ None active so far.</div>');
+            pv.innerHTML = '<div class="rbox-title">Provisional methods in this run</div>' + (pl.length ? pl.map(function (k) { return _vOpen('info') + '⚠ ' + _esc(_methodLabel(k)) + ': ' + PROVISIONAL_TXT + '.</div>'; }).join('') : _vOpen('ok') + '✓ None active so far.</div>');
         }
         var vd = _byId('wd_rverd'); if (vd) { var vs = _verdicts(sum); vd.innerHTML = '<div class="rbox-title">Checks</div>' + (vs.length ? vs.map(function (v) { return _vOpen(v.st) + _esc(v.t) + '</div>'; }).join('') : '<div class="wd-hint">The checks appear once the run has data.</div>'); }
         var nb = _byId('wd_notesbox');
@@ -217807,8 +217844,8 @@ Object.assign(H,{onShow:fill,renderBook,print,printRun:run,printItems:items,book
         if (tb.pump === 'example') tb.pump = G.WTS_wp_esp && typeof G.WTS_wp_esp.example === 'function' ? G.WTS_wp_esp.example() : null;   // B (WP26): the generic example pump
         try { Mm.write(tb); } finally { ST.batch--; }
         ST.M = _read() || ST.M;
-        // B (WP26): an example without a lift type leaves an ESP selection behind it (its pump belongs to the ESP example)
-        if (!('wp_lift' in ex.scalars) && (_byId('wp_lift') || {}).value === 'esp') _setCtrl('wp_lift', 'none', false);
+        // B (WP26): an example without a lift type is a well on natural flow: an ESP or gas lift of the example before it does not stay
+        if (!('wp_lift' in ex.scalars) && (_byId('wp_lift') || {}).value !== 'none') _setCtrl('wp_lift', 'none', false);
         // B (WPI3): a control that another example sets but this one does not goes back to its page default, so an example
         // loads the same state whatever was loaded before it (e.g. the injector's THP after the Oil example); wp_lift keeps the rule above
         var dflt = {};
@@ -217900,20 +217937,97 @@ Object.assign(H,{onShow:fill,renderBook,print,printRun:run,printItems:items,book
         // no reading makes a station: the one that keeps most numbers whole is named as unusable
         return all.filter(function (c) { return c.length > 1 && !odd000(c); }).sort(function (x, y) { return x.length - y.length; })[0] || all[0];
     }
+    // 30°15' (degrees, minutes and seconds) → 30.25, written with the decimal mark the page reads
+    function _svDms(ln, dc) {
+        var N = dc ? '(\\d+(?:[.,]\\d+)?)' : '(\\d+(?:\\.\\d+)?)', re = new RegExp('([-+]?)(\\d+)[ ]*°(?:[ ]*' + N + '[ ]*\'(?:[ ]*' + N + '[ ]*")?|' + N + '(?=\\s|$|[;,]))', 'g');
+        return String(ln || '').replace(/[º˚]/g, '°').replace(/[′’]/g, "'").replace(/″|''/g, '"').replace(re, function (all, sg, d, m, s, m2) {
+            var mi = +String(m != null ? m : m2).replace(',', '.'), se = s != null ? +s.replace(',', '.') : 0;
+            if (!(mi < 60 && se < 60)) return all;
+            var t = sg + String(+(+d + mi / 60 + se / 3600).toFixed(6));
+            return dc ? t.replace('.', ',') : t;
+        });
+    }
+    // a second number in one angle cell (30°75', 30 15, 30-15) is not read as its first number alone
+    function _svTwoNums(x) { return /\d[^\d.,]+\d/.test(String(x || '').replace(/(\d)[eE][-+]?\d+$/, '$1')); }
+    function _svUnitOf(t) { t = String(t || '').trim(); return /^(ft|feet|foot)(\b|_|kb|rkb|rt|brt|md|tvd|ah|gl)/i.test(t) ? 'ft' : /^(m|mt|mtrs?|met(er|re)s?)(\b|_|kb|rkb|rt|brt|md|tvd|ah|gl)/i.test(t) ? 'm' : ''; }
+    // what the header line of a pasted survey says: which column is which, and the unit of the depths. null = no such line
+    function _svHeader(lines) {
+        var kind = function (t) {
+            t = t.replace(/^[^a-z]+/i, '');
+            if (/^(tvd|t\.v\.d)[\s_]*(ss|msl|sub)/i.test(t)) return '';
+            return /^(tvd|t\.v\.d|true[\s_]*vert|vertical[\s_]*depth|depth.*(tvd|vertical))/i.test(t) ? 'tvd' : /^(md|m\.d|measured|along|depth)/i.test(t) ? 'md' :
+                /^(incl?|incl?in\w*|angle|dev(iation)?|drift)(\b|_)/i.test(t) ? 'inc' : /^(azi?|azim\w*|azm|direction|bearing)(\b|_)/i.test(t) ? 'azi' : '';
+        };
+        var U1 = /^[(\[]?\s*(ft|feet|m|met(er|re)s?|deg\w*\.?|°|rad(ians?)?|grads?|gons?)(\s*(kb|rkb|rt|brt|md|tvd))?\s*[)\]]?$/i;
+        var cut = function (ln) {
+            var s = String(ln).replace(/measured\s+depth/gi, 'Measured_depth').replace(/(true\s+)?vertical\s+depth/gi, 'TVD').replace(/hole\s+angle/gi, 'Angle').replace(/hole\s+dir\w*/gi, 'Direction');
+            var sep = /\t/.test(s) ? '\t' : /;/.test(s) ? ';' : /,/.test(s) ? ',' : '', P = sep ? s.split(sep).map(function (x) { return x.trim(); }) : s.match(/[^\s(\[]+|[(\[][^)\]]*[)\]]/g) || [];
+            while (P.length && P[P.length - 1] === '') P.pop();
+            if ((sep && sep !== ',') || !P.length || U1.test(P[0])) return P;
+            var T = []; P.forEach(function (w) { if (T.length && (U1.test(w) || (!sep && /^[(\[]/.test(w)))) T[T.length - 1] += ' ' + w; else T.push(w); });      // "MD ft" is one column
+            return T;
+        };
+        var best = null, C = lines.map(cut);
+        C.forEach(function (T, i) {
+            var col = {}, n = 0; T.forEach(function (t, k) { var d = /\d/.test(t) ? '' : kind(t); if (d && col[d] == null) { col[d] = k; n++; } });
+            if (T.length > 1 && (n > 1 || col.md != null) && (!best || n > best.k)) best = { at: i, col: col, k: n, n: T.length, unit: {}, bad: '' };
+        });
+        if (!best) return null;
+        var H = C[best.at], next = C[best.at + 1] || [], un = next.length && next.every(function (t) { return t === '' || U1.test(t); }) ? next : null, RAD = /\b(rad(ians?)?|grads?|gons?)\b/i;
+        best.first = best.at + (un ? 2 : 1);
+        ['md', 'tvd', 'inc', 'azi'].forEach(function (k) {
+            var i = best.col[k]; if (i == null) return;
+            var t = H[i], p = /[(\[]\s*([^)\]]*)/.exec(t), w = /[\s_,.\/]+([a-z]+)\.?$/i.exec(t.replace(/[(\[].*$/, '').trim()), u = un ? String(un[i] || '').replace(/^[(\[]\s*/, '') : '';
+            if (k === 'md' || k === 'tvd') best.unit[k] = (p && _svUnitOf(p[1])) || (w && _svUnitOf(w[1])) || _svUnitOf(u);
+            else if (RAD.test(t.replace(/_/g, ' ')) || RAD.test(u)) best.bad = 'The header gives the ' + (k === 'inc' ? 'inclination' : 'azimuth') + ' in another unit than degrees.';
+        });
+        return best;
+    }
+    // a line cut into exactly the n columns its header has; null when that is not possible in one way
+    function _svCut(ln, n, dc) {
+        var s = String(ln).replace(/[\u00a0\u2007\u2009\u202f]/g, ' ').replace(/\u2212/g, '-');
+        if (/[\t;]/.test(s)) { var c = s.split(/\t/.test(s) ? '\t' : ';').map(function (x) { return x.trim(); }); while (c.length > n && c[c.length - 1] === '') c.pop(); return c.length <= n ? c : null; }
+        s = s.trim().replace(/(\d)\s*[a-z°'"]+\.?(?=[\s,]|$)/gi, '$1');
+        var out = {}; (dc ? [/\s+/] : [/\s+/, /\s*,\s*/, /\s*,\s*|\s+/]).forEach(function (re) { var c = s.split(re); if (c.length === n && c.every(function (x) { return !/^,|,$/.test(x); })) out[c.join('|')] = c; });
+        var L = Object.keys(out); return L.length === 1 ? out[L[0]] : null;
+    }
     // pasted stations: the usable ones replace the survey, the others are named. The survey in the table stays, and the message says why, when a line can be
     // read in two ways, when the second column is a TVD, and when the rows left out carry the well (the deepest or the only inclined ones, or as many as are left)
     function _pasteSurvey(ta, nCols) {
         var M = ST.M || _read(), two = _surveyMode(M) === 'mdtvd', msg = _byId('wp_pastemsg_survey'), bad = [], good = [], last = -Infinity, cells = [], unsure = [];
         var dc = !!(G.WTS_a11y && typeof G.WTS_a11y.decimalComma === 'function' && G.WTS_a11y.decimalComma());
         var ft = function (v) { return _u(v, 'length', 0, 'ft'); };
-        String(ta.value || '').split(/\r?\n/).forEach(function (ln) {
+        var hx = '', all = String(ta.value || '').split(/\r?\n/).filter(function (ln) { return ln.trim(); }).map(function (ln) { return _svDms(ln, dc); });
+        var H = _svHeader(all), want = two ? ['md', 'tvd'] : ['md', 'inc', 'azi'], order = null, full = false;
+        if (H) {
+            var hc = H.col, at = function (k, i) { return hc[k] == null || hc[k] === i; };
+            if (H.bad) hx = H.bad;
+            else if (two && hc.tvd == null) hx = hc.inc != null || hc.azi != null ? 'The header names no TVD: with MD, inclination and azimuth choose "MD · Inc · Azi" first.' : '';
+            else if (!two && hc.inc == null && hc.tvd != null) hx = 'The header names a TVD and no inclination: with MD and TVD choose "MD · TVD" first.';
+            else if (hc.md == null) hx = !two && hc.tvd == null && at('inc', 1) && at('azi', 2) ? '' : 'The header does not name the measured depth: name the columns MD, Inc and Azi.';
+            else if (!want.every(at)) { if (hc[want[1]] == null) hx = 'The header names no inclination: name the columns MD, Inc and Azi.'; else order = want.map(function (k) { return hc[k]; }); }
+        }
+        all.forEach(function (ln, li) {
+            if (order) {                                                                                     // the columns stand in another order than in the table: taken by their names
+                if (li < H.first || !/\d/.test(ln)) return;
+                var cut = _svCut(ln, H.n, dc);
+                if (!cut) { cells.push([]); if (!hx) hx = 'Row ' + cells.length + ' ("' + ln.trim().slice(0, 40) + '") does not have the ' + H.n + ' columns of the header.'; return; }
+                if (cut.length === H.n) full = true;
+                cells.push(order.map(function (k) { return k == null || cut[k] == null ? '' : cut[k]; })); return;
+            }
             var c = _svCells(ln, dc, two, nCols);
             if (c.two) { cells.push([]); unsure.push('row ' + cells.length + ' ("' + ln.trim().slice(0, 40) + '")'); return; }
             if (c.some(function (x) { return /^[-+]?[.,]?\d/.test(x); })) cells.push(c);                    // header lines are skipped
         });
-        while (cells.length && cells.every(function (c) { return c.length > 1 && c[0] === ''; })) cells.forEach(function (c) { c.shift(); });      // an empty column on the left
+        while (!order && cells.length && cells.every(function (c) { return c.length > 1 && c[0] === ''; })) cells.forEach(function (c) { c.shift(); });      // an empty column on the left
         cells.forEach(function (c) { while (c.length && c[c.length - 1] === '') c.pop(); });
-        var rows = cells.map(function (c) { return TABLES.survey(M).map(function (col, i) { var v = _pasteNum(c[i], dc); return _fin(v) ? _fromDisp(v, _cCat(col, null)) : null; }); });
+        if (order && cells.length && !full && !hx) hx = 'No row has the ' + H.n + ' columns of the header.';
+        // the unit of the depths: the one the header or the first column of the rows names, else the page's
+        var page = _metric() ? 'm' : 'ft', said = {}; if (H) ['md', 'tvd'].forEach(function (k) { if (H.unit[k]) said[H.unit[k]] = 1; });
+        all.forEach(function (ln, li) { var u = /^[ \t]*[-+]?\d[\d.,]*(?: \d{3})*[ ]*([a-z]+)/i.exec(ln); u = u && _svUnitOf(u[1]); if (order && order[0]) { u = /\d ?(ft|feet|m|met(?:er|re)s?)\b/i.exec(ln); u = u && li >= H.first && _svUnitOf(u[1]); } if (u) said[u] = 1; });
+        if (said.ft && said.m && !hx) hx = 'The depths are named in ft and in m: paste them in one unit.';
+        var du = said.m ? 'm' : said.ft ? 'ft' : page, toFt = function (v, cat) { return du === page || cat !== 'length' ? _fromDisp(v, cat) : du === 'm' ? v / 0.3048 : v; };
+        var rows = cells.map(function (c) { return TABLES.survey(M).map(function (col, i) { var v = _cCat(col, null) !== 'length' && _svTwoNums(c[i]) ? NaN : _pasteNum(c[i], dc); return _fin(v) ? toFt(v, _cCat(col, null)) : null; }); });
         var odd = cells.filter(function (c) { return c.length !== nCols; }).length; if (cells.every(function (c) { return c.length === 2; })) odd = 0;      // MD and inclination only
         rows.forEach(function (r, i) {
             var why = _svWhyNot(r, last, two);
@@ -217922,7 +218036,7 @@ Object.assign(H,{onShow:fill,renderBook,print,printRun:run,printItems:items,book
         var named = bad.slice(0, 4).map(function (b) { return b.t; }).join('; ') + (bad.length > 4 ? '; and ' + (bad.length - 4) + ' more' : '');
         var slant = function (r) { return _fin(r[1]) && (two ? r[1] < r[0] - 1e-6 : r[1] > 0); }, W = M.well || {};
         var perf = _fin(W.midPerfMd) ? W.midPerfMd : _fin(W.perfTopMd) && _fin(W.perfBotMd) ? (W.perfTopMd + W.perfBotMd) / 2 : null;
-        var no = unsure.length ? 'The commas or spaces can be read in two ways in ' + unsure.slice(0, 3).join(', ') + (unsure.length > 3 ? ' and more' : '') + '. Paste with tabs between the columns, or without thousands marks.'
+        var no = hx ? hx : unsure.length ? 'The commas or spaces can be read in two ways in ' + unsure.slice(0, 3).join(', ') + (unsure.length > 3 ? ' and more' : '') + '. Paste with tabs between the columns, or without thousands marks.'
             : !rows.length ? 'No row with numbers was found.'
             : !two && _svIsTvd(rows) ? 'The second column looks like a TVD, not an inclination: with MD and TVD choose "MD · TVD" first.'
             : !good.some(function (r) { return r[0] > 0; }) ? (named ? 'Not usable: ' + named + '.' : 'No station below the surface.')
@@ -217938,10 +218052,12 @@ Object.assign(H,{onShow:fill,renderBook,print,printRun:run,printItems:items,book
         _svFillSet(ST.M, a.md);
         var T = [], warn = bad.length || odd || (r.warnings || []).length;
         T.push((warn ? '⚠ ' : '✓ ') + a.rows.length + ' station(s) pasted.');
+        if (order) T.push('ℹ The columns are taken by their names in the header (' + want.filter(function (k) { return H.col[k] != null; }).map(function (k) { return { md: 'MD', tvd: 'TVD', inc: 'Inc', azi: 'Azi' }[k] + ' = column ' + (H.col[k] + 1); }).join(', ') + ').');
+        if (du !== page) T.push('ℹ The depths were pasted in ' + du + ' and are shown in ' + page + '.');
         if (bad.length) T.push('⚠ ' + bad.length + ' row(s) not used: ' + named + '.');
         if (odd) T.push('⚠ ' + odd + ' row(s) had a different number of cells than the ' + nCols + ' columns: check the columns.');
         (r.warnings || []).forEach(function (w) { if (w && w.msg) T.push('⚠ ' + w.msg); });
-        if (msg) msg.innerHTML = T.map(function (t) { return _vHtml({ st: /^⚠/.test(t) ? 'warn' : 'ok', t: t }); }).join('');
+        if (msg) msg.innerHTML = T.map(function (t) { return _vHtml({ st: /^⚠/.test(t) ? 'warn' : /^ℹ/.test(t) ? 'info' : 'ok', t: t }); }).join('');
         ta.value = '';
         var p = _byId('wp_paste_survey'); if (p && p.classList) p.classList.remove('on');
         _renderTable('survey');

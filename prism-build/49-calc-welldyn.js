@@ -457,6 +457,20 @@
             default: return { ok: true, args: {} };
         }
     }
+    // a scheduled event this well cannot follow (a schedule kept from another well): the engine logs it as ignored, the page says so before the run
+    function _evIgnored(e, M) {
+        var lift = M && M.lift ? M.lift.type : null;
+        if (!e || !M) return '';
+        if (e.type === 'gl' && lift !== 'gaslift') return 'the well has no gas lift';
+        if (e.type === 'esp' && lift !== 'esp') return 'the well has no ESP';
+        if (e.type === 'bean' && M.surface && M.surface.choke && M.surface.choke.present === false) return 'the well has no surface choke';
+        return '';
+    }
+    function _ignoredTxt() {
+        var s = _vsim(), M = ST.run ? s && s.M : ST.M, L = (ST.run ? ST.runEv : ST.events) || [], T = [];
+        L.forEach(function (e) { var w = _evIgnored(e, M); if (w) T.push(_evLabel(e) + ' at ' + _hms(e.t) + ' (' + w + ')'); });
+        return T.length ? '⚠ Not used in this run: ' + T.slice(0, 3).join('; ') + (T.length > 3 ? '; and ' + (T.length - 3) + ' more events' : '') + '.' : '';
+    }
     function _refuse(msg) { ST.note = msg; _renderNote(); return { ok: false, code: 'RANGE', msg: msg }; }
     function _beanApply() { var b = parseFloat(_val('wd_bean')); if (!_fin(b)) return null; var c = _evCheck('bean', b); if (!c.ok) return _refuse(c.msg); return _act(function (sim) { return sim.setChoke(b); }); }
     function _psepApply() { var p = _canon(function () { return _numv('wd_psep'); }); if (!_fin(p)) return null; var c = _evCheck('psep', p); if (!c.ok) return _refuse(c.msg); return _act(function (sim) { return sim.setSeparator(p); }); }
@@ -1209,6 +1223,7 @@
             (ST.err.code === 'MODEL' || ST.err.code === 'NO_MODEL' ? ' <button type="button" class="btn btn-secondary" data-act="gowp">Open Well Performance</button>' : '') + '</div>');
         if (ST.modelStale) h.push(_vOpen('warn') + '⚠ The well model changed in Well Performance. <button type="button" class="btn btn-secondary" data-act="rebuild">Rebuild</button> (the recorded run is discarded)</div>');
         if (ST.settingsStale) h.push(_vOpen('warn') + '⚠ The scenario settings changed. <button type="button" class="btn btn-secondary" data-act="rebuild">Reset to apply</button> (the recorded run is discarded)</div>');
+        var ig = ST.run ? '' : _ignoredTxt(); if (ig) h.push(_vOpen('warn') + _esc(ig) + ' Choose a preset for this well.</div>');
         if (ST.runNote) h.push(_vOpen('info') + 'ℹ ' + _esc(ST.runNote) + (ST.run ? ' <button type="button" class="btn btn-secondary" data-act="rerun">Re-run and compare</button> <button type="button" class="btn btn-secondary" data-act="closerun">Close the replay</button>' : '') + '</div>');
         b.innerHTML = h.join('');
     }
@@ -1229,7 +1244,7 @@
         // a replay lists what its run had, and, once it is continued, what is still to come; never the page's own schedule
         (ST.run ? (ST.sim ? ST.runEv.filter(function (e) { return !_logHas(log, e); }) : []) : ST.events).forEach(function (e, i) {
             if (e.t < t - 1e-9 && ST.sim && t > 0) return;
-            rows.push('<tr><td>' + _hms(e.t) + '</td><td>' + _esc(_evLabel(e)) + '</td><td>' + _esc(e.src || 'scenario') + '</td><td>' + (ST.run ? '' : '<button type="button" class="btn btn-secondary wd-x" data-act="evdel" data-i="' + i + '" aria-label="Delete event">&#10005;</button>') + '</td></tr>');
+            rows.push('<tr><td>' + _hms(e.t) + '</td><td>' + _esc(_evLabel(e)) + '</td><td>' + _esc(e.src || 'scenario') + '</td><td>' + (_evIgnored(e, ST.run ? _vsim() && _vsim().M : ST.M) ? 'ignored: ' + _esc(_evIgnored(e, ST.run ? _vsim().M : ST.M)) + ' ' : '') + (ST.run ? '' : '<button type="button" class="btn btn-secondary wd-x" data-act="evdel" data-i="' + i + '" aria-label="Delete event">&#10005;</button>') + '</td></tr>');
         });
         tb.innerHTML = rows.length ? rows.join('') : '<tr><td colspan="4" class="wd-hint">No events: the well runs at its settings. Add events below or pick a preset.</td></tr>';
     }
@@ -1303,6 +1318,7 @@
         var out = [], s = _vsim();
         if (ST.err) out.push({ st: 'fail', t: '✗ ' + ST.err.msg });
         if (ST.fail) out.push({ st: 'fail', t: _failLine(ST.fail) });
+        var Ig = _ignoredTxt(); if (Ig) out.push({ st: 'warn', t: Ig });
         var Ks = _killStart(); if (Ks) out.push({ st: 'warn', t: '⚠ ' + _killStartTxt(Ks) });
         var gt = sum && sum.gate;
         if (gt && gt.nodal && _fin(gt.nodal.dq) && _fin(gt.nodal.dp)) {
@@ -1376,10 +1392,10 @@
             stl.innerHTML = '<div class="rbox-title">State timeline</div>' + (states.length ? '<table class="dtable"><thead><tr><th>From</th><th>To</th><th>State</th></tr></thead><tbody>' +
                 states.slice(-12).map(function (x) { return '<tr><td>' + _hms(x.from) + '</td><td>' + _hms(x.to) + '</td><td>' + _esc(_stateInfo(x.key).label) + '</td></tr>'; }).join('') + '</tbody></table>' : '<div class="wd-hint">—</div>');
         }
-        var pv = _byId('wd_rprov');
+        var pv = _byId('wd_rprov');                                      // one line per method: the report collector leaves out a line of 300 characters or more
         if (pv) {
             var pl = (sum && sum.provisional && sum.provisional.length) ? sum.provisional : (s && s.state && s.state.provisional) || [];
-            pv.innerHTML = '<div class="rbox-title">Provisional methods in this run</div>' + (pl.length ? _vOpen('info') + '⚠ ' + _esc(pl.map(_methodLabel).join('; ')) + ': ' + PROVISIONAL_TXT + '.</div>' : _vOpen('ok') + '✓ None active so far.</div>');
+            pv.innerHTML = '<div class="rbox-title">Provisional methods in this run</div>' + (pl.length ? pl.map(function (k) { return _vOpen('info') + '⚠ ' + _esc(_methodLabel(k)) + ': ' + PROVISIONAL_TXT + '.</div>'; }).join('') : _vOpen('ok') + '✓ None active so far.</div>');
         }
         var vd = _byId('wd_rverd'); if (vd) { var vs = _verdicts(sum); vd.innerHTML = '<div class="rbox-title">Checks</div>' + (vs.length ? vs.map(function (v) { return _vOpen(v.st) + _esc(v.t) + '</div>'; }).join('') : '<div class="wd-hint">The checks appear once the run has data.</div>'); }
         var nb = _byId('wd_notesbox');

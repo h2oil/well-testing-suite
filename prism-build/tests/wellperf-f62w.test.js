@@ -167,4 +167,45 @@ module.exports = [
       assert.ok(/⚠ solved as a vertical well: the 1 inclined station\(s\)/.test(txt(app.el('wp_verd'))), txt(app.el('wp_verd')).slice(0, 200));
     },
   },
+  // ── repair round 2 ──
+  {
+    name: 'R622-3 the header of a pasted survey: columns by their names, depths in the unit it names (ft page and m page), or refused in words',
+    wp: WP,
+    run(app, assert) {
+      const W = app.win; go(app, 'wellperf'); example(app, 'gas');
+      const V = [[0, 0, 0], [3000, 0, 45], [6000, 30, 45], [8000, 40, 45], [10200, 40, 45]];
+      assert.ok(/^✓ 5 station\(s\) pasted\.$/.test(paste(app, 'MD (ft)\tInc (deg)\tAzi (deg)\n' + V.map((r) => r.join('\t')).join('\n')))); assert.deepStrictEqual(survey(app), V);
+      const q = W.WTS_state.wellperf.op.q, az = V.map((r) => [r[0], r[2], r[1]]);
+      const ok = (t, want, re) => { example(app, 'gas'); const m = paste(app, t), s = survey(app); assert.strictEqual(s.length, want.length, m); s.forEach((r, i) => r.forEach((v, j) => assert.near(v, want[i][j], 1e-6, t.slice(0, 40)))); assert.ok(/^✓/.test(m) && re.test(m), m); };
+      ok('MD (ft)\tAzimuth (deg)\tInclination (deg)\n' + az.map((r) => r.join('\t')).join('\n'), V, /MD = column 1, Inc = column 3, Azi = column 2/); assert.strictEqual(W.WTS_state.wellperf.op.q, q);
+      ok('MD,Azi,Inc\n' + az.map((r) => r.join(',')).join('\n'), V, /Inc = column 3/);
+      ok('MD Azi Inc\nft deg deg\n' + az.map((r) => [r[0].toLocaleString('en-US'), r[1], r[2]].join(' ')).join('\n'), V, /Inc = column 3/);
+      ok('Station\tMeasured Depth\tTVD\tInc\tAzi\tDLS\n\tft\tft\tdeg\tdeg\t\n' + V.map((r, i) => [i + 1, r[0], r[0] * 0.9, r[1], r[2], 1.5].join('\t')).join('\n'), V, /MD = column 2, Inc = column 4, Azi = column 5/);
+      // metres on the ft page
+      const m0 = [[0, 0, 0], [1000, 0, 45], [2000, 30, 45], [3109, 40, 45]], F = m0.map((r) => [r[0] / 0.3048, r[1], r[2]]);
+      for (const h of ['MD (m)\tInc\tAzi', 'MD\tInc\tAzi\nm\tdeg\tdeg', 'MD m\tInc\tAzi', 'Measured Depth [mRKB]\tInclination\tAzimuth']) ok(h + '\n' + m0.map((r) => r.join('\t')).join('\n'), F, /depths were pasted in m and are shown in ft/);
+      ok('1000 m 0° 45°\n2000 m 30° 45°\n3109 m 40° 45°', F.slice(1), /pasted in m/);
+      // refused, and the survey stays
+      example(app, 'gas'); const sv = survey(app);
+      [['MD\tTVD\n0\t0\n5000\t4900\n10200\t9000', /names a TVD and no inclination.*choose "MD · TVD" first/], ['MD\tInc (rad)\tAzi\n0\t0\t0\n10200\t0.5\t45', /another unit than degrees/], ['Azi\tInc\n0\t0\n45\t30', /does not name the measured depth/],
+        ['MD\tAzi\tInc\n0\t0\t0\n3000\t45\t0\t9\n10200\t45\t40', /Row 2 .*does not have the 3 columns/], ['MD (ft)\tInc\tAzi\n1000 m\t0\t0\n3109 m\t30\t0', /named in ft and in m/]].forEach(([t, re]) => {
+        const m = paste(app, t); assert.ok(/^⚠ Nothing was pasted; the survey in the table stays/.test(m) && re.test(m), m); assert.deepStrictEqual(survey(app), sv);
+      });
+      // feet on the metric page; no unit = the page's
+      W.WTS_units.setSystem('metric'); app.flush(100);
+      ok('MD (ft)\tInc\tAzi\n' + V.map((r) => r.join('\t')).join('\n'), V, /pasted in ft and are shown in m/);
+      ok('MD\tInc\tAzi\n' + m0.map((r) => r.join('\t')).join('\n'), F, /pasted\.$/);
+      assert.strictEqual(app.errors.length, 0);
+    },
+  },
+  {
+    name: 'R622-4 degrees and minutes in a pasted survey: 30°15\' is 30.25; what cannot be read is named, never cut to its first number',
+    wp: WP,
+    run(app, assert) {
+      go(app, 'wellperf'); example(app, 'gas'); const E = [[0, 0, 0], [3000, 0, 0], [6000, 30.25, 45], [10200, 45.5, 45]];
+      ["0\t0\t0\n3000\t0\t0\n6000\t30°15'\t45\n10200\t45°30'\t45", "0 0 0\n3000 0 0\n6000 30° 15' 45\n10200 45°30'0\" 45", '0,0,0\n3000,0,0\n6000,30°15,45°\n10200,45º30′,45°'].forEach((t) => { example(app, 'gas'); const m = paste(app, t); assert.deepStrictEqual(survey(app), E, t + ' → ' + m); assert.ok(/^✓ 4/.test(m), m); });
+      const m = paste(app, "0\t0\t0\n3000\t0\t0\n6000\t30°75'\t45\n7000\t30 15\t45\n8000\t30\t45\n10200\t45\t45"); assert.ok(/2 row\(s\) not used: row 3 \(6,000 ft\): no inclination; row 4/.test(m), m);
+      app.win.WTS_a11y.decimalComma(true); example(app, 'gas'); paste(app, "0\t0\t0\n3000\t0\t0\n6000\t30°7'30\"\t45\n10200\t45°30'\t45"); assert.deepStrictEqual(survey(app).map((r) => r[1]), [0, 0, 30.125, 45.5]); app.win.WTS_a11y.decimalComma(false);
+    },
+  },
 ];

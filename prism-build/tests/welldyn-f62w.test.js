@@ -149,4 +149,33 @@ module.exports = [
       go(app, 'home'); go(app, 'welldyn'); assert.ok(!/settings changed/.test(ban()), ban());
     },
   },
+  // ── repair round 2 ──
+  {
+    name: 'R622-5 every provisional method of a settled gas run is in the report model, each on its own line; no check line is too long for the report',
+    wp: WP,
+    run(app, assert) {
+      example(app, 'gas'); go(app, 'welldyn'); run(app, 600); app.click(app.el('wd_step'));
+      const st = P(app).sim().state.provisional, M = app.win.WTS_wd_engine.METHODS, js = JSON.stringify(app.win.WTS_reportModel.page()); assert.ok(st.length >= 6, String(st.length));
+      st.forEach((k) => assert.ok(js.includes(JSON.stringify('⚠ ' + M[k].label + ': provisional — not verified against a published example.').slice(1, -1)), k));
+      app.findAll('#wd_rep .wd-v, #wd_rprov .wd-v, #wd_rverd .wd-v').forEach((e) => assert.ok(txt(e).length < 300, txt(e)));
+    },
+  },
+  {
+    name: 'R622-6 a gas-lift or ESP preset kept from another well: its events are ignored with the reason on a well without that lift; the state is never "lifting"',
+    wp: WP,
+    run(app, assert) {
+      for (const [ex, key, why] of [['gl', 'glunload', /Lift gas .*the well has no gas lift/], ['esp', 'espstart', /ESP .*the well has no ESP/]]) {
+        example(app, ex); go(app, 'welldyn'); pick(app, key); app.flush(1000);
+        assert.ok(!/Not used in this run/.test(txt(app.el('wd_banner'))), 'used on its own well');
+        example(app, 'oil'); go(app, 'welldyn'); if (app.find('[data-act="rebuild"]')) app.click(app.find('[data-act="rebuild"]')); app.flush(30);
+        assert.ok(/⚠ Not used in this run/.test(txt(app.el('wd_banner'))) && why.test(txt(app.el('wd_banner'))), txt(app.el('wd_banner')));
+        assert.strictEqual(app.win.WTS_wp_model.read().lift.type, 'none', 'the example without lift is a well on natural flow');
+        run(app, 20); app.click(app.el('wd_step'));
+        const s = P(app).sim(), e = s.log.filter((x) => x.type === (ex === 'gl' ? 'gl' : 'esp'))[0]; assert.ok(/has no/.test(e.ignored), JSON.stringify(e)); assert.ok(!s.state.lift.glCmd && !s.state.lift.espCmd);
+        assert.ok(!/^(gl|esp)_/.test(s.state.well.state), s.state.well.state);
+        assert.ok(why.test(txt(app.el('wd_rverd'))) && /ignored: the well has no/.test(txt(app.el('wd_evbody'))), txt(app.el('wd_evbody')));
+      }
+      assert.strictEqual(app.errors.length, 0, app.errors.map((x) => x.message).join('; '));
+    },
+  },
 ];
