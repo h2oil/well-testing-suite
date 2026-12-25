@@ -5501,14 +5501,14 @@
     }
     // Plain numbers in a column with feet and inches, once their units are known. a = [{j: the column, t: the cell, v: its number, src: its heading, met: it can be in metres, as nothing gives its unit and the page is in
     // metres, said: a heading or a line above says feet}]. They are read in feet. Asked: one that can be in metres, and 30.6, which can be 30 ft 6 in as well; 30.65 in the same column says that the decimals are feet. A
-    // number whose cell or line has a unit is not in a
+    // number whose cell or line has a unit is not in a, and 0 is 0 in both units. what = 'lengths' | 'depths', or z.what
     function _fiPlain(out, a, what) {
-        var by = {}, ask, x, p;
+        var by = {}, ask, x, p; a = a.filter(function (z) { return z.v !== 0; });
         a.forEach(function (z) { var m = /^\d+[.,](\d+)$/.exec(_fiNorm(z.t)); z.dec = m && +m[1] > 0 ? m[1] : ''; if (z.dec) (by[z.j] = by[z.j] || []).push(z); });
         Object.keys(by).forEach(function (j) { var two = by[j].every(function (z) { return z.dec.length < 3 && +z.dec < 12; }); by[j].forEach(function (z) { z.two = two; }); });
         ask = a.filter(function (z) { return z.met || z.two; }); x = ask.filter(function (z) { return z.met && z.two; })[0] || ask[0]; if (!x) return;
         p = String(x.t).trim().split(/[.,]/);
-        _doubt(out, 'ftInNum', String(x.t).trim() + ' stands' + (x.src ? ' under ' + _q(x.src, 30) : '') + ' between ' + what + ' in feet and inches' + (x.met && !x.said ? ', without a unit' : '') + '. It is read as ' + _fiNum(x.v) + ' ft, not as ' + (x.met ? _fiNum(x.v) + ' m' + (x.two ? ' or ' : '') : '') + (x.two ? p[0] + ' ft ' + (+p[1]) + ' in' : '') + '.' + (x.met ? ' For metres write m behind it.' : '') +
+        _doubt(out, 'ftInNum', String(x.t).trim() + ' stands' + (x.src ? ' under ' + _q(x.src, 30) : '') + ' between ' + (x.what || what) + ' in feet and inches' + (x.met && !x.said ? ', without a unit' : '') + '. It is read as ' + _fiNum(x.v) + ' ft, not as ' + (x.met ? _fiNum(x.v) + ' m' + (x.two ? ' or ' : '') : '') + (x.two ? p[0] + ' ft ' + (+p[1]) + ' in' : '') + '.' + (x.met ? ' For metres write m behind it.' : '') +
             (ask.length > 1 ? ' ' + (ask.length - 1) + ' more ' + (ask.length === 2 ? 'number is' : 'numbers are') + ' read in the same way.' : ''), String(x.t).trim() + ' is a number of feet');
     }
     // A typed line with feet and inches stays refused. Where they are what the refusal is about, the line with one number of feet is written out: only when it reads, and when the inches cannot be a size that the line
@@ -6164,7 +6164,7 @@
                 if (unit && (!lw || lw.cat !== 'length')) { bad('BAD_UNIT', _q(unit) + ' is not a length unit.'); return; }
                 lw = lenUnit(h, lw, rowU);
                 var ft = lw.toCanon(nv), inFi = !!(FI.was[j] && FI.was[j][bi] !== undefined); said1(h, lw, inFi, rowU);
-                if (h.ftin && !inFi && !unit && !rowU && !fr && lw.unit === 'ft') plain.push({ j: j, t: v, v: nv, src: h.src, met: lenFrom === 'beside' && _metric(env) });
+                if (h.ftin && !inFi && !unit && !rowU && !fr && lw.unit === 'ft') plain.push({ j: j, t: v, v: nv, src: h.src, met: lenFrom === 'beside' && _metric(env), what: /^(?:top|bot)$/.test(h.key) ? 'depths' : 'lengths' });
                 if (h.key === 'len') R.len_ft = ft; else if (h.key === 'top') R.top_ft = ft; else if (h.key === 'bot') R.bot_ft = ft; else if (h.key === 'cum') R.cum_ft = ft;
             });
             // a line that adds up the lines above it is no row of the string (type2-13, model2-7)
@@ -6172,7 +6172,7 @@
             R.cells0 = cells; R.said = heads.map(function (h, j) { return h.key === 'no' || h.key === 'string' ? '' : String(cells[j] == null ? '' : cells[j]); }).join(' | ');
             read.push(R);
         });
-        _fiPlain(out, plain, 'lengths');
+        _fiPlain(out, plain);
         if (noSn.length) out.notes.push(_clip('No serial number: ' + noSn.slice(0, 5).map(function (x) { return _q(x, 24); }).join(', ') + '. Those cells stay blank.'));
         if (sums.length) out.notes.push(_clip((sums.length === 1 ? 'The line ' : 'The lines ') + sums.slice(0, 6).map(function (x) { return _q(x, 24); }).join(', ') + (sums.length === 1 ? ' was' : ' were') + ' left out: a total is no item.'));
         // written from the bottom of the string up? The pasted depths say it, else the items that can only stand at an end; the rows are turned round
