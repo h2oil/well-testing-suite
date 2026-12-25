@@ -46,6 +46,12 @@ module.exports = [
     }
   },
   {
+    name: 'PIF5b Modbus data: level and tag of an alarm at V-101 touch nothing, in every step of detail', wp: WP, opts,
+    run(app, assert) {
+      const P = parts(app), v = app.win.WTS_simRig.view(null, app.toWin({ live: { at: 1, vars: { sep_p: { v: 171, q: 'good', tag: 'SEP_P', ts: 1 } }, alarms: [{ key: 'sep_p', level: 'HIHI', tag: 'SEP_P_LONGNAME', msg: 'x', active: true }] } })); [[1408, 656], [1158, 656], [1130, 642], [1248, 476], [844, 390], [364, 480]].forEach((b) => { const d = draw(app, v, b[0], b[1]); assert.ok(words(d).some((t) => /^HIHI SEP_P/.test(t)), b.join('x')); assert.deepEqual(CL.check(P, app.win.WTS_simRig.TABLE, d), [], b.join('x')); });
+    }
+  },
+  {
     name: 'PIF6 the well stream shows its way before CK-101 and before V-101 (in the smallest step before H-101), filled only while it flows', wp: WP, opts,
     run(app, assert) {
       const seen = (d, id, cls) => { const r = Array.from(d.A.route[id]), y = r[0][1]; return all(d).some((q) => { if (q[0] !== 'p' || q[1] !== cls || !q[2]) return false; const n = q[2].match(/-?[\d.]+/g).map(Number); return n.length === 6 && Math.abs(n[1] - y) < 0.2 && n[0] > r[0][0] - 1 && n[0] < Math.max(...r.map((p) => p[0])) + 70 && n[2] < n[0]; }); };
