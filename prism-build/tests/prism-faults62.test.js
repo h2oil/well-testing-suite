@@ -60,6 +60,10 @@ module.exports = [
       assert(/#1 Drawdown/.test(r) && /Straight line · MDH/.test(r) && !/HORNER/.test(r), r);
       const t0 = app.document.getElementById('prism_sl_t0');
       assert(!t0 || t0.value === '', 'the window typed for the other period is cleared');
+      // a fit of the build-up is marked while the drawdown is shown
+      W.PRiSM_setLastFit({ modelKey: 'homogeneous', kind: 'pressure', source: 'regression', converged: true, testType: 'buildup', params: { Cd: 300, S }, phys: { k: K, kh: K * H, S } });
+      assert(/The fit was made on the buildup, not on the period shown/.test(rail(app)));
+      app.select('prism_plot_period', '1'); app.flush(300); assert(!/The fit was made on/.test(rail(app)));
     },
   },
   {

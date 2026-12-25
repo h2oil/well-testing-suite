@@ -953,6 +953,10 @@
         if (lf && lf.stale) {
             W.push({ id: 'stale', level: 'warn', action: 'analyse', text: 'Fit is out of date (data, period or model changed).' });
         }
+        // the fit belongs to the other kind of period (a build-up fit beside a chosen drawdown)
+        if (lf && !lf.stale && ad && ad.ok && lf.testType && ad.testType && lf.testType !== ad.testType) {
+            W.push({ id: 'stale', level: 'warn', action: 'analyse', text: 'The fit was made on the ' + lf.testType + ', not on the period shown.' });
+        }
         if (lf && lf.converged === false) {
             W.push({ id: 'noconv', level: 'warn', text: 'Fit did not converge — treat it as a starting point and refine.' });
         }

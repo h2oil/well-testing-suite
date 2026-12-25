@@ -1003,7 +1003,7 @@
         // a value shown beside its name (<span>kh</span><span id=…>45</span>): the icon goes into the name. A third
         // element between the pairs would shift every later value of a two-column grid to the wrong name.
         var prev = inputEl.previousElementSibling;
-        if (inputEl.tagName === 'SPAN' && prev && prev.tagName === 'SPAN' && !prev.id && !(prev.classList && prev.classList.contains(ICON_CLASS)) &&
+        if (p && p.classList && p.classList.contains('prism-kv') && inputEl.tagName === 'SPAN' && prev && prev.tagName === 'SPAN' && !prev.id && !(prev.classList && prev.classList.contains(ICON_CLASS)) &&
             prev.textContent && !(prev.querySelector && prev.querySelector('input,select,textarea,button'))) return prev;
         return null;
     }
