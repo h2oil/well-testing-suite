@@ -12343,10 +12343,12 @@ window.WTS_pipeErosion_compute=function(i){
     i=i||{};
     const svc=i.svc==='int'?'int':'cont', sol=i.sol==='sand'?'sand':'free';
     const num=x=>(x===''||x==null)?NaN:Number(x);
-    const P=num(i.p)+14.696, TR=num(i.t)+459.67, QL=num(i.ql), R=num(i.glr), S1=num(i.sl), Sg=num(i.sg), Z=num(i.z), D=num(i.id);
+    const noPa=i.patm===''||i.patm==null, Pa=noPa?14.696:num(i.patm);   // 6.2: patm (psia, optional) = the atmosphere of the caller; absent = 14.696
+    const P=num(i.p)+Pa, TR=num(i.t)+459.67, QL=num(i.ql), R=num(i.glr), S1=num(i.sl), Sg=num(i.sg), Z=num(i.z), D=num(i.id);
     const cIn=num(i.c), W=num(i.sand), dpUm=(i.dp===''||i.dp==null)?250:num(i.dp), RD=(i.rd===''||i.rd==null)?1.5:num(i.rd);
     const errors=[];
-    if(!(P>0)) errors.push('Operating pressure must be above full vacuum.');
+    if(!noPa&&!(Pa>=4&&Pa<=16)) errors.push('Atmospheric pressure must be between 4 and 16 psia (or blank).');
+    else if(!(P>0)) errors.push('Operating pressure must be above full vacuum.');
     if(!(TR>0&&num(i.t)<=1000)) errors.push('Temperature must be above absolute zero and no more than 1000 °F.');
     if(!(QL>0)) errors.push('Liquid rate must be greater than zero (RP 14E sizes per liquid barrel; use the gas mode above for dry gas).');
     if(!(R>=0)) errors.push('Gas–liquid ratio must be zero or more.');
