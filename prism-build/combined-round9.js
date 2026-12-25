@@ -86031,7 +86031,7 @@ function mount(el, o) {
   var doc = el.ownerDocument, R = rigView(), W3 = G.WTS_3d;
   if (!R || !W3 || typeof W3.loadThree !== 'function') return Promise.reject(new Error('the rig view or the 3D library loader is missing'));
   var over = false, paused = false, W = Math.max(0, el.clientWidth), H = Math.max(0, el.clientHeight), ins = o.insets, scene = null, mesh = null, first = null, E0 = null, E1 = null, B = null, P32 = null, I32 = null, FIT = null, view = null, waiting = null, building = false, tops = {}, lib = null;
-  var cam = { az: -40, el: 26, s: 20, c: [2, 2, 0] }, fly = null, round = false, moved = false, shown = 'overview', set = { select: null, hover: null, overlay: o.overlay, labels: o.labels, fmt: o.fmt, fmtParts: o.fmtParts, units: o.units, legend: o.options.legend !== false, section: o.options.section === true, list: o.options.list !== false }, quality = 'high', wanted = o.quality, calm = o.reducedMotion;
+  var cam = { az: -40, el: 26, s: 20, c: [2, 2, 0] }, fly = null, round = false, moved = false, shown = 'overview', set = { select: null, hover: null, overlay: o.overlay, labels: o.labels, fmt: o.fmt, fmtParts: o.fmtParts, units: o.units, legend: o.options.legend === undefined ? 'auto' : o.options.legend ? 'asked' : false, section: o.options.section === true, list: o.options.list !== false }, quality = 'high', wanted = o.quality, calm = o.reducedMotion;
   var tView = -1e9, tText = -1e9, tMove = -1e9, tStats = 0, seen = '', liveSig = '', dirty = true, dView = true, dPaint = true, dFlags = true, dPlace = true, dText = false, bad = 0, max = false, engaged = -1e9, slow = 0, ratio = 0, list = [], T = tier(W, H), L = null, stats = { quality: 'high', drawCalls: 0, triangles: 0, outlines: 0, cpuMs: 0, dpr: 1, lowPerf: false, vsyncCapped: false }, frames = 0, spent = 0, ptr = {}, press = null, lastClick = { t: 0, x: 0, y: 0 }, hintT = 0, keep = {}, dead = null, stands = false, kind = 'mouse', aimed = '', busyMs = 0, tLast = 0, cubeOff = false, told = null, page = 0, tFlash = 0, foot = false;
   try { if (G.matchMedia && G.matchMedia('(pointer:coarse)').matches) kind = 'touch'; } catch (e) {}                       // how large buttons are drawn until the first press says it
   // ── elements ──
@@ -86105,7 +86105,8 @@ function mount(el, o) {
   function flameBox(c0, w0, h0) { if (!view) return []; if (c0) { var was = [cam, W, H], got; cam = c0; W = w0; H = h0; got = flameBox(); cam = was[0]; W = was[1]; H = was[2]; return got; } var pb = project(cam, W, H, [-12.87, 1.5, 1.5]), pc = project(cam, W, H, [-12.33, 0.8, 1.6]), pan = { x0: Math.min(pb.x, pc.x), y0: Math.min(pb.y, pc.y), x1: Math.max(pb.x, pc.x), y1: Math.max(pb.y, pc.y) }; if (view.flames.hpTip === 'none' || view.items.flare.draw !== 'in') return [pan]; var L1 = flameLength('hp', view.flames.hp), D = lay(view).D, a = project(cam, W, H, [19.5 + D, 7.8, -4.5]), b = project(cam, W, H, [19.5 + D + 0.5 * L1, 7.86 + 0.86 * L1, -4.5]); return [pan, { x0: Math.min(a.x, b.x) - 6, y0: b.y, x1: Math.max(a.x, b.x) + 4, y1: a.y }]; }
   function says() { return T.items > 6 && T.rows === 2 || !!view && missing(view).length > 0; }
   function cubeAt() { if (T.items === 1 || cubeOff) return null; var a = room(0), s = T.rows === 2 ? clamp((a.y1 - a.y0) * 0.075, 51, 62) : 54, c = ins.card; if (c && c.w && c.x < a.x1 && c.x + c.w > a.x1 - s * 2.3 && c.y < a.y0 + s * 2.2) return null;      /* under an open card */ return { x: a.x1 - s * 1.15 - 6, y: a.y0 + s * 1.05 + 6, s: s, axes: T.rows === 2 && a.y1 - a.y0 > 540 && !(net && covered(net, a.x1 - s * 2.1, a.y0 + s * 2.2, a.x1, a.y0 + s * 4.1)) }; }
-  function legendHere() { return set.legend && T.items > 6 && (T.rows === 2 || W > 1100); }
+  // the legend: 'auto' = from the start where there is room for it, 'asked' = the user wants it, in a small box too, false = he has put it away
+  function legendHere() { return set.legend === 'asked' || (set.legend === 'auto' && T.items > 6 && (T.rows === 2 || W > 1100)); }
   // The flag of the selected item opens: below its figures the longer list and the buttons. While a card of the page stands beside the picture it stays as it is, because the card holds the same.
   function making(o2, T2, keep2) {
     var open = !o2.report && set.list && !(ins.card && ins.card.w), a = room(6), works = o.host === 'sim' && !!o.onAction && !o2.report;
@@ -86171,16 +86172,19 @@ function mount(el, o) {
   // ── drawing ──
   function size(moving) { var want = quality === 'low' ? 1 : 1.5; if (moving) want = Math.min(want, quality === 'low' ? 0.8 : 1); if (want === ratio && scene._w === W && scene._h === H) return; ratio = want; scene._w = W; scene._h = H; scene.r.setPixelRatio(want); scene.r.setSize(W, H, false); stats.dpr = want; dirty = true; }
   function render() { if (dView) { scene.look(cam, W, H); stats.outlines = scene.outline(E1 ? [E0, E1] : [E0], basis(cam.az, cam.el).z, cam.s); dView = false; } scene.draw(); stats.drawCalls = scene.r.info.render.calls; stats.triangles = scene.r.info.render.triangles; dirty = false; }
+  var reading = false;
   function frame(state, seconds, livedata) {
     if (over || paused || dead || !scene || !view || W < 2 || H < 2) return;
-    var t = nowMs(), took = false;                                       // reading the state and writing the flags fall on two different calls
+    // reading the state and writing the flags fall on two different calls. A slow device calls only every 120 ms or later: there the two take turns, or the flags would keep their old readings
+    var t = nowMs(), took = false, due = dFlags || (dText && !work && t - tText > 340);
     try {
-      if (t - tView >= 120) { tView = t; took = true; take(state, livedata || null); if (waiting && !building) { var q = waiting; waiting = null; seen = ''; take(q[0], q[1]); } }
+      if (t - tView >= 120 && !(reading && due)) { tView = t; took = true; take(state, livedata || null); if (waiting && !building) { var q = waiting; waiting = null; seen = ''; take(q[0], q[1]); } }
+      reading = took;
       if (fly) { fly.t = Math.min(1, fly.t + Math.min(0.1, seconds > 0 ? seconds : 0.016) / 0.35); var k = fly.t * fly.t * (3 - 2 * fly.t), a = fly.a, b = fly.b, z = Math.exp(Math.log(a.s) + (Math.log(b.s) - Math.log(a.s)) * k); cam = { az: a.az + (b.az - a.az) * k, el: a.el + (b.el - a.el) * k, s: z, c: add(a.c, sub(b.c, a.c), k) }; if (fly.t === 1) { cam = b; fly = null; } camera(); }
       var busy = !!(fly || press && press.drag || t - tMove < 140); aside(busy); if (busy) busyMs += Math.min(500, t - tLast); tLast = t; if (hintT && t - hintT > 1500) { hintT = 0; hint.classList.remove('on'); }
       if (!took && (dFlags || (dText && !work && t - tText > 340))) { tText = t; refresh(); }
       if (dView) { moving(); if (list.length) { anchors(list, cam, W, H); if (busy) write(); } drawCube(); }
-      if (busy) work = null; else if (dPlace) settle(Math.max(2, (pend && pend.some(function (f) { return f.list; }) ? 12 : 5) - (nowMs() - t))); else closer();
+      if (busy) work = null; else if (dPlace) settle(Math.max(2, Math.max(pend && pend.some(function (f) { return f.list; }) ? 12 : 5, seconds > 0 ? 250 * Math.min(0.1, seconds) : 0) - (nowMs() - t))); else closer();
       if (hovP && t - hovT >= 60) hover(hovP[0], hovP[1]);
       if (busy) noTip(); else if (set.hover && t - hovAt > (set.hover.slice(0, 2) === 'v:' ? 60 : 350)) tip();
       if (set.flash && t - tFlash > 500) { set.flash = null; dPaint = true; }
@@ -86307,8 +86311,8 @@ function mount(el, o) {
     fit: function () { return H0.view('overview'); }, zoomBy: function (f) { if (!live1() || !(f > 0)) return false; zoom(f); return true; },
     setOverlay: function (m) { set.overlay = ['phase', 'pressure', 'temperature', 'erosion'].indexOf(m) >= 0 ? m : 'phase'; dPaint = dFlags = dPlace = true; }, setLabels: function (m) { set.labels = m === 'off' || m === 'equip' ? m : 'all'; dFlags = dPlace = true; },
     setQuality: function (q) { wanted = q === 'low' || q === 'high' ? q : q === 'medium' ? 'high' : 'auto'; quality = wanted === 'low' ? 'low' : 'high'; stats.quality = quality; stats.lowPerf = quality === 'low'; slow = 0; dirty = true; }, setAutoOrbit: function () { return false; },
-    setOption: function (n, v) { if (n === 'section') { set.section = v === true; if (live1()) again(); return true; } if (n !== 'legend' && n !== 'list') return false; set[n] = v !== false; dFlags = dPlace = true; return true; }, setReducedMotion: function (yes) { calm = !!yes; if (calm && fly) go(fly.b, true); }, refreshUnits: function () { keep = {}; wide = {}; dFlags = dPlace = true; },
-    legend: function () { return view ? legend(view, set) : { mode: 'phase', min: 0, max: 0, unit: '', stops: [], services: [], signs: [] }; }, snapshot: function () { return over || !car ? null : car.snapshot(); },
+    setOption: function (n, v) { if (n === 'section') { set.section = v === true; if (live1()) again(); return true; } if (n !== 'legend' && n !== 'list') return false; set[n] = n === 'legend' ? (v !== false && 'asked') : v !== false; dFlags = dPlace = true; return true; }, setReducedMotion: function (yes) { calm = !!yes; if (calm && fly) go(fly.b, true); }, refreshUnits: function () { keep = {}; wide = {}; dFlags = dPlace = true; },
+    legend: function () { var l = view ? legend(view, set) : { mode: 'phase', min: 0, max: 0, unit: '', stops: [], services: [], signs: [] }; l.shown = legendHere(); return l; }, snapshot: function () { return over || !car ? null : car.snapshot(); },
     dispose: function () { if (over) return; over = true; EV.forEach(function (q) { if (q[0] && q[0].removeEventListener) q[0].removeEventListener(q[1], q[2], q[3] || false); }); if (sizer) sizer.disconnect(); if (car) car.end(); if (scene) scene.end(); if (root.parentNode) root.parentNode.removeChild(root); scene = mesh = first = E0 = E1 = B = P32 = I32 = FIT = view = null; list = []; els = {}; wide = {}; routesOf = { view: null, out: null }; },
     stats: stats, caps: { live: true, views: MENU, overlays: ['phase', 'pressure', 'temperature', 'erosion'], labels: ['all', 'equip', 'off'], quality: ['auto', 'high', 'low'], orbit: false, zoom: true, options: [['section', 'Section', false], ['legend', 'Legend in the picture', true], ['list', 'Readings at the selected item', true]], shows: [] },                 // third part: on or off at the start
     peek: function () { return { cam: cam, flags: list, w: W, h: H, room: room(6), keep: reserved(), parts: first && first.parts, arrows: scene ? scene.arrowGeo.instanceCount : 0, legend: L, moved: moved, still: !dPlace && !dFlags && !work && !fly && !building }; }      // for tests and tools
@@ -86326,7 +86330,7 @@ function mount(el, o) {
 }
 
 // ═══ 12 For the door ════════════════════════════════════════════════════
-DOOR.register({ id: 'cad', kind: '3d', label: 'CAD model', ready: false, needs: ['webgl2'], mount: mount,
+DOOR.register({ id: 'cad', kind: '3d', label: 'CAD model', ready: true, needs: ['webgl2'], mount: mount,
   css: '.wsv .wts3d-canvas{position:absolute;left:0;top:0;width:100%;height:100%;cursor:grab}.wsv .cad-ov{position:absolute;left:0;top:0;width:100%;height:100%;pointer-events:none;overflow:hidden}' +
     '.wsv .cad-flags,.wsv .cad-lead,.wsv .cad-open{transition:opacity .12s}.wsv .cad-turn .cad-flags,.wsv .cad-turn .cad-lead,.wsv .cad-turn .cad-open{opacity:0}.wsv .cad-turn .cad-can,.wsv .cad-turn .cad-open>*{pointer-events:none}.wsv .cad-ov text{font-family:inherit}.wsv .cad-can{pointer-events:auto;cursor:pointer}.wsv .cad-cube [data-wsv]{pointer-events:auto;cursor:pointer}.wsv .cad-cube path[data-wsv]:hover{fill:#cfe0f3}.wsv .cad-ov text[data-wsv]{pointer-events:none}.wsv .cad-can:hover>g>rect:first-child{stroke:#1b5fa6}' +
     '.wsv .cad-open>*{pointer-events:auto}.wsv .cad-open [role=button]{cursor:pointer}.wsv .cad-open [role=button]:hover>rect{fill:#e8f0f8}.wsv .cad-hint{position:absolute;left:50%;top:18px;transform:translateX(-50%);background:#20262b;color:#fff;padding:5px 10px;font-size:12px;opacity:0;pointer-events:none;white-space:nowrap}.wsv .cad-hint.on{opacity:.92}',
@@ -86364,7 +86368,8 @@ DOOR.register({ id: 'cad', kind: '3d', label: 'CAD model', ready: false, needs: 
  * short list (about(), read only: set points and valves are worked on the page's cards or by onAction). Without onPick the picture marks items itself and keeps their list open.
  *   setOverlay  phase = the plain sheet; pressure, temperature, erosion = a band under every line that flows, with a key in the quietest place (keyPlace, quiet)
  *   setLabels   all | equip (the items with their main numbers, whatever the room) | off (drawing, signs and the words of an alarm)
- *   setOption   sheet (the full sheet; in full screen it comes by itself when its letters keep 11 px) | fluids (lines in the colour of their fluid) | legend (the key)
+ *   setOption   sheet (the full sheet; in full screen it comes by itself when its letters keep 11 px) | fluids (lines in the colour of their fluid) | legend (the key of a colour
+ *               mode, there from the start; without a colour mode the signs of the sheet, once the user asks for them. The full sheet has its own at the foot)
  * For screen readers one part per item and valve lies over the sheet, named by WTS_simRig.say; the root points at the one the keyboard is on.
  *
  * Rules: contract of the new pictures, chapters 1, 2, 5 and 6; design note: three bands (well stream, lanes, tanks); a core item keeps its place
@@ -87058,6 +87063,15 @@ function shapes(v, A, say, o) {
 }
 
 // ═══ 6 The full sheet: frame, tables, legend, title block ═══════════════
+// The signs of the sheet: [name, room for the sign, drawing at a point]; put(class, path) takes the shapes. The first 22 stand at the foot of the full sheet
+function signs(v, put) {
+  var k = 0.8; return [['Open', 24, function (a, b) { put('vo', at(S.bow, a, b, k)); }], ['Shut', 24, function (a, b) { put('vs', at(S.bow, a, b, k)); }], ['Flow now', 40, function (a, b) { put('flow', poly([[a - 16, b], [a + 16, b]])); put('solid', at(S.arrow, a, b, 0.8)); }], ['No flow now', 40, function (a, b) { put('still', poly([[a - 16, b], [a + 16, b]])); put('way', at(S.small, a, b, 0.8)); }],
+    ['Electric signal', 40, function (a, b) { put('elec', poly([[a - 16, b], [a + 16, b]])); }], ['Pneumatic signal', 40, function (a, b) { put('tap', poly([[a - 16, b], [a + 16, b]])); put('tick', poly([[a - 4, b + 4], [a - 1, b - 4]]) + poly([[a, b + 4], [a + 3, b - 4]])); }], ['Diaphragm actuator', 26, function (a, b) { put('med', at(S.ctlS, a, b + 9, k)); put('medw', at(S.ctl, a, b + 10, k)); }], ['Piston actuator', 26, function (a, b) { put('med', at(S.offS, a, b + 9, 0.62)); put('medw', at(S.off, a, b + 9, 0.62)); }],
+    ['Adjustable choke', 26, function (a, b) { put('vo', at(S.bow, a, b, k)); put('med', at(S.adj, a, b, k)); put('solid', at(S.adjA, a, b, k)); }], ['Positive choke', 26, function (a, b) { put('vo', at(S.bow, a, b, k)); put('thick', at(S.pos, a, b, k)); }], ['In the field', 24, function (a, b) { put('bu', ring(a, b, 7.5)); }], ['Alarm on the panel', 24, function (a, b) { put('bu', ring(a, b, 7.5)); put('bl', poly([[a - 7.5, b], [a + 7.5, b]])); }],
+    ['Interlock', 24, function (a, b) { put('medw', at(S.dia, a, b, 0.62)); }], ['Line number', 24, function (a, b) { put('medw', at(S.hex, a, b, 0.85)); }], ['Live reading', 34, function (a, b) { put('rb', rect(a - 13, b - 5.5, 26, 11)); }], v.src === 'sim' ? ['Not simulated', 24, function (a, b) { put('vno', at(S.bow, a, b, k)); }] : ['Not measured', 24, function (a, b) { put('unk', poly([[a - 9, b], [a + 9, b]])); }], ['Warning', 22, function (a, b) { put('m-warn', at(S.tri, a, b, 0.95)); put('s-k', at(S.bang, a, b, 0.95)); }], ['Alarm or trip', 22, function (a, b) { put('m-alarm', at(S.tri, a, b, 0.95)); put('s-w', at(S.bang, a, b, 0.95)); }],
+    ['In-line meter', 28, function (a, b) { put('medw', at(S.meter, a, b, k)); put('med', at(S.meterA, a, b, k)); }], ['Orifice plate', 28, function (a, b) { put('med', poly([[a - 10, b], [a + 10, b]])); put('thick', poly([[a - 2, b - 6], [a - 2, b + 6]]) + poly([[a + 2, b - 6], [a + 2, b + 6]])); }], ['HH, LL trip set point', 0, function () {}], ['H, L alarm set point', 0, function () {}],
+    ['Oil', 34, function (a, b) { put('oil', rect(a - 13, b - 5, 26, 10)); put('hair', rect(a - 13, b - 5, 26, 10)); }], ['Water', 34, function (a, b) { put('water', rect(a - 13, b - 5, 26, 10)); put('hair', rect(a - 13, b - 5, 26, 10)); }]];
+}
 // lower left corner: the tables; the lower band starts beside them. Not enough room = more units on the same paper
 function paper(v) { var n = need(v), W = Math.max(1440, n.w + 78, 588 + n.low - 144), H = Math.max(W * 0.625, n.h + 114); return [H / 0.625, H]; }
 function sheet(v, say, o) {
@@ -87100,11 +87114,7 @@ function sheet(v, say, o) {
   if (o.mode) { var kk = keyPlace(v, o.mode, say, A, out, [F0 + 6, F0 + 6, W - 2 * F0 - 12, H - 2 * F0 - 56], x0, y0 - 60, A.tables.concat([{ x: bx, y: by - 20, w: bw, h: bh + 20 }]), 1), kq = kk.q, kp = kk.p; A.key = { x: kp[0] + 8, y: kp[1] + 7, w: kq.w, h: kq.h, over: kp[2] }; kq.draw(kp[0] + 8, kp[1] + 7).forEach(function (q) { out[Lx].push(q); }); }
   legend(x0, H - F0 - 40, bx - 14 - x0); A.cells = [[bx, by, 72, 60], [bx + 72, by, bw - 72, 60], [bx, by + 60, 72, bh - 60], [bx + 72, by + 60, 75, bh - 60], [bx + 147, by + 60, bw - 147, bh - 60]]; return { layers: out, w: W, h: H, A: A };
   function legend(x, y, w) {
-    var k = 0.8, S0 = [['Open', 24, function (a, b) { p(Ly, 'vo', at(S.bow, a, b, k)); }], ['Shut', 24, function (a, b) { p(Ly, 'vs', at(S.bow, a, b, k)); }], ['Flow now', 40, function (a, b) { p(Ly, 'flow', poly([[a - 16, b], [a + 16, b]])); p(Ly, 'solid', at(S.arrow, a, b, 0.8)); }], ['No flow now', 40, function (a, b) { p(Ly, 'still', poly([[a - 16, b], [a + 16, b]])); p(Ly, 'way', at(S.small, a, b, 0.8)); }],
-      ['Electric signal', 40, function (a, b) { p(Ly, 'elec', poly([[a - 16, b], [a + 16, b]])); }], ['Pneumatic signal', 40, function (a, b) { p(Ly, 'tap', poly([[a - 16, b], [a + 16, b]])); p(Ly, 'tick', poly([[a - 4, b + 4], [a - 1, b - 4]]) + poly([[a, b + 4], [a + 3, b - 4]])); }], ['Diaphragm actuator', 26, function (a, b) { p(Ly, 'med', at(S.ctlS, a, b + 9, k)); p(Ly, 'medw', at(S.ctl, a, b + 10, k)); }], ['Piston actuator', 26, function (a, b) { p(Ly, 'med', at(S.offS, a, b + 9, 0.62)); p(Ly, 'medw', at(S.off, a, b + 9, 0.62)); }],
-      ['Adjustable choke', 26, function (a, b) { p(Ly, 'vo', at(S.bow, a, b, k)); p(Ly, 'med', at(S.adj, a, b, k)); p(Ly, 'solid', at(S.adjA, a, b, k)); }], ['Positive choke', 26, function (a, b) { p(Ly, 'vo', at(S.bow, a, b, k)); p(Ly, 'thick', at(S.pos, a, b, k)); }], ['In the field', 24, function (a, b) { p(Ly, 'bu', ring(a, b, 7.5)); }], ['Alarm on the panel', 24, function (a, b) { p(Ly, 'bu', ring(a, b, 7.5)); p(Ly, 'bl', poly([[a - 7.5, b], [a + 7.5, b]])); }],
-      ['Interlock', 24, function (a, b) { p(Ly, 'medw', at(S.dia, a, b, 0.62)); }], ['Line number', 24, function (a, b) { p(Ly, 'medw', at(S.hex, a, b, 0.85)); }], ['Live reading', 34, function (a, b) { p(Ly, 'rb', rect(a - 13, b - 5.5, 26, 11)); }], v.src === 'sim' ? ['Not simulated', 24, function (a, b) { p(Ly, 'vno', at(S.bow, a, b, k)); }] : ['Not measured', 24, function (a, b) { p(Ly, 'unk', poly([[a - 9, b], [a + 9, b]])); }], ['Warning', 22, function (a, b) { p(Ly, 'm-warn', at(S.tri, a, b, 0.95)); p(Ly, 's-k', at(S.bang, a, b, 0.95)); }], ['Alarm or trip', 22, function (a, b) { p(Ly, 'm-alarm', at(S.tri, a, b, 0.95)); p(Ly, 's-w', at(S.bang, a, b, 0.95)); }],
-      ['In-line meter', 28, function (a, b) { p(Ly, 'medw', at(S.meter, a, b, k)); p(Ly, 'med', at(S.meterA, a, b, k)); }], ['Orifice plate', 28, function (a, b) { p(Ly, 'med', poly([[a - 10, b], [a + 10, b]])); p(Ly, 'thick', poly([[a - 2, b - 6], [a - 2, b + 6]]) + poly([[a + 2, b - 6], [a + 2, b + 6]])); }], ['HH, LL trip set point', 0, function () {}], ['H, L alarm set point', 0, function () {}]];
+    var S0 = signs(v, function (c, d) { p(Ly, c, d); }).slice(0, 22);
     var nat = 0, ws = [], j; for (j = 0; j < S0.length; j += 2) { ws.push(Math.max(S0[j][1] + tw(S0[j][0], 11), S0[j + 1][1] + tw(S0[j + 1][0], 11))); nat += ws[ws.length - 1]; } var gap = Math.min(22, (w - nat) / (ws.length - 1)), xx = x;
     for (j = 0; j < S0.length; j += 2) { for (var h = 0; h < 2; h++) { var q = S0[j + h], yy = y + h * 16; if (gap < 4 && j >= 18) { q[2](-99, -99); T(xx, yy + 12, ''); continue; } q[2](xx + q[1] / 2 - 4, yy + 8); T(xx + q[1], yy + 12, q[0]); } xx += ws[j / 2] + gap; }
   }
@@ -87113,16 +87123,24 @@ function sheet(v, say, o) {
 // where step i of nine begins on the scale, 0…1. The share of the speed limit has its steps where the colour changes: six to 80 %, one to 100 %, two above
 function edge(mode, i) { return mode !== 'erosion' ? i / 9 : i < 7 ? i / 9 : i === 7 ? 5 / 6 : i === 8 ? 11 / 12 : 1; }
 function fluidsOf(v, A, seen) { var S = rig().COLOURS.services, has = seen || {}; Object.keys(v.lines).forEach(function (id) { if ((!A || A.route[id]) && v.lines[id].st === 'flow') has[v.lines[id].service] = 1; }); return FLUIDS.filter(function (k) { return has[k]; }).map(function (k) { return [k, S[k].label]; }); }
+// The signs that are on the sheet now, for the legend over the picture: fewer in the smaller steps. The oil and the water of a vessel are named where the vessel has no words
+function signBox(v, A, cols, bare) {
+  var out = [], all = signs(v, function (c, d) { out.push(['p', c, d]); }), l = (A.small || A.mid ? [0, 1, 2, 3, 8].concat(A.mid ? [9] : [], [22, 23, 15, 16, 17]) : A.few ? [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 14, 19, 15, 16, 17] : [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 19, 15, 16, 17, 20, 21]).map(function (i) { return all[i]; }), n = Math.ceil(l.length / (cols || 1)), R = [], X = [0];
+  l.forEach(function (q, i) { var c = Math.floor(i / n); R[c] = Math.max(R[c] || 0, q[1]); }); l.forEach(function (q, i) { var c = Math.floor(i / n); X[c + 1] = Math.max(X[c + 1] || 0, X[c] + (q[1] ? R[c] : 0) + tw(q[0], 11) + 16); });
+  var top = bare ? -2 : 13;                            // bare = without its title
+  return { w: Math.max(X[X.length - 1] - 16, bare ? 0 : tw('Signs', 11.5, true)), h: 17 * n + (bare ? -3 : 13), n: l.length, draw: function (x, y) { out.length = 0; if (!bare) out.push(['t', 'tt', 'l', r1(x), r1(y + 9), 'Signs']); l.forEach(function (q, i) { var c = Math.floor(i / n), X0 = x + X[c], Y = y + top + 11 + 17 * (i % n); q[2](r1(X0 + R[c] / 2 - 4), r1(Y)); out.push(['t', 'z', 'l', r1(X0 + (q[1] ? R[c] : 0)), r1(Y + 4), q[0]]); }); return out.slice(); } };
+}
 // The key of a colour mode: title, scale with the range that is there now (scaleKey of the rig view), or the fluids of the spread. draw(x, y) gives the same number of shapes every time
 function keyBox(v, mode, say, A, cols, seen) {
+  if (mode === 'signs') return signBox(v, A, cols);
   if (mode === 'fluid') { var l = fluidsOf(v, A, seen); if (!l.length) l = [['', 'nothing flows now']]; var head = 'Fluids, where they flow now', n = Math.ceil(l.length / (cols || 1)), cw = [0]; l.forEach(function (q, i) { var c = Math.floor(i / n); cw[c + 1] = Math.max(cw[c + 1] || 0, cw[c] + 48 + tw(q[1], 11)); });
     return { w: Math.max(cw[cw.length - 1] - 10, tw(head, 11.5, true)), h: 13 + 14 * n, n: l.length, draw: function (x, y) { var a = [['t', 'tt', 'l', r1(x), r1(y + 9), head]]; FLUIDS.forEach(function (k, i) { var q = l[i], X = x + cw[q ? Math.floor(i / n) : 0], Y = y + 21 + 14 * (i % n); a.push(['p', q && q[0] ? 'hs-' + q[0] : 'hs-well', q && q[0] ? poly([[X, Y], [X + 26, Y]]) : ''], ['p', 'flow', q && q[0] ? poly([[X, Y], [X + 26, Y]]) : ''], ['t', 'z', 'l', r1(X + (q && !q[0] ? 0 : 32)), r1(Y + 4), q ? q[1] : '']); }); return a; } }; }
   var R = rig().scaleKey(v, mode, { fmt: say.fmt, fmtParts: say.parts, units: say.units }), a0 = tw(R.min, 11) + 7, b0 = tw(R.max, 11) + 7, nat = Math.max(mode === 'erosion' ? 190 : 144, tw(R.title, 11.5, true) + 4, a0 + b0 + 2), W = Math.max(cols > 4 ? cols : 0, nat), M = [], few = function (w) { M = R.marks.map(function (q) { var t = tw(q[1], 11) / 2, x = q[0] * w; return [x, x - t > a0 && x + t < w - b0 ? q[1] : '']; }); return M.filter(function (q) { return q[1]; }).length; };
   while (few(W) < Math.min(2, R.marks.length) && W < 250 && !(cols > 4)) W += 10; var c = W / 9; return { w: W, h: 38, draw: function (x, y) { var a = [['t', 'tt', 'l', r1(x), r1(y + 9), R.title]], i; for (i = 0; i < 9; i++) a.push(['p', MODES[mode][0] + i, poly([[x + W * edge(mode, i), y + 19], [x + W * edge(mode, i + 1), y + 19]])]); a.push(['p', 'tk-t', M.map(function (q) { return poly([[x + q[0], y + 14.5], [x + q[0], y + 25]]); }).join('')]); M.forEach(function (q) { if (q[1]) a.push(['t', 'z', 'm', r1(x + q[0]), r1(y + 35), q[1]]); }); a.push(['t', 'z', 'l', r1(x), r1(y + 35), R.min], ['t', 'z', 'r', r1(x + W), r1(y + 35), R.max]); return a; } };
 }
-// the key in the quietest place, in the arrangement (one to four columns) that covers least. k = px per unit of the sheet, the key itself is drawn in px → {q, p}
+// the key in the quietest place, in the arrangement (one to four columns; a scale has one) that covers least. k = px per unit of the sheet, the key itself is drawn in px → {q, p}
 function keyPlace(v, mode, say, A, layers, win, px, py, more, k, seen) {
-  var best = null; [1, 2, 3, 4].forEach(function (c) { if ((c > 1 && mode !== 'fluid') || (best && !best.p[2])) return; var q = keyBox(v, mode, say, A, c, seen), w = q.w + 16, p; if ((w + 6) / k > win[2]) return; p = quiet(layers, A, win, (w + 6) / k, (q.h + 20) / k, px, py, more); if (!best || p[2] < best.p[2]) best = { q: q, p: p }; });
+  var best = null; [1, 2, 3, 4].forEach(function (c) { if ((c > 1 && mode !== 'fluid' && mode !== 'signs') || (best && !best.p[2])) return; var q = keyBox(v, mode, say, A, c, seen), w = q.w + 16, p; if ((w + 6) / k > win[2]) return; p = quiet(layers, A, win, (w + 6) / k, (q.h + 20) / k, px, py, more); if (!best || p[2] < best.p[2]) best = { q: q, p: p }; });
   return best;
 }
 // The quietest place for something of w x h units in the window [x, y, w, h]: nothing of the drawing under it, else as little as can be, and near to px, py. Raster of 6 units. → [x, y, fields covered]
@@ -87185,14 +87203,16 @@ var serial = 0;                                                            // se
 var VIEWS = { wellhead: ['wellhead', 'esd', 'desander', 'choke'], separator: ['separator'], tanks: ['surge2', 'surge', 'gauge', 'pump'], flare: ['flare', 'lp'], process: ['heaterChoke', 'heater', 'separator'] };
 function clamp(x, a, b) { return Math.max(a, Math.min(b, x)); }
 function mount(el, o) {
-  var doc = el.ownerDocument || G.document, D = G.WTS_simView, R = rig(), over = false, paused = false, W = 0, H = 0, ins = o.insets || { top: 0, bottom: 0, left: 0, right: 0, card: null }, root, svg, scr, low, top, hint, voice, car, ro = null, A = null, last = null, tV = -1e9, tN = -1e9, dirty = true;
+  var doc = el.ownerDocument || G.document, D = G.WTS_simView, R = rig(), over = false, paused = false, W = 0, H = 0, base = o.insets || { top: 0, bottom: 0, left: 0, right: 0, card: null }, foot = 0, footAt = '', ins = base, root, svg, scr, low, top, hint, voice, car, ro = null, A = null, last = null, tV = -1e9, tN = -1e9, dirty = true;
   // the view: z = zoom, ax = how many box widths the sheet is wide at zoom 1 (over 1 only on a phone), cx, cy = the middle of what is in sight as shares of the sheet, off = px moved to make room for an open card, own = the user has moved it
   var z = 1, ax = 1, cx = 0.5, cy = 0.5, off = [0, 0], own = false, aim = false, pages = false, glide = null, asked = o.options.sheet === true, refused = false, full = false, vb = null, geo = '', letters = 1, dressed = '', boxed = '';
   var sel = null, hov = null, cur = null, max = false, ptr = {}, press = null, engaged = -1e9, hintT = 0, lastClick = { t: -1e9, x: 0, y: 0 }, tHov = 0;
   // choices of the menus: colour mode, fluids in colour, labels, the key; pipe = the line the user has marked; rest = what the pointer rests on; pop = the list beside it; flash = a new alarm shows its place once
-  var overlay = MODES[o.overlay] ? o.overlay : 'phase', fluids = o.options.fluids === true, labels = step(o.labels), keyOn = o.options.legend !== false, calm = o.reducedMotion, pipe = null, rest = null, pop = null, shown1 = null, flash = null, keyBx = null, tKey = 0, keyDue = false, parts = null, tName = -1e9, told = null, tStat = 0;
+  var overlay = MODES[o.overlay] ? o.overlay : 'phase', fluids = o.options.fluids === true, labels = step(o.labels), keyOn = o.options.legend === undefined ? 'auto' : o.options.legend ? 'asked' : '', calm = o.reducedMotion, pipe = null, rest = null, pop = null, shown1 = null, flash = null, keyBx = null, tKey = 0, keyDue = false, parts = null, tName = -1e9, told = null, tStat = 0;
   function step(m) { return m === 'equip' || m === 'off' ? m : 'all'; }
   function mode() { return overlay !== 'phase' ? overlay : fluids ? 'fluid' : ''; }
+  // what the legend over the picture shows: the key of the colour mode ('auto' = from the start), else the signs once the user has asked for them; '' = nothing
+  function keyMode() { return keyOn && (mode() || (keyOn === 'asked' ? 'signs' : '')); }
   var say = { fmt: o.fmt, parts: o.fmtParts, units: o.units }, stats = { quality: 'high', drawCalls: 0, triangles: 0, dpr: 1, lowPerf: false, cpuMs: 0, writes: 0 }, canPick = !!o.onPick || o.host !== 'sim';
   var now = function () { return G.performance && G.performance.now ? G.performance.now() : 0; };
   // ── the window on the sheet ──
@@ -87210,6 +87230,18 @@ function mount(el, o) {
   // the full sheet: when the user asks for it, and by itself in full screen when its letters keep 11 px there
   function wantFull(v) { if (asked) return true; if (!max || refused) return false; var b = room(), p = paper(v); return Math.min(b[0] / p[0], b[1] / p[1]) >= 1; }
   function anew() { A = null; pages = false; z = ax = 1; cx = cy = 0.5; own = false; off = [0, 0]; geo = ''; }
+  // The signs the user has asked for. On the sheet they would cover pipes and readings: they stand in the free band above it when the page has one (insets.band, px), else in
+  // a strip below it (foot px high) and the sheet gets that much lower, as long as it keeps its detail (signs that go away need no words) and stays in sight whole (not on a
+  // low phone). Else over its quietest corner. As few rows as the width allows; a phone keeps its lower right corner free
+  var signAt = '';
+  function rowsOf(v, bare) { var b = W - base.left - base.right - 24 - (A.small ? 56 : 0), n = signBox(v, A, 1).n, r = 0, q; do { q = signBox(v, A, Math.ceil(n / ++r), bare); } while (q.w > b && r < n); return q; }
+  function setFoot(n) { foot = n; ins = { top: base.top, bottom: base.bottom + foot, left: base.left, right: base.right, card: base.card }; }
+  function detail() { return [A.small, A.mid, A.few, !!A.page].join(); }
+  function lay(v) { var q = plan(v); A = arrange(v, q); vb = [q.w, q.h]; stats.scale = q.k; letters = q.f; }
+  function makeFoot(v) {
+    var on = !full && keyMode() === 'signs', id = [on, v.key, v.src, W, H, base.top, base.bottom, base.left, base.right, base.band, labels].join(), d; if (id === footAt) return; footAt = id; setFoot(0); if (!on) return;
+    lay(v); geo = ''; if (rowsOf(v, true).h + 14 <= (base.band || 0)) { signAt = 'band'; return; } d = detail(); setFoot(rowsOf(v).h + 20); lay(v); signAt = 'foot'; if (detail() !== d || room()[1] / scale() < vb[1] - 1) { setFoot(0); signAt = ''; }
+  }
   // the place of an item, or of a pipe: seg:<line> or seg:<run>
   function pipes(id) { var l = id.slice(4), r = last.runs[l], all = Object.keys(A.route).filter(function (q) { return q === l || (r && (r.lines.indexOf(q) >= 0 || last.lines[q].run === l)); }), on = all.filter(function (q) { return last.lines[q].st === 'flow'; }); return on.length ? on : all; }      // the pipes of a run that flow now
   function spot(id) {
@@ -87232,9 +87264,9 @@ function mount(el, o) {
   }
   // ── drawing ──
   function draw() {
-    var t = now(), v = last, s, op = { at: null, mode: mode() }; if (!v || !W || !H || over) return; if (wantFull(v) !== full) { full = !full; anew(); } var id = [v.key, v.src, v.sizes, v.items.heaterChoke.pos, W, H, ins.top, ins.bottom, ins.left, ins.right, full, labels === 'all', own ? ownTag(v) : ''].join();
+    var t = now(), v = last, s, op = { at: null, mode: mode() }; if (!v || !W || !H || over) return; if (wantFull(v) !== full) { full = !full; anew(); } makeFoot(v); var id = [v.key, v.src, v.sizes, v.items.heaterChoke.pos, W, H, ins.top, ins.bottom, ins.left, ins.right, full, labels === 'all', own ? ownTag(v) : ''].join();
     if (full) { letters = 1; op.at = clock(); s = sheet(v, say, op); A = s.A; vb = [s.w, s.h]; if (geo !== id && !own) { ax = 1; z = 1; z = Math.max(1, 1 / scale()); if (z > 1) { cx = cy = 0; tell('Drag to see the rest of the sheet', 4000); } else cx = cy = 0.5; } }
-    else { if (!A || geo !== id) { var q = plan(v); A = arrange(v, q); vb = [q.w, q.h]; stats.scale = q.k; letters = q.f; } s = shapes(v, A, say, op); }
+    else { if (!A || geo !== id) lay(v); s = shapes(v, A, say, op); }
     layers = s.layers; stats.writes = scr.write(s.layers); dress(); if (geo !== id) { geo = id; if (aim) { aim = false; if (sel && spot(sel)) centre([sel]); } clear(); keyDue = true; } mark(); if (!building) { name(t); if (shown1) showPop(shown1); if (keyDue && !tKey) putKey(t); else if (keyBx) putKey(t, true); } dirty = false; stats.cpuMs = now() - t; stats.shapes = scr.count();
   }
   var building = true, layers = null, spotAt = '', spotXY = [0, 0];
@@ -87251,8 +87283,11 @@ function mount(el, o) {
   // ── the key of a colour mode: over the quietest corner of what is in sight ──
   function cardAt(x, k) { var c = ins.card, i, l = []; if (c) for (i = 0; i < 9; i++) l.push({ x: x[0] + (c.x - ins.left) / k, y: x[1] + (c.y - ins.top) / k, w: c.w / k, h: c.h / k }); return l; }      // an open card, as something nothing may stand under
   function putKey(t, same) {
-    if (!same) { tKey = t; keyDue = false; } var m = mode(), v = last; if (!m || !keyOn || full || !vb || !layers) { if (keyBx) { keyBx = null; cor.write([[]]); corner.setAttribute('style', 'display:none'); } return; }
-    var q, w, h1; if (!same || !keyBx) { var b = room(), k = scale(), x = win(), g = keyPlace(v, m, say, A, layers, [x[0] + 4 / k, x[1] + 4 / k, b[0] / k - 8 / k, b[1] / k - 8 / k], x[0], x[1] + b[1] / k, cardAt(x, k), k, seenF), p; if (!g) return; q = g.q; p = g.p; w = q.w + 16; h1 = q.h + 14; keyBx = { x: Math.round(ins.left + (p[0] - x[0]) * k + 3), y: Math.round(ins.top + (p[1] - x[1]) * k + 3), w: w, h: h1, over: p[2], q: q }; corner.setAttribute('viewBox', '0 0 ' + r1(w) + ' ' + r1(h1)); corner.setAttribute('style', 'left:' + keyBx.x + 'px;top:' + keyBx.y + 'px;width:' + r1(w) + 'px;height:' + r1(h1) + 'px'); }
+    if (!same) { tKey = t; keyDue = false; } var m = keyMode(), v = last; if (!m || full || !vb || !layers) { if (keyBx) { keyBx = null; cor.write([[]]); corner.setAttribute('style', 'display:none'); } return; }
+    var q, w, h1; function put1() { corner.setAttribute('viewBox', '0 0 ' + r1(w) + ' ' + r1(h1)); corner.setAttribute('style', 'left:' + keyBx.x + 'px;top:' + keyBx.y + 'px;width:' + r1(w) + 'px;height:' + r1(h1) + 'px'); }
+    if (m === 'signs' && same && keyBx && keyBx.m === m) return;
+    if (m === 'signs' && signAt) { q = rowsOf(v, signAt === 'band'); w = q.w + 16; h1 = q.h + 14; keyBx = { x: signAt === 'band' ? Math.round(W - ins.right - w - 4) : ins.left + 4, y: Math.round(signAt === 'band' ? ins.top - h1 - 2 : H - ins.bottom + 3), w: w, h: h1, over: 0, q: q }; put1(); }
+    else if (!same || !keyBx) { var b = room(), k = scale(), x = win(), g = keyPlace(v, m, say, A, layers, [x[0] + 4 / k, x[1] + 4 / k, b[0] / k - 8 / k, b[1] / k - 8 / k], x[0], x[1] + b[1] / k, cardAt(x, k), k, seenF), p; if (!g) return; q = g.q; p = g.p; w = q.w + 16; h1 = q.h + 14; keyBx = { x: Math.round(ins.left + (p[0] - x[0]) * k + 3), y: Math.round(ins.top + (p[1] - x[1]) * k + 3), w: w, h: h1, over: p[2], q: q }; put1(); }
     else { w = keyBx.w; h1 = keyBx.h; q = m === 'fluid' ? keyBx.q : keyBox(v, m, say, A, w - 16); if (keyBx.m !== m || q.w > w - 15 || (m === 'fluid' && fluidsOf(v, A, seenF).length > q.n)) { keyDue = true; tKey = 0; } } keyBx.m = m;
     cor.write([[['p', 'lab', rect(0.6, 0.6, w - 1.2, h1 - 1.2)]].concat(q.draw(8, 7))]);
   }
@@ -87389,13 +87424,13 @@ function mount(el, o) {
       if (o.onStats && t - tStat >= 1000) { tStat = t; o.onStats(stats); }
     },
     setPaused: function (b) { paused = !!b; letGo(); if (b && pop) { hidePop(); flash = null; } if (!b) { tV = -1e9; dirty = true; } }, resize: function () { if (over || !el.clientWidth || !el.clientHeight) return; if (el.clientWidth === W && el.clientHeight === H) return; W = el.clientWidth; H = el.clientHeight; place(); },
-    setInsets: function (i) { if (over || !i) return; ins = { top: +i.top || 0, bottom: +i.bottom || 0, left: +i.left || 0, right: +i.right || 0, card: i.card || null }; keyDue = true; place(); if (A) clear(); }, setInteraction: function (i) { var m = !!(i && i.max); if (m === max) return; max = m; if (!m) refused = false; if (svg) { dress(); if (last) draw(); } },
+    setInsets: function (i) { if (over || !i) return; base = { top: +i.top || 0, bottom: +i.bottom || 0, left: +i.left || 0, right: +i.right || 0, card: i.card || null, band: +i.band || 0 }; setFoot(foot); keyDue = true; place(); if (A) clear(); }, setInteraction: function (i) { var m = !!(i && i.max); if (m === max) return; max = m; if (!m) refused = false; if (svg) { dress(); if (last) draw(); } },
     select: function (id) { if (over) return; sel = id || null; if (id) pipe = null; if (A) { clear(); mark(); if (o.onPick ? shown1 && (!shown1.key || shown1.id !== sel) : !sel) hidePop(); pinned(); } },
     focus: function (id) { return near([String(id)]); },
     view: function (n) { if (over) return false; if (VIEWS[n]) return near(VIEWS[n]); if (n !== 'overview') return false; own = pages = false; z = ax = 1; cx = cy = 0.5; off = [0, 0]; geo = ''; if (last) draw(); return true; },
     fit: function () { if (over) return false; pages = false; z = ax = 1; cx = cy = 0.5; off = [0, 0]; own = true; if (last) draw(); setBox(); mark(); return true; }, zoomBy: function (f) { if (over || !vb || !(f > 0)) return false; zoomAt(f); return true; },
     setOverlay: function (m) { if (over) return false; overlay = MODES[m] ? m : 'phase'; keyDue = true; tKey = 0; if (last) draw(); return true; }, setLabels: function (m) { if (over) return false; m = step(m); if (m === labels) return true; labels = m; if (!full) anew(); place(); return true; }, setQuality: function () { return false; }, setAutoOrbit: function () { return false; }, setOption: function (n, x) {
-      if (over) return false; if (n === 'fluids' || n === 'legend') { if (n === 'fluids') { fluids = !!x; seenF = {}; } else keyOn = !!x; keyDue = true; tKey = 0; if (last) draw(); return true; }
+      if (over) return false; if (n === 'fluids' || n === 'legend') { if (n === 'fluids') { fluids = !!x; seenF = {}; } else keyOn = x ? 'asked' : ''; keyDue = true; tKey = 0; if (last) draw(); return true; }
       if (n !== 'sheet') return false; asked = !!x; refused = !x && max; hintT = hintT && 1; place(); return true; }, setReducedMotion: function (b) { calm = !!b; if (root) sty(root, 'data-wsv-calm', calm ? '1' : '0'); if (calm && flash) { flash = null; mark(); } },
     refreshUnits: function () { if (over) return; dirty = keyDue = true; tKey = 0; if (last) draw(); }, snapshot: function () { return over ? null : car.snapshot(); },
     legend: function () {
@@ -87403,7 +87438,7 @@ function mount(el, o) {
       if (v) v.interlocks.forEach(function (q) { var a = q.acts.map(function (x) { return v.valves[x].tag; }).join(', '); g.push({ label: q.does === 'swap' ? q.side + ', side being filled ' + (q.limit === null ? 'at its mark' : 'at ' + o.fmt(q.limit, 'percent')) + ': ' + a + ' change over' : q.causes.join(', ') + (q.button ? ', ESD button' : '') + ': ' + (q.id.slice(0, 2) === 'll' && v.interlocks.some(function (s) { return s.id === 'swap' + q.id.slice(2); }) ? 'the other side, or ' : '') + a + ' shut', sign: '◇ ' + q.no }); });
       var P = paint(), pt = function (x) { var p = sc && sc.r ? o.fmtParts(x, sc.cat) : { v: '0', u: '' }; return p; }, num = function (x) { var c = say.units && say.units.conv ? say.units.conv(x, sc.cat) : null; return c && isFinite(c.value) ? c.value : x; };       // the number itself, never read back from a text
       var sv = m === 'fluid' && v ? fluidsOf(v, A, seenF).map(function (q) { return { label: q[1], color: P['hs-' + q[0]] }; }) : [{ label: 'Oil in a vessel', color: LOOK.oil[2] }, { label: 'Water in a vessel', color: LOOK.water[2] }];
-      return { mode: overlay, title: sc ? sc.title : m ? 'Fluids' : '', min: sc && sc.r ? num(sc.r[0]) : 0, max: sc && sc.r ? num(sc.r[1]) : 0, unit: sc && sc.r ? pt(sc.r[0]).u : '', minText: sc ? sc.min : '', maxText: sc ? sc.max || (sc.r ? o.fmt(sc.r[1], sc.cat) : '') : '', marks: sc ? sc.marks : [], stops: sc ? C.scales[overlay].map(function (q) { return { t: q[0], color: paler(q[1], PALE) }; }) : [], services: sv, signs: g };
+      return { mode: overlay, title: sc ? sc.title : m ? 'Fluids' : '', min: sc && sc.r ? num(sc.r[0]) : 0, max: sc && sc.r ? num(sc.r[1]) : 0, unit: sc && sc.r ? pt(sc.r[0]).u : '', minText: sc ? sc.min : '', maxText: sc ? sc.max || (sc.r ? o.fmt(sc.r[1], sc.cat) : '') : '', marks: sc ? sc.marks : [], stops: sc ? C.scales[overlay].map(function (q) { return { t: q[0], color: paler(q[1], PALE) }; }) : [], services: sv, signs: g, shown: full || !!keyMode(), fixed: full };
     },
     dispose: function () { if (over) return; over = true; if (EV) EV.forEach(function (q) { if (q[0] && q[0].removeEventListener) q[0].removeEventListener(q[1], q[2], q[3] || false); }); if (ro) ro.disconnect(); if (car) car.end(); if (root && root.parentNode) root.parentNode.removeChild(root); root = svg = scr = low = top = hint = voice = last = A = pop = parts = corner = cor = layers = shown1 = rest = flash = null; }
   };
@@ -87424,7 +87459,7 @@ function mount(el, o) {
       if (typeof G.ResizeObserver === 'function') { ro = new G.ResizeObserver(function () { h.resize(); }); ro.observe(el); } }
   ], { gone: function () { return over; } }).then(function () { return h; });
 }
-var def = { id: 'pid', kind: '2d', label: 'P&ID', ready: false, needs: [], mount: mount, parts: { need: need, tiny: tiny, midNeed: midNeed, fitBox: fitBox, openBox: openBox, paged: paged, whole: whole, arrange: arrange, shapes: shapes, sheet: sheet, paper: paper, quiet: quiet, keyBox: keyBox, tw: tw, LOOK: LOOK, TYPE: TYPE, layers: LAY } };
+var def = { id: 'pid', kind: '2d', label: 'P&ID', ready: true, needs: [], mount: mount, parts: { need: need, tiny: tiny, midNeed: midNeed, fitBox: fitBox, openBox: openBox, paged: paged, whole: whole, arrange: arrange, shapes: shapes, sheet: sheet, paper: paper, quiet: quiet, keyBox: keyBox, tw: tw, LOOK: LOOK, TYPE: TYPE, layers: LAY } };
 Object.defineProperty(def, 'css', { enumerable: true, get: css });
 V.register(def);
 })();
@@ -87444,14 +87479,16 @@ V.register(def);
  *   register(def)                 a picture: {id, kind '3d'|'2d', label, ready, needs, mount(element, options)}, and when it wants its own answer
  *                                 isSupported(), hasLocalCopy(); css = its own rules, all under .wsv (they join the shared style sheet).
  *                                 The first of an id wins; a part that is missing refuses it, with a warning that names the part
- *   list(kind)                    [{id, kind, label, ready}], today's picture last
+ *   list(kind)                    [{id, kind, label, ready, standard}], the standard of this release first, then as registered. label = the name for a menu:
+ *                                 a new picture that is not the standard yet has "(preview)" behind its name
  *   def(id)                       the definition or null
- *   pick(kind, wanted, test)      the id to show: wanted, else the default of the kind, else today's picture. test = also pictures that are not ready
+ *   pick(kind, wanted)            the id to show: wanted when it is ready and works here, else the standard of this release, else today's picture.
+ *                                 wanted '' = the user has not chosen
  *   isSupported(id)               3D asks WTS_3d.isSupported(), 2D always works
  *   hasLocalCopy(id)              Promise: can it start without network
  *   mount(id, element, options)   Promise of a handle (METHODS and caps complete), or an Error with a code of CODES
  *   check(handle)                 names of what is missing in a handle ([] = complete)
- *   METHODS, CAPS, CODES, DEFAULTS, version
+ *   METHODS, CAPS, CODES, DEFAULTS (the standard of this release per kind), version
  * For the pictures themselves:
  *   steps(list, options)          builds in steps with a pause between them; Promise; gives up after 15 s of visible time ('timeout')
  *   carrier(root, draw, w, h)     the canvas through which a report gets its picture; draw() gives the PNG address at the moment of the call
@@ -87471,7 +87508,9 @@ var METHODS = ['frame', 'setPaused', 'resize', 'setInsets', 'setInteraction', 's
   'setQuality', 'setAutoOrbit', 'setOption', 'setReducedMotion', 'refreshUnits', 'legend', 'snapshot', 'dispose'];
 var CAPS = { live: 'yes or no', views: 'list', overlays: 'list', labels: 'list', quality: 'list', orbit: 'yes or no', zoom: 'yes or no', options: 'list', shows: 'list' };
 var CODES = ['no-webgl', 'offline', 'integrity', 'csp', 'timeout', 'build', 'contract', 'context-lost'];
-var DEFAULTS = { '3d': 'cad', '2d': 'pid' }, CLASSIC = { '3d': 'classic3d', '2d': 'classic2d' };
+// The standard of this release: what stands behind 3D and 2D as long as the user has not chosen. In 6.3 today's views; for the new pictures
+// write 'cad' and 'pid' here, the names in the menus follow by themselves.
+var DEFAULTS = { '3d': 'classic3d', '2d': 'classic2d' }, CLASSIC = { '3d': 'classic3d', '2d': 'classic2d' };
 var defs = {}, order = [];
 
 function warn(t) { try { console.warn('[WTS_simView] ' + t); } catch (e) {} }
@@ -87500,10 +87539,11 @@ function register(d) {
   return true;
 }
 function def(id) { return Object.prototype.hasOwnProperty.call(defs, id) ? defs[id] : null; }
+function standard(d) { return DEFAULTS[d.kind] === d.id; }
 function list(kind) {
-  var a = order.filter(function (id) { return !kind || defs[id].kind === kind; });
-  a = a.filter(function (id) { return !defs[id].classic; }).concat(a.filter(function (id) { return defs[id].classic; }));
-  return a.map(function (id) { var d = defs[id]; return { id: id, kind: d.kind, label: d.label, ready: d.ready }; });
+  var a = order.filter(function (id) { return !kind || defs[id].kind === kind; }), rank = function (id) { var d = defs[id]; return standard(d) ? 0 : d.classic ? 2 : 1; }, out = [];
+  [0, 1, 2].forEach(function (r) { out = out.concat(a.filter(function (id) { return rank(id) === r; })); });
+  return out.map(function (id) { var d = defs[id], st = standard(d); return { id: id, kind: d.kind, label: d.classic ? (st ? d.today : d.label) : d.label + (st ? '' : ' (preview)'), ready: d.ready, standard: st }; });
 }
 function isSupported(id) {
   var d = def(id); if (!d) return false;
@@ -87520,8 +87560,8 @@ function hasLocalCopy(id) {
 }
 // a stand-in or an old copy of the 3D module without this question: say yes, so that the host tries, as it does today
 function libraryStored() { var W = G.WTS_3d; return W && typeof W.hasLocalCopy === 'function' ? W.hasLocalCopy() : true; }
-function pick(kind, wanted, test) {
-  function usable(id) { var d = def(id); return !!d && d.kind === kind && (d.ready || !!test) && isSupported(id); }
+function pick(kind, wanted) {
+  function usable(id) { var d = def(id); return !!d && d.kind === kind && d.ready && isSupported(id); }
   return usable(wanted) ? wanted : usable(DEFAULTS[kind]) ? DEFAULTS[kind] : CLASSIC[kind] || null;
 }
 
@@ -87551,7 +87591,7 @@ function complete(o) {
   if (typeof p.getLive !== 'function') p.getLive = function () { return null; };
   p.quality = p.quality || 'auto'; p.labels = p.labels || 'all'; p.overlay = p.overlay || 'phase';
   p.orbit = p.orbit === true; p.reducedMotion = p.reducedMotion === true; p.options = p.options || {};
-  var i = p.insets || {}; p.insets = { top: +i.top || 0, bottom: +i.bottom || 0, left: +i.left || 0, right: +i.right || 0, card: i.card || null };
+  var i = p.insets || {}; p.insets = { top: +i.top || 0, bottom: +i.bottom || 0, left: +i.left || 0, right: +i.right || 0, card: i.card || null }; if (+i.band > 0) p.insets.band = +i.band;      // band: px above the picture that are free but for messages; the P&ID puts its signs there
   return p;
 }
 function mount(id, el, options) {
@@ -87677,18 +87717,18 @@ function wrap3d(h, el) {
   Object.defineProperty(w, 'stats', { enumerable: true, get: function () { return h.stats || {}; } });
   return w;
 }
-register({ id: 'classic3d', kind: '3d', label: 'Classic 3D', ready: true, needs: ['webgl2'], classic: true,
+register({ id: 'classic3d', kind: '3d', label: 'Classic 3D view', today: 'Today\'s 3D view', ready: true, needs: ['webgl2'], classic: true,
   mount: function (el, o) {
     var W = G.WTS_3d;
     if (!W || typeof W.mount !== 'function') throw fail('no-webgl', '3D view unavailable');
     return Promise.resolve(W.mount(el, o)).then(function (h) { return h ? wrap3d(h, el) : h; });
   } });
 // classic2d: the page and Mini WellOS go on drawing it themselves; it stands here so that it can be chosen
-register({ id: 'classic2d', kind: '2d', label: 'Classic 2D', ready: true, needs: [], classic: true, byHost: true,
+register({ id: 'classic2d', kind: '2d', label: 'Classic drawing', today: 'Today\'s drawing', ready: true, needs: [], classic: true, byHost: true,
   mount: function () { return Promise.reject(fail('contract', 'drawn by the page itself')); } });
 
 // ═══ 6 The door itself ══════════════════════════════════════════════════
-var api = { version: '1.0.0', METHODS: METHODS.slice(), CAPS: Object.keys(CAPS), CODES: CODES.slice(), DEFAULTS: { '3d': 'cad', '2d': 'pid' }, register: register, list: list, def: def, pick: pick,
+var api = { version: '1.0.0', METHODS: METHODS.slice(), CAPS: Object.keys(CAPS), CODES: CODES.slice(), DEFAULTS: { '3d': DEFAULTS['3d'], '2d': DEFAULTS['2d'] }, register: register, list: list, def: def, pick: pick,
   isSupported: isSupported, hasLocalCopy: hasLocalCopy, mount: mount, check: check, steps: steps, carrier: carrier };
 var waiting = V._q || []; delete V._q;
 Object.keys(api).forEach(function (k) { V[k] = api[k]; });                // the same object: the files before this one hold it

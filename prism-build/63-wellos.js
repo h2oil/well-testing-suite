@@ -189,6 +189,10 @@ function injectCss() {
         '.wos-stage{position:relative;background:var(--wos-panel);border:1px solid var(--wos-line);border-radius:8px;overflow:hidden}',
         '.wos-3d{width:100%;height:420px;position:relative}',
         '@media (max-width:700px){.wos-3d{height:300px}.wos-new .wos-3d{height:440px}}',
+        // a new picture gets more height, in step with the width of the column (--wts-it, --wts-ib: the insets of the app on a phone or tablet), at most the window
+        // below the header. In a narrow column it stays lower: higher than wide, the CAD model would open on a part of the spread
+        '@media (min-width:769px){.wos-new{container-type:inline-size}.wos-new .wos-3d{height:auto;aspect-ratio:1.4;min-height:560px;max-height:clamp(560px,calc(100vh - 84px - var(--wts-it,0px) - var(--wts-ib,0px)),900px)}}',
+        '@container (max-width:671px){.wos-new .wos-3d{min-height:440px}}',
         // nothing of a new picture may widen the page or make the stage scroll
         '.wos-new .wos-3d{overflow:hidden}',
         // a new picture reaches into every corner: the data source and the note stand in a line above it, not on it
@@ -272,7 +276,7 @@ function createController(root) {
     var model = M.makeFormModel({ seed: 5 }), formHist = {}, formAlarms = M.createAlarmManager(), formPrev = {};
     var station = null, boundStation = null, modbusState = null, baseSnap = null, liveNow = null, liveAl = [];
     // the two pictures: h = handle, busy = the mount that runs (0 = none), failed since (ms, 0 = not), lost = last loss of the graphics
-    var P3 = { kind: '3d', h: null, busy: 0, failed: 0, lost: 0 }, P2 = { kind: '2d', h: null, busy: 0, failed: 0, lost: 0 }, mounts = 0, pics = { '3d': 'classic3d', '2d': 'classic2d' }, forced = {};
+    var P3 = { kind: '3d', h: null, busy: 0, failed: 0, lost: 0 }, P2 = { kind: '2d', h: null, busy: 0, failed: 0, lost: 0 }, mounts = 0, pics = { '3d': 'classic3d', '2d': 'classic2d' }, forced = {}, lost = {}, vm = null;     // lost: what to say while today's picture stands in for one that could not start; vm: the View menu
     var block = null, blockOld = true, lastPoll = 0, mqR = null, raf = 0, last = 0, tUi = 0, tSlow = 0, tSample = 0, dirty = true;
     var logger = LOG, alSig = '', evSig = '', initing = true;
     M.VARS.forEach(function (V) { formHist[V.key] = M.makeHistory(); });
@@ -520,6 +524,7 @@ function createController(root) {
     // ── header / banner ──
     function renderHead() {
         var h = q('#wos_head'); if (!h) return;
+        var inMenu = !!(vm && document.activeElement && vm.contains(document.activeElement)), slot;
         var cfg = M.getConfig(), hasHist = !!(typeof document !== 'undefined' && document.querySelector('.nav-btn[data-p="historian"]'));
         h.innerHTML = '<span class="wos-brand">MINI WELLOS</span><span class="wos-clock" id="wos_clock">' + hms(Date.now()) + '</span>' +
             '<span class="wos-seg" role="group" aria-label="Data source"><button data-act="src" data-src="form" class="' + (u.source === 'form' ? 'on' : '') + '">Form data</button><button data-act="src" data-src="modbus" class="' + (u.source === 'modbus' ? 'on' : '') + '">Modbus data</button></span>' +
@@ -529,9 +534,47 @@ function createController(root) {
             '<span class="wos-seg"><button data-act="view" data-view="3d" class="' + (vw() === '3d' ? 'on' : '') + '">3D</button><button data-act="view" data-view="2d" class="' + (vw() === '2d' ? 'on' : '') + '">2D</button>' +
             (SX() ? '<button data-act="view" data-view="spread" class="' + (vw() === 'spread' ? 'on' : '') + '">Spread</button>' : '') + '</span>' +
             (PX() ? '<span class="wos-seg" role="group" aria-label="2D schematic"><button data-act="p2d" data-mode="spread" title="Your Modbus spread (Surge tank template)" aria-pressed="' + (pon() ? 'true' : 'false') + '" class="' + (pon() ? 'on' : '') + '">Spread</button><button data-act="p2d" data-mode="generic" title="The generic separator schematic" aria-pressed="' + (on2d() && !pon() ? 'true' : 'false') + '" class="' + (on2d() && !pon() ? 'on' : '') + '">Generic</button></span>' : '') +
+            '<span id="wos_vslot"></span>' +
             (u.source === 'modbus' && viewerExt() && cfg.tags.length ? '<button class="btn btn-secondary wos-btn" data-act="viewer" title="Full-screen viewer of every configured tag">⛶ Viewer</button>' : '') +
             '<button class="btn btn-secondary wos-btn" data-act="goto" data-p="modbus">Modbus config</button>' +
             (hasHist ? '<button class="btn btn-secondary wos-btn" data-act="goto" data-p="historian">Historian</button>' : '');
+        slot = q('#wos_vslot'); if (slot && viewMenu()) { slot.parentNode.replaceChild(vm, slot); if (inMenu) vm.firstChild.focus({ preventScroll: true }); }
+    }
+    // The View menu, one element for the life of the page: what the new picture on show can do, its switches, and the choice of the picture. The choice is one per kind for
+    // this page and the simulator page (WTS_live); it is stored only when the user picks one
+    function viewMenu() {
+        var UI = G.WTS_ui, L = G.WTS_live; if (vm) return vm; if (!UI || typeof UI.menu !== 'function' || !L || typeof L.pictures !== 'function' || !L.pictures('3d').length) return null;
+        vm = document.createElement('span'); vm.className = 'wts-m';
+        vm.innerHTML = '<button type="button" class="btn btn-secondary wos-btn" title="Zoom, switches and choice of the picture">View ▾</button><div class="wts-p wts-p--l"></div>';
+        UI.menu(vm.firstChild, vm.lastChild, { rows: viewRows, onOpen: function () {       // inside the window on a phone too
+            var p = vm.lastChild, r, over; p.style.left = ''; r = p.getBoundingClientRect(); over = r.right - (document.documentElement.clientWidth - 8); if (over > 0) p.style.left = -Math.min(over, Math.max(0, r.left - 8)) + 'px';
+        } });
+        return vm;
+    }
+    function picHandle() { var P = vw() === '3d' && !P3.failed ? P3 : new2d() ? P2 : null; return P && P.h && P.h.caps && pics[P.kind] !== 'classic' + P.kind ? P.h : null; }
+    function viewRows() {
+        var L = G.WTS_live, h = picHandle(), o = L.pictureOptions(), key = null, rows = [], flat = vw() === '2d' || (vw() === '3d' && P3.failed);
+        function does(f) { return function () { try { f(); } catch (e) {} dirty = true; }; }
+        function list(kind, head) { rows.push({ head: head }); L.pictures(kind).forEach(function (p) { rows.push({ label: p.label, checked: p.id === (forced[kind] || (kind === '2d' && P2.failed ? 'classic2d' : L.picture(kind))), view: true, run: function () { choose(kind, p.id); } }); }); }
+        if (h) {
+            if (h.caps.zoom) rows.push({ label: 'Zoom in', stay: true, view: true, run: does(function () { h.zoomBy(1.25); }) }, { label: 'Zoom out', stay: true, view: true, run: does(function () { h.zoomBy(0.8); }) }, { label: 'Fit the whole spread', view: true, run: does(function () { h.fit(); }) });
+            Array.prototype.forEach.call(h.caps.options, function (x) {
+                var on = o[x[0]] !== undefined ? o[x[0]] === true : x[2] === true, why = '';
+                if (x[0] === 'legend') { try { key = h.legend(); } catch (e) {} on = !!(key && key.shown); if (key && key.fixed) why = 'at the foot of the sheet'; }      // its own legend is on show by itself where there is room
+                rows.push({ label: x[1], checked: on, why: why, view: true, run: does(function () { L.setPictureOption(x[0], !on); h.setOption(x[0], !on); }) });
+            });
+        }
+        // the picture of the present view; both kinds where the view is neither (Spread), and 3D too while it could not start
+        if (!flat || P3.failed) list('3d', flat || vw() === 'spread' ? 'Picture in 3D' : 'Picture');
+        if (flat || vw() === 'spread') list('2d', flat && !P3.failed ? 'Picture' : 'Picture in 2D');
+        return rows;
+    }
+    function choose(kind, id) {
+        var L = G.WTS_live, P = kind === '3d' ? P3 : P2; if (id !== L.picture(kind) || id !== pics[kind] || P.failed) L.pickPicture(id);
+        if (kind === '2d' && PX()) writeP2d('generic');          // the drawing of the surge tank template would stand before it
+        if (u.view !== kind) { u.view = kind; writeUi(u); }
+        if (id !== pics[kind] || P.failed) { forced[kind] = lost[kind] = ''; P.failed = 0; P.busy = 0; endPic(P); }
+        renderHead(); applyView(); dirty = true; updateUi(); draw2d(displayState()); drawTrends();
     }
     function renderBanner() {
         var b = q('#wos_banner'); if (!b) return;
@@ -877,7 +920,13 @@ function createController(root) {
     }
 
     // ── 3D ──
-    function show3dNote(t) { var n = q('#wos_note'); if (n) { n.textContent = t || ''; n.style.display = t ? '' : 'none'; } }
+    // the line of the stage: t, or what there is to say about the picture on show
+    function show3dNote(t) {
+        var n = q('#wos_note'), v3 = vw() === '3d';
+        t = t || (v3 ? (P3.failed ? '3D view unavailable on this device — showing the 2D schematic' : lost['3d']) : on2d() && !pon() ? lost['2d'] : '') || '';
+        if (n) { n.textContent = t; n.style.display = t ? '' : 'none'; }
+    }
+    function sayInstead(P, what) { var L = G.WTS_live, n = {}; ['3d', '2d'].forEach(function (k) { L.pictures(k).forEach(function (p) { n[p.id] = p.label; }); }); lost[P.kind] = 'The ' + n[pics[P.kind]] + ' ' + what + '. ' + n['classic' + P.kind] + ' is used instead.'; }
     function applyView() {
         plainFirst(); choosePics(); forgive();
         var d3 = q('#wos_3d'), cv = q('#wts_cv'), sh = q('#wos_sheet'), want3d = vw() === '3d' && !P3.failed, want2 = P2.on = new2d(), spv = vw() === 'spread';
@@ -894,8 +943,7 @@ function createController(root) {
         if (want3d) { mountPic(P3); if (P3.failed) return; } else hush(P3, true);
         if (want2) { mountPic(P2); if (P2.failed) return; } else hush(P2, true);
         if (want3d && u.source === 'modbus') clear2d();     // the live 2D picture would freeze under the 3D view
-        if (vw() === '3d' && P3.failed) show3dNote('3D view unavailable on this device — showing the 2D schematic');
-        else if (!want3d) show3dNote('');
+        if (!want3d) show3dNote('');
         if (want3d) hush(P3, false); if (want2) hush(P2, false);
         if (pMounted || PX()) plainSync();
     }
@@ -913,13 +961,13 @@ function createController(root) {
     function mountPic(P) {
         if (P.h || P.busy || P.failed || disposed) return;
         var d3 = P.kind === '3d', id = pics[P.kind], V = G.WTS_simView, W = G.WTS_3d, el = q(d3 ? '#wos_3d' : '#wos_sheet'), ok = true;
-        function fail() { P.failed = Date.now(); applyView(); dirty = true; if (!d3) draw2d(displayState()); }
+        function fail() { if (!d3 && id !== 'classic2d') sayInstead(P, 'could not start'); P.failed = Date.now(); applyView(); dirty = true; if (!d3) draw2d(displayState()); }
         if (d3) try { ok = V ? !!(W && typeof W.mount === 'function') && V.isSupported(id) : !!(W && typeof W.mount === 'function' && W.isSupported()); } catch (e) { ok = false; }
         if (!ok || !el) { P.failed = Date.now(); applyView(); return; }
         var tok = P.busy = ++mounts, L = G.WTS_live || {};
         if (d3) show3dNote('Loading 3D view…');
         // no onPick and no onAction: a picture marks the item itself, and nothing in it looks operable
-        var o = { host: 'wellos', quality: 'auto', labels: 'all', overlay: 'phase', orbit: false, intro: false, reducedMotion: calm(),
+        var o = { host: 'wellos', options: typeof L.pictureOptions === 'function' ? L.pictureOptions() : {}, quality: 'auto', labels: 'all', overlay: 'phase', orbit: false, intro: false, reducedMotion: calm(),
             getState: function () { return u.source === 'form' ? model.state() : null; }, getLive: liveBlock,
             onError: function (err, fatal) {
                 if (!fatal || disposed || (P.busy !== tok && P.tok !== tok)) return;
@@ -928,7 +976,8 @@ function createController(root) {
                 var again = d3 && Date.now() - P.lost > 60000; P.lost = Date.now();
                 if (again && document.hidden) return;
                 if (!again) P.failed = Date.now();
-                applyView(); dirty = true;
+                if (!d3) sayInstead(P, 'stopped');
+                applyView(); dirty = true; if (!d3) draw2d(displayState());
             } };
         if (typeof L.fmtU === 'function') o.fmt = L.fmtU;
         if (typeof L.fmtParts === 'function') o.fmtParts = L.fmtParts;
@@ -936,12 +985,13 @@ function createController(root) {
         var p; try { p = V ? V.mount(id, el, o) : W.mount(el, o); } catch (e) { p = Promise.reject(e); }
         Promise.resolve(p).then(function (h) {
             if (disposed || tok !== P.busy) { try { h.dispose(); } catch (e) {} return; }
-            P.h = h; P.tok = tok; P.busy = 0; if (d3) show3dNote('');
+            P.h = h; P.tok = tok; P.busy = 0; if (id !== 'classic' + P.kind) lost[P.kind] = ''; show3dNote('');
             hush(P, !(d3 ? vw() === '3d' : new2d()));
         }, function (e) {
             if (disposed || tok !== P.busy) return;
             P.busy = 0;
-            if (e && e.code === 'contract' && id !== 'classic' + P.kind) { forced[P.kind] = 'classic' + P.kind; applyView(); dirty = true; if (!d3) draw2d(displayState()); return; }     // an incomplete picture: today's one
+            // an incomplete picture, or a 3D one that cannot be built: today's one, with a line that says so
+            if (e && (e.code === 'contract' || (d3 && /^(build|timeout)$/.test(e.code))) && id !== 'classic' + P.kind) { sayInstead(P, 'could not start'); forced[P.kind] = 'classic' + P.kind; applyView(); dirty = true; if (!d3) draw2d(displayState()); return; }
             fail();
         });
     }

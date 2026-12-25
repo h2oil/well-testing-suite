@@ -5,4 +5,10 @@
 module.exports = [
   // ── shared ──
   { route: 'home', at: /^page\.lines(\.|$)/, reason: 'the Job card is the job line now: it has no heading, a page without results is named in the line', section: '3.14' },
+  // ── simulator ── (three texts, no number)
+  { route: 'wts', at: /^model\.results\.0\.title$/, reason: 'the picture has the heading "Process view", before it stood under "Charts"', section: '4.1' },
+  { route: 'wts', at: /^(model\.results\.1|json\.results\.\d+)\.items\.2\.label$/, reason: 'H-101 is called "Line heater" everywhere: it is drawn and simulated with a burner', section: '4.1' },
+  { route: 'wts', at: /^(fingerprint|run\.(outputs|run|shown)|csv@\d+)$/, reason: 'hashes and CSV of these two texts', section: '4.1' },
+  { route: 'wts', at: /^page\.lines(\.|$)/, reason: 'one more heading on the page moves the list of lines by one; the values are compared in model, csv and json', section: '4.1' },
+  { route: 'project', at: /^project\.storage\.keys\.wts_report_snapshots\.wts\.results\.0\.items\.(2\.label|9\.value)$/, reason: 'the kept report of the simulator page holds the name of H-101, and one pressure in it follows 1,5', section: '4.1' },
 ];

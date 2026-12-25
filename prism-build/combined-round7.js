@@ -11429,9 +11429,9 @@ var INPUT_FOR = { wellhead: 'wts_Pwh', esd: 'wts_Pwh', choke: 'wts_bean', heater
 var DEF_COL = { gas: '#b8d4f0', oil: '#c98a2b', water: '#1f7fe0', emulsion: '#a08650', sand: '#c4a46b' };
 var PREF_DEFAULTS = { mode: '3d', labels: 'all', overlay: 'phase', quality: 'auto', speed: 10,
     legend: false, trends: false, trends2d: true, orbit: false, ctl: null, ctlUser: null,
-    // 6.3 the pictures (49-calc-simview.js): the chosen one per button, picOpt = its own switches ({section: true}); picTest = also offer
-    // pictures that are not ready (a device setting without a switch in the app)
-    pic3d: 'cad', pic2d: 'pid', picTest: false, picOpt: null };        // trends = the 3D panel, trends2d = the strip under the 2D drawing
+    // 6.3 the pictures (49-calc-simview.js): the one the user has picked per button. '' = he has not picked any: then the standard of the
+    // release stands (WTS_simView.DEFAULTS), and nothing is stored. picOpt = the picture's own switches he has set ({section: true})
+    pic3d: '', pic2d: '', picOpt: null };        // trends = the 3D panel, trends2d = the strip under the 2D drawing
 // v3.3.4 operator line-up prefs: ctl = the last getControls(); ctlUser = the groups the operator changed by hand ({surge, gauge,
 // surge2, desander: true}). Only those groups are restored on the next start, so an engine default line-up change (v3.3.4: T-201
 // A fills while B transfers, auto-divert on) reaches a user who never touched T-201. Prefs written before v3.3.4 have no ctlUser:
@@ -12010,7 +12010,8 @@ var CSS = [
 '.wtsl-viz[data-bp=sm] .wtsl-only-sm{display:inline-flex!important}',
 '.wtsl-viz[data-bp=sm] .wtsl-hide-sm{display:none!important}',
 '.wtsl-viz[data-bp=md] .wtsl-hide-md{display:none!important}',
-'.wtsl-viz[data-bp=md] .wtsl-txt-md,.wtsl-viz[data-tight] .wtsl-txt-md{display:none}',      // data-tight: fitBar()
+'.wtsl-viz[data-bp=md] .wtsl-txt-md,.wtsl-viz[data-tight] .wtsl-txt-md{display:none}',      // data-tight and data-short: fitBar()
+'.wtsl-viz[data-short] :is([data-act=viewmenu],.wtsl-maxb) .wtsl-txt-md,.wtsl-viz[data-short] .wtsl-tb .wtsl-cap.wtsl-sep{display:none}',
 // v3.3.4 review: the Rig-up button keeps its text at md (the icon alone reads as a chart control); at sm the button is hidden and
 // the More menu carries Rig-up
 
@@ -12238,6 +12239,7 @@ var CSS = [
 '.wtsl-legend .ln{width:16px;height:4px;border-radius:2px;display:inline-block;flex:none;background:#c9d1d9}.wtsl-legend .sg{display:flex;margin-right:0}.wtsl-legend .sg b{align-self:flex-start;min-width:22px;text-align:center;font:600 11px/1.2 system-ui;color:#e6edf3;flex:none}',
 '.wtsl-legend .cb{height:8px;border-radius:4px;margin:2px 0 2px}',
 '.wtsl-legend .cbl{display:flex;justify-content:space-between;font:10px/1.2 var(--hmi-mono);color:#8b949e}',
+'.wtsl-legend .cbm{position:relative;height:16px;font:10px/1.2 var(--hmi-mono);color:#8b949e}.wtsl-legend .cbm i{position:absolute;top:0;padding-top:5px;transform:translateX(-50%);font-style:normal}.wtsl-legend .cbm i::before{content:"";position:absolute;left:50%;top:0;height:5px;border-left:1px solid #8b949e}',
 '.wtsl-legend .note{margin-top:6px;font-size:10px;color:#6e7681;line-height:1.3}',
 '.wtsl-trends{position:absolute;z-index:10;right:10px;bottom:10px;padding:8px 10px;border-radius:10px;background:rgba(13,17,23,.9);border:1px solid var(--hmi-line);',
 ' display:grid;grid-template-columns:160px 160px;gap:6px 10px}',
@@ -12271,6 +12273,19 @@ var CSS = [
 '.wtsl-viz[data-pic]:not([data-pic^=classic]){--hmi-glass:#0d1117;--hmi-glass-strong:#0d1117;--hmi-solid:#0d1117}',
 '.wtsl-viz[data-pic]:not([data-pic^=classic]) :is(.wtsl-legend,.wtsl-trends,.wtsl-icard,.wtsl-drawer,.wtsl-vin){background:#0d1117}',
 '.wtsl-viz[data-pic]:not([data-pic^=classic]):not([data-bp=sm]) .wtsl-legend{max-height:calc(100% - 144px - var(--tbx,0px));overflow:auto}.wtsl-viz[data-bp=sm][data-pic]:not([data-pic^=classic]) .wtsl-legend{max-height:calc(100% - 64px);overflow:auto}',
+'.wtsl-viz[data-pic]:not([data-pic^=classic]) .wtsl-alarm[data-sev=alarm]{background:#3a1113}.wtsl-viz[data-pic]:not([data-pic^=classic]) .wtsl-alarm[data-sev=warn]{background:#342708}.wtsl-viz[data-pic]:not([data-pic^=classic]) .wtsl-alarm[data-sev=hyd]{background:#0c213c}',
+'.wtsl-viz[data-pic]:not([data-pic^=classic]) .wtsl-alarm.banner.trip{background:#461012}.wtsl-viz[data-pic]:not([data-pic^=classic]) .wtsl-alarm.banner.manual{background:#3a2b06}.wtsl-viz[data-pic]:not([data-pic^=classic]) .wtsl-alarm.isrtn{opacity:1;filter:saturate(.45)}',
+/* …and they get the height of the window below the header (--wts-it and --wts-ib: the insets of the app on a phone or tablet). A phone keeps its heights */
+'@media (min-width:769px){.wtsl-viz[data-pic]:not([data-pic^=classic]):not(.is-max){height:clamp(560px,calc(100vh - 84px - var(--wts-it,0px) - var(--wts-ib,0px)),900px)}',
+' .wtsl-viz[data-bp=sm][data-pic]:not([data-pic^=classic]):not(.is-max) .wtsl-stage{flex:1 1 0;height:auto;min-height:0}}',
+/* the trends stand in one row below them, and the picture ends above that row (computeInsets): no tag lies under it */
+'.wtsl-viz[data-pic]:not([data-pic^=classic]):not([data-bp=sm]) .wtsl-trends{left:10px;grid-template-columns:repeat(4,minmax(0,1fr))}.wtsl-viz[data-pic]:not([data-pic^=classic]):not([data-bp=sm]) .wtsl-trends.has5{grid-template-columns:repeat(5,minmax(0,1fr))}.wtsl-viz.card-open[data-bp=md][data-pic]:not([data-pic^=classic]) .wtsl-trends{grid-template-columns:repeat(2,minmax(0,1fr))}',
+/* the band between toolbar and picture carries what comes and goes, so that nothing of it stands on a tag: PAUSED and the alarm line at the left, messages at the right.
+   On a phone the band is missing: a message stands over the sky of the 3D picture, over the foot of the sheet */
+'.wtsl-viz[data-pic]:not([data-pic^=classic]):not([data-bp=sm]) .wtsl-alarm{left:10px;transform:none;max-width:calc(50% - 14px)}.wtsl-viz[data-pic]:not([data-pic^=classic]):not([data-bp=sm])[data-paused] .wtsl-alarm{left:92px;max-width:calc(50% - 96px)}',
+'.wtsl-viz[data-pic]:not([data-pic^=classic]):not([data-bp=sm]) .wtsl-toasts{left:auto;right:10px;bottom:auto;top:calc(55px + var(--tbx,0px));align-items:flex-end;max-width:calc(50% - 14px)}.wtsl-viz[data-pic]:not([data-pic^=classic]):not([data-bp=sm]) .wtsl-toast{max-width:100%;flex-wrap:nowrap}.wtsl-viz[data-pic]:not([data-pic^=classic]):not([data-bp=sm]) .wtsl-icard{top:calc(106px + var(--tbx,0px))}',
+'.wtsl-viz[data-pic]:not([data-pic^=classic]):not([data-bp=sm]) .wtsl-notice{left:auto;right:10px;top:calc(55px + var(--tbx,0px));max-width:calc(50% - 14px)}',
+'.wtsl-viz[data-bp=sm][data-mode="3d"][data-pic]:not([data-pic^=classic]) .wtsl-toasts{top:10px;bottom:auto}',
 'body.wtsl-max{overflow:hidden!important}',
 '.wtsl-viz.is-max{position:fixed;inset:0;z-index:1000;height:auto!important;border-radius:0;',
 ' padding:env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left)}',
@@ -12379,8 +12394,8 @@ function readPrefs() {
                 p.ctlUser = cu;
             }
             if (o.cushion !== undefined) p.cushion = cushionPrefs(o.cushion);
-            ['pic3d', 'pic2d'].forEach(function (k) { if (typeof o[k] === 'string' && /^[a-z][a-z0-9]{0,23}$/.test(o[k])) p[k] = o[k]; });
-            p.picTest = o.picTest === true;
+            // the test builds of 6.3 wrote 'cad' and 'pid' with every setting, picked or not (their picTest: false tells): that is no choice
+            ['pic3d', 'pic2d'].forEach(function (k) { if (typeof o[k] === 'string' && /^[a-z][a-z0-9]{0,23}$/.test(o[k]) && !(o.picTest === false && o[k] === (k === 'pic3d' ? 'cad' : 'pid'))) p[k] = o[k]; });
             p.picOpt = picOptions(o.picOpt);
         }
     } catch (e) {}
@@ -12400,14 +12415,17 @@ function picOptions(o) {
 // ── the door to the pictures (WTS_simView, round 9): loaded after this file, so it is looked up at every use. Without it (a build of some
 // rounds only) the page keeps today's way: WTS_3d behind 3D, its own drawing behind 2D ──
 function door() { var V = G.WTS_simView; return V && typeof V.pick === 'function' && typeof V.mount === 'function' ? V : null; }
-function pickPic(kind, p) { var V = door(); return (V && V.pick(kind, p['pic' + kind], p.picTest)) || 'classic' + kind; }
+function pickPic(kind, p) { var V = door(); return (V && V.pick(kind, p['pic' + kind])) || 'classic' + kind; }
+// the pictures that can be chosen behind a button; a single one is no choice
+function picList(kind) { var V = door(), l = V ? Array.prototype.filter.call(V.list(kind), function (p) { return p.ready; }) : []; return l.length > 1 ? l : []; }
+function picName(id) { var V = door(), d = V && V.def(id), l = d ? Array.prototype.filter.call(V.list(d.kind), function (p) { return p.id === id; }) : []; return l.length ? l[0].label : 'picture'; }
 function writePrefs(p) {
     try {
         if (!G.localStorage) return;
-        var o = p;
-        if (p && typeof p === 'object' && Object.prototype.hasOwnProperty.call(p, 'cushion')) {   // the cushion form block is validated on the way out too
-            o = {}; for (var k in p) if (Object.prototype.hasOwnProperty.call(p, k)) o[k] = p[k];
-            o.cushion = cushionPrefs(p.cushion);
+        var o = p, k;
+        if (p && typeof p === 'object') {   // a picture or a switch of it is written only when the user has picked it; the cushion form block is validated on the way out too
+            o = {}; for (k in p) if (Object.prototype.hasOwnProperty.call(p, k) && (p[k] || !/^pic/.test(k))) o[k] = p[k];
+            if (Object.prototype.hasOwnProperty.call(p, 'cushion')) o.cushion = cushionPrefs(p.cushion);
         }
         G.localStorage.setItem(PREFS_KEY, JSON.stringify(o));
     } catch (e) {}
@@ -12523,8 +12541,8 @@ function writeRig(r) {
 function speedLagOf(st) {
     var hl = st && st.health;
     if (!hl || hl.speedLag !== true || !isNum(hl.achievedSpeed) || !st.running) return null;
-    var sp = num(st.speed, 0), ach = Math.max(0, Math.round(hl.achievedSpeed));
-    return { ach: ach, msg: 'This device cannot keep up with ×' + sp + ': the simulation runs at about ×' + ach + ' (simulated time runs slower than the chosen speed; a timed exercise takes longer)' };
+    var sp = num(st.speed, 0), a = Math.max(0, hl.achievedSpeed), ach = a < 9.95 ? Math.round(a * 10) / 10 : Math.round(a), t = numStr(ach, ach % 1 ? 1 : 0);
+    return { ach: ach, txt: t, msg: 'This device cannot keep up with ×' + sp + ': the simulation runs at about ×' + t + ' (simulated time runs slower than the chosen speed; a timed exercise takes longer)' };
 }
 // 4.8 (audit simulator-improve-results-match-live) Design vs live: the host's rig-aware design point (window.wtsDesignView, the
 // steady walk of the rig-up handed over) against the live run. Pressures: the mean of the engine history over the last 300 s of sim
@@ -12809,7 +12827,7 @@ function createController(vizEl, mopts) {
             btn('rigmenu', ICON.rig + '<span class="wtsl-txt-rig">Rig-up</span>' + ICON.caret, { cls: 'wtsl-hide-sm', label: 'Rig-up', title: 'Rig-up: equipment in or out of the spread', menu: 1 }) +
             btn('alarms', ICON.bell + '<span class="wtsl-txt-md wtsl-hide-sm">Alarms</span><span class="wtsl-badge" hidden>0</span>', { label: 'Alarms', title: 'Alarms and events' }) +
             '<span class="wtsl-sep wtsl-hide-sm wtsl-cap"></span>' +
-            btn('viewmenu', ICON.cam + '<span class="wtsl-txt-md">View</span>' + ICON.caret, { cls: 'wtsl-hide-sm wtsl-cap', label: 'View', title: 'Camera views (0–5)', menu: 1 }) +
+            btn('viewmenu', ICON.cam + '<span class="wtsl-txt-md">View</span>' + ICON.caret, { cls: 'wtsl-hide-sm wtsl-cap', label: 'View', title: 'Views (0–5) and choice of the picture', menu: 1 }) +
             btn('colour', ICON.drop + '<span class="wtsl-txt-md">Colour</span>' + ICON.caret, { cls: 'wtsl-hide-sm wtsl-cap', label: 'Colour', title: 'Colour overlay', menu: 1 }) +
             btn('labels', ICON.tag + '<span class="wtsl-txt-md">Labels</span> <small>All</small>' + ICON.caret, { cls: 'wtsl-hide-sm wtsl-cap', label: 'Labels', title: 'Labels: All / Equipment / Off (L cycles)', menu: 1 }) +
             btn('legend', ICON.legend + '<span class="wtsl-txt-md">Legend</span>', { cls: 'wtsl-hide-sm', label: 'Legend', title: 'Legend', pressed: false }) +
@@ -13458,15 +13476,17 @@ function createController(vizEl, mopts) {
         CAPS0 = { views: [], overlays: [], labels: [], quality: [], orbit: false, zoom: false, options: [] };
     function capsNow() { var h = hNow(); return (h && h.caps) || (mode === '3d' ? CAPS3 : CAPS0); }
     function named(list, ids) { return list.filter(function (x) { return Array.prototype.indexOf.call(ids || [], x[0]) >= 0; }); }
-    // the pictures that can be chosen behind the present button; a single one is no choice
-    function pictures() {
-        var V = door(), l = V ? Array.prototype.filter.call(V.list(mode), function (p) { return p.ready || prefs.picTest; }) : [];
-        return l.length > 1 ? l : [];
-    }
+    // The legend, never two: a new picture has its own, and the Legend button works that one (its switch 'legend'); the box of the page belongs to
+    // today's pictures, and to a new one that has no legend of its own
+    function classicNow() { return picId(mode) === 'classic' + mode; }
+    function ownKey() { var h = hNow(); return !classicNow() && (!h || Array.prototype.some.call(h.caps.options, function (o) { return o[0] === 'legend'; })); }     // a new picture that is not there yet counts as one with its own
+    function keyNow() { var l = null, h = hNow(); if (!ownKey()) return { on: !!prefs.legend, fixed: false }; try { l = h && h.legend(); } catch (e) {} return { on: !!(l && l.shown), fixed: !!(l && l.fixed) }; }
+    function pageKey() { return !!prefs.legend && !ownKey(); }
+    function syncKey() { var v = pageKey(); if (E.legend.hidden === v) { show(E.legend, v); E.legend.__sig = ''; if (v) renderLegend(state()); } }
     // the switch of a picture: the stored choice, else its start value (third entry of caps.options; its own legend is on from the start)
     function optOn(op) { var p = prefs.picOpt; return p && p[op[0]] !== undefined ? p[op[0]] === true : op[2] !== undefined ? op[2] === true : op[0] === 'legend'; }
     function applyCaps() {
-        var c = capsNow(), any = false, has = { viewmenu: c.views.length > 0 || c.zoom || c.options.length > 0 || pictures().length > 0, colour: c.overlays.length > 1, labels: c.labels.length > 1, quality: c.quality.length > 1 };
+        var c = capsNow(), any = false, has = { viewmenu: c.views.length > 0 || c.zoom || c.options.length > 0 || picList(mode).length > 0, colour: c.overlays.length > 1, labels: c.labels.length > 1, quality: c.quality.length > 1 };
         var sig = JSON.stringify(has); if (E.tb.__caps === sig) return; E.tb.__caps = sig;
         Object.keys(has).forEach(function (k) { any = any || has[k]; q('[data-act=' + k + ']', E.tb).classList.toggle('wtsl-nocap', !has[k]); });
         q('.wtsl-sep.wtsl-cap', E.tb).classList.toggle('wtsl-nocap', !any);
@@ -13491,7 +13511,7 @@ function createController(vizEl, mopts) {
         setText(E.brandT, mode === '3d' ? 'LIVE 3D' : 'LIVE 2D');
         if (flat2()) { show(E.trends, prefs.trends2d); E.trends.classList.add('inflow'); }
         else { E.trends.classList.remove('inflow'); show(E.trends, prefs.trends); }
-        applyCaps();
+        syncKey(); applyCaps();
         fitBar(); layout2dTrends();
         pushInsets();
     }
@@ -13588,7 +13608,7 @@ function createController(vizEl, mopts) {
             each([h], function (x) { x.setInteraction({ max: isMax }); });
             each([h], function (x) { x.setPaused(mode !== kind); });
             if (cardId) each([h], function (x) { x.select(cardId); });
-            applyCaps(); E.legend.__sig = '';
+            applyCaps(); E.legend.__sig = ''; syncKey();
             pushInsets();
             if (!d3) return;
             hideLoading(false);
@@ -13601,11 +13621,12 @@ function createController(vizEl, mopts) {
         }, function (e) {
             if (gone()) return;
             if (d3) { loading = false; hideLoading(true); } else loading2 = false;
-            if (!classic && (!d3 || (e && e.code === 'contract'))) {
-                // an incomplete picture: today's one of the same kind for this visit (the door has named what is missing). A 2D picture that
-                // cannot be built: today's drawing, without a notice
+            if (!classic && (!d3 || (e && /^(contract|build|timeout)$/.test(e.code)))) {
+                // a new picture that is incomplete or cannot be built: today's one of the same kind for this visit, with a line that says so. What
+                // stops today's 3D view as well (no WebGL, the library not there) goes the old way below: 2D with a notice
                 if (d3) { forced['3d'] = 'classic3d'; supported3d = null; if (mode === '3d') setMode('3d', 'recover'); }
                 else drop2d();
+                sayInstead(id, 'could not start');
                 return;
             }
             fallback(msgFor(e && e.code), !!(e && e.code === 'no-webgl'));
@@ -13619,8 +13640,9 @@ function createController(vizEl, mopts) {
     }
     function on2dError(err, fatal, tok) {
         if (!fatal) { console.warn('[WTS] 2D', err); return; }
-        if (tok === mountTok2) drop2d();
+        if (tok === mountTok2) { var id = picId('2d'); drop2d(); sayInstead(id, 'stopped'); }
     }
+    function sayInstead(id, what) { var V = door(), d = V && V.def(id); if (d && !ctl.disposed && !(d.kind === '3d' && failed)) showNotice('The ' + picName(id) + ' ' + what + '. ' + picName('classic' + d.kind) + ' is used instead.', false); }
     // Actions of the pictures (32 onAction and the new ones): equipment through EQV — an unknown eq does nothing; a surge2 tap never reaches a
     // T-201 / T-301 valve. The new pictures say how it was worked (a.via 'mouse' | 'touch' | 'key'): a finger opens the box with 44 px buttons
     // instead of moving a valve, and a change of the choke leg asks first. Today's 3D view sends no via and works as before.
@@ -13757,14 +13779,14 @@ function createController(vizEl, mopts) {
             return '<button type="button" data-wts-ui class="wtsl-b" data-act="' + esc(a[1]) + '"' + (a[2] != null ? ' data-v="' + esc(a[2]) + '"' : '') + '>' + esc(a[0]) + '</button>';
         }).join('');
         E.toasts.appendChild(t);
-        while (E.toasts.children.length > 3) E.toasts.removeChild(E.toasts.firstChild);
+        while (E.toasts.children.length > (classicNow() ? 3 : 1)) E.toasts.removeChild(E.toasts.firstChild);     // the band over a new picture holds one message: the newest
         later(function () { t.classList.add('gone'); later(function () { if (t.parentNode) t.parentNode.removeChild(t); }, 320); }, ms || 4000);
     }
 
     // The toolbar wraps to a second row where its buttons do not fit (3D view at 1280–1440 px: Labels, Legend, Trends, Quality and
     // Max were cut off). The overlays below it and the free area of the 3D view move down by that row (--tbx). In the 2D view that row
-    // would take the place of the trend strip under the drawing: there the buttons drop their words first (data-tight; the icons and
-    // their titles stay, as in a narrower window).
+    // would take the place of the trend strip under the drawing: there View and Max drop their words first (data-short), then all buttons do
+    // (data-tight); the icons and their titles stay, as in a narrower window.
     var tbx = 0;
     function barExtra() {
         var mh = 0; try { mh = parseFloat(G.getComputedStyle(E.tb).minHeight) || 0; } catch (e) { mh = 0; }
@@ -13772,8 +13794,11 @@ function createController(vizEl, mopts) {
     }
     function fitBar() {
         if (!E.tb) return;
-        if (vizEl.hasAttribute('data-tight')) vizEl.removeAttribute('data-tight');       // measured with its words
-        if (mode === '2d' && bp === 'lg' && barExtra() > 0) vizEl.setAttribute('data-tight', '1');
+        ['data-tight', 'data-short'].forEach(function (a) { if (vizEl.hasAttribute(a)) vizEl.removeAttribute(a); });       // measured with its words
+        if (mode === '2d' && bp === 'lg' && barExtra() > 0) {
+            vizEl.setAttribute('data-short', '1');
+            if (barExtra() > 0) { vizEl.removeAttribute('data-short'); vizEl.setAttribute('data-tight', '1'); }
+        }
         var x = !flat2() && bp !== 'sm' ? barExtra() : 0;
         if (x !== tbx) { tbx = x; try { vizEl.style.setProperty('--tbx', x + 'px'); } catch (e2) {} }
     }
@@ -13782,6 +13807,8 @@ function createController(vizEl, mopts) {
         var overlay = !flat2() && bp !== 'sm';
         var coarse = !!(G.matchMedia && G.matchMedia('(pointer:coarse)').matches);
         var ins = { top: overlay ? (coarse ? 106 : 98) + tbx : 8, bottom: overlay ? 76 : 8, left: 0, right: 0, card: null };
+        if (!classicNow() && E.trends && !E.trends.hidden) ins.bottom += E.trends.offsetHeight + 4;      // a new picture ends above the trends
+        if (overlay) ins.band = 46;                                                                      // between the toolbar and the picture: messages come and go there
         var pbox = mode === '2d' && !isClassic2d() ? E.sheet : E.view3d;
         if (cardId && E.card && !E.card.hidden && pbox) {
             var r = E.card.getBoundingClientRect(), s = pbox.getBoundingClientRect();
@@ -13811,6 +13838,7 @@ function createController(vizEl, mopts) {
         var w = Math.round(cssW * dpr), h = Math.round(cssW * dpr * L.H / L.W);
         if (cv.width !== w || cv.height !== h) { cv.width = w; cv.height = h; dirty2d = true; if (!_sim) drawStatic2d(); }
     }
+    var KEY_FIXED = 'The sheet has its legend at the foot';
     var room2d = true, NO_ROOM = 'Trends: no room under the drawing in this window';         // the trend strip fits under the 2D drawing
     function layout2dTrends() {
         if (!flat2() || !E.trends) return;
@@ -13926,7 +13954,7 @@ function createController(vizEl, mopts) {
         if (flat2() && lastDpr && Math.abs(dpr - lastDpr) > 0.01) size2d();
         updateToolbar(st); updateHud(st); updatePill(st); updateCard(st, false); if (E.vin) renderVin(st); if (E.cush) renderCushion(st, false);
         if (popGroup) updatePop(st);
-        show(E.paused, !!(st && !st.running));
+        show(E.paused, !!(st && !st.running)); if (st && !st.running) setAttr(vizEl, 'data-paused', ''); else vizEl.removeAttribute('data-paused');
     }
     function updateSlow(st) {
         renderRig(st, false);
@@ -13956,9 +13984,9 @@ function createController(vizEl, mopts) {
         E.play.disabled = !_sim;
         for (var i = 0; i < E.speedBtns.length; i++) E.speedBtns[i].classList.toggle('on', +E.speedBtns[i].getAttribute('data-v') === sp);
         // 4.8: when the device cannot keep up, the chip shows the speed achieved (×600 → ×240) and says so in its title
-        var lg = speedLagOf(st), spT = '×' + sp + (lg ? ' → ×' + lg.ach : '');
+        var lg = speedLagOf(st), spT = '×' + sp + (lg ? ' → ×' + lg.txt : '');
         // a phone has one row for the toolbar: the reached speed alone, in the same colour
-        setText(E.speedchip, lg && vizEl.getAttribute('data-bp') === 'sm' ? '×' + lg.ach : spT); E.speedchip.classList.toggle('wtsl-lag', !!lg);
+        setText(E.speedchip, lg && vizEl.getAttribute('data-bp') === 'sm' ? '×' + lg.txt : spT); E.speedchip.classList.toggle('wtsl-lag', !!lg);
         setAttr(E.speedchip, 'title', lg ? lg.msg : 'Simulation speed ([ / ])');
         if (E.h.spd) { setText(E.h.spd, spT); E.h.spd.classList.toggle('wtsl-lag', !!lg); setAttr(E.h.spd, 'title', lg ? lg.msg : 'Cycle simulation speed ([ / ])'); }
         // ESD button
@@ -13982,7 +14010,9 @@ function createController(vizEl, mopts) {
         if (applyCaps()) pushInsets();
         var lm = LABEL_MODES.filter(function (x) { return x[0] === prefs.labels; })[0];
         setText(E.labels, lm ? lm[1] : 'All');
-        E.legendB.classList.toggle('on', !!prefs.legend); setAttr(E.legendB, 'aria-pressed', prefs.legend ? 'true' : 'false');
+        var ky = keyNow();                                             // the legend that is on show: of the picture, or of the page
+        E.legendB.classList.toggle('on', ky.on); setAttr(E.legendB, 'aria-pressed', ky.on ? 'true' : 'false');
+        E.legendB.disabled = ky.fixed; setAttr(E.legendB, 'title', ky.fixed ? KEY_FIXED : 'Legend');
         // the button says what is on screen: the strip under the drawing in 2D, the panel in 3D
         var fl = flat2(), trOn = fl ? prefs.trends2d && room2d : prefs.trends, trOff = fl && !room2d;
         E.trendsB.classList.toggle('on', !!trOn); setAttr(E.trendsB, 'aria-pressed', trOn ? 'true' : 'false');
@@ -13996,8 +14026,11 @@ function createController(vizEl, mopts) {
         for (var i = 0; i < A.length; i++) if (A[i].id === id) return A[i].tag || id;
         return id;
     }
+    // the status line: a number keeps its form while it moves round 10 or 100, 9.998 is 10.0 and not 10.00 (the rule of the pictures, WTS_simRig.numText)
+    function hudDp(v, cat, dp) { var R = G.WTS_simRig; return dp === undefined && isNum(v) && R && typeof R.steady === 'function' ? R.steady(v, cat, fmtU) : dp; }
+    function hudU(v, cat) { return fmtU(v, cat, hudDp(v, cat)); }
     function hv(k, v, cat, dp) {
-        var p = fmtParts(v, cat, dp);
+        var p = fmtParts(v, cat, hudDp(v, cat, dp));
         setText(E.h[k], p.v); setText(E.h[k + 'U'], p.u);
     }
     function trendArrow(key, v, span) {
@@ -14019,7 +14052,7 @@ function createController(vizEl, mopts) {
         // Pressures
         hv('pWh', N.wellhead && N.wellhead.P, 'pressureG');
         var ck = N.choke || {};
-        var pin = fmtParts(ck.Pin, 'pressureG'), pout = fmtParts(ck.P, 'pressureG');
+        var pin = fmtParts(ck.Pin, 'pressureG', hudDp(ck.Pin, 'pressureG')), pout = fmtParts(ck.P, 'pressureG', hudDp(ck.P, 'pressureG'));
         setText(E.h.pCk, pin.v + '→' + pout.v); setText(E.h.pCkU, pout.u);
         hv('pSep', sep.P, 'pressureG');
         setText(E.h.pSepL, isNum(sep.SPeff) ? 'Sep · SP ' + fmtParts(sep.SPeff, 'pressureG').v : 'Sep');
@@ -14138,14 +14171,14 @@ function createController(vizEl, mopts) {
         setText(h.t_clockL, 'Clock'); setText(h.t_clock, 'T+' + (st ? st.clock || fmtClockLocal(st.t) : '--:--:--'));
         setText(h.t_clock2, '×' + (st ? st.speed : prefs.speed) + ' ' + (h.state ? h.state.textContent : ''));
         setText(h.t_pressL, 'Pressures');
-        setText(h.t_press, 'WHP ' + fmtU(N.wellhead && N.wellhead.P, 'pressureG'));
+        setText(h.t_press, 'WHP ' + hudU(N.wellhead && N.wellhead.P, 'pressureG'));
         var sp0 = st && st.sep && st.sep.P;
         setText(h.t_press2, 'Sep ' + fmtParts(sp0, 'pressureG', 0).v + ' · Srg ' + fmtParts(su.P, 'pressureTank', isNum(su.P) && Math.abs(su.P) >= 10 ? 0 : 1).v);
         setText(h.t_ratesL, 'Gas / Oil');
-        setText(h.t_rates, fmtU(R.gas_mmscfd, 'gasRate'));
-        setText(h.t_rates2, fmtU(num(R.oilMeter_stbd, R.oil_stbd), 'oilRate'));
+        setText(h.t_rates, hudU(R.gas_mmscfd, 'gasRate'));
+        setText(h.t_rates2, hudU(num(R.oilMeter_stbd, R.oil_stbd), 'oilRate'));
         setText(h.t_waterL, 'Water');
-        setText(h.t_water, fmtU(num(R.waterMeter_bpd, R.water_bpd), 'liquidRate'));
+        setText(h.t_water, hudU(num(R.waterMeter_bpd, R.water_bpd), 'liquidRate'));
         setText(h.t_water2, 'BS&W ' + fmtU(R.bsw_pct, 'percent', 1));
         setText(h.t_tanksL, 'Tanks');
         setText(h.t_tanks, (su.comps && su.comps.length === 2 ? 'Surge ' + pctStr(su.comps[0].frac) + ' · ' + pctStr(su.comps[1].frac) : 'Surge ' + pctStr(su.frac)) +
@@ -15077,14 +15110,16 @@ function createController(vizEl, mopts) {
         if (lg && lg.mode && lg.mode !== 'phase' && lg.stops && lg.stops.length) {
             var grad = lg.stops.map(function (s) { return s.color + ' ' + (clamp(num(s.t, 0), 0, 1) * 100).toFixed(0) + '%'; }).join(',');
             var cat = lg.unit || 'pressureG';
-            h += '<div class="lh">' + esc(OVERLAYS.filter(function (o) { return o[0] === lg.mode; }).map(function (o) { return o[1]; })[0] || lg.mode) + '</div>' +
-                '<div class="cb" style="background:linear-gradient(90deg,' + grad + ')"></div><div class="cbl"><span>' + esc(lg.minText || fmtU(lg.min, cat)) + '</span><span>' + esc(lg.maxText || fmtU(lg.max, cat)) + '</span></div>';
+            // a new picture gives the title (a logarithmic scale says so) and round values at their places on the bar
+            var mk1 = Array.prototype.filter.call(lg.marks || [], function (m) { return isNum(m[0]) && m[0] >= 0 && m[0] <= 1; });
+            h += '<div class="lh">' + esc(lg.title || OVERLAYS.filter(function (o) { return o[0] === lg.mode; }).map(function (o) { return o[1]; })[0] || lg.mode) + '</div>' +
+                '<div class="cb" style="background:linear-gradient(90deg,' + grad + ')"></div>' + (mk1.length ? '<div class="cbm">' + mk1.map(function (m) { return '<i style="left:' + (m[0] * 100).toFixed(1) + '%">' + esc(m[1]) + '</i>'; }).join('') + '</div>' : '') + '<div class="cbl"><span>' + esc(lg.minText || fmtU(lg.min, cat)) + '</span><span>' + esc(lg.maxText || fmtU(lg.max, cat)) + '</span></div>';
         }
         if (mode === '3d') h += '<div class="note">Representative equipment · piping enlarged and distances compressed for clarity</div>';
         else if (own) h += '<div class="note">Representative equipment · schematic, not to scale</div>';
         E.legend.innerHTML = h;
     }
-    var SIGN_SW = { pale: '<i class="ln" style="opacity:.35"></i>', dark: '<i class="sw" style="background:#20262b;border-color:#8b949e"></i>' };
+    var SIGN_SW = { pale: '<i class="ln" style="opacity:.35"></i>', dark: '<i class="sw" style="background:#20262b;border-color:#8b949e"></i>', '▣': '<i class="sw" style="background:#aab2b8;border:2px solid #6a4fb3"></i>' };
     function ownLegend(lg) {
         var h = '';
         if (lg.services && lg.services.length) h += '<div class="lh">Lines</div>' + Array.prototype.map.call(lg.services, function (s) { return '<span class="li"><i class="ln" style="background:' + esc(s.color) + '"></i>' + esc(s.label) + '</span>'; }).join('');
@@ -15095,6 +15130,7 @@ function createController(vizEl, mopts) {
         if (!E.trends || E.trends.hidden) return;
         var cells = E.trends.querySelectorAll('.wtsl-tr');
         var dIn = rigIn(st, 'desander') && !!(st && st.desander), u2In = rigIn(st, 'surge2') && !!(st && st.surge2);
+        var was5 = E.trends.classList.contains('has5');
         E.trends.classList.toggle('has5', dIn);
         for (var i = 0; i < cells.length; i++) {
             var k = cells[i].getAttribute('data-k'), cv = cells[i].querySelector('canvas'), b = cells[i].querySelector('b');
@@ -15132,6 +15168,7 @@ function createController(vizEl, mopts) {
             spark(cv, ser, lims, range, indep);
             setText(b, val);
         }
+        if (was5 !== dIn && !classicNow()) pushInsets();                                                    // one curve more or less: the row may have another height
     }
 
     // ── 2D live overlay (§6.10) ──────────────────────────────────────
@@ -16062,8 +16099,8 @@ function createController(vizEl, mopts) {
             if (vi.length) it = it.concat(vi[0].h ? [] : [{ h: 'View' }], vi);
             if (c.overlays.length > 1) it = it.concat([{ h: 'Colour' }], menuItems('colour', st));
             if (c.labels.length > 1) it = it.concat([{ h: 'Labels' }], menuItems('labels', st));
-            var tNo = flat2() && !room2d;                        // no room for the strip, as on the toolbar button (a phone has no Max button in 2D; upright it fits)
-            it.push({ h: 'Display' }, { act: 'legend', label: 'Legend', check: !!prefs.legend }, { act: 'trends', label: 'Trends' + (tNo ? ' (no room here)' : ''), check: !!(flat2() ? prefs.trends2d && room2d : prefs.trends), disabled: tNo, tip: tNo ? NO_ROOM : '' },
+            var ky = keyNow(), tNo = flat2() && !room2d;                        // no room for the strip, as on the toolbar button (a phone has no Max button in 2D; upright it fits)
+            it.push({ h: 'Display' }, { act: 'legend', label: 'Legend', check: ky.on, disabled: ky.fixed, tip: ky.fixed ? KEY_FIXED : '' }, { act: 'trends', label: 'Trends' + (tNo ? ' (no room here)' : ''), check: !!(flat2() ? prefs.trends2d && room2d : prefs.trends), disabled: tNo, tip: tNo ? NO_ROOM : '' },
                 { act: 'dvl', label: 'Design vs live' });
             if (c.quality.length > 1) it = it.concat([{ h: 'Quality' }], menuItems('quality', st));
             it.push({ h: 'Help' }, { act: 'keys', label: 'Keyboard shortcuts', key: '?' });
@@ -16072,13 +16109,17 @@ function createController(vizEl, mopts) {
     }
     // the View menu: the views of the picture, zoom, its own switches, and the choice of the picture
     function viewItems(keys) {
-        var c = capsNow(), it = [], P = pictures(), now = picId(mode);
+        var c = capsNow(), it = [], P = picList(mode), now = picId(mode);
         if (c === CAPS0 && !P.length && keys) c = CAPS3;              // nothing mounted and nothing to choose: the names as they are (the button is not shown)
         Array.prototype.forEach.call(c.views, function (v) { it.push({ act: 'view', v: v[0], label: v[1], key: keys ? v[2] : '' }); });
         if (c.orbit) it.push({ act: 'orbit', label: 'Auto-rotate', check: !!prefs.orbit, key: keys ? 'O' : '' });
         if (c.zoom) it.push({ act: 'zoom', v: '1.25', label: 'Zoom in', key: keys ? '+' : '' }, { act: 'zoom', v: '0.8', label: 'Zoom out', key: keys ? '−' : '' }, { act: 'fit', label: 'Fit the whole spread' });
-        Array.prototype.forEach.call(c.options, function (o) { it.push({ act: 'picopt', v: o[0], label: o[1], check: optOn(o) }); });
-        if (P.length) { it.push({ h: 'Picture' }); P.forEach(function (p) { it.push({ act: 'picture', v: p.id, label: p.label, check: p.id === now }); }); }
+        Array.prototype.forEach.call(c.options, function (o) { if (o[0] !== 'legend') it.push({ act: 'picopt', v: o[0], label: o[1], check: optOn(o) }); });      // the legend has its own button
+        function rows(l, id) { l.forEach(function (p) { it.push({ act: 'picture', v: p.id, label: p.label, check: p.id === id }); }); }
+        if (P.length) { it.push({ h: 'Picture' }); rows(P, now); }
+        // 3D has given up and its button is off: its pictures stand here too, so that the other one can be tried
+        var P3 = mode === '2d' && failed && canDo3d() ? picList('3d') : [];
+        if (P3.length) { it.push({ h: 'Picture in 3D' }); rows(P3, picId('3d')); }
         return it;
     }
     function cushItem(st) { var c = cushOf(st); return { act: 'cush-open', label: CUSH_SCEN, check: !!(c && c.on) }; }
@@ -16233,26 +16274,30 @@ function createController(vizEl, mopts) {
         for (i = 0; i < v.length; i++) if (k === 'h' ? i === 0 : v[i][2] === k) { view(v[i][0]); return; }
     }
     function zoom(f) { each([hNow()], function (h) { h.zoomBy(f); }); }
-    function setPicOpt(name) {
+    function setPicOpt(name, want) {
         var op = capsNow().options.filter(function (x) { return x[0] === name; })[0]; if (!op) return;
-        var on = !optOn(op), o = prefs.picOpt || {};
+        var on = want === undefined ? !optOn(op) : want, o = prefs.picOpt || {};
         o[name] = on; prefs.picOpt = o; writePrefs(prefs);
         both(function (h) { h.setOption(name, on); });
         E.legend.__sig = '';
     }
-    // another picture behind the present button: the old one ends, the new one is mounted in its place
+    // another picture behind a button: the old one ends, the new one is mounted in its place. Only this stores a picture; the row of the one that
+    // stands there anyway stores nothing, so who never picked another one goes on with the standard of each release
     function choosePicture(id) {
-        var V = door(), d = V && V.def(id); if (!d || d.kind !== mode) return;
-        var d3 = mode === '3d', was = picId(mode);
-        prefs['pic' + mode] = id; writePrefs(prefs);
-        forced[mode] = ''; if (!d3) failed2 = false;
-        if (picId(mode) === was) return;
-        var dead = d3 ? h3 : h2;
-        if (d3) { h3 = null; mountTok++; loading = false; hideLoading(true); supported3d = null; failed = false; fails = []; hideNotice(); }
-        else { h2 = null; mountTok2++; loading2 = false; }
-        each([dead], function (h) { h.dispose(); });
-        E.legend.__sig = '';
-        setMode(mode, 'picture');
+        var V = door(), d = V && V.def(id); if (!d) return;
+        var kind = d.kind, d3 = kind === '3d', was = picId(kind), gaveUp = d3 && failed;
+        if (id === was && id === pickPic(kind, prefs) && !gaveUp) return;
+        prefs['pic' + kind] = id; writePrefs(prefs);
+        forced[kind] = ''; if (!d3) failed2 = false;
+        hideNotice();
+        if (picId(kind) !== was || gaveUp) {
+            var dead = d3 ? h3 : h2;
+            if (d3) { h3 = null; mountTok++; loading = false; hideLoading(true); supported3d = null; failed = false; fails = []; }
+            else { h2 = null; mountTok2++; loading2 = false; }
+            each([dead], function (h) { h.dispose(); });
+            E.legend.__sig = '';
+            setMode(kind, kind === mode ? 'picture' : 'user');
+        }
         updateToolbar(state());
     }
     // go to an item; an item that is not in the spread is named (its card still opens and says the same)
@@ -16276,9 +16321,10 @@ function createController(vizEl, mopts) {
     }
     function setBool(k) {
         if (k === 'trends' && flat2()) { prefs.trends2d = !prefs.trends2d; writePrefs(prefs); layout2dTrends(); updateToolbar(state()); return; }
+        if (k === 'legend' && ownKey()) { var ky = keyNow(); if (!ky.fixed) setPicOpt('legend', !ky.on); updateToolbar(state()); return; }
         prefs[k] = !prefs[k]; writePrefs(prefs);
-        if (k === 'legend') { show(E.legend, prefs.legend); E.legend.__sig = ''; if (prefs.legend) renderLegend(state()); layout2dTrends(); }
-        if (k === 'trends') { show(E.trends, prefs.trends); if (prefs.trends) drawTrends(state()); }
+        if (k === 'legend') { syncKey(); layout2dTrends(); }
+        if (k === 'trends') { show(E.trends, prefs.trends); if (prefs.trends) drawTrends(state()); pushInsets(); }
         updateToolbar(state());
     }
     function doAct(act, el, ev) {
@@ -16559,7 +16605,7 @@ function createController(vizEl, mopts) {
         get disposed() { return ctl.disposed; },
         // Dev / QA hooks (not part of the contract; harmless in production).
         _debug: { state: state, handle: function () { return h3; }, handle2: function () { return h2; }, pic: picId, alarms: function () { return _alarmMap; }, openCard: openCard,
-            closeCard: closeCard, prefs: function () { return prefs; }, loop: function () { return { raf: raf, wd: wd, lastTick: lastTick, now: nowMs(), mode: mode, h3: !!h3, loading: loading, onScreen: onScreen, disposed: ctl.disposed }; }, draw2d: function () { dirty2d = true; }, insets: computeInsets,
+            closeCard: closeCard, prefs: function () { return prefs; }, loop: function () { return { raf: raf, wd: wd, lastTick: lastTick, now: nowMs(), mode: mode, h3: !!h3, loading: loading, onScreen: onScreen, disposed: ctl.disposed }; }, draw2d: function () { dirty2d = true; }, insets: computeInsets, hud: updateHud,
             // v3.3.1: the phone inset and the 3D / 2D action entry points (view tests)
             openVin: openVin, closeVin: closeVin, onAction: function (a) { if (a) handleAction(a); }, askDump: askDump,
             // v1.5.0: the Scenarios → Cushion unload form (view tests)
@@ -16616,8 +16662,6 @@ function createController(vizEl, mopts) {
             E.io = new G.IntersectionObserver(function (en) { for (var i = 0; i < en.length; i++) onScreen = en[i].isIntersecting; }, { threshold: 0.1 });
             E.io.observe(vizEl);
         }
-        show(E.legend, !!prefs.legend);
-        if (prefs.legend) renderLegend(state());
         // Mode (prefs.mode || '3d') and loop
         mode = prefs.mode === '2d' ? '2d' : '3d';
         applyModeDom();
@@ -16652,7 +16696,13 @@ G.WTS_live = {
     version: VERSION,
     mount: mount,
     getSim: function () { return _sim; },
-    picture: function (kind) { return pickPic(kind === '2d' ? '2d' : '3d', readPrefs()); },   // 6.3: the id of the picture chosen on this device (Mini WellOS follows it)
+    // 6.3 the choice of the picture, one per kind for this page and Mini WellOS, kept on the device: the id to show; what can be chosen [{id, label, …}]; the user
+    // picks one; the switches of the pictures he has set, and one of them set
+    picture: function (kind) { return pickPic(kind === '2d' ? '2d' : '3d', readPrefs()); },
+    pictures: function (kind) { return picList(kind === '2d' ? '2d' : '3d'); },
+    pickPicture: function (id) { var V = door(), d = V && V.def(id), p = readPrefs(); if (d) { p['pic' + d.kind] = id; writePrefs(p); } },
+    pictureOptions: function () { return readPrefs().picOpt || {}; },
+    setPictureOption: function (name, on) { var p = readPrefs(), o = p.picOpt || {}; o[name] = on; p.picOpt = picOptions(o); writePrefs(p); },
     speedLagOf: speedLagOf, mfOf: mfOf, designVsLive: designVsLive,             // 4.8: speed lag and batch meter factor readers (HUD, T-301 card, summary)
     fmtU: fmtU,
     fmtParts: fmtParts,

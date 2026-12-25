@@ -97,5 +97,19 @@ module.exports = [
       }
       assert.strictEqual(bad.join('\n'), ''); assert.strictEqual(all.filter((k) => !got[k]).join(), '', 'every valve: ' + JSON.stringify(got)); assert.ok(Object.keys(seen).length >= 9, Object.keys(seen).join()); s.h.dispose();
     }
+  },
+  {
+    name: 'CAU11 the legend: by itself only where there is room for it; asked for it stands in a small box too, put away it is gone everywhere; a stored wish is kept at the next start', wp: WP, opts: O,
+    async run(app, assert) {
+      const got = async (size, options) => { const s = await start(app, 'R01', { options }, { size }); s.run(40); const st = () => { const l = s.h.legend(), t = /Pipe service/.test(s.text()); assert.strictEqual(l.shown, t, 'it says what it shows'); return t; }, a = [st()]; s.h.setOption('legend', true); s.run(40); a.push(st()); s.h.setOption('legend', false); s.run(40); a.push(st()); s.h.dispose(); return a.join(); };
+      assert.strictEqual(await got([1156, 637], {}), 'true,true,false'); assert.strictEqual(await got([390, 480], {}), 'false,true,false', 'a phone'); assert.strictEqual(await got([700, 480], { legend: true }), 'true,true,false'); assert.strictEqual(await got([1156, 637], { legend: false }), 'false,true,false');
+    }
+  },
+  {
+    name: 'CAU12 a device that draws only every 0.2 s: the flags follow a trip within a second, and the places are found', wp: WP, opts: O,
+    async run(app, assert) {
+      const s = await start(app, 'R01'), slow = (n) => { for (let i = 0; i < n; i++) { s.sim.step(0.2); app.flush(200); s.h.frame(s.st(), 0.2, null); } }, esd = () => s.flag('esd'), said = () => s.part('flag:esd').textContent; slow(60); assert.ok(s.h.peek().flags.every((f) => f.ok || f.id === 'pump'), 'places'); assert.ok(/OPEN/.test(said()), said());
+      s.sim.tripESD('manual'); slow(6); assert.ok(/SHUT|CLOSING/i.test(said()) && !/OPEN/.test(said()), 'after 1.2 s: ' + said()); const p = () => s.part('flag:wellhead').textContent, a = p(); slow(30); assert.notStrictEqual(p(), a, 'and the readings go on'); assert.ok(esd().ok); s.h.dispose();
+    }
   }
 ];
