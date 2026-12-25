@@ -507,13 +507,14 @@
       var c = panel.querySelector('[data-role="common"]'); if (c) c.hidden = H.only(r);
     }
     function pageName(r) { return typeof __hubLabel === 'function' ? __hubLabel(r) : r; }
-    H.fill = function () { var r = route(), p = $('pgExportPanel'), f = D.querySelector('[data-wts-project-toolbar] .wts-file-p'); if (p) groups(p, r, { first: 'first', export: 'export' }); if (f) groups(f, r, { file: 'file' }); H.saveState(); };
+    H.fill = function () { var r = route(), p = $('pgExportPanel'), f = D.querySelector('[data-wts-project-toolbar] .wts-file-p'); if (p) groups(p, r, { first: 'first', export: 'export' }); if (f) groups(f, r, { file: 'file' }); var y = $('pgWhyBtn'), x = $('pgExplainBtn'); if (y) y.hidden = !x || x.hidden; H.saveState(); };
     H._init = function () {
       var ub = $('pgUnitsBtn'), eb = $('pgExportBtn'), mb = $('pgMoreBtn'), rest = $('pgRest'), ph = D.querySelector('.page-header'), wb = $('pgWellBtn'), q = $('pgHelpBtn'), PICK = '.wts-row,.wts-b--l,.v5-hdr-btn,[data-wts-qr-tpl],[data-role=items] [role=menu] button';
       if (ub && $('pgUnitsPanel')) MENU(ub, $('pgUnitsPanel'), { group: true });
       if (eb && $('pgExportPanel')) MENU(eb, $('pgExportPanel'), { pick: '.wts-row', onOpen: H.fill });
       if (mb && rest && ph) { MENU(mb, rest, { group: true, isOpen: function () { return ph.classList.contains('ph-more'); }, show: function (on) { ph.classList.toggle('ph-more', on); }, onOpen: H.fill, pick: PICK.split(',').map(function (s) { return s + ':not([data-act=save])'; }).join(',') }); }
       if (wb) wb.addEventListener('click', function (e) { e.stopPropagation(); var b = $('wts_well_menu_btn'); if (b) b.click(); });
+      if ($('pgWhyBtn')) $('pgWhyBtn').addEventListener('click', function () { var x = $('pgExplainBtn'); if (x) x.click(); });      // no room for "Why?" beside the title of a phone
       if (q && q.parentNode) {                         // a low window has no line for the hub tabs: they are a ▾ behind the title
         var m = mk('span', 'wts-m pg-hub-m', '<button type="button" class="wts-b pg-hub" aria-label="Other pages of this group" title="Other pages of this group"><span aria-hidden="true">▾</span></button><div class="wts-p wts-p--l"></div>'); q.parentNode.insertBefore(m, q);
         MENU(m.firstChild, m.lastChild, { rows: function () { return [].map.call(D.querySelectorAll('#hubTabs .hub-tab'), function (t) { return { label: t.textContent, checked: t.classList.contains('active'), run: function () { t.click(); } }; }); } });

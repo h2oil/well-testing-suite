@@ -883,7 +883,7 @@
 .main[data-w=s] .page-header{padding-left:12px;padding-right:12px;gap:6px}.main[data-w=s] .page-header .pg-head{gap:6px}.main[data-w=s] .page-header h2{font-size:15px}.main[data-w=s] .page-header .pg-explain{display:none}
 .main[data-w=s] .hub-tabs{padding:4px 12px 0}.main[data-w=s] .page-body{padding-left:12px;padding-right:12px;padding-bottom:calc(24px + var(--wts-ib,0px))}
 .main[data-w=s] .wts-well{max-width:120px;border-radius:6px}.main[data-w=s] .wts-well-b{display:none}
-.main[data-w=s] .rest-well{display:flex;border:1px solid var(--border);margin-bottom:8px;height:38px}
+.main[data-w=s] .rest-well:not([hidden]){display:flex;border:1px solid var(--border);margin-bottom:8px;height:38px}
 .main:is([data-w=m],[data-w=s]) .pg-rest2 .wts-m{display:block}
 .main:is([data-w=m],[data-w=s]) .pg-rest2 .export-btns[style*=none]{display:none}
 .main:is([data-w=m],[data-w=s]) .pg-rest2 :is(.wts-m:not(.wts-qr)>.wts-b--r,.wts-b--menu){display:none}
@@ -1248,6 +1248,7 @@ tr.wts-row-off{display:none}   /* a blank table row only: it is not in the repor
             <button type="button" id="pgMoreBtn" class="pg-more" aria-expanded="false" aria-controls="pgRest" title="Save, units, PDF, reports, settings" aria-label="Save, units, PDF, reports, settings">&#8943;</button>
             <div id="pgRest" class="pg-rest">
             <button type="button" class="wts-row rest-well" id="pgWellBtn">Well: new, copy, rename, compare&#8230;</button>
+            <button type="button" class="wts-row rest-well" id="pgWhyBtn" hidden>Why? Explain this result</button>
             <!-- Project file: Save and its menu. Wired by prism-build/29-project-save.js. -->
             <div id="wts_project_toolbar_host"></div>
             <div id="pgRest2" class="pg-rest2">
@@ -63664,13 +63665,14 @@ _registerPanel(6, {
       var c = panel.querySelector('[data-role="common"]'); if (c) c.hidden = H.only(r);
     }
     function pageName(r) { return typeof __hubLabel === 'function' ? __hubLabel(r) : r; }
-    H.fill = function () { var r = route(), p = $('pgExportPanel'), f = D.querySelector('[data-wts-project-toolbar] .wts-file-p'); if (p) groups(p, r, { first: 'first', export: 'export' }); if (f) groups(f, r, { file: 'file' }); H.saveState(); };
+    H.fill = function () { var r = route(), p = $('pgExportPanel'), f = D.querySelector('[data-wts-project-toolbar] .wts-file-p'); if (p) groups(p, r, { first: 'first', export: 'export' }); if (f) groups(f, r, { file: 'file' }); var y = $('pgWhyBtn'), x = $('pgExplainBtn'); if (y) y.hidden = !x || x.hidden; H.saveState(); };
     H._init = function () {
       var ub = $('pgUnitsBtn'), eb = $('pgExportBtn'), mb = $('pgMoreBtn'), rest = $('pgRest'), ph = D.querySelector('.page-header'), wb = $('pgWellBtn'), q = $('pgHelpBtn'), PICK = '.wts-row,.wts-b--l,.v5-hdr-btn,[data-wts-qr-tpl],[data-role=items] [role=menu] button';
       if (ub && $('pgUnitsPanel')) MENU(ub, $('pgUnitsPanel'), { group: true });
       if (eb && $('pgExportPanel')) MENU(eb, $('pgExportPanel'), { pick: '.wts-row', onOpen: H.fill });
       if (mb && rest && ph) { MENU(mb, rest, { group: true, isOpen: function () { return ph.classList.contains('ph-more'); }, show: function (on) { ph.classList.toggle('ph-more', on); }, onOpen: H.fill, pick: PICK.split(',').map(function (s) { return s + ':not([data-act=save])'; }).join(',') }); }
       if (wb) wb.addEventListener('click', function (e) { e.stopPropagation(); var b = $('wts_well_menu_btn'); if (b) b.click(); });
+      if ($('pgWhyBtn')) $('pgWhyBtn').addEventListener('click', function () { var x = $('pgExplainBtn'); if (x) x.click(); });      // no room for "Why?" beside the title of a phone
       if (q && q.parentNode) {                         // a low window has no line for the hub tabs: they are a ▾ behind the title
         var m = mk('span', 'wts-m pg-hub-m', '<button type="button" class="wts-b pg-hub" aria-label="Other pages of this group" title="Other pages of this group"><span aria-hidden="true">▾</span></button><div class="wts-p wts-p--l"></div>'); q.parentNode.insertBefore(m, q);
         MENU(m.firstChild, m.lastChild, { rows: function () { return [].map.call(D.querySelectorAll('#hubTabs .hub-tab'), function (t) { return { label: t.textContent, checked: t.classList.contains('active'), run: function () { t.click(); } }; }); } });
