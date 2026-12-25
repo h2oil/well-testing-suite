@@ -18,7 +18,7 @@
  *
  * Scales: metres, x along the spread from the well to the flare, y up, z towards the viewer. The picture is not to scale (contract H17).
  * For tests: WTS_simView.def('cad').lib holds the pure parts (build, live, camera, project, edges, flags, place, paint).
- * Built here: the core spread, also with items out (they stand pale, their pipes take the other way). DS-101, CK-102 and T-202 come next.
+ * Built here: the core spread, also with items out (they stand pale, their pipes take the other way). DS-101, CK-102 and T-202 come next; until then the picture names them as not drawn.
  * ═══════════════════════════════════════ */
 (function () {
 'use strict';
@@ -243,7 +243,8 @@ function arrows(view) {
   arrowsOf = { key: k, list: out.slice(0, 40) }; return arrowsOf.list;
 }
 // valves that stand only on another way: the production line instead of V-101
-var MORE = [['nrv501', 'check', 'sep_bypass', [20.3, 1.0, -6.6], X, Y], ['xv501', 'gate', 'sep_bypass', [21.4, 1.0, -6.6], X, Y]]; MORE.forEach(function (q) { VALVE_AT[q[0]] = q; });
+var MORE = [['nrv501', 'check', 'sep_bypass', [20.3, 1.0, -6.6], X, Y], ['xv501', 'gate', 'sep_bypass', [21.4, 1.0, -6.6], X, Y]];
+MORE.forEach(function (q) { VALVE_AT[q[0]] = q; });
 
 // ═══ 4 The shapes ═══════════════════════════════════════════════════════
 // build(view) → list of steps; each adds its items to m. sizes come from the lines of the rig view
@@ -436,7 +437,7 @@ function shapes(view, fine) {
     m.part({ eq: E, role: 'valveBody', valve: 'p201' }).lathe([x, y, 6.2], Z, [[0, 0], [0.2, 0], [0.23, 0.03], [0.23, 0.17], [0.2, 0.2], [0.1, 0.22], [0, 0.22]], 26); m.tube([x, y, 6.02], [x, y, 6.2], 0.09, 14); m.box([x, 0.24, 6.28], [0.2, 0.16, 0.18]); m.box([x, 0.3, 6.06], [0.16, 0.26, 0.05]); m.tube([x, y + 0.1, 6.3], [x, y + 0.36, 6.3], r * 1.15, 14); m.tube([x - 0.36, y, 6.3], [x, y, 6.3], r * 1.15, 14);
     m.part({ eq: E, role: 'instrument' }).tube([x, y, 5.78], [x, y, 6.0], 0.12, 14); m.box([x, 0.3, 5.89], [0.24, 0.24, 0.18]);
     m.part({ eq: E, role: 'actuator', valve: 'p201', name: 'motor' }).lathe([x, y, 5.05], Z, [[0, 0], [0.17, 0], [0.19, 0.03], [0.19, 0.14], [0.175, 0.14], [0.175, 0.6], [0.19, 0.6], [0.19, 0.7], [0, 0.7]], 24); for (k = 0; k < 14; k++) { var a = k * PI / 7; if (Math.abs(Math.sin(a) + 1) < 0.35) continue; m.box([x + Math.cos(a) * 0.185, y + Math.sin(a) * 0.185, 5.42], [0.03, 0.007, 0.44], [Math.cos(a), Math.sin(a), 0], [-Math.sin(a), Math.cos(a), 0]); } m.box([x, 0.225, 5.4], [0.3, 0.12, 0.44]); m.box([x + 0.2, y + 0.09, 5.45], [0.1, 0.14, 0.16]);
-    m.part({ eq: E, role: 'flange' }).cyl([22.3, 0.35, 6.3], [22.42, 0.35, 6.3], r * 1.5, 14); flange([22.27, 0.35, 6.3], X, r, { eq: E, role: 'flange' });
+    if (view.lines.pump_export) m.part({ eq: E, role: 'flange' }).cyl([22.3, 0.35, 6.3], [22.42, 0.35, 6.3], r * 1.5, 14), flange([22.27, 0.35, 6.3], X, r, { eq: E, role: 'flange' });
   }
   function flare() {
     var E = 'flare', x = 19.5, z = -4.5, k; m.part({ eq: E, role: 'concrete' }).box([x, 0.15, z], [1.5, 0.3, 1.5]); m.part({ eq: E, role: 'anchor' }); GUY.forEach(function (p) { m.box([p[0], 0.12, p[2]], [0.6, 0.24, 0.6]); });
@@ -445,7 +446,8 @@ function shapes(view, fine) {
     m.part({ eq: E, role: 'flange' }).cyl([x, 4.98, z], [x, 5.02, z], 0.27, 20); m.cyl([x, 7.0, z], [x, 7.04, z], 0.27, 20); m.cyl([x, 7.045, z], [x, 7.085, z], 0.27, 20);
     m.part({ eq: E, role: 'stack' }).lathe([x, 7.085, z], Y, [[0.17, 0], [0.17, 0.42], [0.2, 0.5], [0.25, 0.5], [0.25, 0.8], [0.235, 0.8], [0.235, 0.6], [0, 0.6]], 22);
     m.part({ eq: E, role: 'fuel' }).sweep([[x + 0.5, 0.35, z + 0.3], [x + 0.32, 0.35, z + 0.12], [x + 0.32, 7.95, z + 0.12], [x + 0.2, 8.02, z + 0.08]], 0.014, 6, 3); [1.5, 3.5, 5.6, 7.3].forEach(function (y) { m.box([x + 0.24, y, z + 0.09], [0.18, 0.03, 0.012], norm([0.32, 0, 0.12])); });
-    if (has('lp_flare')) { m.part({ eq: E, role: 'stack' }).lathe([19.05, 7.35, -4.05], Y, [[0.065, 0], [0.1, 0.03], [0.1, 0.3], [0.13, 0.3], [0.13, 0.5], [0.12, 0.5], [0.12, 0.35], [0, 0.35]], 16); flange([19.05, 7.33, -4.05], Y, R(3), { eq: E, role: 'flange', line: 'lp_flare' }); m.part({ eq: E, role: 'fuel' }).sweep([[19.18, 5.6, -3.6], [19.22, 7.0, -4.05], [19.22, 7.9, -4.05]], 0.012, 6, 3); m.part({ role: 'pipe', line: 'lp_flare', name: 'drain boot' }).tube([19.05, 0.08, -3.5], [19.05, 0.35, -3.5], R(3) * 1.1, 14); m.cyl([19.05, 0, -3.5], [19.05, 0.08, -3.5], 0.11, 14); }
+    if (has('lp_flare') && view.lines.lp_flare.to !== 'vent') { m.part({ eq: E, role: 'stack' }).lathe([19.05, 7.35, -4.05], Y, [[0.065, 0], [0.1, 0.03], [0.1, 0.3], [0.13, 0.3], [0.13, 0.5], [0.12, 0.5], [0.12, 0.35], [0, 0.35]], 16); flange([19.05, 7.33, -4.05], Y, R(3), { eq: E, role: 'flange', line: 'lp_flare' }); m.part({ eq: E, role: 'fuel' }).sweep([[19.18, 5.6, -3.6], [19.22, 7.0, -4.05], [19.22, 7.9, -4.05]], 0.012, 6, 3); }
+    if (has('lp_flare')) { m.part({ role: 'pipe', line: 'lp_flare', name: 'drain boot' }).tube([19.05, 0.08, -3.5], [19.05, 0.35, -3.5], R(3) * 1.1, 14); m.cyl([19.05, 0, -3.5], [19.05, 0.08, -3.5], 0.11, 14); }
     m.part({ eq: E, role: 'guy' }); GUY.forEach(function (p) { m.edge([x + (p[0] - x) * 0.04, 6.4, z + (p[2] - z) * 0.04], p, Y, Y, 2); }); m.part({ eq: E, role: 'cable' }).torus([x, 6.4, z], Y, 0.18, 0.02, 14, 4);
     m.part({ eq: E, role: 'panel' }).box([18.2, 0.35, -3.35], [0.05, 0.7, 0.05]); m.box([18.2, 1.0, -3.35], [0.42, 0.62, 0.22]); m.box([18.2, 1.33, -3.33], [0.48, 0.03, 0.3]); m.box([18.2, 0.012, -3.35], [0.3, 0.024, 0.3]);
   }
@@ -569,7 +571,7 @@ function pipeColour(view, line, mode) {
 function paint(parts, view, o, T, size) {
   var C = rigView().COLOURS, S = C.states, sel = o.select, hov = o.hover, k;
   for (k = 0; k < parts.length; k++) {
-    var q = parts[k], i = q.id * 4, j = i + size * 4, v = q.valve ? view.valves[q.valve] : null, it = q.eq ? view.items[q.eq] : null, c = null, off = it && (it.draw !== 'in' || (view.src === 'live' && !it.linked)), role = q.role, line = q.line && (role === 'pipe' || role === 'flange') ? lineOf(view, q.line) : null;
+    var q = parts[k], i = q.id * 4, j = i + size * 4, v = q.valve ? view.valves[q.valve] : null, it = q.eq ? view.items[q.eq] : null, c = null, off = it && ((it.draw !== 'in' && !VALVE_AT[q.valve]) ||   /* a valve that is drawn stands in a line, also when its item is out */ (view.src === 'live' && !it.linked)), role = q.role, line = q.line && (role === 'pipe' || role === 'flange') ? lineOf(view, q.line) : null;
     if (line) c = pipeColour(view, q.line, o.overlay);
     else if (role === 'button') c = rgb(C.esdButton.light);
     else if (v && !v.sim && (role === 'valveBody' || role === 'bonnet')) c = rgb(C.valve.notSimulated.light);
@@ -746,7 +748,10 @@ function cube(az, el, cx, cy, s, axes) {
 }
 // The legend of the picture itself: the services that are there, and the signs
 var SAYS = 'Representative equipment, piping enlarged and distances compressed for clarity';
-function services(view) { var S = rigView().COLOURS.services, seen = {}; Object.keys(view.lines).forEach(function (k) { seen[view.lines[k].service] = 1; }); return Object.keys(S).filter(function (k) { return seen[k]; }).map(function (k) { return { label: S[k].label, color: S[k].light }; }); }
+// What the user must know about the picture: in the spread but without a shape here, else that sizes are not to scale
+function missing(view) { return Object.keys(view.items).filter(function (k) { return view.items[k].draw !== 'absent' && !PLACE[k]; }).map(function (k) { return rigView().TABLE.items[k].tag; }); }
+function remark(view) { var m = view ? missing(view) : []; return m.length ? 'Not in this picture: ' + m.join(', ') : SAYS; }
+function services(view) { var S = rigView().COLOURS.services, seen = {}; routes(view).forEach(function (q) { q[0].split(' ').forEach(function (k) { if (view.lines[k]) seen[view.lines[k].service] = 1; }); }); return Object.keys(S).filter(function (k) { return seen[k]; }).map(function (k) { return { label: S[k].label, color: S[k].light }; }); }
 function legendDraw(view, o, x, y, k) {
   var D = [], row = Math.round(17 * k), fs = Math.max(11.2, 11.5 * k), C = rigView().COLOURS, w = 34 * k, yy = y + 8 * k, right = 0, list = services(view), mode = o.overlay && o.overlay !== 'phase' ? o.overlay : '';
   function name(t, bold) { D.push(['t', bold ? x : x + w + 9 * k, yy + fs * 0.36, t, fs, bold ? 600 : 400, INK, 'start']); right = Math.max(right, (bold ? 0 : w + 9 * k) + t.length * fs * 0.55); }
@@ -765,7 +770,7 @@ function legendSpot(view, o, C, r, k, low) {
   [[r.x0 + 14, r.y1 - h - 4], [r.x1 - w - 6, r.y1 - h - low]].forEach(function (q) { var m = covered(C, q[0] - 4, q[1] - 4, q[0] + w, q[1] + h); if (m < n * 0.5) { n = m; a = legendDraw(view, o, q[0], q[1], k); } }); a.over = n > 0; return a;
 }
 function legend(view, o) {
-  var R = rigView(), mode = o.overlay || 'phase', S = R.COLOURS.scales[mode], out = { mode: mode, min: 0, max: 0, unit: '', stops: [], services: services(view), signs: [{ label: 'Pale: no flow now', sign: 'pale' }, { label: 'Dark valve: shut', sign: 'dark' }, { label: 'Flow direction', sign: '→' }], title: 'Pipe service', minText: '', maxText: '', note: SAYS };
+  var R = rigView(), mode = o.overlay || 'phase', S = R.COLOURS.scales[mode], out = { mode: mode, min: 0, max: 0, unit: '', stops: [], services: services(view), signs: [{ label: 'Pale: no flow now', sign: 'pale' }, { label: 'Dark valve: shut', sign: 'dark' }, { label: 'Flow direction', sign: '→' }], title: 'Pipe service', minText: '', maxText: '', note: remark(view) };
   if (!S) return out; var r = mode === 'pressure' ? view.ranges.P : mode === 'temperature' ? view.ranges.T : [0, 120], cat = mode === 'pressure' ? 'pressureG' : mode === 'temperature' ? 'temperature' : 'percent', a, b;
   out.stops = S.map(function (q) { return { t: q[0], color: q[1] }; }); out.title = mode === 'pressure' ? 'Pressure' : mode === 'temperature' ? 'Temperature' : 'Share of the speed limit';
   if (r) { a = o.fmtParts(r[0], cat); b = o.fmtParts(r[1], cat); out.min = parseFloat(a.v) || 0; out.max = parseFloat(b.v) || 0; out.unit = b.u; out.minText = o.fmt(r[0], cat); out.maxText = o.fmt(r[1], cat); }
@@ -932,9 +937,9 @@ function mount(el, o) {
     moving(); if (d.items.length || d.tags) dFlags = true; dText = true;
   }
   // ── flags ──
-  function reserved() { var a = [], c = ins.card; if (L) a.push(L.box); if (cubeAt()) { var q = cubeAt(); a.push({ x0: q.x - q.s * 1.05, y0: q.y - q.s * 1.05, x1: q.x + q.s * 1.05, y1: q.y + q.s * (q.axes ? 3 : 1.05) }); } if (c && c.w) a.push({ x0: c.x, y0: c.y, x1: c.x + c.w, y1: c.y + c.h }); if (says()) a.push({ x0: W - ins.right - 20 - measure(SAYS, 11, 400), y0: H - ins.bottom - 24, x1: W - ins.right, y1: H - ins.bottom }); return a; }
+  function reserved() { var a = [], c = ins.card; if (L) a.push(L.box); if (cubeAt()) { var q = cubeAt(); a.push({ x0: q.x - q.s * 1.05, y0: q.y - q.s * 1.05, x1: q.x + q.s * 1.05, y1: q.y + q.s * (q.axes ? 3 : 1.05) }); } if (c && c.w) a.push({ x0: c.x, y0: c.y, x1: c.x + c.w, y1: c.y + c.h }); if (says()) a.push({ x0: W - ins.right - 20 - measure(remark(view), 11, 600), y0: H - ins.bottom - 24, x1: W - ins.right, y1: H - ins.bottom }); return a; }
   function flameBox() { if (!view || view.flames.hpTip === 'none' || view.items.flare.draw !== 'in') return []; var L1 = 0.3 + 1.15 * view.flames.hp, a = project(cam, W, H, [19.5, 7.8, -4.5]), b = project(cam, W, H, [19.5 + 0.5 * L1, 7.86 + 0.86 * L1, -4.5]); return [{ x0: Math.min(a.x, b.x) - 6, y0: b.y, x1: Math.max(a.x, b.x) + 4, y1: a.y }]; }
-  function says() { return T.items > 6 && T.rows === 2; }
+  function says() { return T.items > 6 && T.rows === 2 || !!view && missing(view).length > 0; }
   function cubeAt() { if (T.items === 1) return null; var a = room(0), s = T.rows === 2 ? clamp((a.y1 - a.y0) * 0.075, 40, 62) : 38; return { x: a.x1 - s * 1.15 - 6, y: a.y0 + s * 1.05 + 6, s: s, axes: T.rows === 2 && a.y1 - a.y0 > 540 && !(net && covered(net, a.x1 - s * 2.1, a.y0 + s * 2.2, a.x1, a.y0 + s * 4.1)) }; }
   function legendHere() { return set.legend && T.items > 6 && (T.rows === 2 || W > 1100); }
   function making(o2, T2, keep2) { return flags(view, T2, o2).map(function (f) { f.at0 = f.at; if (!o2.report && moor[f.id]) f.at = moor[f.id]; f.esd = o.host === 'sim' && !!o.onAction && !o2.report && f.id === 'esd' && view.valves.sdv101 && !!view.valves.sdv101.act; shape(f, T2, measure, keep2[f.id] = keep2[f.id] || {}); return f; }); }
@@ -944,7 +949,7 @@ function mount(el, o) {
   function anchors(l, c, w, h) { var b = basis(c.az, c.el); l.forEach(function (f) { var p = project(c, w, h, f.at, b); if (f.ok) { var dx = p.x - f.px, dy = p.y - f.py; f.x += dx; f.y += dy; f.l = { x0: f.l.x0 + dx, x1: f.l.x1 + dx, y0: f.l.y0 + dy, y1: f.l.y1 + dy }; } f.px = p.x; f.py = p.y; }); }
   var work = null;
   function boxes(l, c, w, h) { var b = basis(c.az, c.el); l.forEach(function (f) { f.on = null; if (!f.big) return; var o = { x0: 1e9, y0: 1e9, x1: -1e9, y1: -1e9 }; corners(f.id).forEach(function (p) { var q = project(c, w, h, p, b); o.x0 = Math.min(o.x0, q.x); o.x1 = Math.max(o.x1, q.x); o.y0 = Math.min(o.y0, q.y); o.y1 = Math.max(o.y1, q.y); }); f.on = o; }); }
-  var plated2 = false; function sentence1(yes) { if (yes !== undefined) plated2 = !!yes; var x = W - ins.right - 12, y = H - ins.bottom - 9, w = measure(SAYS, 11, 400); svgPaint(gSay, says() ? [['r', x - w - 6, y - 14, w + 12, 19, plated2 ? 'rgba(255,255,255,0.88)' : '', '', 0], ['t', x, y, SAYS, 11, 400, '#4b555d', 'end']] : []); }
+  var plated2 = false; function sentence1(yes) { if (yes !== undefined) plated2 = !!yes; var x = W - ins.right - 12, y = H - ins.bottom - 9, w = measure(remark(view), 11, 600); svgPaint(gSay, says() ? [['r', x - w - 6, y - 14, w + 12, 19, plated2 ? 'rgba(255,255,255,0.88)' : '', '', 0], ['t', x, y, remark(view), 11, view && missing(view).length ? 600 : 400, view && missing(view).length ? INK : '#4b555d', 'end']] : []); }
   var plated = false; function plate(yes) { if (yes !== undefined) plated = !!yes; svgPaint(gLeg, !L ? [] : [['r', L.box.x0 - 2, L.box.y0 - 2, L.box.x1 - L.box.x0 + 4, L.box.y1 - L.box.y0 + 4, plated ? 'rgba(255,255,255,0.9)' : '', plated ? RULE : '', 1]].concat(L.draw)); }
   // where a leader may point: the usual place, or, when something else stands in front of it, a place of the item that can be seen. A small flag whose valve is hidden is left out
   function sight(f) {
@@ -954,7 +959,7 @@ function mount(el, o) {
   }
   var net = null;                                                        // what the drawing covers in the present view, null while it moves
   var moor = {};                                           // places found by sight(), good for this angle only
-  function settle(ms) { if (!work) { list.forEach(function (f) { f.at = f.at0 || f.at; f.at0 = f.at; }); moor = {}; anchors(list, cam, W, H); boxes(list, cam, W, H); list.forEach(sight); var a = room(6), map = net = cover(P32, I32, cam, W, H); if (L) L = legendSpot(view, set, map, room(0), T.rows === 2 ? clamp(H / 760, 0.95, 1.15) : 0.95, 28); if (cubeAt()) { drawCube(); } a.keep = reserved().concat(flameBox()); work = placing(list, a, map); plate(!!L && !!L.over); sentence1(says() && covered(map, W - ins.right - 18 - measure(SAYS, 11, 400), H - ins.bottom - 24, W - ins.right, H - ins.bottom - 4) > 0); if (ms) return; } if (work(ms || 1e9)) { work = null; dPlace = false; write(); } }
+  function settle(ms) { if (!work) { list.forEach(function (f) { f.at = f.at0 || f.at; f.at0 = f.at; }); moor = {}; anchors(list, cam, W, H); boxes(list, cam, W, H); list.forEach(sight); var a = room(6), map = net = cover(P32, I32, cam, W, H); if (L) L = legendSpot(view, set, map, room(0), T.rows === 2 ? clamp(H / 760, 0.95, 1.15) : 0.95, 28); if (cubeAt()) { drawCube(); } a.keep = reserved().concat(flameBox()); work = placing(list, a, map); plate(!!L && !!L.over); sentence1(says() && covered(map, W - ins.right - 18 - measure(remark(view), 11, 600), H - ins.bottom - 24, W - ins.right, H - ins.bottom - 4) > 0); if (ms) return; } if (work(ms || 1e9)) { work = null; dPlace = false; write(); } }
   // writes the flags into the page; elements stay with their item
   var els = {};
   function write() {
@@ -978,7 +983,7 @@ function mount(el, o) {
       var busy = fly || press && press.drag || t - tMove < 140; if (hintT && t - hintT > 1500) { hintT = 0; hint.classList.remove('on'); }
       if (dFlags || (dText && !work && t - tText > 250)) { tText = t; refresh(); }
       if (dView) { moving(); if (list.length) { anchors(list, cam, W, H); if (busy) write(); } drawCube(); }
-      if (busy) work = null; else if (dPlace) settle(6); else closer();
+      if (busy) work = null; else if (dPlace) settle(Math.max(2, 5 - (nowMs() - t))); else closer();
       if (dPaint) table();
       size(!!busy);
       if (dirty) { render(); frames++; if (busy && seconds > 0.05) slow++; else if (busy) slow = Math.max(0, slow - 1); if (wanted === 'auto' && slow > 25 && quality !== 'low') { quality = 'low'; stats.quality = 'low'; stats.lowPerf = true; } }
@@ -1037,7 +1042,7 @@ function mount(el, o) {
     var fl = making(s2, T2, {}), mp = cover(P32, I32, c, RW, RH), lg = set.legend ? legendSpot(view, s2, mp, { x0: 6, y0: 50, x1: RW - 14, y1: RH - 30 }, 1.12, 4) : null, cb = { x: RW - 84, y: 104, s: 62 }; anchors(fl, c, RW, RH); boxes(fl, c, RW, RH); place(fl, { x0: 10, y0: 40, x1: RW - 10, y1: RH - 34, keep: (lg ? [lg.box] : []).concat([{ x0: cb.x - 66, y0: cb.y - 66, x1: cb.x + 66, y1: cb.y + 186 }]) }, mp);
     inkPaint(x, leaders(fl)); fl.forEach(function (q) { if (q.ok) inkPaint(x, q.draw, Math.round(q.x) + 0.5, Math.round(q.y) + 0.5); }); if (lg) { if (lg.over) inkPaint(x, [['r', lg.box.x0 - 2, lg.box.y0 - 2, lg.box.x1 - lg.box.x0 + 4, lg.box.y1 - lg.box.y0 + 4, 'rgba(255,255,255,0.9)', RULE, 1]]); inkPaint(x, lg.draw); } inkPaint(x, cube(c.az, c.el, cb.x, cb.y, cb.s, true));
     var when = new Date(), p = view.page, src = view.src === 'live' ? 'Modbus data' : view.src === 'none' ? 'No data yet' : 'Simulator', bits = [src]; if (view.src === 'sim') { bits.push('test time ' + p.clock, p.running ? 'running' : 'paused'); if (p.invalid) bits.push('inputs not valid, last valid flow'); } bits.push(when.toLocaleDateString('en-GB') + ' ' + when.toTimeString().slice(0, 5));
-    inkPaint(x, [['t', 20, 27, 'Surface well test spread', 17, 700, INK, 'start'], ['t', RW - 20, 27, bits.join(' · '), 13.5, 400, SOFT, 'end'], ['p', 'M20 38H' + (RW - 20), '', RULE, 1], ['t', 20, RH - 14, SAYS, 12.5, 400, SOFT, 'start']]);
+    inkPaint(x, [['t', 20, 27, 'Surface well test spread', 17, 700, INK, 'start'], ['t', RW - 20, 27, bits.join(' · '), 13.5, 400, SOFT, 'end'], ['p', 'M20 38H' + (RW - 20), '', RULE, 1], ['t', 20, RH - 14, remark(view), 12.5, 400, SOFT, 'start']]);
     var url = null; try { url = cn.toDataURL('image/png'); } catch (e) {}
     ratio = 0; dView = true; dPaint = true; dFlags = true; dirty = true; if (W > 1 && H > 1) { size(false); table(true); render(); } return url;
   }
@@ -1080,7 +1085,7 @@ DOOR.register({ id: 'cad', kind: '3d', label: 'CAD model', ready: false, needs: 
     '.wsv .cad-ov text{font-family:inherit}.wsv .cad-can{pointer-events:auto;cursor:pointer}.wsv .cad-cube [data-wsv]{pointer-events:auto;cursor:pointer}.wsv .cad-cube path[data-wsv]:hover{fill:#cfe0f3}.wsv .cad-ov text[data-wsv]{pointer-events:none}.wsv .cad-can:hover>g>rect:first-child{stroke:#1b5fa6}' +
     '.wsv .cad-hint{position:absolute;left:50%;bottom:18px;transform:translateX(-50%);background:#20262b;color:#fff;padding:5px 10px;font-size:12px;opacity:0;pointer-events:none;white-space:nowrap}.wsv .cad-hint.on{opacity:.92}',
   lib: { build: build, live: live, liveParts: liveParts, Mesh: Mesh, basis: basis, project: project, unproject: unproject, fitTo: fitTo, startAngle: startAngle, hull: hull, edges: edges, cover: cover, covered: covered, bounds: bounds, hit: hit, paint: paint, pipeColour: pipeColour, flags: flags, shape: shape, place: place, placing: placing, leaders: leaders, tier: tier, cube: cube, legend: legend, sentence: sentence, dialTop: dialTop,
-    routes: routes, arrows: arrows, near: near, PIPES: PIPES, VALVES: VALVES, PLACE: PLACE, ARROWS: ARROWS, GLASSES: GLASSES, DIALS: DIALS, NOZZLES: NOZZLES, TEES: TEES, VIEWS: VIEWS, MENU: MENU, SAYS: SAYS } });
+    routes: routes, arrows: arrows, near: near, PIPES: PIPES, VALVES: VALVES, PLACE: PLACE, ARROWS: ARROWS, GLASSES: GLASSES, DIALS: DIALS, NOZZLES: NOZZLES, TEES: TEES, VIEWS: VIEWS, MENU: MENU, SAYS: SAYS, remark: remark, services: services } });
 })();
 
 // === SELF-TEST ===

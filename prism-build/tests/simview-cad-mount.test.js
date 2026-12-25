@@ -66,5 +66,15 @@ module.exports = [
       assert.strictEqual(s.el.children.length, 0); assert.strictEqual(app.findAll('style').filter((e) => e.id === 'wsv-css').length, 0); ['geo', 'mat', 'tex', 'target', 'renderer'].forEach((k) => assert.strictEqual(s.log.gone[k], s.log.made[k], k + ' thrown away')); assert.ok(s.log.lost); app.win.WTS_simView.METHODS.forEach((m) => { h[m](null); }); assert.strictEqual(h.disposed, true);
       for (let i = 0; i < 25; i++) { const q = await start(app, null); assert.ok(q.h); q.h.dispose(); assert.strictEqual(q.log.gone.geo, q.log.made.geo); } assert.strictEqual(app.document.body.querySelectorAll('.wsv').length, 0);
     }
+  },
+  {
+    name: 'CAM6 the bench counts shapes and outline pieces apart: faces as triangles, a small rectangle drawn many times at once as that many pieces, few copies of a shape still as triangles', wp: WP, opts: { fromSources: true },
+    run(app, assert) {
+      const { glCounter } = require('../simview-bench.js'), names = 'drawElements drawArrays drawElementsInstanced drawArraysInstanced drawRangeElements clear readPixels'.split(' '); let sent = 0;
+      const GL = function () {}; names.forEach((n) => { GL.prototype[n] = () => { sent++; }; }); const window = { WebGL2RenderingContext: GL }; require('vm').runInNewContext('(' + glCounter + ')()', { window, WebGL2RenderingContext: GL });
+      const g = new GL(), c = window.__gl, took = (f) => { const a = [c.calls, c.tris, c.lines]; f(); return [c.calls - a[0], c.tris - a[1], c.lines - a[2]].join(); };
+      assert.strictEqual(took(() => g.drawElements(4, 300, 0, 0)), '1,100,0', '300 corners are 100 triangles'); assert.strictEqual(took(() => g.drawElementsInstanced(4, 6, 0, 0, 17000)), '1,0,17000', 'outline pieces'); assert.strictEqual(took(() => g.drawElementsInstanced(4, 36, 0, 0, 17000)), '1,204000,0', 'copies of a solid shape'); assert.strictEqual(took(() => g.drawElementsInstanced(4, 6, 0, 0, 4)), '1,8,0', 'four small faces'); assert.strictEqual(took(() => g.drawArrays(1, 0, 50)), '1,0,25', 'plain graphics lines');
+      assert.strictEqual(sent, 5); c.off = true; g.clear(1); assert.strictEqual(sent, 5, 'counted, not drawn');
+    }
   }
 ];
