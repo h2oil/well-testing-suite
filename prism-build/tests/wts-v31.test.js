@@ -242,7 +242,8 @@ module.exports = [
       const mx = app.find('[data-act="max"]');
       if (mx) { app.click(mx); app.flush(100); app.click(mx); app.flush(100); done.push('max|'); }
       if (process.env.WTS_SWEEP_VERBOSE) console.log('pressed ' + done.length + ': ' + done.join(' '));
-      ['play', 'speed', 'esd', 'resetmenu', 'alarms', 'mode2d', 'fault', 'dtab', 'ackall', 'view', 'gauge:valve', 'surge:suction', 'surge:auto', 'choke:bean', 'separator:sp', 'heater:bypass',
+      // 6.3: without WebGL the page stands in 2D, and there the View menu holds the choice of the picture (camera views only with a picture that has them)
+      ['play', 'speed', 'esd', 'resetmenu', 'alarms', 'mode2d', 'fault', 'dtab', 'ackall', 'picture', 'gauge:valve', 'surge:suction', 'surge:auto', 'choke:bean', 'separator:sp', 'heater:bypass',
         'desander:ds-dump', 'desander:ds-bypass', 'desander:ds-auto', 'surge2:s2route', 'surge2:valve', 'surge2:auto'].forEach((a) => assert.ok(done.some((d) => d.indexOf(a + '|') === 0), 'pressed ' + a + ' (' + done.length + ' buttons)'));
       assert.ok(done.length >= 80, 'buttons pressed: ' + done.length);
       // rig-up switches: each one out and back in

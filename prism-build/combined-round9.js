@@ -12083,7 +12083,7 @@ var LIVE = 'Live values; read from the page for v3.3.2.';
 return { guides: {
 
 wellos: {
-route: 'wellos', reviewed: 'v6.3', reviewedSrc: 'e5b3b476', units: 'dual', notDocumented: [],
+route: 'wellos', reviewed: 'v6.3', reviewedSrc: '6f7603b4', units: 'dual', notDocumented: [],
 keywords: ['SCADA', 'control room', 'live view', 'alarm', 'acknowledge', 'CSV log', 'quality', 'stale', 'cumulative', 'totaliser', 'flat-line', 'viewer', 'full screen', 'annulus', 'surge tank', 'orifice'],
 boldExempt: ['Use the Modbus simulator demo', 'Pause polling', 'Ack', 'Alarms CSV', 'Spread', 'Save meter entry', 'Save gauge tank', 'Reset gas total', 'Viewer', 'Save orifice entry', 'Tank gas', 'Edit layout', 'Add module', 'Generic'],
 purpose: 'A live control-room view of the spread: tiles, process view, trends, alarms, a CSV log and a pressure trend for PRiSM.',
@@ -12313,7 +12313,7 @@ callouts: [{ sel: '#hist_demo_btn', n: 1 }, { sel: '#hist_root [data-seg="Time r
   'use strict';
   var G = (typeof window !== 'undefined') ? window : globalThis;
   var D = {
-    "aga3": "res-d 1019 365 128de6a7,view-d 1280 800 60cd30f0,view-p 780 1688 ce1e5a31",
+    "aga3": "res-d 1019 365 128de6a7,view-d 1280 800 a66b8b93,view-p 780 1688 ce1e5a31",
     "aircomp": "view-d 1280 800 2776ceae,view-p 780 1688 1c30acf8",
     "analogsig": "view-d 1280 800 2becc4c7,view-p 780 1688 eda31619",
     "arc": "view-d 1280 800 d76874a8,view-p 780 1688 aff13e3c",
@@ -12327,15 +12327,15 @@ callouts: [{ sel: '#hist_demo_btn', n: 1 }, { sel: '#hist_root [data-seg="Time r
     "chokecnv": "view-d 1280 800 f59836f5,view-p 780 1688 52f4f65b",
     "chokeflow": "view-d 1280 800 856c503d,view-p 780 1688 ec000fd1",
     "chokeperf": "res-d 509 98 e71da4d9,view-d 1280 800 6ed277f4,view-p 780 1688 02280f77",
-    "clientinfo": "view-d 1280 800 f88c94a5,view-p 780 1688 5e8660a2",
+    "clientinfo": "view-d 1280 800 75aff2cd,view-p 780 1688 5e8660a2",
     "complfluids": "res-d 479 148 19fd07b6,view-d 1280 800 b9435170,view-p 780 1688 0b2191c4",
-    "course": "ex1-view-d 1280 800 f3229348,ex1-view-p 780 1688 7c7b35a5,ex10-t202-d 296 348 18452350,ex11-ck102-d 296 348 4de160e3,ex11-ck2d-d 1012 480 d3d59912,ex2-ck101-d 296 312 2bdf95a3,ex2-ck3d-d 1012 480 370fb791,ex4-alarms-d 476 289 3b8c70c7,ex4-scen-d 531 422 a611d2f8,ex4-v101-d 296 306 a48ea0de,ex5-more-p 780 1688 5f00ff75,ex5-reset-d 213 92 31387df9,ex5-trends-d 1012 480 d873a3a3,ex5-viewmenu-d 213 252 dfff2378,ex6-events-d 476 293 56cb357b,ex6-t301-d 296 348 e40ca2ae,ex7-t201-d 296 348 1bab0508,ex8-temp3d-d 1012 480 8ee97caf,ex9-ds101-d 296 348 b80e08dd",
+    "course": "ex1-view-d 1280 800 94640f63,ex1-view-p 780 1688 7c7b35a5,ex10-t202-d 296 348 18452350,ex11-ck102-d 296 348 4de160e3,ex11-ck2d-d 1012 480 d96c0a87,ex2-ck101-d 296 312 2bdf95a3,ex2-ck3d-d 1012 480 91e1e467,ex4-alarms-d 476 289 3b8c70c7,ex4-scen-d 531 422 475927c3,ex4-v101-d 296 306 a48ea0de,ex5-more-p 780 1688 5f00ff75,ex5-reset-d 213 92 31387df9,ex5-trends-d 1012 480 e27c7fad,ex5-viewmenu-d 213 340 ee5be0be,ex6-events-d 476 293 56cb357b,ex6-t301-d 296 348 e40ca2ae,ex7-t201-d 296 348 1bab0508,ex8-temp3d-d 1012 480 9c8477dd,ex9-ds101-d 296 348 b80e08dd",
     "dispersion": "res-d 509 388 003593f4,view-d 1280 800 9c5cfe78,view-p 780 1688 4f269271,weather-d 509 174 fb5068b9",
     "elec": "view-d 1280 800 42c21c8c,view-p 780 1688 7865d295",
     "esdhi": "res-d 479 208 49519bb9,view-d 1280 800 062915d2,view-p 780 1688 28eb3caa",
     "esdlo": "res-d 479 142 76034931,view-d 1280 800 d002889f,view-p 780 1688 7bdca227",
     "flamearr": "res-d 479 351 4234d5b5,view-d 1280 800 89e8aa56,view-p 780 1688 de5f08ff",
-    "flare": "res-d 1014 536 1c8ceb3b,view-d 1280 800 08399ed8,view-p 780 1688 a38fb316",
+    "flare": "res-d 1014 536 1c8ceb3b,view-d 1280 800 20cb030b,view-p 780 1688 a38fb316",
     "flareghg": "res-d 509 266 8c007c66,view-d 1280 800 0516130c,view-p 780 1688 339edcb5",
     "flowline": "res-d 1019 340 970740d1,view-d 1280 800 31f0cde2,view-p 780 1688 bc0854e8",
     "fluid": "view-d 1280 800 54e284c3,view-p 780 1688 20d23040",
@@ -12346,14 +12346,14 @@ callouts: [{ sel: '#hist_demo_btn', n: 1 }, { sel: '#hist_root [data-seg="Time r
     "gensz": "view-d 1280 800 c81463f2,view-p 780 1688 f999315e",
     "h2sroe": "res-d 484 370 e87ddc55,view-d 1280 800 a39a1de1,view-p 780 1688 d4b7dd41",
     "heater": "view-d 1280 800 6e9856cb,view-p 780 1688 90a296fe",
-    "help": "view-d 1280 800 757e6f85,view-p 780 1688 2bbedb60",
-    "historian": "export-d 1014 328 85e7d747,view-d 1280 800 59acd980,view-p 780 1688 27eccf1b",
+    "help": "view-d 1280 800 0df5991d,view-p 780 1688 2bbedb60",
+    "historian": "export-d 1014 328 6594a9bf,view-d 1280 800 f5e9e90a,view-p 780 1688 27eccf1b",
     "home": "phone-p 780 1688 39525ca0,view-d 1280 800 634e3607",
     "hydrate": "sum-d 989 139 31589dac,view-d 1280 800 62489a9c,view-p 780 1688 ed65ccea",
     "lineheat": "res-d 1019 300 263ef87e,view-d 1280 800 99251b28,view-p 780 1688 6ee3bd2c",
     "liquidline": "res-d 484 206 21126e7e,view-d 1280 800 8a259c28,view-p 780 1688 76a32023",
     "mcfshr": "view-d 1280 800 11ca4b5f,view-p 780 1688 f63386e2",
-    "modbus": "devs-d 989 83 cb0c1b88,sum-d 1014 189 8c9be118,view-d 1280 800 b8a59265,view-p 780 1688 1281890e",
+    "modbus": "devs-d 989 83 cb0c1b88,sum-d 1014 189 8c9be118,view-d 1280 800 4dd7a53b,view-p 780 1688 1281890e",
     "oilgas": "gas-d 509 229 4bff9406,res-d 509 296 4d686707,view-d 1280 800 fbc43a0b,view-p 780 1688 cadfa76d",
     "oilipr": "points-d 509 339 d0aea929,res-d 509 718 2e4aa77f,view-d 1280 800 bfe25f88,view-p 780 1688 c99253f2",
     "orifice": "res-d 509 243 b5caaa15,tbl-d 484 265 facb33a4,view-d 1280 800 48ed0105,view-p 780 1688 c1b43036",
@@ -12361,12 +12361,12 @@ callouts: [{ sel: '#hist_demo_btn', n: 1 }, { sel: '#hist_root [data-seg="Time r
     "pipesz": "ero-d 484 348 c70d18f2,view-d 1280 800 21f9a238,view-p 780 1688 8f652695",
     "prism": "dfit-aca-d 654 257 0f1e7d21,dfit-board-d 680 750 bb178ec6,dfit-plan-d 561 225 bbbc753b,dfit-tri-d 680 750 345784ce,load-d 342 454 0c283d60,rail-d 341 739 c0d472ef,tools-d 1280 800 ba79e119,view-d 1280 800 9ed6ed6a,view-p 780 1688 a99de0dc",
     "privacy": "view-d 1280 800 1b289846,view-p 780 1688 a61918fc",
-    "proving": "res-d 509 420 7b8d3ae6,view-d 1280 800 a7ebcb13,view-p 780 1688 4cab3562",
+    "proving": "res-d 509 420 7b8d3ae6,view-d 1280 800 042b2d0e,view-p 780 1688 4cab3562",
     "prv": "inlet-d 479 306 3da127b5,load-d 509 213 19329601,res-d 479 352 bd36792b,view-d 1280 800 782dc4e0,view-p 780 1688 094390d9",
     "pumpsz": "view-d 1280 800 b4f6be9f,view-p 780 1688 655e7dca",
-    "releasenotes": "view-d 1280 800 7ec17258,view-p 780 1688 e6a471a3",
+    "releasenotes": "view-d 1280 800 0e6cba51,view-p 780 1688 942858df",
     "scale": "card-d 509 157 91349167,card-p 764 448 38e250e2,view-d 1280 800 6a64b362,view-p 780 1688 5ccf19ad",
-    "scenarios": "fs-1-cushion-d 1012 480 af5215d7,fs-1-rigup-d 1014 489 0c8ac3e7,fs-3-rigup-d 1014 435 b45ef407",
+    "scenarios": "fs-1-cushion-d 1012 480 6811e26e,fs-1-rigup-d 1014 489 9243870a,fs-3-rigup-d 1014 435 a0ff5ef6",
     "schematic": "phone-p 780 1688 8a506b4b,rec-d 1014 686 e3630358,sheet-d 1272 800 35d3ea15,tally-d 707 665 324a7385,true-d 707 582 a798a70d,view-d 1280 800 6045e034",
     "sep": "view-d 1280 800 45464b09,view-p 780 1688 96905150",
     "sephand": "res-d 509 148 eda8610c,view-d 1280 800 845fb3ac,view-p 780 1688 7a109fe7",
@@ -12379,16 +12379,16 @@ callouts: [{ sel: '#hist_demo_btn', n: 1 }, { sel: '#hist_root [data-seg="Time r
     "units": "view-d 1280 800 fb494e76,view-p 780 1688 fb0e167d",
     "vdrop": "view-d 1280 800 668354e8,view-p 780 1688 3b64f807",
     "vessel": "view-d 1280 800 b10e8827,view-p 780 1688 1f91d29a",
-    "welldyn": "gl-d 1280 800 dffe88f0,run-d 1280 800 da600ad1,wb-p 512 752 c21391bb",
+    "welldyn": "gl-d 1280 800 f91d606b,run-d 1280 800 da600ad1,wb-p 512 752 c21391bb",
     "wellkill": "res-d 509 240 4bd21b64,view-d 1280 800 5e8648cc,view-p 780 1688 f8a472ac",
-    "wellos": "modbus-d 1014 153 9e919a25,spread-d 694 210 8b6adfbb,view-d 1280 800 c93291e5,view-p 780 1688 dc180c2d",
-    "wellperf": "env-d 980 487 100869e2,esp-d 962 439 1c1385ce,esp-p 676 758 9610a807,gld-d 962 569 c9bae506,ltab-d 980 427 b9df8f8e,sys-d 550 435 02038af2,wells-d 962 529 83ed2e64",
-    "wells": "view-d 1280 800 5be08314,view-p 780 1688 19b14ef5",
-    "wts": "card-d 296 348 44dad9d2,card-p 760 872 1deb1e1f,rigup-d 1014 489 657fcf0a,tb-d 1012 480 b03fd356,view-d 1280 800 4f6a873e,view-p 780 1688 2ee78bf0"
+    "wellos": "modbus-d 1014 153 9e919a25,spread-d 694 210 8b6adfbb,view-d 1280 800 e5c66d20,view-p 780 1688 d570b87a",
+    "wellperf": "env-d 980 487 100869e2,esp-d 962 439 1c1385ce,esp-p 676 758 9610a807,gld-d 962 569 c9bae506,ltab-d 980 427 cace88ef,sys-d 550 435 02038af2,wells-d 962 529 83ed2e64",
+    "wells": "view-d 1280 800 4120e174,view-p 780 1688 19b14ef5",
+    "wts": "card-d 296 348 44dad9d2,card-p 760 872 1deb1e1f,rigup-d 1014 489 657fcf0a,tb-d 1012 480 60d3cb5e,view-d 1280 800 5e142326,view-p 780 1688 2ee78bf0"
   };
   var M = G.WTS_helpManifest = G.WTS_helpManifest || {};
   M.count = 234;
-  M.bytes = 9100972;   // total size of the image files (the offline download label)
+  M.bytes = 9113254;   // total size of the image files (the offline download label)
   M.data = D;
   M.base = 'help/img/';
   // get(folder, shot, view) → {file, src, w, h, v} or null; view "desktop" | "phone"; base overrides M.base
@@ -14795,7 +14795,7 @@ var V = 'v3.3.2', CALC = 'The page also updates on every change.';
 return { guides: {
 
 wts: {
-  route: 'wts', reviewed: 'v6.3', reviewedSrc: '1bf8a497', units: 'dual',
+  route: 'wts', reviewed: 'v6.3', reviewedSrc: '97a62602', units: 'dual',
   keywords: ['simulator', 'training', 'rig-up', 'alarm', 'trip', 'surge tank', 'gauge tank', 'production pressure', 'burner', 'desander', 'sand', 'T-202', 'heater choke', 'CK-102', 'cushion', 'production line', 'FT-201', 'GOR2'],
   notDocumented: [{ pattern: '^wts_(nps|sch|len)[1-6]$', why: 'Pipe Segments table (Form inputs part)' },
     { pattern: '^wtsl_cush_', why: 'Cushion unload dialog (device prefs)' }],
