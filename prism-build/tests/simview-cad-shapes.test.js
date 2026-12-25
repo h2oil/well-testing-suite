@@ -34,7 +34,7 @@ module.exports = [
   {
     name: 'CAD3 every pipe ends at a nozzle, a tee, a valve or the end of the spread, and every line of the default spread is drawn', wp: WP, opts: { fromSources: true },
     run(app, assert) {
-      const L = lib(app), ends = [], ok = [].concat(L.NOZZLES.map((q) => q[1]), L.TEES.map((q) => q[0]), L.VALVES.map((q) => q[3]), [[-14.14, 1.2, 0], [22.3, 0.35, 6.3], [19.05, 7.35, -4.05], [-7.8, 1.2, 0.75], [-6.3, 1.2, -0.75], [-10.2, 1.2, 0]]);
+      const L = lib(app), ends = [], ok = [].concat(L.NOZZLES.map((q) => q[1]), L.TEES.map((q) => q[0]), L.VALVES.map((q) => q[3]), [[-14.14, 1.2, 0], [22.3, 0.35, 6.3], [19.05, 7.35, -4.05], [-7.8, 1.2, 0.75], [-6.3, 1.2, -0.75], [-10.2, 1.2, 0], [-7.62, 0.72, -2.55]]);
       L.PIPES.forEach((q) => { [q[1][0], q[1][q[1].length - 1]].forEach((p) => { if (Math.min.apply(null, ok.map((o) => dist(o, p))) > 0.32) ends.push(q[0] + ' at ' + p.join()); }); for (let i = 1; i < q[1].length; i++) { const d = [0, 1, 2].filter((k) => Math.abs(q[1][i][k] - q[1][i - 1][k]) > 1e-9).length; assert.ok(d === 1 || q[0] === 'ds_run' || q[0] === 'choke_heater', q[0] + ' runs along the axes'); } });
       assert.strictEqual(ends.join('; '), ''); const have = {}; L.PIPES.forEach((q) => q[0].split(' ').forEach((l) => { have[l] = 1; })); assert.strictEqual(Object.keys(sample(app).lines).filter((l) => !have[l]).join(), 'gauge_vent', 'the vents of T-301 are part of the tank');
       const on = (p, line) => L.PIPES.some((q) => line.split(' ').indexOf(q[0]) + 1 + (q[0] === line) > 0 && q[1].some((b, i) => { if (!i) return false; const a = q[1][i - 1]; return Math.abs(dist(a, p) + dist(p, b) - dist(a, b)) < 0.02; })); L.VALVES.forEach((q) => { if (q[1] !== 'choke' && q[1] !== 'relief') assert.ok(on(q[3], q[2]), q[0] + ' sits on ' + q[2]); }); L.ARROWS.forEach((q) => assert.ok(on(q[1], q[0]), 'arrow of ' + q[0]));
@@ -52,18 +52,18 @@ module.exports = [
     }
   },
   {
-    name: 'CAD4b the ways of the other spreads: every pipe the rig view names is drawn, starts and ends at something, and carries its arrow where it flows', wp: WP, opts: { fromSources: true },
+    name: 'CAD4b the ways of the other spreads, with DS-101, CK-102 and T-202 too: every pipe the rig view names is drawn, starts and ends at something, and carries its arrow where it flows; every valve of the state stands there', wp: WP, opts: { fromSources: true },
     run(app, assert) {
-      const L = lib(app), bad = [], ids = 'R01 R02 R03 R04 R05 R06 R07 R08 R09 R10 R11 R14 R15 R18 R19 R20 R31'.split(' '), T = app.toWin; let flows = 0;
+      const L = lib(app), bad = [], ids = 'R01 R02 R03 R04 R05 R06 R07 R08 R09 R10 R11 R12 R13 R14 R15 R16 R17 R18 R19 R20 R21 R22 R24 R26 R27 R30 R31'.split(' '), T = app.toWin; let flows = 0;
       ids.forEach((id) => {
-        const v = at(app, id), way = Array.from(L.routes(v)), have = {}; way.forEach((q) => q[0].split(' ').forEach((l) => { have[l] = 1; })); Object.keys(v.lines).forEach((l) => { if (!have[l] && l !== 'gauge_vent') bad.push(id + ' ' + l + ' is not drawn'); });
-        way.forEach((q, n) => { [q[1][0], q[1][q[1].length - 1]].forEach((p, end) => {
-          const l = v.lines[q[0].split(' ').find((x) => v.lines[x])]; if (end === 0 && l.blind) return; if (end === 1 && (p[0] > 22 || l.to === 'vent')) return; if (dist(p, [-14.14, 1.2, 0]) < 0.01 || dist(p, [19.05, 7.35, -4.05]) < 0.01) return;
-          const to = way.some((w, m) => m !== n && L.near(w[1], p, 0.06)) || L.NOZZLES.some((z) => dist(z[1], p) < 0.08) || L.VALVES.some((z) => (z[1] === 'choke' || z[1] === 'relief' || z[1] === 'esd') && dist(z[3], p) < 0.32) || [[-7.8, 1.2, 0.75], [-6.3, 1.2, -0.75]].some((z) => dist(z, p) < 0.3); if (!to) bad.push(id + ' ' + q[0] + (end ? ' ends' : ' starts') + ' in the air at ' + p.map((x) => x.toFixed(2)).join()); }); });
-        const A = Array.from(L.arrows(v)); A.forEach((q) => { if (!way.some((w) => L.near(w[1], q[1], 0.05))) bad.push(id + ' arrow of ' + q[0] + ' beside no pipe'); }); Object.keys(v.lines).forEach((l) => { if (v.lines[l].st === 'flow' && !/^(gauge_vent|ck_|in_|out_|heater_sep|esd_choke|psv|surge_vent|drain_301b)/.test(l)) { flows++; if (!A.some((q) => q[0].split(' ').indexOf(l) >= 0)) bad.push(id + ' no arrow for ' + l); } });
-        const m = L.build(v); if (!m.P.every(isFinite) || m.I.length / 3 > 60000 || m.parts.length > 940) bad.push(id + ' shapes');
+        const v = at(app, id), Y = L.lay(v), way = Array.from(L.routes(v)), have = {}, end = (l) => /^(export|line|vent|skip)$/.test(l.to); way.forEach((q) => q[0].split(' ').forEach((l) => { have[l] = 1; })); Object.keys(v.lines).forEach((l) => { if (!have[l] && l !== 'gauge_vent') bad.push(id + ' ' + l + ' is not drawn'); });
+        way.forEach((q, n) => { [q[1][0], q[1][q[1].length - 1]].forEach((p, last) => {
+          const l = v.lines[q[0].split(' ').find((x) => v.lines[x])]; if (last === 0 && l.blind) return; if (last === 1 && end(l)) return; if (dist(p, [-14.14, 1.2, 0]) < 0.01 || dist(p, [19.05 + Y.D, 7.35, -4.05]) < 0.01) return;
+          const to = way.some((w, m) => m !== n && L.near(w[1], p, 0.06)) || Y.nozzles.some((z) => dist(z[1], p) < 0.08) || Y.valves.some((z) => (z[1] === 'choke' || z[1] === 'relief' || z[1] === 'esd') && dist(z[3], p) < 0.32) || [[-7.8, 1.2, 0.75], [-6.3, 1.2, -0.75]].some((z) => dist(z, p) < 0.3); if (!to) bad.push(id + ' ' + q[0] + (last ? ' ends' : ' starts') + ' in the air at ' + p.map((x) => x.toFixed(2)).join()); }); });
+        const A = Array.from(L.arrows(v)); A.forEach((q) => { if (!way.some((w) => L.near(w[1], q[1], 0.05))) bad.push(id + ' arrow of ' + q[0] + ' beside no pipe'); }); Object.keys(v.lines).forEach((l) => { if (v.lines[l].st === 'flow' && !/^(gauge_vent|ck_|in_|out_|heater_sep|esd_choke|psv|surge_vent|surge2_vent|drain_301b)/.test(l)) { flows++; if (!A.some((q) => q[0].split(' ').indexOf(l) >= 0)) bad.push(id + ' no arrow for ' + l); } });
+        const m = L.build(v); if (!m.P.every(isFinite) || m.I.length / 3 > 60000 || m.parts.length > 940) bad.push(id + ' shapes ' + m.I.length / 3); Object.keys(v.valves).forEach((k) => { if (!m.parts.some((q) => q.valve === k)) bad.push(id + ' ' + k + ' is not drawn'); });
       });
-      assert.strictEqual(bad.join('\n'), ''); assert.ok(flows > 100, flows + ' flowing pipes looked at');
+      assert.strictEqual(bad.join('\n'), ''); assert.ok(flows > 180, flows + ' flowing pipes looked at');
     }
   },
   {
@@ -82,7 +82,7 @@ module.exports = [
     name: 'CAD6 under a point: the middle of each item, seen in its own view and in the start view where it is free, belongs to that item', wp: WP, opts: { fromSources: true },
     run(app, assert) {
       const L = lib(app), m = L.build(sample(app)), B = L.bounds(m), W = 1156, H = 637, box = app.toWin({ x0: 60, y0: 60, x1: 1096, y1: 577 });
-      const look = (id, view) => { const V = L.VIEWS[view], pts = []; (V.of || Object.keys(L.PLACE)).forEach((k) => { const q = L.PLACE[k]; for (let i = 0; i < 8; i++) pts.push(q[i & 1][0], q[(i >> 1) & 1][1], q[(i >> 2) & 1][2]); }); return L.fitTo(app.toWin(pts), V.az, V.el, W, H, box); };
+      const look = (id, view) => { const V = L.VIEWS[view], pts = []; (V.of || Object.keys(L.PLACE)).filter((k) => k !== 'desander' && L.PLACE[k]).forEach((k) => { const q = L.PLACE[k]; for (let i = 0; i < 8; i++) pts.push(q[i & 1][0], q[(i >> 1) & 1][1], q[(i >> 2) & 1][2]); }); return L.fitTo(app.toWin(pts), V.az, V.el, W, H, box); };
       const MID = { heater: [-1.4, 2, 0.6], separator: [5.6, 2, 0.6], surge: [10.2, 3.2, 5.1], gauge: [16.4, 1.6, 5.3], pump: [20.3, 0.45, 6.2], flare: [19.5, 4, -4.4], choke: [-7.05, 0.21, 0.2], esd: [-11.6, 2.1, 0.1], wellhead: [-15, 1.2, 0.1] };
       [['wellhead', 'wellhead'], ['wellhead', 'esd'], ['wellhead', 'choke'], ['separator', 'heater'], ['separator', 'separator'], ['tanks', 'surge'], ['tanks', 'gauge'], ['tanks', 'pump'], ['flare', 'flare'], ['process', 'separator'], ['process', 'surge'], ['iso', 'heater'], ['iso', 'separator'], ['iso', 'gauge'], ['iso', 'esd']].forEach((q) => { const c = look(q[1], q[0]), p = L.project(c, W, H, app.toWin(MID[q[1]])), h = L.hit(m, B, c, W, H, p.x, p.y); assert.ok(h, q.join() + ' hits nothing'); assert.strictEqual(h.eq, q[1], q.join()); });
       const c = look('separator', 'iso'); assert.strictEqual(L.hit(m, B, c, W, H, 3, 3), null, 'the empty sky');
@@ -114,6 +114,32 @@ module.exports = [
       const o = table(rig(app, ['surge'])), sh = (q) => q.eq === 'surge' && q.role === 'shell'; assert.ok(light(o.face(sh)) > light(t.face(sh)) + 60, 'taken out is pale'); const p = table(v, { overlay: 'pressure' }); assert.strictEqual(hex(p.face(pipe('wh_esd'))), R(app).scaleColour('pressure', R(app).scaleAt(v, 'wh_esd', 'pressure')));
       const way = table(at(app, 'R07')); assert.strictEqual(hex(way.face(body('xv501'))), C1.valve.notSimulated.light, 'the valve of the production line stands there while V-101 is out'); assert.ok(light(way.face((q) => q.eq === 'separator' && q.role === 'shell')) > light(t.face(shell)) + 60, 'V-101 itself is pale'); const by = table(at(app, 'R31')), eq = (q) => q.eq === 'heater' && q.role === 'shell'; assert.strictEqual(hex(by.face((q) => q.valve && q.eq === 'heater' && q.role === 'valveFlange')), hex(t.face((q) => q.valve === 'ck_g1' && q.role === 'valveFlange')), 'the bypass valve of a heater that is out'); assert.ok(light(by.face(eq)) > light(t.face(eq)) + 60);
       const none = table(R(app).view(null)); assert.strictEqual(hex(none.face(pipe('sep_flare'))), hex(none.face(pipe('wh_esd'))), 'not measured: one grey for all');
+    }
+  },
+  {
+    name: 'CAD9 all 594 spreads: every line has its pipe, none ends in the air, no two items stand in each other, T-202 beside T-201 and what follows moved along; the fullest one stays within the triangles', wp: WP, opts: { fromSources: true },
+    run(app, assert) {
+      const L = lib(app), R1 = R(app), bad = []; let n = 0; const K = ['heater', 'separator', 'surge', 'gauge', 'pump', 'flare', 'desander', 'surge2', 'heaterChoke'], seen = {};
+      for (let b = 0; b < 512; b++) for (const dest of ['flare', 'line', 'surge']) {
+        const s = R1.sampleState(); K.forEach((k, i) => { s.rigup[k] = !!(b & (1 << i)); }); if (!s.rigup.heater) s.rigup.heaterChoke = false; if (!s.rigup.gauge && !s.rigup.surge && !s.rigup.surge2) s.rigup.pump = false; if (s.rigup.separator && dest !== 'flare') continue; if (!s.rigup.separator && dest === 'surge' && !s.rigup.surge && !s.rigup.surge2) continue;
+        s.sepBy = { dest, active: true, recv: s.rigup.surge ? 'surge' : 'surge2', P0_psig: 5 }; if (!s.rigup.flare) { s.lp.to = 'vent'; if (!s.rigup.separator && dest === 'flare') continue; } s.lp.on = s.rigup.surge || s.rigup.surge2; const v = R1.view(s); if (seen[v.key]) continue; seen[v.key] = 1; n++;
+        const Y = L.lay(v), way = Array.from(L.routes(v)), have = {}; way.forEach((q) => q[0].split(' ').forEach((l) => { have[l] = 1; })); Object.keys(v.lines).forEach((l) => { if (!have[l] && l !== 'gauge_vent') bad.push(v.key + ' ' + l + ' has no pipe'); });
+        way.forEach((q, i) => { const id = q[0].split(' ').find((x) => v.lines[x]), l = v.lines[id], p = q[1][q[1].length - 1]; if (/^(export|line|vent|skip)$/.test(l.to) || dist(p, [19.05 + Y.D, 7.35, -4.05]) < 0.01) return; const to = way.some((w, m) => m !== i && L.near(w[1], p, 0.06)) || Y.nozzles.some((z) => dist(z[1], p) < 0.08) || Y.valves.some((z) => /^(choke|relief|esd)$/.test(z[1]) && dist(z[3], p) < 0.32) || [[-7.8, 1.2, 0.75], [-6.3, 1.2, -0.75]].some((z) => dist(z, p) < 0.3); if (!to) bad.push(v.key + ' ' + q[0] + ' ends in the air at ' + p.join()); });
+        const on = Object.keys(Y.place).filter((k) => v.items[k].draw !== 'absent' && k !== 'lp' && k !== 'heaterChoke' && k !== 'esd'); on.forEach((a, i) => on.slice(i + 1).forEach((c) => { const x = Y.place[a], y = Y.place[c]; if ([0, 1, 2].every((k) => x[0][k] < y[1][k] - 0.01 && x[1][k] > y[0][k] + 0.01)) bad.push(v.key + ' ' + a + ' stands in ' + c); }));
+      }
+      assert.strictEqual(bad.slice(0, 12).join('\n'), ''); assert.ok(n > 400, n + ' spreads'); const full = at(app, 'R30'), m = L.build(full); assert.ok(m.I.length / 3 <= LIM.triangles, m.I.length / 3 + ' triangles with all twelve items'); const Y = L.lay(full); assert.ok(Y.place.surge2[0][0] > Y.place.surge[1][0] && Y.place.gauge[0][0] > Y.place.surge2[1][0]); assert.strictEqual(L.lay(sample(app)).place.gauge[0][0], L.PLACE.gauge[0][0]);
+    }
+  },
+  {
+    name: 'CAD10 the section: the front half of V-101, T-201 and T-301 is gone, liquid and water stand at their height on each side, the weir and the trip levels where the state has them; a tank that is out stays closed', wp: WP, opts: { fromSources: true },
+    run(app, assert) {
+      const L = lib(app), v = sample(app), m = L.build(v, false, true), T = app.toWin({}), lv = L.live(L.liveParts(v, 1000, T, true), 0, v), P = L.build(v);
+      const span = (M, f, k) => { let a = 1e9, b = -1e9; M.parts.filter(f).forEach((q) => { for (let i = q.i0; i < q.i1; i++) { const x = M.P[M.I[i] * 3 + k]; a = Math.min(a, x); b = Math.max(b, x); } }); return [a, b]; };
+      const shell = (e) => (q) => q.eq === e && /^(shell|head)$/.test(q.role); near(assert, span(P, shell('separator'), 2)[1], 0.85, 0.01); near(assert, span(m, shell('separator'), 2)[1], 0, 1e-6, 'V-101 is cut at its axis'); near(assert, span(m, shell('surge'), 2)[1], 4, 1e-6, 'T-201 too'); assert.ok(m.parts.some((q) => q.name === 'plate between A and B')); assert.ok(!m.parts.some((q) => q.role === 'glass' && q.eq !== 'desander'), 'no gauge glass in front of the section');
+      const top = (id, role) => span(lv, (q) => q.inst === id && q.role === role, 1); near(assert, top('v101', 'oil')[1], 1.165 + 0.56 * 1.67, 0.002); near(assert, top('v101', 'water')[1], 1.165 + 0.27 * 1.67, 0.002); near(assert, top('v101', 'oil')[0], top('v101', 'water')[1], 1e-6, 'oil on water'); near(assert, top('t201a', 'oil')[1], 0.915 + 0.38 * 4.77, 0.003); near(assert, top('t201b', 'oil')[1], 0.915 + 0.5 * 4.77, 0.003);
+      const xa = span(lv, (q) => q.inst === 't201a' && q.role === 'oil', 0), xb = span(lv, (q) => q.inst === 't201b' && q.role === 'oil', 0); assert.ok(xa[1] < 10.2 && xb[0] > 10.2 && xa[0] > 9, 'A on the left, B on the right of the plate'); if (v.levels.v101.weir) near(assert, span(lv, (q) => q.inst === 'weir', 1)[1], 1.165 + v.levels.v101.weir * 1.67, 0.002, 'weir');
+      const E = (id) => lv.parts.filter((q) => q.role === 'limit' && q.inst === id).map((q) => { for (let i = 0; i < lv.E.length; i += 14) if (lv.E[i + 13] === q.id) return Math.round(lv.E[i + 1] * 1000) / 1000; }), hh = v.levels.t201a.marks.filter((q) => q.does === 'trip').map((q) => Math.round((0.915 + 4.77 * q.at) * 1000) / 1000); E('t201a').sort().forEach((y, i) => near(assert, y, Array.from(hh).sort()[i], 0.0011, 'trip level of T-201A')); assert.strictEqual(E('t201a').length, 2);
+      const out = rig(app, ['surge']), o = L.build(out, false, true); near(assert, span(o, shell('surge'), 2)[1], 5.2, 0.01, 'taken out: closed'); assert.ok(!L.liveParts(out, 30, app.toWin({}), true).some((q) => /t201/.test(q[1]))); assert.ok(m.I.length / 3 <= LIM.triangles);
     }
   }
 ];

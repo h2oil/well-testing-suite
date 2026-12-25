@@ -264,7 +264,9 @@ function arrange(two, mid) {
 
 // The pipes of a spread: the fixed list, with other ways where an item is out. An entry with a third part true is such a way: it gets its posts and arrows by rule
 function near(pts, p, e) { for (var i = 1; i < pts.length; i++) { var a = pts[i - 1], d = sub(pts[i], a), L = len(d), t = clamp(dot(sub(p, a), d) / (L * L), 0, 1); if (len(sub(p, add(a, d, t))) < (e || 0.03)) return true; } return false; }
-function routes(view) {
+var routesOf = { view: null, out: null };
+function routes(view) { if (routesOf.view !== view) routesOf = { view: view, out: waysOf(view) }; return routesOf.out; }
+function waysOf(view) {
   var L = view.lines, T = lay(view), f = far(T.D), out, has = function (q) { return q.split(' ').some(function (l) { return !!L[l]; }); }, I = view.items, no = function (id) { return !I[id] || I[id].draw !== 'in'; }, x = f(18.6);
   out = T.pipes.filter(function (q) { return has(q[0]); });
   function drop(id) { out = out.filter(function (q) { return q[0] !== id; }); }
@@ -314,7 +316,7 @@ function ps104(view) { return view.lines.sep_bypass.to === 'j_header' ? [[2.7, 0
 var SECT = { separator: 1, surge: 1, surge2: 1, gauge: 1 };
 function shapes(view, fine, cut) {
   function open(id) { return !!cut && !!SECT[id] && view.items[id].draw === 'in'; }
-  var T = lay(view), D = T.D, m = new Mesh(), more = (D ? 1 : 0) + (view.items.desander.draw === 'in' ? 1 : 0); m.q = fine ? 1.25 : D ? 0.68 : 0.77; m.s = fine ? 1 : [0.97, 0.84, 0.69][more];                     // more in the picture and a little smaller: small round things with fewer sides
+  var T = lay(view), D = T.D, m = new Mesh(), more = (D ? 1 : 0) + (view.items.desander.draw === 'in' ? 1 : 0); m.q = fine ? 1.25 : D ? (more > 1 ? 0.64 : 0.68) : 0.77; m.s = fine ? 1 : [0.97, 0.84, 0.69][more];                     // more in the picture and a little smaller: small round things with fewer sides
   function R(id) { if (typeof id === 'number') return pipeR(id); return pipeR(wideOf(view, id)); }
   function has(id) { return !!lineOf(view, id); }
   var way = routes(view), f22 = far(D)(22.3); function on(id, p, e) { return lies(way, id, p, e); }
@@ -562,7 +564,7 @@ function liveParts(view, scale, tops, cut) {
   Object.keys(T.dials).forEach(function (k) { var r = view.reads[T.dials[k][3]]; if (view.items[T.dials[k][0]].draw === 'in' && !(cut && SECT[T.dials[k][0]] && T.dials[k][1][2] > 1.2) && r && r.v !== null) { tops[k] = dialTop(r.v, tops[k]); o.push(['needle', k, Math.round(clamp(r.v / tops[k], 0, 1) * 120) / 120]); } });
   Object.keys(T.glasses).forEach(function (k) { var q = T.glasses[k], l = view.levels[q[1]]; if (view.items[q[0]].draw === 'in' && !(cut && SECT[q[0]]) && l && l.liquid !== null) o.push(['glass', k, px1(l.liquid, q[7], s), px1(l.water || 0, q[7], s)]); });
   T.boards.forEach(function (q) { var l = view.levels[q[1]]; if (view.items.gauge.draw === 'in' && l && l.liquid !== null) o.push(['pointer', q[1], px1(l.liquid, 2.45, s)]); });
-  if (cut) Object.keys(view.levels).forEach(function (k) { var l = view.levels[k], g = FILL[k]; if (g && l.liquid !== null && (l.liquid > 0.002 || l.weir)) o.push(['fill', k, px1(l.liquid, g[2], s), px1(l.water || 0, g[2], s), l.weir === null ? 0 : l.weir]); });
+  if (cut) Object.keys(view.levels).forEach(function (k) { var l = view.levels[k], g = FILL[k]; if (g && l.liquid !== null && (l.liquid > 0.002 || l.weir)) o.push(['fill', k, px1(l.liquid, g[2], s), px1(l.water || 0, g[2], s), l.weir === null ? 0 : l.weir]); if (g && view.items[g[0]].draw === 'in') l.marks.forEach(function (q) { if (q.does === 'trip') o.push(['limit', k, Math.round(q.at * 1000) / 1000]); }); });
   if (view.items.flare.draw === 'in') { if (view.flames.hpTip !== 'none') o.push(['flame', 'hp', view.flames.hpTip === 'pilot' ? 0 : Math.round(view.flames.hp * 25) / 25]); if (view.lines.lp_flare && view.flames.lpTip !== 'none') o.push(['flame', 'lp', view.flames.lpTip === 'pilot' ? 0 : Math.round(view.flames.lp * 25) / 25]); }
   return o;
 }
@@ -594,6 +596,7 @@ function live(list, first, view) {
     else if (o[0] === 'needle') { c = T.dials[o[1]][1]; var a = (225 - 270 * o[2]) * PI / 180, d = [Math.cos(a), Math.sin(a), 0]; m.part({ eq: T.dials[o[1]][0], role: 'needle', inst: o[1] }).box(add(add(c, d, 0.022), Z, 0.011), [0.088, 0.013, 0.004], d, [-d[1], d[0], 0], true); }
     else if (o[0] === 'glass') { q = T.glasses[o[1]]; y0 = q[4]; y1 = q[5]; [[0, o[3], 'water'], [o[3], o[2], o[1] === 'ds101' ? 'sand' : 'oil']].forEach(function (g) { var a = clamp(q[6] + g[0] * q[7], y0, y1), b = clamp(q[6] + g[1] * q[7], y0, y1); if (b - a > 0.004) m.part({ eq: q[0], role: g[2], inst: o[1] }).box([q[2], (a + b) / 2, q[3] + 0.056], [0.042, b - a, 0.012], X, Y, true); }); }
     else if (o[0] === 'fill') { q = FILL[o[1]]; var yo = q[1] + q[2] * o[2], yw = q[1] + q[2] * Math.min(o[3], o[2]), yb = q[0] === 'gauge' ? 0.27 : q[0] === 'separator' ? 1.19 : 0.94; layer(m, o[1], yb, yw, 'water', yo - yw < 0.004, T); layer(m, o[1], Math.max(yb, yw), yo, 'oil', true, T); if (o[4]) { var yt = 1.165 + 1.67 * o[4], P = [], az = Math.sqrt(Math.max(0, 0.66 - (yt - 2) * (yt - 2))), k; P.push([WEIR, yt, 0.004], [WEIR, yt, -az]); for (k = 1; k <= 8; k++) { var yy = yt + (1.19 - yt) * k / 8; P.push([WEIR, yy, -Math.sqrt(Math.max(0, 0.66 - (yy - 2) * (yy - 2)))]); } P.push([WEIR, 1.19, 0.004]); [NX, X].forEach(function (n) { m.part({ eq: 'separator', role: 'plate', inst: 'weir' }).poly(P.map(function (p) { return add(p, n, 0.014); }), n, false); }); m.box([WEIR, (yt + 1.19) / 2, 0.01], [0.04, yt - 1.19, 0.02]); } }
+    else if (o[0] === 'limit') { q = FILL[o[1]]; var yq = q[1] + q[2] * o[2], g0 = q[0] === 'separator' ? [WEIR, 0.02, 0.55] : q[0] === 'gauge' ? [16.4 + T.D, 5.29, 0.6] : [q[0] === 'surge' ? 10.2 : 10.2 + SIDE, 4.03, 0.42], sg = /^v101$|a$/.test(o[1]) ? -1 : 1; m.part({ eq: q[0], role: 'limit', inst: o[1] }).edge([g0[0] + sg * 0.03, yq, g0[1]], [g0[0] + sg * g0[2], yq, g0[1]], Z, Z, 2); }
     else if (o[0] === 'pointer') { q = T.boards[o[1] === 't301a' ? 0 : 1]; m.part({ eq: 'gauge', role: 'needle', inst: o[1] }).box([q[0] - 0.05, 0.35 + 2.45 * o[2], 5.408], [0.1, 0.055, 0.012], X, Y, true); }
     else { var L = flameLength(o[1], o[2]), w = o[1] === 'hp' ? 1 : 0.8; m.part({ eq: 'flare', role: 'flame', inst: o[1] }).lathe(o[1] === 'hp' ? [19.5 + T.D, 7.86, -4.5] : [19.05 + T.D, 7.8, -4.05], [0.5, 0.86, 0], [[0, 0], [0.13, 0.05], [0.2, 0.2], [0.21, 0.36], [0.15, 0.62], [0.07, 0.85], [0, 1]].map(function (p) { return [p[0] * L * w, p[1] * L]; }), 14, { crease: 80 }); }
   });
@@ -680,6 +683,7 @@ function pipeColour(view, line, mode) {
   var c = rgb(C.services[l.service].light); return l.st === 'flow' ? c : mixW(c, l.wide <= 1 ? 0.35 : 0.56);
 }
 // paint(parts, view, o, T, size) writes the table: first row the faces (red, green, blue, shown), second row the lines (red, green, blue, width × 60)
+var WAY = { opening: 1, closing: 1, held: 1 };                                 // states of a valve that is neither at rest open nor at rest shut
 function paint(parts, view, o, T, size) {
   var C = rigView().COLOURS, S = C.states, sel = o.select, hov = o.hover, at = lay(view).at, k;
   for (k = 0; k < parts.length; k++) {
@@ -688,11 +692,14 @@ function paint(parts, view, o, T, size) {
     else if (role === 'button') c = rgb(C.esdButton.light);
     else if (v && !v.sim && (role === 'valveBody' || role === 'bonnet')) c = rgb(C.valve.notSimulated.light);
     else if (v && (role === 'valveBody' || role === 'bonnet') && (v.st === 'shut' || v.st === 'tripped' || v.st === 'failed' || v.st === 'blocked' || v.x === 0)) c = rgb(C.valve.shut.light);
+    else if (v && WAY[v.st] && MARKED[role]) c = rgb('#717d87');
     if (!c) c = rgb(STEEL[role] || '#b9bec2');
     if (off && role !== 'button') c = mixW(c, 0.62);
     var lc = BIG[role] ? '#20262b' : '#3a4249', lw = BIG[role] && !q.small ? 0.75 : 0.42, st = line ? line.status : MARKED[role] && v && v.status !== 'ok' ? v.status : it && marks(q) && (!v || q.eq === 'esd' || q.eq === 'pump') ? it.status : 'ok';
     if (role === 'grid') { lc = '#c9ced2'; lw = 0.8; } else if (role === 'guy') { lc = '#b0b7bc'; lw = 0.55; } else if (role === 'pipe' && q.small) { lc = '#4b4458'; lw = 0.35; } else if (role === 'flame') { lc = '#a35a00'; lw = 0.6; }
     if (off) { lc = '#8b959d'; lw *= 0.8; }
+    if (v && WAY[v.st] && MARKED[role]) { lc = S.event.light.line; lw = 1.5; }
+    if (role === 'limit') { lc = INK; lw = 1.3; }
     if (st === 'alarm' || st === 'warn') { lc = S[st].light.line; lw = q.small ? 1.1 : 1.8; }
     if (marks(q) && q.eq === sel) { lc = C.selected.light; lw = 1.9; } else if (marks(q) && q.eq === hov) { lc = C.selected.light; lw = 1.2; }
     if (sel && sel.slice(0, 4) === 'seg:' && q.line && q.line.split(' ').indexOf(sel.slice(4)) >= 0 && role !== 'support') { lc = C.selected.light; lw = 1.9; }
@@ -919,6 +926,7 @@ function legendDraw(view, o, x, y, k) {
   if (view.src === 'live') { bar('rgb(' + mixW(rgb(C.unknown.light), 0.45) + ')'); name('Grey: not measured'); yy += row; }
   D.push(['p', 'M' + (x + 8 * k) + ' ' + (yy - 5 * k) + 'v' + 10 * k + 'l' + 9 * k + ' ' + -5 * k + 'l' + 9 * k + ' ' + 5 * k + 'v' + -10 * k + 'l' + -9 * k + ' ' + 5 * k + 'Z', C.valve.shut.light, '', 0]); name('Dark valve: shut'); yy += row;
   D.push(['p', 'M' + (x + 5 * k) + ' ' + yy + 'h' + 15 * k, '', INK, 1.6 * k], ['p', 'M' + (x + 28 * k) + ' ' + yy + 'l' + -9 * k + ' ' + -3.6 * k + 'v' + 7.2 * k + 'Z', INK, '', 0]); name('Flow direction'); yy += row;
+  if (o.section) { D.push(['p', 'M' + (x + 5 * k) + ' ' + yy + 'h' + 24 * k, '', INK, 2 * k]); name('Line in a vessel: trip level'); yy += row; }
   return { draw: D, box: { x0: x - 4, y0: y - 4, x1: x + right + 4, y1: yy - row / 2 + 4 } };
 }
 // the corner for the legend: top left, or, when the drawing stands there, the one of the other two that is freer. r = room of the picture, low = height taken at the bottom right
@@ -1044,7 +1052,7 @@ function mount(el, o) {
   var cv = doc.createElement('canvas'); cv.className = 'wts3d-canvas'; cv.tabIndex = 0; cv.setAttribute('role', 'application'); cv.setAttribute('aria-label', 'CAD model. Arrow keys turn it, plus and minus zoom, 0 to 5 go to the views. Tab goes to the flags of the items.'); root.appendChild(cv);
   var svg = doc.createElementNS(NS, 'svg'); svg.setAttribute('class', 'cad-ov'); svg.setAttribute('role', 'group'); svg.setAttribute('aria-label', 'Flags of the items'); root.appendChild(svg);
   function group(c) { var g = doc.createElementNS(NS, 'g'); g.setAttribute('class', c); svg.appendChild(g); return g; }
-  var gLeg = group('cad-leg'), gLine = group('cad-lead'), gFlag = group('cad-flags'), gCube = group('cad-cube'), gSay = group('cad-say'); [gLeg, gLine, gCube, gSay].forEach(function (g) { g.setAttribute('aria-hidden', 'true'); });
+  var gLeg = group('cad-leg'), gLine = group('cad-lead'), gFlag = group('cad-flags'), gCube = group('cad-cube'), gSay = group('cad-say'), gTip = group('cad-tip'); [gLeg, gLine, gCube, gSay, gTip].forEach(function (g) { g.setAttribute('aria-hidden', 'true'); });
   var hint = doc.createElement('div'); hint.className = 'cad-hint'; hint.textContent = 'Click the picture first, or hold Ctrl, to zoom with the wheel'; root.appendChild(hint); el.appendChild(root);
   var pen = doc.createElement('canvas').getContext('2d'), wide = {}, car = null, sizer = null;
   function measure(t, size, weight) { var f = weight + ' ' + r1(size) + 'px ' + FONT, k = f + t; if (wide[k] === undefined) { if (Object.keys(wide).length > 1500) wide = {}; pen.font = f; var m = pen.measureText(t.replace(/\d/g, '0')); wide[k] = m && m.width > 0 ? m.width : t.length * size * 0.56; } return wide[k]; }
@@ -1150,6 +1158,7 @@ function mount(el, o) {
       if (dFlags || (dText && !work && t - tText > 250)) { tText = t; refresh(); }
       if (dView) { moving(); if (list.length) { anchors(list, cam, W, H); if (busy) write(); } drawCube(); }
       if (busy) work = null; else if (dPlace) settle(Math.max(2, 5 - (nowMs() - t))); else closer();
+      if (busy) noTip(); else if (set.hover && t - hovAt > 350) tip();
       if (dPaint) table();
       size(!!busy);
       if (dirty) { render(); frames++; if (busy && seconds > 0.05) slow++; else if (busy) slow = Math.max(0, slow - 1); if (wanted === 'auto' && slow > 25 && quality !== 'low') { quality = 'low'; stats.quality = 'low'; stats.lowPerf = true; } }
@@ -1176,8 +1185,16 @@ function mount(el, o) {
   }
   function up(e) { if (!ptr[e.pointerId]) return; var p = rel(e), was = press; delete ptr[e.pointerId]; var n = Object.keys(ptr).length; if (n) { var k = ptr[Object.keys(ptr)[0]]; press = { x: k.x, y: k.y, x0: k.x, y0: k.y, drag: true, touch: true }; return; } press = null; tMove = nowMs(); if (e.type === 'pointerup' && was && !was.drag && !was.pan) click(p.x, p.y, e.pointerType); }
   function letGo() { ptr = {}; press = null; }
-  var hovT = 0; function hover(p, at) { var t = nowMs(); if (t - hovT < 60) return; hovT = t; var id = null, can = false; if (at === cv) { var w = what(p.x, p.y); id = w ? w.item : null; can = !!(w && (w.item && (o.onPick || o.host !== 'sim') || (w.act && o.onAction))); } else { var f = flagAt(at); if (f) id = f.item; } cv.style.cursor = can ? 'pointer' : 'grab'; if (id !== set.hover) { set.hover = id; dPaint = true; } }
-  function out() { if (set.hover) { set.hover = null; dPaint = true; } }
+  var hovT = 0, hovAt = 0; function hover(p, at) { var t = nowMs(); if (t - hovT < 60) return; hovT = t; var id = null, can = false; if (at === cv) { var w = what(p.x, p.y); id = w ? w.item : null; can = !!(w && (w.item && (o.onPick || o.host !== 'sim') || (w.act && o.onAction))); } else { var f = flagAt(at); if (f) id = f.item; } cv.style.cursor = can ? 'pointer' : 'grab'; if (id !== set.hover) { set.hover = id; hovAt = t; noTip(); dPaint = true; } }
+  function out() { if (set.hover) { set.hover = null; noTip(); dPaint = true; } }
+  // what an item reads in full, beside its flag, once the pointer has rested on it
+  var tipOf = null, tipSig = ''; function noTip() { if (tipOf) { tipOf = null; tipSig = ''; svgPaint(gTip, []); } }
+  function tip() {
+    var id = set.hover, f = list.filter(function (q) { return q.id === id && q.ok; })[0]; if (!id || !view.items[id] || !f || view.items[id].draw !== 'in' || T.items < 9) { noTip(); return; }
+    var L1 = R.rows(view, id).map(function (q) { return [q.label, R.rowText(q, o.fmt)]; }).filter(function (q) { return q[1] && q[1] !== '—'; }), room1 = room(6), most = Math.max(4, Math.floor((room1.y1 - room1.y0 - 16) / 15.5)); L1 = L1.slice(0, most); var k = id + JSON.stringify(L1) + Math.round(f.x) + ',' + Math.round(f.y); if (k === tipSig) return; tipSig = k; tipOf = id;
+    var a = 0, b = 0; L1.forEach(function (q) { a = Math.max(a, measure(q[0], 11.5, 400)); b = Math.max(b, measure(q[1], 11.5, 600)); }); var w = Math.ceil(a + b + 36), h = L1.length * 15.5 + 12, x = f.x + f.w + 8, y = f.y; if (x + w > room1.x1) x = f.x - w - 8; if (x < room1.x0) { x = clamp(f.x, room1.x0, room1.x1 - w); y = f.y + f.h + 8; if (y + h > room1.y1) y = f.y - h - 8; } y = clamp(y, room1.y0, Math.max(room1.y0, room1.y1 - h));
+    var D = [['r', x, y, w, h, '#ffffff', R.COLOURS.selected.light, 1.2]]; L1.forEach(function (q, i) { var yy = y + 6 + 15.5 * (i + 0.5) + 4; D.push(['t', x + 10, yy, q[0], 11.5, 400, SOFT, 'start'], ['t', x + w - 10, yy, q[1], 11.5, 600, INK, 'end']); }); svgPaint(gTip, D);
+  }
   function tagOf(n) { while (n && n !== root) { var v = n.getAttribute && n.getAttribute('data-wsv'); if (v) return v; n = n.parentNode; } return ''; }
   function flagAt(n) { while (n && n !== root) { var v = n.getAttribute && n.getAttribute('data-wsv'); if (v && v.slice(0, 5) === 'flag:') return list.filter(function (f) { return f.id === v.slice(5); })[0]; n = n.parentNode; } return null; }
   function flagClick(f, e, via) { if (tagOf(e.target) === 'esd' && f.esd && act(view.valves.sdv101.act, via)) return; if (/^(seg|hyd):/.test(f.id)) { H0.select('seg:' + f.id.slice(4)); return; } if (f.run) { pick(f.item); return; } pick(f.item, f.big ? undefined : { tag: f.tag }); }
@@ -1229,7 +1246,7 @@ function mount(el, o) {
     setQuality: function (q) { wanted = q === 'low' || q === 'high' ? q : q === 'medium' ? 'high' : 'auto'; quality = wanted === 'low' ? 'low' : 'high'; stats.quality = quality; stats.lowPerf = quality === 'low'; slow = 0; dirty = true; }, setAutoOrbit: function () { return false; },
     setOption: function (n, v) { if (n === 'section') { set.section = v === true; if (live1()) again(); return true; } if (n !== 'legend') return false; set.legend = v !== false; dFlags = dPlace = true; return true; }, setReducedMotion: function (yes) { calm = !!yes; if (calm && fly) go(fly.b, true); }, refreshUnits: function () { keep = {}; wide = {}; dFlags = dPlace = true; },
     legend: function () { return view ? legend(view, set) : { mode: 'phase', min: 0, max: 0, unit: '', stops: [], services: [], signs: [] }; }, snapshot: function () { return over || !car ? null : car.snapshot(); },
-    dispose: function () { if (over) return; over = true; EV.forEach(function (q) { if (q[0] && q[0].removeEventListener) q[0].removeEventListener(q[1], q[2], q[3] || false); }); if (sizer) sizer.disconnect(); if (car) car.end(); if (scene) scene.end(); if (root.parentNode) root.parentNode.removeChild(root); scene = mesh = first = E0 = E1 = B = P32 = I32 = FIT = view = null; list = []; els = {}; wide = {}; },
+    dispose: function () { if (over) return; over = true; EV.forEach(function (q) { if (q[0] && q[0].removeEventListener) q[0].removeEventListener(q[1], q[2], q[3] || false); }); if (sizer) sizer.disconnect(); if (car) car.end(); if (scene) scene.end(); if (root.parentNode) root.parentNode.removeChild(root); scene = mesh = first = E0 = E1 = B = P32 = I32 = FIT = view = null; list = []; els = {}; wide = {}; routesOf = { view: null, out: null }; },
     stats: stats, caps: { live: true, views: MENU, overlays: ['phase', 'pressure', 'temperature', 'erosion'], labels: ['all', 'equip', 'off'], quality: ['auto', 'high', 'low'], orbit: false, zoom: true, options: [['section', 'Section'], ['legend', 'Legend']], shows: [] },
     peek: function () { return { cam: cam, flags: list, w: W, h: H, room: room(6), keep: reserved(), parts: first && first.parts, moved: moved }; }      // for tests and tools
   };
