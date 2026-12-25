@@ -12304,7 +12304,7 @@ var CSS = [
 '.wtsl-rig-list{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));column-gap:28px}',
 '@media (max-width:760px){.wtsl-rig-list{grid-template-columns:minmax(0,1fr)}}',
 '.wtsl-rig .rrow.wtsl-rig-row{gap:10px;padding:6px 0}',
-'.wtsl-rig .wtsl-rig-row .rl{flex:1 1 auto;min-width:0;font-size:13px}',
+'.wtsl-rig .wtsl-rig-row .rl{flex:1 1 auto;min-width:0;font-size:13px;position:relative}',        // holds its hidden words (H-101): without it they lengthen the whole page area
 '.wtsl-rig .wtsl-rig-row .rv{font-size:12px;font-weight:600;white-space:nowrap;color:var(--green,#3fb950)}',
 '.wtsl-rig .wtsl-rig-row.off .rv{color:var(--yellow,#d29922)}.wtsl-rig .wtsl-rig-row.info .rv{color:var(--text2,#8b949e);white-space:normal;text-align:right}',
 '.wtsl-rig .wtsl-rig-row.off .rl{color:var(--text2,#8b949e)}',
