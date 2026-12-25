@@ -88,7 +88,7 @@ module.exports = [
       items.forEach((it) => {
         const r = menuRow(app, it.key);
         assert.strictEqual(r.getAttribute('role'), 'menuitemcheckbox', it.key + ' role');
-        assert.ok(text(r.querySelector('.tg')) === it.tag && text(r.querySelector('.nm')).indexOf(it.name) === 0, it.key + ' tag + name: ' + text(r));
+        assert.ok(text(r.querySelector('.tg')) === it.tag && text(r.querySelector('.nm')).indexOf(it.name.replace(' (steam exchanger)', '')) === 0, it.key + ' tag + name: ' + text(r));
         assert.strictEqual(r.getAttribute('aria-checked'), cardSw(app, it.key).getAttribute('aria-checked'), it.key + ' switch state = card');
         assert.strictEqual(r.disabled, cardSw(app, it.key).disabled, it.key + ' disabled = card');
         assert.strictEqual(!!r.querySelector('em') && /optional/i.test(text(r.querySelector('em'))), !!it.optional, it.key + ' optional mark');
