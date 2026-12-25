@@ -56,7 +56,7 @@ L(['**Well menu** (⋯ next to the well name): New well…, Duplicate this well�
 L(['**Std** sets the base (standard) conditions for gas volumes. “calc default” keeps each page’s own basis; the other choices are 60 °F at 14.696, 14.65 or 14.73 psia, and 15 °C or 0 °C at 101.325 kPa.',
 'In Metric mode a select next to it sets the Sm³ basis: “Sm³ = scf base” (1 Sm³ = 35.3147 scf at the Std base) or “Sm³ at 15 °C” (15 °C and 101.325 kPa, referred from the Std base). It is saved with the project.',
 '**1,5** turns on the decimal comma: results read 1234,5 (no thousands separator) and 12,5 typed is read as 12.5.',
-'**Site atmospheric pressure** (dashboard, Settings) turns gauge into absolute pressure on the metering and choke pages, [[testlog]], [[oilgas]], [[seprate]], [[sephand]] and [[prv]] (gas, steam). Blank: each page’s default.',
+'**Site atmospheric pressure** (⚙ in the header) turns gauge into absolute pressure on the metering and choke pages, [[testlog]], [[oilgas]], [[seprate]], [[sephand]] and [[prv]] (gas, steam). Blank: each page’s default.',
 'A result on screen is worked out again (on [[orifice]] after you change an input). Captured results of other pages are marked out of date. The base conditions do not follow it.',
 'PRiSM works in oilfield units only, and says so at the top of the page in Metric mode.'])] },
 { id: 'reports', title: 'Reports', body: [

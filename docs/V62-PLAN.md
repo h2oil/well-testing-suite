@@ -354,6 +354,14 @@ Must stay green unchanged: IN9, CL13 (hash of the texts), XS1 (`schem-9`), XS6, 
 9. Live by the usual route (`build-live.js`, `--check`). After the deploy: page loads, version 6.2, sign-in window opens, one schematic taken to Well Kill. The 6.1 bundle is kept ready to put back. **If a gate of step 7 is red, 6.2 is not put live**; 6.1 stays and the owner finds the branch and the reason.
 10. After the live check `v62/int` is merged to `master` by the usual route, and the `v62/*` branches are deleted once each is contained in it. No lane deletes a branch.
 
+**Integration record (2026-12-25, steps 1 to 4).** Merged on `v62/build` without a conflict: `v62/int` (6.1.1, a040e6b), L1 a90f861, L2 a20bf5b, L3 2629ec0, L4 16b2592, L5 57c4598. Nothing was cut or reverted. Only Round 9 and the host part changed.
+- `int-v62.test.js` IV1 to IV6 hold the seams of step 2; no code repair was needed. The hash of `WTS_schem_take.path` for the pasted well was read in the 6.1.1 tree. The plan's literal first table is not used (its conductor would end above the seabed); the test pastes surface casing, production casing and liner.
+- Decided: finding L1-R6 (blowout up the annulus with injection down the same annulus still shows a pump pressure that means nothing) stays as in 6.1, because 11.1 does not list it: a named limit. The pin `wk-v53` WKV3 (one more line at the page defaults) is accepted: it follows from the 11.1 row on TVD. An open Orifice Plate Selection result follows the site pressure only after an input changes (as in 6.1): said in the help.
+- 6.3 of this plan asked for a separate injection line when the pipe is the blowout path; the page says instead that nothing is pumped down that pipe and works out no pump pressure (finding L1-R5).
+- Also a limit, as in 6.1: `WTS_schem_take.path` does not report bridge plugs, guns or the plugs of the well list, so Circulation hydraulics gets no word of them. Well Kill reads them itself.
+- Help: guides wellkill, schematic (new part "Paste a casing programme"), testlog, pipesz, oilgas, seprate, sephand, prv, start; one task "Bullhead a well with a tapered tubing" (28 tasks). The text caps rose by the measured need (`help-content.test.js`), owner sign-off pending. Pictures taken again: Pipe Sizing and Well Kill.
+- Version, release notes, PROJECT-NOTES and CLAUDE.md are not touched yet (step 8).
+
 ## 13. Left out, and why
 
 **First in line for 6.3.**
