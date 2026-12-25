@@ -4,6 +4,7 @@
 const fs = require('fs');
 const path = require('path');
 const P = require('./pw-session');
+const TABS = require('./ui-check-tabs.js');
 
 module.exports = function (T) {                         // T: arg, flag, SEED, doStep, routesOf of ui-check.js
   const { arg, flag, SEED, doStep, routesOf } = T;
@@ -12,6 +13,10 @@ module.exports = function (T) {                         // T: arg, flag, SEED, d
   const page = () => fs.readFileSync(arg('--new', path.join(P.ROOT, P.PAGE)), 'utf8');
   const sizeOf = (t) => t.split('x').map(Number);
   const say = (s) => console.log(s);
+  // the tabs a page draws itself: each one opened and handed to visit(name); how many were opened is told at the end, too few is a fault
+  let OWN = {};
+  const own = async (J, p, r, visit, still) => { const o = await TABS.walk([p], r, (ms) => p.waitForTimeout(still ? 260 : Math.min(ms, 150)), visit);      // still: wait until buttons that change their colour or go out of sight in 0.15 s have done it
+    OWN[r] = Math.max(OWN[r] || 0, o.n); o.bad.forEach((t) => J.fail(r, 'tabs', 'tabs', t)); };
 
   // opens the page once per kind of pointer; a route is filled once and then looked at in every size
   async function open(browser, base, o) {
@@ -42,6 +47,7 @@ module.exports = function (T) {                         // T: arg, flag, SEED, d
         if (arg('--out')) fs.writeFileSync(arg('--out'), JSON.stringify({ found: out, bad }, null, 1));
         const by = {}; bad.forEach((b) => { (by[b.route] = by[b.route] || []).push(b); });
         Object.keys(by).forEach((r) => { say('FAIL ' + r + ' (' + by[r].length + ')'); by[r].slice(0, flag('--verbose') ? 60 : 8).forEach((b) => say('     ' + b.kind + ' · ' + b.where + ' · ' + b.what)); });
+        say('[note] ' + TABS.sum(OWN)); OWN = {};
         say(bad.length ? '[FAIL] ' + name + ': ' + bad.length + ' findings on ' + Object.keys(by).length + ' pages' : '[ok] ' + name);
         return bad.length ? 1 : 0;
       },
@@ -49,10 +55,11 @@ module.exports = function (T) {                         // T: arg, flag, SEED, d
   }
 
   // ── in the page: everything of 8.2 for the form the page has now ──
+  // a tab is taken by the limit of its page unless it has a line of its own (_ui63-limits.js)
   function measure(o) {
     const g = document.getElementById('pgBody'), m = document.querySelector('.main'), out = [], W = innerWidth, H = innerHeight, touch = o.touch;
     const add = (k, t) => out.push([k, t]), name = (e) => (e.id || (e.getAttribute('aria-label') || '').slice(0, 30) || (e.closest('.fg-item') && e.closest('.fg-item').querySelector('label') || {}).textContent || e.textContent.trim().slice(0, 30) || e.className || e.tagName).toString().slice(0, 44).trim();
-    const vis = (e) => { const q = e.getBoundingClientRect(); return q.width > 1 && q.height > 1 && (!e.checkVisibility || e.checkVisibility({ visibilityProperty: true, contentVisibilityAuto: true })) && !e.closest('.wts-pane-off,[hidden]'); };
+    const vis = (e) => { const q = e.getBoundingClientRect(); return q.width > 1 && q.height > 1 && (!e.checkVisibility || e.checkVisibility({ visibilityProperty: true, contentVisibilityAuto: true })) && !e.closest('.wts-pane-off,[data-pane-off],[hidden]'); };
     const floats = (e) => { for (let x = e; x && x !== m; x = x.parentElement) if (/fixed|sticky/.test(getComputedStyle(x).position)) return true; return false; };
     const slides = (e) => { for (let x = e.parentElement; x && x !== g && x !== m; x = x.parentElement) { const s = getComputedStyle(x).overflowX; if (/auto|scroll|hidden|clip/.test(s)) return x; } return null; };
     const over = g.scrollWidth - g.clientWidth; if (over > 1) { const far = [...g.querySelectorAll('*')].filter((e) => vis(e) && !slides(e) && e.getBoundingClientRect().right > g.getBoundingClientRect().left + g.clientWidth + 1).slice(-1)[0]; add('sideways', 'the page is ' + over + ' px too wide' + (far ? ' (' + name(far) + ')' : '')); }
@@ -69,7 +76,7 @@ module.exports = function (T) {                         // T: arg, flag, SEED, d
     if (!o.help && W >= 1280) { const h = document.getElementById('pgTitle'); if (h.scrollWidth > h.clientWidth + 1 || h.classList.contains('is-short')) add('title', 'the title is cut'); }
     // a number that does not fit its field
     const cv = measure.cv || (measure.cv = document.createElement('canvas').getContext('2d'));
-    [...g.querySelectorAll('input[type=number],input[type=text]')].filter(vis).forEach((e) => { const s = getComputedStyle(e); cv.font = s.fontWeight + ' ' + s.fontSize + ' ' + s.fontFamily; const v = window.WTS_units.displayValue ? window.WTS_units.displayValue(e) || e.value : e.value; if (!v || !/^[-+\d.,eE]+$/.test(v)) return; const need = cv.measureText(v).width, have = e.offsetWidth - ['paddingLeft', 'paddingRight', 'borderLeftWidth', 'borderRightWidth'].reduce((n, k) => n + parseFloat(s[k]), 0); if (need > have + 1) add('number', name(e) + ' ' + v + ' does not fit (' + Math.round(have) + ' px)'); });
+    [...g.querySelectorAll('input[type=number],input[type=text]')].filter(vis).forEach((e) => { const s = getComputedStyle(e); cv.font = s.fontWeight + ' ' + s.fontSize + ' ' + s.fontFamily; const v = window.WTS_units.displayValue ? window.WTS_units.displayValue(e) || e.value : e.value; if (!v || !/^[-+\d.,eE]+$/.test(v)) return; const need = cv.measureText(v).width, arrows = !touch && e.type === 'number' && s.appearance !== 'textfield' ? 15 : 0, have = e.offsetWidth - arrows - ['paddingLeft', 'paddingRight', 'borderLeftWidth', 'borderRightWidth'].reduce((n, k) => n + parseFloat(s[k]), 0); if (need > have + 1) add('number', name(e) + ' ' + v + ' does not fit (' + Math.round(have) + ' px)'); });
     [...g.querySelectorAll('.wts-strip .fg-item')].filter(vis).forEach((c) => { const i = c.querySelector('input[data-wts-unit-cat]'); if (i && window.WTS_units.label(i.getAttribute('data-wts-unit-cat')) && !c.querySelector('.wts-u,.wts-u0') && !c.hasAttribute('data-say')) add('unit', name(i) + ' shows no unit'); });
     // lists of tabs
     [...m.querySelectorAll('[role=tablist]')].filter(vis).forEach((l) => { if (!l.getAttribute('aria-label') && !l.getAttribute('aria-labelledby')) add('tablist', 'a list of tabs has no name: ' + l.textContent.trim().slice(0, 40)); if (l.classList.contains('wts-tabs')) { if (l.scrollWidth > l.clientWidth + 1 && H > 520 && [...l.parentElement.children].some((x) => x !== l && vis(x) && Math.abs(box(x).top - box(l).top) < 8)) add('tablist', 'the tabs do not fit beside the tools'); [...l.querySelectorAll('.wts-tab')].forEach((t) => { if (!t.getAttribute('data-help')) add('tab-help', 'tab "' + t.textContent.trim() + '" has no help'); }); } });
@@ -98,14 +105,15 @@ module.exports = function (T) {                         // T: arg, flag, SEED, d
             if (form === 'help' && !help) continue; const [w, h] = sizeOf(size);
             await p.setViewportSize({ width: w, height: h }); await p.evaluate((f) => { document.activeElement && document.activeElement.blur(); const S = window.WTS_sidebar; if (f === 'start') { localStorage.removeItem('wts_ui_nav_hidden'); const off = innerWidth < 1000 || innerHeight <= 480; document.body.classList.toggle('nav-off', off && innerWidth > 768); document.body.classList.remove('nav-pop'); window.WTS_ui.refit(); } else if (f === 'hidden') S.hide(); else S.show(); if (f === 'help') window.WTS_help.openCurrent(); }, form); await p.waitForTimeout(/^(wts|prism|historian|wellperf|buildup)$/.test(r) ? 180 : 70);
             const tabs = await tabsOf(p), jobs = tabs.length ? [].concat(...tabs.map((l) => l.ids.map((id) => [l.key, id]))) : [null];
-            for (const j of jobs) {
-              if (j) { await p.evaluate(([k, id]) => window.WTS_panes.open(k, id), j); await p.waitForTimeout(60); }
-              const where = size + (form === 'start' ? '' : ', ' + form) + ', ' + sys + (j ? ', ' + j[1] : ''), M = await p.evaluate('(' + 'function(o){return measure(o);' + measure.toString() + '}' + ')(' + JSON.stringify({ touch, help: form === 'help' }) + ')'); looks++;
+            const look = async (tab) => {
+              const j = tab ? [0, tab.replace(/[^A-Za-z0-9/ ]/g, '').replace(/ +/g, ' ').trim()] : null, where = size + (form === 'start' ? '' : ', ' + form) + ', ' + sys + (tab ? ', ' + tab : ''), M = await p.evaluate('(' + 'function(o){return measure(o);' + measure.toString() + '}' + ')(' + JSON.stringify({ touch, help: form === 'help' }) + ')'); looks++;
               M.found.forEach(([k, t]) => J.add(r, k, where, t));
               const key = r + (j ? '/' + j[1] : ''); (screens[key] = screens[key] || {})[size + (form === 'hidden' ? ' hidden' : form === 'help' ? ' help' : '')] = Math.max(M.screens, (screens[key][size + (form === 'hidden' ? ' hidden' : form === 'help' ? ' help' : '')] || 0));
               const lim = form === 'menu' && (LIM.screens[key] || LIM.screens[r]); if (lim && lim[size] && M.screens > lim[size] + 0.1) J.fail(r, 'screens', where, M.screens + ' screens, the limit is ' + lim[size]);
-              if (shots && sys === 'imperial') await p.screenshot({ path: path.join(shots, 'lay-' + r + (j ? '-' + j[1] : '') + '-' + size + '-' + form + '.png') });
-            }
+              if (shots && sys === 'imperial') await p.screenshot({ path: path.join(shots, 'lay-' + r + (j ? '-' + j[1].replace(/[/ ]+/g, '_').slice(-40) : '') + '-' + size + '-' + form + '.png') });
+            };
+            for (const j of jobs) { if (j) { await p.evaluate(([k, id]) => window.WTS_panes.open(k, id), j); await p.waitForTimeout(60); } await look(j && j[1]); }
+            await own(J, p, r, look);
             if (form === 'help') await p.evaluate(() => window.WTS_help.dock.close());
           }
           if (s.errors.length > e0) J.fail(r, 'page error', sys, s.errors.slice(e0).map((x) => x.message).join(' | ').slice(0, 200));
@@ -119,8 +127,16 @@ module.exports = function (T) {                         // T: arg, flag, SEED, d
   }
 
   // ── keys ──
+  // in the page: every field the search box lists is picked once; it must get the focus and be in sight
+  function goFields() {
+    const S = window.WTS_shell, out = [], g = document.getElementById('pgBody'); S.openPalette(''); const L = [...S.search('')].concat([]), seen = {}; let n = 0; L.length = 0;
+    [...g.querySelectorAll('input,select,textarea')].forEach((e) => { const w = (e.closest('.fg-item') && e.closest('.fg-item').querySelector('label') || {}).textContent; if (w) S.search(w.replace(/\(.*/, '').trim().split(/\s+/).slice(0, 3).join(' ')).forEach((x) => { if (x.kind === 'field' && !seen[x.id]) { seen[x.id] = 1; L.push(x); } }); });
+    S.closePalette(true);
+    L.forEach((x) => { n++; const id = x.id.slice(6); document.activeElement && document.activeElement.blur(); x.run(); const a = document.activeElement, q = a.getBoundingClientRect(), ok = a !== document.body && g.contains(a) && (!/^[a-z]/i.test(id) || a.id === id) && q.height > 0 && q.bottom > 0 && q.top < innerHeight && a.classList.contains('wts-ring'); a.classList && a.classList.remove('wts-ring'); if (!ok) out.push(x.label + ' (' + id + ') does not get the focus'); });
+    return { n, bad: out };
+  }
   async function keys() {
-    const J = Judge('keys'), pw = P.loadPlaywright(), srv = await P.startServer({ pageHtml: page() }), b = await P.launch(pw), sizes = arg('--size', '1440x900,820x1180,390x844').split(','), t0 = Date.now(); let presses = 0, n = 0;
+    const J = Judge('keys'), pw = P.loadPlaywright(), srv = await P.startServer({ pageHtml: page() }), b = await P.launch(pw), sizes = arg('--size', '1440x900,820x1180,390x844').split(','), t0 = Date.now(); let presses = 0, n = 0, fields = 0;
     try {
       for (const size of sizes) {
         const [w, h] = sizeOf(size), s = await open(b, srv.base, { w, h, touch: 0, seed: { wts_ui_nav_hidden: w < 1000 ? '1' : '0' } }), p = s.page, routes = (await routesOf(p)).filter((r) => !only || only.includes(r)); n = routes.length;
@@ -133,17 +149,20 @@ module.exports = function (T) {                         // T: arg, flag, SEED, d
         });
         for (const r of routes) {
           await fill(s, r); if (r === 'wts') await p.evaluate(() => { const q = document.querySelector('#wtsl_play,[data-act=play]'); if (q && /pause|❚❚/i.test(q.getAttribute('aria-label') || q.textContent)) q.click(); });
-          const all = await p.evaluate(() => { const g = document.getElementById('pgBody'), vis = (e) => e.getClientRects().length && (!e.checkVisibility || e.checkVisibility({ visibilityProperty: true })) && !e.closest('.wts-pane-off,[inert]'); const rad = {}; return [...g.querySelectorAll('button,input,select,textarea,a[href],[tabindex],summary')].filter((e) => vis(e) && !e.disabled && e.tabIndex >= 0 && e.type !== 'hidden' && !(e.type === 'radio' && e.name && !e.checked && ((rad[e.name] = (rad[e.name] === undefined ? !!g.querySelector('input[type=radio][name="' + e.name + '"]:checked') : rad[e.name])) || false))).map(window.__walk.id); });
-          for (const back of size === '820x1180' ? [0] : [0, 1]) {
+          const walk = async (tab) => { const at0 = size + (tab ? ', ' + tab : ''), all = await p.evaluate(() => { const g = document.getElementById('pgBody'), vis = (e) => e.getClientRects().length && (!e.checkVisibility || e.checkVisibility({ visibilityProperty: true })) && !e.closest('.wts-pane-off,[data-pane-off],[inert]'); const rad = {}; return [...g.querySelectorAll('button,input,select,textarea,a[href],[tabindex],summary')].filter((e) => vis(e) && !e.disabled && e.tabIndex >= 0 && e.type !== 'hidden' && !(e.type === 'radio' && e.name && !e.checked && ((rad[e.name] = (rad[e.name] === undefined ? !!g.querySelector('input[type=radio][name="' + e.name + '"]:checked') : rad[e.name])) || false))).map(window.__walk.id); });
+          for (const back of size === '820x1180' || tab ? [0] : [0, 1]) {
             await p.evaluate((bk) => { const K = window.__walk, g = document.getElementById('pgBody'); K.on = false; document.querySelectorAll('.wts-ue').forEach((x) => x.remove()); if (bk) { let z = document.getElementById('__end'); if (!z) { z = document.createElement('button'); z.id = '__end'; z.textContent = 'end'; document.body.appendChild(z); } z.focus(); } else { const t = document.getElementById('pgHelpBtn'); if (t && t.getClientRects().length) t.focus(); else g.focus(); } K.log = []; K.last = null; K.on = true; }, back);
             const lim = all.length + (back ? 30 : 60); let done = false;
             for (let i = 0; i < lim && !done; i += 20) { for (let k = 0; k < 20; k++) { await p.keyboard.press(back ? 'Shift+Tab' : 'Tab'); presses++; } done = await p.evaluate((ids) => { window.__walk.look(); const a = new Set(window.__walk.log.map((x) => x[0])); return ids.every((x) => a.has(x)); }, all); }
             await p.waitForTimeout(10); const log = await p.evaluate(() => { const K = window.__walk; K.on = false; const z = document.getElementById('__end'); if (z) z.remove(); return K.log; });
             const got = new Set(log.map((x) => x[0])), dir = back ? 'back' : 'forward', cut = (x) => x.replace(/^\d+ /, '');
-            all.filter((x) => !got.has(x)).forEach((x) => J.add(r, 'not reached', size + ' ' + dir, cut(x)));
-            log.filter((x) => x[1]).forEach((x) => J.add(r, 'closed tab', size + ' ' + dir, cut(x[0]))); log.filter((x) => !x[2]).forEach((x) => J.add(r, 'covered', size + ' ' + dir, cut(x[0]) + ' lies under ' + x[3]));
-            if (!back && size === '1440x900') { const g1 = await p.evaluate(() => { const e = document.querySelector('#pgBody input:not([type=hidden]):not(:disabled),#pgBody select'); return e && window.__walk.id(e); }), i = log.findIndex((x) => x[0] === g1); if (g1 && all.includes(g1) && i >= LIM.firstField + (await p.evaluate(() => document.querySelector('.main').classList.contains('has-hub')))) J.add(r, 'far first field', size, i + 1 + ' presses from ? to ' + cut(g1)); }
-          }
+            all.filter((x) => !got.has(x)).forEach((x) => J.add(r, 'not reached', at0 + ' ' + dir, cut(x)));
+            log.filter((x) => x[1]).forEach((x) => J.add(r, 'closed tab', at0 + ' ' + dir, cut(x[0]))); log.filter((x) => !x[2]).forEach((x) => J.add(r, 'covered', at0 + ' ' + dir, cut(x[0]) + ' lies under ' + x[3]));
+            if (!back && !tab && size === '1440x900') { const g1 = await p.evaluate(() => { const e = document.querySelector('#pgBody input:not([type=hidden]):not(:disabled),#pgBody select'); return e && window.__walk.id(e); }), i = log.findIndex((x) => x[0] === g1); if (g1 && all.includes(g1) && i >= LIM.firstField + (await p.evaluate(() => document.querySelector('.main').classList.contains('has-hub')))) J.add(r, 'far first field', size, i + 1 + ' presses from ? to ' + cut(g1)); }
+          } };
+          await walk('');
+          if (size !== '820x1180') await own(J, p, r, async (tab) => { if (tab !== 'folds open' || size === '1440x900') await walk(tab); }, true);      // each tab once forward, on the wide and on the narrow page
+          if (size === '1440x900') { const F = await p.evaluate(goFields); fields += F.n; F.bad.forEach((t) => J.add(r, 'search', size, t)); }
         }
         // menus of the header, left menu, help: on one page in this size
         const F = (where, ok, what) => { if (!ok) J.fail('(header)', where, size, what); }; await P.navTo(s, 'aga3'); await p.keyboard.press('Escape');
@@ -162,7 +181,7 @@ module.exports = function (T) {                         // T: arg, flag, SEED, d
       }
       await leave(b, srv.base, J, t0);
     } finally { await b.close(); await srv.close(); }
-    return J.end('keys: ' + n + ' pages, ' + presses + ' presses of Tab');
+    return J.end('keys: ' + n + ' pages, ' + presses + ' presses of Tab, ' + fields + ' fields picked in the search box');
   }
   // type a value and press a link to another page at once: what is saved is what was on the screen (3.11)
   async function leave(b, base, J, t0) {
@@ -194,7 +213,7 @@ module.exports = function (T) {                         // T: arg, flag, SEED, d
 
   // ── access: names, contrast, what is spoken while a test runs, the printed page ──
   function names() {
-    const out = [], vis = (e) => e.getClientRects().length && getComputedStyle(e).visibility !== 'hidden' && !e.closest('.wts-pane-off,[hidden]'), add = (k, t) => out.push([k, t]);
+    const out = [], vis = (e) => e.getClientRects().length && getComputedStyle(e).visibility !== 'hidden' && !e.closest('.wts-pane-off,[data-pane-off],[hidden]'), add = (k, t) => out.push([k, t]);
     const nameOf = (e) => { const by = e.getAttribute('aria-labelledby'); let t = by ? by.split(/\s+/).map((i) => (document.getElementById(i) || {}).textContent || '').join(' ') : e.getAttribute('aria-label') || ''; if (!t && e.labels && e.labels.length) t = [...e.labels].map((l) => l.textContent).join(' '); if (!t && !/^(INPUT|SELECT|TEXTAREA)$/.test(e.tagName)) t = e.textContent; if (!t) t = e.title || e.getAttribute('placeholder') || (e.querySelector('img') || {}).alt || ''; return t.trim(); };
     [...document.querySelectorAll('button,input:not([type=hidden]),select,textarea,a[href],[role=tab]')].filter(vis).forEach((e) => { const t = nameOf(e); if (!/[A-Za-z0-9%]/.test(t)) add('name', (e.id || e.className || e.tagName) + ' has no name with letters ("' + t.slice(0, 12) + '")'); });
     document.querySelectorAll('[role=tabpanel]').forEach((e) => { if (vis(e) && !e.getAttribute('aria-labelledby') && !e.getAttribute('aria-label')) add('name', 'a box of panes has no name'); });
@@ -210,7 +229,7 @@ module.exports = function (T) {                         // T: arg, flag, SEED, d
       for (const [w, h, touch] of [[1440, 900, 0], [390, 844, 1]]) {
         const s = await open(b, srv.base, { w, h, touch }), p = s.page;
         for (const r of (await routesOf(p)).filter((x) => !only || only.includes(x))) {
-          await fill(s, r); n++; (await p.evaluate(names)).forEach(([k, t]) => J.add(r, k, w + 'x' + h, t));
+          await fill(s, r); n++; const see = async (tab) => { (await p.evaluate(names)).forEach(([k, t]) => J.add(r, k, w + 'x' + h + (tab ? ', ' + tab : ''), t)); if (tab) n++; }; await see(''); await own(J, p, r, see, true);
           if (!touch) {      // paper: dark letters on white, the title and the inputs in sight, no buttons of the app
             await p.emulateMedia({ media: 'print' }); const o = await p.evaluate(() => { const g = document.getElementById('pgBody'), h2 = document.getElementById('pgTitle'), q = document.querySelector('.page-actions'), vis = (e) => e.getClientRects().length > 0; const strip = [...g.querySelectorAll('.wts-strip input,.wts-strip select')].filter((e) => !vis(e)).map((e) => e.id); return { title: vis(h2) && h2.textContent.length > 2, tools: !!q && vis(q), menu: vis(document.getElementById('sidebar')), strip, unit: [...g.querySelectorAll('label.has-u .wts-lu')].filter((e) => !vis(e) && vis(e.parentNode)).length }; }); await p.emulateMedia({ media: 'screen' });
             if (!o.title) J.fail(r, 'print', 'A4', 'the title is not there'); if (o.tools || o.menu) J.fail(r, 'print', 'A4', 'buttons of the app are printed'); if (o.strip.length) J.fail(r, 'print', 'A4', 'not printed: ' + o.strip.join(' ')); if (o.unit) J.fail(r, 'print', 'A4', o.unit + ' labels without their unit');
@@ -241,16 +260,16 @@ module.exports = function (T) {                         // T: arg, flag, SEED, d
             await fill(s, r); n++; const more = [''].concat(r === 'aga3' ? ['#pgMoreBtn', '#pgUnitsBtn', '#pgExportBtn', '#wts_well_menu_btn'] : []);
             for (const m of more) {
               if (m) { if (!await p.evaluate((q) => { const e = document.querySelector(q); return !!(e && e.getClientRects().length); }, m)) continue; await p.click(m); await p.waitForTimeout(80); }
-              const o = await p.evaluate((I) => { const W = innerWidth, H = innerHeight, g = document.getElementById('pgBody'), out = [], vis = (e) => { const q = e.getBoundingClientRect(); return q.width > 1 && q.height > 1 && getComputedStyle(e).visibility !== 'hidden' && !e.closest('.wts-pane-off,[hidden]') && q.top < H && q.left < W && q.bottom > 0 && q.right > 0; }, nm = (e) => (e.id || e.getAttribute('aria-label') || e.textContent.trim() || e.className).toString().slice(0, 30);
+              const look = async (tab) => { const o = await p.evaluate((I) => { const W = innerWidth, H = innerHeight, g = document.getElementById('pgBody'), out = [], vis = (e) => { const q = e.getBoundingClientRect(); return q.width > 1 && q.height > 1 && getComputedStyle(e).visibility !== 'hidden' && !e.closest('.wts-pane-off,[data-pane-off],[hidden]') && q.top < H && q.left < W && q.bottom > 0 && q.right > 0; }, nm = (e) => (e.id || e.getAttribute('aria-label') || e.textContent.trim() || e.className).toString().slice(0, 30);
                 const slides = (e) => { for (let x = e.parentElement; x && x !== document.body; x = x.parentElement) if (x !== g && /auto|scroll/.test(getComputedStyle(x).overflowX) && x.scrollWidth > x.clientWidth + 1) return true; return false; };
                 const ctl = [...document.querySelectorAll('button,input,select,textarea,a[href]')].filter((e) => vis(e) && !/^(hidden|file)$/.test(e.type) && (!e.closest('#sidebar') || document.body.classList.contains('nav-pop')));
                 ctl.forEach((e) => { const q = e.getBoundingClientRect(); if (slides(e)) return; if (q.top < I.top - 0.5 || q.left < I.left - 0.5 || q.right > W - I.right + 0.5) out.push(['inset', nm(e) + ' stands inside an inset (' + [q.left, q.top, q.right].map(Math.round) + ')']); });
                 ctl.forEach((e) => { if (/^(INPUT|SELECT|TEXTAREA)$/.test(e.tagName) && !/^(checkbox|radio|range|button|submit)$/.test(e.type) && parseFloat(getComputedStyle(e).fontSize) < 16) out.push(['letters', nm(e) + ' has ' + getComputedStyle(e).fontSize + ' letters: the phone zooms']); });
                 if (g.scrollWidth > g.clientWidth + 1) out.push(['sideways', 'the page is ' + (g.scrollWidth - g.clientWidth) + ' px too wide']);
-                const sc = g.scrollTop; g.scrollTop = 1e6; const b2 = [...g.querySelectorAll('.card,.rbox')].filter((e) => e.offsetHeight > 4 && !e.closest('.wts-pane-off') && !e.parentElement.closest('.card,.rbox')).map((e) => e.getBoundingClientRect().bottom), last = b2.length ? Math.max(...b2) : 0; g.scrollTop = sc; if (g.scrollHeight > g.clientHeight + 2 && last > H - I.bottom + 0.5) out.push(['home bar', 'the last box ends ' + Math.round(last - H + I.bottom) + ' px under the home bar']);
+                const sc = g.scrollTop; g.scrollTop = 1e6; const b2 = [...g.querySelectorAll('.card,.rbox')].filter((e) => e.offsetHeight > 4 && !e.closest('.wts-pane-off,[data-pane-off]') && !e.parentElement.closest('.card,.rbox')).map((e) => e.getBoundingClientRect().bottom), last = b2.length ? Math.max(...b2) : 0; g.scrollTop = sc; if (g.scrollHeight > g.clientHeight + 2 && last > H - I.bottom + 0.5) out.push(['home bar', 'the last box ends ' + Math.round(last - H + I.bottom) + ' px under the home bar']);
                 return out; }, ins);
-              o.forEach(([k, t]) => J.add(r, k, dev + (m ? ', ' + m : ''), t)); if (shots && (m || /^(home|aga3|wts|flowline)$/.test(r))) await p.screenshot({ path: path.join(shots, 'app-' + r + m.replace('#', '-') + '-' + dev.replace(' ', '-') + '.png') });
-              if (m) await p.keyboard.press('Escape');
+              o.forEach(([k, t]) => J.add(r, k, dev + (m || tab ? ', ' + (m || tab) : ''), t)); if (tab) n++; if (shots && !tab && (m || /^(home|aga3|wts|flowline)$/.test(r))) await p.screenshot({ path: path.join(shots, 'app-' + r + m.replace('#', '-') + '-' + dev.replace(' ', '-') + '.png') });
+              }; await look(''); if (m) await p.keyboard.press('Escape'); else await own(J, p, r, look);
             }
           }
           if (s.errors.length) J.fail('(app)', 'page error', dev, s.errors.map((x) => x.message).join(' | ').slice(0, 300)); await s.close();

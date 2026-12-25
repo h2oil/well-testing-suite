@@ -2552,7 +2552,8 @@
     }
     function _refreshPatm(force) {
         var el = _byId('wtsSetPatm'), v = patmGet(); if (!el || (el === document.activeElement && force !== true)) return;
-        _nset(el, v == null ? '' : String(v)); el.__wts_memo = null;
+        _nset(el, v == null ? '' : String(Number(v.toFixed(3)))); el.__wts_memo = null;
+        if (v != null && String(_nget(el)) !== String(v)) _setMemo(el, 'pressureA', 'imperial', String(_nget(el)), String(v));      // 0.95 bar reads 13.779 psia, 13.778579675 is kept
         if (el.__wts_flipped && v != null && _state.system !== 'imperial') _convertInputEl(el, 'pressureA', 'imperial', _state.system);
     }
     function patmResolve(defPsia) {
@@ -2732,7 +2733,10 @@
             return T;
         } else {
             var gas = /^gas(Volume|Rate|RateSmall|VolumeStd)$/.exec(cat), I = C.imperial, M = C.metric;
-            [I, M].forEach(function (s) { put({ u: s.label || s.unit, f: s.factor, o: s.offset || 0, own: true, hide: !s.label, gas: !!gas || !!_gasSign(cat) }, [s.label, gas ? '' : s.unit]); });
+            // both labels first, then their other spellings: mPa·s is another spelling of cp and still a unit of its own on the screen
+            var own = [I, M].map(function (s) { return { u: s.label || s.unit, f: s.factor, o: s.offset || 0, own: true, hide: !s.label, gas: !!gas || !!_gasSign(cat) }; });
+            own.forEach(function (d) { var k = _ukey(d.u); if (k && !d.hide && !Object.prototype.hasOwnProperty.call(T.by, k)) T.by[k] = d; });
+            [I, M].forEach(function (s, i) { put(own[i], [s.label, gas ? '' : s.unit]); });
             if (gas) {
                 var per = /^gasRate/.test(cat) ? '/d' : '', big = cat === 'gasRate' || cat === 'gasVolume';
                 var scf = I.factor / (big ? 1e6 : cat === 'gasRateSmall' ? 1e3 : 1), sm = M.factor / (big ? 1e3 : 1), nm3 = baseVolumeFactor({ Tb_F: 32, Pb_psia: ATM_PSIA }, _gasFrom());
@@ -3088,7 +3092,12 @@
     function _ueAt(b, x, y) { b.style.setProperty('--ue-x', Math.round(x) + 'px'); b.style.setProperty('--ue-y', Math.round(y) + 'px'); }
     function _ueShow() {
         if (!_ue) return null;
-        var U = _ue, r = _entryRead(U.el, U.spec, U.inp.value), q = U.res;
+        var U = _ue, t = U.inp.value.trim(), as = U.unit && (isFinite(_entryNum(t)) || (U.unit === 'in' && isFinite(_entryFrac(t)))) ? U.unit : '';      // a bare number is read in the unit that is marked
+        var r = _entryRead(U.el, U.spec, as ? t + ' ' + as : U.inp.value), q = U.res;
+        if (as && !r.error) { r.num = t; r.basisNote = 'read as ' + as + (r.basisNote ? '; ' + r.basisNote : ''); }
+        else if (!t) { r.partial = true; if (U.unit) r.error = 'Type a number in ' + U.unit + '.'; }
+        else if (!r.error && r.unit !== U.unit) U.unit = null;                    // another unit was typed: the pressed one no longer counts
+        var on = r.error ? (t ? '' : U.unit || U.own) : r.unit;
         while (q.firstChild) q.removeChild(q.firstChild);
         q.className = 'wts-ue-r' + (r.error ? (r.partial ? ' part' : ' bad') : '');
         q.appendChild(document.createTextNode(r.error || '= ' + _n6(r.shown.v, _dpOf(r.shown.text)) + (r.shown.unit === '64ths' ? '/64 in' : r.shown.unit ? ' ' + r.shown.unit : '')));
@@ -3097,7 +3106,7 @@
         while (U.units.firstChild) U.units.removeChild(U.units.firstChild);
         var L = r.choices ? r.choices.map(function (c) { return c.unit; }) : (U.spec.units ? U.spec.units(r) : U.spec.cat ? entryUnits(U.spec.cat).map(function (x) { return x.unit; }) : []);
         if (L.length > 1 || r.choices) L.forEach(function (u) {
-            var b = document.createElement('button'); b.type = 'button'; b.textContent = u; if (u === r.unit) b.className = 'on';
+            var b = document.createElement('button'); b.type = 'button'; b.textContent = u; if (u === on) b.className = 'on'; b.setAttribute('aria-pressed', u === on ? 'true' : 'false');
             b.addEventListener('click', function () { _uePick(u); }); U.units.appendChild(b);
         });
         U.units.style.display = U.units.firstChild ? '' : 'none';
@@ -3106,21 +3115,24 @@
         return r;
     }
     function _dpOf(t) { var m = /\.(\d+)$/.exec(t); return m ? m[1].length : /e/i.test(t) ? null : 0; }
-    // a unit button: the number stays and takes that unit; a value the box itself filled in is converted instead
+    // a unit button: the number stays and takes that unit; a value the box itself filled in is converted instead. The unit stays the one a bare
+    // number is read in, so it can be picked first and the number typed after it.
     function _uePick(u) {
         var U = _ue; if (!U) return;
         var c = U.last && U.last.choices ? U.last.choices.filter(function (x) { return x.unit === u; })[0] : null;
         if (c && c.take) { U.inp.value = c.text; _ueSet(true); return; }         // "Take it as 1.5": says what it does, and does it
-        if (U.filled !== null && U.inp.value === U.filled) { U.filled = U.inp.value = _ueText(U, u); }
+        var n = 0, sel = 0; U.unit = u === U.own ? null : u;
+        if (!U.inp.value.trim()) { /* the number comes next */ }
+        else if (U.filled !== null && U.inp.value === U.filled) { U.filled = U.inp.value = _ueText(U, u); n = U.inp.value.indexOf(' '); sel = 1; }
         else {
             var m = /^\s*([-+−]?[\d.,\s\u00a0\u202f\/]*\d(?:[eE][-+]?\d+)?)/.exec(U.inp.value), k = m ? m[1].trim() : '';
             // the unit in the box can start with digits itself (283 10³ Sm³/d): the number is the one that was read, else the first one
             if (U.last && !U.last.error && U.last.num != null) k = U.last.num;
             else if (k && !isFinite(_entryNum(k)) && !isFinite(_entryFrac(k)) && k.indexOf(',') === -1) { k = k.split(/[\s\u00a0\u202f]+/)[0]; }
-            U.inp.value = k ? k + ' ' + u : u;
+            U.inp.value = k ? k + ' ' + u : ''; n = k.length;
         }
         _ueShow();
-        try { U.inp.focus(); } catch (e) {}
+        try { U.inp.focus(); if (n > 0 && U.inp.setSelectionRange) U.inp.setSelectionRange(sel ? 0 : n, n); } catch (e) {}      // typed next: over the converted number, or on at the end of the own one
     }
     // the present value of the field in a unit (openEntry without text)
     function _ueText(U, u) {
@@ -3236,10 +3248,15 @@
         ok.addEventListener('click', function () { _ueSet(true); });
         [ht, no, ok].forEach(function (x) { ft.appendChild(x); }); ht.style.flex = '1';
         [lab, inp, res, un, ft].forEach(function (x) { ov.appendChild(x); });
-        _ue = { el: el, spec: spec, ov: ov, inp: inp, res: res, units: un, filled: null, last: null, busy: false, hold: false, refused: null };
+        _ue = { el: el, spec: spec, ov: ov, inp: inp, res: res, units: un, filled: null, last: null, busy: false, hold: false, refused: null, unit: null, own: '' };      // unit = what a bare number is read in (null = the field's own)
+        ov.__wtsFor = el;                // for the page kit: a press in the box is a press at its field
         _ueEdit(el);
         if (text != null) inp.value = String(text).replace(/\s+/g, ' ');
         else _ue.filled = inp.value = _ueText(_ue, (spec.cat && _ueLast(spec.cat)) || (spec.tagged ? _label(spec.cat) : spec.unit) || '');
+        if (spec.cat) {                  // the value is shown in the last unit used: a number typed over it is in that unit too, and the box says so
+            var d0 = _entryDef(spec.cat, spec.tagged ? _label(spec.cat) : spec.unit), i0 = inp.value.indexOf(' '), u0 = text == null && i0 > 0 ? inp.value.slice(i0 + 1) : ''; _ue.own = d0 ? d0.u : '';
+            if (u0 && u0 !== _ue.own) _ue.unit = u0;
+        }
         inp.addEventListener('input', _ueShow);
         ov.addEventListener('keydown', _ueKey);
         _ueHost(el).appendChild(ov);
@@ -3255,7 +3272,7 @@
     }
     // A note at a field, without taking the focus: goes with the next click, key or page.
     function _ueNote(el, text) {
-        var n = document.createElement('div'); n.className = 'wts-ue rp-skip'; n.setAttribute('role', 'alert'); n.setAttribute('data-rp-nosnap', ''); n.textContent = text;
+        var n = document.createElement('div'); n.className = 'wts-ue rp-skip'; n.setAttribute('role', 'alert'); n.setAttribute('data-rp-nosnap', ''); n.textContent = text; n.__wtsFor = el;
         _ueStyle(); _ueHost(el).appendChild(n);
         if (el.classList) el.classList.add('input-err');
         var r = el.getBoundingClientRect(), nh = n.getBoundingClientRect().height || 60; _ueAt(n, Math.max(8, Math.min(r.left, (G.innerWidth || 1280) - 308)), Math.max(8, Math.min(r.bottom + 4, (G.innerHeight || 800) - nh - 8)));

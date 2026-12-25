@@ -629,6 +629,7 @@
 .rbox-title{font-size:13px;margin-bottom:6px}
 .rrow{padding:3.5px 0;max-width:560px}.rrow .rv{font-size:13px}
 .rbox>div:not([class]),.wts-v{max-width:900px;font-size:13px;line-height:1.45}   /* verdicts and notes: the letters of the rows around them */
+.page-body table input[type=number]{-moz-appearance:textfield;appearance:textfield}.page-body table input[type=number]::-webkit-inner-spin-button,.page-body table input[type=number]::-webkit-outer-spin-button{-webkit-appearance:none;margin:0}   /* no small arrows in a table: they took 15 px from the number; the keys ↑ ↓ still step */
 .dtable th{padding:4px 8px;font-size:11px;line-height:1.25;letter-spacing:0}.dtable td{padding:4px 8px}
 .fg-item{min-width:0}.fg-item>:is(input,select,textarea),.fg-grid>:is(input,select){min-width:0;max-width:100%;box-sizing:border-box}
 @media (max-width:340px){.main[data-w=s] .page-body{padding-left:6px;padding-right:6px}.page-body .card{padding-left:10px;padding-right:10px}}
@@ -6200,8 +6201,24 @@ const WTS_shell = (function () {
     const esc = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
     const snapOf = r => { try { return (_reportSnaps && _reportSnaps[r]) || null; } catch (e) { return null; } };
     const titleOf = r => { const t = __hubLabel(r); if (t && t !== r) return t; const e = (window.WTS_calcRegistry || {})[r]; return e && e.title ? String(e.title) : r; };
+    // What the kept results of a page say: inputs changed after them (the note _staleSec put in front), or a limit that is not met - shown in red on the
+    // page as "FAIL", "✗ …" or a red value. Red cells of a table are left out: a list of sizes always has some that do not fit.
+    function verdict(sn) {
+        const L = Array.isArray(sn.results) ? sn.results : [];
+        if (L.some(s => s && s.stale)) return { state: 'stale', text: 'Inputs changed: press Calculate for new results' };
+        for (const s of L) {
+            for (const i of (s && s.items) || []) {
+                if (!i || i.sem !== 'red') continue;
+                if (i.type === 'kv') return { state: 'warn', text: i.label + ': ' + i.value };
+                if (i.type === 'note' && /^\s*✗|\bFAIL/.test(i.text || '')) return { state: 'warn', text: String(i.text) };
+            }
+        }
+        const t = L.map(s => String(s && s.title || '')).find(x => /\bFAIL|✗/.test(x));
+        return t ? { state: 'warn', text: t } : null;
+    }
     // ── page status (STATUS_FIELDS): a registry status() wins; host routes from their report snapshot time; stale over both ──
-    function status(route) {
+    // open = for the chip of the page that is open: its results are on the screen, the kept ones say nothing about them
+    function status(route, open) {
         let st = null;
         const e = (window.WTS_calcRegistry || {})[route];
         if (e && typeof e.status === 'function') { try { st = e.status(); } catch (x) { st = null; } }
@@ -6210,7 +6227,10 @@ const WTS_shell = (function () {
             let f = null; try { f = typeof window.PRiSM_getLastFit === 'function' ? window.PRiSM_getLastFit() : null; } catch (x) { f = null; }
             if (f && f.stale) return { state: 'stale', at: at, text: ('Inputs changed: ' + (f.staleWhy || 'the data or the model after the fit')).slice(0, 80), next: { route: route, label: 'Recalculate' } };
         }
-        if (!st || typeof st !== 'object') st = at ? { state: 'result', at: at, text: 'Result captured', next: null } : { state: 'empty', at: null, text: 'No result yet', next: null };
+        if (!st || typeof st !== 'object') {
+            const v = at && open !== true ? verdict(sn) : null;
+            st = v ? { state: v.state, at: at, text: v.text.slice(0, 80), next: { route: route, label: v.state === 'stale' ? 'Recalculate' : 'Open' } } : at ? { state: 'result', at: at, text: 'Result captured', next: null } : { state: 'empty', at: null, text: 'No result yet', next: null };
+        }
         const s = stale[route];
         if (s) {
             const tSnap = at ? Date.parse(at) : NaN;
@@ -6231,7 +6251,7 @@ const WTS_shell = (function () {
         const head = $('pgTitle'), host = head && head.parentNode;
         if (!host) return;
         let c = $('pgStaleChip'), why = null;
-        const st = (typeof page === 'string' && page !== 'home') ? status(page) : null, body = $('pgBody');
+        const st = (typeof page === 'string' && page !== 'home') ? status(page, true) : null, body = $('pgBody');
         try { why = window.WTS_ui && window.WTS_ui.staleWhy ? window.WTS_ui.staleWhy() : null; } catch (e) { why = null; }
         if (why == null && st && st.state === 'stale') why = String(st.text || '').replace(/^Inputs changed:?\s*/, '');
         if (why == null && body && body.querySelector && body.querySelector('.wts-stale')) why = 'press Calculate for new results';
@@ -6298,13 +6318,21 @@ const WTS_shell = (function () {
     }
     // The commands are those of the header (WTS_header.table), so the two never differ.
     const commands = () => { try { return window.WTS_header && window.WTS_header.table ? window.WTS_header.table() : []; } catch (e) { return []; } };
+    // Can the search box go there? In sight, or in a closed tab or fold that WTS_panes.reveal opens; not a field that is off or that the page hides itself.
+    function within(c, b) {
+        if (c.disabled || (c.matches && c.matches(':disabled'))) return false;
+        const fold = c.closest('details:not([open])'), pane = c.closest('.wts-pane-off,[data-pane-off]');
+        if (!c.getClientRects().length && !fold && !pane) return false;
+        for (let e = c; e && e !== b; e = e.parentElement) if (getComputedStyle(e).display === 'none') return false;
+        return pane || getComputedStyle(c).visibility !== 'hidden';
+    }
     // The fields of the open page: "Pipe roughness · Fluid and heat" (its label without the unit, and its tab, or the heading it stands under).
     function fields() {
         const b = $('pgBody'), out = []; if (!b || !b.querySelectorAll || (typeof page === 'string' && page === 'home')) return out;
         const clean = l => { const c = l.cloneNode(true); Array.from(c.querySelectorAll('button,input,select,textarea,.wts-lu,.wts-help-icon,[class*="chip"],[data-badge-for]')).forEach(n => n.remove()); return String(c.textContent || '').replace(/\s+/g, ' ').replace(/\s+([,;:])/g, '$1').trim(); };
         Array.from(b.querySelectorAll('.fg-item')).forEach(f => {
             const l = f.querySelector('label'), c = f.querySelector('input,select,textarea'); if (!l || !c || c.type === 'hidden') return;
-            if (!f.getClientRects().length && !(f.closest && f.closest('.wts-pane-off'))) return;      // not on the page now (a tab the module draws itself)
+            if (!within(c, b)) return;
             const t = clean(l); if (!t) return;
             let w = ''; try { w = window.WTS_panes && window.WTS_panes.where ? window.WTS_panes.where(f) : ''; } catch (e) { w = ''; }
             if (!w) { const box = f.closest('.card,.rbox'), h = box && box.querySelector('.card-title,.rbox-title'); w = h ? clean(h) : ''; }
@@ -6413,7 +6441,7 @@ const WTS_shell = (function () {
         let bc = ''; try { bc = (BC && typeof BC.isSet === 'function' && BC.isSet()) ? _baseCond(60, 14.696).label || '' : ''; } catch (e) {}
         const P = window.WTS_baseConditions && window.WTS_baseConditions.patm, patm = P && P.get ? P.get() : null;
         let h = '<div class="v5-set" role="dialog" aria-modal="true" aria-labelledby="wtsSetT"><div class="v5-set-h"><h3 id="wtsSetT">Settings</h3><button type="button" class="btn btn-secondary" id="wtsSetX" aria-label="Close settings">&#215;</button></div>' +
-            '<div class="v5-set-row"><span class="v5-set-l">Units and numbers</span><span style="flex:1 1 220px">' + (sys === 'metric' ? 'Metric' : 'Field units') + ' · ' + (dc ? '1234,5' : '1,234.5') + ' <span class="v5-muted">(this device)</span><br>Standard conditions: <span id="wtsSetStd">' + esc(bc || 'each calculator’s own') + '</span> · Site pressure: ' + esc(patm == null ? 'each page’s own' : patm + ' psia') + ' <span class="v5-muted">(this project)</span></span><button type="button" class="btn btn-secondary" id="wtsSetUnitsGo">Units menu</button></div>' +
+            '<div class="v5-set-row"><span class="v5-set-l">Units and numbers</span><span style="flex:1 1 220px">' + (sys === 'metric' ? 'Metric' : 'Field units') + ' · ' + (dc ? '1234,5' : '1,234.5') + ' <span class="v5-muted">(this device)</span><br>Standard conditions: <span id="wtsSetStd">' + esc(bc || 'each calculator’s own') + '</span> · Site pressure: ' + esc(patm == null ? 'each page’s own' : _uMetric() ? _uFmt(patm, 'pressureA', 1) : fmt(patm, 3) + ' psia') + ' <span class="v5-muted">(this project)</span></span><button type="button" class="btn btn-secondary" id="wtsSetUnitsGo">Units menu</button></div>' +
             '<div class="v5-set-row"><span class="v5-set-l">Storage</span><span id="wtsSetStore">…</span><button type="button" class="btn btn-secondary" id="wtsSetPersist">Keep data on this device</button></div>' +
             '<div class="v5-set-row"><span class="v5-set-l">Methods register</span><span class="v5-muted">every method and assumption, verified or provisional</span><button type="button" class="btn btn-secondary" id="wtsSetMethods" aria-expanded="false" aria-controls="wtsSetMethodsBox">Show</button><div id="wtsSetMethodsBox" style="width:100%"></div></div>' +
             '<div class="v5-set-row"><span class="v5-set-l">Offline</span><span id="wtsSetOffline">' + esc(offlineText()) + '</span>' + (installEvt ? '<button type="button" class="btn btn-secondary" id="wtsSetInstall">Install app</button>' : '') + '</div>';
@@ -57328,7 +57356,8 @@ _registerPanel(6, {
     }
     function _refreshPatm(force) {
         var el = _byId('wtsSetPatm'), v = patmGet(); if (!el || (el === document.activeElement && force !== true)) return;
-        _nset(el, v == null ? '' : String(v)); el.__wts_memo = null;
+        _nset(el, v == null ? '' : String(Number(v.toFixed(3)))); el.__wts_memo = null;
+        if (v != null && String(_nget(el)) !== String(v)) _setMemo(el, 'pressureA', 'imperial', String(_nget(el)), String(v));      // 0.95 bar reads 13.779 psia, 13.778579675 is kept
         if (el.__wts_flipped && v != null && _state.system !== 'imperial') _convertInputEl(el, 'pressureA', 'imperial', _state.system);
     }
     function patmResolve(defPsia) {
@@ -57508,7 +57537,10 @@ _registerPanel(6, {
             return T;
         } else {
             var gas = /^gas(Volume|Rate|RateSmall|VolumeStd)$/.exec(cat), I = C.imperial, M = C.metric;
-            [I, M].forEach(function (s) { put({ u: s.label || s.unit, f: s.factor, o: s.offset || 0, own: true, hide: !s.label, gas: !!gas || !!_gasSign(cat) }, [s.label, gas ? '' : s.unit]); });
+            // both labels first, then their other spellings: mPa·s is another spelling of cp and still a unit of its own on the screen
+            var own = [I, M].map(function (s) { return { u: s.label || s.unit, f: s.factor, o: s.offset || 0, own: true, hide: !s.label, gas: !!gas || !!_gasSign(cat) }; });
+            own.forEach(function (d) { var k = _ukey(d.u); if (k && !d.hide && !Object.prototype.hasOwnProperty.call(T.by, k)) T.by[k] = d; });
+            [I, M].forEach(function (s, i) { put(own[i], [s.label, gas ? '' : s.unit]); });
             if (gas) {
                 var per = /^gasRate/.test(cat) ? '/d' : '', big = cat === 'gasRate' || cat === 'gasVolume';
                 var scf = I.factor / (big ? 1e6 : cat === 'gasRateSmall' ? 1e3 : 1), sm = M.factor / (big ? 1e3 : 1), nm3 = baseVolumeFactor({ Tb_F: 32, Pb_psia: ATM_PSIA }, _gasFrom());
@@ -57864,7 +57896,12 @@ _registerPanel(6, {
     function _ueAt(b, x, y) { b.style.setProperty('--ue-x', Math.round(x) + 'px'); b.style.setProperty('--ue-y', Math.round(y) + 'px'); }
     function _ueShow() {
         if (!_ue) return null;
-        var U = _ue, r = _entryRead(U.el, U.spec, U.inp.value), q = U.res;
+        var U = _ue, t = U.inp.value.trim(), as = U.unit && (isFinite(_entryNum(t)) || (U.unit === 'in' && isFinite(_entryFrac(t)))) ? U.unit : '';      // a bare number is read in the unit that is marked
+        var r = _entryRead(U.el, U.spec, as ? t + ' ' + as : U.inp.value), q = U.res;
+        if (as && !r.error) { r.num = t; r.basisNote = 'read as ' + as + (r.basisNote ? '; ' + r.basisNote : ''); }
+        else if (!t) { r.partial = true; if (U.unit) r.error = 'Type a number in ' + U.unit + '.'; }
+        else if (!r.error && r.unit !== U.unit) U.unit = null;                    // another unit was typed: the pressed one no longer counts
+        var on = r.error ? (t ? '' : U.unit || U.own) : r.unit;
         while (q.firstChild) q.removeChild(q.firstChild);
         q.className = 'wts-ue-r' + (r.error ? (r.partial ? ' part' : ' bad') : '');
         q.appendChild(document.createTextNode(r.error || '= ' + _n6(r.shown.v, _dpOf(r.shown.text)) + (r.shown.unit === '64ths' ? '/64 in' : r.shown.unit ? ' ' + r.shown.unit : '')));
@@ -57873,7 +57910,7 @@ _registerPanel(6, {
         while (U.units.firstChild) U.units.removeChild(U.units.firstChild);
         var L = r.choices ? r.choices.map(function (c) { return c.unit; }) : (U.spec.units ? U.spec.units(r) : U.spec.cat ? entryUnits(U.spec.cat).map(function (x) { return x.unit; }) : []);
         if (L.length > 1 || r.choices) L.forEach(function (u) {
-            var b = document.createElement('button'); b.type = 'button'; b.textContent = u; if (u === r.unit) b.className = 'on';
+            var b = document.createElement('button'); b.type = 'button'; b.textContent = u; if (u === on) b.className = 'on'; b.setAttribute('aria-pressed', u === on ? 'true' : 'false');
             b.addEventListener('click', function () { _uePick(u); }); U.units.appendChild(b);
         });
         U.units.style.display = U.units.firstChild ? '' : 'none';
@@ -57882,21 +57919,24 @@ _registerPanel(6, {
         return r;
     }
     function _dpOf(t) { var m = /\.(\d+)$/.exec(t); return m ? m[1].length : /e/i.test(t) ? null : 0; }
-    // a unit button: the number stays and takes that unit; a value the box itself filled in is converted instead
+    // a unit button: the number stays and takes that unit; a value the box itself filled in is converted instead. The unit stays the one a bare
+    // number is read in, so it can be picked first and the number typed after it.
     function _uePick(u) {
         var U = _ue; if (!U) return;
         var c = U.last && U.last.choices ? U.last.choices.filter(function (x) { return x.unit === u; })[0] : null;
         if (c && c.take) { U.inp.value = c.text; _ueSet(true); return; }         // "Take it as 1.5": says what it does, and does it
-        if (U.filled !== null && U.inp.value === U.filled) { U.filled = U.inp.value = _ueText(U, u); }
+        var n = 0, sel = 0; U.unit = u === U.own ? null : u;
+        if (!U.inp.value.trim()) { /* the number comes next */ }
+        else if (U.filled !== null && U.inp.value === U.filled) { U.filled = U.inp.value = _ueText(U, u); n = U.inp.value.indexOf(' '); sel = 1; }
         else {
             var m = /^\s*([-+−]?[\d.,\s\u00a0\u202f\/]*\d(?:[eE][-+]?\d+)?)/.exec(U.inp.value), k = m ? m[1].trim() : '';
             // the unit in the box can start with digits itself (283 10³ Sm³/d): the number is the one that was read, else the first one
             if (U.last && !U.last.error && U.last.num != null) k = U.last.num;
             else if (k && !isFinite(_entryNum(k)) && !isFinite(_entryFrac(k)) && k.indexOf(',') === -1) { k = k.split(/[\s\u00a0\u202f]+/)[0]; }
-            U.inp.value = k ? k + ' ' + u : u;
+            U.inp.value = k ? k + ' ' + u : ''; n = k.length;
         }
         _ueShow();
-        try { U.inp.focus(); } catch (e) {}
+        try { U.inp.focus(); if (n > 0 && U.inp.setSelectionRange) U.inp.setSelectionRange(sel ? 0 : n, n); } catch (e) {}      // typed next: over the converted number, or on at the end of the own one
     }
     // the present value of the field in a unit (openEntry without text)
     function _ueText(U, u) {
@@ -58012,10 +58052,15 @@ _registerPanel(6, {
         ok.addEventListener('click', function () { _ueSet(true); });
         [ht, no, ok].forEach(function (x) { ft.appendChild(x); }); ht.style.flex = '1';
         [lab, inp, res, un, ft].forEach(function (x) { ov.appendChild(x); });
-        _ue = { el: el, spec: spec, ov: ov, inp: inp, res: res, units: un, filled: null, last: null, busy: false, hold: false, refused: null };
+        _ue = { el: el, spec: spec, ov: ov, inp: inp, res: res, units: un, filled: null, last: null, busy: false, hold: false, refused: null, unit: null, own: '' };      // unit = what a bare number is read in (null = the field's own)
+        ov.__wtsFor = el;                // for the page kit: a press in the box is a press at its field
         _ueEdit(el);
         if (text != null) inp.value = String(text).replace(/\s+/g, ' ');
         else _ue.filled = inp.value = _ueText(_ue, (spec.cat && _ueLast(spec.cat)) || (spec.tagged ? _label(spec.cat) : spec.unit) || '');
+        if (spec.cat) {                  // the value is shown in the last unit used: a number typed over it is in that unit too, and the box says so
+            var d0 = _entryDef(spec.cat, spec.tagged ? _label(spec.cat) : spec.unit), i0 = inp.value.indexOf(' '), u0 = text == null && i0 > 0 ? inp.value.slice(i0 + 1) : ''; _ue.own = d0 ? d0.u : '';
+            if (u0 && u0 !== _ue.own) _ue.unit = u0;
+        }
         inp.addEventListener('input', _ueShow);
         ov.addEventListener('keydown', _ueKey);
         _ueHost(el).appendChild(ov);
@@ -58031,7 +58076,7 @@ _registerPanel(6, {
     }
     // A note at a field, without taking the focus: goes with the next click, key or page.
     function _ueNote(el, text) {
-        var n = document.createElement('div'); n.className = 'wts-ue rp-skip'; n.setAttribute('role', 'alert'); n.setAttribute('data-rp-nosnap', ''); n.textContent = text;
+        var n = document.createElement('div'); n.className = 'wts-ue rp-skip'; n.setAttribute('role', 'alert'); n.setAttribute('data-rp-nosnap', ''); n.textContent = text; n.__wtsFor = el;
         _ueStyle(); _ueHost(el).appendChild(n);
         if (el.classList) el.classList.add('input-err');
         var r = el.getBoundingClientRect(), nh = n.getBoundingClientRect().height || 60; _ueAt(n, Math.max(8, Math.min(r.left, (G.innerWidth || 1280) - 308)), Math.max(8, Math.min(r.bottom + 4, (G.innerHeight || 800) - nh - 8)));
@@ -63467,6 +63512,8 @@ _registerPanel(6, {
     chain.forEach(function (e) {
       SETS.forEach(function (s) { if (!s.root.contains(e) || (s.attr && !e.hasAttribute(s.attr))) return; var ids = s.idOf(e); if (ids && ids.length && ids.indexOf(s.id()) < 0) s.open(ids[0]); });
       if (e.classList.contains('wts-fold-p') && e.__fold) e.__fold.open(true);
+      if (e.localName === 'details' && !e.hasAttribute('open')) { var sm = e.querySelector('summary'); if (!sm || !sm.contains(el)) e.setAttribute('open', ''); }
+      if (e.hasAttribute('data-pane-off')) { var st = e.parentElement.previousElementSibling, tb = st && st.querySelectorAll('.tab-btn')[+e.getAttribute('data-pane')]; if (tb) tb.click(); }      // a tab the host draws itself (__tabOpen)
     });
     place(el);
     if (opt.focus && el.focus) { el.focus({ preventScroll: true }); if (el.select) try { el.select(); } catch (x) {} }
@@ -63475,6 +63522,7 @@ _registerPanel(6, {
   // for the search box, ui-check and jumps from outside: the lists on the page now, and one of them opened by its key
   PANES.list = function () { TIDY(); return SETS.filter(function (s) { return here(s.root); }).map(function (s) { return { key: s.key, id: s.id(), sub: !!s.sub, ids: s.ids ? (typeof s.ids === 'function' ? s.ids() : s.ids) : [] }; }); };
   PANES.where = function (el) {                        // the name of the tab an element stands in, for the search box; '' = on every tab, or the page has none
+    var own = el.closest('[data-pane-label]'); if (own) return own.getAttribute('data-pane-label');
     var s = SETS.filter(function (x) { return !x.sub && x.name && x.attr && here(x.root) && x.root.contains(el); })[0], e = s && el.closest('[' + s.attr + ']'); return e && s.root.contains(e) ? s.name(s.idOf(e)[0]) : '';
   };
   PANES.open = function (key, id) { var s = SETS.filter(function (x) { return x.key === key && here(x.root); })[0]; return s ? s.open(id) : false; };
@@ -63929,10 +63977,10 @@ _registerPanel(6, {
         { id: 'standard', label: 'Standard conditions of gas', keywords: ['base', '60', '14.696', '15', 'units'], run: function () { H.openUnits('wts_base_select'); } },
         { id: 'patm', label: 'Site atmospheric pressure', keywords: ['psia', 'barometer', 'altitude', 'absolute', 'units'], run: function () { H.openUnits('wtsSetPatm'); } },
         { id: 'decimalComma', label: 'Decimal comma on / off', keywords: ['1,5', 'number format', 'comma'], run: function () { var A = G.WTS_a11y; if (A && A.decimalComma) A.decimalComma(!A.decimalComma()); } },
-        { id: 'menu', label: 'Hide or show the menu', keywords: ['sidebar', 'navigation', 'full width'], run: function () { if (SIDE.state().off) SIDE.show(); else SIDE.hide(); } },
+        { id: 'menu', label: 'Hide or show the menu', keywords: ['sidebar', 'navigation', 'full width'], run: function () { if ((G.innerWidth || 1280) <= 768) return press('#mobBurger'); if (SIDE.state().off) SIDE.show(); else SIDE.hide(); } },
         { id: 'analyse', label: 'Analyse (PRiSM)', keywords: ['prism', 'interpret', 'build-up', 'pta'], run: function () { N('prism'); if (typeof G.PRiSM_analyse === 'function') { try { G.PRiSM_analyse(); } catch (e) { /* no data yet */ } } } },
         { id: 'settings', label: 'Settings', keywords: ['preferences', 'storage', 'offline', 'methods', 'analytics', 'cloud'], run: function () { if (G.WTS_shell && G.WTS_shell.openSettings) G.WTS_shell.openSettings(); else press('#wtsSetBtn'); } },
-        { id: 'helpPage', label: 'Help for this page', keywords: ['guide', 'f1', 'explain'], run: function () { if (G.WTS_help && G.WTS_help.openCurrent) G.WTS_help.openCurrent(); } },
+        { id: 'helpPage', label: 'Help for this page', keywords: ['guide', 'f1', 'explain'], run: function () { if (G.WTS_help && G.WTS_help.openCurrent) return G.WTS_help.openCurrent(); return press('#pgHelpBtn'); } },
         { id: 'help', label: 'Help', keywords: ['guide', 'manual'], run: function () { N('help'); } }
       ];
     };
@@ -64012,7 +64060,7 @@ _registerPanel(6, {
   // ── one listener per event for the whole kit ─────────────────────────
   if (HAS) {
     D.addEventListener('pointerdown', function (e) {   // a tap on plain page area sends no click on some phones
-      var t = e.target; if (!t || !t.closest) return;
+      var t = e.target, ue = t && t.closest ? t.closest('.wts-ue') : null; if (!t || !t.closest) return; if (ue && ue.__wtsFor) t = ue.__wtsFor;      // the entry box stands outside the menu its field is in: a press in it is a press at the field
       MENUS.forEach(function (m) { if (m.isOpen() && !m.panel.contains(t) && !m.btn.contains(t)) m.close(); }); STRIPS.forEach(function (s) { if (here(s.el)) s.outside(t); });
       if (SIDE.state().pop && !t.closest('#sidebar') && !t.closest('#navOpenBtn') && t.id !== 'sidebarOverlay') SIDE.pop(false);      // on the clear layer the click closes it, or that click would reach the page
     }, true);

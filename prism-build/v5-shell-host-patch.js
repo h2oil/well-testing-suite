@@ -40,8 +40,24 @@ const WTS_shell = (function () {
     const esc = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
     const snapOf = r => { try { return (_reportSnaps && _reportSnaps[r]) || null; } catch (e) { return null; } };
     const titleOf = r => { const t = __hubLabel(r); if (t && t !== r) return t; const e = (window.WTS_calcRegistry || {})[r]; return e && e.title ? String(e.title) : r; };
+    // What the kept results of a page say: inputs changed after them (the note _staleSec put in front), or a limit that is not met - shown in red on the
+    // page as "FAIL", "✗ …" or a red value. Red cells of a table are left out: a list of sizes always has some that do not fit.
+    function verdict(sn) {
+        const L = Array.isArray(sn.results) ? sn.results : [];
+        if (L.some(s => s && s.stale)) return { state: 'stale', text: 'Inputs changed: press Calculate for new results' };
+        for (const s of L) {
+            for (const i of (s && s.items) || []) {
+                if (!i || i.sem !== 'red') continue;
+                if (i.type === 'kv') return { state: 'warn', text: i.label + ': ' + i.value };
+                if (i.type === 'note' && /^\s*✗|\bFAIL/.test(i.text || '')) return { state: 'warn', text: String(i.text) };
+            }
+        }
+        const t = L.map(s => String(s && s.title || '')).find(x => /\bFAIL|✗/.test(x));
+        return t ? { state: 'warn', text: t } : null;
+    }
     // ── page status (STATUS_FIELDS): a registry status() wins; host routes from their report snapshot time; stale over both ──
-    function status(route) {
+    // open = for the chip of the page that is open: its results are on the screen, the kept ones say nothing about them
+    function status(route, open) {
         let st = null;
         const e = (window.WTS_calcRegistry || {})[route];
         if (e && typeof e.status === 'function') { try { st = e.status(); } catch (x) { st = null; } }
@@ -50,7 +66,10 @@ const WTS_shell = (function () {
             let f = null; try { f = typeof window.PRiSM_getLastFit === 'function' ? window.PRiSM_getLastFit() : null; } catch (x) { f = null; }
             if (f && f.stale) return { state: 'stale', at: at, text: ('Inputs changed: ' + (f.staleWhy || 'the data or the model after the fit')).slice(0, 80), next: { route: route, label: 'Recalculate' } };
         }
-        if (!st || typeof st !== 'object') st = at ? { state: 'result', at: at, text: 'Result captured', next: null } : { state: 'empty', at: null, text: 'No result yet', next: null };
+        if (!st || typeof st !== 'object') {
+            const v = at && open !== true ? verdict(sn) : null;
+            st = v ? { state: v.state, at: at, text: v.text.slice(0, 80), next: { route: route, label: v.state === 'stale' ? 'Recalculate' : 'Open' } } : at ? { state: 'result', at: at, text: 'Result captured', next: null } : { state: 'empty', at: null, text: 'No result yet', next: null };
+        }
         const s = stale[route];
         if (s) {
             const tSnap = at ? Date.parse(at) : NaN;
@@ -71,7 +90,7 @@ const WTS_shell = (function () {
         const head = $('pgTitle'), host = head && head.parentNode;
         if (!host) return;
         let c = $('pgStaleChip'), why = null;
-        const st = (typeof page === 'string' && page !== 'home') ? status(page) : null, body = $('pgBody');
+        const st = (typeof page === 'string' && page !== 'home') ? status(page, true) : null, body = $('pgBody');
         try { why = window.WTS_ui && window.WTS_ui.staleWhy ? window.WTS_ui.staleWhy() : null; } catch (e) { why = null; }
         if (why == null && st && st.state === 'stale') why = String(st.text || '').replace(/^Inputs changed:?\s*/, '');
         if (why == null && body && body.querySelector && body.querySelector('.wts-stale')) why = 'press Calculate for new results';
@@ -138,13 +157,21 @@ const WTS_shell = (function () {
     }
     // The commands are those of the header (WTS_header.table), so the two never differ.
     const commands = () => { try { return window.WTS_header && window.WTS_header.table ? window.WTS_header.table() : []; } catch (e) { return []; } };
+    // Can the search box go there? In sight, or in a closed tab or fold that WTS_panes.reveal opens; not a field that is off or that the page hides itself.
+    function within(c, b) {
+        if (c.disabled || (c.matches && c.matches(':disabled'))) return false;
+        const fold = c.closest('details:not([open])'), pane = c.closest('.wts-pane-off,[data-pane-off]');
+        if (!c.getClientRects().length && !fold && !pane) return false;
+        for (let e = c; e && e !== b; e = e.parentElement) if (getComputedStyle(e).display === 'none') return false;
+        return pane || getComputedStyle(c).visibility !== 'hidden';
+    }
     // The fields of the open page: "Pipe roughness · Fluid and heat" (its label without the unit, and its tab, or the heading it stands under).
     function fields() {
         const b = $('pgBody'), out = []; if (!b || !b.querySelectorAll || (typeof page === 'string' && page === 'home')) return out;
         const clean = l => { const c = l.cloneNode(true); Array.from(c.querySelectorAll('button,input,select,textarea,.wts-lu,.wts-help-icon,[class*="chip"],[data-badge-for]')).forEach(n => n.remove()); return String(c.textContent || '').replace(/\s+/g, ' ').replace(/\s+([,;:])/g, '$1').trim(); };
         Array.from(b.querySelectorAll('.fg-item')).forEach(f => {
             const l = f.querySelector('label'), c = f.querySelector('input,select,textarea'); if (!l || !c || c.type === 'hidden') return;
-            if (!f.getClientRects().length && !(f.closest && f.closest('.wts-pane-off'))) return;      // not on the page now (a tab the module draws itself)
+            if (!within(c, b)) return;
             const t = clean(l); if (!t) return;
             let w = ''; try { w = window.WTS_panes && window.WTS_panes.where ? window.WTS_panes.where(f) : ''; } catch (e) { w = ''; }
             if (!w) { const box = f.closest('.card,.rbox'), h = box && box.querySelector('.card-title,.rbox-title'); w = h ? clean(h) : ''; }
@@ -253,7 +280,7 @@ const WTS_shell = (function () {
         let bc = ''; try { bc = (BC && typeof BC.isSet === 'function' && BC.isSet()) ? _baseCond(60, 14.696).label || '' : ''; } catch (e) {}
         const P = window.WTS_baseConditions && window.WTS_baseConditions.patm, patm = P && P.get ? P.get() : null;
         let h = '<div class="v5-set" role="dialog" aria-modal="true" aria-labelledby="wtsSetT"><div class="v5-set-h"><h3 id="wtsSetT">Settings</h3><button type="button" class="btn btn-secondary" id="wtsSetX" aria-label="Close settings">&#215;</button></div>' +
-            '<div class="v5-set-row"><span class="v5-set-l">Units and numbers</span><span style="flex:1 1 220px">' + (sys === 'metric' ? 'Metric' : 'Field units') + ' · ' + (dc ? '1234,5' : '1,234.5') + ' <span class="v5-muted">(this device)</span><br>Standard conditions: <span id="wtsSetStd">' + esc(bc || 'each calculator’s own') + '</span> · Site pressure: ' + esc(patm == null ? 'each page’s own' : patm + ' psia') + ' <span class="v5-muted">(this project)</span></span><button type="button" class="btn btn-secondary" id="wtsSetUnitsGo">Units menu</button></div>' +
+            '<div class="v5-set-row"><span class="v5-set-l">Units and numbers</span><span style="flex:1 1 220px">' + (sys === 'metric' ? 'Metric' : 'Field units') + ' · ' + (dc ? '1234,5' : '1,234.5') + ' <span class="v5-muted">(this device)</span><br>Standard conditions: <span id="wtsSetStd">' + esc(bc || 'each calculator’s own') + '</span> · Site pressure: ' + esc(patm == null ? 'each page’s own' : _uMetric() ? _uFmt(patm, 'pressureA', 1) : fmt(patm, 3) + ' psia') + ' <span class="v5-muted">(this project)</span></span><button type="button" class="btn btn-secondary" id="wtsSetUnitsGo">Units menu</button></div>' +
             '<div class="v5-set-row"><span class="v5-set-l">Storage</span><span id="wtsSetStore">…</span><button type="button" class="btn btn-secondary" id="wtsSetPersist">Keep data on this device</button></div>' +
             '<div class="v5-set-row"><span class="v5-set-l">Methods register</span><span class="v5-muted">every method and assumption, verified or provisional</span><button type="button" class="btn btn-secondary" id="wtsSetMethods" aria-expanded="false" aria-controls="wtsSetMethodsBox">Show</button><div id="wtsSetMethodsBox" style="width:100%"></div></div>' +
             '<div class="v5-set-row"><span class="v5-set-l">Offline</span><span id="wtsSetOffline">' + esc(offlineText()) + '</span>' + (installEvt ? '<button type="button" class="btn btn-secondary" id="wtsSetInstall">Install app</button>' : '') + '</div>';
