@@ -63605,7 +63605,7 @@ _registerPanel(6, {
       var prev = cur, b = $('pgBody'); if (!o.sub && prev && b) at[prev] = b.scrollTop;
       cur = t.id; P.refresh(); intoSight(list, t.el); if (list.__slide) list.__slide();
       if (o.remember !== false && !(opt && opt.quiet)) ls('wtspref_tab_' + key, cur);
-      if (prev !== cur) { LAYOUT(); if (!o.sub && prev && b) b.scrollTop = at[cur] || 0; if (o.onOpen) o.onOpen(cur, prev); D.dispatchEvent(new CustomEvent('wts:pane-changed', { detail: { route: route(), key: key, id: cur, prev: prev } })); }
+      if (prev !== cur) { LAYOUT(); if (!o.sub && prev && b) b.scrollTop = at[cur] || 0; if (o.onOpen) o.onOpen(cur, prev, P); D.dispatchEvent(new CustomEvent('wts:pane-changed', { detail: { route: route(), key: key, id: cur, prev: prev } })); }
       return true;
     };
     P.mark = function (id, st, why) { tabs.forEach(function (t) { if (t.id !== id || t.mk === (st || '') + (why || '')) return; t.mk = (st || '') + (why || ''); t.mkS = st || null; t.mkW = why || ''; var d = t.el.querySelector('.wts-mk'), h = t.el.querySelector('.wts-vh'); if (d) d.remove(); if (h) h.remove(); if (!st) return; d = mk('span', 'wts-mk is-' + st, { ok: '✓', warn: '⚠', bad: '✗' }[st]); d.setAttribute('aria-hidden', 'true'); t.el.insertBefore(d, t.el.firstChild); h = mk('span', 'wts-vh'); h.textContent = ', ' + (why || { ok: 'done', warn: 'needs a look', bad: 'not right' }[st]); t.el.appendChild(h); }); fit(list); };

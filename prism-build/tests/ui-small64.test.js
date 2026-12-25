@@ -2,6 +2,7 @@
 //   US1  a strip on a touch screen gives each cell 112 px, with a mouse 99 px
 //   US2  a switch that is on and had to move into More ▾ or Options ▾ shows its ✓ there
 //   US3  PDF ▾: a line between the five common rows and the rows of the module, none above the first row of a module that brings only its own
+//   US4  onOpen(id, prev, P): the list itself comes with the call, because the first call stands before WTS_panes returns
 'use strict';
 const F = require('./_ui63-frame');
 const WP = 'V64KIT';
@@ -38,6 +39,15 @@ module.exports = [
       W.WTS_header.items('choke', { only: true, export: row }); W.WTS_header.items('aga3', { export: row });
       F.go(app, 'choke'); app.click(app.$('pgExportBtn')); assert.strictEqual(g().querySelectorAll('hr').length, 0); assert.strictEqual(g().firstElementChild.textContent, 'Own row'); app.click(app.$('pgExportBtn'));
       F.go(app, 'aga3'); app.click(app.$('pgExportBtn')); assert.strictEqual(g().querySelectorAll('hr').length, 1); assert.strictEqual(g().firstElementChild.tagName, 'HR');
+    },
+  },
+  {
+    name: 'US4 onOpen gets the list as its third argument, also for the first tab, when WTS_panes has not returned yet',
+    wp: WP,
+    run(app, assert) {
+      app.flush(5); const X = F.frame(app), got = []; let P = null;
+      P = app.win.WTS_panes(X.root, { key: 'us4', host: X.bar, label: 'Views', tabs: [{ id: 'well', label: 'Well line' }, { id: 'flare', label: 'Flare line' }], start: 'flare', onOpen: (id, prev, L) => got.push([id, prev, L && L.id(), L && L.list && L.list.getAttribute('role'), P === null]) });
+      assert.deepStrictEqual(got[0], ['flare', null, 'flare', 'tablist', true]); P.open('well'); assert.deepStrictEqual(got[1], ['well', 'flare', 'well', 'tablist', false]);
     },
   },
 ];
