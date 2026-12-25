@@ -82021,6 +82021,7 @@ var CSS = [
 '.wtsl-st{gap:0;padding:0 4px;height:30px;background:var(--bg0)}.wtsl-sg{display:inline-flex;align-items:center;gap:6px;height:26px;min-height:0;padding:0 8px;border:0;border-radius:4px;background:none;color:var(--text2);font:inherit;font-size:12px;font-variant-numeric:tabular-nums;white-space:nowrap;cursor:pointer;flex:0 1 auto;min-width:0;overflow:hidden}.wtsl-sg:first-child{flex:none}.wtsl-sg:hover{color:var(--text);background:var(--bg3)}.wtsl-sg:focus-visible{outline:2px solid var(--focus);outline-offset:-2px}',
 '.wtsl-sg b{font-weight:600;color:var(--text)}.wtsl-sg i{font-style:normal}.wtsl-sg .a{color:var(--accent)}.wtsl-sg .x{color:var(--green);margin-left:1px}.wtsl-sg.x-tot{gap:10px;margin-left:auto}.wtsl-lag{color:var(--yellow)}.wtsl-al-in{display:none}.wtsl-psu{color:var(--text2)}.wtsl-lv{font-style:normal}.no-live .wtsl-lv{display:none}.wts-now.is-long{font-size:12px;letter-spacing:-.1px}.wts-strip--live>.wts-cell:not(.is-open) .wts-u{margin-block:-6px}@media (pointer:coarse){.wts-strip--live>.wts-cell:not(.is-open) .wts-u{margin-block:-12px}}',
 '.wtsl-p--rig .wts-row[aria-disabled=true]:not([data-act=rigall]){flex-wrap:wrap;height:auto;padding-block:6px;gap:0 8px}.wtsl-p--rig .wts-row[aria-disabled=true]:not([data-act=rigall])>small{flex:1 0 100%;text-align:left;white-space:normal;max-width:none;margin:0;line-height:15px}',
+'#wts_bean_cell .fg-item>input+:is(.wts-u,.wts-u0){display:none}',      // the unit button of the units layer: here the place belongs to the choke leg, the unit stands in the open cell
 '.wts-bar .wts-p{max-height:calc(100vh - 112px)}.main[data-w=s] .wts-bar .wts-p{max-height:calc(100vh - 212px)}@media (min-height:700px){.main:is([data-w=xl],[data-w=l]) .wtsl-p--view:not([hidden]){column-count:2;column-gap:10px;min-width:460px;max-width:460px}}.wtsl-p--view .wts-row{break-inside:avoid}.wtsl-p--view .wts-h{break-after:avoid}',
 '.is-all #wts_res>.rbox{margin:0 0 8px!important}',
 '.wtsl-state{display:inline-flex;align-items:center;gap:6px;font-weight:600;color:var(--green)}.wtsl-state::before{content:"";width:8px;height:8px;border-radius:50%;background:currentColor}.wtsl-state[data-s=paused]{color:var(--text2)}.wtsl-state[data-s=trip]{color:var(--red)}.wtsl-state[data-s=manual]{color:var(--yellow)}',
@@ -83779,7 +83780,7 @@ function createController(vizEl, mopts) {
         hv('pWh', N.wellhead && N.wellhead.P, 'pressureG');
         var ck = N.choke || {};
         var pin = fmtParts(ck.Pin, 'pressureG'), pout = fmtParts(ck.P, 'pressureG');
-        var pio = grp(pin.v) + '→' + grp(pout.v); [E.h.pCk, E.h.pCk2].forEach(function (x) { if (!x) return; setText(x, pio); if (x.parentNode.classList) x.parentNode.classList.toggle('is-long', pio.length > 10); });
+        var pio = grp(pin.v) + '→' + grp(pout.v); [E.h.pCk, E.h.pCk2].forEach(function (x) { if (!x) return; setText(x, pio); if (x.parentNode.classList) x.parentNode.classList.toggle('is-long', pio.length > 9); });
         reading('pWh', N.wellhead && N.wellhead.P, FI.Pwh); reading('pCk', 0, 0); reading('pCk2', 0, 0);
         hv('tWh', N.wellhead && N.wellhead.T, 'temperature', 0); reading('tWh', N.wellhead && N.wellhead.T, FI.Twh);
         hv('tHt', N.heater && N.heater.T, 'temperature', 0); reading('tHt', N.heater && N.heater.T, bypH ? NaN : FI.Thtr);
