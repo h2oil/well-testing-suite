@@ -228,6 +228,7 @@
     function waiting(t) { return wait.filter(function (w) { return w.el === t; })[0] || null; }
     function base(t) { return waiting(t) || (open && open.el === t ? open : null); }
     var btn = mk('button', 'wts-strip-all'); btn.type = 'button'; btn.setAttribute('data-rp-nosnap', ''); el.appendChild(btn);
+    if (G.WTS_units && G.WTS_units.unitButtons) G.WTS_units.unitButtons(el);      // the unit of every cell: blue = can be pressed, grey = there is only one
     [].forEach.call(el.querySelectorAll('.fg-item'), function (c) { var i = inp(c); if (i && keys.indexOf(k(i)) >= 0) top(c).classList.add('is-key'); if (i && i.tagName === 'SELECT' && !c.querySelector('.wts-u,.wts-u0')) c.classList.add('is-list'); });
     S.layout = function () {
       var m = MAIN(), short = keys.length && (m.getAttribute('data-w') === 's' || m.getAttribute('data-h') === 'min'); el.classList.toggle('is-short', !!short); el.classList.toggle('is-all', S.all); var n = 0;

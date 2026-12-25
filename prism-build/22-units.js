@@ -46,6 +46,7 @@
 //     .entryUnits(category)                   — [{unit, own}] units a value may be typed in
 //     .parseEntry(category, text, opts)       — '150 bar' → {value, unit, basisNote} | {error}
 //     .openEntry(element, text)               — the entry box on a number field
+//     .unitButtons(root)                      — the unit buttons at the number fields of root (6.3), after a page drew fields without a tag
 //     .entryNow / entryBack / entryNote / typeInto — the same box for the page kit (6.3): read, take back, note, write
 //     .CATEGORIES                             — read-only reference
 //     .MANIFEST                               — read-only reference
@@ -1449,7 +1450,8 @@
         if (!lbl) return; // dimensionless / count / sg etc.
         var current = labelEl.textContent || labelEl.innerText || '';
         // Skip if label already shows the active unit.
-        if (current.indexOf('(' + lbl + ')') !== -1) return;
+        var same = current.indexOf('(' + lbl + ')');
+        if (same !== -1) { _labelSpan(labelEl, category, { at: same, len: lbl.length + 2 }, current, null); return; }
         var next, g = _unitParenGroup(current, category);
         if (g) {
             next = current.slice(0, g.at) + '(' + lbl + ')' + current.slice(g.at + g.len);
@@ -1457,6 +1459,7 @@
             // Append with a single leading space.
             next = current.replace(/\s+$/, '') + ' (' + lbl + ')';
         }
+        if (_labelSpan(labelEl, category, g, current, lbl)) return;
         try {
             // Form labels are shown in capitals: "mPa·s" would read as megapascal and "mbar" as megabar. These two keep their case, and so
             // does every unit on a page that wraps them itself (span.u, Chemical Injection): the switch took the wrapper away.
@@ -1468,6 +1471,112 @@
                 labelEl.appendChild(sp); labelEl.appendChild(document.createTextNode(next.slice(at + 1 + lbl.length)));
             }
         } catch (e) {}
+    }
+
+    // 6.3: the label of a field is its text plus <span class="wts-lu"> (psig)</span>. textContent stays what it was, so reports, CSV and the
+    // help checks read the same; the span is not shown while the unit button stands at the field (label.has-u, UI63 block of the page).
+    // The other parts of the label (help marks, the source of a value) keep their place. g = {at, len} of the unit in the text, null = append;
+    // lbl = the unit to write, null = it is there already. false = no <label>, or the unit runs over the edge of another part: the old way.
+    function _labelSpan(lab, category, g, text, lbl) {
+        if (String(lab.tagName || '').toUpperCase() !== 'LABEL' || !lab.childNodes || typeof document.createTextNode !== 'function') return false;
+        var s = lab.querySelector('.wts-lu'), own = !!lab.querySelector('span.u'), i, n;
+        if (!s) {
+            if (!g) {
+                n = lab.lastChild;
+                if (n && n.nodeType === 3) n.nodeValue = n.nodeValue.replace(/\s+$/, '');
+                s = document.createElement('span'); s.className = 'wts-lu'; lab.appendChild(s);
+            } else {
+                var pos = 0, a = null, b = null, ao = 0, bo = 0, kids = [].slice.call(lab.childNodes);
+                for (i = 0; i < kids.length; i++) {
+                    n = kids[i]; var L = String(n.textContent == null ? n.nodeValue || '' : n.textContent).length;
+                    if (a === null && g.at < pos + L) { a = n; ao = g.at - pos; }
+                    if (b === null && g.at + g.len <= pos + L) { b = n; bo = g.at + g.len - pos; break; }
+                    pos += L;
+                }
+                if (a && a === b && a.nodeType === 1 && a.classList && !a.childElementCount && a.textContent.trim() === text.slice(g.at, g.at + g.len)) { a.classList.add('wts-lu'); s = a; }      // the page has its own element around it
+                else if (!a || !b || a.nodeType !== 3 || b.nodeType !== 3) return false;
+                else {
+                var ta = a.nodeValue, tb = b.nodeValue; while (!g.in && ao > 0 && /\s/.test(ta.charAt(ao - 1))) ao--;
+                s = document.createElement('span'); s.className = 'wts-lu';
+                if (a === b) {
+                    a.nodeValue = ta.slice(0, ao); s.textContent = ta.slice(ao, bo); lab.insertBefore(s, a.nextSibling);
+                    if (bo < ta.length) lab.insertBefore(document.createTextNode(ta.slice(bo)), s.nextSibling);
+                } else {
+                    lab.insertBefore(s, a.nextSibling); a.nodeValue = ta.slice(0, ao); s.appendChild(document.createTextNode(ta.slice(ao)));
+                    while (s.nextSibling && s.nextSibling !== b) s.appendChild(s.nextSibling);
+                    b.nodeValue = tb.slice(bo); s.appendChild(document.createTextNode(tb.slice(0, bo)));
+                }
+                }
+            }
+        } else if (lbl !== null && g && s.textContent.trim() !== text.slice(g.at, g.at + g.len)) return false;
+        if (lbl !== null) {
+            var pre = s.previousSibling && s.previousSibling.nodeType === 3 && /\s$/.test(s.previousSibling.nodeValue) ? '(' : ' (';
+            if (own || /^(mPa·s|mbar)$/.test(lbl)) {
+                s.textContent = pre; n = document.createElement('span'); if (own) n.className = 'u'; n.style.textTransform = 'none'; n.textContent = lbl;
+                s.appendChild(n); s.appendChild(document.createTextNode(')'));
+            } else s.textContent = pre + lbl + ')';
+        }
+        return true;
+    }
+
+    // ───────────────────────────────────────────────────────────────
+    // THE UNIT BUTTON (6.3): <button class="wts-u">psig</button> right after a number field that takes more than one unit. A press opens the
+    // entry box; with fingers it is the way to another unit, the number pad has no letters. Not a Tab stop (the keyboard way is to type the
+    // unit). A field with one unit only shows it as grey text, but only in a strip or a one-line field: elsewhere the label says it.
+    //   unitButtons(root) — after a drawing: every .fg-item field of root (tagged, data-wts-entry="category|unit|word of the page", ENTRY_FIELDS)
+    // ───────────────────────────────────────────────────────────────
+    var _many = {}, _ubSize = null, UB_MIN = 110;      // a field narrower than 110 px has no room for number and unit: typed units work there too
+    function _hasMore(cat) { if (!Object.prototype.hasOwnProperty.call(_many, cat)) _many[cat] = entryUnits(cat).length > 1; return _many[cat]; }
+    function _ubFit(input, w) {                        // the button stands inside the field: room for it at the right, or no button at all
+        var u = input.nextElementSibling; if (!u || !u.classList || !u.classList.contains('wts-u') || !(w > 0)) return;
+        var kit = !!input.closest('.wts-strip, .wts-line, .wts-cell'), off = !kit && w < UB_MIN, lab = _findLabelFor(input);
+        if (off !== u.classList.contains('is-off')) u.classList.toggle('is-off', off);
+        input.classList.toggle('has-u', !off && !kit); if (lab) lab.classList.toggle('has-u', !off && !!lab.querySelector('.wts-lu'));
+    }
+    function _ubWatch(input, u) {
+        if (_ubSize === null) _ubSize = typeof G.ResizeObserver === 'function' ? new G.ResizeObserver(function (L) {
+            L.forEach(function (x) {
+                var t = x.target, b = x.borderBoxSize, w = b ? (b.length ? b[0].inlineSize : b.inlineSize) : t.offsetWidth;
+                if (t.classList.contains('wts-u')) { var i = t.previousElementSibling; if (i && w > 0) i.style.setProperty('--wts-uw', Math.ceil(w) + 6 + 'px'); } else _ubFit(t, w);
+            });
+        }) : false;
+        if (_ubSize) { try { _ubSize.observe(input, { box: 'border-box' }); _ubSize.observe(u, { box: 'border-box' }); } catch (e) { _ubSize.observe(input); _ubSize.observe(u); } }
+    }
+    function _unitButton(el, spec) {
+        var p = el && el.parentNode, more, word, u, next, kit;
+        if (!_isNumEl(el) || !p || !p.classList || !p.classList.contains('fg-item') || !el.insertAdjacentElement && !p.insertBefore) return null;
+        spec = spec || _entrySpec(el); next = el.nextElementSibling; u = next && next.classList && (next.classList.contains('wts-u') || next.classList.contains('wts-u0')) ? next : null;
+        more = !!spec.cat && _hasMore(spec.cat); kit = !!el.closest('.wts-strip, .wts-line, .wts-cell');
+        word = spec.tagged ? _label(spec.cat) || spec.unit || '' : spec.word || spec.unit || '';
+        if (!word || (!more && !kit)) { if (u) p.removeChild(u); el.classList.remove('has-u'); return null; }
+        if (u && u.classList.contains('wts-u') !== more) { p.removeChild(u); u = null; }
+        if (!u) {
+            u = document.createElement(more ? 'button' : 'span'); u.className = (more ? 'wts-u' : 'wts-u0') + ' rp-skip'; u.setAttribute('data-rp-nosnap', '');
+            if (more) { u.setAttribute('type', 'button'); u.setAttribute('tabindex', '-1'); }
+            p.insertBefore(u, el.nextSibling);
+            if (more) _ubWatch(el, u);
+        }
+        if (more) { el.classList.toggle('has-u', !kit && !u.classList.contains('is-off')); u.classList.toggle('wts-u--in', !kit); if (kit) u.classList.remove('is-off'); }      // a field that moved into a strip changes its look
+        if (u.textContent !== word) { u.textContent = word; if (more) { u.setAttribute('aria-label', 'Unit ' + word + ', press to type another unit'); u.title = 'Type or pick another unit'; } }
+        var lab = _findLabelFor(el);
+        if (lab && lab.classList) {
+            if (!spec.tagged && !lab.querySelector('.wts-lu')) {      // the unit words of a label nobody tagged: "Total liquid rate (BPD)"
+                var t = lab.textContent || '', m = /\(([^()]*(?:\([^()]*\))?[^()]*)\)/g, x;
+                while ((x = m.exec(t))) if (_ukey(x[1]) === _ukey(spec.unit) || (spec.cat && _entryDef(spec.cat, x[1]) && _entryDef(spec.cat, x[1]).u === (_entryDef(spec.cat, spec.unit) || {}).u)) { _labelSpan(lab, spec.cat, { at: x.index, len: x[0].length }, t, null); break; }
+                    else if (x[1].indexOf(spec.unit + ', ') === 0) { _labelSpan(lab, spec.cat, { at: x.index + 1, len: spec.unit.length + 2, in: true }, t, null); break; }      // "(psig, 0–30)" keeps its range
+            }
+            lab.classList.toggle('has-u', !!lab.querySelector('.wts-lu') && !u.classList.contains('is-off'));
+        }
+        return u;
+    }
+    function _ubAll() {                                // after a page was drawn: every button is watched anew
+        unitButtons(); var b = _byId('pgBody');
+        if (_ubSize && b && b.querySelectorAll) [].forEach.call(b.querySelectorAll('.fg-item > .wts-u'), function (u) { if (u.previousElementSibling) _ubWatch(u.previousElementSibling, u); });
+    }
+    function unitButtons(root) {
+        if (!_hasDoc) return 0; root = root || _byId('pgBody'); if (!root || !root.querySelectorAll) return 0; var n = 0;
+        [].forEach.call(root.querySelectorAll('.fg-item > input[type="number"]'), function (el) { try { if (_unitButton(el)) n++; } catch (e) { _warn('[WTS_units] unit button', e); } });
+        return n;
     }
 
     // ───────────────────────────────────────────────────────────────
@@ -1504,6 +1613,7 @@
             }
         }
         _installAccessor(el);
+        try { _unitButton(el); } catch (e) { _warn('[WTS_units] unit button', e); }
         return true;
     }
 
@@ -1716,6 +1826,7 @@
             if (relabel) {
                 var lab = _findLabelFor(el);
                 if (lab) _updateLabelText(lab, cat);
+                try { _unitButton(el); } catch (e) { /* the unit is in the label */ }
             }
         }
     }
@@ -1985,12 +2096,13 @@
                 // has restored its values) — tag the fresh inputs of THIS
                 // route now, and once more after any deferred rendering.
                 _installCalculateWrapper();
-                _applyForCurrentPage();
+                if (_ubSize) _ubSize.disconnect();      // nothing of the page before is kept
+                _applyForCurrentPage(); _ubAll();
                 _applyBaseFields(_currentRoute, true);
                 if (typeof setTimeout === 'function') {
                     setTimeout(function () {
                         _installCalculateWrapper();
-                        _applyForCurrentPage();
+                        _applyForCurrentPage(); unitButtons();
                         _applyBaseFields(_currentRoute, true);
                     }, 30);
                 }
@@ -2827,9 +2939,9 @@
         if (cat && CATEGORIES[cat]) return { cat: cat, tagged: true, label: lab };
         var F = ENTRY_FIELDS[_currentRoute || _detectRoute()] || {}, f = null;
         [F, ENTRY_FIELDS['*']].forEach(function (x) { if (f === null && el.id && Object.prototype.hasOwnProperty.call(x, el.id)) f = x[el.id]; });
-        if (a && a.indexOf('|') > 0) f = a.split('|');
+        if (a && a.indexOf('|') > 0) f = a.split('|');      // category | unit | the word the page uses for it
         if (f === '') { var q = _labelUnitOf(lab); f = /^(stb|bbl)\/d$|^bpd$/i.test(q) ? ['liquidRate', 'bbl/d'] : /^mscf\/d$|^mscfd$/i.test(q) ? ['gasRateSmall', 'MSCFD'] : null; }
-        if (f && CATEGORIES[f[0]]) return { cat: f[0], unit: f[1], label: lab };
+        if (f && CATEGORIES[f[0]]) return { cat: f[0], unit: f[1], word: f[2] || '', label: lab };
         return { cat: null, unit: _labelUnitOf(lab), label: lab };
     }
     function _entryDef(cat, unit) { var T = _entryTable(cat); return (T && T.by[_ukey(unit)]) || null; }
@@ -3212,6 +3324,10 @@
         if (!_hasDoc || typeof document.addEventListener !== 'function' || G.__wtsEntryWired) return;
         G.__wtsEntryWired = true;
         document.addEventListener('beforeinput', _onBeforeInput, true);
+        document.addEventListener('click', function (ev) {      // the unit button
+            var u = ev.target && ev.target.closest ? ev.target.closest('.wts-u') : null, i = u && u.previousElementSibling;
+            if (i && _isNumEl(i)) { ev.preventDefault(); openEntry(i); }
+        });
         document.addEventListener('keydown', _onNumComma, true);          // before 50-a11y.js, which turns the comma into a point
         document.addEventListener('input', _onNumChange, true);
         document.addEventListener('change', _onNumChange, true);
@@ -3266,6 +3382,9 @@
         // persisted system).
         _autoMount();
         _applyForCurrentPage();
+        unitButtons();
+        // parts of a page that are drawn later: the steps of PRiSM (their events go to window), another tab of a module
+        try { if (G.addEventListener) ['prism:tab-open', 'prism:step-changed'].forEach(function (t) { G.addEventListener(t, function () { unitButtons(); }); }); document.addEventListener('wts:pane-changed', function () { unitButtons(); }); } catch (e) { /* no events */ }
     }
 
     _installEntry();   // typed units and the wheel on number fields: from the start, on every page
@@ -3330,6 +3449,7 @@
         typeInto: function (el, text) { _nset(el, String(text)); el.__wts_memo = null; },
         readQuantity: readQuantity,
         ENTRY_FIELDS: ENTRY_FIELDS,
+        unitButtons: unitButtons,
         // 4.7 metric gas basis (units-07): get() 'scf' | '15C', set(key),
         // k() = m³ at the scf base per Sm³, sm3PerScf(from?), text().
         gasBasis: { get: gasBasisGet, set: gasBasisSet, k: function (from) { return from ? _gasKFor(from) : _gasK; },
