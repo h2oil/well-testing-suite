@@ -283,9 +283,9 @@ module.exports = [
       assert.ok(W.WTS_a11y.decimalComma() && /4,026/.test(txt(app.el('help_main'))), 'decimal comma applied to the open guide');
       app.click(dc);
       assert.ok(/4\.026/.test(txt(app.el('help_main'))), 'decimal point again');
-      // sticky bar: every jump target has scroll-margin-top from the measured bar height; the bar is static on phones
+      // sticky bar: every jump target has scroll-margin-top from the measured bar height + 24 px (the padding of the page body: the bar sticks below it, 6.2.1) + 8 px; the bar is static on phones
       const css = app.find('#help_root style').textContent;
-      assert.ok(/\.help-sec,\.help-part,\.help-h,\.help dt\[id\],\.help \[id\^=help-\]\{scroll-margin-top:calc\(var\(--help-bar-h,84px\) \+ 8px\)\}/.test(css), 'scroll-margin-top');
+      assert.ok(/\.help-sec,\.help-part,\.help-h,\.help dt\[id\],\.help \[id\^=help-\]\{scroll-margin-top:calc\(var\(--help-bar-h,84px\) \+ 32px\)\}/.test(css), 'scroll-margin-top');
       assert.ok(/@media \(max-width:700px\)\{[^@]*\.help-bar\{position:static/.test(css), 'not sticky on phones');
       assert.ok(/#help_pm\{width:auto/.test(css), 'Print ▾ keeps its own width');
       // search: p* survives, keyword snippets read as a list, the snippet prefers the body

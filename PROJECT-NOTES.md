@@ -28,10 +28,12 @@ Fault fixes from the page-by-page audit that prepares the new layout. Three lane
 - Merge onto 6.2: pressure relief print report (own tab result and atmospheric pressure row), Pipe Sizing (temperature and Z rows with ft/s in Imperial), settings help. The site pressure listener and the unit switch both work a shown result out again.
 - After the last check: Ctrl+Z in Metric brought the shown text back but not the exact value (4.02755905512 instead of 4.026 in; new in the lane, never shipped): FC8. A number typed over one with a comma: FC9. Help opened from a tab of the Well
   Schematic Builder hid the title of the part under the search bar (print menu filled after the bar was measured, padding of the page body not counted).
-- Known limits: Ctrl+Z does not take back a value set in the box; no unit button beside the fields yet (6.3); units in capital labels (KPA(G)) stay capitals; a Dual Choke report made before 6.2.1 reads as changed in Check report (two rows lost their
+- Found by the full run on the merged tree: Pipe Sizing tests of 6.2 expected m/s in Imperial (now ft/s; in Metric the result box equals that of 6.1.1 letter by letter); a stored value of ten digits and more (21755.6521184 psig from 150,000 kPa(g))
+  was shown in full after a reload because the exact value is now stored: seven digits on the screen, the exact value under them (`_tidyText`, FC10).
+- Known limits: a value typed in Metric reads 2175.6 after a switch of the units and 2175.565 after a reload (the same exact value is calculated with; as in 6.1.1 for pages saved in Metric); Ctrl+Z does not take back a value set in the box; no unit button beside the fields yet (6.3); units in capital labels (KPA(G)) stay capitals; a Dual Choke report made before 6.2.1 reads as changed in Check report (two rows lost their
   colour, no number changed); on a phone keypad without letters a unit can be typed only inside the box; checked in Chromium only (no WebKit, Safari, Firefox or device); not in this release: the audit's faults of PRiSM, Well Performance, Well
   Dynamics, Build-up, Integrity and the mixed chokes of the Test Data Sheet (next).
-- Pictures: those of 15 changed pages and the simulator course taken again; total cap 8.53 → 8.55 MB (8,541,444 bytes; owner sign-off pending). Text caps unchanged. Counts: 4270 tests in 436 files.
+- Pictures: those of 15 changed pages and the simulator course taken again; total cap 8.53 → 8.55 MB (8,541,444 bytes; owner sign-off pending). Text caps unchanged. Counts: 4271 tests in 436 files.
 
 ## 2026-12-25 — v6.2 "Well Kill from the schematic, casing programmes, and totals that add up" (both platforms)
 

@@ -1148,11 +1148,13 @@
     // imperial always returns the user's original numbers).
     // Machine-precision text (a stored canonical such as 1450.37680789,
     // produced by a metric -> imperial conversion) is shown to 7
-    // significant digits. Human-typed numbers never reach 8 decimals,
-    // so they — and small legitimate values like 0.00015 — are untouched.
+    // significant digits. Human-typed numbers never reach 8 decimals or ten
+    // digits (21755.6521184), so they — and small legitimate values like
+    // 0.00015 — are untouched.
     function _tidyText(s) {
         s = String(s);
-        return /^-?\d+\.\d{8,}$/.test(s) ? String(Number(parseFloat(s).toPrecision(7))) : s;
+        var m = /^-?(\d+)\.(\d+)$/.exec(s);
+        return m && (m[2].length >= 8 || (m[1] + m[2]).replace(/^0+/, '').length >= 10) ? String(Number(parseFloat(s).toPrecision(7))) : s;
     }
 
     // NB: __wts_memo = { cat, sys, orig, shown, canon, k } is also read by the
@@ -3476,7 +3478,7 @@
             _convertInputEl(edited, 'pressure', 'metric', 'imperial');
             check('machine-precision text tidied, human text untouched',
                 _tidyText('1450.37680789') === '1450.377' && _tidyText('0.00015') === '0.00015' &&
-                _tidyText('47.3') === '47.3' && _tidyText('118.11023622') === '118.1102');
+                _tidyText('47.3') === '47.3' && _tidyText('118.11023622') === '118.1102' && _tidyText('21755.6521184') === '21755.65' && _tidyText('123456.789') === '123456.789');
             check('edited field re-converts (no stale memo)',
                 near(parseFloat(edited.value), 10000 / 6.89476, 0.05), edited.value);
         })();

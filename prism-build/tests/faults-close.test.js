@@ -9,6 +9,7 @@
 //   FC7  Well Schematic: a message with a number in the old unit goes with the unit switch; ? opens the part of the open tab
 //   FC8  Ctrl+Z after typing in Metric: the text from before stands for its exact value again (4.026 in, not 102.3 / 25.4), also after Tab and redo
 //   FC9  1,5 on: a number typed over one with a comma is read by its own marks
+//   FC10 a value typed in Metric keeps its exact value through a switch of the units and a reload, and never shows more than seven digits
 'use strict';
 
 const WP = 'V62FC';
@@ -171,6 +172,19 @@ module.exports = [
       all('1.234.567'); assert.ok(boxIn(app)); assert.strictEqual(boxIn(app).value, '1.234.567', 'the text as typed'); assert.deepStrictEqual(Array.from(buttons(app)), ['Take it as 1234567']); app.key(boxIn(app), 'Escape');
       clear(app, P); type(app, P, '1,5'); all('1.500,5'); assert.strictEqual(boxIn(app).value, '1.500,5'); app.key(boxIn(app), 'Enter'); assert.strictEqual(canon(app, 'c_P1'), 1500.5);
       clear(app, P); type(app, P, '1,5'); all('2,75'); assert.ok(!boxIn(app)); assert.strictEqual(canon(app, 'c_P1'), 2.75, 'a comma number over a comma number');
+    },
+  },
+  {
+    name: 'FC10 a value typed in Metric: exact after the switch and after a reload, at most seven digits on the screen; a typed Imperial number stays as typed',
+    wp: WP,
+    run(app, assert) {
+      [['choke', 'c_P1', '15000', '2175.6', '2175.565'], ['choke', 'c_P1', '150000', '21755.7', '21755.65'], ['choke', 'c_P1', '7.5', '1.0878', '1.087783'], ['aga3', 'a_pD', '102.26', '4.026', '4.025984']].forEach(([page, id, v, sw, re]) => {
+        const U = app.win.WTS_units; U.setSystem('imperial'); open(app, page); U.setSystem('metric'); app.flush(100); app.input(id, v); app.change(app.el(id)); app.flush(50);
+        const c = canon(app, id); U.setSystem('imperial'); app.flush(100); assert.strictEqual(app.el(id).value, sw, v + ' after the switch'); assert.strictEqual(canon(app, id), c);
+        app.win.WTS_pageAutosave.flush(); app.flush(2000); app = app.reload(); open(app, page); assert.strictEqual(app.el(id).value, re, v + ' after a reload'); assert.strictEqual(canon(app, id), c, 'exact');
+        app.win.WTS_units.setSystem('metric'); app.flush(100); assert.ok(Math.abs(parseFloat(app.el(id).value) / parseFloat(v) - 1) < 1e-3, 'and in Metric again, rounded for the screen: ' + app.el(id).value); assert.strictEqual(canon(app, id), c);
+        app.win.WTS_units.setSystem('imperial'); app.flush(100); assert.strictEqual(canon(app, id), c); });
+      ['2175.565', '123456.789', '0.00015', '1450.3768'].forEach((v) => { app.win.WTS_units.setSystem('imperial'); open(app, 'choke'); app.input('c_P1', v); app.change(app.el('c_P1')); app.win.WTS_pageAutosave.flush(); app.flush(2000); app = app.reload(); open(app, 'choke'); assert.strictEqual(app.el('c_P1').value, v, 'as typed'); assert.strictEqual(canon(app, 'c_P1'), parseFloat(v)); });
     },
   },
 ];
