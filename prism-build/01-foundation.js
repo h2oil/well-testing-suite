@@ -941,8 +941,9 @@ const PRiSM_SHELL = (function () {
         if (v) (v.panels || []).forEach(id => { const L = v.panels.filter(x => panelCard(v.tab, x)), c = panelCard(v.tab, id); if (c) { const solo = L.length === 1 && !v.parts; c.classList.toggle('is-solo', solo); if (solo && c.__prismOpen) c.__prismOpen(); } });
         side(v);
         // the tools of the open view: the plot tools stand over the body of tab 2, the options of the fit over tab 6
+        const own = extStepView(P.step);      // a step drawn by a workspace mode itself has no plot of tab 2
         const plot = byId('prism_tools_plot'), fit = byId('prism_tools_fit'), sub = VP && VP.P.list;
-        if (plot) plot.style.display = P.tab === 2 && (!v || v.body) ? 'contents' : 'none';
+        if (plot) plot.style.display = !own && P.tab === 2 && (!v || v.body) ? 'contents' : 'none';
         if (fit) { fit.style.display = v && v.id === 'fit' ? 'contents' : 'none'; const b = fit.querySelector('[data-prism-back]'); if (b) b.style.display = P.tab === 4 ? '' : 'none'; }
         if (row) { row.hidden = !sub && !(plot && plot.style.display !== 'none'); row.classList.toggle('is-one', !(plot && plot.style.display !== 'none')); }
         U.layout();
@@ -1072,8 +1073,9 @@ const PRiSM_SHELL = (function () {
         '#prism_main[data-view] #prism_tab_1>.cols-2{display:block}',
         '.prism-railwrap{position:sticky;top:calc(var(--wts-stick,0px) + 2px);min-width:0}',
         '.prism-rail{background:var(--bg2);border:1px solid var(--border);border-radius:8px;padding:8px 10px;max-height:calc(var(--wts-room,100vh) - 2px);overflow:auto;font-size:12px;color:var(--text);min-width:0}',
-        '.prism-railwrap--sheet{position:sticky;top:auto;bottom:-12px;z-index:28;margin:8px 0 -12px}',
-        '.prism-rail.prism-rail--sheet{max-height:none;overflow:visible;padding:0 8px 6px;background:var(--bg1);border-radius:10px 10px 0 0;box-shadow:0 -6px 18px rgba(0,0,0,.4)}',
+        '.prism-railwrap--sheet{position:sticky;top:auto;bottom:calc(-1*var(--prism-foot,12px));z-index:28;margin:8px 0 calc(-1*var(--prism-foot,12px))}',
+        '#prism_strip_period{padding-left:5px;padding-right:0}',
+        '.prism-rail.prism-rail--sheet{max-height:none;overflow:visible;padding:0;border-bottom:0;background:var(--bg2);border-radius:10px 10px 0 0;box-shadow:0 -6px 18px rgba(0,0,0,.4)}',
         '.prism-rail-fb{display:flex;flex-direction:column;gap:8px}',
         '.prism-rail-fb-title{font-size:11px;font-weight:700;letter-spacing:.5px;text-transform:uppercase;color:var(--text2)}',
         '.prism-rail-fb-row{display:flex;justify-content:space-between;gap:10px;min-width:0}',
@@ -1199,7 +1201,12 @@ const PRiSM_SHELL = (function () {
         const bodyEl = byId('prism_body'), rail = byId('prism_rail'), wrap = byId('prism_railwrap');
         const was = !!(rail && rail.classList.contains('prism-rail--sheet'));
         if (bodyEl) bodyEl.classList.toggle('prism-body--narrow', narrow);
-        if (wrap) wrap.classList.toggle('prism-railwrap--sheet', narrow);
+        if (wrap) {
+            wrap.classList.toggle('prism-railwrap--sheet', narrow);
+            // the sheet lies on the lower edge of the page, whatever the page keeps free there (phone 24 px)
+            const pg = byId('pgBody'), f = narrow && pg && typeof window.getComputedStyle === 'function' ? parseFloat(window.getComputedStyle(pg).paddingBottom) : NaN;
+            if (f >= 0 && f < 60) wrap.style.setProperty('--prism-foot', f + 'px');
+        }
         if (rail) rail.classList.toggle('prism-rail--sheet', narrow);
         if (rail && was !== narrow) refreshRail();
     }
@@ -1394,7 +1401,7 @@ const PRiSM_SHELL = (function () {
         if (sel) {
             const inf = inferredTestType(snap);
             const autoOpt = sel.querySelector ? sel.querySelector('option[value="auto"]') : null;
-            if (autoOpt) autoOpt.textContent = 'Auto-detect' + (inf ? ' (' + TEST_LABELS[inf].toLowerCase() + ')' : '');
+            if (autoOpt) autoOpt.textContent = inf ? 'Auto: ' + TEST_LABELS[inf].toLowerCase().replace('buildup', 'build-up') : 'Auto-detect';
             const v = chipValue(snap);
             if (sel.value !== v) sel.value = v;
         }

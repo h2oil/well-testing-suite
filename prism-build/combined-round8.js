@@ -9778,10 +9778,10 @@ G.PRiSM_report_internal = { fmt: _fmt, skinFromInputs: _skinFromInputs, bourdet:
         '.prism-btn--primary { background:var(--accent); border-color:var(--accent); color:#111; font-weight:700; }',
         '.prism-btn--small { min-height:28px; padding:4px 9px; font-size:11px; }',
         '.prism-btn--link { background:none; border:none; color:var(--blue); padding:0; min-height:0; text-decoration:underline; }',
-        '.prism-rail-sheetbar { width:100%; display:flex; align-items:center; gap:8px; min-height:44px; padding:8px 12px; background:var(--bg2); border:1px solid var(--border); border-radius:10px 10px 0 0; color:var(--text); font:inherit; font-size:13px; font-weight:600; text-align:left; cursor:pointer; touch-action:manipulation; }',
+        '.prism-rail-sheetbar { width:100%; display:flex; align-items:center; gap:8px; min-height:44px; padding:8px 12px; position:relative; background:none; border:0; color:var(--text); font:inherit; font-size:13px; font-weight:600; text-align:left; cursor:pointer; touch-action:manipulation; }',
         '.prism-rail-sheetbar .prism-rail-sum { flex:1; min-width:0; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }',
-        '.prism-rail-sheetbar .prism-rail-grip { width:36px; height:4px; border-radius:2px; background:var(--border); flex:0 0 auto; }',
-        '.prism-rail--sheet .prism-rail-body { padding:10px 2px 4px; max-height:70vh; overflow-y:auto; -webkit-overflow-scrolling:touch; }',
+        '.prism-rail-sheetbar .prism-rail-grip { position:absolute; left:50%; top:4px; width:36px; height:3px; margin-left:-18px; border-radius:2px; background:var(--border); }',
+        '.prism-rail--sheet .prism-rail-body { padding:4px 12px 10px; max-height:70vh; overflow-y:auto; -webkit-overflow-scrolling:touch; }',
         '.prism-wf { display:flex; flex-direction:column; gap:12px; min-width:0; }',
         '.prism-wf-grid { display:grid; grid-template-columns:repeat(auto-fit, minmax(min(100%, 300px), 1fr)); gap:12px; }',
         '.prism-wf-card { background:var(--bg2); border:1px solid var(--border); border-radius:8px; padding:12px; min-width:0; }',
@@ -10987,7 +10987,7 @@ G.PRiSM_report_internal = { fmt: _fmt, skinFromInputs: _skinFromInputs, bourdet:
             if (!t) return;
             if (c.key === 'period') { fillPeriods(t); return; }
             v = c.get ? c.get(well) : well[c.key];
-            text = v == null || v === '' ? '' : isNum(v) ? String(+v.toPrecision(6)) : String(v);
+            text = v == null || v === '' ? '' : isNum(v) ? (v !== 0 && Math.abs(v) < 1e-3 ? (+v.toPrecision(4)).toExponential() : String(+v.toPrecision(6))) : String(v);      // c_t reads 1.4e-5: short enough for every width
             // the cell being worked in stays as typed, an entry that waits too
             if (all || !(D.activeElement === t && ((t.value !== '' && t.__prismShown === t.value && +t.value === +text) || G.WTS_ui.committed(t)))) { if (t.value !== text) { if (c.list) t.value = text; else if (G.WTS_units && G.WTS_units.typeInto) G.WTS_units.typeInto(t, text); else t.value = text; } t.__prismShown = text; }
             if (c.get) return;
