@@ -690,7 +690,7 @@ var CSS = [
 
 '.wtsl-viz[data-bp=lg] .wtsl-only-mdsm,.wtsl-viz[data-bp=lg] .wtsl-speedchip{display:none!important}',
 '.wtsl-viz:not([data-bp=lg]) .wtsl-speeds{display:none}',
-'.wtsl-viz[data-mode="2d"] .wtsl-only3d{display:none!important}',
+'.wtsl-tb .wtsl-nocap{display:none!important}',
 /* menus, popovers */
 '.wtsl-menu,.wtsl-pop{position:absolute;z-index:20;min-width:196px;max-width:calc(100% - 16px);max-height:calc(100% - 16px);overflow:auto;padding:5px;border-radius:9px;',
 ' background:var(--hmi-solid);border:1px solid var(--hmi-line);box-shadow:0 14px 34px rgba(0,0,0,.55);animation:wtsl-in .14s ease-out}',
@@ -908,6 +908,7 @@ var CSS = [
 '.wtsl-viz[data-mode="2d"] .wtsl-legend .lh{margin:0 8px 0 4px}.wtsl-viz[data-mode="2d"] .wtsl-legend .li{margin:0 9px 0 0}',
 '.wtsl-legend .li{display:inline-flex;align-items:center;gap:5px;margin:0 9px 3px 0;color:#c9d1d9}',
 '.wtsl-legend .sw{width:11px;height:11px;border-radius:3px;display:inline-block;border:1px solid rgba(255,255,255,.15)}',
+'.wtsl-legend .ln{width:16px;height:4px;border-radius:2px;display:inline-block;flex:none;background:#c9d1d9}.wtsl-legend .sg{display:flex;align-items:flex-start;margin-right:0}.wtsl-legend .sg b{min-width:22px;text-align:center;font:600 11px/1.2 system-ui;color:#e6edf3;flex:none}',
 '.wtsl-legend .cb{height:8px;border-radius:4px;margin:2px 0 2px}',
 '.wtsl-legend .cbl{display:flex;justify-content:space-between;font:10px/1.2 var(--hmi-mono);color:#8b949e}',
 '.wtsl-legend .note{margin-top:6px;font-size:10px;color:#6e7681;line-height:1.3}',
@@ -1464,13 +1465,13 @@ function createController(vizEl, mopts) {
             btn('scen', ICON.scen + '<span class="wtsl-txt-md">Scenarios</span>' + ICON.caret, { cls: 'wtsl-hide-sm', label: 'Scenarios', title: 'Fault scenarios', menu: 1 }) +
             btn('rigmenu', ICON.rig + '<span class="wtsl-txt-rig">Rig-up</span>' + ICON.caret, { cls: 'wtsl-hide-sm', label: 'Rig-up', title: 'Rig-up: equipment in or out of the spread', menu: 1 }) +
             btn('alarms', ICON.bell + '<span class="wtsl-txt-md wtsl-hide-sm">Alarms</span><span class="wtsl-badge" hidden>0</span>', { label: 'Alarms', title: 'Alarms and events' }) +
-            '<span class="wtsl-sep wtsl-hide-sm wtsl-only3d"></span>' +
-            btn('viewmenu', ICON.cam + '<span class="wtsl-txt-md">View</span>' + ICON.caret, { cls: 'wtsl-hide-sm wtsl-only3d', label: 'View', title: 'Camera views (0–5)', menu: 1 }) +
-            btn('colour', ICON.drop + '<span class="wtsl-txt-md">Colour</span>' + ICON.caret, { cls: 'wtsl-hide-sm wtsl-only3d', label: 'Colour', title: 'Colour overlay', menu: 1 }) +
-            btn('labels', ICON.tag + '<span class="wtsl-txt-md">Labels</span> <small>All</small>' + ICON.caret, { cls: 'wtsl-hide-sm wtsl-only3d', label: 'Labels', title: 'Labels: All / Equipment / Off (L cycles)', menu: 1 }) +
+            '<span class="wtsl-sep wtsl-hide-sm wtsl-cap"></span>' +
+            btn('viewmenu', ICON.cam + '<span class="wtsl-txt-md">View</span>' + ICON.caret, { cls: 'wtsl-hide-sm wtsl-cap', label: 'View', title: 'Camera views (0–5)', menu: 1 }) +
+            btn('colour', ICON.drop + '<span class="wtsl-txt-md">Colour</span>' + ICON.caret, { cls: 'wtsl-hide-sm wtsl-cap', label: 'Colour', title: 'Colour overlay', menu: 1 }) +
+            btn('labels', ICON.tag + '<span class="wtsl-txt-md">Labels</span> <small>All</small>' + ICON.caret, { cls: 'wtsl-hide-sm wtsl-cap', label: 'Labels', title: 'Labels: All / Equipment / Off (L cycles)', menu: 1 }) +
             btn('legend', ICON.legend + '<span class="wtsl-txt-md">Legend</span>', { cls: 'wtsl-hide-sm', label: 'Legend', title: 'Legend', pressed: false }) +
             btn('trends', ICON.trends + '<span class="wtsl-txt-md">Trends</span>', { cls: 'wtsl-hide-sm', label: 'Trends', title: 'Trends', pressed: false }) +
-            btn('quality', ICON.gem + '<span class="wtsl-txt-md">Quality</span>' + ICON.caret, { cls: 'wtsl-hide-sm wtsl-only3d', label: 'Quality', title: 'Rendering quality', menu: 1 }) +
+            btn('quality', ICON.gem + '<span class="wtsl-txt-md">Quality</span>' + ICON.caret, { cls: 'wtsl-hide-sm wtsl-cap', label: 'Quality', title: 'Rendering quality', menu: 1 }) +
             '<span class="wtsl-sp"></span>' +
             btn('max', ICON.max + '<span class="wtsl-txt-md">Max</span>', { cls: 'wtsl-hide-sm wtsl-maxb', label: 'Max', title: 'Maximise (F)' }) +
             btn('more', ICON.more, { cls: 'ic wtsl-only-sm', label: 'More', title: 'More controls', menu: 1 });
@@ -2106,6 +2107,25 @@ function createController(vizEl, mopts) {
     function hNow() { return mode === '3d' ? h3 : isClassic2d() ? null : h2; }    // the handle of the picture on show
     function each(list, fn) { list.forEach(function (h) { if (h) { try { fn(h); } catch (e) { console.warn('[WTS] picture', e); } } }); }
     function both(fn) { each([h3, h2], fn); }
+    // what the picture on show can do (its caps); the full lists while a 3D picture is not there yet, nothing for today's 2D drawing
+    var CAPS3 = { views: VIEWS, overlays: OVERLAYS.map(function (x) { return x[0]; }), labels: LABEL_MODES.map(function (x) { return x[0]; }), quality: QUALS.map(function (x) { return x[0]; }), orbit: true, zoom: false, options: [] },
+        CAPS0 = { views: [], overlays: [], labels: [], quality: [], orbit: false, zoom: false, options: [] };
+    function capsNow() { var h = hNow(); return (h && h.caps) || (mode === '3d' ? CAPS3 : CAPS0); }
+    function named(list, ids) { return list.filter(function (x) { return Array.prototype.indexOf.call(ids || [], x[0]) >= 0; }); }
+    // the pictures that can be chosen behind the present button; a single one is no choice
+    function pictures() {
+        var V = door(), l = V ? Array.prototype.filter.call(V.list(mode), function (p) { return p.ready || prefs.picTest; }) : [];
+        return l.length > 1 ? l : [];
+    }
+    // the switch of a picture: the stored choice, else its start value (third entry of caps.options; its own legend is on from the start)
+    function optOn(op) { var p = prefs.picOpt; return p && p[op[0]] !== undefined ? p[op[0]] === true : op[2] !== undefined ? op[2] === true : op[0] === 'legend'; }
+    function applyCaps() {
+        var c = capsNow(), any = false, has = { viewmenu: c.views.length > 0 || c.zoom || c.options.length > 0 || pictures().length > 0, colour: c.overlays.length > 1, labels: c.labels.length > 1, quality: c.quality.length > 1 };
+        var sig = JSON.stringify(has); if (E.tb.__caps === sig) return; E.tb.__caps = sig;
+        Object.keys(has).forEach(function (k) { any = any || has[k]; q('[data-act=' + k + ']', E.tb).classList.toggle('wtsl-nocap', !has[k]); });
+        q('.wtsl-sep.wtsl-cap', E.tb).classList.toggle('wtsl-nocap', !any);
+        return true;
+    }
     function canDo3d() {
         if (supported3d === null) {
             var W = G.WTS_3d, V = door();
@@ -2124,6 +2144,7 @@ function createController(vizEl, mopts) {
         setText(E.brandT, mode === '3d' ? 'LIVE 3D' : 'LIVE 2D');
         if (mode === '2d') { show(E.trends, prefs.trends2d); E.trends.classList.add('inflow'); }
         else { E.trends.classList.remove('inflow'); show(E.trends, prefs.trends); }
+        applyCaps();
         fitBar(); layout2dTrends();
         pushInsets();
     }
@@ -2220,6 +2241,7 @@ function createController(vizEl, mopts) {
             each([h], function (x) { x.setInteraction({ max: isMax }); });
             each([h], function (x) { x.setPaused(mode !== kind); });
             if (cardId) each([h], function (x) { x.select(cardId); });
+            applyCaps(); E.legend.__sig = '';
             pushInsets();
             if (!d3) return;
             hideLoading(false);
@@ -2518,9 +2540,21 @@ function createController(vizEl, mopts) {
     function updateSr(st) {
         if (!st || !E.sr) return;
         var c = alarmCount(st.alarms);
-        var s = 'Separator ' + fmtU(st.sep && st.sep.P, 'pressureG') + ', liquid ' + pctStr(st.sep && st.sep.c1 && st.sep.c1.fracL) +
+        // 6.3: the spread (items that are out), the ESD state and the first alarm in words, then the readings
+        var out = ['heater', 'separator', 'surge', 'gauge', 'pump', 'flare'].filter(function (k) { return rigOut(st, k); }).map(function (k) { return TAG[k]; });
+        var opt = ['desander', 'heaterChoke', 'surge2'].filter(function (k) { return rigIn(st, k); }).map(function (k) { return TAG[k]; });
+        var es = esdState(st), al = worstAlarm(st);
+        var s = (out.length ? 'Out of the rig-up: ' + out.join(', ') + '. ' : '') + (opt.length ? 'With ' + opt.join(', ') + '. ' : '') +
+            (es === 'open' ? 'SDV-101 open. ' : 'ESD tripped' + (es === 'manual' ? ' by hand' : '') + ', SDV-101 shut. ') + (al ? 'First alarm: ' + al + '. ' : '') +
+            'Separator ' + fmtU(st.sep && st.sep.P, 'pressureG') + ', liquid ' + pctStr(st.sep && st.sep.c1 && st.sep.c1.fracL) +
             '; surge ' + pctStr(st.surge && st.surge.frac) + '; ' + (c.n ? c.n + ' active alarm' + (c.n > 1 ? 's' : '') : 'no active alarms');
         setText(E.sr, s);
+    }
+
+    function worstAlarm(st) {
+        var b = null; (st.alarms || []).forEach(function (a) { if (a && a.sev !== 'info' && (!b || (SEV_RANK[a.sev] || 0) > (SEV_RANK[b.sev] || 0))) b = a; });
+        if (!b) return '';
+        b = almShow(b, st); return (b.tag ? b.tag + ' ' : '') + alarmText(b);
     }
 
     // ── 4 Hz / 1 Hz updates ──────────────────────────────────────────
@@ -2593,6 +2627,7 @@ function createController(vizEl, mopts) {
         setAttr(E.badge, 'data-l', c.level);
         E.alarms.classList.toggle('on', drawerOpen);
         // Display toggles
+        if (applyCaps()) pushInsets();
         var lm = LABEL_MODES.filter(function (x) { return x[0] === prefs.labels; })[0];
         setText(E.labels, lm ? lm[1] : 'All');
         E.legendB.classList.toggle('on', !!prefs.legend); setAttr(E.legendB, 'aria-pressed', prefs.legend ? 'true' : 'false');
@@ -3675,23 +3710,34 @@ function createController(vizEl, mopts) {
     function renderLegend(st) {
         var api = st && st.fluid && isNum(st.fluid.API) ? st.fluid.API : (st && st.inputs && st.inputs.API) || 35;
         var lg = null;
-        if (mode === '3d' && h3 && typeof h3.legend === 'function') { try { lg = h3.legend(); } catch (e) {} }
+        var hp = hNow();
+        if (hp && typeof hp.legend === 'function') { try { lg = hp.legend(); } catch (e) {} }
         var dsIn = rigIn(st, 'desander');
         var sig = api + '|' + mode + '|' + JSON.stringify(lg) + unitsSys() + dsIn;
         if (E.legend.__sig === sig) return;
         E.legend.__sig = sig;
         var sw = function (c, t) { return '<span class="li"><i class="sw" style="background:' + c + '"></i>' + t + '</span>'; };
-        var h = '<div class="lh">Fluids</div>' + sw(palCol('gas'), 'Gas') + sw(oilCss(api), 'Oil (' + Math.round(api) + '° API)') + sw(palCol('water'), 'Water') + sw(palCol('emulsion'), 'Emulsion') +
+        // a new picture names what it really uses; today's pictures give no such lists and keep the fixed one
+        var own = !!(lg && ((lg.services && lg.services.length) || (lg.signs && lg.signs.length)));
+        var h = own ? ownLegend(lg) : '<div class="lh">Fluids</div>' + sw(palCol('gas'), 'Gas') + sw(oilCss(api), 'Oil (' + Math.round(api) + '° API)') + sw(palCol('water'), 'Water') + sw(palCol('emulsion'), 'Emulsion') +
             (dsIn ? sw(palCol('sand'), 'Sand') : '') +
             '<div class="lh">Status</div>' + sw('#3fb950', 'Normal') + sw('#d29922', 'Warning') + sw('#f85149', 'Alarm') + sw('#58a6ff', 'Hydrate') + sw('#bc8cff', 'Info / event') + sw('#f0883e', 'Selected');
-        if (mode === '3d' && lg && lg.mode && lg.mode !== 'phase' && lg.stops && lg.stops.length) {
+        if (lg && lg.mode && lg.mode !== 'phase' && lg.stops && lg.stops.length) {
             var grad = lg.stops.map(function (s) { return s.color + ' ' + (clamp(num(s.t, 0), 0, 1) * 100).toFixed(0) + '%'; }).join(',');
             var cat = lg.unit || 'pressureG';
             h += '<div class="lh">' + esc(OVERLAYS.filter(function (o) { return o[0] === lg.mode; }).map(function (o) { return o[1]; })[0] || lg.mode) + '</div>' +
-                '<div class="cb" style="background:linear-gradient(90deg,' + grad + ')"></div><div class="cbl"><span>' + esc(fmtU(lg.min, cat)) + '</span><span>' + esc(fmtU(lg.max, cat)) + '</span></div>';
+                '<div class="cb" style="background:linear-gradient(90deg,' + grad + ')"></div><div class="cbl"><span>' + esc(lg.minText || fmtU(lg.min, cat)) + '</span><span>' + esc(lg.maxText || fmtU(lg.max, cat)) + '</span></div>';
         }
         if (mode === '3d') h += '<div class="note">Representative equipment · piping enlarged and distances compressed for clarity</div>';
+        else if (own) h += '<div class="note">Representative equipment · schematic, not to scale</div>';
         E.legend.innerHTML = h;
+    }
+    var SIGN_SW = { pale: '<i class="ln" style="opacity:.35"></i>', dark: '<i class="sw" style="background:#20262b;border-color:#8b949e"></i>' };
+    function ownLegend(lg) {
+        var h = '';
+        if (lg.services && lg.services.length) h += '<div class="lh">Lines</div>' + Array.prototype.map.call(lg.services, function (s) { return '<span class="li"><i class="ln" style="background:' + esc(s.color) + '"></i>' + esc(s.label) + '</span>'; }).join('');
+        if (lg.signs && lg.signs.length) h += '<div class="lh">Signs</div>' + Array.prototype.map.call(lg.signs, function (s) { return '<span class="li sg">' + (SIGN_SW[s.sign] || '<b>' + esc(s.sign) + '</b>') + esc(s.label) + '</span>'; }).join('');
+        return h;
     }
     function drawTrends(st) {
         if (!E.trends || E.trends.hidden) return;
@@ -4645,14 +4691,13 @@ function createController(vizEl, mopts) {
             it.push({ h: 'Rig-up · optional items are out by default' });
             it = it.concat(rigMenuItems(st));
         } else if (kind === 'view') {
-            VIEWS.forEach(function (v) { it.push({ act: 'view', v: v[0], label: v[1], key: v[2] }); });
-            it.push({ act: 'orbit', label: 'Auto-rotate', check: !!prefs.orbit, key: 'O' });
+            it = viewItems(true);
         } else if (kind === 'labels') {
-            LABEL_MODES.forEach(function (o) { it.push({ act: 'labelset', v: o[0], label: o[1], check: prefs.labels === o[0] }); });
+            named(LABEL_MODES, capsNow().labels).forEach(function (o) { it.push({ act: 'labelset', v: o[0], label: o[1], check: prefs.labels === o[0] }); });
         } else if (kind === 'colour') {
-            OVERLAYS.forEach(function (o) { it.push({ act: 'overlay', v: o[0], label: o[1], check: prefs.overlay === o[0] }); });
+            named(OVERLAYS, capsNow().overlays).forEach(function (o) { it.push({ act: 'overlay', v: o[0], label: o[1], check: prefs.overlay === o[0] }); });
         } else if (kind === 'quality') {
-            QUALS.forEach(function (o) { it.push({ act: 'quality', v: o[0], label: o[1], check: prefs.quality === o[0] }); });
+            named(QUALS, capsNow().quality).forEach(function (o) { it.push({ act: 'quality', v: o[0], label: o[1], check: prefs.quality === o[0] }); });
         } else if (kind === 'more') {
             it.push({ h: 'Test' }, { act: 'reset', v: 'steady', label: 'Reset to steady' }, { act: 'reset', v: 'empty', label: 'Start from empty' });
             it.push({ h: 'Scenarios' });
@@ -4661,21 +4706,26 @@ function createController(vizEl, mopts) {
             it.push(cushItem(st));
             it.push({ h: 'Rig-up' });
             it = it.concat(rigMenuItems(st));
-            if (mode === '3d') {
-                it.push({ h: 'View' });
-                VIEWS.forEach(function (v) { it.push({ act: 'view', v: v[0], label: v[1] }); });
-                it.push({ act: 'orbit', label: 'Auto-rotate', check: !!prefs.orbit });
-                it.push({ h: 'Colour' });
-                OVERLAYS.forEach(function (o) { it.push({ act: 'overlay', v: o[0], label: o[1], check: prefs.overlay === o[0] }); });
-                it.push({ h: 'Labels' });
-                LABEL_MODES.forEach(function (o) { it.push({ act: 'labelset', v: o[0], label: o[1], check: prefs.labels === o[0] }); });
-            }
+            var c = capsNow(), vi = viewItems(false);
+            if (vi.length) it = it.concat(vi[0].h ? [] : [{ h: 'View' }], vi);
+            if (c.overlays.length > 1) it = it.concat([{ h: 'Colour' }], menuItems('colour', st));
+            if (c.labels.length > 1) it = it.concat([{ h: 'Labels' }], menuItems('labels', st));
             var tNo = mode === '2d' && !room2d;                        // no room for the strip, as on the toolbar button (a phone has no Max button in 2D; upright it fits)
             it.push({ h: 'Display' }, { act: 'legend', label: 'Legend', check: !!prefs.legend }, { act: 'trends', label: 'Trends' + (tNo ? ' (no room here)' : ''), check: !!(mode === '2d' ? prefs.trends2d && room2d : prefs.trends), disabled: tNo, tip: tNo ? NO_ROOM : '' },
                 { act: 'dvl', label: 'Design vs live' });
-            if (mode === '3d') { it.push({ h: 'Quality' }); QUALS.forEach(function (o) { it.push({ act: 'quality', v: o[0], label: o[1], check: prefs.quality === o[0] }); }); }
+            if (c.quality.length > 1) it = it.concat([{ h: 'Quality' }], menuItems('quality', st));
             it.push({ h: 'Help' }, { act: 'keys', label: 'Keyboard shortcuts', key: '?' });
         }
+        return it;
+    }
+    // the View menu: the views of the picture, zoom, its own switches, and the choice of the picture
+    function viewItems(keys) {
+        var c = capsNow(), it = [], P = pictures(), now = picId(mode);
+        Array.prototype.forEach.call(c.views, function (v) { it.push({ act: 'view', v: v[0], label: v[1], key: keys ? v[2] : '' }); });
+        if (c.orbit) it.push({ act: 'orbit', label: 'Auto-rotate', check: !!prefs.orbit, key: keys ? 'O' : '' });
+        if (c.zoom) it.push({ act: 'zoom', v: '1.25', label: 'Zoom in', key: keys ? '+' : '' }, { act: 'zoom', v: '0.8', label: 'Zoom out', key: keys ? '−' : '' }, { act: 'fit', label: 'Fit the whole spread' });
+        Array.prototype.forEach.call(c.options, function (o) { it.push({ act: 'picopt', v: o[0], label: o[1], check: optOn(o) }); });
+        if (P.length) { it.push({ h: 'Picture' }); P.forEach(function (p) { it.push({ act: 'picture', v: p.id, label: p.label, check: p.id === now }); }); }
         return it;
     }
     function cushItem(st) { var c = cushOf(st); return { act: 'cush-open', label: CUSH_SCEN, check: !!(c && c.on) }; }
@@ -4750,10 +4800,13 @@ function createController(vizEl, mopts) {
     }
     function showKeys(onOff) {
         keysOpen = onOff == null ? !keysOpen : !!onOff;
-        if (keysOpen && !E.keys.__built) {
-            E.keys.__built = 1;
+        if (keysOpen) {
+            var c = hNow() ? capsNow() : CAPS3;
             var K = [['Space', 'Play / pause'], ['[  ]', 'Speed down / up'], ['R', 'Reset test'], ['E', 'Trip ESD'], ['1 – 5', 'Camera views'], ['0 / H', 'Overview'],
-                ['V', 'Toggle 3D / 2D'], ['L', 'Cycle labels'], ['O', 'Auto-rotate'], ['F', 'Maximise'], ['A', 'Acknowledge all'], ['Esc', 'Close menu → card → Max'], ['?', 'This sheet']];
+                ['V', 'Toggle 3D / 2D'], ['L', 'Cycle labels'], ['O', 'Auto-rotate'], ['F', 'Maximise'], ['A', 'Acknowledge all'], ['Esc', 'Close menu → card → Max'], ['?', 'This sheet']].filter(function (k) {
+                return !(k[0] === 'L' && c.labels.length < 2) && !(k[0] === 'O' && !c.orbit);
+            });
+            if (c.zoom) K.splice(6, 0, ['+  −', 'Zoom in / out']);
             E.keys.innerHTML = '<h4>Keyboard shortcuts</h4>' + K.map(function (k) { return '<div class="kr"><span>' + esc(k[1]) + '</span><kbd>' + esc(k[0]) + '</kbd></div>'; }).join('') +
                 '<div style="text-align:right;margin-top:8px"><button type="button" data-wts-ui class="wtsl-b" data-act="keys">Done</button></div>';
         }
@@ -4810,14 +4863,44 @@ function createController(vizEl, mopts) {
         updateToolbar(state());
     }
     function cycleLabels() {
-        var i = 0; for (var k = 0; k < LABEL_MODES.length; k++) if (LABEL_MODES[k][0] === prefs.labels) i = k;
-        setLabels(LABEL_MODES[(i + 1) % LABEL_MODES.length][0]);
+        var L = named(LABEL_MODES, capsNow().labels), i = 0;
+        if (L.length < 2) return;
+        for (var k = 0; k < L.length; k++) if (L[k][0] === prefs.labels) i = k;
+        setLabels(L[(i + 1) % L.length][0]);
     }
     function view(name) {
         var h = hNow();
         if (!h) return;
         each([h], function (x) { x.view(name); });
         if (mode === '3d') track('wts_camera_view', { view: name });
+    }
+    // the keys 0 to 5 as the picture names them; H = its first view
+    function viewKey(k) {
+        var v = capsNow().views, i;
+        for (i = 0; i < v.length; i++) if (k === 'h' ? i === 0 : v[i][2] === k) { view(v[i][0]); return; }
+    }
+    function zoom(f) { each([hNow()], function (h) { h.zoomBy(f); }); }
+    function setPicOpt(name) {
+        var op = capsNow().options.filter(function (x) { return x[0] === name; })[0]; if (!op) return;
+        var on = !optOn(op), o = prefs.picOpt || {};
+        o[name] = on; prefs.picOpt = o; writePrefs(prefs);
+        both(function (h) { h.setOption(name, on); });
+        E.legend.__sig = '';
+    }
+    // another picture behind the present button: the old one ends, the new one is mounted in its place
+    function choosePicture(id) {
+        var V = door(), d = V && V.def(id); if (!d || d.kind !== mode) return;
+        var d3 = mode === '3d', was = picId(mode);
+        prefs['pic' + mode] = id; writePrefs(prefs);
+        forced[mode] = ''; if (!d3) failed2 = false;
+        if (picId(mode) === was) return;
+        var dead = d3 ? h3 : h2;
+        if (d3) { h3 = null; mountTok++; loading = false; hideLoading(true); supported3d = null; failed = false; fails = []; hideNotice(); }
+        else { h2 = null; mountTok2++; loading2 = false; }
+        each([dead], function (h) { h.dispose(); });
+        E.legend.__sig = '';
+        setMode(mode, 'picture');
+        updateToolbar(state());
     }
     // go to an item; an item that is not in the spread is named (its card still opens and says the same)
     function focusOn(id) {
@@ -4872,6 +4955,10 @@ function createController(vizEl, mopts) {
             case 'viewmenu': openMenu(el, menuItems('view', st), 'view'); break;
             case 'view': closeMenu(); view(v); break;
             case 'orbit': closeMenu(); toggleOrbit(); break;
+            case 'zoom': zoom(+v || 1); break;          // the menu stays open: several steps in a row
+            case 'fit': closeMenu(); each([hNow()], function (h) { h.fit(); }); break;
+            case 'picopt': closeMenu(); setPicOpt(v); break;
+            case 'picture': closeMenu(); choosePicture(v); break;
             case 'colour': openMenu(el, menuItems('colour', st), 'colour'); break;
             case 'overlay': closeMenu(); prefs.overlay = v; writePrefs(prefs); both(function (h) { h.setOverlay(v); }); E.legend.__sig = ''; break;
             case 'labels': openMenu(el, menuItems('labels', st), 'labels'); break;     // a menu like View / Colour; the L key cycles
@@ -5022,15 +5109,12 @@ function createController(vizEl, mopts) {
             case ']': cycleSpeed(1); break;
             case 'r': case 'R': askReset('steady', q('[data-act=resetmenu]', E.tb)); break;
             case 'e': case 'E': askTrip(E.esd); break;
-            case '1': view('wellhead'); break;
-            case '2': view('separator'); break;
-            case '3': view('tanks'); break;
-            case '4': view('flare'); break;
-            case '5': view('process'); break;
-            case '0': case 'h': case 'H': view('overview'); break;
+            case '0': case '1': case '2': case '3': case '4': case '5': viewKey(k); break;
+            case 'h': case 'H': viewKey('h'); break;
+            case '+': case '=': case '-': if (capsNow().zoom) zoom(k === '-' ? 0.8 : 1.25); else hit = false; break;
             case 'v': case 'V': setMode(mode === '3d' ? '2d' : '3d', 'user'); break;
-            case 'l': case 'L': if (mode === '3d') cycleLabels(); break;
-            case 'o': case 'O': if (mode === '3d') toggleOrbit(); break;
+            case 'l': case 'L': cycleLabels(); break;
+            case 'o': case 'O': if (capsNow().orbit) toggleOrbit(); break;
             case 'f': case 'F': toggleMax(); break;
             case 'a': case 'A': ackAll(); break;
             case '?': showKeys(); break;
