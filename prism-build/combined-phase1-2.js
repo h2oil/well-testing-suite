@@ -1071,7 +1071,7 @@ const PRiSM_SHELL = (function () {
         '.wts-strip .fg-item.has-back.is-set>label::after,.wts-strip .fg-item.has-back[data-say]>.prism-qback{content:none;display:none}',
         // work area and rail
         '.prism-body{display:grid;grid-template-columns:minmax(0,1fr) 288px;gap:10px;align-items:start;min-width:0}',
-        '.prism-body--narrow{display:flex;flex-direction:column}.prism-body--narrow>*{min-width:0}.prism-body--narrow>#prism_workspace{margin-bottom:8px}.prism-body--narrow>.prism-railwrap{margin-top:auto}',
+        '.prism-body--narrow{display:flex;flex-direction:column;align-items:stretch}.prism-body--narrow>*{min-width:0}.prism-body--narrow>#prism_workspace{margin-bottom:8px}.prism-body--narrow>.prism-railwrap{margin-top:auto}',
         '.prism-workspace{min-width:0}',
         '#prism_workspace .card{padding:10px 12px;margin:0 0 8px}#prism_workspace .prism-panel{padding:0}',
         // the old sub-tabs of step ④: in the page for the modules that ask for them, never on the screen
