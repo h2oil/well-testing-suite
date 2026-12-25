@@ -82328,7 +82328,8 @@ var CSS = [
 '.wtsl-viz[data-bp=sm][data-mode="2d"]:not(.is-max) .wtsl-stage{height:auto;min-height:clamp(320px,58vh,480px)}',
 '.wtsl-toasts{position:absolute;z-index:30;left:10px;bottom:10px;display:flex;flex-direction:column;align-items:flex-start;gap:6px;pointer-events:none;max-width:calc(100% - 20px)}',
 '.wtsl-viz[data-mode="3d"]:not([data-bp=sm]) .wtsl-toasts{bottom:76px}',
-'.wtsl-viz[data-menu] .wtsl-toasts{z-index:19}',
+// an open menu lies above every message
+'.wtsl-viz[data-menu] .wtsl-toasts,.wtsl-viz[data-menu] .wtsl-notice{z-index:19}',
 '.wtsl-toast{pointer-events:auto;max-width:380px;padding:7px 11px;border-radius:8px;background:var(--hmi-solid);border:1px solid var(--hmi-line);',
 ' font-size:12px;color:#e6edf3;box-shadow:0 8px 22px rgba(0,0,0,.45);animation:wtsl-in .18s ease-out;display:flex;gap:8px;align-items:center;flex-wrap:wrap}',
 '.wtsl-toast.bad{border-color:rgba(248,81,73,.6)}.wtsl-toast.ok{border-color:rgba(63,185,80,.5)}',
@@ -134641,7 +134642,7 @@ var LIVE = 'Live values; read from the page for v3.3.2.';
 return { guides: {
 
 wellos: {
-route: 'wellos', reviewed: 'v6.3', reviewedSrc: 'e5b3b476', units: 'dual', notDocumented: [],
+route: 'wellos', reviewed: 'v6.3', reviewedSrc: '6f7603b4', units: 'dual', notDocumented: [],
 keywords: ['SCADA', 'control room', 'live view', 'alarm', 'acknowledge', 'CSV log', 'quality', 'stale', 'cumulative', 'totaliser', 'flat-line', 'viewer', 'full screen', 'annulus', 'surge tank', 'orifice'],
 boldExempt: ['Use the Modbus simulator demo', 'Pause polling', 'Ack', 'Alarms CSV', 'Spread', 'Save meter entry', 'Save gauge tank', 'Reset gas total', 'Viewer', 'Save orifice entry', 'Tank gas', 'Edit layout', 'Add module', 'Generic'],
 purpose: 'A live control-room view of the spread: tiles, process view, trends, alarms, a CSV log and a pressure trend for PRiSM.',
@@ -137352,7 +137353,7 @@ var V = 'v3.3.2', CALC = 'The page also updates on every change.';
 return { guides: {
 
 wts: {
-  route: 'wts', reviewed: 'v6.3', reviewedSrc: '1bf8a497', units: 'dual',
+  route: 'wts', reviewed: 'v6.3', reviewedSrc: '97a62602', units: 'dual',
   keywords: ['simulator', 'training', 'rig-up', 'alarm', 'trip', 'surge tank', 'gauge tank', 'production pressure', 'burner', 'desander', 'sand', 'T-202', 'heater choke', 'CK-102', 'cushion', 'production line', 'FT-201', 'GOR2'],
   notDocumented: [{ pattern: '^wts_(nps|sch|len)[1-6]$', why: 'Pipe Segments table (Form inputs part)' },
     { pattern: '^wtsl_cush_', why: 'Cushion unload dialog (device prefs)' }],
@@ -252993,8 +252994,9 @@ function injectCss() {
         '@container (max-width:671px){.wos-new .wos-3d{min-height:440px}}',
         // nothing of a new picture may widen the page or make the stage scroll
         '.wos-new .wos-3d{overflow:hidden}',
-        // a new picture reaches into every corner: the data source and the note stand in a line above it, not on it
-        '.wos-new .wos-src,.wos-new .wos-note{position:static;border-radius:0;max-width:none!important}.wos-new .wos-src{text-align:right}',
+        // a new picture reaches into every corner: the data source and the note stand in a line above it, not on it. The same while a line says that
+        // today's view stands in for one: its labels or its title would cover the line
+        '.wos-new .wos-src,.wos-new .wos-note,.wos-say .wos-src,.wos-say .wos-note{position:static;border-radius:0;max-width:none!important}.wos-new .wos-src,.wos-say .wos-src{text-align:right}',
         '.wos-stage canvas.wos-cv{width:100%;display:block}.wos-stage canvas.wos-cv.wos-off{display:none}',
         // 2D schematic on a phone (4.8): drawn 900 px wide in its own horizontal scroller, as on the simulator page
         '@media (max-width:600px){.wos-grid{grid-template-columns:minmax(0,1fr)}#wos_stage{overflow-x:auto;-webkit-overflow-scrolling:touch}#wos_stage canvas#wts_cv{width:900px;max-width:none}}',
@@ -253720,9 +253722,9 @@ function createController(root) {
     // ── 3D ──
     // the line of the stage: t, or what there is to say about the picture on show
     function show3dNote(t) {
-        var n = q('#wos_note'), v3 = vw() === '3d';
-        t = t || (v3 ? (P3.failed ? '3D view unavailable on this device — showing the 2D schematic' : lost['3d']) : on2d() && !pon() ? lost['2d'] : '') || '';
-        if (n) { n.textContent = t; n.style.display = t ? '' : 'none'; }
+        var n = q('#wos_note'), v3 = vw() === '3d', say = t ? '' : v3 ? (P3.failed ? '' : lost['3d']) : on2d() && !pon() ? lost['2d'] : '';
+        t = t || say || (v3 && P3.failed ? '3D view unavailable on this device — showing the 2D schematic' : '');
+        if (n) { n.textContent = t; n.style.display = t ? '' : 'none'; n.parentNode.classList.toggle('wos-say', !!say); }
     }
     function sayInstead(P, what) { var L = G.WTS_live, n = {}; ['3d', '2d'].forEach(function (k) { L.pictures(k).forEach(function (p) { n[p.id] = p.label; }); }); lost[P.kind] = 'The ' + n[pics[P.kind]] + ' ' + what + '. ' + n['classic' + P.kind] + ' is used instead.'; }
     function applyView() {

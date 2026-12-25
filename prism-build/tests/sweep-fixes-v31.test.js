@@ -144,10 +144,12 @@ module.exports = [
   {
     name: 'SWEEP31 3D toolbar "Labels" opens a menu with All / Equipment / Off; choosing one sets the label mode',
     wp: WP, opts: OPTS, integration: true,
-    run(app, assert) {
-      app.click(navBtn(app, 'wts')); app.flush(800);
+    async run(app, assert) {
+      // 6.3: the button shows only with a picture that has labels, so the 3D view has to stand (without parts here); today's 2D drawing has none
+      require('./_simview-stand.js').classic3d(app);
+      app.click(navBtn(app, 'wts')); await app.flushAsync(800);
       const b = app.find('#wts_viz [data-act="labels"]');
-      assert.ok(b && b.getAttribute('aria-haspopup') === 'true', 'menu button');
+      assert.ok(b && b.getAttribute('aria-haspopup') === 'true' && !b.classList.contains('wtsl-nocap'), 'menu button');
       app.click(b); app.flush(60);
       const items = app.findAll('.wtsl-menu [data-act="labelset"]');
       assert.strictEqual(items.length, 3, 'three label modes');

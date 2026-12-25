@@ -6195,8 +6195,9 @@ function injectCss() {
         '@container (max-width:671px){.wos-new .wos-3d{min-height:440px}}',
         // nothing of a new picture may widen the page or make the stage scroll
         '.wos-new .wos-3d{overflow:hidden}',
-        // a new picture reaches into every corner: the data source and the note stand in a line above it, not on it
-        '.wos-new .wos-src,.wos-new .wos-note{position:static;border-radius:0;max-width:none!important}.wos-new .wos-src{text-align:right}',
+        // a new picture reaches into every corner: the data source and the note stand in a line above it, not on it. The same while a line says that
+        // today's view stands in for one: its labels or its title would cover the line
+        '.wos-new .wos-src,.wos-new .wos-note,.wos-say .wos-src,.wos-say .wos-note{position:static;border-radius:0;max-width:none!important}.wos-new .wos-src,.wos-say .wos-src{text-align:right}',
         '.wos-stage canvas.wos-cv{width:100%;display:block}.wos-stage canvas.wos-cv.wos-off{display:none}',
         // 2D schematic on a phone (4.8): drawn 900 px wide in its own horizontal scroller, as on the simulator page
         '@media (max-width:600px){.wos-grid{grid-template-columns:minmax(0,1fr)}#wos_stage{overflow-x:auto;-webkit-overflow-scrolling:touch}#wos_stage canvas#wts_cv{width:900px;max-width:none}}',
@@ -6922,9 +6923,9 @@ function createController(root) {
     // ── 3D ──
     // the line of the stage: t, or what there is to say about the picture on show
     function show3dNote(t) {
-        var n = q('#wos_note'), v3 = vw() === '3d';
-        t = t || (v3 ? (P3.failed ? '3D view unavailable on this device — showing the 2D schematic' : lost['3d']) : on2d() && !pon() ? lost['2d'] : '') || '';
-        if (n) { n.textContent = t; n.style.display = t ? '' : 'none'; }
+        var n = q('#wos_note'), v3 = vw() === '3d', say = t ? '' : v3 ? (P3.failed ? '' : lost['3d']) : on2d() && !pon() ? lost['2d'] : '';
+        t = t || say || (v3 && P3.failed ? '3D view unavailable on this device — showing the 2D schematic' : '');
+        if (n) { n.textContent = t; n.style.display = t ? '' : 'none'; n.parentNode.classList.toggle('wos-say', !!say); }
     }
     function sayInstead(P, what) { var L = G.WTS_live, n = {}; ['3d', '2d'].forEach(function (k) { L.pictures(k).forEach(function (p) { n[p.id] = p.label; }); }); lost[P.kind] = 'The ' + n[pics[P.kind]] + ' ' + what + '. ' + n['classic' + P.kind] + ' is used instead.'; }
     function applyView() {

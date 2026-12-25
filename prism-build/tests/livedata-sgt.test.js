@@ -330,11 +330,13 @@ module.exports = [
         // fault fixes after 6.1.1: the Notes sentence on the 3D / 2D views in Modbus data (linked readings only) and the Historian card
         // sentence (form values only while "Log form data" is ticked) were rewritten, the trend check boxes stay out of the page report
         // (class rp-skip) — compared without these three
-        const out = { form: a.el('wos_root').innerHTML.replace(/<label data-live-only="[a-z_]+" hidden>.*?<\/label>/g, '').replace(/tank gas = .*?; total GOR/, 'tank gas = …; total GOR').replace(/In Modbus (mode|data) the 3D and 2D views .*?\. GOR/, 'GOR').replace(/Every polled (tag|Modbus tag) .*?<\/div>/, '</div>').replace('class="wos-tsel rp-skip"', 'class="wos-tsel"'), lv: a.canvasTexts('wos_lv').join('|') };
+        // 6.3: the header has a View menu (choice of the picture of the process, preview of the two new ones) — compared without it
+        const noMenu = (h) => h.replace(/<span class="wts-m"><button[^>]*>View ▾<\/button><div[^>]*><\/div><\/span>/, '');
+        const out = { form: noMenu(a.el('wos_root').innerHTML).replace(/<label data-live-only="[a-z_]+" hidden>.*?<\/label>/g, '').replace(/tank gas = .*?; total GOR/, 'tank gas = …; total GOR').replace(/In Modbus (mode|data) the 3D and 2D views .*?\. GOR/, 'GOR').replace(/Every polled (tag|Modbus tag) .*?<\/div>/, '</div>').replace('class="wos-tsel rp-skip"', 'class="wos-tsel"'), lv: a.canvasTexts('wos_lv').join('|') };
         const c = M.wellos.controller(); c.setSource('modbus');
         await pump(a, 3);
         // 5.6.3: the full-screen Viewer button (Modbus data with configured tags) is new — compared without it
-        out.kpis = a.el('wos_kpis').innerHTML; out.head = a.el('wos_head').innerHTML.replace(/\d\d:\d\d:\d\d/g, '').replace(/<button[^>]*data-act="viewer"[^>]*>[^<]*<\/button>/, '');
+        out.kpis = a.el('wos_kpis').innerHTML; out.head = noMenu(a.el('wos_head').innerHTML).replace(/\d\d:\d\d:\d\d/g, '').replace(/<button[^>]*data-act="viewer"[^>]*>[^<]*<\/button>/, '');
         a.click(a.find('[data-act="logstart"]')); await pump(a, 2);
         out.csv = c.csvText().split('\r\n')[0];
         a.click(a.find('[data-act="logstop"]'));
