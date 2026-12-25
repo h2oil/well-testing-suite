@@ -63,5 +63,22 @@ module.exports = [
       const W = app.win, LS = W.WTS_liveSpread, M = W.WTS_modbus, b = LS.build(M.getConfig(), { template: 'surgeGauge', mode: 'new', transport: 'sim' }); M.saveConfig(b.config); LS.bind({ device: b.device, roles: b.roles, names: b.names, prefix: b.prefix }); const c = open(app, { source: 'modbus', view: '2d', plainSeen: true }); await pump(app, 3);
       eq(assert, [c.view(), !!app.el('wos_sp')], ['spread', true]); const k = A.opts.length; view(app, '2d'); await pump(app, 2); eq(assert, [c.view(), A.opts.length > k || !!c.handle2d(), A.frame()[0]], ['2d', true, null]); assert.ok(A.frame()[2].vars.whp && A.frame()[2].vars.esd_open); app.hook.nav('home'); app.flush(5000); assert.strictEqual(app.consoleErrors().length, 0);
     }
+  },
+  {
+    name: 'SVW6 no WebGL: 3D pressed leaves the 2D picture on show and running, with the note; the source changed then: linked readings only. The same when 3D is tried again after 60 s', wp: WP, opts: { fromSources: true, console: 'capture' },
+    async run(app, assert) {
+      classic3d(app); app.win.WTS_3d.isSupported = () => false; const A = stand(app, 'fa', '2d'), B = stand(app, 'ga', '3d'), c = open(app, { source: 'form', view: '2d', plainSeen: true }); await pump(app, 2); A.log();
+      const last = () => (A.log().match(/setPaused\(\w+\)/g) || ['none']).pop(), runs = async (m) => { const n = A.last().frames.length; await pump(app, 2); assert.ok(A.last().frames.length > n, m + ': frames go on'); };
+      view(app, '3d'); await pump(app, 1); assert.strictEqual(last(), 'setPaused(false)'); await runs('3D pressed'); eq(assert, [B.opts.length, c.handle3d(), disp(app.el('wos_sheet')), disp(app.el('wos_3d'))], [0, null, 'shown', 'none']); assert.match(app.el('wos_note').textContent, /3D view unavailable on this device/);
+      c.setSource('modbus'); await pump(app, 1); assert.ok(last() !== 'setPaused(true)'); await runs('Modbus data'); eq(assert, [A.frame()[0], Object.keys(A.frame()[2].vars)], [null, []]);
+      const D = app.win.Date, now = D.now; try { D.now = () => now.call(D) + 61000; c.setSource('form'); await pump(app, 1); assert.ok(last() !== 'setPaused(true)', '3D tried again by itself'); await runs('after 60 s'); } finally { D.now = now; }
+      assert.match(app.el('wos_note').textContent, /3D view unavailable/); app.hook.nav('home'); app.flush(5000); eq(assert, [app.pendingTimers(), app.consoleErrors().length], [0, 0]);
+    }
+  },
+  {
+    name: 'SVW7 a wide canvas inside a new picture widens nothing: the column may shrink below its content at every width, the box cuts off', wp: WP, opts: { fromSources: true, console: 'capture' },
+    async run(app, assert) {
+      const css = require('fs').readFileSync(require('path').join(__dirname, '..', '63-wellos.js'), 'utf8'), cols = css.match(/\.wos-grid\{[^}]*grid-template-columns:[^}]*\}/g); assert.ok(cols.length >= 3 && cols.every((r) => /columns:minmax\(0,/.test(r)), cols.join()); assert.ok(css.indexOf('.wos-new .wos-3d{overflow:hidden}') > 0);
+    }
   }
 ];

@@ -102,5 +102,22 @@ module.exports = [
       const pt = row(); assert.strictEqual(pt.slice(0, 5).join('|'), '1.25 MMSCFD|10,057 scf/STB|12,345.6 bbl|0.0 psig|23.8'); app.win.WTS_a11y.decimalComma(true); eq(assert, row(), pt.map((t, i) => (i === 6 ? t : t.replace(/,/g, '').replace('.', ',')))); app.win.WTS_a11y.decimalComma(false); eq(assert, row(), pt);
       classic3d(app); stand(app, 'fa', '2d'); const x = open(app); await app.flushAsync(300); x.S.setRigup(app.toWin({ gauge: false, desander: true })); x.S.tripESD('manual'); await app.flushAsync(11000); const t = app.el('wtsl_sr').textContent; assert.ok(/^Out of the rig-up: T-301.*\. With DS-101\. ESD tripped by hand, SDV-101 shut\. .*Separator .* psig/.test(t), t);
     }
+  },
+  {
+    name: 'SVH9 2D pressed while 3D is loading: the 2D picture runs on at once and shows the ESD; the loading card stays out of its way; 3D is there when it is chosen again', wp: WP, opts: { fromSources: true, console: 'capture' },
+    async run(app, assert) {
+      classic3d(app); let go; const A = stand(app, 'fa', '2d'), B = stand(app, 'ga', '3d', { mount: (el, o, h) => new app.win.Promise((r) => { go = () => r(h(el)); }) }), x = open(app, { mode: '3d' }); await app.flushAsync(400); assert.strictEqual(x.D.loop().loading, true); assert.ok(vis(app.el('wtsl_loading')));
+      app.click(x.tb('mode2d')); await app.flushAsync(400); const n = A.last().frames.length; await app.flushAsync(400); eq(assert, [x.D.loop().loading, A.last().frames.length > n && n > 0, x.viz.hasAttribute('data-sheet')], [true, true, true]); x.S.tripESD('manual'); await app.flushAsync(300); assert.strictEqual(A.frame()[0].esd.tripped, true);
+      assert.ok(require('fs').readFileSync(require('path').join(__dirname, '..', '38-wts-live.js'), 'utf8').indexOf('.wtsl-viz[data-sheet] .wtsl-loading{display:none}') > 0);
+      go(); await app.flushAsync(400); assert.ok(/setPaused\(true\)/.test(B.log())); eq(assert, [B.last().frames.length, x.D.loop().mode], [0, '2d']); app.click(x.tb('mode3d')); await app.flushAsync(400); assert.ok(B.last().frames.length > 0 && B.opts.length === 1); assert.strictEqual(app.consoleErrors().length, 0);
+    }
+  },
+  {
+    name: 'SVH10 a card and a tank box are never open together, whichever way the card is opened; the tiles of the status line and today\'s drawing have names of their own', wp: WP, opts: { fromSources: true, console: 'capture' },
+    async run(app, assert) {
+      classic3d(app); const A = stand(app, 'fa', '2d'), x = open(app); await app.flushAsync(400); const act = (a) => { A.opts[0].onAction(app.toWin(a)); app.flush(30); }, both = () => [!!app.el('wtsl_vin'), !app.el('wtsl_card').hidden];
+      act({ type: 'valve', eq: 'surge', idx: 0, via: 'touch' }); eq(assert, both(), [true, false]); act({ type: 'ckleg', eq: 'choke', leg: 'fixed', via: 'touch' }); eq(assert, both(), [false, true]); assert.ok(isFinite(app.el('wtsl_card').querySelector('.wtsl-cb').scrollTop)); act({ type: 'valve', eq: 'surge', idx: 0, via: 'touch' }); eq(assert, both(), [true, false]); A.opts[0].onPick('separator'); app.flush(30); eq(assert, both(), [false, true]);
+      eq(assert, app.findAll('.wtsl-tile').map((t) => t.getAttribute('aria-label')), ['Time and speed', 'Pressures', 'Rates', 'Water', 'Tanks', 'Alarms'].map((t) => t + ': details')); assert.strictEqual(app.el('wts_cv').getAttribute('aria-label'), 'Drawing of the well test spread'); assert.strictEqual(app.consoleErrors().length, 0);
+    }
   }
 ];

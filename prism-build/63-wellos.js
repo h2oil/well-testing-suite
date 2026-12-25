@@ -185,10 +185,12 @@ function injectCss() {
         '.wos .kpi-l{font-size:10px;text-transform:uppercase;letter-spacing:.5px;color:var(--text3)}',
         '.wos .kpi-v{font-family:"Courier New",monospace;font-size:20px;font-weight:700;color:var(--text)}.wos .kpi-u{font-size:11px;color:var(--text2);margin-left:1px}',
         '.wos-grid{display:grid;grid-template-columns:minmax(0,2.2fr) minmax(260px,1fr);gap:12px}',
-        '@media (max-width:1100px){.wos-grid{grid-template-columns:1fr}}',
+        '@media (max-width:1100px){.wos-grid{grid-template-columns:minmax(0,1fr)}}',
         '.wos-stage{position:relative;background:var(--wos-panel);border:1px solid var(--wos-line);border-radius:8px;overflow:hidden}',
         '.wos-3d{width:100%;height:420px;position:relative}',
         '@media (max-width:700px){.wos-3d{height:300px}.wos-new .wos-3d{height:440px}}',
+        // nothing of a new picture may widen the page or make the stage scroll
+        '.wos-new .wos-3d{overflow:hidden}',
         // a new picture reaches into every corner: the data source and the note stand in a line above it, not on it
         '.wos-new .wos-src,.wos-new .wos-note{position:static;border-radius:0;max-width:none!important}.wos-new .wos-src{text-align:right}',
         '.wos-stage canvas.wos-cv{width:100%;display:block}.wos-stage canvas.wos-cv.wos-off{display:none}',
@@ -888,8 +890,9 @@ function createController(root) {
         if (d3) d3.parentNode.classList.toggle('wos-new', fresh);
         if (cv) { cv.hidden = want3d || spv; if (spMounted || spv) cv.style.display = spv ? 'none' : ''; }
         if (spMounted || spv) { var lvs = q('#wos_lv'); if (lvs && lvs.parentNode) lvs.parentNode.style.display = spv ? 'none' : ''; spreadSync(); }
-        if (want3d) mountPic(P3); else hush(P3, true);
-        if (want2) mountPic(P2); else hush(P2, true);
+        // a mount that fails at once (no WebGL) has set up the view again by itself: nothing of this pass may be done after it
+        if (want3d) { mountPic(P3); if (P3.failed) return; } else hush(P3, true);
+        if (want2) { mountPic(P2); if (P2.failed) return; } else hush(P2, true);
         if (want3d && u.source === 'modbus') clear2d();     // the live 2D picture would freeze under the 3D view
         if (vw() === '3d' && P3.failed) show3dNote('3D view unavailable on this device — showing the 2D schematic');
         else if (!want3d) show3dNote('');
