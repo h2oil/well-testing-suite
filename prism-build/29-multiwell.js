@@ -1132,6 +1132,7 @@
         if (typeof G.iosSaveFile === 'function') {
             return P.resolve().then(function () { return G.iosSaveFile(snap.filename, snap.html, false); })
                 .then(function (ok) {
+                    if (ok === 'cancelled') return { ok: false, cancelled: true };   // the share sheet was closed
                     if (ok === false) return { ok: _download(snap.filename, snap.html), method: 'download', filename: snap.filename };
                     return { ok: true, method: 'share', filename: snap.filename };
                 }, function () { return { ok: _download(snap.filename, snap.html), method: 'download', filename: snap.filename }; });
@@ -1256,7 +1257,7 @@
             var open = b.getAttribute('data-mw-open'), act = b.getAttribute('data-mw-act');
             if (open) { var r = switchTo(open); if (!r.ok && msg) msg.textContent = r.message || r.error; }
             else if (act === 'new') _uiNew();
-            else if (act === 'snap') share('wells').then(function (r) { var m = byId('mw_msg'); if (m) m.textContent = r.ok ? 'Snapshot saved: ' + r.filename : 'Snapshot failed.'; });
+            else if (act === 'snap') share('wells').then(function (r) { var m = byId('mw_msg'); if (m) m.textContent = r.ok ? 'Snapshot saved: ' + r.filename : r.cancelled ? '' : 'Snapshot failed.'; });
             else if (b.hasAttribute('data-mw-tree')) _onTree(body, b);
         });
         root.addEventListener('change', function (e) {   // 5.5: move selects of the Fields and pads card

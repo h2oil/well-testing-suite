@@ -15,6 +15,10 @@
 //   UT16 paste                                               UT17 leaving with the mouse; a text that cannot be read holds the click
 //   UT18 text and list fields, typed digits, 1.5e3: as before; the last unit is remembered on this device
 //   UT19 iPhone app: 16 px text, 44 px buttons, clear of the notch and the home indicator
+//   UT20 "- 10", "9-5/8": the characters the browser holds back are in the box     UT21 a comma that is no thousands comma, with 1,5 off
+//   UT22 a way out: Cancel, the second click, a box that stays in the window       UT23 the box in a full-screen layer; Esc and Tab stay in it
+//   UT24 "164 " in 64ths; the unit buttons after 10³ Sm³/d; Unit Conversions: 10 MM and 20 m3/h      UT25 Esc puts the marks back
+//   UT26 a number typed again is the typed one; a small value reads as it is calculated              UT27 words; a touch screen
 'use strict';
 
 const WP = 'V62FH';
@@ -32,6 +36,20 @@ function type(app, el, text) {
     t.dispatchEvent(ev);
     if (!ev.defaultPrevented) { t.value = String(t.value) + ch; t.dispatchEvent(new W.InputEvent('input', { bubbles: true })); }
   }
+}
+// the same as a browser really does it: text that is no number yet ("-", "9-", "1.500.") reads '' and is "bad input"
+function typeReal(app, el, text) {
+  const W = app.win, NUM = /^-?(\d+\.?\d*|\.\d+)([eE][-+]?\d+)?$/; let raw = String(el.value);
+  el.focus();
+  if (!Object.prototype.hasOwnProperty.call(el, 'validity')) Object.defineProperty(el, 'validity', { configurable: true, get: () => ({ badInput: el._bad === true }) });
+  for (const ch of String(text)) {
+    const inBox = boxIn(app), t = inBox || el, ev = new W.InputEvent('beforeinput', { bubbles: true, cancelable: true }); ev.inputType = 'insertText'; ev.data = ch;
+    t.dispatchEvent(ev);
+    if (ev.defaultPrevented) continue;
+    if (inBox) t.value += ch; else { raw += ch; el._bad = !NUM.test(raw); t.value = el._bad ? '' : raw; }
+    t.dispatchEvent(new W.InputEvent('input', { bubbles: true }));
+  }
+  el._bad = false;
 }
 function paste(app, el, text) {
   const W = app.win, ev = new W.InputEvent('beforeinput', { bubbles: true, cancelable: true }); ev.inputType = 'insertFromPaste'; ev.data = text;
@@ -86,7 +104,7 @@ module.exports = [
         if (c15) U.gasBasis.set('15C');
         for (const cat of Object.keys(U.CATEGORIES)) {
           const lab = U.CATEGORIES[cat][sys].label; if (!lab) continue;
-          for (const text of ['7 ' + lab, '7' + lab, '7 ' + lab.toUpperCase().replace('MSCF', 'MSCF')]) {
+          for (const text of ['7 ' + lab, (/^\d/.test(lab) ? '7 ' : '7') + lab /* a unit that starts with a digit needs its space */, '7 ' + lab.toUpperCase().replace('MSCF', 'MSCF')]) {
             if (/^7 (MPA·S|MMBTU|MJ|KJ)/.test(text) && text !== '7 ' + lab) continue;   // upper case would change M/m there; the exact spelling is tested
             const r = U.parseEntry(cat, text), want = U.convertCategory(7, cat, sys, 'imperial'); n++;
             if (r.error || !(Math.abs(r.value - want) <= 1e-9 * Math.max(1e-12, Math.abs(want)))) bad.push(cat + ' "' + text + '" → ' + (r.error || r.value) + ' want ' + want);
@@ -107,7 +125,7 @@ module.exports = [
       [['gasRate', '5 M', ['MSCFD', 'MMSCFD']], ['gasRate', '5 k'], ['gasRate', '5 Mm3/d'], ['gasRate', '5 kscm/d'], ['gasRateSmall', '5 MM']].forEach(([c, t, want]) => {
         const r = no(c, t); assert.strictEqual(r.choices.length, 2, t + ': two readings'); if (want) assert.deepStrictEqual(Array.from(r.choices, (x) => x.unit), want);
       });
-      no('pressure', '5 barg', /difference/); no('pressure', '5 psia', /difference/);
+      no('pressure', '5 barg', /does not tell gauge from absolute/); no('pressure', '5 psia', /does not tell gauge/);
       no('pressureG', '60 °C'); no('temperature', '5 bar'); no('length', '5 bbl'); no('pressureG', 'abc'); no('pressureG', '150 xyz', /xyz/); no('pressureG', ''); no('pressureG', 'bar');
       no('pressureG', '1.500,5 bar'); no('pressureG', '1.500,5'); no('pressureG', '12 13 14'); no('pressureG', '12 13 bar'); no('pressureG', '1,5 bar', /does not fit the number format/);
       assert.ok(!P('pressureG', '1,500.5 psi').error, 'groups that fit are read'); assert.strictEqual(P('pressureG', '1,500.5 psi').value, 1500.5);
@@ -380,6 +398,125 @@ module.exports = [
       assert.strictEqual(b.style.getPropertyValue('--ue-y'), '341px'); assert.strictEqual(b.style.getPropertyValue('--ue-x'), '29px');
       ins['--ue-sb'] = '0px'; boxIn(app).dispatchEvent(new G.InputEvent('input', { bubbles: true })); assert.strictEqual(b.style.getPropertyValue('--ue-y'), '602px', 'without an inset it fits below');
       app.key(boxIn(app), 'Escape'); G.getComputedStyle = gcs;
+    },
+  },
+  {
+    name: 'UT20 the characters a browser holds back are not lost: "- 10" is -10, "- 10 C" is 14 °F, "- 5 bar" is negative, "9-5/8" opens as typed',
+    wp: WP,
+    run(app, assert) {
+      open(app, 'choke');
+      const T = app.el('c_T'), P = app.el('c_P1');
+      clear(app, T); typeReal(app, T, '- 10'); assert.strictEqual(boxIn(app).value, '- 10'); app.key(boxIn(app), 'Enter'); assert.strictEqual(canon(app, 'c_T'), -10, '- 10');
+      clear(app, T); typeReal(app, T, '- 10 C'); app.key(boxIn(app), 'Enter'); near(assert, canon(app, 'c_T'), 14, '- 10 C');
+      clear(app, P); typeReal(app, P, '- 5 bar'); assert.ok(!boxText(app) || /= -72\.5188/.test(boxText(app)) || /or more/.test(boxText(app)), boxText(app)); app.key(boxIn(app), 'Escape');
+      const p = app.win.WTS_units.parseEntry; near(assert, p('pressureG', '- 5 bar').value, -500 / 6.89476, '- 5 bar'); near(assert, p('temperature', '− 10').value, -10, 'a real minus sign');
+      clear(app, T); typeReal(app, T, '-10'); assert.ok(!box(app), 'typed in one piece: no box'); assert.strictEqual(String(T.value), '-10'); app.change(T);
+      const d = app.document.createElement('div'); d.className = 'fg-item'; d.innerHTML = '<label>Pipe OD (in)</label><input type="number" id="zzod" value="">'; app.el('pgBody').appendChild(d); app.win.WTS_units.tagInput('zzod', 'lengthSmall');
+      typeReal(app, app.el('zzod'), '9-5/8'); assert.strictEqual(boxIn(app).value, '9-5/8'); assert.ok(/= 9\.625 in/.test(boxText(app)), boxText(app)); app.key(boxIn(app), 'Enter'); assert.strictEqual(+app.el('zzod').value, 9.625);
+    },
+  },
+  {
+    name: 'UT21 the 1,5 option off: "1,5" and "150,5 bar" are refused in words with one button for the other reading; "1,500" and "12,000,000" are grouped numbers; with the option on nothing opens',
+    wp: WP,
+    run(app, assert) {
+      open(app, 'choke');
+      const P = app.el('c_P1'), was = String(P.value), btns = () => app.findAll('.wts-ue-u button').map((b) => b.textContent);
+      const fresh = (t) => { clear(app, P); typeReal(app, P, t); };
+      fresh('1,'); assert.strictEqual(boxIn(app).value, '1,'); assert.ok(/Go on with the number/.test(boxText(app)) && app.find('.wts-ue-r').classList.contains('part'), boxText(app));
+      typeReal(app, P, '5'); assert.ok(/“1,5” does not fit the number format 1,234\.5\. The 1,5 button in the header switches the decimal comma on\./.test(boxText(app)), boxText(app)); assert.deepStrictEqual(Array.from(btns()), ['Take it as 1.5']);
+      app.key(boxIn(app), 'Enter'); assert.ok(box(app), 'refused'); assert.strictEqual(String(P.value), was); app.findAll('.wts-ue-u button')[0].click(); assert.ok(!box(app)); assert.strictEqual(String(P.value), '1.5'); assert.strictEqual(canon(app, 'c_P1'), 1.5);
+      fresh('1,500'); assert.ok(/= 1,500 psig/.test(boxText(app)), boxText(app)); app.key(boxIn(app), 'Enter'); assert.strictEqual(String(P.value), '1500');
+      const p = app.win.WTS_units.parseEntry; assert.strictEqual(p('pressureG', '12,000,000').value, 12000000);
+      [['12,75', '12.75'], ['150,5 bar', '150.5 bar'], ['1.500,5 bar', '1500.5 bar'], ['0,500', '0.500'], ['-0,5', '-0.5'], [',5', '0.5']].forEach(([t, want]) => { const e = p('pressureG', t); assert.ok(e.error, t); assert.deepStrictEqual(Array.from(e.choices, (c) => c.text), [want], t); });
+      assert.ok(p('pressureG', '1,50,000').error && !p('pressureG', '1,50,000').choices, 'no other reading to offer');
+      fresh('150,5 bar'); assert.strictEqual(boxIn(app).value, '150,5 bar'); app.findAll('.wts-ue-u button')[0].click(); near(assert, canon(app, 'c_P1'), 15050 / 6.89476, '150.5 bar', 1e-11);
+      P.focus(); assert.strictEqual(paste(app, P, '1,5'), true, 'pasted'); assert.deepStrictEqual(Array.from(btns()), ['Take it as 1.5']); app.key(boxIn(app), 'Escape'); near(assert, canon(app, 'c_P1'), 15050 / 6.89476, 'the value from before', 1e-11);
+      // a field that takes the number only
+      app.hook.nav('gensz'); app.flush(300); const g = app.el('gs_nm'); clear(app, g); typeReal(app, g, '12,5'); app.findAll('.wts-ue-u button')[0].click(); assert.strictEqual(String(g.value), '12.5');
+      app.win.WTS_a11y.decimalComma(true); app.flush(50); const h = app.el('gs_nm'); clear(app, h); const ev = new app.win.InputEvent('beforeinput', { bubbles: true, cancelable: true }); ev.inputType = 'insertText'; ev.data = ','; h.dispatchEvent(ev); assert.ok(!ev.defaultPrevented && !box(app), 'option on: as before'); app.win.WTS_a11y.decimalComma(false); app.flush(50);
+    },
+  },
+  {
+    name: 'UT22 there is always a way out: Cancel, or a second click elsewhere, which keeps the old value and says so; the box stays in the window when its field is scrolled away',
+    wp: WP,
+    run(app, assert) {
+      open(app, 'choke'); const W = app.win, el = app.el('c_P1'), was = String(el.value), btn = app.find('[onclick*="calcChoke("]');
+      const press = (t) => { const a = new W.MouseEvent('mousedown', { bubbles: true, cancelable: true }); t.dispatchEvent(a); const c = new W.MouseEvent('click', { bubbles: true, cancelable: true }); t.dispatchEvent(c); app.flush(50); return c.defaultPrevented; };
+      W.WTS_units.openEntry(el, '500 lb'); assert.strictEqual(press(btn), true, 'first click held'); assert.ok(boxIn(app));
+      assert.strictEqual(press(btn), false, 'the second one goes through'); assert.ok(!boxIn(app), 'closed'); assert.ok(app.el('c_res').textContent.length > 100, 'Calculate ran'); assert.strictEqual(String(el.value), was);
+      W.WTS_units.openEntry(el, '35 b'); press(btn); boxIn(app).value = '35 bb'; assert.strictEqual(press(btn), true, 'a changed text is looked at again'); const down = new W.MouseEvent('mousedown', { bubbles: true, cancelable: true }); app.document.body.dispatchEvent(down);
+      assert.ok(/“35 bb” was not set: the value is still /.test(app.find('.wts-ue').textContent), app.find('.wts-ue').textContent); app.fire(app.document.body, 'mousedown'); assert.ok(!box(app));
+      W.WTS_units.openEntry(el, ''); app.findAll('.wts-ue-f button').filter((b) => b.textContent === 'Cancel')[0].click(); assert.ok(!box(app)); assert.strictEqual(String(el.value), was);
+      app.resize(1280, 720); el.getBoundingClientRect = () => ({ left: 300, right: 600, top: -965, bottom: -929, width: 300, height: 36 });
+      W.WTS_units.openEntry(el, '35 b'); const b = box(app); b.getBoundingClientRect = () => ({ left: 0, top: 0, right: 300, bottom: 200, width: 300, height: 200 }); app.document.dispatchEvent(new W.Event('scroll')); assert.strictEqual(b.style.getPropertyValue('--ue-y'), '8px', 'above the window: at its top');
+      el.getBoundingClientRect = () => ({ left: 300, right: 600, top: 2000, bottom: 2036, width: 300, height: 36 }); app.document.dispatchEvent(new W.Event('scroll')); assert.strictEqual(b.style.getPropertyValue('--ue-y'), String(720 - 200 - 8) + 'px', 'below the window: at its foot');
+      app.key(boxIn(app), 'Escape');
+    },
+  },
+  {
+    name: 'UT23 the box opens inside the layer its field is in (full screen, aria-modal dialog); Esc closes the box only; a box whose panel is gone holds no click',
+    wp: WP,
+    run(app, assert) {
+      open(app, 'choke'); const W = app.win, D = app.document, lay = D.createElement('div'); lay.id = 'zzlay'; lay.setAttribute('role', 'dialog'); lay.setAttribute('aria-modal', 'true'); lay.innerHTML = '<div id="zzpan"><label>Min (psig)<input type="number" id="zzmin" value="3"></label></div>'; D.body.appendChild(lay);
+      let esc = 0; const onKey = (e) => { if (e.key === 'Escape') esc++; }; D.addEventListener('keydown', onKey, true);
+      typeReal(app, app.el('zzmin'), ' b'); assert.strictEqual(box(app).parentNode, lay, 'in the layer'); assert.ok(/Type the number only: this field is in psig\./.test(boxText(app)), boxText(app));
+      app.key(boxIn(app), 'Escape'); assert.ok(!box(app)); assert.strictEqual(esc, 0, 'the layer does not hear the Esc of the box'); app.key(app.el('zzmin'), 'Escape'); assert.strictEqual(esc, 1, 'its own it does');
+      const inner = D.createElement('div'); inner.innerHTML = '<input type="number" id="zzfs" aria-label="Max">'; D.body.appendChild(inner); Object.defineProperty(D, 'fullscreenElement', { configurable: true, value: inner }); typeReal(app, app.el('zzfs'), '1 b'); assert.strictEqual(box(app).parentNode, inner, 'in the full-screen element'); delete D.fullscreenElement;
+      inner.parentNode.removeChild(inner); const c = new W.MouseEvent('mousedown', { bubbles: true, cancelable: true }); D.body.dispatchEvent(c); assert.ok(!c.defaultPrevented, 'gone with its panel'); assert.strictEqual(W.WTS_units.openEntry(app.el('c_P1'), '2 bar'), true, 'and a new one opens'); app.key(boxIn(app), 'Escape');
+      D.removeEventListener('keydown', onKey, true); lay.parentNode.removeChild(lay);
+    },
+  },
+  {
+    name: 'UT24 "164 " stays 164 in a field of 64ths; the unit buttons after 10³ Sm³/d keep the number; Unit Conversions refuses 10 MM and 5 M and reads 20 m3/h of a liquid as liquid',
+    wp: WP,
+    run(app, assert) {
+      const U = app.win.WTS_units, P = U.parseEntry;
+      [['164 ', 164], ['1.64 ', 1.64], ['164', 164], ['20 64', 20], ['20/64', 20], ['20 64ths', 20], ['1/2 in', 32]].forEach(([t, v]) => near(assert, P('size64', t).value, v, JSON.stringify(t)));
+      open(app, 'choke'); clear(app, app.el('c_s1') || app.el('c_P1'));
+      const el = app.document.createElement('div'); el.className = 'fg-item'; el.innerHTML = '<label>Gas (MMSCFD)</label><input type="number" id="zzg" value="1">'; app.el('pgBody').appendChild(el); U.tagInput('zzg', 'gasRate');
+      const pick = (u) => app.findAll('.wts-ue-u button').filter((b) => b.textContent === u)[0].click();
+      U.openEntry(app.el('zzg'), '283 '); pick('10³ Sm³/d'); assert.strictEqual(boxIn(app).value, '283 10³ Sm³/d'); near(assert, app.findAll('.wts-ue').length, 1); pick('MSCFD'); assert.strictEqual(boxIn(app).value, '283 MSCFD'); app.key(boxIn(app), 'Enter'); near(assert, canon(app, 'zzg'), 0.283, 'MSCFD', 1e-9);
+      app.hook.nav('units'); app.flush(300); const said = (t) => { U.openEntry(app.el('uc_val'), t); const s = boxText(app); return s; }, tab = (n) => { app.findAll('#pgBody .tab-btn').filter((b) => b.textContent === n)[0].click(); app.flush(20); };
+      tab('Gas Flow Rate'); assert.ok(/“MM” can be read in more than one way/.test(said('10 MM')), boxText(app)); assert.deepStrictEqual(app.findAll('.wts-ue-u button').map((b) => b.textContent).join(), 'MMSCF/D'); app.key(boxIn(app), 'Escape');
+      assert.ok(/more than one way/.test(said('5 M'))); pick('MSCF/D'); app.key(boxIn(app), 'Enter'); assert.deepStrictEqual([String(app.el('uc_val').value), app.el('uc_from').value], ['5', 'MSCF/D']);
+      tab('Liquid Flow Rate'); said('20 m3/h'); app.key(boxIn(app), 'Enter'); assert.deepStrictEqual([app.find('#pgBody .tab-btn.active').textContent, app.el('uc_from').value], ['Liquid Flow Rate', 'm3/hr']); app.el('uc_to').value = 'BPD'; app.change(app.el('uc_to'));
+      near(assert, +String(app.el('uc_res').value).replace(/,/g, ''), 480 / 0.158987294928, '20 m³/h = 480 m³/d in BPD', 1e-6);
+      assert.ok(/not a unit of this page/.test(said('20 ft3/h'))); app.key(boxIn(app), 'Escape'); said('5 MMscfd'); assert.ok(/opens Gas Flow Rate/.test(boxText(app)), boxText(app)); app.key(boxIn(app), 'Escape');
+    },
+  },
+  {
+    name: 'UT25 Esc brings the value back and with it the marks: the result of the same inputs is not "out of date"; a mark from an earlier edit stays',
+    wp: WP,
+    run(app, assert) {
+      open(app, 'aga3'); app.find('[onclick*="calcAGA3("]').click(); app.flush(50); const el = app.el('a_dP'), old = () => app.findAll('#a_res .wts-stale').length;
+      assert.strictEqual(old(), 0); clear(app, el); typeReal(app, el, '60 mb'); assert.ok(old() > 0, 'marked while typing'); app.key(boxIn(app), 'Escape'); assert.strictEqual(String(el.value), '50'); assert.strictEqual(old(), 0, 'taken back'); assert.strictEqual(app.findAll('#a_res > .rp-skip').length, 0, 'and in the exports again');
+      app.input('a_Tf', '70'); const n = old(); assert.ok(n > 0); clear(app, el); typeReal(app, el, '60 mb'); app.key(boxIn(app), 'Escape'); assert.strictEqual(old(), n, 'the other edit still counts');
+    },
+  },
+  {
+    name: 'UT26 the shown number typed again is stored as typed; a small Metric value reads in Imperial as it is calculated',
+    wp: WP,
+    run(app, assert) {
+      open(app, 'choke'); metric(app, true); app.input('c_P1', '7000'); metric(app, false); const el = app.el('c_P1');
+      assert.strictEqual(String(el.value), '1015.3'); near(assert, canon(app, 'c_P1'), 7000 / 6.89476, 'only looked at', 1e-10);
+      clear(app, el); typeReal(app, el, '1015.3'); app.change(el); assert.strictEqual(canon(app, 'c_P1'), 1015.3, 'typed');
+      metric(app, true); app.input('c_P1', '7000'); metric(app, false); clear(app, el); typeReal(app, el, '99 b'); app.key(boxIn(app), 'Escape'); near(assert, canon(app, 'c_P1'), 7000 / 6.89476, 'Esc brings the exact value back', 1e-10);
+      const d = app.document.createElement('div'); d.className = 'fg-item'; d.innerHTML = '<label>Roughness (in)</label><input type="number" id="zzr" value="0.0018">'; app.el('pgBody').appendChild(d); app.win.WTS_units.tagInput('zzr', 'lengthSmall');
+      metric(app, true); app.input('zzr', '0.0015'); metric(app, false); near(assert, +app.el('zzr').value, 0.0015 / 25.4, 'on screen', 1e-5); near(assert, canon(app, 'zzr'), 0.0015 / 25.4, 'calculated', 1e-10);
+      metric(app, true); app.input('zzr', '0.0472'); metric(app, false); near(assert, +app.el('zzr').value, 0.0472 / 25.4, '0.0472 mm', 1e-3);
+    },
+  },
+  {
+    name: 'UT27 words: a unit is named only when the label holds one; a plain psi field and a fraction in a pressure field; no promise of letters or Esc on a touch screen',
+    wp: WP,
+    run(app, assert) {
+      open(app, 'choke'); const U = app.win.WTS_units, body = app.el('pgBody'), W = app.win;
+      const ask = (lab) => { const d = app.document.createElement('div'); d.className = 'fg-item'; d.innerHTML = '<label>' + lab + '</label><input type="number" value="1">'; body.appendChild(d); U.openEntry(d.querySelector('input'), '5 zz'); const s = boxText(app); app.key(boxIn(app), 'Escape'); return s; };
+      ['Pressure (flowing)', 'Probe (bore)', 'pH, measured', 'Exponent n (gas)', 'Temperature (for calculated Z)'].forEach((l) => assert.strictEqual(ask(l), 'Type the number only.', l)); assert.strictEqual(ask('Sodium, mg/L'), 'Type the number only: this field is in mg/L.'); assert.strictEqual(ask('Load (kW)'), 'Type the number only: this field is in kW.');
+      assert.ok(/does not tell gauge from absolute: type the unit without/.test(U.parseEntry('pressure', '5000 psia').error)); assert.ok(/is a fraction: type it as a decimal number\./.test(U.parseEntry('pressureG', '3 1/2').error)); assert.ok(/add the unit \(in\)/.test(U.parseEntry('length', '3 1/2').error));
+      const el = app.el('c_P1'), mm = W.matchMedia, bad = () => { el.focus(); const ev = new W.InputEvent('beforeinput', { bubbles: true, cancelable: true }); ev.inputType = 'insertText'; ev.data = '1'; el.dispatchEvent(ev); const v = el.value; el.value = ''; Object.defineProperty(el, 'validity', { configurable: true, value: { badInput: true } }); app.change(el); delete el.validity; const t = app.find('.wts-ue').textContent; app.fire(app.document.body, 'mousedown'); assert.strictEqual(String(el.value), String(v)); return t; };
+      assert.ok(/Type the number, a space and the unit\./.test(bad())); W.matchMedia = (q) => ({ matches: /pointer: coarse/.test(q), addEventListener() {}, removeEventListener() {} });
+      { const n = bad(); assert.ok(/Type the number only\.$/.test(n), n); } U.openEntry(el, '5 b'); assert.ok(!/Esc|Enter/.test(app.find('.wts-ue').textContent)); assert.ok(app.findAll('.wts-ue-f button').length === 2); app.key(boxIn(app), 'Escape'); W.matchMedia = mm;
     },
   },
 ];

@@ -1134,7 +1134,9 @@
         var cat = CATEGORIES[category];
         var cfg = cat && cat[system];
         if (cfg && typeof cfg.dp === 'number') return Number(value.toFixed(cfg.dp));
-        return (Math.abs(value) >= 100) ? Number(value.toFixed(1)) : Number(value.toFixed(4));
+        var r = (Math.abs(value) >= 100) ? Number(value.toFixed(1)) : Number(value.toFixed(4));
+        // a small value (a roughness of 0.0015 mm = 0.0000590551 in) must not read 0.0001 while 0.0000590551 is calculated
+        return system === 'imperial' && Math.abs(r - value) > 1e-3 * Math.abs(value) ? Number(value.toPrecision(6)) : r;
     }
 
     // Convert one input element's displayed value fromSys -> toSys.
@@ -2140,7 +2142,7 @@
     // (only when a result is already on screen).
     var BASE_RECALC = {
         aga3: ['calcAGA3', 'a_res'], oilgas: ['calcOilGas', 'og_res'], gascalc: ['calcGasVel', 'gv_res'],
-        choke: ['calcChoke', 'c_res'],
+        choke: ['calcChoke', 'c_res'], chokeflow: ['calcChokeGas', 'cf_gres'],
         // 5.0 Wave 0 (units-48-02): the 4.8 _baseCond callers on Separator Rating / Handling and the Indirect Heater
         seprate: ['calcSepRate', 'sr_res'], sephand: ['calcSepHandling', 'sh_res'], heater: ['calcHeater', 'ih_res']
     };
@@ -2625,9 +2627,9 @@
     function _entryDc() { var F = G.WTS_numFormat; return !!(F && typeof F.decimalComma === 'function' && F.decimalComma()); }
     // A number in the app's number format (NaN = none). With the decimal comma off, "1.500,5" does not fit it.
     function _entryNum(s) {
-        s = String(s).trim().replace(/^−/, '-');
+        s = String(s).trim().replace(/^−/, '-').replace(/^([-+])\s+/, '$1');
         var F = G.WTS_numFormat, dc = _entryDc();
-        if (!dc && /^[-+]?\d{1,3}(\.\d{3})+,\d+$/.test(s)) return NaN;
+        if (!dc && (/^[-+]?\d{1,3}(\.\d{3})+,\d+$/.test(s) || /^[-+]?0\d*,/.test(s))) return NaN;   // "0,500" is no thousand
         if (F && typeof F.parse === 'function') return F.parse(s, dc);
         return /^[-+]?(\d+\.?\d*|\.\d+)([eE][-+]?\d+)?$/.test(s) ? parseFloat(s) : NaN;
     }
@@ -2651,6 +2653,20 @@
         return F && typeof F.format === 'function' ? F.format(v, 0, Math.min(d, 12)) : String(Number(v.toFixed(Math.min(d, 12))));
     }
     function _entryErr(msg, choices) { var o = { error: msg }; if (choices) o.choices = choices; return o; }
+    // A comma that is no thousands comma ("1,5", "150,5 bar"; 1,5 switched off): refused, with the other reading on one button.
+    function _entryComma(num, rest) {
+        num = String(num).trim().replace(/^−/, '-').replace(/^([-+])\s+/, '$1');
+        if (_entryDc() || num.indexOf(',') === -1) return null;
+        var m = /^([-+]?)(\d{1,3}(?:\.\d{3})+|\d*),(\d+)$/.exec(num), v = m ? (m[1] === '-' ? '-' : '') + (m[2].replace(/\./g, '').replace(/^0+(?=\d)/, '') || '0') + '.' + m[3] + (rest ? ' ' + rest : '') : '';
+        return _entryErr('“' + num + '” does not fit the number format 1,234.5. The 1,5 button in the header switches the decimal comma on.', m ? [{ unit: 'Take it as ' + v, text: v, take: true }] : null);
+    }
+    // text that a number can still come out of: "-", "1,", "9-5/" where fractions are read
+    function _entryGoOn(t, frac) {
+        if (!/^[-+−]\s*$/.test(t) && !(!_entryDc() && /^[-+−]?\s*\d[\d,.]*,$/.test(t)) && !(frac && /^\d+[\s-]+\d*\s*\/?$|^\d+\s*\/$/.test(t))) return null;
+        var e = _entryErr('Go on with the number.'); e.partial = true; return e;
+    }
+    // "64" and "10³ Sm³" start with a digit: they are a unit only after a space ("20 64ths"), never the end of a number ("164")
+    function _entryCuts(t, i) { return /[\d.,]/.test(t.charAt(i)) && /[\d.,]/.test(t.charAt(i - 1)); }
     function parseEntry(cat, text, opts) {
         opts = opts || {};
         var T = _entryTable(cat), t = String(text == null ? '' : text).trim();
@@ -2658,14 +2674,15 @@
         if (t === '') return _entryErr('Type a number and its unit.');
         var units = T.list.filter(function (d) { return !!d.u; }).map(function (d) { return d.u; });
         var ex = units.length > 1 ? ' It can be typed in ' + units.join(', ') + '.' : units.length ? ' The unit here is ' + units[0] + '.' : ' This field has no unit.';
-        var d = null, n = NaN, i, u, k, uk = '', note = [], hadUnit = true;
+        var d = null, n = NaN, i, u, k, uk = '', note = [], hadUnit = true, nt = t;
         // the unit is the longest known spelling at the END of the text that leaves a number before it ("10³ Sm³/d" and "1/psi" start with digits)
         for (i = 1; i < t.length && !d; i++) {
             u = t.slice(i); k = _ukey(u);
+            if (_entryCuts(t, i)) continue;
             if (!k || !Object.prototype.hasOwnProperty.call(T.by, k)) continue;
             n = _entryNum(t.slice(0, i));
             if (!isFinite(n) && T.frac && T.by[k].u === 'in') { n = _entryFrac(t.slice(0, i)); }
-            if (isFinite(n)) { d = T.by[k]; uk = k; }
+            if (isFinite(n)) { d = T.by[k]; uk = k; nt = t.slice(0, i).trim(); }
         }
         if (!d) {                        // a number alone, or a fraction of an inch
             n = _entryNum(t);
@@ -2678,9 +2695,11 @@
             }
         }
         if (!d) {
+            var go = _entryGoOn(t, T.frac); if (go) return go;
             var m = /^([-+−]?[\d.,\s\u00a0\u202f\/]*\d(?:[eE][-+]?\d+)?)\s*([\s\S]*)$/.exec(t), rest = m ? m[2].trim() : t, num = m ? m[1].trim() : '';
             if (!m || rest === t) return _entryErr('Type a number first, then the unit.');
             if (!isFinite(_entryNum(num)) && !isFinite(_entryFrac(num))) {
+                var cm = _entryComma(num, rest); if (cm) return cm;
                 if (/,/.test(num)) return _entryErr('“' + num + '” does not fit the number format ' + (_entryDc() ? '1234,5' : '1,234.5') + '. The 1,5 button in the header changes the format.');
                 return _entryErr('“' + num + '” is not one number.');
             }
@@ -2688,13 +2707,13 @@
                 var rk = _ukey(rest), A = ENTRY_AMBIG[rk.replace(/\/d$/, '')] || ENTRY_AMBIG[rk.length > 1 ? rk.replace(/d$/, '') : rk] || null;
                 if (A) return _entryErr('“' + rest + '” can be read in more than one way. Pick the one you mean:', A.map(function (x) { var q = T.amb === '/d' ? (/^M*SCF$/.test(x) ? x + 'D' : x + '/d') : x; return { unit: q, text: num + ' ' + q }; }));
             }
-            if (rest === '') return _entryErr('“' + num + '” is a fraction: add the unit (in).');
+            if (rest === '') return _entryErr('“' + num + '” is a fraction: ' + (T.frac ? 'add the unit (in).' : 'type it as a decimal number.'));
             var pk = _ukey(rest), part = !!pk && Object.keys(T.by).some(function (x) { return x.indexOf(pk) === 0; });
             u = _entryErr((part ? 'Go on with the unit.' : '“' + rest + '” is not a unit this field knows.') + ex);
             if (part) u.partial = true;
             return u;
         }
-        if (d.diff) return _entryErr('This is a pressure difference: type it without (g) or (a).');
+        if (d.diff) return _entryErr('This field does not tell gauge from absolute: type the unit without (g) or (a).');
         var c = _entryToCanon(cat, d, n);
         if (d.atm) {
             var A0 = opts.atm || _entryAtm(null);
@@ -2708,7 +2727,7 @@
             else if (/Sm³/.test(d.u)) note.push('Sm³ at ' + (gasBasisGet() === '15C' ? '15 °C / 101.325 kPa' : 'the same standard conditions as the scf'));
             else note.push('scf at ' + (baseGet().perCalc ? 'this calculator’s standard conditions' : baseText(baseGet())));
         }
-        return { value: Number(c.toPrecision(12)), unit: d.u, n: n, basisNote: note.join('; ') };
+        return { value: Number(c.toPrecision(12)), unit: d.u, n: n, basisNote: note.join('; '), num: nt };
     }
     // A number and a unit out of lists of names (Unit Conversions): groups = [{key, units}], the open quantity first. A spelling of the open
     // quantity wins, then an exact name of another one, then another spelling. → {n, unit, group, note} | {error, partial}; unit '' = a bare number.
@@ -2724,20 +2743,27 @@
                 [ENTRY_ALIAS, ENTRY_ALIAS2].forEach(function (A) { Object.keys(A).forEach(function (c) { var L = [c].concat(A[c]); if (L.indexOf(k) !== -1) L.forEach(function (a) { put(i ? other : exact, a, g.key, u); }); }); });
             });
         });
-        var find = function (k) { return has.call(exact, k) ? exact[k] : has.call(other, k) ? other[k] : null; }, i, k, n = NaN, d = null, note = '';
+        var find = function (k) { return has.call(exact, k) ? exact[k] : has.call(other, k) ? other[k] : null; }, i, k, n = NaN, d = null, note = '', nt = t;
         if (t === '') return _entryErr('Type a number and its unit.');
+        var g0 = groups && groups[0] || { key: '', units: [] }, gas0 = /gas/i.test(g0.key), liq0 = /liquid/i.test(g0.key), am = /^([-+−]?\s*[\d.,]*\d(?:[eE][-+]?\d+)?)\s*([a-z]+\d?)\s*(\/\s*d(?:ay)?|pd|d)?$/i.exec(t);
+        // with a gas quantity open "10 MM" is no 10 mm and "5 M" no 5 m: refused with the readings to pick, as in the gas fields of the other pages
+        if (gas0 && am && isFinite(_entryNum(am[1])) && has.call(ENTRY_AMBIG, _ukey(am[2])) && !g0.units.some(function (u) { return _ukey(u) === _ukey(am[2] + (am[3] || '')); }))
+            return _entryErr('“' + (am[2] + (am[3] || '')) + '” can be read in more than one way (' + ENTRY_AMBIG[_ukey(am[2])].join(', ') + '). Pick the one you mean:', g0.units.filter(function (u) { return /^M+SCF/.test(u) && (_ukey(am[2]) !== 'mm' || /^MM/.test(u)); }).map(function (u) { return { unit: u, text: am[1] + ' ' + u }; }));
         for (i = 1; i < t.length && !d; i++) {
             k = _ukey(t.slice(i));
+            if (_entryCuts(t, i)) continue;
             var p = press.exec(k), x = k ? find(k) || (p ? find(p[1]) : null) : null;
-            if (!x) continue;
+            if (!x || (liq0 && /gas/i.test(x.group) && !/[sm]cf|[sn]m3|[sn]cm/.test(k))) continue;   // a volume rate typed for a liquid is no gas
             n = _entryNum(t.slice(0, i));
             if (!isFinite(n) && x.unit === 'in') n = _entryFrac(t.slice(0, i));
-            if (isFinite(n)) { d = x; if (p && !find(k)) note = 'gauge and absolute are not told apart here: the number is converted as it stands'; }
+            if (isFinite(n)) { d = x; nt = t.slice(0, i).trim(); if (p && !find(k)) note = 'gauge and absolute are not told apart here: the number is converted as it stands'; }
         }
         if (!d && isFinite(n = _entryNum(t))) d = { group: groups[0].key, unit: '' };
-        if (d) return { n: n, unit: d.unit, group: d.group, note: note };
+        if (d) return { n: n, unit: d.unit, group: d.group, note: note, num: nt };
+        var go = _entryGoOn(t, true); if (go) return go;
         var m = /^([-+−]?[\d.,\s\u00a0\u202f\/]*\d(?:[eE][-+]?\d+)?)\s*([\s\S]*)$/.exec(t), rest = m ? m[2].trim() : '';
         if (!m) return _entryErr('Type a number first, then the unit.');
+        var cm = isFinite(_entryNum(m[1])) || isFinite(_entryFrac(m[1])) ? null : _entryComma(m[1], rest); if (cm) return cm;
         if (!isFinite(_entryNum(m[1])) && !isFinite(_entryFrac(m[1]))) return _entryErr('“' + m[1].trim() + '” is not one number in the format ' + (_entryDc() ? '1234,5' : '1,234.5') + '.');
         k = _ukey(rest);
         var part = !!k && Object.keys(exact).concat(Object.keys(other)).some(function (a) { return a.indexOf(k) === 0; }), e = _entryErr(part || !rest ? 'Go on with the unit.' : '“' + rest + '” is not a unit of this page.');
@@ -2759,6 +2785,7 @@
     }
 
     // ── the box ──
+    var _ueQuiet = false;                // the events of _entryBack are no typing
     var _ue = null;                      // {el, spec, ov, inp, …} while it is open
     var _ueT = typeof WeakMap === 'function' ? new WeakMap() : null;   // number field → {v, memo}: the value before the edit that is going on
     function _isNumEl(t) { return !!(t && t.nodeType === 1 && String(t.localName || t.tagName || '').toLowerCase() === 'input' && String(t.getAttribute('type') || '').toLowerCase() === 'number'); }
@@ -2773,10 +2800,20 @@
         if (!s && el.getAttribute) s = el.getAttribute('aria-label') || el.getAttribute('placeholder') || '';
         return s.replace(/\s+/g, ' ').trim();
     }
+    // Is it the name of a unit? Only then a refusal says "this field is in …" (a label can end in "(flowing)" or ", measured").
+    var _knownU = null;
+    function _isUnitName(u) {
+        if (!_knownU) {
+            _knownU = {};
+            ['%', '% wt', 'wt %', 'vol %', 'mol %', '% mol', '% vol', 'ppm', 'ppb', 'mg/L', 'g/L', 'g/mL', 'mm²', 'µm', 'mV', 'V', 'mA', 'A', 'W', 'kW', 'MW', 'kVA', 'kVAr', 'kWh', 'Ω', 'ohm', 'Hz', 'rpm', 'dB', 'dBA', 'deg', '°', 'mil', 'mm/yr', 'cSt', 'mPa·s', 'lb/ft', 'kg/m', 'SG', 'API', 'g/mol', 'lb/lbmol', 'kg/kmol', 'J', 'kJ', 'years', 'yr', 'days', 'weeks', 'SPM', 'strokes/min', 'scfm', 'acfm', 'cfm', 'darcy', 'md', 'mils', 'inHg', 'mmHg', 'atm', 'ksi', 'lb/MMscf', 'psi²/cp'].forEach(function (x) { _knownU[_ukey(x)] = 1; });
+            Object.keys(CATEGORIES).concat('size64').forEach(function (c) { if (c !== 'count') { var T = _entryTable(c); if (T) Object.keys(T.by).forEach(function (k) { _knownU[k] = 1; }); } });
+        }
+        return Object.prototype.hasOwnProperty.call(_knownU, _ukey(u)) || /^64ths/i.test(u);
+    }
     // the unit words of a label: "Rate (BPD)", "Sodium, mg/L", "RO Size (64ths in)"
     function _labelUnitOf(lab) {
         var m = /\(([^()]*(?:\([^()]*\)[^()]*)*)\)\s*$/.exec(lab) || /,\s*([^,\s][^,]*)$/.exec(lab), u = m ? m[1].split(/[,;]/)[0].trim() : '';
-        return u && u.length <= 18 && !/=|^(optional|blank|typed|fraction|assumed|valve|legacy|rated|excl|dimensionless|single)/i.test(u) ? u : '';
+        return u && u.length <= 18 && !/=|^(optional|blank|typed|fraction|assumed|valve|legacy|rated|excl|dimensionless|single)/i.test(u) && _isUnitName(u) ? u : '';
     }
     // what a field takes: {cat, tagged} | {cat, unit} (a fixed unit) | {unit: words of the label} (number only)
     function _entrySpec(el) {
@@ -2823,6 +2860,8 @@
             var s = String(text).trim(), n = _entryNum(s), u = spec.unit, i;
             for (i = 1; i < s.length && !isFinite(n) && u; i++) if (_ukey(s.slice(i)) === _ukey(u)) n = _entryNum(s.slice(0, i));
             if (isFinite(n)) return { value: n, unit: u, shown: { text: String(n), v: n, unit: u } };
+            var go = _entryGoOn(s, false); if (go) return go;
+            var cm = /^[-+−]?\s*[\d.,]+$/.test(s) ? _entryComma(s, '') : null; if (cm) return cm;
             return _entryErr('Type the number only' + (u ? ': this field is in ' + u : '') + '.');
         }
         var r = parseEntry(spec.cat, text, { atm: _entryAtm(el), unit: spec.tagged ? '' : spec.unit });
@@ -2848,12 +2887,26 @@
         }
     }
     function _entryBefore(el) { var b = _ueT && _ueT.get(el); return b || { v: String(_nget(el)), memo: el.__wts_memo || null }; }
+    // The edit that is going on in a number field: {v, memo} from before it, raw = the characters typed so far (while they are no number yet the
+    // browser gives '' for "-" or "9-"), typed = something was typed, unmark = puts the page's "out of date" marks back as they were.
+    function _ueEdit(el) {
+        var b = _ueT && _ueT.get(el);
+        if (!b) { b = { v: String(_nget(el)), memo: el.__wts_memo || null, raw: String(_nget(el)), typed: false, unmark: typeof G.__wtsStaleMarks === 'function' ? G.__wtsStaleMarks() : null }; if (_ueT) _ueT.set(el, b); }
+        return b;
+    }
+    function _ueRaw(el) {                // the text in the field now, as typed
+        var v = String(_nget(el)), b = _ueT && _ueT.get(el);
+        return v === '' && b && el.validity && el.validity.badInput ? b.raw : v;
+    }
     // The value from before the edit. Up to here the field fired 'input' only (its digits before the unit), so 'input' takes them back.
     function _entryBack(el, both) {
         var b = _entryBefore(el);
         if (String(_nget(el)) === b.v && !both) { el.__wts_memo = b.memo; return; }
         _nset(el, b.v); el.__wts_memo = b.memo;
-        if (both) _fieldEvents(el); else try { el.dispatchEvent(new Event('input', { bubbles: true })); } catch (e) { /* no Event */ }
+        _ueQuiet = true;
+        try { if (both) _fieldEvents(el); else el.dispatchEvent(new Event('input', { bubbles: true })); } catch (e) { /* no Event */ }
+        _ueQuiet = false;
+        if (both && b.unmark) b.unmark();
     }
     var UE_CSS = '.wts-ue{position:fixed;left:var(--ue-x,8px);top:var(--ue-y,8px);z-index:100000;width:300px;max-width:calc(100vw - 16px);box-sizing:border-box;padding:12px;background:var(--bg2,#161b22);color:var(--text,#e6edf3);border:1px solid var(--accent,#f0883e);border-radius:8px;box-shadow:0 12px 32px rgba(0,0,0,.5);font-size:13px;line-height:1.4}' +
         '.wts-ue-l{color:var(--text2,#8b949e);margin-bottom:6px}.wts-ue input{width:100%;box-sizing:border-box;font:inherit;font-size:16px;padding:8px 10px;background:var(--bg,#0d1117);color:var(--text,#e6edf3);border:1px solid var(--border,#30363d);border-radius:6px}' +
@@ -2874,7 +2927,8 @@
         var cs = null; try { cs = G.getComputedStyle(_ue.ov); } catch (e) {}
         var ins = function (k) { return 8 + ((cs && cs.getPropertyValue && parseFloat(cs.getPropertyValue(k))) || 0); }, T = ins('--ue-st'), B = ins('--ue-sb');   // the iPhone insets (ios-styles.css)
         var w = b.width || 300, h = b.height || 190, x = Math.max(8, Math.min(r.left, W - w - 8)), y = r.bottom + 4;
-        if (y + h > H - B) y = r.top - h - 4 >= T ? r.top - h - 4 : Math.max(T, H - h - B);
+        if (y + h > H - B) y = r.top - h - 4 >= T ? r.top - h - 4 : H - h - B;
+        y = Math.max(T, Math.min(y, H - h - B));      // the field scrolled out of the window: the box stays in it (it holds the clicks)
         _ueAt(_ue.ov, x, y);
     }
     function _ueAt(b, x, y) { b.style.setProperty('--ue-x', Math.round(x) + 'px'); b.style.setProperty('--ue-y', Math.round(y) + 'px'); }
@@ -2901,9 +2955,14 @@
     // a unit button: the number stays and takes that unit; a value the box itself filled in is converted instead
     function _uePick(u) {
         var U = _ue; if (!U) return;
+        var c = U.last && U.last.choices ? U.last.choices.filter(function (x) { return x.unit === u; })[0] : null;
+        if (c && c.take) { U.inp.value = c.text; _ueSet(true); return; }         // "Take it as 1.5": says what it does, and does it
         if (U.filled !== null && U.inp.value === U.filled) { U.filled = U.inp.value = _ueText(U, u); }
         else {
             var m = /^\s*([-+−]?[\d.,\s\u00a0\u202f\/]*\d(?:[eE][-+]?\d+)?)/.exec(U.inp.value), k = m ? m[1].trim() : '';
+            // the unit in the box can start with digits itself (283 10³ Sm³/d): the number is the one that was read, else the first one
+            if (U.last && !U.last.error && U.last.num != null) k = U.last.num;
+            else if (k && !isFinite(_entryNum(k)) && !isFinite(_entryFrac(k)) && k.indexOf(',') === -1) { k = k.split(/[\s\u00a0\u202f]+/)[0]; }
             U.inp.value = k ? k + ' ' + u : u;
         }
         _ueShow();
@@ -2923,6 +2982,8 @@
         _ue = null;
         if (U.ov.parentNode) U.ov.parentNode.removeChild(U.ov);
         ['mousedown', 'click'].forEach(function (t) { document.removeEventListener(t, _ueOutside, true); });
+        ['fullscreenchange', 'webkitfullscreenchange'].forEach(function (t) { document.removeEventListener(t, _ueFs); });
+        if (G.removeEventListener) G.removeEventListener('keydown', _ueKeyCap, true);
         document.removeEventListener('scroll', _uePlace, true);
         if (G.removeEventListener) G.removeEventListener('resize', _uePlace);
         if (_ueT) _ueT['delete'](U.el);
@@ -2943,13 +3004,29 @@
         _ueClose(focus);
         return true;
     }
-    function _ueCancel(focus) { if (_ue) { _ue.busy = true; _ueClose(focus); } }   // the field holds the value from before the edit since the box opened
+    // Esc, Cancel, or a second click elsewhere: the field holds the value from before the edit since the box opened, and the marks go back with it
+    function _ueCancel(focus) {
+        if (!_ue) return;
+        var b = _ueT && _ueT.get(_ue.el);
+        _ue.busy = true;
+        if (b && b.unmark) b.unmark();
+        _ueClose(focus);
+    }
+    // full screen was left (Esc does that before any script hears of it) or the page behind drew itself again without the box
+    function _ueFs() { if (_ue && (_ue.ov.isConnected === false || _ueLive(_ue).isConnected === false)) _ueCancel(false); }
     // Leaving with the mouse is leaving a field: the value is set before the click acts (Calculate must not run on the value from before);
-    // a text that cannot be read keeps the box open, and that click does nothing.
+    // a text that cannot be read keeps the box open, and that click does nothing. The next one leaves: the old value stays, and it is said.
     function _ueOutside(ev) {
         var U = _ue; if (!U || (U.ov.contains && U.ov.contains(ev.target))) { if (U) U.hold = false; return; }
+        if (U.ov.isConnected === false) { _ueCancel(false); return; }             // gone with the panel it was in: nothing to hold
         if (ev.type === 'click' && !U.hold) return;
+        if (ev.type === 'mousedown' && U.refused === U.inp.value) {
+            var el = _ueLive(U), t = U.inp.value.trim(); _ueCancel(false);
+            _ueNote(el, (t ? '“' + t + '” was not set' : 'Nothing was set') + (String(_nget(el)) === '' ? ': the field is empty.' : ': the value is still ' + _nget(el) + '.'));
+            return;
+        }
         if (ev.type === 'mousedown' && _ueSet(false)) return;
+        if (ev.type === 'mousedown') U.refused = U.inp.value;
         U.hold = ev.type === 'mousedown';
         ev.preventDefault(); if (ev.stopImmediatePropagation) ev.stopImmediatePropagation(); else ev.stopPropagation();
     }
@@ -2963,10 +3040,24 @@
         if (!_ue) return;
         var k = ev.key, el = _ue.el;
         if (k === 'Enter' && String(ev.target && ev.target.localName) !== 'button') { ev.preventDefault(); ev.stopPropagation(); _ueSet(true); }
-        else if (k === 'Escape') { ev.preventDefault(); ev.stopPropagation(); _ueCancel(true); }
+        else if (k === 'Escape' || k === 'Esc') { ev.preventDefault(); ev.stopPropagation(); _ueCancel(true); }
         else if (k === 'Tab' && ev.target === _ue.inp) { ev.preventDefault(); ev.stopPropagation(); if (_ueSet(false)) _ueNext(el, ev.shiftKey); }
         else ev.stopPropagation();
     }
+    // Esc and Tab in the box belong to it: a full-screen layer listens on the document before the box hears them
+    function _ueKeyCap(ev) {
+        if (!_ue || !_ue.ov.contains || !_ue.ov.contains(ev.target) || !/^(Escape|Esc|Tab)$/.test(ev.key)) return;
+        _ueKey(ev);
+        if (ev.defaultPrevented && ev.stopImmediatePropagation) ev.stopImmediatePropagation();
+        else if (ev.key === 'Tab') ev.stopPropagation();
+    }
+    // Where the box goes: into the open dialog or the full-screen layer its field is in (what is outside is inert or not drawn), else the page.
+    function _ueHost(el) {
+        var fs = document.fullscreenElement || document.webkitFullscreenElement || null;
+        return (el.closest && el.closest('dialog[open]')) || (fs && fs !== el && fs.contains && fs.contains(el) && fs !== document.documentElement ? fs : null) || (el.closest && el.closest('[role="dialog"][aria-modal="true"]')) || document.body;
+    }
+    // A finger, no keyboard to speak of: the number pad has no letters and there is no Esc.
+    function _ueTouch() { try { return !!(G.matchMedia && G.matchMedia('(hover: none) and (pointer: coarse)').matches); } catch (e) { return false; } }
     function _ueStyle() {
         if (_byId('wts_ue_css')) return;
         var st = document.createElement('style'); st.id = 'wts_ue_css'; st.textContent = UE_CSS; (document.head || document.body).appendChild(st);
@@ -2984,19 +3075,22 @@
         var res = document.createElement('div'); res.className = 'wts-ue-r'; res.setAttribute('role', 'status');
         var un = document.createElement('div'); un.className = 'wts-ue-u';
         var ft = document.createElement('div'); ft.className = 'wts-ue-f';
-        var ht = document.createElement('span'); ht.textContent = 'Enter sets it · Esc leaves it';
+        var ht = document.createElement('span'); ht.textContent = _ueTouch() ? '' : 'Enter sets it · Esc leaves it';
+        var no = document.createElement('button'); no.type = 'button'; no.textContent = 'Cancel'; no.setAttribute('title', 'Keep the value from before');
+        no.addEventListener('click', function () { _ueCancel(true); });
         var ok = document.createElement('button'); ok.type = 'button'; ok.textContent = 'Set';
         ok.addEventListener('click', function () { _ueSet(true); });
-        ft.appendChild(ht); ft.appendChild(ok);
+        [ht, no, ok].forEach(function (x) { ft.appendChild(x); }); ht.style.flex = '1';
         [lab, inp, res, un, ft].forEach(function (x) { ov.appendChild(x); });
-        _ue = { el: el, spec: spec, ov: ov, inp: inp, res: res, units: un, filled: null, last: null, busy: false, hold: false };
-        if (_ueT && !_ueT.has(el)) _ueT.set(el, { v: String(_nget(el)), memo: el.__wts_memo || null });
+        _ue = { el: el, spec: spec, ov: ov, inp: inp, res: res, units: un, filled: null, last: null, busy: false, hold: false, refused: null };
+        _ueEdit(el);
         if (text != null) inp.value = String(text).replace(/\s+/g, ' ');
         else _ue.filled = inp.value = _ueText(_ue, (spec.cat && _ueLast(spec.cat)) || (spec.tagged ? _label(spec.cat) : spec.unit) || '');
         inp.addEventListener('input', _ueShow);
         ov.addEventListener('keydown', _ueKey);
-        // the box must sit in an open modal dialog when its field does (everything outside one is inert)
-        ((el.closest && el.closest('dialog[open]')) || document.body).appendChild(ov);
+        _ueHost(el).appendChild(ov);
+        ['fullscreenchange', 'webkitfullscreenchange'].forEach(function (t) { document.addEventListener(t, _ueFs); });
+        if (G.addEventListener) G.addEventListener('keydown', _ueKeyCap, true);
         ['mousedown', 'click'].forEach(function (t) { document.addEventListener(t, _ueOutside, true); });
         document.addEventListener('scroll', _uePlace, true);
         if (G.addEventListener) G.addEventListener('resize', _uePlace);
@@ -3008,36 +3102,44 @@
     // A note at a field, without taking the focus: goes with the next click, key or page.
     function _ueNote(el, text) {
         var n = document.createElement('div'); n.className = 'wts-ue rp-skip'; n.setAttribute('role', 'alert'); n.setAttribute('data-rp-nosnap', ''); n.textContent = text;
-        _ueStyle(); document.body.appendChild(n);
+        _ueStyle(); _ueHost(el).appendChild(n);
         if (el.classList) el.classList.add('input-err');
-        var r = el.getBoundingClientRect(); _ueAt(n, Math.max(8, Math.min(r.left, (G.innerWidth || 1280) - 308)), r.bottom + 4);
+        var r = el.getBoundingClientRect(), nh = n.getBoundingClientRect().height || 60; _ueAt(n, Math.max(8, Math.min(r.left, (G.innerWidth || 1280) - 308)), Math.max(8, Math.min(r.bottom + 4, (G.innerHeight || 800) - nh - 8)));
         var ev = ['mousedown', 'keydown', 'h2oil:pagechange'], off = function () { if (n.parentNode) n.parentNode.removeChild(n); if (el.classList) el.classList.remove('input-err'); ev.forEach(function (t) { document.removeEventListener(t, off, true); }); };
         ev.forEach(function (t) { document.addEventListener(t, off, true); });
     }
 
     // Number fields everywhere: what the field would drop opens the box; the wheel scrolls the page.
-    function _selectedAll(el) { try { var s = String(G.getSelection ? G.getSelection() : ''); return s !== '' && s === String(_nget(el)); } catch (e) { return false; } }
+    function _selectedAll(el) { try { var s = String(G.getSelection ? G.getSelection() : ''); return s !== '' && s === _ueRaw(el); } catch (e) { return false; } }
     function _onBeforeInput(ev) {
         var t = ev.target;
         if (!_isNumEl(t) || (_ue && _ue.ov.contains && _ue.ov.contains(t))) return;
-        if (_ueT && !_ueT.has(t)) _ueT.set(t, { v: String(_nget(t)), memo: t.__wts_memo || null });      // the edit starts here
+        var E = _ueEdit(t);                                                                            // the edit starts here
+        E.typed = true;
+        if (/^delete/.test(ev.inputType || '')) { if (_selectedAll(t)) E.raw = ''; else if (ev.inputType === 'deleteContentBackward') E.raw = _ueRaw(t).slice(0, -1); return; }
         if (!/^insert/.test(ev.inputType || '') || ev.isComposing) return;
         var d = ev.data; if (d == null) try { d = ev.dataTransfer ? ev.dataTransfer.getData('text') : ''; } catch (e) { d = ''; }
         d = String(d == null ? '' : d);
-        if (d === '' || /^[\d.,+\-eE]$/.test(d)) return;                                               // typed digits, sign, point, comma, 1.5e3
+        var now = (_selectedAll(t) ? '' : _ueRaw(t)) + d;                                                // as typed: "-" or "9-" is '' for the browser
+        if (d === '' || /^[\d.+\-eE]$/.test(d) || (d === ',' && _entryDc())) { E.raw = now; return; }     // typed digits, sign, point, 1.5e3 (a comma: 50-a11y.js)
         var paste = d.length > 1, s = d.trim();
         if (paste && /^[-+]?(\d+\.?\d*|\.\d+)([eE][-+]?\d+)?$/.test(s)) return;                           // a plain number
         ev.preventDefault();
-        openEntry(t, paste ? s : ((_selectedAll(t) ? '' : String(_nget(t))) + d).replace(/^\s+/, ''));
+        openEntry(t, paste ? s : now.replace(/^\s+/, ''));
     }
     function _onNumChange(ev) {
         var t = ev.target;
         if (!_isNumEl(t)) return;
+        var E = _ueT && _ueT.get(t);
+        if (ev.type === 'input' && E && E.typed && !_ueQuiet && !(_ue && _ue.el === t)) {
+            t.__wts_memo = null;                 // typed: the number on screen is the value, also when it reads like the rounded one from before
+            if (String(_nget(t)) !== '') E.raw = String(_nget(t)); else if (!(t.validity && t.validity.badInput)) E.raw = '';
+        }
         // a browser that lets letters into a number field gives '' for the text: the last good value comes back, in words
-        if (ev.type === 'change' && t.validity && t.validity.badInput && !(_ue && _ue.el === t)) {
+        if (ev.type === 'change' && !_ueQuiet && t.validity && t.validity.badInput && !(_ue && _ue.el === t)) {
             _entryBack(t, true);
             if (_ueT) _ueT['delete'](t);
-            _ueNote(t, 'That could not be read' + (String(_nget(t)) === '' ? ': the field is empty again.' : ': the value is still ' + _nget(t) + '.') + ' Type the number, a space and the unit.');
+            _ueNote(t, 'That could not be read' + (String(_nget(t)) === '' ? ': the field is empty again.' : ': the value is still ' + _nget(t) + '.') + (_ueTouch() ? ' Type the number only.' : ' Type the number, a space and the unit.'));
             return;
         }
         if (ev.type === 'change' && _ueT && !(_ue && _ue.el === t)) _ueT['delete'](t);                     // committed: the next edit starts from here
