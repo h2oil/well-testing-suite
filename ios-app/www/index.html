@@ -64160,6 +64160,9 @@ _registerPanel(6, {
       load(); var c = d && d.projectId && d.baseRev ? { rev: +d.baseRev || 0, at: d.lastSyncAt || null, dirty: d.state === 'dirty' || (d.state !== 'idle' && !!(FS.cloud && FS.cloud.dirty)) } : null; if (c && d.state === 'signedOut') c.out = true;      // signed out, offline …: nobody compares then, what was known last stays
       if (JSON.stringify(c) === JSON.stringify(FS.cloud || null)) return; FS.cloud = c; store(); H.saveState();
     };
+    H.signed = function (st) {                         // 'wts:account-changed' of the web page: the last status of the cloud comes before the sign-out, none after it
+      load(); var c = FS.cloud, out = st === 'signedOut'; if (!c || !(out || st === 'signedIn') || !!c.out === out) return; if (out) c.out = true; else delete c.out; store(); H.saveState();
+    };
     H.file = function (d) {                            // 'wts:projectfile': {name} after a save, {name, opened, savedAt} after an open, null after New
       load(); var now = new Date().toISOString(), n = d && d.name ? String(d.name) : '', L = G.WTS_lsLost; pend = {}; all = false; if (timer) { clearTimeout(timer); timer = 0; }
       FS = { name: n, at: !n ? null : d.opened ? d.savedAt || now : now, opened: !!(n && d.opened && !d.savedAt), last: null, sums: null, cloud: n ? FS.cloud : null, changed: {} };
@@ -64212,6 +64215,7 @@ _registerPanel(6, {
     D.addEventListener('wts:ls-write', function (e) { HEADER.wrote(e.detail && e.detail.key); });
     D.addEventListener('wts:ls-lost', function (e) { HEADER.lost(e.detail && e.detail.key); });
     D.addEventListener('wts:sync-status', function (e) { HEADER.cloud(e.detail); });
+    D.addEventListener('wts:account-changed', function (e) { HEADER.signed(e.detail && e.detail.status); });
     // a text that is cut shows itself in full as its tooltip, when it has none; so does a list whose chosen text does not fit (the open list shows it in full)
     D.addEventListener('pointerover', function (e) {
       var s = e.target; if (s && s.nodeType === 1 && s.tagName !== 'SELECT' && s.closest('.main') && [].some.call(s.childNodes, function (n) { return n.nodeType === 3 && n.nodeValue.trim(); })) {
