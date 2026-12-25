@@ -274,7 +274,7 @@ var COLOURS = {
   ink: { light: '#20262b', dark: '#e6edf3' }, live: { light: '#0b4f9e', dark: '#79b8ff' }, selected: { light: '#1b5fa6', dark: '#58a6ff' }, esdButton: { light: '#c62828', dark: '#d8342c' },
   unknown: { light: '#8b959d', dark: '#8b959d' },
   // colour by pressure, temperature and share of the velocity limit: t 0…1 over ranges.P (on a logarithmic scale), ranges.T, 0…120 %
-  scales: { pressure: [[0, '#3f7fbf'], [0.35, '#6b6bc4'], [0.7, '#8a3f74'], [1, '#4d1f45']], temperature: [[0, '#3f7fbf'], [0.5, '#d9d4c7'], [1, '#a35a00']], erosion: [[0, '#3f8460'], [0.55, '#3f8460'], [0.66, '#d9a300'], [0.8, '#c62828'], [1, '#c62828']] }
+  scales: { pressure: [[0, '#3f7fbf'], [0.35, '#6b6bc4'], [0.7, '#8a3f74'], [1, '#4d1f45']], temperature: [[0, '#2f6fb5'], [0.4, '#3f9c98'], [0.7, '#c4a63a'], [1, '#a34d00']], erosion: [[0, '#3f8460'], [0.55, '#3f8460'], [0.66, '#d9a300'], [0.8, '#c62828'], [1, '#c62828']] }
 };
 var RANK = { ok: 0, event: 1, hyd: 2, warn: 3, alarm: 4 };
 var SEV = { trip: 'alarm', alarm: 'alarm', warn: 'warn', hyd: 'hyd', info: 'event' };
@@ -452,7 +452,7 @@ function simView(s, src) {
     var d = ITEMS[q], inn = d.kind === 'always' || (q === 'lp' ? lp : isIn[q]);
     items[q] = { tag: d.tag, name: d.name, draw: inn ? 'in' : d.kind === 'core' ? 'out' : 'absent', to: inn || d.kind !== 'core' ? '' : String(routes[q] || ''), status: 'ok', words: [], alarms: [], hyd: false, linked: true };
   });
-  if (c2 && nC2.pos === 'midcoil') items.heaterChoke.name = POS2.midcoil;
+  items.heaterChoke.pos = c2 ? (nC2.pos === 'midcoil' ? 'midcoil' : 'inlet') : ''; if (items.heaterChoke.pos === 'midcoil') items.heaterChoke.name = POS2.midcoil;
   arr(s.alarms).forEach(function (a) {
     if (!a || !a.id) return; var st = sevOf(a), eq = String(a.eq || ''), tag = String(a.tag || ''), rec = { id: a.id, tag: tag, st: st, item: null, line: null, msg: String(a.msg || '') };
     if (eq.slice(0, 4) === 'seg:') { var ls = pipesOf(eq.slice(4)).filter(function (l) { return lines[l]; }); ls.forEach(function (l) { lines[l].status = worse(lines[l].status, st); }); rec.line = ls[0] || null; if (runs[eq.slice(4)]) runs[eq.slice(4)].status = worse(runs[eq.slice(4)].status, st); }
@@ -587,7 +587,7 @@ function simView(s, src) {
   function span(id, v) { if (!isNum(v)) return; var q = ranges[id]; if (!q) ranges[id] = [v, v]; else { if (v < q[0]) q[0] = v; if (v > q[1]) q[1] = v; } }
   for (k in lines) { span('P', lines[k].P); span('T', lines[k].T); }
   var H = obj(s.health);
-  return { src: src, key: key, sizes: [n0, n1, n2, n3, n4, n5, lp && isNum(LP.nps) ? LP.nps : ''].join('|'), dest: dest, items: items, lines: lines, runs: runs, valves: valves, levels: levels, reads: reads, trips: trips, loops: loops,
+  return { src: src, key: key, sizes: [n0, n1, n2, n3, n4, n5, lp && isNum(LP.nps) ? LP.nps : '', items.heaterChoke.pos === 'midcoil' ? 'mid' : ''].join('|'), dest: dest, items: items, lines: lines, runs: runs, valves: valves, levels: levels, reads: reads, trips: trips, loops: loops,
     interlocks: real ? interlocks() : [], flames: flames, tags: tags, alarms: alarms, ranges: ranges,
     page: { t: num(s.t), clock: String(s.clock || ''), running: s.running === true, speed: num(s.speed), lag: H.speedLag === true, invalid: H.flowInvalid === true, at: null } };
 
