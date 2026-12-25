@@ -473,7 +473,7 @@ function simView(s, src) {
   r('wh.p', nWH.P); r('wh.t', nWH.T); r('wh.th', nWH.th); if (cushion) r('wh.cushion', C.Vleft_bbl);
   r('tot.gas', CU.gasIn_mmscf); r('tot.oil', CU.oilIn_stb); r('tot.water', CU.waterIn_bbl);
   r('esd.p', nE.P); r('esd.t', nE.T); r('esd.th', nE.th);
-  if (ds) { r('ds.pin', D.Pin); r('ds.pout', D.Pout); r('ds.dp', D.dP_psi); r('ds.t', D.Tout); r('lvl.ds101', pct(obj(D.sand).acc_frac)); if (obj(D.dump).phase !== 'idle') r('ds.left', obj(D.dump).left_s); }
+  if (ds) { r('ds.pin', D.Pin); r('ds.pout', D.Pout); r('ds.dp', D.dP_psi); r('ds.t', D.Tout); r('lvl.ds101', pct(obj(D.sand).acc_frac)); if (obj(D.dump).phase !== 'idle' && obj(D.dump).phase !== 'held') r('ds.left', obj(D.dump).left_s); }
   var bA = nC.beanAdj === undefined ? nC.bean : nC.beanAdj; r('ck.adj', bA); r('ck.pos', nC.beanFix); r('ck.bean', leg === 'fixed' ? nC.beanFix : bA); r('ck.other', leg === 'fixed' ? bA : nC.beanFix);
   r('ck.pin', nC.Pin); r('ck.pout', nC.P); r('ck.dp', sub(nC.Pin, nC.P)); r('ck.t', nC.T); r('ck.jt', nC.dTjt); r('ck.th', nC.th); r('ck.max', nC.QmaxMMscfd);
   if (c2) { r('ck2.bean', nC2.bean); if (byHeater === false) { r('ck2.pin', nC2.Pin); r('ck2.pout', nC2.P); r('ck2.dp', sub(nC2.Pin, nC2.P)); r('ck2.t', nC2.T); r('ck2.jt', nC2.dTjt); r('ck2.th', nC2.th); r('ck2.max', nC2.QmaxMMscfd); } }
@@ -760,7 +760,7 @@ function rows(view, id) {
     return out;
   }
   var it = view.items[id], d = ITEMS[id]; if (!it || it.draw === 'absent') return out;
-  if (it.draw === 'out') { out.push({ ref: id, kind: 'word', label: 'Taken out', word: it.to ? 'flow goes to: ' + it.to : 'nothing arrives here', status: it.status }); if (id === 'separator') d.rows.forEach(function (q) { var x = row(view, q, id); if (x) out.push(x); }); return out; }
+  if (it.draw === 'out') { out.push({ ref: id, kind: 'word', label: 'Taken out', word: it.to === 'gravity' ? 'drains by gravity' : it.to ? 'flow goes to: ' + it.to : 'nothing arrives here', status: it.status }); if (id === 'separator') d.rows.forEach(function (q) { var x = row(view, q, id); if (x) out.push(x); }); return out; }
   d.rows.forEach(function (q) { if (q === 'w:') it.words.forEach(function (w) { out.push({ ref: q, kind: 'word', label: 'State', word: w, status: it.status }); }); else { var x = row(view, q, id); if (x) out.push(x); } });
   return out;
 }

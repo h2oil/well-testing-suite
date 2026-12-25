@@ -56,7 +56,7 @@ module.exports = [
       const v = at(app, 'R01', { wts_Pwh: '14950', wts_Qg: '118', wts_Psep: '1439', wts_bean: '64' }), L = lib(app), T = L.tier(1156, 637), w = (f) => L.shape(f, T, wide).w, before = w(L.flags(at(app, 'R01'), T, say(app)).find((f) => f.id === 'wellhead')); app.win.WTS_units.setSystem('metric');
       const f = all(app, v), t = f.map(text).join('; '); assert.ok(!/psig|°F|BPD|MMSCFD|MSCFD|STB|bbl/.test(t), t); assert.ok(/kPa\(g\)/.test(t) && /°C/.test(t)); assert.ok(w(L.flags(v, T, say(app)).find((q) => q.id === 'wellhead')) > before);
       ['pressure', 'temperature', 'erosion'].forEach((m) => { const l = L.legend(v, say(app, { overlay: m })); assert.strictEqual(l.mode, m); assert.ok(l.stops.length > 2 && l.max > l.min && l.unit && !/psi|°F/.test(l.minText + l.maxText + l.unit), JSON.stringify(l)); }); const p = L.legend(v, say(app, { overlay: 'pressure' })); assert.strictEqual(p.maxText, app.win.WTS_live.fmtU(v.ranges.P[1], 'pressureG')); app.win.WTS_units.setSystem('imperial');
-      const l = L.legend(v, say(app)); assert.ok(l.services.some((s) => s.label === 'Well stream') && l.signs.length === 3 && /Representative equipment/.test(l.note));
+      const l = L.legend(v, say(app)); assert.ok(l.services.some((s) => s.label === 'Well stream') && l.signs.map((s) => s.label).join() === 'Pale: no flow now,Dark valve: shut,Flow direction,Violet edge: valve moving' && /Representative equipment/.test(l.note));
     }
   },
   {
