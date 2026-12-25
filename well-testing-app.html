@@ -63416,12 +63416,13 @@ _registerPanel(6, {
   PANES.changed = function (key, id, prev) { LAYOUT(); D.dispatchEvent(new CustomEvent('wts:pane-changed', { detail: { route: route(), key: key, id: id, prev: prev } })); };
   PANES.reveal = function (el, opt) {                  // opens every tab, sub-tab and fold around el, outermost first; scrolls the page body only
     opt = opt || {}; if (el.dispatchEvent) el.dispatchEvent(new CustomEvent('wts:reveal', { bubbles: true }));      // a page that hides a field by its state (the item is out) shows it now
-    var chain = []; for (var e = el; e && e.nodeType === 1; e = e.parentElement) chain.unshift(e);
+    var chain = [], had = D.activeElement === el; for (var e = el; e && e.nodeType === 1; e = e.parentElement) chain.unshift(e);
     chain.forEach(function (e) {
       SETS.forEach(function (s) { if (!s.root.contains(e) || (s.attr && !e.hasAttribute(s.attr))) return; var ids = s.idOf(e); if (ids && ids.length && ids.indexOf(s.id()) < 0) s.open(ids[0]); });
       if (e.classList.contains('wts-fold-p') && e.__fold) e.__fold.open(true);
-      if (e.classList.contains('wts-cell') && e.parentNode.__cell && !e.__ph && el !== e && el.closest('.fg-item.wts-pane-off')) e.parentNode.__cell(e, true);      // the second field of a strip cell
+      if (e.classList.contains('wts-cell') && e.parentNode.__openCell && !e.__ph && el !== e && el.closest('.fg-item.wts-pane-off')) e.parentNode.__openCell(e, true);      // the second field of a strip cell
     });
+    if (had && D.activeElement !== el) el.focus({ preventScroll: true });      // opening a cell puts the focus on its first field
     place(el);
     if (opt.focus && el.focus) { el.focus({ preventScroll: true }); if (el.select) try { el.select(); } catch (x) {} }
     if (opt.ring) { el.classList.add('wts-ring'); D.addEventListener('pointerdown', function f() { el.classList.remove('wts-ring'); D.removeEventListener('pointerdown', f, true); }, true); }
@@ -63559,7 +63560,7 @@ _registerPanel(6, {
     };
     btn.addEventListener('click', function () { S.all = !S.all; LAYOUT(); });
     // a cell with several fields: S.pick(cell, id) says which one stands in the closed cell; S.cell(cell, on) opens or closes the box. All fields stay the page's own inputs.
-    el.__cell = function (w, on) { S.cell(w, on); };
+    el.__openCell = function (w, on) { S.cell(w, on); };
     S.pick = function (w, id) { w.__pick = id; [].forEach.call(w.querySelectorAll('.fg-item'), function (c) { mark(c, 'cell', !w.__ph && k(inp(c)) !== id); }); };
     S.cell = function (w, on) {
       if (!!on === !!w.__ph) return; if (on) { [].forEach.call(el.querySelectorAll('.wts-cell.is-open'), function (x) { S.cell(x, false); }); closeMenus(); w.__ph = mk('div', 'wts-cell-ph'); el.insertBefore(w.__ph, w); w.style.setProperty('--wts-x', Math.max(0, Math.min(w.__ph.offsetLeft, el.clientWidth - 340)) + 'px'); } else { w.__ph.remove(); w.__ph = null; }
@@ -63626,6 +63627,10 @@ _registerPanel(6, {
         var id = t.id; finish(t); if (mq('(pointer:coarse)')) return; var n = t.isConnected ? t : $(id); if (n) { n.focus({ preventScroll: true }); if (n.select) n.select(); } }      // leaving the field gives exactly one 'change'; on touch the keyboard closes
       else if ((e.key === 'ArrowUp' || e.key === 'ArrowDown') && t.tagName === 'INPUT' && t.getAttribute('data-inc')) { e.preventDefault(); step(t, e.key === 'ArrowUp'); }
     });
+    // the first press into a value marks it, so the next number replaces it; a second press sets the caret, a drag marks what it marks
+    var first = null;
+    el.addEventListener('pointerdown', function (e) { var t = e.target; first = t.tagName === 'INPUT' && !t.readOnly && D.activeElement !== t ? t : null; });
+    el.addEventListener('click', function (e) { var t = first; first = null; if (t && e.target === t && t.select && !(G.getSelection && String(G.getSelection()))) t.select(); });
     TIDY(); STRIPS.push(S); S.layout(); return S;
   }
   if (HAS) D.addEventListener('wts:unit-system-changed', function () { STRIPS.forEach(function (s) { if (here(s.el)) s.units(); }); });
@@ -82072,6 +82077,8 @@ var CSS = [
 '.wtsl-p--rig,.wtsl-p--scen{min-width:300px}.wtsl-p--rig .wts-row{min-height:36px}.wtsl-p--rig .wts-row>span{white-space:nowrap}.wtsl-p--rig .wts-row>small{white-space:normal;max-width:170px}',
 /* strip: pins of the ratios */
 '.wts-strip .fg-item.is-calc{position:relative}.wts-strip .fg-item.is-calc>input{padding-right:24px}',
+/* 998 px: the row stays one line when a trip puts a number on Live and the longer Reset beside it */
+'.main[data-w=l] #wtsl_tb .wts-tab{padding-inline:10px}',
 '.wts-pin{position:absolute;z-index:2;right:10px;top:16px;width:24px;height:24px;min-height:0;padding:0;border:0;border-radius:4px;background:none;color:var(--text3);cursor:pointer;display:inline-flex;align-items:center;justify-content:center}.wts-pin[aria-pressed=true]{color:var(--accent)}.wts-pin:focus-visible{outline:2px solid var(--focus)}',
 '.wts-strip .fg-item.is-held:not(.is-set):not(.is-pending)>label::after{content:"held";font-size:11px;line-height:13px;color:var(--accent)}',
 '.wts-strip .wts-cell .wts-u{min-width:34px}.wts-strip .wts-u:focus-visible{outline:2px solid var(--focus)}',
@@ -82119,14 +82126,14 @@ var CSS = [
 '.wts-setup-c{display:grid;grid-template-columns:minmax(0,25fr) minmax(0,31fr) minmax(0,44fr);grid-template-rows:auto auto 1fr;gap:0 10px;align-items:start}.wts-setup-c>.card{margin:0 0 8px;padding:8px 12px;min-width:0}.wts-setup-c .card-title{margin-bottom:4px}',
 '.wts-setup-c>#wtsl_rigup{grid-area:1/1/4/2}.wts-eqs{grid-area:1/2/3/3}.wts-sand{grid-area:3/2/4/3}.wts-lines{grid-area:1/3/2/4}.wts-fluid{grid-area:2/3/4/4}.wts-setup-c .wtsl-rig-intro{margin:0 0 4px;height:16px;line-height:16px;font-size:11.5px;color:var(--text3);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}',
 '.wts-setup-c .wtsl-rig-row.rrow{height:30px;padding:0;gap:8px;align-items:center;box-sizing:border-box;border-bottom:1px solid var(--border)}.wts-setup-c .wtsl-rig-row .rl{font-size:12px;line-height:15px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.wts-setup-c .wtsl-rig-row .rl b{color:var(--text);font-weight:600}.wts-setup-c .wtsl-rig-row .rv{font:600 11.5px/14px inherit;font-family:inherit;font-size:11.5px;text-align:right;white-space:normal;max-width:60%}',
-'.wts-setup-c .wtsl-rig-row .rv.is-plain{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}.wts-setup-c .wtsl-rig-row{position:relative}.wts-setup-c .wtsl-rig-row.info.rrow{height:auto;min-height:26px;padding:4px 0}.wts-setup-c .wtsl-rig-row.info.rrow{flex-wrap:wrap;gap:0 8px}.wts-setup-c .wtsl-rig-row.info .rl{flex:none;max-width:60%}.wts-setup-c .wtsl-rig-row.info .rv{max-width:none;font-weight:500;flex:1 1 auto;margin-left:auto}.wts-setup-c .wtsl-rig-foot{margin-top:8px}.wts-setup-c .wtsl-sw{width:42px;height:24px}.wts-setup-c .wtsl-sw i{width:18px;height:18px;margin-top:-9px;left:2px}.wts-setup-c .wtsl-sw[aria-checked=true] i{left:20px}',
+'.wts-setup-c .wtsl-rig-row .rv[data-s]{font-size:0;line-height:0;white-space:nowrap;flex:none}.wts-setup-c .wtsl-rig-row .rv[data-s]::before{content:attr(data-s);font-size:11.5px;line-height:15px}.wts-setup-c .wtsl-rig-row .rv.is-plain{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}.wts-setup-c .wtsl-rig-row{position:relative}.wts-setup-c .wtsl-rig-row.info.rrow{height:auto;min-height:26px;padding:4px 0}.wts-setup-c .wtsl-rig-row.info.rrow{flex-wrap:wrap;gap:0 8px}.wts-setup-c .wtsl-rig-row.info .rl{flex:none;max-width:60%}.wts-setup-c .wtsl-rig-row.info .rv{max-width:none;font-weight:500;flex:1 1 auto;margin-left:auto}.wts-setup-c .wtsl-rig-foot{margin-top:8px}.wts-setup-c .wtsl-sw{width:42px;height:24px}.wts-setup-c .wtsl-sw i{width:18px;height:18px;margin-top:-9px;left:2px}.wts-setup-c .wtsl-sw[aria-checked=true] i{left:20px}',
 /* the data of an item stand at the height of its switch: the two cards read as one table */
 '.wts-eq{display:flex;align-items:center;height:30px;box-sizing:border-box;border-bottom:1px solid var(--border)}.wts-eq:last-child{border-bottom:0}.wts-eq-t{display:none;flex:none;width:58px;font-size:12px;font-weight:600}.wts-eq-f{display:flex;flex:1 1 0;min-width:0;align-items:center;gap:0 12px}.wts-eq-f>.fg-item{flex:1 1 0;min-width:0;column-gap:4px;--wts-uw:24px;--wts-fw:minmax(40px,1fr);grid-template-columns:auto var(--wts-fw) var(--wts-uw);min-height:0}.wts-eq-f>.fg-item.is-sel{grid-template-columns:auto minmax(0,1fr)}.wts-eq-f>.fg-item.is-sel>select{grid-column:2}.wts-eq-f>.fg-item.is-bare{grid-template-columns:minmax(0,1fr) auto}.wts-eq-f>.fg-item.is-bare>:is(input,select){grid-column:1}.wts-eq-f>.fg-item.is-bare>label{position:absolute;width:1px;height:1px;clip-path:inset(50%)}',
 '.wts-eq-f>.fg-item>:is(input,select),.wts-setup-c .dtable :is(input,select){height:24px;padding:1px 6px;font-size:12.5px}.wts-setup-c input[type=number]{-moz-appearance:textfield;appearance:textfield}.wts-setup-c input[type=number]::-webkit-inner-spin-button,.wts-setup-c input[type=number]::-webkit-outer-spin-button{-webkit-appearance:none;margin:0}.wts-setup-c select{padding-right:0}.wts-setup-c .wts-line label[data-short]{font-size:0;line-height:0;display:block;white-space:nowrap;overflow:hidden}.wts-setup-c .wts-line label[data-short]::before{content:attr(data-short) "\\00a0";font-size:12px;line-height:15px}.wts-eq.is-out .fg-item{opacity:.5}.wts-eq.is-out .fg-item.if-out{opacity:1}.wts-eq.is-out .fg-item.if-out.wts-dis{opacity:.5}.wts-eq .wts-pane-off{position:absolute!important;width:1px;flex:none}.wts-eq-n{font-size:11.5px;color:var(--text3)}.wts-eq:not(.is-out)[data-eq=heaterChoke] .wts-eq-n{display:none}',
 '.wts-eq-b{flex:none;height:24px;min-height:0;padding:0 4px;border:0;border-radius:4px;background:none;color:var(--blue);font:inherit;font-size:11.5px;white-space:nowrap;cursor:pointer}.wts-eq-b:hover{background:var(--bg4)}.wts-eq-b:focus-visible{outline:2px solid var(--focus)}.wts-eq[data-eq=choke] .is-sel{flex:1.5 1 0}.wts-eq[data-eq=choke] .fg-item:not(.is-sel){flex:none;--wts-fw:46px;--wts-uw:0px;column-gap:4px}.wts-eq[data-eq=choke] .wts-eq-f{gap:0 6px}.wts-eq[data-eq=heaterChoke] .fg-item:not(.is-sel){flex:.9 1 0}.wts-eq[data-eq=separator] .if-out.is-sel{flex:1.3 1 0}.wts-eq[data-eq=flare] .is-sel:not(.is-bare){flex:none;}.wts-eq[data-eq=flare] .is-sel:not(.is-bare)>select{width:50px}.wts-eq[data-eq=flare] .is-sel.is-bare{flex:none}.wts-eq[data-eq=flare] .is-sel.is-bare>select{width:82px}',
 '.wts-setup-c .fg.wts-line{--wts-n:2;--wts-fw:minmax(56px,68px);--wts-uw:44px;gap:3px 14px}.wts-setup-c .wts-sand .fg.wts-line{--wts-n:1;--wts-fw:96px;--wts-uw:70px}.wts-setup-c .is-full{grid-column:1/-1;grid-template-columns:auto minmax(0,1fr)}.wts-setup-c .is-full>select{grid-column:2}',
 '.wts-lines .dtable{width:100%}.wts-lines .dtable td,.wts-lines .dtable th{padding:2px 4px}.wts-lines .dtable tr>:first-child{padding-left:0}.wts-lines .dtable td{height:30px;box-sizing:border-box}.wts-lines .dtable :is(select,input){max-width:100%}.wts-lines .dtable :is(td,th):is(.rp-skip){text-align:right;white-space:nowrap;font-variant-numeric:tabular-nums}.wts-lines .dtable :is(td,th):nth-child(n+5){padding-right:0}.wts-lines .dtable th.rp-skip{white-space:normal;max-width:52px;line-height:13px}.wts-lines td>select[id^=wts_sch]{width:80px!important;padding-left:4px!important}.wts-lines td>input{width:58px!important;padding-inline:5px!important}.wts-lines td>select[id^=wts_nps]{width:48px!important;padding-left:4px!important}.wts-lines .wts-seg-p{min-width:38px}.wts-lines th{white-space:nowrap;letter-spacing:0;text-transform:none;font-size:11px}.wts-seg-v,.wts-seg-p{font-size:12px;font-weight:600}.wts-lines .is-ok{color:var(--green)}.wts-lines .is-warn{color:var(--yellow)}.wts-lines .is-bad{color:var(--red)}',
-'.wts-eq-f>.fg-item>input{padding-inline:5px}.wts-eq[data-eq=surge] .fg-item:first-child{flex:0 1 112px}.wts-eq[data-eq=flare] .wts-eq-f{gap:0 6px}@media (pointer:coarse){.wts-eq-f>.fg-item{--wts-uw:30px}.wts-eq-f>.fg-item .wts-u{min-width:28px;padding:0 2px}.wts-eq[data-eq=surge] .fg-item:first-child{flex:0 0 126px;--wts-fw:minmax(32px,1fr)}.wts-eq[data-eq=surge] .fg-item>input{padding-inline:4px}.wts-eq[data-eq=desander] .is-sel{flex:0 1 44%}.wts-eq[data-eq=heater] .fg-item:first-child{flex:1.2 1 0}.wts-setup-c .fg.wts-line{--wts-fw:minmax(72px,84px)}}',
+'.wts-eq-f>.fg-item>input{padding-inline:5px}.wts-eq[data-eq=surge] .fg-item:first-child{flex:0 1 128px}.wts-eq[data-eq=flare] .wts-eq-f{gap:0 6px}@media (pointer:coarse){.wts-eq-f>.fg-item{--wts-uw:30px}.wts-eq-f>.fg-item .wts-u{min-width:28px;padding:0 2px}.wts-eq[data-eq=surge] .fg-item:first-child{flex:0 0 126px;--wts-fw:minmax(32px,1fr)}.wts-eq[data-eq=surge] .fg-item>input{padding-inline:4px}.wts-eq[data-eq=desander] .is-sel{flex:0 1 44%}.wts-eq[data-eq=heater] .fg-item:first-child{flex:1.2 1 0}.wts-setup-c .fg.wts-line{--wts-fw:minmax(72px,84px)}}',
 '@media (max-width:359px){.main .wts-setup-c .wts-eq{height:auto!important}.wts-eq .wts-eq-f{flex-wrap:wrap}.wts-eq .wts-eq-f>.fg-item{flex:1 1 100%!important}}',
 '.main[data-h=min] .wts-strip--live.is-short:not(.is-all) .fg-item{padding:2px 4px 2px 7px;column-gap:4px}.main[data-h=min] .wts-strip--live.is-short:not(.is-all) .fg-item>:is(input,select){padding-inline:4px}.main[data-h=min] .wts-strip--live.is-short:not(.is-all)>.wts-strip-all{padding:0 7px}',
 '@media (max-height:800px){.wts-setup-c .wtsl-rig-row.rrow:not(.info),.wts-eq{height:28px}.wts-setup-c .wts-sand .fg.wts-line{gap:0 14px}.wts-setup-c .wts-sand .wts-line>.fg-item{min-height:25px}.wts-setup-c .wts-sand .wts-line>.fg-item>input{height:24px}.wts-setup-c>.card{padding-block:7px}}',
@@ -82988,6 +82995,11 @@ function createController(vizEl, mopts) {
         });
         return { ru: ru, req: req, items: items, rows: rows, nOut: nOut, extras: extras, noSurge: noSurge, refused: refused };
     }
+    // the words of a row in the narrow card; the whole sentence stands in the report and in the tooltip
+    function rigShort(t) {
+        var m = /→ ([^→]+)/.exec(t); if (m) return 'out → ' + m[1].trim().replace(/^surge tank /, '').replace('burner / flare line', 'burner');
+        return /relief/.test(t) ? 'out, relief to vent' : /no liquid/.test(t) ? 'out, no liquid' : /see note/.test(t) ? 'see the note' : /^(Bypassed|Out of rig-up)$/.test(t) ? 'out' : /bypass/i.test(t) ? 'bypassed' : t;
+    }
     function renderRig(st, force) {
         var c = E.rig; if (!c) return;
         var ru = (st && st.rigup) || null, req = (_sim && typeof _sim.getRigup === 'function') ? _sim.getRigup() : null;
@@ -83010,11 +83022,11 @@ function createController(vizEl, mopts) {
             if (it.optional) {
                 // out → rp-skip (not 'off'): a default page report keeps exactly the v3.3 rows
                 return '<div class="rrow wtsl-rig-row opt' + (m.inRig ? '' : ' rp-skip') + '" data-k="' + esc(it.key) + '"><span class="rl" title="' + esc(it.tag + ' · ' + it.name) + '"><b>' + esc(it.tag) + '</b> · ' + esc(it.name) + '</span>' +
-                    '<span class="rv' + (/^(In service( \(required\))?|Not in the spread)$/.test(m.txt) ? ' is-plain' : '') + '">' + esc(m.txt) + '</span><button type="button" class="wtsl-sw" role="switch" data-rig="' + esc(it.key) + '" aria-checked="' + m.checked + '"' +
+                    '<span class="rv' + (/^(In service( \(required\))?|Not in the spread)$/.test(m.txt) ? ' is-plain"' : '" data-s="' + esc(rigShort(m.txt)) + '" title="' + esc(m.txt) + '"') + '>' + esc(m.txt) + '</span><button type="button" class="wtsl-sw" role="switch" data-rig="' + esc(it.key) + '" aria-checked="' + m.checked + '"' +
                     ' aria-label="' + esc(it.tag + ' ' + it.name + ' in the rig-up') + '" title="' + esc(m.tip) + '"' + (m.dis ? ' disabled' : '') + '><i></i></button></div>';
             }
             return '<div class="rrow wtsl-rig-row' + (m.inRig ? '' : ' off') + '" data-k="' + esc(it.key) + '"><span class="rl" title="' + esc(it.tag + ' · ' + it.name) + '"><b>' + esc(it.tag) + '</b> · ' + esc(it.name) + '</span>' +
-                '<span class="rv' + (/^(In service( \(required\))?|Not in the spread)$/.test(m.txt) ? ' is-plain' : '') + '">' + esc(m.txt) + '</span><button type="button" class="wtsl-sw" role="switch" data-rig="' + esc(it.key) + '" aria-checked="' + m.checked + '"' +
+                '<span class="rv' + (/^(In service( \(required\))?|Not in the spread)$/.test(m.txt) ? ' is-plain"' : '" data-s="' + esc(rigShort(m.txt)) + '" title="' + esc(m.txt) + '"') + '>' + esc(m.txt) + '</span><button type="button" class="wtsl-sw" role="switch" data-rig="' + esc(it.key) + '" aria-checked="' + m.checked + '"' +
                 ' aria-label="' + esc(it.tag + ' ' + it.name + ' in the rig-up') + '" title="' + esc(m.tip) + '"' + (m.dis ? ' disabled' : '') + '><i></i></button></div>';
         });
         rows.push('<div class="rrow wtsl-rig-row info"><span class="rl">Configuration</span><span class="rv">' + (nOut ? nOut + ' item' + (nOut > 1 ? 's' : '') + ' out of the rig-up' : 'Full rig-up') +
@@ -134425,7 +134437,7 @@ var LIVE = 'Live values; read from the page for v3.3.2.';
 return { guides: {
 
 wellos: {
-route: 'wellos', reviewed: 'v6.1.1', reviewedSrc: '2b3487d5', units: 'dual', notDocumented: [],
+route: 'wellos', reviewed: 'v6.1.1', reviewedSrc: '978e5b79', units: 'dual', notDocumented: [],
 keywords: ['SCADA', 'control room', 'live view', 'alarm', 'acknowledge', 'CSV log', 'quality', 'stale', 'cumulative', 'totaliser', 'flat-line', 'viewer', 'full screen', 'annulus', 'surge tank', 'orifice'],
 boldExempt: ['Use the Modbus simulator demo', 'Pause polling', 'Ack', 'Alarms CSV', 'Spread', 'Save meter entry', 'Save gauge tank', 'Reset gas total', 'Viewer', 'Save orifice entry', 'Tank gas', 'Edit layout', 'Add module', 'Generic'],
 purpose: 'A live control-room view of the spread: tiles, process view, trends, alarms, a CSV log and a pressure trend for PRiSM.',
@@ -134671,7 +134683,7 @@ callouts: [{ sel: '#hist_demo_btn', n: 1 }, { sel: '#hist_root [data-seg="Time r
     "chokeperf": "res-d 491 110 9b8a6c21,view-d 1280 800 cce55c2d,view-p 780 1688 fddd4a9b",
     "clientinfo": "view-d 1280 800 9e695396,view-p 780 1688 7e604baa",
     "complfluids": "res-d 449 203 3eacb40e,view-d 1280 800 7c309274,view-p 780 1688 d2813625",
-    "course": "ex1-view-d 1280 800 c165bd76,ex1-view-p 780 1688 8bf5f9e8,ex10-t202-d 296 349 15f1dddb,ex11-ck102-d 296 349 11233f6c,ex11-ck2d-d 980 481 86eae322,ex2-ck101-d 296 313 7cd6c075,ex2-ck3d-d 980 481 e59eb883,ex4-alarms-d 476 289 7c7145ca,ex4-scen-d 531 423 3cf424c6,ex4-v101-d 296 307 1d66f339,ex5-more-p 780 1688 5e049069,ex5-reset-d 213 93 1d456328,ex5-trends-d 980 481 f08b22dd,ex5-viewmenu-d 213 253 9a4fe9b6,ex6-events-d 476 294 4213e235,ex6-t301-d 296 349 51be7a73,ex7-t201-d 296 349 2b41542a,ex8-temp3d-d 980 481 faa378c2,ex9-ds101-d 296 349 50e11c9f",
+    "course": "ex1-view-d 1280 800 b9647212,ex1-view-p 780 1688 1408f9a2,ex10-t202-d 296 542 048e4e41,ex11-ck102-d 296 542 092af0ef,ex11-ck2d-d 1012 558 6bd8b660,ex2-ck101-d 296 542 b3f6bb1a,ex2-ck3d-d 1012 558 0569ea2c,ex4-alarms-d 376 542 c9e72122,ex4-scen-d 316 458 6c2f2e04,ex4-v101-d 296 542 03c19e7f,ex5-more-p 780 1688 7fdf0545,ex5-reset-d 253 132 1748a425,ex5-trends-d 1014 628 3cb164e7,ex5-viewmenu-d 477 640 c265e65b,ex6-events-d 376 542 8727175b,ex6-t301-d 296 542 db7d9e74,ex7-t201-d 296 542 2a201984,ex8-temp3d-d 1012 558 52215200,ex9-ds101-d 296 542 6fdc64fb",
     "dispersion": "res-d 491 488 49eab6df,view-d 1280 800 646fa8c9,view-p 780 1688 a60611f6,weather-d 491 287 20b2d505",
     "elec": "view-d 1280 800 e93f2161,view-p 780 1688 fe92c907",
     "esdhi": "res-d 449 292 9aae952d,view-d 1280 800 39798abc,view-p 780 1688 3f656181",
@@ -134708,7 +134720,7 @@ callouts: [{ sel: '#hist_demo_btn', n: 1 }, { sel: '#hist_root [data-seg="Time r
     "pumpsz": "view-d 1280 800 d55e44c5,view-p 780 1688 645279aa",
     "releasenotes": "view-d 1280 800 f54025ca,view-p 780 1688 2afae7cf",
     "scale": "card-d 431 267 52db40a0,card-p 756 508 32793a29,view-d 1280 800 45f67592,view-p 780 1688 9e133296",
-    "scenarios": "fs-1-cushion-d 980 481 a7a20e11,fs-1-rigup-d 982 525 f96404d3,fs-3-rigup-d 982 479 9b8d7a4e",
+    "scenarios": "fs-1-cushion-d 1012 558 32d47ff8,fs-1-rigup-d 261 636 8ef1c86b,fs-3-rigup-d 261 594 54692797",
     "schematic": "phone-p 780 1688 e58baf0f,rec-d 982 584 03c1d847,sheet-d 1272 800 35d3ea15,tally-d 675 548 e3a2b678,true-d 675 532 5b6de0bc,view-d 1280 800 a58c94c3",
     "sep": "view-d 1280 800 69685597,view-p 780 1688 b418d7a1",
     "sephand": "res-d 491 165 10c3539c,view-d 1280 800 7bc93501,view-p 780 1688 fc67fe49",
@@ -134726,11 +134738,11 @@ callouts: [{ sel: '#hist_demo_btn', n: 1 }, { sel: '#hist_root [data-seg="Time r
     "wellos": "modbus-d 982 154 ab288cfc,spread-d 672 205 2079ec5a,view-d 1280 800 25458b90,view-p 780 1688 8ffb6120",
     "wellperf": "env-d 948 487 92fa14c2,esp-d 930 439 64b25ae4,esp-p 668 748 cf868f53,gld-d 930 567 452a5bae,ltab-d 948 427 e0e049d2,sys-d 531 421 dd0ce945,wells-d 930 521 335f9c56",
     "wells": "view-d 1280 800 b2327fbb,view-p 780 1688 5d84e81a",
-    "wts": "card-d 296 349 825eccbb,card-p 752 872 c80317ff,rigup-d 982 525 15ebecaf,tb-d 980 481 fb028775,view-d 1280 800 d5af232a,view-p 780 1688 5c0b7148"
+    "wts": "card-d 296 542 35b8407f,card-p 760 834 33193bcc,rigup-d 1014 602 7c6b87e1,tb-d 1014 752 1da6277f,view-d 1280 800 53efa2e4,view-p 780 1688 cc29b037"
   };
   var M = G.WTS_helpManifest = G.WTS_helpManifest || {};
   M.count = 234;
-  M.bytes = 8548046;   // total size of the image files (the offline download label)
+  M.bytes = 8526558;   // total size of the image files (the offline download label)
   M.data = D;
   M.base = 'help/img/';
   // get(folder, shot, view) → {file, src, w, h, v} or null; view "desktop" | "phone"; base overrides M.base
@@ -135063,7 +135075,7 @@ pitfalls: ['Favourites and Recently used belong to this device. They are not in 
 noRefs: 'A start page; no calculation.', related: ['help', 'clientinfo'],
 shots: v('Dashboard with the search box, the favourites hint and the first tiles', 'The Dashboard as it opens',
 [{ sel: '#dash_search', n: 1 }, { sel: '#dash_quick', n: 2 }, { sel: '.dash-sec[data-group] .dash-card', n: 3 }]) },
-help: { route: 'help', reviewed: R, reviewedSrc: 'c4f0e079', units: N, keywords: ['help', 'guide', 'user guide', 'manual', 'training', 'how to'],
+help: { route: 'help', reviewed: R, reviewedSrc: 'aa54e551', units: N, keywords: ['help', 'guide', 'user guide', 'manual', 'training', 'how to'],
 notDocumented: [{ id: 'help_q', why: 'search (step 2)' }, { id: 'help_back', why: 'Back (step 5)' }, { id: 'help_lb_x', why: 'closes a screenshot' },
 { id: 'help_offline', why: 'offline screenshots' }, { pattern: '^help_(print_|pm)', why: 'print (step 6)' }],
 purpose: 'A guide for every module, with search, "How do I…" tasks, two training courses and field scenarios.',
@@ -136760,7 +136772,7 @@ var faq = [
 'Help has a self-paced [[course|Well Test Simulator course]]. Each exercise has answers, trainer notes and a worksheet, so a supervisor can run it for a crew. Nodal analysis has the [[wpcourse|Well performance course]].',
 'Questions about training: {{email}}.'] },
 { id: 'sand', q: 'Can the simulator train sand handling and a second surge tank?', a: [
-'Yes. Switch the optional DS-101 desander and T-202 second surge tank in, in the **Rig-up** card ([[wts]]), then follow [[course#ex9|exercise 9]], [[course#ex10|exercise 10]] and field scenario [[fs#FS-3|FS-3]].'] },
+'Yes. Switch the optional DS-101 desander and T-202 second surge tank in, on **Set-up** ([[wts]]), then follow [[course#ex9|exercise 9]], [[course#ex10|exercise 10]] and field scenario [[fs#FS-3|FS-3]].'] },
 { id: 'dfitlabel', q: 'Why is the DFIT closure a range, and some labels provisional?', a: ['Methods read different events and can disagree a lot; PRiSM then carries both ends. A closure label shows its synthetic hit rate where it met its target; the rest are provisional rules.'] },
 { id: 'why', q: 'Where does Why? get its text?', a: ['From the app’s own rules and checks on the page, with no network.'] },
 { id: 'saved', q: 'Is my work saved?', a: ['Yes, on this device, as you type. To keep a copy or move it, save a project file ([[start#saving|Saving work]]).'] },
@@ -136991,7 +137003,7 @@ var V = 'v3.3.2', CALC = 'The page also updates on every change.';
 return { guides: {
 
 wts: {
-  route: 'wts', reviewed: 'v6.4', reviewedSrc: '667c4baf', units: 'dual',
+  route: 'wts', reviewed: 'v6.4', reviewedSrc: 'd24d9ec2', units: 'dual',
   keywords: ['simulator', 'training', 'rig-up', 'alarm', 'trip', 'surge tank', 'gauge tank', 'production pressure', 'burner', 'desander', 'sand', 'T-202', 'heater choke', 'CK-102', 'cushion', 'production line', 'FT-201', 'GOR2', 'upset', 'scenario', 'trend', 'P&ID', 'CAD'],
   notDocumented: [{ pattern: '^wts_(nps|sch|len)[1-6]$', why: 'Pipe Segments table (Set-up part)' },
     { pattern: '^wtsl_cush_', why: 'Cushion unload dialog (device prefs)' }, { pattern: '^wts_t_', why: 'the tabs (steps)' }, { pattern: '^wts_stby$', why: 'the standby bean on Set-up opens the bean cell (Choke part)' }],
@@ -137021,17 +137033,17 @@ wts: {
   shots: [
     { id: 'view', view: 'both', alt: 'The simulator with its tool row, the ten values and the live P&ID', caption: 'The page as it opens in 2D',
       setup: [{ action: 'simReset', args: 'steady' }, { action: 'simView', args: '2d' }], callouts: [{ sel: '#wtsl_stage', n: 1 }, { sel: '#wts_strip', n: 2 }] },
-    { id: 'rigup', view: 'desktop', target: '#wts_pane_setup', alt: 'Tab Set-up with V-101 out: switches, equipment data, pipes with their velocity', caption: 'Set-up with V-101 out',
-      setup: [{ action: 'simTab', args: 'setup' }, { action: 'simRigup', args: { separator: 'off' } }], callouts: [{ sel: '#wtsl_rigup .wtsl-rig-list', n: 3 }] },
+    { id: 'rigup', view: 'desktop', target: '#wts_pane_setup', alt: 'Tab Set-up: switches, equipment data, pipes with velocity', caption: 'Set-up with the desander in',
+      setup: [{ action: 'simTab', args: 'setup' }, { action: 'simRigup', args: { desander: 'on' } }], callouts: [{ sel: '#wtsl_rigup .wtsl-rig-list', n: 3 }] },
     { id: 'tb', view: 'desktop', target: '#wts_live', alt: 'Tool row with the Upsets menu open', caption: 'Tool row and the Upsets menu',
-      setup: [{ action: 'simTab', args: 'live' }, { action: 'simMenu', args: 'scen' }], callouts: [{ sel: '#wtsl_tb [data-act=scen]', n: 4 }] },
+      setup: [{ action: 'simTab', args: 'trends' }, { action: 'simMenu', args: 'scen' }], callouts: [{ sel: '#wtsl_tb [data-act=scen]', n: 4 }] },
     { id: 'card', view: 'both', target: '#wtsl_card', alt: 'CK-101 card: leg and bean buttons, readings, capacity', caption: 'CK-101 card',
       setup: [{ action: 'simCard', args: 'choke' }] },
   ],
   parts: [
     { id: 'live', title: 'Live: the running test',
       steps: ['▶ / ❚❚ or Space plays and stops. The speed goes from ×1 to ×600 ([ and ]). The clock shows the test time; press it for speed and time lost.', '**Start ▾**: **At steady flow** (R), **From empty** (after a minute it asks first) or with a [[glossary#cushion|cushion]]. The clock, the totals and the record begin again.',
-        '**3D | 2D** (V): the CAD model or the P&ID. **View ▾** has views, colours, labels, pop-up readings and, under Picture, the classic drawings.', 'Zoom with −, + and **Fit** over the picture. ⤢ or F: full screen with tool row and values.', '**ESD** (E) trips SDV-101 after a question, from every tab. It turns into **Reset ESD**.'],
+        '**3D** or **2D** (V): the CAD model or the P&ID. **View ▾** has views, colours, labels, pop-up readings and, under Picture, the classic drawings.', 'Zoom with −, + and **Fit** over the picture. ⤢ or F: full screen with tool row and values.', '**ESD** (E) trips SDV-101 after a question, from every tab. It turns into **Reset ESD**.'],
       outputs: [{ label: 'Alarm line', text: 'Over the picture: the worst alarm with its value, +2 for the others, **Ack**; then the last message. **Alarms and events ▸** opens the list.' }, { label: 'Status line', text: 'Under the picture: running or not, speed, surge tank pressure, levels (▸ = this side fills), gauge tank, totals since T+0. Press a part for its figures.' }],
       tips: ['“×10, runs ×3”: the computer cannot keep up. Choose a lower speed or 2D; the numbers stay right, only the clock is slower.', 'Every trip closes SDV-101 (5 s; 15 s to open, then 180 s grace), except LSHH-301, LSHH-202 and the LCV-201 / LCV-202 low-low.', 'Shut in, WHP builds towards 1.2 × WHP (time constant 300 s).', 'A acknowledges all; ? shows the keys; Esc closes. In a low window View ▾ has the tanks and totals.'] },
     { id: 'strip', title: 'The ten values on top',
@@ -137058,7 +137070,7 @@ wts: {
       steps: ['Use the switches on **Set-up** or **Rig-up ▾** in the tool row; the test goes on.', 'Read the **Note** lines: they say where the flow goes now.', '**Restore full rig-up** puts all back.'],
       tips: ['An item out passes its flow on: H-101 → V-101 → T-201 (or burner, production line) → T-202 / T-301 → P-201 → export. P-201 out: gravity drain; FS-401 out: export line + vent.', 'Both surge tanks empty through LCV-201 and LCV-202 on their own pressure: no pump. Optional, out by default: DS-101, T-202, CK-102.', 'A switch that is grey says why in its tooltip.', 'Saved in project files; the steady results do not use it for rates.'] },
     { id: 'choke', title: 'CK-101 choke manifold',
-      steps: ['The bean of the leg in service stands in the line on top. **Adj ▾** beside it opens both legs.', 'Type a bean for the leg on standby: the test does not notice. **Put in service** swaps the legs, as you do it on the job.', 'Or press the leg in the picture.'],
+      steps: ['The bean of the leg in service stands in the line on top. **Adj** ▾ beside it opens both legs.', 'Type a bean for the leg on standby: the test does not notice. **Put in service** swaps the legs, as you do it on the job.', 'Or press the leg in the picture.'],
       inputs: [{ label: 'Adjustable choke bean', id: 'wts_bean', def: '32/64', text: 'Checked against the gas rate only: too small, and all three rates are cut by the same factor and CK-101 raises CHOKE_LIMIT.' }, { label: 'Positive (fixed) choke bean', id: 'wts_beanFix', def: '24/64', cat: 'count', text: 'In the field, change it on standby.' }, { label: 'Choke in service', id: 'wts_ckLeg', def: 'Adjustable choke' }, { label: 'Discharge Coef', id: 'wts_Cd', def: '0.85', text: 'The rate goes with it in a straight line.' }],
       verdicts: [{ mark: '⚠', match: 'flow-limited', text: 'Larger bean or lower rate.' }, { mark: '⚠', match: 'no flow possible', text: 'Separator at or above the choke inlet pressure.' }] },
     { id: 'ck2', title: 'CK-102 heater inlet choke',
@@ -258589,8 +258601,9 @@ function renderWTS(body){
     const sO='<option value="40">SCH 40</option><option value="80">SCH 80</option><option value="160">SCH 160</option>';
     const sR=(n,l,np,ln)=>`<tr><td style="white-space:nowrap;font-weight:600;font-size:11px">${l}</td><td><select id="wts_nps${n}" style="width:56px">${nO(np)}</select></td><td><select id="wts_sch${n}" style="width:82px">${sO}</select></td><td><input type="number" id="wts_len${n}" value="${ln}" style="width:70px" min="0"></td><td class="rp-skip wts-seg-v"></td><td class="rp-skip wts-seg-p"></td></tr>`;
     // Set-up: one field on one line, short name (data-short) in front, unit behind; the label keeps its full text for the report
-    const fi=(id,label,short,val,extra,unit,cls)=>`<div class="fg-item${cls||''}"><label for="${id}" title="${label}" data-short="${short}"${unit?` data-u="${unit}"`:''}>${label}</label><input type="number" id="${id}" value="${val}"${extra||''}></div>`;
-    const fs=(id,label,short,opts,cls,st)=>`<div class="fg-item is-sel${cls||''}"${st||''}><label for="${id}" title="${label}" data-short="${short}">${label}</label><select id="${id}">${opts}</select></div>`;
+    const tx=l=>l.replace(/<[^>]*>/g,'');      // a name with marks in it, as a tooltip
+    const fi=(id,label,short,val,extra,unit,cls)=>`<div class="fg-item${cls||''}"><label for="${id}" title="${tx(label)}" data-short="${short}"${unit?` data-u="${unit}"`:''}>${label}</label><input type="number" id="${id}" value="${val}"${extra||''}></div>`;
+    const fs=(id,label,short,opts,cls,st)=>`<div class="fg-item is-sel${cls||''}"${st||''}><label for="${id}" title="${tx(label)}" data-short="${short}">${label}</label><select id="${id}">${opts}</select></div>`;
     const eq=(k,tag,inner)=>`<div class="wts-eq" data-eq="${k}"><span class="wts-eq-t rp-skip">${tag}</span><div class="wts-line wts-eq-f">${inner}</div></div>`;
     // 6.4 the frame (docs/UI-PLAN.md 4.1): bar and strip on top, four tabs. 38-wts-live.js fills the bar, the readings under the set values, the
     // alarm line, the status line and the tab Trends & log. A cell of the strip is the page's own field, moved here; the table WTS_rpOrder.wts keeps

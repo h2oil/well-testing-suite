@@ -4,6 +4,7 @@
 //   UX3  the press on a menu button reaches the page; the menu opens and closes as before
 //   UX4  a panel that would leave the window at either side is moved in; one that fits stays
 //   UX5  the rules of the style sheet: dark letters on an open or pressed main button, no tick on a pressed icon button, the "Set" box at the left
+//   UX6  the first press into a value of a strip marks it   UX7  a jump to a field that is put away shows it
 'use strict';
 
 const F = require('./_ui63-frame');
@@ -76,6 +77,26 @@ module.exports = [
       const css = Array.from(app.win.document.querySelectorAll('style')).map((s) => s.textContent).join('\n'), at = (t) => { const i = css.indexOf(t); assert.ok(i > 0, t); return i; };
       assert.ok(at('.wts-b--main:is([aria-expanded=true],[aria-pressed=true],[aria-checked=true]){background:var(--accent2);border-color:var(--accent2);color:var(--on-accent)}') > at('.wts-b[aria-expanded=true]{border-color:var(--accent);color:var(--accent)}'), 'after the rule it corrects');
       at('.wts-b--ic:is([aria-pressed=true],[aria-checked=true])::after{content:none}'); at('.wts-setbox>div{position:absolute;left:var(--wts-set-x,0)');
+    },
+  },
+  {
+    name: 'UX6 the first press into a value of a strip marks it, the second one sets the caret; a jump to the field that is put away in a cell opens the cell',
+    wp: WP,
+    run(app, assert) {
+      app.flush(5); const W = app.win, X = F.frame(app, { strip: CELLS }), e = app.$('fl_pwh'); let marks = 0; e.select = () => marks++;
+      W.WTS_ui.strip(X.strip, { together: true, onSet: () => {} });
+      const press = () => { e.dispatchEvent(new W.Event('pointerdown', { bubbles: true })); e.focus(); app.click(e); };
+      press(); assert.strictEqual(marks, 1); press(); assert.strictEqual(marks, 1, 'it has the focus already'); app.$('fl_qg').focus(); press(); assert.strictEqual(marks, 2);
+    },
+  },
+  {
+    name: 'UX7 reveal opens the strip cell of a second field and tells the page which field is wanted',
+    wp: WP,
+    run(app, assert) {
+      app.flush(5); app.hook.nav('wts'); app.flush(700); const cell = app.el('wts_beanFix').closest('.wts-cell'), P = app.win.WTS_panes, asked = []; app.document.addEventListener('wts:reveal', (e) => asked.push(e.target.id));
+      assert.ok(!cell.classList.contains('is-open')); P.reveal(app.el('wts_beanFix'), { focus: true }); assert.ok(cell.classList.contains('is-open')); assert.strictEqual(app.document.activeElement.id, 'wts_beanFix');
+      const dest = app.el('wts_sepByDest'), off = () => dest.closest('.fg-item').classList.contains('wts-pane-off'); assert.ok(off(), 'V-101 is in: put away'); P.reveal(dest, { focus: true }); assert.ok(!off(), 'asked for: on show'); assert.strictEqual(app.el('wts_live').__frame.panes.id(), 'setup');
+      assert.deepStrictEqual(asked, ['wts_beanFix', 'wts_sepByDest']);
     },
   },
 ];

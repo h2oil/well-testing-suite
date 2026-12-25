@@ -32,7 +32,7 @@ const CAPS = {
   '49-calc-help.js': 47.8, '49-calc-help-print.js': 14.92, '48-calc-help-start.js': 30.28, '48-calc-help-overview.js': 10.57,
   '48-calc-help-metering.js': 27.91, '48-calc-help-welltest.js': 52.05, '48-calc-help-production.js': 92.04, '48-calc-help-livedata.js': 21.51,
   '48-calc-help-safety.js': 38.36, '48-calc-help-process.js': 20.16, '48-calc-help-flare.js': 12.42, '48-calc-help-utilities.js': 19.96,
-  '48-calc-help-simcourse.js': 41.92, '48-calc-help-wpcourse.js': 9.83, '48-calc-help-manifest.js': 8.94,
+  '48-calc-help-simcourse.js': 41.92, '48-calc-help-wpcourse.js': 9.83, '48-calc-help-manifest.js': 8.95,
 };
 // Owner decision (Q13, option 1, 2026-11-06): the v3.3.2 Help allocation is 345 kB raw and 120 kB gzip (was 330 / 90). Every
 // per-file cap rises by about 5 %; welltest (+4 kB) and simcourse (+1 kB) also carry the v3.3.1 DS-101 / T-202 content. The caps

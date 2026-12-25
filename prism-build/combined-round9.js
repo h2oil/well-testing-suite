@@ -12077,7 +12077,7 @@ var LIVE = 'Live values; read from the page for v3.3.2.';
 return { guides: {
 
 wellos: {
-route: 'wellos', reviewed: 'v6.1.1', reviewedSrc: '2b3487d5', units: 'dual', notDocumented: [],
+route: 'wellos', reviewed: 'v6.1.1', reviewedSrc: '978e5b79', units: 'dual', notDocumented: [],
 keywords: ['SCADA', 'control room', 'live view', 'alarm', 'acknowledge', 'CSV log', 'quality', 'stale', 'cumulative', 'totaliser', 'flat-line', 'viewer', 'full screen', 'annulus', 'surge tank', 'orifice'],
 boldExempt: ['Use the Modbus simulator demo', 'Pause polling', 'Ack', 'Alarms CSV', 'Spread', 'Save meter entry', 'Save gauge tank', 'Reset gas total', 'Viewer', 'Save orifice entry', 'Tank gas', 'Edit layout', 'Add module', 'Generic'],
 purpose: 'A live control-room view of the spread: tiles, process view, trends, alarms, a CSV log and a pressure trend for PRiSM.',
@@ -12323,7 +12323,7 @@ callouts: [{ sel: '#hist_demo_btn', n: 1 }, { sel: '#hist_root [data-seg="Time r
     "chokeperf": "res-d 491 110 9b8a6c21,view-d 1280 800 cce55c2d,view-p 780 1688 fddd4a9b",
     "clientinfo": "view-d 1280 800 9e695396,view-p 780 1688 7e604baa",
     "complfluids": "res-d 449 203 3eacb40e,view-d 1280 800 7c309274,view-p 780 1688 d2813625",
-    "course": "ex1-view-d 1280 800 c165bd76,ex1-view-p 780 1688 8bf5f9e8,ex10-t202-d 296 349 15f1dddb,ex11-ck102-d 296 349 11233f6c,ex11-ck2d-d 980 481 86eae322,ex2-ck101-d 296 313 7cd6c075,ex2-ck3d-d 980 481 e59eb883,ex4-alarms-d 476 289 7c7145ca,ex4-scen-d 531 423 3cf424c6,ex4-v101-d 296 307 1d66f339,ex5-more-p 780 1688 5e049069,ex5-reset-d 213 93 1d456328,ex5-trends-d 980 481 f08b22dd,ex5-viewmenu-d 213 253 9a4fe9b6,ex6-events-d 476 294 4213e235,ex6-t301-d 296 349 51be7a73,ex7-t201-d 296 349 2b41542a,ex8-temp3d-d 980 481 faa378c2,ex9-ds101-d 296 349 50e11c9f",
+    "course": "ex1-view-d 1280 800 b9647212,ex1-view-p 780 1688 1408f9a2,ex10-t202-d 296 542 048e4e41,ex11-ck102-d 296 542 092af0ef,ex11-ck2d-d 1012 558 6bd8b660,ex2-ck101-d 296 542 b3f6bb1a,ex2-ck3d-d 1012 558 0569ea2c,ex4-alarms-d 376 542 c9e72122,ex4-scen-d 316 458 6c2f2e04,ex4-v101-d 296 542 03c19e7f,ex5-more-p 780 1688 7fdf0545,ex5-reset-d 253 132 1748a425,ex5-trends-d 1014 628 3cb164e7,ex5-viewmenu-d 477 640 c265e65b,ex6-events-d 376 542 8727175b,ex6-t301-d 296 542 db7d9e74,ex7-t201-d 296 542 2a201984,ex8-temp3d-d 1012 558 52215200,ex9-ds101-d 296 542 6fdc64fb",
     "dispersion": "res-d 491 488 49eab6df,view-d 1280 800 646fa8c9,view-p 780 1688 a60611f6,weather-d 491 287 20b2d505",
     "elec": "view-d 1280 800 e93f2161,view-p 780 1688 fe92c907",
     "esdhi": "res-d 449 292 9aae952d,view-d 1280 800 39798abc,view-p 780 1688 3f656181",
@@ -12360,7 +12360,7 @@ callouts: [{ sel: '#hist_demo_btn', n: 1 }, { sel: '#hist_root [data-seg="Time r
     "pumpsz": "view-d 1280 800 d55e44c5,view-p 780 1688 645279aa",
     "releasenotes": "view-d 1280 800 f54025ca,view-p 780 1688 2afae7cf",
     "scale": "card-d 431 267 52db40a0,card-p 756 508 32793a29,view-d 1280 800 45f67592,view-p 780 1688 9e133296",
-    "scenarios": "fs-1-cushion-d 980 481 a7a20e11,fs-1-rigup-d 982 525 f96404d3,fs-3-rigup-d 982 479 9b8d7a4e",
+    "scenarios": "fs-1-cushion-d 1012 558 32d47ff8,fs-1-rigup-d 261 636 8ef1c86b,fs-3-rigup-d 261 594 54692797",
     "schematic": "phone-p 780 1688 e58baf0f,rec-d 982 584 03c1d847,sheet-d 1272 800 35d3ea15,tally-d 675 548 e3a2b678,true-d 675 532 5b6de0bc,view-d 1280 800 a58c94c3",
     "sep": "view-d 1280 800 69685597,view-p 780 1688 b418d7a1",
     "sephand": "res-d 491 165 10c3539c,view-d 1280 800 7bc93501,view-p 780 1688 fc67fe49",
@@ -12378,11 +12378,11 @@ callouts: [{ sel: '#hist_demo_btn', n: 1 }, { sel: '#hist_root [data-seg="Time r
     "wellos": "modbus-d 982 154 ab288cfc,spread-d 672 205 2079ec5a,view-d 1280 800 25458b90,view-p 780 1688 8ffb6120",
     "wellperf": "env-d 948 487 92fa14c2,esp-d 930 439 64b25ae4,esp-p 668 748 cf868f53,gld-d 930 567 452a5bae,ltab-d 948 427 e0e049d2,sys-d 531 421 dd0ce945,wells-d 930 521 335f9c56",
     "wells": "view-d 1280 800 b2327fbb,view-p 780 1688 5d84e81a",
-    "wts": "card-d 296 349 825eccbb,card-p 752 872 c80317ff,rigup-d 982 525 15ebecaf,tb-d 980 481 fb028775,view-d 1280 800 d5af232a,view-p 780 1688 5c0b7148"
+    "wts": "card-d 296 542 35b8407f,card-p 760 834 33193bcc,rigup-d 1014 602 7c6b87e1,tb-d 1014 752 1da6277f,view-d 1280 800 53efa2e4,view-p 780 1688 cc29b037"
   };
   var M = G.WTS_helpManifest = G.WTS_helpManifest || {};
   M.count = 234;
-  M.bytes = 8548046;   // total size of the image files (the offline download label)
+  M.bytes = 8526558;   // total size of the image files (the offline download label)
   M.data = D;
   M.base = 'help/img/';
   // get(folder, shot, view) → {file, src, w, h, v} or null; view "desktop" | "phone"; base overrides M.base
@@ -12715,7 +12715,7 @@ pitfalls: ['Favourites and Recently used belong to this device. They are not in 
 noRefs: 'A start page; no calculation.', related: ['help', 'clientinfo'],
 shots: v('Dashboard with the search box, the favourites hint and the first tiles', 'The Dashboard as it opens',
 [{ sel: '#dash_search', n: 1 }, { sel: '#dash_quick', n: 2 }, { sel: '.dash-sec[data-group] .dash-card', n: 3 }]) },
-help: { route: 'help', reviewed: R, reviewedSrc: 'c4f0e079', units: N, keywords: ['help', 'guide', 'user guide', 'manual', 'training', 'how to'],
+help: { route: 'help', reviewed: R, reviewedSrc: 'aa54e551', units: N, keywords: ['help', 'guide', 'user guide', 'manual', 'training', 'how to'],
 notDocumented: [{ id: 'help_q', why: 'search (step 2)' }, { id: 'help_back', why: 'Back (step 5)' }, { id: 'help_lb_x', why: 'closes a screenshot' },
 { id: 'help_offline', why: 'offline screenshots' }, { pattern: '^help_(print_|pm)', why: 'print (step 6)' }],
 purpose: 'A guide for every module, with search, "How do I…" tasks, two training courses and field scenarios.',
@@ -14412,7 +14412,7 @@ var faq = [
 'Help has a self-paced [[course|Well Test Simulator course]]. Each exercise has answers, trainer notes and a worksheet, so a supervisor can run it for a crew. Nodal analysis has the [[wpcourse|Well performance course]].',
 'Questions about training: {{email}}.'] },
 { id: 'sand', q: 'Can the simulator train sand handling and a second surge tank?', a: [
-'Yes. Switch the optional DS-101 desander and T-202 second surge tank in, in the **Rig-up** card ([[wts]]), then follow [[course#ex9|exercise 9]], [[course#ex10|exercise 10]] and field scenario [[fs#FS-3|FS-3]].'] },
+'Yes. Switch the optional DS-101 desander and T-202 second surge tank in, on **Set-up** ([[wts]]), then follow [[course#ex9|exercise 9]], [[course#ex10|exercise 10]] and field scenario [[fs#FS-3|FS-3]].'] },
 { id: 'dfitlabel', q: 'Why is the DFIT closure a range, and some labels provisional?', a: ['Methods read different events and can disagree a lot; PRiSM then carries both ends. A closure label shows its synthetic hit rate where it met its target; the rest are provisional rules.'] },
 { id: 'why', q: 'Where does Why? get its text?', a: ['From the app’s own rules and checks on the page, with no network.'] },
 { id: 'saved', q: 'Is my work saved?', a: ['Yes, on this device, as you type. To keep a copy or move it, save a project file ([[start#saving|Saving work]]).'] },
@@ -14643,7 +14643,7 @@ var V = 'v3.3.2', CALC = 'The page also updates on every change.';
 return { guides: {
 
 wts: {
-  route: 'wts', reviewed: 'v6.4', reviewedSrc: '667c4baf', units: 'dual',
+  route: 'wts', reviewed: 'v6.4', reviewedSrc: 'd24d9ec2', units: 'dual',
   keywords: ['simulator', 'training', 'rig-up', 'alarm', 'trip', 'surge tank', 'gauge tank', 'production pressure', 'burner', 'desander', 'sand', 'T-202', 'heater choke', 'CK-102', 'cushion', 'production line', 'FT-201', 'GOR2', 'upset', 'scenario', 'trend', 'P&ID', 'CAD'],
   notDocumented: [{ pattern: '^wts_(nps|sch|len)[1-6]$', why: 'Pipe Segments table (Set-up part)' },
     { pattern: '^wtsl_cush_', why: 'Cushion unload dialog (device prefs)' }, { pattern: '^wts_t_', why: 'the tabs (steps)' }, { pattern: '^wts_stby$', why: 'the standby bean on Set-up opens the bean cell (Choke part)' }],
@@ -14673,17 +14673,17 @@ wts: {
   shots: [
     { id: 'view', view: 'both', alt: 'The simulator with its tool row, the ten values and the live P&ID', caption: 'The page as it opens in 2D',
       setup: [{ action: 'simReset', args: 'steady' }, { action: 'simView', args: '2d' }], callouts: [{ sel: '#wtsl_stage', n: 1 }, { sel: '#wts_strip', n: 2 }] },
-    { id: 'rigup', view: 'desktop', target: '#wts_pane_setup', alt: 'Tab Set-up with V-101 out: switches, equipment data, pipes with their velocity', caption: 'Set-up with V-101 out',
-      setup: [{ action: 'simTab', args: 'setup' }, { action: 'simRigup', args: { separator: 'off' } }], callouts: [{ sel: '#wtsl_rigup .wtsl-rig-list', n: 3 }] },
+    { id: 'rigup', view: 'desktop', target: '#wts_pane_setup', alt: 'Tab Set-up: switches, equipment data, pipes with velocity', caption: 'Set-up with the desander in',
+      setup: [{ action: 'simTab', args: 'setup' }, { action: 'simRigup', args: { desander: 'on' } }], callouts: [{ sel: '#wtsl_rigup .wtsl-rig-list', n: 3 }] },
     { id: 'tb', view: 'desktop', target: '#wts_live', alt: 'Tool row with the Upsets menu open', caption: 'Tool row and the Upsets menu',
-      setup: [{ action: 'simTab', args: 'live' }, { action: 'simMenu', args: 'scen' }], callouts: [{ sel: '#wtsl_tb [data-act=scen]', n: 4 }] },
+      setup: [{ action: 'simTab', args: 'trends' }, { action: 'simMenu', args: 'scen' }], callouts: [{ sel: '#wtsl_tb [data-act=scen]', n: 4 }] },
     { id: 'card', view: 'both', target: '#wtsl_card', alt: 'CK-101 card: leg and bean buttons, readings, capacity', caption: 'CK-101 card',
       setup: [{ action: 'simCard', args: 'choke' }] },
   ],
   parts: [
     { id: 'live', title: 'Live: the running test',
       steps: ['▶ / ❚❚ or Space plays and stops. The speed goes from ×1 to ×600 ([ and ]). The clock shows the test time; press it for speed and time lost.', '**Start ▾**: **At steady flow** (R), **From empty** (after a minute it asks first) or with a [[glossary#cushion|cushion]]. The clock, the totals and the record begin again.',
-        '**3D | 2D** (V): the CAD model or the P&ID. **View ▾** has views, colours, labels, pop-up readings and, under Picture, the classic drawings.', 'Zoom with −, + and **Fit** over the picture. ⤢ or F: full screen with tool row and values.', '**ESD** (E) trips SDV-101 after a question, from every tab. It turns into **Reset ESD**.'],
+        '**3D** or **2D** (V): the CAD model or the P&ID. **View ▾** has views, colours, labels, pop-up readings and, under Picture, the classic drawings.', 'Zoom with −, + and **Fit** over the picture. ⤢ or F: full screen with tool row and values.', '**ESD** (E) trips SDV-101 after a question, from every tab. It turns into **Reset ESD**.'],
       outputs: [{ label: 'Alarm line', text: 'Over the picture: the worst alarm with its value, +2 for the others, **Ack**; then the last message. **Alarms and events ▸** opens the list.' }, { label: 'Status line', text: 'Under the picture: running or not, speed, surge tank pressure, levels (▸ = this side fills), gauge tank, totals since T+0. Press a part for its figures.' }],
       tips: ['“×10, runs ×3”: the computer cannot keep up. Choose a lower speed or 2D; the numbers stay right, only the clock is slower.', 'Every trip closes SDV-101 (5 s; 15 s to open, then 180 s grace), except LSHH-301, LSHH-202 and the LCV-201 / LCV-202 low-low.', 'Shut in, WHP builds towards 1.2 × WHP (time constant 300 s).', 'A acknowledges all; ? shows the keys; Esc closes. In a low window View ▾ has the tanks and totals.'] },
     { id: 'strip', title: 'The ten values on top',
@@ -14710,7 +14710,7 @@ wts: {
       steps: ['Use the switches on **Set-up** or **Rig-up ▾** in the tool row; the test goes on.', 'Read the **Note** lines: they say where the flow goes now.', '**Restore full rig-up** puts all back.'],
       tips: ['An item out passes its flow on: H-101 → V-101 → T-201 (or burner, production line) → T-202 / T-301 → P-201 → export. P-201 out: gravity drain; FS-401 out: export line + vent.', 'Both surge tanks empty through LCV-201 and LCV-202 on their own pressure: no pump. Optional, out by default: DS-101, T-202, CK-102.', 'A switch that is grey says why in its tooltip.', 'Saved in project files; the steady results do not use it for rates.'] },
     { id: 'choke', title: 'CK-101 choke manifold',
-      steps: ['The bean of the leg in service stands in the line on top. **Adj ▾** beside it opens both legs.', 'Type a bean for the leg on standby: the test does not notice. **Put in service** swaps the legs, as you do it on the job.', 'Or press the leg in the picture.'],
+      steps: ['The bean of the leg in service stands in the line on top. **Adj** ▾ beside it opens both legs.', 'Type a bean for the leg on standby: the test does not notice. **Put in service** swaps the legs, as you do it on the job.', 'Or press the leg in the picture.'],
       inputs: [{ label: 'Adjustable choke bean', id: 'wts_bean', def: '32/64', text: 'Checked against the gas rate only: too small, and all three rates are cut by the same factor and CK-101 raises CHOKE_LIMIT.' }, { label: 'Positive (fixed) choke bean', id: 'wts_beanFix', def: '24/64', cat: 'count', text: 'In the field, change it on standby.' }, { label: 'Choke in service', id: 'wts_ckLeg', def: 'Adjustable choke' }, { label: 'Discharge Coef', id: 'wts_Cd', def: '0.85', text: 'The rate goes with it in a straight line.' }],
       verdicts: [{ mark: '⚠', match: 'flow-limited', text: 'Larger bean or lower rate.' }, { mark: '⚠', match: 'no flow possible', text: 'Separator at or above the choke inlet pressure.' }] },
     { id: 'ck2', title: 'CK-102 heater inlet choke',

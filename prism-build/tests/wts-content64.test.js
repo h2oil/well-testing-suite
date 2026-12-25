@@ -6,6 +6,7 @@
 //   CT4 lines that come and go are one line with a count and the range of their values (worked out by hand)
 //   CT5 the engine keeps 50 lines: 130 between two looks are all there; the cap of 5,000 says how many went
 //   CT6 Set-up: the data stand in the order of the switches, units behind the fields, velocities as in the results, an item that is out is pale
+//   CT8 the field task of four values in one press; the event log does not change with the tab   CT9 the answer Choke with two chokes in line   CT10 the ? of a card
 //   CT7 the CAD model opens behind 3D and the P&ID behind 2D; the classic views are the other choice under View
 'use strict';
 
@@ -124,6 +125,43 @@ module.exports = [
       const V = app.win.WTS_simView; assert.deepStrictEqual(Array.from(V.list('3d'), (x) => x.label + ' ' + x.ready), ['CAD model true', 'Classic 3D true']); assert.deepStrictEqual(Array.from(V.list('2d'), (x) => x.label + ' ' + x.ready), ['P&ID true', 'Classic 2D true']); assert.strictEqual(V.pick('2d'), 'pid');
       openWts(app, { mode: '2d' }); await app.flushAsync(600); assert.ok(app.el('wts_viz').hasAttribute('data-sheet'), 'a new 2D picture'); const p = K.open(app, 'view'), words = Array.from(p.querySelectorAll('.wts-h,.wts-row'), text), i = words.indexOf('Picture');
       assert.ok(i >= 0 && /P&ID/.test(words[i + 1]) && /Classic 2D/.test(words[i + 2]), words.join(' | ')); app.click(K.row(app, 'view', 'picture', 'classic2d')); await app.flushAsync(300); assert.ok(!app.el('wts_viz').hasAttribute('data-sheet'), 'the classic drawing'); assert.strictEqual(JSON.parse(app.storage.getItem('h2viz3d_prefs')).pic2d, 'classic2d', 'kept on the device'); clean(app, assert);
+    },
+  },
+  {
+    name: 'CT8 four values with one Enter: one calculation, one line for the rates and one for the bean; the same event log with and without changes of the tab',
+    wp: WP, integration: true,
+    run(app0, assert) {
+      const log = (app, tabs) => {
+        const { F, sim, I } = openWts(app); sim.pause();
+        const put = (list) => list.forEach(([id, v]) => { const e = app.el(id); e.focus(); e.value = String(v); app.fire(e, 'input'); app.fire(e, 'change'); });
+        sim.reset('steady'); app.flush(400); const n0 = I.rec().ev.length, seq = app.win.WTS_lastCalc.flow.seq, go = (t) => { if (tabs) { F.panes.open(t); app.flush(300); } };
+        go('setup'); put([['wts_Pwh', 2400], ['wts_Qg', 12], ['wts_Qo', 1400]]);
+        go('results'); K.enter(app, app.el('wts_bean'), 36); app.flush(400); assert.strictEqual(app.win.WTS_lastCalc.flow.seq, seq + 1, 'one calculation');
+        const two = I.rec().ev.slice(n0).map((e) => e.msg); assert.strictEqual(two.length, 2, two.join(' | ')); assert.ok(/rate/i.test(two.join('|')) && /bean/i.test(two.join('|')), two.join(' | '));
+        ['trends', 'live', 'setup', 'trends', 'results'].forEach((t) => { go(t); for (let k = 0; k < 6; k++) { sim.advance(60); app.flush(300); } });
+        sim.tripESD(); app.flush(300); go('live'); sim.advance(60); sim.resetESD(); sim.advance(1200); app.flush(1100); clean(app, assert); return I.rec().ev.slice(n0 + 2).map((e) => e.type + ' ' + e.msg.replace(/[\d.,]+/g, '#'));
+      };
+      const a = log(app0, false), b = log(app0.reload({ storage: require('./_harness.js').createStorage() }), true); assert.ok(a.length >= 3, a.join(' | ')); assert.strictEqual(b.join('\n'), a.join('\n'), 'the same lines in the same order');
+    },
+  },
+  {
+    name: 'CT9 two chokes in line: the answer Choke says what CK-101 does in the pair; back to one choke with CK-102 out',
+    wp: WP, integration: true,
+    run(app, assert) {
+      const { F } = openWts(app), ans = () => { app.flush(700); F.place(); /* the harness has no observer */ return text(app.el('wts_ans').firstChild); }; assert.match(ans(), /Critical, 0\.057$/);
+      const sw = app.el('wtsl_rigup').querySelector('[data-rig="heaterChoke"]'); app.click(sw); const f = app.win.WTS_state.flow.ck2.ck1.ratio; near(assert, f, 0.287, 0.001, 'P2/P1 of the pair'); assert.match(ans(), /Critical, 0\.287$/);
+      app.click(app.el('wtsl_rigup').querySelector('[data-rig="heaterChoke"]')); assert.match(ans(), /Critical, 0\.057$/); clean(app, assert);
+    },
+  },
+  {
+    name: 'CT10 the ? of an equipment card opens the help of that item',
+    wp: WP, integration: true,
+    run(app, assert) {
+      [['surge', 'surge'], ['choke', 'choke'], ['pump', 'gauge'], ['flare', 'lp'], ['wellhead', 'live']].forEach(([eq, part]) => {
+        const { I } = openWts(app); I.ctl()._debug.openCard(eq); app.flush(200); app.click(app.el('wtsl_card').querySelector('[data-act="card-help"]')); app.flush(100);
+        const v = app.win.WTS_help.view(); assert.deepStrictEqual([v.route, v.sec], ['wts', part], eq); assert.ok(app.el('help-wts-' + part), 'the part is there');
+      });
+      clean(app, assert);
     },
   },
 ];

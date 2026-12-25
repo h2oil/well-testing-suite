@@ -184,7 +184,7 @@ module.exports = [
       const seen = new Set(), done = [];
       const sig = (b) => b.getAttribute('data-act') + '|' + (b.getAttribute('data-v') || '');
       const visible = (b) => { const r = b.getBoundingClientRect(); return r.width > 0 && !b.disabled && b.isConnected; };
-      const skip = new Set(['max|']);            // full-screen toggle: pressed separately (twice) below
+      const skip = new Set(['max|', 'card-help|']);            // full-screen toggle: pressed separately (twice) below; the ? of a card leaves the page (wts-content64 CT10)
       for (let pass = 0; pass < 400; pass++) {
         // an open menu first (its items), then the page
         const inMenu = Array.from(app.document.querySelectorAll('.wtsl-menu [data-act],#wtsl_tb .wts-p:not([hidden]) [data-act]')).filter(visible);
@@ -230,7 +230,7 @@ module.exports = [
         assert.ok(card && visible(card), eq + ' card opens');
         for (let k = 0; k < 40; k++) {
           const c = app.el('wtsl_card'); if (!c) break;
-          const b = Array.from(c.querySelectorAll('[data-act]')).filter(visible).find((x) => !seen.has(eq + ':' + sig(x)) && sig(x) !== 'card-close|');
+          const b = Array.from(c.querySelectorAll('[data-act]')).filter(visible).find((x) => !seen.has(eq + ':' + sig(x)) && sig(x) !== 'card-close|' && sig(x) !== 'card-help|');
           if (!b) break;
           seen.add(eq + ':' + sig(b)); done.push(eq + ':' + sig(b));
           app.click(b); app.flush(120); confirmIf();

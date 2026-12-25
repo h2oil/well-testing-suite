@@ -114,12 +114,13 @@
   PANES.changed = function (key, id, prev) { LAYOUT(); D.dispatchEvent(new CustomEvent('wts:pane-changed', { detail: { route: route(), key: key, id: id, prev: prev } })); };
   PANES.reveal = function (el, opt) {                  // opens every tab, sub-tab and fold around el, outermost first; scrolls the page body only
     opt = opt || {}; if (el.dispatchEvent) el.dispatchEvent(new CustomEvent('wts:reveal', { bubbles: true }));      // a page that hides a field by its state (the item is out) shows it now
-    var chain = []; for (var e = el; e && e.nodeType === 1; e = e.parentElement) chain.unshift(e);
+    var chain = [], had = D.activeElement === el; for (var e = el; e && e.nodeType === 1; e = e.parentElement) chain.unshift(e);
     chain.forEach(function (e) {
       SETS.forEach(function (s) { if (!s.root.contains(e) || (s.attr && !e.hasAttribute(s.attr))) return; var ids = s.idOf(e); if (ids && ids.length && ids.indexOf(s.id()) < 0) s.open(ids[0]); });
       if (e.classList.contains('wts-fold-p') && e.__fold) e.__fold.open(true);
-      if (e.classList.contains('wts-cell') && e.parentNode.__cell && !e.__ph && el !== e && el.closest('.fg-item.wts-pane-off')) e.parentNode.__cell(e, true);      // the second field of a strip cell
+      if (e.classList.contains('wts-cell') && e.parentNode.__openCell && !e.__ph && el !== e && el.closest('.fg-item.wts-pane-off')) e.parentNode.__openCell(e, true);      // the second field of a strip cell
     });
+    if (had && D.activeElement !== el) el.focus({ preventScroll: true });      // opening a cell puts the focus on its first field
     place(el);
     if (opt.focus && el.focus) { el.focus({ preventScroll: true }); if (el.select) try { el.select(); } catch (x) {} }
     if (opt.ring) { el.classList.add('wts-ring'); D.addEventListener('pointerdown', function f() { el.classList.remove('wts-ring'); D.removeEventListener('pointerdown', f, true); }, true); }
@@ -257,7 +258,7 @@
     };
     btn.addEventListener('click', function () { S.all = !S.all; LAYOUT(); });
     // a cell with several fields: S.pick(cell, id) says which one stands in the closed cell; S.cell(cell, on) opens or closes the box. All fields stay the page's own inputs.
-    el.__cell = function (w, on) { S.cell(w, on); };
+    el.__openCell = function (w, on) { S.cell(w, on); };
     S.pick = function (w, id) { w.__pick = id; [].forEach.call(w.querySelectorAll('.fg-item'), function (c) { mark(c, 'cell', !w.__ph && k(inp(c)) !== id); }); };
     S.cell = function (w, on) {
       if (!!on === !!w.__ph) return; if (on) { [].forEach.call(el.querySelectorAll('.wts-cell.is-open'), function (x) { S.cell(x, false); }); closeMenus(); w.__ph = mk('div', 'wts-cell-ph'); el.insertBefore(w.__ph, w); w.style.setProperty('--wts-x', Math.max(0, Math.min(w.__ph.offsetLeft, el.clientWidth - 340)) + 'px'); } else { w.__ph.remove(); w.__ph = null; }
@@ -324,6 +325,10 @@
         var id = t.id; finish(t); if (mq('(pointer:coarse)')) return; var n = t.isConnected ? t : $(id); if (n) { n.focus({ preventScroll: true }); if (n.select) n.select(); } }      // leaving the field gives exactly one 'change'; on touch the keyboard closes
       else if ((e.key === 'ArrowUp' || e.key === 'ArrowDown') && t.tagName === 'INPUT' && t.getAttribute('data-inc')) { e.preventDefault(); step(t, e.key === 'ArrowUp'); }
     });
+    // the first press into a value marks it, so the next number replaces it; a second press sets the caret, a drag marks what it marks
+    var first = null;
+    el.addEventListener('pointerdown', function (e) { var t = e.target; first = t.tagName === 'INPUT' && !t.readOnly && D.activeElement !== t ? t : null; });
+    el.addEventListener('click', function (e) { var t = first; first = null; if (t && e.target === t && t.select && !(G.getSelection && String(G.getSelection()))) t.select(); });
     TIDY(); STRIPS.push(S); S.layout(); return S;
   }
   if (HAS) D.addEventListener('wts:unit-system-changed', function () { STRIPS.forEach(function (s) { if (here(s.el)) s.units(); }); });

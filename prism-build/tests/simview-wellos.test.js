@@ -40,7 +40,7 @@ module.exports = [
   {
     name: 'SVW3 a picture without live data (today\'s 3D view) gets the state with the live readings, as before; one that is not ready is not shown', wp: WP, opts: { fromSources: true, console: 'capture' },
     async run(app, assert) {
-      let last; classic3d(app); app.win.WTS_3d.mount = () => app.win.Promise.resolve({ stats: {}, frame: (s) => { last = s; }, setPaused() {}, dispose() {}, refreshUnits() {} }); device(app, TAGS); const A = stand(app, 'fa', '2d'), B = stand(app, 'ga', '3d'), c = open(app, { source: 'modbus', view: '3d', plainSeen: true }, { picTest: false }); await pump(app, 4);
+      let last; classic3d(app); ['cad', 'pid'].forEach((id) => { app.win.WTS_simView.def(id).ready = false; /* both are ready since 6.4 */ }); app.win.WTS_3d.mount = () => app.win.Promise.resolve({ stats: {}, frame: (s) => { last = s; }, setPaused() {}, dispose() {}, refreshUnits() {} }); device(app, TAGS); const A = stand(app, 'fa', '2d'), B = stand(app, 'ga', '3d'), c = open(app, { source: 'modbus', view: '3d', plainSeen: true }, { picTest: false }); await pump(app, 4);
       eq(assert, [A.opts.length, B.opts.length, last.live.whp.v, app.el('wos_sheet'), app.el('wos_stage').classList.contains('wos-new')], [0, 0, 849, null, false]); view(app, '2d'); await pump(app, 2); assert.ok(app.canvasTexts('wts_cv').some((t) => t === '849.0 psig')); assert.ok(c.handle3d()); app.hook.nav('home'); app.flush(5000); assert.strictEqual(app.consoleErrors().length, 0);
     }
   },

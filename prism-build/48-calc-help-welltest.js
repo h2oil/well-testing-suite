@@ -9,7 +9,7 @@ var V = 'v3.3.2', CALC = 'The page also updates on every change.';
 return { guides: {
 
 wts: {
-  route: 'wts', reviewed: 'v6.4', reviewedSrc: '667c4baf', units: 'dual',
+  route: 'wts', reviewed: 'v6.4', reviewedSrc: 'd24d9ec2', units: 'dual',
   keywords: ['simulator', 'training', 'rig-up', 'alarm', 'trip', 'surge tank', 'gauge tank', 'production pressure', 'burner', 'desander', 'sand', 'T-202', 'heater choke', 'CK-102', 'cushion', 'production line', 'FT-201', 'GOR2', 'upset', 'scenario', 'trend', 'P&ID', 'CAD'],
   notDocumented: [{ pattern: '^wts_(nps|sch|len)[1-6]$', why: 'Pipe Segments table (Set-up part)' },
     { pattern: '^wtsl_cush_', why: 'Cushion unload dialog (device prefs)' }, { pattern: '^wts_t_', why: 'the tabs (steps)' }, { pattern: '^wts_stby$', why: 'the standby bean on Set-up opens the bean cell (Choke part)' }],
@@ -39,17 +39,17 @@ wts: {
   shots: [
     { id: 'view', view: 'both', alt: 'The simulator with its tool row, the ten values and the live P&ID', caption: 'The page as it opens in 2D',
       setup: [{ action: 'simReset', args: 'steady' }, { action: 'simView', args: '2d' }], callouts: [{ sel: '#wtsl_stage', n: 1 }, { sel: '#wts_strip', n: 2 }] },
-    { id: 'rigup', view: 'desktop', target: '#wts_pane_setup', alt: 'Tab Set-up with V-101 out: switches, equipment data, pipes with their velocity', caption: 'Set-up with V-101 out',
-      setup: [{ action: 'simTab', args: 'setup' }, { action: 'simRigup', args: { separator: 'off' } }], callouts: [{ sel: '#wtsl_rigup .wtsl-rig-list', n: 3 }] },
+    { id: 'rigup', view: 'desktop', target: '#wts_pane_setup', alt: 'Tab Set-up: switches, equipment data, pipes with velocity', caption: 'Set-up with the desander in',
+      setup: [{ action: 'simTab', args: 'setup' }, { action: 'simRigup', args: { desander: 'on' } }], callouts: [{ sel: '#wtsl_rigup .wtsl-rig-list', n: 3 }] },
     { id: 'tb', view: 'desktop', target: '#wts_live', alt: 'Tool row with the Upsets menu open', caption: 'Tool row and the Upsets menu',
-      setup: [{ action: 'simTab', args: 'live' }, { action: 'simMenu', args: 'scen' }], callouts: [{ sel: '#wtsl_tb [data-act=scen]', n: 4 }] },
+      setup: [{ action: 'simTab', args: 'trends' }, { action: 'simMenu', args: 'scen' }], callouts: [{ sel: '#wtsl_tb [data-act=scen]', n: 4 }] },
     { id: 'card', view: 'both', target: '#wtsl_card', alt: 'CK-101 card: leg and bean buttons, readings, capacity', caption: 'CK-101 card',
       setup: [{ action: 'simCard', args: 'choke' }] },
   ],
   parts: [
     { id: 'live', title: 'Live: the running test',
       steps: ['▶ / ❚❚ or Space plays and stops. The speed goes from ×1 to ×600 ([ and ]). The clock shows the test time; press it for speed and time lost.', '**Start ▾**: **At steady flow** (R), **From empty** (after a minute it asks first) or with a [[glossary#cushion|cushion]]. The clock, the totals and the record begin again.',
-        '**3D | 2D** (V): the CAD model or the P&ID. **View ▾** has views, colours, labels, pop-up readings and, under Picture, the classic drawings.', 'Zoom with −, + and **Fit** over the picture. ⤢ or F: full screen with tool row and values.', '**ESD** (E) trips SDV-101 after a question, from every tab. It turns into **Reset ESD**.'],
+        '**3D** or **2D** (V): the CAD model or the P&ID. **View ▾** has views, colours, labels, pop-up readings and, under Picture, the classic drawings.', 'Zoom with −, + and **Fit** over the picture. ⤢ or F: full screen with tool row and values.', '**ESD** (E) trips SDV-101 after a question, from every tab. It turns into **Reset ESD**.'],
       outputs: [{ label: 'Alarm line', text: 'Over the picture: the worst alarm with its value, +2 for the others, **Ack**; then the last message. **Alarms and events ▸** opens the list.' }, { label: 'Status line', text: 'Under the picture: running or not, speed, surge tank pressure, levels (▸ = this side fills), gauge tank, totals since T+0. Press a part for its figures.' }],
       tips: ['“×10, runs ×3”: the computer cannot keep up. Choose a lower speed or 2D; the numbers stay right, only the clock is slower.', 'Every trip closes SDV-101 (5 s; 15 s to open, then 180 s grace), except LSHH-301, LSHH-202 and the LCV-201 / LCV-202 low-low.', 'Shut in, WHP builds towards 1.2 × WHP (time constant 300 s).', 'A acknowledges all; ? shows the keys; Esc closes. In a low window View ▾ has the tanks and totals.'] },
     { id: 'strip', title: 'The ten values on top',
@@ -76,7 +76,7 @@ wts: {
       steps: ['Use the switches on **Set-up** or **Rig-up ▾** in the tool row; the test goes on.', 'Read the **Note** lines: they say where the flow goes now.', '**Restore full rig-up** puts all back.'],
       tips: ['An item out passes its flow on: H-101 → V-101 → T-201 (or burner, production line) → T-202 / T-301 → P-201 → export. P-201 out: gravity drain; FS-401 out: export line + vent.', 'Both surge tanks empty through LCV-201 and LCV-202 on their own pressure: no pump. Optional, out by default: DS-101, T-202, CK-102.', 'A switch that is grey says why in its tooltip.', 'Saved in project files; the steady results do not use it for rates.'] },
     { id: 'choke', title: 'CK-101 choke manifold',
-      steps: ['The bean of the leg in service stands in the line on top. **Adj ▾** beside it opens both legs.', 'Type a bean for the leg on standby: the test does not notice. **Put in service** swaps the legs, as you do it on the job.', 'Or press the leg in the picture.'],
+      steps: ['The bean of the leg in service stands in the line on top. **Adj** ▾ beside it opens both legs.', 'Type a bean for the leg on standby: the test does not notice. **Put in service** swaps the legs, as you do it on the job.', 'Or press the leg in the picture.'],
       inputs: [{ label: 'Adjustable choke bean', id: 'wts_bean', def: '32/64', text: 'Checked against the gas rate only: too small, and all three rates are cut by the same factor and CK-101 raises CHOKE_LIMIT.' }, { label: 'Positive (fixed) choke bean', id: 'wts_beanFix', def: '24/64', cat: 'count', text: 'In the field, change it on standby.' }, { label: 'Choke in service', id: 'wts_ckLeg', def: 'Adjustable choke' }, { label: 'Discharge Coef', id: 'wts_Cd', def: '0.85', text: 'The rate goes with it in a straight line.' }],
       verdicts: [{ mark: '⚠', match: 'flow-limited', text: 'Larger bean or lower rate.' }, { mark: '⚠', match: 'no flow possible', text: 'Separator at or above the choke inlet pressure.' }] },
     { id: 'ck2', title: 'CK-102 heater inlet choke',
