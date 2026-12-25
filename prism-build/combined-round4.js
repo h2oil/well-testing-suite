@@ -2662,7 +2662,7 @@
         if (g) return _entryErr('“' + num + '” does not fit the number format ' + (_entryDc() ? '1234,5' : '1,234.5') + '.', [{ unit: 'Take it as ' + w, text: w, take: true }]);
         if (_entryDc() || num.indexOf(',') === -1) return null;
         var m = /^([-+]?)(\d{1,3}(?:\.\d{3})+|\d*),(\d+)$/.exec(num), v = m ? (m[1] === '-' ? '-' : '') + (m[2].replace(/\./g, '').replace(/^0+(?=\d)/, '') || '0') + '.' + m[3] + (rest ? ' ' + rest : '') : '';
-        return _entryErr('“' + num + '” does not fit the number format 1,234.5. The 1,5 button in the header switches the decimal comma on.', m ? [{ unit: 'Take it as ' + v, text: v, take: true }] : null);
+        return _entryErr('“' + num + '” does not fit the number format 1,234.5. The decimal comma is switched on under Numbers in the Units menu.', m ? [{ unit: 'Take it as ' + v, text: v, take: true }] : null);
     }
     // text that a number can still come out of: "-", "1,", "9-5/" where fractions are read
     function _entryGoOn(t, frac) {
@@ -2704,7 +2704,7 @@
             if (!m || rest === t) return _entryErr('Type a number first, then the unit.');
             if (!isFinite(_entryNum(num)) && !isFinite(_entryFrac(num))) {
                 var cm = _entryComma(num, rest); if (cm) return cm;
-                if (/,/.test(num)) return _entryErr('“' + num + '” does not fit the number format ' + (_entryDc() ? '1234,5' : '1,234.5') + '. The 1,5 button in the header changes the format.');
+                if (/,/.test(num)) return _entryErr('“' + num + '” does not fit the number format ' + (_entryDc() ? '1234,5' : '1,234.5') + '. The format is changed under Numbers in the Units menu.');
                 return _entryErr('“' + num + '” is not one number.');
             }
             if (T.amb) {

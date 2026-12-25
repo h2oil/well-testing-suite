@@ -563,7 +563,7 @@
 .main .page-header.ph-more .pg-more{color:var(--accent);border-color:var(--accent)}
 .main[data-w=m] .pg-rest2,.main[data-w=s] .pg-rest{display:none}
 .main[data-w=m] .ph-more .pg-rest2,.main[data-w=s] .ph-more .pg-rest{display:block;position:absolute;top:calc(100% + 4px);max-height:calc(100vh - 130px);max-height:calc(100dvh - 130px);overflow:auto;background:var(--bg2);border:1px solid var(--border);border-radius:8px;box-shadow:0 12px 32px rgba(0,0,0,.5);padding:8px;z-index:300}
-.main[data-w=m] .ph-more .pg-rest2{right:16px;width:330px}.main[data-w=s] .ph-more .pg-rest{left:8px;right:8px}.main[data-w=s] .pg-rest2{display:block;margin-top:8px}
+.main[data-w=m] .ph-more .pg-rest2{right:16px;width:330px;max-height:calc(100vh - 60px);max-height:calc(100dvh - 60px)}.main[data-w=s] .ph-more .pg-rest{left:8px;right:8px}.main[data-w=s] .pg-rest2{display:block;margin-top:8px}
 .main[data-w=s] .page-header{padding-left:12px;padding-right:12px;gap:6px}.main[data-w=s] .page-header .pg-head{gap:6px}.main[data-w=s] .page-header h2{font-size:15px}.main[data-w=s] .page-header .pg-explain{display:none}
 .main[data-w=s] .hub-tabs{padding:4px 12px 0}.main[data-w=s] .page-body{padding-left:12px;padding-right:12px;padding-bottom:calc(24px + var(--wts-ib,0px))}
 .main[data-w=s] .wts-well{max-width:120px;border-radius:6px}.main[data-w=s] .wts-well-b{display:none}
@@ -57327,7 +57327,7 @@ _registerPanel(6, {
         if (g) return _entryErr('“' + num + '” does not fit the number format ' + (_entryDc() ? '1234,5' : '1,234.5') + '.', [{ unit: 'Take it as ' + w, text: w, take: true }]);
         if (_entryDc() || num.indexOf(',') === -1) return null;
         var m = /^([-+]?)(\d{1,3}(?:\.\d{3})+|\d*),(\d+)$/.exec(num), v = m ? (m[1] === '-' ? '-' : '') + (m[2].replace(/\./g, '').replace(/^0+(?=\d)/, '') || '0') + '.' + m[3] + (rest ? ' ' + rest : '') : '';
-        return _entryErr('“' + num + '” does not fit the number format 1,234.5. The 1,5 button in the header switches the decimal comma on.', m ? [{ unit: 'Take it as ' + v, text: v, take: true }] : null);
+        return _entryErr('“' + num + '” does not fit the number format 1,234.5. The decimal comma is switched on under Numbers in the Units menu.', m ? [{ unit: 'Take it as ' + v, text: v, take: true }] : null);
     }
     // text that a number can still come out of: "-", "1,", "9-5/" where fractions are read
     function _entryGoOn(t, frac) {
@@ -57369,7 +57369,7 @@ _registerPanel(6, {
             if (!m || rest === t) return _entryErr('Type a number first, then the unit.');
             if (!isFinite(_entryNum(num)) && !isFinite(_entryFrac(num))) {
                 var cm = _entryComma(num, rest); if (cm) return cm;
-                if (/,/.test(num)) return _entryErr('“' + num + '” does not fit the number format ' + (_entryDc() ? '1234,5' : '1,234.5') + '. The 1,5 button in the header changes the format.');
+                if (/,/.test(num)) return _entryErr('“' + num + '” does not fit the number format ' + (_entryDc() ? '1234,5' : '1,234.5') + '. The format is changed under Numbers in the Units menu.');
                 return _entryErr('“' + num + '” is not one number.');
             }
             if (T.amb) {
@@ -67504,7 +67504,7 @@ _registerPanel(6, {
         var reg = _readReg();
         id = String(id || reg.active);
         if (!_find(reg, id)) return { ok: false, error: 'no such well' };
-        if (reg.wells.length < 2) return { ok: false, error: 'last well', message: 'A project always has at least one well. Use File → New to clear it.' };
+        if (reg.wells.length < 2) return { ok: false, error: 'last well', message: 'A project always has at least one well. Use New project (▾ beside Save) to clear it.' };
         var gone = _find(reg, id), goneText = _wellText(gone), gonePlace = gone.parent && _node(reg, gone.parent) ? _nodeText(reg, _node(reg, gone.parent)) : '';
         if (_storeBusy()) return { ok: false, error: 'busy', message: _busyMsg() };
         if (id === reg.active) {

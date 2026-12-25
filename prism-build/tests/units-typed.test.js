@@ -423,7 +423,7 @@ module.exports = [
       const P = app.el('c_P1'), was = String(P.value), btns = () => app.findAll('.wts-ue-u button').map((b) => b.textContent);
       const fresh = (t) => { clear(app, P); typeReal(app, P, t); };
       fresh('1,'); assert.strictEqual(boxIn(app).value, '1,'); assert.ok(/Go on with the number/.test(boxText(app)) && app.find('.wts-ue-r').classList.contains('part'), boxText(app));
-      typeReal(app, P, '5'); assert.ok(/“1,5” does not fit the number format 1,234\.5\. The 1,5 button in the header switches the decimal comma on\./.test(boxText(app)), boxText(app)); assert.deepStrictEqual(Array.from(btns()), ['Take it as 1.5']);
+      typeReal(app, P, '5'); assert.ok(/“1,5” does not fit the number format 1,234\.5\. The decimal comma is switched on under Numbers in the Units menu\./.test(boxText(app)), boxText(app)); assert.deepStrictEqual(Array.from(btns()), ['Take it as 1.5']);
       app.key(boxIn(app), 'Enter'); assert.ok(box(app), 'refused'); assert.strictEqual(String(P.value), was); app.findAll('.wts-ue-u button')[0].click(); assert.ok(!box(app)); assert.strictEqual(String(P.value), '1.5'); assert.strictEqual(canon(app, 'c_P1'), 1.5);
       fresh('1,500'); assert.ok(/= 1,500 psig/.test(boxText(app)), boxText(app)); app.key(boxIn(app), 'Enter'); assert.strictEqual(String(P.value), '1500');
       const p = app.win.WTS_units.parseEntry; assert.strictEqual(p('pressureG', '12,000,000').value, 12000000);

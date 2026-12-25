@@ -895,7 +895,7 @@
         var reg = _readReg();
         id = String(id || reg.active);
         if (!_find(reg, id)) return { ok: false, error: 'no such well' };
-        if (reg.wells.length < 2) return { ok: false, error: 'last well', message: 'A project always has at least one well. Use File → New to clear it.' };
+        if (reg.wells.length < 2) return { ok: false, error: 'last well', message: 'A project always has at least one well. Use New project (▾ beside Save) to clear it.' };
         var gone = _find(reg, id), goneText = _wellText(gone), gonePlace = gone.parent && _node(reg, gone.parent) ? _nodeText(reg, _node(reg, gone.parent)) : '';
         if (_storeBusy()) return { ok: false, error: 'busy', message: _busyMsg() };
         if (id === reg.active) {

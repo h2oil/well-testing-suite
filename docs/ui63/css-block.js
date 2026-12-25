@@ -2,6 +2,8 @@
 //   node docs/ui63/css-block.js            as it stands after the first half of W0a: without the rules that touch today's header
 //   node docs/ui63/css-block.js --header   with the header, the left menu, the dashboard and the place of the help panel (W0a item 7, W0b)
 // After the first change by hand in the block do not run it again: the page is the source then.
+// Since the second half of W0a the block is changed by hand in the page: the script stops unless --force is given.
+if(!process.argv.includes('--force')){console.error('The block UI63 of well-testing-app.html has been changed by hand since: edit it there. (--force writes it anew and loses those changes.)');process.exit(1);}
 const fs=require('fs'),R=__dirname+'/../../',HEAD=process.argv.includes('--header');
 const sh=fs.readFileSync(R+'docs/ui63/shell-ref.js','utf8'),kt=fs.readFileSync(R+'docs/ui63/kit-ref.js','utf8');
 const grab=(s,n)=>{const m=s.match(new RegExp('var '+n+' = `\\n([\\s\\S]*?)`;'));return m[1].replace(/\\\\/g,'\\').trimEnd();};
