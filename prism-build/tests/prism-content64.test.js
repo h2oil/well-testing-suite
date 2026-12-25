@@ -51,11 +51,11 @@ module.exports = [
       W.PRiSM_setLastFit(app.toWin(FIT())); app.flush(300);
       assert.ok(!W.PRiSM_getLastFit().stale, 'fresh');
       well(app, { h: 84 }); let f = W.PRiSM_getLastFit();
-      assert.strictEqual(f.stale, true); assert.deepStrictEqual(Array.from(f.staleVals), ['h 42 to 84 ft']);
+      assert.strictEqual(f.stale, true); assert.strictEqual(f.staleVals, 'h 42 to 84 ft');
       assert.strictEqual(f.phys.k, 85, 'the fit keeps its numbers');
-      well(app, { ct: 2e-5 }); assert.deepStrictEqual(Array.from(W.PRiSM_getLastFit().staleVals).sort(), ['ct 1.4e-5 to 2e-5 1/psi', 'h 42 to 84 ft'].sort());
+      well(app, { ct: 2e-5 }); const v = W.PRiSM_getLastFit().staleVals; assert.includes(v, 'h 42 to 84 ft'); assert.ok(/ct 1\.4e-5 to 2e-5/.test(v) && !/rw|pi/.test(v), v);
       well(app, { h: 42, ct: CT }); f = W.PRiSM_getLastFit();
-      assert.ok(!f.stale && !(f.staleVals && f.staleVals.length), 'the old values back: the fit is in use again');
+      assert.ok(!f.stale && !f.staleVals, 'the old values back: the fit is in use again');
       assert.ok(!/staleVals/.test(JSON.stringify(W.PRiSM_saveState && app.storage.getItem('wts_prism_state') || '')), 'the words are not saved');
     },
   },

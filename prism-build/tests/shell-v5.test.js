@@ -114,13 +114,17 @@ module.exports = [
       w.PRiSM_setLastFit(fit);
       assert.notStrictEqual(S.status('prism').state, 'stale', 'not stale after the fit');
       app.hook.nav('home'); app.flush(3);
+      const h0 = w.PRiSM_getWell().h;
       w.PRiSM_setWell(app.toWin({ q: 900 }), app.toWin({ source: 'user' }));
+      // 6.4: the fit knows what it was made with. The sample brings its own rates, so a q typed beside them changes nothing in the fit; the net pay does
+      assert.notStrictEqual(S.status('prism').state, 'stale', 'q is not used while the record has rates');
+      w.PRiSM_setWell(app.toWin({ h: 2 * h0 }), app.toWin({ source: 'user' }));
       const st = S.status('prism');
-      assert.strictEqual(st.state, c.expected.state, 'stale after PRiSM_setWell q');
+      assert.strictEqual(st.state, c.expected.state, 'stale after a net pay of ' + 2 * h0);
       assert.strictEqual(st.next.route, 'prism');
       assert.strictEqual(w.PRiSM_pvt.q, 900, 'only the user change itself (no input written by the shell)');
       app.hook.nav('prism'); app.flush(3);
-      assert.ok(app.el('pgStaleChip') && app.el('pgStaleChip').textContent === '⚠ Inputs changed' && /Inputs changed: q .* to 900/.test(app.el('pgStaleChip').title), 'chip on the page, the reason in its tooltip (6.3); PRiSM names the value that changed (6.4)');
+      assert.ok(app.el('pgStaleChip') && app.el('pgStaleChip').textContent === '⚠ Inputs changed' && app.el('pgStaleChip').title.indexOf('Inputs changed: h ' + h0 + ' to ' + 2 * h0 + ' ft') !== -1, 'chip on the page, the reason in its tooltip (6.3); PRiSM names the value that changed (6.4)');
       w.PRiSM_setLastFit(fit);
       assert.notStrictEqual(S.status('prism').state, 'stale', 'a new fit clears it');
       app.hook.nav('aga3'); app.flush(5); w.calcAGA3(); w.WTS_snapshotNow();

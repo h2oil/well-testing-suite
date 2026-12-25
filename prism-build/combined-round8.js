@@ -1416,8 +1416,8 @@ function _fitChanges(f) {
         : ch.map(function (k, i) { return k === 'rates' ? (i ? 'rates' : 'Rates') : FIT_NAME[k]; }).join(', ') + ' changed since this fit: re-run the fit.';
     // what the chip of the page says: each input with its value at the time of the fit and now ("h 42 to 84 ft")
     var vals = was ? ch.map(function (k) {
-        var a = was[k], b = k === 'q' ? s.q : w[k], n = FIT_NAME[k] || k, u = FIT_UNIT[k];
-        return k !== 'rates' && _num(a) && _num(b) ? n + ' ' + +a.toPrecision(5) + ' to ' + +b.toPrecision(5) + (u ? ' ' + u : '') : n;
+        var a = was[k], b = k === 'q' ? s.q : w[k], n = FIT_NAME[k] || k, u = FIT_UNIT[k], show = function (v) { v = +v.toPrecision(5); return v && Math.abs(v) < 1e-3 ? v.toExponential() : String(v); };
+        return k !== 'rates' && _num(a) && _num(b) ? n + ' ' + show(a) + ' to ' + show(b) + (u ? ' ' + u : '') : n;
     }).join(', ') : '';
     return { changed: ch, def: def, text: text, vals: vals };
 }
@@ -22457,7 +22457,7 @@ G.PRiSM_report_internal = { fmt: _fmt, skinFromInputs: _skinFromInputs, bourdet:
         // Mechanical skin.
         h += fold('prism_skc_mech', 'Mechanical skin', m.mech && m.mech.available ? 'S_mech ' + fmt(m.mech.S_mech, 2) + ' ± ' + fmt(m.mech.S_mech_err, 2) : 'needs completion data', compInputsHTML(m.completion, KT.verified) + '<div id="prism_skc_mech_res">' + mechHTML(m) + '</div>');
         // Reach.
-        h += fold('prism_skc_reach', 'Time to radial flow (from the fitted model)', m.reach ? 'fair at ' + sig(m.reach.fair_h) + ' h, good at ' + sig(m.reach.good_h) + ' h' : '—', kvHTML([['Reach', reachText(m.reach, shutOf(m))], ['This test', sig(m.evidence ? m.evidence.dtEnd_h : null) + ' h']]) +
+        h += fold('prism_skc_reach', 'Expected IARF reach (from the fitted model)', m.reach ? 'fair at ' + sig(m.reach.fair_h) + ' h, good at ' + sig(m.reach.good_h) + ' h' : '—', kvHTML([['Reach', reachText(m.reach, shutOf(m))], ['This test', sig(m.evidence ? m.evidence.dtEnd_h : null) + ' h']]) +
             '<div class="prism-skc-note">Hours of equivalent time for a fair (0.5 cycle) and a good (1 cycle) IARF, allowing for the derivative window.</div>');
         // C-held.
         h += fold('prism_skc_cheld_sec', 'Refits with C held (storage sensitivity)', m.cheld ? 'done' : m.cheldAvailable ? 'not run' : 'not possible here', cheldHTML(m));

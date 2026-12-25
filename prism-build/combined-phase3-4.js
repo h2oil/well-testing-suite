@@ -3199,6 +3199,10 @@ G.PRiSM_ui04 = {
     });
     G.addEventListener('prism:well-changed', refresh);
     G.addEventListener('prism:automatch-updated', function () { _refreshRecStrip(); });
+    // the table of parameters shows the fit in use and marks an old one, wherever the change was made (strip, another tab, a hand match)
+    ['prism:fit-updated', 'prism:well-changed', 'prism:period-changed', 'prism:dataset-loaded'].forEach(function (ev) {
+        G.addEventListener(ev, function () { if (_el('prism_reg_table')) { var f = _getLastFit(); _syncFitTable(f && f.modelKey === _st().model ? f : null); } });
+    });
 })();
 
 })();

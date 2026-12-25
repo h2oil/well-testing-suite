@@ -1393,8 +1393,8 @@ function _fitChanges(f) {
         : ch.map(function (k, i) { return k === 'rates' ? (i ? 'rates' : 'Rates') : FIT_NAME[k]; }).join(', ') + ' changed since this fit: re-run the fit.';
     // what the chip of the page says: each input with its value at the time of the fit and now ("h 42 to 84 ft")
     var vals = was ? ch.map(function (k) {
-        var a = was[k], b = k === 'q' ? s.q : w[k], n = FIT_NAME[k] || k, u = FIT_UNIT[k];
-        return k !== 'rates' && _num(a) && _num(b) ? n + ' ' + +a.toPrecision(5) + ' to ' + +b.toPrecision(5) + (u ? ' ' + u : '') : n;
+        var a = was[k], b = k === 'q' ? s.q : w[k], n = FIT_NAME[k] || k, u = FIT_UNIT[k], show = function (v) { v = +v.toPrecision(5); return v && Math.abs(v) < 1e-3 ? v.toExponential() : String(v); };
+        return k !== 'rates' && _num(a) && _num(b) ? n + ' ' + show(a) + ' to ' + show(b) + (u ? ' ' + u : '') : n;
     }).join(', ') : '';
     return { changed: ch, def: def, text: text, vals: vals };
 }

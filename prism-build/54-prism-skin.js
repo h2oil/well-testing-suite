@@ -1425,7 +1425,7 @@
         // Mechanical skin.
         h += fold('prism_skc_mech', 'Mechanical skin', m.mech && m.mech.available ? 'S_mech ' + fmt(m.mech.S_mech, 2) + ' ± ' + fmt(m.mech.S_mech_err, 2) : 'needs completion data', compInputsHTML(m.completion, KT.verified) + '<div id="prism_skc_mech_res">' + mechHTML(m) + '</div>');
         // Reach.
-        h += fold('prism_skc_reach', 'Time to radial flow (from the fitted model)', m.reach ? 'fair at ' + sig(m.reach.fair_h) + ' h, good at ' + sig(m.reach.good_h) + ' h' : '—', kvHTML([['Reach', reachText(m.reach, shutOf(m))], ['This test', sig(m.evidence ? m.evidence.dtEnd_h : null) + ' h']]) +
+        h += fold('prism_skc_reach', 'Expected IARF reach (from the fitted model)', m.reach ? 'fair at ' + sig(m.reach.fair_h) + ' h, good at ' + sig(m.reach.good_h) + ' h' : '—', kvHTML([['Reach', reachText(m.reach, shutOf(m))], ['This test', sig(m.evidence ? m.evidence.dtEnd_h : null) + ' h']]) +
             '<div class="prism-skc-note">Hours of equivalent time for a fair (0.5 cycle) and a good (1 cycle) IARF, allowing for the derivative window.</div>');
         // C-held.
         h += fold('prism_skc_cheld_sec', 'Refits with C held (storage sensitivity)', m.cheld ? 'done' : m.cheldAvailable ? 'not run' : 'not possible here', cheldHTML(m));

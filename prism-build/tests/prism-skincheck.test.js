@@ -809,7 +809,7 @@ module.exports = [
       ['Automatic IARF window (L = 0.1 cycle)', 'Straight line through the window', 'Line vs match', 'Line vs derivative plateau (sanity check)',
        'Skin uncertainty S_err', 'Input sensitivity (analytic)', 'Confidence', 'Calibrated on build-ups; indicative for drawdowns.',
        'Δp skin', 'Flow efficiency', 'PI ratio', 'Mechanical skin', 'Expected IARF reach', 'Run C-held refits',
-       'Use this window in the straight-line panel'].forEach((s) => assert.includes(html, s));
+       'Use this window for the straight line'].forEach((s) => assert.includes(html, s));
       assert(!BAD_TEXT.test(body.textContent), 'no null/NaN/undefined text: ' + (body.textContent.match(BAD_TEXT) || [])[0]);
       // The spec handed to the engine: build-up, PRiSM's own C2 data, measured/tabled rate with R3/R4 'n/a'.
       if (eng.stubbed) {

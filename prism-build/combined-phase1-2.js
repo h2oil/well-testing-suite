@@ -2442,14 +2442,15 @@ function PRiSM_renderMultiRateRows() {
         inp.onkeydown = ev => { if (ev.key === 'Enter') PRiSM_rateNext(inp); };
     });
     const nt = document.getElementById('prism_mrate_new_t'), nq = document.getElementById('prism_mrate_new_q');
-    let on = false;      // Enter or Tab finished the entry: the cursor goes on to the next empty row; a press elsewhere keeps its own focus
+    let done = false, on = false;      // one entry gives one row: the browser sends 'change' once more while the table is drawn again. on: Enter or Tab finished the entry: the cursor goes on to the next empty row; a press elsewhere keeps its own focus
     [nt, nq].forEach(inp => {
         inp.onkeydown = ev => { on = ev.key === 'Enter' || (ev.key === 'Tab' && !ev.shiftKey); if (ev.key === 'Enter') { if (inp === nt && nt.value !== '') nq.focus(); else add(); } };
         inp.onchange = () => add();
     });
     const add = () => {
         const t = parseFloat(nt.value), q = parseFloat(nq.value);
-        if (isNaN(t) || isNaN(q) || !nt.isConnected) return;
+        if (done || isNaN(t) || isNaN(q) || !nt.isConnected) return;
+        done = true;
         PRiSM_ratesBefore();
         window.PRiSM.multiRate.push({ t: t, q: q });
         PRiSM_renderMultiRateRows();
