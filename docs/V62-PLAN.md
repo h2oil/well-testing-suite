@@ -361,7 +361,18 @@ Must stay green unchanged: IN9, CL13 (hash of the texts), XS1 (`schem-9`), XS6, 
 - 6.3 of this plan asked for a separate injection line when the pipe is the blowout path; the page says instead that nothing is pumped down that pipe and works out no pump pressure (finding L1-R5).
 - Also a limit, as in 6.1: `WTS_schem_take.path` does not report bridge plugs, guns or the plugs of the well list, so Circulation hydraulics gets no word of them. Well Kill reads them itself.
 - Help: guides wellkill, schematic (new part "Paste a casing programme"), testlog, pipesz, oilgas, seprate, sephand, prv, start; one task "Bullhead a well with a tapered tubing" (28 tasks). The text caps rose by the measured need (`help-content.test.js`), owner sign-off pending. Pictures taken again: Pipe Sizing and Well Kill.
-- Version, release notes, PROJECT-NOTES and CLAUDE.md are not touched yet (step 8).
+
+**Release record (2026-12-25, step 8 and the gates of step 7 without the full suite).** `v62/int` stood at a040e6b, which was merged already: no further merge.
+- Review of the integrated build: repaired in 764e618 (survey that starts deep, climbing well, entries above a casing programme, words of the manual conduit, the row on lists in 11.1).
+- Release notes, version pins (6.2), PROJECT-NOTES, README, CLAUDE.md and docs/WELL-SCHEMATIC-PLAN.md section 21 are written. The maker's mark is not in the note of 6.2: 6.1.1 went out on its own.
+- Built, not cut: every item of sections 6 to 10. Left out: section 13, unchanged. The named limits of section 13 stand in the release note.
+- Gates: rebuild-check, node --check, smoke (391), perf-budget against the baseline of 6.0 (one run of four on the loaded machine read a start-up ratio of 13.13 against 12.88, the others 5.4 to 10.4;
+  bytes inside the budget), help-shots --check (234 pictures, 8,527,330 bytes; only the release notes pictures taken again), build-user-guide / publish-site --check, wts-calc-golden --check,
+  wellperf-validate --html --gate --check, welldyn-validate --html --gate, account block digest equal to 6.1, name scans, ios-native, wts3d-test 147 of 149 (the two CRLF checks of an LF checkout); 39
+  acceptance files on the built page (the 6.2 files, int-v62, help, reports, host patches, accounts host / iOS / privacy / migration, names); 2,000 casing programmes of the generator on new seeds: 0
+  stored wrong in silence. The full acceptance run and the server tests are not part of this step. Counts: 4156 tests in 426 files (accept-test.js --list --integration). Help text 441,614 bytes raw,
+  cap 441.62 kB.
+- Open: the full acceptance run on the built page (step 7), steps 9 and 10.
 
 ## 13. Left out, and why
 

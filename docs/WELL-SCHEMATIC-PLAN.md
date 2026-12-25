@@ -1958,3 +1958,24 @@ Dynamics; a tick for changes on the normal sheet; serial numbers of assembly rec
 **Known limits.** A tally typed in metres under a heading in feet is read in feet; the preview shows the total. A "Fill in numbers" table without depths that fits the string from both ends is asked which end is first; equal tools in a shuffled order that nothing in the table shows are taken in the order of the lines (docs/V61-PLAN.md 17.4). Release 6.0 drops the mark
 of an injection string and the line sizes when it saves such a well, so every device is to be updated first. After *Send the strings* of a stung-in completion the well model holds the smaller OD over the shared length, which Circulation
 hydraulics says when it takes that model. Sizes of coiled tubing, XN / RN as no-go nipples and the raised help caps wait for the owner.
+
+## 21. Release 6.2: record (2026-12-25)
+
+What the builder has since 6.2. No shape of the model changed: the fixture stays `schem-9`, and 6.1 opens every schematic of 6.2. Numbers, known answers and reviews stand in docs/V62-PLAN.md (sections 7, 8 and 12).
+
+| Part | State |
+|---|---|
+| Casing programme as a table | `WTS_schem_prog` (49-calc-schem-prog.js; `is`, `read`; stores nothing), in *Paste a tally* and *Describe it*. Every question and refusal is decided on the table, before a line is made; the lines go through `WTS_schem_cmd.plan()` in one step, and the stored strings are compared with the rows. `readTable` still refuses a programme by itself |
+| "Surface" as cement top | stays a word (`tocSurface`): ground level or the seabed of the well |
+| Feet and inches in one cell | tables and joint lists: both marks read, one mark or two columns asked. Typed lines and the survey table stay refused, with the finished line |
+| Joints under a blank name | asked, never silent |
+| Joints too short to be in feet | asked (`metreFt`, constant `JT_MIN_FT` = 15.9 ft, owner to confirm); nothing is converted without a choice |
+| Entries above the headings of a programme | a string, liner, open hole, tool, plug or cement line there is refused or asked with its words |
+| Taken by Well Kill | tubing sections, tailpipe, casing sizes, packer, perforations, PBTD, survey, with the state of every port (`WTS_wk_path.ports`); read only. The hash of `WTS_schem_take.path` is not changed |
+
+**Left out of 6.2** (reasons in docs/V62-PLAN.md section 13): two strings in one table; one depth per item; crossover A x B; "tail to D below the packer"; a first line with the well name and RKB; `Joint 1, 2, 3`; circulation down an inner string
+and back up around it; the kill rate of Dynamic Kill over the drawn path; a string in a string in the tubing; the name of the module in the cloud summary (next server release).
+
+**Known limits.** One long run in metres under a feet heading without a joint count gives no sign and is read in feet; the preview shows the total. A pipe wider than the lower completion it runs through gives no check (*Send* and
+*Take* refuse it), and a completion that stands in a lower one is drawn beside it. `WTS_schem_take.path` does not report bridge plugs, guns or the plugs of the well list: Well Kill reads them itself, Circulation hydraulics gets no word of them.
+The raised help caps wait for the owner.

@@ -221,7 +221,7 @@ refs: [{ std: '16 TAC §3.36 (Texas Statewide Rule 36)', note: 'radius of exposu
 related: ['dispersion', 'flareghg', 'cheminj'],
 shots: [Sh('view', 'both', 'H2S Exposure & Scavenger cards', '', ['#hs_q~1']), Sh('res', 'desktop', 'Radius of exposure', RES, ['#hs_roe_res .rbox~2'], { target: '#hs_roe_res' })]
 }),
-wellkill: Gd('wellkill', 'bd0c8905', 'wk_', {
+wellkill: Gd('wellkill', 'ad52ee84', 'wk_', {
 keywords: ['bullhead', 'brine', 'tapered tubing', 'schematic'],
 notDocumented: ['calc~' + ST + '4', 'gcalc~step 6', '^wk_(ptvd|bmd|pbtd)$~depths for the volumes, set like the packer and top perforation', '^wk_g(len|mix|hl|rho|sg|t|z)$~column make-up', '^wk_(dk_\\w+|rh_fluid)$~Dynamic Kill card (the steps); the project fluid', '^wk_(path|take\\w*|src_clear|again|clear)$~the take from the schematic (the step) and its record'],
 purpose: 'Kill-weight fluid, bullhead volume and strokes, surface pressure limits, U-tube check, brines, and column pressures.',
@@ -249,7 +249,7 @@ verdicts: ['✓~overbalance at the top~It kills the well.', '✗~below the balan
 '⚠~exceeds the static~Slow the pump near the end.', '✓~stays below the static~Within the limit.',
 '⚠~heavier than the annulus~A leak U-tubes the tubing: watch the annulus.', '⚠~Annulus fluid is heavier~A leak U-tubes the annulus: watch both.',
 '✓~balance at the packer~No U-tube.', '⚠~go on vacuum~The level drops on losses: keep the hole full.', '✓~stays full~No vacuum.',
-'⚠~is taken as closed~Check the sleeve or valve.', '⚠~grows more than the measured~Check packer and perforation depths; the page example does this.', '⚠~straight line~The front lies on straight lines: with a survey in [[schematic]], take it from there.', '⚠~is the example value~Enter the value of your well, or confirm it.',
+'⚠~is taken as closed~Check the sleeve or valve.', '⚠~grows more than the measured~Check packer and perforation depths; the page example does this.', '⚠~straight line~The front lies on straight lines: with a survey in [[schematic]], take it from there.', '⚠~climbs through its perforations~Check the kill weight and the limits at the shallowest perforation.', '⚠~is the example value~Enter the value of your well, or confirm it.',
 '✗~no longer fit~Take the sections again, or clear them.', '✗~No clear brine~Use a weighted fluid.', '✓~Clear brines that~Choose one on [[complfluids]].', '⚠~below atmospheric~The column falls: check the inputs.'],
 verdictCases: [{ wk_kwo: '10' }, { wk_kwo: '10.5' }, { wk_fg: '10.6' }, { wk_tpmd: '9950' }],
 example: { title: DEF, setup: ['{{5400|pressure}} at {{10000|length}}, overbalance {{200|pressure}}, the default tubing and casing.'],

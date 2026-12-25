@@ -31,7 +31,7 @@ const KB = 1000;
 const CAPS = {
   '49-calc-help.js': 47.7, '49-calc-help-print.js': 14.92, '48-calc-help-start.js': 30.28, '48-calc-help-overview.js': 10.57,
   '48-calc-help-metering.js': 27.91, '48-calc-help-welltest.js': 45.41, '48-calc-help-production.js': 92.04, '48-calc-help-livedata.js': 21.51,
-  '48-calc-help-safety.js': 38.25, '48-calc-help-process.js': 20.16, '48-calc-help-flare.js': 12.42, '48-calc-help-utilities.js': 19.96,
+  '48-calc-help-safety.js': 38.36, '48-calc-help-process.js': 20.16, '48-calc-help-flare.js': 12.42, '48-calc-help-utilities.js': 19.96,
   '48-calc-help-simcourse.js': 41.72, '48-calc-help-wpcourse.js': 9.83, '48-calc-help-manifest.js': 8.94,
 };
 // Owner decision (Q13, option 1, 2026-11-06): the v3.3.2 Help allocation is 345 kB raw and 120 kB gzip (was 330 / 90). Every
@@ -184,7 +184,9 @@ const CAPS = {
 // lists (safety 38.25, wellkill guide 6.54 → 8.23 kB, measured 8,426 B), the casing programme part and the tally cells of the schematic guide (production 92.04; guide 18.05 → 19.31 kB,
 // measured 19,772 B), cumulatives and the gas fields of Pipe Sizing (welltest 45.41), the site atmospheric pressure (start 30.28, process 20.16, flare 12.42) and the task "Bullhead a well with a
 // tapered tubing" (limit 10–27 → 10–28). SUM_CAP 436.31 → 441.52 kB (measured 441,509), GZIP_CAP 151.95 → 153.95 kB (measured 153,877 before the shots). No new shot.
-const SUM_CAP = 441.52 * KB, GZIP_CAP = 153.95 * KB;
+// 6.2, release step: the line for a well that climbs through its perforations (review fix 764e618) and the guides of the file read again: safety 38.36, wellkill guide
+// 8.36 kB (measured 8,560 B); SUM_CAP 441.52 → 441.62 kB (measured 441,614), GZIP_CAP unchanged.
+const SUM_CAP = 441.62 * KB, GZIP_CAP = 153.95 * KB;
 const NOT_ROUTES = ['gaevents', 'dca', 'pta'];
 // 5.0 Wave 0 (docs/V5-PLAN.md §3.9 item 6, §7): routes that may go without a guide until the integrator writes it at Wave 3 (§7 step 2,
 // funded by trimming; L1 owns no help file). The release gate (§5.5) needs this list EMPTY — remove the route when its guide ships.
@@ -197,7 +199,7 @@ const OVERVIEW = ['home', 'help', 'clientinfo', 'wells', 'privacy', 'releasenote
 const MANUAL_OK = ['wts', 'prism', 'wellos', 'modbus', 'historian'].concat(OVERVIEW);
 const PARTS = ['prism', 'wts', 'buildup', 'cheminj', 'modbus', 'wellperf', 'welldyn', 'schematic'];
 // serialised guide cap in kB (1024 bytes): 14 for a parts route, 6 otherwise; wellperf 23.5 since Q21 (owner, 2026-11-13)
-const GUIDE_CAP_KB = { wellperf: 25.57, wellkill: 8.23, historian: 6.1, wellos: 6.14, schematic: 19.31 };   // 5.6.7: wellos measured 6,285 B   // 5.6.1: historian measured 6,238 B
+const GUIDE_CAP_KB = { wellperf: 25.57, wellkill: 8.36, historian: 6.1, wellos: 6.14, schematic: 19.31 };   // 5.6.7: wellos measured 6,285 B   // 5.6.1: historian measured 6,238 B
 // 5.4 (P-O1): wellperf measured 26,107 B; 5.3 (O53-1): measured 24,459 / 6,693 B
 const guideCap = (r) => GUIDE_CAP_KB[r] || (PARTS.indexOf(r) !== -1 ? 14 : 6);
 const SRC_OVERRIDE = { wts: ['31-wts-sim.js', '32-wts-3d.js', '38-wts-live.js'] };
