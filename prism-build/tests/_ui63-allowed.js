@@ -5,12 +5,11 @@
 module.exports = [
   // ── shared ──
   { route: 'home', at: /^page\.lines(\.|$)/, reason: 'the Job card is the job line now: it has no heading, a page without results is named in the line', section: '3.14' },
-  // ── simulator ── (three texts, no number)
-  { route: 'wts', at: /^model\.results\.0\.title$/, reason: 'the picture has the heading "Process view", before it stood under "Charts"', section: '4.1' },
-  { route: 'wts', at: /^(model\.results\.1|json\.results\.\d+)\.items\.2\.label$/, reason: 'H-101 is called "Line heater" everywhere: it is drawn and simulated with a burner', section: '4.1' },
-  { route: 'wts', at: /^(fingerprint|run\.(outputs|run|shown)|csv@\d+)$/, reason: 'hashes and CSV of these two texts', section: '4.1' },
-  { route: 'wts', at: /^page\.lines(\.|$)/, reason: 'one more heading on the page moves the list of lines by one; the values are compared in model, csv and json', section: '4.1' },
-  { route: 'wts', at: /^(model\.results\.1|json\.results\.0)\.items\.9\.value$/, reason: 'the pressure drop over LCV-201 follows 1,5 as all other numbers do (173.4 -> 173,4 kPa)', section: '4.1' },
-  { route: 'historian', at: /^page\.fields\.3$/, reason: 'the list "Values in" says Field units like the Units menu, before Imperial', section: '3.9' },
-  { route: 'project', at: /^project\.storage\.keys\.wts_report_snapshots\.wts\.results\.0\.items\.(2\.label|9\.value)$/, reason: 'the kept report of the simulator page holds the name of H-101, and one pressure in it follows 1,5', section: '4.1' },
+  // ── simulator ── (one text, no number: the pressure drop over LCV-201 follows 1,5 as all other numbers do, 173.4 -> 173,4 kPa)
+  { route: 'wts', at: /^(model\.results\.1|json\.results\.0)\.items\.9\.value$/, reason: 'the pressure drop over LCV-201 follows 1,5', section: '4.1' },
+  { route: 'wts', at: /^(fingerprint|run\.(outputs|run|shown)|csv@\d+)$/, reason: 'hashes and CSV of that text', section: '4.1' },
+  { route: 'project', at: /^project\.storage\.keys\.wts_report_snapshots\.wts\.results\.0\.items\.9\.value$/, reason: 'the kept report of the simulator page holds that text', section: '4.1' },
+  { route: 'wts', at: /^page\.lines(\.|$)/, reason: 'an empty heading for the new pictures moves the list of lines on the page by one; the values are compared in model, csv and json', section: '4.1' },
+  // ── historian ──
+  { route: 'historian', at: /^page\.fields\.3$/, reason: 'the list "Values in" says Field like the Units menu, before Imperial', section: '3.9' },
 ];
