@@ -946,7 +946,7 @@ var CSS = [
 ' .wtsl-b::before,.wtsl-mi::before,.wtsl-segc button::before,.wtsl-fsbtn::before{content:"";position:absolute;inset:-6px}}',
 /* 6.3: the new pictures are light. Glass over white leaves grey letters on grey: toolbar, readings, cards and menus are solid there */
 '.wtsl-viz[data-pic]:not([data-pic^=classic]){--hmi-glass:#0d1117;--hmi-glass-strong:#0d1117;--hmi-solid:#0d1117}',
-'.wtsl-viz[data-pic]:not([data-pic^=classic]) .wtsl-'+['legend', 'trends', 'icard', 'drawer', 'vin'].join(',.wtsl-viz[data-pic]:not([data-pic^=classic]) .wtsl-')+'{background:#0d1117}',
+'.wtsl-viz[data-pic]:not([data-pic^=classic]) :is(.wtsl-legend,.wtsl-trends,.wtsl-icard,.wtsl-drawer,.wtsl-vin){background:#0d1117}',
 '.wtsl-viz[data-pic]:not([data-pic^=classic]):not([data-bp=sm]) .wtsl-legend{max-height:calc(100% - 144px - var(--tbx,0px));overflow:auto}.wtsl-viz[data-bp=sm][data-pic]:not([data-pic^=classic]) .wtsl-legend{max-height:calc(100% - 64px);overflow:auto}',
 'body.wtsl-max{overflow:hidden!important}',
 '.wtsl-viz.is-max{position:fixed;inset:0;z-index:1000;height:auto!important;border-radius:0;',
@@ -2303,6 +2303,7 @@ function createController(vizEl, mopts) {
         if (a.type === 'ckleg' && a.via && a.via !== 'touch' && (a.leg === 'adj' || a.leg === 'fixed')) { askLeg(a.leg); return; }
         if (a.via === 'touch' && /^(valve|suction|dump|bypass|ckleg)$/.test(a.type)) { touchBox(a.type === 'ckleg' ? 'choke' : a.eq === undefined ? 'surge' : a.eq); return; }
         if (a.type === 'esd-trip') askTrip(E.esd);
+        else if (a.type === 'esd-reset') doResetESD();                // a flag or an item card of a picture after a trip; as the toolbar button
         else if (a.type === 'valve') toggleValve(a.eq, a.idx ? 1 : 0);
         else if (a.type === 'suction') { var se = a.eq === undefined ? 'surge' : a.eq, sd = eqvOf(se, state()); if (sd && sd.suction) toggleSuction(a.idx ? 1 : 0, se); }
         else if (a.type === 'dump' && eqvKind(a.eq) === 'desander') askDump(null);
@@ -4743,6 +4744,7 @@ function createController(vizEl, mopts) {
     // the View menu: the views of the picture, zoom, its own switches, and the choice of the picture
     function viewItems(keys) {
         var c = capsNow(), it = [], P = pictures(), now = picId(mode);
+        if (c === CAPS0 && !P.length && keys) c = CAPS3;              // nothing mounted and nothing to choose: the names as they are (the button is not shown)
         Array.prototype.forEach.call(c.views, function (v) { it.push({ act: 'view', v: v[0], label: v[1], key: keys ? v[2] : '' }); });
         if (c.orbit) it.push({ act: 'orbit', label: 'Auto-rotate', check: !!prefs.orbit, key: keys ? 'O' : '' });
         if (c.zoom) it.push({ act: 'zoom', v: '1.25', label: 'Zoom in', key: keys ? '+' : '' }, { act: 'zoom', v: '0.8', label: 'Zoom out', key: keys ? '−' : '' }, { act: 'fit', label: 'Fit the whole spread' });
