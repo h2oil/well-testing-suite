@@ -104,7 +104,7 @@ module.exports = [
     VIEWS.forEach(([s, v]) => { openView(app, s, v); where[app.el('prism_main').getAttribute('data-help')] = bar() + ' | ' + shownText(app.el('prism_main')) + ' | ' + txt(app.el('prism_railwrap')); });
     where.strip = where.fit; where.rail = where.fit;
     ['tools'].concat(TOOLS).forEach((t) => { app.win.PRiSM_openTools(t === 'tools' ? undefined : t); app.flush(200); where[t] = shownText(app.el('prism_tools_drawer')) + ' | ' + where.models; app.click('prism_tools_close'); });
-    const EX = { load: ['Enter rates'], gas: ['Compute AOF'], deconv: ['Converged', 'RMSE'], well: ['Producing time t', 'Wellbore radius r'], stored: ['Activate', 'Diff vs…'], design: ['Met in the last period'], interp: ['Analyst comments'], tools: ['‹ Tools'], rail: ['⚠ checks', 'old'], rates: ['Enter'], plt: ['Two-layer reservoir with crossflow'] };
+    const EX = { load: ['Enter rates'], gas: ['Compute AOF'], deconv: ['Converged', 'RMSE'], stored: ['Activate', 'Diff vs…'], design: ['Met in the last period'], interp: ['Analyst comments'], tools: ['‹ Tools'], rail: ['⚠ checks', 'old'], rates: ['Enter'], plt: ['Two-layer reservoir with crossflow'] };
     guide(app).topics.filter((t) => !LANE_B2.includes(t.id)).forEach((t) => t.quick.forEach((q) => (q.match(/\*\*([^*]+)\*\*/g) || []).forEach((b) => { const p = b.slice(2, -2); if (low(where[t.id]).indexOf(low(p)) === -1 && (EX[t.id] || []).indexOf(p) === -1) bad.push(t.id + ': "' + p + '"'); })));
     none(bad);
     const all = (app.html || '').replace(/<\/?(b|sub|i)>/g, '');

@@ -465,7 +465,9 @@ SRC_OVERRIDE.welldyn = ['49-calc-welldyn.js'];
 SRC_OVERRIDE.schematic = ['49-calc-schem.js'].concat(fs.readdirSync(BUILD).filter((f) => /^49-calc-schem-ui-.*\.js$/.test(f)).sort());
 // PRiSM: the files that render or wire the steps the guide documents; buildup (key: PG_KEY): the page and its engines
 SRC_OVERRIDE.prism = ['01-foundation.js', '04-ui-wiring.js', '07-data-enhancements.js', '12-data-crop.js', '16-pvt.js', '33-pta-core.js',
-  '34-semilog-skin.js', '36-report.js', '37-prism-workflow.js', '39-prism-fieldtools.js', '54-prism-skin.js', '59-prism-dfit-ui.js'];
+  '34-semilog-skin.js', '36-report.js', '37-prism-workflow.js', '39-prism-fieldtools.js', '54-prism-skin.js', '59-prism-dfit-ui.js',
+  // 6.4: the topics also explain the line tools, the overlays, the tide, stored data, deconvolution, the tools of the drawer, saved fits and the gas cards
+  '11-polish.js', '14-interpretation.js', '15-diagnostic-annotations.js', '17-deconvolution.js', '18-tide-analysis.js', '19-data-managers.js', '20-plt-inverse.js', '39-prism-design.js', '51-prism-workspace.js', '52-prism-gas.js'];
 SRC_OVERRIDE.buildup = fs.readdirSync(BUILD).filter((f) => /^49-calc-buildup.*\.js$/.test(f)).sort();
 function srcTexts(route) {
   if (SRC_OVERRIDE[route]) return SRC_OVERRIDE[route].map((f) => ({ name: f, text: readSrc(f) }));
