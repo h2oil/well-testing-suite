@@ -1,4 +1,4 @@
-// Help: simulator course + field scenarios (HELP-GUIDE-PLAN §6); checked by tests/help-course.test.js. EQ: sim-equip only.
+// Help: simulator course + field scenarios; checked by tests/help-course.test.js. EQ: sim-equip only.
 (function () {
     'use strict';
     var G = (typeof window !== 'undefined') ? window : globalThis;
@@ -23,7 +23,7 @@
             '**Capacity** on the CK-101 card, and the choke capacity bar, against the gas rate.'],
             blocks: [{ h: 'How the simulator works' },
             'A dynamic replay around a steady calculation: wellhead to choke, the choke outlet back-walked from the separator **Operating Pressure**.',
-            'The rates are inputs. The bean is checked against the gas only; too small, and all three rates are cut by the same factor. Form changes apply live and show in Events.',
+            'The rates are inputs. The bean is checked against the gas only; too small, and all rates are cut alike. A typed value applies on Enter or on leaving the field (see Events).',
             'Practise line-ups, levels, alarms, ESD, gauging, upsets, hydrates; it does not predict a well.',
             'On a phone, Reset, Scenarios, Colour, View and Trends are in the **More** menu.',
             { details: { summary: 'Using this course with a crew', body: ['Self-paced, or run by a trainer (2D on a projector) with the trainer notes and worksheets. Questions: {{email}}.'] } }],

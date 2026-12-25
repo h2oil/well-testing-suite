@@ -50,7 +50,7 @@ var POINTS = [
     ['wht', 'WHT', 'Wellhead temperature', 'holding', 40005, F32, CDAB, null, '°F', 'wht', 'temperature'],
     ['dnp', 'CHOKE_DN_P', 'Pressure downstream of the choke', 'holding', 40007, F32, CDAB, null, 'psig', 'choke_dn_p', 'pressureG'],
     ['surgeP', 'SURGE_P', 'Surge tank pressure', 'holding', 40009, F32, CDAB, null, 'psig', 'surge_p', 'pressureG'],
-    ['surgeT', 'SURGE_T', 'Surge tank temperature', 'holding', 40011, F32, CDAB, null, '°F', '', 'temperature'],
+    ['surgeT', 'SURGE_T', 'Surge tank temperature', 'holding', 40011, F32, CDAB, null, '°F', 'surge_t', 'temperature'],
     ['surgeL', 'SURGE_LVL', 'Surge tank level (Int16 × 0.1 %)', 'holding', 40013, 'int16', '', { mode: 'gain', gain: 0.1, offset: 0 }, '%', '', 'percent'],
     ['gtA', 'GT_A_LVL', 'Gauge tank compartment A level', 'holding', 40015, F32, CDAB, null, 'in', '', 'level'],
     ['gtB', 'GT_B_LVL', 'Gauge tank compartment B level', 'holding', 40017, F32, CDAB, null, 'in', '', 'level'],
@@ -418,10 +418,13 @@ function derive(ctx) {
     var totKey = 'calc:' + calcName(pre, 'GAS_RATE'), T = M.totals, tot = null;
     if (T && typeof T.add === 'function') tot = T.add(totKey, calcName(pre, 'GAS_RATE'), 'gasRate', t, isNum(gr.v) && (gr.q === 'good' || gr.q === 'stale') ? gr.v / 1000 : null, holdMs(ctx.dev), 'trap');
     var cum = tot ? tot.vol * 1000 : null, span = tot && isNum(tot.lastT) && isNum(tot.since) ? tot.lastT - tot.since : 0, covered = tot ? Math.max(0, span - (tot.gapMs || 0)) : 0;
-    put('GAS_CUM', cum, tot ? 'good' : 'bad', '', { coveredMs: covered, spanMs: span, gaps: tot ? tot.gaps : 0, since: tot ? tot.since : null });
+    // nothing was ever added up and there is no rate now: no total, in the words of the rate ("0" would say no gas flowed)
+    var none = !cum && !(covered > 0) && !isNum(gr.v);
+    if (none) cum = null;
+    put('GAS_CUM', cum, none ? gr.q : tot ? 'good' : 'bad', none ? gr.note : '', { coveredMs: covered, spanMs: span, gaps: tot ? tot.gaps : 0, since: tot ? tot.since : null });
     // ESD: alarm while the coil reads 0 with good quality; cleared when it reads open
-    var esd = q.esd === 'good' ? (val.esd ? 'OPEN' : 'CLOSED') : q.esd === 'stale' ? (val.esd ? 'OPEN' : 'CLOSED') : null;
-    if (ctx.alarms && q.esd === 'good') ctx.alarms.update('calc:esd', val.esd ? null : 'ALARM', { t: t, tag: sp.names.esd || 'ESD_OPEN', device: ctx.dev.name, value: val.esd, limit: null, unit: '', msg: val.esd ? '' : 'ESD valve closed' });
+    var esd = q.esd === 'good' || q.esd === 'stale' ? M.boolText('esd_open', val.esd) : null;
+    if (ctx.alarms && q.esd === 'good') ctx.alarms.update('calc:esd', val.esd ? null : 'ALARM', { t: t, tag: sp.names.esd || 'ESD_OPEN', tagId: tags.esd.id, device: ctx.dev.name, value: val.esd, limit: null, unit: '', msg: val.esd ? '' : 'ESD valve closed' });
     // samples for the historian / 'wts:modbus-samples' (inputs never read yet → nothing logged)
     var samples = [];
     CALC.forEach(function (c) {
@@ -487,13 +490,14 @@ if (M.SIM_PROFILES) M.SIM_PROFILES[KIND] = function () { return createDemoSlave(
 // → the unlinked tags that are those points — name = an optional template prefix + STT / STD / ANNP, a unit that converts to the
 // variable, the variable not linked by another tag — as [{id, name, link, label}]; linkLive() links them in the stored
 // configuration (one save, only on request; a configuration without such tags is never changed).
-var LIVE_LINKS = { STT: 'surge_t', STD: 'surge_dp', ANNP: 'ann_p' };
+// SURGE_T is the same reading in the full template, which left it unlinked up to release 6.1.1.
+var LIVE_LINKS = { STT: 'surge_t', STD: 'surge_dp', ANNP: 'ann_p', SURGE_T: 'surge_t' };
 function liveLinks(cfgIn) {
     var c = cfgIn || M.getConfig(), used = {}, out = [];
     (c.tags || []).forEach(function (t) { if (t.link) used[t.link] = 1; });
     (c.tags || []).forEach(function (t) {
         if (!t || t.link) return;
-        var m = /^([A-Z0-9_]{0,12}?)(STT|STD|ANNP)$/i.exec(String(t.name || '')), key = m ? LIVE_LINKS[m[2].toUpperCase()] : null, V = key ? M.VAR_BY_KEY[key] : null;
+        var m = /^([A-Z0-9_]{0,12}?)(STT|STD|ANNP|SURGE_T)$/i.exec(String(t.name || '')), key = m ? LIVE_LINKS[m[2].toUpperCase()] : null, V = key ? M.VAR_BY_KEY[key] : null;
         if (!V || used[key] || t.type === 'bool' || !M.unitFits(t.unit, V.cat) || !t.unit) return;
         used[key] = 1; out.push({ id: t.id, name: t.name, link: key, label: V.label });
     });
@@ -672,7 +676,8 @@ function orificeCum() {
     var T = M.totals, x = T && typeof T.get === 'function' ? T.get(ORF_TOT) : null;
     if (!x || !totFor(orfGet())) return null;          // no total, or the total of another entry (restarts at the next poll)
     var span = isNum(x.lastT) && isNum(x.since) ? x.lastT - x.since : 0;
-    return { mscf: x.vol * 1000, since: x.since, spanMs: span, coveredMs: Math.max(0, span - (x.gapMs || 0)), gaps: x.gaps || 0 };
+    var cov = Math.max(0, span - (x.gapMs || 0)), lr = ORF_LAST && ORF_LAST.rate;
+    return { mscf: !x.vol && !(cov > 0) && !(lr && isNum(lr.v)) ? null : x.vol * 1000, since: x.since, spanMs: span, coveredMs: cov, gaps: x.gaps || 0 };
 }
 function deriveOrifice(ctx) {
     var o = orfGet();
@@ -682,8 +687,9 @@ function deriveOrifice(ctx) {
     var good = isNum(r.v) && (r.q === 'good' || r.q === 'stale');
     if (T && typeof T.add === 'function') tot = T.add(ORF_TOT, ORF_RATE, 'gasRate', t, good ? r.v / 1000 : null, holdMs(ctx.dev), 'trap');
     var cum = tot ? tot.vol * 1000 : null, values = {};
+    if (!cum && !isNum(r.v) && !(tot && tot.lastT - tot.since > (tot.gapMs || 0))) cum = null;       // nothing added up yet: no total
     values[ORF_RATE] = { v: isNum(r.v) ? r.v : null, q: r.q, ts: t, unit: 'Mscf/d', note: r.note || '', beta: r.beta, warn: r.warn || [], notes: r.notes || [] };
-    values[ORF_CUM] = { v: cum, q: tot ? 'good' : 'bad', ts: t, unit: 'Mscf', note: '' };
+    values[ORF_CUM] = { v: cum, q: cum === null ? r.q === 'good' ? 'bad' : r.q : 'good', ts: t, unit: 'Mscf', note: '' };
     var dn = ctx.dev.name + ' (calculated)', samples = [];
     if (r.q !== 'nosetup' && r.q !== 'unmapped') ORF_CALC.forEach(function (c) {
         var x = values[c[0]]; samples.push({ tag: c[0], device: dn, t: t, v: x.v, q: x.q === 'init' ? 'bad' : x.q, raw: null, unit: c[2], desc: c[1] + ' — screening estimate, calculated' });

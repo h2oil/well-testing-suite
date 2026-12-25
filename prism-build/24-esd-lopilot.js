@@ -404,7 +404,8 @@
                 pulse +
                 '<circle cx="' + x + '" cy="' + y + '" r="6" fill="' + ringFill +
                 '" stroke="' + ringStroke + '" stroke-width="1.6"/>' +
-                '<text x="' + x + '" y="' + (y + 22) + '" fill="' + lblColor +
+                // above the tap, not in the band of the equipment names (UI audit after 6.1.1)
+                '<text x="' + x + '" y="' + (y - 24) + '" fill="' + lblColor +
                 '" font-size="9" font-weight="700" text-anchor="middle" ' +
                 'font-family="-apple-system,Segoe UI,sans-serif">' + _esc(label) + '</text>';
         }

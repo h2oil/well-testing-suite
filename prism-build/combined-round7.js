@@ -6763,7 +6763,8 @@ function makeNorm() {
                          { frac:0, fracW:0, inlet:false, suction:true, pos:0, moving:false, hold:false, fill:0 }], suction:'both', divertOn:false },
     rates:{ gas_mmscfd:0, oil_stbd:0, water_bpd:0, gor:-1, bsw:-1 },
     cum:{ flare_mmscf:0, oilIn_stb:0, gasIn_mmscf:0 },
-    alarms:[], hasState:false
+    alarms:[], hasState:false,
+    live:null, lf:null      // live data only (liveOnly, liveFlow)
   };
   for (var i = 0; i < NODE_NAMES.length; i++) N.nodes[NODE_NAMES[i]] = nd();
   N.nodes.choke.leg = 'adj'; N.nodes.choke.beanAdj = 32; N.nodes.choke.beanFix = null;     // CK-101 manifold legs (v1.4.0)
@@ -6941,7 +6942,104 @@ function normalize(state, out) {
   var CU = S.cum || {}; N.cum.flare_mmscf = num(CU.flare_mmscf, 0); N.cum.oilIn_stb = num(CU.oilIn_stb, 0); N.cum.gasIn_mmscf = num(CU.gasIn_mmscf, 0);
   N.alarms = Array.isArray(S.alarms) ? S.alarms : EMPTY_ARR;
   if (!state) { N.nodes.flare.qMMscfd = ip.Qg || 10; }
+  N.live = S.live && typeof S.live === 'object' ? S.live : null;
+  if (N.live) liveOnly(N, S);
   return N;
+}
+
+// ── live data (Mini WellOS "Modbus data") ───────────────────────────────
+// state.live = { <app variable key of WTS_modbus.VARS>: {v, q:'good'|'stale'} }: the linked readings that arrived. A key that is
+// absent is not linked, bad or not read yet. The rest of such a snapshot is a frozen simulator run and gives only the geometry of
+// the spread, never a reading: liveOnly() replaces every number the scene draws by the live one or by a neutral state (vessel empty,
+// line grey and still, lamp dark, no needle, no fire, no flame) and the labels say "—" (liveChipModel). state.liveAlarms = [{id, sev, eq}]
+// = the station's active alarms per equipment (the simulator's own are dropped). Without state.live nothing here runs.
+var LIVE_VEL = 20;                       // ft/s, drawing speed of a line known to flow: its velocity is not measured, so all move alike
+function liveNum(live, k) { var x = live ? live[k] : null; return x && typeof x.v === 'number' && isFinite(x.v) ? x.v : null; }
+function liveVal(N, k) { return liveNum(N.live, k); }
+function liveOld(live, k) { var x = live ? live[k] : null; return !!x && x.q === 'stale'; }
+// liveFlow(live) → which lines are known to flow (also used by the 2D drawing of Mini WellOS): the well stream from a linked rate
+// while the ESD valve is not known to be shut, the separator outlets from their rates or dump valves, the transfer and the drain
+// from their valve / pump states. Only a fresh reading makes a line flow: once it is stale (polls stopped) the line is grey and still;
+// a valve last read as shut keeps its line shut
+function liveFlow(live) {
+  var g = function (k) { return liveNum(live, k); }, on = function (k) { return g(k) > 0 && !liveOld(live, k); };
+  return {
+    well: g('esd_open') !== 0 && !(g('esd_tripped') > 0) && (on('gas_rate') || on('oil_rate') || on('water_rate')),
+    gas: g('flare_rate') != null ? on('flare_rate') : on('gas_rate'),
+    oil: g('lcv_oil') != null ? on('lcv_oil') : on('oil_rate'), water: g('lcv_water') != null ? on('lcv_water') : on('water_rate'),
+    xfer: on('pump_running'), drain: on('p201_running')
+  };
+}
+function liveMoves(F) { return !!F && (F.well || F.gas || F.oil || F.water || F.xfer || F.drain); }
+function liveOnly(N, S) {
+  var g = function (k) { return liveVal(N, k); }, z = function (k) { var x = g(k); return x == null ? 0 : x; };
+  var fr = function (k) { return clamp(z(k) / 100, 0, 1); }, on = function (k) { return z(k) > 0; };
+  var F = N.lf = liveFlow(N.live), i, k, d;
+  N.f = N.fInst = F.well ? 1 : 0; N.cush.on = false; N.sand.on = false;
+  N.alarms = Array.isArray(S.liveAlarms) ? S.liveAlarms : EMPTY_ARR;
+  for (i = 0; i < NODE_NAMES.length; i++) {
+    d = N.nodes[NODE_NAMES[i]]; d.P = d.Pin = d.Pline = d.T = d.Tin = d.th = d.dTjt = d.dutyMMBtuHr = d.firing = d.qMMscfd = d.QmaxMMscfd = d.bean = d.flame = 0;
+    d.hyd = d.flowLimited = d.bypass = false; d.regime = 'No Flow';
+  }
+  var n = N.nodes, ip = N.inp;
+  ip.Pwh = n.wellhead.P = z('whp'); ip.Twh = n.wellhead.T = z('wht'); ip.Psep = z('sep_p'); ip.Qg = z('gas_rate'); ip.Qo = z('oil_rate'); ip.Qw = z('water_rate'); ip.API = 35; ip.SGg = 0.65;
+  n.choke.P = z('choke_dn_p'); ip.bean = n.choke.bean = n.choke.beanAdj = z('choke_bean'); n.choke.leg = 'adj'; n.choke.beanFix = null;
+  n.heater.T = z('heater_t'); ip.bypass = n.heater.bypass = on('heater_bypass');
+  var fq = F.gas ? z(g('flare_rate') != null ? 'flare_rate' : 'gas_rate') : 0;            // the flame burns while the flare line is known to flow
+  n.separator.P = z('sep_p'); n.separator.T = z('sep_t'); n.flare.P = z('flare_p'); n.flare.qMMscfd = fq; n.surge.P = z('surge_p'); n.surge.T = z('surge_t');
+  var E = N.esd, eo = g('esd_open'); E.travel = eo == null ? 0.5 : eo > 0 ? 1 : 0; E.open = eo > 0; E.moving = false; E.tripped = on('esd_tripped'); E.manual = false; E.causeMsg = '';
+  for (i = 0; i < 6; i++) { d = N.segs[i]; d.flowing = i < 4 ? F.well : i === 4 ? F.gas : F.xfer; d.vel = d.flowing ? LIVE_VEL : 0; d.ve = 100; d.vPct = d.P0 = d.Pout = d.T0 = d.Tout = d.dP = 0; d.vSt = 'OK'; d.hydR = false; }
+  for (i = 0; i < LINE_NAMES.length; i++) {
+    k = LINE_NAMES[i]; d = N.lines[k];
+    d.active = i < 4 ? F.well : k === 'sep_flare' ? F.gas : k === 'sep_oil' ? F.oil : k === 'sep_water' ? F.water : k === 'surge_gauge' ? F.xfer : k === 'gauge_drain' ? F.drain : false;
+    d.vel = d.active ? LIVE_VEL : 0; d.q = d.active ? 1 : 0; d.frac = 0; d.tank = k === 'surge_gauge' && on('xv301b') && !on('xv301a') ? 1 : 0;
+  }
+  var lp = N.lp; lp.active = false; lp.vel = lp.q = lp.qLP = lp.P_in = 0; lp.vSt = 'OK'; lp.qHP = fq;
+  N.sepBy.qAct = false; N.sepBy.qVel = 0;
+  var sp = N.sep; sp.P = z('sep_p'); sp.T = z('sep_t'); sp.SP = sp.SPeff = sp.overWeir_bpd = sp.tRes_min = sp.gasIn_mmscfd = sp.gasOut_mmscfd = sp.liqIn_bpd = 0; sp.carryOver = sp.blowby = sp.psvLifting = false;
+  sp.c1fracL = fr('sep_liq_lvl'); sp.c1fracW = fr('sep_int_lvl'); sp.bfrac = fr('sep_oil_lvl'); sp.bfracW = 0; sp.pcvU = fr('pcv_sep');
+  sp.oil.x = fr('lcv_oil'); sp.wat.x = fr('lcv_water'); sp.oil.cmd = sp.oil.q_bpd = sp.wat.cmd = sp.wat.q_bpd = 0;
+  var su = N.surge, C = su.comps; su.P = z('surge_p'); su.T = z('surge_t'); su.fracW = su.Vo_bbl = su.Vw_bbl = su.pump_q = su.flash_mscfd = 0; su.tFull_s = -1; su.suction = ''; su.pumpTrip = '';
+  su.blocked = su.autoOn = su.pumpTripped = su.pumpFailed = su.pumpBlocked = su.xferLowDP = su.psvLifting = false; su.pumpOn = F.xfer;
+  var ga = N.gauge, T = ga.tanks, ab = ['a', 'b']; ga.active = 0; ga.nb = 0; ga.lastOil = ga.lastRate = ga.lastBsw = -1; ga.lastTag = ''; ga.autoOn = ga.blocked = ga.pumpFailed = false; ga.pumpOn = F.drain; ga.pump_q = F.drain ? 1 : 0; ga.pump_design = 1; ga.pumpMode = 'pump';
+  for (i = 0; i < 2; i++) {
+    C[i].frac = fr('surge_lvl_' + ab[i]); C[i].fracW = 0; C[i].inlet = on('xv201' + ab[i]); C[i].pos = C[i].inlet ? 1 : 0; C[i].moving = C[i].suction = false;
+    T[i].frac = fr('gauge_lvl_' + ab[i]); T[i].fracW = T[i].Vo_bbl = T[i].Vw_bbl = T[i].Vo_stb = T[i].drain_bpd = T[i].fill_bpd = 0; T[i].state = 'ready'; T[i].inlet = on('xv301' + ab[i]); T[i].pos = T[i].inlet ? 1 : 0; T[i].moving = false;
+  }
+  su.frac = (C[0].frac + C[1].frac) / 2;
+  var rt = N.rates; rt.gas_mmscfd = z('gas_rate'); rt.oil_stbd = z('oil_rate'); rt.water_bpd = z('water_rate'); rt.gor = rt.bsw = -1; N.cum.flare_mmscf = N.cum.oilIn_stb = N.cum.gasIn_mmscf = 0;
+  return N;
+}
+// pipe slot (aSeg) → does a live reading say it flows? 9 / 10 (blanket, vents), 12 and 18 (LP line) have no app variable
+function liveSlot(N, i) { var F = N.lf; return i <= 3 ? F.well : i === 4 ? F.gas : i === 5 || i === 11 ? F.xfer : i === 6 ? F.water : i === 7 ? F.oil : i === 8 ? F.oil || F.water : i === 13 ? F.drain : false; }
+// liveChipModel(id, N) → what the label of an item shows in live data, from the linked readings only: a / b = [value | NaN, category]
+// (NaN prints "—"), ar, rg / rgc = the state tag, rows = [label, value, category …] of further linked readings, stale = a shown
+// reading is stale. No app variable exists for the pressure at SDV-101, upstream of CK-101 and at H-101, nor for the P-201 rate: "—"
+function liveChipModel(id, N) {
+  var stale = false, g = function (k) { var x = liveVal(N, k); if (x != null && liveOld(N.live, k)) stale = true; return x; };
+  var nn = function (x) { return x == null ? NaN : x; }, yn = function (k, a, b) { var x = g(k); return x == null ? '—' : x > 0 ? a : b; };
+  var ab = function (k1, k2) { var a = g(k1), b = g(k2); return a == null && b == null ? '' : a > 0 && b > 0 ? 'A+B' : a > 0 ? 'A' : b > 0 ? 'B' : a != null && b != null ? 'SHUT' : ''; };
+  var m = { a:null, b:null, ar:'', rg:'', rgc:'s', rows:[], stale:false }, more = [], x;
+  switch (id) {
+    case 'wellhead': m.a = [nn(g('whp')), 'pressureG', 'P']; m.b = [nn(g('wht')), 'temperature', 'T'];
+      more = [['Annulus P', 'ann_p', 'pressureG'], ['Gauge P', 'bhp', 'pressureG'], ['Gauge T', 'bht', 'temperature'], ['Gas', 'gas_rate', 'gasRate'], ['Oil', 'oil_rate', 'liquidRate'], ['Water', 'water_rate', 'liquidRate']]; break;
+    case 'esd': m.a = [NaN, 'pressureG', 'P']; x = g('esd_open');
+      if (g('esd_tripped') > 0) { m.rg = 'TRIPPED'; m.rgc = 'l'; } else { m.rg = x == null ? '—' : x > 0 ? 'OPEN' : 'SHUT'; m.rgc = x == null ? 's' : x > 0 ? 'g' : 'l'; } break;
+    case 'choke': m.a = [NaN, 'pressureG', 'P']; m.ar = '→'; m.b = [nn(g('choke_dn_p')), 'pressureG', 'P']; x = g('choke_bean'); m.rg = x == null ? '—' : Math.round(x) + '/64'; break;
+    case 'heater': m.a = [NaN, 'pressureG', 'P']; m.b = [nn(g('heater_t')), 'temperature', 'T']; if (g('heater_bypass') > 0) { m.rg = 'BYPASSED'; m.rgc = 'a'; } break;
+    case 'separator': m.a = [nn(g('sep_p')), 'pressureG', 'P']; m.b = [nn(g('sep_liq_lvl')), 'percent', 'L']; m.rg = '% LIQ';
+      more = [['Temperature', 'sep_t', 'temperature'], ['Interface', 'sep_int_lvl', 'percent'], ['Oil bucket', 'sep_oil_lvl', 'percent'], ['LCV-102', 'lcv_oil', 'percent'], ['LCV-101', 'lcv_water', 'percent'], ['PCV-101', 'pcv_sep', 'percent']]; break;
+    case 'flare': m.a = [nn(g('flare_rate')), 'gasRate', 'L']; m.ar = ' · '; m.b = [nn(g('flare_p')), 'pressureG', 'P']; break;
+    case 'surge': { var la = g('surge_lvl_a'), lb = g('surge_lvl_b'); m.a = [la != null && lb != null ? (la + lb) / 2 : NaN, 'percent', 'L']; m.ar = ' · '; m.b = [nn(g('surge_p')), 'pressureTank', 'P'];
+      x = ab('xv201a', 'xv201b'); m.rg = x ? 'IN ' + x : ''; more = [['Level A', 'surge_lvl_a', 'percent'], ['Level B', 'surge_lvl_b', 'percent'], ['Temperature', 'surge_t', 'temperature']];
+      if (g('pump_running') != null) m.rows.push(['LCV-201', yn('pump_running', 'OPEN', 'SHUT')]); break; }
+    case 'pump': m.b = [NaN, 'liquidRate', 'L']; x = g('p201_running'); m.rg = x == null ? '—' : x > 0 ? 'RUNNING' : 'STOPPED'; m.rgc = x > 0 ? 'g' : 's'; break;
+    case 'gauge': m.a = [nn(g('gauge_lvl_a')), 'percent', 'L']; m.ar = ' · '; m.b = [nn(g('gauge_lvl_b')), 'percent', 'L']; x = ab('xv301a', 'xv301b'); m.rg = x ? 'IN ' + x : ''; break;
+    default: m.a = [NaN, 'pressureG', 'P']; m.rg = '—';                    // DS-101, T-202, CK-102: no app variables
+  }
+  more.forEach(function (r) { var v = g(r[1]); if (v != null) m.rows.push([r[0], v, r[2]]); });
+  m.stale = stale;
+  return m;
 }
 
 // ── fake, schema-valid snapshot (dev harness + tests) ───────────────────
@@ -9652,6 +9750,13 @@ function createHandle(THREE, container, opts) {
       if (st !== ch.st) { if (st === 'alarm' && ch.st !== 'alarm' && !reducedMotion) { ch.flashT = now(); ch.el.classList.add('flash'); } ch.st = st; ch.el.setAttribute('data-st', st); layoutDirty = true; }
       setTxt(ch, 'g', ch.g, st === 'alarm' ? '⚠' : st === 'warn' ? '▲' : st === 'hyd' ? '❄' : st === 'evt' ? '●' : '');
       var nd = n.nodes, sp = n.sep, su = n.surge, ga = n.gauge, t2 = ch.t2;
+      if (n.live) {                                   // live data: linked readings only, "—" for the rest
+        var lm = liveChipModel(id, n), A = lm.a || [], B = lm.b || [];
+        slot(ch, lm.a ? A[0] : null, A[1], A[2], lm.b ? B[0] : null, B[1], B[2], lm.ar, lm.rg + (lm.stale ? (lm.rg ? ' · ' : '') + 'STALE' : ''), lm.stale ? 'a' : lm.rgc);
+        if (id === 'separator') setTxt(ch, 'u1', ch.u1, '');
+        if (t2) rows(ch, lm.rows.reduce(function (o, r) { return o.concat([r[0], r.length > 2 ? FV(r[1], r[2]) : r[1]]); }, []));
+        continue;
+      }
       if (S && S.off && S.off[id]) {                  // out of the rig-up (ghosted in the scene)
         slot(ch, null, null, null, null, null, null, '', id === 'heater' ? (n.rig.separator ? 'BYPASSED → V-101' : 'BYPASSED') : id === 'separator' ? 'BYPASSED' : 'NOT IN RIG-UP', 'a');
         var toLine = n.sepBy.active && n.sepBy.dest === 'line';                         // v1.3.0: destination of the V-101 bypass
@@ -9813,7 +9918,7 @@ function createHandle(THREE, container, opts) {
       _pv.copy(sc.anchor); var dist = cp.distanceTo(_pv); sc.dRel = dist / Math.max(fitR, 1); _pv.project(camera);
       sc.behind = _pv.z > 1 || _pv.z < -1; sc.sx = (_pv.x + 1) / 2 * W; sc.sy = (1 - _pv.y) / 2 * Hh;
       var abnS = sc.st !== 'ok';
-      sc.want = !labOff && !sc.behind && ((labelMode === 'all' && sc.dRel < 0.75 && !small) || overlay === 'erosion' || abnS);
+      sc.want = !labOff && !sc.behind && !N.live && ((labelMode === 'all' && sc.dRel < 0.75 && !small) || overlay === 'erosion' || abnS);
       if (sc.def.line && !N.lines[sc.def.line].active && !abnS) sc.want = sc.want && overlay === 'erosion';
       LR[k].prio = abnS ? 2.5 : 5; LR[k].pref = 'n'; LR[k].seg = true; LR[k].w = sc.w; LR[k].h = sc.h;
       LA[k].x = sc.sx; LA[k].y = sc.sy; LA[k].hide = !sc.want;
@@ -9915,7 +10020,8 @@ function createHandle(THREE, container, opts) {
   // pipe tint / tracer colours per overlay
   function segColour(i, out) {
     var n = N;
-    if (overlay === 'phase') return out.copy(K.phaseSeg[i]);
+    if (n.live && !liveSlot(n, i)) return out.copy(K.phaseSeg[12]);                       // live data: grey unless a linked reading says it flows
+    if (overlay === 'phase' || n.live) return out.copy(K.phaseSeg[i]);
     var sI = i <= 5 ? i : (i === 6 || i === 7) ? -1 : (i === 11 ? 5 : -2), v, mn, mx, mode = overlay;
     if (overlay === 'pressure') { v = sI >= 0 ? (n.segs[sI].P0 + n.segs[sI].Pout) / 2 : sI === -1 ? (n.sep.P + n.surge.P) / 2 : n.surge.P; mn = pRange.min; mx = pRange.max; v = pNorm(v); mn = 0; mx = 1; }
     else if (overlay === 'temperature') { v = sI >= 0 ? (n.segs[sI].T0 + n.segs[sI].Tout) / 2 : n.sep.T; mn = tRange.min; mx = tRange.max; }
@@ -10234,7 +10340,7 @@ function createHandle(THREE, container, opts) {
     U.uSecA.value.set(c1W * D, c1L * D); U.uSecB.value.set(bW < 0.005 ? -1 : bW * D, bF * D); U.uSplitX.value = wX;
     U.uEmul.value = sp.carryOver ? 0.08 : 0.045; U.uTilt.value = slosh(v, c1L * D); U.uPh.value.set(phases.rip, phases.rip2);
     U.uRip.value = 0.6 + 0.8 * clamp(N.lines.heater_sep.frac, 0, 1.5) / 1.5;
-    v.alert.value = smoothstep(0.85, 1.0, sp.P / sp.pshh) * (sp.P / sp.pshh > 0.95 ? 0.6 + 0.4 * Math.sin(phases.beacon * 2) : 1);
+    v.alert.value = N.live ? 0 : smoothstep(0.85, 1.0, sp.P / sp.pshh) * (sp.P / sp.pshh > 0.95 ? 0.6 + 0.4 * Math.sin(phases.beacon * 2) : 1);
     var yC = c1L * D, yB = bF * D;
     if (Math.abs(v.capInfo[0].y - yC) > 0.002 || v.capInfo[0].x1 !== wX) setHorizCap(v.capInfo[0], yC, -v.H / 2, wX - 0.016);
     if (Math.abs(v.capInfo[1].y - yB) > 0.002 || v.capInfo[1].x0 !== wX) setHorizCap(v.capInfo[1], yB, wX + 0.016, v.H / 2);
@@ -10257,7 +10363,7 @@ function createHandle(THREE, container, opts) {
     v = V.surge; U = v.U; var yS = uA * v.Hint, ySW = uAW * v.Hint, yB2 = uB * v.Hint, yBW = uBW * v.Hint;
     U.uSecA.value.set(uAW < 0.003 ? -1 : ySW, yS); U.uSecB.value.set(uBW < 0.003 ? -1 : yBW, yB2); U.uSplitX.value = 0;
     U.uTilt.value = slosh(v, suF * v.Hint); U.uPh.value.set(phases.rip, phases.rip2);
-    v.alert.value = smoothstep(0.85, 1.0, su.P / Math.max(su.pshh, 1));
+    v.alert.value = N.live ? 0 : smoothstep(0.85, 1.0, su.P / Math.max(su.pshh, 1));
     surgeCap(v, 0, yS, uA, uAW); surgeCap(v, 1, yB2, uB, uBW);
     var sg = S.dyn.sight, yTop = clamp(0.915 + yS, sg.y0, sg.y1), yW = clamp(0.915 + ySW, sg.y0, sg.y1);     // LG-201 is on A's side
     sg.w.position.y = sg.y0; sg.w.scale.y = Math.max(1e-3, yW - sg.y0); sg.w.visible = yW > sg.y0 + 0.001;
@@ -10338,15 +10444,17 @@ function createHandle(THREE, container, opts) {
   }
 
   // ── dynamic equipment parts ─────────────────────────────────────────────
-  function setNeedle(i, p, angle) {
-    _e.set(0, -0.314, angle); _q.setFromEuler(_e); _p.set(p[0] + 0.012 * Math.sin(-0.314), p[1], p[2] + 0.012 * Math.cos(0.314)); _s.set(1, 1, 1);
+  function setNeedle(i, p, angle, hide) {
+    _e.set(0, -0.314, angle); _q.setFromEuler(_e); _p.set(p[0] + 0.012 * Math.sin(-0.314), p[1], p[2] + 0.012 * Math.cos(0.314)); if (hide) _s.set(1e-4, 1e-4, 1e-4); else _s.set(1, 1, 1);
     _m4.compose(_p, _q, _s); S.dyn.dials.needles.setMatrixAt(i, _m4);
   }
   var dialRanges = [3000, 300, 60, 300];
+  var LIVE_DIAL = { wh:'whp', ckDn:'choke_dn_p', sep:'sep_p', surge:'surge_p', htrT:'heater_t' };            // live data: the reading behind each dial (none for ckUp, gas)
   function refreshDials(force) {
     var met = units && units.system === 'metric' && typeof units.conv === 'function';
     var r0 = niceRange(Math.max(N.nodes.wellhead.P, N.nodes.choke.Pin, N.inp.Pwh), false), r1 = niceRange(Math.max(N.sep.P, N.nodes.choke.P, N.sep.pshh * 0.9), false);
     var r2 = niceRange(Math.max(N.surge.P, N.surge.pshh * 0.9), false), key = [r0, r1, r2, met ? 'm' : 'i'].join(',');
+    if (N.live) key += ',live';
     var dd = S.dyn.dials; if (dd.key === key && !force) return; dd.key = key; dialRanges = [r0, r1, r2, 300];
     var faces;
     if (!met) faces = [{ tag:'PI', max:r0, unit:'psig', red:r0 * 0.9 }, { tag:'PI', max:r1, unit:'psig', red:N.sep.psh }, { tag:'PI', max:r2, unit:'psig', red:N.surge.psh }, { tag:'TI', max:300, unit:'°F' }];
@@ -10358,15 +10466,18 @@ function createHandle(THREE, container, opts) {
       faces = [{ tag:'PI', max:m0, unit:up, red:m0 * 0.9 }, { tag:'PI', max:m1, unit:up, red:cv(N.sep.psh) }, { tag:'PI', max:m2, unit:up, red:cv(N.surge.psh) }, { tag:'TI', max:150, unit:'°C' }];
       dialRanges[3] = 302;
     }
+    if (N.live) faces.forEach(function (f) { delete f.red; });
     var old = dd.mat.map; var t = F.dialAtlas(faces, units); dd.mat.map = t; dd.mat.emissiveMap = t; dd.mat.needsUpdate = true;
     if (old) { old.dispose(); var ix = S.textures.indexOf(old); if (ix >= 0) S.textures.splice(ix, 1); } S.textures.push(t);
   }
   function refreshBoards(force) {
     var bd = S.dyn.boards, cap = N.gauge.tanks[0].cap_bbl, sys = units && units.system || 'imperial';
+    bd.meshes.forEach(function (m) { m.visible = !N.live; });                              // the bbl scale is the simulator's tank size
     if (bd.cap === cap && bd.sys === sys && !force) return; bd.cap = cap; bd.sys = sys;
     bd.meshes.forEach(function (m, i) { var old = m.material.map; var t = F.gaugeBoard(cap, units, i ? 'B' : 'A'); m.material.map = t; m.material.emissiveMap = t; m.material.needsUpdate = true;
       if (old) { old.dispose(); var ix = S.textures.indexOf(old); if (ix >= 0) S.textures.splice(ix, 1); } S.textures.push(t); });
   }
+  var LIVE_LAMP = ['xv301a', 'xv301b', 'xv201a', 'xv201b'], LIVE_FLAG = ['sep_liq_lvl', 'sep_int_lvl', 'sep_oil_lvl'];
   function updateParts(dt, snap, tNow, anim) {
     var n = N, D = S.dyn, i;
     // ESD rod, beacon
@@ -10377,6 +10488,9 @@ function createHandle(THREE, container, opts) {
     if (e.tripped && !e.manual) { bc = K.alarm; bOn = (phases.beacon * 2) % 1 < 0.5 ? 1 : 0.15; }
     else if (e.moving || (e.travel > 0.02 && e.travel < 0.98)) { bc = K.warn; bOn = phases.beacon % 1 < 0.5 ? 1 : 0.2; }
     else if (e.manual) bc = K.warn; else bc = K.ok;
+    var eKnown = !n.live || liveVal(n, 'esd_open') != null; ed.rod.visible = eKnown;        // live data: valve state not linked → grey beacon, no indicator rod
+    if (n.live && !e.tripped) { bc = !eKnown ? K.phaseSeg[12] : liveOld(n.live, 'esd_open') ? K.warn : e.open ? K.ok : K.alarm; bOn = eKnown ? 1 : 0.15; }
+    else if (n.live && liveOld(n.live, 'esd_tripped')) bOn = 1;                             // a stale trip stays red, without the flash
     ed.beaconMat.color.copy(bc).multiplyScalar(0.3 + 1.5 * bOn); ed.glow.material.color.copy(bc); ed.glow.material.opacity = 0.9 * bOn;
     if (e.tripped && !prevTripped && !reducedMotion) { nudge = 0.25; for (var vq = 0; vq < S.vessels.length; vq++) S.vessels[vq].slosh.om += 0.12; }
     prevTripped = e.tripped;
@@ -10385,7 +10499,9 @@ function createHandle(THREE, container, opts) {
     var ckd = D.choke, ckn = n.nodes.choke;
     var ang = spring('ckW', clamp(ckn.beanAdj, 0, 128) / 64 * 6 * Math.PI, dt, 0.25, snap); ckd.wheel.rotation.y = ang;
     var lb = ease('ckLeg', ckn.leg === 'fixed' ? 1 : 0, dt, 0.35, snap);
-    if (Math.abs(lb - ckd.lb) > 1e-3 || snap) {
+    if (n.live) {                                       // the leg in service is not known: both legs grey, stems half-way
+      if (ckd.lb !== -2) { ckd.lb = -2; for (var gl = 0; gl < 2; gl++) { ckd.wMat[gl].color.copy(K.phaseSeg[12]); ckd.stems[gl][0].scale.y = ckd.stems[gl][1].scale.y = 0.5; } }
+    } else if (Math.abs(lb - ckd.lb) > 1e-3 || snap) {
       ckd.lb = lb; ckd.wMat[0].color.copy(ckd.open).lerp(ckd.shut, lb); ckd.wMat[1].color.copy(ckd.shut).lerp(ckd.open, lb);
       for (var gi = 0; gi < 2; gi++) { ckd.stems[0][gi].scale.y = Math.max(0.05, 1 - lb); ckd.stems[1][gi].scale.y = Math.max(0.05, lb); }
     }
@@ -10400,7 +10516,7 @@ function createHandle(THREE, container, opts) {
     }
     // heater fire/coil/smoke
     var firing = ease('fire', n.nodes.heater.bypass ? 0 : clamp(n.nodes.heater.firing, 0, 1), dt, 1.0, snap);
-    S.fireU.uFire.value = firing; D.heater.peep.material.opacity = 0.25 + 0.7 * firing * (0.85 + 0.15 * Math.sin(tNow * 0.013));
+    S.fireU.uFire.value = firing; D.heater.peep.material.opacity = n.live ? 0 : 0.25 + 0.7 * firing * (0.85 + 0.15 * Math.sin(tNow * 0.013));
     var cvel = velToScene(n.segs[2].vel) * flowGain * (n.nodes.heater.bypass ? 0 : 1);
     phases.coil = (phases.coil + cvel * dt * 1.2) % 256; S.coilU.uCoilPh.value = phases.coil; S.coilU.uCoilOn.value = n.nodes.heater.bypass ? 0 : clamp(n.f, 0, 1);
     for (i = 0; i < 3; i++) { var pf = D.heater.puffs[i], lt = ((tNow * 0.00025 * anim + i / 3) % 1); pf.position.set(0.55 + lt * 1.2 * WIND[0], 5.7 + lt * 2.2, 0.28 + lt * 1.2 * WIND[2]);
@@ -10429,7 +10545,14 @@ function createHandle(THREE, container, opts) {
       (gt[0].moving ? 64 : 0) + (gt[1].moving ? 128 : 0) + (uc[0].moving ? 256 : 0) + (uc[1].moving ? 512 : 0) +
       (D2 ? (u2s.comps[0].inlet ? 1024 : 0) + (u2s.comps[0].moving ? 2048 : 0) : 0) + (DS ? (dss.open ? 4096 : 0) + (dss.phase === 'held' ? 8192 : 0) + (dss.bypass ? 16384 : 0) : 0) +
       (D2 ? (u2s.comps[1].inlet ? 32768 : 0) + (u2s.comps[1].moving ? 65536 : 0) + (u2s.comps[0].suction ? 131072 : 0) + (u2s.comps[1].suction ? 262144 : 0) : 0);
-    if (gv.lampSig !== lsig) {
+    if (n.live) {                                       // live data: green open / red shut only for a linked valve, amber once stale, else dark
+      lsig = 'L'; for (i = 0; i < 4; i++) { var lx = liveVal(n, LIVE_LAMP[i]); lsig += lx == null ? '-' : liveOld(n.live, LIVE_LAMP[i]) ? 's' : lx > 0 ? '1' : '0'; }
+      if (gv.lampSig !== lsig) {
+        gv.lampSig = lsig;
+        for (i = 0; i < 6; i++) { var lc = lsig.charAt(i + 1); gv.lamps.setColorAt(i, lc === '1' ? K.lampOn : lc === '0' ? K.lampF : lc === 's' ? K.lampT : K.lampOff); }
+        if (gv.lamps.instanceColor) gv.lamps.instanceColor.needsUpdate = true;
+      }
+    } else if (gv.lampSig !== lsig) {
       gv.lampSig = lsig;
       for (i = 0; i < 6; i++) gv.lamps.setColorAt(i, i < 4 && (lsig >> (i + 6)) & 1 ? K.lampT : (lsig >> i) & 1 ? K.lampOn : (i < 4 ? K.lampF : K.lampOff));   // travelling = amber, inlet shut = red, suction out of service = dark
       if (gv.lamps.instanceColor) gv.lamps.instanceColor.needsUpdate = true;
@@ -10499,18 +10622,18 @@ function createHandle(THREE, container, opts) {
       else if (k === 'dsIn') { val = n.ds.Pin; rng = dialRanges[0]; } else if (k === 'surge2') { val = n.surge2.P; rng = dialRanges[2]; }
       var tgt = (135 - 270 * clamp(val / Math.max(rng, 1e-6), 0, 1)) * Math.PI / 180;
       if (snap) { dd.ang[i] = tgt; dd.vel[i] = 0; } else { var hh = Math.min(dt, 0.05); dd.vel[i] += (144 * (tgt - dd.ang[i]) - 2 * 0.55 * 12 * dd.vel[i]) * hh; dd.ang[i] += dd.vel[i] * hh; }
-      setNeedle(i, dl[i].p, dd.ang[i]);
+      setNeedle(i, dl[i].p, dd.ang[i], n.live && !(LIVE_DIAL[k] && liveVal(n, LIVE_DIAL[k]) != null));
     }
     dd.needles.instanceMatrix.needsUpdate = true;
     // magnetic level-gauge flags (flip 180° about Y over 0.25 s)
     var fd = D.flags, lv = [SM.c1L.x, SM.c1W.x, SM.bF.x];
     for (var g = 0; g < 3; g++) for (var f = 0; f < fd.n; f++) {
-      var idx = g * fd.n + f, yf = 1.19 + (f + 0.5) / fd.n * 1.62, fracF = (f + 0.5) / fd.n, stt = fracF <= lv[g] ? 1 : 0;
+      var idx = g * fd.n + f, yf = 1.19 + (f + 0.5) / fd.n * 1.62, fracF = (f + 0.5) / fd.n, stt = n.live && liveVal(n, LIVE_FLAG[g]) == null ? 2 : fracF <= lv[g] ? 1 : 0;
       if (fd.st[idx] !== stt) { if (fd.st[idx] >= 0 && !snap && !reducedMotion) fd.t[idx] = 0; else fd.t[idx] = 1; fd.st[idx] = stt; }
       if (fd.t[idx] < 1 || snap || fd.init !== true) {
         fd.t[idx] = Math.min(1, fd.t[idx] + dt / 0.25);
         var showNew = fd.t[idx] >= 0.5;
-        fd.mesh.setColorAt(idx, (showNew ? stt : 1 - stt) ? K.flagO : K.flagW);
+        fd.mesh.setColorAt(idx, stt === 2 ? K.phaseSeg[12] : (showNew ? stt : 1 - stt) ? K.flagO : K.flagW);
         _e.set(0, fd.t[idx] * Math.PI - (showNew ? Math.PI : 0), 0); _q.setFromEuler(_e); _p.set(fd.x[g], yf, fd.z); _s.set(1, 1, 1); _m4.compose(_p, _q, _s); fd.mesh.setMatrixAt(idx, _m4);
         fd.mesh.instanceMatrix.needsUpdate = true; if (fd.mesh.instanceColor) fd.mesh.instanceColor.needsUpdate = true;
       }
@@ -10535,13 +10658,13 @@ function createHandle(THREE, container, opts) {
     }
     hm.instanceMatrix.needsUpdate = true; if (hm.instanceColor) hm.instanceColor.needsUpdate = true;
     // setpoint line opacity
-    var spl = D.spLines.obj; spl.material.opacity = (selected === 'separator' || hoverId === 'separator') ? 0.8 : 0.22;
+    var spl = D.spLines.obj; spl.visible = !n.live; spl.material.opacity = (selected === 'separator' || hoverId === 'separator') ? 0.8 : 0.22;
     // frost ramp (0→1 over 4 s)
     var fz = n.nodes.choke.hyd || n.segs[2].hydR ? 1 : 0; S.frostU.uFrost.value = clamp(S.frostU.uFrost.value + (fz ? dt / 4 : -dt / 4), 0, 1);
     if (snap) S.frostU.uFrost.value = fz;
     S.segU.frost.value[2] = S.frostU.uFrost.value; S.segU.frost.value[11] = 0;
     updateCkLegSlots(S.segU, n.nodes.choke.leg, 'frost');     // CK-101 legs: frost only on the in-service downstream leg
-    if (D.choke.fu) { var lbF = D.choke.lb < 0 ? 0 : D.choke.lb; D.choke.fu[0].uFrost.value = S.frostU.uFrost.value * (1 - lbF); D.choke.fu[1].uFrost.value = S.frostU.uFrost.value * lbF; }
+    if (D.choke.fu) { var lbF = D.choke.lb < 0 ? 0 : D.choke.lb; /* −1 not built yet, −2 live data */ D.choke.fu[0].uFrost.value = S.frostU.uFrost.value * (1 - lbF); D.choke.fu[1].uFrost.value = S.frostU.uFrost.value * lbF; }
   }
 
   // ── flare ───────────────────────────────────────────────────────────────
@@ -10562,12 +10685,12 @@ function createHandle(THREE, container, opts) {
     }
     fl.halo.position.set(FLAME_BASE[0] + WIND[0] * lean * L * 0.4, FLAME_BASE[1] + L * 0.45, FLAME_BASE[2] + WIND[2] * lean * L * 0.4);
     fl.halo.scale.set(2.2 * Math.max(L, 0.01), 2.2 * Math.max(L, 0.01), 1); fl.halo.material.opacity = 0.2 * flick * (L > 0.05 ? 1 : 0);
-    fl.pilot.material.opacity = 0.7 + 0.2 * Math.sin(tNow * 0.02);
+    fl.pilot.material.opacity = N.live ? 0 : 0.7 + 0.2 * Math.sin(tNow * 0.02);
     if (fl.lpCore) {                                    // LP tip flame from nodes.flare.qLP_mmscfd (none while the LP gas goes to the vent)
       fl.lpL = ease('flameLP', flameLength(lpFlareQ(N)) * 0.8, dt, 1.2, snapNextLocal); var lu = fl.lpCore.material.uniforms;
       lu.uBase.value.set(LP_TIP[0], LP_TIP[1] + 0.32, LP_TIP[2]); lu.uRight.value.copy(_right); lu.uWind.value.set(WIND[0], WIND[1], WIND[2]);
       lu.uL.value = Math.max(fl.lpL, 0.001); lu.uW.value = 0.38 * fl.lpL; lu.uLean.value = 0.6; lu.uPh.value = fl.ph + 1.7; lu.uScroll.value = (fl.scroll * 1.3) % 256;
-      lu.uInt.value = flick; fl.lpCore.visible = fl.lpL > 0.05; fl.lpPilot.material.opacity = 0.6 + 0.2 * Math.sin(tNow * 0.023);
+      lu.uInt.value = flick; fl.lpCore.visible = fl.lpL > 0.05; fl.lpPilot.material.opacity = N.live ? 0 : 0.6 + 0.2 * Math.sin(tNow * 0.023);
     }
     S.lights.flare.intensity = 250 * Math.pow(L / 5, 2) * flick;
     S.lights.flare.position.set(FLAME_BASE[0], FLAME_BASE[1] + 0.4 * L, FLAME_BASE[2]);
@@ -10979,13 +11102,13 @@ function createHandle(THREE, container, opts) {
       }
       su.pulse.value = 0.5 + 0.5 * Math.sin(t0 * 0.006);
       if (waveOld) { waveOld.t += dt; su.wave.value = reducedMotion ? 1e6 : S.pipes.totalS * clamp(waveOld.t / 1.2, 0, 1); if (waveOld.t > 1.3) { waveOld = null; su.wave.value = 1e6; } }
-      for (si = 0; si < 14; si++) { var sv = si <= 5 ? si : -1, velS = sv >= 0 ? velToScene(N.segs[sv].vel) : 0.6; su.ph.value[si] = (su.ph.value[si] + velS * dt * flowGain) % 256; }
+      for (si = 0; si < 14; si++) { var sv = si <= 5 ? si : -1, velS = sv >= 0 ? velToScene(N.segs[sv].vel) : (N.live && !liveSlot(N, si) ? 0 : 0.6); su.ph.value[si] = (su.ph.value[si] + velS * dt * flowGain) % 256; }
       updateCkLegSlots(su, N.nodes.choke.leg, 'look');
       // LP flare line slot 18 (v1.5.0): the gas look of slot 10, its own velocity status and chevron phase
       su.col.value[LP_SLOT].copy(su.col.value[10]); su.alert.value[LP_SLOT] = overlay !== 'temperature' && N.lp.on ? (N.lp.vSt === 'EXCEED' ? 2 : N.lp.vSt === 'WARNING' ? 1 : 0) : 0;
       su.ph.value[LP_SLOT] = (su.ph.value[LP_SLOT] + (N.lp.active ? 0.6 : 0) * dt * flowGain) % 256;
       edgeState();
-      updateVessels(dt, snap, anim);
+      updateVessels(dt, snap, N.live && !liveMoves(N.lf) ? 0 : anim);                          // live data: no ripple in the vessels while nothing is known to flow
       updateTracers(dt); updateJetEmbersFrost(dt, t0); updateVesselParticles(dt);
       updateParts(dt, snap, t0, anim); updateFlame(dt, t0, anim);
       if (hoverDirty && (frameNo % 3 === 0)) { hoverDirty = false; onHover(); }
@@ -11152,6 +11275,7 @@ var _internals = {
   capHalfWidth:capHalfWidth, vertCapRadius:vertCapRadius, vesselProfile:vesselProfile, oilColor:oilColor, velToScene:velToScene,
   flameLength:flameLength, phaseFractions:phaseFractions, niceRange:niceRange, pickTier:pickTier, lodForDistance:lodForDistance,
   layoutLabels:layoutLabels, statusForEq:statusForEq, normalize:normalize, makeNorm:makeNorm, fakeSnapshot:fakeSnapshot,
+  liveSlot:liveSlot, liveChipModel:liveChipModel, LIVE_VEL:LIVE_VEL,
   colormap:colormap, colormapRGB:colormapRGB, fitRadius:fitRadius, fitView:fitView, project:project, camDir:camDir,
   boxCorners:boxCorners, luminance:luminance, mixHex:mixHex, dpFor:dpFor, defFmtParts:defFmtParts,
   RIG_GROUPS:RIG_GROUPS, BYPASS_SPOOLS:BYPASS_SPOOLS, rigSigOf:rigSigOf, EQ_BOX:EQ_BOX, TEES:TEES,
@@ -11177,6 +11301,7 @@ WTS_3d.THREE_URLS = ['https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.mod
 // base64 SHA-384 of three@0.170.0/build/three.module.min.js (691,648 bytes; identical on jsDelivr and unpkg)
 WTS_3d.THREE_SHA384 = 'IDC7sAMAIMB/TZ6dgKKPPAKZ2bXXXP8+FBMBC8cU319eBhKITx+PaalhfDkDNH28';
 WTS_3d.isSupported = isSupported;
+WTS_3d.liveFlow = liveFlow;
 WTS_3d.loadThree = loadThree;
 WTS_3d.hasLocalCopy = hasLocalCopy;
 WTS_3d.loaderPolicy = function (env) { return loaderPolicy(env || _policyEnv()); };
@@ -11303,7 +11428,7 @@ var INPUT_FOR = { wellhead: 'wts_Pwh', esd: 'wts_Pwh', choke: 'wts_bean', heater
     heaterChoke: 'wts_bean2', lp: 'wts_lpNps' };
 var DEF_COL = { gas: '#b8d4f0', oil: '#c98a2b', water: '#1f7fe0', emulsion: '#a08650', sand: '#c4a46b' };
 var PREF_DEFAULTS = { mode: '3d', labels: 'all', overlay: 'phase', quality: 'auto', speed: 10,
-    legend: false, trends: false, orbit: false, ctl: null, ctlUser: null };
+    legend: false, trends: false, trends2d: true, orbit: false, ctl: null, ctlUser: null };        // trends = the 3D panel, trends2d = the strip under the 2D drawing
 // v3.3.4 operator line-up prefs: ctl = the last getControls(); ctlUser = the groups the operator changed by hand ({surge, gauge,
 // surge2, desander: true}). Only those groups are restored on the next start, so an engine default line-up change (v3.3.4: T-201
 // A fills while B transfers, auto-divert on) reaches a user who never touched T-201. Prefs written before v3.3.4 have no ctlUser:
@@ -11837,7 +11962,7 @@ var CSS = [
 '.wtsl-viz[data-bp=sm] .wtsl-view2d canvas{width:900px!important;max-width:none}',
 '.wtsl-viz[data-bp=sm][data-mode="2d"] .wtsl-stage::after{content:"";position:absolute;right:0;top:0;bottom:0;width:26px;background:linear-gradient(90deg,rgba(5,8,13,0),rgba(5,8,13,.92));pointer-events:none;z-index:3}',
 /* toolbar */
-'.wtsl-tb{z-index:10;display:flex;align-items:center;gap:6px;height:40px;padding:0 5px;border-radius:10px;background:var(--hmi-glass-strong);border:1px solid var(--hmi-line);box-shadow:0 6px 22px rgba(0,0,0,.35);min-width:0;overflow:hidden;flex:none}',
+'.wtsl-tb{z-index:10;display:flex;align-items:center;gap:6px;row-gap:4px;flex-wrap:wrap;min-height:40px;padding:3px 5px;border-radius:10px;background:var(--hmi-glass-strong);border:1px solid var(--hmi-line);box-shadow:0 6px 22px rgba(0,0,0,.35);min-width:0;overflow:hidden;flex:none}',
 '.wtsl-viz[data-mode="3d"]:not([data-bp=sm]) .wtsl-tb{position:absolute;top:10px;left:10px;right:10px}',
 '.wtsl-viz[data-mode="2d"] .wtsl-tb,.wtsl-viz[data-bp=sm] .wtsl-tb{margin:8px 8px 0}',
 '.wtsl-sep{width:1px;height:20px;background:var(--hmi-line);flex:none}',
@@ -11878,7 +12003,7 @@ var CSS = [
 '.wtsl-viz[data-bp=sm] .wtsl-only-sm{display:inline-flex!important}',
 '.wtsl-viz[data-bp=sm] .wtsl-hide-sm{display:none!important}',
 '.wtsl-viz[data-bp=md] .wtsl-hide-md{display:none!important}',
-'.wtsl-viz[data-bp=md] .wtsl-txt-md{display:none}',
+'.wtsl-viz[data-bp=md] .wtsl-txt-md,.wtsl-viz[data-tight] .wtsl-txt-md{display:none}',      // data-tight: fitBar()
 // v3.3.4 review: the Rig-up button keeps its text at md (the icon alone reads as a chart control); at sm the button is hidden and
 // the More menu carries Rig-up
 
@@ -11917,7 +12042,7 @@ var CSS = [
 /* alarm pill / banner */
 '.wtsl-alarm{z-index:10;display:flex;align-items:center;gap:8px;height:30px;padding:0 5px 0 12px;border-radius:15px;max-width:min(640px,calc(100% - 20px));',
 ' font-size:12px;cursor:pointer;border:1px solid transparent;white-space:nowrap;background:var(--hmi-solid);align-self:center;flex:none}',
-'.wtsl-viz[data-mode="3d"]:not([data-bp=sm]) .wtsl-alarm{position:absolute;top:58px;left:50%;transform:translateX(-50%)}',
+'.wtsl-viz[data-mode="3d"]:not([data-bp=sm]) .wtsl-alarm{position:absolute;top:calc(58px + var(--tbx,0px));left:50%;transform:translateX(-50%)}',
 '.wtsl-viz[data-mode="2d"] .wtsl-alarm,.wtsl-viz[data-bp=sm] .wtsl-alarm{margin:6px 8px 0}',
 '.wtsl-alarm .g{font-size:13px}.wtsl-alarm .eq{font-weight:700;letter-spacing:.5px}.wtsl-alarm .tg{font:600 11px/1 var(--hmi-mono);opacity:.9}',
 '.wtsl-alarm .msg{overflow:hidden;text-overflow:ellipsis;min-width:0;color:#e6edf3}',
@@ -11938,7 +12063,7 @@ var CSS = [
 /* drawer */
 '.wtsl-drawer{position:absolute;z-index:20;left:50%;transform:translateX(-50%);top:8px;width:min(460px,calc(100% - 20px));max-height:calc(100% - 16px);',
 ' display:flex;flex-direction:column;border-radius:10px;background:var(--hmi-glass-strong);background:rgba(13,17,23,.95);border:1px solid var(--hmi-line);box-shadow:0 14px 36px rgba(0,0,0,.55)}',
-'.wtsl-viz[data-mode="3d"]:not([data-bp=sm]) .wtsl-drawer{top:96px;max-height:calc(100% - 182px)}',
+'.wtsl-viz[data-mode="3d"]:not([data-bp=sm]) .wtsl-drawer{top:calc(96px + var(--tbx,0px));max-height:calc(100% - 182px - var(--tbx,0px))}',
 '.wtsl-dtabs{display:flex;gap:4px;padding:6px 6px 0;border-bottom:1px solid var(--hmi-line)}',
 '.wtsl-dtabs button{height:30px;padding:0 12px;border:0;border-bottom:2px solid transparent;background:none;color:#8b949e;cursor:pointer;font-weight:600}',
 '.wtsl-dtabs button.on{color:#e6edf3;border-bottom-color:var(--hmi-sel)}',
@@ -12013,7 +12138,7 @@ var CSS = [
 /* stage overlays */
 '.wtsl-paused{position:absolute;z-index:10;left:10px;top:8px;padding:5px 9px;border-radius:5px;background:rgba(13,17,23,.88);border:1px solid #30363d;',
 ' font:700 10px/1 system-ui,sans-serif;letter-spacing:1.6px;color:#8b949e;pointer-events:none}',
-'.wtsl-viz[data-mode="3d"]:not([data-bp=sm]) .wtsl-paused{top:60px}',
+'.wtsl-viz[data-mode="3d"]:not([data-bp=sm]) .wtsl-paused{top:calc(60px + var(--tbx,0px))}',
 '.wtsl-loading{position:absolute;inset:0;z-index:25;display:flex;align-items:center;justify-content:center;transition:opacity .5s ease}',
 '.wtsl-loading.out{opacity:0;pointer-events:none}',
 '.wtsl-lcard{width:240px;padding:16px 16px 12px;border-radius:12px;background:var(--hmi-solid);border:1px solid var(--hmi-line);text-align:center;box-shadow:0 14px 40px rgba(0,0,0,.5)}',
@@ -12025,7 +12150,7 @@ var CSS = [
 '.wtsl-link{border:0;background:none;color:#58a6ff;cursor:pointer;font-size:12px;padding:4px 6px;text-decoration:underline;text-underline-offset:2px}',
 '.wtsl-notice{position:absolute;z-index:25;top:10px;left:10px;max-width:calc(100% - 20px);padding:7px 7px 7px 12px;border-radius:8px;background:var(--hmi-solid);',
 ' border:1px solid var(--hmi-line);border-left:3px solid #58a6ff;font-size:12px;display:flex;gap:8px;align-items:center;flex-wrap:wrap;box-shadow:0 10px 26px rgba(0,0,0,.45)}',
-'.wtsl-viz[data-mode="3d"]:not([data-bp=sm]) .wtsl-notice{top:60px}',
+'.wtsl-viz[data-mode="3d"]:not([data-bp=sm]) .wtsl-notice{top:calc(60px + var(--tbx,0px))}',
 '.wtsl-notice .wtsl-b{height:26px}',
 // 2D: dock the notice in the stage flow above the host diagram so it never covers the diagram title.
 '.wtsl-viz[data-mode="2d"] .wtsl-notice{position:static;order:-1;align-self:flex-start;flex:none;flex-wrap:nowrap;max-width:100%;box-shadow:none;margin:0}',
@@ -12043,7 +12168,7 @@ var CSS = [
 /* info card */
 '.wtsl-icard{position:absolute;z-index:12;right:10px;top:10px;bottom:10px;width:320px;border-radius:12px;background:var(--hmi-glass-strong);',
 ' border:1px solid var(--hmi-line);display:flex;flex-direction:column;overflow:hidden;box-shadow:0 16px 40px rgba(0,0,0,.5);animation:wtsl-cardin .18s ease-out}',
-'.wtsl-viz[data-mode="3d"]:not([data-bp=sm]) .wtsl-icard{top:60px;bottom:76px}',
+'.wtsl-viz[data-mode="3d"]:not([data-bp=sm]) .wtsl-icard{top:calc(60px + var(--tbx,0px));bottom:76px}',
 '.wtsl-viz[data-bp=md] .wtsl-icard{width:280px}',
 '.wtsl-viz[data-bp=sm] .wtsl-icard{left:0;right:0;bottom:0;top:auto;width:auto;height:min(52vh,420px);max-height:100%;border-radius:14px 14px 0 0;background:rgba(13,17,23,.97);animation:wtsl-sheet .2s ease-out}',
 '.wtsl-grab{display:none;width:36px;height:4px;border-radius:2px;background:#484f58;margin:7px auto 0;flex:none}',
@@ -12129,9 +12254,9 @@ var CSS = [
 /* glass: only toolbar, HUD and card, desktop pointers only, never when low-perf (§6.2, K19/K43) */
 '@media (pointer:fine){.wtsl-viz:not(.lowperf)[data-mode="3d"] .wtsl-tb,.wtsl-viz:not(.lowperf)[data-mode="3d"] .wtsl-hud,.wtsl-viz:not(.lowperf) .wtsl-icard{',
 ' background:var(--hmi-glass);-webkit-backdrop-filter:blur(8px) saturate(1.2);backdrop-filter:blur(8px) saturate(1.2)}}',
-'@media (pointer:coarse){.wtsl-b{height:40px;min-width:40px}.wtsl-b.ic{width:40px}.wtsl-tb{height:48px}.wtsl-segc{height:40px}',
+'@media (pointer:coarse){.wtsl-b{height:40px;min-width:40px}.wtsl-b.ic{width:40px}.wtsl-tb{min-height:48px}.wtsl-segc{height:40px}',
 ' .wtsl-speeds .wtsl-b,.wtsl-hst .wtsl-b,.wtsl-alarm .wtsl-b,.wtsl-row .wtsl-b,.wtsl-act .wtsl-b,.wtsl-notice .wtsl-b,.wtsl-toast .wtsl-b{height:32px}',
-' .wtsl-viz[data-mode="3d"]:not([data-bp=sm]) .wtsl-alarm{top:66px}',
+' .wtsl-viz[data-mode="3d"]:not([data-bp=sm]) .wtsl-alarm{top:calc(66px + var(--tbx,0px))}',
 ' .wtsl-b::before,.wtsl-mi::before,.wtsl-segc button::before,.wtsl-fsbtn::before{content:"";position:absolute;inset:-6px}}',
 'body.wtsl-max{overflow:hidden!important}',
 '.wtsl-viz.is-max{position:fixed;inset:0;z-index:1000;height:auto!important;border-radius:0;',
@@ -12226,7 +12351,7 @@ function readPrefs() {
             if (/^(phase|pressure|temperature|erosion)$/.test(o.overlay)) p.overlay = o.overlay;
             if (/^(auto|high|medium|low)$/.test(o.quality)) p.quality = o.quality;
             if (SPEEDS.indexOf(+o.speed) >= 0) p.speed = +o.speed;
-            ['legend', 'trends', 'orbit'].forEach(function (b) { if (typeof o[b] === 'boolean') p[b] = o[b]; });
+            ['legend', 'trends', 'trends2d', 'orbit'].forEach(function (b) { if (typeof o[b] === 'boolean') p[b] = o[b]; });
             // operator lineup (divert valves, pump suction, auto-divert): shape-checked here, value-checked by WTS_sim.setControls
             if (o.ctl && typeof o.ctl === 'object' && o.ctl.surge && typeof o.ctl.surge === 'object' && o.ctl.gauge && typeof o.ctl.gauge === 'object') {
                 p.ctl = deepClone(o.ctl);
@@ -13238,10 +13363,38 @@ function createController(vizEl, mopts) {
         if (_resetPending) { _resetPending = false; _alarmMap = {}; _sim.reset('steady'); }
         poke();
     }
+    // ── page inputs and the running simulator ───────────────────────
+    // The page recalculates 250 ms after every key stroke, so 200 typed over 150 reached the running test as 2, 20 and 200 psig and
+    // disturbed it (vessel blown down, velocity and surge tank alarms). The steady results on the page still follow the typing; the
+    // running simulator takes the value when the entry is finished: the change event (Enter, Tab, leaving the field, a spinner step, a
+    // select). typing = the page input with an unfinished entry; held = a flow was calculated meanwhile and not used.
+    // When the window or the tab loses the focus in the middle of an entry, the browser sends change and focusout as if the field had been
+    // left. It is still the active element then and the user comes back to it: the entry stays open (windowLeft).
+    var typing = null, held = false;
+    function isPageInput(t) { return !!(t && /^(INPUT|SELECT|TEXTAREA)$/.test(t.tagName || '') && t.closest && t.closest('#pgBody') && !t.hasAttribute('data-wts-ui')); }
+    function onEntryInput(e) { if (isPageInput(e.target) && document.activeElement === e.target) typing = e.target; }
+    function windowLeft(t) { return document.activeElement === t && typeof document.hasFocus === 'function' && !document.hasFocus(); }
+    function onEntryDone(e) { if (isPageInput(e.target) && !windowLeft(e.target)) typing = null; }          // capture phase: before the page's own change listener recalculates
+    function onEntryLeave(e) { if (typing && e.target === typing && !windowLeft(typing)) endEntry(); }
+    function onEntryKey(e) {                                                        // Enter: normally the change event has ended the entry by the time this runs
+        var t = typing;
+        if (t && e.target === t && e.key === 'Enter' && t.tagName === 'INPUT') later(function () { if (typing === t) endEntry(); }, 0);
+    }
+    // finished without a change event: the value is back to what it was, or the browser has sent the event already when the window lost the focus
+    function endEntry() {
+        var t = typing; typing = null;
+        if (held && t.isConnected && typeof G.calcWTS === 'function') { try { G.calcWTS(); } catch (err) { console.warn('[WTS] live flow', err); } }
+    }
     function onCalc(e) {
         var L = e && e.detail;
-        if (L && L.flow) { try { applyFlow(L.flow); } catch (err) { console.warn('[WTS] live flow', err); } }
         dirty2d = true;
+        if (typing && !typing.isConnected) typing = null;
+        if (typing && _sim) {
+            if (!held) toast('Press Enter to send the new value to the running simulator');
+            held = true; return;
+        }
+        held = false;
+        if (L && L.flow) { try { applyFlow(L.flow); } catch (err) { console.warn('[WTS] live flow', err); } }
     }
 
     // ── mode logic, 3D mount, fallback, recovery (§6.8) ─────────────
@@ -13260,9 +13413,9 @@ function createController(vizEl, mopts) {
         E.m3.disabled = !canDo3d() || failed;
         E.m3.title = !canDo3d() ? noThreeMsg() : failed ? '3D unavailable — use Retry' : '3D view (V)';
         setText(E.brandT, mode === '3d' ? 'LIVE 3D' : 'LIVE 2D');
-        if (mode === '2d') { show(E.trends, true); E.trends.classList.add('inflow'); }
+        if (mode === '2d') { show(E.trends, prefs.trends2d); E.trends.classList.add('inflow'); }
         else { E.trends.classList.remove('inflow'); show(E.trends, prefs.trends); }
-        layout2dTrends();
+        fitBar(); layout2dTrends();
         pushInsets();
     }
     function setMode(m, why) {
@@ -13479,18 +13632,34 @@ function createController(vizEl, mopts) {
         later(function () { t.classList.add('gone'); later(function () { if (t.parentNode) t.parentNode.removeChild(t); }, 320); }, ms || 4000);
     }
 
+    // The toolbar wraps to a second row where its buttons do not fit (3D view at 1280–1440 px: Labels, Legend, Trends, Quality and
+    // Max were cut off). The overlays below it and the free area of the 3D view move down by that row (--tbx). In the 2D view that row
+    // would take the place of the trend strip under the drawing: there the buttons drop their words first (data-tight; the icons and
+    // their titles stay, as in a narrower window).
+    var tbx = 0;
+    function barExtra() {
+        var mh = 0; try { mh = parseFloat(G.getComputedStyle(E.tb).minHeight) || 0; } catch (e) { mh = 0; }
+        return mh > 0 ? Math.max(0, Math.round(num(E.tb.offsetHeight, 0) - mh)) : 0;
+    }
+    function fitBar() {
+        if (!E.tb) return;
+        if (vizEl.hasAttribute('data-tight')) vizEl.removeAttribute('data-tight');       // measured with its words
+        if (mode === '2d' && bp === 'lg' && barExtra() > 0) vizEl.setAttribute('data-tight', '1');
+        var x = mode === '3d' && bp !== 'sm' ? barExtra() : 0;
+        if (x !== tbx) { tbx = x; try { vizEl.style.setProperty('--tbx', x + 'px'); } catch (e2) {} }
+    }
     // ── insets for 32 (D23) ──────────────────────────────────────────
     function computeInsets() {
         var overlay = mode === '3d' && bp !== 'sm';
         var coarse = !!(G.matchMedia && G.matchMedia('(pointer:coarse)').matches);
-        var ins = { top: overlay ? (coarse ? 106 : 98) : 8, bottom: overlay ? 76 : 8, left: 0, right: 0, card: null };
+        var ins = { top: overlay ? (coarse ? 106 : 98) + tbx : 8, bottom: overlay ? 76 : 8, left: 0, right: 0, card: null };
         if (cardId && E.card && !E.card.hidden && E.view3d) {
             var r = E.card.getBoundingClientRect(), s = E.view3d.getBoundingClientRect();
             if (r.width > 0 && s.width > 0) ins.card = { x: r.left - s.left, y: r.top - s.top, w: r.width, h: r.height };
         }
         return ins;
     }
-    function pushInsets() { if (h3) { try { h3.setInsets(computeInsets()); } catch (e) {} } }
+    function pushInsets() { fitBar(); if (h3) { try { h3.setInsets(computeInsets()); } catch (e) {} } }
 
     // ── sizing ───────────────────────────────────────────────────────
     function onResize() {
@@ -13499,7 +13668,7 @@ function createController(vizEl, mopts) {
             var nb = bpOf(w);
             if (nb !== bp) { bp = nb; vizEl.setAttribute('data-bp', bp); closeMenu(); closePop(); }
         }
-        size2d(); layout2dTrends(); pushInsets();
+        size2d(); fitBar(); layout2dTrends(); pushInsets();
         dirty2d = true;
     }
     function size2d() {
@@ -13512,10 +13681,12 @@ function createController(vizEl, mopts) {
         var w = Math.round(cssW * dpr), h = Math.round(cssW * dpr * L.H / L.W);
         if (cv.width !== w || cv.height !== h) { cv.width = w; cv.height = h; dirty2d = true; if (!_sim) drawStatic2d(); }
     }
+    var room2d = true, NO_ROOM = 'Trends: no room under the drawing in this window';         // the trend strip fits under the 2D drawing
     function layout2dTrends() {
         if (mode !== '2d' || !E.trends) return;
         var sh = E.stage.clientHeight, ch = E.view2d ? E.view2d.offsetHeight : 0, lh = E.legend && !E.legend.hidden ? E.legend.offsetHeight + 6 : 0;
-        show(E.trends, sh - ch - lh - 12 >= 90);
+        room2d = sh - ch - lh - 12 >= 90;
+        show(E.trends, room2d && prefs.trends2d);
         if (!E.trends.hidden) drawTrends(state());
     }
     function drawStatic2d() {
@@ -13642,7 +13813,8 @@ function createController(vizEl, mopts) {
         for (var i = 0; i < E.speedBtns.length; i++) E.speedBtns[i].classList.toggle('on', +E.speedBtns[i].getAttribute('data-v') === sp);
         // 4.8: when the device cannot keep up, the chip shows the speed achieved (×600 → ×240) and says so in its title
         var lg = speedLagOf(st), spT = '×' + sp + (lg ? ' → ×' + lg.ach : '');
-        setText(E.speedchip, spT); E.speedchip.classList.toggle('wtsl-lag', !!lg);
+        // a phone has one row for the toolbar: the reached speed alone, in the same colour
+        setText(E.speedchip, lg && vizEl.getAttribute('data-bp') === 'sm' ? '×' + lg.ach : spT); E.speedchip.classList.toggle('wtsl-lag', !!lg);
         setAttr(E.speedchip, 'title', lg ? lg.msg : 'Simulation speed ([ / ])');
         if (E.h.spd) { setText(E.h.spd, spT); E.h.spd.classList.toggle('wtsl-lag', !!lg); setAttr(E.h.spd, 'title', lg ? lg.msg : 'Cycle simulation speed ([ / ])'); }
         // ESD button
@@ -13666,7 +13838,10 @@ function createController(vizEl, mopts) {
         var lm = LABEL_MODES.filter(function (x) { return x[0] === prefs.labels; })[0];
         setText(E.labels, lm ? lm[1] : 'All');
         E.legendB.classList.toggle('on', !!prefs.legend); setAttr(E.legendB, 'aria-pressed', prefs.legend ? 'true' : 'false');
-        E.trendsB.classList.toggle('on', !!prefs.trends); setAttr(E.trendsB, 'aria-pressed', prefs.trends ? 'true' : 'false');
+        // the button says what is on screen: the strip under the drawing in 2D, the panel in 3D
+        var trOn = mode === '2d' ? prefs.trends2d && room2d : prefs.trends, trOff = mode === '2d' && !room2d;
+        E.trendsB.classList.toggle('on', !!trOn); setAttr(E.trendsB, 'aria-pressed', trOn ? 'true' : 'false');
+        E.trendsB.disabled = trOff; setAttr(E.trendsB, 'title', trOff ? NO_ROOM + ' — use Max' : 'Trends');
         setHTML(E.maxB, isMax ? ICON.min + '<span class="wtsl-txt-md">Done</span>' : ICON.max + '<span class="wtsl-txt-md">Max</span>');
         setAttr(E.maxB, 'aria-label', isMax ? 'Done' : 'Max');
     }
@@ -15660,7 +15835,7 @@ function createController(vizEl, mopts) {
                     '<small>' + esc(m.dis && m.why ? m.why : m.txt) + '</small></span><span class="wtsl-msw" aria-hidden="true"><i></i></span></button>';
             }
             return '<button type="button" data-wts-ui role="' + (it.check != null ? 'menuitemcheckbox' : 'menuitem') + '" class="wtsl-mi' + (it.danger ? ' dng' : '') + '" data-act="' + it.act + '"' +
-                (it.v != null ? ' data-v="' + esc(it.v) + '"' : '') + (it.check != null ? ' aria-checked="' + (!!it.check) + '"' : '') + (it.disabled ? ' disabled' : '') + '>' +
+                (it.v != null ? ' data-v="' + esc(it.v) + '"' : '') + (it.check != null ? ' aria-checked="' + (!!it.check) + '"' : '') + (it.disabled ? ' disabled' : '') + (it.tip ? ' title="' + esc(it.tip) + '"' : '') + '>' +
                 '<span class="ck">' + (it.check ? ICON.check : '') + '</span><span>' + esc(it.label) + '</span>' + (it.key ? '<span class="k">' + esc(it.key) + '</span>' : '') + '</button>';
         }).join('');
     }
@@ -15737,7 +15912,8 @@ function createController(vizEl, mopts) {
                 it.push({ h: 'Labels' });
                 LABEL_MODES.forEach(function (o) { it.push({ act: 'labelset', v: o[0], label: o[1], check: prefs.labels === o[0] }); });
             }
-            it.push({ h: 'Display' }, { act: 'legend', label: 'Legend', check: !!prefs.legend }, { act: 'trends', label: 'Trends', check: !!prefs.trends },
+            var tNo = mode === '2d' && !room2d;                        // no room for the strip, as on the toolbar button (a phone has no Max button in 2D; upright it fits)
+            it.push({ h: 'Display' }, { act: 'legend', label: 'Legend', check: !!prefs.legend }, { act: 'trends', label: 'Trends' + (tNo ? ' (no room here)' : ''), check: !!(mode === '2d' ? prefs.trends2d && room2d : prefs.trends), disabled: tNo, tip: tNo ? NO_ROOM : '' },
                 { act: 'dvl', label: 'Design vs live' });
             if (mode === '3d') { it.push({ h: 'Quality' }); QUALS.forEach(function (o) { it.push({ act: 'quality', v: o[0], label: o[1], check: prefs.quality === o[0] }); }); }
             it.push({ h: 'Help' }, { act: 'keys', label: 'Keyboard shortcuts', key: '?' });
@@ -15897,6 +16073,7 @@ function createController(vizEl, mopts) {
         updateToolbar(state());
     }
     function setBool(k) {
+        if (k === 'trends' && mode === '2d') { prefs.trends2d = !prefs.trends2d; writePrefs(prefs); layout2dTrends(); updateToolbar(state()); return; }
         prefs[k] = !prefs[k]; writePrefs(prefs);
         if (k === 'legend') { show(E.legend, prefs.legend); E.legend.__sig = ''; if (prefs.legend) renderLegend(state()); layout2dTrends(); }
         if (k === 'trends' && mode === '3d') { show(E.trends, prefs.trends); if (prefs.trends) drawTrends(state()); }
@@ -15951,10 +16128,10 @@ function createController(vizEl, mopts) {
             case 'focus': if (v && EQ_IDS.indexOf(v) >= 0) { closeVin(); if (h3) { try { h3.focus(v); } catch (e) {} } openCard(v); } break;
             case 'card-close': closeCard(); break;
             case 'card-edit': editInputs(cardId); break;
-            case 'bean': { var b = readHost('wts_bean'); if (isNum(b)) { var nb = clamp(b + (+v), 4, 128); setHostInput('wts_bean', nb, null, 'input'); toast('CK-101 adjustable bean ' + nb + '/64″' + SETTLE_TXT); } later(function () { renderCardActions(state()); }, 0); break; }
+            case 'bean': { var b = readHost('wts_bean'); if (isNum(b)) { var nb = clamp(b + (+v), 4, 128); setHostInput('wts_bean', nb, null, 'change'); toast('CK-101 adjustable bean ' + nb + '/64″' + SETTLE_TXT); } later(function () { renderCardActions(state()); }, 0); break; }
             case 'ckleg': setLeg(v); break;
-            case 'beanFix': { var bx = readHost('wts_beanFix'); if (isNum(bx)) { var nx = clamp(bx + (+v), 4, 128); setHostInput('wts_beanFix', nx, null, 'input'); toast('CK-101 positive bean ' + nx + '/64″' + SETTLE_TXT); } later(function () { renderCardActions(state()); }, 0); break; }
-            case 'bean2': { var b2 = readHost('wts_bean2'); if (isNum(b2) && rigIn(st, 'heaterChoke')) { setHostInput('wts_bean2', clamp(b2 + (+v), 4, 128), null, 'input'); } later(function () { renderCardActions(state()); }, 0); break; }
+            case 'beanFix': { var bx = readHost('wts_beanFix'); if (isNum(bx)) { var nx = clamp(bx + (+v), 4, 128); setHostInput('wts_beanFix', nx, null, 'change'); toast('CK-101 positive bean ' + nx + '/64″' + SETTLE_TXT); } later(function () { renderCardActions(state()); }, 0); break; }
+            case 'bean2': { var b2 = readHost('wts_bean2'); if (isNum(b2) && rigIn(st, 'heaterChoke')) { setHostInput('wts_bean2', clamp(b2 + (+v), 4, 128), null, 'change'); } later(function () { renderCardActions(state()); }, 0); break; }
             case 'bypass': {
                 if (rigOut(st, 'heater')) { toast('Heater bypass: H-101 is out of the rig-up — change it in the Rig-up card', 'bad'); break; }
                 var bel = hostEl('wts_bypass'), bOn = !!(bel && bel.value === '1');
@@ -15968,7 +16145,7 @@ function createController(vizEl, mopts) {
             case 'cush-start': startCush(); break;
             case 'cush-stop': stopCush(); break;
             case 'cush-close': closeCushion(); break;
-            case 'sp': { var p = readHost('wts_Psep'); if (isNum(p)) setHostInput('wts_Psep', Math.max(5, p + (+v)), 'pressureG', 'input'); later(function () { renderCardActions(state()); }, 0); break; }
+            case 'sp': { var p = readHost('wts_Psep'); if (isNum(p)) setHostInput('wts_Psep', Math.max(5, p + (+v)), 'pressureG', 'change'); later(function () { renderCardActions(state()); }, 0); break; }
             case 'swap': if (_sim) { var ok = false; try { ok = _sim.switchGaugeTank(true); } catch (e) {} if (!ok) toast('Standby compartment not ready'); poke(); } break;
             // equipment comes from the EQV lookup: an unknown eq does nothing (never a T-301 valve for a T-202 click)
             case 'valve': { var vv = String(v || '').split(':'); toggleValve(vv[0], vv[1] === '1' ? 1 : 0); break; }
@@ -15993,11 +16170,21 @@ function createController(vizEl, mopts) {
         }
     }
     function closeToast(el) { var t = el && el.closest && el.closest('.wtsl-toast'); if (t && t.parentNode) t.parentNode.removeChild(t); }
+    // Only the page body scrolls: scrollIntoView also moved the whole app up on a phone (title and menu button out of the window).
+    function scrollToCard(card) {
+        var pg = card.closest('#pgBody'), sc = [document.scrollingElement, pg && pg.closest ? pg.closest('.main') : null];
+        try {
+            if (!pg) { card.scrollIntoView({ block: 'center' }); return; }
+            sc.forEach(function (e) { if (e && e !== pg && e.scrollTop) e.scrollTop = 0; });
+            var r = card.getBoundingClientRect(), p = pg.getBoundingClientRect(), y = Math.max(0, pg.scrollTop + r.top - p.top - Math.max(0, (pg.clientHeight - r.height) / 2));
+            if (typeof pg.scrollTo === 'function') pg.scrollTo({ top: y, behavior: reduced ? 'auto' : 'smooth' }); else pg.scrollTop = y;
+        } catch (e) { /* the card is lit all the same */ }
+    }
     function editInputs(id) {
         var el = hostEl(INPUT_FOR[id] || 'wts_Pwh');
         var card = el && el.closest ? el.closest('.card') : null;
         if (!card) return;
-        try { card.scrollIntoView({ behavior: reduced ? 'auto' : 'smooth', block: 'center' }); } catch (e) { try { card.scrollIntoView(); } catch (e2) {} }
+        scrollToCard(card);
         var prev = card.style.boxShadow, prevB = card.style.borderColor;
         card.style.transition = 'box-shadow .2s, border-color .2s';
         card.style.boxShadow = '0 0 0 2px var(--accent,#f0883e)'; card.style.borderColor = 'var(--accent,#f0883e)';
@@ -16206,6 +16393,10 @@ function createController(vizEl, mopts) {
         on(E.card, 'pointerup', onCardPointerUp);
         on(document, 'pointerdown', onDocPointerDown, true);
         on(document, 'keydown', onKey);
+        on(document, 'input', onEntryInput, true);
+        on(document, 'change', onEntryDone, true);
+        on(document, 'focusout', onEntryLeave, true);
+        on(document, 'keydown', onEntryKey, true);
         on(document, 'wts:calc', onCalc);
         on(document, 'wts:unit-system-changed', onUnits);
         on(document, 'h2oil:pagechange', onPageChange);
@@ -16215,7 +16406,7 @@ function createController(vizEl, mopts) {
         on(G, 'pagehide', onBackground);
         on(G, 'pageshow', onPageShow);
         on(G, 'focus', function () { if (!document.hidden) { bgStopped = false; startLoop(); if (pendingRemount) remountSoon(); } });
-        if (typeof G.ResizeObserver === 'function') { E.ro = new G.ResizeObserver(function () { if (!ctl.disposed && !E.roT) E.roT = later(function () { E.roT = 0; onResize(); }, 0); }); E.ro.observe(vizEl); }
+        if (typeof G.ResizeObserver === 'function') { E.ro = new G.ResizeObserver(function () { if (!ctl.disposed && !E.roT) E.roT = later(function () { E.roT = 0; onResize(); }, 0); }); E.ro.observe(vizEl); E.ro.observe(E.tb); }
         else on(G, 'resize', onResize);
         if (typeof G.IntersectionObserver === 'function') {
             E.io = new G.IntersectionObserver(function (en) { for (var i = 0; i < en.length; i++) onScreen = en[i].isIntersecting; }, { threshold: 0.1 });

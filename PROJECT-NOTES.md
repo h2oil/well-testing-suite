@@ -6,6 +6,33 @@ All changes land on `dev`; `master` is the stable tree consumed by the iOS sync 
 ---
 
 
+## 2026-12-25 — v6.2.1 "Typed units, safety pages and live data" (both platforms)
+
+Fault fixes from the page-by-page audit that prepares the new layout. Three lanes on a040e6b (branches v62/f-H units and shell, v62/f-S safety pages, v62/f-L live data and simulator; integration v62/faults), merged onto 6.2
+(v62/r621). Rounds 4, 5, 6, 7, 9 and 10 and host functions. No accounts code, no server change, no DB migration, no new page. No engine method added (D17 does not apply); the simulator engine (31) is untouched.
+
+- **Typed units** (22-units.js, block "entry box"): number fields stay type=number; a letter, comma, space, slash or quote typed or pasted opens a small box that shows the converted value before Enter. Public: `WTS_units.entryUnits / parseEntry /
+  openEntry`. "150 bar" in a psig field is 2,175.57 psig (6.1.1 stored 150). With 1,5 off, "1,5" is refused with one button "Take it as 1.5" (6.1.1 stored 15); with 1,5 on, "1.500,5" is 1500.5 (6.1.1 stored 1.5005). Units that cannot be
+  the field's are refused in words. The exact value is kept in both unit systems (`__wts_memo.canon`) and comes back with Ctrl+Z (`_memoDrop / _memoUndo`). A page that records "typed by the user" also listens to `wts:entry-undone`.
+  The mouse wheel no longer changes a focused number. iPhone: 16 px, safe-area rule in ios-styles.css.
+- **Save project** in the backup reminder and in Ctrl+K wrote nothing since 5.0 (`WTS_project.save()` only builds the file): both now use the header's save; the reminder counts from a real save. A share sheet closed without a choice is no save.
+- **Results out of date**: one rule for every host page with a Calculate button (`_markStaleResult`, `.wts-stale`); PDF, PNG, CSV, JSON, workbook and the pages' own exports name what they leave out (`_staleSec`, `_staleWords`); the Quick Report keeps
+  the last calculation with its own inputs. A page can bring its own header exports: `window.WTS_pageExport[route] = { pdf, png, csv, json, copy }`. A page opens at its top and keeps its place when units or the number format change.
+- **Dispersion**: a tick only when the ground-level maximum was found; the search goes on to 50 km (curves extrapolated, marked), else "not assessed". Cases whose maximum lies inside 10 km are bit-identical (2,360 random cases).
+- **Hydrate Management**: an empty target follows the outlet; a target warmer than the outlet is named and the row is RED; a colder one sets dose and colour. Upstream values of segments 2 to 4 are read-only.
+- **Pipe Service Life**: third state CHECK DESIGN P while the design pressure is the default nobody entered (record `wts_pl_dp_src`). A 6.1.1 record keeps its red INSPECT NOW and the message says that the number is also the default.
+- **Chemical Injection, ESD Hi- / Lo-Pilot, Liquid Line**: advice, source line and drawing labels; no calculated number changed.
+- **Mini WellOS with Modbus data**: only `displayState().live` is shown; `WTS_3d.liveFlow` decides which lines flow (fresh readings only); alarm state on the tiles; OPEN / SHUT for Bool tags; form data goes to the historian only while "Log form data"
+  is ticked; the full template links SURGE_T, its calculated tags are in the Viewer, one gas unit per device (`wtspref_gas_rate_unit`); no gas total before anything was added up.
+- **Well Test Simulator** (38): a page value reaches the running test on change (Enter, Tab, leaving the field), not on every key; the toolbar wraps; Trends in 2D.
+- Merge onto 6.2: pressure relief print report (own tab result and atmospheric pressure row), Pipe Sizing (temperature and Z rows with ft/s in Imperial), settings help. The site pressure listener and the unit switch both work a shown result out again.
+- After the last check: Ctrl+Z in Metric brought the shown text back but not the exact value (4.02755905512 instead of 4.026 in; new in the lane, never shipped): FC8. A number typed over one with a comma: FC9. Help opened from a tab of the Well
+  Schematic Builder hid the title of the part under the search bar (print menu filled after the bar was measured, padding of the page body not counted).
+- Known limits: Ctrl+Z does not take back a value set in the box; no unit button beside the fields yet (6.3); units in capital labels (KPA(G)) stay capitals; a Dual Choke report made before 6.2.1 reads as changed in Check report (two rows lost their
+  colour, no number changed); on a phone keypad without letters a unit can be typed only inside the box; checked in Chromium only (no WebKit, Safari, Firefox or device); not in this release: the audit's faults of PRiSM, Well Performance, Well
+  Dynamics, Build-up, Integrity and the mixed chokes of the Test Data Sheet (next).
+- Pictures: those of 15 changed pages and the simulator course taken again; total cap 8.53 → 8.55 MB (8,541,444 bytes; owner sign-off pending). Text caps unchanged. Counts: 4270 tests in 436 files.
+
 ## 2026-12-25 — v6.2 "Well Kill from the schematic, casing programmes, and totals that add up" (both platforms)
 
 Plan, contracts, pins and every record: docs/V62-PLAN.md; schematic record: docs/WELL-SCHEMATIC-PLAN.md section 21. Branch v62/build on a040e6b (6.1.1). Only Round 9 and host functions changed. No accounts code (the

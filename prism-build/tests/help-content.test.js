@@ -186,6 +186,7 @@ const CAPS = {
 // tapered tubing" (limit 10–27 → 10–28). SUM_CAP 436.31 → 441.52 kB (measured 441,509), GZIP_CAP 151.95 → 153.95 kB (measured 153,877 before the shots). No new shot.
 // 6.2, release step: the line for a well that climbs through its perforations (review fix 764e618) and the guides of the file read again: safety 38.36, wellkill guide
 // 8.36 kB (measured 8,560 B); SUM_CAP 441.52 → 441.62 kB (measured 441,614), GZIP_CAP unchanged.
+// 6.2.1 (fault fixes merged onto 6.2): text caps unchanged; the pictures of both sides together 8.53 -> 8.55 MB (measured 8,541,444 B; help-shots.js), owner sign-off pending.
 const SUM_CAP = 441.62 * KB, GZIP_CAP = 153.95 * KB;
 const NOT_ROUTES = ['gaevents', 'dca', 'pta'];
 // 5.0 Wave 0 (docs/V5-PLAN.md §3.9 item 6, §7): routes that may go without a guide until the integrator writes it at Wave 3 (§7 step 2,

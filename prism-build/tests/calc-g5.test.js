@@ -111,10 +111,10 @@ module.exports = [
       for (const r of rows) {
         if (!ids[r[0]]) continue;
         const h = liquidLine(5000, sg, 0.005, ids[r[0]] * IN, 500);
-        assert.rel(num(r[1]), h.V, 0.01, r[0] + ' velocity m/s');
+        assert.rel(num(r[1]), h.V / FT, 0.01, r[0] + ' velocity ft/s (ft/s in Imperial; 6.1.1 showed m/s)');
         assert.rel(num(r[3]), h.dP, 0.03, r[0] + ' ΔP psi (Swamee–Jain vs Colebrook)');
       }
-      // 3": V = 1.93 m/s, ΔP ≈ 11.6 psi; recommended = first size inside 0.8–2.5 m/s
+      // 3": V = 1.93 m/s = 6.3 ft/s, ΔP ≈ 11.6 psi; recommended = first size inside 0.8–2.5 m/s
       assert.match(title(app, 'pp_res'), /Recommended: 3"/);
       clean(app, assert, 'pipesz liquid');
     },
@@ -131,7 +131,7 @@ module.exports = [
       const imp = read();
       const r3 = imp.find((r) => r[0] === '3"');
       const h = gasLine(10, 500, 0.65, 3.068 * IN, 1000);
-      assert.rel(r3[1], h.V, 0.01, '3" gas velocity (hand ' + h.V.toFixed(2) + ' m/s)');   // ≈ 18.3 m/s
+      assert.rel(r3[1], h.V / FT, 0.01, '3" gas velocity (hand ' + h.V.toFixed(2) + ' m/s, shown in ft/s)');   // ≈ 18.3 m/s = 60.2 ft/s
       assert.rel(r3[2], h.dP, 0.04, '3" gas ΔP (hand ' + h.dP.toFixed(2) + ' psi)');
       assert.match(title(app, 'pp_res'), /Recommended: 3"/);
       clean(app, assert, 'pipesz gas imperial');
@@ -143,7 +143,7 @@ module.exports = [
       calc(app, 'calcPipeSz');
       const met = read();
       // v3.0: the ΔP column follows the unit system (kPa in Metric; v1.8 showed psi in both).
-      met.forEach((r, i) => { assert.rel(r[1], imp[i][1], 0.002, r[0] + ' V metric=imperial'); assert.rel(r[2] || 1e-9, (imp[i][2] * 6.894757) || 1e-9, 0.01, r[0] + ' ΔP metric = imperial × 6.894757 kPa/psi'); });
+      met.forEach((r, i) => { assert.rel(r[1], imp[i][1] * FT, 0.004, r[0] + ' V metric (m/s) = imperial (ft/s) × 0.3048'); assert.rel(r[2] || 1e-9, (imp[i][2] * 6.894757) || 1e-9, 0.01, r[0] + ' ΔP metric = imperial × 6.894757 kPa/psi'); });
       assert.ok(app.findAll('#pp_res th').some((t) => /ΔP \(kPa\)/.test(String(t.textContent))), 'ΔP header in kPa');
       clean(app, assert, 'pipesz gas metric');
     },
@@ -234,13 +234,13 @@ module.exports = [
       calc(app, 'calcPipeSz');
       const h15 = gasLine(5, 1000, 0.7, 1.610 * IN, 2000), h2 = gasLine(5, 1000, 0.7, 2.067 * IN, 2000);
       const rhoLb = h15.rho / 16.018463, Ve = 100 / Math.sqrt(rhoLb) * FT;   // ≈ 15.3 m/s
-      assert.rel(num(row(app, 'pp_res', 'Erosional Velocity')), Ve, 0.005, 'Ve m/s');
+      assert.rel(num(row(app, 'pp_res', 'Erosional Velocity')), Ve / FT, 0.005, 'Ve ft/s'); assert.match(row(app, 'pp_res', 'Erosional Velocity'), /^50\.\d ft\/s \(15\.3\d m\/s\)$/);
       assert.rel(num(row(app, 'pp_res', 'Gas Density')), h15.rho, 0.005, 'gas density');
       assert.near(num(row(app, 'pp_res', 'Max ΔP')), 101.47, 0.1, '10 % of 1014.7 psia');
-      assert.match(row(app, 'pp_res', 'Velocity Band Used'), /^10(\.00)? – 15\.3\d m\/s/);
+      assert.match(row(app, 'pp_res', 'Velocity Band Used'), /^32\.8 – 50\.3 ft\/s$/);
       const rows = tableRows(app, 'pp_res');
       const r15 = rows.find((r) => r[0] === '1.5"'), r2 = rows.find((r) => r[0] === '2"');
-      assert.ok(num(r15[1]) > Ve && h15.V > Ve, '1.5" velocity above Ve');
+      assert.ok(num(r15[1]) > Ve / FT && h15.V > Ve, '1.5" velocity above Ve');
       assert.match(r15[2], /HIGH \(> Ve\)/);
       assert.rel(num(r2[3]), h2.dP, 0.04, '2" ΔP vs Colebrook');
       assert.ok(num(r2[3]) > 101.47, '2" ΔP above 10 % of inlet');

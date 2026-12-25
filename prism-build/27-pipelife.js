@@ -502,10 +502,26 @@
             warnings.push('Measured WT is below minimum-spec — segment is below allowable.');
             out.ok_to_operate = false;
         }
-        if (out.max_allowable_pressure_psig < design_p) {
-            warnings.push('Max allowable pressure (' + _u(out.max_allowable_pressure_psig, 'pressureG', 0, 'psig') +
-                          ') is below design ' + _u(design_p, 'pressureG', 0, 'psig') + '.');
-            out.ok_to_operate = false;
+        // After 6.1.1 (UI audit): the message names the design pressure and where it comes from, and a design pressure
+        // nobody entered (the default of its row) is a ⚠ "check the design pressure", not a ✗ INSPECT NOW — the two
+        // defaults of the page (5,000 and 10,000 psig) put two red lines on the page as it opened. design_p_entered false
+        // = nobody entered it (the page passes it; a direct engine call without it counts as entered). design_p_unsure =
+        // stored by 6.1.1 or before with the default of its row: not known whether it was entered, so it counts as entered.
+        out.design_p_entered = input.design_p_entered !== false;
+        out.design_p_default = !out.design_p_entered;
+        out.pressure_below_design = out.max_allowable_pressure_psig < design_p;
+        out.check_design_pressure = false;
+        if (out.pressure_below_design) {
+            var pTxt = _u(out.max_allowable_pressure_psig, 'pressureG', 0, 'psig'), dTxt = _u(design_p, 'pressureG', 0, 'psig');
+            if (out.design_p_entered) {
+                warnings.push('Max allowable pressure (' + pTxt + ') is below the design pressure ' + dTxt + (input.design_p_unsure
+                    ? ' in the column Design P. This is also the default of the row: check that it is the design pressure of this segment.'
+                    : ' entered in the column Design P.'));
+                out.ok_to_operate = false;
+            } else {
+                warnings.push('⚠ Max allowable pressure (' + pTxt + ') is below design pressure ' + dTxt + ', the default of this row: column Design P. Enter the design pressure of this segment.');
+                out.check_design_pressure = true;
+            }
         }
 
         // Erosion rate.
@@ -627,6 +643,7 @@
                 min_spec_WT_in: s.min_spec_WT_in,
                 failure_WT_in: s.failure_WT_in,
                 design_pressure_psig: s.design_p_psig || s.design_pressure_psig,
+                design_p_entered: s.design_p_entered, design_p_unsure: s.design_p_unsure,
                 design_temp_F: s.design_T_F || s.design_temp_F,
                 sand_rate_lbMMscf: W_eff,
                 c_constant: c,
@@ -687,6 +704,9 @@
     var PL_OP_IDS = ['wts_pl_sand','wts_pl_c','wts_pl_qg','wts_pl_qo','wts_pl_qw','wts_pl_sg','wts_pl_bypass',
                      'wts_pl_model','wts_pl_dp','wts_pl_rd','wts_pl_gf','wts_pl_osg'];
     var PL_SEG_FIELDS = ['mat','nps','sch','len','pseg','tseg','meas','minspec','fail','dp','dt'];
+    // Where the Design P of each row comes from: 'default' = the built-in value, touched by nobody; 'typed' = entered on this page, also
+    // when it is the same number; 'stored' = from a record of 6.1.1 or before, which does not say. In the record under PL_SRC_KEY.
+    var PL_SRC_KEY = 'wts_pl_dp_src', _dpSrc = [];
 
     function _allInputIds() {
         var ids = PL_OP_IDS.slice();
@@ -748,27 +768,32 @@
         return html;
     }
 
-    function _numCell(id, val, step, min, w) {
+    // Number cells of the segment table. ch = the longest number of the column in both unit systems, in digit widths of the
+    // field's own font (a decimal point is half a digit): a number is never shown with its last digits cut off, 34473.8 kPa(g)
+    // must not read 3447. The rest is padding, border and the step arrows. The lists hold "Flexible hose" and "SCH 160". Below
+    // the width where all twelve columns fit the table scrolls sideways.
+    var CH = { len: 6.5, p: 7.5, t: 5.5, wt: 6.5 };       // 30.7848 m · 103421.4 kPa(g) = 15,000 psig · 121.11 °C · 17.1196 mm
+    function _numCell(id, val, step, min, ch) {
         return '<td><input type="number" id="' + id + '" step="' + step + '"' +
                (min != null ? ' min="' + min + '"' : '') + ' value="' + val + '"' +
-               ' style="width:100%;min-width:' + (w || 70) + 'px"></td>';
+               ' style="width:100%;min-width:calc(' + ch + 'ch + 28px)"></td>';
     }
 
     function _segmentInputRow(seg, idx) {
         var p = 'wts_pl_seg' + idx + '_';
         return '<tr data-seg-idx="' + idx + '">' +
-            '<td style="font-weight:600;white-space:nowrap;color:var(--text)">' + _esc(seg.label.replace('->', '→')) + '</td>' +
-            '<td><select id="' + p + 'mat" style="width:100%;min-width:150px">' + _materialOptions(seg.material) + '</select></td>' +
-            '<td><select id="' + p + 'nps" style="width:100%;min-width:62px">' + _npsOptions(seg.nps_in) + '</select></td>' +
-            '<td><select id="' + p + 'sch" style="width:100%;min-width:92px">' + _scheduleOptions(seg.sch) + '</select></td>' +
-            _numCell(p + 'len', seg.length_ft, 1, 0, 64) +
-            _numCell(p + 'pseg', seg.p_seg_psig, 10, 0, 76) +
-            _numCell(p + 'tseg', seg.t_seg_F, 5, -50, 64) +
-            _numCell(p + 'meas', seg.measured_WT_in, 0.001, 0, 74) +
-            _numCell(p + 'minspec', seg.min_spec_WT_in, 0.001, 0, 74) +
-            _numCell(p + 'fail', seg.failure_WT_in, 0.001, 0, 74) +
-            _numCell(p + 'dp', seg.design_p_psig, 50, 0, 76) +
-            _numCell(p + 'dt', seg.design_T_F, 5, -50, 64) +
+            '<td style="font-weight:600;color:var(--text)">' + _esc(seg.label.replace('->', '→')) + '</td>' +
+            '<td><select id="' + p + 'mat" style="width:100%;min-width:calc(6.3em + 33px)">' + _materialOptions(seg.material) + '</select></td>' +
+            '<td><select id="' + p + 'nps" style="width:100%;min-width:calc(1.2em + 33px)">' + _npsOptions(seg.nps_in) + '</select></td>' +
+            '<td><select id="' + p + 'sch" style="width:100%;min-width:calc(4.1em + 33px)">' + _scheduleOptions(seg.sch) + '</select></td>' +
+            _numCell(p + 'len', seg.length_ft, 1, 0, CH.len) +
+            _numCell(p + 'pseg', seg.p_seg_psig, 10, 0, CH.p) +
+            _numCell(p + 'tseg', seg.t_seg_F, 5, -50, CH.t) +
+            _numCell(p + 'meas', seg.measured_WT_in, 0.001, 0, CH.wt) +
+            _numCell(p + 'minspec', seg.min_spec_WT_in, 0.001, 0, CH.wt) +
+            _numCell(p + 'fail', seg.failure_WT_in, 0.001, 0, CH.wt) +
+            _numCell(p + 'dp', seg.design_p_psig, 50, 0, CH.p) +
+            _numCell(p + 'dt', seg.design_T_F, 5, -50, CH.t) +
         '</tr>';
     }
 
@@ -814,6 +839,11 @@
         };
 
         body.innerHTML = '' +
+        // Tighter cells in the segment input table: its twelve columns are in view at 1440 px (they were 1,268 px in 1,084). Not on
+        // the phone, where each row is a card.
+        '<style>@media (min-width:601px){#pgBody .pl-tbl td,#pgBody .pl-tbl th{padding-left:4px;padding-right:4px}' +
+        '#pgBody .pl-tbl :where(input,select){padding-left:5px;padding-right:5px}' +
+        '#pgBody .pl-tbl td:first-child,#pgBody .pl-tbl th:first-child{padding-left:10px;min-width:94px}}</style>' +
         '<div style="display:flex;flex-direction:column;gap:14px">' +
             '<div class="card" style="padding:10px 14px;border-left:3px solid var(--yellow, #d29922)">' +
                 '<div style="font-size:12px;color:var(--text2);line-height:1.55">' +
@@ -842,7 +872,8 @@
                             '<option value="salama">Salama (2000) elbow</option>' +
                             '<option value="legacy">Legacy calibrated fit (v1.8)</option>' +
                         '</select></div>' +
-                    '<div class="fg-item"><label>Sand Particle Size (µm)</label>' +
+                    // the unit keeps its own letters: .fg-item label is shown in capitals, which turned (µm) into MM (UI audit after 6.1.1)
+                    '<div class="fg-item"><label>Sand Particle Size <span class="u" style="text-transform:none">(µm)</span></label>' +
                         '<input type="number" id="wts_pl_dp" step="10" min="1" value="250"></div>' +
                     '<div class="fg-item"><label>Bend Radius R/D (pipe diameters)</label>' +
                         '<input type="number" id="wts_pl_rd" step="0.5" min="0.5" value="1.5"></div>' +
@@ -872,7 +903,7 @@
             '<div class="card">' +
                 '<div class="card-title">Pipe Segments — Inputs</div>' +
                 '<div style="overflow-x:auto;-webkit-overflow-scrolling:touch">' +
-                    '<table class="dtable" style="min-width:1080px">' +
+                    '<table class="dtable pl-tbl" style="min-width:1040px">' +
                         '<thead><tr>' + th('Segment') + th('Material') + th('NPS') + th('Schedule') + th('Length', ['ft', 'length']) +
                             th('Flowing P', ['psig', 'pressureG']) + th('Flowing T', ['°F', 'temperature']) + th('Measured WT', ['in', 'lengthSmall']) +
                             th('Min-spec WT', ['in', 'lengthSmall']) +
@@ -917,6 +948,7 @@
             '</div>' +
         '</div>';
 
+        _dpSrc = DEFAULT_SEGMENTS.map(function () { return 'default'; });
         _loadPipeLifeState();
         _wirePipeLife();
         _calcPipeLife();
@@ -933,6 +965,7 @@
             var el = _$(ids[i]);
             if (el) vals[ids[i]] = el.value;
         }
+        vals[PL_SRC_KEY] = _dpSrc.join(',');
         try { (typeof WTS_lsSet === 'function' ? WTS_lsSet(PL_LS_KEY, JSON.stringify(vals), { raw: true }) : localStorage.setItem(PL_LS_KEY, JSON.stringify(vals))); } catch (e) {}   /* ls-raw: fallback */
         if (!G.WTS_state || typeof G.WTS_state !== 'object') G.WTS_state = {};
         G.WTS_state.pipelife = { values: vals };
@@ -944,6 +977,8 @@
         try { vals = JSON.parse(localStorage.getItem(PL_LS_KEY) || 'null'); } catch (e) { vals = null; }
         if (!vals && G.WTS_state && G.WTS_state.pipelife && G.WTS_state.pipelife.values) vals = G.WTS_state.pipelife.values;
         if (!vals || typeof vals !== 'object') return;
+        var src = String(vals[PL_SRC_KEY] || '').split(',');
+        _dpSrc = DEFAULT_SEGMENTS.map(function (d, n) { return (src[n] === 'default' || src[n] === 'typed') ? src[n] : 'stored'; });
         var matNotes = [];
         for (var id in vals) {
             if (!Object.prototype.hasOwnProperty.call(vals, id)) continue;
@@ -1025,6 +1060,18 @@
             if (/_sch$/.test(ids[k]) || /_nps$/.test(ids[k])) {
                 el.addEventListener('change', _autoFillMinSpec);
             }
+            var dpm = /^wts_pl_seg(\d+)_dp$/.exec(ids[k]);
+            if (dpm) {
+                // was = the source before the edit that is going on: a value typed with a unit and taken back (Esc in the box of
+                // 22-units.js) leaves the default a number nobody entered
+                (function (n) {
+                    var was = _dpSrc[n], mark = function (e) { _dpSrc[n] = 'typed'; if (e.type === 'change') was = 'typed'; };
+                    el.addEventListener('focus',  function () { was = _dpSrc[n]; });
+                    el.addEventListener('input',  mark);
+                    el.addEventListener('change', mark);
+                    el.addEventListener('wts:entry-undone', function () { _dpSrc[n] = was; fire(); });
+                }(+dpm[1]));
+            }
             el.addEventListener('input',  fire);
             el.addEventListener('change', fire);
         }
@@ -1080,6 +1127,7 @@
         for (var i = 0; i < DEFAULT_SEGMENTS.length; i++) {
             var d = DEFAULT_SEGMENTS[i];
             var v = function (f) { var el = _$('wts_pl_seg' + i + '_' + f); return el ? el.value : undefined; };
+            var dpv = _num(v('dp'), 0);     // blank, 0 or less: no design pressure entered, the default of the row is used
             segs.push({
                 key: d.key,
                 label: d.label,
@@ -1090,8 +1138,10 @@
                 measured_WT_in: _num(v('meas'), d.measured_WT_in),
                 min_spec_WT_in: _num(v('minspec'), d.min_spec_WT_in),
                 failure_WT_in:  _num(v('fail'), d.failure_WT_in),
-                design_p_psig:  _num(v('dp'), d.design_p_psig),
+                design_p_psig:  dpv > 0 ? dpv : d.design_p_psig,
                 design_T_F:     _num(v('dt'), d.design_T_F),
+                design_p_entered: dpv > 0 && (_dpSrc[i] !== 'default' || dpv !== d.design_p_psig),
+                design_p_unsure: _dpSrc[i] === 'stored' && dpv === d.design_p_psig,
                 // Flowing conditions drive the in-situ gas volume (velocity).
                 p_seg_psig:     _num(v('pseg'), d.p_seg_psig),
                 t_seg_F:        _num(v('tseg'), d.t_seg_F)
@@ -1168,6 +1218,7 @@
             set(p + 'ttf', _formatDays(r.time_to_failure_at_current_days), _lifeColor(r.time_to_failure_at_current_days));
             var st = !r.ok_to_operate ? ['INSPECT NOW', 'var(--red, #f85149)']
                    : r.remaining_service_life_days < 90 ? ['MITIGATE', 'var(--yellow, #d29922)']
+                   : r.check_design_pressure ? ['CHECK DESIGN P', 'var(--yellow, #d29922)']
                    : r.velocity_advisory ? ['HIGH VELOCITY', 'var(--yellow, #d29922)']
                    : ['OK', 'var(--green, #3fb950)'];
             set(p + 'stat', st[0], st[1]);
@@ -1192,11 +1243,15 @@
         set('wts_pl_lim', report.limiting_segment ? report.limiting_segment.label.replace('->', '→') : '—');
         set('wts_pl_minlife', report.limiting_segment ? _formatDays(report.overall_min_life_days) : '—',
             report.limiting_segment ? _lifeColor(report.overall_min_life_days) : undefined);
-        var ok = true;
+        // Never OK while a row asks for its design pressure: the MAWP of that segment is below the only pressure the page has for it.
+        var ok = true, askP = false;
         for (var s = 0; s < report.segments.length; s++) {
-            if (report.segments[s].applicable && !report.segments[s].ok_to_operate) { ok = false; break; }
+            if (!report.segments[s].applicable) continue;
+            if (!report.segments[s].ok_to_operate) ok = false;
+            if (report.segments[s].check_design_pressure) askP = true;
         }
-        set('wts_pl_status', ok ? 'OK' : 'ATTENTION', ok ? 'var(--green, #3fb950)' : 'var(--red, #f85149)');
+        set('wts_pl_status', !ok ? 'ATTENTION' : askP ? 'CHECK DESIGN P' : 'OK',
+            !ok ? 'var(--red, #f85149)' : askP ? 'var(--yellow, #d29922)' : 'var(--green, #3fb950)');
     }
 
     // Unit flip / standard-conditions change: re-label the unit captions and

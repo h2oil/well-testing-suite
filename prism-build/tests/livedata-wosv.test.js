@@ -71,8 +71,8 @@ module.exports = [
       const b = L.build(M.defaultConfig(), { template: 'surgeTank' });
       deq(assert, b.config.tags.map((t) => [t.name, t.link]), [['WHP', 'whp'], ['WHT', 'wht'], ['STP', 'surge_p'], ['STT', 'surge_t'], ['STD', 'surge_dp'], ['ANNP', 'ann_p']]);
       deq(assert, M.normalizeConfig(b.config).errors, [], 'valid');
-      // the full template is unchanged (no new links)
-      assert.ok(!L.build(M.defaultConfig(), { transport: 'sim' }).config.tags.some((t) => /^(ann_p|surge_t|surge_dp)$/.test(t.link)), 'full template untouched');
+      // the full template has no annulus and no surge tank DP tag; its SURGE_T is linked since the fault fixes after 6.1.1
+      deq(assert, L.build(M.defaultConfig(), { transport: 'sim' }).config.tags.filter((t) => /^(ann_p|surge_t|surge_dp)$/.test(t.link)).map((t) => [t.name, t.link]), [['SURGE_T', 'surge_t']], 'full template');
       // linked values through a station
       const S = M.createSlave({ unit: 1, sizes: { holding: 32 } });
       b.config.tags.forEach((t) => S.setValue('holding', M.protocolAddress(t.address, 'holding', 1), 'float32', 'CDAB', VALS[t.name]));

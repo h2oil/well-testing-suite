@@ -106,7 +106,7 @@ var INPUT_FOR = { wellhead: 'wts_Pwh', esd: 'wts_Pwh', choke: 'wts_bean', heater
     heaterChoke: 'wts_bean2', lp: 'wts_lpNps' };
 var DEF_COL = { gas: '#b8d4f0', oil: '#c98a2b', water: '#1f7fe0', emulsion: '#a08650', sand: '#c4a46b' };
 var PREF_DEFAULTS = { mode: '3d', labels: 'all', overlay: 'phase', quality: 'auto', speed: 10,
-    legend: false, trends: false, orbit: false, ctl: null, ctlUser: null };
+    legend: false, trends: false, trends2d: true, orbit: false, ctl: null, ctlUser: null };        // trends = the 3D panel, trends2d = the strip under the 2D drawing
 // v3.3.4 operator line-up prefs: ctl = the last getControls(); ctlUser = the groups the operator changed by hand ({surge, gauge,
 // surge2, desander: true}). Only those groups are restored on the next start, so an engine default line-up change (v3.3.4: T-201
 // A fills while B transfers, auto-divert on) reaches a user who never touched T-201. Prefs written before v3.3.4 have no ctlUser:
@@ -640,7 +640,7 @@ var CSS = [
 '.wtsl-viz[data-bp=sm] .wtsl-view2d canvas{width:900px!important;max-width:none}',
 '.wtsl-viz[data-bp=sm][data-mode="2d"] .wtsl-stage::after{content:"";position:absolute;right:0;top:0;bottom:0;width:26px;background:linear-gradient(90deg,rgba(5,8,13,0),rgba(5,8,13,.92));pointer-events:none;z-index:3}',
 /* toolbar */
-'.wtsl-tb{z-index:10;display:flex;align-items:center;gap:6px;height:40px;padding:0 5px;border-radius:10px;background:var(--hmi-glass-strong);border:1px solid var(--hmi-line);box-shadow:0 6px 22px rgba(0,0,0,.35);min-width:0;overflow:hidden;flex:none}',
+'.wtsl-tb{z-index:10;display:flex;align-items:center;gap:6px;row-gap:4px;flex-wrap:wrap;min-height:40px;padding:3px 5px;border-radius:10px;background:var(--hmi-glass-strong);border:1px solid var(--hmi-line);box-shadow:0 6px 22px rgba(0,0,0,.35);min-width:0;overflow:hidden;flex:none}',
 '.wtsl-viz[data-mode="3d"]:not([data-bp=sm]) .wtsl-tb{position:absolute;top:10px;left:10px;right:10px}',
 '.wtsl-viz[data-mode="2d"] .wtsl-tb,.wtsl-viz[data-bp=sm] .wtsl-tb{margin:8px 8px 0}',
 '.wtsl-sep{width:1px;height:20px;background:var(--hmi-line);flex:none}',
@@ -681,7 +681,7 @@ var CSS = [
 '.wtsl-viz[data-bp=sm] .wtsl-only-sm{display:inline-flex!important}',
 '.wtsl-viz[data-bp=sm] .wtsl-hide-sm{display:none!important}',
 '.wtsl-viz[data-bp=md] .wtsl-hide-md{display:none!important}',
-'.wtsl-viz[data-bp=md] .wtsl-txt-md{display:none}',
+'.wtsl-viz[data-bp=md] .wtsl-txt-md,.wtsl-viz[data-tight] .wtsl-txt-md{display:none}',      // data-tight: fitBar()
 // v3.3.4 review: the Rig-up button keeps its text at md (the icon alone reads as a chart control); at sm the button is hidden and
 // the More menu carries Rig-up
 
@@ -720,7 +720,7 @@ var CSS = [
 /* alarm pill / banner */
 '.wtsl-alarm{z-index:10;display:flex;align-items:center;gap:8px;height:30px;padding:0 5px 0 12px;border-radius:15px;max-width:min(640px,calc(100% - 20px));',
 ' font-size:12px;cursor:pointer;border:1px solid transparent;white-space:nowrap;background:var(--hmi-solid);align-self:center;flex:none}',
-'.wtsl-viz[data-mode="3d"]:not([data-bp=sm]) .wtsl-alarm{position:absolute;top:58px;left:50%;transform:translateX(-50%)}',
+'.wtsl-viz[data-mode="3d"]:not([data-bp=sm]) .wtsl-alarm{position:absolute;top:calc(58px + var(--tbx,0px));left:50%;transform:translateX(-50%)}',
 '.wtsl-viz[data-mode="2d"] .wtsl-alarm,.wtsl-viz[data-bp=sm] .wtsl-alarm{margin:6px 8px 0}',
 '.wtsl-alarm .g{font-size:13px}.wtsl-alarm .eq{font-weight:700;letter-spacing:.5px}.wtsl-alarm .tg{font:600 11px/1 var(--hmi-mono);opacity:.9}',
 '.wtsl-alarm .msg{overflow:hidden;text-overflow:ellipsis;min-width:0;color:#e6edf3}',
@@ -741,7 +741,7 @@ var CSS = [
 /* drawer */
 '.wtsl-drawer{position:absolute;z-index:20;left:50%;transform:translateX(-50%);top:8px;width:min(460px,calc(100% - 20px));max-height:calc(100% - 16px);',
 ' display:flex;flex-direction:column;border-radius:10px;background:var(--hmi-glass-strong);background:rgba(13,17,23,.95);border:1px solid var(--hmi-line);box-shadow:0 14px 36px rgba(0,0,0,.55)}',
-'.wtsl-viz[data-mode="3d"]:not([data-bp=sm]) .wtsl-drawer{top:96px;max-height:calc(100% - 182px)}',
+'.wtsl-viz[data-mode="3d"]:not([data-bp=sm]) .wtsl-drawer{top:calc(96px + var(--tbx,0px));max-height:calc(100% - 182px - var(--tbx,0px))}',
 '.wtsl-dtabs{display:flex;gap:4px;padding:6px 6px 0;border-bottom:1px solid var(--hmi-line)}',
 '.wtsl-dtabs button{height:30px;padding:0 12px;border:0;border-bottom:2px solid transparent;background:none;color:#8b949e;cursor:pointer;font-weight:600}',
 '.wtsl-dtabs button.on{color:#e6edf3;border-bottom-color:var(--hmi-sel)}',
@@ -816,7 +816,7 @@ var CSS = [
 /* stage overlays */
 '.wtsl-paused{position:absolute;z-index:10;left:10px;top:8px;padding:5px 9px;border-radius:5px;background:rgba(13,17,23,.88);border:1px solid #30363d;',
 ' font:700 10px/1 system-ui,sans-serif;letter-spacing:1.6px;color:#8b949e;pointer-events:none}',
-'.wtsl-viz[data-mode="3d"]:not([data-bp=sm]) .wtsl-paused{top:60px}',
+'.wtsl-viz[data-mode="3d"]:not([data-bp=sm]) .wtsl-paused{top:calc(60px + var(--tbx,0px))}',
 '.wtsl-loading{position:absolute;inset:0;z-index:25;display:flex;align-items:center;justify-content:center;transition:opacity .5s ease}',
 '.wtsl-loading.out{opacity:0;pointer-events:none}',
 '.wtsl-lcard{width:240px;padding:16px 16px 12px;border-radius:12px;background:var(--hmi-solid);border:1px solid var(--hmi-line);text-align:center;box-shadow:0 14px 40px rgba(0,0,0,.5)}',
@@ -828,7 +828,7 @@ var CSS = [
 '.wtsl-link{border:0;background:none;color:#58a6ff;cursor:pointer;font-size:12px;padding:4px 6px;text-decoration:underline;text-underline-offset:2px}',
 '.wtsl-notice{position:absolute;z-index:25;top:10px;left:10px;max-width:calc(100% - 20px);padding:7px 7px 7px 12px;border-radius:8px;background:var(--hmi-solid);',
 ' border:1px solid var(--hmi-line);border-left:3px solid #58a6ff;font-size:12px;display:flex;gap:8px;align-items:center;flex-wrap:wrap;box-shadow:0 10px 26px rgba(0,0,0,.45)}',
-'.wtsl-viz[data-mode="3d"]:not([data-bp=sm]) .wtsl-notice{top:60px}',
+'.wtsl-viz[data-mode="3d"]:not([data-bp=sm]) .wtsl-notice{top:calc(60px + var(--tbx,0px))}',
 '.wtsl-notice .wtsl-b{height:26px}',
 // 2D: dock the notice in the stage flow above the host diagram so it never covers the diagram title.
 '.wtsl-viz[data-mode="2d"] .wtsl-notice{position:static;order:-1;align-self:flex-start;flex:none;flex-wrap:nowrap;max-width:100%;box-shadow:none;margin:0}',
@@ -846,7 +846,7 @@ var CSS = [
 /* info card */
 '.wtsl-icard{position:absolute;z-index:12;right:10px;top:10px;bottom:10px;width:320px;border-radius:12px;background:var(--hmi-glass-strong);',
 ' border:1px solid var(--hmi-line);display:flex;flex-direction:column;overflow:hidden;box-shadow:0 16px 40px rgba(0,0,0,.5);animation:wtsl-cardin .18s ease-out}',
-'.wtsl-viz[data-mode="3d"]:not([data-bp=sm]) .wtsl-icard{top:60px;bottom:76px}',
+'.wtsl-viz[data-mode="3d"]:not([data-bp=sm]) .wtsl-icard{top:calc(60px + var(--tbx,0px));bottom:76px}',
 '.wtsl-viz[data-bp=md] .wtsl-icard{width:280px}',
 '.wtsl-viz[data-bp=sm] .wtsl-icard{left:0;right:0;bottom:0;top:auto;width:auto;height:min(52vh,420px);max-height:100%;border-radius:14px 14px 0 0;background:rgba(13,17,23,.97);animation:wtsl-sheet .2s ease-out}',
 '.wtsl-grab{display:none;width:36px;height:4px;border-radius:2px;background:#484f58;margin:7px auto 0;flex:none}',
@@ -932,9 +932,9 @@ var CSS = [
 /* glass: only toolbar, HUD and card, desktop pointers only, never when low-perf (§6.2, K19/K43) */
 '@media (pointer:fine){.wtsl-viz:not(.lowperf)[data-mode="3d"] .wtsl-tb,.wtsl-viz:not(.lowperf)[data-mode="3d"] .wtsl-hud,.wtsl-viz:not(.lowperf) .wtsl-icard{',
 ' background:var(--hmi-glass);-webkit-backdrop-filter:blur(8px) saturate(1.2);backdrop-filter:blur(8px) saturate(1.2)}}',
-'@media (pointer:coarse){.wtsl-b{height:40px;min-width:40px}.wtsl-b.ic{width:40px}.wtsl-tb{height:48px}.wtsl-segc{height:40px}',
+'@media (pointer:coarse){.wtsl-b{height:40px;min-width:40px}.wtsl-b.ic{width:40px}.wtsl-tb{min-height:48px}.wtsl-segc{height:40px}',
 ' .wtsl-speeds .wtsl-b,.wtsl-hst .wtsl-b,.wtsl-alarm .wtsl-b,.wtsl-row .wtsl-b,.wtsl-act .wtsl-b,.wtsl-notice .wtsl-b,.wtsl-toast .wtsl-b{height:32px}',
-' .wtsl-viz[data-mode="3d"]:not([data-bp=sm]) .wtsl-alarm{top:66px}',
+' .wtsl-viz[data-mode="3d"]:not([data-bp=sm]) .wtsl-alarm{top:calc(66px + var(--tbx,0px))}',
 ' .wtsl-b::before,.wtsl-mi::before,.wtsl-segc button::before,.wtsl-fsbtn::before{content:"";position:absolute;inset:-6px}}',
 'body.wtsl-max{overflow:hidden!important}',
 '.wtsl-viz.is-max{position:fixed;inset:0;z-index:1000;height:auto!important;border-radius:0;',
@@ -1029,7 +1029,7 @@ function readPrefs() {
             if (/^(phase|pressure|temperature|erosion)$/.test(o.overlay)) p.overlay = o.overlay;
             if (/^(auto|high|medium|low)$/.test(o.quality)) p.quality = o.quality;
             if (SPEEDS.indexOf(+o.speed) >= 0) p.speed = +o.speed;
-            ['legend', 'trends', 'orbit'].forEach(function (b) { if (typeof o[b] === 'boolean') p[b] = o[b]; });
+            ['legend', 'trends', 'trends2d', 'orbit'].forEach(function (b) { if (typeof o[b] === 'boolean') p[b] = o[b]; });
             // operator lineup (divert valves, pump suction, auto-divert): shape-checked here, value-checked by WTS_sim.setControls
             if (o.ctl && typeof o.ctl === 'object' && o.ctl.surge && typeof o.ctl.surge === 'object' && o.ctl.gauge && typeof o.ctl.gauge === 'object') {
                 p.ctl = deepClone(o.ctl);
@@ -2041,10 +2041,38 @@ function createController(vizEl, mopts) {
         if (_resetPending) { _resetPending = false; _alarmMap = {}; _sim.reset('steady'); }
         poke();
     }
+    // ── page inputs and the running simulator ───────────────────────
+    // The page recalculates 250 ms after every key stroke, so 200 typed over 150 reached the running test as 2, 20 and 200 psig and
+    // disturbed it (vessel blown down, velocity and surge tank alarms). The steady results on the page still follow the typing; the
+    // running simulator takes the value when the entry is finished: the change event (Enter, Tab, leaving the field, a spinner step, a
+    // select). typing = the page input with an unfinished entry; held = a flow was calculated meanwhile and not used.
+    // When the window or the tab loses the focus in the middle of an entry, the browser sends change and focusout as if the field had been
+    // left. It is still the active element then and the user comes back to it: the entry stays open (windowLeft).
+    var typing = null, held = false;
+    function isPageInput(t) { return !!(t && /^(INPUT|SELECT|TEXTAREA)$/.test(t.tagName || '') && t.closest && t.closest('#pgBody') && !t.hasAttribute('data-wts-ui')); }
+    function onEntryInput(e) { if (isPageInput(e.target) && document.activeElement === e.target) typing = e.target; }
+    function windowLeft(t) { return document.activeElement === t && typeof document.hasFocus === 'function' && !document.hasFocus(); }
+    function onEntryDone(e) { if (isPageInput(e.target) && !windowLeft(e.target)) typing = null; }          // capture phase: before the page's own change listener recalculates
+    function onEntryLeave(e) { if (typing && e.target === typing && !windowLeft(typing)) endEntry(); }
+    function onEntryKey(e) {                                                        // Enter: normally the change event has ended the entry by the time this runs
+        var t = typing;
+        if (t && e.target === t && e.key === 'Enter' && t.tagName === 'INPUT') later(function () { if (typing === t) endEntry(); }, 0);
+    }
+    // finished without a change event: the value is back to what it was, or the browser has sent the event already when the window lost the focus
+    function endEntry() {
+        var t = typing; typing = null;
+        if (held && t.isConnected && typeof G.calcWTS === 'function') { try { G.calcWTS(); } catch (err) { console.warn('[WTS] live flow', err); } }
+    }
     function onCalc(e) {
         var L = e && e.detail;
-        if (L && L.flow) { try { applyFlow(L.flow); } catch (err) { console.warn('[WTS] live flow', err); } }
         dirty2d = true;
+        if (typing && !typing.isConnected) typing = null;
+        if (typing && _sim) {
+            if (!held) toast('Press Enter to send the new value to the running simulator');
+            held = true; return;
+        }
+        held = false;
+        if (L && L.flow) { try { applyFlow(L.flow); } catch (err) { console.warn('[WTS] live flow', err); } }
     }
 
     // ── mode logic, 3D mount, fallback, recovery (§6.8) ─────────────
@@ -2063,9 +2091,9 @@ function createController(vizEl, mopts) {
         E.m3.disabled = !canDo3d() || failed;
         E.m3.title = !canDo3d() ? noThreeMsg() : failed ? '3D unavailable — use Retry' : '3D view (V)';
         setText(E.brandT, mode === '3d' ? 'LIVE 3D' : 'LIVE 2D');
-        if (mode === '2d') { show(E.trends, true); E.trends.classList.add('inflow'); }
+        if (mode === '2d') { show(E.trends, prefs.trends2d); E.trends.classList.add('inflow'); }
         else { E.trends.classList.remove('inflow'); show(E.trends, prefs.trends); }
-        layout2dTrends();
+        fitBar(); layout2dTrends();
         pushInsets();
     }
     function setMode(m, why) {
@@ -2282,18 +2310,34 @@ function createController(vizEl, mopts) {
         later(function () { t.classList.add('gone'); later(function () { if (t.parentNode) t.parentNode.removeChild(t); }, 320); }, ms || 4000);
     }
 
+    // The toolbar wraps to a second row where its buttons do not fit (3D view at 1280–1440 px: Labels, Legend, Trends, Quality and
+    // Max were cut off). The overlays below it and the free area of the 3D view move down by that row (--tbx). In the 2D view that row
+    // would take the place of the trend strip under the drawing: there the buttons drop their words first (data-tight; the icons and
+    // their titles stay, as in a narrower window).
+    var tbx = 0;
+    function barExtra() {
+        var mh = 0; try { mh = parseFloat(G.getComputedStyle(E.tb).minHeight) || 0; } catch (e) { mh = 0; }
+        return mh > 0 ? Math.max(0, Math.round(num(E.tb.offsetHeight, 0) - mh)) : 0;
+    }
+    function fitBar() {
+        if (!E.tb) return;
+        if (vizEl.hasAttribute('data-tight')) vizEl.removeAttribute('data-tight');       // measured with its words
+        if (mode === '2d' && bp === 'lg' && barExtra() > 0) vizEl.setAttribute('data-tight', '1');
+        var x = mode === '3d' && bp !== 'sm' ? barExtra() : 0;
+        if (x !== tbx) { tbx = x; try { vizEl.style.setProperty('--tbx', x + 'px'); } catch (e2) {} }
+    }
     // ── insets for 32 (D23) ──────────────────────────────────────────
     function computeInsets() {
         var overlay = mode === '3d' && bp !== 'sm';
         var coarse = !!(G.matchMedia && G.matchMedia('(pointer:coarse)').matches);
-        var ins = { top: overlay ? (coarse ? 106 : 98) : 8, bottom: overlay ? 76 : 8, left: 0, right: 0, card: null };
+        var ins = { top: overlay ? (coarse ? 106 : 98) + tbx : 8, bottom: overlay ? 76 : 8, left: 0, right: 0, card: null };
         if (cardId && E.card && !E.card.hidden && E.view3d) {
             var r = E.card.getBoundingClientRect(), s = E.view3d.getBoundingClientRect();
             if (r.width > 0 && s.width > 0) ins.card = { x: r.left - s.left, y: r.top - s.top, w: r.width, h: r.height };
         }
         return ins;
     }
-    function pushInsets() { if (h3) { try { h3.setInsets(computeInsets()); } catch (e) {} } }
+    function pushInsets() { fitBar(); if (h3) { try { h3.setInsets(computeInsets()); } catch (e) {} } }
 
     // ── sizing ───────────────────────────────────────────────────────
     function onResize() {
@@ -2302,7 +2346,7 @@ function createController(vizEl, mopts) {
             var nb = bpOf(w);
             if (nb !== bp) { bp = nb; vizEl.setAttribute('data-bp', bp); closeMenu(); closePop(); }
         }
-        size2d(); layout2dTrends(); pushInsets();
+        size2d(); fitBar(); layout2dTrends(); pushInsets();
         dirty2d = true;
     }
     function size2d() {
@@ -2315,10 +2359,12 @@ function createController(vizEl, mopts) {
         var w = Math.round(cssW * dpr), h = Math.round(cssW * dpr * L.H / L.W);
         if (cv.width !== w || cv.height !== h) { cv.width = w; cv.height = h; dirty2d = true; if (!_sim) drawStatic2d(); }
     }
+    var room2d = true, NO_ROOM = 'Trends: no room under the drawing in this window';         // the trend strip fits under the 2D drawing
     function layout2dTrends() {
         if (mode !== '2d' || !E.trends) return;
         var sh = E.stage.clientHeight, ch = E.view2d ? E.view2d.offsetHeight : 0, lh = E.legend && !E.legend.hidden ? E.legend.offsetHeight + 6 : 0;
-        show(E.trends, sh - ch - lh - 12 >= 90);
+        room2d = sh - ch - lh - 12 >= 90;
+        show(E.trends, room2d && prefs.trends2d);
         if (!E.trends.hidden) drawTrends(state());
     }
     function drawStatic2d() {
@@ -2445,7 +2491,8 @@ function createController(vizEl, mopts) {
         for (var i = 0; i < E.speedBtns.length; i++) E.speedBtns[i].classList.toggle('on', +E.speedBtns[i].getAttribute('data-v') === sp);
         // 4.8: when the device cannot keep up, the chip shows the speed achieved (×600 → ×240) and says so in its title
         var lg = speedLagOf(st), spT = '×' + sp + (lg ? ' → ×' + lg.ach : '');
-        setText(E.speedchip, spT); E.speedchip.classList.toggle('wtsl-lag', !!lg);
+        // a phone has one row for the toolbar: the reached speed alone, in the same colour
+        setText(E.speedchip, lg && vizEl.getAttribute('data-bp') === 'sm' ? '×' + lg.ach : spT); E.speedchip.classList.toggle('wtsl-lag', !!lg);
         setAttr(E.speedchip, 'title', lg ? lg.msg : 'Simulation speed ([ / ])');
         if (E.h.spd) { setText(E.h.spd, spT); E.h.spd.classList.toggle('wtsl-lag', !!lg); setAttr(E.h.spd, 'title', lg ? lg.msg : 'Cycle simulation speed ([ / ])'); }
         // ESD button
@@ -2469,7 +2516,10 @@ function createController(vizEl, mopts) {
         var lm = LABEL_MODES.filter(function (x) { return x[0] === prefs.labels; })[0];
         setText(E.labels, lm ? lm[1] : 'All');
         E.legendB.classList.toggle('on', !!prefs.legend); setAttr(E.legendB, 'aria-pressed', prefs.legend ? 'true' : 'false');
-        E.trendsB.classList.toggle('on', !!prefs.trends); setAttr(E.trendsB, 'aria-pressed', prefs.trends ? 'true' : 'false');
+        // the button says what is on screen: the strip under the drawing in 2D, the panel in 3D
+        var trOn = mode === '2d' ? prefs.trends2d && room2d : prefs.trends, trOff = mode === '2d' && !room2d;
+        E.trendsB.classList.toggle('on', !!trOn); setAttr(E.trendsB, 'aria-pressed', trOn ? 'true' : 'false');
+        E.trendsB.disabled = trOff; setAttr(E.trendsB, 'title', trOff ? NO_ROOM + ' — use Max' : 'Trends');
         setHTML(E.maxB, isMax ? ICON.min + '<span class="wtsl-txt-md">Done</span>' : ICON.max + '<span class="wtsl-txt-md">Max</span>');
         setAttr(E.maxB, 'aria-label', isMax ? 'Done' : 'Max');
     }
@@ -4463,7 +4513,7 @@ function createController(vizEl, mopts) {
                     '<small>' + esc(m.dis && m.why ? m.why : m.txt) + '</small></span><span class="wtsl-msw" aria-hidden="true"><i></i></span></button>';
             }
             return '<button type="button" data-wts-ui role="' + (it.check != null ? 'menuitemcheckbox' : 'menuitem') + '" class="wtsl-mi' + (it.danger ? ' dng' : '') + '" data-act="' + it.act + '"' +
-                (it.v != null ? ' data-v="' + esc(it.v) + '"' : '') + (it.check != null ? ' aria-checked="' + (!!it.check) + '"' : '') + (it.disabled ? ' disabled' : '') + '>' +
+                (it.v != null ? ' data-v="' + esc(it.v) + '"' : '') + (it.check != null ? ' aria-checked="' + (!!it.check) + '"' : '') + (it.disabled ? ' disabled' : '') + (it.tip ? ' title="' + esc(it.tip) + '"' : '') + '>' +
                 '<span class="ck">' + (it.check ? ICON.check : '') + '</span><span>' + esc(it.label) + '</span>' + (it.key ? '<span class="k">' + esc(it.key) + '</span>' : '') + '</button>';
         }).join('');
     }
@@ -4540,7 +4590,8 @@ function createController(vizEl, mopts) {
                 it.push({ h: 'Labels' });
                 LABEL_MODES.forEach(function (o) { it.push({ act: 'labelset', v: o[0], label: o[1], check: prefs.labels === o[0] }); });
             }
-            it.push({ h: 'Display' }, { act: 'legend', label: 'Legend', check: !!prefs.legend }, { act: 'trends', label: 'Trends', check: !!prefs.trends },
+            var tNo = mode === '2d' && !room2d;                        // no room for the strip, as on the toolbar button (a phone has no Max button in 2D; upright it fits)
+            it.push({ h: 'Display' }, { act: 'legend', label: 'Legend', check: !!prefs.legend }, { act: 'trends', label: 'Trends' + (tNo ? ' (no room here)' : ''), check: !!(mode === '2d' ? prefs.trends2d && room2d : prefs.trends), disabled: tNo, tip: tNo ? NO_ROOM : '' },
                 { act: 'dvl', label: 'Design vs live' });
             if (mode === '3d') { it.push({ h: 'Quality' }); QUALS.forEach(function (o) { it.push({ act: 'quality', v: o[0], label: o[1], check: prefs.quality === o[0] }); }); }
             it.push({ h: 'Help' }, { act: 'keys', label: 'Keyboard shortcuts', key: '?' });
@@ -4700,6 +4751,7 @@ function createController(vizEl, mopts) {
         updateToolbar(state());
     }
     function setBool(k) {
+        if (k === 'trends' && mode === '2d') { prefs.trends2d = !prefs.trends2d; writePrefs(prefs); layout2dTrends(); updateToolbar(state()); return; }
         prefs[k] = !prefs[k]; writePrefs(prefs);
         if (k === 'legend') { show(E.legend, prefs.legend); E.legend.__sig = ''; if (prefs.legend) renderLegend(state()); layout2dTrends(); }
         if (k === 'trends' && mode === '3d') { show(E.trends, prefs.trends); if (prefs.trends) drawTrends(state()); }
@@ -4754,10 +4806,10 @@ function createController(vizEl, mopts) {
             case 'focus': if (v && EQ_IDS.indexOf(v) >= 0) { closeVin(); if (h3) { try { h3.focus(v); } catch (e) {} } openCard(v); } break;
             case 'card-close': closeCard(); break;
             case 'card-edit': editInputs(cardId); break;
-            case 'bean': { var b = readHost('wts_bean'); if (isNum(b)) { var nb = clamp(b + (+v), 4, 128); setHostInput('wts_bean', nb, null, 'input'); toast('CK-101 adjustable bean ' + nb + '/64″' + SETTLE_TXT); } later(function () { renderCardActions(state()); }, 0); break; }
+            case 'bean': { var b = readHost('wts_bean'); if (isNum(b)) { var nb = clamp(b + (+v), 4, 128); setHostInput('wts_bean', nb, null, 'change'); toast('CK-101 adjustable bean ' + nb + '/64″' + SETTLE_TXT); } later(function () { renderCardActions(state()); }, 0); break; }
             case 'ckleg': setLeg(v); break;
-            case 'beanFix': { var bx = readHost('wts_beanFix'); if (isNum(bx)) { var nx = clamp(bx + (+v), 4, 128); setHostInput('wts_beanFix', nx, null, 'input'); toast('CK-101 positive bean ' + nx + '/64″' + SETTLE_TXT); } later(function () { renderCardActions(state()); }, 0); break; }
-            case 'bean2': { var b2 = readHost('wts_bean2'); if (isNum(b2) && rigIn(st, 'heaterChoke')) { setHostInput('wts_bean2', clamp(b2 + (+v), 4, 128), null, 'input'); } later(function () { renderCardActions(state()); }, 0); break; }
+            case 'beanFix': { var bx = readHost('wts_beanFix'); if (isNum(bx)) { var nx = clamp(bx + (+v), 4, 128); setHostInput('wts_beanFix', nx, null, 'change'); toast('CK-101 positive bean ' + nx + '/64″' + SETTLE_TXT); } later(function () { renderCardActions(state()); }, 0); break; }
+            case 'bean2': { var b2 = readHost('wts_bean2'); if (isNum(b2) && rigIn(st, 'heaterChoke')) { setHostInput('wts_bean2', clamp(b2 + (+v), 4, 128), null, 'change'); } later(function () { renderCardActions(state()); }, 0); break; }
             case 'bypass': {
                 if (rigOut(st, 'heater')) { toast('Heater bypass: H-101 is out of the rig-up — change it in the Rig-up card', 'bad'); break; }
                 var bel = hostEl('wts_bypass'), bOn = !!(bel && bel.value === '1');
@@ -4771,7 +4823,7 @@ function createController(vizEl, mopts) {
             case 'cush-start': startCush(); break;
             case 'cush-stop': stopCush(); break;
             case 'cush-close': closeCushion(); break;
-            case 'sp': { var p = readHost('wts_Psep'); if (isNum(p)) setHostInput('wts_Psep', Math.max(5, p + (+v)), 'pressureG', 'input'); later(function () { renderCardActions(state()); }, 0); break; }
+            case 'sp': { var p = readHost('wts_Psep'); if (isNum(p)) setHostInput('wts_Psep', Math.max(5, p + (+v)), 'pressureG', 'change'); later(function () { renderCardActions(state()); }, 0); break; }
             case 'swap': if (_sim) { var ok = false; try { ok = _sim.switchGaugeTank(true); } catch (e) {} if (!ok) toast('Standby compartment not ready'); poke(); } break;
             // equipment comes from the EQV lookup: an unknown eq does nothing (never a T-301 valve for a T-202 click)
             case 'valve': { var vv = String(v || '').split(':'); toggleValve(vv[0], vv[1] === '1' ? 1 : 0); break; }
@@ -4796,11 +4848,21 @@ function createController(vizEl, mopts) {
         }
     }
     function closeToast(el) { var t = el && el.closest && el.closest('.wtsl-toast'); if (t && t.parentNode) t.parentNode.removeChild(t); }
+    // Only the page body scrolls: scrollIntoView also moved the whole app up on a phone (title and menu button out of the window).
+    function scrollToCard(card) {
+        var pg = card.closest('#pgBody'), sc = [document.scrollingElement, pg && pg.closest ? pg.closest('.main') : null];
+        try {
+            if (!pg) { card.scrollIntoView({ block: 'center' }); return; }
+            sc.forEach(function (e) { if (e && e !== pg && e.scrollTop) e.scrollTop = 0; });
+            var r = card.getBoundingClientRect(), p = pg.getBoundingClientRect(), y = Math.max(0, pg.scrollTop + r.top - p.top - Math.max(0, (pg.clientHeight - r.height) / 2));
+            if (typeof pg.scrollTo === 'function') pg.scrollTo({ top: y, behavior: reduced ? 'auto' : 'smooth' }); else pg.scrollTop = y;
+        } catch (e) { /* the card is lit all the same */ }
+    }
     function editInputs(id) {
         var el = hostEl(INPUT_FOR[id] || 'wts_Pwh');
         var card = el && el.closest ? el.closest('.card') : null;
         if (!card) return;
-        try { card.scrollIntoView({ behavior: reduced ? 'auto' : 'smooth', block: 'center' }); } catch (e) { try { card.scrollIntoView(); } catch (e2) {} }
+        scrollToCard(card);
         var prev = card.style.boxShadow, prevB = card.style.borderColor;
         card.style.transition = 'box-shadow .2s, border-color .2s';
         card.style.boxShadow = '0 0 0 2px var(--accent,#f0883e)'; card.style.borderColor = 'var(--accent,#f0883e)';
@@ -5009,6 +5071,10 @@ function createController(vizEl, mopts) {
         on(E.card, 'pointerup', onCardPointerUp);
         on(document, 'pointerdown', onDocPointerDown, true);
         on(document, 'keydown', onKey);
+        on(document, 'input', onEntryInput, true);
+        on(document, 'change', onEntryDone, true);
+        on(document, 'focusout', onEntryLeave, true);
+        on(document, 'keydown', onEntryKey, true);
         on(document, 'wts:calc', onCalc);
         on(document, 'wts:unit-system-changed', onUnits);
         on(document, 'h2oil:pagechange', onPageChange);
@@ -5018,7 +5084,7 @@ function createController(vizEl, mopts) {
         on(G, 'pagehide', onBackground);
         on(G, 'pageshow', onPageShow);
         on(G, 'focus', function () { if (!document.hidden) { bgStopped = false; startLoop(); if (pendingRemount) remountSoon(); } });
-        if (typeof G.ResizeObserver === 'function') { E.ro = new G.ResizeObserver(function () { if (!ctl.disposed && !E.roT) E.roT = later(function () { E.roT = 0; onResize(); }, 0); }); E.ro.observe(vizEl); }
+        if (typeof G.ResizeObserver === 'function') { E.ro = new G.ResizeObserver(function () { if (!ctl.disposed && !E.roT) E.roT = later(function () { E.roT = 0; onResize(); }, 0); }); E.ro.observe(vizEl); E.ro.observe(E.tb); }
         else on(G, 'resize', onResize);
         if (typeof G.IntersectionObserver === 'function') {
             E.io = new G.IntersectionObserver(function (en) { for (var i = 0; i < en.length; i++) onScreen = en[i].isIntersecting; }, { threshold: 0.1 });

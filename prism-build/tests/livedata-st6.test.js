@@ -8,7 +8,7 @@
 //   ST2  apply modes on an empty / existing / demo configuration (add with a prefix, replaceSame, new), Undo byte for byte,
 //        the spread key untouched (or unbound when its device goes with "Replace the whole configuration", and back on Undo)
 //   ST3  the full template, its build results and the default / demo configuration are those of 5.6.1 (frozen copies of
-//        61-modbus-surge.js and 62-modbus-page.js in tests/_st6-frozen — never edit)
+//        61-modbus-surge.js and 62-modbus-page.js in tests/_st6-frozen — never edit) but for the link of SURGE_T
 //   ST4  the Templates… panel: the full template is still the default and its markup is 5.6.1's plus one <option>; the plain
 //        panel (host prefilled, no demo connection), apply from the page, Undo, switch back
 //   ST5  the read requests the station sends for the six tags: FC3 only (never FC4), unit 1, protocol addresses 2 … 15
@@ -22,7 +22,10 @@ const WP = 'ST6';
 const tick = () => new Promise((r) => setImmediate(r));
 const deq = (assert, a, b, msg) => assert.strictEqual(JSON.stringify(a), JSON.stringify(b), msg);
 const near = (assert, a, b, tol, msg) => assert.ok(Math.abs(a - b) <= tol, msg + ': ' + a + ' vs ' + b);
-const FROZEN_SURGE = fs.readFileSync(path.join(__dirname, '_st6-frozen', '61-modbus-surge-v561.js'), 'utf8');
+// fault fix after 6.1.1: SURGE_T of the full template is linked to surge_t. The frozen 5.6.1 copy is compared with that one link set
+// (in memory; the frozen file itself is never edited)
+const FROZEN_SURGE = fs.readFileSync(path.join(__dirname, '_st6-frozen', '61-modbus-surge-v561.js'), 'utf8').replace(/(\['surgeT', 'SURGE_T', [^\]]*'°F', )''/, "$1'surge_t'");
+if (FROZEN_SURGE.indexOf("'°F', 'surge_t', 'temperature']") < 0) throw new Error('the SURGE_T point of the frozen copy was not found');
 const FROZEN_PAGE = fs.readFileSync(path.join(__dirname, '_st6-frozen', '62-modbus-page-v561.js'), 'utf8');
 
 // 5.6.3: STT / STD / ANNP linked to the live-only app variables surge_t / surge_dp (inH2O, category pressureSmall60) / ann_p

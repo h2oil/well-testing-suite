@@ -3119,6 +3119,7 @@
         document.addEventListener('wts:unit-system-changed', function () {
             if (!$('wsb_root')) return;
             ST.pend = null; _clearPreview();
+            if (ST.msg && /\d/.test([ST.msg.text].concat(ST.msg.lines || []).join(' '))) { ST.msg = null; _showMsg(); }      // a message with a number in the old unit
             _paint('units');
             G.calcSchematic();
         });

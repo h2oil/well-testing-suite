@@ -489,7 +489,7 @@
         var on = _prefGet();
         var grouped = on ? /^[-+]?\d{1,3}(([ \u00a0\u2009\u202f]\d{3})+([.,]\d+)?|(\.\d{3})+,\d+|(,\d{3})+\.\d+)$/.test(v)
                          : /^[-+]?\d{1,3}((,\d{3})+(\.\d+)?|([ \u00a0\u2009\u202f]\d{3})+(\.\d+)?)$/.test(v);
-        if (!grouped) return null;
+        if (!grouped || (!on && /^[-+]?0\d*,/.test(v))) return null;      // "0,500" is no thousand: the box of 22-units.js asks
         var n = _strict(v);
         return isFinite(n) ? String(n) : null;
     }

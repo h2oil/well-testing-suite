@@ -333,7 +333,7 @@
     return out;
   }
   // §2.4 weights per field class: phrase / synonym in full, else words (title pro rata; others 60 % all, 30 % pro rata),
-  // +2 when the entry has every word. Terms under 5 characters match whole words.
+  // +2 with every word; under 5 characters whole words only.
   var W = { task: 8, title: 6, kw: 5, label: 3, std: 3, body: 1 }, STOP = ' the and for how what with from to of in on an is do my ', _re = {};
   function has(l, t) {
     if (t.length >= 5) return l.indexOf(t) !== -1;
@@ -364,7 +364,7 @@
         }
         if (v > (cls[f.w] || 0)) cls[f.w] = v;
         if (v > best) { best = v; at = f; }
-        if (f.w !== 'kw' && v > bestT) { bestT = v; atT = f; }   // the snippet comes from a body or title field when one matches
+        if (f.w !== 'kw' && v > bestT) { bestT = v; atT = f; }
       });
       Object.keys(cls).forEach(k => { sc += cls[k]; });
       if (nw && Object.keys(seen).length === nw) sc += 2;
@@ -411,7 +411,7 @@
     '.help-tiles{display:grid;grid-template-columns:repeat(auto-fill,minmax(210px,1fr));gap:10px}.help-tile{border:var(--hb);border-radius:8px;padding:10px;background:var(--bg1)}' +
     '#help_lb{max-width:96vw;max-height:96vh;padding:12px;border:var(--hb);background:var(--bg1);color:var(--text);overflow:auto}#help_lb img{max-width:100%;height:auto}' +
     '#help_lb::backdrop{background:rgba(0,0,0,.7)}#help_lb_x{float:right;min-width:32px;min-height:32px}' +
-    '.help-sec,.help-part,.help-h,.help dt[id],.help [id^=help-]{scroll-margin-top:calc(var(--help-bar-h,84px) + 8px)}#help_pm{width:auto;max-width:100%}' +
+    '.help-sec,.help-part,.help-h,.help dt[id],.help [id^=help-]{scroll-margin-top:calc(var(--help-bar-h,84px) + 32px)}#help_pm{width:auto;max-width:100%}' +
     '.help-nw{white-space:nowrap}' +
     '@media (max-width:700px){.help-steps{padding-left:1.6em}.help-cols{grid-template-columns:minmax(0,1fr)}.help-toc>summary{display:list-item;font-weight:600}' +
     '.help-bar{position:static;padding:4px 0 6px}.help-sec,.help-part,.help-h,.help dt[id],.help [id^=help-]{scroll-margin-top:8px}}' +
@@ -519,15 +519,15 @@
     var k = KINDS[v.kind];
     var target = v.sec ? byId(v.kind === 'guide' ? 'help-' + v.route + '-' + v.sec : 'help-' + (SECP[k] || k) + '-' + v.sec) : null;
     var hd = target ? (target.querySelector('h2,h3,h4,b') || target) : main.querySelector('.help-h');
+    if (typeof H.onShow === 'function') { try { H.onShow(v); } catch (e) { /* print menu */ } }
     var bar = byId('help_root') && byId('help_root').querySelector('.help-bar'), root = byId('help_root');
     if (bar && root && root.style && root.style.setProperty && bar.offsetHeight > 0) root.style.setProperty('--help-bar-h', bar.offsetHeight + 'px');   // scroll-margin-top
     if (target && target.scrollIntoView) { try { target.scrollIntoView({ block: 'start' }); } catch (e) { /* layout-free */ } }
     if (hd && !noFocus) { if (!hd.hasAttribute('tabindex')) hd.setAttribute('tabindex', '-1'); if (hd.focus) hd.focus(); }
-    if (typeof H.onShow === 'function') { try { H.onShow(v); } catch (e) { /* print module */ } }
   }
   function goTo(r, sec) {
     if (r === 'landing') return show({ kind: 'landing' });
-    if (r === 'course' && sec) r = exKind(sec);   // an exercise opens in its own course
+    if (r === 'course' && sec) r = exKind(sec);
     if (KINDS[r]) return show({ kind: r, sec: sec || '' });
     return show({ kind: 'guide', route: norm(r), sec: sec || '' });
   }
@@ -633,7 +633,7 @@
       var box = _doc().createElement('div');
       box.innerHTML = missingBox(esc(img.getAttribute('alt') || ''));
       if (pic.parentNode) pic.parentNode.replaceChild(box.firstChild, pic);
-      var en = fig && fig.querySelector('.help-enlarge');   // nothing left to enlarge
+      var en = fig && fig.querySelector('.help-enlarge');
       if (en && en.parentNode) en.parentNode.removeChild(en);
       var main = byId('help_main');
       if (main && !byId('help_noimg')) {
@@ -683,6 +683,10 @@
       return byId('prism_tools_drawer') ? { section: 'tools' } : s ? { section: 'step-' + s } : {};
     }
     if (page === 'wts') return { part: 'reference' };
+    if (page === 'schematic' && G.WTS_schem_page) {
+      var v = G.WTS_schem_page.view();
+      if (/^(tally|sheet|assemblies)$/.test(v)) return { part: v };
+    }
     return {};
   }
   function openCurrent() {

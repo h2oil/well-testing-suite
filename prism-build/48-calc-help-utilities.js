@@ -1,4 +1,4 @@
-// Help content, Fluids & Utilities (HELP-GUIDE-PLAN §4.2); data only.
+// Help: Fluids & Utilities.
 (function () {
 'use strict';
 var G = (typeof window !== 'undefined') ? window : globalThis;
@@ -42,14 +42,14 @@ check: P('calcGasVel', {}, ['Gas Velocity38.88 ft/sec']) },
 pitfalls: ['Add atmospheric pressure to gauge readings.', 'For a real choke use [[chokeflow]].'],
 noRefs: 'Gas-law formulas and a rule of thumb.', related: ['gaspvt', 'pipesz', 'chokeflow'],
 shots: S('Gas Calculations, four cards', ['#gv_d']) }),
-fluid: G0('fluid', '8ade7cf4', ['API gravity', 'hydrometer', 'bubble point', 'shrinkage'], {
+fluid: G0('fluid', '4126941f', ['API gravity', 'hydrometer', 'bubble point', 'shrinkage'], {
 purpose: 'Corrects a hydrometer API gravity to standard temperature, and estimates bubble point and separator-oil shrinkage.',
 what: ['Tabs: **API Gravity** (correction, SG ↔ API), **Bubble Point** (Standing, from the gas-oil ratio) and **Shrinkage Factor** (separator to stock tank).'],
 when: ['After a hydrometer reading.', 'To check whether oil may be below its bubble point.'],
 steps: [{ t: sel('Fluid Properties'), shot: 'view' },
 { t: 'Choose a tab ①.' },
 { t: 'On **API Gravity**, enter the observed gravity and temperature ②; select **Correct to 60°F**. **SG → API** and **API → SG** convert.' },
-{ t: 'On the other tabs, enter separator and reservoir data and select the card’s button.' }],
+{ t: 'On the other tabs, enter the data and use the button. The report holds every tab you calculated.' }],
 inputs: L('flt1=API Gravity;flt2=Bubble Point;flt3=Shrinkage Factor;fp_api=Observed API Gravity;fp_t=Observed Temperature|At the reading, not the line.;fp_sg=Specific Gravity;fp_api2=API Gravity')
 .concat([I('Other tabs', '', 'API, gas-oil ratio, gas gravity, separator and reservoir conditions.')]),
 outputs: [O('“Corrected to 60°F”', 'API, SG, density, VCF.'), O('Bubble Point Pressure', 'Absolute.'), O('Shrinkage Factor (1/Bo)', 'With Bo.')],
@@ -77,7 +77,7 @@ check: { kind: 'compute', fn: 'WTS_gaspvt_compute', tol: 0.001, input: { sg: 0.7
 pitfalls: ['For a rich or wet gas use a lab Z.'],
 refs: [{ std: 'DAK (1975); Hall–Yarborough (1973); Wichert–Aziz (1972)', note: 'Z' }, { std: 'AGA Report No. 3', note: 'Fpv' }], related: ['gascalc', 'aga3', 'hydrate'],
 shots: S('Gas PVT inputs and results', ['#gp_sg'], ['#gp_root .card:nth-child(2)', 'Separator card and Calculate', ['#gp_psep', '#gp_calc']]) }),
-chem: G0('chem', '72b43beb', ['dosage', 'ppm', 'chloride'], {
+chem: G0('chem', 'f3bb581d', ['dosage', 'ppm', 'chloride'], {
 purpose: 'Chemical injection rates in cc/min from flow and ppm dosage, and chlorides by silver-nitrate titration.',
 what: ['Rate = flow × ppm × 0.0001104. For injection points and pumps use [[cheminj]].'],
 when: ['Setting antifoam or demulsifier pump rates.', 'Checking water salinity.'],
@@ -163,13 +163,13 @@ outputs: [O('Full Load Current', 'Amps.'), O('Pump Output', 'Per stroke, total.'
 example: { title: 'Defaults', setup: ['100 kW, 440 V, pf 0.875.'], result: ['150 A.'], check: P('calcElec', {}, ['Full Load Current150 Amps']) },
 pitfalls: ['Triplex only.'], noRefs: 'Standard formulas.', related: rel('elec', ['pumpsz']),
 shots: S('Electrical & Pumps', ['#el_v']) }),
-units: G0('units', 'd8512333', ['convert', 'psi to bar'], { units: 'none',
+units: G0('units', '6aacf35f', ['convert', 'psi to bar'], { units: 'none',
 purpose: 'Converts oilfield units: rates, pressure, temperature, length, density, viscosity, volume, energy and mass.',
 what: ['**Quick Reference** lists the value in every other unit of the group. The Metric setting does not change this page.'],
 when: ['A sheet uses other units.', 'Checking a reading.'],
 steps: [{ t: sel('Unit Conversions'), shot: 'view' },
 { t: 'Select a group tab ①, for example **Pressure**.' },
-{ t: 'Type in **From** ②, choose both units; ⇄ swaps.' }],
+{ t: 'Type in **From** ② (150 bar works), or choose the units; ⇄ swaps.' }],
 inputs: L('uc_val=From;uc_swap=⇄|Swaps units.;uc_res=To|The result.'),
 notDocumented: N('^uc_(from|to)$', 'the unlabelled unit lists beside From and To'),
 outputs: [O('Quick Reference', 'A dash: not physical.')],

@@ -2182,6 +2182,7 @@
             return G.Promise.resolve()
                 .then(function () { return G.__projectSaveOverride(res.filename, res.json); })
                 .then(function (ok) {
+                    if (ok === 'cancelled') { res.cancelled = true; return res; }   // the share sheet was closed: nothing saved
                     if (ok === false) { _download(res); res.method = 'download'; }
                     else res.method = 'override';
                     return res;
@@ -2260,6 +2261,7 @@
         }
         res.filename = name;
         return _deliver(res).then(function (r) {
+            if (r && r.cancelled) return { cancelled: true };
             _setCurrent(null, name);
             return { saved: true, filename: name, method: r.method };
         });
@@ -4022,6 +4024,7 @@
         if (typeof G.iosSaveFile === 'function') {
             return P.resolve().then(function () { return G.iosSaveFile(snap.filename, snap.html, false); })
                 .then(function (ok) {
+                    if (ok === 'cancelled') return { ok: false, cancelled: true };   // the share sheet was closed
                     if (ok === false) return { ok: _download(snap.filename, snap.html), method: 'download', filename: snap.filename };
                     return { ok: true, method: 'share', filename: snap.filename };
                 }, function () { return { ok: _download(snap.filename, snap.html), method: 'download', filename: snap.filename }; });
@@ -4146,7 +4149,7 @@
             var open = b.getAttribute('data-mw-open'), act = b.getAttribute('data-mw-act');
             if (open) { var r = switchTo(open); if (!r.ok && msg) msg.textContent = r.message || r.error; }
             else if (act === 'new') _uiNew();
-            else if (act === 'snap') share('wells').then(function (r) { var m = byId('mw_msg'); if (m) m.textContent = r.ok ? 'Snapshot saved: ' + r.filename : 'Snapshot failed.'; });
+            else if (act === 'snap') share('wells').then(function (r) { var m = byId('mw_msg'); if (m) m.textContent = r.ok ? 'Snapshot saved: ' + r.filename : r.cancelled ? '' : 'Snapshot failed.'; });
             else if (b.hasAttribute('data-mw-tree')) _onTree(body, b);
         });
         root.addEventListener('change', function (e) {   // 5.5: move selects of the Fields and pads card
@@ -5723,7 +5726,7 @@
         var on = _prefGet();
         var grouped = on ? /^[-+]?\d{1,3}(([ \u00a0\u2009\u202f]\d{3})+([.,]\d+)?|(\.\d{3})+,\d+|(,\d{3})+\.\d+)$/.test(v)
                          : /^[-+]?\d{1,3}((,\d{3})+(\.\d+)?|([ \u00a0\u2009\u202f]\d{3})+(\.\d+)?)$/.test(v);
-        if (!grouped) return null;
+        if (!grouped || (!on && /^[-+]?0\d*,/.test(v))) return null;      // "0,500" is no thousand: the box of 22-units.js asks
         var n = _strict(v);
         return isFinite(n) ? String(n) : null;
     }

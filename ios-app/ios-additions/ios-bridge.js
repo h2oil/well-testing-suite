@@ -65,6 +65,8 @@ if (typeof window !== 'undefined' && !window.WTS3D_LOCAL_URL) {
       });
       return true;
     } catch (e) {
+      // the sheet was closed without a choice: nothing was saved, and nothing failed — no second try by another way
+      if (e && (e.name === 'AbortError' || /cancel/i.test(String(e.message || e.errorMessage || e)))) return 'cancelled';
       console.warn('[iOS] share failed:', e);
       return false;
     }
@@ -138,7 +140,8 @@ if (typeof window !== 'undefined' && !window.WTS3D_LOCAL_URL) {
   // Project file (.h2oilproj) Save / Save As from the top-right File toolbar
   // (prism-build/29-project-save.js checks this hook before any download).
   // Writes the JSON to the app cache and opens the share sheet ("Save to
-  // Files", AirDrop, Mail…). Resolves false so the caller can fall back.
+  // Files", AirDrop, Mail…). Resolves false so the caller can fall back, 'cancelled' when
+  // the sheet was closed without saving.
   window.__projectSaveOverride = function(filename, jsonText) {
     const name = String(filename || 'project.h2oilproj').replace(/[\\/:*?"<>|]+/g, '-');
     return writeAndShare(name, String(jsonText == null ? '' : jsonText), false);

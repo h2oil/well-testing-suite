@@ -1,4 +1,4 @@
-// Help content: Flare & Relief (HELP-GUIDE-PLAN.md §4, WP-C8).
+// Help: Flare & Relief.
 (function () {
 'use strict';
 var G = typeof window !== 'undefined' ? window : globalThis, H = G.WTS_helpContent = G.WTS_helpContent || { guides: {}, factories: [] };
@@ -15,20 +15,20 @@ function B(f) { return 'button[onclick="' + f + '()"]'; }
 function P(n) { return { t: 'Select **' + n + '** in **Flare & Relief**.', shot: 'view' }; }
 function Q(r, src, kw, std, rel, o) {
 o.route = r; o.reviewed = 'v3.3.2'; o.reviewedSrc = src; o.units = 'dual'; o.keywords = kw.split(', '); o.refs = [{ std: std }]; o.related = rel.split(' ');
-o.example.result.splice(1, 0, 'In Metric mode the page shows the same values converted; the calculation is the same.');
+o.example.result.splice(1, 0, 'In Metric mode the same values are shown converted.');
 return o;
 }
 function N(p, w) { return { pattern: p, why: w || 'label and default on the page' }; }
 return { guides: {
 
-flare: Q('flare', '92cc3fab', 'radiation, exclusion zone, noise', 'API Standard 521', 'flareghg dispersion', {
+flare: Q('flare', '1b089f48', 'radiation, exclusion zone, noise', 'API Standard 521', 'flareghg dispersion', {
 notDocumented: [N('^fl_(t1|t2|he|hp|np|ns|mw|eff|nhv|F|V|tau|clbl|ambN)$|^fl_bg', 'tabs, drawing settings, or label and default on the page')],
 purpose: 'Flame length, radiation distances and noise around a flare or burner.',
-what: ['API 521 point-source method. Inputs are not converted: MMSCFD, BTU/SCF, m, m/s, Celsius.'],
-when: ['Placing the burner and exclusion zone.', 'Wind or rate changes.'],
+what: ['API 521 point-source method. Inputs stay in MMSCFD, BTU/SCF, m, m/s, Celsius.'],
+when: ['Placing the burner.', 'Wind or rate changes.'],
 steps: [P('Flare Simulation'), 'Enter **Gas Flow Rate** ①, the gas, **Stack Tip Height** and **Tip Diameter**.',
-{ t: 'Set wind and radiation; select **Calculate & Render**.', shot: 'res' },
-'Switch **3D View** / **2D Elevation** ②; in 2D pick **Elevation (Side)** or **Plan (Bird’s Eye)**.',
+{ t: 'Set wind and radiation; select **Calculate & Render** for the tables; the drawings follow at once.', shot: 'res' },
+'Switch **3D View** / **2D Elevation** ②; in 2D pick **Elevation (Side)** or **Plan (Bird’s Eye)**. Ctrl + scroll zooms.',
 'Optional: **+ Add** a level; **Import Drawing** for a site plan.'],
 inputs: L(['Gas Flow Rate|fl_flow|10 (MMSCFD)', 'Stack Tip Height|fl_H|30 m', 'Tip Diameter|fl_D|0.5 m', 'Wind Speed|fl_W|5 m/s',
 'Wind From|fl_Wd|0|Degrees.', 'Ambient Temp|fl_Ta|25 (°C)', 'Radiation level|fl_cl|15.77 kW/m²',
@@ -36,7 +36,7 @@ inputs: L(['Gas Flow Rate|fl_flow|10 (MMSCFD)', 'Stack Tip Height|fl_H|30 m', 'T
 outputs: O(['API 521 Radiation Analysis Results|**Heat Release**, **Flame Length**, **Flame Tilt Angle**; each level’s radius from the flame centre and reach at grade.',
 'Flare Noise Analysis|**SPL @ 50m** to **SPL @ 500m**, and the radius of each noise limit.']),
 example: { setup: ['Flow 10, stack 30 m, wind 5 m/s.'],
-result: ['119.67 MW; flame 23.7 m, tilt 16.1°. 500 BTU/hr/ft²: 34.7 m from the flame centre, “not reached” at grade.', 'Inputs on this page stay in their own units.'],
+result: ['119.67 MW; flame 23.7 m, tilt 16.1°. 500 BTU/hr/ft²: 34.7 m from the flame centre, “not reached” at grade.', 'Inputs keep their units.'],
 check: { kind: 'page', calc: 'calcFlare', set: {}, expectText: ['119.67', '23.7', '16.1°', 'not reached'] } },
 pitfalls: ['For people at grade, read **At grade from stack base, downwind**.'],
 shots: [S('view', 'Flare Simulation page', 0, ['#fl_flow@1', '#fl_t2@2']), S('res', 'Radiation results', '#fl_res > .card:first-child')]
@@ -47,7 +47,7 @@ notDocumented: [N('^fe_(c\\d|i|n|co2|h2s|api|wc|tb|pbase|gwp)')],
 purpose: 'Flared volume, heat and CO2, CH4, N2O, CO2e and SO2 for a flaring period.',
 what: ['Totals for the flaring report.'],
 when: ['Flaring reports.', 'Planning a clean-up.'],
-steps: [P('Flare Emissions'), 'Enter **Gas to flare** ① and **Flaring duration**.', 'Set **Combustion efficiency** ② and **GWP basis**.',
+steps: [P('Flare Emissions'), 'Enter **Gas to flare** ①, **Flaring duration**.', 'Set **Combustion efficiency** ② and **GWP basis**.',
 'Enter the composition in mol %. Oil burned: enter **Liquid to burner**.',
 { t: 'Select **Calculate**; read the verdicts and **Emissions**.', shot: 'res' }],
 inputs: L(['Gas to flare|fe_qg|{{5|gasRate}}', 'Flaring duration|fe_hrs|{{24|time}}', 'Combustion efficiency|fe_ce|98 %',
@@ -65,7 +65,7 @@ shots: [S('view', 'Flare Emissions page', 0, ['#fe_qg@1', '#fe_ce@2']),
 S('res', 'Emissions box', '#fe_res .rbox:nth-child(2)')]
 }),
 
-dispersion: Q('dispersion', '52742aaf', 'H2S, SO2, plume, IDLH', 'NIOSH; ACGIH', 'flareghg h2sroe', {
+dispersion: Q('dispersion', 'c104b709', 'H2S, SO2, plume, IDLH', 'NIOSH; ACGIH', 'flareghg h2sroe', {
 notDocumented: [N('^ds_(l|h2s|heat|frad|ta|calc|hs|useh2s)')],
 purpose: 'Ground-level SO2 and H2S downwind of a flare or vent against IDLH, STEL and TWA.',
 what: ['Gaussian plume with plume rise. Screening only.'],
@@ -83,8 +83,8 @@ outputs: O(['Plume Rise & Effective Height|The plume spreads from **Effective he
 verdicts: V(['⚠|Screening only|Always shown; design needs a site study.', '✓|stays below|No zone; not in calm air.',
 '⚠|exceeds the|Control access and monitor in the band.', '✗|exceeds IDLH|Keep people out; cut the release.',
 '⚠|normally|A needs wind below {{6.7|windSpeed|1}}; B, E, F below {{11|windSpeed|0}}.', '⚠|outside|Peak beyond the curves: rough only.',
-'⚠|Calm wind|Below about {{4.47|windSpeed|0}} the plume model does not hold (provisional limit).', '⚠|model floor|The release-height wind is taken as the floor.',
-'⚠|mixing height|Height capped at an assumed lid (provisional).', '⚠|not assessed|Below the TWA but calm or capped: not shown as safe.']),
+'⚠|Calm wind|Below about {{4.47|windSpeed|0}} the plume model does not hold (provisional).', '⚠|model floor|The release-height wind is set to the floor.',
+'⚠|mixing height|Height capped at an assumed lid (provisional).', '⚠|not assessed|Below the TWA but calm, capped or still rising: not shown as safe.']),
 verdictCases: [{ set: { ds_cls: 'E', ds_heat: '5000' } }, { set: { ds_u10: '2' } }, { set: { ds_src: 'vent', ds_so2: '0', ds_h2s: '100', ds_hs: '0', ds_u10: '5', ds_cls: 'F' } }],
 example: { setup: ['H2S vent: SO2 0, H2S {{100|massRate}}, {{10|length}} high, {{5|windSpeed}}, D.'],
 result: ['Peak 74.6 ppm; STEL exceeded {{56|length}} to {{555|length}}.'],
@@ -95,14 +95,14 @@ shots: [S('view', 'Dispersion page', 0, ['#ds_src@1', '#ds_so2@2']), S('weather'
 S('res', 'Exceedance distances', '#ds_res .rbox:nth-child(3)')]
 }),
 
-prv: Q('prv', '9f96baf4', 'PSV, relief, orifice, chatter', 'API 520 Part I; API 526', 'sep flare', {
+prv: Q('prv', 'be4efa0a', 'PSV, relief, orifice, chatter', 'API 520 Part I; API 526', 'sep flare', {
 notDocumented: [N('^prvt', 'tabs'), N('^pg_(t|mw|k|z)$')],
 purpose: 'Relief valve area and API 526 orifice, and the 3 % inlet loss check.',
 what: ['Picks the next larger API 526 orifice.'],
 when: ['Checking a relief valve.', 'Checking an inlet line.'],
 steps: [P('PRV / Relief Sizing'), 'Choose the tab ①: **Gas / Vapor**, **Steam**, **Liquid** or **Inlet Line Check**.',
 'Enter **Set Pressure** ② and the fluid.', { t: 'Enter the load ③ and valve; select **Size PRV**.', shot: 'load' },
-{ t: 'On **Inlet Line Check**, check the line.', shot: 'inlet' }],
+{ t: 'On **Inlet Line Check**, check the line. The report holds each tab you calculated.', shot: 'inlet' }],
 inputs: L(['Set Pressure|pg_ps|{{250|pressureG}}', 'Overpressure|pg_op|10 %|21 % fire case.', 'Back Pressure|pg_pb|{{30|pressureG}}',
 'Mass Flow Required|pg_w|{{50000|massRate}}', 'Valve Type|pg_vtype|Conventional|Bellows or pilot for high back pressure.', 'Rupture Disk Upstream?|pg_rd|No|Adds Kc.',
 'Steam tab|||**Superheat Temp** if superheated.',
