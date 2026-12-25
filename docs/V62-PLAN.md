@@ -322,6 +322,7 @@ Before hand-over: the injected blocks of the HTML are byte-equal to B0, and the 
 | Dynamic Kill with a list that was misread | the list is refused on opening (`1,200`; with the decimal comma off also `9,10`, which 6.1 read as 9.10) | L1 |
 | Dynamic Kill lists typed in one unit system and switched to the other | rewritten with up to 9 figures instead of 6, so they come back as typed: the last shown digit of a table cell can differ (23,940 kPa and 5,159 against 5,158 kPa; the kill rate never differed in 120 cases) | L1 |
 | Dynamic Kill, blowout path "Pipe" with injection down the tubing | the pump rows go; the kill rate stays | L1 |
+| Dynamic Kill, blowout path "Annulus" with injection down the annulus (finding L1-R6, added in the release step) | the same | L1 |
 | Dynamic Kill with a path from Well Performance, saved before 6.2 | cannot be recognised: 6.1 numbers stay (release note) | L1 |
 | Well Kill, TVD below 0.98 of MD on a leg, or more TVD than MD between packer and perforations (**the page defaults do this**) | one or two more lines under the schedule; numbers equal | L1 |
 | Pages of 10.1, 10.3 and the sand check, **only in jobs where a site pressure is set** (or typed on the sheet) | follow that pressure | L5, L4 |
@@ -357,7 +358,7 @@ Must stay green unchanged: IN9, CL13 (hash of the texts), XS1 (`schem-9`), XS6, 
 
 **Integration record (2026-12-25, steps 1 to 4).** Merged on `v62/build` without a conflict: `v62/int` (6.1.1, a040e6b), L1 a90f861, L2 a20bf5b, L3 2629ec0, L4 16b2592, L5 57c4598. Nothing was cut or reverted. Only Round 9 and the host part changed.
 - `int-v62.test.js` IV1 to IV6 hold the seams of step 2; no code repair was needed. The hash of `WTS_schem_take.path` for the pasted well was read in the 6.1.1 tree. The plan's literal first table is not used (its conductor would end above the seabed); the test pastes surface casing, production casing and liner.
-- Decided: finding L1-R6 (blowout up the annulus with injection down the same annulus still shows a pump pressure that means nothing) stays as in 6.1, because 11.1 does not list it: a named limit. The pin `wk-v53` WKV3 (one more line at the page defaults) is accepted: it follows from the 11.1 row on TVD. An open Orifice Plate Selection result follows the site pressure only after an input changes (as in 6.1): said in the help.
+- Decided: finding L1-R6 (blowout up the annulus with injection down the same annulus still shows a pump pressure that means nothing) stayed as in 6.1 at the integration, because 11.1 did not list it; repaired in the release step (row in 11.1, test WD3). The pin `wk-v53` WKV3 (one more line at the page defaults) is accepted: it follows from the 11.1 row on TVD. An open Orifice Plate Selection result follows the site pressure only after an input changes (as in 6.1): said in the help.
 - 6.3 of this plan asked for a separate injection line when the pipe is the blowout path; the page says instead that nothing is pumped down that pipe and works out no pump pressure (finding L1-R5).
 - Also a limit, as in 6.1: `WTS_schem_take.path` does not report bridge plugs, guns or the plugs of the well list, so Circulation hydraulics gets no word of them. Well Kill reads them itself.
 - Help: guides wellkill, schematic (new part "Paste a casing programme"), testlog, pipesz, oilgas, seprate, sephand, prv, start; one task "Bullhead a well with a tapered tubing" (28 tasks). The text caps rose by the measured need (`help-content.test.js`), owner sign-off pending. Pictures taken again: Pipe Sizing and Well Kill.
@@ -366,11 +367,11 @@ Must stay green unchanged: IN9, CL13 (hash of the texts), XS1 (`schem-9`), XS6, 
 - Review of the integrated build: repaired in 764e618 (survey that starts deep, climbing well, entries above a casing programme, words of the manual conduit, the row on lists in 11.1).
 - Release notes, version pins (6.2), PROJECT-NOTES, README, CLAUDE.md and docs/WELL-SCHEMATIC-PLAN.md section 21 are written. The maker's mark is not in the note of 6.2: 6.1.1 went out on its own.
 - Built, not cut: every item of sections 6 to 10. Left out: section 13, unchanged. The named limits of section 13 stand in the release note.
-- Gates: rebuild-check, node --check, smoke (391), perf-budget against the baseline of 6.0 (one run of four on the loaded machine read a start-up ratio of 13.13 against 12.88, the others 5.4 to 10.4;
+- Gates: rebuild-check, node --check, smoke (391), perf-budget against the baseline of 6.0 (one run of five on the loaded machine read a start-up ratio of 13.13 against 12.88, the others 5.4 to 10.8;
   bytes inside the budget), help-shots --check (234 pictures, 8,527,330 bytes; only the release notes pictures taken again), build-user-guide / publish-site --check, wts-calc-golden --check,
-  wellperf-validate --html --gate --check, welldyn-validate --html --gate, account block digest equal to 6.1, name scans, ios-native, wts3d-test 147 of 149 (the two CRLF checks of an LF checkout); 39
+  wellperf-validate --html --gate --check, welldyn-validate --html --gate, account block digest equal to 6.1, name scans, ios-native, wts3d-test 147 of 149 (the two CRLF checks of an LF checkout); 44
   acceptance files on the built page (the 6.2 files, int-v62, help, reports, host patches, accounts host / iOS / privacy / migration, names); 2,000 casing programmes of the generator on new seeds: 0
-  stored wrong in silence. The full acceptance run and the server tests are not part of this step. Counts: 4156 tests in 426 files (accept-test.js --list --integration). Help text 441,614 bytes raw,
+  stored wrong in silence. The full acceptance run and the server tests are not part of this step. Counts: 4156 tests in 426 files (accept-test.js --list --integration). Help text about 441.6 kB raw,
   cap 441.62 kB.
 - Open: the full acceptance run on the built page (step 7), steps 9 and 10.
 

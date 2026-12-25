@@ -12904,7 +12904,7 @@ refs: [{ std: '16 TAC §3.36 (Texas Statewide Rule 36)', note: 'radius of exposu
 related: ['dispersion', 'flareghg', 'cheminj'],
 shots: [Sh('view', 'both', 'H2S Exposure & Scavenger cards', '', ['#hs_q~1']), Sh('res', 'desktop', 'Radius of exposure', RES, ['#hs_roe_res .rbox~2'], { target: '#hs_roe_res' })]
 }),
-wellkill: Gd('wellkill', 'ad52ee84', 'wk_', {
+wellkill: Gd('wellkill', '4dac2cfe', 'wk_', {
 keywords: ['bullhead', 'brine', 'tapered tubing', 'schematic'],
 notDocumented: ['calc~' + ST + '4', 'gcalc~step 6', '^wk_(ptvd|bmd|pbtd)$~depths for the volumes, set like the packer and top perforation', '^wk_g(len|mix|hl|rho|sg|t|z)$~column make-up', '^wk_(dk_\\w+|rh_fluid)$~Dynamic Kill card (the steps); the project fluid', '^wk_(path|take\\w*|src_clear|again|clear)$~the take from the schematic (the step) and its record'],
 purpose: 'Kill-weight fluid, bullhead volume and strokes, surface pressure limits, U-tube check, brines, and column pressures.',
@@ -12939,7 +12939,7 @@ example: { title: DEF, setup: ['{{5400|pressure}} at {{10000|length}}, overbalan
 result: ['Kill weight {{10.77|densityLiquid|2}}, {{10.8|densityLiquid|1}} used; {{76.7|volume|1}} pumped, 767 strokes; maximum surface pressure {{6812|pressure}} at the start.'],
 check: PG({ 'wellkill.kwf': 10.769, 'wellkill.strokes': 767, 'wellkill.maspStart': 6812 }) },
 pitfalls: ['Static pressures: no gas migration.', 'An open sleeve above the packer, a plug in the way or a missing packer is refused. A plug below the perforations: the hole is taken to end there, once you confirm it.',
-'Up the pipe, no pump pressure is worked out: nothing is pumped down the pipe that is flowing.', 'A path of Dynamic Kill saved before 6.2 does not show that it was lost: take it again.', 'A rheology fluid in turbulent flow reads lower friction than the Newtonian rule.'],
+'No pump pressure is worked out down the path that is flowing: nothing is pumped down it.', 'A path of Dynamic Kill saved before 6.2 does not show that it was lost: take it again.', 'A rheology fluid in turbulent flow reads lower friction than the Newtonian rule.'],
 refs: [{ std: 'API RP 59', note: 'well control' }, { std: 'API RP 13J', note: 'brines' }],
 related: ['complfluids', 'casing', 'schematic'],
 shots: [Sh('view', 'both', 'Well Kill input cards', '', ['#wk_pres~1']), Sh('res', 'desktop', 'Kill Fluid box', RES, [], { target: '#wk_res .rbox' })]
@@ -13922,7 +13922,7 @@ bottomsup: {
 },
 
 casing: {
-  route: 'casing', reviewed: V, reviewedSrc: 'ad52ee84', units: 'dual',
+  route: 'casing', reviewed: V, reviewedSrc: '4dac2cfe', units: 'dual',
   keywords: ['annulus', 'capacity', 'drift', 'tubular'],
   purpose: 'Capacity and volume of casing, tubing and the annulus, from the shared tubular table.',
   what: ['Pick each string by OD and weight. The page gives ID, drift, capacity per foot and total volume, and the annulus.'],
@@ -17186,6 +17186,8 @@ pipesz: {
         }
         // 6.2 (docs/V62-PLAN.md 6.3): nothing is pumped down the pipe that is blowing out. The kill rate stays, the pump rows go, and it is said; the select is not changed
         if (!rec && kind === 'pipe' && ik === 'pipe') { inj = { kind: 'none' }; notes.push('The pipe is the blowout path: nothing is pumped down it, and no pump pressure is worked out.' + (_fin(injd) ? ' The injection pipe ID of ' + _u(injd, 'lengthSmall', 3, 'in', 1) + ' is not used.' : '')); }
+        // the same for the annulus (finding L1-R6): 6.1 showed the friction of kill fluid down the space the well flows up
+        if (!rec && !schem && kind === 'annulus' && ik === 'annulus') { inj = { kind: 'none' }; notes.push('The annulus is the blowout path: nothing is pumped down it, and no pump pressure is worked out.'); }
         if (schem) {
             var wr = _pathRec(), miss = [];
             if (!rec) {

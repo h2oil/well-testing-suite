@@ -1162,6 +1162,8 @@
         }
         // 6.2 (docs/V62-PLAN.md 6.3): nothing is pumped down the pipe that is blowing out. The kill rate stays, the pump rows go, and it is said; the select is not changed
         if (!rec && kind === 'pipe' && ik === 'pipe') { inj = { kind: 'none' }; notes.push('The pipe is the blowout path: nothing is pumped down it, and no pump pressure is worked out.' + (_fin(injd) ? ' The injection pipe ID of ' + _u(injd, 'lengthSmall', 3, 'in', 1) + ' is not used.' : '')); }
+        // the same for the annulus (finding L1-R6): 6.1 showed the friction of kill fluid down the space the well flows up
+        if (!rec && !schem && kind === 'annulus' && ik === 'annulus') { inj = { kind: 'none' }; notes.push('The annulus is the blowout path: nothing is pumped down it, and no pump pressure is worked out.'); }
         if (schem) {
             var wr = _pathRec(), miss = [];
             if (!rec) {

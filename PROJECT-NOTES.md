@@ -13,8 +13,8 @@ account block digest is that of 6.1), no server change, no DB migration, no new 
 
 - Well Kill (48-calc-wellkill, new 48-calc-wk-path.js `WTS_wk_path`): **Take from the schematic** gives the bullhead a `path` (tubing and casing sections, tailpipe, packer, perforations, PBTD, survey): volumes, friction and schedule by section. Hidden
   records `wk_path`, `wk_dk_src`, `wk_dk_lfmt`. Without `path` the engine is the 6.1 code bit for bit. Method `wk.path.schematic`, assumption.
-- Dynamic Kill card: a path of Well Performance that is not in memory gives no kill rate (6.1 fell back to the default tubing: 231 instead of 601 or 3,111 gpm); values typed over a taken path are refused; no pump rows when the pipe itself
-  is the blowout path; one reader and one writer for the lists. `48-calc-wk-dynamic.js` is unchanged. With sections of the schematic in use the card asks for its own sizes.
+- Dynamic Kill card: a path of Well Performance that is not in memory gives no kill rate (6.1 fell back to the default tubing: 231 instead of 601 or 3,111 gpm); values typed over a taken path are refused; no pump rows when the fluid would go down
+  the path that blows out (pipe or annulus); one reader and one writer for the lists. `48-calc-wk-dynamic.js` is unchanged. With sections of the schematic in use the card asks for its own sizes.
 - Test Data Sheet: rule R-CUM-2, findings `CUM_GAP` and `INTERVAL_SPANS`; the sand check passes the atmosphere of the sheet.
 - Well Schematic Builder: casing programme as a table (new 49-calc-schem-prog.js `WTS_schem_prog`), feet and inches in table cells, joints under a blank name, the question about metres under a feet heading.
 - Host pages: `_siteAtm(def)`; Oil & Gas Rate, Separator Rating, Separator Handling, Pressure Relief (gas, steam) follow the site atmospheric pressure, `patm` as an optional input of `WTS_pipeErosion_compute` and `WTS_separator`; Pipe Sizing takes the
@@ -22,11 +22,11 @@ account block digest is that of 6.1), no server change, no DB migration, no new 
 - Stored results that differ from 6.1 without a new key: the table in V62-PLAN 11.1; each has a release-note line.
 - Reviews: one per lane, a second one of the integrated build. The last round (764e618): a survey whose first station is deep and inclined is asked about, a well that climbs through its perforations gets the kill column at its shallowest point,
   a string or tool above the headings of a casing programme is refused.
-- Gates of this step: rebuild-check, node --check, smoke (391), perf-budget against the baseline of 6.0 (one run of four on the loaded machine read a start-up ratio of 13.13 against 12.88, the others 5.4 to 10.4;
+- Gates of this step: rebuild-check, node --check, smoke (391), perf-budget against the baseline of 6.0 (one run of five on the loaded machine read a start-up ratio of 13.13 against 12.88, the others 5.4 to 10.8;
   bytes inside the budget), help-shots --check (234 pictures, 8,527,330 bytes; only the release notes pictures taken again), build-user-guide / publish-site --check, wts-calc-golden --check,
-  wellperf-validate --html --gate --check, welldyn-validate --html --gate, account block digest equal to 6.1, name scans, ios-native, wts3d-test 147 of 149 (the two CRLF checks of an LF checkout); 39
+  wellperf-validate --html --gate --check, welldyn-validate --html --gate, account block digest equal to 6.1, name scans, ios-native, wts3d-test 147 of 149 (the two CRLF checks of an LF checkout); 44
   acceptance files on the built page (the 6.2 files, int-v62, help, reports, host patches, accounts host / iOS / privacy / migration, names); 2,000 casing programmes of the generator on new seeds: 0
-  stored wrong in silence. The full acceptance run and the server tests are not part of this step. Counts: 4156 tests in 426 files (accept-test.js --list --integration). Help text 441,614 bytes raw,
+  stored wrong in silence. The full acceptance run and the server tests are not part of this step. Counts: 4156 tests in 426 files (accept-test.js --list --integration). Help text about 441.6 kB raw,
   cap 441.62 kB.
 - Left open: V62-PLAN section 13 (first in line for 6.3: circulation down an inner string, the kill rate over the drawn path, rates from tank levels, bores by schedule in Pipe Sizing) and the named limits in the release note. Owner:
   the raised help caps, 15.9 ft as the shortest full joint, coiled tubing sizes and XN / RN nipples (from 6.1).
