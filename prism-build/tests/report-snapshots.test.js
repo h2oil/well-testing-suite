@@ -18,10 +18,15 @@ const PAGES = {
   flareghg: null, esdhi: '#wts_esdhi_calc', hydrate: null, gasdeliv: null, oilipr: null,   // '#id' = press that button
 };
 // Pinned 2026-12-05 on v5/w0 (= 4.8.1 7e658e3 + Wave 0, no report change); --sources and --html give the same values.
+// Re-pinned after 6.1.1 (UI audit, lane S, tests/safety-audit61.test.js SA3): the Hydrate "Operating-T target" field now opens
+// empty and means "= outlet temperature", so the page no longer reports a target row of its own for a segment nobody typed one
+// for (hydrate a9e62d82f169a805 → aa872476354ab00c; a typed target still appears). The two Quick Report templates that carry the
+// Hydrate page follow (tpl:all c0b61e8c5a2a26a8 → dbaa186f497ae0e8, tpl:final df5ea701cde52e7e → 0ff7428031fa07df); tpl:daily,
+// the nine other pages and their result-block counts are unchanged.
 const PINS = {
   aga3: 'abaf9924810ca406', oilgas: 'e7719e71fdbe59a3', choke: '8309da969ae3ec16', gascalc: '529a4f9bcdfa1f95', seprate: 'db8019da3f6b76f8',
-  flareghg: 'f7e293c89837d229', esdhi: 'd3d19683793a3f9c', hydrate: 'a9e62d82f169a805', gasdeliv: '1d8629cb2ffe8399', oilipr: 'ff259c24f7cc7f49',
-  'tpl:all': 'c0b61e8c5a2a26a8', 'tpl:daily': '18d0d00a220e9277', 'tpl:final': 'df5ea701cde52e7e',
+  flareghg: 'f7e293c89837d229', esdhi: 'd3d19683793a3f9c', hydrate: 'aa872476354ab00c', gasdeliv: '1d8629cb2ffe8399', oilipr: 'ff259c24f7cc7f49',
+  'tpl:all': 'dbaa186f497ae0e8', 'tpl:daily': '18d0d00a220e9277', 'tpl:final': '0ff7428031fa07df',
 };
 const h16 = (s) => crypto.createHash('sha256').update(s).digest('hex').slice(0, 16);
 

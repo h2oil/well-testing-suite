@@ -69,6 +69,16 @@
 //     beyond the method range. method 'v462' = the 4.6.2 basis (free
 //     water 350 lb/bbl, page densities, glycol +5 %).
 //
+//   • After 6.1.1 (UI audit): the design temperature of a node is its
+//     outlet (downstream) temperature unless a target is typed. An empty
+//     target field = the outlet temperature and follows it. A target
+//     colder than the outlet is the design temperature: risk, depression
+//     and dose are all judged there, so a node that needs a rate never
+//     reads "no hydrate risk". A target warmer than the outlet is not used
+//     (the colder of the two since 4.6.2) and the node says so. Upstream P
+//     and T are inputs of the first segment only (water carried by the gas);
+//     the other segments show the outlet of the segment before.
+//
 //   • Field units throughout. Gas in MMSCF/d; water in bbl/d; mass
 //     in lb/hr; volume in cc/min.
 //
@@ -398,12 +408,14 @@
     // condition (the colder side of any choke / Joule-Thomson drop
     // is always more vulnerable). Risk classification (m = margin):
     //
-    //   green   T_op > T_hyd + m  (no inhibitor needed)
-    //   yellow  T_op within m of T_hyd (close — inject as a guard)
-    //   red     T_op ≤ T_hyd      (hydrate WILL form without inhibitor)
+    //   green   T > T_hyd + m  (no inhibitor needed)
+    //   yellow  T within m of T_hyd (close — inject as a guard)
+    //   red     T ≤ T_hyd      (hydrate WILL form without inhibitor)
     //
     // Required depression puts T_hyd m below the protected temperature
-    // T_protect = min(T_op, T_target) (4.6.2; the target alone before).
+    // T_protect = min(T_op, T_target) (4.6.2; the target alone before),
+    // T_target missing = T_op. T of the risk classes is the same protected
+    // temperature, so risk and rate never contradict each other.
     // ───────────────────────────────────────────────────────────────
     function WTS_hydrate_compute(inputs) {
         var inp = inputs || {};
@@ -448,17 +460,17 @@
 
             var P_dn_psia = Math.max(P_dn_psig + 14.696, 14.696);
             if (P_dn_psig < 0 || (typeof n.P_upstream_psig === 'number' && n.P_upstream_psig < 0)) errors.push((n.label || ('Node ' + (i + 1))) + ': a pressure below 0 psig (a vacuum) is outside this screening — enter a gauge pressure of 0 or more.');
-            var T_target = (typeof n.T_target_F === 'number' && isFinite(n.T_target_F))
-                ? n.T_target_F
-                : T_dn;
+            var hasTarget = typeof n.T_target_F === 'number' && isFinite(n.T_target_F);
+            var T_target = hasTarget ? n.T_target_F : T_dn;
             var T_prot = legacy ? T_target : Math.min(T_dn, T_target);
 
             var T_hyd = WTS_hydrate_temp(P_dn_psia, gasSG);
 
-            // Risk vs operating temperature.
+            // Risk at the design temperature: the outlet, or a typed target colder than it.
+            var T_risk = Math.min(T_dn, T_prot);
             var risk;
-            if (T_dn > T_hyd + safety) risk = 'green';
-            else if (T_dn > T_hyd - 0.001) risk = 'yellow';
+            if (T_risk > T_hyd + safety) risk = 'green';
+            else if (T_risk > T_hyd - 0.001) risk = 'yellow';
             else risk = 'red';
 
             // Required depression: get T_hyd below T_protect by safety °F.
@@ -470,6 +482,12 @@
                 : WTS_hydrate_injection_rate(depressionRequired, qw, inhibKey,
                     { legacy: legacy, qg_MMscfd: qg, P_psia: P_dn_psia, T_F: T_dn });
             var nw = inj.warnings.slice();
+            // A typed target is named whenever it is not the outlet temperature the node runs at.
+            var byTarget = hasTarget && T_target < T_dn - 1e-6, unusedTarget = hasTarget && T_target > T_dn + 1e-6;
+            if (byTarget && depressionRequired > 0) nw.unshift('The rate is worked out for the target ' + _uT(T_target, 1) + '; the outlet temperature is ' + _uT(T_dn, 1) + '. Clear the target to use the outlet temperature.');
+            if (unusedTarget) nw.unshift(legacy
+                ? '⚠ The dose is worked out for ' + _uT(T_target, 1) + ', this segment runs at ' + _uT(T_dn, 1) + ': too little inhibitor.'
+                : '⚠ The target ' + _uT(T_target, 1) + ' is warmer than the outlet temperature ' + _uT(T_dn, 1) + ' and is not used: the rate is worked out for ' + _uT(T_dn, 1) + '.');
             // 5.0 (safety-improve-hydrate-pressure-range, O12): the gas-gravity fit states no pressure range — above the screening limit say so
             if (P_dn_psia > HYD_P_RANGE_PSIA) nw.push('⚠ The node pressure ' + _uPa(P_dn_psia) + ' is above ' + _uPa(HYD_P_RANGE_PSIA) + ', beyond the screening range assumed for the gas-gravity hydrate correlation (provisional — not verified against a published example): use a lab or composition-based hydrate temperature.');
             if (inj.noWater) nw.push('No free water entered and no water condenses at this node: enter the free-water rate (or the gas rate, so condensed water is counted) to get an inhibitor rate.');
@@ -496,6 +514,9 @@
                 P_downstream_psia:      P_dn_psia,
                 T_downstream_F:         T_dn,
                 T_target_F:             T_target,
+                target_typed:           hasTarget,
+                by_target:              byTarget,       // the typed target (colder than the outlet) sets risk and rate
+                target_unused:          unusedTarget && !legacy,   // typed target warmer than the outlet
                 T_protect_F:            T_prot,
                 T_hyd_no_inhibitor_F:   T_hyd,
                 hydrate_risk:           risk,
@@ -658,6 +679,30 @@
         return '<button type="button" class="btn btn-secondary" id="' + id + '" style="padding:3px 8px;font-size:11px;margin-top:4px">' + label + '</button>';
     }
 
+    // Upstream P / T: an input on the first segment only (the water the gas brings in). The others show the outlet of
+    // the segment before, read-only (the host neither saves nor restores read-only fields, so stored values stay as they
+    // are). The heater stands before the third segment: its outlet temperature is not known from the segment before and
+    // is not needed, so it shows a dash.
+    var RO_STYLE = ' readonly tabindex="-1" style="opacity:.6;cursor:not-allowed"';
+    var UP_T_FREE = 2;
+    function _upField(kind, seg, idx) {
+        var id = 'hy_up_' + kind + '_' + idx, v = kind === 'P' ? seg.P_up : seg.T_up;
+        if (idx === 0) return '<input type="number" id="' + id + '" value="' + v + '">';
+        if (kind === 'T' && idx === UP_T_FREE) {
+            return '<input type="number" id="' + id + '" value="" placeholder="—"' + RO_STYLE + ' title="Heater outlet temperature: not needed, the check looks at the outlet of each segment">';
+        }
+        return '<input type="number" id="' + id + '" value="' + v + '"' + RO_STYLE + ' title="Taken from the segment before (its Downstream ' + kind + ')">';
+    }
+    function _mirrorUpstream() {
+        for (var i = 1; i < DEFAULT_NODES.length; i++) {
+            ['P', 'T'].forEach(function (k) {
+                if (k === 'T' && i === UP_T_FREE) return;
+                var up = _byId('hy_up_' + k + '_' + i), dn = _byId('hy_dn_' + k + '_' + (i - 1));
+                if (up && dn && up.value !== dn.value) up.value = dn.value;
+            });
+        }
+    }
+
     // Build one segment card HTML.
     function _segCardHTML(seg, idx) {
         return ''
@@ -667,15 +712,15 @@
             +   '</div>'
             +   '<div class="fg hy-seg-fg" style="grid-template-columns:repeat(2,minmax(0,1fr));gap:6px">'
             +     '<div class="fg-item"><label>Upstream P (psig)</label>'
-            +       '<input type="number" id="hy_up_P_'  + idx + '" value="' + seg.P_up + '"></div>'
+            +       _upField('P', seg, idx) + '</div>'
             +     '<div class="fg-item"><label>Upstream T (&deg;F)</label>'
-            +       '<input type="number" id="hy_up_T_'  + idx + '" value="' + seg.T_up + '"></div>'
+            +       _upField('T', seg, idx) + '</div>'
             +     '<div class="fg-item"><label>Downstream P (psig)</label>'
             +       '<input type="number" id="hy_dn_P_'  + idx + '" value="' + seg.P_dn + '"></div>'
             +     '<div class="fg-item"><label>Downstream T (&deg;F)</label>'
             +       '<input type="number" id="hy_dn_T_'  + idx + '" value="' + seg.T_dn + '"></div>'
             +     '<div class="fg-item" style="grid-column:1 / span 2"><label>Operating-T target (&deg;F)</label>'
-            +       '<input type="number" id="hy_tgt_'   + idx + '" value="' + seg.T_dn + '"></div>'
+            +       '<input type="number" id="hy_tgt_'   + idx + '" value="" placeholder="= outlet temperature" title="Empty: the outlet temperature (Downstream T) is protected and followed. Type a colder temperature to protect the segment down to it."></div>'
             +   '</div>'
             +   '<div style="margin-top:8px;padding:8px;border-radius:6px;background:rgba(140,150,160,0.06)">'
             +     '<div style="display:flex;justify-content:space-between;align-items:center;font-size:11px">'
@@ -717,7 +762,7 @@
 
         var instr = ''
             + '<div class="info-bar" style="margin-bottom:10px">'
-            +   'For each segment, increase the local injection-rate slider until the depressed hydrate temperature box turns green '
+            +   'For each segment, raise the local injection rate until the depressed hydrate temperature box turns green '
             +   '(hydrate-free). Add safety margin to your required operating depression. '
             +   'Hydrate temperature uses a sweet-gas screening correlation; inhibitor strength uses the larger of Hammerschmidt and Nielsen–Bucklin.'
             + '</div>';
@@ -770,7 +815,10 @@
             +   '<button type="button" class="btn btn-secondary" id="wts_hydrate_gocj" style="padding:6px 12px">Chemical Injection &rarr;</button>'
             + '</div>';
 
-        body.innerHTML = '<div id="wts_hydrate_root">' + cjLink + instr + segGrid + systemCard + summaryCard + '</div>';
+        // Not shown: which target fields were typed (the numbers of their ids), saved with the page (see _openOldTargets).
+        var marks = '<div class="rp-skip" style="display:none"><input type="text" id="hy_tgt_typed" value="" aria-hidden="true" tabindex="-1"></div>';
+
+        body.innerHTML = '<div id="wts_hydrate_root">' + cjLink + instr + segGrid + systemCard + summaryCard + marks + '</div>';
         _autoFill = [true, true, true, true];
 
         var goCj = _byId('wts_hydrate_gocj');
@@ -811,6 +859,8 @@
                 var id = (e && e.target && e.target.id) || '';
                 var m = /^wts_hydrate_inj_(\d)$/.exec(id);
                 if (m) { _autoFill[+m[1]] = false; _runHydrateUI({ fill: false }); return; }
+                var g = /^hy_tgt_(\d)$/.exec(id);
+                if (g) _markTarget(+g[1], isFinite(_readNum(id, NaN)));
                 if (/^(hy_|wts_hydrate_)/.test(id)) _runHydrateUI();
             };
             root.addEventListener('input', onEdit);
@@ -821,16 +871,17 @@
         try { _runHydrateUI(); } catch (e) {}
     }
 
-    // Pull DOM state for one segment.
+    // Pull DOM state for one segment. A blank target is passed as missing (= the outlet temperature); upstream is an
+    // input of the first segment only.
     function _readSegment(idx) {
         var seg = DEFAULT_NODES[idx];
         return {
             label:              seg.label,
-            P_upstream_psig:    _readNum('hy_up_P_'  + idx, seg.P_up),
-            T_upstream_F:       _readNum('hy_up_T_'  + idx, seg.T_up),
+            P_upstream_psig:    idx === 0 ? _readNum('hy_up_P_0', seg.P_up) : undefined,
+            T_upstream_F:       idx === 0 ? _readNum('hy_up_T_0', seg.T_up) : undefined,
             P_downstream_psig:  _readNum('hy_dn_P_'  + idx, seg.P_dn),
             T_downstream_F:     _readNum('hy_dn_T_'  + idx, seg.T_dn),
-            T_target_F:         _readNum('hy_tgt_'   + idx, seg.T_dn),
+            T_target_F:         _readNum('hy_tgt_'   + idx, undefined),
             local_inj_cc_min:   _readNum('wts_hydrate_inj_' + idx, 0)
         };
     }
@@ -858,7 +909,7 @@
 
         var P_dn_psia = Math.max(seg.P_downstream_psig + 14.696, 14.696);
         var T_hyd     = WTS_hydrate_temp(P_dn_psia, sy.gasSG);
-        var T_prot    = Math.min(seg.T_downstream_F, seg.T_target_F);
+        var T_prot    = seg.T_target_F == null ? seg.T_downstream_F : Math.min(seg.T_downstream_F, seg.T_target_F);
 
         var b = (_lastRes && _lastRes.basis) || null;
         var W_eff = WTS_hydrate_wt_from_rate(seg.local_inj_cc_min, sy.qw, sy.inhibKey,
@@ -917,6 +968,7 @@
         var fill = o.fill !== false;
         var sy = _readSystem();
         var inhibKey = sy.inhibKey, qw = sy.qw, safety = sy.safety;
+        _mirrorUpstream();
 
         // Build node list.
         var nodes = [];
@@ -959,6 +1011,9 @@
                 badgeEl.style.color      = _riskColor(nd.hydrate_risk);
                 if (nd.hydrate_risk === 'green') {
                     badgeEl.textContent = 'NO HYDRATE RISK (T_op > T_hyd + ' + mTxt.replace(' ', '') + ')';
+                } else if (nd.by_target) {   // the typed target decides, not the temperature the segment runs at
+                    badgeEl.textContent = (nd.hydrate_risk === 'yellow' ? 'MARGINAL' : 'HYDRATE RISK') + ' at the target ' + _uT(nd.T_target_F, 1)
+                        + ' (outlet ' + _uT(nd.T_downstream_F, 1) + ')';
                 } else if (nd.hydrate_risk === 'yellow') {
                     badgeEl.textContent = 'MARGINAL — within ' + mTxt + ' of hydrate locus';
                 } else {
@@ -995,7 +1050,9 @@
                     + '<tr>'
                     +   '<td style="font-weight:600">' + rn2.label + '</td>'
                     +   '<td>' + _fmt(_uval(rn2.T_hyd_no_inhibitor_F, 'temperature'), 1) + '</td>'
-                    +   '<td>' + _fmt(_uval(rn2.T_downstream_F, 'temperature'), 1)       + '</td>'
+                    +   '<td>' + _fmt(_uval(rn2.T_downstream_F, 'temperature'), 1)
+                    +       (rn2.by_target ? ', target ' + _fmt(_uval(rn2.T_target_F, 'temperature'), 1)
+                             : rn2.target_unused ? ' ⚠ target ' + _fmt(_uval(rn2.T_target_F, 'temperature'), 1) + ' not used' : '') + '</td>'
                     +   '<td>' + _fmt(_uval(rn2.depression_required_F, 'tempDelta'), 1) + '</td>'
                     +   '<td>' + _fmt(rn2.wt_pct_needed, 1)         + '</td>'
                     +   '<td>' + (rn2.no_rate ? 'no rate' : _fmt(rn2.injection_rate_cc_min, 1)) + '</td>'
@@ -1074,8 +1131,26 @@
     })();
     // Host page-restore hook (PAGE_HOOKS.hydrate.after, canonical context): one
     // recompute from the restored inputs after a reload / project open (4.6.2).
+    // Pages saved up to 6.1.1 hold a target for every segment, because the field opened filled with the outlet temperature.
+    // A stored target equal to the stored outlet temperature of its row is opened as empty (= follows the outlet), unless it
+    // carries the mark of a typed one: that is a wish to protect down to this temperature and stays when the outlet changes.
+    // Any other stored target stays as typed.
+    function _typedTargets() { var e = _byId('hy_tgt_typed'); return e ? String(e.value).split(' ').filter(function (x) { return /^\d$/.test(x); }) : []; }
+    function _markTarget(i, on) {
+        var e = _byId('hy_tgt_typed'), a = _typedTargets().filter(function (x) { return x !== String(i); });
+        if (e) e.value = (on ? a.concat(String(i)) : a).sort().join(' ');
+    }
+    function _openOldTargets() {
+        var typed = _typedTargets();
+        for (var i = 0; i < DEFAULT_NODES.length; i++) {
+            var t = _byId('hy_tgt_' + i), T = _readNum('hy_tgt_' + i, NaN), O = _readNum('hy_dn_T_' + i, NaN);
+            if (!t || !isFinite(T) || typed.indexOf(String(i)) !== -1) continue;
+            if (isFinite(O) && Math.abs(T - O) <= 1e-6 * Math.max(1, Math.abs(O))) t.value = '';
+            else _markTarget(i, true);
+        }
+    }
     G.WTS_pageRecalc = G.WTS_pageRecalc || {};
-    G.WTS_pageRecalc.hydrate = function () { if (_byId('wts_hydrate_root')) _runHydrateUI({ restore: true }); };
+    G.WTS_pageRecalc.hydrate = function () { if (_byId('wts_hydrate_root')) { _openOldTargets(); _runHydrateUI({ restore: true }); } };
 
     // Unit flip / standard-conditions change: repaint the node cards and the
     // summary in the active system (canonical context → inputs read °F / psig).
