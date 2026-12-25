@@ -7,7 +7,7 @@ packaged as a free iOS app, **H2Oil Well Testing**.
 
 - **Web app:** <https://welltest.h2oil.co.uk>, or open `well-testing-app.html` from this repository
 - **iOS app:** free, with no in-app purchases, no account and no analytics (see [ios-app/README.md](ios-app/README.md))
-- **Current release:** v6.2.2 (2026-12-25); the version under the logo and on the in-app Release Notes page is always the current one
+- **Current release:** v6.3 (2026-12-25); the version under the logo and on the in-app Release Notes page is always the current one
 - **Contact:** software@h2oil.co.uk
 
 ---
@@ -648,6 +648,7 @@ and Quick Report capture; no host edits are needed. Test it with
 
 | Version | Date | Highlights |
 |---|---|---|
+| v6.3 | 2026-12-25 | New page frame on every page: one line at the top, a left menu that hides, the unit in a field as a button, dashboard as one list, help beside the page at the step in use, new help texts; CAD model and live P&ID of the simulator as a preview |
 | v6.2.2 | 2026-12-25 | PRiSM and well pages corrected: a survey without azimuth is used instead of solving the well as vertical; flow efficiency and productivity index only from entered inputs; fits out of date marked everywhere; Well Dynamics boxes and presets show what runs; gauge workbooks with date and time in two columns; periods with mixed chokes named |
 | v6.2.1 | 2026-12-25 | Values typed with their unit; Save project in the reminder and the search box writes the file; results out of date marked on every Calculate page and left out of exports; dispersion, hydrate, pipe life and chemical injection corrections; Mini WellOS shows linked readings only with Modbus data; the running simulator takes finished entries only |
 | v6.2 | 2026-12-25 | Well Kill takes a tapered tubing, tailpipe, casing sizes and survey from the well schematic; Dynamic Kill no longer loses its path or misreads lists; cumulative volumes of the Test Data Sheet keep the hours between meter readings; casing programme pasted as a table, feet and inches in one cell; Oil & Gas Rate, separators and relief valves follow the site atmospheric pressure; Pipe Sizing takes gas temperature and Z |

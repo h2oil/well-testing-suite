@@ -52,7 +52,7 @@ Line numbers in this plan are those of 6.1.1. On the tree you start from look fo
 | The audits (scratch, not kept) | The twelve audits: findings line by line, ids, longer lists of tests that will move. Where an audit and this plan differ, this plan wins (3.19) |
 
 **Words used here.** *Bar* = tool row of a module. *Strip* = the line with the driving values. *Answers* = the line of read-only results. *Pane* = the content of a tab. *Fold* = a box that opens and closes; closed, its line shows the values inside.
-*Room* = free height from the top of a tab to the lower edge of the page. *Field unit system* and *Metric* = the two unit systems of the app. *Lane* = one builder with his own files.
+*Room* = free height from the top of a tab to the lower edge of the page. *Field unit system* and *Metric* = the two unit systems of the app. *Lane* = one builder with their own files.
 
 ---------------------------------------------------------------------------------------------------------------------------------------------------
 ## 1. What the user gets
@@ -844,7 +844,7 @@ Today 5.5 screens at 1440x900, 7.0 at 1280x720, 12.4 on the phone. No input or r
 | **Steady results** | `results` | what flows at the set values once everything is steady: five answers, `#wts_warn`, `#wts_res` |
 | **Trends & log** | `trends` | six charts, the record of the test, events |
 
-The third tab is not called *Results*, because a tester would read them as the results of his test.
+The third tab is not called *Results*, because a tester would read them as the results of the test.
 
 **Bar**: `[Live|Set-up|Steady results|Trends & log] [❚❚] [×1|×10|×60|×600] T+00:12:33 [Start ▾] [Rig-up ▾] [Upsets ▾] [View ▾] [3D|2D] … [⤢] [ESD]`. The clock is a button that opens *Speed and time lost*. One line down to 998 px (*measured*; the speeds become a list under about 1,100 px).
 - **▶ / ❚❚** orange while the test stands still. **Start ▾**: *At steady flow* (R) · *From empty* · *With a cushion…* (today's Cushion unload with its dialog). **Upsets ▾**: Slug flow, Sand flow-back first, then valves by vessel; faults of equipment that is not in the spread folded into one row "For equipment not in the spread (7)". The count of active ones stands in the button: *Upsets 1 ▾*.
@@ -1584,7 +1584,7 @@ Host functions of `casing`, `bottomsup`, `chem`, `clientinfo` are written by thi
 > Different from the plan: (a) `WTS_help.open()` opens the panel, `openPage()` the Help page; (b) width `clamp(320px, 100vw - 700px, 400px)`, because three pages overflowed at 1024 with - 480; (c) the CSS of the panel stands in its own file; below 760 px page width `.main.is-helped` puts the cards in one column; (d) which part belongs to which tab stands in tables in the dock file (OVER, BYNAME, WHERE, STEP, CARD3), because the pages keep their old tabs in 6.3: a rebuilt page gives its tabs a `data-help` instead, so 6.5 tests 1 to 3 start with the first rebuilt module (`tests/_help63-keys.js` and `_help63-open.js` do not exist yet); (e) the topics use kind letters `H.TOPIC_UNITS`; three were added: w small liquid rate, D liquid density, S trip speed; (f) over a modal dialog and in full screen the panel is a second modal dialog; (g) the pages of the fault lanes (Test Data Sheet, Well Performance family, Well Dynamics, Build-up, Integrity, PRiSM) were left out of the ten.
 > Caps of `help-content.test.js`, measured need: text 441.62 → 521 kB, packed 153.95 → 179.9 kB, `49-calc-help.js` 47.7 → 58 kB, dock file 37.5 (new), print 15.9, overview 11.45, topic files 15.4 / 29.3 / 6.6 / 5.25 kB.
 >
-> **Record, lane H, repair after the check.** (h) The values an example replaced are kept per well and page on the device (`wtspref_help_ex`). `WTS_ui.settle(true)` now says `wts:page-leave` before a page or a well is left (the unit switch calls `settle('units')` and does not): the panel puts them back first, so autosave, Quick Report, results and the parked well never keep an example. An example the user changed is his work and stays; the button still has the values of before. After a stop of the app they go back when the page opens. (i) A topic opened by hand stays until the user goes to another step, tab, field or page. (j) The panel also hears `prism:step-changed` and `prism:tab-open`. (k) The quick start is always the first section; Well Performance opens a special part only for the steps Lift, System and Match and for the card it belongs to. (l) Over a drawer or a dialog in a window under 1,000 px the panel is the sheet from the bottom. (m) On pages without topics of their own many fields have no text yet: no line is lit there.
+> **Record, lane H, repair after the check.** (h) The values an example replaced are kept per well and page on the device (`wtspref_help_ex`). `WTS_ui.settle(true)` now says `wts:page-leave` before a page or a well is left (the unit switch calls `settle('units')` and does not): the panel puts them back first, so autosave, Quick Report, results and the parked well never keep an example. An example the user changed is their work and stays; the button still has the values of before. After a stop of the app they go back when the page opens. (i) A topic opened by hand stays until the user goes to another step, tab, field or page. (j) The panel also hears `prism:step-changed` and `prism:tab-open`. (k) The quick start is always the first section; Well Performance opens a special part only for the steps Lift, System and Match and for the card it belongs to. (l) Over a drawer or a dialog in a window under 1,000 px the panel is the sheet from the bottom. (m) On pages without topics of their own many fields have no text yet: no line is lit there.
 > Caps after it: dock file 43.6, topic files 15.8 / 29.8 / 6.65 / 5.35 kB, text 528.2 kB, packed 182.3 kB.
 
 ### 6.1 Form of a topic
@@ -1768,7 +1768,7 @@ Drop whole pages, never half ones: each can be left out at the merge, it then st
 | A row leaves a report without anybody noticing, or stands under another heading | headings, rows and order of all pages compared from every tab (8.1); table for moved fields |
 | Code reads the stored unit where it wants the shown one (3.9) | kit functions only; every frame test runs in Metric too |
 | A name of the kit is taken already | all names used here are free in 6.2 and in the fault release; `WTS_nav` and `data-pane` belong to the app and are not used. W0a runs the check again on B0 |
-| A tester sets only half of what he typed, or takes a waiting value for a set one | the three looks of 3.11; `ui-strip` and `--tasks` |
+| A tester sets only half of what was typed, or takes a waiting value for a set one | the three looks of 3.11; `ui-strip` and `--tasks` |
 | An old result is read as a new one | one rule, one look (3.11), one test per module |
 | 1280x720 and a laptop with browser bars are tight | a limit per tab and size in `_ui63-limits.js`; the hidden menu gives 250 px of width |
 | iPhone: safe areas, screen keyboard, old systems without `inert` | rules in 3.15, tried with numbers; tried on a device before the store build; open point in the notes until then |
