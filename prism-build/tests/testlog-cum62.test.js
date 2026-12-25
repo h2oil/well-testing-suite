@@ -7,6 +7,7 @@
 //   CU6 what the meter moved between two periods is said with its volume; with the cumulatives it makes up the whole movement
 //   CU7 the clean-up advisory "load fluid recovered" uses the same sum
 //   CU8 the page: cumulative in the period table, findings in Metric and with the decimal comma, Notes; the stored sheet has no new field and 6.1 opens it
+//   CU9 (9.2) the sand check hands the atmosphere of the sheet to the Erosional Velocity engine; without a setting the input is that of 6.1
 'use strict';
 const fs = require('fs'), path = require('path');
 const F = require('./_v62-shapes.js'), WP = 'V62L4';
@@ -252,5 +253,20 @@ module.exports = [
     const old = ctx.loadApp(Object.assign({ fromSources: true, storage: ctx.createStorage({ wts_testlog_rows: before, wts_page_testlog: W.localStorage.getItem('wts_page_testlog') }) }, frozen()));
     try { open(old); assert.strictEqual(old.findAll('#tl_ptable tbody tr')[0].children[8].textContent, '50.0', '6.1 shows what it showed'); assert.strictEqual(old.errors.length, 0); } finally { old.dispose(); }
     assert.strictEqual(app.errors.length, 0, app.errors.map((x) => x.message).join('; '));
+  } },
+  { name: 'CU9 sand check: the atmosphere of the sheet (its own, else the site) goes to the Erosional Velocity engine; without a setting nothing changes', wp: WP, run(app, assert) {
+    const W = app.win, T = W.WTS_testlog, real = W.WTS_pipeErosion_compute, S = F.PATM, seen = [];
+    // the row of TE8: 1,000 + 200 bbl/d, 1,500 Mscf/d (1,250 scf/bbl), 150 psig, 100 °F, 3.068 in; RP 14E velocity by hand at P psia
+    const row = { t: 1, dsc_psig: 150, dsc_F: 100, oil: { mode: 'rate', rate_stbd: 1000 }, water: { mode: 'rate', rate_bwpd: 200 }, gas: { mode: 'rate', rate_mscfd: 1500 }, sand_pptb: 10 }, vm = (P) => 1.2 * (9.35 + 0.9 * 1250 * 559.67 / (21.25 * P)) / (Math.PI / 4 * 3.068 * 3.068);
+    const run = (setup) => T.compute(app.toWin([row]), app.toWin(Object.assign({ gas: { sg: 0.7 }, sand: { id_in: 3.068 } }, setup))).rows[0].erosion;
+    const base = plain(run({})); assert.ok(base.ok && !(S.key in base.input), 'no setting: the input of 6.1'); near(assert, base.Vm, vm(150 + S.erosionDefault), 1e-9, 'at 14.696 psia');
+    assert.deepStrictEqual(plain(run({ patm_psia: S.erosionDefault })), base, '14.696 typed on the sheet is the same');
+    try {      // an engine that knows patm: gauge pressure counted from it
+      W.WTS_pipeErosion_compute = (i) => { seen.push(plain(i)); return real(app.toWin(Object.assign({}, plain(i), { p: i.p + (i[S.key] == null ? 0 : i[S.key] - S.erosionDefault) }))); };
+      let e = run({ patm_psia: S.site }); assert.strictEqual(seen.pop()[S.key], S.site, 'typed on the sheet'); near(assert, e.Vm, vm(150 + S.site), 1e-9, 'velocity at 12.2 psia'); assert.ok(e.Vm / base.Vm > 1.01 && e.E_mm_y > base.E_mm_y, 'faster, more erosion');
+      W.WTS_baseConditions.patm.set(S.site); run({}); assert.strictEqual(seen.pop()[S.key], S.site, 'the site setting'); run({ patm_psia: 13 }); assert.strictEqual(seen.pop()[S.key], 13, 'the sheet goes before the site');
+      e = run({ patm_psia: S.erosionDefault }); assert.ok(!(S.key in seen.pop())); assert.strictEqual(e.Vm, base.Vm);
+    } finally { W.WTS_pipeErosion_compute = real; W.WTS_baseConditions.patm.set(null); }
+    assert.deepStrictEqual(plain(run({})), base, 'the setting cleared: as before');
   } },
 ];

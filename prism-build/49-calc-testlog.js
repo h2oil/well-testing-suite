@@ -1005,7 +1005,7 @@
             'Cumulatives: a rate from two meter readings counts from the earlier reading, a typed or orifice rate from the previous row; no hour is counted twice, the row that opens a period adds no volume, ' +
             'and hours without a rate are left out and named under ⑤. A period is stable when its last rated rows are within the tolerance of their mean — your criteria, not a standard. ' +
             'The rate-vs-bean check uses the Choke Performance engine and is provisional — not verified against a published example. Shut-in periods have no stability verdict. ' +
-            'Sand erosion (with a flowline ID): the Erosional Velocity page engine at the downstream-of-choke (else separator) pressure and temperature, liquid SG 0.85, Z 0.9, 250 µm sand, bend R/D 1.5, continuous service — its page defaults. ' +
+            'Sand erosion (with a flowline ID): the Erosional Velocity page engine at the downstream-of-choke (else separator) pressure and temperature and the atmospheric pressure of this sheet, liquid SG 0.85, Z 0.9, 250 µm sand, bend R/D 1.5, continuous service — its page defaults. ' +
             'U95 (when shown): screening estimate — input uncertainties are your judgement (provisional).</div>';
         return h;
     }

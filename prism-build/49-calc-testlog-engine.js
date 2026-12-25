@@ -25,7 +25,7 @@
 //   water 'meter' / 'rate' as oil without corrections; no water reading and an oil meter with a
 //                  BS&W reading → water = (m1 − m0)·MF·BS&W/100·1440/interval (source 'bsw').
 //   sand  sand_lbd, else sand_pptb × (oil + water)/1000; with a flowline ID in the set-up, the Erosional Velocity
-//                  page engine (WTS_pipeErosion_compute, DNV bend default) gives velocity / erosion per row (row.erosion).
+//                  page engine (WTS_pipeErosion_compute, DNV bend default) gives velocity / erosion per row (row.erosion), at the atmosphere of the sheet.
 //
 // FROZEN RULES (fixture): R-CUM, R-STAB, R-MEAN, R-NET, R-SIM (never an instantaneous simulator
 //   meter: only typed / imported readings).
@@ -318,6 +318,8 @@
     // Sand: the Erosional Velocity page engine (WTS_pipeErosion_compute: API RP 14E velocity + the DNV bend erosion of WTS_sandErosion_compute,
     // the page default) at the row's flowline conditions — only when the set-up names the flowline ID (setup.sand.id_in). Pressure / temperature
     // downstream of the choke, else the separator; the sand rate as lb/MMscf of the row's gas (the page's input). No new method (V5-D2).
+    // 6.2: the atmosphere of the sheet (its own value, else the site setting), as for the orifice and the choke check; 14.696 psia, the engine's own
+    // value, is not handed over: without a setting the input is that of 6.1.
     function sandCheck(r, setup) {
         var sd = _o(setup.sand), f = G.WTS_pipeErosion_compute;
         var id = _n(sd.id_in);
@@ -327,6 +329,8 @@
         if (!(ql > 0) || !(qg > 0) || p === null || t === null) return null;
         var inp = { svc: sd.svc === 'int' ? 'int' : 'cont', sol: 'sand', p: p, t: t, ql: ql, glr: qg * 1e6 / ql, sl: _pick(sd.sl, 0.85),
             sg: _pick(r.gas && r.gas.sg, _o(setup.gas).sg, 0.65), z: _pick(sd.z, 0.9), id: id, sand: r.sand_lbd_c / qg, dp: _pick(sd.dp_um, 250), rd: _pick(sd.rd, 1.5) };
+        var pa = _patm(setup);
+        if (pa !== 14.696) inp.patm = pa;
         var e = f(inp);
         if (!e || !e.ok) return { ok: false, input: inp, errors: (e && e.errors) || [] };
         return { ok: true, input: inp, Vm: e.Vm, Ve: e.Ve, ratio: e.ratio, E_mpy: e.E, E_mm_y: e.Emm, velOk: e.velOk, sandOk: e.sandOk };
