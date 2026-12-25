@@ -858,7 +858,7 @@ function placing(list, room, C, effort) {
     var K = f.K = [], y, d, k, ox = [-f.w / 2, -12, 12 - f.w, -f.w * 0.28, -f.w * 0.72], oy = [-f.h / 2, -8, 8 - f.h];
     function spot(x, y, way, d) {
       x = Math.round(x); if (x < room.x0 || y < room.y0 || x + f.w > room.x1 || y + f.h > room.y1) return;
-      var b = box(f, x, y), l = lead(f, x, y, way), i, n, s = d * 0.26 + (way === 'h' ? 48 + Math.max(0, d - (f.big ? 50 : 130)) * 2.2 : (l.y1 > f.py + 0.1) !== (f.at[1] < 1) ? (f.big ? 130 : 46) : 0), far = 9;
+      var b = box(f, x, y), l = lead(f, x, y, way), i, n, s = d * 0.26 + (way === 'h' ? 48 + Math.max(0, d - (f.big ? 50 : 130)) * (f.big ? 6 : 2.2) : (l.y1 > f.py + 0.1) !== (f.at[1] < 1) ? (f.big ? 130 : 46) : 0), far = 9;
       for (i = 0; i < room.keep.length; i++) if (cut(b, room.keep[i], 4)) return; else if (cut(l, room.keep[i], 1)) s += 150;
       for (i = 0; i < L.length; i++) if (L[i] !== f && L[i].px > b.x0 - 5 && L[i].px < b.x1 + 5 && L[i].py > b.y0 - 5 && L[i].py < b.y1 + 5) s += 260;
       n = covered(C, x - 3, y - 3, x + f.w + 3, y + f.h + 3); if (n) s += (60 + 2600 * n * CELL * CELL / ((f.w + 6) * (f.h + 6))) * (f.big && f.on && x > f.on.x0 && y > f.on.y0 && x + f.w < f.on.x1 && y + f.h < f.on.y1 ? 0.5 : 1);
