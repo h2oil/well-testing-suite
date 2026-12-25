@@ -596,11 +596,12 @@ function simView(s, src) {
 
   // Interlocks of this spread, for the sheet: causes are switch tags (their limits stand in trips), acts are valve ids
   function interlocks() {
-    var out = [], esd = Object.keys(TRIPS).filter(function (q) { return trips[q] && TRIPS[q].does === 'trip' && TRIPS[q].acts.indexOf('sdv101') >= 0; });
-    function row(id, causes, acts, does, more) { acts = acts.filter(function (q) { return !!valves[q]; }); if (!acts.length) return; var o = { no: out.length + 1, id: id, causes: causes, button: false, side: '', limit: null, acts: acts, does: does }; for (var q in more) o[q] = more[q]; out.push(o); }
+    // the numbers belong to the spread: an interlock that is switched off (auto-divert) keeps its number, so that the others do not change theirs while the test runs
+    var out = [], no = 0, esd = Object.keys(TRIPS).filter(function (q) { return trips[q] && TRIPS[q].does === 'trip' && TRIPS[q].acts.indexOf('sdv101') >= 0; });
+    function row(id, causes, acts, does, more) { acts = acts.filter(function (q) { return !!valves[q]; }); if (!acts.length) return; no++; if (more && more.off) return; var o = { no: no, id: id, causes: causes, button: false, side: '', limit: null, acts: acts, does: does }; for (var q in more) if (q !== 'off') o[q] = more[q]; out.push(o); }
     row('esd', esd, ['sdv101'], 'shut', { button: true });
-    if (t1) { if (obj(U1.auto).on === true) row('swap201', [], ['xv201a', 'xv201b', 'sv201a', 'sv201b'], 'swap', { side: 'T-201', limit: pct(U1.auto.sp) }); row('hh201', ['LSHH-201'], ['xv201a', 'xv201b'], 'shut'); row('ll201', ['LSLL-201'], ['lcv201'], 'shut'); }
-    if (t2) { if (obj(U2.divert).on === true) row('swap202', [], ['xv202a', 'xv202b', 'sv202a', 'sv202b'], 'swap', { side: 'T-202', limit: pct(U2.divert.sp) }); row('hh202', ['PSHH-202', 'LSHH-202'], ['xv202a', 'xv202b'], 'shut'); row('ll202', ['LSLL-202'], ['lcv202'], 'shut'); }
+    if (t1) { row('swap201', [], ['xv201a', 'xv201b', 'sv201a', 'sv201b'], 'swap', { side: 'T-201', limit: pct(obj(U1.auto).sp), off: obj(U1.auto).on !== true }); row('hh201', ['LSHH-201'], ['xv201a', 'xv201b'], 'shut'); row('ll201', ['LSLL-201'], ['lcv201'], 'shut'); }
+    if (t2) { row('swap202', [], ['xv202a', 'xv202b', 'sv202a', 'sv202b'], 'swap', { side: 'T-202', limit: pct(obj(U2.divert).sp), off: obj(U2.divert).on !== true }); row('hh202', ['PSHH-202', 'LSHH-202'], ['xv202a', 'xv202b'], 'shut'); row('ll202', ['LSLL-202'], ['lcv202'], 'shut'); }
     if (gt) { row('swap301', [], ['xv301a', 'xv301b'], 'swap', { side: 'T-301', limit: pct(autoG.on === true ? autoG.sp : obj(tanks[0]).switchFrac) }); row('hh301', ['LSHH-301'], ['lcv201', 'lcv202', 'xv301a', 'xv301b'], 'shut'); }
     return out;
   }

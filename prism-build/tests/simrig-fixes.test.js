@@ -104,5 +104,13 @@ module.exports = [
       const h = R.sampleState(); h.alarms = app.toWin([{ id: 'SAND_CHOKE', eq: 'choke', tag: '', sev: 'warn', msg: 'x' }, { id: 'LSHH_102', eq: 'separator', tag: 'LSHH-102', sev: 'trip', msg: 'y' }]); const v = R.view(h); assert.strictEqual(v.alarms.map((x) => x.id + ':' + x.why).join(), 'SAND_CHOKE:SAND REACHING THE CHOKE,LSHH_102:');
       const lum = (s) => [1, 3, 5].map((i) => parseInt(s.slice(i, i + 2), 16)); for (let i = 0; i <= 40; i++) { const q = lum(R.scaleColour('temperature', i / 40)); assert.ok(Math.min(q[0], q[1], q[2]) < 175 && Math.max(q[0], q[1], q[2]) - Math.min(q[0], q[1], q[2]) > 40, i + ' ' + q.join()); }
     }
+  },
+  {
+    name: 'SRP10 interlock numbers belong to the spread: auto-divert switched off takes its row away and leaves the other numbers as they are', wp: 'SIMVIEW', opts: { fromSources: true },
+    run(app, assert) {
+      const env = C.open(app), R = app.win.WTS_simRig, s = C.start(env, {}, { surge2: true }), rows = () => R.view(s.getState()).interlocks.map((q) => q.no + ' ' + q.id).join(', ');
+      s.advance(1); const all = '1 esd, 2 swap201, 3 hh201, 4 ll201, 5 swap202, 6 hh202, 7 ll202, 8 swap301, 9 hh301'; assert.strictEqual(rows(), all);
+      s.setAutoDivert('surge', false); s.advance(1); assert.strictEqual(rows(), all.replace(' 2 swap201,', '')); s.setAutoDivert('surge', true); s.advance(1); assert.strictEqual(rows(), all);
+    }
   }
 ];
