@@ -6,6 +6,7 @@
 //   WR5  the search box: fields in a closed fold and in a tab the page draws itself are opened; a field that is off or hidden by the page is not listed
 //   WR6  dashboard: a result that says FAIL is marked, a page whose inputs were changed stands under "Inputs changed" until Calculate, also after a reload
 //   WR7  number fields in tables have no small arrows; ui-check takes 15 px off where a field has them and opens the tabs a page draws itself
+//   WR8  a text that is cut shows itself as tooltip or on a press; a menu made as a fold is moved back into the page
 'use strict';
 
 const fs = require('fs'), path = require('path'), F = require('./_ui63-frame');
@@ -112,6 +113,18 @@ module.exports = [
         assert.deepStrictEqual(seen, ['Steam:Steam', 'Liquid:Liquid', 'Inlet Line Check:Inlet Line Check']); assert.strictEqual(o.n, 3); assert.strictEqual(o.bad.length, 0); assert.ok(app.$('prvt1').classList.contains('active'), 'back on the first tab');
         app.$('prv_tabs').remove(); return T.walk([pg], 'prv', async () => {}, async () => {});
       }).then((o) => assert.match(o.bad.join(), /only 0 tabs of the page were opened, it has 3/));
+    },
+  },
+  {
+    name: 'WR8 a cut text gets its full wording as tooltip and loses it when it fits; a press shows it on touch; a fold menu that opens outside the page is moved back',
+    wp: WP,
+    run(app, assert) {
+      app.flush(5); const W = app.win; F.go(app, 'aga3'); const g = app.$('pgBody'), size = (e, o) => Object.keys(o).forEach((k) => Object.defineProperty(e, k, { value: o[k], configurable: true })), over = (e) => e.dispatchEvent(new W.PointerEvent('pointerover', { bubbles: true }));
+      const c = F.mk(app, 'div', 'card', '<div id="cu_a" style="overflow:hidden">downstream of the  choke</div><div id="cu_b" style="overflow:hidden" title="own words">short words</div>'); g.appendChild(c); const a = app.$('cu_a'), b = app.$('cu_b'); a.style.overflowX = b.style.overflowX = 'hidden';
+      size(a, { scrollWidth: 200, clientWidth: 90 }); size(b, { scrollWidth: 200, clientWidth: 90 }); over(a); assert.strictEqual(a.title, 'downstream of the choke'); over(b); assert.strictEqual(b.title, 'own words'); a.textContent = 'after the choke'; over(a); assert.strictEqual(a.title, 'after the choke'); size(a, { scrollWidth: 90 }); over(a); assert.ok(!a.title, 'it fits again');
+      const m = F.mk(app, 'details', '', '<summary>View</summary><div style="position:absolute">rows</div>'); g.appendChild(m); const p = m.lastChild, r = (l, w) => () => ({ left: l, right: l + w, top: 0, bottom: 10, width: w, height: 10, x: l, y: 0 });
+      g.getBoundingClientRect = r(0, 820); p.getBoundingClientRect = r(-198, 264); m.getBoundingClientRect = r(24, 42); m.setAttribute('open', ''); m.dispatchEvent(new W.Event('toggle')); assert.strictEqual(p.style.left, '-16px', '8 px from the left edge of the page'); assert.strictEqual(p.style.right, 'auto');
+      p.getBoundingClientRect = r(300, 264); m.dispatchEvent(new W.Event('toggle')); assert.strictEqual(p.style.left, '', 'one that fits stays where the page puts it');
     },
   },
 ];

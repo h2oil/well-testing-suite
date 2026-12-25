@@ -3409,266 +3409,463 @@
 </section>
 <section class="bk-ch" id="bk-ch-11"><h2>11 Well Test Simulator</h2>
 <article class="help-guide" data-help-route="wts"><h3 class="help-h" id="help-wts-top" tabindex="-1"><span class="bk-n">11.1</span> Well Test Simulator</h3>
-<p class="help-purpose">A live replay of a well test spread around a steady design calculation: line-ups, levels, alarms, ESD, tank gauging, upsets.</p>
-<section class="help-sec" id="help-wts-what"><h4>What it does</h4>
-<p>Four tabs. <b>Live</b> is the running test. <b>Set-up</b> holds equipment, lines and fluid. <b>Steady results</b> says what flows at the set values once everything is steady. <b>Trends &amp; log</b> is the record of the test. The ten values on top steer the test from every tab. Training: course (see <a class="bk-x" href="#bk-ch-11">Chapter 11</a>) and scenarios (see <a class="bk-x" href="#bk-ch-12">Chapter 12</a>).</p>
+<p class="help-purpose">A well test spread that runs: change rates, chokes and valves and see pressures, levels, meters and alarms answer.</p>
+<section class="help-part" id="help-wts-live"><h4>Live: the running test</h4>
+<section class="help-sec" id="help-wts-live-quick"><h5>Quick start</h5>
+<ol class="help-steps"><li>The test runs as soon as the page opens. ❚❚ holds it, ▶ goes on. ×10 is good to watch, ×600 for hours.</li><li>Read the ten values on top, then the line under the picture. Green under a value: the test is there.</li><li>Press a vessel or a valve in the picture. Its card shows the controls first, then the readings.</li><li>An alarm stands on the line over the picture. Press <b>Ack</b>, then look for the cause.</li><li><b>ESD</b> shuts the well in. When the cause is gone, the same button brings the well back: <b>Reset ESD</b>.</li><li>To begin again: <b>Start ▾</b>, <b>At steady flow</b>.</li></ol>
+<figure class="help-fig" data-help-shot="wts/view"><picture><source media="(max-width: 600px)" srcset="img/wts/view-p.webp?v=cc29b037" width="780" height="1688"><img class="help-img" src="img/wts/view-d.webp?v=53efa2e4" width="1280" height="800" alt="The simulator with its tool row, the ten values and the live P&amp;ID"></picture><figcaption>The page as it opens in 2D</figcaption></figure>
 </section>
-<section class="help-sec" id="help-wts-when"><h4>When to use it</h4>
-<ul><li>Train a crew before a job.</li><li>Check a line-up: where gas and liquids go.</li><li>Practise upsets: dump valve failure, ESD, hydrates, tank overfill.</li></ul>
+<section class="help-sec" id="help-wts-live-fields"><h5>Fields</h5>
+<dl class="help-f"><div data-help-f="wtsl_cush_V"><dt>Cushion volume <small>50 bbl</small></dt><dd><b>Start ▾</b>, <b>With a cushion…</b>: liquid in the tubing before the well flows. From the completion report. More volume takes longer.</dd></div><div data-help-f="wtsl_cush_SG"><dt>Cushion SG <small>1.03</small></dt><dd>Sea water 1.03, brine up to 1.5, diesel about 0.85. A heavier column gives less wellhead pressure at the start.</dd></div><div data-help-f="wtsl_cush_q"><dt>Unload rate <small>1500 BPD</small></dt><dd>What the tanks or the burner can take. V-101 passes only 788 BPD (125 m³/d) of water at the values the page opens with.</dd></div><div data-help-f="wtsl_cush_tbg"><dt>Tubing <small>3-1/2″</small></dt><dd>With the volume it gives the height of the column.</dd></div><div data-help-f="wtsl_cush_depth"><dt>Tubing depth <small>10000 ft</small></dt><dd>Vertical depth of the end of the tubing. The column cannot be higher than that.</dd></div></dl></section>
+<section class="help-sec" id="help-wts-live-marks"><h5>Results and marks</h5>
+<dl class="help-f"><div><dt>Alarm line</dt><dd>The worst alarm with its tag and value, “+2” for the others, then the last message. <b>Alarms and events ▸</b> opens the list.</dd></div><div><dt>Line under the picture</dt><dd>RUNNING or not, speed, surge tank pressure and levels, gauge tank, totals since the start. ▸ marks the side that fills. Press a part for more figures.</dd></div><div><dt>Totals</dt><dd>Oil, water and gas through the separator since the start, and the gas that was flared.</dd></div><div><dt>3D and 2D</dt><dd>The model, or the P&amp;ID with live readings. <b>View ▾</b> has views, colours, labels and readings as the open picture offers them. Under Picture stands the classic drawing.</dd></div><div><dt>Speed and time lost</dt><dd>Press the clock. “×10, runs ×3” means that the computer cannot keep up.</dd></div><div><dt>Keys</dt><dd>Space holds the test, [ and ] change the speed. R starts again, E is the ESD, V changes the picture, F fills the screen, A acknowledges all, ? lists them.</dd></div></dl><dl class="help-f help-verdicts"><div><dt><span class="help-v help-v-warn">⚠</span> “ESD TRIPPED”</dt><dd>A safety trip shut the well in; the cause stands behind it. Cure it first, then <b>Reset ESD</b>. The button stays grey while a trip is active.</dd></div><div><dt><span class="help-v help-v-warn">⚠</span> “ESD CLOSED”</dt><dd>You closed SDV-101 yourself. <b>Reset ESD</b> opens it.</dd></div></dl></section>
+<section class="help-sec" id="help-wts-live-method"><h5>Method</h5>
+<p>The test starts in the steady state of the values on top. Vessels, valves, meters and alarms are then worked out in steps of a quarter second of test time.</p>
+<p>SDV-101 closes in 5 s and opens in 15 s. After a reset the low alarms wait 180 s.</p>
+<p>Shut in, the wellhead pressure builds towards the <b>Highest SITHP</b> of Set-up. It is halfway after 5 minutes.</p>
+<p class="help-note">API RP 14E (erosional velocity).</p>
 </section>
-<section class="help-sec" id="help-wts-steps"><h4>Step by step</h4>
-<ol class="help-steps"><li>Select <b>Well Test Simulator</b> in <b>Well Test &amp; Flowlines</b>: the test <span class="help-co" aria-label="call-out 1">1</span> runs at the values of the line on top <span class="help-co" aria-label="call-out 2">2</span>.<figure class="help-fig" data-help-shot="wts/view"><picture><source media="(max-width: 600px)" srcset="img/wts/view-p.webp?v=cc29b037" width="780" height="1688"><img class="help-img" src="img/wts/view-d.webp?v=53efa2e4" width="1280" height="800" alt="The simulator with its tool row, the ten values and the live P&amp;ID"></picture><figcaption>The page as it opens in 2D</figcaption></figure>
-</li><li>Type new values into the line on top, Tab from one to the next. Yellow = typed, not set yet. <b>Enter</b> sets them all together.</li><li>Read the line under each value: green = there, yellow = on its way or off, red = beyond an alarm limit.</li><li>On <b>Set-up</b> switch equipment in or out <span class="help-co" aria-label="call-out 3">3</span> and give its data beside the switch.<figure class="help-fig" data-help-shot="wts/rigup"><picture><img class="help-img" src="img/wts/rigup-d.webp?v=7c6b87e1" width="1014" height="602" alt="Tab Set-up: switches, equipment data, pipes with velocity"></picture><span class="help-enlarge">Select to enlarge</span><figcaption>Set-up with the desander in</figcaption></figure>
-</li><li><b>Upsets ▾</b> <span class="help-co" aria-label="call-out 4">4</span> makes a valve stick, a pump fail or slugs come. <b>Start ▾</b> begins the test again.<figure class="help-fig" data-help-shot="wts/tb"><picture><img class="help-img" src="img/wts/tb-d.webp?v=1da6277f" width="1014" height="752" alt="Tool row with the Upsets menu open"></picture><span class="help-enlarge">Select to enlarge</span><figcaption>Tool row and the Upsets menu</figcaption></figure>
-</li><li>Press a vessel or valve in the picture: its card has the controls on top, then the readings.<figure class="help-fig" data-help-shot="wts/card"><picture><source media="(max-width: 600px)" srcset="img/wts/card-p.webp?v=33193bcc" width="760" height="834"><img class="help-img" src="img/wts/card-d.webp?v=35b8407f" width="296" height="542" alt="CK-101 card: leg and bean buttons, readings, capacity"></picture><figcaption>CK-101 card</figcaption></figure>
-</li><li>Answer the alarm line over the picture with <b>Ack</b>. After a trip find the cause, then <b>Reset ESD</b>.</li><li>Look at <b>Steady results</b> for velocities and hydrate margin, at <b>Trends &amp; log</b> for what happened.</li></ol>
+<section class="help-sec" id="help-wts-live-limits"><h5>Limits</h5>
+<ul><li>It does not predict what your well gives on a bean: the rates are what you type.</li><li>The test runs on while you are on another tab. It rests while you are on another page, and a reload starts a new one.</li><li>No hydrate plug grows and no liquid freezes: the simulator warns only.</li></ul>
 </section>
-<section class="help-sec" id="help-wts-example"><h4>Worked example</h4>
-<p><b>The default spread (steady results)</b></p>
-<ul><li>WHP (see <a class="bk-x" href="#help-glossary-fwhp">Appendix B</a>) 3000 psig (20684 kPa(g)); 10 MMSCFD (283 10³ Sm³/d), 1000 BPD (159 m³/d) oil, 200 BPD (31.8 m³/d) water; bean (see <a class="bk-x" href="#help-glossary-bean">Appendix B</a>) 32/64; separator 150 psig (1034 kPa(g)).</li></ul>
+<section class="help-sec" id="help-wts-live-example"><h5>Example</h5>
+<p><b>Shut in and open up</b></p>
+<ul><li>At steady flow press <b>ESD</b> and confirm. Let 5 minutes of test time go by, then press <b>Reset ESD</b>.</li></ul>
 <p>Result:</p>
-<ul><li>Choke downstream 157.9 psig (1088.7 kPa(g)), P2/P1 0.057: <b>Critical</b>.</li><li>Maximum rate at this ratio 15.14 MMSCFD (428.72 10³ Sm³/d): no flow limit. Fired duty 0.613 MMBtu/hr (179.653 kW).</li></ul>
+<ul><li>SDV-101 is shut after 5 s. WHP rises from 3000 psig (20684 kPa(g)) to about 3300 psig (22753 kPa(g)).</li><li>After the reset the valve is open again within 15 s.</li></ul>
 <p class="help-note">In Metric mode the page shows the same values converted; the calculation is the same.</p>
 </section>
-<section class="help-sec" id="help-wts-tips"><h4>Tips and pitfalls</h4>
-<p><b>Tips</b></p>
-<ul><li>Use 2D on an older device: it needs no graphics card.</li><li>The test runs on while you are on another tab; a trip is told there too.</li></ul>
-<p><b>Pitfalls</b></p>
-<ul><li>It does not predict what a well makes on a bean: the rates are inputs.</li><li>A yellow value in the line on top is not in the test yet. Leaving the page drops it, and a line at the bottom says so.</li></ul>
-</section>
-<section class="help-sec" id="help-wts-refs"><h4>Standards and references</h4>
-<ul><li>API RP 14E — erosional velocity, C-factor</li></ul>
-</section>
-<section class="help-sec" id="help-wts-related"><h4>Related modules</h4>
-<p class="help-rel">Dual Choke (see <a class="bk-x" href="#help-choke-top">Chapter 3.3</a>) · Choke Performance &amp; Critical Flow (see <a class="bk-x" href="#help-chokeperf-top">Chapter 3.6</a>) · Multiphase Flowline Pressure Drop (see <a class="bk-x" href="#help-flowline-top">Chapter 4.5</a>) · Hydrate Management (see <a class="bk-x" href="#help-hydrate-top">Chapter 7.3</a>) · Separator Retention (see <a class="bk-x" href="#help-sep-top">Chapter 8.1</a>) · Flare Simulation (see <a class="bk-x" href="#help-flare-top">Chapter 9.1</a>)</p>
-</section>
-<section class="help-part" id="help-wts-live"><h4>Live: the running test</h4>
-<section class="help-sec" id="help-wts-live-steps"><h5>Step by step</h5>
-<ol class="help-steps"><li>▶ / ❚❚ or Space plays and stops. The speed goes from ×1 to ×600 ([ and ]). The clock shows the test time; press it for speed and time lost.</li><li><b>Start ▾</b>: <b>At steady flow</b> (R), <b>From empty</b> (after a minute it asks first) or with a cushion (see <a class="bk-x" href="#help-glossary-cushion">Appendix B</a>). The clock, the totals and the record begin again.</li><li><b>3D</b> or <b>2D</b> (V): the CAD model or the P&amp;ID. <b>View ▾</b> has views, colours, labels, pop-up readings and, under Picture, the classic drawings.</li><li>Zoom with −, + and <b>Fit</b> over the picture. ⤢ or F: full screen with tool row and values.</li><li><b>ESD</b> (E) trips SDV-101 after a question, from every tab. It turns into <b>Reset ESD</b>.</li></ol>
-</section>
-<section class="help-sec" id="help-wts-live-results"><h5>Results and verdicts</h5>
-<div class="help-tbl"><table><thead><tr><th>Result</th><th>Meaning</th></tr></thead><tbody><tr><td>Alarm line</td><td>Over the picture: the worst alarm with its value, +2 for the others, <b>Ack</b>; then the last message. <b>Alarms and events ▸</b> opens the list.</td></tr><tr><td>Status line</td><td>Under the picture: running or not, speed, surge tank pressure, levels (▸ = this side fills), gauge tank, totals since T+0. Press a part for its figures.</td></tr></tbody></table>
-</div></section>
-<section class="help-sec" id="help-wts-live-tips"><h5>Tips and pitfalls</h5>
-<p><b>Tips</b></p>
-<ul><li>“×10, runs ×3”: the computer cannot keep up. Choose a lower speed or 2D; the numbers stay right, only the clock is slower.</li><li>Every trip closes SDV-101 (5 s; 15 s to open, then 180 s grace), except LSHH-301, LSHH-202 and the LCV-201 / LCV-202 low-low.</li><li>Shut in, WHP builds towards 1.2 × WHP (time constant 300 s).</li><li>A acknowledges all; ? shows the keys; Esc closes. In a low window View ▾ has the tanks and totals.</li></ul>
-</section>
+<section class="help-sec" id="help-wts-live-problems"><h5>Problems</h5>
+<dl class="help-f"><div><dt>Reset ESD is grey or refused</dt><dd>A trip is still active. The tooltip or the message names it, for example a full oil bucket. Cure that first.</dd></div><div><dt>The clock runs slower than the speed I chose</dt><dd>The computer cannot keep up. The numbers stay right. Take a lower speed or 2D.</dd></div><div><dt>There is no 3D</dt><dd>The device has no graphics support for it. 2D shows the same readings.</dd></div><div><dt>I acknowledged the alarm and it is still there</dt><dd>Ack says that you saw it. It goes when the cause is gone.</dd></div><div><dt>On a phone the menus are missing</dt><dd>They stand in <b>More ▾</b>.</dd></div></dl></section>
+<p class="help-rel">See also: course (see <a class="bk-x" href="#bk-ch-11">Chapter 11</a>) · scenarios (see <a class="bk-x" href="#bk-ch-12">Chapter 12</a>)</p>
 </section>
 <section class="help-part" id="help-wts-strip"><h4>The ten values on top</h4>
-<section class="help-sec" id="help-wts-strip-steps"><h5>Step by step</h5>
-<ol class="help-steps"><li>Type a value, Tab to the next, change as many as you need. ↑ and ↓ change by a step.</li><li><b>Enter</b> in any of them, or <b>Set 2 values</b>, gives them all to the test at the same moment: one line for the rates, one for the bean in the record.</li><li><b>Esc</b> brings back the value that is set.</li><li>Another unit: press the unit or type it, “165 bar”. The box shows the converted value; Enter there sets it at once, Tab only puts it into the field.</li></ol>
+<section class="help-sec" id="help-wts-strip-quick"><h5>Quick start</h5>
+<ol class="help-steps"><li>Press a value, type the new one, then Tab to the next. Yellow means: typed, not in the test yet.</li><li>Change all you need, for example <b>WHP</b>, <b>Gas</b> and <b>Bean</b>. Press <b>Enter</b> once: the test gets them together.</li><li>Read the line under each value. Green: there. Yellow: on its way or off. Red: beyond an alarm limit.</li><li>You know the GOR or the water cut? Type it into its dashed field and the rate follows.</li><li>Another unit: type it with the number, “165 bar”. <b>Esc</b> brings back the value that is set.</li></ol>
 </section>
-<section class="help-sec" id="help-wts-strip-inputs"><h5>Inputs</h5>
-<div class="help-tbl"><table><thead><tr><th>Input</th><th>Default</th><th>What to enter</th></tr></thead><tbody><tr><td>Wellhead Pressure</td><td>3000 psig (20684 kPa(g))</td><td>WHP: flowing pressure upstream of the choke.</td></tr><tr><td>Wellhead Temp</td><td>180 °F (82.2 °C)</td><td>WHT: moves the hydrate margin behind the choke.</td></tr><tr><td>Gas Rate</td><td>10 MMSCFD (283 10³ Sm³/d)</td><td>Total gas of the well.</td></tr><tr><td>Condensate / Oil</td><td>1000 BPD (159 m³/d)</td><td>Stock-tank rate.</td></tr><tr><td>Water Rate</td><td>200 BPD (31.8 m³/d)</td><td>A typed rate never moves another rate.</td></tr><tr><td>Outlet Temp</td><td>150 °F (65.6 °C)</td><td>Heater out: set point of <span class="help-nw">H-101</span>.</td></tr><tr><td>Operating Pressure</td><td>150 psig (1034 kPa(g))</td><td>Sep P: set point of <span class="help-nw">PCV-101</span>. The alarms follow: PAH = SP + max(10 %, 15 psi (103 kPa)), PSHH = SP + max(20 %, 25 psi (172 kPa)).</td></tr></tbody></table>
-</div></section>
-<section class="help-sec" id="help-wts-strip-results"><h5>Results and verdicts</h5>
-<div class="help-tbl"><table><thead><tr><th>Result</th><th>Meaning</th></tr></thead><tbody><tr><td>Dashed values</td><td>GOR (see <a class="bk-x" href="#help-glossary-gor">Appendix B</a>) and water cut, worked out from the rates. Type a GOR and it moves the older one of gas and oil; a water cut moves the water. The moved field says “was 1000”.</td></tr><tr><td>The pin</td><td>Holds the ratio: from then on the rates follow each other.</td></tr><tr><td>Reading</td><td>Under the value: what flows now. Yellow with an arrow, 2,812→2,400: on its way. Yellow without: off by more than 5 % (water, water cut, GOR 10 %). The liquid meters swing with the dump valves; that alone is not yellow.</td></tr></tbody></table>
-</div></section>
-<section class="help-sec" id="help-wts-strip-tips"><h5>Tips and pitfalls</h5>
-<p><b>Tips</b></p>
-<ul><li>The reading of the gas lags: its meter averages 10 min. “10.6→17.7” shows the meter and the gas that flows now.</li><li>A pale value: its item is out of the spread, or the well is shut in. The tooltip says which.</li></ul>
-<p><b>Pitfalls</b></p>
-<ul><li>Raise the rate before you open the bean and the well is flow-limited for a while: set both with one Enter.</li></ul>
+<section class="help-sec" id="help-wts-strip-fields"><h5>Fields</h5>
+<dl class="help-f"><div data-help-f="wts_Pwh"><dt>WHP <small>3000 psig (20684 kPa(g))</small></dt><dd>Flowing wellhead pressure upstream of the choke, from the data header. Not the separator or the line pressure. More WHP passes more gas through the same bean.</dd></div><div data-help-f="wts_Twh"><dt>WHT <small>180 °F (82.2 °C)</small></dt><dd>Flowing wellhead temperature. On a cold well the choke outlet freezes first: at 60 °F (15.6 °C) it falls to -18 °F (-27.8 °C).</dd></div><div data-help-f="wts_Qg"><dt>Gas <small>10 MMSCFD (283 10³ Sm³/d)</small></dt><dd>All gas of the well at standard conditions. It sets the load of choke, pipes and flare.</dd></div><div data-help-f="wts_Qo"><dt>Oil <small>1000 BPD (159 m³/d)</small></dt><dd>Stock-tank oil or condensate. With 0 there is no GOR and no water cut.</dd></div><div data-help-f="wts_Qw"><dt>Water <small>200 BPD (31.8 m³/d)</small></dt><dd>A typed rate never moves another rate, unless a ratio is held.</dd></div><div><dt>GOR <small>worked out</small></dt><dd>Gas ÷ oil. A typed GOR acts once: it moves the older one of gas and oil.</dd></div><div><dt>Water cut <small>worked out</small></dt><dd>Water ÷ (oil + water), 0 to 99 %. A typed water cut moves the water.</dd></div><div data-help-f="wts_bean"><dt>Adjustable choke bean <small>32</small></dt><dd>In 64ths of an inch, 4 to 128. “Adj” beside Bean opens both legs: see CK-101 (see <a class="bk-x" href="#help-wts-choke">Chapter 11.1</a>).</dd></div><div data-help-f="wts_beanFix"><dt>Positive (fixed) choke bean <small>24</small></dt><dd>In 64ths, stamped on the bean. Change it while its leg stands by, as on the job.</dd></div><div data-help-f="wts_Thtr"><dt>Heater out <small>150 °F (65.6 °C)</small></dt><dd>Set point of the line heater H-101. High enough to stay clear of hydrates up to the flare.</dd></div><div data-help-f="wts_Psep"><dt>Sep P <small>150 psig (1034 kPa(g))</small></dt><dd>Set point of PCV-101. Separator into a production line: take the line pressure plus the loss up to the tie-in. The separator alarms move with it.</dd></div></dl></section>
+<section class="help-sec" id="help-wts-strip-marks"><h5>Results and marks</h5>
+<dl class="help-f"><div><dt>Reading</dt><dd>What the test does now. “2,812→2,400” is on its way to the new value.</dd></div><div><dt>Set 5 values</dt><dd>The button over the picture does the same as Enter and counts what waits.</dd></div><div><dt>“was 1000”</dt><dd>The field that a ratio moved, and what stood there before.</dd></div><div><dt>The pin in GOR and Water cut</dt><dd>Holds the ratio: gas and oil, or water and oil, then follow each other.</dd></div><div><dt>A pale value</dt><dd>It does not count now: the item is out of the spread or the well is shut in. The tooltip says which.</dd></div></dl></section>
+<section class="help-sec" id="help-wts-strip-method"><h5>Method</h5>
+<p>A reading turns yellow after 60 s off by more than 5 % (water, water cut and GOR: 10 %). It is green again below 3 %. Beyond an alarm limit it is red at once.</p>
+<p>The gas meter averages 10 minutes. “10.6→17.7” shows the meter, then the gas that flows now.</p>
+<p>The liquid meters swing with the dump valves. That alone is not yellow.</p>
+<p>PAH-101 stands at the set point + 10 %, at least 15 psi (103 kPa). PSHH-101 stands at + 20 %, at least 25 psi (172 kPa).</p>
 </section>
+<section class="help-sec" id="help-wts-strip-limits"><h5>Limits</h5>
+<ul><li>A value out of range is refused with the range, and nothing is set.</li><li>Leaving the page drops values that wait. A line at the bottom names them.</li></ul>
+</section>
+<section class="help-sec" id="help-wts-strip-example"><h5>Example</h5>
+<p><b>A new choke size and its rates</b></p>
+<ul><li>WHP 2400 psig (16547 kPa(g)), Gas 18 MMSCFD (510 10³ Sm³/d), GOR 6923 SCF/STB (1233 Sm³/Sm³), Water cut 26 %, Bean 48. Then <b>Enter</b>.</li></ul>
+<p>Result:</p>
+<ul><li>Oil 2600 BPD (413 m³/d) and water 914 BPD (145 m³/d) stand there before you press Enter.</li><li>The bean passes 27.46 MMSCFD (777.58 10³ Sm³/d), so it does not limit. The pipe from the heater to the separator is too small: 110 % of its velocity limit.</li></ul>
+<p class="help-note">In Metric mode the page shows the same values converted; the calculation is the same.</p>
+</section>
+<section class="help-sec" id="help-wts-strip-problems"><h5>Problems</h5>
+<dl class="help-f"><div><dt>I raised the rate and got a choke alarm</dt><dd>The rate came before the bean. Type both and press <b>Enter</b> once.</dd></div><div><dt>My GOR changed the gas, I wanted the oil</dt><dd>The rate typed longest ago moves. Type the gas first, then the GOR.</dd></div><div><dt>Which pressure do I put into Sep P?</dt><dd>The set point of the separator, never the flowing wellhead or tubing pressure: that one is WHP. See flowing to a production line (see <a class="bk-x" href="#help-fs-FS-2">Chapter 12</a>).</dd></div><div><dt>The water reading jumps</dt><dd>The dump valve opens and shuts. Look at the totals or at <b>Trends &amp; log</b>.</dd></div></dl></section>
+<p class="help-rel">See also: wts:choke · Choke Performance &amp; Critical Flow (see <a class="bk-x" href="#help-chokeperf-top">Chapter 3.6</a>) · Unit Conversions (see <a class="bk-x" href="#help-units-top">Chapter 10.10</a>)</p>
 </section>
 <section class="help-part" id="help-wts-upsets"><h4>Upsets</h4>
-<section class="help-sec" id="help-wts-upsets-steps"><h5>Step by step</h5>
-<ol class="help-steps"><li>Open <b>Upsets ▾</b> and tick one: slug flow and sand first, then the faults of each vessel. The button shows how many are on.</li><li>Watch the alarm line, find the cause, cure it: another inlet, a lower rate, the ESD.</li><li>Take the tick away to repair the valve.</li></ol>
+<section class="help-sec" id="help-wts-upsets-quick"><h5>Quick start</h5>
+<ol class="help-steps"><li>Start from steady flow at ×10, so that you see what changes.</li><li>Open <b>Upsets ▾</b> and tick one, for example <b>LCV-102 stuck closed</b>. The button counts how many are on.</li><li>Go to the reading that moves first, before the alarm comes: here the oil bucket on the V-101 card.</li><li>Act as on the job: cut the rate, change the inlet or press <b>ESD</b>.</li><li>Take the tick away: the valve is repaired. Then <b>Reset ESD</b>.</li></ol>
+<figure class="help-fig" data-help-shot="wts/tb"><picture><img class="help-img" src="img/wts/tb-d.webp?v=1da6277f" width="1014" height="752" alt="Tool row with the Upsets menu open"></picture><span class="help-enlarge">Select to enlarge</span><figcaption>Tool row and the Upsets menu</figcaption></figure>
 </section>
-<section class="help-sec" id="help-wts-upsets-tips"><h5>Tips and pitfalls</h5>
-<p><b>Tips</b></p>
-<ul><li>Faults of equipment that is not in the spread wait in the last row; they act once the item is in.</li><li>Slugs: watch LSHH-101 and the gauge tanks. PCV-101 stuck shut: the separator trips on PSHH-101 within a minute at the default rate.</li><li>More than one upset at a time is hard to read: begin with one.</li></ul>
+<section class="help-sec" id="help-wts-upsets-fields"><h5>Fields</h5>
+<dl class="help-f"><div><dt>Slug flow <small>off</small></dt><dd>Gas and liquid come in slugs, about every 2 minutes. The separator pressure swings by a few psi, the liquid meters by more.</dd></div><div><dt>Sand / proppant flow-back (clean-up) <small>off</small></dt><dd>Much sand at first, less every hour. Without the desander all of it goes through the bean.</dd></div><div><dt>PCV-101 stuck closed <small>off</small></dt><dd>The gas has no way out: PSHH-101 shuts the well in within seconds.</dd></div><div><dt>PCV-101 stuck open <small>off</small></dt><dd>The separator pressure falls to the flare header: PAL-101. Metering and dumping suffer.</dd></div><div><dt>LCV-102 stuck open <small>off</small></dt><dd>The oil bucket runs empty and gas blows into the surge tank. PSHH-201 trips in less than a minute.</dd></div><div><dt>LCV-102 stuck closed <small>off</small></dt><dd>The oil bucket fills: LAH-102 after about 3 minutes, then LSHH-102 trips.</dd></div><div><dt>LCV-101 stuck closed <small>off</small></dt><dd>The water level rises: LAHH-101 after about 19 minutes, then water goes over the weir into the oil. No trip.</dd></div><div><dt>LCV-201 stuck closed (surge transfer) <small>off</small></dt><dd>The surge tank fills. LAH-201 comes after about 49 minutes, the trip LSHH-201 6 minutes later.</dd></div><div><dt>P-201 failed (gauge tank pump) <small>off</small></dt><dd>The gauge tanks cannot be emptied. The well shuts in after about 3½ hours.</dd></div><div><dt>Faults of DS-101 and T-202 <small>off</small></dt><dd>In the last row while the item is not in the spread. They act as soon as it is.</dd></div></dl></section>
+<section class="help-sec" id="help-wts-upsets-marks"><h5>Results and marks</h5>
+<dl class="help-f"><div><dt>Alarm line</dt><dd>The alarm with its value. The cause is often another reading: a dump that stays at 0, a level that only rises.</dd></div><div><dt>Record</dt><dd><b>Trends &amp; log</b> keeps the upset, the alarms and what you did, with their times.</dd></div></dl></section>
+<section class="help-sec" id="help-wts-upsets-method"><h5>Method</h5>
+<p>A stuck valve keeps its place whatever its controller asks. All other controls, alarms and trips go on working.</p>
+<p>The times are those of the values the page opens with. Twice the rate halves them.</p>
 </section>
+<section class="help-sec" id="help-wts-upsets-limits"><h5>Limits</h5>
+<ul><li>No leak, no fire, no failure of a transmitter or a trip.</li><li>Two upsets at a time are hard to read. Begin with one.</li></ul>
+</section>
+<section class="help-sec" id="help-wts-upsets-example"><h5>Example</h5>
+<p><b>The oil dump valve does not open</b></p>
+<ul><li>After 10 minutes of steady flow tick <b>LCV-102 stuck closed</b>.</li></ul>
+<p>Result:</p>
+<ul><li>LAH-102 after about 3 minutes at 48 %, LSHH-102 at 52 % half a minute later: the well is shut in.</li><li><b>Reset ESD</b> is refused until the tick is gone and the bucket is down.</li></ul>
+<p class="help-note">In Metric mode the page shows the same values converted; the calculation is the same.</p>
+</section>
+<section class="help-sec" id="help-wts-upsets-problems"><h5>Problems</h5>
+<dl class="help-f"><div><dt>The upset does not show</dt><dd>Look at the clock: is the test on hold? Slow upsets need ×60.</dd></div><div><dt>The upset is gone but the alarm stays</dt><dd>Levels need time. The alarm goes when the value is back below its limit.</dd></div><div><dt>How do I end everything at once?</dt><dd>Take the ticks away and press <b>Start ▾</b>, <b>At steady flow</b>.</dd></div></dl></section>
+<p class="help-rel">See also: course (see <a class="bk-x" href="#bk-ch-11">Chapter 11</a>) · wts:separator · wts:trends</p>
 </section>
 <section class="help-part" id="help-wts-setup"><h4>Set-up: equipment, lines, fluid</h4>
-<section class="help-sec" id="help-wts-setup-what"><h5>What it does</h5>
-<p>Left the switches, beside each switch the data of that item. Right the pipes, the fluid and the limits. A value counts when you leave the field.</p>
+<section class="help-sec" id="help-wts-setup-quick"><h5>Quick start</h5>
+<ol class="help-steps"><li>Left: switch each item of your spread in or out. Its data stand in the same line.</li><li><b>Pipe Segments</b>: pick size and schedule of each line and type its length.</li><li>Read <b>Of limit</b> at the end of each line. Over 80 % is yellow, over 100 % red: one size up.</li><li><b>Fluid and limits</b>: type <b>Gas SG</b> and <b>Oil gravity</b> of your well.</li><li>Type the measured <b>Highest SITHP</b>. Ratings are checked against it.</li></ol>
+<figure class="help-fig" data-help-shot="wts/rigup"><picture><img class="help-img" src="img/wts/rigup-d.webp?v=7c6b87e1" width="1014" height="602" alt="Tab Set-up: switches, equipment data, pipes with velocity"></picture><span class="help-enlarge">Select to enlarge</span><figcaption>Set-up with the desander in</figcaption></figure>
 </section>
-<section class="help-sec" id="help-wts-setup-steps"><h5>Step by step</h5>
-<ol class="help-steps"><li>Switch an item, then fill its line. Grey means that the item is out; its values wait.</li><li>Size the pipes: velocity and share of the limit stand at the end of each line. Yellow above 80 %, red above 100 %: one size up, or a lower rate.</li><li>Give the fluid: gas and oil gravity.</li></ol>
+<section class="help-sec" id="help-wts-setup-fields"><h5>Fields</h5>
+<dl class="help-f"><div data-help-f="wts_nps1"><dt>NPS <small>by line</small></dt><dd>Nominal size of the line. The six lines stand in the order of the flow. The rows further down are filled in the same way.</dd></div><div data-help-f="wts_sch1"><dt>Schedule <small>40</small></dt><dd>From the line list. SCH 160 has a much smaller bore than SCH 40.</dd></div><div data-help-f="wts_len1"><dt>Length <small>50 ft (15.2 m)</small></dt><dd>Length of the line with its bends. It moves the pressure loss, not the velocity.</dd></div><div data-help-f="wts_SGg"><dt>Gas SG <small>0.65</small></dt><dd>Air = 1, from the gas analysis. A heavier gas passes less through the bean and makes hydrates earlier.</dd></div><div data-help-f="wts_API"><dt>Oil gravity <small>35 °API</small></dt><dd>At 60 °F (15.6 °C), from the hydrometer.</dd></div><div data-help-f="wts_Cfac"><dt>C-factor <small>100</small></dt><dd>100 for clean service, 125 to 150 with inhibitor, less with sand. All velocity limits move with it.</dd></div><div data-help-f="wts_eps"><dt>Roughness <small>0.0018 in (0.046 mm)</small></dt><dd>New steel pipe. Corroded pipe has more and loses more pressure.</dd></div><div data-help-f="wts_lineLaw"><dt>Line pressure drop <small>Homogeneous</small></dt><dd>Beggs &amp; Brill counts gas and liquid apart. It is slower and changes the losses a little.</dd></div><div data-help-f="wts_ckLaw"><dt>CK-101 flow <small>API 14B gas nozzle</small></dt><dd>Sachdeva also counts the liquid. It is provisional: compare only.</dd></div><div data-help-f="wts_sandPptb"><dt>In the liquid <small>0</small></dt><dd>“lb per 1,000 bbl” of liquid, from the shake-outs. 0 = no sand.</dd></div><div data-help-f="wts_sandGas"><dt>In the gas <small>0</small></dt><dd>Sand per gas volume, for a dry gas well.</dd></div><div data-help-f="wts_sandD50"><dt>Median size <small>150</small></dt><dd>Half of the sand is finer. Below about 40 µm the desander lets much of it through.</dd></div><div data-help-f="wts_SITHP"><dt>Highest SITHP <small>1.2 × WHP</small></dt><dd>SITHP (see <a class="bk-x" href="#help-glossary-sithp">Appendix B</a>): the wellhead pressure of a long shut-in. The test builds up to it, and the ratings of DS-101 and between two chokes are checked against it.</dd></div></dl></section>
+<section class="help-sec" id="help-wts-setup-marks"><h5>Results and marks</h5>
+<dl class="help-f"><div><dt>Velocity, Of limit</dt><dd>From the last steady calculation, for the rig-up in line. With V-101 out they are those of the whole well stream.</dd></div><div><dt>Grey row</dt><dd>The item is out. Its values wait and can be typed.</dd></div><div><dt>Standby 24/64″</dt><dd>The bean of the choke that stands by. Press it to change it.</dd></div></dl></section>
+<section class="help-sec" id="help-wts-setup-method"><h5>Method</h5>
+<p>The velocity limit is C ÷ √(density of the mixture), after API RP 14E. The transfer line to the gauge tank has a fixed limit of 10 ft/s (3.05 m/s).</p>
+<p>A value counts as you type it and changes the running test.</p>
 </section>
-<section class="help-sec" id="help-wts-setup-inputs"><h5>Inputs</h5>
-<div class="help-tbl"><table><thead><tr><th>Input</th><th>Default</th><th>What to enter</th></tr></thead><tbody><tr><td>Pipe Segments</td><td></td><td>NPS, schedule and length of the six lines.</td></tr><tr><td>Gas SG</td><td>0.65</td><td></td></tr><tr><td>Oil API Gravity</td><td>35</td><td></td></tr><tr><td>C-Factor</td><td>100</td><td>100 clean; 125 to 150 inhibited. It moves every velocity limit.</td></tr><tr><td>Pipe Roughness</td><td>0.0018 in (0.046 mm)</td><td></td></tr><tr><td>Line ΔP law</td><td>Homogeneous</td><td>Beggs &amp; Brill also separates gas and liquid; slower.</td></tr><tr><td><span class="help-nw">CK-101</span> law</td><td>API 14B</td><td>Sachdeva is provisional.</td></tr><tr><td>Sand rate, liquid</td><td>0</td><td>lb per thousand barrels, from the shake-outs.</td></tr><tr><td>Sand rate, gas</td><td>0</td><td>Per gas volume.</td></tr><tr><td>Sand median size</td><td>150</td><td>Finer sand passes the desander.</td></tr><tr><td>Max shut-in wellhead pressure</td><td>blank</td><td>SITHP (see <a class="bk-x" href="#help-glossary-sithp">Appendix B</a>); blank = 1.2 × WHP. Ratings are checked against it, so enter the measured one.</td></tr></tbody></table>
-</div></section>
+<section class="help-sec" id="help-wts-setup-limits"><h5>Limits</h5>
+<ul><li>Straight pipes only: no risers and no hoses.</li><li>The desander pressure drop is in the live test, not in the steady calculation.</li></ul>
+</section>
+<section class="help-sec" id="help-wts-setup-example"><h5>Example</h5>
+<p><b>Is a 4-inch line to the separator enough?</b></p>
+<ul><li>Set <b>NPS</b> of the line from the heater to the separator from 6″ to 4″.</li></ul>
+<p>Result:</p>
+<ul><li>The velocity rises from 59.3 ft/s (18.1 m/s) to 129 ft/s (39.3 m/s), 121 % of the limit. The number turns red: stay with 6″.</li></ul>
+<p class="help-note">In Metric mode the page shows the same values converted; the calculation is the same.</p>
+</section>
+<section class="help-sec" id="help-wts-setup-problems"><h5>Problems</h5>
+<dl class="help-f"><div><dt>A line is red but the pipe is fixed</dt><dd>Cut the rate or raise the separator pressure: the gas gets denser and slower.</dd></div><div><dt>Which C-factor do I take?</dt><dd>The one of your company rule. Without one take 100.</dd></div><div><dt>Where are bean, rates and pressures?</dt><dd>In the ten values on top, on every tab.</dd></div></dl></section>
+<p class="help-rel">See also: Multiphase Flowline Pressure Drop (see <a class="bk-x" href="#help-flowline-top">Chapter 4.5</a>) · Pipe Sizing (see <a class="bk-x" href="#help-pipesz-top">Chapter 4.7</a>) · wts:results</p>
 </section>
 <section class="help-part" id="help-wts-rigup"><h4>Items in and out of the spread</h4>
-<section class="help-sec" id="help-wts-rigup-steps"><h5>Step by step</h5>
-<ol class="help-steps"><li>Use the switches on <b>Set-up</b> or <b>Rig-up ▾</b> in the tool row; the test goes on.</li><li>Read the <b>Note</b> lines: they say where the flow goes now.</li><li><b>Restore full rig-up</b> puts all back.</li></ol>
+<section class="help-sec" id="help-wts-rigup-quick"><h5>Quick start</h5>
+<ol class="help-steps"><li>Open <b>Rig-up ▾</b>, or the switches on <b>Set-up</b>. The test goes on meanwhile.</li><li>Press an item to take it out or put it in. ✓ means in the spread.</li><li>Read what stands behind its name: “→ T-301” says where its flow goes now.</li><li>Read the <b>Note</b> lines on Set-up: they say what is lost, for example the meters without V-101.</li><li><b>Restore full rig-up</b> puts the standard spread back.</li></ol>
 </section>
-<section class="help-sec" id="help-wts-rigup-tips"><h5>Tips and pitfalls</h5>
-<p><b>Tips</b></p>
-<ul><li>An item out passes its flow on: H-101 → V-101 → T-201 (or burner, production line) → T-202 / T-301 → P-201 → export. P-201 out: gravity drain; FS-401 out: export line + vent.</li><li>Both surge tanks empty through LCV-201 and LCV-202 on their own pressure: no pump. Optional, out by default: DS-101, T-202, CK-102.</li><li>A switch that is grey says why in its tooltip.</li><li>Saved in project files; the steady results do not use it for rates.</li></ul>
+<section class="help-sec" id="help-wts-rigup-fields"><h5>Fields</h5>
+<dl class="help-f"><div><dt>SDV-101, CK-101 <small>always in</small></dt><dd>The ESD valve and the choke cannot be taken out.</dd></div><div><dt>H-101 Line heater <small>in</small></dt><dd>Out: the stream goes past it and stays as cold as behind the choke.</dd></div><div><dt>V-101 Test separator <small>in</small></dt><dd>Out: the whole stream goes to the place chosen in its row. No meters, no GOR, no batches.</dd></div><div><dt>T-201 Surge tank <small>in</small></dt><dd>Out: V-101 dumps into T-202, or straight into the gauge tank.</dd></div><div><dt>T-301 Gauge tank <small>in</small></dt><dd>Out: the surge tank empties through P-201 to export.</dd></div><div><dt>P-201 Transfer pump <small>in</small></dt><dd>Out: the gauge tank drains by gravity, slower.</dd></div><div><dt>FS-401 Flare <small>in</small></dt><dd>Out: separator gas goes to the export line, tank gas to the vent.</dd></div><div><dt>DS-101, CK-102, T-202 <small>out</small></dt><dd>Desander, heater inlet choke and second surge tank: only when your job has them.</dd></div></dl></section>
+<section class="help-sec" id="help-wts-rigup-marks"><h5>Results and marks</h5>
+<dl class="help-f"><div><dt>Configuration</dt><dd>What is out, and which optional items are in.</dd></div><div><dt>T-201 → T-301 transfer</dt><dd>The state of LCV-201 and the pressure that drives the liquid.</dd></div><div><dt>A grey switch</dt><dd>It cannot be used now; the line under its name says why.</dd></div></dl></section>
+<section class="help-sec" id="help-wts-rigup-method"><h5>Method</h5>
+<p>The flow of an item that is out goes on to the next one: H-101 → V-101 → T-201 → T-202 or T-301 → P-201 → export.</p>
+<p>The surge tanks empty by their own pressure through LCV-201 and LCV-202. There is no pump between surge tank and gauge tank.</p>
+<p>The choice is saved with the project.</p>
 </section>
+<section class="help-sec" id="help-wts-rigup-limits"><h5>Limits</h5>
+<ul><li><b>Restore full rig-up</b> does not take out DS-101, CK-102 or T-202. Switch them out yourself.</li><li>V-101 and FS-401 cannot both be out when the stream goes to the burner.</li></ul>
+</section>
+<section class="help-sec" id="help-wts-rigup-example"><h5>Example</h5>
+<p><b>Work without a surge tank</b></p>
+<ul><li><b>Rig-up ▾</b>, <b>T-201 Surge tank</b>.</li></ul>
+<p>Result:</p>
+<ul><li>Behind the name stands “Out of rig-up → T-301”. The note says that the gas left in the oil comes out at T-301.</li></ul>
+<p class="help-note">In Metric mode the page shows the same values converted; the calculation is the same.</p>
+</section>
+<section class="help-sec" id="help-wts-rigup-problems"><h5>Problems</h5>
+<dl class="help-f"><div><dt>The well shut in when I took V-101 out</dt><dd>At your gas rate the surge tank cannot take the whole stream. Choose the burner or a line first: V-101 (see <a class="bk-x" href="#help-wts-separator">Chapter 11.1</a>).</dd></div><div><dt>CK-102 went out by itself</dt><dd>It sits on the inlet of H-101 and goes out with it.</dd></div><div><dt>Do the steady results follow?</dt><dd>Yes for H-101, V-101, CK-102 and the tanks. A line under the warnings names what they leave out.</dd></div></dl></section>
+<p class="help-rel">See also: FS-1 (see <a class="bk-x" href="#help-fs-FS-1">Chapter 12</a>) · FS-2 (see <a class="bk-x" href="#help-fs-FS-2">Chapter 12</a>) · FS-5 (see <a class="bk-x" href="#help-fs-FS-5">Chapter 12</a>)</p>
 </section>
 <section class="help-part" id="help-wts-choke"><h4>CK-101 choke manifold</h4>
-<section class="help-sec" id="help-wts-choke-steps"><h5>Step by step</h5>
-<ol class="help-steps"><li>The bean of the leg in service stands in the line on top. <b>Adj</b> ▾ beside it opens both legs.</li><li>Type a bean for the leg on standby: the test does not notice. <b>Put in service</b> swaps the legs, as you do it on the job.</li><li>Or press the leg in the picture.</li></ol>
+<section class="help-sec" id="help-wts-choke-quick"><h5>Quick start</h5>
+<ol class="help-steps"><li>The bean of the leg in service stands on top under <b>Bean</b>.</li><li>Press “Adj” beside it. The cell opens with both legs, each on its own line.</li><li>Type the bean of the leg that stands by. The running test does not notice.</li><li>Press <b>Put in service</b>: the legs change over, as on the job.</li><li>Read <b>Capacity</b> on the CK-101 card: it has to stand above your gas rate.</li></ol>
+<figure class="help-fig" data-help-shot="wts/card"><picture><source media="(max-width: 600px)" srcset="img/wts/card-p.webp?v=33193bcc" width="760" height="834"><img class="help-img" src="img/wts/card-d.webp?v=35b8407f" width="296" height="542" alt="CK-101 card: leg and bean buttons, readings, capacity"></picture><figcaption>CK-101 card</figcaption></figure>
 </section>
-<section class="help-sec" id="help-wts-choke-inputs"><h5>Inputs</h5>
-<div class="help-tbl"><table><thead><tr><th>Input</th><th>Default</th><th>What to enter</th></tr></thead><tbody><tr><td>Adjustable choke bean</td><td>32/64</td><td>Checked against the gas rate only: too small, and all three rates are cut by the same factor and <span class="help-nw">CK-101</span> raises CHOKE_LIMIT.</td></tr><tr><td>Positive (fixed) choke bean</td><td>24/64</td><td>In the field, change it on standby.</td></tr><tr><td>Choke in service</td><td>Adjustable choke</td><td></td></tr><tr><td>Discharge Coef</td><td>0.85</td><td>The rate goes with it in a straight line.</td></tr></tbody></table>
-</div></section>
-<section class="help-sec" id="help-wts-choke-results"><h5>Results and verdicts</h5>
-<ul class="help-verdicts"><li><span class="help-v help-v-warn">⚠</span> Larger bean or lower rate.</li><li><span class="help-v help-v-warn">⚠</span> Separator at or above the choke inlet pressure.</li></ul>
+<section class="help-sec" id="help-wts-choke-fields"><h5>Fields</h5>
+<dl class="help-f"><div data-help-f="wts_ckLeg"><dt>Choke in service <small>Adjustable choke</small></dt><dd>The leg the well flows through. The adjustable choke to find the rate, the positive one to hold it.</dd></div><div data-help-f="wts_Cd"><dt>Cd <small>0.85</small></dt><dd>Discharge coefficient of the bean. The capacity goes with it in a straight line: 0.80 passes 6 % less.</dd></div></dl></section>
+<section class="help-sec" id="help-wts-choke-marks"><h5>Results and marks</h5>
+<dl class="help-f"><div><dt>Regime</dt><dd>CRITICAL: the rate does not depend on the pressure behind the choke. SUBCRITICAL: it does.</dd></div><div><dt>Capacity</dt><dd>The most gas this bean passes at this WHP. The bar shows how much of it you use.</dd></div><div><dt>J-T ΔT, Outlet T</dt><dd>Cooling by the pressure drop, and what is left behind the choke. See H-101 (see <a class="bk-x" href="#help-wts-heater">Chapter 11.1</a>).</dd></div><div><dt>Choke erosion</dt><dd>Only with sand. A figure to compare cases, not the life of a bean.</dd></div><div><dt>−, +</dt><dd>The adjustable bean changes by 4/64, the positive one by 2/64.</dd></div></dl><dl class="help-f help-verdicts"><div><dt><span class="help-v help-v-warn">⚠</span> “Choke is flow-limited”</dt><dd>The bean is too small for the gas rate: gas, oil and water are all cut alike. Take a larger bean or type the rate it really gives.</dd></div><div><dt><span class="help-v help-v-warn">⚠</span> “no flow possible”</dt><dd>The separator pressure is above the pressure before the choke. Correct WHP or Sep P.</dd></div></dl></section>
+<section class="help-sec" id="help-wts-choke-method"><h5>Method</h5>
+<p>Gas through a nozzle after API 14B. Critical flow begins when the pressure behind falls below about 0.55 of the pressure before the choke.</p>
+<p>The capacity goes with the area of the bean: twice the diameter passes four times the gas.</p>
 </section>
+<section class="help-sec" id="help-wts-choke-limits"><h5>Limits</h5>
+<ul><li>Only the gas is checked against the bean. Liquid alone is never limited, but for the cushion.</li><li>The rates are yours. In a real well a smaller bean also raises WHP.</li></ul>
+</section>
+<section class="help-sec" id="help-wts-choke-example"><h5>Example</h5>
+<p><b>Change over to the positive choke</b></p>
+<ul><li>Type 28 as positive bean, then <b>Put in service</b>.</li></ul>
+<p>Result:</p>
+<ul><li>The positive leg is in service. The capacity falls from 15.14 MMSCFD (428.72 10³ Sm³/d) to 11.59 MMSCFD (328.19 10³ Sm³/d), still more than the 10 MMSCFD (283 10³ Sm³/d) that flow.</li></ul>
+<p class="help-note">In Metric mode the page shows the same values converted; the calculation is the same.</p>
+</section>
+<section class="help-sec" id="help-wts-choke-problems"><h5>Problems</h5>
+<dl class="help-f"><div><dt>Oil and water fell too when the choke limited</dt><dd>The whole stream goes through the bean. When the gas does not pass, nothing does.</dd></div><div><dt>My bean is in the middle of two sizes</dt><dd>Type any whole number of 64ths. The real rate decides: see Choke Performance &amp; Critical Flow (see <a class="bk-x" href="#help-chokeperf-top">Chapter 3.6</a>).</dd></div><div><dt>What does critical mean for the test?</dt><dd>The separator can swing without moving the well. See critical flow (see <a class="bk-x" href="#help-glossary-critical">Appendix B</a>).</dd></div></dl></section>
+<p class="help-rel">See also: Dual Choke (see <a class="bk-x" href="#help-choke-top">Chapter 3.3</a>) · Choke Performance &amp; Critical Flow (see <a class="bk-x" href="#help-chokeperf-top">Chapter 3.6</a>) · Choke Conversions (see <a class="bk-x" href="#help-chokecnv-top">Chapter 3.5</a>)</p>
 </section>
 <section class="help-part" id="help-wts-ck2"><h4>CK-102 heater inlet choke</h4>
-<section class="help-sec" id="help-wts-ck2-steps"><h5>Step by step</h5>
-<ol class="help-steps"><li>Switch <b>Heater inlet choke</b> in on <b>Set-up</b> (H-101 must be in); bean and place stand beside the switch.</li><li>Read its card: pressure between the chokes, pair capacity, and which choke limits.</li><li>Mind PAH-102: at 90 % of an assumed 1440 psig (9928 kPa(g)), on from 38/64 down (exercise 11 (see <a class="bk-x" href="#help-course-ex11">Chapter 11</a>)).</li></ol>
+<section class="help-sec" id="help-wts-ck2-quick"><h5>Quick start</h5>
+<ol class="help-steps"><li>Switch <b>Heater inlet choke</b> in on <b>Set-up</b>. H-101 has to be in.</li><li>Type its bean in the same line, larger than the bean of CK-101: 48 beside 32 is a good start.</li><li>Open its card. <b>Upstream P</b> is the pressure between the chokes: keep it below 1296 psig (8936 kPa(g)).</li><li>Read <b>Limiter</b>. It should say CK-101; if it says CK-102, open CK-102.</li><li>Compare the hydrate margin of both stages, then change the bean by 4/64 at a time.</li></ol>
 </section>
-<section class="help-sec" id="help-wts-ck2-inputs"><h5>Inputs</h5>
-<div class="help-tbl"><table><thead><tr><th>Input</th><th>Default</th><th>What to enter</th></tr></thead><tbody><tr><td>Heater choke <span class="help-nw">CK-102</span> bean</td><td>48/64</td><td>While <span class="help-nw">CK-102</span> is in.</td></tr><tr><td><span class="help-nw">CK-102</span> position</td><td>On the heater inlet</td><td>Between the coil passes the first pass heats the high-pressure gas.</td></tr></tbody></table>
-</div></section>
-<section class="help-sec" id="help-wts-ck2-results"><h5>Results and verdicts</h5>
-<ul class="help-verdicts"><li><span class="help-v help-v-warn">⚠</span> Open CK-102 or cut the rate.</li><li><span class="help-v help-v-warn">⚠</span> Open CK-102.</li><li><span class="help-v help-v-warn">⚠</span> SITHP above the rating between the chokes.</li><li><span class="help-v help-v-warn">⚠</span> A real rate would follow it.</li></ul>
+<section class="help-sec" id="help-wts-ck2-fields"><h5>Fields</h5>
+<dl class="help-f"><div data-help-f="wts_bean2"><dt>Bean <small>48</small></dt><dd>In 64ths of an inch. A smaller bean takes more of the pressure drop and raises the pressure between the chokes.</dd></div><div data-help-f="wts_ck2Pos"><dt>CK-102 position <small>On the heater inlet</small></dt><dd>Between the coil passes the first pass heats the gas before the second drop. Coil and first pass then see the high pressure.</dd></div></dl></section>
+<section class="help-sec" id="help-wts-ck2-marks"><h5>Results and marks</h5>
+<dl class="help-f"><div><dt>Pair capacity</dt><dd>What both chokes pass together.</dd></div><div><dt>Hydrate T / margin</dt><dd>The coldest place behind CK-102 and what is left above the hydrate temperature.</dd></div><div><dt>Design P (PAH-102)</dt><dd>1440 psig (9928 kPa(g)), assumed. The alarm comes at 90 % of it.</dd></div><div><dt>Regime</dt><dd>CRITICAL or SUBCRITICAL, for CK-102 alone.</dd></div></dl><dl class="help-f help-verdicts"><div><dt><span class="help-v help-v-warn">⚠</span> “CK-102 limits the rate”</dt><dd>Open CK-102 or cut the rate.</dd></div><div><dt><span class="help-v help-v-warn">⚠</span> “together pass”</dt><dd>Open either choke or cut the rate.</dd></div><div><dt><span class="help-v help-v-warn">⚠</span> “CK-101 subcritical with CK-102”</dt><dd>The pressure between the chokes is too high for steady metering. Open CK-102.</dd></div><div><dt><span class="help-v help-v-warn">⚠</span> “reaches the CK-101 inlet”</dt><dd>The set rate does not pass CK-102 at all. Open it.</dd></div><div><dt><span class="help-v help-v-warn">⚠</span> “if CK-102 is closed or plugged”</dt><dd>The line between the chokes then sees full shut-in pressure. Check its rating, or fit a relief valve.</dd></div><div><dt><span class="help-v help-v-warn">⚠</span> “above the 1,440 psig design pressure”</dt><dd>Open CK-102 or cut the rate now: the line is over its assumed rating.</dd></div><div><dt><span class="help-v help-v-warn">⚠</span> “Hydrate margin at the CK-102”</dt><dd>Less than 10 °F (5.56 °C) left. Move part of the drop to the other choke, or inhibit.</dd></div></dl></section>
+<section class="help-sec" id="help-wts-ck2-method"><h5>Method</h5>
+<p>Both chokes are nozzles in line. The pressure between them is the one at which both pass the same gas.</p>
+<p>With the heater bypassed CK-102 is bypassed too.</p>
 </section>
+<section class="help-sec" id="help-wts-ck2-limits"><h5>Limits</h5>
+<ul><li>The design pressure between the chokes is an assumption. Use the rating of your line.</li><li>No relief valve is modelled between the chokes.</li></ul>
+</section>
+<section class="help-sec" id="help-wts-ck2-example"><h5>Example</h5>
+<p><b>Two stages, then pinched too far</b></p>
+<ul><li>Switch CK-102 on, bean 48. Then 26.</li></ul>
+<p>Result:</p>
+<ul><li>48: 850 psig (5861 kPa(g)) between the chokes, CK-101 critical at 0.287, no limit.</li><li>26: 2727 psig (18802 kPa(g)) between the chokes. CK-102 passes only 9.16 MMSCFD (259.38 10³ Sm³/d) of the 10 MMSCFD (283 10³ Sm³/d).</li></ul>
+<p class="help-note">In Metric mode the page shows the same values converted; the calculation is the same.</p>
+</section>
+<section class="help-sec" id="help-wts-ck2-problems"><h5>Problems</h5>
+<dl class="help-f"><div><dt>Why a second choke at all?</dt><dd>Each drop cools less, and the heater warms the gas between or behind the drops.</dd></div><div><dt>A warning stands there although all looks fine</dt><dd>It asks for the shut-in case: CK-102 plugged with the well open. That is a question of rating, not of flow.</dd></div></dl></section>
+<p class="help-rel">See also: Staging the drop with the heater choke CK-102 (see <a class="bk-x" href="#help-course-ex11">Chapter 11</a>) · Line Heat Loss &amp; Arrival Temperature (see <a class="bk-x" href="#help-lineheat-top">Chapter 4.6</a>) · Hydrate Management (see <a class="bk-x" href="#help-hydrate-top">Chapter 7.3</a>)</p>
 </section>
 <section class="help-part" id="help-wts-heater"><h4>H-101 line heater</h4>
-<section class="help-sec" id="help-wts-heater-what"><h5>What it does</h5>
-<p>Heats the stream to the set point behind the choke, where the pressure drop has cooled it. Fired duty = process duty ÷ efficiency.</p>
+<section class="help-sec" id="help-wts-heater-quick"><h5>Quick start</h5>
+<ol class="help-steps"><li>Type the outlet temperature on top under <b>Heater out</b>.</li><li>Type the <b>Efficiency</b> of the heater on <b>Set-up</b>, from its data sheet.</li><li>Open <b>Steady results</b>: <b>Heater duty, fired</b> is what the burner has to give. Compare it with the plate.</li><li>Look at <b>Smallest hydrate margin</b>. It is mostly at the choke, before the heater.</li><li><b>Bypass OFF</b> on the H-101 card turns to ON with one press: the stream then stays cold.</li></ol>
 </section>
-<section class="help-sec" id="help-wts-heater-inputs"><h5>Inputs</h5>
-<div class="help-tbl"><table><thead><tr><th>Input</th><th>Default</th><th>What to enter</th></tr></thead><tbody><tr><td>Efficiency</td><td>80 %</td><td></td></tr><tr><td>Bypass</td><td>No</td><td>No heating; <span class="help-nw">CK-102</span> is bypassed too. The card has the same switch (<b>Bypass ON</b>).</td></tr></tbody></table>
-</div></section>
-<section class="help-sec" id="help-wts-heater-tips"><h5>Tips and pitfalls</h5>
-<p><b>Tips</b></p>
-<ul><li>Little margin behind the choke, much behind the heater: that is normal. Below zero at the choke: heat before the drop, or inhibit (Hydrate Management (see <a class="bk-x" href="#help-hydrate-top">Chapter 7.3</a>)).</li></ul>
+<section class="help-sec" id="help-wts-heater-fields"><h5>Fields</h5>
+<dl class="help-f"><div data-help-f="wts_htrEff"><dt>Efficiency <small>80 %</small></dt><dd>Heat in the stream ÷ heat fired. At 70 % the same job needs 14 % more fuel.</dd></div><div data-help-f="wts_bypass"><dt>Bypass <small>No</small></dt><dd>Yes takes the stream past the coil, and past CK-102 too.</dd></div></dl></section>
+<section class="help-sec" id="help-wts-heater-marks"><h5>Results and marks</h5>
+<dl class="help-f"><div><dt>Inlet T</dt><dd>Behind the choke, after its cooling.</dd></div><div><dt>Firing</dt><dd>Share of the full burner. At 100 % and below the set point the heater is too small.</dd></div><div><dt>Duty</dt><dd>Fired heat now.</dd></div><div><dt>Hydrate T</dt><dd>The temperature below which hydrates can form at this pressure.</dd></div></dl></section>
+<section class="help-sec" id="help-wts-heater-method"><h5>Method</h5>
+<p>Duty = heat to warm gas, oil and water from inlet to set point ÷ efficiency.</p>
+<p>The simulator heater is sized for 1.25 × the steady duty. After a cold start it warms up over minutes.</p>
 </section>
+<section class="help-sec" id="help-wts-heater-limits"><h5>Limits</h5>
+<ul><li>It heats behind the choke. A hydrate at the choke itself is not its job: inhibit there, or stage the drop with CK-102.</li><li>The loss of heat along the lines is small here and hardly counted. For long lines use Line Heat Loss &amp; Arrival Temperature (see <a class="bk-x" href="#help-lineheat-top">Chapter 4.6</a>).</li></ul>
+</section>
+<section class="help-sec" id="help-wts-heater-example"><h5>Example</h5>
+<p><b>A cold well at start-up</b></p>
+<ul><li>WHT 60 °F (15.6 °C) instead of 180 °F (82.2 °C).</li></ul>
+<p>Result:</p>
+<ul><li>The choke outlet falls to -18 °F (-27.8 °C), the hydrate temperature there is 38 °F (3.33 °C): a margin of -56 °F (-31.1 °C).</li><li>Fired duty rises from 0.613 MMBtu/hr (179.653 kW) to 4.356 MMBtu/hr (1276.617 kW).</li></ul>
+<p class="help-note">In Metric mode the page shows the same values converted; the calculation is the same.</p>
+</section>
+<section class="help-sec" id="help-wts-heater-problems"><h5>Problems</h5>
+<dl class="help-f"><div><dt>The margin is red and the heater is hot</dt><dd>The coldest place lies before the heater. Inject inhibitor upstream of the choke: Hydrate Management (see <a class="bk-x" href="#help-hydrate-top">Chapter 7.3</a>), Chemical Injection (see <a class="bk-x" href="#help-cheminj-top">Chapter 7.4</a>).</dd></div><div><dt>The duty is 0</dt><dd>The stream arrives warmer than your set point. The simulator does not cool it.</dd></div><div><dt>Heater out is pale</dt><dd>H-101 is out or bypassed, so the value does not count.</dd></div></dl></section>
+<p class="help-rel">See also: Indirect Heater (see <a class="bk-x" href="#help-heater-top">Chapter 8.4</a>) · Hydrate Management (see <a class="bk-x" href="#help-hydrate-top">Chapter 7.3</a>) · FS-4 (see <a class="bk-x" href="#help-fs-FS-4">Chapter 12</a>)</p>
 </section>
 <section class="help-part" id="help-wts-desander"><h4>DS-101 desander and sand</h4>
-<section class="help-sec" id="help-wts-desander-what"><h5>What it does</h5>
-<p>Catches sand upstream of the bean, where erosion is worst. Sand comes from the sand rates on <b>Set-up</b> or from Upsets, Sand / proppant flow-back.</p>
+<section class="help-sec" id="help-wts-desander-quick"><h5>Quick start</h5>
+<ol class="help-steps"><li>Switch <b>DS-101</b> in when sand is expected. It stands before the choke, where it saves the bean.</li><li>Pick its <b>Rating</b> on <b>Set-up</b>: at least the highest shut-in pressure.</li><li>Enter the sand on Set-up, or tick <b>Sand / proppant flow-back</b> under <b>Upsets ▾</b>.</li><li>Watch <b>Accumulator</b> on its card. At 80 % (LAH-103) press <b>Dump sand</b>.</li><li>Wait about 17 minutes until the dump is over. The well flows on.</li></ol>
 </section>
-<section class="help-sec" id="help-wts-desander-steps"><h5>Step by step</h5>
-<ol class="help-steps"><li>Switch <b>Cyclonic desander (upstream of the choke)</b> in. Its card: ΔP, cut size, capture, accumulator, erosion, rating.</li><li>At LAH-103 (80 %) select <b>Dump sand</b>: isolate, bleed, flush (XV-103), equalise, reopen, about 17 minutes; the well flows on.</li><li>An ESD holds a dump: after <b>Reset ESD</b>, <b>Resume dump</b> or <b>Abort dump</b>. <b>Auto-dump</b> dumps at its set point.</li><li>Bypass (HV-104) sends all the sand to the bean.</li></ol>
+<section class="help-sec" id="help-wts-desander-fields"><h5>Fields</h5>
+<dl class="help-f"><div data-help-f="wts_dsRating"><dt>Rating <small>10,000</small></dt><dd>Pressure class, in psi. Below the highest SITHP it is ✗: there is no relief valve on it.</dd></div><div data-help-f="wts_dsAcc"><dt>Sand pot <small>50</small></dt><dd>Volume of the accumulator. 50 gal hold 663 lb (301 kg) of sand, 25 gal half of it: dump twice as often.</dd></div></dl></section>
+<section class="help-sec" id="help-wts-desander-marks"><h5>Results and marks</h5>
+<dl class="help-f"><div><dt>ΔP</dt><dd>Clean about 3.9 psi (26.9 kPa) here. Rising: plugged liner or full pot. Falling: washed-out liner.</dd></div><div><dt>Cut size</dt><dd>The grain that is caught half the time, about 40 µm.</dd></div><div><dt>Capture, To choke</dt><dd>Share that is caught, and what still reaches the bean each day.</dd></div><div><dt>Dump</dt><dd>IDLE, then isolate, bleed, flush, equalise, reopen.</dd></div><div><dt>Choke erosion</dt><dd>NONE, OK, WARN or HIGH: compare with and without the desander.</dd></div><div><dt>Auto-dump</dt><dd>Dumps by itself at its set point. Only for a crew that stands beside it.</dd></div></dl><dl class="help-f help-verdicts"><div><dt><span class="help-v help-v-ok">✓</span> “≥ max SITHP”</dt><dd>The rating covers the highest shut-in pressure.</dd></div><div><dt><span class="help-v help-v-bad">✗</span> “&lt; max SITHP”</dt><dd>Not fit for this well. Take a higher class, or enter the measured SITHP.</dd></div></dl></section>
+<section class="help-sec" id="help-wts-desander-method"><h5>Method</h5>
+<p>Four steps guard the dump. The pot is shut off, bled below 50 psig (345 kPa(g)), flushed through XV-103, then brought back to line pressure.</p>
+<p>A trip during a dump holds it. After <b>Reset ESD</b> press <b>Resume dump</b> or <b>Abort dump</b>.</p>
+<p><b>Bypass OFF</b> turns to ON for work on the liner. All sand then goes to the bean.</p>
 </section>
-<section class="help-sec" id="help-wts-desander-inputs"><h5>Inputs</h5>
-<div class="help-tbl"><table><thead><tr><th>Input</th><th>Default</th><th>What to enter</th></tr></thead><tbody><tr><td>Desander rating</td><td>10,000</td><td>psi; no relief valve. Below SITHP it is ✗.</td></tr><tr><td>Desander accumulator</td><td>50</td><td>Sand pot: how long until the next dump.</td></tr></tbody></table>
-</div></section>
-<section class="help-sec" id="help-wts-desander-tips"><h5>Tips and pitfalls</h5>
-<p><b>Tips</b></p>
-<ul><li>High ΔP: plugged liner (PDAH-103); low: washed out (PDAL-103).</li><li>Choke erosion is a screening figure, not a bean life.</li></ul>
+<section class="help-sec" id="help-wts-desander-limits"><h5>Limits</h5>
+<ul><li>Efficiency and filling are assumptions. Use the curve of your vendor.</li><li>The erosion is worked out for plain steel. Hard trims last longer.</li></ul>
 </section>
+<section class="help-sec" id="help-wts-desander-example"><h5>Example</h5>
+<p><b>Sand flow-back without a dump</b></p>
+<ul><li>Switch DS-101 on, then <b>Sand / proppant flow-back (clean-up)</b> on, ×600.</li></ul>
+<p>Result:</p>
+<ul><li>LAH-103 comes after 3½ hours with 531 lb (241 kg) in the pot.</li><li>The dump takes about 17 minutes.</li></ul>
+<p class="help-note">In Metric mode the page shows the same values converted; the calculation is the same.</p>
+</section>
+<section class="help-sec" id="help-wts-desander-problems"><h5>Problems</h5>
+<dl class="help-f"><div><dt>The dump failed</dt><dd>The message says why. XV-103 did not open, or the pot could not be bled because the isolation passes.</dd></div><div><dt>Sand reaches the choke although DS-101 is in</dt><dd>Look for a bypass that is open, a washed-out liner or a pot over 90 %.</dd></div><div><dt>The pressure drop is high</dt><dd>Dump first. If it stays high the liner is plugged.</dd></div></dl></section>
+<p class="help-rel">See also: Sand and the desander DS-101 (see <a class="bk-x" href="#help-course-ex9">Chapter 11</a>) · FS-3 (see <a class="bk-x" href="#help-fs-FS-3">Chapter 12</a>)</p>
 </section>
 <section class="help-part" id="help-wts-separator"><h4>V-101 test separator</h4>
-<section class="help-sec" id="help-wts-separator-what"><h5>What it does</h5>
-<p>PCV-101 holds the set pressure, LCV-101 dumps water, LCV-102 oil. The card shows levels, retention and what the valves do; − and + move the set point by 5 psi (34.5 kPa).</p>
+<section class="help-sec" id="help-wts-separator-quick"><h5>Quick start</h5>
+<ol class="help-steps"><li>Type the pressure on top under <b>Sep P</b>.</li><li>Type <b>ID</b> and <b>Length</b> of your vessel on <b>Set-up</b>.</li><li>Open the V-101 card and read <b>Residence</b>, <b>Oil bucket</b> and <b>Interface</b>.</li><li>Watch both dumps for a few minutes. A dump that stays at 0 while its level rises is stuck.</li><li>Working without a separator? Choose the way of the stream in its row first, then switch it out.</li></ol>
 </section>
-<section class="help-sec" id="help-wts-separator-inputs"><h5>Inputs</h5>
-<div class="help-tbl"><table><thead><tr><th>Input</th><th>Default</th><th>What to enter</th></tr></thead><tbody><tr><td>Separator ID</td><td>36</td><td></td></tr><tr><td>Separator Length S/S</td><td>10</td><td>With the diameter: volume, so retention and how fast a level moves.</td></tr><tr><td>With <span class="help-nw">V-101 out</span>, well stream to</td><td>Surge tank <span class="help-nw">T-201</span></td><td>Asked when <span class="help-nw">V-101</span> is out. Burner boom: FS-1 (see <a class="bk-x" href="#help-fs-FS-1">Chapter 12</a>).</td></tr><tr><td>Production line pressure</td><td>150 psig (1034 kPa(g))</td><td>0 to 1440 psig (9928 kPa(g)); for the production line only (FS-2 (see <a class="bk-x" href="#help-fs-FS-2">Chapter 12</a>)).</td></tr></tbody></table>
-</div></section>
-<section class="help-sec" id="help-wts-separator-results"><h5>Results and verdicts</h5>
-<ul class="help-verdicts"><li><span class="help-v help-v-warn">⚠</span> Surge Tank Pressure must be 10 below Operating Pressure.</li><li><span class="help-v help-v-warn">⚠</span> Above the bypass-path rating.</li></ul>
+<section class="help-sec" id="help-wts-separator-fields"><h5>Fields</h5>
+<dl class="help-f"><div data-help-f="wts_sepID"><dt>ID <small>36</small></dt><dd>Inside diameter, from the data plate.</dd></div><div data-help-f="wts_sepL"><dt>Length <small>10</small></dt><dd>Seam to seam. With the diameter it gives the volume, so the residence time and how fast a level moves.</dd></div><div data-help-f="wts_sepByDest"><dt>With V-101 out, well stream to <small>Surge tank T-201</small></dt><dd>Shown while V-101 is out. <b>Burner / flare line</b> for a clean-up, <b>Production line</b> for a tie-in, the tank only for liquid with little gas.</dd></div><div data-help-f="wts_sepByP"><dt>Line P <small>150 psig (1034 kPa(g))</small></dt><dd>At the tie-in of the production line, 0 to 1440 psig (9928 kPa(g)).</dd></div></dl></section>
+<section class="help-sec" id="help-wts-separator-marks"><h5>Results and marks</h5>
+<dl class="help-f"><div><dt>Liquid (inlet), Interface, Oil bucket</dt><dd>Levels in % of the diameter. The weir stands at 55 %.</dd></div><div><dt>Residence</dt><dd>Time the liquid stays. Compare it with Separator Retention (see <a class="bk-x" href="#help-sep-top">Chapter 8.1</a>).</dd></div><div><dt>Oil dump, Water dump</dt><dd>Rate through LCV-102 and LCV-101. They open and shut.</dd></div><div><dt>PAH-101, PSHH-101</dt><dd>Pressure high, then trip. Is PCV-101 open? Is the gas rate too much for the flare?</dd></div><div><dt>PAL-101</dt><dd>Pressure low. PCV-101 is stuck open, or a dump passes gas.</dd></div><div><dt>LAH-102, LSHH-102</dt><dd>Oil bucket high at 48 %, trip at 52 %. LCV-102 does not open or is too small.</dd></div><div><dt>LALL-102, LCV-102</dt><dd>Bucket empty, gas goes to the surge tank. Shut in: LCV-102 is stuck open.</dd></div><div><dt>LAHH-101, V-101</dt><dd>Water high, then over the weir. LCV-101 does not open.</dd></div></dl><dl class="help-f help-verdicts"><div><dt><span class="help-v help-v-warn">⚠</span> “liquids cannot dump”</dt><dd>The surge tank has to stand 10 psi (68.9 kPa) below Sep P. Lower <b>Pressure</b> of T-201.</dd></div><div><dt><span class="help-v help-v-warn">⚠</span> “shuts the well in”</dt><dd>The surge tank vents only about 0.15 MMSCFD (4.25 10³ Sm³/d). Send the stream to the burner or put V-101 in.</dd></div><div><dt><span class="help-v help-v-warn">⚠</span> “PSHH-104 trips”</dt><dd>The line pressure is above the trip of the bypass. Lower it, or go to the burner.</dd></div><div><dt><span class="help-v help-v-warn">⚠</span> “makes CK-101 subcritical”</dt><dd>The line pressure reaches back to the choke: a real rate would follow it.</dd></div><div><dt><span class="help-v help-v-warn">⚠</span> “destination pressure ≥ choke”</dt><dd>The line pressure is above WHP. Nothing can flow.</dd></div><div><dt><span class="help-v help-v-warn">⚠</span> “exceeds separator pressure”</dt><dd>The gas line loses more than Sep P. Take a larger line or a higher pressure.</dd></div><div><dt><span class="help-v help-v-warn">⚠</span> “above the 1,440 psig design pressure (blocked”</dt><dd>The pressure at the choke outlet is over the assumed rating of the bypass. Lower the line pressure.</dd></div></dl></section>
+<section class="help-sec" id="help-wts-separator-method"><h5>Method</h5>
+<p>PCV-101 holds the pressure. LCV-101 dumps water, LCV-102 dumps the oil that runs over the weir.</p>
+<p>− and + on the card move the set point by 5 psi (34.5 kPa). The pressure follows at 2 psi (13.8 kPa) per second.</p>
 </section>
-<section class="help-sec" id="help-wts-separator-tips"><h5>Tips and pitfalls</h5>
-<p><b>Tips</b></p>
-<ul><li>V-101 out: no meter rates, no GOR, no BS&amp;W (see <a class="bk-x" href="#help-glossary-bsw">Appendix B</a>). To T-201 its PCV-201 takes the gas, so gas rates trip PSHH-201 (FS-5 (see <a class="bk-x" href="#help-fs-FS-5">Chapter 12</a>)).</li><li>Cushion: FS-1 (see <a class="bk-x" href="#help-fs-FS-1">Chapter 12</a>).</li></ul>
+<section class="help-sec" id="help-wts-separator-limits"><h5>Limits</h5>
+<ul><li>Without V-101 there are no meters: no rates, no GOR, no water cut, no batches.</li><li>Foam, emulsion and the size of the internals are not counted.</li><li>The production line holds its pressure. A real header moves.</li></ul>
 </section>
+<section class="help-sec" id="help-wts-separator-example"><h5>Example</h5>
+<p><b>Separator to 200 psig</b></p>
+<ul><li><b>Sep P</b> from 150 psig (1034 kPa(g)) to 200 psig (1379 kPa(g)).</li></ul>
+<p>Result:</p>
+<ul><li>PAH-101 moves to 220 psig (1517 kPa(g)) and PSHH-101 to 240 psig (1655 kPa(g)).</li><li>Highest velocity falls from 54 % to 48 % of the limit. The gas rate stays: the choke is critical.</li></ul>
+<p class="help-note">In Metric mode the page shows the same values converted; the calculation is the same.</p>
+</section>
+<section class="help-sec" id="help-wts-separator-problems"><h5>Problems</h5>
+<dl class="help-f"><div><dt>The separator trips on pressure in seconds</dt><dd>Is an upset on, PCV-101 stuck closed? Otherwise the gas rate jumped: change it in steps.</dd></div><div><dt>Residence is too short</dt><dd>Lower the liquid rate or take a larger vessel.</dd></div><div><dt>How do I flow to the burner?</dt><dd>On Set-up switch V-101 out, choose Burner / flare line. For a cushion choose the burner first: FS-1 (see <a class="bk-x" href="#help-fs-FS-1">Chapter 12</a>).</dd></div></dl></section>
+<p class="help-rel">See also: Separator Retention (see <a class="bk-x" href="#help-sep-top">Chapter 8.1</a>) · Separator Rating (see <a class="bk-x" href="#help-seprate-top">Chapter 8.2</a>) · Separator Handling (see <a class="bk-x" href="#help-sephand-top">Chapter 8.3</a>) · FS-2 (see <a class="bk-x" href="#help-fs-FS-2">Chapter 12</a>)</p>
 </section>
 <section class="help-part" id="help-wts-surge"><h4>T-201 surge tank</h4>
-<section class="help-sec" id="help-wts-surge-what"><h5>What it does</h5>
-<p>Two sides: A fills while B empties to the gauge tank through LCV-201, by its own pressure (no pump). At 80 % <b>Auto-divert</b> swaps them.</p>
+<section class="help-sec" id="help-wts-surge-quick"><h5>Quick start</h5>
+<ol class="help-steps"><li>Read the line under the picture: Surge ▸A 35 % · B 58 %. ▸ marks the side that fills.</li><li>Leave <b>Auto-divert</b> ON: at 80 % it changes the sides by itself.</li><li>Open the T-201 card and read <b>Time to HH</b>: so long until the trip.</li><li>Read <b>Transfer ΔP</b>. The tank empties by its own pressure: below 1 psi (6.89 kPa) nothing moves.</li><li>By hand: open the empty side first, then shut the full one.</li></ol>
 </section>
-<section class="help-sec" id="help-wts-surge-steps"><h5>Step by step</h5>
-<ol class="help-steps"><li>Read both levels in the status line: ▸ marks the side that fills.</li><li>Work the inlets, the suction and <b>Auto-divert</b> on its card or in the picture.</li><li>After a dry-run trip of LCV-201 fill the side again, then reset it on the card.</li></ol>
+<section class="help-sec" id="help-wts-surge-fields"><h5>Fields</h5>
+<dl class="help-f"><div data-help-f="wts_Psurge"><dt>Pressure <small>25</small></dt><dd>In psig, 0 to 30. It drives the liquid to the gauge tank. At least 10 below Sep P, or the separator cannot dump.</dd></div><div data-help-f="wts_surgeCap"><dt>Holds <small>100</small></dt><dd>In bbl, both sides together. A smaller tank changes sides more often: 100 bbl every 32 minutes at the values of the start, 40 bbl every 13.</dd></div></dl></section>
+<section class="help-sec" id="help-wts-surge-marks"><h5>Results and marks</h5>
+<dl class="help-f"><div><dt>A filling, B suction</dt><dd>What each side does: the inlet XV-201A or B, and the side LCV-201 draws from.</dd></div><div><dt>Transfer</dt><dd>LCV-201 OPEN or SHUT. It opens when its side is high enough.</dd></div><div><dt>Tank gas FT-201, GOR2</dt><dd>The gas that still comes out of the oil: see the LP line (see <a class="bk-x" href="#help-wts-lp">Chapter 11.1</a>).</dd></div><div><dt>LAH-201</dt><dd>Both sides are high, there is no room left. LCV-201 does not empty: look at the gauge tank.</dd></div><div><dt>LSHH-201</dt><dd>A side at 90 %: trip.</dd></div><div><dt>PAH-201, PSHH-201</dt><dd>Pressure high, then trip. Gas comes from a dump that stays open, or PCV-201 is too small.</dd></div><div><dt>LCV-201 low-low</dt><dd>The suction side ran dry, the valve is latched shut. Fill that side, then reset it on the card.</dd></div><div><dt>XV-201</dt><dd>Both inlets are shut. The separator cannot dump: open one now.</dd></div></dl><dl class="help-f help-verdicts"><div><dt><span class="help-v help-v-warn">⚠</span> “limited to 30 psig”</dt><dd>The simulator takes 30. A real surge tank of this kind is not made for more.</dd></div></dl></section>
+<section class="help-sec" id="help-wts-surge-method"><h5>Method</h5>
+<p>Two sides with one gas space. LCV-201 passes the liquid by tank pressure and height of liquid, against the height of the gauge tank inlet. There is no pump.</p>
+<p>PCV-201 keeps the pressure, PCV-204 adds blanket gas when it falls.</p>
+<p>Trips move with the pressure: PAH-201 at 32 psig (221 kPa(g)), PSHH-201 at 40 psig (276 kPa(g)) for a set point of 25.</p>
 </section>
-<section class="help-sec" id="help-wts-surge-inputs"><h5>Inputs</h5>
-<div class="help-tbl"><table><thead><tr><th>Input</th><th>Default</th><th>What to enter</th></tr></thead><tbody><tr><td>Surge Tank Pressure</td><td>25</td><td>psig; at most 30, and 10 below Operating Pressure through <span class="help-nw">V-101</span>.</td></tr><tr><td>Surge Tank Capacity</td><td>100</td><td>Both sides together.</td></tr></tbody></table>
-</div></section>
-<section class="help-sec" id="help-wts-surge-results"><h5>Results and verdicts</h5>
-<ul class="help-verdicts"><li><span class="help-v help-v-warn">⚠</span> The surge tank is atmospheric-rated.</li></ul>
+<section class="help-sec" id="help-wts-surge-limits"><h5>Limits</h5>
+<ul><li>PCV-201 is sized for the gas that comes out of the oil, not for the whole well.</li><li>No foam and no liquid in the vent line.</li></ul>
 </section>
+<section class="help-sec" id="help-wts-surge-example"><h5>Example</h5>
+<p><b>Too little pressure for the transfer</b></p>
+<ul><li><b>Pressure</b> 2 instead of 25, then <b>Start ▾</b>, <b>At steady flow</b>.</li></ul>
+<p>Result:</p>
+<ul><li>After about 6 minutes LCV-201 raises a warning: it is open, but less than 1 psi (6.89 kPa) drives the liquid.</li></ul>
+<p class="help-note">In Metric mode the page shows the same values converted; the calculation is the same.</p>
+</section>
+<section class="help-sec" id="help-wts-surge-problems"><h5>Problems</h5>
+<dl class="help-f"><div><dt>Level rises on both sides</dt><dd>LCV-201 is shut. Is the gauge tank full, or LSHH-301 tripped?</dd></div><div><dt>The low ΔP warning comes and goes</dt><dd>The pressure is only just enough. Raise it by 5 psi (34.5 kPa).</dd></div><div><dt>I shut both inlets</dt><dd>Open one at once. The oil bucket of V-101 is full within minutes.</dd></div></dl></section>
+<p class="help-rel">See also: Surge tank operation (see <a class="bk-x" href="#help-course-ex7">Chapter 11</a>) · Tank Calculator (see <a class="bk-x" href="#help-tank-top">Chapter 8.6</a>) · Solution GOR (see <a class="bk-x" href="#help-solgor-top">Chapter 5.3</a>)</p>
 </section>
 <section class="help-part" id="help-wts-surge2"><h4>T-202 second surge tank</h4>
-<section class="help-sec" id="help-wts-surge2-what"><h5>What it does</h5>
-<p>Like T-201: A | B, inlets XV-202A / B, PCV-203, PCV-204 blanket, PSV-202 (see <a class="bk-x" href="#help-glossary-psv">Appendix B</a>), LCV-202 to T-301 from A, B or A+B (no pump). It starts empty, inlets shut; A fills first.</p>
+<section class="help-sec" id="help-wts-surge2-quick"><h5>Quick start</h5>
+<ol class="help-steps"><li>Switch <b>Second surge tank</b> in on <b>Set-up</b>. It stands by, empty and shut.</li><li>Open its card and choose a <b>Route</b>: T-202, or <b>Both</b> for high liquid rates.</li><li>Read <b>Share of dumps</b>: on Both the tank with less pressure takes more.</li><li>Leave its <b>Auto-divert</b> ON, so that its two sides change at 80 %.</li><li>Going back: choose T-201 first, then let T-202 empty.</li></ol>
 </section>
-<section class="help-sec" id="help-wts-surge2-steps"><h5>Step by step</h5>
-<ol class="help-steps"><li>Switch <b>Second surge tank</b> in; open its card.</li><li><b>Route</b>: T-201, T-202 or <b>Both</b> (it opens the T-202 inlet); on Both the lower-pressure tank takes the dumps.</li><li><b>Auto-divert</b> swaps A and B at 80 %; <b>Auto route</b> swaps tanks; after a dry-run trip, <b>Reset LCV-202</b>.</li></ol>
+<section class="help-sec" id="help-wts-surge2-fields"><h5>Fields</h5>
+<dl class="help-f"><div data-help-f="wts_surge2Cap"><dt>Holds <small>100</small></dt><dd>In bbl, both sides together. Pressure and alarms are those of T-201.</dd></div></dl></section>
+<section class="help-sec" id="help-wts-surge2-marks"><h5>Results and marks</h5>
+<dl class="help-f"><div><dt>Route</dt><dd>Which tank takes the dumps. The new inlet opens before the old one shuts.</dd></div><div><dt>Auto route</dt><dd>Changes the tank by itself when one is high. Off at the start.</dd></div><div><dt>LAH-202</dt><dd>Both sides high. Route the dumps to T-201.</dd></div><div><dt>LSHH-202</dt><dd>A side at 90 %: only its inlet shuts, the well flows on. With both sides shut the separator fills and trips.</dd></div><div><dt>PAH-202, PSHH-202</dt><dd>Pressure high, then trip. PCV-203 is shut or too small.</dd></div><div><dt>LCV-202 low-low</dt><dd>Its suction side ran dry: fill it, then reset it on the card.</dd></div></dl></section>
+<section class="help-sec" id="help-wts-surge2-method"><h5>Method</h5>
+<p>Built like T-201: two sides, LCV-202 to the gauge tank without a pump, PCV-203 for the gas.</p>
+<p>With T-201 out, T-202 takes the dumps alone.</p>
 </section>
-<section class="help-sec" id="help-wts-surge2-inputs"><h5>Inputs</h5>
-<div class="help-tbl"><table><thead><tr><th>Input</th><th>Default</th><th>What to enter</th></tr></thead><tbody><tr><td>Surge tank 2 capacity</td><td>100</td><td></td></tr></tbody></table>
-</div></section>
-<section class="help-sec" id="help-wts-surge2-tips"><h5>Tips and pitfalls</h5>
-<p><b>Tips</b></p>
-<ul><li>LSHH-202 shuts the high side only; both shut on T-202 alone: LSHH-102 trips the ESD.</li></ul>
+<section class="help-sec" id="help-wts-surge2-limits"><h5>Limits</h5>
+<ul><li>The steady results show T-201 only. T-202 is in the live test.</li></ul>
 </section>
+<section class="help-sec" id="help-wts-surge2-example"><h5>Example</h5>
+<p><b>Both tanks share the dumps</b></p>
+<ul><li>T-202 in, <b>Route</b> <b>Both</b>, one hour of test time.</li></ul>
+<p>Result:</p>
+<ul><li>T-202 takes about half: “Share of dumps 48 %”. T-201 changes its side after 52 minutes instead of 27.</li></ul>
+<p class="help-note">In Metric mode the page shows the same values converted; the calculation is the same.</p>
+</section>
+<section class="help-sec" id="help-wts-surge2-problems"><h5>Problems</h5>
+<dl class="help-f"><div><dt>T-202 stays empty</dt><dd>The route is still T-201.</dd></div><div><dt>The well tripped on LSHH-102, not on T-202</dt><dd>The dumps had no way to go. Watch <b>Time to HH</b> and change the route in time.</dd></div></dl></section>
+<p class="help-rel">See also: Second surge tank T-202 (see <a class="bk-x" href="#help-course-ex10">Chapter 11</a>) · wts:surge</p>
 </section>
 <section class="help-part" id="help-wts-gauge"><h4>T-301 gauge tank and P-201</h4>
-<section class="help-sec" id="help-wts-gauge-what"><h5>What it does</h5>
-<p>One side fills, the other settles, is gauged and drained. Each switch closes a batch and gives a tank-to-meter factor.</p>
+<section class="help-sec" id="help-wts-gauge-quick"><h5>Quick start</h5>
+<ol class="help-steps"><li>Type the size of one side under <b>Each side</b> on <b>Set-up</b>.</li><li>Let the test run at ×60. At 90 % the other side takes over by itself.</li><li>The full side settles for 10 minutes, is gauged and then pumped out.</li><li>Open the T-301 card: <b>Last batch</b> is the oil rate by tank, <b>Meter factor</b> is tank ÷ meter.</li><li>Compare a few batches before you trust one factor.</li></ol>
 </section>
-<section class="help-sec" id="help-wts-gauge-steps"><h5>Step by step</h5>
-<ol class="help-steps"><li><b>Swap tank</b> changes the side by hand; the inlets are on the card.</li><li>Read volume, rate and factor of the last batch on the card.</li><li>P-201 pumps a gauged side to export; with T-301 out it boosts the surge tank transfer.</li></ol>
+<section class="help-sec" id="help-wts-gauge-fields"><h5>Fields</h5>
+<dl class="help-f"><div data-help-f="wts_gtCap"><dt>Each side <small>100</small></dt><dd>In bbl. At 40 a side is full every 37 minutes. Too small, and the second is full before the first is empty.</dd></div></dl></section>
+<section class="help-sec" id="help-wts-gauge-marks"><h5>Results and marks</h5>
+<dl class="help-f"><div><dt>FILLING, SETTLING, DRAINING, READY</dt><dd>What each side does now.</dd></div><div><dt>Last batch</dt><dd>Oil in the tank over the filling time.</dd></div><div><dt>Meter factor</dt><dd>Above 1: the oil meter reads low.</dd></div><div><dt>Shrinkage</dt><dd>Oil lost to gas between separator and tank.</dd></div><div><dt>BS&amp;W</dt><dd>Water in the batch.</dd></div><div><dt>P-201</dt><dd>STANDBY or running. It pumps a gauged side to export.</dd></div><div><dt>LAH-301</dt><dd>The other side is not ready. Pump it out or cut the rate.</dd></div><div><dt>LSHH-301</dt><dd>97 %: the transfer from the surge tank shuts. The well shuts in later, when the surge tank is full.</dd></div><div><dt>P-201 failed</dt><dd>You have only the free volume left. Plan the next tank now.</dd></div></dl></section>
+<section class="help-sec" id="help-wts-gauge-method"><h5>Method</h5>
+<p>A batch closes when the tank changes over. Its volume is taken after the settling time and brought to standard conditions.</p>
+<p><b>Swap tank</b> changes over by hand, when the other side is READY.</p>
+<p>“Protected” keeps a side that settles or drains from being filled. <b>Interrupt ALLOWED</b> gives that up.</p>
 </section>
-<section class="help-sec" id="help-wts-gauge-inputs"><h5>Inputs</h5>
-<div class="help-tbl"><table><thead><tr><th>Input</th><th>Default</th><th>What to enter</th></tr></thead><tbody><tr><td>Gauge Tank Compartment</td><td>100</td><td>Each of two. Too small for the rate, and both sides are full before the first has settled.</td></tr></tbody></table>
-</div></section>
+<section class="help-sec" id="help-wts-gauge-limits"><h5>Limits</h5>
+<ul><li>Single batches scatter by some percent: the surge tank empties in steps.</li><li>The gas that leaves T-301 is not metered.</li></ul>
+</section>
+<section class="help-sec" id="help-wts-gauge-example"><h5>Example</h5>
+<p><b>The first batches at the opening values</b></p>
+<ul><li>Let the test run for 3 hours of test time.</li></ul>
+<p>Result:</p>
+<ul><li>Batch 1 after 75 minutes with about 49 bbl (7.79 m³) of oil. It began in a tank that was not empty.</li><li>Batch 2 after 175 minutes: 74 bbl (11.8 m³), about 1070 BPD (170 m³/d).</li></ul>
+<p class="help-note">In Metric mode the page shows the same values converted; the calculation is the same.</p>
+</section>
+<section class="help-sec" id="help-wts-gauge-problems"><h5>Problems</h5>
+<dl class="help-f"><div><dt>The tank gives another rate than the meter</dt><dd>The meter sees live oil, the tank dead oil. That is what the meter factor is for. Single batches also scatter.</dd></div><div><dt>Swap tank is grey</dt><dd>The other side is still settling or draining.</dd></div><div><dt>Both sides are full</dt><dd>P-201 or its power failed, or the rate is too high for the tanks.</dd></div></dl></section>
+<p class="help-rel">See also: Tank gauging and batch rates (see <a class="bk-x" href="#help-course-ex6">Chapter 11</a>) · MCF &amp; Shrinkage % (see <a class="bk-x" href="#help-mcfshr-top">Chapter 3.7</a>) · Meter Proving &amp; Net Standard Volume (see <a class="bk-x" href="#help-proving-top">Chapter 3.9</a>) · Test Data Sheet (see <a class="bk-x" href="#help-testlog-top">Chapter 4.1</a>)</p>
 </section>
 <section class="help-part" id="help-wts-lp"><h4>FS-401, LP flare line and GOR2</h4>
-<section class="help-sec" id="help-wts-lp-what"><h5>What it does</h5>
-<p>PCV-201 / 203 and PSV-201 / 202 vent via FT-201 to an LP tip on FS-401 (out: vent); T-301 vents unmetered. GOR1 = FE-101 gas ÷ oil, GOR2 = FT-201 gas ÷ oil; the GOR reading is the total.</p>
+<section class="help-sec" id="help-wts-lp-quick"><h5>Quick start</h5>
+<ol class="help-steps"><li>Type size, schedule and length of the LP line in the row FS-401 on <b>Set-up</b>.</li><li>Open <b>Steady results</b> and read the box of the LP flare line.</li><li><b>LP line inlet P</b> has to stay well below the alarm that stands behind it.</li><li>Report the <b>Total GOR</b>: separator gas and tank gas together.</li></ol>
 </section>
-<section class="help-sec" id="help-wts-lp-inputs"><h5>Inputs</h5>
-<div class="help-tbl"><table><thead><tr><th>Input</th><th>Default</th><th>What to enter</th></tr></thead><tbody><tr><td>LP flare line size</td><td>3 in</td><td>Through <span class="help-nw">FT-201</span>.</td></tr><tr><td>LP flare line schedule</td><td>SCH 40</td><td></td></tr><tr><td>LP flare line length</td><td>150 ft (45.7 m)</td><td></td></tr></tbody></table>
-</div></section>
-<section class="help-sec" id="help-wts-lp-results"><h5>Results and verdicts</h5>
-<ul class="help-verdicts"><li><span class="help-v help-v-warn">⚠</span> Loss, tip Mach or back pressure above the set point.</li></ul>
+<section class="help-sec" id="help-wts-lp-fields"><h5>Fields</h5>
+<dl class="help-f"><div data-help-f="wts_lpNps"><dt>LP line <small>3″</small></dt><dd>Size of the line from the surge tanks through FT-201 to the flare. Not the main flare line: that is the fifth pipe segment.</dd></div><div data-help-f="wts_lpSch"><dt>LP flare line schedule <small>SCH 40</small></dt><dd>From the line list.</dd></div><div data-help-f="wts_lpLen"><dt>LP flare line length <small>150 ft (45.7 m)</small></dt><dd>With its bends.</dd></div></dl></section>
+<section class="help-sec" id="help-wts-lp-marks"><h5>Results and marks</h5>
+<dl class="help-f"><div><dt>GOR1 (separator)</dt><dd>Separator gas ÷ oil.</dd></div><div><dt>GOR2 (tank)</dt><dd>Gas that still comes out of the oil at surge tank pressure ÷ oil. It is lost when only the separator is metered.</dd></div><div><dt>Total GOR</dt><dd>The sum. The GOR on top shows it too.</dd></div><div><dt>Flow (now), FT-201 (10-min avg)</dt><dd>The tank gas comes in pushes, with the dumps. The average is the basis of GOR2.</dd></div><div><dt>LP back P</dt><dd>Pressure at the tanks caused by the line.</dd></div><div><dt>FT-201 alarm</dt><dd>Back pressure or velocity high: larger or shorter line, or a dump that passes gas.</dd></div><div><dt>HP tip, LP tip</dt><dd>Gas to the two flare tips.</dd></div></dl><dl class="help-f help-verdicts"><div><dt><span class="help-v help-v-warn">⚠</span> “LP flare line”</dt><dd>At the design rate (3 × the tank gas) the line is too fast or pushes back on the tank. Take a larger or a shorter line.</dd></div><div><dt><span class="help-v help-v-warn">⚠</span> “Mach”</dt><dd>The main flare line is close to the speed of sound at the tip. Take a larger line: Flare Simulation (see <a class="bk-x" href="#help-flare-top">Chapter 9.1</a>).</dd></div><div><dt><span class="help-v help-v-warn">⚠</span> “header set point”</dt><dd>The line needs more pressure than the flare header is set to: expect that pressure behind PCV-101. The live test still holds the header at its set point.</dd></div></dl></section>
+<section class="help-sec" id="help-wts-lp-method"><h5>Method</h5>
+<p>GOR2 of the steady results is a flash of the oil from separator to surge tank pressure. The live test meters it.</p>
+<p>The alarm of the LP line stands at half of the surge tank pressure.</p>
 </section>
+<section class="help-sec" id="help-wts-lp-limits"><h5>Limits</h5>
+<ul><li>The uncertainty of FT-201 is printed, not simulated.</li><li>T-301 vents to the air. Its gas is in no GOR.</li><li>The Mach limits 0.5 and 0.7 are assumed for screening.</li></ul>
+</section>
+<section class="help-sec" id="help-wts-lp-example"><h5>Example</h5>
+<p><b>A long 2-inch LP line at a high oil rate</b></p>
+<ul><li>LP line 2″, 1500 ft (457 m). Oil 6000 BPD (954 m³/d), gas 20 MMSCFD (566 10³ Sm³/d), bean 64.</li></ul>
+<p>Result:</p>
+<ul><li>25 psig (172 kPa(g)) at the design rate against the alarm at 12.5 psig (86.2 kPa(g)): too small.</li></ul>
+<p class="help-note">In Metric mode the page shows the same values converted; the calculation is the same.</p>
+</section>
+<section class="help-sec" id="help-wts-lp-problems"><h5>Problems</h5>
+<dl class="help-f"><div><dt>Why is GOR2 so small?</dt><dd>Most gas leaves at separator pressure. GOR2 grows with a higher Sep P.</dd></div><div><dt>The flare line warns at the opening values</dt><dd>That is right: 10 MMSCFD (283 10³ Sm³/d) need 14.6 psig (100.7 kPa(g)) in 300 ft (91.4 m) of 6-inch line, the header is set to 5 psig (34.5 kPa(g)).</dd></div></dl></section>
+<p class="help-rel">See also: Flare Simulation (see <a class="bk-x" href="#help-flare-top">Chapter 9.1</a>) · Flare Emissions (see <a class="bk-x" href="#help-flareghg-top">Chapter 9.2</a>) · Solution GOR (see <a class="bk-x" href="#help-solgor-top">Chapter 5.3</a>)</p>
 </section>
 <section class="help-part" id="help-wts-results"><h4>Steady results</h4>
-<section class="help-sec" id="help-wts-results-what"><h5>What it does</h5>
-<p>What flows at the set values once everything is steady. The five boxes on top answer the usual questions; a press shows where the number comes from. While the well is shut in or an upset is on, a line says so.</p>
+<section class="help-sec" id="help-wts-results-quick"><h5>Quick start</h5>
+<ol class="help-steps"><li>Read the five boxes on top. Green is fine, yellow is close to a limit, red is over it.</li><li>Press a box: the page shows you where its number stands.</li><li>Read the warnings: each one says what to change.</li><li>Change a value on top and press Enter. The results are there at once.</li><li>Open <b>Design vs live</b> to see how far the test is from these values.</li></ol>
 </section>
-<section class="help-sec" id="help-wts-results-results"><h5>Results and verdicts</h5>
-<div class="help-tbl"><table><thead><tr><th>Result</th><th>Meaning</th></tr></thead><tbody><tr><td>Node Conditions</td><td>P, T and hydrate temperature per node.</td></tr><tr><td>Pipe Segment Analysis</td><td>Velocity against the limit: OK, WARNING above 80 %, EXCEED.</td></tr><tr><td>Choke (API 14B nozzle equation)</td><td>Downstream pressure, P2/P1, regime, maximum rate, J-T cooling.</td></tr><tr><td>❄ Hydrate risk</td><td>Below the hydrate temperature: heat or inhibit (Hydrate Management (see <a class="bk-x" href="#help-hydrate-top">Chapter 7.3</a>)).</td></tr><tr><td>LP flare line / tank gas (<span class="help-nw">FT-201</span>)</td><td>GOR1, GOR2, total, LP line P and velocity.</td></tr><tr><td>Design vs live</td><td>Beside each other what the calculation says and what the test does. Not equal: the test is still settling, or something is wrong.</td></tr></tbody></table>
-</div><ul class="help-verdicts"><li><span class="help-v help-v-warn">⚠</span> Over the limit: larger line, lower rate or higher pressure.</li><li><span class="help-v help-v-warn">⚠</span> A line is above 80 % of its limit.</li></ul>
+<section class="help-sec" id="help-wts-results-marks"><h5>Results and marks</h5>
+<dl class="help-f"><div><dt>Choke</dt><dd>Regime and P2/P1. Red: the bean limits the rate.</dd></div><div><dt>Highest velocity</dt><dd>The line closest to its limit. With V-101 out it counts the whole well stream.</dd></div><div><dt>Smallest hydrate margin</dt><dd>Temperature less hydrate temperature at the worst place. Yellow below 10 °F (5.56 °C).</dd></div><div><dt>Heater duty, fired</dt><dd>What the burner has to give.</dd></div><div><dt>Flare line</dt><dd>Back pressure behind PCV-101, against the set point of the flare header.</dd></div><div><dt>Node Conditions</dt><dd>Pressure, temperature and hydrate temperature from the wellhead to the tanks.</dd></div><div><dt>Pipe Segment Analysis</dt><dd>Velocity, limit, loss and status of each line: OK, WARNING above 80 %, EXCEED.</dd></div><div><dt>Gas Properties</dt><dd>Z factor and density at wellhead and separator, for a check by hand.</dd></div><div><dt>Design vs live</dt><dd>Not equal: the test is still settling, or something in it is wrong.</dd></div></dl><dl class="help-f help-verdicts"><div><dt><span class="help-v help-v-warn">⚠</span> “EXCEEDS”</dt><dd>The line is over its limit. One size up, a lower rate or a higher pressure.</dd></div><div><dt><span class="help-v help-v-warn">⚠</span> “consider upsizing”</dt><dd>Between 80 and 100 % of the limit. Plan the next size.</dd></div><div><dt><span class="help-v help-v-warn">⚠</span> “not a number”</dt><dd>An entry could not be read. The default that stands there is used: correct the entry.</dd></div><div><dt><span class="help-v help-v-warn">⚠</span> “is negative”</dt><dd>A rate cannot be below 0. The calculation takes 0.</dd></div><div><dt><span class="help-v help-v-warn">⚠</span> “Calculation method”</dt><dd>The chosen law does not work at these values. The default law is used there.</dd></div><div><dt><span class="help-v help-v-warn">⚠</span> “J-T cooling”</dt><dd>The real-gas cooling could not be worked out here: a simple estimate is shown.</dd></div></dl></section>
+<section class="help-sec" id="help-wts-results-method"><h5>Method</h5>
+<p>The pressure is worked back from the separator to the choke outlet, and down the line from the wellhead. The choke drop lies between.</p>
+<p>Pressure losses count gas and liquid as one mixture, unless you chose Beggs &amp; Brill.</p>
+<p>The cooling at the choke is that of the real gas, less the share the liquid keeps.</p>
+<p>Hydrate temperature after Towler and Mokhatab.</p>
 </section>
-<section class="help-sec" id="help-wts-results-tips"><h5>Tips and pitfalls</h5>
-<p><b>Tips</b></p>
-<ul><li>PDF, workbook and Quick Report hold the set values, the Rig-up card and these results from every tab, not the curves. Mini WellOS (see <a class="bk-x" href="#help-wellos-top">Chapter 6.1</a>) logs the rates.</li></ul>
+<section class="help-sec" id="help-wts-results-limits"><h5>Limits</h5>
+<ul><li>Steady state only. What the test does now is on <b>Live</b>.</li><li>The table of the pipes shows the way through V-101. With V-101 out read the warnings and the box Highest velocity.</li><li>PDF, workbook and Quick Report hold the set values, the rig-up and these results. The curves are not in them.</li></ul>
 </section>
+<section class="help-sec" id="help-wts-results-example"><h5>Example</h5>
+<p><b>The values the page opens with</b></p>
+<ul><li>WHP 3000 psig (20684 kPa(g)), 10 MMSCFD (283 10³ Sm³/d), 1000 BPD (159 m³/d) oil, 200 BPD (31.8 m³/d) water, bean 32, separator 150 psig (1034 kPa(g)).</li></ul>
+<p>Result:</p>
+<ul><li>Choke Critical at 0.057, 158 psig (1089 kPa(g)) behind it. It passes 15.14 MMSCFD (428.72 10³ Sm³/d).</li><li>Highest velocity 54 % from heater to separator, smallest hydrate margin 88 °F (48.9 °C), fired duty 0.613 MMBtu/hr (179.653 kW).</li></ul>
+<p class="help-note">In Metric mode the page shows the same values converted; the calculation is the same.</p>
+</section>
+<section class="help-sec" id="help-wts-results-problems"><h5>Problems</h5>
+<dl class="help-f"><div><dt>The results and Live differ</dt><dd>Live needs time after a change. When nothing moves any more, open Design vs live.</dd></div><div><dt>The boxes are pale</dt><dd>The test is shut in or an upset is on. The results are still those of steady flow.</dd></div><div><dt>I need another separator pressure drop</dt><dd>Change the line sizes on Set-up. The lengths move the loss too.</dd></div></dl></section>
+<p class="help-rel">See also: Dual Choke (see <a class="bk-x" href="#help-choke-top">Chapter 3.3</a>) · Multiphase Flowline Pressure Drop (see <a class="bk-x" href="#help-flowline-top">Chapter 4.5</a>) · Hydrate Management (see <a class="bk-x" href="#help-hydrate-top">Chapter 7.3</a>) · Flare Simulation (see <a class="bk-x" href="#help-flare-top">Chapter 9.1</a>)</p>
 </section>
 <section class="help-part" id="help-wts-trends"><h4>Trends &amp; log</h4>
-<section class="help-sec" id="help-wts-trends-what"><h5>What it does</h5>
-<p>The record of the test since T+0: six charts, seven with the desander, and every alarm, trip and change.</p>
+<section class="help-sec" id="help-wts-trends-quick"><h5>Quick start</h5>
+<ol class="help-steps"><li>Choose how far back you look: <b>15 min</b>, <b>1 h</b>, <b>4 h</b> or <b>Whole test</b>.</li><li>Point at a chart: all charts show the values of that moment.</li><li>Read the <b>Record</b> beside them, newest line first: alarms, trips and what you changed.</li><li><b>Save the list (CSV)</b> writes every single line with its test time.</li></ol>
 </section>
-<section class="help-sec" id="help-wts-trends-steps"><h5>Step by step</h5>
-<ol class="help-steps"><li>Choose 15 min, 1 h, 4 h or the whole test. Point at a chart: all of them show the values of that moment.</li><li>Read the <b>Record</b>, newest first. An alarm that comes and goes is one line with a count.</li><li>Every single line: <b>Alarm list as CSV</b> under the arrow beside PDF.</li></ol>
+<section class="help-sec" id="help-wts-trends-marks"><h5>Results and marks</h5>
+<dl class="help-f"><div><dt>Wellhead and choke, Separator pressure</dt><dd>With PAH, PSHH and PAL as dashed lines.</dd></div><div><dt>Meters</dt><dd>Gas on the left scale, oil and water on the right one.</dd></div><div><dt>V-101 levels</dt><dd>A saw-tooth is a dump valve that works. A line that only rises is one that does not.</dd></div><div><dt>Surge tank levels, Gauge tank levels</dt><dd>The sides take turns.</dd></div><div><dt>Desander</dt><dd>Only while DS-101 is in: sand pot and pressure drop.</dd></div><div><dt>“20 times”</dt><dd>An alarm that comes and goes is one line with its count. The CSV has every one.</dd></div><div><dt>Alarms</dt><dd>What is active now, and the design warnings of the steady results. <b>Ack all</b> acknowledges.</dd></div></dl></section>
+<section class="help-sec" id="help-wts-trends-method"><h5>Method</h5>
+<p>Every event since the start is kept, up to 5,000 lines, and 48 hours of curves.</p>
+<p>A change of the speed or of the tab does not touch the record.</p>
 </section>
-<section class="help-sec" id="help-wts-trends-tips"><h5>Tips and pitfalls</h5>
-<p><b>Tips</b></p>
-<ul><li>It keeps 48 hours of curves and 5,000 lines, with the page: a reload or <b>Start ▾</b> begins a new one. Nothing of it is in a project file.</li><li>Oil and water levels show the dump valves; a line that no longer swings is a valve that no longer works.</li></ul>
+<section class="help-sec" id="help-wts-trends-limits"><h5>Limits</h5>
+<ul><li>The record lives with the page. A reload or <b>Start ▾</b> begins a new one, so save the CSV before.</li><li>It is not in the project file and not in the reports. Mini WellOS (see <a class="bk-x" href="#help-wellos-top">Chapter 6.1</a>) writes the rates into the historian.</li></ul>
 </section>
+<section class="help-sec" id="help-wts-trends-example"><h5>Example</h5>
+<p><b>When did I change the choke?</b></p>
+<ul><li>Bean 24 after 4 hours, <b>ESD</b> after 8 hours, then <b>Whole test</b>.</li></ul>
+<p>Result:</p>
+<ul><li>Both lines stand in the record at 04:00 and 08:00. The choke outlet pressure and WHP show them too.</li></ul>
+<p class="help-note">In Metric mode the page shows the same values converted; the calculation is the same.</p>
 </section>
+<section class="help-sec" id="help-wts-trends-problems"><h5>Problems</h5>
+<dl class="help-f"><div><dt>The charts are empty</dt><dd>The test just started or stands on hold.</dd></div><div><dt>A chart is flat although I changed the value</dt><dd>Look at the window: 15 min shows only the last quarter of an hour.</dd></div><div><dt>I need the list on paper</dt><dd>Save the CSV and open it in a spreadsheet program.</dd></div></dl></section>
+<p class="help-rel">See also: Mini WellOS (see <a class="bk-x" href="#help-wellos-top">Chapter 6.1</a>) · Historian (see <a class="bk-x" href="#help-historian-top">Chapter 6.3</a>) · Test Data Sheet (see <a class="bk-x" href="#help-testlog-top">Chapter 4.1</a>)</p>
+</section>
+<p class="help-rel">See also: Dual Choke (see <a class="bk-x" href="#help-choke-top">Chapter 3.3</a>) · Choke Performance &amp; Critical Flow (see <a class="bk-x" href="#help-chokeperf-top">Chapter 3.6</a>) · Multiphase Flowline Pressure Drop (see <a class="bk-x" href="#help-flowline-top">Chapter 4.5</a>) · Hydrate Management (see <a class="bk-x" href="#help-hydrate-top">Chapter 7.3</a>) · Separator Retention (see <a class="bk-x" href="#help-sep-top">Chapter 8.1</a>) · Flare Simulation (see <a class="bk-x" href="#help-flare-top">Chapter 9.1</a>)</p>
 <p class="help-rev">Reviewed for v6.4</p>
 </article>
 <section class="help-sec" id="bk-course"><h3>Well Test Simulator course</h3>
 <section class="help-sec" id="help-course-ex1"><h3>1 Normal test: line up, stabilise and read the spread</h3>
 <p><b>Goal:</b> Find every reading of a normal test and explain why the choke is in critical flow.</p>
 <h4>Set-up</h4>
-<ul><li>Base set-up: <b>Restore full rig-up</b> on <b>Set-up</b>, default values, <b>Start → At steady flow</b>, then <b>Alarms → Ack all</b>.</li><li>Select <b>2D</b>: the P&amp;ID is the clearest view on a projector.</li></ul>
+<ul><li>Base set-up: <b>Restore full rig-up</b> on <b>Set-up</b>, default values, <b>Start ▾</b>, <b>At steady flow</b>, then <b>Alarms and events ▸</b>, <b>Ack all</b>.</li><li>Select <b>2D</b>: the P&amp;ID is the clearest view on a projector.</li></ul>
 <h4>Steps</h4>
-<ol><li>Check the clock runs (<b>Play</b>) at speed <b>×10</b>.</li><li>Read the live values under the strip and in the status line: <b>WHP</b>, <b>Bean</b> (in and out), <b>Sep P</b>, <b>Surge</b>, then <b>Gas</b>, <b>Oil</b>, <b>Water</b>, <b>GOR</b> and <b>Water cut</b>.</li><li>Open the CK-101 card: <b>Regime</b>, <b>Downstream P</b>, <b>Capacity</b>, <b>J-T ΔT</b>.</li><li>On the V-101 card select <b>+</b> twice next to <b>PCV-101 SP</b> (160 psig (1103 kPa(g))); watch <b>Setpoint</b> ramp.</li><li>Follow the tab <b>Trends &amp; log</b> for 10 minutes of sim time, then set the SP back to 150 psig (1034 kPa(g)).</li></ol>
+<ol><li>Check that the test runs at <b>×10</b>: the line under the picture says <b>RUNNING</b>.</li><li>Read the live values under the ten values on top: <b>WHP</b>, <b>Bean</b> (in and out), <b>Sep P</b>, then <b>Gas</b>, <b>Oil</b>, <b>Water</b>, <b>GOR</b> and <b>Water cut</b>. The surge tank stands in the line under the picture.</li><li>Open the CK-101 card: <b>Regime</b>, <b>Downstream P</b>, <b>Capacity</b>, <b>J-T ΔT</b>.</li><li>On the V-101 card select <b>+</b> twice next to <b>PCV-101 SP</b> (160 psig (1103 kPa(g))); watch <b>Setpoint</b> ramp.</li><li>Follow <b>Trends &amp; log</b> for 10 minutes of test time, then set the SP back to 150 psig (1034 kPa(g)).</li></ol>
 <h4>What to observe</h4>
 <ul><li>Choke outlet about 158 psig (1089 kPa(g)) against 2999 psig (20677 kPa(g)) at the inlet: P2/P1 0.057, far below 0.55: <b>Critical</b>.</li><li>Capacity 15.14 MMSCFD (429 10³ Sm³/d) for 10 MMSCFD (283 10³ Sm³/d) asked: the bean is not limiting.</li><li>J-T cooling about 54 °F (30 °C): choke outlet about 126 °F (52.2 °C), heater outlet 150 °F (65.6 °C).</li><li>The set point ramps at about 2 psi (13.8 kPa) per second and the separator pressure follows it.</li></ul>
 <h4>Questions</h4>
 <ul><li>Why does a separator set point of 160 psig (1103 kPa(g)) not change the gas rate?</li><li>What is the choke ΔP, and where does most of the cooling happen?</li><li>Which reading warns you that the bean is near its limit?</li></ul>
 <h4>How the simulator works</h4>
-<p>A dynamic replay around a steady calculation: wellhead to choke, the choke outlet back-walked from the separator <b>Operating Pressure</b>.</p>
-<p>The rates are inputs. The bean is checked against the gas only; too small, and all rates are cut alike. A typed value applies on Enter or on leaving the field (see Events).</p>
+<p>A dynamic replay around a steady calculation: wellhead to choke, the choke outlet worked back from the separator pressure, <b>Sep P</b>.</p>
+<p>The rates are inputs. The bean is checked against the gas only; too small, and all rates are cut alike. Values typed on top wait, yellow, until <b>Enter</b>. On <b>Set-up</b> a value counts as you type it.</p>
 <p>Practise line-ups, levels, alarms, ESD, gauging, upsets, hydrates; it does not predict a well.</p>
-<p>On a phone, Start, Rig-up, Upsets and View are in the <b>More</b> menu.</p>
+<p>On a phone, Start, Rig-up, Upsets and View are in the <b>More</b> menu, and seven of the ten values behind <b>All 10 values ▾</b>.</p>
 <details class="help-det" open><summary>Using this course with a crew</summary><p>Self-paced, or run by a trainer (2D on a projector) with the trainer notes and worksheets. Questions: software@h2oil.co.uk.</p>
-</details><figure class="help-fig" data-help-shot="course/ex1-view"><picture><source media="(max-width: 600px)" srcset="img/course/ex1-view-p.webp?v=1408f9a2" width="780" height="1688"><img class="help-img" src="img/course/ex1-view-d.webp?v=b9647212" width="1280" height="800" alt="The 2D view at steady flow: HUD and the levels and pressures strip"></picture><figcaption>The simulator at steady flow (2D view)</figcaption></figure>
+</details><figure class="help-fig" data-help-shot="course/ex1-view"><picture><source media="(max-width: 600px)" srcset="img/course/ex1-view-p.webp?v=1408f9a2" width="780" height="1688"><img class="help-img" src="img/course/ex1-view-d.webp?v=b9647212" width="1280" height="800" alt="The 2D view at steady flow: ten values on top, P&amp;ID, line with tanks and totals"></picture><figcaption>The simulator at steady flow (2D view)</figcaption></figure>
 </section>
 <section class="help-sec" id="help-course-ex2"><h3>2 Choke capacity and bean selection</h3>
 <p><b>Goal:</b> See what happens when the bean is too small for the gas rate, and size it back.</p>
 <h4>Set-up</h4>
-<ul><li>Base set-up: <b>Restore full rig-up</b> on <b>Set-up</b>, default values, <b>Start → At steady flow</b>, then <b>Alarms → Ack all</b>.</li></ul>
+<ul><li>Base set-up: <b>Restore full rig-up</b> on <b>Set-up</b>, default values, <b>Start ▾</b>, <b>At steady flow</b>, then <b>Alarms and events ▸</b>, <b>Ack all</b>.</li></ul>
 <h4>Steps</h4>
-<ol><li>Set <b>Gas Rate</b> to 14 MMSCFD (396 10³ Sm³/d); open the CK-101 card.</li><li>Select <b>−</b> once: the bean goes to 30/64.</li><li>Open <b>Alarms</b>. Watch CHOKE_LIMIT and the readings of <b>Gas</b>, <b>Oil</b> and <b>Water</b> on top.</li><li>Select <b>−</b> again (28/64) and read <b>Capacity</b>.</li><li>Select <b>+</b> until the alarm clears (32/64), then once more (34/64): it stays clear.</li></ol>
+<ol><li>Type 14 MMSCFD (396 10³ Sm³/d) under <b>Gas</b> and press <b>Enter</b>; open the CK-101 card.</li><li>Select <b>−</b> once: the bean goes to 30/64.</li><li>Open <b>Alarms and events ▸</b>. Watch CHOKE_LIMIT and the readings of <b>Gas</b>, <b>Oil</b> and <b>Water</b> on top.</li><li>Select <b>−</b> again (28/64) and read <b>Capacity</b>.</li><li>Select <b>+</b> until the alarm clears (32/64), then once more (34/64): it stays clear.</li></ol>
 <h4>What to observe</h4>
-<ul><li>On 30/64 the capacity is 13.3 MMSCFD (377 10³ Sm³/d): CK-101 raises CHOKE_LIMIT and gas, oil and water are all cut by about 5 %.</li><li>Capacity follows the bean area: 15.14 × (30/32)² ≈ 13.3.</li><li>The design warnings in <b>Alarms</b> say “Choke is flow-limited — bean 30/64”.</li></ul>
+<ul><li>On 30/64 the capacity is 13.3 MMSCFD (377 10³ Sm³/d): CK-101 raises CHOKE_LIMIT and gas, oil and water are all cut by about 5 %.</li><li>Capacity follows the bean area: 15.14 × (30/32)² ≈ 13.3.</li><li>The design warnings under the alarms say “Choke is flow-limited — bean 30/64”.</li></ul>
 <h4>Questions</h4>
 <ul><li>What capacity do you expect on 28/64?</li><li>Why does the oil rate fall when only the gas capacity is short?</li><li>Can this check limit a liquid-only flow?</li></ul>
 <figure class="help-fig" data-help-shot="course/ex2-ck101"><picture><img class="help-img" src="img/course/ex2-ck101-d.webp?v=b3f6bb1a" width="296" height="542" alt="CK-101 card on a 30/64 bean with the choke limit alarm"></picture><figcaption>CK-101 on 30/64: capacity below the gas rate</figcaption></figure>
@@ -3679,7 +3876,7 @@
 <h4>Set-up</h4>
 <ul><li>Base set-up as in exercise 1.</li></ul>
 <h4>Steps</h4>
-<ol><li>Follow FS-1 (see <a class="bk-x" href="#help-fs-FS-1">Chapter 12</a>): V-101 out to the <b>Burner / flare line</b>, <b>Cushion unload (clean-up)</b> from <b>Start</b> (With a cushion), <b>×60</b>.</li><li>Variant: V-101 in, start the cushion again. Variant 2: <b>Surge tank T-201</b> (FS-5 (see <a class="bk-x" href="#help-fs-FS-5">Chapter 12</a>)).</li></ol>
+<ol><li>Follow FS-1 (see <a class="bk-x" href="#help-fs-FS-1">Chapter 12</a>): V-101 out to the <b>Burner / flare line</b>, then <b>Start ▾</b>, <b>With a cushion…</b>, <b>×60</b>.</li><li>Variant: V-101 in, start the cushion again. Variant 2: <b>Surge tank T-201</b> (FS-5 (see <a class="bk-x" href="#help-fs-FS-5">Chapter 12</a>)).</li></ol>
 <h4>What to observe</h4>
 <ul><li>WHP rises by itself as the column unloads; the choke outlet stays near 5 psig (34.5 kPa(g)).</li><li>CUSH_BURNER while cushion liquid goes to the burner.</li><li>Breakthrough about 41 minutes after the start, then the tail; done after about 3.2 hours with 50 bbl (7.95 m³) recovered.</li><li>Variant: CUSH_DUMP, LAHH-101 and carry-over within 5 minutes. Variant 2: the water goes on to T-301; PSHH-201 after breakthrough.</li></ul>
 <h4>Questions</h4>
@@ -3688,28 +3885,28 @@
 <section class="help-sec" id="help-course-ex4"><h3>4 Separator upset: dump valve failure</h3>
 <p><b>Goal:</b> Recognise a dump valve that does not open, act before the trip, and restart after it.</p>
 <h4>Set-up</h4>
-<ul><li>Base set-up: <b>Restore full rig-up</b> on <b>Set-up</b>, default values, <b>Start → At steady flow</b>, then <b>Alarms → Ack all</b>.</li></ul>
+<ul><li>Base set-up: <b>Restore full rig-up</b> on <b>Set-up</b>, default values, <b>Start ▾</b>, <b>At steady flow</b>, then <b>Alarms and events ▸</b>, <b>Ack all</b>.</li></ul>
 <h4>Steps</h4>
-<ol><li>Run at <b>×10</b> for about 10 minutes of sim time.</li><li>The trainer sets <b>Upsets → LCV-102 stuck closed</b>.</li><li>Watch the V-101 card: <b>Oil bucket</b> rises, <b>Oil dump</b> stays at 0.</li><li>At LAH-102 decide: cut the rate or shut in with <b>ESD</b> before LSHH-102.</li><li>After the trip select <b>Reset ESD</b>. It is refused while LSHH-102 is active.</li><li>Clear the fault (select it again), wait for the bucket to fall, <b>Ack all</b>, then <b>Reset ESD</b>.</li></ol>
+<ol><li>Run at <b>×10</b> for about 10 minutes of test time.</li><li>The trainer sets <b>Upsets → LCV-102 stuck closed</b>.</li><li>Watch the V-101 card: <b>Oil bucket</b> rises, <b>Oil dump</b> stays at 0.</li><li>At LAH-102 decide: cut the rate or shut in with <b>ESD</b> before LSHH-102.</li><li>After the trip select <b>Reset ESD</b>. It is refused while LSHH-102 is active.</li><li>Clear the fault (select it again), wait for the bucket to fall, <b>Ack all</b>, then <b>Reset ESD</b>.</li></ol>
 <h4>What to observe</h4>
-<ul><li>LAH-102 about 3 minutes after the fault; LSHH-102 trips the ESD less than a minute later.</li><li>The ESD button tooltip lists the active trips that block the reset.</li><li>Events records the fault, the alarms, the trip and the reset.</li></ul>
+<ul><li>LAH-102 about 3 minutes after the fault; LSHH-102 trips the ESD less than a minute later.</li><li>The ESD button tooltip lists the active trips that block the reset.</li><li>The record on <b>Trends &amp; log</b> has the fault, the alarms, the trip and the reset.</li></ul>
 <h4>Questions</h4>
 <ul><li>Which reading showed the cause before any alarm?</li><li>Why is the reset refused?</li><li>What would a stuck-closed LCV-101 look like?</li></ul>
-<figure class="help-fig" data-help-shot="course/ex4-scen"><picture><img class="help-img" src="img/course/ex4-scen-d.webp?v=6c2f2e04" width="316" height="458" alt="Scenarios menu open with the fault list"></picture><figcaption>The Scenarios menu</figcaption></figure>
+<figure class="help-fig" data-help-shot="course/ex4-scen"><picture><img class="help-img" src="img/course/ex4-scen-d.webp?v=6c2f2e04" width="316" height="458" alt="Upsets menu open with the fault list"></picture><figcaption>The Upsets menu</figcaption></figure>
 <figure class="help-fig" data-help-shot="course/ex4-v101"><picture><img class="help-img" src="img/course/ex4-v101-d.webp?v=03c19e7f" width="296" height="542" alt="V-101 card with LCV-102 stuck closed"></picture><figcaption>V-101 after LCV-102 sticks closed</figcaption></figure>
 <figure class="help-fig" data-help-shot="course/ex4-alarms"><picture><img class="help-img" src="img/course/ex4-alarms-d.webp?v=c9e72122" width="376" height="542" alt="Alarm drawer: alarms and events"></picture><figcaption>Alarms and Events</figcaption></figure>
 </section>
 <section class="help-sec" id="help-course-ex5"><h3>5 ESD and restart</h3>
 <p><b>Goal:</b> Shut in with the ESD, watch the wellhead pressure build and bring the well back.</p>
 <h4>Set-up</h4>
-<ul><li>Base set-up: <b>Restore full rig-up</b> on <b>Set-up</b>, default values, <b>Start → At steady flow</b>, then <b>Alarms → Ack all</b>.</li></ul>
+<ul><li>Base set-up: <b>Restore full rig-up</b> on <b>Set-up</b>, default values, <b>Start ▾</b>, <b>At steady flow</b>, then <b>Alarms and events ▸</b>, <b>Ack all</b>.</li></ul>
 <h4>Steps</h4>
-<ol><li>At steady flow select <b>ESD</b> in the toolbar.</li><li>Open the SDV-101 card and watch <b>Travel</b>.</li><li>Watch the reading of <b>WHP</b> for 5 minutes of sim time.</li><li>Select <b>Reset ESD</b>.</li><li>Watch the flow return and the alarms during the start-up.</li></ol>
+<ol><li>At steady flow press <b>ESD</b> in the tool row and confirm.</li><li>Open the SDV-101 card and watch <b>Travel</b>.</li><li>Watch the reading of <b>WHP</b> for 5 minutes of test time.</li><li>Select <b>Reset ESD</b>.</li><li>Watch the flow return and the alarms during the start-up.</li></ol>
 <h4>What to observe</h4>
 <ul><li>SDV-101 closes in 5 seconds and opens in 15 seconds.</li><li>WHP builds toward 1.2 × the flowing WHP (time constant 300 seconds): about 3300 psig (22753 kPa(g)) after 5 minutes.</li><li>After the reset, low alarms are held off for a 180-second start-up grace.</li></ul>
 <h4>Questions</h4>
 <ul><li>Why does WHP rise after the shut-in?</li><li>Why are low-pressure and low-level alarms held off after the reset?</li><li>What do you check before you reopen a real well?</li></ul>
-<figure class="help-fig" data-help-shot="course/ex5-reset"><picture><img class="help-img" src="img/course/ex5-reset-d.webp?v=1748a425" width="253" height="132" alt="Reset menu open"></picture><figcaption>The Reset menu</figcaption></figure>
+<figure class="help-fig" data-help-shot="course/ex5-reset"><picture><img class="help-img" src="img/course/ex5-reset-d.webp?v=1748a425" width="253" height="132" alt="Start menu open"></picture><figcaption>The Start menu</figcaption></figure>
 <figure class="help-fig" data-help-shot="course/ex5-more"><picture><img class="help-img" src="img/course/ex5-more-p.webp?v=7fdf0545" width="780" height="1688" alt="Phone tool row with the More menu open"></picture><figcaption>The More menu on a phone</figcaption></figure>
 <figure class="help-fig" data-help-shot="course/ex5-viewmenu"><picture><img class="help-img" src="img/course/ex5-viewmenu-d.webp?v=c265e65b" width="477" height="640" alt="3D view with the View menu open: views, colour, labels, picture"></picture><figcaption>The View menu</figcaption></figure>
 <figure class="help-fig" data-help-shot="course/ex5-trends"><picture><img class="help-img" src="img/course/ex5-trends-d.webp?v=3cb164e7" width="1014" height="628" alt="Tab Trends and log: charts of pressures, rates and levels, and the record"></picture><figcaption>Trends &amp; log</figcaption></figure>
@@ -3717,9 +3914,9 @@
 <section class="help-sec" id="help-course-ex6"><h3>6 Tank gauging and batch rates</h3>
 <p><b>Goal:</b> Read a gauge tank batch and compare it with the separator meter.</p>
 <h4>Set-up</h4>
-<ul><li>Base set-up: <b>Restore full rig-up</b> on <b>Set-up</b>, default values, <b>Start → At steady flow</b>, then <b>Alarms → Ack all</b>.</li></ul>
+<ul><li>Base set-up: <b>Restore full rig-up</b> on <b>Set-up</b>, default values, <b>Start ▾</b>, <b>At steady flow</b>, then <b>Alarms and events ▸</b>, <b>Ack all</b>.</li></ul>
 <h4>Steps</h4>
-<ol><li>Run at <b>×60</b> for about 2 hours of sim time.</li><li>Open the T-301 card. Watch T-301A fill to 90 %, then the inlet change to B.</li><li>Watch A go to SETTLING, then DRAINING through P-201.</li><li>Read <b>Last batch</b>, <b>BS&amp;W</b> and <b>Shrinkage</b>, and the batch entry in <b>Events</b>.</li><li>Variant: the trainer sets <b>Upsets → P-201 failed (gauge tank pump)</b>; run on to LAH-301 and LSHH-301.</li></ol>
+<ol><li>Run at <b>×60</b> for about 2 hours of test time.</li><li>Open the T-301 card. Watch T-301A fill to 90 %, then the inlet change to B.</li><li>Watch A go to SETTLING, then DRAINING through P-201.</li><li>Read <b>Last batch</b>, <b>BS&amp;W</b> and <b>Shrinkage</b>, and the batch entry in <b>Alarms and events ▸</b>, <b>Events</b>.</li><li>Variant: the trainer sets <b>Upsets → P-201 failed (gauge tank pump)</b>; run on to LAH-301 and LSHH-301.</li></ol>
 <h4>What to observe</h4>
 <ul><li>The first batch closes after about 1.1 hours at the default rates and settles for 10 minutes.</li><li>Gas flashes off in the tanks (shrinkage), but LCV-201 transfers in bursts: a batch can read above the meter.</li><li>LSHH-301 shuts the LCV-201 transfer but does not trip the ESD.</li></ul>
 <h4>Questions</h4>
@@ -3730,9 +3927,9 @@
 <section class="help-sec" id="help-course-ex7"><h3>7 Surge tank operation</h3>
 <p><b>Goal:</b> Run the surge tank transfer, change compartments safely and spot a transfer problem.</p>
 <h4>Set-up</h4>
-<ul><li>Base set-up: <b>Restore full rig-up</b> on <b>Set-up</b>, default values, <b>Start → At steady flow</b>, then <b>Alarms → Ack all</b>.</li></ul>
+<ul><li>Base set-up: <b>Restore full rig-up</b> on <b>Set-up</b>, default values, <b>Start ▾</b>, <b>At steady flow</b>, then <b>Alarms and events ▸</b>, <b>Ack all</b>.</li></ul>
 <h4>Steps</h4>
-<ol><li>Open the T-201 card. Read <b>Level (A+B)</b>, <b>Pressure</b>, <b>Transfer</b> and <b>Transfer ΔP</b>.</li><li>Under <b>Inlet</b> A fills while LCV-201 draws B down; auto-divert swaps at 80 %. By hand select B, then A at once: A stays open until B is open (open new, then close old).</li><li>The trainer sets <b>Upsets → LCV-201 stuck closed (surge transfer)</b>; watch the level and <b>Time to HH</b>.</li><li>Clear the fault before LSHH-201, or watch it trip the ESD.</li><li>Pause, <b>Surge Tank Pressure</b> 2 psig, <b>Start → At steady flow</b>, play, watch <b>Transfer ΔP</b> (lowering it by 23 psi while running trips PSHH-201).</li></ol>
+<ol><li>Open the T-201 card. Read <b>Level (A+B)</b>, <b>Pressure</b>, <b>Transfer</b> and <b>Transfer ΔP</b>.</li><li>Under <b>Inlet</b> A fills while LCV-201 draws B down; auto-divert swaps at 80 %. By hand select B, then A at once: A stays open until B is open (open new, then close old).</li><li>The trainer sets <b>Upsets → LCV-201 stuck closed (surge transfer)</b>; watch the level and <b>Time to HH</b>.</li><li>Clear the fault before LSHH-201, or watch it trip the ESD.</li><li>Hold the test, on <b>Set-up</b> type <b>Pressure</b> 2 psig for T-201, <b>Start ▾</b>, <b>At steady flow</b>, let it run, watch <b>Transfer ΔP</b> (lowering it by 23 psi while running trips PSHH-201).</li></ol>
 <h4>What to observe</h4>
 <ul><li>LCV-201 has no pump: it transfers on the surge tank pressure plus the liquid head.</li><li>With LCV-201 stuck closed, LSHH-201 trips the ESD about an hour later at the default rates.</li><li>At 2 psig the transfer ΔP falls to about 1 psi (6.89 kPa) and LCV-201 raises a low ΔP warning.</li></ul>
 <h4>Questions</h4>
@@ -3742,9 +3939,9 @@
 <section class="help-sec" id="help-course-ex8"><h3>8 Hydrates and the heater</h3>
 <p><b>Goal:</b> See where hydrates can form, and what the heater does about it.</p>
 <h4>Set-up</h4>
-<ul><li>Base set-up: <b>Restore full rig-up</b> on <b>Set-up</b>, default values, <b>Start → At steady flow</b>, then <b>Alarms → Ack all</b>.</li></ul>
+<ul><li>Base set-up: <b>Restore full rig-up</b> on <b>Set-up</b>, default values, <b>Start ▾</b>, <b>At steady flow</b>, then <b>Alarms and events ▸</b>, <b>Ack all</b>.</li></ul>
 <h4>Steps</h4>
-<ol><li>In the line on top set <b>Wellhead Temp</b> to 60 °F (15.6 °C) (live, no Reset).</li><li>Watch the choke outlet temperature and the hydrate alarms in <b>Alarms</b>.</li><li>Open the H-101 card and select <b>Bypass</b> (ON). See how far the hydrate risk spreads.</li><li>Select <b>Bypass</b> again (OFF). Watch the heater outlet warm back up.</li><li>In <b>View</b> select <b>Temperature</b> under Colour by.</li></ol>
+<ol><li>Type 60 °F (15.6 °C) under <b>WHT</b> and press <b>Enter</b>. The test goes on.</li><li>Watch the choke outlet temperature on the CK-101 card and the hydrate alarms in <b>Alarms and events ▸</b>.</li><li>Open the H-101 card and select <b>Bypass</b> (ON). See how far the hydrate risk spreads.</li><li>Select <b>Bypass</b> again (OFF). Watch the heater outlet warm back up.</li><li>In <b>3D</b> open <b>View ▾</b> and pick <b>Temperature</b> under Colour by.</li></ol>
 <h4>What to observe</h4>
 <ul><li>J-T cooling of at least 78 °F (43.3 °C) takes the choke outlet below -18 °F (-27.8 °C); hydrate point about 38 °F (3.33 °C).</li><li>Even upstream of the choke, 60 °F (15.6 °C) is below the 79 °F (26.1 °C) hydrate point at 3000 psig (20684 kPa(g)).</li><li>With the heater in, the risk ends at the heater; bypassed, it reaches the separator and the flare line.</li><li>At 180 °F (82.2 °C) wellhead temperature the outlet is about 126 °F (52.2 °C): about 88 °F (48.9 °C) of margin.</li></ul>
 <h4>Questions</h4>
@@ -3754,9 +3951,9 @@
 <section class="help-sec" id="help-course-ex9"><h3>9 Sand and the desander DS-101</h3>
 <p><b>Goal:</b> Catch flow-back sand upstream of the choke, dump the accumulator safely and see what a bypass does to the bean.</p>
 <h4>Set-up</h4>
-<ul><li>Base set-up: <b>Restore full rig-up</b> on <b>Set-up</b>, default values, <b>Start → At steady flow</b>, then <b>Alarms → Ack all</b>.</li><li>On <b>Set-up</b> switch <b>Cyclonic desander (upstream of the choke)</b> in. DS-101 sits between SDV-101 and CK-101.</li></ul>
+<ul><li>Base set-up: <b>Restore full rig-up</b> on <b>Set-up</b>, default values, <b>Start ▾</b>, <b>At steady flow</b>, then <b>Alarms and events ▸</b>, <b>Ack all</b>.</li><li>On <b>Set-up</b> switch <b>Cyclonic desander (upstream of the choke)</b> in. DS-101 sits between SDV-101 and CK-101.</li></ul>
 <h4>Steps</h4>
-<ol><li>Open the DS-101 card. Read <b>ΔP</b>, <b>Cut size</b>, <b>Capture</b> and <b>Rating</b>.</li><li>Start <b>Upsets → Sand / proppant flow-back (clean-up)</b> and run at <b>×60</b>. Watch <b>Accumulator</b> and the sand part of the status line.</li><li>At LAH-103 select <b>Dump sand</b> and confirm. Follow <b>Dump</b>: ISOLATING, BLEEDING, FLUSHING, EQUALISING, REOPENING.</li><li>After the dump set <b>Bypass</b> ON for 2 minutes and watch <b>To choke</b> and <b>Choke erosion</b>. Then set it OFF.</li><li>Variant: select <b>ESD</b> during a dump: it is HELD. After <b>Reset ESD</b> select <b>Resume dump</b> or <b>Abort dump</b>.</li><li>Finally switch <b>Cyclonic desander (upstream of the choke)</b> out in <b>Rig-up</b>: <b>Restore full rig-up</b> does not remove it.</li></ol>
+<ol><li>Open the DS-101 card. Read <b>ΔP</b>, <b>Cut size</b>, <b>Capture</b> and <b>Rating</b>.</li><li>Start <b>Upsets → Sand / proppant flow-back (clean-up)</b> and run at <b>×60</b>. Watch <b>Accumulator</b> and the sand in the line under the picture.</li><li>At LAH-103 select <b>Dump sand</b> and confirm. Follow <b>Dump</b>: ISOLATING, BLEEDING, FLUSHING, EQUALISING, REOPENING.</li><li>After the dump set <b>Bypass</b> ON for 2 minutes and watch <b>To choke</b> and <b>Choke erosion</b>. Then set it OFF.</li><li>Variant: select <b>ESD</b> during a dump: it is HELD. After <b>Reset ESD</b> select <b>Resume dump</b> or <b>Abort dump</b>.</li><li>Finally switch <b>Cyclonic desander (upstream of the choke)</b> out again: <b>Restore full rig-up</b> does not do it.</li></ol>
 <h4>What to observe</h4>
 <ul><li>Clean ΔP about 3.9 psi (26.9 kPa), cut size about 40 µm, about 95 % of the formation sand caught; the choke inlet is lower by the ΔP.</li><li>LAH-103 about 3.5 hours after the flow-back starts, at 80 % of the 663 lb (301 kg) accumulator (about 530 lb (240 kg)).</li><li>The dump takes about 17 minutes; the well keeps flowing. XV-103 opens below 50 psig (345 kPa(g)) in the accumulator; the isolation reopens within 75 psi (517 kPa) of the desander.</li><li>Bypassed, all the sand reaches the bean: a CK-101 sand alarm, <b>Choke erosion</b> HIGH. In line again: OK.</li></ul>
 <h4>Questions</h4>
@@ -3766,9 +3963,9 @@
 <section class="help-sec" id="help-course-ex10"><h3>10 Second surge tank T-202</h3>
 <p><b>Goal:</b> Route the separator dumps to the two compartments of T-202 and learn which T-202 trips shut the well in.</p>
 <h4>Set-up</h4>
-<ul><li>Base set-up: <b>Restore full rig-up</b> on <b>Set-up</b>, default values, <b>Start → At steady flow</b>, then <b>Alarms → Ack all</b>.</li><li>On <b>Set-up</b> switch <b>Second surge tank</b> in. T-202 starts empty, XV-202A / B shut: A to fill, B to transfer.</li></ul>
+<ul><li>Base set-up: <b>Restore full rig-up</b> on <b>Set-up</b>, default values, <b>Start ▾</b>, <b>At steady flow</b>, then <b>Alarms and events ▸</b>, <b>Ack all</b>.</li><li>On <b>Set-up</b> switch <b>Second surge tank</b> in. T-202 starts empty, XV-202A / B shut: A to fill, B to transfer.</li></ul>
 <h4>Steps</h4>
-<ol><li>Open the T-202 card: level, line-up, T-202A, T-202B, <b>Route</b>, LCV-202.</li><li>Under <b>Route</b> select <b>Both</b>. Watch <b>Share of dumps</b> and both tank pressures.</li><li>Select <b>T-202</b>: XV-202A opens, then XV-201A closes (open new, then close old). Run at <b>×60</b>.</li><li>The trainer sets <b>Upsets → LCV-202 stuck closed (T-202 transfer)</b>: run to LSHH-202 on T-202 only, then on <b>Both</b>.</li><li>Reset, route to T-202 and let the trainer set <b>Upsets → PCV-203 stuck closed (T-202 back-pressure)</b>.</li><li>Finally switch <b>Second surge tank</b> out in <b>Rig-up</b>: <b>Restore full rig-up</b> does not remove it.</li></ol>
+<ol><li>Open the T-202 card: level, line-up, T-202A, T-202B, <b>Route</b>, LCV-202.</li><li>Under <b>Route</b> select <b>Both</b>. Watch <b>Share of dumps</b> and both tank pressures.</li><li>Select <b>T-202</b>: XV-202A opens, then XV-201A closes (open new, then close old). Run at <b>×60</b>.</li><li>The trainer sets <b>Upsets → LCV-202 stuck closed (T-202 transfer)</b>: run to LSHH-202 on T-202 only, then on <b>Both</b>.</li><li><b>Start ▾</b>, <b>At steady flow</b>, route to T-202 and let the trainer set <b>Upsets → PCV-203 stuck closed (T-202 back-pressure)</b>.</li><li>Finally switch <b>Second surge tank</b> out again: <b>Restore full rig-up</b> does not do it.</li></ol>
 <h4>What to observe</h4>
 <ul><li>At equal pressures the dumps split evenly.</li><li>T-202 only: A reaches 80 % about 46 minutes after the route; auto-divert to B, LCV-202 empties A to 25 % in about 11 minutes (tank pressure, no pump).</li><li>LCV-202 stuck, T-202 only: XFER2_FAIL at the divert, LAH-202 both high (about 93 minutes), LSHH-202 shuts B (about 100), then LSHH-102 trips the ESD within a minute. On <b>Both</b> the dumps go on into T-201: no trip.</li><li>PCV-203 stuck closed: PAH-202 after about 5 minutes; PSHH-202 shuts the inlets and PCV-204 and trips the ESD about 14 minutes after the fault.</li></ul>
 <h4>Questions</h4>
@@ -3778,11 +3975,11 @@
 <section class="help-sec" id="help-course-ex11"><h3>11 Staging the drop with the heater choke CK-102</h3>
 <p><b>Goal:</b> Split the pressure drop between CK-101 and CK-102 and find which choke limits the rate.</p>
 <h4>Set-up</h4>
-<ul><li>Base set-up: <b>Restore full rig-up</b> on <b>Set-up</b>, default values, <b>Start → At steady flow</b>, then <b>Alarms → Ack all</b>.</li><li>On <b>Set-up</b> switch <b>Heater inlet choke</b> in (it needs H-101). CK-102 starts on 48/64, <b>On the heater inlet</b>.</li></ul>
+<ul><li>Base set-up: <b>Restore full rig-up</b> on <b>Set-up</b>, default values, <b>Start ▾</b>, <b>At steady flow</b>, then <b>Alarms and events ▸</b>, <b>Ack all</b>.</li><li>On <b>Set-up</b> switch <b>Heater inlet choke</b> in (it needs H-101). CK-102 starts on 48/64, <b>On the heater inlet</b>.</li></ul>
 <h4>Steps</h4>
-<ol><li>Open the CK-102 card. Read <b>Upstream P</b> (between the chokes), <b>Regime</b>, <b>Pair capacity</b> and <b>Limiter</b>.</li><li>Open the CK-101 card and read its regime.</li><li>On <b>Set-up</b> set <b>Heater choke CK-102 bean</b> to 26. Watch the alarms and both cards.</li><li>Set it to 64, then back to 48.</li><li>On the H-101 card select <b>Bypass</b>: CK-102 goes out of line with it. Select it again.</li><li>Finally switch <b>Heater inlet choke</b> out in <b>Rig-up</b>: <b>Restore full rig-up</b> does not remove it.</li></ol>
+<ol><li>Open the CK-102 card. Read <b>Upstream P</b> (between the chokes), <b>Regime</b>, <b>Pair capacity</b> and <b>Limiter</b>.</li><li>Open the CK-101 card and read its regime.</li><li>On <b>Set-up</b> type 26 as <b>Bean</b> of CK-102. Watch the alarms and both cards.</li><li>Set it to 64, then back to 48.</li><li>On the H-101 card select <b>Bypass</b>: CK-102 goes out of line with it. Select it again.</li><li>Finally switch <b>Heater inlet choke</b> out again: <b>Restore full rig-up</b> does not do it.</li></ol>
 <h4>What to observe</h4>
-<ul><li>On 48/64 about 850 psig (5861 kPa(g)) between the chokes: CK-101 P2/P1 0.29, <b>Critical</b>, and CK-101 limits the pair (15.14 MMSCFD (429 10³ Sm³/d)).</li><li>On 26/64 CK-102 limits: 9.16 MMSCFD (259 10³ Sm³/d) for 10 MMSCFD (283 10³ Sm³/d) asked (CHOKE2_LIMIT), CK-101 subcritical (CK1_SUBCRIT); about 2730 psig (18823 kPa(g)) between the chokes at that rate (page and live).</li><li>On 64/64 about 475 psig (3275 kPa(g)) between the chokes.</li><li>Expected: the page warns that SITHP (3600 psig (24821 kPa(g)), estimated) is above the assumed 1440 psig (9928 kPa(g)) rating between the chokes; PAH-102 from 38/64 down (1296 psig (8936 kPa(g))).</li></ul>
+<ul><li>On 48/64 about 850 psig (5861 kPa(g)) between the chokes: CK-101 P2/P1 0.29, <b>Critical</b>, and CK-101 limits the pair (15.14 MMSCFD (429 10³ Sm³/d)).</li><li>On 26/64 CK-102 limits: 9.16 MMSCFD (259 10³ Sm³/d) for 10 MMSCFD (283 10³ Sm³/d) asked (CHOKE2_LIMIT), CK-101 subcritical (CK1_SUBCRIT); about 2730 psig (18823 kPa(g)) between the chokes at that rate.</li><li>On 64/64 about 475 psig (3275 kPa(g)) between the chokes.</li><li>Expected: <b>Steady results</b> warns that SITHP (3600 psig (24821 kPa(g)), estimated) is above the assumed 1440 psig (9928 kPa(g)) rating between the chokes; PAH-102 from 38/64 down (1296 psig (8936 kPa(g))).</li></ul>
 <h4>Questions</h4>
 <ul><li>Why does CK-101 go subcritical on 26/64?</li><li>Which choke sets the rate on 48/64?</li><li>What protects the line between the chokes?</li></ul>
 <figure class="help-fig" data-help-shot="course/ex11-ck102"><picture><img class="help-img" src="img/course/ex11-ck102-d.webp?v=092af0ef" width="296" height="542" alt="CK-102 card on 48/64: pressure between the chokes, pair capacity, limiter"></picture><figcaption>The CK-102 heater inlet choke card</figcaption></figure>
@@ -3794,7 +3991,7 @@
 <h4>2 Choke capacity and bean selection</h4>
 <ul><li>15.14 × (28/32)² ≈ 11.59 MMSCFD (328 10³ Sm³/d).</li><li>The model scales the whole stream to the gas capacity.</li><li>No. The check compares the gas rate only, so the bean never limits a liquid rate.</li></ul>
 <h4>3 Clean-up: unload the cushion to the burner (V-101 out)</h4>
-<ul><li>FWHP in <b>Wellhead Pressure</b>; line pressure in <b>Production line pressure</b> (V-101 out) or <b>Operating Pressure</b> (V-101 in).</li><li>The cushion column in the tubing gets shorter, so less of the shut-in pressure is lost to its head.</li><li>At breakthrough the gas flows again and cools across the choke: a cold heater gives hydrate alarms.</li><li>Its water dump passes about 790 BPD (126 m³/d), less than the 1500 BPD (238 m³/d) unload rate.</li></ul>
+<ul><li>FWHP under <b>WHP</b>; line pressure in <b>Line P</b> (V-101 out) or <b>Sep P</b> (V-101 in).</li><li>The cushion column in the tubing gets shorter, so less of the shut-in pressure is lost to its head.</li><li>At breakthrough the gas flows again and cools across the choke: a cold heater gives hydrate alarms.</li><li>Its water dump passes about 790 BPD (126 m³/d), less than the 1500 BPD (238 m³/d) unload rate.</li></ul>
 <h4>4 Separator upset: dump valve failure</h4>
 <ul><li>Oil dump at 0 while the bucket level rises.</li><li>A trip alarm is still active; the ESD resets only when every trip has cleared.</li><li>The interface rises to LAHH-101 and water carries over the weir; it does not trip the ESD.</li></ul>
 <h4>5 ESD and restart</h4>
@@ -3822,7 +4019,7 @@
 <ul><li>What would make this choke go subcritical?</li><li>Which readings would you log every 15 minutes?</li><li>Where would you look first if GOR jumped?</li></ul>
 <h4>2 Choke capacity and bean selection</h4>
 <p><b>Duration:</b> 15–20 minutes.</p>
-<p><b>Fault to inject:</b> Variant: set <b>Adjustable choke bean</b> to 28 beforehand; the trainee finds CHOKE_LIMIT and diagnoses it.</p>
+<p><b>Fault to inject:</b> Variant: type 28 under <b>Bean</b> beforehand; the trainee finds CHOKE_LIMIT and diagnoses it.</p>
 <p><b>A good response:</b> Reads Capacity against the gas rate and clears the alarm with the smallest bean that passes it.</p>
 <p><b>Common mistakes:</b></p>
 <ul><li>Raising the bean far past the need.</li><li>Thinking the liquid rate sets the bean.</li></ul>
@@ -3833,12 +4030,12 @@
 <p><b>Fault to inject:</b> None at first. Variant: bean 12/64 and a low gas rate, and let the trainee find CUSH_LIMIT.</p>
 <p><b>A good response:</b> Sets the destination first, warns the burner crew (CUSH_BURNER), warms the heater before breakthrough, goes through V-101 only on clean returns.</p>
 <p><b>Common mistakes:</b></p>
-<ul><li>Putting the production or flowing pressure in Operating Pressure.</li><li>Unloading through V-101 faster than its water dump.</li><li>Sending an oil or diesel cushion to the burner without a plan.</li></ul>
+<ul><li>Putting the production or flowing pressure in Sep P.</li><li>Unloading through V-101 faster than its water dump.</li><li>Sending an oil or diesel cushion to the burner without a plan.</li></ul>
 <p><b>Debrief questions:</b></p>
 <ul><li>What is the real back pressure of your burner line?</li><li>What tells you the cushion is out?</li><li>When is it time to go through the separator?</li></ul>
 <h4>4 Separator upset: dump valve failure</h4>
 <p><b>Duration:</b> 20 minutes.</p>
-<p><b>Fault to inject:</b> At about 10 minutes of sim time: <b>Upsets → LCV-102 stuck closed</b>, with the projector blanked.</p>
+<p><b>Fault to inject:</b> At about 10 minutes of test time: <b>Upsets → LCV-102 stuck closed</b>, with the projector blanked.</p>
 <p><b>A good response:</b> Spots Oil dump at 0, names LCV-102, shuts in under control and resets in the right order.</p>
 <p><b>Common mistakes:</b></p>
 <ul><li>Acknowledging alarms without reading them.</li><li>Trying Reset ESD again and again.</li></ul>
@@ -3849,7 +4046,7 @@
 <p><b>Fault to inject:</b> None, or trip the ESD yourself at an unexpected time and ask for the restart.</p>
 <p><b>A good response:</b> Confirms SDV-101 is shut, logs the shut-in pressure and restarts in order.</p>
 <p><b>Common mistakes:</b></p>
-<ul><li>Resetting before reading the cause in Events.</li><li>Expecting full flow at once after the reset.</li></ul>
+<ul><li>Resetting before reading the cause.</li><li>Expecting full flow at once after the reset.</li></ul>
 <p><b>Debrief questions:</b></p>
 <ul><li>What would the build-up tell a reservoir engineer?</li><li>Which trips should never be reset from the panel?</li><li>What is the order of a restart on your spread?</li></ul>
 <h4>6 Tank gauging and batch rates</h4>
@@ -3862,7 +4059,7 @@
 <ul><li>How do you correct a tank batch to standard conditions?</li><li>What makes the meter factor drift?</li><li>What do you do with no pump?</li></ul>
 <h4>7 Surge tank operation</h4>
 <p><b>Duration:</b> 25 minutes.</p>
-<p><b>Fault to inject:</b> At about 10 minutes of sim time: <b>Upsets → LCV-201 stuck closed (surge transfer)</b>.</p>
+<p><b>Fault to inject:</b> At about 10 minutes of test time: <b>Upsets → LCV-201 stuck closed (surge transfer)</b>.</p>
 <p><b>A good response:</b> Reads Time to HH, reacts before LSHH-201 and changes compartments in the right order.</p>
 <p><b>Common mistakes:</b></p>
 <ul><li>Shutting both inlets.</li><li>Ignoring the low ΔP warning.</li></ul>
@@ -3906,11 +4103,11 @@
 <section class="help-sec" id="help-fs-FS-1"><h3>FS-1 Unloading the completion cushion straight to the burner boom</h3>
 <h4>Which pressure goes where</h4>
 <p>Well testers use “production pressure” for two different things, so check which one you have.</p>
-<div class="help-tbl"><table><thead><tr><th>The pressure you have</th><th>Where it goes</th><th>Rig-up</th><th>Scenario</th></tr></thead><tbody><tr><td>Flowing wellhead or tubing pressure (FWHP, FTHP, flowing pressure)</td><td><b>Wellhead Pressure</b>, never the separator pressure</td><td>any</td><td>all</td></tr><tr><td>Production or export line pressure (the header the well flows into)</td><td><span class="help-nw">V-101 in</span>: <b>Operating Pressure</b> plus the line loss. <span class="help-nw">V-101 out</span>: <b>Production line pressure</b>, destination Production line</td><td><span class="help-nw">V-101 in</span> or out</td><td>FS-2 (see <a class="bk-x" href="#help-fs-FS-2">Chapter 12</a>)</td></tr><tr><td>Burner boom (cushion or clean-up straight to the burner)</td><td>Nothing to enter: destination <b>Burner / flare line</b> (5 psig (34.5 kPa(g)) header)</td><td><span class="help-nw">V-101 out</span></td><td>FS-1 (see <a class="bk-x" href="#help-fs-FS-1">Chapter 12</a>)</td></tr><tr><td>Flow-back to the tanks</td><td>Destination <b>Surge tank <span class="help-nw">T-201</span></b>, at Surge Tank Pressure</td><td><span class="help-nw">V-101 out</span></td><td>FS-5 (see <a class="bk-x" href="#help-fs-FS-5">Chapter 12</a>)</td></tr><tr><td>Surge tank back pressure</td><td><b>Surge Tank Pressure</b>, at most 30 psig; 10 psi below Operating Pressure with <span class="help-nw">V-101 in</span></td><td>any</td><td>all</td></tr></tbody></table>
-</div><div class="help-tbl"><table><thead><tr><th>What Operating Pressure controls</th><th>V-101 in</th><th>V-101 out</th></tr></thead><tbody><tr><td>Live model: <span class="help-nw">PCV-101</span> set point and separator pressure</td><td>yes</td><td>no (<span class="help-nw">PCV-101</span> held shut)</td></tr><tr><td>Live model: separator alarms and relief (PAH, PSHH, PAL, PSV)</td><td>set from it</td><td>live on the trapped vessel: lowering it trips <span class="help-nw">PSHH-101</span></td></tr><tr><td>Choke outlet: steady check and live model</td><td>separator pressure + line losses</td><td>no: the destination pressure + the whole-stream line loss</td></tr><tr><td>Surge Tank Pressure limit (Operating Pressure − 10 psi)</td><td>yes</td><td>no (at most 30 psig only)</td></tr></tbody></table>
+<div class="help-tbl"><table><thead><tr><th>The pressure you have</th><th>Where it goes</th><th>Rig-up</th><th>Scenario</th></tr></thead><tbody><tr><td>Flowing wellhead or tubing pressure (FWHP, FTHP, flowing pressure)</td><td><b>WHP</b>, never the separator pressure</td><td>any</td><td>all</td></tr><tr><td>Production or export line pressure (the header the well flows into)</td><td><span class="help-nw">V-101 in</span>: <b>Sep P</b>, line pressure plus the line loss. <span class="help-nw">V-101 out</span>: <b>Line P</b> on Set-up, destination <b>Production line</b></td><td><span class="help-nw">V-101 in</span> or out</td><td>FS-2 (see <a class="bk-x" href="#help-fs-FS-2">Chapter 12</a>)</td></tr><tr><td>Burner boom (cushion or clean-up straight to the burner)</td><td>Nothing to enter: destination <b>Burner / flare line</b> (5 psig (34.5 kPa(g)) header)</td><td><span class="help-nw">V-101 out</span></td><td>FS-1 (see <a class="bk-x" href="#help-fs-FS-1">Chapter 12</a>)</td></tr><tr><td>Flow-back to the tanks</td><td>Destination <b>Surge tank <span class="help-nw">T-201</span></b>, at the pressure of <span class="help-nw">T-201</span></td><td><span class="help-nw">V-101 out</span></td><td>FS-5 (see <a class="bk-x" href="#help-fs-FS-5">Chapter 12</a>)</td></tr><tr><td>Surge tank back pressure</td><td><b>Pressure</b> of <span class="help-nw">T-201</span> on Set-up, at most 30 psig; 10 psi below Sep P with <span class="help-nw">V-101 in</span></td><td>any</td><td>all</td></tr></tbody></table>
+</div><div class="help-tbl"><table><thead><tr><th>What Sep P controls</th><th>V-101 in</th><th>V-101 out</th></tr></thead><tbody><tr><td>Live model: <span class="help-nw">PCV-101</span> set point and separator pressure</td><td>yes</td><td>no (<span class="help-nw">PCV-101</span> held shut)</td></tr><tr><td>Live model: separator alarms and relief (PAH, PSHH, PAL, PSV)</td><td>set from it</td><td>live on the trapped vessel: lowering it trips <span class="help-nw">PSHH-101</span></td></tr><tr><td>Choke outlet: steady check and live model</td><td>separator pressure + line losses</td><td>no: the destination pressure + the whole-stream line loss</td></tr><tr><td>Limit of the <span class="help-nw">T-201</span> pressure (Sep P − 10 psi)</td><td>yes</td><td>no (at most 30 psig only)</td></tr></tbody></table>
 </div><figure class="help-fig" data-help-shot="scenarios/fs-1-rigup"><picture><img class="help-img" src="img/scenarios/fs-1-rigup-d.webp?v=8ef1c86b" width="261" height="636" alt="Rig-up card with V-101 out and its note"></picture><figcaption>Rig-up: V-101 out for the burner</figcaption></figure>
 <figure class="help-fig" data-help-shot="scenarios/fs-1-cushion"><picture><img class="help-img" src="img/scenarios/fs-1-cushion-d.webp?v=32d47ff8" width="1012" height="558" alt="Live view while the cushion unloads to the burner: WHP rising, CUSH_BURNER"></picture><figcaption>Cushion unload to the burner line</figcaption></figure>
-<ol><li>On <b>Set-up</b> set <b>With V-101 out, well stream to</b> → <b>Burner / flare line</b>; switch V-101 (<b>Test separator</b>) out. Leave Operating and Surge Tank Pressure.</li><li>Form: the flowing WHP in <b>Wellhead Pressure</b>, the expected rates. Keep H-101 in and warm.</li><li><b>Start</b>, With a cushion opens <b>Cushion unload (clean-up)</b>: <b>Cushion volume</b>, <b>Cushion SG</b>, <b>Unload rate</b>, <b>Tubing</b>, <b>Tubing depth</b> (50 bbl (7.95 m³), SG 1.03, 1500 BPD (238 m³/d), 3-1/2″ to 10000 ft (3048 m)), <b>Start</b>.</li><li>Run at <b>×60</b>. The WHP target drops to about 1700 psig (11721 kPa(g)) (the gauge bottoms near 1840 psig (12686 kPa(g)) after about 3 minutes) and rises as the column unloads; the choke outlet stays near 5 psig (34.5 kPa(g)).</li><li>CUSH_BURNER: cushion liquid at the burner (water or brine: flame-out; oil or diesel: burning fallout).</li><li>Breakthrough about 41 minutes after the start: gas returns, WHP peaks near 3460 psig (23856 kPa(g)), then settles while the tail comes out. Done after about 3.2 hours, 50 bbl (7.95 m³) recovered.</li><li>At the full gas rate the choke outlet rises to about 35 psig (241 kPa(g)) and the velocity alarms (Choke→Heater, Heater→Sep, Sep→Flare) show the burner line is too small: cut the bean, or go through the separator once returns are clean.</li></ol>
+<ol><li>On <b>Set-up</b> set <b>With V-101 out, well stream to</b> → <b>Burner / flare line</b>; switch V-101 (<b>Test separator</b>) out. Leave <b>Sep P</b> and the T-201 pressure.</li><li>On top: the flowing pressure under <b>WHP</b>, the expected rates, then <b>Enter</b>. Keep H-101 in and warm.</li><li><b>Start ▾</b>, <b>With a cushion…</b> opens <b>Cushion unload (clean-up)</b>: <b>Cushion volume</b>, <b>Cushion SG</b>, <b>Unload rate</b>, <b>Tubing</b>, <b>Tubing depth</b> (50 bbl (7.95 m³), SG 1.03, 1500 BPD (238 m³/d), 3-1/2″ to 10000 ft (3048 m)), <b>Start</b>.</li><li>Run at <b>×60</b>. The WHP target drops to about 1700 psig (11721 kPa(g)) (the gauge bottoms near 1840 psig (12686 kPa(g)) after about 3 minutes) and rises as the column unloads; the choke outlet stays near 5 psig (34.5 kPa(g)).</li><li>CUSH_BURNER: cushion liquid at the burner (water or brine: flame-out; oil or diesel: burning fallout).</li><li>Breakthrough about 41 minutes after the start: gas returns, WHP peaks near 3460 psig (23856 kPa(g)), then settles while the tail comes out. Done after about 3.2 hours, 50 bbl (7.95 m³) recovered.</li><li>At the full gas rate the choke outlet rises to about 35 psig (241 kPa(g)) and the velocity alarms (Choke→Heater, Heater→Sep, Sep→Flare) show the burner line is too small: cut the bean, or go through the separator once returns are clean.</li></ol>
 <p>The bean can limit the liquid: CUSH_LIMIT (12/64 at 1 MMSCFD (28.3 10³ Sm³/d): about 1200 BPD (191 m³/d)). A well that cannot lift the cushion: CUSH_NOLIFT. H-101 at its limit: HTR_FULL.</p>
 <p>Through V-101 the water dump passes about 790 BPD (126 m³/d): <b>Start</b> warns, CUSH_DUMP stays up, LAHH-101 within 5 minutes.</p>
 <h4>Limits</h4>
@@ -3918,22 +4115,22 @@
 </section>
 <section class="help-sec" id="help-fs-FS-2"><h3>FS-2 Flowing straight to a production line</h3>
 <h4>Which pressure goes where</h4>
-<p>The flowing WHP goes in <b>Wellhead Pressure</b>; the production-line pressure in <b>Operating Pressure</b> with V-101 in.</p>
-<div class="help-tbl"><table><thead><tr><th>The pressure you have</th><th>Where it goes</th><th>Rig-up</th><th>Scenario</th></tr></thead><tbody><tr><td>Flowing wellhead or tubing pressure (FWHP, FTHP, flowing pressure)</td><td><b>Wellhead Pressure</b>, never the separator pressure</td><td>any</td><td>all</td></tr><tr><td>Production or export line pressure (the header the well flows into)</td><td><span class="help-nw">V-101 in</span>: <b>Operating Pressure</b> plus the line loss. <span class="help-nw">V-101 out</span>: <b>Production line pressure</b>, destination Production line</td><td><span class="help-nw">V-101 in</span> or out</td><td>FS-2 (see <a class="bk-x" href="#help-fs-FS-2">Chapter 12</a>)</td></tr><tr><td>Burner boom (cushion or clean-up straight to the burner)</td><td>Nothing to enter: destination <b>Burner / flare line</b> (5 psig (34.5 kPa(g)) header)</td><td><span class="help-nw">V-101 out</span></td><td>FS-1 (see <a class="bk-x" href="#help-fs-FS-1">Chapter 12</a>)</td></tr><tr><td>Flow-back to the tanks</td><td>Destination <b>Surge tank <span class="help-nw">T-201</span></b>, at Surge Tank Pressure</td><td><span class="help-nw">V-101 out</span></td><td>FS-5 (see <a class="bk-x" href="#help-fs-FS-5">Chapter 12</a>)</td></tr><tr><td>Surge tank back pressure</td><td><b>Surge Tank Pressure</b>, at most 30 psig; 10 psi below Operating Pressure with <span class="help-nw">V-101 in</span></td><td>any</td><td>all</td></tr></tbody></table>
-</div><ol><li>On <b>Set-up</b>: <b>With V-101 out, well stream to</b> → <b>Production line</b>, <b>Production line pressure</b> = the tie-in pressure (0 to 1440 psig (9928 kPa(g))).</li><li>Rig-up: switch V-101 out. FS-401 may be out too: tank relief then goes to vent (FS-401 card, <b>To vent</b>).</li><li>At 300 psig (2068 kPa(g)) the choke outlet is about 308 psig (2124 kPa(g)), P2/P1 0.107, <b>Critical</b>; totals in <b>To production line</b>.</li><li>Tie-in NRV-501 / XV-501; shut in, NRV-501 holds the spread at line pressure. PSHH-104 (H-101 outlet) trips SDV-101 at 90 % of the 1440 psig (9928 kPa(g)) bypass-path rating: a line above about 1290 psig (8894 kPa(g)) shuts the well in (the page warns), the ESD resets only below it. SEPBY_RATING: choke outlet above the rating.</li><li>A line pressure near the choke inlet makes CK-101 subcritical (WHP 1000 psig (6895 kPa(g)) into 600 psig (4137 kPa(g)): P2/P1 0.61); a real rate would then follow the line.</li></ol>
+<p>The flowing pressure goes under <b>WHP</b>; the production-line pressure under <b>Sep P</b> with V-101 in.</p>
+<div class="help-tbl"><table><thead><tr><th>The pressure you have</th><th>Where it goes</th><th>Rig-up</th><th>Scenario</th></tr></thead><tbody><tr><td>Flowing wellhead or tubing pressure (FWHP, FTHP, flowing pressure)</td><td><b>WHP</b>, never the separator pressure</td><td>any</td><td>all</td></tr><tr><td>Production or export line pressure (the header the well flows into)</td><td><span class="help-nw">V-101 in</span>: <b>Sep P</b>, line pressure plus the line loss. <span class="help-nw">V-101 out</span>: <b>Line P</b> on Set-up, destination <b>Production line</b></td><td><span class="help-nw">V-101 in</span> or out</td><td>FS-2 (see <a class="bk-x" href="#help-fs-FS-2">Chapter 12</a>)</td></tr><tr><td>Burner boom (cushion or clean-up straight to the burner)</td><td>Nothing to enter: destination <b>Burner / flare line</b> (5 psig (34.5 kPa(g)) header)</td><td><span class="help-nw">V-101 out</span></td><td>FS-1 (see <a class="bk-x" href="#help-fs-FS-1">Chapter 12</a>)</td></tr><tr><td>Flow-back to the tanks</td><td>Destination <b>Surge tank <span class="help-nw">T-201</span></b>, at the pressure of <span class="help-nw">T-201</span></td><td><span class="help-nw">V-101 out</span></td><td>FS-5 (see <a class="bk-x" href="#help-fs-FS-5">Chapter 12</a>)</td></tr><tr><td>Surge tank back pressure</td><td><b>Pressure</b> of <span class="help-nw">T-201</span> on Set-up, at most 30 psig; 10 psi below Sep P with <span class="help-nw">V-101 in</span></td><td>any</td><td>all</td></tr></tbody></table>
+</div><ol><li>On <b>Set-up</b>: <b>With V-101 out, well stream to</b> → <b>Production line</b>, <b>Line P</b> = the tie-in pressure (0 to 1440 psig (9928 kPa(g))).</li><li>Switch V-101 out there too. FS-401 may be out as well: tank relief then goes to vent (FS-401 card, <b>To vent</b>).</li><li>At 300 psig (2068 kPa(g)) the choke outlet is about 308 psig (2124 kPa(g)), P2/P1 0.107, <b>Critical</b>; totals in <b>To production line</b>.</li><li>Tie-in NRV-501 / XV-501; shut in, NRV-501 holds the spread at line pressure. PSHH-104 (H-101 outlet) trips SDV-101 at 90 % of the 1440 psig (9928 kPa(g)) bypass-path rating: a line above about 1290 psig (8894 kPa(g)) shuts the well in (the page warns), the ESD resets only below it. SEPBY_RATING: choke outlet above the rating.</li><li>A line pressure near the choke inlet makes CK-101 subcritical (WHP 1000 psig (6895 kPa(g)) into 600 psig (4137 kPa(g)): P2/P1 0.61); a real rate would then follow the line.</li></ol>
 <h4>What it gets wrong</h4>
 <ul><li>The line pressure is constant; a real header varies.</li><li>No blocked-outlet dynamics.</li><li>No metering by design: V-101 is out.</li></ul>
 </section>
 <section class="help-sec" id="help-fs-FS-3"><h3>FS-3 Clean-up with sand: the desander upstream of the choke</h3>
 <p>A clean-up after a frac or gravel pack brings back proppant; DS-101 catches it upstream of the choke (exercise 9 (see <a class="bk-x" href="#help-course-ex9">Chapter 11</a>)).</p>
 <figure class="help-fig" data-help-shot="scenarios/fs-3-rigup"><picture><img class="help-img" src="img/scenarios/fs-3-rigup-d.webp?v=54692797" width="261" height="594" alt="Rig-up card with DS-101 in"></picture><figcaption>Rig-up with DS-101 in</figcaption></figure>
-<ol><li>Rig-up: switch <b>Cyclonic desander (upstream of the choke)</b> in; keep your clean-up line-up (through V-101, or to the burner as in FS-1 (see <a class="bk-x" href="#help-fs-FS-1">Chapter 12</a>)).</li><li>Rating: set <b>Desander rating (psi)</b> and <b>Max shut-in wellhead pressure (psig)</b> (blank: 1.2 × WHP, 3600 psig (24821 kPa(g)) here). A rating below it is ✗ on the DS-101 card: no relief valve, not fit for this well.</li><li>Sand (imperial-only inputs): set <b>Sand rate, liquid (lb/1000 bbl)</b> and <b>Sand median size (µm)</b>, or start <b>Upsets → Sand / proppant flow-back (clean-up)</b> (LAH-103 about 3.5 hours later).</li><li>Dump at LAH-103 (<b>Dump sand</b>, about 17 minutes; the well keeps flowing). Rising ΔP: plugged liner or packed accumulator (PDAH-103). Low ΔP: washed-out liner (PDAL-103).</li><li>Keep DS-101 in line while sand comes back: at 10 lb per 1,000 bbl it cuts the choke erosion rate about 68 times (WARN without, OK with).</li></ol>
+<ol><li>On <b>Set-up</b> switch <b>Cyclonic desander (upstream of the choke)</b> in; keep your clean-up line-up (through V-101, or to the burner as in FS-1 (see <a class="bk-x" href="#help-fs-FS-1">Chapter 12</a>)).</li><li>Set its <b>Rating</b> and, below, <b>Highest SITHP</b> (blank: 1.2 × WHP, 3600 psig (24821 kPa(g)) here). A rating below it is ✗ on the DS-101 card: no relief valve, not fit for this well.</li><li>Sand (field units): fill <b>In the liquid</b> and <b>Median size</b>, or start <b>Upsets → Sand / proppant flow-back (clean-up)</b> (LAH-103 about 3.5 hours later).</li><li>Dump at LAH-103 (<b>Dump sand</b>, about 17 minutes; the well keeps flowing). Rising ΔP: plugged liner or packed accumulator (PDAH-103). Low ΔP: washed-out liner (PDAL-103).</li><li>Keep DS-101 in line while sand comes back: at 10 lb per 1,000 bbl it cuts the choke erosion rate about 68 times (WARN without, OK with).</li></ol>
 <h4>Limits</h4>
-<p><b>Choke erosion</b> is a steel-equivalent screening figure for comparing cases. Sand at V-101 is counted, not settled. The steady check leaves out the desander ΔP.</p>
+<p><b>Choke erosion</b> is a steel-equivalent screening figure for comparing cases. Sand at V-101 is counted, not settled. The steady results leave out the desander ΔP.</p>
 </section>
 <section class="help-sec" id="help-fs-FS-4"><h3>FS-4 Cold start-up and hydrates</h3>
 <p>A shut-in well arrives cold and J-T cooling takes the choke outlet far below the hydrate point: plan heater and inhibitor first.</p>
-<ol><li>Start with <b>Wellhead Temp</b> 60 °F (15.6 °C) and heater <b>Bypass</b> “Yes — Full Bypass” (heater not lit).</li><li>The steady check shows hydrate risk from the wellhead to the flare line: choke outlet below -18 °F (-27.8 °C), hydrate point about 38 °F (3.33 °C).</li><li>Put the heater in (<b>Bypass</b> No): the risk clears downstream of it, but WH→ESD, ESD→Choke and Choke→Heater still warn.</li><li>Protect the choke with inhibitor upstream of it: work out the margin on Hydrate Management (see <a class="bk-x" href="#help-hydrate-top">Chapter 7.3</a>) and the injection rate on Chemical Injection (see <a class="bk-x" href="#help-cheminj-top">Chapter 7.4</a>).</li><li>As the well warms to 180 °F (82.2 °C), the choke outlet rises to about 126 °F (52.2 °C) and the warnings clear.</li></ol>
+<ol><li>Start with 60 °F (15.6 °C) under <b>WHT</b>, and on <b>Set-up</b> H-101 <b>Bypass</b> “Yes — Full Bypass” (heater not lit).</li><li><b>Steady results</b> shows hydrate risk from the wellhead to the flare line: choke outlet below -18 °F (-27.8 °C), hydrate point about 38 °F (3.33 °C).</li><li>Put the heater in (<b>Bypass</b> No): the risk clears downstream of it, but WH→ESD, ESD→Choke and Choke→Heater still warn.</li><li>Protect the choke with inhibitor upstream of it: work out the margin on Hydrate Management (see <a class="bk-x" href="#help-hydrate-top">Chapter 7.3</a>) and the injection rate on Chemical Injection (see <a class="bk-x" href="#help-cheminj-top">Chapter 7.4</a>).</li><li>As the well warms to 180 °F (82.2 °C), the choke outlet rises to about 126 °F (52.2 °C) and the warnings clear.</li></ol>
 <p>The H-101 card shows the heater warming up over minutes (exercise 8 (see <a class="bk-x" href="#help-course-ex8">Chapter 11</a>)).</p>
 <h4>Staging with CK-102</h4>
 <p>Switch <b>Heater inlet choke</b> in; pinch CK-102 as you open CK-101 so each takes part of the drop, both outlets 10 °F (5.56 °C) above the hydrate point (CK-102 card <b>Hydrate T / margin</b>). <b>Between the coil passes</b> heats before the second drop. Between the chokes (1440 psig (9928 kPa(g))): PAH-102, blocked-in warning (exercise 11 (see <a class="bk-x" href="#help-course-ex11">Chapter 11</a>)).</p>
@@ -3942,7 +4139,7 @@
 </section>
 <section class="help-sec" id="help-fs-FS-5"><h3>FS-5 Clean-up to the tanks: V-101 out to the surge tank</h3>
 <p>A low-gas clean-up can skip the separator: T-201 takes the whole stream, PCV-201 vents its gas to the LP flare line, LCV-201 sends the liquid on to T-301.</p>
-<ol><li>On <b>Set-up</b> keep the V-101-out destination <b>Surge tank T-201</b>. Set <b>Gas Rate</b> to 1 MMSCFD (28.3 10³ Sm³/d).</li><li>Start <b>Cushion unload (clean-up)</b> from the <b>Start</b> menu, then at once switch V-101 (<b>Test separator</b>) out: the column holds the gas back (before the start PSHH-201 trips in seconds).</li><li>SEPBY_SURGE_CAP: PCV-201 takes about 0.15 MMSCFD (4.25 10³ Sm³/d) below PSHH-201; the steady result warns: PSHH-201 TRIP. At <b>×60</b> about 26 bbl (4.13 m³) of water reaches T-301 by breakthrough.</li><li>Breakthrough after about 41 minutes: the gas returns at the well rate, PAH-201, then PSHH-201 shuts the well in 4 minutes later, unless V-101 went back in first.</li></ol>
+<ol><li>On <b>Set-up</b> keep the V-101-out destination <b>Surge tank T-201</b>. Type 1 MMSCFD (28.3 10³ Sm³/d) under <b>Gas</b>, then <b>Enter</b>.</li><li><b>Start ▾</b>, <b>With a cushion…</b>, then at once switch V-101 (<b>Test separator</b>) out: the column holds the gas back (before the start PSHH-201 trips in seconds).</li><li>SEPBY_SURGE_CAP: PCV-201 takes about 0.15 MMSCFD (4.25 10³ Sm³/d) below PSHH-201; the steady result warns: PSHH-201 TRIP. At <b>×60</b> about 26 bbl (4.13 m³) of water reaches T-301 by breakthrough.</li><li>Breakthrough after about 41 minutes: the gas returns at the well rate, PAH-201, then PSHH-201 shuts the well in 4 minutes later, unless V-101 went back in first.</li></ol>
 <h4>Limits</h4>
 <p>PCV-201 is not resized; no foam or slugs.</p>
 </section>
