@@ -510,6 +510,8 @@ function hit(m, B, cam, w, h, x, y) {
 var STEEL = { shell: '#d3d8db', head: '#d3d8db', wall: '#d3d8db', roof: '#d9dddf', nozzle: '#b3babf', flange: '#a9b1b7', valveFlange: '#a9b1b7', valveBody: '#aab2b8', bonnet: '#aab2b8', handwheel: '#8e979e', actuator: '#8b959d', instrument: '#5d666d', skid: '#8d969d', support: '#9ba3a9', ladder: '#8f989e', handrail: '#8f989e', platform: '#b9bfc4', stack: '#bcc2c7', band: '#a4acb2', cable: '#7c858b', concrete: '#d5d8da', anchor: '#d5d8da',
   glass: '#f4f5f6', face: '#ffffff', board: '#ffffff', marks: '#23292e', panel: '#5d666d', fuel: '#8f989e', stem: '#7c858b', needle: '#0b4f9e', oil: '#6d4a2e', water: '#3f8460', flame: '#f2b457' };
 var BIG = { shell: 1, head: 1, wall: 1, roof: 1, stack: 1, nozzle: 1, valveBody: 1, concrete: 1, pipe: 1, band: 1 }, MARKED = { shell: 1, head: 1, wall: 1, roof: 1, valveBody: 1, actuator: 1, bonnet: 1, stack: 1 };
+var SHELL = { shell: 1, head: 1, wall: 1, roof: 1 }, HAS = { separator: 1, heater: 1, surge: 1, gauge: 1 };
+function marks(q) { return !!q.eq && (HAS[q.eq] ? !!SHELL[q.role] : !!MARKED[q.role]); }      // the parts that carry the mark of an item
 function rgb(c) { var v = parseInt(c.slice(1), 16); return [v >> 16, (v >> 8) & 255, v & 255]; }
 function mixW(a, k) { return a.map(function (v) { return Math.round(Math.pow((Math.pow(v / 255, 2.2) * (1 - k) + k), 1 / 2.2) * 255); }); }                  // towards white, mixed as light
 // colour of a pipe on the present colour mode; null = this pipe says nothing in that mode
@@ -530,11 +532,11 @@ function paint(parts, view, o, T, size) {
     else if (v && (role === 'valveBody' || role === 'bonnet') && (v.st === 'shut' || v.st === 'tripped' || v.st === 'failed' || v.st === 'blocked' || v.x === 0)) c = rgb(C.valve.shut.light);
     if (!c) c = rgb(STEEL[role] || '#b9bec2');
     if (off && role !== 'button') c = mixW(c, 0.62);
-    var lc = BIG[role] ? '#20262b' : '#3a4249', lw = BIG[role] && !q.small ? 0.75 : 0.42, st = line ? line.status : !MARKED[role] ? 'ok' : v && v.status !== 'ok' ? v.status : it && (!v || q.eq === 'esd') ? it.status : 'ok';
+    var lc = BIG[role] ? '#20262b' : '#3a4249', lw = BIG[role] && !q.small ? 0.75 : 0.42, st = line ? line.status : MARKED[role] && v && v.status !== 'ok' ? v.status : it && marks(q) && (!v || q.eq === 'esd' || q.eq === 'pump') ? it.status : 'ok';
     if (role === 'grid') { lc = '#c9ced2'; lw = 0.8; } else if (role === 'guy') { lc = '#b0b7bc'; lw = 0.55; } else if (role === 'pipe' && q.small) { lc = '#4b4458'; lw = 0.35; } else if (role === 'flame') { lc = '#a35a00'; lw = 0.6; }
     if (off) { lc = '#8b959d'; lw *= 0.8; }
     if (st === 'alarm' || st === 'warn') { lc = S[st].light.line; lw = q.small ? 1.1 : 1.8; }
-    if (q.eq && MARKED[role] && q.eq === sel) { lc = C.selected.light; lw = 1.9; } else if (q.eq && MARKED[role] && q.eq === hov) { lc = C.selected.light; lw = 1.2; }
+    if (marks(q) && q.eq === sel) { lc = C.selected.light; lw = 1.9; } else if (marks(q) && q.eq === hov) { lc = C.selected.light; lw = 1.2; }
     if (sel && sel.slice(0, 4) === 'seg:' && q.line && q.line.split(' ').indexOf(sel.slice(4)) >= 0 && role !== 'support') { lc = C.selected.light; lw = 1.9; }
     lc = rgb(lc); T[i] = c[0]; T[i + 1] = c[1]; T[i + 2] = c[2]; T[i + 3] = 255; T[j] = lc[0]; T[j + 1] = lc[1]; T[j + 2] = lc[2]; T[j + 3] = Math.round(lw * 60);
   }
@@ -638,34 +640,35 @@ function place(list, room, C, effort) { placing(list, room, C, effort)(1e9); ret
 function placing(list, room, C, effort) {
   var todo = [];
   var L = list.filter(function (f) { return f.w && f.px > room.x0 - 20 && f.px < room.x1 + 20 && f.py > room.y0 - 30 && f.py < room.y1 + 20; }), step = 6, best = null, bc = 1e12, i;
+  function most(f) { return f.big ? 1300 : f.status === 'alarm' || f.status === 'warn' ? 980 : 640; }      // a flag that would cost more than this is left out
   // every spot of a flag with the part of its cost that no other flag changes, the cheapest first
   L.forEach(function (f) { todo.push(function () {
     var K = f.K = [], y, d, k, ox = [-f.w / 2, -12, 12 - f.w, -f.w * 0.28, -f.w * 0.72], oy = [-f.h / 2, -8, 8 - f.h];
     function spot(x, y, way, d) {
       x = Math.round(x); if (x < room.x0 || y < room.y0 || x + f.w > room.x1 || y + f.h > room.y1) return;
-      var b = box(f, x, y), l = lead(f, x, y, way), i, n, s = d * (f.sel ? 0.4 : 0.26) + (way === 'h' ? 48 : (l.y1 > f.py + 0.1) !== (f.at[1] < 1) ? 46 : 0), far = 9;
+      var b = box(f, x, y), l = lead(f, x, y, way), i, n, s = d * 0.26 + (way === 'h' ? 48 : (l.y1 > f.py + 0.1) !== (f.at[1] < 1) ? 46 : 0), far = 9;
       for (i = 0; i < room.keep.length; i++) if (cut(b, room.keep[i], 4)) return; else if (cut(l, room.keep[i], 1)) s += 150;
       for (i = 0; i < L.length; i++) if (L[i] !== f && L[i].px > b.x0 - 5 && L[i].px < b.x1 + 5 && L[i].py > b.y0 - 5 && L[i].py < b.y1 + 5) s += 260;
-      n = covered(C, x - 3, y - 3, x + f.w + 3, y + f.h + 3); if (n) s += 60 + 1300 * n * CELL * CELL / ((f.w + 6) * (f.h + 6));
+      n = covered(C, x - 3, y - 3, x + f.w + 3, y + f.h + 3); if (n) s += (60 + 1300 * n * CELL * CELL / ((f.w + 6) * (f.h + 6))) * (f.on && x > f.on.x0 && y > f.on.y0 && x + f.w < f.on.x1 && y + f.h < f.on.y1 ? 0.5 : 1);
       if (way === 'v') n = l.y1 - l.y0 <= far ? 0 : l.y1 >= f.py - 0.1 ? covered(C, l.x0, l.y0, l.x0 + 1, l.y1 - far) : covered(C, l.x0, l.y0 + far, l.x0 + 1, l.y1); else n = l.x1 - l.x0 <= far ? 0 : l.x0 <= f.px + 0.1 && l.x1 > f.px ? covered(C, l.x0 + far, l.y0, l.x1, l.y0 + 1) : covered(C, l.x0, l.y0, l.x1 - far, l.y0 + 1);
-      s += n * 11; if (s < 640 || f.sel) K.push({ x: x, y: y, way: way, s: s, b: b, l: l });
+      s += n * 11; if (s < most(f) || f.sel) K.push({ x: x, y: y, way: way, s: s, b: b, l: l });
     }
     for (y = Math.ceil(room.y0 / step) * step; y + f.h <= room.y1; y += step) { d = y + f.h <= f.py ? f.py - y - f.h : y - f.py; if (d >= 13) for (k = 0; k < 5; k++) spot(f.px + ox[k], y, 'v', d + (k ? 5 : 0)); }
     for (d = 14; d < 340; d += 10) for (k = 0; k < 3; k++) { y = Math.round(f.py + oy[k]); spot(f.px + d, y, 'h', d); spot(f.px - d - f.w, y, 'h', d); }
     K.sort(function (a, b) { return a.s - b.s; });
   }); });
   function choose(f) {
-    var c = null, m = f.sel ? 1e8 : 660, i, j, q, k, s; f.at1 = null;
+    var c = null, m = f.sel ? 1e8 : most(f) + 20, i, j, q, k, s; f.at1 = null;
     for (i = 0; i < f.K.length; i++) {
       k = f.K[i]; if (k.s - 30 >= m) break; s = k.s;
       for (j = 0; j < L.length && s < m; j++) { q = L[j].at1; if (!q) continue; if (cut(k.b, q.b, 5)) { s = 1e9; break; } if (cut(k.l, q.b, 3)) s += 420; if (cut(k.b, q.l, 3)) s += 420; if (cut(k.l, q.l, 1)) s += 90; if (Math.abs(q.y - k.y) < 0.5 && Math.abs(q.x - k.x) < 420) s -= 6; }
       if (s < m) { m = s; c = k; }
     }
-    f.at1 = c; f.cost = c ? m : 900 - 30 * L.indexOf(f);
+    f.at1 = c; f.cost = c ? m : most(f) + 240;
   }
   // First each flag in turn, then many small trials with a falling readiness to accept a worse one (always the same ones, so the same view gives the same places)
   function pair(a, b) { if (!a || !b) return 0; if (cut(a.b, b.b, 5)) return 5000; var s = 0; if (cut(a.l, b.b, 3)) s += 420; if (cut(b.l, a.b, 3)) s += 420; if (cut(a.l, b.l, 1)) s += 90; if (Math.abs(a.y - b.y) < 0.5 && Math.abs(a.x - b.x) < 420) s -= 6; return s; }
-  function own(f, k) { return k ? k.s : 900 + (f.sel ? 4000 : 0) - 20 * L.indexOf(f); }
+  function own(f, k) { return k ? k.s : most(f) + 240 + (f.sel ? 4000 : f.status === 'alarm' ? 300 : 0) - 15 * L.indexOf(f); }
   function around(f, k, j) { var s = own(f, k), n; for (n = 0; n < L.length; n++) if (n !== j) s += pair(k, L[n].at1); return s; }
   function sum() { var t = 0, a, b; for (a = 0; a < L.length; a++) { t += own(L[a], L[a].at1); for (b = 0; b < a; b++) t += pair(L[a].at1, L[b].at1); } return t; }
   function hold() { return L.map(function (f) { return f.at1; }); }
@@ -692,7 +695,7 @@ var FACES = [['TOP', Y, X, Z, 'plan', '#fbfcfc'], ['FRONT', Z, X, NY, 'front', '
 function cube(az, el, cx, cy, s, axes) {
   var b = basis(az, el), out = []; function P(q) { return [cx + dot(q, b.x) * s, cy - dot(q, b.y) * s]; }
   FACES.forEach(function (f) { if (dot(f[1], b.z) < 0.03) return; var o = add(add(mul(f[1], 0.5), f[2], -0.5), f[3], -0.5), a = P(o), u = P(add(o, f[2])), v = P(add(o, f[3])), w = P(add(add(o, f[2]), f[3])), U = [(u[0] - a[0]) / 100, (u[1] - a[1]) / 100], W = [(v[0] - a[0]) / 100, (v[1] - a[1]) / 100], m = [U[0], U[1], W[0], W[1], (a[0] + w[0]) / 2, (a[1] + w[1]) / 2];
-    out.push(['p', 'M' + [a, u, w, v].map(function (q) { return r1(q[0]) + ' ' + r1(q[1]); }).join('L') + 'Z', f[5], FRAME, 1.2, f[4]]); if (dot(f[1], b.z) > 0.18) out.push(['m', m, 0, 10, f[0], 29, 600, INK, f[4]]); });
+    out.push(['p', 'M' + [a, u, w, v].map(function (q) { return r1(q[0]) + ' ' + r1(q[1]); }).join('L') + 'Z', f[5], FRAME, 1.2, f[4]]); if (dot(f[1], b.z) > 0.18) out.push(['m', m, 0, 9.5, f[0], 27, 600, INK, f[4]]); });
   if (axes) [[X, '#a35a00', 'X'], [NZ, '#3b7d4c', 'Y'], [Y, '#2f5f9e', 'Z']].forEach(function (q) { var p = [dot(q[0], b.x) * s * 0.75, -dot(q[0], b.y) * s * 0.75], L = Math.sqrt(p[0] * p[0] + p[1] * p[1]), n, y = cy + s * 2.15; if (L < 6) return; n = [p[0] / L, p[1] / L]; out.push(['p', 'M' + r1(cx) + ' ' + r1(y) + 'l' + r1(p[0]) + ' ' + r1(p[1]), '', q[1], 2]); out.push(['p', 'M' + [[p[0] + n[0] * 8, p[1] + n[1] * 8], [p[0] - n[1] * 3.6, p[1] + n[0] * 3.6], [p[0] + n[1] * 3.6, p[1] - n[0] * 3.6]].map(function (k) { return r1(cx + k[0]) + ' ' + r1(y + k[1]); }).join('L') + 'Z', q[1], '', 0]); out.push(['t', r1(cx + p[0] + n[0] * 17), r1(y + p[1] + n[1] * 17 + 4.5), q[2], 12.5, 600, INK, 'middle']); });
   return out;
 }
@@ -858,7 +861,7 @@ function mount(el, o) {
   var fine = false;
   function make(v) {
     var s = shapes(v, fine), m = s.mesh, pts = []; building = true;
-    return DOOR.steps(s.steps.concat([function () { m.end(); }, function () { E1 = null; m.F = new Float32Array(m.E); }, function () { m.E = null; m.PF = new Float32Array(m.P); m.IF = new Uint32Array(m.I); }, function () { m.B = bounds(m); m.parts.forEach(function (q) { if (q.role === 'anchor') return; for (var i = q.i0; i < q.i1; i += 6) { var j = m.IF[i] * 3; pts.push(m.PF[j], m.PF[j + 1], m.PF[j + 2]); } }); pts.push(20.4, 8.75, -4.5); },
+    return DOOR.steps(s.steps.concat([function () { m.end(); }, function () { E1 = null; m.F = new Float32Array(m.E); }, function () { m.E = null; m.PF = new Float32Array(m.P); m.IF = new Uint32Array(m.I); }, function () { m.B = bounds(m); m.parts.forEach(function (q) { if (q.role === 'anchor') return; for (var i = q.i0; i < q.i1; i += 6) { var j = m.IF[i] * 3; pts.push(m.PF[j], m.PF[j + 1], m.PF[j + 2]); } }); pts.push(20.4, 9.0, -4.5); },
       function () { scene.fixed(m, v, doc); }, function () { scene.shadow(); }, function () { first = m; mesh = { P: m.PF, I: m.IF, D: m.D, parts: m.parts }; E0 = m.F; B = m.B; P32 = m.PF; I32 = m.IF; FIT = pts; view = v; liveSig = ''; m.P = m.N = m.I = null; building = false; }]), { gone: function () { return over; } });
   }
   function moving(force) { var l = liveParts(view, cam.s * (ratio || 1), tops), k = JSON.stringify(l); if (k === liveSig && !force) return false; liveSig = k; var m = live(l, first.parts.length, view); E1 = new Float32Array(m.E); scene.moving(m); first.live = m.parts; dView = true; dPaint = true; dirty = true; return true; }
@@ -886,10 +889,12 @@ function mount(el, o) {
   function making(o2, T2, keep2) { return flags(view, T2, o2).map(function (f) { f.esd = o.host === 'sim' && !!o.onAction && !o2.report && f.id === 'esd' && view.valves.sdv101 && !!view.valves.sdv101.act; shape(f, T2, measure, keep2[f.id] = keep2[f.id] || {}); return f; }); }
   function refresh() { var old = {}; list.forEach(function (f) { old[f.id] = f; }); var n = making(set, T, keep), grown = n.length !== list.length, k2 = null; n.forEach(function (f) { var q = old[f.id]; if (!q || q.sel !== f.sel || q.big !== f.big) { grown = true; if (!q) return; } ['px', 'py', 'x', 'y', 'ok', 'way', 'l', 'b'].forEach(function (k) { f[k] = q[k]; }); if (f.ok && (Math.abs(q.w - f.w) > 0.5 || q.h !== f.h)) f.new1 = true; });
     n.forEach(function (f) { if (!f.new1) return; if (f.way === 'v' ? f.px > f.x + f.w - 6 : f.x < f.px) f.x += f.way === 'v' ? Math.ceil(f.px - f.x - f.w + 8) : old[f.id].w - f.w; if (f.way === 'v' && f.y < f.py) f.y += old[f.id].h - f.h; f.b = box(f, f.x, f.y); f.l = lead(f, f.x, f.y, f.way); k2 = k2 || reserved().concat(flameBox()); var a = room(4); if (f.b.x0 < a.x0 || f.b.y0 < a.y0 || f.b.x1 > a.x1 || f.b.y1 > a.y1 || k2.some(function (q) { return cut(f.b, q, 2); }) || n.some(function (q) { return q !== f && q.ok && (cut(f.b, q.b, 3) || cut(f.b, q.l, 2) || cut(f.l, q.b, 2)); })) grown = true; });
-    list = n; work = null; L = legendHere() ? legendDraw(view, set, ins.left + 14, ins.top + 12, T.rows === 2 ? clamp(H / 760, 0.95, 1.15) : 0.95) : null; svgPaint(gLeg, L ? L.draw : []); svgPaint(gSay, says() ? [['t', W - ins.right - 12, H - ins.bottom - 9, SAYS, 11, 400, '#5a646c', 'end']] : view.src === 'none' ? [] : []); if (grown) dPlace = true; dFlags = false; dText = false; write(); }
+    list = n; work = null; L = legendHere() ? legendDraw(view, set, ins.left + 14, ins.top + 12, T.rows === 2 ? clamp(H / 760, 0.95, 1.15) : 0.95) : null; plate(); svgPaint(gSay, says() ? [['t', W - ins.right - 12, H - ins.bottom - 9, SAYS, 11, 400, '#5a646c', 'end']] : view.src === 'none' ? [] : []); if (grown) dPlace = true; dFlags = false; dText = false; write(); }
   function anchors(l, c, w, h) { var b = basis(c.az, c.el); l.forEach(function (f) { var p = project(c, w, h, f.at, b); if (f.ok) { var dx = p.x - f.px, dy = p.y - f.py; f.x += dx; f.y += dy; f.l = { x0: f.l.x0 + dx, x1: f.l.x1 + dx, y0: f.l.y0 + dy, y1: f.l.y1 + dy }; } f.px = p.x; f.py = p.y; }); }
   var work = null;
-  function settle(ms) { if (!work) { anchors(list, cam, W, H); var a = room(6); a.keep = reserved().concat(flameBox()); work = placing(list, a, cover(P32, I32, cam, W, H)); if (ms) return; } if (work(ms || 1e9)) { work = null; dPlace = false; write(); } }
+  function boxes(l, c, w, h) { var b = basis(c.az, c.el); l.forEach(function (f) { f.on = null; if (!f.big) return; var o = { x0: 1e9, y0: 1e9, x1: -1e9, y1: -1e9 }; corners(f.id).forEach(function (p) { var q = project(c, w, h, p, b); o.x0 = Math.min(o.x0, q.x); o.x1 = Math.max(o.x1, q.x); o.y0 = Math.min(o.y0, q.y); o.y1 = Math.max(o.y1, q.y); }); f.on = o; }); }
+  var plated = false; function plate(yes) { if (yes !== undefined) plated = !!yes; svgPaint(gLeg, !L ? [] : [['r', L.box.x0 - 2, L.box.y0 - 2, L.box.x1 - L.box.x0 + 4, L.box.y1 - L.box.y0 + 4, plated ? 'rgba(255,255,255,0.9)' : '', plated ? RULE : '', 1]].concat(L.draw)); }
+  function settle(ms) { if (!work) { anchors(list, cam, W, H); boxes(list, cam, W, H); var a = room(6); a.keep = reserved().concat(flameBox()); var under = cover(P32, I32, cam, W, H); work = placing(list, a, under); plate(L && covered(under, L.box.x0, L.box.y0, L.box.x1, L.box.y1) > 0); if (ms) return; } if (work(ms || 1e9)) { work = null; dPlace = false; write(); } }
   // writes the flags into the page; elements stay with their item
   var els = {};
   function write() {
@@ -969,7 +974,7 @@ function mount(el, o) {
     var area = { x0: 14, y0: 44, x1: RW - 14, y1: RH - 34 }, c; if (!moved && shown === 'overview') c = fitTo(FIT, -40, 26, RW, RH, area); else if (!moved && VIEWS[shown] && !VIEWS[shown].of) c = fitTo(FIT, VIEWS[shown].az, VIEWS[shown].el, RW, RH, { x0: 60, y0: 120, x1: RW - 60, y1: RH - 90 }); else c = { az: cam.az, el: cam.el, s: cam.s * Math.min(RW / W, RH / H), c: cam.c };
     scene.r.setPixelRatio(f); scene.r.setSize(RW, RH, false); scene.look(c, RW, RH); scene.outline(E1 ? [E0, E1] : [E0], basis(c.az, c.el).z, c.s * 1.5); scene.draw();
     var cn = doc.createElement('canvas'), x; cn.width = RW * f; cn.height = RH * f; x = cn.getContext('2d'); x.fillStyle = '#ffffff'; x.fillRect(0, 0, cn.width, cn.height); if (x.createLinearGradient) { var gr = x.createLinearGradient(0, 0, 0, cn.height); gr.addColorStop(0, '#e6e9eb'); gr.addColorStop(0.46, '#f4f5f6'); gr.addColorStop(1, '#ffffff'); x.fillStyle = gr; x.fillRect(0, 0, cn.width, cn.height); } x.drawImage(cv, 0, 0, cn.width, cn.height); x.scale(f, f);
-    var fl = making(s2, T2, {}), lg = set.legend ? legendDraw(view, s2, 20, 62, 1.12) : null, cb = { x: RW - 84, y: 104, s: 62 }; anchors(fl, c, RW, RH); place(fl, { x0: 10, y0: 40, x1: RW - 10, y1: RH - 34, keep: (lg ? [lg.box] : []).concat([{ x0: cb.x - 66, y0: cb.y - 66, x1: cb.x + 66, y1: cb.y + 186 }]) }, cover(P32, I32, c, RW, RH));
+    var fl = making(s2, T2, {}), lg = set.legend ? legendDraw(view, s2, 20, 62, 1.12) : null, cb = { x: RW - 84, y: 104, s: 62 }; anchors(fl, c, RW, RH); boxes(fl, c, RW, RH); place(fl, { x0: 10, y0: 40, x1: RW - 10, y1: RH - 34, keep: (lg ? [lg.box] : []).concat([{ x0: cb.x - 66, y0: cb.y - 66, x1: cb.x + 66, y1: cb.y + 186 }]) }, cover(P32, I32, c, RW, RH));
     inkPaint(x, leaders(fl)); fl.forEach(function (q) { if (q.ok) inkPaint(x, q.draw, Math.round(q.x) + 0.5, Math.round(q.y) + 0.5); }); if (lg) inkPaint(x, lg.draw); inkPaint(x, cube(c.az, c.el, cb.x, cb.y, cb.s, true));
     var when = new Date(), p = view.page, src = view.src === 'live' ? 'Modbus data' : view.src === 'none' ? 'No data yet' : 'Simulator', bits = [src]; if (view.src === 'sim') { bits.push('test time ' + p.clock, p.running ? 'running' : 'paused'); if (p.invalid) bits.push('inputs not valid, last valid flow'); } bits.push(when.toLocaleDateString('en-GB') + ' ' + when.toTimeString().slice(0, 5));
     inkPaint(x, [['t', 20, 27, 'Surface well test spread', 17, 700, INK, 'start'], ['t', RW - 20, 27, bits.join(' · '), 13.5, 400, SOFT, 'end'], ['p', 'M20 38H' + (RW - 20), '', RULE, 1], ['t', 20, RH - 14, SAYS, 12.5, 400, SOFT, 'start']]);
@@ -1016,4 +1021,13 @@ DOOR.register({ id: 'cad', kind: '3d', label: 'CAD model', ready: false, needs: 
     '.wsv .cad-hint{position:absolute;left:50%;bottom:18px;transform:translateX(-50%);background:#20262b;color:#fff;padding:5px 10px;font-size:12px;opacity:0;pointer-events:none;white-space:nowrap}.wsv .cad-hint.on{opacity:.92}',
   lib: { build: build, live: live, liveParts: liveParts, Mesh: Mesh, basis: basis, project: project, unproject: unproject, fitTo: fitTo, startAngle: startAngle, edges: edges, cover: cover, covered: covered, bounds: bounds, hit: hit, paint: paint, pipeColour: pipeColour, flags: flags, shape: shape, place: place, placing: placing, leaders: leaders, tier: tier, cube: cube, legend: legend, sentence: sentence, dialTop: dialTop,
     PIPES: PIPES, VALVES: VALVES, PLACE: PLACE, ARROWS: ARROWS, GLASSES: GLASSES, DIALS: DIALS, NOZZLES: NOZZLES, TEES: TEES, VIEWS: VIEWS, MENU: MENU, SAYS: SAYS } });
+})();
+
+// === SELF-TEST ===
+(function () {
+  var G = (typeof window !== 'undefined') ? window : globalThis, V = G.WTS_simView, d = V && (V.def ? V.def('cad') : (V._q || []).filter(function (q) { return q.id === 'cad'; })[0]), bad = [];
+  function ok(c, t) { if (!c) bad.push(t); }
+  ok(d && d.kind === '3d' && d.ready === false, 'registered');
+  if (d) { var L = d.lib, m = new L.Mesh(); m.part({}).box([0, 0, 0], [1, 1, 1]); ok(m.I.length === 36 && L.edges(m.E, L.basis(-40, 26).z, [], 0, 50) === 9, 'a box shows nine edges'); ok(L.dialTop(3000) === 5000, 'dial'); }
+  if (bad.length) console.error('[49-calc-simview-cad] self-test failed: ' + bad.join('; ')); else console.log('[49-calc-simview-cad] self-test ok');
 })();
