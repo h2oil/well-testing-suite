@@ -48,4 +48,56 @@ module.exports = [
       assert.strictEqual(sha(h0), '1301abd4d4142ee2', 'B0: the result box');
     },
   },
+  {
+    name: 'F62 10.1 Oil & Gas Rate without a site pressure: the gas rates and result boxes of 6.1, no new row (also after a setting was made and cleared)',
+    wp: WP,
+    run(app, assert) {
+      const w = app.win; go(app, 'oilgas');
+      const B0 = [[{}, 3792.5536321446634, '60fd5d90b0b08cce'], [{ og_sp: 10 }, 773.9119953337773, '12b3d6e9dc4e54f2'], [{ og_sp: -10 }, 301.9850801072345, '3c63e79cf6035ab4'], [{ og_sp: 1000, og_dp: 120 }, 8708.011698575456, 'eacb1d97bbc897b6']];
+      const run = (what) => { set(app, { og_sp: 500, og_dp: 50 }); B0.forEach(([o, q, h], i) => { set(app, o); w.calcOilGas(); assert.rel(w.WTS_state.oilgas.gas_mscfd, q, 1e-12, what + ', case ' + i); assert.strictEqual(sha(html(app, 'og_res')), h, what + ': box ' + i); }); };
+      run('B0'); site(app, 12.2); assert.strictEqual(atmRow(app, 'og_res').length, 1, 'the open page follows'); site(app, null); run('cleared');
+    },
+  },
+  {
+    name: 'F62 10.1 Oil & Gas Rate at 12.2 psia: 10 psig factor 0.9481 before the change of Z, the named row, the open page works its result out again, vacuum limit, Metric',
+    wp: WP,
+    run(app, assert) {
+      const w = app.win, H = HOST.oilgas; go(app, 'oilgas'); set(app, { og_sp: H.ps_psig });
+      w.calcOilGas(); const q0 = w.WTS_state.oilgas.gas_mscfd; site(app, H.patm); const q1 = w.WTS_state.oilgas.gas_mscfd;   // no press of Calculate
+      const inp = { D: 0, d: 0, hw: 0, Ps: H.ps_psig, TfF: 0, SG: 0, sgBasis: 'real', co2: 0, h2s: 0, TbF: 60, Pb: 14.73, tap: 'flange' };
+      [['D', 'og_run'], ['d', 'og_plate'], ['hw', 'og_dp'], ['TfF', 'og_gt'], ['SG', 'og_gg']].forEach(([k, id]) => { inp[k] = parseFloat(app.el(id).value); });
+      const e0 = w.WTS_aga3_compute(app.toWin(inp)), e1 = w.WTS_aga3_compute(app.toWin(Object.assign({ Patm: H.patm }, inp)));
+      assert.rel(q0, e0.Qmscfd, 1e-12); assert.rel(q1, e1.Qmscfd, 1e-12, 'the engine at the site pressure');
+      assert.near(Math.sqrt((H.ps_psig + H.patm) / (H.ps_psig + 14.696)), H.factor, H.tol, 'hand');
+      assert.near(e1.sqrtHwPf1 / e0.sqrtHwPf1, H.factor, H.tol, 'flow extension of the engine'); assert.ok(q1 / q0 > 0.93 && q1 / q0 < 0.955, 'rate ratio with Z and the expansion factor: ' + q1 / q0);
+      assert.deepEqual(app.findAll('#og_res .rrow').map((r) => app.win.String(r.querySelector('.rl').textContent) + ' ' + r.querySelector('.rv').textContent).filter((t) => /^Atmos/.test(t)), [H.row]);
+      set(app, { og_sp: -13, og_dp: 5 }); w.calcOilGas(); assert.match(app.el('og_res').textContent, /valid separator pressure/, '-13 psig is below vacuum at 12.2 psia');
+      site(app, null); assert.ok(app.el('og_res').querySelector('.rrow'), 'and is allowed at 14.696: the shown refusal is worked out again');
+      set(app, { og_sp: H.ps_psig }); site(app, H.patm); w.calcOilGas(); const m0 = w.WTS_state.oilgas.gas_mscfd;
+      w.WTS_units.setSystem('metric'); app.flush(10); assert.rel(w.WTS_state.oilgas.gas_mscfd, m0, 1e-9, 'Metric: same rate');
+      assert.match(atmRow(app, 'og_res')[0], /84\.12 kPa/, '12.2 psia = 84.116 kPa'); w.WTS_units.setSystem('imperial');
+      assert.deepEqual(app.consoleErrors(), []);
+    },
+  },
+  {
+    name: 'F62 10.1 one orifice row gives the same gas rate on Oil & Gas Rate and on the Test Data Sheet, with a site pressure of 12.2 psia and without',
+    wp: WP,
+    run(app, assert) {
+      const w = app.win; go(app, 'oilgas');
+      const rate = (ps) => { set(app, { og_run: 4.026, og_plate: 2, og_dp: 50, og_sp: ps, og_gt: 80, og_gg: 0.65 }); w.calcOilGas(); return w.WTS_state.oilgas.gas_mscfd; };
+      const sheet = (ps) => { const c = w.WTS_testlog.compute(app.toWin([{ t: 0, gas: { mode: 'orifice', D_in: 4.026, d_in: 2, hw_inH2O: 50, ps_psig: ps, tf_F: 80, sg: 0.65 } }]), app.toWin({})); return c.rows[0].gas_mscfd; };
+      const seen = {};
+      for (const pa of [null, 12.2]) { site(app, pa); for (const ps of [10, 500]) { const a = rate(ps), b = sheet(ps); assert.ok(a > 0 && b > 0, 'rates ' + a + ' ' + b); assert.rel(a, b, 1e-12, ps + ' psig, site ' + pa); seen[pa + '/' + ps] = a; } }
+      assert.ok(seen['12.2/10'] < 0.96 * seen['null/10'], 'the setting matters at 10 psig');
+    },
+  },
+  {
+    name: 'F62 10.1 a captured Oil & Gas Rate result is marked stale when the site pressure changes on another page',
+    wp: WP, opts: { hostPatches: ['v5-shell'] },
+    run(app, assert) {
+      const w = app.win, S = w.WTS_shell; go(app, 'oilgas'); w.calcOilGas(); w.WTS_snapshotNow(); go(app, 'home');
+      assert.strictEqual(S.status('oilgas').state, 'result'); site(app, 12.2);
+      const st = S.status('oilgas'); assert.strictEqual(st.state, 'stale'); assert.match(st.text, /site atmospheric pressure/);
+    },
+  },
 ];

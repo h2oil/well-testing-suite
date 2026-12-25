@@ -1345,6 +1345,19 @@ function _uFmt(v, cat, dp, impLabel, dpMet) {
 // 1 in² = 645.16 mm² (exact).
 function _prvP(v, gauge) { return _uMetric() ? fmt(v*6.894757293168,0) + (gauge ? ' kPa(g)' : ' kPa(a)') : fmt(v,1) + (gauge ? ' psig' : ' psia'); }
 function _prvA(in2, dp) { return _uMetric() ? fmt(in2*645.16,0) + ' mm²' : (dp == null ? in2 : fmt(in2,dp)) + ' in²'; }
+// 6.2: local atmosphere of a page that turns gauge into absolute pressure: the site setting (Settings, WTS_baseConditions.patm),
+// else def = the constant this page has always used. Only for gauge → absolute; a standard base or a constant of a correlation never takes it.
+function _siteAtmSet() {
+    const B = window.WTS_baseConditions, r = B && B.patm && typeof B.patm.resolve === 'function' ? B.patm.resolve(NaN) : null;
+    return r && r.fromSetting && isFinite(r.psia) ? r.psia : null;
+}
+function _siteAtm(def) { const v = _siteAtmSet(); return v === null ? def : v; }
+// The result row that names it, only when a site pressure is set (a report without the setting stays as it was).
+function _siteAtmRow() {
+    const v = _siteAtmSet(); if(v === null) return '';
+    const m = _uMetric() ? window.WTS_units.format(v, 'pressureA') : null;   // fixed decimals: 12.200 psia, 84.12 kPa(a)
+    return `<div class="rrow"><span class="rl">Atmospheric pressure</span><span class="rv">${m ? __numFmt(2,2).format(m.value) + ' ' + m.label : __numFmt(3,3).format(v) + ' psia'} (site setting)</span></div>`;
+}
 function _baseCond(defTbF, defPb) {
     const B = window.WTS_baseConditions;
     if(B && typeof B.resolve === 'function') return B.resolve(defTbF, defPb);
@@ -2271,6 +2284,18 @@ document.addEventListener('wts:unit-system-changed', (ev) => {
         const res = $(resId);
         if(!res || !res.querySelector || !(res.querySelector('.rrow') || res.querySelector('.rbox')) || typeof window[fn] !== 'function') return;
         try { window[fn](); } catch(e) { console.warn('[units] recalc ' + fn + ' failed', e); }
+    });
+});
+// 6.2: host pages whose gauge pressures follow the site atmospheric pressure (_siteAtm): results on screen are worked out
+// again when it changes. Pages that are not open are marked by the stale list of the shell (v5-shell-host-patch.js).
+const __PATM_RECALC = {
+    oilgas:    [['calcOilGas','og_res']],
+};
+document.addEventListener('wts:site-patm-changed', () => {
+    (__PATM_RECALC[page] || []).forEach(([fn, resId]) => {
+        const res = $(resId);
+        if(!res || !res.querySelector || !(res.querySelector('.rrow') || res.querySelector('.val-error')) || typeof window[fn] !== 'function') return;
+        try { window[fn](); } catch(e) { console.warn('[site pressure] recalc ' + fn + ' failed', e); }
     });
 });
 // 4.7 (crosscut-02): the decimal-comma option changes the number format of every result. 50-a11y fires
@@ -5955,7 +5980,7 @@ const WTS_shell = (function () {
         }
         document.addEventListener('wts:wellperf-model-changed', () => markStale(['welldyn'], 'the Well Performance model'));
         document.addEventListener('wts:base-conditions-changed', () => markStale(Object.keys(_reportSnaps || {}).filter(r => r !== page), 'standard conditions'));
-        document.addEventListener('wts:site-patm-changed', () => markStale(['aga3', 'choke', 'chokeflow', 'chokeperf', 'turbmeter', 'orifice'].filter(r => r !== page), 'site atmospheric pressure'));
+        document.addEventListener('wts:site-patm-changed', () => markStale(['aga3', 'choke', 'chokeflow', 'chokeperf', 'turbmeter', 'orifice', 'oilgas'].filter(r => r !== page), 'site atmospheric pressure'));
         document.addEventListener('wts:ls-write', ev => {
             const k = ev && ev.detail && ev.detail.key;
             if (k === 'h2oil_client_info') markStale(Object.keys(_reportSnaps || {}).filter(r => r !== 'clientinfo' && r !== page), 'Client & Well Info');
@@ -11049,7 +11074,8 @@ window.calcOilGas=function(){
     if(!(MF>0)||!(SF>0)) errs.push('Meter factor and shrinkage factor must be greater than zero');
     if(!(run>0)||!(plate>0)) errs.push('Meter run and orifice plate must be greater than zero');
     else if(plate>=run) errs.push('Orifice plate must be smaller than the meter run ID');
-    if(!isFinite(sepP)||sepP+14.696<=0) errs.push('Enter a valid separator pressure');
+    const Pa=_siteAtm(14.696);   // 6.2: the site atmospheric pressure turns the separator gauge pressure into absolute
+    if(!isFinite(sepP)||sepP+Pa<=0) errs.push('Enter a valid separator pressure');
     if(!(diffP>=0)) errs.push('Differential pressure must be zero or more');
     if(!(gasGrav>0)) errs.push('Gas gravity must be greater than zero');
     if(errs.length){$('og_res').innerHTML=errs.map(e=>'<div class="val-error">'+e.replace(/&/g,'&amp;')+'</div>').join('');return;}
@@ -11072,7 +11098,7 @@ window.calcOilGas=function(){
     const _bcOG=_baseCond(60,14.73);
     // v3.0: the gravity is taken as a REAL gravity (a gravitometer / field reading, as
     // on the AGA-3 page default) and Fpv = √(Zb/Zf) (was 1/√Zf) — see WTS_aga3_compute.
-    const g=window.WTS_aga3_compute({D:run,d:plate,hw:diffP,Ps:sepP,TfF:gasT,SG:gasGrav,sgBasis:'real',co2:0,h2s:0,TbF:_bcOG.Tb_R-459.67,Pb:_bcOG.Pb_psia,tap:'flange'});
+    const g=window.WTS_aga3_compute({D:run,d:plate,hw:diffP,Ps:sepP,Patm:Pa,TfF:gasT,SG:gasGrav,sgBasis:'real',co2:0,h2s:0,TbF:_bcOG.Tb_R-459.67,Pb:_bcOG.Pb_psia,tap:'flange'});
     if(!g.ok){$('og_res').innerHTML=g.errors.map(e=>'<div class="val-error">'+e.replace(/&/g,'&amp;')+'</div>').join('');return;}
     const Cd=g.Cd, Z=g.Z, Ppr=g.Ppr, Tpr=g.Tpr;
     const gasRate=g.Qmscfd; // MSCF/D
@@ -11094,7 +11120,7 @@ window.calcOilGas=function(){
         <div class="rrow"><span class="rl">Supercompressibility Fpv = &#8730;(Zb/Zf)</span><span class="rv">${fmt(g.Fpv,5)} (Zb ${fmt(g.Zb,5)}; gas gravity taken as real)</span></div>
         <div class="rrow"><span class="rl">GOR</span><span class="rv">${gorTxt}</span></div>
         <div class="rrow"><span class="rl">CGR</span><span class="rv">${cgrTxt}</span></div>
-        <div class="rrow"><span class="rl">Gas volume basis</span><span class="rv">${_bcOG.label}</span></div>
+        <div class="rrow"><span class="rl">Gas volume basis</span><span class="rv">${_bcOG.label}</span></div>${_siteAtmRow()}
     </div>
     ${(Tpr<=1.0||Tpr>3.0||Ppr>=30)?`<div class="info-bar" style="margin-top:8px">&#9888; Tpr ${fmt(Tpr,3)} / Ppr ${fmt(Ppr,2)} is outside the Dranchuk &amp; Abou-Kassem range (1.0 &lt; Tpr &le; 3.0, Ppr &lt; 30): treat the Z-factor and gas rate as approximate.</div>`:''}${(g.warnings||[]).map(w=>`<div style="color:var(--yellow);margin-top:8px">${w}</div>`).join('')}`;
 };
