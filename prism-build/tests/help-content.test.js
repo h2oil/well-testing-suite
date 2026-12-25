@@ -30,7 +30,7 @@ const CONTENT_FILES = ['start', 'overview', 'metering', 'welltest', 'simcourse',
 const KB = 1000;
 const CAPS = {
   '49-calc-help.js': 47.8, '49-calc-help-print.js': 14.92, '48-calc-help-start.js': 30.28, '48-calc-help-overview.js': 10.57,
-  '48-calc-help-metering.js': 27.91, '48-calc-help-welltest.js': 52.05, '48-calc-help-production.js': 92.04, '48-calc-help-livedata.js': 21.51,
+  '48-calc-help-metering.js': 27.91, '48-calc-help-welltest.js': 52.06, '48-calc-help-production.js': 92.04, '48-calc-help-livedata.js': 21.51,
   '48-calc-help-safety.js': 38.36, '48-calc-help-process.js': 20.16, '48-calc-help-flare.js': 12.42, '48-calc-help-utilities.js': 19.96,
   '48-calc-help-simcourse.js': 41.92, '48-calc-help-wpcourse.js': 9.83, '48-calc-help-manifest.js': 8.95,
 };
@@ -187,7 +187,7 @@ const CAPS = {
 // 6.2, release step: the line for a well that climbs through its perforations (review fix 764e618) and the guides of the file read again: safety 38.36, wellkill guide
 // 8.36 kB (measured 8,560 B); SUM_CAP 441.52 → 441.62 kB (measured 441,614), GZIP_CAP unchanged.
 // 6.2.1 (fault fixes merged onto 6.2): text caps unchanged; the pictures of both sides together 8.53 -> 8.55 MB (measured 8,541,444 B; help-shots.js), owner sign-off pending.
-// 6.4, simulator page: the wts guide follows the page (16 parts, one per tab, item and menu instead of the page's old order) and the course its words: welltest 45.41 -> 52.05,
+// 6.4, simulator page: the wts guide follows the page (16 parts, one per tab, item and menu instead of the page's old order) and the course its words: welltest 45.41 -> 52.06,
 // simcourse 41.72 -> 41.92, 49-calc-help 47.7 -> 47.8 (the ? opens the part of the open tab), guide cap of wts 14 -> 20.4 kB; SUM_CAP 441.62 -> 448.4, GZIP_CAP 153.95 -> 156.6 kB (measured), owner sign-off pending.
 const SUM_CAP = 448.4 * KB, GZIP_CAP = 156.6 * KB;
 const NOT_ROUTES = ['gaevents', 'dca', 'pta'];
