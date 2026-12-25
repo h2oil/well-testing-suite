@@ -852,16 +852,16 @@ function place(list, room, C, effort) { placing(list, room, C, effort)(1e9); ret
 function placing(list, room, C, effort) {
   var todo = [];
   var L = list.filter(function (f) { return f.w && !f.shy && f.px > room.x0 - 20 && f.px < room.x1 + 20 && f.py > room.y0 - 30 && f.py < room.y1 + 20; }), step = 6, best = null, bc = 1e12, i;
-  function most(f) { return f.big ? 1300 : f.status === 'alarm' || f.status === 'warn' ? 980 : 640; }      // a flag that would cost more than this is left out
+  function most(f) { return f.big ? 3000 : f.status === 'alarm' || f.status === 'warn' ? 980 : 640; }      // a flag that would cost more than this is left out
   // every spot of a flag with the part of its cost that no other flag changes, the cheapest first
   L.forEach(function (f) { todo.push(function () {
     var K = f.K = [], y, d, k, ox = [-f.w / 2, -12, 12 - f.w, -f.w * 0.28, -f.w * 0.72], oy = [-f.h / 2, -8, 8 - f.h];
     function spot(x, y, way, d) {
       x = Math.round(x); if (x < room.x0 || y < room.y0 || x + f.w > room.x1 || y + f.h > room.y1) return;
-      var b = box(f, x, y), l = lead(f, x, y, way), i, n, s = d * 0.26 + (way === 'h' ? 48 + Math.max(0, d - 130) * 2.2 : (l.y1 > f.py + 0.1) !== (f.at[1] < 1) ? (f.big ? 130 : 46) : 0), far = 9;
+      var b = box(f, x, y), l = lead(f, x, y, way), i, n, s = d * 0.26 + (way === 'h' ? 48 + Math.max(0, d - (f.big ? 50 : 130)) * 2.2 : (l.y1 > f.py + 0.1) !== (f.at[1] < 1) ? (f.big ? 130 : 46) : 0), far = 9;
       for (i = 0; i < room.keep.length; i++) if (cut(b, room.keep[i], 4)) return; else if (cut(l, room.keep[i], 1)) s += 150;
       for (i = 0; i < L.length; i++) if (L[i] !== f && L[i].px > b.x0 - 5 && L[i].px < b.x1 + 5 && L[i].py > b.y0 - 5 && L[i].py < b.y1 + 5) s += 260;
-      n = covered(C, x - 3, y - 3, x + f.w + 3, y + f.h + 3); if (n) s += (60 + 1300 * n * CELL * CELL / ((f.w + 6) * (f.h + 6))) * (f.big && f.on && x > f.on.x0 && y > f.on.y0 && x + f.w < f.on.x1 && y + f.h < f.on.y1 ? 0.5 : 1);
+      n = covered(C, x - 3, y - 3, x + f.w + 3, y + f.h + 3); if (n) s += (60 + 2600 * n * CELL * CELL / ((f.w + 6) * (f.h + 6))) * (f.big && f.on && x > f.on.x0 && y > f.on.y0 && x + f.w < f.on.x1 && y + f.h < f.on.y1 ? 0.5 : 1);
       if (way === 'v') n = l.y1 - l.y0 <= far ? 0 : l.y1 >= f.py - 0.1 ? covered(C, l.x0, l.y0, l.x0 + 1, l.y1 - far) : covered(C, l.x0, l.y0 + far, l.x0 + 1, l.y1); else n = l.x1 - l.x0 <= far ? 0 : l.x0 <= f.px + 0.1 && l.x1 > f.px ? covered(C, l.x0 + far, l.y0, l.x1, l.y0 + 1) : covered(C, l.x0, l.y0, l.x1 - far, l.y0 + 1);
       s += n * 11; if (s < most(f) || f.sel) K.push({ x: x, y: y, way: way, s: s, b: b, l: l });
     }
@@ -873,13 +873,13 @@ function placing(list, room, C, effort) {
     var c = null, m = f.sel ? 1e8 : most(f) + 20, i, j, q, k, s; f.at1 = null;
     for (i = 0; i < f.K.length; i++) {
       k = f.K[i]; if (k.s - 30 >= m) break; s = k.s;
-      for (j = 0; j < L.length && s < m; j++) { q = L[j].at1; if (!q) continue; if (cut(k.b, q.b, 5)) { s = 1e9; break; } if (cut(k.l, q.b, 3)) s += 420; if (cut(k.b, q.l, 3)) s += 420; if (cut(k.l, q.l, 1)) s += 90; if (Math.abs(q.y - k.y) < 0.5 && Math.abs(q.x - k.x) < 420) s -= 6; }
+      for (j = 0; j < L.length && s < m; j++) { q = L[j].at1; if (!q) continue; if (cut(k.b, q.b, 5)) { s = 1e9; break; } if (cut(k.l, q.b, 3)) s += 1300; if (cut(k.b, q.l, 3)) s += 1300; if (cut(k.l, q.l, 1)) s += 90; if (Math.abs(q.y - k.y) < 0.5 && Math.abs(q.x - k.x) < 420) s -= 6; }
       if (s < m) { m = s; c = k; }
     }
     f.at1 = c; f.cost = c ? m : most(f) + 240;
   }
   // First each flag in turn, then many small trials with a falling readiness to accept a worse one (always the same ones, so the same view gives the same places)
-  function pair(a, b) { if (!a || !b) return 0; if (cut(a.b, b.b, 5)) return 5000; var s = 0; if (cut(a.l, b.b, 3)) s += 420; if (cut(b.l, a.b, 3)) s += 420; if (cut(a.l, b.l, 1)) s += 90; if (Math.abs(a.y - b.y) < 0.5 && Math.abs(a.x - b.x) < 420) s -= 6; return s; }
+  function pair(a, b) { if (!a || !b) return 0; if (cut(a.b, b.b, 5)) return 5000; var s = 0; if (cut(a.l, b.b, 3)) s += 1300; if (cut(b.l, a.b, 3)) s += 1300; if (cut(a.l, b.l, 1)) s += 90; if (Math.abs(a.y - b.y) < 0.5 && Math.abs(a.x - b.x) < 420) s -= 6; return s; }
   function own(f, k) { return k ? k.s : most(f) + 240 + (f.sel ? 4000 : f.status === 'alarm' ? 300 : 0) - 15 * L.indexOf(f); }
   function around(f, k, j) { var s = own(f, k), n; for (n = 0; n < L.length; n++) if (n !== j) s += pair(k, L[n].at1); return s; }
   function sum() { var t = 0, a, b; for (a = 0; a < L.length; a++) { t += own(L[a], L[a].at1); for (b = 0; b < a; b++) t += pair(L[a].at1, L[b].at1); } return t; }
@@ -1108,7 +1108,7 @@ function mount(el, o) {
   // what no flag may cover: the ESD button and the flame
   function flameBox() { if (!view) return []; var pb = project(cam, W, H, [-12.87, 1.5, 1.5]), pc = project(cam, W, H, [-12.33, 0.8, 1.6]), pan = { x0: Math.min(pb.x, pc.x), y0: Math.min(pb.y, pc.y), x1: Math.max(pb.x, pc.x), y1: Math.max(pb.y, pc.y) }; if (view.flames.hpTip === 'none' || view.items.flare.draw !== 'in') return [pan]; var L1 = flameLength('hp', view.flames.hp), D = lay(view).D, a = project(cam, W, H, [19.5 + D, 7.8, -4.5]), b = project(cam, W, H, [19.5 + D + 0.5 * L1, 7.86 + 0.86 * L1, -4.5]); return [pan, { x0: Math.min(a.x, b.x) - 6, y0: b.y, x1: Math.max(a.x, b.x) + 4, y1: a.y }]; }
   function says() { return T.items > 6 && T.rows === 2 || !!view && missing(view).length > 0; }
-  function cubeAt() { if (T.items === 1) return null; var a = room(0), s = T.rows === 2 ? clamp((a.y1 - a.y0) * 0.075, 48, 62) : 48; return { x: a.x1 - s * 1.15 - 6, y: a.y0 + s * 1.05 + 6, s: s, axes: T.rows === 2 && a.y1 - a.y0 > 540 && !(net && covered(net, a.x1 - s * 2.1, a.y0 + s * 2.2, a.x1, a.y0 + s * 4.1)) }; }
+  function cubeAt() { if (T.items === 1) return null; var a = room(0), s = T.rows === 2 ? clamp((a.y1 - a.y0) * 0.075, 49, 62) : 49; return { x: a.x1 - s * 1.15 - 6, y: a.y0 + s * 1.05 + 6, s: s, axes: T.rows === 2 && a.y1 - a.y0 > 540 && !(net && covered(net, a.x1 - s * 2.1, a.y0 + s * 2.2, a.x1, a.y0 + s * 4.1)) }; }
   function legendHere() { return set.legend && T.items > 6 && (T.rows === 2 || W > 1100); }
   function making(o2, T2, keep2) { return flags(view, T2, o2).map(function (f) { f.at0 = f.at; if (!o2.report && moor[f.id]) f.at = moor[f.id]; f.esd = o.host === 'sim' && !!o.onAction && !o2.report && f.id === 'esd' && view.valves.sdv101 && !!view.valves.sdv101.act; var kk = f.id + f.status; shape(f, T2, measure, keep2[kk] = keep2[kk] || {}); return f; }); }
   function refresh() { var old = {}; list.forEach(function (f) { old[f.id] = f; }); var n = making(set, T, keep), grown = n.length !== list.length, k2 = null; n.forEach(function (f) { var q = old[f.id]; if (!q || q.sel !== f.sel || q.big !== f.big) { grown = true; if (!q) return; } ['px', 'py', 'x', 'y', 'ok', 'way', 'l', 'b'].forEach(function (k) { f[k] = q[k]; }); if (f.ok && (Math.abs(q.w - f.w) > 0.5 || q.h !== f.h)) f.new1 = true; });
