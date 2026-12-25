@@ -4,7 +4,7 @@
 const fs = require('fs'), path = require('path'), vm = require('vm');
 const C = require('./_simview-cases.js'), CL = require('./_simview-pid-clash.js'), FILE = path.join(__dirname, '..', '49-calc-simview-pid.js'), BODY = fs.readFileSync(FILE, 'utf8').split('// === SELF-TEST ===')[0], WP = 'SIMVIEW';
 const parts = (app) => app.win.WTS_simView.def('pid').parts, say = (app) => ({ fmt: app.win.WTS_live.fmtU, parts: app.win.WTS_live.fmtParts });
-function screen(app, v, w, h) { const P = parts(app), b = P.fitBox(v, w, h), A = P.arrange(v, b), s = P.shapes(v, A, say(app), app.toWin({})); return { layers: s.layers, A, w: b.w, h: b.h, k: b.k, step: b.small ? 2 : b.few ? 1 : 0 }; }
+function screen(app, v, w, h) { const P = parts(app), b = P.fitBox(v, w, h), A = P.arrange(v, b), s = P.shapes(v, A, say(app), app.toWin({})); return { layers: s.layers, A, w: b.w, h: b.h, k: b.k, f: b.f, step: b.small ? 2 : b.few ? 1 : 0 }; }
 function sheet(app, v) { return parts(app).sheet(v, say(app)); }
 // lines that start or end at the same joint have a point in common there
 function joints(T, v, A, note) {
@@ -27,11 +27,11 @@ module.exports = [
     name: 'PIL2 the default spread in 1408 x 656: scale 1, nothing touches, the order of the approved sheet, the main places pinned', wp: WP, opts: { fromSources: true },
     run(app, assert) {
       const env = C.open(app), T = app.win.WTS_simRig.TABLE, v = same(app, C.play(env, C.CASES[0]).getState()), d = screen(app, v, 1408, 656), x = d.A.x, y = d.A.y, P = parts(app);
-      const n = P.need(v); assert.strictEqual([n.w, n.h].join(), '1362,638'); assert.strictEqual(d.step, 0, 'all texts'); assert.ok(d.k >= 1 && d.k < 1.04, 'scale ' + d.k); assert.deepEqual(CL.check(P, T, d), []); joints(T, v, d.A, (t) => assert.fail(t));
+      const n = P.need(v); assert.strictEqual([n.w, n.h].join(), '1386,638'); assert.strictEqual(d.step, 0, 'all texts'); assert.ok(d.k >= 1 && d.k < 1.04, 'scale ' + d.k); assert.deepEqual(CL.check(P, T, d), []); joints(T, v, d.A, (t) => assert.fail(t));
       const order = [x.wh, x.sdv, x.cki, x.cko, x.h0, x.h1, x.v0, x.v1, x.blk, x.hp, x.fs, x.lp]; assert.ok(order.every((q, i) => !i || q > order[i - 1]), 'from the well to the flare: ' + order.map(Math.round)); assert.ok(x.t201 < x.fill && x.fill < x.gt && x.gt1 < x.pump);
       const down = [y.head, y.bub, y.gas, y.vt, y.my, y.vb, y.lcv, y.hdr, y.blk, y.psv, y.lp, y.tt, y.tb, y.xfer]; assert.ok(down.every((q, i) => !i || q > down[i - 1]), down.map(Math.round).join());
-      const m = P.arrange(v, app.toWin({ w: 1362, h: 638 })), my = m.y; assert.strictEqual([m.x.wh, m.x.wing, my.head, my.bub, my.gas, my.vt, my.vb, my.hdr, my.lp, my.xfer].join(), '54,84,20,84,135,162,274,378,443,614', 'at the natural size, typed from the design note: circles 76 under the top, vessel 112 high, transfer lane 16 from the bottom');
-      const w = CL.texts(P, d).map((t) => t.s); ['WH-101', 'V-101', 'T-201', 'T-301', 'FS-401', 'OPEN', '32/64"', 'Adjustable, in service', 'Positive, shut in', 'HH 180, H 165, L 120 psig', 'opens 45 %, shuts 20 %', '14 %', 'FILLING', 'STANDBY', 'average'].forEach((s) => assert.ok(w.includes(s), s)); assert.ok(w.some((s) => /^Critical flow, drop \d+ psi$/.test(s)));
+      const m = P.arrange(v, app.toWin({ w: 1386, h: 638 })), my = m.y; assert.strictEqual([m.x.wh, m.x.wing, my.head, my.bub, my.gas, my.vt, my.vb, my.hdr, my.lp, my.xfer].join(), '54,84,20,84,135,162,274,378,443,614', 'at the natural size, typed from the design note: circles 76 under the top, vessel 112 high, transfer lane 16 from the bottom');
+      const w = CL.texts(P, d).map((t) => t.s); ['WH-101', 'V-101', 'T-201', 'T-301', 'FS-401', 'OPEN', '32/64"', 'Adjustable, in service', 'Positive, shut in', 'HH 180, H 165, L 120 psig', 'B 50 %', 'opens 45 %, shuts 20 %', '14 %', 'FILLING', 'STANDBY', 'average'].forEach((s) => assert.ok(w.includes(s), s)); assert.ok(w.some((s) => /^Critical flow, drop \d+ psi$/.test(s)));
       // a larger box: letters grow up to 1.3 times, then the gaps
       const e = screen(app, v, 2816, 1312); assert.strictEqual(e.k, 1.3); assert.deepEqual(CL.check(P, T, e), []); assert.deepEqual(CL.check(P, T, screen(app, v, 1500, 900)), []);
     }
@@ -50,9 +50,9 @@ module.exports = [
   {
     name: 'PIL5 the boxes of contract 4.5: which step of detail, and how large the letters are; the small step keeps every main reading', wp: WP, opts: { fromSources: true },
     run(app, assert) {
-      const env = C.open(app), R = app.win.WTS_simRig, P = parts(app), v = R.view(C.play(env, C.CASES[0]).getState()), px = (w, h, x) => { const d = screen(app, x || v, w, h); return d.step + ':' + (d.k * 11 >= 11 ? 'ok' : (d.k * 11).toFixed(1)); };
-      assert.strictEqual([[1156, 637], [1406, 637], [996, 457], [1246, 457], [1408, 700], [864, 476], [554, 480], [1124, 384]].map((b) => px(b[0], b[1])).join(' '), '1:ok 1:ok 2:ok 2:ok 0:ok 2:ok 2:ok 2:ok'.replace('1:ok 1:ok', '1:ok 1:ok'));
-      const all = R.view(C.play(env, C.CASES.find((c) => c.id === 'R30')).getState()), few = P.need(all, true); assert.ok(1408 / few.w * 11 >= 10.6 && 656 / few.h * 11 >= 10.6, 'all three optional items in: ' + few.w + ' x ' + few.h);
+      const env = C.open(app), R = app.win.WTS_simRig, P = parts(app), v = R.view(C.play(env, C.CASES[0]).getState()), px = (w, h, x) => { const d = screen(app, x || v, w, h); return d.step + ':' + (d.k * d.f >= 0.999 ? 'ok' : (d.k * d.f * 11).toFixed(1)); };
+      assert.strictEqual([[1156, 637], [1406, 637], [996, 457], [1246, 457], [1408, 700], [864, 476], [554, 480], [1124, 384]].map((b) => px(b[0], b[1])).join(' '), '1:ok 1:ok 2:ok 2:ok 0:ok 2:ok 2:ok 2:ok');
+      const all = R.view(C.play(env, C.CASES.find((c) => c.id === 'R30')).getState()), few = P.need(all, true); assert.strictEqual(px(1408, 656, all), '1:ok', 'all three optional items in: ' + few.w + ' x ' + few.h);
       const w = CL.texts(P, screen(app, v, 554, 480)).map((t) => t.s); [R.readText(v.reads['wh.p'], app.win.WTS_live.fmtU), 'OPEN', '32/64"', R.readText(v.reads['ck.pout'], app.win.WTS_live.fmtU), R.readText(v.reads['sep.p'], app.win.WTS_live.fmtU), R.readText(v.reads['FE-101'], app.win.WTS_live.fmtU), R.readText(v.reads['FT-101'], app.win.WTS_live.fmtU), R.readText(v.reads['FT-102'], app.win.WTS_live.fmtU), R.readText(v.reads['FT-201'], app.win.WTS_live.fmtU), 'STANDBY', 'A filling', 'T-301'].forEach((t) => assert.ok(w.includes(t), t + ' in ' + w.join(' | ')));
     }
   },
