@@ -9,7 +9,7 @@ var V = 'v3.3.2', CALC = 'The page also updates on every change.';
 return { guides: {
 
 wts: {
-  route: 'wts', reviewed: 'v4.8', reviewedSrc: '45cc9ddf', units: 'dual',
+  route: 'wts', reviewed: 'v6.1.1', reviewedSrc: 'd36c7116', units: 'dual',
   keywords: ['simulator', 'training', 'rig-up', 'alarm', 'trip', 'surge tank', 'gauge tank', 'production pressure', 'burner', 'desander', 'sand', 'T-202', 'heater choke', 'CK-102', 'cushion', 'production line', 'FT-201', 'GOR2'],
   notDocumented: [{ pattern: '^wts_(nps|sch|len)[1-6]$', why: 'Pipe Segments table (Form inputs part)' },
     { pattern: '^wtsl_cush_', why: 'Cushion unload dialog (device prefs)' }],
@@ -31,7 +31,7 @@ wts: {
     result: ['Choke downstream {{157.9|pressureG|1}}, P2/P1 0.057: **Critical**.', 'Maximum rate at this ratio {{15.14|gasRate|2}}: no flow limit. Fired duty {{0.613|powerLarge|3}}.'],
     check: { kind: 'page', calc: 'calcWTS', tol: 0.002,
       expectState: { 'flow.choke.Pout': 157.86, 'flow.choke.regime': 'Critical', 'flow.choke.flowLimited': false, 'flow.choke.QmaxMMscfd': 15.14, 'flow.choke.ratio': 0.05725, 'flow.heater.dutyMMBtuHr': 0.6132 } } },
-  tips: ['Use 2D on a projector or an older device.', 'Form and rig-up changes apply live and are logged in Events.'],
+  tips: ['Use 2D on an older device.', 'Rig-up changes apply at once, typed values on Enter or on leaving the field.'],
   pitfalls: ['It does not predict what a well makes on a bean: the rates are inputs.'],
   refs: [{ std: 'API RP 14E', note: 'erosional velocity, C-factor' }],
   related: ['choke', 'chokeperf', 'flowline', 'hydrate', 'sep', 'flare'],
@@ -388,7 +388,7 @@ lineheat: {
 },
 
 pipesz: {
-  route: 'pipesz', reviewed: V, reviewedSrc: '0e39f615', units: 'dual',
+  route: 'pipesz', reviewed: V, reviewedSrc: '33f55ea7', units: 'dual',
   keywords: ['line size', 'velocity', 'erosional', 'sand'],
   notDocumented: [{ id: 'pp_sg', why: 'inputs row Gravity (its label holds a greater-than sign)' }],
   purpose: 'Picks a line size from velocity limits and pressure drop, and checks one line for erosional velocity and sand erosion.',

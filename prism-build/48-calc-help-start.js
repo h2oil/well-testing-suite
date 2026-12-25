@@ -1,4 +1,4 @@
-// prism-build/48-calc-help-start.js — Help content: Getting started, "How do I…" tasks, glossary, FAQ and the keyboard
+// Help: Getting started, tasks, glossary, FAQ, keyboard.
 (function () {
 'use strict';
 var G = (typeof window !== 'undefined') ? window : globalThis;
@@ -33,8 +33,8 @@ L(['**Sidebar**: nine groups. Select a group heading to open it; one group is op
 setup: [{ click: 'button[onclick="calcOilGas()"]' }, { waitFor: '#og_res .rbox' }] }], body: [
 O(['Open **Production & Reservoir** in the sidebar and select **Oil & Gas Rate**.',
 'The page opens with example inputs: a 60 min interval, meter readings {{1000|volume}} and {{1004.5|volume}}, 35 °API, separator {{500|pressureG}}, {{50|pressureSmall60}} on a {{2|lengthSmall}} plate.',
-'Select **Calculate**. **Combined Results** shows Oil Rate {{97.7|liquidRate|1}}, Gas Rate {{3792.554|gasRateSmall|3}} and GOR {{38809|gor|0}} (the page writes the GOR unit as scf/bbl).',
-'Change an input and select **Calculate** again. Your inputs are saved as you type.',
+'Select **Calculate**. **Combined Results** shows Oil Rate {{97.7|liquidRate|1}}, Gas Rate {{3792.554|gasRateSmall|3}} and GOR {{38809|gor|0}}.',
+'After a change select **Calculate** again: until then exports leave the old result out. Inputs are saved as you type.',
 'Use the export buttons for a PDF of the page, or **Copy results** for the text.']),
 { shot: 'first' },
 'In Metric mode the page shows the same values converted; the calculation is the same.'] },
@@ -52,15 +52,16 @@ L(['**Well menu** (⋯ next to the well name): New well…, Duplicate this well�
 '**Share read-only snapshot**: This page, Job report (this well) or All wells comparison, as a read-only HTML file.']),
 'A project always has at least one well. Deleting a well cannot be undone unless you saved a project file.'] },
 { id: 'units', title: 'Units and base conditions', body: [
-'Every calculation runs in oilfield (imperial) units. **Metric** converts what you type and what you read; **Imperial** goes back. Labels change with the setting, so the guides quote labels without their unit.',
-L(['**Std** sets the base (standard) conditions for gas volumes. “calc default” keeps each page’s own basis; the other choices are 60 °F at 14.696, 14.65 or 14.73 psia, and 15 °C or 0 °C at 101.325 kPa.',
+'Every calculation runs in oilfield (imperial) units. **Metric** converts what you type and what you read; **Imperial** goes back. Labels follow, so the guides quote them without their unit.',
+L(['On a keyboard, 150 bar can be typed in a psig field, then Enter.',
+'**Std** sets the base (standard) conditions for gas volumes. “calc default” keeps each page’s own basis; the other choices are 60 °F at 14.696, 14.65 or 14.73 psia, and 15 °C or 0 °C at 101.325 kPa.',
 'In Metric mode a select next to it sets the Sm³ basis: “Sm³ = scf base” (1 Sm³ = 35.3147 scf at the Std base) or “Sm³ at 15 °C” (15 °C and 101.325 kPa, referred from the Std base). It is saved with the project.',
-'**1,5** turns on the decimal comma: results read 1234,5 (no thousands separator) and 12,5 typed is read as 12.5.',
+'**1,5** turns on the decimal comma: results read 1234,5 (no thousands separator) and 12,5 typed is read as 12.5. Off: 1,500 is 1500; 1,5 is asked about.',
 'PRiSM works in oilfield units only, and says so at the top of the page in Metric mode.'])] },
 { id: 'reports', title: 'Reports', body: [
 L(['**Export buttons** on each calculator page: **Copy results** (text; tables tab-separated), **PDF**, **PNG** (charts), **CSV** and **JSON** of the inputs and results.',
-'The PDF opens a print-ready page; use your browser’s print to save it as a PDF file.',
-'**Quick Report**: one PDF of every page you have calculated. Its ▾ picks a template: All captured pages, Daily well-test report, Final well-test report, or your own (New template).',
+'The PDF opens a print-ready page: print it to a PDF file.',
+'**Quick Report**: one PDF of every page you have calculated. Its ▾ picks a template: All captured pages, Daily or Final well-test report, or your own (New template).',
 '**Workbook**: an .xlsx workbook of the page, with a sheet per table and per chart (a native chart on its data) and a Run snapshot sheet holding hashes of the inputs, outputs and methods. PRiSM Tab 7 and the Quick Report ▾ templates export one too.',
 'A template can keep chosen blocks of a page, be the default for that page’s exports, be kept on this device, or build the report when a run finishes.',
 'The client logo is used only when it is ticked in [[clientinfo]].'])] },

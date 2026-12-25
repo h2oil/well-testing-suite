@@ -1062,9 +1062,15 @@
             }
             var dpm = /^wts_pl_seg(\d+)_dp$/.exec(ids[k]);
             if (dpm) {
-                var mark = function (n) { return function () { _dpSrc[n] = 'typed'; }; }(+dpm[1]);
-                el.addEventListener('input',  mark);
-                el.addEventListener('change', mark);
+                // was = the source before the edit that is going on: a value typed with a unit and taken back (Esc in the box of
+                // 22-units.js) leaves the default a number nobody entered
+                (function (n) {
+                    var was = _dpSrc[n], mark = function (e) { _dpSrc[n] = 'typed'; if (e.type === 'change') was = 'typed'; };
+                    el.addEventListener('focus',  function () { was = _dpSrc[n]; });
+                    el.addEventListener('input',  mark);
+                    el.addEventListener('change', mark);
+                    el.addEventListener('wts:entry-undone', function () { _dpSrc[n] = was; fire(); });
+                }(+dpm[1]));
             }
             el.addEventListener('input',  fire);
             el.addEventListener('change', fire);

@@ -865,6 +865,12 @@
             };
             root.addEventListener('input', onEdit);
             root.addEventListener('change', onEdit);
+            // A rate typed with a unit and taken back (Esc in the box of 22-units.js): a rate the page had filled in is still the page's
+            var filled = _autoFill.slice();
+            var before = function (e) { var m = /^wts_hydrate_inj_(\d)$/.exec((e.target && e.target.id) || ''); return m ? +m[1] : -1; };
+            root.addEventListener('focusin', function (e) { var i = before(e); if (i >= 0) filled[i] = _autoFill[i]; });
+            root.addEventListener('change', function (e) { var i = before(e); if (i >= 0) filled[i] = _autoFill[i]; });
+            root.addEventListener('wts:entry-undone', function (e) { var i = before(e); if (i >= 0 && filled[i] && !_autoFill[i]) { _autoFill[i] = true; _runHydrateUI(); } });
         }
 
         // Auto-run once so the cards aren't blank.

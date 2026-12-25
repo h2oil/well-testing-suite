@@ -88,12 +88,12 @@ shots: [Sv('Orifice Plate Selection, default inputs', ['#op_q~1']),
 Sr('Selected Plate box', ['#op_res .rbox:nth-child(2) .rrow:nth-child(2)~2'], { target: '#op_res .rbox:nth-child(2)' }),
 Sh('tbl', 'desktop', 'Plate-change table', RES, ['#op_res table.dtable~3'], { target: '#op_res table.dtable' })]
 }),
-choke: Gd('choke', 'f3de6132', {
+choke: Gd('choke', 'abf30bd2', {
 purpose: 'Two chokes in series: intermediate pressure, drop on each, critical checks, equivalent [[glossary#bean|bean]] and rate.',
 what: ['Gas: API 14B on both beans, DAK Z. Multiphase: Gilbert on the controlling critical bean.'],
 when: ['A fixed and an adjustable choke in series.', 'Which choke takes the drop.'],
 steps: [H('Dual Choke'), 'Enter the **Upstream Pressure** ① and **Downstream Pressure** ②.', 'Choose the **Fluid Type**.',
-'Enter each choke size in 64ths and its Cd.', 'For multiphase, also enter the oil gravity, [[glossary#gor|GOR]] and **Water Cut**.',
+'Enter each choke size in 64ths and its Cd.', 'Multiphase: also the [[glossary#gor|GOR]] and **Water Cut**; oil gravity changes no result.',
 { t: 'Select **Calculate**. Read P2 ③, the drop on each choke and the critical checks.', shot: 'res' }],
 inputs: ['Upstream Pressure~c_P1~p~1500', 'Downstream Pressure~c_P3~p~500', 'Local Atmospheric Pressure~c_patm~A~14.696', 'Fluid Type~c_ft~~Gas Only', 'Flowing Temp~c_T~t~150',
 'Choke 1 Size~c_s1~n~32~Upstream choke, 64ths.', 'Choke 1 Cd~c_cd1~x~0.85', 'Choke 2 Size~c_s2~n~24', 'Choke 2 Cd~c_cd2~x~0.85',

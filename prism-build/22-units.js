@@ -1455,11 +1455,13 @@
             next = current.replace(/\s+$/, '') + ' (' + lbl + ')';
         }
         try {
-            // Form labels are shown in capitals: "mPa·s" would read as megapascal and "mbar" as megabar. These two keep their case.
-            var at = /^(mPa·s|mbar)$/.test(lbl) ? next.indexOf('(' + lbl + ')') : -1;
+            // Form labels are shown in capitals: "mPa·s" would read as megapascal and "mbar" as megabar. These two keep their case, and so
+            // does every unit on a page that wraps them itself (span.u, Chemical Injection): the switch took the wrapper away.
+            var own = !!(labelEl.querySelector && labelEl.querySelector('span.u'));
+            var at = own || /^(mPa·s|mbar)$/.test(lbl) ? next.indexOf('(' + lbl + ')') : -1;
             labelEl.textContent = at === -1 ? next : next.slice(0, at + 1);
             if (at !== -1) {
-                var sp = document.createElement('span'); sp.style.textTransform = 'none'; sp.textContent = lbl;
+                var sp = document.createElement('span'); if (own) sp.className = 'u'; sp.style.textTransform = 'none'; sp.textContent = lbl;
                 labelEl.appendChild(sp); labelEl.appendChild(document.createTextNode(next.slice(at + 1 + lbl.length)));
             }
         } catch (e) {}
@@ -2812,8 +2814,8 @@
     }
     // the unit words of a label: "Rate (BPD)", "Sodium, mg/L", "RO Size (64ths in)"
     function _labelUnitOf(lab) {
-        var m = /\(([^()]*(?:\([^()]*\)[^()]*)*)\)\s*$/.exec(lab) || /,\s*([^,\s][^,]*)$/.exec(lab), u = m ? m[1].split(/[,;]/)[0].trim() : '';
-        return u && u.length <= 18 && !/=|^(optional|blank|typed|fraction|assumed|valve|legacy|rated|excl|dimensionless|single)/i.test(u) && _isUnitName(u) ? u : '';
+        var m = /\(([^()]*(?:\([^()]*\)[^()]*)*)\)\s*$/.exec(lab) || /,\s*([^,\s][^,]*)$/.exec(lab), u = m ? m[1].replace(/^as shown,/, '').split(/[,;]/)[0].trim() : '';
+        return u && u.length <= 18 && !/=|^(optional|blank|typed|fraction|assumed|valve|legacy|rated|excl|dimensionless|single)/i.test(u) && _isUnitName(u) ? u : / — /.test(lab) ? _labelUnitOf(lab.slice(0, lab.lastIndexOf(' — '))) : '';   // "Min (scf/d) — empty = alarm limits"
     }
     // what a field takes: {cat, tagged} | {cat, unit} (a fixed unit) | {unit: words of the label} (number only)
     function _entrySpec(el) {
@@ -2898,14 +2900,17 @@
         var v = String(_nget(el)), b = _ueT && _ueT.get(el);
         return v === '' && b && el.validity && el.validity.badInput ? b.raw : v;
     }
+    // Said to a page that keeps "typed by somebody" for a field (Pipe Service Life, Hydrate Management): the typing was taken back, so nobody typed.
+    function _undone(el) { try { el.dispatchEvent(new Event('wts:entry-undone', { bubbles: true })); } catch (e) { /* no Event */ } }
     // The value from before the edit. Up to here the field fired 'input' only (its digits before the unit), so 'input' takes them back.
     function _entryBack(el, both) {
         var b = _entryBefore(el);
-        if (String(_nget(el)) === b.v && !both) { el.__wts_memo = b.memo; return; }
+        if (String(_nget(el)) === b.v && !both) { el.__wts_memo = b.memo; _undone(el); return; }
         _nset(el, b.v); el.__wts_memo = b.memo;
         _ueQuiet = true;
         try { if (both) _fieldEvents(el); else el.dispatchEvent(new Event('input', { bubbles: true })); } catch (e) { /* no Event */ }
         _ueQuiet = false;
+        _undone(el);
         if (both && b.unmark) b.unmark();
     }
     var UE_CSS = '.wts-ue{position:fixed;left:var(--ue-x,8px);top:var(--ue-y,8px);z-index:100000;width:300px;max-width:calc(100vw - 16px);box-sizing:border-box;padding:12px;background:var(--bg2,#161b22);color:var(--text,#e6edf3);border:1px solid var(--accent,#f0883e);border-radius:8px;box-shadow:0 12px 32px rgba(0,0,0,.5);font-size:13px;line-height:1.4}' +
