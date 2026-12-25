@@ -1970,7 +1970,7 @@
 </section>
 <section class="help-sec" id="help-wellos-tips"><h4>Tips and pitfalls</h4>
 <p><b>Tips</b></p>
-<ul><li>In Modbus data the 3D and 2D views show linked readings only; the rest reads — in grey.</li></ul>
+<ul><li>In Modbus data the 3D and 2D views show linked readings only; the rest reads — in grey.</li><li><b>View</b> offers two new pictures as a preview: a CAD model in 3D, a P&amp;ID in 2D. Today&#39;s 3D view and Today&#39;s drawing in the same list bring the present ones back. The choice holds for Well Test Simulator (see <a class="bk-x" href="#help-wts-top">Chapter 11.1</a>) too.</li></ul>
 <p><b>Pitfalls</b></p>
 <ul><li>A value shown as — is not linked: use <b>Link to app variable</b> on Modbus Configuration (see <a class="bk-x" href="#help-modbus-top">Chapter 6.2</a>). An older Surge tank set-up offers to link them in the banner.</li></ul>
 </section>
@@ -1980,7 +1980,7 @@
 <section class="help-sec" id="help-wellos-related"><h4>Related modules</h4>
 <p class="help-rel">Modbus Configuration (see <a class="bk-x" href="#help-modbus-top">Chapter 6.2</a>) · Historian (see <a class="bk-x" href="#help-historian-top">Chapter 6.3</a>) · PRiSM — Well Test Analysis (see <a class="bk-x" href="#help-prism-top">Chapter 5.1</a>) · Well Test Simulator (see <a class="bk-x" href="#help-wts-top">Chapter 11.1</a>)</p>
 </section>
-<p class="help-rev">Reviewed for v6.1.1</p>
+<p class="help-rev">Reviewed for v6.3</p>
 </article>
 <article class="help-guide" data-help-route="modbus"><h3 class="help-h" id="help-modbus-top" tabindex="-1"><span class="bk-n">6.2</span> Modbus Configuration</h3>
 <p class="help-note" role="note">Each tag reads in its own units; a linked tag is converted to field units (psig, °F, MMSCFD, bbl/d). The live monitor’s “Live values” button shows the live column as recorded or in the app units (Field units or Metric); limits and stored data stay in tag units.</p>
@@ -3476,7 +3476,7 @@
 </section>
 <section class="help-part" id="help-wts-toolbar"><h4>Toolbar and keys</h4>
 <section class="help-sec" id="help-wts-toolbar-steps"><h5>Step by step</h5>
-<ol class="help-steps"><li><b>3D</b> / <b>2D</b> (V). Play / pause (Space). Speed ×1, ×10, ×60, ×600 ([ and ]).</li><li><b>Reset → Reset to steady</b> (R) or <b>Reset → Start from empty</b> (after a minute it asks first): clock, totals and levels clear.</li><li><b>ESD</b> trips SDV-101 (E), after a confirm. <b>Scenarios</b> switches faults (on an item that is out, once it is in) and holds the cushion unload.</li><li>3D only: <b>View</b> (0 to 5), <b>Colour</b>, <b>Labels</b> (L), <b>Quality</b>; tap a CK-101 leg to use it (adjustable: front / right; positive: left / back). Also <b>Legend</b>, <b>Trends</b>, <b>Max</b> (F).</li><li>A acknowledges all; ? shows the keys; Esc closes; on a phone, More.</li></ol>
+<ol class="help-steps"><li><b>3D</b> / <b>2D</b> (V). Play / pause (Space). Speed ×1, ×10, ×60, ×600 ([ and ]).</li><li><b>Reset → Reset to steady</b> (R) or <b>Reset → Start from empty</b> (after a minute it asks first): clock, totals and levels clear.</li><li><b>ESD</b> trips SDV-101 (E), after a confirm. <b>Scenarios</b> switches faults (on an item that is out, once it is in) and holds the cushion unload.</li><li>3D only: <b>Colour</b>, <b>Labels</b> (L), <b>Quality</b>, the camera in <b>View</b> (0 to 5). Tap a CK-101 leg to use it (adjustable: front / right; positive: left / back). Also <b>Legend</b>, <b>Trends</b>, <b>Max</b> (F).</li><li>A acknowledges all; ? shows the keys; Esc closes; on a phone, More.</li></ol>
 </section>
 </section>
 <section class="help-part" id="help-wts-hud"><h4>HUD</h4>
@@ -3534,16 +3534,17 @@
 </section>
 <section class="help-part" id="help-wts-reports"><h4>Reports and saving</h4>
 <section class="help-sec" id="help-wts-reports-what"><h5>What it does</h5>
-<p>Page export and Quick Report: the form, <b>Rig-up</b> card and steady results, not the live view. Inputs autosave; trends keep 4 h. Mini WellOS (see <a class="bk-x" href="#help-wellos-top">Chapter 6.1</a>) logs the rates.</p>
+<p>Page export and Quick Report: the form, <b>Rig-up</b> card and steady results; the page export also prints the picture on show. Inputs autosave; trends keep 4 h. Mini WellOS (see <a class="bk-x" href="#help-wellos-top">Chapter 6.1</a>) logs the rates.</p>
 </section>
 </section>
 <section class="help-part" id="help-wts-views"><h4>2D and 3D</h4>
 <section class="help-sec" id="help-wts-views-what"><h5>What it does</h5>
 <p>2D: a schematic with live values and a Levels &amp; Pressures strip; select a tank valve to work it.</p>
 <p>3D: camera views, Colour overlays (Phase, Pressure, Temperature, Erosion), labels; needs WebGL 2, else 2D with <b>Retry</b> and <b>Use 2D</b>.</p>
+<p>New pictures of the same test, as a preview: <b>View</b>, under Picture, offers a <b>CAD model (preview)</b> in 3D and a <b>P&amp;ID (preview)</b> in 2D (on a phone: More). <b>Today&#39;s 3D view</b> and <b>Today&#39;s drawing</b> there bring the present ones back; the device keeps the choice, for Mini WellOS (see <a class="bk-x" href="#help-wellos-top">Chapter 6.1</a>) too.</p>
 </section>
 </section>
-<p class="help-rev">Reviewed for v6.1.1</p>
+<p class="help-rev">Reviewed for v6.3</p>
 </article>
 <section class="help-sec" id="bk-course"><h3>Well Test Simulator course</h3>
 <section class="help-sec" id="help-course-ex1"><h3>1 Normal test: line up, stabilise and read the spread</h3>

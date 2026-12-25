@@ -158,7 +158,9 @@ module.exports = [
       classic3d(app); const A = stand(app, 'fa', '2d'), x = open(app), I = A.opts, ins = () => { const f = A.last().ins; return f && f.bottom; }; await app.flushAsync(300); const own = A.last().setInsets; A.last().setInsets = function (i) { A.last().ins = i; return own.apply(this, arguments); };
       const tr = app.el('wtsl_trends'); Object.defineProperty(tr, 'offsetHeight', { configurable: true, get: () => 70 }); app.click(x.tb('trends')); const more = ins(); app.click(x.tb('trends')); assert.strictEqual(more - ins(), 74, 'the height of the trends and a gap'); eq(assert, [I.length, tr.hidden], [1, true]);
       const say = () => { x.D.handle2() && I[0].onAction(app.toWin({ type: 'bypass', eq: 'desander', via: 'touch' })); app.flush(20); }; say(); say(); say(); assert.strictEqual(app.findAll('.wtsl-toast').length, 1, 'the newest message only'); assert.strictEqual(x.viz.hasAttribute('data-paused'), false); x.S.pause(); await app.flushAsync(400); assert.strictEqual(x.viz.hasAttribute('data-paused'), true); x.S.play(); await app.flushAsync(400); assert.strictEqual(x.viz.hasAttribute('data-paused'), false);
-      app.click(x.tb('viewmenu')); app.click(x.item('picture', 'classic2d')); await app.flushAsync(400); assert.ok(app.el('wtsl_trends').classList.contains('inflow'), 'today\'s drawing keeps its strip'); assert.strictEqual(app.consoleErrors().length, 0);
+      const trip = async () => { app.flush(6000); x.S.tripESD('manual'); await app.flushAsync(400); const a = app.findAll('.wtsl-alarm')[0], r = [a.hidden, /ESD CLOSED/.test(a.textContent), app.findAll('.wtsl-toast').length, x.viz.hasAttribute('data-share')]; x.S.resetESD(); await app.flushAsync(400); return r; };
+      eq(assert, await trip(), [false, true, 0, false], 'the alarm line tells of the trip, no second message beside it'); x.S.tripESD('manual'); await app.flushAsync(300); say(); await app.flushAsync(300); assert.strictEqual(x.viz.hasAttribute('data-share'), true, 'another message shares the band with it'); x.S.resetESD(); await app.flushAsync(6000);
+      app.click(x.tb('viewmenu')); app.click(x.item('picture', 'classic2d')); await app.flushAsync(400); assert.ok(app.el('wtsl_trends').classList.contains('inflow'), 'today\'s drawing keeps its strip'); eq(assert, (await trip()).slice(0, 3), [false, true, 1], 'and its message'); assert.strictEqual(app.consoleErrors().length, 0);
     }
   },
   {
@@ -170,7 +172,19 @@ module.exports = [
     }
   },
   {
-    name: 'SVH14 ten changes of the picture leave one picture, one loop and no timer more than before', wp: WP, opts: { fromSources: true, console: 'capture' },
+    name: 'SVH14 the toolbar takes a second row only when nothing else helps: words, then the chip LIVE 2D go in the 2D view, below 1000 px the buttons move closer together; on a phone the trends stand in a row at the foot and the picture keeps its height', wp: WP, opts: { fromSources: true, console: 'capture' },
+    async run(app, assert) {
+      classic3d(app); stand(app, 'fa', '2d'); const x = open(app); await app.flushAsync(300); const tb = app.el('wtsl_tb'), W = app.win, gcs = W.getComputedStyle; let need = '', w = 1200; W.getComputedStyle = (e) => (e === tb ? { minHeight: '40px' } : gcs ? gcs.call(W, e) : {});
+      // one row as soon as the box has the marks in `need`
+      Object.defineProperty(tb, 'offsetHeight', { configurable: true, get: () => (need === 'never' || !(need === '' || (need === 'short' ? x.viz.hasAttribute('data-short') || x.viz.hasAttribute('data-tight') : +x.viz.getAttribute('data-tight') >= +need)) ? 76 : 40) }); Object.defineProperty(x.viz, 'clientWidth', { configurable: true, get: () => w });
+      const at = (width, n) => { w = width; need = n; app.click(x.tb('trends')); app.click(x.tb('trends')); return [x.viz.getAttribute('data-bp'), x.viz.hasAttribute('data-short'), x.viz.getAttribute('data-tight')].join(); }, size = (width) => { w = width; app.click(x.tb('max')); app.flush(100); app.click(x.tb('max')); app.flush(100); };
+      size(1200); eq(assert, ['', 'short', '1', '2'].map((n) => at(1200, n)), ['lg,false,', 'lg,true,', 'lg,false,1', 'lg,false,2']); size(900); eq(assert, ['', '1', 'never'].map((n) => at(900, n)), ['md,false,', 'md,false,1', 'md,false,'], 'closer together where that is enough'); size(380); eq(assert, [at(380, '1'), at(380, 'never')], ['sm,false,1', 'sm,false,']); need = '';
+      const css = src(); assert.ok(css.indexOf(".wtsl-viz[data-tight=\"2\"] .wtsl-brand{display:none}") > 0 && css.indexOf('.wtsl-viz[data-bp=sm][data-pic]:not([data-pic^=classic]):not(.is-max) .wtsl-stage{height:calc(clamp(320px,58vh,480px) + var(--trh,0px))}') > 0); assert.ok(css.indexOf('.wtsl-viz[data-bp=sm][data-pic]:not([data-pic^=classic]):not([data-sheet]) .wtsl-toasts{top:10px;bottom:auto}') > 0, 'a message on a phone: over the sky of the 3D picture, over the foot of the sheet');
+      const tr = app.el('wtsl_trends'), extra = () => x.viz.style.getPropertyValue('--trh'); Object.defineProperty(tr, 'offsetHeight', { configurable: true, get: () => 72 }); app.click(x.tb('trends')); assert.strictEqual(extra(), '76px'); app.click(x.tb('trends')); assert.strictEqual(extra(), '0px'); W.getComputedStyle = gcs; assert.strictEqual(app.consoleErrors().length, 0);
+    }
+  },
+  {
+    name: 'SVH15 ten changes of the picture leave one picture, one loop and no timer more than before', wp: WP, opts: { fromSources: true, console: 'capture' },
     async run(app, assert) {
       const log = []; classic3d(app, log); const A = stand(app, 'fa', '2d'), B = stand(app, 'ga', '3d'), x = open(app, { mode: '3d' }); await app.flushAsync(6000); const t0 = app.pendingTimers(); let i;
       for (i = 0; i < 10; i++) { app.click(x.tb('viewmenu')); app.click(x.item('picture', i % 2 ? 'ga' : 'classic3d')); await app.flushAsync(300); } await app.flushAsync(6000); eq(assert, [B.handles.length, B.handles.filter((h) => !h.disposed).length, log.length, app.findAll('.wsv').length, app.pendingTimers()], [6, 1, 5, 1, t0]);

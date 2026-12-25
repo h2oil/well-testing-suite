@@ -11078,7 +11078,7 @@ function pageHtml() {
         '<div id="hist_legend" class="hist-legend"></div>' +
         '<div class="hist-row rp-skip"><button type="button" class="btn btn-secondary btn-sm" id="hist_reset_btn">Reset zoom</button>' +
         '<button type="button" class="btn btn-secondary btn-sm" id="hist_png_btn">Export PNG</button>' +
-        '<label class="hist-chk">Values in <select data-h="units" aria-label="Values in">' + opts([['tag', 'tag units (as recorded)'], ['app', 'app units (Field units / Metric)']], dispMode()) + '</select></label><span class="hist-muted" id="hist_trend_info"></span></div>' +
+        '<label class="hist-chk">Values in <select data-h="units" aria-label="Values in">' + opts([['tag', 'tag units (as recorded)'], ['app', 'app units (Field / Metric)']], dispMode()) + '</select></label><span class="hist-muted" id="hist_trend_info"></span></div>' +
         '<div class="hist-muted rp-skip">Drag to pan, mouse wheel or pinch to zoom, double-click to reset. Keyboard on the chart: &#8592; &#8594; pan, + &#8722; zoom, 0 reset.</div></div>' +
 
         '<div class="card"><div class="card-title">Data table</div>' +
@@ -12083,7 +12083,7 @@ var LIVE = 'Live values; read from the page for v3.3.2.';
 return { guides: {
 
 wellos: {
-route: 'wellos', reviewed: 'v6.1.1', reviewedSrc: '2b3487d5', units: 'dual', notDocumented: [],
+route: 'wellos', reviewed: 'v6.3', reviewedSrc: 'e5b3b476', units: 'dual', notDocumented: [],
 keywords: ['SCADA', 'control room', 'live view', 'alarm', 'acknowledge', 'CSV log', 'quality', 'stale', 'cumulative', 'totaliser', 'flat-line', 'viewer', 'full screen', 'annulus', 'surge tank', 'orifice'],
 boldExempt: ['Use the Modbus simulator demo', 'Pause polling', 'Ack', 'Alarms CSV', 'Spread', 'Save meter entry', 'Save gauge tank', 'Reset gas total', 'Viewer', 'Save orifice entry', 'Tank gas', 'Edit layout', 'Add module', 'Generic'],
 purpose: 'A live control-room view of the spread: tiles, process view, trends, alarms, a CSV log and a pressure trend for PRiSM.',
@@ -12122,7 +12122,7 @@ V('✗', 'PRiSM rejected', 'Pick a window with a pressure change.')],
 example: { title: 'Form data, default simulator inputs', setup: ['**Form data**, speed 1×.'],
 result: ['Wellhead {{3000|pressureG}}, separator about {{150|pressureG}}; gas {{10|gasRate|1}}, oil about {{1000|liquidRate}}, water cut 16.7 %.'],
 check: { kind: 'manual', reason: LIVE } },
-tips: ['In Modbus data the 3D and 2D views show linked readings only; the rest reads — in grey.'],
+tips: ['In Modbus data the 3D and 2D views show linked readings only; the rest reads — in grey.', '**View** offers two new pictures as a preview: a CAD model in 3D, a P&ID in 2D. Today\'s 3D view and Today\'s drawing in the same list bring the present ones back. The choice holds for [[wts]] too.'],
 pitfalls: ['A value shown as — is not linked: use **Link to app variable** on [[modbus]]. An older Surge tank set-up offers to link them in the banner.'],
 refs: [{ std: 'ANSI/ISA-18.2', note: 'alarm states and acknowledgement' }],
 related: ['modbus', 'historian', 'prism', 'wts'],
@@ -12134,7 +12134,7 @@ callouts: [{ sel: '#wos_head [data-src="modbus"]', n: 1 }, { sel: '#wos_head [da
 },
 
 modbus: {
-route: 'modbus', reviewed: 'v6.1.1', reviewedSrc: '7e29a0ee', units: 'field', notDocumented: [],
+route: 'modbus', reviewed: 'v6.1.1', reviewedSrc: 'b3189c83', units: 'field', notDocumented: [],
 notice: 'Each tag reads in its own units; a linked tag is converted to field units (psig, °F, MMSCFD, bbl/d). The live monitor’s “Live values” button shows the live column as recorded or in the app units (Field units or Metric); limits and stored data stay in tag units.',
 keywords: ['PLC', 'RTU', 'register', 'tag', 'bridge', 'RS-485', 'gateway', 'polling', 'scaling', 'word order', 'gas base', 'flat-line', 'totals'],
 boldExempt: ['Test read', 'Live values', 'Reset totals', 'Connection', 'Add to configuration', 'Undo template', 'Trip ESD (demo)', 'Reset ESD (demo)'],
@@ -12234,7 +12234,7 @@ setup: [{ action: 'modbusSimDemo' }], callouts: [{ sel: '#mbc_res .rbox-title', 
 },
 
 historian: {
-route: 'historian', reviewed: 'v6.1.1', reviewedSrc: 'ab535e82', units: 'field',
+route: 'historian', reviewed: 'v6.1.1', reviewedSrc: 'b79711d4', units: 'field',
 notice: 'Values are stored in the unit they were recorded in. “Values in: app units” shows the trend, table and export in the app units (Field units or Metric).',
 keywords: ['history', 'database', 'backup', 'restore', 'retention', 'rollup', 'xlsx'],
 notDocumented: nd('button, in the steps', 'demo_btn demohist_btn refresh_btn modbus_btn modbus_btn2 custom_apply live_btn reset_btn png_btn prev_btn next_btn copy_btn sort_btn export_btn import_btn ret_btn engine_btn persist_btn purge_btn clear_btn'),
@@ -14795,7 +14795,7 @@ var V = 'v3.3.2', CALC = 'The page also updates on every change.';
 return { guides: {
 
 wts: {
-  route: 'wts', reviewed: 'v6.1.1', reviewedSrc: '667c4baf', units: 'dual',
+  route: 'wts', reviewed: 'v6.3', reviewedSrc: '1bf8a497', units: 'dual',
   keywords: ['simulator', 'training', 'rig-up', 'alarm', 'trip', 'surge tank', 'gauge tank', 'production pressure', 'burner', 'desander', 'sand', 'T-202', 'heater choke', 'CK-102', 'cushion', 'production line', 'FT-201', 'GOR2'],
   notDocumented: [{ pattern: '^wts_(nps|sch|len)[1-6]$', why: 'Pipe Segments table (Form inputs part)' },
     { pattern: '^wtsl_cush_', why: 'Cushion unload dialog (device prefs)' }],
@@ -14868,7 +14868,7 @@ wts: {
       tips: ['An item out passes its flow on: H-101 → V-101 → T-201 (or burner, production line) → T-202 / T-301 → P-201 → export. P-201 out: gravity drain; FS-401 out: export line + vent.', 'Optional, out by default: DS-101, T-202, CK-102; also in the toolbar **Rig-up** menu.', 'V-101 out: no meter rates, [[glossary#gor|GOR]], [[glossary#bsw|BS&W]]; to T-201 its PCV-201 takes the gas, so gas rates trip PSHH-201 (steady ⚠; [[fs#FS-5|FS-5]]); no tank in: burner line. [[glossary#cushion|Cushion]]: [[fs#FS-1|FS-1]].', 'Saved in project files; the steady check ignores it.'] },
     { id: 'toolbar', title: 'Toolbar and keys',
       steps: ['**3D** / **2D** (V). Play / pause (Space). Speed ×1, ×10, ×60, ×600 ([ and ]).', '**Reset → Reset to steady** (R) or **Reset → Start from empty** (after a minute it asks first): clock, totals and levels clear.',
-        '**ESD** trips SDV-101 (E), after a confirm. **Scenarios** switches faults (on an item that is out, once it is in) and holds the cushion unload.', '3D only: **View** (0 to 5), **Colour**, **Labels** (L), **Quality**; tap a CK-101 leg to use it (adjustable: front / right; positive: left / back). Also **Legend**, **Trends**, **Max** (F).', 'A acknowledges all; ? shows the keys; Esc closes; on a phone, More.'] },
+        '**ESD** trips SDV-101 (E), after a confirm. **Scenarios** switches faults (on an item that is out, once it is in) and holds the cushion unload.', '3D only: **Colour**, **Labels** (L), **Quality**, the camera in **View** (0 to 5). Tap a CK-101 leg to use it (adjustable: front / right; positive: left / back). Also **Legend**, **Trends**, **Max** (F).', 'A acknowledges all; ? shows the keys; Esc closes; on a phone, More.'] },
     { id: 'hud', title: 'HUD',
       what: ['T+ clock, speed, RUNNING or PAUSED. WHP, Choke in→out, Sep with its bar (green ±{{5|pressure}} of set point, amber PAH, red PSHH), Surge. Gas, Oil, Water, GOR (total; 1 · 2 below), BS&W, totals since T+0, tank and alarm lines.'] },
     { id: 'cards', title: 'Equipment cards',
@@ -14893,15 +14893,16 @@ wts: {
       steps: ['The alarm bar shows the newest alarm: **Ack**.', '**Alarms**: alarms with time and tag, design warnings, **Events**; **Ack all**.', 'After a trip the banner shows the cause; **Reset ESD** once no trip alarm is active.'],
       tips: ['Every trip closes SDV-101 (5 s; 15 s to open, then 180 s grace), except LSHH-301, LSHH-202 and the LCV-201 / LCV-202 low-low.', 'Shut in, WHP builds towards 1.2 × WHP (time constant 300 s).', 'Separator set points follow **Operating Pressure**: PAH = SP + max(10 %, {{15|pressure}}), PSHH = SP + max(20 %, {{25|pressure}}).'] },
     { id: 'reports', title: 'Reports and saving',
-      what: ['Page export and Quick Report: the form, **Rig-up** card and steady results, not the live view. Inputs autosave; trends keep 4 h. [[wellos]] logs the rates.'] },
+      what: ['Page export and Quick Report: the form, **Rig-up** card and steady results; the page export also prints the picture on show. Inputs autosave; trends keep 4 h. [[wellos]] logs the rates.'] },
     { id: 'views', title: '2D and 3D',
       what: ['2D: a schematic with live values and a Levels & Pressures strip; select a tank valve to work it.',
-        '3D: camera views, Colour overlays (Phase, Pressure, Temperature, Erosion), labels; needs WebGL 2, else 2D with **Retry** and **Use 2D**.'] },
+        '3D: camera views, Colour overlays (Phase, Pressure, Temperature, Erosion), labels; needs WebGL 2, else 2D with **Retry** and **Use 2D**.',
+        'New pictures of the same test, as a preview: **View**, under Picture, offers a **CAD model (preview)** in 3D and a **P&ID (preview)** in 2D (on a phone: More). **Today\'s 3D view** and **Today\'s drawing** there bring the present ones back; the device keeps the choice, for [[wellos]] too.'] },
   ],
 },
 
 testlog: {
-  route: 'testlog', reviewed: 'v6.1', reviewedSrc: 'de751450', units: 'dual',
+  route: 'testlog', reviewed: 'v6.1', reviewedSrc: '695825ff', units: 'dual',
   keywords: ['readings', 'data sheet', 'flow period', 'clean-up', 'stability', 'cost', 'P50'],
   notDocumented: [{ pattern: '^tl_', why: 'set-up, tolerances, grid and hand-offs: on-page labels and Notes' }, { pattern: '^tc_', why: 'cost card: on-page labels and Notes' }],
   purpose: 'Test readings turned into net rates, [[glossary#gor|GOR]] and cumulatives per flow period, with stability and data checks.',
@@ -85696,8 +85697,9 @@ function wordsOf(view, id, o) {
   }
   return capital(out.concat(w).filter(String).join(', '));
 }
-// the one flag of a phone while nothing is selected: the item in alarm (SDV-101 only when no other is: it has a line of its own there), else V-101
-function aim(view) { var a = ORDER.filter(function (id) { return view.items[id].status === 'alarm'; }); return a.filter(function (id) { return id !== 'esd'; })[0] || a[0] || 'separator'; }
+// the one flag of a phone while nothing is selected: the item in alarm (SDV-101 only when no other is: it has a line of its own there), else V-101,
+// with Modbus data the first of V-101, T-201 and the others that has a reading
+function aim(view) { var a = ORDER.filter(function (id) { return view.items[id].status === 'alarm'; }), on = view.src === 'live' ? ['separator', 'surge'].concat(ORDER).filter(function (id) { return view.items[id].linked; }) : []; return a.filter(function (id) { return id !== 'esd'; })[0] || a[0] || on[0] || 'separator'; }
 // a pipe by its own name, or by that of its run, as the alarms name it: with V-101 out the run to V-101 is the outlet of H-101
 function pipeOf(view, id) { var k = String(id).slice(4), r = view.runs[k], l = view.lines[k] ? [k] : r ? r.lines.filter(function (q) { return view.lines[q]; }) : []; return l.filter(function (q) { return view.lines[q].st === 'flow'; })[0] || l[0] || ''; }
 // what an opened flag and the list under the pointer hold: every reading that the flag, or with all of them a small flag beside it, does not show yet, and the buttons of what can be worked there
@@ -86096,7 +86098,7 @@ function mount(el, o) {
     moving(); if (d.items.length || d.tags) dFlags = true; dText = true;
   }
   // ── flags ──
-  function reserved() { var a = [], c = ins.card, tx = strip(); if (tx) a.push({ x0: ins.left + 8, y0: H - ins.bottom - 32, x1: ins.left + 26 + measure(tx, 12.5, 600), y1: H - ins.bottom - 8 }); if (L) { L.box.soft = true; a.push(L.box); } if (cubeAt()) { var q = cubeAt(); a.push({ x0: q.x - q.s * 1.05, y0: q.y - q.s * 1.05, x1: q.x + q.s * 1.05, y1: q.y + q.s * (q.axes ? 3 : 1.05) }); } if (c && c.w) a.push({ x0: c.x, y0: c.y, x1: c.x + c.w, y1: c.y + c.h }); if (says()) a.push({ x0: W - ins.right - 20 - measure(remark(view), 11, 600), y0: H - ins.bottom - 24, x1: W - ins.right, y1: H - ins.bottom }); return a; }
+  function reserved() { var a = [], c = ins.card, tx = strip(); if (T.items === 1) a.push({ x0: W - 56, y0: H - 56, x1: W, y1: H });      /* a phone: the round full screen button of the page */ if (tx) a.push({ x0: ins.left + 8, y0: H - ins.bottom - 32, x1: ins.left + 26 + measure(tx, 12.5, 600), y1: H - ins.bottom - 8 }); if (L) { L.box.soft = true; a.push(L.box); } if (cubeAt()) { var q = cubeAt(); a.push({ x0: q.x - q.s * 1.05, y0: q.y - q.s * 1.05, x1: q.x + q.s * 1.05, y1: q.y + q.s * (q.axes ? 3 : 1.05) }); } if (c && c.w) a.push({ x0: c.x, y0: c.y, x1: c.x + c.w, y1: c.y + c.h }); if (says()) a.push({ x0: W - ins.right - 20 - measure(remark(view), 11, 600), y0: H - ins.bottom - 24, x1: W - ins.right, y1: H - ins.bottom }); return a; }
   // the stack of H-101 is a part of it that stands far above: flags of others keep off it
   function stackBox(c, w, h) { if (!view || view.items.heater.draw !== 'in') return []; var p = project(c, w, h, [0.62, 3.1, 0.3]), q = project(c, w, h, [0.62, 5.88, 0.3]), r = 0.3 * c.s; return [{ x0: Math.min(p.x, q.x) - r, y0: Math.min(p.y, q.y) - 2, x1: Math.max(p.x, q.x) + r, y1: Math.max(p.y, q.y) }]; }
   // the arrows beside flowing pipes: a flag may stand on one only when there is no better place

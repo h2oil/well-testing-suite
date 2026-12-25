@@ -12011,6 +12011,7 @@ var CSS = [
 '.wtsl-viz[data-bp=sm] .wtsl-hide-sm{display:none!important}',
 '.wtsl-viz[data-bp=md] .wtsl-hide-md{display:none!important}',
 '.wtsl-viz[data-bp=md] .wtsl-txt-md,.wtsl-viz[data-tight] .wtsl-txt-md{display:none}',      // data-tight and data-short: fitBar()
+'.wtsl-viz[data-tight="2"] .wtsl-brand{display:none}',
 '.wtsl-viz[data-short] :is([data-act=viewmenu],.wtsl-maxb) .wtsl-txt-md,.wtsl-viz[data-short] .wtsl-tb .wtsl-cap.wtsl-sep{display:none}',
 // v3.3.4 review: the Rig-up button keeps its text at md (the icon alone reads as a chart control); at sm the button is hidden and
 // the More menu carries Rig-up
@@ -12101,6 +12102,8 @@ var CSS = [
 '.wtsl-hgrid{display:grid;grid-template-columns:minmax(150px,176px) minmax(min-content,1.2fr) minmax(min-content,1.55fr) minmax(min-content,.85fr) minmax(158px,172px);height:100%}',
 '.wtsl-viz[data-bp=md] .wtsl-hgrid{grid-template-columns:150px minmax(min-content,1.35fr) minmax(min-content,1fr) 158px}',
 '.wtsl-viz[data-bp=md] .g-cum,.wtsl-viz[data-bp=md] .h-bsw,.wtsl-viz[data-bp=md] .h-gor,.wtsl-viz[data-bp=md] .wtsl-hsub{display:none}',
+'.wtsl-viz:not([data-bp=lg])[data-tight] .wtsl-tb{gap:3px}.wtsl-viz:not([data-bp=lg])[data-tight] .wtsl-tb .wtsl-b:not(.ic){padding:0 6px}',
+'.wtsl-viz[data-bp=sm][data-tight] .wtsl-tb{gap:2px}.wtsl-viz[data-bp=sm][data-tight] .wtsl-tb .wtsl-b:not(.ic){padding:0 4px}.wtsl-viz[data-bp=sm][data-tight] .wtsl-tb .wtsl-badge{position:absolute;top:1px;right:1px;min-width:14px;height:14px;padding:0 3px;font-size:9px;line-height:14px}',
 '.wtsl-viz[data-bp=md] .wtsl-tb{gap:4px}.wtsl-viz[data-bp=md] .wtsl-sep,.wtsl-viz[data-bp=md] [data-act=labels] small{display:none}',
 '.wtsl-hg{padding:5px 10px;border-left:1px solid var(--hmi-line);min-width:0;display:flex;flex-direction:column;justify-content:center;gap:1px;overflow:hidden}',
 '.wtsl-hg:first-child{border-left:0}',
@@ -12275,17 +12278,19 @@ var CSS = [
 '.wtsl-viz[data-pic]:not([data-pic^=classic]):not([data-bp=sm]) .wtsl-legend{max-height:calc(100% - 144px - var(--tbx,0px));overflow:auto}.wtsl-viz[data-bp=sm][data-pic]:not([data-pic^=classic]) .wtsl-legend{max-height:calc(100% - 64px);overflow:auto}',
 '.wtsl-viz[data-pic]:not([data-pic^=classic]) .wtsl-alarm[data-sev=alarm]{background:#3a1113}.wtsl-viz[data-pic]:not([data-pic^=classic]) .wtsl-alarm[data-sev=warn]{background:#342708}.wtsl-viz[data-pic]:not([data-pic^=classic]) .wtsl-alarm[data-sev=hyd]{background:#0c213c}',
 '.wtsl-viz[data-pic]:not([data-pic^=classic]) .wtsl-alarm.banner.trip{background:#461012}.wtsl-viz[data-pic]:not([data-pic^=classic]) .wtsl-alarm.banner.manual{background:#3a2b06}.wtsl-viz[data-pic]:not([data-pic^=classic]) .wtsl-alarm.isrtn{opacity:1;filter:saturate(.45)}',
+/* the trends on a phone: one row at the foot, and the picture keeps its height above it (--trh: pushInsets) */
+'.wtsl-viz[data-bp=sm][data-pic]:not([data-pic^=classic]) .wtsl-trends{grid-template-columns:repeat(4,minmax(0,1fr))}.wtsl-viz[data-bp=sm][data-pic]:not([data-pic^=classic]) .wtsl-trends.has5{grid-template-columns:repeat(5,minmax(0,1fr))}.wtsl-viz[data-bp=sm][data-pic]:not([data-pic^=classic]):not(.is-max) .wtsl-stage{height:calc(clamp(320px,58vh,480px) + var(--trh,0px))}',
 /* …and they get the height of the window below the header (--wts-it and --wts-ib: the insets of the app on a phone or tablet). A phone keeps its heights */
 '@media (min-width:769px){.wtsl-viz[data-pic]:not([data-pic^=classic]):not(.is-max){height:clamp(560px,calc(100vh - 84px - var(--wts-it,0px) - var(--wts-ib,0px)),900px)}',
 ' .wtsl-viz[data-bp=sm][data-pic]:not([data-pic^=classic]):not(.is-max) .wtsl-stage{flex:1 1 0;height:auto;min-height:0}}',
 /* the trends stand in one row below them, and the picture ends above that row (computeInsets): no tag lies under it */
 '.wtsl-viz[data-pic]:not([data-pic^=classic]):not([data-bp=sm]) .wtsl-trends{left:10px;grid-template-columns:repeat(4,minmax(0,1fr))}.wtsl-viz[data-pic]:not([data-pic^=classic]):not([data-bp=sm]) .wtsl-trends.has5{grid-template-columns:repeat(5,minmax(0,1fr))}.wtsl-viz.card-open[data-bp=md][data-pic]:not([data-pic^=classic]) .wtsl-trends{grid-template-columns:repeat(2,minmax(0,1fr))}',
 /* the band between toolbar and picture carries what comes and goes, so that nothing of it stands on a tag: PAUSED and the alarm line at the left, messages at the right.
-   On a phone the band is missing: a message stands over the sky of the 3D picture, over the foot of the sheet */
-'.wtsl-viz[data-pic]:not([data-pic^=classic]):not([data-bp=sm]) .wtsl-alarm{left:10px;transform:none;max-width:calc(50% - 14px)}.wtsl-viz[data-pic]:not([data-pic^=classic]):not([data-bp=sm])[data-paused] .wtsl-alarm{left:92px;max-width:calc(50% - 96px)}',
-'.wtsl-viz[data-pic]:not([data-pic^=classic]):not([data-bp=sm]) .wtsl-toasts{left:auto;right:10px;bottom:auto;top:calc(55px + var(--tbx,0px));align-items:flex-end;max-width:calc(50% - 14px)}.wtsl-viz[data-pic]:not([data-pic^=classic]):not([data-bp=sm]) .wtsl-toast{max-width:100%;flex-wrap:nowrap}.wtsl-viz[data-pic]:not([data-pic^=classic]):not([data-bp=sm]) .wtsl-icard{top:calc(106px + var(--tbx,0px))}',
+   Alone each of them may be as wide as it needs, together (data-share) each has its half. On a phone the band is missing: a message stands over the sky of the 3D picture, over the foot of the sheet */
+'.wtsl-viz[data-pic]:not([data-pic^=classic]):not([data-bp=sm]) .wtsl-alarm{left:10px;transform:none;max-width:calc(100% - 20px)}.wtsl-viz[data-pic]:not([data-pic^=classic]):not([data-bp=sm])[data-paused] .wtsl-alarm{left:92px;max-width:calc(100% - 102px)}.wtsl-viz[data-pic]:not([data-pic^=classic]):not([data-bp=sm])[data-share] .wtsl-alarm{max-width:calc(50% - 14px)}.wtsl-viz[data-pic]:not([data-pic^=classic]):not([data-bp=sm])[data-share][data-paused] .wtsl-alarm{max-width:calc(50% - 96px)}',
+'.wtsl-viz[data-pic]:not([data-pic^=classic]):not([data-bp=sm]) .wtsl-toasts{left:auto;right:10px;bottom:auto;top:calc(55px + var(--tbx,0px));align-items:flex-end;max-width:min(640px,calc(100% - 102px))}.wtsl-viz[data-pic]:not([data-pic^=classic]):not([data-bp=sm])[data-share] .wtsl-toasts{max-width:calc(50% - 14px)}.wtsl-viz[data-pic]:not([data-pic^=classic]):not([data-bp=sm]) .wtsl-toast{max-width:100%;flex-wrap:nowrap}.wtsl-viz[data-pic]:not([data-pic^=classic]):not([data-bp=sm]) .wtsl-icard{top:calc(106px + var(--tbx,0px))}',
 '.wtsl-viz[data-pic]:not([data-pic^=classic]):not([data-bp=sm]) .wtsl-notice{left:auto;right:10px;top:calc(55px + var(--tbx,0px));max-width:calc(50% - 14px)}',
-'.wtsl-viz[data-bp=sm][data-mode="3d"][data-pic]:not([data-pic^=classic]) .wtsl-toasts{top:10px;bottom:auto}',
+'.wtsl-viz[data-bp=sm][data-pic]:not([data-pic^=classic]):not([data-sheet]) .wtsl-toasts{top:10px;bottom:auto}.wtsl-viz[data-bp=sm][data-pic]:not([data-pic^=classic]) .wtsl-paused{display:none}',      // the tile CLOCK says PAUSED
 'body.wtsl-max{overflow:hidden!important}',
 '.wtsl-viz.is-max{position:fixed;inset:0;z-index:1000;height:auto!important;border-radius:0;',
 ' padding:env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left)}',
@@ -12491,12 +12496,12 @@ function cushShown(st) { var c = cushOf(st); return !!(c && c.phase !== 'off'); 
 var _rigSrc = null, _rigList = null;
 function rigItems() {
     var S = G.WTS_sim;
-    // 6.3: H-101 is shown as a line heater; the engine's own list still adds "(steam exchanger)"
+    // 6.3: H-101 is shown as a line heater; the engine's own list still adds "(steam exchanger)", and so does the printed Rig-up card (old), which reads as before
     if (S && _rigSrc === S.RIGUP && _rigList) return _rigList;
     if (S && Array.isArray(S.RIGUP) && S.RIGUP.length) return (_rigSrc = S.RIGUP, _rigList = S.RIGUP.map(function (r) {
         if (!r || !/ \(steam exchanger\)$/.test(r.name)) return r;
         var o = {}; for (var k in r) if (Object.prototype.hasOwnProperty.call(r, k)) o[k] = r[k];
-        o.name = r.name.replace(/ \(.*$/, ''); return o;
+        o.name = r.name.replace(/ \(.*$/, ''); o.old = r.name.slice(o.name.length); return o;
     }));
     return RIG_FALLBACK.map(function (r) {
         var it = { key: r[0], tag: r[1], name: r[2], locked: !!r[3], why: '' };
@@ -12800,7 +12805,7 @@ function createController(vizEl, mopts) {
         var hostCard = vizEl.closest ? (vizEl.closest('.wtsl-card') || vizEl.parentElement) : vizEl.parentElement;
         var v2 = vizEl.querySelector('#wts_view2d') || hostEl('wts_view2d');
         orig = { v2: v2, parent: v2 && v2.parentNode, next: v2 && v2.nextSibling, card: hostCard,
-            cardPad: hostCard ? hostCard.style.padding : '', vizCls: vizEl.className, vizMode: vizEl.getAttribute('data-mode') };
+            cardPad: hostCard ? hostCard.style.padding : '', title: hostCard ? hostCard.querySelector('.card-title.wts-vh') : null, vizCls: vizEl.className, vizMode: vizEl.getAttribute('data-mode') };
         if (hostCard) { hostCard.classList.add('wtsl-card--live'); hostCard.style.padding = '0'; }
         vizEl.classList.add('wtsl-viz');
         vizEl.setAttribute('data-rp-nosnap', '');
@@ -12991,7 +12996,7 @@ function createController(vizEl, mopts) {
                     '<span class="rv">' + esc(m.txt) + '</span><button type="button" class="wtsl-sw" role="switch" data-rig="' + esc(it.key) + '" aria-checked="' + m.checked + '"' +
                     ' aria-label="' + esc(it.tag + ' ' + it.name + ' in the rig-up') + '" title="' + esc(m.tip) + '"' + (m.dis ? ' disabled' : '') + '><i></i></button></div>';
             }
-            return '<div class="rrow wtsl-rig-row' + (m.inRig ? '' : ' off') + '" data-k="' + esc(it.key) + '"><span class="rl">' + esc(it.tag) + ' · ' + esc(it.name) + '</span>' +
+            return '<div class="rrow wtsl-rig-row' + (m.inRig ? '' : ' off') + '" data-k="' + esc(it.key) + '"><span class="rl">' + esc(it.tag) + ' · ' + esc(it.name) + (it.old ? '<span class="wts-vh">' + esc(it.old) + '</span>' : '') + '</span>' +
                 '<span class="rv">' + esc(m.txt) + '</span><button type="button" class="wtsl-sw" role="switch" data-rig="' + esc(it.key) + '" aria-checked="' + m.checked + '"' +
                 ' aria-label="' + esc(it.tag + ' ' + it.name + ' in the rig-up') + '" title="' + esc(m.tip) + '"' + (m.dis ? ' disabled' : '') + '><i></i></button></div>';
         });
@@ -13059,7 +13064,7 @@ function createController(vizEl, mopts) {
             if (orig) {
                 vizEl.className = orig.vizCls;
                 if (orig.vizMode != null) vizEl.setAttribute('data-mode', orig.vizMode);
-                if (orig.card) { orig.card.classList.remove('wtsl-card--live'); orig.card.style.padding = orig.cardPad; }
+                if (orig.card) { orig.card.classList.remove('wtsl-card--live'); orig.card.style.padding = orig.cardPad; } if (orig.title) setText(orig.title, '');
             }
             if (cssInjected && cssInjected.parentNode) cssInjected.parentNode.removeChild(cssInjected);
         } catch (e) {}
@@ -13082,7 +13087,8 @@ function createController(vizEl, mopts) {
         h('clear', function (p, s) { _alarmMap = alarmReduce(_alarmMap, (s && s.alarms) || [], s ? s.t : 0, null); poke(); refreshNow(s); });
         h('trip', function (p, s) {
             var why = p && p.manual ? '' : capWhy(s, p && p.cause);
-            toast(p && p.manual ? 'ESD closed manually' : 'ESD TRIPPED — ' + (p && p.msg ? p.msg : '') + (why ? ' (' + why + ')' : ''), p && p.manual ? '' : 'bad');
+            // with a new picture the alarm line stands beside the message and tells the same
+            if (classicNow() || bp === 'sm') toast(p && p.manual ? 'ESD closed manually' : 'ESD TRIPPED — ' + (p && p.msg ? p.msg : '') + (why ? ' (' + why + ')' : ''), p && p.manual ? '' : 'bad');
             poke(); refreshNow(s);
         });
         h('esdReset', function (p, s) {
@@ -13503,6 +13509,7 @@ function createController(vizEl, mopts) {
     function applyModeDom() {
         vizEl.setAttribute('data-mode', mode);
         vizEl.setAttribute('data-pic', picId(mode));
+        if (orig.title) setText(orig.title, classicNow() ? '' : 'Process view');          // the heading of a new picture in the report; today's views are printed under "Charts", as ever
         if (mode === '2d' && !flat2()) vizEl.setAttribute('data-sheet', ''); else vizEl.removeAttribute('data-sheet');
         E.m3.classList.toggle('on', mode === '3d'); E.m3.setAttribute('aria-pressed', mode === '3d' ? 'true' : 'false');
         E.m2.classList.toggle('on', mode === '2d'); E.m2.setAttribute('aria-pressed', mode === '2d' ? 'true' : 'false');
@@ -13780,13 +13787,17 @@ function createController(vizEl, mopts) {
         }).join('');
         E.toasts.appendChild(t);
         while (E.toasts.children.length > (classicNow() ? 3 : 1)) E.toasts.removeChild(E.toasts.firstChild);     // the band over a new picture holds one message: the newest
-        later(function () { t.classList.add('gone'); later(function () { if (t.parentNode) t.parentNode.removeChild(t); }, 320); }, ms || 4000);
+        later(function () { t.classList.add('gone'); later(function () { if (t.parentNode) t.parentNode.removeChild(t); shareBand(); }, 320); }, ms || 4000);
+        shareBand();
     }
+    function shareBand() { if (E.alarm && !E.alarm.hidden && E.toasts && E.toasts.children.length) setAttr(vizEl, 'data-share', ''); else vizEl.removeAttribute('data-share'); }
 
     // The toolbar wraps to a second row where its buttons do not fit (3D view at 1280–1440 px: Labels, Legend, Trends, Quality and
     // Max were cut off). The overlays below it and the free area of the 3D view move down by that row (--tbx). In the 2D view that row
     // would take the place of the trend strip under the drawing: there View and Max drop their words first (data-short), then all buttons do
-    // (data-tight); the icons and their titles stay, as in a narrower window.
+    // (data-tight), last the chip LIVE 2D goes (data-tight="2"); the icons and their titles stay, as in a narrower window.
+    // Below 1000 px, where the words are gone already, the buttons move closer together, so that a trip (Reset ESD is wider than ESD) does not
+    // make a second row and move the picture.
     var tbx = 0;
     function barExtra() {
         var mh = 0; try { mh = parseFloat(G.getComputedStyle(E.tb).minHeight) || 0; } catch (e) { mh = 0; }
@@ -13797,7 +13808,9 @@ function createController(vizEl, mopts) {
         ['data-tight', 'data-short'].forEach(function (a) { if (vizEl.hasAttribute(a)) vizEl.removeAttribute(a); });       // measured with its words
         if (mode === '2d' && bp === 'lg' && barExtra() > 0) {
             vizEl.setAttribute('data-short', '1');
-            if (barExtra() > 0) { vizEl.removeAttribute('data-short'); vizEl.setAttribute('data-tight', '1'); }
+            if (barExtra() > 0) { vizEl.removeAttribute('data-short'); vizEl.setAttribute('data-tight', '1'); if (barExtra() > 0) vizEl.setAttribute('data-tight', '2'); }
+        } else if (bp !== 'lg' && barExtra() > 0) {                                                          // the buttons closer together; not when that is not enough either
+            vizEl.setAttribute('data-tight', '1'); if (barExtra() > 0) vizEl.removeAttribute('data-tight');
         }
         var x = !flat2() && bp !== 'sm' ? barExtra() : 0;
         if (x !== tbx) { tbx = x; try { vizEl.style.setProperty('--tbx', x + 'px'); } catch (e2) {} }
@@ -13816,7 +13829,13 @@ function createController(vizEl, mopts) {
         }
         return ins;
     }
-    function pushInsets() { fitBar(); if (h3 || h2) { var ins = computeInsets(); both(function (h) { h.setInsets(ins); }); } }
+    var trh = 0;
+    function pushInsets() {
+        fitBar();
+        var t = bp === 'sm' && !classicNow() && E.trends && !E.trends.hidden ? E.trends.offsetHeight + 4 : 0;
+        if (t !== trh) { trh = t; try { vizEl.style.setProperty('--trh', t + 'px'); } catch (e) {} }
+        if (h3 || h2) { var ins = computeInsets(); both(function (h) { h.setInsets(ins); }); }
+    }
 
     // ── sizing ───────────────────────────────────────────────────────
     function onResize() {
@@ -13955,6 +13974,7 @@ function createController(vizEl, mopts) {
         updateToolbar(st); updateHud(st); updatePill(st); updateCard(st, false); if (E.vin) renderVin(st); if (E.cush) renderCushion(st, false);
         if (popGroup) updatePop(st);
         show(E.paused, !!(st && !st.running)); if (st && !st.running) setAttr(vizEl, 'data-paused', ''); else vizEl.removeAttribute('data-paused');
+        shareBand();
     }
     function updateSlow(st) {
         renderRig(st, false);
