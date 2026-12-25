@@ -40,14 +40,14 @@ var LOOK = {
   vo: [INK, 1.25, '#fff'], vs: [INK, 1.25, INK], vu: ['unknown', 1.25, '#fff', '3 2'], vno: ['unknown', 1.25, '#fff'], vns: ['unknown', 1.25, 'nosim'], vt: ['alarm', 1.6, 'alarm'], cross: ['alarm', 2.2], ncheck: ['unknown', 1.25, 'nosim'],
   bu: [INK, 1.2, '#fff'], 'bu-alarm': ['alarm', 2, 'alarm'], 'bu-cause': ['alarm', 2.6, '#fff'], 'bu-warn': [INK, 1.4, 'warnfill'], 'bu-event': ['event', 2, '#fff'], 'bu-hyd': ['hyd', 2, '#fff'], 'bl-alarm': ['#fff', 1], bl: [INK, 1],
   rb: [LIVE, 0.95, '#fff'], 'rb-old': ['warn', 0.95, '#fff'], 'rb-bad': ['alarm', 0.95, '#fff'], 'rb-alarm': ['alarm', 1.8, '#fff'], 'rb-warn': ['warn', 1.8, '#fff'], 'pw-alarm': ['alarm', 7], 'pw-warn': ['warnfill', 7], esd: ['alarm', 1.2, 'alarm'],
-  'm-alarm': ['alarm', 1, 'alarm'], 'm-warn': ['warn', 1, 'warnfill'], 'm-hyd': ['hyd', 1, 'hyd'], 'm-event': ['event', 1, 'event'], 's-w': ['#fff', 1.5], 's-k': [INK, 1.5], sel: ['selected', 2.4], 'tk-t': [INK, 1.4], 'tk-s': ['muted', 1.1], row: ['#8a9298', 0.4], head: [INK, 1.3]
+  'm-alarm': ['alarm', 1, 'alarm'], 'm-warn': ['warn', 1, 'warnfill'], 'm-hyd': ['hyd', 1, 'hyd'], 'm-event': ['event', 1, 'event'], 's-w': ['#fff', 1.5], 's-k': [INK, 1.5], sel: ['selected', 2.4], hov: ['selected', 1.1, , '3 2.5'], cur: ['selected', 3], pipe: ['selected', 4.2], lab: ['selected', 1.2, '#fff'], 'tk-t': [INK, 1.4], 'tk-s': ['muted', 1.1], row: ['#8a9298', 0.4], head: [INK, 1.3]
 };
 var TYPE = {
   h: [13.2, 700, INK, 1], n: [11, 400, INK, 1], b: [11, 700, INK, 1], v: [11, 700, LIVE, 1], va: [11, 700, 'alarm', 1], vw: [11, 700, 'warn', 1], g: [11, 400, 'muted', 1], m: [11, 400, 'muted'], bn: [11, 700, INK], vn: [11, 700, LIVE], nn: [11, 400, INK], tt: [11.5, 700, INK], ti: [13.2, 700, INK], vh: [12, 700, LIVE],
   c: [11, 400, INK], 'c-alarm': [11, 700, '#fff'], c3: [11.4, 400, INK], k: [11.4, 700, INK], x: [11, 700, INK], ga: [13.2, 700, 'muted', 1], r: [11, 700, LIVE], 'r-alarm': [11, 700, 'alarm'], 'r-warn': [11, 700, 'warn'], z: [11, 400, INK], ft: [11, 400, 'muted']
 };
 // the pale twins (name + 'P') of what is black or blue: items without a linked reading, and the sheet without data
-Object.keys(LOOK).forEach(function (k) { var a = LOOK[k]; if (/^(still|flow|minor|tick|elec|sel|row|head)$/.test(k) || (a[0] !== INK && a[0] !== LIVE && k !== 'bath')) return; LOOK[k + 'P'] = k === 'bath' ? [, 0, '#f3f6f9'] : ['unknown', a[1], a[2] === INK ? 'unknown' : a[2], a[3]]; });
+Object.keys(LOOK).forEach(function (k) { var a = LOOK[k]; if (/^(still|flow|minor|tick|elec|sel|hov|cur|pipe|lab|row|head)$/.test(k) || (a[0] !== INK && a[0] !== LIVE && k !== 'bath')) return; LOOK[k + 'P'] = k === 'bath' ? [, 0, '#f3f6f9'] : ['unknown', a[1], a[2] === INK ? 'unknown' : a[2], a[3]]; });
 Object.keys(TYPE).forEach(function (k) { var a = TYPE[k]; if (a[2] === INK || a[2] === LIVE) TYPE[k + 'P'] = [a[0], a[1], 'muted', a[3]]; });
 function paint() {                                                        // the names of the colours → colours, from the one table of the rig view
   var C = rig() ? rig().COLOURS : null, s = C ? C.states : null;
@@ -58,7 +58,7 @@ function css() {
   var P = paint(), o = '', k, col = function (c) { return P[c] || c; };
   for (k in LOOK) { var a = LOOK[k]; o += '.wsv .q-' + k + '{stroke:' + (a[0] && a[1] ? col(a[0]) : 'none') + ';stroke-width:' + a[1] + ';fill:' + (a[2] ? col(a[2]) : 'none') + (a[3] ? ';stroke-dasharray:' + a[3] : '') + '}\n'; }
   for (k in TYPE) { var t = TYPE[k]; o += '.wsv .w-' + k + '{font-size:calc(' + t[0] + 'px * var(--f,1));font-weight:' + t[1] + ';fill:' + col(t[2]) + (t[3] ? ';paint-order:stroke;stroke:#fff;stroke-width:3px;stroke-linejoin:round' : '') + '}\n'; }
-  return o + '.wsv svg.pid{position:absolute;font-family:' + FONT + ';stroke-linejoin:round;shape-rendering:geometricPrecision}\n.wsv svg.pid text{white-space:pre}\n.wsv .q-pick{fill:transparent;stroke:none;cursor:pointer}\n';
+  return o + '.wsv svg.pid{position:absolute;font-family:' + FONT + ';stroke-linejoin:round;shape-rendering:geometricPrecision}\n.wsv svg.pid text{white-space:pre}\n.wsv .pid-hint{position:absolute;left:50%;bottom:14px;transform:translateX(-50%);background:#20262b;color:#fff;padding:5px 10px;font:12px ' + FONT + ';opacity:0;pointer-events:none;white-space:nowrap}\n.wsv .pid-hint.on{opacity:.92}\n';
 }
 
 // ═══ 3 Paths ════════════════════════════════════════════════════════════
@@ -212,11 +212,11 @@ function routes(v, A) {
 var LAY = ['tint', 'under', 'still', 'flow', 'sig', 'sym', 'inst', 'text'], Lt = 0, Lu = 1, Ls = 2, Lf = 3, Lg = 4, Ly = 5, Li = 6, Lx = 7;
 // say = {fmt, parts}: the page's number functions
 function shapes(v, A, say, o) {
-  o = o || {}; var Rg = rig(), out = LAY.map(function () { return []; }), x = A.x, y = A.y, my = y.my, fmt = say.fmt, boxes = A.boxes = [], picks = A.picks = [], real = v.src === 'sim', few = A.few;
+  o = o || {}; var Rg = rig(), out = LAY.map(function () { return []; }), x = A.x, y = A.y, my = y.my, fmt = say.fmt, boxes = A.boxes = [], picks = A.picks = [], acts = A.acts = [], insts = A.insts = [], here = '', real = v.src === 'sim', few = A.few;
   // the paths of routes and taps stay as long as the arrangement stands: worked out once, found again by their order
   var store = A.store || (A.store = []), nth = 0;
   var pale = false, lastId = '', lastText = '', red = {};
-  function of(id) { pale = !real && !v.items[id].linked; }                 // from here on this item is drawn, pale while nothing of it is linked
+  function of(id) { here = id; pale = !real && !v.items[id].linked; }                 // from here on this item is drawn, pale while nothing of it is linked
   function nl() { return pale && v.src === 'live' ? 'not linked' : ''; }
   if (!real) v.alarms.forEach(function (a) { if (a.read) red[a.read] = a.st; });
   function hot(s) { return !real && s && lastId && red[lastId] && lastText.indexOf(s) === 0 ? red[lastId] : ''; }      // a reading of the Modbus data that has an alarm: its colour goes with the number, wherever it stands
@@ -277,6 +277,7 @@ function shapes(v, A, say, o) {
     var q = v.valves[id], q1 = dir === 'v' ? 1 : 0; if (!q) return; var s = q.st, i = Rg.TABLE.valves[id], kind = i.kind, open = s === 'open' || s === 'lowdp' || s === 'lifting';
     var part = s === 'opening' || s === 'closing' || s === 'held', cl = !q.sim ? (s === 'open' ? 'vno' : 'vns') : s === 'unknown' ? 'vu' : s === 'tripped' || s === 'failed' ? 'vt' : open || part ? 'vo' : 'vs';
     if (act) { var a = TURN[act], S1 = kind === 'control' ? 'ctl' : kind === 'esd' ? 'esd' : 'off'; p(Ly, 'med', at(S[S1 + 'S'], X, Y, K, a)); p(Ly, 'medw', at(S[S1], X, Y, K, a)); var a0 = kind === 'esd' ? 41 : 25, a1 = kind === 'control' ? 13 : kind === 'esd' ? 17 : 12, hw = kind === 'control' ? 9 : kind === 'esd' ? 9 : 7; box('act:' + id, act === 'l' ? X - a0 : act === 'r' ? X + a1 : X - hw, act === 'u' ? Y - a0 : act === 'd' ? Y + a1 : Y - hw, act === 'l' || act === 'r' ? a0 - a1 : 2 * hw, act === 'l' || act === 'r' ? 2 * hw : a0 - a1); }
+    if (q.act) acts.push(kind === 'esd' ? { id: i.item, name: id, act: q.act, tag: q.tag, x: X - 12, y: Y - 44, w: 24, h: 28 } : { id: i.item, name: i.tag === 'CK-101' || !i.tag ? (q.act.leg === 'fixed' ? 'ck_pos' : 'ck_adj') : id, act: q.act, tag: q.tag, x: X - 12, y: Y - 12, w: 24, h: 24 });
     if (kind === 'relief') { p(Ly, cl, at(S.rel, X, Y, K)); p(Ly, 'med', at(S.spring, X, Y, K)); box(id, X - 7, Y - 23, 18, 34); return; }
     p(Ly, cl, at(S.bow, X, Y, K, q1)); p(Ly, 'vs', at(S.half, X, Y, K, q1), part); p(Ly, 'cross', at(S.cross, X, Y, K), s === 'failed');
     if (extra) extra(q); box(id, X - (q1 ? 7 : 10), Y - (q1 ? 10 : 7), q1 ? 14 : 20, q1 ? 20 : 14);
@@ -300,7 +301,7 @@ function shapes(v, A, say, o) {
   }
   function circle(X, Y, a, b, panel, tag) {
     var s = tag ? st(tag) : 'ok', tr = tag ? v.trips[tag] : null, c = s === 'ok' ? (tr && (tr.cause || tr.latched) ? 'bu-cause' : 'bu') : 'bu-' + s, w = s === 'alarm' ? 'c-alarm' : 'c'; p(Li, c, ring(X, Y, R0)); p(Li, s === 'alarm' ? 'bl-alarm' : 'bl', poly([[X - R0, Y], [X + R0, Y]]), !!panel);
-    t(Li, b ? w : s === 'alarm' ? w : 'c3', 'm', X, b ? Y - 3 : Y + 4, a); t(Li, w, 'm', X, Y + 11.5, b || ''); box(tag || a, X - R0, Y - R0, 2 * R0, 2 * R0);
+    t(Li, b ? w : s === 'alarm' ? w : 'c3', 'm', X, b ? Y - 3 : Y + 4, a); t(Li, w, 'm', X, Y + 11.5, b || ''); box(tag || a, X - R0, Y - R0, 2 * R0, 2 * R0); if (here) insts.push({ id: here, tag: tag || '', x: X - R0, y: Y - R0, w: 2 * R0, h: 2 * R0 + 17 });
   }
   // with fewer texts one circle stands for a group of switches: the one that shut something, else the worst one, else the trip switch
   function chosen(tags) {
@@ -332,10 +333,10 @@ function shapes(v, A, say, o) {
   tap([[x.wh, tr], [x.wh, y.bub]]); inst(['PI'], x.wh, y.bub, rd('wh.p'), null, few && parted(rd('wh.p'))[1] ? -8 : 0); num('wh_esd', x.no1, my, undefined, 'b'); num('esd_choke', x.no2, my, undefined, 'a'); box('wellhead', x.wh - 46, tr, 60, foot - tr); pick('wellhead', x.wh - 46, y.bub - 22, 92, foot - y.bub + 34);
   of('esd'); head('esd', x.sdv - (few ? 62 : 48), y.head, real ? [] : [['']]); valve('sdv101', x.sdv, my, 'h', 'u'); T(x.sdv, my + 21, 'SDV-101', 'b', 'm'); T(x.sdv, my + 34, word('sdv101').split(',')[0], wc('sdv101'), 'm'); T(x.sdv, my + 47, (word('sdv101').split(', ')[1] || '').replace('tripped by', 'by'), wc('sdv101'), 'm');
   T(x.sdv - 12, my - 21, 'FC', 'n', 'r'); var yl = my - (few ? 61 : 72), hs = x.sdv - (few ? 44 : 47); if (lock('esd', x.sdv, yl)) { elec([[x.sdv, yl + 13], [x.sdv, my - 41]]); elec([[hs + R0, yl], [x.sdv - 13, yl]]); } else { elec([]); elec([]); }
-  circle(hs, yl, 'HS', '', false, null); T(hs, yl + 32, few ? 'ESD' : 'ESD station', 'n', 'm'); pick('esd', x.sdv - 24, my - 42, 48, 84);
+  circle(hs, yl, 'HS', '', false, null); if (v.valves.sdv101.act) acts.push({ id: 'esd', act: v.valves.sdv101.act, tag: 'HS', x: hs - R0, y: yl - R0, w: 2 * R0, h: 2 * R0 }); T(hs, yl + 32, few ? 'ESD' : 'ESD station', 'n', 'm'); pick('esd', x.sdv - 24, my - 42, 48, 84);
   // ── DS-101 ──
   if (isIn(v, 'desander')) {
-    var dm = A.dsm, dt = A.dst, db = A.dsb, yy = (dt + db) / 2, lv = v.levels.ds101; var dw = v.items.desander.words.join(', '), dc = wcls(v.items.desander); head('desander', x.ds0 + 4, y.head, few && dw ? [[dw, dc], ['']] : [['Drop ' + rd('ds.dp')], [dw, dc]]);
+    of('desander'); var dm = A.dsm, dt = A.dst, db = A.dsb, yy = (dt + db) / 2, lv = v.levels.ds101; var dw = v.items.desander.words.join(', '), dc = wcls(v.items.desander); head('desander', x.ds0 + 4, y.head, few && dw ? [[dw, dc], ['']] : [['Drop ' + rd('ds.dp')], [dw, dc]]);
     var sf = lv && lv.liquid !== null ? lv.liquid : 0; p(Lt, 'sand', rect(dm - 9, db - 22 * sf, 18, 22 * sf), sf > 0);
     p(Ly, 'med', 'M' + (dm - 14) + ' ' + dt + 'H' + (dm + 14) + 'V' + (yy - 6) + 'L' + (dm + 5) + ' ' + (db - 26) + 'H' + (dm - 5) + 'L' + (dm - 14) + ' ' + (yy - 6) + 'Z'); p(Ly, 'med', 'M' + (dm - 5) + ' ' + (db - 26) + 'H' + (dm + 9) + 'V' + db + 'H' + (dm - 9) + 'V' + (db - 26) + 'Z');
     valve('ds_g1', x.ds0, my + 28, 'v'); valve('ds_g2', (dm + x.ds1) / 2 + 6, my + 16, 'h'); valve('hv104', dm, my, 'h'); T(dm + 28, my - 11, 'HV-104 ' + word('hv104'), 'n', 'r'); valve('xv103', dm, db + 18, 'v', 'l'); T(dm + 13, db + 16, 'XV-103', 'b'); T(dm + 13, db + 29, word('xv103'), wc('xv103')); T(dm, db + 52, 'sand skip', 'n', 'm');
@@ -657,7 +658,8 @@ function sheet(v, say, o) {
   function wrap(a, w) { var l = [], c = ''; a.forEach(function (q, k) { var s = q + (k < a.length - 1 ? ',' : ''); if (c && tw(c + ' ' + s, 11) > w) { l.push(c); c = s; } else c = c ? c + ' ' + s : s; }); if (c) l.push(c); return l; }
   function pair(l) { return l.join(', ').replace(/([A-Z]+-\d+)A, \1B/g, '$1A / B').split(', '); }
   var ir = v.interlocks.map(function (q) { var c = q.causes.map(function (g) { var t = v.trips[g], s = g + (t && t.limit !== null ? '  ' + Rg.limitText(t, fmt) : ''); return t && (t.on || t.cause || t.latched) ? [s, 'r-alarm'] : s; }); if (q.button) c.push('ESD station'); if (q.side) { c.push(q.side + ', side being'); c.push('filled at ' + (q.limit === null ? 'its mark' : fmt(q.limit, 'percent'))); }
-    return [q.no, { l: c }, { l: wrap(pair(q.acts.map(function (a) { return v.valves[a].tag; })).concat(q.does === 'swap' ? ['change over'] : ['shut']), 96) }]; });
+    var alt = q.id.slice(0, 2) === 'll' && v.interlocks.some(function (s) { return s.id === 'swap' + q.id.slice(2); });       // low-low: the suction changes over first; the transfer valve shuts when there is no other side
+    return [q.no, { l: c }, { l: (alt ? ['SV-' + q.id.slice(2) + 'A / B', 'change over, or'] : []).concat(wrap(pair(q.acts.map(function (a) { return v.valves[a].tag; })).concat(q.does === 'swap' ? ['change over'] : ['shut']), 96)) }]; });
   table(x0, yb + 24, 250, 'Interlocks', [['No.', 0], ['Cause', 22], ['Acts on', 152]], ir, 16);
   // lower right corner: production and the title block
   var bw = 256, bh = 98, bx = W - F0 - bw, by = H - F0 - bh, rd = function (id) { return v.reads[id] ? Rg.readText(v.reads[id], fmt) : '—'; };
@@ -665,19 +667,21 @@ function sheet(v, say, o) {
   table(px, A.y.lp + (v.src === 'live' ? 122 : 92), pw, 'Production', [['', 0], ['Rate' + (v.reads['FE-101'] && v.reads['FE-101'].note ? ', average' : ''), lv ? 160 : 122, 'r'], ['Total', pw, 'r']], pr, 16.4);
   p(Lx, 'ves', rect(bx, by, bw, bh)); p(Lx, 'thin', poly([[bx, by + 60], [bx + bw, by + 60]]) + poly([[bx + 72, by], [bx + 72, by + 60]]) + poly([[bx + 72, by + 60], [bx + 72, by + bh]]) + poly([[bx + 147, by + 60], [bx + 147, by + bh]])); p(Lx, 'solid', logo(bx + 9, by + 9, 0.0573));
   T(bx + 81, by + 23, 'Surface well test spread', 'ti'); T(bx + 81, by + 38, 'Piping and instrumentation'); T(bx + 81, by + 51, v.src === 'live' ? 'diagram, Modbus data' : v.src === 'none' ? 'diagram, no data yet' : 'diagram, simulator');
-  var al = v.alarms.filter(function (q) { return q.st === 'alarm' || q.st === 'warn' || q.st === 'hyd'; }).length, worst = v.alarms.some(function (q) { return q.st === 'alarm'; }); T(bx + 7, by + 73, v.src === 'live' ? 'Read at' : 'Test time', 'm'); T(bx + 7, by + 89, v.src === 'live' ? (o.at || '—') : v.page.clock || '—', 'vh'); T(bx + 79, by + 73, 'State', 'm'); T(bx + 79, by + 89, v.src !== 'sim' ? '—' : v.page.running ? 'RUNNING' : 'PAUSED', 'vh'); T(bx + 154, by + 73, 'Alarms', 'm');
+  var al = v.alarms.filter(function (q) { return q.st === 'alarm' || q.st === 'warn' || q.st === 'hyd'; }).length, worst = v.alarms.some(function (q) { return q.st === 'alarm'; }); var lt = v.src === 'live' && o.at; T(bx + 7, by + (lt ? 71 : 73), v.src === 'live' ? 'Read at' : 'Test time', 'm'); T(bx + 7, by + (lt ? 83 : 89), v.src === 'live' ? (lt ? o.at[0] : '—') : v.page.clock || '—', lt ? 'z' : 'vh'); T(bx + 7, by + 95, lt ? o.at[1] : ''); T(bx + 79, by + 73, 'State', 'm'); T(bx + 79, by + 89, v.src !== 'sim' ? '—' : v.page.running ? 'RUNNING' : 'PAUSED', 'vh'); T(bx + 154, by + 73, 'Alarms', 'm');
   T(bx + 154, by + 89, al ? al + ' active' : 'none active', worst ? 'r-alarm' : al ? 'r-warn' : 'vh'); T(W - F0 - 12, by - 8, v.page.invalid ? 'Inputs not valid: the last valid flow is held' : '', 'r-warn', 'r');
-  legend(x0, H - F0 - 40, bx - 14 - x0); return { layers: out, w: W, h: H, A: A };
+  legend(x0, H - F0 - 40, bx - 14 - x0); A.cells = [[bx, by, 72, 60], [bx + 72, by, bw - 72, 60], [bx, by + 60, 72, bh - 60], [bx + 72, by + 60, 75, bh - 60], [bx + 147, by + 60, bw - 147, bh - 60]]; return { layers: out, w: W, h: H, A: A };
   function legend(x, y, w) {
-    var k = 0.8, S0 = [['Open', 24, function (a, b) { p(Ly, 'vo', at(S.bow, a, b, k)); }], ['Shut', 24, function (a, b) { p(Ly, 'vs', at(S.bow, a, b, k)); }], ['Flow now', 40, function (a, b) { p(Ly, 'flow', poly([[a - 16, b], [a + 16, b]])); }], ['No flow now', 40, function (a, b) { p(Ly, 'still', poly([[a - 16, b], [a + 16, b]])); }],
+    var k = 0.8, S0 = [['Open', 24, function (a, b) { p(Ly, 'vo', at(S.bow, a, b, k)); }], ['Shut', 24, function (a, b) { p(Ly, 'vs', at(S.bow, a, b, k)); }], ['Flow now', 40, function (a, b) { p(Ly, 'flow', poly([[a - 16, b], [a + 16, b]])); p(Ly, 'solid', at(S.arrow, a, b, 0.8)); }], ['No flow now', 40, function (a, b) { p(Ly, 'still', poly([[a - 16, b], [a + 16, b]])); p(Ly, 'way', at(S.small, a, b, 0.8)); }],
       ['Electric signal', 40, function (a, b) { p(Ly, 'elec', poly([[a - 16, b], [a + 16, b]])); }], ['Pneumatic signal', 40, function (a, b) { p(Ly, 'tap', poly([[a - 16, b], [a + 16, b]])); p(Ly, 'tick', poly([[a - 4, b + 4], [a - 1, b - 4]]) + poly([[a, b + 4], [a + 3, b - 4]])); }], ['Diaphragm actuator', 26, function (a, b) { p(Ly, 'med', at(S.ctlS, a, b + 9, k)); p(Ly, 'medw', at(S.ctl, a, b + 10, k)); }], ['Piston actuator', 26, function (a, b) { p(Ly, 'med', at(S.offS, a, b + 14, k)); p(Ly, 'medw', at(S.off, a, b + 14, k)); }],
       ['Adjustable choke', 26, function (a, b) { p(Ly, 'vo', at(S.bow, a, b, k)); p(Ly, 'med', at(S.adj, a, b, k)); p(Ly, 'solid', at(S.adjA, a, b, k)); }], ['Positive choke', 26, function (a, b) { p(Ly, 'vo', at(S.bow, a, b, k)); p(Ly, 'thick', at(S.pos, a, b, k)); }], ['In the field', 24, function (a, b) { p(Ly, 'bu', ring(a, b, 7.5)); }], ['Alarm on the panel', 24, function (a, b) { p(Ly, 'bu', ring(a, b, 7.5)); p(Ly, 'bl', poly([[a - 7.5, b], [a + 7.5, b]])); }],
-      ['Interlock', 24, function (a, b) { p(Ly, 'medw', at(S.dia, a, b, 0.62)); }], ['Line number', 24, function (a, b) { p(Ly, 'medw', at(S.hex, a, b, 0.85)); }], ['Live reading', 34, function (a, b) { p(Ly, 'rb', rect(a - 13, b - 5.5, 26, 11)); }], ['Not simulated', 24, function (a, b) { p(Ly, 'vno', at(S.bow, a, b, k)); }], ['Warning', 22, function (a, b) { p(Ly, 'm-warn', at(S.tri, a, b, 0.95)); p(Ly, 's-k', at(S.bang, a, b, 0.95)); }], ['Alarm or trip', 22, function (a, b) { p(Ly, 'm-alarm', at(S.tri, a, b, 0.95)); p(Ly, 's-w', at(S.bang, a, b, 0.95)); }],
+      ['Interlock', 24, function (a, b) { p(Ly, 'medw', at(S.dia, a, b, 0.62)); }], ['Line number', 24, function (a, b) { p(Ly, 'medw', at(S.hex, a, b, 0.85)); }], ['Live reading', 34, function (a, b) { p(Ly, 'rb', rect(a - 13, b - 5.5, 26, 11)); }], v.src === 'sim' ? ['Not simulated', 24, function (a, b) { p(Ly, 'vno', at(S.bow, a, b, k)); }] : ['Not measured', 24, function (a, b) { p(Ly, 'unk', poly([[a - 9, b], [a + 9, b]])); }], ['Warning', 22, function (a, b) { p(Ly, 'm-warn', at(S.tri, a, b, 0.95)); p(Ly, 's-k', at(S.bang, a, b, 0.95)); }], ['Alarm or trip', 22, function (a, b) { p(Ly, 'm-alarm', at(S.tri, a, b, 0.95)); p(Ly, 's-w', at(S.bang, a, b, 0.95)); }],
       ['In-line meter', 28, function (a, b) { p(Ly, 'medw', at(S.meter, a, b, k)); p(Ly, 'med', at(S.meterA, a, b, k)); }], ['Orifice plate', 28, function (a, b) { p(Ly, 'med', poly([[a - 10, b], [a + 10, b]])); p(Ly, 'thick', poly([[a - 2, b - 6], [a - 2, b + 6]]) + poly([[a + 2, b - 6], [a + 2, b + 6]])); }], ['HH, LL trip set point', 0, function () {}], ['H, L alarm set point', 0, function () {}]];
     var nat = 0, ws = [], j; for (j = 0; j < S0.length; j += 2) { ws.push(Math.max(S0[j][1] + tw(S0[j][0], 11), S0[j + 1][1] + tw(S0[j + 1][0], 11))); nat += ws[ws.length - 1]; } var gap = Math.min(22, (w - nat) / (ws.length - 1)), xx = x;
     for (j = 0; j < S0.length; j += 2) { for (var h = 0; h < 2; h++) { var q = S0[j + h], yy = y + h * 16; if (gap < 4 && j >= 18) { q[2](-99, -99); T(xx, yy + 12, ''); continue; } q[2](xx + q[1] / 2 - 4, yy + 8); T(xx + q[1], yy + 12, q[0]); } xx += ws[j / 2] + gap; }
   }
 }
+
+function stamp(d) { function n(x) { return (x < 10 ? '0' : '') + x; } return [d.getDate() + ' ' + 'Jan Feb Mar Apr May Jun Jul Aug Sep Oct Nov Dec'.split(' ')[d.getMonth()] + ' ' + d.getFullYear(), n(d.getHours()) + ':' + n(d.getMinutes()) + ':' + n(d.getSeconds())]; }
 
 // ═══ 7 The two painters ═════════════════════════════════════════════════
 var NS = 'http://www.w3.org/2000/svg', ANCHOR = { l: 'start', m: 'middle', r: 'end' };
@@ -723,64 +727,151 @@ function whole(ext, W, w, x, want) {
   var best = x, bs = -1e9, c = [x]; ext.forEach(function (e) { c.push(e.a - 4, e.b + 4 - w); });
   c.forEach(function (q) { q = Math.max(0, Math.min(W - w, q)); var s = -Math.abs(q - x) / W; ext.forEach(function (e) { var inn = e.a >= q - 0.5 && e.b <= q + w + 0.5, cut = !inn && e.b > q + 1 && e.a < q + w - 1; s += inn ? want.indexOf(e.id) >= 0 ? 20 : 2 : cut ? -1 : 0; }); if (s > bs) { bs = s; best = q; } }); return best;
 }
+var VIEWS = { wellhead: ['wellhead', 'esd', 'desander', 'choke'], separator: ['separator'], tanks: ['surge2', 'surge', 'gauge', 'pump'], flare: ['flare', 'lp'], process: ['heaterChoke', 'heater', 'separator'] };
+function clamp(x, a, b) { return Math.max(a, Math.min(b, x)); }
 function mount(el, o) {
-  var doc = el.ownerDocument || G.document, D = G.WTS_simView, over = false, paused = false, W = 0, H = 0, ins = o.insets, root, svg, scr, car, A = null, view = null, last = null, tV = -1e9, tN = -1e9, dirty = true, z = 1, ax = 1, cx = 0.5, cy = 0.5, own = false, sel = null, selD = '', letters = 1, dressed = '', full = !!(o.options && o.options.sheet), vb = null, ro = null, words = {}, selEl, geo = '';
-  var say = { fmt: o.fmt, parts: o.fmtParts }, stats = { quality: 'high', drawCalls: 0, triangles: 0, dpr: 1, lowPerf: false, cpuMs: 0, writes: 0 };
-  // numbers are written at most 4 times a second, states at most 10: between two passes of numbers a text of the same place keeps its number
+  var doc = el.ownerDocument || G.document, D = G.WTS_simView, R = rig(), over = false, paused = false, W = 0, H = 0, ins = o.insets || { top: 0, bottom: 0, left: 0, right: 0, card: null }, root, svg, scr, top, hint, voice, car, ro = null, A = null, last = null, tV = -1e9, tN = -1e9, dirty = true;
+  // the view: z = zoom, ax = how many box widths the sheet is wide at zoom 1 (over 1 only on a phone), cx, cy = the middle of what is in sight as shares of the sheet, off = px moved to make room for an open card, own = the user has moved it
+  var z = 1, ax = 1, cx = 0.5, cy = 0.5, off = [0, 0], own = false, aim = false, full = !!(o.options && o.options.sheet), vb = null, geo = '', letters = 1, dressed = '', boxed = '';
+  var sel = null, hov = null, cur = null, max = false, ptr = {}, press = null, engaged = -1e9, hintT = 0, lastClick = { t: -1e9, x: 0, y: 0 }, tHov = 0;
+  var say = { fmt: o.fmt, parts: o.fmtParts }, stats = { quality: 'high', drawCalls: 0, triangles: 0, dpr: 1, lowPerf: false, cpuMs: 0, writes: 0 }, canPick = !!o.onPick || o.host !== 'sim';
   var now = function () { return G.performance && G.performance.now ? G.performance.now() : 0; };
-  // z = zoom, ax = how many box widths the sheet is wide at zoom 1 (over 1 only on a phone), cx, cy = the middle of what is in sight as shares of the sheet, own = the user has moved it
-  function win() { var w = vb[0] / z / ax, h = vb[1] / z; return [Math.max(0, Math.min(vb[0] - w, cx * vb[0] - w / 2)), Math.max(0, Math.min(vb[1] - h, cy * vb[1] - h / 2)), w, h]; }
-  function setBox() { if (!svg || !vb) return; svg.setAttribute('viewBox', win().map(r1).join(' ')); }
+  // ── the window on the sheet ──
   function room() { return [Math.max(60, W - ins.left - ins.right), Math.max(60, H - ins.top - ins.bottom)]; }
-  // more zoom = more room = more texts. Where even the smallest step has letters under 11 px (a phone) the sheet opens on a part of it
-  function plan(v) { var b = room(), q; if (!own) { q = openBox(v, b[0], b[1]); ax = q.ax; z = q.z; aim = ax * z > 1; return q; } q = fitBox(v, b[0] * ax * z, b[1] * z, ax > 1); return q;
+  function scale() { var b = room(); return (full ? Math.min(b[0] / vb[0], b[1] / vb[1]) : b[0] * ax / vb[0]) * z; }                       // px per unit
+  function win() { var b = room(), s = scale(), w = b[0] / s, h1 = b[1] / s, x = w >= vb[0] ? (vb[0] - w) / 2 : clamp(cx * vb[0] - w / 2, 0, vb[0] - w), y = h1 >= vb[1] ? (vb[1] - h1) / 2 : clamp(cy * vb[1] - h1 / 2, 0, vb[1] - h1); return [x - off[0] / s, y - off[1] / s, w, h1]; }
+  function setBox() { if (!svg || !vb) return; var t = win().map(r1).join(' '); if (t !== boxed) { boxed = t; svg.setAttribute('viewBox', t); } }
+  function loose() { var w = win(); return w[2] < vb[0] - 1 || w[3] < vb[1] - 1; }                                    // only a part of the sheet is in sight
+  // more zoom = more room = more texts, until all of them stand there; from then on it only makes larger. Where even the smallest step has letters under 11 px (a phone) the sheet opens on a part of it
+  function reach(v) { var b = room(), n = need(v); return Math.min(z, Math.max(1, n.w / (b[0] * ax), n.h / b[1]) * 1.001); }
+  function plan(v) { var b = room(), q; if (!own) { q = openBox(v, b[0], b[1]); ax = q.ax; z = q.z; aim = ax * z > 1; cx = cy = 0.5; return q; } var zz = reach(v); return fitBox(v, b[0] * ax * zz, b[1] * zz, ax > 1); }
+  function goal(v) { if (sel && spot(sel)) return sel; var bad = Object.keys(v.items).filter(function (id) { return v.items[id].status === 'alarm' && v.items[id].draw !== 'absent'; }); return bad[0] || ''; }
+  // the place of an item, or of a pipe: seg:<line> or seg:<run>
+  function pipes(id) { var l = id.slice(4), r = last.runs[l]; return Object.keys(A.route).filter(function (q) { return q === l || (r && (r.lines.indexOf(q) >= 0 || last.lines[q].run === l)); }); }
+  function spot(id) {
+    if (!A || !id) return null; if (id.slice(0, 4) !== 'seg:') return A.picks.filter(function (p) { return p.id === id; })[0] || null;
+    var p = []; pipes(id).forEach(function (q) { p = p.concat(A.route[q]); }); if (!p.length) return null; var X = p.map(function (q) { return q[0]; }), Y = p.map(function (q) { return q[1]; }), a = Math.min.apply(null, X), b = Math.min.apply(null, Y); return { id: id, x: a, y: b, w: Math.max.apply(null, X) - a, h: Math.max.apply(null, Y) - b };
   }
-  var aim = false;
-  function goal(v) { if (sel && v.items[sel] && v.items[sel].draw !== 'absent') return sel; var bad = Object.keys(v.items).filter(function (id) { return v.items[id].status === 'alarm' && v.items[id].draw !== 'absent'; }); return bad[0] || ''; }
-  function spot(id) { return A.picks.filter(function (p) { return p.id === id; })[0]; }
-  function centre(id) {
-    var l = id ? [id] : ['separator', 'surge', 'surge2', 'gauge'].filter(spot), s = l.map(spot); if (!s[0]) return false; var x = 0, y = 0; s.forEach(function (q) { x += (q.x + q.w / 2) / s.length; y += (q.y + q.h / 2) / s.length; }); cx = x / vb[0]; cy = id ? y / vb[1] : 0.5;
-    var w = vb[0] / z / ax; if (A.ext && w < vb[0] - 1) cx = (whole(A.ext, vb[0], w, cx * vb[0] - w / 2, l) + w / 2) / vb[0]; return true;
+  function centre(ids) {
+    var l = ids && ids.length ? ids : ['separator', 'surge', 'surge2', 'gauge'], s = l.map(spot).filter(Boolean); if (!s.length) return false; var x0 = 1e9, x1 = -1e9, y0 = 1e9, y1 = -1e9; s.forEach(function (q) { x0 = Math.min(x0, q.x); x1 = Math.max(x1, q.x + q.w); y0 = Math.min(y0, q.y); y1 = Math.max(y1, q.y + q.h); }); cx = (x0 + x1) / 2 / vb[0]; cy = (y0 + y1) / 2 / vb[1];
+    var w = room()[0] / scale(); if (!full && A.ext && w < vb[0] - 1) cx = (whole(A.ext, vb[0], w, cx * vb[0] - w / 2, l) + w / 2) / vb[0]; return true;
   }
+  // the selected item stays beside an open card: the sheet moves by as little as possible, also past its edge
+  function clear() {
+    off = [0, 0]; var q = spot(sel), c = ins.card; if (!q || !vb) { setBox(); return; } var s = scale(), w = win(), b = room();
+    if (loose() && (q.x < w[0] || q.y < w[1] || q.x + q.w > w[0] + w[2] || q.y + q.h > w[1] + w[3])) { centre([sel]); w = win(); }
+    if (c) { var a = [(q.x - w[0]) * s, (q.y - w[1]) * s, (q.x + q.w - w[0]) * s, (q.y + q.h - w[1]) * s], k = [c.x - ins.left - 12, c.y - ins.top - 12, c.x - ins.left + c.w + 12, c.y - ins.top + c.h + 12];
+      if (a[2] > k[0] && a[0] < k[2] && a[3] > k[1] && a[1] < k[3]) { var best = null; [[0, k[0], 0], [k[2], b[0], 0], [0, k[1], 1], [k[3], b[1], 1]].forEach(function (g) { var i = g[2], len = a[i + 2] - a[i], d = g[1] - g[0] < len ? (g[0] + g[1]) / 2 - (a[i] + a[i + 2]) / 2 : a[i] < g[0] ? g[0] - a[i] : a[i + 2] > g[1] ? g[1] - a[i + 2] : 0, cost = Math.abs(d) + 20 * Math.max(0, len - (g[1] - g[0])); if (!best || cost < best[0]) best = [cost, i ? [0, d] : [d, 0]]; }); off = best[1]; } }
+    setBox();
+  }
+  // ── drawing ──
   function draw() {
-    var t = now(), v = last; if (!v || !W || !H) return; var id = [v.key, v.src, v.sizes, mid2(v), W, H, ins.top, ins.bottom, ins.left, ins.right, full, z].join(), s;
-    if (full) { letters = 1; s = sheet(v, say, { at: clock() }); A = s.A; vb = [s.w, s.h]; } else { if (!A || geo !== id) { var q = plan(v); A = arrange(v, q); vb = [q.w, q.h]; stats.scale = q.k; letters = q.f; } else letters = letters || 1; s = shapes(v, A, say, {}); }
-    stats.writes = scr.write(s.layers); dress(); if (geo !== id) { geo = id; if (aim) { aim = false; centre(goal(v)); } setBox(); } mark(); dirty = false; stats.cpuMs = now() - t; stats.shapes = scr.count();
+    var t = now(), v = last, s; if (!v || !W || !H || over) return; var fresh = !A || own && !full, id = [v.key, v.src, v.sizes, v.items.heaterChoke.pos, W, H, ins.top, ins.bottom, ins.left, ins.right, full, own ? 'own' + ax + '|' + (full ? 0 : Math.round(reach(v) * 1000)) : ''].join(); void fresh;
+    if (full) { letters = 1; s = sheet(v, say, { at: clock() }); A = s.A; vb = [s.w, s.h]; if (geo !== id && !own) { ax = 1; z = 1; z = Math.max(1, 1 / scale()); if (z > 1) { cx = cy = 0; tell('Drag to see the rest of the sheet', 4000); } else cx = cy = 0.5; } }
+    else { if (!A || geo !== id) { var q = plan(v); A = arrange(v, q); vb = [q.w, q.h]; stats.scale = q.k; letters = q.f; } s = shapes(v, A, say, {}); }
+    stats.writes = scr.write(s.layers); dress(); if (geo !== id) { geo = id; if (aim) { aim = false; var g = goal(v); centre(g ? [g] : null); } clear(); } mark(); dirty = false; stats.cpuMs = now() - t; stats.shapes = scr.count();
   }
-  function clock() { var l = o.getLive && o.getLive(); return l && l.at ? new Date(l.at).toLocaleString() : ''; }
-  function mark() { var q = A && sel ? A.picks.filter(function (p) { return p.id === sel; })[0] : null, d = q ? rect(q.x - 5, q.y - 5, q.w + 10, q.h + 10) : ''; if (selD !== d) { selD = d; selEl.setAttribute('d', d); } }
+  function clock() { var l = o.getLive && o.getLive(); return l && l.at ? stamp(new Date(l.at)) : null; }
+  // what lies over the sheet: the selected item or pipe with its figures, the target under the pointer, the stop of the keyboard. Always the same six shapes
+  function mark() {
+    if (!A || !top) return; var L = [], q, d = '', t = '', X = 0, Y = 0; function r(p, m) { return p ? rect(p.x - m, p.y - m, p.w + 2 * m, p.h + 2 * m) : ''; }
+    var pipe = sel && sel.slice(0, 4) === 'seg:'; if (pipe) { pipes(sel).forEach(function (l) { d += poly(A.route[l]); });
+      var run = last.runs[sel.slice(4)] || (last.lines[sel.slice(4)] && last.runs[last.lines[sel.slice(4)].run]), long = 0; pipes(sel).forEach(function (l) { var p = A.route[l]; for (var i = 1; i < p.length; i++) { var n = Math.abs(p[i][0] - p[i - 1][0]); if (n > long) { long = n; X = (p[i][0] + p[i - 1][0]) / 2; Y = p[i][1]; } } });
+      if (d && run) t = 'Line ' + run.no + (run.vel === null ? ': no flow now' : ': ' + [fmtOf(run.vel, 'velocity'), run.pct === null ? '' : fmtOf(run.pct, 'percent') + ' of limit', run.dP === null ? '' : 'drop ' + fmtOf(run.dP, 'pressure')].filter(Boolean).join(', ')); }
+    var tl = tw(t, 11, true) + 14; X = clamp(X, tl / 2 + 4, Math.max(tl / 2 + 4, vb[0] - tl / 2 - 4)); q = pipe ? null : spot(sel);
+    L.push(['p', 'pipe', d], ['p', 'sel', r(q, 5)], ['p', 'hov', hov ? r(hov, 2) : ''], ['p', 'cur', cur ? r(stop1(cur), 3) : ''], ['p', 'lab', t ? rect(X - tl / 2, Y + 9, tl, 18) : ''], ['t', 'bn', 'm', r1(X), r1(Y + 22), t]); top.write([L]);
+  }
+  function fmtOf(x, c) { return o.fmt(x, c); }
   // a valve, a line or an item in another state is drawn at once (10 times a second at most); openings, levels and readings are numbers (4 times a second)
   function turned(a, b, d) { function st(k) { return function (id) { return !a[k][id] || !b[k][id] || a[k][id].st !== b[k][id].st || a[k][id].status !== b[k][id].status; }; } return d.key || d.sizes || d.alarms || d.items.length > 0 || d.valves.some(st('valves')) || d.lines.some(st('lines')); }
   function report() {
-    var live = o.getLive ? o.getLive() : null, v = rig().view(live ? null : o.getState(), live ? { live: live } : undefined), s = sheet(v, say, { at: clock() }), c = doc.createElement('canvas'); c.width = RW; c.height = RH; toCanvas(c, s, RW / s.w); return c.toDataURL('image/png');
+    var live = o.getLive ? o.getLive() : null, v = R.view(live ? null : o.getState(), live ? { live: live } : undefined), s = sheet(v, say, { at: clock() }), c = doc.createElement('canvas'); c.width = RW; c.height = RH; toCanvas(c, s, RW / s.w); return c.toDataURL('image/png');
   }
+  function tell(t, ms) { if (!hint) return; if (hint.firstChild.nodeValue !== t) hint.firstChild.nodeValue = t; hint.setAttribute('class', 'pid-hint on'); hintT = now() + (ms || 1500); }
+  function quietHint() { if (hintT && now() > hintT) { hintT = 0; hint.setAttribute('class', 'pid-hint'); } }
+  // ── what is under the pointer: valves that can be worked before instruments, instruments before items, the smaller first ──
+  function unit(e) { var b = svg.getBoundingClientRect(), w = win(), s = scale(); return [w[0] + (e.clientX - b.left) / s, w[1] + (e.clientY - b.top) / s, e.clientX - b.left, e.clientY - b.top]; }
+  function under(l, X, Y) { var best = null; l.forEach(function (p) { if (X >= p.x && X <= p.x + p.w && Y >= p.y && Y <= p.y + p.h && (!best || p.w * p.h < best.w * best.h)) best = p; }); return best; }
+  function what(X, Y) { if (!A) return null; var a = o.onAction ? under(A.acts || [], X, Y) : null; return a || under(A.insts || [], X, Y) || under(A.picks, X, Y); }
+  function send(a, via) { var c = {}, k; for (k in a) c[k] = a[k]; c.via = via; o.onAction(c); }
+  function work(t, via) { if (t && t.act && o.onAction) send(t.act, via); else if (o.onPick) o.onPick(t ? t.id : null, t && t.tag ? { tag: t.tag } : undefined); else if (canPick) h.select(t ? t.id : null); }
+  function click(u, type) {
+    var t = now(), dbl = t - lastClick.t < 300 && Math.abs(u[2] - lastClick.x) + Math.abs(u[3] - lastClick.y) < 14, w = what(u[0], u[1]); lastClick = { t: dbl ? -1e9 : t, x: u[2], y: u[3] };
+    if (dbl && !(w && w.act)) { if (w) h.focus(w.id); else h.view('overview'); return; } work(w, type === 'touch' ? 'touch' : 'mouse');
+  }
+  function shift(dx, dy) { if (!vb || !loose()) return; off = [0, 0]; own = true; var s = scale(), w = win(); cx = clamp((w[0] - dx / s + w[2] / 2) / vb[0], 0, 1); cy = clamp((w[1] - dy / s + w[3] / 2) / vb[1], 0, 1); w = win(); if (w[2] < vb[0]) cx = (w[0] + w[2] / 2) / vb[0]; if (w[3] < vb[1]) cy = (w[1] + w[3] / 2) / vb[1]; keepGeo(); setBox(); }
+  function keepGeo() { var i = geo.lastIndexOf(','); if (geo.slice(i + 1, i + 4) !== 'own' && last) geo = geo.slice(0, i + 1) + 'own' + ax + '|' + (full ? 0 : Math.round(reach(last) * 1000)); }          // moved by hand: the arrangement stays as it is
+  // zoom to the point px, py of the box: the item that lies there stays under it, also when the sheet arranges itself again
+  function zoomAt(f, px, py) {
+    if (!vb || !A || !last) return; var b = room(); if (px === undefined) { px = b[0] / 2; py = b[1] / 2; } var w = win(), s = scale(), X = w[0] + px / s, Y = w[1] + py / s, near = null, dn = 1e9, z1 = clamp(z * f, 1, 8); if (f < 1 && z * f <= 1.001) { h.view('overview'); return; }
+    A.picks.forEach(function (p) { var d = Math.max(p.x - X, 0, X - p.x - p.w) + Math.max(p.y - Y, 0, Y - p.y - p.h) + p.w * p.h * 1e-6; if (d < dn) { dn = d; near = p; } }); var rx = near ? (X - near.x) / near.w : 0, ry = near ? (Y - near.y) / near.h : 0, fx = X / vb[0], fy = Y / vb[1], id = near && near.id;
+    off = [0, 0]; own = true; z = z1; draw(); var p1 = spot(id), s1 = scale(); X = p1 && Math.abs(rx - 0.5) < 4 ? p1.x + rx * p1.w : fx * vb[0]; Y = p1 && Math.abs(ry - 0.5) < 4 ? p1.y + ry * p1.h : fy * vb[1]; cx = (X - px / s1 + b[0] / s1 / 2) / vb[0]; cy = (Y - py / s1 + b[1] / s1 / 2) / vb[1]; shift(0, 0); setBox(); mark();
+  }
+  // ── pointer, wheel, keys ──
+  function gap() { var k = Object.keys(ptr), a = ptr[k[0]], b = ptr[k[1]]; return [Math.max(20, Math.sqrt(Math.pow(a[0] - b[0], 2) + Math.pow(a[1] - b[1], 2))), (a[0] + b[0]) / 2, (a[1] + b[1]) / 2]; }
+  function down(e) { if (over || (e.pointerType === 'mouse' && e.button !== 0)) return; var u = unit(e); ptr[e.pointerId] = [u[2], u[3]]; try { svg.setPointerCapture(e.pointerId); } catch (x) {} engaged = now(); var two = Object.keys(ptr).length > 1; press = { x: u[2], y: u[3], x0: u[2], y0: u[3], drag: two, two: two ? gap() : null, touch: e.pointerType === 'touch' }; if (cur) { cur = null; mark(); } }
+  function move(e) {
+    if (over || !vb) return; var u = unit(e); if (!ptr[e.pointerId] || !press) { if (e.pointerType === 'mouse') hover(u); return; } ptr[e.pointerId] = [u[2], u[3]]; engaged = now();
+    if (Object.keys(ptr).length > 1) { var g = gap(), p = press.two; if (p) { shift(g[1] - p[1], g[2] - p[2]); if (Math.abs(g[0] / p[0] - 1) > 0.02) { zoomAt(g[0] / p[0], g[1], g[2]); press.two = g; } else press.two = [p[0], g[1], g[2]]; } else press.two = g; press.drag = true; return; }
+    if (!press.drag && Math.abs(u[2] - press.x0) + Math.abs(u[3] - press.y0) < (press.touch ? 9 : 4)) return; press.drag = true; shift(u[2] - press.x, u[3] - press.y); press.x = u[2]; press.y = u[3]; if (hov) { hov = null; mark(); }
+  }
+  function up(e) { if (!ptr[e.pointerId]) return; var u = unit(e), was = press; delete ptr[e.pointerId]; var n = Object.keys(ptr); if (n.length) { var k = ptr[n[0]]; press = { x: k[0], y: k[1], x0: k[0], y0: k[1], drag: true, two: null, touch: true }; return; } press = null; if (e.type === 'pointerup' && was && !was.drag) click(u, e.pointerType); }
+  function letGo() { ptr = {}; press = null; }
+  function hover(u) { var t = now(); if (t - tHov < 60) return; tHov = t; var w = what(u[0], u[1]), can = w && ((w.act && o.onAction) || canPick) ? w : null; root.style.cursor = can ? 'pointer' : loose() ? 'grab' : 'default'; if ((can && can.id + can.x) !== (hov && hov.id + hov.x)) { hov = can; mark(); } }
+  function leave() { if (hov) { hov = null; mark(); } }
+  function wheel(e) { if (over || !vb) return; if (!(now() - engaged < 4000 || max || e.ctrlKey)) { tell('Click the picture first, or hold Ctrl, to zoom with the wheel'); return; } e.preventDefault(); engaged = now(); var d = e.deltaY * (e.deltaMode === 1 ? 16 : e.deltaMode === 2 ? H : 1) * (e.ctrlKey ? 3 : 1), u = unit(e); zoomAt(Math.exp(-clamp(d, -400, 400) * 0.0012), u[2], u[3]); }
+  // the stops of the keyboard: every item, and every valve that can be worked. A stop is known by its name, so it stays when the sheet arranges itself again
+  function stops() { return A.picks.map(function (p) { return { ref: p.id, p: p }; }).concat(o.onAction ? (A.acts || []).filter(function (a, i, l) { return a.name && l.findIndex(function (q) { return q.name === a.name; }) === i; }).map(function (a) { return { ref: 'v:' + a.name, p: a }; }) : []); }
+  function stop1(ref) { var s = stops().filter(function (q) { return q.ref === ref; })[0]; return s ? s.p : null; }
+  function go(dx, dy) {
+    var l = stops(), a = cur && stop1(cur), best = null, c1 = 1e9; if (!a) best = l.filter(function (q) { return q.ref === sel; })[0] || l[0]; else { var X = a.x + a.w / 2, Y = a.y + a.h / 2; l.forEach(function (q) { var ex = q.p.x + q.p.w / 2 - X, ey = q.p.y + q.p.h / 2 - Y, al = ex * dx + ey * dy, pe = Math.abs(ex * dy) + Math.abs(ey * dx), k = al + 2.2 * pe; if (q.ref !== cur && al > 4 && k < c1) { c1 = k; best = q; } }); }
+    if (!best) return; cur = best.ref; var w = win(), p = best.p; if (loose() && (p.x < w[0] || p.y < w[1] || p.x + p.w > w[0] + w[2] || p.y + p.h > w[1] + w[3])) { own = true; keepGeo(); cx = (p.x + p.w / 2) / vb[0]; cy = (p.y + p.h / 2) / vb[1]; setBox(); } mark(); speak(R.say(last, cur, o.fmt));
+  }
+  function speak(t) { if (voice.firstChild.nodeValue !== t) voice.firstChild.nodeValue = t; }
+  function key(e) {
+    var k = e.key, on = true, way = { ArrowLeft: [-1, 0], ArrowRight: [1, 0], ArrowUp: [0, -1], ArrowDown: [0, 1] }[k]; if (over || !A || e.altKey || e.metaKey || (e.ctrlKey && k !== '+' && k !== '-')) return;
+    if (way && e.shiftKey) shift(-60 * way[0], -60 * way[1]); else if (way) go(way[0], way[1]); else if ((k === 'Enter' || k === ' ') && cur) { if (!e.repeat) work(stop1(cur), 'key'); } else if (k === '+' || k === '=') zoomAt(1.18); else if (k === '-' || k === '_') zoomAt(1 / 1.18);
+    else if (k === 'h' || k === 'H') h.view('overview'); else { var m = MENU.filter(function (q) { return q[2] === k; })[0]; if (m) h.view(m[0]); else on = false; } if (on) { e.preventDefault(); e.stopPropagation(); engaged = now(); }
+  }
+  function gone() { if (cur) { cur = null; mark(); } }
+  var EV = null;
+  var MENU = [['overview', 'Overview', '0'], ['wellhead', 'Wellhead & Choke', '1'], ['separator', 'Separator', '2'], ['tanks', 'Tanks', '3'], ['flare', 'Flare', '4'], ['process', 'Process', '5']];
+  // go close to some items: at least as close as all texts need
+  function near(ids) { if (over || !A || !last) return false; ids = ids.filter(spot); if (!ids.length) return false; own = true; off = [0, 0]; if (!full) { var b = room(), n = need(last); z = Math.max(z, clamp(Math.max(n.w / b[0] / ax, n.h / b[1]), 1.4, 6)); draw(); } else z = Math.max(z, 1.8); centre(ids); keepGeo(); if (sel && ids.indexOf(sel) >= 0) clear(); else setBox(); mark(); return true; }
   var h = {
-    stats: stats, caps: { live: true, views: [['overview', 'Whole sheet', '0']], overlays: ['phase'], labels: ['all'], quality: ['auto'], orbit: false, zoom: true, options: [['sheet', 'Sheet']], shows: [] },
+    stats: stats, caps: { live: true, views: MENU, overlays: ['phase'], labels: ['all'], quality: ['auto'], orbit: false, zoom: true, options: [['sheet', 'Sheet']], shows: [] },
     frame: function (state, seconds, live) {
-      if (over || paused) return; var t = now(); if (!dirty && t - tV < 100) return; tV = t;
-      var v = rig().view(live ? null : state, live ? { live: live } : undefined), d = last ? rig().diff(last, v) : null; if (d && !d.any && !dirty) return;
+      if (over || paused) return; quietHint(); var t = now(); if (!dirty && t - tV < 100) return; tV = t;
+      var v = R.view(live ? null : state, live ? { live: live } : undefined), d = last ? R.diff(last, v) : null; if (d && !d.any && !dirty) return;
       if (d && !dirty && t - tN < 250 && !turned(last, v, d)) return;
-      last = view = v; tN = t; draw();
+      last = v; tN = t; draw();
     },
-    setPaused: function (b) { paused = !!b; if (!b) { tV = -1e9; dirty = true; } }, resize: function () { if (over || !el.clientWidth || !el.clientHeight) return; if (el.clientWidth === W && el.clientHeight === H) return; W = el.clientWidth; H = el.clientHeight; place(); },
-    setInsets: function (i) { if (over || !i) return; ins = i; place(); }, setInteraction: function () {}, select: function (id) { if (over) return; sel = id || null; if (A) mark(); },
-    focus: function (id) { if (over || !A) return false; var q = A.picks.filter(function (p) { return p.id === id; })[0]; if (!q) return false; own = true; if (!full) { var b = room(), n = need(last, true); z = Math.max(z, Math.min(6, Math.max(1.4, Math.max(n.w / b[0] / ax, n.h / b[1])))); A = null; draw(); } else z = Math.max(z, 1.8); centre(id); setBox(); return true; },
-    view: function () { return h.fit(); }, fit: function () { if (over) return false; z = ax = 1; cx = cy = 0.5; own = true; A = null; if (last) draw(); setBox(); return true; }, zoomBy: function (f) { if (over || !vb || !(f > 0)) return false; own = true; z = Math.max(1, Math.min(8, z * f)); if (!full) A = null; if (last) draw(); setBox(); return true; },
-    setOverlay: function () { return false; }, setLabels: function () { return false; }, setQuality: function () { return false; }, setAutoOrbit: function () { return false; }, setOption: function (n, x) { if (over || n !== 'sheet') return false; full = !!x; A = null; z = ax = 1; own = false; place(); return true; }, setReducedMotion: function () {},
+    setPaused: function (b) { paused = !!b; letGo(); if (!b) { tV = -1e9; dirty = true; } }, resize: function () { if (over || !el.clientWidth || !el.clientHeight) return; if (el.clientWidth === W && el.clientHeight === H) return; W = el.clientWidth; H = el.clientHeight; place(); },
+    setInsets: function (i) { if (over || !i) return; ins = { top: +i.top || 0, bottom: +i.bottom || 0, left: +i.left || 0, right: +i.right || 0, card: i.card || null }; place(); if (A) clear(); }, setInteraction: function (i) { max = !!(i && i.max); if (svg) dress(); },
+    select: function (id) { if (over) return; sel = id || null; if (A) { clear(); mark(); } },
+    focus: function (id) { return near([String(id)]); },
+    view: function (n) { if (over) return false; if (VIEWS[n]) return near(VIEWS[n]); if (n !== 'overview') return false; own = false; z = ax = 1; cx = cy = 0.5; off = [0, 0]; geo = ''; if (last) draw(); return true; },
+    fit: function () { if (over) return false; z = ax = 1; cx = cy = 0.5; off = [0, 0]; own = true; if (last) draw(); setBox(); mark(); return true; }, zoomBy: function (f) { if (over || !vb || !(f > 0)) return false; zoomAt(f); return true; },
+    setOverlay: function () { return false; }, setLabels: function () { return false; }, setQuality: function () { return false; }, setAutoOrbit: function () { return false; }, setOption: function (n, x) { if (over || n !== 'sheet') return false; full = !!x; A = null; z = ax = 1; own = false; geo = ''; hintT = hintT && 1; place(); return true; }, setReducedMotion: function () {},
     refreshUnits: function () { if (over) return; dirty = true; if (last) draw(); }, snapshot: function () { return over ? null : car.snapshot(); },
-    legend: function () { return { mode: 'phase', min: 0, max: 0, unit: '', stops: [], services: [], signs: [{ label: 'Heavy line with arrow: flowing', sign: '➤' }, { label: 'Thin line: no flow now', sign: '─' }, { label: 'White valve: open', sign: '▷◁' }, { label: 'Dark valve: shut', sign: '▶◀' }, { label: 'Grey valve: not simulated', sign: '▷◁' }] }; },
-    dispose: function () { if (over) return; over = true; if (ro) ro.disconnect(); if (car) car.end(); if (root && root.parentNode) root.parentNode.removeChild(root); root = svg = scr = last = view = A = null; }
+    legend: function () {
+      var g = [{ label: 'Heavy line with filled arrow: flowing', sign: '➤' }, { label: 'Thin line with open arrow: no flow now', sign: '▷' }, { label: 'White valve: open', sign: '▷◁' }, { label: 'Dark valve: shut', sign: '▶◀' }], v = last; if (!v || v.src === 'sim') g.push({ label: 'Grey valve: not simulated', sign: '▷◁' }); else g.push({ label: 'Dashed line: not measured', sign: '╌' }, { label: 'Grey item: no linked reading', sign: '○' });
+      if (v) v.interlocks.forEach(function (q) { var a = q.acts.map(function (x) { return v.valves[x].tag; }).join(', '); g.push({ label: q.does === 'swap' ? q.side + ', side being filled ' + (q.limit === null ? 'at its mark' : 'at ' + o.fmt(q.limit, 'percent')) + ': ' + a + ' change over' : q.causes.join(', ') + (q.button ? ', ESD button' : '') + ': ' + (q.id.slice(0, 2) === 'll' && v.interlocks.some(function (s) { return s.id === 'swap' + q.id.slice(2); }) ? 'the other side, or ' : '') + a + ' shut', sign: '◇ ' + q.no }); });
+      return { mode: 'phase', min: 0, max: 0, unit: '', stops: [], services: [], signs: g };
+    },
+    dispose: function () { if (over) return; over = true; if (EV) EV.forEach(function (q) { if (q[0] && q[0].removeEventListener) q[0].removeEventListener(q[1], q[2], q[3] || false); }); if (ro) ro.disconnect(); if (car) car.end(); if (root && root.parentNode) root.parentNode.removeChild(root); root = svg = scr = top = hint = voice = last = A = null; }
   };
-  Object.defineProperty(h, 'disposed', { get: function () { return over; } }); Object.defineProperty(h, 'compilePending', { get: function () { return 0; } }); Object.defineProperty(h, 'plan', { get: function () { return A; } });
-  void view; void words;
-  function dress() { var s = 'left:' + ins.left + 'px;top:' + ins.top + 'px;width:' + Math.max(1, W - ins.left - ins.right) + 'px;height:' + Math.max(1, H - ins.top - ins.bottom) + 'px;--f:' + Math.round(letters * 1000) / 1000; if (s !== dressed) { dressed = s; svg.setAttribute('style', s); } }
+  Object.defineProperty(h, 'disposed', { get: function () { return over; } }); Object.defineProperty(h, 'compilePending', { get: function () { return 0; } }); Object.defineProperty(h, 'plan', { get: function () { return A; } }); Object.defineProperty(h, 'window', { get: function () { return vb && { box: win(), sheet: vb, scale: scale(), zoom: z, off: off }; } });
+  function dress() { var s = 'left:' + ins.left + 'px;top:' + ins.top + 'px;width:' + Math.max(1, W - ins.left - ins.right) + 'px;height:' + Math.max(1, H - ins.top - ins.bottom) + 'px;touch-action:' + (max ? 'none' : 'pan-y') + ';--f:' + Math.round(letters * 1000) / 1000; if (s !== dressed) { dressed = s; svg.setAttribute('style', s); } }
   function place() { if (!svg || !W) return; dress(); if (last) draw(); dirty = true; }
+  function div(c) { var e = doc.createElement('div'); e.setAttribute('class', c); e.appendChild(doc.createTextNode('')); root.appendChild(e); return e; }
   return D.steps([
-    function () { root = doc.createElement('div'); root.className = 'wsv rp-skip'; root.setAttribute('role', 'group'); root.setAttribute('aria-label', 'Piping and instrumentation diagram of the well test spread'); svg = doc.createElementNS(NS, 'svg'); svg.setAttribute('class', 'pid'); svg.setAttribute('role', 'group'); svg.setAttribute('aria-label', 'Live P&ID'); svg.setAttribute('preserveAspectRatio', 'xMidYMid meet'); root.appendChild(svg); el.appendChild(root); scr = Screen(doc, svg); selEl = doc.createElementNS(NS, 'path'); selEl.setAttribute('class', 'q-sel'); selEl.setAttribute('d', ''); svg.appendChild(selEl);
-      if (o.onPick) svg.addEventListener('click', function (e) { var q = hit(e); o.onPick(q); }); },
-    function () { car = D.carrier(el, report, RW, RH); W = el.clientWidth || 0; H = el.clientHeight || 0; place(); var live = o.getLive ? o.getLive() : null; last = rig().view(live ? null : o.getState(), live ? { live: live } : undefined); draw(); if (typeof G.ResizeObserver === 'function') { ro = new G.ResizeObserver(function () { h.resize(); }); ro.observe(el); } }
+    function () { root = doc.createElement('div'); root.className = 'wsv rp-skip'; root.setAttribute('role', 'application'); root.setAttribute('aria-roledescription', 'diagram'); root.setAttribute('tabindex', '0'); root.setAttribute('aria-label', 'Piping and instrumentation diagram of the well test spread. Arrow keys go from part to part, Enter opens a card or works a valve, plus and minus zoom, Shift and arrows move the sheet');
+      svg = doc.createElementNS(NS, 'svg'); svg.setAttribute('class', 'pid'); svg.setAttribute('role', 'presentation'); svg.setAttribute('aria-hidden', 'true'); svg.setAttribute('preserveAspectRatio', 'xMidYMid meet'); root.appendChild(svg); el.appendChild(root); scr = Screen(doc, svg); top = Screen(doc, svg);
+      hint = div('pid-hint'); voice = div('wsv-say'); voice.setAttribute('aria-live', 'polite');
+      EV = [[svg, 'pointerdown', down], [svg, 'pointermove', move], [svg, 'pointerup', up], [svg, 'pointercancel', up], [svg, 'pointerleave', leave], [root, 'wheel', wheel, { passive: false }], [root, 'keydown', key], [root, 'blur', gone], [doc, 'visibilitychange', letGo], [G, 'blur', letGo]]; EV.forEach(function (q) { if (q[0] && q[0].addEventListener) q[0].addEventListener(q[1], q[2], q[3] || false); }); },
+    function () { car = D.carrier(el, report, RW, RH); W = el.clientWidth || 0; H = el.clientHeight || 0; place(); var live = o.getLive ? o.getLive() : null; last = R.view(live ? null : o.getState(), live ? { live: live } : undefined); draw(); if (typeof G.ResizeObserver === 'function') { ro = new G.ResizeObserver(function () { h.resize(); }); ro.observe(el); } }
   ], { gone: function () { return over; } }).then(function () { return h; });
-  function hit(e) { if (!A) return null; var b = svg.getBoundingClientRect(), o0 = win(), s = Math.min(b.width / o0[2], b.height / o0[3]), X = o0[0] + (e.clientX - b.left - (b.width - o0[2] * s) / 2) / s, Y = o0[1] + (e.clientY - b.top - (b.height - o0[3] * s) / 2) / s, best = null; A.picks.forEach(function (p) { if (X >= p.x && X <= p.x + p.w && Y >= p.y && Y <= p.y + p.h && (!best || p.w * p.h < best.w * best.h)) best = p; }); return best ? best.id : null; }
 }
 var def = { id: 'pid', kind: '2d', label: 'P&ID', ready: false, needs: [], mount: mount, parts: { need: need, tiny: tiny, midNeed: midNeed, fitBox: fitBox, openBox: openBox, whole: whole, arrange: arrange, shapes: shapes, sheet: sheet, tw: tw, LOOK: LOOK, TYPE: TYPE, layers: LAY } };
 Object.defineProperty(def, 'css', { enumerable: true, get: css });

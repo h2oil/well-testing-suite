@@ -33,6 +33,8 @@ function check(P, T, d) {
     W.forEach((t) => { if (t.layer !== 7) return; const flat = s.w > s.h, x = Math.min(s.x + s.w, t.x + t.w) - Math.max(s.x, t.x), y = Math.min(s.y + s.h, t.y + t.h) - Math.max(s.y, t.y); if (flat ? x > 6 && s.y > t.y + 1 && s.y < t.y + t.h - 1 : y > 3 && s.x > t.x + 1.5 && s.x < t.x + t.w - 1.5) out.push('TL "' + t.s + '" / ' + id + at(t)); });
     small.forEach((q) => { const v = T.valves[q.id]; if (q.id === 'meter' || /^no\d/.test(q.id) || (v && (v.line === id || v.item === 'choke' || q.id === 'sdv101')) || q.id === 'arrow' || ownAct(T, q.id, id)) return; if (hit(s, q, 2.2)) out.push('LS ' + id + ' / ' + q.id + at(q)); });
     ves.forEach((q) => { const x = Math.min(s.x + s.w, q.x + q.w) - Math.max(s.x, q.x), y = Math.min(s.y + s.h, q.y + q.h) - Math.max(s.y, q.y); if (x > 0 && y > 0 && Math.max(x, y) > 24) out.push('LS ' + id + ' / ' + q.id + at(q)); }); } });
+  // the title block of the full sheet: every text stays in its field
+  if (A.cells) { const c = A.cells, x0 = c[0][0], y0 = c[0][1]; W.forEach((t) => { if (t.x + t.w < x0 || t.y + t.h < y0) return; if (!c.some((q) => t.x >= q[0] + 1 && t.y >= q[1] + 1 && t.x + t.w <= q[0] + q[2] - 1 && t.y + t.h <= q[1] + q[3] - 1) && t.y < y0 + 98) out.push('CELL "' + t.s + '"' + at(t)); }); }
   return out;
 }
 module.exports = { check, texts };

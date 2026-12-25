@@ -5,7 +5,7 @@ const fs = require('fs'), path = require('path'), vm = require('vm');
 const C = require('./_simview-cases.js'), CL = require('./_simview-pid-clash.js'), FILE = path.join(__dirname, '..', '49-calc-simview-pid.js'), BODY = fs.readFileSync(FILE, 'utf8').split('// === SELF-TEST ===')[0], WP = 'SIMVIEW';
 const parts = (app) => app.win.WTS_simView.def('pid').parts, say = (app) => ({ fmt: app.win.WTS_live.fmtU, parts: app.win.WTS_live.fmtParts });
 function screen(app, v, w, h) { const P = parts(app), b = P.openBox(v, w, h), A = P.arrange(v, b), s = P.shapes(v, A, say(app), app.toWin({})); return { layers: s.layers, A, w: b.w, h: b.h, k: b.k, f: b.f, step: b.small ? 2 : b.mid ? 3 : b.few ? 1 : 0 }; }
-function sheet(app, v) { return parts(app).sheet(v, say(app)); }
+function sheet(app, v) { return parts(app).sheet(v, say(app), app.toWin({ at: ['28 May 2026', '20:44:58'] })); }
 // lines that start or end at the same joint have a point in common there
 function joints(T, v, A, note) {
   const at = {}; Object.keys(v.lines).forEach((l) => { const r = A.route[l]; if (!r || r.length < 2) { note('no route: ' + l); return; } if (r.some((p) => !isFinite(p[0]) || !isFinite(p[1]))) note('broken route: ' + l); [[v.lines[l].from, r[0]], [v.lines[l].to, r[r.length - 1]]].forEach(([n, p]) => { if (T.nodes[n].joint) (at[n] = at[n] || []).push([l, p]); }); });
