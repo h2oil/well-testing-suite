@@ -196,6 +196,8 @@ var LAY = ['tint', 'under', 'still', 'flow', 'sig', 'sym', 'inst', 'text'], Lt =
 // say = {fmt, parts}: the page's number functions
 function shapes(v, A, say, o) {
   o = o || {}; var Rg = rig(), out = LAY.map(function () { return []; }), x = A.x, y = A.y, my = y.my, fmt = say.fmt, boxes = A.boxes = [], picks = A.picks = [], real = v.src === 'sim', few = A.few;
+  // the paths of routes and taps stay as long as the arrangement stands: worked out once, found again by their order
+  var store = A.store || (A.store = []), nth = 0;
   function p(l, c, d, on) { out[l].push(['p', c, on === false ? '' : d]); }
   function t(l, c, a, X, Y, s) { out[l].push(['t', c, a, r1(X), r1(Y), s === null || s === undefined ? '' : String(s)]); }
   function T(X, Y, s, c, a) { t(Lx, c || 'n', a || 'l', X, Y, s); }
@@ -214,7 +216,7 @@ function shapes(v, A, say, o) {
   if (A.small) return overview();
   lines();
   function lines() { Object.keys(A.route).forEach(function (id) {
-    var l = v.lines[id], d = poly(A.route[id]), big = l.wide >= 4 && l.run !== null || id === 'ck_adj' || id === 'ck_pos' || (l.service === 'well' && l.wide > 3);
+    var l = v.lines[id], d = kept(A.route[id]), big = l.wide >= 4 && l.run !== null || id === 'ck_adj' || id === 'ck_pos' || (l.service === 'well' && l.wide > 3);
     p(Lu, l.status === 'alarm' ? 'pw-alarm' : 'pw-warn', d, l.st === 'flow' && (l.status === 'alarm' || l.status === 'warn')); p(Ls, l.st === 'unknown' ? 'unk' : 'still', d, l.st !== 'flow'); p(Lf, big ? 'flow' : 'minor', d, l.st === 'flow');
   }); }
   function arrow(id, X, Y, q) { var l = v.lines[id]; p(Ly, 'solid', at(l && l.st === 'flow' ? S.arrow : S.small, X, Y, l && l.st === 'flow' ? 0.95 : 0.7, WAY[q]), !!l && l.st !== 'unknown'); }
@@ -227,11 +229,12 @@ function shapes(v, A, say, o) {
   function noz(X, Y, h) { p(Ly, 'med', at(h ? S.nozH : S.nozV, X, Y, K)); }
   function setAt(tag, X, Y) { var l = v.loops[tag]; T(X, Y, l && l.sp !== null ? 'set' : ''); T(X, Y + 13, l && l.sp !== null ? Rg.numText(l.sp, 'pressureG', fmt) : ''); }
   function snap(tag, X, Y, a) { var l = v.loops[tag], q = l && l.opens !== null; T(X, Y, q ? 'opens ' + fmt(l.opens, 'percent') : '', 'n', a); T(X, Y + 12, q ? 'shuts ' + fmt(l.shuts, 'percent') : '', 'n', a); }
-  function tap(pts) { p(Lg, 'tap', poly(pts)); }
+  function kept(pts) { var i = nth++; return i < store.length ? store[i] : (store[i] = poly(pts)); }
+  function tap(pts) { p(Lg, 'tap', kept(pts)); }
   function elec(pts, on) { p(Lg, 'elec', poly(pts), on); }
   function pneu(pts, step) {                                               // thin line with pairs of short strokes
-    tap(pts); var d = ''; for (var i = 1; i < pts.length; i++) { var a = pts[i - 1], b = pts[i], len = Math.abs(b[0] - a[0]) + Math.abs(b[1] - a[1]), n = len < 14 ? 0 : Math.max(1, Math.round(len / (step || 56))), ux = (b[0] - a[0]) / len, uy = (b[1] - a[1]) / len;
-      for (var j = 0; j < n; j++) for (var s = -1.8; s < 2; s += 3.6) { var k = len * (j + 0.5) / n + s, X = a[0] + ux * k, Y = a[1] + uy * k; d += poly([[X - ux * 2.1 + uy * 4.4, Y - uy * 2.1 - ux * 4.4], [X + ux * 2.1 - uy * 4.4, Y + uy * 2.1 + ux * 4.4]]); } }
+    tap(pts); var n0 = nth++, d = store[n0]; if (d === undefined) { d = ''; for (var i = 1; i < pts.length; i++) { var a = pts[i - 1], b = pts[i], len = Math.abs(b[0] - a[0]) + Math.abs(b[1] - a[1]), n = len < 14 ? 0 : Math.max(1, Math.round(len / (step || 56))), ux = (b[0] - a[0]) / len, uy = (b[1] - a[1]) / len;
+      for (var j = 0; j < n; j++) for (var s = -1.8; s < 2; s += 3.6) { var k = len * (j + 0.5) / n + s, X = a[0] + ux * k, Y = a[1] + uy * k; d += poly([[X - ux * 2.1 + uy * 4.4, Y - uy * 2.1 - ux * 4.4], [X + ux * 2.1 - uy * 4.4, Y + uy * 2.1 + ux * 4.4]]); } } store[n0] = d; }
     p(Lg, 'tick', d);
   }
   // ── valves: every state of the rig view ──
@@ -300,7 +303,7 @@ function shapes(v, A, say, o) {
   var h0 = x.h0, h1 = x.h1, ht = my - 28, hb = Math.max(my + 63, my + 63 + (y.vb - y.vt - 112) * 0.3), hm = h0 + (h1 - h0) * 0.55, by = A.byp;
   T((x.tee3 + x.tee4) / 2, by + 20, 'Heater bypass', 'n', 'm'); gate('htr_byp', (x.tee3 + x.tee4) / 2, by, 'h');
   if (isIn(v, 'heater')) {
-    head('heater', h0 - 20, y.head, [[rd('htr.duty') === '' ? (v.items.heater.words[0] || '') : rd('htr.duty')], [v.reads['htr.sp'] && !few ? 'Outlet set at ' + rd('htr.sp') : '', 'n']]); var sh = 'M' + r1(h0 + 11) + ' ' + r1(ht) + 'H' + r1(h1 - 11) + 'Q' + r1(h1) + ' ' + r1(ht + 11) + ' ' + r1(h1) + ' ' + r1((ht + hb) / 2) + 'T' + r1(h1 - 11) + ' ' + r1(hb) + 'H' + r1(h0 + 11) + 'Q' + r1(h0) + ' ' + r1(hb - 11) + ' ' + r1(h0) + ' ' + r1((ht + hb) / 2) + 'T' + r1(h0 + 11) + ' ' + r1(ht) + 'Z';
+    head('heater', h0 - 20, y.head, [[rd('htr.duty') === '' ? (v.items.heater.words[0] || '') : rd('htr.duty')], [v.reads['htr.sp'] && v.reads['htr.sp'].v !== null && !few ? 'Outlet set at ' + rd('htr.sp') : '', 'n']]); var sh = 'M' + r1(h0 + 11) + ' ' + r1(ht) + 'H' + r1(h1 - 11) + 'Q' + r1(h1) + ' ' + r1(ht + 11) + ' ' + r1(h1) + ' ' + r1((ht + hb) / 2) + 'T' + r1(h1 - 11) + ' ' + r1(hb) + 'H' + r1(h0 + 11) + 'Q' + r1(h0) + ' ' + r1(hb - 11) + ' ' + r1(h0) + ' ' + r1((ht + hb) / 2) + 'T' + r1(h0 + 11) + ' ' + r1(ht) + 'Z';
     p(Lt, 'bath', 'M' + r1(h0 + 3) + ' ' + r1(my - 11) + 'H' + r1(h1 - 3) + 'Q' + r1(h1) + ' ' + r1(my) + ' ' + r1(h1) + ' ' + r1((ht + hb) / 2) + 'T' + r1(h1 - 11) + ' ' + r1(hb) + 'H' + r1(h0 + 11) + 'Q' + r1(h0) + ' ' + r1(hb - 11) + ' ' + r1(h0) + ' ' + r1((ht + hb) / 2) + 'T' + r1(h0 + 3) + ' ' + r1(my - 11) + 'Z');
     p(Ly, 'thin', poly([[h0 + 3, my - 11], [h1 - 3, my - 11]])); p(Ly, 'vline', sh);
     var fy = hb - 14, fx = h1 - 28, sk = h0 + 21; p(Ly, 'med', 'M' + r1(h0 - 11) + ' ' + r1(fy) + 'H' + r1(fx) + 'Q' + r1(fx + 9) + ' ' + r1(fy) + ' ' + r1(fx + 9) + ' ' + r1(fy - 8) + 'T' + r1(fx) + ' ' + r1(fy - 16) + 'H' + r1(sk + 11)); p(Ly, 'medw', rect(sk, ht - 47, 11, fy - 12 - ht + 47)); p(Ly, 'med', poly([[sk - 3, ht - 47], [sk + 14, ht - 47]]));
@@ -376,7 +379,7 @@ function shapes(v, A, say, o) {
     p(Ly, 'thick', poly([[xf - 2, gy - 9], [xf - 2, gy + 9]]) + poly([[xf + 2, gy - 9], [xf + 2, gy + 9]])); tap([[xf, gy - 9], [xf, tb]]); inst(['FE-101'], xf, tb, rd('FE-101')); T(xf, gy + 22, v.reads['FE-101'].note ? 'average' : '', 'n', 'm'); num('sep_flare', few ? x.hp - 22 : (xf + xg) / 2 + 1, few ? gy + 17 : gy, '', few ? 'c' : 'd'); if (!few) { T((xf + xg) / 2 + 1, gy + 22, sz('sep_flare'), 'n', 'm'); tap([[xg, gy], [xg, tb]]); inst(['PI'], xg, tb, rd('gl.p')); }
     valve('pcv101', xv, gy, 'h', 'u'); named('pcv101', xv, gy + 21, 'm'); pneu([[xc + R0, tb], [xc + 28, tb], [xc + 28, tb - 27], [xv, tb - 27], [xv, gy - 23]]);
     // bucket end
-    var bx = X1 + (few ? 46 : 82), lq = few ? 38 : 78, yq = y.my + 22, bxs = bx; tap([[X1 + 17, yq], [bx, yq]]); inst(['LAH-102', 'LSHH-102', 'LALL-102'], bxs, yq, Rg.tripText(v.trips['LSHH-102'], fmt) || rd('lvl.bucket')); if (lock('esd', bx + lq, yq)) elec([[bx + lq - 18, yq], [bx + lq - 13, yq]]); else elec([]); if (!few) { T(bx, yq - 25, lim('LSHH-102') ? 'HH ' + lim('LSHH-102') + ', LL ' + lim('LALL-102') : '', 'n', 'm'); T(bx + 28, yq + 33, v.trips['LSHH-102'] ? v.trips['LSHH-102'].from : '', 'n'); }
+    var bx = X1 + (few ? 46 : 82), lq = few ? 38 : 78, yq = y.my + 22, bxs = bx; tap([[X1 + 17, yq], [bx, yq]]); inst(['LAH-102', 'LSHH-102', 'LALL-102'], bxs, yq, Rg.tripText(v.trips['LSHH-102'], fmt)); if (lock('esd', bx + lq, yq)) elec([[bx + lq - 18, yq], [bx + lq - 13, yq]]); else elec([]); if (!few) { T(bx, yq - 25, lim('LSHH-102') ? 'HH ' + lim('LSHH-102') + ', LL ' + lim('LALL-102') : '', 'n', 'm'); T(bx + 28, yq + 33, v.trips['LSHH-102'] ? v.trips['LSHH-102'].from : '', 'n'); }
     // below the vessel
     var yl = y.lcv, ym2 = y.meter, wo = A.wo, oo = A.oo, xb = X0 + 2, li = wo - 91, y2 = ym2 + 20; var lx = few ? X0 + 4 : X0 - 53; tap(few ? [[lx, vb], [lx, y2]] : [[lx, y2], [lx, vb - 18], [X0 - 12, vb - 18]]); inst(['LG-101A'], lx, y2, rd('lvl.v101')); if (!few) { tap([[xb, vb], [xb, y2]]); inst(['LG-101B'], xb, y2, rd('lvl.iface')); }
     tap([[li, vb], [li, yl]]); inst(few ? ['LIC-101', 'LAHH-101'] : ['LIC-101'], li, yl, rd('lvl.iface')); if (!few) { snap('LIC-101', li + 23, yl + 24); inst(['LAHH-101'], li - 40, yl, null); T(li - 23, yl + 32, lim('LAHH-101') ? 'HH ' + lim('LAHH-101') : '', 'n', 'r'); }
@@ -424,14 +427,14 @@ function shapes(v, A, say, o) {
       var cx = (xa + xb) / 2, cy = room([tt + 4, Y(l.liquid || 0), Y(Math.min(l.water || 0, l.liquid || 0)), tb - 4]) - 16; T(cx, cy, T0 + q.toUpperCase(), 'bn', 'm'); T(cx, cy + 14, rd('lvl.' + t + q), 'vn', 'm'); T(cx, cy + 27, rd(t + q + '.vol'), 'vn', 'm'); T(cx, cy + 40, l.filling ? 'filling' : l.emptying ? 'emptying' : '', 'nn', 'm'); });
     var e = sh * 4 / 3; p(Ly, 'vline', 'M' + r1(s0) + ' ' + r1(tt + sh) + 'C' + r1(s0) + ' ' + r1(tt + sh - e) + ' ' + r1(s1) + ' ' + r1(tt + sh - e) + ' ' + r1(s1) + ' ' + r1(tt + sh) + 'V' + r1(tb - sh) + 'C' + r1(s1) + ' ' + r1(tb - sh + e) + ' ' + r1(s0) + ' ' + r1(tb - sh + e) + ' ' + r1(s0) + ' ' + r1(tb - sh) + 'Z'); p(Ly, 'vline', poly([[m, Y(0.86)], [m, tb]]), !one);
     // tag beside the inlet, left of the tank
-    var hy = k.ya - (few ? 39 : 52), hxx = k.b - 5 + Math.min(41, A.E * 0.5), wh = it.words.filter(function (w) { return /WHOLE|STANDBY|INLETS SHUT|AUTO ROUTE/.test(w); }).join(', ').toLowerCase(); T(hxx, hy, T0, 'h'); mark(hxx + tw(T0, 13.2, true) + 11, hy - 5, it.status); T(hxx, hy + 13, few ? rd(t + '.t') : it.name, few ? 'v' : 'n'); if (!few) { T(hxx, hy + 26, rd(t + '.cap')); T(hxx + tw(rd(t + '.cap'), 11) + 6, hy + 26, rd(t + '.t'), 'v'); } T(hxx, y.xv - 17, wh, 'vw');
+    var hy = k.ya - (few ? 39 : 52), hxx = k.b - 5 + Math.min(41, A.E * 0.5), wh = it.words.filter(function (w) { return /WHOLE|STANDBY|INLETS SHUT|AUTO ROUTE/.test(w); }).join(', ').toLowerCase(); T(hxx, hy, T0, 'h'); mark(hxx + tw(T0, 13.2, true) + 11, hy - 5, it.status); T(hxx, hy + 13, few ? rd(t + '.t') : it.name, few ? 'v' : 'n'); if (!few) { var ct = v.reads[t + '.cap'].v === null ? '' : rd(t + '.cap'); T(hxx, hy + 26, ct); T(hxx + (ct ? tw(ct, 11) + 6 : 0), hy + 26, rd(t + '.t'), 'v'); } T(hxx, y.xv - (few ? 21 : 17), wh, 'vw');
     // inlets
     var yx = y.xv, hd = 'hdr_t' + n; valve('xv' + n + 'a', k.da, yx, 'v', 'r'); named('xv' + n + 'a', k.da - 12, yx - (few ? 9 : 2), 'r'); if (!one) { valve('xv' + n + 'b', k.db, yx, 'v', 'l'); T(k.db - 8, yx + 20, v.valves['xv' + n + 'b'].tag, 'b', 'r'); T(k.db - 8, yx + 32, word('xv' + n + 'b'), wc('xv' + n + 'b'), 'r'); var lm = (k.da + k.db) / 2, ok = locks(['swap' + n, 'hh' + n], lm, yx); elec([[k.da + 25, yx], [lm - 13, yx]], ok); elec([[lm + 13, yx], [k.db - 25, yx]], ok); }
     if (v.lines[hd]) { arrow(hd, (A.hx + k.db) / 2 + 40, y.hdr, 'l'); if (!two || !A.lanes) T((A.hx + k.db) / 2 - 20, y.hdr - 5, sz(hd), 'n', 'm'); } arrow('in_' + n + 'a', k.da, (yx + k.in_) / 2 + 6, 'd'); noz(s0 - 6, k.in_); [k.db, k.blk, k.psv].forEach(function (X, i) { if (i !== 1 || A.route[two ? 'blanket2' : 'blanket']) noz(X, tt - 5 + (i === 2 ? 3 : i), 1); });
     // switches, left
     var ya = k.ya, yc = A.y.low - 38, yb = (ya + yc) / 2, trip = function (g) { return Rg.tripText(v.trips[g], fmt); }, hi = v.trips['LSHH-' + n], lo = v.trips['LSLL-' + n];
     function row(tags, Y0, text, il, from) { var X = tags.length > 1 || few ? k.pair : k.pair - R0, nt = few ? 1 : tags.length, yt = Math.min(Y0, tb - 9); tap(Y0 - yt > R0 - 3 ? [[X, Y0], [X, yt], [s0 + (yt > tb - sh ? 4 : 0), yt]] : [[X, yt], [s0 + (yt > tb - sh ? 4 : 0), yt]]); inst(tags, X, Y0, text); if (!few) T(X + 23, Y0 + 33, from || '', 'n'); if (lock(il, k.lock, Y0)) elec([[k.lock + 13, Y0], [X - nt * R0, Y0]]); else elec([]); }
-    row(['PSHH-' + n, 'PAH-' + n], ya, trip('PSHH-' + n) || rd(t + '.p'), 'esd'); row(['LSHH-' + n, 'LAH-' + n], yb, hi ? trip('LSHH-' + n) : null || rd('lvl.' + t + 'a'), two ? 'hh202' : 'esd', hi && !one ? hi.from : ''); row(['LSLL-' + n], yc, lo ? trip('LSLL-' + n) : '', 'll' + n, lo && !one ? lo.from : '');
+    row(['PSHH-' + n, 'PAH-' + n], ya, trip('PSHH-' + n) || rd(t + '.p'), 'esd'); row(['LSHH-' + n, 'LAH-' + n], yb, hi ? trip('LSHH-' + n) : '', two ? 'hh202' : 'esd', hi && !one ? hi.from : ''); row(['LSLL-' + n], yc, lo ? trip('LSLL-' + n) : '', 'll' + n, lo && !one ? lo.from : '');
     // relief, tank gas, pressure control
     var sec = two && A.lanes, yv = sec ? y.lp2 : y.lp, pc = k.pc; valve(ids[1], k.psv, y.psv, 'h'); arrow(ids[6], pc + 20, y.psv, 'r'); named(ids[1], k.psv + 15, y.psv - 6, 'l', true); var wd1 = tw(v.valves[ids[1]].tag, 11, true) + tw(word(ids[1]), 11, true); var over = yv < y.psv; if (!few) T(over ? k.psv + 15 : k.psv + 27 + wd1, over ? y.psv + 13 : y.psv - 6, lim('PSV-' + n) ? 'set ' + lim('PSV-' + n) : '');
     valve(ids[0], pc, yv, 'h', 'd'); named(ids[0], pc + 14, yv + (few && sec ? -5 : 17), 'l', true); if (!few) T(pc - 62, over ? yv - 5 : yv + 13, sz(ids[5]), 'n', 'm'); var yp = Math.max(ya, y.lp + 49); tap([[s1, yp], [pc, yp]]); if (!few) inst(['PI'], k.pi, yp, rd(t + '.p')); inst([ids[3]], pc, yp, rd(t + '.p')); pneu([[pc, yp - R0], [pc, yv + 23]], 12); if (!few) setAt(ids[3], pc + 24, yp - 2);
@@ -547,27 +550,29 @@ function fitBox(v, w, h) {
   k = Math.min(1.3, k); return { w: w / k, h: h / k, k: k, few: few, small: small };
 }
 function mount(el, o) {
-  var doc = el.ownerDocument || G.document, D = G.WTS_simView, over = false, paused = false, W = 0, H = 0, ins = o.insets, root, svg, scr, car, A = null, view = null, last = null, tV = -1e9, tN = -1e9, dirty = true, z = 1, cx = 0.5, cy = 0.5, own = false, sel = null, full = !!(o.options && o.options.sheet), vb = null, ro = null, words = {}, selEl, geo = '';
+  var doc = el.ownerDocument || G.document, D = G.WTS_simView, over = false, paused = false, W = 0, H = 0, ins = o.insets, root, svg, scr, car, A = null, view = null, last = null, tV = -1e9, tN = -1e9, dirty = true, z = 1, ax = 1, cx = 0.5, cy = 0.5, own = false, sel = null, selD = '', full = !!(o.options && o.options.sheet), vb = null, ro = null, words = {}, selEl, geo = '';
   var say = { fmt: o.fmt, parts: o.fmtParts }, stats = { quality: 'high', drawCalls: 0, triangles: 0, dpr: 1, lowPerf: false, cpuMs: 0, writes: 0 };
   // numbers are written at most 4 times a second, states at most 10: between two passes of numbers a text of the same place keeps its number
   var now = function () { return G.performance && G.performance.now ? G.performance.now() : 0; };
-  // z = zoom, cx, cy = the middle of what is in sight as shares of the sheet, own = the user has moved it
-  function win() { var w = vb[0] / z, h = vb[1] / z; return [Math.max(0, Math.min(vb[0] - w, cx * vb[0] - w / 2)), Math.max(0, Math.min(vb[1] - h, cy * vb[1] - h / 2)), w, h]; }
+  // z = zoom, ax = how many box widths the sheet is wide at zoom 1 (over 1 only on a phone), cx, cy = the middle of what is in sight as shares of the sheet, own = the user has moved it
+  function win() { var w = vb[0] / z / ax, h = vb[1] / z; return [Math.max(0, Math.min(vb[0] - w, cx * vb[0] - w / 2)), Math.max(0, Math.min(vb[1] - h, cy * vb[1] - h / 2)), w, h]; }
   function setBox() { if (!svg || !vb) return; svg.setAttribute('viewBox', win().map(r1).join(' ')); }
   function room() { return [Math.max(60, W - ins.left - ins.right), Math.max(60, H - ins.top - ins.bottom)]; }
   // more zoom = more room = more texts. Where even the smallest step has letters under 11 px (a phone) the sheet opens on a part of it
-  function plan(v) { var b = room(), q = fitBox(v, b[0] * z, b[1] * z); if (!own && q.small && q.k < 1) { z = Math.min(3, 1 / fitBox(v, b[0], b[1]).k); q = fitBox(v, b[0] * z, b[1] * z); aim = true; } return q;
+  function plan(v) { var b = room(), q; if (!own) { z = ax = 1; } q = fitBox(v, b[0] * ax * z, b[1] * z); if (!own && q.small && q.k < 1) { q = tiny(v); ax = Math.min(3, Math.max(1, q.w / b[0])); z = Math.min(3, Math.max(1, q.h / b[1])); q = fitBox(v, b[0] * ax * z, b[1] * z); aim = true; } return q;
   }
   var aim = false;
-  function goal(v) { if (sel && v.items[sel] && v.items[sel].draw !== 'absent') return sel; var bad = Object.keys(v.items).filter(function (id) { return v.items[id].status === 'alarm' && v.items[id].draw !== 'absent'; }); return bad[0] || 'separator'; }
-  function centre(id) { var q = A.picks.filter(function (p) { return p.id === id; })[0]; if (!q) return false; cx = (q.x + q.w / 2) / vb[0]; cy = (q.y + q.h / 2) / vb[1]; return true; }
+  function goal(v) { if (sel && v.items[sel] && v.items[sel].draw !== 'absent') return sel; var bad = Object.keys(v.items).filter(function (id) { return v.items[id].status === 'alarm' && v.items[id].draw !== 'absent'; }); return bad[0] || ''; }
+  function centre(id) { if (!id) { centre('surge'); var c0 = cx; centre('separator'); cx = (cx + c0) / 2; cy = 0.5; return true; } var q = A.picks.filter(function (p) { return p.id === id; })[0]; if (!q) return false; cx = (q.x + q.w / 2) / vb[0]; cy = (q.y + q.h / 2) / vb[1]; return true; }
   function draw() {
-    var t = now(), v = last; if (!v || !W || !H) return; var id = [v.key, v.src, v.sizes, W, H, ins.top, ins.bottom, ins.left, ins.right, full, z].join(), s;
+    var t = now(), v = last; if (!v || !W || !H) return; var id = [v.key, v.src, v.sizes, mid2(v), W, H, ins.top, ins.bottom, ins.left, ins.right, full, z].join(), s;
     if (full) { s = sheet(v, say, { at: clock() }); A = s.A; vb = [s.w, s.h]; } else { if (!A || geo !== id) { var q = plan(v); A = arrange(v, q); vb = [q.w, q.h]; stats.scale = q.k; } s = shapes(v, A, say, {}); }
-    stats.writes = scr.write(s.layers); if (geo !== id) { geo = id; if (aim) { aim = false; centre(goal(v)); cy = 0.55; } setBox(); } mark(); dirty = false; stats.cpuMs = now() - t; stats.shapes = scr.count();
+    stats.writes = scr.write(s.layers); if (geo !== id) { geo = id; if (aim) { aim = false; centre(goal(v)); } setBox(); } mark(); dirty = false; stats.cpuMs = now() - t; stats.shapes = scr.count();
   }
   function clock() { var l = o.getLive && o.getLive(); return l && l.at ? new Date(l.at).toLocaleString() : ''; }
-  function mark() { var q = A && sel ? A.picks.filter(function (p) { return p.id === sel; })[0] : null; selEl.setAttribute('d', q ? rect(q.x - 5, q.y - 5, q.w + 10, q.h + 10) : ''); }
+  function mark() { var q = A && sel ? A.picks.filter(function (p) { return p.id === sel; })[0] : null, d = q ? rect(q.x - 5, q.y - 5, q.w + 10, q.h + 10) : ''; if (selD !== d) { selD = d; selEl.setAttribute('d', d); } }
+  // a valve, a line or an item in another state is drawn at once (10 times a second at most); openings, levels and readings are numbers (4 times a second)
+  function turned(a, b, d) { function st(k) { return function (id) { return !a[k][id] || !b[k][id] || a[k][id].st !== b[k][id].st || a[k][id].status !== b[k][id].status; }; } return d.key || d.sizes || d.alarms || d.items.length > 0 || d.valves.some(st('valves')) || d.lines.some(st('lines')); }
   function report() {
     var live = o.getLive ? o.getLive() : null, v = rig().view(live ? null : o.getState(), live ? { live: live } : undefined), s = sheet(v, say, { at: clock() }), c = doc.createElement('canvas'); c.width = RW; c.height = RH; toCanvas(c, s, RW / s.w); return c.toDataURL('image/png');
   }
@@ -576,14 +581,14 @@ function mount(el, o) {
     frame: function (state, seconds, live) {
       if (over || paused) return; var t = now(); if (!dirty && t - tV < 100) return; tV = t;
       var v = rig().view(live ? null : state, live ? { live: live } : undefined), d = last ? rig().diff(last, v) : null; if (d && !d.any && !dirty) return;
-      if (d && !dirty && !d.key && !d.valves.length && !d.lines.length && !d.items.length && !d.alarms && t - tN < 250) return;                                      // only numbers have moved: 4 times a second
+      if (d && !dirty && t - tN < 250 && !turned(last, v, d)) return;
       last = view = v; tN = t; draw();
     },
     setPaused: function (b) { paused = !!b; if (!b) { tV = -1e9; dirty = true; } }, resize: function () { if (over || !el.clientWidth || !el.clientHeight) return; if (el.clientWidth === W && el.clientHeight === H) return; W = el.clientWidth; H = el.clientHeight; place(); },
     setInsets: function (i) { if (over || !i) return; ins = i; place(); }, setInteraction: function () {}, select: function (id) { if (over) return; sel = id || null; if (A) mark(); },
-    focus: function (id) { if (over || !A) return false; var q = A.picks.filter(function (p) { return p.id === id; })[0]; if (!q) return false; own = true; if (!full) { var b = room(), n = need(last, true); z = Math.max(z, Math.min(6, Math.max(1.4, Math.max(n.w / b[0], n.h / b[1])))); A = null; draw(); } else z = Math.max(z, 1.8); centre(id); setBox(); return true; },
-    view: function () { return h.fit(); }, fit: function () { if (over) return false; z = 1; cx = cy = 0.5; own = true; A = null; if (last) draw(); setBox(); return true; }, zoomBy: function (f) { if (over || !vb || !(f > 0)) return false; own = true; z = Math.max(1, Math.min(8, z * f)); if (!full) A = null; if (last) draw(); setBox(); return true; },
-    setOverlay: function () { return false; }, setLabels: function () { return false; }, setQuality: function () { return false; }, setAutoOrbit: function () { return false; }, setOption: function (n, x) { if (over || n !== 'sheet') return false; full = !!x; A = null; z = 1; own = false; place(); return true; }, setReducedMotion: function () {},
+    focus: function (id) { if (over || !A) return false; var q = A.picks.filter(function (p) { return p.id === id; })[0]; if (!q) return false; own = true; if (!full) { var b = room(), n = need(last, true); z = Math.max(z, Math.min(6, Math.max(1.4, Math.max(n.w / b[0] / ax, n.h / b[1])))); A = null; draw(); } else z = Math.max(z, 1.8); centre(id); setBox(); return true; },
+    view: function () { return h.fit(); }, fit: function () { if (over) return false; z = ax = 1; cx = cy = 0.5; own = true; A = null; if (last) draw(); setBox(); return true; }, zoomBy: function (f) { if (over || !vb || !(f > 0)) return false; own = true; z = Math.max(1, Math.min(8, z * f)); if (!full) A = null; if (last) draw(); setBox(); return true; },
+    setOverlay: function () { return false; }, setLabels: function () { return false; }, setQuality: function () { return false; }, setAutoOrbit: function () { return false; }, setOption: function (n, x) { if (over || n !== 'sheet') return false; full = !!x; A = null; z = ax = 1; own = false; place(); return true; }, setReducedMotion: function () {},
     refreshUnits: function () { if (over) return; dirty = true; if (last) draw(); }, snapshot: function () { return over ? null : car.snapshot(); },
     legend: function () { return { mode: 'phase', min: 0, max: 0, unit: '', stops: [], services: [], signs: [{ label: 'Heavy line with arrow: flowing', sign: '➤' }, { label: 'Thin line: no flow now', sign: '─' }, { label: 'White valve: open', sign: '▷◁' }, { label: 'Dark valve: shut', sign: '▶◀' }, { label: 'Grey valve: not simulated', sign: '▷◁' }] }; },
     dispose: function () { if (over) return; over = true; if (ro) ro.disconnect(); if (car) car.end(); if (root && root.parentNode) root.parentNode.removeChild(root); root = svg = scr = last = view = A = null; }
