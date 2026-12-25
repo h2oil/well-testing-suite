@@ -813,15 +813,7 @@ const PRiSM_SHELL = (function () {
         // layer may already have created window.PRiSM with an empty table).
         if (!mrateLoaded) {
             mrateLoaded = true;
-            if (!P.multiRate.length) try {
-                const raw = localStorage.getItem('wts_prism_mrate');
-                const arr = raw ? JSON.parse(raw) : null;
-                if (Array.isArray(arr)) {
-                    const rows = arr.filter(r => r && isFinite(r.t) && isFinite(r.q)).map(r => ({ t: +r.t, q: +r.q }));
-                    // A lone {t:0, q:0} row is the old editor's placeholder, not a schedule.
-                    P.multiRate = (rows.length === 1 && rows[0].t === 0 && rows[0].q === 0) ? [] : rows;
-                }
-            } catch (e) { /* ignore */ }
+            if (!P.multiRate.length) P.multiRate = PRiSM_storedRates();
         }
         if (typeof P.setTab !== 'function')   P.setTab   = function (n) { return setTab(n); };
         if (typeof P.setMode !== 'function')  P.setMode  = function (m) { return setMode(m); };
@@ -2286,6 +2278,19 @@ function PRiSM_renderMultiRateRows() {
         };
     });
 }
+
+// The stored rate table ('wts_prism_mrate') as rows [{t, q}]; [] when there is none.
+function PRiSM_storedRates() {
+    try {
+        const raw = localStorage.getItem('wts_prism_mrate');
+        const arr = raw ? JSON.parse(raw) : null;
+        if (!Array.isArray(arr)) return [];
+        const rows = arr.filter(r => r && isFinite(r.t) && isFinite(r.q)).map(r => ({ t: +r.t, q: +r.q }));
+        // A lone {t:0, q:0} row is the old editor's placeholder, not a schedule.
+        return (rows.length === 1 && rows[0].t === 0 && rows[0].q === 0) ? [] : rows;
+    } catch (e) { return []; }
+}
+if (typeof window !== 'undefined') window.PRiSM_storedRates = PRiSM_storedRates;
 
 // The user edits the rate table: the flow periods, the rate q and the test type of every result can change.
 // PRiSM_ratesBefore() keeps the steps in use before the first keystroke; PRiSM_ratesEdited() compares and tells the

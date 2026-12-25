@@ -869,7 +869,7 @@
                 source: lf.source || 'regression', modelKey: lf.modelKey, phys: phys, kind: lf.kind || 'pressure',
                 params: lf.params || null, eur: rateEUR(lf),
                 ci95: lf.ci95 || {}, r2: lf.r2, rmse: lf.rmse, aic: lf.aic, dAIC: lf.dAIC,
-                converged: lf.converged, stale: !!lf.stale, pRefSource: lf.pRefSource,
+                converged: lf.converged, stale: !!lf.stale, staleWhy: lf.staleWhy || '', pRefSource: lf.pRefSource,
                 identifiable: lf.identifiable || null, frozen: isArr(lf.frozen) ? toArr(lf.frozen) : [],
                 held: isArr(lf.heldFixed) ? toArr(lf.heldFixed) : []
             };
@@ -930,7 +930,7 @@
         var prs0 = (ad && ad.ok && ad.pRefSource) || (lf && lf.pRefSource);
         var shutRef = (info.testType === 'buildup' || info.testType === 'falloff') && prs0 && prs0 !== 'pi' && prs0 !== 'first-sample' && prs0 !== 'extrapolated';
         // A decline on rates alone uses neither the pressure nor the well and fluid inputs: no checks on them there
-        var rateOnly = hasData && !(isArr(ds.p) && ds.p.length) && ((G.PRiSM && G.PRiSM.mode === 'decline') || (lf && lf.kind === 'rate'));
+        var rateOnly = hasData && !(isArr(ds.p) && ds.p.length) && !!(G.PRiSM && G.PRiSM.mode === 'decline');
         var defl = (well.defaulted || []).filter(function (k) { return !(shutRef && k === 'pi'); });
         if (hasData && defl.length && !rateOnly) {
             W.push({
@@ -951,12 +951,11 @@
             W.push({ id: 'pref', level: 'warn', action: 'data', text: 'Reference pressure extrapolated to t = 0 — skin may be biased. Enter pi to confirm.' });
         }
         if (lf && lf.stale) {
-            W.push({ id: 'stale', level: 'warn', action: 'analyse', text: 'Fit is out of date (data, period or model changed).' });
+            W.push({ id: 'stale', level: 'warn', action: 'analyse', text: lf.staleText || 'Fit is out of date (data, period or model changed).' });
         }
         // the fit belongs to the other kind of period (a build-up fit beside a chosen drawdown)
-        if (lf && !lf.stale && ad && ad.ok && lf.testType && ad.testType && lf.testType !== ad.testType) {
-            W.push({ id: 'stale', level: 'warn', action: 'analyse', text: 'The fit was made on the ' + lf.testType + ', not on the period shown.' });
-        }
+        var perNote = typeof G.PRiSM_fitPeriodNote === 'function' ? G.PRiSM_fitPeriodNote(lf, ad) : '';
+        if (perNote) W.push({ id: 'stale', level: 'warn', action: 'analyse', text: perNote });
         if (lf && lf.converged === false) {
             W.push({ id: 'noconv', level: 'warn', text: 'Fit did not converge — treat it as a starting point and refine.' });
         }
@@ -974,7 +973,7 @@
             });
         }
         // line k against the model k: more than 10 % apart is worth a look (one of them is not reading radial flow)
-        if (info.semilog && info.fit && isNum(info.semilog.k) && isNum(info.fit.phys && info.fit.phys.k) && info.fit.phys.k > 0 &&
+        if (info.semilog && info.fit && info.fit.staleWhy !== 'inputs' && info.fit.staleWhy !== 'data' && isNum(info.semilog.k) && isNum(info.fit.phys && info.fit.phys.k) && info.fit.phys.k > 0 &&
             Math.abs(info.semilog.k / info.fit.phys.k - 1) > 0.10 && !(info.fit.modelKey === 'radialComposite')) {
             W.push({ id: 'slvsmodel', level: 'warn', text: 'Straight-line k ' + fmt(info.semilog.k) + ' md and model k ' + fmt(info.fit.phys.k) + ' md differ by ' +
                 fmtFixed(100 * Math.abs(info.semilog.k / info.fit.phys.k - 1), 0) + ' %: check the radial-flow window and the model.' });
@@ -1120,7 +1119,7 @@
                 else if (isNum(sl.DR)) srows.push(kvRow('DR', fmtFixed(sl.DR, 2)));
                 if (isNum(sl.J)) srows.push(kvRow('J', fmt(sl.J) + (info.fluid === 'gas' ? ' Mscf/d/psi' : ' STB/d/psi')));
             } else srows.push(kvRow('Note', 'indicative — see the checks; Δp_skin, FE and J are not shown'));
-            if (sl.needs && sl.needs.length) srows.push(kvRow('Δp_skin, FE, J', '—', 'enter ' + sl.needs.map(function (k) { return WELL_LABEL[k] || k; }).join(', ') + ' (default now; k and S use them too)'));
+            if (sl.needs && sl.needs.length && !sl.indicative) srows.push(kvRow('Δp_skin, FE, J', '—', 'enter ' + sl.needs.map(function (k) { return WELL_LABEL[k] || k; }).join(', ') + ' (default now; k and S use them too)'));
             if (isNum(sl.pStar)) srows.push(kvRow('p*', fmt(sl.pStar, 5) + ' psia'));
             h.push('<div class="prism-rail-sec" id="prism_rail_semilog"><div class="prism-rail-h"><span>Straight line' +
                 (sl.method ? ' · ' + esc(String(sl.method).toUpperCase()) : '') + (sl.indicative ? ' · indicative' : '') + '</span>' + sourceChip('semilog') + '</div>' +

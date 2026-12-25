@@ -590,7 +590,8 @@ function _skinBlock(c, res) {
     return _skinGate(c, res, _skinBlockAll(c, res));
 }
 // ΔpS, FE, DR, J and rw′ are not results while an input they need is still a default value (34 PRiSM_skinNeeds): they are
-// left out and the block says which inputs to enter.
+// left out and the block says which inputs to enter. The same for a fit made on other inputs or another record: the old kh
+// with the rate and pressures of now is no result.
 function _skinNeedText(c, res) {
     if (typeof G.PRiSM_skinNeeds !== 'function') return '';
     var a = c.adata || {}, w = c.well || {}, nd = null;
@@ -598,10 +599,12 @@ function _skinNeedText(c, res) {
     return nd && nd.keys.length ? nd.text : '';
 }
 function _skinGate(c, res, s) {
+    var f = c.fit, old = f && (f.staleWhy === 'inputs' || f.staleWhy === 'data');
     var need = s ? _skinNeedText(c, res) : '';
-    if (!need) return s;
+    if (!s || !(need || old)) return s;
     ['dpS', 'FE', 'DR', 'J', 'J_ideal', 'rwa', 'CDe2S', 'dmS'].forEach(function (k) { s[k] = NaN; });
     s.need = need;
+    s.why = old ? 're-run the fit, its ' + (f.staleWhy === 'inputs' ? 'inputs' : 'data') + ' have changed' : 'enter ' + need;
     return s;
 }
 function _skinBlockAll(c, res) {
@@ -954,6 +957,9 @@ function reportData() {
         fit: fit, stale: !!(fit && fit.stale), units: _units(w.fluid),
         warnings: [], well: w
     };
+    // one sentence for every output: the fit does not belong to what is shown
+    model.check = model.stale ? (fit.staleText || 'The fit was made on different data or a different model. Re-run the fit before relying on these numbers.')
+        : (fit && typeof G.PRiSM_fitPeriodNote === 'function' ? G.PRiSM_fitPeriodNote(fit, a) : '');
     if (fit && Array.isArray(fit.warnings)) model.warnings = model.warnings.concat(fit.warnings);
     if (a && Array.isArray(a.warnings)) model.warnings = model.warnings.concat(a.warnings);
     model.warnings = model.warnings.filter(function (x, i, arr) { return x && arr.indexOf(x) === i; }).map(String);
@@ -1165,7 +1171,7 @@ function _paramRows(c) {
         if (v == null) return;
         var num = _isNum(v);
         rows.push({
-            key: key, label: label || key, unit: unit && unit !== '-' ? unit : '',
+            key: key, label: label || key, unit: unit === 'rate' ? _units((c.well || {}).fluid).q : (unit && unit !== '-' ? unit : ''),
             value: num ? v : (Array.isArray(v) ? '(' + v.length + ' items)' : String(v)),
             lo: Array.isArray(ci[key]) ? ci[key][0] : NaN, hi: Array.isArray(ci[key]) ? ci[key][1] : NaN,
             frozen: !!(st.paramFreeze && st.paramFreeze[key]),
@@ -1258,6 +1264,10 @@ function _resultRows(m, c) {
     function dflt(k) {
         var pv = (c.well && c.well.provenance) || {};
         var d = (USES[k] || []).filter(function (x) { return pv[x] === 'default' && !(x === 'B' && gasM && k !== 'C'); });
+        // a fit keeps the defaults it was made with until it is run again
+        var fd = (m.fit && Array.isArray(m.fit.defaultsUsed) && m.fit.defaultsUsed) || [];
+        fd.forEach(function (x) { if (d.indexOf(x) < 0 && (USES[k] || []).indexOf(x) >= 0 && !(x === 'B' && gasM && k !== 'C')) d.push(x); });
+        d = (USES[k] || []).filter(function (x) { return d.indexOf(x) >= 0; });
         return d.length ? 'uses default ' + d.map(function (x) { return x === 'mu' ? 'μ' : x === 'phi' ? 'φ' : x; }).join(', ') : '';
     }
     function note(k) { return [idf[k] === false ? 'not resolved by the data' : '', dflt(k)].filter(Boolean).join('; '); }
@@ -1287,9 +1297,9 @@ function _resultRows(m, c) {
     }
     add('rinv', 'Radius of investigation (end of data)', r.rinv, 'ft', 4, NaN, NaN, 'derived', dflt('rinv'));
     var s = m.skin;
-    if (s && s.need) {
+    if (s && s.why) {
         [['dpS', 'Pressure drop due to skin ΔpS'], ['FE', 'Flow efficiency FE'], ['J', 'Productivity index J']].forEach(function (x) {
-            rows.push({ key: x[0], label: x[1], value: NaN, text: 'not shown: enter ' + s.need, unit: '', sig: 3, lo: NaN, hi: NaN, source: 'derived', note: '' });
+            rows.push({ key: x[0], label: x[1], value: NaN, text: 'not shown: ' + s.why, unit: '', sig: 3, lo: NaN, hi: NaN, source: 'derived', note: '' });
         });
     }
     if (s) {
@@ -1317,7 +1327,7 @@ function reportResults() {
         stale: m.stale, converged: f ? f.converged : undefined, iterations: f ? _num(f.iterations) : NaN,
         r2: f ? f.r2 : NaN, rmse: f ? f.rmse : NaN, rmseUnit: m.kind === 'rate' ? m.units.q : 'psi', aic: f ? f.aic : NaN,
         k: r.k, kh: r.kh, C: r.C, Cd: r.Cd, S: r.S, pi: _num(r.pi, r.piInput), xf: r.xf, Lh: r.Lh, rinv: r.rinv,
-        skinNeed: s.need || '', dpS: s.dpS, FE: s.FE, DR: s.DR, J: s.J, J_ideal: s.J_ideal, rwa: s.rwa, ci: r.ci || {},
+        check: m.check, skinNeed: s.need || '', dpS: s.dpS, FE: s.FE, DR: s.DR, J: s.J, J_ideal: s.J_ideal, rwa: s.rwa, ci: r.ci || {},
         narrative: m.interp ? m.interp.narrative : '', semilog: m.semilog, decline: m.decline,
         testType: m.header.testType, units: m.units
     };
@@ -1666,7 +1676,7 @@ function buildReportHTML(opts) {
         h += '<div class="rp-note n-amber"><b>No data.</b>Load pressure or rate data in PRiSM before issuing a report.</div>';
         return h;
     }
-    if (m.stale) h += '<div class="rp-note n-amber"><b>Check:</b>The fit was made on different data or a different model. Re-run the fit before relying on these numbers.</div>';
+    if (m.check) h += '<div class="rp-note n-amber"><b>Check:</b>' + _esc(m.check) + '</div>';
     if (!m.fit) h += '<div class="rp-note n-blue"><b>No model fit yet.</b>Results below come from the straight-line analysis and inputs only.</div>';
 
     // Key results
@@ -1771,8 +1781,8 @@ function _vol(v, u, bare) {
     var s = Math.round(v).toString(); if (!_f47dc()) s = s.replace(/\B(?=(\d{3})+(?!\d))/g, ',');
     return bare ? s : s + ' ' + ((u && u.vol) || 'STB');
 }
-function _declineHTML(d, u, pdf) {
-    var pairs = [
+function _declinePairs(d, u) {
+    return [
         ['Initial rate qi', _fmt(d.qi, 4) + ' ' + u.q], ['Initial decline Di', _fmt(d.Di, 3) + ' 1/d'],
         ['Annual nominal decline', _isNum(d.Di_yr) ? _fmt(d.Di_yr, 3) + ' 1/yr' : ''],
         ['Effective annual decline', _isNum(d.De) ? _fmt(100 * d.De, 3) + ' %' : ''], ['b-factor', _fmt(d.b, 3)],
@@ -1781,6 +1791,9 @@ function _declineHTML(d, u, pdf) {
         ['Produced to date', _vol(d.Np_hist, u)], [d.eurLabel, _vol(d.EUR, u)], ['Remaining', _vol(d.remaining, u)],
         ['Low / mid / high (P90 / P50 / P10)', _isNum(d.P50) ? _vol(d.P90, u, true) + ' / ' + _vol(d.P50, u, true) + ' / ' + _vol(d.P10, u) : '']
     ];
+}
+function _declineHTML(d, u, pdf) {
+    var pairs = _declinePairs(d, u);
     if (pdf) {
         return '<section class="rp-sec rp-out"><h2>Decline results</h2>' + _rpKV(pairs) +
             d.warnings.map(function (x) { return '<div class="rp-note n-amber">' + _esc(x) + '</div>'; }).join('') + '</section>';
@@ -1822,7 +1835,7 @@ function _skinHTML(m, pdf) {
     var s = m.skin || {}, pairs = [];
     if (m.skin) {
         pairs = [
-            ['Skin S', _fixed(s.S, 2)], ['ΔpS, FE, DR and J', s.need ? 'not shown: enter ' + s.need + ' (default values now)' : ''],
+            ['Skin S', _fixed(s.S, 2)], ['ΔpS, FE, DR and J', s.why ? 'not shown: ' + s.why + (/^enter/.test(s.why) ? ' (default values now)' : '') : ''],
             ['Pressure drop due to skin ΔpS', _isNum(s.dpS) ? _fmt(s.dpS, 3) + ' psi' : ''],
             ['Flow efficiency FE', _fmt(s.FE, 3)], ['Damage ratio DR', _fmt(s.DR, 3)],
             ['Productivity index J', _isNum(s.J) ? _fmt(s.J, 3) + ' ' + m.units.J : ''],
@@ -1943,7 +1956,7 @@ function _tabHTML(m) {
             '<div class="prism-rpt-actions"><button type="button" class="btn btn-secondary" id="prism_report_goto_data">Go to Data</button></div>');
         return h + '</div>';
     }
-    if (m.stale) h += _warnHTML('This fit was made on different data or a different model. Re-run the fit before issuing the report.');
+    if (m.check) h += _warnHTML(m.check);
     if (!m.fit) {
         h += _card('No model fit yet', '<div class="prism-rpt-note">Run a fit on step ④ (Model &amp; fit) to add field-unit results with confidence intervals.</div>' +
             '<div class="prism-rpt-actions"><button type="button" class="btn btn-secondary" id="prism_report_goto_fit">Go to Model &amp; fit</button></div>');
@@ -2204,8 +2217,10 @@ function hostExportReport(title, html, subtitle) {
 // header, inputs, result rows with their numbers, straight-line block, warnings, extra sections), through the host WTS_report (read at call
 // time; absent → no line). Edit detection only ("Check report"), never a signature; a 'report' journal entry records it.
 function _fingerprintModel(m, title) {
-    return { format: 'prism', title: String(title || ''), header: m.header, model: m.model ? m.model.key : null, inputs: m.inputs, results: m.results,
+    var o = { format: 'prism', title: String(title || ''), header: m.header, model: m.model ? m.model.key : null, inputs: m.inputs, results: m.results,
         semilog: m.semilog, warnings: m.warnings, extra: m.extra, stale: !!m.stale };
+    if (m.check && !m.stale) o.check = m.check;
+    return o;
 }
 function _fingerprintHTML(m, title) {
     var R = G.WTS_report;
@@ -2288,9 +2303,10 @@ function reportModel(opts) {
     if (!m.hasData) secs.push({ title: 'No data', items: [{ type: 'note', sem: 'amber', text: '⚠ Load pressure or rate data in PRiSM before issuing a report.', kind: 'result' }] });
     else {
         if (legacy) {
-            if (m.stale) secs.push({ title: 'Check', items: [{ type: 'note', sem: 'amber', text: '⚠ The fit was made on different data or a different model. Re-run the fit before relying on these numbers.', kind: 'result' }] });
+            if (m.check) secs.push({ title: 'Check', items: [{ type: 'note', sem: 'amber', text: '⚠ ' + m.check, kind: 'result' }] });
             if (m.results.length) secs.push({ title: 'Key results (field units)', items: [{ type: 'table', kind: 'result', head: ['Quantity', 'Value ± 95 % CI', 'Unit', 'Source'],
                 rows: m.results.map(function (r) { var v = _valueStr(r); return [{ t: r.label }, { t: v.full }, { t: r.unit || '–' }, { t: _sourceLabel(r.source) + (r.note ? ' (' + r.note + ')' : '') }]; }) }] });
+            if (m.decline) secs.push({ title: 'Decline results', items: _rmKV(_declinePairs(m.decline, u)).concat(m.decline.warnings.map(function (x) { return { type: 'note', sem: 'amber', text: '⚠ ' + x, kind: 'result' }; })) });
             if (m.stats || m.tc) secs.push({ title: 'Fit quality', items: _rmKV(_statsPairs(m)) });
             if (m.interp && (m.interp.narrative || m.interp.actions.length)) {
                 secs.push({ title: 'Interpretation', items: (m.interp.narrative ? [{ type: 'note', title: 'Interpretation', text: m.interp.narrative, kind: 'result' }] : [])
@@ -2399,7 +2415,12 @@ function _hdrExport(run) {
 function _hdrCSV() {
     // a workspace mode with its own results (DFIT) exports its own data file, as its Export menu does
     var ext = _modeExt(), it = ext && Array.isArray(ext.exportItems) ? ext.exportItems.filter(function (x) { return x && typeof x.fn === 'function'; })[0] : null;
-    return ext ? (it ? it.fn() : (_hdrStatus('This mode has no CSV export.', true), false)) : exportCSV();
+    if (!ext) return exportCSV();
+    if (!it) { _hdrStatus('This mode has no CSV export.', true); return false; }
+    var r = it.fn();
+    if (r && r.ok !== false) return r;
+    _hdrStatus('Nothing to export yet: ' + ((r && (r.reason || (r.errors && r.errors[0]))) || 'load a record for this mode and press ▶ Analyse first.'), true);
+    return false;
 }
 function _hdrJSON() {
     var m = reportModel(), name = 'PRiSM_' + _slug(m.title || 'report') + '_' + _today().slice(0, 10) + '.json', text = JSON.stringify(m, null, 2);

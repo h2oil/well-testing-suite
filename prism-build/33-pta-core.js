@@ -1332,6 +1332,74 @@ function _normaliseFit(fit) {
     return f;
 }
 
+// What a pressure fit rests on, kept with it (fit.inputs): the rate steps, the well and fluid inputs, which of them were
+// default values, and the flow period. A change of any of them puts the fit out of date: its k and S belong to the old
+// inputs, and Δp_skin, FE or J worked out from the old kh and the new rate would be neither. The rate column of the record
+// itself is covered by the dataset mark. inputs: null = not known (a fit stored by an earlier release).
+var FIT_NAME = { q: 'q', B: 'B', mu: 'μ', ct: 'ct', h: 'h', phi: 'φ', rw: 'rw', pi: 'pi', tp: 'tp', tShut: 'shut-in time', pwf0: 'pwf at shut-in', fluid: 'fluid' };
+function _same(a, b) {
+    if (a == null || b == null) return a == null && b == null;
+    if (_num(a) && _num(b)) return Math.abs(a - b) <= 1e-9 * Math.max(Math.abs(a), Math.abs(b));
+    return a === b;
+}
+function _sameSteps(a, b) {
+    if (!a || !b || a.length !== b.length) return !a && !b;
+    for (var i = 0; i < a.length; i++) if (!_same(a[i].t, b[i].t) || !_same(a[i].q, b[i].q)) return false;
+    return true;
+}
+function _fitInputs(f) {
+    var ds = G.PRiSM_dataset, st = G.PRiSM_state || {};
+    if (!ds || !_isArr(ds.t) || !ds.t.length) return null;
+    var ri = _rateInfo(ds, st.activePeriod), w = _wellCore(ri.qFlow), pv = w.provenance, o = {};
+    ['q', 'B', 'mu', 'ct', 'h', 'phi', 'rw', 'pi', 'tp', 'tShut', 'pwf0', 'fluid'].forEach(function (k) { o[k] = w[k] == null ? null : w[k]; });
+    o.qData = pv.q === 'dataset';
+    o.rates = _multiRateSteps();
+    // the period of the fit is the one shown now, unless the fit says it is of the other kind (picked while a job ran)
+    var shut = !!(ri.period && ri.period.type === 'shut-in');
+    o.period = !f.testType || shut === (f.testType === 'buildup' || f.testType === 'falloff') ? ri.periodIndex : null;
+    o.def = WELL_KEYS.filter(function (k) { return pv[k] === 'default'; });
+    return o;
+}
+// → {changed: [names], text} of a fit against the inputs of now; changed is empty while the fit still holds.
+function _fitChanges(f) {
+    var none = { changed: [], def: [], text: '' };
+    if (!f || f.kind === 'rate') return none;
+    var s = G.PRiSM_pvt || {}, was = f.inputs, ch = [], def;
+    var w = _wellCore(null), now = w.provenance;
+    if (!was) {
+        // an earlier release kept only the names of the default inputs: entered since, the old values are not known
+        def = _isArr(f.inputsDefaulted) ? Array.prototype.slice.call(f.inputsDefaulted) : [];
+        ch = def.filter(function (k) { return now[k] !== 'default'; });
+        if (!ch.length) return { changed: [], def: def, text: '' };
+    } else {
+        def = _isArr(was.def) ? Array.prototype.slice.call(was.def) : [];
+        var mr = _multiRateSteps(), rates = !_sameSteps(was.rates, mr);
+        if (rates && !(was.rates && mr) && f.datasetHash === _dsHash(G.PRiSM_dataset)) {      // table against rate column: the same steps are the same rates
+            var S = _cleanSeries(G.PRiSM_dataset);
+            rates = !(S.Q && _sameSteps(was.rates || mr, _stepsFromData(S.T, S.Q)));
+        }
+        if (rates) ch.push('rates');
+        if (!rates && !(was.qData && s.qFromData !== false) && !_same(was.q, _num(s.q) ? s.q : null)) ch.push('q');
+        ['fluid', 'h', 'B', 'mu', 'phi', 'ct', 'rw'].forEach(function (k) { if (!_same(was[k], w[k] == null ? null : w[k])) ch.push(k); });
+        // pi counts only where Δp is measured from it (or from the stand-in used while it was missing)
+        if (/^(pi|first-sample|extrapolated)$/.test(f.pRefSource || '') && !_same(was.pi, w.pi)) ch.push('pi');
+        if (f.testType === 'buildup' || f.testType === 'falloff') ['tp', 'tShut', 'pwf0'].forEach(function (k) { if (!_same(was[k], w[k])) ch.push(k); });
+        // a default that was confirmed as it stands is an entered value: the fit holds
+        if (!ch.length) return { changed: [], def: def.filter(function (k) { return now[k] === 'default'; }), text: '' };
+    }
+    var text = ch.every(function (k) { return def.indexOf(k) >= 0; })
+        ? 'This fit was made with the default ' + def.map(function (k) { return FIT_NAME[k]; }).join(', ') + ': re-run the fit with the entered inputs.'
+        : ch.map(function (k, i) { return k === 'rates' ? (i ? 'rates' : 'Rates') : FIT_NAME[k]; }).join(', ') + ' changed since this fit: re-run the fit.';
+    return { changed: ch, def: def, text: text };
+}
+// The sentence for a fit shown beside another flow period than the one it was made on ('' when it is the same).
+G.PRiSM_fitPeriodNote = function PRiSM_fitPeriodNote(f, ad) {
+    if (!f || f.stale || f.kind === 'rate' || !ad || ad.ok === false || !f.testType || !ad.testType) return '';
+    if (f.testType !== ad.testType) return 'The fit was made on the ' + f.testType + ', not on the period shown.';
+    var p = f.inputs && f.inputs.period;
+    return _num(p) && _num(ad.periodIndex) && p !== ad.periodIndex ? 'The fit was made on period ' + (p + 1) + ' (' + f.testType + '), not on the period shown.' : '';
+};
+
 G.PRiSM_setLastFit = function PRiSM_setLastFit(fit) {
     if (!fit || typeof fit !== 'object') return null;
     var st = G.PRiSM_state = G.PRiSM_state || {};
@@ -1342,6 +1410,8 @@ G.PRiSM_setLastFit = function PRiSM_setLastFit(fit) {
     if (!_isArr(f.warnings)) f.warnings = [];
     if (f.timestamp == null) f.timestamp = _now();
     if (!f.datasetHash) f.datasetHash = _dsHash(G.PRiSM_dataset);
+    delete f.staleWhy; delete f.staleText; delete f.defaultsUsed;      // worked out on each read
+    if (f.inputs === undefined && f.kind !== 'rate') { try { f.inputs = _fitInputs(f); } catch (e0) { f.inputs = null; } }
     // Legacy mirrors so existing readers (Tab 6 results, interpretation) keep working.
     f.model = f.modelKey;
     f.R2 = f.r2; f.RMSE = f.rmse; f.AIC = f.aic; f.CI95 = f.ci95;
@@ -1362,6 +1432,15 @@ G.PRiSM_getLastFit = function PRiSM_getLastFit() {
     var h = _dsHash(G.PRiSM_dataset);
     c.stale = !!((c.datasetHash && h && c.datasetHash !== h) ||
                  (st.model && c.modelKey && st.model !== c.modelKey));
+    var other = !!(c.datasetHash && h && c.datasetHash !== h), chg = null;
+    try { chg = _fitChanges(c); } catch (e) { chg = null; }
+    c.staleWhy = other ? 'data' : (chg && chg.changed.length ? 'inputs' : (c.stale ? 'model' : ''));
+    c.staleText = c.staleWhy === 'inputs' ? chg.text : '';
+    if (c.staleWhy === 'inputs') c.stale = true;
+    if (chg) {
+        c.defaultsUsed = chg.def;
+        if (_isArr(c.inputsDefaulted) && c.inputs) c.inputsDefaulted = Array.prototype.filter.call(c.inputsDefaulted, function (k) { return chg.def.indexOf(k) >= 0; });
+    }
     if (st.semilog) c.semilog = _clone(st.semilog);
     return c;
 };
@@ -1632,8 +1711,16 @@ if (typeof G.addEventListener === 'function' && !G.__PRiSM_ptaCoreListeners) {
     });
 }
 
-// Restore on load (04 has already created PRiSM_state).
+// Restore on load (04 has already created PRiSM_state). The typed rate table comes back with it: the stored record is
+// committed at page start (19), before the PRiSM page opens, and its flow periods and straight line need the rates.
 try { if (G.PRiSM_state || _storage()) G.PRiSM_restoreState(); } catch (e) { /* ignore */ }
+try {
+    var _rates0 = typeof G.PRiSM_storedRates === 'function' ? G.PRiSM_storedRates() : [];
+    if (_rates0.length && !(G.PRiSM && _isArr(G.PRiSM.multiRate) && G.PRiSM.multiRate.length)) {
+        if (!G.PRiSM) G.PRiSM = { mode: 'transient', tab: 1, multiRate: [] };
+        G.PRiSM.multiRate = _rates0;
+    }
+} catch (e) { /* ignore */ }
 
 
 // ═══════════════════════════════════════════════════════════════

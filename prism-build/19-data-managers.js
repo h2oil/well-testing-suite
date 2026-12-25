@@ -1373,7 +1373,7 @@ function _stateSnapshot() {
     }
     if (!lf) lf = st.lastFit || null;
     out.lastFit = _clone(lf);
-    if (out.lastFit && typeof out.lastFit === 'object') delete out.lastFit.stale;
+    if (out.lastFit && typeof out.lastFit === 'object') ['stale', 'staleWhy', 'staleText', 'defaultsUsed'].forEach(function (k) { delete out.lastFit[k]; });
     if (G.PRiSM_pvt) {
         var pv = _clone(G.PRiSM_pvt);
         if (pv) delete pv._computed;
@@ -1403,6 +1403,7 @@ function _applyState(st) {
         if (st[k] !== undefined && st[k] !== null) S[k] = _clone(st[k]);
     }
     if (st.lastFit) {
+        if (st.lastFit.inputs === undefined) st.lastFit.inputs = null;      // stored by an earlier release: its inputs are not known
         if (typeof G.PRiSM_setLastFit === 'function') {
             try { G.PRiSM_setLastFit(_clone(st.lastFit)); } catch (e) { S.lastFit = _clone(st.lastFit); }
         } else {

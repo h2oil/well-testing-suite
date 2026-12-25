@@ -357,8 +357,9 @@ function _skinAnalysis(modelKey, params, meta) {
     }
     if (!_num(out.DR) && _num(out.FE) && out.FE !== 0) out.DR = 1 / out.FE;
     // not results while an input they need is still a default value (34 PRiSM_skinNeeds)
-    if (typeof G.PRiSM_skinNeeds === 'function' &&
-        G.PRiSM_skinNeeds(well, { testType: meta.testType, pRefSource: meta.pRefSource, pseudo: well.fluid === 'gas', piFitted: _num(phys.pi) }).keys.length) {
+    // nor when the fit belongs to other inputs, another record or a period at another rate
+    if (meta.hold || (typeof G.PRiSM_skinNeeds === 'function' &&
+        G.PRiSM_skinNeeds(well, { testType: meta.testType, pRefSource: meta.pRefSource, pseudo: well.fluid === 'gas', piFitted: _num(phys.pi) }).keys.length)) {
         out.FE = out.DR = out.dpS = out.J = out.J_ideal = out.rwEff = NaN;
     }
     return out;
@@ -445,7 +446,7 @@ function _confidenceLevel(tags, fitMeta) {
     var widths = withCI.map(function (t) { return _ciFractionalWidth(t.value, t.range); });
     var anyVeryWide = widths.some(function (w) { return w > 1.0; });
     var allTight = widths.length > 0 && widths.every(function (w) { return w < 0.30; });
-    if (fitMeta && fitMeta.converged === false) return 'low';
+    if (fitMeta && (fitMeta.converged === false || fitMeta.staleText)) return 'low';
     if (isFinite(r2) && r2 < 0.95) return 'low';
     if (anyVeryWide) return 'low';
     if (isFinite(dAIC) && dAIC < 2) return 'low';
@@ -710,7 +711,7 @@ G.PRiSM_interpretFit = function PRiSM_interpretFit(modelKey, params, CI95, fitMe
 function _buildCautions(tags, fitMeta, modelKnown, modelKey, skin) {
     var cautions = [];
     if (!modelKnown) cautions.push('Model "' + (modelKey || '?') + '" is not in the PRiSM registry — interpretation is generic.');
-    if (fitMeta.stale) cautions.push('The fit is out of date (data or model changed since it was run) — re-run the fit.');
+    if (fitMeta.stale) cautions.push(fitMeta.staleText || 'The fit is out of date (data or model changed since it was run) — re-run the fit.');
     if (fitMeta.converged === false) cautions.push('The fit did not converge — values are a starting point, not a result.');
     if (fitMeta.mode === 'scale') cautions.push('Well inputs are incomplete — skin cannot be identified without φ, ct and rw.');
     if (isFinite(fitMeta.iterations)) {
@@ -822,7 +823,8 @@ G.PRiSM_interpretCurrentFit = function PRiSM_interpretCurrentFit() {
             well: well, testType: testType,
             pbar: (lf.phys && _num(lf.phys.pi)) ? lf.phys.pi : (_num(lf.pRef) && (lf.pRefSource === 'pi' || lf.pRefSource === 'floated') ? lf.pRef : well.pi),
             pwf: _pwfFor(testType, well, lf),
-            pRefSource: lf.pRefSource, source: lf.source, stale: !!lf.stale, mode: lf.mode, warnings: lf.warnings,
+            pRefSource: lf.pRefSource, source: lf.source, stale: !!lf.stale, staleText: lf.staleText || '', mode: lf.mode, warnings: lf.warnings,
+            hold: lf.staleWhy === 'inputs' || lf.staleWhy === 'data' || !!(lf.inputs && _num(lf.inputs.q) && _num(well.q) && Math.abs(lf.inputs.q - well.q) > 1e-6 * Math.abs(well.q)),
             inputsDefaulted: lf.inputsDefaulted,
             geom: (st && (st.skinGeom || (st.semilog && st.semilog.geom))) || null,
             D: (st && st.semilog && _num(st.semilog.D)) ? st.semilog.D : undefined

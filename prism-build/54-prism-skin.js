@@ -1003,10 +1003,12 @@
             return m;
         }
         m.ok = true;
-        var match = matchFromFit(fit, 'homogeneous');
+        // a fit of other inputs or another record is no match for this line
+        var old = !!(fit && (fit.staleWhy === 'inputs' || fit.staleWhy === 'data'));
+        var match = old ? null : matchFromFit(fit, 'homogeneous');
         m.matchAvailable = !!match;
-        if (fit && !match) m.warnings.push(warning('noPhys', 'info', 'The current fit has no physical k and S: line vs match not checked.'));
-        if (fit && fit.stale) m.warnings.push(warning('stale', 'warn', 'The fit is for another dataset or model: re-run the fit.'));
+        if (fit && !match && !old) m.warnings.push(warning('noPhys', 'info', 'The current fit has no physical k and S: line vs match not checked.'));
+        if (fit && fit.stale) m.warnings.push(warning('stale', 'warn', fit.staleText || 'The fit is for another dataset or model: re-run the fit.'));
         if (sp.tpUnknown) {
             m.warnings.push(warning('tpUnknown', 'warn', 'Producing time unknown: the checks assume ' + sig(spec.history.tPrepend_h) +
                 ' h at the entered rate (30 days or 10 × the shut-in, the longer). p* is not shown and the flow efficiency uses pi. Enter tp or the rate history in Well & Test.'));
