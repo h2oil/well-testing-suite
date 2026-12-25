@@ -594,7 +594,7 @@
 .main[data-w=s] .pg-note{height:auto;min-height:34px;padding:4px 12px}.main[data-w=s] :is(.pg-note-t,.pg-note-in>span){white-space:normal}
 @media (hover:hover){.wts-b:hover,.v5-hdr-btn:hover{border-color:var(--accent);color:var(--accent)}.wts-b--qr:hover{color:#fff}.wts-row:hover{background:var(--bg4)}}
 @media (pointer:coarse){.wts-b,.wts-well,.v5-hdr-btn{height:36px}.wts-well{font-size:16px}.wts-b--r{min-width:40px}.wts-b--ic,.v5-hdr-btn{width:40px}.main[data-w=s] .page-header .pg-help{width:36px;height:36px}.wts-row{min-height:40px}.wts-units>.btn,.wts-units>select,.wts-dc>span{height:40px}.wts-units>select{font-size:16px}.pg-note{height:42px}.main[data-w=s] .pg-note{min-height:42px}.pg-note .wts-b,.pg-note .btn{height:36px}}
-.main[data-w] .page-header h2.is-short{font-size:0}.page-header h2.is-short::before{content:attr(data-short);font-size:18px}.main[data-w=l] .page-header h2.is-short::before{font-size:17px}.main[data-w=s] .page-header h2.is-short::before{font-size:15px}
+.main[data-w] .page-header h2.is-short{font-size:0}.page-header h2.is-short::before{content:attr(data-short);font-size:18px;display:block;overflow:hidden;text-overflow:ellipsis}.main[data-w=l] .page-header h2.is-short::before{font-size:17px}.main[data-w=s] .page-header h2.is-short::before{font-size:15px}
 /* ── 2. the left menu: shown | hidden ── */
 .sb-hide-btn,.nav-open-btn{display:none}
 @media (min-width:769px){
@@ -619,6 +619,9 @@
 @media (min-width:769px) and (max-height:520px){body.nav-off.nav-pop .sidebar-brand{position:static;padding:0;border:0;min-height:0}body.nav-off.nav-pop .sidebar-brand>:not(.sb-hide-btn){display:none}body.nav-off.nav-pop .sb-search{padding-right:112px}body.nav-off.nav-pop .sb-hide-btn{top:calc(8px + env(safe-area-inset-top));right:8px;height:34px}}
 /* narrow and very low (small phone sideways, 200 % zoom): the logo bar goes, its ☰ stands in the header */
 @media (max-width:768px) and (max-height:480px){.mob-header{display:none}.nav-open-btn{display:inline-flex}}
+/* phone: the well list stands in the logo bar (WTS_ui.layout moves it there), so the title line has the room for the page name */
+.mob-header.has-well .mob-well{display:none}.mob-header #wts_well_host{margin-left:auto;min-width:0}.mob-header .wts-well{height:36px;max-width:min(260px,calc(100vw - 230px))}@media (max-width:599px){.mob-header .wts-well{max-width:min(240px,calc(100vw - 190px));border-radius:6px}.mob-header .wts-well-b{display:none}}
+@media (max-width:768px){.sidebar-overlay{z-index:112}}
 /* ── 3. compact cards, fields, results: all pages ── */
 .card{padding:12px 14px;margin-bottom:10px}
 .card-title{font-size:12.5px;margin-bottom:8px;padding-bottom:6px}
@@ -63865,8 +63868,12 @@ _registerPanel(6, {
   // ── one function decides everything that hangs on size: width class, height class, bars, strips, what stays in view, free height ──
   function fixed(b) { b = b || $('pgBody'); var t = b && b.querySelector('.wts-top'); if (!t) return null; return b.classList.contains('wts-loose') ? t.querySelector('.wts-bar') : t; }
   function typing() { var a = D.activeElement; return !!(a && /^(INPUT|SELECT|TEXTAREA)$/.test(a.tagName) && mq('(pointer:coarse)')); }
+  function WELLS() {                                   // the well list stands in the logo bar while that bar is there (phone upright), else in the header
+    var w = $('wts_well_host'), bar = $('mobHeader'), more = $('pgMoreBtn'), up = mq('(max-width:768px) and (min-height:481px)'); if (!w || !bar || !more || (w.parentNode === bar) === up) return;
+    if (up) bar.appendChild(w); else more.parentNode.insertBefore(w, more); bar.classList.toggle('has-well', up);
+  }
   function LAYOUT() {
-    var m = MAIN(), b = $('pgBody'); if (!m || !b) return;
+    WELLS(); var m = MAIN(), b = $('pgBody'); if (!m || !b) return;
     var w = real(m) ? m.clientWidth : 1200, kw = w >= 1160 ? 'xl' : w >= 1000 ? 'l' : w >= 600 ? 'm' : 's', h = G.innerHeight || 900, kh = h <= 520 ? 'min' : h < 700 ? 'low' : 'ok';
     if (m.getAttribute('data-w') !== kw) { m.setAttribute('data-w', kw); closeMenus(); }
     if (m.getAttribute('data-h') !== kh && !typing()) m.setAttribute('data-h', kh); TITLE(kw);                  // the screen keyboard makes the window low: not while someone types
@@ -134769,82 +134776,82 @@ callouts: [{ sel: '#hist_demo_btn', n: 1 }, { sel: '#hist_root [data-seg="Time r
   'use strict';
   var G = (typeof window !== 'undefined') ? window : globalThis;
   var D = {
-    "aga3": "res-d 987 504 db91335f,view-d 1280 800 bd8959fe,view-p 780 1688 89a87668",
-    "aircomp": "view-d 1280 800 60b7528a,view-p 780 1688 0adb3a47",
-    "analogsig": "view-d 1280 800 5bfe019b,view-p 780 1688 ca8d633b",
-    "arc": "view-d 1280 800 f7b4fd42,view-p 780 1688 281e1072",
-    "bottomsup": "view-d 1280 800 c603e9cc,view-p 780 1688 763757d7",
-    "buildup": "res-d 982 345 e92ef295,view-d 1280 800 459aa729,view-p 780 1688 e4c11809,well-d 491 634 f75e7f5b",
-    "cablesz": "view-d 1280 800 baad4860,view-p 780 1688 88772be8",
-    "casing": "view-d 1280 800 c1155fd4,view-p 780 1688 3c72a40a",
-    "chem": "view-d 1280 800 55f18589,view-p 780 1688 34d254e5",
-    "cheminj": "res-d 982 634 a3fa203a,view-d 1280 800 22f23c79,view-p 780 1688 8490db74",
-    "choke": "res-d 982 302 9889039c,view-d 1280 800 da452ae0,view-p 780 1688 6cc9b440",
-    "chokecnv": "view-d 1280 800 0b0620fe,view-p 780 1688 4e972781",
-    "chokeflow": "view-d 1280 800 f422a451,view-p 780 1688 21d7edc6",
-    "chokeperf": "res-d 491 110 9b8a6c21,view-d 1280 800 cce55c2d,view-p 780 1688 fddd4a9b",
-    "clientinfo": "view-d 1280 800 9e695396,view-p 780 1688 7e604baa",
-    "complfluids": "res-d 449 203 3eacb40e,view-d 1280 800 7c309274,view-p 780 1688 d2813625",
-    "course": "ex1-view-d 1280 800 c165bd76,ex1-view-p 780 1688 8bf5f9e8,ex10-t202-d 296 349 15f1dddb,ex11-ck102-d 296 349 11233f6c,ex11-ck2d-d 980 481 86eae322,ex2-ck101-d 296 313 7cd6c075,ex2-ck3d-d 980 481 e59eb883,ex4-alarms-d 476 289 7c7145ca,ex4-scen-d 531 423 3cf424c6,ex4-v101-d 296 307 1d66f339,ex5-more-p 780 1688 5e049069,ex5-reset-d 213 93 1d456328,ex5-trends-d 980 481 f08b22dd,ex5-viewmenu-d 213 253 9a4fe9b6,ex6-events-d 476 294 4213e235,ex6-t301-d 296 349 51be7a73,ex7-t201-d 296 349 2b41542a,ex8-temp3d-d 980 481 faa378c2,ex9-ds101-d 296 349 50e11c9f",
-    "dispersion": "res-d 491 488 49eab6df,view-d 1280 800 646fa8c9,view-p 780 1688 a60611f6,weather-d 491 287 20b2d505",
-    "elec": "view-d 1280 800 e93f2161,view-p 780 1688 fe92c907",
-    "esdhi": "res-d 449 292 9aae952d,view-d 1280 800 39798abc,view-p 780 1688 3f656181",
-    "esdlo": "res-d 449 157 ffadc46a,view-d 1280 800 33138856,view-p 780 1688 a304e769",
-    "flamearr": "res-d 449 455 2e387218,view-d 1280 800 e5b6f7b4,view-p 780 1688 1f48ace4",
-    "flare": "res-d 982 621 a9d52f91,view-d 1280 800 4e7204d2,view-p 780 1688 1f29e701",
-    "flareghg": "res-d 491 348 4e7efb51,view-d 1280 800 d0fa0ba8,view-p 780 1688 3bea2ed3",
-    "flowline": "res-d 987 454 8228db6f,view-d 1280 800 06daa701,view-p 780 1688 acb3bcac",
-    "fluid": "view-d 1280 800 b0359383,view-p 780 1688 64364973",
-    "gascalc": "view-d 1280 800 46e9c574,view-p 780 1688 aef1e8df",
-    "gasdeliv": "points-d 491 591 ab6a92e0,res-d 496 596 6230e615,view-d 1280 800 c069d220,view-p 780 1688 61e13883",
-    "gaslift": "res-d 987 580 145fdf87,system-d 982 378 315e2b4d,view-d 1280 800 1f5b1e78,view-p 780 1688 406ff507",
-    "gaspvt": "card-d 491 267 47928852,card-p 756 508 5b1e98e6,view-d 1280 800 adfcfd61,view-p 780 1688 9a171395",
-    "gensz": "view-d 1280 800 e72fd96a,view-p 780 1688 54e25dbc",
-    "h2sroe": "res-d 454 445 d21c980b,view-d 1280 800 3cb58b2e,view-p 780 1688 78d1b709",
-    "heater": "view-d 1280 800 42b3abc2,view-p 780 1688 312d542a",
-    "help": "view-d 1280 800 8ad7222b,view-p 780 1688 60f4ca75",
-    "historian": "export-d 982 375 5ad49f30,view-d 1280 800 7793c784,view-p 780 1688 c4ca7b95",
-    "home": "view-d 1280 800 928e0b60,view-p 780 1688 00aab4a7",
-    "hydrate": "sum-d 945 178 4740b8db,view-d 1280 800 e1617905,view-p 780 1688 dd8363c1",
-    "lineheat": "res-d 987 416 7e6d3aaa,view-d 1280 800 afd8cd76,view-p 780 1688 8fe28506",
-    "liquidline": "res-d 454 206 3bc50baa,view-d 1280 800 5682789c,view-p 780 1688 355da2cb",
-    "mcfshr": "view-d 1280 800 bb6bcffd,view-p 780 1688 da371b4e",
-    "modbus": "devs-d 945 82 f148fc08,sum-d 982 255 b307378b,view-d 1280 800 d90384e8,view-p 780 1688 96ea5cb2",
-    "oilgas": "gas-d 491 492 c67003c7,res-d 491 395 eaced952,view-d 1280 800 7b5e57a7,view-p 780 1688 ef3b2bfc",
-    "oilipr": "points-d 491 416 6270bf57,res-d 491 575 c1bb31a1,view-d 1280 800 bf558125,view-p 780 1688 07ba350e",
-    "orifice": "res-d 491 325 bc63aa00,tbl-d 456 306 aec54993,view-d 1280 800 a6fc7dd8,view-p 780 1688 9b9521a4",
-    "pipelife": "res-d 940 76 01eefa93,view-d 1280 800 5c6dabbe,view-p 780 1688 20088731",
-    "pipesz": "ero-d 454 429 5d70e8f8,view-d 1280 800 95452515,view-p 780 1688 6bbee991",
-    "prism": "dfit-aca-d 622 257 55e50a7f,dfit-board-d 648 634 22f26d61,dfit-plan-d 549 290 15e39ea6,dfit-tri-d 648 634 33e9c05c,load-d 324 528 40c2825f,rail-d 341 603 4707abd2,tools-d 1280 800 6b9b26b6,view-d 1280 800 8fa86367,view-p 780 1688 2568389b",
-    "privacy": "view-d 1280 800 954ea29b,view-p 780 1688 b9395fe3",
-    "proving": "res-d 491 520 9fd5cf32,view-d 1280 800 66c53102,view-p 780 1688 493db76f",
-    "prv": "inlet-d 449 394 c76ae598,load-d 491 341 f6f0f4d8,res-d 449 441 4a49637e,view-d 1280 800 596c7610,view-p 780 1688 9142ceb8",
-    "pumpsz": "view-d 1280 800 d55e44c5,view-p 780 1688 645279aa",
-    "releasenotes": "view-d 1280 800 f54025ca,view-p 780 1688 2afae7cf",
-    "scale": "card-d 431 267 52db40a0,card-p 756 508 32793a29,view-d 1280 800 45f67592,view-p 780 1688 9e133296",
-    "scenarios": "fs-1-cushion-d 980 481 a7a20e11,fs-1-rigup-d 982 525 f96404d3,fs-3-rigup-d 982 479 9b8d7a4e",
-    "schematic": "phone-p 780 1688 e58baf0f,rec-d 982 584 03c1d847,sheet-d 1272 800 35d3ea15,tally-d 675 548 e3a2b678,true-d 675 532 5b6de0bc,view-d 1280 800 a58c94c3",
-    "sep": "view-d 1280 800 69685597,view-p 780 1688 b418d7a1",
-    "sephand": "res-d 491 165 10c3539c,view-d 1280 800 7bc93501,view-p 780 1688 fc67fe49",
-    "sepqc": "res-d 491 239 58385532,view-d 1280 800 c876eb6e,view-p 780 1688 38ebee13",
-    "seprate": "view-d 1280 800 14e7fd8d,view-p 780 1688 dfe54e71",
-    "solgor": "calc-d 491 551 eac40ac6,res-d 449 224 c8e07ca1,view-d 1280 800 94b6bdd0,view-p 780 1688 91715e90",
-    "start": "first-d 491 395 faad07d2,header-d 982 93 192a7159,screen-d 1280 800 b97a55be",
-    "tank": "view-d 1280 800 700a3803,view-p 780 1688 0f3dc86a",
-    "turbmeter": "res-d 449 391 0568342c,view-d 1280 800 01bca84f,view-p 780 1688 c5a06db9",
-    "units": "view-d 1280 800 4bcbefc9,view-p 780 1688 e824eb5c",
-    "vdrop": "view-d 1280 800 afd58e50,view-p 780 1688 de4a03fb",
-    "vessel": "view-d 1280 800 0c08ccf5,view-p 780 1688 a5f6581a",
-    "welldyn": "gl-d 1280 800 958e0910,run-d 1280 800 b5ac8ba7,wb-p 512 752 2a144ed8",
-    "wellkill": "res-d 611 315 54b5deda,view-d 1280 800 6cc261ca,view-p 780 1688 cf9d558f",
-    "wellos": "modbus-d 982 154 ab288cfc,spread-d 672 205 2079ec5a,view-d 1280 800 25458b90,view-p 780 1688 8ffb6120",
-    "wellperf": "env-d 948 487 92fa14c2,esp-d 930 439 64b25ae4,esp-p 668 748 cf868f53,gld-d 930 567 452a5bae,ltab-d 948 427 e0e049d2,sys-d 531 421 dd0ce945,wells-d 930 521 335f9c56",
-    "wells": "view-d 1280 800 b2327fbb,view-p 780 1688 5d84e81a",
-    "wts": "card-d 296 349 825eccbb,card-p 752 872 c80317ff,rigup-d 982 525 15ebecaf,tb-d 980 481 fb028775,view-d 1280 800 d5af232a,view-p 780 1688 5c0b7148"
+    "aga3": "res-d 1019 365 128de6a7,view-d 1280 800 60cd30f0,view-p 780 1688 ce1e5a31",
+    "aircomp": "view-d 1280 800 2776ceae,view-p 780 1688 1c30acf8",
+    "analogsig": "view-d 1280 800 2becc4c7,view-p 780 1688 eda31619",
+    "arc": "view-d 1280 800 d76874a8,view-p 780 1688 aff13e3c",
+    "bottomsup": "view-d 1280 800 815069d6,view-p 780 1688 68868990",
+    "buildup": "res-d 1014 310 1a45390a,view-d 1280 800 77f41369,view-p 780 1688 c13aa387,well-d 509 536 7e4da1d8",
+    "cablesz": "view-d 1280 800 c4c6fa6e,view-p 780 1688 634adc89",
+    "casing": "view-d 1280 800 f513415c,view-p 780 1688 556430cb",
+    "chem": "view-d 1280 800 b94f8a56,view-p 780 1688 7fce24c0",
+    "cheminj": "res-d 1014 751 916805b0,view-d 1280 800 fbe22738,view-p 780 1688 5a58f26e",
+    "choke": "res-d 1014 230 76e759f8,view-d 1280 800 729ca8f3,view-p 780 1688 4a2ec06c",
+    "chokecnv": "view-d 1280 800 f59836f5,view-p 780 1688 52f4f65b",
+    "chokeflow": "view-d 1280 800 856c503d,view-p 780 1688 ec000fd1",
+    "chokeperf": "res-d 509 98 e71da4d9,view-d 1280 800 6ed277f4,view-p 780 1688 02280f77",
+    "clientinfo": "view-d 1280 800 f88c94a5,view-p 780 1688 5e8660a2",
+    "complfluids": "res-d 479 148 19fd07b6,view-d 1280 800 b9435170,view-p 780 1688 0b2191c4",
+    "course": "ex1-view-d 1280 800 f3229348,ex1-view-p 780 1688 7c7b35a5,ex10-t202-d 296 348 18452350,ex11-ck102-d 296 348 4de160e3,ex11-ck2d-d 1012 480 d3d59912,ex2-ck101-d 296 312 2bdf95a3,ex2-ck3d-d 1012 480 370fb791,ex4-alarms-d 476 289 3b8c70c7,ex4-scen-d 531 422 a611d2f8,ex4-v101-d 296 306 a48ea0de,ex5-more-p 780 1688 5f00ff75,ex5-reset-d 213 92 31387df9,ex5-trends-d 1012 480 d873a3a3,ex5-viewmenu-d 213 252 dfff2378,ex6-events-d 476 293 56cb357b,ex6-t301-d 296 348 e40ca2ae,ex7-t201-d 296 348 1bab0508,ex8-temp3d-d 1012 480 8ee97caf,ex9-ds101-d 296 348 b80e08dd",
+    "dispersion": "res-d 509 388 003593f4,view-d 1280 800 9c5cfe78,view-p 780 1688 4f269271,weather-d 509 174 fb5068b9",
+    "elec": "view-d 1280 800 42c21c8c,view-p 780 1688 7865d295",
+    "esdhi": "res-d 479 208 49519bb9,view-d 1280 800 062915d2,view-p 780 1688 28eb3caa",
+    "esdlo": "res-d 479 142 76034931,view-d 1280 800 d002889f,view-p 780 1688 7bdca227",
+    "flamearr": "res-d 479 351 4234d5b5,view-d 1280 800 89e8aa56,view-p 780 1688 de5f08ff",
+    "flare": "res-d 1014 536 1c8ceb3b,view-d 1280 800 08399ed8,view-p 780 1688 a38fb316",
+    "flareghg": "res-d 509 266 8c007c66,view-d 1280 800 0516130c,view-p 780 1688 339edcb5",
+    "flowline": "res-d 1019 340 970740d1,view-d 1280 800 31f0cde2,view-p 780 1688 bc0854e8",
+    "fluid": "view-d 1280 800 54e284c3,view-p 780 1688 20d23040",
+    "gascalc": "view-d 1280 800 01654479,view-p 780 1688 bcf59f52",
+    "gasdeliv": "points-d 509 474 81e84fa1,res-d 514 723 90824e48,view-d 1280 800 320b03b1,view-p 780 1688 6d156a42",
+    "gaslift": "res-d 1019 444 3f4c2998,system-d 1014 268 96cfe04b,view-d 1280 800 9cbb784d,view-p 780 1688 7cfa97b9",
+    "gaspvt": "card-d 509 157 14d42b91,card-p 764 464 667626c6,view-d 1280 800 f6b0019b,view-p 780 1688 16298b5a",
+    "gensz": "view-d 1280 800 c81463f2,view-p 780 1688 f999315e",
+    "h2sroe": "res-d 484 370 e87ddc55,view-d 1280 800 a39a1de1,view-p 780 1688 d4b7dd41",
+    "heater": "view-d 1280 800 6e9856cb,view-p 780 1688 90a296fe",
+    "help": "view-d 1280 800 757e6f85,view-p 780 1688 2bbedb60",
+    "historian": "export-d 1014 328 85e7d747,view-d 1280 800 59acd980,view-p 780 1688 27eccf1b",
+    "home": "phone-p 780 1688 39525ca0,view-d 1280 800 634e3607",
+    "hydrate": "sum-d 989 139 31589dac,view-d 1280 800 62489a9c,view-p 780 1688 ed65ccea",
+    "lineheat": "res-d 1019 300 263ef87e,view-d 1280 800 99251b28,view-p 780 1688 6ee3bd2c",
+    "liquidline": "res-d 484 206 21126e7e,view-d 1280 800 8a259c28,view-p 780 1688 76a32023",
+    "mcfshr": "view-d 1280 800 11ca4b5f,view-p 780 1688 f63386e2",
+    "modbus": "devs-d 989 83 cb0c1b88,sum-d 1014 189 8c9be118,view-d 1280 800 b8a59265,view-p 780 1688 1281890e",
+    "oilgas": "gas-d 509 229 4bff9406,res-d 509 296 4d686707,view-d 1280 800 fbc43a0b,view-p 780 1688 cadfa76d",
+    "oilipr": "points-d 509 339 d0aea929,res-d 509 718 2e4aa77f,view-d 1280 800 bfe25f88,view-p 780 1688 c99253f2",
+    "orifice": "res-d 509 243 b5caaa15,tbl-d 484 265 facb33a4,view-d 1280 800 48ed0105,view-p 780 1688 c1b43036",
+    "pipelife": "res-d 984 76 cfe17a1a,view-d 1280 800 6e188147,view-p 780 1688 05b0e890",
+    "pipesz": "ero-d 484 348 c70d18f2,view-d 1280 800 21f9a238,view-p 780 1688 8f652695",
+    "prism": "dfit-aca-d 654 257 0f1e7d21,dfit-board-d 680 750 bb178ec6,dfit-plan-d 561 225 bbbc753b,dfit-tri-d 680 750 345784ce,load-d 342 454 0c283d60,rail-d 341 739 c0d472ef,tools-d 1280 800 ba79e119,view-d 1280 800 9ed6ed6a,view-p 780 1688 a99de0dc",
+    "privacy": "view-d 1280 800 1b289846,view-p 780 1688 a61918fc",
+    "proving": "res-d 509 420 7b8d3ae6,view-d 1280 800 a7ebcb13,view-p 780 1688 4cab3562",
+    "prv": "inlet-d 479 306 3da127b5,load-d 509 213 19329601,res-d 479 352 bd36792b,view-d 1280 800 782dc4e0,view-p 780 1688 094390d9",
+    "pumpsz": "view-d 1280 800 b4f6be9f,view-p 780 1688 655e7dca",
+    "releasenotes": "view-d 1280 800 7ec17258,view-p 780 1688 e6a471a3",
+    "scale": "card-d 509 157 91349167,card-p 764 448 38e250e2,view-d 1280 800 6a64b362,view-p 780 1688 5ccf19ad",
+    "scenarios": "fs-1-cushion-d 1012 480 af5215d7,fs-1-rigup-d 1014 489 0c8ac3e7,fs-3-rigup-d 1014 435 b45ef407",
+    "schematic": "phone-p 780 1688 8a506b4b,rec-d 1014 686 e3630358,sheet-d 1272 800 35d3ea15,tally-d 707 665 324a7385,true-d 707 582 a798a70d,view-d 1280 800 6045e034",
+    "sep": "view-d 1280 800 45464b09,view-p 780 1688 96905150",
+    "sephand": "res-d 509 148 eda8610c,view-d 1280 800 845fb3ac,view-p 780 1688 7a109fe7",
+    "sepqc": "res-d 509 167 c8be2e04,view-d 1280 800 5b910a27,view-p 780 1688 a9dbb2b0",
+    "seprate": "view-d 1280 800 bfbd6a12,view-p 780 1688 fde12348",
+    "solgor": "calc-d 509 267 b9aea2f7,res-d 479 174 a5972989,view-d 1280 800 a67e1eb1,view-p 780 1688 45c99a0d",
+    "start": "first-d 509 296 4d686707,header-d 532 49 2ce8d14f,screen-d 1280 800 4725f81c",
+    "tank": "view-d 1280 800 84aa700e,view-p 780 1688 a36b36de",
+    "turbmeter": "res-d 479 297 77bc775e,view-d 1280 800 0d4c0fb9,view-p 780 1688 aa903f7d",
+    "units": "view-d 1280 800 fb494e76,view-p 780 1688 fb0e167d",
+    "vdrop": "view-d 1280 800 668354e8,view-p 780 1688 3b64f807",
+    "vessel": "view-d 1280 800 b10e8827,view-p 780 1688 1f91d29a",
+    "welldyn": "gl-d 1280 800 dffe88f0,run-d 1280 800 da600ad1,wb-p 512 752 c21391bb",
+    "wellkill": "res-d 509 240 4bd21b64,view-d 1280 800 5e8648cc,view-p 780 1688 f8a472ac",
+    "wellos": "modbus-d 1014 153 9e919a25,spread-d 694 210 8b6adfbb,view-d 1280 800 c93291e5,view-p 780 1688 dc180c2d",
+    "wellperf": "env-d 980 487 100869e2,esp-d 962 439 1c1385ce,esp-p 676 758 9610a807,gld-d 962 569 c9bae506,ltab-d 980 427 b9df8f8e,sys-d 550 435 02038af2,wells-d 962 529 83ed2e64",
+    "wells": "view-d 1280 800 5be08314,view-p 780 1688 19b14ef5",
+    "wts": "card-d 296 348 44dad9d2,card-p 760 872 1deb1e1f,rigup-d 1014 489 657fcf0a,tb-d 1012 480 b03fd356,view-d 1280 800 4f6a873e,view-p 780 1688 2ee78bf0"
   };
   var M = G.WTS_helpManifest = G.WTS_helpManifest || {};
   M.count = 234;
-  M.bytes = 8548046;   // total size of the image files (the offline download label)
+  M.bytes = 9100972;   // total size of the image files (the offline download label)
   M.data = D;
   M.base = 'help/img/';
   // get(folder, shot, view) → {file, src, w, h, v} or null; view "desktop" | "phone"; base overrides M.base
@@ -135063,7 +135070,7 @@ var G = (typeof window !== 'undefined') ? window : globalThis;
 G.WTS_helpContent = G.WTS_helpContent || { guides: {}, factories: [] };
 G.WTS_helpContent.factories = G.WTS_helpContent.factories || [];
 G.WTS_helpContent.factories.push({ group: 'overview', routes: ['home', 'help', 'clientinfo', 'wells', 'privacy', 'releasenotes'], build: function () {
-var R = 'v3.3.2', N = 'none';
+var R = 'v3.3.2', N = 'none', DASH = [{ sel: '#dash_search', n: 1 }, { sel: '#dash_quick', n: 2 }, { sel: '.dash-sec[data-group] .dash-card', n: 3 }];
 function v(alt, cap, co) { return [{ id: 'view', view: 'both', alt: alt, caption: cap, callouts: co }]; }
 return { guides: {
 home: { route: 'home', reviewed: 'v6.3', reviewedSrc: '2fd0604e', units: N, keywords: ['dashboard', 'start page', 'favourites', 'recent', 'job', 'search'],
@@ -135074,15 +135081,16 @@ when: ['To find a calculator by name, method or standard.', 'To get back to the 
 steps: [{ t: 'Select **Dashboard** in **Overview**.', shot: 'view' },
 { t: 'Type in the search box ①: a name, a method or a standard. Rows that do not match are hidden.' },
 { t: 'Select ☆ at the end of a row to pin the module beside the search box ②. Select ★ to unpin it.' },
-{ t: 'Select a row ③ to open its module. The last pages you opened stand beside the search box.' }],
+{ t: 'Select a row ③ to open its module. The last pages you opened stand beside the search box.' },
+{ t: 'On a phone, press a group to open its rows.', shot: 'phone' }],
 inputs: [{ label: 'Search calculators', text: 'Words in the name, the description or the group of a module.' }],
 outputs: [{ label: 'Favourites', text: 'Your pinned modules, with ★.' }, { label: 'Recent', text: 'The last pages you opened.' }, { label: 'Inputs changed', text: 'In the job line: pages whose result is older than an input. Select one to open it.' }],
 verdicts: [{ mark: '✓', match: '✓', text: 'Job line: page calculated, inputs unchanged.' }, { mark: '⚠', match: '⚠', text: 'Job line: the page has a warning or its inputs changed.' }],
 tips: ['Search for a standard, for example "API 521", to find every page that uses it.', 'The ⚠ in the ESD Hi-Pilot row is its symbol, not a warning.'],
 pitfalls: ['Favourites and Recent belong to this device. They are not in project files.'],
 noRefs: 'A start page; no calculation.', related: ['help', 'clientinfo'],
-shots: v('Dashboard with the job line, the search box and the list of modules', 'The Dashboard as it opens',
-[{ sel: '#dash_search', n: 1 }, { sel: '#dash_quick', n: 2 }, { sel: '.dash-sec[data-group] .dash-card', n: 3 }]) },
+shots: [{ id: 'view', view: 'desktop', alt: 'Dashboard with the job line, the search box and the list of modules', caption: 'The Dashboard as it opens', callouts: DASH },
+{ id: 'phone', view: 'phone', alt: 'Dashboard on a phone with one group open', caption: 'On a phone: one group open', setup: [{ click: '.dash-sec[data-group] .dash-group-b' }, { click: '.dash-sec[data-group] .dc-fav' }], callouts: DASH }] },
 help: { route: 'help', reviewed: 'v6.3', reviewedSrc: '2d21d844', units: N, keywords: ['help', 'guide', 'user guide', 'manual', 'training', 'how to'],
 notDocumented: [{ id: 'help_q', why: 'search (step 4)' }, { id: 'help_back', why: 'Back (step 7)' }, { id: 'help_lb_x', why: 'closes a screenshot' },
 { id: 'help_offline', why: 'offline screenshots' }, { pattern: '^help_(print_|pm)', why: 'print (step 8)' }],

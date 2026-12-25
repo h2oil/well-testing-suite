@@ -5,7 +5,7 @@ var G = (typeof window !== 'undefined') ? window : globalThis;
 G.WTS_helpContent = G.WTS_helpContent || { guides: {}, factories: [] };
 G.WTS_helpContent.factories = G.WTS_helpContent.factories || [];
 G.WTS_helpContent.factories.push({ group: 'overview', routes: ['home', 'help', 'clientinfo', 'wells', 'privacy', 'releasenotes'], build: function () {
-var R = 'v3.3.2', N = 'none';
+var R = 'v3.3.2', N = 'none', DASH = [{ sel: '#dash_search', n: 1 }, { sel: '#dash_quick', n: 2 }, { sel: '.dash-sec[data-group] .dash-card', n: 3 }];
 function v(alt, cap, co) { return [{ id: 'view', view: 'both', alt: alt, caption: cap, callouts: co }]; }
 return { guides: {
 home: { route: 'home', reviewed: 'v6.3', reviewedSrc: '2fd0604e', units: N, keywords: ['dashboard', 'start page', 'favourites', 'recent', 'job', 'search'],
@@ -16,15 +16,16 @@ when: ['To find a calculator by name, method or standard.', 'To get back to the 
 steps: [{ t: 'Select **Dashboard** in **Overview**.', shot: 'view' },
 { t: 'Type in the search box ①: a name, a method or a standard. Rows that do not match are hidden.' },
 { t: 'Select ☆ at the end of a row to pin the module beside the search box ②. Select ★ to unpin it.' },
-{ t: 'Select a row ③ to open its module. The last pages you opened stand beside the search box.' }],
+{ t: 'Select a row ③ to open its module. The last pages you opened stand beside the search box.' },
+{ t: 'On a phone, press a group to open its rows.', shot: 'phone' }],
 inputs: [{ label: 'Search calculators', text: 'Words in the name, the description or the group of a module.' }],
 outputs: [{ label: 'Favourites', text: 'Your pinned modules, with ★.' }, { label: 'Recent', text: 'The last pages you opened.' }, { label: 'Inputs changed', text: 'In the job line: pages whose result is older than an input. Select one to open it.' }],
 verdicts: [{ mark: '✓', match: '✓', text: 'Job line: page calculated, inputs unchanged.' }, { mark: '⚠', match: '⚠', text: 'Job line: the page has a warning or its inputs changed.' }],
 tips: ['Search for a standard, for example "API 521", to find every page that uses it.', 'The ⚠ in the ESD Hi-Pilot row is its symbol, not a warning.'],
 pitfalls: ['Favourites and Recent belong to this device. They are not in project files.'],
 noRefs: 'A start page; no calculation.', related: ['help', 'clientinfo'],
-shots: v('Dashboard with the job line, the search box and the list of modules', 'The Dashboard as it opens',
-[{ sel: '#dash_search', n: 1 }, { sel: '#dash_quick', n: 2 }, { sel: '.dash-sec[data-group] .dash-card', n: 3 }]) },
+shots: [{ id: 'view', view: 'desktop', alt: 'Dashboard with the job line, the search box and the list of modules', caption: 'The Dashboard as it opens', callouts: DASH },
+{ id: 'phone', view: 'phone', alt: 'Dashboard on a phone with one group open', caption: 'On a phone: one group open', setup: [{ click: '.dash-sec[data-group] .dash-group-b' }, { click: '.dash-sec[data-group] .dc-fav' }], callouts: DASH }] },
 help: { route: 'help', reviewed: 'v6.3', reviewedSrc: '2d21d844', units: N, keywords: ['help', 'guide', 'user guide', 'manual', 'training', 'how to'],
 notDocumented: [{ id: 'help_q', why: 'search (step 4)' }, { id: 'help_back', why: 'Back (step 7)' }, { id: 'help_lb_x', why: 'closes a screenshot' },
 { id: 'help_offline', why: 'offline screenshots' }, { pattern: '^help_(print_|pm)', why: 'print (step 8)' }],

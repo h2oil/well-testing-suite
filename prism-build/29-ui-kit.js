@@ -351,8 +351,12 @@
   // ── one function decides everything that hangs on size: width class, height class, bars, strips, what stays in view, free height ──
   function fixed(b) { b = b || $('pgBody'); var t = b && b.querySelector('.wts-top'); if (!t) return null; return b.classList.contains('wts-loose') ? t.querySelector('.wts-bar') : t; }
   function typing() { var a = D.activeElement; return !!(a && /^(INPUT|SELECT|TEXTAREA)$/.test(a.tagName) && mq('(pointer:coarse)')); }
+  function WELLS() {                                   // the well list stands in the logo bar while that bar is there (phone upright), else in the header
+    var w = $('wts_well_host'), bar = $('mobHeader'), more = $('pgMoreBtn'), up = mq('(max-width:768px) and (min-height:481px)'); if (!w || !bar || !more || (w.parentNode === bar) === up) return;
+    if (up) bar.appendChild(w); else more.parentNode.insertBefore(w, more); bar.classList.toggle('has-well', up);
+  }
   function LAYOUT() {
-    var m = MAIN(), b = $('pgBody'); if (!m || !b) return;
+    WELLS(); var m = MAIN(), b = $('pgBody'); if (!m || !b) return;
     var w = real(m) ? m.clientWidth : 1200, kw = w >= 1160 ? 'xl' : w >= 1000 ? 'l' : w >= 600 ? 'm' : 's', h = G.innerHeight || 900, kh = h <= 520 ? 'min' : h < 700 ? 'low' : 'ok';
     if (m.getAttribute('data-w') !== kw) { m.setAttribute('data-w', kw); closeMenus(); }
     if (m.getAttribute('data-h') !== kh && !typing()) m.setAttribute('data-h', kh); TITLE(kw);                  // the screen keyboard makes the window low: not while someone types
