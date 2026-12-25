@@ -41,7 +41,7 @@ function clamp(v, a, b) { return v < a ? a : v > b ? b : v; }
 // ═══ 2 The builder ══════════════════════════════════════════════════════
 // Corners, face directions, triangles and edges. An edge is 14 numbers: two ends, the directions of its two faces, its kind and its part.
 // kind: 0 round (drawn where the surface turns away from the viewer), 1 sharp, 2 always, 10 + n sharp but drawn only from n pixels per metre on.
-function Mesh(first) { this.P = []; this.N = []; this.I = []; this.D = []; this.E = []; this.parts = []; this.first = first || 0; this.cur = 0; this.q = 1; this.dx = 0; }                                                    // q: how finely round things are divided; dx: how far along the spread what comes now is moved
+function Mesh(first) { this.P = []; this.N = []; this.I = []; this.D = []; this.E = []; this.parts = []; this.first = first || 0; this.cur = 0; this.q = 1; this.s = 1; this.dx = 0; }                                                    // q: how finely round things are divided, s: small ones among them; dx: how far along the spread what comes now is moved
 Mesh.prototype = {
   part: function (x) { var d = {}, k; for (k in x) d[k] = x[k]; d.id = this.cur = this.first + this.parts.length; d.i0 = this.I.length; this.parts.push(d); return this; },
   end: function () { for (var i = 0; i < this.parts.length; i++) this.parts[i].i1 = i + 1 < this.parts.length ? this.parts[i + 1].i0 : this.I.length; return this; },
@@ -73,7 +73,7 @@ Mesh.prototype = {
   // body of revolution about o, d: profile [[r, t], …], walked with the outside on the right hand side
   // opt.fine: list of profile points whose sharp ring is drawn only when the picture is large enough (opt.from = pixels per metre)
   lathe: function (o, d, prof, seg, opt) {
-    opt = opt || {}; seg = seg > 6 ? Math.max(7, Math.round((seg || 24) * this.q)) : seg || 24; d = norm(d);
+    opt = opt || {}; var most = 0, z; for (z = 0; z < prof.length; z++) if (prof[z][0] > most) most = prof[z][0]; seg = seg > 6 ? Math.max(7, Math.round((seg || 24) * this.q * (most < 0.24 ? this.s : 1))) : seg || 24; d = norm(d);
     var u = opt.ref ? norm(sub(opt.ref, mul(d, dot(opt.ref, d)))) : perp(d), w = cross(d, u), p0 = opt.phi0 || 0, pl = opt.phiLen || 2 * PI, whole = !opt.phiLen, cr = Math.cos((opt.crease || 32) * PI / 180), S = [], k, j, self = this;
     for (k = 0; k < prof.length - 1; k++) { var dr = prof[k + 1][0] - prof[k][0], dt = prof[k + 1][1] - prof[k][1], L = Math.sqrt(dr * dr + dt * dt); if (L > 1e-7) S.push({ a: prof[k], b: prof[k + 1], n: [dt / L, -dr / L] }); }
     var dir = [], mid = [];
@@ -87,6 +87,7 @@ Mesh.prototype = {
       var g = S[k], pv = S[k - 1], nx = S[k + 1], sp = pv && g.n[0] * pv.n[0] + g.n[1] * pv.n[1] > cr, sn = nx && g.n[0] * nx.n[0] + g.n[1] * nx.n[1] > cr;
       var A = prev && sp ? prev : ring(g.a, sp ? mean(g.n, pv.n) : g.n), B = ring(g.b, sn ? mean(g.n, nx.n) : g.n); prev = B;
       for (j = 0; j < seg; j++) { if (g.a[0] > 1e-7) this.tri(A[j], A[j + 1], B[j]); if (g.b[0] > 1e-7) this.tri(A[j + 1], B[j + 1], B[j]); }
+      if (opt.mute) continue;
       if (Math.abs(g.n[0]) > 0.02) for (j = whole ? 0 : 1; j < seg; j++) this.edge(at(g.a, j), at(g.b, j), face(k, j - 1), face(k, j), 0);                 // along the body: only where it turns away
       if (nx && g.b[0] > 1e-7) for (j = 0; j < seg; j++) this.edge(at(g.b, j), at(g.b, j + 1), face(k, j), face(k + 1, j), sn ? 0 : opt.fine && opt.fine.indexOf(g.b) >= 0 ? 10 + opt.from : 1);
       if (opt.open && k === 0 && g.a[0] > 1e-7) for (j = 0; j < seg; j++) this.edge(at(g.a, j), at(g.a, j + 1), face(k, j), face(k, j), 1);
@@ -309,8 +310,11 @@ function wideOf(view, id) { var q = id.split(' ')[0], l = lineOf(view, id); retu
 function lineOf(view, id) { return view.lines[id.split(' ')[0]] || view.lines[id.split(' ')[1]]; }
 var END = { export: 1, line: 1, vent: 1 };                                    // the ends of the spread
 function ps104(view) { return view.lines.sep_bypass.to === 'j_header' ? [[2.7, 0.92, 2.4], [2.7, 0.66, 2.4]] : view.lines.sep_bypass.to === 'line' ? [[1.85, 1.38, 1.5], [1.85, 1.1, 1.5]] : [[3.0, 3.98, -1.25], [3.0, 3.7, -1.25]]; }
-function shapes(view, fine) {
-  var T = lay(view), D = T.D, m = new Mesh(); m.q = fine ? 1.25 : D ? 0.68 : 0.77;                     // with T-202 the picture is a little smaller and has more in it
+// Section: V-101, the tanks and T-301 with their front half taken away. Heights of a level: at 0 % and for the whole vessel, as in the gauge glasses
+var SECT = { separator: 1, surge: 1, surge2: 1, gauge: 1 };
+function shapes(view, fine, cut) {
+  function open(id) { return !!cut && !!SECT[id] && view.items[id].draw === 'in'; }
+  var T = lay(view), D = T.D, m = new Mesh(), more = (D ? 1 : 0) + (view.items.desander.draw === 'in' ? 1 : 0); m.q = fine ? 1.25 : D ? 0.68 : 0.77; m.s = fine ? 1 : [0.97, 0.84, 0.69][more];                     // more in the picture and a little smaller: small round things with fewer sides
   function R(id) { if (typeof id === 'number') return pipeR(id); return pipeR(wideOf(view, id)); }
   function has(id) { return !!lineOf(view, id); }
   var way = routes(view), f22 = far(D)(22.3); function on(id, p, e) { return lies(way, id, p, e); }
@@ -331,7 +335,7 @@ function shapes(view, fine) {
       if (ends1(l, b)) { d = norm(sub(b, q[1][q[1].length - 2])); m.part({ role: 'flange', line: q[0] }); flange(b, d, r, { role: 'flange', line: q[0] }, -1); }
     });
     T.joints.forEach(function (q) { if (on(q[0], q[1]) && !stands.some(function (v) { return len(sub(v[3], q[1])) < 0.5; })) flange(q[1], q[2], R(q[0]), { role: 'flange', line: q[0] }); });
-    T.tees.forEach(function (q) { var L = [X, NX, Y, NY, Z, NZ].filter(function (d) { return way.some(function (w) { return near(w[1], add(q[0], d, 0.12), 0.012) && near(w[1], q[0]); }); }); if (L.length < 3) return; var ln = has(q[1]) && on(q[1], q[0]) ? q[1] : (way.filter(function (w) { return near(w[1], q[0]); })[0] || [])[0], r = R(ln); m.part({ role: 'pipe', line: ln, name: 'tee' }); L.forEach(function (d) { m.lathe(q[0], d, [[r * 1.1, 0], [r * 1.1, r * 1.9], [r * 1.0, r * 1.95]], 14); }); m.lathe(add(q[0], Y, -r * 1.12), Y, [[0, 0], [r * 0.8, r * 0.35], [r * 1.12, r * 1.12], [r * 0.8, r * 1.9], [0, r * 2.24]], 12, { crease: 80 }); });
+    T.tees.forEach(function (q) { var L = [X, NX, Y, NY, Z, NZ].filter(function (d) { return way.some(function (w) { return near(w[1], add(q[0], d, 0.12), 0.012) && near(w[1], q[0]); }); }); if (L.length < 3) return; var ln = has(q[1]) && on(q[1], q[0]) ? q[1] : (way.filter(function (w) { return near(w[1], q[0]); })[0] || [])[0], r = R(ln); m.part({ role: 'pipe', line: ln, name: 'tee' }); L.forEach(function (d) { m.lathe(q[0], d, [[r * 1.1, 0], [r * 1.1, r * 1.9], [r * 1.0, r * 1.95]], 14); }); m.lathe(add(q[0], Y, -r * 1.12), Y, [[0, 0], [r * 0.8, r * 0.35], [r * 1.12, r * 1.12], [r * 0.8, r * 1.9], [0, r * 2.24]], 12, { crease: 80, mute: true }); });
     T.nozzles.forEach(function (q) {
       var it = view.items[q[0]]; if (it.draw === 'absent') return; var r = R(typeof q[4] === 'number' ? q[4] : has(q[4]) ? q[4] : 6), x = { eq: q[0], role: 'nozzle' };
       m.part(x).tube(add(q[1], q[2], -q[3]), q[1], r * 1.04, 16);
@@ -382,10 +386,10 @@ function shapes(view, fine) {
   }
   // ── instruments ──
   function instruments() {
-    Object.keys(T.dials).forEach(function (k) { var q = T.dials[k], a = q[1], o = q[2]; if (view.items[q[0]].draw !== 'in') return; m.part({ eq: q[0], role: 'instrument', inst: k }).rod(o, [a[0], a[1] - (Math.abs(o[1] - a[1]) > 0.05 ? 0.09 : 0), a[2]], 0.012); m.lathe(add(a, Z, -0.03), Z, [[0, 0], [0.095, 0], [0.1, 0.045], [0.085, 0.045], [0.085, 0.036]], 20); m.part({ eq: q[0], role: 'face', inst: k }).lathe(add(a, Z, 0.0065), Z, [[0.083, 0], [0, 0]], 20); });
-    T.heads.concat(view.lines.sep_bypass ? [['ps104', 'separator'].concat(ps104(view), [1])] : []).forEach(function (q) { if (view.items[q[1]].draw !== 'in' && !q[4]) return; var d = norm(sub(q[2], q[3])), e = add(q[2], d, 0.04); m.part(q[4] ? { role: 'instrument', inst: q[0], line: 'sep_bypass' } : { eq: q[1], role: 'instrument', inst: q[0] }).rod(q[3], q[2], 0.018); m.cyl(add(e, NZ, 0.07), add(e, Z, 0.07), 0.062, 14); m.cyl(add(e, Z, 0.07), add(e, Z, 0.085), 0.05, 14); m.rod(e, add(e, X, 0.11), 0.02); });
+    Object.keys(T.dials).forEach(function (k) { var q = T.dials[k], a = q[1], o = q[2]; if (view.items[q[0]].draw !== 'in' || (open(q[0]) && a[2] > 1.2)) return; m.part({ eq: q[0], role: 'instrument', inst: k }).rod(o, [a[0], a[1] - (Math.abs(o[1] - a[1]) > 0.05 ? 0.09 : 0), a[2]], 0.012); m.lathe(add(a, Z, -0.03), Z, [[0, 0], [0.095, 0], [0.1, 0.045], [0.085, 0.045], [0.085, 0.036]], 20); m.part({ eq: q[0], role: 'face', inst: k }).lathe(add(a, Z, 0.0065), Z, [[0.083, 0], [0, 0]], 20); });
+    T.heads.concat(view.lines.sep_bypass ? [['ps104', 'separator'].concat(ps104(view), [1])] : []).forEach(function (q) { if ((view.items[q[1]].draw !== 'in' || (open(q[1]) && (q[2][2] > 4.2 || q[2][2] === 1.08) && q[1] !== 'gauge')) && !q[4]) return; var d = norm(sub(q[2], q[3])), e = add(q[2], d, 0.04); m.part(q[4] ? { role: 'instrument', inst: q[0], line: 'sep_bypass' } : { eq: q[1], role: 'instrument', inst: q[0] }).rod(q[3], q[2], 0.018); m.cyl(add(e, NZ, 0.07), add(e, Z, 0.07), 0.062, 14); m.cyl(add(e, Z, 0.07), add(e, Z, 0.085), 0.05, 14); m.rod(e, add(e, X, 0.11), 0.02); });
     Object.keys(T.glasses).forEach(function (k) {
-      var q = T.glasses[k], x = q[2], z = q[3], y0 = q[4], y1 = q[5]; if (view.items[q[0]].draw !== 'in') return;
+      var q = T.glasses[k], x = q[2], z = q[3], y0 = q[4], y1 = q[5]; if (view.items[q[0]].draw !== 'in' || open(q[0])) return;
       m.part({ eq: q[0], role: 'glass', inst: k }).cyl([x, y0 - 0.1, z], [x, y1 + 0.1, z], 0.032, 10);
       [y0, y1].forEach(function (y) { var b; if (q[0] !== 'separator') { var c = q[0] === 'desander' ? [-9.25, -1.9, 0.29] : [q[0] === 'surge' ? 10.2 : 10.2 + SIDE, 4, 1.19], dx = x - c[0], dz = z - c[1], L = Math.sqrt(dx * dx + dz * dz); b = [c[0] + dx / L * c[2], y, c[1] + dz / L * c[2]]; } else b = [x, y, Math.sqrt(0.7225 - (y - 2) * (y - 2)) - 0.01]; m.rod([x, y, z], b, 0.017); var n = norm(sub([x, y, z], b)); m.cyl(add([x, y, z], n, -0.09), add([x, y, z], n, -0.055), 0.045, 10); });
       m.box([x, (y0 + y1) / 2, z + 0.042], [0.06, y1 - y0 + 0.04, 0.022]);
@@ -417,18 +421,20 @@ function shapes(view, fine) {
     if (view.items.heaterChoke.draw === 'in' && !midcoil(view)) { m.part({ role: 'support', line: 'heater_in' }).box([-4.75, 0.012, 0.86], [0.3, 0.024, 0.3]); m.beam([-4.75, 0.02, 0.86], [-4.75, 1.9, 0.86], 0.11, 0.11, Z); m.beam([-4.75, 1.86, 0.86], [-4.75, 1.86, 0.62], 0.08, 0.08); }
   }
   function inside(p) { return [[2.2, 9.4, -1.0, 2.2], [8.9, 11.5, 2.8, 5.2], [13.8 + D, 19.1 + D, 1.9, 5.45], [19.7 + D, 21 + D, 4.9, 6.9], [18.7 + D, 20.3 + D, -5.3, -3.7]].concat(D ? [[13.3, 15.9, 2.8, 5.2]] : []).some(function (b) { return p[0] > b[0] && p[0] < b[1] && p[2] > b[2] && p[2] < b[3]; }); }
+  // the cut wall between an outer and an inner line of points, with both drawn
+  function rim(a, b) { for (var k = 1; k < a.length; k++) { if (len(sub(a[k], a[k - 1])) < 1e-4) continue; m.poly([a[k - 1], a[k], b[k], b[k - 1]], Z, false); m.edge(a[k - 1], a[k], Z, Z, 2); m.edge(b[k - 1], b[k], Z, Z, 2); } }
   function skid(eq, x0, x1, z0, z1, h, deck) {
     m.part({ eq: eq, role: 'skid' }); [z0 + 0.06, z1 - 0.06].forEach(function (z) { m.beam([x0, h / 2, z], [x1, h / 2, z], h, 0.12); }); var n = Math.max(2, Math.round((x1 - x0) / 1.1)), k;
     for (k = 0; k <= n; k++) { var x = x0 + 0.05 + (x1 - x0 - 0.1) * k / n; if (!deck || k === 0 || k === n) m.beam([x, h / 2, z0 + 0.12], [x, h / 2, z1 - 0.12], h * 0.85, 0.1); }
     [x0 + 0.35, x1 - 0.35].forEach(function (x) { [z0, z1].forEach(function (z) { m.torus([x, h * 0.55, z], Z, 0.05, 0.014, 12, 4); }); });
     if (deck) m.part({ eq: eq, role: 'platform' }).box([(x0 + x1) / 2, h + 0.006, (z0 + z1) / 2], [x1 - x0 - 0.02, 0.012, z1 - z0 - 0.02]);
   }
-  function saddle(x, yc, rv, half, y0, w) {
-    w = 0.32; var lo = [], hi = [], n = 14, zt = rv * Math.sin(1.05), k;
-    for (k = 0; k <= n; k++) { var z = -half + 2 * half * k / n; lo.push([x, y0, z]); hi.push([x, yc - Math.sqrt(Math.max(0, rv * rv - Math.pow(Math.min(zt, Math.abs(z)), 2))) - (Math.abs(z) > zt ? (Math.abs(z) - zt) * 0.9 : 0), z]); }
+  function saddle(x, yc, rv, half, y0, back) {
+    var w = 0.32, lo = [], hi = [], n = back ? 7 : 14, zt = rv * Math.sin(1.05), k;
+    for (k = 0; k <= n; k++) { var z = -half + half * k / 7; lo.push([x, y0, z]); hi.push([x, yc - Math.sqrt(Math.max(0, rv * rv - Math.pow(Math.min(zt, Math.abs(z)), 2))) - (Math.abs(z) > zt ? (Math.abs(z) - zt) * 0.9 : 0), z]); }
     [-w / 2 + 0.06, w / 2 - 0.06].forEach(function (d) { m.strip(lo.map(function (p) { return add(p, X, d); }), hi.map(function (p) { return add(p, X, d); }), X, 0.03); });
-    m.box([x, y0 + 0.012, 0], [w, 0.024, 2 * half + 0.06]); [-half * 0.55, 0, half * 0.55].forEach(function (z) { var t = yc - Math.sqrt(rv * rv - z * z); m.box([x, (y0 + t) / 2, z], [w - 0.12, t - y0, 0.024]); });
-    m.lathe([x - w / 2 - 0.02, yc, 0], X, [[rv - 0.004, 0], [rv + 0.014, 0], [rv + 0.014, w + 0.04], [rv - 0.004, w + 0.04]], 18, { phi0: PI - 1.08, phiLen: 2.16, ref: Y });
+    m.box([x, y0 + 0.012, 0], [w, 0.024, 2 * half + 0.06]); (back ? [-half * 0.55] : [-half * 0.55, 0, half * 0.55]).forEach(function (z) { var t = yc - Math.sqrt(rv * rv - z * z); m.box([x, (y0 + t) / 2, z], [w - 0.12, t - y0, 0.024]); });
+    m.lathe([x - w / 2 - 0.02, yc, 0], X, [[rv - 0.004, 0], [rv + 0.014, 0], [rv + 0.014, w + 0.04], [rv - 0.004, w + 0.04]], 18, { phi0: back ? PI : PI - 1.08, phiLen: back ? 1.08 : 2.16, ref: Y });
   }
   function ladder(eq, x, z, ang, y0, y1, wall) {
     var t = [-Math.sin(ang), 0, Math.cos(ang)], n = [Math.cos(ang), 0, Math.sin(ang)], h = 0.21, y, k, rr = 0.36, cc = add([x, 0, z], n, 0.12), a = Math.max(y0 + 2.2, 2.4); m.part({ eq: eq, role: 'ladder' });
@@ -456,7 +462,7 @@ function shapes(view, fine) {
     });
     m.part({ eq: E, role: 'support' }); [[-7.8, 0.75], [-6.3, -0.75], [-6.3, 0.75], [-7.8, -0.75]].forEach(function (q) { m.box([q[0], 0.225, q[1]], [0.3, 0.02, 0.3]); m.beam([q[0], 0.235, q[1]], [q[0], 1.0, q[1]], 0.12, 0.12, Z); m.box([q[0], 1.015, q[1]], [0.26, 0.03, 0.26]); });
     // ESD station
-    var px = -12.6, pz = 1.5; E = 'esd'; m.part({ eq: E, role: 'support' }).box([px, 0.012, pz], [0.4, 0.024, 0.3]); m.box([px - 0.17, 0.45, pz], [0.05, 0.86, 0.05]); m.box([px + 0.17, 0.45, pz], [0.05, 0.86, 0.05]); m.part({ eq: E, role: 'panel', button: 1 }).box([px, 1.13, pz], [0.5, 0.6, 0.2]); m.box([px, 1.45, pz + 0.03], [0.56, 0.03, 0.28]);
+    var px = -12.6, pz = 1.5; E = 'esd'; m.part({ eq: E, role: 'support' }).box([px, 0.012, pz], [0.4, 0.024, 0.3]); m.box([px - 0.17, 0.45, pz], [0.05, 0.86, 0.05]); m.box([px + 0.17, 0.45, pz], [0.05, 0.86, 0.05]); m.part({ eq: E, role: 'panel' }).box([px, 1.13, pz], [0.5, 0.6, 0.2]); m.box([px, 1.45, pz + 0.03], [0.56, 0.03, 0.28]);
     m.part({ eq: E, role: 'button', button: 1 }).cyl([px, 1.02, pz + 0.1], [px, 1.02, pz + 0.125], 0.06, 14); m.cyl([px, 1.02, pz + 0.125], [px, 1.02, pz + 0.16], 0.048, 14);
   }
   function heater() {
@@ -470,23 +476,41 @@ function shapes(view, fine) {
   }
   function separator() {
     var E = 'separator', Ro = 0.85, h = 0.425, L = 6; skid(E, 2.3, 9.3, -0.95, 2.15, 0.22, false);
-    m.part({ eq: E, role: 'shell' }).lathe([2.6, 2, 0], X, [[Ro, 0], [Ro, L]], 52, { ref: Y, open: true }); m.part({ eq: E, role: 'head' }).lathe([2.6, 2, 0], X, arc(Ro, h, -h, -1), 52, { ref: Y }); m.lathe([2.6, 2, 0], X, arc(Ro, h, L, 1), 52, { ref: Y });
-    m.part({ eq: E, role: 'support' }); [3.6, 7.6].forEach(function (x) { saddle(x, 2, Ro, 0.78, 0.22); });
+    var cu = open(E), H1 = cu ? { ref: Y, phi0: PI, phiLen: PI, open: true } : { ref: Y, open: true }, H2 = cu ? { ref: Y, phi0: PI, phiLen: PI } : { ref: Y }, o = [2.6, 2, 0], sg = cu ? 28 : 52;
+    m.part({ eq: E, role: 'shell' }).lathe(o, X, [[Ro, 0], [Ro, L]], sg, H1); m.part({ eq: E, role: 'head' }).lathe(o, X, arc(Ro, h, -h, -1), sg, H2); m.lathe(o, X, arc(Ro, h, L, 1), sg, H2);
+    if (cu) {
+      var Ri = Ro - 0.035, hi = h - 0.035, line = arc(Ro, h, -h, -1).concat(arc(Ro, h, L, 1)), into = arc(Ri, hi, -hi, -1).concat(arc(Ri, hi, L, 1)); m.part({ eq: E, role: 'inside' }).lathe(o, X, [[Ri, L], [Ri, 0]], 28, { ref: Y, phi0: PI, phiLen: PI, mute: true }); m.lathe(o, X, arc(Ri, hi, L, 1).reverse(), 28, { ref: Y, phi0: PI, phiLen: PI, mute: true }); m.lathe(o, X, arc(Ri, hi, -hi, -1).reverse(), 28, { ref: Y, phi0: PI, phiLen: PI, mute: true });
+      m.part({ eq: E, role: 'rim' }); [1, -1].forEach(function (s) { rim(line.map(function (q) { return [2.6 + q[1], 2 + s * q[0], 0]; }), into.map(function (q) { return [2.6 + q[1], 2 + s * q[0], 0]; })); });
+      m.part({ eq: E, role: 'plate', name: 'inlet deflector' }).box([2.72, 2.3, -0.13], [0.03, 0.36, 0.26]); m.part({ eq: E, role: 'plate', name: 'mist extractor' }).box([8.1, 2.6, -0.24], [0.62, 0.1, 0.46]);
+    }
+    m.part({ eq: E, role: 'support' }); [3.6, 7.6].forEach(function (x) { saddle(x, 2, Ro, 0.78, 0.22, cu); });
     m.part({ eq: E, role: 'nozzle' }).tube([8.9, 2, 0], [9.16, 2, 0], 0.27, 24); m.part({ eq: E, role: 'flange' }).cyl([9.16, 2, 0], [9.21, 2, 0], 0.36, 28); m.cyl([9.218, 2, 0], [9.268, 2, 0], 0.36, 28); m.part({ eq: E, role: 'support' }).sweep([[9.19, 1.9, 0.43], [9.19, 2.55, 0.43], [9.24, 2.55, 0], [9.24, 2.36, 0]], 0.016, 6, 4); [3.3, 7.0].forEach(function (x) { m.box([x, 2.9, 0], [0.16, 0.14, 0.025]); });
   }
   function surge(E, cx) {
     var cz = 4, Ro = 1.2, y0 = 1.5, L = 3.6, H = 0.6, o = [cx, y0, cz], k, la = PI / 2 - 0.62; skid(E, cx - 1.25, cx + 1.25, 2.85, 5.15, 0.2, false);
-    m.part({ eq: E, role: 'shell' }).lathe(o, Y, [[Ro, 0], [Ro, L]], 56, { ref: X, open: true }); m.part({ eq: E, role: 'head' }).lathe(o, Y, arc(Ro, H, -H, -1), 56, { ref: X }); m.lathe(o, Y, arc(Ro, H, L, 1), 56, { ref: X });
+    var cu = open(E), sg = cu ? 30 : 56, q1 = cu ? { ref: X, phiLen: PI, open: true } : { ref: X, open: true }, q2 = cu ? { ref: X, phiLen: PI } : { ref: X };
+    m.part({ eq: E, role: 'shell' }).lathe(o, Y, [[Ro, 0], [Ro, L]], sg, q1); m.part({ eq: E, role: 'head' }).lathe(o, Y, arc(Ro, H, -H, -1), sg, q2); m.lathe(o, Y, arc(Ro, H, L, 1), sg, q2);
+    if (cu) {
+      var Ri = Ro - 0.035, hi = H - 0.035, line = arc(Ro, H, -H, -1).concat(arc(Ro, H, L, 1)), into = arc(Ri, hi, -hi, -1).concat(arc(Ri, hi, L, 1)), q3 = { ref: X, phiLen: PI, mute: true }; m.part({ eq: E, role: 'inside' }).lathe(o, Y, [[Ri, L], [Ri, 0]], 30, q3); m.lathe(o, Y, arc(Ri, hi, L, 1).reverse(), 30, q3); m.lathe(o, Y, arc(Ri, hi, -hi, -1).reverse(), 30, q3);
+      m.part({ eq: E, role: 'rim' }); [1, -1].forEach(function (s) { rim(line.map(function (q) { return [cx + s * q[0], y0 + q[1], cz]; }), into.map(function (q) { return [cx + s * q[0], y0 + q[1], cz]; })); });
+      // the plate between side A and side B; it ends below the top, so both sides have the same gas pressure
+      var P = [[cx, 4.95, cz], [cx, 4.95, cz - Ri], [cx, y0, cz - Ri]]; for (k = 1; k <= 6; k++) { var g = PI / 2 * k / 6; P.push([cx, y0 - hi * Math.sin(g), cz - Ri * Math.cos(g)]); } [NX, X].forEach(function (n) { m.part({ eq: E, role: 'plate', name: 'plate between A and B' }).poly(P.map(function (q) { return add(q, n, 0.016); }), n, false); }); m.box([cx, (4.95 + 0.935) / 2, cz], [0.036, 4.95 - 0.935, 0.02]);
+    }
     m.part({ eq: E, role: 'support' }); function p(g, y) { return [cx + Math.cos(g) * 1.13, y, cz + Math.sin(g) * 1.13]; }
-    for (k = 0; k < 4; k++) { var e = PI / 4 + k * PI / 2; m.beam(p(e, 0.21), p(e, 2.0), 0.13, 0.13, [Math.cos(e), 0, Math.sin(e)]); m.box(p(e, 0.215), [0.26, 0.022, 0.26]); if (k) { m.rod(p(e, 0.35), p(e + PI / 2, 1.1), 0.014, 5); m.rod(p(e, 1.1), p(e + PI / 2, 0.35), 0.014, 5); } }
-    ladder(E, cx + Math.cos(la) * 1.42, cz + Math.sin(la) * 1.42, la, 0.2, 5.75, [cx + Math.cos(la) * 1.2, cz + Math.sin(la) * 1.2]);
+    for (k = 0; k < 4; k++) { var e = PI / 4 + k * PI / 2; m.beam(p(e, 0.21), p(e, cu && Math.sin(e) > 0 ? 1.0 : 2.0), 0.13, 0.13, [Math.cos(e), 0, Math.sin(e)]); m.box(p(e, 0.215), [0.26, 0.022, 0.26]); if (k) { m.rod(p(e, 0.35), p(e + PI / 2, 1.1), 0.014, 5); m.rod(p(e, 1.1), p(e + PI / 2, 0.35), 0.014, 5); } }
+    if (cu) return; ladder(E, cx + Math.cos(la) * 1.42, cz + Math.sin(la) * 1.42, la, 0.2, 5.75, [cx + Math.cos(la) * 1.2, cz + Math.sin(la) * 1.2]);
     var mw = function (d) { return [cx - 0.36 * d, 2.35, cz + 0.933 * d]; }; m.part({ eq: E, role: 'nozzle' }).tube(mw(1.12), mw(1.34), 0.25, 22); m.part({ eq: E, role: 'flange' }).cyl(mw(1.34), mw(1.38), 0.33, 24); m.cyl(mw(1.386), mw(1.426), 0.33, 24);
   }
   function gauge() {
     var E = 'gauge', x0 = 13.9, x1 = 18.9, y1 = 2.85, z0 = 2.7, z1 = 5.3, xm = 16.4, k, x, j; m.part({ eq: E, role: 'skid' }); [2.75, 5.25].forEach(function (z) { m.beam([13.8, 0.12, z], [19.0, 0.12, z], 0.24, 0.14); }); for (x = 13.87; x < 19; x += 1.0133) m.beam([x, 0.12, 2.7], [x, 0.12, 5.3], 0.2, 0.1);
-    m.part({ eq: E, role: 'wall' }).box([xm, 1.55, 4], [5, 2.6, 2.6]); m.part({ eq: E, role: 'roof' }).box([xm, y1 - 0.004, 4], [5.0, 0.012, 2.6]);
+    var cu = open(E); if (!cu) m.part({ eq: E, role: 'wall' }).box([xm, 1.55, 4], [5, 2.6, 2.6]); else {
+      m.part({ eq: E, role: 'wall' }); [[[x0, 1.55, 4], NX], [[x1, 1.55, 4], X], [[xm, 1.55, z0], NZ]].forEach(function (g) { side(g[0], g[1], 0); }); m.part({ eq: E, role: 'inside' }); [[[x0 + 0.03, 1.55, 4], X], [[x1 - 0.03, 1.55, 4], NX], [[xm, 1.55, z0 + 0.03], Z]].forEach(function (g) { side(g[0], g[1], 0.03); }); m.poly([[x0, 0.26, z0], [x1, 0.26, z0], [x1, 0.26, z1], [x0, 0.26, z1]], Y, false);
+      m.part({ eq: E, role: 'plate', name: 'wall between A and B' }).box([xm, 1.5, 4], [0.05, 2.5, 2.56]);
+    }
+    function side(c, n, t) { var a = Math.abs(n[0]) > 0.5 ? Z : X, w = (a === Z ? 1.3 : 2.5) - t, h = 1.3; m.poly([add(add(c, a, -w), Y, -h), add(add(c, a, w), Y, -h), add(add(c, a, w), Y, h), add(add(c, a, -w), Y, h)], n, !t); }
+    m.part({ eq: E, role: 'roof' }).box([xm, y1 - 0.004, 4], [5.0, 0.012, 2.6]);
     m.part({ eq: E, role: 'support' }); [0.29, 2.82].forEach(function (y) { m.box([xm, y, z1 + 0.035], [5.12, 0.07, 0.07]); m.box([xm, y, z0 - 0.035], [5.12, 0.07, 0.07]); m.box([x0 - 0.035, y, 4], [0.07, 0.07, 2.6]); m.box([x1 + 0.035, y, 4], [0.07, 0.07, 2.6]); });
-    for (k = 0; k <= 10; k++) { x = x0 + 0.03 + k * 0.494; m.box([x, 1.55, z1 + 0.035], [0.05, 2.46, 0.07]); m.box([x, 1.55, z0 - 0.035], [0.05, 2.46, 0.07]); } for (k = 1; k < 5; k++) [x0 - 0.035, x1 + 0.035].forEach(function (x) { m.box([x, 1.55, z0 + k * 0.52], [0.07, 2.46, 0.05]); });
+    for (k = 0; k <= 10; k++) { x = x0 + 0.03 + k * 0.494; if (!cu || k % 5 === 0) m.box([x, 1.55, z1 + 0.035], [0.05, 2.46, 0.07]); m.box([x, 1.55, z0 - 0.035], [0.05, 2.46, 0.07]); } for (k = 1; k < 5; k++) [x0 - 0.035, x1 + 0.035].forEach(function (x) { m.box([x, 1.55, z0 + k * 0.52], [0.07, 2.46, 0.05]); });
     BOARDS.forEach(function (q) { m.part({ eq: E, role: 'board', inst: q[1] }).box([q[0], 1.55, z1 + 0.085], [0.2, 2.4, 0.03]); m.part({ eq: E, role: 'marks', inst: q[1] }); for (j = 0; j <= 20; j++) { var w = j % 5 ? 0.075 : 0.13, y = 0.35 + 2.45 * j / 20, xa = q[0] + 0.095; m.poly([[xa - w, y - 0.006, z1 + 0.103], [xa, y - 0.006, z1 + 0.103], [xa, y + 0.006, z1 + 0.103], [xa - w, y + 0.006, z1 + 0.103]], Z, false); } });
     m.part({ eq: E, role: 'platform' }).box([xm, 2.86, 2.28], [5.2, 0.03, 0.7]); m.part({ eq: E, role: 'support' }).beam([13.8, 2.8, 1.98], [19.0, 2.8, 1.98], 0.1, 0.06); [14.0, 15.6, 17.2, 18.8].forEach(function (x) { m.beam([x, 2.8, 1.98], [x, 2.8, 2.63], 0.08, 0.05); m.beam([x, 2.78, 2.0], [x, 2.2, 2.63], 0.06, 0.05); });
     m.part({ eq: E, role: 'handrail' }); [[[18.98, 1.97], [13.82, 1.97]], [[13.82, 1.97], [13.82, 2.62]]].forEach(function (q) { var a = q[0], b = q[1], L = Math.sqrt(Math.pow(b[0] - a[0], 2) + Math.pow(b[1] - a[1], 2)), n = Math.max(1, Math.round(L / 1.3)), y = 2.875; [1.05, 0.55].forEach(function (h) { m.rod([a[0], y + h, a[1]], [b[0], y + h, b[1]], 0.019, 6); }); m.box([(a[0] + b[0]) / 2, y + 0.06, (a[1] + b[1]) / 2], [L, 0.1, 0.008], norm([b[0] - a[0], 0, b[1] - a[1]]), Y); for (j = 0; j <= n; j++) { var x = a[0] + (b[0] - a[0]) * j / n, z = a[1] + (b[1] - a[1]) * j / n; m.rod([x, y - 0.06, z], [x, y + 1.05, z], 0.019, 6); } });
@@ -522,25 +546,42 @@ function shapes(view, fine) {
     m.part({ eq: E, role: 'support' }); for (k = 0; k < 4; k++) { var a = PI / 4 + k * PI / 2, c = Math.cos(a), s = Math.sin(a); m.beam([x + c * 0.36, 0.17, z + s * 0.36], [x + c * 0.36, 1.2, z + s * 0.36], 0.08, 0.08, [c, 0, s]); m.box([x + c * 0.36, 0.175, z + s * 0.36], [0.16, 0.018, 0.16]); }
     var kx = -7.42, kz = -2.55, w = 1.25, d = 0.8, h = 0.72, t = 0.04; m.part({ eq: E, role: 'skid', name: 'sand skip' }).box([kx, 0.03, kz], [w, 0.06, d]); m.box([kx, h / 2, kz - d / 2 + t / 2], [w, h, t]); m.box([kx, h / 2, kz + d / 2 - t / 2], [w, h, t]); m.box([kx - w / 2 + t / 2, h / 2, kz], [t, h, d]); m.box([kx + w / 2 - t / 2, h / 2, kz], [t, h, d]);
     [kz - d / 2 + t / 2, kz + d / 2 - t / 2].forEach(function (q) { m.box([kx, h, q], [w + 0.05, 0.05, 0.08]); }); [kx - w / 2 + t / 2, kx + w / 2 - t / 2].forEach(function (q) { m.box([q, h, kz], [0.08, 0.05, d + 0.04]); }); [-0.36, 0, 0.36].forEach(function (q) { m.box([kx + q, h / 2, kz + d / 2 + 0.012], [0.05, h - 0.08, 0.025]); });
-    m.part({ eq: E, role: 'sand' }).box([kx, 0.3, kz], [w - 2 * t, 0.5, d - 2 * t], X, Y, true);
   }
   function there(id, f, dx) { return function () { if (view.items[id].draw === 'absent') return; m.dx = dx || 0; try { f(); } finally { m.dx = 0; } }; }
   return { mesh: m, steps: [ground, there('wellhead', wellhead), there('choke', choke), there('heater', heater), there('separator', separator), there('surge', function () { surge('surge', 10.2); }), there('surge2', function () { surge('surge2', 10.2 + SIDE); }), there('desander', desander), there('gauge', gauge, D), there('pump', pump, D), there('flare', flare, D), pipes, valves, instruments, supports] };
 }
-function build(view, fine) { var s = shapes(view, fine); s.steps.forEach(function (f) { f(); }); return s.mesh.end(); }
+function build(view, fine, cut) { var s = shapes(view, fine, cut); s.steps.forEach(function (f) { f(); }); return s.mesh.end(); }
 
 // What moves: valve stems, needles, liquid in the gauge glasses, pointers of T-301, flames. Written again when live.sig changes.
 function dialTop(v, old) { if (old && v <= old * 0.98) return old; var a = [30, 60, 100, 200, 300, 600, 1000, 1500, 2000, 3000, 5000, 10000, 15000, 20000, 30000]; for (var i = 0; i < a.length; i++) if (v * 1.2 <= a[i]) return a[i]; return v * 1.2; }
 function px1(v, h, s) { var q = Math.max(10, Math.round(h * s)); return Math.round(v * q) / q; }                    // a level in steps of one pixel: what cannot be seen is not drawn again
-function liveParts(view, scale, tops) {
+function liveParts(view, scale, tops, cut) {
   var o = [], s = scale || 60, V = view.valves; tops = tops || {};
   var T = lay(view); T.valves.forEach(function (q) { var v = V[q[0]]; if (q[1] === 'gate' && v) o.push(['stem', q[0], v.x === null ? 0.5 : v.x]); });
   if (V.sdv101 && V.sdv101.x !== null) o.push(['sdv', 'sdv101', Math.round(V.sdv101.x * 20) / 20]);
-  Object.keys(T.dials).forEach(function (k) { var r = view.reads[T.dials[k][3]]; if (view.items[T.dials[k][0]].draw === 'in' && r && r.v !== null) { tops[k] = dialTop(r.v, tops[k]); o.push(['needle', k, Math.round(clamp(r.v / tops[k], 0, 1) * 120) / 120]); } });
-  Object.keys(T.glasses).forEach(function (k) { var q = T.glasses[k], l = view.levels[q[1]]; if (view.items[q[0]].draw === 'in' && l && l.liquid !== null) o.push(['glass', k, px1(l.liquid, q[7], s), px1(l.water || 0, q[7], s)]); });
+  Object.keys(T.dials).forEach(function (k) { var r = view.reads[T.dials[k][3]]; if (view.items[T.dials[k][0]].draw === 'in' && !(cut && SECT[T.dials[k][0]] && T.dials[k][1][2] > 1.2) && r && r.v !== null) { tops[k] = dialTop(r.v, tops[k]); o.push(['needle', k, Math.round(clamp(r.v / tops[k], 0, 1) * 120) / 120]); } });
+  Object.keys(T.glasses).forEach(function (k) { var q = T.glasses[k], l = view.levels[q[1]]; if (view.items[q[0]].draw === 'in' && !(cut && SECT[q[0]]) && l && l.liquid !== null) o.push(['glass', k, px1(l.liquid, q[7], s), px1(l.water || 0, q[7], s)]); });
   T.boards.forEach(function (q) { var l = view.levels[q[1]]; if (view.items.gauge.draw === 'in' && l && l.liquid !== null) o.push(['pointer', q[1], px1(l.liquid, 2.45, s)]); });
+  if (cut) Object.keys(view.levels).forEach(function (k) { var l = view.levels[k], g = FILL[k]; if (g && l.liquid !== null && (l.liquid > 0.002 || l.weir)) o.push(['fill', k, px1(l.liquid, g[2], s), px1(l.water || 0, g[2], s), l.weir === null ? 0 : l.weir]); });
   if (view.items.flare.draw === 'in') { if (view.flames.hpTip !== 'none') o.push(['flame', 'hp', view.flames.hpTip === 'pilot' ? 0 : Math.round(view.flames.hp * 25) / 25]); if (view.lines.lp_flare && view.flames.lpTip !== 'none') o.push(['flame', 'lp', view.flames.lpTip === 'pilot' ? 0 : Math.round(view.flames.lp * 25) / 25]); }
   return o;
+}
+// What a side holds, in the section: item, height of 0 %, height of the whole vessel
+var FILL = { v101: ['separator', 1.165, 1.67], bucket: ['separator', 1.165, 1.67], t201a: ['surge', 0.915, 4.77], t201b: ['surge', 0.915, 4.77], t202a: ['surge2', 0.915, 4.77], t202b: ['surge2', 0.915, 4.77], t301a: ['gauge', 0.35, 2.45], t301b: ['gauge', 0.35, 2.45] }, WEIR = 7.15;
+// one layer between two heights: the cut face and, for the upper one, its surface. half(y) gives how far the wall is from the axis there
+function layer(m, id, y0, y1, role, top, T) {
+  if (y1 - y0 < 0.004) return; var g = FILL[id], n = 10, F = [], S = [], k, y, a; m.part({ eq: g[0], role: role, inst: id });
+  if (g[0] === 'gauge') { var xa = 13.93 + T.D, xb = 16.37 + T.D; if (id === 't301b') { xa = 16.43 + T.D; xb = 18.87 + T.D; } F = [[xa, y0, 5.27], [xb, y0, 5.27], [xb, y1, 5.27], [xa, y1, 5.27]]; S = [[xa, y1, 5.27], [xb, y1, 5.27], [xb, y1, 2.73], [xa, y1, 2.73]]; }
+  else if (g[0] === 'separator') {
+    var R0 = 0.812, h = 0.388, left = id === 'v101', end = function (y, z) { return h * Math.sqrt(Math.max(0, 1 - ((y - 2) * (y - 2) + z * z) / (R0 * R0))); }, wall = left ? WEIR - 0.02 : WEIR + 0.02;
+    for (k = 0; k <= n; k++) { y = y0 + (y1 - y0) * k / n; F.push([left ? 2.6 - end(y, 0) : 8.6 + end(y, 0), y, 0.004]); } F.push([wall, y1, 0.004], [wall, y0, 0.004]);
+    a = Math.sqrt(Math.max(0, R0 * R0 - (y1 - 2) * (y1 - 2))); for (k = 0; k <= n; k++) S.push([left ? 2.6 - end(y1, a * k / n) : 8.6 + end(y1, a * k / n), y1, -a * k / n]); S.push([wall, y1, -a], [wall, y1, 0]);
+  } else {
+    var R1 = 1.162, cx = g[0] === 'surge' ? 10.2 : 10.2 + SIDE, s = /a$/.test(id) ? -1 : 1, half = function (y) { return y >= 5.1 ? R1 * Math.sqrt(Math.max(0, 1 - Math.pow((y - 5.1) / 0.56, 2))) : y >= 1.5 ? R1 : R1 * Math.sqrt(Math.max(0, 1 - Math.pow((1.5 - y) / 0.56, 2))); };
+    var ys = [y0]; for (k = 1; k <= n; k++) { y = 0.94 + 0.56 * k / n; if (y > y0 && y < y1) ys.push(y); } if (y1 > 5.1) for (k = 1; k < 5; k++) { y = 5.1 + 0.56 * k / 5; if (y > y0 && y < y1) ys.push(y); } ys.push(y1); ys.forEach(function (y) { F.push([cx + s * half(y), y, 4.004]); }); F.push([cx + s * 0.018, y1, 4.004], [cx + s * 0.018, y0, 4.004]);
+    a = half(y1); for (k = 0; k <= n; k++) { var q = PI / 2 * k / n; S.push([cx + s * Math.max(0.018, a * Math.cos(q)), y1, 4 - a * Math.sin(q)]); } S.push([cx + s * 0.018, y1, 4]);
+  }
+  m.poly(F, Z); if (top) m.part({ eq: g[0], role: role + 'Top', inst: id }).poly(S, Y);
 }
 // length of a flame in metres: a pilot is a small tongue; a tip that burns gas has a flame that is never taken for one
 function flameLength(tip, size) { return !size ? 0.17 : tip === 'hp' ? 0.3 + 1.15 * size : 0.42 + 1.15 * size; }
@@ -552,6 +593,7 @@ function live(list, first, view) {
     else if (o[0] === 'sdv') m.part({ eq: 'esd', role: 'stem', valve: 'sdv101' }).cyl([-11.6, 2.4, 0], [-11.6, 2.44 + 0.12 * o[2], 0], 0.022, 8);
     else if (o[0] === 'needle') { c = T.dials[o[1]][1]; var a = (225 - 270 * o[2]) * PI / 180, d = [Math.cos(a), Math.sin(a), 0]; m.part({ eq: T.dials[o[1]][0], role: 'needle', inst: o[1] }).box(add(add(c, d, 0.022), Z, 0.011), [0.088, 0.013, 0.004], d, [-d[1], d[0], 0], true); }
     else if (o[0] === 'glass') { q = T.glasses[o[1]]; y0 = q[4]; y1 = q[5]; [[0, o[3], 'water'], [o[3], o[2], o[1] === 'ds101' ? 'sand' : 'oil']].forEach(function (g) { var a = clamp(q[6] + g[0] * q[7], y0, y1), b = clamp(q[6] + g[1] * q[7], y0, y1); if (b - a > 0.004) m.part({ eq: q[0], role: g[2], inst: o[1] }).box([q[2], (a + b) / 2, q[3] + 0.056], [0.042, b - a, 0.012], X, Y, true); }); }
+    else if (o[0] === 'fill') { q = FILL[o[1]]; var yo = q[1] + q[2] * o[2], yw = q[1] + q[2] * Math.min(o[3], o[2]), yb = q[0] === 'gauge' ? 0.27 : q[0] === 'separator' ? 1.19 : 0.94; layer(m, o[1], yb, yw, 'water', yo - yw < 0.004, T); layer(m, o[1], Math.max(yb, yw), yo, 'oil', true, T); if (o[4]) { var yt = 1.165 + 1.67 * o[4], P = [], az = Math.sqrt(Math.max(0, 0.66 - (yt - 2) * (yt - 2))), k; P.push([WEIR, yt, 0.004], [WEIR, yt, -az]); for (k = 1; k <= 8; k++) { var yy = yt + (1.19 - yt) * k / 8; P.push([WEIR, yy, -Math.sqrt(Math.max(0, 0.66 - (yy - 2) * (yy - 2)))]); } P.push([WEIR, 1.19, 0.004]); [NX, X].forEach(function (n) { m.part({ eq: 'separator', role: 'plate', inst: 'weir' }).poly(P.map(function (p) { return add(p, n, 0.014); }), n, false); }); m.box([WEIR, (yt + 1.19) / 2, 0.01], [0.04, yt - 1.19, 0.02]); } }
     else if (o[0] === 'pointer') { q = T.boards[o[1] === 't301a' ? 0 : 1]; m.part({ eq: 'gauge', role: 'needle', inst: o[1] }).box([q[0] - 0.05, 0.35 + 2.45 * o[2], 5.408], [0.1, 0.055, 0.012], X, Y, true); }
     else { var L = flameLength(o[1], o[2]), w = o[1] === 'hp' ? 1 : 0.8; m.part({ eq: 'flare', role: 'flame', inst: o[1] }).lathe(o[1] === 'hp' ? [19.5 + T.D, 7.86, -4.5] : [19.05 + T.D, 7.8, -4.05], [0.5, 0.86, 0], [[0, 0], [0.13, 0.05], [0.2, 0.2], [0.21, 0.36], [0.15, 0.62], [0.07, 0.85], [0, 1]].map(function (p) { return [p[0] * L * w, p[1] * L]; }), 14, { crease: 80 }); }
   });
@@ -575,7 +617,7 @@ function fitTo(points, az, el, w, h, r, most) {
 function hull(P, skip) { var o = [], seen = {}, k, i, n = P.length / 3; for (k = 0; k < 180; k++) { var y = 1 - (k + 0.5) / 90, r = Math.sqrt(1 - y * y), a = k * 2.399963, dx = r * Math.cos(a), dz = r * Math.sin(a), b = -1e9, j = 0; for (i = 0; i < n; i++) { if (skip && skip[i]) continue; var d = P[3 * i] * dx + P[3 * i + 1] * y + P[3 * i + 2] * dz; if (d > b) { b = d; j = i; } } if (!seen[j]) { seen[j] = 1; o.push(P[3 * j], P[3 * j + 1], P[3 * j + 2]); } } return o; }
 // The six views of the menu, the three plain sides and the angle of the approved picture. of: the items to fill the box with, null = the whole spread
 var VIEWS = { overview: { of: null }, wellhead: { of: ['wellhead', 'esd', 'desander', 'choke'], az: -40, el: 26 }, separator: { of: ['heater', 'separator'], az: -34, el: 22 }, tanks: { of: ['surge', 'surge2', 'gauge', 'pump'], az: -30, el: 27 }, flare: { of: ['flare'], az: -40, el: 16 }, process: { of: ['separator', 'surge', 'surge2', 'gauge', 'pump'], az: -32, el: 27 },
-  iso: { of: null, az: -40, el: 26 }, plan: { of: null, az: 0, el: 90 }, front: { of: null, az: 0, el: 0 }, left: { of: null, az: -90, el: 0 }, right: { of: null, az: 90, el: 0 }, back: { of: null, az: 180, el: 0 }, start: { of: ['separator', 'surge', 'surge2', 'gauge'], az: -32, el: 27 } };
+  iso: { of: null, az: -40, el: 26 }, plan: { of: null, az: 0, el: 90 }, front: { of: null, az: 0, el: 0 }, left: { of: null, az: -90, el: 0 }, right: { of: null, az: 90, el: 0 }, back: { of: null, az: 180, el: 0 }, start: { of: ['separator', 'surge', 'surge2', 'gauge'], az: -54, el: 27 } };           // start: for a narrow box, looked at more from the end so that the row fills the height
 var MENU = [['overview', 'Overview', '0'], ['wellhead', 'Wellhead & Choke', '1'], ['separator', 'Separator', '2'], ['tanks', 'Tanks', '3'], ['flare', 'Flare', '4'], ['process', 'Process', '5']];
 // The start angle: the approved one (0), or a flatter one (up to 1) when that makes the spread at least 8 % larger; same side, same order from left to right
 function startAngle(points, w, h, r) {
@@ -624,7 +666,7 @@ function under(m, B, cam, w, h, x, y) {
 
 // ═══ 7 Colours ══════════════════════════════════════════════════════════
 var STEEL = { shell: '#d3d8db', head: '#d3d8db', wall: '#d3d8db', roof: '#d9dddf', nozzle: '#b3babf', flange: '#a9b1b7', valveFlange: '#a9b1b7', valveBody: '#aab2b8', bonnet: '#aab2b8', handwheel: '#8e979e', actuator: '#8b959d', instrument: '#5d666d', skid: '#8d969d', support: '#9ba3a9', ladder: '#8f989e', handrail: '#8f989e', platform: '#b9bfc4', stack: '#bcc2c7', band: '#a4acb2', cable: '#7c858b', concrete: '#d5d8da', anchor: '#d5d8da',
-  meter: '#aab2b8', meterHead: '#e4e7e9', sand: '#a08a62', glass: '#f4f5f6', face: '#ffffff', board: '#ffffff', marks: '#23292e', panel: '#5d666d', fuel: '#8f989e', stem: '#7c858b', needle: '#0b4f9e', oil: '#6d4a2e', water: '#3f8460', flame: '#f2b457' };
+  inside: '#eceff0', rim: '#6d767d', plate: '#9aa3aa', oilTop: '#8d6a4c', waterTop: '#62a283', meter: '#aab2b8', meterHead: '#e4e7e9', sand: '#a08a62', glass: '#f4f5f6', face: '#ffffff', board: '#ffffff', marks: '#23292e', panel: '#5d666d', fuel: '#8f989e', stem: '#7c858b', needle: '#0b4f9e', oil: '#6d4a2e', water: '#3f8460', flame: '#f2b457' };
 var BIG = { shell: 1, head: 1, wall: 1, roof: 1, stack: 1, nozzle: 1, valveBody: 1, concrete: 1, pipe: 1, band: 1 }, MARKED = { shell: 1, head: 1, wall: 1, roof: 1, valveBody: 1, actuator: 1, bonnet: 1, stack: 1 };
 var SHELL = { shell: 1, head: 1, wall: 1, roof: 1 }, HAS = { separator: 1, heater: 1, surge: 1, gauge: 1 };
 function marks(q) { return !!q.eq && (HAS[q.eq] ? !!SHELL[q.role] : !!MARKED[q.role]); }      // the parts that carry the mark of an item
@@ -662,60 +704,105 @@ function paint(parts, view, o, T, size) {
 // Everything over the model is a list of plain shapes: ['r', x, y, w, h, fill, line, width], ['t', x, y, text, size, weight, colour, anchor], ['p', path, fill, line, width], ['m', matrix, …text].
 // One painter makes the elements of the page from it, another one the report picture, so both show the same.
 var INK = '#14191d', SOFT = '#3c444b', RULE = '#c9ced2', FRAME = '#3c444b', FONT = '-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,Helvetica,Arial,sans-serif';
-var ORDER = ['separator', 'choke', 'wellhead', 'surge', 'esd', 'gauge', 'heater', 'flare', 'pump'];
-var SMALL = [['FE-101', 'separator', ['FE-101'], 'sep_flare'], ['LCV-102', 'separator', ['v:lcv102', 'FT-102'], 'sep_oil'], ['FT-201', 'lp', ['FT-201'], 'lp_flare'], ['LCV-201', 'surge', ['v:lcv201', 't201.xfer'], 'surge_gauge'], ['LCV-101', 'separator', ['v:lcv101', 'FT-101'], 'sep_water'], ['PCV-101', 'separator', ['v:pcv101', 'gl.p'], 'sep_flare']];
+var ORDER = ['separator', 'choke', 'wellhead', 'surge', 'surge2', 'esd', 'desander', 'heaterChoke', 'gauge', 'heater', 'flare', 'pump'];
+// Small flags at valves and meters: tag, item, readings, line that must be there, who gives way first when there are too many (high goes first), only while V-101 is out: to where
+var SMALL = [['FE-101', 'separator', ['FE-101'], 'sep_flare', 11], ['LCV-102', 'separator', ['v:lcv102', 'FT-102'], 'sep_oil', 12], ['LCV-101', 'separator', ['v:lcv101', 'FT-101'], 'sep_water', 13], ['FT-201', 'lp', ['FT-201'], 'lp_flare', 14], ['LCV-201', 'surge', ['v:lcv201', 't201.xfer'], 'surge_gauge', 15], ['LCV-202', 'surge2', ['v:lcv202', 't202.xfer'], 'surge2_gauge', 16],
+  ['PCV-101', 'separator', ['v:pcv101', 'gl.p'], 'sep_flare', 17], ['PSHH-104', 'separator', ['byp.p'], 'sep_bypass', 16], ['PCV-201', 'surge', ['v:pcv201'], 'surge_vent', 17, 'surge'], ['PCV-203', 'surge2', ['v:pcv203'], 'surge2_vent', 17, 'surge'], ['XV-501', 'separator', [], 'sep_bypass', 18, 'line'], ['NRV-501', 'separator', [], 'sep_bypass', 19, 'line']];
+var MOST = 16;                                                            // flags at once; alarms are never left out
 // how many flags and how large: by the room there is
 function tier(w, h) {
   if (w < 480) return { items: 1, small: 0, rows: 2, words: true, tag: 13, name: 12, val: 15, unit: 12, word: 12 };
   if (w < 900) return { items: 6, small: 0, rows: 1, words: false, tag: 12, name: 0, val: 12.5, unit: 11, word: 11 };
-  if (h < 560 || w < 1060) return { items: 9, small: 6, rows: 1, words: false, tag: 11.5, name: 0, val: 12, unit: 11, word: 11 };
+  if (h < 560 || w < 1060) return { items: 12, small: 6, rows: 1, words: false, tag: 11.5, name: 0, val: 12, unit: 11, word: 11 };
   var k = clamp(Math.min(w / 1600, h / 1000), 0.6, 1); k = (k - 0.6) / 0.4;
-  return { items: 9, small: 6, rows: 2, words: true, tag: 12.5 + 1.5 * k, name: 11.5 + 1.5 * k, val: 14 + 3 * k, unit: 11.5 + 1.5 * k, word: 11 + 1.5 * k };
+  return { items: 12, small: 6, rows: 2, words: true, tag: 12.5 + 1.5 * k, name: 11.5 + 1.5 * k, val: 14 + 3 * k, unit: 11.5 + 1.5 * k, word: 11 + 1.5 * k };
 }
-function sentence(words) { return words.join(', ').split(' ').map(function (w, i) { var t = /\d/.test(w) || /^(LP|HP|A|B|A,|B,|ESD|LSHH.*|LSLL.*)$/.test(w) ? w : w.toLowerCase(); return i ? t : t.charAt(0).toUpperCase() + t.slice(1); }).join(' '); }
+function lower(t) { return t.split(' ').map(function (w) { return /\d/.test(w) || /^(LP|HP|A|B|A,|B,|ESD|LSHH.*|LSLL.*)$/.test(w) ? w : w.toLowerCase(); }).join(' '); }
+function capital(t) { return t.charAt(0).toUpperCase() + t.slice(1); }
+function sentence(words) { return capital(lower(words.join(', '))); }
+// decimals of a number: the page gives fewer from 10 and from 100 on; 9.998 is then written as 10.0 and not as 10.00, so that a steady reading keeps its form
+function decimals(v, cat, o) { function d(t) { var m = /[.,](\d{1,2})$/.exec(t); return m ? m[1].length : 0; } var a = String(o.fmtParts(v, cat).v), b = String(o.fmtParts(v * 1.004, cat).v); return d(b) < d(a) && /^-?10*([.,]0+)?$/.test(a) ? d(b) : undefined; }
 // one reading as the words of a cell: small word before, number, unit
 function cell(view, ref, o) {
   var R = rigView(), v, r, t, p;
   if (ref.slice(0, 2) === 'v:') { v = view.valves[ref.slice(2)]; if (!v) return null; if (v.q === 'none' && v.st === 'unknown') return { pre: '', v: 'not linked', u: '', off: true }; t = R.valveText(v, o.fmt); if (v.st === 'open' && v.x !== null && ref !== 'v:sdv101') t = R.openText(v, o.fmt); else if (v.st === 'shut' && !v.why && ref !== 'v:sdv101') t = R.openText(v, o.fmt); return { pre: '', v: t.charAt(0) === '—' ? '—' : t, u: '' }; }
-  r = view.reads[ref]; if (!r) return null; t = R.readText(r, o.fmt); p = r.cat === 'bean' || r.cat === 'time' ? null : o.fmtParts(r.v === null ? 0 : r.v, r.cat);
+  r = view.reads[ref]; if (!r) return null; var plain = r.cat === 'bean' || r.cat === 'time', dg = plain || r.v === null ? undefined : decimals(r.v, r.cat, o); t = R.readText(r, o.fmt, dg); p = plain ? null : o.fmtParts(r.v === null ? 0 : r.v, r.cat, dg);
   var short = R.TABLE.reads[ref].short || '', c = { pre: short === 'now' ? '' : short, v: t, u: '' };
   if (r.v !== null && p && p.u && t.indexOf(p.u) > 0) { c.v = t.slice(0, t.indexOf(p.u)).trim(); c.u = t.slice(t.indexOf(p.u)); }
   if (r.v !== null && r.note && r.note.slice(0, 7) === 'average') c.u += ' average';
   if (r.q === 'none') { c.v = 'not linked'; c.off = true; }
-  if (r.q === 'stale') c.stale = true;
+  if (r.q === 'stale') c.stale = true; if (r.q === 'bad') c.bad = true;
   return c;
 }
+// The alarm behind the colour of an item: its instrument and what that reads. '' when the item itself is the instrument, or its words say it already
+function cause(view, id, o) {
+  var R = rigView(), i = view.items[id], a = null, t, k; if (id === 'esd' || (i.status !== 'alarm' && i.status !== 'warn')) return '';
+  view.alarms.forEach(function (q) { if (!a && q.item === id && q.st === i.status && q.tag && q.tag !== i.tag) a = q; }); if (!a || i.words.some(function (w) { return w.indexOf(a.tag) >= 0; })) return '';
+  t = view.trips[a.tag]; if (t) return a.tag + (t.from ? ', ' + t.from : '') + (t.v === null ? '' : ' ' + R.tripText(t, o.fmt));
+  for (k in view.valves) if (view.valves[k].tag === a.tag) return a.tag + ' ' + lower(R.valveText(view.valves[k], o.fmt)); return /^XV-\d+$/.test(a.tag) ? '' : a.tag;
+}
+// inlet valves of a tank on their way, or held until the other one is open
+var SIDES = { surge: '201', surge2: '202', gauge: '301' };
+function moves(view, id, o) { var n = SIDES[id], out = []; if (n) ['a', 'b'].forEach(function (q) { var v = view.valves['xv' + n + q]; if (!v) return; if (v.st === 'held') out.push(v.tag + ' held ' + (v.x > 0 ? 'open' : 'shut') + ' until ' + (q === 'a' ? 'B' : 'A') + ' is open'); else if (v.st === 'opening' || v.st === 'closing') out.push(v.tag + ' ' + lower(rigView().valveText(v, o.fmt))); }); return out; }
+// the word line of an item: first what is wrong, then what moves, then how it stands
+function wordsOf(view, id, o) {
+  var i = view.items[id], w = i.words.map(lower), a = cause(view, id, o), out = a ? [a] : [], m = moves(view, id, o);
+  function read(ref, before, after) { var c = view.reads[ref] ? cell(view, ref, o) : null; return c && !c.off && c.v !== '—' && !c.bad && view.reads[ref].v !== null ? (before ? before + ' ' : '') + c.v + (c.u ? ' ' + c.u : '') + (after || '') : ''; }
+  if (id === 'esd') w = []; else if (id === 'pump') w = w.filter(function (q) { return q === 'booster'; });
+  else if (id === 'wellhead') { if (w.length) w.push(read('wh.cushion', '', ' left')); }
+  else if (id === 'choke') w.push(read('ck.other', 'other leg'));
+  else if (id === 'heater') w.push(read('htr.fire', 'burner'));
+  else if (id === 'desander') w.push(read('ds.left', '', ' left'));
+  else if (id === 'separator') { if (a.indexOf(' water ') < 0) w.push(read('lvl.iface', 'water')); if (a.indexOf('oil bucket') < 0) w.push(read('lvl.bucket', 'oil bucket')); }
+  else if (id === 'flare') { var F = view.flames; w = F.lpTip === 'flame' ? [F.hpTip === 'pilot' ? 'HP pilot' : '', read('flr.lp', 'LP tip')] : F.hpTip === 'pilot' ? [F.lpTip === 'pilot' ? 'HP and LP pilot' : 'pilot'] : F.lpTip === 'pilot' ? ['LP pilot'] : []; }
+  else if (id === 'surge' || id === 'surge2') { if (m.length) w = w.filter(function (q) { return q === 'whole well stream'; }).concat(m, w.indexOf('auto') >= 0 ? ['auto'] : []); }
+  else if (id === 'gauge') {
+    var shut = w.indexOf('inlets shut') >= 0, hh = ['a', 'b'].filter(function (q) { var l = view.levels['t301' + q]; return l && l.latched; }); w = [];
+    if (!a) hh.forEach(function (q) { w.push(q.toUpperCase() + ' high-high, latched'); }); if (hh.length && a) w.push('latched'); if (shut) w.push('inlets shut'); w = w.concat(m);
+    if (!w.length && !a) ['a', 'b'].forEach(function (q) { var v = read('t301' + q + '.vol'), l = view.levels['t301' + q]; if (v && l) w.push(q.toUpperCase() + ' ' + (l.word || '').toLowerCase() + ' ' + v); });
+  }
+  return capital(out.concat(w).filter(String).join(', '));
+}
 function flags(view, T, o) {
-  var R = rigView(), out = [], names = R.TABLE.items, order = ORDER.slice();
+  var R = rigView(), out = [], more = [], names = R.TABLE.items, order = ORDER.slice(), Y0 = lay(view), quiet = o.labels === 'off', bad = function (s) { return s === 'alarm' || s === 'warn'; };
   function rank(id) { var i = view.items[id]; return (id === o.select ? -40 : 0) + (i.status === 'alarm' ? -20 : i.status === 'warn' ? -10 : 0); }
   order = order.filter(function (id) { return view.items[id].draw !== 'absent'; }).map(function (id, i) { return [id, rank(id) + i]; }).sort(function (a, b) { return a[1] - b[1]; }).map(function (a) { return a[0]; });
   if (T.items === 1 && !o.select && view.items[order[0]].status !== 'alarm') order = ['separator'].concat(order.filter(function (i) { return i !== 'separator'; }));
   order.slice(0, T.items).forEach(function (id) {
-    var i = view.items[id], f = { id: id, item: id, at: lay(view).place[id][2], tag: i.tag, name: T.name ? names[id].name : '', status: i.status, cells: [], words: '', sel: id === o.select, big: true, hyd: i.hyd && i.status !== 'hyd' };
-    if (o.labels === 'off' && i.status !== 'alarm' && i.status !== 'warn') return;
+    var i = view.items[id], f = { id: id, item: id, at: Y0.place[id][2], tag: i.tag, name: T.name ? i.name : '', status: i.status, cells: [], words: '', sel: id === o.select, big: true, hyd: i.hyd && i.status !== 'hyd' };
+    if (quiet && !bad(i.status)) return;
     if (i.draw === 'out') { f.off = true; f.cells.push({ pre: '', v: 'Taken out', u: '', small: true }); if (i.to) f.cells.push({ pre: 'to', v: i.to, u: '', small: true }); }
     else if (view.src === 'live' && !i.linked) { f.off = true; f.cells.push({ pre: '', v: 'not linked', u: '', small: true }); }
     else {
-      var main = names[id].main; if (id === 'gauge' && T.rows === 1) main = ['lvl.t301a', 'lvl.t301b']; if (id === 'gauge' && T.rows === 2) main = ['lvl.t301a', 'lvl.t301b', 'gauge.vol'];
-      main.forEach(function (q) { if (q === 'gauge.vol') return; var c = cell(view, q, o); if (c) f.cells.push(c); });
-      if (T.words) {
-        var w = i.words.slice(); if (id === 'pump' || id === 'esd') w = []; if (id === 'gauge') { var a = cell(view, 't301a.vol', o), b = cell(view, 't301b.vol', o); w = [['A', a, view.levels.t301a], ['B', b, view.levels.t301b]].map(function (q) { return q[1] && !q[1].off && q[1].v !== '—' && q[2] ? q[0] + ' ' + (q[2].word || '').toLowerCase() + ' ' + q[1].v + ' ' + q[1].u : ''; }).filter(String); f.words = w.join(', '); } else f.words = sentence(w);
-      }
+      var main = names[id].main, lpOnly = id === 'flare' && view.flames.lpTip === 'flame' && view.flames.hpTip !== 'flame';
+      if (id === 'gauge') main = ['lvl.t301a', 'lvl.t301b']; else if (id === 'desander') main = T.rows === 1 ? ['ds.dp', 'lvl.ds101'] : ['ds.pin', 'ds.dp', 'lvl.ds101']; else if (lpOnly && T.rows === 1) main = ['flr.lp', 'flr.p'];
+      main.forEach(function (q) { var c = cell(view, q, o); if (!c) return; if (q === 'flr.lp') c.pre = 'LP'; else if (q === 'flr.hp' && lpOnly) c.pre = 'HP'; f.cells.push(c); });
+      if (T.words) f.words = wordsOf(view, id, o); else [cause(view, id, o)].concat(moves(view, id, o)).filter(String).slice(0, 1).forEach(function (t) { f.cells.push({ pre: '', v: t, u: '', small: true }); });      // no word line: the reason, or what moves, in a cell of its own
     }
     out.push(f);
   });
-  if (o.labels !== 'equip') SMALL.slice(0, T.small).forEach(function (q) {
-    if (!view.lines[q[3]]) return; var f = { id: q[0], item: q[1], at: lay(view).small[q[0]], tag: q[0], name: '', status: 'ok', cells: [], words: '', sel: false, big: false };
-    q[2].forEach(function (r) { if (r.slice(0, 2) !== 'v:') { if (/^F[TE]-1/.test(r) && r !== q[0]) f.cells.push({ tag: r }); } else f.status = (view.valves[r.slice(2)] || {}).status || 'ok'; var c = cell(view, r, o); if (c) f.cells.push(c); });
-    if (view.tags[q[0]] && f.status === 'ok') f.status = view.tags[q[0]]; if (o.labels === 'off' && f.status !== 'alarm' && f.status !== 'warn') return;
-    if (view.src === 'live' && f.cells.every(function (c) { return c.tag || c.off || c.v === '—'; })) f.off = true;
-    out.push(f);
+  function small(id, item, tag, at, status, cells, rank) { var f = { id: id, item: item, at: at, tag: tag, name: '', status: status, cells: cells, words: '', sel: false, big: false, rank: bad(status) ? (status === 'alarm' ? 1 : 2) : rank }; if (!((quiet || o.labels === 'equip' || !T.small) && f.rank > 3)) more.push(f); return f; }
+  SMALL.forEach(function (q) {
+    if (!view.lines[q[3]]) return; var cells = [], st = view.tags[q[0]] || 'ok', f;
+    q[2].forEach(function (r) { if (r.slice(0, 2) !== 'v:') { if (/^F[TE]-1/.test(r) && r !== q[0]) cells.push({ tag: r }); } else st = (view.valves[r.slice(2)] || {}).status || 'ok'; var c = cell(view, r, o); if (c) cells.push(c); });
+    if (q[5] && view.dest !== q[5] && !bad(st)) return; f = small(q[0], q[1], q[0], q[0] === 'PSHH-104' ? ps104(view)[0] : Y0.small[q[0]], st, cells, q[4]); if (view.src === 'live' && cells.length && cells.every(function (c) { return c.tag || c.off || c.v === '—'; })) f.off = true;
   });
-  // a pipe over or near its speed limit, or cold enough for hydrates, says so at the pipe
-  if (T.items > 1) arrows(view).forEach(function (q) { var id = q[0].split(' ')[0], l = view.lines[id]; if (!l || !l.run || (l.status !== 'alarm' && l.status !== 'warn') || out.some(function (f) { return f.run === l.run; })) return; out.push({ id: 'seg:' + id, run: l.run, item: R.TABLE.lines[id].item, at: q[1], tag: 'Line speed', name: '', status: l.status, cells: l.pct === null ? [] : [{ pre: '', v: o.fmt(l.pct, 'percent'), u: 'of the limit' }], words: '', sel: false, big: false }); });
-  if (T.items > 1) arrows(view).forEach(function (q) { var id = q[0].split(' ')[0], l = view.lines[id]; if (!l || !l.hyd || out.some(function (f) { return f.cold === (l.run || id); })) return; out.push({ id: 'hyd:' + id, cold: l.run || id, item: R.TABLE.lines[id].item, at: q[1], tag: '', name: '', status: 'hyd', cells: [], words: '', sel: false, big: false }); });
-  return out;
+  // valves on their way, held, failed, tripped, blocked or lifting, where no other flag says it
+  Y0.valves.forEach(function (q) { var v = view.valves[q[0]], id = q[0]; if (!v || !v.tag || !v.sim || /^(sdv101|ck_|ck102|p201)/.test(id) || !/^(opening|closing|held|failed|tripped|blocked|lowdp|lifting)$/.test(v.st) || more.some(function (f) { return f.id === v.tag; })) return; small('v:' + id, v.item, v.tag, add(q[3], q[5], 0.25), v.status === 'ok' ? 'ok' : v.status, [{ pre: '', v: lower(R.valveText(v, o.fmt)), u: '' }], 3); });
+  // a pipe over or near its speed limit, or cold enough for hydrates, says so at a place where it can be seen; one flag for each run, with its name
+  Object.keys(view.runs).forEach(function (k) {
+    var q = view.runs[k], l = q.lines.filter(function (n) { return view.lines[n].st === 'flow'; })[0] || q.lines[0], at = middle(view, l); if (!at) return;
+    if (bad(q.status) && (k !== 'lp_flare' || q.pct >= 80)) small('seg:' + l, R.TABLE.lines[l].item, R.TABLE.lines[l].name, at, q.status, q.pct === null ? [] : [{ pre: '', v: o.fmt(q.pct, 'percent'), u: 'of the speed limit' }], 1).along = l;
+    if (q.hyd) small('hyd:' + l, R.TABLE.lines[l].item, '', at, 'hyd', [], 3).along = l;
+  });
+  // where a line leaves the spread
+  routes(view).forEach(function (q) { var l = q[0].split(' ').filter(function (n) { return view.lines[n]; })[0], to = l && END[view.lines[l].to] ? view.lines[l].to : '', b = q[1][q[1].length - 1]; if (!to || l === 'pump_export' || l === 'psv_sep' || more.some(function (f) { return f.id === 'end:' + to; })) return; var c = to === 'line' ? cell(view, 'byp.p0', o) : null; small('end:' + to, view.lines[l].item || R.TABLE.lines[l].item, capital(R.TABLE.nodes[to].text), b, 'ok', c ? [c] : [], to === 'line' ? 4 : 13).run = l; });
+  if (T.items === 1) return out;
+  more.forEach(function (f, i) { f.no = i; }); more.sort(function (a, b) { return a.rank - b.rank || a.no - b.no; }); more = more.filter(function (f, i) { return f.rank <= 2 || i < MOST - out.length; }).sort(function (a, b) { return a.no - b.no; });
+  return out.concat(more);
 }
+// the middle of the longest straight piece of a line
+function middle(view, line) { var best = null, L0 = 0; routes(view).forEach(function (q) { if (q[0].split(' ').indexOf(line) < 0) return; for (var i = 1; i < q[1].length; i++) { var d = sub(q[1][i], q[1][i - 1]), L = len(d); if (L > L0) { L0 = L; best = add(q[1][i - 1], d, 0.5); } } }); return best; }
 // Sizes from the letters. measure(text, size, weight) → px. Writes f.w, f.h and f.draw (the shapes, from the flag's own corner).
 function shape(f, T, measure, keep) {
   var C = rigView().COLOURS.states, st = f.status !== 'ok' ? C[f.status] : null, D = [], x = 0, sign = st && f.status !== 'event' ? st.sign + (f.tag ? ' ' : '') : '', dot1 = f.status === 'event' ? C.event : f.hyd ? C.hyd : null, pad = f.big && T.rows === 2 ? 8 : 6, two = f.big && T.rows === 2, line = f.sel ? rigView().COLOURS.selected.light : st && (f.status === 'alarm' || f.status === 'warn') ? st.light.line : f.off ? '#8b959d' : two ? FRAME : '#6d767d', tone = f.off ? '#5a646c' : INK, k = keep || {}, i;
@@ -725,23 +812,23 @@ function shape(f, T, measure, keep) {
     var ws = f.cells.map(function (c, i) { var t = c.tag ? measure(c.tag, val, 600) + 2 * pad : 2 * pad + (c.pre ? measure(c.pre, unit, 400) + 5 : 0) + measure(c.v, c.small ? unit : val, 600) + (c.u ? 4 + measure(c.u, unit, 400) : 0); t = Math.ceil(t); if (k.w[i] >= t && k.w[i] < t + 14) t = k.w[i]; k.w[i] = t; return t; }), sum = ws.reduce(function (a, b) { return a + b; }, 0), rest = Math.max(0, (wide || 0) - sum) / Math.max(1, ws.length), px = x0;
     f.cells.forEach(function (c, i) {
       var w = ws[i] + rest, q = px + pad; if (c.tag) D.push(['r', px, y, w, h, '#eceef0', '', 0]); if (i || x0) D.push(['p', 'M' + r1(px) + ' ' + y + 'V' + (y + h), '', RULE, 1]);
-      if (c.tag) put(q, y + h / 2, c.tag, val, 600); else { if (c.pre) q += put(q, y + h / 2, c.pre, unit, 400, SOFT) + 5; var s = c.small || c.off ? unit : val; q += put(q, y + h / 2, c.v, s, c.off ? 400 : 600, c.stale ? C.warn.light.line : c.off ? '#5a646c' : tone) + 4; if (c.u) put(q, y + h / 2, c.u, unit, 400, c.stale ? C.warn.light.line : SOFT); }
+      if (c.tag) put(q, y + h / 2, c.tag, val, 600); else { if (c.pre) q += put(q, y + h / 2, c.pre, unit, 400, SOFT) + 5; var s = c.small || c.off ? unit : val; q += put(q, y + h / 2, c.v, s, c.off ? 400 : 600, c.stale ? C.warn.light.line : c.bad ? C.alarm.light.line : c.off ? '#5a646c' : tone) + 4; if (c.u) put(q, y + h / 2, c.u, unit, 400, c.stale ? C.warn.light.line : SOFT); }
       px += w;
     });
     return Math.max(sum, wide || 0);
   }
   var head = sign + f.tag, tail = dot1 ? measure(' ' + dot1.sign, two ? T.tag : 11, 600) + 2 : 0;
   if (two) {
-    var h1 = Math.round(T.tag * 1.62), h2 = Math.round(T.val * 1.62), h3 = f.words ? Math.round(T.word * 1.55) : 0, tw = measure(head, T.tag, 700), wd = f.words ? Math.ceil(measure(f.words, T.word, 400)) + 2 * pad : 0, btn = f.id === 'esd' && f.esd ? h1 + 22 : 0, wh = Math.ceil(2 * pad + tw + tail + (f.name ? 7 + measure(f.name, T.name, 400) : 0)) + btn;
+    var h1 = Math.round(T.tag * 1.62), h2 = Math.round(T.val * 1.62), h3 = f.words ? Math.round(T.word * 1.55) : 0, tw = measure(head, T.tag, 700), wd = f.words ? Math.ceil(measure(f.words, T.word, 400)) + 2 * pad : 0, btn = f.id === 'esd' && f.esd ? Math.ceil(measure('ESD trip', Math.min(11.5, T.name), 600)) + 20 : 0, wh = Math.ceil(2 * pad + tw + tail + (f.name ? 7 + measure(f.name, T.name, 400) : 0)) + btn;
     var base = D.length, w = Math.max(wh, wd, k.all || 0); D.push(null); w = Math.ceil(cells(h1, h2, T.val, T.unit, 0, w)); if (k.all && w < k.all && w > k.all - 14) w = k.all; k.all = w;
     var fill = st && (f.status === 'alarm' || f.status === 'warn' || f.status === 'hyd') ? st.light.fill : '#ffffff', ink = fill === '#ffffff' ? tone : st.light.ink;
     f.w = w; f.h = h1 + h2 + h3; D[base] = ['r', 0, 0, w, f.h, '#ffffff', line, f.sel ? 2 : 1];
     if (fill !== '#ffffff') D.push(['r', 0.5, 0.5, w - 1, h1 - 0.5, fill, '', 0]); x = pad + put(pad, h1 / 2, head, T.tag, 700, ink) + 7; if (dot1) { put(x - 3, h1 / 2, dot1.sign, T.tag, 600, fill === '#ffffff' ? dot1.light.line : ink); x += tail; } if (f.name) put(x, h1 / 2, f.name, T.name, 400, fill === '#ffffff' ? SOFT : ink);
     D.push(['p', 'M0 ' + h1 + 'H' + w, '', RULE, 1]); if (h3) { D.push(['p', 'M0 ' + (h1 + h2) + 'H' + w, '', RULE, 1]); put(pad, h1 + h2 + h3 / 2, f.words, T.word, 400, SOFT); }
-    if (btn) { f.btn = [w - btn / 2 - 2, h1 / 2, btn - 8, h1 - 5]; D.push(['b', w - btn + 2, 2.5, btn - 5, h1 - 5, rigView().COLOURS.esdButton.light, 'ESD', Math.min(11.5, T.name)]); }
+    if (btn) { f.btn = [w - btn / 2 - 2, h1 / 2, btn - 8, h1 - 5]; D.push(['b', w - btn + 2, 2.5, btn - 5, h1 - 5, rigView().COLOURS.esdButton.light, 'ESD trip', Math.min(11.5, T.name)]); }
   } else {
     var h = Math.round(Math.max(T.val, T.tag) * (f.big ? 1.62 : 1.55)), s = f.big ? T.tag : Math.max(11, Math.min(T.tag, T.val - 1.5)), v = f.big ? T.val : s, t0 = Math.ceil(measure(head, s, 600) + tail + 2 * pad), f2 = st && f.status !== 'event' ? st.light.fill : f.big ? '#ffffff' : '#eceef0', b2 = D.length;
-    D.push(null, ['r', 0.5, 0.5, t0 - 0.5, h - 1, f2, '', 0]); put(pad, h / 2, head, s, f.big ? 700 : 600, st && f.status !== 'event' ? st.light.ink : tone); if (dot1) put(t0 - pad - tail + 4, h / 2, dot1.sign, 11, 600, st && f.status !== 'event' ? st.light.ink : dot1.light.line); w = Math.ceil(t0 + cells(0, h, v, Math.max(11, Math.min(T.unit, v)), t0, 0));
+    D.push(null, ['r', 0.5, 0.5, t0 - 0.5, h - 1, f2, '', 0]); put(pad, h / 2, head, s, f.big ? 700 : 600, st && f.status !== 'event' ? st.light.ink : tone); if (dot1) put(t0 - pad - tail + 4, h / 2, dot1.sign, 11, 600, st && f.status !== 'event' ? st.light.ink : dot1.light.line); w = Math.ceil(t0 + cells(0, h, v, Math.max(11, Math.min(T.unit, v)), t0, 0)); var b1 = f.esd ? Math.ceil(measure('ESD trip', 11, 600)) + 16 : 0; if (b1) { D.push(['b', w + 2, 2.5, b1 - 5, h - 5, rigView().COLOURS.esdButton.light, 'ESD trip', 11]); w += b1; }
     f.w = w; f.h = h; D[b2] = ['r', 0, 0, w, h, '#ffffff', line, f.sel ? 2 : 1];
   }
   f.draw = D; f.keep = k; return f;
@@ -763,15 +850,15 @@ function placing(list, room, C, effort) {
     var K = f.K = [], y, d, k, ox = [-f.w / 2, -12, 12 - f.w, -f.w * 0.28, -f.w * 0.72], oy = [-f.h / 2, -8, 8 - f.h];
     function spot(x, y, way, d) {
       x = Math.round(x); if (x < room.x0 || y < room.y0 || x + f.w > room.x1 || y + f.h > room.y1) return;
-      var b = box(f, x, y), l = lead(f, x, y, way), i, n, s = d * 0.26 + (way === 'h' ? 48 : (l.y1 > f.py + 0.1) !== (f.at[1] < 1) ? 46 : 0), far = 9;
+      var b = box(f, x, y), l = lead(f, x, y, way), i, n, s = d * 0.26 + (way === 'h' ? 48 + Math.max(0, d - 130) * 2.2 : (l.y1 > f.py + 0.1) !== (f.at[1] < 1) ? 46 : 0), far = 9;
       for (i = 0; i < room.keep.length; i++) if (cut(b, room.keep[i], 4)) return; else if (cut(l, room.keep[i], 1)) s += 150;
       for (i = 0; i < L.length; i++) if (L[i] !== f && L[i].px > b.x0 - 5 && L[i].px < b.x1 + 5 && L[i].py > b.y0 - 5 && L[i].py < b.y1 + 5) s += 260;
-      n = covered(C, x - 3, y - 3, x + f.w + 3, y + f.h + 3); if (n) s += (60 + 1300 * n * CELL * CELL / ((f.w + 6) * (f.h + 6))) * (f.on && x > f.on.x0 && y > f.on.y0 && x + f.w < f.on.x1 && y + f.h < f.on.y1 ? 0.5 : 1);
+      n = covered(C, x - 3, y - 3, x + f.w + 3, y + f.h + 3); if (n) s += (60 + 1300 * n * CELL * CELL / ((f.w + 6) * (f.h + 6))) * (f.big && f.on && x > f.on.x0 && y > f.on.y0 && x + f.w < f.on.x1 && y + f.h < f.on.y1 ? 0.5 : 1);
       if (way === 'v') n = l.y1 - l.y0 <= far ? 0 : l.y1 >= f.py - 0.1 ? covered(C, l.x0, l.y0, l.x0 + 1, l.y1 - far) : covered(C, l.x0, l.y0 + far, l.x0 + 1, l.y1); else n = l.x1 - l.x0 <= far ? 0 : l.x0 <= f.px + 0.1 && l.x1 > f.px ? covered(C, l.x0 + far, l.y0, l.x1, l.y0 + 1) : covered(C, l.x0, l.y0, l.x1 - far, l.y0 + 1);
       s += n * 11; if (s < most(f) || f.sel) K.push({ x: x, y: y, way: way, s: s, b: b, l: l });
     }
     for (y = Math.ceil(room.y0 / step) * step; y + f.h <= room.y1; y += step) { d = y + f.h <= f.py ? f.py - y - f.h : y - f.py; if (d >= 13) for (k = 0; k < 5; k++) spot(f.px + ox[k], y, 'v', d + (k ? 5 : 0)); }
-    for (d = 14; d < 340; d += 10) for (k = 0; k < 3; k++) { y = Math.round(f.py + oy[k]); spot(f.px + d, y, 'h', d); spot(f.px - d - f.w, y, 'h', d); }
+    for (d = 14; d < 280; d += 10) for (k = 0; k < 3; k++) { y = Math.round(f.py + oy[k]); spot(f.px + d, y, 'h', d); spot(f.px - d - f.w, y, 'h', d); }
     K.sort(function (a, b) { return a.s - b.s; });
   }); });
   function choose(f) {
@@ -812,7 +899,7 @@ var FACES = [['TOP', Y, X, Z, 'plan', '#fbfcfc'], ['FRONT', Z, X, NY, 'front', '
 function cube(az, el, cx, cy, s, axes) {
   var b = basis(az, el), out = []; function P(q) { return [cx + dot(q, b.x) * s, cy - dot(q, b.y) * s]; }
   FACES.forEach(function (f) { if (dot(f[1], b.z) < 0.03) return; var o = add(add(mul(f[1], 0.5), f[2], -0.5), f[3], -0.5), a = P(o), u = P(add(o, f[2])), v = P(add(o, f[3])), w = P(add(add(o, f[2]), f[3])), U = [(u[0] - a[0]) / 100, (u[1] - a[1]) / 100], W = [(v[0] - a[0]) / 100, (v[1] - a[1]) / 100], m = [U[0], U[1], W[0], W[1], (a[0] + w[0]) / 2, (a[1] + w[1]) / 2];
-    out.push(['p', 'M' + [a, u, w, v].map(function (q) { return r1(q[0]) + ' ' + r1(q[1]); }).join('L') + 'Z', f[5], FRAME, 1.2, f[4]]); if (dot(f[1], b.z) > 0.18) out.push(['m', m, 0, 9.5, f[0], 27, 600, INK, f[4]]); });
+    out.push(['p', 'M' + [a, u, w, v].map(function (q) { return r1(q[0]) + ' ' + r1(q[1]); }).join('L') + 'Z', f[5], FRAME, 1.2, f[4]]); if (dot(f[1], b.z) > 0.18) var fs = f[0] === 'TOP' ? 38 : f[0].length > 4 ? 27.5 : 30; out.push(['m', m, 0, fs * 0.35, f[0], fs, 600, INK, f[4]]); });
   if (axes) [[X, '#a35a00', 'X'], [NZ, '#3b7d4c', 'Y'], [Y, '#2f5f9e', 'Z']].forEach(function (q) { var p = [dot(q[0], b.x) * s * 0.75, -dot(q[0], b.y) * s * 0.75], L = Math.sqrt(p[0] * p[0] + p[1] * p[1]), n, y = cy + s * 2.15; if (L < 6) return; n = [p[0] / L, p[1] / L]; out.push(['p', 'M' + r1(cx) + ' ' + r1(y) + 'l' + r1(p[0]) + ' ' + r1(p[1]), '', q[1], 2]); out.push(['p', 'M' + [[p[0] + n[0] * 8, p[1] + n[1] * 8], [p[0] - n[1] * 3.6, p[1] + n[0] * 3.6], [p[0] + n[1] * 3.6, p[1] - n[0] * 3.6]].map(function (k) { return r1(cx + k[0]) + ' ' + r1(y + k[1]); }).join('L') + 'Z', q[1], '', 0]); out.push(['t', r1(cx + p[0] + n[0] * 17), r1(y + p[1] + n[1] * 17 + 4.5), q[2], 12.5, 600, INK, 'middle']); });
   return out;
 }
@@ -860,7 +947,7 @@ function svgPaint(g, D) {
     else if (d[0] === 't') { put(e, 'x', r1(d[1])); put(e, 'y', r1(d[2])); put(e, 'font-size', r1(d[4])); put(e, 'font-weight', d[5]); put(e, 'fill', d[6]); put(e, 'text-anchor', d[7]); word(e, d[3]); }
     else if (d[0] === 'm') { put(e, 'transform', 'matrix(' + d[1].map(function (v) { return Math.round(v * 1e4) / 1e4; }).join() + ')'); put(e, 'x', d[2]); put(e, 'y', d[3]); put(e, 'font-size', d[5]); put(e, 'font-weight', d[6]); put(e, 'fill', d[7]); put(e, 'text-anchor', 'middle'); put(e, 'data-wsv', d[8]); put(e, 'pointer-events', 'none'); word(e, d[4]); }
     else if (d[0] === 'p') { put(e, 'd', d[1]); put(e, 'fill', d[2] || 'none'); put(e, 'stroke', d[3] || 'none'); if (d[3]) put(e, 'stroke-width', d[4]); if (d[5]) put(e, 'data-wsv', d[5]); }
-    else { var a = e.firstChild, b = e.lastChild; put(e, 'data-wsv', 'esd'); put(a, 'x', r1(d[1])); put(a, 'y', d[2]); put(a, 'width', r1(d[3])); put(a, 'height', r1(d[4])); put(a, 'rx', 3); put(a, 'fill', d[5]); put(b, 'x', r1(d[1] + d[3] / 2)); put(b, 'y', r1(d[2] + d[4] / 2 + d[7] * 0.36)); put(b, 'font-size', d[7]); put(b, 'font-weight', 700); put(b, 'fill', '#ffffff'); put(b, 'text-anchor', 'middle'); word(b, d[6]); }
+    else { var a = e.firstChild, b = e.lastChild; put(e, 'data-wsv', 'esd'); put(a, 'x', r1(d[1])); put(a, 'y', d[2]); put(a, 'width', r1(d[3])); put(a, 'height', r1(d[4])); put(a, 'rx', 3); put(a, 'fill', '#ffffff'); put(a, 'stroke', d[5]); put(a, 'stroke-width', 1.3); put(b, 'x', r1(d[1] + d[3] / 2)); put(b, 'y', r1(d[2] + d[4] / 2 + d[7] * 0.36)); put(b, 'font-size', d[7]); put(b, 'font-weight', 600); put(b, 'fill', d[5]); put(b, 'text-anchor', 'middle'); word(b, d[6]); }
   }
   while (N.length > D.length) g.removeChild(N.pop());
 }
@@ -906,12 +993,12 @@ function Scene(THREE, canvas) {
 }
 Scene.prototype = {
   // the fixed shapes: geometry, plates with letters, shadow
-  fixed: function (m, view, doc) {
+  fixed: function (m, view, doc, cut) {
     var T = this.THREE, g = new T.BufferGeometry(), self = this; if (m.parts.length > TABLE - 80) throw new Error('too many parts');
     this.drop('solidMesh'); this.drop('signs'); this.drop('shade');
     g.setAttribute('position', new T.BufferAttribute(new Float32Array(m.P), 3)); g.setAttribute('normal', new T.BufferAttribute(new Float32Array(m.N), 3)); g.setAttribute('aId', new T.BufferAttribute(new Float32Array(m.D), 1)); g.setIndex(new T.BufferAttribute(new Uint32Array(m.I), 1));
     var q = this.solidMesh = new T.Mesh(g, this.solid); q.frustumCulled = false; this.scene.add(q);
-    var list = lay(view).signs.filter(function (s) { return view.items[s[0]].draw !== 'absent'; }), c = doc.createElement('canvas'), cw = 256, ch = 128, P = [], UV = [], I = []; c.width = cw * 4; c.height = ch * Math.ceil(list.length / 4); var x = c.getContext('2d'); x.fillStyle = '#fff'; x.fillRect(0, 0, c.width, c.height);
+    var list = lay(view).signs.filter(function (s) { return view.items[s[0]].draw !== 'absent'; }).map(function (s) { if (!cut || !SECT[s[0]] || view.items[s[0]].draw !== 'in') return s; var a = s[2], x = s[0] === 'surge' ? 10.2 : 10.2 + SIDE; return s[0] === 'separator' ? [s[0], s[1], [4.6, 2.62, 0.03], [0.76, 0.24]] : s[0] === 'gauge' ? [s[0], s[1], [a[0], 2.52, a[2]], s[3]] : [s[0], s[1], [x + (s[1] === 'A' ? -0.55 : 0.55), 5.12, 4.03], s[3]]; }), c = doc.createElement('canvas'), cw = 256, ch = 128, P = [], UV = [], I = []; c.width = cw * 4; c.height = ch * Math.ceil(list.length / 4); var x = c.getContext('2d'); x.fillStyle = '#fff'; x.fillRect(0, 0, c.width, c.height);
     list.forEach(function (s, i) { var cx = (i % 4) * cw, cy = Math.floor(i / 4) * ch, k = Math.min((cw - 8) / s[3][0], (ch - 8) / s[3][1]), w = s[3][0] * k, h = s[3][1] * k, f = h * (s[1].length > 2 ? 0.74 : 0.82); x.fillStyle = view.items[s[0]].draw === 'in' ? INK : '#8b959d'; x.font = '700 ' + f + 'px ' + FONT; var tw = x.measureText(s[1]).width; if (tw > w * 0.9) { f *= w * 0.9 / tw; x.font = '700 ' + f + 'px ' + FONT; } x.textAlign = 'center'; x.textBaseline = 'middle'; x.fillText(s[1], cx + cw / 2, cy + ch / 2 + f * 0.04);
       var a = s[2], u0 = (cx + (cw - w) / 2) / c.width, u1 = (cx + (cw + w) / 2) / c.width, v0 = 1 - (cy + (ch + h) / 2) / c.height, v1 = 1 - (cy + (ch - h) / 2) / c.height, b = P.length / 3; P.push(a[0] - s[3][0] / 2, a[1] - s[3][1] / 2, a[2], a[0] + s[3][0] / 2, a[1] - s[3][1] / 2, a[2], a[0] + s[3][0] / 2, a[1] + s[3][1] / 2, a[2], a[0] - s[3][0] / 2, a[1] + s[3][1] / 2, a[2]); UV.push(u0, v0, u1, v0, u1, v1, u0, v1); I.push(b, b + 1, b + 2, b, b + 2, b + 3); });
     var t = new T.CanvasTexture(c); t.anisotropy = 4; var sg = new T.BufferGeometry(); sg.setAttribute('position', new T.BufferAttribute(new Float32Array(P), 3)); sg.setAttribute('uv', new T.BufferAttribute(new Float32Array(UV), 2)); sg.setIndex(I);
@@ -950,7 +1037,7 @@ function mount(el, o) {
   var doc = el.ownerDocument, R = rigView(), W3 = G.WTS_3d;
   if (!R || !W3 || typeof W3.loadThree !== 'function') return Promise.reject(new Error('the rig view or the 3D library loader is missing'));
   var over = false, paused = false, W = Math.max(0, el.clientWidth), H = Math.max(0, el.clientHeight), ins = o.insets, scene = null, mesh = null, first = null, E0 = null, E1 = null, B = null, P32 = null, I32 = null, FIT = null, view = null, waiting = null, building = false, tops = {}, lib = null;
-  var cam = { az: -40, el: 26, s: 20, c: [2, 2, 0] }, fly = null, round = false, moved = false, shown = 'overview', set = { select: null, hover: null, overlay: o.overlay, labels: o.labels, fmt: o.fmt, fmtParts: o.fmtParts, legend: o.options.legend !== false }, quality = 'high', wanted = o.quality, calm = o.reducedMotion;
+  var cam = { az: -40, el: 26, s: 20, c: [2, 2, 0] }, fly = null, round = false, moved = false, shown = 'overview', set = { select: null, hover: null, overlay: o.overlay, labels: o.labels, fmt: o.fmt, fmtParts: o.fmtParts, legend: o.options.legend !== false, section: o.options.section === true }, quality = 'high', wanted = o.quality, calm = o.reducedMotion;
   var tView = -1e9, tText = -1e9, tMove = -1e9, tStats = 0, seen = '', liveSig = '', dirty = true, dView = true, dPaint = true, dFlags = true, dPlace = true, dText = false, bad = 0, max = false, engaged = -1e9, slow = 0, ratio = 0, list = [], T = tier(W, H), L = null, stats = { quality: 'high', drawCalls: 0, triangles: 0, outlines: 0, cpuMs: 0, dpr: 1, lowPerf: false, vsyncCapped: false }, frames = 0, spent = 0, ptr = {}, press = null, lastClick = { t: 0, x: 0, y: 0 }, hintT = 0, keep = {};
   // ── elements ──
   var root = doc.createElement('div'); root.className = 'wsv rp-skip'; root.style.background = 'linear-gradient(#e6e9eb 0,#f4f5f6 46%,#fff 100%)'; root.setAttribute('role', 'group'); root.setAttribute('aria-label', 'CAD model of the well test spread');
@@ -984,19 +1071,20 @@ function mount(el, o) {
   // an item comes into sight beside an open card, with the smallest shift; a view the user has chosen keeps its angle and size
   function bring(id) { var k = id.slice(0, 4) === 'seg:' ? null : id, pts, b = basis(cam.az, cam.el), a = clear(), x0 = 1e9, x1 = -1e9, y0 = 1e9, y1 = -1e9, dx = 0, dy = 0; if (k) { if (!lay(view).place[k]) return; pts = corners(k, view); } else { pts = []; routes(view).forEach(function (q) { if (q[0].split(' ').indexOf(id.slice(4)) >= 0) pts = pts.concat(q[1]); }); if (!pts.length) return; } pts.forEach(function (p) { var q = project(cam, W, H, p, b); x0 = Math.min(x0, q.x); x1 = Math.max(x1, q.x); y0 = Math.min(y0, q.y); y1 = Math.max(y1, q.y); }); if (x1 - x0 > a.x1 - a.x0) dx = (a.x0 + a.x1 - x0 - x1) / 2; else dx = x0 < a.x0 ? a.x0 - x0 : x1 > a.x1 ? a.x1 - x1 : 0; if (y1 - y0 > a.y1 - a.y0) dy = (a.y0 + a.y1 - y0 - y1) / 2; else dy = y0 < a.y0 ? a.y0 - y0 : y1 > a.y1 ? a.y1 - y1 : 0; if (dx || dy) go({ az: cam.az, el: cam.el, s: cam.s, c: add(add(cam.c, b.x, -dx / cam.s), b.y, dy / cam.s) }); }
   // ── a new spread: built in steps while the old picture stays ──
-  var fine = false;
+  var fine = false, cutNow = false;
   function make(v) {
-    var s = shapes(v, fine), m = s.mesh, pts = []; building = true;
+    var cut = set.section, s = shapes(v, fine, cut), m = s.mesh, pts = []; building = true;
     return DOOR.steps(s.steps.concat([function () { m.end(); }, function () { E1 = null; m.F = new Float32Array(m.E); }, function () { m.E = null; m.PF = new Float32Array(m.P); m.IF = new Uint32Array(m.I); }, function () { m.B = bounds(m); }, function () { var no = m.D.map(function (d) { return m.parts[d].role === 'anchor'; }); pts = hull(m.PF, no); pts.push(20.4 + lay(v).D, 9.0, -4.5); },
-      function () { scene.fixed(m, v, doc); }, function () { scene.shadow(); }, function () { first = m; mesh = { P: m.PF, I: m.IF, D: m.D, parts: m.parts }; E0 = m.F; B = m.B; P32 = m.PF; I32 = m.IF; FIT = pts; view = v; liveSig = ''; m.P = m.N = m.I = null; building = false; }]), { gone: function () { return over; } });
+      function () { scene.fixed(m, v, doc, cut); }, function () { scene.shadow(); }, function () { first = m; mesh = { P: m.PF, I: m.IF, D: m.D, parts: m.parts }; E0 = m.F; B = m.B; P32 = m.PF; I32 = m.IF; FIT = pts; view = v; cutNow = cut; liveSig = ''; m.P = m.N = m.I = null; building = false; }]), { gone: function () { return over; } });
   }
-  function moving(force) { var l = liveParts(view, cam.s * (ratio || 1), tops), k = JSON.stringify(l); if (k === liveSig && !force) return false; liveSig = k; var m = live(l, first.parts.length, view); E1 = new Float32Array(m.E); scene.moving(m); first.live = m.parts; dView = true; dPaint = true; dirty = true; return true; }
+  function moving(force) { var l = liveParts(view, cam.s * (ratio || 1), tops, cutNow), k = JSON.stringify(l); if (k === liveSig && !force) return false; liveSig = k; var m = live(l, first.parts.length, view); E1 = new Float32Array(m.E); scene.moving(m); first.live = m.parts; dView = true; dPaint = true; dirty = true; return true; }
   var was8 = null;                                                       // the table as it was last sent: a change nobody can see sends nothing and draws nothing
   function table(force) { paint(first.parts.concat(first.live || []), view, set, scene.data, TABLE); dPaint = false; var d = scene.data, i, same = was8 && !force; if (same) for (i = 0; i < d.length; i++) if (d[i] !== was8[i]) { same = false; break; } if (same) return; was8 = d.slice(); scene.table.needsUpdate = true; dirty = true; }
   var flowSig = ''; function flowing() { var k = Object.keys(view.lines).filter(function (q) { return view.lines[q].st === 'flow'; }).join(); if (k === flowSig) return; flowSig = k; scene.flow(view); dirty = true; }
   // close by, round things are divided more finely; the shapes are made again while the view rests
-  function again() { if (building) return; make(view).then(function () { if (over) return; was8 = null; flowSig = ''; flowing(); dPaint = dFlags = dView = true; dirty = true; seen = ''; }, function (e) { building = false; if (!over && o.onError) o.onError(e, true); }); }
-  function closer() { var f = quality !== 'low' && cam.s > (fine ? 62 : 78); if (f === fine || building || fly) return; fine = f; again(); }
+  function again() { if (building) { waitCut = true; return; } waitCut = false; make(view).then(function () { if (over) return; was8 = null; flowSig = ''; flowing(); dPaint = dFlags = dView = true; dirty = true; seen = ''; }, function (e) { building = false; if (!over && o.onError) o.onError(e, true); }); }
+  var waitCut = false;
+  function closer() { if (set.section !== cutNow && !building) { again(); return; } var f = quality !== 'low' && cam.s > (fine ? 62 : 78); if (f === fine || building || fly) return; fine = f; again(); }
   // what the state says now → what has to be drawn
   function take(state, livedata) {
     var k = livedata ? 'l' + livedata.at : state ? [state.t, state.flowSeq, state.alarmVersion, state.running, state.rigup && state.rigup.v].join() : 'none'; if (k === seen && !livedata) return;
@@ -1008,7 +1096,8 @@ function mount(el, o) {
   }
   // ── flags ──
   function reserved() { var a = [], c = ins.card; if (L) a.push(L.box); if (cubeAt()) { var q = cubeAt(); a.push({ x0: q.x - q.s * 1.05, y0: q.y - q.s * 1.05, x1: q.x + q.s * 1.05, y1: q.y + q.s * (q.axes ? 3 : 1.05) }); } if (c && c.w) a.push({ x0: c.x, y0: c.y, x1: c.x + c.w, y1: c.y + c.h }); if (says()) a.push({ x0: W - ins.right - 20 - measure(remark(view), 11, 600), y0: H - ins.bottom - 24, x1: W - ins.right, y1: H - ins.bottom }); return a; }
-  function flameBox() { if (!view || view.flames.hpTip === 'none' || view.items.flare.draw !== 'in') return []; var L1 = flameLength('hp', view.flames.hp), D = lay(view).D, a = project(cam, W, H, [19.5 + D, 7.8, -4.5]), b = project(cam, W, H, [19.5 + D + 0.5 * L1, 7.86 + 0.86 * L1, -4.5]); return [{ x0: Math.min(a.x, b.x) - 6, y0: b.y, x1: Math.max(a.x, b.x) + 4, y1: a.y }]; }
+  // what no flag may cover: the ESD button and the flame
+  function flameBox() { if (!view) return []; var pb = project(cam, W, H, [-12.87, 1.5, 1.5]), pc = project(cam, W, H, [-12.33, 0.8, 1.6]), pan = { x0: Math.min(pb.x, pc.x), y0: Math.min(pb.y, pc.y), x1: Math.max(pb.x, pc.x), y1: Math.max(pb.y, pc.y) }; if (view.flames.hpTip === 'none' || view.items.flare.draw !== 'in') return [pan]; var L1 = flameLength('hp', view.flames.hp), D = lay(view).D, a = project(cam, W, H, [19.5 + D, 7.8, -4.5]), b = project(cam, W, H, [19.5 + D + 0.5 * L1, 7.86 + 0.86 * L1, -4.5]); return [pan, { x0: Math.min(a.x, b.x) - 6, y0: b.y, x1: Math.max(a.x, b.x) + 4, y1: a.y }]; }
   function says() { return T.items > 6 && T.rows === 2 || !!view && missing(view).length > 0; }
   function cubeAt() { if (T.items === 1) return null; var a = room(0), s = T.rows === 2 ? clamp((a.y1 - a.y0) * 0.075, 40, 62) : 38; return { x: a.x1 - s * 1.15 - 6, y: a.y0 + s * 1.05 + 6, s: s, axes: T.rows === 2 && a.y1 - a.y0 > 540 && !(net && covered(net, a.x1 - s * 2.1, a.y0 + s * 2.2, a.x1, a.y0 + s * 4.1)) }; }
   function legendHere() { return set.legend && T.items > 6 && (T.rows === 2 || W > 1100); }
@@ -1018,13 +1107,20 @@ function mount(el, o) {
     list = n; work = null; L = legendHere() ? legendSpot(view, set, net, room(0), T.rows === 2 ? clamp(H / 760, 0.95, 1.15) : 0.95, 28) : null; plate(); sentence1();  if (grown) dPlace = true; dFlags = false; dText = false; write(); }
   function anchors(l, c, w, h) { var b = basis(c.az, c.el); l.forEach(function (f) { var p = project(c, w, h, f.at, b); if (f.ok) { var dx = p.x - f.px, dy = p.y - f.py; f.x += dx; f.y += dy; f.l = { x0: f.l.x0 + dx, x1: f.l.x1 + dx, y0: f.l.y0 + dy, y1: f.l.y1 + dy }; } f.px = p.x; f.py = p.y; }); }
   var work = null;
-  function boxes(l, c, w, h) { var b = basis(c.az, c.el); l.forEach(function (f) { f.on = null; if (!f.big) return; var o = { x0: 1e9, y0: 1e9, x1: -1e9, y1: -1e9 }; corners(f.id, view).forEach(function (p) { var q = project(c, w, h, p, b); o.x0 = Math.min(o.x0, q.x); o.x1 = Math.max(o.x1, q.x); o.y0 = Math.min(o.y0, q.y); o.y1 = Math.max(o.y1, q.y); }); f.on = o; }); }
-  var plated2 = false; function sentence1(yes) { if (yes !== undefined) plated2 = !!yes; var x = W - ins.right - 12, y = H - ins.bottom - 9, w = measure(remark(view), 11, 600); svgPaint(gSay, says() ? [['r', x - w - 6, y - 14, w + 12, 19, plated2 ? 'rgba(255,255,255,0.88)' : '', '', 0], ['t', x, y, remark(view), 11, view && missing(view).length ? 600 : 400, view && missing(view).length ? INK : '#4b555d', 'end']] : []); }
+  function boxes(l, c, w, h) { var b = basis(c.az, c.el); l.forEach(function (f) { f.on = null; if (!f.big && !lay(view).place[f.item]) return; var o = { x0: 1e9, y0: 1e9, x1: -1e9, y1: -1e9 }; corners(f.item, view).forEach(function (p) { var q = project(c, w, h, p, b); o.x0 = Math.min(o.x0, q.x); o.x1 = Math.max(o.x1, q.x); o.y0 = Math.min(o.y0, q.y); o.y1 = Math.max(o.y1, q.y); }); f.on = o; if (!f.big) f.on2 = 1; }); }
+  var plated2 = false; function sentence1(yes) { if (yes !== undefined) plated2 = !!yes; if (T.items === 1) { var sd = view && view.valves.sdv101, st = sd && !/^(open|unknown)$/.test(sd.st) ? R.COLOURS.states[sd.status === 'ok' ? 'event' : sd.status] : null, tx = st ? '◀ SDV-101 ' + lower(R.valveText(sd, o.fmt)) : ''; svgPaint(gSay, st ? [['r', ins.left + 8, H - ins.bottom - 32, measure(tx, 12.5, 600) + 18, 24, '#ffffff', st.light.line, 1.3], ['t', ins.left + 17, H - ins.bottom - 15.5, tx, 12.5, 600, st.light.line, 'start']] : []); return; } var x = W - ins.right - 12, y = H - ins.bottom - 9, w = measure(remark(view), 11, 600); svgPaint(gSay, says() ? [['r', x - w - 6, y - 14, w + 12, 19, plated2 ? 'rgba(255,255,255,0.88)' : '', '', 0], ['t', x, y, remark(view), 11, view && missing(view).length ? 600 : 400, view && missing(view).length ? INK : '#4b555d', 'end']] : []); }
   var plated = false; function plate(yes) { if (yes !== undefined) plated = !!yes; svgPaint(gLeg, !L ? [] : [['r', L.box.x0 - 2, L.box.y0 - 2, L.box.x1 - L.box.x0 + 4, L.box.y1 - L.box.y0 + 4, plated ? 'rgba(255,255,255,0.9)' : '', plated ? RULE : '', 1]].concat(L.draw)); }
   // where a leader may point: the usual place, or, when something else stands in front of it, a place of the item that can be seen. A small flag whose valve is hidden is left out
+  // the place of a pipe's flag: the middle of the longest piece of the pipe that can be seen
+  function seen1(line) {
+    var b = basis(cam.az, cam.el), best = null, most = 0; routes(view).forEach(function (q) { if (q[0].split(' ').indexOf(line) < 0) return; var P = [], i, k, n, from = 0, run = []; for (i = 1; i < q[1].length; i++) { var d = sub(q[1][i], q[1][i - 1]), L = len(d); n = Math.max(1, Math.min(14, Math.round(L / 0.35))); for (k = 0; k < n; k++) P.push(add(q[1][i - 1], d, (k + 0.5) / n)); }
+      P.concat([null]).forEach(function (p) { var ok = false; if (p) { var s = project(cam, W, H, p, b), u = s.x > 8 && s.y > 8 && s.x < W - 8 && s.y < H - 8 ? under(mesh, B, cam, W, H, s.x, s.y) : null; ok = !!u && !!u.part.line && u.part.line.split(' ').indexOf(line) >= 0; } if (ok) run.push(p); else { if (run.length > 1 || (run.length && !best)) { var l = 0; for (i = 1; i < run.length; i++) l += len(sub(run[i], run[i - 1])); if (l > most || !best) { most = l; best = run[Math.floor(run.length / 2)]; } } run = []; } }); });
+    return best;
+  }
   function sight(f) {
-    var b = basis(cam.az, cam.el), a = dot(f.at, b.z), q = under(mesh, B, cam, W, H, f.px, f.py), i, k, best = null, bd = 1e9; f.shy = false; if (!q || q.d < a + 0.45 || q.part.eq === f.id) return; if (!f.big) { f.shy = f.status === 'ok'; return; }
-    for (i = 1; i < 8; i++) for (k = 1; k < 6; k++) { var x = f.on.x0 + (f.on.x1 - f.on.x0) * i / 8, y = f.on.y0 + (f.on.y1 - f.on.y0) * k / 6, d = Math.abs(x - (f.on.x0 + f.on.x1) / 2) + 1.5 * (y - f.on.y0); if (d >= bd || x < 0 || y < 0 || x > W || y > H) continue; q = under(mesh, B, cam, W, H, x, y); if (q && q.part.eq === f.id) { bd = d; best = [x, y]; } }
+    if (f.along) { var s0 = seen1(f.along); if (s0) { f.at = s0; moor[f.id] = s0; var p0 = project(cam, W, H, s0); f.px = p0.x; f.py = p0.y; } f.shy = !s0; return; }
+    var b = basis(cam.az, cam.el), a = dot(f.at, b.z), q = under(mesh, B, cam, W, H, f.px, f.py), i, k, best = null, bd = 1e9; f.shy = false; if (!q || q.d < a + 0.45 || q.part.eq === f.id) return; if (!f.big) { if (q.part.valve && view.valves[q.part.valve] && view.valves[q.part.valve].tag === f.tag) return; f.shy = f.status === 'ok'; if (f.shy || !lay(view).place[f.item]) return; }
+    for (i = 1; i < 8; i++) for (k = 1; k < 6; k++) { var x = f.on.x0 + (f.on.x1 - f.on.x0) * i / 8, y = f.on.y0 + (f.on.y1 - f.on.y0) * k / 6, d = Math.abs(x - (f.on.x0 + f.on.x1) / 2) + 1.5 * (y - f.on.y0); if (d >= bd || x < 0 || y < 0 || x > W || y > H) continue; q = under(mesh, B, cam, W, H, x, y); if (q && q.part.eq === f.item) { bd = d; best = [x, y]; } }
     if (best) { var u = unproject(cam, W, H, best[0], best[1], b), z = under(mesh, B, cam, W, H, best[0], best[1]).d; f.at = add(u, b.z, z - dot(u, b.z)); moor[f.id] = f.at; f.px = best[0]; f.py = best[1]; }
   }
   var net = null;                                                        // what the drawing covers in the present view, null while it moves
@@ -1035,12 +1131,12 @@ function mount(el, o) {
   function write() {
     var used = {}; list.forEach(function (f, i) {
       var g = els[f.id]; if (!g) { g = els[f.id] = doc.createElementNS(NS, 'g'); g._in = doc.createElementNS(NS, 'g'); g.appendChild(g._in); gFlag.appendChild(g); put(g, 'data-wsv', 'flag:' + f.id); put(g, 'role', 'button'); put(g, 'tabindex', -1); }
-      used[f.id] = 1; svgPaint(g._in, f.draw); put(g, 'transform', 'translate(' + r1((f.x || 0) + 0.5) + ' ' + r1((f.y || 0) + 0.5) + ')'); put(g, 'visibility', f.ok ? 'visible' : 'hidden'); put(g, 'aria-label', /^(seg|hyd):/.test(f.id) ? R.say(view, 'line:' + f.id.slice(4), o.fmt) : f.big ? R.say(view, f.id, o.fmt) : f.tag + ', ' + R.say(view, f.item, o.fmt)); put(g, 'class', o.onPick || o.host !== 'sim' ? 'cad-f cad-can' : 'cad-f');
+      used[f.id] = 1; svgPaint(g._in, f.draw); put(g, 'transform', 'translate(' + r1((f.x || 0) + 0.5) + ' ' + r1((f.y || 0) + 0.5) + ')'); put(g, 'visibility', f.ok ? 'visible' : 'hidden'); put(g, 'aria-label', /^(seg|hyd):/.test(f.id) ? R.say(view, 'line:' + f.id.slice(4), o.fmt) : f.run ? f.tag + ', ' + R.say(view, 'line:' + f.run, o.fmt) : f.big ? R.say(view, f.id, o.fmt) : f.tag + ', ' + R.say(view, f.item, o.fmt)); put(g, 'class', o.onPick || o.host !== 'sim' ? 'cad-f cad-can' : 'cad-f');
     });
     Object.keys(els).forEach(function (k) { if (!used[k]) { gFlag.removeChild(els[k]); delete els[k]; } }); roving(); svgPaint(gLine, leaders(list));
   }
   function roving() { var f = list.filter(function (q) { return q.ok; }), any = f.some(function (q) { return els[q.id]._tabindex === '0'; }); f.forEach(function (q, i) { if (!any && !i) put(els[q.id], 'tabindex', 0); }); list.forEach(function (q) { if (!q.ok && els[q.id]) put(els[q.id], 'tabindex', -1); }); }
-  function drawCube() { var c = cubeAt(); svgPaint(gCube, c ? cube(cam.az, cam.el, c.x, c.y, c.s, c.axes) : []); }
+  function drawCube() { var c = cubeAt(), on = c && net && covered(net, c.x - c.s, c.y - c.s, c.x + c.s, c.y + c.s) > 2; svgPaint(gCube, c ? [['r', c.x - c.s * 1.02, c.y - c.s * 1.02, c.s * 2.04, c.s * 2.04, on ? 'rgba(255,255,255,0.9)' : '', on ? RULE : '', 1]].concat(cube(cam.az, cam.el, c.x, c.y, c.s, c.axes)) : []); }
   // ── drawing ──
   function size(moving) { var want = quality === 'low' ? 1 : 1.5; if (moving) want = Math.min(want, quality === 'low' ? 0.8 : 1); if (want === ratio && scene._w === W && scene._h === H) return; ratio = want; scene._w = W; scene._h = H; scene.r.setPixelRatio(want); scene.r.setSize(W, H, false); stats.dpr = want; dirty = true; }
   function render() { if (dView) { scene.look(cam, W, H); stats.outlines = scene.outline(E1 ? [E0, E1] : [E0], basis(cam.az, cam.el).z, cam.s); dView = false; } scene.draw(); stats.drawCalls = scene.r.info.render.calls; stats.triangles = scene.r.info.render.triangles; dirty = false; }
@@ -1063,8 +1159,8 @@ function mount(el, o) {
   }
   // ── picking and working ──
   function what(x, y) {
-    if (!view || !mesh) return null; var m = hit(mesh, B, cam, W, H, x, y), k; if (!m || !(m.valve && R.TABLE.valves[m.valve] && R.TABLE.valves[m.valve].act)) for (k = 0; k < 8 && o.onAction; k++) { var q = hit(mesh, B, cam, W, H, x + 5 * Math.cos(k * PI / 4), y + 5 * Math.sin(k * PI / 4)); if (q && (q.button || (q.valve && view.valves[q.valve] && view.valves[q.valve].act && !(m && m.eq && m.eq !== q.eq)))) { m = q; break; } }
-    if (m) { if (m.button) return { item: 'esd', act: view.valves.sdv101 && view.valves.sdv101.act }; if (m.valve && view.valves[m.valve]) return { item: view.valves[m.valve].item, act: view.valves[m.valve].act, valve: m.valve }; if (m.eq) return { item: m.eq }; if (m.line && m.role !== 'support') return { line: m.line.split(' ')[0], item: null }; }
+    if (!view || !mesh) return null; var m = hit(mesh, B, cam, W, H, x, y), k; if (!m || !(m.valve && R.TABLE.valves[m.valve] && R.TABLE.valves[m.valve].act)) for (k = 0; k < 8 && o.onAction; k++) { var q = hit(mesh, B, cam, W, H, x + 5 * Math.cos(k * PI / 4), y + 5 * Math.sin(k * PI / 4)); if (q && (q.role === 'button' || (q.valve && view.valves[q.valve] && view.valves[q.valve].act && !(m && m.eq && m.eq !== q.eq)))) { m = q; break; } }
+    if (m) { if (m.role === 'button') return { item: 'esd', act: view.valves.sdv101 && view.valves.sdv101.act }; if (m.valve === 'sdv101') return { item: 'esd' }; if (m.valve && view.valves[m.valve]) return { item: view.valves[m.valve].item, act: view.valves[m.valve].act, valve: m.valve }; if (m.eq) return { item: m.eq }; if (m.line && m.role !== 'support') return { line: m.line.split(' ')[0], item: null }; }
     var best = null, d = 1e9; Object.keys(lay(view).place).forEach(function (id) { if (!view.items[id] || view.items[id].draw === 'absent') return; var a = { x0: 1e9, x1: -1e9, y0: 1e9, y1: -1e9 }; corners(id, view).forEach(function (p) { var q = project(cam, W, H, p); a.x0 = Math.min(a.x0, q.x); a.x1 = Math.max(a.x1, q.x); a.y0 = Math.min(a.y0, q.y); a.y1 = Math.max(a.y1, q.y); }); var mx = (a.x0 + a.x1) / 2, my = (a.y0 + a.y1) / 2, e = Math.max(Math.abs(x - mx) / Math.max(10, (a.x1 - a.x0) * 0.3), Math.abs(y - my) / Math.max(10, (a.y1 - a.y0) * 0.3)); if (e < 1 && e < d) { d = e; best = id; } }); return best ? { item: best } : null;
   }
   function act(a, via) { if (!a || !o.onAction) return false; var c = {}, k; for (k in a) c[k] = a[k]; c.via = via; o.onAction(c); return true; }
@@ -1084,7 +1180,7 @@ function mount(el, o) {
   function out() { if (set.hover) { set.hover = null; dPaint = true; } }
   function tagOf(n) { while (n && n !== root) { var v = n.getAttribute && n.getAttribute('data-wsv'); if (v) return v; n = n.parentNode; } return ''; }
   function flagAt(n) { while (n && n !== root) { var v = n.getAttribute && n.getAttribute('data-wsv'); if (v && v.slice(0, 5) === 'flag:') return list.filter(function (f) { return f.id === v.slice(5); })[0]; n = n.parentNode; } return null; }
-  function flagClick(f, e, via) { if (tagOf(e.target) === 'esd' && f.esd && act(view.valves.sdv101.act, via)) return; if (/^(seg|hyd):/.test(f.id)) { H0.select('seg:' + f.id.slice(4)); return; } pick(f.item, f.big ? undefined : { tag: f.tag }); }
+  function flagClick(f, e, via) { if (tagOf(e.target) === 'esd' && f.esd && act(view.valves.sdv101.act, via)) return; if (/^(seg|hyd):/.test(f.id)) { H0.select('seg:' + f.id.slice(4)); return; } if (f.run) { pick(f.item); return; } pick(f.item, f.big ? undefined : { tag: f.tag }); }
   function tap(e) { var v = tagOf(e.target), f = flagAt(e.target); if (f) { flagClick(f, e, e.pointerType === 'touch' ? 'touch' : 'mouse'); return; } if (VIEWS[v]) { e.preventDefault(); H0.view(v === 'front' || v === 'left' || v === 'plan' || v === 'right' || v === 'back' ? (shown === v && !moved ? 'iso' : v) : v); } }
   function wheel(e) { if (over || !view) return; if (!(nowMs() - engaged < 4000 || max || e.ctrlKey)) { hint.classList.add('on'); hintT = nowMs(); return; } e.preventDefault(); engaged = nowMs(); var d = e.deltaY * (e.deltaMode === 1 ? 16 : e.deltaMode === 2 ? H : 1) * (e.ctrlKey ? 3 : 1), p = rel(e); zoom(Math.exp(-clamp(d, -400, 400) * 0.0012), p.x, p.y); }
   function key(e) {
@@ -1131,10 +1227,10 @@ function mount(el, o) {
     fit: function () { return H0.view('overview'); }, zoomBy: function (f) { if (!live1() || !(f > 0)) return false; zoom(f); return true; },
     setOverlay: function (m) { set.overlay = ['phase', 'pressure', 'temperature', 'erosion'].indexOf(m) >= 0 ? m : 'phase'; dPaint = dFlags = dPlace = true; }, setLabels: function (m) { set.labels = m === 'off' || m === 'equip' ? m : 'all'; dFlags = dPlace = true; },
     setQuality: function (q) { wanted = q === 'low' || q === 'high' ? q : q === 'medium' ? 'high' : 'auto'; quality = wanted === 'low' ? 'low' : 'high'; stats.quality = quality; stats.lowPerf = quality === 'low'; slow = 0; dirty = true; }, setAutoOrbit: function () { return false; },
-    setOption: function (n, v) { if (n !== 'legend') return false; set.legend = v !== false; dFlags = dPlace = true; return true; }, setReducedMotion: function (yes) { calm = !!yes; if (calm && fly) go(fly.b, true); }, refreshUnits: function () { keep = {}; wide = {}; dFlags = dPlace = true; },
+    setOption: function (n, v) { if (n === 'section') { set.section = v === true; if (live1()) again(); return true; } if (n !== 'legend') return false; set.legend = v !== false; dFlags = dPlace = true; return true; }, setReducedMotion: function (yes) { calm = !!yes; if (calm && fly) go(fly.b, true); }, refreshUnits: function () { keep = {}; wide = {}; dFlags = dPlace = true; },
     legend: function () { return view ? legend(view, set) : { mode: 'phase', min: 0, max: 0, unit: '', stops: [], services: [], signs: [] }; }, snapshot: function () { return over || !car ? null : car.snapshot(); },
     dispose: function () { if (over) return; over = true; EV.forEach(function (q) { if (q[0] && q[0].removeEventListener) q[0].removeEventListener(q[1], q[2], q[3] || false); }); if (sizer) sizer.disconnect(); if (car) car.end(); if (scene) scene.end(); if (root.parentNode) root.parentNode.removeChild(root); scene = mesh = first = E0 = E1 = B = P32 = I32 = FIT = view = null; list = []; els = {}; wide = {}; },
-    stats: stats, caps: { live: true, views: MENU, overlays: ['phase', 'pressure', 'temperature', 'erosion'], labels: ['all', 'equip', 'off'], quality: ['auto', 'high', 'low'], orbit: false, zoom: true, options: [['legend', 'Legend']], shows: [] },
+    stats: stats, caps: { live: true, views: MENU, overlays: ['phase', 'pressure', 'temperature', 'erosion'], labels: ['all', 'equip', 'off'], quality: ['auto', 'high', 'low'], orbit: false, zoom: true, options: [['section', 'Section'], ['legend', 'Legend']], shows: [] },
     peek: function () { return { cam: cam, flags: list, w: W, h: H, room: room(6), keep: reserved(), parts: first && first.parts, moved: moved }; }      // for tests and tools
   };
   function centre(f, pts, a) { var b = basis(f.az, f.el), x0 = 1e9, x1 = -1e9, y0 = 1e9, y1 = -1e9, i; for (i = 0; i < pts.length; i += 3) { var q = project(f, W, H, [pts[i], pts[i + 1], pts[i + 2]], b); x0 = Math.min(x0, q.x); x1 = Math.max(x1, q.x); y0 = Math.min(y0, q.y); y1 = Math.max(y1, q.y); } return { az: f.az, el: f.el, s: f.s, c: add(add(f.c, b.x, ((x0 + x1) / 2 - (a.x0 + a.x1) / 2) / f.s), b.y, -((y0 + y1) / 2 - (a.y0 + a.y1) / 2) / f.s) }; }
