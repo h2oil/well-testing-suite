@@ -884,7 +884,7 @@
         var map = { mu: W && W.mu, B: W && W.B, ct: W && W.ct, h: W && W.h, phi: W && W.phi, rw: W && W.rw, k: F && F.phys && F.phys.k, S: F && F.phys && F.phys.S };
         var n = 0; Object.keys(map).forEach(function (k) { if (_fin(map[k])) { _setCtl('wd_' + k, map[k]); n++; } });
         _resWrite('prism');
-        ST.note = n ? 'Imported ' + n + ' reservoir value(s) from PRiSM.' : 'PRiSM has no reservoir values to import.';
+        ST.note = n ? 'Imported ' + n + ' reservoir value(s) from PRiSM.' + (F && F.stale && (_fin(map.k) || _fin(map.S)) ? ' ⚠ k and S are of a fit that is out of date in PRiSM. ' + (F.staleText || 'It was made on other data or another model.') : '') : 'PRiSM has no reservoir values to import.';
         _onSettings();
         return { ok: n > 0, n: n };
     }

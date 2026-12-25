@@ -1786,9 +1786,20 @@
         if (comp) comp.innerHTML = _renderComputedHTML(ctx.pvt);
     }
 
+    // The browser sends no 'change' when the typed number equals the one that stood there, so typing a default value again
+    // did not confirm it. A field that was typed in is committed when it is left (or on Enter).
+    function _onInput(ev) { var el = ev && ev.target; if (el && el.getAttribute && (el.getAttribute('data-well-key') || el.getAttribute('data-pvt-field'))) el.__prismTyped = true; }
+    function _onLeave(host, ev) {
+        var el = ev && ev.target;
+        if (!el || !el.__prismTyped || (ev.type === 'keydown' && ev.key !== 'Enter')) return;
+        el.__prismTyped = false;
+        if (String(el.value == null ? '' : el.value).trim() !== '') _onChange(host, ev);
+    }
+
     function _onChange(host, ev) {
         var el = ev && ev.target;
         if (!el || !el.getAttribute) return;
+        el.__prismTyped = false;
         if (el.id === 'prism_well_q_fromdata') {
             G.PRiSM_setWell({ qFromData: !!el.checked }, { source: 'user', origin: 'card-structure' });
             return;
@@ -1891,6 +1902,11 @@
         if (!container.__prismWellWired && container.addEventListener) {
             container.__prismWellWired = true;
             container.addEventListener('change', function (ev) { _onChange(container, ev); });
+            container.addEventListener('input', _onInput);
+            container.addEventListener('focusout', function (ev) { _onLeave(container, ev); });
+            // typed with a unit and taken back in the box of 22-units.js (Esc, or while the box is open): nobody entered it
+            container.addEventListener('wts:entry-undone', function (ev) { if (ev && ev.target) ev.target.__prismTyped = false; });
+            container.addEventListener('keydown', function (ev) { _onLeave(container, ev); });
             container.addEventListener('click', function (ev) { _onClick(container, ev); });
         }
     };
@@ -6933,7 +6949,7 @@ function _stateSnapshot() {
     }
     if (!lf) lf = st.lastFit || null;
     out.lastFit = _clone(lf);
-    if (out.lastFit && typeof out.lastFit === 'object') delete out.lastFit.stale;
+    if (out.lastFit && typeof out.lastFit === 'object') ['stale', 'staleWhy', 'staleText', 'defaultsUsed'].forEach(function (k) { delete out.lastFit[k]; });
     if (G.PRiSM_pvt) {
         var pv = _clone(G.PRiSM_pvt);
         if (pv) delete pv._computed;
@@ -6963,6 +6979,7 @@ function _applyState(st) {
         if (st[k] !== undefined && st[k] !== null) S[k] = _clone(st[k]);
     }
     if (st.lastFit) {
+        if (st.lastFit.inputs === undefined) st.lastFit.inputs = null;      // stored by an earlier release: its inputs are not known
         if (typeof G.PRiSM_setLastFit === 'function') {
             try { G.PRiSM_setLastFit(_clone(st.lastFit)); } catch (e) { S.lastFit = _clone(st.lastFit); }
         } else {
@@ -11153,7 +11170,15 @@ _registerPanel(6, {
                             lfChildren.length ? lfChildren : null, 2));
         }
         if (st.semilog && typeof st.semilog === 'object') {
-            children.push(b('Semilog', { method: st.semilog.method || null }, _kvChildren(b, st.semilog, 3, 'Value'), 2));
+            // Δp_skin, FE, DR, J and rw′ wait for the inputs they need, as on the rail and in the report (34 PRiSM_skinNeeds)
+            var sl = st.semilog, need = '';
+            try { need = typeof G.PRiSM_skinNeeds === 'function' ? G.PRiSM_skinNeeds(typeof G.PRiSM_getWell === 'function' ? G.PRiSM_getWell() : null, sl).text : ''; } catch (e) { need = ''; }
+            if (need) {
+                sl = {};
+                for (var sk in st.semilog) if (Object.prototype.hasOwnProperty.call(st.semilog, sk) && ['dpS', 'dmS', 'FE', 'DR', 'J', 'J_ideal', 'rwEff', 'CDe2S'].indexOf(sk) < 0) sl[sk] = st.semilog[sk];
+                sl.needs = need;
+            }
+            children.push(b('Semilog', { method: sl.method || null }, _kvChildren(b, sl, 3, 'Value'), 2));
         }
         if (includeFitHistory) {
             var hist = st.history || st.fitHistory || {}, histChildren = [];

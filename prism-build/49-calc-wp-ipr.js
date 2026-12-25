@@ -938,6 +938,7 @@
             var fsrc = 'PRiSM fit' + (lf.modelKey ? ' (' + lf.modelKey + ')' : '');
             put('k', ph.k, fsrc); put('S', _fin(_n(ph.S)) ? ph.S : (lf.params || {}).S, fsrc); put('D', ph.D, fsrc); put('xf', ph.xf, fsrc);
             if (!_fin(_n(ph.S)) && _fin(_n((lf.params || {}).S))) prov.S = fsrc;
+            if (lf.stale) warnings.push(_w('FIT_STALE', 'k and S are of a fit that is out of date in PRiSM. ' + (lf.staleText || 'It was made on other data or another model.')));
         } else warnings.push(_w('NO_FIT', 'No PRiSM model fit: k and S are not imported.', 'info'));
         var pr = _n(w.pi);
         if (_fin(pr)) prov.pr = 'PRiSM well (' + (wp.pi || 'user') + ')';

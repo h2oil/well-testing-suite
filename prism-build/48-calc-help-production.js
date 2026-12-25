@@ -24,7 +24,7 @@ function df(id, t, c, n, more) {
     setup: [{ action: 'prismDfit' }].concat(n ? [{ action: 'prismStep', args: n }, { scroll: t }] : [], more || []) };
 }
 var prism = {
-  route: 'prism', reviewed: 'v6.1', reviewedSrc: 'e6d3370c', units: 'field',
+  route: 'prism', reviewed: 'v6.1', reviewedSrc: 'b44857c7', units: 'field',
   keywords: ['well test analysis', 'pressure transient', 'PTA', 'derivative', 'skin', 'DFIT'],
   purpose: 'Interprets a pressure test: load the data, pick the period, read the derivative, fit a model, report k, [[glossary#skin|skin]] and storage.',
   what: ['Five steps, ① Data to ⑤ Report, in the step bar.',
@@ -78,13 +78,13 @@ var prism = {
     steps: ['Pick a period band or row.', 'Select **Use all data** to clear it, or **Crop data…** to trim.', 'Leave t_p blank to use the rate history.'],
     tips: ['After several rates, enter them in **Multi-Rate History (optional)** on step ①.'] },
   { id: 'step-3', title: '③ Diagnose', what: ['Δp and the Bourdet derivative. Flat: radial flow (IARF). Unit slope: storage. Half slope: linear flow.'],
-    steps: ['Choose the plot in **Plot**: log-log, MDH, Horner, history and more.', 'In **Straight-line analysis & skin**, run the line and read k, S, Δp_skin and FE.', 'Line tools pick a plateau, slope or boundary.'],
+    steps: ['Choose the plot in **Plot**: log-log, MDH, Horner, history and more.', 'In **Straight-line analysis & skin**, run the line and read k and S; Δp_skin, FE and J show once their inputs are entered.', 'Line tools pick a plateau, slope or boundary.'],
     verdicts: [{ mark: '✓', text: 'Derivative-plateau check: the line and the derivative level agree.' }, { mark: '⚠', text: 'No unit-slope points: C is not determined from the data.' }] },
   { id: 'step-4', title: '④ Model & fit', what: ['**Model** (46 models), **Parameters**, **Type-curve match** and **Regression** (fit with 95 % ranges).'],
     steps: ['In **Model library** select **Find best models**, or pick one.', 'Set start values in **Parameters**; fix what you know.', 'Select **Run regression**; read R², ΔAIC and the Skin check card.'],
     verdicts: [{ mark: '✓', text: 'converged: the fit settled.' }], tips: ['Prefer the simplest model; ΔAIC below about 2 does not separate two.'] },
   { id: 'step-5', title: '⑤ Report', what: ['Summary, results with source and 95 % range, plots, skin check.'],
-    steps: ['Fit a model on step ④ first.', 'Select **Export PDF**, or export CSV or XML.', 'Client and well names come from [[clientinfo]].'] },
+    steps: ['Fit a model on step ④; without a fit the report gives the straight line. Rates or inputs changed: fit again.', 'Select **Export PDF**, or export CSV or XML.', 'Client and well names come from [[clientinfo]].'] },
   { id: 'tools', title: 'Tools drawer', what: ['PVT, tide, datasets, deconvolution, gas m(p), deliverability, rate-transient, plot tools, decline, saved fits.'],
     steps: ['Select **Tools**, then a panel; it opens on its own step.', 'Use deconvolution for multi-rate data.', 'Save and compare fits in the fit workspace.'] },
   { id: 'dfit', title: 'DFIT mode', what: ['Fracture injection falloff: [[glossary#isip|ISIP]], [[glossary#closure|closure]], [[glossary#netp|net pressure]], [[glossary#fluideff|fluid efficiency]], leak-off, p_i and k. Field units only.'],
@@ -162,7 +162,7 @@ function wj(id, t, alt, ex, n, click, done, pre, view, sc) {
   o.mask = ['#wp_steps']; o.padTop = 0; if (view) o.view = view; return o;
 }
 var wellperf = {
-  route: 'wellperf', reviewed: 'v6.1', reviewedSrc: '6fe749b7', units: 'dual',
+  route: 'wellperf', reviewed: 'v6.1', reviewedSrc: '3e7e38f1', units: 'dual',
   keywords: ['nodal analysis', 'VLP', 'IPR', 'operating point', 'liquid loading', 'deviation survey', 'ESP pump', 'gas-lift design', 'lift curve tables', 'heat-transfer U layers', 'lift screening'],
   purpose: 'Nodal analysis: the rate where the inflow meets the lift through the tubing, choke and flowline to the separator.',
   what: ['The crossing of the inflow (IPR) and the outflow is the operating point. The lift marches on the inclination of each segment: gravity on TVD, friction on MD.',
@@ -173,14 +173,14 @@ var wellperf = {
   '② **Reservoir**: inflow model (horizontal, fractured, layers, injector: provisional), p̄r (never defaulted), or **Import from PRiSM** / **Build-up Surveillance**.',
   '③ **Well**: survey, strings, restrictions, perforations, temperature (**Paste from a spreadsheet**), or a [[glossary#dfit|DFIT]] test (**Import well geometry from a DFIT test**).',
   '④ **Lift**: natural flow, gas lift or ESP.',
-  { t: '⑤ **System**: node, surface [[glossary#bean|bean]] or fixed wellhead pressure, separator, flowline. Read the operating point.', shot: 'sys' },
-  'Drag a handle (p̄r, THP, bean, WC) on the system plot: the well re-solves. A slow case shows **Solve now**.',
-  'Read the **Checks** and the **Traverse** (**TVD** or **MD**); for gas, the **Liquid loading** tab.',
+  { t: '⑤ **System**: node, surface [[glossary#bean|bean]] or fixed wellhead pressure, separator, flowline.', shot: 'sys' },
+  'Drag a handle (p̄r, THP, bean, WC) on the system plot. A slow case shows **Solve now**.',
+  'Read the **Checks** and the **Traverse** (**TVD** or **MD**); gas: the **Liquid loading** tab.',
   '⑥ **Match**: tests, then **Compare and QC**. **Tune to the tests** fits lift multipliers to the gauges.',
-  { t: '⑦ **Report**: notes, **Export CSV bundle**, **Lift-curve tables**, **PVT table export** ([[wellperf#tables|Tables]]). **Run all wells** solves every well of the project, each from its own saved inputs; no well is changed. The map and table go into the report.', shot: 'wells' }],
+  { t: '⑦ **Report**: notes, **Export CSV bundle**, **Lift-curve tables**, **PVT table export** ([[wellperf#tables|Tables]]). **Run all wells** solves every well of the project, each from its own saved inputs; no well is changed.', shot: 'wells' }],
   inputs: [W('Fluid type', 'ftype', 'Oil'), W('Oil / condensate gravity', 'api', '35'), W('Gas specific gravity', 'sgg', '0.65'), W('Producing GOR', 'gor', '{{500|gor}}'),
   W('Water cut', 'wc', '0 %'), W('Inflow model', 'ipr', 'PI'), W('Average reservoir pressure p̄r', 'pr', null, 'Absolute; never defaulted.'),
-  W('Productivity index J', 'ip_J', null, 'Each model shows its own parameters.'), inp('Survey stations', null, null, 'MD, inclination, azimuth (or MD, TVD); minimum curvature. A half-typed station stays, marked, and is not used; a reload loses it.'),
+  W('Productivity index J', 'ip_J', null, 'Each model shows its own parameters.'), inp('Survey stations', null, null, 'MD, inclination, azimuth (or MD, TVD); minimum curvature. Empty azimuth: that of the station above. No inclination: marked, not used, lost on reload. An unclear paste is refused; the old survey stays.'),
   inp('Tubing, casing and liners', null, null, 'OD, ID, top and bottom MD; tapered allowed.'), W('Mid-perforation (MD) — the bottom node', 'midPerf'),
   W('Flowing wellhead temperature', 'tht', null, 'Estimated unless measured.'), W('Overall heat-transfer coefficient U', 'Uto', '2'), W('Solve for', 'mode', 'Rate at these settings'), W('Solution node', 'node', 'Bottom hole (mid-perf)'),
   W('Surface choke in line', 'choke', 'On'), W('Choke bean', 'bean', '32'), W('Wellhead pressure (fixed)', 'thp', null, 'No choke in line.'),
@@ -266,7 +266,7 @@ function Y(l, id, d, t) { return inp(l, 'wd_' + id, d, t); }
 function ds(id, view, t, alt, a, sc) { return { id: id, view: view, target: t, alt: alt, caption: alt, setup: [{ action: 'welldynRun', args: a }, { scroll: sc }] }; }
 var PV = 'provisional — not verified against a published example';
 var welldyn = {
-  route: 'welldyn', reviewed: 'v5.1', reviewedSrc: '2d5456c0', units: 'dual',
+  route: 'welldyn', reviewed: 'v5.1', reviewedSrc: '33d2438c', units: 'dual',
   keywords: ['transient', 'liquid loading', 'unloading', 'shut-in', 'start-up', 'gas lift', 'ESP', 'replay'],
   purpose: 'Plays a Well Performance well in time: start-up, choke changes, shut-in and build-up, loading and unloading, foamer, cycles, gas lift and ESP.',
   what: ['A 1-D transient model of the well on the same model as [[wellperf]]: no re-entry. Mass of gas, oil and water per cell along MD; pressure from the gradient correlation of the well, and a [[glossary#driftflux|drift flux]] model at low velocity. A steady run settles on the nodal operating point.',
@@ -274,12 +274,12 @@ var welldyn = {
   when: ['How does the well start up, and where does it settle?', 'Does a gas well load up after a [[glossary#bean|bean]] change, with [[glossary#fallback|liquid fallback]], and does it recover?', 'Shut-in: afterflow, phase segregation and the build-up.', 'Foamer, [[glossary#intermittent|intermittent production]], gas-lift unloading valve by valve, ESP start-up.'],
   steps: ['Set the well up in [[wellperf]] or load an example there. Then select **▶ Play in time (Well Dynamics)** in its step ⑤, or **Well Dynamics** in the sidebar.',
   'Check the model line at the top: ✓ from Well Performance. **◀ Back to nodal analysis** edits the well; the page rebuilds.',
-  { t: '**Scenario**: pick a **Preset** and **Apply preset**, or set **Start**, **Duration**, **Inflow in time** and the events yourself.', shot: 'gl' },
+  { t: '**Scenario**: pick a **Preset** (it loads at once), or set **Start**, **Duration**, **Inflow in time** and the events yourself.', shot: 'gl' },
   { t: '**▶ Play**, **Step** or Space; **Speed** ×1 to ×1000. The wellbore, the KPI strip and the **Charts** follow the run.', shot: 'run' },
   { t: 'On a phone the cards stack: the KPI strip, the wellbore, then the charts.', shot: 'wb' },
   'Change the well while it runs: **Bean** and **Set**, **Shut in**, **Separator**, **Foamer ppm**, **Lift gas**, **ESP Hz**. Each change is an event on the timeline.',
-  'Drag the timeline to any recorded moment; **Continue from here** branches the run. **Mark** (or M) twice marks a window.',
-  'Read **Checks** and **Provisional methods in this run**; **Export ▾** saves the CSV or a replay file, **Save case with this well** keeps the scenario.'],
+  'Drag the timeline to a moment; **Continue from here** branches the run. **Mark** (or M) twice marks a window.',
+  'Read **Checks**; **Export ▾** saves the CSV or a replay file, **Save case with this well** keeps the scenario.'],
   inputs: [Y('Preset', 'preset', 'Steady flow'), Y('Start', 'start', 'Steady flow (nodal point)', 'Or a static well: full of liquid, gas-filled or a liquid level.'), Y('Liquid top (MD)', 'level', null, 'For a liquid level start.'),
   Y('Duration', 'dur', '4 h'), Y('Cells', 'cells', '60', '20–200 along MD.'), Y('Inflow in time', 'resmode', 'Steady inflow (IPR, default)', 'Transient radial needs k, h, φ, c_t, r_w, r_e (or Import from PRiSM).'),
   Y('Prior history', 'prior', 'From the start'), Y('Temperature', 'temp', 'Frozen (default)', 'Relaxation: provisional.'), Y('Liquid fallback', 'fallback', 'Off', 'Provisional; on in the gas-well presets.'),
@@ -310,7 +310,7 @@ var welldyn = {
   { id: 'cycles', title: 'Foamer and cycles', what: ['**Foamer ppm** lowers the surface tension and so the critical rate (provisional). Intermittent production: a timer or pressure programme of shut-ins and reopenings (provisional controller).'] },
   { id: 'record', title: 'Recorder, files and cases', what: ['Every run is recorded. **CSV of the run…**: columns, window, field or Metric units. **Save replay file (.wdrun)** reopens the run with its events; **Save case with this well** keeps the scenario in the well model and the project file.'] }],
   boldExempt: ['▶ Play in time (Well Dynamics)', 'Oil'],
-  tips: ['Start with the steady preset: the run should settle on the nodal point; if not, check the well in Well Performance.', 'A long run is faster at ×1000 or with Step held down.'],
+  tips: ['Start with the steady preset: the run should settle on the nodal point; if not, check the well in Well Performance.'],
   pitfalls: ['p̄r and BHP are absolute, the wellhead pressure gauge.', 'Provisional methods give trends, not verified numbers.'],
   refs: [rf('Turner, Hubbard and Dukler (1969)', 'loading'), rf('Coleman et al. (1991)', 'loading'), rf('Belfroid et al. (2008)', 'inclination'), rf('Shi et al. (2005)', 'drift flux'), rf('Thornhill-Craver', 'lift valves')],
   related: ['wellperf', 'prism', 'gaslift', 'oilipr', 'gasdeliv'],
@@ -320,7 +320,7 @@ var welldyn = {
 };
 
 var gasdeliv = {
-  route: 'gasdeliv', reviewed: V, reviewedSrc: '43de1c46', units: 'dual',
+  route: 'gasdeliv', reviewed: V, reviewedSrc: '3e785da5', units: 'dual',
   keywords: ['AOF', 'deliverability', 'back-pressure', 'isochronal'],
   purpose: 'AOF and deliverability of a gas well from test points, by C and n and by LIT.',
   what: ['Fits q = C (p̄r² − pwf²)ⁿ and p̄r² − pwf² = a·q + b·q² to the points, then tabulates both curves.'],
@@ -353,7 +353,7 @@ var gasdeliv = {
 };
 
 var oilipr = {
-  route: 'oilipr', reviewed: V, reviewedSrc: '5b98076a', units: 'dual',
+  route: 'oilipr', reviewed: V, reviewedSrc: '68b917b6', units: 'dual',
   keywords: ['IPR', 'inflow performance', 'Vogel', 'productivity index'],
   purpose: 'Inflow performance of an oil well from test points: PI, Vogel or composite, or Fetkovich, with a future IPR.',
   what: ['Vogel / composite: Vogel when the bubble point is at or above p̄r, else a PI line above it and Vogel below.'],
@@ -382,7 +382,7 @@ var oilipr = {
 };
 
 var gaslift = {
-  route: 'gaslift', reviewed: V, reviewedSrc: '087eb1a0', units: 'dual',
+  route: 'gaslift', reviewed: V, reviewedSrc: '88f71dfd', units: 'dual',
   keywords: ['gas lift', 'artificial lift', 'unloading', 'valve spacing'],
   purpose: 'Screening design of continuous gas lift: point of injection, gas needed, valve spacing and schedule.',
   what: ['Balances the gas column against the flowing traverse ([[flowline]] engine), then spaces and sets the valves.'],
@@ -423,7 +423,7 @@ var gaslift = {
 };
 
 var buildup = {
-  route: 'buildup', reviewed: 'v5.1', reviewedSrc: '513bbb5b', units: 'dual',
+  route: 'buildup', reviewed: 'v5.1', reviewedSrc: '0cb777ba', units: 'dual',
   keywords: ['build-up', 'shut-in', 'permanent gauge', 'skin trend', 'sign-off'],
   purpose: 'Finds the shut-ins in permanent-gauge data, interprets each build-up and trends [[glossary#skin|skin]], k, [[glossary#pstar|p*]] and PI.',
   what: ['Each build-up gets an [[glossary#iarf|IARF]] window, semilog line, model match, S_err and confidence label. Alerts flag a skin change.',
@@ -433,7 +433,7 @@ var buildup = {
   'In **Rates**, load the daily allocation or a rate table.', { t: 'Fill **Well and fluid** ② (gas: gravity, temperature, impurities).', shot: 'well' },
   { t: 'Select **Analyse**; read the Summary, tests, trend and review.', shot: 'res' }, 'Decide the findings (Actions…), then sign off under **Sign-off**.'],
   inputs: [B('Engineer', 'eng', null, 'For overrides and sign-off.'), B('Gauge data source', 'src', 'File (CSV or text)'), B('Demo', 'demo_kind', 'Oil producer'),
-  B('Gauge file', 'g_file', null, 'Time and pressure columns.'), B('Historian tag', 'h_tag', null, 'From [[historian]].'), B('Time format', 'g_tfmt', 'Detect automatically'),
+  B('Gauge file', 'g_file', null, 'Time (or date, time) and pressure. .xlsx: the first sheet with numbers.'), B('Historian tag', 'h_tag', null, 'From [[historian]].'), B('Time format', 'g_tfmt', 'Detect automatically'),
   B('Gauge time zone', 'g_tz'), B('Pressure unit in the file', 'g_punit', 'From the header'), B('Rate source', 'rate_mode', 'Daily allocation'),
   B('Allocation file', 'a_file', null, 'Date, oil, gas, water, hours.'), B('History before the data', 'hist_mode', 'Unknown', 'Unknown: p* range.'), B('Well type', 'fluid', 'Oil producer'),
   B('Net pay h', 'h', '{{50|length}}'), B('Porosity', 'phi', '0.15'), B('Viscosity', 'mu', '{{1|viscosity}}'), B('Formation volume factor', 'B', '1.2'),
@@ -467,7 +467,7 @@ var buildup = {
   vd('✓', 'Signed off by', 'The hash identifies the result.'), vd('⚠', 'Audit trail does not verify', 'Analyse, then sign off again.')],
   example: { title: 'What Analyse needs', setup: ['Select Analyse with no gauge data.'],
   result: ['Analyse stops: load gauge data first.'], check: { kind: 'compute', fn: 'WTS_buildup_compute', input: {}, expect: { ok: false, code: 'NO_DATA' } } },
-  tips: ['Load the allocation: rates set Δq and superposition time.', 'The oil demo shows a rising skin and both alerts.'], pitfalls: ['No build-up shorter than 10 h is labelled high.'],
+  tips: ['Load the allocation: rates set Δq and superposition time.'], pitfalls: ['No build-up shorter than 10 h is labelled high.'],
   refs: [rf('Bourdet (1989)', 'derivative'), rf('Papatzacos (1987)', 'geometric skin')],
   related: ['prism', 'historian', 'oilipr'],
   shots: [view('Build-up Surveillance with Data sources', [sel(1, '#bu_src')]),

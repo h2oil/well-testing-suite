@@ -1890,6 +1890,8 @@
             container.addEventListener('change', function (ev) { _onChange(container, ev); });
             container.addEventListener('input', _onInput);
             container.addEventListener('focusout', function (ev) { _onLeave(container, ev); });
+            // typed with a unit and taken back in the box of 22-units.js (Esc, or while the box is open): nobody entered it
+            container.addEventListener('wts:entry-undone', function (ev) { if (ev && ev.target) ev.target.__prismTyped = false; });
             container.addEventListener('keydown', function (ev) { _onLeave(container, ev); });
             container.addEventListener('click', function (ev) { _onClick(container, ev); });
         }

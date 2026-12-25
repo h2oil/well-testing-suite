@@ -3576,7 +3576,8 @@
         if (sp.model) put('wp_ipr', sp.model, prov.model);
         put('wp_pr', sp.pr, prov.pr); put('wp_tres', sp.T_F, prov.T_F);
         Object.keys(sp.params || {}).forEach(function (k) { if (IP[k]) put('wp_ip_' + k, sp.params[k], prov[k]); });
-        if (h) h.innerHTML = _vHtml({ st: set.length ? 'ok' : 'info', t: set.length ? '✓ Imported ' + set.length + ' value(s) from PRiSM (read only; nothing is written back).' + (sp.pr == null ? ' p̄r was not imported (default provenance): enter it.' : '') : 'ℹ Nothing to import.' });
+        if (h) h.innerHTML = _vHtml({ st: set.length ? 'ok' : 'info', t: set.length ? '✓ Imported ' + set.length + ' value(s) from PRiSM (read only; nothing is written back).' + (sp.pr == null ? ' p̄r was not imported (default provenance): enter it.' : '') : 'ℹ Nothing to import.' }) +
+            ((r.warnings || []).filter(function (w) { return w && w.code === 'FIT_STALE'; }).map(function (w) { return _vHtml({ st: 'warn', t: '⚠ ' + w.msg }); }).join(''));
         _syncUi();
         if (set.length) _commit(set[set.length - 1]);
     }

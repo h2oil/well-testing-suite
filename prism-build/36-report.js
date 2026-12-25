@@ -2240,7 +2240,8 @@ function exportReportPDF(opts) {
     var sub = [m.header.well, m.header.testLabel, m.header.periodLabel].filter(Boolean).join(' · ');
     try { if (typeof G.gtag === 'function') G.gtag('event', 'prism_report_pdf', { event_category: 'PRiSM', model: m.model ? m.model.key : 'none' }); } catch (e) {}
     html += _fingerprintHTML(m, title);
-    return hostExportReport(title, html, sub);
+    var hx = _extHeader(_modeExt(), m);       // a mode with its own report (DFIT) has its own name on the cover; the fingerprint keeps the text it always had
+    return hostExportReport(hx ? hx.title : title, html, sub);
 }
 
 // 5.1 (docs/V5X-PLAN.md 51-D7, §5.1-2): the PRiSM report as a report model for .xlsx workbooks, run snapshots and the auto-report —
@@ -2404,11 +2405,12 @@ function _hdrStatus(text, bad) {
     var el = _hasDoc ? document.getElementById('prism_status') : null;
     if (el) { el.textContent = text; if (el.style) el.style.color = bad ? 'var(--red)' : ''; }
 }
-function _hdrExport(run) {
+function _hdrExport(run, own) {          // own: the export is the result of the mode (DFIT), so there has to be one
     return function () {
         var ds = G.PRiSM_dataset;
         if (!ds || !ds.t || !ds.t.length) { _hdrStatus('No data loaded: load data on step ① first, then export.', true); return false; }
         _hdrStatus('');
+        if (own && _modeExt() && !reportReady()) { _hdrStatus('Nothing to export yet: load a record for this mode and press ▶ Analyse first.', true); return false; }
         try { return run(); } catch (e) { _hdrStatus('Export failed: ' + (e && e.message ? e.message : e), true); return false; }
     };
 }
@@ -2463,12 +2465,12 @@ function _hdrCopy() {
 G.PRiSM_reportText = reportText;
 G.WTS_pageExport = G.WTS_pageExport || {};          // merge, never replace
 G.WTS_pageExport.prism = Object.assign(G.WTS_pageExport.prism || {}, {
-    pdf: _hdrExport(function () { return exportReportPDF(); }),
+    pdf: _hdrExport(function () { return exportReportPDF(); }, true),
     png: _hdrExport(function () {
         if (typeof G.PRiSM_exportPlotPNG !== 'function') { _hdrStatus('The plot export is not available.', true); return false; }
         return G.PRiSM_exportPlotPNG(_state().activePlot || 'bourdet');
     }),
-    csv: _hdrExport(_hdrCSV), json: _hdrExport(_hdrJSON), copy: _hdrExport(_hdrCopy)
+    csv: _hdrExport(_hdrCSV), json: _hdrExport(_hdrJSON, true), copy: _hdrExport(_hdrCopy, true)
 });
 G.PRiSM_report_internal = { fmt: _fmt, skinFromInputs: _skinFromInputs, bourdet: _bourdet, normFit: _normFit };
 
