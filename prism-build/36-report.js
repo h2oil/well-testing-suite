@@ -1871,6 +1871,9 @@ function _injectStyles() {
     s.id = CSS_ID;
     s.textContent =
         '.prism-rpt{display:flex;flex-direction:column;gap:12px;min-width:0;max-width:100%;}' +
+        '.prism-rpt--two{display:grid;grid-template-columns:260px minmax(0,1fr);gap:0 8px;align-items:start}.main[data-w=l] .prism-rpt--two{grid-template-columns:220px minmax(0,1fr)}.main[data-w=s] .prism-rpt--two{grid-template-columns:minmax(0,1fr);gap:8px}.prism-rpt-l,.prism-rpt-r{display:flex;flex-direction:column;gap:8px;min-width:0}.main:not([data-w=s]) .prism-rpt--two>.prism-rpt-r{height:calc(var(--wts-room,640px) - 2px);overflow:auto;padding-right:4px}.main:not([data-w=s]) .prism-rpt--two>.prism-rpt-l{max-height:calc(var(--wts-room,640px) - 2px);overflow:auto}:is(.prism-rpt-l,.prism-rpt-r)>*{flex:none}.prism-rpt-l .prism-rpt-tiles{grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:4px}' +
+        '.prism-toc{display:block;width:100%;padding:3px 0;min-height:22px;border:0;background:none;color:var(--blue);font:inherit;font-size:12px;text-align:left;cursor:pointer}.prism-toc:hover{text-decoration:underline}@media (pointer:coarse){.prism-toc{min-height:36px}}' +
+        '.main[data-w=s] #prism_report_toc{display:flex;flex-wrap:wrap;gap:0 14px}' +
         '.prism-rpt-card{background:var(--bg2);border:1px solid var(--border);border-radius:8px;padding:12px 14px;min-width:0;}' +
         '.prism-rpt-h{font-size:12px;font-weight:700;color:var(--text2);text-transform:uppercase;letter-spacing:.5px;margin:0 0 8px;}' +
         '.prism-rpt-sub{font-size:11px;font-weight:700;color:var(--text3);text-transform:uppercase;letter-spacing:.4px;margin:10px 0 6px;}' +
@@ -1928,6 +1931,7 @@ var RESULT_HELP = {
     xf: 'prism_help_xf', Lh: 'prism_help_Lh', rinv: 'prism_help_rinv', dpS: 'prism_help_dpS', FE: 'prism_help_FE',
     DR: 'prism_help_DR', J: 'prism_help_J', J_ideal: 'prism_help_Jideal', rwa: 'prism_help_rwa'
 };
+function NOTES(m) { return _card('Analyst comments', '<textarea id="prism_report_notes" aria-label="Analyst comments" placeholder="Comments to print with the report">' + _esc(m.notes) + '</textarea>'); }
 function _tabHTML(m) {
     var xm = _modeExt();
     if (xm && xm.reportLegacySections === false) return '<div class="prism-rpt" id="prism_report_root">' + _extReportHTML(m, xm, false, {}) + '</div>';
@@ -1939,7 +1943,10 @@ function _tabHTML(m) {
         return '<div class="prism-rpt-tile"><span>' + _esc(t[0]) + '</span><b>' + _esc(t[1]) + '</b></div>';
     }).join('') + '</div>';
     if (!hd.client && !hd.well) head += '<div class="prism-rpt-note">Client and well names come from the Client &amp; Well Info page.</div>';
-    h += _card('Report', head);
+    // two columns: what the report is about and the comments at the left, the preview in a box of its own at the right
+    if (xm || !m.hasData) h += _card('Report', head); else h = '<div class="prism-rpt prism-rpt--two" id="prism_report_root"><div class="prism-rpt-l">' + _card('Report', head +
+        '<div class="prism-rpt-sub">In the report</div><div id="prism_report_toc"></div>' +
+        '<div class="prism-one">PDF in the header makes it; ▾ beside it has all plots, the document, the workbook and the results table.</div>') + NOTES(m) + '</div><div class="prism-rpt-r" tabindex="0" role="region" aria-label="Preview of the report">';
     if (xm) h += _extLegacyHeadHTML(m, xm, false);
     if (!m.hasData) {
         h += _card('Nothing to report yet', '<div class="prism-rpt-note">Load pressure or rate data on step ① (Data) to build a report.</div>' +
@@ -2029,8 +2036,8 @@ function _tabHTML(m) {
             return [_esc(r.label), _esc(v), _esc(r.unit || '–'), src];
         })) + '<div class="prism-rpt-actions"><button type="button" class="btn btn-secondary" id="prism_report_goto_inputs">Edit inputs</button></div>', 'prism_report_inputs');
     }
-    h += _card('Analyst comments', '<textarea id="prism_report_notes" placeholder="Comments to print with the report">' + _esc(m.notes) + '</textarea>');
-    return h + '</div>';
+    if (xm) return h + NOTES(m) + '</div>';
+    return h + '</div></div>';
 }
 
 function _goto(step, tab) {
@@ -2050,6 +2057,17 @@ function _wireTab(host, m) {
     };
 }
 
+// the list of the parts: a press brings the part into the preview
+function _wireToc(host) {
+    var toc = host.querySelector('#prism_report_toc'), box = host.querySelector('.prism-rpt-r');
+    if (!toc || !box) return;
+    Array.prototype.forEach.call(box.querySelectorAll('.prism-rpt-card>.prism-rpt-h'), function (e) {
+        var b = document.createElement('button');
+        b.type = 'button'; b.className = 'prism-toc'; b.textContent = e.textContent; b.setAttribute('data-rp-nosnap', '');
+        b.onclick = function () { var c = e.parentNode, y = c.getBoundingClientRect().top - box.getBoundingClientRect().top; if (box.scrollHeight > box.clientHeight + 2) box.scrollTop += y - 2; else if (c.scrollIntoView) c.scrollIntoView({ block: 'start' }); };
+        toc.appendChild(b);
+    });
+}
 function _plotWidth(el) {
     var cw = el && el.clientWidth ? el.clientWidth : 0;
     var vw = _isNum(G.innerWidth) && G.innerWidth > 0 ? G.innerWidth - 32 : 900;
@@ -2107,8 +2125,12 @@ function renderReportTab(hostEl) {
         host.innerHTML = '<div class="prism-rpt-card"><div class="prism-rpt-h">Report</div><div class="prism-rpt-note prism-rpt-note--warn">The report could not be built: ' + _esc(e && e.message) + '</div></div>';
         return null;
     }
+    var was = host.querySelector('.prism-rpt-r'), at = was ? was.scrollTop : 0, wrote = document.activeElement && document.activeElement.id === 'prism_report_notes' ? document.activeElement.selectionStart : -1;
     host.innerHTML = _tabHTML(m);
     _wireTab(host, m);
+    _wireToc(host);
+    var box = host.querySelector('.prism-rpt-r'); if (box && at) box.scrollTop = at;
+    if (wrote >= 0) { var n = document.getElementById('prism_report_notes'); if (n) { n.focus(); try { n.setSelectionRange(wrote, wrote); } catch (e) {} } }
     try { _drawTabPlots(host, m); } catch (e) { _warn('[report] plots failed', e); }
     try { if (G.WTS_helpTooltips && typeof G.WTS_helpTooltips.refresh === 'function') G.WTS_helpTooltips.refresh(); } catch (e) {}
     return m;

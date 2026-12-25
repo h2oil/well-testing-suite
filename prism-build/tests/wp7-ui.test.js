@@ -289,9 +289,11 @@ module.exports = [
       assert.includes(txt, '3.2');
       assert.includes(txt, '20.0');
       assert.includes(txt, 'converged');
-      assert.includes(txt, 'starting point, refine');
+      assert.includes(txt, 'starting point');
       assert.includes(txt, 'Homogeneous reservoir');
-      assert.equal(app.findAll('#prism_model_recommended .prism-thumb svg').length, 3);
+      // one line per model (6.4): the pictures stand in the list under it
+      assert.equal(app.findAll('#prism_model_recommended .prism-rec-item').length, 3);
+      assert.ok(app.findAll('#prism_model_card .prism-model-card .prism-thumb svg').length > 40);
       app.click(app.find('#prism_model_recommended .prism-rec-use[data-prism-model="homogeneous"]'));
       assert.equal(st.model, 'homogeneous');
       assert.equal(st.lastFit.source, 'automatch');

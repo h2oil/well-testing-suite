@@ -2731,13 +2731,12 @@ G.PRiSM_renderAnalysisKeyToolbar = function (container, plotKey) {
     var chip = '';           // typical values in use: the strip marks them and the rail says so
     var btns = '';
     order.forEach(function (g) {
-        btns += '<div style="margin-top:6px;"><div style="font-size:11px; color:var(--text3, #6e7681); margin-bottom:4px;">' + _esc(g) + '</div>' +
-                '<div style="display:flex; flex-wrap:wrap; gap:6px;">';
+        btns += '<div class="prism-sub">' + _esc(g) + '</div><div class="prism-akeys">';
         groups[g].forEach(function (k) {
             btns += '<button type="button" class="btn btn-secondary" data-prism-akey="' + _esc(k) + '" title="' + _esc(keys[k].hint || '') + '" ' +
                     'style="' + _BTN_CSS + '">' + _esc(keys[k].label) + '</button>';
         });
-        btns += '</div></div>';
+        btns += '</div>';
     });
     if (!btns) {
         btns = '<div style="font-size:12px; color:var(--text3, #6e7681); margin-top:6px;">No line tools for the ' +
@@ -2750,7 +2749,7 @@ G.PRiSM_renderAnalysisKeyToolbar = function (container, plotKey) {
     host.innerHTML =
         '<div class="prism-linetools" style="max-width:100%; box-sizing:border-box; color:var(--text, #e6edf3);">' +
           '<div style="font-size:12px; color:var(--text2, #8b949e);">Tools for the <b style="color:var(--text, #e6edf3);">' +
-            _esc(_plotLabel(plotKey)) + '</b> plot — pick a tool, then click the plot.</div>' +
+            _esc(_plotLabel(plotKey)) + '</b> plot. Press one, then the plot.</div>' +
           chip + btns +
           '<div data-prism-akey-status role="status" aria-live="polite" style="margin-top:8px; font-size:12px; min-height:16px; ' +
             'color:var(--text2, #8b949e); overflow-wrap:anywhere;"></div>' +

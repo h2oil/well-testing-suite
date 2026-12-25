@@ -1336,6 +1336,7 @@ function _normaliseFit(fit) {
 // default values, and the flow period. A change of any of them puts the fit out of date: its k and S belong to the old
 // inputs, and Δp_skin, FE or J worked out from the old kh and the new rate would be neither. The rate column of the record
 // itself is covered by the dataset mark. inputs: null = not known (a fit stored by an earlier release).
+var FIT_UNIT = { ct: '1/psi', mu: 'cp', h: 'ft', rw: 'ft', pi: 'psia', tp: 'h', tShut: 'h', pwf0: 'psia' };
 var FIT_NAME = { q: 'q', B: 'B', mu: 'μ', ct: 'ct', h: 'h', phi: 'φ', rw: 'rw', pi: 'pi', tp: 'tp', tShut: 'shut-in time', pwf0: 'pwf at shut-in', fluid: 'fluid' };
 function _same(a, b) {
     if (a == null || b == null) return a == null && b == null;
@@ -1390,7 +1391,12 @@ function _fitChanges(f) {
     var text = ch.every(function (k) { return def.indexOf(k) >= 0; })
         ? 'This fit was made with the default ' + def.map(function (k) { return FIT_NAME[k]; }).join(', ') + ': re-run the fit with the entered inputs.'
         : ch.map(function (k, i) { return k === 'rates' ? (i ? 'rates' : 'Rates') : FIT_NAME[k]; }).join(', ') + ' changed since this fit: re-run the fit.';
-    return { changed: ch, def: def, text: text };
+    // what the chip of the page says: each input with its value at the time of the fit and now ("h 42 to 84 ft")
+    var vals = was ? ch.map(function (k) {
+        var a = was[k], b = k === 'q' ? s.q : w[k], n = FIT_NAME[k] || k, u = FIT_UNIT[k];
+        return k !== 'rates' && _num(a) && _num(b) ? n + ' ' + +a.toPrecision(5) + ' to ' + +b.toPrecision(5) + (u ? ' ' + u : '') : n;
+    }).join(', ') : '';
+    return { changed: ch, def: def, text: text, vals: vals };
 }
 // The sentence for a fit shown beside another flow period than the one it was made on ('' when it is the same).
 G.PRiSM_fitPeriodNote = function PRiSM_fitPeriodNote(f, ad) {
@@ -1410,7 +1416,7 @@ G.PRiSM_setLastFit = function PRiSM_setLastFit(fit) {
     if (!_isArr(f.warnings)) f.warnings = [];
     if (f.timestamp == null) f.timestamp = _now();
     if (!f.datasetHash) f.datasetHash = _dsHash(G.PRiSM_dataset);
-    delete f.staleWhy; delete f.staleText; delete f.defaultsUsed;      // worked out on each read
+    delete f.staleWhy; delete f.staleText; delete f.staleVals; delete f.defaultsUsed;      // worked out on each read
     if (f.inputs === undefined && f.kind !== 'rate') { try { f.inputs = _fitInputs(f); } catch (e0) { f.inputs = null; } }
     // Legacy mirrors so existing readers (Tab 6 results, interpretation) keep working.
     f.model = f.modelKey;
@@ -1436,6 +1442,7 @@ G.PRiSM_getLastFit = function PRiSM_getLastFit() {
     try { chg = _fitChanges(c); } catch (e) { chg = null; }
     c.staleWhy = other ? 'data' : (chg && chg.changed.length ? 'inputs' : (c.stale ? 'model' : ''));
     c.staleText = c.staleWhy === 'inputs' ? chg.text : '';
+    c.staleVals = c.staleWhy === 'inputs' ? chg.vals || '' : c.staleWhy === 'data' ? 'other data' : c.staleWhy === 'model' ? 'another model' : '';
     if (c.staleWhy === 'inputs') c.stale = true;
     if (chg) {
         c.defaultsUsed = chg.def;

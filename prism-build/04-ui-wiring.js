@@ -293,7 +293,7 @@ function _plotH(kind) {
 function _under(cv, box) {                  // what stands under the canvas inside its tab: message and notes, padding of its card
     var h = 0, px = function (e, k) { return parseFloat(G.getComputedStyle(e)[k]) || 0; };
     for (var e = cv; e && e !== box && e.parentElement; e = e.parentElement) {
-        for (var n = e.nextElementSibling; n; n = n.nextElementSibling) if (n.offsetHeight && G.getComputedStyle(n).position !== 'absolute' && n.getBoundingClientRect().top >= e.getBoundingClientRect().bottom - 1) h += n.offsetHeight + px(n, 'marginTop');
+        for (var n = e.nextElementSibling; n; n = n.nextElementSibling) if (n.offsetHeight && G.getComputedStyle(n).position !== 'absolute' && n.getBoundingClientRect().top >= e.getBoundingClientRect().bottom - 1) h += n.offsetHeight + px(n, 'marginTop') + px(n, 'marginBottom') + px(e.parentElement, 'rowGap');
         h += px(e.parentElement, 'paddingBottom') + px(e.parentElement, 'borderBottomWidth') + (e.parentElement !== box ? px(e.parentElement, 'marginBottom') : 0);
     }
     return h;
@@ -311,7 +311,19 @@ function PRiSM_fitPlots() {
         if (x[1] === 2) { var m = _el('prism_main'); if (m) m.style.setProperty('--prism-body-h', (box.offsetHeight - 8) + 'px'); }
     });
     if (open(_el('prism_regress_plot')) && _fitHeights()) _drawRegressPlots();
+    // charts of other files that take the free height: G.PRiSM_roomCharts[canvas id] = {box, min, max, draw(canvas, w, h)}
+    for (var id in G.PRiSM_roomCharts) {
+        var k = _el(id), o = G.PRiSM_roomCharts[id], b = _el(o.box);
+        if (!open(k) || !b || !b.contains(k)) continue;
+        k.style.width = '100%'; k.style.maxWidth = '';
+        var W = k.parentElement.clientWidth - (parseFloat(G.getComputedStyle(k.parentElement).paddingLeft) || 0) - (parseFloat(G.getComputedStyle(k.parentElement).paddingRight) || 0);
+        var H = M_S() ? Math.max(o.min, 200) : U.room(k, { min: o.min, max: o.max, below: _under(k, b) + sheet + (o.below || 0) });
+        if (k.__room === W + 'x' + H && !o.always) continue;
+        k.__room = W + 'x' + H;
+        try { o.draw(k, W, H); } catch (e) { if (typeof console !== 'undefined') console.warn('PRiSM chart ' + id + ' failed:', e); }
+    }
 }
+function M_S() { var m = document.querySelector('.main'); return !!m && m.getAttribute('data-w') === 's'; }      // a phone: one column, the charts keep a fixed height
 // tab 6: heights of the fit and of the residual strip → true when they changed
 var _fitH = { main: 0, resid: 0 };
 function _fitHeights() {
@@ -345,46 +357,51 @@ var CSS = [
     '.prism-w7 .prism-banner--info{background:var(--bg2);border-color:var(--border);color:var(--text2)}',
     '.prism-w7 .prism-chips{display:flex;flex-wrap:wrap;gap:6px}',
     '.prism-w7 .prism-chip{display:inline-flex;align-items:center;gap:5px;padding:5px 11px;border-radius:999px;border:1px solid var(--border);background:var(--bg2);color:var(--text2);font-size:12px;cursor:pointer;white-space:nowrap;font-family:inherit}',
-    '.prism-w7 .prism-chip.is-on{background:var(--accent);border-color:var(--accent);color:#fff}',
+    '.prism-w7 .prism-chip.is-on{border-color:var(--accent);background:var(--accent)}',
     '.prism-w7 .prism-badge{display:inline-block;padding:1px 6px;border-radius:4px;font-size:10px;font-weight:700;border:1px solid currentColor;white-space:nowrap}',
     '.prism-w7 .prism-badge--ok{color:var(--green)} .prism-w7 .prism-badge--warn{color:var(--yellow)} .prism-w7 .prism-badge--bad{color:var(--red)} .prism-w7 .prism-badge--accent{color:var(--accent)} .prism-w7 .prism-badge--info{color:var(--blue)}',
-    '.prism-w7 .prism-lib-sec{margin-bottom:16px}',
-    '.prism-w7 .prism-lib-sec-title{font-size:11px;font-weight:700;color:var(--text2);text-transform:uppercase;letter-spacing:.5px;margin-bottom:8px}',
-    '.prism-w7 .prism-lib-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(220px,1fr));gap:10px}',
-    '.prism-w7 .prism-model-card{display:flex;flex-direction:column;gap:6px;background:var(--bg2);border:1px solid var(--border);border-radius:6px;padding:8px;cursor:pointer;min-width:0}',
+    '.prism-w7 .prism-lib-sec{margin-bottom:8px}',
+    '.prism-w7 .prism-lib-sec-title{font-size:11px;font-weight:700;color:var(--text2);text-transform:uppercase;letter-spacing:.5px;margin-bottom:5px}',
+    '.prism-w7 .prism-lib-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(165px,1fr));gap:6px}',
+    '.prism-w7 .prism-model-card{display:grid;grid-template-columns:52px minmax(0,1fr);gap:2px 8px;align-content:start;background:var(--bg2);border:1px solid var(--border);border-radius:6px;padding:6px;cursor:pointer;min-width:0}.prism-model-card .prism-thumb{grid-row:1/3}',
     '.prism-w7 .prism-model-card:hover,.prism-w7 .prism-model-card:focus{border-color:var(--accent);outline:none}',
     '.prism-w7 .prism-model-card.is-selected{border-color:var(--accent);background:rgba(240,136,62,.08)}',
-    '.prism-w7 .prism-thumb{height:86px;background:var(--bg1);border-radius:4px;overflow:hidden;display:flex;align-items:center;justify-content:center;color:var(--text3);font-size:11px}',
+    '.prism-w7 .prism-thumb{height:44px;background:var(--bg1);border-radius:4px;overflow:hidden;display:flex;align-items:center;justify-content:center;color:var(--text3);font-size:11px}',
     '.prism-w7 .prism-thumb svg{width:100%;height:100%;display:block}',
-    '.prism-w7 .prism-card-head{display:flex;justify-content:space-between;align-items:flex-start;gap:6px}',
-    '.prism-w7 .prism-card-name{font-weight:700;color:var(--text);font-size:13px;line-height:1.3;overflow-wrap:anywhere}',
+    '.prism-w7 .prism-card-head{min-width:0;line-height:15px}',
+    '.prism-w7 .prism-card-name{font-weight:600;color:var(--text);font-size:12.5px;line-height:15px;overflow-wrap:break-word}',
     '.prism-w7 .prism-card-meta{font-size:10px;color:var(--text3);overflow-wrap:anywhere}',
-    '.prism-w7 .prism-card-desc{font-size:11px;color:var(--text2);line-height:1.35;overflow:hidden;display:-webkit-box;-webkit-line-clamp:3;-webkit-box-orient:vertical}',
-    '.prism-w7 .prism-rec{display:grid;grid-template-columns:repeat(auto-fill,minmax(220px,1fr));gap:10px;margin-bottom:6px}',
-    '.prism-w7 .prism-rec-item{display:flex;gap:8px;align-items:center;background:var(--bg2);border:1px solid var(--border);border-radius:6px;padding:8px;min-width:0}',
-    '.prism-w7 .prism-rec-item .prism-thumb{width:72px;height:54px;flex:0 0 72px}',
-    '.prism-w7 .prism-rec-body{flex:1;min-width:0;display:flex;flex-direction:column;gap:4px;font-size:11px;color:var(--text2)}',
+    '.prism-w7 .prism-card-desc{font-size:11px;color:var(--text2);line-height:13px;overflow:hidden;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical}',
+    '#prism_model_recommended{margin-bottom:8px}',
     '.prism-w7 .prism-scroll-x{overflow-x:auto;-webkit-overflow-scrolling:touch;max-width:100%}',
     '.prism-w7 .prism-grid2{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:12px}',
-    '.prism-w7 .prism-match{display:grid;grid-template-columns:260px minmax(0,1fr);gap:14px;align-items:start}',
+    '.prism-w7 .prism-match{display:grid;grid-template-columns:220px minmax(0,1fr);gap:12px;align-items:start}.main[data-w=l] .prism-w7 .prism-match{grid-template-columns:200px minmax(0,1fr)}.main[data-w=s] .prism-w7 .prism-match{grid-template-columns:minmax(0,1fr)}',
     // ④ Fit: parameters, results and ranking at the left, the fit over its residuals at the right; the right side stays while the left one scrolls
     '.prism-fit{display:grid;grid-template-columns:372px minmax(0,1fr);gap:0 8px;align-items:start}.main[data-w=l] .prism-fit,.main[data-w=m] .prism-fit{grid-template-columns:318px minmax(0,1fr)}.main[data-w=s] .prism-fit{grid-template-columns:minmax(0,1fr)}',
     '.main:is([data-w=l],[data-w=m]) .prism-fit .prism-scroll-x :is(th,td){padding-left:3px;padding-right:3px}.main:is([data-w=l],[data-w=m]) .prism-fit .prism-scroll-x th{letter-spacing:0;font-size:10px}.main:is([data-w=l],[data-w=m]) .prism-fit .prism-scroll-x td input:not([type=checkbox]){width:66px;padding-left:5px;padding-right:3px}',
     '.prism-fit>*{min-width:0}.prism-fit-r{position:sticky;top:calc(var(--wts-stick,0px) + 2px)}.main[data-w=s] .prism-fit-r{position:static;order:-1}.prism-fit-r .prism-canvas-wrap+.prism-canvas-wrap,.prism-fit-r>.card>div+div{margin-top:6px}',
     '#prism_plots_card>.card-title,#prism_match_card>.card-title{display:none}#prism_plots_card .prism-canvas-wrap{padding:0;border:0}#prism_plots_card .prism-msg{min-height:0}.prism-w7 .prism-msg:empty,.prism-w7 .prism-notes:empty{display:none}',
+    '.prism-fitopt .prism-field>span{white-space:nowrap}#prism_workspace .prism-fitopt .prism-field .wts-help-icon{margin:0 0 0 3px}.prism-fitopt .prism-dim{font-size:12px}.prism-fitopt label:not(:first-of-type) .wts-help-icon{display:none}:is(.prism-fitopt,.prism-fitt) input[type=number]{appearance:textfield;-moz-appearance:textfield}:is(.prism-fitopt,.prism-fitt) input[type=number]::-webkit-inner-spin-button{display:none}',
+    '.prism-fitopt{display:flex;align-items:center;gap:5px;margin:0 0 6px}.prism-fitopt .prism-field input{width:62px;height:26px;padding:2px 6px;font-size:13px}.prism-fitopt .prism-field{gap:5px;min-width:0}.prism-fitopt .prism-field--obj{flex:1 1 auto;margin-left:4px}.prism-fitopt .prism-field select{height:26px;padding:1px 4px;font-size:12px;width:100%;min-width:0}.prism-fitopt>.prism-field:not(.prism-field--obj){flex:none}.main[data-w=l] .prism-fitopt{gap:4px}.main[data-w=l] .prism-fitopt .prism-field input{width:52px;padding:2px 4px;font-size:12px}.main[data-w=l] .prism-fitopt .prism-dim{margin-left:-2px}',
+    '.prism-fitt-w{overflow-x:auto}.prism-fitt{width:100%;border-collapse:collapse;font-size:12.5px}.prism-fitt th{text-align:left;font-size:11px;font-weight:500;color:var(--text3);padding:2px 5px 2px 0;white-space:nowrap}.prism-fitt td{padding:2px 5px 2px 0;height:28px;border-top:1px solid var(--border);vertical-align:middle}.prism-fitt small{font-size:11px;color:var(--text2);white-space:nowrap}.prism-fitt td>input[type=number],.prism-fitt td>select{width:76px;height:25px;padding:2px 5px;font-size:12.5px}.main[data-w=l] .prism-fitt td>input[type=number],.main[data-w=l] .prism-fitt td>select{width:64px;padding:2px 4px;font-size:12px}',
+    '.prism-fitt th:last-child,.prism-fitt td:last-child{padding-right:0;text-align:center}.prism-fitt .prism-lim{font-size:11px;color:var(--text3);white-space:nowrap}.main[data-w=l] .prism-fitt .prism-lim{white-space:normal;font-size:10.5px;line-height:12px}.prism-fitt [data-fit-of]>b{font-weight:600}.prism-fitt .prism-warn{font-size:11px;line-height:12px;color:var(--yellow)}.prism-fitt .wts-old,.prism-fitt .wts-old *{color:var(--text3)}',
+    '.prism-other{display:flex;align-items:center;gap:8px;min-height:28px;font-size:12px}.prism-other>span{flex:1 1 0;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.prism-other>small{font-size:11.5px;color:var(--text2);white-space:nowrap}.prism-other .wts-b--s{height:24px}',
+    '.prism-match-plot{position:relative;min-width:0}.prism-pad{position:absolute;right:26px;bottom:58px;display:grid;grid-template-columns:repeat(3,34px);gap:4px;opacity:.92}.prism-pad .wts-b{width:34px;height:30px;padding:0;justify-content:center}.prism-pad #prism_match_up{grid-column:2}.prism-pad #prism_match_left{grid-column:1;grid-row:2}.prism-pad #prism_match_down{grid-column:2;grid-row:2}.prism-pad #prism_match_right{grid-column:3;grid-row:2}@media (pointer:coarse){.prism-pad{grid-template-columns:repeat(3,42px)}.prism-pad .wts-b{width:42px;height:40px}}',
+    // ④ Models: search and groups, the list in a box of its own, the picked model beside it
+    '.prism-lib{display:grid;grid-template-columns:minmax(0,1fr) 300px;gap:0 8px;align-items:start}.main[data-w=l] .prism-lib{grid-template-columns:minmax(0,1fr) 250px}.main[data-w=s] .prism-lib{grid-template-columns:minmax(0,1fr)}.main[data-w=s] .prism-lib>#prism_model_selected{order:-1}.main[data-w=s] #prism_model_selected svg{max-height:150px}.prism-lib>*{min-width:0}',
+    '.main:not([data-w=s]) .prism-lib>.card{height:calc(var(--wts-room,640px) - 80px);display:flex;flex-direction:column;overflow:hidden}.main:not([data-w=s]) .prism-lib>#prism_model_selected{display:block;overflow:auto}.prism-lib-list{flex:1 1 auto;min-height:0;overflow:auto;padding-right:4px}#prism_model_search{flex:1 1 200px;min-width:0;height:30px}#prism_model_count{font-size:12px}.prism-w7 #prism_model_chips{margin:6px 0 8px;flex:none}.prism-w7 #prism_model_chips .prism-chip{padding:2px 9px;font-size:11.5px}',
+    '#prism_schematic_host{background:var(--bg1);border:1px solid var(--border);border-radius:6px;padding:6px}#prism_schematic_host svg{display:block;width:100%;height:auto;max-height:170px}',
     '.prism-hid{display:none}',
     '.prism-w7 .prism-arrows{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px;max-width:240px}',
     '.prism-w7 .prism-arrows .btn{justify-content:center;padding:8px 6px;font-size:12px}',
     '.prism-w7 .prism-kv{display:grid;grid-template-columns:auto minmax(0,1fr);gap:4px 12px;font-size:12px}',
-    '.prism-w7 .prism-kv .prism-v{font-family:"Courier New",monospace;color:var(--accent);text-align:right;overflow-wrap:anywhere}',
+    '.prism-w7 .prism-kv .prism-v{font-weight:600;color:var(--text);text-align:right;overflow-wrap:anywhere}',
     '.prism-w7 .dtable input[type=number]{width:100%;min-width:70px;max-width:130px}',
     '.prism-w7 details summary{cursor:pointer;color:var(--text2);font-size:12px;margin:6px 0}',
     '@media (max-width:767px){',
     '  .prism-w7 .prism-grid2,.prism-w7 .prism-match{grid-template-columns:minmax(0,1fr)}',
     '  .prism-w7 .prism-match-plot{order:-1}',
-    '  .prism-w7 .prism-rec{grid-template-columns:minmax(0,1fr)}',
-    '  .prism-w7 .prism-lib-grid{grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}',
-    '  .prism-w7 .prism-model-card .prism-thumb{height:62px}',
+    '  .prism-w7 .prism-lib-grid{grid-template-columns:minmax(0,1fr)}',
     '  .prism-w7 .prism-card-desc{-webkit-line-clamp:2}',
     '  .prism-w7 .prism-chips{flex-wrap:nowrap;overflow-x:auto;-webkit-overflow-scrolling:touch;padding-bottom:4px}',
     '}'
@@ -2071,29 +2088,20 @@ function _recStripHTML(hasData) {
     var canRun = typeof G.PRiSM_autoMatch === 'function' && hasData;
     if (!rows.length) {
         return '<div class="prism-banner prism-banner--info" id="prism_model_recommended" data-prism-rec-count="0">' +
-            '<span style="flex:1 1 220px;"><b>Recommended models</b> — none yet. Automatic matching ranks the models against your data.</span>' +
+            '<span style="flex:1 1 180px;"><b>Recommended models</b>: none yet. The ranking tries the models on your data.</span>' +
             (canRun ? '<button type="button" class="btn btn-secondary prism-btn-sm" id="prism_model_findbest">Find best models</button>' : '') + '</div>';
     }
+    // one line per model: rank and name, how far behind the best one, whether its fit converged
     var items = rows.map(function (r) {
-        var conv = r.converged === true;
-        var badge = conv ? '<span class="prism-badge prism-badge--ok">converged</span>'
-                         : '<span class="prism-badge prism-badge--warn">starting point, refine</span>';
-        var thumb = _thumbSVG(r.modelKey);
-        return '<div class="prism-rec-item" data-prism-model="' + _esc(r.modelKey) + '">' +
-            '<div class="prism-thumb">' + (thumb || _esc(_initials(PRiSM_modelDisplayName(r.modelKey)))) + '</div>' +
-            '<div class="prism-rec-body">' +
-              '<div class="prism-card-name">' + _esc(r.rank + '. ' + PRiSM_modelDisplayName(r.modelKey)) + '</div>' +
-              '<div>ΔAIC <b class="prism-num">' + _esc(_isNum(r.dAIC) ? _fixed(r.dAIC, 1) : '—') + '</b>' +
-                (_isNum(r.r2) ? ' · R² ' + _esc(_fixed(r.r2, 4)) : '') + '</div>' +
-              '<div style="display:flex;gap:6px;align-items:center;flex-wrap:wrap;">' + badge +
-                '<button type="button" class="btn btn-secondary prism-btn-sm prism-rec-use" data-prism-model="' + _esc(r.modelKey) + '">Use</button></div>' +
-            '</div></div>';
+        var conv = r.converged === true, name = PRiSM_modelDisplayName(r.modelKey);
+        return '<div class="prism-other prism-rec-item" data-prism-model="' + _esc(r.modelKey) + '"><span title="' + _esc(name) + '">' + _esc(r.rank + '. ' + name) + '</span>' +
+            '<small>ΔAIC ' + _esc(_isNum(r.dAIC) ? _fixed(r.dAIC, 1) : '—') + (_isNum(r.r2) ? ' · R² ' + _esc(_fixed(r.r2, 4)) : '') + '</small>' +
+            '<small class="' + (conv ? 'prism-ok' : 'prism-warn') + '" title="' + (conv ? 'The fit converged' : 'Starting point: run the fit after it') + '">' + (conv ? '✓ converged' : 'starting point') + '</small>' +
+            '<button type="button" class="wts-b wts-b--s prism-rec-use" data-prism-model="' + _esc(r.modelKey) + '">Use</button></div>';
     }).join('');
     return '<div id="prism_model_recommended" data-prism-rec-count="' + rows.length + '">' +
-        '<div class="prism-lib-sec-title">Recommended for this data</div>' +
-        '<div class="prism-rec">' + items + '</div>' +
-        (canRun ? '<button type="button" class="btn btn-secondary prism-btn-sm" id="prism_model_findbest" style="margin-top:4px;">Re-rank models</button>' : '') +
-        '</div>';
+        '<div class="prism-row"><span class="prism-lib-sec-title" style="margin:0">Recommended for this data</span><span class="wts-sp"></span>' +
+        (canRun ? '<button type="button" class="wts-b wts-b--s" id="prism_model_findbest">Rank again</button>' : '') + '</div>' + items + '</div>';
 }
 function _applyRecRow(key) {
     var st = _st();
@@ -2167,11 +2175,9 @@ function PRiSM_renderModelTab(hostEl, ropts) {
             return '<div class="prism-model-card' + (sel ? ' is-selected' : '') + '" data-prism-model="' + _esc(m.key) + '" data-prism-cat="' + _esc(c) + '"' +
                 ' data-prism-search="' + _esc(hay) + '" role="button" tabindex="0" aria-pressed="' + (sel ? 'true' : 'false') + '">' +
                 '<div class="prism-thumb">' + (thumb || _esc(_initials(m.name))) + '</div>' +
-                '<div class="prism-card-head"><span class="prism-card-name">' + _esc(m.name) + '</span>' +
-                  (sel ? '<span class="prism-badge prism-badge--accent">Selected</span>' : '') + '</div>' +
-                '<div class="prism-card-meta">' + _esc(m.key) + ' · ' + (m.kind === 'rate' ? 'rate model' : 'pressure model') + '</div>' +
-                '<div class="prism-card-desc">' + _esc(e.description || '') + '</div>' +
-                (sig ? '<div class="prism-card-desc prism-card-sig" style="opacity:.8;font-style:italic;">Looks like: ' + _esc(sig) + '</div>' : '') +
+                '<div class="prism-card-head"><span class="prism-card-name">' + _esc(m.name) + '</span> ' +
+                  (sel ? '<span class="prism-badge prism-badge--accent">In use</span>' : '') + '</div>' +
+                '<div class="prism-card-desc" title="' + _esc(e.description || '') + '">' + _esc(sig || e.description || '') + '</div>' +
               '</div>';
         }).join('');
         return '<section class="prism-lib-sec" data-prism-sec="' + _esc(c) + '"><div class="prism-lib-sec-title">' + _esc(_catTitle(c)) + '</div>' +
@@ -2188,43 +2194,42 @@ function PRiSM_renderModelTab(hostEl, ropts) {
             return '<tr><td><b>' + _esc(s.label || s.key) + '</b><div class="prism-dim" style="font-size:10px;">' + _esc(s.key) + '</div></td><td>' + _esc(s.unit || '-') + '</td>' +
                 '<td>' + _esc(s['default'] != null ? String(s['default']) : '—') + '</td><td class="prism-dim">' + _esc(rng) + '</td></tr>';
         }).join('');
-        var big = '';
+        var big = '', curSig = '';
+        if (typeof G.PRiSM_modelPlainInfo === 'function') { try { curSig = (G.PRiSM_modelPlainInfo(st.model) || {}).signature || ''; } catch (eS) { curSig = ''; } }
         if (typeof G.PRiSM_getModelSchematic === 'function') { try { big = String(G.PRiSM_getModelSchematic(st.model) || ''); } catch (e) { big = ''; } }
         detail = '<div class="card prism-w7" id="prism_model_selected" data-prism-model="' + _esc(st.model) + '">' +
-            '<div class="card-title">Selected — ' + _esc(PRiSM_modelDisplayName(st.model)) + '</div>' +
+            '<div class="card-title">' + _esc(PRiSM_modelDisplayName(st.model)) + '</div>' +
             (hidden ? '<div class="prism-banner prism-banner--warn"><span>This is a ' + (_kindOf(cur) === 'rate' ? 'rate' : 'pressure') + ' model; the current analysis mode hides it from the library.</span></div>' : '') +
-            '<div class="prism-grid2">' +
-              '<div><div style="font-size:12px;color:var(--text2);line-height:1.45;margin-bottom:8px;">' + _esc(cur.description || '') + '</div>' +
-                '<div class="prism-scroll-x"><table class="dtable"><thead><tr><th>Parameter</th><th>Unit</th><th>Default</th><th>Range</th></tr></thead><tbody>' +
+            '<div id="prism_schematic_host">' + (big.length > 50 ? big : '<div class="prism-dim">No schematic for this model.</div>') + '</div>' +
+            '<div class="prism-one">' + _esc(cur.description || '') + '</div>' + (curSig ? '<div class="prism-one"><i>Looks like: ' + _esc(curSig) + '</i></div>' : '') +
+            '<div class="prism-row prism-gap"><button type="button" class="wts-b" data-prism-fit>Fit this model</button><button type="button" class="wts-b" id="prism_model_to_params" title="Dimensionless parameters and presets">Set parameters</button></div>' +
+            '<div class="prism-scroll-x prism-gap"><table class="dtable"><thead><tr><th>Parameter</th><th>Unit</th><th>Default</th><th>Range</th></tr></thead><tbody>' +
                 (specRows || '<tr><td colspan="4" class="prism-dim">No parameters.</td></tr>') + '</tbody></table></div>' +
-                (cur.reference ? '<div class="prism-notes" style="font-style:italic;">' + _esc(cur.reference) + '</div>' : '') +
-                '<div style="margin-top:10px;"><button type="button" class="btn btn-primary prism-btn-sm" id="prism_model_to_params">Set parameters</button></div>' +
-              '</div>' +
-              '<div id="prism_schematic_host" style="background:var(--bg1);border:1px solid var(--border);border-radius:6px;padding:8px;min-height:160px;display:flex;align-items:center;justify-content:center;">' +
-                (big.length > 50 ? '<div style="width:100%;max-width:380px;">' + big + '</div>' : '<div class="prism-dim">No schematic for this model.</div>') +
-              '</div>' +
-            '</div>' +
+            (cur.reference ? '<div class="prism-notes" style="font-style:italic;">' + _esc(cur.reference) + '</div>' : '') +
             (st.model === 'userDefined' ? '<div id="prism_user_curve_host" style="margin-top:12px;"></div>' : '') +
           '</div>';
     }
 
     var html =
-        '<div class="card prism-w7" id="prism_model_card">' +
-          '<div class="card-title">Model library</div>' +
-          _recStripHTML(_hasData(ds)) +
-          '<div class="prism-toolbar" style="margin-top:12px;">' +
-            '<input type="search" id="prism_model_search" placeholder="Search models (e.g. fault, fracture, dual porosity)" value="' + _esc(_libState.q) + '" style="flex:1 1 220px;min-width:0;">' +
-            '<span class="prism-dim" style="font-size:12px;" id="prism_model_count"></span>' +
+        '<div class="prism-lib"><div class="card prism-w7" id="prism_model_card">' +
+          '<div class="prism-row">' +
+            '<input type="search" id="prism_model_search" aria-label="Search the models" placeholder="Search: fault, fracture, half slope" value="' + _esc(_libState.q) + '">' +
+            '<span class="prism-dim" id="prism_model_count"></span>' +
           '</div>' +
-          '<div class="prism-chips" id="prism_model_chips" style="margin-bottom:12px;">' + chips + '</div>' +
-          '<div class="prism-notes" style="margin-bottom:10px;">' + _esc(modeNote) + '</div>' +
-          '<div id="prism_model_grid">' + (sections || '<div class="prism-dim">No models registered for this mode.</div>') + '</div>' +
-          '<div class="prism-msg" id="prism_model_msg"></div>' +
-        '</div>' + detail;
+          '<div class="prism-chips" id="prism_model_chips" title="' + _esc(modeNote) + '">' + chips + '</div>' +
+          '<div class="prism-lib-list" tabindex="-1">' +
+            _recStripHTML(_hasData(ds)) +
+            '<div id="prism_model_grid">' + (sections || '<div class="prism-dim">No models registered for this mode.</div>') + '</div>' +
+          '</div>' +
+          '<div class="prism-msg" id="prism_model_msg" role="status"></div>' +
+        '</div>' + detail + '</div>';
     _mount(host, html, ropts);
     _applyLibFilter(host);
 
     var msg = function (h) { var m = _el('prism_model_msg'); if (m) m.innerHTML = h; };
+    // the list keeps its place when another model is picked
+    var list = host.querySelector('.prism-lib-list'), sel0 = host.querySelector('.prism-model-card.is-selected');
+    if (list) { list.scrollTop = _libState.at || 0; list.onscroll = function () { _libState.at = list.scrollTop; }; if (!_libState.at && sel0 && list.clientHeight) { var y = sel0.getBoundingClientRect().top - list.getBoundingClientRect().top; if (y > list.clientHeight - 60) list.scrollTop = y - 40; } }
     var search = _el('prism_model_search');
     if (search) search.oninput = search.onchange = function () { _libState.q = search.value || ''; _applyLibFilter(host); };
     _forEach(host.querySelectorAll('.prism-chip[data-prism-cat]'), function (chip) {
@@ -2251,6 +2256,8 @@ function PRiSM_renderModelTab(hostEl, ropts) {
     _wireRecStrip(host);
     var toParams = _el('prism_model_to_params');
     if (toParams) toParams.onclick = function () { _gotoTab(4); };
+    var fitIt = host.querySelector('[data-prism-fit]');
+    if (fitIt) fitIt.onclick = function () { if (typeof G.PRiSM_showView === 'function') G.PRiSM_showView(4, 'fit'); else _gotoTab(6); };
     var uc = _el('prism_user_curve_host');
     if (uc) {
         if (typeof G.PRiSM_renderUserCurveManager === 'function') {
@@ -2515,21 +2522,15 @@ function PRiSM_renderMatchTab(hostEl, ropts) {
           (hasP && !isRate ? _wellBanner(well, 'match') : '') +
           (!hasP ? '<div class="prism-banner prism-banner--info"><span style="flex:1 1 220px;">Load pressure data on the Data step first.</span><button type="button" class="btn btn-secondary prism-btn-sm" data-prism-goto-data>Open Data step</button></div>' : '') +
           (isRate ? '<div class="prism-banner prism-banner--info"><span>Type-curve matching applies to pressure models. Fit decline models on the Regression tab.</span></div>' : '') +
-          '<div style="font-size:12px;color:var(--text2);margin-bottom:10px;">Drag the model curve over the data, or use the arrows (0.05 log cycle per press). Apply converts the match to k, C and S.</div>' +
           '<div class="prism-match">' +
             '<div class="prism-match-controls">' +
-              '<div class="prism-arrows">' +
-                '<span></span><button type="button" class="btn btn-secondary" id="prism_match_up" data-prism-mstep="pm-" title="Move the model curve up">▲ Up</button><span></span>' +
-                '<button type="button" class="btn btn-secondary" id="prism_match_left" data-prism-mstep="tm+" title="Move the model curve left">◀ Left</button>' +
-                '<button type="button" class="btn btn-secondary" id="prism_match_down" data-prism-mstep="pm+" title="Move the model curve down">▼ Down</button>' +
-                '<button type="button" class="btn btn-secondary" id="prism_match_right" data-prism-mstep="tm-" title="Move the model curve right">Right ▶</button>' +
+              '<div class="prism-one" style="margin-top:0">Drag the model curve over the data, or use the arrows on the plot or the keyboard (0.05 log cycle per press). <b>Use this match</b> turns it into k, C and S.</div>' +
+              '<div class="prism-row">' +
+                '<span class="prism-nb"><button type="button" class="wts-b" id="prism_match_auto">Align by itself</button></span>' +
+                '<button type="button" class="wts-b" id="prism_match_reset">Back to the model</button>' +
+                '<span class="prism-nb"><button type="button" class="wts-b" id="prism_match_apply">Use this match</button></span>' +
               '</div>' +
-              '<div class="prism-toolbar" style="margin-top:10px;">' +
-                '<button type="button" class="btn btn-secondary prism-btn-sm" id="prism_match_auto">Auto-align</button>' +
-                '<button type="button" class="btn btn-secondary prism-btn-sm" id="prism_match_reset">Reset to model</button>' +
-                '<button type="button" class="btn btn-primary prism-btn-sm" id="prism_match_apply">Apply match</button>' +
-              '</div>' +
-              '<div class="rbox" style="margin-top:6px;"><div class="rbox-title">Match</div><div class="prism-kv">' +
+              '<div class="prism-kv prism-gap">' +
                 '<span>log PM (1/psi)</span><span class="prism-v" id="prism_match_logpm">—</span>' +
                 '<span>log TM (1/hr)</span><span class="prism-v" id="prism_match_logtm">—</span>' +
                 '<span>kh</span><span class="prism-v" id="prism_match_kh">—</span>' +
@@ -2538,10 +2539,13 @@ function PRiSM_renderMatchTab(hostEl, ropts) {
                 '<span>S (corrected)</span><span class="prism-v" id="prism_match_S">—</span>' +
                 '<span>RMSE log Δp</span><span class="prism-v" id="prism_match_rmse_dp">—</span>' +
                 '<span>RMSE log Δp′</span><span class="prism-v" id="prism_match_rmse_dr">—</span>' +
-              '</div></div>' +
+              '</div>' +
               '<div id="prism_match_msg" class="prism-msg"></div>' +
             '</div>' +
-            '<div class="prism-match-plot">' + _canvasHTML('prism_match_canvas', _plotH('main'), 'prism-drag') + '</div>' +
+            '<div class="prism-match-plot">' + _canvasHTML('prism_match_canvas', _plotH('main'), 'prism-drag') +
+              '<div class="prism-pad" role="group" aria-label="Move the model curve">' +
+                [['up', 'pm-', 'up', '▲'], ['left', 'tm+', 'left', '◀'], ['down', 'pm+', 'down', '▼'], ['right', 'tm-', 'right', '▶']].map(function (x) { return '<button type="button" class="wts-b" id="prism_match_' + x[0] + '" data-prism-mstep="' + x[1] + '" title="Move the model curve ' + x[2] + '" aria-label="Move the model curve ' + x[2] + '">' + x[3] + '</button>'; }).join('') +
+              '</div></div>' +
           '</div>' +
         '</div>';
     _mount(host, html, ropts);
@@ -2848,34 +2852,34 @@ function PRiSM_renderRegressTab(hostEl, ropts) {
     var hasLM = typeof G.PRiSM_runRegression === 'function';
     var hasAuto = typeof G.PRiSM_autoMatch === 'function';
     var status = fitForModel ? _statusOf(fitForModel) : null;
+    var num = function (id, lbl, ph, v) { return '<label class="prism-field"><span>' + lbl + '</span><input type="number" step="any" id="' + id + '" placeholder="' + _esc(ph) + '" value="' + _esc(_isNum(v) ? String(v) : '') + '" aria-label="' + (lbl === 'to' ? 'Fit window to Δt (h)' : 'Fit window from Δt (h)') + '"></label>'; };
+    var fold = function (id, title, body) { return '<section class="wts-fold" id="' + id + '"><button type="button" class="wts-fold-b" data-rp-nosnap><span class="wts-fold-t">' + title + '</span><span class="wts-fold-v"></span></button><div class="wts-fold-p">' + body + '</div></section>'; };
     var html =
         '<div class="prism-fit"><div class="prism-fit-l">' +
         '<div class="card prism-w7" id="prism_regress_card">' +
-          '<div class="card-title">Regression — ' + _esc(entry ? PRiSM_modelDisplayName(st.model) : 'no model') + '</div>' +
+          '<div class="card-title prism-row"><span>' + _esc(entry ? PRiSM_modelDisplayName(st.model) : 'No model') + '</span><span class="wts-sp"></span><button type="button" class="wts-b wts-b--s" id="prism_fit_change" title="Pick another model" data-rp-nosnap>Change…</button></div>' +
           (!hasData ? '<div class="prism-banner prism-banner--info"><span style="flex:1 1 220px;">Load data on the Data step first.</span><button type="button" class="btn btn-secondary prism-btn-sm" data-prism-goto-data>Open Data step</button></div>' : '') +
           (hasData && !isRate && units.mode !== 'physical' ? _wellBanner(units.well || _getWell(ds), 'fit') : '') +
-          '<div class="prism-toolbar">' +
-            '<label class="prism-field"><span>Fit window Δt from</span><input type="number" step="any" id="prism_reg_tmin" style="width:90px;" placeholder="' + _esc(_fmt(tRange[0], 3)) + '" value="' + _esc(_isNum(fo.tmin) ? String(fo.tmin) : '') + '"></label>' +
-            '<label class="prism-field"><span>to</span><input type="number" step="any" id="prism_reg_tmax" style="width:90px;" placeholder="' + _esc(_fmt(tRange[1], 4)) + '" value="' + _esc(_isNum(fo.tmax) ? String(fo.tmax) : '') + '"><span>h</span></label>' +
+          '<div class="prism-fitopt">' +
+            num('prism_reg_tmin', isRate ? 'From' : 'Δt', _fmt(tRange[0], 3), fo.tmin) + num('prism_reg_tmax', 'to', _fmt(tRange[1], 4), fo.tmax) + '<span class="prism-dim">h</span>' +
             (isRate ? '' :
-            '<label class="prism-field"><span>Objective</span><select id="prism_reg_objective">' +
+            '<label class="prism-field prism-field--obj"><span>Fit</span><select id="prism_reg_objective" title="What the fit matches: pressure change and derivative on log scale, or the pressure change alone in psi">' +
               '<option value="dp+deriv"' + (fo.objective !== 'dp' ? ' selected' : '') + '>Δp and Δp′ (log)</option>' +
-              '<option value="dp"' + (fo.objective === 'dp' ? ' selected' : '') + '>Δp only (psi)</option></select></label>' +
-            '<label class="prism-field"><input type="checkbox" id="prism_reg_floatpi"' + (fo.floatPi ? ' checked' : '') + '><span>Estimate pi</span></label>') +
+              '<option value="dp"' + (fo.objective === 'dp' ? ' selected' : '') + '>Δp only (psi)</option></select></label>') +
           '</div>' +
-          _paramTableHTML(rows, { value: 'prism_reg_', freeze: 'prism_reg_freeze_', table: 'prism_reg_table' }, units) +
-          '<div class="prism-toolbar" style="margin-top:12px;">' +
-            '<button type="button" class="btn btn-primary" id="prism_regress_run"' + (hasLM && hasData ? '' : ' disabled') + '>Run regression</button>' +
-            '<button type="button" class="btn btn-secondary prism-btn-sm" id="prism_regress_boot"' + (hasLM && hasData ? '' : ' disabled') + '>Bootstrap CI</button>' +
-            '<button type="button" class="btn btn-secondary prism-btn-sm" id="prism_regress_auto"' + (hasAuto && hasData ? '' : ' disabled') + '>Rank models automatically</button>' +
+          _fitTableHTML(rows, fitForModel) +
+          '<div class="prism-row prism-gap">' +
+            '<span class="prism-nb"><button type="button" class="wts-b" id="prism_regress_run"' + (hasLM && hasData ? '' : ' disabled') + '>Run fit</button></span>' +
+            '<button type="button" class="wts-b" id="prism_regress_boot" title="Ranges by resampling (bootstrap): 200 fits"' + (hasLM && hasData ? '' : ' disabled') + '>Ranges</button>' +
+            (isRate ? '' : '<label class="prism-field"><input type="checkbox" id="prism_reg_floatpi"' + (fo.floatPi ? ' checked' : '') + '><span>Estimate p<sub>i</sub></span></label>') +
           '</div>' +
-          '<div id="prism_regress_status" class="prism-msg ' + (status ? status.cls : '') + '" data-prism-status="' + (status ? status.cls.replace('prism-', '') : '') + '">' + (status ? _esc(status.text) : '') + '</div>' +
+          '<div id="prism_regress_status" class="prism-msg ' + (status ? status.cls : '') + '" role="status" data-prism-status="' + (status ? status.cls.replace('prism-', '') : '') + '">' + (status ? _esc(status.text) : '') + '</div>' +
         '</div>' +
-        '<div class="card prism-w7"><div class="card-title">Results</div><div id="prism_regress_results">' + _fitResultsHTML(fitForModel) + '</div>' +
+        '<div class="card prism-w7" id="prism_others_card"><div class="card-title prism-row"><span>Other models</span><span class="wts-sp"></span><span class="prism-nb"><button type="button" class="wts-b wts-b--s" id="prism_regress_auto"' + (hasAuto && hasData ? '' : ' disabled') + '>Rank models</button></span></div>' +
+          '<div id="prism_others">' + _othersHTML() + '</div></div>' +
+        fold('prism_fit_details', 'Details of the fit', '<div class="prism-w7" id="prism_regress_results">' + _fitResultsHTML(fitForModel) + '</div>') +
+        fold('prism_fit_ranking', 'Ranking of all models', '<div class="prism-w7" id="prism_automatch_panel"><div class="prism-dim">Ranks candidate models against the data by AIC. The top results also appear as recommendations in the model library.</div></div>') +
         '</div>' +
-        '<div class="card prism-w7"><div class="card-title">Model ranking</div><div id="prism_automatch_panel">' +
-          '<div class="prism-dim" style="font-style:italic;">Ranks candidate models against the data by AIC. The top results also appear as recommendations in the model library.</div>' +
-        '</div></div></div>' +
         '<div class="prism-fit-r"><div class="card prism-w7" id="prism_fitplot_card">' +
             '<div>' + _canvasHTML('prism_regress_plot', _plotH('small')) + '</div>' +
             '<div>' + _canvasHTML('prism_regress_resid', _plotH('small')) + '</div>' +
@@ -2883,6 +2887,13 @@ function PRiSM_renderRegressTab(hostEl, ropts) {
     _mount(host, html, ropts);
     _wireGotoData(host);
     _wireParamTable(host, units, null);
+    var U = G.WTS_ui, chg = _el('prism_fit_change');
+    if (chg) chg.onclick = function () { if (typeof G.PRiSM_showView === 'function') G.PRiSM_showView(4, 'models'); else _gotoTab(3); };
+    if (U && U.fold) {
+        _fitFold = U.fold(_el('prism_fit_details'), { key: 'prism_fit_details', sum: _fitLine });
+        U.fold(_el('prism_fit_ranking'), { key: 'prism_fit_ranking', sum: function () { var n = _recRows().length; return n ? n + ' models ranked' : 'not run for these data'; } });
+    }
+    _wireOthers();
 
     var readForm = function () {
         var v1 = parseFloat((_el('prism_reg_tmin') || {}).value);
@@ -2916,6 +2927,7 @@ function PRiSM_renderRegressTab(hostEl, ropts) {
                 else panel.innerHTML = _recStripHTML(true);
             }
             var best = res && (res.bestKey || (res.ranked && res.ranked[0] && (res.ranked[0].modelKey || res.ranked[0].model)));
+            var o = _el('prism_others'); if (o) { o.innerHTML = _othersHTML(); _wireOthers(); }
             _setStatus('prism-ok', 'Ranking done in ' + Math.round(_now() - t0) + ' ms' + (best ? ' — best: ' + PRiSM_modelDisplayName(best) : '') + '.');
             _remountPanels(6);
         });
@@ -2938,6 +2950,65 @@ function _fitTools() {
     box.firstChild.onclick = function () { _gotoTab(6); };
     var b = box.querySelector('.wts-more');
     U.menu(b, b.nextElementSibling, { rows: function () { var t = G.PRiSM && G.PRiSM.tab; return [{ label: 'Dimensionless parameters and presets', checked: t === 4 ? true : null, run: function () { _gotoTab(t === 4 ? 6 : 4); } }]; } });
+}
+var _fitFold = null;
+// the closed line of the details: how good the fit is
+function _fitLine() {
+    var f = _getLastFit(), st = _st();
+    if (!f || f.modelKey !== st.model) return '';
+    return ['R² ' + (_isNum(f.r2) ? _fixed(f.r2, 5) : '—'), 'RMSE ' + _fmt(f.rmse, 3) + (f.kind === 'rate' ? '' : ' psi'), _isNum(f.aic) ? 'AIC ' + _fixed(f.aic, 0) : '', f.iterations != null ? f.iterations + ' iterations' : ''].filter(Boolean).join(' · ');
+}
+// One table for the parameters: start value, result with its range, limits, fixed. The unit stands behind the name, the full name in the tooltip.
+var SHORT_NAME = { k: 'k', C: 'C', S: 'Skin S', pi: 'p<sub>i</sub>', xf: 'x<sub>f</sub>', Lh: 'L<sub>h</sub>' };
+function _limitText(r) {
+    var n = function (v) { if (!_isNum(v)) return ''; var a = Math.abs(v); return a !== 0 && (a >= 1e4 || a < 1e-2) ? v.toExponential(0).replace('e+', 'e') : String(+v.toPrecision(3)); };
+    return r.options ? '' : (_isNum(r.min) || _isNum(r.max)) ? n(r.min) + ' to ' + n(r.max) : '';
+}
+function _fitCell(r, fit) {
+    if (!fit) return '<span class="prism-dim">—</span>';
+    var v = r.phys ? (fit.phys || {})[r.key] : (fit.params || {})[r.key];
+    if (r.key === 'pi' && !_isNum(v)) v = (fit.phys || {}).pi;
+    if (!_isNum(v)) return '<span class="prism-dim">—</span>';
+    var ci = _ciText(r.key, (fit.ci95 || {})[r.key], v), open = (fit.identifiable || {})[r.key] === false;
+    return '<b class="prism-num">' + _esc(r.phys ? _fmtPhys(r.key, v) : _fmt(v, 4)) + '</b>' + (ci !== '—' ? ' <span class="prism-num prism-dim">' + _esc(ci.replace('± ', '±')) + '</span>' : '') +
+        (open ? '<div class="prism-warn" title="not identifiable: the data do not determine this value">not determined</div>' : '');
+}
+function _fitTableHTML(rows, fit) {
+    var st = _st(), old = !!(fit && fit.stale);
+    var body = rows.map(function (r) {
+        var id = 'prism_reg_' + r.key, unit = r.unit && r.unit !== '-' ? r.unit : '', input = r.options
+            ? '<select id="' + id + '" data-prism-pkey="' + _esc(r.key) + '" data-prism-phys="0" aria-label="' + _esc(r.label) + '">' + r.options.map(function (o) { return '<option value="' + _esc(o) + '"' + (String(r.value) === String(o) ? ' selected' : '') + '>' + _esc(o) + '</option>'; }).join('') + '</select>'
+            : '<input type="number" step="any" id="' + id + '" data-prism-pkey="' + _esc(r.key) + '" data-prism-phys="' + (r.phys ? 1 : 0) + '" value="' + _esc(_valueStr(r.value)) + '" aria-label="' + _esc(r.label + ', start value') + '">';
+        var fz = r.freezeKey ? '<input type="checkbox" id="prism_reg_freeze_' + r.key + '" data-prism-fkey="' + _esc(r.freezeKey) + '"' + (st.paramFreeze[r.freezeKey] || (r.freezeKey === 'C' && st.paramFreeze.Cd) ? ' checked' : '') + ' aria-label="Fix ' + _esc(r.label) + '">' : '';
+        return '<tr><td title="' + _esc(r.label + (unit ? ' (' + unit + ')' : '')) + '"><span class="prism-pn">' + (SHORT_NAME[r.key] || _esc(r.label)) + '</span>' + (unit ? ' <small>' + _esc(unit) + '</small>' : '') + '</td>' +
+            '<td>' + input + '</td><td data-fit-of="' + _esc(r.key) + '"' + (old ? ' class="wts-old"' : '') + '>' + _fitCell(r, fit) + '</td>' +
+            '<td class="prism-lim">' + _esc(_limitText(r)) + '</td><td>' + fz + '</td></tr>';
+    }).join('');
+    return '<div class="prism-fitt-w"><table class="prism-fitt" id="prism_reg_table"><thead><tr><th>Parameter</th><th>Start</th><th>Result ±95 %</th><th>Limits</th><th>Fix</th></tr></thead><tbody>' +
+        (body || '<tr><td colspan="5" class="prism-dim">This model has no adjustable parameters.</td></tr>') + '</tbody></table></div>';
+}
+// after a fit: the values it was adopted with, its results and the closed line of the details
+function _syncFitTable(fit) {
+    var t = _el('prism_reg_table'); if (!t) return;
+    _paramRows(_unitsMode()).forEach(function (r) {
+        var i = _el('prism_reg_' + r.key), c = t.querySelector('[data-fit-of="' + r.key + '"]');
+        if (i && !r.options && i !== document.activeElement && i.value !== _valueStr(r.value)) i.value = _valueStr(r.value);
+        if (c) { c.innerHTML = _fitCell(r, fit); c.classList.toggle('wts-old', !!(fit && fit.stale)); }
+    });
+    if (_fitFold) _fitFold.sum();
+    var o = _el('prism_others'); if (o) { o.innerHTML = _othersHTML(); _wireOthers(); }
+}
+function _othersHTML() {
+    var st = _st(), rows = _recRows().filter(function (r) { return r.modelKey !== st.model; }).slice(0, 3);
+    if (!rows.length) return '<div class="prism-one">' + (_recRows().length ? 'No other model came close.' : 'Not ranked for these data yet.') + '</div>';
+    return rows.map(function (r) {
+        return '<div class="prism-other"><span title="' + _esc(PRiSM_modelDisplayName(r.modelKey)) + '">' + _esc(PRiSM_modelDisplayName(r.modelKey)) + '</span><small>ΔAIC ' + _esc(_isNum(r.dAIC) ? _fixed(r.dAIC, 1) : '—') + '</small>' +
+            '<button type="button" class="wts-b wts-b--s" data-prism-try="' + _esc(r.modelKey) + '" title="' + (r.converged === true ? 'Use this fit' : 'Starting point: run the fit after it') + '">Try</button></div>';
+    }).join('');
+}
+function _wireOthers() {
+    var o = _el('prism_others'); if (!o) return;
+    _forEach(o.querySelectorAll('[data-prism-try]'), function (b) { b.onclick = function () { if (_applyRecRow(b.getAttribute('data-prism-try'))) _rerender(6); }; });
 }
 function _setStatus(cls, text) {
     var s = _el('prism_regress_status');
@@ -2990,6 +3061,7 @@ function _runRegressionNow(extra) {
             (extra.bootstrap && !(fit.bootstrap || fit.percentiles || fit.pBands) ? ' · bootstrap bands not returned by this engine' : ''));
         var box = _el('prism_regress_results');
         if (box) box.innerHTML = _fitResultsHTML(shown);
+        _syncFitTable(shown);
         _drawRegressPlots();
         if (_el('prism_plot_canvas')) _redraw();
         _save();
@@ -3092,6 +3164,10 @@ G.PRiSM_ui04 = {
         var c = _el('prism_plot_canvas');
         if (c && c.isConnected !== false) { _redraw(); _plotNotes(); }
     };
+    // the charts of the record follow the record, its rates and the period
+    ['prism:dataset-loaded', 'prism:dataset-cleared', 'prism:period-changed', 'prism:well-changed'].forEach(function (ev) {
+        G.addEventListener(ev, function () { for (var id in G.PRiSM_roomCharts) { var c = _el(id); if (c) c.__room = ''; } PRiSM_fitPlots(); });
+    });
     // Straight line opens on the plot of the method in use; Plot goes back to the plot that was open there
     var before = null;
     if (typeof document !== 'undefined' && document.addEventListener) document.addEventListener('wts:pane-changed', function (ev) {

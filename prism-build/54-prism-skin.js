@@ -1200,18 +1200,18 @@
     // =========================================================================
     // hosts: the elements the card was painted into (a Tab-6 body, the Tools drawer panel …);
     // jobHost: the host whose button started the running C-held job.
-    var _ui = { model: null, cheld: null, running: false, cancel: false, progress: '', sig: '', hosts: [], jobHost: null };
+    var _ui = { model: null, cheld: null, open: {}, running: false, cancel: false, progress: '', sig: '', hosts: [], jobHost: null };
     var CSS_ID = 'prism_skc_css';
-    var CSS = '.prism-skc{display:grid;gap:10px;min-width:0}' +
-        '.prism-skc-sec{background:var(--bg2);border:1px solid var(--border);border-radius:8px;padding:10px 12px;min-width:0}' +
-        '.prism-skc-sec h4{margin:0 0 6px;font-size:13px;color:var(--text)}' +
-        '.prism-skc-kv{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:6px}' +
-        '.prism-skc-kv div{background:var(--bg1);border:1px solid var(--border);border-radius:6px;padding:5px 8px;min-width:0}' +
-        '.prism-skc-kv span{display:block;font-size:11px;color:var(--text2)}' +
-        '.prism-skc-kv b{font-size:13px;color:var(--text);word-break:break-word}' +
-        '.prism-skc-note{font-size:12px;color:var(--text2);margin:4px 0}' +
+    // two columns: the verdict over both, window and line against model, then the rest as folds whose closed line says the result
+    var CSS = '.prism-skc{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;min-width:0;align-items:start}.main[data-w=s] .prism-skc,.prism-drawer .prism-skc{grid-template-columns:minmax(0,1fr)}.prism-skc>#prism_skc_head{grid-column:1/-1}' +
+        '.prism-skc-sec{background:var(--bg2);border:1px solid var(--border);border-radius:8px;padding:8px 12px;min-width:0}.prism-skc>.prism-skc-sec{align-self:stretch}' +
+        '.prism-skc-sec h4{margin:0 0 4px;font-size:12.5px;color:var(--text)}.prism-skc>.wts-fold{margin:0}' +
+        '.prism-skc-kv{display:block}.prism-skc-kv div{display:flex;justify-content:space-between;gap:10px;min-height:21px;padding:2px 0;border-bottom:1px solid var(--border);min-width:0}.prism-skc-kv div:last-child{border-bottom:0}' +
+        '.prism-skc-kv span{font-size:12px;color:var(--text2)}' +
+        '.prism-skc-kv b{font-size:12px;font-weight:600;color:var(--text);text-align:right;overflow-wrap:anywhere}.main[data-w=l] .prism-skc-kv div{min-height:19px;padding:1px 0}.main[data-w=l] .prism-skc-sec{padding:6px 10px}.main[data-w=l] .prism-skc{gap:6px 8px}.main[data-w=l] .prism-skc>.wts-fold>.wts-fold-b{height:30px;min-height:0}' +
+        '.prism-skc-note{font-size:12px;line-height:16px;color:var(--text2);margin:2px 0}' +
         '.prism-skc-warn{font-size:12px;color:var(--yellow);margin:4px 0}' +
-        '.prism-skc-verdict{font-size:13px;font-weight:600;margin:2px 0 6px}' +
+        '.prism-skc-verdict{font-size:13px;font-weight:600;margin:0 0 3px}' +
         '.prism-skc-tw{overflow-x:auto;max-width:100%;-webkit-overflow-scrolling:touch}' +
         '.prism-skc table{border-collapse:collapse;width:100%;font-size:12px}' +
         '.prism-skc th,.prism-skc td{border-bottom:1px solid var(--border);padding:4px 6px;text-align:left;vertical-align:top}' +
@@ -1235,6 +1235,11 @@
             '</tbody></table></div>';
     }
     function sec(id, title, body) { return '<div class="prism-skc-sec" id="' + id + '"><h4>' + esc(title) + '</h4>' + body + '</div>'; }
+    // a section that stands closed: sum = the words of its closed line
+    function fold(id, title, sum, body) {
+        var open = !!_ui.open[id];
+        return '<section class="wts-fold" id="' + id + '"><button type="button" class="wts-fold-b" aria-expanded="' + open + '" data-rp-nosnap><span class="wts-fold-t">' + esc(title) + '</span><span class="wts-fold-v">' + esc(sum || '') + '</span></button><div class="wts-fold-p">' + body + '</div></section>';
+    }
     function lvl(v) { return v === 'high' || v === 'medium' || v === 'low' ? v : '—'; }
     function verdictText(c) {
         if (!c) return 'Confidence: not assessed';
@@ -1349,7 +1354,7 @@
         var c = m.confidence;
         h += '<div class="prism-skc-sec" id="prism_skc_head"><div class="prism-skc-verdict">' + esc(verdictText(c)) + '</div>' +
              (rateText(c) ? '<div class="prism-skc-note">' + esc(rateText(c)) + '</div>' : '') +
-             m.notes.map(function (n) { return '<div class="prism-skc-note">' + esc(n) + '</div>'; }).join('') +
+             (m.notes.length ? '<div class="prism-skc-note">' + m.notes.map(esc).join(' ') + '</div>' : '') +
              m.warnings.map(function (w) { return '<div class="prism-skc-warn">⚠ ' + esc(w.text) + '</div>'; }).join('') +
              (m.errors.length ? '<div class="prism-skc-warn">⚠ Not available in this build: ' + esc(m.errors.join(', ')) + '.</div>' : '') + '</div>';
         // IARF window.
@@ -1358,13 +1363,13 @@
         if (iw && iw.found) {
             ip.push(['Window Δt', sig(iw.dt0_h) + ' to ' + sig(iw.dt1_h) + ' h']);
             ip.push(['Derivative level', sig(iw.level_psi, 4) + ' psi']);
-            if (iw.longest) ip.push(['Longest qualifying window', sig(iw.longest.dt0_h) + ' to ' + sig(iw.longest.dt1_h) + ' h (' + fmt(iw.longest.cycles, 2) + ' cycle)']);
+            if (iw.longest) ip.push(['Longest window', sig(iw.longest.dt0_h) + ' to ' + sig(iw.longest.dt1_h) + ' h (' + fmt(iw.longest.cycles, 2) + ' cycle)']);
             if (iw.pointSkin) ip.push(['Point-skin spread', fmt(iw.pointSkin.spread, 2)]);
         }
         h += sec('prism_skc_iarf', 'Automatic IARF window (L = 0.1 cycle)', kvHTML(ip) +
-            (iw && iw.reason ? '<div class="prism-skc-note">' + esc(iw.reason) + '</div>' : '') +
-            '<div class="prism-skc-row"><button type="button" class="prism-skc-btn" id="prism_skc_usewin"' + (m.window ? '' : ' disabled') +
-            '>Use this window in the straight-line panel</button></div>');
+            (iw && iw.reason && !iw.found ? '<div class="prism-skc-note">' + esc(iw.reason) + '</div>' : '') +
+            '<div class="prism-skc-row"' + (iw && iw.reason ? ' title="' + esc(iw.reason) + '"' : '') + '><button type="button" class="prism-skc-btn" id="prism_skc_usewin"' + (m.window ? '' : ' disabled') +
+            '>Use this window for the straight line</button></div>');
         // Line.
         var l = m.line;
         var linePairs = l ? [
@@ -1376,33 +1381,33 @@
         if (l && l.pStarRange && isNum(l.pStarRange.lo) && isNum(l.pStarRange.hi)) {
             linePairs.splice(6, 0, ['p* range (estimated history)', fmt(l.pStarRange.lo, 1) + ' to ' + fmt(l.pStarRange.hi, 1) + ' psia']);
         }
-        h += sec('prism_skc_line', 'Straight line through the window', l ? kvHTML(linePairs) : '<div class="prism-skc-note">No line: no IARF window.</div>');
+        var lineSec = fold('prism_skc_line', 'Straight line through the window', l ? lineSummary(l) : 'no line', l ? kvHTML(linePairs) : '<div class="prism-skc-note">No line: no IARF window.</div>');
         // Agreement.
-        h += sec('prism_skc_agree', 'Line vs match', kvHTML([
+        var se = m.sErr, agree = kvHTML([
             ['Line vs match', agreeText(m.agreement)],
             ['Match', m.matchAvailable && m.final ? (m.fitKey || 'fit') : 'no match'],
             ['Line vs derivative plateau (sanity check)', plateauText(m.plateau)]
-        ]) + '<div class="prism-skc-note">Agreement rule: k within 5 % and S within 0.5, or the difference explained by the unsettled-window bias within 3 % and 0.3.</div>');
+        ]), RULE = '<div class="prism-skc-note">Agreement rule: k within 5 % and S within 0.5, or the difference explained by the unsettled-window bias within 3 % and 0.3.</div>', terms = '';
         // S_err.
-        var se = m.sErr;
         if (se) {
             var comp = [['Floor', fmt(se.floor, 2)], ['Fit standard error', fmt(se.seS, 2)], ['Line vs match', fmt(se.dLineMatch, 2)],
                         ['Window shift', fmt(se.sWin, 2)], ['Closing time', fmt(se.sTc, 2)], [shutOf(m) ? 'pwf at shut-in' : 'pwf at the test start', fmt(se.sPwf, 2)]];
-            h += sec('prism_skc_serr', 'Skin uncertainty S_err', kvHTML([['S_err', '± ' + fmt(se.value, 2)], ['Largest term', driverText(m, se.driver)],
-                ['With the C-held range', '± ' + fmt(se.ext && se.ext.value, 2)], ['Inputs (typical ranges)', '± ' + fmt(se.sSens, 2)], ['Total with inputs', '± ' + fmt(se.sAbs, 2)]]) +
-                tableHTML(['Term', 'ΔS'], comp));
+            agree += '<div id="prism_skc_serr"><h4 class="prism-gap">Skin uncertainty S_err</h4>' + kvHTML([['S_err', '± ' + fmt(se.value, 2)], ['Largest term', driverText(m, se.driver)],
+                ['With the C-held range', '± ' + fmt(se.ext && se.ext.value, 2)], ['Inputs (typical ranges)', '± ' + fmt(se.sSens, 2)], ['Total with inputs', '± ' + fmt(se.sAbs, 2)]]) + '</div>';
+            terms = fold('prism_skc_terms', 'Agreement rule and terms of S_err', 'largest: ' + driverText(m, se.driver), RULE + tableHTML(['Term', 'ΔS'], comp));
         }
+        h += sec('prism_skc_agree', 'Line vs match', agree) + lineSec + terms;
         // Sensitivity.
         var sv = m.sensitivity;
         if (sv && Array.isArray(sv.req)) {
-            h += sec('prism_skc_sens', 'Input sensitivity (analytic)', tableHTML(['Input', 'Factor', 'k (md)', 'Δk %', 'ΔS'],
+            h += fold('prism_skc_sens', 'Input sensitivity (analytic)', 'most for k: ' + (INPUT_NAME[sv.dominantK && sv.dominantK.req] || '—') + ', for S: ' + (INPUT_NAME[sv.dominantS && sv.dominantS.req] || '—'), tableHTML(['Input', 'Factor', 'k (md)', 'Δk %', 'ΔS'],
                 sv.req.map(function (x) { return [INPUT_NAME[x.input] || x.input, '× ' + fmt(x.f, 2), sig(x.k), fmt(x.dkPct, 1), fmt(x.dS, 3)]; })) +
                 '<div class="prism-skc-note">Dominant for k: ' + esc(INPUT_NAME[sv.dominantK && sv.dominantK.req] || '—') + '; for S: ' +
                 esc(INPUT_NAME[sv.dominantS && sv.dominantS.req] || '—') + ' (±20 %, q ±10 %). μ has no effect on S.</div>');
         }
         // Confidence reasons.
         if (c) {
-            h += sec('prism_skc_conf', 'Confidence', '<div class="prism-skc-verdict">' + esc(verdictText(c)) + '</div>' +
+            h += fold('prism_skc_conf', 'Reasons for the confidence', Array.isArray(c.reasons) && c.reasons.length ? c.reasons.length + (c.reasons.length === 1 ? ' rule' : ' rules') + ' lower it' : 'every rule is met', '<div class="prism-skc-verdict">' + esc(verdictText(c)) + '</div>' +
                 (Array.isArray(c.reasons) && c.reasons.length ? tableHTML(['Rule', 'Kind', 'Reason', 'Evidence'],
                     c.reasons.map(function (x) { return [x.rule, x.kind, x.text, (x.ev || []).join(', ')]; })) : '<div class="prism-skc-note">Every rule for this label is met.</div>') +
                 '<div class="prism-skc-note">Rate checks: ' + esc(m.rate.status) + ' (' + esc(m.rate.text) + ')</div>');
@@ -1410,7 +1415,7 @@
         // Products.
         var pr = m.products;
         if (pr) {
-            h += sec('prism_skc_prod', 'Skin pressure drop and productivity', kvHTML([
+            h += fold('prism_skc_prod', 'Skin pressure drop and productivity', isNum(pr.dpSkin_psi) ? 'Δp skin ' + fmt(pr.dpSkin_psi, 0) + ' psi' + (isNum(pr.FE) ? ' · FE ' + fmt(pr.FE, 2) : '') : 'not shown', kvHTML([
                 ['Δp skin', isNum(pr.dpSkin_psi) ? fmt(pr.dpSkin_psi, 1) + ' psi' : '—'],
                 ['Flow efficiency', isNum(pr.FE) ? fmt(pr.FE, 3) + (m.pbarSource === 'pi' ? ' (from pi)' : (m.pbarSource === 'pStar' ? ' (from p*)' : '')) : '—'],
                 ['PI ratio X/(X + S)', isNum(pr.piRatio) ? fmt(pr.piRatio, 3) + ', ' + pr.labels.piRatio : (pr.guard ? 'not computable (X + S < 1)' : '—')],
@@ -1418,12 +1423,12 @@
             ]) + '<div class="prism-skc-note">Pseudo-steady-state estimates.</div>');
         }
         // Mechanical skin.
-        h += sec('prism_skc_mech', 'Mechanical skin', compInputsHTML(m.completion, KT.verified) + '<div id="prism_skc_mech_res">' + mechHTML(m) + '</div>');
+        h += fold('prism_skc_mech', 'Mechanical skin', m.mech && m.mech.available ? 'S_mech ' + fmt(m.mech.S_mech, 2) + ' ± ' + fmt(m.mech.S_mech_err, 2) : 'needs completion data', compInputsHTML(m.completion, KT.verified) + '<div id="prism_skc_mech_res">' + mechHTML(m) + '</div>');
         // Reach.
-        h += sec('prism_skc_reach', 'Expected IARF reach (from the fitted model)', kvHTML([['Reach', reachText(m.reach, shutOf(m))], ['This test', sig(m.evidence ? m.evidence.dtEnd_h : null) + ' h']]) +
+        h += fold('prism_skc_reach', 'Time to radial flow (from the fitted model)', m.reach ? 'fair at ' + sig(m.reach.fair_h) + ' h, good at ' + sig(m.reach.good_h) + ' h' : '—', kvHTML([['Reach', reachText(m.reach, shutOf(m))], ['This test', sig(m.evidence ? m.evidence.dtEnd_h : null) + ' h']]) +
             '<div class="prism-skc-note">Hours of equivalent time for a fair (0.5 cycle) and a good (1 cycle) IARF, allowing for the derivative window.</div>');
         // C-held.
-        h += sec('prism_skc_cheld_sec', 'C-held refits (storage sensitivity)', cheldHTML(m));
+        h += fold('prism_skc_cheld_sec', 'Refits with C held (storage sensitivity)', m.cheld ? 'done' : m.cheldAvailable ? 'not run' : 'not possible here', cheldHTML(m));
         h += '</div>';
         return h;
     }
@@ -1456,6 +1461,7 @@
 
     function paint(el, m) {
         el.innerHTML = cardHTML(m);
+        if (G.WTS_ui && G.WTS_ui.fold && el.querySelectorAll) Array.prototype.forEach.call(el.querySelectorAll('.wts-fold'), function (f) { G.WTS_ui.fold(f, { open: !!_ui.open[f.id], sum: (function (t) { return function () { return t; }; })(f.querySelector('.wts-fold-v').textContent), onOpen: function (on) { _ui.open[f.id] = on; } }); });
         wire(el);
         if (_ui.hosts.indexOf(el) === -1) _ui.hosts.push(el);
     }

@@ -585,7 +585,7 @@ function PRiSM_panelModeAllows(n, spec) {
 // applies (its own when()) · needs: the view is greyed with the reason `why` unless this panel applies · tools: entries of the drawer that
 // open this view. A closed view stays in the page with height 0 (kit rule), so a panel is drawn when it was drawn before 6.4.
 const PRiSM_VIEWS = [
-    { step: 1, id: 'load', label: 'Load & check', tab: 1, side: 'half', panels: ['prism_ds_notrestored', 'crop'],
+    { step: 1, id: 'load', label: 'Load & check', tab: 1, panels: ['prism_ds_notrestored'],
       parts: ['prism_load_card', 'prism_sheet_card', 'prism_map_card', 'prism_units_card', 'prism_stats_card', 'prism_preview_card'] },
     { step: 1, id: 'well', label: 'Well & fluid', tab: 1, panels: ['prism_well_test', 'prism_ct_builder'], tools: ['pvt'] },
     { step: 1, id: 'rates', label: 'Rates', tab: 1, parts: ['prism_mrate_card'], panels: [] },
@@ -635,12 +635,15 @@ function PRiSM_viewUsable(v) {
     if (v.needs) return PRiSM_panelApplies(v.tab, v.needs);
     return !!(v.body || (v.parts && v.parts.length)) || !(v.panels || []).length || v.panels.some(id => PRiSM_panelApplies(v.tab, id));
 }
+// the card a drawer entry means, where its view holds several
+const PRiSM_TOOL_PANEL = { crop: 'crop', tide: 'prism_tide', overlays: 'plottools', diff: 'plottools', clipboard: 'plottools', plottools: 'plottools', gas: 'prism_gas_basis', rateskin: 'prism_rate_skin',
+    deliv: 'prism_deliverability', gaugecheck: 'prism_gauge_resolution', interp: 'prism_interp_panel', pltinv: 'prism_plt_inverse' };
 // the view that a drawer entry opens (its catalogue id, or 'tabN:panelId'), when it can be used now: {step, view, label} or null
 function PRiSM_viewForTool(id) {
     const m = /^tab(\d):(.+)$/.exec(String(id));
     for (let n = 1; n <= 5; n++) {
         const v = PRiSM_viewRows(n).find(x => (x.tools && x.tools.indexOf(String(id)) !== -1) || (m && +m[1] === x.tab && (x.panels || []).indexOf(m[2]) !== -1));
-        if (v) return PRiSM_viewUsable(v) ? { step: n, view: v.id, label: v.label } : null;
+        if (v) return PRiSM_viewUsable(v) ? { step: n, view: v.id, label: v.label, panel: m ? m[2] : PRiSM_TOOL_PANEL[id] || null } : null;
     }
     return null;
 }
@@ -737,10 +740,12 @@ function PRiSM_mountTabPanels(n) {
             if (chev) chev.textContent = c ? '▸' : '▾';
             if (!c && !rendered) renderBody();
         };
-        head.onclick = () => setCollapsed(bodyEl.style.display !== 'none');
+        head.onclick = () => { const on = bodyEl.style.display === 'none'; setCollapsed(!on); PRiSM_SHELL.oneOpen(n, on ? id : null); };
+        card.__prismClose = () => { if (bodyEl.style.display !== 'none') setCollapsed(true); };
+        card.__prismIsOpen = () => bodyEl.style.display !== 'none';
         card.__prismOpen = () => { if (bodyEl.style.display === 'none') setCollapsed(false); };      // a card alone in its view stands open
         bodyEl.style.display = collapsed ? 'none' : '';
-        if (!collapsed) renderBody();
+        if (!collapsed || !spec.collapsed) renderBody();      // one that only gave way to another card of its view is drawn as before
         mounted++;
     });
     PRiSM_stampViews(n);
@@ -945,7 +950,8 @@ const PRiSM_SHELL = (function () {
         if (!main || !U) return;
         if (v) main.setAttribute('data-view', v.id); else main.removeAttribute('data-view');
         main.setAttribute('data-help', v ? v.help || v.id : { 1: 'load', 2: 'periods', 3: 'plot', 4: 'fit', 5: 'report' }[P.step]);
-        if (v) (v.panels || []).forEach(id => { const L = v.panels.filter(x => panelCard(v.tab, x)), c = panelCard(v.tab, id); if (c) { const solo = L.length === 1 && !v.parts; c.classList.toggle('is-solo', solo); if (solo && c.__prismOpen) c.__prismOpen(); } });
+        if (v) (v.panels || []).forEach(id => { const L = v.panels.filter(x => panelCard(v.tab, x)), c = panelCard(v.tab, id); if (c) { const solo = L.length === 1 && !v.parts && !(v.body && !v.side); c.classList.toggle('is-solo', solo); if (solo && c.__prismOpen) c.__prismOpen(); } });
+        oneOpen(v && v.tab, null, v);
         side(v);
         // the tools of the open view: the plot tools stand over the body of tab 2, the options of the fit over tab 6
         const own = extStepView(P.step);      // a step drawn by a workspace mode itself has no plot of tab 2
@@ -955,6 +961,16 @@ const PRiSM_SHELL = (function () {
         if (row) { row.hidden = !sub && !(plot && plot.style.display !== 'none'); row.classList.toggle('is-one', !(plot && plot.style.display !== 'none')); }
         U.layout();
         fitPlots();
+    }
+    // one card of a view stands open at a time: the one just opened, else the one that was opened last, else the first
+    const lastOpen = {};
+    function oneOpen(n, id, v) {
+        v = v || (VP ? PRiSM_viewRows(VP.step).find(x => x.id === VP.P.id()) : null);
+        if (!kit() || !v || v.tab !== n || (v.panels || []).length < 2) { if (kit() && VP) fitPlots(); return; }
+        const L = v.panels.map(x => panelCard(n, x)).filter(c => c && c.__prismIsOpen), open = L.filter(c => c.__prismIsOpen()), of = c => c.getAttribute('data-panel-id');
+        if (id) lastOpen[v.id] = id;
+        if (open.length > 1) { const keep = open.find(c => of(c) === (id || lastOpen[v.id])) || open[0]; open.forEach(c => { if (c !== keep) c.__prismClose(); }); }
+        if (id) fitPlots();
     }
     function panelCard(n, id) { const h = byId('prism_tab_' + n + '_panels'); return h ? Array.prototype.find.call(h.children, c => c.getAttribute('data-panel-id') === id) || null : null; }
     function side(v) {
@@ -986,12 +1002,13 @@ const PRiSM_SHELL = (function () {
         if (v && v.tab === n) applyView(v);
     }
     // PRiSM_showView(step, id): opens the step and the view, whatever was open
-    function showView(step, id) {
+    function showView(step, id, panel) {
         const v = PRiSM_viewRows(step).find(x => x.id === id);
         if (!v) return gotoStep(step);
-        const P = state();
-        if (P.step === +step && VP && VP.step === P.step && P.tab === v.tab) { VP.P.open(id); return true; }
-        return gotoStep(step, { tab: v.tab, view: id });
+        const P = state(), there = P.step === +step && VP && VP.step === P.step && P.tab === v.tab;
+        const ok = there ? (VP.P.open(id), true) : gotoStep(step, { tab: v.tab, view: id }), c = panel && kit() ? panelCard(v.tab, panel) : null;
+        if (c && c.__prismOpen) { c.__prismOpen(); oneOpen(v.tab, panel, v); }
+        return ok;
     }
 
     // window.PRiSM — the per-session UI state (mode, tab, step, multiRate).
@@ -1084,8 +1101,28 @@ const PRiSM_SHELL = (function () {
         '#prism_main[data-side=left]{grid-template-columns:200px minmax(0,1fr)}#prism_main[data-side=left]>.prism-panels{order:-1}',
         '#prism_main[data-side=half]{grid-template-columns:minmax(0,1fr) minmax(0,1fr)}',
         '#prism_main:is([data-side=right],[data-side=left])>.prism-panels{max-height:var(--prism-body-h);overflow:auto}#prism_main:is([data-side=right],[data-side=left])>.prism-panels>.card:last-child{margin-bottom:0}',
-        // tab 1 keeps its two columns only where both have something to show
-        '#prism_main[data-view] #prism_tab_1>.cols-2{display:block}',
+        // step ①: file and columns at the left, what was read at the right; its other views use the whole width
+        '#prism_main[data-view] #prism_tab_1>.cols-2{display:block}#prism_main[data-view=load] #prism_tab_1>.cols-2{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:0 8px;margin:0;align-items:start}.main[data-w=s] #prism_main[data-view=load] #prism_tab_1>.cols-2{grid-template-columns:minmax(0,1fr)}',
+        '#prism_main[data-view=load]{display:flex;flex-direction:column}#prism_main[data-view=load]>*{min-width:0}#prism_main[data-view=load]>#prism_tab_1_panels{order:-1}',
+        // plain buttons and marks: orange fill is only the open step and the main button of the bar
+        '#prism_workspace :is(.btn,.prism-btn,.prism-ft-btn,.prism-skc-btn):not(.prism-panel-head){display:inline-flex;align-items:center;justify-content:center;min-height:30px;padding:0 10px;border:1px solid var(--border);border-radius:6px;background:var(--bg3);color:var(--text);font-size:12px;font-weight:500;line-height:1.2;box-shadow:none}#prism_workspace :is(.btn,.prism-btn,.prism-ft-btn,.prism-skc-btn):disabled{opacity:.5}',
+        '@media (hover:hover){#prism_workspace :is(.btn,.prism-btn,.prism-ft-btn,.prism-skc-btn):not(:disabled):hover{border-color:var(--accent);color:var(--accent)}}',
+        '.prism-two{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:3px 24px;align-items:start}.main[data-w=s] .prism-two{grid-template-columns:minmax(0,1fr)}.fg.wts-line.prism-two{--wts-n:2}.main[data-w=s] .fg.wts-line.prism-two{--wts-n:1}.prism-sub{margin:6px 0 2px;font-size:11px;color:var(--text3)}',
+        '#prism_workspace .wts-line>.fg-item>input[type=checkbox]{width:16px;height:16px;min-height:0;justify-self:start}#prism_well_card .fg.wts-line{--wts-uw:52px}#prism_well_card .wts-lu{display:none}#prism_workspace .wts-fold{position:relative}#prism_workspace .wts-fold>.wts-help-icon{position:absolute;right:10px;top:8px}#prism_workspace .prism-fp-times{--wts-n:2;--wts-fw:92px;--wts-uw:14px;margin:0 0 6px}.main[data-w=l] #prism_workspace .prism-fp-times{--wts-n:1}',
+        // the mark for an explanation takes no width of its own: it stays behind its label and breaks no line
+        '#prism_workspace :is(td,th,label,span,small,.prism-nb,.prism-k)>.wts-help-icon{margin-left:4px;margin-right:-18px}#prism_workspace .prism-nb>.wts-help-icon{margin-right:0}#prism_workspace :is(td,th):has(>.wts-help-icon){padding-right:20px}',
+        '#prism_record_canvas,#prism_rate_canvas,#prism_crop_canvas{display:block}#prism_preview_fold{margin:0}.prism-hid{display:none}.prism-nb{display:inline-flex;align-items:center;white-space:nowrap}.prism-akeys{display:flex;flex-wrap:wrap;gap:4px}#prism_main[data-side=left] .prism-akeys>.btn{width:100%;justify-content:flex-start;text-align:left;min-height:26px;padding:3px 8px;font-size:11.5px}.prism-wf .prism-wf-title{margin:0 0 6px}.prism-wf .prism-row{margin:0 0 6px}.prism-wf .prism-row>*{margin:0}.prism-wf,.prism-wf-grid{gap:8px}.prism-wf-card{padding:8px 12px}',
+        '.prism-row{display:flex;flex-wrap:wrap;align-items:center;gap:6px 8px}.prism-row>.wts-sp{flex:1 1 0}.prism-gap{margin-top:8px}.wts-b--s{height:26px;padding:0 8px}',
+        '.prism-one{font-size:12px;line-height:16px;color:var(--text2);margin:6px 0}.prism-row>.prism-one{margin:0;min-width:0}',
+        '.prism-file{position:relative;overflow:hidden;display:inline-flex;align-items:center}.prism-file>input{position:absolute;inset:0;width:100%;height:100%;opacity:0;cursor:pointer;font-size:0}.prism-file:focus-within{outline:2px solid var(--blue);outline-offset:1px}',
+        '.prism-fname{flex:1 1 60px;min-width:0;font-size:12px;color:var(--text2);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}',
+        '#prism_data_paste{min-height:0;height:110px;width:100%;font-family:monospace;font-size:12px}#prism_paste_fold{margin:0 0 6px}#prism_data_msg,#prism_unit_msg,#prism_clean_msg{font-size:12px;line-height:16px;color:var(--text2);overflow-wrap:anywhere}#prism_data_msg{min-height:16px}#prism_unit_msg{margin-top:6px}',
+        '#prism_workspace .card-title.prism-row{display:flex}',
+        '.prism-map{overflow:auto;max-height:max(150px,calc(var(--wts-room,600px) - 330px))}.prism-map table{width:100%;border-collapse:collapse;table-layout:fixed;font-size:12px}.prism-map th{position:sticky;top:0;z-index:1;background:var(--bg2);text-align:left;font-size:11px;font-weight:500;color:var(--text3);padding:0 6px 3px 0}.prism-map th:nth-child(2){width:29%}.prism-map th:nth-child(3){width:27%}.prism-map th:nth-child(4){width:18%}',
+        '.prism-map td{padding:2px 6px 2px 0;height:30px;color:var(--text2);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.prism-map td:last-child,.prism-map th:last-child{padding-right:0}.prism-map label{display:block;margin:0;font-size:12px;font-weight:500;color:var(--text);text-transform:none;letter-spacing:0;overflow:hidden;text-overflow:ellipsis}.prism-map select{width:100%;height:26px;padding:1px 4px;font-size:12px;min-width:0}.prism-map select.is-open{border-color:var(--yellow);color:var(--yellow)}',
+        '.prism-say{display:flex;flex-wrap:wrap;align-items:center;gap:6px 10px;margin-top:6px;font-size:12px;color:var(--yellow)}',
+        '#prism_data_stats .rbox{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:0 20px;margin:8px 0 0;padding:0;border:0;background:none}#prism_data_stats .rrow{padding:2.5px 0;font-size:12px;gap:8px}#prism_data_stats .rv{font-family:inherit;font-weight:600;color:var(--text);white-space:nowrap}.main[data-w=l] #prism_data_stats .rbox{grid-template-columns:minmax(0,1fr)}#prism_record_canvas,#prism_rate_canvas{display:block;width:100%;border-radius:6px}',
+        '.prism-rates{display:grid;grid-template-columns:minmax(230px,300px) minmax(0,1fr);gap:0 14px;align-items:start}.main[data-w=s] .prism-rates{grid-template-columns:minmax(0,1fr)}.prism-rates-t{overflow:auto;max-height:max(150px,calc(var(--wts-room,600px) - 170px))}.prism-rates-t th{position:sticky;top:0;background:var(--bg2);z-index:1}.prism-rates-t td{padding:2px 6px 2px 0}.prism-rates-t input{width:100%;height:26px;padding:2px 7px;font-size:13px}.prism-rates-t button{padding:0;width:26px;height:26px}',
         '.prism-railwrap{position:sticky;top:calc(var(--wts-stick,0px) + 2px);min-width:0}',
         '.prism-rail{background:var(--bg2);border:1px solid var(--border);border-radius:8px;padding:8px 10px;max-height:calc(var(--wts-room,100vh) - 2px);overflow:auto;font-size:12px;color:var(--text);min-width:0}',
         '.prism-railwrap--sheet{position:sticky;top:auto;bottom:calc(-1*var(--prism-foot,12px));z-index:28;margin:8px 0 calc(-1*var(--prism-foot,12px))}',
@@ -1110,7 +1147,7 @@ const PRiSM_SHELL = (function () {
         '.prism-error-note{font-size:12px;color:var(--red);line-height:1.5}',
         '.prism-note{font-size:12.5px;color:var(--text2);line-height:1.55}',
         '.prism-note b{color:var(--text)}',
-        '@media (pointer:coarse){.prism-panel-head{min-height:44px}#prism_row2 .wts-b{height:36px}.prism-vt-l input{height:34px;font-size:16px;width:62px}.wts-bar>#prism_testtype{font-size:16px}.prism-qback{height:24px;top:0}}'
+        '@media (pointer:coarse){.prism-map td{height:42px}.prism-map select,.prism-rates-t input{height:36px;font-size:16px}.prism-rates-t button{width:36px;height:36px}.wts-b--s{height:36px}.prism-panel-head{min-height:44px}#prism_row2 .wts-b{height:36px}.prism-vt-l input{height:34px;font-size:16px;width:62px}.wts-bar>#prism_testtype{font-size:16px}.prism-qback{height:24px;top:0}}'
     ].join('\n');
 
     function ensureCss() {
@@ -1434,7 +1471,7 @@ const PRiSM_SHELL = (function () {
         // ▶ Analyse is orange while there is no fit or the inputs changed after it (page kit 3.4, 3.11: chip in the header, reason in its tooltip)
         const f = snap.fit, U = kit(), run = byId('prism_analyse_btn');
         if (!U || !run) return;
-        let why = f && f.stale ? f.staleText || 'The data or the model changed after the fit' : '';
+        let why = f && f.stale ? f.staleVals || f.staleText || 'The data or the model changed after the fit' : '';
         if (!why && f && typeof window.PRiSM_fitPeriodNote === 'function') { try { why = window.PRiSM_fitPeriodNote(f, snap.adata) || ''; } catch (e) { why = ''; } }
         if (curExt()) why = '';
         if ((U.staleWhy() || '') !== why) U.stale(!!why, { why: why, run: run });
@@ -1634,7 +1671,7 @@ const PRiSM_SHELL = (function () {
     }
 
     function focusCrop() {
-        showView(1, 'clean');
+        showView(1, 'clean', 'crop');
         const el = byId('prism_crop_tool_host') || byId('prism_tab_1_panels');
         if (el && typeof el.scrollIntoView === 'function') { try { el.scrollIntoView({ behavior: 'smooth', block: 'start' }); } catch (e) { /* ignore */ } }
     }
@@ -1819,7 +1856,7 @@ const PRiSM_SHELL = (function () {
         applyViewport: applyViewport,
         stepForTab: (n) => STEP_FOR_TAB[parseInt(n, 10)] || null,
         tabForStep: (n) => tabForStep(parseInt(n, 10), state()),
-        showView: showView,
+        showView: showView, oneOpen: oneOpen,
         currentView: () => { const P = state(); return { step: P.step, id: (VP && VP.step === P.step && VP.P.id()) || null }; },
         panelsMounted: panelsMounted,
         setStatus: setStatus,
@@ -1837,7 +1874,7 @@ if (typeof window !== 'undefined') {
     window.PRiSM_mountTabPanels = PRiSM_mountTabPanels;
     window.PRiSM_gotoStep = function (n, opts) { return PRiSM_SHELL.gotoStep(n, opts); };
     window.PRiSM_VIEWS = PRiSM_VIEWS;
-    window.PRiSM_showView = function (step, id) { return PRiSM_SHELL.showView(step, id); };
+    window.PRiSM_showView = function (step, id, panel) { return PRiSM_SHELL.showView(step, id, panel); };
     window.PRiSM_currentView = function () { return PRiSM_SHELL.currentView(); };
     window.PRiSM_viewRows = PRiSM_viewRows;
     window.PRiSM_viewForTool = PRiSM_viewForTool;
@@ -2378,18 +2415,17 @@ function PRiSM_renderMultiRateRows() {
     if (!window.PRiSM) window.PRiSM = {};
     if (!Array.isArray(window.PRiSM.multiRate)) window.PRiSM.multiRate = [];
     const rows = window.PRiSM.multiRate;
-    const inputStyle = 'width:100%; min-width:0; padding:4px 6px; background:var(--bg1); color:var(--text); border:1px solid var(--border); border-radius:4px;';
+    const pv = window.PRiSM_pvt || {}, gas = pv.fluidType === 'gas', unit = gas ? 'Mscf/d' : 'STB/d', head = document.getElementById('prism_mrate_unit');
+    if (head) head.textContent = 'Rate (' + unit + ')';
+    // a time or a rate can be typed with its unit; what is stored is hours and STB/d (gas: Mscf/d)
+    const en = { t: 'time|h', q: gas ? 'gasRateSmall|MSCFD|Mscf/d' : 'liquidRate|BPD|STB/d' }, nm = { t: 'Time (h)', q: 'Rate (' + unit + ')' };
     let html = '';
     rows.forEach((row, idx) => {
-        html += '<tr>' +
-            '<td><input type="number" step="any" value="' + row.t + '" data-mrate-i="' + idx + '" data-mrate-k="t" aria-label="Time (h), row ' + (idx + 1) + '" style="' + inputStyle + '"></td>' +
-            '<td><input type="number" step="any" value="' + row.q + '" data-mrate-i="' + idx + '" data-mrate-k="q" aria-label="Rate, row ' + (idx + 1) + '" style="' + inputStyle + '"></td>' +
-            '<td><button class="btn btn-secondary" data-mrate-rm="' + idx + '" aria-label="Remove row ' + (idx + 1) + '" style="padding:4px 8px;">×</button></td>' +
-        '</tr>';
+        html += '<tr>' + ['t', 'q'].map(k => '<td><input type="number" inputmode="decimal" step="any" value="' + row[k] + '" data-mrate-i="' + idx + '" data-mrate-k="' + k + '" data-wts-entry="' + en[k] + '" aria-label="' + nm[k] + ', row ' + (idx + 1) + '"></td>').join('') +
+            '<td><button type="button" class="wts-b" data-mrate-rm="' + idx + '" aria-label="Remove row ' + (idx + 1) + '" title="Remove this row">×</button></td></tr>';
     });
-    if (!rows.length) {
-        html = '<tr><td colspan="3" style="color:var(--text3); font-size:12px;">No rate changes entered — the test is treated as single-rate (or the rates in the data are used).</td></tr>';
-    }
+    // one empty row always stands at the end: it becomes a rate change when time and rate are typed
+    html += '<tr>' + ['t', 'q'].map(k => '<td><input type="number" inputmode="decimal" step="any" id="prism_mrate_new_' + k + '" data-wts-entry="' + en[k] + '" placeholder="' + (k === 't' ? 'time' : 'rate') + '" aria-label="' + nm[k] + ', new row"></td>').join('') + '<td></td></tr>';
     tbody.innerHTML = html;
     tbody.querySelectorAll('input[data-mrate-i]').forEach(inp => {
         inp.oninput = function() {
@@ -2403,7 +2439,26 @@ function PRiSM_renderMultiRateRows() {
             }
         };
         inp.onchange = PRiSM_ratesEdited;      // once per entry (Tab / Enter), not per keystroke
+        inp.onkeydown = ev => { if (ev.key === 'Enter') PRiSM_rateNext(inp); };
     });
+    const nt = document.getElementById('prism_mrate_new_t'), nq = document.getElementById('prism_mrate_new_q');
+    let on = false;      // Enter or Tab finished the entry: the cursor goes on to the next empty row; a press elsewhere keeps its own focus
+    [nt, nq].forEach(inp => {
+        inp.onkeydown = ev => { on = ev.key === 'Enter' || (ev.key === 'Tab' && !ev.shiftKey); if (ev.key === 'Enter') { if (inp === nt && nt.value !== '') nq.focus(); else add(); } };
+        inp.onchange = () => add();
+    });
+    const add = () => {
+        const t = parseFloat(nt.value), q = parseFloat(nq.value);
+        if (isNaN(t) || isNaN(q) || !nt.isConnected) return;
+        PRiSM_ratesBefore();
+        window.PRiSM.multiRate.push({ t: t, q: q });
+        PRiSM_renderMultiRateRows();
+        PRiSM_persistMultiRate();
+        PRiSM_ratesEdited();
+        if (on) { const e = document.getElementById('prism_mrate_new_t'); if (e) e.focus(); }
+    };
+    tbody.onpaste = PRiSM_ratesPaste;
+    PRiSM_rateChart();
     tbody.querySelectorAll('button[data-mrate-rm]').forEach(btn => {
         btn.onclick = function() {
             const i = parseInt(btn.dataset.mrateRm, 10);
@@ -2414,6 +2469,38 @@ function PRiSM_renderMultiRateRows() {
             PRiSM_ratesEdited();
         };
     });
+}
+
+// Enter in a cell of the table goes to the next cell, from the last one to the empty row
+function PRiSM_rateNext(inp) {
+    const all = Array.prototype.slice.call(document.querySelectorAll('#prism_mrate_body input')), i = all.indexOf(inp);
+    if (i !== -1 && all[i + 1]) all[i + 1].focus();
+}
+function PRiSM_ratesSay(text) { const m = document.getElementById('prism_mrate_msg'); if (m) m.textContent = m.title = text; }
+// Two columns from a spreadsheet, time in hours and rate: they go in at the row of the cursor. Text without two columns of numbers is a normal paste.
+function PRiSM_ratesPaste(ev) {
+    const d = ev && (ev.clipboardData || window.clipboardData), text = d ? String(d.getData('text') || '') : '', num = x => { const N = window.WTS_parseNumber, v = typeof N === 'function' ? N(x) : parseFloat(x); return typeof v === 'number' && isFinite(v) ? v : NaN; };
+    const L = text.split(/\r?\n/).map(l => l.trim()).filter(Boolean).map(l => (/\t/.test(l) ? l.split('\t') : /;/.test(l) ? l.split(';') : l.split(/[,\s]+/)).map(x => x.trim()).filter(Boolean));
+    if (!L.length || !L.some(c => c.length > 1)) return;
+    ev.preventDefault();
+    const bad = L.filter(c => isNaN(num(c[0])) || isNaN(num(c[1]))), rows = L.filter(c => bad.indexOf(c) === -1).map(c => ({ t: num(c[0]), q: num(c[1]) }));
+    if (!rows.length || L.some(c => c.length !== 2 && bad.indexOf(c) === -1)) { PRiSM_ratesSay('Not taken: two columns are needed, time in hours and rate.'); return; }
+    const at = parseInt(ev.target && ev.target.dataset && ev.target.dataset.mrateI, 10), M = window.PRiSM.multiRate;
+    PRiSM_ratesBefore();
+    if (at >= 0) M.splice.apply(M, [at, rows.length].concat(rows)); else rows.forEach(x => M.push(x));
+    PRiSM_renderMultiRateRows();
+    PRiSM_persistMultiRate();
+    PRiSM_ratesEdited();
+    PRiSM_ratesSay(rows.length + (rows.length === 1 ? ' row' : ' rows') + ' taken' + (bad.length ? ', ' + bad.length + ' without numbers left out' : '') + '.');
+}
+// the chart beside the table and the word where the rates in use come from
+function PRiSM_rateChart() {
+    const c = document.getElementById('prism_rate_canvas'), m = document.getElementById('prism_rate_src');
+    if (!c) return;
+    const ds = window.PRiSM_dataset, typed = ((window.PRiSM && window.PRiSM.multiRate) || []).some(x => x && x.q), col = !!(ds && ds.q);
+    if (m) m.textContent = m.title = typed ? 'The rates of the table are in use' + (col ? ', in place of the rate column of the file.' : '.') : col ? 'The rates of the file are in use. A row in the table takes their place.' : 'No rates yet: the test counts as one flow period.';
+    c.__room = '';
+    if (typeof window.PRiSM_fitPlots === 'function') window.PRiSM_fitPlots();
 }
 
 // The stored rate table ('wts_prism_mrate') as rows [{t, q}]; [] when there is none.
@@ -2449,6 +2536,7 @@ function PRiSM_ratesEdited() {
     _prismRatesWas = null;
     if (!now || (was && was.ds === now.ds && was.sig === now.sig)) return;
     if (!was || was.ds !== now.ds || was.n !== now.n) st.activePeriod = null;
+    PRiSM_rateChart();
     PRiSM_emit('prism:period-changed', { source: 'rates', period: st.activePeriod == null ? null : st.activePeriod });
     PRiSM_emit('prism:well-changed', { source: 'rates', keys: ['multiRate'] });
 }

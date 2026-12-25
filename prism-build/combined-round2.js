@@ -6885,13 +6885,12 @@ G.PRiSM_renderAnalysisKeyToolbar = function (container, plotKey) {
     var chip = '';           // typical values in use: the strip marks them and the rail says so
     var btns = '';
     order.forEach(function (g) {
-        btns += '<div style="margin-top:6px;"><div style="font-size:11px; color:var(--text3, #6e7681); margin-bottom:4px;">' + _esc(g) + '</div>' +
-                '<div style="display:flex; flex-wrap:wrap; gap:6px;">';
+        btns += '<div class="prism-sub">' + _esc(g) + '</div><div class="prism-akeys">';
         groups[g].forEach(function (k) {
             btns += '<button type="button" class="btn btn-secondary" data-prism-akey="' + _esc(k) + '" title="' + _esc(keys[k].hint || '') + '" ' +
                     'style="' + _BTN_CSS + '">' + _esc(keys[k].label) + '</button>';
         });
-        btns += '</div></div>';
+        btns += '</div>';
     });
     if (!btns) {
         btns = '<div style="font-size:12px; color:var(--text3, #6e7681); margin-top:6px;">No line tools for the ' +
@@ -6904,7 +6903,7 @@ G.PRiSM_renderAnalysisKeyToolbar = function (container, plotKey) {
     host.innerHTML =
         '<div class="prism-linetools" style="max-width:100%; box-sizing:border-box; color:var(--text, #e6edf3);">' +
           '<div style="font-size:12px; color:var(--text2, #8b949e);">Tools for the <b style="color:var(--text, #e6edf3);">' +
-            _esc(_plotLabel(plotKey)) + '</b> plot — pick a tool, then click the plot.</div>' +
+            _esc(_plotLabel(plotKey)) + '</b> plot. Press one, then the plot.</div>' +
           chip + btns +
           '<div data-prism-akey-status role="status" aria-live="polite" style="margin-top:8px; font-size:12px; min-height:16px; ' +
             'color:var(--text2, #8b949e); overflow-wrap:anywhere;"></div>' +
@@ -7639,8 +7638,8 @@ if (typeof G.PRiSM_setModel !== 'function') {
         var container = cropState.container;
         var maxW = 800;
         var availW = (container && container.clientWidth) ? container.clientWidth : maxW;
-        var cssW = Math.max(200, Math.min(maxW, availW));
-        var cssH = cssW < 480 ? 220 : 300;
+        var cssW = Math.max(200, cropState.roomH ? availW : Math.min(maxW, availW));
+        var cssH = cropState.roomH || (cssW < 480 ? 220 : 300);      // roomH: the free height of the page (PRiSM_fitPlots in 04)
         var setup = _setupCanvas(canvas, { width: cssW, height: cssH });
         var ctx = setup.ctx;
         if (!ctx) return;
@@ -8008,14 +8007,14 @@ if (typeof G.PRiSM_setModel !== 'function') {
             try {
                 var res = G.PRiSM_applyCrop(cropState.t_start, cropState.t_end);
                 _flashMessage('prism_crop_msg',
-                    'Cropped dataset of ' + (res ? res.t.length : '?') + ' points active.', 'green');
+                    'Trimmed: ' + (res ? res.t.length : '?') + ' points in use.', 'green');
             } catch (e) {
                 _flashMessage('prism_crop_msg', 'Crop failed: ' + (e && e.message), 'red');
             }
         };
         if (reset) reset.onclick = function () {
             G.PRiSM_resetCrop();
-            _flashMessage('prism_crop_msg', 'Crop reset — full dataset restored.', 'text2');
+            _flashMessage('prism_crop_msg', 'The whole record is in use again.', 'text2');
         };
     }
 
@@ -8043,7 +8042,15 @@ if (typeof G.PRiSM_setModel !== 'function') {
         return '    ' + parts.join(', ');
     }
 
+    // the closed line of the fold: "388 of 388 points · 0 to 107.6 h"
+    function _keepText() {
+        var snap = cropState.fullDataset;
+        if (!snap || !snap.t || !snap.t.length) return '';
+        var i0 = cropState.i_start, i1 = cropState.i_end;
+        return (i1 - i0) + ' of ' + snap.t.length + ' points · ' + _eng(snap.t[i0], 4) + ' to ' + _eng(snap.t[Math.max(i0, i1 - 1)], 4) + ' h';
+    }
     function _renderPreviewBlock() {
+        if (cropState.fold) cropState.fold.sum();
         var pre = _byId('prism_crop_preview');
         if (!pre) return;
         var snap = cropState.fullDataset;
@@ -8094,46 +8101,38 @@ if (typeof G.PRiSM_setModel !== 'function') {
     // SECTION 7 — PUBLIC API
     // ═══════════════════════════════════════════════════════════════
 
-    var INPUT_STYLE = 'width:120px; max-width:100%; padding:4px 6px; background:var(--bg1, #0d1117); color:var(--text, #c9d1d9); ' +
-                      'border:1px solid var(--border, #30363d); border-radius:4px; font-family:monospace; font-size:12px;';
-    var LABEL_STYLE = 'display:flex; flex-direction:column; gap:3px; font-size:11px; color:var(--text2, #8b949e);';
-
     G.PRiSM_renderCropTool = function PRiSM_renderCropTool(container) {
         if (!_hasDoc) return;
         if (!container) return;
         cropState.container = container;
 
+        var field = function (id, label, step, unit) { return '<div class="fg-item"><label for="' + id + '">' + label + '</label><input type="number" id="' + id + '" step="' + step + '"' + (step === '1' ? ' min="0"' : '') + '><span class="wts-u0">' + unit + '</span></div>'; };
         container.innerHTML =
               '<div class="prism-crop-card">'
-            +   '<div style="font-size:12px; color:var(--text2, #8b949e); margin-bottom:10px; line-height:1.5;">'
-            +     'Drag across the chart to choose the part of the record to keep, or type the limits. '
-            +     '<b style="color:var(--text, #c9d1d9);">Confirm crop</b> makes it the active dataset; '
-            +     '<b style="color:var(--text, #c9d1d9);">Reset</b> brings the full record back.'
-            +   '</div>'
+            +   '<div class="prism-one">Drag the two marks, or type the limits. <b>Trim</b> uses that part, <b>Whole record</b> brings all of it back.</div>'
             +   '<canvas id="prism_crop_canvas" width="800" height="300" aria-label="Crop chart: drag to select the time window" '
             +     'style="display:block; width:100%; max-width:100%; background:var(--bg1, #0d1117); border:1px solid var(--border, #30363d); '
             +     'border-radius:6px; touch-action:none;"></canvas>'
-            +   '<div class="prism-crop-controls" style="margin-top:10px; display:flex; flex-wrap:wrap; gap:10px; align-items:flex-end;">'
-            +     '<label style="' + LABEL_STYLE + '">t start (h)'
-            +       '<input type="number" id="prism_crop_tstart" step="0.001" style="' + INPUT_STYLE + '"></label>'
-            +     '<label style="' + LABEL_STYLE + '">t end (h)'
-            +       '<input type="number" id="prism_crop_tend" step="0.001" style="' + INPUT_STYLE + '"></label>'
-            +     '<label style="' + LABEL_STYLE + '">first row'
-            +       '<input type="number" id="prism_crop_istart" min="0" step="1" style="' + INPUT_STYLE.replace('120px', '90px') + '"></label>'
-            +     '<label style="' + LABEL_STYLE + '">last row (excl.)'
-            +       '<input type="number" id="prism_crop_iend" min="0" step="1" style="' + INPUT_STYLE.replace('120px', '90px') + '"></label>'
-            +     '<button id="prism_crop_apply" type="button" class="btn btn-primary" style="padding:8px 14px; font-size:12px;">Confirm crop</button>'
-            +     '<button id="prism_crop_reset" type="button" class="btn btn-secondary" style="padding:8px 14px; font-size:12px;">Reset</button>'
-            +     '<span id="prism_crop_msg" role="status" aria-live="polite" style="font-size:12px; color:var(--text2, #8b949e);"></span>'
+            +   '<div class="fg wts-line prism-crop-controls" style="--wts-n:2;--wts-fw:92px;--wts-uw:10px;column-gap:10px;margin-top:8px">'
+            +     field('prism_crop_tstart', 'From', '0.001', 'h') + field('prism_crop_istart', 'Row from', '1', '')
+            +     field('prism_crop_tend', 'To', '0.001', 'h') + field('prism_crop_iend', 'Up to row', '1', '')
             +   '</div>'
-            +   '<pre id="prism_crop_preview" '
-            +     'style="margin-top:12px; padding:10px; background:var(--bg1, #0d1117); color:var(--text, #c9d1d9); '
+            +   '<div class="prism-row prism-gap">'
+            +     '<button id="prism_crop_apply" type="button" class="wts-b" title="Confirm crop: the part between the marks becomes the record in use">Trim</button>'
+            +     '<button id="prism_crop_reset" type="button" class="wts-b" title="Reset: the whole record again">Whole record</button>'
+            +     '<span id="prism_crop_msg" class="prism-one" role="status" aria-live="polite"></span>'
+            +   '</div>'
+            +   '<section class="wts-fold" id="prism_crop_fold" style="margin:8px 0 0"><button type="button" class="wts-fold-b" data-rp-nosnap><span class="wts-fold-t">What stays</span><span class="wts-fold-v"></span></button><div class="wts-fold-p">'
+            +     '<pre id="prism_crop_preview" style="margin:0; padding:8px; background:var(--bg1, #0d1117); color:var(--text, #c9d1d9); '
             +     'border:1px solid var(--border, #30363d); border-radius:6px; font-size:11px; '
             +     'font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, monospace; '
             +     'max-height:240px; overflow:auto; white-space:pre; max-width:100%;">'
             +     'No dataset loaded yet.'
-            +   '</pre>'
+            +   '</pre></div></section>'
             + '</div>';
+        if (G.WTS_ui && G.WTS_ui.fold) cropState.fold = G.WTS_ui.fold(container.querySelector('#prism_crop_fold'), { sum: _keepText, onOpen: function () { if (G.PRiSM_fitPlots) G.PRiSM_fitPlots(); } });
+        G.PRiSM_roomCharts = G.PRiSM_roomCharts || {};
+        G.PRiSM_roomCharts.prism_crop_canvas = { box: 'prism_tab_1_panels', min: 150, max: 460, draw: function (c, w, h) { if (c === cropState.canvas) { cropState.roomH = h; _drawCropChart(); } } };
 
         cropState.canvas = container.querySelector ? container.querySelector('#prism_crop_canvas') : _byId('prism_crop_canvas');
         _wireCanvasEvents(cropState.canvas);
@@ -11406,7 +11405,20 @@ function _confidenceVerb(level) {
     return 'tentatively suggests';
 }
 
-function _confidenceStatement(level) {
+// Why the confidence cannot be high (6.4): k and S are worked out with these inputs, so one that nobody entered, or a result
+// that the data do not determine, caps it at medium. The reason stands in the same line as the word.
+var K_S_INPUTS = { q: 'q', B: 'B', mu: 'μ', h: 'h', phi: 'φ', ct: 'ct', rw: 'rw' };
+function _confidenceLimits(fitMeta) {
+    var out = [], and = function (l) { return l.length > 1 ? l.slice(0, -1).join(', ') + ' and ' + l[l.length - 1] : l[0]; };
+    var def = fitMeta && fitMeta.mode !== 'scale' && Array.isArray(fitMeta.inputsDefaulted) ? fitMeta.inputsDefaulted.filter(function (k) { return K_S_INPUTS[k]; }).map(function (k) { return K_S_INPUTS[k]; }) : [];
+    if (def.length) out.push(and(def) + (def.length > 1 ? ' are typical values' : ' is a typical value') + ' that nobody entered');
+    var id = (fitMeta && fitMeta.identifiable) || {}, open = Object.keys(id).filter(function (k) { return id[k] === false && k.slice(0, 2) !== '__'; });
+    if (open.length) out.push('the data do not determine ' + and(open));
+    return out;
+}
+
+function _confidenceStatement(level, why) {
+    if (why && level !== 'low') return 'Confidence is medium: ' + why;
     if (level === 'high')   return 'Confidence in this interpretation is high';
     if (level === 'medium') return 'Confidence is moderate — longer flow periods would tighten the ranges';
     return 'Confidence is low — treat this interpretation as preliminary';
@@ -11535,7 +11547,7 @@ G.PRiSM_buildNarrative = function PRiSM_buildNarrative(tags, modelKey, ctx) {
 
     if (_num(phys.rinv)) clauses.push('The test investigated about ' + _sig(phys.rinv, 2) + ' ft from the well.');
 
-    clauses.push(_confidenceStatement(conf) + '.');
+    clauses.push(_confidenceStatement(conf, ctx.confidenceWhy) + '.');
     if (!modelKnown) clauses.push('Note: model "' + (modelKey || '?') + '" is not in the PRiSM registry — this is a generic interpretation.');
     return clauses.join(' ');
 };
@@ -11616,10 +11628,11 @@ G.PRiSM_interpretFit = function PRiSM_interpretFit(modelKey, params, CI95, fitMe
         if (sRule) tags.unshift(_makeTag('S', skin.S_mech, CI95.S || [NaN, NaN], sRule));
     }
 
-    var confidence = _confidenceLevel(tags, fitMeta);
+    var confidence = _confidenceLevel(tags, fitMeta), why = _confidenceLimits(fitMeta).join('; ');
+    if (why && confidence === 'high') confidence = 'medium';
     var cautions = _buildCautions(tags, fitMeta, modelKnown, modelKey, skin);
     var narrative = G.PRiSM_buildNarrative(tags, modelKey, {
-        confidence: confidence, phys: phys, ci95: CI95, identifiable: ident, skin: skin });
+        confidence: confidence, confidenceWhy: why, phys: phys, ci95: CI95, identifiable: ident, skin: skin });
 
     var actions = _skinActions(skin, modelKey, params).concat(_actionsForTags(tags));
     // Reassurance only when EVERY skin term is acceptable.
@@ -11646,7 +11659,7 @@ G.PRiSM_interpretFit = function PRiSM_interpretFit(modelKey, params, CI95, fitMe
 
     return {
         tags: tags, narrative: narrative, headline: _headline(skin, tags, modelKey, fitMeta),
-        actions: actions, confidence: confidence, cautions: cautions,
+        actions: actions, confidence: confidence, confidenceWhy: why, cautions: cautions,
         skin: { S_total: skin.S_total, S_pseudo: skin.S_pseudo, S_mech: skin.S_mech, Sf: skin.Sf,
                 FE: skin.FE, DR: skin.DR, dpS: skin.dpS, J: skin.J, J_ideal: skin.J_ideal, rwEff: skin.rwEff },
         modelKey: modelKey, modelName: _plainName(modelKey), source: fitMeta.source || null,
@@ -11804,8 +11817,8 @@ if (typeof G.addEventListener === 'function' && !G.__prismInterpListeners) {
 // ════════════════════════════════════════════════════════════════════
 
 var PANEL_CSS =
-    '.prism-interp{background:var(--bg2);border:1px solid var(--border);border-radius:6px;padding:12px;color:var(--text);font-size:13px;line-height:1.5;min-width:0;overflow-wrap:anywhere}' +
-    '.prism-interp-head{display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap;margin-bottom:8px}' +
+    '.prism-interp{background:var(--bg2);border:1px solid var(--border);border-radius:6px;padding:8px 12px;color:var(--text);font-size:13px;line-height:1.45;min-width:0;overflow-wrap:anywhere}' +
+    '.prism-interp-head{display:flex;align-items:center;gap:4px 8px;flex-wrap:wrap;margin-bottom:6px}.prism-interp-why{font-size:12px;color:var(--text2)}' +
     '.prism-interp-title{font-weight:700;font-size:14px}' +
     '.prism-interp-chip{display:inline-block;padding:2px 10px;border-radius:12px;font-size:11px;border:1px solid var(--border);color:var(--text2)}' +
     '.prism-interp-chip--high{color:var(--green);border-color:var(--green)}' +
@@ -11813,7 +11826,7 @@ var PANEL_CSS =
     '.prism-interp-chip--low{color:var(--yellow);border-color:var(--yellow)}' +
     '.prism-interp-headline{font-weight:600;margin-bottom:6px}' +
     '.prism-interp-text{padding:8px 10px;background:var(--bg1);border-left:3px solid var(--accent);border-radius:4px;margin-bottom:10px}' +
-    '.prism-interp-h{font-weight:600;font-size:11px;color:var(--text3);margin:8px 0 4px;text-transform:uppercase;letter-spacing:.5px}' +
+    '.prism-interp-h{font-weight:600;font-size:11px;color:var(--text3);margin:6px 0 3px;text-transform:uppercase;letter-spacing:.5px}' +
     '.prism-interp-tags{display:flex;flex-wrap:wrap;gap:6px}' +
     '.prism-interp-tag{display:inline-block;padding:3px 9px;border-radius:12px;font-size:11px;border:1px solid var(--border);color:var(--text2);max-width:100%}' +
     '.prism-interp-tag--good{color:var(--green);border-color:var(--green)}' +
@@ -11852,10 +11865,10 @@ G.PRiSM_renderInterpretationPanel = function PRiSM_renderInterpretationPanel(con
     }
     var conf = interp.confidence || 'medium';
     var h = [];
-    h.push('<div class="prism-interp" id="prism_interp_body">');
-    h.push('<div class="prism-interp-head"><span class="prism-interp-title">Interpretation</span>' +
-           '<span class="prism-interp-chip prism-interp-chip--' + _esc(conf) + '">' + _esc(CONF_LABEL[conf] || conf) + '</span></div>');
+    h.push('<div class="prism-interp" id="prism_interp_body" role="region" aria-label="Interpretation">');
     if (interp.headline) h.push('<div class="prism-interp-headline">' + _esc(interp.headline) + '</div>');
+    h.push('<div class="prism-interp-head"><span class="prism-interp-chip prism-interp-chip--' + _esc(conf) + '">' + _esc(CONF_LABEL[conf] || conf) + '</span>' +
+           (interp.confidenceWhy ? '<span class="prism-interp-why">' + _esc(interp.confidenceWhy) + '</span>' : '') + '</div>');
     h.push('<div class="prism-interp-text">' + _esc(interp.narrative || '') + '</div>');
     if (interp.tags && interp.tags.length) {
         h.push('<div class="prism-interp-h">Findings</div><div class="prism-interp-tags">');
@@ -12646,7 +12659,7 @@ G.PRiSM_formatWithCI = PRiSM_formatWithCI;
         var L = _currentL();
         host.innerHTML =
             '<div class="prism-regimes" style="max-width:100%; box-sizing:border-box; font-size:12px; color:var(--text, #e6edf3);">' +
-                '<div style="display:flex; flex-wrap:wrap; align-items:center; gap:10px 16px;">' +
+                '<div class="prism-hid">' +      // the ticks and the smoothing stand over the plot (Regimes, L, Auto); this card keeps what was found
                     '<label style="display:flex; align-items:center; gap:6px; cursor:pointer;">' +
                         '<input type="checkbox" id="prism_ann_show"' + (enabled ? ' checked' : '') + '>' +
                         '<span>Show flow-regime markers</span></label>' +

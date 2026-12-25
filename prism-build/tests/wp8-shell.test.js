@@ -753,7 +753,9 @@ module.exports = [
       W.PRiSM_gotoStep(1);
       assert.equal(W.PRiSM_dataset, ds, 'no re-commit on re-render / mode switch');
       assert.equal(W.PRiSM.multiRate.length, 0, 'no {t:0,q:0} placeholder');
-      assert.includes(app.el('prism_mrate_body').textContent, 'No rate changes');
+      // the empty row of the table is a place to type in, not a rate (6.4)
+      assert.equal(app.findAll('#prism_mrate_body input[data-mrate-k="q"]').length, 0);
+      assert.ok(app.el('prism_mrate_new_t') && app.el('prism_mrate_new_t').value === '');
       app.click('prism_mrate_add', { allowErrors: true });
       assert.equal(W.PRiSM.multiRate.length, 1);
       assert.equal(app.storage.getItem('wts_prism_mrate'), '[{"t":0,"q":0}]');

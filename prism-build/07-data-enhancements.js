@@ -1290,136 +1290,109 @@
     // SECTION 7 — RENDER THE ENHANCED DATA TAB
     // =======================================================================
 
+    var NONE = '<div class="prism-one">No data loaded yet.</div>';
     function PRiSM_renderDataTabEnhanced() {
         var host = _byId('prism_tab_1');
         if (!host) return;
         var st = _getState();
 
+        // The cards of step ① (6.4): file, paste and columns at the left, what was read at the right. Each card carries the small tabs it
+        // belongs to (PRiSM_VIEWS in 01), so all of them stand in the page whatever is open.
+        var fold = function (id, title, body) {
+            return '<section class="wts-fold" id="' + id + '"><button type="button" class="wts-fold-b" data-rp-nosnap><span class="wts-fold-t">' + title + '</span><span class="wts-fold-v"></span></button><div class="wts-fold-p">' + body + '</div></section>';
+        };
+        var line = function (id, label, ctl, unit) { return '<div class="fg-item"><label for="' + id + '">' + label + '</label>' + ctl + (unit ? '<span class="wts-u0">' + unit + '</span>' : '') + '</div>'; };
         host.innerHTML = ''
-            + '<div class="cols-2">'
-            + '  <div style="min-width:0;">'
+            + '<div class="cols-2 prism-d">'
+            + '  <div class="prism-d-l">'
             // ── Loader card ──
             + '    <div class="card" id="prism_load_card">'
-            + '      <div class="card-title">Load Data</div>'
-            + '      <div style="font-size:12px; color:var(--text2); margin-bottom:10px; line-height:1.5;">'
-            + '        Choose a CSV / TSV / TXT / DAT / ASC / XLSX file or paste from a spreadsheet.'
-            + '        Header, separator, column roles and units are detected, and the data is'
-            + '        used as soon as it is read — check the mapping and units below.'
+            + '      <div class="card-title">Load data</div>'
+            + '      <div class="prism-row">'
+            + '        <span class="wts-b prism-file">Choose file…<input type="file" id="prism_data_file" aria-label="Choose a data file" accept=".csv,.tsv,.txt,.dat,.asc,.las,.xls,.xlsx"></span>'
+            + '        <button class="wts-b" id="prism_data_demo" type="button" title="Loads a synthetic drawdown test to try the module">Example</button>'
+            + '        <button class="wts-b" id="prism_data_clear" type="button" title="Takes the loaded record away">Clear</button>'
+            + '        <span id="prism_data_filename" class="prism-fname"></span>'
             + '      </div>'
-            + '      <div style="display:flex; gap:10px; align-items:center; flex-wrap:wrap; margin-bottom:10px;">'
-            + '        <input type="file" id="prism_data_file" accept=".csv,.tsv,.txt,.dat,.asc,.las,.xls,.xlsx" style="font-size:12px; color:var(--text2); max-width:100%;">'
-            + '        <span id="prism_data_filename" style="font-size:12px; color:var(--text3); overflow-wrap:anywhere;"></span>'
-            + '      </div>'
-            + '      <textarea id="prism_data_paste" class="data-textarea" aria-label="Pasted data" style="min-height:160px; font-family:monospace; font-size:12px; width:100%;" placeholder="time,pressure,rate&#10;0.01,3861.4,850&#10;0.02,3705.0,850"></textarea>'
-            + '      <div style="margin-top:10px; display:flex; gap:10px; flex-wrap:wrap;">'
-            + '        <button class="btn btn-primary" id="prism_data_parse" type="button">Load data</button>'
-            + '        <button class="btn btn-secondary" id="prism_data_demo" type="button">Try demo data</button>'
-            + '        <button class="btn btn-secondary" id="prism_data_clear" type="button">Clear</button>'
-            + '      </div>'
-            + '      <div id="prism_data_msg" role="status" aria-live="polite" style="margin-top:8px; font-size:12px; color:var(--text2);"></div>'
-            + '      <div id="prism_rateonly_banner" class="info-bar" style="display:none; margin:10px 0 0;">'
-            + '        This file has rates but no pressure column, so it looks like production data.'
-            + '        <div style="margin-top:8px;"><button class="btn btn-secondary" id="prism_rateonly_switch" type="button">Analyse as rate-only (decline)</button></div>'
-            + '      </div>'
+            + '      <div class="prism-one" title="CSV, TSV, TXT, DAT, ASC, LAS or a workbook (.xlsx). Header, separator, columns and units are read by themselves and the data is used at once.">CSV, TXT, LAS or workbook (.xlsx). Check the columns below.</div>'
+            + fold('prism_paste_fold', 'Paste from a spreadsheet',
+                  '<textarea id="prism_data_paste" class="data-textarea" aria-label="Pasted data" placeholder="time,pressure,rate&#10;0.01,3861.4,850&#10;0.02,3705.0,850"></textarea>'
+                + '<div class="prism-row"><button class="wts-b" id="prism_data_parse" type="button">Load data</button></div>')
+            + '      <div id="prism_data_msg" role="status" aria-live="polite"></div>'
             + '    </div>'
 
             // ── Sheet picker (only when a workbook is loaded) ──
             + '    <div class="card" id="prism_sheet_card" style="display:' + (st.workbook ? 'block' : 'none') + ';">'
-            + '      <div class="card-title">Workbook Sheet</div>'
-            + '      <div class="fg"><div class="fg-item"><label for="prism_sheet_pick">Active sheet</label>'
-            + '      <select id="prism_sheet_pick"></select></div></div>'
+            + '      <div class="fg wts-line" style="--wts-fw:200px;--wts-uw:0px">' + line('prism_sheet_pick', 'Sheet of the workbook', '<select id="prism_sheet_pick"></select>') + '</div>'
             + '    </div>'
 
-            // ── Column mapper ──
+            // ── Columns: one row each, with its unit ──
             + '    <div class="card" id="prism_map_card" style="display:none;">'
-            + '      <div class="card-title">Column Mapping</div>'
-            + '      <div style="font-size:12px; color:var(--text2); margin-bottom:10px;">'
-            + '        What each column holds. Your choice is remembered for files with the same headers.'
+            + '      <div class="card-title prism-row"><span>Columns and units</span><span class="wts-sp"></span>'
+            + '        <button class="wts-b wts-b--s" id="prism_map_reset" type="button" title="Reads the columns from the headings again">Detect again</button></div>'
+            + '      <div id="prism_map_grid" class="prism-map"></div>'
+            + '      <button class="prism-hid" id="prism_map_apply" type="button">Apply mapping</button>'
+            + '      <div id="prism_units_card" style="display:none;">'
+            + '        <div class="prism-hid" id="prism_units_home">'
+            + '          <select id="prism_unit_time" aria-label="Unit of the time"></select><select id="prism_unit_pressure" aria-label="Unit of the pressure"></select>'
+            + '          <select id="prism_unit_rate" aria-label="Unit of the liquid rate"></select><select id="prism_unit_rate_g" aria-label="Unit of the gas rate"></select>'
+            + '        </div>'
+            + '        <div class="fg wts-line" id="prism_rate_phase_item" style="display:none;--wts-fw:150px;--wts-uw:0px">' + line('prism_rate_phase', 'Rate used for the analysis', '<select id="prism_rate_phase"></select>') + '</div>'
+            + '        <div id="prism_unit_ask" class="prism-hid"></div>'
+            + '        <div id="prism_unit_msg"></div>'
             + '      </div>'
-            + '      <div id="prism_map_grid" style="display:flex; flex-wrap:wrap; gap:10px;"></div>'
-            + '      <div style="margin-top:10px; display:flex; gap:8px; flex-wrap:wrap;">'
-            + '        <button class="btn btn-primary" id="prism_map_apply" type="button">Apply mapping</button>'
-            + '        <button class="btn btn-secondary" id="prism_map_reset" type="button">Detect again</button>'
-            + '      </div>'
-            + '    </div>'
-
-            // ── Units ──
-            + '    <div class="card" id="prism_units_card" style="display:none;">'
-            + '      <div class="card-title">Units</div>'
-            + '      <div style="display:flex; flex-wrap:wrap; gap:10px;">'
-            + '        <div class="fg-item" style="flex:1 1 130px; min-width:0;"><label for="prism_unit_time">Time</label><select id="prism_unit_time"></select></div>'
-            + '        <div class="fg-item" style="flex:1 1 130px; min-width:0;"><label for="prism_unit_pressure">Pressure</label><select id="prism_unit_pressure"></select></div>'
-            + '        <div class="fg-item" style="flex:1 1 130px; min-width:0;"><label for="prism_unit_rate">Rate (liquid)</label><select id="prism_unit_rate"></select></div>'
-            + '        <div class="fg-item" style="flex:1 1 130px; min-width:0;"><label for="prism_unit_rate_g">Rate (gas)</label><select id="prism_unit_rate_g"></select></div>'
-            + '        <div class="fg-item" id="prism_rate_phase_item" style="flex:1 1 150px; min-width:0; display:none;"><label for="prism_rate_phase">Rate used for analysis</label><select id="prism_rate_phase"></select></div>'
-            + '      </div>'
-            + '      <div id="prism_unit_ask" style="display:flex; flex-wrap:wrap; gap:10px; margin-top:8px;"></div>'
-            + '      <div id="prism_unit_msg" style="margin-top:8px; font-size:12px; color:var(--text3); line-height:1.5;"></div>'
             + '    </div>'
 
             // ── Cleanup ──
             + '    <div class="card" id="prism_clean_card" style="display:none;">'
-            + '      <div class="card-title">Cleanup</div>'
-            + '      <div style="display:flex; flex-wrap:wrap; gap:10px;">'
-            + '        <div class="fg-item" style="flex:1 1 160px; min-width:0;"><label for="prism_clean_filter">Filter</label>'
-            + '          <select id="prism_clean_filter">'
-            + '            <option value="none">none</option>'
-            + '            <option value="mad">Outlier removal (MAD)</option>'
-            + '            <option value="ma">Low-pass (5-pt moving average)</option>'
-            + '            <option value="hampel">Hampel (median outlier)</option>'
-            + '          </select></div>'
-            + '        <div class="fg-item" style="flex:1 1 160px; min-width:0;"><label for="prism_clean_decim">Thin out points</label>'
-            + '          <select id="prism_clean_decim">'
-            + '            <option value="none">none</option>'
-            + '            <option value="nth">Every Nth point</option>'
-            + '            <option value="log">Log-spaced (target N)</option>'
-            + '            <option value="bin">One point per X minutes</option>'
-            + '          </select></div>'
-            + '        <div class="fg-item" style="flex:1 1 100px; min-width:0;"><label for="prism_clean_decimN">N / target</label>'
-            + '          <input id="prism_clean_decimN" type="number" min="2" value="5" step="1"></div>'
-            + '        <div class="fg-item" style="flex:1 1 100px; min-width:0;"><label for="prism_clean_bin">X (min)</label>'
-            + '          <input id="prism_clean_bin" type="number" min="0.1" value="5" step="0.5"></div>'
-            + '        <div class="fg-item" style="flex:1 1 110px; min-width:0;"><label for="prism_clean_tstart">Time start (h)</label>'
-            + '          <input id="prism_clean_tstart" type="number" step="any" placeholder="(min)"></div>'
-            + '        <div class="fg-item" style="flex:1 1 110px; min-width:0;"><label for="prism_clean_tend">Time end (h)</label>'
-            + '          <input id="prism_clean_tend" type="number" step="any" placeholder="(max)"></div>'
+            + '      <div class="card-title">Clean up</div>'
+            + '      <div class="fg wts-line" style="--wts-fw:190px;--wts-uw:0px">'
+            + line('prism_clean_filter', 'Filter', '<select id="prism_clean_filter"><option value="none">none</option><option value="mad">Outlier removal (MAD)</option><option value="ma">Low-pass (5-pt moving average)</option><option value="hampel">Hampel (median outlier)</option></select>')
+            + line('prism_clean_decim', 'Thin out points', '<select id="prism_clean_decim"><option value="none">none</option><option value="nth">Every Nth point</option><option value="log">Log-spaced (target N)</option><option value="bin">One point per X minutes</option></select>')
             + '      </div>'
-            + '      <div style="margin-top:10px; display:flex; gap:8px; flex-wrap:wrap; align-items:center;">'
-            + '        <button class="btn btn-secondary" id="prism_clean_preview" type="button">Preview</button>'
-            + '        <button class="btn btn-primary" id="prism_clean_apply" type="button">Apply</button>'
-            + '        <span id="prism_clean_msg" style="font-size:12px; color:var(--text3);"></span>'
+            + '      <div class="fg wts-line prism-gap" style="--wts-fw:96px;--wts-uw:40px">'
+            + line('prism_clean_decimN', 'N: every Nth point, or points to keep', '<input id="prism_clean_decimN" type="number" min="2" value="5" step="1">', 'pts')
+            + line('prism_clean_bin', 'X: one point per', '<input id="prism_clean_bin" type="number" min="0.1" value="5" step="0.5">', 'min')
+            + line('prism_clean_tstart', 'Use from', '<input id="prism_clean_tstart" type="number" step="any" placeholder="start">', 'h')
+            + line('prism_clean_tend', 'Use to', '<input id="prism_clean_tend" type="number" step="any" placeholder="end">', 'h')
             + '      </div>'
-            + '      <canvas id="prism_clean_canvas" width="480" height="120" style="margin-top:10px; width:100%; max-width:480px; background:var(--bg1); border:1px solid var(--border); border-radius:6px; display:none;"></canvas>'
+            + '      <div class="prism-row prism-gap">'
+            + '        <button class="wts-b" id="prism_clean_preview" type="button">Preview</button>'
+            + '        <button class="wts-b" id="prism_clean_apply" type="button">Apply</button>'
+            + '        <span id="prism_clean_msg" role="status" aria-live="polite"></span>'
+            + '      </div>'
+            + '      <canvas id="prism_clean_canvas" width="480" height="120" role="img" aria-label="The record after the clean-up" style="margin-top:8px; width:100%; max-width:480px; background:var(--bg1); border:1px solid var(--border); border-radius:6px; display:none;"></canvas>'
             + '    </div>'
 
-            // ── Multi-rate editor ──
+            // ── Rate table ──
             + '    <div class="card" id="prism_mrate_card">'
-            + '      <div class="card-title">Multi-Rate History (optional)</div>'
-            + '      <div style="font-size:12px; color:var(--text2); margin-bottom:10px;">'
-            + '        For superposition. One [time (h), rate] pair per rate change; rate = 0'
-            + '        for a shut-in. Leave empty when the rates are in the data or the test is single-rate.'
+            + '      <div class="prism-rates">'
+            + '        <div><div class="card-title">Rate changes</div>'
+            + '          <div class="prism-one" title="One row per rate change. 0 = shut in. Leave the table empty when the rates stand in the file or the rate never changed.">One row per change, 0 = shut in. Enter goes on; two columns can be pasted.</div>'
+            + '          <div class="prism-rates-t"><table class="dtable" id="prism_mrate_table">'
+            + '            <thead><tr><th>From (h)</th><th id="prism_mrate_unit">Rate (STB/d)</th><th></th></tr></thead>'
+            + '            <tbody id="prism_mrate_body"></tbody>'
+            + '          </table></div>'
+            + '          <div class="prism-row prism-gap"><button class="wts-b" id="prism_mrate_add" type="button">+ Add row</button><span id="prism_mrate_msg" class="prism-one" role="status" aria-live="polite"></span></div>'
+            + '        </div>'
+            + '        <div><div class="card-title">Rate and pressure against time</div><canvas id="prism_rate_canvas" role="img" aria-label="Rate steps and pressure against time"></canvas>'
+            + '          <div class="prism-one" id="prism_rate_src"></div></div>'
             + '      </div>'
-            + '      <div style="overflow-x:auto;"><table class="dtable" id="prism_mrate_table">'
-            + '        <thead><tr><th>Time (h)</th><th>Rate</th><th></th></tr></thead>'
-            + '        <tbody id="prism_mrate_body"></tbody>'
-            + '      </table></div>'
-            + '      <div style="margin-top:8px;"><button class="btn btn-secondary" id="prism_mrate_add" type="button">+ Add row</button></div>'
             + '    </div>'
             + '  </div>'
 
-            + '  <div style="min-width:0;">'
+            // ── What was read ──
+            + '  <div class="prism-d-r">'
             + '    <div class="card" id="prism_stats_card">'
-            + '      <div class="card-title">Summary</div>'
-            + '      <div id="prism_data_stats">'
-            + '        <div style="color:var(--text3); font-size:12px;">No data parsed yet.</div>'
-            + '      </div>'
+            + '      <div class="card-title">What was read</div>'
+            + '      <canvas id="prism_record_canvas" role="img" aria-label="Pressure and rate of the record against time" style="display:none"></canvas>'
+            + '      <div id="prism_data_stats">' + NONE + '</div>'
+            + '      <div id="prism_norate" class="prism-say" style="display:none"><span>⚠ No rate in the file.</span><button class="wts-b wts-b--s" id="prism_norate_btn" type="button">Enter rates</button></div>'
+            + '      <div id="prism_rateonly_banner" class="prism-say" style="display:none;"><span>⚠ Rates but no pressure: this looks like production data.</span>'
+            + '        <button class="wts-b wts-b--s" id="prism_rateonly_switch" type="button">Analyse as rate-only (decline)</button></div>'
+            + '      <div class="prism-row prism-gap" id="prism_load_next" style="display:none"><span class="wts-sp"></span><button class="wts-b" type="button">Next: Flow periods ›</button></div>'
             + '    </div>'
-            + '    <div class="card" id="prism_preview_card">'
-            + '      <div class="card-title">Preview</div>'
-            + '      <div id="prism_data_preview" style="overflow-x:auto;">'
-            + '        <div style="color:var(--text3); font-size:12px;">No data parsed yet.</div>'
-            + '      </div>'
-            + '    </div>'
+            + '    <div id="prism_preview_card">' + fold('prism_preview_fold', 'Rows', '<div id="prism_data_preview" style="overflow:auto;max-height:260px">' + NONE + '</div>') + '</div>'
             + '  </div>'
             + '</div>';
 
@@ -1443,6 +1416,19 @@
             else if (W.PRiSM) W.PRiSM.mode = 'decline';
             _renderRateOnlyBanner(W.PRiSM_dataset);
         };
+
+        var nb = _byId('prism_norate_btn');
+        if (nb) nb.onclick = function () { _view(1, 'rates'); var i = _byId('prism_mrate_new_t'); if (i) i.focus(); };
+        var go = _byId('prism_load_next');
+        if (go) go.lastChild.onclick = function () { _view(2); };
+        if (_byId('prism_map_reset')) _byId('prism_map_reset').disabled = false;
+        var UI = W.WTS_ui;
+        if (UI && UI.fold) {
+            var refit = function () { if (W.PRiSM_fitPlots) W.PRiSM_fitPlots(); };
+            UI.fold(_byId('prism_paste_fold'), { onOpen: refit, open: !(W.PRiSM_dataset && W.PRiSM_dataset.t && W.PRiSM_dataset.t.length), sum: function () { var t = _byId('prism_data_paste'), n = t && t.value.trim() ? t.value.trim().split('\n').length : 0; return n ? n + ' lines in the box' : ''; } });
+            UI.fold(_byId('prism_preview_fold'), { sum: function () { return 'the first and the last of the record'; }, onOpen: refit });
+        }
+        _charts();
 
         if (typeof PRiSM_renderMultiRateRows === 'function') PRiSM_renderMultiRateRows();
         var mra = _byId('prism_mrate_add');
@@ -1492,6 +1478,19 @@
         _renderRateOnlyBanner(W.PRiSM_dataset);
     }
 
+    function _view(step, id) {
+        if (typeof W.PRiSM_showView === 'function' && id) W.PRiSM_showView(step, id);
+        else if (typeof W.PRiSM_gotoStep === 'function') W.PRiSM_gotoStep(step);
+    }
+    // the two charts of this step take the free height of the page (PRiSM_fitPlots in 04) and draw the record as step ② does
+    function _charts() {
+        var R = W.PRiSM_roomCharts = W.PRiSM_roomCharts || {}, draw = function (c, w, h) { if (typeof W.PRiSM_recordChart === 'function') W.PRiSM_recordChart(c, w, h); };
+        R.prism_record_canvas = { box: 'prism_tab_1', min: 150, max: 420, draw: draw };
+        R.prism_rate_canvas = { box: 'prism_tab_1', min: 180, max: 480, draw: draw };
+    }
+    // the paste box closes once its text is in use: the columns stand there then
+    function _closePaste() { var f = _byId('prism_paste_fold'), p = f && f.querySelector('.wts-fold-p'); if (p && p.__fold) { p.__fold.open(false); p.__fold.sum(); } }
+
     // Repaint every card that depends on the parsed state.
     function _paintAll() {
         var st = _getState();
@@ -1507,6 +1506,11 @@
         var mode = W.PRiSM && W.PRiSM.mode;
         var show = !!(ds && ds.t && ds.t.length && !ds.p && ds.q && mode !== 'decline');
         ban.style.display = show ? '' : 'none';
+        var has = !!(ds && ds.t && ds.t.length), nr = _byId('prism_norate'), nx = _byId('prism_load_next'), rc = _byId('prism_record_canvas');
+        if (nr) nr.style.display = has && ds.p && !ds.q && mode !== 'decline' && !((W.PRiSM && W.PRiSM.multiRate) || []).length ? '' : 'none';
+        if (nx) nx.style.display = has && mode !== 'decline' ? '' : 'none';
+        if (rc) rc.style.display = has ? 'block' : 'none';
+        if (typeof W.PRiSM_fitPlots === 'function') W.PRiSM_fitPlots();
     }
 
     function _loadDemo() {
@@ -1524,6 +1528,7 @@
         var fnl = _byId('prism_data_filename');
         if (fnl) fnl.textContent = '';
         if (ds && ds.t) {
+            _closePaste();
             _setMsg('<span style="color:var(--green);">Demo data loaded: ' + ds.t.length +
                 ' points, homogeneous-reservoir drawdown (q = 850 STB/d, pi = 4200 psia).</span>');
         } else {
@@ -1540,8 +1545,8 @@
         var fnl = _byId('prism_data_filename');
         if (fnl) fnl.textContent = '';
         var prev = _byId('prism_data_preview'), stats = _byId('prism_data_stats');
-        if (prev) prev.innerHTML = '<div style="color:var(--text3); font-size:12px;">No data parsed yet.</div>';
-        if (stats) stats.innerHTML = '<div style="color:var(--text3); font-size:12px;">No data parsed yet.</div>';
+        if (prev) prev.innerHTML = NONE;
+        if (stats) stats.innerHTML = NONE;
         ['prism_map_card', 'prism_units_card', 'prism_clean_card', 'prism_sheet_card'].forEach(function (id) {
             var e = _byId(id); if (e) e.style.display = 'none';
         });
@@ -1673,8 +1678,8 @@
                 _setMsg('<span style="color:var(--red);">No valid data rows. '
                     + _escapeHTML((st.parseErrors || []).slice(0, 3).join(' · ')) + '</span>');
                 var prev0 = _byId('prism_data_preview'), stats0 = _byId('prism_data_stats');
-                if (prev0) prev0.innerHTML = '<div style="color:var(--text3); font-size:12px;">No data parsed yet.</div>';
-                if (stats0) stats0.innerHTML = '<div style="color:var(--text3); font-size:12px;">No data parsed yet.</div>';
+                if (prev0) prev0.innerHTML = NONE;
+                if (stats0) stats0.innerHTML = NONE;
                 return null;
             }
             if (meta.name) _rememberName(text, meta.name);
@@ -1702,6 +1707,7 @@
         ds.name = st.fileName || meta.name || 'Pasted data';
         ds.source = source;
         _commit(ds, source);
+        _closePaste();
         // A workbook sheet is kept as canonical CSV text so a reload restores it.
         if (source === 'file' && st.source === 'workbook') _keepSheet(st, ds);
         else if (source !== 'sample') _keepCanonical(st, ds);
@@ -1881,7 +1887,8 @@
         if (!card || !grid || !st.rawRows || !st.rawRows.length) return;
         card.style.display = 'block';
         var ncols = st.rawRows[0].length;
-        grid.innerHTML = '';
+        _unitsHome();
+        var rows = '';
         for (var c = 0; c < ncols; c++) {
             var label = (st.headers && st.headers[c]) ? st.headers[c] : ('Column ' + (c + 1));
             var preview = [];
@@ -1889,24 +1896,20 @@
                 var v = st.rawRows[r][c];
                 preview.push((st.dateCols && st.dateCols[c] && isFinite(v)) ? new Date(v).toISOString().slice(0, 16).replace('T', ' ') : _fmt(v, 3));
             }
-            var div = document.createElement('div');
-            div.className = 'fg-item';
-            div.style.flex = '1 1 140px';
-            div.style.minWidth = '0';
             var optsHTML = ROLES.map(function (ro) {
                 return '<option value="' + ro.v + '"' + (st.mapping[c] === ro.v ? ' selected' : '') + '>' + ro.label + '</option>';
             }).join('');
-            div.innerHTML =
-                '<label for="prism_mapcol_' + c + '" title="' + _escapeHTML(String(label)) + '">'
-                + _escapeHTML(String(label).slice(0, 28)) + '</label>'
-                + '<select id="prism_mapcol_' + c + '" data-mapcol="' + c + '">' + optsHTML + '</select>'
-                + '<div style="font-size:10px; color:var(--text3); margin-top:4px; overflow-wrap:anywhere;">e.g. ' + _escapeHTML(preview.join(', ')) + '</div>';
-            grid.appendChild(div);
+            rows += '<tr><td><label for="prism_mapcol_' + c + '" title="' + _escapeHTML(String(label)) + '">' + _escapeHTML(String(label)) + '</label></td>'
+                + '<td><select id="prism_mapcol_' + c + '" data-mapcol="' + c + '">' + optsHTML + '</select></td>'
+                + '<td data-unit-of="' + c + '"></td>'
+                + '<td class="prism-ex" title="e.g. ' + _escapeHTML(preview.join(', ')) + '">' + _escapeHTML(preview[0] == null ? '' : preview[0]) + '</td></tr>';
         }
+        grid.innerHTML = '<table><thead><tr><th>Column</th><th>Holds</th><th>Unit</th><th>First value</th></tr></thead><tbody>' + rows + '</tbody></table>';
         grid.querySelectorAll('select[data-mapcol]').forEach(function (s) {
             s.onchange = function () {
                 var i = parseInt(s.dataset.mapcol, 10);
                 st.mapping[i] = s.value;
+                if (apply) apply.onclick();      // a choice counts at once
             };
         });
         var apply = _byId('prism_map_apply');
@@ -1924,16 +1927,16 @@
             st.genericIsGas = !!inf.genericIsGas;
             _saveShapeSettings(st);
             PRiSM_renderUnitPickers();
-            _recommit('Mapping applied.');
+            _recommit('Columns set.');
         };
         if (reset) reset.onclick = function () {
             var before = JSON.stringify(st.mapping || []);
             st.mapping = PRiSM_autoMapColumns(st.headers, st.rawRows, st.dateCols);
             var changed = JSON.stringify(st.mapping || []) !== before;
             PRiSM_renderColumnMapper();
-            _setMsg(changed
-                ? '<span style="color:var(--orange);">Columns re-detected: press Apply mapping to use them.</span>'
-                : '<span style="color:var(--text2);">Columns re-detected — no change to the mapping.</span>');
+            PRiSM_renderUnitPickers();
+            if (changed) _byId('prism_map_apply').onclick();
+            else _setMsg('<span style="color:var(--text2);">Columns re-detected — no change to the mapping.</span>');
         };
     }
 
@@ -1962,6 +1965,27 @@
         return out;
     }
 
+    // The unit lists stand in the row of the column they belong to. A second column of the same quantity follows the first one, a surface
+    // or annulus pressure and a flow-back rate follow the pressure and the rate until a unit of their own was picked.
+    var OWN_LIST = { time: 1, pressure: 1, rate: 1, rate_g: 1 };
+    function _unitsHome() {
+        var home = _byId('prism_units_home'), ask = _byId('prism_unit_ask');
+        if (home) Object.keys(OWN_LIST).forEach(function (k) { var e = _byId('prism_unit_' + k); if (e && e.parentNode !== home) home.appendChild(e); });
+        if (ask) ['pressure_surf', 'pressure_ann', 'rate_fb', 'temp'].forEach(function (k) { var e = _byId('prism_unit_' + k); if (e && e.parentNode !== ask) ask.appendChild(e); });
+    }
+    function _unitsToRows() {
+        var st = _getState(), grid = _byId('prism_map_grid'), used = {};
+        if (!grid) return;
+        (st.mapping || []).forEach(function (role, c) {
+            var cell = grid.querySelector('[data-unit-of="' + c + '"]'), k = _roleKey(st, role, st.genericIsGas);
+            if (!cell) return;
+            while (cell.firstChild) cell.removeChild(cell.firstChild);
+            if (!UNIT_KEYS[k]) return;
+            var e = !used[k] && _byId('prism_unit_' + k), n = _effUnit(st.units, k);
+            if (e) { used[k] = 1; cell.appendChild(e); }
+            else { var u = _unitRow(k, n); cell.textContent = u ? u.label : ''; }
+        });
+    }
     function PRiSM_renderUnitPickers() {
         var st = _getState();
         var card = _byId('prism_units_card');
@@ -1971,6 +1995,7 @@
             var s = _byId(selId);
             if (!s) return;
             var open = !!(st.unknown && st.unknown[key]);
+            s.classList.toggle('is-open', open);
             s.innerHTML = (open ? '<option value="" selected>— pick the unit —</option>' : '') + list.filter(function (u) {
                 return !open && list.some(function (x) { return x.v === current && x.same; }) ? u.v === current || !list.some(function (x) { return x.v === current && x.same === u.v; }) : !u.same;
             }).map(function (u) {
@@ -1986,6 +2011,7 @@
                 _recommit('Units updated.');
             };
         };
+        _unitsHome();
         fill('prism_unit_time',     TIME_UNITS,      st.units.time,     'time');
         fill('prism_unit_pressure', PRESSURE_UNITS,  st.units.pressure, 'pressure');
         fill('prism_unit_rate',     RATE_UNITS_LIQ,  st.units.rate,     'rate');
@@ -1993,10 +2019,11 @@
         // the other channels have a unit box only when their heading leaves the unit open
         var ask = _byId('prism_unit_ask'), more = ['pressure_surf', 'pressure_ann', 'rate_fb', 'temp'].filter(function (k) { return (st.unknown && st.unknown[k]) || st.unitSource[k] === 'user'; });
         if (ask) {
-            ask.innerHTML = more.map(function (k) { return '<div class="fg-item" style="flex:1 1 130px; min-width:0;"><label for="prism_unit_' + k + '">' + UNIT_KEYS[k][2] + '</label><select id="prism_unit_' + k + '"></select></div>'; }).join('');
+            ask.innerHTML = more.map(function (k) { return '<select id="prism_unit_' + k + '" aria-label="Unit: ' + _escapeHTML(UNIT_KEYS[k][2]) + '"></select>'; }).join('');
             more.forEach(function (k) { fill('prism_unit_' + k, UNIT_KEYS[k][0], st.units[k], k); });
         }
 
+        _unitsToRows();
         var phases = _ratePhasesPresent(st);
         var item = _byId('prism_rate_phase_item'), ps = _byId('prism_rate_phase');
         if (item && ps) {
@@ -2024,9 +2051,10 @@
         if (st.units.time === 'date') parts.push('Time: date/time stamps → hours from the first stamp');
         else if (open('time')) parts.push('Time: unit not picked');
         else parts.push('Time: ' + tLabel + ' → hours' + (st.unitSource.time === 'header' ? ' (from the header)' : ''));
-        parts.push(open('pressure') ? 'Pressure: unit not picked' : 'Pressure: ' + st.units.pressure + ' → psia');
-        parts.push(open('rate') ? 'Liquid: unit not picked' : 'Liquid: ' + st.units.rate + ' → STB/d');
-        parts.push(open('rate_g') ? 'Gas: unit not picked' : 'Gas: ' + st.units.rate_g + ' → Mscf/d');
+        var m = st.mapping || [], has = function (r) { return m.some(function (x) { return r.test(x || ''); }); };
+        if (has(/^pressure/)) parts.push(open('pressure') ? 'Pressure: unit not picked' : 'Pressure: ' + st.units.pressure + ' → psia');
+        if (has(/^rate(_o|_w|_fb)?$/) && !(st.genericIsGas && !has(/^rate_(o|w|fb)$/))) parts.push(open('rate') ? 'Liquid: unit not picked' : 'Liquid: ' + st.units.rate + ' → STB/d');
+        if (has(/^rate_g$/) || (st.genericIsGas && has(/^rate$/))) parts.push(open('rate_g') ? 'Gas: unit not picked' : 'Gas: ' + st.units.rate_g + ' → Mscf/d');
         var html = _escapeHTML(parts.join(' · '));
         var mapsTime = (st.mapping || []).indexOf('time') !== -1;
         if (mapsTime && !st.unitSource.time && st.units.time === 'h') {
@@ -2280,8 +2308,8 @@
         var statsEl = _byId('prism_data_stats');
         if (!prev || !statsEl) return;
         if (!ds || !ds.t || !ds.t.length) {
-            prev.innerHTML = '<div style="color:var(--text3); font-size:12px;">No mapped data yet.</div>';
-            statsEl.innerHTML = '<div style="color:var(--text3); font-size:12px;">No mapped data yet.</div>';
+            prev.innerHTML = NONE;
+            statsEl.innerHTML = NONE;
             return;
         }
 
@@ -2323,12 +2351,12 @@
 
         var statsHTML = '<div class="rbox" style="margin-bottom:0;">';
         statsHTML += '<div class="rrow"><span class="rl">N points</span><span class="rv">' + N + '</span></div>';
-        statsHTML += '<div class="rrow"><span class="rl">Time (h)</span><span class="rv">' + _fmt(tMin, 4) + ' .. ' + _fmt(tMax, 4) + '</span></div>';
+        statsHTML += '<div class="rrow"><span class="rl">Time (h)</span><span class="rv">' + _fmt(tMin, tMax > 100 ? 2 : 4) + ' to ' + _fmt(tMax, tMax > 100 ? 2 : 4) + '</span></div>';
         statsHTML += '<div class="rrow"><span class="rl">Median Δt</span><span class="rv">' + _fmt(medianDt, 5) + ' h</span></div>';
-        if (gaps) statsHTML += '<div class="rrow"><span class="rl" style="color:var(--yellow);">Gaps (Δt &gt; 10× median)</span><span class="rv">' + gaps + '</span></div>';
+        if (gaps) statsHTML += '<div class="rrow"><span class="rl" style="color:var(--yellow);">Gaps (over 10 × median Δt)</span><span class="rv">' + gaps + '</span></div>';
         if (ds.p) {
             var pMin = _aMin(ds.p), pMax = _aMax(ds.p);
-            statsHTML += '<div class="rrow"><span class="rl">Pressure (psia)</span><span class="rv">' + _fmt(pMin, 2) + ' .. ' + _fmt(pMax, 2) + '</span></div>';
+            statsHTML += '<div class="rrow"><span class="rl">Pressure (psia)</span><span class="rv">' + _fmt(pMin, 1) + ' to ' + _fmt(pMax, 1) + '</span></div>';
         } else {
             statsHTML += '<div class="rrow"><span class="rl">Pressure</span><span class="rv">— (rates only)</span></div>';
         }
@@ -2336,7 +2364,6 @@
             statsHTML += '<div class="rrow"><span class="rl">Rate periods (auto)</span><span class="rv">' + periodCount + '</span></div>';
         }
         if (st.sorted) statsHTML += '<div class="rrow"><span class="rl" style="color:var(--yellow);">Rows re-ordered</span><span class="rv">by time</span></div>';
-        if (st.fileName) statsHTML += '<div class="rrow"><span class="rl">File</span><span class="rv" style="overflow-wrap:anywhere;">' + _escapeHTML(st.fileName) + '</span></div>';
         if (st.errors && st.errors.length) statsHTML += '<div class="rrow"><span class="rl" style="color:var(--yellow);">Warnings</span><span class="rv">' + st.errors.length + ' rows skipped</span></div>';
         statsHTML += '</div>';
         statsEl.innerHTML = statsHTML;

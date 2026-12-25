@@ -120,7 +120,7 @@ module.exports = [
       assert.strictEqual(st.next.route, 'prism');
       assert.strictEqual(w.PRiSM_pvt.q, 900, 'only the user change itself (no input written by the shell)');
       app.hook.nav('prism'); app.flush(3);
-      assert.ok(app.el('pgStaleChip') && app.el('pgStaleChip').textContent === '⚠ Inputs changed' && /Inputs changed: Well & Test inputs/.test(app.el('pgStaleChip').title), 'chip on the page, the reason in its tooltip (6.3)');
+      assert.ok(app.el('pgStaleChip') && app.el('pgStaleChip').textContent === '⚠ Inputs changed' && /Inputs changed: q .* to 900/.test(app.el('pgStaleChip').title), 'chip on the page, the reason in its tooltip (6.3); PRiSM names the value that changed (6.4)');
       w.PRiSM_setLastFit(fit);
       assert.notStrictEqual(S.status('prism').state, 'stale', 'a new fit clears it');
       app.hook.nav('aga3'); app.flush(5); w.calcAGA3(); w.WTS_snapshotNow();

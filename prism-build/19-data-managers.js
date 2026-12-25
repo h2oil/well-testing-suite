@@ -1389,7 +1389,7 @@ function _stateSnapshot() {
     }
     if (!lf) lf = st.lastFit || null;
     out.lastFit = _clone(lf);
-    if (out.lastFit && typeof out.lastFit === 'object') ['stale', 'staleWhy', 'staleText', 'defaultsUsed'].forEach(function (k) { delete out.lastFit[k]; });
+    if (out.lastFit && typeof out.lastFit === 'object') ['stale', 'staleWhy', 'staleText', 'staleVals', 'defaultsUsed'].forEach(function (k) { delete out.lastFit[k]; });
     if (G.PRiSM_pvt) {
         var pv = _clone(G.PRiSM_pvt);
         if (pv) delete pv._computed;

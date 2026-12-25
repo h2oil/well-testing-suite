@@ -245,7 +245,9 @@ module.exports = [
       const card = (k) => app.find('.prism-model-card[data-prism-model="' + k + '"]');
       assert.ok(card('doublePorosity') && card('doublePorosity').style.display !== 'none', 'dual porosity shown for "valley"');
       assert.equal(card('homogeneous').style.display, 'none');
-      assert.includes(card('doublePorosity').innerHTML, 'Looks like:');
+      // the card carries how the derivative looks; the words 'Looks like' stand once, in the picked model beside the list (6.4)
+      assert.includes(card('doublePorosity').textContent, W.PRiSM_modelPlainInfo('doublePorosity').signature);
+      assert.includes(app.el('prism_model_selected').textContent, 'Looks like: ');
       // Model browser panel.
       const host = app.document.createElement('div');
       W.PRiSM_renderModelBrowserPanel(host);

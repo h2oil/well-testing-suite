@@ -225,7 +225,8 @@
         '.prism-fp-tablewrap { overflow-x:auto; max-width:100%; -webkit-overflow-scrolling:touch; }',
         '.prism-fp-table { width:100%; border-collapse:collapse; font-size:12px; }',
         '.prism-fp-table th, .prism-fp-table td { padding:6px 6px; border-bottom:1px solid var(--border); text-align:left; white-space:nowrap; }',
-        '.prism-fp-table th { color:var(--text2); font-weight:600; font-size:11px; }',
+        '.prism-fp-table th { color:var(--text2); font-weight:600; font-size:11px; } .prism-fp-table th small { font-weight:400; }',
+        '.main[data-w=l] .prism-fp-table :is(th,td) { padding:5px 4px; } .main:not([data-w=s]) .prism-wf-grid { grid-template-columns:minmax(0,58fr) minmax(0,42fr); }',
         '.prism-fp-table tbody tr { cursor:pointer; }',
         '.prism-fp-table tbody tr.is-active { background:rgba(240,136,62,.14); }',
         '.prism-fp-table td.num { text-align:right; font-variant-numeric:tabular-nums; }',
@@ -1337,7 +1338,7 @@
     }
     function cellEntry(c, gas) { return c.key === 'q' || c.key === 'qab' ? (gas ? GASQ : LIQ) : c.entry || ''; }
     function cellUnit(c, gas) { return c.key === 'B' ? (gas ? 'RB/Mscf' : 'RB/STB') : c.unit || cellEntry(c, gas).split('|').slice(1).pop() || ''; }
-    function showView(step, id) { if (typeof G.PRiSM_showView === 'function') { try { return G.PRiSM_showView(step, id); } catch (e) { /* no shell */ } } return gotoStep(step); }
+    function showView(step, id, panel) { if (typeof G.PRiSM_showView === 'function') { try { return G.PRiSM_showView(step, id, panel); } catch (e) { /* no shell */ } } return gotoStep(step); }
 
     function PRiSM_renderStrip(fresh) {
         var el = $('prism_strip'), U = G.WTS_ui;
@@ -2248,9 +2249,24 @@
         }
         ctx.stroke();
         ctx.textAlign = 'left'; ctx.fillStyle = C.p; ctx.fillText('p (psia)', plot.x + 4, plot.y + plot.h - 6);
-        if (q) { ctx.fillStyle = C.q; ctx.textAlign = 'right'; ctx.fillText('q', plot.x + plot.w - 4, plot.y + plot.h - 6); }
+        if (q) { ctx.fillStyle = C.q; ctx.textAlign = 'right'; ctx.fillText('q (' + (getWell().fluid === 'gas' ? 'Mscf/d' : 'STB/d') + ')', plot.x + plot.w - 4, plot.y + plot.h - 6); }
         return { toX: toX, fromX: fromX, plot: plot, tmin: tmin, tmax: tmax };
     }
+
+    // The record in use with its rate steps, for the charts of step ①: the same drawing as the history of step ②. Without a rate column the
+    // steps of the typed table are drawn, at the times of the record.
+    function PRiSM_recordChart(canvas, w, h) {
+        var ds = G.PRiSM_dataset;
+        if (!canvas || !ds || !isArr(ds.t) || !ds.t.length) return null;
+        w = w || (canvas.parentNode && canvas.clientWidth) || 480; h = h || parseFloat(canvas.style.height) || 240;
+        var typed = (G.PRiSM && isArr(G.PRiSM.multiRate) ? toArr(G.PRiSM.multiRate) : []).filter(function (r) { return r && isNum(+r.t) && isNum(+r.q); }).sort(function (a, b) { return a.t - b.t; });
+        var q = isArr(ds.q) ? ds.q : null;
+        if (typed.some(function (r) { return +r.q !== 0; })) { var k = 0; q = toArr(ds.t).map(function (t) { while (k + 1 < typed.length && typed[k + 1].t <= t) k++; return +typed[k].q; }); }
+        var tr = null;
+        try { tr = drawHistory(canvas, { t: ds.t, p: ds.p, q: q, periods: getPeriods(ds).length <= 40 ? getPeriods(ds) : [] }, null, w, h); } catch (e) { tr = null; }
+        return tr;
+    }
+    G.PRiSM_recordChart = PRiSM_recordChart;
 
     // Log-log Δp / Δp′ thumbnail of the extracted period.
     function drawLogLog(canvas, ad, w, h) {
@@ -2364,7 +2380,7 @@
                 '<td class="num">' + esc(fmt(pr.t0, 4)) + '</td>' +
                 '<td class="num">' + esc(fmt(pr.t1, 4)) + '</td>' +
                 '<td class="num">' + (isNum(pr.q) ? esc(fmt(pr.q, 4)) : '—') + '</td>' +
-                '<td><input type="checkbox" id="prism_fp_ovl_' + k + '" aria-label="Overlay period ' + (k + 1) + '"' + (flags.overlay ? ' checked' : '') + '></td>' +
+                '<td><input type="checkbox" id="prism_fp_ovl_' + k + '" aria-label="Show period ' + (k + 1) + ' on the plots"' + (flags.overlay ? ' checked' : '') + '></td>' +
                 '</tr>';
         }).join('');
 
@@ -2376,29 +2392,27 @@
         host.innerHTML =
             '<div class="prism-wf" id="prism_fp_root">' +
               '<div class="prism-wf-card">' +
-                '<div class="prism-wf-title">Rate &amp; pressure history</div>' +
+                '<div class="prism-row"><span class="prism-wf-title">Rate &amp; pressure history</span><span class="wts-sp"></span><span class="prism-wf-hint">Press a band or a table row to choose the period to analyse.</span></div>' +
                 '<canvas id="prism_fp_history" role="img" aria-label="Pressure and rate history with flow-period bands"></canvas>' +
-                '<div class="prism-wf-hint">Tap a period band or a table row to choose the period to analyse.</div>' +
               '</div>' +
               '<div class="prism-wf-grid">' +
                 '<div class="prism-wf-card">' +
                   '<div class="prism-wf-title">Flow periods (' + periods.length + ')</div>' +
+                  '<div class="fg wts-line prism-fp-times" title="Leave a field empty to use the time worked out from the rates.">' +
+                    '<div class="fg-item"><label for="prism_fp_tshut">Shut-in time</label><input type="number" inputmode="decimal" step="any" id="prism_fp_tshut" value="' + (isNum(tShutV) ? tShutV : '') + '" placeholder="' + (isNum(autoTShut) ? 'auto: ' + fmt(autoTShut, 4) : 'auto') + '"><span class="wts-u0">h</span></div>' +
+                    '<div class="fg-item"><label for="prism_fp_tp">Producing time t<sub>p</sub></label><input type="number" inputmode="decimal" step="any" id="prism_fp_tp" value="' + (isNum(tpV) ? tpV : '') + '" placeholder="' + (isNum(autoTp) ? 'auto: ' + fmt(autoTp, 4) : 'auto') + '"><span class="wts-u0">h</span></div>' +
+                  '</div>' +
                   '<div class="prism-fp-tablewrap"><table class="prism-fp-table" id="prism_fp_table">' +
-                    '<thead><tr><th>Analyse</th><th>#</th><th>Type</th><th>Start (h)</th><th>End (h)</th><th>Rate</th><th>Overlay</th></tr></thead>' +
+                    '<thead><tr><th>Analyse</th><th>#</th><th>Type</th><th>Start (h)</th><th>End (h)</th><th>Rate <small>' + (well && well.fluid === 'gas' ? 'Mscf/d' : 'STB/d') + '</small></th><th title="Draw this period on the diagnostic plots as well">On plots</th></tr></thead>' +
                     '<tbody>' + rowsHtml + '</tbody></table></div>' +
                   '<div style="margin-top:8px; display:flex; flex-wrap:wrap; gap:8px;">' +
                     '<button type="button" class="prism-btn prism-btn--small" id="prism_fp_all"' + (sel == null ? ' disabled' : '') + '>Use all data</button>' +
                     '<button type="button" class="prism-btn prism-btn--small" id="prism_fp_crop">Crop data…</button>' +
+                    '<button type="button" class="prism-btn prism-btn--small" id="prism_fp_rates">Edit rates</button>' +
                   '</div>' +
                 '</div>' +
                 '<div class="prism-wf-card">' +
-                  '<div class="prism-wf-title">Shut-in &amp; producing time</div>' +
-                  '<div class="prism-fp-inputs">' +
-                    '<label for="prism_fp_tshut">Shut-in time (h)<input type="number" inputmode="decimal" step="any" id="prism_fp_tshut" value="' + (isNum(tShutV) ? tShutV : '') + '" placeholder="' + (isNum(autoTShut) ? 'auto: ' + fmt(autoTShut, 4) : 'auto') + '"></label>' +
-                    '<label for="prism_fp_tp">Producing time t_p (h)<input type="number" inputmode="decimal" step="any" id="prism_fp_tp" value="' + (isNum(tpV) ? tpV : '') + '" placeholder="' + (isNum(autoTp) ? 'auto: ' + fmt(autoTp, 4) : 'auto') + '"></label>' +
-                  '</div>' +
-                  '<div class="prism-wf-hint">Leave blank to use the values derived from the rate history.</div>' +
-                  '<div class="prism-wf-title" style="margin-top:12px;">Log-log preview</div>' +
+                  '<div class="prism-wf-title">Log-log preview</div>' +
                   '<canvas id="prism_fp_preview" role="img" aria-label="Log-log preview of the selected period"></canvas>' +
                   '<div class="prism-wf-hint" id="prism_fp_preview_info">' + adLine + '</div>' +
                 '</div>' +
@@ -2409,11 +2423,17 @@
         var hc = $('prism_fp_history');
         var W = canvasWidth(host);
         var tr = null;
-        if (hc) {
+        var paint = function (h, w) {
+            if (w) W = w;
             hc.__w = W;
             var c6 = { t: ds.t, p: ds.p, q: isArr(ds.q) ? ds.q : null, periods: periods };
-            try { tr = drawHistory(hc, c6, sel, W, 220); } catch (e) { tr = null; }
+            try { tr = drawHistory(hc, c6, sel, W, h); } catch (e) { tr = null; }
             if (tr) hc._prismAxes = { toX: tr.toX, fromX: tr.fromX, plot: tr.plot, scaleX: { min: tr.tmin, max: tr.tmax, kind: 'lin' }, plotKey: 'history' };
+        };
+        if (hc) {
+            paint(220);
+            G.PRiSM_roomCharts = G.PRiSM_roomCharts || {};
+            G.PRiSM_roomCharts.prism_fp_history = { box: 'prism_step2', min: 130, max: 360, draw: function (c, w, h) { if (c === hc) paint(h, w); } };
             hc.addEventListener('click', function (ev) {
                 if (!tr || !ev || !isNum(ev.clientX)) return;
                 var rect = hc.getBoundingClientRect ? hc.getBoundingClientRect() : { left: 0, width: W };
@@ -2425,7 +2445,7 @@
             });
         }
         var pc = $('prism_fp_preview');
-        if (pc) { try { drawLogLog(pc, ad, Math.min(W, 520), 180); } catch (e) {} }
+        if (pc) { try { drawLogLog(pc, ad, Math.min(W, 520), isNum(G.innerHeight) && G.innerHeight < 800 ? 150 : 180); } catch (e) {} }
 
         // Table
         var tbody = q1(host, '#prism_fp_table tbody');
@@ -2453,6 +2473,8 @@
         if (all) all.onclick = function () { selectPeriod(null, host); };
         var crop = $('prism_fp_crop');
         if (crop) crop.onclick = function () { PRiSM_openTools('crop'); };
+        var er = $('prism_fp_rates');
+        if (er) er.onclick = function () { showView(1, 'rates'); };
 
         function bindTime(id, key) {
             var inp = $(id);
@@ -2468,6 +2490,7 @@
         }
         bindTime('prism_fp_tshut', 'tShut');
         bindTime('prism_fp_tp', 'tp');
+        if (hc && typeof G.PRiSM_fitPlots === 'function') G.PRiSM_fitPlots();      // the history takes the free height
         return { periods: periods, selected: sel, analysis: ad };
     }
 
@@ -2649,7 +2672,7 @@
         tools.forEach(function (t) { try { t.view = viewOf(t.id); } catch (e) { t.view = null; } });
         // what stands on a small tab opens there
         var asked = toolId ? tools.filter(function (t) { return t.id === toolId; })[0] : null;
-        if (asked && asked.view) { showView(asked.view.step, asked.view.view); dispatch('prism:tool-opened', { id: asked.id, view: asked.view.view }); return null; }
+        if (asked && asked.view) { showView(asked.view.step, asked.view.view, asked.view.panel); dispatch('prism:tool-opened', { id: asked.id, view: asked.view.view }); return null; }
         var back = D.createElement('div');
         back.id = 'prism_tools_backdrop';
         back.className = 'prism-drawer-backdrop';
