@@ -29,8 +29,12 @@
 //   renderWellKill(body)          paints the page into #pgBody
 //   calcWellKill()                reads the DOM, validates, computes, renders (both cards)
 //   WTS_wellkill_compute(input)   → {ok, kill, bullhead, limits, utube, brines, …} or {ok:false, errors, bad}
+//     input.path (6.2, docs/V62-PLAN.md 3.1 and 6.5; built by window.WTS_wk_path from the well schematic): sections of several bores instead of tub, cas, pmd, ptvd and
+//     tpmd, which are not read then. Without it nothing changes and no key is added. With it: one volume row per bore, friction per bore (touching sections of one
+//     bore made one), annulus volume per section, tubing / casing null in the output
 //   WTS_gradient_compute(input)   → {ok, pSurf, pBot, sections[], avgGrad, …} or {ok:false, errors, bad}
 //   WTS_wellkill_brines           the brine guide rows
+//   WTS_wellkill_lists            {read(text, {comma, old, pairs}), write(values, {comma, pairs})}: the pump curve and the sensitivity lists of Dynamic Kill (6.2)
 //
 // STATE
 //   WTS_state.wellkill = {kwf, kwfUsed, bullheadVol, pumpedVol, strokes, maspStart, maspEnd, ts, result}
@@ -108,6 +112,54 @@
         return (T && T.capacity) ? T.capacity(idIn) : idIn * idIn * K_CAP;
     }
 
+    // ── the path of a well (6.2) ────────────────────────────────────
+    // a path as WTS_wk_path makes it, read strictly → the path with the end of the string added (end), or null
+    var PATH_FIT = 0.02;                      // ft: a depth of the page that differs more no longer fits the path
+    function _pathOk(p) {
+        var kinds = ['tubing', 'tailpipe', 'casing'], at = 0, k = 0, end = 0;
+        function n(v, lo, hi) { return _fin(v) && v >= lo && v <= hi; }
+        function same(a, b) { return Math.abs(a - b) <= 1e-6; }
+        function rows(a, max) { return Array.isArray(a) && a.length <= max && a.every(function (g) { return g && typeof g === 'object' && n(g.from, 0, 60000) && n(g.to, 0, 60000) && g.to > g.from; }); }
+        if (!p || typeof p !== 'object' || !rows(p.sections, 80) || !p.sections.length || !rows(p.annulus, 80) || !p.packer || !p.perfs || !p.tvd) return null;
+        if (!n(p.packer.md, 1, 60000) || !n(p.packer.tvd, 1, p.packer.md + PATH_FIT) || !n(p.perfs.top, p.packer.md, 60000) || !n(p.perfs.bot, p.perfs.top, 60000) || !n(p.topTvd, 1, p.perfs.top + PATH_FIT) || (p.pbtd !== null && !n(p.pbtd, p.perfs.bot, 60000))) return null;
+        for (var j = 0; j < p.sections.length; j++) {
+            var g = p.sections[j], c = kinds.indexOf(g.kind);
+            if (!same(g.from, at) || c < k || !n(g.id_in, 0.1, 60) || (g.od_in !== null && !(_fin(g.od_in) && g.od_in > g.id_in))) return null;
+            if (c > 0 && k === 0 && !same(g.from, p.packer.md)) return null;
+            if (c < 2) end = g.to;
+            k = c; at = g.to;
+        }
+        if (k !== 2 || end < p.packer.md - 1e-6 || end > p.perfs.top + 1e-6 || at < p.perfs.bot - 1e-6 || (p.pbtd !== null && !same(at, p.pbtd))) return null;
+        at = 0;
+        for (j = 0; j < p.annulus.length; j++) { g = p.annulus[j]; if (!same(g.from, at) || g.to > end + 1e-6 || !n(g.d1_in, 0.1, 60) || (g.d2_in !== null && !n(g.d2_in, 0.1, 60))) return null; at = g.to; }
+        var t = p.tvd, a = t.pts;
+        if (t.basis === 'vertical' ? a !== null : t.basis !== 'survey' || !Array.isArray(a) || a.length < 2 || a.length > 80 || a[0][0] !== 0 || a[a.length - 1][0] < p.perfs.top - 1e-6 ||
+            !a.every(function (z, i) { return Array.isArray(z) && n(z[0], 0, 60000) && n(z[1], -1, z[0] + PATH_FIT) && (!i || z[0] > a[i - 1][0]); })) return null;
+        return { sections: p.sections, annulus: p.annulus, annKnown: same(at, end), packer: p.packer, perfs: p.perfs, pbtd: p.pbtd, tvd: t, topTvd: p.topTvd, end: end, last: p.sections[p.sections.length - 1].to };
+    }
+    // sections that follow on with one bore, made one: [{from, to, id}] down to a depth. So one size over several rows is the plain input to the last bit
+    function _bores(sections, to) {
+        var out = [];
+        sections.forEach(function (g) {
+            if (g.from >= to) return;
+            var l = out[out.length - 1], z = Math.min(g.to, to);
+            if (l && l.id === g.id_in) l.to = z; else out.push({ from: g.from, to: z, id: g.id_in, name: g.name });
+        });
+        return out;
+    }
+
+    // the volume rows of a path: one per bore, cut at the packer, the tailpipe end, the perforations and the PBTD
+    function _pathRows(P, pbtd) {
+        var out = [];
+        P.sections.forEach(function (g) {
+            var parts = g.kind !== 'casing' ? [[g.from, g.to, g.kind]] : [[g.from, Math.min(g.to, P.perfs.top), 'casing'], [Math.max(g.from, P.perfs.top), Math.min(g.to, P.perfs.bot), 'perfs'], [Math.max(g.from, P.perfs.bot), Math.min(g.to, pbtd), 'rathole']];
+            parts.forEach(function (z) {
+                if (z[1] > z[0]) out.push({ key: z[2], name: (z[2] === 'tailpipe' ? 'Below the packer: ' : z[2] === 'perfs' ? 'Perforated interval: ' : z[2] === 'rathole' ? 'Rathole: ' : '') + String(g.name || g.kind), from: z[0], to: z[1], idIn: g.id_in, cap: _cap(g.id_in) });
+            });
+        });
+        return out;
+    }
+
     // ── Pure compute: kill & bullhead ───────────────────────────────
     // input = {pres, tvd, ob, kwo, fg, wf, ann, stvd, sfg, tub, cas, pmd, ptvd, tmd, bmd, pbtd, to, od, pump, spm}
     //   pres psi at top perfs; tvd = top-perforation TVD ft; ob psi; kwo ppg (blank/0 → calculated
@@ -129,6 +181,20 @@
         var mu = _blank(i.mu) ? 2 : Number(i.mu), rough = (i.rough === '' || i.rough == null || (typeof i.rough === 'number' && isNaN(i.rough))) ? 0.0018 : Number(i.rough);
         var to = (i.to === 'bot' || i.to === 'pbtd') ? i.to : 'top';
         var tub = _tub(i.tub), cas = _tub(i.cas);
+        // 6.2: a path of several bores. The sizes, the packer and the tailpipe are those of the path; the depths of the perforations and the PBTD are inputs that must fit it
+        var P = input && input.path != null ? _pathOk(input.path) : null;
+        if (input && input.path != null) {
+            tub = cas = tpmd = null;
+            if (!need(!!P, 'path', 'The sections of the well cannot be read: take them from the schematic again, or clear them.')) return { ok: false, errors: errors, bad: bad };
+            if (_blank(i.tvd)) tvd = P.topTvd;
+            pmd = P.packer.md; ptvd = P.packer.tvd;
+            var off = [];
+            [['tvd', tvd, P.topTvd, 'top perforation TVD'], ['tmd', tmd, P.perfs.top, 'top perforation MD'], ['bmd', bmd, P.perfs.bot, 'bottom perforation MD']].concat(P.pbtd === null ? [] : [['pbtd', pbtd, P.pbtd, 'PBTD']]).forEach(function (z) {
+                if (!(_fin(z[1]) && Math.abs(z[1] - z[2]) <= PATH_FIT)) off.push(z[3]);
+            });
+            need(!off.length, 'path', 'The sections from the schematic no longer fit the inputs (' + off.join(', ') + '): take them again, or clear them.');
+            if (!off.length) { tvd = P.topTvd; tmd = P.perfs.top; bmd = P.perfs.bot; if (P.pbtd !== null) pbtd = P.pbtd; }
+        }
 
         need(_fin(pres) && pres > 0 && pres <= 30000, 'pres', 'Reservoir pressure must be above 0 and no more than 30,000 psi.');
         var tvdOk = need(_fin(tvd) && tvd > 0 && tvd <= 40000, 'tvd', 'Top perforation TVD must be above 0 and no more than 40,000 ft.');
@@ -139,14 +205,20 @@
         need(_fin(ann) && ann > 0 && ann <= 25, 'ann', 'Annulus fluid density must be above 0 and no more than 25 ppg.');
         if (stvd != null) need(_fin(stvd) && stvd > 0 && (!tvdOk || stvd <= tvd), 'stvd', 'Casing shoe TVD must be above 0 and no deeper than the top perforation TVD, or blank.');
         if (stvd != null) need(sfg != null && _fin(sfg) && sfg >= 6 && sfg <= 25 && (!wfOk || sfg > wf), 'sfg', 'Shoe fracture gradient must be between 6 and 25 ppg EMW and above the well fluid density.');
-        var tubOk = need(!!tub, 'tub', 'Select a tubing size.');
-        var casOk = need(!!cas, 'cas', 'Select a casing or liner size.');
-        if (tubOk && casOk) need(tub.od < cas.id, 'tub', 'Tubing OD does not fit inside the casing / liner ID.');
-        var pmdOk = need(_fin(pmd) && pmd > 0 && pmd <= 50000, 'pmd', 'Packer MD must be above 0 and no more than 50,000 ft.');
-        need(_fin(ptvd) && ptvd > 0 && (!pmdOk || ptvd <= pmd + 1e-6) && (!tvdOk || ptvd <= tvd + 1e-6), 'ptvd', 'Packer TVD must be above 0, no more than the packer MD and no deeper than the top perforation TVD.');
-        var tmdOk = need(_fin(tmd) && (!pmdOk || tmd >= pmd) && (!tvdOk || tmd >= tvd - 1e-6) && tmd <= 50000, 'tmd', 'Top perforation MD must be at or below the packer MD and not less than the top perforation TVD.');
-        var bmdOk = need(_fin(bmd) && (!tmdOk || bmd >= tmd) && bmd <= 50000, 'bmd', 'Bottom perforation MD must be at or below the top perforation MD.');
-        need(_fin(pbtd) && (!bmdOk || pbtd >= bmd) && pbtd <= 50000, 'pbtd', 'PBTD must be at or below the bottom perforation MD.');
+        var tubOk, casOk, pmdOk = true, tmdOk = true, bmdOk = true;
+        if (!P) {
+            tubOk = need(!!tub, 'tub', 'Select a tubing size.');
+            casOk = need(!!cas, 'cas', 'Select a casing or liner size.');
+            if (tubOk && casOk) need(tub.od < cas.id, 'tub', 'Tubing OD does not fit inside the casing / liner ID.');
+            pmdOk = need(_fin(pmd) && pmd > 0 && pmd <= 50000, 'pmd', 'Packer MD must be above 0 and no more than 50,000 ft.');
+            need(_fin(ptvd) && ptvd > 0 && (!pmdOk || ptvd <= pmd + 1e-6) && (!tvdOk || ptvd <= tvd + 1e-6), 'ptvd', 'Packer TVD must be above 0, no more than the packer MD and no deeper than the top perforation TVD.');
+            tmdOk = need(_fin(tmd) && (!pmdOk || tmd >= pmd) && (!tvdOk || tmd >= tvd - 1e-6) && tmd <= 50000, 'tmd', 'Top perforation MD must be at or below the packer MD and not less than the top perforation TVD.');
+            bmdOk = need(_fin(bmd) && (!tmdOk || bmd >= tmd) && bmd <= 50000, 'bmd', 'Bottom perforation MD must be at or below the top perforation MD.');
+            need(_fin(pbtd) && (!bmdOk || pbtd >= bmd) && pbtd <= 50000, 'pbtd', 'PBTD must be at or below the bottom perforation MD.');
+        } else {
+            need(P.annulus.every(function (g) { return g.d2_in === null || g.d1_in < g.d2_in; }), 'path', 'The tubing of the path does not fit inside its casing: correct the schematic and take the sections again.');
+            if (P.pbtd === null) need(_fin(pbtd) && pbtd >= bmd && pbtd <= P.last, 'pbtd', 'The schematic has no plug-back depth: enter the PBTD, from the bottom perforation (' + bmd + ' ft) to the end of the casing (' + P.last + ' ft).');
+        }
         need(_fin(od) && od >= 0 && od <= 100, 'od', 'Over-displacement must be between 0 and 100 %.');
         need(_fin(pump) && pump >= 0.001 && pump <= 2, 'pump', 'Pump output must be between 0.001 and 2 bbl per stroke.');
         if (spm != null) need(_fin(spm) && spm >= 1 && spm <= 300, 'spm', 'Pump speed must be between 1 and 300 strokes per minute, or blank.');
@@ -172,18 +244,18 @@
         };
 
         // B. Bullhead volumes
-        var tubCap = _cap(tub.id), casCap = _cap(cas.id);
+        var tubCap = P ? null : _cap(tub.id), casCap = P ? null : _cap(cas.id);
         // With a tailpipe the fluid path below the packer is the tailpipe bore (tubing ID) down to
         // its end (WLEG), then the casing. The casing × tailpipe annulus below the packer is a dead
         // volume the bullhead does not sweep.
-        var tpEnd = tpmd != null ? tpmd : pmd;
-        var sections = [{ key: 'tubing', name: 'Tubing', from: 0, to: pmd, idIn: tub.id, cap: tubCap }];
+        var tpEnd = P ? P.end : tpmd != null ? tpmd : pmd;
+        var sections = P ? _pathRows(P, pbtd) : [{ key: 'tubing', name: 'Tubing', from: 0, to: pmd, idIn: tub.id, cap: tubCap }];
         if (tpmd != null) sections.push({ key: 'tailpipe', name: 'Tailpipe below packer', from: pmd, to: tpEnd, idIn: tub.id, cap: tubCap });
-        sections.push(
+        if (!P) sections.push(
             { key: 'casing', name: tpmd != null ? 'Casing below tailpipe' : 'Casing below packer', from: tpEnd, to: tmd, idIn: cas.id, cap: casCap },
             { key: 'perfs', name: 'Perforated interval', from: tmd, to: bmd, idIn: cas.id, cap: casCap },
             { key: 'rathole', name: 'Rathole', from: bmd, to: pbtd, idIn: cas.id, cap: casCap });
-        var nIn = (tpmd != null ? 1 : 0) + (to === 'top' ? 2 : to === 'bot' ? 3 : 4);
+        var nIn = P ? sections.filter(function (z) { return to === 'pbtd' || z.key !== 'rathole' && (to === 'bot' || z.key !== 'perfs'); }).length : (tpmd != null ? 1 : 0) + (to === 'top' ? 2 : to === 'bot' ? 3 : 4);
         var vol = 0;
         sections.forEach(function (s, k) {
             s.len = s.to - s.from; s.vol = s.len * s.cap; s.included = k < nIn;
@@ -194,10 +266,27 @@
         var bullhead = {
             sections: sections, to: to, vol: vol, extra: pumped - vol, pumped: pumped,
             strokes: strokes, minutes: spm ? strokes / spm : null, tubCap: tubCap, casCap: casCap,
-            annCap: (cas.id * cas.id - tub.od * tub.od) * K_CAP,
-            tailpipe: tpmd != null ? { md: tpmd, len: tpmd - pmd, vol: (tpmd - pmd) * tubCap,
+            annCap: P ? null : (cas.id * cas.id - tub.od * tub.od) * K_CAP,
+            tailpipe: P ? null : tpmd != null ? { md: tpmd, len: tpmd - pmd, vol: (tpmd - pmd) * tubCap,
                 deadVol: (tpmd - pmd) * (cas.id * cas.id - tub.od * tub.od) * K_CAP } : null
         };
+
+        if (P) {
+            // the annulus above the packer and the space beside the tailpipe, section by section; null = the casing there is not known
+            var ring = function (a, b) {
+                var r = [], v = 0;
+                P.annulus.forEach(function (g) {
+                    var x = Math.max(a, g.from), y = Math.min(b, g.to), c = null;
+                    if (!(y > x)) return;
+                    if (g.d2_in !== null) c = (y - x) * (g.d2_in * g.d2_in - g.d1_in * g.d1_in) * K_CAP;
+                    v = c === null || v === null ? null : v + c;
+                    r.push({ from: x, to: y, d2_in: g.d2_in, d1_in: g.d1_in, vol: c });
+                });
+                return { rows: r, vol: P.annKnown ? v : null };
+            };
+            bullhead.annulus = ring(0, pmd);
+            if (P.end > pmd + 1e-6) bullhead.tailpipe = { md: P.end, len: P.end - pmd, vol: sections.reduce(function (a, z) { return a + (z.key === 'tailpipe' ? z.vol : 0); }, 0), deadVol: ring(pmd, P.end).vol };
+        }
 
         // Friction at the pump rate, kill fluid in the flow path (Newtonian, user viscosity).
         // Bourgoyne et al., "Applied Drilling Engineering" (SPE Textbook 2, 1986), §4.6 pipe flow,
@@ -235,12 +324,19 @@
             if (!r || r.ok === false || !_fin(r.grad)) return null;
             return { d: dIn, len: L, v: r.v, nre: r.nre, regime: r.regime, f: r.f, grad: r.grad, dp: r.grad * L, method: r.method || null, verified: false };
         }
-        if (rate && rh) {
+        if (rate && P) {
+            // one line per bore, touching sections of one bore made one, down to the top perforation
+            var fr = _bores(P.sections, tmd).map(function (g) { var r = rh ? _pipeRh(g.id, g.to - g.from) : _pipe(g.id, g.to - g.from); if (r) { r.from = g.from; r.to = g.to; } return r; });
+            if (rh && !fr.every(Boolean)) { rhWarn = 'FLOW_FAILED'; rh = null; fr = _bores(P.sections, tmd).map(function (g) { var r = _pipe(g.id, g.to - g.from); r.from = g.from; r.to = g.to; return r; }); }
+            fric = { rate: rate, mu: mu, rough: rough, tubing: null, casing: null, total: fr.reduce(function (a, r) { return a + r.dp; }, 0), sections: fr };
+            if (rh) fric.rheo = { model: RH.model, name: rh.name || null, verified: false, label: 'provisional — not verified against a published example' };
+            else if (rhWarn) fric.rheoFallback = rhWarn;
+        } else if (rate && rh) {
             var hT = _pipeRh(tub.id, tpEnd), hC = _pipeRh(cas.id, Math.max(0, tmd - tpEnd));
             if (hT && hC) fric = { rate: rate, mu: mu, rough: rough, tubing: hT, casing: hC, total: hT.dp + hC.dp, rheo: { model: RH.model, name: rh.name || null, verified: false, label: 'provisional — not verified against a published example' } };
             else { rhWarn = 'FLOW_FAILED'; rh = null; }
         }
-        if (rate && !rh) {
+        if (rate && !rh && !P) {
             var pTub = _pipe(tub.id, tpEnd), pCas = _pipe(cas.id, Math.max(0, tmd - tpEnd));
             fric = { rate: rate, mu: mu, rough: rough, tubing: pTub, casing: pCas, total: pTub.dp + pCas.dp };
             if (rhWarn) fric.rheoFallback = rhWarn;
@@ -279,8 +375,15 @@
         }
 
         // Static pumping schedule, 0 → 100 % of the bullhead volume (MD → TVD linear between
-        // surface, packer and top perforation; below the top perforation the front is at the perfs).
+        // surface, packer and top perforation; below the top perforation the front is at the perfs). 6.2 (docs/V62-PLAN.md 6.6): with a path that has a survey, the survey.
+        // There the front can lie deeper than the top perforation (a well that climbs again): the column to it counts in full
+        var pts = P ? P.tvd.pts : null;
         function tvdAt(md) {
+            if (pts) {
+                if (md >= tmd) return tvd;
+                for (var j = 1; j < pts.length - 1 && md > pts[j][0]; j++) { /* the points around md */ }
+                return pts[j - 1][1] + (md - pts[j - 1][0]) / (pts[j][0] - pts[j - 1][0]) * (pts[j][1] - pts[j - 1][1]);
+            }
             if (md <= pmd) return pmd > 0 ? md / pmd * ptvd : 0;
             if (md <= tmd) return tmd > pmd ? ptvd + (md - pmd) / (tmd - pmd) * (tvd - ptvd) : tvd;   // tailpipe inside this span
             return tvd;
@@ -296,14 +399,15 @@
         }
         var schedule = [];
         for (var n = 0; n <= 10; n++) {
-            var v = vol * n / 10, fmd = frontMd(v), ftvd = Math.min(tvd, tvdAt(fmd));
+            var v = vol * n / 10, fmd = frontMd(v), ftvd = pts ? tvdAt(fmd) : Math.min(tvd, tvdAt(fmd));
             var h = HYD * (used * ftvd + wf * (tvd - ftvd));
             var sf = shoe ? Math.min(stvd, ftvd) : 0;
             var mShoe = shoe ? shoe.pFrac - HYD * (used * sf + wf * (stvd - sf)) : Infinity;
             var fAt = null;
             if (fric) {                                          // kill fluid only; friction of the well fluid ahead of it is not credited
+                if (P) fAt = fric.sections.reduce(function (a, r) { return a + r.grad * Math.max(0, Math.min(fmd, r.to) - r.from); }, 0);
                 var mdT = Math.min(fmd, tpEnd), mdC = Math.max(0, Math.min(fmd, tmd) - tpEnd);
-                fAt = fric.tubing.grad * mdT + fric.casing.grad * mdC;
+                if (!P) fAt = fric.tubing.grad * mdT + fric.casing.grad * mdC;
             }
             schedule.push({
                 pct: n * 10, vol: v, strokes: v / pump, frontMd: fmd, frontTvd: ftvd,
@@ -472,7 +576,7 @@
         return _metric() ? _fmt(ppg * KGM3_PER_PPG, 0) + ' kg/m³ (' + _fixed(ppg, 2) + ' ppg)' : _fixed(ppg, 2) + ' ppg';
     }
 
-    function _errors(resId, ids, bad, errs) {
+    function _errors(resId, ids, bad, errs, own) {
         var res = _byId(resId), items = '', seen = {};
         for (var k = 0; k < bad.length; k++) {
             var key = bad[k], el = _byId(ids[key]);
@@ -480,7 +584,7 @@
             if (seen[key]) continue;
             seen[key] = 1;
             var mk = (resId === 'wk_gres' && key === 'tvd') ? 'gtvd' : key;
-            items += '<li>' + (MSG[mk] ? MSG[mk]() : errs[k]) + '</li>';
+            items += '<li>' + (own && own[mk] ? own[mk] : MSG[mk] ? MSG[mk]() : key === 'path' ? _esc(errs[k]) : errs[k]) + '</li>';
         }
         if (res) {
             res.innerHTML = '<div class="val-error"><strong>Please fix the following:</strong><ul>' + items + '</ul></div>';
@@ -488,15 +592,31 @@
         }
     }
 
-    function _paintKill(r) {
-        var res = _byId('wk_res');
+    // 6.2 (docs/V62-PLAN.md 6.6): without a survey the depth of the front is a straight line from surface to packer and from there to the top perforation. On a leg with dM of
+    // measured and dT of true vertical depth the front of a well that is vertical first is at most dT·(1 − dT/dM) deeper than that line, so the maximum surface pressure in
+    // the rows between reads at most 0.052·(kill − well fluid) times that too high. The larger leg counts. The numbers stay as they are
+    function _frontLines(i, used) {
+        if (!i) return '';
+        var legs = [[i.pmd, i.ptvd], [i.tmd - i.pmd, i.tvd - i.ptvd]], h = '', shown = legs.some(function (g) { return g[0] > 0 && g[1] < 0.98 * g[0]; });
+        var psi = HYD * (used - i.wf) * Math.max.apply(null, legs.map(function (g) { return g[0] > 0 && g[1] > 0 ? g[1] * (1 - g[1] / g[0]) : 0; }));
+        if (shown && psi >= 0.5) h += _warn('The depth of the front is a straight line from surface to packer and from there to the perforations. In a well that is vertical first and builds later, the maximum surface pressure in the rows between can read up to ' + _u(psi, 'pressure', 0, 'psi') + ' too high.');
+        if (legs[1][1] > legs[1][0] + 0.05) h += _warn('The true vertical depth grows more than the measured depth between packer and perforations: check these depths.');
+        return h;
+    }
+
+    function _paintKill(r, st) {
+        var res = _byId('wk_res'), rec = st && st.rec, X = rec && r.ok ? r.bullhead : null;      // X: the bullhead over the sections of the schematic (6.2)
         if (!res) return;
-        if (!r.ok) { _errors('wk_res', KILL_IDS, r.bad, r.errors); return; }
+        if (!r.ok) {
+            _errors('wk_res', KILL_IDS, r.bad, r.errors, rec && rec.path.pbtd === null ? { pbtd: _esc(_pbtdAsk(rec)) } : null);
+            if (r.bad.indexOf('path') !== -1) res.innerHTML += '<div class="btn-row rp-skip"><button type="button" class="btn btn-secondary" id="wk_again">Take them again</button><button type="button" class="btn btn-secondary" id="wk_clear">Clear them</button></div>';
+            return;
+        }
         var k = r.kill, b = r.bullhead, L = r.limits, U = r.utube;
         var P = function (v) { return _u(v, 'pressure', 0, 'psi'); };
         var V = function (v) { return _u(v, 'volume', 1, 'bbl', 2); };
         var ft = function (v) { return _u(v, 'length', 0, 'ft', 1); };
-        var h = '';
+        var h = rec ? _pathBox(rec) : '';
 
         // Kill fluid
         var kv = '';
@@ -517,20 +637,22 @@
         var toTxt = { top: 'top perforation', bot: 'bottom perforation', pbtd: 'PBTD' }[b.to];
         h += '<div class="rbox"><div class="rbox-title">Bullhead Volume</div>' +
             _tbl(['Section', 'From', 'To', 'ID', 'Capacity', 'Volume', 'Pumped'], b.sections.map(function (s) {
-                return [s.name, ft(s.from), ft(s.to), _metric() ? _u(s.idIn, 'lengthSmall', 3, 'in', 1) : _fixed(s.idIn, 3) + ' in',
+                return [_esc(s.name), ft(s.from), ft(s.to), _metric() ? _u(s.idIn, 'lengthSmall', 3, 'in', 1) : _fixed(s.idIn, 3) + ' in',
                     _u(s.cap, 'capacity', 5, 'bbl/ft', 5), V(s.vol), s.included ? 'yes' : 'no'];
             })) +
-            _row('Tubing', r.tubing.label) +
-            _row('Casing / liner below packer', r.casing.label) +
+            (X ? _row('Tubing and casing lists', NOT_USED) : _row('Tubing', r.tubing.label) +
+            _row('Casing / liner below packer', r.casing.label)) +
             _row('Bullhead volume to ' + toTxt, V(b.vol)) +
             _row('Over-displacement', V(b.extra)) +
             _row('Total to pump', V(b.pumped)) +
             _row('Pump strokes', _fmt(Math.ceil(b.strokes - 1e-9), 0) + ' strokes') +
             (b.minutes != null ? _row('Pumping time', _fmt(b.minutes, 1) + ' min') : '') +
-            _row('Tubing x casing annular capacity', _u(b.annCap, 'capacity', 5, 'bbl/ft', 5)) +
+            (X ? _tbl(['Annulus above the packer', 'From', 'To', 'Casing ID', 'Tubing OD', 'Volume'], b.annulus.rows.map(function (s, k) {
+                return [String(k + 1), ft(s.from), ft(s.to), s.d2_in === null ? 'not known' : _in3(s.d2_in), _in3(s.d1_in), s.vol === null ? 'not known' : V(s.vol)];
+            })) + _row('Annulus volume above the packer', b.annulus.vol === null ? 'not known' : V(b.annulus.vol)) : _row('Tubing x casing annular capacity', _u(b.annCap, 'capacity', 5, 'bbl/ft', 5))) +
             (b.tailpipe ? _row('Tailpipe volume below the packer (included)', V(b.tailpipe.vol)) +
-                _row('Casing x tailpipe annulus below the packer (not swept)', V(b.tailpipe.deadVol)) +
-                _warn('Gas in the casing x tailpipe annulus below the packer (' + V(b.tailpipe.deadVol) + ') is not displaced by the bullhead and can migrate after the kill.') : '') +
+                _row('Casing x tailpipe annulus below the packer (not swept)', b.tailpipe.deadVol === null ? 'not known' : V(b.tailpipe.deadVol)) +
+                _warn('Gas in the casing x tailpipe annulus below the packer' + (b.tailpipe.deadVol === null ? '' : ' (' + V(b.tailpipe.deadVol) + ')') + ' is not displaced by the bullhead and can migrate after the kill.') : '') +
             '</div>';
 
         // Pressure limits
@@ -550,10 +672,13 @@
             _row('Max surface pressure at end', P(L.maspEnd)) +
             _row('Surface pressure needed at end', P(L.endReq)) +
             (b.friction ? _row('Pump rate', _u(b.friction.rate, 'volume', 2, 'bbl', 3) + '/min') +
+                (X ? _tbl(['Friction section', 'ID', 'Velocity', 'Reynolds number', 'Regime', 'Fanning f', 'Friction'], b.friction.sections.map(function (z) {
+                    return [ft(z.from) + ' to ' + ft(z.to), _in3(z.d), _u(z.v, 'velocity', 2, 'ft/s'), _fmt(z.nre, 0), z.regime, _fixed(z.f, 5), P(z.dp)];
+                })) :
                 _row('Tubing: velocity / Reynolds number / regime', _u(b.friction.tubing.v, 'velocity', 2, 'ft/s') + ' / ' + _fmt(b.friction.tubing.nre, 0) + ' / ' + b.friction.tubing.regime) +
                 _row('Tubing: Fanning friction factor', _fixed(b.friction.tubing.f, 5)) +
                 _row('Friction pressure, tubing' + (b.tailpipe ? ' and tailpipe' : ''), P(b.friction.tubing.dp)) +
-                _row('Friction pressure, casing to top perforation', P(b.friction.casing.dp)) +
+                _row('Friction pressure, casing to top perforation', P(b.friction.casing.dp))) +
                 _row('Friction pressure at pump rate, kill fluid', P(b.friction.total)) +
                 _row('Pump pressure to keep injecting at end (needed + friction)', P(L.pumpEnd)) +
                 _row('Max pump pressure at end at this rate (limit + friction)', P(L.maxPumpEnd)) +
@@ -567,7 +692,7 @@
             '<div class="rbox-title" style="margin-top:10px">Static Pumping Schedule</div>' +
             _tbl(['Pumped', 'Volume', 'Strokes', 'Front MD', 'Shut-in pressure', 'Max surface pressure'].concat(b.friction ? ['Kill-fluid friction', 'Max pump pressure at rate'] : []), b.schedule.map(function (s) {
                 return [s.pct + ' %', V(s.vol), _fmt(Math.round(s.strokes), 0), ft(s.frontMd), P(s.sitp), P(s.masp)].concat(b.friction ? [P(s.friction), P(s.maspPump)] : []);
-            })) +
+            })) + (rec ? '' : _frontLines(st && st.inp, k.used)) +
             _note('Shut-in and maximum surface pressures are static: no gas migration, incompressible fluids. Friction (v3.0) is ' +
                 'for the kill fluid as a Newtonian fluid of the entered viscosity at pump output × speed: Fanning f = 16/Re laminar ' +
                 '(Re < 2,100), Colebrook turbulent, dp/dL = f·ρ·v²/(25.8·d) (Bourgoyne et al., Applied Drilling Engineering, §4.6). ' +
@@ -634,8 +759,146 @@
         res.setAttribute('data-done', '1');
     }
 
-    function _readKill() {
+    // ── 6.2 (docs/V62-PLAN.md 3.2, 6.5): the sections of the well from the well schematic ─────────────────────────────────────────────────
+    // The hidden wk_path keeps the record of the take: {v:1, name, flow, packer, confirmed, key, path, said}. While it is there the two lists of sizes are not read by
+    // anything on this page, packer depths and top perforation TVD are those of the record (their fields are empty), and a depth typed over it is refused. A record that
+    // cannot be read gives no result either. The schematic is only read
+    var NOT_USED = 'not used: the sections from the schematic are used', EXAMPLE = [['pres', 'wk_pres', 5400, 'Reservoir pressure'], ['fg', 'wk_fg', 15, 'Fracture gradient'], ['wf', 'wk_wf', 1.9, 'Well fluid density']];
+    var WKP = { ask: null, said: '' };        // the open questions of a take, the last message and what the box shows
+    // what the labels of five Dynamic Kill fields say about a blank field; and what they say instead while a path of Well Performance or the sections of the schematic are in use
+    var DK_BLANK = { wk_dk_d2: 'blank = casing below packer (annulus) or tubing (pipe)', wk_dk_d1: 'blank = tubing', wk_dk_md: 'blank = path TVD', wk_dk_tvd: 'blank = top perforation TVD', wk_dk_injd: 'blank = tubing ID' }, DK_HERE = 'enter it here', DK_TAKEN = 'from Well Performance';
+    function _in3(v) { return _metric() ? _u(v, 'lengthSmall', 3, 'in', 1) : _fixed(v, 3) + ' in'; }
+    function _ft2(v) { return _u(v, 'length', 2, 'ft', 2); }
+    function _pathRec() {
+        var t = _str('wk_path'), k = null, txt = function (a, n) { return Array.isArray(a) && a.length <= n && a.every(function (x) { return typeof x === 'string'; }); };
+        if (!t) return null;
+        try { k = t.length <= 6000 ? JSON.parse(t) : null; } catch (e) { k = null; }
+        return k && k.v === 1 && typeof k.name === 'string' && (k.flow === null || typeof k.flow === 'string') && _fin(k.packer) && txt(k.confirmed, 60) && typeof k.key === 'string' && /^[0-9a-f]{16}$/.test(k.key) && txt(k.said, 60) && _pathOk(k.path) &&
+            Math.abs(k.packer - k.path.packer.md) <= PATH_FIT ? k : { bad: true };
+    }
+    // {on: there is a record, rec: the record when it can be read, stop: why nothing may be calculated}
+    function _pathState() {
+        var rec = _pathRec(), off = [];
+        if (!rec) return { on: false, rec: null, stop: null };
+        if (rec.bad) return { on: true, rec: null, stop: 'What was taken from the schematic cannot be read: take it again, or clear it.' };
+        var p = _pathOk(rec.path), tail = p.end > p.packer.md + 1e-6;
+        // blank: may the field be empty
+        function fits(id, w, blank, what) { var v = _num(id), ok = _fin(v) ? w !== null && Math.abs(v - w) <= PATH_FIT : blank && _str(id).trim() === '', e = _byId(id); if (!ok) { off.push(what); if (e && e.classList) e.classList.add('input-err'); } }
+        fits('wk_pmd', p.packer.md, true, 'packer MD'); fits('wk_ptvd', p.packer.tvd, true, 'packer TVD'); fits('wk_tvd', p.topTvd, true, 'top perforation TVD');
+        fits('wk_tmd', p.perfs.top, false, 'top perforation MD'); fits('wk_bmd', p.perfs.bot, false, 'bottom perforation MD'); fits('wk_tpmd', tail ? p.end : null, !tail, 'tailpipe end');
+        if (p.pbtd !== null) fits('wk_pbtd', p.pbtd, false, 'PBTD');
+        return { on: true, rec: rec, stop: off.length ? 'The sections from the schematic no longer fit the inputs (' + off.join(', ') + '): take them again, or clear them.' : null };
+    }
+    function _pbtdAsk(rec) { var p = _pathOk(rec.path); return 'The schematic has no plug-back depth: enter the PBTD, from the bottom perforation at ' + _ft2(p.perfs.bot) + ' to ' + _ft2(p.last) + ', where its casing ends.'; }
+    // is the drawing still the one that was taken → {same, said (in the units of now) | why}
+    function _pathNow(rec) {
+        try {
+            var M = G.WTS_schem.store.read(), r = M ? G.WTS_wk_path.fromTake(G.WTS_schem_take.path(M, { flow: rec.flow }), M, { flow: rec.flow, packer: rec.packer, confirmed: rec.confirmed }) : null;
+            return r && r.ok && r.rec.key === rec.key ? { same: true, said: r.said } : { same: false, why: r && !r.ok && r.code !== 'ASK' ? r.text : '' };
+        } catch (e) { return { same: false, why: '' }; }
+    }
+    // the values the page opens with, as long as nobody changed or confirmed them: a taken well must not be calculated with the pressures of an example without a word
+    function _examples(rec, keys) {
+        return EXAMPLE.filter(function (x) { return (!keys || keys.indexOf(x[0]) !== -1) && rec.confirmed.indexOf('val:' + x[0]) === -1 && Math.abs(_num(x[1]) - x[2]) <= 1e-6 * x[2]; }).map(function (x) {
+            return { key: x[0], text: x[3] + ' ' + (x[0] === 'pres' ? _u(x[2], 'pressure', 0, 'psi') : _den(x[2])) + ' is the example value of this page.' };
+        });
+    }
+    // the results box of the sections: where they come from, what was read for the empty fields, what is assumed
+    function _pathBox(rec) {
+        var p = rec.path, now = _pathNow(rec), h = '';
+        if (!now.same) {
+            // what was said at the take cannot be said again from another drawing: it keeps the units it was written in, and that is said
+            var far = rec.said.some(function (t) { return (_metric() ? /\d (?:ft|in|bbl)\b/ : /\d (?:mm|m\u00b3|m)(?![\w\u00b3])/).test(t); });
+            h += _warn('The well schematic was changed since the sections were taken. These numbers are those of the take: take the sections again.' + (far ? ' The remarks of the take below are in ' + (_metric() ? 'feet and inches' : 'metres') + '.' : ''));
+            if (now.why) h += _warn('Taken now they are refused: ' + _esc(now.why));
+        }
+        (now.same ? now.said : rec.said).forEach(function (t) {
+            // these results stand only when a PBTD was typed
+            if (p.pbtd === null && /^The schematic has no plug-back depth/.test(t)) t = 'The schematic has no plug-back depth: the PBTD of ' + _ft2(_num('wk_pbtd')) + ' is the one typed on this page.';
+            h += _warn(_esc(t));
+        });
+        _examples(rec).forEach(function (x) { h += _warn(_esc(x.text)) + '<div class="btn-row rp-skip" style="margin:4px 0 8px"><button type="button" class="btn btn-secondary" data-wk-own="' + x.key + '">This is the value of this well</button></div>'; });
+        return '<div class="rbox"><div class="rbox-title">Sections from the Well Schematic</div>' + _row('Source', 'Well schematic "' + _esc(rec.name) + '", tools counted as pipe') +
+            _row('Packer MD (from the schematic)', _ft2(p.packer.md)) + _row('Packer TVD (from the schematic)', _ft2(p.packer.tvd)) + _row('Top perforation TVD (from the schematic)', _ft2(p.topTvd)) +
+            _row('True vertical depths', p.tvd.basis === 'survey' ? 'survey of the schematic' : 'vertical well, confirmed') + h + '</div>';
+    }
+    // what stands beside the inputs: the note at the two lists, the depths shown in the empty fields, the source with what was not taken, the questions of a take
+    function _pathUi(st) {
+        var rec = st.rec, box = _byId('wk_take_box'), h = '', sys = _sysNow();
+        ['wk_tub_nu', 'wk_cas_nu'].forEach(function (id) { var e = _byId(id); if (e) { e.textContent = st.on ? ' (' + NOT_USED + ')' : ''; e.style.display = st.on ? 'block' : ''; } });
+        [['wk_pmd', rec && rec.path.packer.md], ['wk_ptvd', rec && rec.path.packer.tvd], ['wk_tvd', rec && rec.path.topTvd]].forEach(function (z) {
+            var e = _byId(z[0]); if (!e) return;
+            if (rec) e.setAttribute('placeholder', _fmt(_cv(z[1], 'length', 'imperial', sys), 2) + ' from the schematic'); else e.removeAttribute('placeholder');
+        });
+        // Dynamic Kill takes no size and no depth from above while the sections are in use (6.7), or a path of Well Performance (6.2): the five fields do not promise it
+        var says = _str('wk_dk_src') ? DK_TAKEN : st.on ? DK_HERE : null;
+        for (var id in DK_BLANK) {
+            var e = _byId(id), l = (typeof document !== 'undefined' && document.querySelector) ? document.querySelector('label[for="' + id + '"]') : null, t = l ? String(l.textContent || '') : '', want = says || DK_BLANK[id];
+            if (e) e.setAttribute('placeholder', says || 'blank = from above');
+            var is = [DK_BLANK[id], DK_HERE, DK_TAKEN].filter(function (x) { return t.indexOf(x) !== -1; })[0];
+            if (is && is !== want) l.textContent = t.replace(is, want);
+        }
+        if (!box) return;
+        if (WKP.ask) h += _askHtml(WKP.ask.asks);
+        else if (WKP.said) h += WKP.said;
+        if (rec && !WKP.ask) {
+            var v = function (id, cat, d, imp, dm) { var x = _num(id); return _fin(x) ? _u(x, cat, d, imp, dm) : 'blank'; }, den = function (id) { return v(id, 'densityLiquid', 2, 'ppg', 3); }, shoe = _num('wk_stvd');
+            h += '<div style="font-size:12px;color:var(--text2);margin-top:8px">Sections from the well schematic "' + _esc(rec.name) + '". Not from the schematic: reservoir pressure ' + v('wk_pres', 'pressure', 0, 'psi') + ', overbalance ' + v('wk_ob', 'pressure', 0, 'psi') + ', fracture gradient ' + den('wk_fg') +
+                ', well fluid ' + den('wk_wf') + ', annulus fluid ' + den('wk_ann') + ', pump ' + v('wk_pump', 'volume', 3, 'bbl', 5) + ' per stroke: check them. The casing shoe is not taken either: the shoe check uses what is typed (' + (_fin(shoe) && shoe > 0 ? _ft2(shoe) + ' TVD' : 'nothing') + ').</div>' +
+                '<div class="btn-row"><button type="button" class="btn btn-secondary" id="wk_src_clear">Clear the sections from the schematic</button></div>';
+        }
+        if (WKP.html !== h) { WKP.html = h; box.innerHTML = h; }      // written only when it changes: the box is read out
+    }
+    function _askHtml(asks) {
+        var c = asks.filter(function (a) { return a.choices; })[0], line = 'style="font-size:13px;margin:8px 0"';
+        if (c) return '<div ' + line + '>' + _esc(c.text) + '</div><div class="btn-row" style="flex-wrap:wrap">' + c.choices.map(function (x, i) { return '<button type="button" class="btn btn-secondary" data-wk-pick="' + i + '">' + _esc(x.text) + '</button>'; }).join('') +
+            '<button type="button" class="btn btn-secondary" id="wk_take_no">Do not take it</button></div>';
+        return '<div ' + line + '><b>The drawing leaves this open:</b><ul style="margin:6px 0 0 18px">' + asks.map(function (a) { return '<li>' + _esc(a.text) + '</li>'; }).join('') + '</ul></div>' +
+            '<div class="btn-row"><button type="button" class="btn btn-primary" id="wk_take_yes">Yes, take it so</button><button type="button" class="btn btn-secondary" id="wk_take_no">Do not take it</button></div>';
+    }
+    // a canonical value into a field, exact also when the field shows another unit
+    function _put(id, v) { var e = _byId(id), U = G.WTS_units, ap; if (!e) return; if (v === null) { e.value = ''; return; } ap = U && U.applyCanonical ? U.applyCanonical(e, v) : null; if (ap === null) e.value = String(Math.round(v * 1000) / 1000); }
+    function _keepPath(rec) {
+        var e = _byId('wk_path'); if (!e) return;
+        e.value = rec ? JSON.stringify(rec) : '';
+        // the button that was pressed may be gone before the autosave sees where the click came from: it is told here that the page was edited
+        try { e.dispatchEvent(new Event('input', { bubbles: true })); } catch (x) { /* a page without events */ }
+    }
+    // the take: asks first (o carries the answers), then writes the depths and the record. A refusal leaves the page as it was
+    function _takeSchem(o) {
+        var S = G.WTS_schem, X = G.WTS_schem_take, W = G.WTS_wk_path, M = null, r, end = function (t) { WKP.ask = null; WKP.said = t; _pathUi(_pathState()); };
+        o = o || { flow: null, packer: null, confirmed: [] };
+        if (!S || !S.store || !X || !W || typeof W.fromTake !== 'function') { end(_warn('The well schematic engine is not loaded: nothing was taken.')); return; }
+        try { M = S.store.read(); } catch (e) { M = null; }
+        if (!M) { end(_warn('There is no well schematic for this well, or it could not be read: nothing was taken.')); return; }
+        r = W.fromTake(X.path(M, { flow: o.flow === 'both' ? 'host' : o.flow }), M, o);
+        if (!r.ok && r.code === 'ASK') { WKP.ask = { o: o, asks: r.asks }; WKP.said = ''; _pathUi(_pathState()); return; }
+        if (!r.ok) { end(_warn('Nothing was taken. ' + _esc(r.text))); return; }
+        var p = r.path, tail = p.sections.filter(function (g) { return g.kind === 'tailpipe'; }), was = _pathRec();
+        _put('wk_tmd', p.perfs.top); _put('wk_bmd', p.perfs.bot); _put('wk_pbtd', p.pbtd); _put('wk_tpmd', tail.length ? tail[tail.length - 1].to : null);
+        ['wk_pmd', 'wk_ptvd', 'wk_tvd'].forEach(function (id) { _put(id, null); });      // read from the record; empty, so that an older release refuses instead of using one size
+        if (was && !was.bad) r.rec.confirmed = r.rec.confirmed.concat(was.confirmed.filter(function (k) { return /^val:/.test(k); }));
+        _keepPath(r.rec);
+        WKP.ask = null; WKP.said = _ok('Taken from the well schematic: ' + p.sections.length + ' sections to ' + _ft2(p.sections[p.sections.length - 1].to) + ' MD, packer at ' + _ft2(p.packer.md) + '.');
+        G.calcWellKill();
+    }
+    function _pathClear() {
+        var rec = _pathRec(), back = [], left = [], tub = _tub(_str('wk_tub')), cas = _tub(_str('wk_cas'));
+        // a true vertical depth is put back only beside its own measured depth: next to another one that was typed it would be that of another place
+        if (rec && !rec.bad) [['wk_pmd', rec.path.packer.md, 'packer MD'], ['wk_ptvd', rec.path.packer.tvd, 'packer TVD', 'wk_pmd', rec.path.packer.md], ['wk_tvd', rec.path.topTvd, 'top perforation TVD', 'wk_tmd', rec.path.perfs.top]].forEach(function (z) {
+            if (_str(z[0]).trim() !== '') return;
+            if (z[3] && !(Math.abs(_num(z[3]) - z[4]) <= PATH_FIT)) { left.push(z[2]); return; }
+            _put(z[0], z[1]); back.push(z[2] + ' ' + _ft2(z[1]));
+        });
+        _keepPath(null);
+        WKP.ask = null; WKP.said = '<div style="font-size:12px;color:var(--text2);margin-top:8px">The sections from the schematic were cleared' + (back.length ? '. Put back as values: ' + back.join(', ') : '') + (left.length ? '. Enter the ' + left.join(' and the ') + ': the MD typed is not the one of the schematic' : '') + '. From now on one size is used down to the end of the tubing, ' + _esc(tub ? tub.label : 'none selected') +
+            ', and one below it, ' + _esc(cas ? cas.label : 'none selected') + '.</div>';
+        G.calcWellKill();
+    }
+
+    function _readKill(rec) {
         return {
+            path: rec ? rec.path : null,
             pres: _num('wk_pres'), tvd: _num('wk_tvd'), ob: _num('wk_ob'), kwo: _num('wk_kwo'), fg: _num('wk_fg'),
             wf: _num('wk_wf'), ann: _num('wk_ann'), stvd: _num('wk_stvd'), sfg: _num('wk_sfg'),
             tub: _str('wk_tub'), cas: _str('wk_cas'), pmd: _num('wk_pmd'), ptvd: _num('wk_ptvd'),
@@ -655,11 +918,14 @@
     function _calcImpl() {
         var root = _byId('wk_root');
         if (!root) return null;
-        var ins = root.querySelectorAll ? root.querySelectorAll('input,select') : [];
+        var ins = root.querySelectorAll ? root.querySelectorAll('input,select,textarea') : [];
         for (var n = 0; n < ins.length; n++) if (ins[n].classList) ins[n].classList.remove('input-err');
-        var a = wellkill(_readKill());
+        var st = _pathState();
+        st.inp = _readKill(st.rec);
+        var a = st.stop ? { ok: false, errors: [st.stop], bad: ['path'] } : wellkill(st.inp);
         var g = gradient(_readGrad());
-        _paintKill(a);
+        _pathUi(st);
+        _paintKill(a, st);
         _paintGrad(g);
         // 5.3/L2: rheology select visibility in the report, the ⚠ of a missing fluid, the Dynamic kill card (only when opened)
         _rhSkip();
@@ -713,7 +979,7 @@
     var DK_UNITS = { wk_dk_d2: 'lengthSmall', wk_dk_d1: 'lengthSmall', wk_dk_md: 'length', wk_dk_tvd: 'length', wk_dk_pres: 'pressure', wk_dk_pexit: 'pressure',
         wk_dk_ppg: 'densityLiquid', wk_dk_injd: 'lengthSmall', wk_dk_hhp: 'power' };
     var DK_LABEL = 'provisional — not verified against a published example';
-    var DK = { pulled: null };
+    var DK = { pulled: null, say: null };      // the path in memory; what makes the message under the buttons, in the units of now
     G.WTS_methods = G.WTS_methods || { queue: [] };
     (G.WTS_methods.register || function (e) { (G.WTS_methods.queue = G.WTS_methods.queue || []).push(e); })({
         key: 'wk.bullhead.rheology', module: 'wellkill', title: 'Bullhead friction with a non-Newtonian kill fluid (Bingham, power law, Herschel-Bulkley from the project fluid list)', status: 'provisional', kind: 'method',
@@ -738,50 +1004,126 @@
         var on = _str('wk_rheo') === 'fluid';
         ['wk_rheo', 'wk_rh_fluid'].forEach(function (id) { var e = _byId(id), it = e && e.closest ? e.closest('.fg-item') : null; if (it && it.classList) it.classList.toggle('rp-skip', !on); });
     }
-    // the pump curve and the sensitivity lists are typed in the display units; the hidden wk_dk_lsys (autosaved with them) records the unit
-    // system they were written in, and a list written in the other system is rewritten once (a unit switch, a restore) — the wellperf
-    // wpls_sys rule — so typed text is never read in the wrong units
-    var LIST_CATS = { wk_dk_gppg: ['densityLiquid'], wk_dk_ggpm: ['liquidRateSmall'], wk_dk_curve: ['liquidRateSmall', 'pressure'] };
+    // The pump curve and the two sensitivity lists. 6.2 (docs/V62-PLAN.md 6.4): one reader and one writer. A list is read whole or refused with the part that is not
+    // clear; a number that is used is always a whole word of the text. Words stand apart by spaces, tabs, ";" or a comma followed by a space. A mark between digits:
+    //   comma off  9.5 is a decimal; a comma is always refused (9,10 and 1,200 mean two things)
+    //   comma on   9,5 is a decimal; 9.5 too, but a point with exactly three digits behind it is refused (1.200)
+    //   both marks, or two of one kind, in one word: refused
+    // The hidden wk_dk_lfmt = '62' says that the lists were typed or written in 6.2. Without it the text is of 6.1, whose writer always put a point: then a point is the
+    // decimal mark in both settings. The lists are in the display units: the hidden wk_dk_lsys records the unit system they were written in. After a unit switch all
+    // three are written again in the new units. While one of them is refused none is: they stay in the old units, and their labels say so
+    var LIST_IDS = ['wk_dk_curve', 'wk_dk_gppg', 'wk_dk_ggpm'], LIST_CATS = { wk_dk_gppg: ['densityLiquid'], wk_dk_ggpm: ['liquidRateSmall'], wk_dk_curve: ['liquidRateSmall', 'pressure'] };
+    var LIST_NAMES = { wk_dk_curve: 'Pump curve', wk_dk_gppg: 'Sensitivity densities', wk_dk_ggpm: 'Sensitivity rates' };
+    DK.seen = {};                            // {id: {t, comma}}: the text that was read, and the setting of the decimal comma then
     function _sysNow() { return _metric() ? 'metric' : 'imperial'; }
     function _cv(v, cat, from, to) { var U = G.WTS_units; return (from === to || !U || !U.convertCategory) ? v : U.convertCategory(v, cat, from, to); }
-    function _r6(v) { return String(+v.toPrecision(6)); }
-    function _listSync() {
-        var ls = _byId('wk_dk_lsys'), now = _sysNow(); if (!ls) return;
-        var was = ls.value === 'metric' || ls.value === 'imperial' ? ls.value : now;
-        if (was !== now) {
-            Object.keys(LIST_CATS).forEach(function (id) {
-                var e = _byId(id); if (!e || !String(e.value || '').trim()) return;
-                var cats = LIST_CATS[id];
-                if (id === 'wk_dk_curve') e.value = String(e.value).split(/\r?\n/).map(function (l) { var p = l.trim().split(/[\s;\t]+/); if (p.length < 2) return l; var a = parseFloat(p[0].replace(',', '.')), b = parseFloat(p[1].replace(',', '.')); return (_fin(a) && _fin(b)) ? _r6(_cv(a, cats[0], was, now)) + ' ' + _r6(_cv(b, cats[1], was, now)) : l; }).join('\n');
-                else e.value = String(e.value).replace(/;/g, ' ').trim().split(/\s+/).map(function (t) { var v = parseFloat(t.replace(',', '.')); return _fin(v) ? _r6(_cv(v, cats[0], was, now)) : t; }).join(' ');
-            });
-        }
-        ls.value = now;
-        var lab = function (id, t) { var l = (typeof document !== 'undefined' && document.querySelector) ? document.querySelector('label[for="' + id + '"]') : null; if (l) l.textContent = t; };
-        lab('wk_dk_curve', _curveLabel()); lab('wk_dk_gppg', _gppgLabel()); lab('wk_dk_ggpm', _ggpmLabel());
+    function _comma() { var N = G.WTS_numFormat; try { return !!(N && typeof N.decimalComma === 'function' && N.decimalComma()); } catch (e) { return false; } }
+    function _word(t, o) {      // one word → {v} | {no: what to write instead}
+        var m, w, f, d = o.comma ? ',' : '.';
+        if (/^[+-]?\d+([eE][+-]?\d+)?$/.test(t)) return { v: parseFloat(t) };
+        m = /^([+-]?)(\d*)([.,])(\d*)([eE][+-]?\d+)?$/.exec(t);
+        if (!m || !(m[2] || m[4]) || (m[3] === ',' && !m[4])) return { no: /^[+-]?[\d.,]*\d[\d.,]*$/.test(t) ? 'write each number without a thousands mark, and put spaces between the numbers' : 'it is not a number' };
+        w = m[1] + m[2]; f = m[4];
+        if (m[3] === '.' ? !(o.comma && !o.old && f.length === 3 && !m[5]) : o.comma) return { v: parseFloat(t.replace(',', '.')) };
+        // the mark can stand between thousands, before decimals, or between two numbers
+        var dec = (w || '0') + d + f, thou = f.length === 3 && !m[5] && /^[1-9]\d{0,2}$/.test(m[2]), sh = w + d + f.replace(/0+$/, '');
+        if (/[.,]$/.test(sh)) sh = w;
+        return { no: 'write ' + (thou ? (m[2].length === 3 ? w + ' ' + f + ', ' : '') + w + f + ' or ' + sh : m[3] === ',' && w && !m[5] ? dec + ', or ' + w + ' ' + f : dec) };
     }
-    function _curveLabel() { return 'Pump curve: rate and maximum pressure per line (' + (_metric() ? 'L/min, kPa' : 'gpm, psi') + ')'; }
-    function _gppgLabel() { return 'Sensitivity densities, up to 10 (' + (_metric() ? 'kg/L' : 'ppg') + ')'; }   // = the densityLiquid conversion of _lst (5.3 review)
-    function _ggpmLabel() { return 'Sensitivity rates, up to 12 (' + (_metric() ? 'L/min' : 'gpm') + ')'; }
-    function _lst(id) {
-        var s = _str(id).replace(/;/g, ' ').trim(), cat = LIST_CATS[id][0], sys = _sysNow();
-        if (!s) return [];
-        return s.split(/[\s]+/).map(function (t) { var v = parseFloat(t.replace(',', '.')); return _fin(v) ? _cv(v, cat, sys, 'imperial') : null; }).filter(function (v) { return v != null; });
-    }
-    function _curve() {
-        var out = [];
-        _str('wk_dk_curve').split(/\r?\n/).forEach(function (l) {
-            var p = l.trim().split(/[\s;\t]+/); if (p.length < 2) return;
-            var q = parseFloat(p[0].replace(',', '.')), pp = parseFloat(p[1].replace(',', '.')); if (!_fin(q) || !_fin(pp)) return;
-            out.push([_cv(q, 'liquidRateSmall', _sysNow(), 'imperial'), _cv(pp, 'pressure', _sysNow(), 'imperial')]);
+    function _quote(t) { t = String(t).trim(); return '"' + (t.length > 40 ? t.slice(0, 39) + '\u2026' : t) + '"'; }
+    // o = {comma, old, pairs}. A list → {ok, v:[numbers]}; the pump curve (pairs) → {ok, v:[[rate, pressure]]}, one pair in a line; else {ok:false, text}
+    function _listRead(text, o) {
+        var out = [], no = null;
+        String(text == null ? '' : text).split(o.pairs ? /\r\n|\r|\n/ : /$^/).forEach(function (l, n) {
+            if (no || !l.trim()) return;
+            var at = o.pairs ? 'line ' + (n + 1) + ': ' : '', g = /\d[\u00a0\u2007\u2009\u202f]\d{3}(?!\d)/.exec(l), w = l.split(/[\s;]+|,(?=[\s;]|$)/).filter(function (t) { return t !== ''; }), v = [];
+            if (g) { no = at + _quote(l) + ' is not read: write each number without a thousands mark, and put spaces between the numbers'; return; }
+            if (o.pairs && w.length !== 2) { no = at + _quote(l) + ' is not read: write a rate and a pressure, two numbers without units'; return; }
+            w.forEach(function (t) { var x = no ? null : _word(t, o); if (!x) return; if (x.no) no = at + _quote(t) + ' is not read: ' + x.no; else v.push(x.v); });
+            if (!no && o.pairs && !(v[0] >= 0 && v[1] >= 0)) no = at + _quote(l) + ' is not read: a rate and a pressure are 0 or more';
+            if (!no) { if (o.pairs) out.push(v); else out = out.concat(v); }
         });
-        return out;
+        return no ? { ok: false, text: no + '.' } : { ok: true, v: out };
     }
-    // the inputs of WTS_wk_dynamic.compute from the card (blank = the values above); canonical (imperial) inside calcWellKill
+    // the shortest text that reads back as the number: 6 figures when they are enough, else 9 (a unit switch and back gives the number that was typed)
+    function _listWrite(v, o) {
+        function one(x) { var a = +x.toPrecision(6), t = String(Math.abs(a - x) <= 1e-7 * Math.abs(x) ? a : +x.toPrecision(9)); return o.comma ? t.replace('.', ',') : t; }
+        return o.pairs ? v.map(function (p) { return one(p[0]) + ' ' + one(p[1]); }).join('\n') : v.map(one).join(' ');
+    }
+    G.WTS_wellkill_lists = { read: _listRead, write: _listWrite };
+    function _listStamped() { return _str('wk_dk_lfmt') === '62'; }
+    function _listConv(v, cats, from, to) { return v.map(function (x) { return Array.isArray(x) ? x.map(function (y, i) { return _cv(y, cats[i], from, to); }) : _cv(x, cats[0], from, to); }); }
+    // the unit system the lists are in
+    function _listSys() { var v = _str('wk_dk_lsys'); return v === 'metric' || v === 'imperial' ? v : _sysNow(); }
+    function _listSync() {
+        var ls = _byId('wk_dk_lsys'), st = _byId('wk_dk_lfmt'), now = _sysNow(), comma = _comma(), was = _listSys(), old = !_listStamped(), put = false;
+        if (!ls || !st) return;
+        var L = LIST_IDS.map(function (id) {
+            // a list that was read before the setting of the decimal comma was changed is read as it was then, and written again
+            var e = _byId(id), t = e ? String(e.value || '') : '', sn = DK.seen[id], c = !old && sn && sn.t === t ? sn.comma : comma, pairs = id === 'wk_dk_curve';
+            return { id: id, e: e, blank: !t.trim(), pairs: pairs, comma: c, r: _listRead(t, { comma: c, old: old, pairs: pairs }) };
+        }), to = was !== now && L.every(function (x) { return x.r.ok; }) ? now : was;
+        L.forEach(function (x) {
+            if (x.e && !x.blank && x.r.ok && (to !== was || x.comma !== comma)) { x.e.value = _listWrite(_listConv(x.r.v, LIST_CATS[x.id], was, to), { comma: comma, pairs: x.pairs }); put = true; }
+        });
+        if (put) st.value = '62';
+        ls.value = L.every(function (x) { return x.blank; }) ? now : to;
+        L.forEach(function (x) { if (x.blank) return; if (x.r.ok && _listStamped()) DK.seen[x.id] = { t: String(x.e.value), comma: comma }; else delete DK.seen[x.id]; });
+        var lab = function (id, t) { var l = (typeof document !== 'undefined' && document.querySelector) ? document.querySelector('label[for="' + id + '"]') : null; if (l) l.textContent = t; }, m = ls.value === 'metric';
+        lab('wk_dk_curve', _curveLabel(m)); lab('wk_dk_gppg', _gppgLabel(m)); lab('wk_dk_ggpm', _ggpmLabel(m));
+    }
+    // a list was edited by hand: from now on all three follow the rules of 6.2. A list of 6.1 that would read differently then is written again
+    function _listEdited(id) {
+        var st = _byId('wk_dk_lfmt'); delete DK.seen[id]; if (!st || _listStamped()) return;
+        var comma = _comma();
+        LIST_IDS.forEach(function (x) {
+            var e = _byId(x), t = e ? String(e.value || '') : '', p = x === 'wk_dk_curve', a, b; if (x === id || !t.trim()) return;
+            a = _listRead(t, { comma: comma, old: true, pairs: p }); b = _listRead(t, { comma: comma, old: false, pairs: p });
+            if (a.ok && !(b.ok && JSON.stringify(a.v) === JSON.stringify(b.v))) e.value = _listWrite(a.v, { comma: comma, pairs: p });
+        });
+        st.value = '62';
+    }
+    function _curveLabel(m) { return 'Pump curve: rate and maximum pressure per line (' + (m ? 'L/min, kPa' : 'gpm, psi') + ')'; }
+    function _gppgLabel(m) { return 'Sensitivity densities, up to 10 (' + (m ? 'kg/L' : 'ppg') + ')'; }   // = the densityLiquid conversion of the lists (5.3 review)
+    function _ggpmLabel(m) { return 'Sensitivity rates, up to 12 (' + (m ? 'L/min' : 'gpm') + ')'; }
+    // the three lists in field units: {curve, ppg, gpm} (null = refused), said = the refusals
+    function _lists() {
+        var o = { said: [] }, sys = _listSys(), old = !_listStamped(), comma = _comma();
+        LIST_IDS.forEach(function (id) {
+            var p = id === 'wk_dk_curve', r = _listRead(_str(id), { comma: comma, old: old, pairs: p }), e = _byId(id);
+            o[p ? 'curve' : id === 'wk_dk_gppg' ? 'ppg' : 'gpm'] = r.ok ? _listConv(r.v, LIST_CATS[id], sys, 'imperial') : null;
+            if (!r.ok) { o.said.push(LIST_NAMES[id] + (p ? ', ' : ': ') + r.text + (p ? ' No pump check until it is corrected.' : ' No table until it is corrected.')); if (e && e.classList) e.classList.add('input-err'); }
+        });
+        if (o.said.length && sys !== _sysNow()) o.said.push('The pump curve and the sensitivity lists stay in ' + (sys === 'metric' ? 'L/min, kPa and kg/L' : 'gpm, psi and ppg') + ' until then.');
+        return o;
+    }
+    // ── 6.2 (docs/V62-PLAN.md 6.1): what was taken from Well Performance. The hidden wk_dk_src holds a record of the take, without its geometry: {v:1, key, label,
+    // md, tvd, pres, kind, inj, hash}. The path itself is in memory only (DK.pulled) and is lost with the page. A record without that path gives no kill rate: the
+    // manual conduit with the tubing of the list above never stands in for it (it would read far too low)
+    var DK_AGAIN = 'take it again, or use the manual conduit.';
+    function _h16(t) { var R = G.WTS_runSnap; try { return R && typeof R.sha256 === 'function' ? String(R.sha256(t)).slice(0, 16) : ''; } catch (e) { return ''; } }
+    // null = nothing was taken; {bad:true} = there is a record and it cannot be read
+    function _dkRec() {
+        var t = _str('wk_dk_src'), k = null, dep = function (v) { return _fin(v) && v > 0 && v <= 60000; };
+        if (!t) return null;
+        try { k = JSON.parse(t); } catch (e) { k = null; }
+        return k && k.v === 1 && ['tubing', 'annulus', 'openhole'].indexOf(k.key) !== -1 && typeof k.label === 'string' && dep(k.md) && dep(k.tvd) && k.tvd <= k.md + 0.02 && (k.pres === null || (_fin(k.pres) && k.pres > 0 && k.pres <= 30000)) &&
+            (k.kind === 'annulus' || k.kind === 'pipe') && (k.inj === 'none' || k.inj === 'pipe') && /^[0-9a-f]{16}$/.test(k.hash) ? k : { bad: true };
+    }
+    function _dkKeep(k) { var e = _byId('wk_dk_src'); if (e) e.value = k ? JSON.stringify(k) : ''; }
+    // the roughness of a path taken from Well Performance: its own, not the one of this page
+    function _dkRough(p) {
+        var a = p.segments.map(function (g) { return g.rough_in; }).filter(_fin), lo = Math.min.apply(null, a), hi = Math.max.apply(null, a), d = function (v) { return _u(v, 'lengthSmall', 4, 'in', 3); };
+        return a.length ? ', roughness of the well model ' + (hi > lo ? d(lo) + ' to ' : '') + d(hi) : '';
+    }
+    function _dkSizes(p) { var d = function (v) { return _u(v, 'lengthSmall', 3, 'in', 1); }; return p.kind === 'annulus' ? 'annulus ' + d(p.d2_in) + ' × ' + d(p.d1_in) : 'pipe ' + d(p.d_in); }
+    // the inputs of WTS_wk_dynamic.compute from the card (blank = the values above); canonical (imperial) inside calcWellKill. refuse = why nothing may be calculated
     function _dkInput(a) {
-        var tub = _tub(_str('wk_tub')), cas = _tub(_str('wk_cas')), errs = [];
-        var tvd = _num('wk_dk_tvd'); if (!_fin(tvd)) tvd = _num('wk_tvd');
-        var md = _num('wk_dk_md'); if (!_fin(md)) md = tvd;
+        // 6.2 (docs/V62-PLAN.md 6.7): while sections from the schematic are in use, also when their record cannot be read or no longer fits, the two lists of sizes above
+        // are never read here: a well of several sizes has no one size, and the lists hold another well's. Everything is typed on this card, or taken from Well Performance
+        var schem = _str('wk_path') !== '', tub = schem ? null : _tub(_str('wk_tub')), cas = schem ? null : _tub(_str('wk_cas')), refuse = [], rec = _dkRec(), pulled = null, notes = [];
+        var tvd = _num('wk_dk_tvd'); if (!_fin(tvd)) tvd = schem ? null : _num('wk_tvd');
+        var md = _num('wk_dk_md'); if (!_fin(md)) md = schem ? null : tvd;
         var rough = _num('wk_rough'); if (!_fin(rough)) rough = 0.0018;
         var kind = _str('wk_dk_path') === 'pipe' ? 'pipe' : 'annulus', path;
         var d2 = _num('wk_dk_d2'), d1 = _num('wk_dk_d1');
@@ -794,12 +1136,40 @@
         var pexit = _num('wk_dk_pexit'); if (!_fin(pexit)) pexit = 0;
         var ppg = _num('wk_dk_ppg'); if (!_fin(ppg)) ppg = (a && a.ok) ? a.kill.used : NaN;
         var rs = _rheoSel(), mu = _num('wk_mu'); if (!_fin(mu)) mu = 2;
-        var fg = _num('wk_fg'), stvd = _num('wk_stvd'), sfg = _num('wk_sfg');
-        if (DK.pulled && DK.pulled.input) { path = DK.pulled.input.path; if (DK.pulled.input.inj && DK.pulled.input.inj.kind !== 'none') inj = DK.pulled.input.inj; tvd = path.tvd_ft; }
+        var fg = _num('wk_fg'), stvd = _num('wk_stvd'), sfg = _num('wk_sfg'), ls = _lists();
+        if (rec && (rec.bad || !DK.pulled || DK.pulled.hash !== rec.hash)) refuse.push(rec.bad ? 'What was taken from Well Performance cannot be read: ' + DK_AGAIN : 'The path was taken from Well Performance and is not kept: ' + DK_AGAIN);
+        else if (rec) {
+            // 6.2: the taken path has its own sizes and depths. What is typed over them afterwards is refused, never left aside; the pressures and the density are inputs.
+            // The take empties the three size fields, so any value there is typed. "Separate line" is used; the other injection paths have no sizes but those of the lists above
+            var ed = [], off = function (id, w) { var v = _num(id); return !(_fin(v) && Math.abs(v - w) <= 0.02); };
+            if (kind !== rec.kind) ed.push('the blowout path');
+            if (off('wk_dk_md', rec.md)) ed.push('the path MD');
+            if (off('wk_dk_tvd', rec.tvd)) ed.push('the path TVD');
+            [['wk_dk_d2', 'the path ID'], ['wk_dk_d1', 'the tubing OD'], ['wk_dk_injd', 'the injection pipe ID']].forEach(function (z) { if (_str(z[0]).trim() !== '') ed.push(z[1]); });
+            if (ik !== rec.inj && ik !== 'none') ed.push('the injection path');
+            if (ed.length) refuse.push('The path taken from Well Performance has its own sizes and depths, and ' + ed.join(', ') + (ed.length > 1 ? ' were' : ' was') + ' changed after the take: ' + DK_AGAIN);
+            pulled = DK.pulled; path = pulled.input.path; tvd = path.tvd_ft;
+            inj = ik === rec.inj && pulled.input.inj ? pulled.input.inj : { kind: 'none' };
+        }
+        // 6.2 (docs/V62-PLAN.md 6.3): nothing is pumped down the pipe that is blowing out. The kill rate stays, the pump rows go, and it is said; the select is not changed
+        if (!rec && kind === 'pipe' && ik === 'pipe') { inj = { kind: 'none' }; notes.push('The pipe is the blowout path: nothing is pumped down it, and no pump pressure is worked out.' + (_fin(injd) ? ' The injection pipe ID of ' + _u(injd, 'lengthSmall', 3, 'in', 1) + ' is not used.' : '')); }
+        if (schem) {
+            var wr = _pathRec(), miss = [];
+            if (!rec) {
+                if (!_fin(d2)) miss.push(kind === 'annulus' ? 'casing ID' : 'path ID');
+                if (kind === 'annulus' && !_fin(d1)) miss.push('tubing OD');
+                if (md === null) miss.push('path MD');
+                if (tvd === null) miss.push('path TVD');
+                if (inj.kind === 'pipe' && !_fin(injd)) miss.push('injection pipe ID');
+                if (miss.length) refuse.push('Enter the diameters and the depth here: the tubing has several sizes. Missing: ' + miss.join(', ') + '.');
+                if (ik === 'annulus') refuse.push((wr && !wr.bad ? 'The packer at ' + _u(wr.path.packer.md, 'length', 2, 'ft', 2) + ' closes the annulus' : 'The annulus has no sizes on this card') + ': choose another injection path.');
+            }
+            if (wr && !wr.bad) _examples(wr, (_fin(_num('wk_dk_pres')) ? [] : ['pres']).concat('fg')).forEach(function (x) { notes.push(x.text); });
+        }
         return { input: { path: path, p_res_psig: pres, p_exit_psig: pexit, kill_ppg: ppg, rheo: rs.spec || { model: 'newtonian', mu_cp: mu }, inj: inj,
-                 pump: { curve: _curve(), hhpMax: _fin(_num('wk_dk_hhp')) ? _num('wk_dk_hhp') : null },
+                 pump: { curve: ls.curve || [], hhpMax: _fin(_num('wk_dk_hhp')) ? _num('wk_dk_hhp') : null },
                  frac: { fg_ppg: _fin(fg) ? fg : null, tvd_ft: tvd, shoe: (_fin(stvd) && stvd > 0 && _fin(sfg)) ? { tvd_ft: stvd, sfg_ppg: sfg } : null },
-                 grid: { ppg: _lst('wk_dk_gppg'), gpm: _lst('wk_dk_ggpm') } }, rheoWarn: rs.warn, errs: errs };
+                 grid: ls.ppg && ls.gpm ? { ppg: ls.ppg, gpm: ls.gpm } : { ppg: [], gpm: [] } }, rheoWarn: rs.warn, refuse: refuse, notes: notes, pulled: pulled, lists: ls };
     }
     function _dkOpen() { var e = _byId('wk_dk_on'); return !!(e && e.checked); }
     function _dkToggle() {
@@ -821,19 +1191,19 @@
         var res = _byId('wk_dkres'); if (!res) return null;
         var D = G.WTS_wk_dynamic;
         if (!D || D.NOT_BUILT || typeof D.compute !== 'function') { res.innerHTML = _warn('The dynamic kill engine is not loaded.'); return null; }
-        var x = _dkInput(a), r = D.compute(x.input);
+        var x = _dkInput(a), r = x.refuse.length ? { ok: false, code: 'PATH', errors: x.refuse, warnings: [], verified: false, label: DK_LABEL } : D.compute(x.input);
         G.WTS_state = G.WTS_state || {};
-        G.WTS_state.wkdyn = { ts: Date.now(), input: x.input, result: r, pulled: DK.pulled ? { pathKey: DK.pulled.pathKey, label: DK.pulled.label } : null };
+        G.WTS_state.wkdyn = { ts: Date.now(), input: x.input, result: r, pulled: x.pulled ? { pathKey: x.pulled.pathKey, label: x.pulled.label } : null };
         _paintDyn(r, x);
         return r;
     }
     function _paintDyn(r, x) {
         var res = _byId('wk_dkres'); if (!res) return;
         var P = function (v) { return _u(v, 'pressure', 0, 'psi'); }, Q = function (v) { return _u(v, 'liquidRateSmall', 1, 'gpm', 0); };
-        var D3 = function (v) { return _u(v, 'lengthSmall', 3, 'in', 1); };
         var QV = function (kk) { return _metric() ? _fmt(kk.gpm * 0.003785411784, 3) + ' m³/min' : _fmt(kk.bpm, 2) + ' bbl/min'; };
         var h = '';
         if (x.rheoWarn) h += _warn(_esc(x.rheoWarn));
+        x.lists.said.forEach(function (t) { h += _warn(_esc(t)); });
         if (!r || !r.ok) {
             res.innerHTML = h + '<div class="val-error"><strong>Dynamic kill:</strong><ul>' + ((r && r.errors) || ['no result']).map(function (e) { return '<li>' + _esc(e) + '</li>'; }).join('') + '</ul></div>';
             res.setAttribute('data-done', '1'); return;
@@ -846,22 +1216,26 @@
         if (m && m.pumpOk === true) v += _ok('The pump delivers the kill rate: ' + P(m.pPump) + ' needed, ' + P(m.pMaxPump) + ' available.');
         else if (m && m.pumpOk === false) v += _bad('The pump cannot deliver the kill rate: ' + P(m.pPump) + ' needed' + (m.pMaxPump != null ? ', ' + P(m.pMaxPump) + ' available' : '') + '.');
         else if (m && m.pPump != null) v += _warn('No pump-curve data at the kill rate.');
+        x.notes.forEach(function (t) { v += _warn(_esc(t)); });
         if (r.frac && r.frac.perfs) v += r.frac.perfs.ok ? _ok('Bottomhole pressure ' + P(r.frac.perfs.p) + ' stays below the fracture pressure at the perforations (' + P(r.frac.perfs.limit) + ').') : _bad('Bottomhole pressure ' + P(r.frac.perfs.p) + ' exceeds the fracture pressure at the perforations (' + P(r.frac.perfs.limit) + ').');
         if (r.frac && r.frac.shoe) v += r.frac.shoe.ok ? _ok('Shoe pressure ' + P(r.frac.shoe.p) + ' below its fracture limit (' + P(r.frac.shoe.limit) + ').') : _bad('Shoe pressure ' + P(r.frac.shoe.p) + ' above its fracture limit (' + P(r.frac.shoe.limit) + ').');
         var ms = (m && m.pPump != null) ? _maasp() : null;
         h += '<div class="rbox"><div class="rbox-title">Dynamic Kill</div>' +
-            (DK.pulled ? _row('Blowout path', 'Well Performance ' + _esc(DK.pulled.label || DK.pulled.pathKey) + ' (' + inp.path.segments.length + ' segments)') : _row('Blowout path', inp.path.kind === 'annulus' ? 'annulus ' + D3(inp.path.d2_in) + ' × ' + D3(inp.path.d1_in) : 'pipe ' + D3(inp.path.d_in))) +
+            _row('Blowout path', x.pulled ? 'Well Performance ' + _esc(x.pulled.label || x.pulled.pathKey) + ' (' + inp.path.segments.length + ' segments' + _dkRough(inp.path) + ')' : _dkSizes(inp.path)) +
             _row('Static kill density', _ppgTriple(r.staticKill.ppg)) +
             _row('Static kill density rounded up', _metric() ? _ppgMet(r.staticKill.ppgUp) : _fixed(r.staticKill.ppgUp, 1) + ' ppg') +
             _row('Kill fluid hydrostatic', P(r.hyd_psi)) +
             (k ? _row('Minimum kill rate', Q(k.gpm) + ' · ' + QV(k)) + _row('Blowout path at the kill rate: regime / Reynolds number', String(k.regime || '—') + ' / ' + _fmt(k.nre, 0)) : '') +
             (m ? _row('BHP at the kill rate', P(m.bhp)) + (m.pPump != null ? _row('Pump pressure at the kill rate', P(m.pPump)) + _row('Hydraulic power', _u(m.hhp, 'power', 0, 'hp')) : '') +
                 (m.pMaxPump != null ? _row('Pump curve maximum at the kill rate', P(m.pMaxPump)) : '') : '') +
+            // what the lists were read as (6.2 lists only: a page of 6.1 keeps its rows)
+            (_listStamped() && x.lists.curve && x.lists.curve.length ? _row('Pump curve used', x.lists.curve.slice().sort(function (p, q) { return p[0] - q[0]; }).slice(0, 12).map(function (p) { return Q(p[0]) + ' at ' + P(p[1]); }).join('; ')) : '') +
+            (_listStamped() && r.grid && r.grid.length ? _row('Densities used', r.grid.map(function (g) { return _ppgMet(g.ppg); }).join(', ')) + _row('Rates used', r.grid[0].rows.map(function (z) { return Q(z.gpm); }).join(', ') || 'none') : '') +
             (r.qMaxPump ? _row('Largest rate the pump delivers', Q(r.qMaxPump.gpm) + ' at ' + P(r.qMaxPump.p) + (r.qMaxPump.atEnd ? ' (end of the curve)' : '')) : '') +
             (ms ? ms.map(function (an) { return _row('Pump pressure against MAASP annulus ' + _esc(an.name), P(m.pPump) + ' vs ' + P(an.maasp_psi) + (m.pPump > an.maasp_psi ? ' — above' : ' — below')); }).join('') : '') +
             v;
         (r.warnings || []).forEach(function (w) {
-            if (w.code === 'RTURB_NOTE') return;
+            if (w.code === 'RTURB_NOTE' || (w.code === 'NO_CURVE' && !x.lists.curve)) return;
             if (w.code === 'GRID_RANGE') { h += _warn('Sensitivity densities outside ' + _ppgMet(6) + ' … ' + _ppgMet(25) + ' and rates outside 0 … ' + Q(20000) + ' (or beyond the first 10 densities / 12 rates) are left out of the grid (' + w.n + ' entr' + (w.n === 1 ? 'y' : 'ies') + ').'); return; }
             h += _warn(_esc(w.msg));
         });
@@ -914,21 +1288,38 @@
     function _dkPull() {
         var D = G.WTS_wk_dynamic, Mm = G.WTS_wp_model, msg = _byId('wk_dk_pullmsg');
         var say = function (t) { if (msg) msg.innerHTML = t; };
+        DK.say = null;
         if (!D || D.NOT_BUILT || !Mm || typeof Mm.read !== 'function') { say(_warn('Well Performance is not loaded.')); return; }
         var S = G.WTS_state && G.WTS_state.wcd, wr = S && S.result && S.result.ok && !S.stale ? S.result : null, key = _str('wk_dk_wpath');
         var staleNote = (S && S.result && S.stale) ? _warn('The last worst-case discharge run is from previous inputs: it is not used; the path is taken from the stored well model.') : '';
         if (key === 'auto' || !key) key = wr && wr.maxP10 ? wr.maxP10.key : 'tubing';
         var r = D.fromWcd(wr, Mm.read(), key);
         if (!r || !r.ok) { say(_bad(_esc((r && r.errors && r.errors[0]) || 'The path could not be taken from the well model.'))); return; }
-        DK.pulled = { input: r.input, pathKey: r.pathKey, label: r.label || r.pathKey };
+        // the first segment of an annulus path can be the bore below the tubing: the path is an annulus when any part of it is
+        var ip = r.input.path, kind = ip.segments.some(function (g) { return g.kind === 'annulus'; }) ? 'annulus' : 'pipe', lb = String(r.label || r.pathKey).slice(0, 60), h = _h16(JSON.stringify([ip, r.input.inj]));
+        if (!h) { say(_warn('The take cannot be recorded (the run-snapshot engine is not loaded): nothing was taken.')); return; }
+        DK.pulled = { input: r.input, pathKey: r.pathKey, label: lb, hash: h };
         var U = G.WTS_units, set = function (id, v) { var e = _byId(id); if (!e || !_fin(v)) return; var ap = U && U.applyCanonical ? U.applyCanonical(e, v) : null; if (ap === null) e.value = String(Math.round(v * 1000) / 1000); };
         set('wk_dk_pres', r.input.p_res_psig); set('wk_dk_pexit', 0); set('wk_dk_md', r.input.path.md_ft); set('wk_dk_tvd', r.input.path.tvd_ft);
-        var pe = _byId('wk_dk_path'); if (pe) pe.value = r.input.path.kind === 'annulus' ? 'annulus' : 'pipe';
-        say(_ok('Path taken from Well Performance: ' + _esc(r.label || r.pathKey) + ' (' + r.input.path.segments.length + ' segments, friction on MD, gravity on TVD); reservoir pressure ' + _u(r.input.p_res_psig, 'pressure', 0, 'psi') + ' (p̄r − 14.696), exit 0.') +
-            staleNote + (r.warnings || []).map(function (w) { return _warn(_esc(w.msg)); }).join('') + (r.wcdRate ? _row('Worst-case discharge base rate on this path', _fmt(r.wcdRate.q, 0) + ' ' + _esc(r.wcdRate.unit || '')) : ''));
+        var pe = _byId('wk_dk_path'); if (pe) pe.value = kind;
+        // the injection of the hand-off; the size fields are emptied, because the path has several sizes (6.2)
+        var ie = _byId('wk_dk_inj'); if (ie) ie.value = r.input.inj && r.input.inj.kind === 'pipe' ? 'pipe' : 'none';
+        ['wk_dk_d2', 'wk_dk_d1', 'wk_dk_injd'].forEach(function (id) { var e = _byId(id); if (e) e.value = ''; });
+        if (!_fin(r.input.p_res_psig)) staleNote += _warn('The well model has no reservoir pressure: the one on this card is used. Check it.');
+        _dkKeep({ v: 1, key: r.pathKey, label: lb, md: ip.md_ft, tvd: ip.tvd_ft, pres: _fin(r.input.p_res_psig) ? r.input.p_res_psig : null, kind: kind, inj: r.input.inj && r.input.inj.kind === 'pipe' ? 'pipe' : 'none', hash: h });
+        DK.say = function () { return _ok('Path taken from Well Performance: ' + _esc(r.label || r.pathKey) + ' (' + r.input.path.segments.length + ' segments, friction on MD, gravity on TVD); reservoir pressure ' + _u(r.input.p_res_psig, 'pressure', 0, 'psi') + ' (p̄r − 14.696), exit 0.') +
+            staleNote + (r.warnings || []).map(function (w) { return _warn(_esc(w.msg)); }).join('') + (r.wcdRate ? _row('Worst-case discharge base rate on this path', _fmt(r.wcdRate.q, 0) + ' ' + _esc(r.wcdRate.unit || '')) : ''); };
+        say(DK.say());
         G.calcWellKill();
     }
-    function _dkUnpull() { DK.pulled = null; var m = _byId('wk_dk_pullmsg'); if (m) m.innerHTML = ''; G.calcWellKill(); }
+    function _dkUnpull() {
+        var had = !!_str('wk_dk_src') || !!DK.pulled, m = _byId('wk_dk_pullmsg');
+        DK.pulled = null; _dkKeep(null);
+        var p = had ? _canon(function () { return _dkInput(null).input.path; }) : null;
+        DK.say = !had ? null : function () { return '<div style="font-size:12px;color:var(--text2)">Manual conduit: ' + _esc((p.kind === 'annulus' ? p.d2_in && p.d1_in : p.d_in) ? _dkSizes(p) : 'the sizes typed on this card') + '. The depths and the pressure stay as they were taken.</div>'; };
+        if (m) m.innerHTML = DK.say ? DK.say() : '';
+        G.calcWellKill();
+    }
     function _dkHtml() {
         var ph = ' placeholder="blank = from above"';
         return '<div class="card rp-skip" id="wk_dkcard"><div class="card-title">Dynamic Kill</div>' +
@@ -944,11 +1335,11 @@
             _fg('wk_dk_ppg', 'Kill fluid density, blank = kill fluid used (ppg)', '', ' min="0"' + ph) +
             _sel('wk_dk_inj', 'Injection path', [{ v: 'pipe', t: 'Down the tubing (out of its bottom)' }, { v: 'annulus', t: 'Down the annulus' }, { v: 'none', t: 'Separate line (no pump pressure)' }], 'pipe') +
             _fg('wk_dk_injd', 'Injection pipe ID, blank = tubing ID (in)', '', ' min="0"' + ph) +
-            '<div class="fg-item"><label for="wk_dk_curve">' + _curveLabel() + '</label><textarea id="wk_dk_curve" rows="4" placeholder="200 5000&#10;400 4500&#10;600 3500&#10;800 2500"></textarea></div>' +
+            '<div class="fg-item"><label for="wk_dk_curve">' + _curveLabel(_metric()) + '</label><textarea id="wk_dk_curve" rows="4" placeholder="200 5000&#10;400 4500&#10;600 3500&#10;800 2500"></textarea></div>' +
             _fg('wk_dk_hhp', 'Pump hydraulic power limit, optional (hp)', '', ' min="0"') +
-            '<div class="fg-item"><label for="wk_dk_gppg">' + _gppgLabel() + '</label><input type="text" id="wk_dk_gppg" value="" placeholder="9 9.5 10"></div>' +
-            '<div class="fg-item"><label for="wk_dk_ggpm">' + _ggpmLabel() + '</label><input type="text" id="wk_dk_ggpm" value="" placeholder="300 600 900"></div>' +
-            '<div class="rp-skip" style="display:none" aria-hidden="true"><input type="text" id="wk_dk_lsys" tabindex="-1" autocomplete="off" value="' + _sysNow() + '"></div>' +
+            '<div class="fg-item"><label for="wk_dk_gppg">' + _gppgLabel(_metric()) + '</label><input type="text" id="wk_dk_gppg" value="" data-no-decimal-comma placeholder="9 9.5 10"></div>' +
+            '<div class="fg-item"><label for="wk_dk_ggpm">' + _ggpmLabel(_metric()) + '</label><input type="text" id="wk_dk_ggpm" value="" data-no-decimal-comma placeholder="300 600 900"></div>' +
+            '<div class="rp-skip" style="display:none" aria-hidden="true"><input type="text" id="wk_dk_lsys" tabindex="-1" autocomplete="off" value="' + _sysNow() + '"><input type="text" id="wk_dk_lfmt" tabindex="-1" autocomplete="off" value=""><input type="text" id="wk_dk_src" tabindex="-1" autocomplete="off" value=""></div>' +
             _sel('wk_dk_wpath', 'Well Performance path to take', [{ v: 'auto', t: 'Highest P10 of the last run (else tubing)' }, { v: 'tubing', t: 'Tubing' }, { v: 'annulus', t: 'Annulus' }, { v: 'openhole', t: 'Open hole' }], 'auto') +
             '</div><div class="btn-row"><button class="btn btn-secondary" id="wk_dk_pull" type="button">Take the Well Performance worst case</button>' +
             '<button class="btn btn-secondary" id="wk_dk_unpull" type="button">Use the manual conduit</button>' +
@@ -958,7 +1349,8 @@
 
     function render(body) {
         if (!body) return;
-        DK.pulled = null;                        // 5.3/L2: a pulled path is never kept across a render (a revisit, a well switch, a project open)
+        WKP = { ask: null, said: '' };
+        DK.pulled = null; DK.say = null;         // 5.3/L2: a pulled path is never kept across a render (a revisit, a well switch, a project open); its record is (6.2), and refuses
         var t = _byId('pgTitle'), s = _byId('pgSub');
         if (t) t.textContent = TITLE;
         if (s) s.textContent = SUB;
@@ -978,8 +1370,8 @@
             _fg('wk_sfg', 'Fracture gradient at shoe, EMW (ppg)', '', ' min="0"') +
             '</div></div>' +
             '<div class="card"><div class="card-title">Completion &amp; Pumping</div><div class="fg">' +
-            _sel('wk_tub', 'Tubing', _tubOpts(), 'tubing-2.875-6.5') +
-            _sel('wk_cas', 'Casing / liner below packer', _casOpts(), 'casing-7-29') +
+            _sel('wk_tub', 'Tubing<span id="wk_tub_nu" style="text-transform:none;font-weight:400"></span>', _tubOpts(), 'tubing-2.875-6.5') +
+            _sel('wk_cas', 'Casing / liner below packer<span id="wk_cas_nu" style="text-transform:none;font-weight:400"></span>', _casOpts(), 'casing-7-29') +
             _fg('wk_pmd', 'Packer MD (ft)', '9800', ' min="0"') +
             _fg('wk_ptvd', 'Packer TVD (ft)', '9620', ' min="0"') +
             _fg('wk_tmd', 'Top perforation MD (ft)', '10150', ' min="0"') +
@@ -994,7 +1386,9 @@
             _fg('wk_rough', 'Pipe roughness (in)', '0.0018', ' min="0"') +
             '<div class="fg-item rp-skip"><label for="wk_rheo">Kill fluid rheology for friction</label><select id="wk_rheo"><option value="newtonian" selected>Newtonian, the viscosity above</option><option value="fluid">A fluid from the project list (provisional)</option></select></div>' +
             '<div class="fg-item rp-skip"><label for="wk_rh_fluid">Fluid (Cement &amp; Completion Fluids list)</label><select id="wk_rh_fluid">' + _fluidOpts() + '</select></div>' +
-            '</div>' + btn('wk_calc') + '</div>' +
+            '</div><div class="rp-skip" style="display:none" aria-hidden="true"><input type="text" id="wk_path" tabindex="-1" autocomplete="off" value=""></div>' +
+            '<div class="btn-row"><button class="btn btn-primary" id="wk_calc" onclick="calcWellKill()">Calculate</button><button type="button" class="btn btn-secondary" id="wk_take">Take from the schematic</button></div>' +
+            '<div class="rp-skip" id="wk_take_box" aria-live="polite"></div></div>' +
             '<div class="card"><div class="card-title">Liquid / Mixed Gradient</div><div class="fg">' +
             _sel('wk_gdir', 'Pressure given at', [{ v: 's2b', t: 'Surface, find bottomhole' }, { v: 'b2s', t: 'Bottomhole, find surface' }], 's2b') +
             _fg('wk_gp', 'Known pressure (psig)', '1500', ' min="0"') +
@@ -1017,13 +1411,28 @@
         var root = _byId('wk_root');
         if (root && root.addEventListener) {
             root.addEventListener('change', function (e) {
-                if (e && e.target && /^wk_/.test(e.target.id || '')) G.calcWellKill();
+                var id = e && e.target ? String(e.target.id || '') : '';
+                if (LIST_CATS[id]) _listEdited(id);      // an edit by hand: saved values are put back without events (hooks.silent below)
+                if (/^wk_/.test(id)) { WKP.said = ''; G.calcWellKill(); }
             });
         }
         if (root && root.addEventListener) {
             root.addEventListener('click', function (e) {
-                var t = e && e.target; if (!t || !t.id) return;
+                var t = e && e.target, pick = t && t.getAttribute ? t.getAttribute('data-wk-pick') : null, own = t && t.getAttribute ? t.getAttribute('data-wk-own') : null;
+                if (pick !== null && WKP.ask) {
+                    var c = WKP.ask.asks.filter(function (x) { return x.choices; })[0], x = c && c.choices[+pick], o = WKP.ask.o;
+                    if (x) _canon(function () { _takeSchem({ flow: x.flow !== undefined ? x.flow : o.flow, packer: x.packer !== undefined ? x.packer : o.packer, confirmed: [] }); });
+                    return;
+                }
+                if (own) { var k = _pathRec(); if (k && !k.bad) { k.confirmed = k.confirmed.concat(['val:' + own]); _keepPath(k); G.calcWellKill(); } return; }
+                if (!t || !t.id) return;
                 if (t.id === 'wk_dk_pull') _dkPull(); else if (t.id === 'wk_dk_unpull') _dkUnpull();
+                else if (t.id === 'wk_take' || t.id === 'wk_again') _canon(function () { _takeSchem(); });
+                else if (t.id === 'wk_clear' || t.id === 'wk_src_clear') _canon(_pathClear);
+                else if (t.id === 'wk_take_no') _canon(function () { WKP.ask = null; WKP.said = ''; _pathUi(_pathState()); });
+                else if (t.id === 'wk_take_yes' && WKP.ask) _canon(function () { var q = WKP.ask; _takeSchem({ flow: q.o.flow, packer: q.o.packer, confirmed: q.o.confirmed.concat(q.asks.map(function (x) { return x.key; })) }); });
+                // the two buttons in the results: what happens next stands above them, beside the inputs
+                if (t.id === 'wk_again' || t.id === 'wk_clear') { var bx = _byId('wk_take_box'); if (bx && bx.scrollIntoView) bx.scrollIntoView({ block: 'center' }); }
             });
         }
         G.calcWellKill();
@@ -1041,11 +1450,15 @@
         badge: 'Well control',
         bc: 'dc-b-orange',
         desc: 'Kill-weight fluid, bullhead volumes and strokes, fracture-limited surface pressure, U-tube check, brine guide and gradients.',
+        // the saved values are put back without events and calculated once, when all of them are there: a list is never read with the unit or the stamp of another (6.2)
+        hooks: { silent: true, after: function () { G.calcWellKill(); } },
         render: function (body) { return G.renderWellKill(body); }
     };
 
     // Unit flip: recalculate a page that has already shown results.
     if (typeof document !== 'undefined' && document.addEventListener) {
+        // 6.2: the message under the buttons of Dynamic Kill names a size or a pressure: written again in the units of now
+        document.addEventListener('wts:unit-system-changed', function () { var m = _byId('wk_dk_pullmsg'); if (m && DK.say) m.innerHTML = DK.say(); });
         document.addEventListener('wts:unit-system-changed', function () {
             var ids = ['wk_res', 'wk_gres'];
             for (var n = 0; n < ids.length; n++) {
@@ -1053,6 +1466,12 @@
                 if (r && r.getAttribute && r.getAttribute('data-done') === '1') { G.calcWellKill(); return; }
             }
         });
+        document.addEventListener('wts:unit-system-changed', function () {
+            // open questions and the last message name depths: written again in the units of now, or taken away
+            WKP.said = ''; if (_byId('wk_take_box')) _canon(function () { if (WKP.ask) _takeSchem(WKP.ask.o); else _pathUi(_pathState()); });
+        });
+        // the lists of another well or project were typed under a setting of the decimal comma that is not known here
+        ['wts:well-changed', 'wts:project-loaded', 'wts:project-new'].forEach(function (t) { document.addEventListener(t, function () { DK.seen = {}; }); });
     }
 })();
 

@@ -105,12 +105,15 @@ module.exports = [
           openPage(a); a.win.calcWellKill(); a.flush(10);
           const m = a.win.collectPageReport(a.el('pgBody'), { charts: false });
           const t = String(a.el('pgBody').textContent);
-          return { m: JSON.stringify({ title: m.title, inputs: m.inputs, results: m.results, notes: m.notes }), nan: /NaN|Infinity|undefined/.test(t), card: !!a.el('wk_dkcard') };
+          // 6.2 (docs/V62-PLAN.md 6.6 and 11.1, changed on purpose): the depths the page opens with show one more line under the schedule; everything else is the 5.2 report
+          const more = (i) => i.type === 'note' && i.text === '⚠ The true vertical depth grows more than the measured depth between packer and perforations: check these depths.', lines = m.results.reduce((n, s) => n + s.items.filter(more).length, 0);
+          m.results.forEach((s) => { s.items = s.items.filter((i) => !more(i)); });
+          return { lines, m: JSON.stringify({ title: m.title, inputs: m.inputs, results: m.results, notes: m.notes }), nan: /NaN|Infinity|undefined/.test(t), card: !!a.el('wk_dkcard') };
         } finally { if (a.dispose) a.dispose(); }
       };
       const f = model({ '48-calc-wellkill.js': FROZEN }), c = model();
       assert.ok(c.card && !f.card, 'the card exists on the 5.3 page only');
-      assert.strictEqual(c.m, f.m, 'same report model');
+      assert.strictEqual(c.m, f.m, 'same report model'); assert.deepStrictEqual([c.lines, f.lines], [1, 0], 'the one line of 6.2');
       assert.ok(!c.nan, 'no NaN / Infinity / undefined on the page');
     },
   },
@@ -173,11 +176,14 @@ module.exports = [
       assert.ok(W.WTS_state.wkdyn.result.ok && W.WTS_state.wkdyn.result.minRate, 'kill rate on the pulled path: ' + JSON.stringify(W.WTS_state.wkdyn.result.errors));
       app.click('wk_dk_unpull'); app.flush(10);
       assert.ok(!W.WTS_state.wkdyn.pulled, 'manual conduit again');
-      // a pulled path never survives a re-render (revisit / well switch / project open): the manual conduit is used again
+      // a pulled path never survives a re-render (revisit / well switch / project open). 6.2 (docs/V62-PLAN.md 6.1, pin changed on purpose): no kill rate until it is
+      // taken again or the manual conduit is chosen; before, the manual conduit was used without a word
       app.click('wk_dk_pull'); app.flush(10);
       assert.ok(W.WTS_state.wkdyn.pulled, 'pulled again');
       openPage(app); app.flush(50); W.calcWellKill(); app.flush(10);
-      assert.ok(!W.WTS_state.wkdyn.pulled && !W.WTS_state.wkdyn.input.path.segments, 'after a re-render the manual conduit is used');
+      assert.ok(!W.WTS_state.wkdyn.pulled && !W.WTS_state.wkdyn.input.path.segments, 'after a re-render the path is gone');
+      assert.ok(W.WTS_state.wkdyn.result.ok === false && !W.WTS_state.wkdyn.result.minRate && /is not kept: take it again, or use the manual conduit/.test(app.el('wk_dkres').textContent), 'and no kill rate is shown');
+      app.click('wk_dk_unpull'); app.flush(10); assert.ok(W.WTS_state.wkdyn.result.ok && !W.WTS_state.wkdyn.input.path.segments, 'the manual conduit on request');
       // methods register: the bullhead rheology row and the dynamic kill row, provisional, no register warning about them
       const reg = W.WTS_methods.list().filter((e) => e.key === 'wk.bullhead.rheology' || e.key === 'wk.dynamic.killfluidonly');
       assert.strictEqual(reg.length, 2); assert.ok(reg.every((e) => e.status === 'provisional' && e.isDefault === false));
