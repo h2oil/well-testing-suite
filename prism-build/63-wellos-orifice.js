@@ -103,7 +103,7 @@ function resHtml(S) {
     var h = '<div class="rbox"><div class="rbox-title">Surge tank gas (orifice, AGA-3)</div>' +
         row('Gas rate', rate) +
         row('Beta (d ÷ D)', isNum(r.beta) ? fmt(+r.beta.toFixed(4)) : '—') +
-        row('Cumulative gas', cumTxt(cm ? cm.mscf : null) + (cm && cm.spanMs >= 60000 ? ' (since ' + hm(cm.since) + ', covers ' + durTxt(cm.coveredMs) + ' of ' + durTxt(cm.spanMs) + (cm.gaps ? ', ' + cm.gaps + ' gap(s)' : '') + ')' : '')) +
+        row('Cumulative gas', cumTxt(cm ? cm.mscf : null) + (cm && isNum(cm.mscf) && cm.spanMs >= 60000 ? ' (since ' + hm(cm.since) + ', covers ' + durTxt(cm.coveredMs) + ' of ' + durTxt(cm.spanMs) + (cm.gaps ? ', ' + cm.gaps + ' gap(s)' : '') + ')' : '')) +
         row('Readings used', 'DP ' + uvs(r.hw, 'pressureSmall60', 'inH2O') + tg('dp') + ', P ' + uvs(r.ps, 'pressureG', 'psig') + tg('ps') + ', T ' + uvs(r.tf, 'temperature', '°F') + tg('tf')) +
         row('Entry in force', 'bore ' + entTxt(en.bore_in) + ', pipe ID ' + entTxt(en.pipeId_in) + ', SG ' + fmt(en.sg != null ? en.sg : O().SG_DEFAULT) + (en.sg == null ? ' (default)' : '') + ', flange taps' + (isNum(en.since) ? ' since ' + hm(en.since) : '')) +
         ((r.notes || []).length ? row('AGA-3 notes', r.notes.slice(0, 3).join(' · ').slice(0, 280)) : '') + '</div>';

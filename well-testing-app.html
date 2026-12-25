@@ -56969,13 +56969,16 @@ _registerPanel(6, {
     // A comma that is no thousands comma ("1,5", "150,5 bar"; 1,5 switched off): refused, with the other reading on one button.
     function _entryComma(num, rest) {
         num = String(num).trim().replace(/^−/, '-').replace(/^([-+])\s+/, '$1');
+        // "1.500.000": the same mark twice, groups of three, and not the mark of the number format in force
+        var g = /^([-+]?)(\d{1,3}([.,])\d{3}(?:\3\d{3})+)$/.exec(num), w = g ? (g[1] === '-' ? '-' : '') + g[2].replace(/[.,]/g, '') + (rest ? ' ' + rest : '') : '';
+        if (g) return _entryErr('“' + num + '” does not fit the number format ' + (_entryDc() ? '1234,5' : '1,234.5') + '.', [{ unit: 'Take it as ' + w, text: w, take: true }]);
         if (_entryDc() || num.indexOf(',') === -1) return null;
         var m = /^([-+]?)(\d{1,3}(?:\.\d{3})+|\d*),(\d+)$/.exec(num), v = m ? (m[1] === '-' ? '-' : '') + (m[2].replace(/\./g, '').replace(/^0+(?=\d)/, '') || '0') + '.' + m[3] + (rest ? ' ' + rest : '') : '';
         return _entryErr('“' + num + '” does not fit the number format 1,234.5. The 1,5 button in the header switches the decimal comma on.', m ? [{ unit: 'Take it as ' + v, text: v, take: true }] : null);
     }
     // text that a number can still come out of: "-", "1,", "9-5/" where fractions are read
     function _entryGoOn(t, frac) {
-        if (!/^[-+−]\s*$/.test(t) && !(!_entryDc() && /^[-+−]?\s*\d[\d,.]*,$/.test(t)) && !(frac && /^\d+[\s-]+\d*\s*\/?$|^\d+\s*\/$/.test(t))) return null;
+        if (!/^[-+−]\s*$/.test(t) && !(!_entryDc() && /^[-+−]?\s*\d[\d,.]*,$/.test(t)) && !/^[-+−]?\s*\d*[.,]\d[\d.,]*[.,]$/.test(t) && !(frac && /^\d+[\s-]+\d*\s*\/?$|^\d+\s*\/$/.test(t))) return null;
         var e = _entryErr('Go on with the number.'); e.partial = true; return e;
     }
     // "64" and "10³ Sm³" start with a digit: they are a unit only after a space ("20 64ths"), never the end of a number ("164")
@@ -57102,6 +57105,14 @@ _registerPanel(6, {
     var _ue = null;                      // {el, spec, ov, inp, …} while it is open
     var _ueT = typeof WeakMap === 'function' ? new WeakMap() : null;   // number field → {v, memo}: the value before the edit that is going on
     function _isNumEl(t) { return !!(t && t.nodeType === 1 && String(t.localName || t.tagName || '').toLowerCase() === 'input' && String(t.getAttribute('type') || '').toLowerCase() === 'number'); }
+    // "Design P" with "kPa(g)" on the line below it → "Design P (kPa(g))"
+    function _headText(c) {
+        var a = '', b = '', br = false;
+        [].slice.call(c.childNodes || []).forEach(function (n) { var k = String(n.localName || '').toLowerCase(); if (k === 'br' || (k === 'div' && a.trim())) { br = true; b += k === 'br' ? ' ' : ' ' + n.textContent; } else if (br) b += n.textContent || ''; else a += n.textContent || ''; });
+        if (!br) return c.textContent || '';
+        a = a.trim(); b = b.trim();
+        return a && b && _isUnitName(b) ? a + ' (' + b + ')' : a + ' ' + b;
+    }
     function _entryLabel(el) {
         var td = el.closest ? el.closest('td, th') : null, l = null, s = '';
         try { l = (el.id && document.querySelector('label[for="' + el.id + '"]')) || (el.closest && el.closest('label')) || (td ? null : _findLabelFor(el)); } catch (e) { l = null; }
@@ -57109,7 +57120,7 @@ _registerPanel(6, {
             var tb = td.closest('table'), h = tb && tb.rows && tb.rows[0] && tb.rows[0].cells ? tb.rows[0].cells[td.cellIndex] : null;
             if (h && h !== td) l = h;
         }
-        if (l) { var c = l.cloneNode(true); try { [].slice.call(c.querySelectorAll('button, input, select, [class*="help"], [class*="chip"], [data-badge-for]')).forEach(function (n) { n.remove(); }); } catch (e) {} s = c.textContent || ''; }
+        if (l) { var c = l.cloneNode(true); try { [].slice.call(c.querySelectorAll('button, input, select, [class*="help"], [class*="chip"], [data-badge-for]')).forEach(function (n) { n.remove(); }); } catch (e) {} s = _headText(c); }
         if (!s && el.getAttribute) s = el.getAttribute('aria-label') || el.getAttribute('placeholder') || '';
         return s.replace(/\s+/g, ' ').trim();
     }
@@ -57236,6 +57247,11 @@ _registerPanel(6, {
         if (o[cat] !== unit) { o[cat] = unit; _lsSet(UE_KEY, JSON.stringify(o)); }
         return unit;
     }
+    function _ueCalc() {                 // where the page's Calculate buttons are
+        var pg = _byId('pgBody'), L = [];
+        try { L = pg ? [].slice.call(pg.querySelectorAll('button[onclick]')) : []; } catch (e) { L = []; }
+        return L.filter(function (b) { return /^\s*(window\.)?calc/.test(b.getAttribute('onclick') || ''); }).map(function (b) { return b.getBoundingClientRect(); }).filter(function (q) { return q.width > 0 && q.height > 0; });
+    }
     function _uePlace() {
         if (!_ue) return;
         var r = _ue.el.getBoundingClientRect(), W = G.innerWidth || 1280, H = G.innerHeight || 800, b = _ue.ov.getBoundingClientRect(), vv = G.visualViewport;
@@ -57245,6 +57261,12 @@ _registerPanel(6, {
         var w = b.width || 300, h = b.height || 190, x = Math.max(8, Math.min(r.left, W - w - 8)), y = r.bottom + 4;
         if (y + h > H - B) y = r.top - h - 4 >= T ? r.top - h - 4 : H - h - B;
         y = Math.max(T, Math.min(y, H - h - B));      // the field scrolled out of the window: the box stays in it (it holds the clicks)
+        // not over the Calculate button, when there is another place at the field: above it, right of it, left of it
+        var btn = _ueCalc(), hits = function (p) { return btn.some(function (q) { return p[0] < q.right && p[0] + w > q.left && p[1] < q.bottom && p[1] + h > q.top; }); };
+        if (hits([x, y])) {
+            var ys = Math.max(T, Math.min(r.top, H - h - B)), alt = [[x, r.top - h - 4], [r.right + 8, ys], [r.left - w - 8, ys]].filter(function (p) { return p[0] >= 8 && p[0] + w <= W - 8 && p[1] >= T && p[1] + h <= H - B && !hits(p); })[0];
+            if (alt) { x = alt[0]; y = alt[1]; }
+        }
         _ueAt(_ue.ov, x, y);
     }
     function _ueAt(b, x, y) { b.style.setProperty('--ue-x', Math.round(x) + 'px'); b.style.setProperty('--ue-y', Math.round(y) + 'px'); }
@@ -57427,15 +57449,33 @@ _registerPanel(6, {
 
     // Number fields everywhere: what the field would drop opens the box; the wheel scrolls the page.
     function _selectedAll(el) { try { var s = String(G.getSelection ? G.getSelection() : ''); return s !== '' && s === _ueRaw(el); } catch (e) { return false; } }
+    // A second point or comma in one number ("1.500,5" with 1,5 on): the browser drops it and leaves 1.5005. The text as typed goes to the box,
+    // which reads it by the rule of the paste or refuses it. E.comma: the one mark in the field was typed as a comma (50-a11y.js puts a point).
+    function _twoMarks(t, ch) {
+        var raw = _ueRaw(t), sel = ''; try { sel = String(G.getSelection ? G.getSelection() : ''); } catch (e) { sel = ''; }
+        if (!/[.,]/.test(raw) || /[.,]/.test(sel) || _selectedAll(t)) return null;
+        return (_ueEdit(t).comma ? raw.replace('.', ',') : raw) + ch;
+    }
+    function _onNumComma(ev) {
+        if (ev.key !== ',' || ev.ctrlKey || ev.metaKey || ev.altKey || !_isNumEl(ev.target) || !_entryDc()) return;
+        var t = ev.target, s = t.disabled || t.readOnly ? null : _twoMarks(t, ',');
+        if (s === null) { var E = _ueEdit(t); E.comma = true; E.byKey = true; return; }
+        ev.preventDefault(); if (ev.stopImmediatePropagation) ev.stopImmediatePropagation();
+        openEntry(t, s);
+    }
     function _onBeforeInput(ev) {
         var t = ev.target;
         if (!_isNumEl(t) || (_ue && _ue.ov.contains && _ue.ov.contains(t))) return;
         var E = _ueEdit(t);                                                                            // the edit starts here
         E.typed = true;
-        if (/^delete/.test(ev.inputType || '')) { if (_selectedAll(t)) E.raw = ''; else if (ev.inputType === 'deleteContentBackward') E.raw = _ueRaw(t).slice(0, -1); return; }
+        if (/^delete/.test(ev.inputType || '')) { E.byKey = false; if (_selectedAll(t)) E.raw = ''; else if (ev.inputType === 'deleteContentBackward') E.raw = _ueRaw(t).slice(0, -1); return; }
         if (!/^insert/.test(ev.inputType || '') || ev.isComposing) return;
         var d = ev.data; if (d == null) try { d = ev.dataTransfer ? ev.dataTransfer.getData('text') : ''; } catch (e) { d = ''; }
         d = String(d == null ? '' : d);
+        if (d === '.' || (d === ',' && _entryDc())) {
+            var two = _twoMarks(t, d); if (two !== null) { ev.preventDefault(); openEntry(t, two); return; }
+            if (!E.byKey) E.comma = d === ','; E.byKey = false;
+        }
         var now = (_selectedAll(t) ? '' : _ueRaw(t)) + d;                                                // as typed: "-" or "9-" is '' for the browser
         if (d === '' || /^[\d.+\-eE]$/.test(d) || (d === ',' && _entryDc())) { E.raw = now; return; }     // typed digits, sign, point, 1.5e3 (a comma: 50-a11y.js)
         var paste = d.length > 1, s = d.trim();
@@ -57477,6 +57517,7 @@ _registerPanel(6, {
         if (!_hasDoc || typeof document.addEventListener !== 'function' || G.__wtsEntryWired) return;
         G.__wtsEntryWired = true;
         document.addEventListener('beforeinput', _onBeforeInput, true);
+        document.addEventListener('keydown', _onNumComma, true);          // before 50-a11y.js, which turns the comma into a point
         document.addEventListener('input', _onNumChange, true);
         document.addEventListener('change', _onNumChange, true);
         document.addEventListener('focusout', function (ev) {
@@ -82385,7 +82426,8 @@ function createController(vizEl, mopts) {
         for (var i = 0; i < E.speedBtns.length; i++) E.speedBtns[i].classList.toggle('on', +E.speedBtns[i].getAttribute('data-v') === sp);
         // 4.8: when the device cannot keep up, the chip shows the speed achieved (×600 → ×240) and says so in its title
         var lg = speedLagOf(st), spT = '×' + sp + (lg ? ' → ×' + lg.ach : '');
-        setText(E.speedchip, spT); E.speedchip.classList.toggle('wtsl-lag', !!lg);
+        // a phone has one row for the toolbar: the reached speed alone, in the same colour
+        setText(E.speedchip, lg && vizEl.getAttribute('data-bp') === 'sm' ? '×' + lg.ach : spT); E.speedchip.classList.toggle('wtsl-lag', !!lg);
         setAttr(E.speedchip, 'title', lg ? lg.msg : 'Simulation speed ([ / ])');
         if (E.h.spd) { setText(E.h.spd, spT); E.h.spd.classList.toggle('wtsl-lag', !!lg); setAttr(E.h.spd, 'title', lg ? lg.msg : 'Cycle simulation speed ([ / ])'); }
         // ESD button
@@ -84741,11 +84783,21 @@ function createController(vizEl, mopts) {
         }
     }
     function closeToast(el) { var t = el && el.closest && el.closest('.wtsl-toast'); if (t && t.parentNode) t.parentNode.removeChild(t); }
+    // Only the page body scrolls: scrollIntoView also moved the whole app up on a phone (title and menu button out of the window).
+    function scrollToCard(card) {
+        var pg = card.closest('#pgBody'), sc = [document.scrollingElement, pg && pg.closest ? pg.closest('.main') : null];
+        try {
+            if (!pg) { card.scrollIntoView({ block: 'center' }); return; }
+            sc.forEach(function (e) { if (e && e !== pg && e.scrollTop) e.scrollTop = 0; });
+            var r = card.getBoundingClientRect(), p = pg.getBoundingClientRect(), y = Math.max(0, pg.scrollTop + r.top - p.top - Math.max(0, (pg.clientHeight - r.height) / 2));
+            if (typeof pg.scrollTo === 'function') pg.scrollTo({ top: y, behavior: reduced ? 'auto' : 'smooth' }); else pg.scrollTop = y;
+        } catch (e) { /* the card is lit all the same */ }
+    }
     function editInputs(id) {
         var el = hostEl(INPUT_FOR[id] || 'wts_Pwh');
         var card = el && el.closest ? el.closest('.card') : null;
         if (!card) return;
-        try { card.scrollIntoView({ behavior: reduced ? 'auto' : 'smooth', block: 'center' }); } catch (e) { try { card.scrollIntoView(); } catch (e2) {} }
+        scrollToCard(card);
         var prev = card.style.boxShadow, prevB = card.style.borderColor;
         card.style.transition = 'box-shadow .2s, border-color .2s';
         card.style.boxShadow = '0 0 0 2px var(--accent,#f0883e)'; card.style.borderColor = 'var(--accent,#f0883e)';
@@ -131852,7 +131904,7 @@ callouts: [{ sel: '#hist_demo_btn', n: 1 }, { sel: '#hist_root [data-seg="Time r
     "chokeperf": "res-d 491 110 9b8a6c21,view-d 1280 800 cce55c2d,view-p 780 1688 fddd4a9b",
     "clientinfo": "view-d 1280 800 9e695396,view-p 780 1688 7e604baa",
     "complfluids": "res-d 449 203 3eacb40e,view-d 1280 800 7c309274,view-p 780 1688 d2813625",
-    "course": "ex1-view-d 1280 800 7aa6b66a,ex1-view-p 780 1688 385fbfdc,ex10-t202-d 296 349 8e6572a1,ex11-ck102-d 296 349 735f50fe,ex11-ck2d-d 980 481 6f46341d,ex2-ck101-d 296 313 3afa5059,ex2-ck3d-d 980 481 d7104508,ex4-alarms-d 476 258 2e861243,ex4-scen-d 531 423 6d462477,ex4-v101-d 296 307 018fd267,ex5-more-p 780 1688 165747b4,ex5-reset-d 213 93 27ed6c31,ex5-trends-d 980 481 cd7e8da1,ex5-viewmenu-d 213 253 1816fecb,ex6-events-d 476 294 8028137f,ex6-t301-d 296 349 d670c1bb,ex7-t201-d 296 349 37899a01,ex8-temp3d-d 980 481 4124da3d,ex9-ds101-d 296 349 c0f844c7",
+    "course": "ex1-view-d 1280 800 c165bd76,ex1-view-p 780 1688 8bf5f9e8,ex10-t202-d 296 349 15f1dddb,ex11-ck102-d 296 349 11233f6c,ex11-ck2d-d 980 481 86eae322,ex2-ck101-d 296 313 7cd6c075,ex2-ck3d-d 980 481 e59eb883,ex4-alarms-d 476 289 7c7145ca,ex4-scen-d 531 423 3cf424c6,ex4-v101-d 296 307 1d66f339,ex5-more-p 780 1688 5e049069,ex5-reset-d 213 93 1d456328,ex5-trends-d 980 481 f08b22dd,ex5-viewmenu-d 213 253 9a4fe9b6,ex6-events-d 476 294 4213e235,ex6-t301-d 296 349 51be7a73,ex7-t201-d 296 349 2b41542a,ex8-temp3d-d 980 481 faa378c2,ex9-ds101-d 296 349 50e11c9f",
     "dispersion": "res-d 491 488 49eab6df,view-d 1280 800 646fa8c9,view-p 780 1688 a60611f6,weather-d 491 287 20b2d505",
     "elec": "view-d 1280 800 e93f2161,view-p 780 1688 fe92c907",
     "esdhi": "res-d 449 292 9aae952d,view-d 1280 800 39798abc,view-p 780 1688 3f656181",
@@ -131889,7 +131941,7 @@ callouts: [{ sel: '#hist_demo_btn', n: 1 }, { sel: '#hist_root [data-seg="Time r
     "pumpsz": "view-d 1280 800 d55e44c5,view-p 780 1688 645279aa",
     "releasenotes": "view-d 1280 800 5bc4e9e0,view-p 780 1688 d41c6417",
     "scale": "card-d 431 267 52db40a0,card-p 756 508 32793a29,view-d 1280 800 45f67592,view-p 780 1688 9e133296",
-    "scenarios": "fs-1-cushion-d 980 481 7a212886,fs-1-rigup-d 982 525 625e975c,fs-3-rigup-d 982 479 d5f30ae0",
+    "scenarios": "fs-1-cushion-d 980 481 a7a20e11,fs-1-rigup-d 982 525 f96404d3,fs-3-rigup-d 982 479 9b8d7a4e",
     "schematic": "phone-p 780 1688 e58baf0f,rec-d 982 584 03c1d847,sheet-d 1272 800 35d3ea15,tally-d 675 548 e3a2b678,true-d 675 532 5b6de0bc,view-d 1280 800 a58c94c3",
     "sep": "view-d 1280 800 69685597,view-p 780 1688 b418d7a1",
     "sephand": "res-d 491 165 10c3539c,view-d 1280 800 7bc93501,view-p 780 1688 fc67fe49",
@@ -131907,11 +131959,11 @@ callouts: [{ sel: '#hist_demo_btn', n: 1 }, { sel: '#hist_root [data-seg="Time r
     "wellos": "modbus-d 982 154 ab288cfc,spread-d 672 205 2079ec5a,view-d 1280 800 25458b90,view-p 780 1688 8ffb6120",
     "wellperf": "env-d 948 487 cf4cee67,esp-d 930 439 38fd4894,esp-p 668 748 4878e542,gld-d 930 568 1558703a,ltab-d 948 427 22914a05,sys-d 531 421 3222ff8c,wells-d 930 521 4d48dd2d",
     "wells": "view-d 1280 800 b2327fbb,view-p 780 1688 5d84e81a",
-    "wts": "card-d 296 349 77cb282c,card-p 752 872 c80317ff,rigup-d 982 525 a54aecc1,tb-d 980 481 22ff160a,view-d 1280 800 473f3dbf,view-p 780 1688 5c0b7148"
+    "wts": "card-d 296 349 825eccbb,card-p 752 872 c80317ff,rigup-d 982 525 15ebecaf,tb-d 980 481 fb028775,view-d 1280 800 d5af232a,view-p 780 1688 5c0b7148"
   };
   var M = G.WTS_helpManifest = G.WTS_helpManifest || {};
   M.count = 234;
-  M.bytes = 8512664;   // total size of the image files (the offline download label)
+  M.bytes = 8515598;   // total size of the image files (the offline download label)
   M.data = D;
   M.base = 'help/img/';
   // get(folder, shot, view) → {file, src, w, h, v} or null; view "desktop" | "phone"; base overrides M.base
@@ -132244,7 +132296,7 @@ pitfalls: ['Favourites and Recently used belong to this device. They are not in 
 noRefs: 'A start page; no calculation.', related: ['help', 'clientinfo'],
 shots: v('Dashboard with the search box, the favourites hint and the first tiles', 'The Dashboard as it opens',
 [{ sel: '#dash_search', n: 1 }, { sel: '#dash_quick', n: 2 }, { sel: '.dash-sec[data-group] .dash-card', n: 3 }]) },
-help: { route: 'help', reviewed: R, reviewedSrc: '2fa2c9ab', units: N, keywords: ['help', 'guide', 'user guide', 'manual', 'training', 'how to'],
+help: { route: 'help', reviewed: R, reviewedSrc: 'fa2e350e', units: N, keywords: ['help', 'guide', 'user guide', 'manual', 'training', 'how to'],
 notDocumented: [{ id: 'help_q', why: 'search (step 2)' }, { id: 'help_back', why: 'Back (step 5)' }, { id: 'help_lb_x', why: 'closes a screenshot' },
 { id: 'help_offline', why: 'offline screenshots' }, { pattern: '^help_(print_|pm)', why: 'print (step 6)' }],
 purpose: 'A guide for every module, with search, "How do I…" tasks, two training courses and field scenarios.',
@@ -132984,7 +133036,7 @@ var buildup = {
 function rt(n, s) { return { sel: s, n: n, at: 'right' }; }
 function sw(id, view, target, alt, caption, args, more, co, mask) { var o = { id: id, view: view, target: target, alt: alt, caption: caption, setup: [{ action: 'schemWell', args: args }].concat(more || []) }; if (co) o.callouts = co; if (mask) o.mask = mask; return o; }
 var schematic = {
-  route: 'schematic', reviewed: 'v6.1.1', reviewedSrc: '7f21f031', units: 'dual',
+  route: 'schematic', reviewed: 'v6.1.1', reviewedSrc: 'fc32b41d', units: 'dual',
   keywords: ['well schematic', 'wellbore diagram', 'completion', 'casing', 'tubing', 'tally', 'packer', 'nipple', 'test string', 'assembly', 'serial number', 'QR code',
   'velocity string', 'siphon string', 'coiled tubing', 'inner string', 'hang-off', 'capillary', 'injection string', 'compare revisions'],
   purpose: 'Draws a well to depth from its casing, strings and tools, with a [[glossary#tally|tally]], checks, a drawing sheet and assembly records.',
@@ -134156,7 +134208,7 @@ var V = 'v3.3.2', CALC = 'The page also updates on every change.';
 return { guides: {
 
 wts: {
-  route: 'wts', reviewed: 'v6.1.1', reviewedSrc: 'd36c7116', units: 'dual',
+  route: 'wts', reviewed: 'v6.1.1', reviewedSrc: '667c4baf', units: 'dual',
   keywords: ['simulator', 'training', 'rig-up', 'alarm', 'trip', 'surge tank', 'gauge tank', 'production pressure', 'burner', 'desander', 'sand', 'T-202', 'heater choke', 'CK-102', 'cushion', 'production line', 'FT-201', 'GOR2'],
   notDocumented: [{ pattern: '^wts_(nps|sch|len)[1-6]$', why: 'Pipe Segments table (Form inputs part)' },
     { pattern: '^wtsl_cush_', why: 'Cushion unload dialog (device prefs)' }],
@@ -167429,7 +167481,7 @@ Object.assign(H,{onShow:fill,renderBook,print,printRun:run,printItems:items,book
     return out;
   }
   // §2.4 weights per field class: phrase / synonym in full, else words (title pro rata; others 60 % all, 30 % pro rata),
-  // +2 when the entry has every word. Terms under 5 characters match whole words.
+  // +2 with every word; under 5 characters whole words only.
   var W = { task: 8, title: 6, kw: 5, label: 3, std: 3, body: 1 }, STOP = ' the and for how what with from to of in on an is do my ', _re = {};
   function has(l, t) {
     if (t.length >= 5) return l.indexOf(t) !== -1;
@@ -167460,7 +167512,7 @@ Object.assign(H,{onShow:fill,renderBook,print,printRun:run,printItems:items,book
         }
         if (v > (cls[f.w] || 0)) cls[f.w] = v;
         if (v > best) { best = v; at = f; }
-        if (f.w !== 'kw' && v > bestT) { bestT = v; atT = f; }   // the snippet comes from a body or title field when one matches
+        if (f.w !== 'kw' && v > bestT) { bestT = v; atT = f; }
       });
       Object.keys(cls).forEach(k => { sc += cls[k]; });
       if (nw && Object.keys(seen).length === nw) sc += 2;
@@ -167623,7 +167675,7 @@ Object.assign(H,{onShow:fill,renderBook,print,printRun:run,printItems:items,book
   }
   function goTo(r, sec) {
     if (r === 'landing') return show({ kind: 'landing' });
-    if (r === 'course' && sec) r = exKind(sec);   // an exercise opens in its own course
+    if (r === 'course' && sec) r = exKind(sec);
     if (KINDS[r]) return show({ kind: r, sec: sec || '' });
     return show({ kind: 'guide', route: norm(r), sec: sec || '' });
   }
@@ -167729,7 +167781,7 @@ Object.assign(H,{onShow:fill,renderBook,print,printRun:run,printItems:items,book
       var box = _doc().createElement('div');
       box.innerHTML = missingBox(esc(img.getAttribute('alt') || ''));
       if (pic.parentNode) pic.parentNode.replaceChild(box.firstChild, pic);
-      var en = fig && fig.querySelector('.help-enlarge');   // nothing left to enlarge
+      var en = fig && fig.querySelector('.help-enlarge');
       if (en && en.parentNode) en.parentNode.removeChild(en);
       var main = byId('help_main');
       if (main && !byId('help_noimg')) {
@@ -167779,6 +167831,10 @@ Object.assign(H,{onShow:fill,renderBook,print,printRun:run,printItems:items,book
       return byId('prism_tools_drawer') ? { section: 'tools' } : s ? { section: 'step-' + s } : {};
     }
     if (page === 'wts') return { part: 'reference' };
+    if (page === 'schematic' && G.WTS_schem_page) {
+      var v = G.WTS_schem_page.view();
+      if (/^(tally|sheet|assemblies)$/.test(v)) return { part: v };
+    }
     return {};
   }
   function openCurrent() {
@@ -200979,6 +201035,7 @@ Object.assign(H,{onShow:fill,renderBook,print,printRun:run,printItems:items,book
         document.addEventListener('wts:unit-system-changed', function () {
             if (!$('wsb_root')) return;
             ST.pend = null; _clearPreview();
+            if (ST.msg && /\d/.test([ST.msg.text].concat(ST.msg.lines || []).join(' '))) { ST.msg = null; _showMsg(); }      // a message with a number in the old unit
             _paint('units');
             G.calcSchematic();
         });
@@ -240397,7 +240454,10 @@ function derive(ctx) {
     var totKey = 'calc:' + calcName(pre, 'GAS_RATE'), T = M.totals, tot = null;
     if (T && typeof T.add === 'function') tot = T.add(totKey, calcName(pre, 'GAS_RATE'), 'gasRate', t, isNum(gr.v) && (gr.q === 'good' || gr.q === 'stale') ? gr.v / 1000 : null, holdMs(ctx.dev), 'trap');
     var cum = tot ? tot.vol * 1000 : null, span = tot && isNum(tot.lastT) && isNum(tot.since) ? tot.lastT - tot.since : 0, covered = tot ? Math.max(0, span - (tot.gapMs || 0)) : 0;
-    put('GAS_CUM', cum, tot ? 'good' : 'bad', '', { coveredMs: covered, spanMs: span, gaps: tot ? tot.gaps : 0, since: tot ? tot.since : null });
+    // nothing was ever added up and there is no rate now: no total, in the words of the rate ("0" would say no gas flowed)
+    var none = !cum && !(covered > 0) && !isNum(gr.v);
+    if (none) cum = null;
+    put('GAS_CUM', cum, none ? gr.q : tot ? 'good' : 'bad', none ? gr.note : '', { coveredMs: covered, spanMs: span, gaps: tot ? tot.gaps : 0, since: tot ? tot.since : null });
     // ESD: alarm while the coil reads 0 with good quality; cleared when it reads open
     var esd = q.esd === 'good' || q.esd === 'stale' ? M.boolText('esd_open', val.esd) : null;
     if (ctx.alarms && q.esd === 'good') ctx.alarms.update('calc:esd', val.esd ? null : 'ALARM', { t: t, tag: sp.names.esd || 'ESD_OPEN', tagId: tags.esd.id, device: ctx.dev.name, value: val.esd, limit: null, unit: '', msg: val.esd ? '' : 'ESD valve closed' });
@@ -240652,7 +240712,8 @@ function orificeCum() {
     var T = M.totals, x = T && typeof T.get === 'function' ? T.get(ORF_TOT) : null;
     if (!x || !totFor(orfGet())) return null;          // no total, or the total of another entry (restarts at the next poll)
     var span = isNum(x.lastT) && isNum(x.since) ? x.lastT - x.since : 0;
-    return { mscf: x.vol * 1000, since: x.since, spanMs: span, coveredMs: Math.max(0, span - (x.gapMs || 0)), gaps: x.gaps || 0 };
+    var cov = Math.max(0, span - (x.gapMs || 0)), lr = ORF_LAST && ORF_LAST.rate;
+    return { mscf: !x.vol && !(cov > 0) && !(lr && isNum(lr.v)) ? null : x.vol * 1000, since: x.since, spanMs: span, coveredMs: cov, gaps: x.gaps || 0 };
 }
 function deriveOrifice(ctx) {
     var o = orfGet();
@@ -240662,8 +240723,9 @@ function deriveOrifice(ctx) {
     var good = isNum(r.v) && (r.q === 'good' || r.q === 'stale');
     if (T && typeof T.add === 'function') tot = T.add(ORF_TOT, ORF_RATE, 'gasRate', t, good ? r.v / 1000 : null, holdMs(ctx.dev), 'trap');
     var cum = tot ? tot.vol * 1000 : null, values = {};
+    if (!cum && !isNum(r.v) && !(tot && tot.lastT - tot.since > (tot.gapMs || 0))) cum = null;       // nothing added up yet: no total
     values[ORF_RATE] = { v: isNum(r.v) ? r.v : null, q: r.q, ts: t, unit: 'Mscf/d', note: r.note || '', beta: r.beta, warn: r.warn || [], notes: r.notes || [] };
-    values[ORF_CUM] = { v: cum, q: tot ? 'good' : 'bad', ts: t, unit: 'Mscf', note: '' };
+    values[ORF_CUM] = { v: cum, q: cum === null ? r.q === 'good' ? 'bad' : r.q : 'good', ts: t, unit: 'Mscf', note: '' };
     var dn = ctx.dev.name + ' (calculated)', samples = [];
     if (r.q !== 'nosetup' && r.q !== 'unmapped') ORF_CALC.forEach(function (c) {
         var x = values[c[0]]; samples.push({ tag: c[0], device: dn, t: t, v: x.v, q: x.q === 'init' ? 'bad' : x.q, raw: null, unit: c[2], desc: c[1] + ' — screening estimate, calculated' });
@@ -241828,7 +241890,7 @@ function resHtml(S) {
     var h = '<div class="rbox"><div class="rbox-title">Surge tank gas (orifice, AGA-3)</div>' +
         row('Gas rate', rate) +
         row('Beta (d ÷ D)', isNum(r.beta) ? fmt(+r.beta.toFixed(4)) : '—') +
-        row('Cumulative gas', cumTxt(cm ? cm.mscf : null) + (cm && cm.spanMs >= 60000 ? ' (since ' + hm(cm.since) + ', covers ' + durTxt(cm.coveredMs) + ' of ' + durTxt(cm.spanMs) + (cm.gaps ? ', ' + cm.gaps + ' gap(s)' : '') + ')' : '')) +
+        row('Cumulative gas', cumTxt(cm ? cm.mscf : null) + (cm && isNum(cm.mscf) && cm.spanMs >= 60000 ? ' (since ' + hm(cm.since) + ', covers ' + durTxt(cm.coveredMs) + ' of ' + durTxt(cm.spanMs) + (cm.gaps ? ', ' + cm.gaps + ' gap(s)' : '') + ')' : '')) +
         row('Readings used', 'DP ' + uvs(r.hw, 'pressureSmall60', 'inH2O') + tg('dp') + ', P ' + uvs(r.ps, 'pressureG', 'psig') + tg('ps') + ', T ' + uvs(r.tf, 'temperature', '°F') + tg('tf')) +
         row('Entry in force', 'bore ' + entTxt(en.bore_in) + ', pipe ID ' + entTxt(en.pipeId_in) + ', SG ' + fmt(en.sg != null ? en.sg : O().SG_DEFAULT) + (en.sg == null ? ' (default)' : '') + ', flange taps' + (isNum(en.since) ? ' since ' + hm(en.since) : '')) +
         ((r.notes || []).length ? row('AGA-3 notes', r.notes.slice(0, 3).join(' · ').slice(0, 280)) : '') + '</div>';
@@ -242151,7 +242213,7 @@ function draw(cv, station) {
         txt('Temp', x0 + 8, y0 + 88, COL.dim, '11px sans-serif'); val('ts', 'temperature', '°F', x0 + 70, y0 + 88);
         txt(rOk ? uvs(gv, 'gasRateSmall', 'Mscf/d') : '—', x0 + 8, y0 + 114, rOk ? COL.gas : COL.grey, 'bold 22px "Courier New",monospace');
         var cm = c.GAS_CUM;
-        txt('Σ ' + cumTxt(cm.v) + (cm.spanMs ? ' · covers ' + durTxt(cm.coveredMs) + ' of ' + durTxt(cm.spanMs) : ''), x0 + 8, y0 + 134, COL.text, '11px "Courier New",monospace');
+        txt('Σ ' + cumTxt(cm.v) + (isNum(cm.v) && cm.spanMs ? ' · covers ' + durTxt(cm.coveredMs) + ' of ' + durTxt(cm.spanMs) : ''), x0 + 8, y0 + 134, COL.text, '11px "Courier New",monospace');
         if (!s.skid.ok) {
             ctx.fillStyle = 'rgba(210,153,34,.9)'; ctx.fillRect(x0 + 6, y0 + h - 22, w - 12, 18);
             txt(s.skid.complete ? '⚠ ' + s.skid.errors[0].slice(0, 44) : '⚠ No orifice plate / gas SG entered', x0 + 10, y0 + h - 9, '#111', 'bold 11px sans-serif');
@@ -242375,7 +242437,7 @@ function resHtml(station) {
     return '<div class="rbox"><div class="rbox-title">Surge tank spread</div>' +
         row('Device', s.dev + (s.miss.length ? ' — ⚠ tag ' + s.miss.join(', ') + ' not found: re-apply the template' : '')) +
         row('Gas rate (AGA-3)', isNum(gr.v) ? uvs(gr.v, 'gasRateSmall', 'Mscf/d') : '— ' + (gr.note || gr.q)) +
-        row('Cumulative gas', cumTxt(cm.v) + (cm.spanMs ? ' (covers ' + durTxt(cm.coveredMs) + ' of ' + durTxt(cm.spanMs) + (cm.gaps ? ', ' + cm.gaps + ' gap(s)' : '') + ')' : '')) +
+        row('Cumulative gas', !isNum(cm.v) ? '— ' + (cm.note || '') : cumTxt(cm.v) + (cm.spanMs ? ' (covers ' + durTxt(cm.coveredMs) + ' of ' + durTxt(cm.spanMs) + (cm.gaps ? ', ' + cm.gaps + ' gap(s)' : '') + ')' : '')) +
         row('Orifice plate / SG in force', s.skid.ok ? 'bore ' + uvs(k.bore_in, 'lengthSmall', 'in') + ', pipe ID ' + uvs(k.pipeId_in, 'lengthSmall', 'in') + ', β ' + fmt(s.skid.beta) + ', SG ' + fmt(k.sg) + ' (' + k.sgBasis + ') since ' + hm(k.since) : 'none entered') +
         row('Gauge tank A', vt(c.GT_A_VOL, 'volume', 'bbl') + ' · ' + (isNum(c.GT_A_RATE.v) ? uvs(c.GT_A_RATE.v, 'liquidRate', 'bbl/d') : 'rate — (' + (c.GT_A_RATE.reason || 'not rising') + ')')) +
         row('Gauge tank B', vt(c.GT_B_VOL, 'volume', 'bbl') + ' · ' + (isNum(c.GT_B_RATE.v) ? uvs(c.GT_B_RATE.v, 'liquidRate', 'bbl/d') : 'rate — (' + (c.GT_B_RATE.reason || 'not rising') + ')')) +
@@ -251168,8 +251230,8 @@ function wtsDrawDiag(nodes,segs,opts){
     if(t2)ctx.fillText('T-202',t2.x,by+38);
     // Node P/T labels (top row)
     for(let i=0;i<6;i++){
-        const nd=nodes[i], x=tx[i];
-        ctx.textAlign='center';
+        const nd=nodes[i], x=i===4?tx[4]-9:tx[i];   // Separator: beside its liquid line, not on it
+        ctx.textAlign=i===4?'right':'center';
         ctx.fillStyle='#f0883e';ctx.font='bold 10px sans-serif';
         ctx.fillText(uF(nd.P,'pressureG',0,'psig'),x,cy+50);
         ctx.fillStyle='#58a6ff';ctx.font='10px sans-serif';
@@ -251254,7 +251316,7 @@ function wtsDrawDiag(nodes,segs,opts){
         ctx.fillText(phases[i],ds&&i===1?(tx[1]+cl[1]+3+ds.x-ds.cl-3)/2:(tx[i]+tx[i+1])/2,cy-28);
     }
     // Phase label for Surge→Atm pipe (T-202 variant: at segment 5's midpoint, clear of the riser)
-    ctx.fillText('Liquid',t2?(t2.seg5X+bx[1]-20)/2:(bx[0]+bx[1])/2,by-20);
+    ctx.fillText('Liquid',t2?(t2.seg5X+bx[1]-20)/2:(bx[0]+bx[1])/2,by-25);   // above the velocity
     // Title
     ctx.fillStyle='#e6edf3';ctx.font='bold 13px sans-serif';ctx.textAlign='left';
     ctx.fillText('Well Test Flow Diagram',20,22);

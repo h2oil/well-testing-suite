@@ -2860,7 +2860,10 @@ function derive(ctx) {
     var totKey = 'calc:' + calcName(pre, 'GAS_RATE'), T = M.totals, tot = null;
     if (T && typeof T.add === 'function') tot = T.add(totKey, calcName(pre, 'GAS_RATE'), 'gasRate', t, isNum(gr.v) && (gr.q === 'good' || gr.q === 'stale') ? gr.v / 1000 : null, holdMs(ctx.dev), 'trap');
     var cum = tot ? tot.vol * 1000 : null, span = tot && isNum(tot.lastT) && isNum(tot.since) ? tot.lastT - tot.since : 0, covered = tot ? Math.max(0, span - (tot.gapMs || 0)) : 0;
-    put('GAS_CUM', cum, tot ? 'good' : 'bad', '', { coveredMs: covered, spanMs: span, gaps: tot ? tot.gaps : 0, since: tot ? tot.since : null });
+    // nothing was ever added up and there is no rate now: no total, in the words of the rate ("0" would say no gas flowed)
+    var none = !cum && !(covered > 0) && !isNum(gr.v);
+    if (none) cum = null;
+    put('GAS_CUM', cum, none ? gr.q : tot ? 'good' : 'bad', none ? gr.note : '', { coveredMs: covered, spanMs: span, gaps: tot ? tot.gaps : 0, since: tot ? tot.since : null });
     // ESD: alarm while the coil reads 0 with good quality; cleared when it reads open
     var esd = q.esd === 'good' || q.esd === 'stale' ? M.boolText('esd_open', val.esd) : null;
     if (ctx.alarms && q.esd === 'good') ctx.alarms.update('calc:esd', val.esd ? null : 'ALARM', { t: t, tag: sp.names.esd || 'ESD_OPEN', tagId: tags.esd.id, device: ctx.dev.name, value: val.esd, limit: null, unit: '', msg: val.esd ? '' : 'ESD valve closed' });
@@ -3115,7 +3118,8 @@ function orificeCum() {
     var T = M.totals, x = T && typeof T.get === 'function' ? T.get(ORF_TOT) : null;
     if (!x || !totFor(orfGet())) return null;          // no total, or the total of another entry (restarts at the next poll)
     var span = isNum(x.lastT) && isNum(x.since) ? x.lastT - x.since : 0;
-    return { mscf: x.vol * 1000, since: x.since, spanMs: span, coveredMs: Math.max(0, span - (x.gapMs || 0)), gaps: x.gaps || 0 };
+    var cov = Math.max(0, span - (x.gapMs || 0)), lr = ORF_LAST && ORF_LAST.rate;
+    return { mscf: !x.vol && !(cov > 0) && !(lr && isNum(lr.v)) ? null : x.vol * 1000, since: x.since, spanMs: span, coveredMs: cov, gaps: x.gaps || 0 };
 }
 function deriveOrifice(ctx) {
     var o = orfGet();
@@ -3125,8 +3129,9 @@ function deriveOrifice(ctx) {
     var good = isNum(r.v) && (r.q === 'good' || r.q === 'stale');
     if (T && typeof T.add === 'function') tot = T.add(ORF_TOT, ORF_RATE, 'gasRate', t, good ? r.v / 1000 : null, holdMs(ctx.dev), 'trap');
     var cum = tot ? tot.vol * 1000 : null, values = {};
+    if (!cum && !isNum(r.v) && !(tot && tot.lastT - tot.since > (tot.gapMs || 0))) cum = null;       // nothing added up yet: no total
     values[ORF_RATE] = { v: isNum(r.v) ? r.v : null, q: r.q, ts: t, unit: 'Mscf/d', note: r.note || '', beta: r.beta, warn: r.warn || [], notes: r.notes || [] };
-    values[ORF_CUM] = { v: cum, q: tot ? 'good' : 'bad', ts: t, unit: 'Mscf', note: '' };
+    values[ORF_CUM] = { v: cum, q: cum === null ? r.q === 'good' ? 'bad' : r.q : 'good', ts: t, unit: 'Mscf', note: '' };
     var dn = ctx.dev.name + ' (calculated)', samples = [];
     if (r.q !== 'nosetup' && r.q !== 'unmapped') ORF_CALC.forEach(function (c) {
         var x = values[c[0]]; samples.push({ tag: c[0], device: dn, t: t, v: x.v, q: x.q === 'init' ? 'bad' : x.q, raw: null, unit: c[2], desc: c[1] + ' — screening estimate, calculated' });
@@ -4291,7 +4296,7 @@ function resHtml(S) {
     var h = '<div class="rbox"><div class="rbox-title">Surge tank gas (orifice, AGA-3)</div>' +
         row('Gas rate', rate) +
         row('Beta (d ÷ D)', isNum(r.beta) ? fmt(+r.beta.toFixed(4)) : '—') +
-        row('Cumulative gas', cumTxt(cm ? cm.mscf : null) + (cm && cm.spanMs >= 60000 ? ' (since ' + hm(cm.since) + ', covers ' + durTxt(cm.coveredMs) + ' of ' + durTxt(cm.spanMs) + (cm.gaps ? ', ' + cm.gaps + ' gap(s)' : '') + ')' : '')) +
+        row('Cumulative gas', cumTxt(cm ? cm.mscf : null) + (cm && isNum(cm.mscf) && cm.spanMs >= 60000 ? ' (since ' + hm(cm.since) + ', covers ' + durTxt(cm.coveredMs) + ' of ' + durTxt(cm.spanMs) + (cm.gaps ? ', ' + cm.gaps + ' gap(s)' : '') + ')' : '')) +
         row('Readings used', 'DP ' + uvs(r.hw, 'pressureSmall60', 'inH2O') + tg('dp') + ', P ' + uvs(r.ps, 'pressureG', 'psig') + tg('ps') + ', T ' + uvs(r.tf, 'temperature', '°F') + tg('tf')) +
         row('Entry in force', 'bore ' + entTxt(en.bore_in) + ', pipe ID ' + entTxt(en.pipeId_in) + ', SG ' + fmt(en.sg != null ? en.sg : O().SG_DEFAULT) + (en.sg == null ? ' (default)' : '') + ', flange taps' + (isNum(en.since) ? ' since ' + hm(en.since) : '')) +
         ((r.notes || []).length ? row('AGA-3 notes', r.notes.slice(0, 3).join(' · ').slice(0, 280)) : '') + '</div>';
@@ -4614,7 +4619,7 @@ function draw(cv, station) {
         txt('Temp', x0 + 8, y0 + 88, COL.dim, '11px sans-serif'); val('ts', 'temperature', '°F', x0 + 70, y0 + 88);
         txt(rOk ? uvs(gv, 'gasRateSmall', 'Mscf/d') : '—', x0 + 8, y0 + 114, rOk ? COL.gas : COL.grey, 'bold 22px "Courier New",monospace');
         var cm = c.GAS_CUM;
-        txt('Σ ' + cumTxt(cm.v) + (cm.spanMs ? ' · covers ' + durTxt(cm.coveredMs) + ' of ' + durTxt(cm.spanMs) : ''), x0 + 8, y0 + 134, COL.text, '11px "Courier New",monospace');
+        txt('Σ ' + cumTxt(cm.v) + (isNum(cm.v) && cm.spanMs ? ' · covers ' + durTxt(cm.coveredMs) + ' of ' + durTxt(cm.spanMs) : ''), x0 + 8, y0 + 134, COL.text, '11px "Courier New",monospace');
         if (!s.skid.ok) {
             ctx.fillStyle = 'rgba(210,153,34,.9)'; ctx.fillRect(x0 + 6, y0 + h - 22, w - 12, 18);
             txt(s.skid.complete ? '⚠ ' + s.skid.errors[0].slice(0, 44) : '⚠ No orifice plate / gas SG entered', x0 + 10, y0 + h - 9, '#111', 'bold 11px sans-serif');
@@ -4838,7 +4843,7 @@ function resHtml(station) {
     return '<div class="rbox"><div class="rbox-title">Surge tank spread</div>' +
         row('Device', s.dev + (s.miss.length ? ' — ⚠ tag ' + s.miss.join(', ') + ' not found: re-apply the template' : '')) +
         row('Gas rate (AGA-3)', isNum(gr.v) ? uvs(gr.v, 'gasRateSmall', 'Mscf/d') : '— ' + (gr.note || gr.q)) +
-        row('Cumulative gas', cumTxt(cm.v) + (cm.spanMs ? ' (covers ' + durTxt(cm.coveredMs) + ' of ' + durTxt(cm.spanMs) + (cm.gaps ? ', ' + cm.gaps + ' gap(s)' : '') + ')' : '')) +
+        row('Cumulative gas', !isNum(cm.v) ? '— ' + (cm.note || '') : cumTxt(cm.v) + (cm.spanMs ? ' (covers ' + durTxt(cm.coveredMs) + ' of ' + durTxt(cm.spanMs) + (cm.gaps ? ', ' + cm.gaps + ' gap(s)' : '') + ')' : '')) +
         row('Orifice plate / SG in force', s.skid.ok ? 'bore ' + uvs(k.bore_in, 'lengthSmall', 'in') + ', pipe ID ' + uvs(k.pipeId_in, 'lengthSmall', 'in') + ', β ' + fmt(s.skid.beta) + ', SG ' + fmt(k.sg) + ' (' + k.sgBasis + ') since ' + hm(k.since) : 'none entered') +
         row('Gauge tank A', vt(c.GT_A_VOL, 'volume', 'bbl') + ' · ' + (isNum(c.GT_A_RATE.v) ? uvs(c.GT_A_RATE.v, 'liquidRate', 'bbl/d') : 'rate — (' + (c.GT_A_RATE.reason || 'not rising') + ')')) +
         row('Gauge tank B', vt(c.GT_B_VOL, 'volume', 'bbl') + ' · ' + (isNum(c.GT_B_RATE.v) ? uvs(c.GT_B_RATE.v, 'liquidRate', 'bbl/d') : 'rate — (' + (c.GT_B_RATE.reason || 'not rising') + ')')) +

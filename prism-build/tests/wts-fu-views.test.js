@@ -583,6 +583,18 @@ function ck2Node(o) {
 const nodes11 = (lc, n10) => lc.nodes.concat([{ nm: 'Desander', P: 2995, T: 180, th: 60, dP: 3.9 }, { nm: 'Surge Tank 2', P: 25, T: 80, th: 32 }, n10 || ck2Node()]);
 const lineLabel = (P) => FU.LABELS.diag2dLine.replace('{P}', String(P));
 
+// Fault-fix release after 6.1.1: the separator readings stand left of the liquid line (right-aligned, 9 px beside it) and "Liquid" 5 px higher,
+// clear of the velocity; every other command of the v3.3.1 frame is unchanged.
+function sep62(ops) {
+  const out = J(ops); let al = -1;
+  out.forEach((o, i) => {
+    if (o.op === 'set' && o.prop === 'textAlign') al = i;
+    if (o.op !== 'fillText') return;
+    if (o.args[1] === 695 && [180, 193, 206].indexOf(o.args[2]) >= 0) { o.args[1] = 686; out[al].value = 'right'; }
+    if (o.args[0] === 'Liquid' && o.args[2] === 225) o.args[2] = 220;
+  });
+  return out;
+}
 const D2 = [
   {
     name: 'WTSFUV 2D host layout: WTS_DIAG_LAYOUT.ck2 {x 470, cl 10} in every variant, between the choke and the heater; no CK-102 → the v3.3.1 layout objects',
@@ -695,7 +707,7 @@ const D2 = [
         const n11 = nodes11(lc);
         [[lc.nodes, undefined], [n11, undefined], [n11, { rigup: { desander: true, surge2: true } }], [n11, { rigup: { heaterChoke: false, desander: true } }]].forEach(([n, o], k) => {
           const draw = (A) => { const cv = A.el('wts_cv'); cv._log.length = 0; A.win.wtsDrawDiag(A.toWin(n), A.toWin(lc.segs), o ? A.toWin(o) : undefined); return cv._log.slice(); };
-          const a = draw(old), b = draw(app);
+          const a = sep62(draw(old)), b = draw(app);
           const i = firstDiff(a, b);
           assert.ok(a.length > 200 && JSON.stringify(a) === JSON.stringify(b), 'case ' + k + ': first difference at op ' + i + ': v3.3.1 ' + JSON.stringify(a[i]) + ' vs now ' + JSON.stringify(b[i]));
         });
@@ -724,7 +736,7 @@ const D2 = [
         openWts(old);
         const cv0 = old.el('wts_cv');
         old.flush(2000);
-        const ref = flare342(lastFrame(old, cv0));
+        const ref = sep62(flare342(lastFrame(old, cv0)));
         const i = firstDiff(ref, now);
         assert.ok(JSON.stringify(ref) === JSON.stringify(now), 'first difference at op ' + i + ': v3.3.1 ' + JSON.stringify(ref[i]) + ' vs now ' + JSON.stringify(now[i]));
       } finally { if (old.dispose) old.dispose(); }

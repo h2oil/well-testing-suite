@@ -568,6 +568,18 @@ function lastFrame(app, cv) {
 function flare342(fr) {
   return fr.map((e) => (e.op === 'clearRect' && e.args[0] === 934 && e.args[1] === 80 && e.args[2] === 32 && e.args[3] === 31) ? Object.assign({}, e, { args: [934, 85, 32, 26] }) : e);
 }
+// Fault-fix release after 6.1.1: the separator readings stand left of the liquid line (right-aligned, 9 px beside it) and "Liquid" 5 px higher,
+// clear of the velocity; every other command of the v3.3 frame is unchanged.
+function sep62(ops) {
+  const out = JSON.parse(JSON.stringify(ops)); let al = -1;
+  out.forEach((o, i) => {
+    if (o.op === 'set' && o.prop === 'textAlign') al = i;
+    if (o.op !== 'fillText') return;
+    if (o.args[1] === 695 && [180, 193, 206].indexOf(o.args[2]) >= 0) { o.args[1] = 686; out[al].value = 'right'; }
+    if (o.args[0] === 'Liquid' && o.args[2] === 225) o.args[2] = 220;
+  });
+  return out;
+}
 function frameTexts(fr) { return fr.filter((e) => e.op === 'fillText').map((e) => String(e.args[0])); }
 function redraw(app) { app.flush(250); }
 function canvasXY(app, cv, x, y) {
@@ -606,7 +618,7 @@ const D2 = [
         openWts(old);
         const cv0 = old.el('wts_cv');
         old.flush(2000);
-        const ref = flare342(lastFrame(old, cv0));
+        const ref = sep62(flare342(lastFrame(old, cv0)));
         const a = JSON.stringify(ref), b = JSON.stringify(now);
         if (a !== b) {
           let k = 0; while (k < ref.length && JSON.stringify(ref[k]) === JSON.stringify(now[k])) k++;

@@ -11434,7 +11434,7 @@ callouts: [{ sel: '#hist_demo_btn', n: 1 }, { sel: '#hist_root [data-seg="Time r
     "chokeperf": "res-d 491 110 9b8a6c21,view-d 1280 800 cce55c2d,view-p 780 1688 fddd4a9b",
     "clientinfo": "view-d 1280 800 9e695396,view-p 780 1688 7e604baa",
     "complfluids": "res-d 449 203 3eacb40e,view-d 1280 800 7c309274,view-p 780 1688 d2813625",
-    "course": "ex1-view-d 1280 800 7aa6b66a,ex1-view-p 780 1688 385fbfdc,ex10-t202-d 296 349 8e6572a1,ex11-ck102-d 296 349 735f50fe,ex11-ck2d-d 980 481 6f46341d,ex2-ck101-d 296 313 3afa5059,ex2-ck3d-d 980 481 d7104508,ex4-alarms-d 476 258 2e861243,ex4-scen-d 531 423 6d462477,ex4-v101-d 296 307 018fd267,ex5-more-p 780 1688 165747b4,ex5-reset-d 213 93 27ed6c31,ex5-trends-d 980 481 cd7e8da1,ex5-viewmenu-d 213 253 1816fecb,ex6-events-d 476 294 8028137f,ex6-t301-d 296 349 d670c1bb,ex7-t201-d 296 349 37899a01,ex8-temp3d-d 980 481 4124da3d,ex9-ds101-d 296 349 c0f844c7",
+    "course": "ex1-view-d 1280 800 c165bd76,ex1-view-p 780 1688 8bf5f9e8,ex10-t202-d 296 349 15f1dddb,ex11-ck102-d 296 349 11233f6c,ex11-ck2d-d 980 481 86eae322,ex2-ck101-d 296 313 7cd6c075,ex2-ck3d-d 980 481 e59eb883,ex4-alarms-d 476 289 7c7145ca,ex4-scen-d 531 423 3cf424c6,ex4-v101-d 296 307 1d66f339,ex5-more-p 780 1688 5e049069,ex5-reset-d 213 93 1d456328,ex5-trends-d 980 481 f08b22dd,ex5-viewmenu-d 213 253 9a4fe9b6,ex6-events-d 476 294 4213e235,ex6-t301-d 296 349 51be7a73,ex7-t201-d 296 349 2b41542a,ex8-temp3d-d 980 481 faa378c2,ex9-ds101-d 296 349 50e11c9f",
     "dispersion": "res-d 491 488 49eab6df,view-d 1280 800 646fa8c9,view-p 780 1688 a60611f6,weather-d 491 287 20b2d505",
     "elec": "view-d 1280 800 e93f2161,view-p 780 1688 fe92c907",
     "esdhi": "res-d 449 292 9aae952d,view-d 1280 800 39798abc,view-p 780 1688 3f656181",
@@ -11471,7 +11471,7 @@ callouts: [{ sel: '#hist_demo_btn', n: 1 }, { sel: '#hist_root [data-seg="Time r
     "pumpsz": "view-d 1280 800 d55e44c5,view-p 780 1688 645279aa",
     "releasenotes": "view-d 1280 800 5bc4e9e0,view-p 780 1688 d41c6417",
     "scale": "card-d 431 267 52db40a0,card-p 756 508 32793a29,view-d 1280 800 45f67592,view-p 780 1688 9e133296",
-    "scenarios": "fs-1-cushion-d 980 481 7a212886,fs-1-rigup-d 982 525 625e975c,fs-3-rigup-d 982 479 d5f30ae0",
+    "scenarios": "fs-1-cushion-d 980 481 a7a20e11,fs-1-rigup-d 982 525 f96404d3,fs-3-rigup-d 982 479 9b8d7a4e",
     "schematic": "phone-p 780 1688 e58baf0f,rec-d 982 584 03c1d847,sheet-d 1272 800 35d3ea15,tally-d 675 548 e3a2b678,true-d 675 532 5b6de0bc,view-d 1280 800 a58c94c3",
     "sep": "view-d 1280 800 69685597,view-p 780 1688 b418d7a1",
     "sephand": "res-d 491 165 10c3539c,view-d 1280 800 7bc93501,view-p 780 1688 fc67fe49",
@@ -11489,11 +11489,11 @@ callouts: [{ sel: '#hist_demo_btn', n: 1 }, { sel: '#hist_root [data-seg="Time r
     "wellos": "modbus-d 982 154 ab288cfc,spread-d 672 205 2079ec5a,view-d 1280 800 25458b90,view-p 780 1688 8ffb6120",
     "wellperf": "env-d 948 487 cf4cee67,esp-d 930 439 38fd4894,esp-p 668 748 4878e542,gld-d 930 568 1558703a,ltab-d 948 427 22914a05,sys-d 531 421 3222ff8c,wells-d 930 521 4d48dd2d",
     "wells": "view-d 1280 800 b2327fbb,view-p 780 1688 5d84e81a",
-    "wts": "card-d 296 349 77cb282c,card-p 752 872 c80317ff,rigup-d 982 525 a54aecc1,tb-d 980 481 22ff160a,view-d 1280 800 473f3dbf,view-p 780 1688 5c0b7148"
+    "wts": "card-d 296 349 825eccbb,card-p 752 872 c80317ff,rigup-d 982 525 15ebecaf,tb-d 980 481 fb028775,view-d 1280 800 d5af232a,view-p 780 1688 5c0b7148"
   };
   var M = G.WTS_helpManifest = G.WTS_helpManifest || {};
   M.count = 234;
-  M.bytes = 8512664;   // total size of the image files (the offline download label)
+  M.bytes = 8515598;   // total size of the image files (the offline download label)
   M.data = D;
   M.base = 'help/img/';
   // get(folder, shot, view) → {file, src, w, h, v} or null; view "desktop" | "phone"; base overrides M.base
@@ -11826,7 +11826,7 @@ pitfalls: ['Favourites and Recently used belong to this device. They are not in 
 noRefs: 'A start page; no calculation.', related: ['help', 'clientinfo'],
 shots: v('Dashboard with the search box, the favourites hint and the first tiles', 'The Dashboard as it opens',
 [{ sel: '#dash_search', n: 1 }, { sel: '#dash_quick', n: 2 }, { sel: '.dash-sec[data-group] .dash-card', n: 3 }]) },
-help: { route: 'help', reviewed: R, reviewedSrc: '2fa2c9ab', units: N, keywords: ['help', 'guide', 'user guide', 'manual', 'training', 'how to'],
+help: { route: 'help', reviewed: R, reviewedSrc: 'fa2e350e', units: N, keywords: ['help', 'guide', 'user guide', 'manual', 'training', 'how to'],
 notDocumented: [{ id: 'help_q', why: 'search (step 2)' }, { id: 'help_back', why: 'Back (step 5)' }, { id: 'help_lb_x', why: 'closes a screenshot' },
 { id: 'help_offline', why: 'offline screenshots' }, { pattern: '^help_(print_|pm)', why: 'print (step 6)' }],
 purpose: 'A guide for every module, with search, "How do I…" tasks, two training courses and field scenarios.',
@@ -12566,7 +12566,7 @@ var buildup = {
 function rt(n, s) { return { sel: s, n: n, at: 'right' }; }
 function sw(id, view, target, alt, caption, args, more, co, mask) { var o = { id: id, view: view, target: target, alt: alt, caption: caption, setup: [{ action: 'schemWell', args: args }].concat(more || []) }; if (co) o.callouts = co; if (mask) o.mask = mask; return o; }
 var schematic = {
-  route: 'schematic', reviewed: 'v6.1.1', reviewedSrc: '7f21f031', units: 'dual',
+  route: 'schematic', reviewed: 'v6.1.1', reviewedSrc: 'fc32b41d', units: 'dual',
   keywords: ['well schematic', 'wellbore diagram', 'completion', 'casing', 'tubing', 'tally', 'packer', 'nipple', 'test string', 'assembly', 'serial number', 'QR code',
   'velocity string', 'siphon string', 'coiled tubing', 'inner string', 'hang-off', 'capillary', 'injection string', 'compare revisions'],
   purpose: 'Draws a well to depth from its casing, strings and tools, with a [[glossary#tally|tally]], checks, a drawing sheet and assembly records.',
@@ -13738,7 +13738,7 @@ var V = 'v3.3.2', CALC = 'The page also updates on every change.';
 return { guides: {
 
 wts: {
-  route: 'wts', reviewed: 'v6.1.1', reviewedSrc: 'd36c7116', units: 'dual',
+  route: 'wts', reviewed: 'v6.1.1', reviewedSrc: '667c4baf', units: 'dual',
   keywords: ['simulator', 'training', 'rig-up', 'alarm', 'trip', 'surge tank', 'gauge tank', 'production pressure', 'burner', 'desander', 'sand', 'T-202', 'heater choke', 'CK-102', 'cushion', 'production line', 'FT-201', 'GOR2'],
   notDocumented: [{ pattern: '^wts_(nps|sch|len)[1-6]$', why: 'Pipe Segments table (Form inputs part)' },
     { pattern: '^wtsl_cush_', why: 'Cushion unload dialog (device prefs)' }],
@@ -47011,7 +47011,7 @@ Object.assign(H,{onShow:fill,renderBook,print,printRun:run,printItems:items,book
     return out;
   }
   // §2.4 weights per field class: phrase / synonym in full, else words (title pro rata; others 60 % all, 30 % pro rata),
-  // +2 when the entry has every word. Terms under 5 characters match whole words.
+  // +2 with every word; under 5 characters whole words only.
   var W = { task: 8, title: 6, kw: 5, label: 3, std: 3, body: 1 }, STOP = ' the and for how what with from to of in on an is do my ', _re = {};
   function has(l, t) {
     if (t.length >= 5) return l.indexOf(t) !== -1;
@@ -47042,7 +47042,7 @@ Object.assign(H,{onShow:fill,renderBook,print,printRun:run,printItems:items,book
         }
         if (v > (cls[f.w] || 0)) cls[f.w] = v;
         if (v > best) { best = v; at = f; }
-        if (f.w !== 'kw' && v > bestT) { bestT = v; atT = f; }   // the snippet comes from a body or title field when one matches
+        if (f.w !== 'kw' && v > bestT) { bestT = v; atT = f; }
       });
       Object.keys(cls).forEach(k => { sc += cls[k]; });
       if (nw && Object.keys(seen).length === nw) sc += 2;
@@ -47205,7 +47205,7 @@ Object.assign(H,{onShow:fill,renderBook,print,printRun:run,printItems:items,book
   }
   function goTo(r, sec) {
     if (r === 'landing') return show({ kind: 'landing' });
-    if (r === 'course' && sec) r = exKind(sec);   // an exercise opens in its own course
+    if (r === 'course' && sec) r = exKind(sec);
     if (KINDS[r]) return show({ kind: r, sec: sec || '' });
     return show({ kind: 'guide', route: norm(r), sec: sec || '' });
   }
@@ -47311,7 +47311,7 @@ Object.assign(H,{onShow:fill,renderBook,print,printRun:run,printItems:items,book
       var box = _doc().createElement('div');
       box.innerHTML = missingBox(esc(img.getAttribute('alt') || ''));
       if (pic.parentNode) pic.parentNode.replaceChild(box.firstChild, pic);
-      var en = fig && fig.querySelector('.help-enlarge');   // nothing left to enlarge
+      var en = fig && fig.querySelector('.help-enlarge');
       if (en && en.parentNode) en.parentNode.removeChild(en);
       var main = byId('help_main');
       if (main && !byId('help_noimg')) {
@@ -47361,6 +47361,10 @@ Object.assign(H,{onShow:fill,renderBook,print,printRun:run,printItems:items,book
       return byId('prism_tools_drawer') ? { section: 'tools' } : s ? { section: 'step-' + s } : {};
     }
     if (page === 'wts') return { part: 'reference' };
+    if (page === 'schematic' && G.WTS_schem_page) {
+      var v = G.WTS_schem_page.view();
+      if (/^(tally|sheet|assemblies)$/.test(v)) return { part: v };
+    }
     return {};
   }
   function openCurrent() {
@@ -80561,6 +80565,7 @@ Object.assign(H,{onShow:fill,renderBook,print,printRun:run,printItems:items,book
         document.addEventListener('wts:unit-system-changed', function () {
             if (!$('wsb_root')) return;
             ST.pend = null; _clearPreview();
+            if (ST.msg && /\d/.test([ST.msg.text].concat(ST.msg.lines || []).join(' '))) { ST.msg = null; _showMsg(); }      // a message with a number in the old unit
             _paint('units');
             G.calcSchematic();
         });

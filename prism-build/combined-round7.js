@@ -13813,7 +13813,8 @@ function createController(vizEl, mopts) {
         for (var i = 0; i < E.speedBtns.length; i++) E.speedBtns[i].classList.toggle('on', +E.speedBtns[i].getAttribute('data-v') === sp);
         // 4.8: when the device cannot keep up, the chip shows the speed achieved (×600 → ×240) and says so in its title
         var lg = speedLagOf(st), spT = '×' + sp + (lg ? ' → ×' + lg.ach : '');
-        setText(E.speedchip, spT); E.speedchip.classList.toggle('wtsl-lag', !!lg);
+        // a phone has one row for the toolbar: the reached speed alone, in the same colour
+        setText(E.speedchip, lg && vizEl.getAttribute('data-bp') === 'sm' ? '×' + lg.ach : spT); E.speedchip.classList.toggle('wtsl-lag', !!lg);
         setAttr(E.speedchip, 'title', lg ? lg.msg : 'Simulation speed ([ / ])');
         if (E.h.spd) { setText(E.h.spd, spT); E.h.spd.classList.toggle('wtsl-lag', !!lg); setAttr(E.h.spd, 'title', lg ? lg.msg : 'Cycle simulation speed ([ / ])'); }
         // ESD button
@@ -16169,11 +16170,21 @@ function createController(vizEl, mopts) {
         }
     }
     function closeToast(el) { var t = el && el.closest && el.closest('.wtsl-toast'); if (t && t.parentNode) t.parentNode.removeChild(t); }
+    // Only the page body scrolls: scrollIntoView also moved the whole app up on a phone (title and menu button out of the window).
+    function scrollToCard(card) {
+        var pg = card.closest('#pgBody'), sc = [document.scrollingElement, pg && pg.closest ? pg.closest('.main') : null];
+        try {
+            if (!pg) { card.scrollIntoView({ block: 'center' }); return; }
+            sc.forEach(function (e) { if (e && e !== pg && e.scrollTop) e.scrollTop = 0; });
+            var r = card.getBoundingClientRect(), p = pg.getBoundingClientRect(), y = Math.max(0, pg.scrollTop + r.top - p.top - Math.max(0, (pg.clientHeight - r.height) / 2));
+            if (typeof pg.scrollTo === 'function') pg.scrollTo({ top: y, behavior: reduced ? 'auto' : 'smooth' }); else pg.scrollTop = y;
+        } catch (e) { /* the card is lit all the same */ }
+    }
     function editInputs(id) {
         var el = hostEl(INPUT_FOR[id] || 'wts_Pwh');
         var card = el && el.closest ? el.closest('.card') : null;
         if (!card) return;
-        try { card.scrollIntoView({ behavior: reduced ? 'auto' : 'smooth', block: 'center' }); } catch (e) { try { card.scrollIntoView(); } catch (e2) {} }
+        scrollToCard(card);
         var prev = card.style.boxShadow, prevB = card.style.borderColor;
         card.style.transition = 'box-shadow .2s, border-color .2s';
         card.style.boxShadow = '0 0 0 2px var(--accent,#f0883e)'; card.style.borderColor = 'var(--accent,#f0883e)';

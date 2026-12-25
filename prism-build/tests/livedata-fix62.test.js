@@ -503,7 +503,7 @@ module.exports = [
         const P = {}, T = {}; app.findAll('#wos_kpis .kpi').map((e) => st(e, 'kpi', '.kpi-l', '.wos-lv')).forEach((x) => { P[x[0]] = x[1]; }); Array.from(V.element().querySelectorAll('.wosv-tile[data-calc]')).map((e) => st(e, 'wosv-tile', '.wosv-tn b', '.wosv-al')).forEach((x) => { T[x[0]] = x[1]; });
         NAMES.forEach((n) => assert.strictEqual(T[n], P[n], what + ': ' + n)); return NAMES.map((n) => T[n]);
       };
-      deq(assert, both('no meter entry'), ['q-unmapped', 'q-good', 'q-good al-hihi HIHI', 'q-good', 'q-good', 'q-unmapped'], 'no meter entry, tank not rising yet');
+      deq(assert, both('no meter entry'), ['q-unmapped', 'q-unmapped', 'q-good al-hihi HIHI', 'q-good', 'q-good', 'q-unmapped'], 'no meter entry (no rate and no total), tank not rising yet');
       assert.match(V.element().querySelector('[data-calc="calc:CALC_GAS_RATE"] .wosv-ft').textContent, /No orifice plate \/ gas SG entered/);
       assert.ok(L.saveSkid({ bore_in: 1.5, pipeId_in: 2.9, sg: 0.7 }).ok); await pump(app, 2); deq(assert, both('meter entry')[0], 'q-good', 'rate');
       M.setPaused(true); await pump(app, 6); deq(assert, both('stale'), ['q-stale', 'q-stale', 'q-stale al-hihi HIHI', 'q-stale', 'q-stale', both('stale')[5]], 'stale');

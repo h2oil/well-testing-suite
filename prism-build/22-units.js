@@ -2658,13 +2658,16 @@
     // A comma that is no thousands comma ("1,5", "150,5 bar"; 1,5 switched off): refused, with the other reading on one button.
     function _entryComma(num, rest) {
         num = String(num).trim().replace(/^−/, '-').replace(/^([-+])\s+/, '$1');
+        // "1.500.000": the same mark twice, groups of three, and not the mark of the number format in force
+        var g = /^([-+]?)(\d{1,3}([.,])\d{3}(?:\3\d{3})+)$/.exec(num), w = g ? (g[1] === '-' ? '-' : '') + g[2].replace(/[.,]/g, '') + (rest ? ' ' + rest : '') : '';
+        if (g) return _entryErr('“' + num + '” does not fit the number format ' + (_entryDc() ? '1234,5' : '1,234.5') + '.', [{ unit: 'Take it as ' + w, text: w, take: true }]);
         if (_entryDc() || num.indexOf(',') === -1) return null;
         var m = /^([-+]?)(\d{1,3}(?:\.\d{3})+|\d*),(\d+)$/.exec(num), v = m ? (m[1] === '-' ? '-' : '') + (m[2].replace(/\./g, '').replace(/^0+(?=\d)/, '') || '0') + '.' + m[3] + (rest ? ' ' + rest : '') : '';
         return _entryErr('“' + num + '” does not fit the number format 1,234.5. The 1,5 button in the header switches the decimal comma on.', m ? [{ unit: 'Take it as ' + v, text: v, take: true }] : null);
     }
     // text that a number can still come out of: "-", "1,", "9-5/" where fractions are read
     function _entryGoOn(t, frac) {
-        if (!/^[-+−]\s*$/.test(t) && !(!_entryDc() && /^[-+−]?\s*\d[\d,.]*,$/.test(t)) && !(frac && /^\d+[\s-]+\d*\s*\/?$|^\d+\s*\/$/.test(t))) return null;
+        if (!/^[-+−]\s*$/.test(t) && !(!_entryDc() && /^[-+−]?\s*\d[\d,.]*,$/.test(t)) && !/^[-+−]?\s*\d*[.,]\d[\d.,]*[.,]$/.test(t) && !(frac && /^\d+[\s-]+\d*\s*\/?$|^\d+\s*\/$/.test(t))) return null;
         var e = _entryErr('Go on with the number.'); e.partial = true; return e;
     }
     // "64" and "10³ Sm³" start with a digit: they are a unit only after a space ("20 64ths"), never the end of a number ("164")
@@ -2791,6 +2794,14 @@
     var _ue = null;                      // {el, spec, ov, inp, …} while it is open
     var _ueT = typeof WeakMap === 'function' ? new WeakMap() : null;   // number field → {v, memo}: the value before the edit that is going on
     function _isNumEl(t) { return !!(t && t.nodeType === 1 && String(t.localName || t.tagName || '').toLowerCase() === 'input' && String(t.getAttribute('type') || '').toLowerCase() === 'number'); }
+    // "Design P" with "kPa(g)" on the line below it → "Design P (kPa(g))"
+    function _headText(c) {
+        var a = '', b = '', br = false;
+        [].slice.call(c.childNodes || []).forEach(function (n) { var k = String(n.localName || '').toLowerCase(); if (k === 'br' || (k === 'div' && a.trim())) { br = true; b += k === 'br' ? ' ' : ' ' + n.textContent; } else if (br) b += n.textContent || ''; else a += n.textContent || ''; });
+        if (!br) return c.textContent || '';
+        a = a.trim(); b = b.trim();
+        return a && b && _isUnitName(b) ? a + ' (' + b + ')' : a + ' ' + b;
+    }
     function _entryLabel(el) {
         var td = el.closest ? el.closest('td, th') : null, l = null, s = '';
         try { l = (el.id && document.querySelector('label[for="' + el.id + '"]')) || (el.closest && el.closest('label')) || (td ? null : _findLabelFor(el)); } catch (e) { l = null; }
@@ -2798,7 +2809,7 @@
             var tb = td.closest('table'), h = tb && tb.rows && tb.rows[0] && tb.rows[0].cells ? tb.rows[0].cells[td.cellIndex] : null;
             if (h && h !== td) l = h;
         }
-        if (l) { var c = l.cloneNode(true); try { [].slice.call(c.querySelectorAll('button, input, select, [class*="help"], [class*="chip"], [data-badge-for]')).forEach(function (n) { n.remove(); }); } catch (e) {} s = c.textContent || ''; }
+        if (l) { var c = l.cloneNode(true); try { [].slice.call(c.querySelectorAll('button, input, select, [class*="help"], [class*="chip"], [data-badge-for]')).forEach(function (n) { n.remove(); }); } catch (e) {} s = _headText(c); }
         if (!s && el.getAttribute) s = el.getAttribute('aria-label') || el.getAttribute('placeholder') || '';
         return s.replace(/\s+/g, ' ').trim();
     }
@@ -2925,6 +2936,11 @@
         if (o[cat] !== unit) { o[cat] = unit; _lsSet(UE_KEY, JSON.stringify(o)); }
         return unit;
     }
+    function _ueCalc() {                 // where the page's Calculate buttons are
+        var pg = _byId('pgBody'), L = [];
+        try { L = pg ? [].slice.call(pg.querySelectorAll('button[onclick]')) : []; } catch (e) { L = []; }
+        return L.filter(function (b) { return /^\s*(window\.)?calc/.test(b.getAttribute('onclick') || ''); }).map(function (b) { return b.getBoundingClientRect(); }).filter(function (q) { return q.width > 0 && q.height > 0; });
+    }
     function _uePlace() {
         if (!_ue) return;
         var r = _ue.el.getBoundingClientRect(), W = G.innerWidth || 1280, H = G.innerHeight || 800, b = _ue.ov.getBoundingClientRect(), vv = G.visualViewport;
@@ -2934,6 +2950,12 @@
         var w = b.width || 300, h = b.height || 190, x = Math.max(8, Math.min(r.left, W - w - 8)), y = r.bottom + 4;
         if (y + h > H - B) y = r.top - h - 4 >= T ? r.top - h - 4 : H - h - B;
         y = Math.max(T, Math.min(y, H - h - B));      // the field scrolled out of the window: the box stays in it (it holds the clicks)
+        // not over the Calculate button, when there is another place at the field: above it, right of it, left of it
+        var btn = _ueCalc(), hits = function (p) { return btn.some(function (q) { return p[0] < q.right && p[0] + w > q.left && p[1] < q.bottom && p[1] + h > q.top; }); };
+        if (hits([x, y])) {
+            var ys = Math.max(T, Math.min(r.top, H - h - B)), alt = [[x, r.top - h - 4], [r.right + 8, ys], [r.left - w - 8, ys]].filter(function (p) { return p[0] >= 8 && p[0] + w <= W - 8 && p[1] >= T && p[1] + h <= H - B && !hits(p); })[0];
+            if (alt) { x = alt[0]; y = alt[1]; }
+        }
         _ueAt(_ue.ov, x, y);
     }
     function _ueAt(b, x, y) { b.style.setProperty('--ue-x', Math.round(x) + 'px'); b.style.setProperty('--ue-y', Math.round(y) + 'px'); }
@@ -3116,15 +3138,33 @@
 
     // Number fields everywhere: what the field would drop opens the box; the wheel scrolls the page.
     function _selectedAll(el) { try { var s = String(G.getSelection ? G.getSelection() : ''); return s !== '' && s === _ueRaw(el); } catch (e) { return false; } }
+    // A second point or comma in one number ("1.500,5" with 1,5 on): the browser drops it and leaves 1.5005. The text as typed goes to the box,
+    // which reads it by the rule of the paste or refuses it. E.comma: the one mark in the field was typed as a comma (50-a11y.js puts a point).
+    function _twoMarks(t, ch) {
+        var raw = _ueRaw(t), sel = ''; try { sel = String(G.getSelection ? G.getSelection() : ''); } catch (e) { sel = ''; }
+        if (!/[.,]/.test(raw) || /[.,]/.test(sel) || _selectedAll(t)) return null;
+        return (_ueEdit(t).comma ? raw.replace('.', ',') : raw) + ch;
+    }
+    function _onNumComma(ev) {
+        if (ev.key !== ',' || ev.ctrlKey || ev.metaKey || ev.altKey || !_isNumEl(ev.target) || !_entryDc()) return;
+        var t = ev.target, s = t.disabled || t.readOnly ? null : _twoMarks(t, ',');
+        if (s === null) { var E = _ueEdit(t); E.comma = true; E.byKey = true; return; }
+        ev.preventDefault(); if (ev.stopImmediatePropagation) ev.stopImmediatePropagation();
+        openEntry(t, s);
+    }
     function _onBeforeInput(ev) {
         var t = ev.target;
         if (!_isNumEl(t) || (_ue && _ue.ov.contains && _ue.ov.contains(t))) return;
         var E = _ueEdit(t);                                                                            // the edit starts here
         E.typed = true;
-        if (/^delete/.test(ev.inputType || '')) { if (_selectedAll(t)) E.raw = ''; else if (ev.inputType === 'deleteContentBackward') E.raw = _ueRaw(t).slice(0, -1); return; }
+        if (/^delete/.test(ev.inputType || '')) { E.byKey = false; if (_selectedAll(t)) E.raw = ''; else if (ev.inputType === 'deleteContentBackward') E.raw = _ueRaw(t).slice(0, -1); return; }
         if (!/^insert/.test(ev.inputType || '') || ev.isComposing) return;
         var d = ev.data; if (d == null) try { d = ev.dataTransfer ? ev.dataTransfer.getData('text') : ''; } catch (e) { d = ''; }
         d = String(d == null ? '' : d);
+        if (d === '.' || (d === ',' && _entryDc())) {
+            var two = _twoMarks(t, d); if (two !== null) { ev.preventDefault(); openEntry(t, two); return; }
+            if (!E.byKey) E.comma = d === ','; E.byKey = false;
+        }
         var now = (_selectedAll(t) ? '' : _ueRaw(t)) + d;                                                // as typed: "-" or "9-" is '' for the browser
         if (d === '' || /^[\d.+\-eE]$/.test(d) || (d === ',' && _entryDc())) { E.raw = now; return; }     // typed digits, sign, point, 1.5e3 (a comma: 50-a11y.js)
         var paste = d.length > 1, s = d.trim();
@@ -3166,6 +3206,7 @@
         if (!_hasDoc || typeof document.addEventListener !== 'function' || G.__wtsEntryWired) return;
         G.__wtsEntryWired = true;
         document.addEventListener('beforeinput', _onBeforeInput, true);
+        document.addEventListener('keydown', _onNumComma, true);          // before 50-a11y.js, which turns the comma into a point
         document.addEventListener('input', _onNumChange, true);
         document.addEventListener('change', _onNumChange, true);
         document.addEventListener('focusout', function (ev) {

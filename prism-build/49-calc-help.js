@@ -333,7 +333,7 @@
     return out;
   }
   // §2.4 weights per field class: phrase / synonym in full, else words (title pro rata; others 60 % all, 30 % pro rata),
-  // +2 when the entry has every word. Terms under 5 characters match whole words.
+  // +2 with every word; under 5 characters whole words only.
   var W = { task: 8, title: 6, kw: 5, label: 3, std: 3, body: 1 }, STOP = ' the and for how what with from to of in on an is do my ', _re = {};
   function has(l, t) {
     if (t.length >= 5) return l.indexOf(t) !== -1;
@@ -364,7 +364,7 @@
         }
         if (v > (cls[f.w] || 0)) cls[f.w] = v;
         if (v > best) { best = v; at = f; }
-        if (f.w !== 'kw' && v > bestT) { bestT = v; atT = f; }   // the snippet comes from a body or title field when one matches
+        if (f.w !== 'kw' && v > bestT) { bestT = v; atT = f; }
       });
       Object.keys(cls).forEach(k => { sc += cls[k]; });
       if (nw && Object.keys(seen).length === nw) sc += 2;
@@ -527,7 +527,7 @@
   }
   function goTo(r, sec) {
     if (r === 'landing') return show({ kind: 'landing' });
-    if (r === 'course' && sec) r = exKind(sec);   // an exercise opens in its own course
+    if (r === 'course' && sec) r = exKind(sec);
     if (KINDS[r]) return show({ kind: r, sec: sec || '' });
     return show({ kind: 'guide', route: norm(r), sec: sec || '' });
   }
@@ -633,7 +633,7 @@
       var box = _doc().createElement('div');
       box.innerHTML = missingBox(esc(img.getAttribute('alt') || ''));
       if (pic.parentNode) pic.parentNode.replaceChild(box.firstChild, pic);
-      var en = fig && fig.querySelector('.help-enlarge');   // nothing left to enlarge
+      var en = fig && fig.querySelector('.help-enlarge');
       if (en && en.parentNode) en.parentNode.removeChild(en);
       var main = byId('help_main');
       if (main && !byId('help_noimg')) {
@@ -683,6 +683,10 @@
       return byId('prism_tools_drawer') ? { section: 'tools' } : s ? { section: 'step-' + s } : {};
     }
     if (page === 'wts') return { part: 'reference' };
+    if (page === 'schematic' && G.WTS_schem_page) {
+      var v = G.WTS_schem_page.view();
+      if (/^(tally|sheet|assemblies)$/.test(v)) return { part: v };
+    }
     return {};
   }
   function openCurrent() {

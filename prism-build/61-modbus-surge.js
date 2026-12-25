@@ -418,7 +418,10 @@ function derive(ctx) {
     var totKey = 'calc:' + calcName(pre, 'GAS_RATE'), T = M.totals, tot = null;
     if (T && typeof T.add === 'function') tot = T.add(totKey, calcName(pre, 'GAS_RATE'), 'gasRate', t, isNum(gr.v) && (gr.q === 'good' || gr.q === 'stale') ? gr.v / 1000 : null, holdMs(ctx.dev), 'trap');
     var cum = tot ? tot.vol * 1000 : null, span = tot && isNum(tot.lastT) && isNum(tot.since) ? tot.lastT - tot.since : 0, covered = tot ? Math.max(0, span - (tot.gapMs || 0)) : 0;
-    put('GAS_CUM', cum, tot ? 'good' : 'bad', '', { coveredMs: covered, spanMs: span, gaps: tot ? tot.gaps : 0, since: tot ? tot.since : null });
+    // nothing was ever added up and there is no rate now: no total, in the words of the rate ("0" would say no gas flowed)
+    var none = !cum && !(covered > 0) && !isNum(gr.v);
+    if (none) cum = null;
+    put('GAS_CUM', cum, none ? gr.q : tot ? 'good' : 'bad', none ? gr.note : '', { coveredMs: covered, spanMs: span, gaps: tot ? tot.gaps : 0, since: tot ? tot.since : null });
     // ESD: alarm while the coil reads 0 with good quality; cleared when it reads open
     var esd = q.esd === 'good' || q.esd === 'stale' ? M.boolText('esd_open', val.esd) : null;
     if (ctx.alarms && q.esd === 'good') ctx.alarms.update('calc:esd', val.esd ? null : 'ALARM', { t: t, tag: sp.names.esd || 'ESD_OPEN', tagId: tags.esd.id, device: ctx.dev.name, value: val.esd, limit: null, unit: '', msg: val.esd ? '' : 'ESD valve closed' });
@@ -673,7 +676,8 @@ function orificeCum() {
     var T = M.totals, x = T && typeof T.get === 'function' ? T.get(ORF_TOT) : null;
     if (!x || !totFor(orfGet())) return null;          // no total, or the total of another entry (restarts at the next poll)
     var span = isNum(x.lastT) && isNum(x.since) ? x.lastT - x.since : 0;
-    return { mscf: x.vol * 1000, since: x.since, spanMs: span, coveredMs: Math.max(0, span - (x.gapMs || 0)), gaps: x.gaps || 0 };
+    var cov = Math.max(0, span - (x.gapMs || 0)), lr = ORF_LAST && ORF_LAST.rate;
+    return { mscf: !x.vol && !(cov > 0) && !(lr && isNum(lr.v)) ? null : x.vol * 1000, since: x.since, spanMs: span, coveredMs: cov, gaps: x.gaps || 0 };
 }
 function deriveOrifice(ctx) {
     var o = orfGet();
@@ -683,8 +687,9 @@ function deriveOrifice(ctx) {
     var good = isNum(r.v) && (r.q === 'good' || r.q === 'stale');
     if (T && typeof T.add === 'function') tot = T.add(ORF_TOT, ORF_RATE, 'gasRate', t, good ? r.v / 1000 : null, holdMs(ctx.dev), 'trap');
     var cum = tot ? tot.vol * 1000 : null, values = {};
+    if (!cum && !isNum(r.v) && !(tot && tot.lastT - tot.since > (tot.gapMs || 0))) cum = null;       // nothing added up yet: no total
     values[ORF_RATE] = { v: isNum(r.v) ? r.v : null, q: r.q, ts: t, unit: 'Mscf/d', note: r.note || '', beta: r.beta, warn: r.warn || [], notes: r.notes || [] };
-    values[ORF_CUM] = { v: cum, q: tot ? 'good' : 'bad', ts: t, unit: 'Mscf', note: '' };
+    values[ORF_CUM] = { v: cum, q: cum === null ? r.q === 'good' ? 'bad' : r.q : 'good', ts: t, unit: 'Mscf', note: '' };
     var dn = ctx.dev.name + ' (calculated)', samples = [];
     if (r.q !== 'nosetup' && r.q !== 'unmapped') ORF_CALC.forEach(function (c) {
         var x = values[c[0]]; samples.push({ tag: c[0], device: dn, t: t, v: x.v, q: x.q === 'init' ? 'bad' : x.q, raw: null, unit: c[2], desc: c[1] + ' — screening estimate, calculated' });
