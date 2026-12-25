@@ -2402,7 +2402,7 @@ function _commitRateFit(fit) {
 // A chart of a panel takes the free height of its small tab (PRiSM_roomCharts of 04-ui-wiring.js); without measured sizes its CSS height stays.
 function _room(id, box, draw, min) {
     var R = G.PRiSM_roomCharts = G.PRiSM_roomCharts || {};
-    R[id] = { box: box, min: min || 200, max: 900, below: 20, draw: function (cv, W, H) { cv.style.height = H + 'px'; draw(); } };
+    R[id] = { box: box, get min() { return document.querySelector('.main[data-w=s]') ? 270 : min || 200; }, max: 900, below: 20, draw: function (cv, W, H) { cv.style.height = H + 'px'; draw(); } };
     if (typeof G.PRiSM_fitPlots === 'function') { try { G.PRiSM_fitPlots(); } catch (e) { /* not on the page yet */ } }
 }
 G.PRiSM_roomChart = _room;

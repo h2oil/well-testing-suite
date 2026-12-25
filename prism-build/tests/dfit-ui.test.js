@@ -121,7 +121,8 @@ module.exports = [
       assert(X, 'PRiSM_modeExt.dfit registered');
       ['label', 'steps', 'analyse', 'rail', 'showsPanel', 'stepView', 'onEnter', 'onLeave', 'reportHeader', 'status'].forEach((k) => assert(X[k], 'ext.' + k));
       assert.strictEqual(X.label, 'DFIT (fracture injection)');
-      assert.deepStrictEqual(Object.assign({}, X.steps), { 1: 'Data & events', 2: 'ISIP & friction', 3: 'Pre-closure', 4: 'After-closure & model', 5: 'Report' });
+      assert.deepStrictEqual([1, 2, 3, 4, 5].map((n) => X.steps[n].label), ['Data & events', 'ISIP & friction', 'Pre-closure', 'After-closure & model', 'Report']);
+      assert.deepStrictEqual([1, 2, 3, 4, 5].map((n) => X.steps[n].short), ['Data', 'ISIP', 'Pre-closure', 'After-closure', 'Report'], '6.4: short names on the buttons');
       assert.deepStrictEqual(Object.assign({}, X.tabs), { 1: 1, 3: 2, 5: 7 });
       assert(typeof X.stepView[2] === 'function' && typeof X.stepView[4] === 'function', 'step views ② and ④');
       assert.strictEqual(X.reportLegacySections, false);
@@ -131,8 +132,7 @@ module.exports = [
       const sel = app.el('prism_testtype');
       assert(sel && Array.from(sel.querySelectorAll('option')).some((o) => /DFIT \(fracture injection\)/.test(o.textContent)), 'header option');
       w.PRiSM.setMode('dfit'); app.flush(100);
-      const txt = app.el('prism_shell').textContent;
-      ['Data & events', 'ISIP & friction', 'Pre-closure', 'After-closure & model'].forEach((l) => assert(txt.indexOf(l) !== -1, 'step label ' + l));
+      ['Data & events', 'ISIP & friction', 'Pre-closure', 'After-closure & model'].forEach((l, i) => assert(app.el('prism_step_btn_' + (i + 1)).title.indexOf(l) === 0, 'full name of the step in its tooltip: ' + l));
     },
   },
   {
@@ -513,7 +513,7 @@ module.exports = [
       w.PRiSM_dfit_selectTest('t1');
       app.resize(390, 800);
       const h = renderAll(app, host(app));
-      const tables = Array.from(h.querySelectorAll('table'));
+      const tables = Array.from(h.querySelectorAll('table:not(#prism_dfit_rail_t)'));      // the results column has its own table, made for its width
       assert(tables.length >= 10, 'tables rendered: ' + tables.length);
       tables.forEach((t) => assert(t.parentNode && /\bdtable-wrap\b/.test(t.parentNode.className), 'table ' + (t.id || '') + ' wrapped'));
       assert(!BANNED.test(h.textContent), 'no NaN / undefined text: ' + (h.textContent.match(BANNED) || [''])[0]);
@@ -624,7 +624,8 @@ module.exports = [
       assert(!/Radial homogeneous/.test(app.el('prism_dfit_mm_tbl').textContent) && !app.el('prism_dfit_mm_homogeneous').checked, 'unticked model not matched');
       assert(w.PRiSM_dfit_test().log.some((l) => l.item === 'aca.match'), 'match logged');
       if (!hadMatch || hadMatch._dfitStub) w.PRiSM_dfit_acaMatch = hadMatch;
-      app.click('prism_dfit_copy_isip_grad');
+      const rl = app.document.createElement('div'); h.appendChild(rl); U.rail(rl);      // 6.4: the two copy buttons stand in the results column only
+      app.click(rl.querySelector('#prism_dfit_rail_copy_isip'));
       assert(/^ISIP gradient 0\.7\d\d psi\/ft/.test(app.clipboard || ''), 'ISIP gradient copied: ' + app.clipboard);
       w.PRiSM_dfit_renderStep4(s4, 'lk');
       assert(app.el('prism_dfit_lk_struct'), 'structural-spread button');
@@ -772,23 +773,19 @@ module.exports = [
     },
   },
   {
-    name: 'U18 4.6.1 rail rows: the label keeps its width (flex 0 0 auto) and the value wraps on its side, at desktop and in the 390 px sheet',
+    name: 'U18 results column: one table, name and value in their own cells, the bounds of p_i in a line under it, at desktop and in the 390 px sheet',
     wp: WP, opts: false,
     run(_app, assert, ctx) {
       const app = shared(ctx);
       const w = app.win, U = w.PRiSM_dfit_ui;
       withRun(app);
-      const css = U.css();
-      assert(/\.prism-dfit-rail \.rrow\{gap:10px;align-items:baseline\}/.test(css), 'row gap between label and value');
-      assert(/\.prism-dfit-rail \.rrow \.rl\{flex:0 0 auto;max-width:45%\}/.test(css), 'label not shrunk under a long value');
-      assert(/\.prism-dfit-rail \.rrow \.rv\{flex:1 1 auto;min-width:0;text-align:right;overflow-wrap:anywhere\}/.test(css), 'value wraps on its own side');
       ['', 'prism-rail--sheet'].forEach((cls) => {
         const el = app.document.createElement('div'); el.className = cls; host(app).appendChild(el);
         U.rail(el);
         const rail = el.querySelector('.prism-dfit-rail');
         assert(rail, 'rail root carries .prism-dfit-rail (' + (cls || 'desktop') + ')');
-        const pi = Array.from(rail.querySelectorAll('.rrow')).find((r) => r.querySelector('.rl') && r.querySelector('.rl').textContent === 'p_i');
-        assert(pi && pi.querySelector('.rv') && /psia \[/.test(pi.querySelector('.rv').textContent), 'p_i row: label and value in their own spans');
+        const pi = Array.from(rail.querySelectorAll('tr')).find((r) => /^pi psia$/.test((r.cells[0] || {}).textContent));      // 6.4: one table, the bounds stand in a line of their own
+        assert(pi && /^\d,\d{3}/.test(pi.cells[1].textContent) && /between \d,\d{3} and \d,\d{3} psia/.test(rail.textContent), 'p_i row: name and value in their own cells, the bounds under it');
         el.parentNode.removeChild(el);
       });
     },

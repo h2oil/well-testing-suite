@@ -2497,7 +2497,7 @@
                            (p.vote ? ' title="Counts for the closure">✓' : p.sameEvidenceAs ? ' title="Reads the same evidence as ' + _esc(METHOD_NAME[p.sameEvidenceAs] || p.sameEvidenceAs) + ', so it does not count twice">same' : ' title="A check only, it does not count">–') + '</td></tr>';
                 }).join('');
         }).join('');
-        html += '<table class="prism-dfit-t" id="prism_dfit_picks_tbl"><thead><tr><th>Method</th><th>psia</th><th>G</th><th>Counts</th></tr></thead><tbody>' + tb + '</tbody></table>';
+        html += '<div class="dtable-wrap"><table class="prism-dfit-t" id="prism_dfit_picks_tbl"><thead><tr><th>Method</th><th>psia</th><th>G</th><th>Counts</th></tr></thead><tbody>' + tb + '</tbody></table></div>';
         var d = run.derivs, i0 = d && _arr(d.p) ? _nearestIdx(d.p, (byHand && _isNum(cp.p)) ? cp.p : _closureP(T.summary)) : -1;
         html += '<div class="prism-dfit-bar">' + _btn('prism_dfit_override_btn', 'Set closure by hand…', 'override') +
                 (cl.mode === 'range' ? _btnA('prism_dfit_fam_F1', 'Use the F1 end', 'familyEnd', 'F1') + _btnA('prism_dfit_fam_F2', 'Use the F2 end', 'familyEnd', 'F2') : '') +
@@ -2702,10 +2702,10 @@
         else {
             var z2 = _num(T.inputs.datumTvd), up = T.picks.isip && T.picks.isip.source === 'user' ? T.picks.isip : null;
             html += '<div class="prism-dfit-answer"><b>ISIP ' + _f(I.value, 1) + ' ± ' + _f(I.spread, 1) + ' psia</b>' + (up ? _tag('by hand', 'A value set by hand stands in place of the automatic one') : _labTag(I.confidence, _kCal('isip'))) + '<span>' + (z2 ? _f(I.value / z2, 3) + ' psi/ft' : 'no gradient: enter the datum TVD') + '</span></div>';
-            html += '<table class="prism-dfit-t" id="prism_dfit_isip_tbl"><thead><tr><th>Method</th><th>psia</th><th>± psi</th><th></th></tr></thead><tbody>' + (I.candidates || []).map(function (c) {
+            html += '<div class="dtable-wrap"><table class="prism-dfit-t" id="prism_dfit_isip_tbl"><thead><tr><th>Method</th><th>psia</th><th>± psi</th><th></th></tr></thead><tbody>' + (I.candidates || []).map(function (c) {
                 var nm = ISIP_NAME[c.method] || c.method;
                 return '<tr' + (c.why ? ' title="' + _esc(_txt(c.why)) + '"' : '') + '><td>' + _esc(nm) + ' <small>' + _esc(c.family || '') + '</small></td><td>' + _f(c.value, 1) + '</td><td>' + _f(c.se, 1) + '</td><td>' + (!c.ok ? 'failed' : c.upper ? 'upper' : '✓') + '</td></tr>';
-            }).join('') + '</tbody></table>';
+            }).join('') + '</tbody></table></div>';
             html += _fold('isiphow', 'How each was read', (I.candidates || []).map(function (c) { return _note((ISIP_NAME[c.method] || c.method) + ': ' + (c.why || '') + (_isNum(c.bleedAtEnd) ? ' Bleed-off at the end of its window ' + _f(c.bleedAtEnd, 1) + ' psi.' : '')); }).join('') + _rbox('How sure', [_rrow('Label', _labLong(I.confidence, _kCal('isip')))]), (I.why && I.why[0]) || '');
             html += _verdict(I.confidence === 'high' && _kCal('isip') ? 'ok' : 'warn', 'ISIP ' + _f(I.value, 0) + ' psia (' + _lab(I.confidence, _kCal('isip')) + '): ' + ((I.why && I.why[0]) || ''));
             (I.candidates || []).filter(function (c) { return c.upper; }).forEach(function (c) { html += _verdict('warn', 'The ' + c.method + ' ISIP ' + _f(c.value, 0) + ' psia is an upper estimate' + (_isNum(c.bleedAtEnd) ? ': the friction bleed-off had not died out at the end of the fit window (' + _f(c.bleedAtEnd, 0) + ' psi predicted).' : '.')); });

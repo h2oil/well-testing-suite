@@ -918,10 +918,10 @@
                 }
             }
         }
-        var sl = s.semilog;
+        var sl = curModeKey() === 'decline' ? null : s.semilog;      // rate data: the summary names q_i, D_i, b and EUR, not a straight line of the pressures
         if (sl && typeof sl === 'object') {
             var sk = sl.skin || sl.skinSummary || sl.deliverables || {};
-            if (curModeKey() !== 'decline') info.semilog = {      // rate data: the summary names q_i, D_i, b and EUR, not a straight line of the pressures
+            info.semilog = {
                 method: pick(sl, ['method', 'kind']),
                 m: pickNum(sl, ['m', 'slope']),
                 kh: pickNum(sl, ['kh']),
@@ -938,13 +938,13 @@
                 // derived FE / Δp_skin / J are not shown there (a meaningless k / S stays labelled, never silent)
                 warnings: isArr(sl.warnings) ? toArr(sl.warnings).map(function (w) { return String(w && w.text ? w.text : w); }).filter(function (w) { return w; }) : []
             };
-            if (info.semilog) info.semilog.indicative = sl.indicative === true || info.semilog.warnings.some(function (w) {   // 5.0 integration: file 34's res.indicative too
+            info.semilog.indicative = sl.indicative === true || info.semilog.warnings.some(function (w) {   // 5.0 integration: file 34's res.indicative too
                  return /indicative|disagree|storage|decreases|not a fraction|fewer than|biased/i.test(w); });
             // Δp_skin, FE, DR and J are not results while an input they need is still a default value
             var nd = typeof G.PRiSM_skinNeeds === 'function' ? G.PRiSM_skinNeeds(well, sl) : null;
             info.semilog.needs = nd ? nd.keys : [];
             if (info.semilog.needs.length) info.semilog.dpS = info.semilog.FE = info.semilog.DR = info.semilog.J = null;
-            if (info.semilog && info.semilog.k == null && info.semilog.kh == null && info.semilog.S == null) info.semilog = null;
+            if (info.semilog.k == null && info.semilog.kh == null && info.semilog.S == null) info.semilog = null;
         }
         // Only a real fit gets a headline: st.interp can hold a 'manual' reading of the
         // untouched default parameters (S 0), which must not read as a result (WP0 fix).
