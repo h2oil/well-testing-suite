@@ -15,6 +15,7 @@
 'use strict';
 
 const FX = require('./_schem-shapes.js');
+const UI = require('./_schem-ui.js');
 const WP = 'WSB-P3', KEY = FX.STORE.KEY, FT = 0.3048;
 const HOSTILE = '"><img src=x onerror=alert(1)>';
 const UA10 = /(?:^|[^A-Za-z0-9_])(psig|psia|psi|°F|ft\/s|ft³|ft²|ft|bbls?|BPD|STB|MMSCFD|MSCFD|MMSCF|MMscf|Mscf|MSCF|scf|SCF|gpm|lbm|lb|inH2O|mph|in²|Btu|BTU)(?![A-Za-z0-9_])/g;
@@ -24,7 +25,8 @@ const P = (app) => app.win.WTS_schem_page;
 const plain = (x) => (x == null ? x : JSON.parse(JSON.stringify(x)));
 const M = (app) => plain(P(app).model());
 const near = (assert, a, b, m, t) => assert.ok(Math.abs(a - b) <= (t || 1e-9), m + ': ' + a + ' vs ' + b);
-const dlg = (app) => app.el('wsb_dlg');
+// the well data are a tab of their own; the start form is still a panel
+const dlg = UI.dlg;
 const undoN = (app) => P(app).state().undo;
 function open(app, k) { app.click(app.find('#sidebar .nav-btn[data-p="schematic"]')); app.flush(300); if (k) { P(app).load(app.win.WTS_schem_lib.SAMPLES[k].build(), 'test'); app.flush(10); } }
 const sec = (app, s) => { P(app).api().open('well', { sec: s }); app.flush(5); };
@@ -212,8 +214,9 @@ module.exports = [
     go('examples'); act(app, 'exload', 'c3'); assert.notStrictEqual(M(app).doc.title, L.SAMPLES.c3.name); assert.ok(/Press again/.test(dlg(app).textContent)); act(app, 'exload', 'c3'); assert.strictEqual(M(app).doc.title, L.SAMPLES.c3.name); assert.strictEqual(rec(M(app)), had, 'kept with an example too');
     // a casing layout over a casing programme says what it replaces, with and without a string inside
     go('casing'); assert.ok(/replaces the \d+ casing strings there are now; the strings inside stay/.test(vt(app)), vt(app)); P(app).load(null); go('casing'); assert.ok(!/replaces/.test(vt(app))); act(app, 'tubon', 'none'); act(app, 'stgo'); go('casing'); assert.ok(/replaces the \d+ casing strings there are now\. Undo/.test(vt(app)), vt(app));
-    // menus of the toolbar
-    ['casing', 'describe'].forEach((q) => { app.click(app.find('#wsb_tb_menus [data-act="startpath"][data-v="' + q + '"]')); app.flush(5); assert.strictEqual(P(app).state().dialog, 'start'); }); app.click(app.find('#wsb_tb_menus [data-act="wellsec"][data-v="lines"]')); app.flush(5); assert.strictEqual(P(app).state().dialog, 'well');
+    // the way in: Start… in the menu of Save, a section of the well data as its own small tab (6.4)
+    UI.press(app, 'file', /^Start/); assert.strictEqual(P(app).state().dialog, 'start'); ['casing', 'string', 'describe', 'examples'].forEach((q) => assert.ok(app.find('#wsb_dlg [data-act="stpath"][data-v="' + q + '"]') || /Example/.test(dlg(app).textContent), q));
+    P(app).view('well'); app.flush(5); assert.strictEqual(P(app).state().dialog, null); app.click(app.find('#wsb_views [data-v="lines"][role="tab"]')); app.flush(5); assert.ok(app.find('#wsb_views [data-v="lines"][aria-selected="true"]')); assert.ok(has(app, 'nl.kind'));
   } },
   { name: 'WP1 strings from and to the Well Performance model; refused while integrity ratings exist; hidden while the feature is off', wp: WP, run(app, assert) {
     open(app); const W = app.win.WTS_wp_model, S = app.win.WTS_schem; W.write({ strings: [{ kind: 'tubing', id: 2.992, od: 3.5, wall: 0.254, rough: 0.0006, topMd: 0, botMd: 9000 }, { kind: 'casing', id: 6.276, od: 7, wall: 0.362, rough: 0.0006, topMd: 0, botMd: 9500 }] });

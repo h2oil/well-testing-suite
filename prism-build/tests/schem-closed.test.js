@@ -15,13 +15,14 @@
 //   CL12 put / set / place / install beside an item that is there, a decimal behind an item name, more headings, feet and inches in one cell (read in the tables since 6.2)
 // More cases: node prism-build/tests/_schem-gen-lines-run.js --n 48000 --seed <far away>, node prism-build/tests/_schem-gen-tables-run.js --n 5000 --seed <far away>
 'use strict';
+const UI = require('./_schem-ui.js');      // where the tools stand since 6.4
 const L = require('./_schem-gen-lines.js'), T = require('./_schem-gen-tables.js'), env = require('./_schem-env.js');
 const { plain } = env, WP = 'WSB-CLOSED', FT = 0.3048;
 let E = null; const eng = () => E || (E = L.engines());
 const run = (well, text, metric) => { const X = eng().of(!!metric), M = plain(X.wells[well]), s = M.strings.filter((x) => x.role === 'tubing')[0]; return plain(X.C.plan(M, text, { model: M, metric: !!metric, sid: s ? s.id : null, sel: [], ctx: X.S.ctxOf(M), fmt: X.F, mode: 'fit', pageCmds: [] })); };
 const said = (R) => R.lines.map((l) => l.text).join('\n');
 const C = (m) => eng().of(!!m).C, table = (t, o) => plain(C(o && o.metric).readTable(t, Object.assign({ metric: false }, o || {})));
-const P = (app) => app.win.WTS_schem_page, dlg = (app) => app.el('wsb_dlg');
+const P = (app) => app.win.WTS_schem_page, dlg = UI.dlg;
 const open = (app) => { app.click(app.find('#sidebar .nav-btn[data-p="schematic"]')); app.flush(300); };
 const btn = (app, n) => dlg(app).querySelector('[data-act="' + n + '"]'), press = (app, n) => { app.click(btn(app, n)); app.flush(10); };
 const field = (app, k) => Array.from(dlg(app).querySelectorAll('[data-k]')).filter((x) => x.getAttribute('data-k') === k)[0];

@@ -36,6 +36,7 @@
 //        no record for it), typed commands / the row panel / dropAt in the model's mode (an explicit dropAt mode wins), every moved row
 //        named in the preview and in the message (more than three note lines), asked and achieved depths in the message
 'use strict';
+const UI = require('./_schem-ui.js');      // where the tools stand since 6.4
 
 const fs = require('fs');
 const path = require('path');
@@ -61,10 +62,7 @@ function open(app) {
   if (!app.el('wsb_root')) throw new Error('the schematic page did not render');
 }
 function sample(app, k) {
-  const b = app.find('#wsb_tb_menus [data-act="sample"][data-v="' + k + '"]');
-  if (!b) throw new Error('no sample item ' + k);
-  app.click(b); app.flush(50);
-  if (/^Press again to replace/.test(b.textContent)) { app.click(b); app.flush(50); }      // over a schematic with own work it asks once
+  UI.sample(app, k);
 }
 function type(app, text) { const el = app.el('wsb_cmd'); app.input(el, text, { change: false }); app.key(el, 'Enter'); app.flush(10); }
 function enter(app) { app.key(app.el('wsb_cmd'), 'Enter'); app.flush(10); }
@@ -154,7 +152,7 @@ module.exports = [
       // editor contract (D4, D11)
       const root = app.el('wsb_root'), ed = app.find('#wsb_root .wsb-ed');
       assert.ok(root.hasAttribute('data-no-persist'), '#wsb_root data-no-persist');
-      assert.ok(ed.classList.contains('rp-skip') && ed.hasAttribute('data-rp-nosnap'), 'editor out of reports and snapshots');
+      const skips = ['#wsb_root .wts-top', '#wsb_root .wsb-work'].map((q) => app.find(q)); assert.ok(ed && skips.every((e) => e.classList.contains('rp-skip') && e.hasAttribute('data-rp-nosnap')), 'the lines on top and the working area out of reports and snapshots; the report block is the only thing beside them (6.4)');
       const draw = app.el('wsb_draw');
       assert.ok(draw.getAttribute('role') === 'application' && draw.classList.contains('rp-skip') && /schematic/i.test(draw.getAttribute('aria-label')), 'drawing container');
       assert.ok(!draw.closest('.rbox'), 'the interactive drawing is outside .rbox');
@@ -170,12 +168,12 @@ module.exports = [
       // (2026-12-21 wave-0 review: the chips are typed text in the display unit, feet with Imperial; with a string they come from it, SP16)
       assert.deepStrictEqual(app.findAll('#wsb_root .wsb-chip').map((x) => x.getAttribute('data-v')), ['tubing 3-1/2" to 9800 ft', 'packer at 7200 ft', 'add landing nipple at 7400 ft', 'sliding sleeve at 6900 ft and 7050 ft', 'undo'], 'example chips');
       // toolbar (views, undo / redo, zoom, theme, the examples menu)
-      assert.deepStrictEqual(app.findAll('#wsb_tb_views [role="tab"]').map((x) => x.getAttribute('data-v')), ['drawing', 'tally'], 'Drawing | Tally');
-      ['undo', 'redo', 'zoomout', 'zoomin', 'fit'].forEach((a) => assert.ok(app.find('#wsb_tb [data-act="' + a + '"]'), a));
+      assert.deepStrictEqual(app.findAll('#wsb_tb_views [role="tab"]').map((x) => x.getAttribute('data-v')), ['drawing', 'tally', 'report'], 'Drawing | Tally | Report (6.4: the report has a tab; the other tabs come from the modules)');
+      ['undo', 'redo'].forEach((a) => assert.ok(app.find('#wsb_tb [data-act="' + a + '"]'), a)); ['zoomout', 'zoomin', 'zoom100', 'fit'].forEach((a) => assert.ok(app.find('#wsb_view_drawing [data-act="' + a + '"]'), a + ': on the corner of the drawing'));
       assert.deepStrictEqual(app.findAll('#wsb_tb [data-act="theme"]').map((x) => x.getAttribute('data-v')), ['dark', 'paper'], 'theme dark | paper');
-      assert.deepStrictEqual(app.findAll('#wsb_tb_menus [data-act="sample"]').map((x) => x.getAttribute('data-v')), ['a1', 'b2', 'c3', 'd4', 'e5', 'f6', 'g7', 'h8', 'i9'], 'the samples');
-      assert.ok(app.find('#wsb_tb_menus [data-act="new"]'), 'New');
-      assert.strictEqual(app.findAll('#wsb_kpis .kpi').length, 6, 'six KPIs');
+      assert.deepStrictEqual(app.findAll('#wsb_empty [data-act="sample"]').map((x) => x.getAttribute('data-v')), ['a1', 'b2', 'c3', 'd4', 'e5', 'f6', 'g7', 'h8', 'i9'], 'the samples');
+      assert.ok(UI.rows(app, 'file').some((r) => r.label === 'New schematic'), 'New, in the menu of Save');
+      assert.strictEqual(app.el('wsb_facts').style.display, 'none', 'no facts line without a well');
       // empty state and Notes (v3-ux: a div whose first element child is <b>Notes</b>)
       // (2026-12-21 wave-0 review: the typed hint is in the display unit)
       assert.ok(app.find('#wsb_empty [data-act="sample"]') && /tubing 3-1\/2" to 9800 ft/.test(app.el('wsb_empty').textContent), 'Load the example + a typed hint');
@@ -187,7 +185,7 @@ module.exports = [
       assert.deepStrictEqual(bad.map((x) => x.id || x.outerHTML.slice(0, 60)), [], 'every control named');
       assert.deepStrictEqual(app.findAll('#pgBody button').filter((x) => !((x.textContent || '').trim() || x.getAttribute('aria-label'))).length, 0, 'every button named');
       // clicks in the editor write nothing (no page record: hooks.store; no model write)
-      ['zoomin', 'zoomout', 'fit'].forEach((a) => app.click(app.find('#wsb_tb [data-act="' + a + '"]')));
+      ['zoomin', 'zoomout', 'fit'].forEach((a) => app.click(app.find('#wsb_view_drawing [data-act="' + a + '"]')));
       app.click(app.find('#wsb_tb_views [data-v="tally"]')); app.click(app.find('#wsb_tb_views [data-v="drawing"]'));
       app.click(app.find('#wsb_tb [data-act="theme"][data-v="paper"]'));
       app.flush(1200);
@@ -218,7 +216,7 @@ module.exports = [
       assert.strictEqual(app.findAll('#wsb_draw [onclick]').length, 0, 'no onclick attributes');
       const st = W.WTS_state.schematic;
       assert.ok(st.ok === true && st.strings === 5 && st.rows === 16 && st.tools === 7 && st.td_ft === 10400, JSON.stringify(st));
-      assert.ok(/10,400\.00 ft/.test(app.el('wsb_kpis').textContent) && /7,600\.00 ft/.test(app.el('wsb_kpis').textContent), 'KPIs: total depth, string bottom');
+      assert.ok(/10,400\.00 ft/.test(app.el('wsb_kpis').textContent) && app.find('#wsb_fit [data-k="bottom"]').value === '7600' && app.findAll('#wsb_facts .kpi').length === 5, 'facts: total depth, shoe, reference, checks, packers and the bottom of the string');
       const s = W.WTS_calcRegistry.schematic.status();
       assert.ok(s.state === 'result' && /5 strings, 16 rows/.test(s.text) && s.text.length <= 80 && !isNaN(Date.parse(s.at)), JSON.stringify(s));
       // (2026-12-21 wave-0 review WSB-M10: the tally block of each inner string carries its name)
@@ -226,7 +224,7 @@ module.exports = [
       assert.deepStrictEqual(app.findAll('#wsb_res .rbox-title').map((x) => x.textContent), ['Well schematic', 'Summary', 'Casing programme', 'Depths in the well', 'String tally \u2014 Tubing', 'Checks'], 'report blocks (D11; Depths in the well: plan 17.6)');
       const ok = app.findAll('#wsb_res .rbox div').filter((d) => /^[✓✗⚠]/.test(d.textContent));
       assert.deepStrictEqual(ok.map((d) => d.textContent), ['\u2713 No open checks.'], 'one verdict line');
-      assert.strictEqual(app.findAll('#wsb_kpis .kpi').filter((k) => k.querySelector('.kpi-l').textContent === 'Open checks')[0].querySelector('.kpi-v').textContent, String(W.WTS_schem.stats(P(app).model()).checksOpen), 'the KPI is the engine count');
+      assert.strictEqual(app.findAll('#wsb_kpis .kpi').filter((k) => k.querySelector('.kpi-l').textContent === 'Checks')[0].querySelector('.kpi-v').textContent, String(W.WTS_schem.stats(P(app).model()).checksOpen), 'the KPI is the engine count');
       assert.strictEqual(W.WTS_schem.stats(P(app).model()).checksOpen, 0);
       const rr = {}; app.findAll('#wsb_res .rrow').forEach((r) => { rr[r.querySelector('.rl').textContent] = r.querySelector('.rv').textContent; });
       assert.strictEqual(rr['Total depth'], '10,400.00 ft', 'number space unit');
@@ -503,15 +501,15 @@ module.exports = [
       // 2026-12-21 wave-0 review: EXT_API.w0 gained mdAt and dropAt (fixture D-n)
       // 2026-12-22 lane P1: the shell adds names (plan section 15 allows it) and keeps every frozen one
       assert.deepStrictEqual(FX.EXT_API.w0.filter((k) => !(k in api)), [], 'every key of EXT_API.w0');
-      assert.deepStrictEqual(Object.keys(api).filter((k) => !FX.EXT_API.w0.includes(k)).sort(), ['askOver', 'checks', 'drag', 'fill', 'mode', 'openRow', 'rail', 'reveal'], 'and the names P1 added');
+      assert.deepStrictEqual(Object.keys(api).filter((k) => !FX.EXT_API.w0.includes(k)).sort(), ['asLoaded', 'askOver', 'checks', 'drag', 'fill', 'mode', 'openRow', 'rail', 'reveal'], 'and the names P1 and 6.4 added');
       assert.deepStrictEqual(Object.keys(api.ui).sort(), FX.EXT_UI.slice().sort(), 'api.ui keys = EXT_UI');
       assert.strictEqual(api.fmt, W.WTS_schem_fmt); assert.strictEqual(api.lib, W.WTS_schem_lib);
       app.click(sec.querySelector('[data-act="ping"]')); app.flush(10);
       assert.deepStrictEqual(calls.act, [['ping', '1', 'function']], 'act(name, target, api)');
       // menu slot inside the examples menu; the view slot is a view tab; the dialog opens in flow and closes
-      app.click(app.find('#wsb_tb_menus [data-wsb-ext="zmenu"] [data-act="zm"]')); app.flush(10);
+      UI.press(app, 'file', /^Probe item/);      // the slot menu:file: rows in the menu of Save
       assert.strictEqual(menuActs, 1, 'menu module act');
-      assert.deepStrictEqual(app.findAll('#wsb_tb_views [role="tab"]').map((x) => x.getAttribute('data-v')), ['drawing', 'tally', 'zv'], 'a view tab');
+      assert.deepStrictEqual(app.findAll('#wsb_tb_views [role="tab"]').map((x) => x.getAttribute('data-v')), ['drawing', 'tally', 'zv', 'report'], 'a view tab');
       assert.strictEqual(P(app).view('zv'), 'zv'); app.flush(10);
       assert.ok(/view zv/.test(app.find('[data-wsb-view="zv"] .zv-p').textContent) && app.el('wsb_view_drawing').style.display === 'none', 'the view is shown');
       P(app).view('drawing'); app.flush(5);
@@ -628,6 +626,7 @@ module.exports = [
       assert.strictEqual(W.document.activeElement, app.el('wsb_cmd'), '"/" focuses the command box');
       // mouse drag of the selected packer to 5000 ft (the depth under the pointer, from the drawing's own map)
       P(app).select([pk]); app.flush(5);
+      app.click(app.el('wsb_zoom')); app.flush(5);      // at 100 % (6.4 opens a well as a whole, where a pixel is many feet)
       let L = P(app).test.layout(), it = L.items.filter((x) => x.id === pk)[0];
       const top0 = topOf(W, P(app).model(), pk), x = (it.x0 + it.x1) / 2, y = L.map.yOf(top0) + 3, g = app.find('#wsb_draw [data-wsb="row"][data-id="' + pk + '"]');
       ptr(app, g, 'pointerdown', { clientX: x, clientY: y });
@@ -717,7 +716,7 @@ module.exports = [
         assert.ok(lenEl0.isConnected && odEl0.isConnected && downEl0.isConnected, 'patched in place although the note emptied');
         assert.strictEqual(app.find('#wsb_side .wsb-f-n').textContent, '', 'the note is empty');
         const css = app.el('wsb_css').textContent;
-        assert.ok(/\.wsb-f-n\{[^}]*min-height:/.test(css) && !/\.wsb-f-n:empty/.test(css), 'and its line stays reserved, so nothing below it moves');
+        assert.ok(/\.wsb-f-n\{[^}]*min-height:/.test(css) && !/#wsb_root \.wsb-f-n:empty/.test(css), 'and its line stays reserved, so nothing below it moves');
         // a field with the focus never outlives its row: a selection made elsewhere replaces the panel, and the pending edit of
         // the old field reaches no row
         const nip = rowOf(P(app).model(), 'nipple').id, nameP = f('name'), t0 = stored(app);
@@ -869,11 +868,10 @@ module.exports = [
     run(app, assert) {
       open(app); sample(app, 'a1');
       const css = app.el('wsb_css').textContent;
-      assert.ok(/@media \(max-width:760px\),\(max-height:520px\)\{[^@]*\.wsb-main[^{]*\{grid-template-columns:minmax\(0,1fr\)\}/.test(css), 'one column below 760 px');
-      assert.ok(/\.wsb-tb\{position:sticky;/.test(css), 'sticky toolbar');
-      // 2026-12-22 lane P1: full screen is the one fixed layer; its safe-area rule is checked in schem-p1-canvas
+      // (6.4: the form of the page kit decides, not a media query; the lines on top stay in view by the kit)
+      assert.ok(/\.wsb-main\{[^}]*grid-template-columns:minmax\(0,1fr\)/.test(css) || /data-form="s"\][^{]*\.wsb-main\{grid-template-columns:minmax\(0,1fr\)/.test(css), 'one column unless there is room');
+      assert.ok(app.find('#wsb_root .wsb-ed > .wts-top > .wts-bar'), 'the lines on top are those of the page kit');
       assert.strictEqual((css.match(/position:fixed/g) || []).length, 1, 'one fixed layer'); assert.ok(/\.wsb-ed\.wsb-full\{position:fixed;/.test(css), 'full screen');
-      assert.ok(/@media \(max-width:760px\),\(max-height:520px\)\{[^@]*\.wsb-tx\{display:none\}/.test(css), 'short toolbar labels on a phone');
       const wraps = app.findAll('#wsb_root table').map((t) => t.closest('.wsb-tw'));
       assert.ok(wraps.length >= 2 && wraps.every((w) => w && w.hasAttribute('data-no-stack')), 'every table sits in a data-no-stack wrapper');
       assert.ok(/\.wsb-tw\{max-width:100%;overflow-x:auto/.test(css), 'that scrolls sideways');
@@ -883,7 +881,7 @@ module.exports = [
     },
   },
   {
-    name: 'SP16 the wave-0 review: chips from the active string, command line class, File menu and New twice, refusals under the field, report fixes',
+    name: 'SP16 the wave-0 review: chips from the active string, command line class, New twice, refusals under the field, report fixes',
     wp: WP,
     opts: ALONE,
     opts: { globals: XMLS },
@@ -931,15 +929,12 @@ module.exports = [
       P(app).undo(); app.flush(10);
       assert.ok(!/\.\.|\u2026\./.test(app.el('wsb_msg').textContent) && /^Undone: /.test(app.el('wsb_msg').textContent), 'no doubled full stop: ' + app.el('wsb_msg').textContent);
       // the File menu; New asks for a second press, any other click takes the question back; the second press clears, Undo brings it back
-      assert.strictEqual(app.find('#wsb_tb_menus [data-wsb-menu="file"] > summary').textContent, 'File');
-      const t0 = stored(app), nw = () => app.find('#wsb_tb_menus [data-act="new"]');
-      const fm = app.find('#wsb_tb_menus [data-wsb-menu="file"]');
-      fm.setAttribute('open', '');
-      app.click(nw()); app.flush(10);
-      assert.ok(stored(app) === t0 && /Press again/.test(nw().textContent) && fm.hasAttribute('open'), 'the first press asks, the menu stays open');
-      app.click(app.find('#wsb_tb [data-act="zoomin"]')); app.flush(10);
-      assert.ok(/^New/.test(nw().textContent) && !fm.hasAttribute('open'), 'another click takes the question back and closes the menu');
-      app.click(nw()); app.click(nw()); app.flush(10);
+      // (6.4: the entries of the File menu stand in the menu of Save in the header)
+      const t0 = stored(app), nw = () => UI.rows(app, 'file').filter((r) => /^New schematic|^Press again to clear/.test(r.label))[0];
+      let r = nw(); assert.ok(/^New schematic/.test(r.label) && r.stay !== undefined); r.run(); app.flush(10);
+      assert.ok(stored(app) === t0 && /^Press again to clear/.test(nw().label), 'the first press asks, the menu stays open');
+      assert.ok(/^New schematic/.test(nw().label), 'opened again, the question is gone');
+      nw().run(); nw().run(); app.flush(10);
       assert.strictEqual(stored(app), null, 'the second press clears');
       P(app).undo(); app.flush(10);
       assert.strictEqual(stored(app), t0, 'Undo brings it back');
@@ -986,11 +981,11 @@ module.exports = [
     run(app, assert) {
       const W = app.win, S = W.WTS_schem;
       open(app);
-      const kb = () => app.find('#wsb_tb [data-act="keep"]'), msg = () => app.el('wsb_msg').textContent;
+      const kb = () => app.find('#wsb_l2 [data-act="keep"]'), msg = () => UI.msg(app);
       const tops = (M) => { const s = tubing(M), d = S.depths(M).byString[s.id], o = {}; s.rows.forEach((r, i) => { o[r.id] = d.rows[i].top; }); return o; };
       // named every row from index i0 on, as "Name (row k)", in a text
       const namedFrom = (t, M, i0) => Array.from(tubing(M).rows).slice(i0).filter((r, k) => t.indexOf(r.name + ' (row ' + (i0 + k + 1) + ')') === -1).map((r) => r.id);
-      assert.ok(kb() && kb().getAttribute('aria-label') === 'Keep depths' && /Keep/.test(kb().textContent), 'the toggle and its name');
+      assert.ok(kb() && kb().textContent === 'Keep depths', 'the toggle and its name');
       assert.strictEqual(kb().getAttribute('aria-pressed'), 'true', 'on by default');
       assert.strictEqual(kb().getAttribute('aria-disabled'), 'true', 'nothing drawn: disabled');
       app.click(kb()); app.flush(1200);

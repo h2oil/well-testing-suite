@@ -7,6 +7,7 @@
 //   PP6 a field keeps its node while another one commits; a revision being filled in survives every repaint, is cleared by an issue, a load and New
 //   PP7 an opened file that had to be put right says every line; the message of an export stands beside the button pressed
 'use strict';
+const UI = require('./_schem-ui.js');      // where the tools stand since 6.4
 const go = (app, r) => { app.win.WTS_nav(r); app.flush(300); };
 const open = (app) => { go(app, 'schematic'); if (!app.el('wsb_root')) throw new Error('no page'); };
 const P = (app) => app.win.WTS_schem_page;
@@ -18,9 +19,9 @@ const click = (app, el) => el.dispatchEvent(new app.win.MouseEvent('click', { bu
 const msg = (app) => q(app, '#wsb_msg').textContent;
 module.exports = [
   { name: 'PP1 the view, the File entries, the feature switch', wp: 'WSB', run(app, assert) {
-    open(app); load(app); assert.ok(q(app, '#wsb_vt_sheet') && q(app, '[data-wsb-ext="sheetfile"] [data-act="sh-open"]')); assert.strictEqual(app.win.WTS_schem.FEATURES.sheet, true);
+    open(app); load(app); assert.ok(q(app, '#wsb_vt_sheet') && UI.rows(app, 'file').some((r) => /^Open a schematic file/.test(r.label)) && UI.rows(app, 'first').some((r) => /^Sheet as PDF/.test(r.label))); assert.strictEqual(app.win.WTS_schem.FEATURES.sheet, true);
     P(app).view('sheet'); assert.ok(app.win.document.querySelectorAll(V + '.wsh-p svg').length >= 1);
-    app.win.WTS_schem.FEATURES.sheet = false; go(app, 'home'); open(app); assert.ok(!q(app, '#wsb_vt_sheet') && !q(app, '[data-act="sh-pdf"]')); assert.strictEqual(app.win.WTS_schem_ext.sheet.exportAs('csv', P(app).api()), false);
+    app.win.WTS_schem.FEATURES.sheet = false; go(app, 'home'); open(app); assert.ok(!q(app, '#wsb_vt_sheet') && !UI.rows(app, 'first').length); assert.strictEqual(app.win.WTS_schem_ext.sheet.exportAs('csv', P(app).api()), false);
   } },
   { name: 'PP2 an empty model', wp: 'WSB', run(app, assert) {
     open(app); P(app).view('sheet'); assert.ok(/No sheet yet/.test(q(app, V + '.wsh-empty').textContent)); assert.strictEqual(q(app, V + '.wsh-all').style.display, 'none');

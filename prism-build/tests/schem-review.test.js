@@ -11,6 +11,7 @@
 //   RW8  desktop-01      a pasted tally: the size in a tool's name is its nominal size, never its OD
 //   RW29 to RW33  chk-1 to chk-6: the check of the first two rounds (plan section 17.6, last table)
 'use strict';
+const UI = require('./_schem-ui.js');      // where the tools stand since 6.4
 
 const WP = 'WSB-W3';
 const FX = require('./_schem-shapes.js');
@@ -300,18 +301,15 @@ module.exports = [
     wp: WP,
     run(app, assert) {
       const W = app.win, P = W.WTS_schem_page, fs = require('fs'), path = require('path'); app.click(app.find('#sidebar .nav-btn[data-p="schematic"]')); app.flush(30); P.load(W.WTS_schem_lib.SAMPLES.a1.build(), 'test'); app.flush(30);
-      const css = app.el('wsb_css').textContent, rule = (q) => { const i = css.indexOf(q); assert.ok(i >= 0, q); return css.slice(i, i + 4200); };
-      // (the measured positions are in the plan, section 17.6; here the rules and the controls they need)
-      assert.ok(/#wsb_root \.wsb-cmd:focus-within \.wsb-cmdx\{display:block\}/.test(rule('@media (min-width:761px) and (min-height:521px)')), 'the examples show while the box is used');
-      const low = rule('@media (max-height:520px){'); assert.ok(/\.wsb-tb,[^{]*\{position:static\}/.test(low), 'a low window: the toolbar scrolls with the page');
-      assert.ok(/:is\(\[data-view="tally"\],\.wsb-tv\):not\(\.wsb-rail-on\) \.wsb-rail\{display:none!important\}/.test(css), 'the library folds in the tally');
-      assert.ok(app.find('.wsb-cmdx #wsb_chips') && app.find('.wsb-cmdx #wsb_cmd_on') && app.find('.wsb-bar2 #wsb_kpis') && app.find('.wsb-bar2 #wsb_fit')); const full = app.find('[data-act="full"]'); assert.ok(full && !full.closest('.wsb-more'), 'full screen is always in the bar');
+      // (6.4: the lines on top are those of the page kit, so the kit keeps them in view or lets them go; here the rules of the module)
+      const css = app.el('wsb_css').textContent;
+      assert.ok(/#wsb_root \.wsb-cmdx\{display:none\}#wsb_root \.wsb-cmd:focus-within \.wsb-cmdx\{display:block\}/.test(css), 'the examples show while the box is used'); assert.ok(/#wsb_root \.wsb-under\{position:absolute;/.test(css), 'and open as a layer: nothing on the page moves');
+      assert.ok(app.find('.wsb-cmdx #wsb_chips') && app.find('.wsb-cmdx #wsb_cmd_on') && app.find('.wts-top .wsb-facts #wsb_kpis') && app.find('.wts-top .wsb-facts #wsb_fit')); const full = app.find('#wsb_tb [data-act="full"]'); assert.ok(full && full.closest('.wts-bar'), 'full screen stands in the bar');
       const ios = fs.readFileSync(path.join(__dirname, '..', '..', 'ios-app', 'ios-additions', 'ios-styles.css'), 'utf8'); assert.match(ios, /html\.ios-app #pgBody #wsb_root \.wsb-tw > table \{ display: table; max-width: none; overflow: visible; \}/);
       P.view('tally'); app.flush(20); const heads = app.findAll('table.wsb-grid thead th').map((t) => t.textContent.replace(/ \(.*/, '')); assert.strictEqual(heads.slice(0, 7).join(), '#,Code,Item,Length,Top,Bottom,Joints');
       const tw = app.find('table.wsb-grid').closest('.wsb-tw'); Object.defineProperty(tw, 'scrollWidth', { value: 937, configurable: true }); Object.defineProperty(tw, 'clientWidth', { value: 600, configurable: true }); tw.dispatchEvent(new W.Event('scroll')); assert.ok(tw.classList.contains('wsb-cut'), 'more columns to the right are shown to be there');
-      // Equipment pressed with the page scrolled down brings the library into sight
-      P.view('drawing'); app.flush(20); const rail = app.el('wsb_rail'); let asked = 0; rail.scrollIntoView = () => { asked++; }; rail.getBoundingClientRect = () => ({ top: -400, bottom: -138, left: 0, right: 300, width: 300, height: 262 });
-      if (P.state().rail) app.click(app.el('wsb_railb')); app.click(app.el('wsb_railb')); app.flush(20); if (!asked) app.click(app.el('wsb_railb')); assert.strictEqual(asked, 1, 'brought into sight');
+      // the library is folded in the tally and stands beside the drawing (6.4: always inside the working area, so there is nothing to scroll to)
+      assert.ok(!P.state().rail, 'folded in the tally'); P.view('drawing'); app.flush(20); const r0 = P.state().rail; app.click(app.el('wsb_railb')); app.flush(5); assert.strictEqual(P.state().rail, !r0); app.click(app.el('wsb_railb')); app.flush(5); assert.strictEqual(P.state().rail, r0);
       // the example phrases fit the active string and run, on tubing and on casing
       P.model().strings.forEach((s) => { P.api().setSid(s.id); app.flush(10); app.findAll('#wsb_chips [data-v]').map((c) => c.getAttribute('data-v')).filter((t) => t !== 'undo').forEach((t) => { const r = P.run(t); assert.ok(r.ok, s.name + ': ' + t + ' — ' + r.lines.map((l) => l.text).join(' | ')); }); P.run(''); });
     },
@@ -444,18 +442,17 @@ module.exports = [
     }
   },
   {
-    name: 'RW26 the page: Esc closes a menu and the help, no open check opens the notes, the examples are folded, the True view folds the library, a file without its pictures says so, the handle and hints of a phone',
+    name: 'RW26 the page: Esc closes a menu and the help, no open check opens the notes, the True view folds the library, a file without its pictures says so, the handle and hints of a phone',
     wp: WP,
     async run(app, assert) {
       const W = app.win, P = W.WTS_schem_page, d = W.document; app.click(app.find('#sidebar .nav-btn[data-p="schematic"]')); app.flush(30); P.load(W.WTS_schem_lib.SAMPLES.d4.build(), 'test'); app.flush(30);
-      const file = app.find('.wsb-menu[data-wsb-menu="file"]'), key = (el, k) => { el.dispatchEvent(new W.KeyboardEvent('keydown', { key: k, bubbles: true, cancelable: true })); app.flush(5); };
-      file.setAttribute('open', ''); key(file.querySelector('summary'), 'Escape'); assert.ok(!file.hasAttribute('open') && d.activeElement === file.querySelector('summary'), 'the menu closes, the focus is on its button');
+      const vb = app.el('wsb_vb'), open = () => vb.getAttribute('aria-expanded') === 'true', key = (el, k) => { el.dispatchEvent(new W.KeyboardEvent('keydown', { key: k, bubbles: true, cancelable: true })); app.flush(5); };
+      app.click(vb); app.flush(5); assert.ok(open()); key(app.find('#wsb_vm input, #wsb_vm select'), 'Escape'); assert.ok(!open() && d.activeElement === vb, 'the menu closes, the focus is on its button');
       app.click(app.find('[data-act="cmdhelp"]')); app.flush(5); assert.notStrictEqual(app.el('wsb_help').style.display, 'none'); key(app.el('wsb_cmd'), 'Escape'); assert.strictEqual(app.el('wsb_help').style.display, 'none', 'the help closes');
       app.click(app.find('[data-act="cmdhelp"]')); P.view('tally'); app.flush(10); assert.strictEqual(app.el('wsb_help').style.display, 'none', 'and on a change of view'); P.view('drawing'); app.flush(10);
-      assert.ok(file.querySelector('details.wsb-exw [data-act="sample"]') && !file.querySelector('details.wsb-exw').hasAttribute('open'));
       assert.ok(!app.find('.wsb-ed.wsb-tv')); app.click(app.find('[data-act="mode"][data-v="true"]')); app.flush(20); assert.ok(app.find('.wsb-ed.wsb-tv'), 'the well along its path has the width'); app.click(app.find('[data-act="mode"][data-v="simple"]')); app.flush(20);
       if (!(P.api().checks().some((c) => !c.ignored && c.sev !== 'note'))) { app.click(app.find('[data-act="gochecks"]')); app.flush(20); assert.ok(app.find('[data-wsb-det="notes"]').open || app.find('[data-wsb-det="notes"]').hasAttribute('open'), 'the notes open'); }
-      const css = app.el('wsb_css').textContent; assert.ok(/@media \(pointer:coarse\)\{[^@]*min-height:40px/.test(css) && /\.wsb-g1\{display:none!important\}/.test(css));
+      const css = app.el('wsb_css').textContent; assert.ok(/@media \(pointer:coarse\)\{[^@]*min-height:40px/.test(css));
       assert.ok(!/total depth/.test(app.find('#wsb_res .rrow').textContent) && /The drawing is in the page PDF/.test(app.el('wsb_res').textContent)); assert.ok(('Notes ' + P.test.notesTrue).length <= 600 && ('Notes ' + P.test.notes).length <= 600);
       const M = JSON.parse(JSON.stringify(P.model())); M.asm = [{ id: 'a900', no: 1, name: 'Tool', rows: [], pics: [{ id: W.WTS_schem_shop.pics.id('data:image/jpeg;base64,/9j/' + 'A'.repeat(200)), name: 'Photo', kind: 'photo', w: 4, h: 3 }] }];
       const text = W.WTS_schem_io.toFile(M, {}); W.WTS_schem_ext.sheet.openText(text, P.api()); app.flush(20); assert.ok(/picture of an assembly record is not in a schematic file/.test(P.state().message.text), JSON.stringify(P.state().message));
@@ -564,15 +561,13 @@ module.exports = [
     }
   },
   {
-    name: 'RW33 (chk-5) in the Tally view the packer lines are folded and stay as they are left; the row panel stands below the tally between 761 and 1100 px',
+    name: 'RW33 (chk-5) the packers: one word on the facts line, a sentence for each behind it',
     wp: WP,
     run(app, assert) {
       const W = app.win, P = W.WTS_schem_page; app.click(app.find('#sidebar .nav-btn[data-p="schematic"]')); app.flush(30); P.load(W.WTS_schem_lib.SAMPLES.d4.build(), 'test'); app.flush(30);
-      assert.ok(app.find('#wsb_fit > ul.wsb-fits') && !app.find('#wsb_fit details')); P.view('tally'); app.flush(20);
-      const d = () => app.find('#wsb_fit details.wsb-fold'); assert.ok(d() && !d().hasAttribute('open') && /2 packers: how they sit/.test(d().querySelector('summary').textContent) && d().querySelectorAll('li [data-act="goto"]').length === 2);
-      d().open = true; d().setAttribute('open', ''); d().dispatchEvent(new W.Event('toggle')); P.select([P.model().strings.filter((x) => x.role === 'tubing')[0].rows[0].id]); app.flush(20); assert.ok(d().hasAttribute('open'), 'it stays open');
-      P.view('drawing'); app.flush(20); assert.ok(app.find('#wsb_fit > ul.wsb-fits'));
-      assert.ok(app.el('wsb_css').textContent.indexOf('@media (min-width:761px) and (max-width:1100px){#wsb_root .wsb-ed[data-view="tally"] .wsb-main{grid-template-columns:minmax(0,1fr)!important}}') !== -1);
+      // (6.4: one word on the facts line, on every tab that has it; the sentences open from it)
+      const b = app.el('wsb_pkb'); ['drawing', 'tally', 'well'].forEach((v) => { P.view(v); app.flush(20); assert.strictEqual(b.querySelector('.kpi-l').textContent, 'Packers'); assert.ok(/^2 /.test(b.querySelector('.kpi-v').textContent), b.textContent); assert.notStrictEqual(b.getAttribute('aria-expanded'), 'true'); });
+      app.click(b); app.flush(5); assert.strictEqual(b.getAttribute('aria-expanded'), 'true'); const li = app.findAll('#wsb_pkl li'); assert.ok(li.length === 2 && li.every((x) => x.querySelector('[data-act="goto"]') && x.textContent.length > 40), 'a sentence for each');
     }
   },
 ];

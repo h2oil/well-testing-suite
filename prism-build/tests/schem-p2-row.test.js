@@ -14,6 +14,7 @@
 //        same press changes its row; one unit note for pasted joints; no automatic group tag as the name of an assembly
 
 'use strict';
+const UI = require('./_schem-ui.js');      // where the tools stand since 6.4
 
 const WP = 'WSB-P2';
 const FT = 0.3048;
@@ -34,7 +35,7 @@ function ptr(app, el, type, o) {
   el.dispatchEvent(new app.win.PointerEvent(type, Object.assign({ bubbles: true, cancelable: true, pointerId: 7, pointerType: 'mouse', button: 0, buttons: type === 'pointerup' ? 0 : 1 }, o)));
 }
 function noErrors(app, assert) { app.flush(3000); assert.strictEqual(app.pendingTimers(), 0, 'no timer left'); assert.deepStrictEqual(app.consoleErrors(), [], 'no console error'); }
-const msg = (app) => app.el('wsb_msg').textContent;
+const msg = UI.msg;
 const side = (app, q) => app.find('#wsb_side ' + q);
 const click = (app, q) => { const b = side(app, q); if (!b) throw new Error('no ' + q); app.click(b); app.flush(10); };
 const set = (app, k, v) => { const el = side(app, '[data-k="' + k + '"]'); if (!el) throw new Error('no field ' + k); if (el.tagName === 'SELECT') app.select(el, v); else app.input(el, v); app.flush(10); return side(app, '[data-k="' + k + '"]'); };
@@ -226,7 +227,7 @@ module.exports = [
       click(app, '[data-act="rowungroup"]'); assert.ok(ids.every((x) => !row(app, x).grp));
       click(app, '[data-act="rowcopy"]'); assert.ok(/serial numbers stay with the original/.test(msg(app)));
       const c = casing(P(app).model()), n = c.rows.length; P(app).api().setSid(c.id); P(app).select([c.rows[0].id]); app.flush(10);
-      app.click(app.find('[data-wsb-ext="rowmenu"] [data-act="rowpaste"]')); app.flush(10);
+      UI.rowMenu(app, 'rowpaste');
       const c2 = casing(P(app).model()); assert.ok(c2.rows.length === n + 3 && c2.rows[1].kind === 'packer' && !c2.rows[1].serial && !c2.rows.some((r) => r.grp), kinds(c2));
       P(app).undo(); app.flush(10); P(app).select(ids); app.flush(10);
       const save = (nm) => { app.input(app.find('#wsb_dlg [data-k="asmname"]'), nm, { change: false }); app.click(app.find('#wsb_dlg [data-act="asmkeep"]')); app.flush(10); };
@@ -238,15 +239,15 @@ module.exports = [
     },
   },
   {
-    name: 'PR9 the row menu: items(api) with their states, for the toolbar and a context menu; every item acts; the toolbar menu closes',
+    name: 'PR9 the row menu: items(api) with their states, for the dots of the row panel and a right press; every item acts and closes the menu',
     wp: WP,
     run(app, assert) {
       open(app, 'a1');
-      const X = app.win.WTS_schem_ext.rowmenu, api = P(app).api(), it = (k) => X.items(api).filter((x) => x.act === k)[0], det = app.find('[data-wsb-menu="row"]');
+      const X = app.win.WTS_schem_ext.rowmenu, api = P(app).api(), it = (k) => X.items(api).filter((x) => x.act === k)[0];
       P(app).select([]); app.flush(10); assert.ok(['rowcopy', 'rowdel', 'rowup', 'rowgroup'].every((k) => it(k).disabled), 'nothing selected');
       P(app).select([tubing(P(app).model()).rows[0].id]); app.flush(10); assert.ok(it('rowup').disabled && !it('rowdown').disabled && it('rowtodepth').disabled, 'the first row, a run of pipe');
       const id = pick(app, 'sleeve'); assert.ok(!it('rowtodepth').disabled && it('rowpaste').disabled === !app.win.WTS_schem_ext.row.clipboard());
-      const go = (k) => { det.setAttribute('open', ''); app.click(app.find('[data-wsb-ext="rowmenu"] [data-act="' + k + '"]')); app.flush(10); assert.ok(!det.hasAttribute('open'), k + ' closes the menu'); };
+      const go = (k) => { UI.rowMenu(app, k); assert.strictEqual(P(app).state().menu, null, k + ' closes the menu'); };
       go('rowbarP'); assert.ok(row(app, id).barrier === 'P' && it('rowbarP').disabled); go('rowbar0'); assert.ok(!row(app, id).barrier);
       go('rowtodepth'); assert.strictEqual(app.win.document.activeElement.getAttribute('data-k'), 'moveto');
       go('rowins'); assert.strictEqual(app.win.document.activeElement.getAttribute('data-k'), 'libq');

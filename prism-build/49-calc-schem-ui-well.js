@@ -1431,8 +1431,8 @@
         if (name === 'tpl') { A.tpl = v || ''; _startPaint(a); return true; }
         if (name === 'exload') {
             var s = _L().SAMPLES[v], m = s ? s.build() : null;
-            if (m && _has(a.M()) && !_sure(a, 'exload.' + v, _startPaint)) return true;
-            if (m) { a.commit({ ok: true, M: _keepRecords(m, a.M() || S.blank()), sel: [], notes: [] }, 'Load ' + s.name); _done(a); }
+            if (m && _has(a.M()) && (!a.askOver || a.askOver(null, true)) && !_sure(a, 'exload.' + v, _startPaint)) return true;      // an untouched example asks nothing
+            if (m) { a.commit({ ok: true, M: _keepRecords(m, a.M() || S.blank()), sel: [], notes: [] }, 'Load ' + s.name); if (a.asLoaded) a.asLoaded(); _done(a); }
             return true;
         }
         if (name === 'wpin') { if ((!_draws(a.M()) || _sure(a, 'wpin', _startPaint)) && _wpIn(a)) { _done(a); } return true; }

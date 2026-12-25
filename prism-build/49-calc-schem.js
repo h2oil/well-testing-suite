@@ -631,7 +631,8 @@
         return ST.view;
     }
     function _viewTo(name) {      // the tab is open: the page follows
-        if (ST.dlg) _close(true);
+        // a small panel (add a string) stays with what was typed in it while the drawing and the tally are looked at; a large one would cover the tab that was asked for
+        if (ST.dlg && !(_dlgSmall(ST.dlg.key) && /^(?:drawing|tally)$/.test(name))) _close(true);
         ST.helpOn = false; ST.side = false; ST.rail = null; ST.view = name; ST.seen = true;
         _paint('view');
         _pdfTip();
@@ -1021,6 +1022,7 @@
                 checks: function () { return (_checks(_M()) || []).slice(); },   // the checks as listed, the dismissed ones marked ignored
                 reveal: function (id) { return _reveal(id); },                // scroll the drawing box to an item
                 // an entry of the File menu that replaces what is drawn: true = the question was asked just now (the button shows it), nothing is done yet; an untouched example asks nothing
+                asLoaded: function () { ST.fresh = _work(ST.M); },      // what is drawn now is an example, untouched: the next one may take its place without a question
                 askOver: function (b, only) { return only === true ? _ownWork() : (!!b && _ownWork() && _arm(b, SAMPLE_ASK)); },      // only: just tell whether it has to be asked
                 openRow: function (id) { return _openRow(id); },              // select a row and put the focus in the row panel
                 rail: function (on) { return _railOn(on !== false); },        // open or close the library (it is there by itself where it has a column of its own)
@@ -2872,12 +2874,12 @@
         return true;
     }
     // the bottom of the active string: Enter or leaving the field sets it. A refused depth is taken back, with the reason at the field and in the status line
-    function _landGo(b) {
+    function _landGo(b, enter) {
         var w = b.closest('.wsb-land'), inp = w ? w.querySelector('[data-k="bottom"]') : null, bad, was;
         if (!inp || inp.value === ST.landed) return;      // dealt with at Enter: leaving the field afterwards says nothing new
         was = inp.getAttribute('value') || '';
         // the text the page wrote itself: the string ends there already, and reading the rounded text back would move it by its rounding
-        if (inp.value !== '' && inp.value === was) { if (ST.cut) { ST.cut = null; _paintAsk(); } inp.removeAttribute('aria-invalid'); _noteAt(inp, ''); return; }
+        if (inp.value !== '' && inp.value === was) { if (ST.cut) { ST.cut = null; _paintAsk(); } inp.removeAttribute('aria-invalid'); _noteAt(inp, ''); if (enter) _flash('The string ends at this depth already.', 'info'); return; }
         bad = _land(_sid(_M()), inp.value);
         if (bad) { inp.setAttribute('aria-invalid', 'true'); _refuse(inp, bad); inp.value = inp.getAttribute('value') || ''; }
         else { inp.removeAttribute('aria-invalid'); _noteAt(inp, ''); if (!ST.cut) inp.value = inp.getAttribute('value') || ''; }
@@ -2929,7 +2931,7 @@
             return;
         }
         if (ST.ctx2 && _ctxKey(k, t)) { ev.preventDefault(); return; }
-        if (k === 'Enter' && t && typeof t.getAttribute === 'function' && t.getAttribute('data-k') === 'bottom') { ev.preventDefault(); ST.landed = null; _landGo(t); return; }
+        if (k === 'Enter' && t && typeof t.getAttribute === 'function' && t.getAttribute('data-k') === 'bottom') { ev.preventDefault(); ST.landed = null; _landGo(t, true); return; }
         // right after a landing the keys take it back, as in the empty typed line; while another depth is being typed they undo the typing
         if ((ev.ctrlKey || ev.metaKey) && !ev.altKey && /^[zy]$/i.test(k) && t && typeof t.getAttribute === 'function' && t.getAttribute('data-k') === 'bottom' && t.value === (t.getAttribute('value') || '')) {
             ev.preventDefault(); if (/^y$/i.test(k) || ev.shiftKey) redo(); else undo(); return;

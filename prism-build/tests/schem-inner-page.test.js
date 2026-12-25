@@ -10,6 +10,7 @@
 //   ING7  the hand-off question: a choice first, then two presses; the choice goes with the schematic it was given for
 //   ING8  with the feature off nothing offers a string inside another one
 'use strict';
+const UI = require('./_schem-ui.js');      // where the tools stand since 6.4
 const I = require('./_schem-inner.js');
 const { plain } = require('./_schem-env.js');
 const WP = 'WSB-INNER', T = I.TBG, V = 's100';
@@ -62,7 +63,7 @@ module.exports = [
     type(app, 'dia', '1.66'); assert.ok(val(app, 'idi') !== '1.61', 'the ID follows the size: ' + val(app, 'idi')); act(app, 'addgo', null, D); assert.strictEqual(str(app, 'Siphon').pipe.od_in, 1.66); assert.notStrictEqual(str(app, 'Siphon').pipe.id_in, 1.61); p.undo();
     act(app, 'chstr'); pick(app, 'in', ''); act(app, 'addgo', null, D); assert.ok(!('in' in str(app, 'Siphon')), 'taken out of the tubing'); p.undo();
     // the bar under the figures lands it the same way
-    const land = q(app, '#wsb_fit [data-k="bottom"]'); land.value = '6900'; act(app, 'land'); near(assert, dep(app, x.id).bot, 6900, 1e-6, 'land here'); assert.strictEqual(str(app, 'Siphon').rows.slice(-3).map((r) => r.kind + ' ' + r.len_ft).join(), t0); p.undo();
+    UI.land(app, '6900'); near(assert, dep(app, x.id).bot, 6900, 1e-6, 'land here'); assert.strictEqual(str(app, 'Siphon').rows.slice(-3).map((r) => r.kind + ' ' + r.len_ft).join(), t0); p.undo();
     // remove: the string alone at once; the tubing asks
     p.api().setSid(x.id); act(app, 'rmstr'); assert.strictEqual(strs(app).length, n0); p.undo();
     p.api().setSid(T); act(app, 'rmstr'); assert.strictEqual(strs(app).length, n0 + 1, 'asked first'); assert.ok(/Siphon hangs inside Tubing\. Remove it too\?/.test(q(app, '#wsb_ask').textContent)); act(app, 'cutno'); assert.strictEqual(q(app, '#wsb_ask').style.display, 'none'); assert.strictEqual(strs(app).length, n0 + 1);
@@ -119,8 +120,8 @@ module.exports = [
     assert.deepStrictEqual([press(5000, T, 'r102'), press(5000, V, 'r102'), press(5000, V, 'r16'), press(5000, T, 'r16')], [T, V, V, T]); assert.deepStrictEqual([press(150, V, 'r14'), press(7300, V, 'r16'), press(5000, V, null)], [T, T, V]);
   } },
   { name: 'ING5 the numbers and names in the tiles, the report, the tally and the files; without such a string everything reads as before', wp: WP, run(app, assert) {
-    open(app, I.models(env(app)).IN1, true); const p = P(app), kpi = () => qa(app, '#wsb_kpis .kpi').map((k) => k.textContent).join('|');
-    p.api().setSid(V); assert.ok(/Bottom of Velocity string7,000\.00 ft/.test(kpi()), kpi()); p.api().setSid(T); assert.ok(/Bottom of Tubing7,600\.00 ft/.test(kpi()));
+    open(app, I.models(env(app)).IN1, true); const p = P(app), kpi = () => q(app, '#wsb_fit .wsb-f-l').textContent + q(app, '#wsb_fit [data-k="bottom"]').value;      // the field of the facts line
+    p.api().setSid(V); assert.strictEqual(kpi(), 'Bottom of Velocity string7000'); p.api().setSid(T); assert.strictEqual(kpi(), 'Bottom of Tubing7600');
     assert.strictEqual(row(app, '#wsb_res', 'Bottom of the tubing'), '7,600.00 ft'); assert.strictEqual(row(app, '#wsb_res', 'Bottom of the inner string'), null);
     const b = boxOf(app, TITLE); assert.ok(b, 'the block'); const R = Array.from(b.querySelectorAll('.rrow')).map((x) => [x.querySelector('.rl').textContent, x.querySelector('.rv').textContent]), v = (k) => (R.filter((x) => x[0] === k)[0] || [])[1];
     const L = 6670, inn = cap(1.61) * L, ann = (cap(2.992) - cap(1.9)) * L, up = cap(2.992) * 330, low = cap(2.992) * 600, f2 = (x) => x.toFixed(2) + ' bbl';
@@ -140,7 +141,7 @@ module.exports = [
     P(app).load(plain(I.models(env(app)).IN4), 't'); assert.ok(/No volumes or flow areas: Velocity string has no outside diameter \(row 2\)/.test(boxOf(app, TITLE).textContent), boxOf(app, TITLE).textContent);
     P(app).load(plain(I.models(env(app)).IN5), 't'); assert.ok(/from the wellhead/.test(boxOf(app, 'Coiled tubing \u2014 inside Tubing').textContent));
     // without `in` the words are the old ones
-    P(app).load(plain(a1(app)), 't'); assert.ok(/String bottom7,600\.00 ft/.test(kpi())); assert.strictEqual(row(app, '#wsb_res', 'Bottom of the inner string'), '7,600.00 ft'); assert.ok(!qa(app, '#wsb_res .rbox-title').some((x) => /inside/.test(x.textContent))); assert.ok(!/Inside/.test(X.csv(p.model(), p.api().ctx(), {}).split('\r\n')[0]));
+    P(app).load(plain(a1(app)), 't'); assert.strictEqual(kpi(), 'Bottom of Tubing7600'); assert.strictEqual(row(app, '#wsb_res', 'Bottom of the inner string'), '7,600.00 ft'); assert.ok(!qa(app, '#wsb_res .rbox-title').some((x) => /inside/.test(x.textContent))); assert.ok(!/Inside/.test(X.csv(p.model(), p.api().ctx(), {}).split('\r\n')[0]));
   } },
   { name: 'ING6 Metric: no imperial unit in the form, the block, the sheet and the workbook', wp: WP, run(app, assert) {
     app.win.WTS_units.setSystem('metric'); open(app, I.models(env(app)).IN1); const p = P(app), X = app.win.WTS_schem_io, F = app.win.WTS_schem_fmt;
@@ -158,7 +159,7 @@ module.exports = [
     type(app, 'bot', '2100'); app.win.WTS_units.setSystem('imperial'); app.flush(20); near(assert, parseFloat(val(app, 'bot').replace(',', '')), 2100 / 0.3048, 0.01, 'a unit switch keeps the depth'); act(app, 'addgo', null, D); near(assert, dep(app, str(app, 'Velocity string').id).bot, 2100 / 0.3048, 1e-6, 'and its exact value');
   } },
   { name: 'ING7 which way the well flows: asked before the strings can be sent', wp: WP, run(app, assert) {
-    const W = app.win, Wd = '[data-wsb-ext="well"] ', sent = () => plain((W.WTS_wp_model.read().well.strings || []).filter((s) => s.kind === 'tubing').map((s) => s.od)), wpo = () => q(app, Wd + '[data-act="wpout"]');
+    const W = app.win, Wd = '[data-wsb-view="well"] ', sent = () => plain((W.WTS_wp_model.read().well.strings || []).filter((s) => s.kind === 'tubing').map((s) => s.od)), wpo = () => q(app, Wd + '[data-act="wpout"]');
     open(app, I.models(env(app)).IN2); const p = P(app); p.api().open('well', { sec: 'wp' }); app.flush(5);
     assert.ok(/Which way does the well flow/.test(q(app, Wd).textContent)); const rad = () => qa(app, Wd + '[data-act="wpflow"]'); assert.deepStrictEqual(rad().map((r) => [r.getAttribute('type'), r.getAttribute('data-v'), r.checked]), [['radio', V, false], ['radio', 'host', false]]); assert.strictEqual(wpo().getAttribute('aria-disabled'), 'true');
     click(app, rad()[1]); assert.strictEqual(rad()[1].checked, true); assert.notStrictEqual(wpo().getAttribute('aria-disabled'), 'true'); assert.ok(/left out: the flow is up Tubing/.test(q(app, Wd).textContent));
@@ -176,9 +177,9 @@ module.exports = [
     P(app).load(plain(I.models(env(app)).IN1), 't'); P(app).api().setSid(V); assert.ok(!qa(app, '#wsb_chips [data-v]').some((x) => /velocity/.test(x.getAttribute('data-v')))); act(app, 'chstr'); assert.strictEqual(val(app, 'in'), T);
     P(app).load(plain(I.models(env(app)).SZ1), 't'); const fix = () => qa(app, '[data-wsb-ext="checks"] [data-act="chkfix"]').filter((x) => /^Set inside/.test(x.textContent)); assert.strictEqual(fix().length, 0, 'the fix that nests it is not offered'); open(app, I.models(env(app)).SZ1); assert.strictEqual(fix().length, 1); click(app, fix()[0]); assert.strictEqual(str(app, 'Velocity string').in, T);
   } },
-  { name: 'ING9 the name in "Commands work on" lists the strings', wp: WP, run(app, assert) {
-    open(app, I.models(env(app)).IN1); P(app).api().setSid(T); const on = () => q(app, '#wsb_cmd_on'); assert.strictEqual(on().textContent, 'Commands work on: Tubing'); act(app, 'strlist'); const b = qa(app, '#wsb_cmd_on [data-act="sid"]'); assert.strictEqual(b.length, strs(app).length);
-    click(app, b.filter((x) => x.getAttribute('data-v') === V)[0]); assert.strictEqual(P(app).api().sid(), V); assert.strictEqual(on().textContent, 'Commands work on: Velocity string', 'the list closes');
+  { name: 'ING9 the string the typed line works on: picked from the button of the strings', wp: WP, run(app, assert) {
+    open(app, I.models(env(app)).IN1); P(app).api().setSid(T); const on = () => q(app, '#wsb_cmd_on'); assert.strictEqual(on().textContent, 'Commands work on: Tubing'); const b = UI.rows(app, '#wsb_strb'); assert.strictEqual(b.length, strs(app).length); assert.strictEqual(b.filter((x) => x.getAttribute('aria-checked') === 'true').length, 1);
+    click(app, b.filter((x) => /^\W*Velocity string/.test(x.textContent))[0]); assert.strictEqual(P(app).api().sid(), V); assert.strictEqual(on().textContent, 'Commands work on: Velocity string', 'the list closes');
   } },
   { name: 'ING10 Esc in a field closes the panel and changes nothing; the panel of a removed string closes', wp: WP, run(app, assert) {
     open(app, I.models(env(app)).IN1); const p = P(app), before = JSON.stringify(p.model());

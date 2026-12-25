@@ -10,6 +10,7 @@
 //   PS7  the defaults give way to a module that took the key; every string from the model is escaped in the new panels
 //   PS8  text typed in a dialog: kept through every repaint, and rewritten with its meaning on a unit or number-format change
 'use strict';
+const UI = require('./_schem-ui.js');      // where the tools stand since 6.4
 const WP = 'WSB-P1';
 // the modules of the other page lanes take the place of the shell's own small panels and dialogs: the tests of those load without them
 const ALONE = { sourceOverrides: ['ui-lib', 'ui-row', 'ui-tally', 'ui-well', 'ui-sheet', 'ui-shop'].reduce((o, k) => { o['49-calc-schem-' + k + '.js'] = null; return o; }, {}) };
@@ -18,7 +19,7 @@ const stored = (app) => app.win.localStorage.getItem('wts_schematic');
 const M = (app) => P(app).model();
 const tub = (app) => M(app).strings.find((s) => s.role === 'tubing');
 function open(app, k) { app.click(app.find('#sidebar .nav-btn[data-p="schematic"]')); app.flush(300); if (k) { P(app).load(app.win.WTS_schem_lib.SAMPLES[k].build(), 'sample'); app.flush(10); } }
-const act = (app, a, v, root) => { const b = app.find((root || '#wsb_root') + ' [data-act="' + a + '"]' + (v != null ? '[data-v="' + v + '"]' : '')); if (!b) throw new Error('no button ' + a + ' ' + v); app.click(b); app.flush(10); };
+const act = (app, a, v, root) => { if (!root && UI.tool(app, a, v)) return; const b = app.find((root || '#wsb_root') + ' [data-act="' + a + '"]' + (v != null ? '[data-v="' + v + '"]' : '')); if (!b) throw new Error('no button ' + a + ' ' + v); app.click(b); app.flush(10); };
 const D = '#wsb_dlg ';
 const same = (assert, a, b, m) => assert.strictEqual(JSON.stringify(a), JSON.stringify(b), m);
 const setf = (app, k, v) => { const e = app.find(D + '[data-k="' + k + '"]'); if (!e) throw new Error('no field ' + k); e.value = v; };
