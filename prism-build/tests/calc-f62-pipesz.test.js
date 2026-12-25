@@ -1,5 +1,6 @@
 // Release 6.2, lane L5 (docs/V62-PLAN.md 10.2): Pipe Sizing, gas: line temperature and Z. Known answers: _v62-shapes.js HOST.pipesz (hand).
-// The hashes named B0 were recorded on the built page of 41b5e42 (6.1.1) before the first edit.
+// The hashes named B0 are those of release 6.1.1 (a040e6b) in Metric with the same stored inputs: since 6.2.1 the page shows ft/s in Imperial
+// (it showed m/s in both), so only the Metric result can be compared letter by letter. Known answers stay in m/s: vel() turns ft/s back.
 'use strict';
 
 const crypto = require('crypto');
@@ -17,7 +18,7 @@ const open = (app) => { app.hook.nav('pipesz'); app.flush(10); };
 const calc = (app, vals) => { set(app, vals); app.win.calcPipeSz(); return app.el('pp_res'); };
 const rows = (app) => app.findAll('#pp_res .rrow').map((r) => [r.querySelector('.rl'), r.querySelector('.rv')].map((x) => String(x.textContent).replace(/\s+/g, ' ').trim()));
 const val = (app, l) => { const r = rows(app).find((x) => x[0] === l); return r ? r[1] : null; };
-const vel = (app, size) => { const t = app.findAll('#pp_res tr').map((r) => r.querySelectorAll('td')).find((c) => c.length && String(c[0].textContent) === size); return [parseFloat(String(t[1].textContent)), String(t[2].textContent)]; };
+const vel = (app, size) => { const t = app.findAll('#pp_res tr').map((r) => r.querySelectorAll('td')).find((c) => c.length && String(c[0].textContent) === size); const ft = /ft\/s/.test(app.el('pp_res').querySelector('table.dtable tr').textContent); return [parseFloat(String(t[1].textContent)) * (ft ? 0.3048 : 1), String(t[2].textContent), ft]; };
 const rec = (app) => String(app.el('pp_res').querySelector('.rbox-title').textContent);
 const ASSUMED = /<div class="rrow"><span class="rl">Assumed<\/span><span class="rv">[^<]*<\/span><\/div>/;
 // hand: v = Q/A, Q = Qsc·(14.7/P)·(T + 460)/520·Z, P = p + 14.7
@@ -30,13 +31,13 @@ module.exports = [
     run(app, assert) {
       open(app);
       assert.strictEqual(String(app.el('pp_t').value) + String(app.el('pp_z').value), '', 'blank by default');
-      assert.strictEqual(sha(calc(app, {}).innerHTML), '38dd204116c9a329', 'B0: liquid');
-      assert.strictEqual(sha(calc(app, { pp_t: 150, pp_z: 0.8 }).innerHTML), '38dd204116c9a329', 'liquid mode does not use them');
-      const B0 = [[{ pp_fluid: 'gas', pp_p: 100, pp_qg: 2, pp_sg: 0.65, pp_t: '', pp_z: '' }, 'a58ffea2368740a9'], [{ pp_p: 500, pp_qg: 5 }, '8caecef789ccae3d'], [{ pp_p: 1500, pp_qg: 15 }, '49efd9fc36ab155f']];
+      const U = app.win.WTS_units, metric = () => { U.setSystem('metric'); app.flush(10); app.win.calcPipeSz(); const h = String(app.el('pp_res').innerHTML); U.setSystem('imperial'); app.flush(10); return h; };
+      calc(app, {}); assert.strictEqual(sha(metric()), '1d93b080e22d39be', 'B0: liquid');
+      calc(app, { pp_t: 150, pp_z: 0.8 }); assert.strictEqual(sha(metric()), '1d93b080e22d39be', 'liquid mode does not use them');
+      const B0 = [[{ pp_fluid: 'gas', pp_p: 100, pp_qg: 2, pp_sg: 0.65, pp_t: '', pp_z: '' }, 'a6dee38630a08be2'], [{ pp_p: 500, pp_qg: 5 }, 'cead6f58f78f979b'], [{ pp_p: 1500, pp_qg: 15 }, '4e5aba18e0305e50']];
       B0.forEach(([o, h], i) => {
-        const s = String(calc(app, o).innerHTML); assert.ok(ASSUMED.test(s), 'row');
-        assert.strictEqual(sha(s.replace(ASSUMED, '')), h, 'B0: gas ' + i);
-        assert.strictEqual(val(app, 'Assumed'), '80 °F, Z 0.900. Enter the line temperature.'); assert.strictEqual(val(app, 'Z-factor'), null);
+        calc(app, o); assert.strictEqual(val(app, 'Assumed'), '80 °F, Z 0.900. Enter the line temperature.'); assert.strictEqual(val(app, 'Z-factor'), null); assert.strictEqual(vel(app, '3"')[2], true, 'ft/s in Imperial');
+        const s = metric(); assert.ok(ASSUMED.test(s), 'row'); assert.strictEqual(sha(s.replace(ASSUMED, '')), h, 'B0: gas ' + i);
       });
       assert.deepEqual(app.consoleErrors(), []);
     },
@@ -81,9 +82,9 @@ module.exports = [
     run(app, assert) {
       open(app); calc(app, { pp_fluid: 'gas', pp_p: 100, pp_qg: 2, pp_sg: 0.65, pp_t: 150 }); const v = vel(app, '3"')[0];
       app.win.WTS_units.setSystem('metric'); app.flush(10);
-      assert.near(parseFloat(app.el('pp_t').value), 65.556, 0.01, 'field in °C'); assert.strictEqual(vel(app, '3"')[0], v, 'same velocity'); assert.strictEqual(val(app, 'Line temperature'), '65.6 °C (entered)');
+      assert.near(parseFloat(app.el('pp_t').value), 65.556, 0.01, 'field in °C'); assert.near(vel(app, '3"')[0], v, 7e-3, 'same velocity'); assert.strictEqual(vel(app, '3"')[2], false, 'm/s in Metric'); assert.strictEqual(val(app, 'Line temperature'), '65.6 °C (entered)');
       calc(app, { pp_t: '' }); assert.strictEqual(val(app, 'Assumed'), '26.7 °C, Z 0.900. Enter the line temperature.');
-      calc(app, { pp_t: 65.5555556 }); assert.strictEqual(vel(app, '3"')[0], v, 'typed in °C');
+      calc(app, { pp_t: 65.5555556 }); assert.near(vel(app, '3"')[0], v, 7e-3, 'typed in °C');
       app.win.WTS_units.setSystem('imperial'); app.flush(10); app.hook.nav('home'); app.flush(2000);
       const b = app.reload(); open(b); b.flush(50); assert.near(parseFloat(b.el('pp_t').value), 150, 1e-3, 'kept'); b.win.calcPipeSz(); assert.strictEqual(vel(b, '3"')[0], v);
       const ls = b.win.localStorage;
