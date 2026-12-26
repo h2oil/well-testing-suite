@@ -2854,13 +2854,30 @@ function __chartSummary(canvas, datasets, opts) {
         canvas.setAttribute('aria-label', 'Chart of ' + yl + ' against ' + xl + '. ' + parts.join('; ') + '.');
     } catch(e) { /* a label is a nicety — never break a chart */ }
 }
+// Round numbers for an axis (6.5): a step of 1, 2, 2.5 or 5 times a power of ten, at most n of them between lo and hi, and the decimals the step needs.
+function __niceTicks(lo, hi, n) {
+    const span = hi - lo; if(!(span > 0) || !isFinite(span)) return { at: [lo], dec: 0 };
+    const raw = span / Math.max(1, n), p = Math.pow(10, Math.floor(Math.log10(raw) + 1e-9)), r = raw / p, step = (r <= 1.0001 ? 1 : r <= 2.0001 ? 2 : r <= 2.5001 ? 2.5 : r <= 5.0001 ? 5 : 10) * p, at = [];
+    for(let k = Math.ceil(lo / step - 1e-9); k * step <= hi + step * 1e-9 && at.length < 40; k++) at.push(+(k * step).toPrecision(12));
+    let dec = 0; while(dec < 8 && Math.abs(+step.toFixed(dec) - step) > step * 1e-6) dec++;
+    return { at: at, dec: dec };
+}
 function drawLineChart(canvas, datasets, opts={}) {
     const ctx = canvas.getContext('2d');
     const W = canvas.width, H = canvas.height;
-    const pad = { t:30, r:20, b:50, l:70 };
-    const pw = W-pad.l-pad.r, ph = H-pad.t-pad.b;
+    const pad = { t:14, r:20, b:50, l:70 };
+    const wide = (t, px) => { const w = ctx.measureText ? (ctx.measureText(t) || {}).width : 0; return w > 0 ? w : String(t).length * px * .55; };
 
     ctx.fillStyle = '#0d1117'; ctx.fillRect(0,0,W,H);
+
+    // Legend: above the plot, in as many lines as it needs (until 6.4 it lay over the curves)
+    ctx.font='11px sans-serif'; const keys = [];
+    if(datasets.length>1) {
+        let lx = pad.l, row = 0;
+        datasets.forEach(ds => { const w = 22 + wide(ds.label||'', 11) + 14; if(lx > pad.l && lx + w - 14 > W - pad.r) { lx = pad.l; row++; } keys.push({ ds: ds, x: lx, y: 12 + row*15 }); lx += w; });
+        pad.t = 28 + row*15;
+    }
+    const pw = W-pad.l-pad.r, ph = H-pad.t-pad.b;
 
     // Compute bounds
     let allX=[], allY=[];
@@ -2878,21 +2895,23 @@ function drawLineChart(canvas, datasets, opts={}) {
 
     // Grid
     ctx.strokeStyle='#21262d'; ctx.lineWidth=1;
-    const yTicks=6, xTicks=6;
     // a tick just below zero rounds to "-0" at the shown decimals: label it 0
     const tickTxt = (v, d) => { const s = fmt(v, d); return /^[-\u2212]0(?:[.,]0+)?$/.test(s) ? s.slice(1) : s; };
     ctx.fillStyle='#6e7681'; ctx.font='11px sans-serif'; ctx.textAlign='right';
-    for(let i=0;i<=yTicks;i++){
-        const v=yMin+(yMax-yMin)*i/yTicks, y=toY(v);
+    const yT=__niceTicks(yMin, yMax, Math.max(2, Math.min(7, Math.floor(ph/26))));
+    yT.at.forEach(v => {
+        const y=toY(v);
         ctx.beginPath(); ctx.moveTo(pad.l,y); ctx.lineTo(W-pad.r,y); ctx.stroke();
-        ctx.fillText(tickTxt(v, opts.yDec??1), pad.l-8, y+4);
-    }
+        ctx.fillText(tickTxt(v, yT.dec), pad.l-8, y+4);
+    });
     ctx.textAlign='center';
-    for(let i=0;i<=xTicks;i++){
-        const v=xMin+(xMax-xMin)*i/xTicks, x=toX(v);
+    let xT=__niceTicks(xMin, xMax, 8);      // fewer numbers where they would touch each other
+    for(let n=7; n>1 && Math.max(...xT.at.map(v => wide(tickTxt(v, xT.dec), 11))) + 14 > pw * (xT.at[1]-xT.at[0]) / (xMax-xMin); n--) xT=__niceTicks(xMin, xMax, n);
+    xT.at.forEach(v => {
+        const x=toX(v);
         ctx.beginPath(); ctx.moveTo(x,pad.t); ctx.lineTo(x,pad.t+ph); ctx.stroke();
-        ctx.fillText(tickTxt(v, opts.xDec??1), x, H-pad.b+20);
-    }
+        ctx.fillText(tickTxt(v, xT.dec), x, H-pad.b+20);
+    });
 
     // Axes labels
     ctx.fillStyle='#8b949e'; ctx.font='12px sans-serif';
@@ -2928,14 +2947,12 @@ function drawLineChart(canvas, datasets, opts={}) {
     __chartSummary(canvas, datasets, opts);
 
     // Legend
-    if(datasets.length>1){
-        let lx=pad.l+10, ly=pad.t+10;
-        datasets.forEach(ds => {
-            ctx.fillStyle=ds.color||'#f0883e';
-            ctx.fillRect(lx,ly,12,3); ctx.fillStyle='#8b949e'; ctx.font='11px sans-serif'; ctx.textAlign='left';
-            ctx.fillText(ds.label||'', lx+16, ly+4); ly+=16;
-        });
-    }
+    keys.forEach(k => {
+        ctx.strokeStyle=ctx.fillStyle=k.ds.color||'#f0883e'; ctx.lineWidth=2;
+        if(k.ds.width>0 && k.ds.width<.5) { ctx.beginPath(); ctx.arc(k.x+8,k.y,3,0,Math.PI*2); ctx.fill(); }      // points without a line
+        else { if(k.ds.dash) ctx.setLineDash([4,3]); ctx.beginPath(); ctx.moveTo(k.x,k.y); ctx.lineTo(k.x+16,k.y); ctx.stroke(); ctx.setLineDash([]); }
+        ctx.fillStyle='#8b949e'; ctx.font='11px sans-serif'; ctx.textAlign='left'; ctx.fillText(k.ds.label||'', k.x+22, k.y+4);
+    });
 }
 
 // ═══════════════════════════════════════
@@ -3663,6 +3680,44 @@ function collectPageReport(root, opts) {
 
 // ── HTML renderer ──
 const _SEM_CLASS = { red:'s-red', green:'s-green', amber:'s-amber', blue:'s-blue' };
+// ── A table fits the paper (6.5) ──
+// Until 6.4 the PDF cut what stood right of the edge of the page: six of the 15 columns of a Flowline table, the last two of the gas lift valves. What a table needs is worked
+// out from the longest word of each column (nothing is measured in a document: a report is also made where none is on the screen). It gets smaller letters in two steps; one that
+// does not fit then either is printed in parts, each with the first column again (and the second, when the first is only a number).
+const _TBL_ROOM = { A4: 660, letter: 682 };      // px inside a section of the page
+const _TBL_STEPS = [{ b:11.5, h:9.5, ls:.06, p:18, cls:'' }, { b:10, h:8.5, ls:.04, p:12, cls:' rp-t1' }, { b:9, h:8, ls:.02, p:8, cls:' rp-t2' }];      // letters of body and head, letter spacing, padding left and right
+function _wordEm(w, up) {      // width of a word in em, for the widest of the letters in use (digits .61, capitals .72)
+    let x = 0;
+    for(const c of up ? w.toUpperCase() : w) x += /[0-9]/.test(c) ? .61 : /[.,:;'’|!()\[\]ijl·]/.test(c) ? .31 : /[mwMW%]/.test(c) ? .9 : /[A-Z]/.test(c) ? .72 : /[a-z]/.test(c) ? .56 : .62;
+    return x;
+}
+function _longEm(t, up) { let m = 0, l = 0; String(t == null ? '' : t).replace(/([A-Za-z]-)/g, '$1 ').split(/[\s\u00a0]+/).forEach(w => { const e = _wordEm(w, up); if(e > m) { m = e; l = w.length; } }); return [m, l]; }
+function _tblParts(it, room, steps) {
+    const rows = it.rows || [], head = it.head || null, one = c => (c && typeof c === 'object' ? c : { t: c }); let n = head ? head.length : 0, spans = false;
+    rows.forEach(r => { let k = 0; r.forEach(c => { const p = one(c).span || 1; k += p; if(p > 1) spans = true; }); if(k > n) n = k; });
+    if(!n) return [{ head: head, rows: rows, cls: '' }];
+    const B = new Array(n).fill(0), H = new Array(n).fill(null).map(() => [0, 0]), len = new Array(n).fill(0);
+    if(head) head.forEach((t, j) => { if(j < n) H[j] = _longEm(t, true); });
+    rows.forEach(r => { let j = 0; r.forEach(c => { const o = one(c), p = o.span || 1; if(p === 1 && j < n) { const e = _longEm(o.t)[0] * (o.b ? 1.08 : 1); if(e > B[j]) B[j] = e; const q = String(o.t == null ? '' : o.t).length; if(q > len[j]) len[j] = q; } j += p; }); });
+    const S = steps || _TBL_STEPS, need = F => B.map((b, j) => Math.max(b * F.b, H[j][0] * F.h + H[j][1] * F.ls * F.h) + F.p), sum = a => a.reduce((x, y) => x + y, 0);
+    for(const F of S) { const w = need(F); if(sum(w) <= room) return [{ head: head, rows: rows, cls: F.cls, w: w }]; }
+    const last = S[S.length - 1];
+    if(spans) return [{ head: head, rows: rows, cls: last.cls + ' rp-tx', w: need(last) }];      // a cell over several columns: smallest letters, and words may break
+    const F = S[Math.min(1, S.length - 1)], w = need(F), keep = n > 3 && len[0] <= 3 && w[0] + w[1] < .4 * room ? 2 : 1, wK = sum(w.slice(0, keep)), free = room - wK, rest = w.slice(keep);
+    const cut = L => { const out = [[]]; let x = 0; rest.forEach((v, j) => { if(x && x + v > L) { out.push([]); x = 0; } out[out.length - 1].push(j + keep); x += v; }); return out; };
+    const k = cut(free).length; let P = cut(free); for(let L = sum(rest) / k; L < free; L *= 1.03) { const q = cut(L); if(q.length <= k) { P = q; break; } }      // parts of about the same width
+    const pick = (a, ix) => ix.map(j => a[j]);
+    return P.map((ix, i) => { const all = [...Array(keep).keys()].concat(ix); return { head: head ? pick(head, all) : null, rows: rows.map(r => pick(r, all).map(c => c === undefined ? { t: '' } : c)), cls: F.cls + (wK + sum(ix.map(j => w[j])) > room + 1 ? ' rp-tx' : ''),
+        w: all.map(j => w[j]), note: i ? 'Continued: columns ' + (ix[0] + 1) + (ix.length > 1 ? ' to ' + (ix[ix.length - 1] + 1) : '') + ' of ' + n : '' }; });
+}
+const _tblRoom = () => _TBL_ROOM[typeof __v5PageSize === 'function' ? __v5PageSize() : 'A4'] || _TBL_ROOM.A4;
+// {head: [text], rows: [[{t, b, sem, span} or text]]} → the table of a report, whole or in parts
+function _tblHTML(it) {
+    return _tblParts(it, _tblRoom()).map(q => (q.note ? '<div class="rp-cont">' + _rEsc(q.note) + '</div>' : '') + '<div class="rp-tblwrap"><table class="rp-tbl' + q.cls + '">' + (q.head ? '<thead><tr>' + q.head.map(t => '<th>' + _rEsc(t) + '</th>').join('') + '</tr></thead>' : '') +
+        '<tbody>' + q.rows.map(r => '<tr>' + r.map(x => { const c = x && typeof x === 'object' ? x : { t: x }; return '<td' + (c.span > 1 ? ' colspan="' + c.span + '"' : '') + ' class="' + [(_SEM_CLASS[c.sem]||''), c.b ? 'b' : ''].join(' ').trim() + '">' + _rEsc(c.t) + '</td>'; }).join('') + '</tr>').join('') +
+        '</tbody></table></div>').join('');
+}
+window.WTS_reportTable = { parts: _tblParts, html: _tblHTML, room: _tblRoom };
 function _itemHTML(items) {
     let h = '', kv = [];
     const flushKV = () => {
@@ -3674,13 +3729,8 @@ function _itemHTML(items) {
     items.forEach(it => {
         if(it.type === 'kv') { kv.push(it); return; }
         flushKV();
-        if(it.type === 'table') {
-            h += '<div class="rp-tblwrap"><table class="rp-tbl">';
-            if(it.head) h += '<thead><tr>' + it.head.map(t => '<th>' + _rEsc(t) + '</th>').join('') + '</tr></thead>';
-            h += '<tbody>' + it.rows.map(r => '<tr>' + r.map(c =>
-                '<td' + (c.span > 1 ? ' colspan="' + c.span + '"' : '') + ' class="' + [(_SEM_CLASS[c.sem]||''), c.b ? 'b' : ''].join(' ').trim() + '">' +
-                _rEsc(c.t) + '</td>').join('') + '</tr>').join('') + '</tbody></table></div>';
-        } else if(it.type === 'chart') {
+        if(it.type === 'table') h += _tblHTML(it);
+        else if(it.type === 'chart') {
             h += '<figure class="rp-fig"><img src="' + it.src + '" alt="chart"></figure>';
         } else if(it.type === 'note') {
             h += '<div class="rp-note ' + (it.sem ? 'n-' + it.sem : '') + '">' +
@@ -3782,6 +3832,8 @@ function buildReportHTML(title, contentHTML, subtitle) {
         .rp-tbl{width:100%;border-collapse:collapse;font-size:11.5px;margin:0;}
         .rp-tbl th{background:#f6f8fa;color:#57606a;text-align:left;font-size:9.5px;letter-spacing:.06em;text-transform:uppercase;font-weight:700;padding:7px 9px;border-bottom:1px solid #e5e7eb;}
         .rp-tbl td{padding:6px 9px;border-bottom:1px solid #f0f2f4;color:#1f2328;}
+        .rp-tbl.rp-t1{font-size:10px}.rp-tbl.rp-t1 th{font-size:8.5px;letter-spacing:.04em;padding:6px}.rp-tbl.rp-t1 td{padding:5px 6px}.rp-tbl.rp-t2{font-size:9px}.rp-tbl.rp-t2 th{font-size:8px;letter-spacing:.02em;padding:5px 4px}.rp-tbl.rp-t2 td{padding:4px}.rp-tbl.rp-tx :is(th,td){overflow-wrap:anywhere}
+        .rp-cont{font-size:11px;color:#6e7781;margin:8px 0 -4px;}
         .rp-tbl tr:nth-child(even) td{background:#fbfcfd;}
         .rp-tbl tr:last-child td{border-bottom:0;}
         .rp-tbl td.b{font-weight:700;}
@@ -3938,17 +3990,19 @@ window.exportPagePNG = async function() {
         while(t.length > 1 && measure(t + '…', f) > maxW) t = t.slice(0, -1);
         return t + '…';
     };
-    const wrap = (t, f, maxW, maxLines) => {
-        const words = String(t).split(/\s+/), lines = [];
+    // Text in lines of at most maxW. Nothing is left out: the picture says what the page says (6.5); a word wider than the line goes on in the next one.
+    const wrap = (t, f, maxW) => {
+        const lines = [];
         let cur = '';
-        for(const w of words) {
+        for(let w of String(t == null ? '' : t).split(/\s+/)) {
             const next = cur ? cur + ' ' + w : w;
-            if(measure(next, f) <= maxW || !cur) cur = next;
-            else { lines.push(cur); cur = w; }
+            if(measure(next, f) <= maxW) { cur = next; continue; }
+            if(cur) lines.push(cur);
+            while(w.length > 1 && measure(w, f) > maxW) { let k = w.length - 1; while(k > 1 && measure(w.slice(0, k), f) > maxW) k--; lines.push(w.slice(0, k)); w = w.slice(k); }
+            cur = w;
         }
-        if(cur) lines.push(cur);
-        if(lines.length > maxLines) { lines.length = maxLines; lines[maxLines-1] = fit(lines[maxLines-1] + ' …', f, maxW); }
-        return lines.map(l => measure(l, f) > maxW ? fit(l, f, maxW) : l);
+        if(cur || !lines.length) lines.push(cur);
+        return lines;
     };
 
     // Layout pass records draw ops; the canvas is sized afterwards.
@@ -3969,7 +4023,7 @@ window.exportPagePNG = async function() {
     // Header band
     // NB: ops run after layout, so every closure must capture consts — never
     // the running `y`.
-    const heroH = 150 + (model.subtitle ? 22 : 0), heroY = y;
+    const subL = model.subtitle ? wrap(model.subtitle, font(14), IW - 52) : [], heroH = 150 + (subL.length ? 3 + subL.length * 19 : 0), heroY = y;
     rrect(M, heroY, IW, heroH, 14, C.band);
     op(ctx => {
         const g = ctx.createLinearGradient(M, 0, M + IW, 0);
@@ -3989,7 +4043,7 @@ window.exportPagePNG = async function() {
     text(model.date, M + IW - 26, y + 33, font(11), '#8b949e', 'right');
     text('ENGINEERING CALCULATION REPORT', M + 26, y + 76, font(11, 700), C.accent);
     text(fit(model.title, font(28, 700), IW - 52), M + 26, y + 94, font(28, 700), '#ffffff');
-    if(model.subtitle) text(fit(model.subtitle, font(14), IW - 52), M + 26, y + 132, font(14), '#adbac7');
+    subL.forEach((l, i) => text(l, M + 26, heroY + 132 + i*19, font(14), '#adbac7'));
     y += heroH + 16;
 
     // Client & well tiles
@@ -4003,17 +4057,17 @@ window.exportPagePNG = async function() {
             op(ctx => ctx.drawImage(clientLogo, M + (bw - dw)/2, ly + (bh - dh)/2, dw, dh));
             gx += bw + 12; gw -= bw + 12;
         }
-        const cols = 4, gap = 8, tw = (gw - gap*(cols-1)) / cols, th = 48;
+        const cols = 4, gap = 8, tw = (gw - gap*(cols-1)) / cols, tl = model.client.map(f => wrap(f.value, font(13, 600), tw - 22)), th = 31 + 17 * Math.max(1, ...tl.map(l => l.length));
         model.client.forEach((f, i) => {
             const cx = gx + (i % cols) * (tw + gap), cy = y + Math.floor(i / cols) * (th + gap);
             rrect(cx, cy, tw, th, 9, C.soft, '#eaeef2');
             text(f.label.toUpperCase(), cx + 11, cy + 9, font(9.5, 700), C.faint);
-            text(fit(f.value, font(13, 600), tw - 22), cx + 11, cy + 25, font(13, 600), C.ink);
+            tl[i].forEach((l, k) => text(l, cx + 11, cy + 25 + k*17, font(13, 600), C.ink));
         });
         const rows = Math.ceil(model.client.length / cols);
         y += Math.max(clientLogo ? 70 : 0, rows * (th + gap) - gap) + 12;
         if(model.notes) {
-            const nl = wrap(model.notes.replace(/\n+/g, ' '), font(12), IW - 22, 3);
+            const nl = wrap(model.notes, font(12), IW - 22);
             const nh = 26 + nl.length * 17;
             rrect(M, y, IW, nh, 9, '#fff8f1', '#fde2c8');
             text('NOTES', M + 11, y + 8, font(9.5, 700), C.faint);
@@ -4024,33 +4078,37 @@ window.exportPagePNG = async function() {
 
     // Sections
     const kvBlock = (rows, x0, w) => {
-        const colGap = 28, cw = (w - colGap) / 2, rh = 26;
-        rows.forEach((r, i) => {
-            const cx = x0 + (i % 2) * (cw + colGap), cy = y + Math.floor(i / 2) * rh;
-            const vf = font(13, 700), lf = font(13);
-            const vStr = fit(r.value, vf, cw * 0.6);
-            const vw = measure(vStr, vf);
-            text(fit(r.label, lf, cw - vw - 14), cx, cy + 5, lf, C.mute);
-            text(vStr, cx + cw, cy + 5, vf, C[r.sem] || C.ink, 'right');
+        const colGap = 28, half = (w - colGap) / 2, vf = font(13, 700), lf = font(13);
+        let side = 0;      // two to a line; one that needs more room gets the whole line, and more lines when that is not enough
+        rows.forEach(r => {
+            const wide = measure(String(r.label), lf) + measure(String(r.value), vf) + 14 > half;
+            if(wide && side) { y += 26; side = 0; }
+            const cw = wide ? w : half, cx = x0 + side * (half + colGap), cy = y, lab = wrap(r.label, lf, wide ? Math.min(measure(String(r.label), lf) + 1, w * .5) : half);
+            const val = wrap(r.value, vf, wide ? w - Math.max(...lab.map(l => measure(l, lf))) - 14 : half), rh = 10 + 16 * Math.max(lab.length, val.length);
+            lab.forEach((l, k) => text(l, cx, cy + 5 + k*16, lf, C.mute));
+            val.forEach((l, k) => text(l, cx + cw, cy + 5 + k*16, vf, C[r.sem] || C.ink, 'right'));
             op(ctx => { ctx.strokeStyle = '#f0f2f4'; ctx.lineWidth = 1; ctx.beginPath(); ctx.moveTo(cx, cy + rh - .5); ctx.lineTo(cx + cw, cy + rh - .5); ctx.stroke(); });
+            if(wide || side) { y += rh; side = 0; } else side = 1;
         });
-        y += Math.ceil(rows.length / 2) * rh + 6;
+        y += (side ? 26 : 0) + 6;
     };
     const tableBlock = (t, x0, w) => {
         const hf = font(10, 700), cf = font(12), cfb = font(12, 700), pad = 9;
         const ncol = Math.max(t.head ? t.head.length : 0, ...t.rows.map(r => r.reduce((a, c) => a + (c.span||1), 0)));
         if(!ncol) return;
-        const nat = new Array(ncol).fill(40);
-        if(t.head) t.head.forEach((h, i) => { nat[i] = Math.max(nat[i], Math.min(measure(h.toUpperCase(), hf), 220) + pad*2); });
-        t.rows.forEach(r => { let ci = 0; r.forEach(c => { if((c.span||1) === 1) nat[ci] = Math.max(nat[ci], Math.min(measure(c.t, c.b ? cfb : cf), 260) + pad*2); ci += c.span||1; }); });
-        const tot = nat.reduce((a, b) => a + b, 0);
-        const colW = nat.map(v => v * w / tot);
+        const nat = new Array(ncol).fill(40), low = new Array(ncol).fill(0), sum = a => a.reduce((x, v) => x + v, 0);
+        const col = (i, s, f, most) => { nat[i] = Math.max(nat[i], Math.min(measure(s, f), most) + pad*2); s.split(/\s+/).forEach(q => { low[i] = Math.max(low[i], measure(q, f) + pad*2); }); };
+        if(t.head) t.head.forEach((h, i) => col(i, String(h).toUpperCase(), hf, 220));
+        t.rows.forEach(r => { let ci = 0; r.forEach(c => { if((c.span||1) === 1) col(ci, String(c.t), c.b ? cfb : cf, 260); ci += c.span||1; }); });
+        nat.forEach((v, i) => { nat[i] = Math.max(v, low[i]); });
+        const tot = sum(nat), min = sum(low);      // with too little room every column keeps its longest word, and what is left is shared out
+        const colW = tot <= w || min >= w ? nat.map((v, i) => tot <= w ? v * w / tot : low[i] * w / min) : low.map((v, i) => v + (nat[i] - v) * (w - min) / (tot - min));
         const colX = colW.map((_, i) => x0 + colW.slice(0, i).reduce((a, b) => a + b, 0));
         const top = y;
         const lines = [];
         let hh = 0;
         if(t.head) {
-            const hl = t.head.map((h, i) => wrap(h.toUpperCase(), hf, colW[i] - pad*2, 2));
+            const hl = t.head.map((h, i) => wrap(String(h).toUpperCase(), hf, colW[i] - pad*2 + .5));
             hh = 12 + Math.max(...hl.map(l => l.length)) * 13;
             op(ctx => { ctx.fillStyle = C.soft; ctx.fillRect(x0, top, w, hh); });
             hl.forEach((l, i) => l.forEach((s, k) => text(s, colX[i] + pad, top + 7 + k*13, hf, C.mute)));
@@ -4062,7 +4120,7 @@ window.exportPagePNG = async function() {
             const cells = r.map(c => {
                 const span = c.span || 1;
                 const cw = colW.slice(ci, ci + span).reduce((a, b) => a + b, 0);
-                const cell = { c, x: colX[ci], cw, l: wrap(c.t, c.b ? cfb : cf, cw - pad*2, 3) };
+                const cell = { c, x: colX[ci], cw, l: wrap(c.t, c.b ? cfb : cf, cw - pad*2 + .5) };
                 ci += span; return cell;
             });
             const rh = 12 + Math.max(1, ...cells.map(k => k.l.length)) * 16;
@@ -4100,7 +4158,7 @@ window.exportPagePNG = async function() {
     const NOTE_BG = { red:'#ffebe9', green:'#dafbe1', amber:'#fff8c5', blue:'#ddf4ff' };
     const noteBlock = (it, x0, w) => {
         const f = font(12.5), fb = font(12.5, 700);
-        const lines = wrap((it.title ? it.title + ' — ' : '') + it.text, f, w - 30, 6);
+        const lines = wrap((it.title ? it.title + ' — ' : '') + it.text, f, w - 30);
         const nh = 14 + lines.length * 18, ny = y, col = C[it.sem] || '#8c959f';
         rrect(x0, ny, w, nh, 8, NOTE_BG[it.sem] || C.soft);
         op(ctx => { ctx.fillStyle = col; ctx.fillRect(x0, ny, 4, nh); });
@@ -4128,7 +4186,7 @@ window.exportPagePNG = async function() {
         s.items.forEach(it => {
             if(it.type === 'kv') { kv.push(it); return; }
             flush();
-            if(it.type === 'table') tableBlock(it, x0, w);
+            if(it.type === 'table') _tblParts(it, w, [{ b:12, h:10, ls:0, p:18, cls:'' }]).forEach(q => { if(q.note) noteBlock({ text: q.note }, x0, w); tableBlock(q, x0, w); });
             else if(it.type === 'chart') chartBlock(it, x0, w);
             else if(it.type === 'note') noteBlock(it, x0, w);
         });
@@ -4163,7 +4221,7 @@ window.exportPagePNG = async function() {
     text((ci.company || 'H2Oil Engineering') + ' · ' + _reportMaker(model.title, ''), M, y, font(11), C.faint);
     text('Generated ' + model.date + (ci.engineer ? ' by ' + ci.engineer : ''), M + IW, y, font(11), C.faint, 'right');
     y += 18;
-    wrap(REPORT_DISCLAIMER, font(10), IW, 3).forEach(ln => { text(ln, M, y, font(10), '#8c959f'); y += 14; });
+    wrap(REPORT_DISCLAIMER, font(10), IW).forEach(ln => { text(ln, M, y, font(10), '#8c959f'); y += 14; });
     y += 2 + M;
 
     // Scale for sharpness but stay inside mobile canvas limits (~16.7 MP on iOS).
@@ -64697,8 +64755,8 @@ _registerPanel(6, {
   // together: a finished entry only waits; Enter in any cell or the button sends all waiting cells in one go to onSet([{key, el, from, to, auto}]); no 'change' reaches the page.
   var STRIPS = [];
   // The first press into a number field marks what stands in it, so the next digits take its place ("4350" typed over never becomes "43504400"); a second one
-  // sets the caret, a drag marks what it marks. A press on the name of the field counts too, and the press after a refused entry, where the focus stayed in the
-  // field. Whether the user has dragged is read from the way of the pointer: the browser counts the marked number of a field that was left as the selection of
+  // sets the caret, a drag marks what it marks. A press on the name of the field counts too, and so does the press after a finished or refused entry or one with a
+  // unit, where the focus stayed in the field or a program gave it back: the number that stands there is the one that is set, and the next digits replace it. Whether the user has dragged is read from the way of the pointer: the browser counts the marked number of a field that was left as the selection of
   // the page. A number still marked from before would get its caret only after the click: the old mark goes with the press, and the new one is set once more after it.
   function MARKPRESS(root) {
     if (!root || root.__wtsMark || !root.addEventListener) return; root.__wtsMark = true;
@@ -64708,12 +64766,14 @@ _registerPanel(6, {
       p = num(t) && (D.activeElement !== t || t.__again) ? { el: t, x: e.clientX || 0, y: e.clientY || 0 } : null;
       if (p && G.getSelection) { var s = G.getSelection(); if (s && s.removeAllRanges) s.removeAllRanges(); }
     });
-    root.addEventListener('input', function (e) { e.target.__again = false; }, true);
+    root.addEventListener('focusin', function (e) { e.target.__again = true; }, true);
+    root.addEventListener('change', function (e) { e.target.__again = true; }, true);
+    root.addEventListener('input', function (e) { if (!mine) e.target.__again = false; }, true);      // typing; not what the kit gives back
     root.addEventListener('click', function (e) {
       var t = e.target, q = p; p = null; if (t !== (q && q.el) && t.closest && t.closest('label')) { p = q; return; }      // a press on the name: the browser presses its field next
       if (q && t !== q.el && t.contains && t.contains(q.el)) t = q.el;      // the page moved under the press: the field has the focus all the same
-      if (!q || q.el !== t || D.activeElement !== t || Math.abs((e.clientX || 0) - q.x) > 4 || Math.abs((e.clientY || 0) - q.y) > 4) return;
-      t.__again = false; t.select(); var v = shown(t); setTimeout(function () { if (D.activeElement === t && shown(t) === v) t.select(); }, 0);
+      if (!q || q.el !== t || D.activeElement !== t) return; t.__again = false; if (Math.abs((e.clientX || 0) - q.x) > 4 || Math.abs((e.clientY || 0) - q.y) > 4) return;
+      t.select(); var v = shown(t); setTimeout(function () { if (D.activeElement === t && shown(t) === v) t.select(); }, 0);
     });
   }
   // the width in which a cell shows its name and its whole number: [needs, is cut now]
@@ -64765,7 +64825,7 @@ _registerPanel(6, {
     S.outside = function (t) { [].forEach.call(el.querySelectorAll('.wts-cell.is-open'), function (w) { if (!w.contains(t)) S.cell(w, false); }); };
     var box = null; if (o.together) { box = mk('div', 'wts-setbox rp-skip', '<div hidden role="status"><span></span><button type="button" class="wts-b wts-b--main">Set</button></div>'); el.after(box); box.querySelector('button').addEventListener('click', function () { send(); }); }
     function look(t, st, say) {                        // st: '' | 'pending' | 'set'
-      var c = cellOf(t); if (!c) return; c.classList.toggle('is-pending', st === 'pending'); c.classList.toggle('is-set', st === 'set'); c.classList.remove('is-narrow'); if (st === 'set') { var l = c.querySelector('label'); if (l && l.scrollWidth > l.clientWidth + 1) c.classList.add('is-narrow'); } if (say) c.setAttribute('data-say', say); else c.removeAttribute('data-say');
+      var c = cellOf(t); if (!c) return; c.classList.toggle('is-pending', st === 'pending'); c.classList.toggle('is-set', st === 'set'); if (st === 'set') t.__again = true; c.classList.remove('is-narrow'); if (st === 'set') { var l = c.querySelector('label'); if (l && l.scrollWidth > l.clientWidth + 1) c.classList.add('is-narrow'); } if (say) c.setAttribute('data-say', say); else c.removeAttribute('data-say');
     }
     function count() { if (!box) return; var n = wait.filter(function (w) { return !w.auto; }).length || wait.length, d = box.firstChild; d.hidden = !n; if (n) { d.firstChild.textContent = 'Enter sets ' + (n === 1 ? 'it' : 'them'); d.lastChild.textContent = n === 1 ? 'Set 1 value' : 'Set ' + n + ' values'; } }
     function paint(t) {                                // after each key
@@ -64830,11 +64890,20 @@ _registerPanel(6, {
     TIDY(); STRIPS.push(S); S.layout(); return S;
   }
   if (HAS) D.addEventListener('wts:unit-system-changed', function () { STRIPS.forEach(function (s) { if (here(s.el)) s.units(); }); });
-  function committed(el) { for (var i = 0; i < STRIPS.length; i++) { var c = STRIPS[i].el.contains(el) && STRIPS[i].committed(el); if (c) return c; } return null; }
+  // the value that is set while another one is being typed, for the autosave; null = what stands in the field is set. A page whose rows wait for Enter too says so with data-entry on their root.
+  function committed(el) {
+    for (var i = 0; i < STRIPS.length; i++) if (STRIPS[i].el.contains(el)) return STRIPS[i].committed(el) || null;
+    return LASTF && LASTF.el === el && el.closest && el.closest('[data-entry]') && shown(el) !== LASTF.now.v ? { v: LASTF.now.v, memo: LASTF.now.memo } : null;
+  }
   function asSet(fn) { return STRIPS.filter(function (s) { return s.together && here(s.el) && s.waiting().length; }).reduce(function (f, s) { return function () { return s.asSet(f); }; }, fn)(); }      // a calculation that did not come from the strip
   // leave: true = the page or the well is left (said to the help panel first: an example it put into the fields goes out; a page adds to detail.left what was typed there
   // and never counted, as the line of the schematic does), 'units' = the unit system changes
-  function settle(leave) { var left = [], ev; if (leave === true && D && D.dispatchEvent && G.CustomEvent) { ev = new G.CustomEvent('wts:page-leave', { detail: { left: [] } }); D.dispatchEvent(ev); left = left.concat((ev.detail && ev.detail.left) || []); } STRIPS.forEach(function (s) { if (!here(s.el)) return; s.settle(); if (leave && s.together && s.waiting().length) left = left.concat(s.back()); }); return left.length ? 'Not set: ' + left.join(', ') : null; }      // the caller shows the sentence with done() when the new page or unit stands (a page change clears an older message)
+  // An entry that is refused because the page is left would be lost without a word (the note stands at a field that goes): it is said on the new page too. The press on the
+  // tab of another page takes the focus out of the field first, so a refusal of the same press counts as well (PRESS = number of the last press or key).
+  var LEFT = null, PRESS = 0, SAIDNO = null;
+  if (HAS) ['pointerdown', 'keydown'].forEach(function (t) { D.addEventListener(t, function () { PRESS++; }, true); });
+  function settle(leave) { var left = [], ev, a; LEFT = leave === true ? [] : null; if (LEFT && SAIDNO && SAIDNO.press === PRESS && here(SAIDNO.el)) LEFT.push(SAIDNO.say); if (leave === true && D && D.dispatchEvent && G.CustomEvent) { ev = new G.CustomEvent('wts:page-leave', { detail: { left: [] } }); D.dispatchEvent(ev); left = left.concat((ev.detail && ev.detail.left) || []); } STRIPS.forEach(function (s) { if (!here(s.el)) return; s.settle(); if (leave && s.together && s.waiting().length) left = left.concat(s.back()); }); a = D && D.activeElement; if (leave === true && a && a.matches && a.matches('#pgBody [data-entry] input')) a.blur();      // an open entry of a row counts too
+    left = left.concat(LEFT || []); LEFT = null; return left.length ? 'Not set: ' + left.join(', ') : null; }      // the caller shows the sentence with done() when the new page or unit stands (a page change clears an older message)
 
   // ── answers ──────────────────────────────────────────────────────────
   function ANSWERS(host, list, onPick) {                // list: [{label, value, st:'ok'|'warn'|'bad'|null, open, title, old}]
@@ -64984,9 +65053,9 @@ _registerPanel(6, {
   }
   function grab(t) { return { v: shown(t), memo: memo(t) }; }
   function REFUSE(el, text) {
-    if (!el || refusing) return; var s = STRIPS.filter(function (x) { return x.el.contains(el); })[0], b = s && s.together && s.drop(el.id || el.getAttribute('data-k')) || s &&      /* a cell that waits goes back to the value that is set */ s.was.filter(function (w) { return w.el === el; })[0] || (LASTF && LASTF.el === el ? LASTF.prev : null);
+    if (!el || refusing) return; SAIDNO = { el: el, press: PRESS, say: shown(el) + ' (' + text + ')' }; if (LEFT) LEFT.push(SAIDNO.say); var s = STRIPS.filter(function (x) { return x.el.contains(el); })[0], b = s && s.together && s.drop(el.id || el.getAttribute('data-k')) || s &&      /* a cell that waits goes back to the value that is set */ s.was.filter(function (w) { return w.el === el; })[0] || (LASTF && LASTF.el === el ? LASTF.prev : null);
     refusing = true; try { giveBack(el, b, true); } finally { refusing = false; } LASTF = { el: el, prev: null, now: grab(el) }; if (s) { s.clear(el); s.bad = true; }
-    if (D.activeElement === el && el.select) { el.select(); el.__again = true; }      // what is typed next replaces the old value; so does the next press into the field
+    el.__again = true; if (D.activeElement === el && el.select) el.select();      // what is typed next replaces the old value; so does the next press into the field
     if (units()) units().entryNote(el, text); SAY(text);
     var P = SETS.filter(function (x) { return !x.sub && x.mark && x.marked && x.root.contains(el); })[0], id = P && P.paneOf(el);
     if (id) { var was = P.marked(id); REFUSED = { el: el, P: P, id: id, st: was.st, why: was.why }; P.mark(id, 'bad', text); }
@@ -69263,15 +69332,13 @@ _registerPanel(6, {
                _esc(title) + '</h1><p>' + _esc(sub || '') + '</p>' + bodyHtml + '</body></html>';
     }
     function _wellsBody() {
-        var t = table();
-        var h = '<section class="rp-sec rp-out"><h2>Key results per well</h2><div class="rp-tblwrap"><table class="rp-tbl"><thead><tr><th>Result</th>' +
-            t.wells.map(function (w) { return '<th>' + _esc(w.name) + (w.active ? ' (active)' : '') + '</th>'; }).join('') + '</tr></thead><tbody>' +
-            (t.groups ? '<tr><td class="b">Field / pad</td>' + t.groups.map(function (g) { return '<td>' + _esc(g) + '</td>'; }).join('') + '</tr>' : '');
-        t.rows.forEach(function (r, i) {
-            h += '<tr><td class="b">' + _esc(r.label) + '</td>' + t.cells[i].map(function (c) { return '<td>' + _esc(c) + '</td>'; }).join('') + '</tr>';
-        });
-        h += '<tr><td class="b">Rate source</td>' + t.rateSource.map(function (c) { return '<td>' + _esc(c) + '</td>'; }).join('') + '</tr>';
-        h += '</tbody></table></div></section>';
+        var t = table(), X = G.WTS_reportTable, head = ['Result'].concat(t.wells.map(function (w) { return w.name + (w.active ? ' (active)' : ''); })),
+            rows = (t.groups ? [['Field / pad'].concat(t.groups)] : []).concat(t.rows.map(function (r, i) { return [r.label].concat(t.cells[i]); }), [['Rate source'].concat(t.rateSource)]);
+        // 6.5: the shared table of the reports: one column per well, so many wells are printed in parts that fit the paper
+        var tbl = X && X.html ? X.html({ head: head, rows: rows.map(function (r) { return r.map(function (c, k) { return { t: c, b: k === 0 }; }); }) })
+            : '<div class="rp-tblwrap"><table class="rp-tbl"><thead><tr>' + head.map(function (c) { return '<th>' + _esc(c) + '</th>'; }).join('') + '</tr></thead><tbody>' +
+              rows.map(function (r) { return '<tr>' + r.map(function (c, k) { return '<td' + (k ? '' : ' class="b"') + '>' + _esc(c) + '</td>'; }).join('') + '</tr>'; }).join('') + '</tbody></table></div>';
+        var h = '<section class="rp-sec rp-out"><h2>Key results per well</h2>' + tbl + '</section>';
         h += '<div class="rp-note n-blue"><b>Notes</b>Each value is the last calculation saved for that well (Gas Deliverability, Oil IPR, PRiSM last fit, ' +
              'Oil &amp; Gas Rate / Separator QC / AGA-3, Flare Emissions, H₂S ROE, Well Kill). “—” = not calculated for that well.</div>';
         return { html: h, n: t.wells.length };
@@ -171719,21 +171786,33 @@ pipesz: {
     function run(text, rPr) { return '<w:r>' + (rPr ? '<w:rPr>' + rPr + '</w:rPr>' : '') + '<w:t xml:space="preserve">' + x(text) + '</w:t></w:r>'; }
     function para(text, style, rPr) { return '<w:p>' + (style ? '<w:pPr><w:pStyle w:val="' + style + '"/></w:pPr>' : '') + (text !== '' && text != null ? run(text, rPr) : '') + '</w:p>'; }
     function cellText(c) { return (c && typeof c === 'object') ? String(c.t == null ? '' : c.t) : String(c == null ? '' : c); }
-    function table(head, rows, widths) {
+    function table(head, rows, widths, sz) {      // widths (twentieths of a point) and sz (half points): only for a table that needs smaller letters or parts (6.5)
         var n = Math.max(head ? head.length : 0, rows.reduce(function (m, r) { return Math.max(m, r.length); }, 0)) || 1;
         var tw = 9000, cw = Math.floor(tw / n), grid = '';
         for (var i = 0; i < n; i++) grid += '<w:gridCol w:w="' + (widths && widths[i] ? widths[i] : cw) + '"/>';
-        var tc = function (t, bold, shade) {
-            return '<w:tc><w:tcPr><w:tcW w:w="' + cw + '" w:type="dxa"/>' + (shade ? '<w:shd w:val="clear" w:color="auto" w:fill="F2F4F6"/>' : '') + '</w:tcPr>' +
-                '<w:p><w:pPr><w:pStyle w:val="TableText"/></w:pPr>' + (t !== '' ? run(t, bold ? '<w:b/>' : '') : '') + '</w:p></w:tc>';
+        var tc = function (t, bold, shade, j) {
+            return '<w:tc><w:tcPr><w:tcW w:w="' + (widths && widths[j] ? widths[j] : cw) + '" w:type="dxa"/>' + (shade ? '<w:shd w:val="clear" w:color="auto" w:fill="F2F4F6"/>' : '') + '</w:tcPr>' +
+                '<w:p><w:pPr><w:pStyle w:val="TableText"/></w:pPr>' + (t !== '' ? run(t, (bold ? '<w:b/>' : '') + (sz ? '<w:sz w:val="' + sz + '"/>' : '')) : '') + '</w:p></w:tc>';
         };
         var tr = function (cells, isHead) {
             var out = '<w:tr>' + (isHead ? '<w:trPr><w:tblHeader/></w:trPr>' : '');
-            for (var j = 0; j < n; j++) out += tc(j < cells.length ? cellText(cells[j]) : '', isHead || (j === 0 && !isHead && cells[j] && cells[j].b), isHead);
+            for (var j = 0; j < n; j++) out += tc(j < cells.length ? cellText(cells[j]) : '', isHead || (j === 0 && !isHead && cells[j] && cells[j].b), isHead, j);
             return out + '</w:tr>';
         };
         return '<w:tbl><w:tblPr><w:tblStyle w:val="ReportTable"/><w:tblW w:w="' + tw + '" w:type="dxa"/><w:tblLook w:val="04A0"/></w:tblPr><w:tblGrid>' + grid + '</w:tblGrid>' +
             (head && head.length ? tr(head, true) : '') + rows.map(function (r) { return tr(r, false); }).join('') + '</w:tbl>' + para('', 'Spacer');
+    }
+
+    // A table that does not fit the page in 9 pt gets 8 or 7 pt, and one that does not fit then is written in parts (6.5; the same rule as the PDF, WTS_reportTable). Every other table is written as before.
+    var FIT = [{ b: 12, h: 12, ls: 0, p: 16, cls: '' }, { b: 10.7, h: 10.7, ls: 0, p: 16, cls: '16' }, { b: 9.4, h: 9.4, ls: 0, p: 16, cls: '14' }];
+    function tables(it) {
+        var head = Array.isArray(it.head) ? it.head.map(cellText) : null, rows = (it.rows || []).map(function (r) { return Array.isArray(r) ? r : []; }), X = G.WTS_reportTable, P = null;
+        try { P = X && X.parts ? X.parts({ head: head, rows: rows }, 600, FIT) : null; } catch (e) { P = null; }
+        if (!P || (P.length === 1 && !P[0].cls)) return table(head, rows);
+        return P.map(function (q) {
+            var all = q.w.reduce(function (a, b) { return a + b; }, 0), sz = parseInt(q.cls, 10) || 0;
+            return (q.note ? para(q.note, 'Note') : '') + table(q.head, q.rows, q.w.map(function (v) { return Math.floor(9000 * v / all); }), sz);
+        }).join('');
     }
 
     // page model (collectPageReport) → sections with parts
@@ -171817,7 +171896,7 @@ pipesz: {
                 if (!it || typeof it !== 'object') return;
                 if (it.type === 'kv') { kv.push(it); return; }
                 flush();
-                if (it.type === 'table') body += table(Array.isArray(it.head) ? it.head.map(cellText) : null, (it.rows || []).map(function (r) { return Array.isArray(r) ? r : []; }));
+                if (it.type === 'table') body += tables(it);
                 else if (it.type === 'note') body += para((it.title ? it.title + ' ' : '') + String(it.text || ''), 'Note');
                 else if ((it.type === 'chart' || it.type === 'img') && it.src) body += addPic(it.src, 6);
             });

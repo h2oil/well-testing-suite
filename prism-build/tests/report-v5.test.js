@@ -284,7 +284,7 @@ module.exports = [
       assert.ok(doc && ft, 'parts present');
       const runs = (items) => { let n = 0, prev = ''; items.forEach((i) => { if (i.type === 'table') n++; if (i.type === 'kv' && prev !== 'kv') n++; prev = i.type; }); return n; };
       const tablesInModel = jm.sections.reduce((n, s) => n + runs(s.items), 0) + (jm.client.length ? 1 : 0);
-      assert.strictEqual((doc.match(/<w:tbl>/g) || []).length, tablesInModel, 'one w:tbl per model table (+ kv blocks + client)');
+      assert.strictEqual((doc.match(/<w:tbl>/g) || []).length, tablesInModel + (doc.match(/Continued: columns? \d/g) || []).length, 'one w:tbl per model table (+ kv blocks + client), one more for each part of a table that is wider than the page (6.5)');
       assert.ok(doc.includes('1,117.2') && doc.includes('Flow periods and stabilised rates'), 'period table in the .docx');
       assert.ok(ft.includes('Fingerprint ' + fp.hex16), 'footer fingerprint = the job fingerprint');
       // run-snapshot fields (WELL-DESIGN-PLAN §4 hook) ride along outside the fingerprint
