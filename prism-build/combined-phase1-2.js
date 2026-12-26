@@ -959,6 +959,7 @@ const PRiSM_SHELL = (function () {
         if (typeof window.PRiSM_lineView === 'function') { try { window.PRiSM_lineView(!!v && v.id === 'line'); } catch (e) { /* the plot stays */ } }
         if (v) main.setAttribute('data-view', v.look || v.id); else main.removeAttribute('data-view');
         main.classList.toggle('is-under', !!(v && v.under));
+        main.classList.toggle('is-report', !v && P.step === 5 && !!PRiSM_activeModeExt());      // the report of a workspace mode: its options beside the preview
         main.setAttribute('data-help', v ? v.help || v.id : stepHelp(P.step));
         if (v) (v.panels || []).forEach(id => { const L = v.panels.filter(x => panelCard(v.tab, x)), c = panelCard(v.tab, id); if (c) { const solo = L.length === 1 && !v.parts && !(v.body && !v.side); c.classList.toggle('is-solo', solo); if (solo && c.__prismOpen) c.__prismOpen(); } });
         oneOpen(v && v.tab, null, v);

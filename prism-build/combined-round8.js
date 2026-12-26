@@ -9145,7 +9145,7 @@ var RESULT_HELP = {
 function NOTES(m) { return _card('Analyst comments', '<textarea id="prism_report_notes" aria-label="Analyst comments" placeholder="Comments to print with the report">' + _esc(m.notes) + '</textarea>'); }
 function _tabHTML(m) {
     var xm = _modeExt();
-    if (xm && xm.reportLegacySections === false) return '<div class="prism-rpt" id="prism_report_root">' + _extReportHTML(m, xm, false, {}) + '</div>';
+    if (xm && xm.reportLegacySections === false) return '<div class="prism-rpt" id="prism_report_root" tabindex="0" role="region" aria-label="Preview of the report">' + _extReportHTML(m, xm, false, {}) + '</div>';
     var hd = m.header, h = '<div class="prism-rpt" id="prism_report_root">';
     var tiles = [['Client', hd.client], ['Well', hd.well], ['Field', hd.field], ['Test', hd.testLabel],
                  ['Period', hd.periodLabel], ['Data', hd.nPoints ? hd.nPoints + ' points' : ''],
@@ -33291,12 +33291,15 @@ G.PRiSM_report_internal = { fmt: _fmt, skinFromInputs: _skinFromInputs, bourdet:
         for (i = pts.length - 1; i >= 0; i--) { var k = pts[i], X2 = toX(x[k]), Y2 = toY(hi[k]); if (isFinite(X2) && isFinite(Y2)) ctx.lineTo(X2, Y2); }
         ctx.closePath(); ctx.fill(); ctx.restore();
     }
-    function _vline(ctx, plot, X, color, dash, label) {
+    function _vline(ctx, plot, X, color, dash, label, taken) {      // taken: the words already on this plot, so that two lines close together write under each other
         if (!isFinite(X) || X < plot.x - 1 || X > plot.x + plot.w + 1) return;
         ctx.save(); ctx.strokeStyle = color; ctx.lineWidth = 1.5; if (dash && ctx.setLineDash) ctx.setLineDash(dash);
         ctx.beginPath(); ctx.moveTo(X, plot.y); ctx.lineTo(X, plot.y + plot.h); ctx.stroke();
         var left = X > plot.x + 0.6 * plot.w;      // near the right edge, where the legend stands, the words go to the left of the line
-        if (label) { if (ctx.setLineDash) ctx.setLineDash([]); ctx.fillStyle = color; ctx.font = '11px sans-serif'; ctx.textAlign = left ? 'right' : 'left'; ctx.textBaseline = 'top'; ctx.fillText(label, X + (left ? -4 : 3), plot.y + 3, 140); }
+        if (label) { if (ctx.setLineDash) ctx.setLineDash([]); ctx.fillStyle = color; ctx.font = '11px sans-serif'; ctx.textAlign = left ? 'right' : 'left'; ctx.textBaseline = 'top';
+            var w = Math.min(140, 6.5 * String(label).length), a = X + (left ? -4 - w : 3), row = 0; taken = taken || [];
+            while (taken.some(function (t) { return t[2] === row && a < t[1] && a + w > t[0]; })) row++;
+            taken.push([a, a + w, row]); ctx.fillText(label, X + (left ? -4 : 3), plot.y + 3 + 13 * row, 140); }
         ctx.restore();
     }
     function _hline(ctx, plot, Y, color, dash, label) {
@@ -33355,7 +33358,8 @@ G.PRiSM_report_internal = { fmt: _fmt, skinFromInputs: _skinFromInputs, bourdet:
                 else PRiSM_plot_line(ctx, pts, tr.toX, ty, s.color || _theme('accent', '#f0883e'), { width: s.width || 2, dash: s.dash || null });
             });
             (data.hlines || []).forEach(function (h) { var ty = yOf(h.axis); if (ty && _isNum(h.y)) _hline(ctx, plot, ty(h.y), h.color || _theme('text2', '#8b949e'), h.dash || [4, 4], h.label || ''); });
-            (data.vlines || []).forEach(function (v) { if (_isNum(v.x)) _vline(ctx, plot, tr.toX(v.x), v.color || _theme('text2', '#8b949e'), v.dash || [4, 4], v.label || ''); });
+            var words = [];
+            (data.vlines || []).forEach(function (v) { if (_isNum(v.x)) _vline(ctx, plot, tr.toX(v.x), v.color || _theme('text2', '#8b949e'), v.dash || [4, 4], v.label || '', words); });
             (data.markers || []).forEach(function (m) {
                 var ty = yOf(m.axis); if (!ty || !_isNum(m.x) || !_isNum(m.y)) return;
                 var X = tr.toX(m.x), Y = ty(m.y); if (!isFinite(X) || !isFinite(Y)) return;
@@ -34953,10 +34957,10 @@ G.PRiSM_report_internal = { fmt: _fmt, skinFromInputs: _skinFromInputs, bourdet:
         fams.sort();
         var shown = {}, tb = fams.map(function (f) {
             var F = c.families && c.families[f];
-            return '<tr class="is-fam"' + (F && _isNum(F.p50) ? ' title="Median ' + _f(F.p50, 0) + ' psia, P10 to P90 ' + _f(F.p10, 0) + ' to ' + _f(F.p90, 0) + '"' : '') + '><td colspan="4"><i style="background:' + (FAM_COLORS[f] || '#8b949e') + '"></i>' + _esc(f || '—') + (FN[f] ? ' ' + FN[f] : '') + (F && _isNum(F.p50) ? '<span>median ' + _f(F.p50, 0) + ' ±' + _f((F.p90 - F.p10) / 2, 0) + '</span>' : '') + '</td></tr>' +
+            return '<tr class="is-fam"' + (F && _isNum(F.p50) ? ' title="Median ' + _f(F.p50, 0) + ' psia, P10 to P90 ' + _f(F.p10, 0) + ' to ' + _f(F.p90, 0) + '"' : '') + '><td colspan="4"><i style="background:' + (FAM_COLORS[f] || '#8b949e') + '"></i>' + _esc(f || '—') + (FN[f] ? ' ' + FN[f] : '') + (F && _isNum(F.p50) ? '<span>med. ' + _f(F.p50, 0) + ' ±' + _f((F.p90 - F.p10) / 2, 0) + '</span>' : '') + '</td></tr>' +
                 picks.filter(function (p) { return p.family === f; }).map(function (p) {
                     var nm = METHOD_NAME[p.method] || p.method, first = !shown[p.method]; shown[p.method] = true;
-                    return '<tr><td><button type="button" class="prism-dfit-why" ' + (first ? 'id="prism_dfit_why_' + _esc(p.method) + '" ' : '') + 'data-dfit-act="why" data-dfit-arg="' + _esc(p.method) + '" title="Show it on its plot and say how it works" aria-label="Why ' + _esc(nm) + '?">' + _esc(nm) + '</button></td><td>' + _f(p.p, 0) + '</td><td>' + _f(p.G, 2) + '</td><td' +
+                    return '<tr><td><button type="button" class="prism-dfit-why" ' + (first ? 'id="prism_dfit_why_' + _esc(p.method) + '" ' : '') + 'data-dfit-act="why" data-dfit-arg="' + _esc(p.method) + '" title="Show it on its plot and say how it works" aria-label="Why ' + _esc(nm) + '?">' + _esc(nm.replace('Relative ', 'Rel. ').replace('Variable ', 'Var. ')) + '</button></td><td>' + _f(p.p, 0) + '</td><td>' + _f(p.G, 2) + '</td><td' +
                            (p.vote ? ' title="Counts for the closure">✓' : p.sameEvidenceAs ? ' title="Reads the same evidence as ' + _esc(METHOD_NAME[p.sameEvidenceAs] || p.sameEvidenceAs) + ', so it does not count twice">same' : ' title="A check only, it does not count">–') + '</td></tr>';
                 }).join('');
         }).join('');
@@ -36048,6 +36052,7 @@ G.PRiSM_report_internal = { fmt: _fmt, skinFromInputs: _skinFromInputs, bourdet:
         '#prism_workspace :is(.prism-dfit-panel,.prism-dfit-part) .rbox{margin:0 0 8px;padding:6px 10px}#prism_workspace :is(.prism-dfit-panel,.prism-dfit-part) .rrow{padding:2px 0;font-size:12px;gap:8px}#prism_workspace :is(.prism-dfit-panel,.prism-dfit-part) .rv{font-family:inherit;font-weight:600;color:var(--text);text-align:right;overflow-wrap:anywhere}' +
         '#prism_workspace :is(.prism-dfit-panel,.prism-dfit-part) .rbox-title{font-size:12px;margin-bottom:3px}#prism_workspace .prism-dfit-panel .dtable :is(td,th),#prism_workspace .prism-dfit-part .dtable :is(td,th){padding:3px 5px}#prism_workspace .prism-dfit-panel .wts-fold>.wts-fold-p>.rbox{padding:0;border:0;background:none}' +
         '#prism_workspace .prism-dfit-panel .card-title{margin-bottom:4px;font-size:12.5px}.prism-dfit-panel .fg.wts-line{--wts-fw:84px;--wts-uw:44px}#prism_dfit_strings_tbl :is(input,select){width:100%;min-width:52px;height:26px;padding:2px 4px;font-size:12px}#prism_dfit_strings_tbl select{min-width:84px}#prism_dfit_survey{width:100%;height:84px;font-family:monospace;font-size:12px}' +
+        '.main:not([data-w=s]) .prism-shell[data-mode=dfit] #prism_main.is-report{display:grid;grid-template-columns:236px minmax(0,1fr);gap:0 8px;align-items:start}.main:not([data-w=s]) .prism-shell[data-mode=dfit] #prism_main.is-report>#prism_tab_7_panels,.main:not([data-w=s]) .prism-shell[data-mode=dfit] #prism_main.is-report #prism_report_root{max-height:calc(var(--wts-room,640px) - 2px - var(--prism-sheet,0px));overflow:auto}#prism_main.is-report #prism_report_root>*{flex:none}.main:not([data-w=s]) #prism_main.is-report .prism-dfit-check{flex:1 1 100%}#prism_main.is-report .prism-dfit-demo{display:block;width:100%}#prism_main.is-report #prism_dfit_who{width:100%;min-width:0;margin-top:3px}' +
         '#prism_main.is-under>#prism_tab_2_panels .prism-panel-body{max-height:230px;overflow:auto}.prism-dfit-panel>.prism-dfit-bar:first-child{margin-top:0}' +
         '@media (pointer:coarse){.prism-shell[data-mode=dfit] #prism_testtype{max-width:210px}.prism-dfit-why{height:36px;min-width:44px}.prism-dfit-check{display:inline-flex;align-items:center;gap:8px;min-height:36px}:is(.prism-dfit-panel,.prism-dfit-part) .wts-fold-v{display:-webkit-box!important;-webkit-box-orient:vertical;-webkit-line-clamp:2;overflow:hidden}.prism-dfit-demo>:is(select,input){height:36px;font-size:16px}#prism_dfit_strings_tbl :is(input,select){height:36px;font-size:16px;min-width:72px}}' +
         '.prism-dfit-status{font-size:12px;color:var(--text2)}.prism-dfit-status--ok{color:var(--green)}.prism-dfit-status--warn{color:var(--yellow)}' +
@@ -36218,7 +36223,8 @@ G.PRiSM_report_internal = { fmt: _fmt, skinFromInputs: _skinFromInputs, bourdet:
         sendTo: function () {
             var run = _run(), c = run ? _closureOf(run) : {}, why = run ? null : 'Press ▶ Analyse first';
             var row = function (label, hint, o) { return { label: label, hint: hint, why: why, run: function () { var r = applyHandoff('pta', o); if (r && r.ok === false && r.code !== 'DECLINED') _say('⚠ ' + r.errors[0]); } }; };
-            return c.mode === 'range' ? [{ head: 'Pressure transient' }, row('F1 chain', 'closure ' + _f(c.medians && c.medians[0], 0) + ' psia', { family: 'F1' }), row('F2 chain', 'closure ' + _f(c.medians && c.medians[1], 0) + ' psia', { family: 'F2' })]
+            var F = function (k) { var x = c.families && c.families[k]; return row(k + ' chain', x && _isNum(x.p50) ? 'closure ' + _f(x.p50, 0) + ' psia' : '', { family: k }); };      // c.medians is sorted by pressure, not by family
+            return c.mode === 'range' ? [{ head: 'Pressure transient' }, F('F1'), F('F2')]
                 : [row('Pressure transient', 'p_i, k, x_f, rates', {})];
         },
         onEnter: onEnter, onLeave: onLeave,

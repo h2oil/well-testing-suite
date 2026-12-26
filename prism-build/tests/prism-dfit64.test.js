@@ -55,7 +55,7 @@ module.exports = [
     assert.strictEqual(txt(el(app, 'prism_analyse_btn')), '▶ Analyse'); assert.includes(el(app, 'prism_status').title, 'complete');
     assert.strictEqual(Array.from(X.sendTo()).map((r) => r.label + '|' + (r.why || '')).join(), 'Pressure transient|');
     await dfit(app, 'contact');
-    const two = Array.from(X.sendTo()); assert.strictEqual(two.map((r) => r.head || r.label).join(), 'Pressure transient,F1 chain,F2 chain'); assert.ok(two[1].hint !== two[2].hint);
+    const two = Array.from(X.sendTo()); assert.strictEqual(two.map((r) => r.head || r.label).join(), 'Pressure transient,F1 chain,F2 chain'); assert.deepStrictEqual([two[1].hint, two[2].hint], ['closure 7,003 psia', 'closure 6,250 psia'], 'each family with its own closure, as in the results column');
   } },
   { name: 'PF3 strip: known values, ISIP and closure by hand and back, a changed input marks the results old with its words, Analyse clears it', wp: WP, integration: true, timeoutMs: 120000, async run(app, assert) {
     const W = app.win; await dfit(app, 'reference'); const v = (k) => +el(app, 'prism_strip_' + k).value;

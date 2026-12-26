@@ -1935,7 +1935,7 @@ var RESULT_HELP = {
 function NOTES(m) { return _card('Analyst comments', '<textarea id="prism_report_notes" aria-label="Analyst comments" placeholder="Comments to print with the report">' + _esc(m.notes) + '</textarea>'); }
 function _tabHTML(m) {
     var xm = _modeExt();
-    if (xm && xm.reportLegacySections === false) return '<div class="prism-rpt" id="prism_report_root">' + _extReportHTML(m, xm, false, {}) + '</div>';
+    if (xm && xm.reportLegacySections === false) return '<div class="prism-rpt" id="prism_report_root" tabindex="0" role="region" aria-label="Preview of the report">' + _extReportHTML(m, xm, false, {}) + '</div>';
     var hd = m.header, h = '<div class="prism-rpt" id="prism_report_root">';
     var tiles = [['Client', hd.client], ['Well', hd.well], ['Field', hd.field], ['Test', hd.testLabel],
                  ['Period', hd.periodLabel], ['Data', hd.nPoints ? hd.nPoints + ' points' : ''],
