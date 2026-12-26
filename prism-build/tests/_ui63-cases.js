@@ -133,6 +133,11 @@ module.exports = {
   flowline: { kit: true, skip: ['example', 'edge'], free: ['fl_pwh', 'fl_qo', 'fl_qg', 'fl_qw', 'fl_t0', 'fl_t1', 'fl_psep'], own: [      // the strip leaves the Field-units reading a moment later: its fields one by one, by name
     ['coupled, a mistake', PERF('calcFlowline', { fl_tmode: 'heat', fl_api: '' })], ['a long line, more water', PERF('calcFlowline', { fl_api: 32, fl_qw: 2500, fl_pwh: 900, fl_w4_len: 900, fl_w4_id: 2.9, fl_w4_dz: 10 })],
     ['too little pressure', PERF('calcFlowline', { fl_tmode: 'linear', fl_pwh: 260 })]] },
+  // ── lineheat, pipesz, pipelife, hydrate, cheminj (lane F1 of 6.6) ──
+  lineheat: { kit: true, skip: ['example', 'edge'], free: ['lh_p0', 'lh_t0', 'lh_qg', 'lh_qo', 'lh_qw', 'lh_tair', 'lh_wind'], own: [
+    ['no drop, warm', PERF('calcLineHeat', { lh_s2_dpc: 300, lh_t0: 180 })], ['buried and insulated, five segments', PERF('calcLineHeat', { lh_s1_type: 'buried', lh_s1_ins: 1, lh_s1_depth: 3, lh_s2_type: 'ins', lh_s2_ins: 2, lh_s4_name: 'Riser', lh_s4_len: 40, lh_s4_od: 4.5, lh_s4_wall: 0.3, lh_s5_len: 10, lh_s5_od: 4.5, lh_s5_wall: 0.3, lh_hi: 80 })], ['little wind', PERF('calcLineHeat', { lh_wind: 3 })],
+    ['a mistake', PERF('calcLineHeat', { lh_s5_wall: '', lh_s2_dpc: 900 })]] },
+  // ── end lane F1 ──
   // the inlet temperature stands in °F since 6.6 and is stored in °C as before: it is entered by its stored value on both sides
   heater: { free: ['ih_ti'], own: [['inlet 24 °C', PERF('calcHeater', { ih_ti: 24 })]] },
   // ── pages with tabs of their own ──

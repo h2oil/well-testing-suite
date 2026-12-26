@@ -46,6 +46,7 @@
 //   • 48-calc-help-wpcourse
 //   • 48-calc-pagekit
 //   • 48-calc-perfkit
+//   • 48-calc-rowtable
 //   • 48-calc-wellbore
 //   • 48-calc-wellkill
 //   • 48-calc-wk-dynamic
@@ -16920,6 +16921,32 @@ pipesz: {
 })();
 
 // ─── END 48-calc-perfkit ─────────────────────────────────────────────
+
+
+// ═══════════════════════════════════════════════════════════════════════
+// ─── BEGIN 48-calc-rowtable ───────────────────────────────────────────
+// ═══════════════════════════════════════════════════════════════════════
+// ════════════════════════════════════════════════════════════════════
+// WTS — Round-9 helper module (no page): WTS_rowTable — the look of pages whose table of fields takes the full width (release 6.6, docs/UI-PLAN.md 5.2):
+// Line Heat Loss, Hydrate Management, Pipe Service Life. Only a style sheet, scoped to two classes; nothing in here calculates or listens.
+//   .rt-page   on the root of a frame of WTS_pageKit: the empty left side takes no room, so what stands "over the results" has the whole width
+//   .rt        on a table with fields: numbers on one line, a dead field pale; on the phone one compact card per row, three values abreast
+// ════════════════════════════════════════════════════════════════════
+(function () {
+    'use strict';
+    var G = (typeof window !== 'undefined') ? window : globalThis, D = G.document || null, P = '.main[data-w=s] table.rt.wts-stack ';
+    var CSS = '.rt-page .wts-io{--wts-in:0px;gap:0}.rt-page .wts-in{min-height:4px;flex:0 0 0px}.main[data-w=s] .rt-page .wts-in{flex:1 1 100%}' +
+        '.rt-page .pgk-say{display:flex;flex-wrap:wrap;align-items:center;gap:2px 14px}.rt-page .pgk-say>.wts-b{height:26px;min-height:0}.rt-page .pgk-say>.wts-fold{margin:0}.pgk table.rt tr.wts-row-off{display:none!important}' +
+        '.pgk table.rt :is(input,select).input-err{border-color:var(--red);background:rgba(248,81,73,.06)}' +
+        '.pgk .dtable.rt-n td:not(:first-child){white-space:nowrap}' +
+        P + 'tr:not(.wts-stack-head){display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:4px 8px;padding:7px 10px 9px;margin:0 0 8px}' + P + 'tr>td{display:block;height:auto;padding:0;border:0;text-align:left}' + P + 'tr>td:empty{display:none}' + P + 'td.pgk-name,' + P + 'td.rt-1{grid-column:1/-1}' + P + 'td.rt-2{grid-column:span 2}' + P + 'td.wts-stack-title.rt-no{display:none}' +
+        P + 'td[data-label]::before{display:block;max-width:none;padding:0;text-transform:none;letter-spacing:0;font-size:11px;line-height:14px;font-weight:400;color:var(--text2)}' + P + 'td>:is(select,input){width:100%!important;max-width:100%}' +
+        '@media (pointer:coarse){.rt-page .pgk-say>.wts-b{height:36px}}';
+    function css() { if (!D || !D.head || !D.createElement || D.getElementById('wts_rowtable_css')) return; var s = D.createElement('style'); s.id = 'wts_rowtable_css'; s.textContent = CSS; D.head.appendChild(s); }
+    G.WTS_rowTable = { css: css };
+})();
+
+// ─── END 48-calc-rowtable ─────────────────────────────────────────────
 
 
 // ═══════════════════════════════════════════════════════════════════════
@@ -55369,6 +55396,7 @@ Object.assign(H,{onShow:fill,renderBook,print,printRun:run,printItems:items,book
                 'gas with free water, no inhibitor; checked at the coldest point of each segment. No phase change or latent heat.') +
             '</div>';
         res.innerHTML = h;
+        if (res.querySelectorAll) each(res.querySelectorAll('.rbox>div:not([class])'), function (d) { if (/^[✓⚠✗]/.test(d.textContent)) d.__tab = 'line'; });      // the verdict is about the line, its box stands on the other tab
         res.setAttribute('data-done', '1');
         _drawChart(r);
     }
@@ -55388,9 +55416,80 @@ Object.assign(H,{onShow:fill,renderBook,print,printRun:run,printItems:items,book
         r.segments.forEach(function (s) { am.push({ x: X(x1), y: Y(s.ta) }, { x: X(s.xEnd), y: Y(s.ta) }); x1 = s.xEnd; });
         ds.push({ label: 'Ambient', color: '#58a6ff', points: false, width: 1, dash: [2, 3], data: am });
         try {
-            draw(cv, ds, { xLabel: 'Distance from inlet (' + _lab('length', 'ft') + ')', yLabel: 'Temperature (' + _lab('temperature', '°F') + ')', xMin: 0, xDec: 0, yDec: 0 });
+            _sized(cv, function (c) { draw(c, ds, { xLabel: 'Distance from inlet (' + _lab('length', 'ft') + ')', yLabel: 'Temperature (' + _lab('temperature', '°F') + ')', xMin: 0, xDec: 0, yDec: 0 }); });
         } catch (e) { /* chart is cosmetic */ }
     }
+
+    // ── the form of the page (6.6: WTS_pageKit, docs/UI-PLAN.md chapter 5) ──
+    function _sized(cv, fn) { if (G.WTS_pageKit && G.WTS_pageKit.chart) G.WTS_pageKit.chart(cv, fn); else fn(cv); }
+    function _res() { var s = G.WTS_state && G.WTS_state.lineheat; return s && s.ok ? s.result : null; }
+    function _types() { return SEG_IDS.filter(function (s) { return !isNaN(_num(s.len)) || !isNaN(_num(s.od)); }).map(function (s) { return _str(s.type); }); }
+    function _has(a) { return function () { return _types().some(function (t) { return a.indexOf(t) >= 0; }); }; }
+    function _answers(F) {
+        var r = _res(), w = r && r.hydrateAvailable ? r.segments.reduce(function (a, b) { return b.margin < a.margin ? b : a; }) : null;
+        return [{ label: 'Arrival T', title: 'Arrival temperature', value: r ? F.val('Arrival temperature') : '—', open: 'line' },
+            { label: 'T after choke', title: 'Temperature downstream of the last choke', value: r ? F.val('Temperature downstream') : '—', open: 'line' },
+            { label: 'Arrival P', title: 'Arrival pressure, chokes only', value: r ? F.val('Arrival pressure') : '—', open: 'line' },
+            { label: 'Hydrate margin', title: w ? 'Smallest margin to the hydrate temperature: ' + w.name : 'Margin to the hydrate temperature: not judged', value: w ? _u(w.margin, 'tempDiff', 1, '°F') : r ? 'not judged' : '—',
+                st: !r ? null : !w ? 'warn' : w.risk ? 'bad' : w.near ? 'warn' : 'ok', open: 'line' }];
+    }
+    // the fields of a segment that do not count for its installation are pale
+    function _pale() {
+        SEG_IDS.forEach(function (s) {
+            var t = _str(s.type), set = function (id, on, why) { var e = _byId(id), c = e && e.closest ? e.closest('td') : null; if (!c) return; c.classList.toggle('pgk-dim', !on); if (on) c.removeAttribute('title'); else c.title = why; };
+            set(s.ins, t !== 'bare', 'Counts only for an insulated or buried segment'); set(s.depth, t === 'buried', 'Counts only for a buried segment');
+        });
+    }
+    // the table with the chart beside it; the button to Hydrate Management stands under the line that sends one there
+    function _dressBox(F) {
+        var cv = _byId('lh_chart'), b = cv && cv.closest('.rbox'); if (b) { b.classList.add('lh-two'); each(b.querySelectorAll('.dtable'), function (t) { t.classList.add('rt-n'); }); b.classList.toggle('is-all', !!F.all['Segment Temperatures']); }
+        var host = F.say && F.say.line, btn = host && F.root.querySelector('#lh_res #lh_gohyd'); if (!host) return;
+        if (btn) { each(host.querySelectorAll('#lh_gohyd'), function (x) { x.remove(); }); btn.className = 'wts-b'; host.appendChild(btn); }
+    }
+    function each(l, f) { [].slice.call(l).forEach(f); }
+    // the table of segments takes the width of the page (48-calc-rowtable.js), the results stand under it: table and chart beside each other
+    var CSS = '.lh-two{display:grid;grid-template:"t t" auto "a c" auto "f c" 1fr/minmax(0,3fr) minmax(0,2fr);gap:0 12px}.lh-two>.rbox-title{grid-area:t}.lh-two>.pgk-scroll{grid-area:a}.lh-two>.chart-wrap{grid-area:c;margin:0}.lh-two>.wts-fold{grid-area:f;align-self:start;margin:8px 0 0}.lh-two.is-all{grid-template:"t t" auto "a a" auto "f c" 1fr/minmax(0,1fr) minmax(0,1fr)}.main[data-w=s] .lh-two{display:block}' +
+        '#lh_root .pgk-t .pgk-name{width:28%}#lh_root .pgk-t select{min-width:136px}';
+    function _css() { if (G.WTS_rowTable) G.WTS_rowTable.css(); if (!document.head || _byId('lh_css')) return; var e = document.createElement('style'); e.id = 'lh_css'; e.textContent = CSS; document.head.appendChild(e); }
+    function _table() {      // which cells of a segment stand abreast on the phone
+        var t = _byId('lh_s1_len'); t = t && t.closest ? t.closest('table') : null; if (!t) return; t.classList.add('rt');
+        each(t.querySelectorAll('tbody tr'), function (r) { r.cells[0].classList.add('rt-no'); r.cells[6].classList.add('rt-2'); });
+    }
+    var RULES = { lh_qo: ['Oil rate', 0, 200000], lh_qw: ['Water rate', 0, 200000], lh_qg: ['Gas rate', 0, 500], lh_api: ['Oil gravity', 10, 70, '°API'], lh_sgg: ['Gas gravity', 0.55, 1.5], lh_sgw: ['Water specific gravity', 0.95, 1.3],
+        lh_cpo: ['Oil heat capacity', 0.2, 1.2], lh_cpw: ['Water heat capacity', 0.5, 1.2], lh_cpg: ['Gas heat capacity', 0.2, 1.5], lh_p0: ['Inlet pressure', 0, 15000], lh_t0: ['Inlet temperature', -40, 400], lh_jt: ['Joule–Thomson coefficient', -0.1, 0.2],
+        lh_hi: ['Inside film coefficient', 0, 5000, '', { blank: true }], lh_kp: ['Pipe wall conductivity', 0, 250, '', { above: true }], lh_kins: ['Insulation conductivity', 0, 5, '', { above: true }], lh_eps: ['Surface emissivity', 0, 1],
+        lh_tair: ['Air temperature', -60, 140], lh_wind: ['Wind speed', 0, 150], lh_tsoil: ['Soil temperature', -40, 140], lh_ksoil: ['Soil conductivity', 0, 5, '', { above: true }] };
+    var SEG_RULES = { len: ['length', 0, 500000, '', { above: true, blank: true }], od: ['pipe OD', 0.5, 60, '', { blank: true }], wall: ['wall thickness', 0, 30, '', { above: true, blank: true }], ins: ['insulation thickness', 0, 12, '', { blank: true }],
+        depth: ['burial depth', 0, 100, '', { blank: true }], dpc: ['choke pressure drop', 0, 15000, '', { blank: true }] };
+    function _rule(e) { var m = /^lh_s(\d)_(\w+)$/.exec(e.id), r = m && SEG_RULES[m[2]]; return r ? ['Segment ' + m[1] + ': ' + r[0]].concat(r.slice(1)) : RULES[e.id]; }
+    function _firstChoke(r) { return r.segments.filter(function (s) { return s.dpc > 0; })[0] || r.segments[0]; }
+    var ST = function (k) { return function () { var r = _res(); return r ? Number(r[k].toFixed(2)) : null; }; };
+    var FORM = {
+        res: ['lh_res'], uw: 78, chartMin: 150, chartMax: 330,
+        tabs: [{ id: 'line', label: 'Line and result' }, { id: 'fluid', label: 'Fluid and surroundings' }],
+        strip: { title: 'Stream', keys: ['lh_p0', 'lh_t0', 'lh_qg'], cells: [['lh_p0', 'Inlet P', 50], ['lh_t0', 'Inlet T', 5], ['lh_qg', 'Gas', 0.5], ['lh_qo', 'Oil', 100], ['lh_qw', 'Water', 100], ['lh_tair', 'Air T', 5], ['lh_wind', 'Wind', 5]] },
+        answers: _answers,
+        left: [{ tab: 'line', card: 'Segments, Inlet', side: 'right', add: 'Add segment', paste: true, what: 'segments' },
+            { tab: 'fluid', head: 'Fluids', ids: ['lh_api', 'lh_cpo', 'lh_sgg', 'lh_cpg', 'lh_sgw', 'lh_cpw', 'lh_jt'], cols: 2 }, { tab: 'fluid', head: 'Pipe', ids: ['lh_kp', 'lh_kins', 'lh_eps', 'lh_hi'], cols: 2 }, { tab: 'fluid', head: 'Soil (buried segments)', ids: ['lh_tsoil', 'lh_ksoil'], cols: 2 }],
+        short: { lh_cpo: 'Oil heat capacity', lh_cpw: 'Water heat capacity', lh_cpg: 'Gas heat capacity', lh_hi: 'Inside film (blank = none)', lh_kp: 'Pipe wall conductivity', lh_kins: 'Insulation conductivity', lh_tsoil: 'Soil temperature', lh_jt: 'J-T coefficient' },
+        rules: _rule,
+        gate: [{ ids: ['lh_tsoil', 'lh_ksoil'], on: _has(['buried']), why: 'Counts only when a segment is buried' }, { ids: ['lh_kins'], on: function () { return SEG_IDS.some(function (s) { return _str(s.type) !== 'bare' && _num(s.ins) > 0; }); }, why: 'Counts only when a segment has insulation' }, { ids: ['lh_eps'], on: _has(['bare', 'ins']), why: 'Counts only for segments in air' }],
+        echo: ['Inlet temperature'],
+        right: { line: [{ box: 'Segment Temperatures', wide: true }], fluid: ['Arrival Temperature'] },
+        tables: [{ box: 'Segment Temperatures', cols: [0, 5, 9, 11, 12] }],
+        onTab: function (id, F) { F.root.classList.toggle('rt-page', id === 'line'); if (F.panes) F.after(); },
+        after: function (F) { _pale(); _dressBox(F); },
+        bar: {
+            take: { sim: { lh_p0: 'whp', lh_t0: 'wht', lh_qg: 'gas', lh_qo: 'oil', lh_qw: 'water', lh_sgg: 'sg', lh_api: 'api' }, sheet: { lh_p0: 'whp', lh_t0: 'wht', lh_qg: 'gas', lh_qo: 'oil', lh_qw: 'water' },
+                flowline: { label: 'Flowline Pressure Drop', hint: 'rates, gravities, WHP', why: 'No result there yet', get: function () { var s = G.WTS_state && G.WTS_state.flowline; return s && s.ok && G.WTS_pageKit ? G.WTS_pageKit.saved('flowline') : null; },
+                    map: { lh_p0: 'fl_pwh', lh_qg: 'fl_qg', lh_qo: 'fl_qo', lh_qw: 'fl_qw', lh_api: 'fl_api', lh_sgg: 'fl_sgg', lh_sgw: 'fl_sgw' } } },
+            send: [{ to: 'flowline', label: 'Flowline Pressure Drop', hint: 'T after the choke, arrival T', why: function () { return _res() ? '' : 'No result yet'; }, map: { fl_t0: ST('tIn'), fl_t1: ST('tArr') } },
+                { to: 'hydrate', label: 'Hydrate Management', hint: 'rates, gravity, P and T at the wellhead and after the choke', why: function () { return _res() ? '' : 'No result yet'; },
+                    map: { wts_hydrate_q: '#lh_qg', wts_hydrate_qw: '#lh_qw', wts_hydrate_sg: '#lh_sgg', hy_up_P_0: '#lh_p0', hy_up_T_0: '#lh_t0', hy_dn_P_0: '#lh_p0', hy_dn_T_0: '#lh_t0',
+                        hy_dn_P_1: function () { var r = _res(), s = r && _firstChoke(r); return s && s.dpc > 0 ? Number(s.p.toFixed(2)) : null; }, hy_dn_T_1: function () { var r = _res(), s = r && _firstChoke(r); return s && s.dpc > 0 ? Number(s.tMin.toFixed(2)) : null; } } }],
+            more: function (F) { var k = 'Segment Temperatures', all = !!F.all[k]; return [{ label: 'All columns of the segment table', checked: all, view: true, run: function () { F.all[k] = !all; F.after(); } }]; }
+        }
+    };
 
     function _calcImpl() {
         var root = _byId('lh_root');
@@ -55460,6 +55559,7 @@ Object.assign(H,{onShow:fill,renderBook,print,printRun:run,printItems:items,book
                 if (nb && nb.click) nb.click();
             });
         }
+        if (G.WTS_pageKit && root) { _css(); _table(); G.WTS_pageKit.mount('lineheat', root, FORM); }
         G.calcLineHeat();
     }
     G.renderLineHeat = render;

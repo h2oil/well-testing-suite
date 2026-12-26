@@ -32,7 +32,7 @@ module.exports = {
     integrity: { '1440x900': 1, '1280x720': 1.2, '1366x768': 1.2, '1366x633': 1.4 },
     'integrity/*': { '1440x900': 1.4, '1280x720': 1.8, '1366x768': 1.7, '1366x633': 1.9 },
     flowline: { '1440x900': 1, '1280x720': 1, '1366x768': 1, '1366x633': 1 },      // 6.6: each of the three tabs
-    lineheat: { '1440x900': 2.4, '1280x720': 3, '1366x768': 3, '1366x633': 3.4 },
+    lineheat: { '1440x900': 1, '1280x720': 1, '1366x768': 1, '1366x633': 1 },
     pipesz: { '1440x900': 1.2, '1280x720': 1.5, '1366x768': 1.5, '1366x633': 1.8 },
     prism: { '1440x900': 1, '1280x720': 1, '1366x768': 1, '1366x633': 1.1 },      // 6.4: every small tab of a pressure test
     'prism/*': { '1440x900': 1, '1280x720': 1, '1366x768': 1, '1366x633': 1.1 },
@@ -134,6 +134,7 @@ module.exports = {
       cheminj: { 'far first field': 1 },
       help: { covered: 14 },
       flowline: { 'far first field': 1 },      // 6.6: three tabs, three menus and four answers stand before the strip, as on the next three
+      lineheat: { 'far first field': 1 },      // as flowline: two tabs, three menus and four answers
       gasdeliv: { 'far first field': 1 },      // gasdeliv, gaslift, oilipr: hub tabs, tool row (3 or 4 menus) and answers stand before the fields
       gaslift: { 'far first field': 1 },
       integrity: { 'far first field': 1 },

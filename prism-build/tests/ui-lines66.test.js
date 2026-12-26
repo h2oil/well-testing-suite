@@ -1,0 +1,50 @@
+// Release 6.6, lane F1 (docs/UI-PLAN.md 5.2 and Pipe Sizing of 5.5): Line Heat Loss, Pipe Sizing, Pipe Service Life, Hydrate Management, Chemical Injection
+// in the frame of WTS_pageKit.
+//   FL1  the frame changes nothing in report, tables and ids, in both unit systems; no field is lost
+//   FL2  Line Heat Loss: answers, the smallest hydrate margin, blank rows, dead cells pale, values refused in words, Send to
+'use strict';
+const F = require('./_ui63-frame'), WP = 'V66F1';
+const ROUTES = ['lineheat'];
+const go = (app, r) => { app.hook.nav(r); app.flush(1200); };
+const model = (app) => { const m = JSON.parse(JSON.stringify(app.win.WTS_reportModel.page({}))); return JSON.stringify([m.title, m.inputs, m.results], (k, v) => (k === 'src' || k === 'w' || k === 'h' || k === 'series' ? undefined : v)); };
+const tables = (app) => { const d = app.win.WTS_pageResults(); return JSON.stringify([d.inputs, d.results]) + app.win.WTS_resultsToCSV(d).replace(/\d{4}-\d\d-\d\d[ T][\d:.Z]*/g, ''); };
+const ids = (app) => Array.from(app.$('pgBody').querySelectorAll('input[id],select[id],textarea[id]'), (e) => e.id);
+const press = (app) => { Array.from(app.$('pgBody').querySelectorAll('button[onclick]')).filter((b) => /^\s*(window\.)?calc[A-Z]/.test(b.getAttribute('onclick'))).forEach((b) => app.click(b)); app.flush(1200); };
+const user = (app, e) => { e.dispatchEvent(new app.win.CustomEvent('change', { bubbles: true, detail: { user: true } })); app.flush(300); };
+const enter = (app, id, v) => { const e = app.$(id); F.type(app, e, v); user(app, e); };
+const pick = (app, id, v) => { const e = app.$(id); e.value = v; user(app, e); };
+const shown = (app, id) => app.win.WTS_units.displayValue(app.$(id));
+const text = (e) => (e ? e.textContent.replace(/\s+/g, ' ').trim() : '');
+const answers = (app, r) => { const o = {}; Array.from(app.win.WTS_pageKit.get(r).root.querySelectorAll('.wts-ans>*')).forEach((x) => { const b = x.querySelector('b,.wts-ans-v') || x.lastElementChild; o[text(x).replace(text(b), '').replace(/^[✓⚠✗]\s*/, '').trim()] = text(b); }); return o; };
+
+module.exports = [
+  {
+    name: 'FL1 the frame moves the fields and results of the five pages and changes nothing in report, tables and ids, in both unit systems', wp: WP,
+    run(app, assert) {
+      app.flush(5); const W = app.win;
+      ['imperial', 'metric'].forEach((sys) => {
+        W.WTS_units.setSystem(sys);
+        ROUTES.forEach((r) => {
+          F.bare(app, r); app.flush(1200); press(app); assert.ok(!W.WTS_pageKit.get(r)); const old = [ids(app).sort(), model(app), tables(app)]; assert.ok(old[1].length > 800, r + ' has a report');
+          go(app, r); press(app); const K = W.WTS_pageKit.get(r); assert.ok(K, r + ' has the frame'); assert.deepStrictEqual(Array.from(K.lost), [], r + ': the table names every field');
+          const now = ids(app); assert.strictEqual(new Set(now).size, now.length, r + ': no id twice'); assert.deepStrictEqual(now.sort(), old[0], r);
+          assert.strictEqual(model(app), old[1], r + ' ' + sys + ': report'); assert.strictEqual(tables(app), old[2], r + ' ' + sys + ': CSV and JSON');
+        });
+      });
+    },
+  },
+  {
+    name: 'FL2 Line Heat Loss: answers and smallest hydrate margin, blank rows behind the button, dead cells pale, an impossible value refused, temperatures and conditions sent on', wp: WP,
+    run(app, assert) {
+      app.flush(5); const W = app.win; go(app, 'lineheat'); const R = () => W.WTS_state.lineheat.result, a = answers(app, 'lineheat');
+      assert.strictEqual(a['Arrival T'], R().tArr.toFixed(1) + ' °F'); const m = Math.min.apply(null, Array.from(R().segments, (s) => s.margin)); assert.strictEqual(a['Hydrate margin'], m.toFixed(1) + ' °F'); assert.ok(m < 0);
+      assert.strictEqual(app.findAll('#lh_root .pgk-t tbody tr.wts-row-off').length, 3); app.click(app.find('#lh_root .pgk-add')); assert.strictEqual(app.findAll('#lh_root .pgk-t tbody tr.wts-row-off').length, 2);
+      const dead = (id) => app.$(id).closest('td').classList.contains('pgk-dim'); assert.ok(dead('lh_s1_ins') && dead('lh_s1_depth') && !dead('lh_s3_ins')); pick(app, 'lh_s1_type', 'buried'); assert.ok(!dead('lh_s1_depth')); assert.match(text(app.$('lh_res')), /burial depth/); assert.strictEqual(answers(app, 'lineheat')['Arrival T'], '—');
+      enter(app, 'lh_s1_depth', '3'); assert.ok(R().ok); enter(app, 'lh_s1_depth', '900'); assert.strictEqual(shown(app, 'lh_s1_depth'), '3'); enter(app, 'lh_cpg', '9'); assert.strictEqual(shown(app, 'lh_cpg'), '0.55');
+      // the verdict and its button stand on the tab of the line, not on the one of the fluids
+      const say = W.WTS_pageKit.get('lineheat').say.line; assert.match(text(say), /✗ Temperature falls below/); assert.ok(say.querySelector('#lh_gohyd')); assert.strictEqual(app.findAll('#lh_gohyd').length, 1);
+      const t = [R().tIn, R().tArr]; app.click(app.$('pgk_lineheat_send')); app.click(app.$('pgk_lineheat_send').nextElementSibling.querySelector('button')); app.flush(300); app.click(app.find('.wts-take-f .wts-b--main')); app.flush(50);
+      assert.ok(Math.abs(parseFloat(F.stored(app, app.$('fl_t0'))) - t[0]) < 0.01 && Math.abs(parseFloat(F.stored(app, app.$('fl_t1'))) - t[1]) < 0.01);
+    },
+  },
+];
