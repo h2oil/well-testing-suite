@@ -13782,7 +13782,7 @@ G.WTS_helpContent.factories.push({ group: 't-buildup', routes: ['buildup'], buil
 function F(l) { return l.map(function (r) { var a = r.split('~'); return [a[1], a[0] ? 'bu_' + a[0] : '', '', a[2], a[3]].join('~'); }); }      // rows 'id~label~default~text'; without an id: an entry of a menu
 function flow(n) { return { kind: 'flow', name: n }; }      // done on the page by tests/_help63-keys.js
 var DEMO = [{ action: 'buildupDemo', args: 'oil' }, { click: '#bu_run' }, { waitFor: '#bu_res[data-done="1"]' }], EX = 'Load the oil example: **More ▾**, then **Example: oil well**. Press **Analyse**.';
-return { guides: { buildup: { route: 'buildup', reviewed: 'v6.5', reviewedSrc: 'fb994e6c', units: 'dual',
+return { guides: { buildup: { route: 'buildup', reviewed: 'v6.5', reviewedSrc: '95e351e0', units: 'dual',
 keywords: ['build-up', 'shut-in', 'fall-off', 'permanent gauge', 'skin trend', 'sign-off', 'pressure transient'],
 purpose: 'Finds the shut-ins in gauge data, reads each flat derivative ([[glossary#iarf|IARF]]) and follows [[glossary#skin|skin]], k and [[glossary#pstar|p*]].',
 notDocumented: [['^bu_a_(cd|co|cg|cw|ch)$|^bu_g_(ct|cp|cT|cq)$', 'the columns of the table that was read: explained under Columns, units, time zone'], ['^bu_[ag]_file$', 'the file window of Import: explained at From a file… and Allocation file…'], ['^bu_ai_free$', 'explained with De-identify'], ['^bu_sr_(phi|ct|rw|B|mu|q)$', 'explained with Typical uncertainty of h, the first of the list']].map(function (x) { return { pattern: x[0], why: x[1] }; }),
@@ -14039,7 +14039,7 @@ lh_s3_len: 250, lh_s3_od: 3.5, lh_s3_wall: 0.3, lh_s3_ins: 1.5, lh_s3_type: 'ins
 var PZ = { pp_fluid: 'liquid', pp_p: 500, pp_l: 500, pp_ql: 5000, pp_sg: 35, ev_svc: 'cont', ev_sol: 'free', ev_c: '', ev_p: 500, ev_t: 100, ev_ql: 5000, ev_glr: 1000, ev_sl: 0.85, ev_sg: 0.7, ev_z: 0.9, ev_id: 3.826, ev_sand: '' };
 return { guides: {
 
-flowline: { route: 'flowline', reviewed: V, reviewedSrc: 'ceebf856', units: 'dual', keywords: ['multiphase', 'back pressure', 'flare line', 'flare header', 'PCV', 'choke outlet', 'Mach', 'erosional'],
+flowline: { route: 'flowline', reviewed: V, reviewedSrc: '4c6edeca', units: 'dual', keywords: ['multiphase', 'back pressure', 'flare line', 'flare header', 'PCV', 'choke outlet', 'Mach', 'erosional'],
 purpose: 'Pressure from the choke outlet to the separator and from the gas PCV to the flare tip, with the checks on choke, line and flare.',
 notDocumented: [{ pattern: '^fl_[wf][2-6]_(name|len|id|dz)$', why: 'the other rows of the two tables, explained at row 1' }, { pattern: '^fl_(calc|useheat)$', why: 'buttons of the old page: ' + BTN + '; the two temperatures come with Take from' }, { pattern: '^wts_t_', why: 'the tabs' }],
 boldExempt: ['Enter', 'Undo'],
@@ -14561,7 +14561,7 @@ var PL = { wts_pl_qg: 10, wts_pl_qo: 1000, wts_pl_qw: 200, wts_pl_sand: 50, wts_
 wts_pl_seg4_pseg: 250, wts_pl_seg4_tseg: 150, wts_pl_seg4_nps: 4, wts_pl_seg4_sch: '80', wts_pl_seg4_meas: 0.337, wts_pl_seg4_minspec: 0.295 };
 return { guides: {
 
-hydrate: { route: 'hydrate', reviewed: V, reviewedSrc: '7eb94bc5', units: 'dual', keywords: ['methanol', 'glycol', 'MEG', 'inhibitor', 'ice', 'freezing', 'choke'],
+hydrate: { route: 'hydrate', reviewed: V, reviewedSrc: '8ec618db', units: 'dual', keywords: ['methanol', 'glycol', 'MEG', 'inhibitor', 'ice', 'freezing', 'choke'],
 purpose: 'Hydrate temperature at four points of the test spread, and the methanol or glycol rate that keeps each point free.',
 notDocumented: [{ pattern: '^hy_up_[PT]_[1-3]$', why: 'the pressure and temperature of the point before, kept for saved files; not on the screen' }, { id: 'hy_tgt_typed', why: 'marks which targets were typed; not on the screen' }],
 boldExempt: ['Enter', 'Undo'], refs: [{ std: 'Hammerschmidt (1934)', note: 'depression by an inhibitor' }, { std: 'Nielsen and Bucklin (1983)', note: 'depression at high strength' }, { std: 'Towler and Mokhatab (2005)', note: 'hydrate temperature from gas gravity' }],
@@ -14601,7 +14601,7 @@ example: { title: 'A larger margin', set: mix(HY, { wts_hydrate_safety: 10 }), s
 check: page(mix(HY, { wts_hydrate_safety: 10 }), { 'hydrate.nodes.1.injection_rate_cc_min': 32333.9, 'hydrate.nodes.3.injection_rate_cc_min': 72935.8 }) },
 problems: ['The state says No water entered~Free water and gas rate are zero. Type at least one of them.', 'The values stand on another page already~**Take from ▾** copies them from the simulator, the test sheet or [[lineheat]]. **Send to ▾** brings yours to [[cheminj]].'] }] },
 
-pipelife: { route: 'pipelife', reviewed: V, reviewedSrc: '3eb279f6', units: 'dual', keywords: ['erosion', 'sand', 'wall thickness', 'MAWP', 'remaining life', 'elbow'],
+pipelife: { route: 'pipelife', reviewed: V, reviewedSrc: 'd1c854ee', units: 'dual', keywords: ['erosion', 'sand', 'wall thickness', 'MAWP', 'remaining life', 'elbow'],
 purpose: 'How long each pipe between wellhead and flare lasts against sand erosion, and whether its wall still holds the pressure.',
 notDocumented: [{ pattern: '^wts_pl_seg[1-5]_(mat|nps|sch|len|pseg|tseg|meas|minspec|fail|dp|dt)$', why: 'the other rows of the table, explained at the first row' }, { id: 'wts_pl_import', why: 'button of the old page: its values come with Take from' }, { pattern: '^wts_t_', why: 'the tabs' }],
 boldExempt: ['Enter', 'Undo'], refs: [{ std: 'DNV-RP-O501 (2015)', note: 'sand erosion in bends and straight pipe' }, { std: 'Salama (2000)', note: 'sand erosion in elbows' }, { std: 'ASME B31.3', note: 'allowable pressure' }, { std: 'ASME B36.10M', note: 'schedules and walls' }],
@@ -14642,7 +14642,7 @@ result: ['Its life goes from 9.7 to 104.7 days, the speed from {{126|velocity|0}
 check: page(mix(PL, { wts_pl_seg3_nps: 4, wts_pl_seg3_meas: 0.674, wts_pl_seg3_minspec: 0.59 }), { 'pipelife.segments.3.remaining_service_life_days': 104.73, 'pipelife.overall_min_life_days': 30.93 }) },
 problems: ['A new size gives a strange life~**Measured WT** still holds the old pipe. Type the wall of the new one.', 'A field in the box Operating Conditions is pale~It does not count for the chosen **Erosion Model**.', 'You emptied a field and a number came back~That is the typical value of the row. **Min-spec WT** takes 87.5 % of the wall of the size you chose. An emptied **Measured WT** keeps the reading before.'] },
 { id: 'strip', title: 'Driving values of the erosion', keywords: ['sand rate', 'gas rate'],
-quick: ['Press a value, type the new one, press **Enter**.', 'Watch **Shortest life**.', 'Try the rate you plan for tomorrow before you open the choke.', '**Take from ▾** copies the rates from the test sheet or the simulator. The simulator also gives pressures and pipes. The flare line gets the pressure behind the gas valve.'],
+quick: ['Press a value, type the new one, press **Enter**.', 'Watch **Shortest life**.', 'Try the rate you plan for tomorrow before you open the choke.', '**Take from ▾** copies rates from the test sheet or the simulator. The flare line gets the pressure behind the gas valve.'],
 inputs: ['Gas~wts_pl_qg~~{{10|gasRate}}~The strongest lever: 20 % more gas halves the life. It brings more speed and more sand.', 'Oil~wts_pl_qo~Q~1000~Liquid adds to the speed. Three times the oil took a tenth off the life.', 'Water~wts_pl_qw~Q~200~Water rate at the separator.',
 'Sand~wts_pl_sand~~{{50|sandLoading}}~Sand per volume of gas, from the sand trap, the desander or the detector. Life goes straight with it. Above {{100|sandLoading|0}} the page asks you to check the desander.', 'Gas SG~wts_pl_sg~s~0.65~Air = 1, 0.55 to 1.2.', 'Oil SG~wts_pl_osg~s~0.80~Water = 1.'],
 outputs: ['Limiting segment~The piece that wears out first.', 'Shortest life~Red under 30 days, yellow under 90.'], verdicts: [], method: ['Sand per day = sand value × gas rate.'], limits: ['A value outside its range is refused with a sentence, and the old one stays.'],
@@ -16232,7 +16232,7 @@ function F(l) { return l.map(function (r) { var a = r.split('~'); return [a[1], 
 function ex(title, name, setup, result) { return { title: title, noLoad: 1, setup: setup, result: result, check: { kind: 'flow', name: name } }; }
 function shot(id, view, t, alt, a, sc) { return { id: id, view: view, target: t, alt: alt, caption: alt, setup: [{ action: 'welldynRun', args: a }, { scroll: sc }] }; }
 var GAS = 'The gas example of [[wellperf]]: [[glossary#bean|bean]] 24, separator {{800|pressureG}}, reservoir {{5000|pressureA}}.', OIL = 'The oil example of [[wellperf]]: bean 32, separator {{100|pressureG}}, reservoir {{3000|pressureA}}.';
-return { guides: { welldyn: { route: 'welldyn', reviewed: 'v6.5', reviewedSrc: '6be684fc', units: 'dual',
+return { guides: { welldyn: { route: 'welldyn', reviewed: 'v6.5', reviewedSrc: '624c0794', units: 'dual',
 keywords: ['transient', 'liquid loading', 'unloading', 'shut-in', 'start-up', 'gas lift', 'ESP', 'replay', 'simulation in time'],
 purpose: 'Plays the well of Nodal Analysis in time: start-up, choke changes, shut-in, loading and unloading, foamer, cycles, gas lift and ESP.',
 notDocumented: [{ pattern: '^wd_csv_(to|every)$', why: 'explained with From of the same row' }],
@@ -16892,7 +16892,7 @@ limits: ['Long tables are in the CSV, not in the PDF.', 'Axis values are always 
 example: ex('tables', 'A table for the oil example', [OIL, '**Report**, **Lift-curve tables**: press **Fill from the model**, then **Run lift table**.'], ['800 points: 10 rates, 5 THP, 4 water cuts, 4 GOR. BHP from {{869|pressureA}} to {{7846|pressureA}}.', 'Three ✓: complete, rising with THP, one minimum per row.']),
 problems: ['The report misses a study~It has no result yet, or it is old. Run it again.', 'How do I give the well to a colleague?~Save the project: it holds the well, the cases and the tests.'], related: ['wellperf:studies', 'start:reports', 'start:saving'] }
 ];
-return { guides: { wellperf: { route: 'wellperf', reviewed: 'v6.5', reviewedSrc: '47ce7be7', units: 'dual',
+return { guides: { wellperf: { route: 'wellperf', reviewed: 'v6.5', reviewedSrc: 'ff25a6ab', units: 'dual',
 keywords: ['nodal analysis', 'VLP', 'IPR', 'operating point', 'liquid loading', 'deviation survey', 'ESP pump', 'gas-lift design', 'lift curve tables', 'heat-transfer U layers', 'lift screening', 'well path planning'],
 purpose: 'Nodal analysis: the rate where the inflow of the reservoir meets the pressure the well needs, from the perforations to the separator.',
 notDocumented: [{ pattern: '^wp_pastet_|^wpe_pastet$', why: 'the box that opens with Paste…: rows of the table under it, in the same order' }, { pattern: '^wpv_int_[BC]_', why: 'annulus B and C have the fields of annulus A' }, { pattern: '^wpv_wcd_(d|lo|mode|hi|p90|p10|w)_', why: 'the numbers of an uncertain value and the weights of the paths: rows Weight and Distribution' },

@@ -10,7 +10,7 @@ function F(l) { return l.map(function (r) { var a = r.split('~'); return [a[1], 
 function ex(title, name, setup, result) { return { title: title, noLoad: 1, setup: setup, result: result, check: { kind: 'flow', name: name } }; }
 function shot(id, view, t, alt, a, sc) { return { id: id, view: view, target: t, alt: alt, caption: alt, setup: [{ action: 'welldynRun', args: a }, { scroll: sc }] }; }
 var GAS = 'The gas example of [[wellperf]]: [[glossary#bean|bean]] 24, separator {{800|pressureG}}, reservoir {{5000|pressureA}}.', OIL = 'The oil example of [[wellperf]]: bean 32, separator {{100|pressureG}}, reservoir {{3000|pressureA}}.';
-return { guides: { welldyn: { route: 'welldyn', reviewed: 'v6.5', reviewedSrc: '6be684fc', units: 'dual',
+return { guides: { welldyn: { route: 'welldyn', reviewed: 'v6.5', reviewedSrc: '624c0794', units: 'dual',
 keywords: ['transient', 'liquid loading', 'unloading', 'shut-in', 'start-up', 'gas lift', 'ESP', 'replay', 'simulation in time'],
 purpose: 'Plays the well of Nodal Analysis in time: start-up, choke changes, shut-in, loading and unloading, foamer, cycles, gas lift and ESP.',
 notDocumented: [{ pattern: '^wd_csv_(to|every)$', why: 'explained with From of the same row' }],
