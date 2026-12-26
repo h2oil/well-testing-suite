@@ -59,13 +59,13 @@ module.exports = [
   } },
   { name: 'PF3 strip: known values, ISIP and closure by hand and back, a changed input marks the results old with its words, Analyse clears it', wp: WP, integration: true, timeoutMs: 120000, async run(app, assert) {
     const W = app.win; await dfit(app, 'reference'); const v = (k) => +el(app, 'prism_strip_' + k).value;
-    assert.deepStrictEqual(['datum', 'vol', 'rate', 'isip', 'closure', 'hf', 'ep', 'nu'].map(v), [10000, 26.9, 5, 7599.1, 7002.6, 50, 5, 0.25]);
+    assert.deepStrictEqual(['datum', 'vol', 'rate', 'isip', 'closure', 'hf', 'ep', 'nu'].map(v), [10000, 26.9, 5, 7599, 7003, 50, 5, 0.25]);
     assert.ok(el(app, 'prism_strip_vol').readOnly && el(app, 'prism_strip_rate').readOnly && !el(app, 'prism_strip_isip').readOnly);
     enter(app, 'closure', '6950'); const T = W.PRiSM_dfit_test();
     assert.strictEqual(T.picks.closure.p, 6950); assert.strictEqual(T.picks.closure.source, 'user'); assert.strictEqual(T.log[T.log.length - 1].reason, 'Typed in the strip');
     assert.strictEqual(el(app, 'prism_strip_closure').closest('.fg-item').getAttribute('data-mark'), 'by hand'); assert.includes(txt(el(app, 'prism_rail')), 'by hand');
-    enter(app, 'closure', ''); assert.ok(!W.PRiSM_dfit_test().picks.closure); assert.strictEqual(v('closure'), 7002.6, 'the automatic value again');
-    enter(app, 'isip', '7650'); assert.strictEqual(W.PRiSM_dfit_test().picks.isip.value, 7650); enter(app, 'isip', ''); assert.ok(!W.PRiSM_dfit_test().picks.isip); assert.strictEqual(v('isip'), 7599.1);
+    enter(app, 'closure', ''); assert.ok(!W.PRiSM_dfit_test().picks.closure); assert.strictEqual(v('closure'), 7003, 'the automatic value again');
+    enter(app, 'isip', '7650'); assert.strictEqual(W.PRiSM_dfit_test().picks.isip.value, 7650); enter(app, 'isip', ''); assert.ok(!W.PRiSM_dfit_test().picks.isip); assert.strictEqual(v('isip'), 7599);
     await settle(app, W.PRiSM_analyse(app.toWin({ stay: true }))); assert.ok(!el(app, 'prism_analyse_btn').classList.contains('wts-b--main'));
     enter(app, 'hf', '60'); assert.strictEqual(W.PRiSM_dfit_test().inputs.rock.hf, 60);
     assert.strictEqual(W.PRiSM_modeExt.dfit.runState().why, 'Fracture height h_f 50 to 60'); assert.ok(el(app, 'prism_analyse_btn').classList.contains('wts-b--main')); assert.ok(app.document.querySelector('#prism_dfit_rail .wts-old'), 'the results are grey');

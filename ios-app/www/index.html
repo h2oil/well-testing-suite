@@ -15477,7 +15477,8 @@ const PRiSM_VIEWS = [
     { step: 3, id: 'deconv', label: 'Deconvolution', tab: 2, panels: ['prism_deconvolution'], tools: ['deconv'] },
     { step: 3, id: 'compare', label: 'Compare', tab: 2, body: true, side: 'right', panels: ['plottools', 'prism_fit_compare', 'regimes'], tools: ['overlays', 'diff', 'clipboard', 'plottools'] },
     { step: 4, id: 'fit', label: 'Fit', tab: 6, body: true, panels: [], tools: ['automatch'] },
-    { step: 4, id: 'hand', label: 'Match by hand', tab: 5, body: true, panels: [] },
+    { step: 4, id: 'hand', label: 'Match by hand', tab: 5, body: true, panels: [],
+      when: () => { const m = (window.PRiSM_MODELS || {})[(window.PRiSM_state || {}).model]; return !(m && m.kind === 'rate'); }, why: 'Needs a pressure model: a decline is fitted under Fit' },
     { step: 4, id: 'models', label: 'Models', tab: 3, body: true, panels: ['prism_model_browser'], tools: ['browser'] },
     { step: 4, id: 'skin', label: 'Skin check', tab: 6, panels: ['prism_skincheck'], modes: ['transient', 'combined'], why: 'Needs pressure data', tools: ['skincheck'] },
     { step: 4, id: 'forecast', label: 'Forecast & EUR', tab: 6, panels: ['dcaResults'], modes: ['decline'], why: 'Needs a decline fit', tools: ['decline'] },
@@ -123480,6 +123481,7 @@ G.PRiSM_report_internal = { fmt: _fmt, skinFromInputs: _skinFromInputs, bourdet:
         '#prism_workspace :is(.prism-dfit-panel,.prism-dfit-part) .rbox-title{font-size:12px;margin-bottom:3px}#prism_workspace .prism-dfit-panel .dtable :is(td,th),#prism_workspace .prism-dfit-part .dtable :is(td,th){padding:3px 5px}#prism_workspace .prism-dfit-panel .wts-fold>.wts-fold-p>.rbox{padding:0;border:0;background:none}' +
         '#prism_workspace .prism-dfit-panel .card-title{margin-bottom:4px;font-size:12.5px}.prism-dfit-panel .fg.wts-line{--wts-fw:84px;--wts-uw:44px}#prism_dfit_strings_tbl :is(input,select){width:100%;min-width:52px;height:26px;padding:2px 4px;font-size:12px}#prism_dfit_strings_tbl select{min-width:84px}#prism_dfit_survey{width:100%;height:84px;font-family:monospace;font-size:12px}' +
         '.main:not([data-w=s]) .prism-shell[data-mode=dfit] #prism_main.is-report{display:grid;grid-template-columns:236px minmax(0,1fr);gap:0 8px;align-items:start}.main:not([data-w=s]) .prism-shell[data-mode=dfit] #prism_main.is-report>#prism_tab_7_panels,.main:not([data-w=s]) .prism-shell[data-mode=dfit] #prism_main.is-report #prism_report_root{max-height:calc(var(--wts-room,640px) - 2px - var(--prism-sheet,0px));overflow:auto}#prism_main.is-report #prism_report_root>*{flex:none}.main:not([data-w=s]) #prism_main.is-report .prism-dfit-check{flex:1 1 100%}#prism_main.is-report .prism-dfit-demo{display:block;width:100%}#prism_main.is-report #prism_dfit_who{width:100%;min-width:0;margin-top:3px}' +
+        '@media(max-width:360px){.prism-dfit-rail--sheet .prism-rail-sum{white-space:normal;line-height:15px}.prism-shell[data-mode=dfit] #prism_testtype{max-width:104px!important}}' +
         '#prism_main.is-under>#prism_tab_2_panels .prism-panel-body{max-height:230px;overflow:auto}.prism-dfit-panel>.prism-dfit-bar:first-child{margin-top:0}' +
         '@media (pointer:coarse){.prism-shell[data-mode=dfit] #prism_testtype{max-width:210px}.prism-dfit-why{height:36px;min-width:44px}.prism-dfit-check{display:inline-flex;align-items:center;gap:8px;min-height:36px}:is(.prism-dfit-panel,.prism-dfit-part) .wts-fold-v{display:-webkit-box!important;-webkit-box-orient:vertical;-webkit-line-clamp:2;overflow:hidden}.prism-dfit-demo>:is(select,input){height:36px;font-size:16px}#prism_dfit_strings_tbl :is(input,select){height:36px;font-size:16px;min-width:72px}}' +
         '.prism-dfit-status{font-size:12px;color:var(--text2)}.prism-dfit-status--ok{color:var(--green)}.prism-dfit-status--warn{color:var(--yellow)}' +
@@ -123587,16 +123589,16 @@ G.PRiSM_report_internal = { fmt: _fmt, skinFromInputs: _skinFromInputs, bourdet:
     function _userPick(k) { var p = test().picks[k]; return p && p.source === 'user' ? p : null; }
     var HAND = 'Set by hand. Empty the field to go back to the automatic value.';
     var STRIP = [
-        { key: 'datum', main: true, short: 'Datum TVD', label: 'Datum TVD, middle of the perforations (ft)', entry: 'length|ft', inc: 10, get: _stripGet('datumTvd'), set: _stripSet('datumTvd', 'datum') },
+        { key: 'datum', main: true, short: 'Datum', label: 'Datum TVD, middle of the perforations (ft)', entry: 'length|ft', inc: 10, get: _stripGet('datumTvd'), set: _stripSet('datumTvd', 'datum') },
         { key: 'vol', short: 'Volume', label: 'Pumped volume (bbl)', unit: 'bbl', ro: true, get: function () { var v = _num(_ev().Vi); return v == null ? null : +v.toFixed(1); }, title: function () { return 'From the rate record, not typed'; } },
         { key: 'rate', short: 'Rate', label: 'Pump rate, highest (bbl/min)', unit: 'bbl/min', ro: true, get: function () { var v = _num(_ev().qMax); return v == null ? null : +v.toFixed(2); },
           title: function () { var q = _num(_ev().qEq); return 'From the rate record, not typed' + (q != null ? '. The analysis uses ' + _f(q, 2) + ' bbl/min, the rate that gives the same volume' : ''); } },
         { key: 'isip', main: true, short: 'ISIP', label: 'ISIP (psia)', entry: 'pressureA|psia', inc: 5, mark: function () { return _userPick('isip') ? 'by hand' : ''; }, title: function () { return _userPick('isip') ? HAND : 'Automatic. Type a value to set it by hand.'; },
-          get: function () { var u = _userPick('isip'), s = results(), v = u ? u.value : s && s.isip ? s.isip.value : null; return _isNum(v) ? +v.toFixed(1) : null; },
+          get: function () { var u = _userPick('isip'), s = results(), v = u ? u.value : s && s.isip ? s.isip.value : null; return _isNum(v) ? u ? +v.toFixed(1) : Math.round(v) : null; },
           set: function (v) { if (v == null) { if (_userPick('isip')) setPick('isip', null, { source: 'user', reason: 'Override removed' }); } else setPick('isip', { value: v, method: 'user' }, { source: 'user', reason: 'Typed in the strip' }); } },
         { key: 'closure', main: true, short: 'Closure', label: 'Closure pressure (psia)', entry: 'pressureA|psia', inc: 5, mark: function () { return _userPick('closure') ? 'by hand' : ''; }, title: function () { return _userPick('closure') ? HAND : 'Automatic. Type a value to set it by hand.'; },
           note: function () { var c = (results() || {}).closure || {}; return c.mode === 'range' ? _f(c.lo, 0).replace(',', '') + '–' + _f(c.hi, 0).replace(',', '') : ''; },
-          get: function () { var u = _userPick('closure'), c = (results() || {}).closure || {}, v = u && _isNum(u.p) ? u.p : c.mode === 'single' ? c.value : null; return _isNum(v) ? +v.toFixed(1) : null; },
+          get: function () { var u = _userPick('closure'), c = (results() || {}).closure || {}, v = u && _isNum(u.p) ? u.p : c.mode === 'single' ? c.value : null; return _isNum(v) ? u ? +v.toFixed(1) : Math.round(v) : null; },
           set: function (v) {
               if (v == null) { if (_userPick('closure')) setPick('closure', null, { source: 'user', reason: 'Override removed' }); return; }
               var d = _run() && _run().derivs;
@@ -138798,7 +138800,7 @@ outputs: ['The notes~One each for closure methods, families, leak-off types, aft
 method: ['Closure pressure can be read in two schools: at the first contact of the walls, or at the end of closing. The notes say which method belongs to which.'], limits: ['A label is only as good as the cases it was tested on. The notes say where there was no test.'],
 related: ['prism:dfit-closure', 'prism:dfit-type'] }];
 
-return { guides: { prism: { route: 'prism', reviewed: 'v6.4', reviewedSrc: 'cdd9148c', units: 'field', notice: 'PRiSM works in oilfield units: psia, hours, STB/d or Mscf/d, md, ft, cp. The Metric setting does not convert it. A field with a blue unit takes another unit behind the number, such as 12.8 m.',
+return { guides: { prism: { route: 'prism', reviewed: 'v6.4', reviewedSrc: 'e5f916d6', units: 'field', notice: 'PRiSM works in oilfield units: psia, hours, STB/d or Mscf/d, md, ft, cp. The Metric setting does not convert it. A field with a blue unit takes another unit behind the number, such as 12.8 m.',
 keywords: ['well test analysis', 'pressure transient', 'PTA', 'derivative', 'skin', 'build-up', 'DFIT'],
 purpose: 'Interprets a pressure test: permeability, [[glossary#skin|skin]], reservoir pressure and what lies around the well.',
 refs: [{ std: 'Bourdet (1989, 2002)', note: 'derivative and models' }, { std: 'Agarwal, Al-Hussainy and Ramey (1970)', note: 'storage and skin' }, { std: 'Horner (1951)', note: 'semilog lines' }, { std: 'Standing (1947), Vasquez and Beggs (1980)', note: 'oil properties' }],
