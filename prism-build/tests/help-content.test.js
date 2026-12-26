@@ -35,7 +35,7 @@ const CAPS = {
   '48-calc-help-simcourse.js': 42.15, '48-calc-help-wpcourse.js': 9.83, '48-calc-help-manifest.js': 9,
   '48-calc-help-t-start.js': 15.8, '48-calc-help-t-metering.js': 29.8, '48-calc-help-t-process.js': 5.35, '48-calc-help-t-wells.js': 6.65, '48-calc-help-t-wts.js': 51.9, '48-calc-help-t-schematic.js': 57.7, '48-calc-help-t-prism.js': 151.3,
   '48-calc-help-t-gaslift.js': 13.5, '48-calc-help-t-gasdeliv.js': 7, '48-calc-help-t-oilipr.js': 5.95,
-  '48-calc-help-t-buildup.js': 42.3,
+  '48-calc-help-t-buildup.js': 42.4,
 };
 // Owner decision (Q13, option 1, 2026-11-06): the v3.3.2 Help allocation is 345 kB raw and 120 kB gzip (was 330 / 90). Every
 // per-file cap rises by about 5 %; welltest (+4 kB) and simcourse (+1 kB) also carry the v3.3.1 DS-101 / T-202 content. The caps
@@ -224,7 +224,7 @@ const CAPS = {
 // (55.7 → 43.75 kB). SUM_CAP 742.6 → 757.1 kB (measured 757,016), GZIP_CAP 254.7 → 259.5 kB.
 // 6.5, lane E2 (docs/UI-PLAN.md 6.2; the same rule): Build-up Surveillance in seven topics, one per tab and one for limits and settings (new file t-buildup, 31 kB); its guide left production
 // (55.7 → 48.6 kB). Guide 35.1 KiB. SUM_CAP 742.6 → 766.6 kB, GZIP_CAP 254.7 → 262.9 kB. Together with the other lanes the lead adds the differences.
-// 6.5, lane E2, help in depth: every field with where it comes from, its effect (help-buildup HB1, HB2) and the usual wrong entry, findings and marks with what to do. t-buildup 31 → 42.3 kB,
+// 6.5, lane E2, help in depth: every field with where it comes from, its effect (help-buildup HB1, HB2) and the usual wrong entry, findings and marks with what to do. t-buildup 31 → 42.4 kB (measured 42,335),
 // guide 35.1 → 47 KiB, SUM_CAP 781.1 → 792.4 kB, GZIP_CAP 267.7 → 271.8 kB (this lane alone: +11.3 / +4.1 kB; the lead adds the differences of the other lanes).
 const SUM_CAP = 792.4 * KB, GZIP_CAP = 271.8 * KB;
 const NOT_ROUTES = ['gaevents', 'dca', 'pta'];
