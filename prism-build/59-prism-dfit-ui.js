@@ -3138,7 +3138,8 @@
             html += _note((_isNum(fit.rmse) ? 'Misfit ' + _sig(fit.rmse, 3) + ' psi (rmse). ' : '') +
                           (held || off === null ? '' : 'The closure it started from, ' + _f(c0, 0) + ' psia, is ' + (off > 0 ? (off < 1 ? 'just' : _f(off, 0) + ' psi') + ' outside the inflated range.' : 'inside the inflated range.')));
             // the toughness comes from ISIP less closure: held, it brings the match back to the closure it was given, right or wrong
-            if (held) html += _verdict('warn', 'This match does not test the closure. The toughness was held at the value that belongs to ' + (c0 ? _f(c0, 0) + ' psia' : 'the closure it started from') + '. Full record fits both.');
+            if (held) html += _verdict('warn', 'This match does not test the closure: the toughness was held at the value that belongs to ' + (c0 ? _f(c0, 0) + ' psia' : 'the closure it started from') +
+                                       (!_isNum(fit.params.pr) && T.lk.cfg && _isNum(T.lk.cfg.pr) ? ', p_r at ' + _f(T.lk.cfg.pr, 0) + ' psia' : '') + '. The ranges hold for these values only. Full record fits them too.');
             // wider than the band in which the benchmark still counts a closure as partly right (75 psi to either side)
             else if (!_arr(wS) || !(wS[1] - wS[0] <= 150)) html += _verdict('warn', _arr(wS) ? 'These data do not determine the closure with this model: its range is ' + _f(wS[1] - wS[0], 0) + ' psi wide.' : 'These data do not determine the closure with this model: it has no range.');
         }
@@ -3228,7 +3229,9 @@
             else { try { id = f(fit, {}); } catch (e) { id = null; } _idOf = { fit: fit, f: f, id: id }; }      // worked out once per fit: the part is written with every refresh
         }
         if (!id || !_arr(id.rows)) return _note('Run the history match (Leak-off model) to see which parameters this test determines.');
-        return _table(['Parameter', 'Status', '±', 'Sentence'], id.rows.map(function (r) { return [_name(r.param), r.status, _sig(r.pm, 3), r.text]; }), 'prism_dfit_tell_tbl') +
+        // with the toughness held the match brings back the closure it was given (6.4): that is no finding of this test
+        var held = !_isNum(fit.params && fit.params.KIc);
+        return _table(['Parameter', 'Status', '±', 'Sentence'], id.rows.map(function (r) { return held && r.param === 'sigmaC' ? [_name(r.param), 'not tested', '—', 'This match does not test the closure: the toughness was held. Full record fits it too.'] : [_name(r.param), r.status, _sig(r.pm, 3), r.text]; }), 'prism_dfit_tell_tbl') +
                (id.sloppyText ? _note(id.sloppyText) : '') +
                (_arr(id.voi) ? _table(['Information', 'Reduction', 'Sentence'], id.voi.map(function (v) { return [v.source, _f(v.reduction, 2), v.text]; })) : '') +
                (_arr(id.extend) && id.extend.length && id.extend.every(function (x) { return x.pFixed; }) ? _note('A longer shut-in is not judged here: p_i was held in this match.') : _arr(id.extend) ? _table(['Shut-in (d)', 'σ(p_i) (psi)', 'k range (md)', 'P(radial)'], id.extend.map(function (x) { return [_f(x.tEndD, 1), _f(x.sdPi, 0), x.kRange ? _sig(x.kRange[0], 2) + ' – ' + _sig(x.kRange[1], 2) : '—', _f(x.pRadial, 2)]; })) : '');

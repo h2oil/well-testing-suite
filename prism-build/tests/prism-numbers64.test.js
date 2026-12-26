@@ -80,7 +80,7 @@ module.exports = [
     assert.near(lk.cfg.schedule[0].q, 10, 0.05); assert.near(lk.cfg.schedule[lk.cfg.schedule.length - 1].t * 60, 13, 0.1);
     assert.ok(!/do not determine|does not test/.test(lkCard(app)), lkCard(app).slice(-500));
     // "Falloff only" holds the toughness: near, but the card says that it is no test of the closure
-    const F = (await match(app, 'falloff')).fit.params; assert.near(F.sigmaC, 6200, 15); assert.near(F.k, 0.004, 0.0004); assert.includes(lkCard(app), 'This match does not test the closure.');
+    const F = (await match(app, 'falloff')).fit.params; assert.near(F.sigmaC, 6200, 15); assert.near(F.k, 0.004, 0.0004); assert.match(lkCard(app), /This match does not test the closure: the toughness was held at the value that belongs to 6,201 psia, p_r at 3,998 psia\. The ranges hold for these values only\./);
     // before 6.4: the example of the engine with the volume, the rate and the end of the three fields
     const old = J(W.PRiSM_dfit_lkDefaults()), pr = run(app).prep; old.schedule = [{ t: 0, q: 5 }, { t: 25 / 5 / 60, q: 0 }]; old.tEnd = 300;
     ['full', 'falloff'].forEach((p) => {
@@ -201,7 +201,8 @@ module.exports = [
   { name: 'PN11 the match finds the closure of the reference example (7,000 psia) from any start; a record that ends above the closure does not determine it and the card says so by the width of the range', wp: WP, integration: true, timeoutMs: 240000, async run(app, assert) {
     const W = app.win, hand = async (p) => { W.PRiSM_dfit_setPick('closure', p ? app.toWin({ mode: 'user', family: null, method: 'user', p, dt: null }) : null, app.toWin({ source: 'user', reason: 'start value' })); app.flush(200); await analyse(app); };
     await example(app, 'reference'); const A = (await match(app, 'full')).fit; assert.near(A.params.sigmaC, 7000, 75); assert.ok(A.ci95Inflated.sigmaC[1] - A.ci95Inflated.sigmaC[0] <= 150); assert.ok(!/do not determine|does not test/.test(lkCard(app))); assert.match(lkCard(app), /Misfit 24\.9 psi \(rmse\)\. The closure it started from, 7,003 psia, is 2 psi outside the inflated range\./);
-    const F = (await match(app, 'falloff')).fit; assert.near(F.params.sigmaC, 7000, 75); assert.within(7003, F.ci95Inflated.sigmaC[0], F.ci95Inflated.sigmaC[1]); assert.includes(lkCard(app), 'This match does not test the closure. The toughness was held at the value that belongs to 7,003 psia. Full record fits both.');
+    const F = (await match(app, 'falloff')).fit; assert.near(F.params.sigmaC, 7000, 75); assert.within(7003, F.ci95Inflated.sigmaC[0], F.ci95Inflated.sigmaC[1]); assert.includes(lkCard(app), 'This match does not test the closure: the toughness was held at the value that belongs to 7,003 psia, p_r at 4,496 psia. The ranges hold for these values only. Full record fits them too.');
+    const tell = () => { show(app, 4, 'dfit-tell'); return txt(el(app, 'prism_dfit_tell_tbl')); }; let t = tell(); assert.includes(t, 'not tested'); assert.ok(!/Closure stress is determined/.test(t), t); await match(app, 'full'); t = tell(); assert.match(t, /Closure stress is determined to ±3\d psi\./);
     await hand(6600); const B = (await match(app, 'full')).fit; assert.near(B.params.sigmaC, A.params.sigmaC, 5, 'the full record does not lean on the start value'); assert.includes(lkCard(app), 'outside the inflated range.');
     // the first 2.5 h only: the fracture is still open
     const D = W.PRiSM_dataset, n = Array.from(D.t).findIndex((x) => x > 2.5), cut = { t: J(D.t).slice(0, n), p: J(D.p).slice(0, n), q: J(D.q).slice(0, n), timeUnit: 'h', rateUnit: D.rateUnit, name: 'Cut' };
