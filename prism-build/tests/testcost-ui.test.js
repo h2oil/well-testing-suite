@@ -36,7 +36,7 @@ const gitShow = (rev, f) => { try { return execFileSync('git', ['show', rev + ':
 
 module.exports = [
   {
-    name: 'TCU1 built; testlog host closed (rp-skip, nothing written) → Open → controls; design host without period columns; mounted after ⑥',
+    name: 'TCU1 built; testlog host closed (rp-skip, nothing written) → Open → controls; design host without period columns; in the tab Programme & cost',
     wp: WP,
     run(app, assert) {
       const W = app.win;
@@ -45,10 +45,9 @@ module.exports = [
       assert.ok(Array.isArray(W.WTS_testlog_ext) && W.WTS_testlog_ext.some((x) => x.id === 'testcost'), 'registered in WTS_testlog_ext');
       const st0 = snapshot(app);
       openTestlog(app);
-      const ext = app.find('#tl_root > [data-tl-ext="testcost"]');
+      const ext = app.find('#tl_root [data-tl-ext="testcost"]');
       assert.ok(ext, 'ext container inside #tl_root');
-      const kids = Array.from(app.el('tl_root').children);
-      assert.ok(kids.indexOf(ext) > kids.findIndex((k) => /⑥ Hand-offs/.test(k.textContent)), 'after ⑥');
+      assert.strictEqual(ext.getAttribute('data-wts-pane'), 'cost', 'in its own tab (6.6)');
       const root = app.el('tc_root');
       assert.ok(root && root.classList.contains('rp-skip') && root.hasAttribute('data-rp-nosnap') && root.getAttribute('data-no-persist') === '1', 'closed card: rp-skip, nosnap, no-persist');
       assert.ok(/⑦ Programme &? ?(&amp;)?\s?cost|⑦ Programme & cost/.test(root.textContent), 'title');

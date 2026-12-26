@@ -123,12 +123,27 @@
     }
     function estimateNow() { if (!CUR) return null; var e = _run(); _paintRes(); return e; }
 
+    // the page kit is used on the Test Data Sheet only: the PRiSM drawer has tabs of its own
+    function _kit() { return !!(CUR && CUR.host === 'testlog' && G.WTS_panes && G.WTS_ui && G.WTS_ui.layout); }
+    function _frame(view) {
+        var root = $('tc_root'), bar = $('tc_tabs'); if (!_kit() || !CUR.open || !root || !bar || !root.querySelector || !root.querySelector('[data-wts-view]')) return;
+        CUR.views = G.WTS_panes(root, { key: 'testcost', sub: true, attr: 'data-wts-view', host: bar, label: 'Programme and estimate', remember: false, first: view || CUR.view || 'prog', tabs: [{ id: 'prog', label: 'Programme', help: 'cost' }, { id: 'est', label: 'Time & cost', help: 'estimate' }], onOpen: function (id) { if (CUR) CUR.view = id; if (id === 'est') _chart(); } });
+        _main();
+    }
+    // Estimate is the orange button until its numbers stand there
+    function _main() { var b = $('tc_est'); if (b && b.classList && _kit()) b.classList.toggle('wts-b--main', !(CUR.est && CUR.est.ok)); }
+    // a deletion can be taken back until the next change
+    function _undo(text, was) {
+        var k = G.WTS_ui, me = CUR; if (!k || !k.done || !_kit()) return; CUR.undo = true;
+        k.done(text, { undo: function () { if (CUR !== me && !(CUR && CUR.el === me.el)) return; CUR.undo = false; CUR.S = JSON.parse(was); _stale(); _save(); _paint(); } });
+    }
+
     // ── markup ───────────────────────────────────────────────────────────
     function _opt(v, label, cur) { return '<option value="' + _esc(v) + '"' + (v === cur ? ' selected' : '') + '>' + _esc(label) + '</option>'; }
     function _cell(k, j, v, w, attr) { return '<td><input type="text" inputmode="decimal" class="tc-in" data-' + attr + '="' + j + '" data-k="' + k + '" value="' + _esc(_in(v)) + '" style="width:' + (w || 5) + 'em" aria-label="' + _esc(k) + '"></td>'; }
     function _stepsHtml(p) {
         var per = CUR.host === 'testlog' ? _periods() : [], hl = _esc(_hl());
-        var h = '<div style="max-width:100%;overflow-x:auto"><table class="dtable" id="tc_steps"><thead><tr><th>#</th><th>Kind</th><th>Step</th><th>Low (' + hl + ')</th><th>Most likely (' + hl + ')</th><th>High (' + hl + ')</th><th>Source</th>' +
+        var h = '<div style="max-width:100%;overflow-x:auto"><table class="dtable" id="tc_steps" data-no-stack><thead><tr><th>#</th><th>Kind</th><th>Step</th><th>Low (' + hl + ')</th><th>Most likely (' + hl + ')</th><th>High (' + hl + ')</th><th>Source</th>' +
             (CUR.host === 'testlog' ? '<th>Test period</th><th>Actual (' + hl + ')</th>' : '') + '<th>Per hour</th><th>Fixed</th><th></th></tr></thead><tbody>';
         p.steps.forEach(function (s, j) {
             var d = s.dur || {};
@@ -150,7 +165,7 @@
     function _resHtml(p) {
         var so = p.steps.map(function (s, j) { return [s.id, (j + 1) + ' ' + (s.label || KL[s.kind] || s.kind)]; });
         var sel = function (i, k, v) { return '<select class="tc-in" data-tc-r="' + i + '" data-k="' + k + '" aria-label="' + k + '">' + so.map(function (o) { return _opt(o[0], o[1], v); }).join('') + '</select>'; };
-        var h = '<div style="max-width:100%;overflow-x:auto"><table class="dtable" id="tc_rtab"><thead><tr><th>Resource</th><th>Kind</th><th>Rate per day</th><th>From</th><th>To</th><th>Mobilisation</th><th>Demobilisation</th><th></th></tr></thead><tbody>';
+        var h = '<div style="max-width:100%;overflow-x:auto"><table class="dtable" id="tc_rtab" data-no-stack><thead><tr><th>Resource</th><th>Kind</th><th>Rate per day</th><th>From</th><th>To</th><th>Mobilisation</th><th>Demobilisation</th><th></th></tr></thead><tbody>';
         p.resources.forEach(function (r, i) {
             h += '<tr><td><input type="text" class="tc-in" data-tc-r="' + i + '" data-k="name" maxlength="60" value="' + _esc(r.name || '') + '" style="width:10em" aria-label="resource"></td>' +
                 '<td><select class="tc-in" data-tc-r="' + i + '" data-k="kind" aria-label="resource kind">' + RK.map(function (k) { return _opt(k, k, r.kind); }).join('') + '</select></td>' +
@@ -169,24 +184,24 @@
                 '<div class="btn-row"><button type="button" class="btn btn-secondary" id="tc_open" data-tc-act="open">Open the programme</button></div></div>';
         }
         var S = CUR.S, p = S.concepts[S.active], rs = _allRules(), act = _activeRules(S);
-        h = '<div class="card" id="tc_root" data-no-persist="1"><div class="card-title">⑦ Programme &amp; cost</div>';
-        h += '<div class="btn-row rp-skip" id="tc_tabs" style="flex-wrap:wrap">' + S.concepts.map(function (c, i) {
-            return '<button type="button" class="btn ' + (i === S.active ? 'btn-primary' : 'btn-secondary') + '" data-tc-act="concept" data-tc-i="' + i + '" aria-pressed="' + (i === S.active) + '">' + _esc(c.name || ('Concept ' + (i + 1))) + '</button>';
-        }).join('') + (S.concepts.length < 4 ? '<button type="button" class="btn btn-secondary" id="tc_addc" data-tc-act="addc">+ Concept</button><button type="button" class="btn btn-secondary" id="tc_copyc" data-tc-act="copyc">Copy concept</button>' : '') +
-            (S.concepts.length > 1 ? '<button type="button" class="btn btn-secondary" id="tc_delc" data-tc-act="delc">Delete concept</button>' : '') + '</div>';
-        h += '<div class="fg"><div class="fg-item"><label for="tc_cname">Concept name</label><input type="text" id="tc_cname" class="tc-in" data-k="name" maxlength="40" value="' + _esc(p.name) + '"></div>' +
-            '<div class="fg-item"><label for="tc_cur">Currency label (≤ 8 characters; no conversion)</label><input type="text" id="tc_cur" class="tc-in" data-k="currency" maxlength="8" value="' + _esc(p.currency) + '"></div>' +
+        // On the Test Data Sheet (6.6): two small tabs, Programme and Estimate, the concepts beside them; in PRiSM the card stands as before
+        var kit = _kit(), B = function (id, act, label, cls, more) { return '<button type="button" class="' + (kit ? 'wts-b' : 'btn ' + (cls || 'btn-secondary')) + '" id="' + id + '" data-tc-act="' + act + '"' + (more || '') + '>' + label + '</button>'; };
+        h = '<div class="card" id="tc_root" data-no-persist="1"><div class="card-title' + (kit ? ' wts-vh' : '') + '">⑦ Programme &amp; cost</div>';
+        h += '<div class="' + (kit ? 'wts-row2 tc-bar' : 'btn-row') + ' rp-skip" id="tc_tabs" style="flex-wrap:wrap">' + S.concepts.map(function (c, i) {
+            return '<button type="button" class="' + (kit ? 'wts-b' : 'btn ' + (i === S.active ? 'btn-primary' : 'btn-secondary')) + '" data-tc-act="concept" data-tc-i="' + i + '" aria-pressed="' + (i === S.active) + '">' + _esc(c.name || ('Concept ' + (i + 1))) + '</button>';
+        }).join('') + (S.concepts.length < 4 ? B('tc_addc', 'addc', '+ Concept') + B('tc_copyc', 'copyc', 'Copy concept') : '') + (S.concepts.length > 1 ? B('tc_delc', 'delc', 'Delete concept') : '') +
+            (kit ? '<span class="wts-sp"></span>' + B('tc_est', 'est', 'Estimate') + B('tc_rec', 'rec', 'Record estimate') : '') + '</div>';
+        h += '<div id="tc_msg" class="' + (kit ? 'tl-l' : 'info-bar') + ' rp-skip" data-rp-nosnap role="status" style="margin:0 0 6px;' + (CUR.msg ? '' : 'display:none') + '">' + _esc(CUR.msg || '') + '</div>';
+        h += '<div data-wts-view="prog"' + (kit ? ' data-help="cost"' : '') + '><div class="fg' + (kit ? ' wts-line' : '') + '"><div class="fg-item"><label for="tc_cname">Concept name</label><input type="text" id="tc_cname" class="tc-in" data-k="name" maxlength="40" value="' + _esc(p.name) + '"></div>' +
+            '<div class="fg-item"><label for="tc_cur"' + (kit ? ' data-short="Currency (no conversion)"' : '') + '>Currency label (≤ 8 characters; no conversion)</label><input type="text" id="tc_cur" class="tc-in" data-k="currency" maxlength="8" value="' + _esc(p.currency) + '"></div>' +
             '<div class="fg-item"><label for="tc_n">Samples (100 – ' + _fmt(20000, 0) + ')</label><input type="text" inputmode="decimal" id="tc_n" class="tc-in" data-k="n" value="' + _esc(_in(p.sim.n)) + '"></div>' +
             '<div class="fg-item"><label for="tc_seed">Seed</label><input type="text" inputmode="decimal" id="tc_seed" class="tc-in" data-k="seed" value="' + _esc(_in(p.sim.seed)) + '"></div>' +
             '<div class="fg-item"><label for="tc_corr">Step durations</label><select id="tc_corr" class="tc-in" data-k="corr">' + _opt('independent', 'Independent', p.sim.corr) + _opt('full', 'Fully correlated (upper bound of the spread)', p.sim.corr) + '</select></div>' +
-            '<div class="fg-item"><label for="tc_rules">Rule set</label><select id="tc_rules" class="tc-in" data-k="rules">' + rs.map(function (r) { return _opt(r.id, r.name + ' — ' + (r.label || ''), act ? act.id : ''); }).join('') + '</select></div></div>';
-        h += '<div class="btn-row rp-skip" style="flex-wrap:wrap"><button type="button" class="btn btn-secondary" id="tc_fromplan" data-tc-act="fromplan">From the test design</button>' +
-            '<button type="button" class="btn btn-secondary" id="tc_fromrules" data-tc-act="fromrules">From the rule set</button><button type="button" class="btn btn-secondary" id="tc_saverules" data-tc-act="saverules">Save durations as my rule set</button>' +
-            '<button type="button" class="btn btn-secondary" id="tc_addstep" data-tc-act="addstep">+ Step</button><button type="button" class="btn btn-secondary" id="tc_addres" data-tc-act="addres">+ Resource</button>' +
-            '<button type="button" class="btn btn-primary" id="tc_est" data-tc-act="est">Estimate</button><button type="button" class="btn btn-secondary" id="tc_rec" data-tc-act="rec">Record estimate</button></div>';
-        h += '<div id="tc_msg" class="info-bar rp-skip" data-rp-nosnap style="margin-top:6px;' + (CUR.msg ? '' : 'display:none') + '">' + _esc(CUR.msg || '') + '</div>';
-        h += '<div><b>Steps</b></div>' + _stepsHtml(p) + '<div><b>Resources</b> (rate per day in ' + _esc(_cur(p)) + ')</div>' + _resHtml(p);
-        h += '<div id="tc_res"></div></div>';
+            '<div class="fg-item"><label for="tc_rules">Rule set</label><select id="tc_rules" class="tc-in" data-k="rules" title="' + _esc(act ? act.name + ' — ' + (act.label || '') : '') + '">' + rs.map(function (r) { return _opt(r.id, r.name + ' — ' + (r.label || ''), act ? act.id : ''); }).join('') + '</select></div></div>';
+        h += '<div class="btn-row rp-skip" style="flex-wrap:wrap">' + B('tc_fromplan', 'fromplan', 'From the test design') + B('tc_fromrules', 'fromrules', 'From the rule set') + B('tc_saverules', 'saverules', 'Save durations as my rule set') +
+            B('tc_addstep', 'addstep', '+ Step') + B('tc_addres', 'addres', '+ Resource') + (kit ? '' : B('tc_est', 'est', 'Estimate', 'btn-primary') + B('tc_rec', 'rec', 'Record estimate')) + '</div>';
+        h += (kit ? '<div class="tc-slide">' : '') + '<div class="tc-h"><b>Steps</b></div>' + _stepsHtml(p) + '<div class="tc-h"><b>Resources</b> (rate per day in <span id="tc_rcur">' + _esc(_cur(p)) + '</span>)</div>' + _resHtml(p) + (kit ? '</div>' : '') + '</div>';
+        h += '<div id="tc_res" data-wts-view="est"></div></div>';
         return h;
     }
     function _resBody() {
@@ -244,14 +259,16 @@
             t += b.dur_ml; c += b.rate_h * b.dur_ml; pts.push({ x: t, y: c });
         });
         c += e.fixed.demob; pts.push({ x: t, y: c });
-        try { drawLineChart(cv, [{ label: 'Cumulative cost, most-likely durations', color: '#58a6ff', data: pts, points: false, width: 2 }], { xLabel: 'Time (' + _hl() + ')', yLabel: 'Cost (' + _cur(p) + ')', xMin: 0, yMin: 0, xDec: 0, yDec: 0 }); }   // eslint-disable-line no-undef
+        // at the size of its box: until 6.5 the picture was drawn 300 px wide, stretched, and hung out of its frame
+        var K = G.WTS_perfkit, draw = function (c) { drawLineChart(c, [{ label: 'Cumulative cost, most-likely durations', color: '#58a6ff', data: pts, points: false, width: 2 }], { xLabel: 'Time (' + _hl() + ')', yLabel: 'Cost (' + _cur(p) + ')', xMin: 0, yMin: 0, xDec: 0, yDec: 0 }); };   // eslint-disable-line no-undef
+        try { if (K && K.chart) K.chart(cv, 200, draw); else draw(cv); }
         catch (x) { /* the chart is cosmetic */ }
     }
-    function _paintRes() { var r = $('tc_res'); if (r) { r.innerHTML = _resBody(); _chart(); } }
+    function _paintRes() { var r = $('tc_res'); if (r) { r.innerHTML = _resBody(); _chart(); _main(); } }
     function _paint() {
         if (!CUR || !CUR.el) return;
         CUR.el.innerHTML = _html();
-        _paintRes();
+        _paintRes(); _frame();
     }
     function _msg(t) { if (!CUR) return; CUR.msg = t || ''; var m = $('tc_msg'); if (m) { m.textContent = CUR.msg; m.style.display = CUR.msg ? '' : 'none'; } }
     function _save() { var w = _write(CUR.S); if (!w.ok) _msg(w.msg); return w.ok; }
@@ -275,6 +292,7 @@
     var NUMK = { lo: 1, ml: 1, hi: 1, actual_h: 1, perHour: 1, fixed: 1, rate_day: 1, mob: 1, demob: 1, n: 1, seed: 1 };
     function _onChange(ev) {
         var t = ev && ev.target; if (!t || !CUR || !CUR.open || !t.getAttribute) return;
+        if (CUR.undo) { CUR.undo = false; if (G.WTS_ui) G.WTS_ui.done(null); }      // the way back is for the last deletion only
         var S = CUR.S, p = S.concepts[S.active], k = t.getAttribute('data-k'), sj = t.getAttribute('data-tc-s'), ri = t.getAttribute('data-tc-r');
         var num = function () { return _parse(t.value); };
         if (NUMK[k]) {   // a number the parser refuses is not stored: mark the cell and say why (5.5 review fix)
@@ -310,8 +328,14 @@
         else if (k === 'rules') { var R = _allRules().filter(function (x) { return x.id === t.value; })[0]; S.ruleSet = (R && R.id !== 'example-1') ? R : null; }
         else return;
         _save(); _stale();
-        if (k === 'name' || k === 'kind' || k === 'label' || k === 'currency') _paint();   // tabs and the from / to lists show names; the Resources heading shows the currency
-        else _paintRes();
+        if (k === 'name' || k === 'kind' || k === 'label' || k === 'currency') _names(p);
+        _paintRes();
+    }
+    // the concept buttons and the from / to lists show names, the Resources heading the currency: written in place, so the field that gets the focus next stays
+    function _names(p) {
+        var r = $('tc_root'), e = $('tc_rcur'), all = function (q) { return r && r.querySelectorAll ? Array.prototype.slice.call(r.querySelectorAll(q)) : []; }; if (e) e.textContent = _cur(p);
+        all('[data-tc-act="concept"]').forEach(function (b, i) { b.textContent = CUR.S.concepts[i].name || ('Concept ' + (i + 1)); });
+        all('#tc_rtab select[data-k="from"],#tc_rtab select[data-k="to"]').forEach(function (s) { Array.prototype.slice.call(s.options).forEach(function (o, j) { var x = p.steps[j]; if (x) o.textContent = (j + 1) + ' ' + (x.label || KL[x.kind] || x.kind); }); });
     }
     function _onClick(ev) {
         var t = ev && ev.target; if (!t || !t.getAttribute || !CUR) return;
@@ -320,7 +344,7 @@
         var T = _E();
         if (act === 'open') { CUR.open = true; CUR.S = read() || _blank(); _paint(); return; }
         var S = CUR.S, p = S && S.concepts[S.active], i = +b.getAttribute('data-tc-i');
-        if (!S) return;
+        if (!S) return; var was = JSON.stringify(S);
         if (act === 'concept') { if (S.concepts[i]) { S.active = i; _stale(); _save(); _paint(); } return; }
         if (act === 'addc' || act === 'copyc') {
             if (S.concepts.length >= 4) return _msg('At most 4 concepts.');
@@ -331,21 +355,21 @@
         if (act === 'delc') {
             if (S.concepts.length < 2) return;
             if (typeof G.confirm === 'function' && !G.confirm('Delete concept "' + (p.name || '') + '"?')) return;
-            S.concepts.splice(S.active, 1); S.active = Math.max(0, S.active - 1); _stale(); _save(); _paint(); return;
+            S.concepts.splice(S.active, 1); S.active = Math.max(0, S.active - 1); _stale(); _save(); _paint(); _undo('The concept is deleted.', was); return;
         }
         if (act === 'addstep') {
             if (p.steps.length >= 40) return _msg('At most 40 steps.');
             p.steps.push({ id: _nextId(p.steps, 's'), kind: 'other', label: 'Step ' + (p.steps.length + 1), dur: { lo: 0, ml: 0, hi: 0 }, src: 'user', periodId: null, actual_h: null, perHour: 0, fixed: 0 });
             _fixRanges(p); _stale(); _save(); _paint(); return;
         }
-        if (act === 'delstep') { p.steps.splice(i, 1); _fixRanges(p); if (!p.steps.length) p.resources = []; _stale(); _save(); _paint(); return; }
+        if (act === 'delstep') { p.steps.splice(i, 1); _fixRanges(p); if (!p.steps.length) p.resources = []; _stale(); _save(); _paint(); _undo('Step ' + (i + 1) + ' is deleted.', was); return; }
         if (act === 'addres') {
             if (!p.steps.length) return _msg('Add steps first: a resource runs from one step to another.');
             if (p.resources.length >= 30) return _msg('At most 30 resources.');
             p.resources.push({ id: _nextId(p.resources, 'r'), name: 'Resource ' + (p.resources.length + 1), kind: 'other', rate_day: 0, from: p.steps[0].id, to: p.steps[p.steps.length - 1].id, mob: 0, demob: 0 });
             _stale(); _save(); _paint(); return;
         }
-        if (act === 'delres') { p.resources.splice(i, 1); _stale(); _save(); _paint(); return; }
+        if (act === 'delres') { p.resources.splice(i, 1); _stale(); _save(); _paint(); _undo('The resource is deleted.', was); return; }
         if (act === 'fromplan') {
             var st = G.PRiSM_state, pl = st && st.design && st.design.plan;
             if (!pl) return _msg('No kept test design: in PRiSM, More, Test programme run the plan and press "Cost this programme" (or "Keep for the report").');
@@ -360,7 +384,7 @@
             var old = p.steps; p.steps = [];
             list.forEach(function (s) { var o = old.indexOf(s) !== -1 ? s : null; s.id = o ? o.id : null; p.steps.push(s); });
             p.steps.forEach(function (s) { if (!s.id) s.id = _nextId(p.steps.filter(function (x) { return x.id; }), 's'); });
-            _ruleResources(p, rs); _fixRanges(p); _stale(); _save(); _paint(); _msg('Steps from the rule set "' + rs.name + '" (' + (rs.label || '') + ').'); return;
+            _ruleResources(p, rs); _fixRanges(p); _stale(); _save(); _paint(); _msg('Steps from the rule set "' + rs.name + '" (' + (rs.label || '') + ').'); if (old.length) _undo('The steps are those of the rule set.', was); return;
         }
         if (act === 'saverules') {
             var mine = _userRules(); if (mine.length >= 10) return _msg('At most 10 rule sets of your own.');
@@ -373,7 +397,7 @@
             try { if (typeof G.WTS_lsSet === 'function') G.WTS_lsSet(RKEY, txt); } catch (x) { /* ignore */ }
             S.ruleSet = nr; _save(); _paint(); _msg('Saved as "' + nr.name + '" on this device.'); return;
         }
-        if (act === 'est') { _save(); _run(); _paintRes(); return; }
+        if (act === 'est') { _msg(''); _save(); _run(); _paintRes(); if (CUR.views) CUR.views.open('est'); return; }
         if (act === 'rec') { _record(); return; }
     }
     function _hash16(o) {
@@ -390,7 +414,7 @@
         if (!_save()) return;
         var A = G.WTS_audit, r = null, txt = ('Estimate recorded: ' + rec.name + ' P50 ' + _fmt(rec.P50, 0) + ' / P90 ' + _fmt(rec.P90, 0) + ' ' + _cur(p) + ' (' + LABEL + ')').slice(0, 200);
         try { if (A && typeof A.append === 'function') r = A.append({ kind: 'estimate', route: CUR.host === 'design' ? 'prism' : 'testlog', text: txt }, { journal: 'project' }); } catch (x) { r = null; }
-        _paintRes();
+        _paintRes(); if (CUR.views) CUR.views.open('est');
         _msg(r && r.ok ? 'Estimate recorded in the card and in the project journal (entry ' + r.entry.seq + ').' : 'Estimate recorded in the card only (the project journal of this build does not take estimates).');
         return r;
     }
@@ -409,11 +433,11 @@
         if (live) { CUR.S = S; CUR.open = true; CUR.est = null; CUR.cmp = null; CUR.msg = m; } else PENDING = m;
         return { ok: true, steps: r.steps.length, warnings: r.warnings };
     }
-    // the PRiSM test design hand-off ("Cost this programme"): steps into the active concept, then the Test Data Sheet step ⑦
+    // the PRiSM test design hand-off ("Cost this programme"): steps into the active concept, then the Test Data Sheet, Programme & cost
     function fromPlan(plan, o) {
         o = o || {};
         var r = _applyPlan(plan);
-        if (r.ok && o.nav !== false && typeof G.WTS_nav === 'function') { try { G.WTS_nav('testlog'); } catch (x) { /* ignore */ } }
+        if (r.ok && o.nav !== false && typeof G.WTS_nav === 'function') { try { G.WTS_nav('testlog'); if (G.WTS_panes && G.WTS_panes.open) G.WTS_panes.open('testlog', 'cost'); } catch (x) { /* ignore */ } }
         else if (r.ok && CUR && $('tc_root')) _paint();
         return r;
     }
@@ -432,7 +456,7 @@
             el.addEventListener('click', function (ev) { _onClick(ev); });
         }
         if (CUR.open && _E()) { var p = S.concepts[S.active]; if (p.steps.length) _run(); }
-        _paintRes();
+        _paintRes(); _frame();
         return { ok: true, open: CUR.open };
     }
 

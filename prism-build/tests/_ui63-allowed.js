@@ -3,6 +3,7 @@
 // One marked block per route (7.4): a lane changes only the blocks of its own routes.
 'use strict';
 // `text` (a RegExp, optional) must fit the old and the new text of the difference.
+// `step` (a RegExp, optional): only in the steps of the case with that name.
 // A part that only the new file has: { added: its first line, until: the first line after it } in place of `at`.
 // The old page is that of release 6.4 (807ed40). The entries of 6.4 against 6.3 stand in the history of this file (tag of the commit 807ed40).
 module.exports = [
@@ -16,6 +17,14 @@ module.exports = [
   { route: 'flowline', at: /^model\.results\.\d+\.items\.\d+\.(w|h)$/, reason: 'the charts of the report have the size they have on the page, which is the height left on the screen (they were 600 x 320 and 600 x 260)', section: '3.10, 5.2' },
   { route: 'heater', at: /^page\.fields\.\d+$/, text: /^ih_ti \| /, reason: 'the inlet temperature is shown in the unit of the header; stored, calculated and reported in °C as before', section: '5.0 item 5' },
   // ── end aga3, tank, flowline ──
+  // ── testlog, clientinfo, wells (lane T1 of 6.6) ──
+  { route: 'clientinfo', at: /^page\./, reason: 'what stands on the page is the new form itself: one line per field, the two old help cards stand in the help', section: '5.3' },
+  { route: 'testlog', at: /^page\./, reason: 'what stands on the page is the new form itself: four tabs, answers, the sheet with the columns in use, checks by their name', section: '5.3' },
+  { route: 'testlog', step: /^open$/, at: /^(model\.results|fingerprint|run\.|csv|json\.results)/, reason: 'a sheet without a reading has nothing to check: the report no longer says "No data-check findings" with a green mark. Every sheet with a reading is equal', section: '5.3' },
+  { route: 'testlog', at: /^model\.results\.\d+\.items\.\d+\.(w|h)$/, reason: 'the cost chart has the size and the sharpness it has on the page (it was drawn 300 x 150 and stretched out of its frame)', section: '3.10, 5.3' },
+  { route: 'testlog', step: /^(programme and its cost|second|edge|file opened|tab |menu hidden|help open)/, at: /^run\.shown$/, reason: 'the hash of the embedded text holds the size of that chart', section: '3.10, 5.3' },
+  { route: 'wells', at: /^page\./, reason: 'what stands on the page is the new form itself: three tabs, a well is opened by its name in the head of the table, results without a value behind a line', section: '5.3' },
+  // ── end testlog, clientinfo, wells ──
   // ── wellperf (lane C1) ──
   // The report holds the inputs of the whole well since 6.5 and no longer only those of the step that was open: tests/_ui63-cases.js reads the old page step by
   // step and compares every heading with all its lines. What is left:

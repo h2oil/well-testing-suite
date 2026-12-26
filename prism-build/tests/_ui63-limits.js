@@ -12,8 +12,8 @@ module.exports = {
   screens: {
     home: { '1440x900': 1, '1280x720': 1.5, '1366x768': 1.5, '1366x633': 1.7 },
     help: { '1440x900': 6, '1280x720': 8.3, '1366x768': 8.3, '1366x633': 3.9 },
-    clientinfo: { '1440x900': 1.6, '1280x720': 2.1, '1366x768': 2.1, '1366x633': 2.4 },
-    wells: { '1440x900': 1.5, '1280x720': 1.9, '1366x768': 1.9, '1366x633': 2.2 },
+    clientinfo: { '1440x900': 1, '1280x720': 1, '1366x768': 1, '1366x633': 1 },      // 6.6, lane T1
+    ...Object.fromEntries(['wells', 'wells/compare', 'wells/tree', 'wells/batch'].map((k) => [k, { '1440x900': 1, '1280x720': 1, '1366x768': 1, '1366x633': 1 }])),      // 6.6, lane T1
     privacy: { '1440x900': 1.7, '1280x720': 2.2, '1366x768': 2.2, '1366x633': 2.5 },
     aga3: { '1440x900': 1, '1280x720': 1, '1366x768': 1, '1366x633': 1 },      // 6.6: the frame of WTS_pageKit; results that do not fit slide in their own column (said by --layout)
     orifice: { '1440x900': 1.7, '1280x720': 2.1, '1366x768': 1.9, '1366x633': 2.4 },
@@ -26,7 +26,7 @@ module.exports = {
     proving: { '1440x900': 2.4, '1280x720': 3.4, '1366x768': 3.2, '1366x633': 3.7 },
     sepqc: { '1440x900': 2.6, '1280x720': 3.3, '1366x768': 3.3, '1366x633': 3.8 },
     wts: { '1440x900': 1, '1280x720': 1, '1366x768': 1, '1366x633': 1 }, 'wts/live': { '1440x900': 1, '1280x720': 1, '1366x768': 1, '1366x633': 1 }, 'wts/setup': { '1440x900': 1, '1280x720': 1, '1366x768': 1, '1366x633': 1.1 }, 'wts/results': { '1440x900': 1, '1280x720': 1, '1366x768': 1, '1366x633': 1 }, 'wts/trends': { '1440x900': 1, '1280x720': 1, '1366x768': 1, '1366x633': 1 },      // 6.4: one screen per tab (4.1)
-    testlog: { '1440x900': 1.7, '1280x720': 2.2, '1366x768': 2.2, '1366x633': 2.5 },
+    ...Object.fromEntries(['testlog', 'testlog/setup', 'testlog/readings', 'testlog/checks', 'testlog/cost'].map((k) => [k, { '1440x900': 1, '1280x720': 1, '1366x768': 1, '1366x633': 1.1 }])),      // 6.6, lane T1: each tab; the sheet slides in its own box
     bottomsup: { '1440x900': 1, '1280x720': 1, '1366x768': 1, '1366x633': 1 },
     casing: { '1440x900': 1, '1280x720': 1, '1366x768': 1, '1366x633': 1.1 },
     integrity: { '1440x900': 1, '1280x720': 1.2, '1366x768': 1.2, '1366x633': 1.4 },
@@ -100,7 +100,6 @@ module.exports = {
       chokecnv: { small: 4 },
       chokeflow: { small: 4 },
       chokeperf: { small: 4 },
-      clientinfo: { small: 3 },
       complfluids: { small: 1 },
       elec: { small: 4 },
       esdhi: { small: 2 },
@@ -128,7 +127,6 @@ module.exports = {
       vdrop: { small: 4 },
       wellos: { small: 11 },
       wellperf: { small: 4 },      // the four tabs of the hub on touch: 27 px, drawn by the header of the page as on the other hubs
-      wells: { small: 1 },
     },
     keys: {
       cheminj: { 'far first field': 1 },
@@ -139,6 +137,7 @@ module.exports = {
       integrity: { 'far first field': 1 },
       modbus: { 'far first field': 1 },
       oilipr: { 'far first field': 1 },
+      testlog: { 'far first field': 1 },      // 6.6: four tabs, five buttons and seven answers stand before the fields; "+ Reading" and Enter lead into the sheet
       welldyn: { 'far first field': 1 },      // as for wts: the bar of a running model stands before the values
       wellos: { 'far first field': 1 },
       wells: { 'far first field': 1 },
@@ -146,7 +145,6 @@ module.exports = {
     },
     access: {
       integrity: { contrast: 6 },
-      testlog: { contrast: 14 },
       wellos: { contrast: 14 },
     },
     app: {},

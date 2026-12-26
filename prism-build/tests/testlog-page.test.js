@@ -105,8 +105,9 @@ module.exports = [
       const before = JSON.stringify(stored(app));
       W.WTS_units.setSystem('metric'); W.WTS_a11y.decimalComma(true); app.flush(50);
       const c = cell(app, 0, 'whp_psig');
-      // 850 psi × 6.89476 kPa/psi = 5860,546 (22-units factor), shown with the decimal comma
-      assert.strictEqual(c.value, String(Number((850 * 6.89476).toPrecision(10))).replace('.', ','), 'WHP shown in kPa with the decimal comma: ' + c.value);
+      // 850 psi × 6.89476 kPa/psi = 5860,546 (22-units factor), shown with the decimal comma; 6.6: one decimal while nobody is in the cell, the exact value with the focus
+      assert.strictEqual(c.value, '5860,5', 'WHP shown in kPa with the decimal comma: ' + c.value);
+      app.fire(c, 'focusin'); assert.strictEqual(c.value, String(Number((850 * 6.89476).toPrecision(10))).replace('.', ','), 'exact with the focus: ' + c.value); app.fire(c, 'focusout'); assert.strictEqual(c.value, '5860,5');
       assert.ok(/kPa/.test(app.find('#tl_grid thead').textContent), 'kPa header');
       app.input(cell(app, 1, 'whp_psig'), '6894,76');
       app.flush(20);
@@ -159,7 +160,7 @@ module.exports = [
     async run(app, assert) {
       const W = app.win;
       open(app);
-      app.click('tl_add'); app.flush(10);
+      app.click('tl_add'); app.flush(10); app.input(cell(app, 0, 'wht_F'), '100');      // 6.6: a row with nothing but its time is not on the sheet yet
       const wrap = app.find('.tl-gridwrap');
       assert.ok(wrap && /overflow-x:\s*auto/.test(wrap.getAttribute('style')) && /max-width:\s*100%/.test(wrap.getAttribute('style')), 'grid wrapper scrolls horizontally inside the page');
       const pt = app.el('tl_ptable');
@@ -305,6 +306,7 @@ module.exports = [
       const W = app.win;
       open(app);
       app.click('tl_add'); app.flush(5);
+      app.click('tl_bar_col'); app.click(app.findAll('#tl_root .wts-row').filter((b) => /^Clock/.test(b.textContent))[0]); app.flush(5);      // 6.6: a column without any value is ticked first
       app.input(cell(app, 0, 't'), '0'); app.input(cell(app, 0, 'clock'), '2026-12-01T08:00'); app.input(cell(app, 0, 'whp_psig'), '900');
       const at = (txt) => new Date(txt).getTime();   // wall text in the browser zone (no site zone set)
       W.WTS_historian = { query: () => Promise.resolve({ series: [{ tag: 'WHP', unit: 'psig', t: [at('2026-12-01T09:00'), at('2026-12-01T10:00')], v: [905, 910] }] }) };
