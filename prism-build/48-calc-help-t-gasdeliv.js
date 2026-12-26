@@ -15,7 +15,7 @@ shots: [{ id: 'view', view: 'both', alt: 'Gas Deliverability & AOF: answers on t
 { id: 'points', view: 'desktop', padTop: 0, target: '#gd_root .wts-in > .card:nth-child(1)', alt: 'Test type and test points', caption: 'Test Points' },
 { id: 'res', view: 'desktop', padTop: 0, target: '#gd_res', alt: 'Plot with both curves and the two equations', caption: 'Results of the default test' }],
 topics: [{ id: 'page', title: 'Gas deliverability and AOF',
-quick: ['No test at hand? **More ▾**, **Example** puts a finished one into the fields; Undo brings yours back.', 'Pick the **Test type** at the left. It decides which points draw the line and which one fixes it.',
+quick: ['No test at hand? **More ▾**, **Example** puts a finished one into the fields; Undo brings yours back.', 'Pick the **Test type** first. It decides which points draw the line and which one fixes it.',
 'Type rate and pwf of each point, or bring them in with **Import ▾** or **Take from ▾**. All pressures absolute.', 'Type the **Average reservoir pressure**, then the two readouts below it.',
 'Read the line over the plot first: ✓ means that n is sound. Then **AOF C-n** and **AOF LIT** on top.', 'Open **Table** for rates at eleven pressures. **Send to ▾** puts the inflow into [[wellperf|Nodal Analysis]].'],
 inputs: ['Test type~gd_type~~Flow-after-flow (conventional)~Flow-after-flow: each rate is held until the pressure is steady. Isochronal: equal short flows, each after a full build-up, and one long flow. Modified isochronal: equal short flows and equal short shut-ins, and one long flow. Single-point: one steady rate.',
