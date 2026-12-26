@@ -416,7 +416,7 @@ outputs: ['Tests in this well~One row per test with ISIP, closure and p_i as gra
 verdicts: ['⚠~No injection and shut-in found in this record~The rate column is empty, or it never goes back to zero. Check what the column holds.', '⚠~The decisions of this test belong to another dataset~You loaded another file. Load the old one, or give the test to the new data.', '⚠~Datum TVD~Gradients and the water column need the depth. Type it in the strip.'],
 method: ['A few barrels are pumped to open a small fracture. Then the well is shut in for hours or days. The fall-off shows closure first and the reservoir later.'],
 limits: ['Field units only: psia, ft, bbl, md.', 'A surface gauge is blind once the wellhead goes on vacuum.', 'Pump only as much as you need: ten times the volume can mean a hundred times the wait.'],
-example: ex('The reference example', [DF1], ['ISIP 7,599 psia. Closure 7,003 psia (0.700 psi/ft), high. p_n 596 psi, η 0.898.', 'p_i 4,496 psia, between 4,491 and 4,721. Grade B, provisional.']),
+example: ex('The reference example', [DF1], ['ISIP 7,599 psia, closure 7,003 psia (0.700 psi/ft, high, calibrated), η 0.898, pn 596 psi.', 'p_i 4,496 psia [4,491–4,721] (medium, provisional), grade B, provisional.']),
 problems: ['Pressure rises before the rate~The clocks differ. Set Clock offset.', 'The rate reads 7,200~It is in bbl/d. Set the rate unit, or press Apply fix on Triage.'],
 related: ['prism:dfit-well', 'prism:dfit-triage', 'prism:dfit-closure'] },
 
@@ -575,7 +575,7 @@ outputs: ['The notes~One each for closure methods, families, leak-off types, aft
 method: ['Closure pressure can be read in two schools: at the first contact of the walls, or at the end of closing. The notes say which method belongs to which.'], limits: ['A label is only as good as the cases it was tested on. The notes say where there was no test.'],
 related: ['prism:dfit-closure', 'prism:dfit-type'] }];
 
-return { guides: { prism: { route: 'prism', reviewed: 'v6.4', reviewedSrc: 'f5229bab', units: 'field', notice: 'PRiSM works in oilfield units: psia, hours, STB/d or Mscf/d, md, ft, cp. The Metric setting does not convert it. A field with a blue unit takes another unit behind the number, such as 12.8 m.',
+return { guides: { prism: { route: 'prism', reviewed: 'v6.4', reviewedSrc: 'cdd9148c', units: 'field', notice: 'PRiSM works in oilfield units: psia, hours, STB/d or Mscf/d, md, ft, cp. The Metric setting does not convert it. A field with a blue unit takes another unit behind the number, such as 12.8 m.',
 keywords: ['well test analysis', 'pressure transient', 'PTA', 'derivative', 'skin', 'build-up', 'DFIT'],
 purpose: 'Interprets a pressure test: permeability, [[glossary#skin|skin]], reservoir pressure and what lies around the well.',
 refs: [{ std: 'Bourdet (1989, 2002)', note: 'derivative and models' }, { std: 'Agarwal, Al-Hussainy and Ramey (1970)', note: 'storage and skin' }, { std: 'Horner (1951)', note: 'semilog lines' }, { std: 'Standing (1947), Vasquez and Beggs (1980)', note: 'oil properties' }],

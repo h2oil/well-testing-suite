@@ -223,6 +223,8 @@
         '.prism-wf-hint { font-size:11.5px; color:var(--text3); margin-top:6px; line-height:1.4; }',
         '.prism-wf canvas { display:block; width:100%; max-width:100%; touch-action:manipulation; background:var(--bg1); border-radius:6px; }',
         '.prism-fp-tablewrap { overflow-x:auto; max-width:100%; -webkit-overflow-scrolling:touch; }',
+        // many rate changes (monthly rates): the table scrolls in its own box, the page stands still
+        '.main:not([data-w=s]) .prism-fp-tablewrap { max-height:max(140px, calc(var(--wts-room, 640px) * .5 - 80px)); overflow:auto; } .main[data-w=s] .prism-fp-tablewrap { max-height:340px; overflow:auto; } .prism-fp-tablewrap thead th { position:sticky; top:0; background:var(--bg2); z-index:1; }',
         '.prism-fp-table { width:100%; border-collapse:collapse; font-size:12px; }',
         '.prism-fp-table th, .prism-fp-table td { padding:6px 6px; border-bottom:1px solid var(--border); text-align:left; white-space:nowrap; }',
         '.prism-fp-table th { color:var(--text2); font-weight:600; font-size:11px; } .prism-fp-table th small { font-weight:400; }',
@@ -2498,7 +2500,8 @@
             });
         }
         var pc = $('prism_fp_preview');
-        if (pc) {
+        if (pc && !(ad && ad.ok)) pc.style.display = 'none';      // no picture without pressures: the line under it says why
+        else if (pc) {
             var drawP = function (w) { try { drawLogLog(pc, ad, w, isNum(G.innerHeight) && G.innerHeight < 800 ? 150 : 180); } catch (e) {} };
             drawP(Math.min(W, 520));
             // as wide as its card, so that it is drawn for the size it is shown in
@@ -2529,6 +2532,8 @@
                 if (rb) rb.onchange = function () { if (rb.checked) selectPeriod(k, host); };
             })(trs[i]);
         }
+        var actRow = q1(host, '#prism_fp_table tr.is-active'), tw = actRow && actRow.closest('.prism-fp-tablewrap');
+        if (tw && actRow.offsetTop + actRow.offsetHeight > tw.clientHeight) tw.scrollTop = actRow.offsetTop - tw.clientHeight / 2;
         var all = $('prism_fp_all');
         if (all) all.onclick = function () { selectPeriod(null, host); };
         var crop = $('prism_fp_crop');
