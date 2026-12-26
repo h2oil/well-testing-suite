@@ -687,7 +687,7 @@
     function _mount(root) {
         var K = G.WTS_pageKit, P = G.WTS_gridPaste; if (!K || !root || !root.querySelector) return; var t = _byId('pv_runs');
         K.pasteGrid(t, { what: 'runs', down: true }); if (P) root.insertAdjacentHTML('beforeend', P.box('pv', 'Prover runs from a table', 'One row per run: meter volume, prover T, prover P, meter T, meter P. A heading may name the columns in any order and give their units (<b>Prover P (bar)</b>); without units the numbers are read in the units of the table. Up to ' + NR + ' runs; they take the place of the runs that stand there.'));
-        var bx = _byId('pv_pastebox'), F = K.mount('proving', root, FORM); if (!F) { if (bx) bx.remove(); return; } if (bx) root.appendChild(bx);
+        var bx = _byId('pv_pastebox'), F = K.mount('proving', root, FORM); if (!F) { if (bx) bx.remove(); return; } if (bx) { bx.firstChild.setAttribute('data-help', 'runs'); root.appendChild(bx); }
         PASTE = P ? P.mount({ id: 'pv', table: t, cols: RUN_COLS, max: NR, what: ['run', 'runs'], ids: function (r, c) { return 'pv_' + RUN_K[c] + (r + 1); }, done: function () { _tab('runs'); } }) : null;
         F.rows[0].b.style.display = 'none';                         // "+ Run" stands in the bar
         var ck = _byId('pv_round'); if (ck) ck.style.cssText = 'width:20px;height:24px;justify-self:start';

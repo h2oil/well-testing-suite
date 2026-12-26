@@ -84,7 +84,8 @@ const TESTS = [
       // a page with one topic: the panel names the page alone
       const K = KEYS[r], key = (id) => (K.topics.length > 1 ? r + ':' + id : r), lean = () => { const m = J(W.collectPageReport(app.el('pgBody'), { charts: false })); return JSON.stringify(m); }, state = () => { const p = Object.keys(J(W.WTS_project.payload ? W.WTS_project.payload() : {})).join(); return JSON.stringify(app.storage.getItem('wts_page_' + r)).replace(/\\"t\\":\d+/, '') + p; };      // the project writes the page first; t = when
       go(app, r); K.states.filter((x) => !x[2]).forEach(([id, bring]) => { D.close(); bring(app); if (K.after) K.after(app); const a = lean(), s = state(); assert.ok(D.open(null)); app.flush(50); assert.strictEqual(D.topic(), key(id), id); assert.strictEqual(lean(), a, id + ': report'); assert.strictEqual(state(), s, id + ': state');
-        assert.ok(!/help_/.test(s), 'nothing of the help is stored'); const first = fields(app).filter((e) => K.fields[id] && K.fields[id].test(e.id) && !e.disabled && (C.guides[r].topics.filter((t) => t.id === id)[0].inputs || []).some((i) => i.id === one(e.id) || i.id === e.id))[0];
+        assert.ok(!/help_/.test(s), 'nothing of the help is stored'); const dl = app.findAll('#pgBody [role="dialog"][data-help]').filter(shown).pop();      // a box over the page: only its own fields can be used
+        const first = fields(app).filter((e) => (!dl || dl.contains(e)) && K.fields[id] && K.fields[id].test(e.id) && !e.disabled && (C.guides[r].topics.filter((t) => t.id === id)[0].inputs || []).some((i) => i.id === one(e.id) || i.id === e.id))[0];
         if (first) { const own = first.id; app.focus ? app.focus(first) : first.focus(); app.click(first); app.flush(50); assert.strictEqual(D.topic(), key(id)); assert.ok(lit() === own || lit() === one(own), id + ': ' + own + ' is lit, not ' + lit()); } });
       D.close();
     }); quiet(app, assert);
