@@ -280,8 +280,9 @@
         var id = _wellId();
         if (_mem.wellId !== id) { _mem = _freshMem(id); _st = null; }
         if (!_st) _st = _loadSt();
-        if (_st.input && !_mem.allocation && _st.input.allocation) _mem.allocation = _st.input.allocation;
-        if (_st.input && !_mem.rateTable && _st.input.rateTable) _mem.rateTable = _st.input.rateTable;
+        // the rates of the last analysis, after a reload; not the ones that were taken out with an example, and no rate column of an older record beside a new one
+        if (_st.input && !_mem.allocation && !_mem.noAlloc && _st.input.allocation) _mem.allocation = _st.input.allocation;
+        if (_st.input && !_mem.rateTable && !_mem.newRec && _st.input.rateTable) _mem.rateTable = _st.input.rateTable;
         return _st;
     }
     function _save() {
@@ -395,7 +396,7 @@
     var TZ = [['device', "This device's time zone"], ['utc', 'UTC'], ['fixed', 'Fixed offset from UTC']];
     var CSS = '<style>' +
         // top: grey text of the last run in the bar; the printed twins of the messages stay in the page without taking room
-        '#bu_bar .wts-tab{position:relative}#bu_progress>div{display:inline}#bu_ans:empty{display:none}.main[data-w=s] #bu_ans>:nth-child(n+5){display:none}' +
+        '#bu_bar .wts-tab{position:relative}#bu_progress>div{display:inline}#bu_ans:empty{display:none}.main[data-w=s] #bu_ans>:nth-child(n+5),.main[data-w=m] #bu_ans>:nth-child(n+7){display:none}' +
         '#bu_body{position:relative;display:flex;flex-direction:column;min-width:0}#bu_body>*{min-width:0;flex:none}#bu_res{display:contents}' +
         '#bu_root .card,#bu_root .rbox{margin:0 0 8px;padding:8px 12px}#bu_root .rbox-title,#bu_root .card-title:not(.wts-vh){font-size:13px;margin:0 0 6px;padding:0 0 4px}#bu_root .rbox-title:focus{outline:none}' +
         // names of the fields on the screen (the report reads the full ones)
@@ -406,7 +407,7 @@
         // ① data
         '#bu_card_data{--wts-fw:120px;padding:0!important;border:0;background:none;display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:0 10px;align-items:start}.main:is([data-w=s],[data-w=m]) #bu_card_data{grid-template-columns:minmax(0,1fr)}' +
         '.bu-half{display:flex;flex-direction:column;min-width:0;margin:0 0 8px;padding:8px 12px;border:1px solid var(--border);border-radius:8px;background:var(--bg2)}.bu-half.is-drop{border-color:var(--accent);background:var(--bg3)}.bu-half>.bu-status{order:1}.bu-half>.bu-src{order:2;margin-top:6px}.bu-half>.wts-fold{order:3;margin:8px 0 0}' +
-        '.bu-hd{display:flex;align-items:center;gap:8px;min-height:32px}.bu-ht{margin:0;font-size:13px;font-weight:700;color:var(--accent);flex:1 1 0;min-width:0}.bu-start{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:6px;margin:8px 0 0}.bu-start>.wts-b{justify-content:flex-start;height:40px;overflow:hidden}.bu-start>.wts-b>span{overflow:hidden;text-overflow:ellipsis}' +
+        '.bu-hd{display:flex;align-items:center;gap:8px;min-height:32px}.bu-ht{margin:0;font-size:13px;font-weight:700;color:var(--accent);flex:1 1 0;min-width:0}.bu-start{display:grid;grid-template-columns:repeat(auto-fit,minmax(210px,1fr));gap:6px;margin:8px 0 0}.bu-start:empty{display:none}.bu-start>.wts-b{justify-content:flex-start;height:40px;overflow:hidden}.bu-start>.wts-b>span{overflow:hidden;text-overflow:ellipsis}.bu-start>.wts-b>small{margin-left:auto;font-size:11px;color:var(--text3)}' +
         '.bu-pvw{margin:0 0 8px;border:1px solid var(--border);border-radius:8px;overflow:hidden;background:var(--bg0)}' +
         '#bu_card_data .wts-line>.fg-item{grid-template-columns:138px minmax(0,1fr) auto}#bu_card_data .wts-line>.fg-item:not(:has(>.wts-u,>.wts-u0))>input[type=number]{grid-column:2/-1}' +
         // ② well
@@ -434,8 +435,8 @@
         '.main:is([data-w=xl],[data-w=l]) #bu_body[data-v=review]{grid-template-rows:auto auto auto 1fr}.main:is([data-w=xl],[data-w=l]) #bu_body[data-v=review] #bu_s_S9{grid-area:1/1/5/2}.main:is([data-w=xl],[data-w=l]) #bu_body[data-v=review] #bu_s_S7{grid-area:1/2}.main:is([data-w=xl],[data-w=l]) #bu_body[data-v=review] #bu_s_S11{grid-area:2/2}.main:is([data-w=xl],[data-w=l]) #bu_body[data-v=review]>#bu_sign{grid-area:3/2}.main:is([data-w=xl],[data-w=l]) #bu_body[data-v=review]>#bu_card_ask{grid-row:6}.main:is([data-w=xl],[data-w=l]) #bu_body[data-v=review] #bu_s_S8{grid-row:7}' +
         '.main:is([data-w=xl],[data-w=l]) #bu_body[data-v=report] #bu_s_S1{grid-area:1/1}.main:is([data-w=xl],[data-w=l]) #bu_body[data-v=report]>#bu_card_out{grid-area:1/2}.main:is([data-w=xl],[data-w=l]) #bu_body:is([data-v=review],[data-v=report]) .wts-pane-off:not(.wts-fold-p){grid-area:20/1/21/3}' +
         '#bu_s_S9{order:1}#bu_s_S7{order:2}#bu_s_S11{order:3}#bu_sign{order:4}#bu_card_ask{order:5}#bu_s_S8{order:6}#bu_s_S1{order:1}#bu_card_out{order:2}#bu_s_S2{order:3}#bu_s_S6{order:4}#bu_s_S10,#bu_s_repro{order:5}#bu_s_S12{order:6}#bu_notes{order:7}#bu_sign .fg.wts-line,#bu_card_out .fg.wts-line{--wts-n:1;--wts-fw:120px;grid-template-columns:minmax(0,1fr)}' +
-        '#bu_root .rrow .rv{font-family:inherit;color:var(--text);font-weight:600}#bu_s_S9 td:first-child{white-space:nowrap}#bu_s_S2 .wts-fold-p{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:0 24px}#bu_s_S2 .wts-fold-p>:not(.rrow){grid-column:1/-1}#bu_s_S2 .rrow{max-width:none}#bu_s_S2 .rrow .rl{flex:none;max-width:50%}.main[data-w=s] #bu_s_S2 .wts-fold-p{display:block}#bu_root :is(#bu_s_S2,#bu_s_S6,#bu_s_S10,#bu_s_S12) .bu-tw{margin:0 0 8px}#bu_s_S9 td{font-size:12px}#bu_s_S9 .rrow{padding:3px 0;max-width:none;align-items:flex-start;font-size:12.5px}#bu_s_S9 .rrow .rl{flex:none;width:130px}#bu_s_S9 .rrow .rv{flex:1 1 0;text-align:left;font-weight:400}.main[data-w=s] #bu_s_S9 .rrow{display:block}.main[data-w=s] #bu_s_S9 .rrow :is(.rl,.rv){display:block;width:auto}.bu-evb{float:right;height:26px;margin:0 0 4px 8px}#bu_card_ask{display:flex;flex-wrap:wrap;align-items:center;gap:6px}#bu_card_ask>input{flex:1 1 220px;min-width:0;height:32px}#bu_card_ask>#bu_qa_out{flex:1 1 100%}#bu_card_ask>#bu_qa_out:empty{display:none}' +
-        '#bu_root .bu-kpis{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:6px;margin:4px 0 8px}#bu_root .bu-kpis .kpi{background:var(--bg3);border:1px solid var(--border);border-radius:8px;padding:5px 9px;min-width:0}#bu_root .bu-kpis .kpi-l{font-size:11px;color:var(--text2)}#bu_root .bu-kpis .kpi-v{font-size:14px;font-weight:700;color:var(--text);overflow-wrap:anywhere}' +
+        '#bu_root .rrow .rv{min-width:0;overflow-wrap:anywhere;font-family:inherit;color:var(--text);font-weight:600}#bu_s_S9 td:first-child{white-space:nowrap}#bu_s_S2 .wts-fold-p{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:0 24px}#bu_s_S2 .wts-fold-p>:not(.rrow){grid-column:1/-1}#bu_s_S2 .rrow{max-width:none}#bu_s_S2 .rrow .rl{flex:none;max-width:50%}.main[data-w=s] #bu_s_S2 .wts-fold-p{display:block}#bu_root :is(#bu_s_S2,#bu_s_S6,#bu_s_S10,#bu_s_S12) .bu-tw{margin:0 0 8px}#bu_s_S9 td{font-size:12px}#bu_s_S9 .rrow{padding:3px 0;max-width:none;align-items:flex-start;font-size:12.5px}#bu_s_S9 .rrow .rl{flex:none;width:176px}#bu_s_S9 .rrow .rv{flex:1 1 0;text-align:left;font-weight:400}.main[data-w=s] #bu_s_S9 .rrow{display:block}.main[data-w=s] #bu_s_S9 .rrow :is(.rl,.rv){display:block;width:auto}.bu-evb{float:right;height:26px;margin:0 0 4px 8px}#bu_card_ask{display:flex;flex-wrap:wrap;align-items:center;gap:6px}#bu_card_ask>input{flex:1 1 220px;min-width:0;height:32px}#bu_card_ask>#bu_qa_out{flex:1 1 100%}#bu_card_ask>#bu_qa_out:empty{display:none}' +
+        '#bu_root .bu-kpis{display:grid;clear:both;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:6px;margin:4px 0 8px}.main[data-w=s] .bu-kpis{grid-template-columns:repeat(2,minmax(0,1fr))!important}#bu_root .wts-fold-p>div:not([class]){font-size:13px;line-height:1.45}#bu_root .bu-kpis .kpi{background:var(--bg3);border:1px solid var(--border);border-radius:8px;padding:5px 9px;min-width:0}#bu_root .bu-kpis .kpi-l{font-size:11px;color:var(--text2)}#bu_root .bu-kpis .kpi-v{font-size:14px;font-weight:700;color:var(--text);overflow-wrap:anywhere}' +
         // evidence tags are for the reader of the report: on the screen only with "Show evidence"
         '#bu_root .bu-ev{color:var(--text3);font-weight:400;font-size:11px}#bu_root:not(.is-ev) :is(.bu-ev,.bu-evc){display:none}#bu_root td.bu-evc{white-space:nowrap;font-size:11px;color:var(--text3)}#bu_root td.bu-nw{white-space:nowrap}#bu_root tr.bu-older td{color:var(--text2);font-style:italic}' +
         '#bu_root .bu-note{margin:6px 0;font-size:12.5px;line-height:1.45;color:var(--text2)}#bu_root .bu-note b{color:var(--text)}#bu_root .bu-notes{margin-top:8px;font-size:12.5px;line-height:1.5;color:var(--text2)}#bu_root .bu-notes b{color:var(--text)}' +
@@ -443,7 +444,10 @@
         // analysis settings: a closed pane in the page, a box in the middle of the window while it is open
         '#bu_card_set{--wts-n:3;--wts-fw:84px;--wts-uw:50px}#bu_card_set.is-open{position:fixed;inset:0;z-index:10040;overflow:auto;margin:0!important;border:0;border-radius:0;background:rgba(1,4,9,.6);padding:max(16px,calc(8px + var(--wts-it,0px))) 16px max(16px,calc(8px + var(--wts-ib,0px)))!important}#bu_card_set>.bu-set-in{width:900px;max-width:100%;margin:0 auto;box-sizing:border-box;padding:12px 16px;background:var(--bg2);border:1px solid var(--border);border-radius:8px}.bu-set-hd{display:flex;align-items:center;gap:8px;margin:0 0 8px}.bu-set-hd>b{flex:1;font-size:14px;color:var(--accent)}' +
         '.main[data-w=l] #bu_card_set{--wts-n:2}.main[data-w=m] #bu_card_set{--wts-n:2}#bu_card_set select{min-width:0}' +
+        // a message over the lower left never hides the last line of a narrow page
+        '.main:is([data-w=s],[data-w=m]):has(>.wts-layer) #bu_body{padding-bottom:72px}' +
         // the form of the actions
+        '#bu_dlg .fg-item>label{text-transform:none;letter-spacing:0;font-size:12px;font-weight:500}' +
         '#bu_root .bu-dlg{position:fixed;inset:0;z-index:10050;display:none;align-items:center;justify-content:center;box-sizing:border-box;width:auto;height:auto;max-width:none;max-height:none;margin:0;padding:16px;border:0;background:rgba(1,4,9,.72);color:var(--text)}' +
         '#bu_root .bu-dlg[open]{display:flex}#bu_root .bu-dlg::backdrop{background:transparent}' +
         '#bu_root .bu-dlg-box{display:flex;flex-direction:column;box-sizing:border-box;width:min(560px,100%);max-height:calc(100vh - 32px);max-height:calc(100dvh - 32px);overflow-y:auto;background:var(--bg2);border:1px solid var(--border);border-radius:10px;padding:14px 16px;box-shadow:0 12px 40px rgba(0,0,0,.45)}' +
@@ -460,8 +464,8 @@
         'Limitations: partial rate cuts are classified and listed but not interpreted; deconvolution is not run on this page (Open in PRiSM passes the full history); two-phase near-well skin is flagged, not quantified; with an unknown production start p* is reported as a range and not trended. The automated review checks consistency and plausibility, not the physics model, and the signature checks integrity, not the identity of the signer.'
     ];
     // a fold of the page kit: the closed line shows its values, the closed part stays in the page (report, autosave)
-    function _fold(id, title, inner) {
-        return '<div class="wts-fold"' + (id ? ' id="' + id + '"' : '') + '><button type="button" class="wts-fold-b" aria-expanded="false"><span class="wts-fold-t">' + _esc(title) + '</span><span class="wts-fold-v"></span></button><div class="wts-fold-p">' + inner + '</div></div>';
+    function _fold(id, title, inner, key) {
+        return '<div class="wts-fold"' + (id ? ' id="' + id + '"' : '') + (key ? ' data-key="' + key + '"' : '') + '><button type="button" class="wts-fold-b" aria-expanded="false"><span class="wts-fold-t">' + _esc(title) + '</span><span class="wts-fold-v"></span></button><div class="wts-fold-p">' + inner + '</div></div>';
     }
     function _wb(id, label, cls, attr) { return '<button type="button" class="wts-b' + (cls ? ' ' + cls : '') + '"' + (id ? ' id="' + id + '"' : '') + (attr || '') + '>' + _esc(label) + '</button>'; }
     function _menuHtml(id, label, attr, cls) { return '<span class="wts-m"' + (attr || '') + '>' + _wb(id, label + ' ▾', cls) + '<div class="wts-p"></div></span>'; }
@@ -498,7 +502,7 @@
                 '<div id="bu_g_map" class="fg wts-line" data-no-persist style="display:none">' +
                 ['bu_g_ct', 'bu_g_cp', 'bu_g_cT', 'bu_g_cq'].map(function (id, i) { return _fsel(id, ['Time column', 'Pressure column', 'Temperature column', 'Rate column'][i], [['-1', '—']], '-1'); }).join('') +
                 '</div><div class="bu-btns">' + _wb('bu_g_again', 'Read again with these') + _wb('bu_tz_reset', "Use this device's zone") + '</div>') +
-            '<div id="bu_g_status" class="bu-status" role="status"></div></div>' +
+            '<div id="bu_g_have" class="bu-status rp-skip"></div><div id="bu_g_status" class="bu-status" role="status"></div></div>' +
             '<div class="bu-half" id="bu_hr"><div class="bu-hd rp-skip"><h3 class="bu-ht">Rates</h3>' + _menuHtml('bu_a_imp', 'Import') + '</div>' +
             '<div class="bu-src"><div class="bu-start rp-skip" id="bu_a_start"></div><div class="fg wts-line" id="bu_a_src">' +
             _fsel('bu_rate_mode', 'Rate source', [['daily', 'Daily allocation'], ['table', 'Time-stamped rate table']], 'daily') +
@@ -515,7 +519,7 @@
                 '<div id="bu_a_map" class="fg wts-line" data-no-persist style="display:none">' +
                 ['bu_a_cd', 'bu_a_co', 'bu_a_cg', 'bu_a_cw', 'bu_a_ch'].map(function (id, i) { return _fsel(id, ['Date column', 'Oil column', 'Gas column', 'Water column', 'Hours column'][i], [['-1', '—']], '-1'); }).join('') +
                 '</div><div class="bu-btns">' + _wb('bu_a_again', 'Read again with these') + '</div>') +
-            '<div id="bu_a_status" class="bu-status" role="status"></div></div></div>' +
+            '<div id="bu_a_have" class="bu-status rp-skip"></div><div id="bu_a_status" class="bu-status" role="status"></div></div></div>' +
             '<div class="bu-pvw rp-skip" id="bu_pvw"' + pane('data') + ' style="display:none"><canvas id="bu_pv" width="720" height="300" role="img" aria-label="The whole record"></canvas></div>' +
             '<div id="bu_raw_note" class="bu-status"' + pane('data') + '></div>' +
             // ── ② well, depth and completion ──
@@ -533,7 +537,7 @@
             _ftxt('bu_wo', 'Workover / stimulation dates (YYYY-MM-DD, …)', nd + ' maxlength="400" placeholder="2026-05-14, 2026-08-02"').replace('class="fg-item"', 'class="fg-item bu-two"') +
             '</div><div id="bu_perf_note" class="bu-status"></div></div>' +
             // ── analysis settings (More ▾) ──
-            '<div class="card" id="bu_card_set"' + pane('settings') + ' data-help="data"><div class="card-title wts-vh">Settings</div><div class="bu-set-in"><div class="bu-set-hd rp-skip"><b id="bu_set_h">Analysis settings</b>' + _wb('bu_set_x', '×', 'wts-b--ic', ' aria-label="Close the analysis settings"') + '</div><div class="fg wts-line">' +
+            '<div class="card" id="bu_card_set"' + pane('settings') + ' data-help="alerts"><div class="card-title wts-vh">Settings</div><div class="bu-set-in"><div class="bu-set-hd rp-skip"><b id="bu_set_h">Analysis settings</b>' + _wb('bu_set_x', '×', 'wts-b--ic', ' aria-label="Close the analysis settings"') + '</div><div class="fg wts-line">' +
             _fchk('bu_adv', 'Show advanced settings', false) +
             _fsel('bu_t_enabled', 'Trend and alerts', [['auto', 'Automatic (off for rate tables or tests less than a day apart)'], ['on', 'On'], ['off', 'Off']], 'auto').replace('class="fg-item"', 'class="fg-item bu-full"') +
             '</div><div id="bu_lim_home"><div class="bu-lim" id="bu_lim"><div class="fg wts-line">' + _fnum('bu_t_delta') + _fnum('bu_t_abs') + '</div></div></div>' +
@@ -562,7 +566,7 @@
             '<div class="card" id="bu_sign"' + pane('review') + '><div class="fg wts-line">' + _ftxt('bu_eng', 'Engineer', nd + ' maxlength="80" autocomplete="off"') + '</div><div class="rp-skip"><div class="fg wts-line">' +
             _ftxt('bu_so_name', 'Signed by', nd + ' maxlength="80" autocomplete="off"') + _ftxt('bu_so_role', 'Role', nd + ' maxlength="80" autocomplete="off"') +
             '<div class="fg-item bu-chk" data-no-persist><label for="bu_so_ok"><input type="checkbox" id="bu_so_ok"> I have reviewed the analysis and the findings</label></div>' +
-            '<div class="fg-item bu-chk" data-no-persist><label for="bu_so_ack"><input type="checkbox" id="bu_so_ack"> I have reviewed the confirmed skin alert(s)</label></div>' +
+            '<div class="fg-item bu-chk" data-no-persist><label for="bu_so_ack"><input type="checkbox" id="bu_so_ack"> I have reviewed the confirmed skin alert(s) (needed when an alert is confirmed)</label></div>' +
             '</div><div class="bu-btns">' + _wb('bu_so_sign', 'Sign off', 'wts-b--main', ' disabled') + _wb('bu_so_unsign', 'Withdraw sign-off', '', ' disabled') + '</div>' +
             '<div id="bu_so_status" class="bu-status" role="status"></div></div></div>' +
             '<div class="card rp-skip" id="bu_card_ask"' + pane('review') + '><label class="wts-vh" for="bu_qa_q">Ask about the analysis</label><input type="text" id="bu_qa_q"' + np + nd + ' maxlength="300" placeholder="Ask about the analysis: why this model? What if h is 20 % higher?" autocomplete="off">' + _wb('bu_qa_go', 'Ask', '', ' disabled') +
@@ -603,8 +607,8 @@
     // Every card and every result box carries data-wts-pane; a closed one stays in the page with height 0, so the report, the
     // autosave and the charts read it as before. Without the page kit (smoke stub) the page is one long page.
     var DAY = 86400000;
-    var _tabs = null, _trendTabs = null, _setOpen = false, _asking = false, _limT = 0, _rdTok = 0, _touchWas = null, _pasteA = false, _pvKey = '', _fitQ = 0;
-    var TYP_SYM = { h: 'h', phi: 'φ', mu: 'μ', B: 'B', ct: 'c_t', rw: 'r_w', sg: 'γ_g', T_F: 'T', Bw: 'B_w', muw: 'μ_w' };
+    var _tabs = null, _trendTabs = null, _setOpen = false, _asking = false, _limT = 0, _rdTok = 0, _touchWas = null, _pasteA = false, _pvKey = '', _fitQ = 0, _srcOpen = false, _msgRec = false;
+    var TYP_SYM = { h: 'h', phi: 'φ', mu: 'μ', B: 'B', ct: 'ct', rw: 'rw', sg: 'gravity', T_F: 'T', Bw: 'Bw', muw: 'μw' };
     function _ui() { return G.WTS_ui && typeof G.WTS_ui.menu === 'function' ? G.WTS_ui : null; }
     function _person(e) { return !!(e && (e.isTrusted || (e.detail && e.detail.user))); }
     function _say(text, undo) { var K = _ui(); if (K && text) K.done(text, undo ? { undo: undo } : undefined); }
@@ -640,7 +644,7 @@
         var tip = function (n, x) { return !x || !x.status || x.status === 'none' ? n + ' alert: none' : n + ' alert ' + x.status + (x.confirmedAt || x.raisedAt ? ' at ' + (x.confirmedAt || x.raisedAt) : ''); };
         var se = last && last.result.sErr && _fin(last.result.sErr.value) ? ' ± ' + _nf(last.result.sErr.value, 2) : '', cf = last && last.result.confidence ? String(last.result.confidence.headline || '—') : '—';
         var stt = _status2(), n = (def || []).length, L = [
-            { label: 'Latest skin', value: _fin(f.S) ? _nf(f.S, 2) + se : '—', st: lv(al.absolute), open: 'trend', title: (last ? last.id + ' of ' + (last.date || '') + '. ' : '') + tip('Absolute', al.absolute) },
+            { label: 'Skin', value: _fin(f.S) ? _nf(f.S, 2) + se : '—', st: lv(al.absolute), open: 'trend', title: (last ? 'Latest build-up, ' + last.id + ' of ' + (last.date || '') + '. ' : '') + tip('Absolute', al.absolute) },
             { label: 'Skin change', value: _fin(f.S) && bS !== null ? (f.S - bS > 0 ? '+' : '') + _nf(f.S - bS, 2) : '—', st: lv(al.delta), open: 'trend', title: tip('Delta', al.delta) },
             { label: 'k', value: _fin(f.k) ? fmt(f.k, 'permeability', 1) : '—', open: 'tests', title: last ? 'Permeability of ' + last.id : '' },
             { label: 'Status', value: _isStale ? 'Draft, stale' : stt === 'SIGNED' ? 'Signed off' : stt === 'CHANGED' ? 'Changed since' : 'Draft', st: stt === 'SIGNED' && !_isStale ? 'ok' : stt === 'CHANGED' ? 'warn' : null, open: 'review', title: stt === 'SIGNED' ? 'Signed off ' + String((_st.signoff && _st.signoff.at) || '').slice(0, 10) : 'Not signed off' }];
@@ -650,7 +654,7 @@
         L.forEach(function (x) { x.old = _isStale; if (_isStale && x.st === 'ok') x.st = null; });
         K.answers(host, L, function (o) { if (o === 'typical') _toTypical(); else _show(o); });
     }
-    function _toTypical() { var d = _defaulted(), el = d.length ? _byId(DEFAULTED_KEYS[d[0]]) : null; _show('well'); if (el && G.WTS_panes) G.WTS_panes.reveal(el, { focus: true }); }
+    function _toTypical() { var d = _defaulted(), el = d.length ? _byId(DEFAULTED_KEYS[d[0]]) : null; _show('well'); if (el && G.WTS_panes) { G.WTS_panes.reveal(el, { focus: true }); el.__again = true; } }      // __again (page kit): the next press into it marks the number too
     // the fields nobody typed
     function _markTypical(def) {
         Object.keys(DEFAULTED_KEYS).forEach(function (k) {
@@ -671,9 +675,9 @@
         if (b.classList) { b.classList.toggle('wts-b--stop', !!_run); b.classList.toggle('wts-b--main', !_run && (!_hasA() || _isStale)); }
     }
     // Everything that hangs on the state: called after each change of data, inputs or results.
-    function _sync() {
+    function _sync(g) {
         if (!_root()) return;
-        var def = _defaulted();
+        var def = g ? g.input.well.defaulted || [] : _defaulted();
         _markTypical(def); _tabState(def); _answers(def); _runButton(def);
         var pr = _byId('bu_progress');
         if (pr && !_run && !pr.textContent && _hasA()) _idle();
@@ -712,7 +716,7 @@
             return [{ id: 'oil', label: 'Example: oil well', hint: '9 build-ups', why: why, run: function () { _loadDemo('oil'); } }, { id: 'gas', label: 'Example: gas well', hint: 'two rate levels', why: why, run: function () { _loadDemo('gas'); } }];
         },
         take: function () {
-            var own = { id: 'prism_well', label: 'PRiSM well inputs', hint: 'h, φ, μ, B, c_t, r_w', why: typeof G.PRiSM_getWell === 'function' ? null : 'Not in this version', run: _copyPrismWell };
+            var own = { id: 'prism_well', label: 'PRiSM well inputs', hint: 'h, φ, μ, B, ct, rw', why: typeof G.PRiSM_getWell === 'function' ? null : 'Not in this version', run: _copyPrismWell };
             return [own].concat(G.WTS_takeFrom && G.WTS_takeFrom.menu ? G.WTS_takeFrom.menu(PG_KEY) : []);
         },
         send: function () {
@@ -761,10 +765,16 @@
             var h = _byId(id); if (!h) return;
             if (!on) { if (h.innerHTML) h.innerHTML = ''; return; }
             if (h.children && h.children.length) return;
-            rows.forEach(function (r) { var b = document.createElement('button'); b.type = 'button'; b.className = 'wts-b'; b.innerHTML = '<span></span>'; b.firstChild.textContent = r.label; b.setAttribute('data-act', 'start-' + r.id); if (r.why) { b.disabled = true; b.title = r.why; } b.addEventListener('click', function () { r.run(b); }); h.appendChild(b); });
+            rows.forEach(function (r) { var b = document.createElement('button'); b.type = 'button'; b.className = 'wts-b'; b.innerHTML = '<span></span><small></small>'; b.firstChild.textContent = r.label; b.lastChild.textContent = r.hint || ''; b.setAttribute('data-act', 'start-' + r.id); if (r.why) { b.disabled = true; b.title = r.why; } b.addEventListener('click', function () { r.run(b); }); h.appendChild(b); });
         };
-        var g = !_mem.record && !(a && a.record), r = !_mem.allocation && !_mem.rateTable && !(a && a.rates);
-        put('bu_g_start', PG.menus.gauge(), g && _val('bu_src') === 'file'); put('bu_a_start', PG.menus.rates().slice(0, 2), r && _val('bu_rate_mode') === 'daily' && !_pasteA);
+        var g = !_mem.record && !(a && a.record) && _val('bu_src') === 'file', r = !_mem.allocation && !_mem.rateTable && !(a && a.rates) && _val('bu_rate_mode') === 'daily' && !_pasteA;
+        // what is in use, when the line of the last read is empty (after a reload)
+        var have = function (id, st, t) { var h = _byId(id), s = _byId(st); if (h) h.textContent = s && s.textContent.trim() && s.textContent.indexOf('Rate-table mode') !== 0 ? '' : t; }, rec = _mem.record || (a && a.record), al = _mem.allocation;
+        have('bu_g_have', 'bu_g_status', rec ? 'In use: ' + (rec.name || 'gauge data') + (rec.n ? ', ' + _nf(rec.n, 0) + ' samples' : '') : '');
+        have('bu_a_have', 'bu_a_status', _val('bu_rate_mode') === 'table' ? (_mem.rateTable ? 'In use: rate table, ' + _nf(_mem.rateTable.length, 0) + ' steps' : '') : al && al.rows ? 'In use: ' + _nf(al.rows.length, 0) + ' days of allocation' : '');
+        put('bu_g_start', PG.menus.gauge(), g); put('bu_a_start', PG.menus.rates().slice(0, 2), r);
+        // the two lines Source and File say the same as the buttons: closed until one is used (they stay in the report)
+        [['bu_g_src', g], ['bu_a_src', r]].forEach(function (x) { var e = _byId(x[0]), off = x[1] && !_srcOpen && !!_tabs; if (!e || !e.classList) return; e.classList.toggle('wts-pane-off', off); if (off) { e.setAttribute('inert', ''); e.setAttribute('aria-hidden', 'true'); } else { e.removeAttribute('inert'); e.removeAttribute('aria-hidden'); } });
     }
 
     // ── the whole record on ① ─────────────────────────────────────────
@@ -783,13 +793,14 @@
         if (!rec && a) { _rateChart(cv, a); return; }
         var t0 = rec.t[0], pr = [], rq = [], ev = [], step = Math.max(1, Math.ceil(rec.n / 1500));
         for (var i = 0; i < rec.n; i += step) pr.push({ x: (rec.t[i] - t0) / DAY, y: _cv(rec.p[i], 'pressure') });
-        var ys = pr.map(function (p) { return p.y; }), lo = _aMin(ys), hi = _aMax(ys), gas = _val('bu_fluid') === 'gas', inj = _val('bu_fluid') === 'water_inj', q = [];
-        if (_val('bu_rate_mode') === 'table' && _mem.rateTable) _mem.rateTable.forEach(function (r, k, l) { q.push([r.t_ms, r.q]); if (l[k + 1]) q.push([l[k + 1].t_ms, r.q]); });
+        var ys = pr.map(function (p) { return p.y; }), lo = _aMin(ys), hi = _aMax(ys), gas = _val('bu_fluid') === 'gas', inj = _val('bu_fluid') === 'water_inj', q = [], days = same && a.rates && a.rates.days, cat = gas ? 'gasRateSmall' : 'liquidRate';
+        if (days && days.length) days.forEach(function (d) { if (_fin(d.q)) q.push([d.t0_ms, d.q], [d.t1_ms, d.q]); });
+        else if (_val('bu_rate_mode') === 'table' && _mem.rateTable) _mem.rateTable.forEach(function (r, k, l) { q.push([r.t_ms, r.q]); if (l[k + 1]) q.push([l[k + 1].t_ms, r.q]); });
         else ((_mem.allocation && _mem.allocation.rows) || []).forEach(function (r) { var d = Date.parse(String(r.date) + 'T12:00:00Z'), v = gas ? r.gas : inj ? r.water : r.oil; if (_fin(d) && _fin(v)) q.push([d - DAY / 2, v], [d + DAY / 2, v]); });      // a day is a step
         var qm = q.reduce(function (m, x) { return _fin(x[1]) && x[1] > m ? x[1] : m; }, 0), span = (rec.t[rec.n - 1] - t0) / DAY;
         q.forEach(function (x) { var d = (x[0] - t0) / DAY; if (qm > 0 && _fin(x[1]) && d >= -1 && d <= span + 1) rq.push({ x: d, y: lo + x[1] / qm * (hi - lo) * 0.9 }); });
         if (same) (a.tests || []).forEach(function (t) { if (t && _fin(t.tc_ms) && _fin(t.pwf0)) ev.push({ x: (t.tc_ms - t0) / DAY, y: _cv(t.pwf0, 'pressure') }); });
-        B.plot.trend(cv, { datasets: [{ label: 'Gauge pressure', color: '#58a6ff', data: pr, points: false, width: 1.2 }, { label: 'Rate (scaled, maximum ' + _nf(_cv(qm, gas ? 'gasRateSmall' : 'liquidRate'), 0) + ' ' + _ul(gas ? 'gasRateSmall' : 'liquidRate') + ')', color: '#3fb950', data: rq, points: false, width: 1.5 }, { label: 'Closings found', color: '#f0883e', data: ev, points: true, width: 0.01 }],
+        B.plot.trend(cv, { datasets: [{ label: 'Gauge pressure', color: '#58a6ff', data: pr, points: false, width: 1.2 }, { label: days && days.length ? 'Rate (scaled, maximum ' + _nf(_cv(qm, cat), 0) + ' ' + _ul(cat) + ')' : _val('bu_rate_mode') === 'table' ? 'Rate (scaled to the height)' : 'Volume of the day (scaled to the height)', color: '#3fb950', data: rq, points: false, width: 1.5 }, { label: 'Closings found', color: '#f0883e', data: ev, points: true, width: 0.01 }],
             xLabel: 'Days since the first sample', yLabel: 'Pressure (' + _ul('pressureA') + ')' });
     }
 
@@ -882,7 +893,7 @@
             if (!_st.missingTests && kinds.indexOf('c') === -1 && _wantedCharts(_st.analysis).S4.length) { late = true; var suf = g.id ? '_' + g.id : ''; ['bu_ch_ll', 'bu_ch_sl'].forEach(function (c) { charts.push({ id: c + suf, block: null }); P.c += _canvasHtml(c + suf); }); }
             g.b.forEach(function (b) {
                 var h = _blockHtml(b, 'S4', charts);
-                if (b.kind === 'table') P.k += _fold('', /reasons/.test(b.id || '') ? 'Why this label' : 'Models compared', h);
+                if (b.kind === 'table') P.k += _fold('', /reasons/.test(b.id || '') ? 'Why this label' : 'Models compared', h, /reasons/.test(b.id || '') ? 'bu_reasons' : 'bu_models');
                 else P[b.kind === 'chart' ? 'c' : b.kind === 'kv' ? 'k' : 'n'] += h;
             });
             return '<div class="bu-grp" data-grp="' + _esc(id) + '"><div class="bu-det">' + P.k + '</div>' + (late ? P.n : '') + '<div class="bu-chs">' + P.c + '</div>' + (late ? '' : P.n) + '</div>';      // charts the report has no block for stand after its texts, as before
@@ -903,7 +914,7 @@
         });
         var have = {}; charts.slice(n).forEach(function (c) { have[String(c.id).toLowerCase()] = 1; });
         _wantedCharts(_st.analysis).S5.forEach(function (id) { if (have[id.toLowerCase()]) return; charts.push({ id: id, block: null }); more += _s5Chart(_canvasHtml(id), id); });
-        return '<div class="bu-tl">' + ch + '</div><div class="bu-tr"><div id="bu_lim_slot"></div>' + rest + '</div>' + (more ? '<div class="bu-tl">' + more + '</div>' : '');
+        return '<div class="bu-tl">' + ch + '</div><div class="bu-tr" data-help="alerts"><div id="bu_lim_slot"></div>' + rest + '</div>' + (more ? '<div class="bu-tl">' + more + '</div>' : '');
     }
     function _s5Chart(h, id) {
         var k = String(id).toLowerCase().replace('bu_ch_', '');
@@ -921,7 +932,7 @@
         return '<div class="rbox' + (fold ? ' bu-foldbox' : '') + '" id="bu_s_' + _esc(id) + '" data-sec="' + _esc(id) + '" data-wts-pane="' + (PANE_OF[id] || 'report') + '">' +
             (id === 'S9' || id === 'S1' ? _wb('', 'Show evidence', 'bu-evb rp-skip', ' data-act="evidence"') : '') + '<div class="rbox-title' + (vh ? ' wts-vh' : '') + '" tabindex="-1">' + t + '</div>' + inner + '</div>';
     }
-    var FOLD_REP = { S2: 1, S6: 1, S10: 1, S12: 1 }, _foIs = {};      // ⑥: long lists, open on a wide page, closed on a phone until somebody opens them
+    var FOLD_REP = { S2: 1, S6: 1, S10: 1, S12: 1 }, _foIs = {};      // ⑥: long lists; only the first one is open, on a phone none, until somebody opens them
     var F_KEY = { bu_f_S3: 'bu_events', bu_f_S8: 'bu_limits', bu_more_checks: 'bu_checks', bu_robust_f: 'bu_robust' };
     function _folds(root) {
         var K = _ui(); if (!K || !root || !root.querySelectorAll) return;
@@ -929,7 +940,7 @@
             if (f.__bu) return; f.__bu = 1;
             var tb = f.querySelectorAll('tbody tr').length, rows = f.querySelectorAll('.rrow').length, id = f.id;
             var sum = id === 'bu_g_fold' ? _gSum : id === 'bu_a_fold' ? _aSum : id === 'bu_f_S3' ? function () { var a = _st && _st.analysis; return a ? (a.events || []).length + ' events' : ''; } : function () { return tb ? tb + (tb === 1 ? ' row' : ' rows') : rows ? rows + ' lines' : ''; };
-            f.__buF = K.fold(f, { key: F_KEY[id], sum: sum, open: FOLD_REP[id.slice(5)] ? (_own(_foIs, id) ? _foIs[id] : !(typeof document !== 'undefined' && document.querySelector('.main[data-w=s]'))) : false, onOpen: function (on) { _foIs[id] = on; if (on) _fit(); } });
+            f.__buF = K.fold(f, { key: F_KEY[id] || f.getAttribute('data-key') || undefined, sum: sum, open: FOLD_REP[id.slice(5)] ? (_own(_foIs, id) ? _foIs[id] : id === 'bu_f_S2' && !(typeof document !== 'undefined' && document.querySelector('.main[data-w=s]'))) : false, onOpen: function (on) { _foIs[id] = on; if (on) _fit(); } });
         });
     }
     function _optText(id) { var e = _byId(id), o = e && e.options ? e.options[e.selectedIndex] : null; return o ? String(o.text || o.textContent || '').trim() : ''; }
@@ -951,7 +962,7 @@
         var s5 = _byId('bu_s_S5'), host = _byId('bu_sub5');
         if (s5 && host && G.WTS_panes && s5.querySelectorAll) {
             var have = S5T.filter(function (x) { return s5.querySelector('[data-wts-view="' + x[0] + '"]'); });
-            _trendTabs = have.length ? G.WTS_panes(s5, { key: 'bu_trend', sub: true, host: host, label: 'Second chart', attr: 'data-wts-view', tabs: have.map(function (x) { return { id: x[0], label: x[1] }; }), onOpen: function () { _fit(); } }) : null;
+            _trendTabs = have.length ? G.WTS_panes(s5, { key: 'bu_trend', sub: true, host: host, label: 'Second chart', attr: 'data-wts-view', tabs: have.map(function (x) { return { id: x[0], label: x[1], help: 'trend' }; }), onOpen: function () { _fit(); } }) : null;
         }
         if (_tabs) _tabs.refresh();
     }
@@ -1005,11 +1016,12 @@
         ['bu_g_map', 'bu_a_map'].forEach(function (id) { var e = _byId(id); maps[id] = e ? { d: e.style.display, o: [].map.call(e.querySelectorAll('select'), function (s) { return [s.id, s.innerHTML, s.value]; }) } : null; });
         return { wid: _wellId(), f: f, mem: cp(_mem), st: Object.assign(cp(_st), { touched: cp(_st.touched), zones: cp(_st.zones), uiSel: cp(_st.uiSel) }), g: h('bu_g_status'), a: h('bu_a_status'), am: _byId('bu_a_status') ? _byId('bu_a_status').getAttribute('data-msg') : null, w: h('bu_well_status'), maps: maps, paste: _pasteA };
     }
+    function _writeBack(e, v) { var U = G.WTS_units; if (e.type === 'number' && v !== '' && _fin(+v) && U && U.applyCanonical && U.applyCanonical(e, +v) !== null) return; e.value = v; }
     function _unshot(s) {
         if (!_root() || _wellId() !== s.wid) { _say('Nothing was undone: another well is open'); return; }
         _cancelRun(); _rdTok++; _st = s.st; _mem = s.mem; _idxCache = null; _pasteA = s.paste;
         Object.keys(s.maps).forEach(function (id) { var e = _byId(id), m = s.maps[id]; if (!e || !m) return; e.style.display = m.d; m.o.forEach(function (o) { var x = _byId(o[0]); if (x) { x.innerHTML = o[1]; x.value = o[2]; } }); });
-        _canonRun(function () { Object.keys(s.f).forEach(function (id) { var e = _byId(id); if (!e || /^bu_[ga]_c[a-zA-Z]$/.test(id)) return; if (e.type === 'checkbox') e.checked = s.f[id]; else if (String(e.value) !== s.f[id]) e.value = s.f[id]; }); });
+        _canonRun(function () { Object.keys(s.f).forEach(function (id) { var e = _byId(id); if (!e || /^bu_[ga]_c[a-zA-Z]$/.test(id)) return; if (e.type === 'checkbox') e.checked = s.f[id]; else if (String(e.value) !== s.f[id]) _writeBack(e, s.f[id]); }); });
         var put = function (id, h) { var e = _byId(id); if (e) e.innerHTML = h; }; put('bu_g_status', s.g); put('bu_a_status', s.a); put('bu_well_status', s.w);
         var as = _byId('bu_a_status'); if (as) { if (s.am) as.setAttribute('data-msg', s.am); else as.removeAttribute('data-msg'); }
         if (_hasA() || _st.pageHash) { _save(); _rawAgain(); } else { var S = _store(); if (S && typeof S.saveState === 'function' && S.loadState && S.loadState()) _save(); }
@@ -1027,16 +1039,25 @@
     // Own data comes over an example: what the example had set and nobody changed goes, with its rates or its pressures.
     function _dropDemo(keep) {
         var d = _st && _st.uiSel && _st.uiSel.demo; if (!d) return false;
-        _canonRun(function () { Object.keys(d.f).forEach(function (id) { var e = _byId(id), x = d.f[id]; if (!e) return; var v = e.type === 'checkbox' ? e.checked : String(e.value); if (v !== x[1] && !(_fin(+v) && v !== '' && Math.abs(+v - +x[1]) <= 1e-6 * Math.abs(+x[1]))) return; if (e.type === 'checkbox') e.checked = x[0]; else e.value = x[0]; if (!x[2]) delete _st.touched[id]; }); });
-        if (keep !== 'rates') { _mem.allocation = null; _mem.allocText = null; var as = _byId('bu_a_status'); if (as) { as.innerHTML = ''; as.removeAttribute('data-msg'); } }
-        if (keep !== 'gauge') { _mem.record = null; _mem.rateTable = null; _mem.recordText = null; _status('bu_g_status', '', ''); }
+        _canonRun(function () { Object.keys(d.f).forEach(function (id) { var e = _byId(id), x = d.f[id]; if (!e) return; var v = e.type === 'checkbox' ? e.checked : String(e.value); if (v !== x[1] && !(_fin(+v) && v !== '' && Math.abs(+v - +x[1]) <= 1e-6 * Math.abs(+x[1]))) return; if (e.type === 'checkbox') e.checked = x[0]; else _writeBack(e, x[0]); if (!x[2]) delete _st.touched[id]; }); });
+        if (keep !== 'rates') { _mem.allocation = null; _mem.noAlloc = true; _mem.allocText = null; var as = _byId('bu_a_status'); if (as) { as.innerHTML = ''; as.removeAttribute('data-msg'); } }
+        if (keep !== 'gauge') { _mem.record = null; _mem.newRec = true; _mem.rateTable = null; _mem.recordText = null; _status('bu_g_status', '', ''); }
         _st.overrides = []; delete _st.uiSel.demo; return true;
+    }
+
+    function _entry(e) { var U = G.WTS_units; return e.type === 'number' && U && U.entryNow ? U.entryNow(e) : null; }
+    // a finished entry is the new value to come back to; Esc before that gives the old one back
+    function _keep(t) { if (_touchWas && _touchWas.id === t.id && _st) _touchWas = { id: t.id, t: !!_st.touched[t.id], b: _entry(t) }; }
+    function _escBack(t) {
+        var w = _touchWas, U = G.WTS_units, now = w && w.id === t.id && w.b ? _entry(t) : null; if (!now || now.v === w.b.v || !U.entryBack) return false;
+        U.entryBack(t, false, w.b); if (!w.t && _st) delete _st.touched[t.id];
+        if (t.select) t.select(); t.__again = true; _checkStale(); return true;
     }
 
     // ── the parts of the page kit ─────────────────────────────────────
     function _mount() {
         var root = _root(), K = _ui(), U = G.WTS_units;
-        _tabs = _trendTabs = null; _setOpen = _asking = false; _pvKey = ''; _pasteA = false; _touchWas = null;
+        _tabs = _trendTabs = null; _setOpen = _asking = false; _pvKey = ''; _pasteA = false; _touchWas = null; _srcOpen = _msgRec = false;
         if (!root || !K || !G.WTS_panes || !root.querySelector) return;
         var need = _hasA, why = 'Press Analyse first';
         _tabs = G.WTS_panes(root, { key: PG_KEY, host: _byId('bu_bar'), label: 'Build-up Surveillance', tabs: [
@@ -1047,9 +1068,9 @@
         [['bu_take_btn', 'take'], ['bu_send_btn', 'send'], ['bu_more_btn', 'more'], ['bu_g_imp', 'gauge'], ['bu_a_imp', 'rates'], ['bu_col_btn', 'columns']].forEach(function (m) { var b = _byId(m[0]); if (b) K.menu(b, b.nextElementSibling, { rows: PG.menus[m[1]] }); });
         _folds(root); K.markOnPress(root);
         if (U && typeof U.unitButtons === 'function') U.unitButtons(root);
-        root.addEventListener('focusin', function (e) { var t = e.target; if (t && t.id && _st) _touchWas = { id: t.id, t: !!_st.touched[t.id] }; });
+        root.addEventListener('focusin', function (e) { var t = e.target; if (t && t.id && _st) _touchWas = { id: t.id, t: !!_st.touched[t.id], b: _entry(t) }; });
         root.addEventListener('wts:entry-undone', function (e) { var t = e.target; if (t && _touchWas && _touchWas.id === t.id && !_touchWas.t && _st) { delete _st.touched[t.id]; _checkStale(); } });
-        root.addEventListener('wts:reveal', function (e) { var t = e.target; if (t && t.closest && t.closest('#bu_card_set') && !_setOpen && _tabs) { if (t.closest('#bu_lim')) return; _setBox(true); } });
+        root.addEventListener('wts:reveal', function (e) { var t = e.target; if (t && t.closest && t.closest('#bu_g_src,#bu_a_src') && !_srcOpen) { _srcOpen = true; _starts(); } if (t && t.closest && t.closest('#bu_card_set') && !_setOpen && _tabs) { _setBox(true); } });
         root.addEventListener('dragover', function (e) { var h = e.target.closest && e.target.closest('.bu-half'); if (!h || !e.dataTransfer || [].indexOf.call(e.dataTransfer.types || [], 'Files') === -1) return; e.preventDefault(); h.classList.add('is-drop'); });
         root.addEventListener('dragleave', function (e) { var h = e.target.closest && e.target.closest('.bu-half'); if (h && !h.contains(e.relatedTarget)) h.classList.remove('is-drop'); });
         root.addEventListener('drop', function (e) {
@@ -1104,7 +1125,6 @@
             if (as && rate === 'table' && !as.getAttribute('data-msg')) as.textContent = 'Rate-table mode: rates come from the rate column of the gauge data.';
             else if (as && rate === 'daily' && !as.getAttribute('data-msg')) as.textContent = '';
         }
-        var ak = _byId('bu_so_ack'), al = _st && _st.analysis && _st.analysis.trend && _st.analysis.trend.alerts; if (ak) _vis('bu_so_ack', !!(al && ((al.delta && al.delta.status === 'confirmed') || (al.absolute && al.absolute.status === 'confirmed'))));
         _foldSums(); _buttons();
     }
     function _setText(id, t) { var e = _byId(id); if (e && e.textContent !== t) e.textContent = t; }
@@ -1482,7 +1502,7 @@
         var b = _byId('bu_stale'), res = _byId('bu_res'), K = _ui();
         if (b && b.style) b.style.display = _isStale ? '' : 'none';
         if (res && res.classList) { if (_isStale) res.classList.add('bu-stale'); else res.classList.remove('bu-stale'); }
-        _setSub(); _sync();
+        _setSub(); _sync(g);
         if (K && res && res.querySelectorAll) K.stale(_isStale, { why: _isStale ? _why(g) : '', boxes: res.querySelectorAll('.rbox') });
         if (!quiet && was !== _isStale) _snap();
         return _isStale;
@@ -1648,7 +1668,9 @@
             if (!_st.review && typeof R.run === 'function' && !_st.missingTests) _st.review = R.run(a, _idx());
             if (_st.missingTests && !_st.review) return _fallbackReport(a, DETAIL_MISSING);
             // the evidence index of the stored analysis (the view only adds settings.report, which no evidence quotes)
-            return R.report(_viewAnalysis(a), _st.review, _auditList(), _st.signoff || null, fmt, { idx: _idx() });
+            // selected: the picked test (until 6.4 it was not handed over: numbers of the latest test stood beside the charts of the picked one)
+            var va = _viewAnalysis(a);
+            return R.report(va, _st.review, _auditList(), _st.signoff || null, fmt, { idx: _idx(), selected: va.settings.report.selected });
         } catch (e) {
             if (!_st.missingTests && typeof console !== 'undefined' && console.error) console.error('[buildup] report failed', e);
             return _fallbackReport(a, _st.missingTests ? DETAIL_MISSING : 'The report could not be built from this analysis; press Analyse to recompute it.');
@@ -2082,7 +2104,7 @@
     function _clearErr() {
         var r = _root();
         if (r) _each(r.querySelectorAll('.input-err'), function (el) { el.classList.remove('input-err'); });
-        var v = _byId('bu_val'); if (v) v.innerHTML = '';
+        _status('bu_val', '', '');
     }
     function _showErr(g) {
         g.bad.forEach(function (id) { var e = _byId(id); if (e && e.classList) e.classList.add('input-err'); });
@@ -2093,7 +2115,7 @@
     }
     function _cancelRun() { if (_run) _run.cancelled = true; }
     // the first bad field comes into view, on whichever tab it stands
-    function _toBad(id) { var e = _byId(id); if (e && G.WTS_panes && typeof G.WTS_panes.reveal === 'function') G.WTS_panes.reveal(e, { focus: true }); if (e && _tabs) { var p = _tabs.paneOf(e); if (p) _tabs.mark(p, 'bad', 'An input is not right'); } }
+    function _toBad(id) { var e = _byId(id); if (e && G.WTS_panes && typeof G.WTS_panes.reveal === 'function') { G.WTS_panes.reveal(e, { focus: true }); e.__again = true; } if (e && _tabs) { var p = _tabs.paneOf(e); if (p) _tabs.mark(p, 'bad', 'An input is not right'); } }
     function _noData(text) { _status('bu_val', 'bad', text); _show('data'); if (_tabs) _tabs.mark('data', 'bad', 'Gauge data is missing'); }
     function _shouldCancel(run, root) {
         return function () { return run.cancelled || !root.isConnected || run.token !== _token || _wellId() !== run.wellId; };
@@ -2240,7 +2262,6 @@
                 _emitUpdated();
                 if (!_root()) return;
                 _snap();
-                _run = _run === run ? null : _run; _idle(); _buttons();
                 // from ① or ②: the trend with three tests or more, else the tests. Somebody who stands in a result stays there, with the focus where it is
                 if (_tabs && ['data', 'well'].indexOf(_tabs.id()) === -1) return;
                 var to = _interpreted().length >= 3 && _seriesOf(analysis).length ? 'trend' : 'tests', t = _byId(to === 'trend' ? 'bu_s_S5' : 'bu_s_S4');
@@ -2263,12 +2284,15 @@
             onProgress: function (f, lab) { if (k < units.length && _root()) _status('bu_progress', '', 'Analysing… 100 % — ' + (lab || '')); }
         }).then(function () {
             if (_run === run) _run = null;
+            if (_root()) _idle();
+            if (_msgRec && _ui()) { _msgRec = false; _ui().done(null); }
             _buttons();
             _jobDone(analysis, wellId);   // 5.1 (C51-6): once, after the last unit (never on cancel: a cancelled drive rejects)
             return analysis;
         }, function (e) {
             if (k >= 2) {             // applied and saved: a later stop only skips the render
                 if (_run === run) _run = null;
+                if (_root()) _idle();
                 _buttons();
                 return analysis;
             }
@@ -2387,7 +2411,7 @@
     function _setRecord(rec, rateTable, name, hasRate, unitNote) {
         _ensure();
         if (rec.source !== 'demo' && _dropDemo('gauge')) _say('The example is taken out: this is your data now');
-        _mem.record = rec;
+        _mem.record = rec; _mem.newRec = true;
         _mem.rateTable = _compactRates(rateTable);
         _mem.rawChecked = true;
         var rn = _byId('bu_raw_note'); if (rn) rn.textContent = '';
@@ -2760,6 +2784,7 @@
             if (rec && rec.hashVerified === true && cur && cur.record && rec.hash && rec.hash === cur.record.hash) {
                 _mem.record = rec; _mem.rawChecked = true;
                 _mem.rawStored = { hash: rec.hash, as: (typeof S.engine === 'function' && S.engine() === 'idb') ? 'idb' : 'memory' };
+                _sync();
                 return;
             }
             _mem.rawChecked = true;
@@ -2946,7 +2971,7 @@
         _checkStale();
         _renderResults({ charts: false });
         _status('bu_progress', 'warn', 'Override recorded: press Analyse to apply it (only the affected tests are re-run).');
-        _say('Recorded. Press Analyse to apply it');
+        _say('Recorded. Press Analyse to apply it'); _msgRec = true;
         _dlgClose();          // after the re-render: focus returns to the new Actions… button of the row
     }
 
@@ -2965,7 +2990,7 @@
         var alS = (a.trend && a.trend.alerts) || {}, conf = [];
         if (alS.delta && alS.delta.status === 'confirmed') conf.push('delta' + (alS.delta.confirmedAt ? ' at ' + alS.delta.confirmedAt : ''));
         if (alS.absolute && alS.absolute.status === 'confirmed') conf.push('absolute' + (alS.absolute.confirmedAt ? ' at ' + alS.absolute.confirmedAt : ''));
-        if (conf.length && !_checked('bu_so_ack')) { _status('bu_so_status', 'bad', 'Skin alert confirmed (' + conf.join(', ') + '): tick "I have reviewed the confirmed skin alert(s)" before sign-off.'); _vis('bu_so_ack', true); return; }
+        if (conf.length && !_checked('bu_so_ack')) { _status('bu_so_status', 'bad', 'Skin alert confirmed (' + conf.join(', ') + '): tick "I have reviewed the confirmed skin alert(s)" before sign-off.'); return; }
         // A chain that does not verify (S10 ⚠) blocks a sign-off until the analysis has been re-run after the damaged entry.
         var ast = _auditStatus();
         if (ast && ast.state === 'broken' && !(_fin(ast.lastRunSeq) && _fin(ast.brokenAt) && ast.lastRunSeq > ast.brokenAt)) {
@@ -3202,7 +3227,8 @@
         if (!t || !t.id) return;
         if (t.id === 'bu_dlg_act') { _dlgFields(); return; }
         if (_inDialog(t)) return;
-        if (_person(e) && NUM[t.id] && _refuseBad(t)) return;
+        if (_person(e) && NUM[t.id] && _refuseBad(t)) { _keep(t); return; }
+        _keep(t);
         if (t.id === 'bu_g_file' && t.files && t.files[0]) { _val('bu_src') === 'file' || (_byId('bu_src').value = 'file'); _loadGauge(); return; }
         if (t.id === 'bu_a_file' && t.files && t.files[0]) { var pb = _byId('bu_a_paste'); if (pb) pb.value = ''; _pasteA = false; _loadAlloc(); return; }
         if (/^bu_(t_delta|t_abs)$/.test(t.id) && _person(e)) _limitsLater();
@@ -3282,6 +3308,8 @@
             var l = [].slice.call(tr.parentNode.querySelectorAll('tr[data-test]')), n = e.key === 'Home' ? 0 : e.key === 'End' ? l.length - 1 : Math.max(0, Math.min(l.length - 1, l.indexOf(tr) + (dn ? 1 : -1)));
             e.preventDefault(); _selectTest(l[n].getAttribute('data-test'), { keep: true }); l[n].focus({ preventScroll: true }); if (l[n].scrollIntoView) l[n].scrollIntoView({ block: 'nearest' }); return;
         }
+        if (e.key === 'Enter' && e.target && NUM[e.target.id] && !_inDialog(e.target)) { var en = e.target; setTimeout(function () { if (typeof document !== 'undefined' && document.activeElement === en && en.select) { en.select(); en.__again = true; } }, 0); }      // set: the next digits take its place
+        if (e.key === 'Escape' && e.target && NUM[e.target.id] && !_inDialog(e.target) && _escBack(e.target)) { e.preventDefault(); e.stopPropagation(); return; }
         if (tr && e.key === 'Enter') { e.preventDefault(); _dlgOpen({ kind: 'test', test: tr.getAttribute('data-test') }, tr); return; }
         if (_setOpen && e.target && e.target.closest && e.target.closest('#bu_card_set')) {
             if (e.key === 'Escape' && !e.defaultPrevented) { e.preventDefault(); _setBox(false); return; }

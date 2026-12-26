@@ -125322,6 +125322,7 @@ G.PRiSM_report_internal = { fmt: _fmt, skinFromInputs: _skinFromInputs, bourdet:
 //   • 48-calc-help-safety
 //   • 48-calc-help-simcourse
 //   • 48-calc-help-start
+//   • 48-calc-help-t-buildup
 //   • 48-calc-help-t-metering
 //   • 48-calc-help-t-prism
 //   • 48-calc-help-t-process
@@ -138177,7 +138178,7 @@ return { guides: g };
 var G = (typeof window !== 'undefined') ? window : globalThis;
 G.WTS_helpContent = G.WTS_helpContent || { guides: {}, factories: [] };
 G.WTS_helpContent.factories = G.WTS_helpContent.factories || [];
-G.WTS_helpContent.factories.push({ group: 'production', routes: ['wellperf', 'welldyn', 'gasdeliv', 'oilipr', 'gaslift', 'buildup'], build: function () {
+G.WTS_helpContent.factories.push({ group: 'production', routes: ['wellperf', 'welldyn', 'gasdeliv', 'oilipr', 'gaslift'], build: function () {
 var V = 'v3.3.2', NC = 'the Calculate button';
 function sel(n, s) { return { sel: s, n: n }; }
 function inp(label, id, def, text) { var o = { label: label }; if (id) o.id = id; if (def) o.def = def; if (text) o.text = text; return o; }
@@ -138460,60 +138461,7 @@ var gaslift = {
   crop('system', '#gl_root > .card:nth-child(2)', 'Gas Lift System card', 'Gas Lift System', [sel(2, '#gl_pso')]), res('#gl_res .rbox', 'Point of injection and the lift verdict', 'Default well', [sel(3, '#gl_res .rbox')])]
 };
 
-var buildup = {
-  route: 'buildup', reviewed: 'v5.1', reviewedSrc: '8338f9c8', units: 'dual',
-  keywords: ['build-up', 'shut-in', 'permanent gauge', 'skin trend', 'sign-off'],
-  purpose: 'Finds the shut-ins in permanent-gauge data, interprets each build-up and trends [[glossary#skin|skin]], k, [[glossary#pstar|p*]] and PI.',
-  what: ['Each build-up gets an [[glossary#iarf|IARF]] window, semilog line, model match, S_err and confidence label. Alerts flag a skin change.',
-  'Partial rate cuts are listed, not interpreted; **Open this build-up in PRiSM** to deconvolve.'],
-  when: ['When new permanent-gauge data arrive.', 'To decide on a stimulation from the skin trend.'],
-  steps: [open('Build-up Surveillance'), 'Enter your name in **Engineer**. Pick the **Gauge data source** ① and load it (or **Demo data**, **Load demo**).',
-  'In **Rates**, load the daily allocation or a rate table.', { t: 'Fill **Well and fluid** ② (gas: gravity, temperature, impurities).', shot: 'well' },
-  { t: 'Select **Analyse**; read the Summary, tests, trend and review.', shot: 'res' }, 'Decide the findings (Actions…), then sign off under **Sign-off**.'],
-  inputs: [B('Engineer', 'eng', null, 'For overrides and sign-off.'), B('Gauge data source', 'src', 'File (CSV or text)'), B('Demo', 'demo_kind', 'Oil producer'),
-  B('Gauge file', 'g_file', null, 'Time (or date, time) and pressure. .xlsx: first sheet with time and pressure.'), B('Historian tag', 'h_tag', null, 'From [[historian]].'), B('Time format', 'g_tfmt', 'Detect automatically'),
-  B('Gauge time zone', 'g_tz'), B('Pressure unit in the file', 'g_punit', 'From the header'), B('Rate source', 'rate_mode', 'Daily allocation'),
-  B('Allocation file', 'a_file', null, 'Date, oil, gas, water, hours.'), B('History before the data', 'hist_mode', 'Unknown', 'Unknown: p* range.'), B('Well type', 'fluid', 'Oil producer'),
-  B('Net pay h', 'h', '{{50|length}}'), B('Porosity', 'phi', '0.15'), B('Viscosity', 'mu', '{{1|viscosity}}'), B('Formation volume factor', 'B', '1.2'),
-  B('Total compressibility', 'ct', '{{12|compressibilityMicro}}'), B('Wellbore radius rw', 'rw', '{{0.3|length}}'), inp('Drainage radius', null, null, 'Blank: r_inv, a lower bound.'),
-  B('Bubble point, blank = not checked', 'pb'), B('Gas specific gravity', 'sg', null, 'Gas: sets Z and m(p).'), B('Reservoir temperature', 'tres'),
-  B('CO2', 'co2', null, 'mol %, as H2S and N2.'), B('H2S', 'h2s'), B('N2', 'n2'), B('Use pseudo-time for the build-up', 'ptime'), B('Dew point, blank = none', 'pdew'),
-  B('Depth correction', 'dep_on', null, 'p* at the datum.'), B('Gauge depth TVD', 'dep_g'), B('Datum depth TVD', 'dep_d'), B('Static gradient', 'dep_grad'),
-  B('Flowing gradient, blank = static', 'dep_gradf'), B('Workover / stimulation dates', 'wo', null, 'Each starts a new baseline.'),
-  B('Delta skin alert', 't_delta', '2', 'Rise above the baseline.'), B('Absolute skin alert', 't_abs', '5'), B('Add a missed shut-in…', 'ev_add', null, 'The next Analyse interprets it.'),
-  B('Action', 'dlg_act', null, 'Actions… by a test or finding: exclude, window, model, closing time, accept.'),
-  B('IARF window start, shut-in time', 'dlg_t0'), B('IARF window end, shut-in time', 'dlg_t1'), B('Reason', 'dlg_reason', null, 'Kept in the audit trail.'),
-  B('Signed by', 'so_name'), B('Open this build-up in PRiSM', 'open_prism'), B('Copy for your AI assistant', 'ai_copy')],
-  notDocumented: [{ pattern: '^bu_(demo_load|g_(paste|load)|a_load|run|so_sign)$', why: 'buttons named in the steps' },
-  { pattern: '^bu_(patm|tz_reset|p_load|h_(from|to|load)|g_(t0|tzoff|tzname|ct|cp|cT|cq))$', why: 'gauge loader details' },
-  { pattern: '^bu_(a_(paste|gunit|dayfirst|wcond|cd|co|cg|cw|ch)|pd_.*|hist_(date|cumo|cumg))$', why: 'allocation options' },
-  { pattern: '^bu_(re|rs|api|mo|bw|muw|alloc_acc|drift|well_prism)$|^bu_cmp_', why: 'Drainage radius (row above); optional data' },
-  { pattern: '^bu_(adv|rep_detail|t_(enabled|base|basevar|confirm|price))$|^bu_[dis]_|^bu_sr_', why: 'Settings: calibrated defaults' },
-  { pattern: '^bu_(cancel|test_sel|val_run)$|^bu_qa_|^bu_dlg_(x|model|time|cancel|ok)$|^bu_so_(role|ok|unsign|ack)$|^bu_ai_(deid|free|dl)$', why: 'result tools, rest of the dialog' }],
-  outputs: [o('Summary', 'Latest and baseline skin, change, k, labels, onset.'), o('Build-up tests', 'Per test: IARF grade, k, S, S_err, C, model.'),
-  o('Trend and alerts', 'Skin, k, p* and PI against time.'), o('Automated rule-based review', 'Findings and an evidence check.')],
-  verdicts: [vd('✓', 'samples from', 'Gauge data read.'), vd('✓', 'days of allocation', 'Allocation read.'), vd('⚠', 'lines skipped', 'Check those lines.'),
-  vd('✓', 'Demo allocation', 'Demo rates loaded.'), vd('⚠', 'Inputs changed', 'Select Analyse again.'), vd('✓', 'Analysis complete:', 'Read the Summary.'),
-  vd('✗', 'Delta skin alert confirmed', 'Confirmed rise: check for damage.'), vd('✗', 'Absolute skin alert on', 'Confirmed: consider a stimulation.'),
-  vd('⚠', 'provisional', 'Confirm with the next build-up.'), vd('⚠', 'possible', 'Check the low-confidence tests.'), vd('✓', ': none (threshold', 'No alert.'),
-  vd('⚠', 'no trend available', 'Too few tests to trend.'), vd('⚠', 'Gauge noise is correlated', 'S_err and labels may be optimistic.'), vd('⚠', 'data gap', 'Check the record there.'),
-  vd('⚠', 'Gauge resolution', 'σ is limited by the gauge.'), vd('✓', 'Data quality checks passed', 'Data adequate.'),
-  vd('✓', 'Automated rule-based review', 'Read the minor findings.'), vd('⚠', 'Automated rule-based review', 'Decide the major findings.'),
-  vd('✗', 'Automated rule-based review', 'Decide each critical finding.'), vd('⚠', 'review has not been run', 'Select Analyse.'),
-  vd('✓', 'Evidence check', 'Quoted values agree.'), vd('✗', 'Evidence check', 'Analyse again; sign-off is blocked.'),
-  vd('⚠', 'DRAFT — not signed off', 'Decide the findings, sign off.'), vd('⚠', 'DRAFT — changed', 'Review, sign off again.'),
-  vd('✓', 'Signed off by', 'The hash identifies the result.'), vd('⚠', 'Audit trail does not verify', 'Analyse, then sign off again.')],
-  example: { title: 'What Analyse needs', setup: ['Select Analyse with no gauge data.'],
-  result: ['Analyse stops: load gauge data first.'], check: { kind: 'compute', fn: 'WTS_buildup_compute', input: {}, expect: { ok: false, code: 'NO_DATA' } } },
-  tips: ['Load the allocation: rates set Δq and superposition time.'], pitfalls: ['No build-up shorter than 10 h is labelled high.'],
-  refs: [rf('Bourdet (1989)', 'derivative'), rf('Papatzacos (1987)', 'geometric skin')],
-  related: ['prism', 'historian', 'oilipr'],
-  shots: [view('Build-up Surveillance with Data sources', [sel(1, '#bu_src')]),
-  crop('well', '#bu_card_well', 'Well and fluid card', 'Well and fluid', [sel(2, '#bu_fluid')]),
-  res('#bu_s_S1', 'Summary of the oil demo: skin, baseline, alerts', 'The oil demo after Analyse', null, [{ action: 'buildupDemo', args: 'oil' }, { click: '#bu_run' }, { waitFor: '#bu_res[data-done="1"]' }])]
-};
-
-return { guides: { wellperf: wellperf, welldyn: welldyn, gasdeliv: gasdeliv, oilipr: oilipr, gaslift: gaslift, buildup: buildup } };
+return { guides: { wellperf: wellperf, welldyn: welldyn, gasdeliv: gasdeliv, oilipr: oilipr, gaslift: gaslift } };
 } });
 })();
 
@@ -139326,6 +139274,125 @@ return { start: start, tasks: tasks, glossary: glossary, faq: faq };
 })();
 
 // ─── END 48-calc-help-start ─────────────────────────────────────────────
+
+
+// ═══════════════════════════════════════════════════════════════════════
+// ─── BEGIN 48-calc-help-t-buildup ───────────────────────────────────────────
+// ═══════════════════════════════════════════════════════════════════════
+// Help topics (docs/UI-PLAN.md 6.1, 6.2): Build-up Surveillance, 7 topics, one per tab and one for the alert limits and the analysis settings.
+// The tabs of the page name them with data-help. Rows: topicOf() in 49-calc-help.js; tests/help-topics.test.js opens every tab and compares.
+(function () {
+'use strict';
+var G = (typeof window !== 'undefined') ? window : globalThis;
+G.WTS_helpContent = G.WTS_helpContent || { guides: {}, factories: [] };
+G.WTS_helpContent.factories = G.WTS_helpContent.factories || [];
+G.WTS_helpContent.factories.push({ group: 't-buildup', routes: ['buildup'], build: function () {
+function F(l) { return l.map(function (r) { var a = r.split('~'); return [a[1], 'bu_' + a[0], '', a[2], a[3]].join('~'); }); }      // rows 'id~label~default~text'
+function flow(n) { return { kind: 'flow', name: n }; }      // done on the page by tests/_help63-keys.js
+var DEMO = [{ action: 'buildupDemo', args: 'oil' }, { click: '#bu_run' }, { waitFor: '#bu_res[data-done="1"]' }], EX = 'Load the oil example: **More ▾**, then **Example: oil well**. Press **Analyse**.';
+return { guides: { buildup: { route: 'buildup', reviewed: 'v6.5', reviewedSrc: '00000000', units: 'dual',
+keywords: ['build-up', 'shut-in', 'fall-off', 'permanent gauge', 'skin trend', 'sign-off', 'pressure transient'],
+purpose: 'Finds the shut-ins in permanent-gauge data, interprets each build-up and follows [[glossary#skin|skin]], k and [[glossary#pstar|p*]] over time.',
+notDocumented: [['^bu_a_(cd|co|cg|cw|ch)$|^bu_g_(ct|cp|cT|cq)$', 'the columns of the table that was read: explained under Columns, units, time zone'], ['^bu_(ai_free|so_ack)$', 'said by the tick itself'], ['^bu_sr_(phi|ct|rw|B|mu|q)$', 'explained with Net pay h of the same list']].map(function (x) { return { pattern: x[0], why: x[1] }; }),
+boldExempt: [],
+refs: ['Bourdet, D. et al. (1989) — pressure derivative with the superposition time', 'Papatzacos (1987) — geometric skin of a well that is open in part'],
+related: ['prism', 'historian', 'oilipr', 'wellperf'],
+shots: [
+{ id: 'view', view: 'desktop', target: null, alt: 'Build-up Surveillance with the oil example loaded: gauge pressure left, rates right, the whole record under them', caption: 'Data, with the oil example', setup: [{ action: 'buildupDemo', args: 'oil' }] },
+{ id: 'view', view: 'phone', target: null, alt: 'The same page on a phone', caption: 'Data on a phone', setup: [{ action: 'buildupDemo', args: 'oil' }] },
+{ id: 'well', view: 'desktop', target: '#bu_card_well', alt: 'Well and fluid: twelve fields in rows', caption: 'Well and fluid', setup: [{ action: 'buildupDemo', args: 'oil' }, { click: '[data-wts-tab="well"]' }] },
+{ id: 'res', view: 'desktop', target: '#bu_s_S5', alt: 'Trend: the skin against time with the two alert limits, k under it, the alerts at the right', caption: 'Trend of the oil example', setup: DEMO }],
+topics: [
+
+{ id: 'data', title: 'Data: pressures and rates', alias: ['quick', 'start'], shots: ['view'], keywords: ['gauge file', 'allocation', 'csv', 'xlsx', 'paste', 'historian', 'time zone', 'psig', 'cumulative before the data'],
+quick: ['Press **From a file…** under **Gauge pressure** and choose the gauge file. It is read at once.', 'Press **Allocation file…** under **Rates** and choose the daily volumes.', 'Look at the line with the ✓ and at the picture of the whole record. Do the closings stand where you expect them?',
+'Press **Analyse**. The first time, the page shows the well values nobody typed. Type yours.', 'Press the orange button again. The skin trend opens.'],
+inputs: F(['src~Gauge data source~File~Where the pressures come from. **Import ▾** picks the source and reads it in one press.', 'g_file~Gauge file~~A table with time and pressure: csv, txt or a workbook (.xlsx). Date and time may stand in two columns. You can also drop the file on the page.', 'g_paste~Paste gauge data~~Copy the table with its heading and paste it here.',
+'h_tag~Historian tag~~A pressure tag of [[historian]] on this device.', 'h_from~Historian data from~30 days back~In the time zone of the gauge.', 'h_to~Historian data to~now~Leave it blank for all data up to now.', 'demo_kind~Demo~Oil producer~An example to try the page: oil with a rising skin, or gas with two rate levels.',
+'g_tfmt~Time format~Detect automatically~Choose it when day and month were mixed up, or when the times are elapsed hours.', 'g_t0~Start of elapsed time~1 January 2026~Only for a table with elapsed time: the clock time of its zero.', 'g_tz~Gauge time zone~this device~The zone the gauge clock runs in. A wrong zone moves the shut-ins against the daily rates.', 'g_tzoff~Gauge fixed offset from UTC~0~Hours, for a gauge clock that never changes to summer time.', 'g_tzname~Zone in use~~The zone in use. It is kept with the analysis, so another computer reads the same times.',
+'g_punit~Pressure unit in the file~From the header~When the heading names no unit, the numbers are taken as psia and the page says so.', 'patm~Atmospheric pressure~{{14.696|pressureBase}}~Added to gauge pressures. At a high site type the pressure of the site.',
+'rate_mode~Rate source~Daily allocation~Daily volumes, or a rate column beside the pressures.', 'a_file~Allocation file~~One row per day: date, oil, gas, water, hours on line.', 'a_paste~Paste daily allocation~~The same table, copied from a spreadsheet.', 'a_gunit~Gas volume unit~Mscf~Of the gas column.', 'a_dayfirst~Dates are day-first~off~For dates like 05/03/2026 that mean 5 March.', 'a_wcond~Water column is condensed water~off~Gas wells: water that condensed from the gas and is no formation water.',
+'pd_start~Production day starts at~{{0|number}}~The hour at which the daily volumes begin, often 6.', 'pd_tz~Production-day time zone~this device~The zone of the daily report.', 'pd_tzoff~Production-day fixed offset from UTC~0~Hours.', 'pd_tzname~Zone in use~~The zone in use.',
+'hist_mode~History before the data~Unknown~What the well produced before the first day of the table. Unknown gives a range for p*, no single value.', 'hist_date~Production start~~The day the well came on.', 'hist_cumo~Cumulative liquid before the data~~From the production report.', 'hist_cumg~Cumulative gas before the data~~From the production report.']),
+outputs: ['The line under the heading~What was read, from which file and in which unit.', 'The whole record~Pressure, the volume of each day as steps, and after the analysis a dot at each closing.', 'Columns, units, time zone~Opens by itself when the read is doubtful. Correct the columns there, then **Read again**.'],
+verdicts: ['✓~samples from~The pressures are in. Compare the number of samples with the file.', '✓~days of allocation~The rates are in.', '⚠~lines skipped~Look at these lines of the file: the date or a number could not be read.', '✓~Demo allocation~The rates of the example.', '⚠~No unit in the pressure header~Look at the first pressures. Are they gauge? Choose the unit and press **Read again**.', '⚠~Press Read again~A column or a unit was changed after the read. The record is still the old one.', '✗~Load gauge data first~There is nothing to analyse yet.', '✗~could not be read~The sentence names the reason. Save the sheet as csv when a workbook is refused.'],
+method: ['A shut-in is found by the sudden rise of the pressure. Rates are needed too: they give the rate before the closing and the history of the well.', 'Samples with the same time are averaged. Rows without a valid time or pressure are left out.', 'Own data takes the example out: its rates and its well values go, values you typed stay.'],
+limits: ['A workbook that counts its days from 1904 is refused. Save that sheet as csv.', 'The raw record is kept on this device. In a project file it is only as far as the size allows.'],
+example: { title: 'The oil example', noLoad: 1, setup: ['**More ▾**, **Example: oil well**.'], result: ['80,137 samples are read and 135 days of allocation, with the production start 5 January 2026.', '**Undo** in the message brings your own data back.'], check: flow('data') },
+problems: ['The pressures look 14.7 psi too low~The file holds gauge pressures. Choose psig under **Columns, units, time zone** and press **Read again**.', 'Only a few samples came out~The time column is probably the wrong one, or the date stands alone in it. Pick the right column.', 'Must the rates start before the pressures?~Better yes. The longer the rate history, the better p* and the skin.'], related: ['historian'] },
+
+{ id: 'well', title: 'Well, depth and completion', alias: ['fluid', 'typical'], shots: ['well'], keywords: ['typical values', 'net pay', 'compressibility', 'bubble point', 'datum', 'workover', 'partial penetration', 'gas gravity'],
+quick: ['Look for the yellow ⚠: these fields hold a typical value that nobody typed.', 'Type the values of your well and press Enter, or press **Take from ▾** and **PRiSM well inputs**.', 'Tick **Depth correction** when the gauge hangs far above the reservoir.', 'Type the dates of stimulations and workovers. Each one starts a new baseline for the skin.', 'Press **Analyse**. The button is orange while the results are older than the inputs.'],
+inputs: F(['fluid~Well type~Oil producer~Decides which fields count. Gas works with pseudo-pressure, an injector gives fall-offs.', 'h~Net pay h~{{50|length}}~From the logs. Skin and k both change with it: twice the h gives half the k.', 'phi~Porosity~0.15~From the logs. It enters the skin.', 'mu~Viscosity~{{1|viscosity}}~At reservoir conditions, from the PVT report. k changes with it.', 'B~Formation volume factor~1.2~Reservoir volume per stock-tank volume, from the PVT report.', 'ct~Total compressibility~{{12|compressibilityMicro}}~Oil, water, gas and rock together. The most uncertain value of the skin.', 'rw~Wellbore radius rw~{{0.3|length}}~Half the bit size, not the casing.',
+'re~Drainage radius~blank~For the average pressure and the PI. Blank: the distance the test has seen counts as a lower bound.', 'pb~Bubble point~blank~Then the page checks whether the pressure at the sand face fell below it.', 'rs~Solution GOR~blank~Goes to the report beside the bubble point.', 'sg~Gas specific gravity~0.65~Air is 1. It sets Z and the pseudo-pressure.', 'tres~Reservoir temperature~{{200|temperature}}~Gas wells only.', 'co2~CO2~0~mol %. With H2S and N2 at most 100 together.', 'h2s~H2S~0~mol %.', 'n2~N2~0~mol %.', 'ptime~Use pseudo-time for the build-up~off~For a gas well at low pressure, where viscosity and compressibility change during the shut-in.',
+'pdew~Dew point~blank~A pressure below it is named in the review.', 'api~Condensate gravity~blank~Adds the condensate to the gas rate.', 'mo~Condensate molecular weight~blank~Leave it blank: it comes from the gravity.', 'bw~Water formation volume factor~1.02~Injectors.', 'muw~Water viscosity~{{0.5|viscosity}}~Injectors, at reservoir temperature.', 'alloc_acc~Allocation accuracy~5~In per cent. It goes into the uncertainty of the skin.', 'drift~Gauge drift~{{0.01|pressurePerDay}}~From the data sheet of the gauge.',
+'dep_on~Depth correction~off~Brings p* and the flowing pressure from the gauge to the datum.', 'dep_g~Gauge depth TVD~~From the completion diagram.', 'dep_d~Datum depth TVD~~The depth at which the pressures of the field are compared.', 'dep_grad~Static gradient~{{0.35|pressureGradient}}~Of the column between gauge and datum, well shut in.', 'dep_gradf~Flowing gradient~as static~Of the flowing column.',
+'cmp_on~Completion data~off~Splits the skin into damage and the part that comes from the shape of the well.', 'cmp_hp~Open interval~net pay~The perforated length.', 'cmp_htop~Top of reservoir to top of interval~0~The distance from the top of the sand to the first perforation.', 'cmp_theta~Well deviation~0~In degrees through the reservoir. A deviated well has a negative part of skin.', 'cmp_kvlo~Vertical to horizontal permeability kv/kh, low~0.1~The lower end of what you expect.', 'cmp_kvhi~Vertical to horizontal permeability kv/kh, high~1~The upper end. Both give a range of the mechanical skin.', 'wo~Workover / stimulation dates~blank~Year-month-day, with a comma between them.']),
+outputs: ['⚠ in front of a name~A typical value. It changes skin and k like any other number.', 'typical values, over the tabs~Says on every tab which ones are left. A press on it brings you here.', 'Inputs left at default~The same list for the report.'],
+verdicts: ['✓~Copied from the PRiSM well inputs~These values are yours now, their ⚠ is gone.', '✗~Check these inputs before Analyse~The first field that is not right is open. The sentence names its limits.'],
+method: ['k follows from the slope of the straight line with q, B, μ and h. The skin uses φ, ct and rw as well.', 'An impossible value is refused and the old one comes back.', 'A changed value does not work the analysis out again by itself: the results stay, grey, until **Analyse**.'],
+limits: ['The skin of the perforations is not split off: its table of coefficients is not verified.', 'One set of fluid values holds for the whole record.'],
+example: { title: 'What a wrong net pay does', noLoad: 1, setup: [EX, 'Change **Net pay h** from {{50|length}} to {{84|length}} and press **Analyse** again.'], result: ['k of the last build-up falls from {{44.1|permeability|1}} to {{26.3|permeability|1}}: k times h stays the same.', 'The skin only goes from 7.55 to 7.81, because h stands in it under a logarithm.'], check: flow('well') },
+problems: ['I typed the typical value because it is right~Then it is yours: the ⚠ goes as soon as you press Enter.', 'PRiSM values are grey in the box~PRiSM itself only assumes them. Type them there or here.', 'Which value matters most?~h and μ for k, ct and φ for the skin. The report lists the share of each input under **Uncertainty**.'], related: ['prism'] },
+
+{ id: 'tests', title: 'Tests: each build-up', alias: ['override', 'dialog'], shots: [], keywords: ['IARF', 'log-log', 'semilog', 'exclude', 'closing time', 'window', 'model', 'missed shut-in', 'confidence label'],
+quick: ['Press a row of the table, or use the arrow keys. Its two plots and its numbers stand under and beside it.', 'Look at the derivative in the green window: it should be flat there.', 'Is something wrong with a build-up? Press **⋯** in its row and pick what to do.', 'Type a reason and press **OK**, then **Analyse**. Only the changed build-ups are worked out again.', 'A shut-in is missing? Press **Add a missed shut-in…** and type its closing time.'],
+inputs: F(['test_sel~Test shown in detail~Latest test~The same as a press on its row. The report prints this one, or all of them.', 'dlg_act~Action~Exclude this test~Exclude or include, set the window, force a model, drop the shut-in, set the closing time. A finding can be accepted, rejected or noted.', 'dlg_t0~IARF window start, shut-in time~as found~The flat part of the derivative begins here, in hours after the closing.', 'dlg_t1~IARF window end, shut-in time~as found~At least 20 % later than the start.', 'dlg_model~Model~as chosen~Homogeneous, sealing fault, radial composite or closed circle.', 'dlg_time~Closing time~as found~In the time zone of the gauge.', 'dlg_reason~Reason~~At least 5 characters. It stands in the audit trail.', 'dlg_who~Your name~~Asked once, then kept as Engineer.']),
+outputs: ['Hours, Δq~Length of the shut-in and the rate before it.', 'IARF~How good the flat part of the derivative is: good, fair or none. [[glossary#iarf|IARF]] is the time in which the reservoir answers like an endless one.', 'k, S, ±~Permeability, skin and the uncertainty of the skin.', 'Label k/S · test~How far k and S, and the whole test, can be trusted. See Confidence calibration on the tab Report.', 'Models compared, Why this label~The other models that were tried and the rules that lowered the label.', 'Events, rates by day~Every pressure event with its kind, also those that were too short or only a cut of the rate.', 'Columns ▾~Shows storage, model and other columns.'],
+verdicts: ['✓~interpreted as build-up~The shut-in you added was found and worked out.', '⚠~no build-up was interpreted~The shut-in you added is too short or was not confirmed. Look at the closing time.', '⚠~Override recorded~Press **Analyse**, then it counts.', '✗~A reason of at least 5 characters~Say in a few words why. The report prints it.', '✗~Enter your name~The audit trail needs to know who changed something.'],
+method: ['Each build-up is read on the derivative of the superposition time, so the rates before it count.', 'The straight line and the match of a model are worked out separately and compared. When they do not agree, the label falls.', 'Another model is only tried when a rule asks for it, and only kept when it fits clearly better.'],
+limits: ['Cuts of the rate without a full shut-in are listed, not interpreted. Open such a case in [[prism]].', 'A build-up shorter than 10 h never gets the label high.', 'Dual porosity, fractures and layers are named when they show, not worked out.'],
+example: { title: 'An older build-up', noLoad: 1, setup: [EX, 'Open **Tests** and press the row B5.'], result: ['The shut-in of 26 February took 30 h. k is {{45.5|permeability|1}} and the skin 1.59, long before the rise to 7.55.'], check: flow('tests') },
+problems: ['The pressure jumps in the build-up~Somebody opened a valve. Exclude the test, or set the end of the window before the jump.', 'The label is low on every test~Look at **Why this label**. Often the shut-ins are too short: the rows name the hours a good one needs.', 'I want to undo an exclusion~Press **⋯** in the row again and pick **Include this test**, or remove the override.'], related: ['prism'] },
+
+{ id: 'trend', title: 'Trend: skin over time', alias: ['skin'], shots: ['res'], keywords: ['skin trend', 'onset', 'forecast', 'PI ratio', 'production at stake', 'overlay', 'depletion', 'baseline'],
+quick: ['Read the upper picture: the skin of every build-up against time, with its uncertainty.', 'Compare it with the two dashed limits. Above the yellow one the skin has risen, above the red one it is high.', 'Look at k under it. Is k steady? Then the change is near the well and a stimulation can help.', 'Press **All build-ups**: the flat parts lie on each other when the reservoir has not changed.', 'Read at the right since when, how fast and how much production is at stake.'],
+inputs: [],
+outputs: ['Baseline~The mean skin of the first good build-ups, three as set. A workover starts a new one.', 'Onset~The day the skin began to rise, with its range.', 'Recent trend~Rise per 30 days over the last tests.', 'Forecast~When the skin reaches the absolute limit, if it goes on like this. Not shown when it is already above.', 'Pressure drop across the skin~The part of the drawdown that is lost at the well.', 'PI ratio and production at stake~The productivity now against a clean well, and the rate a repair could give back.', 'k, p*, PI ratio, Sandface pressure, All build-ups~The second picture. The report prints all of them.', 'More checks~k steady or not, depletion, bubble point, mechanical skin, tests left out as low.'],
+verdicts: ['✗~Delta skin alert confirmed~The skin rose against the baseline and the next test confirms it. Look for damage: scale, fines, wax.', '✗~Absolute skin alert on~The skin itself is high. Think of a stimulation.', '⚠~provisional~One test says so. Wait for the next build-up before you spend money.', '⚠~possible~Only tests with a low label say so.', '✓~: none (threshold~No alert.', '⚠~no trend available~Fewer than three good tests, or the trend is switched off in the analysis settings.'],
+method: ['Only tests with a label of medium or better make the trend. Low ones are drawn as open circles.', 'The alert counts from the next test on, so one bad test does not raise it.', 'With completion data the absolute alert looks at the mechanical skin, without the part of the well shape.'],
+limits: ['An error in h or ct moves every skin by the same amount. The change is then still right, the level is not.', 'The production at stake is an estimate for steady flow, not a forecast.'],
+example: { title: 'The rise in the oil example', noLoad: 1, setup: [EX], result: ['The skin rises from 0.91 to 7.55. The delta alert is confirmed at B9, the absolute one at B10.', 'The rise began about 20 February 2026. k stays steady near {{44.4|permeability|1}}.'], check: flow('trend') },
+problems: ['k and skin rise together~Then the thickness or the rate is probably wrong, or the reservoir has changed. Look at the overlay.', 'Every point has the same colour as before the workover~Type the date of the workover on the tab **Well**, then **Analyse**.', 'No forecast~The line says why: too few tests, no rise, or the limit is passed.'], related: ['wellperf', 'oilipr'] },
+
+{ id: 'review', title: 'Review and sign-off', alias: ['sign', 'ask'], shots: [], keywords: ['finding', 'accept', 'reject', 'audit trail', 'signature', 'evidence', 'question'],
+quick: ['Read the list of findings. Critical and major ones need a decision before the sign-off.', 'Press **Actions…** in a row and choose accept, reject or a note.', 'Type **Engineer** and **Signed by**, tick that you have reviewed it.', 'A confirmed skin alert has its own tick.', 'Press **Sign off**. The state over the tabs then reads Signed off.'],
+inputs: F(['eng~Engineer~~Your name. It stands in the report and at every action in the audit trail.', 'so_name~Signed by~~The person who answers for the result.', 'so_role~Role~~For example reservoir engineer.', 'so_ok~I have reviewed the analysis and the findings~off~The statement of the signature.', 'qa_q~Ask about the analysis~~Plain words: why this model, why this label, what if h is 20 % higher. The answer comes from the numbers of the page.']),
+outputs: ['Findings~Each rule that fired, how serious it is, which tests it means and what was decided.', 'Evidence check~Every number the report quotes is read again and compared.', 'Recommendations~What the rules advise.', 'Show evidence~Brings the short tags of the sources back, for example T2 for the delta alert.'],
+verdicts: ['✓~Automated rule-based review~Nothing serious. Read the minor findings.', '⚠~Automated rule-based review~There are major findings: decide each of them.', '✗~Automated rule-based review~There are critical findings: decide each of them, better correct the cause.', '✓~Evidence check~All quoted numbers agree with the analysis.', '✗~Evidence check~Press **Analyse** again. Until then no sign-off.', '⚠~DRAFT — not signed off~Decide the findings, then sign.', '⚠~DRAFT — changed~Something changed after the signature. Look at it and sign again.', '✓~Signed off by~The code beside the name belongs to exactly these numbers.', '✗~Decide the open findings first~The sentence names them.', '⚠~review has not been run~Press **Analyse**.', '⚠~Audit trail does not verify~An entry was changed from outside. Analyse again, then sign.'],
+method: ['The rules look at the analysis from outside: they work k and skin out again on a second way and compare.', 'A decision stays with its finding while the numbers of the finding stay the same.', 'The signature is worked out from inputs, results and decisions. It shows any later change.'],
+limits: ['The review looks for contradictions. It does not know your reservoir.', 'The signature proves that nothing changed, not who signed.'],
+example: { title: 'What the review of the oil example says', noLoad: 1, setup: [EX, 'Open **Review**.'], result: ['No critical and no major finding, 4 minor ones and 1 suggestion: look at the well as a candidate for a stimulation.'], check: flow('review') },
+problems: ['Sign off is refused~The sentence under the button names what is missing: a finding, a tick, or a fresh analysis.', 'I signed too early~Press **Withdraw sign-off** and give a reason. Both stand in the audit trail.', 'The question was not understood~Name a test or a value, for example “Why is the confidence medium for B11?”.'] },
+
+{ id: 'report', title: 'Report and export', alias: ['export', 'ai'], shots: [], keywords: ['PDF', 'summary', 'assistant', 'de-identify', 'calibration', 'hash', 'uncertainty'],
+quick: ['Look through the summary: this is what the first page of the report says.', 'Choose under **Tests in detail** whether the picked test or all of them are printed.', 'Press **PDF** in the header. The report holds every tab, also those that are not open.', 'For a short text press **Copy for your AI assistant** and paste it there yourself.'],
+inputs: F(['rep_detail~Test detail in the report~Selected test~All tests: up to 12, each with its two plots.', 'ai_deid~De-identify~on~Names of wells and persons are taken out of the text.']),
+outputs: ['Data and quality~Noise, gaps, drift and tide of the record, and the settings that were used.', 'Uncertainty~What the uncertainty of each skin is made of, and which input matters most.', 'Audit trail and reproducibility~Who did what and when, and the codes of inputs and results.', 'Confidence calibration~How often a label was right in synthetic build-ups with a known answer.'],
+verdicts: ['⚠~Gauge noise is correlated~The uncertainty may be too small. Look at the gauge.', '⚠~data gap~A hole in the record. Look at the build-ups beside it.', '⚠~Gauge resolution~The steps of the gauge are larger than its noise.', '✓~Data quality checks passed~The record is good enough.', '✓~Copied: paste it~The text is in the clipboard. The app sent nothing.', '✓~cases as expected~The program gives the results it gave when it was released.', '⚠~cases as expected~Some cases differ: tell us the seeds that are listed.'],
+method: ['The report is made from the page, so it always shows the numbers you see.', 'The same inputs give the same codes on every computer.', 'The 24-case check works 24 build-ups with a known answer out on this computer and compares them.'],
+limits: ['The app sends no text to an assistant. You copy it yourself.', 'Free text (notes, reasons, file names) is only in the summary when you tick it.'],
+example: { title: 'All tests in the report', noLoad: 1, setup: [EX, 'Open **Report** and choose **All tests (up to 12)** under **Tests in detail**.'], result: ['The report now holds the two plots of all 9 build-ups.'], check: flow('report') },
+problems: ['The report says that the inputs changed~Press **Analyse** first, then make the report.', 'The report is too long~Choose **Selected test**, or take a template with fewer sections in the header.', 'The plots are missing~The stored build-ups are not on this computer. Read the gauge file again and press **Analyse**.'], related: ['prism'] },
+
+{ id: 'alerts', title: 'Alert limits and analysis settings', alias: ['settings', 'limits'], shots: [], keywords: ['delta alert', 'absolute alert', 'threshold', 'detection', 'Bourdet smoothing', 'rival models', 'settings', 'advanced'],
+quick: ['The two limits stand at the right of the tab **Trend**. Type a number and press Enter.', 'The analysis runs again by itself with the new limit.', 'Everything else: **More ▾**, then **Analysis settings…**. The usual values are calibrated, change them only for a reason.', 'Press **Close**, then **Analyse**.'],
+inputs: F(['t_delta~Delta skin alert~2~Raise an alert when the skin stands this much above the baseline.', 't_abs~Absolute skin alert~5~Raise an alert when the skin itself is above this.', 'adv~Show advanced settings~off~Prints the settings below in the report. They count with and without the tick.', 't_enabled~Trend and alerts~Automatic~Off for rate tables and for tests less than a day apart.',
+'d_win~Detection window~5~Minutes. The rise of the pressure is looked for in this time.', 'd_rise~Minimum rise~{{5|pressure}}~A smaller step is no shut-in.', 'd_sig~Rise in noise units~10~The step also has to be this many times the noise.', 'd_persist~Persistence~30~Minutes the higher pressure has to last.', 'd_mindur~Minimum duration~2~Hours. Shorter shut-ins are listed only.', 'd_gapn~Gap~5~So many missing samples count as a hole in the record.', 'd_spike~Spikes~Off~Mark single wrong samples, or take them out.', 'd_partial~Classify partial rate cuts~on~Keeps cuts of the rate apart from full shut-ins.',
+'i_L~Bourdet smoothing L~0.1~In log cycles. More gives a smoother derivative that hides short features.', 'i_band~IARF band~10~Per cent the derivative may leave the flat line.', 'i_slope~IARF slope tolerance~0.03~The slope that still counts as flat.', 'i_mincyc~Minimum IARF length~0.5~In log cycles. A shorter flat part gives the grade fair or none.', 'i_rivals~Rival models~When a trigger fires~All tries every model on every test and takes longer.', 'i_cheld~Storage-held refits~Automatic~Fits again with a fixed wellbore storage when the early data are poor.', 'i_kheld~Permeability-held fits for short tests~Automatic~Uses the k of the good tests where the shut-in was too short.', 'i_tide~Tide removal~Automatic~Offshore: takes the tide out of the pressure when it can be seen.',
+'t_base~Baseline tests~3~So many first good tests make the baseline.', 't_basevar~Include the baseline uncertainty in the delta alert~off~Then a scattered baseline raises the limit.', 't_confirm~Alert confirmation~By the next test~Immediate raises the alert at the first test above the limit.', 't_price~Value per unit volume~blank~Gives the production at stake a value.', 'sr_h~Typical uncertainty of h~20~Per cent. This list says how well you know each input. It makes the range of the skin.']),
+outputs: ['Delta alert~Skin less baseline against the first limit.', 'Absolute alert~The skin itself, or the mechanical skin, against the second one.', 'With other limits~Which test would confirm the absolute alert with other limits.'],
+verdicts: ['⚠~Settings limited to their range~A setting was outside its limits. The nearest allowed value was used.'],
+method: ['The delta alert finds a change early, the absolute alert says when it is worth a job.', 'An alert is possible, provisional or confirmed: confirmed needs a second test.', 'After a sign-off a new limit does not run the analysis by itself, because it would change what was signed.'],
+limits: ['The labels are calibrated with the usual settings. With others their hit rate is not known.'],
+example: { title: 'A higher limit', noLoad: 1, setup: [EX, 'On **Trend** change **Absolute alert at** from 5 to 9.'], result: ['The absolute alert goes: the skin is 7.55. The delta alert stays.'], check: flow('alerts') },
+problems: ['The alert comes too often~Look at the uncertainty of the skin first. A limit smaller than twice that number answers to noise.', 'I want the old settings back~Type the usual value: the help names it behind each field.', 'Why is there no trend?~**Trend and alerts** is automatic: it is off for a rate table. Set it to **On**.'] }
+
+] } } };
+} });
+})();
+
+// ─── END 48-calc-help-t-buildup ─────────────────────────────────────────────
 
 
 // ═══════════════════════════════════════════════════════════════════════
@@ -158464,8 +158531,9 @@ pipesz: {
         var id = _wellId();
         if (_mem.wellId !== id) { _mem = _freshMem(id); _st = null; }
         if (!_st) _st = _loadSt();
-        if (_st.input && !_mem.allocation && _st.input.allocation) _mem.allocation = _st.input.allocation;
-        if (_st.input && !_mem.rateTable && _st.input.rateTable) _mem.rateTable = _st.input.rateTable;
+        // the rates of the last analysis, after a reload; not the ones that were taken out with an example, and no rate column of an older record beside a new one
+        if (_st.input && !_mem.allocation && !_mem.noAlloc && _st.input.allocation) _mem.allocation = _st.input.allocation;
+        if (_st.input && !_mem.rateTable && !_mem.newRec && _st.input.rateTable) _mem.rateTable = _st.input.rateTable;
         return _st;
     }
     function _save() {
@@ -158579,7 +158647,7 @@ pipesz: {
     var TZ = [['device', "This device's time zone"], ['utc', 'UTC'], ['fixed', 'Fixed offset from UTC']];
     var CSS = '<style>' +
         // top: grey text of the last run in the bar; the printed twins of the messages stay in the page without taking room
-        '#bu_bar .wts-tab{position:relative}#bu_progress>div{display:inline}#bu_ans:empty{display:none}.main[data-w=s] #bu_ans>:nth-child(n+5){display:none}' +
+        '#bu_bar .wts-tab{position:relative}#bu_progress>div{display:inline}#bu_ans:empty{display:none}.main[data-w=s] #bu_ans>:nth-child(n+5),.main[data-w=m] #bu_ans>:nth-child(n+7){display:none}' +
         '#bu_body{position:relative;display:flex;flex-direction:column;min-width:0}#bu_body>*{min-width:0;flex:none}#bu_res{display:contents}' +
         '#bu_root .card,#bu_root .rbox{margin:0 0 8px;padding:8px 12px}#bu_root .rbox-title,#bu_root .card-title:not(.wts-vh){font-size:13px;margin:0 0 6px;padding:0 0 4px}#bu_root .rbox-title:focus{outline:none}' +
         // names of the fields on the screen (the report reads the full ones)
@@ -158590,7 +158658,7 @@ pipesz: {
         // ① data
         '#bu_card_data{--wts-fw:120px;padding:0!important;border:0;background:none;display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:0 10px;align-items:start}.main:is([data-w=s],[data-w=m]) #bu_card_data{grid-template-columns:minmax(0,1fr)}' +
         '.bu-half{display:flex;flex-direction:column;min-width:0;margin:0 0 8px;padding:8px 12px;border:1px solid var(--border);border-radius:8px;background:var(--bg2)}.bu-half.is-drop{border-color:var(--accent);background:var(--bg3)}.bu-half>.bu-status{order:1}.bu-half>.bu-src{order:2;margin-top:6px}.bu-half>.wts-fold{order:3;margin:8px 0 0}' +
-        '.bu-hd{display:flex;align-items:center;gap:8px;min-height:32px}.bu-ht{margin:0;font-size:13px;font-weight:700;color:var(--accent);flex:1 1 0;min-width:0}.bu-start{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:6px;margin:8px 0 0}.bu-start>.wts-b{justify-content:flex-start;height:40px;overflow:hidden}.bu-start>.wts-b>span{overflow:hidden;text-overflow:ellipsis}' +
+        '.bu-hd{display:flex;align-items:center;gap:8px;min-height:32px}.bu-ht{margin:0;font-size:13px;font-weight:700;color:var(--accent);flex:1 1 0;min-width:0}.bu-start{display:grid;grid-template-columns:repeat(auto-fit,minmax(210px,1fr));gap:6px;margin:8px 0 0}.bu-start:empty{display:none}.bu-start>.wts-b{justify-content:flex-start;height:40px;overflow:hidden}.bu-start>.wts-b>span{overflow:hidden;text-overflow:ellipsis}.bu-start>.wts-b>small{margin-left:auto;font-size:11px;color:var(--text3)}' +
         '.bu-pvw{margin:0 0 8px;border:1px solid var(--border);border-radius:8px;overflow:hidden;background:var(--bg0)}' +
         '#bu_card_data .wts-line>.fg-item{grid-template-columns:138px minmax(0,1fr) auto}#bu_card_data .wts-line>.fg-item:not(:has(>.wts-u,>.wts-u0))>input[type=number]{grid-column:2/-1}' +
         // ② well
@@ -158618,8 +158686,8 @@ pipesz: {
         '.main:is([data-w=xl],[data-w=l]) #bu_body[data-v=review]{grid-template-rows:auto auto auto 1fr}.main:is([data-w=xl],[data-w=l]) #bu_body[data-v=review] #bu_s_S9{grid-area:1/1/5/2}.main:is([data-w=xl],[data-w=l]) #bu_body[data-v=review] #bu_s_S7{grid-area:1/2}.main:is([data-w=xl],[data-w=l]) #bu_body[data-v=review] #bu_s_S11{grid-area:2/2}.main:is([data-w=xl],[data-w=l]) #bu_body[data-v=review]>#bu_sign{grid-area:3/2}.main:is([data-w=xl],[data-w=l]) #bu_body[data-v=review]>#bu_card_ask{grid-row:6}.main:is([data-w=xl],[data-w=l]) #bu_body[data-v=review] #bu_s_S8{grid-row:7}' +
         '.main:is([data-w=xl],[data-w=l]) #bu_body[data-v=report] #bu_s_S1{grid-area:1/1}.main:is([data-w=xl],[data-w=l]) #bu_body[data-v=report]>#bu_card_out{grid-area:1/2}.main:is([data-w=xl],[data-w=l]) #bu_body:is([data-v=review],[data-v=report]) .wts-pane-off:not(.wts-fold-p){grid-area:20/1/21/3}' +
         '#bu_s_S9{order:1}#bu_s_S7{order:2}#bu_s_S11{order:3}#bu_sign{order:4}#bu_card_ask{order:5}#bu_s_S8{order:6}#bu_s_S1{order:1}#bu_card_out{order:2}#bu_s_S2{order:3}#bu_s_S6{order:4}#bu_s_S10,#bu_s_repro{order:5}#bu_s_S12{order:6}#bu_notes{order:7}#bu_sign .fg.wts-line,#bu_card_out .fg.wts-line{--wts-n:1;--wts-fw:120px;grid-template-columns:minmax(0,1fr)}' +
-        '#bu_root .rrow .rv{font-family:inherit;color:var(--text);font-weight:600}#bu_s_S9 td:first-child{white-space:nowrap}#bu_s_S2 .wts-fold-p{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:0 24px}#bu_s_S2 .wts-fold-p>:not(.rrow){grid-column:1/-1}#bu_s_S2 .rrow{max-width:none}#bu_s_S2 .rrow .rl{flex:none;max-width:50%}.main[data-w=s] #bu_s_S2 .wts-fold-p{display:block}#bu_root :is(#bu_s_S2,#bu_s_S6,#bu_s_S10,#bu_s_S12) .bu-tw{margin:0 0 8px}#bu_s_S9 td{font-size:12px}#bu_s_S9 .rrow{padding:3px 0;max-width:none;align-items:flex-start;font-size:12.5px}#bu_s_S9 .rrow .rl{flex:none;width:130px}#bu_s_S9 .rrow .rv{flex:1 1 0;text-align:left;font-weight:400}.main[data-w=s] #bu_s_S9 .rrow{display:block}.main[data-w=s] #bu_s_S9 .rrow :is(.rl,.rv){display:block;width:auto}.bu-evb{float:right;height:26px;margin:0 0 4px 8px}#bu_card_ask{display:flex;flex-wrap:wrap;align-items:center;gap:6px}#bu_card_ask>input{flex:1 1 220px;min-width:0;height:32px}#bu_card_ask>#bu_qa_out{flex:1 1 100%}#bu_card_ask>#bu_qa_out:empty{display:none}' +
-        '#bu_root .bu-kpis{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:6px;margin:4px 0 8px}#bu_root .bu-kpis .kpi{background:var(--bg3);border:1px solid var(--border);border-radius:8px;padding:5px 9px;min-width:0}#bu_root .bu-kpis .kpi-l{font-size:11px;color:var(--text2)}#bu_root .bu-kpis .kpi-v{font-size:14px;font-weight:700;color:var(--text);overflow-wrap:anywhere}' +
+        '#bu_root .rrow .rv{min-width:0;overflow-wrap:anywhere;font-family:inherit;color:var(--text);font-weight:600}#bu_s_S9 td:first-child{white-space:nowrap}#bu_s_S2 .wts-fold-p{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:0 24px}#bu_s_S2 .wts-fold-p>:not(.rrow){grid-column:1/-1}#bu_s_S2 .rrow{max-width:none}#bu_s_S2 .rrow .rl{flex:none;max-width:50%}.main[data-w=s] #bu_s_S2 .wts-fold-p{display:block}#bu_root :is(#bu_s_S2,#bu_s_S6,#bu_s_S10,#bu_s_S12) .bu-tw{margin:0 0 8px}#bu_s_S9 td{font-size:12px}#bu_s_S9 .rrow{padding:3px 0;max-width:none;align-items:flex-start;font-size:12.5px}#bu_s_S9 .rrow .rl{flex:none;width:176px}#bu_s_S9 .rrow .rv{flex:1 1 0;text-align:left;font-weight:400}.main[data-w=s] #bu_s_S9 .rrow{display:block}.main[data-w=s] #bu_s_S9 .rrow :is(.rl,.rv){display:block;width:auto}.bu-evb{float:right;height:26px;margin:0 0 4px 8px}#bu_card_ask{display:flex;flex-wrap:wrap;align-items:center;gap:6px}#bu_card_ask>input{flex:1 1 220px;min-width:0;height:32px}#bu_card_ask>#bu_qa_out{flex:1 1 100%}#bu_card_ask>#bu_qa_out:empty{display:none}' +
+        '#bu_root .bu-kpis{display:grid;clear:both;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:6px;margin:4px 0 8px}.main[data-w=s] .bu-kpis{grid-template-columns:repeat(2,minmax(0,1fr))!important}#bu_root .wts-fold-p>div:not([class]){font-size:13px;line-height:1.45}#bu_root .bu-kpis .kpi{background:var(--bg3);border:1px solid var(--border);border-radius:8px;padding:5px 9px;min-width:0}#bu_root .bu-kpis .kpi-l{font-size:11px;color:var(--text2)}#bu_root .bu-kpis .kpi-v{font-size:14px;font-weight:700;color:var(--text);overflow-wrap:anywhere}' +
         // evidence tags are for the reader of the report: on the screen only with "Show evidence"
         '#bu_root .bu-ev{color:var(--text3);font-weight:400;font-size:11px}#bu_root:not(.is-ev) :is(.bu-ev,.bu-evc){display:none}#bu_root td.bu-evc{white-space:nowrap;font-size:11px;color:var(--text3)}#bu_root td.bu-nw{white-space:nowrap}#bu_root tr.bu-older td{color:var(--text2);font-style:italic}' +
         '#bu_root .bu-note{margin:6px 0;font-size:12.5px;line-height:1.45;color:var(--text2)}#bu_root .bu-note b{color:var(--text)}#bu_root .bu-notes{margin-top:8px;font-size:12.5px;line-height:1.5;color:var(--text2)}#bu_root .bu-notes b{color:var(--text)}' +
@@ -158627,7 +158695,10 @@ pipesz: {
         // analysis settings: a closed pane in the page, a box in the middle of the window while it is open
         '#bu_card_set{--wts-n:3;--wts-fw:84px;--wts-uw:50px}#bu_card_set.is-open{position:fixed;inset:0;z-index:10040;overflow:auto;margin:0!important;border:0;border-radius:0;background:rgba(1,4,9,.6);padding:max(16px,calc(8px + var(--wts-it,0px))) 16px max(16px,calc(8px + var(--wts-ib,0px)))!important}#bu_card_set>.bu-set-in{width:900px;max-width:100%;margin:0 auto;box-sizing:border-box;padding:12px 16px;background:var(--bg2);border:1px solid var(--border);border-radius:8px}.bu-set-hd{display:flex;align-items:center;gap:8px;margin:0 0 8px}.bu-set-hd>b{flex:1;font-size:14px;color:var(--accent)}' +
         '.main[data-w=l] #bu_card_set{--wts-n:2}.main[data-w=m] #bu_card_set{--wts-n:2}#bu_card_set select{min-width:0}' +
+        // a message over the lower left never hides the last line of a narrow page
+        '.main:is([data-w=s],[data-w=m]):has(>.wts-layer) #bu_body{padding-bottom:72px}' +
         // the form of the actions
+        '#bu_dlg .fg-item>label{text-transform:none;letter-spacing:0;font-size:12px;font-weight:500}' +
         '#bu_root .bu-dlg{position:fixed;inset:0;z-index:10050;display:none;align-items:center;justify-content:center;box-sizing:border-box;width:auto;height:auto;max-width:none;max-height:none;margin:0;padding:16px;border:0;background:rgba(1,4,9,.72);color:var(--text)}' +
         '#bu_root .bu-dlg[open]{display:flex}#bu_root .bu-dlg::backdrop{background:transparent}' +
         '#bu_root .bu-dlg-box{display:flex;flex-direction:column;box-sizing:border-box;width:min(560px,100%);max-height:calc(100vh - 32px);max-height:calc(100dvh - 32px);overflow-y:auto;background:var(--bg2);border:1px solid var(--border);border-radius:10px;padding:14px 16px;box-shadow:0 12px 40px rgba(0,0,0,.45)}' +
@@ -158644,8 +158715,8 @@ pipesz: {
         'Limitations: partial rate cuts are classified and listed but not interpreted; deconvolution is not run on this page (Open in PRiSM passes the full history); two-phase near-well skin is flagged, not quantified; with an unknown production start p* is reported as a range and not trended. The automated review checks consistency and plausibility, not the physics model, and the signature checks integrity, not the identity of the signer.'
     ];
     // a fold of the page kit: the closed line shows its values, the closed part stays in the page (report, autosave)
-    function _fold(id, title, inner) {
-        return '<div class="wts-fold"' + (id ? ' id="' + id + '"' : '') + '><button type="button" class="wts-fold-b" aria-expanded="false"><span class="wts-fold-t">' + _esc(title) + '</span><span class="wts-fold-v"></span></button><div class="wts-fold-p">' + inner + '</div></div>';
+    function _fold(id, title, inner, key) {
+        return '<div class="wts-fold"' + (id ? ' id="' + id + '"' : '') + (key ? ' data-key="' + key + '"' : '') + '><button type="button" class="wts-fold-b" aria-expanded="false"><span class="wts-fold-t">' + _esc(title) + '</span><span class="wts-fold-v"></span></button><div class="wts-fold-p">' + inner + '</div></div>';
     }
     function _wb(id, label, cls, attr) { return '<button type="button" class="wts-b' + (cls ? ' ' + cls : '') + '"' + (id ? ' id="' + id + '"' : '') + (attr || '') + '>' + _esc(label) + '</button>'; }
     function _menuHtml(id, label, attr, cls) { return '<span class="wts-m"' + (attr || '') + '>' + _wb(id, label + ' ▾', cls) + '<div class="wts-p"></div></span>'; }
@@ -158682,7 +158753,7 @@ pipesz: {
                 '<div id="bu_g_map" class="fg wts-line" data-no-persist style="display:none">' +
                 ['bu_g_ct', 'bu_g_cp', 'bu_g_cT', 'bu_g_cq'].map(function (id, i) { return _fsel(id, ['Time column', 'Pressure column', 'Temperature column', 'Rate column'][i], [['-1', '—']], '-1'); }).join('') +
                 '</div><div class="bu-btns">' + _wb('bu_g_again', 'Read again with these') + _wb('bu_tz_reset', "Use this device's zone") + '</div>') +
-            '<div id="bu_g_status" class="bu-status" role="status"></div></div>' +
+            '<div id="bu_g_have" class="bu-status rp-skip"></div><div id="bu_g_status" class="bu-status" role="status"></div></div>' +
             '<div class="bu-half" id="bu_hr"><div class="bu-hd rp-skip"><h3 class="bu-ht">Rates</h3>' + _menuHtml('bu_a_imp', 'Import') + '</div>' +
             '<div class="bu-src"><div class="bu-start rp-skip" id="bu_a_start"></div><div class="fg wts-line" id="bu_a_src">' +
             _fsel('bu_rate_mode', 'Rate source', [['daily', 'Daily allocation'], ['table', 'Time-stamped rate table']], 'daily') +
@@ -158699,7 +158770,7 @@ pipesz: {
                 '<div id="bu_a_map" class="fg wts-line" data-no-persist style="display:none">' +
                 ['bu_a_cd', 'bu_a_co', 'bu_a_cg', 'bu_a_cw', 'bu_a_ch'].map(function (id, i) { return _fsel(id, ['Date column', 'Oil column', 'Gas column', 'Water column', 'Hours column'][i], [['-1', '—']], '-1'); }).join('') +
                 '</div><div class="bu-btns">' + _wb('bu_a_again', 'Read again with these') + '</div>') +
-            '<div id="bu_a_status" class="bu-status" role="status"></div></div></div>' +
+            '<div id="bu_a_have" class="bu-status rp-skip"></div><div id="bu_a_status" class="bu-status" role="status"></div></div></div>' +
             '<div class="bu-pvw rp-skip" id="bu_pvw"' + pane('data') + ' style="display:none"><canvas id="bu_pv" width="720" height="300" role="img" aria-label="The whole record"></canvas></div>' +
             '<div id="bu_raw_note" class="bu-status"' + pane('data') + '></div>' +
             // ── ② well, depth and completion ──
@@ -158717,7 +158788,7 @@ pipesz: {
             _ftxt('bu_wo', 'Workover / stimulation dates (YYYY-MM-DD, …)', nd + ' maxlength="400" placeholder="2026-05-14, 2026-08-02"').replace('class="fg-item"', 'class="fg-item bu-two"') +
             '</div><div id="bu_perf_note" class="bu-status"></div></div>' +
             // ── analysis settings (More ▾) ──
-            '<div class="card" id="bu_card_set"' + pane('settings') + ' data-help="data"><div class="card-title wts-vh">Settings</div><div class="bu-set-in"><div class="bu-set-hd rp-skip"><b id="bu_set_h">Analysis settings</b>' + _wb('bu_set_x', '×', 'wts-b--ic', ' aria-label="Close the analysis settings"') + '</div><div class="fg wts-line">' +
+            '<div class="card" id="bu_card_set"' + pane('settings') + ' data-help="alerts"><div class="card-title wts-vh">Settings</div><div class="bu-set-in"><div class="bu-set-hd rp-skip"><b id="bu_set_h">Analysis settings</b>' + _wb('bu_set_x', '×', 'wts-b--ic', ' aria-label="Close the analysis settings"') + '</div><div class="fg wts-line">' +
             _fchk('bu_adv', 'Show advanced settings', false) +
             _fsel('bu_t_enabled', 'Trend and alerts', [['auto', 'Automatic (off for rate tables or tests less than a day apart)'], ['on', 'On'], ['off', 'Off']], 'auto').replace('class="fg-item"', 'class="fg-item bu-full"') +
             '</div><div id="bu_lim_home"><div class="bu-lim" id="bu_lim"><div class="fg wts-line">' + _fnum('bu_t_delta') + _fnum('bu_t_abs') + '</div></div></div>' +
@@ -158746,7 +158817,7 @@ pipesz: {
             '<div class="card" id="bu_sign"' + pane('review') + '><div class="fg wts-line">' + _ftxt('bu_eng', 'Engineer', nd + ' maxlength="80" autocomplete="off"') + '</div><div class="rp-skip"><div class="fg wts-line">' +
             _ftxt('bu_so_name', 'Signed by', nd + ' maxlength="80" autocomplete="off"') + _ftxt('bu_so_role', 'Role', nd + ' maxlength="80" autocomplete="off"') +
             '<div class="fg-item bu-chk" data-no-persist><label for="bu_so_ok"><input type="checkbox" id="bu_so_ok"> I have reviewed the analysis and the findings</label></div>' +
-            '<div class="fg-item bu-chk" data-no-persist><label for="bu_so_ack"><input type="checkbox" id="bu_so_ack"> I have reviewed the confirmed skin alert(s)</label></div>' +
+            '<div class="fg-item bu-chk" data-no-persist><label for="bu_so_ack"><input type="checkbox" id="bu_so_ack"> I have reviewed the confirmed skin alert(s) (needed when an alert is confirmed)</label></div>' +
             '</div><div class="bu-btns">' + _wb('bu_so_sign', 'Sign off', 'wts-b--main', ' disabled') + _wb('bu_so_unsign', 'Withdraw sign-off', '', ' disabled') + '</div>' +
             '<div id="bu_so_status" class="bu-status" role="status"></div></div></div>' +
             '<div class="card rp-skip" id="bu_card_ask"' + pane('review') + '><label class="wts-vh" for="bu_qa_q">Ask about the analysis</label><input type="text" id="bu_qa_q"' + np + nd + ' maxlength="300" placeholder="Ask about the analysis: why this model? What if h is 20 % higher?" autocomplete="off">' + _wb('bu_qa_go', 'Ask', '', ' disabled') +
@@ -158787,8 +158858,8 @@ pipesz: {
     // Every card and every result box carries data-wts-pane; a closed one stays in the page with height 0, so the report, the
     // autosave and the charts read it as before. Without the page kit (smoke stub) the page is one long page.
     var DAY = 86400000;
-    var _tabs = null, _trendTabs = null, _setOpen = false, _asking = false, _limT = 0, _rdTok = 0, _touchWas = null, _pasteA = false, _pvKey = '', _fitQ = 0;
-    var TYP_SYM = { h: 'h', phi: 'φ', mu: 'μ', B: 'B', ct: 'c_t', rw: 'r_w', sg: 'γ_g', T_F: 'T', Bw: 'B_w', muw: 'μ_w' };
+    var _tabs = null, _trendTabs = null, _setOpen = false, _asking = false, _limT = 0, _rdTok = 0, _touchWas = null, _pasteA = false, _pvKey = '', _fitQ = 0, _srcOpen = false, _msgRec = false;
+    var TYP_SYM = { h: 'h', phi: 'φ', mu: 'μ', B: 'B', ct: 'ct', rw: 'rw', sg: 'gravity', T_F: 'T', Bw: 'Bw', muw: 'μw' };
     function _ui() { return G.WTS_ui && typeof G.WTS_ui.menu === 'function' ? G.WTS_ui : null; }
     function _person(e) { return !!(e && (e.isTrusted || (e.detail && e.detail.user))); }
     function _say(text, undo) { var K = _ui(); if (K && text) K.done(text, undo ? { undo: undo } : undefined); }
@@ -158824,7 +158895,7 @@ pipesz: {
         var tip = function (n, x) { return !x || !x.status || x.status === 'none' ? n + ' alert: none' : n + ' alert ' + x.status + (x.confirmedAt || x.raisedAt ? ' at ' + (x.confirmedAt || x.raisedAt) : ''); };
         var se = last && last.result.sErr && _fin(last.result.sErr.value) ? ' ± ' + _nf(last.result.sErr.value, 2) : '', cf = last && last.result.confidence ? String(last.result.confidence.headline || '—') : '—';
         var stt = _status2(), n = (def || []).length, L = [
-            { label: 'Latest skin', value: _fin(f.S) ? _nf(f.S, 2) + se : '—', st: lv(al.absolute), open: 'trend', title: (last ? last.id + ' of ' + (last.date || '') + '. ' : '') + tip('Absolute', al.absolute) },
+            { label: 'Skin', value: _fin(f.S) ? _nf(f.S, 2) + se : '—', st: lv(al.absolute), open: 'trend', title: (last ? 'Latest build-up, ' + last.id + ' of ' + (last.date || '') + '. ' : '') + tip('Absolute', al.absolute) },
             { label: 'Skin change', value: _fin(f.S) && bS !== null ? (f.S - bS > 0 ? '+' : '') + _nf(f.S - bS, 2) : '—', st: lv(al.delta), open: 'trend', title: tip('Delta', al.delta) },
             { label: 'k', value: _fin(f.k) ? fmt(f.k, 'permeability', 1) : '—', open: 'tests', title: last ? 'Permeability of ' + last.id : '' },
             { label: 'Status', value: _isStale ? 'Draft, stale' : stt === 'SIGNED' ? 'Signed off' : stt === 'CHANGED' ? 'Changed since' : 'Draft', st: stt === 'SIGNED' && !_isStale ? 'ok' : stt === 'CHANGED' ? 'warn' : null, open: 'review', title: stt === 'SIGNED' ? 'Signed off ' + String((_st.signoff && _st.signoff.at) || '').slice(0, 10) : 'Not signed off' }];
@@ -158834,7 +158905,7 @@ pipesz: {
         L.forEach(function (x) { x.old = _isStale; if (_isStale && x.st === 'ok') x.st = null; });
         K.answers(host, L, function (o) { if (o === 'typical') _toTypical(); else _show(o); });
     }
-    function _toTypical() { var d = _defaulted(), el = d.length ? _byId(DEFAULTED_KEYS[d[0]]) : null; _show('well'); if (el && G.WTS_panes) G.WTS_panes.reveal(el, { focus: true }); }
+    function _toTypical() { var d = _defaulted(), el = d.length ? _byId(DEFAULTED_KEYS[d[0]]) : null; _show('well'); if (el && G.WTS_panes) { G.WTS_panes.reveal(el, { focus: true }); el.__again = true; } }      // __again (page kit): the next press into it marks the number too
     // the fields nobody typed
     function _markTypical(def) {
         Object.keys(DEFAULTED_KEYS).forEach(function (k) {
@@ -158855,9 +158926,9 @@ pipesz: {
         if (b.classList) { b.classList.toggle('wts-b--stop', !!_run); b.classList.toggle('wts-b--main', !_run && (!_hasA() || _isStale)); }
     }
     // Everything that hangs on the state: called after each change of data, inputs or results.
-    function _sync() {
+    function _sync(g) {
         if (!_root()) return;
-        var def = _defaulted();
+        var def = g ? g.input.well.defaulted || [] : _defaulted();
         _markTypical(def); _tabState(def); _answers(def); _runButton(def);
         var pr = _byId('bu_progress');
         if (pr && !_run && !pr.textContent && _hasA()) _idle();
@@ -158896,7 +158967,7 @@ pipesz: {
             return [{ id: 'oil', label: 'Example: oil well', hint: '9 build-ups', why: why, run: function () { _loadDemo('oil'); } }, { id: 'gas', label: 'Example: gas well', hint: 'two rate levels', why: why, run: function () { _loadDemo('gas'); } }];
         },
         take: function () {
-            var own = { id: 'prism_well', label: 'PRiSM well inputs', hint: 'h, φ, μ, B, c_t, r_w', why: typeof G.PRiSM_getWell === 'function' ? null : 'Not in this version', run: _copyPrismWell };
+            var own = { id: 'prism_well', label: 'PRiSM well inputs', hint: 'h, φ, μ, B, ct, rw', why: typeof G.PRiSM_getWell === 'function' ? null : 'Not in this version', run: _copyPrismWell };
             return [own].concat(G.WTS_takeFrom && G.WTS_takeFrom.menu ? G.WTS_takeFrom.menu(PG_KEY) : []);
         },
         send: function () {
@@ -158945,10 +159016,16 @@ pipesz: {
             var h = _byId(id); if (!h) return;
             if (!on) { if (h.innerHTML) h.innerHTML = ''; return; }
             if (h.children && h.children.length) return;
-            rows.forEach(function (r) { var b = document.createElement('button'); b.type = 'button'; b.className = 'wts-b'; b.innerHTML = '<span></span>'; b.firstChild.textContent = r.label; b.setAttribute('data-act', 'start-' + r.id); if (r.why) { b.disabled = true; b.title = r.why; } b.addEventListener('click', function () { r.run(b); }); h.appendChild(b); });
+            rows.forEach(function (r) { var b = document.createElement('button'); b.type = 'button'; b.className = 'wts-b'; b.innerHTML = '<span></span><small></small>'; b.firstChild.textContent = r.label; b.lastChild.textContent = r.hint || ''; b.setAttribute('data-act', 'start-' + r.id); if (r.why) { b.disabled = true; b.title = r.why; } b.addEventListener('click', function () { r.run(b); }); h.appendChild(b); });
         };
-        var g = !_mem.record && !(a && a.record), r = !_mem.allocation && !_mem.rateTable && !(a && a.rates);
-        put('bu_g_start', PG.menus.gauge(), g && _val('bu_src') === 'file'); put('bu_a_start', PG.menus.rates().slice(0, 2), r && _val('bu_rate_mode') === 'daily' && !_pasteA);
+        var g = !_mem.record && !(a && a.record) && _val('bu_src') === 'file', r = !_mem.allocation && !_mem.rateTable && !(a && a.rates) && _val('bu_rate_mode') === 'daily' && !_pasteA;
+        // what is in use, when the line of the last read is empty (after a reload)
+        var have = function (id, st, t) { var h = _byId(id), s = _byId(st); if (h) h.textContent = s && s.textContent.trim() && s.textContent.indexOf('Rate-table mode') !== 0 ? '' : t; }, rec = _mem.record || (a && a.record), al = _mem.allocation;
+        have('bu_g_have', 'bu_g_status', rec ? 'In use: ' + (rec.name || 'gauge data') + (rec.n ? ', ' + _nf(rec.n, 0) + ' samples' : '') : '');
+        have('bu_a_have', 'bu_a_status', _val('bu_rate_mode') === 'table' ? (_mem.rateTable ? 'In use: rate table, ' + _nf(_mem.rateTable.length, 0) + ' steps' : '') : al && al.rows ? 'In use: ' + _nf(al.rows.length, 0) + ' days of allocation' : '');
+        put('bu_g_start', PG.menus.gauge(), g); put('bu_a_start', PG.menus.rates().slice(0, 2), r);
+        // the two lines Source and File say the same as the buttons: closed until one is used (they stay in the report)
+        [['bu_g_src', g], ['bu_a_src', r]].forEach(function (x) { var e = _byId(x[0]), off = x[1] && !_srcOpen && !!_tabs; if (!e || !e.classList) return; e.classList.toggle('wts-pane-off', off); if (off) { e.setAttribute('inert', ''); e.setAttribute('aria-hidden', 'true'); } else { e.removeAttribute('inert'); e.removeAttribute('aria-hidden'); } });
     }
 
     // ── the whole record on ① ─────────────────────────────────────────
@@ -158967,13 +159044,14 @@ pipesz: {
         if (!rec && a) { _rateChart(cv, a); return; }
         var t0 = rec.t[0], pr = [], rq = [], ev = [], step = Math.max(1, Math.ceil(rec.n / 1500));
         for (var i = 0; i < rec.n; i += step) pr.push({ x: (rec.t[i] - t0) / DAY, y: _cv(rec.p[i], 'pressure') });
-        var ys = pr.map(function (p) { return p.y; }), lo = _aMin(ys), hi = _aMax(ys), gas = _val('bu_fluid') === 'gas', inj = _val('bu_fluid') === 'water_inj', q = [];
-        if (_val('bu_rate_mode') === 'table' && _mem.rateTable) _mem.rateTable.forEach(function (r, k, l) { q.push([r.t_ms, r.q]); if (l[k + 1]) q.push([l[k + 1].t_ms, r.q]); });
+        var ys = pr.map(function (p) { return p.y; }), lo = _aMin(ys), hi = _aMax(ys), gas = _val('bu_fluid') === 'gas', inj = _val('bu_fluid') === 'water_inj', q = [], days = same && a.rates && a.rates.days, cat = gas ? 'gasRateSmall' : 'liquidRate';
+        if (days && days.length) days.forEach(function (d) { if (_fin(d.q)) q.push([d.t0_ms, d.q], [d.t1_ms, d.q]); });
+        else if (_val('bu_rate_mode') === 'table' && _mem.rateTable) _mem.rateTable.forEach(function (r, k, l) { q.push([r.t_ms, r.q]); if (l[k + 1]) q.push([l[k + 1].t_ms, r.q]); });
         else ((_mem.allocation && _mem.allocation.rows) || []).forEach(function (r) { var d = Date.parse(String(r.date) + 'T12:00:00Z'), v = gas ? r.gas : inj ? r.water : r.oil; if (_fin(d) && _fin(v)) q.push([d - DAY / 2, v], [d + DAY / 2, v]); });      // a day is a step
         var qm = q.reduce(function (m, x) { return _fin(x[1]) && x[1] > m ? x[1] : m; }, 0), span = (rec.t[rec.n - 1] - t0) / DAY;
         q.forEach(function (x) { var d = (x[0] - t0) / DAY; if (qm > 0 && _fin(x[1]) && d >= -1 && d <= span + 1) rq.push({ x: d, y: lo + x[1] / qm * (hi - lo) * 0.9 }); });
         if (same) (a.tests || []).forEach(function (t) { if (t && _fin(t.tc_ms) && _fin(t.pwf0)) ev.push({ x: (t.tc_ms - t0) / DAY, y: _cv(t.pwf0, 'pressure') }); });
-        B.plot.trend(cv, { datasets: [{ label: 'Gauge pressure', color: '#58a6ff', data: pr, points: false, width: 1.2 }, { label: 'Rate (scaled, maximum ' + _nf(_cv(qm, gas ? 'gasRateSmall' : 'liquidRate'), 0) + ' ' + _ul(gas ? 'gasRateSmall' : 'liquidRate') + ')', color: '#3fb950', data: rq, points: false, width: 1.5 }, { label: 'Closings found', color: '#f0883e', data: ev, points: true, width: 0.01 }],
+        B.plot.trend(cv, { datasets: [{ label: 'Gauge pressure', color: '#58a6ff', data: pr, points: false, width: 1.2 }, { label: days && days.length ? 'Rate (scaled, maximum ' + _nf(_cv(qm, cat), 0) + ' ' + _ul(cat) + ')' : _val('bu_rate_mode') === 'table' ? 'Rate (scaled to the height)' : 'Volume of the day (scaled to the height)', color: '#3fb950', data: rq, points: false, width: 1.5 }, { label: 'Closings found', color: '#f0883e', data: ev, points: true, width: 0.01 }],
             xLabel: 'Days since the first sample', yLabel: 'Pressure (' + _ul('pressureA') + ')' });
     }
 
@@ -159066,7 +159144,7 @@ pipesz: {
             if (!_st.missingTests && kinds.indexOf('c') === -1 && _wantedCharts(_st.analysis).S4.length) { late = true; var suf = g.id ? '_' + g.id : ''; ['bu_ch_ll', 'bu_ch_sl'].forEach(function (c) { charts.push({ id: c + suf, block: null }); P.c += _canvasHtml(c + suf); }); }
             g.b.forEach(function (b) {
                 var h = _blockHtml(b, 'S4', charts);
-                if (b.kind === 'table') P.k += _fold('', /reasons/.test(b.id || '') ? 'Why this label' : 'Models compared', h);
+                if (b.kind === 'table') P.k += _fold('', /reasons/.test(b.id || '') ? 'Why this label' : 'Models compared', h, /reasons/.test(b.id || '') ? 'bu_reasons' : 'bu_models');
                 else P[b.kind === 'chart' ? 'c' : b.kind === 'kv' ? 'k' : 'n'] += h;
             });
             return '<div class="bu-grp" data-grp="' + _esc(id) + '"><div class="bu-det">' + P.k + '</div>' + (late ? P.n : '') + '<div class="bu-chs">' + P.c + '</div>' + (late ? '' : P.n) + '</div>';      // charts the report has no block for stand after its texts, as before
@@ -159087,7 +159165,7 @@ pipesz: {
         });
         var have = {}; charts.slice(n).forEach(function (c) { have[String(c.id).toLowerCase()] = 1; });
         _wantedCharts(_st.analysis).S5.forEach(function (id) { if (have[id.toLowerCase()]) return; charts.push({ id: id, block: null }); more += _s5Chart(_canvasHtml(id), id); });
-        return '<div class="bu-tl">' + ch + '</div><div class="bu-tr"><div id="bu_lim_slot"></div>' + rest + '</div>' + (more ? '<div class="bu-tl">' + more + '</div>' : '');
+        return '<div class="bu-tl">' + ch + '</div><div class="bu-tr" data-help="alerts"><div id="bu_lim_slot"></div>' + rest + '</div>' + (more ? '<div class="bu-tl">' + more + '</div>' : '');
     }
     function _s5Chart(h, id) {
         var k = String(id).toLowerCase().replace('bu_ch_', '');
@@ -159105,7 +159183,7 @@ pipesz: {
         return '<div class="rbox' + (fold ? ' bu-foldbox' : '') + '" id="bu_s_' + _esc(id) + '" data-sec="' + _esc(id) + '" data-wts-pane="' + (PANE_OF[id] || 'report') + '">' +
             (id === 'S9' || id === 'S1' ? _wb('', 'Show evidence', 'bu-evb rp-skip', ' data-act="evidence"') : '') + '<div class="rbox-title' + (vh ? ' wts-vh' : '') + '" tabindex="-1">' + t + '</div>' + inner + '</div>';
     }
-    var FOLD_REP = { S2: 1, S6: 1, S10: 1, S12: 1 }, _foIs = {};      // ⑥: long lists, open on a wide page, closed on a phone until somebody opens them
+    var FOLD_REP = { S2: 1, S6: 1, S10: 1, S12: 1 }, _foIs = {};      // ⑥: long lists; only the first one is open, on a phone none, until somebody opens them
     var F_KEY = { bu_f_S3: 'bu_events', bu_f_S8: 'bu_limits', bu_more_checks: 'bu_checks', bu_robust_f: 'bu_robust' };
     function _folds(root) {
         var K = _ui(); if (!K || !root || !root.querySelectorAll) return;
@@ -159113,7 +159191,7 @@ pipesz: {
             if (f.__bu) return; f.__bu = 1;
             var tb = f.querySelectorAll('tbody tr').length, rows = f.querySelectorAll('.rrow').length, id = f.id;
             var sum = id === 'bu_g_fold' ? _gSum : id === 'bu_a_fold' ? _aSum : id === 'bu_f_S3' ? function () { var a = _st && _st.analysis; return a ? (a.events || []).length + ' events' : ''; } : function () { return tb ? tb + (tb === 1 ? ' row' : ' rows') : rows ? rows + ' lines' : ''; };
-            f.__buF = K.fold(f, { key: F_KEY[id], sum: sum, open: FOLD_REP[id.slice(5)] ? (_own(_foIs, id) ? _foIs[id] : !(typeof document !== 'undefined' && document.querySelector('.main[data-w=s]'))) : false, onOpen: function (on) { _foIs[id] = on; if (on) _fit(); } });
+            f.__buF = K.fold(f, { key: F_KEY[id] || f.getAttribute('data-key') || undefined, sum: sum, open: FOLD_REP[id.slice(5)] ? (_own(_foIs, id) ? _foIs[id] : id === 'bu_f_S2' && !(typeof document !== 'undefined' && document.querySelector('.main[data-w=s]'))) : false, onOpen: function (on) { _foIs[id] = on; if (on) _fit(); } });
         });
     }
     function _optText(id) { var e = _byId(id), o = e && e.options ? e.options[e.selectedIndex] : null; return o ? String(o.text || o.textContent || '').trim() : ''; }
@@ -159135,7 +159213,7 @@ pipesz: {
         var s5 = _byId('bu_s_S5'), host = _byId('bu_sub5');
         if (s5 && host && G.WTS_panes && s5.querySelectorAll) {
             var have = S5T.filter(function (x) { return s5.querySelector('[data-wts-view="' + x[0] + '"]'); });
-            _trendTabs = have.length ? G.WTS_panes(s5, { key: 'bu_trend', sub: true, host: host, label: 'Second chart', attr: 'data-wts-view', tabs: have.map(function (x) { return { id: x[0], label: x[1] }; }), onOpen: function () { _fit(); } }) : null;
+            _trendTabs = have.length ? G.WTS_panes(s5, { key: 'bu_trend', sub: true, host: host, label: 'Second chart', attr: 'data-wts-view', tabs: have.map(function (x) { return { id: x[0], label: x[1], help: 'trend' }; }), onOpen: function () { _fit(); } }) : null;
         }
         if (_tabs) _tabs.refresh();
     }
@@ -159189,11 +159267,12 @@ pipesz: {
         ['bu_g_map', 'bu_a_map'].forEach(function (id) { var e = _byId(id); maps[id] = e ? { d: e.style.display, o: [].map.call(e.querySelectorAll('select'), function (s) { return [s.id, s.innerHTML, s.value]; }) } : null; });
         return { wid: _wellId(), f: f, mem: cp(_mem), st: Object.assign(cp(_st), { touched: cp(_st.touched), zones: cp(_st.zones), uiSel: cp(_st.uiSel) }), g: h('bu_g_status'), a: h('bu_a_status'), am: _byId('bu_a_status') ? _byId('bu_a_status').getAttribute('data-msg') : null, w: h('bu_well_status'), maps: maps, paste: _pasteA };
     }
+    function _writeBack(e, v) { var U = G.WTS_units; if (e.type === 'number' && v !== '' && _fin(+v) && U && U.applyCanonical && U.applyCanonical(e, +v) !== null) return; e.value = v; }
     function _unshot(s) {
         if (!_root() || _wellId() !== s.wid) { _say('Nothing was undone: another well is open'); return; }
         _cancelRun(); _rdTok++; _st = s.st; _mem = s.mem; _idxCache = null; _pasteA = s.paste;
         Object.keys(s.maps).forEach(function (id) { var e = _byId(id), m = s.maps[id]; if (!e || !m) return; e.style.display = m.d; m.o.forEach(function (o) { var x = _byId(o[0]); if (x) { x.innerHTML = o[1]; x.value = o[2]; } }); });
-        _canonRun(function () { Object.keys(s.f).forEach(function (id) { var e = _byId(id); if (!e || /^bu_[ga]_c[a-zA-Z]$/.test(id)) return; if (e.type === 'checkbox') e.checked = s.f[id]; else if (String(e.value) !== s.f[id]) e.value = s.f[id]; }); });
+        _canonRun(function () { Object.keys(s.f).forEach(function (id) { var e = _byId(id); if (!e || /^bu_[ga]_c[a-zA-Z]$/.test(id)) return; if (e.type === 'checkbox') e.checked = s.f[id]; else if (String(e.value) !== s.f[id]) _writeBack(e, s.f[id]); }); });
         var put = function (id, h) { var e = _byId(id); if (e) e.innerHTML = h; }; put('bu_g_status', s.g); put('bu_a_status', s.a); put('bu_well_status', s.w);
         var as = _byId('bu_a_status'); if (as) { if (s.am) as.setAttribute('data-msg', s.am); else as.removeAttribute('data-msg'); }
         if (_hasA() || _st.pageHash) { _save(); _rawAgain(); } else { var S = _store(); if (S && typeof S.saveState === 'function' && S.loadState && S.loadState()) _save(); }
@@ -159211,16 +159290,25 @@ pipesz: {
     // Own data comes over an example: what the example had set and nobody changed goes, with its rates or its pressures.
     function _dropDemo(keep) {
         var d = _st && _st.uiSel && _st.uiSel.demo; if (!d) return false;
-        _canonRun(function () { Object.keys(d.f).forEach(function (id) { var e = _byId(id), x = d.f[id]; if (!e) return; var v = e.type === 'checkbox' ? e.checked : String(e.value); if (v !== x[1] && !(_fin(+v) && v !== '' && Math.abs(+v - +x[1]) <= 1e-6 * Math.abs(+x[1]))) return; if (e.type === 'checkbox') e.checked = x[0]; else e.value = x[0]; if (!x[2]) delete _st.touched[id]; }); });
-        if (keep !== 'rates') { _mem.allocation = null; _mem.allocText = null; var as = _byId('bu_a_status'); if (as) { as.innerHTML = ''; as.removeAttribute('data-msg'); } }
-        if (keep !== 'gauge') { _mem.record = null; _mem.rateTable = null; _mem.recordText = null; _status('bu_g_status', '', ''); }
+        _canonRun(function () { Object.keys(d.f).forEach(function (id) { var e = _byId(id), x = d.f[id]; if (!e) return; var v = e.type === 'checkbox' ? e.checked : String(e.value); if (v !== x[1] && !(_fin(+v) && v !== '' && Math.abs(+v - +x[1]) <= 1e-6 * Math.abs(+x[1]))) return; if (e.type === 'checkbox') e.checked = x[0]; else _writeBack(e, x[0]); if (!x[2]) delete _st.touched[id]; }); });
+        if (keep !== 'rates') { _mem.allocation = null; _mem.noAlloc = true; _mem.allocText = null; var as = _byId('bu_a_status'); if (as) { as.innerHTML = ''; as.removeAttribute('data-msg'); } }
+        if (keep !== 'gauge') { _mem.record = null; _mem.newRec = true; _mem.rateTable = null; _mem.recordText = null; _status('bu_g_status', '', ''); }
         _st.overrides = []; delete _st.uiSel.demo; return true;
+    }
+
+    function _entry(e) { var U = G.WTS_units; return e.type === 'number' && U && U.entryNow ? U.entryNow(e) : null; }
+    // a finished entry is the new value to come back to; Esc before that gives the old one back
+    function _keep(t) { if (_touchWas && _touchWas.id === t.id && _st) _touchWas = { id: t.id, t: !!_st.touched[t.id], b: _entry(t) }; }
+    function _escBack(t) {
+        var w = _touchWas, U = G.WTS_units, now = w && w.id === t.id && w.b ? _entry(t) : null; if (!now || now.v === w.b.v || !U.entryBack) return false;
+        U.entryBack(t, false, w.b); if (!w.t && _st) delete _st.touched[t.id];
+        if (t.select) t.select(); t.__again = true; _checkStale(); return true;
     }
 
     // ── the parts of the page kit ─────────────────────────────────────
     function _mount() {
         var root = _root(), K = _ui(), U = G.WTS_units;
-        _tabs = _trendTabs = null; _setOpen = _asking = false; _pvKey = ''; _pasteA = false; _touchWas = null;
+        _tabs = _trendTabs = null; _setOpen = _asking = false; _pvKey = ''; _pasteA = false; _touchWas = null; _srcOpen = _msgRec = false;
         if (!root || !K || !G.WTS_panes || !root.querySelector) return;
         var need = _hasA, why = 'Press Analyse first';
         _tabs = G.WTS_panes(root, { key: PG_KEY, host: _byId('bu_bar'), label: 'Build-up Surveillance', tabs: [
@@ -159231,9 +159319,9 @@ pipesz: {
         [['bu_take_btn', 'take'], ['bu_send_btn', 'send'], ['bu_more_btn', 'more'], ['bu_g_imp', 'gauge'], ['bu_a_imp', 'rates'], ['bu_col_btn', 'columns']].forEach(function (m) { var b = _byId(m[0]); if (b) K.menu(b, b.nextElementSibling, { rows: PG.menus[m[1]] }); });
         _folds(root); K.markOnPress(root);
         if (U && typeof U.unitButtons === 'function') U.unitButtons(root);
-        root.addEventListener('focusin', function (e) { var t = e.target; if (t && t.id && _st) _touchWas = { id: t.id, t: !!_st.touched[t.id] }; });
+        root.addEventListener('focusin', function (e) { var t = e.target; if (t && t.id && _st) _touchWas = { id: t.id, t: !!_st.touched[t.id], b: _entry(t) }; });
         root.addEventListener('wts:entry-undone', function (e) { var t = e.target; if (t && _touchWas && _touchWas.id === t.id && !_touchWas.t && _st) { delete _st.touched[t.id]; _checkStale(); } });
-        root.addEventListener('wts:reveal', function (e) { var t = e.target; if (t && t.closest && t.closest('#bu_card_set') && !_setOpen && _tabs) { if (t.closest('#bu_lim')) return; _setBox(true); } });
+        root.addEventListener('wts:reveal', function (e) { var t = e.target; if (t && t.closest && t.closest('#bu_g_src,#bu_a_src') && !_srcOpen) { _srcOpen = true; _starts(); } if (t && t.closest && t.closest('#bu_card_set') && !_setOpen && _tabs) { _setBox(true); } });
         root.addEventListener('dragover', function (e) { var h = e.target.closest && e.target.closest('.bu-half'); if (!h || !e.dataTransfer || [].indexOf.call(e.dataTransfer.types || [], 'Files') === -1) return; e.preventDefault(); h.classList.add('is-drop'); });
         root.addEventListener('dragleave', function (e) { var h = e.target.closest && e.target.closest('.bu-half'); if (h && !h.contains(e.relatedTarget)) h.classList.remove('is-drop'); });
         root.addEventListener('drop', function (e) {
@@ -159288,7 +159376,6 @@ pipesz: {
             if (as && rate === 'table' && !as.getAttribute('data-msg')) as.textContent = 'Rate-table mode: rates come from the rate column of the gauge data.';
             else if (as && rate === 'daily' && !as.getAttribute('data-msg')) as.textContent = '';
         }
-        var ak = _byId('bu_so_ack'), al = _st && _st.analysis && _st.analysis.trend && _st.analysis.trend.alerts; if (ak) _vis('bu_so_ack', !!(al && ((al.delta && al.delta.status === 'confirmed') || (al.absolute && al.absolute.status === 'confirmed'))));
         _foldSums(); _buttons();
     }
     function _setText(id, t) { var e = _byId(id); if (e && e.textContent !== t) e.textContent = t; }
@@ -159666,7 +159753,7 @@ pipesz: {
         var b = _byId('bu_stale'), res = _byId('bu_res'), K = _ui();
         if (b && b.style) b.style.display = _isStale ? '' : 'none';
         if (res && res.classList) { if (_isStale) res.classList.add('bu-stale'); else res.classList.remove('bu-stale'); }
-        _setSub(); _sync();
+        _setSub(); _sync(g);
         if (K && res && res.querySelectorAll) K.stale(_isStale, { why: _isStale ? _why(g) : '', boxes: res.querySelectorAll('.rbox') });
         if (!quiet && was !== _isStale) _snap();
         return _isStale;
@@ -159832,7 +159919,9 @@ pipesz: {
             if (!_st.review && typeof R.run === 'function' && !_st.missingTests) _st.review = R.run(a, _idx());
             if (_st.missingTests && !_st.review) return _fallbackReport(a, DETAIL_MISSING);
             // the evidence index of the stored analysis (the view only adds settings.report, which no evidence quotes)
-            return R.report(_viewAnalysis(a), _st.review, _auditList(), _st.signoff || null, fmt, { idx: _idx() });
+            // selected: the picked test (until 6.4 it was not handed over: numbers of the latest test stood beside the charts of the picked one)
+            var va = _viewAnalysis(a);
+            return R.report(va, _st.review, _auditList(), _st.signoff || null, fmt, { idx: _idx(), selected: va.settings.report.selected });
         } catch (e) {
             if (!_st.missingTests && typeof console !== 'undefined' && console.error) console.error('[buildup] report failed', e);
             return _fallbackReport(a, _st.missingTests ? DETAIL_MISSING : 'The report could not be built from this analysis; press Analyse to recompute it.');
@@ -160266,7 +160355,7 @@ pipesz: {
     function _clearErr() {
         var r = _root();
         if (r) _each(r.querySelectorAll('.input-err'), function (el) { el.classList.remove('input-err'); });
-        var v = _byId('bu_val'); if (v) v.innerHTML = '';
+        _status('bu_val', '', '');
     }
     function _showErr(g) {
         g.bad.forEach(function (id) { var e = _byId(id); if (e && e.classList) e.classList.add('input-err'); });
@@ -160277,7 +160366,7 @@ pipesz: {
     }
     function _cancelRun() { if (_run) _run.cancelled = true; }
     // the first bad field comes into view, on whichever tab it stands
-    function _toBad(id) { var e = _byId(id); if (e && G.WTS_panes && typeof G.WTS_panes.reveal === 'function') G.WTS_panes.reveal(e, { focus: true }); if (e && _tabs) { var p = _tabs.paneOf(e); if (p) _tabs.mark(p, 'bad', 'An input is not right'); } }
+    function _toBad(id) { var e = _byId(id); if (e && G.WTS_panes && typeof G.WTS_panes.reveal === 'function') { G.WTS_panes.reveal(e, { focus: true }); e.__again = true; } if (e && _tabs) { var p = _tabs.paneOf(e); if (p) _tabs.mark(p, 'bad', 'An input is not right'); } }
     function _noData(text) { _status('bu_val', 'bad', text); _show('data'); if (_tabs) _tabs.mark('data', 'bad', 'Gauge data is missing'); }
     function _shouldCancel(run, root) {
         return function () { return run.cancelled || !root.isConnected || run.token !== _token || _wellId() !== run.wellId; };
@@ -160424,7 +160513,6 @@ pipesz: {
                 _emitUpdated();
                 if (!_root()) return;
                 _snap();
-                _run = _run === run ? null : _run; _idle(); _buttons();
                 // from ① or ②: the trend with three tests or more, else the tests. Somebody who stands in a result stays there, with the focus where it is
                 if (_tabs && ['data', 'well'].indexOf(_tabs.id()) === -1) return;
                 var to = _interpreted().length >= 3 && _seriesOf(analysis).length ? 'trend' : 'tests', t = _byId(to === 'trend' ? 'bu_s_S5' : 'bu_s_S4');
@@ -160447,12 +160535,15 @@ pipesz: {
             onProgress: function (f, lab) { if (k < units.length && _root()) _status('bu_progress', '', 'Analysing… 100 % — ' + (lab || '')); }
         }).then(function () {
             if (_run === run) _run = null;
+            if (_root()) _idle();
+            if (_msgRec && _ui()) { _msgRec = false; _ui().done(null); }
             _buttons();
             _jobDone(analysis, wellId);   // 5.1 (C51-6): once, after the last unit (never on cancel: a cancelled drive rejects)
             return analysis;
         }, function (e) {
             if (k >= 2) {             // applied and saved: a later stop only skips the render
                 if (_run === run) _run = null;
+                if (_root()) _idle();
                 _buttons();
                 return analysis;
             }
@@ -160571,7 +160662,7 @@ pipesz: {
     function _setRecord(rec, rateTable, name, hasRate, unitNote) {
         _ensure();
         if (rec.source !== 'demo' && _dropDemo('gauge')) _say('The example is taken out: this is your data now');
-        _mem.record = rec;
+        _mem.record = rec; _mem.newRec = true;
         _mem.rateTable = _compactRates(rateTable);
         _mem.rawChecked = true;
         var rn = _byId('bu_raw_note'); if (rn) rn.textContent = '';
@@ -160944,6 +161035,7 @@ pipesz: {
             if (rec && rec.hashVerified === true && cur && cur.record && rec.hash && rec.hash === cur.record.hash) {
                 _mem.record = rec; _mem.rawChecked = true;
                 _mem.rawStored = { hash: rec.hash, as: (typeof S.engine === 'function' && S.engine() === 'idb') ? 'idb' : 'memory' };
+                _sync();
                 return;
             }
             _mem.rawChecked = true;
@@ -161130,7 +161222,7 @@ pipesz: {
         _checkStale();
         _renderResults({ charts: false });
         _status('bu_progress', 'warn', 'Override recorded: press Analyse to apply it (only the affected tests are re-run).');
-        _say('Recorded. Press Analyse to apply it');
+        _say('Recorded. Press Analyse to apply it'); _msgRec = true;
         _dlgClose();          // after the re-render: focus returns to the new Actions… button of the row
     }
 
@@ -161149,7 +161241,7 @@ pipesz: {
         var alS = (a.trend && a.trend.alerts) || {}, conf = [];
         if (alS.delta && alS.delta.status === 'confirmed') conf.push('delta' + (alS.delta.confirmedAt ? ' at ' + alS.delta.confirmedAt : ''));
         if (alS.absolute && alS.absolute.status === 'confirmed') conf.push('absolute' + (alS.absolute.confirmedAt ? ' at ' + alS.absolute.confirmedAt : ''));
-        if (conf.length && !_checked('bu_so_ack')) { _status('bu_so_status', 'bad', 'Skin alert confirmed (' + conf.join(', ') + '): tick "I have reviewed the confirmed skin alert(s)" before sign-off.'); _vis('bu_so_ack', true); return; }
+        if (conf.length && !_checked('bu_so_ack')) { _status('bu_so_status', 'bad', 'Skin alert confirmed (' + conf.join(', ') + '): tick "I have reviewed the confirmed skin alert(s)" before sign-off.'); return; }
         // A chain that does not verify (S10 ⚠) blocks a sign-off until the analysis has been re-run after the damaged entry.
         var ast = _auditStatus();
         if (ast && ast.state === 'broken' && !(_fin(ast.lastRunSeq) && _fin(ast.brokenAt) && ast.lastRunSeq > ast.brokenAt)) {
@@ -161386,7 +161478,8 @@ pipesz: {
         if (!t || !t.id) return;
         if (t.id === 'bu_dlg_act') { _dlgFields(); return; }
         if (_inDialog(t)) return;
-        if (_person(e) && NUM[t.id] && _refuseBad(t)) return;
+        if (_person(e) && NUM[t.id] && _refuseBad(t)) { _keep(t); return; }
+        _keep(t);
         if (t.id === 'bu_g_file' && t.files && t.files[0]) { _val('bu_src') === 'file' || (_byId('bu_src').value = 'file'); _loadGauge(); return; }
         if (t.id === 'bu_a_file' && t.files && t.files[0]) { var pb = _byId('bu_a_paste'); if (pb) pb.value = ''; _pasteA = false; _loadAlloc(); return; }
         if (/^bu_(t_delta|t_abs)$/.test(t.id) && _person(e)) _limitsLater();
@@ -161466,6 +161559,8 @@ pipesz: {
             var l = [].slice.call(tr.parentNode.querySelectorAll('tr[data-test]')), n = e.key === 'Home' ? 0 : e.key === 'End' ? l.length - 1 : Math.max(0, Math.min(l.length - 1, l.indexOf(tr) + (dn ? 1 : -1)));
             e.preventDefault(); _selectTest(l[n].getAttribute('data-test'), { keep: true }); l[n].focus({ preventScroll: true }); if (l[n].scrollIntoView) l[n].scrollIntoView({ block: 'nearest' }); return;
         }
+        if (e.key === 'Enter' && e.target && NUM[e.target.id] && !_inDialog(e.target)) { var en = e.target; setTimeout(function () { if (typeof document !== 'undefined' && document.activeElement === en && en.select) { en.select(); en.__again = true; } }, 0); }      // set: the next digits take its place
+        if (e.key === 'Escape' && e.target && NUM[e.target.id] && !_inDialog(e.target) && _escBack(e.target)) { e.preventDefault(); e.stopPropagation(); return; }
         if (tr && e.key === 'Enter') { e.preventDefault(); _dlgOpen({ kind: 'test', test: tr.getAttribute('data-test') }, tr); return; }
         if (_setOpen && e.target && e.target.closest && e.target.closest('#bu_card_set')) {
             if (e.key === 'Escape' && !e.defaultPrevented) { e.preventDefault(); _setBox(false); return; }

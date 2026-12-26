@@ -63,8 +63,39 @@ const schematic = {
   }
 };
 
+// ── buildup (lane E2): the analysis runs in one go here, in place of the button (the page runs it in slices) ──
+const BU = (app) => app.win.WTS_buildup.page, flushB = (app) => app.flush(60);
+const buAnalyse = (app) => { const W = app.win, st = BU(app).state(), i = BU(app).gather().input, key = BU(app).pageHash(i); W.__buMemo = W.__buMemo || {}; const a = W.__buMemo[key] || (W.__buMemo[key] = JSON.stringify(W.WTS_buildup.run.analyse(i)));
+  st.analysis = app.toWin(JSON.parse(a)); st.review = null; st.pageHash = key; st.input = app.toWin(JSON.parse(JSON.stringify(Object.assign({}, i, { record: { hash: i.record.hash } })))); W.calcBuildup(); flushB(app); };
+const buOil = (app) => { const m = BU(app).menus.example()[0]; m.run(); flushB(app); };
+const buDone = (app) => { BU(app).settings(false); const st = BU(app).state(); if (!st.analysis || BU(app).stale() || app.el('bu_h').value !== '50') { buOil(app); buAnalyse(app); } };
+const buTab = (id) => (app) => { buDone(app); BU(app).open(id); flushB(app); };
+const buSet = (app, id, v) => { app.input(id, v); flushB(app); };
+const buildup = {
+  topics: ['data', 'well', 'tests', 'trend', 'review', 'report', 'alerts'],
+  states: [['data', (app) => { app.select('bu_src', 'demo'); flushB(app); BU(app).open('data'); }], ['data', (app) => { buOil(app); app.select('bu_src', 'file'); flushB(app); }], ...['paste', 'historian', 'prism'].map((k) => ['data', (app) => { app.select('bu_src', k); app.el('bu_g_fold').__buF.open(true, true); app.el('bu_a_fold').__buF.open(true, true); app.select('bu_g_tz', 'fixed'); app.select('bu_pd_tz', 'fixed'); app.select('bu_hist_mode', k === 'paste' ? 'date' : 'cum'); BU(app).menus.rates()[1].run(); flushB(app); }]),
+    ['data', (app) => { app.select('bu_src', 'paste'); buSet(app, 'bu_g_paste', 'time,pressure\n2026-01-01T00:00,3000\n2026-01-01T01:00,2990\n2026-01-01T02:00,2980'); app.click('bu_g_load'); flushB(app); app.select('bu_fluid', 'gas'); buSet(app, 'bu_a_paste', 'date,oil,gas,water,hours\n2026-01-01,0,900,3,24\nxx,1,1,1,1'); app.click('bu_a_load'); flushB(app); app.el('bu_a_fold').__buF.open(true, true); app.el('bu_g_fold').__buF.open(true, true); }],
+    ...['gas', 'water_inj', 'oil'].map((k) => ['well', (app) => { app.select('bu_fluid', k); if (!app.el('bu_dep_on').checked) app.click('bu_dep_on'); if (!app.el('bu_cmp_on').checked) app.click('bu_cmp_on'); BU(app).open('well'); flushB(app); }]),
+    ['tests', (app) => { buOil(app); buAnalyse(app); BU(app).open('tests'); app.findAll('#bu_s_S4 .wts-fold, #bu_s_S3 .wts-fold').forEach((f) => f.__buF.open(true, true)); flushB(app); }], ['trend', buTab('trend')], ['review', buTab('review')], ['report', buTab('report')],
+    ['alerts', (app) => { buDone(app); BU(app).open('data'); BU(app).settings(true); flushB(app); }], ['alerts', (app) => { BU(app).settings(false); BU(app).state().analysis = null; app.win.calcBuildup(); BU(app).settings(true); flushB(app); }]],
+  fields: { data: /^bu_(src|demo_kind|patm|rate_mode|[gha]_|pd_|hist_)/, well: /^bu_(fluid|h|phi|mu|B|ct|rw|re|pb|rs|sg|tres|co2|h2s|n2|ptime|pdew|api|mo|bw|muw|alloc_acc|drift|wo|dep_\w+|cmp_\w+)$/, tests: /^bu_(test_sel|dlg_)/, review: /^bu_(eng|so_|qa_q)/, report: /^bu_(rep_detail|ai_)/, alerts: /^bu_(adv|t_|d_|i_|sr_)/ },
+  menus: ['More \u25be', 'Example: oil well', 'Take from \u25be', 'PRiSM well inputs', 'Analysis settings\u2026', 'PDF', 'Add a missed shut-in\u2026', 'Import \u25be', 'Columns \u25be', 'From a file\u2026', 'Allocation file\u2026', 'Undo', 'Include this test', 'On', 'OK', 'Selected test'],
+  reset: (app) => { BU(app).settings(false); },
+  flows: {
+    data(app, say) { buOil(app); BU(app).open('data'); flushB(app); say('Loaded 80,137 samples'); say('135 days'); say('production start 2026-01-05'); },
+    well(app, say) { buOil(app); buAnalyse(app); say('44.1 md'); buSet(app, 'bu_h', '84'); say('Inputs changed'); buAnalyse(app); say('26.3 md'); say('7.81'); },
+    tests(app, say) { buOil(app); buAnalyse(app); BU(app).open('tests'); app.click(app.find('#bu_tbl_tests tr[data-test="B5"]')); flushB(app); say('B5: interpreted, shut-in 30 h'); say('k 45.5 md, S 1.59'); },
+    trend(app, say) { buOil(app); buAnalyse(app); BU(app).open('trend'); flushB(app); say('Baseline skin0.91'); say('7.55'); say('Delta skin alert confirmed at B9'); say('confirmed at B10'); say('2026-02-20'); say('44.4 md'); },
+    review(app, say) { buOil(app); buAnalyse(app); BU(app).open('review'); flushB(app); say('0 critical, 0 major, 4 minor, 1 suggestion'); say('stimulation candidate'); },
+    report(app, say) { buOil(app); buAnalyse(app); BU(app).open('report'); app.select('bu_rep_detail', 'all'); flushB(app); if (app.findAll('#bu_s_S4 canvas').length !== 18) throw new Error('two plots of 9 tests: ' + app.findAll('#bu_s_S4 canvas').length); say('B1: interpreted'); app.select('bu_rep_detail', 'selected'); flushB(app); },
+    alerts(app, say) { buOil(app); buAnalyse(app); say('Absolute skin alert on mechanical skin confirmed at B10'); buSet(app, 'bu_t_abs', '9'); buAnalyse(app); say('threshold 9'); say('Delta skin alert confirmed at B9'); }
+  }
+};
+
 module.exports = {
   // ── wts (lane A) ──
   wts: require('./_help63-wts.js'),
   schematic,
+  // ── buildup (lane E2) ──
+  buildup,
 };

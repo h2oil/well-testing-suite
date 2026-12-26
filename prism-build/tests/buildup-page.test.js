@@ -368,7 +368,7 @@ module.exports = [
       const doc = app.document, bad = [];
       app.findAll('#bu_root input, #bu_root select, #bu_root textarea, #bu_root button').forEach((c) => { if (!(c.type === 'hidden') && !accName(doc, c)) bad.push(c.id || c.outerHTML.slice(0, 60)); });
       assert.deepStrictEqual(bad, [], 'every control has an accessible name');
-      ['bu_cancel', 'bu_so_unsign', 'bu_so_sign', 'bu_ai_copy', 'bu_ai_dl', 'bu_open_prism', 'bu_qa_go', 'bu_ev_add'].forEach((id) => assert.ok(app.el(id).disabled, id + ' disabled while idle'));
+      ['bu_so_unsign', 'bu_so_sign', 'bu_ai_copy', 'bu_ai_dl', 'bu_open_prism', 'bu_qa_go', 'bu_ev_add'].forEach((id) => assert.ok(app.el(id).disabled, id + ' disabled while idle'));
       // The 24-case check needs no analysis but compares with file 55's calibrated expectations (§5.6): disabled, with
       // the reason shown, while file 55 is the placeholder; enabled once it is calibrated and the generator is loaded.
       const cal = app.win.PRiSM_autoInterpCal, calOk = !!(cal && cal.calibrated === true && cal.inApp && cal.inApp.length);
@@ -376,6 +376,8 @@ module.exports = [
       assert.strictEqual(app.el('bu_val_run').disabled, !(calOk && synOk), 'bu_val_run disabled unless file 55 is calibrated (calibrated ' + calOk + ', engines ' + synOk + ')');
       if (synOk && !calOk) assert.match(txt(app.el('bu_val_out')), /once the confidence labels are calibrated/, 'the reason is shown');
       assert.strictEqual(app.el('bu_run').disabled, false, 'Analyse enabled');
+      assert.strictEqual(txt(app.el('bu_run')), 'Analyse');
+      assert.deepStrictEqual(app.findAll('#bu_root .wts-tab').map((t) => txt(t.querySelector('.wts-tab-l')) + (t.getAttribute('aria-disabled') === 'true' ? ' off' : '')), ['① Data', '② Well', '③ Tests off', '④ Trend off', '⑤ Review off', '⑥ Report off'], 'six tabs, four of them wait for the analysis');
       assert.strictEqual(P(app).calcs(), 1, 'one calc at open');
       assert.strictEqual(app.el('bu_dlg').hasAttribute('open'), false, 'dialog closed');
       assert.ok(app.el('pgTitle').textContent === 'Build-up Surveillance');
@@ -386,7 +388,7 @@ module.exports = [
     },
   },
   {
-    name: 'PG2 page demo + Analyse: AnalysisInput shape, progress text at once, results after the async run, data-done, focus on S1, no timers',
+    name: 'PG2 page demo + Analyse: AnalysisInput shape, progress text at once, results after the async run, data-done, the trend opens with the focus on its title, no timers',
     wp: WP,
     timeoutMs: 120000,
     async run(app, assert) {
@@ -410,19 +412,20 @@ module.exports = [
       assert.ok(sh.ok, 'page builds a valid AnalysisInput: ' + sh.errors.slice(0, 4).join('; '));
       app.click('bu_run');
       assert.match(txt(app.el('bu_progress')), /^Analysing… 0 %/, 'progress written at once');
-      assert.strictEqual(app.el('bu_cancel').disabled, false, 'Cancel enabled while running');
+      assert.strictEqual(txt(app.el('bu_run')), 'Cancel', 'Analyse is Cancel while it runs');
       assert.ok(await idle(app), 'analysis finished');
       const res = app.el('bu_res');
       assert.strictEqual(res.getAttribute('data-done'), '1');
       assert.ok(app.findAll('#bu_res .rbox').length >= 10, 'report sections rendered');
-      assert.strictEqual(app.findAll('#bu_root .bu-jump a[aria-disabled]').length, 0, 'every section pill has its target now');
+      assert.strictEqual(app.findAll('#bu_root .wts-tab[aria-disabled="true"]').length, 0, 'every tab opens now');
       const a = P(app).state().analysis;
       assert.ok(a && a.tests.length >= 1, 'analysis kept');
       assert.ok(checkShape('Analysis', JSON.parse(JSON.stringify(a))).ok || app.win.__BU_STUBS.indexOf('WTS_buildup.run') !== -1, 'Analysis shape (real run)');
       const f = app.document.activeElement;
-      assert.ok(f && f.classList.contains('rbox-title') && f.parentElement.id === 'bu_s_S1', 'focus on the S1 title');
-      assert.match(txt(app.el('bu_progress')), /Analysis complete/);
-      assert.strictEqual(app.el('bu_cancel').disabled, true);
+      assert.ok(f && f.classList.contains('rbox-title') && f.parentElement.id === (a.tests.length >= 3 ? 'bu_s_S5' : 'bu_s_S4'), 'focus on the title of the tab that opens');
+      assert.strictEqual(P(app).view(), a.tests.length >= 3 ? 'trend' : 'tests', 'the trend opens with three tests or more');
+      assert.strictEqual(txt(app.el('bu_progress')), a.tests.length + ' build-ups');
+      assert.strictEqual(txt(app.el('bu_run')), 'Analyse');
       ['bu_ai_copy', 'bu_qa_go', 'bu_so_sign', 'bu_ev_add'].forEach((id) => assert.strictEqual(app.el(id).disabled, false, id + ' enabled with results'));
       assert.ok(app.win.WTS_state.buildup && app.win.WTS_state.buildup.ok, 'WTS_state.buildup published');
       assert.ok(auditKinds(app).indexOf('run') !== -1, 'audit "run" entry');
@@ -445,11 +448,12 @@ module.exports = [
       app.input('bu_h', '61');
       app.click('bu_run');
       assert.ok(P(app).isRunning(), 'analysis started: ' + txt(app.el('bu_val')));
-      app.click('bu_cancel');
+      assert.strictEqual(txt(app.el('bu_run')), 'Cancel');
+      app.click('bu_run');              // the same button takes it back
       await idle(app);
       assert.match(txt(app.el('bu_progress')), /Cancelled — previous results kept/);
       assert.strictEqual(P(app).state().analysis.resultHash, hash, 'previous analysis kept');
-      assert.strictEqual(txt(app.el('bu_s_S1')), before, 'previous results still shown');
+      assert.strictEqual(txt(app.el('bu_s_S1')).replace('Inputs changed', ''), before, 'previous results still shown, marked');
       assert.strictEqual(P(app).isRunning(), false);
       app.flush(5000);
       assert.strictEqual(app.pendingTimers(), 0);
@@ -477,7 +481,8 @@ module.exports = [
           const hits = a2.findAll('#bu_root label, #bu_root .rrow, #bu_root .rbox-title, #bu_root table.dtable th, #bu_root table.dtable td, #bu_root .kpi')
             .filter(shown).map(txt).filter((t) => IMP_RX.test(t));
           assert.deepStrictEqual(hits.slice(0, 5), [], where + ': imperial units in Metric');
-          const cv = a2.canvases(a2.el('bu_root'));
+          assert.match(a2.el('bu_pv').getAttribute('aria-label'), /kPa/, 'the whole record on Data');
+          const cv = a2.canvases(a2.el('bu_res'));      // the canvas of Data stays the same element: its log holds the drawing of before too
           assert.ok(cv.length >= 3, 'charts present: ' + cv.length);
           const ct = [];
           cv.forEach((c) => a2.canvasTexts(c).forEach((t) => { if (IMP_RX.test(t)) ct.push(c.id + ': ' + t); }));
@@ -976,7 +981,7 @@ module.exports = [
     },
   },
   {
-    name: 'PG18 page 375 px layout: #bu_root fits the viewport after results render; charts use the 600×400 size',
+    name: 'PG18 page 375 px layout: #bu_root fits the viewport after results render; charts have the size of their box',
     wp: WP,
     opts: { viewport: { width: 375, height: 812 } },
     async run(app, assert, ctx) {
@@ -987,7 +992,7 @@ module.exports = [
       assert.ok(app.el('bu_root').scrollWidth <= 375, 'no sideways scroll: ' + app.el('bu_root').scrollWidth);
       const cv = app.canvases(app.el('bu_res'));
       assert.ok(cv.length >= 3);
-      cv.forEach((c) => assert.ok(c.width === 600 && c.height === 400, c.id + ' ' + c.width + '×' + c.height));
+      cv.forEach((c) => assert.ok(c.__buView && c.__buView.w <= 375 && c.__buView.h >= 150 && c.width === Math.round(c.__buView.w * c.__buView.s), c.id + ' ' + c.width + '×' + c.height));
       const wide = app.findAll('#bu_root [style]').filter((e) => { const m = /(?:^|;)\s*(?:min-)?width:\s*(\d+)px/.exec(e.getAttribute('style') || ''); return m && +m[1] > 375; });
       assert.deepStrictEqual(wide.map((e) => e.id || e.localName), [], 'no fixed widths wider than the phone');
       app.findAll('#bu_res .bu-tw').forEach((w) => { if (w.querySelector('#bu_tbl_tests, #bu_tbl_review')) assert.ok(w.hasAttribute('data-no-stack'), 'S4/S9 tables scroll inside their box'); });
@@ -1361,7 +1366,7 @@ module.exports = [
     },
   },
   {
-    name: 'PG31 page rendering (WP9): one glyph per verdict; "older rows" span the table; Ev. and Labels cells do not wrap; phone-size Actions buttons; the question field spans the row; charts: distinct ticks, no -0, boxed legends, one S ± S_err entry, open markers beyond 8 tests',
+    name: 'PG31 page rendering (WP9): one glyph per verdict; "older rows" span the table; Ev. and Labels cells do not wrap; finger-size Actions buttons; the question field takes the row; charts: distinct ticks, no -0, the legend above the plot, one S ± S_err entry, open markers beyond 8 tests',
     wp: WP,
     async run(app, assert, ctx) {
       applySeed(app, await seed(ctx), (o) => {
@@ -1380,8 +1385,8 @@ module.exports = [
       assert.ok(app.findAll('#bu_res td.bu-evc').length > 0, 'Ev. cells carry the no-wrap class');
       const css = app.find('#bu_root style').textContent;
       assert.ok(/td\.bu-evc\{white-space:nowrap/.test(css) && /td\.bu-nw\{white-space:nowrap\}/.test(css), 'no-wrap rules');
-      assert.ok(/@media \(max-width:600px\)\{[^}]*\}?[^@]*#bu_root \.bu-act\{min-height:28px/.test(css), 'Actions buttons at least 28 px on phones');
-      assert.ok(app.el('bu_qa_q').closest('.fg-item').classList.contains('bu-wide') && /\.fg-item\.bu-wide\{grid-column:1\/-1\}/.test(css), 'question field spans the row');
+      assert.ok(/@media \(pointer:coarse\)\{#bu_root \.bu-act\{height:36px/.test(css), 'Actions buttons 36 px for a finger');
+      assert.ok(/#bu_card_ask>input\{flex:1 1 220px/.test(css), 'the question field takes the row');
       // charts
       const texts = [].concat(...app.canvases(app.el('bu_res')).map((c) => app.canvasTexts(c)));
       assert.ok(!texts.some((s) => /^[-−]0(?:[.,]0+)?$/.test(s)), 'no "-0" tick label');
@@ -1389,7 +1394,8 @@ module.exports = [
       if (pi.length > 8) assert.strictEqual(new Set(pi.slice(0, 7)).size, 7, 'p* tick labels distinct: ' + pi.slice(0, 7).join(' | '));
       const sk = app.canvasTexts('bu_ch_skin');
       assert.ok(sk.indexOf('S ± S_err') !== -1 && sk.indexOf('S − S_err') === -1 && sk.indexOf('S + S_err') === -1, 'one S ± S_err legend entry');
-      assert.ok(app.canvasLog('bu_ch_skin').some((e) => e.op === 'set' && e.prop === 'globalAlpha' && e.value === 0.88), 'the legend sits in a box');
+      const lg = app.canvasLog('bu_ch_skin', 'fillText'), at = (t) => lg.filter((e) => e[0] === t)[0], tick = lg.filter((e) => /^[-−]?\d/.test(e[0])).map((e) => e[2]);
+      assert.ok(at('S ± S_err')[2] < Math.min(...tick), 'the legend stands above the plot, not on it');
       app.canvases(app.el('bu_res')).filter((c) => /^bu_ch_j$/i.test(c.id)).forEach((c) => assert.ok(!app.canvasTexts(c).some((s) => /Ratio of observed to predicted/.test(s)), 'short PI-ratio title'));
       const Pj = app.win.WTS_buildup.plot, cj = app.document.createElement('canvas'); cj.id = 't_pij'; cj.width = 720; cj.height = 300; app.document.body.appendChild(cj);
       Pj.trend(cj, app.toWin({ datasets: [{ label: 'a', data: [{ x: 0, y: 4203.4 }, { x: 0.2, y: 4202.8 }, { x: 0.4, y: 4201.1 }, { x: 0.6, y: 4204.0 }], points: true }], xDec: 1, yDec: 0 }));
@@ -1418,7 +1424,7 @@ module.exports = [
       AI.drive = function (job, opts) {
         const o = Object.assign({}, opts || {}), op = o.onProgress;
         o.onProgress = function (f, l) {
-          steps.push({ label: String(l || ''), running: P(app).isRunning(), done: /✓ Analysis complete/.test(txt(app.el('bu_progress'))), hasRes: app.el('bu_res').getAttribute('data-done') === '1' });
+          steps.push({ label: String(l || ''), running: P(app).isRunning(), done: /^\d+ build-ups$/.test(txt(app.el('bu_progress'))), hasRes: app.el('bu_res').getAttribute('data-done') === '1' });
           if (op) return op.apply(this, arguments);
         };
         return orig.call(this, job, o);
@@ -1429,9 +1435,9 @@ module.exports = [
       const tail = steps.filter((s) => /^(Saving|Rendering the report|Publishing)$/.test(s.label));
       assert.deepStrictEqual(tail.map((s) => s.label), ['Saving', 'Rendering the report', 'Publishing', 'Publishing'], 'four completion steps, one per timer task: ' + steps.slice(-6).map((s) => s.label).join(', '));
       assert.ok(tail.every((s) => s.running), 'the run stays active through every unit');
-      assert.ok(tail.slice(0, 3).every((s) => !s.done), '"Analysis complete" only after the last unit');
+      assert.ok(tail.slice(0, 3).every((s) => !s.done), '"9 build-ups" only after the last unit');
       assert.strictEqual(P(app).isRunning(), false, 'the run ended');
-      assert.match(txt(app.el('bu_progress')), /✓ Analysis complete: \d+ build-up tests/);
+      assert.match(txt(app.el('bu_progress')), /^\d+ build-ups$/);
       assert.strictEqual(app.el('bu_res').getAttribute('data-done'), '1');
       app.flush(5000);
       assert.strictEqual(app.pendingTimers(), 0, 'no timers left');

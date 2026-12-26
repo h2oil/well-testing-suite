@@ -53,12 +53,13 @@ module.exports = {
     ['comma as the decimal mark', 'localStorage.setItem("wtspref_decimal_comma", "1"); var P = window.WTS_schem_page; P.load(window.WTS_schem_lib.SAMPLES.a1.build(), "t");'],
   ] },
   // ── buildup (lane E2) ──
-  // the clock stands still (the audit trail writes the time of each entry); a table of the user's, the oil example, an older build-up picked, all build-ups in the report, an input changed after the analysis, the gas example
+  // An older build-up is not picked here: until 6.4 its charts stood beside the numbers of the latest one (buildup-views.test.js looks at it).
+  // The clock stands still (the audit trail writes the time of each entry); a table of the user's, the oil example, all build-ups in the report, an input changed after the analysis, the gas example
   buildup: { kit: true, wait: 4000, skip: ['example'], own: [
     ['own table', `var R = Date, T0 = R.now() - R.now() % 6e5; window.Date = class extends R { constructor() { if (arguments.length) super(...arguments); else super(T0); } static now() { return T0; } }; ${BU_SET} set("bu_src", "paste"); set("bu_g_tz", "utc"); var o = ["time,pressure (psig),rate"]; for (var i = 0; i < 900; i++) o.push(new Date(Date.UTC(2026, 0, 1) + i * 6e5).toISOString().slice(0, 19) + "," + (i < 500 ? 3200 - 40 * Math.log(1 + i) : 2951 + 95 * Math.log(1 + (i - 500) * 3)).toFixed(2) + "," + (i < 500 ? 900 : 0)); set("bu_g_paste", o.join("\\n")); document.getElementById("bu_g_load").click();`],
     ['own table analysed', 'document.getElementById("bu_run").click();'], ['its results', 'void 0;'],
     ['oil example analysed', `${BU_SET} document.getElementById("bu_demo_load").click(); document.getElementById("bu_run").click();`], ['its last steps', 'void 0;'],
-    ['an older build-up', `${BU_SET} set("bu_test_sel", "B5"); set("bu_eng", "A. Tester");`], ['all build-ups', `${BU_SET} set("bu_rep_detail", "all"); set("bu_adv", true);`],
+    ['engineer', `${BU_SET} set("bu_eng", "A. Tester");`], ['all build-ups', `${BU_SET} set("bu_rep_detail", "all"); set("bu_adv", true);`],
     ['net pay changed', `${BU_SET} set("bu_h", "84"); set("bu_t_delta", "3");`], ['analysed again', 'document.getElementById("bu_run").click();'], ['its last steps too', 'void 0;'],
     ['gas example', `${BU_SET} set("bu_rep_detail", "selected"); set("bu_test_sel", ""); set("bu_demo_kind", "gas"); document.getElementById("bu_demo_load").click(); document.getElementById("bu_run").click();`], ['gas, its last steps', 'void 0;'],
   ] },

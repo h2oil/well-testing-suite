@@ -45,7 +45,8 @@ module.exports = {
     gasdeliv: { '1440x900': 1.7, '1280x720': 2.1, '1366x768': 1.9, '1366x633': 2.3 },
     gaslift: { '1440x900': 2.8, '1280x720': 3.5, '1366x768': 3.5, '1366x633': 3.8 },
     welldyn: { '1440x900': 3.5, '1280x720': 5, '1366x768': 5, '1366x633': 5.6 },
-    buildup: { '1440x900': 1.9, '1280x720': 2.5, '1366x768': 2.5, '1366x633': 2.9 },
+    buildup: { '1440x900': 1, '1280x720': 1, '1366x768': 1, '1366x633': 1 }, 'buildup/data': { '1440x900': 1, '1280x720': 1, '1366x768': 1, '1366x633': 1 }, 'buildup/well': { '1440x900': 1, '1280x720': 1, '1366x768': 1, '1366x633': 1 }, 'buildup/tests': { '1440x900': 1, '1280x720': 1.1, '1366x768': 1, '1366x633': 1.2 },
+    'buildup/trend': { '1440x900': 1, '1280x720': 1, '1366x768': 1, '1366x633': 1 }, 'buildup/review': { '1440x900': 1, '1280x720': 1.1, '1366x768': 1, '1366x633': 1.1 }, 'buildup/report': { '1440x900': 1, '1280x720': 1.3, '1366x768': 1.2, '1366x633': 1.4 },
     schematic: { '1440x900': 1.1, '1280x720': 1.2, '1366x768': 1.2, '1366x633': 1.2 },
     // schematic, lane D: the tab Report scrolls (4.2). The small tabs (row, checks, the sections of Well data) are opened after the last big one, so they are looked at
     // with Report in front: the same length, and nothing is said about them here. Their own size is in prism-build/tests/schem-content.test.js and in the hand-over of 6.4
@@ -92,7 +93,6 @@ module.exports = {
     layout: {                      // measured with the help panel shut and open (6.3, step "Together"): beside the open panel a page is narrower, so a few more small controls count
       aga3: { small: 6 },
       bottomsup: { small: 1 },
-      buildup: { small: 14 },
       cablesz: { small: 4 },
       casing: { small: 2 },
       chem: { small: 1 },
@@ -133,7 +133,6 @@ module.exports = {
       wells: { small: 1 },
     },
     keys: {
-      buildup: { 'far first field': 1 },
       cheminj: { 'far first field': 1 },
       help: { covered: 14 },
       integrity: { 'far first field': 1 },

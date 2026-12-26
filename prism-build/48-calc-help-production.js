@@ -4,7 +4,7 @@
 var G = (typeof window !== 'undefined') ? window : globalThis;
 G.WTS_helpContent = G.WTS_helpContent || { guides: {}, factories: [] };
 G.WTS_helpContent.factories = G.WTS_helpContent.factories || [];
-G.WTS_helpContent.factories.push({ group: 'production', routes: ['wellperf', 'welldyn', 'gasdeliv', 'oilipr', 'gaslift', 'buildup'], build: function () {
+G.WTS_helpContent.factories.push({ group: 'production', routes: ['wellperf', 'welldyn', 'gasdeliv', 'oilipr', 'gaslift'], build: function () {
 var V = 'v3.3.2', NC = 'the Calculate button';
 function sel(n, s) { return { sel: s, n: n }; }
 function inp(label, id, def, text) { var o = { label: label }; if (id) o.id = id; if (def) o.def = def; if (text) o.text = text; return o; }
@@ -287,60 +287,7 @@ var gaslift = {
   crop('system', '#gl_root > .card:nth-child(2)', 'Gas Lift System card', 'Gas Lift System', [sel(2, '#gl_pso')]), res('#gl_res .rbox', 'Point of injection and the lift verdict', 'Default well', [sel(3, '#gl_res .rbox')])]
 };
 
-var buildup = {
-  route: 'buildup', reviewed: 'v5.1', reviewedSrc: '8338f9c8', units: 'dual',
-  keywords: ['build-up', 'shut-in', 'permanent gauge', 'skin trend', 'sign-off'],
-  purpose: 'Finds the shut-ins in permanent-gauge data, interprets each build-up and trends [[glossary#skin|skin]], k, [[glossary#pstar|p*]] and PI.',
-  what: ['Each build-up gets an [[glossary#iarf|IARF]] window, semilog line, model match, S_err and confidence label. Alerts flag a skin change.',
-  'Partial rate cuts are listed, not interpreted; **Open this build-up in PRiSM** to deconvolve.'],
-  when: ['When new permanent-gauge data arrive.', 'To decide on a stimulation from the skin trend.'],
-  steps: [open('Build-up Surveillance'), 'Enter your name in **Engineer**. Pick the **Gauge data source** ① and load it (or **Demo data**, **Load demo**).',
-  'In **Rates**, load the daily allocation or a rate table.', { t: 'Fill **Well and fluid** ② (gas: gravity, temperature, impurities).', shot: 'well' },
-  { t: 'Select **Analyse**; read the Summary, tests, trend and review.', shot: 'res' }, 'Decide the findings (Actions…), then sign off under **Sign-off**.'],
-  inputs: [B('Engineer', 'eng', null, 'For overrides and sign-off.'), B('Gauge data source', 'src', 'File (CSV or text)'), B('Demo', 'demo_kind', 'Oil producer'),
-  B('Gauge file', 'g_file', null, 'Time (or date, time) and pressure. .xlsx: first sheet with time and pressure.'), B('Historian tag', 'h_tag', null, 'From [[historian]].'), B('Time format', 'g_tfmt', 'Detect automatically'),
-  B('Gauge time zone', 'g_tz'), B('Pressure unit in the file', 'g_punit', 'From the header'), B('Rate source', 'rate_mode', 'Daily allocation'),
-  B('Allocation file', 'a_file', null, 'Date, oil, gas, water, hours.'), B('History before the data', 'hist_mode', 'Unknown', 'Unknown: p* range.'), B('Well type', 'fluid', 'Oil producer'),
-  B('Net pay h', 'h', '{{50|length}}'), B('Porosity', 'phi', '0.15'), B('Viscosity', 'mu', '{{1|viscosity}}'), B('Formation volume factor', 'B', '1.2'),
-  B('Total compressibility', 'ct', '{{12|compressibilityMicro}}'), B('Wellbore radius rw', 'rw', '{{0.3|length}}'), inp('Drainage radius', null, null, 'Blank: r_inv, a lower bound.'),
-  B('Bubble point, blank = not checked', 'pb'), B('Gas specific gravity', 'sg', null, 'Gas: sets Z and m(p).'), B('Reservoir temperature', 'tres'),
-  B('CO2', 'co2', null, 'mol %, as H2S and N2.'), B('H2S', 'h2s'), B('N2', 'n2'), B('Use pseudo-time for the build-up', 'ptime'), B('Dew point, blank = none', 'pdew'),
-  B('Depth correction', 'dep_on', null, 'p* at the datum.'), B('Gauge depth TVD', 'dep_g'), B('Datum depth TVD', 'dep_d'), B('Static gradient', 'dep_grad'),
-  B('Flowing gradient, blank = static', 'dep_gradf'), B('Workover / stimulation dates', 'wo', null, 'Each starts a new baseline.'),
-  B('Delta skin alert', 't_delta', '2', 'Rise above the baseline.'), B('Absolute skin alert', 't_abs', '5'), B('Add a missed shut-in…', 'ev_add', null, 'The next Analyse interprets it.'),
-  B('Action', 'dlg_act', null, 'Actions… by a test or finding: exclude, window, model, closing time, accept.'),
-  B('IARF window start, shut-in time', 'dlg_t0'), B('IARF window end, shut-in time', 'dlg_t1'), B('Reason', 'dlg_reason', null, 'Kept in the audit trail.'),
-  B('Signed by', 'so_name'), B('Open this build-up in PRiSM', 'open_prism'), B('Copy for your AI assistant', 'ai_copy')],
-  notDocumented: [{ pattern: '^bu_(demo_load|g_(paste|load)|a_load|run|so_sign)$', why: 'buttons named in the steps' },
-  { pattern: '^bu_(patm|tz_reset|p_load|h_(from|to|load)|g_(t0|tzoff|tzname|ct|cp|cT|cq))$', why: 'gauge loader details' },
-  { pattern: '^bu_(a_(paste|gunit|dayfirst|wcond|cd|co|cg|cw|ch)|pd_.*|hist_(date|cumo|cumg))$', why: 'allocation options' },
-  { pattern: '^bu_(re|rs|api|mo|bw|muw|alloc_acc|drift|well_prism)$|^bu_cmp_', why: 'Drainage radius (row above); optional data' },
-  { pattern: '^bu_(adv|rep_detail|t_(enabled|base|basevar|confirm|price))$|^bu_[dis]_|^bu_sr_', why: 'Settings: calibrated defaults' },
-  { pattern: '^bu_(cancel|test_sel|val_run)$|^bu_qa_|^bu_dlg_(x|model|time|cancel|ok)$|^bu_so_(role|ok|unsign|ack)$|^bu_ai_(deid|free|dl)$', why: 'result tools, rest of the dialog' }],
-  outputs: [o('Summary', 'Latest and baseline skin, change, k, labels, onset.'), o('Build-up tests', 'Per test: IARF grade, k, S, S_err, C, model.'),
-  o('Trend and alerts', 'Skin, k, p* and PI against time.'), o('Automated rule-based review', 'Findings and an evidence check.')],
-  verdicts: [vd('✓', 'samples from', 'Gauge data read.'), vd('✓', 'days of allocation', 'Allocation read.'), vd('⚠', 'lines skipped', 'Check those lines.'),
-  vd('✓', 'Demo allocation', 'Demo rates loaded.'), vd('⚠', 'Inputs changed', 'Select Analyse again.'), vd('✓', 'Analysis complete:', 'Read the Summary.'),
-  vd('✗', 'Delta skin alert confirmed', 'Confirmed rise: check for damage.'), vd('✗', 'Absolute skin alert on', 'Confirmed: consider a stimulation.'),
-  vd('⚠', 'provisional', 'Confirm with the next build-up.'), vd('⚠', 'possible', 'Check the low-confidence tests.'), vd('✓', ': none (threshold', 'No alert.'),
-  vd('⚠', 'no trend available', 'Too few tests to trend.'), vd('⚠', 'Gauge noise is correlated', 'S_err and labels may be optimistic.'), vd('⚠', 'data gap', 'Check the record there.'),
-  vd('⚠', 'Gauge resolution', 'σ is limited by the gauge.'), vd('✓', 'Data quality checks passed', 'Data adequate.'),
-  vd('✓', 'Automated rule-based review', 'Read the minor findings.'), vd('⚠', 'Automated rule-based review', 'Decide the major findings.'),
-  vd('✗', 'Automated rule-based review', 'Decide each critical finding.'), vd('⚠', 'review has not been run', 'Select Analyse.'),
-  vd('✓', 'Evidence check', 'Quoted values agree.'), vd('✗', 'Evidence check', 'Analyse again; sign-off is blocked.'),
-  vd('⚠', 'DRAFT — not signed off', 'Decide the findings, sign off.'), vd('⚠', 'DRAFT — changed', 'Review, sign off again.'),
-  vd('✓', 'Signed off by', 'The hash identifies the result.'), vd('⚠', 'Audit trail does not verify', 'Analyse, then sign off again.')],
-  example: { title: 'What Analyse needs', setup: ['Select Analyse with no gauge data.'],
-  result: ['Analyse stops: load gauge data first.'], check: { kind: 'compute', fn: 'WTS_buildup_compute', input: {}, expect: { ok: false, code: 'NO_DATA' } } },
-  tips: ['Load the allocation: rates set Δq and superposition time.'], pitfalls: ['No build-up shorter than 10 h is labelled high.'],
-  refs: [rf('Bourdet (1989)', 'derivative'), rf('Papatzacos (1987)', 'geometric skin')],
-  related: ['prism', 'historian', 'oilipr'],
-  shots: [view('Build-up Surveillance with Data sources', [sel(1, '#bu_src')]),
-  crop('well', '#bu_card_well', 'Well and fluid card', 'Well and fluid', [sel(2, '#bu_fluid')]),
-  res('#bu_s_S1', 'Summary of the oil demo: skin, baseline, alerts', 'The oil demo after Analyse', null, [{ action: 'buildupDemo', args: 'oil' }, { click: '#bu_run' }, { waitFor: '#bu_res[data-done="1"]' }])]
-};
-
-return { guides: { wellperf: wellperf, welldyn: welldyn, gasdeliv: gasdeliv, oilipr: oilipr, gaslift: gaslift, buildup: buildup } };
+return { guides: { wellperf: wellperf, welldyn: welldyn, gasdeliv: gasdeliv, oilipr: oilipr, gaslift: gaslift } };
 } });
 })();
 
