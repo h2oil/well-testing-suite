@@ -106,7 +106,7 @@
 
     // ── paste / file ─────────────────────────────────────────────────
     function importBox(id, title) {
-        return '<div class="wts-take-ov rp-skip pk-imp" id="' + id + '_impbox" data-rp-nosnap hidden><div class="wts-take" role="dialog" aria-modal="true" aria-labelledby="' + id + '_imp_h"><h3 class="wts-take-h" id="' + id + '_imp_h">' + title + '</h3>' +
+        return '<div class="wts-take-ov rp-skip pk-imp" id="' + id + '_impbox" data-rp-nosnap hidden><div class="wts-take" role="dialog" aria-modal="true" data-help="page" aria-labelledby="' + id + '_imp_h"><h3 class="wts-take-h" id="' + id + '_imp_h">' + title + '</h3>' +
             '<div id="' + id + '_csv_host"></div><div class="wts-take-f"><button type="button" class="wts-b" data-pk-x>Close</button></div></div></div>';
     }
     // apply(result) → {text, undo}: writes the rows of the table. Without a warning the box closes by itself; the message and its Undo stand on the page

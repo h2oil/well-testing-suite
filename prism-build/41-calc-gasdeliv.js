@@ -444,7 +444,7 @@
     }
 
     function _pageHtml() {
-        var K = G.WTS_perfkit, L = '<div class="card"><div class="card-title">Test Points</div><div class="fg wts-line">' +
+        var K = G.WTS_perfkit, L = '<div class="card" data-help="page"><div class="card-title">Test Points</div><div class="fg wts-line">' +
             '<div class="fg-item pk-list"><label for="gd_type">Test type</label>' + _select('gd_type', TYPES, 'faf') + '</div></div>';
         // the test points stand first, the values under them; the report keeps its two headings (WTS_rpOrder below)
         L += '<div class="pk-scroll" style="overflow-x:auto" data-no-stack><table class="dtable pk-t" id="gd_pts"><thead><tr>' +
@@ -467,7 +467,7 @@
         }
         L += '</tbody></table></div><div class="pk-say">A row counts with rate and pwf. pws: modified isochronal test only.</div>';
         L += '<div class="btn-row wts-pane-off rp-skip" inert aria-hidden="true"><button class="btn btn-primary" id="gd_go" tabindex="-1" onclick="calcGasDeliv()">Calculate</button></div></div>';
-        L += '<div class="card"><div class="card-title">Reservoir and readouts</div><div class="fg wts-line">' +
+        L += '<div class="card" data-help="page"><div class="card-title">Reservoir and readouts</div><div class="fg wts-line">' +
             _field('gd_pr', 'Average reservoir pressure, absolute (psia)', 1952) +
             _field('gd_pb', 'AOF back-pressure, absolute (psia)', 14.65) +
             _field('gd_nass', 'Assumed exponent n, single-point only', 0.85, ' min="0.5" max="1"') +

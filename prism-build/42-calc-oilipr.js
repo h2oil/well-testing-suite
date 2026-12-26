@@ -433,7 +433,7 @@
         body.innerHTML =
             '<div id="oi_root" class="pk" data-help="page"><div class="wts-top">' + K.bar({ id: 'oi', imp: true, send: true, more: true }) + '<div class="wts-ans rp-skip" id="oi_ans"></div></div>' +
             '<div class="wts-body wts-io" style="--wts-in:44%"><div class="wts-in">' +
-            '<div class="card"><div class="card-title">Test Points</div><div class="fg wts-line">' +
+            '<div class="card" data-help="page"><div class="card-title">Test Points</div><div class="fg wts-line">' +
             '<div class="fg-item pk-list"><label for="oi_method">IPR method</label><select id="oi_method">' + opts + '</select></div></div>' +
             '<div class="pk-scroll" style="overflow-x:auto" data-no-stack><table class="dtable pk-t" id="oi_pts"><thead><tr><th>#</th>' +
             '<th data-wts-unit-label="liquidRate">Rate q (' + _lab('liquidRate', 'BPD') + ')</th>' +
@@ -441,7 +441,7 @@
             '<div class="pk-say">Vogel and straight-line PI use test point 1; Fetkovich fits every filled row.</div>' +
             '<div class="btn-row wts-pane-off rp-skip" inert aria-hidden="true"><button class="btn btn-primary" id="oi_go" tabindex="-1" onclick="calcOilIPR()">Calculate</button></div>' +
             '</div>' +
-            '<div class="card"><div class="card-title">Reservoir and readouts</div><div class="fg wts-line">' +
+            '<div class="card" data-help="page"><div class="card-title">Reservoir and readouts</div><div class="fg wts-line">' +
             _field('oi_pr', 'Average reservoir pressure (psia)', '2400') +
             _field('oi_pb', 'Bubble-point pressure (psia)', '2400') +
             _field('oi_fe', 'Flow efficiency FE, Standing', '1.0') +
