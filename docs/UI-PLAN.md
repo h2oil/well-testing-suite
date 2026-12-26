@@ -1689,6 +1689,11 @@ In `tests/_ui63-cases.js` the route gets `kit: true`; in `_ui63-allowed.js` one 
 > Beside the text: *Example ▾* of rate data has a decline of one year with a closed answer (before, the button loaded a drawdown and left rate data); a closure set by hand is shown as the closure in results, answer, gradient and copy, with what the rules found under it (the report keeps its words); Efficiency & size says that a range needs an end; the title line asks the DFIT whether its result is old.
 > Written as limits, because no engine is touched (R1): the leak-off model does not read Well & rock, and the count of open holes uses 0.40 in and C_d 0.62. Caps: topic file 150.9 kB, text 742.2 / 254.5 kB, 2 kB over the 740 of 6.4.
 
+> **Record, lane F1 (release 6.6), help of the flowline and safety pages.** Built: `48-calc-help-t-flowline.js` (`flowline` well, flare, fluid, strip; `lineheat` line, fluid, strip; `pipesz` page), `48-calc-help-t-hydrate.js` (`hydrate` points, strip; `pipelife` life, pipe, strip), `48-calc-help-t-cheminj.js` (stream, hydrate, lines, pump, summary, strip). The six guides left `48-calc-help-welltest.js` and `48-calc-help-safety.js`.
+> Tests: a block per route in `_help63-keys.js`. `at(route)(tab, field, changes)` starts every state from the first example of the guide and types only what differs; use it for a page with many fields, one state then takes a fraction of a second. HT2 also takes the name of a table cell without its row number ("1, Elevation change, out − in (ft)").
+> On the pages: the tiles of Chemical Injection name the topic of the open tab; the choice of the pump chart stands on *Pump* only; the fields of the points table have the names one reads over the columns ("Choke → heater, P out"), for the search box and a screen reader.
+> Open: the line of a field in row 2 to 6 of a segment table is not lit (the panel knows only a number at the end of an id). No new pictures: the recipes of the shots follow the new pages, so `help-shots --check` names them as old until they are taken again.
+
 ### 6.1 Form of a topic
 
 Each module gets its own new file `48-calc-help-t-<route>.js` (Round 9, found by itself), owned by the module's lane, so no two lanes write in one file. `WTS_helpContent` is an object with a list `factories`:

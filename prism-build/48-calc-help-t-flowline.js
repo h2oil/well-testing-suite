@@ -51,7 +51,7 @@ problems: ['The drop is much higher than on site~Check the inside diameters firs
 quick: ['Open the tab **Flare line**.', 'Fill one row per piece from the gas PCV to the tip. The boom is a row with its height.', 'Type the **Separator PSV set pressure** from the name plate of the valve.', 'Read **Flare header P** on top and the highest Mach number in the box.',
 'Read the coldest gas temperature against the metal temperature of the line.'],
 inputs: ['Segment~fl_f1_name~~Gas PCV to knock-out drum~A name you know the piece by.', 'Length~fl_f1_len~l~300~From the valve outlet to the next change of size.',
-'Inside diameter~fl_f1_id~L~3.826~Real bore. The flare line sees low pressure, so gas is fast here and the bore counts double.', 'Elevation change, out − in~fl_f1_dz~l~0~Height gained. For gas it hardly matters.',
+'Inside diameter~fl_f1_id~L~3.826~Real bore. At low pressure the gas is fast, so a small bore hurts most here.', 'Elevation change, out − in~fl_f1_dz~l~0~Height gained. For gas it hardly matters.',
 'Flare tip pressure drop~fl_dptip~P~1.5~From the data sheet of the burner or tip at this rate. It is the start of the calculation. At most {{50|pressure}}.',
 'Minimum design metal temperature~fl_mdmt~t~-20~Coldest temperature the line is certified for. The page warns when the gas gets colder.',
 'Separator PSV set pressure~fl_psvset~p~1440~From the name plate or the certificate. The page opens with a common separator pressure: put yours in. Blank skips the check.',
