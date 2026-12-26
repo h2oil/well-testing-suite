@@ -220,7 +220,7 @@
         if (!e) return;
         var K = G.WTS_ui && typeof G.WTS_ui.note === 'function' ? G.WTS_ui : null, line = id === 'bu_val' || id === 'bu_store_note' || (id === 'bu_progress' && level === 'bad');
         if (K && (line || id === 'bu_progress') && (text || K.note.has(id))) { if (text && line) K.note({ id: id, text: String(text), bad: level === 'bad' }); else K.note(id); }
-        if (K && id === 'bu_progress') e.title = text ? String(text) : '';
+        if (id === 'bu_progress') { e.title = text ? String(text) : ''; e.setAttribute('data-pct', (/\d+ %/.exec(String(text || '')) || [''])[0]); }      // a narrow bar shows only the per cent (not data-brief: the kit writes the long text of those back)
         if (!text) { e.innerHTML = ''; return; }
         var sym = level === 'ok' ? '✓' : level === 'bad' ? '✗' : level === 'warn' ? '⚠' : '';
         var col = level === 'ok' ? 'green' : level === 'bad' ? 'red' : level === 'warn' ? 'yellow' : '';
@@ -396,7 +396,7 @@
     var TZ = [['device', "This device's time zone"], ['utc', 'UTC'], ['fixed', 'Fixed offset from UTC']];
     var CSS = '<style>' +
         // top: grey text of the last run in the bar; the printed twins of the messages stay in the page without taking room
-        '#bu_bar .wts-tab{position:relative}#bu_progress>div{display:inline}#bu_ans:empty{display:none}.main[data-w=s] #bu_ans>:nth-child(n+5),.main[data-w=m] #bu_ans>:nth-child(n+7){display:none}' +
+        '.main:is([data-w=s],[data-w=m]) #bu_progress{font-size:0;text-align:right}.main:is([data-w=s],[data-w=m]) #bu_progress::before{content:attr(data-pct);font-size:12px}#bu_bar .wts-tab{position:relative}#bu_progress>div{display:inline}#bu_ans:empty{display:none}.main[data-w=s] #bu_ans>:nth-child(n+5),.main[data-w=m] #bu_ans>:nth-child(n+7){display:none}' +
         '#bu_body{position:relative;display:flex;flex-direction:column;min-width:0}#bu_body>*{min-width:0;flex:none}#bu_res{display:contents}' +
         '#bu_root .card,#bu_root .rbox{margin:0 0 8px;padding:8px 12px}#bu_root .rbox-title,#bu_root .card-title:not(.wts-vh){font-size:13px;margin:0 0 6px;padding:0 0 4px}#bu_root .rbox-title:focus{outline:none}' +
         // names of the fields on the screen (the report reads the full ones)
@@ -411,7 +411,7 @@
         '.bu-pvw{margin:0 0 8px;border:1px solid var(--border);border-radius:8px;overflow:hidden;background:var(--bg0)}' +
         '#bu_card_data .wts-line>.fg-item{grid-template-columns:138px minmax(0,1fr) auto}#bu_card_data .wts-line>.fg-item:not(:has(>.wts-u,>.wts-u0))>input[type=number]{grid-column:2/-1}' +
         // ② well
-        '.bu-cols{--wts-n:4;--wts-fw:88px;--wts-uw:52px}.main[data-w=l] .bu-cols{--wts-n:3}.main[data-w=m] .bu-cols{--wts-n:2}.bu-cols>.bu-chk{grid-column:1/-1}.bu-cols>.bu-two{grid-column:span 2;grid-template-columns:108px minmax(0,1fr) 0!important}.main[data-w=s] .bu-cols>.bu-two{grid-column:auto}#bu_card_cmp .bu-cols>.bu-chk{margin-top:2px}' +
+        '.bu-cols{--wts-n:4;--wts-fw:96px;--wts-uw:52px}#bu_root .bu-cols input[type=number]{padding-right:3px}@media (pointer:coarse){.bu-cols{--wts-fw:104px}#bu_root .wts-line>.fg-item>:is(input:not([type=checkbox]),select){height:36px}#bu_root .wts-line>.fg-item>input[type=file]{padding:5px 7px}#bu_root .bu-chk>label,#bu_root#bu_root :is(.wts-b,.btn,#bu_qa_q){min-height:36px}#bu_root .wts-tabs--sub>.wts-tab{height:36px;min-width:36px}#bu_root .wts-fold-v{white-space:normal;line-height:15px}}.main[data-w=l] .bu-cols{--wts-n:3}.main[data-w=m] .bu-cols{--wts-n:2}.bu-cols>.bu-chk{grid-column:1/-1}.bu-cols>.bu-two{grid-column:span 2;grid-template-columns:108px minmax(0,1fr) 0!important}.main[data-w=s] .bu-cols>.bu-two{grid-column:auto}#bu_card_cmp .bu-cols>.bu-chk{margin-top:2px}' +
         // charts
         '#bu_root canvas{touch-action:pan-y;display:block;max-width:100%}#bu_root .chart-wrap{margin:0;padding:0;border:1px solid var(--border);border-radius:8px;overflow:hidden;background:var(--bg0);min-width:0}#bu_root .chart-wrap.wts-pane-off{border:0}' +
         // ③ tests
@@ -421,9 +421,9 @@
         '#bu_s_S4>.bu-tw{grid-area:tbl;margin:0 0 8px;border:1px solid var(--border);border-radius:8px;background:var(--bg2);overflow:auto;align-self:start}#bu_s_S4 .bu-grp{display:contents}#bu_s_S4 .bu-grp.wts-pane-off{display:block;grid-area:chs}#bu_s_S4>div:not([class]),#bu_s_S4>.bu-detail-missing{grid-column:1/-1}' +
         '.bu-grp>.bu-det{grid-area:det;height:0;min-height:calc(100% - 8px);overflow:auto;box-sizing:border-box;padding:6px 10px;border:1px solid var(--border);border-radius:8px;background:var(--bg2)}.bu-grp>.bu-note{grid-area:nt;margin:0 0 8px!important;padding:6px 10px;border:1px solid var(--border);border-radius:8px;background:var(--bg2)}.bu-grp>.bu-chs{grid-area:chs;display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;margin:0 0 8px;min-width:0}' +
         '.main:is([data-w=s],[data-w=m]) #bu_s_S4{grid-template-columns:minmax(0,1fr);grid-template-areas:"tbl" "chs" "nt" "det";grid-template-rows:none}.main:is([data-w=s],[data-w=m]) .bu-grp>.bu-det{height:auto;min-height:0;margin:0 0 8px}.main[data-w=s] .bu-grp>.bu-chs{grid-template-columns:minmax(0,1fr)}' +
-        '#bu_root .bu-tw{max-width:100%;overflow-x:auto;overscroll-behavior-x:contain}#bu_root .bu-tw table{min-width:100%;margin:0}#bu_tbl_tests td{padding:1px 8px;height:24px;white-space:nowrap}#bu_tbl_tests th{position:sticky;top:0;background:var(--bg2);white-space:nowrap;text-transform:none}#bu_tbl_tests th[data-short]{font-size:0}#bu_tbl_tests th[data-short]::before{content:attr(data-short);font-size:11px}#bu_tbl_tests tbody tr[data-test]{cursor:pointer}#bu_tbl_tests tr[aria-selected=true] td{background:var(--bg4)}#bu_tbl_tests tr[aria-selected=true] td:first-child{box-shadow:inset 3px 0 0 var(--accent)}#bu_tbl_tests tr[data-test]:focus-visible{outline:2px solid var(--focus);outline-offset:-2px}' +
-        '.main[data-w=s] #bu_tbl_tests :is(th,td):is(:nth-child(4),:nth-child(5)):not([colspan]){display:none}#bu_tbl_tests :is(th,td)[data-c]{display:none}#bu_s_S4.c-cycles [data-c=cycles],#bu_s_S4.c-C [data-c=C],#bu_s_S4.c-model [data-c=model],#bu_s_S4.c-bic [data-c=bic],#bu_s_S4.c-agree [data-c=agree],#bu_s_S4.c-used [data-c=used],#bu_s_S4.c-ov [data-c=ov]{display:table-cell}' +
-        '#bu_root .bu-act{height:22px;min-height:0;padding:0 7px;font-size:12px;line-height:1;margin-left:6px;border-radius:5px}#bu_tbl_tests .bu-act{border-color:transparent;background:none}@media (pointer:coarse){#bu_root .bu-act{height:36px;min-width:40px}#bu_tools select{height:36px;font-size:16px}#bu_tbl_tests tr[data-test] td{height:36px}}' +
+        '#bu_root .bu-tw{max-width:100%;overflow-x:auto;overscroll-behavior-x:contain}#bu_root .bu-tw table{min-width:100%;margin:0}#bu_tbl_tests td{padding:0 8px;height:24px;white-space:nowrap}#bu_root #bu_tbl_tests th{padding-left:8px;padding-right:8px;position:sticky;top:0;background:var(--bg2);white-space:nowrap;text-transform:none}#bu_tbl_tests th[data-short]{font-size:0}#bu_tbl_tests th[data-short]::before{content:attr(data-short);font-size:11px}#bu_tbl_tests tbody tr[data-test]{cursor:pointer}#bu_tbl_tests tr[aria-selected=true] td{background:var(--bg4)}#bu_tbl_tests tr[aria-selected=true] td:first-child{box-shadow:inset 3px 0 0 var(--accent)}#bu_tbl_tests tr[data-test]:focus-visible{outline:2px solid var(--focus);outline-offset:-2px}' +
+        '.main[data-w=s] #bu_root #bu_tbl_tests :is(th,td){padding-left:5px;padding-right:5px}.main[data-w=s] #bu_tbl_tests :is(th,td):is(:nth-child(4),:nth-child(5)):not([colspan]){display:none}#bu_tbl_tests :is(th,td)[data-c]{display:none}#bu_s_S4.c-cycles [data-c=cycles],#bu_s_S4.c-C [data-c=C],#bu_s_S4.c-model [data-c=model],#bu_s_S4.c-bic [data-c=bic],#bu_s_S4.c-agree [data-c=agree],#bu_s_S4.c-used [data-c=used],#bu_s_S4.c-ov [data-c=ov]{display:table-cell}' +
+        '#bu_root .bu-act{height:24px;min-height:0;padding:0 7px;font-size:12px;line-height:1;margin-left:6px;border-radius:5px}#bu_tbl_tests .bu-act{border-color:transparent;background:none}@media (pointer:coarse){#bu_root .bu-act{height:36px;min-width:40px}#bu_tools select{height:36px;font-size:16px}#bu_tbl_tests tr[data-test] td{height:36px}}' +
         '#bu_root :is(.bu-det,.bu-tr) .rrow{display:block;padding:3px 0;max-width:none}#bu_root :is(.bu-det,.bu-tr) .rrow .rl{display:block;font-size:11.5px;line-height:15px;color:var(--text2)}#bu_root :is(.bu-det,.bu-tr) .rrow .rv{display:block;text-align:left;font-size:12.5px;line-height:16px;font-weight:600}#bu_root :is(.bu-det,.bu-tr) .wts-fold{margin:6px 0 0}#bu_root :is(.bu-det,.bu-tr) .dtable{font-size:11.5px}' +
         '#bu_root .bu-foldbox{padding:0!important;border:0;background:none}#bu_root .bu-foldbox>.wts-fold{margin:0}#bu_root .bu-foldbox .bu-tw{max-height:300px;overflow:auto;margin:0 0 8px}' +
         // ④ trend
@@ -442,8 +442,8 @@
         '#bu_root .bu-note{margin:6px 0;font-size:12.5px;line-height:1.45;color:var(--text2)}#bu_root .bu-note b{color:var(--text)}#bu_root .bu-notes{margin-top:8px;font-size:12.5px;line-height:1.5;color:var(--text2)}#bu_root .bu-notes b{color:var(--text)}' +
         '#bu_root .bu-qa{font-size:12.5px;line-height:1.45;color:var(--text2)}#bu_root .bu-qa .bu-q{color:var(--text);font-weight:600}#bu_root .bu-qa .bu-try{color:var(--text3);font-size:11.5px}' +
         // analysis settings: a closed pane in the page, a box in the middle of the window while it is open
-        '#bu_card_set{--wts-n:3;--wts-fw:84px;--wts-uw:50px}#bu_card_set.is-open{position:fixed;inset:0;z-index:10040;overflow:auto;margin:0!important;border:0;border-radius:0;background:rgba(1,4,9,.6);padding:max(16px,calc(8px + var(--wts-it,0px))) 16px max(16px,calc(8px + var(--wts-ib,0px)))!important}#bu_card_set>.bu-set-in{width:900px;max-width:100%;margin:0 auto;box-sizing:border-box;padding:12px 16px;background:var(--bg2);border:1px solid var(--border);border-radius:8px}.bu-set-hd{display:flex;align-items:center;gap:8px;margin:0 0 8px}.bu-set-hd>b{flex:1;font-size:14px;color:var(--accent)}' +
-        '.main[data-w=l] #bu_card_set{--wts-n:2}.main[data-w=m] #bu_card_set{--wts-n:2}#bu_card_set select{min-width:0}' +
+        '#bu_card_set{--wts-n:3;--wts-fw:96px;--wts-uw:64px}#bu_card_set.is-open{position:fixed;inset:0;z-index:10040;overflow:auto;margin:0!important;border:0;border-radius:0;background:rgba(1,4,9,.6);padding:max(16px,calc(8px + var(--wts-it,0px))) 16px max(16px,calc(8px + var(--wts-ib,0px)))!important}#bu_card_set>.bu-set-in{width:980px;max-width:100%;margin:0 auto;box-sizing:border-box;padding:12px 16px;background:var(--bg2);border:1px solid var(--border);border-radius:8px}.bu-set-hd{display:flex;align-items:center;gap:8px;margin:0 0 8px}.bu-set-hd>b{flex:1;font-size:14px;color:var(--accent)}' +
+        '.main[data-w=l] #bu_card_set{--wts-n:2}.main[data-w=m] #bu_card_set{--wts-n:2}#bu_card_set select{min-width:0}#bu_root#bu_root #bu_card_set .bu-full{grid-template-columns:120px minmax(0,440px)}#bu_root#bu_root #bu_card_set .bu-full>select{grid-column:2;width:100%}.main[data-w=m] :is(#bu_lim_slot,#bu_sign .fg.wts-line){max-width:420px}' +
         // a message over the lower left never hides the last line of a narrow page
         '.main:is([data-w=s],[data-w=m]):has(>.wts-layer) #bu_body{padding-bottom:72px}' +
         // the form of the actions
@@ -811,7 +811,7 @@
         var r = _root(), W = r ? r.clientWidth : 0, wrap = cv && cv.parentNode, w = wrap ? wrap.clientWidth : 0;
         if (!(W > 0) || !(w > 40)) return null;
         var m = (typeof document !== 'undefined' && document.querySelector('.main')) || null, kw = m ? m.getAttribute('data-w') : 'xl', wide = kw === 'xl' || kw === 'l', id = String(cv.id), K = _ui(), R = K ? K.room({ min: 430 }) : 560, h, tb;
-        if (/^bu_ch_(ll|sl)/.test(id)) { tb = _byId('bu_tbl_tests'); tb = tb ? Math.min(tb.offsetHeight, 330) : 0; h = wide ? Math.max(230, Math.min(380, R - tb - 98)) : kw === 'm' ? 280 : 250; }
+        if (/^bu_ch_(ll|sl)/.test(id)) { tb = _byId('bu_tbl_tests'); tb = tb ? Math.min(tb.offsetHeight, 330) : 0; h = wide ? Math.max(230, Math.min(380, R - tb - 108)) : kw === 'm' ? 280 : 250; }
         else if (id === 'bu_ch_skin') h = wide ? Math.max(210, Math.round((R - 60) * 0.6)) : kw === 'm' ? 320 : 280;
         else if (cv.parentNode.hasAttribute && cv.parentNode.hasAttribute('data-wts-view')) h = wide ? Math.max(150, R - 60 - Math.max(210, Math.round((R - 60) * 0.6))) : kw === 'm' ? 260 : 250;
         else if (id === 'bu_pv') { var hg = _byId('bu_hg'), hr = _byId('bu_hr'); h = wide ? Math.max(200, Math.min(420, R - Math.max(hg ? hg.offsetHeight : 0, hr ? hr.offsetHeight : 0) - 28)) : 240; }
@@ -2680,7 +2680,7 @@
         var S = _Syn();
         if (!S || _run) { if (_run) _say('Not while an analysis runs'); return; }
         _ensure(); _rdTok++;
-        var before = _shot(), own = !!(_mem.record || _mem.allocation || _hasA() || Object.keys(_st.touched).length);
+        var before = _shot(), own = !!(_mem.record || _mem.allocation || _hasA() || Object.keys(_st.touched).some(function (id) { return !!NUM[id]; }));
         if (which) { var de = _byId('bu_demo_kind'), se = _byId('bu_src'); if (de) de.value = which; if (se) se.value = 'demo'; _syncUi(); }
         var kind = _val('bu_demo_kind') === 'gas' ? 'gas' : 'oil', d = null;
         _status('bu_g_status', '', 'Building the demo data…');
